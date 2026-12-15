@@ -310,7 +310,7 @@ describe("the preview in the prompt and on the arena", () => {
   it("says to end the turn when the unit has nothing left to do", () => {
     const state = skirmish([warrior(), foe(hex(3, -3))]);
     expect(hintFor(content, { ...ui(state), mode: { kind: "move" }, nothingLeft: true })).toBe(
-      "[p1] has nothing left to do: press E to end the turn.",
+      "[p1] has nothing left to do: press Space to end the turn.",
     );
   });
 });

@@ -85,7 +85,7 @@ export function hintFor(
             : "";
         return `${who}: click to move here for ${cost} of ${left} movement${why}.`;
       }
-      if (input.nothingLeft) return `${who} has nothing left to do: press E to end the turn.`;
+      if (input.nothingLeft) return `${who} has nothing left to do: press Space to end the turn.`;
 
       const taunter = tauntedBy(state, unit);
       const options = [
@@ -99,7 +99,7 @@ export function hintFor(
                 : "pick an action",
             ]
           : []),
-        "or press E to end the turn",
+        "or press Space to end the turn",
       ];
       const provoked = taunter ? ` Provoked: can only attack ${input.name(taunter.id)}.` : "";
       return `${who}: ${options.join(", ")}.${provoked}`;

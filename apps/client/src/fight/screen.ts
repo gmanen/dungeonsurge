@@ -5,6 +5,7 @@ import { terrainName } from "../describe.ts";
 import { h, keyed, replace } from "../dom.ts";
 import { nothingLeftToDo } from "../actions.ts";
 import { computeHighlights, NO_HIGHLIGHTS } from "../highlights.ts";
+import { ENTER, ESCAPE, shortcutOf, SPACE } from "../keys.ts";
 import { hintFor } from "../hint.ts";
 import { createActionBar } from "../hud/actionBar.ts";
 import { createEndScreen } from "../hud/endScreen.ts";
@@ -282,21 +283,60 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
     fight.cancel();
   });
 
+  /**
+   * The button the player last pressed with the mouse or a finger, for as long
+   * as it keeps the focus. (`:focus-visible` cannot tell: it starts to match
+   * as soon as any key is pressed.)
+   */
+  let clicked: Element | null = null;
+  function onPointerDown(e: PointerEvent): void {
+    clicked = e.target instanceof Element ? e.target.closest("button") : null;
+  }
+  function onFocusOut(e: FocusEvent): void {
+    if (e.target === clicked) clicked = null;
+  }
+
+  /**
+   * True when Space and Enter belong to the focused button, not to the fight.
+   * A button reached with Tab keeps them, and so does any button once the
+   * fight is over. A button the player clicked keeps the focus too, but during
+   * a fight the keys must go on working after a click: Space still ends the turn.
+   */
+  function buttonKeepsKey(target: EventTarget | null): boolean {
+    if (!(target instanceof HTMLElement) || target.tagName !== "BUTTON") return false;
+    return target !== clicked || fight.store.get().state.winner !== null;
+  }
+
   function onKey(e: KeyboardEvent): void {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
     const tag = e.target instanceof HTMLElement ? e.target.tagName : "";
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-    if (e.key === "Escape") {
+    const shortcut = shortcutOf(e);
+    if (shortcut === "") return;
+    if ((shortcut === SPACE || shortcut === ENTER) && buttonKeepsKey(e.target)) return;
+    if (shortcut === ESCAPE) {
       fight.cancel();
-    } else if (e.key === "Enter" || e.key === " ") {
-      if (tag === "BUTTON") return; // the focused button takes it
+    } else if (shortcut === ENTER) {
       fight.confirm();
-    } else if (!actionBar.pressKey(e.key)) {
+    } else if (e.repeat) {
+      // A held key must not end turn after turn, but Space must not scroll the page either.
+      if (shortcut !== SPACE) return;
+    } else if (!actionBar.pressKey(shortcut)) {
       return;
     }
     e.preventDefault();
   }
+
+  /** Some browsers click the focused button when Space is released: here Space ended the turn. */
+  function onKeyUp(e: KeyboardEvent): void {
+    if (e.ctrlKey || e.metaKey || e.altKey || shortcutOf(e) !== SPACE) return;
+    const onButton = e.target instanceof HTMLElement && e.target.tagName === "BUTTON";
+    if (onButton && !buttonKeepsKey(e.target)) e.preventDefault();
+  }
   window.addEventListener("keydown", onKey);
+  window.addEventListener("keyup", onKeyUp);
+  window.addEventListener("pointerdown", onPointerDown, true);
+  window.addEventListener("focusout", onFocusOut);
 
   const unsubscribe = fight.store.subscribe(render);
   render(fight.store.get());
@@ -307,6 +347,9 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
     close() {
       unsubscribe();
       window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("pointerdown", onPointerDown, true);
+      window.removeEventListener("focusout", onFocusOut);
       clearTimeout(noticeTimer);
       fight.dispose();
       renderer.setModel(null);

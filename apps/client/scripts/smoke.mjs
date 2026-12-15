@@ -183,11 +183,62 @@ async function deepLinkFight(page, origin) {
     ((await page.textContent(".action-detail")) ?? "").trim().length > 20,
     "hovering an action shows no description",
   );
-  await page.click('[data-action="end"]');
+
+  // Keys: on an AZERTY keyboard the top-row key 1 types "&"; it must still pick the first skill.
+  const hintText = () => page.evaluate(() => document.querySelector(".hint")?.textContent ?? "");
+  const idle = await hintText();
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "&", code: "Digit1", bubbles: true, cancelable: true }),
+    ),
+  );
+  await page.waitForFunction(
+    (before) => document.querySelector(".hint")?.textContent !== before,
+    idle,
+    {
+      timeout: TIMEOUT,
+    },
+  );
+  check(
+    (await page.evaluate(() => window.__ds.commands.length)) === bar.commands,
+    "picking a skill with its key sent a command before any target was chosen",
+  );
+  step(`key 1 on an AZERTY keyboard reached the first skill: "${(await hintText()).trim()}"`);
+  await page.keyboard.press("Escape");
+
+  // Space ends the turn, also right after a click left the focus on a button.
+  await page.click('[data-action="attack"]');
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Space");
   await page.waitForFunction((before) => window.__ds.commands.length > before, bar.commands, {
     timeout: TIMEOUT,
   });
-  step("the End turn button ended the turn");
+  const afterSpace = await page.evaluate(() => window.__ds.commands.map((c) => c.type));
+  check(
+    afterSpace.length === bar.commands + 1 && afterSpace.at(-1) === "endTurn",
+    `Space should end the turn and nothing else; commands sent: ${afterSpace.slice(bar.commands).join(", ")}`,
+  );
+  step("Space ended the turn");
+
+  await page.evaluate(() => window.__ds.whenIdle());
+  const next = await page.evaluate(() => ({
+    commands: window.__ds.commands.length,
+    over: window.__ds.state?.winner !== null,
+  }));
+  if (!next.over) {
+    // A button reached with the keyboard keeps Space for itself: here, End turn.
+    await page.focus('[data-action="end"]');
+    await page.keyboard.press("Space");
+    await page.waitForFunction((before) => window.__ds.commands.length > before, next.commands, {
+      timeout: TIMEOUT,
+    });
+    const sent = await page.evaluate(() => window.__ds.commands.map((c) => c.type));
+    check(
+      sent.length === next.commands + 1,
+      `Space on the focused End turn button should press it once; commands sent: ${sent.slice(next.commands).join(", ")}`,
+    );
+    step("the End turn button ended the turn");
+  }
 
   step(`fight over: ${await runToEnd(page)}`);
 }
