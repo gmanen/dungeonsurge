@@ -102,6 +102,48 @@ describe("skill effects in the data", () => {
     ).toContainEqual(contains('skills.smite: effects[0] uses resource "devotion"'));
   });
 
+  it("rejects job resources that are not in resources.json", () => {
+    const without = (id: string) =>
+      issuesFor((d) => (d.resources = d.resources.filter((r: any) => r.id !== id)));
+    // Everything that names the resource is reported: the pool, what builds it, what spends it.
+    expect(without("devotion")).toEqual(
+      expect.arrayContaining([
+        contains('skills.devotion: passive[0] gives a pool of "devotion", which is not in'),
+        contains('skills.devotion: passive[1] uses resource "devotion", which is not in'),
+        contains('skills.smite: effects[0] uses resource "devotion", which is not in'),
+        contains('skills.smite: effects[1] uses resource "devotion", which is not in'),
+        contains('skills.smite: a requirement uses resource "devotion", which is not in'),
+      ]),
+    );
+    expect(without("momentum")).toEqual(
+      expect.arrayContaining([
+        contains('skills.momentum: passive[0] gives a pool of "momentum", which is not in'),
+        contains('skills.momentum: passive[2] uses resource "momentum", which is not in'),
+        contains('skills.charge: effects[0] uses resource "momentum", which is not in'),
+      ]),
+    );
+    // A misspelt id in a skill is caught the same way.
+    expect(issuesFor((d) => (skill(d, "smite").effects[1].resource = "devotoin"))).toEqual([
+      'skills.smite: effects[1] uses resource "devotoin", which is not in resources.json',
+    ]);
+  });
+
+  it("rejects a resource nobody can hold, a duplicate and one without a colour", () => {
+    const rage = { id: "rage", name: "Rage", color: "#aa0000", description: "Built by being hit." };
+    expect(issuesFor((d) => d.resources.push(rage))).toEqual([
+      "resources.rage: no passive gives units a pool of it",
+    ]);
+    expect(issuesFor((d) => d.resources.push({ ...d.resources[0] }))).toContainEqual(
+      contains('resources: duplicate id "momentum"'),
+    );
+    expect(issuesFor((d) => delete d.resources[0].color)).not.toEqual([]);
+    expect(issuesFor((d) => delete d.resources)).not.toEqual([]);
+  });
+
+  it("names every job resource of the starting jobs", () => {
+    expect(loadContent().resources.map((r) => r.id)).toEqual(["momentum", "devotion"]);
+  });
+
   it("rejects effects that cannot work with the skill's targeting", () => {
     // Spark Line targets the ground: there is no single "target" unit.
     expect(issuesFor((d) => delete skill(d, "spark-line").effects[0].to)).toContainEqual(

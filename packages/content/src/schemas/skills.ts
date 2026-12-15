@@ -268,6 +268,18 @@ export const StatusRuleSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("coating"), status: Id, turns: PositiveInt }),
 ]);
 
+/**
+ * A job resource (momentum, devotion...): points a unit builds and spends
+ * during a fight. What builds and spends it is in the skills; this is how it
+ * is shown. A unit holds a resource once a passive gives it a pool for it.
+ */
+export const ResourceSchema = z.strictObject({
+  id: Id,
+  name: z.string().min(1),
+  color: Color,
+  description: z.string().min(1),
+});
+
 /** A temporary condition on a unit (bleed, slow, a blessing...). */
 export const StatusSchema = z.strictObject({
   id: Id,
@@ -331,6 +343,7 @@ export type SkillRequirement = z.infer<typeof SkillRequirementSchema>;
 export type PassiveRule = z.infer<typeof PassiveRuleSchema>;
 export type ReactionRule = z.infer<typeof ReactionRuleSchema>;
 export type Skill = z.infer<typeof SkillSchema>;
+export type Resource = z.infer<typeof ResourceSchema>;
 export type StatusFlag = z.infer<typeof StatusFlagSchema>;
 export type StatusRule = z.infer<typeof StatusRuleSchema>;
 export type Status = z.infer<typeof StatusSchema>;
