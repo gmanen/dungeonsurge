@@ -228,7 +228,7 @@
   {
     "id": "acolyte-shield",
     "name": "Brother Tomas",
-    "description": "Battle cleric: a second shield for the wall, who heals a little and Smites hard.",
+    "description": "Battle cleric: a second shield for the wall, whose Sapping mace and Smite leave enemies Weak.",
     "level": 12,
     "jobs": ["adventurer", "acolyte"],
     "skills": {
@@ -241,8 +241,8 @@
     "equipment": [
       {
         "item": "mace",
-        "rarity": "uncommon",
-        "affixes": ["crushing"]
+        "rarity": "rare",
+        "affixes": ["crushing", "sapping"]
       },
       {
         "item": "tower-shield",
@@ -625,20 +625,23 @@
   {
     "id": "shieldbearer-recruit",
     "name": "Dorn",
-    "description": "Companion. Guards the leader and hits Weak enemies hard.",
+    "description": "Companion. Guards the leader first: challenges whoever closes in on them, then hits Weak enemies hard.",
     "level": 12,
     "jobs": ["shieldbearer"],
     "skills": {
       "guard-leader": 1,
-      "exploit-weakness": 5,
-      "bulwark": 5
+      "exploit-weakness": 4,
+      "bulwark": 3,
+      "shield-wall": 2,
+      "challenge": 1,
+      "shield-bash": 1
     },
-    "loadout": ["exploit-weakness"],
+    "loadout": ["challenge", "exploit-weakness", "shield-bash"],
     "equipment": [
       {
         "item": "short-sword",
-        "rarity": "uncommon",
-        "affixes": ["barbed"]
+        "rarity": "common",
+        "affixes": []
       },
       {
         "item": "wooden-shield",
@@ -647,8 +650,8 @@
       },
       {
         "item": "leather-cap",
-        "rarity": "common",
-        "affixes": []
+        "rarity": "uncommon",
+        "affixes": ["of-precision"]
       },
       {
         "item": "leather-vest",
@@ -665,25 +668,28 @@
   {
     "id": "shieldbearer-veteran",
     "name": "Hale",
-    "description": "Companion. A seasoned guard: the same rules as a recruit, in better gear.",
+    "description": "Companion. A wall of plate that strikes first: punishes Weak, Slowed and Stunned enemies, and challenges the rest off the leader.",
     "level": 20,
     "jobs": ["shieldbearer"],
     "skills": {
       "guard-leader": 1,
       "exploit-weakness": 5,
-      "bulwark": 5
+      "bulwark": 5,
+      "shield-wall": 4,
+      "challenge": 1,
+      "shield-bash": 4
     },
-    "loadout": ["exploit-weakness"],
+    "loadout": ["exploit-weakness", "shield-bash", "challenge"],
     "equipment": [
       {
         "item": "short-sword",
-        "rarity": "rare",
-        "affixes": ["barbed", "of-strength"]
+        "rarity": "uncommon",
+        "affixes": ["of-precision"]
       },
       {
         "item": "tower-shield",
-        "rarity": "uncommon",
-        "affixes": ["frostbound"]
+        "rarity": "common",
+        "affixes": []
       },
       {
         "item": "iron-helm",
@@ -699,6 +705,262 @@
         "item": "iron-gauntlets",
         "rarity": "common",
         "affixes": []
+      },
+      {
+        "item": "leather-boots",
+        "rarity": "common",
+        "affixes": []
+      }
+    ]
+  },
+  {
+    "id": "marksman-recruit",
+    "name": "Finch",
+    "description": "Companion. Covers the leader with a shortbow: knocks back whoever crowds a ranged leader, suppresses archers and shoots the wounded.",
+    "level": 12,
+    "jobs": ["marksman"],
+    "skills": {
+      "suppressing-fire": 3,
+      "leave-him-alone": 2,
+      "wounded-prey": 3,
+      "sitting-duck": 2,
+      "crossfire": 2
+    },
+    "loadout": ["leave-him-alone", "suppressing-fire", "wounded-prey", "sitting-duck"],
+    "equipment": [
+      {
+        "item": "shortbow",
+        "rarity": "uncommon",
+        "affixes": ["of-precision"]
+      },
+      {
+        "item": "leather-cap",
+        "rarity": "common",
+        "affixes": []
+      },
+      {
+        "item": "scout-leathers",
+        "rarity": "common",
+        "affixes": []
+      },
+      {
+        "item": "leather-boots",
+        "rarity": "common",
+        "affixes": []
+      }
+    ]
+  },
+  {
+    "id": "marksman-veteran",
+    "name": "Rhosyn",
+    "description": "Companion. A longbow that never wastes an opening: every ailment the leader inflicts draws a heavy shot, and nothing wounded gets away.",
+    "level": 20,
+    "jobs": ["marksman"],
+    "skills": {
+      "suppressing-fire": 4,
+      "leave-him-alone": 3,
+      "wounded-prey": 5,
+      "sitting-duck": 4,
+      "crossfire": 2,
+      "finishing-shot": 2
+    },
+    "loadout": [
+      "leave-him-alone",
+      "suppressing-fire",
+      "wounded-prey",
+      "sitting-duck",
+      "finishing-shot"
+    ],
+    "equipment": [
+      {
+        "item": "longbow",
+        "rarity": "uncommon",
+        "affixes": ["long"]
+      },
+      {
+        "item": "leather-cap",
+        "rarity": "common",
+        "affixes": []
+      },
+      {
+        "item": "scout-leathers",
+        "rarity": "uncommon",
+        "affixes": ["of-the-bear"]
+      },
+      {
+        "item": "leather-leggings",
+        "rarity": "uncommon",
+        "affixes": ["of-swiftness"]
+      },
+      {
+        "item": "leather-boots",
+        "rarity": "common",
+        "affixes": []
+      }
+    ]
+  },
+  {
+    "id": "chaplain-recruit",
+    "name": "Odo",
+    "description": "Companion. Mace, shield and prayer: heals and cleanses the leader, and calls holy fire on the enemies the leader weakened.",
+    "level": 12,
+    "jobs": ["chaplain"],
+    "skills": {
+      "mend": 4,
+      "purify": 2,
+      "succor": 2,
+      "rebuke": 2,
+      "condemn": 2
+    },
+    "loadout": ["mend", "purify", "succor", "condemn", "rebuke"],
+    "equipment": [
+      {
+        "item": "mace",
+        "rarity": "common",
+        "affixes": []
+      },
+      {
+        "item": "wooden-shield",
+        "rarity": "common",
+        "affixes": []
+      },
+      {
+        "item": "vestments",
+        "rarity": "uncommon",
+        "affixes": ["of-devotion"]
+      },
+      {
+        "item": "leather-boots",
+        "rarity": "common",
+        "affixes": []
+      }
+    ]
+  },
+  {
+    "id": "chaplain-veteran",
+    "name": "Maren",
+    "description": "Companion. A healer through and through: mends, cleanses and wards the leader, tends the other companions, and condemns the Weak when all are well.",
+    "level": 20,
+    "jobs": ["chaplain"],
+    "skills": {
+      "mend": 5,
+      "purify": 3,
+      "succor": 4,
+      "ward": 3,
+      "rebuke": 2,
+      "condemn": 3
+    },
+    "loadout": ["mend", "purify", "ward", "succor", "condemn"],
+    "equipment": [
+      {
+        "item": "wand",
+        "rarity": "common",
+        "affixes": []
+      },
+      {
+        "item": "wooden-shield",
+        "rarity": "uncommon",
+        "affixes": ["of-devotion"]
+      },
+      {
+        "item": "leather-cap",
+        "rarity": "uncommon",
+        "affixes": ["of-insight"]
+      },
+      {
+        "item": "vestments",
+        "rarity": "uncommon",
+        "affixes": ["of-the-bear"]
+      },
+      {
+        "item": "leather-boots",
+        "rarity": "common",
+        "affixes": []
+      },
+      {
+        "item": "silver-amulet",
+        "rarity": "uncommon",
+        "affixes": ["of-devotion"]
+      }
+    ]
+  },
+  {
+    "id": "evoker-recruit",
+    "name": "Quill",
+    "description": "Companion. Waits for the leader's opening: flares burning ground, bursts frozen ground and worsens Weak, Bleeding or Poisoned enemies.",
+    "level": 12,
+    "jobs": ["evoker"],
+    "skills": {
+      "arcane-bolt": 2,
+      "resonance": 1,
+      "fan-the-flames": 3,
+      "shatter": 3,
+      "aggravate": 3
+    },
+    "loadout": ["fan-the-flames", "shatter", "aggravate", "arcane-bolt"],
+    "equipment": [
+      {
+        "item": "wand",
+        "rarity": "common",
+        "affixes": []
+      },
+      {
+        "item": "crystal-orb",
+        "rarity": "uncommon",
+        "affixes": ["of-insight"]
+      },
+      {
+        "item": "leather-cap",
+        "rarity": "common",
+        "affixes": []
+      },
+      {
+        "item": "apprentice-robe",
+        "rarity": "common",
+        "affixes": []
+      },
+      {
+        "item": "leather-boots",
+        "rarity": "common",
+        "affixes": []
+      }
+    ]
+  },
+  {
+    "id": "evoker-veteran",
+    "name": "Thessaly",
+    "description": "Companion. Turns every kind of ground the leader lays into a spell, lightning first, and keeps a bolt for whatever the leader strikes.",
+    "level": 20,
+    "jobs": ["evoker"],
+    "skills": {
+      "arcane-bolt": 2,
+      "resonance": 3,
+      "fan-the-flames": 4,
+      "shatter": 4,
+      "overload": 3,
+      "aggravate": 4
+    },
+    "loadout": ["overload", "fan-the-flames", "shatter", "aggravate", "arcane-bolt"],
+    "equipment": [
+      {
+        "item": "wand",
+        "rarity": "uncommon",
+        "affixes": ["long"]
+      },
+      {
+        "item": "crystal-orb",
+        "rarity": "uncommon",
+        "affixes": ["of-insight"]
+      },
+      {
+        "item": "leather-cap",
+        "rarity": "uncommon",
+        "affixes": ["of-insight"]
+      },
+      {
+        "item": "apprentice-robe",
+        "rarity": "uncommon",
+        "affixes": ["of-the-bear"]
       },
       {
         "item": "leather-boots",
