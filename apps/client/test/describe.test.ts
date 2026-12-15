@@ -30,9 +30,8 @@ describe("game data in words", () => {
 
   it("names a resource from the data when it lists resources, and by its id otherwise", () => {
     // No list (or no entry for this id): the capitalised id.
-    expect(resourceName({ ...content, resources: undefined } as typeof content, "war-fury")).toBe(
-      "War fury",
-    );
+    const unlisted = { ...content, resources: undefined } as unknown as typeof content;
+    expect(resourceName(unlisted, "war-fury")).toBe("War fury");
     expect(resourceInfo(content, "not-a-resource")).toEqual({
       name: "Not a resource",
       color: null,
