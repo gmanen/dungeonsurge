@@ -260,3 +260,57 @@ Holds the current `CombatState`, calls the queries to show what is possible,
 sends commands through `applyCommand` and animates the returned events. It
 contains no game rules: if the client needs to know something about the
 rules, add a query to `core`.
+
+- **Who is who** (`rules.ts`). `unitPart(unit)` says what a unit is to the
+  person playing: `"leader"` (their own character), `"companion"` or
+  `"enemy"`, from `isPlayerControlled` and `UnitSpec.role`.
+  `playerCommands(unit, controlCompanions)` says whom they give commands to:
+  the leader only. The fight controller waits for the player on those turns
+  and lets `chooseCommand` play every other one; the action bar only ever
+  shows the leader's actions (`playerCharacter`), also while somebody else
+  acts.
+- **"Control companions"** is a debug switch (fight header, setup screen,
+  `control=all` in a link). With it on, `playerCommands` is also true for the
+  companions, and the controller, the prompt and the action bar follow. The
+  core is not told: for it a command is a command. "Auto" is the other way
+  round: the AI plays the leader too.
+- **Setup screen** (`setup/`). The party is `slots[0]`, the player's
+  character, then `rules.party.size - 1` companion slots (`model.ts`). Each
+  part only offers builds of its kind (`buildHolder`), and `setupProblems`
+  says in sentences what is wrong: nobody to play, a build of the wrong kind
+  in a slot, too many for the encounter. The build editor (`customise.ts`)
+  edits both kinds through `character/edit.ts`. A companion keeps its one job
+  (a new one starts from `emptyBuild` with that job), and its loadout is its
+  rules in priority order. Reordering has no edit in the core:
+  `withLoadoutMove` (`setup/editor.ts`) swaps two entries as plain data and
+  asks `validateBuild`.
+- **Rules in words (D23)** (`skillText.ts`). `describeTrigger` writes a
+  trigger from its conditions in the data: one phrase per condition type,
+  statuses and terrains by their names, numbers from `skillAttributes` at the
+  unit's levels. `ruleText` is the whole rule ("When ...", then what the skill
+  does), `reactionText` a reaction as a rule, `fallbackRule` what a companion
+  does when no rule holds (from `rules.companions`). The editor, the build
+  cards, the unit card and the log all go through these; no skill id is
+  special-cased, and a condition type the client has never seen still gets
+  words, from its name. A new condition type wants a phrase here.
+- **Fight screen** (`fight/`, `hud/`). The turn heading and the prompt
+  (`hint.ts`) tell the player's turn from a companion's and an enemy's. The
+  turn order and the unit card mark the three parts; a companion's card lists
+  its rules in order, with their triggers and cooldowns, and its reactions.
+  The log (`log.ts`, with `names.ts` for the fight at hand) says why a
+  companion used a rule (its trigger, in the words of that fight), when it
+  attacks the leader's target, and whom a reaction protected
+  (`reacted.protects`, worded after the reaction's rule type). `leaderFocus`
+  is marked on the arena and in the turn order. No event carries the focus:
+  the view that plays events back (`view.ts`) copies it from the state after
+  the command when an `attacked` or `skillUsed` event plays.
+- **Losing (D25).** The last log line and the end screen say that the fight
+  was lost because the leader went down (`endSentence`, `endSummary`).
+- **Deep links** (`params.ts`): `encounter`, `party`, `builds` (the leader
+  first, then the companions, `-` for an empty place), `seed`, `speed`, `auto`
+  and `control`. A sandboxed frame gives the page no query string: everything
+  is reachable from the setup screen.
+- **Checks.** `pnpm test` covers the pure parts (setup model, rules in words,
+  log lines, who the player commands, prompts). `pnpm smoke` drives the built
+  client in Chrome under a strict content security policy: see
+  `apps/client/scripts/smoke.mjs`.
