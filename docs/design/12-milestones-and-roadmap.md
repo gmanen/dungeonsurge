@@ -45,7 +45,30 @@ Guillaume played the first build and found it fine as a sandbox for the combat s
 
 The main finding is that the sandbox misses the intent of the game: the player should play one character, with AI companions in support (D21, D22).
 
-**Next step:** a companions pass on the sandbox, started on 15 Dec 2026 after Guillaume agreed the basis of the companion design (D23 to D27, 6.2). It replaces the party of four player-controlled characters with one player character plus rule-driven companions, and rebalances the encounters for it. The balance pass planned after M1 is replaced by this.
+### Companions pass (15 Dec 2026)
+
+Built after Guillaume agreed the basis of the companion design (D23 to D27, 6.2). The sandbox now plays as intended: one character for the player, up to three companions played by the AI on rules the player can read.
+
+- **Four companion jobs** with small trees: Shieldbearer, Marksman, Chaplain, Evoker (6.2 lists every rule and the choices to confirm).
+- **Combos:** the player's skills put states on enemies (Weak, Bleeding, Slowed, burning ground...) and the companions' rules follow up on them.
+- **Setup:** your character, then up to three companions; each companion's points, gear and the order of its rules are edited before the fight.
+- **In the fight:** companions act on their own, the log says which rule they applied and why, and the fight is lost when your character goes down.
+- **`pnpm sim`** reports the leader's share of the party's work and has a balance view.
+
+The eight encounters were thinned for one character plus three companions, with the simulator (20 fights per pairing, the leader on autoplay too). Share of fights won, averaged over the parties of the encounter's level, and the range across them:
+
+| Encounter | Level | Monsters | Won on autoplay | Range across parties |
+| --- | --- | --- | --- | --- |
+| Rat cellar | 12 | 5 | 99% | 95% to 100% |
+| Goblin camp | 12 | 4 (was 5) | 81% | 40% to 100% |
+| Spider nest | 12 | 7 | 58% | 30% to 95% |
+| Crypt gate | 12 | 6 (was 7) | 31% | 15% to 45% |
+| Goblin warband | 20 | 7 (was 9) | 70% | 10% to 100% |
+| Bone gallery | 20 | 8 (was 10) | 63% | 10% to 100% |
+| Ossuary | 20 | 8 (was 10) | 68% | 40% to 100% |
+| Gnawer's warren | 20 | 14 (was 15) | 59% | 5% to 100% |
+
+How to read it: these are rough numbers, not a balance. Autoplay plays the leader carelessly, and since the fight is lost when the leader falls (D25), parties led by a fragile character (mage, thief, assassin, greatsword) lose often on autoplay and parties led by a shielded Knight almost never. A person playing the leader should do better with the fragile ones. On autoplay the leader deals between a third and two thirds of the party's damage, around the "about half" target.
 
 ## M2. One run
 
