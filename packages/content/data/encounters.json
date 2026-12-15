@@ -3,45 +3,782 @@
     "id": "rat-cellar",
     "name": "Rat cellar",
     "description": "A warm-up: a pack of giant rats in an open room.",
+    "recommendedLevel": 12,
     "arenaRadius": 5,
     "blocked": [
-      { "q": 0, "r": 0 },
-      { "q": 1, "r": -1 }
+      {
+        "q": 1,
+        "r": -1
+      },
+      {
+        "q": 0,
+        "r": 0
+      }
     ],
     "playerStarts": [
-      { "q": -4, "r": 1 },
-      { "q": -4, "r": 2 },
-      { "q": -3, "r": 3 },
-      { "q": -5, "r": 3 }
+      {
+        "q": -4,
+        "r": 1
+      },
+      {
+        "q": -4,
+        "r": 2
+      },
+      {
+        "q": -3,
+        "r": 3
+      },
+      {
+        "q": -5,
+        "r": 3
+      }
     ],
     "monsters": [
-      { "monster": "giant-rat", "position": { "q": 3, "r": -1 } },
-      { "monster": "giant-rat", "position": { "q": 4, "r": -2 } },
-      { "monster": "giant-rat", "position": { "q": 3, "r": 1 } },
-      { "monster": "giant-rat", "position": { "q": 4, "r": 0 } }
+      {
+        "monster": "giant-rat",
+        "position": {
+          "q": 3,
+          "r": -1
+        }
+      },
+      {
+        "monster": "giant-rat",
+        "position": {
+          "q": 4,
+          "r": -2
+        }
+      },
+      {
+        "monster": "giant-rat",
+        "position": {
+          "q": 3,
+          "r": 1
+        }
+      },
+      {
+        "monster": "giant-rat",
+        "position": {
+          "q": 4,
+          "r": 0
+        }
+      },
+      {
+        "monster": "giant-rat",
+        "position": {
+          "q": 5,
+          "r": -1
+        }
+      }
     ]
   },
   {
     "id": "goblin-camp",
     "name": "Goblin camp",
     "description": "A chief, two scouts with bows and a spider behind cover.",
+    "recommendedLevel": 12,
     "arenaRadius": 5,
     "blocked": [
-      { "q": 0, "r": -2 },
-      { "q": 0, "r": 2 },
-      { "q": 1, "r": 0 }
+      {
+        "q": 0,
+        "r": -2
+      },
+      {
+        "q": 1,
+        "r": 0
+      },
+      {
+        "q": 0,
+        "r": 2
+      }
     ],
     "playerStarts": [
-      { "q": -4, "r": 1 },
-      { "q": -4, "r": 2 },
-      { "q": -3, "r": 3 },
-      { "q": -5, "r": 3 }
+      {
+        "q": -4,
+        "r": 1
+      },
+      {
+        "q": -4,
+        "r": 2
+      },
+      {
+        "q": -3,
+        "r": 3
+      },
+      {
+        "q": -5,
+        "r": 3
+      }
     ],
     "monsters": [
-      { "monster": "goblin-chief", "position": { "q": 3, "r": 0 } },
-      { "monster": "goblin-scout", "position": { "q": 4, "r": -3 } },
-      { "monster": "goblin-scout", "position": { "q": 4, "r": 1 } },
-      { "monster": "cave-spider", "position": { "q": 2, "r": -3 } }
+      {
+        "monster": "goblin-chief",
+        "position": {
+          "q": 3,
+          "r": 0
+        }
+      },
+      {
+        "monster": "goblin-scout",
+        "position": {
+          "q": 4,
+          "r": -3
+        }
+      },
+      {
+        "monster": "goblin-scout",
+        "position": {
+          "q": 4,
+          "r": 1
+        }
+      },
+      {
+        "monster": "cave-spider",
+        "position": {
+          "q": 2,
+          "r": -3
+        }
+      }
+    ]
+  },
+  {
+    "id": "spider-nest",
+    "name": "Spider nest",
+    "description": "Cave spiders wait among the pillars and jump whoever strays from the group.",
+    "recommendedLevel": 12,
+    "arenaRadius": 5,
+    "blocked": [
+      {
+        "q": 2,
+        "r": -4
+      },
+      {
+        "q": -1,
+        "r": -3
+      },
+      {
+        "q": 3,
+        "r": -3
+      },
+      {
+        "q": 0,
+        "r": -2
+      },
+      {
+        "q": 2,
+        "r": -1
+      },
+      {
+        "q": -1,
+        "r": 0
+      },
+      {
+        "q": 1,
+        "r": 1
+      },
+      {
+        "q": -2,
+        "r": 2
+      },
+      {
+        "q": 0,
+        "r": 3
+      },
+      {
+        "q": -4,
+        "r": 4
+      }
+    ],
+    "playerStarts": [
+      {
+        "q": -4,
+        "r": 0
+      },
+      {
+        "q": -5,
+        "r": 1
+      },
+      {
+        "q": -5,
+        "r": 2
+      },
+      {
+        "q": -4,
+        "r": 2
+      }
+    ],
+    "monsters": [
+      {
+        "monster": "cave-spider",
+        "position": {
+          "q": 2,
+          "r": -5
+        }
+      },
+      {
+        "monster": "cave-spider",
+        "position": {
+          "q": 5,
+          "r": -3
+        }
+      },
+      {
+        "monster": "cave-spider",
+        "position": {
+          "q": 3,
+          "r": 0
+        }
+      },
+      {
+        "monster": "cave-spider",
+        "position": {
+          "q": 1,
+          "r": 3
+        }
+      },
+      {
+        "monster": "cave-spider",
+        "position": {
+          "q": -3,
+          "r": 5
+        }
+      }
+    ]
+  },
+  {
+    "id": "crypt-gate",
+    "name": "Crypt gate",
+    "description": "Skeletons hold a gate in a wall while a priest mends them and an archer shoots through. A side door leads around.",
+    "recommendedLevel": 12,
+    "arenaRadius": 5,
+    "blocked": [
+      {
+        "q": 3,
+        "r": -5
+      },
+      {
+        "q": 3,
+        "r": -4
+      },
+      {
+        "q": 2,
+        "r": -3
+      },
+      {
+        "q": 2,
+        "r": -2
+      },
+      {
+        "q": 0,
+        "r": 1
+      },
+      {
+        "q": 0,
+        "r": 2
+      },
+      {
+        "q": -1,
+        "r": 3
+      },
+      {
+        "q": -2,
+        "r": 5
+      }
+    ],
+    "playerStarts": [
+      {
+        "q": -3,
+        "r": -1
+      },
+      {
+        "q": -4,
+        "r": 0
+      },
+      {
+        "q": -5,
+        "r": 1
+      },
+      {
+        "q": -5,
+        "r": 2
+      }
+    ],
+    "monsters": [
+      {
+        "monster": "skeleton-archer",
+        "position": {
+          "q": 4,
+          "r": -3
+        }
+      },
+      {
+        "monster": "skeleton-warrior",
+        "position": {
+          "q": 2,
+          "r": -1
+        }
+      },
+      {
+        "monster": "skeleton-warrior",
+        "position": {
+          "q": 2,
+          "r": 0
+        },
+        "elite": {
+          "name": "The Gatekeeper",
+          "extraSkills": ["shield-block"]
+        }
+      },
+      {
+        "monster": "bone-priest",
+        "position": {
+          "q": 4,
+          "r": 0
+        }
+      },
+      {
+        "monster": "skeleton-warrior",
+        "position": {
+          "q": 1,
+          "r": 1
+        }
+      }
+    ]
+  },
+  {
+    "id": "goblin-warband",
+    "name": "Goblin warband",
+    "description": "A war chief behind a shield wall, scouts on both wings. Their shields only cover the front.",
+    "recommendedLevel": 20,
+    "arenaRadius": 6,
+    "blocked": [
+      {
+        "q": 4,
+        "r": -4
+      },
+      {
+        "q": 1,
+        "r": -3
+      },
+      {
+        "q": 0,
+        "r": 0
+      },
+      {
+        "q": -2,
+        "r": 3
+      },
+      {
+        "q": 0,
+        "r": 4
+      }
+    ],
+    "playerStarts": [
+      {
+        "q": -4,
+        "r": -1
+      },
+      {
+        "q": -5,
+        "r": 0
+      },
+      {
+        "q": -5,
+        "r": 1
+      },
+      {
+        "q": -5,
+        "r": 2
+      }
+    ],
+    "monsters": [
+      {
+        "monster": "goblin-scout",
+        "position": {
+          "q": 5,
+          "r": -4
+        }
+      },
+      {
+        "monster": "goblin-shieldbearer",
+        "position": {
+          "q": 3,
+          "r": -2
+        }
+      },
+      {
+        "monster": "goblin-shieldbearer",
+        "position": {
+          "q": 2,
+          "r": 0
+        }
+      },
+      {
+        "monster": "goblin-chief",
+        "position": {
+          "q": 3,
+          "r": 0
+        },
+        "elite": {
+          "name": "Grukk the Loud",
+          "extraSkills": ["web-spit"]
+        }
+      },
+      {
+        "monster": "goblin-shieldbearer",
+        "position": {
+          "q": 1,
+          "r": 2
+        }
+      },
+      {
+        "monster": "goblin-scout",
+        "position": {
+          "q": 1,
+          "r": 4
+        }
+      }
+    ]
+  },
+  {
+    "id": "bone-gallery",
+    "name": "Bone gallery",
+    "description": "Skeleton archers shoot from behind a broken barricade. Use the gaps and the cover to reach them.",
+    "recommendedLevel": 20,
+    "arenaRadius": 5,
+    "blocked": [
+      {
+        "q": 3,
+        "r": -5
+      },
+      {
+        "q": 3,
+        "r": -4
+      },
+      {
+        "q": 0,
+        "r": -3
+      },
+      {
+        "q": 2,
+        "r": -2
+      },
+      {
+        "q": -1,
+        "r": -1
+      },
+      {
+        "q": 1,
+        "r": 0
+      },
+      {
+        "q": -2,
+        "r": 1
+      },
+      {
+        "q": 0,
+        "r": 2
+      },
+      {
+        "q": -3,
+        "r": 3
+      },
+      {
+        "q": -1,
+        "r": 4
+      },
+      {
+        "q": -2,
+        "r": 5
+      }
+    ],
+    "playerStarts": [
+      {
+        "q": -4,
+        "r": 0
+      },
+      {
+        "q": -5,
+        "r": 1
+      },
+      {
+        "q": -5,
+        "r": 2
+      },
+      {
+        "q": -5,
+        "r": 3
+      }
+    ],
+    "monsters": [
+      {
+        "monster": "skeleton-archer",
+        "position": {
+          "q": 5,
+          "r": -5
+        }
+      },
+      {
+        "monster": "skeleton-archer",
+        "position": {
+          "q": 4,
+          "r": -3
+        }
+      },
+      {
+        "monster": "skeleton-warrior",
+        "position": {
+          "q": 2,
+          "r": -1
+        }
+      },
+      {
+        "monster": "bone-priest",
+        "position": {
+          "q": 4,
+          "r": -1
+        }
+      },
+      {
+        "monster": "skeleton-archer",
+        "position": {
+          "q": 5,
+          "r": 0
+        }
+      },
+      {
+        "monster": "skeleton-warrior",
+        "position": {
+          "q": 1,
+          "r": 1
+        }
+      },
+      {
+        "monster": "skeleton-archer",
+        "position": {
+          "q": 1,
+          "r": 3
+        }
+      }
+    ]
+  },
+  {
+    "id": "ossuary",
+    "name": "Ossuary",
+    "description": "A hall of the dead: a line of skeleton warriors, two priests mending them and archers at the back.",
+    "recommendedLevel": 20,
+    "arenaRadius": 6,
+    "blocked": [
+      {
+        "q": 1,
+        "r": -4
+      },
+      {
+        "q": 1,
+        "r": -2
+      },
+      {
+        "q": -1,
+        "r": 2
+      },
+      {
+        "q": -3,
+        "r": 4
+      }
+    ],
+    "playerStarts": [
+      {
+        "q": -4,
+        "r": -1
+      },
+      {
+        "q": -5,
+        "r": 0
+      },
+      {
+        "q": -5,
+        "r": 1
+      },
+      {
+        "q": -5,
+        "r": 2
+      }
+    ],
+    "monsters": [
+      {
+        "monster": "skeleton-archer",
+        "position": {
+          "q": 5,
+          "r": -5
+        }
+      },
+      {
+        "monster": "skeleton-warrior",
+        "position": {
+          "q": 3,
+          "r": -3
+        }
+      },
+      {
+        "monster": "bone-priest",
+        "position": {
+          "q": 4,
+          "r": -2
+        }
+      },
+      {
+        "monster": "skeleton-warrior",
+        "position": {
+          "q": 1,
+          "r": 0
+        }
+      },
+      {
+        "monster": "bone-priest",
+        "position": {
+          "q": 2,
+          "r": 2
+        }
+      },
+      {
+        "monster": "skeleton-warrior",
+        "position": {
+          "q": 0,
+          "r": 3
+        }
+      },
+      {
+        "monster": "skeleton-archer",
+        "position": {
+          "q": 0,
+          "r": 5
+        }
+      }
+    ]
+  },
+  {
+    "id": "gnawers-warren",
+    "name": "Gnawer's warren",
+    "description": "Rats pour in from every tunnel, driven on by an old survivor's screech. There is no back line here.",
+    "recommendedLevel": 20,
+    "arenaRadius": 5,
+    "blocked": [
+      {
+        "q": 0,
+        "r": -3
+      },
+      {
+        "q": 2,
+        "r": -2
+      },
+      {
+        "q": 0,
+        "r": 2
+      },
+      {
+        "q": -3,
+        "r": 3
+      }
+    ],
+    "playerStarts": [
+      {
+        "q": -2,
+        "r": 0
+      },
+      {
+        "q": -1,
+        "r": 0
+      },
+      {
+        "q": -2,
+        "r": 1
+      },
+      {
+        "q": -1,
+        "r": 1
+      }
+    ],
+    "monsters": [
+      {
+        "monster": "giant-rat",
+        "position": {
+          "q": 1,
+          "r": -5
+        }
+      },
+      {
+        "monster": "giant-rat",
+        "position": {
+          "q": 4,
+          "r": -5
+        }
+      },
+      {
+        "monster": "giant-rat",
+        "position": {
+          "q": -2,
+          "r": -3
+        }
+      },
+      {
+        "monster": "giant-rat",
+        "position": {
+          "q": 5,
+          "r": -3
+        }
+      },
+      {
+        "monster": "giant-rat",
+        "position": {
+          "q": 5,
+          "r": -1
+        }
+      },
+      {
+        "monster": "giant-rat",
+        "position": {
+          "q": -5,
+          "r": 0
+        }
+      },
+      {
+        "monster": "giant-rat",
+        "position": {
+          "q": 3,
+          "r": 0
+        },
+        "elite": {
+          "name": "Old Gnawer",
+          "extraSkills": ["war-cry"]
+        }
+      },
+      {
+        "monster": "giant-rat",
+        "position": {
+          "q": -5,
+          "r": 3
+        }
+      },
+      {
+        "monster": "giant-rat",
+        "position": {
+          "q": 2,
+          "r": 3
+        }
+      },
+      {
+        "monster": "giant-rat",
+        "position": {
+          "q": -4,
+          "r": 5
+        }
+      },
+      {
+        "monster": "giant-rat",
+        "position": {
+          "q": -1,
+          "r": 5
+        }
+      }
     ]
   }
 ]
