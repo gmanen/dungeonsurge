@@ -11,6 +11,8 @@ Guillaume owns design decisions, playtesting and taste.
   decision. If a task seems to need that, stop and ask.
 - `docs/design/12-milestones-and-roadmap.md`: what the current milestone
   includes and, as important, what it excludes.
+- `docs/architecture.md`: how the code is organised and the contracts between
+  its parts (combat state, commands, events).
 
 Current milestone: **M1, combat sandbox** (M0, foundations, is this setup).
 
@@ -18,8 +20,8 @@ Current milestone: **M1, combat sandbox** (M0, foundations, is this setup).
 
 | Path               | What                                                                                |
 | ------------------ | ----------------------------------------------------------------------------------- |
-| `packages/core`    | Pure rules core: no DOM, no rendering, no I/O. Deterministic.                       |
-| `packages/content` | Game data (`data/*.json`), Zod schemas, cross-file validation, loader.              |
+| `packages/content` | Game data (`data/*.json`), Zod schemas, cross-file validation, lookups.             |
+| `packages/core`    | Pure rules: combat engine, character builds, AI, simulation. Deterministic.         |
 | `apps/client`      | Vite + PixiJS browser client. Renders core state and sends commands; no rules here. |
 | `docs/design`      | Design docs split from the GDD.                                                     |
 
@@ -29,20 +31,25 @@ Current milestone: **M1, combat sandbox** (M0, foundations, is this setup).
    affixes, items, monsters, tuning numbers (loadout limit, elite thresholds...)
    live in `packages/content/data`. Code reads them by id. Never hard-code a list
    of job ids, stat names or similar in `core` or `client`.
-2. **Adding a kind of data** means: a Zod schema in `schemas.ts`, cross-file
-   checks in `validate.ts`, and a mutation test in `content.test.ts` that proves
-   the new check fires.
+2. **Adding a kind of data** means: a Zod schema in `schemas/<area>.ts`,
+   cross-file checks in `validate/<area>.ts`, and a mutation test (see
+   `issuesFor` in `packages/content/test/helpers.ts`) that proves the new check
+   fires.
 3. **Determinism.** Never use `Math.random()` or `Date.now()` in `core`. Take an
    `Rng` (`createRng(seed)`) and pass it down. Same seed and inputs, same result.
 4. **Core stays pure.** `core` must not import from `client`, the DOM, Pixi or
    Node APIs. State must be serialisable (plain objects, no classes with hidden
-   state), for saves and future server validation (D1).
+   state), for saves and future server validation (D1). A fight changes only
+   through `applyCommand`, and every change emits a `CombatEvent`.
 5. **Keep combat model-agnostic where cheap (D17).** Describe skills by target,
    range, area, cooldown and scaled attributes, so a different combat client
    could reuse them.
 6. **Tests with every rule.** Each combat or progression rule gets a Vitest test
-   that states it in game terms ("a spear hits two hexes away").
-7. **Small changes.** One task, one focused PR. Update the matching design doc
+   that states it in game terms ("a spear hits two hexes away"). Use the helpers
+   in `packages/core/test/helpers.ts`.
+7. **Errors the player sees are sentences.** A refused command or an illegal
+   build explains itself in plain words ("Brakk has already acted this turn.").
+8. **Small changes.** One task, one focused PR. Update the matching design doc
    if behaviour or data shape changes; record new decisions in the decisions log
    only when Guillaume made them.
 

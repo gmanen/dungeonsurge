@@ -1,0 +1,128 @@
+/** Shared helpers for rules tests. Import from here rather than re-creating fights by hand. */
+import { loadContent, type Content } from "@dungeonsurge/content";
+import { expect } from "vitest";
+import {
+  applyCommand,
+  createCombat,
+  hex,
+  type CombatEvent,
+  type CombatState,
+  type Command,
+  type Hex,
+  type TeamId,
+  type UnitSpec,
+} from "../src/index.ts";
+
+/** The real game data. */
+export const content: Content = loadContent();
+
+/**
+ * The real data with luck removed: every attack hits and nothing crits.
+ * Use it when a test is about a rule, not about dice.
+ */
+export const sureContent: Content = (() => {
+  const c = JSON.parse(JSON.stringify(content)) as Content;
+  c.rules.combat.hit = { base: 1, perPoint: 0, min: 1, max: 1 };
+  c.rules.combat.crit = { base: 0, perDex: 0, multiplier: 1 };
+  return c;
+})();
+
+/** A plain unit: 5 in every stat, a sword-like attack, no skills. Override what the test is about. */
+export function spec(overrides: Partial<UnitSpec> = {}): UnitSpec {
+  return {
+    name: "Unit",
+    kind: "character",
+    sourceId: "test",
+    level: 1,
+    stats: { str: 5, dex: 5, agi: 5, con: 5, int: 5, spi: 5 },
+    armor: 0,
+    attack: { range: 1, damage: 6, stat: "str" },
+    skills: {},
+    loadout: [],
+    onHit: [],
+    tags: [],
+    ...overrides,
+  };
+}
+
+export interface Placement {
+  team: TeamId;
+  at: [q: number, r: number];
+  spec?: Partial<UnitSpec>;
+}
+
+/**
+ * Starts a fight on an empty arena. Units get ids p1, p2... and m1, m2... in
+ * the order given per team.
+ */
+export function startFight(
+  units: Placement[],
+  options: {
+    seed?: number;
+    radius?: number;
+    blocked?: Array<[number, number]>;
+    content?: Content;
+  } = {},
+): CombatState {
+  return createCombat(options.content ?? sureContent, {
+    seed: options.seed ?? 1,
+    arenaRadius: options.radius ?? 5,
+    blocked: (options.blocked ?? []).map(([q, r]) => hex(q, r)),
+    units: units.map((u) => ({ spec: spec(u.spec), team: u.team, position: hex(...u.at) })),
+  }).state;
+}
+
+/** Applies a command that must be legal; returns the new state and its events. */
+export function act(
+  state: CombatState,
+  command: Command,
+  c: Content = sureContent,
+): { state: CombatState; events: CombatEvent[] } {
+  const result = applyCommand(c, state, command);
+  if (!result.ok) throw new Error(`expected a legal command, got: ${result.error}`);
+  return { state: result.state, events: result.events };
+}
+
+/** The error an illegal command produces. Fails the test if the command is accepted. */
+export function refusal(state: CombatState, command: Command, c: Content = sureContent): string {
+  const result = applyCommand(c, state, command);
+  expect(result.ok, "expected the command to be refused").toBe(false);
+  return result.ok ? "" : result.error;
+}
+
+/** Ends turns until it is `unitId`'s turn. Returns the state and every event on the way. */
+export function turnOf(
+  state: CombatState,
+  unitId: string,
+  c: Content = sureContent,
+): { state: CombatState; events: CombatEvent[] } {
+  const events: CombatEvent[] = [];
+  for (let i = 0; i < 200 && state.turn && state.turn.unit !== unitId; i++) {
+    const step = act(state, { type: "endTurn" }, c);
+    state = step.state;
+    events.push(...step.events);
+  }
+  expect(state.turn?.unit, `it never became ${unitId}'s turn`).toBe(unitId);
+  return { state, events };
+}
+
+/** Ends `unitId`'s current turn and comes back to its next one. */
+export function nextTurnOf(
+  state: CombatState,
+  unitId: string,
+  c: Content = sureContent,
+): { state: CombatState; events: CombatEvent[] } {
+  const first = act(turnOf(state, unitId, c).state, { type: "endTurn" }, c);
+  const rest = turnOf(first.state, unitId, c);
+  return { state: rest.state, events: [...first.events, ...rest.events] };
+}
+
+export const at = (q: number, r: number): Hex => hex(q, r);
+
+/** Events of one type, typed. */
+export function eventsOf<T extends CombatEvent["type"]>(
+  events: CombatEvent[],
+  type: T,
+): Array<Extract<CombatEvent, { type: T }>> {
+  return events.filter((e): e is Extract<CombatEvent, { type: T }> => e.type === type);
+}

@@ -1,0 +1,35 @@
+import type { Checker } from "./context.ts";
+
+/** Unique ids in every list, and rarity ordering. */
+export const checkBasics: Checker = ({ c, err }) => {
+  const lists = {
+    stats: c.stats,
+    rarities: c.rarities,
+    slots: c.slots,
+    jobs: c.jobs,
+    skills: c.skills,
+    statuses: c.statuses,
+    terrains: c.terrains,
+    affixes: c.affixes,
+    items: c.items,
+    monsters: c.monsters,
+    encounters: c.encounters,
+    presets: c.presets,
+    parties: c.parties,
+  };
+  for (const [name, list] of Object.entries(lists)) {
+    const seen = new Set<string>();
+    for (const { id } of list) {
+      if (seen.has(id)) err(`${name}: duplicate id "${id}"`);
+      seen.add(id);
+    }
+  }
+
+  // Affix counts never decrease as rarity goes up (D12, D19).
+  c.rarities.forEach((r, i) => {
+    const prev = c.rarities[i - 1];
+    if (prev && r.affixCount < prev.affixCount) {
+      err(`rarities: "${r.id}" has fewer affixes than "${prev.id}" (list is ordered low to high)`);
+    }
+  });
+};

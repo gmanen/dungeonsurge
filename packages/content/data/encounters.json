@@ -1,0 +1,47 @@
+[
+  {
+    "id": "rat-cellar",
+    "name": "Rat cellar",
+    "description": "A warm-up: a pack of giant rats in an open room.",
+    "arenaRadius": 5,
+    "blocked": [
+      { "q": 0, "r": 0 },
+      { "q": 1, "r": -1 }
+    ],
+    "playerStarts": [
+      { "q": -4, "r": 1 },
+      { "q": -4, "r": 2 },
+      { "q": -3, "r": 3 },
+      { "q": -5, "r": 3 }
+    ],
+    "monsters": [
+      { "monster": "giant-rat", "position": { "q": 3, "r": -1 } },
+      { "monster": "giant-rat", "position": { "q": 4, "r": -2 } },
+      { "monster": "giant-rat", "position": { "q": 3, "r": 1 } },
+      { "monster": "giant-rat", "position": { "q": 4, "r": 0 } }
+    ]
+  },
+  {
+    "id": "goblin-camp",
+    "name": "Goblin camp",
+    "description": "A chief, two scouts with bows and a spider behind cover.",
+    "arenaRadius": 5,
+    "blocked": [
+      { "q": 0, "r": -2 },
+      { "q": 0, "r": 2 },
+      { "q": 1, "r": 0 }
+    ],
+    "playerStarts": [
+      { "q": -4, "r": 1 },
+      { "q": -4, "r": 2 },
+      { "q": -3, "r": 3 },
+      { "q": -5, "r": 3 }
+    ],
+    "monsters": [
+      { "monster": "goblin-chief", "position": { "q": 3, "r": 0 } },
+      { "monster": "goblin-scout", "position": { "q": 4, "r": -3 } },
+      { "monster": "goblin-scout", "position": { "q": 4, "r": 1 } },
+      { "monster": "cave-spider", "position": { "q": 2, "r": -3 } }
+    ]
+  }
+]

@@ -1,0 +1,47 @@
+/**
+ * Zod schemas for every game rule list (GDD 11.1, project principle:
+ * rule lists live in data, never hard-coded). One file per area.
+ *
+ * Schemas check the SHAPE of each data file. Cross-references between
+ * files (a skill's job exists, the job tree has no loops...) are checked in
+ * `../validate/`.
+ *
+ * Objects are strict: an unknown key (usually a typo) is an error.
+ */
+import { z } from "zod";
+import { RaritySchema, SlotSchema, StatSchema } from "./basics.ts";
+import { CharacterBuildSchema, PartySchema } from "./builds.ts";
+import { AffixSchema, ItemSchema } from "./gear.ts";
+import { JobSchema } from "./jobs.ts";
+import { EncounterSchema, MonsterSchema } from "./monsters.ts";
+import { RulesSchema } from "./rules.ts";
+import { SkillSchema, StatusSchema, TerrainSchema } from "./skills.ts";
+
+export * from "./common.ts";
+export * from "./basics.ts";
+export * from "./jobs.ts";
+export * from "./skills.ts";
+export * from "./gear.ts";
+export * from "./builds.ts";
+export * from "./monsters.ts";
+export * from "./rules.ts";
+
+/** One key per file in `data/`. */
+export const ContentSchema = z.strictObject({
+  stats: z.array(StatSchema).min(1),
+  rarities: z.array(RaritySchema).min(1),
+  slots: z.array(SlotSchema).min(1),
+  jobs: z.array(JobSchema).min(1),
+  skills: z.array(SkillSchema),
+  statuses: z.array(StatusSchema),
+  terrains: z.array(TerrainSchema),
+  affixes: z.array(AffixSchema),
+  items: z.array(ItemSchema),
+  monsters: z.array(MonsterSchema),
+  encounters: z.array(EncounterSchema),
+  presets: z.array(CharacterBuildSchema),
+  parties: z.array(PartySchema),
+  rules: RulesSchema,
+});
+
+export type Content = z.infer<typeof ContentSchema>;

@@ -1,4 +1,4 @@
-import type { Content, Skill } from "./schemas.ts";
+import type { Content, Skill } from "./schemas/index.ts";
 
 /** Value of a level-scaled attribute: base + perLevel * (level - 1). Level 0 = not learned. */
 export function scaledValue(scaling: { base: number; perLevel: number }, level: number): number {

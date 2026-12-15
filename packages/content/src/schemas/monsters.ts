@@ -1,0 +1,34 @@
+import { z } from "zod";
+import { AttackSchema, HexSchema, Id, NonNegInt, PositiveInt, StatMap } from "./common.ts";
+
+export const MonsterSchema = z.strictObject({
+  id: Id,
+  name: z.string().min(1),
+  level: PositiveInt,
+  /** Must list every stat in stats.json. */
+  stats: StatMap,
+  armor: NonNegInt.optional(),
+  attack: AttackSchema,
+  /** Job-less skills this monster can use. */
+  skills: z.array(Id),
+  /** AI profile id. */
+  ai: z.enum(["rusher", "kiter", "ambusher", "support"]),
+  tags: z.array(Id),
+});
+
+/** One fight: an arena, where the party starts and which monsters stand where. */
+export const EncounterSchema = z.strictObject({
+  id: Id,
+  name: z.string().min(1),
+  description: z.string().min(1),
+  /** The arena is a hexagon of this radius around (0, 0). */
+  arenaRadius: PositiveInt,
+  /** Impassable hexes (walls, pillars). They also block line of sight. */
+  blocked: z.array(HexSchema),
+  /** Start hexes for the party, in party order. */
+  playerStarts: z.array(HexSchema).min(1),
+  monsters: z.array(z.strictObject({ monster: Id, position: HexSchema })).min(1),
+});
+
+export type Monster = z.infer<typeof MonsterSchema>;
+export type Encounter = z.infer<typeof EncounterSchema>;

@@ -1,0 +1,7 @@
+[
+  {
+    "id": "starter",
+    "name": "Starter party",
+    "members": ["warrior-sword-and-board", "acolyte-healer", "mage-fire", "thief-daggers"]
+  }
+]

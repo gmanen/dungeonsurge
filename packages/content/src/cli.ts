@@ -1,6 +1,6 @@
 /** `pnpm validate:content`: prints every data issue, exits 1 if any. */
 import { rawContent } from "./index.ts";
-import { validateContent } from "./validate.ts";
+import { validateContent } from "./validate/index.ts";
 
 const result = validateContent(rawContent);
 if (result.ok) {
