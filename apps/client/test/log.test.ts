@@ -1,9 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { applyCommand, hex, type CombatEvent, type CombatState } from "@dungeonsurge/core";
-import { describeEvent, isHex, type Names } from "../src/log.ts";
+import { endSummary } from "../src/hud/endScreen.ts";
+import { describeEvent, endSentence, isHex, type Names } from "../src/log.ts";
 import { createNames } from "../src/names.ts";
 import { applyEvent } from "../src/view.ts";
-import { content, firstFight, plainNames, skirmish, unitOn } from "./helpers.ts";
+import {
+  activeSkillOf,
+  companionFight,
+  companionJob,
+  content,
+  contentWithSkill,
+  firstFight,
+  plainNames,
+  skirmish,
+  unitOfPart,
+  unitOn,
+} from "./helpers.ts";
 
 const line = (event: CombatEvent, names: Names = plainNames): string =>
   describeEvent(event, names).text;
@@ -34,6 +46,7 @@ describe("combat log sentences", () => {
       { type: "terrainChanged", hex: { q: 1, r: 0 }, terrain: "burning-ground" },
       { type: "pushed", unit: "m1", from: { q: 1, r: 0 }, to: { q: 2, r: 0 } },
       { type: "reacted", unit: "p1", skill: "shield-block" },
+      { type: "reacted", unit: "p2", skill: "guard", protects: "p1" },
       { type: "downed", unit: "m1" },
       { type: "combatEnded", winner: "players" },
     ];
@@ -152,6 +165,71 @@ describe("combat log sentences", () => {
     expect(line({ type: "combatEnded", winner: "draw" })).toBe("Nobody is left standing.");
   });
 
+  it("says a turn is a companion's: its moves are not the player's", () => {
+    const parts: Names = {
+      ...plainNames,
+      part: (id) => (id === "p1" ? "leader" : id === "p2" ? "companion" : "enemy"),
+    };
+    expect(line({ type: "turnStarted", unit: "p1" }, parts)).toBe("[p1]'s turn.");
+    expect(line({ type: "turnStarted", unit: "p2" }, parts)).toBe("[p2]'s turn (companion).");
+    expect(line({ type: "turnStarted", unit: "m1" }, parts)).toBe("[m1]'s turn.");
+  });
+
+  it("says why a rule with a trigger was used, after the skill and its target", () => {
+    const used: CombatEvent = {
+      type: "skillUsed",
+      unit: "p2",
+      skill: "exploit",
+      target: { q: 1, r: 0 },
+      area: [],
+    };
+    const names: Names = { ...plainNames, unitAt: () => "[m1]", reason: () => "it is Weak" };
+    expect(line(used, names)).toBe("[p2] uses <exploit> on [m1]: it is Weak.");
+    // A skill without a trigger has no reason to give.
+    expect(line(used, { ...names, reason: () => undefined })).toBe("[p2] uses <exploit> on [m1].");
+  });
+
+  it("says when a companion attacks the enemy its leader attacked last", () => {
+    const attack = { type: "attacked", unit: "p2", target: "m1", hit: true, crit: false } as const;
+    const names: Names = { ...plainNames, attackNote: () => "[p1]'s target" };
+    expect(line(attack, names)).toBe("[p2] attacks [m1] ([p1]'s target): hit");
+    expect(line(attack, { ...names, attackNote: () => undefined })).toBe("[p2] attacks [m1]: hit");
+  });
+
+  it("a reaction that protects somebody else says who steps in for whom, after its rule in the data", () => {
+    // The engine's contract: `reacted` with `protects`, the unit the reaction is for.
+    const reacted: CombatEvent = { type: "reacted", unit: "p2", skill: "guard", protects: "p1" };
+    const ruled = (kind: string | undefined): Names => ({ ...plainNames, reaction: () => kind });
+
+    expect(describeEvent(reacted, ruled("intercept"))).toEqual({
+      tone: "action",
+      text: "[p2] steps in to take the hit for [p1] (<guard>).",
+    });
+    expect(line(reacted, ruled("guard"))).toBe("[p2] takes part of the hit for [p1] (<guard>).");
+    // A kind of reaction added later, or names that do not know the rule.
+    expect(line(reacted, ruled("mirror"))).toBe("[p2] reacts with <guard> to protect [p1].");
+    expect(line(reacted)).toBe("[p2] reacts with <guard> to protect [p1].");
+    // A reaction for oneself is just a reaction.
+    expect(line({ type: "reacted", unit: "p2", skill: "guard" }, ruled("intercept"))).toBe(
+      "[p2] reacts with <guard>.",
+    );
+    expect(line({ ...reacted, protects: "p2" }, ruled("intercept"))).toBe(
+      "[p2] reacts with <guard>.",
+    );
+  });
+
+  it("when the player's character is down the fight is lost, and the last line says so", () => {
+    const lost: CombatEvent = { type: "combatEnded", winner: "monsters" };
+    expect(line(lost, { ...plainNames, fallenLeader: () => "Brakk" })).toBe(
+      "Brakk is down: the fight is lost.",
+    );
+    expect(endSentence("monsters", "Brakk")).toBe("Brakk is down: the fight is lost.");
+    // A win or a draw is told the same whoever fell on the way.
+    expect(endSentence("players", "Brakk")).toBe("The party wins.");
+    expect(endSentence("draw", "Brakk")).toBe("Nobody is left standing.");
+    expect(endSentence("monsters")).toBe("The monsters win.");
+  });
+
   it("still writes a readable line for an event type added later", () => {
     const future = { type: "shieldRaised", unit: "p1", amount: 3, against: "m2" };
     expect(describeEvent(future, plainNames)).toEqual({
@@ -235,5 +313,203 @@ describe("names from the data and the fight", () => {
     expect(names.hasFlag?.(first.id, "hidden")).toBe(false);
     expect(names.hasFlag?.(second.id, "stun")).toBe(false);
     expect(names.hasFlag?.("nobody", "stun")).toBe(false);
+  });
+});
+
+describe("what companions do, and why, from the fight and the data", () => {
+  const [statusA, statusB] = content.statuses;
+  if (!statusA || !statusB) throw new Error("the data needs two statuses for these tests");
+  const carrying = (status: string) => ({ status, turnsLeft: 2, potency: 1 });
+
+  /**
+   * A fight where the companion knows one more rule, written for the test:
+   * the companion job's own active skill with another trigger.
+   */
+  function fightWithRule(patch: Parameters<typeof contentWithSkill>[1]) {
+    const data = contentWithSkill(activeSkillOf(companionJob()), patch);
+    const open = companionFight();
+    const companion = unitOfPart(open, "companion");
+    const state: CombatState = {
+      ...open,
+      units: {
+        ...open.units,
+        [companion.id]: {
+          ...companion,
+          skills: { ...companion.skills, [patch.id]: 1 },
+          loadout: [patch.id],
+        },
+      },
+    };
+    return {
+      data,
+      state,
+      leader: unitOfPart(state, "leader"),
+      companion: unitOfPart(state, "companion"),
+      enemy: unitOfPart(state, "enemy"),
+    };
+  }
+
+  it("knows the player's character, its companions and the enemies", () => {
+    const state = companionFight();
+    const names = createNames(content, state);
+    expect(names.part?.(unitOfPart(state, "leader").id)).toBe("leader");
+    expect(names.part?.(unitOfPart(state, "companion").id)).toBe("companion");
+    expect(names.part?.(unitOfPart(state, "enemy").id)).toBe("enemy");
+    expect(names.part?.("nobody")).toBeUndefined();
+  });
+
+  it("a companion uses a rule on an enemy: the log names the status the enemy carries", () => {
+    const { data, state, companion, enemy } = fightWithRule({
+      id: "test-rule",
+      name: "Test Rule",
+      trigger: [{ type: "targetHasStatus", statuses: [statusA.id, statusB.id] }],
+    });
+    const marked: CombatState = {
+      ...state,
+      units: { ...state.units, [enemy.id]: { ...enemy, statuses: [carrying(statusB.id)] } },
+    };
+    const names = createNames(data, marked);
+    const used: CombatEvent = {
+      type: "skillUsed",
+      unit: companion.id,
+      skill: "test-rule",
+      target: enemy.position,
+      area: [enemy.position],
+    };
+    expect(line(used, names)).toBe(
+      `${names.unit(companion.id)} uses Test Rule on ${names.unit(enemy.id)}: it is ${statusB.name}.`,
+    );
+  });
+
+  it("a rule aimed at the leader names the leader in its reason; 'the target is the leader' alone is no reason", () => {
+    const base = activeSkillOf(companionJob());
+    const aimedAtAlly = { ...base.targeting, target: "ally" } as NonNullable<typeof base.targeting>;
+    const { data, state, leader, companion } = fightWithRule({
+      id: "test-mend",
+      name: "Test Mend",
+      targeting: aimedAtAlly,
+      trigger: [{ type: "targetIsLeader" }, { type: "targetHpBelow", ratio: "threshold" }],
+      attributes: { ...base.attributes, threshold: { base: 0.5, perLevel: 0 } },
+    });
+    const names = createNames(data, state);
+    const who = names.unit(leader.id);
+    const used: CombatEvent = {
+      type: "skillUsed",
+      unit: companion.id,
+      skill: "test-mend",
+      target: leader.position,
+      area: [leader.position],
+    };
+    expect(line(used, names)).toBe(
+      `${names.unit(companion.id)} uses Test Mend on ${who}: ${who} is below 50% HP.`,
+    );
+
+    const plain = fightWithRule({
+      id: "test-ward",
+      name: "Test Ward",
+      targeting: aimedAtAlly,
+      trigger: [{ type: "targetIsLeader" }],
+    });
+    const wardNames = createNames(plain.data, plain.state);
+    expect(line({ ...used, skill: "test-ward" }, wardNames)).toBe(
+      `${wardNames.unit(companion.id)} uses Test Ward on ${who}.`,
+    );
+  });
+
+  it("every rule a companion of the data can use has a reason in words", () => {
+    const state = companionFight();
+    const names = createNames(content, state);
+    const enemy = unitOfPart(state, "enemy");
+    const leader = unitOfPart(state, "leader");
+    const companions = Object.values(state.units).filter((u) => u.role === "companion");
+    for (const companion of companions) {
+      for (const id of companion.loadout) {
+        const skill = content.skills.find((s) => s.id === id);
+        if (!skill?.trigger) continue;
+        const target = skill.targeting?.target === "ally" ? leader : enemy;
+        const reason = names.reason?.(companion.id, id, target.position);
+        if (skill.trigger.every((c) => c.type === "targetIsLeader")) {
+          expect(reason, id).toBeUndefined();
+        } else {
+          expect(reason, id).toMatch(/\S/);
+          expect(reason, id).not.toMatch(/undefined|NaN|\[object|the leader/);
+        }
+      }
+    }
+    // A skill without a trigger, or one the data does not have: no reason.
+    const first = companions[0];
+    if (first) expect(names.reason?.(first.id, "not-a-skill", enemy.position)).toBeUndefined();
+  });
+
+  it("a companion attacking the enemy the leader attacked last is said to follow the leader", () => {
+    const open = companionFight();
+    const leader = unitOfPart(open, "leader");
+    const companion = unitOfPart(open, "companion");
+    const [focus, other] = Object.values(open.units).filter((u) => u.team !== leader.team);
+    if (!focus) throw new Error("the fight has no enemy");
+    const state: CombatState = { ...open, focus: focus.id };
+    const names = createNames(content, state);
+    const attack = { type: "attacked", hit: true, crit: false } as const;
+
+    expect(line({ ...attack, unit: companion.id, target: focus.id }, names)).toBe(
+      `${names.unit(companion.id)} attacks ${names.unit(focus.id)} (${names.unit(leader.id)}'s target): hit`,
+    );
+    // The leader's own attack, or a companion's on somebody else, needs no note.
+    expect(names.attackNote?.(leader.id, focus.id)).toBeUndefined();
+    if (other) expect(names.attackNote?.(companion.id, other.id)).toBeUndefined();
+    // Before the leader has attacked anyone there is no target to follow.
+    expect(createNames(content, open).attackNote?.(companion.id, focus.id)).toBeUndefined();
+  });
+
+  it("names the kind of a reaction from its rule in the data", () => {
+    const names = createNames(content, companionFight());
+    for (const skill of content.skills.filter((s) => s.reaction)) {
+      expect(names.reaction?.(skill.id)).toBe(skill.reaction?.type);
+    }
+    expect(names.reaction?.(activeSkillOf(companionJob()).id)).toBeUndefined();
+  });
+
+  it("the leader down with a companion standing: the log and the end screen say the fight is lost", () => {
+    const open = companionFight();
+    const leader = unitOfPart(open, "leader");
+    const companions = Object.values(open.units).filter((u) => u.role === "companion");
+    const lost: CombatState = {
+      ...open,
+      winner: "monsters",
+      turn: null,
+      round: 3,
+      units: { ...open.units, [leader.id]: { ...leader, hp: 0, downed: true } },
+    };
+    const names = createNames(content, lost);
+    const who = names.unit(leader.id);
+
+    expect(names.fallenLeader?.()).toBe(who);
+    expect(createNames(content, open).fallenLeader?.()).toBeUndefined();
+    expect(line({ type: "combatEnded", winner: "monsters" }, names)).toBe(
+      `${who} is down: the fight is lost.`,
+    );
+
+    const summary = endSummary(lost, names.unit);
+    expect(summary.sentence).toBe(`${who} is down: the fight is lost after 3 rounds.`);
+    const standing = companions.map((u) => names.unit(u.id));
+    expect(summary.note).toBe(
+      `${standing.length === 1 ? `${standing[0]} was` : `${standing.slice(0, -1).join(", ")} and ${standing.at(-1)} were`} still standing: a fight is over when your character goes down.`,
+    );
+
+    // Everybody down, or a win: nothing to explain.
+    const wiped: CombatState = {
+      ...lost,
+      units: Object.fromEntries(
+        Object.entries(lost.units).map(([id, u]) => [
+          id,
+          u.team === leader.team ? { ...u, downed: true } : u,
+        ]),
+      ),
+    };
+    expect(endSummary(wiped, names.unit).note).toBeNull();
+    expect(endSummary({ ...open, winner: "players", round: 2 }, names.unit)).toEqual({
+      sentence: "The party wins after 2 rounds.",
+      note: null,
+    });
   });
 });

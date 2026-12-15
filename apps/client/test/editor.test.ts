@@ -1,26 +1,37 @@
 import { describe, expect, it } from "vitest";
-import { indexContent, type CharacterBuild } from "@dungeonsurge/content";
+import {
+  buildHolder,
+  companionJobs,
+  indexContent,
+  isCompanionJob,
+  type CharacterBuild,
+  type Content,
+} from "@dungeonsurge/content";
 import {
   affixOptions,
   buildUnitSpec,
   createCombat,
   encounterSetup,
   itemOptions,
+  loadoutOptions,
   skillOptions,
   unitResources,
   validateBuild,
   withItem,
   withLevel,
+  withLoadoutSkill,
   withSkillPoint,
 } from "@dungeonsurge/core";
 import {
   blankBuild,
+  blankFor,
   buildResult,
   draftFor,
   fitDraft,
   sameBuild,
   slotForBuild,
   withDraftAffix,
+  withLoadoutMove,
 } from "../src/setup/editor.ts";
 import {
   createLibrary,
@@ -28,7 +39,14 @@ import {
   LIBRARY_KEY,
   type StorageLike,
 } from "../src/setup/library.ts";
-import { content } from "./helpers.ts";
+import {
+  activeSkillOf,
+  companionJob,
+  companionPreset,
+  content,
+  contentWithSkill,
+  playerPreset,
+} from "./helpers.ts";
 
 const index = indexContent(content);
 
@@ -121,6 +139,155 @@ describe("what a build is worth, as the editor shows it", () => {
     // It can take its first skill point at once.
     const first = skillOptions(content, build).find((option) => option.canAdd);
     expect(first).toBeDefined();
+  });
+});
+
+describe("a companion in the editor (D22, D24)", () => {
+  /** Applies an edit of the rules core, or fails the test with its reason. */
+  const done = (edit: ReturnType<typeof withSkillPoint>): CharacterBuild => {
+    if (!edit.ok) throw new Error(edit.error);
+    return edit.build;
+  };
+
+  /**
+   * A companion that knows two rules and takes both into a fight. The data may
+   * give a companion job a single active skill: a second one is written for
+   * the test, a copy of the job's own under another id.
+   */
+  function withTwoRules(): { data: Content; build: CharacterBuild; rules: [string, string] } {
+    const job = companionJob();
+    const first = activeSkillOf(job);
+    const data = contentWithSkill(first, { id: "test-second-rule", name: "Second Rule" });
+    let build = blankBuild(data, 20, job.id);
+    for (const id of [first.id, "test-second-rule"]) {
+      // Whatever the first skill needs before it can be learned is learned on the way.
+      for (let i = 0; i < 40 && (build.skills[id] ?? 0) === 0; i++) {
+        const options = skillOptions(data, build);
+        const wanted = options.find((o) => o.skill.id === id);
+        const next = wanted?.canAdd ? wanted : options.find((o) => o.canAdd);
+        if (!next) throw new Error(`${id} cannot be learned: ${wanted?.addBlocker}`);
+        build = done(withSkillPoint(data, build, next.skill.id, 1));
+      }
+      build = done(withLoadoutSkill(data, build, id));
+    }
+    return { data, build, rules: [first.id, "test-second-rule"] };
+  }
+
+  it("a new companion of each companion job is that job alone, with points to spend, and legal", () => {
+    const jobs = companionJobs(content);
+    expect(jobs.length).toBeGreaterThan(0);
+    for (const job of jobs) {
+      const build = blankBuild(content, 12, job.id);
+      expect(build, job.id).toMatchObject({
+        name: `New ${job.name}`,
+        level: 12,
+        jobs: [job.id],
+        skills: {},
+        loadout: [],
+        equipment: [],
+      });
+      expect(buildHolder(content, build), job.id).toBe("companion");
+      expect(buildResult(content, build).problems, job.id).toEqual([]);
+      // Its small tree takes a first point at once (D24).
+      expect(
+        skillOptions(content, build).some((option) => option.canAdd),
+        job.id,
+      ).toBe(true);
+    }
+  });
+
+  it("a slot's new build is of the slot's kind: the player's character, or a companion", () => {
+    const own = blankFor(content, "player", 5);
+    const companion = blankFor(content, "companion", 5);
+    if (!own || !companion) throw new Error("the data has no job for one of the two kinds");
+    expect(buildHolder(content, own)).toBe("player");
+    expect(buildHolder(content, companion)).toBe("companion");
+    expect(companion.jobs).toEqual([companionJobs(content)[0]?.id]);
+    expect(companion.level).toBe(5);
+    // Without a companion job in the data there is no companion to start.
+    const noCompanions = { ...content, jobs: content.jobs.filter((job) => !isCompanionJob(job)) };
+    expect(blankFor(noCompanions, "companion")).toBeNull();
+    expect(blankFor(noCompanions, "player")).not.toBeNull();
+  });
+
+  it("an edited companion preset becomes a custom companion build, still a companion", () => {
+    const library = createLibrary(memoryStorage());
+    const base = companionPreset();
+    const slot = slotForBuild(content, library, { ...base, name: `${base.name} II` });
+    if (slot.kind !== "custom") throw new Error("expected a custom build");
+    expect(buildHolder(content, slot.build)).toBe("companion");
+    expect(validateBuild(content, slot.build)).toEqual([]);
+  });
+
+  it("moving a rule up or down changes the order its rules are tried in, and nothing else", () => {
+    const { data, build, rules } = withTwoRules();
+    expect(build.loadout).toEqual(rules);
+    expect(validateBuild(data, build)).toEqual([]);
+
+    const up = withLoadoutMove(data, build, rules[1], -1);
+    if (!up.ok) throw new Error(up.error);
+    expect(up.build.loadout).toEqual([rules[1], rules[0]]);
+    expect(up.build).toEqual({ ...build, loadout: [rules[1], rules[0]] });
+    expect(validateBuild(data, up.build)).toEqual([]);
+    // The fight gets the rules in that order.
+    expect(buildUnitSpec(data, up.build).loadout).toEqual([rules[1], rules[0]]);
+
+    const back = withLoadoutMove(data, up.build, rules[1], 1);
+    if (!back.ok) throw new Error(back.error);
+    expect(back.build.loadout).toEqual(rules);
+    // The build it was given is not changed.
+    expect(build.loadout).toEqual(rules);
+  });
+
+  it("refuses a move that goes nowhere, in a sentence", () => {
+    const { data, build, rules } = withTwoRules();
+    const name = (id: string) => indexContent(data).skills.get(id)?.name;
+    expect(withLoadoutMove(data, build, rules[0], -1)).toEqual({
+      ok: false,
+      error: `${name(rules[0])} is already first.`,
+    });
+    expect(withLoadoutMove(data, build, rules[1], 1)).toEqual({
+      ok: false,
+      error: "Second Rule is already last.",
+    });
+    const left = build.loadout.filter((id) => id !== rules[1]);
+    expect(withLoadoutMove(data, { ...build, loadout: left }, rules[1], -1)).toEqual({
+      ok: false,
+      error: "Second Rule is not in the loadout.",
+    });
+    expect(withLoadoutMove(data, build, "not-a-skill", 1)).toEqual({
+      ok: false,
+      error: '"not-a-skill" is not in the loadout.',
+    });
+  });
+
+  it("the player's own loadout is ordered the same way: the order is the keys its skills are on", () => {
+    const build = content.presets.find(
+      (p) => buildHolder(content, p) === "player" && p.loadout.length >= 2,
+    );
+    if (!build) throw new Error("no player preset with two skills in its loadout");
+    const [first, second, ...rest] = build.loadout as [string, string, ...string[]];
+    const moved = withLoadoutMove(content, build, first, 1);
+    if (!moved.ok) throw new Error(moved.error);
+    expect(moved.build.loadout).toEqual([second, first, ...rest]);
+    expect(validateBuild(content, moved.build)).toEqual(validateBuild(content, build));
+  });
+
+  it("a build that was already illegal can still be put in order", () => {
+    const { data, build, rules } = withTwoRules();
+    const overLevel = { ...build, level: 1 };
+    expect(validateBuild(data, overLevel).length).toBeGreaterThan(0);
+    const moved = withLoadoutMove(data, overLevel, rules[1], -1);
+    expect(moved.ok).toBe(true);
+  });
+
+  it("every rule a companion can take is offered once, and a player's skills are not among them", () => {
+    const build = blankBuild(content, 20, companionJob().id);
+    const mine = playerPreset();
+    const offered = skillOptions(content, build).map((option) => option.skill.id);
+    expect(new Set(offered).size).toBe(offered.length);
+    for (const id of Object.keys(mine.skills)) expect(offered).not.toContain(id);
+    expect(loadoutOptions(content, build)).toEqual([]);
   });
 });
 

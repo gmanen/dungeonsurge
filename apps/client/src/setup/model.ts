@@ -1,9 +1,11 @@
 /**
- * What the setup screen decides: an encounter, a build per party slot and a
- * seed. Pure, so deep links and the screen share one set of rules for
- * defaults and problems.
+ * What the setup screen decides: an encounter, the player's own character, its
+ * companions and a seed (D21). Pure, so deep links and the screen share one
+ * set of rules for defaults and problems.
  */
 import {
+  buildHolder,
+  companionJobs,
   indexContent,
   partyMembers,
   type CharacterBuild,
@@ -11,6 +13,10 @@ import {
 } from "@dungeonsurge/content";
 import { validateBuild } from "@dungeonsurge/core";
 import type { LinkParams } from "../params.ts";
+import { count } from "../text.ts";
+
+/** Whose build a slot takes: the player's own character, or a companion (`buildHolder`). */
+export type Holder = "player" | "companion";
 
 export type SlotChoice =
   | { kind: "empty" }
@@ -21,11 +27,17 @@ export type SlotChoice =
 
 export interface SetupModel {
   encounter: string;
-  /** One entry per party slot (`rules.party.size`). */
+  /**
+   * One entry per place in the party (`rules.party.size`). The first is the
+   * player's own character, the leader; the others are its companions.
+   */
   slots: SlotChoice[];
   seed: number;
+  /** The AI plays the player's character too. */
   auto: boolean;
   speed: number;
+  /** Debug: the player commands the companions too, instead of the AI. */
+  controlCompanions: boolean;
 }
 
 /** Everything needed to start a fight. */
@@ -36,6 +48,24 @@ export interface FightChoice {
 }
 
 export const EMPTY: SlotChoice = { kind: "empty" };
+
+/** The slot of the player's own character. */
+export const LEADER_SLOT = 0;
+
+/** Whose build goes in a slot: the first is the player's character, the others are companions. */
+export const slotHolder = (slot: number): Holder => (slot === LEADER_SLOT ? "player" : "companion");
+
+/** How many companions come along at most: everyone in a party but the player's character. */
+export const companionSlots = (content: Content): number =>
+  Math.max(0, content.rules.party.size - 1);
+
+/** The name of a slot on screen: "Your character", "Companion 2". */
+export const slotTitle = (slot: number): string =>
+  slot === LEADER_SLOT ? "Your character" : `Companion ${slot}`;
+
+/** The presets of one kind, in data order: the ones a slot of that kind offers. */
+export const presetsFor = (content: Content, holder: Holder): CharacterBuild[] =>
+  content.presets.filter((preset) => buildHolder(content, preset) === holder);
 
 export function randomSeed(random: () => number = Math.random): number {
   return 1 + Math.floor(random() * 999_999);
@@ -56,16 +86,28 @@ function fitSlots(content: Content, slots: SlotChoice[]): SlotChoice[] {
   return Array.from({ length: size }, (_, i) => slots[i] ?? EMPTY);
 }
 
-/** First encounter, first party (or the first presets when there is no party), seed 1. */
+/**
+ * First encounter, first party, seed 1. Without a party in the data: the first
+ * preset of the player's kind, and the first companion presets beside it.
+ */
 export function defaultModel(content: Content): SetupModel {
   const party = content.parties[0];
+  const preset = (build: CharacterBuild | undefined): SlotChoice =>
+    build ? { kind: "preset", id: build.id } : EMPTY;
   const slots = party
     ? (partySlots(content, party.id) as SlotChoice[])
-    : fitSlots(
-        content,
-        content.presets.map((p) => ({ kind: "preset", id: p.id })),
-      );
-  return { encounter: content.encounters[0]?.id ?? "", slots, seed: 1, auto: false, speed: 1 };
+    : fitSlots(content, [
+        preset(presetsFor(content, "player")[0]),
+        ...presetsFor(content, "companion").map(preset),
+      ]);
+  return {
+    encounter: content.encounters[0]?.id ?? "",
+    slots,
+    seed: 1,
+    auto: false,
+    speed: 1,
+    controlCompanions: false,
+  };
 }
 
 /**
@@ -97,7 +139,9 @@ export function modelFromParams(
       }),
     );
     if (params.builds.length > content.rules.party.size) {
-      notes.push(`A party has ${content.rules.party.size} slots; the extra builds were dropped.`);
+      notes.push(
+        `A party is your character and up to ${count(companionSlots(content), "companion")}; the extra builds were dropped.`,
+      );
     }
   } else if (params.party !== undefined) {
     const slots = partySlots(content, params.party);
@@ -108,6 +152,7 @@ export function modelFromParams(
   if (params.seed !== undefined) model.seed = params.seed;
   if (params.auto !== undefined) model.auto = params.auto;
   if (params.speed !== undefined) model.speed = params.speed;
+  if (params.controlCompanions !== undefined) model.controlCompanions = params.controlCompanions;
 
   const start =
     params.encounter !== undefined &&
@@ -122,7 +167,7 @@ export function slotBuild(content: Content, slot: SlotChoice): CharacterBuild | 
   return null;
 }
 
-/** The builds that will fight, in slot order, without the empty slots. */
+/** The builds that will fight, the player's character first, without the empty slots. */
 export function partyOf(content: Content, model: SetupModel): CharacterBuild[] {
   return model.slots.flatMap((slot) => slotBuild(content, slot) ?? []);
 }
@@ -150,17 +195,48 @@ export function slotProblems(content: Content, slot: SlotChoice): string[] {
   }
 }
 
+/**
+ * Why the build in a slot is of the wrong kind for it: a companion where the
+ * player's character goes, or the other way round. Null when it fits, and for
+ * an empty slot.
+ */
+export function kindProblem(content: Content, slot: number, choice: SlotChoice): string | null {
+  const build = slotBuild(content, choice);
+  if (!build) return null;
+  const holder = buildHolder(content, build);
+  if (holder === slotHolder(slot)) return null;
+  if (holder === "companion") {
+    const job = indexContent(content).jobs.get(build.jobs[0] ?? "");
+    const what = job ? `a companion (${job.name})` : "a companion";
+    return `${build.name} is ${what}, played by the AI: your character needs a build of its own.`;
+  }
+  const jobs = companionJobs(content).map((job) => job.name);
+  const which = jobs.length > 0 ? ` (${jobs.join(", ")})` : "";
+  return `${build.name} is not a companion: a companion slot takes a build with a companion job${which}.`;
+}
+
 /** Everything that stops the fight from starting, in words for the player. */
 export function setupProblems(content: Content, model: SetupModel): string[] {
   const problems: string[] = [];
   const encounter = indexContent(content).encounters.get(model.encounter);
   if (!encounter) problems.push("Pick an encounter.");
 
+  if (!slotBuild(content, model.slots[LEADER_SLOT] ?? EMPTY)) {
+    problems.push("Choose your character: companions do not fight without the one you play.");
+  }
+  model.slots.forEach((choice, slot) => {
+    const problem = kindProblem(content, slot, choice);
+    if (problem) problems.push(problem);
+  });
+
   const party = partyOf(content, model);
-  if (party.length === 0) problems.push("Pick at least one character.");
   if (encounter && party.length > encounter.playerStarts.length) {
+    const room = Math.max(0, encounter.playerStarts.length - 1);
+    const chosen = model.slots.filter(
+      (choice, slot) => slot !== LEADER_SLOT && slotBuild(content, choice) !== null,
+    ).length;
     problems.push(
-      `${encounter.name} has room for ${encounter.playerStarts.length} characters; the party has ${party.length}.`,
+      `${encounter.name} has room for your character and ${count(room, "companion")}; you chose ${count(chosen, "companion")}.`,
     );
   }
   for (const slot of model.slots) problems.push(...slotProblems(content, slot));
@@ -223,5 +299,6 @@ export function paramsFromModel(content: Content, model: SetupModel): LinkParams
   else params.builds = model.slots.map((slot) => (slot.kind === "preset" ? slot.id : "-"));
   if (model.auto) params.auto = true;
   if (model.speed !== 1) params.speed = model.speed;
+  if (model.controlCompanions) params.controlCompanions = true;
   return params;
 }

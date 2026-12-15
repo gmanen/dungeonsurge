@@ -1,4 +1,14 @@
-/** Deep links: the URL parameters that jump straight into a fight. Pure. */
+/**
+ * Deep links: the URL parameters that jump straight into a fight. Pure.
+ *
+ *   ?encounter=<id>           the fight; with it the page opens on the fight screen
+ *   &party=<id>               a party from parties.json: its leader and its companions
+ *   &builds=<a>,<b>,<c>,<d>   preset ids instead: the first is your character (the
+ *                             leader), the others its companions; "-" leaves a place empty
+ *   &seed=<n>  &speed=<n>     the dice, and the playback speed
+ *   &auto=1                   the AI plays your character too
+ *   &control=all              debug: you command the companions as well
+ */
 import { clampSpeed } from "./timing.ts";
 
 export interface LinkParams {
@@ -6,14 +16,22 @@ export interface LinkParams {
   encounter?: string;
   /** Party id from parties.json. */
   party?: string;
-  /** Preset build ids, one per party slot; "-" or an empty entry leaves the slot empty. Wins over `party`. */
+  /**
+   * Preset build ids: the player's character first, then one per companion
+   * slot; "-" or an empty entry leaves that place empty. Wins over `party`.
+   */
   builds?: string[];
   seed?: number;
-  /** The AI also plays the party. */
+  /** The AI also plays the player's character. */
   auto?: boolean;
+  /** Debug (`control=all`): the player commands the companions too. */
+  controlCompanions?: boolean;
   /** Playback speed multiplier. */
   speed?: number;
 }
+
+/** The value of `control` that hands the companions to the player. */
+const CONTROL_ALL = "all";
 
 export function parseParams(search: string): LinkParams {
   const query = new URLSearchParams(search);
@@ -39,6 +57,10 @@ export function parseParams(search: string): LinkParams {
   const auto = query.get("auto");
   if (auto !== null) out.auto = !["0", "false", "off", "no"].includes(auto.toLowerCase());
 
+  // "all" is the only value that means something; any other leaves the companions to the AI.
+  const control = query.get("control");
+  if (control !== null) out.controlCompanions = control.trim().toLowerCase() === CONTROL_ALL;
+
   const speedText = query.get("speed")?.trim();
   if (speedText) {
     const speed = Number(speedText);
@@ -57,6 +79,7 @@ export function formatParams(params: LinkParams): string {
   else if (params.party) add("party", params.party);
   if (params.seed !== undefined) add("seed", String(params.seed));
   if (params.auto) add("auto", "1");
+  if (params.controlCompanions) add("control", CONTROL_ALL);
   if (params.speed !== undefined && params.speed !== 1) add("speed", String(params.speed));
   return parts.length > 0 ? `?${parts.join("&")}` : "";
 }

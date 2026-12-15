@@ -29,7 +29,7 @@ import { skillName } from "../describe.ts";
 import type { UiMode } from "../highlights.ts";
 import { surpriseNotice } from "../hint.ts";
 import type { LogLine, Tone } from "../log.ts";
-import { attackBlocker, isPlayerControlled } from "../rules.ts";
+import { attackBlocker, playerCommands } from "../rules.ts";
 import type { FightChoice } from "../setup/model.ts";
 import { createStore, type Store } from "../store.ts";
 import { AI_DELAY_MS, AUTO_ROUND_CAP, clampSpeed } from "../timing.ts";
@@ -64,7 +64,10 @@ export interface Fight {
   confirm(): void;
   cancel(): void;
   endTurn(): void;
+  /** Auto: the AI plays the player's own character too. */
   setAuto(on: boolean): void;
+  /** The debug switch "Control companions": the player commands them instead of the AI. */
+  setControl(companions: boolean): void;
   setSpeed(speed: number): void;
 
   // Scripting (window.__ds): no animation, returns at once.
@@ -96,7 +99,7 @@ const message = (error: unknown): string =>
 /** Starts a fight. Throws when the encounter or the party cannot be set up. */
 export function createFight(
   deps: FightDeps,
-  options: { choice: FightChoice; auto?: boolean; speed?: number },
+  options: { choice: FightChoice; auto?: boolean; speed?: number; controlCompanions?: boolean },
 ): Fight {
   const { content } = deps;
   const wait = deps.wait ?? sleep;
@@ -118,6 +121,7 @@ export function createFight(
     hoverUnit: null,
     selected: null,
     auto: options.auto ?? false,
+    controlCompanions: options.controlCompanions ?? false,
     speed: clampSpeed(options.speed ?? 1),
     log: [],
     notice: null,
@@ -176,12 +180,15 @@ export function createFight(
     return result;
   }
 
-  /** The player may give orders: their unit's turn, nothing playing, Auto off. */
+  /**
+   * The player may give orders: the turn of a unit they command (their own
+   * character; a companion only with the debug switch), nothing playing, Auto off.
+   */
   function playerCanAct(): boolean {
     const s = store.get();
     if (s.busy || s.auto || s.state.winner !== null) return false;
     const unit = currentUnit(s.state);
-    return unit !== null && isPlayerControlled(unit);
+    return unit !== null && playerCommands(unit, s.controlCompanions);
   }
 
   function submit(command: Command): void {
@@ -202,7 +209,7 @@ export function createFight(
     const s = store.get();
     if (s.state.winner !== null || aiStuck) return false;
     const unit = currentUnit(s.state);
-    return unit !== null && (s.auto || !isPlayerControlled(unit));
+    return unit !== null && (s.auto || !playerCommands(unit, s.controlCompanions));
   }
 
   function cancelAi(): void {
@@ -391,6 +398,14 @@ export function createFight(
     setAuto(on) {
       if (store.get().auto === on) return;
       store.set({ auto: on, mode: MOVE });
+      settle();
+    },
+
+    setControl(companions) {
+      if (store.get().controlCompanions === companions) return;
+      // Mid-turn the unit changes hands: whatever was being aimed is dropped.
+      cancelAi();
+      store.set({ controlCompanions: companions, mode: MOVE });
       settle();
     },
 

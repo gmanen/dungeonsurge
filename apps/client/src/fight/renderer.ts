@@ -36,7 +36,8 @@ import {
 } from "../layout.ts";
 import type { AnyEvent } from "../log.ts";
 import { colorNumber, formatNumber, humanize } from "../text.ts";
-import { aimColor, damageColor, hpColor, teamColors, THEME } from "../theme.ts";
+import { unitPart } from "../rules.ts";
+import { aimColor, damageColor, hpColor, THEME, tokenColors } from "../theme.ts";
 import type { Animator } from "./state.ts";
 
 export interface ArenaModel {
@@ -45,6 +46,8 @@ export interface ArenaModel {
   highlights: Highlights;
   /** Unit shown in the inspect panel: gets a ring. */
   inspected: UnitId | null;
+  /** The leader's focus (`leaderFocus`): gets a small reticle. */
+  focus: UnitId | null;
   hoverHex: Hex | null;
   speed: number;
 }
@@ -322,7 +325,9 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
 
   function drawToken(token: Token, unit: Unit, label: UnitLabel, m: ArenaModel): void {
     const r = size * 0.56;
-    const colors = teamColors(unit.team);
+    // The player's own character, a companion or an enemy: told apart at a glance.
+    const part = unitPart(unit);
+    const colors = tokenColors(unit.team, part);
     const elite = unit.tags.includes("elite");
     const edge = elite ? THEME.elite : colors.edge;
     const edgeWidth = elite ? Math.max(3, size * 0.11) : Math.max(1.5, size * 0.06);
@@ -358,11 +363,26 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
     } else {
       body.circle(0, 0, r).fill(fill).stroke({ width: edgeWidth, color: edge });
     }
+    if (part === "leader" && !unit.downed) {
+      // The one unit the player plays: a second ring inside the rim.
+      body
+        .circle(0, 0, r * 0.8)
+        .stroke({ width: Math.max(1.5, size * 0.05), color: THEME.leaderRing, alpha: 0.9 });
+    }
     if (elite) {
       body
         .star(-r * 0.8, -r * 0.8, 5, size * 0.26, size * 0.12)
         .fill(THEME.elite)
         .stroke({ width: 1, color: 0x000000, alpha: 0.8 });
+    }
+    if (m.focus === unit.id && !unit.downed) {
+      // The leader's focus: a reticle on the corner the elite star leaves free.
+      const x = r * 0.84;
+      const y = -r * 0.84;
+      const outer = size * 0.23;
+      body.circle(x, y, outer).fill({ color: 0x14161c, alpha: 0.95 });
+      body.circle(x, y, outer).stroke({ width: Math.max(2, size * 0.06), color: THEME.focus });
+      body.circle(x, y, outer * 0.32).fill(THEME.focus);
     }
     // A status that takes something away (stunned, rooted, provoked) rings the token in its colour.
     if (!unit.downed) {
@@ -448,6 +468,8 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
         unit.downed,
         unit.tags.join(","),
         unit.statuses.map((s) => `${s.status}:${(s.flags ?? []).join("+")}`).join(","),
+        unit.role ?? "",
+        m.focus === unit.id,
         label.initials,
         label.tag,
       ].join("|");

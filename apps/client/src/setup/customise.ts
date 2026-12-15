@@ -1,6 +1,9 @@
 /**
  * The build editor of a party slot: level, jobs, skill points, loadout and
- * gear, with the fight-ready result next to them.
+ * gear, with the fight-ready result next to them. It edits the player's own
+ * character or a companion (D24, D27): a companion keeps its one job, spends
+ * its points in that job's small tree, and its loadout is its list of rules,
+ * which the editor shows in full and lets the player put in order (D23).
  *
  * It holds no build rule. Every change is one call to the pure build API of
  * the rules core (`character/edit.ts`): the `...Options` functions say what is
@@ -9,7 +12,14 @@
  * action is blocked looks disabled but still takes the click, so the reason
  * can be read where everyone looks.
  */
-import { indexContent, type CharacterBuild, type Content } from "@dungeonsurge/content";
+import {
+  buildHolder,
+  companionJobs,
+  indexContent,
+  type CharacterBuild,
+  type Content,
+  type Job,
+} from "@dungeonsurge/content";
 import {
   affixOptions,
   equipmentBySlot,
@@ -42,24 +52,29 @@ import {
   slotName,
 } from "../describe.ts";
 import { h, replace, type Child } from "../dom.ts";
-import { skillFacts, skillTooltip } from "../skillText.ts";
+import { fallbackRule, reactionText, ruleText, skillFacts, skillTooltip } from "../skillText.ts";
 import { count, formatNumber, percent, titleCase } from "../text.ts";
 import {
   blankBuild,
+  blankFor,
   buildResult,
   draftFor,
   fitDraft,
   withDraftAffix,
+  withLoadoutMove,
   type BuildResult,
   type ItemDraft,
 } from "./editor.ts";
 import type { BuildLibrary } from "./library.ts";
+import { presetsFor, type Holder } from "./model.ts";
 
 export interface CustomiseOptions {
   content: Content;
-  /** "slot 2", for the heading. */
+  /** "Your character", "Companion 2": the heading. */
   slotName: string;
-  /** The build to edit; null starts from an empty build. */
+  /** Whose build the slot takes: the player's own character, or a companion. */
+  holder: Holder;
+  /** The build to edit; null starts from an empty build of the slot's kind. */
   build: CharacterBuild | null;
   /** The player's saved builds: offered as starting points. */
   library: BuildLibrary;
@@ -100,8 +115,16 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
   const { content, library } = options;
   const index = indexContent(content);
 
+  const companionSlot = options.holder === "companion";
+  /** A new build of the slot's kind: the player's character, or a companion of a job (the first one in the data unless given). */
+  const fresh = (job?: string): CharacterBuild =>
+    job !== undefined
+      ? blankBuild(content, options.startLevel, job)
+      : (blankFor(content, options.holder, options.startLevel) ??
+        blankBuild(content, options.startLevel));
+
   /** What Reset goes back to: the build the editor was opened on, or the last starting point picked. */
-  let origin: CharacterBuild = options.build ?? blankBuild(content, options.startLevel);
+  let origin: CharacterBuild = options.build ?? fresh();
   let build: CharacterBuild = origin;
   /** The last refusal, in the words of the rules core. */
   let refusal: string | null = null;
@@ -146,7 +169,7 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
       class: "editor",
       attrs: {
         role: "dialog",
-        "aria-label": `Build editor for ${options.slotName}`,
+        "aria-label": `Build editor: ${options.slotName}`,
         tabindex: -1,
       },
       on: {
@@ -162,13 +185,7 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
         },
       },
     },
-    h(
-      "header",
-      { class: "editor-head" },
-      h("h2", null, `Build for ${options.slotName}`),
-      nameInput,
-      tools,
-    ),
+    h("header", { class: "editor-head" }, h("h2", null, options.slotName), nameInput, tools),
     banner,
     h("div", { class: "editor-columns" }, character, skills, outcome),
   );
@@ -230,6 +247,9 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
 
   function renderTools(): void {
     const saved = library.get(build.id) !== undefined;
+    // Only builds of the slot's kind are starting points: a companion is not a character.
+    const presets = presetsFor(content, options.holder);
+    const own = library.list().filter((b) => buildHolder(content, b) === options.holder);
     const select = h(
       "select",
       {
@@ -239,40 +259,52 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
             const [kind, id] = select.value.split(":");
             const next =
               kind === "empty"
-                ? blankBuild(content, options.startLevel)
-                : kind === "preset"
-                  ? index.presets.get(id ?? "")
-                  : library.get(id ?? "");
+                ? fresh()
+                : kind === "job"
+                  ? fresh(id)
+                  : kind === "preset"
+                    ? index.presets.get(id ?? "")
+                    : library.get(id ?? "");
             if (next) startFrom(next);
           },
         },
       },
       h("option", { attrs: { value: "", selected: true, disabled: true } }, "Start from..."),
-      h("option", { attrs: { value: "empty" } }, "An empty build"),
-      h(
-        "optgroup",
-        { attrs: { label: "Presets" } },
-        content.presets.map((preset) =>
-          h(
-            "option",
-            { attrs: { value: `preset:${preset.id}` } },
-            `${preset.name} · ${titleCase(preset.id)} · level ${preset.level}`,
-          ),
-        ),
-      ),
-      library.list().length > 0 &&
+      // A companion starts from its job: one empty build per companion job in the data.
+      companionSlot
+        ? companionJobs(content).map((job) =>
+            h(
+              "option",
+              { attrs: { value: `job:${job.id}` } },
+              `A new ${job.name}${job.role ? ` · ${job.role}` : ""}`,
+            ),
+          )
+        : h("option", { attrs: { value: "empty" } }, "An empty build"),
+      presets.length > 0 &&
         h(
           "optgroup",
-          { attrs: { label: "Your builds" } },
-          library
-            .list()
-            .map((own) =>
-              h(
-                "option",
-                { attrs: { value: `saved:${own.id}` } },
-                `${own.name} · level ${own.level}`,
-              ),
+          { attrs: { label: companionSlot ? "Companion presets" : "Presets" } },
+          presets.map((preset) =>
+            h(
+              "option",
+              { attrs: { value: `preset:${preset.id}` } },
+              companionSlot
+                ? `${preset.name} · ${jobName(content, preset.jobs[0] ?? "")} · level ${preset.level}`
+                : `${preset.name} · ${titleCase(preset.id)} · level ${preset.level}`,
             ),
+          ),
+        ),
+      own.length > 0 &&
+        h(
+          "optgroup",
+          { attrs: { label: companionSlot ? "Your companions" : "Your builds" } },
+          own.map((saved) =>
+            h(
+              "option",
+              { attrs: { value: `saved:${saved.id}` } },
+              `${saved.name} · level ${saved.level}`,
+            ),
+          ),
         ),
     );
 
@@ -345,6 +377,7 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
       },
     });
 
+    const companion = buildHolder(content, build) === "companion";
     const choices = jobOptions(content, build);
     const held = build.jobs.flatMap((id) => choices.find((o) => o.job.id === id) ?? []);
     const others = choices.filter((o) => !o.held);
@@ -452,11 +485,70 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
           ),
         ),
       ),
-      h("h3", null, "Jobs held"),
-      held.map(jobRow),
-      h("h3", null, "Other jobs"),
-      others.length > 0 ? others.map(jobRow) : h("p", { class: "muted" }, "Every job is held."),
+      companion
+        ? companionJobBox()
+        : [
+            h("h3", null, "Jobs held"),
+            held.map(jobRow),
+            h("h3", null, "Other jobs"),
+            others.length > 0
+              ? others.map(jobRow)
+              : h("p", { class: "muted" }, "Every job is held."),
+          ],
     );
+  }
+
+  /**
+   * A companion's one job (D22): what it is there for, and the other
+   * companion jobs, each a way to start a new companion.
+   */
+  function companionJobBox(): Child {
+    const job = index.jobs.get(build.jobs[0] ?? "");
+    const about = (j: Job): Child => [
+      h("b", null, j.name),
+      j.role !== undefined && h("span", { class: "tag role" }, j.role),
+      h("div", { class: "muted small" }, j.signature),
+      j.versionOf !== undefined &&
+        h(
+          "div",
+          { class: "muted small" },
+          `The companion version of ${jobName(content, j.versionOf)}.`,
+        ),
+    ];
+    const others = companionJobs(content).filter((j) => j.id !== job?.id);
+    return [
+      h("h3", null, "Companion job"),
+      job
+        ? h(
+            "div",
+            { class: "job-row is-held", attrs: { "data-job": job.id } },
+            h(
+              "div",
+              { class: "job-main" },
+              about(job),
+              h(
+                "div",
+                { class: "why soft" },
+                `A companion keeps its job. ${build.name}'s points go in the ${job.name} tree; the AI plays it on the rules you put in order.`,
+              ),
+            ),
+          )
+        : h("p", { class: "why" }, "This companion has no job in the game data."),
+      others.length > 0 && h("h3", null, "Other companion jobs"),
+      others.map((other) =>
+        h(
+          "div",
+          { class: "job-row", attrs: { "data-job": other.id } },
+          h("div", { class: "job-main" }, about(other)),
+          action("Start new", {
+            key: `new-companion:${other.id}`,
+            data: { edit: "new-companion", job: other.id },
+            title: `Start again from an empty ${other.name} at level ${build.level}: points, rules and gear are reset`,
+            run: () => startFrom(blankBuild(content, build.level, other.id)),
+          }),
+        ),
+      ),
+    ];
   }
 
   // --- skill trees --------------------------------------------------------------------
@@ -478,6 +570,10 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
       const innate = skill.innate === true;
       const shown = Math.max(1, o.level);
       const facts = factsAt(skill.id, shown);
+      // A skill with a trigger is a rule (D23): when it applies gets a line of its own.
+      const user = skill.trigger ? at(skill.id, shown) : null;
+      const rule = user ? ruleText(content, user, skill.id) : null;
+      const shownFacts = rule ? rule.then : facts;
       const next =
         !innate && o.level > 0 && o.level < o.maxLevel
           ? factsAt(skill.id, o.level + 1).filter((line) => !facts.includes(line))
@@ -555,12 +651,13 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
             ),
           ),
           h("p", { class: "skill-text" }, skill.description),
-          facts.length > 0 &&
+          rule && h("p", { class: "skill-rule" }, h("span", { class: "tag" }, "rule"), rule.when),
+          shownFacts.length > 0 &&
             h(
               "p",
               { class: "skill-facts" },
               o.level === 0 && h("i", null, "At level 1: "),
-              facts.join(" "),
+              shownFacts.join(" "),
             ),
           next.length > 0 &&
             h("p", { class: "skill-facts next" }, h("i", null, "Next level: "), next.join(" ")),
@@ -681,27 +778,95 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
   }
 
   function loadoutBox(result: BuildResult): Child {
+    const companion = buildHolder(content, build) === "companion";
+    const spec = result.spec;
     const choices = loadoutOptions(content, build);
     const byId = new Map(choices.map((o) => [o.skill.id, o]));
     const tip = (id: string): string | undefined =>
-      result.spec ? skillTooltip(content, result.spec, id).join("\n") : undefined;
+      spec ? skillTooltip(content, spec, id).join("\n") : undefined;
+    const title = (id: string): HTMLElement =>
+      h(
+        "span",
+        { class: "loadout-name" },
+        skillName(content, id),
+        h("span", { class: "muted small" }, ` level ${spec?.skills[id] ?? 0}`),
+      );
+    /** A companion's rule written out: when it applies, and what the companion then does (D23). */
+    const written = (id: string): Child => {
+      if (!companion || !spec) return null;
+      const rule = ruleText(content, spec, id);
+      return h(
+        "div",
+        { class: "loadout-rule" },
+        h("div", { class: "rule-when" }, rule.when),
+        rule.then.length > 0 && h("div", { class: "rule-then" }, rule.then.join(" ")),
+      );
+    };
+    const reactions = spec
+      ? Object.keys(spec.skills).filter(
+          (id) => (spec.skills[id] ?? 0) > 0 && index.skills.get(id)?.kind === "reaction",
+        )
+      : [];
+
     return [
-      // In fight order: the number is the key that uses the skill.
-      build.loadout.map((id, i) =>
+      companion &&
         h(
-          "div",
-          { class: "loadout-row is-equipped", title: tip(id), attrs: { "data-skill": id } },
-          h("kbd", null, i + 1),
-          h("span", { class: "loadout-name" }, skillName(content, id)),
-          h("span", { class: "muted small" }, ` level ${result.spec?.skills[id] ?? 0}`),
-          action("Remove", {
-            key: `loadout-remove:${id}`,
-            data: { edit: "loadout-remove", skill: id },
-            run: () => attempt(withoutLoadoutSkill(content, build, id)),
-          }),
+          "p",
+          { class: "muted small" },
+          `On its turn ${build.name} applies the first rule that holds, from the top.`,
         ),
-      ),
-      build.loadout.length === 0 && h("p", { class: "muted small" }, "No active skill equipped."),
+      // In order: for the player's character the number is the key that uses the skill;
+      // for a companion it is the rule's place in the queue.
+      build.loadout.map((id, i) => {
+        const up = withLoadoutMove(content, build, id, -1);
+        const down = withLoadoutMove(content, build, id, 1);
+        const name = skillName(content, id);
+        return h(
+          "div",
+          {
+            class: "loadout-row is-equipped",
+            title: tip(id),
+            attrs: { "data-skill": id, "data-position": i + 1 },
+          },
+          h("kbd", null, i + 1),
+          title(id),
+          h(
+            "span",
+            { class: "loadout-buttons" },
+            action("↑", {
+              key: `loadout-up:${id}`,
+              data: { edit: "loadout-up", skill: id },
+              class: "step",
+              pop: true,
+              blocker: up.ok ? null : up.error,
+              title: companion ? `Try ${name} earlier` : `Move ${name} to an earlier key`,
+              run: () => attempt(withLoadoutMove(content, build, id, -1)),
+            }),
+            action("↓", {
+              key: `loadout-down:${id}`,
+              data: { edit: "loadout-down", skill: id },
+              class: "step",
+              pop: true,
+              blocker: down.ok ? null : down.error,
+              title: companion ? `Try ${name} later` : `Move ${name} to a later key`,
+              run: () => attempt(withLoadoutMove(content, build, id, 1)),
+            }),
+            action("Remove", {
+              key: `loadout-remove:${id}`,
+              data: { edit: "loadout-remove", skill: id },
+              run: () => attempt(withoutLoadoutSkill(content, build, id)),
+            }),
+          ),
+          written(id),
+        );
+      }),
+      build.loadout.length === 0 &&
+        h(
+          "p",
+          { class: "muted small" },
+          companion ? "No rule yet: add one below." : "No active skill equipped.",
+        ),
+      companion && h("p", { class: "loadout-otherwise" }, fallbackRule(content)),
       choices
         .filter((o) => !o.equipped)
         .map((o) =>
@@ -709,19 +874,52 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
             "div",
             { class: "loadout-row", title: tip(o.skill.id), attrs: { "data-skill": o.skill.id } },
             h("kbd", { class: "off" }, "–"),
-            h("span", { class: "loadout-name" }, o.skill.name),
-            h("span", { class: "muted small" }, ` level ${result.spec?.skills[o.skill.id] ?? 0}`),
-            action("Add", {
-              key: `loadout-add:${o.skill.id}`,
-              data: { edit: "loadout-add", skill: o.skill.id },
-              blocker: o.equipBlocker,
-              run: () => attempt(withLoadoutSkill(content, build, o.skill.id)),
-            }),
+            title(o.skill.id),
+            h(
+              "span",
+              { class: "loadout-buttons" },
+              action("Add", {
+                key: `loadout-add:${o.skill.id}`,
+                data: { edit: "loadout-add", skill: o.skill.id },
+                blocker: o.equipBlocker,
+                run: () => attempt(withLoadoutSkill(content, build, o.skill.id)),
+              }),
+            ),
+            written(o.skill.id),
           ),
         ),
       // An entry the rules would not offer (a damaged saved build) can still be taken out.
       build.loadout.some((id) => !byId.has(id)) &&
-        h("p", { class: "why soft" }, "Some equipped skills are not usable by this build."),
+        h(
+          "p",
+          { class: "why soft" },
+          companion
+            ? "Some rules are not usable by this companion."
+            : "Some equipped skills are not usable by this build.",
+        ),
+      // A companion's reactions are rules too: they fire on their own, so they have no place in the order.
+      companion && reactions.length > 0 && h("h4", null, "Reactions, on their own"),
+      companion &&
+        reactions.map((id) =>
+          h(
+            "div",
+            { class: "loadout-row is-reaction", title: tip(id), attrs: { "data-reaction": id } },
+            h("kbd", { class: "off" }, "•"),
+            title(id),
+            h("span", { class: "loadout-buttons" }),
+            h(
+              "div",
+              { class: "loadout-rule" },
+              h(
+                "div",
+                { class: "rule-when" },
+                (spec && reactionText(content, spec, id)) ??
+                  index.skills.get(id)?.description ??
+                  "",
+              ),
+            ),
+          ),
+        ),
     ];
   }
 
@@ -929,7 +1127,13 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
       outcome,
       h("h3", null, "In a fight"),
       resultBox(result),
-      h("h3", null, `Loadout (${build.loadout.length} of ${content.rules.loadoutLimit})`),
+      h(
+        "h3",
+        null,
+        buildHolder(content, build) === "companion"
+          ? `Rules, in order (${build.loadout.length} of ${content.rules.loadoutLimit})`
+          : `Loadout (${build.loadout.length} of ${content.rules.loadoutLimit})`,
+      ),
       loadoutBox(result),
       h("h3", null, "Equipment"),
       gearBox(),
@@ -950,6 +1154,9 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
     root.dataset.pointsLeft = String(points.left);
     root.dataset.equipment = String(build.equipment.length);
     root.dataset.loadout = String(build.loadout.length);
+    // The loadout in order: for a companion, its rules from the first tried to the last.
+    root.dataset.rules = build.loadout.join(",");
+    root.dataset.holder = buildHolder(content, build);
     root.dataset.legal = result.problems.length === 0 ? "yes" : "no";
 
     renderTools();

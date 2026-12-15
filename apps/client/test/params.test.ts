@@ -1,10 +1,14 @@
-import { partyMembers } from "@dungeonsurge/content";
+import { buildHolder, companionJobs, partyMembers, type Content } from "@dungeonsurge/content";
+import { buildUnitSpec } from "@dungeonsurge/core";
 import { describe, expect, it } from "vitest";
 import { formatParams, parseParams } from "../src/params.ts";
 import {
+  companionSlots,
   defaultModel,
   EMPTY,
   fightChoice,
+  kindProblem,
+  LEADER_SLOT,
   LEVEL_GAP_WARNING,
   levelText,
   levelWarning,
@@ -13,12 +17,15 @@ import {
   paramsFromModel,
   partyLevel,
   partyOf,
+  presetsFor,
   randomSeed,
   setupProblems,
+  slotHolder,
   slotProblems,
+  slotTitle,
   type SetupModel,
 } from "../src/setup/model.ts";
-import { content } from "./helpers.ts";
+import { companionPreset, content, playerPreset } from "./helpers.ts";
 
 describe("deep link parameters", () => {
   it("reads a full link", () => {
@@ -31,12 +38,26 @@ describe("deep link parameters", () => {
     });
   });
 
-  it("reads a build per slot, with - for an empty slot", () => {
+  it("reads a build per place in the party, with - for an empty one", () => {
     expect(parseParams("?builds=mage-fire,-,thief-daggers").builds).toEqual([
       "mage-fire",
       "-",
       "thief-daggers",
     ]);
+  });
+
+  it("control=all hands the companions to the player; anything else leaves them to the AI", () => {
+    expect(parseParams("?control=all").controlCompanions).toBe(true);
+    expect(parseParams("?control=ALL").controlCompanions).toBe(true);
+    expect(parseParams("?control=leader").controlCompanions).toBe(false);
+    expect(parseParams("?control").controlCompanions).toBe(false);
+    expect(parseParams("?seed=3").controlCompanions).toBeUndefined();
+    expect(formatParams({ encounter: "x", controlCompanions: true })).toBe(
+      "?encounter=x&control=all",
+    );
+    expect(formatParams({ encounter: "x", controlCompanions: false })).toBe("?encounter=x");
+    const params = { encounter: "x", party: "y", seed: 2, controlCompanions: true };
+    expect(parseParams(formatParams(params))).toEqual(params);
   });
 
   it("ignores what it cannot use", () => {
@@ -102,23 +123,152 @@ describe("setup choices", () => {
     expect(build.notes).toEqual(['Unknown preset "no-such-build".']);
   });
 
-  it("takes builds slot by slot and leaves the rest empty", () => {
-    const preset = content.presets[0];
-    if (!preset) throw new Error("the data has no preset");
-    const { model, start } = modelFromParams(content, { encounter, builds: ["-", preset.id] });
-    expect(model.slots[0]).toEqual(EMPTY);
-    expect(model.slots[1]).toEqual({ kind: "preset", id: preset.id });
-    expect(partyOf(content, model)).toEqual([preset]);
+  it("takes builds place by place: your character first, then the companions, the rest empty", () => {
+    const mine = playerPreset();
+    const companion = companionPreset();
+    const { model, start, notes } = modelFromParams(content, {
+      encounter,
+      builds: [mine.id, "-", companion.id],
+    });
+    expect(notes).toEqual([]);
+    expect(model.slots).toHaveLength(content.rules.party.size);
+    expect(model.slots[LEADER_SLOT]).toEqual({ kind: "preset", id: mine.id });
+    expect(model.slots[1]).toEqual(EMPTY);
+    expect(model.slots[2]).toEqual({ kind: "preset", id: companion.id });
+    expect(model.slots.slice(3).every((slot) => slot.kind === "empty")).toBe(true);
+    // The fight gets the character first: the rules core makes it the leader.
+    expect(partyOf(content, model)).toEqual([mine, companion]);
+    expect(fightChoice(content, model).party.map((b) => buildUnitSpec(content, b).role)).toEqual([
+      "leader",
+      "companion",
+    ]);
     expect(start).toBe(true);
-    expect(paramsFromModel(content, model)?.builds?.slice(0, 2)).toEqual(["-", preset.id]);
+    expect(paramsFromModel(content, model)?.builds?.slice(0, 3)).toEqual([
+      mine.id,
+      "-",
+      companion.id,
+    ]);
   });
 
-  it("refuses an empty party", () => {
-    const model: SetupModel = {
+  it("a party from the data fills both parts: its leader, then its companions", () => {
+    for (const party of content.parties) {
+      const { model } = modelFromParams(content, { encounter, party: party.id });
+      expect(model.slots[LEADER_SLOT], party.id).toEqual({ kind: "preset", id: party.leader });
+      const room = companionSlots(content);
+      expect(model.slots.slice(1), party.id).toEqual(
+        Array.from({ length: room }, (_, i) => {
+          const id = party.companions[i];
+          return id === undefined ? EMPTY : { kind: "preset", id };
+        }),
+      );
+      // Every member sits in a slot of its own kind.
+      model.slots.forEach((slot, i) => expect(kindProblem(content, i, slot), party.id).toBeNull());
+    }
+  });
+
+  it("the first slot is the player's character, the others are companions", () => {
+    expect(slotHolder(LEADER_SLOT)).toBe("player");
+    expect(slotHolder(1)).toBe("companion");
+    expect(slotHolder(content.rules.party.size - 1)).toBe("companion");
+    expect(companionSlots(content)).toBe(content.rules.party.size - 1);
+    expect(slotTitle(LEADER_SLOT)).toBe("Your character");
+    expect(slotTitle(2)).toBe("Companion 2");
+  });
+
+  it("offers each part the presets of its kind, and every preset to one of them", () => {
+    const mine = presetsFor(content, "player");
+    const companions = presetsFor(content, "companion");
+    expect(mine.length).toBeGreaterThan(0);
+    expect(companions.length).toBeGreaterThan(0);
+    expect(mine.every((p) => buildHolder(content, p) === "player")).toBe(true);
+    expect(companions.every((p) => buildHolder(content, p) === "companion")).toBe(true);
+    expect([...mine, ...companions].map((p) => p.id).sort()).toEqual(
+      content.presets.map((p) => p.id).sort(),
+    );
+  });
+
+  it("refuses a fight without the player's character, even with companions chosen", () => {
+    const nobody: SetupModel = {
       ...defaultModel(content),
       slots: defaultModel(content).slots.map(() => EMPTY),
     };
-    expect(setupProblems(content, model)).toContain("Pick at least one character.");
+    const sentence = "Choose your character: companions do not fight without the one you play.";
+    expect(setupProblems(content, nobody)).toEqual([sentence]);
+
+    const alone = modelFromParams(content, { encounter, builds: ["-", companionPreset().id] });
+    expect(setupProblems(content, alone.model)).toEqual([sentence]);
+    expect(alone.start).toBe(false);
+  });
+
+  it("says so when a companion sits where the player's character goes", () => {
+    const companion = companionPreset();
+    const { model, start } = modelFromParams(content, { encounter, builds: [companion.id] });
+    const job = companionJobs(content).find((j) => j.id === companion.jobs[0]);
+    expect(setupProblems(content, model)).toEqual([
+      `${companion.name} is a companion (${job?.name}), played by the AI: your character needs a build of its own.`,
+    ]);
+    expect(start).toBe(false);
+    expect(kindProblem(content, 1, { kind: "preset", id: companion.id })).toBeNull();
+  });
+
+  it("says so when a build of the player's kind sits in a companion slot", () => {
+    const mine = playerPreset();
+    const { model, start } = modelFromParams(content, { encounter, builds: [mine.id, mine.id] });
+    const [problem, ...rest] = setupProblems(content, model);
+    expect(rest).toEqual([]);
+    expect(problem).toMatch(
+      new RegExp(
+        `^${mine.name} is not a companion: a companion slot takes a build with a companion job`,
+      ),
+    );
+    // The companion jobs are named from the data.
+    for (const job of companionJobs(content)) expect(problem).toContain(job.name);
+    expect(start).toBe(false);
+    expect(kindProblem(content, LEADER_SLOT, { kind: "preset", id: mine.id })).toBeNull();
+    expect(kindProblem(content, 1, EMPTY)).toBeNull();
+  });
+
+  it("says how many companions an encounter has room for when there are too many", () => {
+    const first = content.encounters[0];
+    if (!first) throw new Error("the data has no encounter");
+    // The same encounter with room for the player's character and one companion only.
+    const tight: Content = {
+      ...content,
+      encounters: [{ ...first, playerStarts: first.playerStarts.slice(0, 2) }],
+    };
+    const companion = companionPreset();
+    const builds = [playerPreset().id, companion.id, companion.id];
+    const { model, start } = modelFromParams(tight, { encounter: first.id, builds });
+    expect(setupProblems(tight, model)).toEqual([
+      `${first.name} has room for your character and 1 companion; you chose 2 companions.`,
+    ]);
+    expect(start).toBe(false);
+    expect(
+      setupProblems(tight, modelFromParams(tight, { builds: builds.slice(0, 2) }).model),
+    ).toEqual([]);
+  });
+
+  it("drops the builds a link gives beyond the party's size, and says so", () => {
+    const companion = companionPreset();
+    const builds = [
+      playerPreset().id,
+      ...Array.from({ length: content.rules.party.size }, () => companion.id),
+    ];
+    const { model, notes, start } = modelFromParams(content, { encounter, builds });
+    expect(model.slots).toHaveLength(content.rules.party.size);
+    expect(notes).toEqual([
+      `A party is your character and up to ${companionSlots(content)} companions; the extra builds were dropped.`,
+    ]);
+    expect(start).toBe(false);
+  });
+
+  it("a link can hand the companions to the player, and the link of a model says so", () => {
+    const { model, start } = modelFromParams(content, { encounter, controlCompanions: true });
+    expect(model.controlCompanions).toBe(true);
+    expect(start).toBe(true);
+    expect(paramsFromModel(content, model)?.controlCompanions).toBe(true);
+    expect(defaultModel(content).controlCompanions).toBe(false);
+    expect(paramsFromModel(content, defaultModel(content))?.controlCompanions).toBeUndefined();
   });
 
   it("shows the rules core's problems with a build", () => {
@@ -163,8 +313,8 @@ describe("setup choices", () => {
 
   it("warns when the party is far from the level the encounter is tuned for, without blocking", () => {
     const tuned = content.encounters.find((e) => e.recommendedLevel !== undefined);
-    const preset = content.presets[0];
-    if (!tuned || tuned.recommendedLevel === undefined || !preset) {
+    const preset = playerPreset();
+    if (!tuned || tuned.recommendedLevel === undefined) {
       throw new Error("the data has no encounter with a recommended level");
     }
     const level = tuned.recommendedLevel;

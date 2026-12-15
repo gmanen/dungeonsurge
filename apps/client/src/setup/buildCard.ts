@@ -1,5 +1,15 @@
-/** One party slot's build, in words: jobs, level, stats, loadout, gear with rarity colours and affixes. */
-import { indexContent, type CharacterBuild, type Content } from "@dungeonsurge/content";
+/**
+ * One build of the party in words: jobs, level, stats, skills, gear with
+ * rarity colours and affixes. The player's character lists its loadout; a
+ * companion lists its rules in the order it tries them, each with its trigger
+ * and its action written out (D23).
+ */
+import {
+  buildHolder,
+  indexContent,
+  type CharacterBuild,
+  type Content,
+} from "@dungeonsurge/content";
 import {
   describeAffixEffect,
   describeAttack,
@@ -9,12 +19,23 @@ import {
   slotName,
 } from "../describe.ts";
 import { h, type Child } from "../dom.ts";
-import { skillTooltip } from "../skillText.ts";
+import { fallbackRule, reactionText, ruleText, skillTooltip } from "../skillText.ts";
 import { formatNumber, titleCase } from "../text.ts";
 import { buildResult } from "./editor.ts";
 
-export function buildSummary(content: Content, build: CharacterBuild): HTMLElement {
+export interface BuildSummaryOptions {
+  /** Lay the card out in columns: for the one wide card of the player's character. */
+  wide?: boolean;
+}
+
+export function buildSummary(
+  content: Content,
+  build: CharacterBuild,
+  options: BuildSummaryOptions = {},
+): HTMLElement {
   const index = indexContent(content);
+  const companion = buildHolder(content, build) === "companion";
+  const job = index.jobs.get(build.jobs[0] ?? "");
 
   // The fight-ready unit, for final numbers. A broken build still shows the rest of the card.
   const result = buildResult(content, build);
@@ -37,13 +58,53 @@ export function buildSummary(content: Content, build: CharacterBuild): HTMLEleme
     );
   };
 
+  /** One rule of a companion: its place, its name, when it applies and what it then does. */
+  const ruleLine = (id: string, position: number): HTMLElement => {
+    const rule = spec ? ruleText(content, spec, id) : null;
+    return h(
+      "li",
+      { class: "rule", attrs: { "data-rule": id } },
+      h("span", { class: "rule-number" }, `${position + 1}.`),
+      h(
+        "div",
+        { class: "rule-body" },
+        h(
+          "div",
+          { class: "rule-name" },
+          h("b", null, skillName(content, id)),
+          h("span", { class: "muted" }, ` ${levels[id] ?? 0}`),
+        ),
+        rule
+          ? [
+              h("div", { class: "rule-when" }, rule.when),
+              rule.then.length > 0 && h("div", { class: "rule-then" }, rule.then.join(" ")),
+            ]
+          : h("div", { class: "rule-when" }, index.skills.get(id)?.description ?? ""),
+      ),
+    );
+  };
+
   const others = Object.keys(levels).filter(
     (id) => (levels[id] ?? 0) > 0 && !build.loadout.includes(id),
   );
+  const kindOf = (id: string): string | undefined => index.skills.get(id)?.kind;
+  const reactions = companion ? others.filter((id) => kindOf(id) === "reaction") : [];
+  const rest = others.filter((id) => !reactions.includes(id));
+  const otherLine = (id: string): HTMLElement => {
+    const skill = index.skills.get(id);
+    const evolved = index.evolvedBy.get(id);
+    const note =
+      skill?.kind !== "active"
+        ? skill?.kind
+        : evolved && (levels[evolved.id] ?? 0) > 0
+          ? `evolved into ${evolved.name}`
+          : companion
+            ? "not a rule"
+            : "not equipped";
+    return skillLine(id, note);
+  };
 
-  return h(
-    "div",
-    { class: "build" },
+  const identity: Child = [
     h("div", { class: "build-name" }, build.name),
     h(
       "div",
@@ -53,7 +114,10 @@ export function buildSummary(content: Content, build: CharacterBuild): HTMLEleme
         i > 0 && ", ",
         h("span", { title: index.jobs.get(id)?.signature }, jobName(content, id)),
       ]),
+      companion && job?.role !== undefined && ` · ${job.role}`,
     ),
+    // A companion job is one mechanic: say it where the companion is chosen.
+    companion && job && h("p", { class: "build-signature" }, job.signature),
     build.description && h("p", { class: "build-pitch" }, build.description),
     spec &&
       h(
@@ -89,31 +153,63 @@ export function buildSummary(content: Content, build: CharacterBuild): HTMLEleme
           `${spec.attack.damage} (${spec.attack.stat.toUpperCase()}), range ${spec.attack.range}`,
         ),
       ),
-    h("h4", null, `Loadout (${build.loadout.length} of ${content.rules.loadoutLimit})`),
-    build.loadout.length > 0
-      ? h(
-          "ul",
-          { class: "skill-list" },
-          build.loadout.map((id) => skillLine(id)),
-        )
-      : h("p", { class: "muted" }, "No active skill equipped."),
-    others.length > 0 && h("h4", null, "Passives and reactions"),
-    others.length > 0 &&
-      h(
-        "ul",
-        { class: "skill-list" },
-        others.map((id) => {
-          const skill = index.skills.get(id);
-          const evolved = index.evolvedBy.get(id);
-          const note =
-            skill?.kind !== "active"
-              ? skill?.kind
-              : evolved && (levels[evolved.id] ?? 0) > 0
-                ? `evolved into ${evolved.name}`
-                : "not equipped";
-          return skillLine(id, note);
-        }),
-      ),
+  ];
+
+  const skills: Child = companion
+    ? [
+        h("h4", null, `Rules, in order (${build.loadout.length} of ${content.rules.loadoutLimit})`),
+        h(
+          "ol",
+          { class: "rule-list" },
+          build.loadout.map(ruleLine),
+          h(
+            "li",
+            { class: "rule otherwise" },
+            h("span", { class: "rule-number" }, "–"),
+            h("div", { class: "rule-body rule-when" }, fallbackRule(content)),
+          ),
+        ),
+        reactions.length > 0 && h("h4", null, "Reactions"),
+        reactions.length > 0 &&
+          h(
+            "ul",
+            { class: "rule-list" },
+            reactions.map((id) =>
+              h(
+                "li",
+                { class: "rule", attrs: { "data-reaction": id } },
+                h(
+                  "div",
+                  { class: "rule-body" },
+                  h("div", { class: "rule-name" }, h("b", null, skillName(content, id))),
+                  h(
+                    "div",
+                    { class: "rule-when" },
+                    (spec && reactionText(content, spec, id)) ??
+                      index.skills.get(id)?.description ??
+                      "",
+                  ),
+                ),
+              ),
+            ),
+          ),
+        rest.length > 0 && h("h4", null, "Passives"),
+        rest.length > 0 && h("ul", { class: "skill-list" }, rest.map(otherLine)),
+      ]
+    : [
+        h("h4", null, `Loadout (${build.loadout.length} of ${content.rules.loadoutLimit})`),
+        build.loadout.length > 0
+          ? h(
+              "ul",
+              { class: "skill-list" },
+              build.loadout.map((id) => skillLine(id)),
+            )
+          : h("p", { class: "muted" }, "No active skill equipped."),
+        rest.length > 0 && h("h4", null, "Passives and reactions"),
+        rest.length > 0 && h("ul", { class: "skill-list" }, rest.map(otherLine)),
+      ];
+
+  const gear: Child = [
     h("h4", null, "Gear"),
     build.equipment.length > 0
       ? h(
@@ -156,5 +252,17 @@ export function buildSummary(content: Content, build: CharacterBuild): HTMLEleme
           }),
         )
       : h("p", { class: "muted" }, "No gear: fights unarmed."),
+  ];
+
+  return h(
+    "div",
+    {
+      class: ["build", options.wide && "is-wide", companion && "is-companion"]
+        .filter(Boolean)
+        .join(" "),
+    },
+    h("div", { class: "build-part build-identity" }, identity),
+    h("div", { class: "build-part build-skills" }, skills),
+    h("div", { class: "build-part build-gear" }, gear),
   );
 }

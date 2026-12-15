@@ -10,7 +10,14 @@ import {
 import { describeAttack, describeOnHit, jobName, resourceInfo, skillName } from "../describe.ts";
 import { h, type Child } from "../dom.ts";
 import type { UnitLabel } from "../labels.ts";
-import { describeStatusRules, skillTooltip } from "../skillText.ts";
+import { unitPart, type UnitPart } from "../rules.ts";
+import {
+  describeStatusRules,
+  fallbackRule,
+  reactionText,
+  ruleText,
+  skillTooltip,
+} from "../skillText.ts";
 import { count, formatNumber, percent, titleCase } from "../text.ts";
 
 export interface UnitCardOptions {
@@ -18,7 +25,24 @@ export interface UnitCardOptions {
   turn?: TurnState | null;
   /** Display name of a unit id: says who provoked a taunted unit. */
   name?(id: string): string;
+  /** Display name of the player's own character: a companion's rules name it. */
+  leader?: string | undefined;
+  /** This unit is the leader's focus (`leaderFocus`): the card says what that means. */
+  focus?: boolean;
+  /** The debug switch "Control companions" is on: a companion is the player's to play. */
+  controlCompanions?: boolean;
 }
+
+/** What the unit is to the player, as the card's badge says it. */
+const PART_BADGES: Record<UnitPart, string> = {
+  leader: "Your character",
+  companion: "Companion",
+  enemy: "Enemy",
+};
+
+/** What the focus marker on the arena means, wherever it is explained. */
+export const FOCUS_NOTE =
+  "Your character's last target. Your companions attack this enemy when they have nothing better to do.";
 
 export function unitCard(
   content: Content,
@@ -38,16 +62,23 @@ export function unitCard(
     known.filter((id) => index.skills.get(id)?.kind === kind && !unit.loadout.includes(id));
   const pools = unitResources(content, unit);
   const pooled = new Set(pools.map((pool) => pool.resource));
+  const part = unitPart(unit);
+  // A companion's job says what it is there for ("Melee protector").
+  const duty = unit.tags.flatMap((tag) => index.jobs.get(tag)?.role ?? [])[0];
+  const companion = part === "companion";
 
   return h(
     "div",
-    { class: `unit-card team-${unit.team}${unit.downed ? " is-downed" : ""}` },
+    {
+      class: `unit-card team-${unit.team} part-${part}${unit.downed ? " is-downed" : ""}`,
+      attrs: { "data-part": part },
+    },
     h(
       "div",
       { class: "unit-head" },
       h(
         "span",
-        { class: `chip kind-${unit.kind}${elite ? " is-elite" : ""}` },
+        { class: `chip kind-${unit.kind} part-${part}${elite ? " is-elite" : ""}` },
         label.initials,
         label.tag && h("sub", null, label.tag),
       ),
@@ -64,6 +95,26 @@ export function unitCard(
         h("div", { class: "unit-sub" }, [`Level ${unit.level}`, ...tags].join(" · ")),
       ),
     ),
+    h(
+      "div",
+      { class: `part-badge part-${part}` },
+      h("b", null, PART_BADGES[part]),
+      companion &&
+        h(
+          "span",
+          null,
+          ` · ${duty ? `${duty} · ` : ""}${options.controlCompanions ? "yours to play (debug)" : "played by the AI"}`,
+        ),
+      part === "leader" && h("span", null, " · the one you play"),
+    ),
+    options.focus &&
+      !unit.downed &&
+      h(
+        "div",
+        { class: "focus-note", attrs: { "data-focus": unit.id } },
+        h("i", { class: "focus-mark" }),
+        FOCUS_NOTE,
+      ),
     bar("hp", "HP", unit.hp, unit.maxHp),
     unit.maxMana > 0 && bar("mana", "Mana", unit.mana, unit.maxMana),
     options.turn && turnRow(content, unit, options.turn),
@@ -119,22 +170,125 @@ export function unitCard(
         ),
       ),
     ),
-    section(
-      "Skills",
-      unit.loadout.map((id) => skillPill(content, unit, id)),
-    ),
+    // A companion's loadout is its rules, first one first (D23): each is shown with its trigger.
+    companion
+      ? ruleList(content, unit, options.leader)
+      : section(
+          "Skills",
+          unit.loadout.map((id) => skillPill(content, unit, id)),
+        ),
+    companion
+      ? reactionList(content, unit, ofKind("reaction"), options.leader)
+      : section(
+          "Reactions",
+          ofKind("reaction").map((id) => skillPill(content, unit, id)),
+        ),
     // Always on, the innate ones of its jobs included.
     section(
       "Passives",
       ofKind("passive").map((id) => skillPill(content, unit, id)),
     ),
     section(
-      "Reactions",
-      ofKind("reaction").map((id) => skillPill(content, unit, id)),
-    ),
-    section(
-      "Not equipped",
+      companion ? "Rules left out" : "Not equipped",
       ofKind("active").map((id) => skillPill(content, unit, id)),
+    ),
+  );
+}
+
+/** "ready", "ready in 2", "used": where a skill is on its cooldown. */
+function readiness(content: Content, unit: Unit, id: string): HTMLElement {
+  const skill = indexContent(content).skills.get(id);
+  const cooldown = unit.cooldowns[id] ?? 0;
+  return cooldown > 0
+    ? h("span", { class: "cooldown" }, skill?.kind === "reaction" ? "used" : `ready in ${cooldown}`)
+    : h("span", { class: "ready" }, "ready");
+}
+
+/**
+ * A companion's rules in the order it tries them, each with its trigger in
+ * words and whether it is on cooldown, then what it does with none to apply.
+ */
+function ruleList(content: Content, unit: Unit, leader: string | undefined): HTMLElement {
+  const words = leader === undefined ? {} : { leader };
+  return h(
+    "div",
+    { class: "card-section rules" },
+    h("h4", null, "Rules, in order"),
+    h(
+      "ol",
+      { class: "rule-list" },
+      unit.loadout.map((id, i) => {
+        const rule = ruleText(content, unit, id, words);
+        const waiting = (unit.cooldowns[id] ?? 0) > 0;
+        return h(
+          "li",
+          {
+            class: `rule${waiting ? " on-cooldown" : ""}`,
+            title: skillTooltip(content, unit, id).join("\n"),
+            attrs: { "data-rule": id },
+          },
+          h("span", { class: "rule-number" }, `${i + 1}.`),
+          h(
+            "div",
+            { class: "rule-body" },
+            h(
+              "div",
+              { class: "rule-name" },
+              h("b", null, skillName(content, id)),
+              h("span", { class: "muted" }, ` ${unit.skills[id] ?? 0} · `),
+              readiness(content, unit, id),
+            ),
+            h("div", { class: "rule-when" }, rule.when),
+          ),
+        );
+      }),
+      h(
+        "li",
+        { class: "rule otherwise" },
+        h("span", { class: "rule-number" }, "–"),
+        h("div", { class: "rule-body rule-when" }, fallbackRule(content, leader)),
+      ),
+    ),
+  );
+}
+
+/** A companion's reactions: they fire on their own, so the card says when. */
+function reactionList(
+  content: Content,
+  unit: Unit,
+  ids: readonly string[],
+  leader: string | undefined,
+): HTMLElement | null {
+  if (ids.length === 0) return null;
+  return h(
+    "div",
+    { class: "card-section rules" },
+    h("h4", null, "Reactions"),
+    h(
+      "ul",
+      { class: "rule-list" },
+      ids.map((id) =>
+        h(
+          "li",
+          {
+            class: `rule${(unit.cooldowns[id] ?? 0) > 0 ? " on-cooldown" : ""}`,
+            title: skillTooltip(content, unit, id).join("\n"),
+            attrs: { "data-reaction": id },
+          },
+          h(
+            "div",
+            { class: "rule-body" },
+            h(
+              "div",
+              { class: "rule-name" },
+              h("b", null, skillName(content, id)),
+              h("span", { class: "muted" }, " · "),
+              readiness(content, unit, id),
+            ),
+            h("div", { class: "rule-when" }, reactionText(content, unit, id, leader) ?? ""),
+          ),
+        ),
+      ),
     ),
   );
 }
