@@ -2,6 +2,8 @@
 import type { CombatState } from "@dungeonsurge/core";
 import { h, keyed, replace } from "../dom.ts";
 import { compareUnitIds, type UnitLabel } from "../labels.ts";
+import { endSentence } from "../log.ts";
+import { unitPart } from "../rules.ts";
 import { count } from "../text.ts";
 
 export interface EndScreenActions {
@@ -10,11 +12,36 @@ export interface EndScreenActions {
   back(): void;
 }
 
-const TITLES: Record<string, { title: string; text: string }> = {
-  players: { title: "Victory", text: "The party wins" },
-  monsters: { title: "Defeat", text: "The monsters win" },
-  draw: { title: "Draw", text: "Nobody is left standing" },
-};
+const TITLES: Record<string, string> = { players: "Victory", monsters: "Defeat", draw: "Draw" };
+
+/** "Dorn", "Dorn and Hale", "Dorn, Hale and Mira". */
+const andList = (names: readonly string[]): string =>
+  names.length <= 1
+    ? (names[0] ?? "")
+    : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+
+/**
+ * How the fight ended, for the end screen: the sentence of the log with the
+ * number of rounds, and, when the player's character fell with companions
+ * still up, why that was the end (D25).
+ */
+export function endSummary(
+  view: CombatState,
+  name: (id: string) => string,
+): { sentence: string; note: string | null } {
+  const winner = view.winner ?? "";
+  const units = Object.values(view.units).sort((a, b) => compareUnitIds(a.id, b.id));
+  const leaders = units.filter((u) => unitPart(u) === "leader");
+  const first = leaders[0];
+  const fallen = first && leaders.every((u) => u.downed) ? name(first.id) : undefined;
+  const sentence = `${endSentence(winner, fallen).replace(/\.$/, "")} after ${count(view.round, "round")}.`;
+  const standing = units.filter((u) => unitPart(u) === "companion" && !u.downed);
+  const note =
+    winner === "monsters" && fallen !== undefined && standing.length > 0
+      ? `${andList(standing.map((u) => name(u.id)))} ${standing.length === 1 ? "was" : "were"} still standing: a fight is over when your character goes down.`
+      : null;
+  return { sentence, note };
+}
 
 export function createEndScreen(actions: EndScreenActions): {
   element: HTMLElement;
@@ -30,7 +57,8 @@ export function createEndScreen(actions: EndScreenActions): {
       whenChanged(JSON.stringify([winner, seed]), () => {
         element.hidden = winner === null;
         if (winner === null) return;
-        const words = TITLES[winner] ?? { title: "Fight over", text: `Winner: ${winner}` };
+        const name = (id: string): string => labels.get(id)?.name ?? view.units[id]?.name ?? id;
+        const summary = endSummary(view, name);
         const units = Object.values(view.units).sort((a, b) => compareUnitIds(a.id, b.id));
         const teams = [...new Set(units.map((u) => u.team))];
         const retry = h(
@@ -47,8 +75,9 @@ export function createEndScreen(actions: EndScreenActions): {
           h(
             "div",
             { class: `end-card winner-${winner}` },
-            h("h2", null, words.title),
-            h("p", null, `${words.text} after ${count(view.round, "round")}.`),
+            h("h2", null, TITLES[winner] ?? "Fight over"),
+            h("p", { class: "end-sentence" }, summary.sentence),
+            summary.note && h("p", { class: "end-note muted" }, summary.note),
             h(
               "div",
               { class: "end-teams" },
@@ -62,7 +91,14 @@ export function createEndScreen(actions: EndScreenActions): {
                       h(
                         "li",
                         { class: u.downed ? "is-downed" : "" },
-                        h("span", null, labels.get(u.id)?.name ?? u.name),
+                        h(
+                          "span",
+                          null,
+                          name(u.id),
+                          unitPart(u) === "leader" && h("span", { class: "muted" }, " · you"),
+                          unitPart(u) === "companion" &&
+                            h("span", { class: "muted" }, " · companion"),
+                        ),
                         h(
                           "span",
                           { class: "muted" },

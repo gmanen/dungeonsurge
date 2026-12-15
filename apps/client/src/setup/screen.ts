@@ -1,26 +1,42 @@
-/** The setup screen: pick an encounter, a build per party slot and a seed, then start. Plain HTML. */
-import { indexContent, type Content, type Encounter } from "@dungeonsurge/content";
+/**
+ * The setup screen: pick an encounter, your character, its companions and a
+ * seed, then start. Plain HTML.
+ */
+import {
+  buildHolder,
+  companionJobs,
+  indexContent,
+  type CharacterBuild,
+  type Content,
+  type Encounter,
+} from "@dungeonsurge/content";
 import { monsterUnitSpec } from "@dungeonsurge/core";
-import { skillName } from "../describe.ts";
+import { jobName, skillName } from "../describe.ts";
 import { h, replace, type Child } from "../dom.ts";
 import { count, titleCase } from "../text.ts";
 import { buildSummary } from "./buildCard.ts";
 import { customisePanel } from "./customise.ts";
-import { slotForBuild } from "./editor.ts";
+import { blankFor, slotForBuild } from "./editor.ts";
 import type { BuildLibrary } from "./library.ts";
 import { miniMap } from "./minimap.ts";
 import {
+  companionSlots,
   EMPTY,
+  kindProblem,
+  LEADER_SLOT,
   levelText,
   levelWarning,
   matchingParty,
   partyLevel,
   partyOf,
   partySlots,
+  presetsFor,
   randomSeed,
   setupProblems,
   slotBuild,
+  slotHolder,
   slotProblems,
+  slotTitle,
   type SetupModel,
   type SlotChoice,
 } from "./model.ts";
@@ -46,7 +62,8 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
 
   const encounters = h("div", { class: "encounter-list" });
   const partyPicker = h("div", { class: "party-picker" });
-  const slots = h("div", { class: "slots" });
+  const leaderSlot = h("div", { class: "slots slots-leader" });
+  const companionList = h("div", { class: "slots slots-companions" });
   const launchNotes = h("div", { class: "launch-notes" });
   const overlay = h("div", { class: "editor-overlay", attrs: { hidden: true } });
 
@@ -219,121 +236,184 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
         levels && h("b", null, `${titleCase(levelText(levels))}. `),
         chosen
           ? (chosen.description ?? "")
-          : "Your own mix: pick or edit a build for each slot below.",
+          : "Your own mix: pick or edit your character and each companion below.",
       ),
     );
 
+    replace(leaderSlot, slotCard(LEADER_SLOT));
+    const companions = model.slots.map((_, i) => i).filter((i) => i !== LEADER_SLOT);
     replace(
-      slots,
-      model.slots.map((slot, i) => {
-        const build = slotBuild(content, slot);
-        const problems = slotProblems(content, slot);
-        const saved = library.list();
-        // A custom build that is no longer in the library still shows as what the slot holds.
-        const unsaved =
-          slot.kind === "custom" && !saved.some((b) => b.id === slot.build.id) ? slot.build : null;
-        const picker = h(
-          "select",
-          {
-            attrs: { "aria-label": `Build for slot ${i + 1}`, "data-slot": i },
-            on: {
-              change: () => {
-                const [kind, id] = picker.value.split(":");
-                const own = kind === "custom" ? library.get(id ?? "") : undefined;
-                setSlot(
-                  i,
-                  kind === "preset" && id
-                    ? { kind: "preset", id }
-                    : own
-                      ? { kind: "custom", build: own }
-                      : EMPTY,
-                );
-              },
-            },
+      companionList,
+      companions.length > 0
+        ? companions.map(slotCard)
+        : h(
+            "p",
+            { class: "muted" },
+            "A party is your character alone in this version of the rules.",
+          ),
+    );
+  }
+
+  /** "Brakk · Warrior sword and board · level 12" for a character; a companion is named by its job. */
+  function presetLabel(preset: CharacterBuild): string {
+    const what =
+      buildHolder(content, preset) === "companion"
+        ? jobName(content, preset.jobs[0] ?? "")
+        : titleCase(preset.id);
+    return `${preset.name} · ${what} · level ${preset.level}`;
+  }
+
+  /** One place in the party: the player's character, or a companion. */
+  function slotCard(i: number): HTMLElement {
+    const slot = model.slots[i] ?? EMPTY;
+    const holder = slotHolder(i);
+    const companion = holder === "companion";
+    const build = slotBuild(content, slot);
+    const wrongKind = kindProblem(content, i, slot);
+    const problems = [...(wrongKind ? [wrongKind] : []), ...slotProblems(content, slot)];
+    // Only builds of the slot's kind are offered: a character for you, companions for the rest.
+    const presets = presetsFor(content, holder);
+    const saved = library.list().filter((b) => buildHolder(content, b) === holder);
+    // What the slot holds without being on offer: a custom build that left the library,
+    // or a build of the other kind that a link put here.
+    const offered =
+      slot.kind === "preset"
+        ? presets.some((p) => p.id === slot.id)
+        : slot.kind === "custom"
+          ? saved.some((b) => b.id === slot.build.id)
+          : true;
+    const stray = !offered && build ? build : null;
+    const canCreate = build !== null || blankFor(content, holder) !== null;
+    const title = slotTitle(i);
+
+    const picker = h(
+      "select",
+      {
+        attrs: { "aria-label": `Build for ${title.toLowerCase()}`, "data-slot": i },
+        on: {
+          change: () => {
+            const [kind, id] = picker.value.split(":");
+            const own = kind === "custom" ? library.get(id ?? "") : undefined;
+            setSlot(
+              i,
+              kind === "preset" && id
+                ? { kind: "preset", id }
+                : own
+                  ? { kind: "custom", build: own }
+                  : EMPTY,
+            );
           },
-          h("option", { attrs: { value: "", selected: slot.kind === "empty" } }, "Empty slot"),
-          unsaved &&
+        },
+      },
+      h(
+        "option",
+        { attrs: { value: "", selected: slot.kind === "empty" } },
+        companion ? "Nobody" : "Choose your character...",
+      ),
+      stray &&
+        h(
+          "option",
+          { attrs: { value: `stray:${stray.id}`, selected: true } },
+          wrongKind
+            ? `${stray.name} · ${companion ? "not a companion" : "a companion"}`
+            : `${stray.name} · your build`,
+        ),
+      presets.length > 0 &&
+        h(
+          "optgroup",
+          { attrs: { label: companion ? "Companion presets" : "Presets" } },
+          presets.map((preset) =>
             h(
               "option",
-              { attrs: { value: `custom:${unsaved.id}`, selected: true } },
-              `${unsaved.name} · your build`,
-            ),
-          h(
-            "optgroup",
-            { attrs: { label: "Presets" } },
-            content.presets.map((preset) =>
-              h(
-                "option",
-                {
-                  attrs: {
-                    value: `preset:${preset.id}`,
-                    selected: slot.kind === "preset" && slot.id === preset.id,
-                  },
-                },
-                `${preset.name} · ${titleCase(preset.id)} · level ${preset.level}`,
-              ),
-            ),
-          ),
-          saved.length > 0 &&
-            h(
-              "optgroup",
-              { attrs: { label: "Your builds" } },
-              saved.map((own) =>
-                h(
-                  "option",
-                  {
-                    attrs: {
-                      value: `custom:${own.id}`,
-                      selected: slot.kind === "custom" && slot.build.id === own.id,
-                    },
-                  },
-                  `${own.name} · level ${own.level}`,
-                ),
-              ),
-            ),
-        );
-        return h(
-          "div",
-          {
-            class: `slot-card${build ? "" : " is-empty"}${problems.length > 0 ? " has-problems" : ""}`,
-          },
-          h(
-            "div",
-            { class: "slot-head" },
-            h(
-              "span",
-              { class: "slot-number" },
-              `Slot ${i + 1}`,
-              slot.kind === "custom" && h("span", { class: "custom-mark" }, " · your build"),
-            ),
-            h(
-              "button",
               {
-                class: "customise-button",
-                attrs: { type: "button", "data-customise": i },
-                title: "Level, jobs, skill points, loadout and gear",
-                on: {
-                  click: () => {
-                    customising = i;
-                    renderEditor();
-                  },
+                attrs: {
+                  value: `preset:${preset.id}`,
+                  selected: slot.kind === "preset" && slot.id === preset.id,
                 },
               },
-              build ? "Edit build" : "New build",
+              presetLabel(preset),
             ),
           ),
-          picker,
-          build
-            ? buildSummary(content, build)
-            : h("p", { class: "muted" }, "Nobody here. The party fights without this slot."),
-          problems.length > 0 &&
+        ),
+      saved.length > 0 &&
+        h(
+          "optgroup",
+          { attrs: { label: companion ? "Your companions" : "Your builds" } },
+          saved.map((own) =>
             h(
-              "ul",
-              { class: "problems" },
-              problems.map((problem) => h("li", null, problem)),
+              "option",
+              {
+                attrs: {
+                  value: `custom:${own.id}`,
+                  selected: slot.kind === "custom" && slot.build.id === own.id,
+                },
+              },
+              `${own.name} · level ${own.level}`,
             ),
-        );
-      }),
+          ),
+        ),
+    );
+
+    return h(
+      "div",
+      {
+        class: [
+          "slot-card",
+          companion ? "slot-companion" : "slot-leader",
+          !build && "is-empty",
+          problems.length > 0 && "has-problems",
+        ]
+          .filter(Boolean)
+          .join(" "),
+        attrs: { "data-holder": holder },
+      },
+      h(
+        "div",
+        { class: "slot-head" },
+        // The part's heading already says "Your character": only companions are numbered.
+        (companion || slot.kind === "custom") &&
+          h(
+            "span",
+            { class: "slot-number" },
+            companion && title,
+            slot.kind === "custom" &&
+              h("span", { class: "custom-mark" }, companion ? " · your build" : "Your build"),
+          ),
+        picker,
+        canCreate &&
+          h(
+            "button",
+            {
+              class: "customise-button",
+              attrs: { type: "button", "data-customise": i },
+              title: companion
+                ? "Level, skill points, the order of its rules and gear"
+                : "Level, jobs, skill points, loadout and gear",
+              on: {
+                click: () => {
+                  customising = i;
+                  renderEditor();
+                },
+              },
+            },
+            build ? "Edit build" : companion ? "New companion" : "New build",
+          ),
+      ),
+      build
+        ? buildSummary(content, build, { wide: !companion })
+        : h(
+            "p",
+            { class: "muted" },
+            companion
+              ? "Nobody here. The party fights without this companion."
+              : "Nobody here yet. Pick a preset, or make a build of your own.",
+          ),
+      problems.length > 0 &&
+        h(
+          "ul",
+          { class: "problems" },
+          problems.map((problem) => h("li", null, problem)),
+        ),
     );
   }
 
@@ -354,7 +434,8 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
     const recommended = index.encounters.get(model.encounter)?.recommendedLevel;
     const panel = customisePanel({
       content,
-      slotName: `slot ${i + 1}`,
+      slotName: slotTitle(i),
+      holder: slotHolder(i),
       build: slotBuild(content, slot),
       library,
       ...(recommended !== undefined ? { startLevel: recommended } : {}),
@@ -410,12 +491,21 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
     renderEditor();
     renderLaunch();
     if (seedInput.value !== String(model.seed)) seedInput.value = String(model.seed);
+    if (controlBox.checked !== model.controlCompanions) {
+      controlBox.checked = model.controlCompanions;
+    }
   }
 
   const autoBox = h("input", {
     attrs: { type: "checkbox", id: "setup-auto", checked: model.auto },
     on: { change: () => change({ auto: autoBox.checked }, false) },
   });
+  const controlBox = h("input", {
+    attrs: { type: "checkbox", id: "setup-control", checked: model.controlCompanions },
+    on: { change: () => change({ controlCompanions: controlBox.checked }, false) },
+  });
+  const companionCount = companionSlots(content);
+  const jobs = companionJobs(content);
 
   const element = h(
     "div",
@@ -427,7 +517,13 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
         "div",
         { class: "setup-title" },
         h("h1", null, "Dungeon Surge"),
-        h("span", { class: "muted" }, "Combat sandbox: a party of four against a monster group."),
+        h(
+          "span",
+          { class: "muted" },
+          companionCount > 0
+            ? `Combat sandbox: your character and up to ${count(companionCount, "companion")} against a monster group.`
+            : "Combat sandbox: your character against a monster group.",
+        ),
       ),
       h(
         "div",
@@ -455,10 +551,21 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
           {
             class: "auto",
             attrs: { for: "setup-auto" },
-            title: "Let the AI play the party too",
+            title: "Let the AI play your character too",
           },
           autoBox,
           " Auto",
+        ),
+        h(
+          "label",
+          {
+            class: "auto debug",
+            attrs: { for: "setup-control" },
+            title:
+              "Debug: give the companions their orders yourself, instead of the AI playing them on their rules",
+          },
+          controlBox,
+          " Control companions",
         ),
         startButton,
       ),
@@ -482,9 +589,40 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
       h(
         "section",
         { class: "setup-section setup-party" },
-        h("h2", null, "2. Party"),
+        h("h2", null, "2. Your party"),
         partyPicker,
-        slots,
+        h(
+          "div",
+          { class: "party-part part-leader" },
+          h(
+            "h3",
+            null,
+            "Your character",
+            h(
+              "span",
+              { class: "part-about" },
+              "The leader: the one you play. If it goes down, the fight is lost.",
+            ),
+          ),
+          leaderSlot,
+        ),
+        h(
+          "div",
+          { class: "party-part part-companions" },
+          h(
+            "h3",
+            null,
+            "Companions",
+            h(
+              "span",
+              { class: "part-about" },
+              jobs.length > 0
+                ? `Up to ${companionCount}, played by the AI. You choose their points, their gear and the order of their rules; they take no orders in a fight.`
+                : "The game data has no companion job yet.",
+            ),
+          ),
+          companionList,
+        ),
       ),
     ),
     overlay,

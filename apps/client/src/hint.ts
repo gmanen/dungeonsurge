@@ -15,7 +15,7 @@ import {
 } from "@dungeonsurge/core";
 import { skillName, terrainName } from "./describe.ts";
 import { NO_HIGHLIGHTS, type Highlights, type UiMode } from "./highlights.ts";
-import { isPlayerControlled, type StrikePreview } from "./rules.ts";
+import { PART_NAMES, playerCommands, unitPart, type StrikePreview } from "./rules.ts";
 import { count, formatNumber } from "./text.ts";
 
 /** "87% to hit, about 9 damage from behind; then 4 to Giant Rat C". */
@@ -36,6 +36,22 @@ export function previewText(
   return `${chance}, about ${formatNumber(first.damage)} damage${side}${rest ? `; then ${rest}` : ""}`;
 }
 
+/**
+ * The heading over the acting unit. The player tells three turns apart: their
+ * own character's, a companion's (the AI plays it) and an enemy's.
+ */
+export function turnHeading(unit: Unit | undefined, controlCompanions = false): string {
+  if (!unit) return "Turn";
+  switch (unitPart(unit)) {
+    case "leader":
+      return "Your turn";
+    case "companion":
+      return controlCompanions ? "Companion's turn: yours to play" : "Companion's turn";
+    case "enemy":
+      return "Enemy turn";
+  }
+}
+
 export function hintFor(
   content: Content,
   input: {
@@ -44,6 +60,8 @@ export function hintFor(
     mode: UiMode;
     busy: boolean;
     auto: boolean;
+    /** The debug switch: the player commands the companions too. */
+    controlCompanions?: boolean;
     /** Display name of a unit id. */
     name(id: string): string;
     /** What is lit on the arena, with the strike preview for the hovered target. */
@@ -57,13 +75,23 @@ export function hintFor(
   if (view.winner !== null) return "";
 
   const shown = view.turn ? view.units[view.turn.unit] : undefined;
-  if (input.auto) return "Auto is on: the AI plays your party. Turn it off to take over.";
-  if (shown && !isPlayerControlled(shown)) return `${input.name(shown.id)} is acting...`;
+  const control = input.controlCompanions ?? false;
+  if (input.auto) return "Auto is on: the AI plays your character too. Turn it off to take over.";
+  // Somebody the player does not command: a companion on its rules, or an enemy.
+  const someoneElse = (other: Unit): string =>
+    `${input.name(other.id)} (${PART_NAMES[unitPart(other)]}) is acting...`;
+  if (shown && !playerCommands(shown, control)) return someoneElse(shown);
   if (input.busy) return "";
 
   const unit = currentUnit(state);
   if (!unit || !state.turn) return "";
-  const who = input.name(unit.id);
+  // Never prompt for a unit that is not the player's to play.
+  if (!playerCommands(unit, control)) return someoneElse(unit);
+  // A companion under the debug switch: say whose orders these are.
+  const who =
+    unitPart(unit) === "companion"
+      ? `${input.name(unit.id)} (${PART_NAMES.companion})`
+      : input.name(unit.id);
   const highlights = input.highlights ?? NO_HIGHLIGHTS;
   const hover = input.hoverHex ?? null;
   const focused = highlights.focus ? unitAt(state, highlights.focus) : undefined;

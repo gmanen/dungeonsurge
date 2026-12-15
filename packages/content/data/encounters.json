@@ -74,7 +74,7 @@
   {
     "id": "goblin-camp",
     "name": "Goblin camp",
-    "description": "A chief, two scouts with bows and two spiders behind cover.",
+    "description": "A chief, two scouts with bows and a spider behind cover.",
     "recommendedLevel": 12,
     "arenaRadius": 5,
     "blocked": [
@@ -136,13 +136,6 @@
         "position": {
           "q": 2,
           "r": -3
-        }
-      },
-      {
-        "monster": "cave-spider",
-        "position": {
-          "q": 3,
-          "r": -4
         }
       }
     ]
@@ -369,13 +362,6 @@
           "q": 3,
           "r": 2
         }
-      },
-      {
-        "monster": "skeleton-warrior",
-        "position": {
-          "q": 3,
-          "r": -1
-        }
       }
     ]
   },
@@ -470,20 +456,6 @@
         "position": {
           "q": 1,
           "r": 4
-        }
-      },
-      {
-        "monster": "goblin-shieldbearer",
-        "position": {
-          "q": 2,
-          "r": -1
-        }
-      },
-      {
-        "monster": "goblin-shieldbearer",
-        "position": {
-          "q": 1,
-          "r": 1
         }
       },
       {
@@ -595,13 +567,6 @@
         }
       },
       {
-        "monster": "skeleton-archer",
-        "position": {
-          "q": 5,
-          "r": 0
-        }
-      },
-      {
         "monster": "skeleton-warrior",
         "position": {
           "q": 1,
@@ -627,13 +592,6 @@
         "position": {
           "q": 3,
           "r": 2
-        }
-      },
-      {
-        "monster": "skeleton-archer",
-        "position": {
-          "q": 5,
-          "r": -2
         }
       }
     ]
@@ -728,20 +686,6 @@
         "position": {
           "q": 0,
           "r": 5
-        }
-      },
-      {
-        "monster": "skeleton-warrior",
-        "position": {
-          "q": 2,
-          "r": -2
-        }
-      },
-      {
-        "monster": "skeleton-warrior",
-        "position": {
-          "q": 0,
-          "r": 2
         }
       },
       {
@@ -896,13 +840,6 @@
         "position": {
           "q": -3,
           "r": -2
-        }
-      },
-      {
-        "monster": "giant-rat",
-        "position": {
-          "q": 4,
-          "r": 1
         }
       }
     ]

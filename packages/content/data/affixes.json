@@ -140,6 +140,23 @@
     ]
   },
   {
+    "id": "sapping",
+    "name": "Sapping",
+    "slots": ["main-hand"],
+    "effects": [
+      {
+        "kind": "on-hit",
+        "chance": 0.3,
+        "apply": {
+          "type": "status",
+          "status": "weak",
+          "turns": 2,
+          "potency": 1
+        }
+      }
+    ]
+  },
+  {
     "id": "heavy",
     "name": "Heavy",
     "slots": ["main-hand"],

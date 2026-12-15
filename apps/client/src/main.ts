@@ -1,7 +1,8 @@
 /**
  * Dungeon Surge M1 client: a combat sandbox. A setup screen picks the
- * encounter, the party and the seed; the fight screen plays it. The client
- * holds no rules: it shows the state from the rules core and sends commands.
+ * encounter, the player's character, its companions and the seed; the fight
+ * screen plays it. The client holds no rules: it shows the state from the
+ * rules core and sends commands.
  */
 import { loadContent, type Content } from "@dungeonsurge/content";
 import { createArenaRenderer, type ArenaRenderer } from "./fight/renderer.ts";
@@ -94,6 +95,7 @@ async function boot(root: HTMLElement): Promise<void> {
         choice: fightChoice(content, model),
         auto: model.auto,
         speed: model.speed,
+        controlCompanions: model.controlCompanions,
         onBack: () => showSetup(),
         onRestart: (seed) => {
           model = { ...model, seed };
@@ -155,6 +157,7 @@ async function boot(root: HTMLElement): Promise<void> {
     runToEnd: (maxCommands) => fight()?.runToEnd(maxCommands) ?? null,
     whenIdle: () => fight()?.whenIdle() ?? Promise.resolve(),
     setAuto: (on) => fight()?.setAuto(on),
+    setControl: (companions) => fight()?.setControl(companions),
     setSpeed: (speed) => fight()?.setSpeed(speed),
     hexCenter: (hex) => (fight() && renderer ? renderer.hexCenter(hex) : null),
     setup: () => showSetup(),

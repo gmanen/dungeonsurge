@@ -10,6 +10,8 @@ import {
   hexDistance,
   hexEquals,
   hexLine,
+  isPlayerControlled,
+  livingUnits,
   resourceMax,
   skillArea,
   skillSummary,
@@ -26,6 +28,46 @@ import {
 
 // These three started here and now live in core.
 export { attackBlocker, isPlayerControlled, pathTo } from "@dungeonsurge/core";
+
+// --- who is who, and who the player commands -----------------------------------
+
+/**
+ * What a unit is to the person playing: their own character (the leader), a
+ * companion the AI plays for them, or an enemy.
+ */
+export type UnitPart = "leader" | "companion" | "enemy";
+
+/** A companion on the player's side: its leader is the unit the core lets the player command. */
+const isOwnCompanion = (unit: Unit): boolean =>
+  unit.role === "companion" && isPlayerControlled({ ...unit, role: "leader" });
+
+export function unitPart(unit: Unit): UnitPart {
+  if (isPlayerControlled(unit)) return "leader";
+  return isOwnCompanion(unit) ? "companion" : "enemy";
+}
+
+/** The part as printed next to a name: "your character", "companion", "enemy". */
+export const PART_NAMES: Record<UnitPart, string> = {
+  leader: "your character",
+  companion: "companion",
+  enemy: "enemy",
+};
+
+/**
+ * True for the units the person at the keyboard gives commands to. The rules
+ * core says: their own character only (`isPlayerControlled`, D21). The debug
+ * switch "Control companions" adds the companions, as in the first sandbox;
+ * the AI then no longer plays them. The core is not told: for it a command is
+ * a command, whoever chose it.
+ */
+export function playerCommands(unit: Unit, controlCompanions: boolean): boolean {
+  return isPlayerControlled(unit) || (controlCompanions && isOwnCompanion(unit));
+}
+
+/** The player's own character while it stands: the unit whose actions the action bar shows. */
+export function playerCharacter(state: CombatState): Unit | null {
+  return livingUnits(state).find(isPlayerControlled) ?? null;
+}
 
 /** What the player is aiming: the basic attack or a loadout skill. */
 export type AimedAction = { kind: "attack" } | { kind: "skill"; skill: string };

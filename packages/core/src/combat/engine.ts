@@ -5,7 +5,7 @@
  * initiative order. On its turn a unit may move up to its movement, split as
  * it likes, and take `rules.combat.actionsPerTurn` actions (attack or skill).
  */
-import type { Content } from "@dungeonsurge/content";
+import { indexContent, type Content } from "@dungeonsurge/content";
 import { hex, hexDirection, hexDistance, hexKey, type Hex } from "../hex.ts";
 import { createRng } from "../rng.ts";
 import { weaponStrike } from "./attack.ts";
@@ -215,7 +215,15 @@ function run(ctx: Ctx, unit: Unit, command: Command): string | null {
       if (isHidden(target)) return `${unit.name} cannot see ${target.name}.`;
       const taunter = tauntedBy(ctx.state, unit);
       if (taunter && taunter.id !== target.id) {
-        return `${unit.name} is provoked and can only attack ${taunter.name}.`;
+        // Named after the status that holds it (Provoked, Challenged...), as the data calls it.
+        const held = unit.statuses.find(
+          (st) => st.flags?.includes("taunt") && st.source === taunter.id,
+        );
+        const how =
+          indexContent(ctx.content)
+            .statuses.get(held?.status ?? "")
+            ?.name.toLowerCase() ?? "provoked";
+        return `${unit.name} is ${how} and can only attack ${taunter.name}.`;
       }
       if (!canAttack(ctx.state, unit, target)) return `${target.name} is out of reach.`;
       turn.actionsLeft--;

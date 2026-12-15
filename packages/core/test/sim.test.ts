@@ -209,6 +209,15 @@ describe("fight reports", () => {
       eventsOf(result.events, "skillUsed").length,
     );
     expect(sum((u) => u.attacks)).toBe(eventsOf(result.events, "attacked").length);
+    const reacted = eventsOf(result.events, "reacted");
+    expect(sum((u) => Object.values(u.reactions).reduce((a, b) => a + b, 0))).toBe(reacted.length);
+    expect(sum((u) => u.protections)).toBe(
+      reacted.filter((e) => e.protects !== undefined && e.protects !== e.unit).length,
+    );
+    // Work is what a unit does to the other side: never more than all it dealt.
+    for (const unit of result.units) {
+      expect(unit.damageToEnemies).toBeLessThanOrEqual(unit.damageDealt);
+    }
     expect(sum((u) => (u.downed ? 1 : 0))).toBe(eventsOf(result.events, "downed").length);
     expect(sum((u) => u.kills)).toBeLessThanOrEqual(eventsOf(result.events, "downed").length);
     expect(result.rounds).toBe(eventsOf(result.events, "roundStarted").at(-1)!.round);

@@ -15,6 +15,12 @@ export const THEME = {
     monsters: { fill: 0xc04a3c, edge: 0xffb3a6 },
     other: { fill: 0x70757f, edge: 0xd0d4dc },
   } as Record<string, { fill: number; edge: number }>,
+  /** A companion: on the player's side, played by the AI. */
+  companion: { fill: 0x24938a, edge: 0x9af0e2 },
+  /** The inner ring that marks the player's own character. */
+  leaderRing: 0xffffff,
+  /** The leader's focus: the enemy companions attack by default. */
+  focus: 0xff9f43,
   elite: 0xffc93c,
   activeRing: 0xffe066,
   selectedRing: 0xffffff,
@@ -47,6 +53,12 @@ export const THEME = {
 
 export const teamColors = (team: string): { fill: number; edge: number } =>
   THEME.teams[team] ?? (THEME.teams.other as { fill: number; edge: number });
+
+/** Token colours: a companion has its own, everyone else their team's. */
+export const tokenColors = (
+  team: string,
+  part: "leader" | "companion" | "enemy",
+): { fill: number; edge: number } => (part === "companion" ? THEME.companion : teamColors(team));
 
 export const aimColor = (aim: string): number => THEME.aims[aim] ?? (THEME.aims.other as number);
 

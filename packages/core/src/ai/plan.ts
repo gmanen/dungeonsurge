@@ -13,12 +13,17 @@
  * queries. What it could do from another hex is estimated from range, line
  * of sight and who it may aim at, then confirmed with the engine before
  * walking there.
+ *
+ * `planCommands` is the general planner: monsters and characters on
+ * autoplay. Companions (`companion.ts`) choose among the same plans, with
+ * the same worths, by their rules.
  */
 import type { Content } from "@dungeonsurge/content";
 import { hexDistance, hexEquals, hexKey, type Hex } from "../hex.ts";
 import { attackTargets } from "../combat/engine.ts";
 import { UNREACHABLE, type Reach } from "../combat/query.ts";
 import { skillArea, skillTargets } from "../combat/skills.ts";
+import { triggerHolds } from "../combat/triggers.ts";
 import type { CombatState, Command } from "../combat/types.ts";
 import { FAR, mobility, standingAt, stepsIn, survey, type Situation } from "./situation.ts";
 import { isHelpful, type SkillRead } from "./skills.ts";
@@ -28,19 +33,20 @@ import { attackValue, enterHarm, skillValue, stayHarm, type Standpoint } from ".
  * When the unit can get at an enemy this turn, acting beats standing anywhere.
  * When it cannot, helping an ally is weighed against the walk it would cost.
  */
-const ACT = 50;
+export const ACT = 50;
 /** Cost of ending a move on temporary ground of any kind, on top of what that ground does. */
 const TERRAIN = 0.5;
 /** Cost of each hex walked, so that equal plans prefer the shorter walk. */
 const STEP = 0.02;
 /** A move with nothing to do at the end must be worth at least this much. */
-const STAY = 0.5;
+export const STAY = 0.5;
 /** How many plans whose second step the engine refuses are tried before giving up on moving. */
 const MAX_REFUSALS = 12;
 
-const END: Command = { type: "endTurn" };
+export const END: Command = { type: "endTurn" };
 
-interface Position {
+/** A hex the unit could end a move on this turn. */
+export interface Position {
   hex: Hex;
   cell: number;
   /** Movement spent to get there; 0 = where the unit stands. */
@@ -53,7 +59,8 @@ interface Position {
   stuck: boolean;
 }
 
-interface Option {
+/** One thing the unit could do from a position, and what it is worth. */
+export interface Option {
   action: Command;
   value: number;
   /** True when the action is aimed at the enemy, false when it only helps the unit's own side. */
@@ -62,30 +69,29 @@ interface Option {
   endsAt: Hex | null;
 }
 
-interface Plan {
+/** "From this position, do that." */
+export interface Acting {
+  position: Position;
+  option: Option;
+}
+
+/** "End the move on this position and do that" (or nothing), with its score. */
+export interface Plan {
   score: number;
   position: Position;
   action: Command | null;
 }
 
 /**
- * The commands the planner would take for the unit whose turn it is, best
- * first: at most `limit` of them, then `endTurn`.
+ * The commands the general planner would take for the unit whose turn it is,
+ * best first: at most `limit` of them, then `endTurn`.
  */
-export function rankCommands(content: Content, state: CombatState, limit = 6): Command[] {
+export function planCommands(content: Content, state: CombatState, limit = 6): Command[] {
   const sit = survey(content, state);
   if (!sit) return [END];
 
   const positions = reachablePositions(sit);
-
-  const acting: Array<{ position: Position; option: Option }> = [];
-  if (sit.turn.actionsLeft > 0) {
-    for (const position of positions) {
-      if (position.stuck) continue;
-      const options = position.cost === 0 ? optionsHere(sit) : optionsFrom(sit, position);
-      for (const option of options) acting.push({ position, option });
-    }
-  }
+  const acting = actingOptions(sit, positions);
 
   // No way to get at an enemy this turn: close in all the way. Otherwise the
   // unit may hang back as far as it can step in from next turn.
@@ -109,31 +115,18 @@ export function rankCommands(content: Content, state: CombatState, limit = 6): C
   // ground the unit could still walk to afterwards (as the crow flies).
   const p = sit.profile;
   const scoots = p.caution > 0 || p.avoidMelee > 0 || p.spacing > 0 || p.staysBehind > 0;
-  const afterActing = new Map<number, number>();
+  const elsewhere = bestElsewhere(sit, positions, (to) => groundOf(to, false));
   const groundAfter = (from: Position, engages: boolean): number => {
     const here = groundOf(from, engages);
-    if (!scoots) return here;
-    let best = afterActing.get(from.cell);
-    if (best === undefined) {
-      const left = sit.turn.movementLeft - from.cost;
-      best = -Infinity;
-      for (const to of positions) {
-        if (to.cell !== from.cell && hexDistance(from.hex, to.hex) <= left) {
-          best = Math.max(best, groundOf(to, false));
-        }
-      }
-      afterActing.set(from.cell, best);
-    }
-    return Math.max(here, best);
+    return scoots ? Math.max(here, elsewhere(from)) : here;
   };
 
   // A skill that runs the unit to its target (a dash) leaves it somewhere else.
   const landing = (from: Position, to: Hex): Position => {
-    const cell = sit.grid.cell(to);
-    const position = { ...from, hex: to, cell };
-    if (!ground.has(cell)) {
+    const position = landingOf(sit, from, to);
+    if (!ground.has(position.cell)) {
       const engaged = standing(sit, position, standOff);
-      ground.set(cell, { engaged, idle: engaged - runningAhead(sit, position) });
+      ground.set(position.cell, { engaged, idle: engaged - runningAhead(sit, position) });
     }
     return position;
   };
@@ -155,6 +148,62 @@ export function rankCommands(content: Content, state: CombatState, limit = 6): C
       action: null,
     });
   }
+  return [...firstSteps(sit, plans, limit), END];
+}
+
+/** Everything the unit could do this turn: each option from each hex it can walk to. */
+export function actingOptions(sit: Situation, positions: readonly Position[]): Acting[] {
+  const acting: Acting[] = [];
+  if (sit.turn.actionsLeft <= 0) return acting;
+  for (const position of positions) {
+    if (position.stuck) continue;
+    const options = position.cost === 0 ? optionsHere(sit) : optionsFrom(sit, position);
+    for (const option of options) acting.push({ position, option });
+  }
+  return acting;
+}
+
+/**
+ * The best of `worth` among the hexes the unit could still walk to after
+ * acting on a position (as the crow flies), that position left out;
+ * `-Infinity` when it could go nowhere else.
+ */
+export function bestElsewhere(
+  sit: Situation,
+  positions: readonly Position[],
+  worth: (to: Position) => number,
+): (from: Position) => number {
+  const known = new Map<number, number>();
+  return (from) => {
+    let best = known.get(from.cell);
+    if (best === undefined) {
+      const left = sit.turn.movementLeft - from.cost;
+      best = -Infinity;
+      for (const to of positions) {
+        if (to.cell !== from.cell && hexDistance(from.hex, to.hex) <= left) {
+          best = Math.max(best, worth(to));
+        }
+      }
+      known.set(from.cell, best);
+    }
+    return best;
+  };
+}
+
+/** Where a skill that moves its user (a dash) leaves it: `to`, for the movement spent to reach `from`. */
+export const landingOf = (sit: Situation, from: Position, to: Hex): Position => ({
+  ...from,
+  hex: to,
+  cell: sit.grid.cell(to),
+});
+
+/**
+ * The first command of each plan, best plan first: at most `limit` of them.
+ * A plan that walks somewhere to act there is only kept once the engine
+ * agrees the action is possible from that hex. The list stops where the
+ * best thing left is to stand still and do nothing: the caller ends the turn.
+ */
+export function firstSteps(sit: Situation, plans: Plan[], limit: number): Command[] {
   plans.sort(
     (a, b) =>
       b.score - a.score ||
@@ -184,7 +233,6 @@ export function rankCommands(content: Content, state: CombatState, limit = 6): C
       else refusals++;
     }
   }
-  out.push(END);
   return out;
 }
 
@@ -196,7 +244,7 @@ export function rankCommands(content: Content, state: CombatState, limit = 6): C
  * walk there costs. Hexes behind a trap that would stop the walk are left out:
  * the unit would never get there.
  */
-function reachablePositions(sit: Situation): Position[] {
+export function reachablePositions(sit: Situation): Position[] {
   const here: Position = {
     hex: sit.me.position,
     cell: sit.grid.cell(sit.me.position),
@@ -265,7 +313,12 @@ function standpoint(sit: Situation, position: Position): Standpoint {
 // ---------------------------------------------------------------------------
 // How good a hex is to end a move on
 
-function standing(sit: Situation, position: Position, standOff: number): number {
+/**
+ * How good a hex is to end a move on, by the unit's profile: the ground
+ * there, the enemies around, how far it still is from a place to fight from
+ * and from the ally it hides behind.
+ */
+export function standing(sit: Situation, position: Position, standOff: number): number {
   const p = sit.profile;
   let score = -STEP * position.cost;
   if (sit.state.arena.terrain[hexKey(position.hex)] !== undefined) {
@@ -365,6 +418,12 @@ function optionsFrom(sit: Situation, position: Position): Option[] {
     }
     const { target: kind, range } = read.targeting;
     const consider = (target: Hex) => {
+      // A skill with a trigger (D23) can only be aimed where its conditions hold.
+      if (read.skill.trigger) {
+        moved ??= standingAt(sit, from);
+        const user = moved.units[me.id] ?? me;
+        if (!triggerHolds(content, moved, user, read.skill, target)) return;
+      }
       const area = read.wide
         ? skillArea(content, (moved ??= standingAt(sit, from)), read.id, target)
         : [target];

@@ -9,6 +9,8 @@
  * status is worth what its `rules` and `flags` in statuses.json do to its
  * bearer, and its `polarity` says for which side that is good; terrain is
  * worth what terrains.json says it does to whoever stands on it or walks in.
+ * A state put on an enemy is also worth what it sets up: the rules of the
+ * unit's allies whose trigger waits for it (D23).
  */
 import {
   indexContent,
@@ -17,6 +19,7 @@ import {
   type Status,
   type Terrain,
   type TerrainRule,
+  type TriggerCondition,
 } from "@dungeonsurge/content";
 import { hexDistance, hexEquals, hexKey, type Hex } from "../hex.ts";
 import { strikeEstimate, strikeHitChance } from "../combat/attack.ts";
@@ -27,8 +30,8 @@ import { hasStatusFlag } from "../combat/query.ts";
 import { damageEstimate, type EffectSummary } from "../combat/skill-effects.ts";
 import { statusDamageMultiplier, statusRules } from "../combat/statuses.ts";
 import type { Unit } from "../combat/types.ts";
-import { FAR, mobility, standingAt, type Situation } from "./situation.ts";
-import type { SkillRead } from "./skills.ts";
+import { FAR, mobility, standingAt, type AllyRule, type Situation } from "./situation.ts";
+import { loadoutShapes, readSkill, type SkillRead } from "./skills.ts";
 
 /** Finishing an enemy: a flat bonus plus this many of the hits it would have dealt. */
 const KILL = 3;
@@ -67,6 +70,11 @@ const TRAP = 0.2;
 const PUSHED = 0.1;
 /** Walking into something that would down the unit. */
 const DEADLY = 1000;
+/**
+ * A state that sets an ally's rule off is worth this share of what the rule
+ * then adds: the ally may miss, be kept busy or come too late.
+ */
+const SET_UP = 0.6;
 
 const clamp = (value: number, low: number, high: number): number =>
   Math.max(low, Math.min(high, value));
@@ -223,7 +231,11 @@ function riderValue(sit: Situation, target: Unit): number {
   const applied = (apply: OnHitApply): number => {
     if (apply.type !== "status") return 0;
     const status = statuses.get(apply.status);
-    return status ? statusWorth(sit, me.position, status, target, apply.turns, apply.potency) : 0;
+    if (!status) return 0;
+    return (
+      statusWorth(sit, me.position, status, target, apply.turns, apply.potency) +
+      setUpWorth(sit, target, opensWithStatus(status.id, target))
+    );
   };
   for (const { instance, rule } of statusRules(content, me, "coating")) {
     value += applied({
@@ -436,6 +448,102 @@ function resourceWorth(sit: Situation, resource: string): number {
 }
 
 // ---------------------------------------------------------------------------
+// Setting up an ally's rule
+
+/**
+ * The rules the unit's allies could apply on their next turn: loadout skills
+ * with a trigger (D23) that are ready, or will be by then.
+ */
+function allyRules(sit: Situation): AllyRule[] {
+  const { content, memo } = sit;
+  if (memo.allyRules) return memo.allyRules;
+  const rules: AllyRule[] = [];
+  for (const ally of sit.allies) {
+    if (hasStatusFlag(ally, "stun")) continue;
+    for (const shape of loadoutShapes(content, ally)) {
+      const trigger = shape.skill.trigger;
+      if (!trigger || (ally.cooldowns[shape.id] ?? 0) > 1 || shape.mana > ally.mana) continue;
+      const read = readSkill(content, ally, shape.id);
+      if (read) rules.push({ ally, read, trigger });
+    }
+  }
+  memo.allyRules = rules;
+  return rules;
+}
+
+/** True for the trigger conditions a status newly put on `bearer` would meet. */
+const opensWithStatus =
+  (status: string, bearer: Unit) =>
+  (condition: TriggerCondition): boolean =>
+    condition.type === "targetHasStatus" &&
+    condition.statuses.includes(status) &&
+    !bearer.statuses.some((s) => condition.statuses.includes(s.status));
+
+/** True for the trigger conditions terrain newly laid under a unit would meet; `under` is what it stands on now. */
+const opensWithTerrain =
+  (terrain: string, under: string | undefined) =>
+  (condition: TriggerCondition): boolean =>
+    condition.type === "targetOnTerrain" &&
+    condition.terrains.includes(terrain) &&
+    (under === undefined || !condition.terrains.includes(under));
+
+/**
+ * What an ally's rule would add if it were used on `target`: the damage it
+ * deals beyond the basic attack the ally would have made anyway. A rule that
+ * deals none counts like an effect the data says nothing about.
+ */
+function ruleGain(sit: Situation, rule: AllyRule, target: Unit): number {
+  const { content, state } = sit;
+  const { ally, read } = rule;
+  const chance = strikeHitChance(content, ally, target);
+  let dealt = 0;
+  for (const effect of read.effects) {
+    if (effect.type === "strike" && effect.to !== "self") {
+      dealt +=
+        chance *
+        strikeEstimate(content, state, ally, target, {
+          multiplier: effect.multiplier,
+          ...(effect.flankMultiplier !== undefined
+            ? { flankMultiplier: effect.flankMultiplier }
+            : {}),
+          withBlock: true,
+        });
+    } else if (effect.type === "damage" && effect.to !== "self") {
+      dealt += damageEstimate(content, state, ally, target, effect.amount, effect.kind);
+    }
+  }
+  if (dealt <= 0) return UNKNOWN_EFFECT * power(sit, target);
+  const anyway = chance * strikeEstimate(content, state, ally, target, { withBlock: true });
+  return Math.max(0, Math.min(dealt, target.hp) - anyway);
+}
+
+/**
+ * What putting an enemy in a new state is worth besides the state itself:
+ * the rules of the unit's allies that wait for it ("when an enemy is Weak,
+ * strike it for heavy damage") and that those allies could apply on their
+ * next turn. `opens` picks the trigger conditions the new state meets. Each
+ * ally counts once, for its best rule.
+ */
+function setUpWorth(
+  sit: Situation,
+  target: Unit,
+  opens: (condition: TriggerCondition) => boolean,
+): number {
+  if (target.team === sit.me.team) return 0;
+  const best = new Map<string, number>();
+  for (const rule of allyRules(sit)) {
+    if (rule.read.targeting.target !== "enemy" || !rule.trigger.some(opens)) continue;
+    const stride = mobility(sit, rule.ally) + rule.read.targeting.range;
+    if (hexDistance(rule.ally.position, target.position) > stride) continue;
+    const gain = ruleGain(sit, rule, target);
+    if (gain > (best.get(rule.ally.id) ?? 0)) best.set(rule.ally.id, gain);
+  }
+  let worth = 0;
+  for (const gain of best.values()) worth += gain;
+  return worth * SET_UP;
+}
+
+// ---------------------------------------------------------------------------
 // Skills
 
 /** One use of a skill while it is weighed: the mirror of the engine's own `Cast`. */
@@ -526,7 +634,9 @@ function terrainWorth(cast: Cast, terrain: Terrain, potency: number, h: Hex): nu
         harm += terrainRuleWorth(sit, cast.from, rule, potency, occupant);
       }
     }
-    return occupant.team === me.team ? -FRIENDLY * harm : harm;
+    if (occupant.team === me.team) return -FRIENDLY * harm;
+    // An enemy left standing on it: what the ground does, and what it sets up for an ally.
+    return harm + setUpWorth(sit, occupant, opensWithTerrain(terrain.id, under?.terrain));
   }
 
   // An empty hex: a trap or difficult ground for whoever comes through, worth more the closer the enemy.
@@ -647,6 +757,8 @@ function weigh(cast: Cast, effect: EffectSummary, struck?: Unit, weight = 1): bo
         );
         const good = (status.polarity === "buff") === (unit.team === me.team);
         credit(cast, effect.to, unit, (good ? worth : -worth) * weight);
+        // On an enemy it may also be what an ally's rule waits for.
+        cast.sum.foes += setUpWorth(sit, unit, opensWithStatus(status.id, unit)) * weight;
       }
       return true;
     }

@@ -456,7 +456,7 @@
         "level": 2
       }
     ],
-    "description": "Spend all devotion on a holy strike.",
+    "description": "Spend all devotion on a holy strike. The target reels: Weak and Slowed for 2 turns.",
     "targeting": {
       "target": "enemy",
       "range": 2,
@@ -470,6 +470,18 @@
       "damagePerDevotion": {
         "base": 4,
         "perLevel": 1
+      },
+      "weakTurns": {
+        "base": 2,
+        "perLevel": 0
+      },
+      "slowTurns": {
+        "base": 2,
+        "perLevel": 0
+      },
+      "slowHexes": {
+        "base": 1,
+        "perLevel": 0
       }
     },
     "requires": [
@@ -489,6 +501,17 @@
       {
         "type": "spendResource",
         "resource": "devotion"
+      },
+      {
+        "type": "status",
+        "status": "weak",
+        "turns": "weakTurns"
+      },
+      {
+        "type": "status",
+        "status": "slow",
+        "turns": "slowTurns",
+        "potency": "slowHexes"
       }
     ]
   },
@@ -717,7 +740,7 @@
     "kind": "active",
     "maxLevel": 5,
     "prerequisites": [],
-    "description": "Strike from behind or a flank for bonus damage.",
+    "description": "Strike from behind or a flank for bonus damage. A hit leaves the target Bleeding.",
     "targeting": {
       "target": "enemy",
       "range": 1,
@@ -731,12 +754,28 @@
       "flankMultiplier": {
         "base": 1.5,
         "perLevel": 0.15
+      },
+      "bleedPerTurn": {
+        "base": 1,
+        "perLevel": 0.5
+      },
+      "bleedTurns": {
+        "base": 2,
+        "perLevel": 0
       }
     },
     "effects": [
       {
         "type": "strike",
-        "flankMultiplier": "flankMultiplier"
+        "flankMultiplier": "flankMultiplier",
+        "onHit": [
+          {
+            "type": "status",
+            "status": "bleed",
+            "turns": "bleedTurns",
+            "potency": "bleedPerTurn"
+          }
+        ]
       }
     ]
   },
@@ -1095,6 +1134,909 @@
       {
         "type": "maxHp",
         "amount": "hpBonus"
+      }
+    ]
+  },
+  {
+    "id": "shield-wall",
+    "name": "Shield Wall",
+    "job": "shieldbearer",
+    "kind": "passive",
+    "maxLevel": 5,
+    "prerequisites": [
+      {
+        "skill": "guard-leader",
+        "level": 1
+      }
+    ],
+    "description": "Allies next to the Shieldbearer take less damage from weapon strikes.",
+    "attributes": {
+      "radius": {
+        "base": 1,
+        "perLevel": 0
+      },
+      "damageReduction": {
+        "base": 0.1,
+        "perLevel": 0.025
+      }
+    },
+    "passive": [
+      {
+        "type": "guardZone",
+        "radius": "radius",
+        "reduction": "damageReduction"
+      }
+    ]
+  },
+  {
+    "id": "challenge",
+    "name": "Challenge",
+    "job": "shieldbearer",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [
+      {
+        "skill": "bulwark",
+        "level": 2
+      }
+    ],
+    "description": "When an enemy stands next to the leader, challenge it: for a turn it can attack nobody but the Shieldbearer.",
+    "targeting": {
+      "target": "enemy",
+      "range": 3,
+      "area": {
+        "shape": "single",
+        "size": 0
+      }
+    },
+    "cooldown": 3,
+    "attributes": {
+      "durationTurns": {
+        "base": 1,
+        "perLevel": 0
+      }
+    },
+    "trigger": [
+      {
+        "type": "targetAdjacentToLeader"
+      }
+    ],
+    "effects": [
+      {
+        "type": "status",
+        "status": "challenged",
+        "turns": "durationTurns"
+      }
+    ]
+  },
+  {
+    "id": "shield-bash",
+    "name": "Shield Bash",
+    "job": "shieldbearer",
+    "kind": "active",
+    "maxLevel": 5,
+    "prerequisites": [
+      {
+        "skill": "exploit-weakness",
+        "level": 2
+      }
+    ],
+    "description": "When an enemy is Slowed, Rooted or Stunned, strike it and shove it back a hex.",
+    "targeting": {
+      "target": "enemy",
+      "range": 1,
+      "area": {
+        "shape": "single",
+        "size": 0
+      }
+    },
+    "cooldown": 2,
+    "attributes": {
+      "damageMultiplier": {
+        "base": 1.2,
+        "perLevel": 0.1
+      },
+      "pushDistance": {
+        "base": 1,
+        "perLevel": 0
+      }
+    },
+    "trigger": [
+      {
+        "type": "targetHasStatus",
+        "statuses": ["slow", "root", "stunned"]
+      }
+    ],
+    "effects": [
+      {
+        "type": "strike",
+        "multiplier": "damageMultiplier",
+        "onHit": [
+          {
+            "type": "push",
+            "distance": "pushDistance"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "suppressing-fire",
+    "name": "Suppressing Fire",
+    "job": "marksman",
+    "kind": "active",
+    "maxLevel": 5,
+    "prerequisites": [],
+    "description": "When an enemy that attacks from range has the leader in its reach, shoot at it: hit or miss, it is Suppressed and hits less often for 2 turns.",
+    "targeting": {
+      "target": "enemy",
+      "range": 5,
+      "area": {
+        "shape": "single",
+        "size": 0
+      }
+    },
+    "cooldown": 2,
+    "attributes": {
+      "damageMultiplier": {
+        "base": 0.5,
+        "perLevel": 0.05
+      },
+      "hitPenalty": {
+        "base": 0.2,
+        "perLevel": 0.05
+      },
+      "suppressedTurns": {
+        "base": 2,
+        "perLevel": 0
+      }
+    },
+    "trigger": [
+      {
+        "type": "targetThreatensLeader",
+        "minReach": 3
+      }
+    ],
+    "effects": [
+      {
+        "type": "strike",
+        "multiplier": "damageMultiplier"
+      },
+      {
+        "type": "status",
+        "status": "suppressed",
+        "turns": "suppressedTurns",
+        "potency": "hitPenalty"
+      }
+    ]
+  },
+  {
+    "id": "leave-him-alone",
+    "name": "Leave Him Alone",
+    "job": "marksman",
+    "kind": "active",
+    "maxLevel": 3,
+    "prerequisites": [
+      {
+        "skill": "suppressing-fire",
+        "level": 1
+      }
+    ],
+    "description": "When the leader fights at range and an enemy stands next to them, shoot that enemy: a hit knocks it back.",
+    "targeting": {
+      "target": "enemy",
+      "range": 5,
+      "area": {
+        "shape": "single",
+        "size": 0
+      }
+    },
+    "cooldown": 2,
+    "attributes": {
+      "damageMultiplier": {
+        "base": 0.8,
+        "perLevel": 0.1
+      },
+      "knockback": {
+        "base": 1,
+        "perLevel": 0.5
+      }
+    },
+    "trigger": [
+      {
+        "type": "leaderIsRanged"
+      },
+      {
+        "type": "targetAdjacentToLeader"
+      }
+    ],
+    "effects": [
+      {
+        "type": "strike",
+        "multiplier": "damageMultiplier",
+        "onHit": [
+          {
+            "type": "push",
+            "distance": "knockback"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "wounded-prey",
+    "name": "Wounded Prey",
+    "job": "marksman",
+    "kind": "active",
+    "maxLevel": 5,
+    "prerequisites": [],
+    "description": "When an enemy is Bleeding or Poisoned, shoot it for heavy damage.",
+    "targeting": {
+      "target": "enemy",
+      "range": 5,
+      "area": {
+        "shape": "single",
+        "size": 0
+      }
+    },
+    "cooldown": 2,
+    "attributes": {
+      "damageMultiplier": {
+        "base": 1.5,
+        "perLevel": 0.15
+      }
+    },
+    "trigger": [
+      {
+        "type": "targetHasStatus",
+        "statuses": ["bleed", "poison"]
+      }
+    ],
+    "effects": [
+      {
+        "type": "strike",
+        "multiplier": "damageMultiplier"
+      }
+    ]
+  },
+  {
+    "id": "sitting-duck",
+    "name": "Sitting Duck",
+    "job": "marksman",
+    "kind": "active",
+    "maxLevel": 5,
+    "prerequisites": [
+      {
+        "skill": "wounded-prey",
+        "level": 2
+      }
+    ],
+    "description": "When an enemy is Provoked, Slowed, Rooted or Stunned, shoot it for heavy damage.",
+    "targeting": {
+      "target": "enemy",
+      "range": 5,
+      "area": {
+        "shape": "single",
+        "size": 0
+      }
+    },
+    "cooldown": 2,
+    "attributes": {
+      "damageMultiplier": {
+        "base": 1.4,
+        "perLevel": 0.1
+      }
+    },
+    "trigger": [
+      {
+        "type": "targetHasStatus",
+        "statuses": ["taunted", "slow", "root", "stunned"]
+      }
+    ],
+    "effects": [
+      {
+        "type": "strike",
+        "multiplier": "damageMultiplier"
+      }
+    ]
+  },
+  {
+    "id": "crossfire",
+    "name": "Crossfire",
+    "job": "marksman",
+    "kind": "passive",
+    "maxLevel": 3,
+    "prerequisites": [],
+    "description": "Shots deal more damage from an enemy's flank, and more still from behind.",
+    "attributes": {
+      "flankBonus": {
+        "base": 0.1,
+        "perLevel": 0.05
+      },
+      "rearBonus": {
+        "base": 0.2,
+        "perLevel": 0.05
+      }
+    },
+    "passive": [
+      {
+        "type": "flanking",
+        "flank": "flankBonus",
+        "rear": "rearBonus"
+      }
+    ]
+  },
+  {
+    "id": "finishing-shot",
+    "name": "Finishing Shot",
+    "job": "marksman",
+    "kind": "active",
+    "maxLevel": 3,
+    "prerequisites": [
+      {
+        "skill": "crossfire",
+        "level": 1
+      }
+    ],
+    "description": "When an enemy has less than 30% of its HP left, shoot it for heavy damage.",
+    "targeting": {
+      "target": "enemy",
+      "range": 5,
+      "area": {
+        "shape": "single",
+        "size": 0
+      }
+    },
+    "cooldown": 2,
+    "attributes": {
+      "damageMultiplier": {
+        "base": 1.4,
+        "perLevel": 0.2
+      },
+      "threshold": {
+        "base": 0.3,
+        "perLevel": 0
+      }
+    },
+    "trigger": [
+      {
+        "type": "targetHpBelow",
+        "ratio": "threshold"
+      }
+    ],
+    "effects": [
+      {
+        "type": "strike",
+        "multiplier": "damageMultiplier"
+      }
+    ]
+  },
+  {
+    "id": "mend",
+    "name": "Mend",
+    "job": "chaplain",
+    "kind": "active",
+    "maxLevel": 5,
+    "prerequisites": [],
+    "description": "When the leader has less than half of their HP left, heal them.",
+    "targeting": {
+      "target": "ally",
+      "range": 4,
+      "area": {
+        "shape": "single",
+        "size": 0
+      }
+    },
+    "cooldown": 2,
+    "cost": {
+      "mana": 5
+    },
+    "attributes": {
+      "heal": {
+        "base": 12,
+        "perLevel": 4
+      },
+      "threshold": {
+        "base": 0.5,
+        "perLevel": 0
+      }
+    },
+    "trigger": [
+      {
+        "type": "targetIsLeader"
+      },
+      {
+        "type": "targetHpBelow",
+        "ratio": "threshold"
+      }
+    ],
+    "effects": [
+      {
+        "type": "heal",
+        "amount": "heal",
+        "scalesWith": "spi"
+      }
+    ]
+  },
+  {
+    "id": "succor",
+    "name": "Succor",
+    "job": "chaplain",
+    "kind": "active",
+    "maxLevel": 4,
+    "prerequisites": [
+      {
+        "skill": "mend",
+        "level": 2
+      }
+    ],
+    "description": "When an ally has less than 40% of their HP left, heal them.",
+    "targeting": {
+      "target": "ally",
+      "range": 3,
+      "area": {
+        "shape": "single",
+        "size": 0
+      }
+    },
+    "cooldown": 2,
+    "cost": {
+      "mana": 4
+    },
+    "attributes": {
+      "heal": {
+        "base": 8,
+        "perLevel": 3
+      },
+      "threshold": {
+        "base": 0.4,
+        "perLevel": 0
+      }
+    },
+    "trigger": [
+      {
+        "type": "targetHpBelow",
+        "ratio": "threshold"
+      }
+    ],
+    "effects": [
+      {
+        "type": "heal",
+        "amount": "heal",
+        "scalesWith": "spi"
+      }
+    ]
+  },
+  {
+    "id": "purify",
+    "name": "Purify",
+    "job": "chaplain",
+    "kind": "active",
+    "maxLevel": 3,
+    "prerequisites": [],
+    "description": "When the leader is Poisoned, Bleeding, Slowed, Rooted, Stunned or Weak, lift those ailments and heal them a little.",
+    "targeting": {
+      "target": "ally",
+      "range": 4,
+      "area": {
+        "shape": "single",
+        "size": 0
+      }
+    },
+    "cooldown": 2,
+    "cost": {
+      "mana": 3
+    },
+    "attributes": {
+      "heal": {
+        "base": 4,
+        "perLevel": 2
+      }
+    },
+    "trigger": [
+      {
+        "type": "targetIsLeader"
+      },
+      {
+        "type": "targetHasStatus",
+        "statuses": ["poison", "bleed", "slow", "root", "stunned", "weak"]
+      }
+    ],
+    "effects": [
+      {
+        "type": "cleanse",
+        "statuses": ["poison", "bleed", "slow", "root", "stunned", "weak"]
+      },
+      {
+        "type": "heal",
+        "amount": "heal"
+      }
+    ]
+  },
+  {
+    "id": "ward",
+    "name": "Ward",
+    "job": "chaplain",
+    "kind": "active",
+    "maxLevel": 3,
+    "prerequisites": [
+      {
+        "skill": "purify",
+        "level": 1
+      }
+    ],
+    "description": "When the leader has less than three quarters of their HP left, ward them: they take less damage for 2 turns.",
+    "targeting": {
+      "target": "ally",
+      "range": 4,
+      "area": {
+        "shape": "single",
+        "size": 0
+      }
+    },
+    "cooldown": 4,
+    "cost": {
+      "mana": 4
+    },
+    "attributes": {
+      "damageReduction": {
+        "base": 0.15,
+        "perLevel": 0.05
+      },
+      "durationTurns": {
+        "base": 2,
+        "perLevel": 0
+      },
+      "threshold": {
+        "base": 0.75,
+        "perLevel": 0
+      }
+    },
+    "trigger": [
+      {
+        "type": "targetIsLeader"
+      },
+      {
+        "type": "targetHpBelow",
+        "ratio": "threshold"
+      }
+    ],
+    "effects": [
+      {
+        "type": "status",
+        "status": "warded",
+        "turns": "durationTurns",
+        "potency": "damageReduction"
+      }
+    ]
+  },
+  {
+    "id": "rebuke",
+    "name": "Rebuke",
+    "job": "chaplain",
+    "kind": "active",
+    "maxLevel": 3,
+    "prerequisites": [],
+    "description": "When an enemy stands next to the leader, sear it with holy light.",
+    "targeting": {
+      "target": "enemy",
+      "range": 3,
+      "area": {
+        "shape": "single",
+        "size": 0
+      }
+    },
+    "cooldown": 2,
+    "cost": {
+      "mana": 2
+    },
+    "attributes": {
+      "damage": {
+        "base": 4,
+        "perLevel": 2
+      }
+    },
+    "trigger": [
+      {
+        "type": "targetAdjacentToLeader"
+      }
+    ],
+    "effects": [
+      {
+        "type": "damage",
+        "amount": "damage",
+        "kind": "magic"
+      }
+    ]
+  },
+  {
+    "id": "condemn",
+    "name": "Condemn",
+    "job": "chaplain",
+    "kind": "active",
+    "maxLevel": 5,
+    "prerequisites": [
+      {
+        "skill": "rebuke",
+        "level": 2
+      }
+    ],
+    "description": "When an enemy is Weak, Rooted or Stunned, call holy fire down on it for heavy damage.",
+    "targeting": {
+      "target": "enemy",
+      "range": 3,
+      "area": {
+        "shape": "single",
+        "size": 0
+      }
+    },
+    "cooldown": 2,
+    "cost": {
+      "mana": 5
+    },
+    "attributes": {
+      "damage": {
+        "base": 8,
+        "perLevel": 3
+      }
+    },
+    "trigger": [
+      {
+        "type": "targetHasStatus",
+        "statuses": ["weak", "root", "stunned"]
+      }
+    ],
+    "effects": [
+      {
+        "type": "damage",
+        "amount": "damage",
+        "kind": "magic",
+        "scalesWith": "spi"
+      }
+    ]
+  },
+  {
+    "id": "arcane-bolt",
+    "name": "Arcane Bolt",
+    "job": "evoker",
+    "kind": "active",
+    "maxLevel": 3,
+    "prerequisites": [],
+    "description": "When an enemy is the one the leader attacked last, hit it with a bolt of force.",
+    "targeting": {
+      "target": "enemy",
+      "range": 4,
+      "area": {
+        "shape": "single",
+        "size": 0
+      }
+    },
+    "cooldown": 2,
+    "cost": {
+      "mana": 2
+    },
+    "attributes": {
+      "damage": {
+        "base": 5,
+        "perLevel": 2
+      }
+    },
+    "trigger": [
+      {
+        "type": "targetIsLeaderFocus"
+      }
+    ],
+    "effects": [
+      {
+        "type": "damage",
+        "amount": "damage",
+        "kind": "magic"
+      }
+    ]
+  },
+  {
+    "id": "resonance",
+    "name": "Resonance",
+    "job": "evoker",
+    "kind": "passive",
+    "maxLevel": 3,
+    "prerequisites": [],
+    "description": "Spells hit harder against anyone standing on burning, frozen or charged ground.",
+    "attributes": {
+      "damageOnTerrainBonus": {
+        "base": 0.1,
+        "perLevel": 0.1
+      }
+    },
+    "passive": [
+      {
+        "type": "damageOnTerrain",
+        "bonus": "damageOnTerrainBonus"
+      }
+    ]
+  },
+  {
+    "id": "fan-the-flames",
+    "name": "Fan the Flames",
+    "job": "evoker",
+    "kind": "active",
+    "maxLevel": 5,
+    "prerequisites": [
+      {
+        "skill": "resonance",
+        "level": 1
+      }
+    ],
+    "description": "When an enemy stands on burning ground, make the flames flare up under it for heavy fire damage.",
+    "targeting": {
+      "target": "enemy",
+      "range": 4,
+      "area": {
+        "shape": "single",
+        "size": 0
+      }
+    },
+    "cooldown": 2,
+    "cost": {
+      "mana": 5
+    },
+    "attributes": {
+      "damage": {
+        "base": 8,
+        "perLevel": 3
+      }
+    },
+    "trigger": [
+      {
+        "type": "targetOnTerrain",
+        "terrains": ["burning-ground"]
+      }
+    ],
+    "effects": [
+      {
+        "type": "damage",
+        "amount": "damage",
+        "kind": "magic",
+        "scalesWith": "int"
+      }
+    ]
+  },
+  {
+    "id": "shatter",
+    "name": "Shatter",
+    "job": "evoker",
+    "kind": "active",
+    "maxLevel": 5,
+    "prerequisites": [
+      {
+        "skill": "resonance",
+        "level": 1
+      }
+    ],
+    "description": "When an enemy stands on frozen ground, burst the ice under it: it and the enemies next to it take damage.",
+    "targeting": {
+      "target": "enemy",
+      "range": 4,
+      "area": {
+        "shape": "adjacent",
+        "size": 1
+      }
+    },
+    "cooldown": 3,
+    "cost": {
+      "mana": 6
+    },
+    "attributes": {
+      "damage": {
+        "base": 6,
+        "perLevel": 2
+      }
+    },
+    "trigger": [
+      {
+        "type": "targetOnTerrain",
+        "terrains": ["frozen-ground"]
+      }
+    ],
+    "effects": [
+      {
+        "type": "damage",
+        "to": "enemies",
+        "amount": "damage",
+        "kind": "magic",
+        "scalesWith": "int"
+      }
+    ]
+  },
+  {
+    "id": "overload",
+    "name": "Overload",
+    "job": "evoker",
+    "kind": "active",
+    "maxLevel": 4,
+    "prerequisites": [
+      {
+        "skill": "fan-the-flames",
+        "level": 2
+      }
+    ],
+    "description": "When an enemy stands on charged ground, call lightning down on it for heavy damage.",
+    "targeting": {
+      "target": "enemy",
+      "range": 4,
+      "area": {
+        "shape": "single",
+        "size": 0
+      }
+    },
+    "cooldown": 3,
+    "cost": {
+      "mana": 7
+    },
+    "attributes": {
+      "damage": {
+        "base": 12,
+        "perLevel": 4
+      }
+    },
+    "trigger": [
+      {
+        "type": "targetOnTerrain",
+        "terrains": ["charged-ground"]
+      }
+    ],
+    "effects": [
+      {
+        "type": "damage",
+        "amount": "damage",
+        "kind": "magic",
+        "scalesWith": "int"
+      }
+    ]
+  },
+  {
+    "id": "aggravate",
+    "name": "Aggravate",
+    "job": "evoker",
+    "kind": "active",
+    "maxLevel": 5,
+    "prerequisites": [
+      {
+        "skill": "arcane-bolt",
+        "level": 2
+      }
+    ],
+    "description": "When an enemy is Weak, Bleeding or Poisoned, strike at its affliction with a bolt of magic for heavy damage.",
+    "targeting": {
+      "target": "enemy",
+      "range": 4,
+      "area": {
+        "shape": "single",
+        "size": 0
+      }
+    },
+    "cooldown": 2,
+    "cost": {
+      "mana": 4
+    },
+    "attributes": {
+      "damage": {
+        "base": 6,
+        "perLevel": 2.5
+      }
+    },
+    "trigger": [
+      {
+        "type": "targetHasStatus",
+        "statuses": ["weak", "bleed", "poison"]
+      }
+    ],
+    "effects": [
+      {
+        "type": "damage",
+        "amount": "damage",
+        "kind": "magic",
+        "scalesWith": "int"
       }
     ]
   }

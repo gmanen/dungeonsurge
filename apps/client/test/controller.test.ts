@@ -14,11 +14,27 @@ import { actionBar, buttonForKey, nothingLeftToDo } from "../src/actions.ts";
 import { createFight, type Fight, type FightDeps } from "../src/fight/controller.ts";
 import { inspectedUnit, type Animator } from "../src/fight/state.ts";
 import { computeHighlights, NO_HIGHLIGHTS } from "../src/highlights.ts";
-import { hintFor } from "../src/hint.ts";
-import { attackBlocker, isPlayerControlled, pathTo } from "../src/rules.ts";
+import { hintFor, turnHeading } from "../src/hint.ts";
+import {
+  attackBlocker,
+  isPlayerControlled,
+  pathTo,
+  playerCharacter,
+  playerCommands,
+  unitPart,
+  type UnitPart,
+} from "../src/rules.ts";
+import type { FightChoice } from "../src/setup/model.ts";
 import { createStore } from "../src/store.ts";
 import { AUTO_ROUND_CAP } from "../src/timing.ts";
-import { content, firstChoice } from "./helpers.ts";
+import {
+  companionChoice,
+  companionFight,
+  content,
+  firstChoice,
+  playerPreset,
+  unitOfPart,
+} from "./helpers.ts";
 
 /** A fight whose pauses take no time, so a test can wait for it to come to rest. */
 function fightFor(
@@ -28,6 +44,10 @@ function fightFor(
     animator?: Animator;
     choose?: FightDeps["choose"];
     autoRoundCap?: number;
+    /** The fight to play. Default: the first encounter and the first party of the data. */
+    choice?: FightChoice;
+    /** The debug switch "Control companions". */
+    controlCompanions?: boolean;
   } = {},
 ): Fight {
   return createFight(
@@ -38,7 +58,13 @@ function fightFor(
       ...(options.choose ? { choose: options.choose } : {}),
       ...(options.autoRoundCap !== undefined ? { autoRoundCap: options.autoRoundCap } : {}),
     },
-    { choice: firstChoice(options.seed ?? 7), auto: options.auto ?? false },
+    {
+      choice: options.choice ?? firstChoice(options.seed ?? 7),
+      auto: options.auto ?? false,
+      ...(options.controlCompanions !== undefined
+        ? { controlCompanions: options.controlCompanions }
+        : {}),
+    },
   );
 }
 
@@ -58,6 +84,25 @@ const acting = (state: CombatState) => {
   if (!unit) throw new Error("the fight is over");
   return unit;
 };
+
+/**
+ * A fight with a companion in it, stepped by script (the AI choosing) until a
+ * unit of the wanted part has the turn: the player's character, a companion or
+ * an enemy. Tries a few seeds, so it does not depend on one initiative roll.
+ */
+function atTurnOf(part: UnitPart, options: { controlCompanions?: boolean } = {}): Fight {
+  for (let seed = 1; seed <= 20; seed++) {
+    const fight = fightFor({ choice: companionChoice(seed), ...options });
+    for (let i = 0; i < 400; i++) {
+      const unit = currentUnit(fight.store.get().state);
+      if (!unit) break;
+      // Not before a first command has played: until then the screen shows the opening, not a turn.
+      if (i > 0 && unitPart(unit) === part) return fight;
+      fight.step();
+    }
+  }
+  throw new Error(`no fight ever gave the turn to the ${part}`);
+}
 
 describe("store", () => {
   it("merges patches and tells subscribers the new and the previous value", () => {
@@ -370,6 +415,145 @@ describe("fight controller", () => {
   });
 });
 
+describe("who the player commands", () => {
+  it("a fight has the player's character, companions and enemies, told apart from the core's roles", () => {
+    const state = companionFight();
+    const leader = unitOfPart(state, "leader");
+    const companion = unitOfPart(state, "companion");
+    const enemy = unitOfPart(state, "enemy");
+
+    expect(leader.role).toBe("leader");
+    expect(companion.role).toBe("companion");
+    expect(companion.team).toBe(leader.team);
+    expect(enemy.team).not.toBe(leader.team);
+    expect(playerCharacter(state)?.id).toBe(leader.id);
+  });
+
+  it("only their own character; with the debug switch, the companions too; never an enemy", () => {
+    const state = companionFight();
+    const leader = unitOfPart(state, "leader");
+    const companion = unitOfPart(state, "companion");
+    const enemy = unitOfPart(state, "enemy");
+
+    expect(playerCommands(leader, false)).toBe(true);
+    expect(playerCommands(companion, false)).toBe(false);
+    expect(playerCommands(enemy, false)).toBe(false);
+
+    expect(playerCommands(leader, true)).toBe(true);
+    expect(playerCommands(companion, true)).toBe(true);
+    expect(playerCommands(enemy, true)).toBe(false);
+  });
+
+  it("once the player's character is down, there is no character to show actions for", () => {
+    const state = companionFight();
+    const leader = unitOfPart(state, "leader");
+    const fallen: CombatState = {
+      ...state,
+      units: { ...state.units, [leader.id]: { ...leader, downed: true } },
+    };
+    expect(playerCharacter(fallen)).toBeNull();
+  });
+
+  it("the fight only ever waits for the player on their own character's turn: companions play themselves", async () => {
+    const fight = fightFor({ choice: companionChoice(5) });
+    fight.start();
+    await fight.whenIdle();
+    const waitedOn = new Set<UnitPart>();
+    for (let turn = 0; turn < 12; turn++) {
+      const s = fight.store.get();
+      if (s.state.winner !== null) break;
+      waitedOn.add(unitPart(acting(s.state)));
+      fight.endTurn();
+      await fight.whenIdle();
+    }
+    expect([...waitedOn]).toEqual(["leader"]);
+    // The companion did act in the meantime: turns of its own are in the log.
+    const companion = unitOfPart(fight.store.get().state, "companion");
+    expect(fight.events().some((e) => e.type === "turnStarted" && e.unit === companion.id)).toBe(
+      true,
+    );
+  });
+
+  it("with the debug switch, the fight waits on a companion's turn and takes the player's orders for it", async () => {
+    const fight = fightFor({ choice: companionChoice(5), controlCompanions: true });
+    fight.start();
+    await fight.whenIdle();
+    const waitedOn = new Set<UnitPart>();
+    for (let turn = 0; turn < 12 && !waitedOn.has("companion"); turn++) {
+      const s = fight.store.get();
+      if (s.state.winner !== null) break;
+      waitedOn.add(unitPart(acting(s.state)));
+      if (!waitedOn.has("companion")) {
+        fight.endTurn();
+        await fight.whenIdle();
+      }
+    }
+    expect(waitedOn.has("companion")).toBe(true);
+    expect(waitedOn.has("enemy")).toBe(false);
+
+    // The companion moves where the player clicks.
+    const before = fight.store.get().state;
+    const companion = acting(before);
+    const goal = reachableHexes(before)[0];
+    if (!goal) throw new Error("nowhere to go");
+    fight.click(goal.hex);
+    await fight.whenIdle();
+    expect(fight.store.get().state.units[companion.id]?.position).toEqual(goal.hex);
+    expect(fight.commands().at(-1)).toEqual({ type: "move", to: goal.hex });
+  });
+
+  it("turning the switch off on a companion's turn hands the companion back to the AI", async () => {
+    const fight = fightFor({ choice: companionChoice(5), controlCompanions: true });
+    fight.start();
+    await fight.whenIdle();
+    for (let turn = 0; turn < 12; turn++) {
+      const s = fight.store.get();
+      if (s.state.winner !== null || unitPart(acting(s.state)) === "companion") break;
+      fight.endTurn();
+      await fight.whenIdle();
+    }
+    const waiting = fight.store.get();
+    expect(unitPart(acting(waiting.state))).toBe("companion");
+    const sent = fight.commands().length;
+
+    fight.setControl(false);
+    await fight.whenIdle();
+
+    const s = fight.store.get();
+    expect(s.controlCompanions).toBe(false);
+    expect(fight.commands().length).toBeGreaterThan(sent);
+    // The AI finished the companion's turn: the fight is over or waits for the player's character.
+    if (s.state.winner === null) expect(unitPart(acting(s.state))).toBe("leader");
+  });
+
+  it("a character who came alone plays every turn of its side, and the switch changes nothing", async () => {
+    const alone: FightChoice = { ...companionChoice(5), party: [playerPreset()] };
+    for (const controlCompanions of [false, true]) {
+      const fight = fightFor({ choice: alone, controlCompanions });
+      fight.start();
+      await fight.whenIdle();
+      const s = fight.store.get();
+      const mine = Object.values(s.state.units).filter((u) => unitPart(u) !== "enemy");
+      expect(mine.map(unitPart)).toEqual(["leader"]);
+      if (s.state.winner === null) expect(unitPart(acting(s.state))).toBe("leader");
+      expect(actionBar(content, { ...s, interactive: true, controlCompanions }).unit).toBe(
+        mine[0]?.id,
+      );
+    }
+  });
+
+  it("turning the switch on mid-fight leaves the turn that is waiting alone", async () => {
+    const fight = fightFor({ choice: companionChoice(5) });
+    fight.start();
+    await fight.whenIdle();
+    const before = fight.store.get().state;
+    fight.setControl(true);
+    await fight.whenIdle();
+    expect(fight.store.get().controlCompanions).toBe(true);
+    expect(fight.store.get().state).toBe(before);
+  });
+});
+
 describe("what the arena lights up", () => {
   it("in move mode: every reachable hex, and the path to the hovered one", async () => {
     const fight = await atPlayerTurn();
@@ -463,6 +647,39 @@ describe("action bar", () => {
     expect(bar.buttons.every((b) => b.blocker === null && !b.active && !b.suggested)).toBe(true);
   });
 
+  it("on a companion's turn it still shows the player's own character, with dead buttons", () => {
+    const fight = atTurnOf("companion");
+    const s = fight.store.get();
+    const leader = playerCharacter(s.state);
+    if (!leader) throw new Error("the player's character is down");
+    // The screen is interactive only for a unit the player commands.
+    const bar = actionBar(content, { ...s, interactive: false });
+
+    expect(bar.unit).toBe(leader.id);
+    expect(bar.unit).not.toBe(acting(s.state).id);
+    expect(bar.interactive).toBe(false);
+    expect(bar.buttons.map((b) => b.id)).toEqual(["attack", ...leader.loadout, "end"]);
+  });
+
+  it("on an enemy's turn too: a companion's or a monster's skills are never buttons", () => {
+    const fight = atTurnOf("enemy");
+    const s = fight.store.get();
+    const bar = actionBar(content, { ...s, interactive: false });
+    expect(bar.unit).toBe(playerCharacter(s.state)?.id);
+  });
+
+  it("with the debug switch, a companion's turn shows the companion's actions", () => {
+    const fight = atTurnOf("companion", { controlCompanions: true });
+    const s = fight.store.get();
+    const companion = acting(s.state);
+    const bar = actionBar(content, { ...s, interactive: true, controlCompanions: true });
+    expect(bar.unit).toBe(companion.id);
+    expect(bar.buttons.map((b) => b.id)).toEqual(["attack", ...companion.loadout, "end"]);
+    // While its events play, the bar already names it.
+    const playing = actionBar(content, { ...s, interactive: false, controlCompanions: true });
+    expect(playing.unit).toBe(companion.id);
+  });
+
   it("is empty once the fight is over", () => {
     const fight = fightFor({ seed: 3 });
     fight.runToEnd();
@@ -502,21 +719,56 @@ describe("the prompt under the arena", () => {
     expect(hintFor(content, { ...s, auto: true, name })).toMatch(/^Auto is on/);
   });
 
-  it("says who is acting during a turn that is not the player's, and nothing once the fight is over", () => {
-    const fight = fightFor({ seed: 3 });
-    const playersTurn = () => {
-      const unit = currentUnit(fight.store.get().state);
-      return unit !== null && isPlayerControlled(unit);
-    };
-    // Up to the player's turn, then on to whoever acts after it: a companion or a monster.
-    for (let i = 0; i < 200 && !playersTurn(); i++) fight.step();
-    for (let i = 0; i < 200 && playersTurn(); i++) fight.step();
+  it("on a companion's turn, says the companion is acting: the player is not asked for anything", () => {
+    const fight = atTurnOf("companion");
     const s = fight.store.get();
-    const other = acting(s.state);
-    expect(isPlayerControlled(other)).toBe(false);
-    expect(hintFor(content, { ...s, name })).toBe(`[${other.id}] is acting...`);
+    const companion = acting(s.state);
+    expect(hintFor(content, { ...s, name })).toBe(`[${companion.id}] (companion) is acting...`);
+    expect(turnHeading(companion)).toBe("Companion's turn");
+  });
 
+  it("on an enemy's turn, says the enemy is acting", () => {
+    const fight = atTurnOf("enemy");
+    const s = fight.store.get();
+    const enemy = acting(s.state);
+    expect(hintFor(content, { ...s, name })).toBe(`[${enemy.id}] (enemy) is acting...`);
+    expect(turnHeading(enemy)).toBe("Enemy turn");
+  });
+
+  it("on the player's own turn, the heading says so and the prompt offers what to do", () => {
+    const fight = atTurnOf("leader");
+    const s = fight.store.get();
+    const leader = acting(s.state);
+    expect(turnHeading(leader)).toBe("Your turn");
+    expect(hintFor(content, { ...s, name })).toMatch(
+      new RegExp(`^\\[${leader.id}\\]: .*or press Space to end the turn\\.`),
+    );
+  });
+
+  it("with the debug switch, a companion's turn is the player's to play and the prompt names the companion", () => {
+    const fight = atTurnOf("companion", { controlCompanions: true });
+    const s = fight.store.get();
+    const companion = acting(s.state);
+    expect(turnHeading(companion, true)).toBe("Companion's turn: yours to play");
+    expect(hintFor(content, { ...s, name })).toMatch(
+      new RegExp(`^\\[${companion.id}\\] \\(companion\\): .*or press Space to end the turn\\.`),
+    );
+    // An enemy's turn reads the same with the switch on.
+    const enemy = unitOfPart(s.state, "enemy");
+    expect(turnHeading(enemy, true)).toBe("Enemy turn");
+  });
+
+  it("with Auto on, says the AI plays the player's character too", () => {
+    const fight = atTurnOf("leader");
+    expect(hintFor(content, { ...fight.store.get(), auto: true, name })).toBe(
+      "Auto is on: the AI plays your character too. Turn it off to take over.",
+    );
+  });
+
+  it("says nothing once the fight is over, and the heading has no turn to name", () => {
+    const fight = fightFor({ seed: 3 });
     fight.runToEnd();
     expect(hintFor(content, { ...fight.store.get(), name })).toBe("");
+    expect(turnHeading(undefined)).toBe("Turn");
   });
 });

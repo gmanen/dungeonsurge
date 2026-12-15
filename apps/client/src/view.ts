@@ -58,10 +58,12 @@ export function applyEvent(
     }
     case "attacked": {
       const target = view.units[event.target];
-      return patchUnit(view, final, event.unit, (u) =>
+      return patchUnit(withFocus(view, final), final, event.unit, (u) =>
         target ? { facing: hexDirection(u.position, target.position) } : {},
       );
     }
+    case "skillUsed":
+      return withFocus(view, final);
     case "damaged":
     case "healed":
       return patchUnit(view, final, event.unit, () => ({ hp: event.hpAfter }));
@@ -128,6 +130,16 @@ export function applyEvent(
     default:
       return view;
   }
+}
+
+/**
+ * The leader's focus is not in the events: it is shown as the command left it
+ * once the attack or the skill that may have set it plays.
+ */
+function withFocus(view: CombatState, final: CombatState): CombatState {
+  if (view.focus === final.focus) return view;
+  const { focus: _old, ...rest } = view;
+  return final.focus === undefined ? rest : { ...rest, focus: final.focus };
 }
 
 /** Replaces one unit. A unit the view has never seen (a summon, say) is taken from `final`. */

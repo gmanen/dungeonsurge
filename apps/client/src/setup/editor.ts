@@ -6,6 +6,7 @@
  * `buildUnitSpec`, the combat formulas).
  */
 import {
+  companionJobs,
   indexContent,
   type CharacterBuild,
   type Content,
@@ -24,12 +25,13 @@ import {
   movement,
   unitResources,
   validateBuild,
+  type BuildEdit,
   type ResourcePool,
   type Unit,
   type UnitSpec,
 } from "@dungeonsurge/core";
 import { freshBuildId, type BuildLibrary } from "./library.ts";
-import type { SlotChoice } from "./model.ts";
+import type { Holder, SlotChoice } from "./model.ts";
 
 /** What a build is worth in a fight, and what is wrong with it. */
 export interface BuildResult {
@@ -101,13 +103,64 @@ export function buildResult(content: Content, build: CharacterBuild): BuildResul
       };
 }
 
-/** A new character to edit: the starting job, no points spent, no gear. */
-export function blankBuild(content: Content, level = 1): CharacterBuild {
+/**
+ * A new character to edit: its first job, no points spent, no gear. Without
+ * `job` it is the player's own character, at the starting job; with a
+ * companion job id it is a companion of that job (D22).
+ */
+export function blankBuild(content: Content, level = 1, job?: string): CharacterBuild {
+  const name =
+    job === undefined
+      ? "New adventurer"
+      : `New ${indexContent(content).jobs.get(job)?.name ?? "companion"}`;
   return emptyBuild(content, {
     id: "new-build",
-    name: "New adventurer",
+    name,
     level: Math.max(1, level),
+    ...(job === undefined ? {} : { job }),
   });
+}
+
+/**
+ * The new build a slot of one kind starts from: the player's character at the
+ * starting job, a companion at the first companion job in the data. Null when
+ * the data has no job of that kind.
+ */
+export function blankFor(content: Content, holder: Holder, level = 1): CharacterBuild | null {
+  if (holder === "player") return blankBuild(content, level);
+  const job = companionJobs(content)[0];
+  return job ? blankBuild(content, level, job.id) : null;
+}
+
+// --- the order of the loadout ---------------------------------------------------
+
+/**
+ * Moves a skill one place up (`-1`) or down (`+1`) in the loadout. For a
+ * companion that is the order its rules are tried in (D23); for the player's
+ * character, the keys its skills are on. The rules core has no edit for this:
+ * the reordered build is plain data, and `validateBuild` has the last word.
+ */
+export function withLoadoutMove(
+  content: Content,
+  build: CharacterBuild,
+  skillId: string,
+  by: -1 | 1,
+): BuildEdit {
+  const name = indexContent(content).skills.get(skillId)?.name ?? `"${skillId}"`;
+  const from = build.loadout.indexOf(skillId);
+  if (from < 0) return { ok: false, error: `${name} is not in the loadout.` };
+  const to = from + by;
+  if (to < 0) return { ok: false, error: `${name} is already first.` };
+  if (to >= build.loadout.length) return { ok: false, error: `${name} is already last.` };
+
+  const loadout = [...build.loadout];
+  loadout[from] = loadout[to] as string;
+  loadout[to] = skillId;
+  const moved: CharacterBuild = { ...build, loadout };
+  // Only what the move itself breaks counts: a build that was already illegal can still be sorted.
+  const before = validateBuild(content, build);
+  const broken = validateBuild(content, moved).find((problem) => !before.includes(problem));
+  return broken === undefined ? { ok: true, build: moved } : { ok: false, error: broken };
 }
 
 // --- picking an item ---------------------------------------------------------

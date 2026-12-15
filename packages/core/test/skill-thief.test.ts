@@ -6,6 +6,7 @@ import {
   damageTo,
   eventsOf,
   knows,
+  missContent,
   nextTurnOf,
   refusal,
   startFight,
@@ -66,6 +67,45 @@ describe("Backstab", () => {
 
   it("stacks with the Thief's flanking", () => {
     expect(backstab([-1, 0], { backstab: 1, flanking: 1 })).toEqual([20]); // 10 x 1.5 x 1.3 = 19.5
+  });
+
+  it("leaves the target Bleeding for 2 turns, from any side: 1 a turn, 3 at level 5", () => {
+    const bleeding = (from: [number, number], level: number) =>
+      eventsOf(
+        act(duel(from, { backstab: level }), {
+          type: "skill",
+          skill: "backstab",
+          target: at(0, 0),
+        }).events,
+        "statusApplied",
+      );
+    expect(bleeding([1, 0], 1)).toEqual([
+      { type: "statusApplied", unit: "m1", status: "bleed", turns: 2, potency: 1 },
+    ]);
+    expect(bleeding([-1, 0], 5)).toEqual([
+      { type: "statusApplied", unit: "m1", status: "bleed", turns: 2, potency: 3 },
+    ]);
+  });
+
+  it("draws no blood when the stab misses", () => {
+    const state = turnOf(
+      startFight(
+        [
+          { team: "players", at: [-1, 0], spec: knows({ backstab: 1 }, stats({ str: 8 })) },
+          { team: "monsters", at: [0, 0], spec: tough },
+        ],
+        { content: missContent },
+      ),
+      "p1",
+      missContent,
+    ).state;
+    const { state: after, events } = act(
+      state,
+      { type: "skill", skill: "backstab", target: at(0, 0) },
+      missContent,
+    );
+    expect(eventsOf(events, "attacked")).toMatchObject([{ target: "m1", hit: false }]);
+    expect(after.units.m1!.statuses).toEqual([]);
   });
 });
 

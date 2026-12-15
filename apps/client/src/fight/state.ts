@@ -29,8 +29,10 @@ export interface FightSnapshot {
   hoverUnit: UnitId | null;
   /** Unit pinned in the inspect panel. */
   selected: UnitId | null;
-  /** The AI also plays the party. */
+  /** The AI also plays the player's own character. */
   auto: boolean;
+  /** Debug switch: the player commands the companions too (see `playerCommands`). */
+  controlCompanions: boolean;
   speed: number;
   log: LogEntry[];
   /** The latest refusal or hint for the player. */

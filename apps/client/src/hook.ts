@@ -30,7 +30,10 @@ export interface TestHook {
   runToEnd(maxCommands?: number): CombatState | null;
   /** Resolves when nothing is playing and the fight waits for the player, or is over. */
   whenIdle(): Promise<void>;
+  /** Auto: the AI plays the player's own character too. */
   setAuto(on: boolean): void;
+  /** The debug switch: true lets the player command the companions. */
+  setControl(companions: boolean): void;
   setSpeed(speed: number): void;
   /** Page coordinates of the centre of a hex, for scripted clicks. */
   hexCenter(hex: Hex): Point | null;
