@@ -11,7 +11,7 @@
 
 1. **Many distinct verbs per character.** A character with three accumulated jobs may have a dozen meaningful options. The model must let the player see and use them all.
 2. **Readable interactions.** "My copper-and-iron spear reaches two hexes and applies bleed; my Thief tree makes bleeding targets take backstab damage" is only satisfying if the player can plan it and see it happen.
-3. **Expression across four characters.** Companions also have jobs and crafted gear. If the player can't direct them, half the build-making is invisible.
+3. **Expression across four characters.** Companions also have jobs and crafted gear. The player does not direct them in a fight (D21), so their part of the build has to show through visible rules and combos with the player (6.2).
 4. **Room for job-specific mechanics.** Each job should bring a signature rule (a resource, a reaction, a positional trick), and combining jobs should combine rules.
 
 ## How the candidate models fit
@@ -24,7 +24,7 @@
 | **D. Real-time with pause** (Baldur's Gate 1 and 2, Pillars of Eternity) | Medium. Many abilities are possible, but most actions resolve through AI and timing; interactions are harder to read and plan. | Harder to balance and to test automatically; feel depends on tuning that agents can't judge. |
 | **E. Real-time action** | Weak. The player controls one character with a handful of abilities, so accumulated trees and companions' builds mostly disappear into AI. | Hardest to build well; least agent-friendly. |
 
-*Recommendation: A, turn-based tactics on a hex grid, with all four characters controlled by the player* (the original's AI behaviour presets become an optional "auto" for companions). Prototype B (cards) as a variant once A works, if build expression feels flat. Decide exploration (free movement versus grid steps) separately and later.
+*Recommendation: A, turn-based tactics on a hex grid, with all four characters controlled by the player* (superseded on this point by D21: the player controls one character and the AI plays the companions). Prototype B (cards) as a variant once A works, if build expression feels flat. Decide exploration (free movement versus grid steps) separately and later.
 
 ## Design rules proposed to make gear and jobs matter
 

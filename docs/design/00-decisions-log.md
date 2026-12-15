@@ -22,4 +22,6 @@
 | D18 | Stats: STR, DEX, AGI, CON, INT, SPI as proposed in 6.1. | 15 Dec 2026 |
 | D19 | Affixes per rarity: common 0, uncommon 1, rare 2, epic 3, legendary 4. | 15 Dec 2026 |
 | D20 | Loadout limit: 5 active skills equipped per character for a run, chosen from every skill learned. Value kept in data, to tune. | 15 Dec 2026 |
+| D21 | In combat the player controls only their own character. Companions are support characters played by the AI, and encounters are balanced for that. The companion AI must be good enough that companions never feel useless or in the way. | 15 Dec 2026 |
+| D22 | Direction: companions do not use the player's jobs. Each has a crafting job and a dungeoneering job, which is a companion version of the player's second jobs (Knight, Priest and so on). Their skills synergize with the player's. Support includes dealing damage, not only heals and shields. How companions work in detail is not settled (6.2). | 15 Dec 2026 |
 | Open | Combat model: the hybrid system is no longer assumed. To be chosen by which model best supports impactful crafting, gear and accumulated job trees. See 6.8 and Q2. |  |
