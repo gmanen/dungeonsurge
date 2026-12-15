@@ -14,7 +14,7 @@ export { skillBlocker, skillTargets, skillArea } from "./skills.ts";
 export { triggerHolds } from "./triggers.ts";
 export { damageEstimate, skillSummary } from "./skill-effects.ts";
 export type { EffectSummary, SkillSummary, SkillUser } from "./skill-effects.ts";
-export { blockShare, strikeEstimate, strikeHitChance } from "./attack.ts";
+export { blockShare, interceptorFor, strikeEstimate, strikeHitChance } from "./attack.ts";
 export { dashPath } from "./movement.ts";
 export { effectiveMovement } from "./statuses.ts";
 export { unitResources, resourceMax } from "./passives.ts";

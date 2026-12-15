@@ -1,5 +1,5 @@
 import type { Content, Skill } from "@dungeonsurge/content";
-import { hexDirection, hexDistance } from "../hex.ts";
+import { hexDirection, hexDistance, type Hex } from "../hex.ts";
 import type { Ctx } from "./context.ts";
 import {
   applyOnHit,
@@ -10,6 +10,7 @@ import {
   useStatusCharge,
 } from "./effects.ts";
 import { attackArc, attackDamage, critChance, damageAfterArmor, hitChance } from "./formulas.ts";
+import { rushPath, travel } from "./movement.ts";
 import { attribute, guardZoneMultiplier, passiveRules, readyReaction } from "./passives.ts";
 import { alliesOf, hasLineOfSight, hasStatusFlag } from "./query.ts";
 import { statusDamageMultiplier, statusHitChance, statusRules } from "./statuses.ts";
@@ -33,8 +34,10 @@ export interface AttackOptions {
 export interface AttackOutcome {
   hit: boolean;
   crit: boolean;
-  /** Damage the target actually took. */
+  /** Damage the struck unit actually took. */
   damage: number;
+  /** The unit the strike resolved against: the one aimed at, or the ally that stepped in for it. */
+  struck: Unit;
 }
 
 /** Chance that a weapon strike hits, with the attacker's statuses (Blessed). */
@@ -82,8 +85,10 @@ function strikeSituation(
  * Damage a weapon strike from `attacker` would deal to `target` right now on
  * a normal hit, after armor. Counts the attacker's position and facing rules,
  * momentum, statuses on both and guard zones; does not count crits or misses
- * (`strikeHitChance`), nor an ally's guard. With `withBlock`, the share the
- * target's own block would stop right now is taken off (`blockShare`).
+ * (`strikeHitChance`), nor what an ally would do about it: a guard taking its
+ * share, or a companion stepping in for its leader (`interceptorFor` says who
+ * would). With `withBlock`, the share the target's own block would stop right
+ * now is taken off (`blockShare`).
  */
 export function strikeEstimate(
   content: Content,
@@ -105,28 +110,32 @@ export function strikeEstimate(
 }
 
 /**
- * One weapon strike from attacker to target: turn to face, roll to hit, roll
- * a crit, work out the damage (positional bonuses, momentum, statuses, guard
+ * One weapon strike from attacker to the unit it is aimed at: an ally may
+ * step in for its leader (intercept); then turn to face, roll to hit, roll a
+ * crit, work out the damage (positional bonuses, momentum, statuses, guard
  * zones), let the defenders react (block, guard), deal physical damage, then
- * apply gear on-hit effects and weapon coatings.
+ * apply gear on-hit effects and weapon coatings. From the hit roll on,
+ * everything happens to the unit that ends up struck (`struck`).
  * Basic attacks and weapon-based skills both go through here.
  */
 export function weaponStrike(
   ctx: Ctx,
   attacker: Unit,
-  target: Unit,
+  aimedAt: Unit,
   options: AttackOptions = {},
 ): AttackOutcome {
-  attacker.facing = hexDirection(attacker.position, target.position);
   // Striking gives a hidden unit away.
   removeFlagged(ctx, attacker, "hidden");
+  // Nobody steps in front of a counter, so reactions never answer each other.
+  const target = (options.isReaction ? null : stepIn(ctx, attacker, aimedAt)) ?? aimedAt;
+  attacker.facing = hexDirection(attacker.position, target.position);
 
   const hit =
     options.alwaysHits === true || ctx.rng.chance(strikeHitChance(ctx.content, attacker, target));
   const crit =
     hit && options.noCrit !== true && ctx.rng.chance(critChance(ctx.content, attacker.stats));
   ctx.events.push({ type: "attacked", unit: attacker.id, target: target.id, hit, crit });
-  if (!hit) return { hit, crit, damage: 0 };
+  if (!hit) return { hit, crit, damage: 0, struck: target };
 
   const situation = strikeSituation(ctx.content, ctx.state, attacker, target, options);
   for (const resource of situation.spends) setResource(ctx, attacker, resource, 0);
@@ -140,13 +149,14 @@ export function weaponStrike(
 
   // Reactions of the defending side: the target's own block, then an ally's
   // guard. A counter can be blocked but nobody guards against it, so guards
-  // never answer each other.
+  // never answer each other. The unit a strike was taken for does not take a
+  // share of it back by guarding whoever stepped in.
   const block = readyBlock(ctx.content, attacker, target);
   if (block) {
     react(ctx, target, block.skill);
     raw *= 1 - block.share;
   }
-  const guard = options.isReaction ? null : guardFor(ctx, target, raw);
+  const guard = options.isReaction ? null : guardFor(ctx, target, raw, aimedAt);
   if (guard) raw -= guard.amount;
 
   const damage = dealDamage(ctx, target, raw, "physical", attacker);
@@ -172,16 +182,30 @@ export function weaponStrike(
   if (guard && !guard.unit.downed && !attacker.downed && inWeaponReach(ctx, guard.unit, attacker)) {
     weaponStrike(ctx, guard.unit, attacker, { multiplier: guard.counter, isReaction: true });
   }
-  return { hit, crit, damage };
+  return { hit, crit, damage, struck: target };
 }
 
 const inWeaponReach = (ctx: Ctx, attacker: Unit, target: Unit): boolean =>
   hexDistance(attacker.position, target.position) <= attacker.attack.range &&
   hasLineOfSight(ctx.state, attacker.position, target.position);
 
-/** A reaction fires: it is announced and goes on cooldown (1 = ready again on the unit's next turn). */
-function react(ctx: Ctx, unit: Unit, skill: { id: string; cooldown?: number | undefined }): void {
-  ctx.events.push({ type: "reacted", unit: unit.id, skill: skill.id });
+/**
+ * A reaction fires: it is announced and goes on cooldown (1 = ready again on
+ * the unit's next turn). `protects` is the ally it fired for, when that is
+ * not the unit itself.
+ */
+function react(
+  ctx: Ctx,
+  unit: Unit,
+  skill: { id: string; cooldown?: number | undefined },
+  protects?: Unit,
+): void {
+  ctx.events.push({
+    type: "reacted",
+    unit: unit.id,
+    skill: skill.id,
+    ...(protects ? { protects: protects.id } : {}),
+  });
   if (skill.cooldown) unit.cooldowns[skill.id] = skill.cooldown;
 }
 
@@ -208,17 +232,19 @@ function readyBlock(
 }
 
 /**
- * The ally that steps in for `target`: the first standing, unstunned ally in
- * range whose guard reaction is ready. It takes `amount` of the hit and may
- * counter at `counter` times weapon damage.
+ * The ally that takes a share of a hit on `target`: the first standing,
+ * unstunned ally in range whose guard reaction is ready. It takes `amount` of
+ * the hit and may counter at `counter` times weapon damage. `aimedAt` is the
+ * unit the strike was meant for: it does not guard whoever stepped in for it.
  */
 function guardFor(
   ctx: Ctx,
   target: Unit,
   raw: number,
+  aimedAt: Unit,
 ): { unit: Unit; amount: number; counter: number } | null {
   for (const ally of alliesOf(ctx.state, target)) {
-    if (ally.id === target.id || hasStatusFlag(ally, "stun")) continue;
+    if (ally.id === target.id || ally.id === aimedAt.id || hasStatusFlag(ally, "stun")) continue;
     const guard = readyReaction(ctx.content, ally, "guard");
     if (!guard) continue;
     const range = attribute(guard.attributes, guard.rule.range);
@@ -232,4 +258,84 @@ function guardFor(
     };
   }
   return null;
+}
+
+interface Interception {
+  unit: Unit;
+  skill: Skill;
+  /** The walk to the leader's side; one hex when the unit stands there already. */
+  path: Hex[];
+}
+
+/**
+ * Who would step in if `attacker` aimed a weapon strike at `target` right
+ * now (the `intercept` reaction), and how it would get there.
+ *
+ * Somebody does when the target is a leader, the attacker is its enemy and
+ * the leader has no block of its own for this strike (none learned, on
+ * cooldown, stunned, or struck from the side or from behind). The one who
+ * does is the leader's nearest ally, ties by unit id, that
+ * - has its intercept reaction ready and is not stunned,
+ * - stands within the reaction's `range` hexes of the leader, and
+ * - is next to the leader already, or can walk to a free hex next to it with
+ *   `range` movement (`rushPath`); a rooted unit cannot.
+ */
+function interception(
+  content: Content,
+  state: CombatState,
+  attacker: Unit,
+  target: Unit,
+): Interception | null {
+  if (target.role !== "leader" || target.downed || attacker.team === target.team) return null;
+  if (readyBlock(content, attacker, target)) return null;
+
+  let best: (Interception & { distance: number }) | null = null;
+  for (const ally of alliesOf(state, target)) {
+    if (ally.id === target.id || hasStatusFlag(ally, "stun")) continue;
+    const intercept = readyReaction(content, ally, "intercept");
+    if (!intercept) continue;
+    const range = attribute(intercept.attributes, intercept.rule.range);
+    const distance = hexDistance(ally.position, target.position);
+    // Allies come in id order, so the first of the nearest is kept.
+    if (distance > range || (best && best.distance <= distance)) continue;
+    const path = rushPath(state, ally, target.position, attacker.position, range);
+    if (path) best = { unit: ally, skill: intercept.skill, path, distance };
+  }
+  return best;
+}
+
+/**
+ * The ally that would step in and take a weapon strike `attacker` aims at
+ * `target` right now (a companion guarding its leader), or null when the
+ * strike would land where it is aimed. For previews: `strikeEstimate` and
+ * `strikeHitChance` say what the strike would then do to that ally.
+ */
+export const interceptorFor = (
+  content: Content,
+  state: CombatState,
+  attacker: Unit,
+  target: Unit,
+): Unit | null => interception(content, state, attacker, target)?.unit ?? null;
+
+/**
+ * The intercept reaction fires: the ally rushes to its leader's side, turns
+ * to the attacker and becomes the target of the strike. Returns that ally, or
+ * null when nobody steps in, or when the ground on the way stopped the one
+ * who tried (downed, stunned or rooted before it got there): the reaction is
+ * spent and the strike lands where it was aimed.
+ */
+function stepIn(ctx: Ctx, attacker: Unit, target: Unit): Unit | null {
+  const found = interception(ctx.content, ctx.state, attacker, target);
+  if (!found) return null;
+  const { unit, skill, path } = found;
+  react(ctx, unit, skill, target);
+  if (path.length > 1) travel(ctx, unit, path, { free: true });
+  const arrived =
+    !unit.downed &&
+    !hasStatusFlag(unit, "stun") &&
+    hexDistance(unit.position, target.position) === 1;
+  if (!arrived) return null;
+  // It meets the blow head-on, so its own block can answer it.
+  unit.facing = hexDirection(unit.position, attacker.position);
+  return unit;
 }

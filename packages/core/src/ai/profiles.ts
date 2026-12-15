@@ -69,7 +69,9 @@ const base: Omit<Profile, "id"> = {
   patience: 0,
   cohesion: 0,
   vanguard: 1,
-  tiresAfter: 22,
+  // Mending stops for good by round 26 (`TIRE_ROUNDS`): a party that only
+  // holds out is beaten well before the simulator gives up on the fight.
+  tiresAfter: 18,
 };
 
 /** Monsters tire first, so a party that holds out long enough gets its chance. */
@@ -135,6 +137,25 @@ export const AUTOPLAY_PROFILES = {
     staysBehind: 25,
   },
 } as const satisfies Record<string, Profile>;
+
+/** Pull of a companion towards a hex it can get at its leader's enemy from, per hex still to walk. */
+const COMPANION_APPROACH = 1;
+
+/**
+ * A profile as a companion plays it (`companion.ts`). It keeps what makes
+ * the build careful or bold. Where it goes is its leader's business: it
+ * waits for nobody, does not leave its place to come at an enemy from
+ * behind, and is only drawn a little towards the leader's enemy, within the
+ * distance it keeps to its leader.
+ */
+export const asCompanion = (profile: Profile): Profile => ({
+  ...profile,
+  approach: COMPANION_APPROACH,
+  standOff: 0,
+  patience: 0,
+  cohesion: 0,
+  rear: 0,
+});
 
 /** A reach of at least this many hexes makes a character fight from range. */
 const RANGED_REACH = 3;

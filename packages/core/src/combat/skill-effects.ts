@@ -335,7 +335,10 @@ function applyEffect(cast: Cast, effect: EffectSummary): boolean {
           noOnHit: effect.splash,
         });
         if (!outcome.hit) continue;
-        for (const followUp of effect.onHit) applyEffect({ ...cast, struck: unit }, followUp);
+        // What follows a hit lands on whoever was struck: an ally may have stepped in.
+        for (const followUp of effect.onHit) {
+          applyEffect({ ...cast, struck: outcome.struck }, followUp);
+        }
       }
       return true;
     }

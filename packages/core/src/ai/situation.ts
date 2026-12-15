@@ -2,7 +2,7 @@
  * Everything the planner knows about the fight when it picks a command,
  * gathered once per command from the state and the engine's queries.
  */
-import type { Content } from "@dungeonsurge/content";
+import type { Content, TriggerCondition } from "@dungeonsurge/content";
 import { hexDistance, type Hex } from "../hex.ts";
 import { strikeEstimate, strikeHitChance } from "../combat/attack.ts";
 import { critChance } from "../combat/formulas.ts";
@@ -12,6 +12,7 @@ import {
   canTarget,
   currentUnit,
   hasStatusFlag,
+  leaderFocus,
   livingUnits,
   UNREACHABLE,
   walkDistances,
@@ -23,6 +24,7 @@ import { skillBlocker } from "../combat/skills.ts";
 import { effectiveMovement } from "../combat/statuses.ts";
 import type { CombatState, TurnState, Unit } from "../combat/types.ts";
 import {
+  asCompanion,
   atRound,
   isFrontLiner,
   preferredReach,
@@ -42,8 +44,17 @@ export interface ResourceGain {
   max: number;
 }
 
+/** A rule one of the unit's allies carries: a loadout skill that waits for its trigger (D23). */
+export interface AllyRule {
+  ally: Unit;
+  read: SkillRead;
+  trigger: readonly TriggerCondition[];
+}
+
 /** Answers worked out once per command and reused while plans are weighed. */
 export interface Memo {
+  /** The rules its allies could apply on their next turn; null until somebody asks. */
+  allyRules: AllyRule[] | null;
   strikes: Map<string, number>;
   hitChances: Map<string, number>;
   damages: Map<string, number>;
@@ -78,10 +89,20 @@ export interface Situation {
   reach: number;
   /** Ambushers: true while waiting for a target to come close. */
   holding: boolean;
-  /** Movement from each cell to the nearest cell it could fight from; null while holding. */
+  /**
+   * Movement from each cell to the nearest cell it could fight from; null
+   * while holding. A companion reads it for `goal` alone.
+   */
   toFight: Int16Array | null;
   /** The ally the unit hides behind, and how far that ally is from its nearest enemy. */
   frontLine: { unit: Unit; toEnemy: number } | null;
+  /** Companions (`companion.ts`): the leader the unit follows; null for everybody else. */
+  leader: Unit | null;
+  /**
+   * Companions: the enemy its leader is after, which it closes in on: the
+   * leader's focus, or the enemy nearest to the leader before it has one.
+   */
+  goal: Unit | null;
   /** How far the unit's helpful skills reach. */
   helpRange: number;
   /** Movement to a fighting cell of the fellow front-liner closest to the fight; null when nobody is waited for. */
@@ -111,7 +132,13 @@ export interface Situation {
 const critBonusOf = (content: Content, unit: Unit): number =>
   1 + critChance(content, unit.stats) * (content.rules.combat.crit.multiplier - 1);
 
-export function survey(content: Content, state: CombatState): Situation | null {
+/**
+ * Reads the fight for the unit whose turn it is. With `leader`, the unit is
+ * read as a companion of that leader: it hides behind the leader rather than
+ * behind whoever is in front, it keeps no mana back, and the place it makes
+ * for is where it can get at the leader's enemy.
+ */
+export function survey(content: Content, state: CombatState, leader?: Unit): Situation | null {
   const me = currentUnit(state);
   const turn = state.turn;
   if (!me || !turn) return null;
@@ -134,9 +161,14 @@ export function survey(content: Content, state: CombatState): Situation | null {
   const nearestEnemy = (h: Hex) =>
     enemies.reduce((best, e) => Math.min(best, hexDistance(h, e.position)), FAR);
 
-  // The front line: the ally nearest to the enemy among those who do not hide themselves.
   let frontLine: Situation["frontLine"] = null;
-  if (profile.staysBehind > 0) {
+  if (leader) {
+    profile = asCompanion(profile);
+    if (profile.staysBehind > 0) {
+      frontLine = { unit: leader, toEnemy: nearestEnemy(leader.position) };
+    }
+  } else if (profile.staysBehind > 0) {
+    // The front line: the ally nearest to the enemy among those who do not hide themselves.
     for (const ally of allies) {
       if (profileOf(content, ally).staysBehind > 0) continue;
       const toEnemy = nearestEnemy(ally.position);
@@ -146,9 +178,10 @@ export function survey(content: Content, state: CombatState): Situation | null {
   }
   profile = atRound(profile, state.round);
 
-  // Keep enough mana for a heal before spending it on anything else.
+  // Keep enough mana for a heal before spending it on anything else. A
+  // companion keeps none back: the order of its rules says what comes first.
   const healCosts = skills.filter((s) => s.use === "heal" && s.mana > 0).map((s) => s.mana);
-  const reserve = healCosts.length > 0 ? Math.min(...healCosts) : 0;
+  const reserve = healCosts.length > 0 && !leader ? Math.min(...healCosts) : 0;
   const usable =
     turn.actionsLeft <= 0
       ? []
@@ -172,7 +205,16 @@ export function survey(content: Content, state: CombatState): Situation | null {
   const waiting = profile.patience > 0 && state.round <= profile.patience && me.hp >= me.maxHp;
   const lonely = waiting ? prey.filter((e) => isolated.has(e.id)) : [];
   const holding = waiting && lonely.length === 0;
-  const quarry = lonely.length > 0 ? lonely : prey;
+
+  // A companion makes for its leader's enemy: the one the leader attacked
+  // last, or the one nearest to the leader before that.
+  let goal: Unit | null = null;
+  if (leader) {
+    goal = leaderFocus(state) ?? null;
+    const toLeader = (e: Unit) => hexDistance(e.position, leader.position);
+    for (const e of goal ? [] : prey) if (!goal || toLeader(e) < toLeader(goal)) goal = e;
+  }
+  const quarry = goal ? [goal] : lonely.length > 0 ? lonely : prey;
 
   let toFight: Int16Array | null = null;
   if (!holding && profile.approach > 0) {
@@ -207,7 +249,7 @@ export function survey(content: Content, state: CombatState): Situation | null {
   }
 
   let packLead: number | null = null;
-  if (profile.cohesion > 0 && toFight) {
+  if (profile.cohesion > 0 && toFight && !leader) {
     for (const ally of allies) {
       if (!isFrontLiner(profileOf(content, ally))) continue;
       const steps = stepsIn(toFight, grid.cell(ally.position));
@@ -243,6 +285,8 @@ export function survey(content: Content, state: CombatState): Situation | null {
     holding,
     toFight,
     frontLine,
+    leader: leader ?? null,
+    goal,
     helpRange,
     packLead,
     enemyFields,
@@ -256,6 +300,7 @@ export function survey(content: Content, state: CombatState): Situation | null {
     strikeResources: passiveRules(content, me, "strikeBonus").map((p) => p.rule.resource),
     critBonus: critBonusOf(content, me),
     memo: {
+      allyRules: null,
       strikes: new Map(),
       hitChances: new Map(),
       damages: new Map(),
