@@ -4,6 +4,7 @@ import { reachableHexes, walkDistances } from "../src/index.ts";
 import {
   act,
   at,
+  contentWith,
   damageTo,
   eventsOf,
   knows,
@@ -50,6 +51,20 @@ describe("burning ground", () => {
       [at(1, 0), at(2, 0)],
       [at(2, 0), at(3, 0)],
     ]);
+  });
+
+  it("is walked around when another way is just as short", () => {
+    // Two 2-hex ways from (0, 0) to (1, 1): through (1, 0) or through (0, 1).
+    for (const fire of [
+      [1, 0],
+      [0, 1],
+    ] as Array<[number, number]>) {
+      const state = duel();
+      lay(state, fire, "burning-ground");
+      const { state: after, events } = act(state, { type: "move", to: at(1, 1) });
+      expect(after.units.p1!.position).toEqual(at(1, 1));
+      expect(eventsOf(events, "damaged")).toEqual([]);
+    }
   });
 
   it("burns a unit that starts its turn on it", () => {
@@ -185,5 +200,88 @@ describe("charged ground", () => {
     const { state: after, events } = act(state, { type: "endTurn" });
     expect(eventsOf(events, "turnEnded").map((e) => e.unit)).toEqual(["p1", "m1"]);
     expect(after.turn?.unit).toBe("p1");
+  });
+});
+
+describe("terrain rules in general", () => {
+  it("a run into charged ground is cut short: Charge stops there and does not strike", () => {
+    const state = turnOf(
+      startFight([
+        { team: "players", at: [-3, 0], spec: knows({ charge: 1 }, stats({ agi: 40 })) },
+        { team: "players", at: [-3, 1], spec: stats({ agi: 30 }) },
+        { team: "monsters", at: [1, 0], spec: stats({ agi: 1 }) },
+      ]),
+      "p1",
+    ).state;
+    lay(state, [-1, 0], "charged-ground");
+    const { state: after, events } = act(state, {
+      type: "skill",
+      skill: "charge",
+      target: at(1, 0),
+    });
+    expect(after.units.p1!.position).toEqual(at(-1, 0));
+    expect(eventsOf(events, "attacked")).toEqual([]);
+    // The skill is spent all the same, and the turn passes to the next unit.
+    expect(after.units.p1!.cooldowns.charge).toBeGreaterThan(0);
+    expect(after.turn?.unit).toBe("p2");
+  });
+
+  it("a status the ground gives at the start of a turn lasts for that turn", () => {
+    // Ice that also slows whoever starts a turn on it (not how the shipped ice works).
+    const c = contentWith((d) => {
+      d.terrains.find((t) => t.id === "frozen-ground")!.rules = [
+        { type: "status", on: ["turnStart"], status: "slow", turns: 1, potency: 1 },
+      ];
+    });
+    let state = turnOf(
+      startFight(
+        [
+          { team: "players", at: [0, 0], spec: stats({ agi: 40 }) },
+          { team: "monsters", at: [4, 0], spec: stats({ agi: 1 }) },
+        ],
+        { content: c },
+      ),
+      "p1",
+      c,
+    ).state;
+    lay(state, [0, 0], "frozen-ground", { moveCost: 2 });
+    const movement = state.units.p1!.movement;
+
+    state = nextTurnOf(state, "p1", c).state;
+    expect(state.turn?.movementLeft).toBe(movement - 1);
+    // It walks off the ice: next turn it is back to normal.
+    state = act(state, { type: "move", to: at(-1, 0) }, c).state;
+    state = nextTurnOf(state, "p1", c).state;
+    expect(state.units.p1!.statuses).toEqual([]);
+    expect(state.turn?.movementLeft).toBe(movement);
+  });
+
+  it("two terrains can react into a third", () => {
+    // Fire on charged ground gives frozen ground: nonsense, but it shows the rule.
+    const c = contentWith((d) => {
+      d.terrains.find((t) => t.id === "burning-ground")!.reactions = [
+        { with: "charged-ground", becomes: "frozen-ground" },
+      ];
+    });
+    const state = turnOf(
+      startFight(
+        [
+          { team: "players", at: [0, 0], spec: knows({ firebolt: 1 }, stats({ agi: 40 })) },
+          { team: "monsters", at: [2, 0], spec: stats({ agi: 1, con: 50 }) },
+        ],
+        { content: c },
+      ),
+      "p1",
+      c,
+    ).state;
+    lay(state, [2, 0], "charged-ground");
+    const bolt = act(state, { type: "skill", skill: "firebolt", target: at(2, 0) }, c);
+    expect(eventsOf(bolt.events, "terrainChanged")).toEqual([
+      { type: "terrainChanged", hex: at(2, 0), terrain: "frozen-ground" },
+    ]);
+    expect(bolt.state.arena.terrain["2,0"]).toMatchObject({
+      terrain: "frozen-ground",
+      moveCost: 2,
+    });
   });
 });

@@ -1,6 +1,7 @@
 import type { Content } from "@dungeonsurge/content";
 import { describe, expect, it } from "vitest";
 import {
+  applyCommand,
   buildUnitSpec,
   effectiveMovement,
   maxHp,
@@ -79,6 +80,43 @@ describe("effect primitives no shipped skill uses yet", () => {
     state.turn!.actionsLeft = 1;
     state = act(state, { type: "skill", skill: "war-cry", target: at(0, 0) }, c).state;
     expect(state.units.p1!.resources.devotion).toBe(5);
+  });
+});
+
+describe("the engine's promises hold for skills", () => {
+  const fight = () =>
+    turnOf(
+      startFight(
+        [
+          {
+            team: "players",
+            at: [-2, 0],
+            spec: knows({ charge: 1, swipe: 2, momentum: 1, firebolt: 1, "frost-nova": 1 }),
+          },
+          { team: "monsters", at: [1, 0], spec: knows({ guard: 1, "shield-block": 1 }) },
+          { team: "monsters", at: [1, 1] },
+        ],
+        { content },
+      ),
+      "p1",
+      content,
+    ).state;
+
+  it("using a skill never modifies the state it is given, and replays exactly", () => {
+    const state = fight();
+    const before = JSON.stringify(state);
+    for (const [skill, target] of [
+      ["charge", at(1, 0)],
+      ["firebolt", at(1, 1)],
+      ["frost-nova", at(-2, 0)],
+    ] as const) {
+      const first = applyCommand(content, state, { type: "skill", skill, target });
+      expect(first.ok, skill).toBe(true);
+      expect(applyCommand(content, state, { type: "skill", skill, target })).toEqual(first);
+      expect(JSON.stringify(state)).toBe(before);
+      // The result is plain data: it survives a save and a load.
+      expect(JSON.parse(JSON.stringify(first))).toEqual(first);
+    }
   });
 });
 

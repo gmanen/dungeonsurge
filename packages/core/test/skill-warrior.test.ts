@@ -328,6 +328,17 @@ describe("Guard (Knight reaction)", () => {
     );
   });
 
+  it("the counter can be blocked by the attacker's own shield", () => {
+    const state = turnOf(fight({ guard: 1 }), "m1").state;
+    state.units.m1!.skills["shield-block"] = 1;
+    const { events } = act(state, { type: "attack", target: "p2" });
+    expect(eventsOf(events, "reacted").map((e) => `${e.unit} ${e.skill}`)).toEqual([
+      "p1 guard",
+      "m1 shield-block",
+    ]);
+    expect(damageTo(events, "m1")).toEqual([2]); // half of the counter's 4
+  });
+
   it("does not counter an attacker out of the Knight's reach", () => {
     // m2 is next to p2 but two hexes from the Knight.
     const state = turnOf(fight({ guard: 1 }), "m2").state;

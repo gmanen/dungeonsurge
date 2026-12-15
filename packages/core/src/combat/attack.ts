@@ -26,7 +26,7 @@ export interface AttackOptions {
   noCrit?: boolean;
   /** Skip gear on-hit effects and weapon coatings. Default false. */
   noOnHit?: boolean;
-  /** The strike is itself a reaction (a counter): it sets off no reactions in turn. */
+  /** The strike is itself a reaction (a counter): no ally guards its target. */
   isReaction?: boolean;
 }
 
@@ -136,13 +136,12 @@ export function weaponStrike(
     (options.multiplier ?? 1) * critMultiplier * situation.multiplier,
   );
 
-  // Reactions of the defending side. A counter sets off none.
-  let guard: { unit: Unit; amount: number; counter: number } | null = null;
-  if (!options.isReaction) {
-    raw *= 1 - blockedShare(ctx, attacker, target);
-    guard = guardFor(ctx, target, raw);
-    if (guard) raw -= guard.amount;
-  }
+  // Reactions of the defending side: the target's own block, then an ally's
+  // guard. A counter can be blocked but nobody guards against it, so guards
+  // never answer each other.
+  raw *= 1 - blockedShare(ctx, attacker, target);
+  const guard = options.isReaction ? null : guardFor(ctx, target, raw);
+  if (guard) raw -= guard.amount;
 
   const damage = dealDamage(ctx, target, raw, "physical", attacker);
   if (guard) dealDamage(ctx, guard.unit, guard.amount, "physical", attacker);

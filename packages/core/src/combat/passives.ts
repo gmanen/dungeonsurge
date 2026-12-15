@@ -12,7 +12,7 @@ import {
   type Skill,
 } from "@dungeonsurge/content";
 import { hexDistance } from "../hex.ts";
-import { alliesOf } from "./query.ts";
+import { alliesOf, hasStatusFlag } from "./query.ts";
 import type { CombatState, Unit, UnitSpec } from "./types.ts";
 
 type Learner = Pick<UnitSpec, "skills">;
@@ -135,7 +135,7 @@ export function unitResources(content: Content, unit: Unit): ResourcePool[] {
 export function guardZoneMultiplier(content: Content, state: CombatState, target: Unit): number {
   let reduction = 0;
   for (const ally of alliesOf(state, target)) {
-    if (ally.id === target.id || ally.statuses.some((s) => s.flags?.includes("stun"))) continue;
+    if (ally.id === target.id || hasStatusFlag(ally, "stun")) continue;
     const distance = hexDistance(ally.position, target.position);
     for (const p of passiveRules(content, ally, "guardZone")) {
       if (distance > attribute(p.attributes, p.rule.radius)) continue;
@@ -146,7 +146,11 @@ export function guardZoneMultiplier(content: Content, state: CombatState, target
 }
 
 /** Potency of terrain created by `source`, after its passives (a Mage's ground is stronger). */
-export function terrainPotency(content: Content, source: Learner | undefined, potency: number) {
+export function terrainPotency(
+  content: Content,
+  source: Learner | undefined,
+  potency: number,
+): number {
   if (!source) return potency;
   const bonus = passiveRules(content, source, "terrainPotency").reduce(
     (sum, p) => sum + attribute(p.attributes, p.rule.bonus),

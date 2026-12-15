@@ -402,7 +402,7 @@
     "kind": "active",
     "maxLevel": 3,
     "prerequisites": [],
-    "description": "Become untargetable until you act or an enemy moves adjacent.",
+    "description": "Become untargetable until you act or an enemy moves adjacent. Cannot be used next to an enemy.",
     "targeting": { "target": "self", "range": 0, "area": { "shape": "single", "size": 0 } },
     "cooldown": 4,
     "attributes": { "maxTurns": { "base": 1, "perLevel": 1 } },

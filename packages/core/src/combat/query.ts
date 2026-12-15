@@ -116,7 +116,8 @@ export interface Reach {
  * Hexes a walker starting at `start` can reach with `budget` movement, by hex key.
  * Units cannot be walked through unless `ignoreUnits` is set (used for
  * "how far is it really" estimates). A step costs 1, or the terrain's cost
- * on difficult ground (`stepCost`).
+ * on difficult ground (`stepCost`). Of two equally short ways to a hex, the
+ * one crossing less temporary terrain (fire, traps) is kept.
  */
 export function walkDistances(
   state: CombatState,
@@ -125,20 +126,31 @@ export function walkDistances(
   options: { ignoreUnits?: boolean } = {},
 ): Map<string, Reach> {
   const out = new Map<string, Reach>([[hexKey(start), { hex: start, cost: 0, from: null }]]);
+  /** Hexes with temporary terrain on the way kept to each hex, itself included. */
+  const crossed = new Map<string, number>([[hexKey(start), 0]]);
   // Cheapest first, one bucket of hexes per cost. On plain ground this is a breadth-first walk.
   const buckets: Hex[][] = [[start]];
   for (let cost = 0; cost < buckets.length && cost < budget; cost++) {
     for (const h of buckets[cost] ?? []) {
-      if (out.get(hexKey(h))?.cost !== cost) continue; // a cheaper way was found since
+      const from = hexKey(h);
+      if (out.get(from)?.cost !== cost) continue; // a cheaper way was found since
       for (const n of hexNeighbors(h)) {
         const key = hexKey(n);
         if (!inArena(state, n) || isBlocked(state, n)) continue;
         if (!options.ignoreUnits && unitAt(state, n)) continue;
         const total = cost + stepCost(state, n);
+        if (total > budget) continue;
+        const terrain = (crossed.get(from) ?? 0) + (key in state.arena.terrain ? 1 : 0);
         const known = out.get(key);
-        if (total > budget || (known && known.cost <= total)) continue;
-        out.set(key, { hex: n, cost: total, from: hexKey(h) });
-        (buckets[total] ??= []).push(n);
+        if (known) {
+          const better =
+            total < known.cost || (total === known.cost && terrain < (crossed.get(key) ?? 0));
+          if (!better) continue;
+        }
+        out.set(key, { hex: n, cost: total, from });
+        crossed.set(key, terrain);
+        // On a tie the hex already waits in its bucket.
+        if (known?.cost !== total) (buckets[total] ??= []).push(n);
       }
     }
   }
