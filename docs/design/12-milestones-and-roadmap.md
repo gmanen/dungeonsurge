@@ -1,0 +1,82 @@
+# 12. Milestones and roadmap
+
+*Updated 15 Dec 2026. Each milestone ends with something playable in the browser and one question it answers. Only the decisions a milestone needs have to be settled before it starts; the rest stays open.*
+
+| Milestone | Deliverable | Question it answers | Rough size |
+| --- | --- | --- | --- |
+| M0. Foundations | Repo, data schemas, CI, agent instructions | Can agents work safely in this repo? | 1 week |
+| **M1. Combat sandbox (first prototype)** | One hex fight in the browser: party of 4 against a monster group | Is the combat fun, and do jobs and gear change how you play? | 2 to 4 weeks |
+| M2. One run | A 30-minute run through a generated layout, with loot and resource pressure | Is a run fun from start to exit? | 3 to 5 weeks |
+| M3. Town loop (vertical slice) | Run, town, craft, level, run again, with saves | Does the loop make you want another run? | 4 to 6 weeks |
+| M4. Living dungeon | Global map, persistent paths, elites, cartography maps, surges (single-player) | Does the dungeon feel alive, and is cartography worth it? | 6 to 8 weeks |
+| M5. Async alpha | Small backend: map sharing, shared elites, workshop orders between players | Do the async features add to the game? | 6+ weeks |
+
+Sizes assume part-time work with agents doing most of the coding; treat them as order of magnitude only.
+
+## M0. Foundations
+
+- TypeScript workspace (rules core, client, content data), Vitest, CI on every change (11.2).
+- Data schemas and validation tests for the rule lists that M1 needs: jobs, skills, stats, gear slots, rarity, affixes, monsters.
+- Design moved into the repo as short markdown files per system, plus the decisions log (D1 to D16) and an agent instructions file.
+
+## M1. Combat sandbox: the recommended first prototype
+
+Why first: combat is the riskiest and most central system. Gear, jobs and skill evolution all exist to make it interesting, so if it isn't fun nothing else matters. It is also the easiest thing for agents to build and test headlessly.
+
+**In scope**
+
+- Hex grid, turn-based, individual initiative, player controls all 4 characters (6.8).
+- The 4 first jobs (Warrior, Acolyte, Mage, Thief), each with a signature mechanic and 3 or 4 skills with levels (D9, D10).
+- One second job with one skill evolution (for example Knight, Swipe into Cleave) to test D7 and D10.
+- Stats (Q14) and gear in slots (D11), including weapons that set basic actions, and a few affixes (D12).
+- 5 or 6 monster types with simple AI; one elite with a name and an extra skill (to preview D14).
+- A setup screen: pick jobs, spend points, equip gear, start a fight. Placeholder 2D visuals (PixiJS).
+- Headless simulation: auto-played fights to check balance and catch broken combos.
+
+**Out of scope:** exploration, loot, town, crafting, saves, 3D.
+
+**Decisions needed before M1:** combat model (D17), stat set (D18) and affixes per rarity (D19) are settled. Loadout limit set to 5 skills (D20). Nothing blocks M1.
+
+**Done when:** you can play a dozen different party builds against a few encounters, and different jobs and gear clearly lead to different tactics.
+
+## M2. One run
+
+- One biome territory; rooms generated at run start, with forced rooms (a boss room).
+- Exploration, surveying placeholder, rough auto-map.
+- Several fights per run, limited heals, supplies and rest; exit out of combat anytime; flee penalty and injuries (D16).
+- Loot: mostly white gear, materials; disassembly. XP, levels and job points.
+
+**Decisions needed:** exploration mode (free movement or grid steps), what a "complete" run is, what a full wipe does.
+
+## M3. Town loop (vertical slice)
+
+- Town as menus: roster, inventory, equip, level up, job change.
+- Scripted onboarding: the stranded party becomes the first 3 companions.
+- One or two crafting professions with an order queue on the run clock (D3), gold costs and repairs, the bank and trade goods.
+- Injuries over runs, saves and loads.
+
+**Decisions needed:** recipe structure, how materials pick affixes, durability rules.
+
+## M4. Living dungeon
+
+- Global map with 2 or 3 biome territories and gates.
+- Persistent path shapes per player: continue or restart (D14).
+- Elite progression to boss (single-player rules).
+- Cartography: surveying, map items as playable instances (6.6).
+- Surges on a real-day timer, with survival chances for mapped content (D15).
+- Art test for the 3D look (Q9) can run in parallel from here; revisit the engine at the end of this milestone (11.3).
+
+## M5. Async alpha
+
+- Small Node backend reusing the rules core; accounts.
+- Map sharing first (Q10), then shared elites and global quests, then workshop orders between players (D13).
+
+## Prioritising the open questions
+
+Every open question in this doc can be tagged with the first milestone that needs it. Anything tagged M3 or later can wait, which keeps the design work in step with what is being built.
+
+## Working with agents
+
+- Small tasks with acceptance criteria that tests can check ("a spear with iron pushes the target one hex on hit").
+- Design docs and decisions live in the repo so every agent session starts from the same source of truth.
+- You keep what agents can't do: playtesting for feel, taste on art, and design decisions.

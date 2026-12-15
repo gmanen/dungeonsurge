@@ -1,0 +1,280 @@
+[
+  {
+    "id": "first-aid",
+    "name": "First Aid",
+    "job": "adventurer",
+    "kind": "active",
+    "maxLevel": 5,
+    "prerequisites": [],
+    "description": "Patch up an adjacent ally.",
+    "targeting": { "target": "ally", "range": 1, "area": { "shape": "single", "size": 0 } },
+    "cooldown": 3,
+    "attributes": { "heal": { "base": 6, "perLevel": 3 } }
+  },
+  {
+    "id": "keen-eye",
+    "name": "Keen Eye",
+    "job": "adventurer",
+    "kind": "passive",
+    "maxLevel": 3,
+    "prerequisites": [],
+    "description": "Better at spotting traps and hidden things.",
+    "attributes": { "perception": { "base": 1, "perLevel": 1 } }
+  },
+
+  {
+    "id": "swipe",
+    "name": "Swipe",
+    "job": "warrior",
+    "kind": "active",
+    "maxLevel": 5,
+    "prerequisites": [],
+    "description": "Hit a target; half the damage spreads to enemies adjacent to it.",
+    "targeting": { "target": "enemy", "range": 1, "area": { "shape": "adjacent", "size": 1 } },
+    "cooldown": 2,
+    "attributes": {
+      "damageMultiplier": { "base": 1.0, "perLevel": 0.1 },
+      "splashRatio": { "base": 0.5, "perLevel": 0 }
+    }
+  },
+  {
+    "id": "charge",
+    "name": "Charge",
+    "job": "warrior",
+    "kind": "active",
+    "maxLevel": 5,
+    "prerequisites": [],
+    "description": "Move in a straight line to an enemy and strike; each hex moved adds momentum.",
+    "targeting": { "target": "enemy", "range": 4, "area": { "shape": "single", "size": 0 } },
+    "cooldown": 3,
+    "attributes": {
+      "damageMultiplier": { "base": 0.8, "perLevel": 0.1 },
+      "momentumPerHex": { "base": 1, "perLevel": 0 }
+    }
+  },
+  {
+    "id": "toughness",
+    "name": "Toughness",
+    "job": "warrior",
+    "kind": "passive",
+    "maxLevel": 5,
+    "prerequisites": [],
+    "description": "More max HP.",
+    "attributes": { "maxHpBonus": { "base": 5, "perLevel": 5 } }
+  },
+  {
+    "id": "provoke",
+    "name": "Provoke",
+    "job": "warrior",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [{ "skill": "toughness", "level": 2 }],
+    "description": "Force nearby enemies to target you next turn.",
+    "targeting": { "target": "self", "range": 0, "area": { "shape": "radius", "size": 2 } },
+    "cooldown": 4,
+    "attributes": { "durationTurns": { "base": 1, "perLevel": 0 } }
+  },
+  {
+    "id": "cleave",
+    "name": "Cleave",
+    "job": "knight",
+    "kind": "active",
+    "maxLevel": 5,
+    "prerequisites": [],
+    "evolves": "swipe",
+    "description": "Full damage to the first target, then a share to an adjacent enemy, then the same share again to another adjacent enemy not already hit. Swipe levels still raise the first hit.",
+    "targeting": { "target": "enemy", "range": 1, "area": { "shape": "adjacent", "size": 1 } },
+    "cooldown": 2,
+    "attributes": {
+      "chainTargets": { "base": 2, "perLevel": 0 },
+      "chainRatio": { "base": 0.5, "perLevel": 0.05 }
+    }
+  },
+  {
+    "id": "guard",
+    "name": "Guard",
+    "job": "knight",
+    "kind": "reaction",
+    "maxLevel": 5,
+    "prerequisites": [],
+    "description": "When an adjacent ally is hit, take part of the damage and counter.",
+    "attributes": {
+      "damageTakenRatio": { "base": 0.5, "perLevel": 0 },
+      "counterMultiplier": { "base": 0.4, "perLevel": 0.1 }
+    }
+  },
+
+  {
+    "id": "heal",
+    "name": "Heal",
+    "job": "acolyte",
+    "kind": "active",
+    "maxLevel": 5,
+    "prerequisites": [],
+    "description": "Heal an ally; builds devotion.",
+    "targeting": { "target": "ally", "range": 3, "area": { "shape": "single", "size": 0 } },
+    "cooldown": 1,
+    "cost": { "mana": 4 },
+    "attributes": {
+      "heal": { "base": 10, "perLevel": 4 },
+      "devotionGain": { "base": 1, "perLevel": 0 }
+    }
+  },
+  {
+    "id": "blessing",
+    "name": "Blessing",
+    "job": "acolyte",
+    "kind": "active",
+    "maxLevel": 5,
+    "prerequisites": [],
+    "description": "Raise an ally's accuracy and damage for a few turns.",
+    "targeting": { "target": "ally", "range": 3, "area": { "shape": "single", "size": 0 } },
+    "cooldown": 3,
+    "cost": { "mana": 6 },
+    "attributes": {
+      "damageBonus": { "base": 0.1, "perLevel": 0.03 },
+      "durationTurns": { "base": 2, "perLevel": 0 }
+    }
+  },
+  {
+    "id": "smite",
+    "name": "Smite",
+    "job": "acolyte",
+    "kind": "active",
+    "maxLevel": 5,
+    "prerequisites": [{ "skill": "heal", "level": 2 }],
+    "description": "Spend all devotion on a holy strike.",
+    "targeting": { "target": "enemy", "range": 2, "area": { "shape": "single", "size": 0 } },
+    "cooldown": 2,
+    "attributes": { "damagePerDevotion": { "base": 4, "perLevel": 1 } }
+  },
+
+  {
+    "id": "firebolt",
+    "name": "Firebolt",
+    "job": "mage",
+    "kind": "active",
+    "maxLevel": 5,
+    "prerequisites": [],
+    "description": "Ranged fire damage; leaves burning ground on the target hex.",
+    "targeting": { "target": "enemy", "range": 4, "area": { "shape": "single", "size": 0 } },
+    "cooldown": 1,
+    "cost": { "mana": 5 },
+    "attributes": {
+      "damage": { "base": 8, "perLevel": 3 },
+      "burningTurns": { "base": 2, "perLevel": 0 }
+    }
+  },
+  {
+    "id": "frost-nova",
+    "name": "Frost Nova",
+    "job": "mage",
+    "kind": "active",
+    "maxLevel": 5,
+    "prerequisites": [],
+    "description": "Freeze the ground around you; enemies on it are slowed.",
+    "targeting": { "target": "self", "range": 0, "area": { "shape": "radius", "size": 1 } },
+    "cooldown": 4,
+    "cost": { "mana": 8 },
+    "attributes": {
+      "damage": { "base": 4, "perLevel": 2 },
+      "slowTurns": { "base": 1, "perLevel": 0.25 }
+    }
+  },
+  {
+    "id": "spark-line",
+    "name": "Spark Line",
+    "job": "mage",
+    "kind": "active",
+    "maxLevel": 5,
+    "prerequisites": [{ "skill": "firebolt", "level": 3 }],
+    "description": "Lightning along a line; charged ground stuns the next unit to step on it.",
+    "targeting": { "target": "ground", "range": 4, "area": { "shape": "line", "size": 4 } },
+    "cooldown": 3,
+    "cost": { "mana": 10 },
+    "attributes": { "damage": { "base": 6, "perLevel": 2 } }
+  },
+
+  {
+    "id": "backstab",
+    "name": "Backstab",
+    "job": "thief",
+    "kind": "active",
+    "maxLevel": 5,
+    "prerequisites": [],
+    "description": "Strike from behind or a flank for bonus damage.",
+    "targeting": { "target": "enemy", "range": 1, "area": { "shape": "single", "size": 0 } },
+    "cooldown": 1,
+    "attributes": { "flankMultiplier": { "base": 1.5, "perLevel": 0.15 } }
+  },
+  {
+    "id": "hide",
+    "name": "Hide",
+    "job": "thief",
+    "kind": "active",
+    "maxLevel": 3,
+    "prerequisites": [],
+    "description": "Become untargetable until you act or an enemy moves adjacent.",
+    "targeting": { "target": "self", "range": 0, "area": { "shape": "single", "size": 0 } },
+    "cooldown": 4,
+    "attributes": { "maxTurns": { "base": 1, "perLevel": 1 } }
+  },
+  {
+    "id": "poison-blade",
+    "name": "Poison Blade",
+    "job": "thief",
+    "kind": "active",
+    "maxLevel": 5,
+    "prerequisites": [{ "skill": "backstab", "level": 2 }],
+    "description": "Coat your weapon: your next hits poison the target.",
+    "targeting": { "target": "self", "range": 0, "area": { "shape": "single", "size": 0 } },
+    "cooldown": 4,
+    "attributes": {
+      "poisonPerTurn": { "base": 2, "perLevel": 1 },
+      "charges": { "base": 2, "perLevel": 0 }
+    }
+  },
+
+  {
+    "id": "shield-block",
+    "name": "Shield Block",
+    "kind": "reaction",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Granted by shields: block part of a frontal hit once per round.",
+    "attributes": { "blockRatio": { "base": 0.5, "perLevel": 0 } }
+  },
+  {
+    "id": "web-spit",
+    "name": "Web Spit",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Monster skill: roots a target for a turn.",
+    "targeting": { "target": "enemy", "range": 3, "area": { "shape": "single", "size": 0 } },
+    "cooldown": 3,
+    "attributes": { "rootTurns": { "base": 1, "perLevel": 0 } }
+  },
+  {
+    "id": "war-cry",
+    "name": "War Cry",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Monster skill: nearby allies gain damage for two turns.",
+    "targeting": { "target": "self", "range": 0, "area": { "shape": "radius", "size": 2 } },
+    "cooldown": 4,
+    "attributes": { "damageBonus": { "base": 0.2, "perLevel": 0 } }
+  },
+  {
+    "id": "mend-bones",
+    "name": "Mend Bones",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Monster skill: heals an undead ally.",
+    "targeting": { "target": "ally", "range": 3, "area": { "shape": "single", "size": 0 } },
+    "cooldown": 2,
+    "attributes": { "heal": { "base": 8, "perLevel": 0 } }
+  }
+]

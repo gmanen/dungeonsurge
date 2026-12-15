@@ -1,0 +1,25 @@
+# Design docs
+
+Split from the living GDD (https://claude.ai/artifact/QFLPNU1kerDQAHUiBqcMpN) on 15 Dec 2026, one file per section. The GDD is where design is discussed with Guillaume; these files are the copy agents read. When a decision changes, update both (see AGENTS.md).
+
+- [0. Decisions log](00-decisions-log.md)
+- [1. Pitch](01-pitch.md)
+- [2. Glossary](02-glossary.md)
+- [3. Inspirations](03-inspirations.md)
+- [4. Core loop and player experience](04-core-loop-and-player-experience.md)
+- [5. Game mode and scope](05-game-mode-and-scope.md)
+- [6.1 Characters and progression](06-01-characters-and-progression.md)
+- [6.2 Party and companions](06-02-party-and-companions.md)
+- [6.3 Crafting](06-03-crafting.md)
+- [6.4 Economy](06-04-economy.md)
+- [6.5 The dungeon](06-05-the-dungeon.md)
+- [6.6 Cartography (the main character's craft)](06-06-cartography.md)
+- [6.7 Runs](06-07-runs.md)
+- [6.8 Combat](06-08-combat.md)
+- [6.9 Town](06-09-town.md)
+- [7. Art and presentation](07-art-and-presentation.md)
+- [8. Platform and audience](08-platform-and-audience.md)
+- [9. Contradictions and gaps at a glance](09-contradictions-and-gaps-at-a-glance.md)
+- [10. Open design questions](10-open-design-questions.md)
+- [11. Technology](11-technology.md)
+- [12. Milestones and roadmap](12-milestones-and-roadmap.md)

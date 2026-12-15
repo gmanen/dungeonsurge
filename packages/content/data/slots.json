@@ -1,0 +1,11 @@
+[
+  { "id": "main-hand", "name": "Main hand", "count": 1 },
+  { "id": "off-hand", "name": "Off hand", "count": 1 },
+  { "id": "head", "name": "Head", "count": 1 },
+  { "id": "body", "name": "Body", "count": 1 },
+  { "id": "hands", "name": "Hands", "count": 1 },
+  { "id": "legs", "name": "Legs", "count": 1 },
+  { "id": "feet", "name": "Feet", "count": 1 },
+  { "id": "neck", "name": "Neck", "count": 1 },
+  { "id": "ring", "name": "Ring", "count": 2 }
+]

@@ -1,0 +1,84 @@
+# 6.5 The dungeon
+
+## Structure and generation
+
+- One dungeon, procedurally generated at the start of the game, with several depths and biomes (caves, crypts, forests, lava pits), each with its own resources and challenges.
+- Made of rooms and corridors with traps, monsters, chests and hidden passages. Generation is procedural, but can include "forced" authored rooms that the generator must place (boss rooms, onboarding set pieces, story moments). How much is authored is settled after playtesting.
+
+Direction (Guillaume, not final) [Q7]: a two-level dungeon.
+
+- **Global map (persistent, shared in async):** a loose map of biome territories, with the gates and stairs that connect one biome to the next. This is the layer that evolves, and that surges reshape (moving borders and gates, changing a territory).
+- **Local map (per run):** rooms and paths are generated only when a run starts in a territory. What the party walks through is roughly mapped by default.
+- **Cartography adds detail:** surveying records extra information such as treasure or monster locations, which then appears on the otherwise rough local map (to be detailed further in 6.6).
+
+What follows from this:
+
+- A run's exact room layout isn't kept, only its shape (see below), so a map made with cartography is the only way to go back to an exact layout. This strongly supports maps as playable instances (6.6, Q13).
+- Shared state stays small: only the global map, plus per-territory counters (traffic, monster evolution) that surges and "high-traffic areas" can use.
+- Shortcuts and entrances live on the global map, as known gates or stairs into deeper territories.
+- [GAP] What persists between runs in a territory beyond the global map: cleared bosses, opened shortcuts, evolved monsters?
+
+## Persistence: the intent (D14)
+
+*Guillaume's examples of the interactions the system is aiming for. Build small first, but keep these as the goal.*
+
+**The shape of the dungeon is permanent, per player.**
+
+- Example: a first run goes north for some rooms, then east, fights a boss and ends. The player's dungeon map now shows that path (north, then an elbow to the east).
+- Next time, the player can **continue from where the path ended** (start eastward), or **start from the beginning**. Starting over regenerates the rooms along a similar shape, not necessarily identical.
+- The shape is stored locally for each player; the exact rooms are not (that's what cartography maps are for, 6.6).
+
+**Monsters that win become elites, then bosses, and are shared globally.**
+
+- If the party dies or flees during an encounter, one monster from that encounter can become an **elite** in later runs, and for other players exploring the same area (async).
+- Each further win "levels it up", until it becomes a **boss** in its own right.
+- These monsters are somewhat permanent globally: once one has been killed a set number of times across all players, it disappears.
+- A boss that kills several players can become the target of a **global quest** and get mentioned by townsfolk. When it dies it disappears for everyone, and townsfolk talk about the feat, crediting the player who got the kill.
+
+Starting small: the shape memory and local elites work in single-player. Global elites, quests and credits come with async (D1).
+
+[GAP] Is the "area" that shares elites a territory of the global map? How many global kills remove an elite? What gives an elite its identity (name, look, a trait from what it beat)?
+
+First rules for elites (Guillaume):
+
+- The area that shares elites is a **territory of the global map**.
+- **Removal:** in single-player, one kill removes an elite. In async, the number of global kills will need tuning.
+- **Identity:** an elite has a **name** and a **visual mark** that sets it apart from normal monsters.
+
+| Victories against players | Result |
+| --- | --- |
+| 1st | Becomes an elite, gains a skill |
+| 3rd | Gains another skill |
+| 5th | Becomes a boss, gains another skill |
+
+These thresholds live in data, like every other rule list. [GAP] Where do the gained skills come from (a pool per monster type, or something tied to how it won, such as the party's weakness)?
+
+**Note:** monsters that remember beating players and grow into named enemies, including across players, are close to Warner Bros' patented "Nemesis System" (Shadow of Mordor). It's worth a quick check of that patent's scope before a commercial release. Designing our own rules (shared elites tied to dungeon areas, global quests) is likely fine, but it should be checked, not assumed.
+
+## Evolution
+
+- Player actions alter the dungeon: killing monsters, triggering traps, discovering hidden areas.
+- Over time new passages open, traps appear, monsters evolve. Monsters that defeat several adventurers grow stronger and can become bosses.
+
+## Dungeon Surges
+
+- Periodic, announced in advance. Reshape layouts, traps and monsters, often in high-traffic areas, making existing maps obsolete.
+- Freshly changed or unmapped areas hold exclusive rewards and events, which pulls players into new territory.
+
+[GAP] Surges are the title mechanic but are the thinnest system: frequency (with D3, probably every N runs or N elapsed days), scope (one region? a whole depth?), and what "announced" looks like in-game are undefined. [Q7]
+
+[DECIDED D15, tuning by playtest] Surges are the game's take on **seasons and horizontal progression**: they shake up the world to keep exploration fresh.
+
+- **Timing:** every N real-world days. This is the one deliberate exception to the run-based clock (D3).
+- **Scope:** a surge affects everything in the dungeon.
+- **What survives:** a share of the areas and entities that were actually mapped with cartography carries over. In single-player, each mapped thing can have a simple percentage chance to stay. In async, eligibility could be stricter, for example only things mapped by several players.
+
+[GAP] What players keep across a surge (characters, gear and companions presumably stay)? Do per-player path shapes (D14) reset? What happens to elites and bosses? How far ahead is a surge announced, and what does that look like in town?
+
+Answered (Guillaume): **player progression stays** across a surge (characters, gear, companions). **Per-player path shapes reset**, except the share of mapped paths that survives. **Elites and bosses reset** with the surge. A surge is **announced a few days ahead**. Crafted map items made before a surge get a mention saying so, marking them as mostly obsolete.
+
+**In town:** the town itself is not affected by a surge. Townsfolk mention it, before it and in the days after, and urge the player to restock on supplies.
+
+## Entrances and shortcuts
+
+Players unlock extra entrances (varied starts) and shortcuts (start deeper or bypass sections).

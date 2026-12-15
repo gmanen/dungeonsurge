@@ -1,0 +1,24 @@
+[
+  {
+    "id": "str",
+    "name": "Strength",
+    "description": "Melee and thrown damage, push distance, heavy gear requirements."
+  },
+  {
+    "id": "dex",
+    "name": "Dexterity",
+    "description": "Accuracy, critical chance, ranged damage, trap disarming."
+  },
+  { "id": "agi", "name": "Agility", "description": "Initiative, movement range, evasion." },
+  {
+    "id": "con",
+    "name": "Constitution",
+    "description": "Max HP, physical resistance, injury recovery."
+  },
+  { "id": "int", "name": "Intelligence", "description": "Spell power, area size, mana." },
+  {
+    "id": "spi",
+    "name": "Spirit",
+    "description": "Healing power, status resistance, mana regeneration."
+  }
+]

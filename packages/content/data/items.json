@@ -1,0 +1,83 @@
+[
+  {
+    "id": "short-sword",
+    "name": "Short Sword",
+    "kind": "weapon",
+    "occupies": ["main-hand"],
+    "attack": { "range": 1, "damage": 6, "stat": "str" }
+  },
+  {
+    "id": "dagger",
+    "name": "Dagger",
+    "kind": "weapon",
+    "occupies": ["main-hand"],
+    "attack": { "range": 1, "damage": 4, "stat": "dex" }
+  },
+  {
+    "id": "spear",
+    "name": "Spear",
+    "kind": "weapon",
+    "occupies": ["main-hand", "off-hand"],
+    "attack": { "range": 2, "damage": 7, "stat": "str" }
+  },
+  {
+    "id": "greatsword",
+    "name": "Greatsword",
+    "kind": "weapon",
+    "occupies": ["main-hand", "off-hand"],
+    "attack": { "range": 1, "damage": 10, "stat": "str" }
+  },
+  {
+    "id": "shortbow",
+    "name": "Shortbow",
+    "kind": "weapon",
+    "occupies": ["main-hand", "off-hand"],
+    "attack": { "range": 5, "damage": 5, "stat": "dex" }
+  },
+  {
+    "id": "oak-staff",
+    "name": "Oak Staff",
+    "kind": "weapon",
+    "occupies": ["main-hand", "off-hand"],
+    "attack": { "range": 1, "damage": 4, "stat": "int" }
+  },
+  {
+    "id": "mace",
+    "name": "Mace",
+    "kind": "weapon",
+    "occupies": ["main-hand"],
+    "attack": { "range": 1, "damage": 5, "stat": "str" }
+  },
+  {
+    "id": "wooden-shield",
+    "name": "Wooden Shield",
+    "kind": "armor",
+    "occupies": ["off-hand"],
+    "armor": 2,
+    "grantsSkills": ["shield-block"]
+  },
+  { "id": "leather-cap", "name": "Leather Cap", "kind": "armor", "occupies": ["head"], "armor": 1 },
+  {
+    "id": "leather-vest",
+    "name": "Leather Vest",
+    "kind": "armor",
+    "occupies": ["body"],
+    "armor": 3
+  },
+  {
+    "id": "apprentice-robe",
+    "name": "Apprentice Robe",
+    "kind": "armor",
+    "occupies": ["body", "legs"],
+    "armor": 2,
+    "stats": { "int": 1 }
+  },
+  {
+    "id": "leather-boots",
+    "name": "Leather Boots",
+    "kind": "armor",
+    "occupies": ["feet"],
+    "armor": 1
+  },
+  { "id": "copper-ring", "name": "Copper Ring", "kind": "accessory", "occupies": ["ring"] }
+]
