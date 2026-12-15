@@ -1,17 +1,17 @@
 /** `pnpm sim`: plays encounters x parties x seeds on autoplay and prints a report. */
 import { loadContent } from "@dungeonsurge/content";
 import { simulateMatchup, type MatchupSummary } from "@dungeonsurge/core";
+import { balanceColumns, balanceLine, balanceRow, bandText } from "./balance.ts";
+import { parseOptions, partyChoice, selectPairings, USAGE } from "./options.ts";
 import {
-  columnWidths,
-  parseOptions,
-  selectPairings,
+  jsonReport,
+  reportHeader,
   summaryColumns,
   summaryRow,
-  tableHeader,
-  tableRow,
+  UNIT_COLUMNS,
   unitTable,
-  USAGE,
 } from "./report.ts";
+import { columnWidths, legend, tableHeader, tableRow } from "./table.ts";
 
 function main(argv: string[]): number {
   const options = parseOptions(argv);
@@ -21,19 +21,23 @@ function main(argv: string[]): number {
   }
   const content = loadContent();
   const { encounters, parties } = selectPairings(content, options);
+  // With --json the numbers are the whole output, so that a script can read it.
+  const say = (line = ""): void => {
+    if (!options.json) console.log(line);
+  };
 
-  const plural = (n: number, word: string, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
-  console.log("Dungeon Surge fight report");
-  console.log(
-    `${plural(encounters.length, "encounter")} x ${plural(parties.length, "party", "parties")}, ` +
-      `${plural(options.seeds, "fight")} each (seeds 1 to ${options.seeds}). ` +
-      "Both sides on autoplay.",
-  );
-  console.log("");
+  for (const line of reportHeader(content, options, encounters, parties)) say(line);
+  if (options.balance) say(`Target: every party wins ${bandText(options.target)} of its fights.`);
+  say();
 
-  const columns = summaryColumns(content);
+  const columns = options.balance
+    ? balanceColumns(content, options.target)
+    : summaryColumns(
+        content,
+        parties.map((p) => p.id),
+      );
   const widths = columnWidths(columns, []);
-  for (const line of tableHeader(columns, widths)) console.log(line);
+  for (const line of tableHeader(columns, widths)) say(line);
 
   // Rows are printed as they come: a full report takes a while.
   const summaries: MatchupSummary[] = [];
@@ -41,26 +45,35 @@ function main(argv: string[]): number {
     for (const party of parties) {
       const summary = simulateMatchup(content, {
         encounter,
-        party,
+        party: partyChoice(content, party),
         seeds: options.seeds,
         ...(options.maxRounds === null ? {} : { maxRounds: options.maxRounds }),
       });
       summaries.push(summary);
-      console.log(tableRow(columns, widths, summaryRow(content, summary)));
+      if (!options.balance) say(tableRow(columns, widths, summaryRow(content, summary)));
+    }
+    if (options.balance) {
+      const line = balanceLine(content, encounter, summaries, options.target);
+      say(tableRow(columns, widths, balanceRow(line)));
     }
   }
 
-  console.log("");
-  console.log(
-    "Win %: fights the party won. Standing: party members up at the end. HP left: share of the",
-  );
-  console.log("party's HP left at the end. Timeouts: fights stopped at the round limit.");
+  if (options.json) {
+    console.log(JSON.stringify(jsonReport(content, options, parties, summaries), null, 2));
+    return 0;
+  }
+
+  say();
+  for (const line of legend(columns)) say(line);
 
   if (options.units) {
     for (const summary of summaries) {
-      console.log("");
-      for (const line of unitTable(summary)) console.log(line);
+      say();
+      for (const line of unitTable(summary)) say(line);
     }
+    say();
+    say("Per unit, every amount is an average per fight.");
+    for (const line of legend(UNIT_COLUMNS)) say(line);
   }
   return 0;
 }

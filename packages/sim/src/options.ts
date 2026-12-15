@@ -1,0 +1,248 @@
+/**
+ * What `pnpm sim` is asked to play and to print: the command line read and
+ * checked against the data. No I/O here, so that it can be tested; `cli.ts`
+ * does the reading and the printing.
+ */
+import { parseArgs } from "node:util";
+import {
+  buildHolder,
+  indexContent,
+  partyMembers,
+  type Content,
+  type Party,
+} from "@dungeonsurge/content";
+import { DEFAULT_MAX_ROUNDS, type PartyChoice } from "@dungeonsurge/core";
+import { DEFAULT_TARGET, type Band } from "./balance.ts";
+
+export interface ReportOptions {
+  /** Fights per pairing, with seeds 1 to n. */
+  seeds: number;
+  /** Encounter and party ids to keep; null = all. */
+  encounters: string[] | null;
+  parties: string[] | null;
+  /** Keep only encounters recommended for this party level. */
+  level: number | null;
+  /** A party made on the command line: the preset that leads it and those of its companions. */
+  custom: { leader: string; companions: string[] } | null;
+  /** Also print what every unit did. */
+  units: boolean;
+  /** Print one line per encounter, against `target`, instead of one per pairing. */
+  balance: boolean;
+  /** The win rates wanted, in percent. */
+  target: Band;
+  /** Print the numbers as JSON instead of tables. */
+  json: boolean;
+  maxRounds: number | null;
+  help: boolean;
+}
+
+export const USAGE = `Usage: pnpm sim [options]
+
+Plays encounters with parties, both sides on autoplay (the leader too), and
+prints how it went: one line per encounter and party.
+
+What to play
+  --seeds <n>           fights per pairing, seeds 1 to n (default 20)
+  --encounter <ids>     only these encounters (comma-separated ids)
+  --level <n>           only encounters recommended for party level n
+  --party <ids>         only these parties from the data (comma-separated ids)
+  --leader <preset>     a party of your own, called "custom": the character
+                        that leads it. It is played instead of the parties
+                        from the data; name some with --party to play them too.
+  --companions <ids>    the companions of that party (comma-separated presets,
+                        as many as a party has room for). Without it the
+                        leader goes alone.
+  --max-rounds <n>      stop a fight after n rounds (default ${DEFAULT_MAX_ROUNDS})
+
+What to print
+  --units               also, per pairing: how the fights ended, who did the
+                        work, and for every unit its role, the rules or
+                        skills it used and the reactions it fired per fight
+  --balance             one line per encounter instead: the range of win rates
+                        across the parties, marked when outside the target
+  --target <min>-<max>  the win rates wanted, in percent (default ${DEFAULT_TARGET.min}-${DEFAULT_TARGET.max}).
+                        Turns --balance on.
+  --json                everything as JSON instead of tables, to compare two
+                        runs with a script: pnpm -s sim --json > run.json
+  --help                this text`;
+
+const list = (value: string | undefined): string[] | null =>
+  value === undefined
+    ? null
+    : value
+        .split(",")
+        .map((id) => id.trim())
+        .filter((id) => id !== "");
+
+function wholeNumber(name: string, value: string | undefined, fallback: number | null) {
+  if (value === undefined) return fallback;
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 1) throw new Error(`--${name} wants a whole number above 0.`);
+  return n;
+}
+
+function band(value: string | undefined): Band {
+  if (value === undefined) return DEFAULT_TARGET;
+  const parts = /^\s*(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)\s*$/.exec(value);
+  const [min, max] = parts ? [Number(parts[1]), Number(parts[2])] : [NaN, NaN];
+  if (!(min <= max && max <= 100)) {
+    throw new Error(
+      "--target wants two percentages from 0 to 100, the lower one first, like 55-85.",
+    );
+  }
+  return { min, max };
+}
+
+/** Reads the command line. Throws with a sentence for the person typing when it makes no sense. */
+export function parseOptions(argv: readonly string[]): ReportOptions {
+  const { values } = parseArgs({
+    // pnpm hands over a leading "--" as it is.
+    args: argv[0] === "--" ? argv.slice(1) : [...argv],
+    options: {
+      seeds: { type: "string" },
+      encounter: { type: "string" },
+      party: { type: "string" },
+      level: { type: "string" },
+      leader: { type: "string" },
+      companions: { type: "string" },
+      units: { type: "boolean", default: false },
+      balance: { type: "boolean", default: false },
+      target: { type: "string" },
+      json: { type: "boolean", default: false },
+      "max-rounds": { type: "string" },
+      help: { type: "boolean", default: false },
+    },
+    strict: true,
+    allowPositionals: false,
+  });
+  const companions = list(values.companions);
+  if (values.leader === undefined && companions !== null) {
+    throw new Error(
+      "--companions needs --leader: a party is one character of yours and the companions that follow it.",
+    );
+  }
+  return {
+    seeds: wholeNumber("seeds", values.seeds, 20) as number,
+    encounters: list(values.encounter),
+    parties: list(values.party),
+    level: wholeNumber("level", values.level, null),
+    custom:
+      values.leader === undefined
+        ? null
+        : { leader: values.leader.trim(), companions: companions ?? [] },
+    units: values.units,
+    balance: values.balance || values.target !== undefined,
+    target: band(values.target),
+    json: values.json,
+    maxRounds: wholeNumber("max-rounds", values["max-rounds"], null),
+    help: values.help,
+  };
+}
+
+/** A party the report plays, as preset ids: one from the data, or the one made on the command line. */
+export type PartyLineup = Pick<Party, "id" | "leader" | "companions">;
+
+/** The name the party of `--leader` is reported under. */
+export const CUSTOM_PARTY = "custom";
+
+/**
+ * The party of `--leader` and `--companions`, checked like a party in the
+ * data: a character of the player's leads it, companions follow, and it fits
+ * in `rules.party.size`. Throws with a sentence otherwise.
+ */
+export function customParty(
+  content: Content,
+  custom: { leader: string; companions: readonly string[] },
+): PartyLineup {
+  const presets = indexContent(content).presets;
+  const idsOf = (holder: "player" | "companion") =>
+    content.presets.filter((b) => buildHolder(content, b) === holder).map((b) => b.id);
+  const leaders = `Characters that can lead a party: ${idsOf("player").join(", ")}.`;
+  const followers = `Companions: ${idsOf("companion").join(", ")}.`;
+
+  const leader = presets.get(custom.leader);
+  if (!leader) throw new Error(`There is no preset "${custom.leader}". ${leaders}`);
+  if (buildHolder(content, leader) !== "player") {
+    throw new Error(
+      `"${leader.id}" is a companion: it follows a leader, it cannot be one. ${leaders}`,
+    );
+  }
+  for (const id of custom.companions) {
+    const companion = presets.get(id);
+    if (!companion) throw new Error(`There is no preset "${id}". ${followers}`);
+    if (buildHolder(content, companion) !== "companion") {
+      throw new Error(
+        `"${id}" is not a companion: the player plays one character, the leader. ${followers}`,
+      );
+    }
+    if (custom.companions.indexOf(id) !== custom.companions.lastIndexOf(id)) {
+      throw new Error(`"${id}" is listed twice: a companion joins a party once.`);
+    }
+  }
+  const room = content.rules.party.size - 1;
+  if (custom.companions.length > room) {
+    throw new Error(
+      `A party holds ${content.rules.party.size} characters, so its leader takes ${room} ` +
+        `${room === 1 ? "companion" : "companions"} at most: --companions lists ${custom.companions.length}.`,
+    );
+  }
+  // The data may one day have a party called "custom": the two must not be mistaken.
+  const taken = new Set(content.parties.map((p) => p.id));
+  let id = CUSTOM_PARTY;
+  for (let n = 2; taken.has(id); n++) id = `${CUSTOM_PARTY}-${n}`;
+  return { id, leader: leader.id, companions: [...custom.companions] };
+}
+
+/** A lineup as the simulation takes it: the builds of its presets, leader first. */
+export function partyChoice(content: Content, party: PartyLineup): Exclude<PartyChoice, string> {
+  const presets = indexContent(content).presets;
+  return {
+    id: party.id,
+    builds: partyMembers(party).map((id) => {
+      const build = presets.get(id);
+      if (!build) throw new Error(`There is no preset "${id}".`);
+      return build;
+    }),
+  };
+}
+
+/**
+ * The encounters and parties the options ask for, in data order. With
+ * `--leader`, the custom party is played instead of the parties from the
+ * data, and after the ones `--party` names. Throws on an id the data does not
+ * have.
+ */
+export function selectPairings(
+  content: Content,
+  options: Pick<ReportOptions, "encounters" | "parties" | "level" | "custom">,
+): { encounters: string[]; parties: PartyLineup[] } {
+  const known = (what: string, wanted: string[] | null, ids: string[]) => {
+    for (const id of wanted ?? []) {
+      if (!ids.includes(id)) {
+        throw new Error(`There is no ${what} "${id}". Known: ${ids.join(", ")}.`);
+      }
+    }
+    return wanted === null ? ids : ids.filter((id) => wanted.includes(id));
+  };
+  const encounters = known(
+    "encounter",
+    options.encounters,
+    content.encounters.map((e) => e.id),
+  ).filter(
+    (id) =>
+      options.level === null ||
+      content.encounters.find((e) => e.id === id)?.recommendedLevel === options.level,
+  );
+  const fromData = known(
+    "party",
+    options.custom && options.parties === null ? [] : options.parties,
+    content.parties.map((p) => p.id),
+  );
+  const parties: PartyLineup[] = content.parties
+    .filter((p) => fromData.includes(p.id))
+    .map((p) => ({ id: p.id, leader: p.leader, companions: [...p.companions] }));
+  if (options.custom) parties.push(customParty(content, options.custom));
+  if (encounters.length === 0) throw new Error("No encounter matches these options.");
+  if (parties.length === 0) throw new Error("No party matches these options.");
+  return { encounters, parties };
+}
