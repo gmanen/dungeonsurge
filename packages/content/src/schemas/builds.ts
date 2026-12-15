@@ -10,6 +10,8 @@ import { ItemInstanceSchema } from "./gear.ts";
 export const CharacterBuildSchema = z.strictObject({
   id: Id,
   name: z.string().min(1),
+  /** Presets only: one line on how the build plays, for the setup screen. */
+  description: z.string().min(1).optional(),
   /** One point to spend per level (D8). */
   level: PositiveInt,
   /** Jobs held, in the order they were taken. Starts with the root job. */
@@ -26,6 +28,8 @@ export const CharacterBuildSchema = z.strictObject({
 export const PartySchema = z.strictObject({
   id: Id,
   name: z.string().min(1),
+  /** One line on the party's tactic, for the setup screen. */
+  description: z.string().min(1).optional(),
   /** Preset build ids. */
   members: z.array(Id).min(1),
 });

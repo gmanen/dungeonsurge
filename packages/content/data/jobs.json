@@ -5,7 +5,7 @@
     "tier": 0,
     "parents": [],
     "requirements": { "level": 1 },
-    "maxPoints": 9,
+    "maxPoints": 5,
     "signature": "None: a generalist starting job.",
     "statBonuses": []
   },
@@ -14,8 +14,8 @@
     "name": "Warrior",
     "tier": 1,
     "parents": ["adventurer"],
-    "requirements": { "level": 10, "quest": "job-change-warrior" },
-    "maxPoints": 40,
+    "requirements": { "level": 5, "quest": "job-change-warrior" },
+    "maxPoints": 15,
     "signature": "Momentum: moving builds momentum, attacks spend it for extra damage.",
     "statBonuses": [
       { "points": 1, "stats": { "str": 1 } },
@@ -28,8 +28,8 @@
     "name": "Acolyte",
     "tier": 1,
     "parents": ["adventurer"],
-    "requirements": { "level": 10, "quest": "job-change-acolyte" },
-    "maxPoints": 40,
+    "requirements": { "level": 5, "quest": "job-change-acolyte" },
+    "maxPoints": 15,
     "signature": "Devotion: healing allies builds devotion, spent on holy strikes.",
     "statBonuses": [
       { "points": 1, "stats": { "spi": 1 } },
@@ -42,8 +42,8 @@
     "name": "Mage",
     "tier": 1,
     "parents": ["adventurer"],
-    "requirements": { "level": 10, "quest": "job-change-mage" },
-    "maxPoints": 40,
+    "requirements": { "level": 5, "quest": "job-change-mage" },
+    "maxPoints": 15,
     "signature": "Elemental terrain: spells leave burning, frozen or charged ground.",
     "statBonuses": [
       { "points": 1, "stats": { "int": 1 } },
@@ -56,8 +56,8 @@
     "name": "Thief",
     "tier": 1,
     "parents": ["adventurer"],
-    "requirements": { "level": 10, "quest": "job-change-thief" },
-    "maxPoints": 40,
+    "requirements": { "level": 5, "quest": "job-change-thief" },
+    "maxPoints": 15,
     "signature": "Flanking: facing and flanking give backstab bonuses.",
     "statBonuses": [
       { "points": 1, "stats": { "agi": 1 } },
@@ -70,79 +70,111 @@
     "name": "Knight",
     "tier": 2,
     "parents": ["warrior"],
-    "requirements": { "level": 40, "quest": "job-change-knight" },
-    "maxPoints": 50,
+    "requirements": { "level": 15, "quest": "job-change-knight" },
+    "maxPoints": 20,
     "signature": "Guard zones: reacts when allies next to the Knight are hit.",
-    "statBonuses": []
+    "statBonuses": [
+      { "points": 1, "stats": { "con": 2 } },
+      { "points": 2, "stats": { "str": 1 } },
+      { "points": 3, "stats": { "str": 1, "con": 1 } }
+    ]
   },
   {
     "id": "master-at-arms",
     "name": "Master at Arms",
     "tier": 2,
     "parents": ["warrior"],
-    "requirements": { "level": 40, "quest": "job-change-master-at-arms" },
-    "maxPoints": 50,
+    "requirements": { "level": 15, "quest": "job-change-master-at-arms" },
+    "maxPoints": 20,
     "signature": "To be designed.",
-    "statBonuses": []
+    "statBonuses": [
+      { "points": 1, "stats": { "str": 2 } },
+      { "points": 2, "stats": { "dex": 1 } },
+      { "points": 3, "stats": { "str": 1, "agi": 1 } }
+    ]
   },
   {
     "id": "priest",
     "name": "Priest",
     "tier": 2,
     "parents": ["acolyte"],
-    "requirements": { "level": 40, "quest": "job-change-priest" },
-    "maxPoints": 50,
+    "requirements": { "level": 15, "quest": "job-change-priest" },
+    "maxPoints": 20,
     "signature": "To be designed.",
-    "statBonuses": []
+    "statBonuses": [
+      { "points": 1, "stats": { "spi": 2 } },
+      { "points": 2, "stats": { "int": 1 } },
+      { "points": 3, "stats": { "spi": 1, "con": 1 } }
+    ]
   },
   {
     "id": "monk",
     "name": "Monk",
     "tier": 2,
     "parents": ["acolyte"],
-    "requirements": { "level": 40, "quest": "job-change-monk" },
-    "maxPoints": 50,
+    "requirements": { "level": 15, "quest": "job-change-monk" },
+    "maxPoints": 20,
     "signature": "To be designed.",
-    "statBonuses": []
+    "statBonuses": [
+      { "points": 1, "stats": { "str": 1, "agi": 1 } },
+      { "points": 2, "stats": { "spi": 1 } },
+      { "points": 3, "stats": { "agi": 1, "con": 1 } }
+    ]
   },
   {
     "id": "wizard",
     "name": "Wizard",
     "tier": 2,
     "parents": ["mage"],
-    "requirements": { "level": 40, "quest": "job-change-wizard" },
-    "maxPoints": 50,
+    "requirements": { "level": 15, "quest": "job-change-wizard" },
+    "maxPoints": 20,
     "signature": "To be designed.",
-    "statBonuses": []
+    "statBonuses": [
+      { "points": 1, "stats": { "int": 2 } },
+      { "points": 2, "stats": { "dex": 1 } },
+      { "points": 3, "stats": { "int": 2 } }
+    ]
   },
   {
     "id": "sage",
     "name": "Sage",
     "tier": 2,
     "parents": ["mage"],
-    "requirements": { "level": 40, "quest": "job-change-sage" },
-    "maxPoints": 50,
+    "requirements": { "level": 15, "quest": "job-change-sage" },
+    "maxPoints": 20,
     "signature": "To be designed.",
-    "statBonuses": []
+    "statBonuses": [
+      { "points": 1, "stats": { "int": 1, "spi": 1 } },
+      { "points": 2, "stats": { "spi": 1 } },
+      { "points": 3, "stats": { "int": 1, "con": 1 } }
+    ]
   },
   {
     "id": "assassin",
     "name": "Assassin",
     "tier": 2,
     "parents": ["thief"],
-    "requirements": { "level": 40, "quest": "job-change-assassin" },
-    "maxPoints": 50,
+    "requirements": { "level": 15, "quest": "job-change-assassin" },
+    "maxPoints": 20,
     "signature": "To be designed.",
-    "statBonuses": []
+    "statBonuses": [
+      { "points": 1, "stats": { "dex": 2 } },
+      { "points": 2, "stats": { "agi": 1 } },
+      { "points": 3, "stats": { "dex": 1, "str": 1 } }
+    ]
   },
   {
     "id": "rogue",
     "name": "Rogue",
     "tier": 2,
     "parents": ["thief"],
-    "requirements": { "level": 40, "quest": "job-change-rogue" },
-    "maxPoints": 50,
+    "requirements": { "level": 15, "quest": "job-change-rogue" },
+    "maxPoints": 20,
     "signature": "To be designed.",
-    "statBonuses": []
+    "statBonuses": [
+      { "points": 1, "stats": { "agi": 2 } },
+      { "points": 2, "stats": { "dex": 1 } },
+      { "points": 3, "stats": { "agi": 1, "con": 1 } }
+    ]
   }
 ]

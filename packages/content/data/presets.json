@@ -2,6 +2,7 @@
   {
     "id": "warrior-sword-and-board",
     "name": "Brakk",
+    "description": "Shield wall: provokes, blocks with his shield and makes what he hits bleed.",
     "level": 12,
     "jobs": ["adventurer", "warrior"],
     "skills": { "first-aid": 1, "swipe": 4, "charge": 3, "toughness": 3, "provoke": 1 },
@@ -17,6 +18,7 @@
   {
     "id": "acolyte-healer",
     "name": "Sister Elin",
+    "description": "Healer: keeps the party standing, then spends her devotion on Smite.",
     "level": 12,
     "jobs": ["adventurer", "acolyte"],
     "skills": { "first-aid": 1, "heal": 5, "blessing": 3, "smite": 3 },
@@ -31,6 +33,7 @@
   {
     "id": "mage-fire",
     "name": "Orwen",
+    "description": "Fire mage: Firebolts from four hexes and leaves burning ground behind.",
     "level": 12,
     "jobs": ["adventurer", "mage"],
     "skills": { "keen-eye": 1, "firebolt": 5, "frost-nova": 3, "spark-line": 3 },
@@ -45,6 +48,7 @@
   {
     "id": "thief-daggers",
     "name": "Pim",
+    "description": "Flanker: hides, then backstabs with a poisoned, barbed dagger.",
     "level": 12,
     "jobs": ["adventurer", "thief"],
     "skills": { "keen-eye": 1, "backstab": 5, "hide": 2, "poison-blade": 4 },
@@ -54,6 +58,193 @@
       { "item": "leather-cap", "rarity": "common", "affixes": [] },
       { "item": "leather-vest", "rarity": "common", "affixes": [] },
       { "item": "leather-boots", "rarity": "uncommon", "affixes": ["of-swiftness"] }
+    ]
+  },
+  {
+    "id": "warrior-spear",
+    "name": "Ilse",
+    "description": "Spear reach: strikes three hexes away over an ally's shoulder and shoves enemies back.",
+    "level": 12,
+    "jobs": ["adventurer", "warrior"],
+    "skills": { "first-aid": 1, "swipe": 2, "charge": 5, "toughness": 4 },
+    "loadout": ["charge", "swipe", "first-aid"],
+    "equipment": [
+      { "item": "spear", "rarity": "rare", "affixes": ["long", "heavy"] },
+      { "item": "leather-cap", "rarity": "common", "affixes": [] },
+      { "item": "chain-mail", "rarity": "common", "affixes": [] },
+      { "item": "leather-leggings", "rarity": "common", "affixes": [] },
+      { "item": "leather-boots", "rarity": "common", "affixes": [] }
+    ]
+  },
+  {
+    "id": "warrior-greatsword",
+    "name": "Rurik",
+    "description": "Glass cannon: a greatsword and next to no armor. Charges in and Swipes the whole pack.",
+    "level": 12,
+    "jobs": ["adventurer", "warrior"],
+    "skills": { "swipe": 5, "charge": 5, "toughness": 2 },
+    "loadout": ["swipe", "charge"],
+    "equipment": [
+      { "item": "greatsword", "rarity": "rare", "affixes": ["of-strength", "barbed"] },
+      { "item": "leather-vest", "rarity": "common", "affixes": [] },
+      { "item": "leather-boots", "rarity": "uncommon", "affixes": ["of-swiftness"] },
+      { "item": "copper-ring", "rarity": "uncommon", "affixes": ["of-strength"] }
+    ]
+  },
+  {
+    "id": "acolyte-shield",
+    "name": "Brother Tomas",
+    "description": "Battle cleric: a second shield for the wall, who heals a little and Smites hard.",
+    "level": 12,
+    "jobs": ["adventurer", "acolyte"],
+    "skills": { "first-aid": 1, "heal": 3, "blessing": 3, "smite": 5 },
+    "loadout": ["smite", "heal", "blessing", "first-aid"],
+    "equipment": [
+      { "item": "mace", "rarity": "uncommon", "affixes": ["crushing"] },
+      { "item": "tower-shield", "rarity": "common", "affixes": [] },
+      { "item": "iron-helm", "rarity": "common", "affixes": [] },
+      { "item": "chain-mail", "rarity": "common", "affixes": [] },
+      { "item": "leather-boots", "rarity": "common", "affixes": [] }
+    ]
+  },
+  {
+    "id": "mage-frost",
+    "name": "Isolde",
+    "description": "Control: slows with a chilling wand from range and freezes the ground around her.",
+    "level": 12,
+    "jobs": ["adventurer", "mage"],
+    "skills": { "keen-eye": 1, "firebolt": 3, "frost-nova": 5, "spark-line": 3 },
+    "loadout": ["frost-nova", "firebolt", "spark-line"],
+    "equipment": [
+      { "item": "wand", "rarity": "uncommon", "affixes": ["chilling"] },
+      { "item": "crystal-orb", "rarity": "uncommon", "affixes": ["frostbound"] },
+      { "item": "apprentice-robe", "rarity": "common", "affixes": [] },
+      { "item": "leather-boots", "rarity": "common", "affixes": [] },
+      { "item": "silver-amulet", "rarity": "uncommon", "affixes": ["of-insight"] }
+    ]
+  },
+  {
+    "id": "thief-archer",
+    "name": "Wren",
+    "description": "Ranged: a longbow from six hexes, with poisoned and slowing arrows to keep enemies away.",
+    "level": 12,
+    "jobs": ["adventurer", "thief"],
+    "skills": { "keen-eye": 2, "backstab": 2, "hide": 3, "poison-blade": 5 },
+    "loadout": ["poison-blade", "hide", "backstab"],
+    "equipment": [
+      { "item": "longbow", "rarity": "rare", "affixes": ["chilling", "of-precision"] },
+      { "item": "leather-cap", "rarity": "common", "affixes": [] },
+      { "item": "scout-leathers", "rarity": "common", "affixes": [] },
+      { "item": "leather-boots", "rarity": "uncommon", "affixes": ["of-swiftness"] }
+    ]
+  },
+  {
+    "id": "knight-shield-wall",
+    "name": "Ser Aldric",
+    "description": "Shield wall: plate and a tower shield. Guards the allies beside him and Cleaves whatever comes close.",
+    "level": 20,
+    "jobs": ["adventurer", "warrior", "knight"],
+    "skills": {
+      "first-aid": 1,
+      "swipe": 3,
+      "charge": 2,
+      "toughness": 5,
+      "provoke": 1,
+      "cleave": 3,
+      "guard": 5
+    },
+    "loadout": ["cleave", "charge", "provoke", "first-aid"],
+    "equipment": [
+      { "item": "short-sword", "rarity": "rare", "affixes": ["barbed", "of-strength"] },
+      { "item": "tower-shield", "rarity": "uncommon", "affixes": ["frostbound"] },
+      { "item": "iron-helm", "rarity": "uncommon", "affixes": ["of-the-bear"] },
+      { "item": "plate-armor", "rarity": "uncommon", "affixes": ["of-the-bear"] },
+      { "item": "iron-gauntlets", "rarity": "common", "affixes": [] },
+      { "item": "leather-boots", "rarity": "common", "affixes": [] }
+    ]
+  },
+  {
+    "id": "knight-cleaver",
+    "name": "Dame Ysolt",
+    "description": "Heavy hitter: a warhammer that roots and bleeds, and a maxed Cleave to chain through the pack.",
+    "level": 20,
+    "jobs": ["adventurer", "warrior", "knight"],
+    "skills": { "first-aid": 1, "swipe": 5, "charge": 4, "toughness": 2, "cleave": 5, "guard": 3 },
+    "loadout": ["cleave", "charge", "first-aid"],
+    "equipment": [
+      { "item": "warhammer", "rarity": "epic", "affixes": ["of-strength", "barbed", "snaring"] },
+      { "item": "leather-cap", "rarity": "common", "affixes": [] },
+      { "item": "chain-mail", "rarity": "uncommon", "affixes": ["of-the-bear"] },
+      { "item": "leather-boots", "rarity": "uncommon", "affixes": ["of-swiftness"] },
+      { "item": "copper-ring", "rarity": "uncommon", "affixes": ["of-strength"] }
+    ]
+  },
+  {
+    "id": "master-at-arms-lancer",
+    "name": "Veska",
+    "description": "Spear reach: holds a three-hex line, pushes enemies off it and poisons them.",
+    "level": 20,
+    "jobs": ["adventurer", "warrior", "master-at-arms"],
+    "skills": { "first-aid": 5, "swipe": 5, "charge": 5, "toughness": 4, "provoke": 1 },
+    "loadout": ["charge", "swipe", "provoke", "first-aid"],
+    "equipment": [
+      { "item": "spear", "rarity": "epic", "affixes": ["long", "heavy", "venomous"] },
+      { "item": "iron-helm", "rarity": "common", "affixes": [] },
+      { "item": "chain-mail", "rarity": "uncommon", "affixes": ["of-the-bear"] },
+      { "item": "iron-gauntlets", "rarity": "uncommon", "affixes": ["of-strength"] },
+      { "item": "leather-leggings", "rarity": "common", "affixes": [] },
+      { "item": "leather-boots", "rarity": "common", "affixes": [] }
+    ]
+  },
+  {
+    "id": "priest-healer",
+    "name": "Mother Anselma",
+    "description": "Healer: the strongest heals and blessings, with spirit on every piece of gear.",
+    "level": 20,
+    "jobs": ["adventurer", "acolyte", "priest"],
+    "skills": { "first-aid": 5, "heal": 5, "blessing": 5, "smite": 5 },
+    "loadout": ["heal", "blessing", "smite", "first-aid"],
+    "equipment": [
+      { "item": "mace", "rarity": "uncommon", "affixes": ["heavy"] },
+      { "item": "crystal-orb", "rarity": "uncommon", "affixes": ["of-devotion"] },
+      { "item": "vestments", "rarity": "uncommon", "affixes": ["of-the-bear"] },
+      { "item": "leather-boots", "rarity": "common", "affixes": [] },
+      { "item": "silver-amulet", "rarity": "uncommon", "affixes": ["of-devotion"] },
+      { "item": "copper-ring", "rarity": "uncommon", "affixes": ["of-devotion"] }
+    ]
+  },
+  {
+    "id": "wizard-storm",
+    "name": "Magister Corvin",
+    "description": "Artillery: every Mage spell at its best, and a long wand that leaves charged ground.",
+    "level": 20,
+    "jobs": ["adventurer", "mage", "wizard"],
+    "skills": { "first-aid": 2, "keen-eye": 3, "firebolt": 5, "frost-nova": 5, "spark-line": 5 },
+    "loadout": ["spark-line", "firebolt", "frost-nova", "first-aid"],
+    "equipment": [
+      { "item": "wand", "rarity": "rare", "affixes": ["storm-charged", "long"] },
+      { "item": "crystal-orb", "rarity": "uncommon", "affixes": ["of-insight"] },
+      { "item": "apprentice-robe", "rarity": "uncommon", "affixes": ["of-the-bear"] },
+      { "item": "leather-boots", "rarity": "common", "affixes": [] },
+      { "item": "copper-ring", "rarity": "uncommon", "affixes": ["of-insight"] },
+      { "item": "copper-ring", "rarity": "uncommon", "affixes": ["of-insight"] }
+    ]
+  },
+  {
+    "id": "assassin-venom",
+    "name": "Shade",
+    "description": "Glass cannon: acts first, poisons and bleeds from the flank, and falls quickly if caught.",
+    "level": 20,
+    "jobs": ["adventurer", "thief", "assassin"],
+    "skills": { "first-aid": 2, "keen-eye": 3, "backstab": 5, "hide": 3, "poison-blade": 5 },
+    "loadout": ["backstab", "poison-blade", "hide", "first-aid"],
+    "equipment": [
+      { "item": "dagger", "rarity": "epic", "affixes": ["venomous", "barbed", "of-precision"] },
+      { "item": "leather-cap", "rarity": "uncommon", "affixes": ["of-precision"] },
+      { "item": "scout-leathers", "rarity": "uncommon", "affixes": ["of-the-bear"] },
+      { "item": "leather-leggings", "rarity": "uncommon", "affixes": ["of-swiftness"] },
+      { "item": "leather-boots", "rarity": "uncommon", "affixes": ["of-swiftness"] },
+      { "item": "copper-ring", "rarity": "uncommon", "affixes": ["of-swiftness"] }
     ]
   }
 ]

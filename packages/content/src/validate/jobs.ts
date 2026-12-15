@@ -1,7 +1,7 @@
 import { jobAncestors } from "../jobs.ts";
 import type { Checker } from "./context.ts";
 
-/** Job tree: one root, known parents, tiers increase, no loops. */
+/** Job tree: one root, known parents, tiers and level requirements increase, no loops. */
 export const checkJobs: Checker = ({ c, err, checkStatMap }) => {
   const jobs = new Map(c.jobs.map((j) => [j.id, j]));
 
@@ -16,6 +16,11 @@ export const checkJobs: Checker = ({ c, err, checkStatMap }) => {
       const parent = jobs.get(p);
       if (!parent) err(`jobs.${job.id}: unknown parent "${p}"`);
       else if (parent.tier >= job.tier) err(`jobs.${job.id}: tier must be above parent "${p}"`);
+      else if (parent.requirements.level > job.requirements.level) {
+        err(
+          `jobs.${job.id}: needs level ${job.requirements.level}, below its parent "${p}" (level ${parent.requirements.level})`,
+        );
+      }
     }
     if (job.hidden && !job.unlock) err(`jobs.${job.id}: hidden jobs need an unlock condition`);
     job.statBonuses.forEach((b, i) => checkStatMap(`jobs.${job.id}.statBonuses[${i}]`, b.stats));

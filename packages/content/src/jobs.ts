@@ -1,5 +1,10 @@
 import type { Content, Job } from "./schemas/index.ts";
 
+/** The job every character starts with: the one without parents. */
+export function rootJob(content: Pick<Content, "jobs">): Job | undefined {
+  return content.jobs.find((j) => j.parents.length === 0);
+}
+
 /** Every job above `jobId` in the tree (parents, their parents...), not including itself. */
 export function jobAncestors(content: Pick<Content, "jobs">, jobId: string): Set<string> {
   const byId = new Map(content.jobs.map((j) => [j.id, j]));
