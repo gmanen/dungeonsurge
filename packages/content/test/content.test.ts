@@ -123,6 +123,17 @@ describe("validation of M1 combat data", () => {
     );
   });
 
+  it("rejects elites with job skills, and badly formed innate skills", () => {
+    expect(
+      issuesFor(
+        (d) => (d.encounters[0].monsters[0].elite = { name: "Old Gnawer", extraSkills: ["heal"] }),
+      ),
+    ).toContainEqual(expect.stringContaining("uses job skill"));
+    expect(
+      issuesFor((d) => (d.skills.find((s: any) => s.id === "swipe").innate = true)),
+    ).toContainEqual(expect.stringContaining("innate skills are passives or reactions"));
+  });
+
   it("rejects an unarmed attack with an unknown stat", () => {
     expect(issuesFor((d) => (d.rules.combat.unarmed.stat = "luk"))).toContainEqual(
       expect.stringContaining("rules.combat.unarmed"),

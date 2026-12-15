@@ -47,7 +47,7 @@ The contract is in `types.ts`. In short:
   `skillTargets`, `skillArea`, `skillBlocker`, plus the helpers in `query.ts`.
 - **`UnitSpec`** is the engine's only input about a unit. The engine never
   reads jobs or gear; `character/build.ts` turns a `CharacterBuild` into a
-  `UnitSpec`, and `monsterUnitSpec` does the same for monsters.
+  `UnitSpec`, and `encounter/monster.ts` does the same for monsters.
 
 | File          | What                                                                                              |
 | ------------- | ------------------------------------------------------------------------------------------------- |
@@ -58,7 +58,6 @@ The contract is in `types.ts`. In short:
 | `effects.ts`  | Primitives that change the fight and emit events: damage, heal, status, terrain, push, resources. |
 | `skills.ts`   | Skill targeting, areas and resolution.                                                            |
 | `query.ts`    | Read-only helpers: units, line of sight, walking distances.                                       |
-| `setup.ts`    | `encounterSetup`: an encounter from data + a party of builds -> `CombatSetup`.                    |
 
 Rules inside the engine receive a `Ctx` (`context.ts`): a private mutable copy
 of the state, the seeded `rng` and the `events` list. Mutate `ctx.state`
@@ -74,7 +73,8 @@ cooldown counts the user's own turns (1 = every turn).
 
 | Path                 | What                                                                                                                                    |
 | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `character/build.ts` | `buildUnitSpec`, `validateBuild`, `jobPoints`, `monsterUnitSpec`.                                                                       |
+| `character/build.ts` | `buildUnitSpec`, `validateBuild`, `jobPoints`.                                                                                          |
+| `encounter/`         | `monsterUnitSpec` (with elites, D14) and `encounterSetup`: an encounter from data + a party of builds -> `CombatSetup`.                 |
 | `ai/index.ts`        | `chooseCommand(content, state)`: the command an AI-controlled unit takes. Deterministic, always legal, always ends its turn eventually. |
 | `sim/index.ts`       | `simulateFight`: a whole fight played by the AI, headless.                                                                              |
 | `test/helpers.ts`    | `startFight`, `spec`, `act`, `refusal`, `turnOf`, `sureContent` (no misses, no crits).                                                  |

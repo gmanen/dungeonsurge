@@ -1,6 +1,6 @@
 import type { CharacterBuild } from "@dungeonsurge/content";
 import { describe, expect, it } from "vitest";
-import { buildUnitSpec, jobPoints, monsterUnitSpec, validateBuild } from "../src/index.ts";
+import { buildUnitSpec, jobPoints, validateBuild } from "../src/index.ts";
 import { content } from "./helpers.ts";
 
 const preset = (id: string): CharacterBuild => {
@@ -68,14 +68,5 @@ describe("building a character", () => {
     const issues = validateBuild(content, build);
     expect(issues).toContainEqual(expect.stringContaining("limit is 5"));
     expect(issues).toContainEqual(expect.stringContaining("has not learned Heal"));
-  });
-});
-
-describe("monsters", () => {
-  it("become units straight from the data", () => {
-    const chief = monsterUnitSpec(content, "goblin-chief");
-    expect(chief).toMatchObject({ name: "Goblin Chief", kind: "monster", ai: "rusher", level: 4 });
-    expect(chief.loadout).toEqual(["war-cry"]);
-    expect(() => monsterUnitSpec(content, "dragon")).toThrow(/unknown monster/);
   });
 });
