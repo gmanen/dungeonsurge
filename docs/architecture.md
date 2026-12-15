@@ -76,8 +76,8 @@ The contract is in `types.ts`. In short:
 | `types.ts`         | State, units, commands, events. Change with care: the client and AI depend on it.                                                                                |
 | `formulas.ts`      | Every formula (HP, movement, hit chance, damage, facing arcs...). Coefficients come from `rules.json`.                                                           |
 | `engine.ts`        | `createCombat`, `applyCommand`, rounds and turns, the move and attack commands, and their queries.                                                               |
-| `movement.ts`      | `travel`: a unit moves hex by hex, so the ground can act on it and stop it. `dashPath`: where a skill's dash runs.                                               |
-| `attack.ts`        | `weaponStrike`: hit roll, crit, flank and resource bonuses, block and guard reactions, damage, on-hit effects and coatings. `strikeEstimate` predicts it.        |
+| `movement.ts`      | `travel`: a unit moves hex by hex, so the ground can act on it and stop it. `dashPath`: where a skill's dash runs. `rushPath`: the walk to somebody's side.      |
+| `attack.ts`        | `weaponStrike`: who is struck (intercept), hit roll, crit, flank and resource bonuses, block and guard, damage, on-hit effects. `strikeEstimate` predicts it.    |
 | `skills.ts`        | Using an active skill: `skillBlocker`, `skillTargets`, `skillArea`, and the checks before it resolves.                                                           |
 | `triggers.ts`      | `triggerHolds`: the conditions a companion skill carries (D23), evaluated for one user and one target.                                                           |
 | `skill-effects.ts` | What a skill does: its `effects` from the data worked out into numbers (`skillSummary`, also for tooltips), then applied in order.                               |
@@ -125,7 +125,7 @@ every change emits its event.
   crossing less terrain. New terrain replaces old unless the two react
   (`terrains.json`).
 - **Cooldowns** count the user's own turns (1 = every turn). Reactions (block,
-  guard) fire on their own and go on cooldown the same way.
+  guard, intercept) fire on their own and go on cooldown the same way.
 - **Facing**: a unit faces where it last walked, struck or aimed a skill (the
   centre of the arena at the start). A strike lands in its target's front,
   flank or rear (`rules.combat.facing`); passives and skills read the arc, and
@@ -163,9 +163,36 @@ All of it is data and plain state:
   check in `validate/skills.ts`, a case in `triggers.ts` and a test.
 - **Rules in order.** A companion's `loadout` is its list of rules, first one
   first. The numbers companions read the fight with are in `rules.companions`.
-- **Reactions for someone else.** The `intercept` reaction (a companion steps
-  in and takes a strike aimed at its leader) announces itself with a `reacted`
-  event whose `protects` names the unit it was for.
+- **Reactions for someone else.** The `intercept` reaction (Guard): a
+  companion steps in and takes a weapon strike aimed at its leader.
+  - _When._ An enemy's weapon strike (a basic attack or a skill's strike, not
+    a guard's counter) is about to resolve against a leader that has no block
+    of its own for it: none learned, already used this round, stunned, or
+    struck from the flank or the rear.
+  - _Who._ The leader's nearest ally whose reaction is ready and that stands
+    within the reaction's `range` hexes of the leader; ties go to the lowest
+    unit id. A stunned or downed unit never steps in.
+  - _The rush._ Next to the leader already, it stays where it is. Otherwise it
+    walks to a free hex next to the leader with at most `range` movement
+    (`rushPath`: the walk crossing the least temporary terrain, then the hex
+    nearest to the attacker), through `travel`, so the ground it crosses acts
+    on it. A rooted unit cannot rush; with no free hex in reach nobody steps in
+    and the reaction is kept.
+  - _The strike._ It turns to face the attacker and the whole strike resolves
+    against it: hit roll, its own block, damage, gear on-hit effects and what
+    a skill does `onHit` (`AttackOutcome.struck`). If the ground stopped it on
+    the way (downed, stunned or rooted before it stood next to the leader),
+    the reaction is spent and the strike lands on the leader. One ally tries
+    per strike.
+  - _Events._ `reacted` with `protects` naming the leader, the `moved` of the
+    rush and what the ground did, then `attacked` with the companion as
+    `target`.
+  - _Other reactions._ The leader does not `guard` the ally that stepped in
+    for it (it would take a share of its own hit back); other allies' guards
+    and guard zones protect that ally as they would any target.
+  - _Estimates._ `interceptorFor` says who would step in. `strikeEstimate`,
+    and so the AI when it weighs a strike on a leader, ignore interception, as
+    they ignore an ally's guard.
 - **Parties.** A party in `parties.json` is a `leader` and its `companions`;
   `partyMembers(party)` and `partyBuilds(content, id)` give them in that order.
 
@@ -179,7 +206,8 @@ with what the matching command then does.
   `walkDistances`, `walkField`.
 - Attacking: `attackBlocker`, `attackTargets`, `canAttack`, `canTarget`,
   `strikeHitChance`, `strikeEstimate` (with `withBlock` to count a ready
-  shield), `blockShare`.
+  shield), `blockShare`, `interceptorFor` (the companion that would step in
+  for its leader).
 - Skills: `skillBlocker`, `skillTargets`, `skillArea`, `skillSummary`,
   `damageEstimate`, `dashPath`, `triggerHolds`.
 - Units: `unitResources`, `resourceMax`, `isHidden`, `tauntedBy`,

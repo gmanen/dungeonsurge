@@ -1,8 +1,8 @@
 /** Moving a unit hex by hex, so that the ground it crosses can affect it. */
-import { hexDirection, hexLine, type Hex } from "../hex.ts";
+import { hexDirection, hexDistance, hexKey, hexLine, hexNeighbors, type Hex } from "../hex.ts";
 import type { Ctx } from "./context.ts";
 import { enterHex } from "./effects.ts";
-import { hasStatusFlag, isFree, stepCost } from "./query.ts";
+import { hasStatusFlag, isFree, stepCost, walkDistances, type Reach } from "./query.ts";
 import type { CombatEvent, CombatState, Unit } from "./types.ts";
 
 /**
@@ -63,4 +63,59 @@ export function dashPath(state: CombatState, unit: Unit, target: Hex): Hex[] | n
   if (path.length === 0) return null;
   if (path.length > 1 && hasStatusFlag(unit, "root")) return null;
   return path.slice(1).every((h) => isFree(state, h)) ? path : null;
+}
+
+/**
+ * The walk a unit would make to come and stand next to the hex `beside`, with
+ * at most `budget` movement: `path[0]` is its own hex, and a path of one hex
+ * means it stands there already. It walks as a `move` does (around walls and
+ * units, paying for difficult ground). Of the free hexes next to `beside` it
+ * can get to, it takes the one whose walk crosses the least temporary terrain
+ * (fire, traps), then the nearest to `toward`, then the shortest walk, then
+ * the lowest q and r.
+ * Null when it cannot get there: no free hex within the budget, or it is
+ * rooted or stunned and would have to move.
+ */
+export function rushPath(
+  state: CombatState,
+  unit: Unit,
+  beside: Hex,
+  toward: Hex,
+  budget: number,
+): Hex[] | null {
+  if (hexDistance(unit.position, beside) === 1) return [unit.position];
+  if (hasStatusFlag(unit, "root") || hasStatusFlag(unit, "stun")) return null;
+
+  const reach = walkDistances(state, unit.position, budget);
+  const walkTo = (goal: Reach): Hex[] => {
+    const path: Hex[] = [];
+    for (let step: Reach | undefined = goal; step;) {
+      path.unshift(step.hex);
+      step = step.from === null ? undefined : reach.get(step.from);
+    }
+    return path;
+  };
+  const terrainOn = (path: Hex[]): number =>
+    path.slice(1).filter((h) => hexKey(h) in state.arena.terrain).length;
+
+  let best: { path: Hex[]; terrain: number; cost: number } | null = null;
+  for (const h of hexNeighbors(beside)) {
+    const there = reach.get(hexKey(h));
+    if (!there || there.cost === 0) continue;
+    const path = walkTo(there);
+    const found = { path, terrain: terrainOn(path), cost: there.cost };
+    if (best === null) {
+      best = found;
+      continue;
+    }
+    const end = best.path.at(-1) as Hex;
+    const order =
+      found.terrain - best.terrain ||
+      hexDistance(h, toward) - hexDistance(end, toward) ||
+      found.cost - best.cost ||
+      h.q - end.q ||
+      h.r - end.r;
+    if (order < 0) best = found;
+  }
+  return best?.path ?? null;
 }
