@@ -28,6 +28,7 @@ import {
   isBlocked,
 } from "./query.ts";
 import { resolveEffects } from "./skill-effects.ts";
+import { triggerHolds } from "./triggers.ts";
 import type { CombatState, Unit } from "./types.ts";
 
 /** Why the current unit cannot use a skill right now, in words for the player; null if it can. */
@@ -69,8 +70,22 @@ function resourceName(content: Content, resource: string): string {
   return indexContent(content).resources.get(resource)?.name.toLowerCase() ?? resource;
 }
 
-/** Hexes the current unit may aim a skill at right now. Empty when the skill cannot be used. */
+/**
+ * Hexes the current unit may aim a skill at right now. Empty when the skill
+ * cannot be used. A skill with a trigger (D23) can only be aimed where its
+ * conditions hold.
+ */
 export function skillTargets(content: Content, state: CombatState, skillId: string): Hex[] {
+  return targetsOf(content, state, skillId, true);
+}
+
+/** `skillTargets`, with or without the skill's trigger taken into account. */
+function targetsOf(
+  content: Content,
+  state: CombatState,
+  skillId: string,
+  withTrigger: boolean,
+): Hex[] {
   if (skillBlocker(content, state, skillId) !== null) return [];
   const unit = currentUnit(state) as Unit;
   const skill = indexContent(content).skills.get(skillId);
@@ -82,21 +97,28 @@ export function skillTargets(content: Content, state: CombatState, skillId: stri
   const tagged = (u: Unit) => targeting.tag === undefined || u.tags.includes(targeting.tag);
   const dashes = skill.effects?.some((e) => e.type === "dash") === true;
 
+  // A trigger is part of the skill: only the hexes where it holds can be aimed at.
+  const triggered = (h: Hex) => !withTrigger || triggerHolds(content, state, unit, skill, h);
+
   switch (targeting.target) {
     case "self":
-      return [unit.position];
+      return [unit.position].filter(triggered);
     case "enemy":
       return enemiesOf(state, unit)
         .filter((u) => tagged(u) && canTarget(state, unit, u))
         .map((u) => u.position)
-        .filter((h) => inReach(h) && (!dashes || dashPath(state, unit, h) !== null));
+        .filter((h) => inReach(h) && (!dashes || dashPath(state, unit, h) !== null))
+        .filter(triggered);
     case "ally":
       return alliesOf(state, unit)
         .filter(tagged)
         .map((u) => u.position)
-        .filter(inReach);
+        .filter(inReach)
+        .filter(triggered);
     case "ground":
-      return arenaHexes(state).filter((h) => !isBlocked(state, h) && inReach(h));
+      return arenaHexes(state)
+        .filter((h) => !isBlocked(state, h) && inReach(h))
+        .filter(triggered);
   }
 }
 
@@ -134,7 +156,11 @@ export function useSkill(ctx: Ctx, unit: Unit, skillId: string, target: Hex): st
   if (blocker !== null) return blocker;
   const skill = indexContent(ctx.content).skills.get(skillId) as Skill;
   if (!skillTargets(ctx.content, ctx.state, skillId).some((h) => hexEquals(h, target))) {
-    return `${skill.name} cannot target that hex.`;
+    // In reach, but the skill's trigger does not hold there: its description says when it does.
+    const untriggered = targetsOf(ctx.content, ctx.state, skillId, false);
+    return skill.trigger && untriggered.some((h) => hexEquals(h, target))
+      ? `${skill.name} cannot be used on that target now. ${skill.description}`
+      : `${skill.name} cannot target that hex.`;
   }
 
   const area = skillArea(ctx.content, ctx.state, skillId, target);

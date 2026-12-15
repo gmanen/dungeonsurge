@@ -7,9 +7,9 @@ import {
   partyBuilds,
   simulateFight,
 } from "../src/index.ts";
-import { content } from "./helpers.ts";
+import { content, starterSquad } from "./helpers.ts";
 
-const starter = partyBuilds(content, "starter");
+const starter = starterSquad();
 const monsterById = (id: string) => content.monsters.find((m) => m.id === id)!;
 
 /** Every elite placed by an encounter in the data. */

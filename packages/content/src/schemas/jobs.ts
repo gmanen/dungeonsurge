@@ -22,6 +22,15 @@ export const JobSchema = z.strictObject({
    * when the nth point is spent in this job. Pattern repeats after the last entry.
    */
   statBonuses: z.array(z.strictObject({ points: PositiveInt, stats: StatMap })),
+  /**
+   * Who holds the job: the player's own character (the default) or a
+   * companion (D22). Companion jobs form no tree: a companion holds exactly one.
+   */
+  holder: z.enum(["player", "companion"]).optional(),
+  /** Companion jobs: the player job this one is the companion version of (D22). */
+  versionOf: Id.optional(),
+  /** Companion jobs: the part it plays in a party, in a few words ("Melee protector"). */
+  role: z.string().min(1).optional(),
   /** Secret jobs (later): hidden from the tree until unlocked. */
   hidden: z.boolean().optional(),
   unlock: z.string().min(1).optional(),

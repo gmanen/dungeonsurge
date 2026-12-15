@@ -43,11 +43,17 @@ describe("auto-played fights", () => {
         expect(result.state.winner, where).toBe(result.winner);
         expect(result.rounds, where).toBeGreaterThan(0);
 
-        // Somebody is always left standing on the winning side, nobody on the other.
+        // Somebody is always left standing on the winning side. The monsters
+        // are beaten when none stands; the party when its leader is down,
+        // whatever its companions still do (D25).
         const standing = (team: string) =>
           result.units.filter((u) => u.team === team && !u.downed).length;
+        const leaderUp = Object.values(result.state.units).some(
+          (u) => u.role === "leader" && !u.downed,
+        );
         if (result.winner === "players") expect(standing("monsters"), where).toBe(0);
-        if (result.winner === "monsters") expect(standing("players"), where).toBe(0);
+        if (result.winner === "monsters") expect(leaderUp, where).toBe(false);
+        if (result.winner === "players") expect(leaderUp, where).toBe(true);
         if (result.winner !== "draw") expect(standing(result.winner), where).toBeGreaterThan(0);
       }
     },

@@ -32,8 +32,20 @@ export function livingUnits(state: CombatState, team?: TeamId): Unit[] {
     .sort((a, b) => (a.id < b.id ? -1 : 1));
 }
 
-/** True for units the person at the keyboard commands (unless they hand the party to autoplay). */
-export const isPlayerControlled = (unit: Unit): boolean => unit.team === "players";
+/** True for the units the player gives commands to: their own character, not its companions (D21). */
+export const isPlayerControlled = (unit: Unit): boolean =>
+  unit.team === "players" && unit.role !== "companion";
+
+/** The standing leader on `unit`'s side: the player's own character (D21). */
+export function leaderOf(state: CombatState, unit: Pick<Unit, "team">): Unit | undefined {
+  return livingUnits(state, unit.team).find((u) => u.role === "leader");
+}
+
+/** The enemy the leader attacked last, while it stands (see `CombatState.focus`). */
+export function leaderFocus(state: CombatState): Unit | undefined {
+  const unit = state.focus === undefined ? undefined : state.units[state.focus];
+  return unit && !unit.downed ? unit : undefined;
+}
 
 export const enemiesOf = (state: CombatState, unit: Unit): Unit[] =>
   livingUnits(state).filter((u) => u.team !== unit.team);

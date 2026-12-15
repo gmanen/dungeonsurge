@@ -24,4 +24,9 @@
 | D20 | Loadout limit: 5 active skills equipped per character for a run, chosen from every skill learned. Value kept in data, to tune. | 15 Dec 2026 |
 | D21 | In combat the player controls only their own character. Companions are support characters played by the AI, and encounters are balanced for that. The companion AI must be good enough that companions never feel useless or in the way. | 15 Dec 2026 |
 | D22 | Direction: companions do not use the player's jobs. Each has a crafting job and a dungeoneering job, which is a companion version of the player's second jobs (Knight, Priest and so on). Their skills synergize with the player's. Support includes dealing damage, not only heals and shields. How companions work in detail is not settled (6.2). | 15 Dec 2026 |
+| D23 | Companion skills are trigger-based rules ("when this happens, I do that"). The trigger and the action are both explicit to the player. | 15 Dec 2026 |
+| D24 | Companion jobs have small skill trees. The player assigns their points in town, never during a fight. | 15 Dec 2026 |
+| D25 | A fight is lost when the player's own character is downed, whatever the companions still do. | 15 Dec 2026 |
+| D26 | No orders to companions during a fight for now. This may come later, as part of jobs with a leadership theme. | 15 Dec 2026 |
+| D27 | Companions wear gear, and they are the ones who craft it. The player's character crafts no gear (its craft is cartography). | 15 Dec 2026 |
 | Open | Combat model: the hybrid system is no longer assumed. To be chosen by which model best supports impactful crafting, gear and accumulated job trees. See 6.8 and Q2. |  |

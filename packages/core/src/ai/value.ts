@@ -670,6 +670,15 @@ function weigh(cast: Cast, effect: EffectSummary, struck?: Unit, weight = 1): bo
       }
       return true;
 
+    case "cleanse":
+      // Worth something for each status it would actually take off a friend.
+      for (const unit of chosen(cast, effect.to, struck)) {
+        if (unit.team !== me.team) continue;
+        const removed = unit.statuses.filter((s) => effect.statuses.includes(s.status)).length;
+        credit(cast, effect.to, unit, PUSHED * power(sit, unit) * removed * weight);
+      }
+      return true;
+
     case "gainResource": {
       const max = resourceMax(content, me, effect.resource);
       const gained = gain(cast, effect.resource, effect.amount, max);

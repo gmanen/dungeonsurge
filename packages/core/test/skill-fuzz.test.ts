@@ -9,14 +9,13 @@ import {
   inArena,
   isBlocked,
   livingUnits,
-  partyBuilds,
   resourceMax,
   skillTargets,
   type CombatSetup,
   type CombatState,
   type Command,
 } from "../src/index.ts";
-import { content } from "./helpers.ts";
+import { content, starterSquad } from "./helpers.ts";
 
 /**
  * Fights where every unit uses its skills at random: any usable skill on any
@@ -78,7 +77,7 @@ function checkState(state: CombatState): void {
 }
 
 describe("fights with skills used at random", () => {
-  const starter = partyBuilds(content, "starter");
+  const starter = starterSquad();
   /** Every encounter, with each monster also given the two elite skills. */
   const setups = content.encounters.map((encounter) => {
     const setup = encounterSetup(content, { encounter: encounter.id, party: starter, seed: 1 });

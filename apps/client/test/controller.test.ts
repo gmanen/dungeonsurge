@@ -204,14 +204,18 @@ describe("fight controller", () => {
     expect(fight.store.get().mode).toEqual({ kind: "move" });
   });
 
-  it("End turn passes to the next unit and the monsters answer on their own", async () => {
+  it("End turn passes the turn on: companions and monsters act on their own, then the player is up again", async () => {
     const fight = await atPlayerTurn();
-    const first = acting(fight.store.get().state).id;
+    const before = fight.store.get().state;
+    const first = acting(before).id;
     fight.endTurn();
     await fight.whenIdle();
     const s = fight.store.get();
-    expect(s.state.turn?.unit).not.toBe(first);
+    // Another character of the player's, or the same one a round later (D21: usually there is only one).
+    expect(s.state.turn?.unit !== first || s.state.round > before.round).toBe(true);
     expect(isPlayerControlled(acting(s.state))).toBe(true);
+    const others = fight.commands().length;
+    expect(others).toBeGreaterThan(1);
     expect(s.log.some((line) => line.text.endsWith("ends the turn."))).toBe(true);
   });
 
@@ -498,16 +502,19 @@ describe("the prompt under the arena", () => {
     expect(hintFor(content, { ...s, auto: true, name })).toMatch(/^Auto is on/);
   });
 
-  it("says who is acting during an enemy's turn, and nothing once the fight is over", () => {
+  it("says who is acting during a turn that is not the player's, and nothing once the fight is over", () => {
     const fight = fightFor({ seed: 3 });
-    for (let i = 0; i < 200; i++) {
+    const playersTurn = () => {
       const unit = currentUnit(fight.store.get().state);
-      if (!unit || !isPlayerControlled(unit)) break;
-      fight.step();
-    }
+      return unit !== null && isPlayerControlled(unit);
+    };
+    // Up to the player's turn, then on to whoever acts after it: a companion or a monster.
+    for (let i = 0; i < 200 && !playersTurn(); i++) fight.step();
+    for (let i = 0; i < 200 && playersTurn(); i++) fight.step();
     const s = fight.store.get();
-    const monster = acting(s.state);
-    expect(hintFor(content, { ...s, name })).toBe(`[${monster.id}] is acting...`);
+    const other = acting(s.state);
+    expect(isPlayerControlled(other)).toBe(false);
+    expect(hintFor(content, { ...s, name })).toBe(`[${other.id}] is acting...`);
 
     fight.runToEnd();
     expect(hintFor(content, { ...fight.store.get(), name })).toBe("");

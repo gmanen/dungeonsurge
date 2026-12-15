@@ -79,6 +79,7 @@ The contract is in `types.ts`. In short:
 | `movement.ts`      | `travel`: a unit moves hex by hex, so the ground can act on it and stop it. `dashPath`: where a skill's dash runs.                                               |
 | `attack.ts`        | `weaponStrike`: hit roll, crit, flank and resource bonuses, block and guard reactions, damage, on-hit effects and coatings. `strikeEstimate` predicts it.        |
 | `skills.ts`        | Using an active skill: `skillBlocker`, `skillTargets`, `skillArea`, and the checks before it resolves.                                                           |
+| `triggers.ts`      | `triggerHolds`: the conditions a companion skill carries (D23), evaluated for one user and one target.                                                           |
 | `skill-effects.ts` | What a skill does: its `effects` from the data worked out into numbers (`skillSummary`, also for tooltips), then applied in order.                               |
 | `statuses.ts`      | What the statuses on a unit do, read from `statuses.json`: damage multipliers, hit chance, `effectiveMovement`.                                                  |
 | `passives.ts`      | What learned passives and reactions do, read from `skills.json`: max HP, resource pools (`unitResources`), guard zones, terrain bonuses.                         |
@@ -87,8 +88,8 @@ The contract is in `types.ts`. In short:
 | `context.ts`       | `Ctx`, what rule code works with while one command resolves.                                                                                                     |
 
 Nothing in these files names a skill, a status, a terrain or a job. A skill is
-a list of effects (`strike`, `damage`, `heal`, `status`, `terrain`, `push`,
-`dash`, `gainResource`, `spendResource`) whose numbers are named attributes
+a list of effects (`strike`, `damage`, `heal`, `status`, `cleanse`, `terrain`,
+`push`, `dash`, `gainResource`, `spendResource`) whose numbers are named attributes
 that scale with the skill's level; a status is flags and rules; a passive is a
 list of rules. New content is new data; a new _kind_ of effect or rule is a
 schema entry, a case in the matching file above, and a test.
@@ -135,19 +136,52 @@ every change emits its event.
   momentum grows per hex walked with a `move` and is spent by the next weapon
   strike that hits; devotion grows per heal that restores HP.
 
+### Leader and companions
+
+The player plays one character; the AI plays its companions (D21 to D27).
+All of it is data and plain state:
+
+- **`UnitSpec.role`**: `"leader"` for the player's own character, `"companion"`
+  for a character the AI plays. `buildUnitSpec` sets it from the build: a build
+  whose first job is a companion job (`holder: "companion"` in `jobs.json`) is
+  a companion. Monsters, and test units made without a role, have none.
+- **`isPlayerControlled(unit)`** is true for the leader only. The client waits
+  for the player on those turns and lets `chooseCommand` play every other one.
+- **Losing (D25).** The players' side is beaten when it has leaders and none
+  stands, whatever its companions still do. A side without leaders fights to
+  the last unit, as monsters do.
+- **`state.focus`**: the enemy a leader last aimed an attack or a skill at.
+  `leaderFocus(state)` reads it (nobody once that enemy is down);
+  `leaderOf(state, unit)` gives the standing leader of a unit's side.
+- **Triggers (D23).** An active skill may carry `trigger`: a list of
+  conditions from `TriggerConditionSchema` (`targetHasStatus`, `targetHpBelow`,
+  `targetIsLeader`, `targetAdjacentToLeader`, `targetThreatensLeader`,
+  `targetIsLeaderFocus`, `targetOnTerrain`, `leaderIsRanged`). `triggers.ts`
+  evaluates them and `skillTargets` only offers the hexes where all of them
+  hold, so a trigger is a rule of the skill, not a hint for the AI: nobody can
+  use the skill when it does not hold. A new condition is a schema entry, a
+  check in `validate/skills.ts`, a case in `triggers.ts` and a test.
+- **Rules in order.** A companion's `loadout` is its list of rules, first one
+  first. The numbers companions read the fight with are in `rules.companions`.
+- **Reactions for someone else.** The `intercept` reaction (a companion steps
+  in and takes a strike aimed at its leader) announces itself with a `reacted`
+  event whose `protects` names the unit it was for.
+- **Parties.** A party in `parties.json` is a `leader` and its `companions`;
+  `partyMembers(party)` and `partyBuilds(content, id)` give them in that order.
+
 ### Queries
 
 For the UI and the AI, all exported from `@dungeonsurge/core`. Each agrees
 with what the matching command then does.
 
-- Whose turn: `currentUnit`, `isPlayerControlled`.
+- Whose turn: `currentUnit`, `isPlayerControlled`, `leaderOf`, `leaderFocus`.
 - Moving: `reachableHexes`, `pathTo`, `effectiveMovement`, `stepCost`,
   `walkDistances`, `walkField`.
 - Attacking: `attackBlocker`, `attackTargets`, `canAttack`, `canTarget`,
   `strikeHitChance`, `strikeEstimate` (with `withBlock` to count a ready
   shield), `blockShare`.
 - Skills: `skillBlocker`, `skillTargets`, `skillArea`, `skillSummary`,
-  `damageEstimate`, `dashPath`.
+  `damageEstimate`, `dashPath`, `triggerHolds`.
 - Units: `unitResources`, `resourceMax`, `isHidden`, `tauntedBy`,
   `hasStatusFlag`, `hasLineOfSight`.
 
@@ -162,6 +196,12 @@ not part of the state.
 | `build.ts` | `validateBuild` lists everything wrong with a `CharacterBuild`, in words for the player. `buildUnitSpec` derives the unit that fights. `jobPoints`, `knownSkills`.             |
 | `edit.ts`  | Changing a build step by step, for the setup screen: `emptyBuild`, `withLevel`, `withJob`, `withSkillPoint`, `withItem`... and `...Options` that say what is possible and why. |
 | `rules.ts` | The single rules of building (points, prerequisites, evolutions, loadout, slots). `build.ts` and `edit.ts` both read them, so they agree. Internal: not exported.              |
+
+A companion's build has the same shape as the player's character: one
+companion job, points in that job's small tree, a loadout and gear (D24, D27).
+`emptyBuild` takes a companion `job`; `jobOptions` lists the jobs of the
+build's own kind; `validateBuild` and the edits refuse a player job on a
+companion and a companion job on the player's character.
 
 Every edit is pure: it returns `{ ok: true, build }` with a new build or
 `{ ok: false, error }` with a sentence. From a legal build, every accepted
@@ -209,7 +249,7 @@ tables without I/O, so it is tested; `cli.ts` only reads and prints.
 
 ## Tests
 
-`packages/core/test/helpers.ts`: `startFight`, `spec`, `knows`, `stats`, `act`,
+`packages/core/test/helpers.ts`: `startFight`, `spec`, `knows`, `stats`, `starterSquad`, `act`,
 `refusal`, `turnOf`, `nextTurnOf`, `eventsOf`, `damageTo`, `contentWith`, and
 `sureContent` (the real data with no misses and no crits). Tests that play
 many whole fights state their own time limit.

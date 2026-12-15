@@ -1,5 +1,5 @@
 /** The preset builds and parties of the sandbox: all legal, and different from each other. */
-import { indexContent } from "@dungeonsurge/content";
+import { buildHolder, indexContent, partyMembers } from "@dungeonsurge/content";
 import { describe, expect, it } from "vitest";
 import {
   buildUnitSpec,
@@ -12,6 +12,8 @@ import {
 import { content } from "./helpers.ts";
 
 const index = indexContent(content);
+const playerPresets = content.presets.filter((p) => buildHolder(content, p) === "player");
+const companionPresets = content.presets.filter((p) => buildHolder(content, p) === "companion");
 
 /** The highest tier among the jobs a preset holds: 1 = first job, 2 = second job. */
 const tierOf = (presetId: string): number =>
@@ -34,17 +36,11 @@ describe("preset builds", () => {
       "mage-fire",
       "thief-daggers",
     ]);
-    expect(index.parties.get("starter")?.members).toEqual([
-      "warrior-sword-and-board",
-      "acolyte-healer",
-      "mage-fire",
-      "thief-daggers",
-    ]);
   });
 
-  it("come in two tiers: level 12 with a first job, level 20 with a second job", () => {
+  it("the player's builds come in two tiers: level 12 with a first job, level 20 with a second job", () => {
     const tiers = new Map<number, number[]>();
-    for (const build of content.presets) {
+    for (const build of playerPresets) {
       tiers.set(tierOf(build.id), [...(tiers.get(tierOf(build.id)) ?? []), build.level]);
     }
     expect([...tiers.keys()].sort()).toEqual([1, 2]);
@@ -52,6 +48,21 @@ describe("preset builds", () => {
     expect(new Set(tiers.get(2))).toEqual(new Set([20]));
     expect(tiers.get(1)?.length).toBeGreaterThanOrEqual(6);
     expect(tiers.get(2)?.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("companions hold one companion job and come at the levels of both tiers (D22)", () => {
+    expect(companionPresets.length).toBeGreaterThanOrEqual(2);
+    for (const build of companionPresets) {
+      expect(build.jobs, build.id).toHaveLength(1);
+      expect(index.jobs.get(build.jobs[0]!)?.holder, build.id).toBe("companion");
+      expect(buildUnitSpec(content, build).role, build.id).toBe("companion");
+    }
+    expect(new Set(companionPresets.map((b) => b.level))).toEqual(
+      new Set(playerPresets.map((b) => b.level)),
+    );
+    for (const build of playerPresets) {
+      expect(buildUnitSpec(content, build).role, build.id).toBe("leader");
+    }
   });
 
   it("two Knights learned Cleave on top of Swipe (D7, D10)", () => {
@@ -91,30 +102,39 @@ describe("preset builds", () => {
 });
 
 describe("preset parties", () => {
-  it("there are at least four, each a full party saying its tactic", () => {
+  it("there are at least four: one character of the player's and companions, saying their tactic", () => {
     expect(content.parties.length).toBeGreaterThanOrEqual(4);
     for (const party of content.parties) {
-      expect(party.members, party.id).toHaveLength(content.rules.party.size);
-      expect(new Set(party.members).size, `${party.id} lists a member twice`).toBe(
-        party.members.length,
-      );
+      const members = partyMembers(party);
+      expect(party.companions.length, party.id).toBeGreaterThanOrEqual(1);
+      expect(members.length, party.id).toBeLessThanOrEqual(content.rules.party.size);
+      expect(new Set(members).size, `${party.id} lists a member twice`).toBe(members.length);
       expect(party.description, party.id).toBeTruthy();
+
+      const [leader, ...companions] = partyBuilds(content, party.id).map((b) =>
+        buildUnitSpec(content, b),
+      );
+      expect(leader?.role, party.id).toBe("leader");
+      expect(
+        companions.map((c) => c.role),
+        party.id,
+      ).toEqual(companions.map(() => "companion"));
     }
   });
 
-  it("each party is of one tier, and both tiers have parties", () => {
-    const tiers = content.parties.map((party) => {
-      const memberTiers = new Set(party.members.map(tierOf));
-      expect(memberTiers.size, `${party.id} mixes tiers`).toBe(1);
-      return [...memberTiers][0];
+  it("each party is of one level, and both tiers have parties", () => {
+    const levels = content.parties.map((party) => {
+      const memberLevels = new Set(partyBuilds(content, party.id).map((b) => b.level));
+      expect(memberLevels.size, `${party.id} mixes levels`).toBe(1);
+      return tierOf(party.leader);
     });
-    expect(tiers.filter((t) => t === 1).length).toBeGreaterThanOrEqual(2);
-    expect(tiers.filter((t) => t === 2).length).toBeGreaterThanOrEqual(2);
+    expect(levels.filter((t) => t === 1).length).toBeGreaterThanOrEqual(2);
+    expect(levels.filter((t) => t === 2).length).toBeGreaterThanOrEqual(2);
   });
 
-  it("every preset belongs to at least one party", () => {
-    const used = new Set(content.parties.flatMap((p) => p.members));
-    expect(content.presets.filter((p) => !used.has(p.id)).map((p) => p.id)).toEqual([]);
+  it("every companion preset belongs to at least one party", () => {
+    const used = new Set(content.parties.flatMap((p) => p.companions));
+    expect(companionPresets.filter((p) => !used.has(p.id)).map((p) => p.id)).toEqual([]);
   });
 
   it("every party can start every encounter and be played by the AI without an illegal command", () => {

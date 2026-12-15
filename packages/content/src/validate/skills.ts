@@ -188,6 +188,11 @@ function checkSkillRules({ c, err, ids }: CheckContext, skill: Skill): void {
       case "push":
         attr(what, effect.distance);
         return;
+      case "cleanse":
+        for (const id of effect.statuses) {
+          if (!ids.statuses.has(id)) err(`${where}: ${what} removes unknown status "${id}"`);
+        }
+        return;
       case "gainResource":
         resource(what, effect.resource);
         attr(what, effect.amount);
@@ -208,6 +213,45 @@ function checkSkillRules({ c, err, ids }: CheckContext, skill: Skill): void {
   for (const requirement of skill.requires ?? []) {
     if (requirement.type === "resource") resource("a requirement", requirement.resource);
   }
+
+  // Triggers (D23): conditions on what an active skill is aimed at.
+  if (skill.trigger && skill.kind !== "active") err(`${where}: only active skills have a trigger`);
+  const targetKind = skill.targeting?.target;
+  (skill.trigger ?? []).forEach((condition, i) => {
+    const what = `trigger[${i}]`;
+    const aboutTarget = condition.type !== "leaderIsRanged";
+    if (aboutTarget && targetKind !== "enemy" && targetKind !== "ally") {
+      err(`${where}: ${what} is about the target, but the skill targets no unit`);
+    }
+    switch (condition.type) {
+      case "targetHasStatus":
+        for (const id of condition.statuses) {
+          if (!ids.statuses.has(id)) err(`${where}: ${what} names unknown status "${id}"`);
+        }
+        return;
+      case "targetHpBelow":
+        return attr(what, condition.ratio);
+      case "targetOnTerrain":
+        for (const id of condition.terrains) {
+          if (!ids.terrains.has(id)) err(`${where}: ${what} names unknown terrain "${id}"`);
+        }
+        return;
+      case "targetIsLeader":
+        if (targetKind === "enemy") {
+          err(`${where}: ${what} can never hold, the skill targets enemies`);
+        }
+        return;
+      case "targetThreatensLeader":
+      case "targetIsLeaderFocus":
+        if (targetKind === "ally") {
+          err(`${where}: ${what} can never hold, the skill targets allies`);
+        }
+        return;
+      case "targetAdjacentToLeader":
+      case "leaderIsRanged":
+        return;
+    }
+  });
 
   (skill.passive ?? []).forEach((rule, i) => {
     const what = `passive[${i}]`;
@@ -243,6 +287,7 @@ function checkSkillRules({ c, err, ids }: CheckContext, skill: Skill): void {
   });
 
   if (skill.reaction?.type === "block") attr("the reaction", skill.reaction.ratio);
+  if (skill.reaction?.type === "intercept") attr("the reaction", skill.reaction.range);
   if (skill.reaction?.type === "guard") {
     attr("the reaction", skill.reaction.range);
     attr("the reaction", skill.reaction.share);

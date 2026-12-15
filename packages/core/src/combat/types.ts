@@ -37,6 +37,13 @@ export interface UnitSpec {
   onHit: OnHitEffect[];
   /** AI profile id, for units the AI controls. */
   ai?: string;
+  /**
+   * Characters only (D21). "leader": the player's own character, the one unit
+   * the player controls; the fight is lost when every leader is down (D25).
+   * "companion": played by the AI on its rules (D23). Absent on monsters, and
+   * on characters made without a role, which the player controls as before.
+   */
+  role?: "leader" | "companion";
   tags: string[];
 }
 
@@ -125,6 +132,11 @@ export interface CombatState {
   /** The turn in progress; null once the fight is over. */
   turn: TurnState | null;
   winner: TeamId | "draw" | null;
+  /**
+   * The enemy a leader last aimed an attack or a skill at. Companions with
+   * nothing better to do attack it (GDD 6.2). It may be downed by now.
+   */
+  focus?: UnitId;
 }
 
 export interface CombatSetup {
@@ -184,8 +196,12 @@ export type CombatEvent =
   /** `terrain` is null when the hex returns to normal. */
   | { type: "terrainChanged"; hex: Hex; terrain: string | null }
   | { type: "pushed"; unit: UnitId; from: Hex; to: Hex }
-  /** A reaction skill fired (a shield block, a guard...). */
-  | { type: "reacted"; unit: UnitId; skill: string }
+  /**
+   * A reaction skill fired (a shield block, a guard...). `protects` names the
+   * ally it was for when that is not the unit itself (a companion stepping in
+   * front of its leader).
+   */
+  | { type: "reacted"; unit: UnitId; skill: string; protects?: UnitId }
   | { type: "downed"; unit: UnitId }
   | { type: "combatEnded"; winner: TeamId | "draw" };
 

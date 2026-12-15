@@ -1,5 +1,10 @@
 /** Shared helpers for rules tests. Import from here rather than re-creating fights by hand. */
-import { loadContent, type Content } from "@dungeonsurge/content";
+import {
+  indexContent,
+  loadContent,
+  type CharacterBuild,
+  type Content,
+} from "@dungeonsurge/content";
 import { expect } from "vitest";
 import {
   applyCommand,
@@ -26,6 +31,21 @@ export const sureContent: Content = (() => {
   c.rules.combat.crit = { base: 0, perDex: 0, multiplier: 1 };
   return c;
 })();
+
+/**
+ * Four preset characters of the player's jobs, one per first job: Brakk
+ * (Warrior), Sister Elin (Acolyte), Orwen (Mage) and Pim (Thief). All four are
+ * leaders, so the fight is lost when all four are down. For tests about the
+ * fight rules that want a varied squad, whatever the parties in the data are.
+ */
+export function starterSquad(): CharacterBuild[] {
+  const presets = indexContent(content).presets;
+  return ["warrior-sword-and-board", "acolyte-healer", "mage-fire", "thief-daggers"].map((id) => {
+    const build = presets.get(id);
+    if (!build) throw new Error(`no preset "${id}" in the data`);
+    return build;
+  });
+}
 
 /** A plain unit: 5 in every stat, a sword-like attack, no skills. Override what the test is about. */
 export function spec(overrides: Partial<UnitSpec> = {}): UnitSpec {

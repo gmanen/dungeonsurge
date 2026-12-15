@@ -222,3 +222,105 @@ describe("job signature mechanics", () => {
     expect(innate("knight")).toEqual(["guard-zone"]);
   });
 });
+
+describe("companion jobs in the data (D22)", () => {
+  const job = (d: Record<string, any>, id: string) => d.jobs.find((j: any) => j.id === id);
+  const companionJob = loadContent().jobs.find((j) => j.holder === "companion")!.id;
+
+  it("stand outside the player's job tree: no parents, a role, a version of a player job", () => {
+    expect(issuesFor((d) => (job(d, companionJob).parents = ["adventurer"]))).toContainEqual(
+      contains("companion jobs have no parents"),
+    );
+    expect(issuesFor((d) => delete job(d, companionJob).role)).toContainEqual(
+      contains("companion jobs need a role"),
+    );
+    expect(issuesFor((d) => (job(d, companionJob).versionOf = "pirate"))).toContainEqual(
+      contains('is a version of unknown job "pirate"'),
+    );
+    expect(issuesFor((d) => (job(d, companionJob).versionOf = companionJob))).toContainEqual(
+      contains("which is not a player job"),
+    );
+  });
+
+  it("player jobs carry no companion fields and never build on a companion job", () => {
+    expect(issuesFor((d) => (job(d, "warrior").versionOf = "knight"))).toContainEqual(
+      contains("only companion jobs have versionOf"),
+    );
+    expect(issuesFor((d) => (job(d, "warrior").role = "Tank"))).toContainEqual(
+      contains("only companion jobs have a role"),
+    );
+    expect(issuesFor((d) => job(d, "knight").parents.push(companionJob))).toContainEqual(
+      contains(`parent "${companionJob}" is a companion job`),
+    );
+  });
+
+  it("do not count as a second starting job", () => {
+    expect(issuesFor((d) => delete job(d, companionJob).holder)).toContainEqual(
+      contains("exactly one root job"),
+    );
+  });
+});
+
+describe("skill triggers in the data (D23)", () => {
+  const trigger = (type: string, more: object = {}) => [{ type, ...more }];
+
+  it("only active skills that target a unit carry conditions about the target", () => {
+    expect(
+      issuesFor((d) => (skill(d, "toughness").trigger = trigger("leaderIsRanged"))),
+    ).toContainEqual(contains("only active skills have a trigger"));
+    expect(
+      issuesFor((d) => (skill(d, "frost-nova").trigger = trigger("targetIsLeaderFocus"))),
+    ).toContainEqual(contains("is about the target, but the skill targets no unit"));
+  });
+
+  it("rejects conditions that name an unknown status, terrain or attribute", () => {
+    expect(
+      issuesFor(
+        (d) =>
+          (skill(d, "exploit-weakness").trigger = trigger("targetHasStatus", {
+            statuses: ["doomed"],
+          })),
+      ),
+    ).toContainEqual(contains('trigger[0] names unknown status "doomed"'));
+    expect(
+      issuesFor(
+        (d) =>
+          (skill(d, "exploit-weakness").trigger = trigger("targetOnTerrain", {
+            terrains: ["lava"],
+          })),
+      ),
+    ).toContainEqual(contains('trigger[0] names unknown terrain "lava"'));
+    expect(
+      issuesFor(
+        (d) => (skill(d, "exploit-weakness").trigger = trigger("targetHpBelow", { ratio: "half" })),
+      ),
+    ).toContainEqual(contains('trigger[0] reads unknown attribute "half"'));
+  });
+
+  it("rejects conditions that can never hold for the skill's target", () => {
+    expect(
+      issuesFor((d) => (skill(d, "exploit-weakness").trigger = trigger("targetIsLeader"))),
+    ).toContainEqual(contains("can never hold, the skill targets enemies"));
+    expect(
+      issuesFor((d) => (skill(d, "heal").trigger = trigger("targetThreatensLeader"))),
+    ).toContainEqual(contains("can never hold, the skill targets allies"));
+    expect(issuesFor((d) => (skill(d, "exploit-weakness").trigger = []))).not.toEqual([]);
+    expect(
+      issuesFor((d) => (skill(d, "exploit-weakness").trigger = trigger("onTuesdays"))),
+    ).not.toEqual([]);
+  });
+
+  it("a cleanse names statuses that exist, and an intercept reads its range from the skill", () => {
+    expect(
+      issuesFor((d) => (skill(d, "heal").effects = [{ type: "cleanse", statuses: ["doomed"] }])),
+    ).toContainEqual(contains('removes unknown status "doomed"'));
+    expect(
+      issuesFor((d) => (skill(d, "guard-leader").reaction = { type: "intercept", range: "far" })),
+    ).toContainEqual(contains('the reaction reads unknown attribute "far"'));
+  });
+
+  it("the numbers companions read the fight with are whole and positive", () => {
+    expect(issuesFor((d) => (d.rules.companions.rangedReach = 0))).not.toEqual([]);
+    expect(issuesFor((d) => delete d.rules.companions.followDistance)).not.toEqual([]);
+  });
+});

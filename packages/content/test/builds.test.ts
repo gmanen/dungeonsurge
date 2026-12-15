@@ -88,8 +88,25 @@ describe("preset and party data", () => {
   });
 
   it("rejects a party larger than the party size", () => {
-    expect(issuesFor((d) => d.parties[0].members.push("mage-frost"))).toContainEqual(
-      expect.stringContaining("but a party holds 4"),
+    expect(issuesFor((d) => (d.rules.party.size = 1))).toContainEqual(
+      expect.stringContaining("but a party holds 1"),
+    );
+  });
+
+  it("a party is one character of the player's and its companions (D21)", () => {
+    const companion = (d: Record<string, any>) => d.parties[0].companions[0] as string;
+    const leader = (d: Record<string, any>) => d.parties[0].leader as string;
+    expect(issuesFor((d) => (d.parties[0].leader = "nobody"))).toContainEqual(
+      expect.stringContaining('unknown preset "nobody"'),
+    );
+    expect(issuesFor((d) => (d.parties[0].leader = companion(d)))).toContainEqual(
+      expect.stringContaining("is a companion build"),
+    );
+    expect(issuesFor((d) => d.parties[0].companions.push(leader(d)))).toContainEqual(
+      expect.stringContaining("is not a companion build"),
+    );
+    expect(issuesFor((d) => d.parties[0].companions.push(companion(d)))).toContainEqual(
+      expect.stringContaining("lists a companion twice"),
     );
   });
 

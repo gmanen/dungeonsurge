@@ -3,7 +3,12 @@
  * seed. Pure, so deep links and the screen share one set of rules for
  * defaults and problems.
  */
-import { indexContent, type CharacterBuild, type Content } from "@dungeonsurge/content";
+import {
+  indexContent,
+  partyMembers,
+  type CharacterBuild,
+  type Content,
+} from "@dungeonsurge/content";
 import { validateBuild } from "@dungeonsurge/core";
 import type { LinkParams } from "../params.ts";
 
@@ -36,13 +41,13 @@ export function randomSeed(random: () => number = Math.random): number {
   return 1 + Math.floor(random() * 999_999);
 }
 
-/** The slots filled from a party in the data: its members in order, the rest empty. */
+/** The slots filled from a party in the data: its leader, then its companions, the rest empty. */
 export function partySlots(content: Content, partyId: string): SlotChoice[] | null {
   const party = indexContent(content).parties.get(partyId);
   if (!party) return null;
   return fitSlots(
     content,
-    party.members.map((id) => ({ kind: "preset", id })),
+    partyMembers(party).map((id) => ({ kind: "preset", id })),
   );
 }
 

@@ -1,8 +1,27 @@
-import type { Content, Job } from "./schemas/index.ts";
+import type { CharacterBuild, Content, Job } from "./schemas/index.ts";
 
-/** The job every character starts with: the one without parents. */
+/** True for a job only companions hold (D22). */
+export const isCompanionJob = (job: Job): boolean => job.holder === "companion";
+
+/** The job the player's character starts with: the player job without parents. */
 export function rootJob(content: Pick<Content, "jobs">): Job | undefined {
-  return content.jobs.find((j) => j.parents.length === 0);
+  return content.jobs.find((j) => j.parents.length === 0 && !isCompanionJob(j));
+}
+
+/** The jobs companions can hold, in data order. */
+export const companionJobs = (content: Pick<Content, "jobs">): Job[] =>
+  content.jobs.filter(isCompanionJob);
+
+/**
+ * Whose build this is: a companion's when its first job is a companion job,
+ * otherwise the player's own character.
+ */
+export function buildHolder(
+  content: Pick<Content, "jobs">,
+  build: Pick<CharacterBuild, "jobs">,
+): "player" | "companion" {
+  const first = content.jobs.find((j) => j.id === build.jobs[0]);
+  return first && isCompanionJob(first) ? "companion" : "player";
 }
 
 /** Every job above `jobId` in the tree (parents, their parents...), not including itself. */

@@ -2,37 +2,43 @@
   {
     "id": "starter",
     "name": "Starter party",
-    "description": "Balanced: a shield, a healer, a fire mage and a flanker.",
-    "members": ["warrior-sword-and-board", "acolyte-healer", "mage-fire", "thief-daggers"]
+    "description": "Placeholder party: one character of yours and a Shieldbearer companion.",
+    "leader": "warrior-sword-and-board",
+    "companions": ["shieldbearer-recruit"]
   },
   {
     "id": "shield-wall",
     "name": "Shield wall",
-    "description": "Two shields in front, a spear striking over them and two healers. Slow, and very hard to kill.",
-    "members": ["warrior-sword-and-board", "acolyte-shield", "warrior-spear", "acolyte-healer"]
+    "description": "Placeholder party: one character of yours and a Shieldbearer companion.",
+    "leader": "acolyte-shield",
+    "companions": ["shieldbearer-recruit"]
   },
   {
     "id": "ranged-line",
     "name": "Ranged line",
-    "description": "One shield holds the front while a longbow and two mages shoot, burn and slow from behind.",
-    "members": ["warrior-sword-and-board", "thief-archer", "mage-fire", "mage-frost"]
+    "description": "Placeholder party: one character of yours and a Shieldbearer companion.",
+    "leader": "thief-archer",
+    "companions": ["shieldbearer-recruit"]
   },
   {
     "id": "glass-cannons",
     "name": "Glass cannons",
-    "description": "All damage, little armor and no healer: win fast or not at all.",
-    "members": ["warrior-greatsword", "thief-daggers", "mage-fire", "thief-archer"]
+    "description": "Placeholder party: one character of yours and a Shieldbearer companion.",
+    "leader": "warrior-greatsword",
+    "companions": ["shieldbearer-recruit"]
   },
   {
     "id": "knights-vanguard",
     "name": "Knights' vanguard",
-    "description": "Level 20: a guarding Knight and a cleaving Knight in front of a Priest and a Wizard.",
-    "members": ["knight-shield-wall", "knight-cleaver", "priest-healer", "wizard-storm"]
+    "description": "Placeholder party: one character of yours and a Shieldbearer companion.",
+    "leader": "knight-shield-wall",
+    "companions": ["shieldbearer-veteran"]
   },
   {
     "id": "veteran-strike-team",
     "name": "Veteran strike team",
-    "description": "Level 20: a spear line, an Assassin on the flank, a Wizard and a Priest.",
-    "members": ["master-at-arms-lancer", "assassin-venom", "wizard-storm", "priest-healer"]
+    "description": "Placeholder party: one character of yours and a Shieldbearer companion.",
+    "leader": "master-at-arms-lancer",
+    "companions": ["shieldbearer-veteran"]
   }
 ]

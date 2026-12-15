@@ -19,6 +19,7 @@ import { validateContent } from "./validate/index.ts";
 export * from "./schemas/index.ts";
 export * from "./validate/index.ts";
 export * from "./jobs.ts";
+export * from "./parties.ts";
 export * from "./scaling.ts";
 export * from "./lookup.ts";
 

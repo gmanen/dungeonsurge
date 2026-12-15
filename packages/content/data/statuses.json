@@ -5,7 +5,12 @@
     "color": "#c0392b",
     "description": "Loses HP at the start of each of its turns.",
     "polarity": "debuff",
-    "rules": [{ "type": "damageOverTime", "kind": "pure" }]
+    "rules": [
+      {
+        "type": "damageOverTime",
+        "kind": "pure"
+      }
+    ]
   },
   {
     "id": "poison",
@@ -13,7 +18,12 @@
     "color": "#27ae60",
     "description": "Loses HP at the start of each of its turns.",
     "polarity": "debuff",
-    "rules": [{ "type": "damageOverTime", "kind": "pure" }]
+    "rules": [
+      {
+        "type": "damageOverTime",
+        "kind": "pure"
+      }
+    ]
   },
   {
     "id": "slow",
@@ -21,7 +31,12 @@
     "color": "#5dade2",
     "description": "Moves fewer hexes.",
     "polarity": "debuff",
-    "rules": [{ "type": "movement", "perPotency": -1 }]
+    "rules": [
+      {
+        "type": "movement",
+        "perPotency": -1
+      }
+    ]
   },
   {
     "id": "root",
@@ -62,8 +77,14 @@
     "description": "Deals more damage and hits more often.",
     "polarity": "buff",
     "rules": [
-      { "type": "damageDealt", "perPotency": 1 },
-      { "type": "hitChance", "perPotency": 1 }
+      {
+        "type": "damageDealt",
+        "perPotency": 1
+      },
+      {
+        "type": "hitChance",
+        "perPotency": 1
+      }
     ]
   },
   {
@@ -72,7 +93,12 @@
     "color": "#e74c3c",
     "description": "Deals more damage.",
     "polarity": "buff",
-    "rules": [{ "type": "damageDealt", "perPotency": 1 }]
+    "rules": [
+      {
+        "type": "damageDealt",
+        "perPotency": 1
+      }
+    ]
   },
   {
     "id": "poisoned-blade",
@@ -80,7 +106,13 @@
     "color": "#1e8449",
     "description": "Its next weapon hits poison their target.",
     "polarity": "buff",
-    "rules": [{ "type": "coating", "status": "poison", "turns": 3 }]
+    "rules": [
+      {
+        "type": "coating",
+        "status": "poison",
+        "turns": 3
+      }
+    ]
   },
   {
     "id": "bone-shield",
@@ -88,6 +120,24 @@
     "color": "#d5d8dc",
     "description": "Takes less damage.",
     "polarity": "buff",
-    "rules": [{ "type": "damageTaken", "perPotency": -1 }]
+    "rules": [
+      {
+        "type": "damageTaken",
+        "perPotency": -1
+      }
+    ]
+  },
+  {
+    "id": "weak",
+    "name": "Weak",
+    "color": "#a569bd",
+    "description": "Deals less damage. Companions have skills that punish a Weak enemy.",
+    "polarity": "debuff",
+    "rules": [
+      {
+        "type": "damageDealt",
+        "perPotency": -0.25
+      }
+    ]
   }
 ]

@@ -8,6 +8,7 @@
  * Changing a build step by step (the setup screen) goes through `edit.ts`.
  */
 import {
+  buildHolder,
   indexContent,
   jobStatBonuses,
   rootJob,
@@ -94,8 +95,9 @@ function jobIssues(content: Content, build: CharacterBuild): string[] {
   const index = indexContent(content);
   const issues: string[] = [];
 
+  // A companion's only job is its companion job (D22); anyone else starts at the root.
   const root = rootJob(content);
-  if (root && build.jobs[0] !== root.id) {
+  if (buildHolder(content, build) === "player" && root && build.jobs[0] !== root.id) {
     issues.push(`${build.name}'s first job must be ${root.name}.`);
   }
 
@@ -301,6 +303,7 @@ export function buildUnitSpec(content: Content, build: CharacterBuild): UnitSpec
     skills,
     loadout: fightLoadout(content, build, skills),
     onHit,
+    role: buildHolder(content, build) === "companion" ? "companion" : "leader",
     tags: [...build.jobs],
   };
 }
