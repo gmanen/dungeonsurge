@@ -6,6 +6,7 @@ import {
   effectiveMovement,
   maxHp,
   monsterUnitSpec,
+  partyBuilds,
   skillSummary,
   strikeEstimate,
   unitResources,
@@ -234,10 +235,10 @@ describe("questions the UI and the AI can ask", () => {
 
 describe("the starter party", () => {
   it("brings its jobs' signature mechanics into the fight", () => {
-    const party: Placement[] = content.presets.map((preset, i) => ({
+    const party: Placement[] = partyBuilds(content, "starter").map((build, i) => ({
       team: "players",
       at: [-2, i],
-      spec: buildUnitSpec(content, preset),
+      spec: buildUnitSpec(content, build),
     }));
     const state = startFight([...party, { team: "monsters", at: [3, 0] }]);
     const players = Object.values(state.units).filter((u) => u.team === "players");

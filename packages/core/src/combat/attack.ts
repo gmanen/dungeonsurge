@@ -1,4 +1,4 @@
-import type { Content } from "@dungeonsurge/content";
+import type { Content, Skill } from "@dungeonsurge/content";
 import { hexDirection, hexDistance } from "../hex.ts";
 import type { Ctx } from "./context.ts";
 import {
@@ -81,23 +81,25 @@ function strikeSituation(
 /**
  * Damage a weapon strike from `attacker` would deal to `target` right now on
  * a normal hit, after armor. Counts the attacker's position and facing rules,
- * momentum, statuses on both and guard zones; does not count crits, misses
- * or reactions (a block, a guard).
+ * momentum, statuses on both and guard zones; does not count crits or misses
+ * (`strikeHitChance`), nor an ally's guard. With `withBlock`, the share the
+ * target's own block would stop right now is taken off (`blockShare`).
  */
 export function strikeEstimate(
   content: Content,
   state: CombatState,
   attacker: Unit,
   target: Unit,
-  options: { multiplier?: number; flankMultiplier?: number } = {},
+  options: { multiplier?: number; flankMultiplier?: number; withBlock?: boolean } = {},
 ): number {
   const situation = strikeSituation(content, state, attacker, target, options);
-  const raw = attackDamage(
+  let raw = attackDamage(
     content,
     attacker.attack,
     attacker.stats,
     (options.multiplier ?? 1) * situation.multiplier,
   );
+  if (options.withBlock) raw *= 1 - blockShare(content, attacker, target);
   const scaled = raw * statusDamageMultiplier(content, target, "damageTaken");
   return damageAfterArmor(content, scaled, target.armor, "physical");
 }
@@ -139,7 +141,11 @@ export function weaponStrike(
   // Reactions of the defending side: the target's own block, then an ally's
   // guard. A counter can be blocked but nobody guards against it, so guards
   // never answer each other.
-  raw *= 1 - blockedShare(ctx, attacker, target);
+  const block = readyBlock(ctx.content, attacker, target);
+  if (block) {
+    react(ctx, target, block.skill);
+    raw *= 1 - block.share;
+  }
   const guard = options.isReaction ? null : guardFor(ctx, target, raw);
   if (guard) raw -= guard.amount;
 
@@ -179,14 +185,26 @@ function react(ctx: Ctx, unit: Unit, skill: { id: string; cooldown?: number | un
   if (skill.cooldown) unit.cooldowns[skill.id] = skill.cooldown;
 }
 
-/** Share of a hit the target blocks: its block reaction, for a hit from the front. 0 = no block. */
-function blockedShare(ctx: Ctx, attacker: Unit, target: Unit): number {
-  if (hasStatusFlag(target, "stun")) return 0;
-  if (attackArc(ctx.content, attacker.position, target) !== "front") return 0;
-  const block = readyReaction(ctx.content, target, "block");
-  if (!block) return 0;
-  react(ctx, target, block.skill);
-  return Math.max(0, Math.min(1, attribute(block.attributes, block.rule.ratio)));
+/**
+ * Share of a weapon strike from `attacker` that `target` would block right
+ * now: its block reaction, when it is ready, the target is not stunned and
+ * the hit comes from the front. 0 = no block.
+ */
+export const blockShare = (content: Content, attacker: Unit, target: Unit): number =>
+  readyBlock(content, attacker, target)?.share ?? 0;
+
+/** The block reaction `target` would answer a strike from `attacker` with, and the share it stops. */
+function readyBlock(
+  content: Content,
+  attacker: Unit,
+  target: Unit,
+): { skill: Skill; share: number } | null {
+  if (hasStatusFlag(target, "stun")) return null;
+  if (attackArc(content, attacker.position, target) !== "front") return null;
+  const block = readyReaction(content, target, "block");
+  if (!block) return null;
+  const share = Math.max(0, Math.min(1, attribute(block.attributes, block.rule.ratio)));
+  return { skill: block.skill, share };
 }
 
 /**

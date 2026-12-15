@@ -321,10 +321,11 @@ describe("skill points", () => {
     );
     // The options of a job not held explain the same thing.
     expect(skillOptions(content, tess, "acolyte").every((o) => !o.canAdd)).toBe(true);
-    // By default the options cover the jobs held.
+    // By default the options cover the jobs held, the job's innate signature included.
     expect(skillOptions(content, tess).map((o) => o.skill.id)).toEqual([
       "first-aid",
       "keen-eye",
+      "momentum",
       "swipe",
       "charge",
       "toughness",
@@ -658,6 +659,7 @@ describe("any sequence of accepted changes", () => {
         description: "Cleave, blessed.",
         targeting: { target: "enemy", range: 1, area: { shape: "adjacent", size: 1 } },
         attributes: {},
+        effects: [{ type: "strike", multiplier: "damageMultiplier" }],
       },
       {
         id: "sanctuary",
@@ -670,6 +672,7 @@ describe("any sequence of accepted changes", () => {
         description: "Heal, as an area.",
         targeting: { target: "ally", range: 3, area: { shape: "radius", size: 1 } },
         attributes: {},
+        effects: [{ type: "heal", to: "allies", amount: "heal", scalesWith: "spi" }],
       },
     );
     c.jobs.push({

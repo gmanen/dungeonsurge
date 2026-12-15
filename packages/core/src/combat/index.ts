@@ -1,11 +1,20 @@
 export * from "./types.ts";
 export * from "./formulas.ts";
 export * from "./query.ts";
-export { createCombat, applyCommand, reachableHexes, attackTargets, canAttack } from "./engine.ts";
+export {
+  createCombat,
+  applyCommand,
+  reachableHexes,
+  pathTo,
+  attackTargets,
+  attackBlocker,
+  canAttack,
+} from "./engine.ts";
 export { skillBlocker, skillTargets, skillArea } from "./skills.ts";
-export { skillSummary } from "./skill-effects.ts";
+export { damageEstimate, skillSummary } from "./skill-effects.ts";
 export type { EffectSummary, SkillSummary, SkillUser } from "./skill-effects.ts";
-export { strikeEstimate, strikeHitChance } from "./attack.ts";
+export { blockShare, strikeEstimate, strikeHitChance } from "./attack.ts";
+export { dashPath } from "./movement.ts";
 export { effectiveMovement } from "./statuses.ts";
 export { unitResources, resourceMax } from "./passives.ts";
 export type { ResourcePool } from "./passives.ts";

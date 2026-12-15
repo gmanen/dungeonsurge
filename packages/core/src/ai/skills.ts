@@ -1,49 +1,49 @@
 /**
- * How the AI reads a skill. It never looks at skill ids: it only knows what
- * the data says about a skill, the same way a different combat client would
- * (D17): who it is aimed at, how far, which area, its cooldown and cost, and
- * its level-scaled attributes.
+ * How the AI reads a skill. It never looks at skill ids: it reads what the
+ * data says the skill does, the same way a different combat client would
+ * (D17):
  *
- * Attribute names are read by convention, not one by one:
+ * - who it is aimed at, how far and over which area (`targeting`);
+ * - what it costs: cooldown, mana, what it `requires`;
+ * - its `effects`, in order: strikes, damage, heals, statuses, terrain,
+ *   pushes, dashes and job resources gained or spent.
  *
- * - `heal`                     restores HP
- * - `damage`                   a flat hit that ignores armor
- * - `damageMultiplier`         a weapon strike with that multiplier
- * - `damagePer<Resource>`      flat damage per point of a job resource the user
- *   `healPer<Resource>`        holds (`...PerTurn` is an amount over time instead)
- * - any other `...Multiplier`  a weapon strike that is stronger when a
- *                              condition is met; the AI assumes "not from the front"
- * - `...Ratio`                 the share that targets other than the first one take
- * - `...Bonus`                 makes whoever receives it better: a buff
- *
- * Anything else is an effect the AI cannot name: it is treated as bad for
- * enemies (control) or good for allies (a buff), depending on the target.
+ * The numbers of each effect come from the engine (`skillSummary`), worked
+ * out for the unit: its level in the skill, what the skill inherits from the
+ * one it evolves, its stats and its passives. What a status or a terrain then
+ * does is read from statuses.json and terrains.json when an action is weighed
+ * (`value.ts`).
  */
 import {
   indexContent,
-  skillAttributes,
   type Content,
+  type EffectWho,
+  type FollowUpEffect,
   type Skill,
+  type SkillEffect,
   type Targeting,
 } from "@dungeonsurge/content";
+import { skillSummary, type EffectSummary } from "../combat/skill-effects.ts";
 import type { Unit } from "../combat/types.ts";
 
 export type SkillUse =
-  /** Hurts the enemies in its area. */
+  /** Hurts the enemies it reaches: weapon strikes or damage. */
   | "damage"
-  /** Does something else to enemies: roots, taunts, slows... */
+  /** Does something else to enemies or to the ground: roots, taunts, slows, traps... */
   | "control"
-  /** Restores HP to the allies in its area. */
+  /** Restores HP to its user's side. */
   | "heal"
-  /** Makes the allies in its area better for a while. */
+  /** Makes allies better for a while. */
   | "buff"
-  /** Only affects its user: a stance, a coating, hiding... */
+  /** Only affects its user: a stance, a coating, hiding, a resource... */
   | "prepare";
 
-export interface SkillRead {
+/** What a skill is, whoever uses it. Read from the data once per skill. */
+export interface SkillShape {
   readonly id: string;
   readonly skill: Skill;
   readonly targeting: Targeting;
+  /** What the skill is mainly for. Its worth in a given spot comes from its effects. */
   readonly use: SkillUse;
   readonly cooldown: number;
   readonly mana: number;
@@ -51,115 +51,149 @@ export interface SkillRead {
   readonly wide: boolean;
   /** How far from the aimed hex the area can stretch, in hexes. */
   readonly spread: number;
-  /** HP restored per target, before the user's stats. 0 when it does not heal. */
-  readonly heal: number;
-  /** Flat damage per target, before the user's stats. */
-  readonly flatDamage: number;
-  /** Weapon damage multiplier, or null when the skill is not a weapon strike. */
-  readonly strike: number | null;
-  /** Extra multiplier of a strike when its condition is met. 1 when there is none. */
-  readonly conditional: number;
-  /** Share of the damage that targets other than the aimed one take. */
-  readonly share: number;
+  /** True when using it runs the user up to its target. */
+  readonly dashes: boolean;
+  /** True when it can be used next to an enemy. */
+  readonly worksInMelee: boolean;
+  /** True when it hurts enemies without a job resource to spend: something to fight with turn after turn. */
+  readonly hurtsFreely: boolean;
 }
 
-/** `damagePerDevotion` with prefix "damage" names the resource "devotion". */
-const resourceOf = (attribute: string, prefix: string): string | null => {
-  if (!attribute.startsWith(`${prefix}Per`) || attribute.length <= prefix.length + 3) return null;
-  const name = attribute.slice(prefix.length + 3);
-  return name.charAt(0).toLowerCase() + name.slice(1);
-};
+/** A skill as one unit would use it: its shape, plus each effect with its numbers for that unit. */
+export interface SkillRead extends SkillShape {
+  readonly effects: readonly EffectSummary[];
+}
 
-/** What one point of the named thing is worth to this unit right now. */
-const held = (unit: Unit, resource: string): number =>
-  resource === "turn" ? 1 : (unit.resources[resource] ?? 0);
+/** Whose side the units an effect applies to are on, seen from the user. */
+type Side = "foes" | "friends" | "self";
 
-/** Attributes by content, then by skill and the levels they depend on: they never change during a fight. */
-const attributeCache = new WeakMap<Content, Map<string, Record<string, number>>>();
-
-function attributesOf(content: Content, skill: Skill, unit: Unit): Record<string, number> {
-  let byKey = attributeCache.get(content);
-  if (!byKey) attributeCache.set(content, (byKey = new Map()));
-  // A skill's attributes depend on its own level and on the levels of what it evolves (D10).
-  const skills = indexContent(content).skills;
-  let key = "";
-  for (let s: Skill | undefined = skill, depth = 0; s && depth < 8; depth++) {
-    key += `${s.id}:${unit.skills[s.id] ?? 0};`;
-    s = s.evolves === undefined ? undefined : skills.get(s.evolves);
+function sideOf(who: EffectWho, aim: Targeting["target"], struck: Side | undefined): Side {
+  switch (who) {
+    case "self":
+      return "self";
+    case "enemies":
+    case "otherEnemies":
+      return "foes";
+    case "allies":
+      return "friends";
+    case "target":
+      // Inside `onHit` the target is whoever the strike hit.
+      if (struck !== undefined) return struck;
+      return aim === "ally" ? "friends" : aim === "self" ? "self" : "foes";
   }
-  let attrs = byKey.get(key);
-  if (!attrs) byKey.set(key, (attrs = skillAttributes(content, skill, unit.skills)));
-  return attrs;
+}
+
+function classify(content: Content, skill: Skill, targeting: Targeting) {
+  const { statuses } = indexContent(content);
+  let hurts = false;
+  let hurtsFreely = false;
+  let heals = false;
+  let hinders = false;
+  let helps = false;
+  let dashes = false;
+
+  const visit = (effect: SkillEffect | FollowUpEffect, struck?: Side): void => {
+    switch (effect.type) {
+      case "strike": {
+        const side = sideOf(effect.to ?? "target", targeting.target, struck);
+        if (side === "foes") hurts = hurtsFreely = true;
+        if ("onHit" in effect) for (const next of effect.onHit ?? []) visit(next, side);
+        return;
+      }
+      case "damage":
+        if (sideOf(effect.to ?? "target", targeting.target, struck) !== "foes") return;
+        hurts = true;
+        if (effect.perResource === undefined) hurtsFreely = true;
+        return;
+      case "heal":
+        if (sideOf(effect.to ?? "target", targeting.target, struck) !== "foes") heals = true;
+        return;
+      case "status": {
+        const side = sideOf(effect.to ?? "target", targeting.target, struck);
+        const good = statuses.get(effect.status)?.polarity === "buff";
+        if (side === "foes" && !good) hinders = true;
+        if (side === "friends" && good) helps = true;
+        return;
+      }
+      case "push":
+        if (sideOf(effect.to ?? "target", targeting.target, struck) === "foes") hinders = true;
+        return;
+      case "terrain":
+        hinders = true;
+        return;
+      case "dash":
+        dashes = true;
+        return;
+      case "gainResource":
+      case "spendResource":
+        return;
+    }
+  };
+  for (const effect of skill.effects ?? []) visit(effect);
+
+  const use: SkillUse = hurts
+    ? "damage"
+    : heals
+      ? "heal"
+      : hinders
+        ? "control"
+        : helps
+          ? "buff"
+          : "prepare";
+  const requires = skill.requires ?? [];
+  return {
+    use,
+    dashes,
+    worksInMelee: !requires.some((r) => r.type === "noEnemyAdjacent"),
+    hurtsFreely: hurtsFreely && !requires.some((r) => r.type === "resource"),
+  };
+}
+
+const shapes = new WeakMap<Content, Map<string, SkillShape | null>>();
+
+/** The shape of an active skill, or null if `skillId` is not one. */
+export function skillShape(content: Content, skillId: string): SkillShape | null {
+  let known = shapes.get(content);
+  if (!known) shapes.set(content, (known = new Map()));
+  let shape = known.get(skillId);
+  if (shape === undefined) {
+    const skill = indexContent(content).skills.get(skillId);
+    const targeting = skill?.targeting;
+    if (!skill || skill.kind !== "active" || !targeting) {
+      shape = null;
+    } else {
+      const wide = targeting.area.shape !== "single";
+      shape = {
+        id: skill.id,
+        skill,
+        targeting,
+        cooldown: skill.cooldown ?? 0,
+        mana: skill.cost?.mana ?? 0,
+        wide,
+        spread: wide ? Math.max(1, targeting.area.size) : 0,
+        ...classify(content, skill, targeting),
+      };
+    }
+    known.set(skillId, shape);
+  }
+  return shape;
+}
+
+/** The shapes of the active skills in the unit's loadout, in loadout order. */
+export function loadoutShapes(content: Content, unit: Unit): SkillShape[] {
+  const out: SkillShape[] = [];
+  for (const id of unit.loadout) {
+    const shape = (unit.skills[id] ?? 0) > 0 ? skillShape(content, id) : null;
+    if (shape) out.push(shape);
+  }
+  return out;
 }
 
 /** The skill as the AI understands it for this unit, or null if it is not an active skill the unit knows. */
 export function readSkill(content: Content, unit: Unit, skillId: string): SkillRead | null {
-  const skill = indexContent(content).skills.get(skillId);
-  if (!skill || skill.kind !== "active" || !skill.targeting) return null;
-  if ((unit.skills[skillId] ?? 0) <= 0) return null;
-  const attrs = attributesOf(content, skill, unit);
-  const targeting = skill.targeting;
-
-  let heal = 0;
-  let flatDamage = 0;
-  let strike: number | null = null;
-  let conditional = 1;
-  let share = 1;
-  let helps = false;
-  for (const [name, value] of Object.entries(attrs)) {
-    const healResource = resourceOf(name, "heal");
-    const damageResource = resourceOf(name, "damage");
-    if (healResource !== null) heal += value * held(unit, healResource);
-    else if (damageResource !== null) flatDamage += value * held(unit, damageResource);
-    else if (name === "heal") heal += value;
-    else if (name === "damage") flatDamage += value;
-    else if (name === "damageMultiplier") strike = value;
-    else if (name.endsWith("Multiplier")) conditional = Math.max(conditional, value);
-    else if (name.endsWith("Ratio")) share = Math.min(share, value);
-    else if (name.endsWith("Bonus")) helps = true;
-  }
-  if (strike === null && conditional > 1) strike = 1;
-  const hurts = flatDamage > 0 || strike !== null;
-  const names = Object.keys(attrs);
-  // A skill that could hurt but would do nothing right now (no resource to spend) still counts as damage.
-  const couldHurt = hurts || names.some((n) => resourceOf(n, "damage") !== null);
-  const couldHeal = heal > 0 || names.some((n) => n === "heal" || resourceOf(n, "heal") !== null);
-
-  const wide = targeting.area.shape !== "single";
-  const spread = !wide ? 0 : Math.max(1, targeting.area.size);
-
-  let use: SkillUse;
-  switch (targeting.target) {
-    case "enemy":
-      use = couldHurt ? "damage" : "control";
-      break;
-    case "ally":
-      use = couldHeal ? "heal" : "buff";
-      break;
-    case "ground":
-      use = couldHurt ? "damage" : couldHeal ? "heal" : helps ? "buff" : "control";
-      break;
-    case "self":
-      if (!wide) use = couldHeal ? "heal" : "prepare";
-      else use = couldHurt ? "damage" : couldHeal ? "heal" : helps ? "buff" : "control";
-      break;
-  }
-
-  return {
-    id: skill.id,
-    skill,
-    targeting,
-    use,
-    cooldown: skill.cooldown ?? 0,
-    mana: skill.cost?.mana ?? 0,
-    wide,
-    spread,
-    heal,
-    flatDamage,
-    strike,
-    conditional,
-    share,
-  };
+  const shape = (unit.skills[skillId] ?? 0) > 0 ? skillShape(content, skillId) : null;
+  if (!shape) return null;
+  return { ...shape, effects: skillSummary(content, unit, skillId)?.effects ?? [] };
 }
 
 /** Every active skill in the unit's loadout, in loadout order. */
@@ -173,5 +207,5 @@ export function readLoadout(content: Content, unit: Unit): SkillRead[] {
 }
 
 /** True when the skill is aimed at the user's own side. */
-export const isHelpful = (read: SkillRead): boolean =>
-  read.use === "heal" || read.use === "buff" || read.use === "prepare";
+export const isHelpful = (shape: SkillShape): boolean =>
+  shape.use === "heal" || shape.use === "buff" || shape.use === "prepare";

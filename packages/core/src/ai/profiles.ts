@@ -10,7 +10,7 @@
  */
 import type { Content, Monster } from "@dungeonsurge/content";
 import type { Unit } from "../combat/types.ts";
-import { isHelpful, readLoadout, type SkillRead } from "./skills.ts";
+import { isHelpful, loadoutShapes, type SkillShape } from "./skills.ts";
 
 export interface Profile {
   readonly id: string;
@@ -140,25 +140,26 @@ export const AUTOPLAY_PROFILES = {
 const RANGED_REACH = 3;
 
 /**
- * How far this unit likes to fight from: its weapon, or a damaging skill it
- * can use turn after turn (short cooldown, mana to pay for it now).
+ * How far this unit likes to fight from: its weapon, or a skill that hurts
+ * and that it can use turn after turn (short cooldown, no job resource to
+ * build up first, a mana cost its pool can pay). A caster that has run dry
+ * keeps its distance and waits for mana rather than walking into melee.
  */
-export function preferredReach(unit: Unit, skills: readonly SkillRead[]): number {
+export function preferredReach(unit: Unit, skills: readonly SkillShape[]): number {
   let reach = unit.attack.range;
   for (const s of skills) {
-    if (s.use !== "damage" || s.targeting.target === "self") continue;
-    if (s.cooldown > 1 || s.mana > unit.mana) continue;
-    if (s.flatDamage <= 0 && s.strike === null) continue;
+    if (!s.hurtsFreely || s.targeting.target === "self") continue;
+    if (s.cooldown > 1 || s.mana > unit.maxMana) continue;
     reach = Math.max(reach, s.targeting.range);
   }
   return reach;
 }
 
-/** The profile a unit plays with. `skills` is its loadout as read by `readLoadout`. */
+/** The profile a unit plays with. `skills` is its loadout as read by `loadoutShapes` or `readLoadout`. */
 export function profileOf(
   content: Content,
   unit: Unit,
-  skills: readonly SkillRead[] = readLoadout(content, unit),
+  skills: readonly SkillShape[] = loadoutShapes(content, unit),
 ): Profile {
   if (unit.ai !== undefined) {
     return (MONSTER_PROFILES as Record<string, Profile>)[unit.ai] ?? MONSTER_PROFILES.rusher;

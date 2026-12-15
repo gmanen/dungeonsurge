@@ -148,6 +148,7 @@ describe("fight reports", () => {
       targeting: { target: "ally", range: 3, area: { shape: "single", size: 0 } },
       cooldown: 1,
       attributes: { heal: { base: 4, perLevel: 0 } },
+      effects: [{ type: "heal", amount: "heal" }],
     });
     let state = startFight(
       [

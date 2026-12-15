@@ -27,12 +27,12 @@ import {
   setResource,
   setTerrain,
 } from "./effects.ts";
-import { attackDamage } from "./formulas.ts";
+import { attackDamage, damageAfterArmor } from "./formulas.ts";
 import { dashPath, travel } from "./movement.ts";
 import { attribute, damageOnTerrainMultiplier, terrainPotency } from "./passives.ts";
 import { hasStatusFlag, unitAt } from "./query.ts";
 import { statusDamageMultiplier } from "./statuses.ts";
-import type { Unit, UnitSpec } from "./types.ts";
+import type { CombatState, Unit, UnitSpec } from "./types.ts";
 
 /**
  * One effect of a skill with its numbers worked out for a unit: level
@@ -216,6 +216,40 @@ function summariseEffect(
   }
 }
 
+/**
+ * Everything about the situation that multiplies a skill's `damage` effect:
+ * statuses on the user, and its passives against a target standing on
+ * temporary terrain (a Mage's burning ground).
+ */
+function damageSituation(content: Content, state: CombatState, user: Unit, target: Unit): number {
+  const standsOnTerrain = hexKey(target.position) in state.arena.terrain;
+  return (
+    statusDamageMultiplier(content, user, "damageDealt") *
+    (standsOnTerrain ? damageOnTerrainMultiplier(content, user) : 1)
+  );
+}
+
+/**
+ * Damage a skill's `damage` effect of `amount` (as `skillSummary` gives it)
+ * from `user` would deal to `target` right now, after armor. Counts statuses
+ * on both and the user's passives; the counterpart of `strikeEstimate` for
+ * damage that does not come from the weapon.
+ */
+export function damageEstimate(
+  content: Content,
+  state: CombatState,
+  user: Unit,
+  target: Unit,
+  amount: number,
+  kind: DamageKind,
+): number {
+  const scaled =
+    amount *
+    damageSituation(content, state, user, target) *
+    statusDamageMultiplier(content, target, "damageTaken");
+  return damageAfterArmor(content, scaled, target.armor, kind);
+}
+
 // ---------------------------------------------------------------------------
 
 /** One use of a skill while it resolves. */
@@ -302,16 +336,12 @@ function applyEffect(cast: Cast, effect: EffectSummary): boolean {
       return true;
     }
 
-    case "damage": {
-      const dealt = statusDamageMultiplier(ctx.content, user, "damageDealt");
-      const onTerrain = damageOnTerrainMultiplier(ctx.content, user);
+    case "damage":
       for (const unit of chosenUnits(cast, effect.to)) {
-        const standsOnTerrain = hexKey(unit.position) in ctx.state.arena.terrain;
-        const amount = effect.amount * dealt * (standsOnTerrain ? onTerrain : 1);
+        const amount = effect.amount * damageSituation(ctx.content, ctx.state, user, unit);
         dealDamage(ctx, unit, amount, effect.kind, user);
       }
       return true;
-    }
 
     case "heal":
       for (const unit of chosenUnits(cast, effect.to)) heal(ctx, unit, effect.amount, user);

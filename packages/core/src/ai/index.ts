@@ -15,8 +15,11 @@
  * Characters have no profile; autoplay gives them one from their build
  * (fighter, skirmisher or healer, see `profiles.ts`).
  *
- * Every unit uses the skills in its loadout. The AI knows no skill by name:
- * it reads what the data says about each one (`skills.ts`).
+ * Every unit uses the skills in its loadout. The AI knows no skill, status or
+ * terrain by name: it reads what the data says each one does (`skills.ts`)
+ * and weighs it with the engine's own estimates (`value.ts`): damage and
+ * healing, statuses by their polarity, rules and flags, the ground a skill
+ * leaves, job resources gained and spent, and what walking somewhere costs.
  *
  * Fights end: as the rounds go by units care less for their own safety, and
  * late in a fight they stop healing (`atRound` in `profiles.ts`), so a fight
@@ -35,7 +38,14 @@ import { rankCommands } from "./plan.ts";
 
 export { rankCommands } from "./plan.ts";
 export { profileOf, MONSTER_PROFILES, AUTOPLAY_PROFILES, type Profile } from "./profiles.ts";
-export { readSkill, readLoadout, type SkillRead, type SkillUse } from "./skills.ts";
+export {
+  readSkill,
+  readLoadout,
+  skillShape,
+  type SkillRead,
+  type SkillShape,
+  type SkillUse,
+} from "./skills.ts";
 
 /**
  * The command the AI takes for the unit whose turn it is.
