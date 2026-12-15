@@ -1,6 +1,7 @@
 import { indexContent, type CharacterBuild, type Content } from "@dungeonsurge/content";
-import { buildUnitSpec, monsterUnitSpec } from "../character/build.ts";
-import type { CombatSetup } from "./types.ts";
+import { buildUnitSpec } from "../character/build.ts";
+import type { CombatSetup } from "../combat/types.ts";
+import { monsterUnitSpec } from "./monster.ts";
 
 /**
  * Lays out a fight from an encounter in the data and a party of builds.
@@ -26,7 +27,7 @@ export function encounterSetup(
         position: encounter.playerStarts[i] as { q: number; r: number },
       })),
       ...encounter.monsters.map((m) => ({
-        spec: monsterUnitSpec(content, m.monster),
+        spec: monsterUnitSpec(content, m.monster, m.elite),
         team: "monsters" as const,
         position: m.position,
       })),

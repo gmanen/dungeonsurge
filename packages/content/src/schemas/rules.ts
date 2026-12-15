@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AttackSchema, PositiveInt } from "./common.ts";
+import { AttackSchema, NonNegInt, PositiveInt } from "./common.ts";
 
 /**
  * Tuning numbers. Formulas live in the rules core (`packages/core/src/combat/formulas.ts`);
@@ -52,11 +52,15 @@ export const RulesSchema = z.strictObject({
     pointsPerLevel: PositiveInt,
   }),
   combat: CombatRulesSchema,
-  /** D14 elite thresholds, in wins against players. */
+  /** D14 elites: thresholds in wins against players, and what being an elite adds. */
   elite: z.strictObject({
     winsToElite: PositiveInt,
     winsForExtraSkill: PositiveInt,
     winsToBoss: PositiveInt,
+    /** Added to every stat of an elite. */
+    statBonus: z.number(),
+    /** Added to an elite's level. */
+    levelBonus: NonNegInt,
   }),
 });
 

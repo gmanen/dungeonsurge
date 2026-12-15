@@ -42,6 +42,12 @@ export const checkMonsters: Checker = ({ c, err, ids, checkStatMap }) => {
     e.monsters.forEach((m, i) => {
       if (!ids.monsters.has(m.monster)) err(`${where}: unknown monster "${m.monster}"`);
       place(`monster ${i + 1} (${m.monster})`, m.position);
+      for (const id of m.elite?.extraSkills ?? []) {
+        const s = skills.get(id);
+        if (!s) err(`${where}: elite "${m.elite?.name}" has unknown skill "${id}"`);
+        else if (s.job !== undefined)
+          err(`${where}: elite "${m.elite?.name}" uses job skill "${id}"`);
+      }
     });
   }
 };

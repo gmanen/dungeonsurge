@@ -15,6 +15,12 @@ export const checkSkills: Checker = ({ c, err, ids }) => {
       err(`${where}: only active skills have targeting`);
     }
 
+    if (skill.innate) {
+      if (skill.job === undefined) err(`${where}: innate skills belong to a job`);
+      if (skill.kind === "active") err(`${where}: innate skills are passives or reactions`);
+      if (skill.maxLevel !== 1) err(`${where}: innate skills have a max level of 1`);
+    }
+
     for (const pre of skill.prerequisites) {
       const req = skills.get(pre.skill);
       if (!req) {

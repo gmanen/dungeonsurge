@@ -27,6 +27,11 @@ export const SkillSchema = z.strictObject({
   prerequisites: z.array(z.strictObject({ skill: Id, level: PositiveInt })),
   /** D7, D10: the skill this one evolves (replaces) from an earlier job. */
   evolves: Id.optional(),
+  /**
+   * Known at level 1 by every character who holds the skill's job: it costs no
+   * points and takes no loadout slot. Used for job signature mechanics (GDD 6.8).
+   */
+  innate: z.boolean().optional(),
   description: z.string().min(1),
   targeting: TargetingSchema.optional(),
   /**

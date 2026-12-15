@@ -1,6 +1,5 @@
 /**
- * From a character build (jobs, skill points, loadout, gear) to a fight-ready
- * unit, and from monster data to the same.
+ * From a character build (jobs, skill points, loadout, gear) to a fight-ready unit.
  *
  * BASELINE: `buildUnitSpec` derives the unit correctly for a legal build, and
  * `validateBuild` only checks the basics. Still to do: the full legality
@@ -68,6 +67,13 @@ export function buildUnitSpec(content: Content, build: CharacterBuild): UnitSpec
   const skills: Record<string, number> = { ...build.skills };
   const onHit: OnHitEffect[] = [];
 
+  // Innate skills of the jobs held (job signature mechanics).
+  for (const skill of content.skills) {
+    if (skill.innate && skill.job !== undefined && build.jobs.includes(skill.job)) {
+      skills[skill.id] = Math.max(skills[skill.id] ?? 0, 1);
+    }
+  }
+
   for (const instance of build.equipment) {
     const item = index.items.get(instance.item);
     if (!item) continue;
@@ -100,25 +106,5 @@ export function buildUnitSpec(content: Content, build: CharacterBuild): UnitSpec
     loadout: [...build.loadout],
     onHit,
     tags: [...build.jobs],
-  };
-}
-
-/** The fight-ready unit of a monster from the data. */
-export function monsterUnitSpec(content: Content, monsterId: string): UnitSpec {
-  const monster = indexContent(content).monsters.get(monsterId);
-  if (!monster) throw new Error(`unknown monster "${monsterId}"`);
-  return {
-    name: monster.name,
-    kind: "monster",
-    sourceId: monster.id,
-    level: monster.level,
-    stats: { ...monster.stats },
-    armor: monster.armor ?? 0,
-    attack: { ...monster.attack },
-    skills: Object.fromEntries(monster.skills.map((id) => [id, 1])),
-    loadout: [...monster.skills],
-    onHit: [],
-    ai: monster.ai,
-    tags: [...monster.tags],
   };
 }

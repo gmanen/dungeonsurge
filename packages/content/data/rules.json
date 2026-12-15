@@ -13,5 +13,11 @@
     "crit": { "base": 0.05, "perDex": 0.01, "multiplier": 1.5 },
     "unarmed": { "range": 1, "damage": 2, "stat": "str" }
   },
-  "elite": { "winsToElite": 1, "winsForExtraSkill": 3, "winsToBoss": 5 }
+  "elite": {
+    "winsToElite": 1,
+    "winsForExtraSkill": 3,
+    "winsToBoss": 5,
+    "statBonus": 2,
+    "levelBonus": 2
+  }
 }

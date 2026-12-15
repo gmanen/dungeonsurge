@@ -27,8 +27,18 @@ export const EncounterSchema = z.strictObject({
   blocked: z.array(HexSchema),
   /** Start hexes for the party, in party order. */
   playerStarts: z.array(HexSchema).min(1),
-  monsters: z.array(z.strictObject({ monster: Id, position: HexSchema })).min(1),
+  monsters: z
+    .array(
+      z.strictObject({
+        monster: Id,
+        position: HexSchema,
+        /** Makes this monster an elite (D14): its own name, extra skills and the bonuses in `rules.elite`. */
+        elite: z.strictObject({ name: z.string().min(1), extraSkills: z.array(Id) }).optional(),
+      }),
+    )
+    .min(1),
 });
 
 export type Monster = z.infer<typeof MonsterSchema>;
 export type Encounter = z.infer<typeof EncounterSchema>;
+export type EliteSpec = NonNullable<Encounter["monsters"][number]["elite"]>;
