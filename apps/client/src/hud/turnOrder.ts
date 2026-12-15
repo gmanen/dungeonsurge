@@ -1,4 +1,5 @@
 /** The strip that shows who acts when in the current round. */
+import { hasStatusFlag, isHidden } from "@dungeonsurge/core";
 import type { Fight } from "../fight/controller.ts";
 import { inspectedUnit, type FightSnapshot } from "../fight/state.ts";
 import { h, keyed, replace } from "../dom.ts";
@@ -25,6 +26,8 @@ export function createTurnOrder(fight: Fight): {
           kind: unit?.kind ?? "monster",
           elite: unit?.tags.includes("elite") ?? false,
           downed: unit?.downed ?? true,
+          hidden: unit ? !unit.downed && isHidden(unit) : false,
+          stunned: unit ? !unit.downed && hasStatusFlag(unit, "stun") : false,
           current: view.turn?.unit === id,
           done: i < view.turnIndex,
           inspected: inspected === id,
@@ -45,13 +48,19 @@ export function createTurnOrder(fight: Fight): {
                   `kind-${chip.kind}`,
                   chip.elite && "is-elite",
                   chip.downed && "is-downed",
+                  chip.hidden && "is-hidden",
+                  chip.stunned && "is-stunned",
                   chip.current && "is-current",
                   chip.done && "is-done",
                   chip.inspected && "is-inspected",
                 ]
                   .filter(Boolean)
                   .join(" "),
-                title: chip.label?.name,
+                title: [
+                  chip.label?.name ?? chip.id,
+                  ...(chip.hidden ? ["hidden"] : []),
+                  ...(chip.stunned ? ["stunned: loses its turn"] : []),
+                ].join(" · "),
                 attrs: { type: "button", "data-unit": chip.id },
                 on: {
                   mouseenter: () => fight.hoverUnit(chip.id),

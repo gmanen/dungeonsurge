@@ -6,14 +6,16 @@ import type { Fight } from "../fight/controller.ts";
 import type { FightSnapshot } from "../fight/state.ts";
 import { count } from "../text.ts";
 
-const TIPS = "Click a blue hex to move · A attack · 1-5 skills · E end turn · Esc cancel";
+const TIPS =
+  "Click a blue hex to move · click an enemy in reach to attack · A attack · 1-5 skills · E end turn · Esc cancel";
 
 export function createActionBar(
   content: Content,
   fight: Fight,
 ): {
   element: HTMLElement;
-  update(snapshot: FightSnapshot, interactive: boolean): void;
+  /** Redraws the bar and returns what it shows. */
+  update(snapshot: FightSnapshot, interactive: boolean): ActionBar;
   /** Presses the button a key stands for. False when the key means nothing here. */
   pressKey(key: string): boolean;
 } {
@@ -45,8 +47,7 @@ export function createActionBar(
         h("b", null, shown.name),
         " ",
         shown.description,
-        shown.details.length > 0 &&
-          h("span", { class: "muted" }, ` · ${shown.details.join(" · ")}`),
+        shown.details.length > 0 && h("span", { class: "muted" }, ` ${shown.details.join(" ")}`),
         shown.blocker !== null && h("span", { class: "blocker" }, ` ${shown.blocker}`),
         shown.blocker === null &&
           shown.noTarget &&
@@ -75,7 +76,7 @@ export function createActionBar(
         ]
           .filter(Boolean)
           .join(" "),
-        title: button.blocker ?? undefined,
+        title: button.blocker ?? [button.description, ...button.details].join("\n"),
         attrs: {
           type: "button",
           "data-action": button.id,
@@ -116,6 +117,7 @@ export function createActionBar(
         if (!bar.buttons.some((b) => b.id === peeked)) peeked = null;
       });
       renderDetail();
+      return bar;
     },
     pressKey(key) {
       const button = buttonForKey(bar, key);

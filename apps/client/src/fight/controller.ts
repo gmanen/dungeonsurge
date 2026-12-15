@@ -27,11 +27,12 @@ import {
 } from "@dungeonsurge/core";
 import { skillName } from "../describe.ts";
 import type { UiMode } from "../highlights.ts";
+import { surpriseNotice } from "../hint.ts";
 import type { LogLine, Tone } from "../log.ts";
 import { attackBlocker, isPlayerControlled } from "../rules.ts";
 import type { FightChoice } from "../setup/model.ts";
 import { createStore, type Store } from "../store.ts";
-import { AI_DELAY_MS, clampSpeed } from "../timing.ts";
+import { AI_DELAY_MS, AUTO_ROUND_CAP, clampSpeed } from "../timing.ts";
 import { openingView } from "../view.ts";
 import { createEventPlayer } from "./player.ts";
 import type { Animator, FightSnapshot, LogEntry, Notice } from "./state.ts";
@@ -41,6 +42,10 @@ export interface FightDeps {
   animator?: Animator;
   /** Resolves after `ms` milliseconds. Tests pass one that resolves at once. */
   wait?: (ms: number) => Promise<void>;
+  /** Picks the command of an AI-controlled unit. Default: the AI of the rules core. */
+  choose?: (content: Content, state: CombatState) => Command;
+  /** The round after which Auto stops. Default `AUTO_ROUND_CAP`. */
+  autoRoundCap?: number;
 }
 
 export interface Fight {
@@ -67,7 +72,7 @@ export interface Fight {
   command(command: Command): CommandResult;
   /** Lets the AI pick and apply one command for the unit whose turn it is; null once the fight is over. */
   step(): Command | null;
-  /** Steps until the fight is over. */
+  /** Steps until the fight is over, or until the round cap of Auto: a fight never runs for ever. */
   runToEnd(maxCommands?: number): CombatState;
   /** Resolves when nothing is playing and the fight waits for the player (or is over). */
   whenIdle(): Promise<void>;
@@ -96,6 +101,8 @@ export function createFight(
   const { content } = deps;
   const wait = deps.wait ?? sleep;
   const animator: Animator = deps.animator ?? { animate() {}, reset() {} };
+  const choose = deps.choose ?? chooseCommand;
+  const roundCap = deps.autoRoundCap ?? AUTO_ROUND_CAP;
 
   const opening = createCombat(content, encounterSetup(content, options.choice));
   const history: CombatEvent[] = [...opening.events];
@@ -122,6 +129,8 @@ export function createFight(
   let aiTicket = 0;
   let aiPending = false;
   let aiStreak = { unit: "", round: 0, commands: 0 };
+  /** The AI could not even end a turn: it is left alone until a command goes through. */
+  let aiStuck = false;
   const idleWaiters: Array<() => void> = [];
 
   // --- log and notices ------------------------------------------------------
@@ -155,6 +164,7 @@ export function createFight(
 
     sent.push(command);
     history.push(...result.events);
+    aiStuck = false;
     cancelAi();
     store.set({ state: result.state, mode: MOVE, notice: null });
     player.play(result.events, result.state, { animate, done: settle });
@@ -170,15 +180,22 @@ export function createFight(
   }
 
   function submit(command: Command): void {
+    const mover = currentUnit(store.get().state);
     const result = run(command, true);
-    if (!result.ok) notify(result.error, "error");
+    if (!result.ok) {
+      notify(result.error, "error");
+      return;
+    }
+    // The log has the details; this says why the turn is suddenly somebody else's.
+    const surprise = mover ? surpriseNotice(command, mover, result.state) : null;
+    if (surprise !== null) notify(surprise, "info");
   }
 
   // --- AI -------------------------------------------------------------------
 
   function aiShouldAct(): boolean {
     const s = store.get();
-    if (s.state.winner !== null) return false;
+    if (s.state.winner !== null || aiStuck) return false;
     const unit = currentUnit(s.state);
     return unit !== null && (s.auto || !isPlayerControlled(unit));
   }
@@ -188,9 +205,20 @@ export function createFight(
     aiPending = false;
   }
 
+  /** Auto never plays past the round cap: two sides that cannot finish each other would go on for ever. */
+  function capAuto(): void {
+    const s = store.get();
+    if (!s.auto || s.state.winner !== null || s.state.round <= roundCap) return;
+    const text = `Auto stopped after ${roundCap} ${roundCap === 1 ? "round" : "rounds"} without a winner. Play on by hand, or restart.`;
+    store.set({ auto: false, mode: MOVE });
+    say(text);
+    notify(text, "info");
+  }
+
   /** Called whenever the fight comes to rest: either the AI acts next, or the player does. */
   function settle(): void {
     if (disposed || store.get().busy) return;
+    capAuto();
     if (!aiShouldAct()) {
       cancelAi();
       for (const resolve of idleWaiters.splice(0)) resolve();
@@ -220,7 +248,7 @@ export function createFight(
       return { type: "endTurn" };
     }
     try {
-      return chooseCommand(content, state);
+      return choose(content, state);
     } catch (error) {
       say(`The AI failed (${message(error)}); the turn was ended for it.`);
       return { type: "endTurn" };
@@ -238,7 +266,9 @@ export function createFight(
     }
     if (!result.ok) {
       // Nothing more to try: hand the fight back instead of spinning.
+      aiStuck = true;
       store.set({ auto: false });
+      say(`The AI could not end its turn (${result.error}). Restart the fight.`);
       notify(`The AI is stuck: ${result.error}`, "error");
       settle();
       return null;
@@ -280,8 +310,14 @@ export function createFight(
       }
       switch (s.mode.kind) {
         case "move":
-          if (unit) store.set({ selected: unit.id === s.selected ? null : unit.id });
-          else submit({ type: "move", to: hex });
+          // An enemy the basic attack reaches is attacked; any other unit is pinned for inspection.
+          if (unit && attackTargets(s.state).includes(unit.id)) {
+            submit({ type: "attack", target: unit.id });
+          } else if (unit) {
+            store.set({ selected: unit.id === s.selected ? null : unit.id });
+          } else {
+            submit({ type: "move", to: hex });
+          }
           return;
         case "attack":
           if (unit) submit({ type: "attack", target: unit.id });
@@ -372,7 +408,9 @@ export function createFight(
     },
 
     runToEnd(maxCommands = 5_000) {
-      for (let i = 0; i < maxCommands && store.get().state.winner === null; i++) {
+      for (let i = 0; i < maxCommands; i++) {
+        const { state } = store.get();
+        if (state.winner !== null || state.round > roundCap) break;
         if (fight.step() === null) break;
       }
       return store.get().state;

@@ -3,6 +3,7 @@ import { indexContent, type Content } from "@dungeonsurge/content";
 import { currentUnit, hexEquals, hexKey, isBlocked, unitAt } from "@dungeonsurge/core";
 import { terrainName } from "../describe.ts";
 import { h, keyed, replace } from "../dom.ts";
+import { nothingLeftToDo } from "../actions.ts";
 import { computeHighlights, NO_HIGHLIGHTS } from "../highlights.ts";
 import { hintFor } from "../hint.ts";
 import { createActionBar } from "../hud/actionBar.ts";
@@ -164,15 +165,19 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
       speed: s.speed,
     });
     const hover = s.hoverHex;
-    const clickable =
+    const attacks =
       hover !== null &&
-      (unitAt(s.view, hover) !== undefined ||
-        (highlights.kind === "move" && highlights.reach.has(hexKey(hover))) ||
-        highlights.targets.some((t) => hexEquals(t, hover)));
-    renderer.setCursor(clickable ? "pointer" : "default");
+      (highlights.targets.some((t) => hexEquals(t, hover)) ||
+        highlights.attackable.some((t) => hexEquals(t, hover)));
+    const clickable =
+      attacks ||
+      (hover !== null &&
+        (unitAt(s.view, hover) !== undefined ||
+          (highlights.kind === "move" && highlights.reach.has(hexKey(hover)))));
+    renderer.setCursor(attacks ? "crosshair" : clickable ? "pointer" : "default");
 
     turnOrder.update(s, labels);
-    actionBar.update(s, interactive);
+    const bar = actionBar.update(s, interactive);
     logPanel.update(s.log);
     endScreen.update(s.view, choice.seed, labels, !s.busy);
 
@@ -183,7 +188,10 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
         acting,
         h("h3", null, active ? (isPlayerControlled(active) ? "Your turn" : "Enemy turn") : "Turn"),
         active
-          ? unitCard(content, active, labels.get(active.id) as UnitLabel, { turn: s.view.turn })
+          ? unitCard(content, active, labels.get(active.id) as UnitLabel, {
+              turn: s.view.turn,
+              name,
+            })
           : h("p", { class: "muted" }, s.view.winner !== null ? "The fight is over." : "..."),
       );
     });
@@ -199,7 +207,7 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
         replace(
           inspect,
           h("h3", null, target && s.selected === target.id ? "Inspect (pinned)" : "Inspect"),
-          target && unitCard(content, target, labels.get(target.id) as UnitLabel),
+          target && unitCard(content, target, labels.get(target.id) as UnitLabel, { name }),
           ground &&
             h(
               "div",
@@ -208,6 +216,9 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
               h("b", null, terrainName(content, ground.terrain)),
               h("span", { class: "muted" }, ` ${count(ground.turnsLeft, "round")} left. `),
               terrain?.description ?? "",
+              ground.moveCost !== undefined &&
+                ground.moveCost !== 1 &&
+                h("span", { class: "muted" }, ` Costs ${ground.moveCost} movement to enter.`),
             ),
           wall &&
             h(
@@ -238,7 +249,12 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
       s.notice && shownNotice?.id === s.notice.id && Date.now() < shownNotice.until
         ? s.notice
         : null;
-    const prompt = hintFor(content, { ...s, name });
+    const prompt = hintFor(content, {
+      ...s,
+      name,
+      highlights,
+      nothingLeft: interactive && nothingLeftToDo(bar),
+    });
     hintChanged(JSON.stringify([notice, prompt]), () => {
       hint.className = `hint${notice ? ` is-${notice.kind}` : ""}`;
       hint.textContent = notice ? notice.text : prompt;

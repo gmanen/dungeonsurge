@@ -1,23 +1,23 @@
 /** The panel that describes one unit. Everything on it is read from the unit and the data. */
 import { indexContent, type Content } from "@dungeonsurge/content";
-import type { TurnState, Unit } from "@dungeonsurge/core";
 import {
-  describeAttack,
-  describeAttributes,
-  describeCost,
-  describeOnHit,
-  describeTargeting,
-  jobName,
-  resourceName,
-  skillName,
-} from "../describe.ts";
+  effectiveMovement,
+  unitResources,
+  type StatusInstance,
+  type TurnState,
+  type Unit,
+} from "@dungeonsurge/core";
+import { describeAttack, describeOnHit, jobName, resourceInfo, skillName } from "../describe.ts";
 import { h, type Child } from "../dom.ts";
 import type { UnitLabel } from "../labels.ts";
+import { describeStatusRules, skillTooltip } from "../skillText.ts";
 import { count, formatNumber, percent, titleCase } from "../text.ts";
 
 export interface UnitCardOptions {
   /** The turn in progress, when this is the acting unit: shows movement and actions left. */
   turn?: TurnState | null;
+  /** Display name of a unit id: says who provoked a taunted unit. */
+  name?(id: string): string;
 }
 
 export function unitCard(
@@ -31,6 +31,13 @@ export function unitCard(
   const tags = unit.tags.map((tag) =>
     index.jobs.has(tag) ? jobName(content, tag) : titleCase(tag),
   );
+  // Slowed, rooted or stunned: how far the unit can really walk right now.
+  const reach = unit.downed ? unit.movement : effectiveMovement(content, unit);
+  const known = Object.keys(unit.skills).filter((id) => (unit.skills[id] ?? 0) > 0);
+  const ofKind = (kind: string): string[] =>
+    known.filter((id) => index.skills.get(id)?.kind === kind && !unit.loadout.includes(id));
+  const pools = unitResources(content, unit);
+  const pooled = new Set(pools.map((pool) => pool.resource));
 
   return h(
     "div",
@@ -76,7 +83,13 @@ export function unitCard(
       "div",
       { class: "facts" },
       fact("Armor", formatNumber(unit.armor)),
-      fact("Move", formatNumber(unit.movement)),
+      fact(
+        "Move",
+        reach === unit.movement
+          ? formatNumber(unit.movement)
+          : `${formatNumber(reach)} (of ${formatNumber(unit.movement)})`,
+        "Hexes per turn, with what its statuses change.",
+      ),
       fact(
         "Attack",
         `${unit.attack.damage} (${unit.attack.stat.toUpperCase()}), range ${unit.attack.range}`,
@@ -85,31 +98,17 @@ export function unitCard(
     ),
     section(
       "Statuses",
-      unit.statuses.map((s) => {
-        const status = index.statuses.get(s.status);
-        return h(
-          "span",
-          {
-            class: `pill polarity-${status?.polarity ?? "unknown"}`,
-            title: `${status?.description ?? ""} Potency ${formatNumber(s.potency)}.`.trim(),
-          },
-          h("i", { class: "dot", style: { background: status?.color ?? "#cccccc" } }),
-          `${status?.name ?? titleCase(s.status)} `,
-          h("span", { class: "muted" }, count(s.turnsLeft, "turn")),
-        );
-      }),
+      unit.statuses.map((s) => statusPill(content, s, options)),
     ),
-    section(
-      "Resources",
-      Object.entries(unit.resources).map(([id, value]) =>
-        h(
-          "span",
-          { class: "pill resource" },
-          `${resourceName(id)} `,
-          h("b", null, formatNumber(value)),
-        ),
+    section("Resources", [
+      ...pools.map((pool) =>
+        resourcePill(content, pool.resource, pool.value, pool.max, pool.skill),
       ),
-    ),
+      // A resource no passive of the unit explains: still shown.
+      ...Object.entries(unit.resources)
+        .filter(([id]) => !pooled.has(id))
+        .map(([id, value]) => resourcePill(content, id, value, null, null)),
+    ]),
     section(
       "On hit",
       unit.onHit.map((effect) =>
@@ -122,14 +121,87 @@ export function unitCard(
     ),
     section(
       "Skills",
-      unit.loadout.map((id) => skillPill(content, unit, id, true)),
+      unit.loadout.map((id) => skillPill(content, unit, id)),
+    ),
+    // Always on, the innate ones of its jobs included.
+    section(
+      "Passives",
+      ofKind("passive").map((id) => skillPill(content, unit, id)),
     ),
     section(
-      "Also knows",
-      Object.keys(unit.skills)
-        .filter((id) => (unit.skills[id] ?? 0) > 0 && !unit.loadout.includes(id))
-        .map((id) => skillPill(content, unit, id, false)),
+      "Reactions",
+      ofKind("reaction").map((id) => skillPill(content, unit, id)),
     ),
+    section(
+      "Not equipped",
+      ofKind("active").map((id) => skillPill(content, unit, id)),
+    ),
+  );
+}
+
+function statusPill(content: Content, s: StatusInstance, options: UnitCardOptions): HTMLElement {
+  const status = indexContent(content).statuses.get(s.status);
+  const rules = describeStatusRules(content, s.status, s.potency);
+  const by =
+    s.flags?.includes("taunt") && s.source !== undefined
+      ? ` by ${options.name?.(s.source) ?? s.source}`
+      : "";
+  const facts = [
+    count(s.turnsLeft, "turn"),
+    ...(s.charges !== undefined ? [count(s.charges, "charge")] : []),
+  ];
+  return h(
+    "span",
+    {
+      class: `pill polarity-${status?.polarity ?? "unknown"}`,
+      title: [
+        status?.description ?? "",
+        ...rules.map((rule) => `${titleCase(rule)}.`),
+        // The engine's count: a status gained on the unit's own turn shows one more until that turn ends.
+        "Turns count down at the end of each of this unit's turns.",
+      ]
+        .filter((line) => line !== "")
+        .join("\n"),
+    },
+    h("i", { class: "dot", style: { background: status?.color ?? "#cccccc" } }),
+    `${status?.name ?? titleCase(s.status)}${by} `,
+    h("span", { class: "muted" }, facts.join(" · ")),
+  );
+}
+
+/** A job resource: its name and colour from the data, and how full its pool is. */
+function resourcePill(
+  content: Content,
+  id: string,
+  value: number,
+  max: number | null,
+  skillId: string | null,
+): HTMLElement {
+  const info = resourceInfo(content, id);
+  const skill = skillId === null ? undefined : indexContent(content).skills.get(skillId);
+  const color = info.color ?? "";
+  const dots = max !== null && max > 0 && max <= 12 ? Math.round(max) : 0;
+  return h(
+    "span",
+    {
+      class: "pill resource",
+      title: info.description || skill?.description,
+      style: color ? { "border-color": color } : {},
+    },
+    `${info.name} `,
+    dots > 0 &&
+      h(
+        "span",
+        { class: "pips" },
+        Array.from({ length: dots }, (_, i) =>
+          h("i", {
+            class: i < value ? "pip on" : "pip",
+            style: color && i < value ? { background: color, "border-color": color } : {},
+          }),
+        ),
+      ),
+    h("b", null, ` ${formatNumber(value)}`),
+    max !== null && h("span", { class: "muted" }, ` / ${formatNumber(max)}`),
   );
 }
 
@@ -188,26 +260,27 @@ function section(title: string, items: Child[]): HTMLElement | null {
   );
 }
 
-function skillPill(content: Content, unit: Unit, id: string, active: boolean): HTMLElement {
+/** A skill the unit knows. Its tooltip has the numbers the rules core works out for this unit. */
+function skillPill(content: Content, unit: Unit, id: string): HTMLElement {
   const skill = indexContent(content).skills.get(id);
   const cooldown = unit.cooldowns[id] ?? 0;
-  const lines = skill
-    ? [
-        skill.description,
-        ...(skill.targeting ? [describeTargeting(skill.targeting)] : []),
-        ...describeCost(skill),
-        describeAttributes(content, skill, unit.skills),
-      ].filter((line) => line !== "")
-    : [];
+  const innate = skill?.innate === true && skill.job !== undefined && unit.tags.includes(skill.job);
   return h(
     "span",
     {
-      class: `pill skill${cooldown > 0 ? " on-cooldown" : ""}${active ? "" : ` kind-${skill?.kind ?? "unknown"}`}`,
-      title: lines.join("\n"),
+      class: `pill skill kind-${skill?.kind ?? "unknown"}${cooldown > 0 ? " on-cooldown" : ""}`,
+      title: skillTooltip(content, unit, id).join("\n"),
     },
     skillName(content, id),
-    h("span", { class: "muted" }, ` ${unit.skills[id] ?? 0}`),
-    !active && skill && skill.kind !== "active" && h("span", { class: "muted" }, ` ${skill.kind}`),
-    cooldown > 0 && h("span", { class: "cooldown" }, ` · ready in ${cooldown}`),
+    innate
+      ? h("span", { class: "muted" }, " innate")
+      : h("span", { class: "muted" }, ` ${unit.skills[id] ?? 0}`),
+    skill?.kind === "reaction" && cooldown <= 0 && h("span", { class: "ready" }, " · ready"),
+    cooldown > 0 &&
+      h(
+        "span",
+        { class: "cooldown" },
+        skill?.kind === "reaction" ? " · used" : ` · ready in ${cooldown}`,
+      ),
   );
 }

@@ -7,28 +7,43 @@ import {
   skillBlocker,
   skillTargets,
   type CombatState,
+  type Command,
   type Hex,
 } from "@dungeonsurge/core";
-import { actionBar, buttonForKey } from "../src/actions.ts";
-import { createFight, type Fight } from "../src/fight/controller.ts";
+import { actionBar, buttonForKey, nothingLeftToDo } from "../src/actions.ts";
+import { createFight, type Fight, type FightDeps } from "../src/fight/controller.ts";
 import { inspectedUnit, type Animator } from "../src/fight/state.ts";
 import { computeHighlights, NO_HIGHLIGHTS } from "../src/highlights.ts";
 import { hintFor } from "../src/hint.ts";
 import { attackBlocker, isPlayerControlled, pathTo } from "../src/rules.ts";
 import { createStore } from "../src/store.ts";
+import { AUTO_ROUND_CAP } from "../src/timing.ts";
 import { content, firstChoice } from "./helpers.ts";
 
 /** A fight whose pauses take no time, so a test can wait for it to come to rest. */
-function fightFor(options: { seed?: number; auto?: boolean; animator?: Animator } = {}): Fight {
+function fightFor(
+  options: {
+    seed?: number;
+    auto?: boolean;
+    animator?: Animator;
+    choose?: FightDeps["choose"];
+    autoRoundCap?: number;
+  } = {},
+): Fight {
   return createFight(
     {
       content,
       wait: () => Promise.resolve(),
       ...(options.animator ? { animator: options.animator } : {}),
+      ...(options.choose ? { choose: options.choose } : {}),
+      ...(options.autoRoundCap !== undefined ? { autoRoundCap: options.autoRoundCap } : {}),
     },
     { choice: firstChoice(options.seed ?? 7), auto: options.auto ?? false },
   );
 }
+
+/** An AI that never does anything: with it on both sides a fight has no end. */
+const idle = (): Command => ({ type: "endTurn" });
 
 /** Starts a fight and lets the AI play until a character of the party is up. */
 async function atPlayerTurn(seed = 7): Promise<Fight> {
@@ -101,6 +116,31 @@ describe("fight controller", () => {
     expect(after.state).toBe(before);
     expect(after.notice?.kind).toBe("error");
     expect(after.notice?.text).toMatch(/cannot reach/);
+  });
+
+  it("in the default mode, clicking an enemy the basic attack reaches attacks it", async () => {
+    // Play on until a character of the party has an enemy in reach at the start of its turn.
+    const fight = await atPlayerTurn();
+    let target: string | undefined;
+    for (let i = 0; i < 400 && target === undefined; i++) {
+      const state = fight.store.get().state;
+      if (state.winner !== null) break;
+      target = isPlayerControlled(acting(state)) ? attackTargets(state)[0] : undefined;
+      if (target === undefined) fight.step();
+    }
+    if (target === undefined) throw new Error("no enemy ever came in reach");
+    await fight.whenIdle();
+    const before = fight.store.get();
+    expect(before.mode).toEqual({ kind: "move" });
+    const victim = before.state.units[target];
+    if (!victim) throw new Error("the target is gone");
+
+    fight.click(victim.position);
+    await fight.whenIdle();
+
+    expect(fight.commands().at(-1)).toEqual({ type: "attack", target });
+    expect(fight.store.get().selected).toBeNull();
+    expect(fight.events().some((e) => e.type === "attacked" && e.target === target)).toBe(true);
   });
 
   it("clicking a unit pins it for inspection instead of moving", async () => {
@@ -185,6 +225,81 @@ describe("fight controller", () => {
     expect(s.busy).toBe(false);
     expect(fight.events().at(-1)).toEqual({ type: "combatEnded", winner: s.state.winner });
     expect(s.log.at(-1)?.tone).toBe("system");
+  });
+
+  it("Auto stops at the round cap, so a fight nobody can win never runs for ever", async () => {
+    const fight = fightFor({ auto: true, choose: idle, autoRoundCap: 2 });
+    fight.start();
+    await fight.whenIdle();
+
+    const s = fight.store.get();
+    expect(s.state.winner).toBeNull();
+    expect(s.state.round).toBe(3);
+    expect(s.auto).toBe(false);
+    expect(s.busy).toBe(false);
+    const stopped = "Auto stopped after 2 rounds without a winner. Play on by hand, or restart.";
+    expect(s.notice).toMatchObject({ kind: "info", text: stopped });
+    expect(s.log.filter((line) => line.text === stopped)).toHaveLength(1);
+
+    // The fight is the player's again: it waits on a character of the party, and takes orders.
+    expect(isPlayerControlled(acting(s.state))).toBe(true);
+    const sent = fight.commands().length;
+    fight.endTurn();
+    await fight.whenIdle();
+    expect(fight.commands().length).toBeGreaterThan(sent);
+    // Turning Auto back on past the cap does not start it again.
+    fight.setAuto(true);
+    await fight.whenIdle();
+    expect(fight.store.get().auto).toBe(false);
+  });
+
+  it("a scripted run to the end stops at the same cap", () => {
+    const fight = fightFor({ choose: idle });
+    const end = fight.runToEnd();
+    expect(end.winner).toBeNull();
+    expect(end.round).toBe(AUTO_ROUND_CAP + 1);
+    expect(fight.commands().every((command) => command.type === "endTurn")).toBe(true);
+  });
+
+  it("an AI command the engine refuses ends that unit's turn and writes a log line", async () => {
+    const nowhere: Command = { type: "move", to: { q: 99, r: 99 } };
+    const fight = fightFor({ auto: true, choose: () => nowhere, autoRoundCap: 1 });
+    fight.start();
+    await fight.whenIdle();
+
+    const s = fight.store.get();
+    expect(s.busy).toBe(false);
+    expect(s.state.round).toBe(2);
+    // Nothing illegal reached the fight: every unit's turn was ended instead.
+    expect(fight.commands().length).toBeGreaterThan(0);
+    expect(fight.commands().every((command) => command.type === "endTurn")).toBe(true);
+    const refused = s.log.filter((line) =>
+      /^The AI chose something illegal \(.+\); the turn was ended for it\.$/.test(line.text),
+    );
+    expect(refused).toHaveLength(fight.commands().length);
+  });
+
+  it("an AI that fails ends its turn the same way", () => {
+    const fight = fightFor({
+      choose: () => {
+        throw new Error("no plan");
+      },
+    });
+    expect(fight.step()).toEqual({ type: "endTurn" });
+    expect(fight.store.get().log.map((line) => line.text)).toContain(
+      "The AI failed (no plan); the turn was ended for it.",
+    );
+  });
+
+  it("an AI that will not stop acting has its turn ended for it", () => {
+    // Walking back and forth is legal every time: only the count per turn stops it.
+    const pacing = (_: unknown, state: CombatState): Command => {
+      const goal = reachableHexes(state)[0];
+      return goal ? { type: "move", to: goal.hex } : { type: "endTurn" };
+    };
+    const fight = fightFor({ choose: pacing, autoRoundCap: 1 });
+    fight.runToEnd();
+    expect(fight.store.get().state.round).toBe(2);
   });
 
   it("ignores the player's orders while Auto is on", async () => {
@@ -341,6 +456,25 @@ describe("action bar", () => {
     fight.runToEnd();
     const s = fight.store.get();
     expect(actionBar(content, { ...s, interactive: false }).buttons).toEqual([]);
+  });
+
+  it("suggests End turn only when the unit can neither move nor use anything", async () => {
+    const fight = await atPlayerTurn();
+    const s = fight.store.get();
+    const fresh = actionBar(content, { ...s, interactive: true });
+    expect(nothingLeftToDo(fresh)).toBe(false);
+
+    // The same unit with its movement and its action spent.
+    const turn = s.state.turn;
+    if (!turn) throw new Error("the fight is over");
+    const spent = { ...s.state, turn: { ...turn, movementLeft: 0, actionsLeft: 0 } };
+    const bar = actionBar(content, { ...s, state: spent, interactive: true });
+    expect(nothingLeftToDo(bar)).toBe(true);
+    expect(bar.buttons.find((b) => b.kind === "end")?.suggested).toBe(true);
+    // While the AI or an animation has the floor, nothing is suggested.
+    expect(nothingLeftToDo(actionBar(content, { ...s, state: spent, interactive: false }))).toBe(
+      false,
+    );
   });
 });
 

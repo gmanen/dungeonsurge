@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { CombatEvent } from "@dungeonsurge/core";
+import { applyCommand, hex, type CombatEvent, type CombatState } from "@dungeonsurge/core";
 import { describeEvent, isHex, type Names } from "../src/log.ts";
 import { createNames } from "../src/names.ts";
-import { content, firstFight, plainNames } from "./helpers.ts";
+import { applyEvent } from "../src/view.ts";
+import { content, firstFight, plainNames, skirmish, unitOn } from "./helpers.ts";
 
 const line = (event: CombatEvent, names: Names = plainNames): string =>
   describeEvent(event, names).text;
@@ -27,6 +28,7 @@ describe("combat log sentences", () => {
       { type: "healed", unit: "p1", amount: 4, hpAfter: 20, source: "p2" },
       { type: "manaChanged", unit: "p1", mana: 7 },
       { type: "statusApplied", unit: "m1", status: "bleed", turns: 2, potency: 2 },
+      { type: "statusChargeUsed", unit: "m1", status: "poisoned-blade", charges: 1 },
       { type: "statusExpired", unit: "m1", status: "bleed" },
       { type: "resourceChanged", unit: "p1", resource: "momentum", value: 3 },
       { type: "terrainChanged", hex: { q: 1, r: 0 }, terrain: "burning-ground" },
@@ -111,6 +113,39 @@ describe("combat log sentences", () => {
     );
   });
 
+  it("counts the charges of a status: when it is applied, as they go, and when none is left", () => {
+    const status = "poisoned-blade";
+    expect(
+      line({ type: "statusApplied", unit: "p4", status, turns: 3, potency: 2, charges: 3 }),
+    ).toBe("[p4] is <poisoned-blade> for 3 turns (3 charges).");
+    expect(line({ type: "statusApplied", unit: "p4", status, turns: 1, potency: 2 })).toBe(
+      "[p4] is <poisoned-blade> for 1 turn.",
+    );
+    expect(line({ type: "statusChargeUsed", unit: "p4", status, charges: 2 })).toBe(
+      "[p4]'s <poisoned-blade> has 2 charges left.",
+    );
+    expect(line({ type: "statusChargeUsed", unit: "p4", status, charges: 1 })).toBe(
+      "[p4]'s <poisoned-blade> has 1 charge left.",
+    );
+    expect(line({ type: "statusChargeUsed", unit: "p4", status, charges: 0 })).toBe(
+      "[p4]'s <poisoned-blade> is used up.",
+    );
+  });
+
+  it("says why a stunned unit's turn is over before it did anything", () => {
+    const stunned: Names = { ...plainNames, hasFlag: (id, flag) => id === "p1" && flag === "stun" };
+    expect(describeEvent({ type: "turnStarted", unit: "p1" }, stunned)).toEqual({
+      tone: "status",
+      text: "[p1] is stunned and loses the turn.",
+    });
+    // Stunned in the middle of its own turn: the turn ends by itself.
+    expect(line({ type: "turnEnded", unit: "p1" }, stunned)).toBe(
+      "[p1] is stunned: the turn ends.",
+    );
+    expect(line({ type: "turnStarted", unit: "p2" }, stunned)).toBe("[p2]'s turn.");
+    expect(line({ type: "turnEnded", unit: "p2" }, stunned)).toBe("[p2] ends the turn.");
+  });
+
   it("announces each way a fight can end", () => {
     expect(line({ type: "combatEnded", winner: "players" })).toBe("The party wins.");
     expect(line({ type: "combatEnded", winner: "monsters" })).toBe("The monsters win.");
@@ -153,5 +188,52 @@ describe("names from the data and the fight", () => {
     if (first) expect(names.unitAt(first.position)).toBe(names.unit(first.id));
     expect(names.isUnit("p1")).toBe(true);
     expect(names.isUnit("nobody")).toBe(false);
+  });
+
+  it("a stunned unit's turn is skipped by the engine, and the log says so", () => {
+    const open = skirmish([
+      { preset: "warrior-greatsword", team: "players", at: hex(0, 0) },
+      { preset: "mage-fire", team: "monsters", at: hex(3, 0) },
+    ]);
+    const foe = unitOn(open, hex(3, 0));
+    const stun = { status: "stunned", turnsLeft: 1, potency: 0, flags: ["stun" as const] };
+    const state: CombatState = {
+      ...open,
+      units: { ...open.units, [foe.id]: { ...foe, statuses: [stun] } },
+    };
+    const result = applyCommand(content, state, { type: "endTurn" });
+    if (!result.ok) throw new Error(result.error);
+    // One command: the turn passes to the stunned unit, which loses it at once.
+    expect(result.events.filter((e) => e.type === "turnEnded")).toHaveLength(2);
+
+    // Played back the way the screen does: each line is written from the fight as shown so far.
+    let view = state;
+    const lines = result.events.map((event) => {
+      const text = describeEvent(event, createNames(content, view)).text;
+      view = applyEvent(view, event, result.state, content);
+      return text;
+    });
+    expect(lines.slice(0, 2)).toEqual([
+      `${unitOn(open, hex(0, 0)).name} ends the turn.`,
+      `${foe.name} is stunned and loses the turn.`,
+    ]);
+    // The fight has moved on past the stunned unit by itself.
+    expect(result.state.turn).not.toBeNull();
+    expect(result.state.units[foe.id]?.statuses).toEqual([]);
+  });
+
+  it("knows who is stunned from the statuses the fight shows", () => {
+    const { state } = firstFight();
+    const [first, second] = Object.values(state.units);
+    if (!first || !second) throw new Error("the fight needs two units");
+    const stun = { status: "stunned", turnsLeft: 1, potency: 0, flags: ["stun" as const] };
+    const names = createNames(content, {
+      ...state,
+      units: { ...state.units, [first.id]: { ...first, statuses: [stun] } },
+    });
+    expect(names.hasFlag?.(first.id, "stun")).toBe(true);
+    expect(names.hasFlag?.(first.id, "hidden")).toBe(false);
+    expect(names.hasFlag?.(second.id, "stun")).toBe(false);
+    expect(names.hasFlag?.("nobody", "stun")).toBe(false);
   });
 });

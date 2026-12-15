@@ -9,6 +9,7 @@ import {
   type AffixEffect,
   type Attack,
   type Content,
+  type Item,
   type OnHitApply,
   type Skill,
   type Targeting,
@@ -32,8 +33,40 @@ export const skillName = (content: Content, id: string): string =>
 export const jobName = (content: Content, id: string): string =>
   indexContent(content).jobs.get(id)?.name ?? titleCase(id);
 
-/** Resources (momentum, devotion...) have no entry in the data yet: show the id. */
-export const resourceName = (id: string): string => titleCase(id);
+export interface ResourceInfo {
+  name: string;
+  /** "#rrggbb", or null when the data gives none. */
+  color: string | null;
+  description: string;
+}
+
+/**
+ * A job resource (momentum, devotion...) as shown to the player. The name and
+ * colour come from `content.resources` when the data has that list; it is read
+ * without assuming its shape, and the capitalised id is the fallback.
+ */
+export function resourceInfo(content: Content, id: string): ResourceInfo {
+  const list: unknown = (content as unknown as { resources?: unknown }).resources;
+  if (Array.isArray(list)) {
+    for (const entry of list as unknown[]) {
+      if (typeof entry !== "object" || entry === null) continue;
+      const found = entry as Loose;
+      if (found.id !== id) continue;
+      return {
+        name: typeof found.name === "string" && found.name !== "" ? found.name : titleCase(id),
+        color:
+          typeof found.color === "string" && /^#[0-9a-f]{6}$/i.test(found.color)
+            ? found.color
+            : null,
+        description: typeof found.description === "string" ? found.description : "",
+      };
+    }
+  }
+  return { name: titleCase(id), color: null, description: "" };
+}
+
+export const resourceName = (content: Content, id: string): string =>
+  resourceInfo(content, id).name;
 
 /** "key value, key value" for a shape this client does not know yet. */
 export function describeLoose(value: Loose, skip: readonly string[] = []): string {
@@ -77,6 +110,21 @@ export function describeAffixEffect(content: Content, effect: AffixEffect): stri
       return `${humanize(String(other.kind))} ${describeLoose(other, ["kind"])}`.trim();
     }
   }
+}
+
+export const slotName = (content: Content, id: string): string =>
+  indexContent(content).slots.get(id)?.name ?? titleCase(id);
+
+/** What an item base gives, one fact each: its attack, armor, stats and the skills it grants. */
+export function itemFacts(content: Content, item: Item): string[] {
+  return [
+    ...(item.attack ? [describeAttack(content, item.attack)] : []),
+    ...(item.armor ? [`${item.armor} armor`] : []),
+    ...Object.entries(item.stats ?? {}).map(
+      ([stat, value]) => `${signed(value)} ${statName(content, stat)}`,
+    ),
+    ...(item.grantsSkills ?? []).map((id) => `grants ${skillName(content, id)}`),
+  ];
 }
 
 /** Who a skill aims at and what it covers: "Enemy, range 4", "Self, radius 2". */

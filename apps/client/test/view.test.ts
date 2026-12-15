@@ -21,6 +21,7 @@ const KNOWN = new Set([
   "healed",
   "manaChanged",
   "statusApplied",
+  "statusChargeUsed",
   "statusExpired",
   "resourceChanged",
   "terrainChanged",
@@ -49,7 +50,7 @@ function visible(state: CombatState) {
               position: u.position,
               hp: u.hp,
               mana: u.mana,
-              statuses: u.statuses.map((s) => s.status).sort(),
+              statuses: u.statuses.map((s) => `${s.status}:${s.charges ?? "-"}`).sort(),
               resources: u.resources,
             },
       ]),
@@ -127,6 +128,50 @@ describe("the view that plays events back", () => {
     expect(view.units[unit]?.statuses).toEqual([{ status: "bleed", turnsLeft: 3, potency: 2 }]);
     view = applyEvent(view, { type: "statusExpired", unit, status: "bleed" }, state);
     expect(view.units[unit]?.statuses).toEqual([]);
+  });
+
+  it("a status with charges shows them, and counts down as they are used", () => {
+    const { state } = firstFight();
+    const unit = Object.keys(state.units)[0] as string;
+    const status = "poisoned-blade";
+    let view = applyEvent(
+      state,
+      { type: "statusApplied", unit, status, turns: 3, potency: 2, charges: 3 },
+      state,
+    );
+    expect(view.units[unit]?.statuses).toEqual([{ status, turnsLeft: 3, potency: 2, charges: 3 }]);
+    view = applyEvent(view, { type: "statusChargeUsed", unit, status, charges: 2 }, state);
+    expect(view.units[unit]?.statuses[0]?.charges).toBe(2);
+    // The charges of a status the unit does not bear change nothing.
+    const other = applyEvent(
+      view,
+      { type: "statusChargeUsed", unit, status: "x", charges: 0 },
+      state,
+    );
+    expect(other.units[unit]?.statuses).toEqual(view.units[unit]?.statuses);
+  });
+
+  it("a status that is over by the end of the command still shows what the data says it does", () => {
+    const { state } = firstFight();
+    const unit = Object.keys(state.units)[0] as string;
+    const stun = content.statuses.find((s) => s.flags?.includes("stun"));
+    if (!stun) throw new Error("the data has no status that stuns");
+    const applied = { type: "statusApplied", unit, status: stun.id, turns: 1, potency: 0 } as const;
+    // `state` is the fight after the command: the unit no longer bears the status there.
+    expect(applyEvent(state, applied, state, content).units[unit]?.statuses[0]?.flags).toEqual(
+      stun.flags,
+    );
+    expect(applyEvent(state, applied, state).units[unit]?.statuses[0]?.flags).toBeUndefined();
+  });
+
+  it("terrain that is slow to cross appears with its move cost", () => {
+    const { state } = firstFight();
+    const slow = content.terrains.find((t) => (t.moveCost ?? 1) > 1);
+    if (!slow) throw new Error("the data has no terrain with a move cost");
+    const event = { type: "terrainChanged", hex: { q: 0, r: 1 }, terrain: slow.id } as const;
+    expect(applyEvent(state, event, state, content).arena.terrain["0,1"]?.moveCost).toBe(
+      slow.moveCost,
+    );
   });
 
   it("ignores an event type it does not know, and events about units it has never seen", () => {

@@ -52,7 +52,7 @@ export function createEventPlayer(deps: EventPlayerDeps): EventPlayer {
     const event = playback.events[playback.next++] as AnyEvent;
     const s = store.get();
     const line = describeEvent(event, createNames(content, s.view));
-    const view = applyEvent(s.view, event, playback.final);
+    const view = applyEvent(s.view, event, playback.final, content);
     const timing = eventTiming(event);
     animator.animate(event, s.view, view, timing.anim / s.speed);
     store.set({ view, log: deps.appendLog(s.log, [line]) });
@@ -68,7 +68,7 @@ export function createEventPlayer(deps: EventPlayerDeps): EventPlayer {
     const lines: LogLine[] = [];
     for (const event of playback.events.slice(playback.next)) {
       lines.push(describeEvent(event, createNames(content, view)));
-      view = applyEvent(view, event, playback.final);
+      view = applyEvent(view, event, playback.final, content);
     }
     animator.reset();
     store.set({
