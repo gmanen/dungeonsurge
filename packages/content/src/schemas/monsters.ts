@@ -21,6 +21,8 @@ export const EncounterSchema = z.strictObject({
   id: Id,
   name: z.string().min(1),
   description: z.string().min(1),
+  /** Party level this fight is tuned for. Encounters with the same value form a difficulty tier. */
+  recommendedLevel: PositiveInt.optional(),
   /** The arena is a hexagon of this radius around (0, 0). */
   arenaRadius: PositiveInt,
   /** Impassable hexes (walls, pillars). They also block line of sight. */

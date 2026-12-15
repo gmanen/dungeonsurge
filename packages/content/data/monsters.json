@@ -2,9 +2,9 @@
   {
     "id": "giant-rat",
     "name": "Giant Rat",
-    "level": 1,
-    "stats": { "str": 2, "dex": 3, "agi": 5, "con": 2, "int": 0, "spi": 1 },
-    "attack": { "range": 1, "damage": 3, "stat": "dex" },
+    "level": 6,
+    "stats": { "str": 4, "dex": 8, "agi": 8, "con": 5, "int": 0, "spi": 1 },
+    "attack": { "range": 1, "damage": 4, "stat": "dex" },
     "skills": [],
     "ai": "rusher",
     "tags": ["beast"]
@@ -12,19 +12,32 @@
   {
     "id": "goblin-scout",
     "name": "Goblin Scout",
-    "level": 2,
-    "stats": { "str": 3, "dex": 5, "agi": 5, "con": 3, "int": 1, "spi": 1 },
-    "attack": { "range": 4, "damage": 4, "stat": "dex" },
+    "level": 8,
+    "stats": { "str": 4, "dex": 10, "agi": 8, "con": 5, "int": 1, "spi": 1 },
+    "armor": 1,
+    "attack": { "range": 4, "damage": 6, "stat": "dex" },
     "skills": [],
     "ai": "kiter",
     "tags": ["goblin"]
   },
   {
+    "id": "goblin-shieldbearer",
+    "name": "Goblin Shieldbearer",
+    "level": 10,
+    "stats": { "str": 8, "dex": 6, "agi": 4, "con": 11, "int": 1, "spi": 2 },
+    "armor": 6,
+    "attack": { "range": 1, "damage": 6, "stat": "str" },
+    "skills": ["shield-block"],
+    "ai": "rusher",
+    "tags": ["goblin"]
+  },
+  {
     "id": "goblin-chief",
     "name": "Goblin Chief",
-    "level": 4,
-    "stats": { "str": 6, "dex": 4, "agi": 3, "con": 6, "int": 2, "spi": 2 },
-    "attack": { "range": 1, "damage": 7, "stat": "str" },
+    "level": 11,
+    "stats": { "str": 12, "dex": 8, "agi": 5, "con": 12, "int": 2, "spi": 3 },
+    "armor": 3,
+    "attack": { "range": 1, "damage": 9, "stat": "str" },
     "skills": ["war-cry"],
     "ai": "rusher",
     "tags": ["goblin"]
@@ -32,9 +45,9 @@
   {
     "id": "cave-spider",
     "name": "Cave Spider",
-    "level": 2,
-    "stats": { "str": 3, "dex": 4, "agi": 6, "con": 3, "int": 0, "spi": 2 },
-    "attack": { "range": 1, "damage": 4, "stat": "dex" },
+    "level": 8,
+    "stats": { "str": 4, "dex": 10, "agi": 10, "con": 6, "int": 0, "spi": 2 },
+    "attack": { "range": 1, "damage": 5, "stat": "dex" },
     "skills": ["web-spit"],
     "ai": "ambusher",
     "tags": ["beast"]
@@ -42,19 +55,31 @@
   {
     "id": "skeleton-warrior",
     "name": "Skeleton Warrior",
-    "level": 3,
-    "stats": { "str": 5, "dex": 3, "agi": 2, "con": 5, "int": 0, "spi": 0 },
-    "attack": { "range": 1, "damage": 6, "stat": "str" },
+    "level": 9,
+    "stats": { "str": 10, "dex": 6, "agi": 4, "con": 9, "int": 0, "spi": 0 },
+    "armor": 4,
+    "attack": { "range": 1, "damage": 7, "stat": "str" },
     "skills": [],
     "ai": "rusher",
     "tags": ["undead"]
   },
   {
+    "id": "skeleton-archer",
+    "name": "Skeleton Archer",
+    "level": 9,
+    "stats": { "str": 4, "dex": 10, "agi": 5, "con": 6, "int": 0, "spi": 0 },
+    "armor": 1,
+    "attack": { "range": 5, "damage": 6, "stat": "dex" },
+    "skills": [],
+    "ai": "kiter",
+    "tags": ["undead"]
+  },
+  {
     "id": "bone-priest",
     "name": "Bone Priest",
-    "level": 3,
-    "stats": { "str": 2, "dex": 2, "agi": 3, "con": 3, "int": 4, "spi": 6 },
-    "attack": { "range": 3, "damage": 4, "stat": "int" },
+    "level": 9,
+    "stats": { "str": 2, "dex": 4, "agi": 5, "con": 6, "int": 10, "spi": 12 },
+    "attack": { "range": 3, "damage": 5, "stat": "int" },
     "skills": ["mend-bones"],
     "ai": "support",
     "tags": ["undead"]
