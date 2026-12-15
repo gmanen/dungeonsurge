@@ -1,48 +1,39 @@
 /** One party slot's build, in words: jobs, level, stats, loadout, gear with rarity colours and affixes. */
 import { indexContent, type CharacterBuild, type Content } from "@dungeonsurge/content";
-import { buildUnitSpec } from "@dungeonsurge/core";
 import {
   describeAffixEffect,
   describeAttack,
-  describeAttributes,
-  describeCost,
-  describeTargeting,
+  itemFacts,
   jobName,
   skillName,
-  statName,
+  slotName,
 } from "../describe.ts";
 import { h, type Child } from "../dom.ts";
-import { formatNumber, signed, titleCase } from "../text.ts";
+import { skillTooltip } from "../skillText.ts";
+import { formatNumber, titleCase } from "../text.ts";
+import { buildResult } from "./editor.ts";
 
 export function buildSummary(content: Content, build: CharacterBuild): HTMLElement {
   const index = indexContent(content);
 
-  // The fight-ready unit, for final stats. A broken build still shows the rest of the card.
-  let spec: ReturnType<typeof buildUnitSpec> | null = null;
-  try {
-    spec = buildUnitSpec(content, build);
-  } catch {
-    spec = null;
-  }
+  // The fight-ready unit, for final numbers. A broken build still shows the rest of the card.
+  const result = buildResult(content, build);
+  const spec = result.spec;
   const levels = spec?.skills ?? build.skills;
 
   const skillLine = (id: string, note?: string): HTMLElement => {
     const skill = index.skills.get(id);
-    const title = skill
-      ? [
-          skill.description,
-          ...(skill.targeting ? [describeTargeting(skill.targeting)] : []),
-          ...describeCost(skill),
-          describeAttributes(content, skill, levels),
-        ]
-          .filter((line) => line !== "")
-          .join("\n")
-      : "Not in the game data.";
+    const innate = skill?.innate === true && (build.skills[id] ?? 0) === 0;
     return h(
       "li",
-      { title },
+      // The numbers the rules core works out for this build (`skillSummary`).
+      { title: spec ? skillTooltip(content, spec, id).join("\n") : (skill?.description ?? "") },
       h("span", null, skillName(content, id)),
-      h("span", { class: "muted" }, ` ${levels[id] ?? 0}${note ? ` · ${note}` : ""}`),
+      h(
+        "span",
+        { class: "muted" },
+        ` ${innate ? "innate" : (levels[id] ?? 0)}${note ? ` · ${note}` : ""}`,
+      ),
     );
   };
 
@@ -63,6 +54,7 @@ export function buildSummary(content: Content, build: CharacterBuild): HTMLEleme
         h("span", { title: index.jobs.get(id)?.signature }, jobName(content, id)),
       ]),
     ),
+    build.description && h("p", { class: "build-pitch" }, build.description),
     spec &&
       h(
         "div",
@@ -80,6 +72,10 @@ export function buildSummary(content: Content, build: CharacterBuild): HTMLEleme
       h(
         "div",
         { class: "facts" },
+        h("span", { class: "fact" }, h("span", { class: "muted" }, "HP "), result.hp),
+        result.mana > 0 &&
+          h("span", { class: "fact" }, h("span", { class: "muted" }, "Mana "), result.mana),
+        h("span", { class: "fact" }, h("span", { class: "muted" }, "Move "), result.movement),
         h(
           "span",
           { class: "fact" },
@@ -126,17 +122,8 @@ export function buildSummary(content: Content, build: CharacterBuild): HTMLEleme
           build.equipment.map((instance) => {
             const item = index.items.get(instance.item);
             const rarity = index.rarities.get(instance.rarity);
-            const slots = (item?.occupies ?? []).map(
-              (id) => index.slots.get(id)?.name ?? titleCase(id),
-            );
-            const facts = [
-              ...(item?.attack ? [describeAttack(content, item.attack)] : []),
-              ...(item?.armor ? [`${item.armor} armor`] : []),
-              ...Object.entries(item?.stats ?? {}).map(
-                ([stat, value]) => `${signed(value)} ${statName(content, stat)}`,
-              ),
-              ...(item?.grantsSkills ?? []).map((id) => `grants ${skillName(content, id)}`),
-            ];
+            const slots = (item?.occupies ?? []).map((id) => slotName(content, id));
+            const facts = item ? itemFacts(content, item) : [];
             return h(
               "li",
               {

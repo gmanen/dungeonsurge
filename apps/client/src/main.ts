@@ -9,6 +9,7 @@ import { openFightScreen, type FightScreen } from "./fight/screen.ts";
 import type { TestHook } from "./hook.ts";
 import { h, replace } from "./dom.ts";
 import { formatParams, parseParams, type LinkParams } from "./params.ts";
+import { browserStorage, createLibrary } from "./setup/library.ts";
 import {
   fightChoice,
   modelFromParams,
@@ -38,13 +39,21 @@ async function boot(root: HTMLElement): Promise<void> {
   let fightScreen: FightScreen | null = null;
   let kind: TestHook["screen"] = "loading";
 
+  // Without a query string the page opens on the setup screen; a link with an
+  // encounter jumps straight into the fight.
   const link = modelFromParams(content, parseParams(window.location.search));
   let model: SetupModel = link.model;
+  /** The builds made in the editor. Falls back to memory where storage is not allowed. */
+  const library = createLibrary(browserStorage());
 
-  /** Keeps the address bar a link to what is on screen. */
+  /** Keeps the address bar a link to what is on screen, where the page is allowed to. */
   function setUrl(params: LinkParams | null): void {
     const query = params ? formatParams(params) : "";
-    window.history.replaceState(null, "", `${window.location.pathname}${query}`);
+    try {
+      window.history.replaceState(null, "", `${window.location.pathname}${query}`);
+    } catch {
+      // A sandboxed or embedded page may not rewrite its address: the game does not need it.
+    }
   }
 
   function showSetup(notes: string[] = []): void {
@@ -56,6 +65,7 @@ async function boot(root: HTMLElement): Promise<void> {
       content,
       root,
       model,
+      library,
       notes,
       onChange: (next) => {
         model = next;

@@ -11,9 +11,15 @@ function svg(tag: string, attrs: Record<string, string | number>): SVGElement {
   return el;
 }
 
-export function miniMap(encounter: Encounter, size = 6.5): SVGElement {
+/**
+ * `hexSize` is the size of a hex in pixels; with `maxWidth` the hexes shrink
+ * so that a large arena is no wider than that.
+ */
+export function miniMap(encounter: Encounter, hexSize = 6.5, maxWidth?: number): SVGElement {
   const radius = encounter.arenaRadius;
-  const width = Math.sqrt(3) * size * (2 * radius + 1) + 4;
+  const across = Math.sqrt(3) * (2 * radius + 1);
+  const size = maxWidth === undefined ? hexSize : Math.min(hexSize, (maxWidth - 4) / across);
+  const width = across * size + 4;
   const height = size * (3 * radius + 2) + 4;
   const root = svg("svg", {
     class: "mini-map",

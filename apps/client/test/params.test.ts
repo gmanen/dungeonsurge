@@ -4,9 +4,13 @@ import {
   defaultModel,
   EMPTY,
   fightChoice,
+  LEVEL_GAP_WARNING,
+  levelText,
+  levelWarning,
   matchingParty,
   modelFromParams,
   paramsFromModel,
+  partyLevel,
   partyOf,
   randomSeed,
   setupProblems,
@@ -143,6 +147,58 @@ describe("setup choices", () => {
     };
     expect(paramsFromModel(content, custom)).toBeNull();
     expect(matchingParty(content, custom)).toBeNull();
+  });
+
+  it("gives a party's level as one number, or as a range when its members differ", () => {
+    const preset = content.presets[0];
+    if (!preset) throw new Error("the data has no preset");
+    const at = (level: number) => ({ ...preset, level });
+    expect(partyLevel([])).toBeNull();
+    expect(partyLevel([at(12), at(12)])).toEqual({ min: 12, max: 12, average: 12 });
+    expect(partyLevel([at(10), at(20), at(12)])).toEqual({ min: 10, max: 20, average: 14 });
+    expect(levelText({ min: 12, max: 12 })).toBe("level 12");
+    expect(levelText({ min: 10, max: 20 })).toBe("levels 10 to 20");
+  });
+
+  it("warns when the party is far from the level the encounter is tuned for, without blocking", () => {
+    const tuned = content.encounters.find((e) => e.recommendedLevel !== undefined);
+    const preset = content.presets[0];
+    if (!tuned || tuned.recommendedLevel === undefined || !preset) {
+      throw new Error("the data has no encounter with a recommended level");
+    }
+    const level = tuned.recommendedLevel;
+    const partyAt = (partyLevel: number): SetupModel => ({
+      ...defaultModel(content),
+      encounter: tuned.id,
+      slots: [{ kind: "custom", build: { ...preset, level: partyLevel } }],
+    });
+
+    expect(levelWarning(content, partyAt(level))).toBeNull();
+    expect(levelWarning(content, partyAt(level + LEVEL_GAP_WARNING - 1))).toBeNull();
+    expect(levelWarning(content, partyAt(level + LEVEL_GAP_WARNING))).toBe(
+      `The party is level ${level + LEVEL_GAP_WARNING}; ${tuned.name} is tuned for level ${level}. Expect an easy fight.`,
+    );
+    const low = Math.max(1, level - LEVEL_GAP_WARNING);
+    expect(levelWarning(content, partyAt(low))).toBe(
+      `The party is level ${low}; ${tuned.name} is tuned for level ${level}. Expect a very hard fight.`,
+    );
+    // Nobody picked, or no such encounter: nothing to compare.
+    expect(levelWarning(content, { ...partyAt(low), slots: [EMPTY] })).toBeNull();
+    expect(levelWarning(content, { ...partyAt(low), encounter: "nowhere" })).toBeNull();
+  });
+
+  it("every party in the data is at its level, and warned about only where it is out of its depth", () => {
+    for (const party of content.parties) {
+      for (const encounter of content.encounters) {
+        const { model } = modelFromParams(content, { encounter: encounter.id, party: party.id });
+        const levels = partyLevel(partyOf(content, model));
+        if (!levels || encounter.recommendedLevel === undefined) continue;
+        const far = Math.abs(levels.average - encounter.recommendedLevel) >= LEVEL_GAP_WARNING;
+        expect(levelWarning(content, model) !== null, `${party.id} in ${encounter.id}`).toBe(far);
+        // A warning never stops the fight from starting.
+        expect(setupProblems(content, model)).toEqual([]);
+      }
+    }
   });
 
   it("draws seeds as positive whole numbers", () => {
