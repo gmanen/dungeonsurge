@@ -265,7 +265,8 @@ function flood(
   grid: ArenaGrid,
   starts: readonly number[],
   budget: number,
-  ignoreUnits: boolean,
+  /** Cells nobody can step onto, besides the walls: 1 = taken. Null = none. */
+  occupied: Uint8Array | null,
 ): Flood {
   const cost = new Int16Array(grid.size).fill(UNREACHABLE);
   const from = new Int32Array(grid.size).fill(-1);
@@ -279,14 +280,6 @@ function flood(
     const [q, r] = key.split(",").map(Number);
     const c = grid.cell(hex(q ?? 0, r ?? 0));
     if (c >= 0) (stepCosts ??= new Int16Array(grid.size))[c] = terrain.moveCost ?? 1;
-  }
-  let occupied: Uint8Array | null = null;
-  if (!ignoreUnits) {
-    occupied = new Uint8Array(grid.size);
-    for (const unit of Object.values(state.units)) {
-      const c = unit.downed ? -1 : grid.cell(unit.position);
-      if (c >= 0) occupied[c] = 1;
-    }
   }
 
   // Cheapest first, one bucket of cells per cost. On plain ground this is a breadth-first walk.
@@ -324,6 +317,16 @@ function flood(
   return { cost, from, found };
 }
 
+/** The cells standing units are on. */
+function unitCells(state: CombatState, grid: ArenaGrid): Uint8Array {
+  const occupied = new Uint8Array(grid.size);
+  for (const unit of Object.values(state.units)) {
+    const c = unit.downed ? -1 : grid.cell(unit.position);
+    if (c >= 0) occupied[c] = 1;
+  }
+  return occupied;
+}
+
 /**
  * Hexes a walker starting at `start` can reach with `budget` movement, by hex key.
  * Units cannot be walked through unless `ignoreUnits` is set (used for
@@ -341,7 +344,8 @@ export function walkDistances(
   const grid = arenaGrid(state.arena);
   const origin = grid.cell(start);
   if (origin < 0) return out;
-  const reached = flood(state, grid, [origin], budget, options.ignoreUnits === true);
+  const occupied = options.ignoreUnits === true ? null : unitCells(state, grid);
+  const reached = flood(state, grid, [origin], budget, occupied);
   for (const c of reached.found) {
     if (c === origin) continue;
     out.set(hexKey(grid.hexes[c] as Hex), {
@@ -358,15 +362,25 @@ export function walkDistances(
  * `starts`, whatever the distance: one number per cell of `arenaGrid`,
  * `UNREACHABLE` where no way leads. Same walking rule as `walkDistances`
  * (walls, difficult ground), but standing units are in nobody's way: this
- * answers "how far is it really", not "where can I go this turn".
+ * answers "how far is it really", not "where can I go this turn". The hexes
+ * in `around` cannot be stepped onto: whoever the caller counts as in the way.
  */
-export function walkField(state: CombatState, starts: readonly Hex[]): Int16Array {
+export function walkField(
+  state: CombatState,
+  starts: readonly Hex[],
+  around: readonly Hex[] = [],
+): Int16Array {
   const grid = arenaGrid(state.arena);
+  let occupied: Uint8Array | null = null;
+  for (const h of around) {
+    const c = grid.cell(h);
+    if (c >= 0) (occupied ??= new Uint8Array(grid.size))[c] = 1;
+  }
   return flood(
     state,
     grid,
     starts.map((h) => grid.cell(h)),
     Infinity,
-    true,
+    occupied,
   ).cost;
 }

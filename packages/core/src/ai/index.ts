@@ -13,7 +13,13 @@
  *   buffs first, fights when nobody needs anything.
  *
  * Characters have no profile; autoplay gives them one from their build
- * (fighter, skirmisher or healer, see `profiles.ts`).
+ * (fighter, skirmisher or healer, see `profiles.ts`). That is how the
+ * player's own character plays on autoplay (the leader, D21).
+ *
+ * Companions play by their rules (`companion.ts`, D23): the first skill of
+ * the loadout that can be applied this turn, else a basic attack on the enemy
+ * their leader attacked last, else a walk back to the leader, and never in
+ * its way. The profile of their build still says how careful they are.
  *
  * Every unit uses the skills in its loadout. The AI knows no skill, status or
  * terrain by name: it reads what the data says each one does (`skills.ts`)
@@ -26,17 +32,17 @@
  * cannot turn into an endless chase or into endless mending.
  *
  * Contract: `chooseCommand` is deterministic for a given state (it uses no
- * randomness at all), always returns a command `applyCommand` accepts, and
- * always ends its turn eventually: every command it returns spends movement,
- * spends the action or ends the turn, so a loop of chooseCommand +
- * applyCommand cannot hang.
+ * randomness at all), never changes the state, always returns a command
+ * `applyCommand` accepts, and always ends its turn eventually: every command
+ * it returns spends movement, spends the action or ends the turn, so a loop
+ * of chooseCommand + applyCommand cannot hang.
  */
 import type { Content } from "@dungeonsurge/content";
 import { applyCommand } from "../combat/engine.ts";
 import type { CombatState, Command } from "../combat/types.ts";
-import { rankCommands } from "./plan.ts";
+import { companionCommands } from "./companion.ts";
+import { planCommands } from "./plan.ts";
 
-export { rankCommands } from "./plan.ts";
 export { profileOf, MONSTER_PROFILES, AUTOPLAY_PROFILES, type Profile } from "./profiles.ts";
 export {
   readSkill,
@@ -46,6 +52,15 @@ export {
   type SkillShape,
   type SkillUse,
 } from "./skills.ts";
+
+/**
+ * The commands the AI would take for the unit whose turn it is, best first:
+ * at most `limit` of them, then `endTurn`. A companion with a standing leader
+ * plays by its rules; everybody else is played by the general planner.
+ */
+export function rankCommands(content: Content, state: CombatState, limit = 6): Command[] {
+  return companionCommands(content, state, limit) ?? planCommands(content, state, limit);
+}
 
 /**
  * The command the AI takes for the unit whose turn it is.
