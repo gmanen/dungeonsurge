@@ -1,0 +1,50 @@
+[
+  {
+    "id": "of-strength",
+    "name": "of Strength",
+    "slots": ["main-hand", "hands", "ring", "neck"],
+    "effects": [{ "kind": "stat", "stat": "str", "value": 2 }]
+  },
+  {
+    "id": "of-the-bear",
+    "name": "of the Bear",
+    "slots": ["body", "legs", "head", "neck"],
+    "effects": [{ "kind": "stat", "stat": "con", "value": 2 }]
+  },
+  {
+    "id": "of-swiftness",
+    "name": "of Swiftness",
+    "slots": ["feet", "legs", "ring"],
+    "effects": [{ "kind": "stat", "stat": "agi", "value": 2 }]
+  },
+  {
+    "id": "of-insight",
+    "name": "of Insight",
+    "slots": ["head", "neck", "ring", "off-hand"],
+    "effects": [{ "kind": "stat", "stat": "int", "value": 2 }]
+  },
+  {
+    "id": "barbed",
+    "name": "Barbed",
+    "slots": ["main-hand"],
+    "effects": [{ "kind": "on-hit", "status": "bleed", "chance": 0.3, "potency": 2 }]
+  },
+  {
+    "id": "heavy",
+    "name": "Heavy",
+    "slots": ["main-hand"],
+    "effects": [{ "kind": "on-hit", "status": "push", "chance": 0.25, "potency": 1 }]
+  },
+  {
+    "id": "smouldering",
+    "name": "Smouldering",
+    "slots": ["main-hand", "off-hand"],
+    "effects": [{ "kind": "on-hit", "status": "burning-ground", "chance": 0.2, "potency": 2 }]
+  },
+  {
+    "id": "long",
+    "name": "Long",
+    "slots": ["main-hand"],
+    "effects": [{ "kind": "reach", "value": 1 }]
+  }
+]

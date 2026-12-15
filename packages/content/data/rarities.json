@@ -1,0 +1,7 @@
+[
+  { "id": "common", "name": "Common", "color": "#ffffff", "affixCount": 0 },
+  { "id": "uncommon", "name": "Uncommon", "color": "#3fbf3f", "affixCount": 1 },
+  { "id": "rare", "name": "Rare", "color": "#3f7fff", "affixCount": 2 },
+  { "id": "epic", "name": "Epic", "color": "#a040e0", "affixCount": 3 },
+  { "id": "legendary", "name": "Legendary", "color": "#ff9020", "affixCount": 4 }
+]

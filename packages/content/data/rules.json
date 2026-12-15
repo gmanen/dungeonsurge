@@ -1,0 +1,5 @@
+{
+  "loadoutLimit": 5,
+  "party": { "size": 4 },
+  "elite": { "winsToElite": 1, "winsForExtraSkill": 3, "winsToBoss": 5 }
+}
