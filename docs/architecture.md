@@ -237,15 +237,68 @@ effect needs a case in `skills.ts` (who it is for) and `value.ts` (its worth).
 
 ## Simulation (`packages/core/src/sim`, `packages/sim`)
 
-`simulateFight` plays a whole fight with the AI on both sides and reports what
-every unit did (`fightReport` gives the same numbers for any list of events).
-`simulateMatchup` and `simulateBatch` play encounters x parties x seeds and
-summarise each pairing: wins, length, survivors.
+`simulateFight` plays a whole fight with the AI on both sides, the leader
+included, and reports it as plain data:
 
-`packages/sim` is the command line around it: `pnpm sim` prints the table,
-`pnpm sim --help` lists the options (`--seeds`, `--encounter`, `--party`,
-`--level`, `--units`). `report.ts` chooses the pairings and formats the
-tables without I/O, so it is tested; `cli.ts` only reads and prints.
+- **`units`**: what every unit did (`UnitReport`): its `role`, damage dealt
+  and taken, healing, kills, how often it used each skill of its `loadout`
+  (a companion's rules, in their order, the unused ones with 0) and how often
+  each of its `reactions` fired (`protections` counts those that were for
+  someone else, the `reacted` events with `protects`).
+- **`party`**: the players' side (`PartyReport`): who still stands, whether
+  the `leader` went down and in which round (D25), and the leader's and the
+  `companions`' parts of the party's work as a `WorkShare`: damage to the
+  other side, kills, and damage taken (who is soaking).
+
+"Work" is what a unit does to the other side: burning an ally counts as
+`damageDealt`, not as `damageToEnemies` or as a kill. A share is null, not 0,
+when there is nothing to have a share of.
+
+`fightReport(state, events)` gives the same unit reports for any list of
+events, a fight a person played included, and `partyReport(units)` the party's
+numbers. Given the game data as a third argument, `fightReport` also lists the
+reactions a unit has that never fired, with 0; `simulateFight` does.
+
+`simulateMatchup` and `simulateBatch` play encounters x parties x seeds and
+summarise each pairing (`MatchupSummary`): wins, losses, draws and timeouts,
+length, survivors, then:
+
+- `leader` (`LeaderSummary`): how often it went down (`downs`, `downRate`:
+  how a party loses), in which round on average, its HP left in the fights
+  won, and its `damageShare`, `killShare` and `damageTakenShare`. The design
+  aims at a leader doing about half of the party's work (GDD 6.2), so
+  `damageShare` is the number to read against that target.
+- `companions` (`CompanionsSummary`): how many still stand at the end on
+  average, their shares together, and how often they stepped in for an ally.
+- `units` (`UnitSummary`): per unit, averages per fight, its share of its
+  side's work, and its rules and reactions per fight.
+
+Shares in a summary are parts of everything done over all the fights of the
+pairing, not averages of each fight's share. A party is one from the data, by
+id, or a `PartyChoice` of builds put together for the occasion.
+
+`packages/sim` is the command line around it. `pnpm sim --help` lists the
+options:
+
+| Option                              | What                                                                                               |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `--seeds`, `--max-rounds`           | How many fights per pairing, and when to stop one.                                                 |
+| `--encounter`, `--level`, `--party` | Which encounters and which parties from the data.                                                  |
+| `--leader`, `--companions`          | A party that is not in the data, called `custom`: played alone, or after the `--party` ones.       |
+| `--units`                           | Per pairing: how the fights ended, who did the work, and a line per unit.                          |
+| `--balance`, `--target <min>-<max>` | One line per encounter: the range of win rates across the parties against a target (55-85).        |
+| `--json`                            | Everything as JSON (`JsonReport`: parties, balance lines, matchup summaries), to compare two runs. |
+
+| File         | What                                                                                               |
+| ------------ | -------------------------------------------------------------------------------------------------- |
+| `options.ts` | The command line read and checked: `parseOptions`, `selectPairings`, `customParty`.                |
+| `report.ts`  | The main table, the notes and table per pairing, the JSON.                                         |
+| `balance.ts` | The balance view: `balanceLine` and its verdict (ok, too hard, too easy, for all or some parties). |
+| `table.ts`   | Plain-text tables. A column carries its own `help`, and the legend is printed from the columns.    |
+| `cli.ts`     | Reads, plays and prints. The only file with I/O; the others are tested.                            |
+
+The simulator only measures. Retuning is a change of data in
+`packages/content/data`, checked by running it again.
 
 ## Tests
 
