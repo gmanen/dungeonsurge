@@ -3,18 +3,24 @@
     "id": "burning-ground",
     "name": "Burning ground",
     "color": "#e67e22",
-    "description": "Burns units that start their turn on it or walk through it."
+    "description": "Burns units that start their turn on it or walk through it. Melts frozen ground.",
+    "rules": [{ "type": "damage", "on": ["enter", "turnStart"], "kind": "magic" }],
+    "reactions": [{ "with": "frozen-ground", "becomes": null }]
   },
   {
     "id": "frozen-ground",
     "name": "Frozen ground",
     "color": "#aed6f1",
-    "description": "Slows units that stand on it."
+    "description": "Slows units that walk on it: stepping onto it costs 2 movement. Puts out burning ground.",
+    "moveCost": 2,
+    "reactions": [{ "with": "burning-ground", "becomes": null }]
   },
   {
     "id": "charged-ground",
     "name": "Charged ground",
     "color": "#bb8fce",
-    "description": "Shocks the next unit to step on it."
+    "description": "Shocks the next unit to step on it: it stops and loses its next turn.",
+    "consumed": true,
+    "rules": [{ "type": "status", "on": ["enter"], "status": "stunned", "turns": 1 }]
   }
 ]

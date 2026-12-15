@@ -1,16 +1,33 @@
-import { hexDirection } from "../hex.ts";
+import type { Content } from "@dungeonsurge/content";
+import { hexDirection, hexDistance } from "../hex.ts";
 import type { Ctx } from "./context.ts";
-import { applyOnHit, dealDamage } from "./effects.ts";
-import { attackDamage, critChance, hitChance } from "./formulas.ts";
-import type { Unit } from "./types.ts";
+import {
+  applyOnHit,
+  applyStatus,
+  dealDamage,
+  removeFlagged,
+  setResource,
+  useStatusCharge,
+} from "./effects.ts";
+import { attackArc, attackDamage, critChance, damageAfterArmor, hitChance } from "./formulas.ts";
+import { attribute, guardZoneMultiplier, passiveRules, readyReaction } from "./passives.ts";
+import { alliesOf, hasLineOfSight, hasStatusFlag } from "./query.ts";
+import { statusDamageMultiplier, statusHitChance, statusRules } from "./statuses.ts";
+import type { CombatState, Unit } from "./types.ts";
 
 export interface AttackOptions {
   /** Multiplies the weapon damage (skills). Default 1. */
   multiplier?: number;
+  /** Extra multiplier when the strike comes from the target's flank or rear (Backstab). */
+  flankMultiplier?: number;
   /** Skip the hit roll. Default false. */
   alwaysHits?: boolean;
-  /** Skip gear on-hit effects. Default false. */
+  /** Never a critical hit. Default false. */
+  noCrit?: boolean;
+  /** Skip gear on-hit effects and weapon coatings. Default false. */
   noOnHit?: boolean;
+  /** The strike is itself a reaction (a counter): it sets off no reactions in turn. */
+  isReaction?: boolean;
 }
 
 export interface AttackOutcome {
@@ -20,9 +37,76 @@ export interface AttackOutcome {
   damage: number;
 }
 
+/** Chance that a weapon strike hits, with the attacker's statuses (Blessed). */
+export function strikeHitChance(content: Content, attacker: Unit, target: Unit): number {
+  const { min, max } = content.rules.combat.hit;
+  const chance =
+    hitChance(content, attacker.stats, target.stats) + statusHitChance(content, attacker);
+  return Math.max(min, Math.min(max, chance));
+}
+
+/**
+ * Everything about the situation that multiplies a weapon hit: the side it
+ * comes from (flanking passives, Backstab), job resources it spends
+ * (momentum), statuses on the attacker and guard zones around the target.
+ */
+function strikeSituation(
+  content: Content,
+  state: CombatState,
+  attacker: Unit,
+  target: Unit,
+  options: AttackOptions,
+): { multiplier: number; spends: string[] } {
+  let multiplier = 1;
+  const spends: string[] = [];
+
+  const arc = attackArc(content, attacker.position, target);
+  if (arc !== "front") {
+    multiplier *= options.flankMultiplier ?? 1;
+    for (const p of passiveRules(content, attacker, "flanking")) {
+      multiplier *= 1 + attribute(p.attributes, arc === "rear" ? p.rule.rear : p.rule.flank);
+    }
+  }
+  for (const p of passiveRules(content, attacker, "strikeBonus")) {
+    const points = attacker.resources[p.rule.resource] ?? 0;
+    if (points <= 0) continue;
+    multiplier *= 1 + points * attribute(p.attributes, p.rule.perPoint);
+    spends.push(p.rule.resource);
+  }
+  multiplier *= statusDamageMultiplier(content, attacker, "damageDealt");
+  multiplier *= guardZoneMultiplier(content, state, target);
+  return { multiplier, spends };
+}
+
+/**
+ * Damage a weapon strike from `attacker` would deal to `target` right now on
+ * a normal hit, after armor. Counts the attacker's position and facing rules,
+ * momentum, statuses on both and guard zones; does not count crits, misses
+ * or reactions (a block, a guard).
+ */
+export function strikeEstimate(
+  content: Content,
+  state: CombatState,
+  attacker: Unit,
+  target: Unit,
+  options: { multiplier?: number; flankMultiplier?: number } = {},
+): number {
+  const situation = strikeSituation(content, state, attacker, target, options);
+  const raw = attackDamage(
+    content,
+    attacker.attack,
+    attacker.stats,
+    (options.multiplier ?? 1) * situation.multiplier,
+  );
+  const scaled = raw * statusDamageMultiplier(content, target, "damageTaken");
+  return damageAfterArmor(content, scaled, target.armor, "physical");
+}
+
 /**
  * One weapon strike from attacker to target: turn to face, roll to hit, roll
- * a crit, deal physical damage, then roll each on-hit effect from gear.
+ * a crit, work out the damage (positional bonuses, momentum, statuses, guard
+ * zones), let the defenders react (block, guard), deal physical damage, then
+ * apply gear on-hit effects and weapon coatings.
  * Basic attacks and weapon-based skills both go through here.
  */
 export function weaponStrike(
@@ -32,28 +116,103 @@ export function weaponStrike(
   options: AttackOptions = {},
 ): AttackOutcome {
   attacker.facing = hexDirection(attacker.position, target.position);
+  // Striking gives a hidden unit away.
+  removeFlagged(ctx, attacker, "hidden");
 
   const hit =
-    options.alwaysHits === true ||
-    ctx.rng.chance(hitChance(ctx.content, attacker.stats, target.stats));
-  const crit = hit && ctx.rng.chance(critChance(ctx.content, attacker.stats));
+    options.alwaysHits === true || ctx.rng.chance(strikeHitChance(ctx.content, attacker, target));
+  const crit =
+    hit && options.noCrit !== true && ctx.rng.chance(critChance(ctx.content, attacker.stats));
   ctx.events.push({ type: "attacked", unit: attacker.id, target: target.id, hit, crit });
   if (!hit) return { hit, crit, damage: 0 };
 
+  const situation = strikeSituation(ctx.content, ctx.state, attacker, target, options);
+  for (const resource of situation.spends) setResource(ctx, attacker, resource, 0);
   const critMultiplier = crit ? ctx.content.rules.combat.crit.multiplier : 1;
-  const raw = attackDamage(
+  let raw = attackDamage(
     ctx.content,
     attacker.attack,
     attacker.stats,
-    (options.multiplier ?? 1) * critMultiplier,
+    (options.multiplier ?? 1) * critMultiplier * situation.multiplier,
   );
+
+  // Reactions of the defending side. A counter sets off none.
+  let guard: { unit: Unit; amount: number; counter: number } | null = null;
+  if (!options.isReaction) {
+    raw *= 1 - blockedShare(ctx, attacker, target);
+    guard = guardFor(ctx, target, raw);
+    if (guard) raw -= guard.amount;
+  }
+
   const damage = dealDamage(ctx, target, raw, "physical", attacker);
+  if (guard) dealDamage(ctx, guard.unit, guard.amount, "physical", attacker);
 
   if (!options.noOnHit) {
     for (const effect of attacker.onHit) {
       if (target.downed) break;
       if (ctx.rng.chance(effect.chance)) applyOnHit(ctx, attacker, target, effect.apply);
     }
+    for (const { instance, rule } of statusRules(ctx.content, attacker, "coating")) {
+      if (target.downed) break;
+      applyStatus(
+        ctx,
+        target,
+        { status: rule.status, turns: rule.turns, potency: instance.potency },
+        attacker,
+      );
+      useStatusCharge(ctx, attacker, instance.status);
+    }
+  }
+
+  if (guard && !guard.unit.downed && !attacker.downed && inWeaponReach(ctx, guard.unit, attacker)) {
+    weaponStrike(ctx, guard.unit, attacker, { multiplier: guard.counter, isReaction: true });
   }
   return { hit, crit, damage };
+}
+
+const inWeaponReach = (ctx: Ctx, attacker: Unit, target: Unit): boolean =>
+  hexDistance(attacker.position, target.position) <= attacker.attack.range &&
+  hasLineOfSight(ctx.state, attacker.position, target.position);
+
+/** A reaction fires: it is announced and goes on cooldown (1 = ready again on the unit's next turn). */
+function react(ctx: Ctx, unit: Unit, skill: { id: string; cooldown?: number | undefined }): void {
+  ctx.events.push({ type: "reacted", unit: unit.id, skill: skill.id });
+  if (skill.cooldown) unit.cooldowns[skill.id] = skill.cooldown;
+}
+
+/** Share of a hit the target blocks: its block reaction, for a hit from the front. 0 = no block. */
+function blockedShare(ctx: Ctx, attacker: Unit, target: Unit): number {
+  if (hasStatusFlag(target, "stun")) return 0;
+  if (attackArc(ctx.content, attacker.position, target) !== "front") return 0;
+  const block = readyReaction(ctx.content, target, "block");
+  if (!block) return 0;
+  react(ctx, target, block.skill);
+  return Math.max(0, Math.min(1, attribute(block.attributes, block.rule.ratio)));
+}
+
+/**
+ * The ally that steps in for `target`: the first standing, unstunned ally in
+ * range whose guard reaction is ready. It takes `amount` of the hit and may
+ * counter at `counter` times weapon damage.
+ */
+function guardFor(
+  ctx: Ctx,
+  target: Unit,
+  raw: number,
+): { unit: Unit; amount: number; counter: number } | null {
+  for (const ally of alliesOf(ctx.state, target)) {
+    if (ally.id === target.id || hasStatusFlag(ally, "stun")) continue;
+    const guard = readyReaction(ctx.content, ally, "guard");
+    if (!guard) continue;
+    const range = attribute(guard.attributes, guard.rule.range);
+    if (hexDistance(ally.position, target.position) > range) continue;
+    react(ctx, ally, guard.skill);
+    const share = Math.max(0, Math.min(1, attribute(guard.attributes, guard.rule.share)));
+    return {
+      unit: ally,
+      amount: raw * share,
+      counter: attribute(guard.attributes, guard.rule.counter),
+    };
+  }
+  return null;
 }

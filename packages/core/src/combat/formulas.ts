@@ -6,6 +6,7 @@
  * below are what gives each stat its meaning (GDD 6.1, D18).
  */
 import type { Attack, Content } from "@dungeonsurge/content";
+import { hexDirection, type Hex } from "../hex.ts";
 
 type Stats = Readonly<Record<string, number>>;
 type Rules = Pick<Content, "rules">;
@@ -72,4 +73,22 @@ export function damageAfterArmor(
   const d = content.rules.combat.damage;
   const reduced = kind === "physical" ? amount - armor * d.armorReduction : amount;
   return Math.max(d.minimum, Math.round(reduced));
+}
+
+/** Where a hit lands on its target: in front, on a flank or in the back. */
+export type Arc = "front" | "flank" | "rear";
+
+/**
+ * The side of `target` that an attack from the hex `from` comes at, given
+ * where the target faces. The thresholds are in `rules.combat.facing`.
+ */
+export function attackArc(
+  content: Rules,
+  from: Hex,
+  target: { readonly position: Hex; readonly facing: number },
+): Arc {
+  const { flankFrom, rearFrom } = content.rules.combat.facing;
+  const turn = Math.abs(hexDirection(target.position, from) - target.facing) % 6;
+  const sixths = Math.min(turn, 6 - turn);
+  return sixths >= rearFrom ? "rear" : sixths >= flankFrom ? "flank" : "front";
 }
