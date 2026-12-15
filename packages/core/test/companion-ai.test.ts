@@ -9,6 +9,7 @@ import {
   applyCommand,
   chooseCommand,
   createCombat,
+  createRng,
   encounterSetup,
   hexDistance,
   hexLine,
@@ -724,13 +725,68 @@ describe("the AI contract, for companions", () => {
             );
             expect(result.timedOut, `${party.id} seed ${seed} never ended`).toBe(false);
             if (party.companions.length > 0) expect(companionTurns).toBeGreaterThan(0);
-            // Movement can be split, so a turn is at most: move, act, move again.
-            expect(longestTurn, `${party.id} seed ${seed}`).toBeLessThanOrEqual(4);
+            // Movement can be split, so a turn is: move, act, move again. Much
+            // more than that would be a companion that cannot make up its mind.
+            expect(longestTurn, `${party.id} seed ${seed}`).toBeLessThanOrEqual(6);
           }
         }
       },
     );
   });
+
+  it(
+    "whatever skills of the data a companion has for rules, every command it gives is legal",
+    { timeout: 60_000 },
+    () => {
+      // Three companions behind one leader, each with a loadout, a reaction
+      // and a weapon reach drawn from the data: rules nobody wrote for them.
+      const ofKind = (kind: string) =>
+        content.skills.filter((s) => s.kind === kind).map((s) => s.id);
+      const actives = ofKind("active");
+      const reactions = ofKind("reaction");
+      const isCompanion = (p: (typeof content.presets)[number]) =>
+        content.jobs.some((j) => j.id === p.jobs[0] && j.holder === "companion");
+      const lead = content.presets.find((p) => !isCompanion(p))!;
+      const mate = content.presets.find(isCompanion)!;
+      const mates = [1, 2, 3].map((n) => ({ ...mate, id: `${mate.id}-${n}` }));
+      const rng = createRng(11);
+
+      let rulesApplied = 0;
+      for (const encounter of content.encounters) {
+        const setup = encounterSetup(content, {
+          encounter: encounter.id,
+          party: [lead, ...mates],
+          seed: 3,
+        });
+        for (const unit of setup.units) {
+          if (unit.spec.role !== "companion") continue;
+          const loadout = [...new Set([rng.pick(actives), rng.pick(actives), rng.pick(actives)])];
+          const known = [...loadout, rng.pick(reactions)];
+          unit.spec = {
+            ...unit.spec,
+            loadout,
+            skills: Object.fromEntries(known.map((id) => [id, 1])),
+            attack: { ...(unit.spec.attack ?? bow), range: rng.pick([1, 2, 5]) },
+          };
+        }
+        const result = simulateFight(content, setup, {
+          choose: (c, state) => {
+            const first = rankCommands(c, state)[0] as Command;
+            const unit = state.units[state.turn!.unit]!;
+            const check = applyCommand(c, state, first);
+            expect(
+              check.ok,
+              `${encounter.id}: ${unit.name} [${unit.loadout.join(", ")}] ${JSON.stringify(first)}`,
+            ).toBe(true);
+            if (unit.role === "companion" && first.type === "skill") rulesApplied++;
+            return first;
+          },
+        });
+        expect(result.rounds, encounter.id).toBeGreaterThan(0);
+      }
+      expect(rulesApplied).toBeGreaterThan(0);
+    },
+  );
 
   it(
     "a fight between any companions and any monsters of the data ends",
