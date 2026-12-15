@@ -7,10 +7,28 @@
     "maxLevel": 5,
     "prerequisites": [],
     "description": "Patch up an adjacent ally.",
-    "targeting": { "target": "ally", "range": 1, "area": { "shape": "single", "size": 0 } },
+    "targeting": {
+      "target": "ally",
+      "range": 1,
+      "area": {
+        "shape": "single",
+        "size": 0
+      }
+    },
     "cooldown": 3,
-    "attributes": { "heal": { "base": 6, "perLevel": 3 } },
-    "effects": [{ "type": "heal", "amount": "heal", "scalesWith": "spi" }]
+    "attributes": {
+      "heal": {
+        "base": 6,
+        "perLevel": 3
+      }
+    },
+    "effects": [
+      {
+        "type": "heal",
+        "amount": "heal",
+        "scalesWith": "spi"
+      }
+    ]
   },
   {
     "id": "keen-eye",
@@ -20,9 +38,13 @@
     "maxLevel": 3,
     "prerequisites": [],
     "description": "Better at spotting traps and hidden things.",
-    "attributes": { "perception": { "base": 1, "perLevel": 1 } }
+    "attributes": {
+      "perception": {
+        "base": 1,
+        "perLevel": 1
+      }
+    }
   },
-
   {
     "id": "momentum",
     "name": "Momentum",
@@ -33,14 +55,35 @@
     "innate": true,
     "description": "Each hex walked builds momentum. Your next weapon strike that hits spends it all for extra damage.",
     "attributes": {
-      "max": { "base": 4, "perLevel": 0 },
-      "gainPerHex": { "base": 1, "perLevel": 0 },
-      "damagePerPoint": { "base": 0.1, "perLevel": 0 }
+      "max": {
+        "base": 4,
+        "perLevel": 0
+      },
+      "gainPerHex": {
+        "base": 1,
+        "perLevel": 0
+      },
+      "damagePerPoint": {
+        "base": 0.1,
+        "perLevel": 0
+      }
     },
     "passive": [
-      { "type": "resource", "resource": "momentum", "max": "max" },
-      { "type": "gainOnMove", "resource": "momentum", "perHex": "gainPerHex" },
-      { "type": "strikeBonus", "resource": "momentum", "perPoint": "damagePerPoint" }
+      {
+        "type": "resource",
+        "resource": "momentum",
+        "max": "max"
+      },
+      {
+        "type": "gainOnMove",
+        "resource": "momentum",
+        "perHex": "gainPerHex"
+      },
+      {
+        "type": "strikeBonus",
+        "resource": "momentum",
+        "perPoint": "damagePerPoint"
+      }
     ]
   },
   {
@@ -51,11 +94,24 @@
     "maxLevel": 5,
     "prerequisites": [],
     "description": "Hit a target; half the damage spreads to enemies adjacent to it.",
-    "targeting": { "target": "enemy", "range": 1, "area": { "shape": "adjacent", "size": 1 } },
+    "targeting": {
+      "target": "enemy",
+      "range": 1,
+      "area": {
+        "shape": "adjacent",
+        "size": 1
+      }
+    },
     "cooldown": 2,
     "attributes": {
-      "damageMultiplier": { "base": 1.0, "perLevel": 0.1 },
-      "splashRatio": { "base": 0.5, "perLevel": 0 }
+      "damageMultiplier": {
+        "base": 1.0,
+        "perLevel": 0.1
+      },
+      "splashRatio": {
+        "base": 0.5,
+        "perLevel": 0
+      }
     },
     "effects": [
       {
@@ -79,16 +135,49 @@
     "kind": "active",
     "maxLevel": 5,
     "prerequisites": [],
-    "description": "Move in a straight line to an enemy and strike; each hex moved adds momentum.",
-    "targeting": { "target": "enemy", "range": 4, "area": { "shape": "single", "size": 0 } },
+    "description": "Move in a straight line to an enemy and strike; each hex moved adds momentum. A hit leaves the target Weak.",
+    "targeting": {
+      "target": "enemy",
+      "range": 4,
+      "area": {
+        "shape": "single",
+        "size": 0
+      }
+    },
     "cooldown": 3,
     "attributes": {
-      "damageMultiplier": { "base": 0.8, "perLevel": 0.1 },
-      "momentumPerHex": { "base": 1, "perLevel": 0 }
+      "damageMultiplier": {
+        "base": 0.8,
+        "perLevel": 0.1
+      },
+      "momentumPerHex": {
+        "base": 1,
+        "perLevel": 0
+      },
+      "weakTurns": {
+        "base": 2,
+        "perLevel": 0
+      }
     },
     "effects": [
-      { "type": "dash", "gain": { "resource": "momentum", "perHex": "momentumPerHex" } },
-      { "type": "strike", "multiplier": "damageMultiplier" }
+      {
+        "type": "dash",
+        "gain": {
+          "resource": "momentum",
+          "perHex": "momentumPerHex"
+        }
+      },
+      {
+        "type": "strike",
+        "multiplier": "damageMultiplier",
+        "onHit": [
+          {
+            "type": "status",
+            "status": "weak",
+            "turns": "weakTurns"
+          }
+        ]
+      }
     ]
   },
   {
@@ -99,8 +188,18 @@
     "maxLevel": 5,
     "prerequisites": [],
     "description": "More max HP.",
-    "attributes": { "maxHpBonus": { "base": 5, "perLevel": 5 } },
-    "passive": [{ "type": "maxHp", "amount": "maxHpBonus" }]
+    "attributes": {
+      "maxHpBonus": {
+        "base": 5,
+        "perLevel": 5
+      }
+    },
+    "passive": [
+      {
+        "type": "maxHp",
+        "amount": "maxHpBonus"
+      }
+    ]
   },
   {
     "id": "provoke",
@@ -108,16 +207,37 @@
     "job": "warrior",
     "kind": "active",
     "maxLevel": 1,
-    "prerequisites": [{ "skill": "toughness", "level": 2 }],
+    "prerequisites": [
+      {
+        "skill": "toughness",
+        "level": 2
+      }
+    ],
     "description": "Force nearby enemies to target you next turn.",
-    "targeting": { "target": "self", "range": 0, "area": { "shape": "radius", "size": 2 } },
+    "targeting": {
+      "target": "self",
+      "range": 0,
+      "area": {
+        "shape": "radius",
+        "size": 2
+      }
+    },
     "cooldown": 4,
-    "attributes": { "durationTurns": { "base": 1, "perLevel": 0 } },
+    "attributes": {
+      "durationTurns": {
+        "base": 1,
+        "perLevel": 0
+      }
+    },
     "effects": [
-      { "type": "status", "to": "enemies", "status": "taunted", "turns": "durationTurns" }
+      {
+        "type": "status",
+        "to": "enemies",
+        "status": "taunted",
+        "turns": "durationTurns"
+      }
     ]
   },
-
   {
     "id": "guard-zone",
     "name": "Guard Zone",
@@ -128,10 +248,22 @@
     "innate": true,
     "description": "Allies next to you take less damage from weapon strikes.",
     "attributes": {
-      "radius": { "base": 1, "perLevel": 0 },
-      "damageReduction": { "base": 0.15, "perLevel": 0 }
+      "radius": {
+        "base": 1,
+        "perLevel": 0
+      },
+      "damageReduction": {
+        "base": 0.15,
+        "perLevel": 0
+      }
     },
-    "passive": [{ "type": "guardZone", "radius": "radius", "reduction": "damageReduction" }]
+    "passive": [
+      {
+        "type": "guardZone",
+        "radius": "radius",
+        "reduction": "damageReduction"
+      }
+    ]
   },
   {
     "id": "cleave",
@@ -142,11 +274,24 @@
     "prerequisites": [],
     "evolves": "swipe",
     "description": "Full damage to the first target, then a share to an adjacent enemy, then the same share again to another adjacent enemy not already hit. Swipe levels still raise the first hit.",
-    "targeting": { "target": "enemy", "range": 1, "area": { "shape": "adjacent", "size": 1 } },
+    "targeting": {
+      "target": "enemy",
+      "range": 1,
+      "area": {
+        "shape": "adjacent",
+        "size": 1
+      }
+    },
     "cooldown": 2,
     "attributes": {
-      "chainTargets": { "base": 2, "perLevel": 0 },
-      "chainRatio": { "base": 0.5, "perLevel": 0.05 }
+      "chainTargets": {
+        "base": 2,
+        "perLevel": 0
+      },
+      "chainRatio": {
+        "base": 0.5,
+        "perLevel": 0.05
+      }
     },
     "effects": [
       {
@@ -174,9 +319,18 @@
     "description": "Once per round, when an adjacent ally is hit, take part of the damage and counter.",
     "cooldown": 1,
     "attributes": {
-      "range": { "base": 1, "perLevel": 0 },
-      "damageTakenRatio": { "base": 0.5, "perLevel": 0 },
-      "counterMultiplier": { "base": 0.4, "perLevel": 0.1 }
+      "range": {
+        "base": 1,
+        "perLevel": 0
+      },
+      "damageTakenRatio": {
+        "base": 0.5,
+        "perLevel": 0
+      },
+      "counterMultiplier": {
+        "base": 0.4,
+        "perLevel": 0.1
+      }
     },
     "reaction": {
       "type": "guard",
@@ -185,7 +339,6 @@
       "counter": "counterMultiplier"
     }
   },
-
   {
     "id": "devotion",
     "name": "Devotion",
@@ -196,12 +349,26 @@
     "innate": true,
     "description": "Each heal that restores HP builds devotion, spent on holy strikes.",
     "attributes": {
-      "max": { "base": 5, "perLevel": 0 },
-      "gainPerHeal": { "base": 1, "perLevel": 0 }
+      "max": {
+        "base": 5,
+        "perLevel": 0
+      },
+      "gainPerHeal": {
+        "base": 1,
+        "perLevel": 0
+      }
     },
     "passive": [
-      { "type": "resource", "resource": "devotion", "max": "max" },
-      { "type": "gainOnHeal", "resource": "devotion", "amount": "gainPerHeal" }
+      {
+        "type": "resource",
+        "resource": "devotion",
+        "max": "max"
+      },
+      {
+        "type": "gainOnHeal",
+        "resource": "devotion",
+        "amount": "gainPerHeal"
+      }
     ]
   },
   {
@@ -212,11 +379,31 @@
     "maxLevel": 5,
     "prerequisites": [],
     "description": "Heal an ally; builds devotion.",
-    "targeting": { "target": "ally", "range": 3, "area": { "shape": "single", "size": 0 } },
+    "targeting": {
+      "target": "ally",
+      "range": 3,
+      "area": {
+        "shape": "single",
+        "size": 0
+      }
+    },
     "cooldown": 1,
-    "cost": { "mana": 4 },
-    "attributes": { "heal": { "base": 10, "perLevel": 4 } },
-    "effects": [{ "type": "heal", "amount": "heal", "scalesWith": "spi" }]
+    "cost": {
+      "mana": 4
+    },
+    "attributes": {
+      "heal": {
+        "base": 10,
+        "perLevel": 4
+      }
+    },
+    "effects": [
+      {
+        "type": "heal",
+        "amount": "heal",
+        "scalesWith": "spi"
+      }
+    ]
   },
   {
     "id": "blessing",
@@ -226,15 +413,35 @@
     "maxLevel": 5,
     "prerequisites": [],
     "description": "Raise an ally's accuracy and damage for a few turns.",
-    "targeting": { "target": "ally", "range": 3, "area": { "shape": "single", "size": 0 } },
+    "targeting": {
+      "target": "ally",
+      "range": 3,
+      "area": {
+        "shape": "single",
+        "size": 0
+      }
+    },
     "cooldown": 3,
-    "cost": { "mana": 6 },
+    "cost": {
+      "mana": 6
+    },
     "attributes": {
-      "damageBonus": { "base": 0.1, "perLevel": 0.03 },
-      "durationTurns": { "base": 2, "perLevel": 0 }
+      "damageBonus": {
+        "base": 0.1,
+        "perLevel": 0.03
+      },
+      "durationTurns": {
+        "base": 2,
+        "perLevel": 0
+      }
     },
     "effects": [
-      { "type": "status", "status": "blessed", "turns": "durationTurns", "potency": "damageBonus" }
+      {
+        "type": "status",
+        "status": "blessed",
+        "turns": "durationTurns",
+        "potency": "damageBonus"
+      }
     ]
   },
   {
@@ -243,12 +450,34 @@
     "job": "acolyte",
     "kind": "active",
     "maxLevel": 5,
-    "prerequisites": [{ "skill": "heal", "level": 2 }],
+    "prerequisites": [
+      {
+        "skill": "heal",
+        "level": 2
+      }
+    ],
     "description": "Spend all devotion on a holy strike.",
-    "targeting": { "target": "enemy", "range": 2, "area": { "shape": "single", "size": 0 } },
+    "targeting": {
+      "target": "enemy",
+      "range": 2,
+      "area": {
+        "shape": "single",
+        "size": 0
+      }
+    },
     "cooldown": 2,
-    "attributes": { "damagePerDevotion": { "base": 4, "perLevel": 1 } },
-    "requires": [{ "type": "resource", "resource": "devotion" }],
+    "attributes": {
+      "damagePerDevotion": {
+        "base": 4,
+        "perLevel": 1
+      }
+    },
+    "requires": [
+      {
+        "type": "resource",
+        "resource": "devotion"
+      }
+    ],
     "effects": [
       {
         "type": "damage",
@@ -257,10 +486,12 @@
         "kind": "magic",
         "scalesWith": "spi"
       },
-      { "type": "spendResource", "resource": "devotion" }
+      {
+        "type": "spendResource",
+        "resource": "devotion"
+      }
     ]
   },
-
   {
     "id": "elemental-attunement",
     "name": "Elemental Attunement",
@@ -271,12 +502,24 @@
     "innate": true,
     "description": "The ground you set alight or charge is stronger, and your spells hit harder against anyone standing on burning, frozen or charged ground.",
     "attributes": {
-      "terrainPotencyBonus": { "base": 0.5, "perLevel": 0 },
-      "damageOnTerrainBonus": { "base": 0.25, "perLevel": 0 }
+      "terrainPotencyBonus": {
+        "base": 0.5,
+        "perLevel": 0
+      },
+      "damageOnTerrainBonus": {
+        "base": 0.25,
+        "perLevel": 0
+      }
     },
     "passive": [
-      { "type": "terrainPotency", "bonus": "terrainPotencyBonus" },
-      { "type": "damageOnTerrain", "bonus": "damageOnTerrainBonus" }
+      {
+        "type": "terrainPotency",
+        "bonus": "terrainPotencyBonus"
+      },
+      {
+        "type": "damageOnTerrain",
+        "bonus": "damageOnTerrainBonus"
+      }
     ]
   },
   {
@@ -287,16 +530,39 @@
     "maxLevel": 5,
     "prerequisites": [],
     "description": "Ranged fire damage; leaves burning ground on the target hex.",
-    "targeting": { "target": "enemy", "range": 4, "area": { "shape": "single", "size": 0 } },
+    "targeting": {
+      "target": "enemy",
+      "range": 4,
+      "area": {
+        "shape": "single",
+        "size": 0
+      }
+    },
     "cooldown": 1,
-    "cost": { "mana": 5 },
+    "cost": {
+      "mana": 5
+    },
     "attributes": {
-      "damage": { "base": 8, "perLevel": 3 },
-      "burningTurns": { "base": 2, "perLevel": 0 },
-      "burningDamage": { "base": 2, "perLevel": 0.5 }
+      "damage": {
+        "base": 8,
+        "perLevel": 3
+      },
+      "burningTurns": {
+        "base": 2,
+        "perLevel": 0
+      },
+      "burningDamage": {
+        "base": 2,
+        "perLevel": 0.5
+      }
     },
     "effects": [
-      { "type": "damage", "amount": "damage", "kind": "magic", "scalesWith": "int" },
+      {
+        "type": "damage",
+        "amount": "damage",
+        "kind": "magic",
+        "scalesWith": "int"
+      },
       {
         "type": "terrain",
         "terrain": "burning-ground",
@@ -313,14 +579,35 @@
     "maxLevel": 5,
     "prerequisites": [],
     "description": "Freeze the ground around you; enemies on it are slowed.",
-    "targeting": { "target": "self", "range": 0, "area": { "shape": "radius", "size": 1 } },
+    "targeting": {
+      "target": "self",
+      "range": 0,
+      "area": {
+        "shape": "radius",
+        "size": 1
+      }
+    },
     "cooldown": 4,
-    "cost": { "mana": 8 },
+    "cost": {
+      "mana": 8
+    },
     "attributes": {
-      "damage": { "base": 4, "perLevel": 2 },
-      "slowTurns": { "base": 1, "perLevel": 0.25 },
-      "slowHexes": { "base": 1, "perLevel": 0 },
-      "frozenTurns": { "base": 2, "perLevel": 0 }
+      "damage": {
+        "base": 4,
+        "perLevel": 2
+      },
+      "slowTurns": {
+        "base": 1,
+        "perLevel": 0.25
+      },
+      "slowHexes": {
+        "base": 1,
+        "perLevel": 0
+      },
+      "frozenTurns": {
+        "base": 2,
+        "perLevel": 0
+      }
     },
     "effects": [
       {
@@ -337,7 +624,12 @@
         "turns": "slowTurns",
         "potency": "slowHexes"
       },
-      { "type": "terrain", "at": "area", "terrain": "frozen-ground", "turns": "frozenTurns" }
+      {
+        "type": "terrain",
+        "at": "area",
+        "terrain": "frozen-ground",
+        "turns": "frozenTurns"
+      }
     ]
   },
   {
@@ -346,14 +638,34 @@
     "job": "mage",
     "kind": "active",
     "maxLevel": 5,
-    "prerequisites": [{ "skill": "firebolt", "level": 3 }],
+    "prerequisites": [
+      {
+        "skill": "firebolt",
+        "level": 3
+      }
+    ],
     "description": "Lightning along a line; charged ground stuns the next unit to step on it.",
-    "targeting": { "target": "ground", "range": 4, "area": { "shape": "line", "size": 4 } },
+    "targeting": {
+      "target": "ground",
+      "range": 4,
+      "area": {
+        "shape": "line",
+        "size": 4
+      }
+    },
     "cooldown": 3,
-    "cost": { "mana": 10 },
+    "cost": {
+      "mana": 10
+    },
     "attributes": {
-      "damage": { "base": 6, "perLevel": 2 },
-      "chargedTurns": { "base": 2, "perLevel": 0 }
+      "damage": {
+        "base": 6,
+        "perLevel": 2
+      },
+      "chargedTurns": {
+        "base": 2,
+        "perLevel": 0
+      }
     },
     "effects": [
       {
@@ -363,10 +675,14 @@
         "kind": "magic",
         "scalesWith": "int"
       },
-      { "type": "terrain", "at": "area", "terrain": "charged-ground", "turns": "chargedTurns" }
+      {
+        "type": "terrain",
+        "at": "area",
+        "terrain": "charged-ground",
+        "turns": "chargedTurns"
+      }
     ]
   },
-
   {
     "id": "flanking",
     "name": "Flanking",
@@ -377,10 +693,22 @@
     "innate": true,
     "description": "Your weapon strikes deal more damage from an enemy's flank, and more still from behind.",
     "attributes": {
-      "flankBonus": { "base": 0.15, "perLevel": 0 },
-      "rearBonus": { "base": 0.3, "perLevel": 0 }
+      "flankBonus": {
+        "base": 0.15,
+        "perLevel": 0
+      },
+      "rearBonus": {
+        "base": 0.3,
+        "perLevel": 0
+      }
     },
-    "passive": [{ "type": "flanking", "flank": "flankBonus", "rear": "rearBonus" }]
+    "passive": [
+      {
+        "type": "flanking",
+        "flank": "flankBonus",
+        "rear": "rearBonus"
+      }
+    ]
   },
   {
     "id": "backstab",
@@ -390,10 +718,27 @@
     "maxLevel": 5,
     "prerequisites": [],
     "description": "Strike from behind or a flank for bonus damage.",
-    "targeting": { "target": "enemy", "range": 1, "area": { "shape": "single", "size": 0 } },
+    "targeting": {
+      "target": "enemy",
+      "range": 1,
+      "area": {
+        "shape": "single",
+        "size": 0
+      }
+    },
     "cooldown": 1,
-    "attributes": { "flankMultiplier": { "base": 1.5, "perLevel": 0.15 } },
-    "effects": [{ "type": "strike", "flankMultiplier": "flankMultiplier" }]
+    "attributes": {
+      "flankMultiplier": {
+        "base": 1.5,
+        "perLevel": 0.15
+      }
+    },
+    "effects": [
+      {
+        "type": "strike",
+        "flankMultiplier": "flankMultiplier"
+      }
+    ]
   },
   {
     "id": "hide",
@@ -403,11 +748,34 @@
     "maxLevel": 3,
     "prerequisites": [],
     "description": "Become untargetable until you act or an enemy moves adjacent. Cannot be used next to an enemy.",
-    "targeting": { "target": "self", "range": 0, "area": { "shape": "single", "size": 0 } },
+    "targeting": {
+      "target": "self",
+      "range": 0,
+      "area": {
+        "shape": "single",
+        "size": 0
+      }
+    },
     "cooldown": 4,
-    "attributes": { "maxTurns": { "base": 1, "perLevel": 1 } },
-    "requires": [{ "type": "noEnemyAdjacent" }],
-    "effects": [{ "type": "status", "to": "self", "status": "hidden", "turns": "maxTurns" }]
+    "attributes": {
+      "maxTurns": {
+        "base": 1,
+        "perLevel": 1
+      }
+    },
+    "requires": [
+      {
+        "type": "noEnemyAdjacent"
+      }
+    ],
+    "effects": [
+      {
+        "type": "status",
+        "to": "self",
+        "status": "hidden",
+        "turns": "maxTurns"
+      }
+    ]
   },
   {
     "id": "poison-blade",
@@ -415,14 +783,35 @@
     "job": "thief",
     "kind": "active",
     "maxLevel": 5,
-    "prerequisites": [{ "skill": "backstab", "level": 2 }],
+    "prerequisites": [
+      {
+        "skill": "backstab",
+        "level": 2
+      }
+    ],
     "description": "Coat your weapon: your next hits poison the target.",
-    "targeting": { "target": "self", "range": 0, "area": { "shape": "single", "size": 0 } },
+    "targeting": {
+      "target": "self",
+      "range": 0,
+      "area": {
+        "shape": "single",
+        "size": 0
+      }
+    },
     "cooldown": 4,
     "attributes": {
-      "poisonPerTurn": { "base": 2, "perLevel": 1 },
-      "charges": { "base": 2, "perLevel": 0 },
-      "coatingTurns": { "base": 3, "perLevel": 0 }
+      "poisonPerTurn": {
+        "base": 2,
+        "perLevel": 1
+      },
+      "charges": {
+        "base": 2,
+        "perLevel": 0
+      },
+      "coatingTurns": {
+        "base": 3,
+        "perLevel": 0
+      }
     },
     "effects": [
       {
@@ -435,7 +824,6 @@
       }
     ]
   },
-
   {
     "id": "shield-block",
     "name": "Shield Block",
@@ -444,8 +832,16 @@
     "prerequisites": [],
     "description": "Granted by shields: block part of a frontal hit once per round.",
     "cooldown": 1,
-    "attributes": { "blockRatio": { "base": 0.5, "perLevel": 0 } },
-    "reaction": { "type": "block", "ratio": "blockRatio" }
+    "attributes": {
+      "blockRatio": {
+        "base": 0.5,
+        "perLevel": 0
+      }
+    },
+    "reaction": {
+      "type": "block",
+      "ratio": "blockRatio"
+    }
   },
   {
     "id": "web-spit",
@@ -454,10 +850,28 @@
     "maxLevel": 1,
     "prerequisites": [],
     "description": "Monster skill: roots a target for a turn.",
-    "targeting": { "target": "enemy", "range": 3, "area": { "shape": "single", "size": 0 } },
+    "targeting": {
+      "target": "enemy",
+      "range": 3,
+      "area": {
+        "shape": "single",
+        "size": 0
+      }
+    },
     "cooldown": 3,
-    "attributes": { "rootTurns": { "base": 1, "perLevel": 0 } },
-    "effects": [{ "type": "status", "status": "root", "turns": "rootTurns" }]
+    "attributes": {
+      "rootTurns": {
+        "base": 1,
+        "perLevel": 0
+      }
+    },
+    "effects": [
+      {
+        "type": "status",
+        "status": "root",
+        "turns": "rootTurns"
+      }
+    ]
   },
   {
     "id": "war-cry",
@@ -466,11 +880,24 @@
     "maxLevel": 1,
     "prerequisites": [],
     "description": "Monster skill: nearby allies gain damage for two turns.",
-    "targeting": { "target": "self", "range": 0, "area": { "shape": "radius", "size": 2 } },
+    "targeting": {
+      "target": "self",
+      "range": 0,
+      "area": {
+        "shape": "radius",
+        "size": 2
+      }
+    },
     "cooldown": 4,
     "attributes": {
-      "damageBonus": { "base": 0.2, "perLevel": 0 },
-      "durationTurns": { "base": 2, "perLevel": 0 }
+      "damageBonus": {
+        "base": 0.2,
+        "perLevel": 0
+      },
+      "durationTurns": {
+        "base": 2,
+        "perLevel": 0
+      }
     },
     "effects": [
       {
@@ -492,12 +919,26 @@
     "targeting": {
       "target": "ally",
       "range": 3,
-      "area": { "shape": "single", "size": 0 },
+      "area": {
+        "shape": "single",
+        "size": 0
+      },
       "tag": "undead"
     },
     "cooldown": 2,
-    "attributes": { "heal": { "base": 8, "perLevel": 0 } },
-    "effects": [{ "type": "heal", "amount": "heal", "scalesWith": "spi" }]
+    "attributes": {
+      "heal": {
+        "base": 8,
+        "perLevel": 0
+      }
+    },
+    "effects": [
+      {
+        "type": "heal",
+        "amount": "heal",
+        "scalesWith": "spi"
+      }
+    ]
   },
   {
     "id": "venom-bite",
@@ -506,12 +947,28 @@
     "maxLevel": 1,
     "prerequisites": [],
     "description": "Monster skill: a bite that poisons its target.",
-    "targeting": { "target": "enemy", "range": 1, "area": { "shape": "single", "size": 0 } },
+    "targeting": {
+      "target": "enemy",
+      "range": 1,
+      "area": {
+        "shape": "single",
+        "size": 0
+      }
+    },
     "cooldown": 2,
     "attributes": {
-      "damageMultiplier": { "base": 1, "perLevel": 0 },
-      "poisonPerTurn": { "base": 2, "perLevel": 0 },
-      "poisonTurns": { "base": 3, "perLevel": 0 }
+      "damageMultiplier": {
+        "base": 1,
+        "perLevel": 0
+      },
+      "poisonPerTurn": {
+        "base": 2,
+        "perLevel": 0
+      },
+      "poisonTurns": {
+        "base": 3,
+        "perLevel": 0
+      }
     },
     "effects": [
       {
@@ -535,11 +992,24 @@
     "maxLevel": 1,
     "prerequisites": [],
     "description": "Monster skill: a shell of bone that reduces the damage it takes for a few turns.",
-    "targeting": { "target": "self", "range": 0, "area": { "shape": "single", "size": 0 } },
+    "targeting": {
+      "target": "self",
+      "range": 0,
+      "area": {
+        "shape": "single",
+        "size": 0
+      }
+    },
     "cooldown": 4,
     "attributes": {
-      "damageReduction": { "base": 0.3, "perLevel": 0 },
-      "durationTurns": { "base": 2, "perLevel": 0 }
+      "damageReduction": {
+        "base": 0.3,
+        "perLevel": 0
+      },
+      "durationTurns": {
+        "base": 2,
+        "perLevel": 0
+      }
     },
     "effects": [
       {
@@ -548,6 +1018,83 @@
         "status": "bone-shield",
         "turns": "durationTurns",
         "potency": "damageReduction"
+      }
+    ]
+  },
+  {
+    "id": "guard-leader",
+    "name": "Guard",
+    "job": "shieldbearer",
+    "kind": "reaction",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "When an enemy strikes at the leader and the leader has no block ready, rush to the leader's side and take the strike instead. Once per round.",
+    "cooldown": 1,
+    "attributes": {
+      "range": {
+        "base": 2,
+        "perLevel": 0
+      }
+    },
+    "reaction": {
+      "type": "intercept",
+      "range": "range"
+    }
+  },
+  {
+    "id": "exploit-weakness",
+    "name": "Exploit Weakness",
+    "job": "shieldbearer",
+    "kind": "active",
+    "maxLevel": 5,
+    "prerequisites": [],
+    "description": "When an enemy is Weak, strike it for heavy damage.",
+    "targeting": {
+      "target": "enemy",
+      "range": 1,
+      "area": {
+        "shape": "single",
+        "size": 0
+      }
+    },
+    "cooldown": 2,
+    "attributes": {
+      "damageMultiplier": {
+        "base": 1.6,
+        "perLevel": 0.15
+      }
+    },
+    "trigger": [
+      {
+        "type": "targetHasStatus",
+        "statuses": ["weak"]
+      }
+    ],
+    "effects": [
+      {
+        "type": "strike",
+        "multiplier": "damageMultiplier"
+      }
+    ]
+  },
+  {
+    "id": "bulwark",
+    "name": "Bulwark",
+    "job": "shieldbearer",
+    "kind": "passive",
+    "maxLevel": 5,
+    "prerequisites": [],
+    "description": "More max HP.",
+    "attributes": {
+      "hpBonus": {
+        "base": 8,
+        "perLevel": 4
+      }
+    },
+    "passive": [
+      {
+        "type": "maxHp",
+        "amount": "hpBonus"
       }
     ]
   }

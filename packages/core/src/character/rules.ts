@@ -7,6 +7,7 @@
  */
 import {
   indexContent,
+  isCompanionJob,
   type CharacterBuild,
   type Content,
   type ItemInstance,
@@ -58,6 +59,21 @@ export function gearSkills(content: Content, equipment: readonly ItemInstance[])
 }
 
 /**
+ * Companions hold one companion job, outside the player's job tree (D22):
+ * why `job` is not for this build on that account; null if it is.
+ */
+export function holderProblem(content: Content, build: CharacterBuild, job: Job): string | null {
+  const first = indexContent(content).jobs.get(build.jobs[0] ?? "");
+  if (first && isCompanionJob(first) && job.id !== first.id) {
+    return `${build.name} is a companion and holds only the ${first.name} job.`;
+  }
+  if (isCompanionJob(job) && job.id !== first?.id) {
+    return `${job.name} is a companion job; ${build.name} is not a companion.`;
+  }
+  return null;
+}
+
+/**
  * Why a character may not hold `job` when the jobs in `earlier` are the ones
  * taken before it; null if it may. Job change quests are ignored in the sandbox.
  */
@@ -68,6 +84,8 @@ export function jobProblem(
   earlier: readonly string[],
 ): string | null {
   const { jobs } = indexContent(content);
+  const holder = holderProblem(content, build, job);
+  if (holder) return holder;
   if (job.parents.length > 0 && !job.parents.some((p) => earlier.includes(p))) {
     const parents = job.parents.map((p) => jobs.get(p)?.name ?? p);
     return `${job.name} can only be taken after ${listOf(parents, "or")}.`;

@@ -1,18 +1,64 @@
 {
   "loadoutLimit": 5,
-  "party": { "size": 4 },
-  "character": { "baseStat": 3, "pointsPerLevel": 1 },
+  "party": {
+    "size": 4
+  },
+  "companions": {
+    "rangedReach": 3,
+    "followDistance": 2
+  },
+  "character": {
+    "baseStat": 3,
+    "pointsPerLevel": 1
+  },
   "combat": {
     "actionsPerTurn": 1,
-    "movement": { "base": 3, "perAgi": 0.2, "max": 6 },
-    "hp": { "base": 12, "perCon": 3, "perLevel": 1 },
-    "mana": { "base": 6, "perInt": 2, "perSpi": 1, "regenBase": 1, "regenPerSpi": 0.2 },
-    "initiative": { "perAgi": 1, "roll": 6 },
-    "damage": { "statScale": 0.5, "armorReduction": 0.5, "minimum": 1 },
-    "hit": { "base": 0.85, "perPoint": 0.02, "min": 0.5, "max": 0.98 },
-    "crit": { "base": 0.05, "perDex": 0.01, "multiplier": 1.5 },
-    "unarmed": { "range": 1, "damage": 2, "stat": "str" },
-    "facing": { "flankFrom": 2, "rearFrom": 3 }
+    "movement": {
+      "base": 3,
+      "perAgi": 0.2,
+      "max": 6
+    },
+    "hp": {
+      "base": 12,
+      "perCon": 3,
+      "perLevel": 1
+    },
+    "mana": {
+      "base": 6,
+      "perInt": 2,
+      "perSpi": 1,
+      "regenBase": 1,
+      "regenPerSpi": 0.2
+    },
+    "initiative": {
+      "perAgi": 1,
+      "roll": 6
+    },
+    "damage": {
+      "statScale": 0.5,
+      "armorReduction": 0.5,
+      "minimum": 1
+    },
+    "hit": {
+      "base": 0.85,
+      "perPoint": 0.02,
+      "min": 0.5,
+      "max": 0.98
+    },
+    "crit": {
+      "base": 0.05,
+      "perDex": 0.01,
+      "multiplier": 1.5
+    },
+    "unarmed": {
+      "range": 1,
+      "damage": 2,
+      "stat": "str"
+    },
+    "facing": {
+      "flankFrom": 2,
+      "rearFrom": 3
+    }
   },
   "elite": {
     "winsToElite": 1,

@@ -118,7 +118,7 @@ describe("validation of M1 combat data", () => {
     expect(issuesFor((d) => (d.presets[0].equipment[0].item = "excalibur"))).toContainEqual(
       expect.stringContaining('unknown item "excalibur"'),
     );
-    expect(issuesFor((d) => d.parties[0].members.push("nobody"))).toContainEqual(
+    expect(issuesFor((d) => d.parties[0].companions.push("nobody"))).toContainEqual(
       expect.stringContaining('unknown preset "nobody"'),
     );
   });

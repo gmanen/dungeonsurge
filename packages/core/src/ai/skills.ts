@@ -118,6 +118,9 @@ function classify(content: Content, skill: Skill, targeting: Targeting) {
       case "push":
         if (sideOf(effect.to ?? "target", targeting.target, struck) === "foes") hinders = true;
         return;
+      case "cleanse":
+        if (sideOf(effect.to ?? "target", targeting.target, struck) === "friends") helps = true;
+        return;
       case "terrain":
         hinders = true;
         return;

@@ -26,6 +26,7 @@ import {
   isHidden,
   livingUnits,
   tauntedBy,
+  unitAt,
   walkDistances,
   type Reach,
 } from "./query.ts";
@@ -218,13 +219,19 @@ function run(ctx: Ctx, unit: Unit, command: Command): string | null {
       }
       if (!canAttack(ctx.state, unit, target)) return `${target.name} is out of reach.`;
       turn.actionsLeft--;
+      if (unit.role === "leader") ctx.state.focus = target.id;
       weaponStrike(ctx, unit, target);
       return null;
     }
 
     case "skill": {
+      // Read before the skill resolves: it can move, push or down whoever stands there.
+      const aimedAt = unitAt(ctx.state, command.target);
       const error = useSkill(ctx, unit, command.skill, command.target);
       if (error !== null) return error;
+      if (unit.role === "leader" && aimedAt && aimedAt.team !== unit.team) {
+        ctx.state.focus = aimedAt.id;
+      }
       // Never below 0: the skill may already have cost the rest of the turn (a dash into a trap).
       turn.actionsLeft = Math.max(0, turn.actionsLeft - 1);
       return null;
@@ -337,11 +344,18 @@ function startTurn(ctx: Ctx, unit: Unit): boolean {
   return true;
 }
 
-/** Ends the fight when a side has nobody standing. Returns true if the fight is over. */
+/**
+ * Ends the fight when a side has nobody standing, or when the players' side
+ * has leaders and none of them stands (D25: the fight is lost when the
+ * player's own character is downed, whatever its companions still do).
+ * Returns true if the fight is over.
+ */
 function updateWinner(ctx: Ctx): boolean {
   const s = ctx.state;
   if (s.winner !== null) return true;
-  const players = livingUnits(s, "players").length;
+  const leaders = Object.values(s.units).filter((u) => u.team === "players" && u.role === "leader");
+  const leaderless = leaders.length > 0 && leaders.every((u) => u.downed);
+  const players = leaderless ? 0 : livingUnits(s, "players").length;
   const monsters = livingUnits(s, "monsters").length;
   if (players > 0 && monsters > 0) return false;
   s.winner = players > 0 ? "players" : monsters > 0 ? "monsters" : "draw";

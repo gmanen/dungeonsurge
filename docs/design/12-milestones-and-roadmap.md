@@ -45,7 +45,7 @@ Guillaume played the first build and found it fine as a sandbox for the combat s
 
 The main finding is that the sandbox misses the intent of the game: the player should play one character, with AI companions in support (D21, D22).
 
-**Next step (proposed):** a companions pass on the sandbox, built once Guillaume has reacted to the companion design proposed in the living GDD (6.2). It replaces the party of four player-controlled characters with one player character plus rule-driven companions, and rebalances the encounters for it. The balance pass planned after M1 waits for this.
+**Next step:** a companions pass on the sandbox, started on 15 Dec 2026 after Guillaume agreed the basis of the companion design (D23 to D27, 6.2). It replaces the party of four player-controlled characters with one player character plus rule-driven companions, and rebalances the encounters for it. The balance pass planned after M1 is replaced by this.
 
 ## M2. One run
 

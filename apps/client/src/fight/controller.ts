@@ -151,8 +151,13 @@ export function createFight(
 
   // --- commands -------------------------------------------------------------
 
-  /** Sends a command to the rules core and, if it is accepted, shows what happened. */
-  function run(command: Command, animate: boolean): CommandResult {
+  /**
+   * Sends a command to the rules core and, if it is accepted, shows what
+   * happened. A command of the player's clears the notice on screen; one the
+   * AI gives (a monster, a companion) leaves it, so a message for the player
+   * is not wiped by whoever acts next.
+   */
+  function run(command: Command, animate: boolean, byPlayer = false): CommandResult {
     player.flush();
     let result: CommandResult;
     try {
@@ -166,7 +171,7 @@ export function createFight(
     history.push(...result.events);
     aiStuck = false;
     cancelAi();
-    store.set({ state: result.state, mode: MOVE, notice: null });
+    store.set({ state: result.state, mode: MOVE, ...(byPlayer ? { notice: null } : {}) });
     player.play(result.events, result.state, { animate, done: settle });
     return result;
   }
@@ -181,7 +186,7 @@ export function createFight(
 
   function submit(command: Command): void {
     const mover = currentUnit(store.get().state);
-    const result = run(command, true);
+    const result = run(command, true, true);
     if (!result.ok) {
       notify(result.error, "error");
       return;

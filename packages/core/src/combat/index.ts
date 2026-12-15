@@ -11,6 +11,7 @@ export {
   canAttack,
 } from "./engine.ts";
 export { skillBlocker, skillTargets, skillArea } from "./skills.ts";
+export { triggerHolds } from "./triggers.ts";
 export { damageEstimate, skillSummary } from "./skill-effects.ts";
 export type { EffectSummary, SkillSummary, SkillUser } from "./skill-effects.ts";
 export { blockShare, strikeEstimate, strikeHitChance } from "./attack.ts";

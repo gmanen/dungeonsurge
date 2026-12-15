@@ -10,7 +10,6 @@ import {
   createCombat,
   encounterSetup,
   hexDistance,
-  partyBuilds,
   profileOf,
   readLoadout,
   readSkill,
@@ -20,9 +19,9 @@ import {
   type Hex,
   type Unit,
 } from "../src/index.ts";
-import { content } from "./helpers.ts";
+import { content, starterSquad } from "./helpers.ts";
 
-const starter = partyBuilds(content, "starter");
+const starter = starterSquad();
 const SEEDS = Array.from({ length: 10 }, (_, i) => i + 1);
 /** Profiles are played in full during the first rounds; later everybody closes in to end the fight. */
 const OPENING_ROUNDS = 5;

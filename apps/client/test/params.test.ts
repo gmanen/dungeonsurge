@@ -1,3 +1,4 @@
+import { partyMembers } from "@dungeonsurge/content";
 import { describe, expect, it } from "vitest";
 import { formatParams, parseParams } from "../src/params.ts";
 import {
@@ -72,7 +73,7 @@ describe("setup choices", () => {
     expect(model.encounter).toBe(encounter);
     expect(model.slots).toHaveLength(content.rules.party.size);
     expect(partyOf(content, model).map((b) => b.id)).toEqual(
-      party?.members.slice(0, content.rules.party.size),
+      party && partyMembers(party).slice(0, content.rules.party.size),
     );
     expect(setupProblems(content, model)).toEqual([]);
     expect(matchingParty(content, model)).toBe(party?.id);

@@ -53,7 +53,15 @@ export const CombatRulesSchema = z.strictObject({
 export const RulesSchema = z.strictObject({
   /** D20: active skills a character can take into a run. */
   loadoutLimit: PositiveInt,
+  /** Characters in a party: the player's own character plus its companions (D21). */
   party: z.strictObject({ size: PositiveInt }),
+  /** How companions read the fight (D23). Drafts to tune by playtest. */
+  companions: z.strictObject({
+    /** A basic attack that reaches this far or further is a ranged one ("your leader fights at range"). */
+    rangedReach: PositiveInt,
+    /** With no rule to apply and nobody to attack, a companion stays within this many hexes of its leader. */
+    followDistance: PositiveInt,
+  }),
   character: z.strictObject({
     /** Value of every stat before job bonuses and gear. */
     baseStat: z.number(),

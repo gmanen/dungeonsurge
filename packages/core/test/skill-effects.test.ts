@@ -6,7 +6,6 @@ import {
   effectiveMovement,
   maxHp,
   monsterUnitSpec,
-  partyBuilds,
   skillSummary,
   strikeEstimate,
   unitResources,
@@ -20,6 +19,7 @@ import {
   eventsOf,
   knows,
   spec,
+  starterSquad,
   startFight,
   stats,
   sureContent,
@@ -233,9 +233,9 @@ describe("questions the UI and the AI can ask", () => {
   });
 });
 
-describe("the starter party", () => {
+describe("the four starter characters", () => {
   it("brings its jobs' signature mechanics into the fight", () => {
-    const party: Placement[] = partyBuilds(content, "starter").map((build, i) => ({
+    const party: Placement[] = starterSquad().map((build, i) => ({
       team: "players",
       at: [-2, i],
       spec: buildUnitSpec(content, build),

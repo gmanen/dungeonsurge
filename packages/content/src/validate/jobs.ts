@@ -1,20 +1,36 @@
-import { jobAncestors } from "../jobs.ts";
+import { isCompanionJob, jobAncestors } from "../jobs.ts";
 import type { Checker } from "./context.ts";
 
-/** Job tree: one root, known parents, tiers and level requirements increase, no loops. */
+/** Job tree: one root, known parents, tiers and level requirements increase, no loops. Companion jobs stand outside it. */
 export const checkJobs: Checker = ({ c, err, checkStatMap }) => {
   const jobs = new Map(c.jobs.map((j) => [j.id, j]));
 
-  const roots = c.jobs.filter((j) => j.parents.length === 0);
+  const roots = c.jobs.filter((j) => j.parents.length === 0 && !isCompanionJob(j));
   if (roots.length !== 1) {
     err(
       `jobs: expected exactly one root job, found ${roots.map((j) => j.id).join(", ") || "none"}`,
     );
   }
   for (const job of c.jobs) {
+    if (isCompanionJob(job)) {
+      // Companion jobs (D22): one job per companion, outside the player's tree.
+      if (job.parents.length > 0) err(`jobs.${job.id}: companion jobs have no parents`);
+      if (job.role === undefined) err(`jobs.${job.id}: companion jobs need a role`);
+      if (job.versionOf !== undefined) {
+        const original = jobs.get(job.versionOf);
+        if (!original) err(`jobs.${job.id}: is a version of unknown job "${job.versionOf}"`);
+        else if (isCompanionJob(original)) {
+          err(`jobs.${job.id}: is a version of "${job.versionOf}", which is not a player job`);
+        }
+      }
+    } else {
+      if (job.versionOf !== undefined) err(`jobs.${job.id}: only companion jobs have versionOf`);
+      if (job.role !== undefined) err(`jobs.${job.id}: only companion jobs have a role`);
+    }
     for (const p of job.parents) {
       const parent = jobs.get(p);
       if (!parent) err(`jobs.${job.id}: unknown parent "${p}"`);
+      else if (isCompanionJob(parent)) err(`jobs.${job.id}: parent "${p}" is a companion job`);
       else if (parent.tier >= job.tier) err(`jobs.${job.id}: tier must be above parent "${p}"`);
       else if (parent.requirements.level > job.requirements.level) {
         err(

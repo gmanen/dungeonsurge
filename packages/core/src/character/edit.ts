@@ -13,7 +13,9 @@
  * Builds share the parts a change did not touch: treat them as read-only.
  */
 import {
+  buildHolder,
   indexContent,
+  isCompanionJob,
   rootJob,
   type Affix,
   type CharacterBuild,
@@ -28,6 +30,7 @@ import { jobPoints } from "./build.ts";
 import {
   countOf,
   gearSkills,
+  holderProblem,
   itemProblems,
   jobProblem,
   learnedEvolution,
@@ -60,18 +63,32 @@ export interface PointsSummary {
   perJob: Array<{ job: Job; spent: number; max: number | null }>;
 }
 
-/** A new character: the starting job only, no points spent, no gear. Level 1 unless given. */
+/**
+ * A new character: its first job only, no points spent, no gear. Level 1
+ * unless given. Without `job` it is the player's own character and starts at
+ * the root job; with a companion job id it is a companion of that job (D22).
+ */
 export function emptyBuild(
   content: Content,
-  options: { id: string; name: string; level?: number },
+  options: { id: string; name: string; level?: number; job?: string },
 ): CharacterBuild {
-  const root = rootJob(content);
-  if (!root) throw new Error("the job list has no starting job");
+  const first =
+    options.job === undefined ? rootJob(content) : indexContent(content).jobs.get(options.job);
+  if (!first) {
+    throw new Error(
+      options.job === undefined
+        ? "the job list has no starting job"
+        : `unknown job "${options.job}"`,
+    );
+  }
+  if (options.job !== undefined && !isCompanionJob(first)) {
+    throw new Error(`"${first.id}" is not a companion job: a character starts at the root job`);
+  }
   return {
     id: options.id,
     name: options.name,
     level: options.level ?? 1,
-    jobs: [root.id],
+    jobs: [first.id],
     skills: {},
     loadout: [],
     equipment: [],
@@ -136,6 +153,8 @@ export interface JobOption {
 
 function takeJobBlocker(content: Content, build: CharacterBuild, job: Job): string | null {
   if (build.jobs.includes(job.id)) return `${build.name} already holds ${job.name}.`;
+  const holder = holderProblem(content, build, job);
+  if (holder) return holder;
   if (job.parents.length === 0) return `${job.name} is where every character starts.`;
   return jobProblem(content, build, job, build.jobs);
 }
@@ -143,6 +162,7 @@ function takeJobBlocker(content: Content, build: CharacterBuild, job: Job): stri
 function dropJobBlocker(content: Content, build: CharacterBuild, job: Job): string | null {
   const { jobs, skills } = indexContent(content);
   if (!build.jobs.includes(job.id)) return `${build.name} does not hold ${job.name}.`;
+  if (isCompanionJob(job)) return `${build.name} is a ${job.name}; a companion keeps its job.`;
   if (job.parents.length === 0) return `Every character keeps ${job.name}, the starting job.`;
 
   // A later job that would be left without any of its parents.
@@ -165,9 +185,16 @@ function dropJobBlocker(content: Content, build: CharacterBuild, job: Job): stri
   return null;
 }
 
-/** Every job (hidden ones only once held): whether it is held, can be taken or dropped, and why not. */
+/**
+ * Every job this kind of character can hold (hidden ones only once held):
+ * whether it is held, can be taken or dropped, and why not. The player's
+ * character sees the job tree; a companion sees the companion jobs, of which
+ * it keeps the one it has (D22).
+ */
 export function jobOptions(content: Content, build: CharacterBuild): JobOption[] {
+  const companion = buildHolder(content, build) === "companion";
   return content.jobs
+    .filter((job) => isCompanionJob(job) === companion)
     .filter((job) => !job.hidden || build.jobs.includes(job.id))
     .map((job) => {
       const takeBlocker = takeJobBlocker(content, build, job);

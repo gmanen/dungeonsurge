@@ -2,6 +2,7 @@ import type { Content } from "@dungeonsurge/content";
 import { describe, expect, it } from "vitest";
 import {
   applyCommand,
+  buildUnitSpec,
   chooseCommand,
   createCombat,
   encounterSetup,
@@ -16,7 +17,17 @@ import {
   type Hex,
   type UnitSpec,
 } from "../src/index.ts";
-import { act, at, content, eventsOf, spec, startFight, sureContent, turnOf } from "./helpers.ts";
+import {
+  act,
+  at,
+  content,
+  eventsOf,
+  spec,
+  starterSquad,
+  startFight,
+  sureContent,
+  turnOf,
+} from "./helpers.ts";
 
 /** Plays the current unit's whole turn with the AI. `before[i]` is the state `commands[i]` was chosen in. */
 function playTurn(state: CombatState, c: Content = sureContent) {
@@ -83,7 +94,7 @@ describe("the AI contract", () => {
   it("gives the same command for the same state and leaves the state alone", () => {
     const setup = encounterSetup(content, {
       encounter: "goblin-camp",
-      party: partyBuilds(content, "starter"),
+      party: starterSquad(),
       seed: 3,
     });
     let state = createCombat(content, setup).state;
@@ -504,7 +515,7 @@ describe("autoplay for characters", () => {
     expect(between(state, "p2", "m1")).toBeGreaterThan(1);
   });
 
-  it("every character of every party in the data uses skills from its loadout", () => {
+  it("the leader of every party in the data uses skills from its loadout", () => {
     const encounter = content.encounters.find((e) => e.id === "goblin-camp")!.id;
     for (const party of content.parties) {
       const used = new Map<string, number>();
@@ -519,8 +530,9 @@ describe("autoplay for characters", () => {
           used.set(unit.id, (used.get(unit.id) ?? 0) + uses);
         }
       }
+      // Companions wait for their triggers (D23): whether those come up is not autoplay's doing.
       partyBuilds(content, party.id).forEach((build, i) => {
-        if (build.loadout.length === 0) return;
+        if (build.loadout.length === 0 || buildUnitSpec(content, build).role !== "leader") return;
         expect(
           used.get(`p${i + 1}`),
           `${party.id}: ${build.name} never used a skill`,

@@ -117,6 +117,13 @@ const SpendResourceEffectSchema = z.strictObject({
   resource: Id,
 });
 
+/** Removes these statuses from the chosen units. */
+const CleanseEffectSchema = z.strictObject({
+  type: z.literal("cleanse"),
+  to: EffectWhoSchema.optional(),
+  statuses: z.array(Id).min(1),
+});
+
 /**
  * The user runs in a straight line to the hex next to the targeted enemy.
  * Nothing may stand in the way. If the run is cut short (a trap on the way),
@@ -136,6 +143,7 @@ export const FollowUpEffectSchema = z.discriminatedUnion("type", [
   StatusEffectSchema,
   TerrainEffectSchema,
   PushEffectSchema,
+  CleanseEffectSchema,
   GainResourceEffectSchema,
   SpendResourceEffectSchema,
 ]);
@@ -155,6 +163,7 @@ export const SkillEffectSchema = z.discriminatedUnion("type", [
   StatusEffectSchema,
   TerrainEffectSchema,
   PushEffectSchema,
+  CleanseEffectSchema,
   GainResourceEffectSchema,
   SpendResourceEffectSchema,
   DashEffectSchema,
@@ -167,6 +176,41 @@ export const SkillRequirementSchema = z.discriminatedUnion("type", [
   /** No enemy stands next to the user. */
   z.strictObject({ type: z.literal("noEnemyAdjacent") }),
 ]);
+
+/**
+ * One condition of a trigger. "The leader" is the player's own character
+ * (D21); "the target" is the unit on the hex the skill is aimed at.
+ */
+export const TriggerConditionSchema = z.discriminatedUnion("type", [
+  /** The target carries at least one of these statuses. */
+  z.strictObject({ type: z.literal("targetHasStatus"), statuses: z.array(Id).min(1) }),
+  /** The target has less than this share of its HP left (0.5 = under half). */
+  z.strictObject({ type: z.literal("targetHpBelow"), ratio: Attr }),
+  /** The target is the leader. */
+  z.strictObject({ type: z.literal("targetIsLeader") }),
+  /** The target stands next to the leader. */
+  z.strictObject({ type: z.literal("targetAdjacentToLeader") }),
+  /**
+   * The target's basic attack reaches the leader from where the target
+   * stands. `minReach` keeps to attackers whose basic attack reaches at
+   * least that far (2 = ranged attackers only).
+   */
+  z.strictObject({ type: z.literal("targetThreatensLeader"), minReach: PositiveInt.optional() }),
+  /** The target is the enemy the leader attacked last. */
+  z.strictObject({ type: z.literal("targetIsLeaderFocus") }),
+  /** The target stands on one of these terrains. */
+  z.strictObject({ type: z.literal("targetOnTerrain"), terrains: z.array(Id).min(1) }),
+  /** The leader fights at range: its basic attack reaches at least 2 hexes. */
+  z.strictObject({ type: z.literal("leaderIsRanged") }),
+]);
+
+/**
+ * D23: WHEN a companion uses an active skill, as a rule the player can read.
+ * Every condition must hold. The conditions are part of the skill: the rules
+ * core refuses to aim it at anything else, whoever gives the command. Write
+ * the skill's `description` as the whole rule: "When ..., ...".
+ */
+export const TriggerSchema = z.array(TriggerConditionSchema).min(1);
 
 /** What a learned passive does, all the time. */
 export const PassiveRuleSchema = z.discriminatedUnion("type", [
@@ -200,6 +244,14 @@ export const ReactionRuleSchema = z.discriminatedUnion("type", [
    * weapon damage if the attacker is in reach.
    */
   z.strictObject({ type: z.literal("guard"), range: Attr, share: Attr, counter: Attr }),
+  /**
+   * Guard for the leader (D22): an enemy aims a weapon strike at the leader
+   * while the leader has no block ready, and the bearer is within `range`
+   * hexes of the leader. The bearer rushes to a free hex next to the leader
+   * (unless it stands there already) and takes the strike in the leader's
+   * place; its own block can then stop part of it.
+   */
+  z.strictObject({ type: z.literal("intercept"), range: Attr }),
 ]);
 
 export const SkillSchema = z.strictObject({
@@ -233,6 +285,8 @@ export const SkillSchema = z.strictObject({
   effects: z.array(SkillEffectSchema).min(1).optional(),
   /** Active skills: what must be true to use the skill. */
   requires: z.array(SkillRequirementSchema).min(1).optional(),
+  /** Active skills: when a companion uses the skill, and what it may be aimed at (D23). */
+  trigger: TriggerSchema.optional(),
   /** Passive skills: what the skill does all the time. */
   passive: z.array(PassiveRuleSchema).min(1).optional(),
   /** Reaction skills: when and how the skill fires. */
@@ -340,6 +394,7 @@ export type EffectWhere = z.infer<typeof EffectWhereSchema>;
 export type FollowUpEffect = z.infer<typeof FollowUpEffectSchema>;
 export type SkillEffect = z.infer<typeof SkillEffectSchema>;
 export type SkillRequirement = z.infer<typeof SkillRequirementSchema>;
+export type TriggerCondition = z.infer<typeof TriggerConditionSchema>;
 export type PassiveRule = z.infer<typeof PassiveRuleSchema>;
 export type ReactionRule = z.infer<typeof ReactionRuleSchema>;
 export type Skill = z.infer<typeof SkillSchema>;

@@ -24,6 +24,7 @@ import {
   gainResource,
   heal,
   pushUnit,
+  removeStatus,
   setResource,
   setTerrain,
 } from "./effects.ts";
@@ -76,6 +77,7 @@ export type EffectSummary =
     }
   | { type: "terrain"; at: EffectWhere; terrain: string; turns: number; potency: number }
   | { type: "push"; to: EffectWho; distance: number }
+  | { type: "cleanse"; to: EffectWho; statuses: string[] }
   | { type: "gainResource"; resource: string; amount: number }
   | { type: "spendResource"; resource: string }
   | { type: "dash"; gain?: { resource: string; perHex: number } };
@@ -202,6 +204,8 @@ function summariseEffect(
       };
     case "push":
       return { type: "push", to: effect.to ?? "target", distance: count(value(effect.distance)) };
+    case "cleanse":
+      return { type: "cleanse", to: effect.to ?? "target", statuses: [...effect.statuses] };
     case "gainResource":
       return { type: "gainResource", resource: effect.resource, amount: value(effect.amount) };
     case "spendResource":
@@ -373,6 +377,14 @@ function applyEffect(cast: Cast, effect: EffectSummary): boolean {
       for (const unit of chosenUnits(cast, effect.to)) {
         if (unit.id === user.id) continue;
         pushUnit(ctx, unit, hexDirection(user.position, unit.position), effect.distance);
+      }
+      return true;
+
+    case "cleanse":
+      for (const unit of chosenUnits(cast, effect.to)) {
+        for (const status of effect.statuses) {
+          if (unit.statuses.some((s) => s.status === status)) removeStatus(ctx, unit, status);
+        }
       }
       return true;
 
