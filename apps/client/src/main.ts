@@ -1,43 +1,159 @@
 /**
- * M0 placeholder client: draws a hex arena from the rules core and shows that
- * game data loads. The real combat sandbox comes in M1.
+ * Dungeon Surge M1 client: a combat sandbox. A setup screen picks the
+ * encounter, the party and the seed; the fight screen plays it. The client
+ * holds no rules: it shows the state from the rules core and sends commands.
  */
-import { Application, Graphics } from "pixi.js";
-import { hex, hexDistance, hexesWithin } from "@dungeonsurge/core";
-import { loadContent } from "@dungeonsurge/content";
-import { hexCorners, hexToPixel } from "./layout.ts";
+import { loadContent, type Content } from "@dungeonsurge/content";
+import { createArenaRenderer, type ArenaRenderer } from "./fight/renderer.ts";
+import { openFightScreen, type FightScreen } from "./fight/screen.ts";
+import type { TestHook } from "./hook.ts";
+import { h, replace } from "./dom.ts";
+import { formatParams, parseParams, type LinkParams } from "./params.ts";
+import {
+  fightChoice,
+  modelFromParams,
+  paramsFromModel,
+  setupProblems,
+  type SetupModel,
+} from "./setup/model.ts";
+import { openSetupScreen } from "./setup/screen.ts";
+import "./style.css";
 
-const HEX_SIZE = 28;
-const ARENA_RADIUS = 5;
+const message = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
 
-async function main() {
-  const content = loadContent();
-  const app = new Application();
-  await app.init({ resizeTo: window, background: "#14161c", antialias: true });
-  document.body.appendChild(app.canvas);
-
-  const grid = new Graphics();
-  const origin = hex(0, 0);
-  for (const h of hexesWithin(origin, ARENA_RADIUS)) {
-    const { x, y } = hexToPixel(h, HEX_SIZE);
-    const shade = 0x2a2f3a + hexDistance(origin, h) * 0x030303;
-    grid
-      .poly(hexCorners(x, y, HEX_SIZE - 1))
-      .fill(shade)
-      .stroke({ width: 1, color: 0x4a5160 });
+async function boot(root: HTMLElement): Promise<void> {
+  let content: Content;
+  try {
+    content = loadContent();
+  } catch (error) {
+    replace(root, h("pre", { class: "fatal" }, message(error)));
+    return;
   }
-  app.stage.addChild(grid);
 
-  const center = () => grid.position.set(app.screen.width / 2, app.screen.height / 2);
-  center();
-  app.renderer.on("resize", center);
+  let renderer: ArenaRenderer | null = null;
+  /** One Pixi application for the whole page, created when the first fight starts. */
+  let rendererReady: Promise<ArenaRenderer> | null = null;
+  let screen: { close(): void } | null = null;
+  let fightScreen: FightScreen | null = null;
+  let kind: TestHook["screen"] = "loading";
 
-  const hud = document.getElementById("hud");
-  if (hud) {
-    hud.textContent =
-      `Dungeon Surge M0. Data loaded: ${content.jobs.length} jobs, ${content.skills.length} skills, ` +
-      `${content.monsters.length} monsters.`;
+  const link = modelFromParams(content, parseParams(window.location.search));
+  let model: SetupModel = link.model;
+
+  /** Keeps the address bar a link to what is on screen. */
+  function setUrl(params: LinkParams | null): void {
+    const query = params ? formatParams(params) : "";
+    window.history.replaceState(null, "", `${window.location.pathname}${query}`);
   }
+
+  function showSetup(notes: string[] = []): void {
+    screen?.close();
+    fightScreen = null;
+    kind = "setup";
+    setUrl(null);
+    screen = openSetupScreen({
+      content,
+      root,
+      model,
+      notes,
+      onChange: (next) => {
+        model = next;
+      },
+      onStart: (next) => {
+        model = next;
+        void showFight();
+      },
+    });
+  }
+
+  async function showFight(): Promise<void> {
+    const problems = setupProblems(content, model);
+    if (problems.length > 0) {
+      showSetup(problems);
+      return;
+    }
+    try {
+      rendererReady ??= createArenaRenderer();
+      renderer = await rendererReady;
+      screen?.close();
+      fightScreen = openFightScreen({
+        content,
+        root,
+        renderer,
+        choice: fightChoice(content, model),
+        auto: model.auto,
+        speed: model.speed,
+        onBack: () => showSetup(),
+        onRestart: (seed) => {
+          model = { ...model, seed };
+          void showFight();
+        },
+        onSettings: (settings) => {
+          model = { ...model, ...settings };
+          setUrl(paramsFromModel(content, model));
+        },
+      });
+      screen = fightScreen;
+      kind = "fight";
+      setUrl(paramsFromModel(content, model));
+    } catch (error) {
+      console.error(error);
+      showSetup([`The fight could not start: ${message(error)}`]);
+    }
+  }
+
+  const fight = () => fightScreen?.fight ?? null;
+  const hook: TestHook = {
+    get screen() {
+      return kind;
+    },
+    content,
+    get state() {
+      return fight()?.store.get().state ?? null;
+    },
+    get view() {
+      return fight()?.store.get().view ?? null;
+    },
+    get busy() {
+      return fight()?.store.get().busy ?? false;
+    },
+    get events() {
+      return fight()?.events() ?? [];
+    },
+    get commands() {
+      return fight()?.commands() ?? [];
+    },
+    get log() {
+      return (
+        fight()
+          ?.store.get()
+          .log.map((line) => line.text) ?? []
+      );
+    },
+    start(params) {
+      const next = modelFromParams(content, params, model);
+      const problems = [...next.notes, ...setupProblems(content, next.model)];
+      if (problems.length > 0) throw new Error(problems.join(" "));
+      model = next.model;
+      void showFight();
+    },
+    command(command) {
+      return fight()?.command(command) ?? { ok: false, error: "No fight is running." };
+    },
+    step: () => fight()?.step() ?? null,
+    runToEnd: (maxCommands) => fight()?.runToEnd(maxCommands) ?? null,
+    whenIdle: () => fight()?.whenIdle() ?? Promise.resolve(),
+    setAuto: (on) => fight()?.setAuto(on),
+    setSpeed: (speed) => fight()?.setSpeed(speed),
+    hexCenter: (hex) => (fight() && renderer ? renderer.hexCenter(hex) : null),
+    setup: () => showSetup(),
+  };
+  window.__ds = hook;
+
+  if (link.start) await showFight();
+  else showSetup(link.notes);
 }
 
-void main();
+const root = document.getElementById("app");
+if (root) void boot(root);

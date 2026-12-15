@@ -1,0 +1,58 @@
+/**
+ * Placeholder look of the arena. Colours that mean something in the game
+ * (statuses, terrain, rarities) come from the data, not from here.
+ */
+export const THEME = {
+  background: 0x14161c,
+  floor: 0x262d3a,
+  floorEdge: 0x465066,
+  wall: 0x5b6474,
+  wallTop: 0x7a8496,
+  wallEdge: 0x0c0e12,
+  /** Token fill and edge per team; `other` covers a team this client does not know. */
+  teams: {
+    players: { fill: 0x2f7fd0, edge: 0x9fd0ff },
+    monsters: { fill: 0xc04a3c, edge: 0xffb3a6 },
+    other: { fill: 0x70757f, edge: 0xd0d4dc },
+  } as Record<string, { fill: number; edge: number }>,
+  elite: 0xffc93c,
+  activeRing: 0xffe066,
+  selectedRing: 0xffffff,
+  move: 0x58a6ff,
+  /** Highlight colour by who an action is aimed at; `other` is the fallback. */
+  aims: {
+    enemy: 0xff6b5a,
+    ally: 0x5fd38d,
+    self: 0x5fd38d,
+    ground: 0xffc04a,
+    other: 0xffc04a,
+  } as Record<string, number>,
+  hpHigh: 0x57c26a,
+  hpMid: 0xe0a030,
+  hpLow: 0xd9463e,
+  /** Floating number colour by damage kind; `other` is the fallback. */
+  damage: { physical: 0xffffff, magic: 0xc9a2ff, pure: 0xffe08a, other: 0xffffff } as Record<
+    string,
+    number
+  >,
+  heal: 0x6ee08a,
+  miss: 0xb8c0cc,
+  crit: 0xffd23c,
+  skill: 0xffe9a8,
+  reaction: 0x8fe3ff,
+  resource: 0x9fd0ff,
+  down: 0xff7a6e,
+  text: 0xffffff,
+};
+
+export const teamColors = (team: string): { fill: number; edge: number } =>
+  THEME.teams[team] ?? (THEME.teams.other as { fill: number; edge: number });
+
+export const aimColor = (aim: string): number => THEME.aims[aim] ?? (THEME.aims.other as number);
+
+export const damageColor = (kind: string): number =>
+  THEME.damage[kind] ?? (THEME.damage.other as number);
+
+export function hpColor(ratio: number): number {
+  return ratio > 0.5 ? THEME.hpHigh : ratio > 0.25 ? THEME.hpMid : THEME.hpLow;
+}
