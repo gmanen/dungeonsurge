@@ -108,6 +108,7 @@ export function createActionBar(
         view: snapshot.view,
         mode: snapshot.mode,
         interactive,
+        controlCompanions: snapshot.controlCompanions,
       });
       whenChanged(JSON.stringify(bar), () => {
         element.classList.toggle("is-waiting", !bar.interactive);

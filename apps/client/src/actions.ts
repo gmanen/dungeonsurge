@@ -1,6 +1,9 @@
 /**
- * What the action bar shows for the unit whose turn it is: Attack, one button
- * per loadout skill, End turn. Pure: every "can I?" comes from a core query.
+ * What the action bar shows: Attack, one button per loadout skill, End turn,
+ * for the unit the player commands. That is their own character, on its turn
+ * and while anybody else acts: a companion's rules are not buttons (D26). Only
+ * the debug switch "Control companions" puts a companion's actions here, on
+ * its turn. Pure: every "can I?" comes from a core query.
  */
 import { indexContent, type Content } from "@dungeonsurge/content";
 import {
@@ -15,7 +18,7 @@ import {
 import { describeAttack, describeOnHit, skillName } from "./describe.ts";
 import type { UiMode } from "./highlights.ts";
 import { SPACE } from "./keys.ts";
-import { attackBlocker } from "./rules.ts";
+import { attackBlocker, playerCharacter, playerCommands } from "./rules.ts";
 import { skillFacts } from "./skillText.ts";
 import { percent } from "./text.ts";
 
@@ -46,6 +49,7 @@ export interface ActionButton {
 }
 
 export interface ActionBar {
+  /** The unit whose actions these are; null when there is none to show. */
   unit: string | null;
   /** False while events play or the AI acts: the buttons are shown but do nothing. */
   interactive: boolean;
@@ -54,13 +58,25 @@ export interface ActionBar {
 
 export function actionBar(
   content: Content,
-  input: { state: CombatState; view: CombatState; mode: UiMode; interactive: boolean },
+  input: {
+    state: CombatState;
+    view: CombatState;
+    mode: UiMode;
+    interactive: boolean;
+    /** The debug switch: a companion's turn shows the companion's actions. */
+    controlCompanions?: boolean;
+  },
 ): ActionBar {
   const { state, view, mode, interactive } = input;
+  if (view.winner !== null) return { unit: null, interactive: false, buttons: [] };
   // While events play, describe the unit on screen; its real options come once they are done.
+  const acting = (view.turn ? view.units[view.turn.unit] : undefined) ?? null;
   const unit: Unit | null = interactive
     ? currentUnit(state)
-    : ((view.turn ? view.units[view.turn.unit] : undefined) ?? null);
+    : acting && playerCommands(acting, input.controlCompanions ?? false)
+      ? acting
+      : // Somebody else's turn: the bar stays the player's own character's.
+        playerCharacter(view);
   if (!unit) return { unit: null, interactive: false, buttons: [] };
 
   const index = indexContent(content);

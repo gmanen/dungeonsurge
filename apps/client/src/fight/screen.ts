@@ -1,19 +1,19 @@
 /** The fight screen: the Pixi arena in the middle, the HTML HUD around it. */
 import { indexContent, type Content } from "@dungeonsurge/content";
-import { currentUnit, hexEquals, hexKey, isBlocked, unitAt } from "@dungeonsurge/core";
+import { currentUnit, hexEquals, hexKey, isBlocked, leaderFocus, unitAt } from "@dungeonsurge/core";
 import { terrainName } from "../describe.ts";
 import { h, keyed, replace } from "../dom.ts";
 import { nothingLeftToDo } from "../actions.ts";
 import { computeHighlights, NO_HIGHLIGHTS } from "../highlights.ts";
 import { ENTER, ESCAPE, shortcutOf, SPACE } from "../keys.ts";
-import { hintFor } from "../hint.ts";
+import { hintFor, turnHeading } from "../hint.ts";
 import { createActionBar } from "../hud/actionBar.ts";
 import { createEndScreen } from "../hud/endScreen.ts";
 import { createLogPanel } from "../hud/logPanel.ts";
 import { createTurnOrder } from "../hud/turnOrder.ts";
-import { unitCard } from "../hud/unitCard.ts";
+import { FOCUS_NOTE, unitCard } from "../hud/unitCard.ts";
 import { unitLabels, type UnitLabel } from "../labels.ts";
-import { isPlayerControlled } from "../rules.ts";
+import { playerCommands, unitPart } from "../rules.ts";
 import { randomSeed, type FightChoice } from "../setup/model.ts";
 import { count } from "../text.ts";
 import { SPEEDS } from "../timing.ts";
@@ -28,11 +28,13 @@ export interface FightScreenOptions {
   choice: FightChoice;
   auto: boolean;
   speed: number;
+  /** The debug switch: the player commands the companions too. */
+  controlCompanions: boolean;
   onBack(): void;
   /** Start the fight again with this seed. */
   onRestart(seed: number): void;
-  /** Auto or speed changed: remembered for the next fight and the link. */
-  onSettings(settings: { auto: boolean; speed: number }): void;
+  /** Auto, speed or the debug switch changed: remembered for the next fight and the link. */
+  onSettings(settings: { auto: boolean; speed: number; controlCompanions: boolean }): void;
 }
 
 export interface FightScreen {
@@ -47,7 +49,12 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
   const { content, renderer, choice } = options;
   const fight = createFight(
     { content, animator: renderer },
-    { choice, auto: options.auto, speed: options.speed },
+    {
+      choice,
+      auto: options.auto,
+      speed: options.speed,
+      controlCompanions: options.controlCompanions,
+    },
   );
   const encounter = indexContent(content).encounters.get(choice.encounter);
 
@@ -69,7 +76,21 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
 
   const autoBox = h("input", {
     attrs: { type: "checkbox", id: "auto-toggle" },
-    on: { change: () => fight.setAuto(autoBox.checked) },
+    on: {
+      change: () => {
+        fight.setAuto(autoBox.checked);
+        releaseAfterClick(autoBox);
+      },
+    },
+  });
+  const controlBox = h("input", {
+    attrs: { type: "checkbox", id: "control-toggle" },
+    on: {
+      change: () => {
+        fight.setControl(controlBox.checked);
+        releaseAfterClick(controlBox);
+      },
+    },
   });
   const speedButtons = SPEEDS.map((speed) =>
     h(
@@ -105,7 +126,22 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
       h(
         "div",
         { class: "fight-controls" },
-        h("label", { class: "auto", title: "Let the AI play your party too" }, autoBox, " Auto"),
+        h(
+          "label",
+          { class: "auto", title: "Let the AI play your character too" },
+          autoBox,
+          " Auto",
+        ),
+        h(
+          "label",
+          {
+            class: "auto debug",
+            title:
+              "Debug: give the companions their orders yourself, instead of the AI playing them on their rules",
+          },
+          controlBox,
+          " Control companions",
+        ),
         h(
           "span",
           { class: "speeds", attrs: { role: "group", "aria-label": "Speed" } },
@@ -151,17 +187,26 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
 
     const unit = currentUnit(s.state);
     const interactive =
-      !s.busy && !s.auto && s.state.winner === null && unit !== null && isPlayerControlled(unit);
+      !s.busy &&
+      !s.auto &&
+      s.state.winner === null &&
+      unit !== null &&
+      playerCommands(unit, s.controlCompanions);
     const highlights = interactive
       ? computeHighlights(content, s.state, s.mode, s.hoverHex)
       : NO_HIGHLIGHTS;
     const inspected = inspectedUnit(s);
+    // The enemy the companions fall back on, and whose character it is the target of.
+    const focus = leaderFocus(s.view)?.id ?? null;
+    const leader = Object.values(s.view.units).find((u) => unitPart(u) === "leader");
+    const leaderName = leader ? name(leader.id) : undefined;
 
     renderer.setModel({
       content,
       view: s.view,
       highlights,
       inspected,
+      focus,
       hoverHex: s.hoverHex,
       speed: s.speed,
     });
@@ -177,38 +222,67 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
           (highlights.kind === "move" && highlights.reach.has(hexKey(hover)))));
     renderer.setCursor(attacks ? "crosshair" : clickable ? "pointer" : "default");
 
-    turnOrder.update(s, labels);
+    turnOrder.update(s, labels, focus);
     const bar = actionBar.update(s, interactive);
     logPanel.update(s.log);
     endScreen.update(s.view, choice.seed, labels, !s.busy);
 
     // Who is acting, with what is left of the turn.
     const active = s.view.turn ? s.view.units[s.view.turn.unit] : undefined;
-    actingChanged(JSON.stringify([active, s.view.turn, active && name(active.id)]), () => {
-      replace(
-        acting,
-        h("h3", null, active ? (isPlayerControlled(active) ? "Your turn" : "Enemy turn") : "Turn"),
-        active
-          ? unitCard(content, active, labels.get(active.id) as UnitLabel, {
-              turn: s.view.turn,
-              name,
-            })
-          : h("p", { class: "muted" }, s.view.winner !== null ? "The fight is over." : "..."),
-      );
-    });
+    const heading = turnHeading(active, s.controlCompanions);
+    actingChanged(
+      JSON.stringify([
+        active,
+        s.view.turn,
+        active && name(active.id),
+        heading,
+        leaderName,
+        s.controlCompanions,
+      ]),
+      () => {
+        replace(
+          acting,
+          h("h3", { attrs: { "data-turn": active ? unitPart(active) : "" } }, heading),
+          active
+            ? unitCard(content, active, labels.get(active.id) as UnitLabel, {
+                turn: s.view.turn,
+                name,
+                leader: leaderName,
+                focus: focus === active.id,
+                controlCompanions: s.controlCompanions,
+              })
+            : h("p", { class: "muted" }, s.view.winner !== null ? "The fight is over." : "..."),
+        );
+      },
+    );
 
     // The hovered or pinned unit, and the ground under the pointer.
     const target = inspected !== null ? s.view.units[inspected] : undefined;
     const ground = hover ? s.view.arena.terrain[hexKey(hover)] : undefined;
     const wall = hover !== null && isBlocked(s.view, hover);
     inspectChanged(
-      JSON.stringify([target, target && name(target.id), ground, wall, s.selected === inspected]),
+      JSON.stringify([
+        target,
+        target && name(target.id),
+        ground,
+        wall,
+        s.selected === inspected,
+        leaderName,
+        focus === inspected,
+        s.controlCompanions,
+      ]),
       () => {
         const terrain = ground ? indexContent(content).terrains.get(ground.terrain) : undefined;
         replace(
           inspect,
           h("h3", null, target && s.selected === target.id ? "Inspect (pinned)" : "Inspect"),
-          target && unitCard(content, target, labels.get(target.id) as UnitLabel, { name }),
+          target &&
+            unitCard(content, target, labels.get(target.id) as UnitLabel, {
+              name,
+              leader: leaderName,
+              focus: focus === target.id,
+              controlCompanions: s.controlCompanions,
+            }),
           ground &&
             h(
               "div",
@@ -261,12 +335,22 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
       hint.textContent = notice ? notice.text : prompt;
     });
 
-    controlsChanged(JSON.stringify([s.auto, s.speed]), () => {
+    // The marker on the arena explains itself to a pointer resting on it.
+    const onFocus =
+      hover !== null && focus !== null && unitAt(s.view, hover)?.id === focus ? FOCUS_NOTE : "";
+    if (host.title !== onFocus) host.title = onFocus;
+
+    controlsChanged(JSON.stringify([s.auto, s.speed, s.controlCompanions]), () => {
       autoBox.checked = s.auto;
+      controlBox.checked = s.controlCompanions;
       for (const button of speedButtons) {
         button.classList.toggle("is-active", Number(button.dataset.speed) === s.speed);
       }
-      options.onSettings({ auto: s.auto, speed: s.speed });
+      options.onSettings({
+        auto: s.auto,
+        speed: s.speed,
+        controlCompanions: s.controlCompanions,
+      });
     });
   }
 
@@ -289,8 +373,11 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
    * as soon as any key is pressed.)
    */
   let clicked: Element | null = null;
+  /** What the pointer last went down on, until a key is pressed. */
+  let pointed: EventTarget | null = null;
   function onPointerDown(e: PointerEvent): void {
     clicked = e.target instanceof Element ? e.target.closest("button") : null;
+    pointed = e.target;
   }
   function onFocusOut(e: FocusEvent): void {
     if (e.target === clicked) clicked = null;
@@ -307,7 +394,17 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
     return target !== clicked || fight.store.get().state.winner !== null;
   }
 
+  /**
+   * A checkbox of the header ticked with the mouse gives the focus back: left
+   * on the box, the next Space would untick it instead of ending the turn.
+   * Ticked with the keyboard it keeps the focus, like a button reached with Tab.
+   */
+  function releaseAfterClick(box: HTMLInputElement): void {
+    if (pointed instanceof Node && box.closest("label")?.contains(pointed)) box.blur();
+  }
+
   function onKey(e: KeyboardEvent): void {
+    pointed = null;
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
     const tag = e.target instanceof HTMLElement ? e.target.tagName : "";
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;

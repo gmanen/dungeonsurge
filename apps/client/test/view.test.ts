@@ -7,7 +7,7 @@ import {
 } from "@dungeonsurge/core";
 import { eventTiming, clampSpeed, STEP_MS } from "../src/timing.ts";
 import { applyEvent, openingView } from "../src/view.ts";
-import { content, firstFight } from "./helpers.ts";
+import { companionFight, content, firstFight, unitOfPart } from "./helpers.ts";
 
 /** The event types this client animates. A rules core that adds one is allowed to: see the test below. */
 const KNOWN = new Set([
@@ -38,6 +38,8 @@ function visible(state: CombatState) {
     order: state.order,
     turn: state.turn?.unit ?? null,
     winner: state.winner,
+    // The enemy the leader attacked last: what its companions follow (D21).
+    focus: state.focus ?? null,
     terrain: Object.fromEntries(
       Object.entries(state.arena.terrain).map(([key, t]) => [key, t.terrain]),
     ),
@@ -172,6 +174,42 @@ describe("the view that plays events back", () => {
     expect(applyEvent(state, event, state, content).arena.terrain["0,1"]?.moveCost).toBe(
       slow.moveCost,
     );
+  });
+
+  it("the leader's target shows when its attack plays: not before, and not for ever", () => {
+    const open = companionFight();
+    const leader = unitOfPart(open, "leader");
+    const enemy = unitOfPart(open, "enemy");
+    expect(open.focus).toBeUndefined();
+    // The fight after the leader's command: the engine has noted whom it attacked.
+    const final: CombatState = { ...open, focus: enemy.id };
+    const attack: CombatEvent = {
+      type: "attacked",
+      unit: leader.id,
+      target: enemy.id,
+      hit: true,
+      crit: false,
+    };
+
+    // Events before the attack leave the marker where it was.
+    const walked = applyEvent(
+      open,
+      { type: "moved", unit: leader.id, path: [leader.position] },
+      final,
+    );
+    expect(walked.focus).toBeUndefined();
+    expect(applyEvent(walked, attack, final).focus).toBe(enemy.id);
+    // A skill aimed at an enemy sets it the same way.
+    const used: CombatEvent = {
+      type: "skillUsed",
+      unit: leader.id,
+      skill: "any",
+      target: enemy.position,
+      area: [enemy.position],
+    };
+    expect(applyEvent(open, used, final).focus).toBe(enemy.id);
+    // And a fight that no longer has one shows none.
+    expect("focus" in applyEvent(final, attack, open)).toBe(false);
   });
 
   it("ignores an event type it does not know, and events about units it has never seen", () => {

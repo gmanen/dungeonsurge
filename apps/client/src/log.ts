@@ -27,6 +27,19 @@ export interface Names {
   mana?(id: string): number | undefined;
   /** True when the unit, as shown before the event, bears a status with this flag ("stun"...). */
   hasFlag?(id: string, flag: string): boolean;
+  /** What the unit is to the player: their own character ("leader"), a companion or an enemy. */
+  part?(id: string): "leader" | "companion" | "enemy" | undefined;
+  /**
+   * Why a unit uses a skill on a hex: the skill's trigger from the data, in
+   * the words of this fight ("it is Weak"). Undefined for a skill without one.
+   */
+  reason?(unit: string, skill: string, target: Hex): string | undefined;
+  /** What the fight shows about an attack's target, for a companion: "Brakk's target". */
+  attackNote?(unit: string, target: string): string | undefined;
+  /** The rule a reaction skill follows in the data: "block", "guard", "intercept"... */
+  reaction?(skill: string): string | undefined;
+  /** The player's own character, when it is down: its fall is what loses a fight (D25). */
+  fallenLeader?(): string | undefined;
 }
 
 /** Any event: the ones in the contract today, or one added later. */
@@ -40,11 +53,15 @@ export function describeEvent(input: AnyEvent, names: Names): LogLine {
   switch (event.type) {
     case "roundStarted":
       return { tone: "system", text: `Round ${event.round} begins.` };
-    case "turnStarted":
+    case "turnStarted": {
       // A stunned unit's turn starts and ends by itself.
-      return names.hasFlag?.(event.unit, "stun")
-        ? { tone: "status", text: `${names.unit(event.unit)} is stunned and loses the turn.` }
-        : { tone: "minor", text: `${names.unit(event.unit)}'s turn.` };
+      if (names.hasFlag?.(event.unit, "stun")) {
+        return { tone: "status", text: `${names.unit(event.unit)} is stunned and loses the turn.` };
+      }
+      // Companions play themselves: say so, or their moves look like the player's.
+      const companion = names.part?.(event.unit) === "companion" ? " (companion)" : "";
+      return { tone: "minor", text: `${names.unit(event.unit)}'s turn${companion}.` };
+    }
     case "turnEnded":
       // Stunned in the middle of its own turn (charged ground): the turn is cut short.
       return names.hasFlag?.(event.unit, "stun")
@@ -59,9 +76,10 @@ export function describeEvent(input: AnyEvent, names: Names): LogLine {
     }
     case "attacked": {
       const outcome = !event.hit ? "miss" : event.crit ? "critical hit!" : "hit";
+      const note = names.attackNote?.(event.unit, event.target);
       return {
         tone: "action",
-        text: `${names.unit(event.unit)} attacks ${names.unit(event.target)}: ${outcome}`,
+        text: `${names.unit(event.unit)} attacks ${names.unit(event.target)}${note ? ` (${note})` : ""}: ${outcome}`,
       };
     }
     case "skillUsed": {
@@ -73,7 +91,10 @@ export function describeEvent(input: AnyEvent, names: Names): LogLine {
           : target === user
             ? ""
             : ` on ${target}`;
-      return { tone: "action", text: `${user} uses ${names.skill(event.skill)}${on}.` };
+      // A rule with a trigger (D23): the log says what set it off.
+      const reason = names.reason?.(event.unit, event.skill, event.target);
+      const why = reason ? `: ${reason}` : "";
+      return { tone: "action", text: `${user} uses ${names.skill(event.skill)}${on}${why}.` };
     }
     case "damaged": {
       const from =
@@ -141,26 +162,41 @@ export function describeEvent(input: AnyEvent, names: Names): LogLine {
       };
     case "pushed":
       return { tone: "action", text: `${names.unit(event.unit)} is pushed to ${where(event.to)}.` };
-    case "reacted":
-      return {
-        tone: "action",
-        text: `${names.unit(event.unit)} reacts with ${names.skill(event.skill)}.`,
-      };
+    case "reacted": {
+      const who = names.unit(event.unit);
+      const skill = names.skill(event.skill);
+      if (event.protects === undefined || event.protects === event.unit) {
+        return { tone: "action", text: `${who} reacts with ${skill}.` };
+      }
+      // A reaction for somebody else: what it does comes from its rule in the data.
+      const whom = names.unit(event.protects);
+      const kind = names.reaction?.(event.skill);
+      const text =
+        kind === "intercept"
+          ? `${who} steps in to take the hit for ${whom} (${skill}).`
+          : kind === "guard"
+            ? `${who} takes part of the hit for ${whom} (${skill}).`
+            : `${who} reacts with ${skill} to protect ${whom}.`;
+      return { tone: "action", text };
+    }
     case "downed":
       return { tone: "harm", text: `${names.unit(event.unit)} is down.` };
     case "combatEnded":
-      return {
-        tone: "system",
-        text:
-          event.winner === "players"
-            ? "The party wins."
-            : event.winner === "monsters"
-              ? "The monsters win."
-              : "Nobody is left standing.",
-      };
+      return { tone: "system", text: endSentence(event.winner, names.fallenLeader?.()) };
     default:
       return { tone: "status", text: describeUnknown(input as Record<string, unknown>, names) };
   }
+}
+
+/**
+ * How a fight ended, in a sentence. With the player's own character down the
+ * fight is lost whoever still stands (D25): `fallenLeader` is its name.
+ */
+export function endSentence(winner: string, fallenLeader?: string): string {
+  if (winner === "players") return "The party wins.";
+  if (winner === "draw") return "Nobody is left standing.";
+  if (fallenLeader !== undefined) return `${fallenLeader} is down: the fight is lost.`;
+  return winner === "monsters" ? "The monsters win." : `Winner: ${winner}.`;
 }
 
 /**
