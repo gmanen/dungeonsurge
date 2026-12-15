@@ -11,4 +11,7 @@ export const checkRules: Checker = ({ c, err, ids }) => {
     err(`rules.combat.unarmed: unknown attack stat "${combat.unarmed.stat}"`);
   }
   if (combat.hit.min > combat.hit.max) err("rules.combat.hit: min is above max");
+  if (combat.facing.flankFrom > combat.facing.rearFrom) {
+    err("rules.combat.facing: the flank starts after the rear");
+  }
 };

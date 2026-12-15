@@ -30,3 +30,19 @@ export function skillAttributes(
   }
   return out;
 }
+
+/**
+ * Names of every attribute a skill can read: its own and those inherited from
+ * the skills it evolves (D10).
+ */
+export function skillAttributeNames(content: Pick<Content, "skills">, skill: Skill): Set<string> {
+  const byId = new Map(content.skills.map((s) => [s.id, s]));
+  const names = new Set<string>();
+  const seen = new Set<string>();
+  for (let s: Skill | undefined = skill; s && !seen.has(s.id);) {
+    seen.add(s.id);
+    for (const name of Object.keys(s.attributes)) names.add(name);
+    s = s.evolves === undefined ? undefined : byId.get(s.evolves);
+  }
+  return names;
+}

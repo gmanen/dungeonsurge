@@ -11,7 +11,8 @@
     "damage": { "statScale": 0.5, "armorReduction": 0.5, "minimum": 1 },
     "hit": { "base": 0.85, "perPoint": 0.02, "min": 0.5, "max": 0.98 },
     "crit": { "base": 0.05, "perDex": 0.01, "multiplier": 1.5 },
-    "unarmed": { "range": 1, "damage": 2, "stat": "str" }
+    "unarmed": { "range": 1, "damage": 2, "stat": "str" },
+    "facing": { "flankFrom": 2, "rearFrom": 3 }
   },
   "elite": {
     "winsToElite": 1,

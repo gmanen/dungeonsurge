@@ -39,6 +39,15 @@ export const CombatRulesSchema = z.strictObject({
   crit: z.strictObject({ base: z.number(), perDex: z.number(), multiplier: z.number() }),
   /** Basic attack of a character with no weapon. */
   unarmed: AttackSchema,
+  /**
+   * Where a hit comes from, counted in sixths of a turn between the way the
+   * target faces and the attacker (0 = straight ahead, 3 = directly behind):
+   * from `flankFrom` it is a flank hit, from `rearFrom` a rear hit.
+   */
+  facing: z.strictObject({
+    flankFrom: z.number().int().min(1).max(3),
+    rearFrom: z.number().int().min(1).max(3),
+  }),
 });
 
 export const RulesSchema = z.strictObject({
