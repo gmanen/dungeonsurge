@@ -211,8 +211,10 @@ describe("gear affixes", () => {
 describe("skills and loadout of the unit", () => {
   it("knows every skill it spent points on, at that level", () => {
     const unit = buildUnitSpec(content, preset("mage-fire"));
+    // Plus the Mage's signature mechanic, which comes with the job and costs no points.
     expect(unit.skills).toEqual({
       "keen-eye": 1,
+      "elemental-attunement": 1,
       firebolt: 5,
       "frost-nova": 3,
       "spark-line": 3,
@@ -260,6 +262,7 @@ describe("skills and loadout of the unit", () => {
     ).toBeUndefined();
     expect(knownSkills(withInnate, preset("warrior-sword-and-board"))).toEqual({
       "first-aid": 1,
+      momentum: 1,
       swipe: 4,
       charge: 3,
       toughness: 3,

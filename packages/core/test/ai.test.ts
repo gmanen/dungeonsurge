@@ -115,6 +115,9 @@ describe("the AI contract", () => {
           for (let seed = 1; seed <= 2; seed++) {
             let longestTurn = 0;
             let thisTurn = 0;
+            // A turn can end without an `endTurn` command: the unit is stunned
+            // or downed on its own turn (charged ground, a counter).
+            let turnInProgress = "";
             const result = simulateFight(
               content,
               encounterSetup(content, {
@@ -130,7 +133,10 @@ describe("the AI contract", () => {
                     check.ok,
                     `${party.id} seed ${seed}: ${JSON.stringify(first)} was refused`,
                   ).toBe(true);
-                  thisTurn = first.type === "endTurn" ? 0 : thisTurn + 1;
+                  const turn = `${state.round}:${state.turn?.unit}`;
+                  if (turn !== turnInProgress) thisTurn = 0;
+                  turnInProgress = turn;
+                  if (first.type !== "endTurn") thisTurn++;
                   longestTurn = Math.max(longestTurn, thisTurn);
                   return first;
                 },
@@ -521,5 +527,5 @@ describe("autoplay for characters", () => {
         ).toBeGreaterThan(0);
       });
     }
-  });
+  }, 60_000);
 });

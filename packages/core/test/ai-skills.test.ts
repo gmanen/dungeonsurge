@@ -1,9 +1,10 @@
 /**
- * The AI uses skills it has never heard of: everything below runs on skills
- * invented for the tests, described only the way skills.json describes them
- * (target, range, area, cooldown, cost, attributes).
+ * The AI uses skills it has never heard of: everything below runs on skills,
+ * statuses and a terrain invented for the tests, described only the way the
+ * data files describe them (target, range, area, cooldown, cost, attributes
+ * and effects; a status by its polarity, rules and flags).
  */
-import type { Content, Skill, Targeting } from "@dungeonsurge/content";
+import type { Content, Skill, SkillEffect, Status, Targeting } from "@dungeonsurge/content";
 import { describe, expect, it } from "vitest";
 import {
   chooseCommand,
@@ -30,6 +31,7 @@ const invented = (
   id: string,
   targeting: Targeting,
   attributes: Record<string, number>,
+  effects: SkillEffect[],
   extra: Partial<Skill> = {},
 ): Skill => ({
   id,
@@ -43,57 +45,127 @@ const invented = (
   attributes: Object.fromEntries(
     Object.entries(attributes).map(([name, base]) => [name, { base, perLevel: 0 }]),
   ),
+  effects,
+  ...extra,
+});
+const status = (id: string, polarity: Status["polarity"], extra: Partial<Status>): Status => ({
+  id,
+  name: id,
+  color: "#888888",
+  description: id,
+  polarity,
   ...extra,
 });
 
-/** The real rules without luck, plus the invented skills. */
+/** The real rules without luck, plus the invented skills, statuses and terrain. */
 const c: Content = (() => {
   const copy = JSON.parse(JSON.stringify(sureContent)) as Content;
+  copy.statuses.push(
+    status("emboldened", "buff", { rules: [{ type: "damageDealt", perPotency: 1 }] }),
+    status("warded", "buff", { rules: [{ type: "damageTaken", perPotency: -1 }] }),
+    status("braced", "buff", { rules: [{ type: "damageTaken", perPotency: -1 }] }),
+    status("snared", "debuff", { flags: ["root"] }),
+    // Nothing in its data says what it does: only that it is bad for whoever carries it.
+    status("cursed", "debuff", {}),
+  );
+  copy.terrains.push({
+    id: "embers",
+    name: "embers",
+    color: "#888888",
+    description: "embers",
+    rules: [{ type: "damage", on: ["enter", "turnStart"], kind: "magic" }],
+  });
+  const mend: SkillEffect[] = [{ type: "heal", amount: "heal" }];
+  const bolt: SkillEffect[] = [
+    { type: "damage", amount: "damage", kind: "magic", scalesWith: "int" },
+  ];
   copy.skills.push(
-    invented("mend", { target: "ally", range: 3, area: single }, { heal: 10 }),
-    invented(
-      "costly-mend",
-      { target: "ally", range: 3, area: single },
-      { heal: 10 },
-      {
-        cost: { mana: 5 },
-      },
-    ),
-    invented("bolt", { target: "enemy", range: 4, area: single }, { damage: 8 }),
-    invented(
-      "costly-bolt",
-      { target: "enemy", range: 4, area: single },
-      { damage: 8 },
-      {
-        cost: { mana: 5 },
-      },
-    ),
+    invented("mend", { target: "ally", range: 3, area: single }, { heal: 10 }, mend),
+    invented("costly-mend", { target: "ally", range: 3, area: single }, { heal: 10 }, mend, {
+      cost: { mana: 5 },
+    }),
+    invented("bolt", { target: "enemy", range: 4, area: single }, { damage: 8 }, bolt),
+    invented("costly-bolt", { target: "enemy", range: 4, area: single }, { damage: 8 }, bolt, {
+      cost: { mana: 5 },
+    }),
     invented(
       "blast",
       { target: "ground", range: 4, area: { shape: "radius", size: 1 } },
-      {
-        damage: 6,
-      },
+      { damage: 8 },
+      [{ type: "damage", to: "enemies", amount: "damage", kind: "magic", scalesWith: "int" }],
+      { cooldown: 3 },
+    ),
+    invented(
+      "scorch",
+      { target: "ground", range: 4, area: { shape: "radius", size: 1 } },
+      { damage: 6, emberTurns: 2, emberDamage: 2 },
+      [
+        { type: "damage", to: "enemies", amount: "damage", kind: "magic", scalesWith: "int" },
+        {
+          type: "terrain",
+          at: "area",
+          terrain: "embers",
+          turns: "emberTurns",
+          potency: "emberDamage",
+        },
+      ],
     ),
     invented(
       "whirl",
       { target: "self", range: 0, area: { shape: "radius", size: 1 } },
-      {
-        damageMultiplier: 1,
-      },
+      { damageMultiplier: 1 },
+      [{ type: "strike", to: "enemies", multiplier: "damageMultiplier" }],
     ),
     invented(
       "rally",
       { target: "self", range: 0, area: { shape: "radius", size: 2 } },
-      {
-        damageBonus: 0.2,
-      },
+      { damageBonus: 0.2, rallyTurns: 2 },
+      [
+        {
+          type: "status",
+          to: "allies",
+          status: "emboldened",
+          turns: "rallyTurns",
+          potency: "damageBonus",
+        },
+      ],
     ),
-    invented("ward", { target: "ally", range: 3, area: single }, { armorBonus: 2 }),
-    invented("snare", { target: "enemy", range: 3, area: single }, { rootTurns: 1 }),
-    invented("brace", { target: "self", range: 0, area: single }, { braceTurns: 2 }),
-    invented("judgement", { target: "enemy", range: 2, area: single }, { damagePerZeal: 5 }),
-    invented("stab", { target: "enemy", range: 1, area: single }, { flankMultiplier: 2 }),
+    invented("ward", { target: "ally", range: 3, area: single }, { wardShare: 0.2, wardTurns: 2 }, [
+      { type: "status", status: "warded", turns: "wardTurns", potency: "wardShare" },
+    ]),
+    invented("snare", { target: "enemy", range: 3, area: single }, { rootTurns: 1 }, [
+      { type: "status", status: "snared", turns: "rootTurns" },
+    ]),
+    invented("hex", { target: "enemy", range: 3, area: single }, { curseTurns: 2 }, [
+      { type: "status", status: "cursed", turns: "curseTurns" },
+    ]),
+    invented(
+      "brace",
+      { target: "self", range: 0, area: single },
+      { braceShare: 0.3, braceTurns: 2 },
+      [
+        {
+          type: "status",
+          to: "self",
+          status: "braced",
+          turns: "braceTurns",
+          potency: "braceShare",
+        },
+      ],
+    ),
+    invented(
+      "judgement",
+      { target: "enemy", range: 2, area: single },
+      { damagePerZeal: 5 },
+      [
+        { type: "damage", amount: "damagePerZeal", perResource: "zeal", kind: "magic" },
+        { type: "spendResource", resource: "zeal" },
+      ],
+      { requires: [{ type: "resource", resource: "zeal" }] },
+    ),
+    invented("stab", { target: "enemy", range: 1, area: single }, { flankMultiplier: 2 }, [
+      { type: "strike", flankMultiplier: "flankMultiplier" },
+    ]),
   );
   return copy;
 })();
@@ -132,7 +204,7 @@ function playTurn(state: CombatState) {
 }
 
 describe("reading a skill from its data", () => {
-  it("tells what a skill is for from its target and its attributes", () => {
+  it("tells what a skill is for from its target and its effects", () => {
     const all = c.skills.filter((s) => s.kind === "active").map((s) => s.id);
     const state = fight([
       { team: "players", at: [0, 0], spec: knows(...all) },
@@ -143,10 +215,12 @@ describe("reading a skill from its data", () => {
       mend: use("mend"),
       bolt: use("bolt"),
       blast: use("blast"),
+      scorch: use("scorch"),
       whirl: use("whirl"),
       rally: use("rally"),
       ward: use("ward"),
       snare: use("snare"),
+      hex: use("hex"),
       brace: use("brace"),
       judgement: use("judgement"),
       stab: use("stab"),
@@ -154,10 +228,12 @@ describe("reading a skill from its data", () => {
       mend: "heal",
       bolt: "damage",
       blast: "damage",
+      scorch: "damage",
       whirl: "damage",
       rally: "buff",
       ward: "buff",
       snare: "control",
+      hex: "control",
       brace: "prepare",
       judgement: "damage",
       stab: "damage",
@@ -184,7 +260,9 @@ describe("reading a skill from its data", () => {
       expect(readSkill(sureContent, state.units.p1!, skill.id), skill.id).not.toBeNull();
     }
     // Skills that heal in the data read as heals, whoever they belong to.
-    for (const skill of active.filter((s) => "heal" in s.attributes)) {
+    const heals = active.filter((s) => s.effects?.some((e) => e.type === "heal"));
+    expect(heals.length).toBeGreaterThan(0);
+    for (const skill of heals) {
       expect(readSkill(sureContent, state.units.p1!, skill.id)?.use, skill.id).toBe("heal");
     }
   });
@@ -252,16 +330,22 @@ describe("area skills", () => {
     expect(blast?.area).toEqual(expect.arrayContaining([at(3, 0), at(3, 1)]));
   });
 
-  it("are never thrown where they would catch an ally", () => {
-    const state = fight([
-      { team: "players", at: [0, 0], spec: knows("blast") },
+  it("are not thrown where the ground they leave would burn an ally", () => {
+    const units: Placement[] = [
+      { team: "players", at: [0, 0], spec: knows("scorch") },
       { team: "players", at: [2, 1] },
       { team: "monsters", at: [3, 0], spec: tough },
       { team: "monsters", at: [3, 1], spec: tough },
-    ]);
-    for (const used of eventsOf(playTurn(state).events, "skillUsed")) {
-      expect(used.area).not.toContainEqual(at(2, 1));
-    }
+    ];
+    const used = eventsOf(playTurn(fight(units)).events, "skillUsed");
+    // It still catches both enemies: from the far side, where the ally is out of it.
+    expect(used).toMatchObject([{ skill: "scorch", target: at(4, 0) }]);
+    expect(used[0]!.area).not.toContainEqual(at(2, 1));
+
+    // An area that only hurts enemies can cover an ally: nothing happens to it.
+    units[0]!.spec = knows("blast");
+    const blast = eventsOf(playTurn(fight(units)).events, "skillUsed")[0];
+    expect(blast?.area).toEqual(expect.arrayContaining([at(3, 0), at(3, 1)]));
   });
 
   it("are kept for later when they would catch one enemy of several", () => {
@@ -293,15 +377,27 @@ describe("area skills", () => {
 });
 
 describe("buffs and preparations", () => {
-  it("are used at the start, while closing in", () => {
+  it("are used on the way in, once the fight is a turn away", () => {
+    // Out of reach this turn, but the enemy could be upon the unit on its next one.
     const state = fight([
       { team: "players", at: [-4, 0], spec: knows("rally", "brace") },
       { team: "players", at: [-4, 1] },
-      { team: "monsters", at: [5, 0], spec: tough },
+      { team: "monsters", at: [2, 0], spec: tough },
     ]);
     const turn = playTurn(state);
     expect(turn.used).toHaveLength(1);
     expect(["rally", "brace"]).toContain(turn.used[0]);
+    expect(eventsOf(turn.events, "moved")).not.toHaveLength(0);
+  });
+
+  it("are not spent on the walk while the enemy is still far away", () => {
+    const state = fight([
+      { team: "players", at: [-5, 0], spec: knows("rally", "brace") },
+      { team: "players", at: [-5, 1] },
+      { team: "monsters", at: [5, 0], spec: tough },
+    ]);
+    const turn = playTurn(state);
+    expect(turn.used).toEqual([]);
     expect(eventsOf(turn.events, "moved")).not.toHaveLength(0);
   });
 
@@ -328,16 +424,20 @@ describe("buffs and preparations", () => {
     expect(turn.state.units.p1!.position).toEqual(at(0, 0));
   });
 
-  it("go to an ally who does not carry a buff yet", () => {
-    const buff = c.statuses.find((s) => s.polarity === "buff")!;
+  it("go to an ally who does not carry that buff yet", () => {
     const state = fight([
       { team: "players", at: [-4, 0], spec: knows("ward") },
       { team: "players", at: [-4, 1] },
       { team: "players", at: [-3, -1] },
-      { team: "monsters", at: [5, 0], spec: tough },
+      // An archer that could shoot any of the three on its next turn.
+      {
+        team: "monsters",
+        at: [3, 0],
+        spec: { ...tough, attack: { range: 4, damage: 6, stat: "dex" } },
+      },
     ]);
-    state.units.p1!.statuses.push({ status: buff.id, turnsLeft: 3, potency: 1 });
-    state.units.p2!.statuses.push({ status: buff.id, turnsLeft: 3, potency: 1 });
+    state.units.p1!.statuses.push({ status: "warded", turnsLeft: 3, potency: 0.2 });
+    state.units.p2!.statuses.push({ status: "warded", turnsLeft: 3, potency: 0.2 });
     const ward = eventsOf(playTurn(state).events, "skillUsed")[0];
     expect(ward).toMatchObject({ skill: "ward", target: state.units.p3!.position });
   });
@@ -356,20 +456,53 @@ describe("skills aimed at enemies", () => {
     ]);
   });
 
-  it("an effect the AI cannot name is used when there is no attack to make", () => {
-    const far = fight([
+  it.each(["snare", "hex"])(
+    "a status that hinders (%s) is used when there is no attack to make",
+    (skill) => {
+      // "snare" roots; "hex" gives a status the data only calls a debuff.
+      const far = fight([
+        { team: "players", at: [-3, 0], spec: knows(skill) },
+        { team: "monsters", at: [4, 0], spec: tough },
+      ]);
+      expect(playTurn(far).used).toEqual([skill]);
+
+      const near = fight([
+        { team: "players", at: [0, 0], spec: knows(skill) },
+        { team: "monsters", at: [2, 0], spec: tough },
+      ]);
+      const turn = playTurn(near);
+      expect(turn.used).toEqual([]);
+      expect(eventsOf(turn.events, "attacked")).toHaveLength(1);
+    },
+  );
+
+  it("a root is kept for an enemy that still has to walk to its prey", () => {
+    // Two enemies as far away as each other. One already stands next to an
+    // ally: rooting it would change nothing.
+    const state = turnOf(
+      startFight(
+        [
+          { team: "players", at: [0, 0], spec: knows("snare") },
+          { team: "players", at: [5, -3], spec: tough },
+          { team: "monsters", at: [6, -3], spec: tough },
+          { team: "monsters", at: [-6, 3], spec: tough },
+        ],
+        { content: c, radius: 6 },
+      ),
+      "p1",
+      c,
+    ).state;
+    const used = eventsOf(playTurn(state).events, "skillUsed");
+    expect(used).toMatchObject([{ skill: "snare", target: at(-6, 3) }]);
+  });
+
+  it("does not repeat a status its target already carries", () => {
+    const state = fight([
       { team: "players", at: [-3, 0], spec: knows("snare") },
       { team: "monsters", at: [4, 0], spec: tough },
     ]);
-    expect(playTurn(far).used).toEqual(["snare"]);
-
-    const near = fight([
-      { team: "players", at: [0, 0], spec: knows("snare") },
-      { team: "monsters", at: [2, 0], spec: tough },
-    ]);
-    const turn = playTurn(near);
-    expect(turn.used).toEqual([]);
-    expect(eventsOf(turn.events, "attacked")).toHaveLength(1);
+    state.units.m1!.statuses.push({ status: "snared", turnsLeft: 2, potency: 1, flags: ["root"] });
+    expect(playTurn(state).used).toEqual([]);
   });
 
   it("a skill that spends a job resource waits until there is some to spend", () => {

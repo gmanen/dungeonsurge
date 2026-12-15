@@ -4,6 +4,7 @@ import {
   act,
   at,
   content,
+  contentWith,
   damageTo,
   eventsOf,
   knows,
@@ -126,6 +127,13 @@ describe("Smite", () => {
     expect(skillBlocker(sureContent, state, "smite")).toBe("Smite needs devotion.");
     expect(skillTargets(sureContent, state, "smite")).toEqual([]);
     expect(refusal(state, { type: "skill", skill: "smite", target: at(2, 0) })).toMatch(/devotion/);
+  });
+
+  it("is refused in the words resources.json has for the resource", () => {
+    const renamed = contentWith((c) => {
+      c.resources.find((r) => r.id === "devotion")!.name = "Faith";
+    });
+    expect(skillBlocker(renamed, fight(0), "smite")).toBe("Smite needs faith.");
   });
 });
 

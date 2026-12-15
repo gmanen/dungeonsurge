@@ -8,6 +8,7 @@ export const checkBasics: Checker = ({ c, err }) => {
     slots: c.slots,
     jobs: c.jobs,
     skills: c.skills,
+    resources: c.resources,
     statuses: c.statuses,
     terrains: c.terrains,
     affixes: c.affixes,

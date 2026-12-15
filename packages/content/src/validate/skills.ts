@@ -3,7 +3,7 @@ import { skillAttributeNames } from "../scaling.ts";
 import type { FollowUpEffect, Skill, SkillEffect } from "../schemas/index.ts";
 import type { CheckContext, Checker } from "./context.ts";
 
-/** Skill trees: jobs, prerequisites (D10), evolutions (D7); then what skills, statuses and terrains do. */
+/** Skill trees: jobs, prerequisites (D10), evolutions (D7); then what skills, resources, statuses and terrains do. */
 export const checkSkills: Checker = (ctx) => {
   const { c, err, ids } = ctx;
   const skills = new Map(c.skills.map((s) => [s.id, s]));
@@ -81,6 +81,7 @@ export const checkSkills: Checker = (ctx) => {
   }
 
   for (const skill of c.skills) checkSkillRules(ctx, skill);
+  checkResources(ctx);
   checkStatuses(ctx);
   checkTerrains(ctx);
 };
@@ -110,7 +111,10 @@ function checkSkillRules({ c, err, ids }: CheckContext, skill: Skill): void {
     }
   };
   const resource = (what: string, id: string | undefined): void => {
-    if (id !== undefined && !pools.has(id)) {
+    if (id === undefined) return;
+    if (!ids.resources.has(id)) {
+      err(`${where}: ${what} uses resource "${id}", which is not in resources.json`);
+    } else if (!pools.has(id)) {
       err(`${where}: ${what} uses resource "${id}", which no passive gives a pool to`);
     }
   };
@@ -211,6 +215,11 @@ function checkSkillRules({ c, err, ids }: CheckContext, skill: Skill): void {
       case "maxHp":
         return attr(what, rule.amount);
       case "resource":
+        if (!ids.resources.has(rule.resource)) {
+          err(
+            `${where}: ${what} gives a pool of "${rule.resource}", which is not in resources.json`,
+          );
+        }
         return attr(what, rule.max);
       case "gainOnMove":
         resource(what, rule.resource);
@@ -238,6 +247,16 @@ function checkSkillRules({ c, err, ids }: CheckContext, skill: Skill): void {
     attr("the reaction", skill.reaction.range);
     attr("the reaction", skill.reaction.share);
     attr("the reaction", skill.reaction.counter);
+  }
+}
+
+/** A resource nobody can hold is a leftover or a misspelt id. */
+function checkResources({ c, err }: CheckContext): void {
+  const pools = resourcePools(c);
+  for (const resource of c.resources) {
+    if (!pools.has(resource.id)) {
+      err(`resources.${resource.id}: no passive gives units a pool of it`);
+    }
   }
 }
 

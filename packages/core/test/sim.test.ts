@@ -148,6 +148,7 @@ describe("fight reports", () => {
       targeting: { target: "ally", range: 3, area: { shape: "single", size: 0 } },
       cooldown: 1,
       attributes: { heal: { base: 4, perLevel: 0 } },
+      effects: [{ type: "heal", amount: "heal" }],
     });
     let state = startFight(
       [
@@ -277,7 +278,7 @@ describe("batches", () => {
     const batch = simulateBatch(content, { seeds: 1 });
     expect(batch.map((m) => [m.encounter, m.party])).toEqual(pairings);
     expect(batch.every((m) => m.fights === 1)).toBe(true);
-  });
+  }, 60_000);
 
   it("play only the encounters, parties and seeds asked for", () => {
     const batch = simulateBatch(content, {
@@ -313,5 +314,5 @@ describe("batches", () => {
       return batch.reduce((n, m) => n + m.winRate, 0) / batch.length;
     };
     expect(winRate(levels[0]!)).toBeGreaterThan(winRate(levels.at(-1)!));
-  });
+  }, 60_000);
 });

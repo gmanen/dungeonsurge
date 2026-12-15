@@ -138,10 +138,35 @@ export function reachableHexes(state: CombatState): Array<{ hex: Hex; cost: numb
     .map(({ hex: h, cost }) => ({ hex: h, cost }));
 }
 
+/**
+ * The hexes the current unit would walk through to reach `to`, from its own
+ * hex to `to`: the path the `move` command takes. Empty when `to` is out of
+ * reach this turn.
+ */
+export function pathTo(state: CombatState, to: Hex): Hex[] {
+  const unit = currentUnit(state);
+  if (!unit || !state.turn) return [];
+  const reach = walkDistances(state, unit.position, state.turn.movementLeft);
+  const goal = reach.get(hexKey(to));
+  return goal && goal.cost > 0 ? pathFrom(reach, goal) : [];
+}
+
+/**
+ * Why the current unit cannot make a basic attack right now, in words for the
+ * player; null if it can. The counterpart of `skillBlocker` for the basic
+ * attack. Like `skillBlocker`, it does not look at whether a target is in reach.
+ */
+export function attackBlocker(state: CombatState): string | null {
+  const unit = currentUnit(state);
+  if (!unit || !state.turn) return "The fight is over.";
+  if (state.turn.actionsLeft <= 0) return `${unit.name} has already acted this turn.`;
+  return null;
+}
+
 /** Enemies the current unit can hit with a basic attack right now. */
 export function attackTargets(state: CombatState): UnitId[] {
   const unit = currentUnit(state);
-  if (!unit || !state.turn || state.turn.actionsLeft <= 0) return [];
+  if (!unit || attackBlocker(state) !== null) return [];
   return enemiesOf(state, unit)
     .filter((e) => canAttack(state, unit, e))
     .map((e) => e.id);
@@ -181,7 +206,8 @@ function run(ctx: Ctx, unit: Unit, command: Command): string | null {
     }
 
     case "attack": {
-      if (turn.actionsLeft <= 0) return `${unit.name} has already acted this turn.`;
+      const blocker = attackBlocker(ctx.state);
+      if (blocker !== null) return blocker;
       const target = ctx.state.units[command.target];
       if (!target || target.downed) return "There is nothing to attack there.";
       if (target.team === unit.team) return `${unit.name} will not attack an ally.`;

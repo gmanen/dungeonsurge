@@ -64,12 +64,9 @@ export function skillBlocker(content: Content, state: CombatState, skillId: stri
   return null;
 }
 
-/** What the player calls a job resource: the name of the passive that gives its pool. */
+/** What the player calls a job resource, inside a sentence. */
 function resourceName(content: Content, resource: string): string {
-  const owner = content.skills.find((s) =>
-    s.passive?.some((rule) => rule.type === "resource" && rule.resource === resource),
-  );
-  return owner ? owner.name.toLowerCase() : resource;
+  return indexContent(content).resources.get(resource)?.name.toLowerCase() ?? resource;
 }
 
 /** Hexes the current unit may aim a skill at right now. Empty when the skill cannot be used. */
