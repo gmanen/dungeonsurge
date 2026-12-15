@@ -1,6 +1,9 @@
 import { indexContent, type Content, type EliteSpec } from "@dungeonsurge/content";
 import type { UnitSpec } from "../combat/types.ts";
 
+/** Tag every elite carries, so the client and reports can tell them apart (D14: a visual mark). */
+export const ELITE_TAG = "elite";
+
 /**
  * The fight-ready unit of a monster from the data. With `elite`, the monster
  * gets its own name, extra skills, the "elite" tag and the bonuses in
@@ -26,6 +29,6 @@ export function monsterUnitSpec(content: Content, monsterId: string, elite?: Eli
     loadout: [...new Set(skillIds)],
     onHit: [],
     ai: monster.ai,
-    tags: [...monster.tags, ...(elite ? ["elite"] : [])],
+    tags: [...monster.tags, ...(elite ? [ELITE_TAG] : [])],
   };
 }

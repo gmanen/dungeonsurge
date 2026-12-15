@@ -8,6 +8,7 @@ export const JobSchema = z.strictObject({
   tier: NonNegInt,
   /** Parent job ids. Empty only for the root job. More than one = hybrid job (open question). */
   parents: z.array(Id),
+  /** Character level needed to take the job, and its job change quest (not checked in the M1 sandbox). */
   requirements: z.strictObject({
     level: PositiveInt,
     quest: Id.optional(),

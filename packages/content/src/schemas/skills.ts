@@ -13,7 +13,194 @@ export const TargetingSchema = z.strictObject({
     shape: z.enum(["single", "adjacent", "radius", "line", "cone"]),
     size: NonNegInt,
   }),
+  /** Only units carrying this tag can be aimed at ("undead" for Mend Bones). */
+  tag: Id.optional(),
 });
+
+/** "physical" is reduced by armor; "magic" and "pure" are not. */
+export const DamageKindSchema = z.enum(["physical", "magic", "pure"]);
+
+/**
+ * A number in an effect is never written inline: it is the NAME of one of
+ * the skill's `attributes`, so it scales with the skill's level and keeps
+ * stacking through evolutions (D10).
+ */
+const Attr = z.string().min(1);
+
+/**
+ * Which units an effect applies to:
+ * - `target`: the unit on the targeted hex (inside `onHit`: the unit just struck)
+ * - `self`: the user
+ * - `enemies` / `allies`: every enemy / ally of the user in the skill's area
+ * - `otherEnemies`: enemies in the area except the target
+ */
+export const EffectWhoSchema = z.enum(["target", "self", "enemies", "allies", "otherEnemies"]);
+
+/** Which hexes a terrain effect covers: the targeted hex or the whole area. */
+export const EffectWhereSchema = z.enum(["target", "area"]);
+
+const strikeFields = {
+  type: z.literal("strike"),
+  to: EffectWhoSchema.optional(),
+  /** Multiplies the weapon damage. Several names multiply together. Default 1. */
+  multiplier: z.union([Attr, z.array(Attr).min(1)]).optional(),
+  /** Extra multiplier when the strike comes from the target's flank or rear. */
+  flankMultiplier: Attr.optional(),
+  /** Strikes at most this many units, nearest to the user first. */
+  limit: Attr.optional(),
+  /** A follow-through: cannot miss or crit, and carries no gear on-hit effects. */
+  splash: z.boolean().optional(),
+};
+
+/** One weapon strike per chosen unit: hit roll, crit, weapon damage, gear on-hit effects. */
+const StrikeEffectSchema = z.strictObject(strikeFields);
+
+/** Damage that does not come from the weapon: `amount` (times a resource), plus a stat. */
+const DamageEffectSchema = z.strictObject({
+  type: z.literal("damage"),
+  to: EffectWhoSchema.optional(),
+  amount: Attr,
+  kind: DamageKindSchema,
+  /** Stat id added to the amount, times `rules.combat.damage.statScale`. */
+  scalesWith: Id.optional(),
+  /** Resource id: `amount` is dealt once per point the user holds. */
+  perResource: Id.optional(),
+});
+
+const HealEffectSchema = z.strictObject({
+  type: z.literal("heal"),
+  to: EffectWhoSchema.optional(),
+  amount: Attr,
+  /** Stat id added to the amount, times `rules.combat.damage.statScale`. */
+  scalesWith: Id.optional(),
+});
+
+const StatusEffectSchema = z.strictObject({
+  type: z.literal("status"),
+  to: EffectWhoSchema.optional(),
+  status: Id,
+  /** In the bearer's turns, rounded down, at least 1. */
+  turns: Attr,
+  /** Default 1. */
+  potency: Attr.optional(),
+  /** For statuses that are used up by striking (a coated blade). */
+  charges: Attr.optional(),
+});
+
+const TerrainEffectSchema = z.strictObject({
+  type: z.literal("terrain"),
+  at: EffectWhereSchema.optional(),
+  terrain: Id,
+  /** In rounds, rounded down, at least 1. */
+  turns: Attr,
+  /** Default 1. */
+  potency: Attr.optional(),
+});
+
+/** Pushes the chosen units directly away from the user. */
+const PushEffectSchema = z.strictObject({
+  type: z.literal("push"),
+  to: EffectWhoSchema.optional(),
+  distance: Attr,
+});
+
+/** The user gains a job resource, up to its pool. */
+const GainResourceEffectSchema = z.strictObject({
+  type: z.literal("gainResource"),
+  resource: Id,
+  amount: Attr,
+});
+
+/** The user spends all of a job resource. */
+const SpendResourceEffectSchema = z.strictObject({
+  type: z.literal("spendResource"),
+  resource: Id,
+});
+
+/**
+ * The user runs in a straight line to the hex next to the targeted enemy.
+ * Nothing may stand in the way. If the run is cut short (a trap on the way),
+ * the rest of the skill does not happen.
+ */
+const DashEffectSchema = z.strictObject({
+  type: z.literal("dash"),
+  /** Resource gained per hex run. */
+  gain: z.strictObject({ resource: Id, perHex: Attr }).optional(),
+});
+
+/** What can follow a strike that hit. */
+export const FollowUpEffectSchema = z.discriminatedUnion("type", [
+  StrikeEffectSchema,
+  DamageEffectSchema,
+  HealEffectSchema,
+  StatusEffectSchema,
+  TerrainEffectSchema,
+  PushEffectSchema,
+  GainResourceEffectSchema,
+  SpendResourceEffectSchema,
+]);
+
+/**
+ * What an active skill does, in order. A small set of primitives the rules
+ * core implements; everything specific to a skill is in the data.
+ */
+export const SkillEffectSchema = z.discriminatedUnion("type", [
+  z.strictObject({
+    ...strikeFields,
+    /** Applied for each unit this strike hit; nothing happens on a miss. */
+    onHit: z.array(FollowUpEffectSchema).min(1).optional(),
+  }),
+  DamageEffectSchema,
+  HealEffectSchema,
+  StatusEffectSchema,
+  TerrainEffectSchema,
+  PushEffectSchema,
+  GainResourceEffectSchema,
+  SpendResourceEffectSchema,
+  DashEffectSchema,
+]);
+
+/** Something that must be true for an active skill to be usable. */
+export const SkillRequirementSchema = z.discriminatedUnion("type", [
+  /** The user holds at least one point of the resource. */
+  z.strictObject({ type: z.literal("resource"), resource: Id }),
+  /** No enemy stands next to the user. */
+  z.strictObject({ type: z.literal("noEnemyAdjacent") }),
+]);
+
+/** What a learned passive does, all the time. */
+export const PassiveRuleSchema = z.discriminatedUnion("type", [
+  /** More max HP, applied when the fight starts. */
+  z.strictObject({ type: z.literal("maxHp"), amount: Attr }),
+  /** Gives the unit a job resource that holds up to `max` points. */
+  z.strictObject({ type: z.literal("resource"), resource: Id, max: Attr }),
+  /** Gains the resource for each hex walked. */
+  z.strictObject({ type: z.literal("gainOnMove"), resource: Id, perHex: Attr }),
+  /** Gains the resource each time the unit restores HP with a heal. */
+  z.strictObject({ type: z.literal("gainOnHeal"), resource: Id, amount: Attr }),
+  /** A weapon strike that hits spends all of the resource: +`perPoint` damage (0.1 = 10%) each. */
+  z.strictObject({ type: z.literal("strikeBonus"), resource: Id, perPoint: Attr }),
+  /** Weapon strikes from the target's flank or rear deal more (0.15 = +15%). */
+  z.strictObject({ type: z.literal("flanking"), flank: Attr, rear: Attr }),
+  /** Allies within `radius` hexes take less damage from weapon strikes (0.15 = -15%). */
+  z.strictObject({ type: z.literal("guardZone"), radius: Attr, reduction: Attr }),
+  /** Terrain this unit creates is stronger (0.5 = +50% potency). */
+  z.strictObject({ type: z.literal("terrainPotency"), bonus: Attr }),
+  /** Skill damage against a unit standing on temporary terrain is higher (0.25 = +25%). */
+  z.strictObject({ type: z.literal("damageOnTerrain"), bonus: Attr }),
+]);
+
+/** When and how a reaction skill fires. It then goes on its `cooldown`. */
+export const ReactionRuleSchema = z.discriminatedUnion("type", [
+  /** A weapon strike that hits the bearer from the front loses `ratio` of its damage. */
+  z.strictObject({ type: z.literal("block"), ratio: Attr }),
+  /**
+   * A weapon strike hits an ally within `range` hexes: the bearer takes
+   * `share` of the damage in its place, then strikes back at `counter` times
+   * weapon damage if the attacker is in reach.
+   */
+  z.strictObject({ type: z.literal("guard"), range: Attr, share: Attr, counter: Attr }),
+]);
 
 export const SkillSchema = z.strictObject({
   id: Id,
@@ -36,12 +223,61 @@ export const SkillSchema = z.strictObject({
   targeting: TargetingSchema.optional(),
   /**
    * In the user's own turns: 1 = usable every turn, 2 = every other turn.
-   * 0 or omitted = no cooldown.
+   * 0 or omitted = no cooldown. For a reaction, 1 = once per round.
    */
   cooldown: NonNegInt.optional(),
   cost: z.strictObject({ mana: PositiveInt }).optional(),
   /** Named, level-scaled numbers the combat rules read. */
   attributes: z.record(z.string(), ScalingSchema),
+  /** Active skills: what using the skill does, in order. */
+  effects: z.array(SkillEffectSchema).min(1).optional(),
+  /** Active skills: what must be true to use the skill. */
+  requires: z.array(SkillRequirementSchema).min(1).optional(),
+  /** Passive skills: what the skill does all the time. */
+  passive: z.array(PassiveRuleSchema).min(1).optional(),
+  /** Reaction skills: when and how the skill fires. */
+  reaction: ReactionRuleSchema.optional(),
+});
+
+/**
+ * Yes-or-no rules of a status:
+ * - `root`: cannot move
+ * - `stun`: loses its turns, cannot react
+ * - `taunt`: can only aim attacks and enemy-targeted skills at whoever applied it
+ * - `hidden`: enemies cannot aim at it; ends when it attacks or uses a skill,
+ *   or when an enemy moves next to it
+ */
+export const StatusFlagSchema = z.enum(["root", "stun", "taunt", "hidden"]);
+
+/** Numeric rules of a status. Each is scaled by the `potency` of the status on the unit. */
+export const StatusRuleSchema = z.discriminatedUnion("type", [
+  /** Loses `potency` HP of this kind at the start of each of its turns. */
+  z.strictObject({ type: z.literal("damageOverTime"), kind: DamageKindSchema }),
+  /** Movement changes by `potency * perPotency` hexes (never below 1). */
+  z.strictObject({ type: z.literal("movement"), perPotency: z.number() }),
+  /** Damage dealt is multiplied by `1 + potency * perPotency`. */
+  z.strictObject({ type: z.literal("damageDealt"), perPotency: z.number() }),
+  /** Damage taken is multiplied by `1 + potency * perPotency`. */
+  z.strictObject({ type: z.literal("damageTaken"), perPotency: z.number() }),
+  /** Hit chance of weapon strikes changes by `potency * perPotency`. */
+  z.strictObject({ type: z.literal("hitChance"), perPotency: z.number() }),
+  /**
+   * The bearer's weapon hits apply `status` to their target for `turns`, at
+   * this status's potency. Each hit uses one charge when the status has charges.
+   */
+  z.strictObject({ type: z.literal("coating"), status: Id, turns: PositiveInt }),
+]);
+
+/**
+ * A job resource (momentum, devotion...): points a unit builds and spends
+ * during a fight. What builds and spends it is in the skills; this is how it
+ * is shown. A unit holds a resource once a passive gives it a pool for it.
+ */
+export const ResourceSchema = z.strictObject({
+  id: Id,
+  name: z.string().min(1),
+  color: Color,
+  description: z.string().min(1),
 });
 
 /** A temporary condition on a unit (bleed, slow, a blessing...). */
@@ -52,7 +288,29 @@ export const StatusSchema = z.strictObject({
   description: z.string().min(1),
   /** Whether it helps or hurts its bearer. Drives UI colour and AI choices. */
   polarity: z.enum(["buff", "debuff"]),
+  flags: z.array(StatusFlagSchema).min(1).optional(),
+  rules: z.array(StatusRuleSchema).min(1).optional(),
 });
+
+/** When a terrain rule applies: a unit steps onto the hex, or starts its turn on it. */
+export const TerrainTriggerSchema = z.enum(["enter", "turnStart"]);
+
+export const TerrainRuleSchema = z.discriminatedUnion("type", [
+  /** Deals the terrain's `potency` as damage of this kind. */
+  z.strictObject({
+    type: z.literal("damage"),
+    on: z.array(TerrainTriggerSchema).min(1),
+    kind: DamageKindSchema,
+  }),
+  /** Applies a status. Its potency is the terrain's unless given here. */
+  z.strictObject({
+    type: z.literal("status"),
+    on: z.array(TerrainTriggerSchema).min(1),
+    status: Id,
+    turns: PositiveInt,
+    potency: z.number().optional(),
+  }),
+]);
 
 /** A temporary effect on a hex (burning ground, ice...). */
 export const TerrainSchema = z.strictObject({
@@ -60,9 +318,35 @@ export const TerrainSchema = z.strictObject({
   name: z.string().min(1),
   color: Color,
   description: z.string().min(1),
+  /** Movement spent to step onto the hex. Default 1. */
+  moveCost: PositiveInt.optional(),
+  /** A trap: the terrain disappears once one of its rules has affected a unit. */
+  consumed: z.boolean().optional(),
+  rules: z.array(TerrainRuleSchema).min(1).optional(),
+  /**
+   * What laying this terrain over another one gives instead of simply
+   * replacing it. `becomes: null` leaves the hex bare (fire and ice cancel).
+   */
+  reactions: z
+    .array(z.strictObject({ with: Id, becomes: Id.nullable() }))
+    .min(1)
+    .optional(),
 });
 
 export type Targeting = z.infer<typeof TargetingSchema>;
+export type DamageKind = z.infer<typeof DamageKindSchema>;
+export type EffectWho = z.infer<typeof EffectWhoSchema>;
+export type EffectWhere = z.infer<typeof EffectWhereSchema>;
+export type FollowUpEffect = z.infer<typeof FollowUpEffectSchema>;
+export type SkillEffect = z.infer<typeof SkillEffectSchema>;
+export type SkillRequirement = z.infer<typeof SkillRequirementSchema>;
+export type PassiveRule = z.infer<typeof PassiveRuleSchema>;
+export type ReactionRule = z.infer<typeof ReactionRuleSchema>;
 export type Skill = z.infer<typeof SkillSchema>;
+export type Resource = z.infer<typeof ResourceSchema>;
+export type StatusFlag = z.infer<typeof StatusFlagSchema>;
+export type StatusRule = z.infer<typeof StatusRuleSchema>;
 export type Status = z.infer<typeof StatusSchema>;
+export type TerrainTrigger = z.infer<typeof TerrainTriggerSchema>;
+export type TerrainRule = z.infer<typeof TerrainRuleSchema>;
 export type Terrain = z.infer<typeof TerrainSchema>;

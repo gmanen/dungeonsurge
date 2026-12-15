@@ -14,6 +14,20 @@
     "attack": { "range": 1, "damage": 4, "stat": "dex" }
   },
   {
+    "id": "mace",
+    "name": "Mace",
+    "kind": "weapon",
+    "occupies": ["main-hand"],
+    "attack": { "range": 1, "damage": 5, "stat": "str" }
+  },
+  {
+    "id": "wand",
+    "name": "Wand",
+    "kind": "weapon",
+    "occupies": ["main-hand"],
+    "attack": { "range": 4, "damage": 3, "stat": "int" }
+  },
+  {
     "id": "spear",
     "name": "Spear",
     "kind": "weapon",
@@ -28,11 +42,27 @@
     "attack": { "range": 1, "damage": 10, "stat": "str" }
   },
   {
+    "id": "warhammer",
+    "name": "Warhammer",
+    "kind": "weapon",
+    "occupies": ["main-hand", "off-hand"],
+    "attack": { "range": 1, "damage": 12, "stat": "str" },
+    "stats": { "agi": -1 }
+  },
+  {
     "id": "shortbow",
     "name": "Shortbow",
     "kind": "weapon",
     "occupies": ["main-hand", "off-hand"],
     "attack": { "range": 5, "damage": 5, "stat": "dex" }
+  },
+  {
+    "id": "longbow",
+    "name": "Longbow",
+    "kind": "weapon",
+    "occupies": ["main-hand", "off-hand"],
+    "attack": { "range": 6, "damage": 6, "stat": "dex" },
+    "stats": { "agi": -1 }
   },
   {
     "id": "oak-staff",
@@ -42,13 +72,6 @@
     "attack": { "range": 1, "damage": 4, "stat": "int" }
   },
   {
-    "id": "mace",
-    "name": "Mace",
-    "kind": "weapon",
-    "occupies": ["main-hand"],
-    "attack": { "range": 1, "damage": 5, "stat": "str" }
-  },
-  {
     "id": "wooden-shield",
     "name": "Wooden Shield",
     "kind": "armor",
@@ -56,13 +79,46 @@
     "armor": 2,
     "grantsSkills": ["shield-block"]
   },
+  {
+    "id": "tower-shield",
+    "name": "Tower Shield",
+    "kind": "armor",
+    "occupies": ["off-hand"],
+    "armor": 4,
+    "stats": { "agi": -1 },
+    "grantsSkills": ["shield-block"]
+  },
+  {
+    "id": "crystal-orb",
+    "name": "Crystal Orb",
+    "kind": "accessory",
+    "occupies": ["off-hand"],
+    "stats": { "int": 1, "spi": 1 }
+  },
   { "id": "leather-cap", "name": "Leather Cap", "kind": "armor", "occupies": ["head"], "armor": 1 },
+  { "id": "iron-helm", "name": "Iron Helm", "kind": "armor", "occupies": ["head"], "armor": 2 },
   {
     "id": "leather-vest",
     "name": "Leather Vest",
     "kind": "armor",
     "occupies": ["body"],
     "armor": 3
+  },
+  {
+    "id": "scout-leathers",
+    "name": "Scout Leathers",
+    "kind": "armor",
+    "occupies": ["body"],
+    "armor": 2,
+    "stats": { "agi": 1 }
+  },
+  {
+    "id": "chain-mail",
+    "name": "Chain Mail",
+    "kind": "armor",
+    "occupies": ["body"],
+    "armor": 5,
+    "stats": { "agi": -1 }
   },
   {
     "id": "apprentice-robe",
@@ -73,11 +129,42 @@
     "stats": { "int": 1 }
   },
   {
+    "id": "vestments",
+    "name": "Vestments",
+    "kind": "armor",
+    "occupies": ["body", "legs"],
+    "armor": 2,
+    "stats": { "spi": 1 }
+  },
+  {
+    "id": "plate-armor",
+    "name": "Plate Armor",
+    "kind": "armor",
+    "occupies": ["body", "legs"],
+    "armor": 8,
+    "stats": { "agi": -2 }
+  },
+  {
+    "id": "iron-gauntlets",
+    "name": "Iron Gauntlets",
+    "kind": "armor",
+    "occupies": ["hands"],
+    "armor": 1
+  },
+  {
+    "id": "leather-leggings",
+    "name": "Leather Leggings",
+    "kind": "armor",
+    "occupies": ["legs"],
+    "armor": 1
+  },
+  {
     "id": "leather-boots",
     "name": "Leather Boots",
     "kind": "armor",
     "occupies": ["feet"],
     "armor": 1
   },
+  { "id": "silver-amulet", "name": "Silver Amulet", "kind": "accessory", "occupies": ["neck"] },
   { "id": "copper-ring", "name": "Copper Ring", "kind": "accessory", "occupies": ["ring"] }
 ]

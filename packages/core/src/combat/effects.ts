@@ -2,14 +2,25 @@
  * The primitive things that can happen to a unit or a hex. Every rule that
  * changes the fight goes through these, so each change emits its event.
  */
-import type { OnHitApply } from "@dungeonsurge/content";
-import { hexDirection, hexKey, hexStep, type Hex } from "../hex.ts";
+import {
+  indexContent,
+  type OnHitApply,
+  type StatusFlag,
+  type TerrainTrigger,
+} from "@dungeonsurge/content";
+import { hexDirection, hexDistance, hexKey, hexStep, type Hex } from "../hex.ts";
 import type { Ctx } from "./context.ts";
 import { damageAfterArmor } from "./formulas.ts";
-import { isFree } from "./query.ts";
-import type { Unit } from "./types.ts";
+import { attribute, passiveRules, resourceMax, terrainPotency } from "./passives.ts";
+import { enemiesOf, hasStatusFlag, isFree } from "./query.ts";
+import { effectiveMovement, statusDamageMultiplier } from "./statuses.ts";
+import type { CombatEvent, Unit } from "./types.ts";
 
-/** Deals damage and returns the amount actually taken. `kind`: "physical", "magic" or "pure". */
+/**
+ * Deals damage and returns the amount actually taken. `kind`: "physical",
+ * "magic" or "pure". Statuses on the target that change the damage it takes
+ * (a bone shield) apply here, to damage from any origin.
+ */
 export function dealDamage(
   ctx: Ctx,
   target: Unit,
@@ -18,7 +29,8 @@ export function dealDamage(
   source?: Unit,
 ): number {
   if (target.downed) return 0;
-  const taken = Math.min(target.hp, damageAfterArmor(ctx.content, amount, target.armor, kind));
+  const scaled = amount * statusDamageMultiplier(ctx.content, target, "damageTaken");
+  const taken = Math.min(target.hp, damageAfterArmor(ctx.content, scaled, target.armor, kind));
   target.hp -= taken;
   ctx.events.push({
     type: "damaged",
@@ -36,7 +48,10 @@ export function dealDamage(
   return taken;
 }
 
-/** Heals and returns the amount actually restored. Downed units cannot be healed. */
+/**
+ * Heals and returns the amount actually restored. Downed units cannot be
+ * healed. A heal that restores HP feeds the healer's passives (devotion).
+ */
 export function heal(ctx: Ctx, target: Unit, amount: number, source?: Unit): number {
   if (target.downed) return 0;
   const restored = Math.max(0, Math.min(target.maxHp - target.hp, Math.round(amount)));
@@ -48,6 +63,11 @@ export function heal(ctx: Ctx, target: Unit, amount: number, source?: Unit): num
     hpAfter: target.hp,
     ...(source ? { source: source.id } : {}),
   });
+  if (source && restored > 0) {
+    for (const p of passiveRules(ctx.content, source, "gainOnHeal")) {
+      gainResource(ctx, source, p.rule.resource, attribute(p.attributes, p.rule.amount));
+    }
+  }
   return restored;
 }
 
@@ -66,27 +86,49 @@ export function setResource(ctx: Ctx, unit: Unit, resource: string, value: numbe
   ctx.events.push({ type: "resourceChanged", unit: unit.id, resource, value: next });
 }
 
+/** Adds to a job resource, up to the unit's pool. Does nothing for a unit without that pool. */
+export function gainResource(ctx: Ctx, unit: Unit, resource: string, amount: number): void {
+  if (unit.downed || amount <= 0) return;
+  const current = unit.resources[resource] ?? 0;
+  const max = resourceMax(ctx.content, unit, resource);
+  setResource(ctx, unit, resource, Math.max(current, Math.min(max, current + amount)));
+}
+
 /**
  * Applies a status. Re-applying one the unit already has refreshes it: the
- * longer duration and the stronger potency win (statuses do not stack).
+ * longer duration, the stronger potency and the higher charges win (statuses
+ * do not stack), and the newest source is kept.
+ *
+ * The turn in progress never counts: a status a unit gains during its own
+ * turn lasts `turns` more turns after this one.
  */
 export function applyStatus(
   ctx: Ctx,
   target: Unit,
-  status: { status: string; turns: number; potency: number },
+  status: { status: string; turns: number; potency: number; charges?: number },
   source?: Unit,
 ): void {
   if (target.downed) return;
+  const movementBefore = effectiveMovement(ctx.content, target);
+  const turnsLeft = status.turns + (ctx.acting === target.id ? 1 : 0);
+  const flags = indexContent(ctx.content).statuses.get(status.status)?.flags;
+
   const existing = target.statuses.find((s) => s.status === status.status);
   if (existing) {
-    existing.turnsLeft = Math.max(existing.turnsLeft, status.turns);
+    existing.turnsLeft = Math.max(existing.turnsLeft, turnsLeft);
     existing.potency = Math.max(existing.potency, status.potency);
+    if (status.charges !== undefined) {
+      existing.charges = Math.max(existing.charges ?? 0, status.charges);
+    }
+    if (source) existing.source = source.id;
   } else {
     target.statuses.push({
       status: status.status,
-      turnsLeft: status.turns,
+      turnsLeft,
       potency: status.potency,
       ...(source ? { source: source.id } : {}),
+      ...(status.charges !== undefined ? { charges: status.charges } : {}),
+      ...(flags ? { flags: [...flags] } : {}),
     });
   }
   ctx.events.push({
@@ -95,18 +137,64 @@ export function applyStatus(
     status: status.status,
     turns: status.turns,
     potency: status.potency,
+    ...(status.charges !== undefined ? { charges: status.charges } : {}),
   });
+  keepTurnInStep(ctx, target, movementBefore);
 }
 
 export function removeStatus(ctx: Ctx, target: Unit, statusId: string): void {
-  const before = target.statuses.length;
+  if (!target.statuses.some((s) => s.status === statusId)) return;
+  const movementBefore = effectiveMovement(ctx.content, target);
   target.statuses = target.statuses.filter((s) => s.status !== statusId);
-  if (target.statuses.length !== before) {
-    ctx.events.push({ type: "statusExpired", unit: target.id, status: statusId });
+  ctx.events.push({ type: "statusExpired", unit: target.id, status: statusId });
+  keepTurnInStep(ctx, target, movementBefore);
+}
+
+/** Removes every status carrying a flag (a hidden unit is found, or gives itself away). */
+export function removeFlagged(ctx: Ctx, target: Unit, flag: StatusFlag): void {
+  for (const status of target.statuses.filter((s) => s.flags?.includes(flag))) {
+    removeStatus(ctx, target, status.status);
   }
 }
 
-/** Puts terrain on a hex (replacing what was there), or clears it with null. */
+/**
+ * Uses one charge of a status that has charges; the status ends with its last
+ * charge. Statuses without charges are left alone.
+ */
+export function useStatusCharge(ctx: Ctx, target: Unit, statusId: string): void {
+  const status = target.statuses.find((s) => s.status === statusId);
+  if (!status || status.charges === undefined) return;
+  status.charges--;
+  ctx.events.push({
+    type: "statusChargeUsed",
+    unit: target.id,
+    status: statusId,
+    charges: status.charges,
+  });
+  if (status.charges <= 0) removeStatus(ctx, target, statusId);
+}
+
+/**
+ * When the statuses of the unit whose turn it is change, its turn follows:
+ * a stun takes what is left of the turn, a root or a slow takes movement.
+ */
+function keepTurnInStep(ctx: Ctx, unit: Unit, movementBefore: number): void {
+  const turn = ctx.state.turn;
+  if (ctx.acting !== unit.id || !turn || turn.unit !== unit.id) return;
+  if (hasStatusFlag(unit, "stun")) {
+    turn.movementLeft = 0;
+    turn.actionsLeft = 0;
+    return;
+  }
+  const change = effectiveMovement(ctx.content, unit) - movementBefore;
+  if (change !== 0) turn.movementLeft = Math.max(0, turn.movementLeft + change);
+}
+
+/**
+ * Puts terrain on a hex, or clears it with null. New terrain replaces what
+ * was there, unless the two react (terrains.json `reactions`: fire and ice
+ * cancel each other).
+ */
 export function setTerrain(
   ctx: Ctx,
   h: Hex,
@@ -120,30 +208,91 @@ export function setTerrain(
     ctx.events.push({ type: "terrainChanged", hex: h, terrain: null });
     return;
   }
+
+  const { terrains } = indexContent(ctx.content);
+  let id = terrain.terrain;
+  const under = ctx.state.arena.terrain[key];
+  const reaction = under && terrains.get(id)?.reactions?.find((r) => r.with === under.terrain);
+  if (reaction) {
+    if (reaction.becomes === null) return setTerrain(ctx, h, null);
+    id = reaction.becomes;
+  }
+
+  const moveCost = terrains.get(id)?.moveCost ?? 1;
   ctx.state.arena.terrain[key] = {
-    terrain: terrain.terrain,
+    terrain: id,
     turnsLeft: terrain.turns,
     potency: terrain.potency,
     ...(source ? { source: source.id } : {}),
+    ...(moveCost !== 1 ? { moveCost } : {}),
   };
-  ctx.events.push({ type: "terrainChanged", hex: h, terrain: terrain.terrain });
+  ctx.events.push({ type: "terrainChanged", hex: h, terrain: id });
+}
+
+/**
+ * What the terrain under a unit does to it when it steps on (`enter`) or
+ * starts its turn there (`turnStart`), from the terrain's rules in
+ * terrains.json. A trap (`consumed`) disappears once it has gone off.
+ */
+export function triggerTerrain(ctx: Ctx, unit: Unit, trigger: TerrainTrigger): void {
+  const instance = ctx.state.arena.terrain[hexKey(unit.position)];
+  if (!instance || unit.downed) return;
+  const definition = indexContent(ctx.content).terrains.get(instance.terrain);
+  const rules = (definition?.rules ?? []).filter((rule) => rule.on.includes(trigger));
+  if (!definition || rules.length === 0) return;
+
+  const at = unit.position;
+  const source = instance.source === undefined ? undefined : ctx.state.units[instance.source];
+  if (definition.consumed) setTerrain(ctx, at, null);
+  for (const rule of rules) {
+    if (unit.downed) break;
+    if (rule.type === "damage") {
+      dealDamage(ctx, unit, instance.potency, rule.kind, source);
+    } else {
+      applyStatus(
+        ctx,
+        unit,
+        { status: rule.status, turns: rule.turns, potency: rule.potency ?? instance.potency },
+        source,
+      );
+    }
+  }
+}
+
+/**
+ * A unit arrives on a hex, however it got there (walking, running, pushed):
+ * the terrain there affects it, and hidden enemies next to the hex are found.
+ */
+export function enterHex(ctx: Ctx, unit: Unit, to: Hex): void {
+  unit.position = to;
+  triggerTerrain(ctx, unit, "enter");
+  if (unit.downed) return;
+  for (const enemy of enemiesOf(ctx.state, unit)) {
+    if (hexDistance(enemy.position, to) === 1) removeFlagged(ctx, enemy, "hidden");
+  }
 }
 
 /**
  * Pushes a unit up to `distance` hexes in a direction. It stops early at a
- * wall, another unit or the arena edge. Returns the hexes actually moved.
+ * wall, another unit or the arena edge, or when the ground it lands on downs
+ * it. Returns the hexes actually moved.
  */
 export function pushUnit(ctx: Ctx, unit: Unit, direction: number, distance: number): number {
   if (unit.downed) return 0;
   const from = unit.position;
+  // The push is reported first, then what the ground it crossed did.
+  const mark = ctx.events.length;
   let moved = 0;
-  while (moved < distance) {
+  while (moved < distance && !unit.downed) {
     const next = hexStep(unit.position, direction);
     if (!isFree(ctx.state, next)) break;
-    unit.position = next;
+    enterHex(ctx, unit, next);
     moved++;
   }
-  if (moved > 0) ctx.events.push({ type: "pushed", unit: unit.id, from, to: unit.position });
+  if (moved > 0) {
+    const pushed: CombatEvent = { type: "pushed", unit: unit.id, from, to: unit.position };
+    ctx.events.splice(mark, 0, pushed);
+  }
   return moved;
 }
 
@@ -157,7 +306,12 @@ export function applyOnHit(ctx: Ctx, attacker: Unit, target: Unit, apply: OnHitA
       pushUnit(ctx, target, hexDirection(attacker.position, target.position), apply.distance);
       return;
     case "terrain":
-      setTerrain(ctx, target.position, apply, attacker);
+      setTerrain(
+        ctx,
+        target.position,
+        { ...apply, potency: terrainPotency(ctx.content, attacker, apply.potency) },
+        attacker,
+      );
       return;
   }
 }

@@ -1,0 +1,291 @@
+/**
+ * Everything the planner knows about the fight when it picks a command,
+ * gathered once per command from the state and the engine's queries.
+ */
+import type { Content } from "@dungeonsurge/content";
+import { hexDistance, type Hex } from "../hex.ts";
+import { strikeEstimate, strikeHitChance } from "../combat/attack.ts";
+import { critChance } from "../combat/formulas.ts";
+import { attribute, passiveRules, resourceMax } from "../combat/passives.ts";
+import {
+  arenaGrid,
+  canTarget,
+  currentUnit,
+  hasStatusFlag,
+  livingUnits,
+  UNREACHABLE,
+  walkDistances,
+  walkField,
+  type ArenaGrid,
+  type Reach,
+} from "../combat/query.ts";
+import { skillBlocker } from "../combat/skills.ts";
+import { effectiveMovement } from "../combat/statuses.ts";
+import type { CombatState, TurnState, Unit } from "../combat/types.ts";
+import {
+  atRound,
+  isFrontLiner,
+  preferredReach,
+  profileOf,
+  withoutFrontLine,
+  type Profile,
+} from "./profiles.ts";
+import { isHelpful, readLoadout, type SkillRead } from "./skills.ts";
+
+/** Hexes that stand in for "cannot get there". */
+export const FAR = 30;
+
+/** A job resource the unit gains from something it does, up to its pool. */
+export interface ResourceGain {
+  resource: string;
+  amount: number;
+  max: number;
+}
+
+/** Answers worked out once per command and reused while plans are weighed. */
+export interface Memo {
+  strikes: Map<string, number>;
+  hitChances: Map<string, number>;
+  damages: Map<string, number>;
+  powers: Map<string, number>;
+  mobility: Map<string, number>;
+  riders: Map<string, number>;
+  resourceWorth: Map<string, number>;
+  enterHarm: Map<number, { harm: number; stops: boolean }>;
+  pools: Map<number, Readonly<Record<string, number>>>;
+}
+
+export interface Situation {
+  content: Content;
+  state: CombatState;
+  turn: TurnState;
+  me: Unit;
+  grid: ArenaGrid;
+  /** Standing enemies, hidden ones included: they still threaten. */
+  enemies: Unit[];
+  /** Enemies the unit may aim at: not the hidden ones, and only its taunter while it is taunted. */
+  targets: Unit[];
+  /** Standing allies other than `me`. */
+  allies: Unit[];
+  /** Standing unit on each cell. */
+  unitAt: Array<Unit | undefined>;
+  profile: Profile;
+  /** The unit's loadout as it reads it, numbers included. */
+  skills: SkillRead[];
+  /** Skills that can be used right now. */
+  usable: SkillRead[];
+  /** How far the unit likes to fight from. */
+  reach: number;
+  /** Ambushers: true while waiting for a target to come close. */
+  holding: boolean;
+  /** Movement from each cell to the nearest cell it could fight from; null while holding. */
+  toFight: Int16Array | null;
+  /** The ally the unit hides behind, and how far that ally is from its nearest enemy. */
+  frontLine: { unit: Unit; toEnemy: number } | null;
+  /** How far the unit's helpful skills reach. */
+  helpRange: number;
+  /** Movement to a fighting cell of the fellow front-liner closest to the fight; null when nobody is waited for. */
+  packLead: number | null;
+  /** Walking distances from each enemy, for profiles that care about being reached. */
+  enemyFields: Map<string, Int16Array>;
+  /** What each enemy's basic attack is expected to do to `me`. */
+  threat: Map<string, number>;
+  /** Enemies with none of their friends within two hexes. */
+  isolated: Set<string>;
+  /** Enemies standing next to one of the unit's allies. */
+  engaged: Set<string>;
+  /** Where the unit can walk this turn, as the `move` command would (the engine's `walkDistances`). */
+  walk: Map<string, Reach>;
+  /** True once the unit has walked this turn. */
+  moved: boolean;
+  /** What walking a hex and healing somebody give the unit (momentum, devotion...). */
+  gainsOnMove: ResourceGain[];
+  gainsOnHeal: ResourceGain[];
+  /** Resources the unit's next weapon strike that hits spends for extra damage. */
+  strikeResources: string[];
+  /** Average share a critical hit adds to the unit's weapon strikes: 1 = none. */
+  critBonus: number;
+  memo: Memo;
+}
+
+const critBonusOf = (content: Content, unit: Unit): number =>
+  1 + critChance(content, unit.stats) * (content.rules.combat.crit.multiplier - 1);
+
+export function survey(content: Content, state: CombatState): Situation | null {
+  const me = currentUnit(state);
+  const turn = state.turn;
+  if (!me || !turn) return null;
+
+  const grid = arenaGrid(state.arena);
+  const living = livingUnits(state);
+  const enemies = living.filter((u) => u.team !== me.team);
+  const allies = living.filter((u) => u.team === me.team && u.id !== me.id);
+  const targets = enemies.filter((e) => canTarget(state, me, e));
+  const unitAt: Array<Unit | undefined> = new Array(grid.size).fill(undefined);
+  for (const u of living) {
+    const cell = grid.cell(u.position);
+    if (cell >= 0) unitAt[cell] = u;
+  }
+
+  const skills = readLoadout(content, me);
+  const reach = preferredReach(me, skills);
+  let profile = profileOf(content, me, skills);
+
+  const nearestEnemy = (h: Hex) =>
+    enemies.reduce((best, e) => Math.min(best, hexDistance(h, e.position)), FAR);
+
+  // The front line: the ally nearest to the enemy among those who do not hide themselves.
+  let frontLine: Situation["frontLine"] = null;
+  if (profile.staysBehind > 0) {
+    for (const ally of allies) {
+      if (profileOf(content, ally).staysBehind > 0) continue;
+      const toEnemy = nearestEnemy(ally.position);
+      if (!frontLine || toEnemy < frontLine.toEnemy) frontLine = { unit: ally, toEnemy };
+    }
+    if (!frontLine) profile = withoutFrontLine(profile, reach);
+  }
+  profile = atRound(profile, state.round);
+
+  // Keep enough mana for a heal before spending it on anything else.
+  const healCosts = skills.filter((s) => s.use === "heal" && s.mana > 0).map((s) => s.mana);
+  const reserve = healCosts.length > 0 ? Math.min(...healCosts) : 0;
+  const usable =
+    turn.actionsLeft <= 0
+      ? []
+      : skills.filter(
+          (s) =>
+            skillBlocker(content, state, s.id) === null &&
+            (s.use === "heal" || s.mana === 0 || me.mana - s.mana >= reserve),
+        );
+
+  const isolated = new Set<string>();
+  const engaged = new Set<string>();
+  for (const e of enemies) {
+    if (!enemies.some((o) => o.id !== e.id && hexDistance(o.position, e.position) <= 2)) {
+      isolated.add(e.id);
+    }
+    if (allies.some((a) => hexDistance(a.position, e.position) <= 1)) engaged.add(e.id);
+  }
+
+  // Ambushers wait, unhurt, until patience runs out or a target wanders off alone.
+  const prey = targets.length > 0 ? targets : enemies;
+  const waiting = profile.patience > 0 && state.round <= profile.patience && me.hp >= me.maxHp;
+  const lonely = waiting ? prey.filter((e) => isolated.has(e.id)) : [];
+  const holding = waiting && lonely.length === 0;
+  const quarry = lonely.length > 0 ? lonely : prey;
+
+  let toFight: Int16Array | null = null;
+  if (!holding && profile.approach > 0) {
+    const quarryCells = quarry.map((e) => grid.cell(e.position));
+    const sources: Hex[] = [];
+    for (const cell of grid.open) {
+      const occupant = unitAt[cell];
+      if (occupant && occupant !== me) continue;
+      const h = grid.hexes[cell] as Hex;
+      for (let i = 0; i < quarry.length; i++) {
+        const target = quarry[i] as Unit;
+        if (hexDistance(h, target.position) <= reach && grid.sees(cell, quarryCells[i] as number)) {
+          sources.push(h);
+          break;
+        }
+      }
+    }
+    if (sources.length > 0) toFight = walkField(state, sources);
+  }
+
+  const enemyFields = new Map<string, Int16Array>();
+  const threat = new Map<string, number>();
+  for (const e of enemies) {
+    // A stunned enemy loses its next turn.
+    const blow = hasStatusFlag(e, "stun")
+      ? 0
+      : strikeEstimate(content, state, e, me, { withBlock: true }) *
+        critBonusOf(content, e) *
+        strikeHitChance(content, e, me);
+    threat.set(e.id, blow);
+    if (profile.caution > 0) enemyFields.set(e.id, walkField(state, [e.position]));
+  }
+
+  let packLead: number | null = null;
+  if (profile.cohesion > 0 && toFight) {
+    for (const ally of allies) {
+      if (!isFrontLiner(profileOf(content, ally))) continue;
+      const steps = stepsIn(toFight, grid.cell(ally.position));
+      packLead = packLead === null ? steps : Math.min(packLead, steps);
+    }
+  }
+
+  const helpRange = skills
+    .filter((s) => isHelpful(s) && s.targeting.target === "ally")
+    .reduce((most, s) => Math.max(most, s.targeting.range), 1);
+
+  const gains = (type: "gainOnMove" | "gainOnHeal"): ResourceGain[] =>
+    passiveRules(content, me, type).map((p) => ({
+      resource: p.rule.resource,
+      amount: attribute(p.attributes, p.rule.type === "gainOnMove" ? p.rule.perHex : p.rule.amount),
+      max: resourceMax(content, me, p.rule.resource),
+    }));
+
+  return {
+    content,
+    state,
+    turn,
+    me,
+    grid,
+    enemies,
+    targets,
+    allies,
+    unitAt,
+    profile,
+    skills,
+    usable,
+    reach,
+    holding,
+    toFight,
+    frontLine,
+    helpRange,
+    packLead,
+    enemyFields,
+    threat,
+    isolated,
+    engaged,
+    walk: walkDistances(state, me.position, turn.movementLeft),
+    moved: turn.movementLeft < effectiveMovement(content, me),
+    gainsOnMove: gains("gainOnMove"),
+    gainsOnHeal: gains("gainOnHeal"),
+    strikeResources: passiveRules(content, me, "strikeBonus").map((p) => p.rule.resource),
+    critBonus: critBonusOf(content, me),
+    memo: {
+      strikes: new Map(),
+      hitChances: new Map(),
+      damages: new Map(),
+      powers: new Map(),
+      mobility: new Map(),
+      riders: new Map(),
+      resourceWorth: new Map(),
+      enterHarm: new Map(),
+      pools: new Map(),
+    },
+  };
+}
+
+/** The same fight with the current unit standing somewhere else, to ask the engine "what if". */
+export const standingAt = (sit: Situation, h: Hex): CombatState => ({
+  ...sit.state,
+  units: { ...sit.state.units, [sit.me.id]: { ...sit.me, position: h } },
+});
+
+/** Movement from a cell to wherever a walk field leads; `FAR` when no way does. */
+export const stepsIn = (field: Int16Array, cell: number): number => {
+  const steps = field[cell] as number;
+  return steps === UNREACHABLE ? FAR : steps;
+};
+
+/** Hexes the unit can walk in a turn with its current statuses. */
+export function mobility(sit: Situation, unit: Unit): number {
+  let hexes = sit.memo.mobility.get(unit.id);
+  if (hexes === undefined) {
+    sit.memo.mobility.set(unit.id, (hexes = effectiveMovement(sit.content, unit)));
+  }
+  return hexes;
+}

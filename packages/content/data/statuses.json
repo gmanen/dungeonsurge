@@ -4,34 +4,90 @@
     "name": "Bleeding",
     "color": "#c0392b",
     "description": "Loses HP at the start of each of its turns.",
-    "polarity": "debuff"
+    "polarity": "debuff",
+    "rules": [{ "type": "damageOverTime", "kind": "pure" }]
   },
   {
     "id": "poison",
     "name": "Poisoned",
     "color": "#27ae60",
     "description": "Loses HP at the start of each of its turns.",
-    "polarity": "debuff"
+    "polarity": "debuff",
+    "rules": [{ "type": "damageOverTime", "kind": "pure" }]
   },
   {
     "id": "slow",
     "name": "Slowed",
     "color": "#5dade2",
     "description": "Moves fewer hexes.",
-    "polarity": "debuff"
+    "polarity": "debuff",
+    "rules": [{ "type": "movement", "perPotency": -1 }]
   },
   {
     "id": "root",
     "name": "Rooted",
     "color": "#7d6608",
     "description": "Cannot move.",
-    "polarity": "debuff"
+    "polarity": "debuff",
+    "flags": ["root"]
+  },
+  {
+    "id": "stunned",
+    "name": "Stunned",
+    "color": "#8e44ad",
+    "description": "Loses its turn and cannot react.",
+    "polarity": "debuff",
+    "flags": ["stun"]
+  },
+  {
+    "id": "taunted",
+    "name": "Provoked",
+    "color": "#d35400",
+    "description": "Can only attack whoever provoked it.",
+    "polarity": "debuff",
+    "flags": ["taunt"]
+  },
+  {
+    "id": "hidden",
+    "name": "Hidden",
+    "color": "#566573",
+    "description": "Enemies cannot target it until it acts or one of them moves next to it.",
+    "polarity": "buff",
+    "flags": ["hidden"]
   },
   {
     "id": "blessed",
     "name": "Blessed",
     "color": "#f4d03f",
+    "description": "Deals more damage and hits more often.",
+    "polarity": "buff",
+    "rules": [
+      { "type": "damageDealt", "perPotency": 1 },
+      { "type": "hitChance", "perPotency": 1 }
+    ]
+  },
+  {
+    "id": "rallied",
+    "name": "Rallied",
+    "color": "#e74c3c",
     "description": "Deals more damage.",
-    "polarity": "buff"
+    "polarity": "buff",
+    "rules": [{ "type": "damageDealt", "perPotency": 1 }]
+  },
+  {
+    "id": "poisoned-blade",
+    "name": "Poisoned blade",
+    "color": "#1e8449",
+    "description": "Its next weapon hits poison their target.",
+    "polarity": "buff",
+    "rules": [{ "type": "coating", "status": "poison", "turns": 3 }]
+  },
+  {
+    "id": "bone-shield",
+    "name": "Bone shield",
+    "color": "#d5d8dc",
+    "description": "Takes less damage.",
+    "polarity": "buff",
+    "rules": [{ "type": "damageTaken", "perPotency": -1 }]
   }
 ]

@@ -1,0 +1,316 @@
+/** The fight screen: the Pixi arena in the middle, the HTML HUD around it. */
+import { indexContent, type Content } from "@dungeonsurge/content";
+import { currentUnit, hexEquals, hexKey, isBlocked, unitAt } from "@dungeonsurge/core";
+import { terrainName } from "../describe.ts";
+import { h, keyed, replace } from "../dom.ts";
+import { nothingLeftToDo } from "../actions.ts";
+import { computeHighlights, NO_HIGHLIGHTS } from "../highlights.ts";
+import { hintFor } from "../hint.ts";
+import { createActionBar } from "../hud/actionBar.ts";
+import { createEndScreen } from "../hud/endScreen.ts";
+import { createLogPanel } from "../hud/logPanel.ts";
+import { createTurnOrder } from "../hud/turnOrder.ts";
+import { unitCard } from "../hud/unitCard.ts";
+import { unitLabels, type UnitLabel } from "../labels.ts";
+import { isPlayerControlled } from "../rules.ts";
+import { randomSeed, type FightChoice } from "../setup/model.ts";
+import { count } from "../text.ts";
+import { SPEEDS } from "../timing.ts";
+import { createFight, type Fight } from "./controller.ts";
+import type { ArenaRenderer } from "./renderer.ts";
+import { inspectedUnit, type FightSnapshot } from "./state.ts";
+
+export interface FightScreenOptions {
+  content: Content;
+  root: HTMLElement;
+  renderer: ArenaRenderer;
+  choice: FightChoice;
+  auto: boolean;
+  speed: number;
+  onBack(): void;
+  /** Start the fight again with this seed. */
+  onRestart(seed: number): void;
+  /** Auto or speed changed: remembered for the next fight and the link. */
+  onSettings(settings: { auto: boolean; speed: number }): void;
+}
+
+export interface FightScreen {
+  fight: Fight;
+  close(): void;
+}
+
+const NOTICE_MS = 4000;
+
+/** Builds the screen and starts the fight. Throws when the fight cannot be set up. */
+export function openFightScreen(options: FightScreenOptions): FightScreen {
+  const { content, renderer, choice } = options;
+  const fight = createFight(
+    { content, animator: renderer },
+    { choice, auto: options.auto, speed: options.speed },
+  );
+  const encounter = indexContent(content).encounters.get(choice.encounter);
+
+  // --- elements -------------------------------------------------------------
+
+  const turnOrder = createTurnOrder(fight);
+  const actionBar = createActionBar(content, fight);
+  const logPanel = createLogPanel();
+  const endScreen = createEndScreen({
+    retry: () => options.onRestart(choice.seed),
+    newSeed: () => options.onRestart(randomSeed()),
+    back: options.onBack,
+  });
+
+  const acting = h("section", { class: "panel acting" });
+  const inspect = h("section", { class: "panel inspect" });
+  const host = h("div", { class: "arena-host" });
+  const hint = h("div", { class: "hint", attrs: { role: "status" } });
+
+  const autoBox = h("input", {
+    attrs: { type: "checkbox", id: "auto-toggle" },
+    on: { change: () => fight.setAuto(autoBox.checked) },
+  });
+  const speedButtons = SPEEDS.map((speed) =>
+    h(
+      "button",
+      {
+        class: "speed",
+        attrs: { type: "button", "data-speed": speed },
+        title: `Play events at ${speed}× speed`,
+        on: { click: () => fight.setSpeed(speed) },
+      },
+      speed === 0.5 ? "½×" : `${speed}×`,
+    ),
+  );
+
+  const element = h(
+    "div",
+    { class: "fight-screen" },
+    h(
+      "header",
+      { class: "top-bar" },
+      h(
+        "button",
+        { class: "back", attrs: { type: "button" }, on: { click: options.onBack } },
+        "← Setup",
+      ),
+      h(
+        "div",
+        { class: "fight-title" },
+        h("b", null, encounter?.name ?? choice.encounter),
+        h("span", { class: "muted" }, `seed ${choice.seed}`),
+      ),
+      turnOrder.element,
+      h(
+        "div",
+        { class: "fight-controls" },
+        h("label", { class: "auto", title: "Let the AI play your party too" }, autoBox, " Auto"),
+        h(
+          "span",
+          { class: "speeds", attrs: { role: "group", "aria-label": "Speed" } },
+          speedButtons,
+        ),
+        h(
+          "button",
+          {
+            attrs: { type: "button" },
+            title: "Start this fight again with the same seed",
+            on: { click: () => options.onRestart(choice.seed) },
+          },
+          "Restart",
+        ),
+      ),
+    ),
+    h("aside", { class: "side side-left" }, acting, logPanel.element),
+    h("main", { class: "arena" }, host, endScreen.element),
+    h("aside", { class: "side side-right" }, inspect),
+    actionBar.element,
+  );
+  actionBar.element.prepend(hint);
+  replace(options.root, element);
+  renderer.mount(host);
+
+  // --- rendering ------------------------------------------------------------
+
+  let labels = new Map<string, UnitLabel>();
+  let labelledUnits: unknown = null;
+  let shownNotice: { id: number; until: number } | null = null;
+  let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+  const actingChanged = keyed();
+  const inspectChanged = keyed();
+  const hintChanged = keyed();
+  const controlsChanged = keyed();
+
+  function render(s: FightSnapshot): void {
+    if (s.view.units !== labelledUnits) {
+      labelledUnits = s.view.units;
+      labels = unitLabels(Object.values(s.view.units));
+    }
+    const name = (id: string): string => labels.get(id)?.name ?? id;
+
+    const unit = currentUnit(s.state);
+    const interactive =
+      !s.busy && !s.auto && s.state.winner === null && unit !== null && isPlayerControlled(unit);
+    const highlights = interactive
+      ? computeHighlights(content, s.state, s.mode, s.hoverHex)
+      : NO_HIGHLIGHTS;
+    const inspected = inspectedUnit(s);
+
+    renderer.setModel({
+      content,
+      view: s.view,
+      highlights,
+      inspected,
+      hoverHex: s.hoverHex,
+      speed: s.speed,
+    });
+    const hover = s.hoverHex;
+    const attacks =
+      hover !== null &&
+      (highlights.targets.some((t) => hexEquals(t, hover)) ||
+        highlights.attackable.some((t) => hexEquals(t, hover)));
+    const clickable =
+      attacks ||
+      (hover !== null &&
+        (unitAt(s.view, hover) !== undefined ||
+          (highlights.kind === "move" && highlights.reach.has(hexKey(hover)))));
+    renderer.setCursor(attacks ? "crosshair" : clickable ? "pointer" : "default");
+
+    turnOrder.update(s, labels);
+    const bar = actionBar.update(s, interactive);
+    logPanel.update(s.log);
+    endScreen.update(s.view, choice.seed, labels, !s.busy);
+
+    // Who is acting, with what is left of the turn.
+    const active = s.view.turn ? s.view.units[s.view.turn.unit] : undefined;
+    actingChanged(JSON.stringify([active, s.view.turn, active && name(active.id)]), () => {
+      replace(
+        acting,
+        h("h3", null, active ? (isPlayerControlled(active) ? "Your turn" : "Enemy turn") : "Turn"),
+        active
+          ? unitCard(content, active, labels.get(active.id) as UnitLabel, {
+              turn: s.view.turn,
+              name,
+            })
+          : h("p", { class: "muted" }, s.view.winner !== null ? "The fight is over." : "..."),
+      );
+    });
+
+    // The hovered or pinned unit, and the ground under the pointer.
+    const target = inspected !== null ? s.view.units[inspected] : undefined;
+    const ground = hover ? s.view.arena.terrain[hexKey(hover)] : undefined;
+    const wall = hover !== null && isBlocked(s.view, hover);
+    inspectChanged(
+      JSON.stringify([target, target && name(target.id), ground, wall, s.selected === inspected]),
+      () => {
+        const terrain = ground ? indexContent(content).terrains.get(ground.terrain) : undefined;
+        replace(
+          inspect,
+          h("h3", null, target && s.selected === target.id ? "Inspect (pinned)" : "Inspect"),
+          target && unitCard(content, target, labels.get(target.id) as UnitLabel, { name }),
+          ground &&
+            h(
+              "div",
+              { class: "ground-note" },
+              h("i", { class: "dot", style: { background: terrain?.color ?? "#999999" } }),
+              h("b", null, terrainName(content, ground.terrain)),
+              h("span", { class: "muted" }, ` ${count(ground.turnsLeft, "round")} left. `),
+              terrain?.description ?? "",
+              ground.moveCost !== undefined &&
+                ground.moveCost !== 1 &&
+                h("span", { class: "muted" }, ` Costs ${ground.moveCost} movement to enter.`),
+            ),
+          wall &&
+            h(
+              "div",
+              { class: "ground-note" },
+              h("b", null, "Wall"),
+              " Blocks movement and line of sight.",
+            ),
+          !target &&
+            !ground &&
+            !wall &&
+            h(
+              "p",
+              { class: "muted" },
+              "Hover a unit or a hex to inspect it. Click a unit to pin it here.",
+            ),
+        );
+      },
+    );
+
+    // The prompt, or the latest refusal for a few seconds.
+    if (s.notice && s.notice.id !== shownNotice?.id) {
+      shownNotice = { id: s.notice.id, until: Date.now() + NOTICE_MS };
+      clearTimeout(noticeTimer);
+      noticeTimer = setTimeout(() => render(fight.store.get()), NOTICE_MS + 20);
+    }
+    const notice =
+      s.notice && shownNotice?.id === s.notice.id && Date.now() < shownNotice.until
+        ? s.notice
+        : null;
+    const prompt = hintFor(content, {
+      ...s,
+      name,
+      highlights,
+      nothingLeft: interactive && nothingLeftToDo(bar),
+    });
+    hintChanged(JSON.stringify([notice, prompt]), () => {
+      hint.className = `hint${notice ? ` is-${notice.kind}` : ""}`;
+      hint.textContent = notice ? notice.text : prompt;
+    });
+
+    controlsChanged(JSON.stringify([s.auto, s.speed]), () => {
+      autoBox.checked = s.auto;
+      for (const button of speedButtons) {
+        button.classList.toggle("is-active", Number(button.dataset.speed) === s.speed);
+      }
+      options.onSettings({ auto: s.auto, speed: s.speed });
+    });
+  }
+
+  // --- input ----------------------------------------------------------------
+
+  host.addEventListener("pointermove", (e) => fight.hover(renderer.hexAt(e.clientX, e.clientY)));
+  host.addEventListener("pointerleave", () => fight.hover(null));
+  host.addEventListener("click", (e) => {
+    const hex = renderer.hexAt(e.clientX, e.clientY);
+    if (hex) fight.click(hex);
+  });
+  host.addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+    fight.cancel();
+  });
+
+  function onKey(e: KeyboardEvent): void {
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+    const tag = e.target instanceof HTMLElement ? e.target.tagName : "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    if (e.key === "Escape") {
+      fight.cancel();
+    } else if (e.key === "Enter" || e.key === " ") {
+      if (tag === "BUTTON") return; // the focused button takes it
+      fight.confirm();
+    } else if (!actionBar.pressKey(e.key)) {
+      return;
+    }
+    e.preventDefault();
+  }
+  window.addEventListener("keydown", onKey);
+
+  const unsubscribe = fight.store.subscribe(render);
+  render(fight.store.get());
+  fight.start();
+
+  return {
+    fight,
+    close() {
+      unsubscribe();
+      window.removeEventListener("keydown", onKey);
+      clearTimeout(noticeTimer);
+      fight.dispose();
+      renderer.setModel(null);
+      element.remove();
+    },
+  };
+}

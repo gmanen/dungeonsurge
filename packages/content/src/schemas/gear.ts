@@ -26,10 +26,15 @@ export const OnHitEffectSchema = z.strictObject({
   apply: OnHitApplySchema,
 });
 
+/**
+ * What one affix adds to its item. Stat effects always count. On-hit effects
+ * count on the weapon that makes the basic attack and on gear that is not a
+ * weapon (a shield, a ring), not on a second weapon that does not strike.
+ */
 export const AffixEffectSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("stat"), stat: Id, value: z.number() }),
   OnHitEffectSchema,
-  /** Adds to the weapon's attack range. */
+  /** Adds to the attack range of the weapon that carries it. */
   z.strictObject({ kind: z.literal("reach"), value: z.number().int() }),
 ]);
 
@@ -48,10 +53,15 @@ export const ItemSchema = z.strictObject({
   kind: z.enum(["weapon", "armor", "accessory"]),
   /** Slots taken when equipped; several = multi-slot item (D11). */
   occupies: z.array(Id).min(1),
-  /** Weapons set a character's basic attack (gear grants verbs, GDD 6.8). */
+  /**
+   * Weapons set a character's basic attack (gear grants verbs, GDD 6.8). With
+   * several, the one in the earliest slot of slots.json strikes (main hand first).
+   */
   attack: AttackSchema.optional(),
   armor: NonNegInt.optional(),
+  /** Added to the wearer's stats; negative for what the item costs (heavy armor and agility). */
   stats: StatMap.optional(),
+  /** Job-less skills known at level 1 while the item is equipped. They cost no points. */
   grantsSkills: z.array(Id).optional(),
 });
 

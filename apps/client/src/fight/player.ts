@@ -1,0 +1,123 @@
+/**
+ * The event player. A command returns the list of events that happened; the
+ * player shows them one at a time: each gets its log line, moves the drawn
+ * fight (`view`) one step and starts its animation. When the last one is
+ * done, the view becomes the real state.
+ */
+import type { Content } from "@dungeonsurge/content";
+import type { CombatState } from "@dungeonsurge/core";
+import { describeEvent, type AnyEvent, type LogLine } from "../log.ts";
+import { createNames } from "../names.ts";
+import type { Store } from "../store.ts";
+import { eventTiming } from "../timing.ts";
+import { applyEvent } from "../view.ts";
+import type { Animator, FightSnapshot, LogEntry } from "./state.ts";
+
+export interface EventPlayer {
+  /**
+   * Plays `events`, which lead to the state `final`. With `animate` false
+   * they are all shown at once. `done` is called once the last event has been
+   * shown, unless `flush` or `dispose` cut the playback short.
+   */
+  play(
+    events: readonly AnyEvent[],
+    final: CombatState,
+    options: { animate: boolean; done(): void },
+  ): void;
+  /** Finishes the playback in progress at once. Its remaining events are still logged. */
+  flush(): void;
+  dispose(): void;
+}
+
+export interface EventPlayerDeps {
+  content: Content;
+  store: Store<FightSnapshot>;
+  animator: Animator;
+  /** Resolves after `ms` milliseconds. */
+  wait(ms: number): Promise<void>;
+  /** The log with `lines` added. */
+  appendLog(log: readonly LogEntry[], lines: readonly LogLine[]): LogEntry[];
+}
+
+export function createEventPlayer(deps: EventPlayerDeps): EventPlayer {
+  const { content, store, animator } = deps;
+  let current: { events: readonly AnyEvent[]; next: number; final: CombatState } | null = null;
+  let ticket = 0;
+  let disposed = false;
+
+  /** Shows the next event: log line, view, animation. Returns the pause before the one after. */
+  function showNext(): number {
+    const playback = current;
+    if (!playback) return 0;
+    const event = playback.events[playback.next++] as AnyEvent;
+    const s = store.get();
+    const line = describeEvent(event, createNames(content, s.view));
+    const view = applyEvent(s.view, event, playback.final, content);
+    const timing = eventTiming(event);
+    animator.animate(event, s.view, view, timing.anim / s.speed);
+    store.set({ view, log: deps.appendLog(s.log, [line]) });
+    return timing.advance / s.speed;
+  }
+
+  function flush(): void {
+    const playback = current;
+    if (!playback) return;
+    current = null;
+    ticket++;
+    let view = store.get().view;
+    const lines: LogLine[] = [];
+    for (const event of playback.events.slice(playback.next)) {
+      lines.push(describeEvent(event, createNames(content, view)));
+      view = applyEvent(view, event, playback.final, content);
+    }
+    animator.reset();
+    store.set({
+      view: playback.final,
+      busy: false,
+      log: deps.appendLog(store.get().log, lines),
+    });
+  }
+
+  async function run(mine: number, final: CombatState, done: () => void): Promise<void> {
+    while (current && current.next < current.events.length) {
+      const pause = showNext();
+      if (pause > 0) {
+        await deps.wait(pause);
+        if (disposed || mine !== ticket) return;
+      }
+    }
+    current = null;
+    store.set({ view: final, busy: false });
+    done();
+  }
+
+  return {
+    play(events, final, { animate, done }) {
+      flush();
+      const mine = ++ticket;
+      current = { events, next: 0, final };
+
+      // Movement and actions left are not in the events: when the turn stays
+      // with the same unit, show them right away instead of after the animation.
+      const view = store.get().view;
+      const turnMoves = events.some((e) => e.type === "turnStarted" || e.type === "combatEnded");
+      store.set({ busy: true, view: turnMoves ? view : { ...view, turn: final.turn } });
+
+      if (animate) {
+        void run(mine, final, done);
+      } else {
+        flush();
+        done();
+      }
+    },
+
+    flush,
+
+    dispose() {
+      disposed = true;
+      current = null;
+      ticket++;
+      animator.reset();
+    },
+  };
+}

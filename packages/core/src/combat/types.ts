@@ -7,7 +7,7 @@
  * - Everything random comes from `state.rngState`, so the same state and
  *   command always give the same result.
  */
-import type { Attack, OnHitEffect } from "@dungeonsurge/content";
+import type { Attack, OnHitEffect, StatusFlag } from "@dungeonsurge/content";
 import type { Hex } from "../hex.ts";
 
 export type UnitId = string;
@@ -43,10 +43,23 @@ export interface UnitSpec {
 export interface StatusInstance {
   /** Status id from statuses.json. */
   status: string;
-  /** Counts down at the start of the bearer's turns; removed at 0. */
+  /**
+   * Counts down at the END of each of the bearer's turns; removed at 0. A
+   * status gained during the bearer's own turn does not count that turn.
+   */
   turnsLeft: number;
+  /** How strong it is; what that means is set per status in statuses.json (HP per turn, hexes, a share...). */
   potency: number;
+  /** Who applied it. A taunted unit must aim at this unit. */
   source?: UnitId;
+  /** Weapon hits left, for statuses that are used up by striking (a coated blade). */
+  charges?: number;
+  /**
+   * The status's yes-or-no rules (root, stun, taunt, hidden), copied from
+   * statuses.json when it is applied so that questions like "who can be
+   * targeted" need only the state.
+   */
+  flags?: StatusFlag[];
 }
 
 export interface TerrainInstance {
@@ -54,8 +67,11 @@ export interface TerrainInstance {
   terrain: string;
   /** Counts down at the start of each round; removed at 0. */
   turnsLeft: number;
+  /** How strong it is; what that means is set per terrain in terrains.json (damage per trigger...). */
   potency: number;
   source?: UnitId;
+  /** Movement spent to step onto this hex when it is not 1, copied from terrains.json. */
+  moveCost?: number;
 }
 
 /** A unit in a fight. */
@@ -133,7 +149,11 @@ export type CombatEvent =
   | { type: "roundStarted"; round: number; order: UnitId[] }
   | { type: "turnStarted"; unit: UnitId }
   | { type: "turnEnded"; unit: UnitId }
-  /** `path` starts at the hex the unit left and ends where it stands now. */
+  /**
+   * `path` starts at the hex the unit left and ends where it stands now. A
+   * walk that sets something off on the way (burning ground, a trap) is
+   * reported as several of these, with what happened in between.
+   */
   | { type: "moved"; unit: UnitId; path: Hex[] }
   | { type: "attacked"; unit: UnitId; target: UnitId; hit: boolean; crit: boolean }
   | { type: "skillUsed"; unit: UnitId; skill: string; target: Hex; area: Hex[] }
@@ -148,7 +168,17 @@ export type CombatEvent =
     }
   | { type: "healed"; unit: UnitId; amount: number; hpAfter: number; source?: UnitId }
   | { type: "manaChanged"; unit: UnitId; mana: number }
-  | { type: "statusApplied"; unit: UnitId; status: string; turns: number; potency: number }
+  | {
+      type: "statusApplied";
+      unit: UnitId;
+      status: string;
+      turns: number;
+      potency: number;
+      charges?: number;
+    }
+  /** A status used one of its charges (a coated blade hit); `charges` is what is left. */
+  | { type: "statusChargeUsed"; unit: UnitId; status: string; charges: number }
+  /** The status is gone: it ran out, was used up or was broken (a hidden unit found). */
   | { type: "statusExpired"; unit: UnitId; status: string }
   | { type: "resourceChanged"; unit: UnitId; resource: string; value: number }
   /** `terrain` is null when the hex returns to normal. */

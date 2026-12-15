@@ -15,7 +15,7 @@ import { AffixSchema, ItemSchema } from "./gear.ts";
 import { JobSchema } from "./jobs.ts";
 import { EncounterSchema, MonsterSchema } from "./monsters.ts";
 import { RulesSchema } from "./rules.ts";
-import { SkillSchema, StatusSchema, TerrainSchema } from "./skills.ts";
+import { ResourceSchema, SkillSchema, StatusSchema, TerrainSchema } from "./skills.ts";
 
 export * from "./common.ts";
 export * from "./basics.ts";
@@ -33,6 +33,7 @@ export const ContentSchema = z.strictObject({
   slots: z.array(SlotSchema).min(1),
   jobs: z.array(JobSchema).min(1),
   skills: z.array(SkillSchema),
+  resources: z.array(ResourceSchema),
   statuses: z.array(StatusSchema),
   terrains: z.array(TerrainSchema),
   affixes: z.array(AffixSchema),

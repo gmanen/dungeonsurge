@@ -10,20 +10,27 @@ import { hex, hexDirection, hexDistance, hexKey, type Hex } from "../hex.ts";
 import { createRng } from "../rng.ts";
 import { weaponStrike } from "./attack.ts";
 import { beginCtx, finishCtx, type Ctx } from "./context.ts";
-import { changeMana } from "./effects.ts";
+import { changeMana, dealDamage, gainResource, triggerTerrain } from "./effects.ts";
 import { initiativeBase, manaRegen, maxHp, maxMana, movement } from "./formulas.ts";
+import { travel } from "./movement.ts";
+import { attribute, passiveMaxHp, passiveRules } from "./passives.ts";
 import {
+  canTarget,
   currentUnit,
   enemiesOf,
   getUnit,
   hasLineOfSight,
+  hasStatusFlag,
   inArena,
   isBlocked,
+  isHidden,
   livingUnits,
+  tauntedBy,
   walkDistances,
   type Reach,
 } from "./query.ts";
 import { useSkill } from "./skills.ts";
+import { effectiveMovement, statusRules } from "./statuses.ts";
 import type {
   CombatEvent,
   CombatSetup,
@@ -64,7 +71,7 @@ export function createCombat(
     taken.add(key);
 
     const id: UnitId = `${team === "players" ? "p" : "m"}${++counters[team]}`;
-    const hp = maxHp(content, spec.stats, spec.level);
+    const hp = maxHp(content, spec.stats, spec.level) + passiveMaxHp(content, spec);
     const mana = maxMana(content, spec.stats);
     state.units[id] = {
       ...structuredSpec(spec),
@@ -79,7 +86,10 @@ export function createCombat(
       movement: movement(content, spec.stats),
       cooldowns: {},
       statuses: [],
-      resources: {},
+      // Job resources the unit has a pool for start empty.
+      resources: Object.fromEntries(
+        passiveRules(content, spec, "resource").map((p) => [p.rule.resource, 0]),
+      ),
       downed: false,
     };
   }
@@ -105,8 +115,17 @@ export function applyCommand(
   const error = run(ctx, unit, command);
   if (error !== null) return { ok: false, error };
 
-  // A command can end the fight, or down the acting unit (reactions, terrain).
-  if (!updateWinner(ctx) && unit.downed && ctx.state.turn?.unit === unit.id) nextTurn(ctx);
+  // A command can end the fight, or take the acting unit out of its own turn:
+  // downed (a counter, burning ground) or stunned (charged ground).
+  if (!updateWinner(ctx) && ctx.acting === unit.id && command.type !== "endTurn") {
+    if (unit.downed) {
+      ctx.acting = null;
+      nextTurn(ctx);
+    } else if (hasStatusFlag(unit, "stun")) {
+      endTurn(ctx, unit);
+      nextTurn(ctx);
+    }
+  }
   return { ok: true, ...finishCtx(ctx) };
 }
 
@@ -119,18 +138,48 @@ export function reachableHexes(state: CombatState): Array<{ hex: Hex; cost: numb
     .map(({ hex: h, cost }) => ({ hex: h, cost }));
 }
 
+/**
+ * The hexes the current unit would walk through to reach `to`, from its own
+ * hex to `to`: the path the `move` command takes. Empty when `to` is out of
+ * reach this turn.
+ */
+export function pathTo(state: CombatState, to: Hex): Hex[] {
+  const unit = currentUnit(state);
+  if (!unit || !state.turn) return [];
+  const reach = walkDistances(state, unit.position, state.turn.movementLeft);
+  const goal = reach.get(hexKey(to));
+  return goal && goal.cost > 0 ? pathFrom(reach, goal) : [];
+}
+
+/**
+ * Why the current unit cannot make a basic attack right now, in words for the
+ * player; null if it can. The counterpart of `skillBlocker` for the basic
+ * attack. Like `skillBlocker`, it does not look at whether a target is in reach.
+ */
+export function attackBlocker(state: CombatState): string | null {
+  const unit = currentUnit(state);
+  if (!unit || !state.turn) return "The fight is over.";
+  if (state.turn.actionsLeft <= 0) return `${unit.name} has already acted this turn.`;
+  return null;
+}
+
 /** Enemies the current unit can hit with a basic attack right now. */
 export function attackTargets(state: CombatState): UnitId[] {
   const unit = currentUnit(state);
-  if (!unit || !state.turn || state.turn.actionsLeft <= 0) return [];
+  if (!unit || attackBlocker(state) !== null) return [];
   return enemiesOf(state, unit)
     .filter((e) => canAttack(state, unit, e))
     .map((e) => e.id);
 }
 
-/** True when `target` is within the attacker's weapon range with a clear line. */
+/**
+ * True when `target` is within the attacker's weapon range with a clear line,
+ * and the attacker may aim at it: not a hidden enemy, and the one who taunted
+ * the attacker if it is taunted (`canTarget`).
+ */
 export function canAttack(state: CombatState, attacker: Unit, target: Unit): boolean {
   return (
+    canTarget(state, attacker, target) &&
     hexDistance(attacker.position, target.position) <= attacker.attack.range &&
     hasLineOfSight(state, attacker.position, target.position)
   );
@@ -144,24 +193,29 @@ function run(ctx: Ctx, unit: Unit, command: Command): string | null {
 
   switch (command.type) {
     case "move": {
+      if (hasStatusFlag(unit, "root")) return `${unit.name} is rooted and cannot move.`;
       const reach = walkDistances(ctx.state, unit.position, turn.movementLeft);
       const goal = reach.get(hexKey(command.to));
       if (!goal || goal.cost === 0) return `${unit.name} cannot reach that hex this turn.`;
-      const path = pathFrom(reach, goal);
-      const last = path[path.length - 1] as Hex;
-      const beforeLast = path[path.length - 2] as Hex;
-      unit.position = last;
-      unit.facing = hexDirection(beforeLast, last);
-      turn.movementLeft -= goal.cost;
-      ctx.events.push({ type: "moved", unit: unit.id, path });
+      // The walk can be cut short by what the ground does on the way (a trap, a fire).
+      const walked = travel(ctx, unit, pathFrom(reach, goal));
+      for (const p of passiveRules(ctx.content, unit, "gainOnMove")) {
+        gainResource(ctx, unit, p.rule.resource, walked * attribute(p.attributes, p.rule.perHex));
+      }
       return null;
     }
 
     case "attack": {
-      if (turn.actionsLeft <= 0) return `${unit.name} has already acted this turn.`;
+      const blocker = attackBlocker(ctx.state);
+      if (blocker !== null) return blocker;
       const target = ctx.state.units[command.target];
       if (!target || target.downed) return "There is nothing to attack there.";
       if (target.team === unit.team) return `${unit.name} will not attack an ally.`;
+      if (isHidden(target)) return `${unit.name} cannot see ${target.name}.`;
+      const taunter = tauntedBy(ctx.state, unit);
+      if (taunter && taunter.id !== target.id) {
+        return `${unit.name} is provoked and can only attack ${taunter.name}.`;
+      }
       if (!canAttack(ctx.state, unit, target)) return `${target.name} is out of reach.`;
       turn.actionsLeft--;
       weaponStrike(ctx, unit, target);
@@ -171,7 +225,8 @@ function run(ctx: Ctx, unit: Unit, command: Command): string | null {
     case "skill": {
       const error = useSkill(ctx, unit, command.skill, command.target);
       if (error !== null) return error;
-      turn.actionsLeft--;
+      // Never below 0: the skill may already have cost the rest of the turn (a dash into a trap).
+      turn.actionsLeft = Math.max(0, turn.actionsLeft - 1);
       return null;
     }
 
@@ -199,6 +254,7 @@ function endTurn(ctx: Ctx, unit: Unit): void {
   }
   unit.statuses = unit.statuses.filter((s) => s.turnsLeft > 0);
   ctx.events.push({ type: "turnEnded", unit: unit.id });
+  ctx.acting = null;
 }
 
 /** Moves on to the next standing unit, starting new rounds as needed, until someone can act or the fight ends. */
@@ -213,8 +269,7 @@ function nextTurn(ctx: Ctx): void {
     }
     const unit = s.units[s.order[s.turnIndex] as UnitId];
     if (!unit || unit.downed) continue;
-    startTurn(ctx, unit);
-    if (!unit.downed) return;
+    if (startTurn(ctx, unit)) return;
   }
   throw new Error("the turn order did not settle");
 }
@@ -244,12 +299,13 @@ function startRound(ctx: Ctx): void {
   ctx.events.push({ type: "roundStarted", round: s.round, order: [...s.order] });
 }
 
-function startTurn(ctx: Ctx, unit: Unit): void {
-  ctx.state.turn = {
-    unit: unit.id,
-    movementLeft: unit.movement,
-    actionsLeft: ctx.content.rules.combat.actionsPerTurn,
-  };
+/**
+ * Starts a unit's turn: cooldowns and mana, then what the ground it stands
+ * on and its statuses do to it (burning ground, poison). Returns true when
+ * the unit can then act; false when that downed it, or when it is stunned and
+ * loses the turn.
+ */
+function startTurn(ctx: Ctx, unit: Unit): boolean {
   ctx.events.push({ type: "turnStarted", unit: unit.id });
 
   for (const [skill, left] of Object.entries(unit.cooldowns)) {
@@ -257,6 +313,28 @@ function startTurn(ctx: Ctx, unit: Unit): void {
     else unit.cooldowns[skill] = left - 1;
   }
   if (ctx.state.round > 1) changeMana(ctx, unit, manaRegen(ctx.content, unit.stats));
+
+  // These resolve before the turn is in progress: a status the ground gives
+  // here counts this turn (see applyStatus).
+  triggerTerrain(ctx, unit, "turnStart");
+  for (const { instance, rule } of statusRules(ctx.content, unit, "damageOverTime")) {
+    const source = instance.source === undefined ? undefined : ctx.state.units[instance.source];
+    dealDamage(ctx, unit, instance.potency, rule.kind, source);
+  }
+  if (unit.downed) return false;
+
+  const stunned = hasStatusFlag(unit, "stun");
+  ctx.state.turn = {
+    unit: unit.id,
+    movementLeft: effectiveMovement(ctx.content, unit),
+    actionsLeft: stunned ? 0 : ctx.content.rules.combat.actionsPerTurn,
+  };
+  ctx.acting = unit.id;
+  if (stunned) {
+    endTurn(ctx, unit);
+    return false;
+  }
+  return true;
 }
 
 /** Ends the fight when a side has nobody standing. Returns true if the fight is over. */

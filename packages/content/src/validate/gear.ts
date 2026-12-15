@@ -19,8 +19,11 @@ export const checkGear: Checker = ({ c, err, ids, checkStatMap }) => {
       }
     }
     // Every affix can appear on at least one item.
-    if (!c.items.some((i) => i.occupies.some((s) => a.slots.includes(s)))) {
-      err(`${where}: no item occupies any of its slots`);
+    const carriers = c.items.filter((i) => i.occupies.some((s) => a.slots.includes(s)));
+    if (carriers.length === 0) err(`${where}: no item occupies any of its slots`);
+    // Reach lengthens a basic attack, so it needs a weapon to sit on.
+    else if (a.effects.some((e) => e.kind === "reach") && !carriers.some((i) => i.attack)) {
+      err(`${where}: a reach affix needs an item with an attack in one of its slots`);
     }
   }
 

@@ -126,3 +126,49 @@ export function eventsOf<T extends CombatEvent["type"]>(
 ): Array<Extract<CombatEvent, { type: T }>> {
   return events.filter((e): e is Extract<CombatEvent, { type: T }> => e.type === type);
 }
+
+/**
+ * Spec overrides with some stats changed from the default 5. Handy values:
+ * - `con: 50`: lots of HP, so a unit can be hit many times
+ * - `str: 8`: with the default weapon (6 damage) a plain hit deals exactly 10 before armor
+ * - `agi`: a unit with at least 10 more AGI than another always acts before it
+ */
+export const stats = (changes: Record<string, number>): Partial<UnitSpec> => ({
+  stats: { ...spec().stats, ...changes },
+});
+
+/** Lots of HP, so a test can hit a unit many times. */
+export const tough: Partial<UnitSpec> = stats({ con: 50 });
+
+/** STR 8: with the default weapon (6 damage) a plain hit deals exactly 10 before armor. */
+export const strong: Partial<UnitSpec> = stats({ str: 8 });
+
+/**
+ * Spec overrides for a unit that has learned `skills` (id -> level), with
+ * every active one equipped. Passives and reactions are simply known.
+ */
+export function knows(
+  skills: Record<string, number>,
+  extra: Partial<UnitSpec> = {},
+): Partial<UnitSpec> {
+  const active = new Set(sureContent.skills.filter((s) => s.kind === "active").map((s) => s.id));
+  return { skills, loadout: Object.keys(skills).filter((id) => active.has(id)), ...extra };
+}
+
+/** A copy of the game data with a change applied, for rules that no shipped skill uses yet. */
+export function contentWith(change: (c: Content) => void, base: Content = sureContent): Content {
+  const c = JSON.parse(JSON.stringify(base)) as Content;
+  change(c);
+  return c;
+}
+
+/** The real data with every attack missing. */
+export const missContent: Content = contentWith((c) => {
+  c.rules.combat.hit = { base: 0, perPoint: 0, min: 0, max: 0 };
+});
+
+/** Damage events on one unit, in order. */
+export const damageTo = (events: CombatEvent[], unit: string): number[] =>
+  eventsOf(events, "damaged")
+    .filter((e) => e.unit === unit)
+    .map((e) => e.amount);
