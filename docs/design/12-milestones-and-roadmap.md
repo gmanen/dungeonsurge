@@ -25,7 +25,7 @@ Why first: combat is the riskiest and most central system. Gear, jobs and skill 
 
 **In scope**
 
-- Hex grid, turn-based, individual initiative, player controls all 4 characters (6.8).
+- Hex grid, turn-based, individual initiative, player controls all 4 characters (6.8; changed by D21 after playtest 1).
 - The 4 first jobs (Warrior, Acolyte, Mage, Thief), each with a signature mechanic and 3 or 4 skills with levels (D9, D10).
 - One second job with one skill evolution (for example Knight, Swipe into Cleave) to test D7 and D10.
 - Stats (Q14) and gear in slots (D11), including weapons that set basic actions, and a few affixes (D12).
@@ -38,6 +38,14 @@ Why first: combat is the riskiest and most central system. Gear, jobs and skill 
 **Decisions needed before M1:** combat model (D17), stat set (D18) and affixes per rarity (D19) are settled. Loadout limit set to 5 skills (D20). Nothing blocks M1.
 
 **Done when:** you can play a dozen different party builds against a few encounters, and different jobs and gear clearly lead to different tactics.
+
+### Playtest 1 (15 Dec 2026)
+
+Guillaume played the first build and found it fine as a sandbox for the combat system. Two key fixes shipped the same day: skill keys 1 to 5 work on AZERTY keyboards without Shift, and Space ends the turn.
+
+The main finding is that the sandbox misses the intent of the game: the player should play one character, with AI companions in support (D21, D22).
+
+**Next step (proposed):** a companions pass on the sandbox, built once Guillaume has reacted to the companion design proposed in the living GDD (6.2). It replaces the party of four player-controlled characters with one player character plus rule-driven companions, and rebalances the encounters for it. The balance pass planned after M1 waits for this.
 
 ## M2. One run
 

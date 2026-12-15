@@ -8,7 +8,7 @@ Single-player first, async as soon as possible after. See section 5.
 
 ## Q2. Combat model (open, reworked)
 
-Choose the model that best makes crafting, gear and accumulated job trees impactful. Options and analysis in 6.8. *Recommendation: turn-based tactics on a hex grid, player controls all four characters, with a Gloomhaven-style card variant tested later.* Best confirmed by the combat prototype (section 12, step 3).
+Choose the model that best makes crafting, gear and accumulated job trees impactful. Options and analysis in 6.8. *Recommendation: turn-based tactics on a hex grid, the player controlling one character and the AI the companions (D21), with a Gloomhaven-style card variant tested later.* Best confirmed by the combat prototype (section 12, step 3).
 
 ## Q3. Failure, death and run end [DECIDED D2]
 
