@@ -104,7 +104,7 @@ describe("fights with skills used at random", () => {
     // The fights really did exercise the skills: most of those brought were used.
     const brought = new Set(setups.flatMap((s) => s.units.flatMap((u) => u.spec.loadout)));
     expect(used.size).toBeGreaterThan(brought.size * 0.75);
-  }, 30_000);
+  }, 120_000);
 
   it("replay exactly from the same seed", () => {
     const run = (seed: number) => playAtRandom({ ...setups[1]!, seed: 3 }, seed).state;

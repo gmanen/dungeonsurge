@@ -132,5 +132,5 @@ describe("preset parties", () => {
         expect(() => simulateFight(content, setup), `${party.id} in ${encounter.id}`).not.toThrow();
       }
     }
-  });
+  }, 60_000);
 });

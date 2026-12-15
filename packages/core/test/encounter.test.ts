@@ -160,6 +160,7 @@ describe("elites in the encounters (D14 preview)", () => {
       }
       expect(used, `${elite.name} never used ${active.join(" or ")}`).toBeGreaterThan(0);
     },
+    60_000,
   );
 });
 

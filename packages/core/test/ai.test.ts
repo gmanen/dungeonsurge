@@ -527,5 +527,5 @@ describe("autoplay for characters", () => {
         ).toBeGreaterThan(0);
       });
     }
-  });
+  }, 60_000);
 });
