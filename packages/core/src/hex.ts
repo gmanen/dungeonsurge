@@ -88,3 +88,27 @@ export function hexRound(fq: number, fr: number): Hex {
   // +0 normalises -0 so keys and equality stay stable.
   return hex(q + 0, r + 0);
 }
+
+export const hexSubtract = (a: Hex, b: Hex): Hex => hex(a.q - b.q, a.r - b.r);
+
+/**
+ * Index into HEX_DIRECTIONS of the step that leads from `from` towards `to`
+ * (the first step of the straight line between them). 0 when they are equal.
+ */
+export function hexDirection(from: Hex, to: Hex): number {
+  if (hexEquals(from, to)) return 0;
+  const first = hexLine(from, to)[1] as Hex;
+  const step = hexSubtract(first, from);
+  const index = HEX_DIRECTIONS.findIndex((d) => hexEquals(d, step));
+  return index < 0 ? 0 : index;
+}
+
+/** The hex one step from `h` in direction `direction` (an index into HEX_DIRECTIONS). */
+export function hexStep(h: Hex, direction: number): Hex {
+  return hexAdd(h, HEX_DIRECTIONS[((direction % 6) + 6) % 6] as Hex);
+}
+
+export function hexFromKey(key: string): Hex {
+  const [q, r] = key.split(",").map(Number);
+  return hex(q ?? 0, r ?? 0);
+}

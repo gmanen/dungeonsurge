@@ -1,14 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { loadContent, rawContent, skillAttributes, validateContent } from "../src/index.ts";
-
-/** Deep copy of the real data, for mutation tests. */
-const clone = () => structuredClone(rawContent) as unknown as Record<string, any>;
-
-const issuesFor = (mutate: (data: Record<string, any>) => void): string[] => {
-  const data = clone();
-  mutate(data);
-  return validateContent(data).issues;
-};
+import {
+  jobStatBonuses,
+  loadContent,
+  rawContent,
+  skillAttributes,
+  validateContent,
+} from "../src/index.ts";
+import { issuesFor } from "./helpers.ts";
 
 describe("game data", () => {
   it("is valid", () => {
@@ -85,6 +83,71 @@ describe("validation catches broken edits", () => {
     expect(issuesFor((d) => (d.rarities[4].affixCount = 1))).toContainEqual(
       expect.stringContaining("fewer affixes"),
     );
+  });
+});
+
+describe("validation of M1 combat data", () => {
+  it("rejects on-hit affixes naming unknown statuses or terrains", () => {
+    const barbed = (d: any) => d.affixes.find((a: any) => a.id === "barbed");
+    expect(issuesFor((d) => (barbed(d).effects[0].apply.status = "itchy"))).toContainEqual(
+      expect.stringContaining('unknown status "itchy"'),
+    );
+  });
+
+  it("rejects encounters with units outside the arena, on walls or stacked", () => {
+    expect(
+      issuesFor((d) => (d.encounters[0].monsters[0].position = { q: 9, r: 0 })),
+    ).toContainEqual(expect.stringContaining("outside the arena"));
+    expect(
+      issuesFor((d) => (d.encounters[0].monsters[0].position = d.encounters[0].blocked[0])),
+    ).toContainEqual(expect.stringContaining("blocked hex"));
+    expect(
+      issuesFor(
+        (d) => (d.encounters[0].monsters[1].position = d.encounters[0].monsters[0].position),
+      ),
+    ).toContainEqual(expect.stringContaining("shares a hex"));
+    expect(issuesFor((d) => (d.encounters[0].monsters[0].monster = "dragon"))).toContainEqual(
+      expect.stringContaining('unknown monster "dragon"'),
+    );
+  });
+
+  it("rejects presets and parties with unknown references", () => {
+    expect(issuesFor((d) => d.presets[0].loadout.push("fly"))).toContainEqual(
+      expect.stringContaining('unknown skill "fly"'),
+    );
+    expect(issuesFor((d) => (d.presets[0].equipment[0].item = "excalibur"))).toContainEqual(
+      expect.stringContaining('unknown item "excalibur"'),
+    );
+    expect(issuesFor((d) => d.parties[0].members.push("nobody"))).toContainEqual(
+      expect.stringContaining('unknown preset "nobody"'),
+    );
+  });
+
+  it("rejects elites with job skills, and badly formed innate skills", () => {
+    expect(
+      issuesFor(
+        (d) => (d.encounters[0].monsters[0].elite = { name: "Old Gnawer", extraSkills: ["heal"] }),
+      ),
+    ).toContainEqual(expect.stringContaining("uses job skill"));
+    expect(
+      issuesFor((d) => (d.skills.find((s: any) => s.id === "swipe").innate = true)),
+    ).toContainEqual(expect.stringContaining("innate skills are passives or reactions"));
+  });
+
+  it("rejects an unarmed attack with an unknown stat", () => {
+    expect(issuesFor((d) => (d.rules.combat.unarmed.stat = "luk"))).toContainEqual(
+      expect.stringContaining("rules.combat.unarmed"),
+    );
+  });
+});
+
+describe("job stat bonuses", () => {
+  it("follows the per-point pattern and repeats it (GDD 6.1 Warrior example)", () => {
+    const warrior = loadContent().jobs.find((j) => j.id === "warrior")!;
+    // 1st point +1 STR, 2nd +1 DEX, 3rd +2 CON, then the pattern repeats.
+    expect(jobStatBonuses(warrior, 3)).toEqual({ str: 1, dex: 1, con: 2 });
+    expect(jobStatBonuses(warrior, 4)).toEqual({ str: 2, dex: 1, con: 2 });
+    expect(jobStatBonuses(warrior, 0)).toEqual({});
   });
 });
 

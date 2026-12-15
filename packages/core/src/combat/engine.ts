@@ -1,0 +1,278 @@
+/**
+ * The turn engine: creates fights and applies commands.
+ *
+ * Turn structure (GDD 6.8, D17): each round, standing units act once in
+ * initiative order. On its turn a unit may move up to its movement, split as
+ * it likes, and take `rules.combat.actionsPerTurn` actions (attack or skill).
+ */
+import type { Content } from "@dungeonsurge/content";
+import { hex, hexDirection, hexDistance, hexKey, type Hex } from "../hex.ts";
+import { createRng } from "../rng.ts";
+import { weaponStrike } from "./attack.ts";
+import { beginCtx, finishCtx, type Ctx } from "./context.ts";
+import { changeMana } from "./effects.ts";
+import { initiativeBase, manaRegen, maxHp, maxMana, movement } from "./formulas.ts";
+import {
+  currentUnit,
+  enemiesOf,
+  getUnit,
+  hasLineOfSight,
+  inArena,
+  isBlocked,
+  livingUnits,
+  walkDistances,
+  type Reach,
+} from "./query.ts";
+import { useSkill } from "./skills.ts";
+import type {
+  CombatEvent,
+  CombatSetup,
+  CombatState,
+  Command,
+  CommandResult,
+  TeamId,
+  Unit,
+  UnitId,
+} from "./types.ts";
+
+const ORIGIN = hex(0, 0);
+
+/** Starts a fight. Throws if the setup is impossible (a unit on a wall, two on one hex...). */
+export function createCombat(
+  content: Content,
+  setup: CombatSetup,
+): { state: CombatState; events: CombatEvent[] } {
+  const state: CombatState = {
+    version: 1,
+    rngState: 0,
+    round: 0,
+    arena: { radius: setup.arenaRadius, blocked: setup.blocked.map(hexKey), terrain: {} },
+    units: {},
+    order: [],
+    turnIndex: -1,
+    turn: null,
+    winner: null,
+  };
+
+  const counters: Record<TeamId, number> = { players: 0, monsters: 0 };
+  const taken = new Set<string>();
+  for (const { spec, team, position } of setup.units) {
+    const key = hexKey(position);
+    if (!inArena(state, position)) throw new Error(`${spec.name} starts outside the arena`);
+    if (isBlocked(state, position)) throw new Error(`${spec.name} starts on a blocked hex`);
+    if (taken.has(key)) throw new Error(`${spec.name} starts on an occupied hex`);
+    taken.add(key);
+
+    const id: UnitId = `${team === "players" ? "p" : "m"}${++counters[team]}`;
+    const hp = maxHp(content, spec.stats, spec.level);
+    const mana = maxMana(content, spec.stats);
+    state.units[id] = {
+      ...structuredSpec(spec),
+      id,
+      team,
+      position,
+      facing: hexDirection(position, ORIGIN),
+      maxHp: hp,
+      hp,
+      maxMana: mana,
+      mana,
+      movement: movement(content, spec.stats),
+      cooldowns: {},
+      statuses: [],
+      resources: {},
+      downed: false,
+    };
+  }
+
+  const ctx = beginCtx(content, { ...state, rngState: createRng(setup.seed).state });
+  nextTurn(ctx);
+  return finishCtx(ctx);
+}
+
+/**
+ * Applies one command for the unit whose turn it is. Pure: the given state
+ * is not modified. An illegal command changes nothing and says why.
+ */
+export function applyCommand(
+  content: Content,
+  state: CombatState,
+  command: Command,
+): CommandResult {
+  if (state.winner !== null || !state.turn) return { ok: false, error: "The fight is over." };
+  const ctx = beginCtx(content, state);
+  const unit = getUnit(ctx.state, state.turn.unit);
+
+  const error = run(ctx, unit, command);
+  if (error !== null) return { ok: false, error };
+
+  // A command can end the fight, or down the acting unit (reactions, terrain).
+  if (!updateWinner(ctx) && unit.downed && ctx.state.turn?.unit === unit.id) nextTurn(ctx);
+  return { ok: true, ...finishCtx(ctx) };
+}
+
+/** Hexes the current unit can walk to this turn, with their movement cost. */
+export function reachableHexes(state: CombatState): Array<{ hex: Hex; cost: number }> {
+  const unit = currentUnit(state);
+  if (!unit || !state.turn) return [];
+  return [...walkDistances(state, unit.position, state.turn.movementLeft).values()]
+    .filter((r) => r.cost > 0)
+    .map(({ hex: h, cost }) => ({ hex: h, cost }));
+}
+
+/** Enemies the current unit can hit with a basic attack right now. */
+export function attackTargets(state: CombatState): UnitId[] {
+  const unit = currentUnit(state);
+  if (!unit || !state.turn || state.turn.actionsLeft <= 0) return [];
+  return enemiesOf(state, unit)
+    .filter((e) => canAttack(state, unit, e))
+    .map((e) => e.id);
+}
+
+/** True when `target` is within the attacker's weapon range with a clear line. */
+export function canAttack(state: CombatState, attacker: Unit, target: Unit): boolean {
+  return (
+    hexDistance(attacker.position, target.position) <= attacker.attack.range &&
+    hasLineOfSight(state, attacker.position, target.position)
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+function run(ctx: Ctx, unit: Unit, command: Command): string | null {
+  const turn = ctx.state.turn;
+  if (!turn) return "The fight is over.";
+
+  switch (command.type) {
+    case "move": {
+      const reach = walkDistances(ctx.state, unit.position, turn.movementLeft);
+      const goal = reach.get(hexKey(command.to));
+      if (!goal || goal.cost === 0) return `${unit.name} cannot reach that hex this turn.`;
+      const path = pathFrom(reach, goal);
+      const last = path[path.length - 1] as Hex;
+      const beforeLast = path[path.length - 2] as Hex;
+      unit.position = last;
+      unit.facing = hexDirection(beforeLast, last);
+      turn.movementLeft -= goal.cost;
+      ctx.events.push({ type: "moved", unit: unit.id, path });
+      return null;
+    }
+
+    case "attack": {
+      if (turn.actionsLeft <= 0) return `${unit.name} has already acted this turn.`;
+      const target = ctx.state.units[command.target];
+      if (!target || target.downed) return "There is nothing to attack there.";
+      if (target.team === unit.team) return `${unit.name} will not attack an ally.`;
+      if (!canAttack(ctx.state, unit, target)) return `${target.name} is out of reach.`;
+      turn.actionsLeft--;
+      weaponStrike(ctx, unit, target);
+      return null;
+    }
+
+    case "skill": {
+      const error = useSkill(ctx, unit, command.skill, command.target);
+      if (error !== null) return error;
+      turn.actionsLeft--;
+      return null;
+    }
+
+    case "endTurn":
+      endTurn(ctx, unit);
+      nextTurn(ctx);
+      return null;
+  }
+}
+
+function pathFrom(reach: Map<string, Reach>, goal: Reach): Hex[] {
+  const path: Hex[] = [];
+  for (let step: Reach | undefined = goal; step;) {
+    path.unshift(step.hex);
+    step = step.from === null ? undefined : reach.get(step.from);
+  }
+  return path;
+}
+
+/** Statuses count down at the END of their bearer's turn, so "1 turn" covers one full turn. */
+function endTurn(ctx: Ctx, unit: Unit): void {
+  for (const status of unit.statuses) status.turnsLeft--;
+  for (const status of unit.statuses.filter((s) => s.turnsLeft <= 0)) {
+    ctx.events.push({ type: "statusExpired", unit: unit.id, status: status.status });
+  }
+  unit.statuses = unit.statuses.filter((s) => s.turnsLeft > 0);
+  ctx.events.push({ type: "turnEnded", unit: unit.id });
+}
+
+/** Moves on to the next standing unit, starting new rounds as needed, until someone can act or the fight ends. */
+function nextTurn(ctx: Ctx): void {
+  const s = ctx.state;
+  for (let guard = 0; guard < 10_000; guard++) {
+    if (updateWinner(ctx)) return;
+    s.turnIndex++;
+    if (s.turnIndex >= s.order.length) {
+      startRound(ctx);
+      continue;
+    }
+    const unit = s.units[s.order[s.turnIndex] as UnitId];
+    if (!unit || unit.downed) continue;
+    startTurn(ctx, unit);
+    if (!unit.downed) return;
+  }
+  throw new Error("the turn order did not settle");
+}
+
+function startRound(ctx: Ctx): void {
+  const s = ctx.state;
+  s.round++;
+  s.turnIndex = -1;
+
+  // Temporary terrain fades at the start of each round (not on the first).
+  if (s.round > 1) {
+    for (const [key, t] of Object.entries(s.arena.terrain)) {
+      if (--t.turnsLeft > 0) continue;
+      delete s.arena.terrain[key];
+      const [q, r] = key.split(",").map(Number);
+      ctx.events.push({ type: "terrainChanged", hex: hex(q ?? 0, r ?? 0), terrain: null });
+    }
+  }
+
+  const { roll } = ctx.content.rules.combat.initiative;
+  const rolled = livingUnits(s).map((u) => ({
+    id: u.id,
+    initiative: initiativeBase(ctx.content, u.stats) + ctx.rng.int(1, roll),
+  }));
+  rolled.sort((a, b) => b.initiative - a.initiative || (a.id < b.id ? -1 : 1));
+  s.order = rolled.map((r) => r.id);
+  ctx.events.push({ type: "roundStarted", round: s.round, order: [...s.order] });
+}
+
+function startTurn(ctx: Ctx, unit: Unit): void {
+  ctx.state.turn = {
+    unit: unit.id,
+    movementLeft: unit.movement,
+    actionsLeft: ctx.content.rules.combat.actionsPerTurn,
+  };
+  ctx.events.push({ type: "turnStarted", unit: unit.id });
+
+  for (const [skill, left] of Object.entries(unit.cooldowns)) {
+    if (left <= 1) delete unit.cooldowns[skill];
+    else unit.cooldowns[skill] = left - 1;
+  }
+  if (ctx.state.round > 1) changeMana(ctx, unit, manaRegen(ctx.content, unit.stats));
+}
+
+/** Ends the fight when a side has nobody standing. Returns true if the fight is over. */
+function updateWinner(ctx: Ctx): boolean {
+  const s = ctx.state;
+  if (s.winner !== null) return true;
+  const players = livingUnits(s, "players").length;
+  const monsters = livingUnits(s, "monsters").length;
+  if (players > 0 && monsters > 0) return false;
+  s.winner = players > 0 ? "players" : monsters > 0 ? "monsters" : "draw";
+  s.turn = null;
+  ctx.events.push({ type: "combatEnded", winner: s.winner });
+  return true;
+}
+
+/** Copies a spec so fights never share arrays or objects with their setup. */
+function structuredSpec<T>(spec: T): T {
+  return JSON.parse(JSON.stringify(spec)) as T;
+}

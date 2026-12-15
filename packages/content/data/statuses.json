@@ -1,0 +1,37 @@
+[
+  {
+    "id": "bleed",
+    "name": "Bleeding",
+    "color": "#c0392b",
+    "description": "Loses HP at the start of each of its turns.",
+    "polarity": "debuff"
+  },
+  {
+    "id": "poison",
+    "name": "Poisoned",
+    "color": "#27ae60",
+    "description": "Loses HP at the start of each of its turns.",
+    "polarity": "debuff"
+  },
+  {
+    "id": "slow",
+    "name": "Slowed",
+    "color": "#5dade2",
+    "description": "Moves fewer hexes.",
+    "polarity": "debuff"
+  },
+  {
+    "id": "root",
+    "name": "Rooted",
+    "color": "#7d6608",
+    "description": "Cannot move.",
+    "polarity": "debuff"
+  },
+  {
+    "id": "blessed",
+    "name": "Blessed",
+    "color": "#f4d03f",
+    "description": "Deals more damage.",
+    "polarity": "buff"
+  }
+]

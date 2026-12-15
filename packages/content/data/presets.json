@@ -1,0 +1,59 @@
+[
+  {
+    "id": "warrior-sword-and-board",
+    "name": "Brakk",
+    "level": 12,
+    "jobs": ["adventurer", "warrior"],
+    "skills": { "first-aid": 1, "swipe": 4, "charge": 3, "toughness": 3, "provoke": 1 },
+    "loadout": ["swipe", "charge", "provoke", "first-aid"],
+    "equipment": [
+      { "item": "short-sword", "rarity": "uncommon", "affixes": ["barbed"] },
+      { "item": "wooden-shield", "rarity": "common", "affixes": [] },
+      { "item": "leather-cap", "rarity": "common", "affixes": [] },
+      { "item": "leather-vest", "rarity": "uncommon", "affixes": ["of-the-bear"] },
+      { "item": "leather-boots", "rarity": "common", "affixes": [] }
+    ]
+  },
+  {
+    "id": "acolyte-healer",
+    "name": "Sister Elin",
+    "level": 12,
+    "jobs": ["adventurer", "acolyte"],
+    "skills": { "first-aid": 1, "heal": 5, "blessing": 3, "smite": 3 },
+    "loadout": ["heal", "blessing", "smite"],
+    "equipment": [
+      { "item": "mace", "rarity": "common", "affixes": [] },
+      { "item": "wooden-shield", "rarity": "common", "affixes": [] },
+      { "item": "leather-vest", "rarity": "common", "affixes": [] },
+      { "item": "leather-boots", "rarity": "common", "affixes": [] }
+    ]
+  },
+  {
+    "id": "mage-fire",
+    "name": "Orwen",
+    "level": 12,
+    "jobs": ["adventurer", "mage"],
+    "skills": { "keen-eye": 1, "firebolt": 5, "frost-nova": 3, "spark-line": 3 },
+    "loadout": ["firebolt", "frost-nova", "spark-line"],
+    "equipment": [
+      { "item": "oak-staff", "rarity": "uncommon", "affixes": ["smouldering"] },
+      { "item": "apprentice-robe", "rarity": "common", "affixes": [] },
+      { "item": "leather-boots", "rarity": "common", "affixes": [] },
+      { "item": "copper-ring", "rarity": "uncommon", "affixes": ["of-insight"] }
+    ]
+  },
+  {
+    "id": "thief-daggers",
+    "name": "Pim",
+    "level": 12,
+    "jobs": ["adventurer", "thief"],
+    "skills": { "keen-eye": 1, "backstab": 5, "hide": 2, "poison-blade": 4 },
+    "loadout": ["backstab", "hide", "poison-blade"],
+    "equipment": [
+      { "item": "dagger", "rarity": "uncommon", "affixes": ["barbed"] },
+      { "item": "leather-cap", "rarity": "common", "affixes": [] },
+      { "item": "leather-vest", "rarity": "common", "affixes": [] },
+      { "item": "leather-boots", "rarity": "uncommon", "affixes": ["of-swiftness"] }
+    ]
+  }
+]

@@ -7,15 +7,37 @@ import affixes from "../data/affixes.json" with { type: "json" };
 import items from "../data/items.json" with { type: "json" };
 import monsters from "../data/monsters.json" with { type: "json" };
 import rules from "../data/rules.json" with { type: "json" };
-import type { Content } from "./schemas.ts";
-import { validateContent } from "./validate.ts";
+import statuses from "../data/statuses.json" with { type: "json" };
+import terrains from "../data/terrains.json" with { type: "json" };
+import encounters from "../data/encounters.json" with { type: "json" };
+import presets from "../data/presets.json" with { type: "json" };
+import parties from "../data/parties.json" with { type: "json" };
+import type { Content } from "./schemas/index.ts";
+import { validateContent } from "./validate/index.ts";
 
-export * from "./schemas.ts";
-export * from "./validate.ts";
+export * from "./schemas/index.ts";
+export * from "./validate/index.ts";
+export * from "./jobs.ts";
 export * from "./scaling.ts";
+export * from "./lookup.ts";
 
 /** The raw data files, unvalidated. One key per file in data/. */
-export const rawContent = { stats, rarities, slots, jobs, skills, affixes, items, monsters, rules };
+export const rawContent = {
+  stats,
+  rarities,
+  slots,
+  jobs,
+  skills,
+  statuses,
+  terrains,
+  affixes,
+  items,
+  monsters,
+  encounters,
+  presets,
+  parties,
+  rules,
+};
 
 /** Loads and validates the game data. Throws with every issue listed if it's invalid. */
 export function loadContent(): Content {

@@ -1,0 +1,20 @@
+[
+  {
+    "id": "burning-ground",
+    "name": "Burning ground",
+    "color": "#e67e22",
+    "description": "Burns units that start their turn on it or walk through it."
+  },
+  {
+    "id": "frozen-ground",
+    "name": "Frozen ground",
+    "color": "#aed6f1",
+    "description": "Slows units that stand on it."
+  },
+  {
+    "id": "charged-ground",
+    "name": "Charged ground",
+    "color": "#bb8fce",
+    "description": "Shocks the next unit to step on it."
+  }
+]
