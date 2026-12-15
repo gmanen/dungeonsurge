@@ -8,10 +8,11 @@ import {
   reachableHexes,
   skillArea,
   skillTargets,
+  stepCost,
   type CombatState,
   type Hex,
 } from "@dungeonsurge/core";
-import { pathTo } from "./rules.ts";
+import { pathTo, strikePreviews, type AimedAction, type StrikePreview } from "./rules.ts";
 
 /** What a click on the arena means right now. */
 export type UiMode = { kind: "move" } | { kind: "attack" } | { kind: "skill"; skill: string };
@@ -20,26 +21,38 @@ export interface Highlights {
   kind: "none" | UiMode["kind"];
   /** Who the action is aimed at ("enemy", "ally", "self", "ground"...): picks the colour. */
   aim: string;
-  /** Hexes the unit can walk to, by hex key, with their movement cost. */
+  /** Hexes the unit can walk to, by hex key, with the movement it takes to get there. */
   reach: Map<string, number>;
+  /** Reachable hexes that cost more than 1 movement to step onto (frozen ground), with that cost. */
+  slow: Map<string, number>;
   /** Hexes that can be clicked to attack or to aim the skill. */
   targets: Hex[];
+  /** In the default mode: enemies in reach of the basic attack. A click on one attacks it. */
+  attackable: Hex[];
   /** The target the preview is shown for: the hovered one, or the only one there is. */
   focus: Hex | null;
   /** Hexes the action would affect if aimed at `focus`. */
   area: Hex[];
   /** Hexes the unit would walk through to the hovered hex. */
   path: Hex[];
+  /** The action the previews are for; null when nothing is aimed at `focus`. */
+  aimed: AimedAction | null;
+  /** The weapon strikes `aimed` would make on `focus`: hit chance and expected damage. */
+  previews: StrikePreview[];
 }
 
 export const NO_HIGHLIGHTS: Highlights = {
   kind: "none",
   aim: "",
   reach: new Map(),
+  slow: new Map(),
   targets: [],
+  attackable: [],
   focus: null,
   area: [],
   path: [],
+  aimed: null,
+  previews: [],
 };
 
 export function computeHighlights(
@@ -51,16 +64,42 @@ export function computeHighlights(
   if (!state.turn) return NO_HIGHLIGHTS;
   const hovered = (hexes: readonly Hex[]): Hex | null =>
     hover && hexes.some((h) => hexEquals(h, hover)) ? hover : null;
+  const only = (hexes: readonly Hex[]): Hex | null =>
+    hexes.length === 1 ? (hexes[0] as Hex) : null;
 
   switch (mode.kind) {
     case "move": {
-      const reach = new Map(reachableHexes(state).map((r) => [hexKey(r.hex), r.cost]));
+      const reachable = reachableHexes(state);
+      const reach = new Map(reachable.map((r) => [hexKey(r.hex), r.cost]));
+      const slow = new Map(
+        reachable.flatMap((r): Array<[string, number]> => {
+          const cost = stepCost(state, r.hex);
+          return cost > 1 ? [[hexKey(r.hex), cost]] : [];
+        }),
+      );
       const path = hover && reach.has(hexKey(hover)) ? pathTo(state, hover) : [];
-      return { ...NO_HIGHLIGHTS, kind: "move", reach, path };
+      const attackable = attackTargets(state).map((id) => getUnit(state, id).position);
+      // Hovering an enemy the basic attack reaches previews the attack a click would make.
+      const focus = hovered(attackable);
+      const aimed: AimedAction | null = focus ? { kind: "attack" } : null;
+      return {
+        ...NO_HIGHLIGHTS,
+        kind: "move",
+        aim: focus ? "enemy" : "",
+        reach,
+        slow,
+        path,
+        attackable,
+        focus,
+        area: focus ? [focus] : [],
+        aimed,
+        previews: focus && aimed ? strikePreviews(content, state, aimed, focus) : [],
+      };
     }
     case "attack": {
       const targets = attackTargets(state).map((id) => getUnit(state, id).position);
-      const focus = hovered(targets);
+      const focus = hovered(targets) ?? only(targets);
+      const aimed: AimedAction = { kind: "attack" };
       return {
         ...NO_HIGHLIGHTS,
         kind: "attack",
@@ -68,11 +107,14 @@ export function computeHighlights(
         targets,
         focus,
         area: focus ? [focus] : [],
+        aimed,
+        previews: focus ? strikePreviews(content, state, aimed, focus) : [],
       };
     }
     case "skill": {
       const targets = skillTargets(content, state, mode.skill);
-      const focus = hovered(targets) ?? (targets.length === 1 ? (targets[0] as Hex) : null);
+      const focus = hovered(targets) ?? only(targets);
+      const aimed: AimedAction = { kind: "skill", skill: mode.skill };
       return {
         ...NO_HIGHLIGHTS,
         kind: "skill",
@@ -80,6 +122,8 @@ export function computeHighlights(
         targets,
         focus,
         area: focus ? skillArea(content, state, mode.skill, focus) : [],
+        aimed,
+        previews: focus ? strikePreviews(content, state, aimed, focus) : [],
       };
     }
   }

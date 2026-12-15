@@ -5,13 +5,17 @@
  *
  * `applyEvent` only copies what an event says. It decides nothing: anything
  * an event does not carry is taken from `final`, the real state after the
- * command, or left alone until playback ends.
+ * command, from the data (a status's flags, a terrain's move cost: the rules
+ * core copies those the same way), or left alone until playback ends.
  */
+import { indexContent, type Content } from "@dungeonsurge/content";
 import {
   hexDirection,
   hexKey,
   type CombatEvent,
   type CombatState,
+  type StatusInstance,
+  type TerrainInstance,
   type Unit,
 } from "@dungeonsurge/core";
 import type { AnyEvent } from "./log.ts";
@@ -21,8 +25,17 @@ export function openingView(state: CombatState): CombatState {
   return { ...state, round: 0, order: [], turnIndex: -1, turn: null, winner: null };
 }
 
-/** The view after one more event has played. Does not modify `view`. */
-export function applyEvent(view: CombatState, input: AnyEvent, final: CombatState): CombatState {
+/**
+ * The view after one more event has played. Does not modify `view`. With
+ * `content`, a status or terrain that is already gone from `final` still gets
+ * what the data says about it (hidden, stunned, a move cost).
+ */
+export function applyEvent(
+  view: CombatState,
+  input: AnyEvent,
+  final: CombatState,
+  content?: Content,
+): CombatState {
   const event = input as CombatEvent;
   switch (event.type) {
     case "roundStarted":
@@ -57,15 +70,25 @@ export function applyEvent(view: CombatState, input: AnyEvent, final: CombatStat
     case "statusApplied":
       return patchUnit(view, final, event.unit, (u) => {
         const known = final.units[event.unit]?.statuses.find((s) => s.status === event.status);
-        const instance = known ?? {
-          status: event.status,
-          turnsLeft: event.turns,
-          potency: event.potency,
-        };
-        return {
-          statuses: [...u.statuses.filter((s) => s.status !== event.status), { ...instance }],
-        };
+        const flags = content ? indexContent(content).statuses.get(event.status)?.flags : undefined;
+        const instance: StatusInstance = known
+          ? { ...known }
+          : {
+              status: event.status,
+              turnsLeft: event.turns,
+              potency: event.potency,
+              ...(flags ? { flags: [...flags] } : {}),
+            };
+        // The charges are the ones just given, not what is left of them later on.
+        if (event.charges !== undefined) instance.charges = event.charges;
+        return { statuses: [...u.statuses.filter((s) => s.status !== event.status), instance] };
       });
+    case "statusChargeUsed":
+      return patchUnit(view, final, event.unit, (u) => ({
+        statuses: u.statuses.map((s) =>
+          s.status === event.status ? { ...s, charges: event.charges } : s,
+        ),
+      }));
     case "statusExpired":
       return patchUnit(view, final, event.unit, (u) => ({
         statuses: u.statuses.filter((s) => s.status !== event.status),
@@ -80,10 +103,19 @@ export function applyEvent(view: CombatState, input: AnyEvent, final: CombatStat
       if (event.terrain === null) delete terrain[key];
       else {
         const known = final.arena.terrain[key];
-        terrain[key] =
+        const moveCost = content
+          ? indexContent(content).terrains.get(event.terrain)?.moveCost
+          : undefined;
+        const instance: TerrainInstance =
           known?.terrain === event.terrain
             ? { ...known }
-            : { terrain: event.terrain, turnsLeft: 0, potency: 0 };
+            : {
+                terrain: event.terrain,
+                turnsLeft: 0,
+                potency: 0,
+                ...(moveCost !== undefined ? { moveCost } : {}),
+              };
+        terrain[key] = instance;
       }
       return { ...view, arena: { ...view.arena, terrain } };
     }

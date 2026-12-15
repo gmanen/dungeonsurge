@@ -14,6 +14,7 @@
     "test:watch": "vitest",
     "validate:content": "pnpm --filter @dungeonsurge/content validate",
     "sim": "tsx packages/sim/src/cli.ts",
+    "smoke": "pnpm --filter @dungeonsurge/client smoke",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "pnpm format:check && pnpm typecheck && pnpm validate:content && pnpm test && pnpm build"

@@ -25,6 +25,8 @@ export interface Names {
   isUnit(id: string): boolean;
   /** The unit's mana as shown before the event, when known: lets the log say "spends 5". */
   mana?(id: string): number | undefined;
+  /** True when the unit, as shown before the event, bears a status with this flag ("stun"...). */
+  hasFlag?(id: string, flag: string): boolean;
 }
 
 /** Any event: the ones in the contract today, or one added later. */
@@ -39,9 +41,15 @@ export function describeEvent(input: AnyEvent, names: Names): LogLine {
     case "roundStarted":
       return { tone: "system", text: `Round ${event.round} begins.` };
     case "turnStarted":
-      return { tone: "minor", text: `${names.unit(event.unit)}'s turn.` };
+      // A stunned unit's turn starts and ends by itself.
+      return names.hasFlag?.(event.unit, "stun")
+        ? { tone: "status", text: `${names.unit(event.unit)} is stunned and loses the turn.` }
+        : { tone: "minor", text: `${names.unit(event.unit)}'s turn.` };
     case "turnEnded":
-      return { tone: "minor", text: `${names.unit(event.unit)} ends the turn.` };
+      // Stunned in the middle of its own turn (charged ground): the turn is cut short.
+      return names.hasFlag?.(event.unit, "stun")
+        ? { tone: "status", text: `${names.unit(event.unit)} is stunned: the turn ends.` }
+        : { tone: "minor", text: `${names.unit(event.unit)} ends the turn.` };
     case "moved": {
       const steps = Math.max(0, event.path.length - 1);
       return {
@@ -98,10 +106,20 @@ export function describeEvent(input: AnyEvent, names: Names): LogLine {
             : `${who} regains ${formatNumber(event.mana - before)} mana (${now}).`;
       return { tone: "minor", text };
     }
-    case "statusApplied":
+    case "statusApplied": {
+      const charges = event.charges !== undefined ? ` (${count(event.charges, "charge")})` : "";
       return {
         tone: "status",
-        text: `${names.unit(event.unit)} is ${names.status(event.status)} for ${count(event.turns, "turn")}.`,
+        text: `${names.unit(event.unit)} is ${names.status(event.status)} for ${count(event.turns, "turn")}${charges}.`,
+      };
+    }
+    case "statusChargeUsed":
+      return {
+        tone: "status",
+        text:
+          event.charges > 0
+            ? `${names.unit(event.unit)}'s ${names.status(event.status)} has ${count(event.charges, "charge")} left.`
+            : `${names.unit(event.unit)}'s ${names.status(event.status)} is used up.`,
       };
     case "statusExpired":
       return {

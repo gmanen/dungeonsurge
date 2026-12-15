@@ -6,10 +6,16 @@ import { h, replace, type Child } from "../dom.ts";
 import { count, titleCase } from "../text.ts";
 import { buildSummary } from "./buildCard.ts";
 import { customisePanel } from "./customise.ts";
+import { slotForBuild } from "./editor.ts";
+import type { BuildLibrary } from "./library.ts";
 import { miniMap } from "./minimap.ts";
 import {
   EMPTY,
+  levelText,
+  levelWarning,
   matchingParty,
+  partyLevel,
+  partyOf,
   partySlots,
   randomSeed,
   setupProblems,
@@ -23,6 +29,8 @@ export interface SetupScreenOptions {
   content: Content;
   root: HTMLElement;
   model: SetupModel;
+  /** The builds made in the editor, kept between visits when the browser allows it. */
+  library: BuildLibrary;
   /** Things to tell the player on arrival (a deep link that could not be followed...). */
   notes: string[];
   onChange(model: SetupModel): void;
@@ -30,17 +38,17 @@ export interface SetupScreenOptions {
 }
 
 export function openSetupScreen(options: SetupScreenOptions): { close(): void } {
-  const { content } = options;
+  const { content, library } = options;
   const index = indexContent(content);
   let model = options.model;
-  /** Slot whose customise panel is open. */
+  /** Slot whose build editor is open. */
   let customising: number | null = null;
 
   const encounters = h("div", { class: "encounter-list" });
   const partyPicker = h("div", { class: "party-picker" });
   const slots = h("div", { class: "slots" });
-  const launch = h("div", { class: "launch" });
-  const drawer = h("div", { class: "drawer", attrs: { hidden: true } });
+  const launchNotes = h("div", { class: "launch-notes" });
+  const overlay = h("div", { class: "editor-overlay", attrs: { hidden: true } });
 
   const seedInput = h("input", {
     class: "seed",
@@ -52,6 +60,15 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
       },
     },
   });
+  const startButton = h(
+    "button",
+    {
+      class: "primary start",
+      attrs: { type: "button", id: "start" },
+      on: { click: () => options.onStart(model) },
+    },
+    "Start fight",
+  );
 
   function change(patch: Partial<SetupModel>, rerender = true): void {
     model = { ...model, ...patch };
@@ -109,9 +126,13 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
       encounters,
       content.encounters.map((encounter) => {
         const selected = encounter.id === model.encounter;
+        const elites = encounter.monsters.flatMap((placed) => placed.elite?.name ?? []);
         return h(
           "label",
-          { class: `encounter-card${selected ? " is-selected" : ""}` },
+          {
+            class: `encounter-card${selected ? " is-selected" : ""}`,
+            attrs: { "data-encounter": encounter.id },
+          },
           h("input", {
             attrs: { type: "radio", name: "encounter", value: encounter.id, checked: selected },
             on: { change: () => change({ encounter: encounter.id }) },
@@ -119,22 +140,50 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
           h(
             "div",
             { class: "encounter-body" },
-            h("div", { class: "encounter-name" }, encounter.name),
-            h("p", null, encounter.description),
-            h("ul", { class: "monster-list" }, monsterLines(encounter)),
             h(
               "div",
-              { class: "muted small" },
-              `Arena radius ${encounter.arenaRadius} · ${count(encounter.blocked.length, "wall")} · room for ${encounter.playerStarts.length}`,
+              { class: "encounter-name" },
+              h("span", null, encounter.name),
+              encounter.recommendedLevel !== undefined &&
+                h(
+                  "span",
+                  { class: "level-badge", title: "The party level this fight is tuned for" },
+                  `Level ${encounter.recommendedLevel}`,
+                ),
             ),
+            h("p", null, encounter.description),
+            elites.length > 0 &&
+              h(
+                "div",
+                { class: "encounter-elites" },
+                h("span", { class: "elite-star" }, "★ "),
+                `${elites.length === 1 ? "Elite" : "Elites"}: ${elites.join(", ")}`,
+              ),
+            // The full list for the chosen encounter; a count for the others keeps the column short.
+            selected
+              ? h("ul", { class: "monster-list" }, monsterLines(encounter))
+              : h("div", { class: "muted small" }, count(encounter.monsters.length, "monster")),
+            selected &&
+              h(
+                "div",
+                { class: "muted small" },
+                `Arena radius ${encounter.arenaRadius} · ${count(encounter.blocked.length, "wall")} · room for ${encounter.playerStarts.length}`,
+              ),
           ),
-          miniMap(encounter),
+          selected ? miniMap(encounter, 6.5, 128) : miniMap(encounter, 4.5, 90),
         );
       }),
     );
   }
 
   // --- party ----------------------------------------------------------------
+
+  /** "level 12" for a party in the data, from its members' presets. */
+  function partyLevelText(partyId: string): string {
+    const filled = partySlots(content, partyId) ?? [];
+    const levels = partyLevel(filled.flatMap((slot) => slotBuild(content, slot) ?? []));
+    return levels ? levelText(levels) : "";
+  }
 
   function renderParty(): void {
     const match = matchingParty(content, model);
@@ -151,14 +200,27 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
       },
       match === null && h("option", { attrs: { value: "", selected: true } }, "Custom mix"),
       content.parties.map((party) =>
-        h("option", { attrs: { value: party.id, selected: party.id === match } }, party.name),
+        h(
+          "option",
+          { attrs: { value: party.id, selected: party.id === match } },
+          `${party.name} · ${partyLevelText(party.id)}`,
+        ),
       ),
     );
+    const chosen = match === null ? undefined : index.parties.get(match);
+    const levels = partyLevel(partyOf(content, model));
     replace(
       partyPicker,
       h("label", { attrs: { for: "party" } }, "Whole party "),
       select,
-      h("span", { class: "muted small" }, " or pick a build for each slot below."),
+      h(
+        "span",
+        { class: "party-about" },
+        levels && h("b", null, `${titleCase(levelText(levels))}. `),
+        chosen
+          ? (chosen.description ?? "")
+          : "Your own mix: pick or edit a build for each slot below.",
+      ),
     );
 
     replace(
@@ -166,34 +228,69 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
       model.slots.map((slot, i) => {
         const build = slotBuild(content, slot);
         const problems = slotProblems(content, slot);
+        const saved = library.list();
+        // A custom build that is no longer in the library still shows as what the slot holds.
+        const unsaved =
+          slot.kind === "custom" && !saved.some((b) => b.id === slot.build.id) ? slot.build : null;
         const picker = h(
           "select",
           {
             attrs: { "aria-label": `Build for slot ${i + 1}`, "data-slot": i },
             on: {
-              change: () =>
-                setSlot(i, picker.value === "" ? EMPTY : { kind: "preset", id: picker.value }),
+              change: () => {
+                const [kind, id] = picker.value.split(":");
+                const own = kind === "custom" ? library.get(id ?? "") : undefined;
+                setSlot(
+                  i,
+                  kind === "preset" && id
+                    ? { kind: "preset", id }
+                    : own
+                      ? { kind: "custom", build: own }
+                      : EMPTY,
+                );
+              },
             },
           },
           h("option", { attrs: { value: "", selected: slot.kind === "empty" } }, "Empty slot"),
-          slot.kind === "custom" &&
+          unsaved &&
             h(
               "option",
-              { attrs: { value: "custom", selected: true, disabled: true } },
-              `${slot.build.name} (custom)`,
+              { attrs: { value: `custom:${unsaved.id}`, selected: true } },
+              `${unsaved.name} · your build`,
             ),
-          content.presets.map((preset) =>
-            h(
-              "option",
-              {
-                attrs: {
-                  value: preset.id,
-                  selected: slot.kind === "preset" && slot.id === preset.id,
+          h(
+            "optgroup",
+            { attrs: { label: "Presets" } },
+            content.presets.map((preset) =>
+              h(
+                "option",
+                {
+                  attrs: {
+                    value: `preset:${preset.id}`,
+                    selected: slot.kind === "preset" && slot.id === preset.id,
+                  },
                 },
-              },
-              `${preset.name} · ${titleCase(preset.id)}`,
+                `${preset.name} · ${titleCase(preset.id)} · level ${preset.level}`,
+              ),
             ),
           ),
+          saved.length > 0 &&
+            h(
+              "optgroup",
+              { attrs: { label: "Your builds" } },
+              saved.map((own) =>
+                h(
+                  "option",
+                  {
+                    attrs: {
+                      value: `custom:${own.id}`,
+                      selected: slot.kind === "custom" && slot.build.id === own.id,
+                    },
+                  },
+                  `${own.name} · level ${own.level}`,
+                ),
+              ),
+            ),
         );
         return h(
           "div",
@@ -203,9 +300,29 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
           h(
             "div",
             { class: "slot-head" },
-            h("span", { class: "slot-number" }, `Slot ${i + 1}`),
-            picker,
+            h(
+              "span",
+              { class: "slot-number" },
+              `Slot ${i + 1}`,
+              slot.kind === "custom" && h("span", { class: "custom-mark" }, " · your build"),
+            ),
+            h(
+              "button",
+              {
+                class: "customise-button",
+                attrs: { type: "button", "data-customise": i },
+                title: "Level, jobs, skill points, loadout and gear",
+                on: {
+                  click: () => {
+                    customising = i;
+                    renderEditor();
+                  },
+                },
+              },
+              build ? "Edit build" : "New build",
+            ),
           ),
+          picker,
           build
             ? buildSummary(content, build)
             : h("p", { class: "muted" }, "Nobody here. The party fights without this slot."),
@@ -215,82 +332,82 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
               { class: "problems" },
               problems.map((problem) => h("li", null, problem)),
             ),
-          build &&
-            h(
-              "button",
-              {
-                class: "customise-button",
-                attrs: { type: "button", "data-customise": i },
-                on: {
-                  click: () => {
-                    customising = i;
-                    renderDrawer();
-                  },
-                },
-              },
-              "Customise",
-            ),
         );
       }),
     );
   }
 
-  function renderDrawer(): void {
-    const slot = customising !== null ? model.slots[customising] : undefined;
-    const build = slot ? slotBuild(content, slot) : null;
+  // --- the build editor -----------------------------------------------------
+
+  function renderEditor(): void {
     const i = customising;
-    drawer.hidden = !build;
-    if (!build || i === null) {
-      replace(drawer);
+    const slot = i !== null ? model.slots[i] : undefined;
+    overlay.hidden = !slot;
+    if (!slot || i === null) {
+      replace(overlay);
       return;
     }
     const close = (): void => {
       customising = null;
-      renderDrawer();
+      renderEditor();
     };
-    replace(
-      drawer,
-      customisePanel({
-        content,
-        slotName: `slot ${i + 1}`,
-        build,
-        onClose: close,
-        onApply: (next) => {
-          customising = null;
-          setSlot(i, { kind: "custom", build: next });
-        },
-      }),
-    );
+    const recommended = index.encounters.get(model.encounter)?.recommendedLevel;
+    const panel = customisePanel({
+      content,
+      slotName: `slot ${i + 1}`,
+      build: slotBuild(content, slot),
+      library,
+      ...(recommended !== undefined ? { startLevel: recommended } : {}),
+      onClose: close,
+      onApply: (edited) => {
+        customising = null;
+        const next = slotForBuild(content, library, edited);
+        // The same saved build in other slots follows the edit.
+        change({
+          slots: model.slots.map((other, j) =>
+            j === i ||
+            (next.kind === "custom" && other.kind === "custom" && other.build.id === next.build.id)
+              ? next
+              : other,
+          ),
+        });
+      },
+      onDelete: (id) => {
+        customising = null;
+        change({
+          slots: model.slots.map((other) =>
+            other.kind === "custom" && other.build.id === id ? EMPTY : other,
+          ),
+        });
+      },
+    });
+    replace(overlay, panel);
+    panel.focus();
   }
 
   // --- seed and start -------------------------------------------------------
 
   function renderLaunch(): void {
     const problems = setupProblems(content, model);
+    const warning = levelWarning(content, model);
+    startButton.disabled = problems.length > 0;
     replace(
-      launch,
+      launchNotes,
       problems.length > 0 &&
         h(
           "ul",
           { class: "problems" },
           [...new Set(problems)].map((problem) => h("li", null, problem)),
         ),
-      h(
-        "button",
-        {
-          class: "primary start",
-          attrs: { type: "button", id: "start", disabled: problems.length > 0 },
-          on: { click: () => options.onStart(model) },
-        },
-        "Start fight",
-      ),
+      // Said, not enforced: an uneven fight is still a fight worth trying.
+      warning && h("p", { class: "level-warning", attrs: { role: "note" } }, warning),
     );
   }
 
   function render(): void {
     renderEncounters();
     renderParty();
-    renderDrawer();
+    renderEditor();
     renderLaunch();
     if (seedInput.value !== String(model.seed)) seedInput.value = String(model.seed);
   }
@@ -306,11 +423,44 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
     h(
       "header",
       { class: "setup-head" },
-      h("h1", null, "Dungeon Surge"),
       h(
-        "span",
-        { class: "muted" },
-        "Combat sandbox (M1): four characters against a monster group, on hexes.",
+        "div",
+        { class: "setup-title" },
+        h("h1", null, "Dungeon Surge"),
+        h("span", { class: "muted" }, "Combat sandbox: a party of four against a monster group."),
+      ),
+      h(
+        "div",
+        { class: "launch" },
+        h(
+          "label",
+          {
+            attrs: { for: "seed" },
+            title:
+              "The seed decides every roll: the same seed, party and choices replay the same fight.",
+          },
+          "Seed ",
+        ),
+        seedInput,
+        h(
+          "button",
+          {
+            attrs: { type: "button", id: "random-seed" },
+            on: { click: () => change({ seed: randomSeed() }) },
+          },
+          "Random",
+        ),
+        h(
+          "label",
+          {
+            class: "auto",
+            attrs: { for: "setup-auto" },
+            title: "Let the AI play the party too",
+          },
+          autoBox,
+          " Auto",
+        ),
+        startButton,
       ),
     ),
     options.notes.length > 0 &&
@@ -319,6 +469,7 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
         { class: "problems notes" },
         options.notes.map((note) => h("li", null, note)),
       ),
+    launchNotes,
     h(
       "div",
       { class: "setup-columns" },
@@ -327,33 +478,6 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
         { class: "setup-section setup-encounter" },
         h("h2", null, "1. Encounter"),
         encounters,
-        h("h2", null, "3. Seed"),
-        h(
-          "div",
-          { class: "seed-row" },
-          h("label", { attrs: { for: "seed" } }, "Seed "),
-          seedInput,
-          h(
-            "button",
-            {
-              attrs: { type: "button", id: "random-seed" },
-              on: { click: () => change({ seed: randomSeed() }) },
-            },
-            "Random",
-          ),
-        ),
-        h(
-          "p",
-          { class: "muted small" },
-          "The seed decides every roll: the same seed, party and choices replay the same fight.",
-        ),
-        h(
-          "label",
-          { class: "auto", attrs: { for: "setup-auto" } },
-          autoBox,
-          " Auto: let the AI play the party too",
-        ),
-        launch,
       ),
       h(
         "section",
@@ -363,7 +487,7 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
         slots,
       ),
     ),
-    drawer,
+    overlay,
   );
 
   replace(options.root, element);

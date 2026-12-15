@@ -12,15 +12,11 @@ import {
   type CombatState,
   type Unit,
 } from "@dungeonsurge/core";
-import {
-  describeAttack,
-  describeAttributes,
-  describeCost,
-  describeTargeting,
-  skillName,
-} from "./describe.ts";
+import { describeAttack, describeOnHit, skillName } from "./describe.ts";
 import type { UiMode } from "./highlights.ts";
 import { attackBlocker } from "./rules.ts";
+import { skillFacts } from "./skillText.ts";
+import { percent } from "./text.ts";
 
 export interface ActionButton {
   /** "attack", "end" or a skill id. */
@@ -80,7 +76,12 @@ export function actionBar(
     active: interactive && mode.kind === "attack",
     suggested: false,
     description: "Basic attack with the equipped weapon.",
-    details: [describeAttack(content, unit.attack)],
+    details: [
+      describeAttack(content, unit.attack),
+      ...unit.onHit.map(
+        (effect) => `${percent(effect.chance)} on hit: ${describeOnHit(content, effect.apply)}`,
+      ),
+    ],
   });
 
   unit.loadout.forEach((id, i) => {
@@ -103,14 +104,8 @@ export function actionBar(
       active: interactive && mode.kind === "skill" && mode.skill === id,
       suggested: false,
       description: skill?.description ?? "",
-      details: skill
-        ? [
-            `Level ${unit.skills[id] ?? 0}`,
-            ...(skill.targeting ? [describeTargeting(skill.targeting)] : []),
-            ...describeCost(skill),
-            describeAttributes(content, skill, unit.skills),
-          ].filter((text) => text !== "")
-        : [],
+      // The numbers the rules core works out for this unit (`skillSummary`).
+      details: skill ? [`Level ${unit.skills[id] ?? 0}.`, ...skillFacts(content, unit, id)] : [],
     });
   });
 
@@ -134,6 +129,10 @@ export function actionBar(
 
   return { unit: unit.id, interactive, buttons };
 }
+
+/** True when the unit can neither move nor use anything: all that is left is to end the turn. */
+export const nothingLeftToDo = (bar: ActionBar): boolean =>
+  bar.buttons.some((button) => button.kind === "end" && button.suggested);
 
 /** The button a key press means, if any: "a", "e", or a digit for the nth skill. */
 export function buttonForKey(bar: ActionBar, key: string): ActionButton | undefined {

@@ -11,7 +11,7 @@ export type SlotChoice =
   | { kind: "empty" }
   /** A preset from presets.json, by id. */
   | { kind: "preset"; id: string }
-  /** A build made in the customise panel. */
+  /** A build made in the build editor. */
   | { kind: "custom"; build: CharacterBuild };
 
 export interface SetupModel {
@@ -160,6 +160,46 @@ export function setupProblems(content: Content, model: SetupModel): string[] {
   }
   for (const slot of model.slots) problems.push(...slotProblems(content, slot));
   return problems;
+}
+
+/** Lowest, highest and mean level of some builds; null when there are none. */
+export function partyLevel(
+  builds: readonly CharacterBuild[],
+): { min: number; max: number; average: number } | null {
+  if (builds.length === 0) return null;
+  const levels = builds.map((build) => build.level);
+  return {
+    min: Math.min(...levels),
+    max: Math.max(...levels),
+    average: levels.reduce((sum, level) => sum + level, 0) / levels.length,
+  };
+}
+
+/** "level 12", or "levels 12 to 20" for a mixed party. */
+export function levelText(levels: { min: number; max: number }): string {
+  return levels.min === levels.max
+    ? `level ${levels.min}`
+    : `levels ${levels.min} to ${levels.max}`;
+}
+
+/**
+ * How many levels a party may be from an encounter's recommended level before
+ * the setup screen says so. A hint for the player, not a rule: nothing is blocked.
+ */
+export const LEVEL_GAP_WARNING = 4;
+
+/** A sentence when the party is far from the level the encounter is tuned for; null otherwise. */
+export function levelWarning(content: Content, model: SetupModel): string | null {
+  const encounter = indexContent(content).encounters.get(model.encounter);
+  const levels = partyLevel(partyOf(content, model));
+  const tuned = encounter?.recommendedLevel;
+  if (!encounter || !levels || tuned === undefined) return null;
+  const gap = levels.average - tuned;
+  if (Math.abs(gap) < LEVEL_GAP_WARNING) return null;
+  const party = levelText(levels);
+  return gap < 0
+    ? `The party is ${party}; ${encounter.name} is tuned for level ${tuned}. Expect a very hard fight.`
+    : `The party is ${party}; ${encounter.name} is tuned for level ${tuned}. Expect an easy fight.`;
 }
 
 export function fightChoice(content: Content, model: SetupModel): FightChoice {

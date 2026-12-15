@@ -3,20 +3,26 @@
  * short animations that play an event back. It draws what it is given and
  * knows no rules.
  */
+// Before anything else from Pixi: it makes Pixi build its shaders without
+// `new Function`, so the client runs under a content security policy that
+// forbids eval (an embedded frame).
+import "pixi.js/unsafe-eval";
 import { Application, Container, Graphics, Text } from "pixi.js";
 import { indexContent, type Content } from "@dungeonsurge/content";
 import {
   arenaHexes,
+  hasStatusFlag,
   hexFromKey,
   inArena,
   isBlocked,
+  isHidden,
   type CombatEvent,
   type CombatState,
   type Hex,
   type Unit,
   type UnitId,
 } from "@dungeonsurge/core";
-import { skillName, statusName } from "../describe.ts";
+import { resourceInfo, skillName, statusName } from "../describe.ts";
 import type { Highlights } from "../highlights.ts";
 import { unitLabels, type UnitLabel } from "../labels.ts";
 import {
@@ -29,7 +35,7 @@ import {
   type Point,
 } from "../layout.ts";
 import type { AnyEvent } from "../log.ts";
-import { colorNumber, formatNumber, humanize, titleCase } from "../text.ts";
+import { colorNumber, formatNumber, humanize } from "../text.ts";
 import { aimColor, damageColor, hpColor, teamColors, THEME } from "../theme.ts";
 import type { Animator } from "./state.ts";
 
@@ -77,6 +83,9 @@ interface Token {
 
 const FONT = "system-ui, -apple-system, 'Segoe UI', sans-serif";
 const PADDING = 14;
+/** How see-through a token is: a downed unit, a hidden one. */
+const DOWNED_ALPHA = 0.28;
+const HIDDEN_ALPHA = 0.42;
 
 export async function createArenaRenderer(): Promise<ArenaRenderer> {
   const app = new Application();
@@ -99,8 +108,10 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
   const ring = new Graphics();
   const tokenLayer = new Container();
   tokenLayer.sortableChildren = true;
+  /** Small texts that belong to the highlights: a hex's move cost, a strike's odds. */
+  const notes = new Container();
   const effects = new Container();
-  world.addChild(grid, terrain, marks, flashes, ring, tokenLayer, effects);
+  world.addChild(grid, terrain, marks, flashes, ring, tokenLayer, notes, effects);
   const banner = new Text({
     text: "",
     style: {
@@ -116,6 +127,8 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
   app.stage.addChild(world, banner);
 
   const tokens = new Map<UnitId, Token>();
+  const notePool: Text[] = [];
+  let notesUsed = 0;
   let anims: Anim[] = [];
   /** Recent floating texts per anchor, so that they stack instead of overlapping. */
   const stacks = new Map<string, { time: number; count: number }>();
@@ -186,8 +199,35 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
     drawMarks(m);
   }
 
+  /** Writes a small text of the highlight layer. The texts are reused from one draw to the next. */
+  function note(at: Point, text: string, color: number, fontSize: number): void {
+    let label = notePool[notesUsed];
+    if (!label) {
+      label = new Text({
+        text: "",
+        style: {
+          fontFamily: FONT,
+          fontSize: 12,
+          fontWeight: "700",
+          fill: 0xffffff,
+          stroke: { color: 0x000000, width: 4 },
+        },
+      });
+      label.anchor.set(0.5);
+      notes.addChild(label);
+      notePool.push(label);
+    }
+    notesUsed++;
+    label.visible = true;
+    label.text = text;
+    label.style.fill = color;
+    label.style.fontSize = fontSize;
+    label.position.set(at.x, at.y);
+  }
+
   function drawMarks(m: ArenaModel): void {
     marks.clear();
+    notesUsed = 0;
     const hl = m.highlights;
     const poly = (h: Hex, inset: number) => {
       const { x, y } = center(h);
@@ -198,6 +238,11 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
       poly(hexFromKey(key), 2.5)
         .fill({ color: THEME.move, alpha: 0.17 })
         .stroke({ width: 1.5, color: THEME.move, alpha: 0.55 });
+    }
+    // Difficult ground in reach: what stepping onto it costs.
+    for (const [key, cost] of hl.slow) {
+      const at = center(hexFromKey(key));
+      note({ x: at.x, y: at.y + size * 0.42 }, `cost ${cost}`, 0xdcefff, Math.max(9, size * 0.3));
     }
     if (hl.path.length > 1) {
       for (const h of hl.path.slice(1)) poly(h, 2.5).fill({ color: THEME.move, alpha: 0.3 });
@@ -213,6 +258,10 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
     }
 
     const aim = aimColor(hl.aim);
+    // Enemies a plain click would attack.
+    for (const h of hl.attackable) {
+      poly(h, 3).stroke({ width: 2, color: aimColor("enemy"), alpha: 0.7 });
+    }
     for (const h of hl.targets) {
       poly(h, 3).fill({ color: aim, alpha: 0.13 }).stroke({ width: 2, color: aim, alpha: 0.85 });
     }
@@ -221,6 +270,22 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
         .fill({ color: aim, alpha: 0.42 })
         .stroke({ width: 2.5, color: 0xffffff, alpha: 0.7 });
     }
+    // What the aimed strike would do to each unit it reaches: odds and damage.
+    for (const preview of hl.previews) {
+      const at = center(preview.hex);
+      const damage = formatNumber(preview.damage);
+      const text =
+        preview.hitChance === null
+          ? `-${damage}`
+          : `${Math.round(preview.hitChance * 100)}%  -${damage}`;
+      note(
+        { x: at.x, y: at.y - size * 1.12 },
+        text,
+        preview.followUp ? 0xffd9a0 : 0xffffff,
+        Math.max(11, size * (preview.followUp ? 0.36 : 0.42)),
+      );
+    }
+    for (let i = notesUsed; i < notePool.length; i++) (notePool[i] as Text).visible = false;
 
     if (m.hoverHex && inArena(m.view, m.hoverHex)) {
       poly(m.hoverHex, 1).stroke({ width: 2, color: 0xffffff, alpha: 0.55 });
@@ -299,6 +364,20 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
         .fill(THEME.elite)
         .stroke({ width: 1, color: 0x000000, alpha: 0.8 });
     }
+    // A status that takes something away (stunned, rooted, provoked) rings the token in its colour.
+    if (!unit.downed) {
+      const statuses = indexContent(m.content).statuses;
+      let radius = r + size * 0.16;
+      for (const s of unit.statuses) {
+        if (!s.flags || s.flags.length === 0 || s.flags.includes("hidden")) continue;
+        body.circle(0, 0, radius).stroke({
+          width: Math.max(2, size * 0.07),
+          color: colorNumber(statuses.get(s.status)?.color, 0xcccccc),
+          alpha: 0.95,
+        });
+        radius += size * 0.1;
+      }
+    }
 
     token.flash.clear();
     token.flash.circle(0, 0, r * 1.05).fill(0xffffff);
@@ -355,7 +434,7 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
       let token = tokens.get(unit.id);
       if (!token) {
         token = createToken();
-        token.root.alpha = unit.downed ? 0.28 : 1;
+        token.root.alpha = unit.downed ? DOWNED_ALPHA : 1;
         tokens.set(unit.id, token);
       }
       const label = labels.get(unit.id) ?? { name: unit.name, initials: "?", tag: "" };
@@ -368,7 +447,7 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
         unit.facing,
         unit.downed,
         unit.tags.join(","),
-        unit.statuses.map((s) => s.status).join(","),
+        unit.statuses.map((s) => `${s.status}:${(s.flags ?? []).join("+")}`).join(","),
         label.initials,
         label.tag,
       ].join("|");
@@ -531,7 +610,9 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
       const at = token.override ?? center(unit.position);
       token.root.position.set(at.x + token.dx, at.y + token.dy);
       token.root.zIndex = (unit.downed ? -100_000 : 0) + at.y;
-      token.root.alpha += ((unit.downed ? 0.28 : 1) - token.root.alpha) * ease;
+      // A hidden unit is drawn see-through, for both sides.
+      const alpha = unit.downed ? DOWNED_ALPHA : isHidden(unit) ? HIDDEN_ALPHA : 1;
+      token.root.alpha += (alpha - token.root.alpha) * ease;
       token.root.scale.set(
         token.root.scale.x + ((unit.downed ? 0.8 : 1) - token.root.scale.x) * ease,
       );
@@ -616,14 +697,16 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
       case "statusExpired":
         say(event.unit, `${statusName(m.content, event.status)} ends`, THEME.miss, 0.75);
         return;
-      case "resourceChanged":
+      case "resourceChanged": {
+        const resource = resourceInfo(m.content, event.resource);
         say(
           event.unit,
-          `${titleCase(event.resource)} ${formatNumber(event.value)}`,
-          THEME.resource,
+          `${resource.name} ${formatNumber(event.value)}`,
+          colorNumber(resource.color ?? undefined, THEME.resource),
           0.8,
         );
         return;
+      }
       case "terrainChanged": {
         const data =
           event.terrain === null ? undefined : indexContent(m.content).terrains.get(event.terrain);
@@ -637,9 +720,16 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
       case "downed":
         say(event.unit, "down", THEME.down, 1);
         return;
-      case "turnStarted":
+      case "turnStarted": {
+        // A stunned unit's turn passes by itself: say so where the player is looking.
+        const unit = before.units[event.unit];
+        if (unit && hasStatusFlag(unit, "stun"))
+          say(event.unit, "loses the turn", THEME.miss, 0.85);
+        return;
+      }
       case "turnEnded":
       case "manaChanged":
+      case "statusChargeUsed":
       case "combatEnded":
         return;
       default: {
@@ -685,6 +775,7 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
         terrain.clear();
         marks.clear();
         ring.clear();
+        for (const label of notePool) label.visible = false;
       }
     },
 

@@ -13,6 +13,12 @@ export interface EventTiming {
 export const STEP_MS = 120;
 /** Pause before an AI-controlled unit acts. */
 export const AI_DELAY_MS = 320;
+/**
+ * Auto stops once the fight is past this round: two sides that cannot hurt
+ * each other must not play for ever. Same length as a simulated fight
+ * (`simulateFight`'s default `maxRounds`).
+ */
+export const AUTO_ROUND_CAP = 40;
 
 export const SPEEDS: readonly number[] = [0.5, 1, 2, 4, 8];
 export const MIN_SPEED = 0.25;
@@ -33,6 +39,7 @@ const FIXED: Record<string, EventTiming> = {
   healed: { anim: 320, advance: 260 },
   manaChanged: { anim: 0, advance: 0 },
   statusApplied: { anim: 300, advance: 200 },
+  statusChargeUsed: { anim: 0, advance: 40 },
   statusExpired: { anim: 200, advance: 80 },
   resourceChanged: { anim: 200, advance: 80 },
   terrainChanged: { anim: 400, advance: 90 },

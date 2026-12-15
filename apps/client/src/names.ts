@@ -13,12 +13,15 @@ export function createNames(content: Content, view: CombatState): Names {
     skill: (id) => skillName(content, id),
     status: (id) => statusName(content, id),
     terrain: (id) => terrainName(content, id),
-    resource: resourceName,
+    resource: (id) => resourceName(content, id),
     unitAt: (hex) => {
       const found = unitAt(view, hex);
       return found ? unit(found.id) : undefined;
     },
     isUnit: (id) => id in view.units,
     mana: (id) => view.units[id]?.mana,
+    hasFlag: (id, flag) =>
+      view.units[id]?.statuses.some((s) => (s.flags as string[] | undefined)?.includes(flag)) ??
+      false,
   };
 }

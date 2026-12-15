@@ -12,6 +12,7 @@ import {
   statName,
   statusName,
   terrainName,
+  resourceInfo,
 } from "../src/describe.ts";
 import { content } from "./helpers.ts";
 
@@ -25,7 +26,37 @@ describe("game data in words", () => {
     expect(statusName(content, "on-fire")).toBe("On fire");
     expect(terrainName(content, "deep-water")).toBe("Deep water");
     expect(skillName(content, "new-skill")).toBe("New skill");
-    expect(resourceName("momentum")).toBe("Momentum");
+  });
+
+  it("names a resource from the data when it lists resources, and by its id otherwise", () => {
+    // No list (or no entry for this id): the capitalised id.
+    expect(resourceName({ ...content, resources: undefined } as typeof content, "war-fury")).toBe(
+      "War fury",
+    );
+    expect(resourceInfo(content, "not-a-resource")).toEqual({
+      name: "Not a resource",
+      color: null,
+      description: "",
+    });
+    // A list, in whatever shape it arrives: only what is usable is taken.
+    const listed = {
+      ...content,
+      resources: [
+        null,
+        { id: "momentum", name: "Elan", color: "#ff8800", description: "Built by moving." },
+        { id: "devotion", color: "blue" },
+      ],
+    } as unknown as typeof content;
+    expect(resourceInfo(listed, "momentum")).toEqual({
+      name: "Elan",
+      color: "#ff8800",
+      description: "Built by moving.",
+    });
+    expect(resourceInfo(listed, "devotion")).toEqual({
+      name: "Devotion",
+      color: null,
+      description: "",
+    });
   });
 
   it("describes a weapon's basic attack", () => {
