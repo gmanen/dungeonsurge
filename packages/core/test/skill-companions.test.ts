@@ -147,7 +147,7 @@ describe("Shieldbearer", () => {
     ]);
     state = turnOf(used.state, "m1").state;
     expect(refusal(state, { type: "attack", target: "p1" })).toBe(
-      "Rat is provoked and can only attack Dorn.",
+      "Rat is challenged and can only attack Dorn.",
     );
     const strike = act(state, { type: "attack", target: "p2" });
     expect(damageTo(strike.events, "p2")).toHaveLength(1);

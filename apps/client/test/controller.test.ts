@@ -96,7 +96,8 @@ function atTurnOf(part: UnitPart, options: { controlCompanions?: boolean } = {})
     for (let i = 0; i < 400; i++) {
       const unit = currentUnit(fight.store.get().state);
       if (!unit) break;
-      if (unitPart(unit) === part) return fight;
+      // Not before a first command has played: until then the screen shows the opening, not a turn.
+      if (i > 0 && unitPart(unit) === part) return fight;
       fight.step();
     }
   }
