@@ -15,8 +15,9 @@ import { isPlayerControlled } from "../rules.ts";
 import { randomSeed, type FightChoice } from "../setup/model.ts";
 import { count } from "../text.ts";
 import { SPEEDS } from "../timing.ts";
-import { createFight, inspectedUnit, type Fight, type FightSnapshot } from "./controller.ts";
+import { createFight, type Fight } from "./controller.ts";
 import type { ArenaRenderer } from "./renderer.ts";
+import { inspectedUnit, type FightSnapshot } from "./state.ts";
 
 export interface FightScreenOptions {
   content: Content;

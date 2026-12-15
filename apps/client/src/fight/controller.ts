@@ -1,6 +1,7 @@
 /**
- * One fight: holds the store, sends commands to the rules core, plays the
- * returned events back, and lets the AI act for the units it controls.
+ * One fight: holds the store, sends commands to the rules core, hands the
+ * returned events to the event player, and lets the AI act for the units it
+ * controls.
  *
  * No DOM and no Pixi in here: the screen gives it an `Animator`, and tests
  * run it without one.
@@ -8,6 +9,7 @@
 import type { Content } from "@dungeonsurge/content";
 import {
   applyCommand,
+  attackTargets,
   chooseCommand,
   createCombat,
   currentUnit,
@@ -15,7 +17,6 @@ import {
   hexEquals,
   skillBlocker,
   skillTargets,
-  attackTargets,
   unitAt,
   type CombatEvent,
   type CombatState,
@@ -26,53 +27,14 @@ import {
 } from "@dungeonsurge/core";
 import { skillName } from "../describe.ts";
 import type { UiMode } from "../highlights.ts";
-import { describeEvent, type AnyEvent, type LogLine, type Tone } from "../log.ts";
-import { createNames } from "../names.ts";
+import type { LogLine, Tone } from "../log.ts";
 import { attackBlocker, isPlayerControlled } from "../rules.ts";
 import type { FightChoice } from "../setup/model.ts";
 import { createStore, type Store } from "../store.ts";
-import { AI_DELAY_MS, clampSpeed, eventTiming } from "../timing.ts";
-import { applyEvent, openingView } from "../view.ts";
-
-export interface LogEntry extends LogLine {
-  id: number;
-}
-
-export interface Notice {
-  id: number;
-  text: string;
-  kind: "error" | "info";
-}
-
-export interface FightSnapshot {
-  choice: FightChoice;
-  /** The real fight, as the rules core has it. Queries and commands use this. */
-  state: CombatState;
-  /** The fight as drawn. Lags behind `state` while events play back. */
-  view: CombatState;
-  /** Events are playing back; input waits. */
-  busy: boolean;
-  mode: UiMode;
-  hoverHex: Hex | null;
-  /** Unit hovered outside the arena (the turn order strip). */
-  hoverUnit: UnitId | null;
-  /** Unit pinned in the inspect panel. */
-  selected: UnitId | null;
-  /** The AI also plays the party. */
-  auto: boolean;
-  speed: number;
-  log: LogEntry[];
-  /** The latest refusal or hint for the player. */
-  notice: Notice | null;
-}
-
-/** Draws events as they play. The Pixi renderer is one; tests use none. */
-export interface Animator {
-  /** Starts animating one event. `before` and `after` are the view around it. */
-  animate(event: AnyEvent, before: CombatState, after: CombatState, durationMs: number): void;
-  /** Drops running animations: playback was skipped. */
-  reset(): void;
-}
+import { AI_DELAY_MS, clampSpeed } from "../timing.ts";
+import { openingView } from "../view.ts";
+import { createEventPlayer } from "./player.ts";
+import type { Animator, FightSnapshot, LogEntry, Notice } from "./state.ts";
 
 export interface FightDeps {
   content: Content;
@@ -157,9 +119,6 @@ export function createFight(
   let disposed = false;
   let started = false;
   let nextId = 1;
-  /** The events being played back and how far playback has got. */
-  let playback: { events: readonly AnyEvent[]; next: number; final: CombatState } | null = null;
-  let playTicket = 0;
   let aiTicket = 0;
   let aiPending = false;
   let aiStreak = { unit: "", round: 0, commands: 0 };
@@ -179,74 +138,13 @@ export function createFight(
     store.set({ notice: { id: nextId++, text, kind } });
   }
 
-  // --- playback -------------------------------------------------------------
-
-  /** Shows the next event of the playback: log line, view, animation. Returns the wait before the next one. */
-  function showNext(animate: boolean): number {
-    const p = playback;
-    if (!p) return 0;
-    const event = p.events[p.next++] as AnyEvent;
-    const s = store.get();
-    const line = describeEvent(event, createNames(content, s.view));
-    const view = applyEvent(s.view, event, p.final);
-    const timing = eventTiming(event);
-    if (animate) animator.animate(event, s.view, view, timing.anim / s.speed);
-    store.set({ view, log: appendLog(s.log, [line]) });
-    return timing.advance / s.speed;
-  }
-
-  /** Finishes the playback in progress at once: remaining events are logged, the view catches up. */
-  function flush(): void {
-    const p = playback;
-    if (!p) return;
-    playback = null;
-    playTicket++;
-    let view = store.get().view;
-    const lines: LogLine[] = [];
-    for (const event of p.events.slice(p.next)) {
-      lines.push(describeEvent(event, createNames(content, view)));
-      view = applyEvent(view, event, p.final);
-    }
-    animator.reset();
-    store.set({ view: p.final, busy: false, log: appendLog(store.get().log, lines) });
-  }
-
-  async function play(
-    events: readonly AnyEvent[],
-    final: CombatState,
-    animate: boolean,
-  ): Promise<void> {
-    flush();
-    const ticket = ++playTicket;
-    playback = { events, next: 0, final };
-
-    // Movement and actions left are not in the events: when the turn stays
-    // with the same unit, show them right away instead of after the animation.
-    const view = store.get().view;
-    const turnMoves = events.some((e) => e.type === "turnStarted" || e.type === "combatEnded");
-    store.set({ busy: true, mode: MOVE, view: turnMoves ? view : { ...view, turn: final.turn } });
-
-    if (animate) {
-      while (playback && playback.next < events.length) {
-        const pause = showNext(true);
-        if (pause > 0) {
-          await wait(pause);
-          if (disposed || ticket !== playTicket) return;
-        }
-      }
-      playback = null;
-      store.set({ view: final, busy: false });
-    } else {
-      flush();
-    }
-    settle();
-  }
+  const player = createEventPlayer({ content, store, animator, wait, appendLog });
 
   // --- commands -------------------------------------------------------------
 
   /** Sends a command to the rules core and, if it is accepted, shows what happened. */
   function run(command: Command, animate: boolean): CommandResult {
-    flush();
+    player.flush();
     let result: CommandResult;
     try {
       result = applyCommand(content, store.get().state, command);
@@ -258,8 +156,8 @@ export function createFight(
     sent.push(command);
     history.push(...result.events);
     cancelAi();
-    store.set({ state: result.state, notice: null });
-    void play(result.events, result.state, animate);
+    store.set({ state: result.state, mode: MOVE, notice: null });
+    player.play(result.events, result.state, { animate, done: settle });
     return result;
   }
 
@@ -356,7 +254,7 @@ export function createFight(
     start() {
       if (started) return;
       started = true;
-      void play(opening.events, opening.state, true);
+      player.play(opening.events, opening.state, { animate: true, done: settle });
     },
 
     hover(hex) {
@@ -460,16 +358,20 @@ export function createFight(
     },
 
     command(command) {
-      return run(command, false);
+      const result = run(command, false);
+      if (!result.ok) settle();
+      return result;
     },
 
     step() {
-      flush();
+      player.flush();
       cancelAi();
-      return aiAct(false);
+      const command = aiAct(false);
+      if (command === null) settle();
+      return command;
     },
 
-    runToEnd(maxCommands = 20_000) {
+    runToEnd(maxCommands = 5_000) {
       for (let i = 0; i < maxCommands && store.get().state.winner === null; i++) {
         if (fight.step() === null) break;
       }
@@ -487,23 +389,10 @@ export function createFight(
     dispose() {
       disposed = true;
       cancelAi();
-      playback = null;
-      animator.reset();
+      player.dispose();
       for (const resolve of idleWaiters.splice(0)) resolve();
     },
   };
 
   return fight;
-}
-
-/** The unit the panels should describe: hovered first, then pinned. */
-export function inspectedUnit(snapshot: FightSnapshot): UnitId | null {
-  if (snapshot.hoverUnit !== null && snapshot.view.units[snapshot.hoverUnit]) {
-    return snapshot.hoverUnit;
-  }
-  const hovered = snapshot.hoverHex ? unitAt(snapshot.view, snapshot.hoverHex) : undefined;
-  if (hovered) return hovered.id;
-  return snapshot.selected !== null && snapshot.view.units[snapshot.selected]
-    ? snapshot.selected
-    : null;
 }

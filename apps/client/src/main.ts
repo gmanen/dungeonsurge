@@ -32,6 +32,8 @@ async function boot(root: HTMLElement): Promise<void> {
   }
 
   let renderer: ArenaRenderer | null = null;
+  /** One Pixi application for the whole page, created when the first fight starts. */
+  let rendererReady: Promise<ArenaRenderer> | null = null;
   let screen: { close(): void } | null = null;
   let fightScreen: FightScreen | null = null;
   let kind: TestHook["screen"] = "loading";
@@ -72,7 +74,8 @@ async function boot(root: HTMLElement): Promise<void> {
       return;
     }
     try {
-      renderer ??= await createArenaRenderer();
+      rendererReady ??= createArenaRenderer();
+      renderer = await rendererReady;
       screen?.close();
       fightScreen = openFightScreen({
         content,

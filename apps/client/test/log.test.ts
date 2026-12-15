@@ -94,6 +94,13 @@ describe("combat log sentences", () => {
     expect(line(used, { ...plainNames, unitAt: () => "[p1]" })).toBe("[p1] uses <firebolt>.");
   });
 
+  it("says how much mana was spent or regained when it knows the amount before", () => {
+    const event: CombatEvent = { type: "manaChanged", unit: "p3", mana: 10 };
+    expect(line(event)).toBe("[p3] has 10 mana.");
+    expect(line(event, { ...plainNames, mana: () => 15 })).toBe("[p3] spends 5 mana (10 left).");
+    expect(line(event, { ...plainNames, mana: () => 8 })).toBe("[p3] regains 2 mana (10).");
+  });
+
   it("says when terrain appears and when the ground returns to normal", () => {
     const hex = { q: 1, r: 0 };
     expect(line({ type: "terrainChanged", hex, terrain: "burning-ground" })).toBe(

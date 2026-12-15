@@ -23,6 +23,8 @@ export interface Names {
   unitAt(hex: Hex): string | undefined;
   /** True when the id is a unit in this fight. */
   isUnit(id: string): boolean;
+  /** The unit's mana as shown before the event, when known: lets the log say "spends 5". */
+  mana?(id: string): number | undefined;
 }
 
 /** Any event: the ones in the contract today, or one added later. */
@@ -84,11 +86,18 @@ export function describeEvent(input: AnyEvent, names: Names): LogLine {
           : `${names.unit(event.unit)} recovers ${amount} HP ${hp}.`;
       return { tone: "heal", text };
     }
-    case "manaChanged":
-      return {
-        tone: "minor",
-        text: `${names.unit(event.unit)} has ${formatNumber(event.mana)} mana.`,
-      };
+    case "manaChanged": {
+      const who = names.unit(event.unit);
+      const before = names.mana?.(event.unit);
+      const now = formatNumber(event.mana);
+      const text =
+        before === undefined || before === event.mana
+          ? `${who} has ${now} mana.`
+          : before > event.mana
+            ? `${who} spends ${formatNumber(before - event.mana)} mana (${now} left).`
+            : `${who} regains ${formatNumber(event.mana - before)} mana (${now}).`;
+      return { tone: "minor", text };
+    }
     case "statusApplied":
       return {
         tone: "status",

@@ -31,7 +31,7 @@ import {
 import type { AnyEvent } from "../log.ts";
 import { colorNumber, formatNumber, humanize, titleCase } from "../text.ts";
 import { aimColor, damageColor, hpColor, teamColors, THEME } from "../theme.ts";
-import type { Animator } from "./controller.ts";
+import type { Animator } from "./state.ts";
 
 export interface ArenaModel {
   content: Content;
@@ -295,7 +295,7 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
     }
     if (elite) {
       body
-        .star(-r * 0.78, -r * 0.78, 5, size * 0.21, size * 0.1)
+        .star(-r * 0.8, -r * 0.8, 5, size * 0.26, size * 0.12)
         .fill(THEME.elite)
         .stroke({ width: 1, color: 0x000000, alpha: 0.8 });
     }

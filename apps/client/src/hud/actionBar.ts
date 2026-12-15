@@ -2,7 +2,8 @@
 import type { Content } from "@dungeonsurge/content";
 import { actionBar, buttonForKey, type ActionBar, type ActionButton } from "../actions.ts";
 import { h, keyed, replace } from "../dom.ts";
-import type { Fight, FightSnapshot } from "../fight/controller.ts";
+import type { Fight } from "../fight/controller.ts";
+import type { FightSnapshot } from "../fight/state.ts";
 import { count } from "../text.ts";
 
 const TIPS = "Click a blue hex to move · A attack · 1-5 skills · E end turn · Esc cancel";

@@ -10,7 +10,8 @@ import {
   type Hex,
 } from "@dungeonsurge/core";
 import { actionBar, buttonForKey } from "../src/actions.ts";
-import { createFight, inspectedUnit, type Animator, type Fight } from "../src/fight/controller.ts";
+import { createFight, type Fight } from "../src/fight/controller.ts";
+import { inspectedUnit, type Animator } from "../src/fight/state.ts";
 import { computeHighlights, NO_HIGHLIGHTS } from "../src/highlights.ts";
 import { hintFor } from "../src/hint.ts";
 import { attackBlocker, isPlayerControlled, pathTo } from "../src/rules.ts";

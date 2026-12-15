@@ -1,6 +1,6 @@
 /** The strip that shows who acts when in the current round. */
-import type { FightSnapshot, Fight } from "../fight/controller.ts";
-import { inspectedUnit } from "../fight/controller.ts";
+import type { Fight } from "../fight/controller.ts";
+import { inspectedUnit, type FightSnapshot } from "../fight/state.ts";
 import { h, keyed, replace } from "../dom.ts";
 import type { UnitLabel } from "../labels.ts";
 

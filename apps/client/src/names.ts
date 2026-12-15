@@ -19,5 +19,6 @@ export function createNames(content: Content, view: CombatState): Names {
       return found ? unit(found.id) : undefined;
     },
     isUnit: (id) => id in view.units,
+    mana: (id) => view.units[id]?.mana,
   };
 }

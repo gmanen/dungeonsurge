@@ -1,6 +1,6 @@
 /** The combat log: one line per event, newest at the bottom. */
 import { h } from "../dom.ts";
-import type { LogEntry } from "../fight/controller.ts";
+import type { LogEntry } from "../fight/state.ts";
 
 export function createLogPanel(): { element: HTMLElement; update(log: readonly LogEntry[]): void } {
   const list = h("div", { class: "log-lines", attrs: { role: "log" } });
@@ -8,10 +8,14 @@ export function createLogPanel(): { element: HTMLElement; update(log: readonly L
   let lastId = 0;
   /** Follow new lines until the reader scrolls up; scrolling back down follows again. */
   let following = true;
+  /** Where our own last scroll left the list: a scroll event from there is not the reader's. */
+  let ownTop = 0;
   const toBottom = (): void => {
     list.scrollTop = list.scrollHeight;
+    ownTop = list.scrollTop;
   };
   list.addEventListener("scroll", () => {
+    if (Math.abs(list.scrollTop - ownTop) < 2) return;
     following = list.scrollHeight - list.scrollTop - list.clientHeight < 24;
   });
   // The panel shrinks and grows with its neighbours: stay at the bottom through that.

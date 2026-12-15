@@ -32,11 +32,14 @@ export function hintFor(
   switch (mode.kind) {
     case "move": {
       const left = state.turn.movementLeft;
-      const move =
+      const options = [
         left > 0
           ? `click a blue hex to move (${count(left, "hex", "hexes")} left)`
-          : "no movement left";
-      return `${who}: ${move}, pick an action, or press E to end the turn.`;
+          : "no movement left",
+        ...(state.turn.actionsLeft > 0 ? ["pick an action"] : []),
+        "or press E to end the turn",
+      ];
+      return `${who}: ${options.join(", ")}.`;
     }
     case "attack":
       return "Attack: click a highlighted enemy. Esc cancels.";
