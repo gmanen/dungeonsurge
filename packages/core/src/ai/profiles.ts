@@ -69,7 +69,9 @@ const base: Omit<Profile, "id"> = {
   patience: 0,
   cohesion: 0,
   vanguard: 1,
-  tiresAfter: 22,
+  // Mending stops for good by round 26 (`TIRE_ROUNDS`): a party that only
+  // holds out is beaten well before the simulator gives up on the fight.
+  tiresAfter: 18,
 };
 
 /** Monsters tire first, so a party that holds out long enough gets its chance. */
