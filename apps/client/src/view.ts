@@ -1,0 +1,111 @@
+/**
+ * The fight as it is drawn. While the events of a command play back, the
+ * screen shows a `CombatState` that lags behind the real one and catches up
+ * one event at a time; when playback ends it is replaced by the real state.
+ *
+ * `applyEvent` only copies what an event says. It decides nothing: anything
+ * an event does not carry is taken from `final`, the real state after the
+ * command, or left alone until playback ends.
+ */
+import {
+  hexDirection,
+  hexKey,
+  type CombatEvent,
+  type CombatState,
+  type Unit,
+} from "@dungeonsurge/core";
+import type { AnyEvent } from "./log.ts";
+
+/** The fight as shown before its opening events play: nobody's turn yet. */
+export function openingView(state: CombatState): CombatState {
+  return { ...state, round: 0, order: [], turnIndex: -1, turn: null, winner: null };
+}
+
+/** The view after one more event has played. Does not modify `view`. */
+export function applyEvent(view: CombatState, input: AnyEvent, final: CombatState): CombatState {
+  const event = input as CombatEvent;
+  switch (event.type) {
+    case "roundStarted":
+      return { ...view, round: event.round, order: [...event.order], turnIndex: -1 };
+    case "turnStarted": {
+      const turn =
+        final.turn?.unit === event.unit
+          ? { ...final.turn }
+          : { unit: event.unit, movementLeft: 0, actionsLeft: 0 };
+      return { ...view, turn, turnIndex: view.order.indexOf(event.unit) };
+    }
+    case "moved": {
+      const to = event.path[event.path.length - 1];
+      const before = event.path[event.path.length - 2];
+      if (!to) return view;
+      return patchUnit(view, final, event.unit, (u) => ({
+        position: to,
+        facing: before ? hexDirection(before, to) : u.facing,
+      }));
+    }
+    case "attacked": {
+      const target = view.units[event.target];
+      return patchUnit(view, final, event.unit, (u) =>
+        target ? { facing: hexDirection(u.position, target.position) } : {},
+      );
+    }
+    case "damaged":
+    case "healed":
+      return patchUnit(view, final, event.unit, () => ({ hp: event.hpAfter }));
+    case "manaChanged":
+      return patchUnit(view, final, event.unit, () => ({ mana: event.mana }));
+    case "statusApplied":
+      return patchUnit(view, final, event.unit, (u) => {
+        const known = final.units[event.unit]?.statuses.find((s) => s.status === event.status);
+        const instance = known ?? {
+          status: event.status,
+          turnsLeft: event.turns,
+          potency: event.potency,
+        };
+        return {
+          statuses: [...u.statuses.filter((s) => s.status !== event.status), { ...instance }],
+        };
+      });
+    case "statusExpired":
+      return patchUnit(view, final, event.unit, (u) => ({
+        statuses: u.statuses.filter((s) => s.status !== event.status),
+      }));
+    case "resourceChanged":
+      return patchUnit(view, final, event.unit, (u) => ({
+        resources: { ...u.resources, [event.resource]: event.value },
+      }));
+    case "terrainChanged": {
+      const key = hexKey(event.hex);
+      const terrain = { ...view.arena.terrain };
+      if (event.terrain === null) delete terrain[key];
+      else {
+        const known = final.arena.terrain[key];
+        terrain[key] =
+          known?.terrain === event.terrain
+            ? { ...known }
+            : { terrain: event.terrain, turnsLeft: 0, potency: 0 };
+      }
+      return { ...view, arena: { ...view.arena, terrain } };
+    }
+    case "pushed":
+      return patchUnit(view, final, event.unit, () => ({ position: event.to }));
+    case "downed":
+      return patchUnit(view, final, event.unit, () => ({ downed: true, hp: 0, statuses: [] }));
+    case "combatEnded":
+      return { ...view, winner: event.winner, turn: null };
+    default:
+      return view;
+  }
+}
+
+/** Replaces one unit. A unit the view has never seen (a summon, say) is taken from `final`. */
+function patchUnit(
+  view: CombatState,
+  final: CombatState,
+  id: string,
+  patch: (unit: Unit) => Partial<Unit>,
+): CombatState {
+  const unit = view.units[id] ?? final.units[id];
+  if (!unit) return view;
+  return { ...view, units: { ...view.units, [id]: { ...unit, ...patch(unit) } } };
+}

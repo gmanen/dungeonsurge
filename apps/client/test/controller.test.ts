@@ -1,0 +1,372 @@
+import { describe, expect, it } from "vitest";
+import {
+  attackTargets,
+  currentUnit,
+  hexKey,
+  reachableHexes,
+  skillBlocker,
+  skillTargets,
+  type CombatState,
+  type Hex,
+} from "@dungeonsurge/core";
+import { actionBar, buttonForKey } from "../src/actions.ts";
+import { createFight, inspectedUnit, type Animator, type Fight } from "../src/fight/controller.ts";
+import { computeHighlights, NO_HIGHLIGHTS } from "../src/highlights.ts";
+import { hintFor } from "../src/hint.ts";
+import { attackBlocker, isPlayerControlled, pathTo } from "../src/rules.ts";
+import { createStore } from "../src/store.ts";
+import { content, firstChoice } from "./helpers.ts";
+
+/** A fight whose pauses take no time, so a test can wait for it to come to rest. */
+function fightFor(options: { seed?: number; auto?: boolean; animator?: Animator } = {}): Fight {
+  return createFight(
+    {
+      content,
+      wait: () => Promise.resolve(),
+      ...(options.animator ? { animator: options.animator } : {}),
+    },
+    { choice: firstChoice(options.seed ?? 7), auto: options.auto ?? false },
+  );
+}
+
+/** Starts a fight and lets the AI play until a character of the party is up. */
+async function atPlayerTurn(seed = 7): Promise<Fight> {
+  const fight = fightFor({ seed });
+  fight.start();
+  await fight.whenIdle();
+  return fight;
+}
+
+const acting = (state: CombatState) => {
+  const unit = currentUnit(state);
+  if (!unit) throw new Error("the fight is over");
+  return unit;
+};
+
+describe("store", () => {
+  it("merges patches and tells subscribers the new and the previous value", () => {
+    const store = createStore({ a: 1, b: "x" });
+    const seen: Array<[number, number]> = [];
+    const stop = store.subscribe((value, previous) => seen.push([value.a, previous.a]));
+    store.set({ a: 2 });
+    expect(store.get()).toEqual({ a: 2, b: "x" });
+    stop();
+    store.set({ a: 3 });
+    expect(seen).toEqual([[2, 1]]);
+  });
+});
+
+describe("fight controller", () => {
+  it("plays the opening, lets the monsters act, then waits for the player", async () => {
+    const fight = await atPlayerTurn();
+    const s = fight.store.get();
+    expect(s.busy).toBe(false);
+    expect(s.state.winner).toBeNull();
+    expect(isPlayerControlled(acting(s.state))).toBe(true);
+    // Nothing is playing: the screen shows the real state.
+    expect(s.view).toBe(s.state);
+    expect(s.log[0]?.text).toBe("Round 1 begins.");
+    expect(fight.events()[0]?.type).toBe("roundStarted");
+  });
+
+  it("clicking a reachable hex moves the unit whose turn it is", async () => {
+    const fight = await atPlayerTurn();
+    const before = fight.store.get().state;
+    const unit = acting(before);
+    const goal = reachableHexes(before)[0];
+    if (!goal) throw new Error("nowhere to go");
+
+    fight.click(goal.hex);
+    await fight.whenIdle();
+
+    const after = fight.store.get();
+    expect(after.state.units[unit.id]?.position).toEqual(goal.hex);
+    expect(after.state.turn?.movementLeft).toBe((before.turn?.movementLeft ?? 0) - goal.cost);
+    expect(after.notice).toBeNull();
+    expect(fight.commands().at(-1)).toEqual({ type: "move", to: goal.hex });
+  });
+
+  it("shows the engine's sentence when a command is refused, and changes nothing", async () => {
+    const fight = await atPlayerTurn();
+    const before = fight.store.get().state;
+    const reach = new Set(reachableHexes(before).map((r) => hexKey(r.hex)));
+    // A hex of the arena that cannot be walked to and has nobody on it.
+    const far: Hex = { q: before.arena.radius, r: -before.arena.radius };
+    expect(reach.has(hexKey(far))).toBe(false);
+
+    fight.click(far);
+
+    const after = fight.store.get();
+    expect(after.state).toBe(before);
+    expect(after.notice?.kind).toBe("error");
+    expect(after.notice?.text).toMatch(/cannot reach/);
+  });
+
+  it("clicking a unit pins it for inspection instead of moving", async () => {
+    const fight = await atPlayerTurn();
+    const before = fight.store.get().state;
+    const other = Object.values(before.units).find((u) => u.id !== before.turn?.unit);
+    if (!other) throw new Error("nobody else");
+
+    fight.click(other.position);
+    expect(fight.store.get().selected).toBe(other.id);
+    expect(fight.store.get().state).toBe(before);
+    expect(inspectedUnit(fight.store.get())).toBe(other.id);
+
+    // Hovering someone else wins over the pin; Esc drops the pin.
+    fight.hover(acting(before).position);
+    expect(inspectedUnit(fight.store.get())).toBe(before.turn?.unit);
+    fight.hover(null);
+    fight.cancel();
+    expect(fight.store.get().selected).toBeNull();
+  });
+
+  it("refuses to aim a skill the rules core blocks, with the core's reason", async () => {
+    const fight = await atPlayerTurn();
+    const unit = acting(fight.store.get().state);
+    fight.chooseSkill("not-a-skill");
+    const notice = fight.store.get().notice;
+    expect(notice?.kind).toBe("error");
+    expect(notice?.text).toBe(skillBlocker(content, fight.store.get().state, "not-a-skill"));
+    expect(fight.store.get().mode).toEqual({ kind: "move" });
+    expect(unit.loadout).not.toContain("not-a-skill");
+  });
+
+  it("aims a skill that has targets, previews it, and Esc cancels", async () => {
+    // Play on until some character has a skill with something to aim at.
+    const fight = await atPlayerTurn();
+    let found: string | undefined;
+    for (let i = 0; i < 400 && !found; i++) {
+      const state = fight.store.get().state;
+      if (state.winner !== null) break;
+      const unit = acting(state);
+      found = isPlayerControlled(unit)
+        ? unit.loadout.find((id) => skillTargets(content, state, id).length > 0)
+        : undefined;
+      if (!found) fight.step();
+    }
+    if (!found) throw new Error("no skill ever had a target");
+    await fight.whenIdle();
+
+    fight.chooseSkill(found);
+    const aiming = fight.store.get();
+    expect(aiming.mode).toEqual({ kind: "skill", skill: found });
+
+    const targets = skillTargets(content, aiming.state, found);
+    const hl = computeHighlights(content, aiming.state, aiming.mode, targets[0] as Hex);
+    expect(hl.kind).toBe("skill");
+    expect(hl.targets).toEqual(targets);
+    expect(hl.focus).toEqual(targets[0]);
+    expect(hl.area.length).toBeGreaterThan(0);
+
+    fight.cancel();
+    expect(fight.store.get().mode).toEqual({ kind: "move" });
+  });
+
+  it("End turn passes to the next unit and the monsters answer on their own", async () => {
+    const fight = await atPlayerTurn();
+    const first = acting(fight.store.get().state).id;
+    fight.endTurn();
+    await fight.whenIdle();
+    const s = fight.store.get();
+    expect(s.state.turn?.unit).not.toBe(first);
+    expect(isPlayerControlled(acting(s.state))).toBe(true);
+    expect(s.log.some((line) => line.text.endsWith("ends the turn."))).toBe(true);
+  });
+
+  it("with Auto on, the AI plays both sides to the end", async () => {
+    const fight = fightFor({ auto: true, seed: 11 });
+    fight.start();
+    await fight.whenIdle();
+    const s = fight.store.get();
+    expect(s.state.winner).not.toBeNull();
+    expect(s.view).toBe(s.state);
+    expect(s.busy).toBe(false);
+    expect(fight.events().at(-1)).toEqual({ type: "combatEnded", winner: s.state.winner });
+    expect(s.log.at(-1)?.tone).toBe("system");
+  });
+
+  it("ignores the player's orders while Auto is on", async () => {
+    const fight = await atPlayerTurn();
+    const before = fight.store.get().state;
+    fight.store.set({ auto: true });
+    fight.endTurn();
+    const goal = reachableHexes(before)[0];
+    if (goal) fight.click(goal.hex);
+    expect(fight.store.get().state).toBe(before);
+  });
+
+  it("the same seed and the same commands give the same fight", () => {
+    const a = fightFor({ seed: 5 });
+    const b = fightFor({ seed: 5 });
+    const other = fightFor({ seed: 6 });
+    expect(a.runToEnd()).toEqual(b.runToEnd());
+    expect(a.commands()).toEqual(b.commands());
+    expect(a.events()).not.toEqual(other.runToEnd() && other.events());
+  });
+
+  it("step applies one AI command at a time until the fight is over, then returns null", () => {
+    const fight = fightFor({ seed: 2 });
+    const first = fight.step();
+    expect(first).not.toBeNull();
+    expect(fight.commands()).toEqual([first]);
+    const end = fight.runToEnd();
+    expect(end.winner).not.toBeNull();
+    expect(fight.step()).toBeNull();
+    expect(fight.command({ type: "endTurn" })).toEqual({ ok: false, error: "The fight is over." });
+  });
+
+  it("hands every event to the animator, in order, with the view before and after", async () => {
+    const seen: string[] = [];
+    let resets = 0;
+    const animator: Animator = {
+      animate(event, before, after) {
+        seen.push(event.type);
+        if (event.type === "turnStarted") expect(after.turn).not.toBe(before.turn);
+      },
+      reset: () => resets++,
+    };
+    const fight = fightFor({ animator });
+    fight.start();
+    await fight.whenIdle();
+    expect(seen).toEqual(fight.events().map((e) => e.type));
+
+    // A scripted command skips the animation: nothing more reaches the animator.
+    const count = seen.length;
+    fight.step();
+    expect(seen).toHaveLength(count);
+    fight.dispose();
+    expect(resets).toBeGreaterThan(0);
+  });
+
+  it("a scripted command during playback finishes that playback first, losing no log line", () => {
+    const fight = fightFor({ seed: 4 });
+    fight.start(); // the opening starts playing...
+    fight.step(); // ...and a script steps in before it is done.
+    const s = fight.store.get();
+    expect(s.busy).toBe(false);
+    expect(s.view).toBe(s.state);
+    expect(s.log).toHaveLength(fight.events().length);
+  });
+});
+
+describe("what the arena lights up", () => {
+  it("in move mode: every reachable hex, and the path to the hovered one", async () => {
+    const fight = await atPlayerTurn();
+    const state = fight.store.get().state;
+    const reach = reachableHexes(state);
+    const far = reach.reduce((a, b) => (b.cost > a.cost ? b : a));
+
+    const hl = computeHighlights(content, state, { kind: "move" }, far.hex);
+    expect([...hl.reach.keys()].sort()).toEqual(reach.map((r) => hexKey(r.hex)).sort());
+    expect(hl.reach.get(hexKey(far.hex))).toBe(far.cost);
+    expect(hl.path).toHaveLength(far.cost + 1);
+    expect(hl.path[0]).toEqual(acting(state).position);
+    expect(hl.path.at(-1)).toEqual(far.hex);
+    expect(hl.path).toEqual(pathTo(state, far.hex));
+
+    // Hovering somewhere out of reach previews no path.
+    const none = computeHighlights(content, state, { kind: "move" }, acting(state).position);
+    expect(none.path).toEqual([]);
+    expect(pathTo(state, acting(state).position)).toEqual([]);
+  });
+
+  it("in attack mode: exactly the enemies the core says can be hit", async () => {
+    const fight = await atPlayerTurn();
+    const state = fight.store.get().state;
+    const hl = computeHighlights(content, state, { kind: "attack" }, null);
+    expect(hl.kind).toBe("attack");
+    expect(hl.targets.map(hexKey).sort()).toEqual(
+      attackTargets(state)
+        .map((id) => hexKey(state.units[id]?.position as Hex))
+        .sort(),
+    );
+    expect(hl.reach.size).toBe(0);
+  });
+
+  it("nothing once the fight is over", () => {
+    const end = fightFor({ seed: 3 }).runToEnd();
+    expect(computeHighlights(content, end, { kind: "move" }, null)).toBe(NO_HIGHLIGHTS);
+  });
+});
+
+describe("action bar", () => {
+  it("offers Attack, each loadout skill with its key, and End turn", async () => {
+    const fight = await atPlayerTurn();
+    const s = fight.store.get();
+    const unit = acting(s.state);
+    const bar = actionBar(content, { ...s, interactive: true });
+
+    expect(bar.unit).toBe(unit.id);
+    expect(bar.buttons.map((b) => b.id)).toEqual(["attack", ...unit.loadout, "end"]);
+    expect(bar.buttons.map((b) => b.key)).toEqual([
+      "A",
+      ...unit.loadout.map((_, i) => String(i + 1)),
+      "E",
+    ]);
+    expect(buttonForKey(bar, "a")?.id).toBe("attack");
+    expect(buttonForKey(bar, "e")?.id).toBe("end");
+    expect(buttonForKey(bar, "1")?.id).toBe(unit.loadout[0]);
+    expect(buttonForKey(bar, "z")).toBeUndefined();
+  });
+
+  it("a blocked skill carries the rules core's reason; a usable one says if nothing is in reach", async () => {
+    const fight = await atPlayerTurn();
+    const s = fight.store.get();
+    const unit = acting(s.state);
+    const bar = actionBar(content, { ...s, interactive: true });
+    for (const id of unit.loadout) {
+      const button = bar.buttons.find((b) => b.id === id);
+      expect(button?.blocker).toBe(skillBlocker(content, s.state, id));
+      expect(button?.noTarget).toBe(
+        button?.blocker === null && skillTargets(content, s.state, id).length === 0,
+      );
+      expect(button?.cooldownLeft).toBe(unit.cooldowns[id] ?? 0);
+    }
+    expect(bar.buttons[0]?.blocker).toBe(attackBlocker(s.state));
+  });
+
+  it("shows the buttons but leaves them dead while the AI or an animation has the floor", async () => {
+    const fight = await atPlayerTurn();
+    const s = fight.store.get();
+    const bar = actionBar(content, { ...s, interactive: false });
+    expect(bar.interactive).toBe(false);
+    expect(bar.buttons.length).toBeGreaterThan(1);
+    expect(bar.buttons.every((b) => b.blocker === null && !b.active && !b.suggested)).toBe(true);
+  });
+
+  it("is empty once the fight is over", () => {
+    const fight = fightFor({ seed: 3 });
+    fight.runToEnd();
+    const s = fight.store.get();
+    expect(actionBar(content, { ...s, interactive: false }).buttons).toEqual([]);
+  });
+});
+
+describe("the prompt under the arena", () => {
+  const name = (id: string) => `[${id}]`;
+
+  it("tells the player whose turn it is and what a click does", async () => {
+    const fight = await atPlayerTurn();
+    const s = fight.store.get();
+    const unit = acting(s.state);
+    expect(hintFor(content, { ...s, name })).toContain(`[${unit.id}]: click a blue hex to move`);
+    expect(hintFor(content, { ...s, mode: { kind: "attack" }, name })).toMatch(/^Attack: click/);
+    expect(hintFor(content, { ...s, auto: true, name })).toMatch(/^Auto is on/);
+  });
+
+  it("says who is acting during an enemy's turn, and nothing once the fight is over", () => {
+    const fight = fightFor({ seed: 3 });
+    for (let i = 0; i < 200; i++) {
+      const unit = currentUnit(fight.store.get().state);
+      if (!unit || !isPlayerControlled(unit)) break;
+      fight.step();
+    }
+    const s = fight.store.get();
+    const monster = acting(s.state);
+    expect(hintFor(content, { ...s, name })).toBe(`[${monster.id}] is acting...`);
+
+    fight.runToEnd();
+    expect(hintFor(content, { ...fight.store.get(), name })).toBe("");
+  });
+});
