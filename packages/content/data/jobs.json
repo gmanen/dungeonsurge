@@ -439,5 +439,107 @@
         }
       }
     ]
+  },
+  {
+    "id": "marksman",
+    "name": "Marksman",
+    "tier": 0,
+    "parents": [],
+    "requirements": {
+      "level": 1
+    },
+    "holder": "companion",
+    "versionOf": "rogue",
+    "role": "Ranged cover",
+    "signature": "Covering fire: answers from range whatever threatens the leader, and picks off what the leader wounds.",
+    "statBonuses": [
+      {
+        "points": 1,
+        "stats": {
+          "dex": 1
+        }
+      },
+      {
+        "points": 2,
+        "stats": {
+          "agi": 1
+        }
+      },
+      {
+        "points": 3,
+        "stats": {
+          "agi": 1,
+          "con": 1
+        }
+      }
+    ]
+  },
+  {
+    "id": "chaplain",
+    "name": "Chaplain",
+    "tier": 0,
+    "parents": [],
+    "requirements": {
+      "level": 1
+    },
+    "holder": "companion",
+    "versionOf": "priest",
+    "role": "Healer and cleanser",
+    "signature": "Vigil: heals and cleanses the leader as soon as they are in trouble.",
+    "statBonuses": [
+      {
+        "points": 1,
+        "stats": {
+          "spi": 1
+        }
+      },
+      {
+        "points": 2,
+        "stats": {
+          "con": 1
+        }
+      },
+      {
+        "points": 3,
+        "stats": {
+          "spi": 1,
+          "int": 1
+        }
+      }
+    ]
+  },
+  {
+    "id": "evoker",
+    "name": "Evoker",
+    "tier": 0,
+    "parents": [],
+    "requirements": {
+      "level": 1
+    },
+    "holder": "companion",
+    "versionOf": "wizard",
+    "role": "Ranged damage on states and ground",
+    "signature": "Resonance: sets off the ground and the ailments the leader leaves on enemies.",
+    "statBonuses": [
+      {
+        "points": 1,
+        "stats": {
+          "int": 1
+        }
+      },
+      {
+        "points": 2,
+        "stats": {
+          "con": 1
+        }
+      },
+      {
+        "points": 3,
+        "stats": {
+          "int": 1,
+          "spi": 1
+        }
+      }
+    ]
   }
 ]
