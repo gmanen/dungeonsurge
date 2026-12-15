@@ -2,13 +2,13 @@
   {
     "id": "momentum",
     "name": "Momentum",
-    "color": "#e67e22",
+    "color": "#48c9b0",
     "description": "Built by walking; the next weapon strike that hits spends it all for extra damage."
   },
   {
     "id": "devotion",
     "name": "Devotion",
-    "color": "#f1c40f",
+    "color": "#f9e79f",
     "description": "Built by healing; spent on holy strikes."
   }
 ]
