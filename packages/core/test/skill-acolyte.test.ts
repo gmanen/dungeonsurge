@@ -122,6 +122,15 @@ describe("Smite", () => {
     expect(damageTo(events, "m1")).toEqual([23]);
   });
 
+  it("makes the target reel: Weak and Slowed by a hex for 2 turns, however little devotion was spent", () => {
+    const { state, events } = act(fight(1), { type: "skill", skill: "smite", target: at(2, 0) });
+    expect(eventsOf(events, "statusApplied")).toEqual([
+      { type: "statusApplied", unit: "m1", status: "weak", turns: 2, potency: 1 },
+      { type: "statusApplied", unit: "m1", status: "slow", turns: 2, potency: 1 },
+    ]);
+    expect(state.units.m1!.statuses.map((s) => s.status)).toEqual(["weak", "slow"]);
+  });
+
   it("cannot be used without devotion", () => {
     const state = fight(0);
     expect(skillBlocker(sureContent, state, "smite")).toBe("Smite needs devotion.");

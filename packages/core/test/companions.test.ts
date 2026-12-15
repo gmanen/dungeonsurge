@@ -433,8 +433,15 @@ describe("companion builds (D22, D24)", () => {
     const unit = buildUnitSpec(content, recruit);
     expect(unit.role).toBe("companion");
     expect(unit.tags).toEqual(["shieldbearer"]);
-    expect(unit.loadout).toEqual(["exploit-weakness"]);
-    expect(unit.skills).toMatchObject({ "guard-leader": 1, "exploit-weakness": 5, bulwark: 5 });
+    // Its rules, in the order it tries them; Guard (a reaction) and its two
+    // passives are not in the loadout and still count.
+    expect(unit.loadout).toEqual(["challenge", "exploit-weakness", "shield-bash"]);
+    expect(unit.skills).toMatchObject({
+      "guard-leader": 1,
+      "exploit-weakness": 4,
+      bulwark: 3,
+      "shield-wall": 2,
+    });
   });
 });
 

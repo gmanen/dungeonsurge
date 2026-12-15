@@ -765,7 +765,7 @@ describe("any sequence of accepted changes", () => {
       for (let seed = 1; seed <= 12; seed++) {
         const rng = createRng(seed);
         let build = frozen(emptyBuild(c, { id: "walker", name: "Walker", level: 20 }));
-        for (let step = 0; step < 400; step++) {
+        for (let step = 0; step < 800; step++) {
           const edit = randomChange(rng, c, build);
           if (!edit.ok) {
             expect(edit.error).toMatch(/^\S.*[.]$/);

@@ -6,6 +6,7 @@ import {
   createCombat,
   encounterSetup,
   partyBuilds,
+  pointsSummary,
   simulateFight,
   validateBuild,
 } from "../src/index.ts";
@@ -50,18 +51,40 @@ describe("preset builds", () => {
     expect(tiers.get(2)?.length).toBeGreaterThanOrEqual(4);
   });
 
-  it("companions hold one companion job and come at the levels of both tiers (D22)", () => {
-    expect(companionPresets.length).toBeGreaterThanOrEqual(2);
+  it("companions hold one companion job, and every companion job comes at the levels of both tiers (D22)", () => {
     for (const build of companionPresets) {
       expect(build.jobs, build.id).toHaveLength(1);
       expect(index.jobs.get(build.jobs[0]!)?.holder, build.id).toBe("companion");
       expect(buildUnitSpec(content, build).role, build.id).toBe("companion");
     }
-    expect(new Set(companionPresets.map((b) => b.level))).toEqual(
-      new Set(playerPresets.map((b) => b.level)),
-    );
+    const tiers = [...new Set(playerPresets.map((b) => b.level))].sort((a, b) => a - b);
+    const companionJobs = content.jobs.filter((j) => j.holder === "companion");
+    expect(companionJobs.length).toBeGreaterThanOrEqual(4);
+    for (const job of companionJobs) {
+      const levels = companionPresets.filter((b) => b.jobs[0] === job.id).map((b) => b.level);
+      expect(
+        levels.sort((a, b) => a - b),
+        job.name,
+      ).toEqual(tiers);
+    }
     for (const build of playerPresets) {
       expect(buildUnitSpec(content, build).role, build.id).toBe("leader");
+    }
+  });
+
+  it("a companion spends every point it has, and fights with its rules in the order of its loadout (D23, D24)", () => {
+    for (const build of companionPresets) {
+      expect(pointsSummary(content, build), build.id).toMatchObject({
+        total: build.level * content.rules.character.pointsPerLevel,
+        left: 0,
+      });
+      const unit = buildUnitSpec(content, build);
+      expect(unit.loadout, build.id).toEqual(build.loadout);
+      expect(unit.loadout.length, build.id).toBeGreaterThanOrEqual(2);
+      // Every rule it fights with says when it applies.
+      for (const id of unit.loadout) {
+        expect(index.skills.get(id)?.trigger?.length, `${build.id}: ${id}`).toBeGreaterThan(0);
+      }
     }
   });
 
@@ -102,11 +125,11 @@ describe("preset builds", () => {
 });
 
 describe("preset parties", () => {
-  it("there are at least four: one character of the player's and companions, saying their tactic", () => {
-    expect(content.parties.length).toBeGreaterThanOrEqual(4);
+  it("there are at least six: one character of the player's and three companions, saying their tactic", () => {
+    expect(content.parties.length).toBeGreaterThanOrEqual(6);
     for (const party of content.parties) {
       const members = partyMembers(party);
-      expect(party.companions.length, party.id).toBeGreaterThanOrEqual(1);
+      expect(party.companions, party.id).toHaveLength(3);
       expect(members.length, party.id).toBeLessThanOrEqual(content.rules.party.size);
       expect(new Set(members).size, `${party.id} lists a member twice`).toBe(members.length);
       expect(party.description, party.id).toBeTruthy();
@@ -128,8 +151,14 @@ describe("preset parties", () => {
       expect(memberLevels.size, `${party.id} mixes levels`).toBe(1);
       return tierOf(party.leader);
     });
-    expect(levels.filter((t) => t === 1).length).toBeGreaterThanOrEqual(2);
-    expect(levels.filter((t) => t === 2).length).toBeGreaterThanOrEqual(2);
+    expect(levels.filter((t) => t === 1).length).toBeGreaterThanOrEqual(3);
+    expect(levels.filter((t) => t === 2).length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("the starter party comes first, and no two parties have the same leader", () => {
+    expect(content.parties[0]).toMatchObject({ id: "starter", leader: "warrior-sword-and-board" });
+    const leaders = content.parties.map((p) => p.leader);
+    expect(new Set(leaders).size).toBe(leaders.length);
   });
 
   it("every companion preset belongs to at least one party", () => {

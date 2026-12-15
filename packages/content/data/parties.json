@@ -2,43 +2,64 @@
   {
     "id": "starter",
     "name": "Starter party",
-    "description": "Placeholder party: one character of yours and a Shieldbearer companion.",
+    "description": "Brakk Charges to leave an enemy Weak and Provokes the pack: Dorn hits the Weak one hard, Finch shoots the Provoked and Odo keeps Brakk standing.",
     "leader": "warrior-sword-and-board",
-    "companions": ["shieldbearer-recruit"]
+    "companions": ["shieldbearer-recruit", "marksman-recruit", "chaplain-recruit"]
   },
   {
     "id": "shield-wall",
     "name": "Shield wall",
-    "description": "Placeholder party: one character of yours and a Shieldbearer companion.",
+    "description": "Brother Tomas leaves enemies Weak with his mace and his Smite: Dorn and Odo punish the Weak from behind two shields, and Quill worsens their state.",
     "leader": "acolyte-shield",
-    "companions": ["shieldbearer-recruit"]
+    "companions": ["shieldbearer-recruit", "chaplain-recruit", "evoker-recruit"]
   },
   {
     "id": "ranged-line",
     "name": "Ranged line",
-    "description": "Placeholder party: one character of yours and a Shieldbearer companion.",
+    "description": "Wren poisons and slows from six hexes: Finch and Quill pile on the Poisoned and the Slowed, Dorn guards her and Finch knocks back whoever reaches her.",
     "leader": "thief-archer",
-    "companions": ["shieldbearer-recruit"]
+    "companions": ["shieldbearer-recruit", "marksman-recruit", "evoker-recruit"]
   },
   {
     "id": "glass-cannons",
     "name": "Glass cannons",
-    "description": "Placeholder party: one character of yours and a Shieldbearer companion.",
+    "description": "Rurik Charges in and leaves enemies Weak and Bleeding: Finch, Odo and Quill finish what he marked, and Odo mends the armor he does not wear.",
     "leader": "warrior-greatsword",
-    "companions": ["shieldbearer-recruit"]
+    "companions": ["marksman-recruit", "chaplain-recruit", "evoker-recruit"]
+  },
+  {
+    "id": "frozen-ground",
+    "name": "Frozen ground",
+    "description": "Isolde freezes and burns the ground and slows what walks on it: Quill sets the ground off, Dorn shoves the Slowed back and Finch keeps enemies off her.",
+    "leader": "mage-frost",
+    "companions": ["shieldbearer-recruit", "marksman-recruit", "evoker-recruit"]
   },
   {
     "id": "knights-vanguard",
     "name": "Knights' vanguard",
-    "description": "Placeholder party: one character of yours and a Shieldbearer companion.",
+    "description": "Ser Aldric Charges, Provokes and holds the middle: Hale punishes the Weak beside him, Rhosyn shoots the Provoked and the Bleeding, Maren keeps him up.",
     "leader": "knight-shield-wall",
-    "companions": ["shieldbearer-veteran"]
+    "companions": ["shieldbearer-veteran", "marksman-veteran", "chaplain-veteran"]
   },
   {
     "id": "veteran-strike-team",
     "name": "Veteran strike team",
-    "description": "Placeholder party: one character of yours and a Shieldbearer companion.",
+    "description": "Veska poisons, weakens and provokes from three hexes away: Rhosyn and Thessaly turn every ailment into a heavy hit, and Maren condemns the Weak between heals.",
     "leader": "master-at-arms-lancer",
-    "companions": ["shieldbearer-veteran"]
+    "companions": ["marksman-veteran", "chaplain-veteran", "evoker-veteran"]
+  },
+  {
+    "id": "storm-front",
+    "name": "Storm front",
+    "description": "Magister Corvin covers the field in charged, burning and frozen ground: Thessaly sets it off, Hale and Rhosyn punish the Stunned and the Slowed and keep enemies off him.",
+    "leader": "wizard-storm",
+    "companions": ["shieldbearer-veteran", "marksman-veteran", "evoker-veteran"]
+  },
+  {
+    "id": "knives-in-the-dark",
+    "name": "Knives in the dark",
+    "description": "Hale challenges enemies so that Shade can get behind them: every stab leaves them Bleeding and Poisoned for Rhosyn's arrows and Thessaly's bolts.",
+    "leader": "assassin-venom",
+    "companions": ["shieldbearer-veteran", "marksman-veteran", "evoker-veteran"]
   }
 ]

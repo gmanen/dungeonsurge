@@ -139,5 +139,39 @@
         "perPotency": -0.25
       }
     ]
+  },
+  {
+    "id": "suppressed",
+    "name": "Suppressed",
+    "color": "#b9770e",
+    "description": "Its weapon strikes hit less often.",
+    "polarity": "debuff",
+    "rules": [
+      {
+        "type": "hitChance",
+        "perPotency": -1
+      }
+    ]
+  },
+  {
+    "id": "challenged",
+    "name": "Challenged",
+    "color": "#ca6f1e",
+    "description": "Can only attack the companion that challenged it.",
+    "polarity": "debuff",
+    "flags": ["taunt"]
+  },
+  {
+    "id": "warded",
+    "name": "Warded",
+    "color": "#fcf3cf",
+    "description": "Takes less damage.",
+    "polarity": "buff",
+    "rules": [
+      {
+        "type": "damageTaken",
+        "perPotency": -1
+      }
+    ]
   }
 ]
