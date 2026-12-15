@@ -6,9 +6,6 @@ import type { Fight } from "../fight/controller.ts";
 import type { FightSnapshot } from "../fight/state.ts";
 import { count } from "../text.ts";
 
-const TIPS =
-  "Click a blue hex to move · click an enemy in reach to attack · A attack · 1-5 skills · E end turn · Esc cancel";
-
 export function createActionBar(
   content: Content,
   fight: Fight,
@@ -16,9 +13,10 @@ export function createActionBar(
   element: HTMLElement;
   /** Redraws the bar and returns what it shows. */
   update(snapshot: FightSnapshot, interactive: boolean): ActionBar;
-  /** Presses the button a key stands for. False when the key means nothing here. */
-  pressKey(key: string): boolean;
+  /** Presses the button a shortcut stands for. False when it means nothing here. */
+  pressKey(shortcut: string): boolean;
 } {
+  const tips = `Click a blue hex to move · click an enemy in reach to attack · A attack · 1-${content.rules.loadoutLimit} skills · Space end turn · Esc cancel`;
   const detail = h("div", { class: "action-detail" });
   const buttons = h("div", { class: "action-buttons" });
   const element = h("div", { class: "action-bar" }, detail, buttons);
@@ -39,7 +37,7 @@ export function createActionBar(
       bar.buttons.find((b) => b.id === peeked) ?? bar.buttons.find((b) => b.active) ?? null;
     whenDetailChanged(JSON.stringify([shown, bar.interactive]), () => {
       if (!shown) {
-        replace(detail, h("span", { class: "muted" }, TIPS));
+        replace(detail, h("span", { class: "muted" }, tips));
         return;
       }
       replace(
@@ -119,8 +117,8 @@ export function createActionBar(
       renderDetail();
       return bar;
     },
-    pressKey(key) {
-      const button = buttonForKey(bar, key);
+    pressKey(shortcut) {
+      const button = buttonForKey(bar, shortcut);
       if (!button) return false;
       press(button);
       return true;

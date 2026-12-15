@@ -418,12 +418,20 @@ describe("action bar", () => {
     expect(bar.buttons.map((b) => b.key)).toEqual([
       "A",
       ...unit.loadout.map((_, i) => String(i + 1)),
-      "E",
+      "Space",
     ]);
-    expect(buttonForKey(bar, "a")?.id).toBe("attack");
-    expect(buttonForKey(bar, "e")?.id).toBe("end");
+    expect(buttonForKey(bar, "A")?.id).toBe("attack");
     expect(buttonForKey(bar, "1")?.id).toBe(unit.loadout[0]);
-    expect(buttonForKey(bar, "z")).toBeUndefined();
+    expect(buttonForKey(bar, "Z")).toBeUndefined();
+    expect(buttonForKey(bar, "")).toBeUndefined();
+  });
+
+  it("Space ends the turn, and E still does", async () => {
+    const fight = await atPlayerTurn();
+    const bar = actionBar(content, { ...fight.store.get(), interactive: true });
+
+    expect(buttonForKey(bar, "Space")?.id).toBe("end");
+    expect(buttonForKey(bar, "E")?.id).toBe("end");
   });
 
   it("a blocked skill carries the rules core's reason; a usable one says if nothing is in reach", async () => {

@@ -14,6 +14,7 @@ import {
 } from "@dungeonsurge/core";
 import { describeAttack, describeOnHit, skillName } from "./describe.ts";
 import type { UiMode } from "./highlights.ts";
+import { SPACE } from "./keys.ts";
 import { attackBlocker } from "./rules.ts";
 import { skillFacts } from "./skillText.ts";
 import { percent } from "./text.ts";
@@ -22,8 +23,10 @@ export interface ActionButton {
   /** "attack", "end" or a skill id. */
   id: string;
   kind: "attack" | "skill" | "end";
-  /** Keyboard shortcut, as printed on the button. */
+  /** Keyboard shortcut, as printed on the button (see `shortcutOf`). */
   key: string;
+  /** Other shortcuts that press it, not printed. */
+  otherKeys: string[];
   name: string;
   /** Short facts printed on the button: "5 mana", "range 2". */
   meta: string[];
@@ -68,6 +71,7 @@ export function actionBar(
     id: "attack",
     kind: "attack",
     key: "A",
+    otherKeys: [],
     name: "Attack",
     meta: [`${unit.attack.damage} dmg`, `range ${unit.attack.range}`],
     cooldownLeft: 0,
@@ -91,6 +95,7 @@ export function actionBar(
       id,
       kind: "skill",
       key: i < 9 ? String(i + 1) : "",
+      otherKeys: [],
       name: skillName(content, id),
       meta: skill
         ? [
@@ -112,7 +117,8 @@ export function actionBar(
   buttons.push({
     id: "end",
     kind: "end",
-    key: "E",
+    key: SPACE,
+    otherKeys: ["E"],
     name: "End turn",
     meta: [],
     cooldownLeft: 0,
@@ -134,8 +140,10 @@ export function actionBar(
 export const nothingLeftToDo = (bar: ActionBar): boolean =>
   bar.buttons.some((button) => button.kind === "end" && button.suggested);
 
-/** The button a key press means, if any: "a", "e", or a digit for the nth skill. */
-export function buttonForKey(bar: ActionBar, key: string): ActionButton | undefined {
-  const wanted = key.toUpperCase();
-  return bar.buttons.find((button) => button.key !== "" && button.key === wanted);
+/** The button a shortcut presses, if any: "A", "Space", or a digit for the nth skill. */
+export function buttonForKey(bar: ActionBar, shortcut: string): ActionButton | undefined {
+  if (shortcut === "") return undefined;
+  return bar.buttons.find(
+    (button) => button.key === shortcut || button.otherKeys.includes(shortcut),
+  );
 }
