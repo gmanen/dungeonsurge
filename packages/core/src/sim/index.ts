@@ -45,6 +45,7 @@ import { tuneCombat, tuneSetup, tunes, type MonsterTuning } from "./tuning.ts";
 
 export {
   comboReport,
+  noSetups,
   SETUP_BY,
   type ComboReport,
   type PayoffReport,
@@ -54,6 +55,7 @@ export {
 } from "./payoffs.ts";
 export {
   actionPointUse,
+  noPoints,
   pointRates,
   summarizePoints,
   sumPoints,

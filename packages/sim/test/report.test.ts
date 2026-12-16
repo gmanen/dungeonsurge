@@ -3,22 +3,40 @@ import { describe, expect, it } from "vitest";
 import { balanceLines } from "../src/balance.ts";
 import { customParty, selectPairings } from "../src/options.ts";
 import {
+  combosSection,
+  detailLegends,
+  IDLE_COLUMNS,
+  idleReason,
+  idleRows,
   jsonReport,
+  matchupDetails,
   matchupNotes,
+  PAYOFF_COLUMNS,
+  payoffRows,
+  POINT_COLUMNS,
+  pointRows,
+  pointsSection,
   reportHeader,
+  SETUP_COLUMNS,
+  setupRows,
+  stallWarnings,
   summaryColumns,
   summaryRow,
   UNIT_COLUMNS,
   unitRows,
   unitTable,
+  whatIfText,
 } from "../src/report.ts";
 import { columnWidths, legend, tableHeader, tableRow } from "../src/table.ts";
 import {
+  combosWith,
   content,
   encounterIds,
   partyIds,
+  pointsOf,
   presetIds,
   sample,
+  setUpBy,
   summaryWith,
   unitWith,
 } from "./helpers.ts";
@@ -94,6 +112,48 @@ describe("the header of the report", () => {
   });
 });
 
+describe("a what-if on the monsters", () => {
+  it("is said in a sentence above the tables", () => {
+    expect(whatIfText({ actionPoints: 1 })).toBe(
+      "What if: every monster gets 1 more action point per turn.",
+    );
+    expect(whatIfText({ hp: 1.2 })).toBe("What if: every monster has 120% of its HP.");
+    expect(whatIfText({ damage: 0.8 })).toBe(
+      "What if: every monster hits with its weapon at 80% of its damage.",
+    );
+  });
+
+  it("says that points taken away never leave a monster unable to act", () => {
+    expect(whatIfText({ actionPoints: -2 })).toBe(
+      "What if: every monster gets 2 fewer action points per turn " +
+        "(never fewer than its attack and its skills cost).",
+    );
+  });
+
+  it("lists every change tried at once", () => {
+    expect(whatIfText({ actionPoints: 2, hp: 0.5, damage: 1.5 })).toBe(
+      "What if: every monster gets 2 more action points per turn, has 50% of its HP " +
+        "and hits with its weapon at 150% of its damage.",
+    );
+  });
+
+  it("is the last line of the header, and is not there for the data as it is", () => {
+    const { parties } = selectPairings(content, {
+      encounters: null,
+      parties: null,
+      level: null,
+      custom: null,
+    });
+    const plain = reportHeader(content, { seeds: 5 }, encounterIds, parties);
+    expect(reportHeader(content, { seeds: 5, monsters: null }, encounterIds, parties)).toEqual(
+      plain,
+    );
+    expect(reportHeader(content, { seeds: 5, monsters: { hp: 2 } }, encounterIds, parties)).toEqual(
+      [...plain, "What if: every monster has 200% of its HP."],
+    );
+  });
+});
+
 describe("the main table", () => {
   const columns = summaryColumns(content);
   const cell = (row: string[], title: string) => row[columns.findIndex((c) => c.title === title)];
@@ -114,6 +174,12 @@ describe("the main table", () => {
           avgHpLeftInWins: 0.38,
         },
         companions: { ids: ["p2", "p3", "p4"], avgStanding: 2.5 },
+        actionPoints: {
+          leader: pointsOf({ turns: 10, available: 60, spent: 40, unspent: 20 }),
+          companions: pointsOf({ turns: 30, available: 180, spent: 135, unspent: 45 }),
+          monsters: pointsOf({ turns: 40, available: 160, spent: 120, unspent: 40 }),
+        },
+        combos: combosWith({ payoffs: 2.4, payoffsSetUpByAllies: 1.5 }),
       }),
     );
     expect(row).toEqual([
@@ -127,6 +193,8 @@ describe("the main table", () => {
       "70%",
       "2.5 / 3",
       "38%",
+      "33/25/25",
+      "1.5/2.4",
       "1",
     ]);
     expect(columns.map((c) => c.title)).toEqual([
@@ -140,8 +208,48 @@ describe("the main table", () => {
       "Ldr soak",
       "Comp. up",
       "Ldr HP",
+      "AP left",
+      "Payoffs",
       "Timeouts",
     ]);
+  });
+
+  it("a leader that wastes a third of its points shows as 33 at the head of AP left", () => {
+    const wasteful = summaryRow(
+      content,
+      summaryWith({
+        actionPoints: {
+          leader: pointsOf({ turns: 5, available: 30, spent: 20, unspent: 10 }),
+          companions: pointsOf({ turns: 5, available: 30, spent: 30 }),
+          monsters: pointsOf({ turns: 5, available: 20, spent: 15, unspent: 5 }),
+        },
+      }),
+    );
+    expect(cell(wasteful, "AP left")).toBe("33/0/25");
+  });
+
+  it("monsters that never spend their points show as 100 at the end of AP left", () => {
+    const asleep = summaryRow(
+      content,
+      summaryWith({
+        actionPoints: {
+          leader: pointsOf({ turns: 5, available: 30, spent: 30 }),
+          companions: pointsOf({ turns: 5, available: 30, spent: 24, unspent: 6 }),
+          monsters: pointsOf({ turns: 5, available: 20, unspent: 20, idleTurns: 5 }),
+        },
+      }),
+    );
+    expect(cell(asleep, "AP left")).toBe("0/20/100");
+  });
+
+  it("shows the party's payoffs per fight: those somebody else had set up, then all of them", () => {
+    const none = summaryRow(content, summaryWith({ combos: combosWith() }));
+    expect(cell(none, "Payoffs")).toBe("0.0/0.0");
+    const some = summaryRow(
+      content,
+      summaryWith({ combos: combosWith({ payoffs: 3, payoffsSetUpByAllies: 0.25 }) }),
+    );
+    expect(cell(some, "Payoffs")).toBe("0.3/3.0");
   });
 
   it("shows a dash for what a party does not have", () => {
@@ -160,6 +268,19 @@ describe("the main table", () => {
     for (const title of ["Ldr down", "Ldr dmg", "Ldr soak", "Ldr HP"]) {
       expect(cell(leaderless, title)).toBe("-");
     }
+
+    // A part nobody plays, or that never had a point to spend, has no share left.
+    const monstersOnly = summaryRow(
+      content,
+      summaryWith({
+        actionPoints: {
+          leader: null,
+          companions: pointsOf({ turns: 2 }),
+          monsters: pointsOf({ turns: 4, available: 16, spent: 12, unspent: 4 }),
+        },
+      }),
+    );
+    expect(cell(monstersOnly, "AP left")).toBe("-/-/25");
   });
 
   it("shows the numbers of a real pairing", () => {
@@ -173,17 +294,35 @@ describe("the main table", () => {
       `${sample.companions.avgStanding.toFixed(1)} / ${sample.companions.ids.length}`,
     );
     expect(cell(row, "Timeouts")).toBe(String(sample.timeouts));
+    expect(cell(row, "AP left")).toMatch(/^\d+\/\d+\/\d+$/);
+    expect(cell(row, "Payoffs")).toBe(
+      `${sample.combos.payoffsSetUpByAllies.toFixed(1)}/${sample.combos.payoffs.toFixed(1)}`,
+    );
   });
 
   it("fits every id of the data, so rows can be printed as they come", () => {
     const widths = columnWidths(columns, []);
     expect(widths[0]).toBe(Math.max(...encounterIds.map((id) => id.length), "Encounter".length));
+    const idle = pointsOf({ turns: 1, available: 6, unspent: 6 });
     const rows = encounterIds.flatMap((encounter) =>
-      partyIds.map((party) => summaryRow(content, summaryWith({ encounter, party, winRate: 1 }))),
+      partyIds.map((party) =>
+        summaryRow(
+          content,
+          summaryWith({
+            encounter,
+            party,
+            winRate: 1,
+            // The widest the new cells get: nobody spends a point, ten payoffs a fight.
+            actionPoints: { leader: idle, companions: idle, monsters: idle },
+            combos: combosWith({ payoffs: 10, payoffsSetUpByAllies: 10 }),
+          }),
+        ),
+      ),
     );
     expect(columnWidths(columns, rows)).toEqual(widths);
-    // The whole table stays within a wide terminal.
-    expect(tableHeader(columns, widths)[0]!.length).toBeLessThanOrEqual(120);
+    // The whole table stays within a wide terminal, the win rates well to the left.
+    expect(tableHeader(columns, widths)[0]!.length).toBeLessThanOrEqual(140);
+    expect(tableHeader(columns, widths)[0]!.indexOf("Win %")).toBeLessThan(50);
   });
 
   it("is as wide as the parties played, a custom one included", () => {
@@ -201,6 +340,403 @@ describe("the main table", () => {
       if (column.right) expect(text.some((l) => l.startsWith(column.title))).toBe(true);
     }
     expect(text.find((l) => l.startsWith("Ldr dmg"))).toContain("about half");
+  });
+});
+
+describe("stalled turns", () => {
+  it("are not mentioned when the simulator had to end no turn", () => {
+    expect(stallWarnings([summaryWith({ stalls: 0 }), summaryWith({ stalls: 0 })])).toEqual([]);
+  });
+
+  it("are named under the table, pairing by pairing, with what they mean", () => {
+    const warnings = stallWarnings([
+      summaryWith({ encounter: "ossuary", party: "starter", stalls: 3 }),
+      summaryWith({ encounter: "ossuary", party: "shield-wall", stalls: 0 }),
+      summaryWith({ encounter: "rat-cellar", party: "starter", stalls: 1 }),
+    ]);
+    expect(warnings[0]).toBe("Stalled turns: ossuary x starter 3, rat-cellar x starter 1.");
+    expect(warnings.join(" ")).toContain("not to be trusted");
+    expect(warnings.join(" ")).toContain("--ap");
+  });
+});
+
+describe("the table of action points", () => {
+  const cell = (row: string[], title: string) =>
+    row[POINT_COLUMNS.findIndex((c) => c.title === title)];
+  const leader = unitWith({
+    id: "p1",
+    name: "Brakk",
+    role: "leader",
+    // Ten turns of 6 points over two fights: 4 spent each turn, on 5 attacks and 10 skills.
+    actionPoints: pointsOf({
+      turns: 10,
+      available: 60,
+      spent: 40,
+      unspent: 20,
+      basicAttacks: 5,
+      skillUses: 10,
+      idleTurns: 1,
+      attacksPassed: 2,
+      refunded: 3,
+    }),
+  });
+  const rat = unitWith({
+    id: "m1",
+    name: "Rat",
+    role: null,
+    team: "monsters",
+    kind: "monster",
+    elite: true,
+    actionPoints: pointsOf({ turns: 8, available: 32, unspent: 32, idleTurns: 8, stalls: 2 }),
+  });
+  const summary = summaryWith({
+    fights: 2,
+    units: [leader, rat],
+    companions: { ids: [] },
+    actionPoints: { leader: leader.actionPoints, companions: null, monsters: rat.actionPoints },
+  });
+
+  it("a leader that spent 4 of its 6 points a turn left a third of them", () => {
+    const row = pointRows(summary).find((r) => r[0] === "p1  Brakk")!;
+    expect(row).toEqual([
+      "p1  Brakk",
+      "5.0", // turns per fight
+      "6.0", // points to spend in a turn
+      "4.0", // spent in a turn
+      "33%", // left unspent
+      "0.5", // basic attacks per turn
+      "1.0", // skills per turn
+      "10%", // idle turns
+      "20%", // turns with an attack passed up
+      "1.5", // points refunded per fight
+      "0",
+    ]);
+  });
+
+  it("a monster that never spends its points shows 100% left, every turn idle, and its stalls", () => {
+    const row = pointRows(summary).find((r) => r[0]!.startsWith("m1"))!;
+    expect(row[0]).toBe("m1  Rat (elite)");
+    expect(cell(row, "Spent")).toBe("0.0");
+    expect(cell(row, "Left %")).toBe("100%");
+    expect(cell(row, "Idle %")).toBe("100%");
+    expect(cell(row, "Stalls")).toBe("2");
+  });
+
+  it("starts with the leader, the companions together and the monsters together, then every unit", () => {
+    const companion = unitWith({ id: "p2", name: "Dorn", role: "companion" });
+    const full = summaryWith({
+      units: [leader, companion, rat, { ...rat, id: "m2" }],
+      companions: { ids: ["p2"] },
+      actionPoints: {
+        leader: leader.actionPoints,
+        companions: companion.actionPoints,
+        monsters: pointsOf({ turns: 16, available: 64, unspent: 64 }),
+      },
+    });
+    expect(pointRows(full).map((r) => r[0])).toEqual([
+      "Leader",
+      "Companions (1)",
+      "Monsters (2)",
+      "p1  Brakk",
+      "p2  Dorn",
+      "m1  Rat (elite)",
+      "m2  Rat (elite)",
+    ]);
+    // The line of a part holds the same numbers as its one unit.
+    expect(pointRows(full)[0]!.slice(1)).toEqual(pointRows(full)[3]!.slice(1));
+  });
+
+  it("leaves out a part nobody plays", () => {
+    expect(pointRows(summary).map((r) => r[0])).toEqual([
+      "Leader",
+      "Monsters (1)",
+      "p1  Brakk",
+      "m1  Rat (elite)",
+    ]);
+  });
+
+  it("shows a dash where there is nothing to divide by: a unit that never had a turn", () => {
+    const [row] = pointRows(
+      summaryWith({
+        units: [unitWith({ actionPoints: pointsOf({}) })],
+        actionPoints: { leader: null, companions: null, monsters: null },
+      }),
+    );
+    expect(row!.slice(1)).toEqual(["0.0", "-", "-", "-", "-", "-", "-", "-", "0.0", "0"]);
+  });
+
+  it("shows a dash for attacks passed up when nobody wrote them down", () => {
+    const [row] = pointRows(
+      summaryWith({
+        units: [
+          unitWith({ actionPoints: pointsOf({ turns: 2, available: 12, attacksPassed: null }) }),
+        ],
+        actionPoints: { leader: null, companions: null, monsters: null },
+      }),
+    );
+    expect(cell(row!, "Passed %")).toBe("-");
+  });
+
+  it("is printed under its title, lined up, one line per part and per unit", () => {
+    const lines = pointsSection(summary);
+    expect(lines[0]).toBe("Action points");
+    expect(lines[1]).toMatch(
+      /^Who +Turns +AP +Spent +Left % +Attacks +Skills +Idle % +Passed % +Refunds +Stalls$/,
+    );
+    expect(lines).toHaveLength(3 + pointRows(summary).length);
+    expect(new Set(lines.slice(1).map((line) => line.length)).size).toBe(1);
+  });
+
+  it("explains every column in its legend", () => {
+    expect(legend(POINT_COLUMNS)).toHaveLength(POINT_COLUMNS.length);
+  });
+});
+
+describe("setups and payoffs of a pairing", () => {
+  const units = [
+    unitWith({ id: "p1", name: "Brakk", role: "leader" }),
+    unitWith({ id: "p2", name: "Dorn", role: "companion" }),
+    unitWith({ id: "m1", name: "Shaman", role: null, team: "monsters", kind: "monster" }),
+  ];
+  const blow = {
+    unit: "p1",
+    name: "Brakk",
+    team: "players" as const,
+    role: "leader" as const,
+    skill: "telling-blow",
+    times: 2.4,
+    setUpByAllies: 1.5,
+    statuses: {
+      bleeding: setUpBy({ self: 0.4 }),
+      marked: setUpBy({ self: 0.9, companion: 1.5 }),
+    },
+  };
+  const hex = {
+    unit: "m1",
+    name: "Shaman",
+    team: "monsters" as const,
+    role: null,
+    skill: "hex-bolt",
+    times: 3,
+    setUpByAllies: 0,
+    statuses: { cursed: setUpBy({ self: 2.5, unknown: 0.5 }) },
+  };
+  const summary = summaryWith({
+    units,
+    companions: { ids: ["p2"] },
+    combos: combosWith({
+      payoffs: 2.4,
+      payoffsSetUpByAllies: 1.5,
+      byUnit: [hex, blow],
+      setupsLaid: 2,
+      setupsUsedShare: 0.6,
+      setups: [
+        { unit: "p2", name: "Dorn", skill: "mark", laid: 2, usedShare: 0.6 },
+        { unit: "p2", name: "Dorn", skill: "anoint", laid: 0, usedShare: null },
+      ],
+      idleRules: [
+        { unit: "p2", name: "Dorn", skill: "anoint", unmet: [] },
+        {
+          unit: "p2",
+          name: "Dorn",
+          skill: "shield-bash",
+          unmet: [{ kind: "status", ids: ["slow", "root", "stunned"], met: false }],
+        },
+      ],
+    }),
+  });
+
+  it("lists each payoff that held: how often per fight, how often set up by somebody else, on what", () => {
+    expect(payoffRows(summary)).toEqual([
+      // The party's payoffs first, whatever the monsters' count.
+      [
+        "p1  Brakk",
+        "telling-blow",
+        "2.4",
+        "1.5",
+        // The status it held on most first, and for each who had applied it, the most frequent first.
+        "marked: a companion 1.5, itself 0.9; bleeding: itself 0.4",
+      ],
+      ["m1  Shaman", "hex-bolt", "3.0", "0.0", "cursed: itself 2.5, unknown 0.5"],
+    ]);
+  });
+
+  it("says who set a payoff up in words: itself, the leader, a companion, an ally, an enemy", () => {
+    const rows = payoffRows(
+      summaryWith({
+        units,
+        combos: combosWith({
+          byUnit: [
+            {
+              ...blow,
+              unit: "p2",
+              statuses: { weak: setUpBy({ leader: 4, ally: 3, enemy: 2, self: 1 }) },
+            },
+          ],
+        }),
+      }),
+    );
+    expect(rows[0]!.at(-1)).toBe("weak: the leader 4.0, an ally 3.0, an enemy 2.0, itself 1.0");
+  });
+
+  it("lists the setups companions laid for their leader, and the part a payoff used", () => {
+    expect(setupRows(summary)).toEqual([
+      ["p2  Dorn", "mark", "2.0", "60%"],
+      ["p2  Dorn", "anoint", "0.0", "-"],
+    ]);
+  });
+
+  it("a rule that never fired says whether the party could trigger it at all", () => {
+    expect(idleRows(summary)).toEqual([
+      ["p2  Dorn", "anoint", "could trigger, never did"],
+      [
+        "p2  Dorn",
+        "shield-bash",
+        "cannot trigger: nothing else in the party applies slow, root or stunned",
+      ],
+    ]);
+  });
+
+  it("names what an idle rule waits for: a status, a terrain, a leader's payoff, a ranged leader", () => {
+    const rule = (unmet: Parameters<typeof idleReason>[0]["unmet"]) =>
+      idleReason({ unit: "p2", name: "Dorn", skill: "x", unmet });
+    expect(rule([{ kind: "status", ids: ["slow"], met: false }])).toBe(
+      "cannot trigger: nothing else in the party applies slow",
+    );
+    expect(rule([{ kind: "terrain", ids: ["burning-ground", "oil"], met: false }])).toBe(
+      "cannot trigger: nothing else in the party leaves burning-ground or oil",
+    );
+    expect(rule([{ kind: "leaderPayoff", ids: ["marked"], met: false }])).toBe(
+      "cannot trigger: the leader has no payoff on marked",
+    );
+    expect(rule([{ kind: "rangedLeader", ids: [], met: false }])).toBe(
+      "cannot trigger: the leader does not fight at range",
+    );
+    expect(
+      rule([
+        { kind: "leaderPayoff", ids: ["marked"], met: false },
+        { kind: "rangedLeader", ids: [], met: false },
+      ]),
+    ).toBe(
+      "cannot trigger: the leader has no payoff on marked; the leader does not fight at range",
+    );
+    expect(rule([])).toBe("could trigger, never did");
+    // Fights reported without the game data: nobody can say what the rule waits for.
+    expect(rule(null)).toBe("never used");
+  });
+
+  it("is printed as three parts: the payoffs, the setups, the rules that never fired", () => {
+    const lines = combosSection(summary);
+    expect(lines[0]).toBe("Setups and payoffs");
+    expect(lines[1]).toBe(
+      "Payoffs of the party: 2.4 per fight, " +
+        "1.5 of them on a status somebody else in the party had applied.",
+    );
+    expect(lines[2]).toMatch(/^Unit +Skill +Held +Set up +On$/);
+    expect(lines).toContain(
+      "Setups the companions laid for their leader: 2.0 per fight, 60% of them then used by a payoff.",
+    );
+    expect(lines.find((l) => l.startsWith("Unit") && l.includes("Laid"))).toMatch(
+      /^Unit +Rule +Laid +Used %$/,
+    );
+    expect(lines).toContain("Companion rules that never fired:");
+    expect(lines.at(-1)).toMatch(/^p2 {2}Dorn +shield-bash +cannot trigger: /);
+    expect(lines.every((line) => line === line.trimEnd())).toBe(true);
+  });
+
+  it("says so when there is nothing to list", () => {
+    const quiet = combosSection(
+      summaryWith({ units, companions: { ids: ["p2"] }, combos: combosWith() }),
+    );
+    expect(quiet).toEqual([
+      "Setups and payoffs",
+      "No payoff held in these fights.",
+      "",
+      "No companion has a rule that sets its leader up.",
+      "",
+      "Every companion rule fired at least once.",
+    ]);
+  });
+
+  it("says that setups were laid for nothing when none was", () => {
+    const lines = combosSection(
+      summaryWith({
+        units,
+        companions: { ids: ["p2"] },
+        combos: combosWith({
+          setupsLaid: 0,
+          setupsUsedShare: null,
+          setups: [{ unit: "p2", name: "Dorn", skill: "mark", laid: 0, usedShare: null }],
+        }),
+      }),
+    );
+    expect(lines).toContain("Setups the companions laid for their leader: 0.0 per fight.");
+  });
+
+  it("a leader who goes alone has payoffs to list and no companion to speak of", () => {
+    const alone = combosSection(
+      summaryWith({ units, companions: { ids: [] }, combos: combosWith() }),
+    );
+    expect(alone).toEqual(["Setups and payoffs", "No payoff held in these fights."]);
+  });
+
+  it("explains its columns in the legends", () => {
+    for (const columns of [PAYOFF_COLUMNS, SETUP_COLUMNS, IDLE_COLUMNS]) {
+      expect(legend(columns).length).toBeGreaterThan(0);
+    }
+    expect(legend(PAYOFF_COLUMNS).join(" ")).toContain("unknown");
+    expect(legend(IDLE_COLUMNS).join(" ")).toContain("cannot trigger");
+  });
+});
+
+describe("the details of a pairing", () => {
+  it("come under its name, in this order: units, action points, setups and payoffs", () => {
+    const all = matchupDetails(sample, { units: true, ap: true, combos: true });
+    expect(all[0]).toBe(`${sample.encounter} x ${sample.party}`);
+    const at = (text: string) => all.indexOf(`  ${text}`);
+    expect(at(matchupNotes(sample)[0]!)).toBe(1);
+    expect(at("Action points")).toBeGreaterThan(1);
+    expect(at("Setups and payoffs")).toBeGreaterThan(at("Action points"));
+    // A blank line before each part but the first, and nothing left hanging at the end of a line.
+    expect(all[at("Action points") - 1]).toBe("");
+    expect(all[at("Setups and payoffs") - 1]).toBe("");
+    expect(all.every((line) => line === line.trimEnd())).toBe(true);
+  });
+
+  it("hold only what was asked for", () => {
+    const points = matchupDetails(sample, { units: false, ap: true, combos: false });
+    expect(points).toEqual([
+      `${sample.encounter} x ${sample.party}`,
+      ...pointsSection(sample).map((line) => `  ${line}`),
+    ]);
+    const combos = matchupDetails(sample, { units: false, ap: false, combos: true });
+    expect(combos[1]).toBe("  Setups and payoffs");
+    expect(combos).not.toContain("  Action points");
+  });
+
+  it("with --units alone are the notes and the table of units, as before", () => {
+    expect(matchupDetails(sample, { units: true, ap: false, combos: false })).toEqual(
+      unitTable(sample),
+    );
+  });
+
+  it("come with the legends of the tables printed, and of those only", () => {
+    const text = (show: { units: boolean; ap: boolean; combos: boolean }) =>
+      detailLegends(show).join("\n");
+    expect(text({ units: true, ap: false, combos: false })).toContain("Reactions");
+    expect(text({ units: true, ap: false, combos: false })).not.toContain("Passed %");
+    expect(text({ units: false, ap: true, combos: false })).toContain("Passed %");
+    expect(text({ units: false, ap: false, combos: true })).toContain("Used %");
+    expect(detailLegends({ units: false, ap: false, combos: false })).toEqual([]);
+    const all = detailLegends({ units: true, ap: true, combos: true });
+    for (const line of [...legend(UNIT_COLUMNS), ...legend(POINT_COLUMNS)]) {
+      expect(all).toContain(line);
+    }
+    for (const title of ["Held", "Set up", "On", "Laid", "Used %", "Why"]) {
+      expect(all.some((line) => line.startsWith(`${title} `))).toBe(true);
+    }
+    // One blank line between the legends of two tables.
+    expect(all.filter((line) => line === "")).toHaveLength(2);
   });
 });
 
@@ -356,6 +892,28 @@ describe("the report on real fights", () => {
     );
   });
 
+  it("gives the action points of every part and every unit", () => {
+    const rows = pointRows(summary);
+    expect(rows.slice(0, 3).map((row) => row[0])).toEqual([
+      "Leader",
+      `Companions (${summary.companions.ids.length})`,
+      `Monsters (${summary.units.filter((u) => u.team === "monsters").length})`,
+    ]);
+    expect(rows).toHaveLength(3 + summary.units.length);
+    expect(rows.every((row) => row.length === POINT_COLUMNS.length)).toBe(true);
+    // Everybody played turns and had points to spend in them.
+    const share = POINT_COLUMNS.findIndex((c) => c.title === "Left %");
+    expect(rows.slice(0, 3).every((row) => /^\d+%$/.test(row[share]!))).toBe(true);
+  });
+
+  it("lists the rules of the companions that never fired, each with a reason", () => {
+    const rows = idleRows(summary);
+    expect(rows).toHaveLength(summary.combos.idleRules.length);
+    for (const row of rows) {
+      expect(row[2]).toMatch(/^(cannot trigger: \S|could trigger, never did$)/);
+    }
+  });
+
   it("prints a pairing in full: its name, its notes, then its units", () => {
     const rows = unitRows(summary);
     const notes = matchupNotes(summary);
@@ -383,6 +941,31 @@ describe("the report as JSON", () => {
 
   it("holds every matchup summary as it is, in the order played", () => {
     expect(report.matchups).toEqual(summaries);
+  });
+
+  it("holds the new figures of every pairing: action points, setups and payoffs, stalls", () => {
+    const [matchup] = JSON.parse(JSON.stringify(report)).matchups as [MatchupSummary];
+    expect(matchup.stalls).toBe(sample.stalls);
+    expect(matchup.actionPoints).toEqual(sample.actionPoints);
+    expect(Object.keys(matchup.actionPoints.leader!)).toEqual(
+      expect.arrayContaining(["turns", "available", "spent", "unspent", "unspentShare"]),
+    );
+    expect(matchup.combos).toEqual(sample.combos);
+    expect(Object.keys(matchup.combos)).toEqual(
+      expect.arrayContaining(["payoffs", "payoffsSetUpByAllies", "byUnit", "setups", "idleRules"]),
+    );
+    expect(matchup.units[0]!.actionPoints).toEqual(sample.units[0]!.actionPoints);
+  });
+
+  it("says which what-if was tried on the monsters, or null for the data as it is", () => {
+    expect(report.monsters).toBeNull();
+    const tried = jsonReport(
+      content,
+      { seeds: 7, maxRounds: null, target, monsters: { actionPoints: -1, hp: 1.2 } },
+      parties,
+      summaries,
+    );
+    expect(tried.monsters).toEqual({ actionPoints: -1, hp: 1.2 });
   });
 
   it("says what was played: seeds, round limit, target, and who is in each party", () => {

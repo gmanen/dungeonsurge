@@ -11,7 +11,12 @@ import {
   type Content,
   type Party,
 } from "@dungeonsurge/content";
-import { DEFAULT_MAX_ROUNDS, type PartyChoice } from "@dungeonsurge/core";
+import {
+  DEFAULT_MAX_ROUNDS,
+  tunes,
+  type MonsterTuning,
+  type PartyChoice,
+} from "@dungeonsurge/core";
 import { DEFAULT_TARGET, type Band } from "./balance.ts";
 
 export interface ReportOptions {
@@ -24,8 +29,17 @@ export interface ReportOptions {
   level: number | null;
   /** A party made on the command line: the preset that leads it and those of its companions. */
   custom: { leader: string; companions: string[] } | null;
+  /**
+   * A what-if (`--monster-ap`, `--monster-hp`, `--monster-damage`): the fights
+   * are played with every monster changed this way. Null: the data as it is.
+   */
+  monsters: MonsterTuning | null;
   /** Also print what every unit did. */
   units: boolean;
+  /** Also print, per pairing, the action points by part and by unit. */
+  ap: boolean;
+  /** Also print, per pairing, the setups and payoffs and the rules that never fired. */
+  combos: boolean;
   /** Print one line per encounter, against `target`, instead of one per pairing. */
   balance: boolean;
   /** The win rates wanted, in percent. */
@@ -54,10 +68,27 @@ What to play
                         leader goes alone.
   --max-rounds <n>      stop a fight after n rounds (default ${DEFAULT_MAX_ROUNDS})
 
+What to try before editing the data (the same seeds, the monsters changed)
+  --monster-ap <+n|-n>  every monster gets n more, or fewer, action points
+                        per turn; never fewer than its attack and its
+                        skills cost
+  --monster-hp <pct>    every monster has this much of its HP, in percent:
+                        120 for a fifth more, 80 for a fifth less
+  --monster-damage <pct>
+                        every monster's weapon hits this hard, in percent:
+                        its basic attack and the skills that strike with it
+
 What to print
   --units               also, per pairing: how the fights ended, who did the
                         work, and for every unit its role, the rules or
                         skills it used and the reactions it fired per fight
+  --ap                  also, per pairing: action points for the leader, the
+                        companions, the monsters and every unit: what a turn
+                        gave, what was spent and left, attacks and skills per
+                        turn, idle turns, attacks passed up
+  --combos              also, per pairing: the payoffs that held and who had
+                        set them up, the setups companions laid for their
+                        leader, and the companion rules that never fired
   --balance             one line per encounter instead: the range of win rates
                         across the parties, marked when outside the target
   --target <min>-<max>  the win rates wanted, in percent (default ${DEFAULT_TARGET.min}-${DEFAULT_TARGET.max}).
@@ -81,6 +112,68 @@ function wholeNumber(name: string, value: string | undefined, fallback: number |
   return n;
 }
 
+/** `--monster-ap`: a whole number of action points to add (+1, 1) or to take away (-1). */
+function pointsChange(value: string | undefined): number | undefined {
+  if (value === undefined) return undefined;
+  const n = /^\s*[+-]?\d+\s*$/.test(value) ? Number(value) : NaN;
+  if (!Number.isInteger(n) || Math.abs(n) > 20) {
+    throw new Error(
+      "--monster-ap wants a whole number of action points to add or to take away, like +1 or -1.",
+    );
+  }
+  return n;
+}
+
+/** `--monster-hp`, `--monster-damage`: a percentage above 0 (120, 80%), as a factor. */
+function factor(name: string, value: string | undefined): number | undefined {
+  if (value === undefined) return undefined;
+  const parts = /^\s*(\d+(?:\.\d+)?)\s*%?\s*$/.exec(value);
+  const percent = parts ? Number(parts[1]) : NaN;
+  if (!(percent > 0 && percent <= 1000)) {
+    throw new Error(
+      `--${name} wants a percentage above 0, like 120 for a fifth more or 80 for a fifth less.`,
+    );
+  }
+  return percent / 100;
+}
+
+/** The what-if of the command line, or null when it asks for none, or for one that changes nothing. */
+function monsterTuning(values: {
+  "monster-ap"?: string | undefined;
+  "monster-hp"?: string | undefined;
+  "monster-damage"?: string | undefined;
+}): MonsterTuning | null {
+  const actionPoints = pointsChange(values["monster-ap"]);
+  const hp = factor("monster-hp", values["monster-hp"]);
+  const damage = factor("monster-damage", values["monster-damage"]);
+  const tuning: MonsterTuning = {
+    ...(actionPoints === undefined ? {} : { actionPoints }),
+    ...(hp === undefined ? {} : { hp }),
+    ...(damage === undefined ? {} : { damage }),
+  };
+  return tunes(tuning) ? tuning : null;
+}
+
+/**
+ * The arguments as `parseArgs` wants them: without the "--" pnpm hands over,
+ * and with a value that starts with a minus sign glued to its option
+ * (`--monster-ap -1` would otherwise read as an option called "-1").
+ */
+function tidy(argv: readonly string[]): string[] {
+  const args = argv[0] === "--" ? argv.slice(1) : [...argv];
+  const out: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const [arg, next] = [args[i] as string, args[i + 1]];
+    if (arg === "--monster-ap" && next !== undefined && /^-\d/.test(next)) {
+      out.push(`${arg}=${next}`);
+      i++;
+    } else {
+      out.push(arg);
+    }
+  }
+  return out;
+}
+
 function band(value: string | undefined): Band {
   if (value === undefined) return DEFAULT_TARGET;
   const parts = /^\s*(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)\s*$/.exec(value);
@@ -96,8 +189,7 @@ function band(value: string | undefined): Band {
 /** Reads the command line. Throws with a sentence for the person typing when it makes no sense. */
 export function parseOptions(argv: readonly string[]): ReportOptions {
   const { values } = parseArgs({
-    // pnpm hands over a leading "--" as it is.
-    args: argv[0] === "--" ? argv.slice(1) : [...argv],
+    args: tidy(argv),
     options: {
       seeds: { type: "string" },
       encounter: { type: "string" },
@@ -105,7 +197,12 @@ export function parseOptions(argv: readonly string[]): ReportOptions {
       level: { type: "string" },
       leader: { type: "string" },
       companions: { type: "string" },
+      "monster-ap": { type: "string" },
+      "monster-hp": { type: "string" },
+      "monster-damage": { type: "string" },
       units: { type: "boolean", default: false },
+      ap: { type: "boolean", default: false },
+      combos: { type: "boolean", default: false },
       balance: { type: "boolean", default: false },
       target: { type: "string" },
       json: { type: "boolean", default: false },
@@ -130,7 +227,10 @@ export function parseOptions(argv: readonly string[]): ReportOptions {
       values.leader === undefined
         ? null
         : { leader: values.leader.trim(), companions: companions ?? [] },
+    monsters: monsterTuning(values),
     units: values.units,
+    ap: values.ap,
+    combos: values.combos,
     balance: values.balance || values.target !== undefined,
     target: band(values.target),
     json: values.json,

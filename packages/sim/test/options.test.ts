@@ -22,7 +22,10 @@ describe("pnpm sim options", () => {
       parties: null,
       level: null,
       custom: null,
+      monsters: null,
       units: false,
+      ap: false,
+      combos: false,
       balance: false,
       target: { min: 55, max: 85 },
       json: false,
@@ -45,6 +48,8 @@ describe("pnpm sim options", () => {
         "--max-rounds",
         "30",
         "--units",
+        "--ap",
+        "--combos",
         "--balance",
         "--json",
       ]),
@@ -54,7 +59,10 @@ describe("pnpm sim options", () => {
       parties: ["starter"],
       level: 12,
       custom: null,
+      monsters: null,
       units: true,
+      ap: true,
+      combos: true,
       balance: true,
       target: DEFAULT_TARGET,
       json: true,
@@ -87,7 +95,12 @@ describe("pnpm sim options", () => {
       "level",
       "leader",
       "companions",
+      "monster-ap",
+      "monster-hp",
+      "monster-damage",
       "units",
+      "ap",
+      "combos",
       "balance",
       "target",
       "json",
@@ -99,6 +112,68 @@ describe("pnpm sim options", () => {
     // The defaults it names are the ones in use.
     expect(USAGE).toContain(`default ${DEFAULT_TARGET.min}-${DEFAULT_TARGET.max}`);
     expect(USAGE.split("\n").every((line) => line.length <= 80)).toBe(true);
+  });
+});
+
+describe("the details of --ap and --combos", () => {
+  it("are asked for one by one: action points, setups and payoffs", () => {
+    expect(parseOptions(["--ap"])).toMatchObject({ ap: true, combos: false, units: false });
+    expect(parseOptions(["--combos"])).toMatchObject({ ap: false, combos: true, units: false });
+  });
+});
+
+describe("a what-if on the monsters", () => {
+  const whatIf = (...argv: string[]) => parseOptions(argv).monsters;
+
+  it("--monster-ap adds action points to every monster, or takes some away", () => {
+    expect(whatIf("--monster-ap", "+1")).toEqual({ actionPoints: 1 });
+    expect(whatIf("--monster-ap", "2")).toEqual({ actionPoints: 2 });
+    expect(whatIf("--monster-ap=-1")).toEqual({ actionPoints: -1 });
+  });
+
+  it("points to take away can be written after a space, as the usage text does", () => {
+    expect(whatIf("--monster-ap", "-1")).toEqual({ actionPoints: -1 });
+    expect(parseOptions(["--", "--seeds", "3", "--monster-ap", "-2", "--ap"])).toMatchObject({
+      seeds: 3,
+      monsters: { actionPoints: -2 },
+      ap: true,
+    });
+  });
+
+  it("--monster-hp and --monster-damage are percentages: 120 is a fifth more, 80 a fifth less", () => {
+    expect(whatIf("--monster-hp", "120")).toEqual({ hp: 1.2 });
+    expect(whatIf("--monster-damage", "80%")).toEqual({ damage: 0.8 });
+    expect(whatIf("--monster-hp=150", "--monster-damage=50", "--monster-ap=1")).toEqual({
+      actionPoints: 1,
+      hp: 1.5,
+      damage: 0.5,
+    });
+  });
+
+  it("one that changes nothing is no what-if at all", () => {
+    expect(
+      whatIf("--monster-ap", "0", "--monster-hp", "100", "--monster-damage", "100%"),
+    ).toBeNull();
+    expect(whatIf("--monster-ap", "0", "--monster-hp", "110")).toMatchObject({ hp: 1.1 });
+  });
+
+  it("refuses points that are not a whole number, in words", () => {
+    for (const value of ["1.5", "lots", "+", "--2", ""]) {
+      expect(() => parseOptions([`--monster-ap=${value}`])).toThrow(
+        "--monster-ap wants a whole number of action points to add or to take away, like +1 or -1.",
+      );
+    }
+  });
+
+  it("refuses a percentage that is not above zero, in words", () => {
+    for (const value of ["0", "-20", "big", "1e3", "5000"]) {
+      expect(() => parseOptions([`--monster-hp=${value}`])).toThrow(
+        "--monster-hp wants a percentage above 0, like 120 for a fifth more or 80 for a fifth less.",
+      );
+    }
+    expect(() => parseOptions(["--monster-damage", "none"])).toThrow(
+      "--monster-damage wants a percentage above 0, like 120 for a fifth more or 80 for a fifth less.",
+    );
   });
 });
 

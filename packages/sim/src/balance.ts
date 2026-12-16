@@ -1,11 +1,18 @@
 /**
  * The balance view of `pnpm sim --balance`: one line per encounter with the
  * range of win rates across the parties, marked when a party falls outside
- * the target band. It says what to retune; it changes no data. No I/O here.
+ * the target band, and next to it what to look at before retuning: how long
+ * the fights last and how much of their action points each side leaves
+ * unspent (D29). It says what to retune; it changes no data. No I/O here.
  */
 import type { Content } from "@dungeonsurge/content";
-import type { MatchupSummary } from "@dungeonsurge/core";
-import { percent, type Column } from "./table.ts";
+import {
+  summarizePoints,
+  type ActionPointSummary,
+  type MatchupSummary,
+  type RolePoints,
+} from "@dungeonsurge/core";
+import { oneDecimal, percent, percents, type Column } from "./table.ts";
 
 /** The win rates wanted, in percent, both ends included. */
 export interface Band {
@@ -40,6 +47,22 @@ export interface BalanceLine {
    */
   minLeaderDamageShare: number | null;
   maxLeaderDamageShare: number | null;
+  /** Length of a fight in rounds, on average: the party with the shortest fights and the one with the longest. */
+  minRounds: number;
+  maxRounds: number;
+  /**
+   * Action points of the leaders, the companions and the monsters, all the
+   * parties together. Monsters that leave points unspent will not hit harder
+   * for being given more.
+   */
+  actionPoints: RolePoints<ActionPointSummary>;
+  /**
+   * Fights stopped at the round limit, over all the parties: they count as
+   * not won, so with many of them the win rates say "too long", not "too hard".
+   */
+  timeouts: number;
+  /** Turns the simulator had to end itself, over all the parties. Above 0 the line is not to be trusted. */
+  stalls: number;
   /** Party ids by where their win rate falls against the target. */
   below: string[];
   inBand: string[];
@@ -68,6 +91,11 @@ export function balanceLine(
   const played = summaries.filter((s) => s.encounter === encounter);
   const rates = played.map((s) => s.winRate);
   const shares = played.flatMap((s) => s.leader?.damageShare ?? []);
+  const rounds = played.map((s) => s.avgRounds);
+  const points = (part: keyof RolePoints): ActionPointSummary | null => {
+    const uses = played.flatMap((s) => s.actionPoints[part] ?? []);
+    return uses.length === 0 ? null : summarizePoints(uses);
+  };
   const ids = (keep: (rate: number) => boolean) =>
     played.filter((s) => keep(s.winRate * 100)).map((s) => s.party);
   const below = ids((rate) => rate < target.min - EPSILON);
@@ -80,6 +108,15 @@ export function balanceLine(
     maxWinRate: Math.max(...rates),
     minLeaderDamageShare: shares.length === 0 ? null : Math.min(...shares),
     maxLeaderDamageShare: shares.length === 0 ? null : Math.max(...shares),
+    minRounds: Math.min(...rounds),
+    maxRounds: Math.max(...rounds),
+    actionPoints: {
+      leader: points("leader"),
+      companions: points("companions"),
+      monsters: points("monsters"),
+    },
+    timeouts: played.reduce((n, s) => n + s.timeouts, 0),
+    stalls: played.reduce((n, s) => n + s.stalls, 0),
     below,
     inBand,
     above,
@@ -117,6 +154,19 @@ export function verdictText(line: BalanceLine): string {
   }
 }
 
+const count = (n: number, one: string): string => `${n} ${one}${n === 1 ? "" : "s"}`;
+
+/**
+ * What stands between the win rates and a verdict to act on: fights that
+ * never ended, turns the simulator had to end itself.
+ */
+export function caveats(line: BalanceLine): string[] {
+  return [
+    ...(line.timeouts > 0 ? [`${count(line.timeouts, "fight")} stopped at the round limit`] : []),
+    ...(line.stalls > 0 ? [`${count(line.stalls, "stalled turn")}`] : []),
+  ];
+}
+
 export const bandText = (target: Band): string => `${target.min}% to ${target.max}%`;
 
 /** Columns of the balance table, wide enough for every encounter id in the data. */
@@ -138,17 +188,47 @@ export function balanceColumns(content: Content, target: Band): Column[] {
       help: "the leader's part of the damage its party dealt, lowest to highest (the design aims at about half)",
     },
     {
+      title: "Rounds",
+      right: true,
+      width: "40.0 to 40.0".length,
+      help: "length of a fight, on average: the party with the shortest fights to the one with the longest",
+    },
+    {
+      title: "AP left",
+      right: true,
+      width: "100/100/100".length,
+      help: "action points left unspent when turns ended, in percent: leaders / companions / monsters",
+    },
+    {
       title: "Verdict",
-      help: "ok, too hard (won too rarely) or too easy (won too often), and for how many of the parties",
+      help:
+        "ok, too hard (won too rarely) or too easy (won too often), and for how many of the parties; " +
+        "then what makes the win rates doubtful, if anything",
     },
   ];
 }
 
-const range = (min: number | null, max: number | null): string => {
+const range = (
+  min: number | null,
+  max: number | null,
+  text: (n: number) => string = percent,
+): string => {
   if (min === null || max === null) return "-";
-  const [low, high] = [percent(min), percent(max)];
+  const [low, high] = [text(min), text(max)];
   return low === high ? low : `${low} to ${high}`;
 };
+
+/**
+ * Points left unspent by the leader, the companions and the monsters, in
+ * percent, as "32/38/25". A dash for a part the fights did not have, or that
+ * never had a point to spend.
+ */
+export const pointsLeftCell = (points: RolePoints<ActionPointSummary>): string =>
+  percents([
+    points.leader?.unspentShare,
+    points.companions?.unspentShare,
+    points.monsters?.unspentShare,
+  ]);
 
 /** One line of the balance table. */
 export function balanceRow(line: BalanceLine): string[] {
@@ -158,6 +238,8 @@ export function balanceRow(line: BalanceLine): string[] {
     line.level === null ? "-" : String(line.level),
     range(line.minWinRate, line.maxWinRate),
     range(line.minLeaderDamageShare, line.maxLeaderDamageShare),
-    verdictText(line),
+    range(line.minRounds, line.maxRounds, oneDecimal),
+    pointsLeftCell(line.actionPoints),
+    [verdictText(line), ...caveats(line)].join("; "),
   ];
 }
