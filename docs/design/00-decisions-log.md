@@ -29,4 +29,7 @@
 | D25 | A fight is lost when the player's own character is downed, whatever the companions still do. | 15 Dec 2026 |
 | D26 | No orders to companions during a fight for now. This may come later, as part of jobs with a leadership theme. | 15 Dec 2026 |
 | D27 | Companions wear gear, and they are the ones who craft it. The player's character crafts no gear (its craft is cartography). | 15 Dec 2026 |
+| D28 | Setups go both ways. The player sets things up for the companions, and the companions set things up for the player: player skills benefit from the debuffs and buffs companions give, and companions provide the ones that fit the skills the player took in their loadout. | 16 Dec 2026 |
+| D29 | An action point system replaces the single action per turn. Stronger skills cost more action points; setup skills cost fewer, so putting a debuff on does not feel like giving up the turn. | 16 Dec 2026 |
+| D30 | Companions have no loadout limit: they keep all their skills and use them depending on the player's loadout. The limit of 5 (D20) applies to the player's character only. | 16 Dec 2026 |
 | Open | Combat model: the hybrid system is no longer assumed. To be chosen by which model best supports impactful crafting, gear and accumulated job trees. See 6.8 and Q2. |  |
