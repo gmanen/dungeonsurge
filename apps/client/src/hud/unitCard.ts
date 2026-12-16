@@ -392,10 +392,10 @@ function turnRow(content: Content, unit: Unit, turn: TurnState): HTMLElement {
     ),
     h(
       "span",
-      { title: "Attacks or skills this unit can still use this turn" },
-      "Actions ",
-      pips(turn.actionsLeft, content.rules.combat.actionsPerTurn),
-      ` ${turn.actionsLeft}`,
+      { title: "Action points left this turn: attacks and skills cost some, moving costs none" },
+      "Action points ",
+      pips(turn.actionPoints, Math.max(turn.actionPoints, unit.actionPoints)),
+      ` ${turn.actionPoints}`,
     ),
   );
 }

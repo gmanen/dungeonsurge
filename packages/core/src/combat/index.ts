@@ -12,10 +12,12 @@ export {
 } from "./engine.ts";
 export { skillBlocker, skillTargets, skillArea } from "./skills.ts";
 export { triggerHolds } from "./triggers.ts";
-export { damageEstimate, skillSummary } from "./skill-effects.ts";
-export type { EffectSummary, SkillSummary, SkillUser } from "./skill-effects.ts";
+export { comboLinks, ruleNeeds } from "./combos.ts";
+export type { ComboLink, RuleNeed } from "./combos.ts";
+export { damageEstimate, payoffStatusesHeld, skillSummary } from "./skill-effects.ts";
+export type { EffectSummary, PayoffSummary, SkillSummary, SkillUser } from "./skill-effects.ts";
 export { blockShare, interceptorFor, strikeEstimate, strikeHitChance } from "./attack.ts";
 export { dashPath } from "./movement.ts";
-export { effectiveMovement } from "./statuses.ts";
+export { actionPointsPerTurn, attackCost, effectiveMovement } from "./statuses.ts";
 export { unitResources, resourceMax } from "./passives.ts";
 export type { ResourcePool } from "./passives.ts";

@@ -3,18 +3,26 @@
  *
  * Turn structure (GDD 6.8, D17): each round, standing units act once in
  * initiative order. On its turn a unit may move up to its movement, split as
- * it likes, and take `rules.combat.actionsPerTurn` actions (attack or skill).
+ * it likes, and spend its action points on basic attacks and skills, as many
+ * as they pay for (D29). Movement costs no action points.
  */
 import { indexContent, type Content } from "@dungeonsurge/content";
 import { hex, hexDirection, hexDistance, hexKey, type Hex } from "../hex.ts";
 import { createRng } from "../rng.ts";
 import { weaponStrike } from "./attack.ts";
 import { beginCtx, finishCtx, type Ctx } from "./context.ts";
-import { changeMana, dealDamage, gainResource, triggerTerrain } from "./effects.ts";
+import {
+  changeActionPoints,
+  changeMana,
+  dealDamage,
+  gainResource,
+  triggerTerrain,
+} from "./effects.ts";
 import { initiativeBase, manaRegen, maxHp, maxMana, movement } from "./formulas.ts";
 import { travel } from "./movement.ts";
 import { attribute, passiveMaxHp, passiveRules } from "./passives.ts";
 import {
+  actionPointsBlocker,
   canTarget,
   currentUnit,
   enemiesOf,
@@ -31,7 +39,7 @@ import {
   type Reach,
 } from "./query.ts";
 import { useSkill } from "./skills.ts";
-import { effectiveMovement, statusRules } from "./statuses.ts";
+import { actionPointsPerTurn, attackCost, effectiveMovement, statusRules } from "./statuses.ts";
 import type {
   CombatEvent,
   CombatSetup,
@@ -74,8 +82,13 @@ export function createCombat(
     const id: UnitId = `${team === "players" ? "p" : "m"}${++counters[team]}`;
     const hp = maxHp(content, spec.stats, spec.level) + passiveMaxHp(content, spec);
     const mana = maxMana(content, spec.stats);
+    const { perTurn, attack: attackPoints } = content.rules.combat.actionPoints;
     state.units[id] = {
       ...structuredSpec(spec),
+      // D29: what a turn gives and what an attack costs are settled here, so
+      // that the state alone says what a unit can still do.
+      attack: { ...spec.attack, ap: spec.attack.ap ?? attackPoints },
+      actionPoints: spec.actionPoints ?? perTurn,
       id,
       team,
       position,
@@ -160,8 +173,7 @@ export function pathTo(state: CombatState, to: Hex): Hex[] {
 export function attackBlocker(state: CombatState): string | null {
   const unit = currentUnit(state);
   if (!unit || !state.turn) return "The fight is over.";
-  if (state.turn.actionsLeft <= 0) return `${unit.name} has already acted this turn.`;
-  return null;
+  return actionPointsBlocker(unit, state.turn.actionPoints, attackCost(unit), "attack");
 }
 
 /** Enemies the current unit can hit with a basic attack right now. */
@@ -226,7 +238,7 @@ function run(ctx: Ctx, unit: Unit, command: Command): string | null {
         return `${unit.name} is ${how} and can only attack ${taunter.name}.`;
       }
       if (!canAttack(ctx.state, unit, target)) return `${target.name} is out of reach.`;
-      turn.actionsLeft--;
+      changeActionPoints(ctx, unit, -attackCost(unit));
       if (unit.role === "leader") ctx.state.focus = target.id;
       weaponStrike(ctx, unit, target);
       return null;
@@ -240,8 +252,6 @@ function run(ctx: Ctx, unit: Unit, command: Command): string | null {
       if (unit.role === "leader" && aimedAt && aimedAt.team !== unit.team) {
         ctx.state.focus = aimedAt.id;
       }
-      // Never below 0: the skill may already have cost the rest of the turn (a dash into a trap).
-      turn.actionsLeft = Math.max(0, turn.actionsLeft - 1);
       return null;
     }
 
@@ -321,7 +331,11 @@ function startRound(ctx: Ctx): void {
  * loses the turn.
  */
 function startTurn(ctx: Ctx, unit: Unit): boolean {
-  ctx.events.push({ type: "turnStarted", unit: unit.id });
+  // What the turn gives, by the statuses the unit starts it with. The event
+  // comes first, so what the ground and the statuses then do reads as part of the turn.
+  const stunnedAtStart = hasStatusFlag(unit, "stun");
+  const points = stunnedAtStart ? 0 : actionPointsPerTurn(ctx.content, unit);
+  ctx.events.push({ type: "turnStarted", unit: unit.id, actionPoints: points });
 
   for (const [skill, left] of Object.entries(unit.cooldowns)) {
     if (left <= 1) delete unit.cooldowns[skill];
@@ -338,11 +352,16 @@ function startTurn(ctx: Ctx, unit: Unit): boolean {
   }
   if (unit.downed) return false;
 
+  // The ground can stun or daze a unit as its turn starts: count again.
   const stunned = hasStatusFlag(unit, "stun");
+  const actionPoints = stunned ? 0 : actionPointsPerTurn(ctx.content, unit);
+  if (actionPoints !== points) {
+    ctx.events.push({ type: "actionPointsChanged", unit: unit.id, actionPoints });
+  }
   ctx.state.turn = {
     unit: unit.id,
     movementLeft: effectiveMovement(ctx.content, unit),
-    actionsLeft: stunned ? 0 : ctx.content.rules.combat.actionsPerTurn,
+    actionPoints,
   };
   ctx.acting = unit.id;
   if (stunned) {

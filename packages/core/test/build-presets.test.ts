@@ -72,14 +72,19 @@ describe("preset builds", () => {
     }
   });
 
-  it("a companion spends every point it has, and fights with its rules in the order of its loadout (D23, D24)", () => {
+  it("a companion spends every point it has, and fights with every skill it learned, its loadout first (D23, D24, D30)", () => {
     for (const build of companionPresets) {
       expect(pointsSummary(content, build), build.id).toMatchObject({
         total: build.level * content.rules.character.pointsPerLevel,
         left: 0,
       });
       const unit = buildUnitSpec(content, build);
-      expect(unit.loadout, build.id).toEqual(build.loadout);
+      // Its loadout says which rules come first; the other skills it learned follow.
+      expect(unit.loadout.slice(0, build.loadout.length), build.id).toEqual(build.loadout);
+      const learned = Object.keys(build.skills).filter(
+        (id) => index.skills.get(id)?.kind === "active",
+      );
+      expect([...unit.loadout].sort(), build.id).toEqual(learned.sort());
       expect(unit.loadout.length, build.id).toBeGreaterThanOrEqual(2);
       // Every rule it fights with says when it applies.
       for (const id of unit.loadout) {

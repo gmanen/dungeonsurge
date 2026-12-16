@@ -40,6 +40,9 @@ export const checkGear: Checker = ({ c, err, ids, checkStatMap }) => {
       if (n > have) err(`${where}: occupies "${s}" ${n} times, but characters have ${have}`);
     }
     if (item.kind === "weapon" && !item.attack) err(`${where}: weapons need an attack`);
+    if ((item.attack?.ap ?? 0) > c.rules.combat.actionPoints.perTurn) {
+      err(`${where}: its attack costs more action points than a turn gives`);
+    }
     if (item.attack && !ids.stats.has(item.attack.stat)) {
       err(`${where}: unknown attack stat "${item.attack.stat}"`);
     }

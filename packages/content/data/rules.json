@@ -12,7 +12,10 @@
     "pointsPerLevel": 1
   },
   "combat": {
-    "actionsPerTurn": 1,
+    "actionPoints": {
+      "perTurn": 6,
+      "attack": 3
+    },
     "movement": {
       "base": 3,
       "perAgi": 0.2,

@@ -47,6 +47,19 @@ export const checkMonsters: Checker = ({ c, err, ids, checkStatMap }) => {
       if (!s) err(`${where}: unknown skill "${id}"`);
       else if (s.job !== undefined) err(`${where}: uses job skill "${id}"`);
     }
+    // D29: a monster must be able to pay for its attack and for each of its skills.
+    const { perTurn, attack } = c.rules.combat.actionPoints;
+    const points = m.actionPoints ?? perTurn;
+    const attackCost = m.attack.ap ?? attack;
+    if (attackCost > points) {
+      err(`${where}: its attack costs ${attackCost} action points and it has ${points} per turn`);
+    }
+    for (const id of m.skills) {
+      const cost = skills.get(id)?.cost?.ap ?? 0;
+      if (cost > points) {
+        err(`${where}: "${id}" costs ${cost} action points and it has ${points} per turn`);
+      }
+    }
     // An AI profile only works if the monster has what the profile plays with.
     if (m.ai === "kiter" && m.attack.range < 2) {
       err(`${where}: a kiter needs an attack that reaches at least 2 hexes`);
@@ -112,6 +125,10 @@ export const checkMonsters: Checker = ({ c, err, ids, checkStatMap }) => {
         else if (s.job !== undefined) err(`${where}: ${elite} uses job skill "${id}"`);
         if (monsters.get(m.monster)?.skills.includes(id)) {
           err(`${where}: ${elite} already has "${id}" as a ${m.monster}`);
+        }
+        const points = monsters.get(m.monster)?.actionPoints ?? c.rules.combat.actionPoints.perTurn;
+        if ((s?.cost?.ap ?? 0) > points) {
+          err(`${where}: ${elite} cannot pay for "${id}" with ${points} action points per turn`);
         }
       }
     });

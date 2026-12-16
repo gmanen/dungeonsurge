@@ -125,8 +125,8 @@ describe("Charge", () => {
     expect(eventsOf(events, "moved")[0]?.path).toEqual([at(-3, 0), at(-2, 0), at(-1, 0), at(0, 0)]);
     expect(after.units.p1!.position).toEqual(at(0, 0));
     expect(damageTo(events, "m1")).toEqual([8]); // x0.8
-    // The run is part of the skill: it costs the action, not the turn's movement.
-    expect(after.turn).toMatchObject({ movementLeft: movementBefore, actionsLeft: 0 });
+    // The run is part of the skill: it costs the skill's action points, not the turn's movement.
+    expect(after.turn).toMatchObject({ movementLeft: movementBefore, actionPoints: 6 - 3 });
   });
 
   it("turns each hex run into momentum, spent at once on the strike", () => {

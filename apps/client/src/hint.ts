@@ -120,7 +120,7 @@ export function hintFor(
         left > 0
           ? `click a blue hex to move (${count(left, "hex", "hexes")} left)`
           : "no movement left",
-        ...(state.turn.actionsLeft > 0
+        ...(state.turn.actionPoints > 0
           ? [
               highlights.attackable.length > 0
                 ? "click an enemy in reach to attack"

@@ -115,7 +115,7 @@ describe("game data in words", () => {
       prerequisites: [],
       description: "A test.",
       cooldown: 3,
-      cost: { mana: 5 },
+      cost: { ap: 3, mana: 5 },
       attributes: { damage: { base: 8, perLevel: 3 }, burningTurns: { base: 2, perLevel: 0 } },
     };
     expect(describeCost(skill)).toEqual(["5 mana", "cooldown 3 turns"]);

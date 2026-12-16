@@ -86,6 +86,7 @@ The contract is in `types.ts`. In short:
 | `effects.ts`       | Primitives that change the fight and emit events: damage, heal, mana, resources, statuses, terrain, entering a hex, pushes.                                      |
 | `query.ts`         | Read-only helpers: units, `canTarget` (hidden, taunt), line of sight, `stepCost`, walking distances (`walkDistances`, `walkField`) and the arena as `arenaGrid`. |
 | `context.ts`       | `Ctx`, what rule code works with while one command resolves.                                                                                                     |
+| `combos.ts`        | `comboLinks`, `ruleNeeds`: the setups and payoffs of a party, read from the data for the setup screen (D28).                                                     |
 
 Nothing in these files names a skill, a status, a terrain or a job. A skill is
 a list of effects (`strike`, `damage`, `heal`, `status`, `cleanse`, `terrain`,
@@ -102,7 +103,8 @@ every change emits its event.
 ### Turn rules
 
 - Each round, standing units act once in initiative order (AGI plus a roll).
-  A turn is movement (splittable) plus `rules.combat.actionsPerTurn` actions.
+  A turn is movement (splittable) plus action points to spend on attacks and
+  skills (D29, below).
 - **Start of a turn**: cooldowns tick and mana comes back, then the ground the
   unit stands on and its damage-over-time statuses act. A unit downed by that,
   or stunned, does not get to act: its turn ends at once.
@@ -119,7 +121,8 @@ every change emits its event.
   covers one full turn. A status a unit gains during its own turn does not
   count that turn: it lasts its full length after it. Applying a status a unit
   already carries refreshes it; it does not stack. A change of statuses on the
-  acting unit takes effect at once (a slow takes movement, a stun the turn).
+  acting unit takes effect at once (a slow takes movement, a stun the turn, a
+  status with an `actionPoints` rule adds or takes action points).
 - **Terrain** counts down at the start of each round. Stepping onto difficult
   ground costs its `moveCost`; of two equally short ways, a walk takes the one
   crossing less terrain. New terrain replaces old unless the two react
@@ -135,6 +138,73 @@ every change emits its event.
 - **Job resources** start a fight empty. What builds and spends them is data:
   momentum grows per hex walked with a `move` and is spent by the next weapon
   strike that hits; devotion grows per heal that restores HP.
+
+### Action points (D29)
+
+What a unit can do in a turn besides walking. Every number is data.
+
+- **How many.** A turn starts with `Unit.actionPoints`: the unit's own
+  (`UnitSpec.actionPoints`, set per monster in `monsters.json`) or
+  `rules.combat.actionPoints.perTurn`, plus what its statuses add or take
+  (status rule `actionPoints`, per potency), never below 0, and 0 when stunned.
+  `actionPointsPerTurn(content, unit)` gives it. `turnStarted` carries the
+  number; `state.turn.actionPoints` is what is left.
+- **What they pay for.** A basic attack costs `Unit.attack.ap`
+  (`attackCost(unit)`): the weapon's `attack.ap` when it sets one, else
+  `rules.combat.actionPoints.attack`. An active skill costs its `cost.ap`.
+  Moving costs none: movement is its own budget. Reactions cost none.
+- **As often as they pay.** Nothing else limits how many attacks or skills a
+  turn holds. A skill with a cooldown is still used once per cooldown; one
+  without can be used again in the same turn.
+- **Lost at the end.** Points not spent do not carry over.
+- **Refusals.** `attackBlocker` and `skillBlocker` say what is missing in a
+  sentence (`actionPointsBlocker` in `query.ts`), and `attackTargets` and
+  `skillTargets` are empty when the points are short.
+- **Events.** Every change emits `actionPointsChanged` with the new total:
+  a cost paid, a payoff's refund, a status gained or lost during the unit's
+  own turn. Only `changeActionPoints` in `effects.ts` writes the number, and
+  only for the unit whose turn it is.
+- **The AI** chooses one command at a time and is asked again after each, so
+  a turn of several actions needs no plan object in the state.
+
+### Setups and payoffs (D28)
+
+Combos are written on the skills, in data, and work in both directions: the
+leader sets up its companions, and the companions set up the leader.
+
+- **A setup** is anything that leaves a status or a terrain: a skill's
+  effects, what follows a hit, a coated blade, ground that gives a status.
+  `statusesCaused` and `terrainsCreated` (`packages/content/src/combos.ts`)
+  read it from the data.
+- **Gaining from a setup, as a rule.** A `trigger` condition such as
+  `targetHasStatus` or `targetOnTerrain`: the skill can only be used there.
+  This is how companions follow up on the leader.
+- **Gaining from a setup, as a bonus.** A skill's `payoff`: statuses on the
+  target (`on: "target"`) or on the user (`on: "self"`), any one of which
+  makes it hold, and what it then gives: `damage` (multiplies the skill's
+  strikes and damage effects on that unit), `effects` (applied on each
+  carrier once the skill's own effects are done), `refund` (action points
+  back, once per use) and `consumes` (the statuses are removed afterwards).
+  The skill is usable without the setup; it is simply better with it. This
+  is how the leader's skills gain from what companions apply.
+- **How a payoff resolves** (`skill-effects.ts`). Who carries the statuses is
+  read when the skill is used, so what the skill itself applies on the way
+  never counts. The payoff counts for a carrier the skill actually touched: a
+  strike that hit it (not an ally that stepped in), a damage, heal, status,
+  push or cleanse effect on it. A payoff on the user counts for any use that
+  went through. Each carrier it counted for gets one `paidOff` event; then
+  the extra effects, the consumption and the refund, in that order.
+- **`leaderExploits`**, a trigger condition: the companion's rule holds only
+  when a skill in the leader's loadout has a payoff on a status the rule leads
+  to (`setsUp`). A companion keeps every skill it has learned (D30) and lays
+  only the setups its leader has a use for. `targetLacksStatus` keeps it from
+  laying one twice.
+- **Reading a party's combos.** `comboLinks(content, party)` lists who sets
+  up what for whom; `ruleNeeds(content, party, member, skill)` says what a
+  rule waits for and whether the party brings it, so a screen can show a rule
+  as live or idle before the fight. `skillSummary` carries `apCost` and the
+  `payoff` with its numbers; `payoffStatusesHeld(skill, user, target)` says
+  whether a use on that target would pay off.
 
 ### Leader and companions
 
@@ -156,13 +226,17 @@ All of it is data and plain state:
 - **Triggers (D23).** An active skill may carry `trigger`: a list of
   conditions from `TriggerConditionSchema` (`targetHasStatus`, `targetHpBelow`,
   `targetIsLeader`, `targetAdjacentToLeader`, `targetThreatensLeader`,
-  `targetIsLeaderFocus`, `targetOnTerrain`, `leaderIsRanged`). `triggers.ts`
+  `targetIsLeaderFocus`, `targetOnTerrain`, `targetLacksStatus`,
+  `leaderIsRanged`, `leaderExploits`). `triggers.ts`
   evaluates them and `skillTargets` only offers the hexes where all of them
   hold, so a trigger is a rule of the skill, not a hint for the AI: nobody can
   use the skill when it does not hold. A new condition is a schema entry, a
   check in `validate/skills.ts`, a case in `triggers.ts` and a test.
-- **Rules in order.** A companion's `loadout` is its list of rules, first one
-  first. The numbers companions read the fight with are in `rules.companions`.
+- **Rules in order, no limit (D30).** A companion fights with every active
+  skill it has learned: the `loadout` of its build only orders them, first
+  rule first, and skills it leaves out follow in data order (`fightLoadout`).
+  The loadout limit of `rules.json` applies to the leader alone. The numbers
+  companions read the fight with are in `rules.companions`.
 - **Reactions for someone else.** The `intercept` reaction (Guard): a
   companion steps in and takes a weapon strike aimed at its leader.
   - _When._ An enemy's weapon strike (a basic attack or a skill's strike, not
@@ -208,8 +282,10 @@ with what the matching command then does.
   `strikeHitChance`, `strikeEstimate` (with `withBlock` to count a ready
   shield), `blockShare`, `interceptorFor` (the companion that would step in
   for its leader).
+- Action points: `actionPointsPerTurn`, `attackCost`, `actionPointsBlocker`.
 - Skills: `skillBlocker`, `skillTargets`, `skillArea`, `skillSummary`,
-  `damageEstimate`, `dashPath`, `triggerHolds`.
+  `damageEstimate`, `dashPath`, `triggerHolds`, `payoffStatusesHeld`.
+- Combos: `comboLinks`, `ruleNeeds`.
 - Units: `unitResources`, `resourceMax`, `isHidden`, `tauntedBy`,
   `hasStatusFlag`, `hasLineOfSight`.
 

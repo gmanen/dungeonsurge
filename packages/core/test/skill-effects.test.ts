@@ -78,7 +78,7 @@ describe("effect primitives no shipped skill uses yet", () => {
     state = act(state, { type: "skill", skill: "war-cry", target: at(0, 0) }, c).state;
     expect(state.units.p1!.resources.devotion).toBe(3);
     state.units.p1!.cooldowns = {};
-    state.turn!.actionsLeft = 1;
+    state.turn!.actionPoints = 6;
     state = act(state, { type: "skill", skill: "war-cry", target: at(0, 0) }, c).state;
     expect(state.units.p1!.resources.devotion).toBe(5);
   });

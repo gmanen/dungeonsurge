@@ -186,7 +186,7 @@ describe("attacking", () => {
     ).toBe(1);
   });
 
-  it("allows one action per turn, and movement before and after it", () => {
+  it("allows as many attacks as the action points pay for, and movement before, between and after them", () => {
     let state = turnOf(
       startFight([
         { team: "players", at: [0, 0] },
@@ -194,9 +194,13 @@ describe("attacking", () => {
       ]),
       "p1",
     ).state;
+    // 6 action points a turn, 3 for a basic attack: two attacks.
+    expect(state.turn!.actionPoints).toBe(6);
     state = act(state, { type: "move", to: at(1, 0) }).state;
     state = act(state, { type: "attack", target: "m1" }).state;
-    expect(refusal(state, { type: "attack", target: "m1" })).toMatch(/already acted/);
+    state = act(state, { type: "move", to: at(2, -1) }).state;
+    state = act(state, { type: "attack", target: "m1" }).state;
+    expect(refusal(state, { type: "attack", target: "m1" })).toMatch(/no action points left/);
     state = act(state, { type: "move", to: at(0, 0) }).state;
     expect(state.units.p1!.position).toEqual(at(0, 0));
   });

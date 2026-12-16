@@ -81,15 +81,17 @@ describe("Guard: a companion takes the strike aimed at its leader", () => {
     expect(damageTo(events, "p2")).toEqual([10]);
     expect(state.units.p1!.hp).toBe(state.units.p1!.maxHp);
     // Told in order: the reaction and who it is for, the rush, then the strike on the one who stepped in.
-    expect(events.map((e) => e.type)).toEqual(["reacted", "moved", "attacked", "damaged"]);
-    expect(events[0]).toEqual({
+    // (The attacker's action points are spent first.)
+    const told = events.filter((e) => e.type !== "actionPointsChanged");
+    expect(told.map((e) => e.type)).toEqual(["reacted", "moved", "attacked", "damaged"]);
+    expect(told[0]).toEqual({
       type: "reacted",
       unit: "p2",
       skill: "guard-leader",
       protects: "p1",
     });
-    expect(events[1]).toEqual({ type: "moved", unit: "p2", path: [at(1, -2), at(1, -1)] });
-    expect(events[2]).toMatchObject({ type: "attacked", unit: "m1", target: "p2", hit: true });
+    expect(told[1]).toEqual({ type: "moved", unit: "p2", path: [at(1, -2), at(1, -1)] });
+    expect(told[2]).toMatchObject({ type: "attacked", unit: "m1", target: "p2", hit: true });
     expectConsistent(state);
   });
 
@@ -379,7 +381,7 @@ describe("Guard: who steps in, and where", () => {
       state.arena.terrain[key] = { terrain: "burning-ground", turnsLeft: 3, potency: 2 };
     }
     const { events } = strikeLeader(state);
-    expect(events.map((e) => e.type)).toEqual([
+    expect(events.map((e) => e.type).filter((type) => type !== "actionPointsChanged")).toEqual([
       "reacted",
       "moved",
       "damaged",

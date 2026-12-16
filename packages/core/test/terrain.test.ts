@@ -94,7 +94,13 @@ describe("burning ground", () => {
     ).state;
     lay(state, [2, 0], "burning-ground");
     const { events } = act(state, { type: "attack", target: "m1" });
-    expect(events.map((e) => e.type)).toEqual(["attacked", "damaged", "pushed", "damaged"]);
+    expect(events.map((e) => e.type)).toEqual([
+      "actionPointsChanged",
+      "attacked",
+      "damaged",
+      "pushed",
+      "damaged",
+    ]);
     expect(eventsOf(events, "damaged")[1]).toMatchObject({ unit: "m1", amount: 2, kind: "magic" });
   });
 });

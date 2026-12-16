@@ -183,7 +183,7 @@ export function survey(content: Content, state: CombatState, leader?: Unit): Sit
   const healCosts = skills.filter((s) => s.use === "heal" && s.mana > 0).map((s) => s.mana);
   const reserve = healCosts.length > 0 && !leader ? Math.min(...healCosts) : 0;
   const usable =
-    turn.actionsLeft <= 0
+    turn.actionPoints <= 0
       ? []
       : skills.filter(
           (s) =>

@@ -6,8 +6,17 @@ import { AttackSchema, NonNegInt, PositiveInt } from "./common.ts";
  * every coefficient they use lives here. All values are drafts to tune by playtest.
  */
 export const CombatRulesSchema = z.strictObject({
-  /** Actions (attack or skill) per turn. Movement is separate. */
-  actionsPerTurn: PositiveInt,
+  /**
+   * D29: action points (AP). A unit spends them during its turn on basic
+   * attacks and skills, in any order and as many as they pay for. Movement is
+   * a separate budget. What is left at the end of the turn is lost.
+   */
+  actionPoints: z.strictObject({
+    /** AP per turn of a character, and of a monster that does not set its own. */
+    perTurn: PositiveInt,
+    /** Cost of a basic attack whose weapon (or monster) does not set its own. */
+    attack: PositiveInt,
+  }),
   /** Hexes per turn = floor(base + AGI * perAgi), capped at max. */
   movement: z.strictObject({ base: z.number(), perAgi: z.number(), max: PositiveInt }),
   /** Max HP = base + CON * perCon + level * perLevel. */

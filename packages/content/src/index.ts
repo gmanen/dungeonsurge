@@ -22,6 +22,7 @@ export * from "./jobs.ts";
 export * from "./parties.ts";
 export * from "./scaling.ts";
 export * from "./lookup.ts";
+export * from "./combos.ts";
 
 /** The raw data files, unvalidated. One key per file in data/. */
 export const rawContent = {

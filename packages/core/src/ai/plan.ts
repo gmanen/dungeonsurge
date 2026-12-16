@@ -20,7 +20,7 @@
  */
 import type { Content } from "@dungeonsurge/content";
 import { hexDistance, hexEquals, hexKey, type Hex } from "../hex.ts";
-import { attackTargets } from "../combat/engine.ts";
+import { attackBlocker, attackTargets } from "../combat/engine.ts";
 import { UNREACHABLE, type Reach } from "../combat/query.ts";
 import { skillArea, skillTargets } from "../combat/skills.ts";
 import { triggerHolds } from "../combat/triggers.ts";
@@ -95,7 +95,10 @@ export function planCommands(content: Content, state: CombatState, limit = 6): C
 
   // No way to get at an enemy this turn: close in all the way. Otherwise the
   // unit may hang back as far as it can step in from next turn.
-  const closingIn = sit.turn.actionsLeft > 0 && !acting.some((a) => a.option.engages);
+  // "Could act": it can still pay for its attack or for a skill (D29). A unit
+  // that has spent its action points is done, not out of reach.
+  const couldAct = attackBlocker(sit.state) === null || sit.usable.length > 0;
+  const closingIn = couldAct && !acting.some((a) => a.option.engages);
   const standOff = closingIn ? 0 : (sit.profile.standOff ?? Math.max(0, mobility(sit, sit.me) - 1));
 
   // A position is scored twice: as a place to get at the enemy from, and as a
@@ -154,7 +157,7 @@ export function planCommands(content: Content, state: CombatState, limit = 6): C
 /** Everything the unit could do this turn: each option from each hex it can walk to. */
 export function actingOptions(sit: Situation, positions: readonly Position[]): Acting[] {
   const acting: Acting[] = [];
-  if (sit.turn.actionsLeft <= 0) return acting;
+  if (sit.turn.actionPoints <= 0) return acting;
   for (const position of positions) {
     if (position.stuck) continue;
     const options = position.cost === 0 ? optionsHere(sit) : optionsFrom(sit, position);
@@ -403,7 +406,9 @@ function optionsFrom(sit: Situation, position: Position): Option[] {
   const inReach = (target: Hex, range: number) =>
     hexDistance(from, target) <= range && grid.sees(position.cell, grid.cell(target));
 
-  for (const e of sit.targets) {
+  // Only when the unit can still pay for a basic attack (D29).
+  const strikes = attackBlocker(sit.state) === null;
+  for (const e of strikes ? sit.targets : []) {
     if (!inReach(e.position, me.attack.range)) continue;
     const value = attackValue(sit, at, e);
     if (value > 0) out.push(attackOption(e.id, value));

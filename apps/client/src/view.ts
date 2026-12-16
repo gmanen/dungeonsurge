@@ -44,7 +44,7 @@ export function applyEvent(
       const turn =
         final.turn?.unit === event.unit
           ? { ...final.turn }
-          : { unit: event.unit, movementLeft: 0, actionsLeft: 0 };
+          : { unit: event.unit, movementLeft: 0, actionPoints: event.actionPoints };
       return { ...view, turn, turnIndex: view.order.indexOf(event.unit) };
     }
     case "moved": {

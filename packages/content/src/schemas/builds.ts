@@ -8,7 +8,9 @@ import { ItemInstanceSchema } from "./gear.ts";
  * The rules core turns a build into a fight-ready unit.
  *
  * A companion's build has the same shape (D24, D27): it holds one companion
- * job, and the order of its loadout is the order its rules are tried in.
+ * job. A companion takes every active skill it has learned into the fight
+ * (D30); its `loadout` only says in which order its rules are tried, and
+ * skills it does not list come after, in the order the data lists them.
  */
 export const CharacterBuildSchema = z.strictObject({
   id: Id,
@@ -21,7 +23,10 @@ export const CharacterBuildSchema = z.strictObject({
   jobs: z.array(Id).min(1),
   /** Points spent per skill id (D9). A job's points are the sum over its skills. */
   skills: z.record(z.string(), PositiveInt),
-  /** Active skills taken into the fight, at most `rules.loadoutLimit` (D20). */
+  /**
+   * The player's character: active skills taken into the fight, at most
+   * `rules.loadoutLimit` (D20). A companion: the order of its rules (D30).
+   */
   loadout: z.array(Id),
   /** Equipped items. Slots follow from each item's `occupies`. */
   equipment: z.array(ItemInstanceSchema),

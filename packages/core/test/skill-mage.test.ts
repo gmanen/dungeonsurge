@@ -199,6 +199,6 @@ describe("Spark Line", () => {
     expect(state.turn?.unit).toBe("p1");
     expect(state.units.m2!.statuses).toEqual([]);
     state = turnOf(act(state, { type: "endTurn" }).state, "m2").state;
-    expect(state.turn).toMatchObject({ unit: "m2", actionsLeft: 1 });
+    expect(state.turn).toMatchObject({ unit: "m2", actionPoints: 6 });
   });
 });

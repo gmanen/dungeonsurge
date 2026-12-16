@@ -24,7 +24,7 @@ describe("combat log sentences", () => {
   it("has a sentence for every event in the contract", () => {
     const events: CombatEvent[] = [
       { type: "roundStarted", round: 2, order: ["p1", "m1"] },
-      { type: "turnStarted", unit: "p1" },
+      { type: "turnStarted", unit: "p1", actionPoints: 6 },
       { type: "turnEnded", unit: "p1" },
       {
         type: "moved",
@@ -147,7 +147,7 @@ describe("combat log sentences", () => {
 
   it("says why a stunned unit's turn is over before it did anything", () => {
     const stunned: Names = { ...plainNames, hasFlag: (id, flag) => id === "p1" && flag === "stun" };
-    expect(describeEvent({ type: "turnStarted", unit: "p1" }, stunned)).toEqual({
+    expect(describeEvent({ type: "turnStarted", unit: "p1", actionPoints: 6 }, stunned)).toEqual({
       tone: "status",
       text: "[p1] is stunned and loses the turn.",
     });
@@ -155,7 +155,9 @@ describe("combat log sentences", () => {
     expect(line({ type: "turnEnded", unit: "p1" }, stunned)).toBe(
       "[p1] is stunned: the turn ends.",
     );
-    expect(line({ type: "turnStarted", unit: "p2" }, stunned)).toBe("[p2]'s turn.");
+    expect(line({ type: "turnStarted", unit: "p2", actionPoints: 6 }, stunned)).toBe(
+      "[p2]'s turn.",
+    );
     expect(line({ type: "turnEnded", unit: "p2" }, stunned)).toBe("[p2] ends the turn.");
   });
 
@@ -170,9 +172,11 @@ describe("combat log sentences", () => {
       ...plainNames,
       part: (id) => (id === "p1" ? "leader" : id === "p2" ? "companion" : "enemy"),
     };
-    expect(line({ type: "turnStarted", unit: "p1" }, parts)).toBe("[p1]'s turn.");
-    expect(line({ type: "turnStarted", unit: "p2" }, parts)).toBe("[p2]'s turn (companion).");
-    expect(line({ type: "turnStarted", unit: "m1" }, parts)).toBe("[m1]'s turn.");
+    expect(line({ type: "turnStarted", unit: "p1", actionPoints: 6 }, parts)).toBe("[p1]'s turn.");
+    expect(line({ type: "turnStarted", unit: "p2", actionPoints: 6 }, parts)).toBe(
+      "[p2]'s turn (companion).",
+    );
+    expect(line({ type: "turnStarted", unit: "m1", actionPoints: 6 }, parts)).toBe("[m1]'s turn.");
   });
 
   it("says why a rule with a trigger was used, after the skill and its target", () => {

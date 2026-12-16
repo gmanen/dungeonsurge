@@ -377,7 +377,7 @@ describe("when a command does less than was asked", () => {
       turn,
       units: { ...state.units, [mover.id]: { ...mover, ...patch } },
     });
-    const theirs = { unit: other.id, movementLeft: 0, actionsLeft: 0 };
+    const theirs = { unit: other.id, movementLeft: 0, actionPoints: 0 };
 
     expect(surpriseNotice(walk, mover, at({ position: EAST }))).toBe(
       `${mover.name} was stopped before reaching that hex.`,

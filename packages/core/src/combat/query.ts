@@ -384,3 +384,19 @@ export function walkField(
     occupied,
   ).cost;
 }
+
+/**
+ * Why a unit with `left` action points cannot pay `cost` of them, in words
+ * for the player; null if it can. `what` completes "needs N action points to
+ * ...": "attack", "use Cleave".
+ */
+export function actionPointsBlocker(
+  unit: Pick<Unit, "name">,
+  left: number,
+  cost: number,
+  what: string,
+): string | null {
+  if (cost <= left) return null;
+  if (left <= 0) return `${unit.name} has no action points left this turn.`;
+  return `${unit.name} needs ${cost} action points to ${what} and has ${left} left.`;
+}

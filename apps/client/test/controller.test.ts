@@ -696,7 +696,7 @@ describe("action bar", () => {
     // The same unit with its movement and its action spent.
     const turn = s.state.turn;
     if (!turn) throw new Error("the fight is over");
-    const spent = { ...s.state, turn: { ...turn, movementLeft: 0, actionsLeft: 0 } };
+    const spent = { ...s.state, turn: { ...turn, movementLeft: 0, actionPoints: 0 } };
     const bar = actionBar(content, { ...s, state: spent, interactive: true });
     expect(nothingLeftToDo(bar)).toBe(true);
     expect(bar.buttons.find((b) => b.kind === "end")?.suggested).toBe(true);

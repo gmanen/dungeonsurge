@@ -202,6 +202,14 @@ export const TriggerConditionSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("targetOnTerrain"), terrains: z.array(Id).min(1) }),
   /** The leader fights at range: its basic attack reaches at least 2 hexes. */
   z.strictObject({ type: z.literal("leaderIsRanged") }),
+  /** The target carries none of these statuses (so a setup is not laid twice). */
+  z.strictObject({ type: z.literal("targetLacksStatus"), statuses: z.array(Id).min(1) }),
+  /**
+   * D28: the leader can exploit this skill. It holds when a skill in the
+   * leader's loadout has a `payoff` on one of the statuses this skill applies.
+   * A companion only lays the setups its leader has a use for.
+   */
+  z.strictObject({ type: z.literal("leaderExploits") }),
 ]);
 
 /**
@@ -211,6 +219,29 @@ export const TriggerConditionSchema = z.discriminatedUnion("type", [
  * the skill's `description` as the whole rule: "When ..., ...".
  */
 export const TriggerSchema = z.array(TriggerConditionSchema).min(1);
+
+/**
+ * D28: what a skill gains when a setup is in place. The payoff holds for a
+ * unit the skill is used on when that unit (`on: "target"`), or the user
+ * (`on: "self"`), carried one of `statuses` at the moment the skill was used.
+ * Who put the status there does not matter: a companion, the user, the ground.
+ * Write it in the skill's `description` as its own sentence: "Payoff: ...".
+ */
+export const PayoffSchema = z.strictObject({
+  on: z.enum(["target", "self"]),
+  statuses: z.array(Id).min(1),
+  /** Multiplies the damage of the skill's strikes and damage effects on that unit (1.5 = +50%). */
+  damage: Attr.optional(),
+  /**
+   * Extra effects, once the skill's own are done. With `on: "target"` they
+   * are applied once per unit the payoff held for, and "target" is that unit.
+   */
+  effects: z.array(FollowUpEffectSchema).min(1).optional(),
+  /** Action points given back to the user, once per use of the skill. */
+  refund: Attr.optional(),
+  /** The setup is used up: the statuses that made the payoff hold are removed afterwards. */
+  consumes: z.boolean().optional(),
+});
 
 /** What a learned passive does, all the time. */
 export const PassiveRuleSchema = z.discriminatedUnion("type", [
@@ -278,7 +309,11 @@ export const SkillSchema = z.strictObject({
    * 0 or omitted = no cooldown. For a reaction, 1 = once per round.
    */
   cooldown: NonNegInt.optional(),
-  cost: z.strictObject({ mana: PositiveInt }).optional(),
+  /**
+   * Active skills: what using the skill costs. `ap` are action points (D29):
+   * 1 to 2 for a setup, 3 for a standard skill, more for a strong one.
+   */
+  cost: z.strictObject({ ap: PositiveInt, mana: PositiveInt.optional() }).optional(),
   /** Named, level-scaled numbers the combat rules read. */
   attributes: z.record(z.string(), ScalingSchema),
   /** Active skills: what using the skill does, in order. */
@@ -287,6 +322,8 @@ export const SkillSchema = z.strictObject({
   requires: z.array(SkillRequirementSchema).min(1).optional(),
   /** Active skills: when a companion uses the skill, and what it may be aimed at (D23). */
   trigger: TriggerSchema.optional(),
+  /** Active skills: what the skill gains when a setup is in place (D28). */
+  payoff: PayoffSchema.optional(),
   /** Passive skills: what the skill does all the time. */
   passive: z.array(PassiveRuleSchema).min(1).optional(),
   /** Reaction skills: when and how the skill fires. */
@@ -315,6 +352,8 @@ export const StatusRuleSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("damageTaken"), perPotency: z.number() }),
   /** Hit chance of weapon strikes changes by `potency * perPotency`. */
   z.strictObject({ type: z.literal("hitChance"), perPotency: z.number() }),
+  /** Action points per turn change by `potency * perPotency`, rounded, never below 0 (D29). */
+  z.strictObject({ type: z.literal("actionPoints"), perPotency: z.number() }),
   /**
    * The bearer's weapon hits apply `status` to their target for `turns`, at
    * this status's potency. Each hit uses one charge when the status has charges.
@@ -395,6 +434,7 @@ export type FollowUpEffect = z.infer<typeof FollowUpEffectSchema>;
 export type SkillEffect = z.infer<typeof SkillEffectSchema>;
 export type SkillRequirement = z.infer<typeof SkillRequirementSchema>;
 export type TriggerCondition = z.infer<typeof TriggerConditionSchema>;
+export type Payoff = z.infer<typeof PayoffSchema>;
 export type PassiveRule = z.infer<typeof PassiveRuleSchema>;
 export type ReactionRule = z.infer<typeof ReactionRuleSchema>;
 export type Skill = z.infer<typeof SkillSchema>;

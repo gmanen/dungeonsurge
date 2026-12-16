@@ -147,12 +147,16 @@ function skillIssues(content: Content, build: CharacterBuild): string[] {
   return issues;
 }
 
-/** D20: at most the loadout limit, each skill once, active and known, not replaced by its evolution. */
+/**
+ * D20: at most the loadout limit, each skill once, active and known, not
+ * replaced by its evolution. The limit is the player's: a companion takes
+ * every skill it has learned (D30) and its loadout only orders them.
+ */
 function loadoutIssues(content: Content, build: CharacterBuild): string[] {
   const index = indexContent(content);
   const issues: string[] = [];
   const limit = content.rules.loadoutLimit;
-  if (build.loadout.length > limit) {
+  if (buildHolder(content, build) !== "companion" && build.loadout.length > limit) {
     issues.push(
       `${build.name} equips ${build.loadout.length} active skills; the limit is ${limit}.`,
     );
@@ -221,11 +225,15 @@ function equippedPieces(content: Content, build: CharacterBuild): Piece[] {
 /**
  * The loadout as it is fought with: active skills the unit knows, each once,
  * in the player's order. A skill that has evolved (D7) fights as its evolved form.
+ *
+ * A companion fights with every active skill it has learned (D30). Its
+ * loadout says which rules come first; the skills it does not list follow,
+ * in the order the data lists them.
  */
-function fightLoadout(
+export function fightLoadout(
   content: Content,
   build: CharacterBuild,
-  skills: Readonly<Record<string, number>>,
+  skills: Readonly<Record<string, number>> = knownSkills(content, build),
 ): string[] {
   const index = indexContent(content);
   const out: string[] = [];
@@ -239,6 +247,13 @@ function fightLoadout(
     }
     if (index.skills.get(id)?.kind !== "active" || (skills[id] ?? 0) <= 0) continue;
     if (!out.includes(id)) out.push(id);
+  }
+  if (buildHolder(content, build) === "companion") {
+    for (const skill of content.skills) {
+      if (skill.kind !== "active" || (skills[skill.id] ?? 0) <= 0 || out.includes(skill.id))
+        continue;
+      if (loadoutProblem(content, build, skill) === null) out.push(skill.id);
+    }
   }
   return out;
 }

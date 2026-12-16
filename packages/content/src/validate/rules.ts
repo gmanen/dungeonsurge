@@ -11,6 +11,12 @@ export const checkRules: Checker = ({ c, err, ids }) => {
     err(`rules.combat.unarmed: unknown attack stat "${combat.unarmed.stat}"`);
   }
   if (combat.hit.min > combat.hit.max) err("rules.combat.hit: min is above max");
+  if (combat.actionPoints.attack > combat.actionPoints.perTurn) {
+    err("rules.combat.actionPoints: a basic attack costs more than a turn gives");
+  }
+  if ((combat.unarmed.ap ?? 0) > combat.actionPoints.perTurn) {
+    err("rules.combat.unarmed: costs more action points than a turn gives");
+  }
   if (combat.facing.flankFrom > combat.facing.rearFrom) {
     err("rules.combat.facing: the flank starts after the rear");
   }

@@ -7,6 +7,8 @@
 import type { Content } from "@dungeonsurge/content";
 import { describe, expect, it } from "vitest";
 import {
+  attackBlocker,
+  buildUnitSpec,
   encounterSetup,
   fightReport,
   hex,
@@ -49,7 +51,7 @@ const brawl =
   (prey: Record<string, string>) =>
   (_content: Content, state: CombatState): Command => {
     const target = prey[state.turn!.unit];
-    return target !== undefined && state.turn!.actionsLeft > 0 && !state.units[target]!.downed
+    return target !== undefined && attackBlocker(state) === null && !state.units[target]!.downed
       ? { type: "attack", target }
       : { type: "endTurn" };
   };
@@ -451,11 +453,12 @@ describe("the parties of the data, simulated", () => {
     }
   });
 
-  it("companions list every rule of their preset, in its order", () => {
+  it("every unit lists the skills it fought with: a companion every skill it learned, its loadout first (D30)", () => {
     for (const [i, party] of content.parties.entries()) {
       const builds = partyBuilds(content, party.id);
       for (const [n, unit] of fights[i]!.units.filter((u) => u.team === "players").entries()) {
-        expect(unit.loadout).toEqual(builds[n]!.loadout);
+        expect(unit.loadout).toEqual(buildUnitSpec(content, builds[n]!).loadout);
+        expect(unit.loadout.slice(0, builds[n]!.loadout.length)).toEqual(builds[n]!.loadout);
         expect(Object.keys(unit.skillsUsed)).toEqual(expect.arrayContaining(unit.loadout));
       }
     }

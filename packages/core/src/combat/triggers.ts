@@ -4,6 +4,7 @@
  * hexes where every condition holds, so nobody can aim the skill elsewhere.
  */
 import {
+  setsUp,
   skillAttributes,
   type Content,
   type Skill,
@@ -31,7 +32,11 @@ export function triggerHolds(
   const aimed = unitAt(state, target);
   const attributes = skillAttributes(content, skill, user.skills);
   const rangedReach = content.rules.companions.rangedReach;
-  return conditions.every((c) => conditionHolds(state, c, attributes, leader, aimed, rangedReach));
+  // D28: the leader can exploit the skill when its loadout pays off on a status the skill applies.
+  const exploited = () => leader !== undefined && setsUp(content, skill, leader.loadout);
+  return conditions.every((c) =>
+    conditionHolds(state, c, attributes, leader, aimed, rangedReach, exploited),
+  );
 }
 
 function conditionHolds(
@@ -42,6 +47,8 @@ function conditionHolds(
   target: Unit | undefined,
   /** Reach from which a basic attack counts as ranged (`rules.companions.rangedReach`). */
   rangedReach: number,
+  /** Whether the leader's loadout has a payoff on what the skill applies. */
+  exploited: () => boolean,
 ): boolean {
   switch (condition.type) {
     case "targetHasStatus":
@@ -74,5 +81,11 @@ function conditionHolds(
     }
     case "leaderIsRanged":
       return leader !== undefined && leader.attack.range >= rangedReach;
+    case "targetLacksStatus":
+      return (
+        target !== undefined && !target.statuses.some((s) => condition.statuses.includes(s.status))
+      );
+    case "leaderExploits":
+      return exploited();
   }
 }

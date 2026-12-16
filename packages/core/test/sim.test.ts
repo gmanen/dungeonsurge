@@ -1,6 +1,7 @@
 import type { Content } from "@dungeonsurge/content";
 import { describe, expect, it } from "vitest";
 import {
+  attackBlocker,
   encounterSetup,
   fightReport,
   partyBuilds,
@@ -107,7 +108,7 @@ describe("fight reports", () => {
       const me = state.units[state.turn!.unit]!;
       const target = me.id === "p1" ? "m1" : "p1";
       const command =
-        state.turn!.actionsLeft > 0
+        attackBlocker(state) === null
           ? ({ type: "attack", target } as const)
           : ({ type: "endTurn" } as const);
       const step = act(state, command);

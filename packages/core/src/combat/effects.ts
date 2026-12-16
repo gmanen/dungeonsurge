@@ -13,7 +13,7 @@ import type { Ctx } from "./context.ts";
 import { damageAfterArmor } from "./formulas.ts";
 import { attribute, passiveRules, resourceMax, terrainPotency } from "./passives.ts";
 import { enemiesOf, hasStatusFlag, isFree } from "./query.ts";
-import { effectiveMovement, statusDamageMultiplier } from "./statuses.ts";
+import { actionPointsPerTurn, effectiveMovement, statusDamageMultiplier } from "./statuses.ts";
 import type { CombatEvent, Unit } from "./types.ts";
 
 /**
@@ -71,6 +71,20 @@ export function heal(ctx: Ctx, target: Unit, amount: number, source?: Unit): num
   return restored;
 }
 
+/**
+ * Spends (negative) or gives back (positive) action points of the unit whose
+ * turn it is (D29). Does nothing for anybody else: action points only exist
+ * during a unit's own turn.
+ */
+export function changeActionPoints(ctx: Ctx, unit: Unit, delta: number): void {
+  const turn = ctx.state.turn;
+  if (!turn || turn.unit !== unit.id) return;
+  const next = Math.max(0, turn.actionPoints + Math.round(delta));
+  if (next === turn.actionPoints) return;
+  turn.actionPoints = next;
+  ctx.events.push({ type: "actionPointsChanged", unit: unit.id, actionPoints: next });
+}
+
 export function changeMana(ctx: Ctx, unit: Unit, delta: number): void {
   const mana = Math.max(0, Math.min(unit.maxMana, unit.mana + delta));
   if (mana === unit.mana) return;
@@ -109,7 +123,7 @@ export function applyStatus(
   source?: Unit,
 ): void {
   if (target.downed) return;
-  const movementBefore = effectiveMovement(ctx.content, target);
+  const before = turnBudget(ctx, target);
   const turnsLeft = status.turns + (ctx.acting === target.id ? 1 : 0);
   const flags = indexContent(ctx.content).statuses.get(status.status)?.flags;
 
@@ -139,15 +153,15 @@ export function applyStatus(
     potency: status.potency,
     ...(status.charges !== undefined ? { charges: status.charges } : {}),
   });
-  keepTurnInStep(ctx, target, movementBefore);
+  keepTurnInStep(ctx, target, before);
 }
 
 export function removeStatus(ctx: Ctx, target: Unit, statusId: string): void {
   if (!target.statuses.some((s) => s.status === statusId)) return;
-  const movementBefore = effectiveMovement(ctx.content, target);
+  const before = turnBudget(ctx, target);
   target.statuses = target.statuses.filter((s) => s.status !== statusId);
   ctx.events.push({ type: "statusExpired", unit: target.id, status: statusId });
-  keepTurnInStep(ctx, target, movementBefore);
+  keepTurnInStep(ctx, target, before);
 }
 
 /** Removes every status carrying a flag (a hidden unit is found, or gives itself away). */
@@ -174,20 +188,36 @@ export function useStatusCharge(ctx: Ctx, target: Unit, statusId: string): void 
   if (status.charges <= 0) removeStatus(ctx, target, statusId);
 }
 
+/** What a unit's statuses give it per turn: read before they change, to see what the change takes or adds. */
+interface TurnBudget {
+  movement: number;
+  actionPoints: number;
+}
+
+function turnBudget(ctx: Ctx, unit: Unit): TurnBudget {
+  return {
+    movement: effectiveMovement(ctx.content, unit),
+    actionPoints: actionPointsPerTurn(ctx.content, unit),
+  };
+}
+
 /**
  * When the statuses of the unit whose turn it is change, its turn follows:
- * a stun takes what is left of the turn, a root or a slow takes movement.
+ * a stun takes what is left of the turn, a root or a slow takes movement, and
+ * a status that changes action points adds or takes that many at once.
  */
-function keepTurnInStep(ctx: Ctx, unit: Unit, movementBefore: number): void {
+function keepTurnInStep(ctx: Ctx, unit: Unit, before: TurnBudget): void {
   const turn = ctx.state.turn;
   if (ctx.acting !== unit.id || !turn || turn.unit !== unit.id) return;
   if (hasStatusFlag(unit, "stun")) {
     turn.movementLeft = 0;
-    turn.actionsLeft = 0;
+    changeActionPoints(ctx, unit, -turn.actionPoints);
     return;
   }
-  const change = effectiveMovement(ctx.content, unit) - movementBefore;
-  if (change !== 0) turn.movementLeft = Math.max(0, turn.movementLeft + change);
+  const after = turnBudget(ctx, unit);
+  const moved = after.movement - before.movement;
+  if (moved !== 0) turn.movementLeft = Math.max(0, turn.movementLeft + moved);
+  changeActionPoints(ctx, unit, after.actionPoints - before.actionPoints);
 }
 
 /**

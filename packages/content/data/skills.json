@@ -16,6 +16,9 @@
       }
     },
     "cooldown": 3,
+    "cost": {
+      "ap": 2
+    },
     "attributes": {
       "heal": {
         "base": 6,
@@ -103,9 +106,12 @@
       }
     },
     "cooldown": 2,
+    "cost": {
+      "ap": 4
+    },
     "attributes": {
       "damageMultiplier": {
-        "base": 1.0,
+        "base": 1,
         "perLevel": 0.1
       },
       "splashRatio": {
@@ -145,6 +151,9 @@
       }
     },
     "cooldown": 3,
+    "cost": {
+      "ap": 3
+    },
     "attributes": {
       "damageMultiplier": {
         "base": 0.8,
@@ -223,6 +232,9 @@
       }
     },
     "cooldown": 4,
+    "cost": {
+      "ap": 2
+    },
     "attributes": {
       "durationTurns": {
         "base": 1,
@@ -283,6 +295,9 @@
       }
     },
     "cooldown": 2,
+    "cost": {
+      "ap": 4
+    },
     "attributes": {
       "chainTargets": {
         "base": 2,
@@ -389,6 +404,7 @@
     },
     "cooldown": 1,
     "cost": {
+      "ap": 3,
       "mana": 4
     },
     "attributes": {
@@ -423,6 +439,7 @@
     },
     "cooldown": 3,
     "cost": {
+      "ap": 2,
       "mana": 6
     },
     "attributes": {
@@ -466,6 +483,9 @@
       }
     },
     "cooldown": 2,
+    "cost": {
+      "ap": 3
+    },
     "attributes": {
       "damagePerDevotion": {
         "base": 4,
@@ -563,6 +583,7 @@
     },
     "cooldown": 1,
     "cost": {
+      "ap": 3,
       "mana": 5
     },
     "attributes": {
@@ -612,6 +633,7 @@
     },
     "cooldown": 4,
     "cost": {
+      "ap": 4,
       "mana": 8
     },
     "attributes": {
@@ -678,6 +700,7 @@
     },
     "cooldown": 3,
     "cost": {
+      "ap": 5,
       "mana": 10
     },
     "attributes": {
@@ -750,6 +773,9 @@
       }
     },
     "cooldown": 1,
+    "cost": {
+      "ap": 3
+    },
     "attributes": {
       "flankMultiplier": {
         "base": 1.5,
@@ -796,6 +822,9 @@
       }
     },
     "cooldown": 4,
+    "cost": {
+      "ap": 2
+    },
     "attributes": {
       "maxTurns": {
         "base": 1,
@@ -838,6 +867,9 @@
       }
     },
     "cooldown": 4,
+    "cost": {
+      "ap": 1
+    },
     "attributes": {
       "poisonPerTurn": {
         "base": 2,
@@ -898,6 +930,9 @@
       }
     },
     "cooldown": 3,
+    "cost": {
+      "ap": 2
+    },
     "attributes": {
       "rootTurns": {
         "base": 1,
@@ -928,6 +963,9 @@
       }
     },
     "cooldown": 4,
+    "cost": {
+      "ap": 2
+    },
     "attributes": {
       "damageBonus": {
         "base": 0.2,
@@ -965,6 +1003,9 @@
       "tag": "undead"
     },
     "cooldown": 2,
+    "cost": {
+      "ap": 2
+    },
     "attributes": {
       "heal": {
         "base": 8,
@@ -995,6 +1036,9 @@
       }
     },
     "cooldown": 2,
+    "cost": {
+      "ap": 3
+    },
     "attributes": {
       "damageMultiplier": {
         "base": 1,
@@ -1040,6 +1084,9 @@
       }
     },
     "cooldown": 4,
+    "cost": {
+      "ap": 2
+    },
     "attributes": {
       "damageReduction": {
         "base": 0.3,
@@ -1097,6 +1144,9 @@
       }
     },
     "cooldown": 2,
+    "cost": {
+      "ap": 3
+    },
     "attributes": {
       "damageMultiplier": {
         "base": 1.6,
@@ -1190,6 +1240,9 @@
       }
     },
     "cooldown": 3,
+    "cost": {
+      "ap": 2
+    },
     "attributes": {
       "durationTurns": {
         "base": 1,
@@ -1231,6 +1284,9 @@
       }
     },
     "cooldown": 2,
+    "cost": {
+      "ap": 3
+    },
     "attributes": {
       "damageMultiplier": {
         "base": 1.2,
@@ -1277,6 +1333,9 @@
       }
     },
     "cooldown": 2,
+    "cost": {
+      "ap": 3
+    },
     "attributes": {
       "damageMultiplier": {
         "base": 0.5,
@@ -1332,6 +1391,9 @@
       }
     },
     "cooldown": 2,
+    "cost": {
+      "ap": 3
+    },
     "attributes": {
       "damageMultiplier": {
         "base": 0.8,
@@ -1380,6 +1442,9 @@
       }
     },
     "cooldown": 2,
+    "cost": {
+      "ap": 3
+    },
     "attributes": {
       "damageMultiplier": {
         "base": 1.5,
@@ -1421,6 +1486,9 @@
       }
     },
     "cooldown": 2,
+    "cost": {
+      "ap": 3
+    },
     "attributes": {
       "damageMultiplier": {
         "base": 1.4,
@@ -1488,6 +1556,9 @@
       }
     },
     "cooldown": 2,
+    "cost": {
+      "ap": 4
+    },
     "attributes": {
       "damageMultiplier": {
         "base": 1.4,
@@ -1529,6 +1600,7 @@
     },
     "cooldown": 2,
     "cost": {
+      "ap": 3,
       "mana": 5
     },
     "attributes": {
@@ -1581,6 +1653,7 @@
     },
     "cooldown": 2,
     "cost": {
+      "ap": 3,
       "mana": 4
     },
     "attributes": {
@@ -1625,6 +1698,7 @@
     },
     "cooldown": 2,
     "cost": {
+      "ap": 2,
       "mana": 3
     },
     "attributes": {
@@ -1676,6 +1750,7 @@
     },
     "cooldown": 4,
     "cost": {
+      "ap": 2,
       "mana": 4
     },
     "attributes": {
@@ -1728,6 +1803,7 @@
     },
     "cooldown": 2,
     "cost": {
+      "ap": 2,
       "mana": 2
     },
     "attributes": {
@@ -1772,6 +1848,7 @@
     },
     "cooldown": 2,
     "cost": {
+      "ap": 3,
       "mana": 5
     },
     "attributes": {
@@ -1813,6 +1890,7 @@
     },
     "cooldown": 2,
     "cost": {
+      "ap": 2,
       "mana": 2
     },
     "attributes": {
@@ -1878,6 +1956,7 @@
     },
     "cooldown": 2,
     "cost": {
+      "ap": 3,
       "mana": 5
     },
     "attributes": {
@@ -1924,6 +2003,7 @@
     },
     "cooldown": 3,
     "cost": {
+      "ap": 4,
       "mana": 6
     },
     "attributes": {
@@ -1971,6 +2051,7 @@
     },
     "cooldown": 3,
     "cost": {
+      "ap": 4,
       "mana": 7
     },
     "attributes": {
@@ -2017,6 +2098,7 @@
     },
     "cooldown": 2,
     "cost": {
+      "ap": 3,
       "mana": 4
     },
     "attributes": {

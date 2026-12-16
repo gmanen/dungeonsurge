@@ -38,6 +38,11 @@ export interface UnitSpec {
   /** AI profile id, for units the AI controls. */
   ai?: string;
   /**
+   * Action points per turn before statuses (D29). Absent:
+   * `rules.combat.actionPoints.perTurn`. Monsters set their own in the data.
+   */
+  actionPoints?: number;
+  /**
    * Characters only (D21). "leader": the player's own character, the one unit
    * the player controls; the fight is lost when every leader is down (D25).
    * "companion": played by the AI on its rules (D23). Absent on monsters, and
@@ -83,6 +88,10 @@ export interface TerrainInstance {
 
 /** A unit in a fight. */
 export interface Unit extends UnitSpec {
+  /** The basic attack, with its cost in action points settled (D29). */
+  attack: Attack & { ap: number };
+  /** Action points per turn before statuses, settled when the fight starts (D29). */
+  actionPoints: number;
   id: UnitId;
   team: TeamId;
   position: Hex;
@@ -115,7 +124,11 @@ export interface Arena {
 export interface TurnState {
   unit: UnitId;
   movementLeft: number;
-  actionsLeft: number;
+  /**
+   * Action points left this turn (D29). Basic attacks and skills spend them;
+   * moving does not. What is left when the turn ends is lost.
+   */
+  actionPoints: number;
 }
 
 export interface CombatState {
@@ -150,16 +163,17 @@ export interface CombatSetup {
 export type Command =
   /** Walk to a reachable hex along the shortest path. */
   | { type: "move"; to: Hex }
-  /** Basic attack with the equipped weapon. Uses the turn's action. */
+  /** Basic attack with the equipped weapon. Costs the weapon's action points (`attackCost`). */
   | { type: "attack"; target: UnitId }
-  /** Use an active skill on a hex (the unit's own hex for self-targeted skills). Uses the action. */
+  /** Use an active skill on a hex (the unit's own hex for self-targeted skills). Costs the skill's action points. */
   | { type: "skill"; skill: string; target: Hex }
   | { type: "endTurn" };
 
 /** What happened, in order. The client animates these; logs and tests read them. */
 export type CombatEvent =
   | { type: "roundStarted"; round: number; order: UnitId[] }
-  | { type: "turnStarted"; unit: UnitId }
+  /** `actionPoints` is what the unit has to spend this turn (0 when it is stunned). */
+  | { type: "turnStarted"; unit: UnitId; actionPoints: number }
   | { type: "turnEnded"; unit: UnitId }
   /**
    * `path` starts at the hex the unit left and ends where it stands now. A
@@ -180,6 +194,16 @@ export type CombatEvent =
     }
   | { type: "healed"; unit: UnitId; amount: number; hpAfter: number; source?: UnitId }
   | { type: "manaChanged"; unit: UnitId; mana: number }
+  /**
+   * The unit whose turn it is spent action points, got some back or lost
+   * some to a status; `actionPoints` is what it has left.
+   */
+  | { type: "actionPointsChanged"; unit: UnitId; actionPoints: number }
+  /**
+   * A payoff held (D28): `unit` used `skill` while `on` (its target, or
+   * itself) carried `statuses`, the setup the skill pays off on.
+   */
+  | { type: "paidOff"; unit: UnitId; skill: string; on: UnitId; statuses: string[] }
   | {
       type: "statusApplied";
       unit: UnitId;

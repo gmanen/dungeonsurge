@@ -42,6 +42,7 @@ const invented = (
   description: id,
   targeting,
   cooldown: 1,
+  cost: { ap: 3 },
   attributes: Object.fromEntries(
     Object.entries(attributes).map(([name, base]) => [name, { base, perLevel: 0 }]),
   ),
@@ -82,11 +83,11 @@ const c: Content = (() => {
   copy.skills.push(
     invented("mend", { target: "ally", range: 3, area: single }, { heal: 10 }, mend),
     invented("costly-mend", { target: "ally", range: 3, area: single }, { heal: 10 }, mend, {
-      cost: { mana: 5 },
+      cost: { ap: 3, mana: 5 },
     }),
     invented("bolt", { target: "enemy", range: 4, area: single }, { damage: 8 }, bolt),
     invented("costly-bolt", { target: "enemy", range: 4, area: single }, { damage: 8 }, bolt, {
-      cost: { mana: 5 },
+      cost: { ap: 3, mana: 5 },
     }),
     invented(
       "blast",
