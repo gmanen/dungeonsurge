@@ -38,15 +38,26 @@ import {
 const leader = { role: "leader" } as const;
 const companion = { role: "companion" } as const;
 
+/**
+ * In the scripted fights below every unit has the action points for exactly
+ * one basic attack per turn (D29), so "it strikes whenever it can" is one
+ * strike a turn and the numbers can be worked out by hand.
+ */
+const oneAttackPerTurn = { actionPoints: sureContent.rules.combat.actionPoints.attack };
+
 /** The same fight `startFight` makes, as a setup `simulateFight` can play. */
 const setupOf = (units: Placement[]): CombatSetup => ({
   seed: 1,
   arenaRadius: 5,
   blocked: [],
-  units: units.map((u) => ({ spec: spec(u.spec), team: u.team, position: hex(...u.at) })),
+  units: units.map((u) => ({
+    spec: spec({ ...oneAttackPerTurn, ...u.spec }),
+    team: u.team,
+    position: hex(...u.at),
+  })),
 });
 
-/** Everyone strikes its prey whenever it can, and otherwise ends its turn. */
+/** Everyone strikes its prey whenever it can (once a turn, see above), and otherwise ends its turn. */
 const brawl =
   (prey: Record<string, string>) =>
   (_content: Content, state: CombatState): Command => {
