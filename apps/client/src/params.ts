@@ -8,8 +8,14 @@
  *   &seed=<n>  &speed=<n>     the dice, and the playback speed
  *   &auto=1                   the AI plays your character too
  *   &control=all              debug: you command the companions as well
+ *   &mode=action              action combat (real time) instead of turns (GDD 6.8)
  */
 import { clampSpeed } from "./timing.ts";
+
+/** How the fight is played: in turns, or in real time (the action A/B prototype). */
+export type CombatMode = "turn" | "action";
+
+export const COMBAT_MODES: readonly CombatMode[] = ["turn", "action"];
 
 export interface LinkParams {
   /** Encounter id. When present and valid, the page opens on the fight. */
@@ -28,6 +34,8 @@ export interface LinkParams {
   controlCompanions?: boolean;
   /** Playback speed multiplier. */
   speed?: number;
+  /** Turn-based or action combat. */
+  mode?: CombatMode;
 }
 
 /** The value of `control` that hands the companions to the player. */
@@ -67,6 +75,9 @@ export function parseParams(search: string): LinkParams {
     if (Number.isFinite(speed) && speed > 0) out.speed = clampSpeed(speed);
   }
 
+  const mode = query.get("mode")?.trim().toLowerCase();
+  if (mode === "action" || mode === "turn") out.mode = mode;
+
   return out;
 }
 
@@ -81,5 +92,7 @@ export function formatParams(params: LinkParams): string {
   if (params.auto) add("auto", "1");
   if (params.controlCompanions) add("control", CONTROL_ALL);
   if (params.speed !== undefined && params.speed !== 1) add("speed", String(params.speed));
+  // Turns are the default: only action combat needs saying.
+  if (params.mode === "action") add("mode", "action");
   return parts.length > 0 ? `?${parts.join("&")}` : "";
 }

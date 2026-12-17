@@ -51,6 +51,8 @@ export interface ArenaModel {
   focus: UnitId | null;
   hoverHex: Hex | null;
   speed: number;
+  /** Writes each status's first letter on its dot over the token (action combat). */
+  statusLetters?: boolean;
 }
 
 export interface ArenaRenderer extends Animator {
@@ -62,6 +64,23 @@ export interface ArenaRenderer extends Animator {
   /** Where a hex is on the page: for scripted clicks. */
   hexCenter(hex: Hex): Point;
   setCursor(cursor: string): void;
+  /**
+   * Action combat: where to draw each unit between hex centres, in pixels of
+   * the arena (`hexSize`), instead of at its hex. Null draws units on their hexes.
+   */
+  setPositions(positions: ReadonlyMap<UnitId, Point> | null): void;
+  /** Pixels from one hex's centre to the next is `hexSize() * sqrt(3)`. */
+  hexSize(): number;
+  /** A point of the page in arena pixels (origin at the centre hex), or null with no arena shown. */
+  pointAt(clientX: number, clientY: number): Point | null;
+  /** The page point of an arena pixel: for scripted mouse moves. */
+  pagePoint(at: Point): Point;
+  /** Layers for drawings of the screen's own, in arena pixels: under the tokens, and over them. */
+  readonly layers: { under: Container; over: Container };
+  /** A floating text over a unit, like the ones events raise. */
+  say(id: UnitId, text: string, color: number, scale?: number): void;
+  /** Calls `draw` once per frame, before the frame is drawn. Returns the function that stops it. */
+  onFrame(draw: (deltaMs: number) => void): () => void;
 }
 
 interface Anim {
@@ -75,6 +94,8 @@ interface Token {
   root: Container;
   body: Graphics;
   bars: Graphics;
+  /** Status letters over the dots (action combat). */
+  letters: Text[];
   flash: Graphics;
   label: Text;
   tag: Text;
@@ -115,7 +136,11 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
   /** Small texts that belong to the highlights: a hex's move cost, a strike's odds. */
   const notes = new Container();
   const effects = new Container();
-  world.addChild(grid, terrain, marks, flashes, ring, tokenLayer, notes, effects);
+  const under = new Container();
+  const over = new Container();
+  world.addChild(grid, terrain, marks, under, flashes, ring, tokenLayer, over, notes, effects);
+  /** Action combat: unit positions between hex centres (`setPositions`). */
+  let positions: ReadonlyMap<UnitId, Point> | null = null;
   const banner = new Text({
     text: "",
     style: {
@@ -347,7 +372,19 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
     const tag = new Text({ text: "", style: { ...textStyle, fill: THEME.elite } });
     root.addChild(body, label, tag, flash, bars);
     tokenLayer.addChild(root);
-    return { root, body, bars, flash, label, tag, signature: "", override: null, dx: 0, dy: 0 };
+    return {
+      root,
+      body,
+      bars,
+      letters: [],
+      flash,
+      label,
+      tag,
+      signature: "",
+      override: null,
+      dx: 0,
+      dy: 0,
+    };
   }
 
   function drawToken(token: Token, unit: Unit, label: UnitLabel, m: ArenaModel): void {
@@ -462,12 +499,32 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
     const shown = unit.statuses.slice(0, 6);
     const dot = size * 0.1;
     const gap = size * 0.26;
+    const letters = m.statusLetters === true;
+    const big = letters ? Math.max(5, size * 0.17) : dot;
+    const spacing = letters ? Math.max(gap, big * 2.3) : gap;
+    for (const letter of token.letters) letter.visible = false;
     shown.forEach((s, i) => {
-      const x = (i - (shown.length - 1) / 2) * gap;
+      const x = (i - (shown.length - 1) / 2) * spacing;
+      const y = -r - size * (letters ? 0.32 : 0.2);
       bars
-        .circle(x, -r - size * 0.2, dot)
+        .circle(x, y, big)
         .fill(colorNumber(statuses.get(s.status)?.color, 0xcccccc))
         .stroke({ width: 1.2, color: 0x000000, alpha: 0.9 });
+      if (!letters) return;
+      let text = token.letters[i];
+      if (!text) {
+        text = new Text({
+          text: "",
+          style: { fontFamily: FONT, fontWeight: "800", fill: 0x000000 },
+        });
+        text.anchor.set(0.5);
+        token.letters.push(text);
+        token.root.addChild(text);
+      }
+      text.visible = true;
+      text.text = statusName(m.content, s.status).slice(0, 1).toUpperCase();
+      text.style.fontSize = Math.max(7, big * 1.35);
+      text.position.set(x, y + 0.5);
     });
   }
 
@@ -496,6 +553,7 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
         unit.tags.join(","),
         unit.statuses.map((s) => `${s.status}:${(s.flags ?? []).join("+")}`).join(","),
         unit.role ?? "",
+        m.statusLetters === true,
         m.focus === unit.id,
         label.initials,
         label.tag,
@@ -656,7 +714,7 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
     for (const [id, token] of tokens) {
       const unit = m.view.units[id];
       if (!unit) continue;
-      const at = token.override ?? center(unit.position);
+      const at = token.override ?? positions?.get(id) ?? center(unit.position);
       token.root.position.set(at.x + token.dx, at.y + token.dy);
       token.root.zIndex = (unit.downed ? -100_000 : 0) + at.y;
       // A hidden unit is drawn see-through, for both sides.
@@ -840,6 +898,9 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
         marks.clear();
         ring.clear();
         for (const label of notePool) label.visible = false;
+        positions = null;
+        under.removeChildren().forEach((child) => child.destroy());
+        over.removeChildren().forEach((child) => child.destroy());
       }
     },
 
@@ -858,6 +919,41 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
 
     setCursor(cursor) {
       if (canvas.style.cursor !== cursor) canvas.style.cursor = cursor;
+    },
+
+    setPositions(next) {
+      positions = next;
+    },
+
+    hexSize: () => size,
+
+    pointAt(clientX, clientY) {
+      if (!model) return null;
+      const rect = canvas.getBoundingClientRect();
+      return { x: clientX - rect.left - world.x, y: clientY - rect.top - world.y };
+    },
+
+    pagePoint(at) {
+      const rect = canvas.getBoundingClientRect();
+      return { x: rect.left + world.x + at.x, y: rect.top + world.y + at.y };
+    },
+
+    layers: { under, over },
+
+    say(id, text, color, scale = 1) {
+      const token = tokens.get(id);
+      const unit = model?.view.units[id];
+      if (!token || !unit) return;
+      floater(id, { x: token.root.x, y: token.root.y }, text, color, scale);
+    },
+
+    onFrame(draw) {
+      const listener = (ticker: { deltaMS: number }) => draw(ticker.deltaMS);
+      // Before the tokens are placed for the frame, so what it sets shows at once.
+      app.ticker.add(listener, undefined, 1);
+      return () => {
+        app.ticker.remove(listener);
+      };
     },
 
     animate,
