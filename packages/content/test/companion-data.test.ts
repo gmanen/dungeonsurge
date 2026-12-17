@@ -1,7 +1,9 @@
 /**
- * The companions in the data (D21 to D27), read as a player would: four jobs
- * with small trees of rules, the states the player's skills leave on enemies
- * for those rules to follow up on, and the preset companions and parties.
+ * The companions in the data (D21 to D27, D30), read as a player would: four
+ * jobs with small trees of rules, the states the player's skills leave on
+ * enemies for those rules to follow up on, and the preset companions and
+ * parties. The other direction (D28: what companions set up for the player's
+ * payoffs) is in two-way-setups.test.ts.
  *
  * These are sanity checks on the content, not on the schema: a follow-up
  * rule nobody can set up, a rule that does not say when it applies or a party
@@ -173,11 +175,13 @@ const canSetOff = (skill: Skill, states: ReadonlySet<State>): boolean =>
 /**
  * A skill that answers a threat to the leader: a reaction that takes a hit
  * for someone, a rule about the leader or about an enemy that stands next to
- * or can reach the leader, or a guard zone.
+ * or can reach the leader, or a guard zone. A setup for the leader's payoffs
+ * (D28) is not a protection, wherever it lands.
  */
 function protectsLeader(skill: Skill): boolean {
   if (skill.reaction?.type === "intercept" || skill.reaction?.type === "guard") return true;
   if (skill.passive?.some((rule) => rule.type === "guardZone")) return true;
+  if (has(skill, "leaderExploits")) return false;
   return (
     has(skill, "targetIsLeader") ||
     has(skill, "targetAdjacentToLeader") ||
@@ -197,15 +201,28 @@ function deadFollowUps(c: Content): string[] {
     );
 }
 
-/** Every companion skill that itself produces a state some follow-up rule waits for: "skill: state". */
-function selfServedFollowUps(c: Content): string[] {
+/** Every state a companion skill itself produces that some follow-up rule waits for: [skill, state]. */
+function companionOpenings(c: Content): [Skill, State][] {
   const companionSkills = c.skills.filter((s) => isCompanionSkill(c, s));
   const awaited = new Set(companionSkills.flatMap(awaitedStates));
   return companionSkills.flatMap((s) =>
     [...statesOnEnemies(c, s)]
       .filter((state) => awaited.has(state))
-      .map((state) => `${s.id}: makes an enemy ${stateName(c, state)} without the player`),
+      .map((state): [Skill, State] => [s, state]),
   );
+}
+
+/**
+ * D28: a companion skill may bring about a state that a follow-up rule waits
+ * for only when it carries `leaderExploits`, so that the player's loadout is
+ * what switches it on. Lists every one that does so unasked: "skill: state".
+ */
+function unaskedOpenings(c: Content): string[] {
+  return companionOpenings(c)
+    .filter(([skill]) => !has(skill, "leaderExploits"))
+    .map(
+      ([skill, state]) => `${skill.id}: makes an enemy ${stateName(c, state)} without the player`,
+    );
 }
 
 /** A changed copy of the real data, to prove that a check above notices broken data. */
@@ -245,11 +262,11 @@ describe("companion jobs (D22, D24)", () => {
   });
 
   it.each(companions.map((j) => [j.name, j] as const))(
-    "the %s has a small skill tree: five to seven skills, some behind a prerequisite, and levels enough for a level 20 companion",
+    "the %s has a small skill tree: five to eight skills, some behind a prerequisite, and levels enough for a level 20 companion",
     (_name, job) => {
       const tree = treeOf(job);
       expect(tree.length).toBeGreaterThanOrEqual(5);
-      expect(tree.length).toBeLessThanOrEqual(7);
+      expect(tree.length).toBeLessThanOrEqual(8);
       expect(tree.filter((s) => s.prerequisites.length > 0).length).toBeGreaterThanOrEqual(2);
       expect(tree.filter((s) => s.prerequisites.length === 0).length).toBeGreaterThanOrEqual(2);
       const levels = tree.reduce((sum, s) => sum + s.maxLevel, 0);
@@ -388,7 +405,7 @@ describe("validation holds the companion data together", () => {
   });
 });
 
-describe("combos: the player opens, a companion finishes", () => {
+describe("combos: the player opens, a companion follows", () => {
   it("the player can generate the Weak debuff: Charge leaves its target Weak", () => {
     const charge = index.skills.get("charge");
     expect(charge && [...statesOnEnemies(content, charge)]).toContain("status:weak");
@@ -415,15 +432,35 @@ describe("combos: the player opens, a companion finishes", () => {
     expect(deadFollowUps(noCharge)).toContain("shield-bash: nobody can make an enemy Stunned");
   });
 
-  it("the opening is the player's: no companion skill produces a state that a follow-up rule waits for", () => {
-    expect(selfServedFollowUps(content)).toEqual([]);
+  it("the player's loadout decides what opens (D28): a companion skill brings about a state that a follow-up rule waits for only when the leader can exploit it", () => {
+    expect(unaskedOpenings(content)).toEqual([]);
     // A companion that provokes would set off Sitting Duck without the player.
     const provoking = changed((data) => {
       data.skills.find((s: any) => s.id === "challenge").effects[0].status = "taunted";
     });
-    expect(selfServedFollowUps(provoking)).toEqual([
+    expect(unaskedOpenings(provoking)).toEqual([
       "challenge: makes an enemy Provoked without the player",
     ]);
+    // The same skill is fine once it waits for a leader who has a use for the state.
+    const asked = changed((data) => {
+      const challenge = data.skills.find((s: any) => s.id === "challenge");
+      challenge.effects[0].status = "taunted";
+      challenge.trigger.push({ type: "leaderExploits" });
+    });
+    expect(unaskedOpenings(asked)).toEqual([]);
+    // The setups that do open for other companions are the ones the rule is about:
+    // each loses its right to do so with its `leaderExploits` condition.
+    const openers = companionOpenings(content);
+    expect(openers.length).toBeGreaterThan(0);
+    for (const [opener, state] of openers) {
+      const unasked = changed((data) => {
+        const skill = data.skills.find((s: any) => s.id === opener.id);
+        skill.trigger = skill.trigger.filter((c: any) => c.type !== "leaderExploits");
+      });
+      expect(unaskedOpenings(unasked)).toContain(
+        `${opener.id}: makes an enemy ${stateName(content, state)} without the player`,
+      );
+    }
   });
 
   it("the preset companions carry no gear that opens for them either", () => {
@@ -536,10 +573,9 @@ describe("preset companions (D24, D27)", () => {
     }
   });
 
-  it("each lists its rules in priority order: two to five of them, all learned, at least one follow-up", () => {
+  it("each lists its rules in priority order, as many as it likes (D30): all learned, none twice, at least one follow-up", () => {
     for (const build of companionPresets) {
       expect(build.loadout.length, build.id).toBeGreaterThanOrEqual(2);
-      expect(build.loadout.length, build.id).toBeLessThanOrEqual(content.rules.loadoutLimit);
       expect(new Set(build.loadout).size, build.id).toBe(build.loadout.length);
       const rules = build.loadout.map((id) => index.skills.get(id));
       for (const rule of rules) {

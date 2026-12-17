@@ -228,7 +228,7 @@ describe("jobs", () => {
     const dropped = done(withoutJob(content, knight, "knight"));
     expect(dropped.skills.cleave).toBeUndefined();
     expect(dropped.skills.guard).toBeUndefined();
-    expect(dropped.loadout).toEqual(["swipe", "charge", "provoke", "first-aid"]);
+    expect(dropped.loadout).toEqual(["swipe", "charge", "provoke", "crushing-blow", "first-aid"]);
     expect(validateBuild(content, dropped)).toEqual([]);
   });
 
@@ -330,6 +330,7 @@ describe("skill points", () => {
       "charge",
       "toughness",
       "provoke",
+      "crushing-blow",
     ]);
   });
 
@@ -482,7 +483,7 @@ describe("loadout (D20)", () => {
   it("removing a skill from the loadout keeps it learned", () => {
     const brakk = preset("warrior-sword-and-board");
     const without = done(withoutLoadoutSkill(content, brakk, "charge"));
-    expect(without.loadout).toEqual(["swipe", "provoke", "first-aid"]);
+    expect(without.loadout).toEqual(["swipe", "provoke", "crushing-blow", "first-aid"]);
     expect(without.skills.charge).toBe(3);
     expect(refusal(withoutLoadoutSkill(content, without, "charge"))).toBe(
       "Charge is not in the loadout.",

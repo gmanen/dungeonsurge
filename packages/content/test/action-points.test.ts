@@ -48,6 +48,14 @@ describe("action points in the data (D29)", () => {
     );
   });
 
+  it("the cost says what a skill is: one that only lays statuses, a pure setup, costs 1 or 2 action points", () => {
+    const pureSetups = c.skills.filter(
+      (s) => s.kind === "active" && (s.effects ?? []).every((effect) => effect.type === "status"),
+    );
+    expect(pureSetups.length).toBeGreaterThan(0);
+    for (const s of pureSetups) expect(s.cost?.ap, s.id).toBeLessThanOrEqual(2);
+  });
+
   it("a basic attack never costs more than a turn gives", () => {
     expect(c.rules.combat.actionPoints.attack).toBeLessThanOrEqual(
       c.rules.combat.actionPoints.perTurn,
@@ -213,6 +221,7 @@ describe("reading combos from the data (D28)", () => {
     expect(payoffStatuses(withIt.skills.find((s) => s.id === "smite")!)).toEqual(["weak"]);
     expect(setsUp(withIt, charge, ["heal", "smite"])).toBe(true); // Charge leaves Weak, Smite pays off on it
     expect(setsUp(withIt, charge, ["heal", "blessing"])).toBe(false);
-    expect(setsUp(c, byId("charge"), ["heal", "smite"])).toBe(false); // no payoff in the real Smite
+    // The real Heal and Smite pay off on other statuses than the Weak that Charge leaves.
+    expect(setsUp(c, byId("charge"), ["heal", "smite"])).toBe(false);
   });
 });

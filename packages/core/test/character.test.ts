@@ -38,7 +38,7 @@ describe("building a character", () => {
     expect(unit.attack).toEqual({ range: 1, damage: 6, stat: "str" });
     expect(unit.armor).toBe(2 + 1 + 3 + 1);
     expect(unit.skills["shield-block"]).toBe(1);
-    expect(unit.loadout).toEqual(["swipe", "charge", "provoke", "first-aid"]);
+    expect(unit.loadout).toEqual(["swipe", "charge", "provoke", "crushing-blow", "first-aid"]);
   });
 
   it("adds job stat bonuses and gear affixes to the base stats", () => {
@@ -265,8 +265,9 @@ describe("skills and loadout of the unit", () => {
       momentum: 1,
       swipe: 4,
       charge: 3,
-      toughness: 3,
+      toughness: 2,
       provoke: 1,
+      "crushing-blow": 1,
       "shield-block": 1,
       "battle-instinct": 1,
     });
