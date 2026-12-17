@@ -186,13 +186,16 @@ describe("what-ifs", () => {
         ...(monsters ? { monsters } : {}),
       });
     const tough = { hp: 3, actionPoints: 2 };
-    expect(run(tough)).toEqual(run(tough));
-    expect(run({})).toEqual(run());
-    expect(run(tough)).not.toEqual(run());
+    // Each run plays two whole fights, so play each case once and compare.
+    const plain = run();
+    const toughened = run(tough);
+    expect(run(tough)).toEqual(toughened);
+    expect(run({})).toEqual(plain);
+    expect(toughened).not.toEqual(plain);
     // With three times the HP the monsters take more killing.
     const taken = (summary: ReturnType<typeof run>) =>
       summary.units.filter((u) => u.team === "monsters").reduce((n, u) => n + u.damageTaken, 0);
-    expect(taken(run(tough))).toBeGreaterThan(taken(run()));
+    expect(taken(toughened)).toBeGreaterThan(taken(plain));
   });
 
   it("apply to every fight of a batch", () => {
