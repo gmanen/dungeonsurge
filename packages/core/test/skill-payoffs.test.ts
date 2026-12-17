@@ -312,6 +312,23 @@ describe("Acolyte", () => {
       afflict(state, "p2", "blessed", 0.1);
       expect(points(use(state, "heal", at(2, 0)).state)).toBe(perTurn - 3);
     });
+
+    it("an Acolyte who blesses itself first gets the point back in the same turn: Blessing (2), then Heal (3, 1 back)", () => {
+      const state = turnOf(
+        startFight([
+          { team: "players", at: [0, 0], spec: hero({ heal: 1, blessing: 1, devotion: 1 }) },
+          { team: "players", at: [2, 0], spec: foe },
+          { team: "monsters", at: [5, 0], spec: foe },
+        ]),
+        "p1",
+      ).state;
+      state.units.p2!.hp -= 50;
+      const blessed = use(state, "blessing", at(0, 0)).state;
+      expect(points(blessed)).toBe(perTurn - 2);
+      const { state: after, events } = use(blessed, "heal", at(2, 0));
+      expect(paidOff(events)).toEqual(["p1: blessed"]);
+      expect(points(after)).toBe(perTurn - 2 - 3 + 1);
+    });
   });
 
   describe("Smite", () => {

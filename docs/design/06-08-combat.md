@@ -29,10 +29,143 @@
 ## Design rules proposed to make gear and jobs matter
 
 - **Each job has a signature mechanic.** Examples to react to: Warrior builds momentum by moving and spends it on attacks; Knight creates guard zones and reacts when allies are hit; Mage leaves elemental terrain; Thief gets backstab bonuses from facing and flanking. Accumulating jobs means combining signatures.
-- **Loadout limit.** Characters equip a limited number of active skills from any of their trees (for example 6 slots), plus passives. Keeps choices meaningful and turns readable. Since everything carries over (D7), this limits what is equipped for a run, not what is learned. Decided: 5 active skills for now (D20).
+- **Loadout limit.** Characters equip a limited number of active skills from any of their trees (for example 6 slots), plus passives. Keeps choices meaningful and turns readable. Since everything carries over (D7), this limits what is equipped for a run, not what is learned. Decided: 5 active skills for now (D20). Since D30 the limit is for the player's character only: a companion fights with every active skill it has learned (6.2).
 - **Gear grants verbs, not just numbers.** Weapon type sets basic actions (a spear reaches two hexes, a shield gives a block reaction, a bow needs line of sight). Materials add effects that interact with job mechanics (copper adds bleed, iron adds push, a fire material leaves burning ground).
-- **Synergies across characters** (from the original): one character's effects set up another's (burning ground exploited by the Warrior).
+- **Synergies across characters** (from the original): one character's effects set up another's (burning ground exploited by the Warrior). Decided since: the player sets up the companions and the companions set up the player (D28). The setups, the payoffs and who serves whom are in 6.2, "Setups in both directions".
 - **Reactions and cooldowns** (from the original) stay.
 - **Environment** (from the original): destructible cover, traps, interactive objects.
 
 [GAP] Stats, damage formula, status effects and crowd control types, enemy AI and boss design are undefined. [GAP] Simultaneous planning versus initiative: with model A, use individual initiative for the prototype.
+
+## Action points
+
+[DECIDED D29] Action points (AP) replace the single action per turn. Guillaume, after the second playtest: stronger skills can cost more action points, and setup skills cost fewer, so that putting a debuff on an enemy does not feel like giving up the turn. The rules below follow from that. The numbers are a first pass proposed by Claude, to tune by playtest, and all of them are data.
+
+**The rules.**
+
+- **6 per turn for a character.** The player's character and every companion start each of their turns with 6 action points.
+- **Monsters have their own number,** set monster by monster: the weaker the monster, the fewer points (table below).
+- **A basic attack costs 3,** or what the weapon says: 2 for a dagger, 4 for a greatsword or a warhammer.
+- **A skill costs 1 to 6.** The cost is written on the skill.
+- **As often as the points allow.** A unit attacks and uses skills in any order until its points run out: two sword strikes, three dagger stabs, a setup and then a strong skill. A basic attack can be repeated. Every skill has a cooldown of at least 1, so a given skill is used once per turn at most.
+- **Unspent points are lost** at the end of the turn. Nothing carries over.
+- **Cooldowns and mana are kept.** Action points say how much fits in one turn, a cooldown says how soon a skill comes back, and mana says how long a caster lasts.
+- **Statuses can add or take points.** Inspired gives its bearer 1 or 2 more points on its next turn. A Stunned unit has none. The rule can also take points away; no status does yet.
+- **Payoffs can give points back** (D28): Charge gives 2 back on a Slowed or Rooted enemy, Backstab 1 on a Marked or Slowed enemy, Heal 1 while the Acolyte is Blessed or Inspired.
+- **Reactions and passives are free.** Shield Block and Guard happen on someone else's turn and cost nothing.
+- **Movement is a separate budget for now.** A unit walks its movement (3 hexes, more with AGI, 6 at most) before, between or after its actions, without spending action points. Whether walking should cost points is an open question.
+- **A refusal says what is missing:** "Brakk needs 5 action points to use Crushing Blow and has 3 left."
+
+**The cost says what a skill is.**
+
+| Cost | What the skill is | Examples |
+| --- | --- | --- |
+| 1 or 2 | A pure setup (it lays a status and deals no damage), a small utility or a light pressure spell. Cheap enough to be followed by a real action in the same turn. | Mark Target 1, Poison Blade 1, Frostbite 2, Provoke 2, Sunder 2, Blessing 2 |
+| 3 | A normal attack skill or heal: the price of a basic attack. | Charge, Smite, Backstab, Firebolt, Heal, Exploit Weakness |
+| 4 | A strong skill: an area, or one big hit. Leaves room for a 1 or 2 point skill. | Swipe, Cleave, Frost Nova, Shatter, Finishing Shot |
+| 5 or 6 | A heavy finisher: most of the turn or all of it. | Crushing Blow, Judgment, Spark Line, Eviscerate |
+
+No skill costs 6 yet. A data test checks the first row: a skill that only lays statuses costs 1 or 2.
+
+**What fits in a turn of 6.**
+
+- Two basic attacks with most weapons, three with a dagger, one with a greatsword or a warhammer and 2 points left for a cheap skill.
+- A setup and a strong skill: Frostbite (2) then Frost Nova (4).
+- A normal skill and a basic attack: Charge (3) then a strike (3).
+- A cheap setup and a heavy skill: Poison Blade (1) then Eviscerate (5).
+- With points given back, more: Charge on a Slowed enemy (3, and 2 back) then Crushing Blow (5).
+
+**Action points per weapon.** The damage is the weapon's own, before the stat is added.
+
+| Weapon | AP per attack | Damage | Reach | Attacks in a turn of 6 |
+| --- | --- | --- | --- | --- |
+| Dagger | 2 | 4 | 1 | 3 |
+| Short Sword | 3 | 6 | 1 | 2 |
+| Mace | 3 | 5 | 1 | 2 |
+| Spear | 3 | 7 | 2 | 2 |
+| Oak Staff | 3 | 4 | 1 | 2 |
+| Wand | 3 | 3 | 4 | 2 |
+| Shortbow | 3 | 5 | 5 | 2 |
+| Longbow | 3 | 6 | 6 | 2 |
+| Greatsword | 4 | 10 | 1 | 1, and 2 points left |
+| Warhammer | 4 | 12 | 1 | 1, and 2 points left |
+
+**Action points per monster.** Their basic attacks cost 3 like anyone's.
+
+| Monster | AP per turn | What that allows |
+| --- | --- | --- |
+| Giant Rat | 3 | One attack |
+| Goblin Scout, Goblin Shieldbearer, Skeleton Warrior, Skeleton Archer | 4 | One attack. With a 2 point skill given by an encounter (Bone Shield), the skill instead of the attack. |
+| Cave Spider, Bone Priest | 5 | One attack and its 2 point skill (Web Spit, Mend Bones) |
+| Goblin Chief | 6 | Two attacks, or War Cry and an attack |
+
+**Action points per skill: the player's jobs.** "Payoff" says whether the skill has one (6.2).
+
+| Skill | Job | AP | Mana | Cooldown | What it is | Payoff |
+| --- | --- | --- | --- | --- | --- | --- |
+| First Aid | Adventurer | 2 | | 3 | Small heal | |
+| Swipe | Warrior | 4 | | 2 | Strong: a strike that spreads | Yes |
+| Charge | Warrior | 3 | | 3 | Normal: rush and strike, leaves Weak | Yes |
+| Provoke | Warrior | 2 | | 4 | Setup: enemies around are Provoked | Yes |
+| Crushing Blow (new) | Warrior | 5 | | 3 | Heavy: one big strike | Yes |
+| Cleave | Knight | 4 | | 2 | Strong: Swipe evolved | Yes |
+| Heal | Acolyte | 3 | 4 | 1 | Normal: heal | Yes |
+| Blessing | Acolyte | 2 | 6 | 3 | Setup: an ally is Blessed | |
+| Smite | Acolyte | 3 | | 2 | Normal: holy strike, leaves Weak and Slowed. Costs devotion. | Yes |
+| Judgment (new) | Acolyte | 5 | 8 | 3 | Heavy: one big spell | Yes |
+| Firebolt | Mage | 3 | 5 | 1 | Normal: spell, leaves burning ground | |
+| Frost Nova | Mage | 4 | 8 | 4 | Strong: area around the Mage | Yes |
+| Spark Line | Mage | 5 | 10 | 3 | Heavy: a line of lightning | Yes |
+| Frostbite (new) | Mage | 2 | 3 | 2 | Setup: an enemy is Slowed | Yes |
+| Backstab | Thief | 3 | | 1 | Normal: strike, more from behind | Yes |
+| Hide | Thief | 2 | | 4 | Utility: the Thief is hidden | |
+| Poison Blade | Thief | 1 | | 4 | Setup: coats the weapon | Yes |
+| Eviscerate (new) | Thief | 5 | | 3 | Heavy: one big strike | Yes |
+
+**Action points per skill: the companions' rules.** A "Setup" is used only for a leader who can exploit it (6.2).
+
+| Rule | Job | AP | Mana | Cooldown | Family |
+| --- | --- | --- | --- | --- | --- |
+| Exploit Weakness | Shieldbearer | 3 | | 2 | Follow-up |
+| Challenge | Shieldbearer | 2 | | 3 | Protection |
+| Shield Bash | Shieldbearer | 3 | | 2 | Follow-up |
+| Sunder (new) | Shieldbearer | 2 | | 3 | Setup |
+| Gash (new) | Shieldbearer | 2 | | 3 | Setup |
+| Suppressing Fire | Marksman | 3 | | 2 | Protection |
+| Leave Him Alone | Marksman | 3 | | 2 | Protection |
+| Wounded Prey | Marksman | 3 | | 2 | Follow-up |
+| Sitting Duck | Marksman | 3 | | 2 | Follow-up |
+| Finishing Shot | Marksman | 4 | | 2 | Pressure |
+| Mark Target (new) | Marksman | 1 | | 2 | Setup |
+| Crippling Shot (new) | Marksman | 2 | | 4 | Setup |
+| Mend | Chaplain | 3 | 5 | 2 | Protection |
+| Succor | Chaplain | 3 | 4 | 2 | Protection |
+| Purify | Chaplain | 2 | 3 | 2 | Protection |
+| Ward | Chaplain | 2 | 4 | 4 | Protection |
+| Rebuke | Chaplain | 2 | 2 | 2 | Pressure |
+| Condemn | Chaplain | 3 | 5 | 2 | Follow-up |
+| Benediction (new) | Chaplain | 2 | 4 | 4 | Setup |
+| Exhort (new) | Chaplain | 2 | 3 | 3 | Setup |
+| Arcane Bolt | Evoker | 2 | 2 | 2 | Pressure |
+| Fan the Flames | Evoker | 3 | 5 | 2 | Follow-up |
+| Shatter | Evoker | 4 | 6 | 3 | Follow-up |
+| Overload | Evoker | 4 | 7 | 3 | Follow-up |
+| Aggravate | Evoker | 3 | 4 | 2 | Follow-up |
+| Chill (new) | Evoker | 2 | 3 | 3 | Setup |
+| Bind (new) | Evoker | 2 | 4 | 5 | Setup |
+
+**Action points per skill: monsters.**
+
+| Skill | Used by | AP | Cooldown |
+| --- | --- | --- | --- |
+| Web Spit | Cave Spider | 2 | 3 |
+| War Cry | Goblin Chief | 2 | 4 |
+| Mend Bones | Bone Priest | 2 | 2 |
+| Bone Shield | Given by an encounter | 2 | 4 |
+| Venom Bite | Given by an encounter | 3 | 2 |
+
+**Open points.**
+
+- Should movement cost action points, or stay a budget of its own?
+- 6 points and an attack at 3 mean two basic attacks per turn for a character with most weapons, where there was one action. Encounters were tuned for one action per turn and are being rebalanced with the simulator.
+- No skill costs 6 and no status takes points away. Both are room to grow, not gaps to fill at once.

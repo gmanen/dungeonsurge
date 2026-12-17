@@ -880,7 +880,7 @@
       "benediction": 2,
       "exhort": 2
     },
-    "loadout": ["mend", "purify", "ward", "benediction", "exhort", "succor", "condemn"],
+    "loadout": ["mend", "purify", "ward", "benediction", "exhort", "succor", "condemn", "rebuke"],
     "equipment": [
       {
         "item": "wand",

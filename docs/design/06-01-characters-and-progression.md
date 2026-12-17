@@ -86,6 +86,24 @@ Points in Swipe still raise Cleave's first-hit damage after the evolution. In da
 
 Each job has its own tree of active skills (used in combat) and passive bonuses. Players choose which to develop by spending points on them (D9).
 
+Since D28 and D29 an active skill carries two more things:
+
+- **A cost in action points**, from 1 to 6, next to its mana cost and its cooldown. The cost says what the skill is: 1 or 2 for a setup, 3 for a normal attack skill, 4 for a strong one, 5 or 6 for a heavy finisher. The rules and the table of costs are in 6.8, "Action points".
+- **Sometimes a payoff:** a bonus the skill gets when its target carries a given debuff, or its user a given buff. Companions lay those statuses for a player whose loadout can use them. The list of payoffs is in 6.2, "Setups in both directions".
+
+**Four skills added with the payoffs** (proposed by Claude, to confirm). Each first job got one new active skill, so that every first job has a heavy skill and at least two skills with a payoff. Numbers are at skill level 1, with the value at the top level in brackets.
+
+| Skill | Job | Levels | Needs | Cost | What it does | Payoff |
+| --- | --- | --- | --- | --- | --- | --- |
+| Crushing Blow | Warrior | 5 | Charge 2 | 5 AP, cooldown 3 | A slow, heavy melee strike on one enemy: 180% of weapon damage (220%). | Half again as much damage to a Weak or Exposed enemy. |
+| Judgment | Acolyte | 5 | Smite 2 | 5 AP, 8 mana, cooldown 3 | Holy damage on one enemy up to 3 hexes away: 14 (30) plus half of SPI. Needs no devotion. | Half again as much damage to a Weak or Slowed enemy. |
+| Frostbite | Mage | 3 | Frost Nova 1 | 2 AP, 3 mana, cooldown 2 | No damage: one enemy up to 4 hexes away is Slowed for 2 turns (4) and moves 1 hex less. | While the Mage is Blessed or Inspired, the enemy is also Rooted for 1 turn. |
+| Eviscerate | Thief | 5 | Backstab 3 | 5 AP, cooldown 3 | A slow, deep melee cut on one enemy: 240% of weapon damage (300%). | Half again as much damage to a Bleeding or Poisoned enemy. The wound is used up. |
+
+The Warrior, the Acolyte and the Thief had no heavy skill and got one. The Mage already had Spark Line (5 AP) and got a cheap setup of its own instead: Frostbite then Frost Nova fits in one turn of 6 action points. The Knight got no new skill: Cleave carries Swipe's payoff (half again as much damage to a Marked enemy, and the mark is used up).
+
+Ten existing skills gained a payoff and kept everything else: Swipe, Charge, Provoke, Cleave, Heal, Smite, Frost Nova, Spark Line, Backstab and Poison Blade. Firebolt, Blessing, Hide and First Aid have none.
+
 ## Equipment
 
 Gear is looted or crafted by companions, and can be upgraded with dungeon materials. Gear should change how you play, not only raise numbers (pillar 3). [GAP] Equipment slots and item rarity aren't defined.

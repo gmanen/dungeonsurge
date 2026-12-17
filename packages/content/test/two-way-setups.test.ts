@@ -106,7 +106,7 @@ describe("the statuses of two-way combos (D28)", () => {
     expect(inspired?.rules).toEqual([{ type: "actionPoints", perPotency: 1 }]);
   });
 
-  it("few statuses to learn: payoffs read debuffs on the target or buffs on the user, ten statuses in all", () => {
+  it("few statuses to learn: payoffs read debuffs on the target or buffs on the user, at most ten statuses in all", () => {
     const read = new Set<string>();
     for (const skill of withPayoff) {
       const wanted = skill.payoff?.on === "self" ? "buff" : "debuff";
