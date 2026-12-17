@@ -17,6 +17,8 @@ const companions = presetIds("companion");
 describe("pnpm sim options", () => {
   it("default to twenty fights of everything, printed as one table", () => {
     expect(parseOptions([])).toEqual({
+      mode: "turn",
+      maxSeconds: null,
       seeds: 20,
       encounters: null,
       parties: null,
@@ -54,6 +56,8 @@ describe("pnpm sim options", () => {
         "--json",
       ]),
     ).toEqual({
+      mode: "turn",
+      maxSeconds: null,
       seeds: 5,
       encounters: ["rat-cellar", "goblin-camp"],
       parties: ["starter"],

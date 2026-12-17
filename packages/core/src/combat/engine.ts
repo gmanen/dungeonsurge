@@ -198,6 +198,40 @@ export function canAttack(state: CombatState, attacker: Unit, target: Unit): boo
   );
 }
 
+/**
+ * Why the current unit cannot make a basic attack on `targetId` right now, in
+ * words for the player; null if it can. The checks of the `attack` command:
+ * action points, then the target (standing, an enemy, seen, the taunter if
+ * taunted, in reach).
+ */
+export function attackRefusal(
+  content: Content,
+  state: CombatState,
+  unit: Unit,
+  targetId: UnitId,
+): string | null {
+  const blocker = attackBlocker(state);
+  if (blocker !== null) return blocker;
+  const target = state.units[targetId];
+  if (!target || target.downed) return "There is nothing to attack there.";
+  if (target.team === unit.team) return `${unit.name} will not attack an ally.`;
+  if (isHidden(target)) return `${unit.name} cannot see ${target.name}.`;
+  const taunter = tauntedBy(state, unit);
+  if (taunter && taunter.id !== target.id) {
+    // Named after the status that holds it (Provoked, Challenged...), as the data calls it.
+    const held = unit.statuses.find(
+      (st) => st.flags?.includes("taunt") && st.source === taunter.id,
+    );
+    const how =
+      indexContent(content)
+        .statuses.get(held?.status ?? "")
+        ?.name.toLowerCase() ?? "provoked";
+    return `${unit.name} is ${how} and can only attack ${taunter.name}.`;
+  }
+  if (!canAttack(state, unit, target)) return `${target.name} is out of reach.`;
+  return null;
+}
+
 // ---------------------------------------------------------------------------
 
 function run(ctx: Ctx, unit: Unit, command: Command): string | null {
@@ -219,25 +253,9 @@ function run(ctx: Ctx, unit: Unit, command: Command): string | null {
     }
 
     case "attack": {
-      const blocker = attackBlocker(ctx.state);
-      if (blocker !== null) return blocker;
-      const target = ctx.state.units[command.target];
-      if (!target || target.downed) return "There is nothing to attack there.";
-      if (target.team === unit.team) return `${unit.name} will not attack an ally.`;
-      if (isHidden(target)) return `${unit.name} cannot see ${target.name}.`;
-      const taunter = tauntedBy(ctx.state, unit);
-      if (taunter && taunter.id !== target.id) {
-        // Named after the status that holds it (Provoked, Challenged...), as the data calls it.
-        const held = unit.statuses.find(
-          (st) => st.flags?.includes("taunt") && st.source === taunter.id,
-        );
-        const how =
-          indexContent(ctx.content)
-            .statuses.get(held?.status ?? "")
-            ?.name.toLowerCase() ?? "provoked";
-        return `${unit.name} is ${how} and can only attack ${taunter.name}.`;
-      }
-      if (!canAttack(ctx.state, unit, target)) return `${target.name} is out of reach.`;
+      const refusal = attackRefusal(ctx.content, ctx.state, unit, command.target);
+      if (refusal !== null) return refusal;
+      const target = getUnit(ctx.state, command.target);
       changeActionPoints(ctx, unit, -attackCost(unit));
       if (unit.role === "leader") ctx.state.focus = target.id;
       weaponStrike(ctx, unit, target);
@@ -377,7 +395,7 @@ function startTurn(ctx: Ctx, unit: Unit): boolean {
  * player's own character is downed, whatever its companions still do).
  * Returns true if the fight is over.
  */
-function updateWinner(ctx: Ctx): boolean {
+export function updateWinner(ctx: Ctx): boolean {
   const s = ctx.state;
   if (s.winner !== null) return true;
   const leaders = Object.values(s.units).filter((u) => u.team === "players" && u.role === "leader");

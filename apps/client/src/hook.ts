@@ -1,14 +1,54 @@
 /** `window.__ds`: what a scripted browser test (or a curious person in the console) can use. */
 import type { Content } from "@dungeonsurge/content";
-import type { CombatEvent, CombatState, Command, CommandResult, Hex } from "@dungeonsurge/core";
+import type {
+  ActionEvent,
+  ActionInput,
+  ActionState,
+  CombatEvent,
+  CombatState,
+  Command,
+  CommandResult,
+  Hex,
+  Vec,
+} from "@dungeonsurge/core";
 import type { Point } from "./layout.ts";
-import type { LinkParams } from "./params.ts";
+import type { CombatMode, LinkParams } from "./params.ts";
+
+/** `window.__ds.action`: the action fight on screen (GDD 6.8, A/B prototype). */
+export interface ActionHook {
+  /** The fight as the engine has it now. */
+  readonly state: ActionState;
+  /** Seconds of fight time so far. */
+  readonly time: number;
+  /** Every event since the fight began. */
+  readonly events: readonly ActionEvent[];
+  /** Every act the screen sent to the engine (attacks, skills, dodges), oldest first. */
+  readonly acts: readonly Exclude<ActionInput["act"], undefined>[];
+  /** The combat log, oldest line first. */
+  readonly log: readonly string[];
+  /** The sentence shown near the skill bar, "" when none. */
+  readonly notice: string;
+  readonly paused: boolean;
+  readonly auto: boolean;
+  /** The player's character. */
+  readonly leader: string | null;
+  /** Runs `count` engine steps at once with this input (headless; the act goes with the first). */
+  steps(count: number, input?: ActionInput): ActionState;
+  setPaused(on: boolean): void;
+  setAuto(on: boolean): void;
+  /** Page coordinates of a world point, for scripted mouse moves. */
+  pagePoint(at: Vec): Point | null;
+}
 
 export interface TestHook {
   /** Which screen is showing. */
-  readonly screen: "loading" | "setup" | "fight";
+  readonly screen: "loading" | "setup" | "fight" | "action";
+  /** The combat mode chosen on the setup screen. */
+  readonly mode: CombatMode;
+  /** The action fight on screen; null in any other screen. */
+  readonly action: ActionHook | null;
   readonly content: Content;
-  /** The real fight state, as the rules core has it; null outside a fight. */
+  /** The real fight state, as the rules core has it; null outside a turn-based fight. */
   readonly state: CombatState | null;
   /** The fight as currently drawn: lags behind `state` while events play. */
   readonly view: CombatState | null;

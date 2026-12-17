@@ -1,8 +1,21 @@
 /** `pnpm sim`: plays encounters x parties x seeds on autoplay and prints a report. */
-import { loadContent } from "@dungeonsurge/content";
+import { loadContent, type Content } from "@dungeonsurge/content";
 import { simulateMatchup, type MatchupSummary } from "@dungeonsurge/core";
+import {
+  actionColumns,
+  actionRow,
+  playActionMatchup,
+  type ActionMatchupSummary,
+} from "./action.ts";
 import { balanceColumns, balanceLine, balanceRow, bandText } from "./balance.ts";
-import { parseOptions, partyChoice, selectPairings, USAGE } from "./options.ts";
+import {
+  parseOptions,
+  partyChoice,
+  selectPairings,
+  USAGE,
+  type PartyLineup,
+  type ReportOptions,
+} from "./options.ts";
 import {
   detailLegends,
   jsonReport,
@@ -26,6 +39,8 @@ function main(argv: string[]): number {
   const say = (line = ""): void => {
     if (!options.json) console.log(line);
   };
+
+  if (options.mode === "action") return actionReport(content, options, encounters, parties, say);
 
   for (const line of reportHeader(content, options, encounters, parties)) say(line);
   if (options.balance) say(`Target: every party wins ${bandText(options.target)} of its fights.`);
@@ -80,6 +95,50 @@ function main(argv: string[]): number {
     say();
     for (const line of detailLegends(options)) say(line);
   }
+  return 0;
+}
+
+/** `--mode action`: the same pairings, played in real time. */
+function actionReport(
+  content: Content,
+  options: ReportOptions,
+  encounters: readonly string[],
+  parties: readonly PartyLineup[],
+  say: (line?: string) => void,
+): number {
+  const [title, played, ...rest] = reportHeader(content, options, encounters, parties);
+  say(title);
+  say(`${played} Played in real time (action combat).`);
+  for (const line of rest) say(line);
+  say();
+  const columns = actionColumns(
+    content,
+    parties.map((p) => p.id),
+  );
+  const widths = columnWidths(columns, []);
+  for (const line of tableHeader(columns, widths)) say(line);
+  const summaries: ActionMatchupSummary[] = [];
+  for (const encounter of encounters) {
+    for (const party of parties) {
+      const summary = playActionMatchup(content, {
+        encounter,
+        party: partyChoice(content, party),
+        seeds: options.seeds,
+        ...(options.maxSeconds === null ? {} : { maxSeconds: options.maxSeconds }),
+        ...(options.monsters === null ? {} : { monsters: options.monsters }),
+      });
+      summaries.push(summary);
+      say(tableRow(columns, widths, actionRow(content, summary)));
+    }
+  }
+  if (options.json) {
+    console.log(
+      JSON.stringify({ mode: "action", seeds: options.seeds, pairings: summaries }, null, 2),
+    );
+    return 0;
+  }
+  say();
+  for (const line of legend(columns)) say(line);
   return 0;
 }
 

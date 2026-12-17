@@ -12,7 +12,7 @@ import {
   type Content,
 } from "@dungeonsurge/content";
 import { validateBuild } from "@dungeonsurge/core";
-import type { LinkParams } from "../params.ts";
+import type { CombatMode, LinkParams } from "../params.ts";
 import { count } from "../text.ts";
 
 /** Whose build a slot takes: the player's own character, or a companion (`buildHolder`). */
@@ -38,7 +38,21 @@ export interface SetupModel {
   speed: number;
   /** Debug: the player commands the companions too, instead of the AI. */
   controlCompanions: boolean;
+  /** Turn-based combat, or action combat in real time (GDD 6.8, A/B prototype). */
+  mode: CombatMode;
 }
+
+/** The combat modes as the setup screen names them. */
+export const MODE_NAMES: Record<CombatMode, string> = {
+  turn: "Turn-based",
+  action: "Action (real time)",
+};
+
+export const MODE_TITLES: Record<CombatMode, string> = {
+  turn: "Turns: each unit acts in its turn, as long as you need to decide.",
+  action:
+    "Real time (prototype): walk with ZQSD / WASD, aim with the mouse, click to attack, 1 to 5 for skills, Space to dodge.",
+};
 
 /** Everything needed to start a fight. */
 export interface FightChoice {
@@ -107,6 +121,7 @@ export function defaultModel(content: Content): SetupModel {
     auto: false,
     speed: 1,
     controlCompanions: false,
+    mode: "turn",
   };
 }
 
@@ -153,6 +168,7 @@ export function modelFromParams(
   if (params.auto !== undefined) model.auto = params.auto;
   if (params.speed !== undefined) model.speed = params.speed;
   if (params.controlCompanions !== undefined) model.controlCompanions = params.controlCompanions;
+  if (params.mode !== undefined) model.mode = params.mode;
 
   const start =
     params.encounter !== undefined &&
@@ -300,5 +316,6 @@ export function paramsFromModel(content: Content, model: SetupModel): LinkParams
   if (model.auto) params.auto = true;
   if (model.speed !== 1) params.speed = model.speed;
   if (model.controlCompanions) params.controlCompanions = true;
+  if (model.mode === "action") params.mode = "action";
   return params;
 }

@@ -2144,3 +2144,366 @@ button.step {
     grid-template-columns: 220px minmax(0, 1fr) 230px;
   }
 }
+
+/* --- combat mode (setup) ------------------------------------------------- */
+
+.mode-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  margin: 0 6px;
+}
+
+.mode-label {
+  margin-right: 6px;
+  color: var(--muted);
+}
+
+.mode-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  margin-left: -1px;
+  background: var(--panel);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mode-option:first-of-type {
+  border-radius: 6px 0 0 6px;
+}
+
+.mode-option:last-of-type {
+  border-radius: 0 6px 6px 0;
+}
+
+.mode-option:has(input:checked) {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: #2c3346;
+  position: relative;
+}
+
+/* --- action combat (A/B prototype) --------------------------------------- */
+
+.action-top-mid {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+}
+
+.action-clock {
+  padding: 4px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.action-screen.is-paused .action-clock {
+  color: var(--accent);
+}
+
+.action-leader {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.action-leader .bar[hidden] {
+  display: none;
+}
+
+.ap-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ap-segments {
+  display: flex;
+  flex: 1;
+  gap: 3px;
+}
+
+.ap-seg {
+  position: relative;
+  flex: 1;
+  height: 14px;
+  overflow: hidden;
+  border: 1px solid #000;
+  border-radius: 3px;
+  background: #0c0e12;
+}
+
+.ap-seg i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: #8a7433;
+}
+
+.ap-seg.is-full i {
+  background: var(--accent);
+}
+
+.ap-text {
+  min-width: 58px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.leader-doing,
+.leader-status {
+  min-height: 18px;
+  font-size: 12.5px;
+}
+
+.action-group {
+  flex: 1;
+}
+
+.side-right .action-group {
+  flex: 0 1 auto;
+  max-height: 45%;
+}
+
+.mini-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mini-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.mini-card.is-downed {
+  opacity: 0.4;
+}
+
+.mini-card .bar {
+  height: 14px;
+}
+
+.mini-card .bar-text {
+  font-size: 11px;
+}
+
+.mini-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.mini-doing {
+  overflow: hidden;
+  color: var(--muted);
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mini-cast {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: #0c0e12;
+}
+
+.mini-cast[hidden] {
+  display: none;
+}
+
+.mini-cast i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: #ffa53a;
+}
+
+.group-companion .mini-cast i {
+  background: #58a6ff;
+}
+
+.mini-status {
+  font-size: 11.5px;
+}
+
+.mini-status:empty {
+  display: none;
+}
+
+.action-skillbar {
+  gap: 6px;
+}
+
+.action-notice {
+  height: 20px;
+  overflow: hidden;
+  color: var(--bad);
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.skill-slots {
+  display: flex;
+  gap: 8px;
+}
+
+.skill-slot {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  overflow: hidden;
+  text-align: left;
+}
+
+.skill-slot kbd {
+  grid-row: span 2;
+  align-self: center;
+  min-width: 18px;
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #11141b;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.slot-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.slot-cost {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* The cooldown: a dark sweep that shrinks as the skill comes back. */
+.cd-sweep {
+  --cd: 0deg;
+  position: absolute;
+  inset: 0;
+  background: conic-gradient(rgba(0, 0, 0, 0.62) var(--cd), transparent var(--cd));
+  pointer-events: none;
+}
+
+.cd-seconds {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 16px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 3px #000;
+}
+
+.slot-payoff {
+  position: absolute;
+  top: 2px;
+  right: 6px;
+  display: none;
+  color: var(--payoff);
+  font-size: 12px;
+}
+
+.skill-slot.is-dim {
+  opacity: 0.5;
+}
+
+.skill-slot.pays-off {
+  border-color: var(--payoff);
+  box-shadow: 0 0 0 1px var(--payoff) inset;
+}
+
+.skill-slot.pays-off .slot-payoff {
+  display: block;
+}
+
+/* A payoff (D28) lights the arena's edge for a moment. */
+.payoff-flash {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.payoff-flash.is-on {
+  animation: payoff-flash 0.7s ease-out;
+}
+
+@keyframes payoff-flash {
+  0% {
+    opacity: 1;
+    box-shadow:
+      inset 0 0 0 4px var(--payoff),
+      inset 0 0 60px rgba(232, 121, 249, 0.55);
+  }
+  100% {
+    opacity: 0;
+    box-shadow:
+      inset 0 0 0 4px var(--payoff),
+      inset 0 0 60px rgba(232, 121, 249, 0);
+  }
+}
+
+.pause-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(10, 12, 16, 0.6);
+}
+
+.pause-overlay[hidden] {
+  display: none;
+}
+
+.pause-card {
+  min-width: 360px;
+  padding: 18px 24px;
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--accent);
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6);
+}
+
+.controls-list {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 16px;
+  margin: 10px 0 16px;
+}
+
+.controls-list dt {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.controls-list dd {
+  margin: 0;
+  color: var(--muted);
+}

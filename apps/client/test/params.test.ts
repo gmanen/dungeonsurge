@@ -357,3 +357,35 @@ describe("setup choices", () => {
     expect(randomSeed(() => 0.999999999)).toBe(999_999);
   });
 });
+
+describe("combat mode (action A/B prototype)", () => {
+  it("mode=action asks for action combat; turns are the default and need no parameter", () => {
+    expect(parseParams("?mode=action").mode).toBe("action");
+    expect(parseParams("?mode=ACTION").mode).toBe("action");
+    expect(parseParams("?mode=turn").mode).toBe("turn");
+    expect(parseParams("?mode=chess").mode).toBeUndefined();
+    expect(parseParams("?seed=3").mode).toBeUndefined();
+    expect(formatParams({ encounter: "x", mode: "action" })).toBe("?encounter=x&mode=action");
+    expect(formatParams({ encounter: "x", mode: "turn" })).toBe("?encounter=x");
+  });
+
+  it("survives a round trip through the link", () => {
+    const params = { encounter: "x", party: "y", seed: 2, mode: "action" as const };
+    expect(parseParams(formatParams(params))).toEqual(params);
+  });
+
+  it("the setup starts on turn-based combat, and a link switches it", () => {
+    expect(defaultModel(content).mode).toBe("turn");
+    const encounter = content.encounters[0]?.id ?? "";
+    const { model, start } = modelFromParams(content, { encounter, mode: "action" });
+    expect(model.mode).toBe("action");
+    expect(start).toBe(true);
+    expect(paramsFromModel(content, model)?.mode).toBe("action");
+    expect(paramsFromModel(content, { ...model, mode: "turn" })?.mode).toBeUndefined();
+  });
+
+  it("a link without a mode keeps the one already chosen", () => {
+    const base: SetupModel = { ...defaultModel(content), mode: "action" };
+    expect(modelFromParams(content, { seed: 4 }, base).model.mode).toBe("action");
+  });
+});

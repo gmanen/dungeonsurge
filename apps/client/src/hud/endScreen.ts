@@ -28,13 +28,15 @@ const andList = (names: readonly string[]): string =>
 export function endSummary(
   view: CombatState,
   name: (id: string) => string,
+  /** How long the fight lasted, when not counted in rounds (action combat): "42 s". */
+  lasted?: string,
 ): { sentence: string; note: string | null } {
   const winner = view.winner ?? "";
   const units = Object.values(view.units).sort((a, b) => compareUnitIds(a.id, b.id));
   const leaders = units.filter((u) => unitPart(u) === "leader");
   const first = leaders[0];
   const fallen = first && leaders.every((u) => u.downed) ? name(first.id) : undefined;
-  const sentence = `${endSentence(winner, fallen).replace(/\.$/, "")} after ${count(view.round, "round")}.`;
+  const sentence = `${endSentence(winner, fallen).replace(/\.$/, "")} after ${lasted ?? count(view.round, "round")}.`;
   const standing = units.filter((u) => unitPart(u) === "companion" && !u.downed);
   const note =
     winner === "monsters" && fallen !== undefined && standing.length > 0
@@ -45,20 +47,26 @@ export function endSummary(
 
 export function createEndScreen(actions: EndScreenActions): {
   element: HTMLElement;
-  update(view: CombatState, seed: number, labels: Map<string, UnitLabel>, show: boolean): void;
+  update(
+    view: CombatState,
+    seed: number,
+    labels: Map<string, UnitLabel>,
+    show: boolean,
+    lasted?: string,
+  ): void;
 } {
   const element = h("div", { class: "end-screen", attrs: { hidden: true } });
   const whenChanged = keyed();
 
   return {
     element,
-    update(view, seed, labels, show) {
+    update(view, seed, labels, show, lasted) {
       const winner = show ? view.winner : null;
       whenChanged(JSON.stringify([winner, seed]), () => {
         element.hidden = winner === null;
         if (winner === null) return;
         const name = (id: string): string => labels.get(id)?.name ?? view.units[id]?.name ?? id;
-        const summary = endSummary(view, name);
+        const summary = endSummary(view, name, lasted);
         const units = Object.values(view.units).sort((a, b) => compareUnitIds(a.id, b.id));
         const teams = [...new Set(units.map((u) => u.team))];
         const retry = h(
