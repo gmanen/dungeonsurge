@@ -17,9 +17,14 @@ import {
   type MonsterTuning,
   type PartyChoice,
 } from "@dungeonsurge/core";
+import { DEFAULT_MAX_SECONDS } from "./action.ts";
 import { DEFAULT_TARGET, type Band } from "./balance.ts";
 
 export interface ReportOptions {
+  /** "turn": the turn-based fights. "action": the same fights in real time (GDD 6.8). */
+  mode: "turn" | "action";
+  /** Action mode: stop a fight after this many seconds. Null: the default. */
+  maxSeconds: number | null;
   /** Fights per pairing, with seeds 1 to n. */
   seeds: number;
   /** Encounter and party ids to keep; null = all. */
@@ -67,6 +72,11 @@ What to play
                         as many as a party has room for). Without it the
                         leader goes alone.
   --max-rounds <n>      stop a fight after n rounds (default ${DEFAULT_MAX_ROUNDS})
+  --mode <turn|action>  turn-based fights (default), or the same fights in
+                        real time: one line per pairing with the win rate,
+                        the length in seconds and the blows that whiffed
+  --max-seconds <n>     with --mode action: stop a fight after n seconds
+                        (default ${DEFAULT_MAX_SECONDS})
 
 What to try before editing the data (the same seeds, the monsters changed)
   --monster-ap <+n|-n>  every monster gets n more, or fewer, action points
@@ -207,6 +217,8 @@ export function parseOptions(argv: readonly string[]): ReportOptions {
       target: { type: "string" },
       json: { type: "boolean", default: false },
       "max-rounds": { type: "string" },
+      mode: { type: "string" },
+      "max-seconds": { type: "string" },
       help: { type: "boolean", default: false },
     },
     strict: true,
@@ -218,7 +230,30 @@ export function parseOptions(argv: readonly string[]): ReportOptions {
       "--companions needs --leader: a party is one character of yours and the companions that follow it.",
     );
   }
+  const mode = values.mode === undefined ? "turn" : values.mode.trim();
+  if (mode !== "turn" && mode !== "action") {
+    throw new Error(`--mode is "turn" or "action", not "${values.mode}".`);
+  }
+  if (mode === "turn" && values["max-seconds"] !== undefined) {
+    throw new Error("--max-seconds is for real-time fights: add --mode action.");
+  }
+  if (mode === "action") {
+    const turnOnly: string[] = [
+      ...(["units", "ap", "combos", "balance"] as const).filter((name) => values[name]),
+      ...(["target", "max-rounds", "monster-hp"] as const).filter(
+        (name) => values[name] !== undefined,
+      ),
+    ];
+    if (turnOnly.length > 0) {
+      throw new Error(
+        `--mode action prints one table, of win rates, seconds and whiffs: ` +
+          `${turnOnly.map((n) => `--${n}`).join(", ")} ${turnOnly.length === 1 ? "is" : "are"} for turn-based fights only.`,
+      );
+    }
+  }
   return {
+    mode,
+    maxSeconds: wholeNumber("max-seconds", values["max-seconds"], null),
     seeds: wholeNumber("seeds", values.seeds, 20) as number,
     encounters: list(values.encounter),
     parties: list(values.party),
