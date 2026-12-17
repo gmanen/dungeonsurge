@@ -62,3 +62,22 @@ export function stepAction(content: Content, state: ActionState, input: ActionIn
   void cloneState;
   return { state: next, events };
 }
+
+/**
+ * Plays a whole fight with every unit on the AI, the player's character too
+ * (simulations, tests). Stops when someone wins or after `maxSeconds`.
+ */
+export function runActionFight(
+  content: Content,
+  setup: CombatSetup,
+  options: { maxSeconds?: number } = {},
+): { state: ActionState; events: ActionEvent[] } {
+  let { state, events } = createActionFight(content, setup);
+  const all: ActionEvent[] = [...events];
+  const limit = options.maxSeconds ?? 300;
+  while (state.combat.winner === null && state.time < limit) {
+    ({ state, events } = stepAction(content, state, {}));
+    all.push(...events);
+  }
+  return { state, events: all };
+}
