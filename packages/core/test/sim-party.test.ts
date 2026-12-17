@@ -9,11 +9,13 @@ import { describe, expect, it } from "vitest";
 import {
   attackBlocker,
   buildUnitSpec,
+  comboReport,
   encounterSetup,
   fightReport,
   hex,
   partyBuilds,
   partyReport,
+  pointsByRole,
   simulateBatch,
   simulateFight,
   simulateMatchup,
@@ -38,15 +40,26 @@ import {
 const leader = { role: "leader" } as const;
 const companion = { role: "companion" } as const;
 
+/**
+ * In the scripted fights below every unit has the action points for exactly
+ * one basic attack per turn (D29), so "it strikes whenever it can" is one
+ * strike a turn and the numbers can be worked out by hand.
+ */
+const oneAttackPerTurn = { actionPoints: sureContent.rules.combat.actionPoints.attack };
+
 /** The same fight `startFight` makes, as a setup `simulateFight` can play. */
 const setupOf = (units: Placement[]): CombatSetup => ({
   seed: 1,
   arenaRadius: 5,
   blocked: [],
-  units: units.map((u) => ({ spec: spec(u.spec), team: u.team, position: hex(...u.at) })),
+  units: units.map((u) => ({
+    spec: spec({ ...oneAttackPerTurn, ...u.spec }),
+    team: u.team,
+    position: hex(...u.at),
+  })),
 });
 
-/** Everyone strikes its prey whenever it can, and otherwise ends its turn. */
+/** Everyone strikes its prey whenever it can (once a turn, see above), and otherwise ends its turn. */
 const brawl =
   (prey: Record<string, string>) =>
   (_content: Content, state: CombatState): Command => {
@@ -400,10 +413,14 @@ describe("a pairing summed up for the leader and its companions", () => {
       timedOut: true,
       rounds: 1,
       commands: 0,
+      stalls: 0,
       state,
       events: [],
+      notes: { statusSources: {}, attacksPassed: {}, stalls: {} },
       units,
       party: partyReport(units),
+      actionPoints: pointsByRole(units),
+      combos: comboReport(sureContent, state, []),
     };
     expect(summarizeFights("arena", "nobody", [fight]).leader).toBeNull();
     expect(summarizeFights("arena", "nobody", []).leader).toBeNull();
@@ -422,7 +439,7 @@ describe("the parties of the data, simulated", () => {
   it.each(content.parties.map((p, i) => [p.id, i] as const))(
     "%s: one leader, its companions, and their shares add up to the whole party's work",
     (id, i) => {
-      const { party, units, state, events } = fights[i]!;
+      const { party, units, state, events, notes } = fights[i]!;
       const members = content.parties.find((p) => p.id === id)!;
       expect(party.leader!.ids).toEqual(["p1"]);
       expect(party.companions.ids).toHaveLength(members.companions.length);
@@ -433,16 +450,22 @@ describe("the parties of the data, simulated", () => {
       if (party.damageToEnemies > 0) {
         expect(party.leader!.damageShare! + party.companions.damageShare!).toBeCloseTo(1);
       }
-      // The party's numbers are the unit reports', and those are the events'.
+      // The party's numbers are the unit reports', and those are the events'
+      // and the notes taken while the fight was played.
       expect(party).toEqual(partyReport(units));
-      expect(units).toEqual(fightReport(state, events, content));
-      // Only what the data cannot say is missing without it: reactions that never fired.
+      expect(units).toEqual(fightReport(state, events, content, notes));
+      // Without the data and the notes, only what they alone can say is
+      // missing: reactions that never fired, what a companion's rules wait
+      // for, and the attacks a unit passed up.
       for (const [n, bare] of fightReport(state, events).entries()) {
-        const { reactions, ...rest } = units[n]!;
+        const { reactions, ruleNeeds, actionPoints, ...rest } = units[n]!;
         expect(bare).toMatchObject(rest);
         expect(bare.reactions).toEqual(
           Object.fromEntries(Object.entries(reactions).filter(([, times]) => times > 0)),
         );
+        expect(bare.ruleNeeds).toBeNull();
+        expect(ruleNeeds === null).toBe(units[n]!.role !== "companion");
+        expect(bare.actionPoints).toEqual({ ...actionPoints, attacksPassed: null, stalls: 0 });
       }
     },
   );

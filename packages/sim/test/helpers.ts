@@ -1,6 +1,17 @@
 /** Shared by the tests of `pnpm sim`: the real data, and a real pairing to print. */
 import { buildHolder, loadContent, type Content } from "@dungeonsurge/content";
-import { simulateMatchup, type MatchupSummary, type UnitSummary } from "@dungeonsurge/core";
+import {
+  noPoints,
+  noSetups,
+  simulateMatchup,
+  summarizePoints,
+  type ActionPointSummary,
+  type ActionPointUse,
+  type CombosSummary,
+  type MatchupSummary,
+  type SetupSplit,
+  type UnitSummary,
+} from "@dungeonsurge/core";
 
 export const content: Content = loadContent();
 export const encounterIds = content.encounters.map((e) => e.id);
@@ -48,3 +59,25 @@ export const unitWith = (changes: Partial<UnitSummary>): UnitSummary => ({
   ...sample.units[0]!,
   ...changes,
 });
+
+/**
+ * Action points over some turns, from the totals a test states: what they
+ * come to per turn and as shares is worked out as the simulator does.
+ */
+export const pointsOf = (use: Partial<ActionPointUse>): ActionPointSummary =>
+  summarizePoints([{ ...noPoints(), ...use }]);
+
+/** Setups and payoffs with nothing in them, but for what a test states. */
+export const combosWith = (changes: Partial<CombosSummary> = {}): CombosSummary => ({
+  payoffs: 0,
+  payoffsSetUpByAllies: 0,
+  byUnit: [],
+  setupsLaid: 0,
+  setupsUsedShare: null,
+  setups: [],
+  idleRules: [],
+  ...changes,
+});
+
+/** Who had applied a status a payoff held on: so many times per fight each. */
+export const setUpBy = (split: Partial<SetupSplit>): SetupSplit => ({ ...noSetups(), ...split });

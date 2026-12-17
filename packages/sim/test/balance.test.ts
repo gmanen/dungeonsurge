@@ -4,12 +4,13 @@ import {
   balanceLine,
   balanceLines,
   balanceRow,
+  caveats,
   DEFAULT_TARGET,
   verdictText,
   type Band,
 } from "../src/balance.ts";
 import { columnWidths, legend, tableHeader, tableRow } from "../src/table.ts";
-import { content, encounterIds, summaryWith } from "./helpers.ts";
+import { content, encounterIds, pointsOf, summaryWith } from "./helpers.ts";
 
 const target: Band = { min: 55, max: 85 };
 const [first, second] = encounterIds as [string, string];
@@ -105,6 +106,80 @@ describe("the balance view", () => {
     });
   });
 
+  it("gives the length of the fights: the party with the shortest to the one with the longest", () => {
+    const summaries = [
+      summaryWith({ encounter: first, party: "a", avgRounds: 9.25 }),
+      summaryWith({ encounter: first, party: "b", avgRounds: 4.5 }),
+      summaryWith({ encounter: first, party: "c", avgRounds: 6 }),
+    ];
+    expect(balanceLine(content, first, summaries, target)).toMatchObject({
+      minRounds: 4.5,
+      maxRounds: 9.25,
+    });
+  });
+
+  it("gives the action points left by leaders, companions and monsters, all the parties together", () => {
+    const summaries = [
+      summaryWith({
+        encounter: first,
+        party: "a",
+        actionPoints: {
+          leader: pointsOf({ turns: 10, available: 60, spent: 50, unspent: 10 }),
+          companions: pointsOf({ turns: 20, available: 120, spent: 60, unspent: 60 }),
+          monsters: pointsOf({ turns: 30, available: 120, spent: 90, unspent: 30 }),
+        },
+      }),
+      summaryWith({
+        encounter: first,
+        party: "b",
+        actionPoints: {
+          // A leader who goes alone, in a fight three times as long.
+          leader: pointsOf({ turns: 30, available: 180, spent: 110, unspent: 70 }),
+          companions: null,
+          monsters: pointsOf({ turns: 10, available: 40, spent: 40 }),
+        },
+      }),
+    ];
+    const { actionPoints } = balanceLine(content, first, summaries, target);
+    // 80 points left of 240: the turns of both parties count, not the mean of 17% and 39%.
+    expect(actionPoints.leader).toMatchObject({ turns: 40, available: 240, unspent: 80 });
+    expect(actionPoints.leader!.unspentShare).toBeCloseTo(1 / 3);
+    expect(actionPoints.companions!.unspentShare).toBeCloseTo(0.5);
+    expect(actionPoints.monsters!.unspentShare).toBeCloseTo(30 / 160);
+    expect(balanceLine(content, first, summaries.slice(1), target).actionPoints.companions).toBe(
+      null,
+    );
+  });
+
+  it("counts the fights stopped at the round limit and the stalled turns of all the parties", () => {
+    const summaries = [
+      summaryWith({ encounter: first, party: "a", timeouts: 2, stalls: 0 }),
+      summaryWith({ encounter: first, party: "b", timeouts: 1, stalls: 4 }),
+      summaryWith({ encounter: second, party: "a", timeouts: 7, stalls: 7 }),
+    ];
+    expect(balanceLine(content, first, summaries, target)).toMatchObject({
+      timeouts: 3,
+      stalls: 4,
+    });
+  });
+
+  it("says what makes the win rates doubtful: fights that never ended, turns it had to end", () => {
+    const doubt = (timeouts: number, stalls: number) =>
+      caveats(
+        balanceLine(
+          content,
+          first,
+          [summaryWith({ encounter: first, party: "a", timeouts, stalls })],
+          target,
+        ),
+      );
+    expect(doubt(0, 0)).toEqual([]);
+    expect(doubt(3, 0)).toEqual(["3 fights stopped at the round limit"]);
+    expect(doubt(1, 0)).toEqual(["1 fight stopped at the round limit"]);
+    expect(doubt(0, 1)).toEqual(["1 stalled turn"]);
+    expect(doubt(2, 5)).toEqual(["2 fights stopped at the round limit", "5 stalled turns"]);
+  });
+
   it("has one line per encounter, in the order played, each from its own fights", () => {
     const lines = balanceLines(
       content,
@@ -153,24 +228,98 @@ describe("the balance table", () => {
     expect(cell(balanceRow(balanceLine(content, first, leaderless, target)), "Ldr dmg")).toBe("-");
   });
 
+  it("shows how long the fights last, as a range across the parties", () => {
+    const cell = (row: string[], title: string) => row[columns.findIndex((c) => c.title === title)];
+    const rounds = (...avgRounds: number[]) =>
+      cell(
+        balanceRow(
+          balanceLine(
+            content,
+            first,
+            avgRounds.map((n, i) =>
+              summaryWith({ encounter: first, party: `p${i}`, avgRounds: n }),
+            ),
+            target,
+          ),
+        ),
+        "Rounds",
+      );
+    expect(rounds(4.5, 9.25, 6)).toBe("4.5 to 9.3");
+    expect(rounds(7, 7.04)).toBe("7.0");
+  });
+
+  it("shows the action points left unspent: leaders / companions / monsters, in percent", () => {
+    const cell = (row: string[], title: string) => row[columns.findIndex((c) => c.title === title)];
+    const row = balanceRow(
+      balanceLine(
+        content,
+        first,
+        [
+          summaryWith({
+            encounter: first,
+            party: "a",
+            actionPoints: {
+              leader: pointsOf({ turns: 10, available: 60, spent: 40, unspent: 20 }),
+              companions: null,
+              // Monsters that never spend a point: the thing to see before giving them more.
+              monsters: pointsOf({ turns: 10, available: 40, unspent: 40 }),
+            },
+          }),
+        ],
+        target,
+      ),
+    );
+    expect(cell(row, "AP left")).toBe("33/-/100");
+  });
+
+  it("adds to the verdict what makes it doubtful", () => {
+    const row = (timeouts: number, stalls: number) =>
+      balanceRow(
+        balanceLine(
+          content,
+          first,
+          [summaryWith({ encounter: first, party: "a", winRate: 0.2, timeouts, stalls })],
+          target,
+        ),
+      ).at(-1);
+    expect(row(0, 0)).toBe("too hard");
+    expect(row(6, 0)).toBe("too hard; 6 fights stopped at the round limit");
+    expect(row(6, 2)).toBe("too hard; 6 fights stopped at the round limit; 2 stalled turns");
+  });
+
   it("fits every encounter of the data, so lines can be printed as they come", () => {
     const widths = columnWidths(columns, []);
+    // The widest the cells get: the longest fights there can be, and nobody spending a point.
+    const idle = pointsOf({ turns: 1, available: 6, unspent: 6 });
     const rows = encounterIds.map((id) =>
-      balanceRow(balanceLine(content, id, played(id, [0, 1]), target)),
+      balanceRow(
+        balanceLine(
+          content,
+          id,
+          played(id, [0, 1]).map((s, i) => ({
+            ...s,
+            avgRounds: i === 0 ? 10.5 : 40,
+            actionPoints: { leader: idle, companions: idle, monsters: idle },
+          })),
+          target,
+        ),
+      ),
     );
     // Only the last column, the verdict, may run past its title.
     expect(columnWidths(columns, rows).slice(0, -1)).toEqual(widths.slice(0, -1));
     expect(tableHeader(columns, widths)[0]).toMatch(
-      /^! +Encounter +Level +Win % +Ldr dmg +Verdict$/,
+      /^! +Encounter +Level +Win % +Ldr dmg +Rounds +AP left +Verdict$/,
     );
-    expect(tableRow(columns, widths, rows[0]!)).toMatch(/^! +\S+ +\S+ +0% to 100% +\S+ +uneven: /);
+    expect(tableRow(columns, widths, rows[0]!)).toMatch(
+      /^! +\S+ +\S+ +0% to 100% +\S+ +10\.5 to 40\.0 +100\/100\/100 +uneven: /,
+    );
     expect(tableRow(columns, widths, balanceRow(line([0.7])))).toMatch(/^ +\S+.* ok$/);
   });
 
   it("explains its columns and names the target", () => {
     const text = legend(balanceColumns(content, { min: 60, max: 80 }));
     expect(text[0]).toMatch(/^! +.*60% to 80%$/);
-    for (const title of ["Level", "Win %", "Ldr dmg", "Verdict"]) {
+    for (const title of ["Level", "Win %", "Ldr dmg", "Rounds", "AP left", "Verdict"]) {
       expect(text.some((l) => l.startsWith(title))).toBe(true);
     }
   });

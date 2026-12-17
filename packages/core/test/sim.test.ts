@@ -34,12 +34,13 @@ describe("auto-played fights", () => {
   // `simulateFight` throws on a command the engine refuses, so a fight that
   // returns was played with legal commands only.
   it.each(pairings)(
-    "%s against the %s party ends on ten seeds: no illegal command, no timeout",
+    "%s against the %s party ends on ten seeds: no illegal command, no timeout, no stalled turn",
     (encounter, party) => {
       for (const seed of SEEDS) {
         const result = fight(encounter, party, seed);
         const where = `${encounter} x ${party}, seed ${seed}`;
         expect(result.timedOut, `${where} never ended`).toBe(false);
+        expect(result.stalls, `${where}: a unit kept giving commands until it was stopped`).toBe(0);
         expect(["players", "monsters", "draw"], where).toContain(result.winner);
         expect(result.state.winner, where).toBe(result.winner);
         expect(result.rounds, where).toBeGreaterThan(0);
@@ -79,7 +80,7 @@ describe("auto-played fights", () => {
       maxRounds: 3,
       choose: () => ({ type: "endTurn" }),
     });
-    expect(idle).toMatchObject({ winner: "draw", timedOut: true, rounds: 3 });
+    expect(idle).toMatchObject({ winner: "draw", timedOut: true, rounds: 3, stalls: 0 });
     expect(idle.commands).toBe(3 * setup.units.length);
     expect(idle.units.every((u) => u.damageTaken === 0 && !u.downed)).toBe(true);
   });
@@ -228,6 +229,51 @@ describe("fight reports", () => {
       expect(unit).toMatchObject({ hp: inState.hp, maxHp: inState.maxHp, downed: inState.downed });
       expect(unit.downedInRound === null).toBe(!unit.downed);
       expect(unit.hits).toBeLessThanOrEqual(unit.attacks);
+    }
+
+    // Action points (D29): what a unit spent is the price of what it did, and
+    // every point it had was either spent or left at the end of a turn.
+    const skills = new Map(content.skills.map((s) => [s.id, s]));
+    for (const unit of result.units) {
+      const points = unit.actionPoints;
+      const where = `${unit.id} ${unit.name}`;
+      const skillUses = Object.values(unit.skillsUsed).reduce((a, b) => a + b, 0);
+      const skillCosts = Object.entries(unit.skillsUsed).reduce(
+        (n, [id, times]) => n + times * (skills.get(id)?.cost?.ap ?? 0),
+        0,
+      );
+      expect(points.skillUses, where).toBe(skillUses);
+      expect(points.basicAttacks, where).toBeLessThanOrEqual(unit.attacks);
+      expect(points.spent, where).toBe(
+        skillCosts + points.basicAttacks * result.state.units[unit.id]!.attack.ap,
+      );
+      expect(points.available, where).toBe(points.spent + points.unspent);
+      expect(points.idleTurns, where).toBeLessThanOrEqual(points.turns);
+      expect(points.attacksPassed, where).toBeLessThanOrEqual(points.turns);
+      expect(points.turns, where).toBeLessThanOrEqual(
+        eventsOf(result.events, "turnStarted").filter((e) => e.unit === unit.id).length,
+      );
+    }
+    expect(sum((u) => u.actionPoints.stalls)).toBe(result.stalls);
+    const byRole = result.actionPoints;
+    expect(
+      (byRole.leader?.spent ?? 0) + (byRole.companions?.spent ?? 0) + (byRole.monsters?.spent ?? 0),
+    ).toBe(sum((u) => u.actionPoints.spent));
+
+    // Setups and payoffs (D28): every payoff the events announce is counted once.
+    expect(result.combos.payoffs.reduce((n, p) => n + p.times, 0)).toBe(
+      eventsOf(result.events, "paidOff").length,
+    );
+    for (const setup of result.combos.setups) {
+      expect(setup.used).toBeLessThanOrEqual(setup.laid);
+      expect(setup.laid).toBe(
+        result.units.find((u) => u.id === setup.unit)!.skillsUsed[setup.skill],
+      );
+    }
+    // Every status of the fight has its source written down, unless it was gone by the end of its command.
+    const applied = result.events.flatMap((e, i) => (e.type === "statusApplied" ? [i] : []));
+    for (const at of Object.keys(result.notes.statusSources)) {
+      expect(applied).toContain(Number(at));
     }
   });
 });
