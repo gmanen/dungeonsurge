@@ -53,7 +53,7 @@
 - **Statuses can add or take points.** Inspired gives its bearer 1 or 2 more points on its next turn. A Stunned unit has none. The rule can also take points away; no status does yet.
 - **Payoffs can give points back** (D28): Charge gives 2 back on a Slowed or Rooted enemy, Backstab 1 on a Marked or Slowed enemy, Heal 1 while the Acolyte is Blessed or Inspired.
 - **Reactions and passives are free.** Shield Block and Guard happen on someone else's turn and cost nothing.
-- **Movement is a separate budget for now.** A unit walks its movement (3 hexes, more with AGI, 6 at most) before, between or after its actions, without spending action points. Whether walking should cost points is an open question.
+- **Movement is a separate budget (D31).** A unit walks its movement (3 hexes, more with AGI, 6 at most) before, between or after its actions, without spending action points.
 - **A refusal says what is missing:** "Brakk needs 5 action points to use Crushing Blow and has 3 left."
 
 **The cost says what a skill is.**
