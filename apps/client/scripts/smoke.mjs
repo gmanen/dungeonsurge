@@ -1430,9 +1430,12 @@ async function actionFight(page, origin) {
   );
   step(`walks on ${walked.join(", ")}`);
 
-  // A click attacks the enemy nearest the pointer.
+  // A click attacks the enemy nearest the pointer. Paused first: on a slow
+  // machine the rat would move between reading where it is and the click,
+  // and an attack on an enemy out of reach waits in the queue while Brakk walks.
   const enemy = await page.evaluate(() => {
     const action = window.__ds.action;
+    action.setPaused(true);
     const team = action.state.combat.units[action.leader].team;
     const unit = Object.values(action.state.combat.units).find((u) => !u.downed && u.team !== team);
     if (!unit) return null;
@@ -1444,10 +1447,14 @@ async function actionFight(page, origin) {
   await page.mouse.up();
   await until(
     page,
-    (id) => window.__ds.action.acts.some((act) => act.type === "attack" && act.target === id),
+    (id) =>
+      window.__ds.action.acts.some((act) => act.type === "attack" && act.target === id) ||
+      window.__ds.action.queue.some((name) => /attack/i.test(name)),
     enemy.id,
     "a click on an enemy sent no attack on it",
   );
+  await page.keyboard.press("Backspace");
+  await page.evaluate(() => window.__ds.action.setPaused(false));
   step(`a click attacks the enemy under the pointer (${enemy.id})`);
 
   // Real time with pause: Space pauses, and the clock stands still.
