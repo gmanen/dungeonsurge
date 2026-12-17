@@ -169,3 +169,50 @@ No skill costs 6 yet. A data test checks the first row: a skill that only lays s
 - Should movement cost action points, or stay a budget of its own?
 - 6 points and an attack at 3 mean two basic attacks per turn for a character with most weapons, where there was one action. Encounters were tuned for one action per turn and are being rebalanced with the simulator.
 - No skill costs 6 and no status takes points away. Both are room to grow, not gaps to fill at once.
+
+## Action combat (A/B prototype)
+
+[PROPOSAL, Claude, 17 Dec 2026] Guillaume asked to start comparing turn-based combat with action combat (D17). This is a second way to play the same fight, chosen on the setup screen; the turn-based mode stays as it is. Everything below is Claude's first pass, to confirm or change after playing both.
+
+**What the comparison holds fixed.** Same encounters, arena, jobs, skills, gear, monsters, companions and their rules, setups and payoffs (D28), the same damage, status and terrain rules. Only time and control change. So the A/B is about how the fight feels to play, not about different content.
+
+**Time.**
+
+1. **One turn = 3 seconds** (`rules.action.secondsPerTurn`). Every number written "per turn" keeps its meaning: a cooldown of 2 turns lasts 6 seconds, Burning deals its damage every 3 seconds, a status of 2 turns lasts 6 seconds, a terrain fades after its turns.
+2. **Action points refill.** A character gets its 6 points back every 3 seconds, continuously (2 per second), and holds at most 6 (`bankTurns`: 1). An attack at 3 points can be swung every 1.5 seconds; a 5-point skill waits for the bar. Cheap setups stay cheap (D29), strong skills still cost more. Inspired refills faster, Stunned stops the refill. Payoff refunds come back at once.
+3. **Each unit has its own "start of turn"** every 3 seconds: damage over time, mana, the ground it stands on.
+
+**Space.**
+
+4. **Free movement on the hex arena.** Units walk smoothly, at their movement per turn x 0.8 hexes per second (3 hexes per turn = 2.4 hexes per second). One unit stands on a hex at a time, and what a unit's reach, a skill's area, a push or a guard counts is still hexes, so all the hex rules work unchanged. Momentum still builds per hex walked. Slowed walks slower, Rooted cannot walk.
+5. **Facing follows the aim.** The player's character faces the mouse; others face what they attack or where they walk. Flank and rear hits work as in turns, so the Thief's backstab is about getting behind someone in real time.
+
+**Blows take time.**
+
+6. **Windup.** An attack or a skill lands after a short windup: 0.1 s + 0.05 s per action point for characters (0.25 s for a 3-point attack), three times that for monsters (0.75 s), and the area is painted on the ground meanwhile. A unit winding up does not walk.
+7. **Aimed blows follow their target, and miss if it gets away.** An attack or a skill aimed at a unit lands if that unit is still in reach (and in sight) when the windup ends; if it stepped out of reach or was dodging, the blow misses, and the action points and cooldown are spent anyway. A blow aimed at the ground lands where it was aimed and hits whoever stands in its area then.
+8. **No hit roll.** Strikes always hit (`hitRoll`: false); only stepping away or dodging avoids them. Crits, block, guard and intercept work as in turns.
+9. **Dodge.** A quick dash of 2 hexes (0.25 s) in the walking direction, every 2 seconds. Aimed blows that land during it miss. It costs no action points.
+
+**The AI.** Monsters and companions are played by the same AI as in turns, asked what it would do with a full turn's points: it walks where it wanted to go, then winds up the action when it has the points. Companions keep their rules (D23) and their setups for the player's loadout (D28, D30). Companions step out of painted areas.
+
+**Controls** (by physical key, so AZERTY works without remapping).
+
+| Action | Key |
+| --- | --- |
+| Walk | Z Q S D on AZERTY (W A S D on QWERTY) |
+| Aim | Mouse |
+| Basic attack the enemy nearest the pointer | Left click |
+| Skills 1 to 5, aimed at the pointer (the nearest valid unit for aimed skills) | 1 to 5 (the keys above the letters, no Shift) |
+| Dodge | Space |
+| Pause | P or Escape |
+
+**Choices to confirm.**
+
+1. Free movement over the hex arena, with reach and areas still counted in hexes (rather than a fully free-form action game with its own shapes). Keeps the content shared; the cost is that areas look like hexes.
+2. 3 seconds per turn.
+3. Action points as a refilling bar holding one turn's worth.
+4. Windups, 3 times longer for monsters, and aimed blows that miss when the target got out of reach.
+5. No hit roll in action combat.
+6. A dodge for the player's character, on a 2-second cooldown.
+7. The player controls only their character (D21), as in turns; companions are AI.

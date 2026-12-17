@@ -1,7 +1,7 @@
 import type { Checker } from "./context.ts";
 
 export const checkRules: Checker = ({ c, err, ids }) => {
-  const { elite, combat } = c.rules;
+  const { elite, combat, action } = c.rules;
   if (!(
     elite.winsToElite < elite.winsForExtraSkill && elite.winsForExtraSkill < elite.winsToBoss
   )) {
@@ -19,5 +19,11 @@ export const checkRules: Checker = ({ c, err, ids }) => {
   }
   if (combat.facing.flankFrom > combat.facing.rearFrom) {
     err("rules.combat.facing: the flank starts after the rear");
+  }
+  if (action.secondsPerTurn < action.tickSeconds * 4) {
+    err("rules.action: a turn must last at least four simulation steps");
+  }
+  if (action.dodge.seconds >= action.dodge.cooldown) {
+    err("rules.action.dodge: the dodge lasts longer than its cooldown");
   }
 };

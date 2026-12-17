@@ -63,6 +63,28 @@
       "rearFrom": 3
     }
   },
+  "action": {
+    "tickSeconds": 0.05,
+    "secondsPerTurn": 3,
+    "speed": {
+      "perMovement": 0.8
+    },
+    "actionPoints": {
+      "bankTurns": 1
+    },
+    "windup": {
+      "base": 0.1,
+      "perAp": 0.05,
+      "monsterFactor": 3
+    },
+    "dodge": {
+      "hexes": 2,
+      "seconds": 0.25,
+      "cooldown": 2
+    },
+    "hitRoll": false,
+    "aiThinkSeconds": 0.25
+  },
   "elite": {
     "winsToElite": 1,
     "winsForExtraSkill": 3,

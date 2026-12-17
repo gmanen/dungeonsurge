@@ -59,6 +59,47 @@ export const CombatRulesSchema = z.strictObject({
   }),
 });
 
+/**
+ * The action-combat variant (GDD 6.8, "Action combat (A/B prototype)"): the
+ * same fight in real time. Time is counted in turns of `secondsPerTurn`, so
+ * every duration in the other data (cooldowns, statuses, terrain) and every
+ * per-turn number (action points, movement, mana, damage over time) keeps its
+ * meaning. Drafts to tune by playtest.
+ */
+export const ActionRulesSchema = z.strictObject({
+  /** Length of one simulation step. The fight advances in steps of exactly this. */
+  tickSeconds: z.number().positive().max(0.1),
+  /** One turn of the turn-based rules lasts this long in real time. */
+  secondsPerTurn: z.number().positive(),
+  /** Walking speed in hexes per second = movement (hexes per turn) * perMovement. */
+  speed: z.strictObject({ perMovement: z.number().positive() }),
+  /**
+   * Action points refill continuously, a turn's worth every `secondsPerTurn`.
+   * A unit holds at most its per-turn points times `bankTurns`.
+   */
+  actionPoints: z.strictObject({ bankTurns: z.number().min(1) }),
+  /**
+   * Seconds between starting an attack or a skill and its effect:
+   * base + perAp * its cost in action points, times monsterFactor for monsters
+   * (their blows are telegraphed so the player can step out of the way).
+   */
+  windup: z.strictObject({
+    base: z.number().nonnegative(),
+    perAp: z.number().nonnegative(),
+    monsterFactor: z.number().min(1),
+  }),
+  /** The dodge: a quick dash of `hexes` lasting `seconds`, during which aimed blows miss. */
+  dodge: z.strictObject({
+    hexes: PositiveInt,
+    seconds: z.number().positive(),
+    cooldown: z.number().positive(),
+  }),
+  /** false: weapon strikes always hit, and only stepping away or dodging avoids them. */
+  hitRoll: z.boolean(),
+  /** How often a unit played by the AI reconsiders what it is doing, in seconds. */
+  aiThinkSeconds: z.number().positive(),
+});
+
 export const RulesSchema = z.strictObject({
   /** D20: active skills a character can take into a run. */
   loadoutLimit: PositiveInt,
@@ -78,6 +119,7 @@ export const RulesSchema = z.strictObject({
     pointsPerLevel: PositiveInt,
   }),
   combat: CombatRulesSchema,
+  action: ActionRulesSchema,
   /** D14 elites: thresholds in wins against players, and what being an elite adds. */
   elite: z.strictObject({
     winsToElite: PositiveInt,
@@ -91,4 +133,5 @@ export const RulesSchema = z.strictObject({
 });
 
 export type CombatRules = z.infer<typeof CombatRulesSchema>;
+export type ActionRules = z.infer<typeof ActionRulesSchema>;
 export type Rules = z.infer<typeof RulesSchema>;
