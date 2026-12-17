@@ -3,7 +3,13 @@
  * yet. Each one is built only on core's public queries. They belong in core:
  * move them there when convenient.
  */
-import type { Content } from "@dungeonsurge/content";
+import {
+  indexContent,
+  payoffStatuses,
+  statusesCaused,
+  type Content,
+  type Skill,
+} from "@dungeonsurge/content";
 import {
   attackArc,
   currentUnit,
@@ -12,6 +18,7 @@ import {
   hexLine,
   isPlayerControlled,
   livingUnits,
+  payoffStatusesHeld,
   resourceMax,
   skillArea,
   skillSummary,
@@ -84,74 +91,46 @@ export interface StrikePreview {
   arc: Arc;
   /** Only happens if an earlier strike of the skill hits. */
   followUp: boolean;
+  /** The skill's payoff holds on this strike (D28): its extra damage is in `damage`. */
+  paysOff: boolean;
 }
 
 /**
- * The weapon strikes the current unit would make by aiming `action` at
- * `target`: who is struck, the chance to hit (`strikeHitChance`) and the
- * expected damage (`strikeEstimate`). Empty when the action strikes nobody.
- *
- * A skill's effects are followed in the order the engine resolves them: a dash
- * first puts the unit next to its target (with the resource the run gives),
- * and the strikes after a first one no longer have the resource a hit spends.
- * Effects that are not weapon strikes (spell damage, statuses) are not
- * estimated here.
+ * Follows the effects of a skill the current unit aims at `target`, in the
+ * order the engine resolves them, and reports each unit an effect applies to
+ * (`visit`). A dash first puts the unit next to its target (with the resource
+ * the run gives); the strikes after a first one no longer have the resource a
+ * hit spends. Effects on the user itself reach nobody else and are left out.
  */
-export function strikePreviews(
+function walkEffects(
   content: Content,
   state: CombatState,
-  action: AimedAction,
+  unit: Unit,
+  skillId: string,
   target: Hex,
-): StrikePreview[] {
-  const unit = currentUnit(state);
-  if (!unit) return [];
+  visit: (effect: EffectSummary, victim: Unit, attacker: Unit, followUp: boolean) => void,
+): void {
+  const summary = skillSummary(content, unit, skillId);
+  if (!summary) return;
   const primary = unitAt(state, target);
-
-  const strike = (
-    attacker: Unit,
-    victim: Unit,
-    effect: { multiplier?: number; flankMultiplier?: number; splash?: boolean },
-    followUp: boolean,
-  ): StrikePreview => ({
-    unit: victim.id,
-    hex: victim.position,
-    hitChance: effect.splash ? null : strikeHitChance(content, attacker, victim),
-    damage: strikeEstimate(content, state, attacker, victim, {
-      ...(effect.multiplier !== undefined ? { multiplier: effect.multiplier } : {}),
-      ...(effect.flankMultiplier !== undefined ? { flankMultiplier: effect.flankMultiplier } : {}),
-    }),
-    arc: attackArc(content, attacker.position, victim),
-    followUp,
-  });
-
-  if (action.kind === "attack") {
-    return primary && primary.team !== unit.team ? [strike(unit, primary, {}, false)] : [];
-  }
-
-  const summary = skillSummary(content, unit, action.skill);
-  if (!summary) return [];
-  const area = skillArea(content, state, action.skill, target);
+  const area = skillArea(content, state, skillId, target);
   const inArea = (keep: (u: Unit) => boolean): Unit[] =>
     area.flatMap((h) => {
       const found = unitAt(state, h);
       return found && keep(found) ? [found] : [];
     });
 
-  const out: StrikePreview[] = [];
-  const seen = new Set<UnitId>();
+  const struckOnce = new Set<UnitId>();
   let attacker = unit;
 
-  const visit = (effect: EffectSummary, struck: Unit | undefined): void => {
+  const follow = (effect: EffectSummary, struck: Unit | undefined): void => {
     if (effect.type === "dash") {
       attacker = afterDash(content, attacker, target, effect.gain);
       return;
     }
-    if (effect.type !== "strike") return;
+    if (!("to" in effect) || effect.to === "self") return;
     let victims: Unit[];
     switch (effect.to) {
-      case "self":
-        victims = [];
-        break;
       case "target":
         victims = (struck ?? primary) ? [(struck ?? primary) as Unit] : [];
         break;
@@ -167,6 +146,10 @@ export function strikePreviews(
         );
         break;
     }
+    if (effect.type !== "strike") {
+      for (const victim of victims) visit(effect, victim, attacker, struck !== undefined);
+      return;
+    }
     if (effect.limit !== undefined) {
       const distance = (u: Unit): number => hexDistance(attacker.position, u.position);
       victims = victims
@@ -174,15 +157,182 @@ export function strikePreviews(
         .slice(0, effect.limit);
     }
     for (const victim of victims) {
-      if (seen.has(victim.id)) continue;
-      seen.add(victim.id);
-      out.push(strike(attacker, victim, effect, struck !== undefined));
+      if (struckOnce.has(victim.id)) continue;
+      struckOnce.add(victim.id);
+      visit(effect, victim, attacker, struck !== undefined);
       // A hit spends what strikes spend (momentum): the strikes after it have none left.
       attacker = { ...attacker, resources: {} };
-      for (const follow of effect.onHit) visit(follow, victim);
+      for (const next of effect.onHit) follow(next, victim);
     }
   };
-  for (const effect of summary.effects) visit(effect, undefined);
+  for (const effect of summary.effects) follow(effect, undefined);
+}
+
+/**
+ * The weapon strikes the current unit would make by aiming `action` at
+ * `target`: who is struck, the chance to hit (`strikeHitChance`) and the
+ * expected damage (`strikeEstimate`). Empty when the action strikes nobody.
+ *
+ * A skill's effects are followed in the order the engine resolves them (see
+ * `walkEffects`). Where the skill's payoff holds (D28), its extra damage is
+ * counted. Effects that are not weapon strikes (spell damage, statuses) are
+ * not estimated here.
+ */
+export function strikePreviews(
+  content: Content,
+  state: CombatState,
+  action: AimedAction,
+  target: Hex,
+): StrikePreview[] {
+  const unit = currentUnit(state);
+  if (!unit) return [];
+
+  const strike = (
+    attacker: Unit,
+    victim: Unit,
+    effect: { multiplier?: number; flankMultiplier?: number; splash?: boolean },
+    followUp: boolean,
+    paysOff: boolean,
+  ): StrikePreview => ({
+    unit: victim.id,
+    hex: victim.position,
+    hitChance: effect.splash ? null : strikeHitChance(content, attacker, victim),
+    damage: strikeEstimate(content, state, attacker, victim, {
+      ...(effect.multiplier !== undefined ? { multiplier: effect.multiplier } : {}),
+      ...(effect.flankMultiplier !== undefined ? { flankMultiplier: effect.flankMultiplier } : {}),
+    }),
+    arc: attackArc(content, attacker.position, victim),
+    followUp,
+    paysOff,
+  });
+
+  if (action.kind === "attack") {
+    const primary = unitAt(state, target);
+    return primary && primary.team !== unit.team ? [strike(unit, primary, {}, false, false)] : [];
+  }
+
+  const skill = indexContent(content).skills.get(action.skill);
+  const payoff = skillSummary(content, unit, action.skill)?.payoff;
+  const out: StrikePreview[] = [];
+  walkEffects(content, state, unit, action.skill, target, (effect, victim, attacker, followUp) => {
+    if (effect.type !== "strike") return;
+    // Judged on the setups in place when the skill is used, as the engine does.
+    const holds =
+      skill !== undefined && payoff !== undefined
+        ? payoffStatusesHeld(skill, unit, victim).length > 0
+        : false;
+    const boosted =
+      holds && payoff ? { ...effect, multiplier: effect.multiplier * payoff.damage } : effect;
+    out.push(strike(attacker, victim, boosted, followUp, holds));
+  });
+  return out;
+}
+
+// --- payoffs (D28) ----------------------------------------------------------------
+
+/** A unit on which an aimed skill's payoff would hold right now. */
+export interface PayoffPreview {
+  /** The unit that carries the setup: one the skill reaches, or its user. */
+  unit: UnitId;
+  hex: Hex;
+  /** The statuses it holds on (`payoffStatusesHeld`). */
+  statuses: string[];
+}
+
+/**
+ * Where the payoff of `skillId` would hold if the current unit aimed it at
+ * `target`: every unit its effects reach that carries one of the payoff's
+ * statuses, or the user alone for a payoff on itself. Empty when the skill
+ * has no payoff or it holds nowhere. A weapon strike still has to hit for
+ * the payoff to count; the preview shows where the setup is.
+ */
+export function payoffPreviews(
+  content: Content,
+  state: CombatState,
+  skillId: string,
+  target: Hex,
+): PayoffPreview[] {
+  const unit = currentUnit(state);
+  const skill = indexContent(content).skills.get(skillId);
+  if (!unit || !skill?.payoff) return [];
+  if (skill.payoff.on === "self") {
+    const statuses = payoffStatusesHeld(skill, unit, undefined);
+    return statuses.length > 0 ? [{ unit: unit.id, hex: unit.position, statuses }] : [];
+  }
+  const out: PayoffPreview[] = [];
+  walkEffects(content, state, unit, skillId, target, (_effect, victim) => {
+    if (out.some((found) => found.unit === victim.id)) return;
+    const statuses = payoffStatusesHeld(skill, unit, victim);
+    if (statuses.length > 0) out.push({ unit: victim.id, hex: victim.position, statuses });
+  });
+  return out;
+}
+
+/**
+ * The skills of `leader`'s loadout with a payoff on a status `skill` leads to
+ * (`statusesCaused`): what the trigger condition `leaderExploits` is about,
+ * by name. Skill ids, in loadout order.
+ */
+export function exploitingSkills(
+  content: Content,
+  leader: Pick<Unit, "loadout">,
+  skill: Skill,
+): string[] {
+  const skills = indexContent(content).skills;
+  const caused = statusesCaused(content, skill);
+  return leader.loadout.filter((id) => {
+    const other = skills.get(id);
+    return other !== undefined && payoffStatuses(other).some((s) => caused.includes(s));
+  });
+}
+
+/** Whom the effects of a skill can reach, as seen from its user. */
+function payoffSides(skill: Skill): Set<"self" | "ally" | "enemy"> {
+  const sides = new Set<"self" | "ally" | "enemy">();
+  if (skill.payoff?.on === "self") return sides.add("self");
+  const aim = skill.targeting?.target;
+  type Reaching = { type: string; to?: string | undefined; onHit?: unknown };
+  const add = (effects: readonly Reaching[]): void => {
+    for (const effect of effects) {
+      if (effect.type === "terrain" || effect.type === "dash") continue;
+      if (effect.type === "gainResource" || effect.type === "spendResource") continue;
+      const to = effect.to ?? "target";
+      if (to === "enemies" || to === "otherEnemies") sides.add("enemy");
+      else if (to === "allies") sides.add("ally");
+      else if (to === "target") {
+        if (aim === "enemy") sides.add("enemy");
+        else if (aim === "ally") sides.add("ally");
+        else if (aim === "self") sides.add("self");
+        else sides.add("enemy").add("ally");
+      }
+      if (Array.isArray(effect.onHit)) add(effect.onHit as Reaching[]);
+    }
+  };
+  add(skill.effects ?? []);
+  return sides;
+}
+
+/**
+ * The statuses on `unit` that a skill in `leader`'s loadout pays off on
+ * (D28), each with those skills: what the unit cards flag as a setup the
+ * player can exploit. Only skills that can reach the unit count: one aimed
+ * at enemies does not flag an ally's status.
+ */
+export function exploitableStatuses(
+  content: Content,
+  leader: Unit,
+  unit: Unit,
+): Map<string, string[]> {
+  const skills = indexContent(content).skills;
+  const side = unit.id === leader.id ? "self" : unit.team === leader.team ? "ally" : "enemy";
+  const out = new Map<string, string[]>();
+  for (const id of leader.loadout) {
+    const skill = skills.get(id);
+    if (!skill?.payoff || !payoffSides(skill).has(side)) continue;
+    for (const status of payoffStatusesHeld(skill, unit, unit)) {
+      out.set(status, [...(out.get(status) ?? []), id]);
+    }
+  }
   return out;
 }
 

@@ -11,8 +11,13 @@ export interface EventTiming {
 
 /** Walking speed: time per hex of a path. */
 export const STEP_MS = 120;
-/** Pause before an AI-controlled unit acts. */
+/** Pause before an AI-controlled unit acts for the first time in its turn. */
 export const AI_DELAY_MS = 320;
+/**
+ * Pause before its next command in the same turn (D29: a turn holds several
+ * actions). Shorter: the unit is already the one being watched.
+ */
+export const AI_FOLLOW_MS = 140;
 /**
  * Auto stops once the fight is past this round: two sides that cannot hurt
  * each other must not play for ever. Same length as a simulated fight
@@ -38,6 +43,9 @@ const FIXED: Record<string, EventTiming> = {
   damaged: { anim: 320, advance: 260 },
   healed: { anim: 320, advance: 260 },
   manaChanged: { anim: 0, advance: 0 },
+  // The points tick on the display with whatever spent or returned them: no beat of their own.
+  actionPointsChanged: { anim: 260, advance: 0 },
+  paidOff: { anim: 460, advance: 240 },
   statusApplied: { anim: 300, advance: 200 },
   statusChargeUsed: { anim: 0, advance: 40 },
   statusExpired: { anim: 200, advance: 80 },

@@ -676,7 +676,8 @@ many whole fights state their own time limit.
 Holds the current `CombatState`, calls the queries to show what is possible,
 sends commands through `applyCommand` and animates the returned events. It
 contains no game rules: if the client needs to know something about the
-rules, add a query to `core`.
+rules, add a query to `core`. What it still works out from core's public
+queries is gathered in `rules.ts`, to be moved into core when convenient.
 
 - **Who is who** (`rules.ts`). `unitPart(unit)` says what a unit is to the
   person playing: `"leader"` (their own character), `"companion"` or
@@ -697,37 +698,112 @@ rules, add a query to `core`.
   says in sentences what is wrong: nobody to play, a build of the wrong kind
   in a slot, too many for the encounter. The build editor (`customise.ts`)
   edits both kinds through `character/edit.ts`. A companion keeps its one job
-  (a new one starts from `emptyBuild` with that job), and its loadout is its
-  rules in priority order. Reordering has no edit in the core:
-  `withLoadoutMove` (`setup/editor.ts`) swaps two entries as plain data and
+  (a new one starts from `emptyBuild` with that job).
+- **Loadout and rules (D30)** (`setup/editor.ts`). `ruleOrder(build)` is what
+  the editor lists: the loadout of the player's character (its keys, limit
+  `rules.loadoutLimit`, with Add and Remove), and for a companion
+  `fightLoadout`, every active skill it has learned, with nothing to equip
+  and no limit. Reordering has no edit in the core: `withLoadoutMove` moves
+  one entry of `ruleOrder` as plain data, writes the whole order to
+  `loadout` (so a rule the companion had never listed keeps its place) and
   asks `validateBuild`.
-- **Rules in words (D23)** (`skillText.ts`). `describeTrigger` writes a
-  trigger from its conditions in the data: one phrase per condition type,
-  statuses and terrains by their names, numbers from `skillAttributes` at the
-  unit's levels. `ruleText` is the whole rule ("When ...", then what the skill
-  does), `reactionText` a reaction as a rule, `fallbackRule` what a companion
-  does when no rule holds (from `rules.companions`). The editor, the build
-  cards, the unit card and the log all go through these; no skill id is
-  special-cased, and a condition type the client has never seen still gets
-  words, from its name. A new condition type wants a phrase here.
+- **Combos in words (D28)** (`comboText.ts`, `setup/comboPanel.ts`).
+  `comboParty` turns builds into the `UnitSpec`s that `comboLinks` and
+  `ruleNeeds` read, the leader first. `ruleStanding` says whether a
+  companion's rule is **live** or **idle** with that party and why, one
+  clause per `RuleNeed` ("Idle: no skill in your loadout pays off on
+  Marked."); the editor, the build cards and the unit card in a fight show
+  it. `comboGroups` groups the links by direction, one sentence per setup
+  with everybody who gains from it: "Your companions set you up" and "You
+  set your companions up" are always there, with a note when empty (what is
+  missing, from `payoffStatuses` and the unmet needs); "Companions set each
+  other up", "You set yourself up" and "Idle rules" only when they have
+  lines. The panel "Combos in this party" sits between the player's
+  character and the companions and is redrawn with the party; the editor
+  shows a compact one for the party as it would be with the build being
+  edited (`partyWith`), so a change of skill or loadout shows at once.
+- **Rules in words (D23)** (`skillText.ts`, `describe.ts`). `describeTrigger`
+  writes a trigger from its conditions in the data: one phrase per condition
+  type, statuses and terrains by their names, numbers from `skillAttributes`
+  at the unit's levels. `targetLacksStatus` reads "is not already Marked";
+  `leaderExploits` names what the rule sets up (`statusesCaused`) and, in a
+  fight, the leader's skills that pay off on it (`exploitingSkills`).
+  `ruleText` is the whole rule ("When ...", then what the skill does),
+  `reactionText` a reaction as a rule, `fallbackRule` what a companion does
+  when no rule holds (from `rules.companions`). `describeCost` puts the
+  action points first, then mana and cooldown; `payoffText` writes a payoff
+  from `skillSummary(...).payoff` ("Payoff: against a Marked enemy, +50%
+  damage and 1 action point back. Uses the status up."), and `payoffHint`
+  the short form for the prompt. A weapon whose attack does not cost
+  `rules.combat.actionPoints.attack` says so wherever its attack is shown
+  (`describeAttack`, `attackFact`). The editor, the build cards, the unit
+  card and the log all go through these; no skill id is special-cased, and a
+  condition type the client has never seen still gets words, from its name.
+  A new condition type wants a phrase here.
 - **Fight screen** (`fight/`, `hud/`). The turn heading and the prompt
   (`hint.ts`) tell the player's turn from a companion's and an enemy's. The
   turn order and the unit card mark the three parts; a companion's card lists
-  its rules in order, with their triggers and cooldowns, and its reactions.
-  The log (`log.ts`, with `names.ts` for the fight at hand) says why a
-  companion used a rule (its trigger, in the words of that fight), when it
-  attacks the leader's target, and whom a reaction protected
-  (`reacted.protects`, worded after the reaction's rule type). `leaderFocus`
-  is marked on the arena and in the turn order. No event carries the focus:
-  the view that plays events back (`view.ts`) copies it from the state after
-  the command when an `attacked` or `skillUsed` event plays.
+  its rules in order, with their triggers, prices and cooldowns, and its
+  reactions. `leaderFocus` is marked on the arena and in the turn order. No
+  event carries the focus: the view that plays events back (`view.ts`) copies
+  it from the state after the command when an `attacked` or `skillUsed` event
+  plays.
+- **Action points on screen (D29).** The view follows them one event at a
+  time: `turnStarted` sets them, `actionPointsChanged` moves them
+  (`applyEvent`). `FightSnapshot.turnPoints` is the scale of the display, the
+  most the acting unit has had this turn (`turnPointsAfter`: reset at
+  `turnStarted`, raised by a refund or a buff that goes above). The meter in
+  the action bar (`hud/actionBar.ts`) shows the unit whose turn is drawn,
+  whoever plays it: one pip per point (`pointPips`: left, spent, what the
+  action looked at would spend, what it lacks) and "4 / 6"; the acting unit's
+  card repeats it above its movement. Every button carries its price
+  (`attackCost`, `skillSummary(...).apCost`); `attackBlocker` and
+  `skillBlocker` give the sentence for one that cannot be used, shown on the
+  button, in the detail line and, on a click, as the prompt. An action does
+  not end the turn: the prompt then says what is left (`turnLeft`: "3 action
+  points and 2 hexes left") and offers Space; `canStillAct` tells points that
+  buy nothing more, `nothingLeftToDo` the turn where only Space remains. The
+  turn is never ended for the player.
+- **Payoffs while aiming (D28)** (`rules.ts`, `highlights.ts`).
+  `payoffPreviews(state, skill, target)` lists the units on which the aimed
+  skill's payoff would hold, from `payoffStatusesHeld` over the units its
+  effects reach (`walkEffects`, the same walk `strikePreviews` makes; a
+  strike's estimate is multiplied by `payoff.damage` there). The highlights
+  carry them: `payoffUnits` (every unit in reach carrying the setup, ringed
+  in the arena in `THEME.payoff`) and `payoffs` (for the hex under the
+  pointer). The prompt says what the payoff gives or why there is none here;
+  the action bar tags a skill whose setup is in reach. On unit cards
+  `exploitableStatuses(leader, unit)` flags the statuses a skill of the
+  leader's loadout pays off on, with those skills in the tooltip.
+- **Log** (`log.ts`, with `names.ts` for the fight at hand). `describeEvent`
+  gives one sentence per event, or null for one that is deliberately silent:
+  an `actionPointsChanged` that pays for an action (the first event of its
+  command), which shows on the points themselves. A refund after `paidOff` in
+  the same command reads "Brakk gets 1 action point back (5 left)."; any
+  other gain or loss says so. `paidOff` reads "Brakk's Cleave pays off on
+  Giant Rat B: it is Marked." The log also says why a companion used a rule
+  (its trigger, in the words of that fight), when it attacks the leader's
+  target, and whom a reaction protected (`reacted.protects`, worded after the
+  reaction's rule type). `test/log.test.ts` lists every event type of the
+  contract: a new one fails to compile there until it has a sentence or a
+  decision to stay silent.
+- **Playback** (`fight/player.ts`, `timing.ts`). Events play one at a time;
+  `eventTiming` gives each its pause. A unit the AI plays now sends several
+  commands a turn: the controller waits `AI_DELAY_MS` before the first and
+  the shorter `AI_FOLLOW_MS` before the next ones of the same turn, so a
+  companion's second rule follows its first without a new beat.
 - **Losing (D25).** The last log line and the end screen say that the fight
   was lost because the leader went down (`endSentence`, `endSummary`).
 - **Deep links** (`params.ts`): `encounter`, `party`, `builds` (the leader
   first, then the companions, `-` for an empty place), `seed`, `speed`, `auto`
   and `control`. A sandboxed frame gives the page no query string: everything
   is reachable from the setup screen.
-- **Checks.** `pnpm test` covers the pure parts (setup model, rules in words,
-  log lines, who the player commands, prompts). `pnpm smoke` drives the built
-  client in Chrome under a strict content security policy: see
-  `apps/client/scripts/smoke.mjs`.
+- **Checks.** `pnpm test` covers the pure parts (setup model, rules and
+  combos in words, log lines, the view's playback, who the player commands,
+  prompts, the action bar). Setups and payoffs the data does not have are
+  invented in `test/helpers.ts` (`payoffData`, `payoffParty`). `pnpm smoke`
+  drives the built client in Chrome under a strict content security policy:
+  the setup screen with its combos panel, a deep-linked fight, several
+  actions in one turn with the action points on screen, both editors and a
+  sandboxed frame; see `apps/client/scripts/smoke.mjs`. It reads every id
+  from the running page and does not depend on what the AI chooses.

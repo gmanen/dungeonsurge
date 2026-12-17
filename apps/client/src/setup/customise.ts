@@ -2,8 +2,10 @@
  * The build editor of a party slot: level, jobs, skill points, loadout and
  * gear, with the fight-ready result next to them. It edits the player's own
  * character or a companion (D24, D27): a companion keeps its one job, spends
- * its points in that job's small tree, and its loadout is its list of rules,
- * which the editor shows in full and lets the player put in order (D23).
+ * its points in that job's small tree, and every active skill it learns is a
+ * rule (D30: no limit, nothing to equip), which the editor shows in full,
+ * says whether it is live or idle with the party at hand, and lets the player
+ * put in order (D23). The player's own character keeps its loadout of five.
  *
  * It holds no build rule. Every change is one call to the pure build API of
  * the rules core (`character/edit.ts`): the `...Options` functions say what is
@@ -28,6 +30,7 @@ import {
   loadoutOptions,
   pointsSummary,
   skillOptions,
+  skillSummary,
   withItem,
   withJob,
   withLevel,
@@ -42,8 +45,11 @@ import {
   type SkillOption,
   type SkillUser,
 } from "@dungeonsurge/core";
+import { comboParty, ruleStanding, type ComboMember } from "../comboText.ts";
 import {
+  attackFact,
   describeAffixEffect,
+  describeAttack,
   describeOnHit,
   itemFacts,
   jobName,
@@ -54,12 +60,14 @@ import {
 import { h, replace, type Child } from "../dom.ts";
 import { fallbackRule, reactionText, ruleText, skillFacts, skillTooltip } from "../skillText.ts";
 import { count, formatNumber, percent, titleCase } from "../text.ts";
+import { comboPanel } from "./comboPanel.ts";
 import {
   blankBuild,
   blankFor,
   buildResult,
   draftFor,
   fitDraft,
+  ruleOrder,
   withDraftAffix,
   withLoadoutMove,
   type BuildResult,
@@ -80,6 +88,12 @@ export interface CustomiseOptions {
   library: BuildLibrary;
   /** Level an empty build starts at (the encounter's recommended level). Default 1. */
   startLevel?: number;
+  /**
+   * The party as it would fight with `build` in this slot, the player's
+   * character first: the editor then says which rules are live or idle and
+   * shows the party's combos as they change (D28, D30).
+   */
+  partyWith?(build: CharacterBuild): readonly CharacterBuild[];
   /** "Use this build" was pressed. */
   onApply(build: CharacterBuild): void;
   /** The build was deleted from the library. */
@@ -727,11 +741,16 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
         fact("HP", result.hp),
         fact("Mana", result.mana),
         fact("Move", result.movement, "Hexes per turn"),
+        fact(
+          "Points",
+          result.actionPoints,
+          "Action points per turn: attacks and skills cost some, moving costs none",
+        ),
         fact("Armor", formatNumber(spec.armor)),
         fact(
           "Attack",
-          `${spec.attack.damage} (${spec.attack.stat.toUpperCase()}), range ${spec.attack.range}`,
-          "Basic attack: set by the weapon",
+          attackFact(content, spec.attack),
+          `Basic attack, set by the weapon: ${describeAttack(content, spec.attack)}`,
         ),
       ),
       (result.resources.length > 0 || spec.onHit.length > 0 || always.length > 0) &&
@@ -777,20 +796,34 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
     ];
   }
 
+  /** The party with the build being edited in its slot, as combos are read; null when unknown. */
+  function partyNow(): { members: ComboMember[]; member: number } | null {
+    if (!options.partyWith) return null;
+    const builds = options.partyWith(build);
+    return { members: comboParty(content, builds), member: builds.indexOf(build) };
+  }
+
   function loadoutBox(result: BuildResult): Child {
     const companion = buildHolder(content, build) === "companion";
     const spec = result.spec;
     const choices = loadoutOptions(content, build);
     const byId = new Map(choices.map((o) => [o.skill.id, o]));
+    const party = companion ? partyNow() : null;
     const tip = (id: string): string | undefined =>
       spec ? skillTooltip(content, spec, id).join("\n") : undefined;
-    const title = (id: string): HTMLElement =>
-      h(
+    const title = (id: string): HTMLElement => {
+      const cost = spec ? (skillSummary(content, spec, id)?.apCost ?? 0) : 0;
+      return h(
         "span",
         { class: "loadout-name" },
         skillName(content, id),
-        h("span", { class: "muted small" }, ` level ${spec?.skills[id] ?? 0}`),
+        h(
+          "span",
+          { class: "muted small" },
+          ` level ${spec?.skills[id] ?? 0}${cost > 0 ? ` · ${cost} AP` : ""}`,
+        ),
       );
+    };
     /** A companion's rule written out: when it applies, and what the companion then does (D23). */
     const written = (id: string): Child => {
       if (!companion || !spec) return null;
@@ -802,22 +835,38 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
         rule.then.length > 0 && h("div", { class: "rule-then" }, rule.then.join(" ")),
       );
     };
+    /** Live or idle with the party at hand, and why (D30). */
+    const standingLine = (id: string): Child => {
+      if (!party || party.member < 0) return null;
+      const standing = ruleStanding(content, party.members, party.member, id);
+      return h(
+        "div",
+        {
+          class: `rule-standing is-${standing.state}`,
+          attrs: { "data-standing": standing.state, "data-rule": id },
+        },
+        standing.text,
+      );
+    };
     const reactions = spec
       ? Object.keys(spec.skills).filter(
           (id) => (spec.skills[id] ?? 0) > 0 && index.skills.get(id)?.kind === "reaction",
         )
       : [];
+    // The player's character: its loadout, on its keys. A companion: every
+    // active skill it has learned, in the order it fights with (D30).
+    const order = ruleOrder(content, build);
 
     return [
       companion &&
         h(
           "p",
           { class: "muted small" },
-          `On its turn ${build.name} applies the first rule that holds, from the top.`,
+          `Every active skill ${build.name} learns is a rule: there is nothing to equip and no limit. On its turn it applies the first rule that holds, from the top, and starts again while it has action points left.`,
         ),
       // In order: for the player's character the number is the key that uses the skill;
       // for a companion it is the rule's place in the queue.
-      build.loadout.map((id, i) => {
+      order.map((id, i) => {
         const up = withLoadoutMove(content, build, id, -1);
         const down = withLoadoutMove(content, build, id, 1);
         const name = skillName(content, id);
@@ -851,52 +900,56 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
               title: companion ? `Try ${name} later` : `Move ${name} to a later key`,
               run: () => attempt(withLoadoutMove(content, build, id, 1)),
             }),
-            action("Remove", {
-              key: `loadout-remove:${id}`,
-              data: { edit: "loadout-remove", skill: id },
-              run: () => attempt(withoutLoadoutSkill(content, build, id)),
-            }),
+            // A companion's rule leaves with its last skill point, not with a button (D30).
+            !companion &&
+              action("Remove", {
+                key: `loadout-remove:${id}`,
+                data: { edit: "loadout-remove", skill: id },
+                run: () => attempt(withoutLoadoutSkill(content, build, id)),
+              }),
           ),
           written(id),
+          standingLine(id),
         );
       }),
-      build.loadout.length === 0 &&
+      order.length === 0 &&
         h(
           "p",
           { class: "muted small" },
-          companion ? "No rule yet: add one below." : "No active skill equipped.",
+          companion
+            ? "No rule yet: spend a point on an active skill in the tree, and it becomes one."
+            : "No active skill equipped.",
         ),
       companion && h("p", { class: "loadout-otherwise" }, fallbackRule(content)),
-      choices
-        .filter((o) => !o.equipped)
-        .map((o) =>
-          h(
-            "div",
-            { class: "loadout-row", title: tip(o.skill.id), attrs: { "data-skill": o.skill.id } },
-            h("kbd", { class: "off" }, "–"),
-            title(o.skill.id),
+      !companion &&
+        choices
+          .filter((o) => !o.equipped)
+          .map((o) =>
             h(
-              "span",
-              { class: "loadout-buttons" },
-              action("Add", {
-                key: `loadout-add:${o.skill.id}`,
-                data: { edit: "loadout-add", skill: o.skill.id },
-                blocker: o.equipBlocker,
-                run: () => attempt(withLoadoutSkill(content, build, o.skill.id)),
-              }),
+              "div",
+              {
+                class: "loadout-row",
+                title: tip(o.skill.id),
+                attrs: { "data-skill": o.skill.id },
+              },
+              h("kbd", { class: "off" }, "–"),
+              title(o.skill.id),
+              h(
+                "span",
+                { class: "loadout-buttons" },
+                action("Add", {
+                  key: `loadout-add:${o.skill.id}`,
+                  data: { edit: "loadout-add", skill: o.skill.id },
+                  blocker: o.equipBlocker,
+                  run: () => attempt(withLoadoutSkill(content, build, o.skill.id)),
+                }),
+              ),
             ),
-            written(o.skill.id),
           ),
-        ),
       // An entry the rules would not offer (a damaged saved build) can still be taken out.
-      build.loadout.some((id) => !byId.has(id)) &&
-        h(
-          "p",
-          { class: "why soft" },
-          companion
-            ? "Some rules are not usable by this companion."
-            : "Some equipped skills are not usable by this build.",
-        ),
+      !companion &&
+        build.loadout.some((id) => !byId.has(id)) &&
+        h("p", { class: "why soft" }, "Some equipped skills are not usable by this build."),
       // A companion's reactions are rules too: they fire on their own, so they have no place in the order.
       companion && reactions.length > 0 && h("h4", null, "Reactions, on their own"),
       companion &&
@@ -1123,6 +1176,8 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
   }
 
   function renderOutcome(result: BuildResult): void {
+    const companion = buildHolder(content, build) === "companion";
+    const party = partyNow();
     replace(
       outcome,
       h("h3", null, "In a fight"),
@@ -1130,11 +1185,17 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
       h(
         "h3",
         null,
-        buildHolder(content, build) === "companion"
-          ? `Rules, in order (${build.loadout.length} of ${content.rules.loadoutLimit})`
+        companion
+          ? `Rules, in order (${ruleOrder(content, build).length})`
           : `Loadout (${build.loadout.length} of ${content.rules.loadoutLimit})`,
       ),
       loadoutBox(result),
+      // What this build does to the rest of the party, as it is edited (D28).
+      party &&
+        comboPanel(content, party.members, {
+          compact: true,
+          about: "With this build as it is now, before you use it.",
+        }),
       h("h3", null, "Equipment"),
       gearBox(),
     );
@@ -1150,12 +1211,14 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
     const result = buildResult(content, build);
     const points = pointsSummary(content, build);
     // For scripts and tests: the state of the build at a glance.
+    root.dataset.build = build.id;
     root.dataset.level = String(build.level);
     root.dataset.pointsLeft = String(points.left);
     root.dataset.equipment = String(build.equipment.length);
-    root.dataset.loadout = String(build.loadout.length);
-    // The loadout in order: for a companion, its rules from the first tried to the last.
-    root.dataset.rules = build.loadout.join(",");
+    // The loadout in order: for a companion, its rules from the first tried to the last (D30).
+    const order = ruleOrder(content, build);
+    root.dataset.loadout = String(order.length);
+    root.dataset.rules = order.join(",");
     root.dataset.holder = buildHolder(content, build);
     root.dataset.legal = result.problems.length === 0 ? "yes" : "no";
 

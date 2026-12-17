@@ -1,16 +1,26 @@
 import { describe, expect, it } from "vitest";
 import {
+  attackCost,
   attackTargets,
+  chooseCommand,
   currentUnit,
+  hex,
   hexKey,
   reachableHexes,
   skillBlocker,
+  skillSummary,
   skillTargets,
   type CombatState,
   type Command,
   type Hex,
 } from "@dungeonsurge/core";
-import { actionBar, buttonForKey, nothingLeftToDo } from "../src/actions.ts";
+import {
+  actionBar,
+  buttonForKey,
+  canStillAct,
+  nothingLeftToDo,
+  pointPips,
+} from "../src/actions.ts";
 import { createFight, type Fight, type FightDeps } from "../src/fight/controller.ts";
 import { inspectedUnit, type Animator } from "../src/fight/state.ts";
 import { computeHighlights, NO_HIGHLIGHTS } from "../src/highlights.ts";
@@ -26,14 +36,21 @@ import {
 } from "../src/rules.ts";
 import type { FightChoice } from "../src/setup/model.ts";
 import { createStore } from "../src/store.ts";
-import { AUTO_ROUND_CAP } from "../src/timing.ts";
+import { AI_DELAY_MS, AI_FOLLOW_MS, AUTO_ROUND_CAP } from "../src/timing.ts";
 import {
+  afflict,
   companionChoice,
   companionFight,
   content,
+  fightOf,
   firstChoice,
+  INVENTED,
+  payoffData,
+  payoffParty,
+  plainEnemy,
   playerPreset,
   unitOfPart,
+  unitOn,
 } from "./helpers.ts";
 
 /** A fight whose pauses take no time, so a test can wait for it to come to rest. */
@@ -43,6 +60,7 @@ function fightFor(
     auto?: boolean;
     animator?: Animator;
     choose?: FightDeps["choose"];
+    wait?: FightDeps["wait"];
     autoRoundCap?: number;
     /** The fight to play. Default: the first encounter and the first party of the data. */
     choice?: FightChoice;
@@ -53,7 +71,7 @@ function fightFor(
   return createFight(
     {
       content,
-      wait: () => Promise.resolve(),
+      wait: options.wait ?? (() => Promise.resolve()),
       ...(options.animator ? { animator: options.animator } : {}),
       ...(options.choose ? { choose: options.choose } : {}),
       ...(options.autoRoundCap !== undefined ? { autoRoundCap: options.autoRoundCap } : {}),
@@ -411,7 +429,198 @@ describe("fight controller", () => {
     const s = fight.store.get();
     expect(s.busy).toBe(false);
     expect(s.view).toBe(s.state);
-    expect(s.log).toHaveLength(fight.events().length);
+    // One line per event, but for the action points an action costs: those show on the display.
+    const spoken = fight.events().filter((event) => event.type !== "actionPointsChanged");
+    expect(s.log).toHaveLength(spoken.length);
+  });
+});
+
+describe("a turn of several actions (D29)", () => {
+  /**
+   * A fight played by script until the player's character has an enemy in
+   * reach of its basic attack, the points for two attacks, and is still
+   * facing an enemy after the first.
+   */
+  async function atDoubleAttack(): Promise<{ fight: Fight; target: string }> {
+    for (let seed = 1; seed <= 30; seed++) {
+      const fight = fightFor({ seed });
+      for (let i = 0; i < 400; i++) {
+        const state = fight.store.get().state;
+        const unit = currentUnit(state);
+        if (!unit || state.winner !== null) break;
+        const target = isPlayerControlled(unit) ? attackTargets(state)[0] : undefined;
+        const victim = target === undefined ? undefined : state.units[target];
+        const rich = (state.turn?.actionPoints ?? 0) >= 2 * attackCost(unit);
+        // Enough HP left that one blow cannot end it.
+        if (target !== undefined && victim && rich && victim.hp > victim.maxHp * 0.8) {
+          await fight.whenIdle();
+          return { fight, target };
+        }
+        fight.step();
+      }
+      fight.dispose();
+    }
+    throw new Error("no turn with two attacks to make in 30 fights");
+  }
+
+  it("after an attack the player keeps the turn, and can attack again while the points last", async () => {
+    const { fight, target } = await atDoubleAttack();
+    const before = fight.store.get().state;
+    const unit = acting(before);
+    const cost = attackCost(unit);
+    const points = before.turn?.actionPoints ?? 0;
+    const position = before.units[target]?.position as Hex;
+
+    fight.click(position);
+    await fight.whenIdle();
+    const once = fight.store.get();
+    expect(fight.commands().at(-1)).toEqual({ type: "attack", target });
+    // Still the same unit's turn, the price paid, and the fight waits for the player again.
+    expect(once.state.turn?.unit).toBe(unit.id);
+    expect(once.state.turn?.actionPoints).toBe(points - cost);
+    expect(once.busy).toBe(false);
+    expect(once.mode).toEqual({ kind: "move" });
+    expect(attackBlocker(once.state)).toBeNull();
+
+    fight.click(position);
+    await fight.whenIdle();
+    const twice = fight.store.get();
+    expect(fight.commands().slice(-2)).toEqual([
+      { type: "attack", target },
+      { type: "attack", target },
+    ]);
+    expect(twice.state.turn?.unit).toBe(unit.id);
+    expect(twice.state.turn?.actionPoints).toBe(points - 2 * cost);
+    // The turn is never ended for the player, even with nothing left to pay with: Space does that.
+    expect(twice.busy).toBe(false);
+    const sent = fight.commands().length;
+    fight.endTurn();
+    expect(fight.commands()[sent]).toEqual({ type: "endTurn" });
+    await fight.whenIdle();
+  });
+
+  it("an action the points no longer pay for is refused in the core's sentence, and the turn goes on", async () => {
+    const { fight } = await atDoubleAttack();
+    const s = fight.store.get();
+    const unit = acting(s.state);
+    // Attack by script until the points no longer pay for one.
+    const cost = attackCost(unit);
+    while ((fight.store.get().state.turn?.actionPoints ?? 0) >= cost) {
+      const target = attackTargets(fight.store.get().state)[0];
+      if (target === undefined) throw new Error("nobody left to attack");
+      fight.command({ type: "attack", target });
+    }
+    const poor = fight.store.get().state;
+    expect(poor.turn?.unit).toBe(unit.id);
+
+    fight.chooseAttack();
+    const after = fight.store.get();
+    expect(after.notice).toMatchObject({ kind: "error", text: attackBlocker(poor) });
+    expect(after.notice?.text).toMatch(/action point/);
+    expect(after.mode).toEqual({ kind: "move" });
+    expect(after.state.turn?.unit).toBe(unit.id);
+  });
+
+  it("the points on screen go down when the attack's own event plays, on a scale that stays the turn's", async () => {
+    const { fight, target } = await atDoubleAttack();
+    const start = fight.store.get();
+    const points = start.state.turn?.actionPoints ?? 0;
+    const cost = attackCost(acting(start.state));
+    // At rest the scale is what the turn began with.
+    expect(start.turnPoints).toBe(points);
+
+    const shown: Array<{ points: number | undefined; scale: number; busy: boolean }> = [];
+    const stop = fight.store.subscribe((s) =>
+      shown.push({ points: s.view.turn?.actionPoints, scale: s.turnPoints, busy: s.busy }),
+    );
+    fight.click(start.state.units[target]?.position as Hex);
+    await fight.whenIdle();
+    stop();
+
+    // While the command plays, the view first still shows the points before, then the points after.
+    const playing = shown.filter((step) => step.busy).map((step) => step.points);
+    expect(playing[0]).toBe(points);
+    expect(playing).toContain(points - cost);
+    expect(playing.every((value) => value === points || value === points - cost)).toBe(true);
+    // The spent points stay on the display, hollow: the scale does not shrink.
+    expect(shown.every((step) => step.scale === points)).toBe(true);
+    expect(fight.store.get().turnPoints).toBe(points);
+  });
+
+  it("an AI that goes on with its turn waits less than before its first command", async () => {
+    // The pause right before each AI command, with whose turn and round it was.
+    let last = 0;
+    const pauses: Array<{ turn: string; ms: number }> = [];
+    const fight = fightFor({
+      seed: 5,
+      auto: true,
+      autoRoundCap: 3,
+      wait: (ms) => {
+        last = ms;
+        return Promise.resolve();
+      },
+      choose: (data, state) => {
+        pauses.push({ turn: `${state.round}:${state.turn?.unit}`, ms: last });
+        return chooseCommand(data, state);
+      },
+    });
+    fight.start();
+    await fight.whenIdle();
+
+    const speed = fight.store.get().speed;
+    const first = pauses.filter((pause, i) => pauses[i - 1]?.turn !== pause.turn);
+    const later = pauses.filter((pause, i) => pauses[i - 1]?.turn === pause.turn);
+    expect(first.length).toBeGreaterThan(0);
+    expect(later.length).toBeGreaterThan(0);
+    expect(new Set(first.map((pause) => pause.ms))).toEqual(new Set([AI_DELAY_MS / speed]));
+    expect(new Set(later.map((pause) => pause.ms))).toEqual(new Set([AI_FOLLOW_MS / speed]));
+  });
+});
+
+describe("the action point display (D29)", () => {
+  it("one pip per point: what is left, what is spent, and what an action would cost", () => {
+    expect(pointPips(6, 6)).toEqual(["left", "left", "left", "left", "left", "left"]);
+    expect(pointPips(4, 6)).toEqual(["left", "left", "left", "left", "spent", "spent"]);
+    // Looking at an action of 3: the last three points left are the ones it would take.
+    expect(pointPips(4, 6, 3)).toEqual(["left", "cost", "cost", "cost", "spent", "spent"]);
+    expect(pointPips(0, 3)).toEqual(["spent", "spent", "spent"]);
+  });
+
+  it("grows when a refund or a status takes the unit above what the turn began with", () => {
+    expect(pointPips(7, 6)).toHaveLength(7);
+    expect(pointPips(7, 6).every((pip) => pip === "left")).toBe(true);
+  });
+
+  it("an action too dear shows what is missing instead of what it would spend", () => {
+    expect(pointPips(2, 6, 4)).toEqual(["left", "left", "lacking", "lacking", "spent", "spent"]);
+    // Dearer than the whole scale: the display stretches to the price.
+    expect(pointPips(1, 3, 5)).toEqual(["left", "lacking", "lacking", "lacking", "lacking"]);
+  });
+});
+
+describe("a payoff on the action bar (D28)", () => {
+  // The data has no payoff yet: Telling Blow and Mark are written for the tests (`payoffData`).
+  const data = payoffData();
+  const [leader, companion] = payoffParty(data);
+  if (!leader || !companion) throw new Error("the party needs a leader and a companion");
+
+  it("flags the skill whose payoff a target in reach would give right now", () => {
+    const state = fightOf(data, [
+      { spec: leader.spec, team: "players", at: hex(0, 0) },
+      { spec: companion.spec, team: "players", at: hex(-1, 0) },
+      { spec: plainEnemy(data), team: "monsters", at: hex(1, 0) },
+    ]);
+    const ui = { state, view: state, mode: { kind: "move" } as const };
+    const flagged = (interactive = true): string[] =>
+      actionBar(data, { ...ui, interactive })
+        .buttons.filter((button) => button.paysOff)
+        .map((button) => button.id);
+    expect(flagged()).toEqual([]);
+
+    afflict(state, unitOn(state, hex(1, 0)).id, INVENTED.marked);
+    expect(flagged()).toEqual([INVENTED.blow]);
+    // Not while the AI or an animation has the floor: nothing can be aimed then.
+    expect(flagged(false)).toEqual([]);
   });
 });
 
@@ -638,6 +847,53 @@ describe("action bar", () => {
     expect(bar.buttons[0]?.blocker).toBe(attackBlocker(s.state));
   });
 
+  it("every action shows what it costs in action points; End turn costs none (D29)", async () => {
+    const fight = await atPlayerTurn();
+    const s = fight.store.get();
+    const unit = acting(s.state);
+    const bar = actionBar(content, { ...s, interactive: true });
+    expect(bar.buttons.map((b) => b.cost)).toEqual([
+      attackCost(unit),
+      ...unit.loadout.map((id) => skillSummary(content, unit, id)?.apCost),
+      null,
+    ]);
+    // The basic attack says its price in its details too.
+    expect(bar.buttons[0]?.details[0]).toMatch(/^\d+ action points?\.$/);
+    // While somebody else acts the prices are still printed: they are the character's, not the turn's.
+    const waiting = actionBar(content, { ...s, interactive: false });
+    expect(waiting.buttons.map((b) => b.cost)).toEqual(bar.buttons.map((b) => b.cost));
+    expect(waiting.buttons.some((b) => b.short)).toBe(false);
+  });
+
+  it("what the points left cannot pay for is blocked, with the core's sentence", async () => {
+    const fight = await atPlayerTurn();
+    const s = fight.store.get();
+    const turn = s.state.turn;
+    if (!turn) throw new Error("the fight is over");
+    const fresh = actionBar(content, { ...s, interactive: true });
+    expect(fresh.buttons.some((b) => b.short)).toBe(false);
+    expect(canStillAct(fresh)).toBe(true);
+
+    const poor = { ...s.state, turn: { ...turn, actionPoints: 1 } };
+    const bar = actionBar(content, { ...s, state: poor, interactive: true });
+    for (const button of bar.buttons) {
+      if (button.cost === null) continue;
+      expect(button.short, button.id).toBe(button.cost > 1);
+      if (!button.short) continue;
+      expect(button.blocker, button.id).toBe(
+        button.kind === "attack" ? attackBlocker(poor) : skillBlocker(content, poor, button.id),
+      );
+      expect(button.blocker, button.id).toMatch(/action point/);
+    }
+    expect(bar.buttons.some((b) => b.short)).toBe(true);
+    // With nothing left at all, no action is: only End turn stays.
+    const broke = { ...s.state, turn: { ...turn, actionPoints: 0 } };
+    const none = actionBar(content, { ...s, state: broke, interactive: true });
+    expect(canStillAct(none)).toBe(false);
+    expect(none.buttons.filter((b) => b.kind !== "end").every((b) => b.short)).toBe(true);
+    expect(none.buttons.find((b) => b.kind === "end")?.blocker).toBeNull();
+  });
+
   it("shows the buttons but leaves them dead while the AI or an animation has the floor", async () => {
     const fight = await atPlayerTurn();
     const s = fight.store.get();
@@ -714,8 +970,14 @@ describe("the prompt under the arena", () => {
     const fight = await atPlayerTurn();
     const s = fight.store.get();
     const unit = acting(s.state);
-    expect(hintFor(content, { ...s, name })).toContain(`[${unit.id}]: click a blue hex to move`);
-    expect(hintFor(content, { ...s, mode: { kind: "attack" }, name })).toMatch(/^Attack: click/);
+    // What is left of the turn first, then what to do with it.
+    const left = `${s.state.turn?.actionPoints} action points and ${s.state.turn?.movementLeft} hexes left`;
+    expect(hintFor(content, { ...s, name })).toBe(
+      `[${unit.id}]: ${left}. Click a blue hex to move, pick an action, or press Space to end the turn.`,
+    );
+    expect(hintFor(content, { ...s, mode: { kind: "attack" }, name })).toBe(
+      `Attack (${attackCost(unit)} action points): click a highlighted enemy. Esc cancels.`,
+    );
     expect(hintFor(content, { ...s, auto: true, name })).toMatch(/^Auto is on/);
   });
 

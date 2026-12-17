@@ -12,7 +12,14 @@ import {
   type CombatState,
   type Hex,
 } from "@dungeonsurge/core";
-import { pathTo, strikePreviews, type AimedAction, type StrikePreview } from "./rules.ts";
+import {
+  pathTo,
+  payoffPreviews,
+  strikePreviews,
+  type AimedAction,
+  type PayoffPreview,
+  type StrikePreview,
+} from "./rules.ts";
 
 /** What a click on the arena means right now. */
 export type UiMode = { kind: "move" } | { kind: "attack" } | { kind: "skill"; skill: string };
@@ -39,6 +46,13 @@ export interface Highlights {
   aimed: AimedAction | null;
   /** The weapon strikes `aimed` would make on `focus`: hit chance and expected damage. */
   previews: StrikePreview[];
+  /**
+   * A skill with a payoff is aimed (D28): the units in its reach that carry
+   * the setup it pays off on, whichever target would catch them.
+   */
+  payoffUnits: PayoffPreview[];
+  /** Where that payoff would hold if the skill were used on `focus`. */
+  payoffs: PayoffPreview[];
 }
 
 export const NO_HIGHLIGHTS: Highlights = {
@@ -53,6 +67,8 @@ export const NO_HIGHLIGHTS: Highlights = {
   path: [],
   aimed: null,
   previews: [],
+  payoffUnits: [],
+  payoffs: [],
 };
 
 export function computeHighlights(
@@ -112,18 +128,30 @@ export function computeHighlights(
       };
     }
     case "skill": {
+      const skill = indexContent(content).skills.get(mode.skill);
       const targets = skillTargets(content, state, mode.skill);
       const focus = hovered(targets) ?? only(targets);
       const aimed: AimedAction = { kind: "skill", skill: mode.skill };
+      // Only a skill with a payoff has setups to look for.
+      const payoffUnits: PayoffPreview[] = [];
+      if (skill?.payoff) {
+        for (const target of targets) {
+          for (const found of payoffPreviews(content, state, mode.skill, target)) {
+            if (!payoffUnits.some((known) => known.unit === found.unit)) payoffUnits.push(found);
+          }
+        }
+      }
       return {
         ...NO_HIGHLIGHTS,
         kind: "skill",
-        aim: indexContent(content).skills.get(mode.skill)?.targeting?.target ?? "",
+        aim: skill?.targeting?.target ?? "",
         targets,
         focus,
         area: focus ? skillArea(content, state, mode.skill, focus) : [],
         aimed,
         previews: focus ? strikePreviews(content, state, aimed, focus) : [],
+        payoffUnits,
+        payoffs: focus && skill?.payoff ? payoffPreviews(content, state, mode.skill, focus) : [],
       };
     }
   }

@@ -1,13 +1,24 @@
 /** The panel that describes one unit. Everything on it is read from the unit and the data. */
 import { indexContent, type Content } from "@dungeonsurge/content";
 import {
+  actionPointsPerTurn,
   effectiveMovement,
+  skillSummary,
   unitResources,
   type StatusInstance,
   type TurnState,
   type Unit,
 } from "@dungeonsurge/core";
-import { describeAttack, describeOnHit, jobName, resourceInfo, skillName } from "../describe.ts";
+import { pointPips } from "../actions.ts";
+import { ruleStanding, type ComboMember } from "../comboText.ts";
+import {
+  attackFact,
+  describeAttack,
+  describeOnHit,
+  jobName,
+  resourceInfo,
+  skillName,
+} from "../describe.ts";
 import { h, type Child } from "../dom.ts";
 import type { UnitLabel } from "../labels.ts";
 import { unitPart, type UnitPart } from "../rules.ts";
@@ -18,11 +29,23 @@ import {
   ruleText,
   skillTooltip,
 } from "../skillText.ts";
-import { count, formatNumber, percent, titleCase } from "../text.ts";
+import { andList, count, formatNumber, percent, titleCase } from "../text.ts";
 
 export interface UnitCardOptions {
-  /** The turn in progress, when this is the acting unit: shows movement and actions left. */
+  /** The turn in progress, when this is the acting unit: shows action points and movement left. */
   turn?: TurnState | null;
+  /** The most action points the acting unit has had this turn: how many pips to draw (D29). */
+  turnPoints?: number;
+  /**
+   * The statuses on this unit that a skill of the player's loadout pays off
+   * on (D28), each with the names of those skills (`exploitableStatuses`).
+   */
+  exploitable?: ReadonlyMap<string, readonly string[]>;
+  /**
+   * The player's side as its combos are read, leader first: says which of a
+   * companion's rules are idle with this party (D30).
+   */
+  party?: readonly ComboMember[];
   /** Display name of a unit id: says who provoked a taunted unit. */
   name?(id: string): string;
   /** Display name of the player's own character: a companion's rules name it. */
@@ -63,6 +86,8 @@ export function unitCard(
   const pools = unitResources(content, unit);
   const pooled = new Set(pools.map((pool) => pool.resource));
   const part = unitPart(unit);
+  // What a turn starts with, with what its statuses add or take (D29).
+  const points = unit.downed ? unit.actionPoints : actionPointsPerTurn(content, unit);
   // A companion's job says what it is there for ("Melee protector").
   const duty = unit.tags.flatMap((tag) => index.jobs.get(tag)?.role ?? [])[0];
   const companion = part === "companion";
@@ -117,7 +142,7 @@ export function unitCard(
       ),
     bar("hp", "HP", unit.hp, unit.maxHp),
     unit.maxMana > 0 && bar("mana", "Mana", unit.mana, unit.maxMana),
-    options.turn && turnRow(content, unit, options.turn),
+    options.turn && turnRow(unit, options.turn, options.turnPoints ?? 0),
     h(
       "div",
       { class: "stat-grid" },
@@ -142,9 +167,16 @@ export function unitCard(
         "Hexes per turn, with what its statuses change.",
       ),
       fact(
+        "Points",
+        points === unit.actionPoints
+          ? formatNumber(unit.actionPoints)
+          : `${formatNumber(points)} (of ${formatNumber(unit.actionPoints)})`,
+        "Action points at the start of each of its turns, with what its statuses change. Attacks and skills cost some; moving costs none.",
+      ),
+      fact(
         "Attack",
-        `${unit.attack.damage} (${unit.attack.stat.toUpperCase()}), range ${unit.attack.range}`,
-        describeAttack(content, unit.attack),
+        `${attackFact(content, unit.attack)}`,
+        `${describeAttack(content, unit.attack)}. One attack costs ${count(unit.attack.ap, "action point")}.`,
       ),
     ),
     section(
@@ -172,7 +204,7 @@ export function unitCard(
     ),
     // A companion's loadout is its rules, first one first (D23): each is shown with its trigger.
     companion
-      ? ruleList(content, unit, options.leader)
+      ? ruleList(content, unit, options.leader, options.party)
       : section(
           "Skills",
           unit.loadout.map((id) => skillPill(content, unit, id)),
@@ -208,8 +240,14 @@ function readiness(content: Content, unit: Unit, id: string): HTMLElement {
  * A companion's rules in the order it tries them, each with its trigger in
  * words and whether it is on cooldown, then what it does with none to apply.
  */
-function ruleList(content: Content, unit: Unit, leader: string | undefined): HTMLElement {
+function ruleList(
+  content: Content,
+  unit: Unit,
+  leader: string | undefined,
+  party: readonly ComboMember[] | undefined,
+): HTMLElement {
   const words = leader === undefined ? {} : { leader };
+  const member = party?.findIndex((m) => m.spec === unit) ?? -1;
   return h(
     "div",
     { class: "card-section rules" },
@@ -220,12 +258,17 @@ function ruleList(content: Content, unit: Unit, leader: string | undefined): HTM
       unit.loadout.map((id, i) => {
         const rule = ruleText(content, unit, id, words);
         const waiting = (unit.cooldowns[id] ?? 0) > 0;
+        const cost = skillSummary(content, unit, id)?.apCost ?? 0;
+        // With this party the rule can never apply: say so, and what is missing.
+        const standing =
+          party && member >= 0 ? ruleStanding(content, party, member, id) : undefined;
+        const idle = standing?.state === "idle";
         return h(
           "li",
           {
-            class: `rule${waiting ? " on-cooldown" : ""}`,
+            class: `rule${waiting ? " on-cooldown" : ""}${idle ? " is-idle" : ""}`,
             title: skillTooltip(content, unit, id).join("\n"),
-            attrs: { "data-rule": id },
+            attrs: { "data-rule": id, "data-standing": standing?.state },
           },
           h("span", { class: "rule-number" }, `${i + 1}.`),
           h(
@@ -235,10 +278,11 @@ function ruleList(content: Content, unit: Unit, leader: string | undefined): HTM
               "div",
               { class: "rule-name" },
               h("b", null, skillName(content, id)),
-              h("span", { class: "muted" }, ` ${unit.skills[id] ?? 0} · `),
+              h("span", { class: "muted" }, ` ${unit.skills[id] ?? 0} · ${cost} AP · `),
               readiness(content, unit, id),
             ),
             h("div", { class: "rule-when" }, rule.when),
+            idle && h("div", { class: "rule-standing is-idle" }, standing.text),
           ),
         );
       }),
@@ -304,11 +348,17 @@ function statusPill(content: Content, s: StatusInstance, options: UnitCardOption
     count(s.turnsLeft, "turn"),
     ...(s.charges !== undefined ? [count(s.charges, "charge")] : []),
   ];
+  // A setup the player's own loadout pays off on (D28): flagged, with the skills.
+  const exploiters = options.exploitable?.get(s.status) ?? [];
   return h(
     "span",
     {
-      class: `pill polarity-${status?.polarity ?? "unknown"}`,
+      class: `pill polarity-${status?.polarity ?? "unknown"}${exploiters.length > 0 ? " is-exploitable" : ""}`,
+      attrs: { "data-status": s.status, "data-exploitable": exploiters.length > 0 },
       title: [
+        exploiters.length > 0
+          ? `Exploitable: your ${andList([...exploiters])} ${exploiters.length === 1 ? "pays" : "pay"} off on it.`
+          : "",
         status?.description ?? "",
         ...rules.map((rule) => `${titleCase(rule)}.`),
         // The engine's count: a status gained on the unit's own turn shows one more until that turn ends.
@@ -320,6 +370,7 @@ function statusPill(content: Content, s: StatusInstance, options: UnitCardOption
     h("i", { class: "dot", style: { background: status?.color ?? "#cccccc" } }),
     `${status?.name ?? titleCase(s.status)}${by} `,
     h("span", { class: "muted" }, facts.join(" · ")),
+    exploiters.length > 0 && h("span", { class: "exploit-mark" }, " payoff"),
   );
 }
 
@@ -379,23 +430,36 @@ function pips(left: number, total: number): HTMLElement {
   );
 }
 
-function turnRow(content: Content, unit: Unit, turn: TurnState): HTMLElement {
+/** What is left of the acting unit's turn: its action points first (D29), then its movement. */
+function turnRow(unit: Unit, turn: TurnState, turnPoints: number): HTMLElement {
+  const scale = Math.max(turnPoints, turn.actionPoints);
   return h(
     "div",
     { class: "turn-row" },
+    h(
+      "span",
+      {
+        class: "turn-points",
+        title:
+          "Action points left this turn: attacks and skills cost some, moving costs none. What is left when the turn ends is lost.",
+      },
+      "Action points ",
+      h(
+        "span",
+        { class: "pips" },
+        pointPips(turn.actionPoints, scale).map((pip) =>
+          h("i", { class: pip === "spent" ? "pip" : "pip on" }),
+        ),
+      ),
+      h("b", null, ` ${turn.actionPoints}`),
+      h("span", { class: "muted" }, ` / ${scale}`),
+    ),
     h(
       "span",
       { title: "Hexes this unit can still walk this turn" },
       "Movement ",
       pips(turn.movementLeft, unit.movement),
       ` ${turn.movementLeft}`,
-    ),
-    h(
-      "span",
-      { title: "Action points left this turn: attacks and skills cost some, moving costs none" },
-      "Action points ",
-      pips(turn.actionPoints, Math.max(turn.actionPoints, unit.actionPoints)),
-      ` ${turn.actionPoints}`,
     ),
   );
 }

@@ -1,10 +1,10 @@
 /** Builds the `Names` the log needs from the game data and the fight as currently shown. */
-import { indexContent, skillAttributes, type Content } from "@dungeonsurge/content";
+import { indexContent, skillAttributes, statusesCaused, type Content } from "@dungeonsurge/content";
 import { hexKey, leaderFocus, leaderOf, unitAt, type CombatState } from "@dungeonsurge/core";
 import { resourceName, skillName, statusName, terrainName } from "./describe.ts";
 import { unitLabels } from "./labels.ts";
 import type { Names } from "./log.ts";
-import { unitPart } from "./rules.ts";
+import { exploitingSkills, unitPart } from "./rules.ts";
 import { describeTrigger } from "./skillText.ts";
 
 export function createNames(content: Content, view: CombatState): Names {
@@ -22,6 +22,7 @@ export function createNames(content: Content, view: CombatState): Names {
     },
     isUnit: (id) => id in view.units,
     mana: (id) => view.units[id]?.mana,
+    actionPoints: (id) => (view.turn?.unit === id ? view.turn.actionPoints : undefined),
     hasFlag: (id, flag) =>
       view.units[id]?.statuses.some((s) => (s.flags as string[] | undefined)?.includes(flag)) ??
       false,
@@ -46,6 +47,11 @@ export function createNames(content: Content, view: CombatState): Names {
           target: aimed && aimed.team === user.team ? unit(aimed.id) : "it",
           leader: leader ? unit(leader.id) : "the leader",
           brief: true,
+          // What the rule sets up, and what the leader has to exploit it with (D28).
+          setup: statusesCaused(content, skill),
+          exploiters: leader
+            ? exploitingSkills(content, leader, skill).map((id) => skillName(content, id))
+            : [],
           seen: aimed
             ? {
                 statuses: aimed.statuses.map((s) => s.status),

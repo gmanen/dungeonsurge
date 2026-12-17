@@ -1,8 +1,9 @@
 /**
  * One build of the party in words: jobs, level, stats, skills, gear with
  * rarity colours and affixes. The player's character lists its loadout; a
- * companion lists its rules in the order it tries them, each with its trigger
- * and its action written out (D23).
+ * companion lists its rules in the order it tries them (every active skill it
+ * has learned, D30), each with its trigger and its action written out (D23)
+ * and whether it is live or idle with the party at hand.
  */
 import {
   buildHolder,
@@ -10,7 +11,10 @@ import {
   type CharacterBuild,
   type Content,
 } from "@dungeonsurge/content";
+import { skillSummary } from "@dungeonsurge/core";
+import { ruleStanding, type ComboMember } from "../comboText.ts";
 import {
+  attackFact,
   describeAffixEffect,
   describeAttack,
   itemFacts,
@@ -26,6 +30,11 @@ import { buildResult } from "./editor.ts";
 export interface BuildSummaryOptions {
   /** Lay the card out in columns: for the one wide card of the player's character. */
   wide?: boolean;
+  /**
+   * The party the build fights in, as its combos are read, and the build's
+   * place in it: a companion's rules then say whether they are live or idle.
+   */
+  party?: { members: readonly ComboMember[]; member: number };
 }
 
 export function buildSummary(
@@ -42,9 +51,16 @@ export function buildSummary(
   const spec = result.spec;
   const levels = spec?.skills ?? build.skills;
 
+  /** "3 AP" for an active skill: what one use costs (D29). */
+  const price = (id: string): string => {
+    const cost = spec ? (skillSummary(content, spec, id)?.apCost ?? 0) : 0;
+    return cost > 0 ? `${cost} AP` : "";
+  };
+
   const skillLine = (id: string, note?: string): HTMLElement => {
     const skill = index.skills.get(id);
     const innate = skill?.innate === true && (build.skills[id] ?? 0) === 0;
+    const notes = [note ?? price(id)].filter((text) => text !== "");
     return h(
       "li",
       // The numbers the rules core works out for this build (`skillSummary`).
@@ -53,7 +69,7 @@ export function buildSummary(
       h(
         "span",
         { class: "muted" },
-        ` ${innate ? "innate" : (levels[id] ?? 0)}${note ? ` · ${note}` : ""}`,
+        ` ${innate ? "innate" : (levels[id] ?? 0)}${notes.length > 0 ? ` · ${notes.join(" · ")}` : ""}`,
       ),
     );
   };
@@ -61,9 +77,16 @@ export function buildSummary(
   /** One rule of a companion: its place, its name, when it applies and what it then does. */
   const ruleLine = (id: string, position: number): HTMLElement => {
     const rule = spec ? ruleText(content, spec, id) : null;
+    const party = options.party;
+    const standing =
+      party && party.member >= 0 ? ruleStanding(content, party.members, party.member, id) : null;
+    const cost = price(id);
     return h(
       "li",
-      { class: "rule", attrs: { "data-rule": id } },
+      {
+        class: `rule${standing?.state === "idle" ? " is-idle" : ""}`,
+        attrs: { "data-rule": id, "data-standing": standing?.state },
+      },
       h("span", { class: "rule-number" }, `${position + 1}.`),
       h(
         "div",
@@ -72,7 +95,13 @@ export function buildSummary(
           "div",
           { class: "rule-name" },
           h("b", null, skillName(content, id)),
-          h("span", { class: "muted" }, ` ${levels[id] ?? 0}`),
+          h("span", { class: "muted" }, ` ${levels[id] ?? 0}${cost ? ` · ${cost}` : ""}`),
+          standing &&
+            h(
+              "span",
+              { class: `standing-badge is-${standing.state}`, title: standing.text },
+              standing.state,
+            ),
         ),
         rule
           ? [
@@ -80,13 +109,14 @@ export function buildSummary(
               rule.then.length > 0 && h("div", { class: "rule-then" }, rule.then.join(" ")),
             ]
           : h("div", { class: "rule-when" }, index.skills.get(id)?.description ?? ""),
+        standing?.state === "idle" && h("div", { class: "rule-standing is-idle" }, standing.text),
       ),
     );
   };
 
-  const others = Object.keys(levels).filter(
-    (id) => (levels[id] ?? 0) > 0 && !build.loadout.includes(id),
-  );
+  // What the build fights with: its loadout, or for a companion every active skill it has learned (D30).
+  const fought = companion && spec ? spec.loadout : build.loadout;
+  const others = Object.keys(levels).filter((id) => (levels[id] ?? 0) > 0 && !fought.includes(id));
   const kindOf = (id: string): string | undefined => index.skills.get(id)?.kind;
   const reactions = companion ? others.filter((id) => kindOf(id) === "reaction") : [];
   const rest = others.filter((id) => !reactions.includes(id));
@@ -148,20 +178,29 @@ export function buildSummary(
         ),
         h(
           "span",
+          {
+            class: "fact",
+            title: "Action points per turn: attacks and skills cost some, moving costs none",
+          },
+          h("span", { class: "muted" }, "Points "),
+          result.actionPoints,
+        ),
+        h(
+          "span",
           { class: "fact", title: describeAttack(content, spec.attack) },
           h("span", { class: "muted" }, "Attack "),
-          `${spec.attack.damage} (${spec.attack.stat.toUpperCase()}), range ${spec.attack.range}`,
+          attackFact(content, spec.attack),
         ),
       ),
   ];
 
   const skills: Child = companion
     ? [
-        h("h4", null, `Rules, in order (${build.loadout.length} of ${content.rules.loadoutLimit})`),
+        h("h4", null, `Rules, in order (${fought.length})`),
         h(
           "ol",
           { class: "rule-list" },
-          build.loadout.map(ruleLine),
+          fought.map(ruleLine),
           h(
             "li",
             { class: "rule otherwise" },
