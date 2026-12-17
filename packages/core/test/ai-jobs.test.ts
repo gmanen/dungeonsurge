@@ -32,9 +32,14 @@ const preset = (id: string): UnitSpec =>
     sureContent,
     sureContent.presets.find((p) => p.id === id)!,
   );
+/**
+ * A monster that plays a profile, with 3 action points: the price of one
+ * basic attack, so that the tests it is in are about one decision.
+ */
 const monster = (ai: string, extra: Partial<UnitSpec> = {}): Partial<UnitSpec> => ({
   kind: "monster",
   ai,
+  actionPoints: 3,
   ...extra,
 });
 
@@ -54,16 +59,19 @@ function playTurn(state: CombatState) {
     if (command.type === "endTurn") break;
   }
   const used = eventsOf(events, "skillUsed").map((e) => e.skill);
-  /** The state in which the unit attacked or used a skill, if it did. */
+  /** The state in which the unit first attacked or used a skill, if it did. */
   const acting = before[commands.findIndex((c) => c.type === "attack" || c.type === "skill")];
-  return { state, commands, events, used, acting };
+  /** The state in which the unit used a given skill, if it did. */
+  const when = (skill: string): CombatState | undefined =>
+    before[commands.findIndex((c) => c.type === "skill" && c.skill === skill)];
+  return { state, commands, events, used, acting, when };
 }
 
 const between = (state: CombatState, a: string, b: string): number =>
   hexDistance(state.units[a]!.position, state.units[b]!.position);
 
 describe("a Warrior on autoplay", () => {
-  it("charges an enemy it could not reach on foot, and arrives with momentum", () => {
+  it("charges an enemy it could not reach on foot, arrives with momentum and strikes on", () => {
     // Seven hexes away: four of walking would leave it three short.
     let state = startFight([
       { team: "players", at: [-4, 0], spec: preset("warrior-sword-and-board") },
@@ -72,23 +80,29 @@ describe("a Warrior on autoplay", () => {
     state = turnOf(state, "p1").state;
     const turn = playTurn(state);
     expect(turn.used).toEqual(["charge"]);
-    expect(eventsOf(turn.events, "attacked")).toMatchObject([{ unit: "p1", target: "m1" }]);
+    // The charge strikes, and the action points it leaves pay for more blows.
+    const attacks = eventsOf(turn.events, "attacked");
+    expect(attacks.length).toBeGreaterThanOrEqual(2);
+    for (const attack of attacks) expect(attack).toMatchObject({ unit: "p1", target: "m1" });
     expect(between(turn.state, "p1", "m1")).toBe(1);
-    // Every hex walked and run built momentum; the strike spent it all.
+    // Every hex walked and run built momentum; the first strike spent it all.
     const momentum = eventsOf(turn.events, "resourceChanged").map((e) => e.value);
     expect(Math.max(...momentum)).toBe(4);
     expect(turn.state.units.p1!.resources.momentum).toBe(0);
   });
 
   it("takes the long way round to a strike when that builds more momentum", () => {
-    // The enemy is two hexes away: one step would do, a longer walk hits harder.
+    // The enemy is two hexes away and looks at the Warrior: one step would
+    // do, a longer walk hits harder.
     let state = startFight([
       { team: "players", at: [-2, 0], spec: { ...preset("warrior-sword-and-board"), loadout: [] } },
       { team: "monsters", at: [0, 0], spec: tough },
     ]);
     state = turnOf(state, "p1").state;
+    state.units.m1!.facing = 3; // looks west
     const turn = playTurn(state);
-    expect(turn.commands.map((c) => c.type)).toEqual(["move", "attack", "endTurn"]);
+    // One walk, then every blow it can pay for.
+    expect(turn.commands.map((c) => c.type)).toEqual(["move", "attack", "attack", "endTurn"]);
     expect(turn.acting!.units.p1!.resources.momentum).toBeGreaterThanOrEqual(3);
   });
 
@@ -101,7 +115,7 @@ describe("a Warrior on autoplay", () => {
     state = turnOf(state, "p1").state;
     state.units.m1!.facing = 0; // looks east, at the Warrior
     const turn = playTurn(state);
-    expect(eventsOf(turn.events, "attacked")).toHaveLength(1);
+    expect(eventsOf(turn.events, "attacked")).not.toHaveLength(0);
     expect(eventsOf(turn.events, "reacted")).toEqual([]);
     expect(attackArc(sureContent, turn.acting!.units.p1!.position, state.units.m1!)).not.toBe(
       "front",
@@ -110,16 +124,30 @@ describe("a Warrior on autoplay", () => {
 });
 
 describe("a Thief on autoplay", () => {
-  it("walks behind its target and backstabs", () => {
+  const behindItsTarget = () => {
     let state = startFight([
       { team: "players", at: [2, -1], spec: preset("thief-daggers") },
       { team: "monsters", at: [0, 0], spec: tough },
     ]);
     state = turnOf(state, "p1").state;
     state.units.m1!.facing = 0; // looks east; its back is to the west
-    const turn = playTurn(state);
-    expect(turn.used).toEqual(["backstab"]);
-    expect(turn.acting!.units.p1!.position).toEqual(at(-1, 0));
+    return playTurn(state);
+  };
+
+  it("walks behind its target and backstabs", () => {
+    const turn = behindItsTarget();
+    expect(turn.used).toContain("backstab");
+    expect(turn.when("backstab")!.units.p1!.position).toEqual(at(-1, 0));
+  });
+
+  it("with 6 action points it coats its blade and stabs twice: a Backstab and its dagger", () => {
+    const turn = behindItsTarget();
+    expect([...turn.used].sort()).toEqual(["backstab", "poison-blade"]);
+    // Two weapon strikes: the Backstab's and a plain one.
+    expect(eventsOf(turn.events, "attacked")).toHaveLength(2);
+    expect(turn.commands.filter((c) => c.type === "attack")).toHaveLength(1);
+    // The blade was coated before the last of them: the target is poisoned.
+    expect(turn.state.units.m1!.statuses.map((s) => s.status)).toContain("poison");
   });
 
   it("coats its blade on the way in, while there is nobody to stab yet", () => {
@@ -129,7 +157,8 @@ describe("a Thief on autoplay", () => {
     ]);
     state = turnOf(state, "p1").state;
     const turn = playTurn(state);
-    expect(turn.used).toEqual(["poison-blade"]);
+    expect(turn.used).toContain("poison-blade");
+    expect(eventsOf(turn.events, "attacked")).toEqual([]);
     expect(between(turn.state, "p1", "m1")).toBeLessThan(between(state, "p1", "m1"));
   });
 });
@@ -149,16 +178,21 @@ describe("an Acolyte on autoplay", () => {
     const state = scene();
     state.units.p2!.hp = 20;
     const turn = playTurn(state);
-    expect(turn.used).toEqual(["heal"]);
+    expect(turn.used).toContain("heal");
     expect(eventsOf(turn.events, "healed")).toMatchObject([{ unit: "p2", source: "p1" }]);
-    expect(turn.state.units.p1!.resources.devotion).toBe(1);
+    expect(eventsOf(turn.events, "resourceChanged")[0]).toMatchObject({
+      unit: "p1",
+      resource: "devotion",
+      value: 1,
+    });
   });
 
   it("spends its devotion on a Smite once nobody needs healing", () => {
     const state = scene();
     state.units.p1!.resources.devotion = 3;
     const turn = playTurn(state);
-    expect(turn.used).toEqual(["smite"]);
+    expect(turn.used).toContain("smite");
+    expect(eventsOf(turn.events, "healed")).toEqual([]);
     expect(turn.state.units.p1!.resources.devotion).toBe(0);
   });
 

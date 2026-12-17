@@ -357,7 +357,7 @@ describe("area skills", () => {
     ]);
     const turn = playTurn(apart);
     expect(turn.used).toEqual([]);
-    expect(eventsOf(turn.events, "attacked")).toHaveLength(1);
+    expect(eventsOf(turn.events, "attacked")).not.toHaveLength(0);
 
     // The last enemy standing gets it: there is nothing to keep it for.
     const last = fight([
@@ -378,17 +378,23 @@ describe("area skills", () => {
 });
 
 describe("buffs and preparations", () => {
-  it("are used on the way in, once the fight is a turn away", () => {
+  it("are used on the way in, once the fight is a turn away: as many as it can pay for", () => {
     // Out of reach this turn, but the enemy could be upon the unit on its next one.
-    const state = fight([
+    const units: Placement[] = [
       { team: "players", at: [-4, 0], spec: knows("rally", "brace") },
       { team: "players", at: [-4, 1] },
       { team: "monsters", at: [2, 0], spec: tough },
-    ]);
-    const turn = playTurn(state);
-    expect(turn.used).toHaveLength(1);
-    expect(["rally", "brace"]).toContain(turn.used[0]);
+    ];
+    // Each costs 3 action points: with 6, both.
+    const turn = playTurn(fight(units));
+    expect([...turn.used].sort()).toEqual(["brace", "rally"]);
     expect(eventsOf(turn.events, "moved")).not.toHaveLength(0);
+
+    // With 3, one of them.
+    units[0]!.spec = { ...knows("rally", "brace"), actionPoints: 3 };
+    const one = playTurn(fight(units));
+    expect(one.used).toHaveLength(1);
+    expect(["rally", "brace"]).toContain(one.used[0]);
   });
 
   it("are not spent on the walk while the enemy is still far away", () => {
@@ -402,15 +408,37 @@ describe("buffs and preparations", () => {
     expect(eventsOf(turn.events, "moved")).not.toHaveLength(0);
   });
 
-  it("give way to an attack when an enemy is in reach", () => {
+  it("a preparation worth less than a blow gives way to the attack when an enemy is in reach", () => {
+    // The enemy makes one attack a turn. Bracing takes 30% off it for two
+    // turns: less than the one blow the unit can pay for is worth.
     const state = fight([
-      { team: "players", at: [0, 0], spec: knows("rally", "brace", "ward") },
+      { team: "players", at: [0, 0], spec: { ...knows("brace"), actionPoints: 3 } },
       { team: "players", at: [0, 1] },
-      { team: "monsters", at: [2, 0], spec: tough },
+      { team: "monsters", at: [2, 0], spec: { ...tough, actionPoints: 3 } },
     ]);
     const turn = playTurn(state);
     expect(turn.used).toEqual([]);
     expect(eventsOf(turn.events, "attacked")).toHaveLength(1);
+  });
+
+  it("a buff worth more than a second blow is cast before the first, which gains from it", () => {
+    // Rallying adds 20% to every blow of two fighters for two turns. With 6
+    // action points that beats a second attack; and the attack that is made
+    // comes after it, 20% stronger.
+    const units: Placement[] = [
+      { team: "players", at: [0, 0], spec: knows("rally") },
+      { team: "players", at: [0, 1] },
+      { team: "monsters", at: [2, 0], spec: tough },
+    ];
+    const turn = playTurn(fight(units));
+    expect(turn.commands.filter((x) => x.type !== "move").map((x) => x.type)).toEqual([
+      "skill",
+      "attack",
+      "endTurn",
+    ]);
+    const plain = playTurn(fight([{ ...units[0]!, spec: {} }, ...units.slice(1)]));
+    const dealt = (events: CombatEvent[]) => eventsOf(events, "damaged")[0]!.amount;
+    expect(dealt(turn.events)).toBeGreaterThan(dealt(plain.events));
   });
 
   it("an aura is not used with no ally in its area", () => {
@@ -473,7 +501,7 @@ describe("skills aimed at enemies", () => {
       ]);
       const turn = playTurn(near);
       expect(turn.used).toEqual([]);
-      expect(eventsOf(turn.events, "attacked")).toHaveLength(1);
+      expect(eventsOf(turn.events, "attacked")).not.toHaveLength(0);
     },
   );
 

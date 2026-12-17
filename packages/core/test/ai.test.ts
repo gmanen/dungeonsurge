@@ -67,24 +67,39 @@ function withUnits(
   return copy;
 }
 
+/**
+ * A monster that plays a profile. It has 3 action points, the price of one
+ * basic attack, so that each test below is about one decision; what a unit
+ * does with a whole turn of action points is in ai-turn.test.ts.
+ */
 const monster = (ai: string, extra: Partial<UnitSpec> = {}): Partial<UnitSpec> => ({
   kind: "monster",
   ai,
+  actionPoints: 3,
   ...extra,
 });
+/**
+ * No turn of the AI takes more commands than this, whatever the encounter.
+ * Every action costs at least one of the 6 action points and may come after
+ * a walk, so 12 is as long as a turn could ever get; most take 3 to 6.
+ */
+const MOST_COMMANDS = 12;
 const bow = { range: 4, damage: 6, stat: "dex" };
 const tankStats = { ...spec().stats, con: 40 };
 /** Slow on its feet: 3 hexes a turn instead of 4. */
 const slow = { stats: { ...spec().stats, agi: 0 } };
 
 describe("the AI contract", () => {
-  it("ends the turn when nothing is left to do, and when the fight is over", () => {
+  it("ends the turn once its action points are spent, and when the fight is over", () => {
     let state = startFight([
       { team: "players", at: [0, 0] },
-      { team: "monsters", at: [1, 0], spec: { stats: { ...spec().stats, con: 0 }, level: 1 } },
+      { team: "monsters", at: [1, 0], spec: { stats: tankStats } },
     ]);
     state = turnOf(state, "p1").state;
     const turn = playTurn(state);
+    // 6 action points, 3 for each attack: nothing is left to pay for a third.
+    expect(eventsOf(turn.events, "attacked")).toHaveLength(2);
+    expect(turn.state.winner).toBeNull();
     expect(turn.commands.at(-1)).toEqual({ type: "endTurn" });
 
     const over = { ...state, winner: "players" as const, turn: null };
@@ -117,9 +132,25 @@ describe("the AI contract", () => {
     expect(eventsOf(playTurn(state).events, "attacked")).toHaveLength(1);
   });
 
+  /**
+   * True when a command the engine accepted took the turn forward: it ended
+   * the turn (or the fight), or it left the unit with less movement or fewer
+   * action points. A skill may give its action points back (a payoff, D28):
+   * then it must be on cooldown, so that it cannot be used again this turn.
+   */
+  function progress(before: CombatState, command: Command, after: CombatState): boolean {
+    const unit = before.turn?.unit;
+    if (command.type === "endTurn" || after.turn?.unit !== unit || after.round !== before.round) {
+      return true;
+    }
+    if (command.type === "move") return after.turn!.movementLeft < before.turn!.movementLeft;
+    if (after.turn!.actionPoints < before.turn!.actionPoints) return true;
+    return command.type === "skill" && (after.units[unit!]?.cooldowns[command.skill] ?? 0) > 0;
+  }
+
   describe.each(content.encounters.map((e) => e.id))("in %s", (encounter) => {
     it(
-      "its first choice is always legal and a turn takes a handful of commands",
+      "with the AI on both sides, its first choice is always legal, every command takes the turn forward and no turn takes more than a few commands",
       { timeout: 60_000 },
       () => {
         for (const party of content.parties) {
@@ -140,10 +171,14 @@ describe("the AI contract", () => {
                 choose: (c, state) => {
                   const first = rankCommands(c, state)[0] as Command;
                   const check = applyCommand(c, state, first);
-                  expect(
-                    check.ok,
-                    `${party.id} seed ${seed}: ${JSON.stringify(first)} was refused`,
-                  ).toBe(true);
+                  const where = `${party.id} seed ${seed} round ${state.round}, ${state.turn?.unit}`;
+                  expect(check.ok, `${where}: ${JSON.stringify(first)} was refused`).toBe(true);
+                  if (check.ok) {
+                    expect(
+                      progress(state, first, check.state),
+                      `${where}: ${JSON.stringify(first)} got the turn nowhere`,
+                    ).toBe(true);
+                  }
                   const turn = `${state.round}:${state.turn?.unit}`;
                   if (turn !== turnInProgress) thisTurn = 0;
                   turnInProgress = turn;
@@ -154,8 +189,7 @@ describe("the AI contract", () => {
               },
             );
             expect(result.timedOut, `${party.id} seed ${seed} never ended`).toBe(false);
-            // Movement can be split, so a turn is at most: move, act, move again.
-            expect(longestTurn).toBeLessThanOrEqual(4);
+            expect(longestTurn).toBeLessThanOrEqual(MOST_COMMANDS);
           }
         }
       },
@@ -281,13 +315,13 @@ describe("a kiter", () => {
         if (between(turn.state, "m1", "p1") <= 1) turnsNextToEnemy++;
       } else {
         // The chaser has no profile: autoplay makes it a fighter, which runs straight at the kiter.
-        caught += attacks;
+        if (attacks > 0) caught++;
       }
       state = turn.state;
     }
     expect(shots).toBe(6);
     expect(turnsNextToEnemy).toBe(0);
-    // Only the edge of the arena lets the chaser catch up, once in a while.
+    // Only the edge of the arena lets the chaser catch up, for a turn once in a while.
     expect(caught).toBeLessThanOrEqual(1);
   });
 

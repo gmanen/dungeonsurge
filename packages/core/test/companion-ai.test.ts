@@ -1,9 +1,11 @@
 /**
- * How a companion plays (D21, D23, D26): the first rule of its loadout that
- * it can apply, else an attack on the enemy its leader attacked last, else a
- * walk back to its leader; and never in the leader's way.
+ * How a companion plays (D21, D23, D26, D30): the first rule of its loadout
+ * that it can apply, else an attack on the enemy its leader attacked last,
+ * else a walk back to its leader; and never in the leader's way. Over a turn
+ * of action points (D29) that is: its rules in their order while it can pay
+ * for them, then its basic attack, then its place.
  */
-import type { Content, TriggerCondition } from "@dungeonsurge/content";
+import type { Content, Skill, TriggerCondition } from "@dungeonsurge/content";
 import { describe, expect, it } from "vitest";
 import {
   applyCommand,
@@ -39,7 +41,14 @@ import {
 } from "./helpers.ts";
 
 const leader = { role: "leader", ...tough } as const;
-const companion = { role: "companion", ...tough } as const;
+/**
+ * A companion with 3 action points, the price of one skill or one basic
+ * attack: most tests below are about the one thing it chooses to do. What it
+ * does with a whole turn of 6 is under "a turn of action points".
+ */
+const companion = { role: "companion", actionPoints: 3, ...tough } as const;
+/** A companion with a whole turn of action points. */
+const fresh = { role: "companion", ...tough } as const;
 const bow = { range: 4, damage: 6, stat: "dex" };
 const follow = sureContent.rules.companions.followDistance;
 
@@ -447,7 +456,7 @@ describe("a companion is never in its leader's way", () => {
     expect(inCorridor(turn.state.units.p2!.position)).toBe(false);
     // The leader can now walk in and strike.
     const strike = turnFor(turn.state, "p1");
-    expect(eventsOf(strike.events, "attacked")).toMatchObject([{ unit: "p1", target: "m1" }]);
+    expect(eventsOf(strike.events, "attacked")[0]).toMatchObject({ unit: "p1", target: "m1" });
   });
 
   it("it does strike from there when it can step out again afterwards", () => {
@@ -595,7 +604,9 @@ describe("the leader sets up, the companion follows up", () => {
     );
 
   describe("a leader on autoplay sets its companion's rule up", () => {
-    // A Charge that hits for much less than a plain blow: only worth it for what it sets up.
+    // A Charge that hits for much less than a plain blow, on an enemy that
+    // attacks once a turn: its weakness alone is worth less than a blow, so
+    // the Charge is only worth it for what it sets up.
     const c = contentWith((data) => {
       const charge = data.skills.find((s) => s.id === "charge")!;
       charge.attributes.damageMultiplier = { base: 0.3, perLevel: 0 };
@@ -605,30 +616,33 @@ describe("the leader sets up, the companion follows up", () => {
         [
           { team: "players", at: [0, 0], spec: { ...leader, ...knows({ charge: 1 }) } },
           { team: "players", at, spec: { ...companion, ...mate } },
-          { team: "monsters", at: [1, 0], spec: tough },
+          { team: "monsters", at: [1, 0], spec: { ...tough, actionPoints: 3 } },
         ],
         { content: c },
       );
 
     it("it leaves an enemy Weak when a companion can exploit that on its next turn", () => {
-      const state = fight(knows({ "exploit-weakness": 1 }));
+      // The companion has trained the rule: it more than doubles its blow on a Weak enemy.
+      const state = fight(knows({ "exploit-weakness": 5 }));
+      // The Charge for 3 action points, then a plain blow with the 3 that are left.
       const opening = turnFor(state, "p1", c);
-      expect(actions(opening.commands)).toEqual(["charge 1,0"]);
+      expect(actions(opening.commands)).toEqual(["charge 1,0", "attack m1"]);
       const followUp = turnFor(opening.state, "p2", c);
       expect(actions(followUp.commands)).toEqual(["exploit-weakness 1,0"]);
     });
 
     it("it strikes plainly when nobody would follow up", () => {
+      const plainly = ["attack m1", "attack m1"];
       // No companion with that rule...
-      expect(actions(turnFor(fight({}), "p1", c).commands)).toEqual(["attack m1"]);
+      expect(actions(turnFor(fight({}), "p1", c).commands)).toEqual(plainly);
       // ...or one too far away to get there...
-      const far = fight(knows({ "exploit-weakness": 1 }), [-5, 0]);
+      const far = fight(knows({ "exploit-weakness": 5 }), [-5, 0]);
       far.units.p2!.statuses.push({ status: "root", turnsLeft: 3, potency: 1, flags: ["root"] });
-      expect(actions(turnFor(far, "p1", c).commands)).toEqual(["attack m1"]);
+      expect(actions(turnFor(far, "p1", c).commands)).toEqual(plainly);
       // ...or an enemy that is Weak already.
-      const weak = fight(knows({ "exploit-weakness": 1 }));
+      const weak = fight(knows({ "exploit-weakness": 5 }));
       weaken(weak, "m1");
-      expect(actions(turnFor(weak, "p1", c).commands)).toEqual(["attack m1"]);
+      expect(actions(turnFor(weak, "p1", c).commands)).toEqual(plainly);
     });
   });
 
@@ -655,6 +669,230 @@ describe("the leader sets up, the companion follows up", () => {
     expect(lead!.skillsUsed.charge).toBeGreaterThan(0);
     expect(mate!.skillsUsed["exploit-weakness"]).toBeGreaterThan(0);
     expect(mate!.reactions["guard-leader"]).toBeGreaterThan(0);
+  });
+});
+
+describe("a turn of action points: its rules in order, then its attack", () => {
+  const melee = { target: "enemy", range: 1, area: { shape: "single", size: 0 } } as const;
+  /** A skill made up for these tests: a strike of `multiplier` times the weapon unless `extra` says otherwise. */
+  const invented = (
+    id: string,
+    ap: number,
+    multiplier: number,
+    extra: Partial<Skill> = {},
+  ): Skill => ({
+    id,
+    name: id,
+    kind: "active",
+    maxLevel: 1,
+    prerequisites: [],
+    description: id,
+    targeting: melee,
+    cost: { ap },
+    attributes: {
+      multiplier: { base: multiplier, perLevel: 0 },
+      turns: { base: 2, perLevel: 0 },
+      one: { base: 1, perLevel: 0 },
+      payoffDamage: { base: 2, perLevel: 0 },
+    },
+    effects: [{ type: "strike", multiplier: "multiplier" }],
+    ...extra,
+  });
+  const withSkills = (...skills: Skill[]): Content =>
+    contentWith((c) => {
+      c.statuses.push({
+        id: "marked",
+        name: "Marked",
+        color: "#888888",
+        description: "Marked for the leader's blow. It does nothing by itself.",
+        polarity: "debuff",
+        rules: [{ type: "movement", perPotency: 0 }],
+      });
+      c.skills.push(...skills);
+    });
+  const having = (ids: string[]): Partial<UnitSpec> => ({
+    skills: Object.fromEntries(ids.map((id) => [id, 1])),
+    loadout: ids,
+  });
+
+  describe("two rules that always hold, 3 action points each", () => {
+    const c = withSkills(
+      invented("high-cut", 3, 1.2, { cooldown: 1 }),
+      invented("low-cut", 3, 1.1, { cooldown: 1 }),
+    );
+    const fight = (loadout: string[], points = 6) =>
+      startFight(
+        [
+          { team: "players", at: [-1, 0], spec: leader },
+          {
+            team: "players",
+            at: [0, 0],
+            spec: { ...fresh, ...having(loadout), actionPoints: points },
+          },
+          { team: "monsters", at: [1, 0], spec: tough },
+        ],
+        { content: c },
+      );
+
+    it("with 6 action points it applies both, in the order of its loadout", () => {
+      const turn = turnFor(fight(["high-cut", "low-cut"]), "p2", c);
+      expect(actions(turn.commands)).toEqual(["high-cut 1,0", "low-cut 1,0"]);
+      const other = turnFor(fight(["low-cut", "high-cut"]), "p2", c);
+      expect(actions(other.commands)).toEqual(["low-cut 1,0", "high-cut 1,0"]);
+    });
+
+    it("with 3 it applies the first", () => {
+      const turn = turnFor(fight(["low-cut", "high-cut"], 3), "p2", c);
+      expect(actions(turn.commands)).toEqual(["low-cut 1,0"]);
+    });
+
+    it("the first rule comes first even when the second would bring more", () => {
+      // The order of the loadout is the player's: the companion does not second-guess it.
+      const turn = turnFor(fight(["low-cut", "high-cut"], 5), "p2", c);
+      expect(actions(turn.commands)).toEqual(["low-cut 1,0"]);
+    });
+  });
+
+  it("a rule with no cooldown is applied again while the action points last", () => {
+    const c = withSkills(invented("jab", 2, 0.6));
+    const state = startFight(
+      [
+        { team: "players", at: [-1, 0], spec: leader },
+        { team: "players", at: [0, 0], spec: { ...fresh, ...having(["jab"]) } },
+        { team: "monsters", at: [1, 0], spec: tough },
+      ],
+      { content: c },
+    );
+    expect(actions(turnFor(state, "p2", c).commands)).toEqual(["jab 1,0", "jab 1,0", "jab 1,0"]);
+  });
+
+  it("a rule with a cooldown is applied once, and the rest goes to basic attacks", () => {
+    const c = withSkills(invented("jab", 2, 0.6, { cooldown: 1 }));
+    const state = startFight(
+      [
+        { team: "players", at: [-1, 0], spec: leader },
+        { team: "players", at: [0, 0], spec: { ...fresh, ...having(["jab"]) } },
+        { team: "monsters", at: [1, 0], spec: tough },
+      ],
+      { content: c },
+    );
+    // 2 points for the jab, 3 for an attack; the last one pays for nothing.
+    const turn = turnFor(state, "p2", c);
+    expect(actions(turn.commands)).toEqual(["jab 1,0", "attack m1"]);
+    expect(turn.commands.at(-1)).toEqual({ type: "endTurn" });
+  });
+
+  it("with what its rules leave, it attacks the enemy its leader attacked last", () => {
+    // Its rule wants a Weak enemy: that is m1. Its leader fights m2.
+    const state = startFight([
+      { team: "players", at: [-1, 0], spec: leader },
+      { team: "players", at: [0, 0], spec: { ...fresh, ...knows({ "exploit-weakness": 1 }) } },
+      { team: "monsters", at: [1, 0], spec: tough },
+      { team: "monsters", at: [0, -1], spec: tough },
+    ]);
+    state.focus = "m2";
+    weaken(state, "m1");
+    const turn = turnFor(state, "p2");
+    expect(actions(turn.commands)).toEqual(["exploit-weakness 1,0", "attack m2"]);
+  });
+
+  it("with no rule to apply it attacks its leader's enemy twice", () => {
+    const state = startFight([
+      { team: "players", at: [-1, 0], spec: leader },
+      { team: "players", at: [0, 0], spec: fresh },
+      { team: "monsters", at: [1, 0], spec: tough },
+    ]);
+    state.focus = "m1";
+    expect(actions(turnFor(state, "p2").commands)).toEqual(["attack m1", "attack m1"]);
+  });
+
+  describe("a setup for the leader", () => {
+    /**
+     * Expose puts a state on an enemy within 5 hexes for 2 action points,
+     * when the leader has a use for that state and the enemy does not carry
+     * it yet. Execute is the leader's: it deals twice as much to an enemy in
+     * that state. The state is Marked, which does nothing by itself, unless
+     * a test says otherwise.
+     */
+    const setUpOn = (status: string): Content =>
+      withSkills(
+        invented("expose", 2, 0, {
+          targeting: { target: "enemy", range: 5, area: { shape: "single", size: 0 } },
+          cooldown: 2,
+          trigger: [{ type: "leaderExploits" }, { type: "targetLacksStatus", statuses: [status] }],
+          effects: [{ type: "status", status, turns: "turns", potency: "one" }],
+        }),
+        invented("execute", 3, 1, {
+          payoff: { on: "target", statuses: [status], damage: "payoffDamage" },
+        }),
+      );
+    const c = setUpOn("marked");
+    const fight = (
+      monsters: Array<[number, number]>,
+      lead: Partial<UnitSpec> = having(["execute"]),
+      data: Content = c,
+    ) =>
+      startFight(
+        [
+          { team: "players", at: [-2, 0], spec: { ...leader, ...lead } },
+          { team: "players", at: [-1, 0], spec: { ...fresh, ...having(["expose"]) } },
+          ...monsters.map((at) => ({ team: "monsters" as const, at, spec: tough })),
+        ],
+        { content: data },
+      );
+
+    it("it lays its setup on the enemy its leader fights, then attacks with what is left", () => {
+      // Two enemies next to it. m1 is the wounded one; its leader fights m2.
+      const state = fight([
+        [0, 0],
+        [0, -1],
+      ]);
+      state.focus = "m2";
+      state.units.m1!.hp = 10;
+      const turn = turnFor(state, "p2", c);
+      expect(actions(turn.commands)).toEqual(["expose 0,-1", "attack m2"]);
+      expect(turn.state.units.m2!.statuses.map((s) => s.status)).toEqual(["marked"]);
+    });
+
+    it("before its leader has attacked anybody, the setup goes to an enemy the leader can get at", () => {
+      // m1 is 4 hexes from the leader, who walks 4 and strikes at 1. m2 is 6 hexes from it.
+      const state = fight([
+        [2, 0],
+        [4, -4],
+      ]);
+      expect(between(state, "p1", "m2")).toBe(6);
+      expect(between(state, "p2", "m2")).toBeLessThanOrEqual(5);
+      const turn = turnFor(state, "p2", c);
+      expect(actions(turn.commands).filter((a) => a.startsWith("expose"))).toEqual(["expose 2,0"]);
+    });
+
+    it("it is not laid where the leader could not use it, even when the state would hinder the enemy", () => {
+      // Here Expose leaves its target Weak, which is worth something by itself.
+      const weakening = setUpOn("weak");
+      const state = fight([[4, -4]], having(["execute"]), weakening);
+      const turn = turnFor(state, "p2", weakening);
+      expect(eventsOf(turn.events, "skillUsed")).toEqual([]);
+
+      // Within the leader's reach, it is.
+      const near = fight([[2, 0]], having(["execute"]), weakening);
+      expect(actions(turnFor(near, "p2", weakening).commands)).toContain("expose 2,0");
+    });
+
+    it("nor when its leader has no skill that gains from it", () => {
+      const state = fight([[0, 0]], {});
+      state.focus = "m1";
+      const turn = turnFor(state, "p2", c);
+      expect(actions(turn.commands)).toEqual(["attack m1", "attack m1"]);
+    });
+
+    it("the leader on autoplay then cashes it in", () => {
+      const state = fight([[0, -1]]);
+      state.focus = "m1";
+      const setUp = turnFor(state, "p2", c);
+      expect(actions(setUp.commands)[0]).toBe("expose 0,-1");
+      const payoff = turnFor(setUp.state, "p1", c);
+      expect(actions(payoff.commands)).toContain("execute 0,-1");
+    });
   });
 });
 
