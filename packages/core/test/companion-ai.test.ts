@@ -965,7 +965,8 @@ describe("the AI contract, for companions", () => {
             if (party.companions.length > 0) expect(companionTurns).toBeGreaterThan(0);
             // Movement can be split, so a turn is: move, act, move again. Much
             // more than that would be a companion that cannot make up its mind.
-            expect(longestTurn, `${party.id} seed ${seed}`).toBeLessThanOrEqual(6);
+            // Two setups, an attack, the walks between them and the end of the turn.
+            expect(longestTurn, `${party.id} seed ${seed}`).toBeLessThanOrEqual(8);
           }
         }
       },

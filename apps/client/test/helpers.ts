@@ -166,13 +166,15 @@ export const INVENTED = {
 } as const;
 
 /**
- * The data with one setup and one payoff of its own (D28), made from skills
- * the data has: "Telling Blow" (2 action points: +50% damage against a Marked
+ * The data with one setup and one payoff of its own (D28) and no other
+ * payoff, made from skills the data has: "Telling Blow" (2 action points: +50% damage against a Marked
  * enemy, 1 point back, the mark used up) and "Mark" (a companion rule: marks
  * an enemy not yet Marked, when the leader has a payoff on it).
  */
 export function payoffData(): Content {
   return contentWith((data) => {
+    // A clean slate: the invented payoff is the only one, whatever the game's skills pay off on.
+    for (const skill of data.skills) delete skill.payoff;
     const strike = data.skills.find(
       (s) =>
         s.kind === "active" &&

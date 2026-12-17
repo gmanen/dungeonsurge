@@ -79,8 +79,8 @@ Each rule is an active skill with a trigger. The "When" column is the trigger, a
 | Shield Wall | Passive, 5 | Guard 1 | Always | Allies next to the Shieldbearer take 10% less damage from weapon strikes (20%). |
 | Challenge | Rule, 1 | Bulwark 2 | An enemy stands next to the leader | From up to 3 hexes away: the enemy is Challenged for a turn and can attack nobody but the Shieldbearer. 2 AP, cd 3. |
 | Shield Bash | Rule, 5 | Exploit Weakness 2 | An enemy is Slowed, Rooted or Stunned | Melee strike at 120% (160%); a hit shoves the enemy back a hex. 3 AP, cd 2. |
-| Sunder | Setup, 3 | Guard 1 | The leader has a skill that pays off on an Exposed enemy, and an enemy next to the leader is not Exposed | Melee, no damage: the enemy is Exposed for 3 turns and takes 10% more damage (20%). 2 AP, cd 3. |
-| Gash | Setup, 3 | Exploit Weakness 1 | The leader has a skill that pays off on a Bleeding enemy, and an enemy next to the leader is not Bleeding | Melee, no damage at once: the enemy is Bleeding for 3 turns and loses 2 HP at the start of each of its turns (4). 2 AP, cd 3. |
+| Sunder | Setup, 3 | Guard 1 | The leader has a skill that pays off on an Exposed enemy, and an enemy in its reach is not Exposed | Melee, no damage: the enemy is Exposed for 3 turns and takes 10% more damage (20%). 2 AP, cd 3. |
+| Gash | Setup, 3 | Exploit Weakness 1 | The leader has a skill that pays off on a Bleeding enemy, and an enemy in its reach is not Bleeding | Melee, no damage at once: the enemy is Bleeding for 3 turns and loses 2 HP at the start of each of its turns (4). 2 AP, cd 3. |
 
 **Marksman** (version of the Rogue; gains DEX, then AGI, then AGI and CON). Every rule is a bow shot up to 5 hexes away. Keeps enemies off a leader who fights at range, shoots what the leader wounded or pinned, and points out the leader's target.
 
@@ -92,8 +92,8 @@ Each rule is an active skill with a trigger. The "When" column is the trigger, a
 | Sitting Duck | Rule, 5 | Wounded Prey 2 | An enemy is Provoked, Slowed, Rooted or Stunned | Shoots it at 140% (180%). 3 AP, cd 2. |
 | Crossfire | Passive, 3 | | Always | Shots deal 10% more from an enemy's flank and 20% more from behind (20% and 30%). |
 | Finishing Shot | Rule, 3 | Crossfire 1 | An enemy has less than 30% of its HP left | Shoots it at 140% (180%). 4 AP, cd 2. Its pressure rule: no opening needed. |
-| Mark Target | Setup, 1 | | The leader has a skill that pays off on a Marked enemy, and the enemy the leader attacked last is not Marked | No damage: the enemy is Marked for 3 turns. 1 AP, cd 2. |
-| Crippling Shot | Setup, 2 | Suppressing Fire 1 | The leader has a skill that pays off on a Weak enemy, and the enemy the leader attacked last is not Weak | No damage: the enemy is Weak for 2 turns (3) and deals a quarter less damage. 2 AP, cd 4. |
+| Mark Target | Setup, 1 | | The leader has a skill that pays off on a Marked enemy, and an enemy in range is not Marked | No damage: the enemy is Marked for 3 turns. 1 AP, cd 2. |
+| Crippling Shot | Setup, 2 | Suppressing Fire 1 | The leader has a skill that pays off on a Weak enemy, and an enemy in range is not Weak | No damage: the enemy is Weak for 2 turns (3) and deals a quarter less damage. 2 AP, cd 4. |
 
 **Chaplain** (version of the Priest; gains SPI, then CON, then SPI and INT). Keeps the leader standing first, the other companions second, blesses and urges on a leader who can use it, and punishes the enemies the leader weakened when everyone is well.
 
@@ -118,8 +118,8 @@ Each rule is an active skill with a trigger. The "When" column is the trigger, a
 | Shatter | Rule, 5 | Resonance 1 | An enemy stands on frozen ground | 6 magic damage (14) plus half of INT to it and to the enemies next to it. 4 AP, 6 mana, cd 3. |
 | Overload | Rule, 4 | Fan the Flames 2 | An enemy stands on charged ground | 12 magic damage (24) plus half of INT. 4 AP, 7 mana, cd 3. |
 | Aggravate | Rule, 5 | Arcane Bolt 2 | An enemy is Weak, Bleeding or Poisoned | 6 magic damage (16) plus half of INT. 3 AP, 4 mana, cd 2. |
-| Chill | Setup, 2 | Arcane Bolt 1 | The leader has a skill that pays off on a Slowed enemy, and the enemy the leader attacked last is neither Slowed nor Rooted | No damage: the enemy is Slowed for 3 turns and moves 1 hex less (2). 2 AP, 3 mana, cd 3. |
-| Bind | Setup, 1 | Chill 1 | The leader has a skill that pays off on a Rooted enemy, and the enemy the leader attacked last is neither Slowed nor Rooted | No damage: the enemy is Rooted for 2 turns. 2 AP, 4 mana, cd 5. |
+| Chill | Setup, 2 | Arcane Bolt 1 | The leader has a skill that pays off on a Slowed enemy, and an enemy in range is neither Slowed nor Rooted | No damage: the enemy is Slowed for 3 turns and moves 1 hex less (2). 2 AP, 3 mana, cd 3. |
+| Bind | Setup, 1 | Chill 1 | The leader has a skill that pays off on a Rooted enemy, and an enemy in range is neither Slowed nor Rooted | No damage: the enemy is Rooted for 2 turns. 2 AP, 4 mana, cd 5. |
 
 Three statuses were added for these rules, all built from status rules that existed: **Suppressed** (hits less often), **Challenged** (can only attack the companion that challenged it) and **Warded** (takes less damage). Three more came with the setup rules (D28): **Marked** (does nothing by itself), **Exposed** (takes more damage) and **Inspired** (has more action points). They are described under "Setups in both directions".
 
@@ -152,7 +152,7 @@ Decided by Guillaume after the second playtest (16 Dec 2026): setups go both way
 
 **Setup and payoff.** A setup is a status one unit puts on another: a debuff on an enemy or a buff on an ally. A payoff is a bonus written on a skill. It applies when the skill's target carries a given debuff, or its user a given buff, at the moment the skill is used. It gives more damage, an extra effect or action points back. Who laid the status does not matter: a companion, an earlier skill of the player's own, a weapon affix. Most payoffs leave the status in place; three use it up, so that one setup buys one payoff. A skill with a payoff says so in its description, in a sentence that starts with "Payoff:".
 
-**Companions adapt on their own.** Each companion job has two setup rules. A setup rule is used only when the leader's loadout holds a skill that pays off on the status it gives. Change the loadout and the companions change what they lay; there is nothing to configure. A setup rule also waits for a target that does not carry the status yet, and it lands where the leader fights: on an enemy next to the leader (Shieldbearer), on the enemy the leader attacked last (Marksman, Evoker) or on the leader (Chaplain).
+**Companions adapt on their own.** Each companion job has two setup rules. A setup rule is used only when the leader's loadout holds a skill that pays off on the status it gives. Change the loadout and the companions change what they lay; there is nothing to configure. A setup rule also waits for a target that does not carry the status yet, and it lands where the leader can use it: a buff on the leader (Chaplain), a debuff on the enemy the leader fights or, failing that, on an enemy the leader can get at on their next turn (Shieldbearer, Marksman, Evoker). Where the leader could not use it, the companion keeps its action points for something else. So a companion can mark a target before the leader's first blow on it, and does not stand idle after the leader's target goes down.
 
 **Cheap to lay.** A setup rule costs 1 or 2 action points and deals no damage, so a companion lays it and still strikes in the same turn. Each has a cooldown of 2 to 5 turns.
 
@@ -189,14 +189,14 @@ Firebolt, Blessing, Hide and First Aid have no payoff. The four new skills are d
 
 | Setup rule | Job | AP | Gives | Lands on | The player exploits it with |
 | --- | --- | --- | --- | --- | --- |
-| Sunder | Shieldbearer | 2 | Exposed for 3 turns | An enemy next to the leader | Crushing Blow (Warrior), Smite (Acolyte), Spark Line (Mage) |
-| Gash | Shieldbearer | 2 | Bleeding for 3 turns | An enemy next to the leader | Eviscerate (Thief) |
-| Mark Target | Marksman | 1 | Marked for 3 turns | The enemy the leader attacked last | Swipe (Warrior), Cleave (Knight), Smite (Acolyte), Spark Line (Mage), Backstab (Thief) |
-| Crippling Shot | Marksman | 2 | Weak for 2 turns (3 at level 2) | The enemy the leader attacked last | Crushing Blow (Warrior), Judgment (Acolyte) |
+| Sunder | Shieldbearer | 2 | Exposed for 3 turns | The enemy the leader fights, then one the leader can get at, in the Shieldbearer's reach | Crushing Blow (Warrior), Smite (Acolyte), Spark Line (Mage) |
+| Gash | Shieldbearer | 2 | Bleeding for 3 turns | The same | Eviscerate (Thief) |
+| Mark Target | Marksman | 1 | Marked for 3 turns | The enemy the leader fights, then one the leader can get at | Swipe (Warrior), Cleave (Knight), Smite (Acolyte), Spark Line (Mage), Backstab (Thief) |
+| Crippling Shot | Marksman | 2 | Weak for 2 turns (3 at level 2) | The same | Crushing Blow (Warrior), Judgment (Acolyte) |
 | Benediction | Chaplain | 2 | Blessed for 2 turns | The leader | Provoke (Warrior), Heal (Acolyte), Frostbite (Mage), Poison Blade (Thief) |
 | Exhort | Chaplain | 2 | Inspired for the leader's next turn | The leader | Provoke (Warrior), Heal (Acolyte), Frostbite (Mage), Poison Blade (Thief) |
-| Chill | Evoker | 2 | Slowed for 3 turns | The enemy the leader attacked last | Charge (Warrior), Judgment (Acolyte), Frost Nova (Mage), Backstab (Thief) |
-| Bind | Evoker | 2 | Rooted for 2 turns | The enemy the leader attacked last | Charge (Warrior), Frost Nova (Mage) |
+| Chill | Evoker | 2 | Slowed for 3 turns | As Mark Target | Charge (Warrior), Judgment (Acolyte), Frost Nova (Mage), Backstab (Thief) |
+| Bind | Evoker | 2 | Rooted for 2 turns | As Mark Target | Charge (Warrior), Frost Nova (Mage) |
 
 **Every pairing works.** Each companion job has at least one setup that each first job can exploit with a skill of its own. A data test checks that no cell below is empty. The Knight keeps the Warrior's payoffs and has its own on Cleave.
 
@@ -314,7 +314,7 @@ Made while writing the data for D28 to D30. The direction is Guillaume's; each i
 35. One new skill per first job: Crushing Blow, Judgment and Eviscerate are heavy skills (5 action points, cooldown 3). The Mage already had a heavy spell (Spark Line) and got a cheap setup of its own instead, Frostbite. It also needed a third skill with a payoff, to have something for what the Chaplain gives. The Knight got no new skill: Cleave carries Swipe's payoff.
 36. Firebolt has no payoff: it stays the plain spell of the Mage, and an engine test uses it as the example of a skill without one. Blessing, Hide and First Aid have none either.
 37. Which job gives what: Shieldbearer Exposed and Bleeding, Marksman Marked and Weak, Chaplain Blessed and Inspired, Evoker Slowed and Rooted. Bleeding as a setup serves only the Thief (Eviscerate) for now, so Gash sits idle with the other jobs.
-38. Where a setup lands: the Shieldbearer's on an enemy next to the leader (it stays by the leader), the Marksman's and the Evoker's on the enemy the leader attacked last, the Chaplain's on the leader.
+38. Where a setup lands: the Chaplain's on the leader; the others on the enemy the leader attacked last, and failing that (no target yet, or it is down) on an enemy the leader can reach on their next turn. A first version waited for the leader's target (Marksman, Evoker) or for an enemy next to the leader (Shieldbearer): in simulated fights the companions then laid about one setup per fight for ranged leaders, against three to five now.
 39. The principle that replaces item 13: a companion skill may bring about a state that a follow-up waits for only when it carries the condition "the leader has a skill that pays off on it". Added to it: no job's setup gives a state that its own follow-ups wait for. Gear on preset companions still opens nothing.
 40. The Chaplain's two buffs are behind the same condition, so a Chaplain neither blesses nor urges on a leader with no skill that pays off on it, though a bonus to damage or an extra action point would help anyone. The alternative is to make Benediction and Exhort plain rules, used for every leader.
 41. All four payoffs on the user's own buffs read both Blessed and Inspired, so either of the Chaplain's setups serves any of them. This keeps the list short; it also means the two setups differ only by what the buff does by itself.

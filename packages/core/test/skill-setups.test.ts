@@ -91,7 +91,8 @@ const describes = (skillId: string): string =>
 describe("Shieldbearer", () => {
   /**
    * The leader, the Shieldbearer beside them, m1 next to both and m2 next to
-   * the Shieldbearer only.
+   * the Shieldbearer only. Which of the two it goes for is the companion AI's
+   * business (the enemy the leader fights first, see companion-ai.test.ts).
    */
   const fight = (leaderSkills: Record<string, number>, skills: Record<string, number>) =>
     startFight([
@@ -103,7 +104,7 @@ describe("Shieldbearer", () => {
 
   describe("Sunder", () => {
     it("is only for a leader who can exploit an Exposed enemy: with Crushing Blow in the loadout, not with Swipe", () => {
-      expect(aims(fight({ "crushing-blow": 1 }, { sunder: 1 }), "sunder")).toEqual(["1,-1"]);
+      expect(aims(fight({ "crushing-blow": 1 }, { sunder: 1 }), "sunder")).toEqual(["0,1", "1,-1"]);
       const state = fight({ swipe: 1 }, { sunder: 1 });
       expect(aims(state, "sunder")).toEqual([]);
       expect(
@@ -111,12 +112,11 @@ describe("Shieldbearer", () => {
       ).toBe(`Sunder cannot be used on that target now. ${describes("sunder")}`);
     });
 
-    it("lands on an enemy next to the leader, and not on one that is Exposed already", () => {
-      // m2 stands next to the Shieldbearer but not next to the leader.
+    it("lands on any enemy in its reach, and not on one that is Exposed already", () => {
       const state = fight({ "crushing-blow": 1 }, { sunder: 1 });
-      expect(aims(state, "sunder")).toEqual(["1,-1"]);
+      expect(aims(state, "sunder")).toEqual(["0,1", "1,-1"]);
       afflict(state, "m1", "exposed", 0.1);
-      expect(aims(state, "sunder")).toEqual([]);
+      expect(aims(state, "sunder")).toEqual(["0,1"]);
     });
 
     it("leaves the enemy Exposed for 3 turns for 2 action points, without damage: it takes 10% more, 20% at level 3", () => {
@@ -152,20 +152,20 @@ describe("Shieldbearer", () => {
         "Sunder is ready in 2 turn(s).",
       );
       state = nextTurnOf(nextTurnOf(state, "p2").state, "p2").state;
-      expect(skillTargets(sureContent, state, "sunder").map(key)).toEqual(["1,-1"]);
+      expect(skillTargets(sureContent, state, "sunder").map(key).sort()).toEqual(["0,1", "1,-1"]);
     });
   });
 
   describe("Gash", () => {
     it("is only for a leader who can exploit a Bleeding enemy: with Eviscerate in the loadout, not with Backstab alone", () => {
-      expect(aims(fight({ eviscerate: 1 }, { gash: 1 }), "gash")).toEqual(["1,-1"]);
+      expect(aims(fight({ eviscerate: 1 }, { gash: 1 }), "gash")).toEqual(["0,1", "1,-1"]);
       expect(aims(fight({ backstab: 1 }, { gash: 1 }), "gash")).toEqual([]);
     });
 
-    it("lands on an enemy next to the leader that is not Bleeding yet", () => {
+    it("lands on any enemy in its reach that is not Bleeding yet", () => {
       const state = fight({ eviscerate: 1 }, { gash: 1 });
       afflict(state, "m1", "bleed");
-      expect(aims(state, "gash")).toEqual([]);
+      expect(aims(state, "gash")).toEqual(["0,1"]);
     });
 
     it("leaves the enemy Bleeding for 3 turns for 2 action points: no damage at once, then 2 HP at the start of each of its turns, 4 at level 3", () => {
@@ -189,7 +189,7 @@ describe("Shieldbearer", () => {
       // Gash rests for 3 turns; once rested, the enemy can be cut open again.
       expect(aims(cut.state, "gash")).toEqual([]);
       const rested = nextTurnOf(nextTurnOf(turnOf(cut.state, "p2").state, "p2").state, "p2").state;
-      expect(skillTargets(sureContent, rested, "gash").map(key)).toEqual(["1,-1"]);
+      expect(skillTargets(sureContent, rested, "gash").map(key).sort()).toEqual(["0,1", "1,-1"]);
     });
   });
 });
@@ -206,22 +206,18 @@ describe("Marksman", () => {
     ]);
 
   describe("Mark Target", () => {
-    it("marks the leader's target only for a leader who can use it: with Swipe in the loadout, not with Charge", () => {
+    it("marks an enemy only for a leader who can use it: with Swipe in the loadout, not with Charge", () => {
       expect(aims(leaderAttacks(fight({ swipe: 1 }, { "mark-target": 1 })), "mark-target")).toEqual(
-        ["1,0"],
+        ["0,-1", "1,0"],
       );
       expect(
         aims(leaderAttacks(fight({ charge: 1 }, { "mark-target": 1 })), "mark-target"),
       ).toEqual([]);
     });
 
-    it("waits for the leader to pick a target, and follows the leader to the next one", () => {
-      let state = fight({ swipe: 1 }, { "mark-target": 1 });
-      expect(aims(state, "mark-target")).toEqual([]);
-      state = leaderAttacks(state, "m1");
-      expect(aims(state, "mark-target")).toEqual(["1,0"]);
-      state = leaderAttacks(nextTurnOf(state, "p1").state, "m2");
-      expect(aims(state, "mark-target")).toEqual(["0,-1"]);
+    it("does not wait for the leader to pick a target: any enemy in range can be marked ahead of the leader's blow", () => {
+      const state = fight({ swipe: 1 }, { "mark-target": 1 });
+      expect(aims(state, "mark-target")).toEqual(["0,-1", "1,0"]);
     });
 
     it("costs 1 action point and leaves the enemy Marked for 3 turns; the mark does nothing by itself", () => {
@@ -243,7 +239,7 @@ describe("Marksman", () => {
     it("is not laid twice on the same enemy", () => {
       const state = leaderAttacks(fight({ swipe: 1 }, { "mark-target": 1 }));
       afflict(state, "m1", "marked");
-      expect(aims(state, "mark-target")).toEqual([]);
+      expect(aims(state, "mark-target")).toEqual(["0,-1"]);
     });
 
     it("sets up the leader's Swipe, which uses the mark up: the Marksman marks again once rested", () => {
@@ -258,7 +254,10 @@ describe("Marksman", () => {
       const second = turnOf(swipe.state, "p2").state;
       expect(skillTargets(sureContent, second, "mark-target")).toEqual([]);
       const third = nextTurnOf(second, "p2").state;
-      expect(skillTargets(sureContent, third, "mark-target").map(key)).toEqual(["1,0"]);
+      expect(skillTargets(sureContent, third, "mark-target").map(key).sort()).toEqual([
+        "0,-1",
+        "1,0",
+      ]);
     });
 
     it("a mark outlasts two turns of the marked enemy, so the leader gets a turn at it whatever the order of the round", () => {
@@ -276,7 +275,7 @@ describe("Marksman", () => {
     it("is only for a leader who can exploit a Weak enemy: with Crushing Blow or Judgment in the loadout, not with Swipe", () => {
       for (const skill of ["crushing-blow", "judgment"]) {
         const state = leaderAttacks(fight({ [skill]: 1 }, { "crippling-shot": 1 }));
-        expect(aims(state, "crippling-shot"), skill).toEqual(["1,0"]);
+        expect(aims(state, "crippling-shot"), skill).toEqual(["0,-1", "1,0"]);
       }
       const state = leaderAttacks(fight({ swipe: 1 }, { "crippling-shot": 1 }));
       expect(aims(state, "crippling-shot")).toEqual([]);
@@ -430,7 +429,7 @@ describe("Chaplain", () => {
 });
 
 describe("Evoker", () => {
-  /** The leader with a bow, an enemy three hexes away in a straight line, and the Evoker beside the leader. */
+  /** The leader with a bow, two enemies three hexes away (m1 in a straight line), and the Evoker beside the leader. */
   const fight = (leaderSkills: Record<string, number>, skills: Record<string, number>) =>
     startFight([
       {
@@ -447,18 +446,18 @@ describe("Evoker", () => {
     it("is only for a leader who can exploit a Slowed enemy: with Charge, Backstab, Judgment or Frost Nova in the loadout, not with Swipe", () => {
       for (const skill of ["charge", "backstab", "judgment", "frost-nova"]) {
         const state = leaderAttacks(fight({ [skill]: 1 }, { chill: 1 }));
-        expect(aims(state, "chill"), skill).toEqual(["3,0"]);
+        expect(aims(state, "chill"), skill).toEqual(["3,-1", "3,0"]);
       }
       expect(aims(leaderAttacks(fight({ swipe: 1 }, { chill: 1 })), "chill")).toEqual([]);
     });
 
-    it("lands on the enemy the leader attacked last, unless it is Slowed or Rooted already", () => {
+    it("lands on any enemy in range, unless it is Slowed or Rooted already", () => {
       const state = leaderAttacks(fight({ charge: 1 }, { chill: 1 }));
-      expect(aims(state, "chill")).toEqual(["3,0"]);
+      expect(aims(state, "chill")).toEqual(["3,-1", "3,0"]);
       for (const status of ["slow", "root"]) {
         const held = leaderAttacks(fight({ charge: 1 }, { chill: 1 }));
         afflict(held, "m1", status);
-        expect(aims(held, "chill"), status).toEqual([]);
+        expect(aims(held, "chill"), status).toEqual(["3,-1"]);
       }
     });
 
@@ -494,11 +493,11 @@ describe("Evoker", () => {
     it("is for a leader who can exploit a Rooted enemy: with Charge or Frost Nova, not for a Thief whose Backstab only wants it Slowed", () => {
       for (const skill of ["charge", "frost-nova"]) {
         const state = leaderAttacks(fight({ [skill]: 1 }, { bind: 1, chill: 1 }));
-        expect(aims(state, "bind"), skill).toEqual(["3,0"]);
+        expect(aims(state, "bind"), skill).toEqual(["3,-1", "3,0"]);
       }
       const thief = leaderAttacks(fight({ backstab: 1 }, { bind: 1, chill: 1 }));
       expect(aims(thief, "bind")).toEqual([]);
-      expect(aims(thief, "chill")).toEqual(["3,0"]);
+      expect(aims(thief, "chill")).toEqual(["3,-1", "3,0"]);
     });
 
     it("roots the leader's target for 2 turns, for 2 action points and 4 mana: it cannot move", () => {
@@ -526,9 +525,9 @@ describe("Evoker", () => {
     it("is not stacked with Chill: a bound enemy is not chilled as well, nor a chilled one bound", () => {
       const state = leaderAttacks(fight({ charge: 1 }, { bind: 1, chill: 1 }));
       const bound = use(state, "bind", at(3, 0));
-      expect(skillTargets(sureContent, bound.state, "chill")).toEqual([]);
+      expect(skillTargets(sureContent, bound.state, "chill").map(key)).toEqual(["3,-1"]);
       const chilled = use(state, "chill", at(3, 0));
-      expect(skillTargets(sureContent, chilled.state, "bind")).toEqual([]);
+      expect(skillTargets(sureContent, chilled.state, "bind").map(key)).toEqual(["3,-1"]);
     });
 
     it("rests for 5 turns", () => {

@@ -233,7 +233,7 @@ describe("setup rules of the companions (D28)", () => {
     }
   });
 
-  it("a setup rule reads as a whole: the leader can exploit it, the target does not have the status yet, and the leader's fight says where it lands", () => {
+  it("a setup rule reads as a whole: the leader can exploit it and the target does not have the status yet", () => {
     for (const rule of setups) {
       const given = statusesApplied(rule);
       const lacks = (rule.trigger ?? []).flatMap((c) =>
@@ -246,12 +246,10 @@ describe("setup rules of the companions (D28)", () => {
         expect(rule.targeting?.target, rule.id).toBe("ally");
         expect(has(rule, "targetIsLeader"), rule.id).toBe(true);
       } else {
-        // A debuff goes on an enemy the leader is dealing with.
+        // A debuff goes on an enemy. Which one is the companion's choice: the enemy the
+        // leader fights first, then one the leader can get at, and the rule says so.
         expect(rule.targeting?.target, rule.id).toBe("enemy");
-        expect(
-          has(rule, "targetIsLeaderFocus") || has(rule, "targetAdjacentToLeader"),
-          `${rule.id} does not say which enemy`,
-        ).toBe(true);
+        expect(rule.description, rule.id).toMatch(/The enemy the leader fights comes first/);
       }
       expect(rule.description, rule.id).toMatch(/^When the leader has a skill that pays off /);
     }

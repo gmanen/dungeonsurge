@@ -1647,7 +1647,7 @@
         "level": 1
       }
     ],
-    "description": "When the leader has a skill that pays off on an Exposed enemy and an enemy next to the leader is not Exposed, batter its guard open: it is Exposed and takes more damage for 3 turns.",
+    "description": "When the leader has a skill that pays off on an Exposed enemy and an enemy in reach is not Exposed, batter its guard open: it is Exposed and takes more damage for 3 turns. The enemy the leader fights comes first.",
     "targeting": {
       "target": "enemy",
       "range": 1,
@@ -1675,9 +1675,6 @@
         "type": "leaderExploits"
       },
       {
-        "type": "targetAdjacentToLeader"
-      },
-      {
         "type": "targetLacksStatus",
         "statuses": ["exposed"]
       }
@@ -1703,7 +1700,7 @@
         "level": 1
       }
     ],
-    "description": "When the leader has a skill that pays off on a Bleeding enemy and an enemy next to the leader is not Bleeding, cut it open: it is Bleeding for 3 turns.",
+    "description": "When the leader has a skill that pays off on a Bleeding enemy and an enemy in reach is not Bleeding, cut it open: it is Bleeding for 3 turns. The enemy the leader fights comes first.",
     "targeting": {
       "target": "enemy",
       "range": 1,
@@ -1729,9 +1726,6 @@
     "trigger": [
       {
         "type": "leaderExploits"
-      },
-      {
-        "type": "targetAdjacentToLeader"
       },
       {
         "type": "targetLacksStatus",
@@ -2020,7 +2014,7 @@
     "kind": "active",
     "maxLevel": 1,
     "prerequisites": [],
-    "description": "When the leader has a skill that pays off on a Marked enemy and the enemy the leader attacked last is not Marked, point it out: it is Marked for 3 turns.",
+    "description": "When the leader has a skill that pays off on a Marked enemy and an enemy is not Marked, point it out: it is Marked for 3 turns. The enemy the leader fights comes first, then one the leader can get at.",
     "targeting": {
       "target": "enemy",
       "range": 5,
@@ -2042,9 +2036,6 @@
     "trigger": [
       {
         "type": "leaderExploits"
-      },
-      {
-        "type": "targetIsLeaderFocus"
       },
       {
         "type": "targetLacksStatus",
@@ -2071,7 +2062,7 @@
         "level": 1
       }
     ],
-    "description": "When the leader has a skill that pays off on a Weak enemy and the enemy the leader attacked last is not Weak, shoot at its weapon arm: no damage, but it is Weak for 2 turns (3 at level 2).",
+    "description": "When the leader has a skill that pays off on a Weak enemy and an enemy is not Weak, shoot at its weapon arm: no damage, but it is Weak for 2 turns (3 at level 2). The enemy the leader fights comes first, then one the leader can get at.",
     "targeting": {
       "target": "enemy",
       "range": 5,
@@ -2093,9 +2084,6 @@
     "trigger": [
       {
         "type": "leaderExploits"
-      },
-      {
-        "type": "targetIsLeaderFocus"
       },
       {
         "type": "targetLacksStatus",
@@ -2771,7 +2759,7 @@
         "level": 1
       }
     ],
-    "description": "When the leader has a skill that pays off on a Slowed enemy and the enemy the leader attacked last is neither Slowed nor Rooted, chill it: it is Slowed for 3 turns.",
+    "description": "When the leader has a skill that pays off on a Slowed enemy and an enemy is neither Slowed nor Rooted, chill it: it is Slowed for 3 turns. The enemy the leader fights comes first, then one the leader can get at.",
     "targeting": {
       "target": "enemy",
       "range": 4,
@@ -2800,9 +2788,6 @@
         "type": "leaderExploits"
       },
       {
-        "type": "targetIsLeaderFocus"
-      },
-      {
         "type": "targetLacksStatus",
         "statuses": ["slow", "root"]
       }
@@ -2828,7 +2813,7 @@
         "level": 1
       }
     ],
-    "description": "When the leader has a skill that pays off on a Rooted enemy and the enemy the leader attacked last is neither Slowed nor Rooted, freeze its feet to the ground: it is Rooted for 2 turns.",
+    "description": "When the leader has a skill that pays off on a Rooted enemy and an enemy is neither Slowed nor Rooted, freeze its feet to the ground: it is Rooted for 2 turns. The enemy the leader fights comes first, then one the leader can get at.",
     "targeting": {
       "target": "enemy",
       "range": 4,
@@ -2851,9 +2836,6 @@
     "trigger": [
       {
         "type": "leaderExploits"
-      },
-      {
-        "type": "targetIsLeaderFocus"
       },
       {
         "type": "targetLacksStatus",

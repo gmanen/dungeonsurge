@@ -186,9 +186,11 @@ describe("the combos of a party, by direction (D28)", () => {
       expect(group.lines).toEqual([]);
       expect(group.note).toBe("Choose your character to see what the party does for it.");
     }
-    const alone = comboGroups(content, comboParty(content, [playerPreset()]));
+    // Alone, a character can still set itself up: only the two directions with companions are empty.
+    const alone = comboGroups(content, comboParty(content, [playerPreset()])).slice(0, 2);
     expect(alone.map((g) => g.id)).toEqual(["companionsToLeader", "leaderToCompanions"]);
     for (const group of alone) {
+      expect(group.lines).toEqual([]);
       expect(group.note).toBe("No companion comes along: take one to see what it sets up.");
     }
   });
