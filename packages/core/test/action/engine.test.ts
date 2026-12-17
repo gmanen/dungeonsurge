@@ -9,7 +9,7 @@ import {
   type ActionState,
 } from "../../src/index.ts";
 import { at, content, knows, missContent, stats, sureContent, tough } from "../helpers.ts";
-import { actionFight, ofType, once, play } from "./helpers.ts";
+import { actionFight, ofType, once, play, TEST_ACTION_RULES, withActionRules } from "./helpers.ts";
 
 const east = { x: 1, y: 0 };
 const west = { x: -1, y: 0 };
@@ -472,5 +472,58 @@ describe("the fight", () => {
     }
     const keys = standing.map((u) => `${u.position.q},${u.position.r}`);
     expect(new Set(keys).size).toBe(keys.length);
+  });
+});
+
+describe("area skills show their pattern before they go off", () => {
+  const withArea = withActionRules({ windup: { ...TEST_ACTION_RULES.windup, area: 1 } });
+
+  test("a skill over several hexes takes `windup.area` seconds longer to land", () => {
+    const state = actionFight(
+      [
+        { team: "players", at: [0, 0], spec: brakk() },
+        { team: "monsters", at: [1, 0], spec: grik(knows({ "ground-slam": 1 })) },
+      ],
+      { content: withArea },
+    );
+    const start = once(
+      state,
+      { act: { type: "skill", skill: "ground-slam", target: at(0, 0) } },
+      { controls: "m1", content: withArea },
+    );
+    const cast = ofType(start.events, "castStarted")[0]!.cast;
+    // (0.1 + 0.05 x 4 AP + 1) x 2 for a monster
+    expect(cast.resolvesAt - cast.startedAt).toBeCloseTo(2.6);
+  });
+
+  test("it goes off on the pattern shown, whoever stands there: stepping out avoids it", () => {
+    const run = (stepOut: boolean) => {
+      const state = actionFight(
+        [
+          { team: "players", at: [0, 0], spec: brakk(tough) },
+          { team: "monsters", at: [1, 0], spec: grik(knows({ "ground-slam": 1 })) },
+        ],
+        { content: withArea },
+      );
+      const start = once(
+        state,
+        { act: { type: "skill", skill: "ground-slam", target: at(0, 0) } },
+        { controls: "m1", content: withArea },
+      );
+      const cast = ofType(start.events, "castStarted")[0]!.cast;
+      expect(cast.targetUnit).toBeUndefined(); // locked on the ground, not on Brakk
+      const walk = stepOut ? { move: { x: -1, y: 0 } } : {};
+      return play(start.state, 3, walk, { content: withArea }).events;
+    };
+    expect(ofType(run(false), "damaged").filter((e) => e.unit === "p1")).not.toHaveLength(0);
+    expect(ofType(run(true), "damaged").filter((e) => e.unit === "p1")).toHaveLength(0);
+  });
+});
+
+describe("the data's pacing", () => {
+  test("a turn lasts longer than the first prototype's 3 seconds, and area skills telegraph", () => {
+    const { action } = content.rules;
+    expect(action.secondsPerTurn).toBeGreaterThan(3);
+    expect(action.windup.area).toBeGreaterThan(0);
   });
 });

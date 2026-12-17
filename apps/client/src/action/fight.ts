@@ -197,11 +197,15 @@ export function startActionFight(
             event.cast.skill,
             event.cast.target,
             pick,
+            (u) => names.unit(u.id),
           ),
           names,
         );
       } else if (event.type === "paidOff") {
-        say(payoffCallout(content, state.combat, event, pick), names);
+        say(
+          payoffCallout(content, state.combat, event, pick, (u) => names.unit(u.id)),
+          names,
+        );
       }
     }
     if (log.length > LOG_LIMIT) log.splice(0, log.length - LOG_LIMIT);

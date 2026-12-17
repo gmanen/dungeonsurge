@@ -55,6 +55,7 @@ export function setupCallout(
   skillId: string,
   target: Hex,
   pick = 0,
+  name: NameOf = (u) => u.name,
 ): Callout | null {
   const unit = state.units[unitId];
   const skill = indexContent(content).skills.get(skillId);
@@ -67,7 +68,7 @@ export function setupCallout(
     const aimed = Object.values(state.units).find(
       (u) => !u.downed && hexEquals(u.position, target),
     );
-    return { unit: unitId, kind: "setup", status: id, text: say(lines, pick, unit, aimed) };
+    return { unit: unitId, kind: "setup", status: id, text: say(lines, pick, unit, aimed, name) };
   }
   return null;
 }
@@ -81,6 +82,7 @@ export function payoffCallout(
   state: CombatState,
   event: { unit: UnitId; on: UnitId; statuses: string[] },
   pick = 0,
+  name: NameOf = (u) => u.name,
 ): Callout | null {
   const unit = state.units[event.unit];
   if (!unit || unit.kind !== "character") return null;
@@ -92,13 +94,24 @@ export function payoffCallout(
       unit: unit.id,
       kind: "payoff",
       status: id,
-      text: say(lines, pick, unit, state.units[event.on]),
+      text: say(lines, pick, unit, state.units[event.on], name),
     };
   }
   return null;
 }
 
-function say(lines: readonly string[], pick: number, user: Unit, target: Unit | undefined): string {
+/** How a unit is named in a line (the client may tell two Giant Rats apart). */
+export type NameOf = (unit: Unit) => string;
+
+function say(
+  lines: readonly string[],
+  pick: number,
+  user: Unit,
+  target: Unit | undefined,
+  name: NameOf,
+): string {
   const line = lines[((Math.trunc(pick) % lines.length) + lines.length) % lines.length] as string;
-  return line.replaceAll("{user}", user.name).replaceAll("{target}", target?.name ?? "them");
+  return line
+    .replaceAll("{user}", name(user))
+    .replaceAll("{target}", target ? name(target) : "them");
 }

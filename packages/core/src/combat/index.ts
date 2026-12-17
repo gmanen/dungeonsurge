@@ -23,4 +23,4 @@ export { actionPointsPerTurn, attackCost, effectiveMovement } from "./statuses.t
 export { unitResources, resourceMax } from "./passives.ts";
 export type { ResourcePool } from "./passives.ts";
 export { setupCallout, payoffCallout, statusesAlliesExploit } from "./callouts.ts";
-export type { Callout } from "./callouts.ts";
+export type { Callout, NameOf } from "./callouts.ts";

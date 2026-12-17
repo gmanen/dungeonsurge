@@ -1267,6 +1267,76 @@
     ]
   },
   {
+    "id": "ground-slam",
+    "name": "Ground Slam",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Monster skill: slams the ground at an adjacent enemy, hurting every enemy around it.",
+    "targeting": {
+      "target": "enemy",
+      "range": 1,
+      "area": {
+        "shape": "radius",
+        "size": 1
+      }
+    },
+    "cooldown": 3,
+    "cost": {
+      "ap": 4
+    },
+    "attributes": {
+      "damage": {
+        "base": 6,
+        "perLevel": 0
+      }
+    },
+    "effects": [
+      {
+        "type": "damage",
+        "to": "enemies",
+        "amount": "damage",
+        "kind": "physical",
+        "scalesWith": "str"
+      }
+    ]
+  },
+  {
+    "id": "bone-volley",
+    "name": "Bone Volley",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Monster skill: a hail of arrows on a patch of ground, hurting every enemy there.",
+    "targeting": {
+      "target": "ground",
+      "range": 4,
+      "area": {
+        "shape": "radius",
+        "size": 1
+      }
+    },
+    "cooldown": 3,
+    "cost": {
+      "ap": 3
+    },
+    "attributes": {
+      "damage": {
+        "base": 4,
+        "perLevel": 0
+      }
+    },
+    "effects": [
+      {
+        "type": "damage",
+        "to": "enemies",
+        "amount": "damage",
+        "kind": "physical",
+        "scalesWith": "dex"
+      }
+    ]
+  },
+  {
     "id": "war-cry",
     "name": "War Cry",
     "kind": "active",

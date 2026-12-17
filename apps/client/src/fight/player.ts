@@ -54,7 +54,7 @@ export function createEventPlayer(deps: EventPlayerDeps): EventPlayer {
     const lines: LogLine[] = [];
     const line = describeEvent(event, names, earlier);
     if (line) lines.push(line);
-    const callout = turnCallout(content, view, event, played++);
+    const callout = turnCallout(content, view, event, played++, (u) => names.unit(u.id));
     if (callout) lines.push(calloutLine(callout, names));
     return lines;
   }

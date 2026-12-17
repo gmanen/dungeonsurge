@@ -2485,8 +2485,10 @@ button.step {
   left: 50%;
   z-index: 4;
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 12px;
+  gap: 4px 12px;
+  width: max-content;
   max-width: 80%;
   padding: 6px 16px;
   border: 1px solid var(--accent);
@@ -2514,6 +2516,9 @@ button.step {
 
 .pause-reason {
   font-weight: 600;
+  /* A long reason wraps under the title instead of squeezing into a column. */
+  flex: 1 1 260px;
+  min-width: 220px;
 }
 
 .pause-reason:empty {

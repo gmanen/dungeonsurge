@@ -84,7 +84,14 @@
     "color": "#d35400",
     "description": "Can only attack whoever provoked it.",
     "polarity": "debuff",
-    "flags": ["taunt"]
+    "flags": ["taunt"],
+    "callouts": {
+      "setup": [
+        "{target} only has eyes for me, take your shots!",
+        "I've got {target}'s attention, hit them!"
+      ],
+      "payoff": ["Sitting duck!", "On it!", "Thanks for the distraction!"]
+    }
   },
   {
     "id": "hidden",

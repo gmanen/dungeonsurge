@@ -230,3 +230,5 @@ No skill costs 6 yet. A data test checks the first row: a skill that only lays s
 5. No hit roll in action combat.
 6. A dodge for the player's character, on a 2-second cooldown.
 7. The player controls only their character (D21), as in turns; companions are AI.
+
+**Pass 2, after the first playtest (17 Dec 2026).** Slower: a turn lasts 5 seconds, walking is 0.5 hex per second per movement point, windups are 0.3 s + 0.1 s per action point, and a skill over several hexes takes 1 s more (2 s more for monsters) with its pattern locked on the ground, so it can be walked out of. Two monsters got an area attack so that the warning shows up in real fights: the Goblin Chief's Ground Slam (around an adjacent enemy) and the Skeleton Archer's Bone Volley (a patch of ground 4 hexes away). They are in the shared data, so they play in turn-based fights too. Simulated fights now last 20 to 60 seconds; a fragile party (storm-front) loses most fights against archers or a big swarm, where it won before.

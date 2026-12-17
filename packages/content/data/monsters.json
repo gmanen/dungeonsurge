@@ -3,8 +3,19 @@
     "id": "giant-rat",
     "name": "Giant Rat",
     "level": 6,
-    "stats": { "str": 4, "dex": 8, "agi": 8, "con": 12, "int": 0, "spi": 1 },
-    "attack": { "range": 1, "damage": 3, "stat": "dex" },
+    "stats": {
+      "str": 4,
+      "dex": 8,
+      "agi": 8,
+      "con": 12,
+      "int": 0,
+      "spi": 1
+    },
+    "attack": {
+      "range": 1,
+      "damage": 3,
+      "stat": "dex"
+    },
     "actionPoints": 3,
     "skills": [],
     "ai": "rusher",
@@ -14,9 +25,20 @@
     "id": "goblin-scout",
     "name": "Goblin Scout",
     "level": 8,
-    "stats": { "str": 4, "dex": 10, "agi": 8, "con": 12, "int": 1, "spi": 1 },
+    "stats": {
+      "str": 4,
+      "dex": 10,
+      "agi": 8,
+      "con": 12,
+      "int": 1,
+      "spi": 1
+    },
     "armor": 1,
-    "attack": { "range": 4, "damage": 4, "stat": "dex" },
+    "attack": {
+      "range": 4,
+      "damage": 4,
+      "stat": "dex"
+    },
     "actionPoints": 4,
     "skills": [],
     "ai": "kiter",
@@ -26,9 +48,20 @@
     "id": "goblin-shieldbearer",
     "name": "Goblin Shieldbearer",
     "level": 13,
-    "stats": { "str": 10, "dex": 6, "agi": 4, "con": 26, "int": 1, "spi": 2 },
+    "stats": {
+      "str": 10,
+      "dex": 6,
+      "agi": 4,
+      "con": 26,
+      "int": 1,
+      "spi": 2
+    },
     "armor": 6,
-    "attack": { "range": 1, "damage": 5, "stat": "str" },
+    "attack": {
+      "range": 1,
+      "damage": 5,
+      "stat": "str"
+    },
     "actionPoints": 4,
     "skills": ["shield-block"],
     "ai": "rusher",
@@ -38,11 +71,22 @@
     "id": "goblin-chief",
     "name": "Goblin Chief",
     "level": 11,
-    "stats": { "str": 12, "dex": 8, "agi": 5, "con": 24, "int": 2, "spi": 3 },
+    "stats": {
+      "str": 12,
+      "dex": 8,
+      "agi": 5,
+      "con": 24,
+      "int": 2,
+      "spi": 3
+    },
     "armor": 3,
-    "attack": { "range": 1, "damage": 7, "stat": "str" },
+    "attack": {
+      "range": 1,
+      "damage": 7,
+      "stat": "str"
+    },
     "actionPoints": 6,
-    "skills": ["war-cry"],
+    "skills": ["war-cry", "ground-slam"],
     "ai": "rusher",
     "tags": ["goblin"]
   },
@@ -50,8 +94,19 @@
     "id": "cave-spider",
     "name": "Cave Spider",
     "level": 8,
-    "stats": { "str": 4, "dex": 10, "agi": 10, "con": 14, "int": 0, "spi": 2 },
-    "attack": { "range": 1, "damage": 4, "stat": "dex" },
+    "stats": {
+      "str": 4,
+      "dex": 10,
+      "agi": 10,
+      "con": 14,
+      "int": 0,
+      "spi": 2
+    },
+    "attack": {
+      "range": 1,
+      "damage": 4,
+      "stat": "dex"
+    },
     "actionPoints": 5,
     "skills": ["web-spit"],
     "ai": "ambusher",
@@ -61,9 +116,20 @@
     "id": "skeleton-warrior",
     "name": "Skeleton Warrior",
     "level": 9,
-    "stats": { "str": 10, "dex": 6, "agi": 4, "con": 19, "int": 0, "spi": 0 },
+    "stats": {
+      "str": 10,
+      "dex": 6,
+      "agi": 4,
+      "con": 19,
+      "int": 0,
+      "spi": 0
+    },
     "armor": 4,
-    "attack": { "range": 1, "damage": 5, "stat": "str" },
+    "attack": {
+      "range": 1,
+      "damage": 5,
+      "stat": "str"
+    },
     "actionPoints": 4,
     "skills": [],
     "ai": "rusher",
@@ -73,11 +139,22 @@
     "id": "skeleton-archer",
     "name": "Skeleton Archer",
     "level": 9,
-    "stats": { "str": 4, "dex": 10, "agi": 5, "con": 14, "int": 0, "spi": 0 },
+    "stats": {
+      "str": 4,
+      "dex": 10,
+      "agi": 5,
+      "con": 14,
+      "int": 0,
+      "spi": 0
+    },
     "armor": 1,
-    "attack": { "range": 5, "damage": 4, "stat": "dex" },
+    "attack": {
+      "range": 5,
+      "damage": 4,
+      "stat": "dex"
+    },
     "actionPoints": 4,
-    "skills": [],
+    "skills": ["bone-volley"],
     "ai": "kiter",
     "tags": ["undead"]
   },
@@ -85,8 +162,19 @@
     "id": "bone-priest",
     "name": "Bone Priest",
     "level": 9,
-    "stats": { "str": 2, "dex": 4, "agi": 5, "con": 14, "int": 10, "spi": 12 },
-    "attack": { "range": 3, "damage": 4, "stat": "int" },
+    "stats": {
+      "str": 2,
+      "dex": 4,
+      "agi": 5,
+      "con": 14,
+      "int": 10,
+      "spi": 12
+    },
+    "attack": {
+      "range": 3,
+      "damage": 4,
+      "stat": "int"
+    },
     "actionPoints": 5,
     "skills": ["mend-bones"],
     "ai": "support",

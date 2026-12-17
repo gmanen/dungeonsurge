@@ -1679,9 +1679,12 @@ async function actionTelegraph(page, origin) {
   const found = await page.evaluate(() => {
     const { content } = window.__ds;
     const skills = new Map(content.skills.map((s) => [s.id, s]));
+    // A harmful area skill: covers several hexes and deals damage.
     const area = (id) => {
-      const shape = skills.get(id)?.targeting?.area.shape;
-      return shape !== undefined && shape !== "single";
+      const skill = skills.get(id);
+      const shape = skill?.targeting?.area.shape;
+      const hurts = (skill?.effects ?? []).some((e) => e.type === "damage" || e.type === "strike");
+      return shape !== undefined && shape !== "single" && hurts;
     };
     const monsters = new Set(
       content.monsters.filter((m) => (m.skills ?? []).some((s) => area(s))).map((m) => m.id),
@@ -1723,7 +1726,7 @@ async function actionTelegraph(page, origin) {
           e.cast.kind === "skill" &&
           e.cast.area.length > 1 &&
           action.state.combat.units[e.unit]?.team !== team &&
-          skills.get(e.cast.skill),
+          (skills.get(e.cast.skill)?.effects ?? []).some((x) => x.type === "damage"),
       );
     for (let i = 0; i < 1200 && !seen() && !action.state.combat.winner; i++) {
       if (action.paused) break;

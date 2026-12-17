@@ -12,6 +12,7 @@ import {
   type Callout,
   type CombatEvent,
   type CombatState,
+  type NameOf,
 } from "@dungeonsurge/core";
 import type { AnyEvent, LogLine, Names } from "./log.ts";
 
@@ -26,10 +27,12 @@ export function turnCallout(
   state: CombatState,
   event: AnyEvent,
   pick: number,
+  name?: NameOf,
 ): Callout | null {
   const e = event as CombatEvent;
-  if (e.type === "skillUsed") return setupCallout(content, state, e.unit, e.skill, e.target, pick);
-  if (e.type === "paidOff") return payoffCallout(content, state, e, pick);
+  if (e.type === "skillUsed")
+    return setupCallout(content, state, e.unit, e.skill, e.target, pick, name);
+  if (e.type === "paidOff") return payoffCallout(content, state, e, pick, name);
   return null;
 }
 
