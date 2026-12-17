@@ -21,9 +21,12 @@ import { customisePanel } from "./customise.ts";
 import { blankFor, slotForBuild } from "./editor.ts";
 import type { BuildLibrary } from "./library.ts";
 import { miniMap } from "./minimap.ts";
+import { COMBAT_MODES } from "../params.ts";
 import {
   companionSlots,
   EMPTY,
+  MODE_NAMES,
+  MODE_TITLES,
   kindProblem,
   LEADER_SLOT,
   levelText,
@@ -514,6 +517,7 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
     if (controlBox.checked !== model.controlCompanions) {
       controlBox.checked = model.controlCompanions;
     }
+    for (const input of modeInputs) input.checked = input.value === model.mode;
   }
 
   const autoBox = h("input", {
@@ -524,6 +528,32 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
     attrs: { type: "checkbox", id: "setup-control", checked: model.controlCompanions },
     on: { change: () => change({ controlCompanions: controlBox.checked }, false) },
   });
+  /** Turn-based or action combat (the A/B prototype, GDD 6.8): one choice, kept with the other settings. */
+  const modeInputs = COMBAT_MODES.map((mode) =>
+    h("input", {
+      attrs: {
+        type: "radio",
+        name: "combat-mode",
+        id: `mode-${mode}`,
+        value: mode,
+        checked: model.mode === mode,
+      },
+      on: { change: () => change({ mode }, false) },
+    }),
+  );
+  const modeChoice = h(
+    "div",
+    { class: "mode-choice", attrs: { role: "radiogroup", "aria-label": "Combat" } },
+    h("span", { class: "mode-label" }, "Combat:"),
+    COMBAT_MODES.map((mode, i) =>
+      h(
+        "label",
+        { class: "mode-option", attrs: { for: `mode-${mode}` }, title: MODE_TITLES[mode] },
+        modeInputs[i],
+        MODE_NAMES[mode],
+      ),
+    ),
+  );
   const companionCount = companionSlots(content);
   const jobs = companionJobs(content);
 
@@ -587,6 +617,7 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
           controlBox,
           " Control companions",
         ),
+        modeChoice,
         startButton,
       ),
     ),

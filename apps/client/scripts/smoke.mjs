@@ -24,7 +24,15 @@
  *     active skill it learns is a rule, live or idle, put in order: D30),
  *     taken into a fight and run to its end;
  *  5. the same page inside a sandboxed frame, where storage and the address
- *     bar are off limits: the fight starts from the setup screen.
+ *     bar are off limits: the fight starts from the setup screen;
+ *  6. action combat (the real-time A/B prototype, GDD 6.8), from a deep link
+ *     with mode=action: the clock runs, the player's character walks on the
+ *     keys of any layout (KeyW/A/S/D by position), a click attacks the enemy
+ *     nearest the pointer, a digit key uses a skill, Space dodges, P and Esc
+ *     pause and resume, and the setup screen remembers the mode.
+ *
+ * `SMOKE_ONLY=action` (any part of a pass's name) runs only the passes that match.
+ * `SMOKE_SHOTS=dir` saves screenshots of the action pass there.
  *
  * Nothing here names an encounter, a party, a job or a skill: ids are read
  * from the running page, so the test follows the game data. Nothing depends
@@ -1319,6 +1327,200 @@ async function sandboxedFrame(page, origin) {
   step(`fight over: ${await runToEnd(frame)}`);
 }
 
+/** Waits until `predicate` (run in the page with `arg`) is true; fails with `message`. */
+async function until(page, predicate, arg, message) {
+  try {
+    await page.waitForFunction(predicate, arg, { timeout: 5000 });
+  } catch {
+    throw new Error(message);
+  }
+}
+
+/** Pass 6: action combat in real time. */
+async function actionFight(page, origin) {
+  await page.goto(`${origin}/`);
+  await expectSetup(page);
+  const ids = await page.evaluate(() => {
+    const { content } = window.__ds;
+    return {
+      encounter: content.encounters[0]?.id,
+      party: content.parties.find((party) => party.companions.length > 0)?.id,
+      modes: [...document.querySelectorAll('input[name="combat-mode"]')].map((input) => ({
+        value: input.value,
+        checked: input.checked,
+      })),
+    };
+  });
+  check(
+    ids.modes.map((m) => m.value).join(",") === "turn,action",
+    "the setup screen offers no choice between turn-based and action combat",
+  );
+  check(ids.modes[0].checked, "the setup screen does not start on turn-based combat");
+  step("setup screen: Combat: Turn-based | Action (real time)");
+
+  await page.goto(`${origin}/?encounter=${ids.encounter}&party=${ids.party}&seed=7&mode=action`);
+  await page.waitForFunction(() => window.__ds?.screen === "action", null, { timeout: TIMEOUT });
+  await page.waitForSelector(".action-screen canvas", { timeout: TIMEOUT });
+  check(
+    new URL(page.url()).searchParams.get("mode") === "action",
+    "the address bar of an action fight does not say mode=action",
+  );
+  const start = await page.evaluate(() => {
+    const action = window.__ds.action;
+    const leader = action.state.combat.units[action.leader];
+    return {
+      time: action.time,
+      leader: action.leader,
+      name: leader?.name,
+      loadout: leader?.loadout ?? [],
+      slots: document.querySelectorAll(".skill-slot").length,
+      segments: document.querySelectorAll(".ap-seg").length,
+    };
+  });
+  check(start.leader !== null, "the action fight has no player's character");
+  check(
+    start.slots === Math.min(5, start.loadout.length) + 1,
+    `the skill bar shows ${start.slots} slots for an attack and ${start.loadout.length} skills`,
+  );
+  check(start.segments > 0, "the action point bar has no segment");
+  await page.waitForTimeout(600);
+  const later = await page.evaluate(() => window.__ds.action.time);
+  check(later > start.time + 0.2, `the clock does not run: ${start.time} s, then ${later} s`);
+  step(`action fight on screen: ${start.name}, clock at ${later.toFixed(2)} s`);
+
+  // The pointer rests on the arena, away from everybody: it aims, nothing else.
+  const box = await page.locator(".action-screen .arena-host").boundingBox();
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
+
+  // Walking by physical key: KeyD is D on QWERTY and on AZERTY alike.
+  const pos = () =>
+    page.evaluate(() => {
+      const action = window.__ds.action;
+      return { ...action.state.bodies[action.leader].pos };
+    });
+  const walked = [];
+  for (const [code, axis, sign] of [
+    ["KeyD", "x", 1],
+    ["KeyA", "x", -1],
+    ["KeyW", "y", -1],
+    ["KeyS", "y", 1],
+  ]) {
+    const before = await pos();
+    await page.keyboard.down(code);
+    await page.waitForTimeout(350);
+    await page.keyboard.up(code);
+    const after = await pos();
+    if ((after[axis] - before[axis]) * sign > 0.05) walked.push(code);
+  }
+  check(
+    walked.length >= 2,
+    `the player's character did not walk on the keys (moved on: ${walked.join(", ") || "none"})`,
+  );
+  step(`walks on ${walked.join(", ")}`);
+
+  // A click attacks the enemy nearest the pointer.
+  const enemy = await page.evaluate(() => {
+    const action = window.__ds.action;
+    const team = action.state.combat.units[action.leader].team;
+    const unit = Object.values(action.state.combat.units).find((u) => !u.downed && u.team !== team);
+    if (!unit) return null;
+    return { id: unit.id, at: action.pagePoint(action.state.bodies[unit.id].pos) };
+  });
+  check(enemy !== null, "the action fight has no enemy");
+  await page.mouse.move(enemy.at.x, enemy.at.y);
+  await page.mouse.down();
+  await page.mouse.up();
+  await until(
+    page,
+    (id) => window.__ds.action.acts.some((act) => act.type === "attack" && act.target === id),
+    enemy.id,
+    "a click on an enemy sent no attack on it",
+  );
+  step(`a click attacks the enemy under the pointer (${enemy.id})`);
+
+  // A skill key by position: Digit1 is the key printed 1, without Shift on AZERTY too.
+  if (start.loadout.length > 0) {
+    await page.keyboard.press("Digit1");
+    await until(
+      page,
+      () =>
+        window.__ds.action.acts.some((act) => act.type === "skill") ||
+        window.__ds.action.notice !== "",
+      null,
+      "the key 1 neither used a skill nor said why not",
+    );
+    const sent = await page.evaluate(() => window.__ds.action.acts.find((a) => a.type === "skill"));
+    step(sent ? `key 1 uses ${sent.skill}` : "key 1 says why the skill cannot be used");
+  }
+
+  await page.keyboard.press("Space");
+  await until(
+    page,
+    () => window.__ds.action.acts.some((act) => act.type === "dodge"),
+    null,
+    "Space sent no dodge",
+  );
+  step("Space dodges");
+
+  if (process.env.SMOKE_SHOTS) {
+    await page.keyboard.down("Digit1");
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: join(process.env.SMOKE_SHOTS, "action-fight.png") });
+    await page.keyboard.up("Digit1");
+  }
+
+  // Pause and resume: P, then Esc.
+  await page.keyboard.press("KeyP");
+  await page.waitForSelector(".pause-overlay:not([hidden])", { timeout: TIMEOUT });
+  const frozen = await page.evaluate(() => window.__ds.action.time);
+  await page.waitForTimeout(400);
+  const still = await page.evaluate(() => ({
+    time: window.__ds.action.time,
+    paused: window.__ds.action.paused,
+    controls: document.querySelector(".controls-list")?.textContent ?? "",
+  }));
+  check(still.paused && still.time === frozen, "the clock runs on while the fight is paused");
+  check(
+    /ZQSD|WASD|[A-Z]{4}/.test(still.controls),
+    "the pause screen does not list the walking keys",
+  );
+  if (process.env.SMOKE_SHOTS) {
+    await page.screenshot({ path: join(process.env.SMOKE_SHOTS, "action-paused.png") });
+  }
+  await page.keyboard.press("Escape");
+  await page.waitForSelector(".pause-overlay[hidden]", { state: "attached", timeout: TIMEOUT });
+  await page.waitForTimeout(300);
+  const resumed = await page.evaluate(() => window.__ds.action.time);
+  check(resumed > frozen, "the clock did not run again after Esc");
+  step(`P pauses at ${frozen.toFixed(2)} s, Esc resumes`);
+
+  // Headless steps for scripts: 60 steps are 3 seconds of fight.
+  const stepped = await page.evaluate(() => {
+    const action = window.__ds.action;
+    action.setPaused(true);
+    const before = action.time;
+    const after = action.steps(60).time;
+    action.setPaused(false);
+    // Paused, a step changes nothing: the hook steps only a running fight.
+    return { before, after: action.steps(60).time, paused: after };
+  });
+  check(stepped.after > stepped.before, "headless steps do not advance the fight");
+  step(`headless steps: ${stepped.before.toFixed(2)} s to ${stepped.after.toFixed(2)} s`);
+
+  // Back to setup: the mode is remembered; turn-based still opens the turn screen.
+  await page.click(".action-screen .back");
+  await expectSetup(page);
+  check(await page.isChecked("#mode-action"), "the setup screen forgot the action mode");
+  await page.click('label[for="mode-turn"]');
+  await page.click("#start");
+  await expectFight(page);
+  check(
+    (await page.evaluate(() => window.__ds.mode)) === "turn",
+    "turn-based was chosen but the mode did not change",
+  );
+  step("back on the setup screen: the mode is remembered, and turn-based opens the turn screen");
+}
+
 async function main() {
   check(existsSync(join(DIST, "index.html")), `no build in ${DIST}: run "vite build" first`);
   const server = await serve();
@@ -1337,7 +1539,8 @@ async function main() {
       ["build editor", editedBuildFight],
       ["companion editor", editedCompanionFight],
       ["sandboxed frame", sandboxedFrame],
-    ];
+      ["action combat", actionFight],
+    ].filter(([name]) => !process.env.SMOKE_ONLY || name.includes(process.env.SMOKE_ONLY));
     for (const [name, pass] of passes) {
       console.log(`smoke: ${name}`);
       // A fresh profile each time: nothing saved by one pass reaches the next.

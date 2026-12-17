@@ -794,9 +794,30 @@ queries is gathered in `rules.ts`, to be moved into core when convenient.
   companion's second rule follows its first without a new beat.
 - **Losing (D25).** The last log line and the end screen say that the fight
   was lost because the leader went down (`endSentence`, `endSummary`).
+- **Action combat** (`action/`, the A/B prototype of GDD 6.8). The setup
+  screen's "Combat: Turn-based | Action (real time)" (`SetupModel.mode`,
+  `mode=action` in a link) opens `action/screen.ts` instead of the turn
+  screen. `action/fight.ts` starts the fight with `createActionFight` on the
+  same `encounterSetup` and calls `stepAction` once per
+  `rules.action.tickSeconds` of real time (`clock.ts`: a fixed-step
+  accumulator, at most a few steps a frame); Autoplay passes
+  `{ autoLeader: true }` as its 4th argument. Input goes by physical key
+  (`KeyboardEvent.code`, `input.ts`), so Z Q S D on AZERTY walk; the mouse
+  aims; a click, the digit keys and Space become one `act` per step
+  (`aim.ts`: the enemy nearest the pointer, the valid unit nearest it from
+  `skillTargets(turnView(...))`, the hex under it, or the leader's own hex).
+  The engine accepts or refuses; `refused` sentences show near the skill bar.
+  The arena is the turn screen's renderer, with units drawn between hex
+  centres (`setPositions`, world units times `hexSize() * sqrt(3)`) and its
+  `layers` for what real time adds (`overlay.ts`: cast areas filling up as
+  they come due, cast bars, the attack reticle). Events go through the same
+  `animate` (floating numbers, payoffs) and, for the log, `action/log.ts`
+  (`describeEvent` plus lines for casts, whiffs and dodges; turn bookkeeping
+  stays silent). `window.__ds.action` gives scripts the state, the events,
+  the acts sent and headless `steps(n)`.
 - **Deep links** (`params.ts`): `encounter`, `party`, `builds` (the leader
-  first, then the companions, `-` for an empty place), `seed`, `speed`, `auto`
-  and `control`. A sandboxed frame gives the page no query string: everything
+  first, then the companions, `-` for an empty place), `seed`, `speed`, `auto`,
+  `control` and `mode`. A sandboxed frame gives the page no query string: everything
   is reachable from the setup screen.
 - **Checks.** `pnpm test` covers the pure parts (setup model, rules and
   combos in words, log lines, the view's playback, who the player commands,

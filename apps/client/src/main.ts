@@ -7,7 +7,8 @@
 import { loadContent, type Content } from "@dungeonsurge/content";
 import { createArenaRenderer, type ArenaRenderer } from "./fight/renderer.ts";
 import { openFightScreen, type FightScreen } from "./fight/screen.ts";
-import type { TestHook } from "./hook.ts";
+import { openActionScreen, type ActionScreen } from "./action/screen.ts";
+import type { ActionHook, TestHook } from "./hook.ts";
 import { h, replace } from "./dom.ts";
 import { formatParams, parseParams, type LinkParams } from "./params.ts";
 import { browserStorage, createLibrary } from "./setup/library.ts";
@@ -38,6 +39,7 @@ async function boot(root: HTMLElement): Promise<void> {
   let rendererReady: Promise<ArenaRenderer> | null = null;
   let screen: { close(): void } | null = null;
   let fightScreen: FightScreen | null = null;
+  let actionScreen: ActionScreen | null = null;
   let kind: TestHook["screen"] = "loading";
 
   // Without a query string the page opens on the setup screen; a link with an
@@ -60,6 +62,7 @@ async function boot(root: HTMLElement): Promise<void> {
   function showSetup(notes: string[] = []): void {
     screen?.close();
     fightScreen = null;
+    actionScreen = null;
     kind = "setup";
     setUrl(null);
     screen = openSetupScreen({
@@ -88,6 +91,30 @@ async function boot(root: HTMLElement): Promise<void> {
       rendererReady ??= createArenaRenderer();
       renderer = await rendererReady;
       screen?.close();
+      fightScreen = null;
+      actionScreen = null;
+      if (model.mode === "action") {
+        actionScreen = openActionScreen({
+          content,
+          root,
+          renderer,
+          choice: fightChoice(content, model),
+          auto: model.auto,
+          onBack: () => showSetup(),
+          onRestart: (seed) => {
+            model = { ...model, seed };
+            void showFight();
+          },
+          onSettings: (settings) => {
+            model = { ...model, ...settings };
+            setUrl(paramsFromModel(content, model));
+          },
+        });
+        screen = actionScreen;
+        kind = "action";
+        setUrl(paramsFromModel(content, model));
+        return;
+      }
       fightScreen = openFightScreen({
         content,
         root,
@@ -116,9 +143,52 @@ async function boot(root: HTMLElement): Promise<void> {
   }
 
   const fight = () => fightScreen?.fight ?? null;
+  const action = (): ActionHook | null => {
+    const shown = actionScreen;
+    if (!shown) return null;
+    const f = shown.fight;
+    return {
+      get state() {
+        return f.state;
+      },
+      get time() {
+        return f.state.time;
+      },
+      events: f.events,
+      acts: f.acts,
+      get log() {
+        return f.log.map((line) => line.text);
+      },
+      get notice() {
+        return shown.notice();
+      },
+      get paused() {
+        return f.paused;
+      },
+      get auto() {
+        return f.auto;
+      },
+      leader: f.leaderId,
+      steps(count, input = {}) {
+        const { act, ...held } = input;
+        if (act) f.queue(act);
+        for (let i = 0; i < count && !f.over; i++) f.step(held);
+        return f.state;
+      },
+      setPaused: (on) => f.setPaused(on),
+      setAuto: (on) => f.setAuto(on),
+      pagePoint: (at) => shown.pagePoint(at),
+    };
+  };
   const hook: TestHook = {
     get screen() {
       return kind;
+    },
+    get mode() {
+      return model.mode;
+    },
+    get action() {
+      return action();
     },
     content,
     get state() {
