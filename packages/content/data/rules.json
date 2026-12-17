@@ -75,7 +75,7 @@
     "windup": {
       "base": 0.1,
       "perAp": 0.05,
-      "monsterFactor": 3
+      "monsterFactor": 2
     },
     "dodge": {
       "hexes": 2,

@@ -298,12 +298,15 @@ describe("the action log", () => {
     );
   });
 
-  it("says a blow missed, and why", () => {
-    const line = describeActionEvent(
-      { type: "whiffed", unit: leader.id, cast, reason: "The target dodged." },
-      names,
-    );
-    expect(line?.text).toBe(`${names.unit(leader.id)}'s attack misses: the target dodged.`);
+  it("says a blow missed, and why, in the engine's own sentence", () => {
+    const reason = "Brakk's swing misses: Giant Rat dodged.";
+    const line = describeActionEvent({ type: "whiffed", unit: leader.id, cast, reason }, names);
+    expect(line?.text).toBe(reason);
+  });
+
+  it("leaves steps out of the log: bodies show the walking", () => {
+    const moved = { type: "moved", unit: leader.id, path: [leader.position] } as const;
+    expect(describeActionEvent(moved, names)).toBeNull();
   });
 
   it("leaves turn bookkeeping and refusals out of the log", () => {

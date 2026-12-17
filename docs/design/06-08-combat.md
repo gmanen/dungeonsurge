@@ -189,7 +189,7 @@ No skill costs 6 yet. A data test checks the first row: a skill that only lays s
 
 **Blows take time.**
 
-6. **Windup.** An attack or a skill lands after a short windup: 0.1 s + 0.05 s per action point for characters (0.25 s for a 3-point attack), three times that for monsters (0.75 s), and the area is painted on the ground meanwhile. A unit winding up does not walk. A stun or a down breaks the windup, and its points are lost.
+6. **Windup.** An attack or a skill lands after a short windup: 0.1 s + 0.05 s per action point for characters (0.25 s for a 3-point attack), twice that for monsters (0.5 s; first tried at three times, but monsters then missed about 60% of their blows in simulation), and the area is painted on the ground meanwhile. A unit winding up does not walk. A stun or a down breaks the windup, and its points are lost.
 7. **Aimed blows follow their target, and miss if it gets away.** An attack or a skill aimed at a unit lands if that unit is still in reach (and in sight) when the windup ends; if it stepped out of reach or was dodging, the blow misses, and the action points and cooldown are spent anyway. A blow aimed at the ground lands where it was aimed and hits whoever stands in its area then.
 8. **No hit roll.** Strikes always hit (`hitRoll`: false); only stepping away or dodging avoids them. Crits, block, guard and intercept work as in turns.
 9. **Dodge.** A quick dash of 2 hexes (0.25 s) in the walking direction, every 2 seconds. Aimed blows that land during it miss. It costs no action points.
@@ -216,7 +216,7 @@ No skill costs 6 yet. A data test checks the first row: a skill that only lays s
 1. Free movement over the hex arena, with reach and areas still counted in hexes (rather than a fully free-form action game with its own shapes). Keeps the content shared; the cost is that areas look like hexes.
 2. 3 seconds per turn.
 3. Action points as a refilling bar holding one turn's worth.
-4. Windups, 3 times longer for monsters, and aimed blows that miss when the target got out of reach.
+4. Windups, twice as long for monsters, and aimed blows that miss when the target got out of reach.
 5. No hit roll in action combat.
 6. A dodge for the player's character, on a 2-second cooldown.
 7. The player controls only their character (D21), as in turns; companions are AI.

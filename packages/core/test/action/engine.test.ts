@@ -237,14 +237,14 @@ describe("blows", () => {
     void state;
   });
 
-  test("a monster's blow takes three times as long to land", () => {
+  test("a monster's blow takes twice as long to land (0.5 s for a 3-point attack)", () => {
     const state = actionFight([
       { team: "players", at: [0, 0], spec: brakk() },
       { team: "monsters", at: [1, 0], spec: grik() },
     ]);
     const { events } = once(state, { act: { type: "attack", target: "p1" } }, { controls: "m1" });
     const cast = ofType(events, "castStarted")[0]!.cast;
-    expect(cast.resolvesAt - cast.startedAt).toBeCloseTo(0.75);
+    expect(cast.resolvesAt - cast.startedAt).toBeCloseTo(0.5);
   });
 
   test("a monster's blow misses if its target steps out of reach before it lands", () => {
@@ -291,7 +291,7 @@ describe("blows", () => {
       { blocked: [[-1, 0]] },
     );
     state = once(state, { act: { type: "attack", target: "p1" } }, { controls: "m1" }).state;
-    state = play(state, 0.6).state;
+    state = play(state, 0.35).state;
     const dodge = once(state, { act: { type: "dodge", direction: west } });
     expect(ofType(dodge.events, "dodged")).toHaveLength(1);
     const { state: after, events } = play(dodge.state, 0.5);

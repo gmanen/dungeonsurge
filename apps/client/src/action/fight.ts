@@ -39,7 +39,7 @@ export type Stepper = (
   options?: StepOptions,
 ) => ActionStep;
 
-const engineStep: Stepper = stepAction as Stepper;
+const engineStep: Stepper = stepAction;
 
 /** The most log lines kept. */
 const LOG_LIMIT = 400;

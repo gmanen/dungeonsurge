@@ -134,7 +134,8 @@ export function createActionFight(content: Content, setup: CombatSetup): ActionS
       cast: null,
       dodge: null,
       dodgeReadyAt: 0,
-      thinkAt: 0,
+      // AI thinking spread over the first think period, so units do not all plan in the same step.
+      thinkAt: (content.rules.action.aiThinkSeconds * i) / ids.length,
     };
   });
   return {

@@ -10,6 +10,7 @@ import { possessive } from "../text.ts";
 /** Turn bookkeeping: in real time every unit has its own clock, and saying so would flood the log. */
 const SILENT: ReadonlySet<string> = new Set([
   "roundStarted",
+  "moved",
   "turnStarted",
   "turnEnded",
   "actionPointsChanged",
@@ -46,10 +47,12 @@ export function describeActionEvent(
       };
     }
     case "whiffed": {
+      // The engine's reason is already a whole sentence ("Grik's swing misses: Brakk dodged.").
       const reason = event.reason.trim();
       return {
         tone: "action",
-        text: `${possessive(names.unit(event.unit))} ${castName(event.cast, names)} misses${reason ? `: ${lower(reason)}` : "."}`,
+        text:
+          reason || `${possessive(names.unit(event.unit))} ${castName(event.cast, names)} misses.`,
       };
     }
     case "castCancelled":
