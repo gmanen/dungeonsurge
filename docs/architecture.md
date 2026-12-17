@@ -892,7 +892,34 @@ queries is gathered in `rules.ts`, to be moved into core when convenient.
   `animate` (floating numbers, payoffs) and, for the log, `action/log.ts`
   (`describeEvent` plus lines for casts, whiffs and dodges; turn bookkeeping
   stays silent). `window.__ds.action` gives scripts the state, the events,
-  the acts sent and headless `steps(n)`.
+  the acts sent, the queue, the speed, the callouts and headless `steps(n)`.
+- **Real time with pause** (action combat, Baldur's Gate / Pillars style).
+  Space, P or Esc pause; paused, the player still aims and gives orders.
+  Orders go into the action queue of `action/fight.ts` (`orders.ts`: up to
+  3; a plain order replaces it while the fight runs, Shift or a pause adds to
+  it). Each step the head of the queue is read against the state
+  (`readiness`: wait while the leader winds up, dodges or lacks the action
+  points; walk straight towards a target out of reach; drop a target already
+  down) and sent as `input.act` when ready; an order the engine refuses is
+  dropped with its sentence ("Swipe was dropped from the queue: ..."). A
+  right click, or a left click on open ground, sets a walk destination
+  steered with `input.move`; the walking keys override it. After each step
+  `autopause.ts` may pause the fight with a reason for the banner (an enemy
+  area skill that can hurt the party, a companion or the leader below 30%
+  health, the queue run out); the choices and the game speed (0.5x, 0.75x,
+  1x: the clock feeds `stepAction` speed x real seconds) are kept in
+  `localStorage` (`settings.ts`). Readability: `overlay.ts` paints enemy
+  area skills red, pulsing, with a ring and the seconds left, enemy aimed
+  blows as a line and a mark on the target, skill banners over casters,
+  callout bubbles and the queue's ghosts; `chatter.ts` keeps the banners,
+  bubbles and the "what's happening" ticker in fight seconds, so a pause
+  holds them. Keys stay physical codes: the dodge moved from Space to F.
+- **Callouts** (`callouts.ts`). Core's `setupCallout` / `payoffCallout`
+  give the lines (`statuses.json`, `callouts`); the client says them on
+  `castStarted` of a skill and on `paidOff` in action combat (a setup line
+  at most every 4 s per character, a payoff every 2 s: `fight.ts`), as a
+  bubble and a quoted log line, and on `skillUsed` / `paidOff` in the turn
+  log (`fight/player.ts`).
 - **Deep links** (`params.ts`): `encounter`, `party`, `builds` (the leader
   first, then the companions, `-` for an empty place), `seed`, `speed`, `auto`,
   `control` and `mode`. A sandboxed frame gives the page no query string: everything

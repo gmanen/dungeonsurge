@@ -13,7 +13,16 @@ import {
   titleCase,
 } from "./text.ts";
 
-export type Tone = "system" | "minor" | "action" | "harm" | "heal" | "status" | "payoff";
+export type Tone =
+  | "system"
+  | "minor"
+  | "action"
+  | "harm"
+  | "heal"
+  | "status"
+  | "payoff"
+  /** A character speaking: a callout (`callouts.ts`). */
+  | "speech";
 
 export interface LogLine {
   text: string;

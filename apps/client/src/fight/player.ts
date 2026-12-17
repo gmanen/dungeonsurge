@@ -6,6 +6,7 @@
  */
 import type { Content } from "@dungeonsurge/content";
 import type { CombatState } from "@dungeonsurge/core";
+import { calloutLine, turnCallout } from "../callouts.ts";
 import { describeEvent, type AnyEvent, type LogLine } from "../log.ts";
 import { createNames } from "../names.ts";
 import type { Store } from "../store.ts";
@@ -44,6 +45,19 @@ export function createEventPlayer(deps: EventPlayerDeps): EventPlayer {
   let current: { events: readonly AnyEvent[]; next: number; final: CombatState } | null = null;
   let ticket = 0;
   let disposed = false;
+  /** Events shown so far: picks the callout lines, the same on every replay. */
+  let played = 0;
+
+  /** The log lines of one event: its sentence, then what a character says (callouts). */
+  function linesOf(event: AnyEvent, view: CombatState, earlier: readonly AnyEvent[]): LogLine[] {
+    const names = createNames(content, view);
+    const lines: LogLine[] = [];
+    const line = describeEvent(event, names, earlier);
+    if (line) lines.push(line);
+    const callout = turnCallout(content, view, event, played++);
+    if (callout) lines.push(calloutLine(callout, names));
+    return lines;
+  }
 
   /** Shows the next event: log line, view, animation. Returns the pause before the one after. */
   function showNext(): number {
@@ -52,15 +66,15 @@ export function createEventPlayer(deps: EventPlayerDeps): EventPlayer {
     const at = playback.next++;
     const event = playback.events[at] as AnyEvent;
     const s = store.get();
-    // Null: an event that needs no sentence (a cost paid shows on the points themselves).
-    const line = describeEvent(event, createNames(content, s.view), playback.events.slice(0, at));
+    // No line for an event that needs no sentence (a cost paid shows on the points themselves).
+    const lines = linesOf(event, s.view, playback.events.slice(0, at));
     const view = applyEvent(s.view, event, playback.final, content);
     const timing = eventTiming(event);
     animator.animate(event, s.view, view, timing.anim / s.speed);
     store.set({
       view,
       turnPoints: turnPointsAfter(s.turnPoints, event, view),
-      ...(line ? { log: deps.appendLog(s.log, [line]) } : {}),
+      ...(lines.length > 0 ? { log: deps.appendLog(s.log, lines) } : {}),
     });
     return timing.advance / s.speed;
   }
@@ -75,8 +89,7 @@ export function createEventPlayer(deps: EventPlayerDeps): EventPlayer {
     const lines: LogLine[] = [];
     for (let at = playback.next; at < playback.events.length; at++) {
       const event = playback.events[at] as AnyEvent;
-      const line = describeEvent(event, createNames(content, view), playback.events.slice(0, at));
-      if (line) lines.push(line);
+      lines.push(...linesOf(event, view, playback.events.slice(0, at)));
       view = applyEvent(view, event, playback.final, content);
       turnPoints = turnPointsAfter(turnPoints, event, view);
     }

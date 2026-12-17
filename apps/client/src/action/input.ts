@@ -21,8 +21,18 @@ export const WALK_KEYS: Readonly<Record<string, Vec>> = {
   ArrowRight: { x: 1, y: 0 },
 };
 
-export const DODGE_CODE = "Space";
-export const PAUSE_CODES: readonly string[] = ["KeyP", "Escape"];
+/**
+ * Space pauses, as in Baldur's Gate and Pillars of Eternity: real time with
+ * pause. The dodge moves to F, the key the walking hand's index finger rests
+ * next to (D on both layouts); it is F on AZERTY and QWERTY alike. Shift is
+ * not used for the dodge: Shift with a click or a key adds to the queue.
+ */
+export const DODGE_CODE = "KeyF";
+export const PAUSE_CODES: readonly string[] = ["Space", "KeyP", "Escape"];
+/** Shows or hides the list of controls. */
+export const HELP_CODE = "KeyH";
+/** Empties the action queue. */
+export const CLEAR_QUEUE_CODE = "Backspace";
 
 /** How many skill keys there are: the loadout's 1 to 5. */
 export const SKILL_KEYS = 5;
@@ -78,15 +88,22 @@ export function walkKeysLabel(layout: LayoutMap | null): string {
   return "ZQSD / WASD";
 }
 
-/** The controls, as listed on the pause screen. */
+/** The controls, as listed in the help panel (H). */
 export function controlsList(walkKeys: string): Array<[string, string]> {
   return [
-    [walkKeys, "Walk"],
+    ["Space, P or Esc", "Pause and resume. Paused, you can still aim and give orders"],
+    [walkKeys, "Walk (cancels a walk order)"],
     ["Mouse", "Aim: your character faces the pointer"],
-    ["Left click", "Attack the enemy nearest the pointer"],
-    ["1 to 5", "Skills of your loadout, aimed at the pointer (the nearest valid unit)"],
-    ["Space", "Dodge where you walk (else towards the pointer)"],
-    ["P or Esc", "Pause and resume"],
+    ["Left click", "Attack the enemy under the pointer; on open ground, walk there"],
+    ["Right click", "Walk there"],
+    [
+      "1 to 5",
+      "Skills of your loadout, aimed at the pointer. Hold to see the area; paused, the order goes when you let go",
+    ],
+    ["F", "Dodge where you walk (else towards the pointer)"],
+    ["Shift + order", "Add it to the queue (up to 3) instead of replacing it"],
+    ["Backspace", "Clear the queue and the walk order"],
+    ["H", "Show or hide these controls"],
   ];
 }
 

@@ -204,12 +204,22 @@ No skill costs 6 yet. A data test checks the first row: a skill that only lays s
 
 | Action | Key |
 | --- | --- |
+| Pause and resume (orders still work while paused) | Space, P or Escape |
 | Walk | Z Q S D on AZERTY (W A S D on QWERTY) |
 | Aim | Mouse |
-| Basic attack the enemy nearest the pointer | Left click |
-| Skills 1 to 5, aimed at the pointer (the nearest valid unit for aimed skills) | 1 to 5 (the keys above the letters, no Shift) |
-| Dodge | Space |
-| Pause | P or Escape |
+| Basic attack the enemy under the pointer; on open ground, walk there | Left click |
+| Walk there | Right click |
+| Skills 1 to 5, aimed at the pointer (the nearest valid unit for aimed skills); hold to see the area | 1 to 5 (the keys above the letters, no Shift) |
+| Dodge | F |
+| Add the order to the queue instead of replacing it | Shift + the order |
+| Clear the queue and the walk order | Backspace |
+| Show the controls | H |
+
+**Real time with pause** [PROPOSAL, Claude, after Guillaume's first playtest: "way too fast", and he wants it to feel like Baldur's Gate or Pillars of Eternity]. Space pauses (the dodge moved to F, next to D on both layouts, since Shift now adds to the queue). Paused, the arena stays in view under a "Paused" banner, and the player still aims and gives orders: they wait in an action queue of up to 3, shown under the arena and as ghost outlines on the ground, and run in order once the fight resumes, each as soon as the character can (not winding up, enough action points; it walks into reach first). An order that can no longer be done is dropped with a sentence. Auto-pause, each a checkbox kept between visits: an enemy starts an area skill that can hurt the party (on), a companion drops below 30% health or goes down (on), the player's character drops below 30% (on), the queue runs out (off); the banner says why ("Paused: Goblin Shaman is casting Fire Wave."). A game speed of 0.5x, 0.75x or 1x sits in the top bar (default 1x, since the pace itself was slowed).
+
+**Readability** [PROPOSAL, Claude, BG3 / DOS2 style]. Every skill being wound up gets a banner with its name over the caster, for the windup and a second after (red for enemies, blue for the party); basic attacks only get the cast bar. An enemy area skill is painted strongly on the ground (red fill, bright outline, pulsing) with a ring that empties and the seconds left ("1.6 s"); an enemy area skill that only helps its own side (a war cry) is shown in amber, without alarm; the party's areas are a lighter blue. An enemy blow aimed at a unit draws a red line from the caster to its target and a mark on it. A ticker over the arena's corner tells the last few casts and lines in words ("Grik winds up Fire Wave").
+
+**Callouts** [PROPOSAL, Claude, from Guillaume's idea of voice lines, text for now]. A character starting a skill that lays a status an ally can exploit says a setup line ("I'm breaking Grik's armour, get them!"), and the one who cashes in answers as its payoff lands ("On it!"). Lines live with the statuses in the data. They show as a speech bubble over the speaker for 2.5 seconds (the newest replaces the speaker's own, two at most at once) and as a quoted log line; a character says at most one setup line every 4 seconds. Turn-based combat writes the same lines in its log. Monsters say nothing.
 
 **Choices to confirm.**
 

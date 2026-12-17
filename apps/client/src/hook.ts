@@ -29,13 +29,22 @@ export interface ActionHook {
   /** The sentence shown near the skill bar, "" when none. */
   readonly notice: string;
   readonly paused: boolean;
+  /** Why the fight paused by itself ("Paused: Grik is casting Fire Wave."); null otherwise. */
+  readonly pauseReason: string | null;
   readonly auto: boolean;
+  /** Game speed: fight seconds per real second. */
+  readonly speed: number;
+  /** The action queue: the names of the orders waiting, the next first. */
+  readonly queue: readonly string[];
+  /** What characters said (callouts): "Dorn: ...", oldest first. */
+  readonly callouts: readonly string[];
   /** The player's character. */
   readonly leader: string | null;
   /** Runs `count` engine steps at once with this input (headless; the act goes with the first). */
   steps(count: number, input?: ActionInput): ActionState;
   setPaused(on: boolean): void;
   setAuto(on: boolean): void;
+  setSpeed(speed: number): void;
   /** Page coordinates of a world point, for scripted mouse moves. */
   pagePoint(at: Vec): Point | null;
 }
