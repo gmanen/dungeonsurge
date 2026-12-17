@@ -7,7 +7,7 @@
  * `attackTargets`, `strikeEstimate`...) and the turn AI answer for the
  * real-time fight too. A view is for reading: never store it.
  */
-import type { Content } from "@dungeonsurge/content";
+import { indexContent, type Content } from "@dungeonsurge/content";
 import { actionPointsPerTurn, effectiveMovement } from "../combat/statuses.ts";
 import type { CombatState, Unit, UnitId } from "../combat/types.ts";
 import type { ActionState } from "./types.ts";
@@ -41,10 +41,18 @@ export function apCap(content: Content, unit: Unit): number {
   return actionPointsPerTurn(content, unit) * content.rules.action.actionPoints.bankTurns;
 }
 
-/** Seconds between starting a blow that costs `ap` and its effect, for this unit. */
-export function windupSeconds(content: Content, unit: Unit, ap: number): number {
-  const { base, perAp, monsterFactor } = content.rules.action.windup;
-  return (base + perAp * ap) * (unit.kind === "monster" ? monsterFactor : 1);
+/**
+ * Seconds between starting a blow that costs `ap` and its effect, for this
+ * unit. A skill whose area covers more than one hex takes `windup.area` longer:
+ * its pattern stays painted on the ground so the other side can get out.
+ */
+export function windupSeconds(content: Content, unit: Unit, ap: number, skillId?: string): number {
+  const { base, perAp, area, monsterFactor } = content.rules.action.windup;
+  const shape = skillId
+    ? indexContent(content).skills.get(skillId)?.targeting?.area.shape
+    : undefined;
+  const wide = shape !== undefined && shape !== "single";
+  return (base + perAp * ap + (wide ? area : 0)) * (unit.kind === "monster" ? monsterFactor : 1);
 }
 
 /** Hexes per second this unit walks at now (0 when it cannot walk). */

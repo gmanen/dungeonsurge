@@ -383,6 +383,18 @@ export const StatusSchema = z.strictObject({
   polarity: z.enum(["buff", "debuff"]),
   flags: z.array(StatusFlagSchema).min(1).optional(),
   rules: z.array(StatusRuleSchema).min(1).optional(),
+  /**
+   * What characters say about this status in a fight, shown as text for now
+   * (a voice line later): `setup` when one of them lays it for an ally who
+   * can exploit it, `payoff` when an ally cashes in on it. `{user}` and
+   * `{target}` are replaced by names. One line is picked per use.
+   */
+  callouts: z
+    .strictObject({
+      setup: z.array(z.string().min(1)).min(1),
+      payoff: z.array(z.string().min(1)).min(1),
+    })
+    .optional(),
 });
 
 /** When a terrain rule applies: a unit steps onto the hex, or starts its turn on it. */

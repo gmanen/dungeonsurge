@@ -65,25 +65,26 @@
   },
   "action": {
     "tickSeconds": 0.05,
-    "secondsPerTurn": 3,
+    "secondsPerTurn": 5,
     "speed": {
-      "perMovement": 0.8
+      "perMovement": 0.5
     },
     "actionPoints": {
       "bankTurns": 1
     },
     "windup": {
-      "base": 0.1,
-      "perAp": 0.05,
+      "base": 0.3,
+      "perAp": 0.1,
+      "area": 1.0,
       "monsterFactor": 2
     },
     "dodge": {
       "hexes": 2,
-      "seconds": 0.25,
-      "cooldown": 2
+      "seconds": 0.3,
+      "cooldown": 3
     },
     "hitRoll": false,
-    "aiThinkSeconds": 0.25
+    "aiThinkSeconds": 0.4
   },
   "elite": {
     "winsToElite": 1,
