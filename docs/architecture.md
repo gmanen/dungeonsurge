@@ -322,45 +322,145 @@ the data plus a party of builds gives the `CombatSetup` for `createCombat`.
 `chooseCommand(content, state)` gives the command of the unit whose turn it
 is: monsters, companions, and the leader on autoplay. It is deterministic (it
 never rolls dice and never touches the state), always legal, and always ends
-its turn. `rankCommands` gives the candidates behind it, best first.
+its turn: every command spends movement, spends action points or ends the
+turn. `rankCommands` gives the candidates behind it, best first.
 
-| File           | What                                                                                                                                                                                                                          |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `index.ts`     | `chooseCommand`, `rankCommands`: a companion with a standing leader is played by `companion.ts`, everybody else by the general planner.                                                                                       |
-| `profiles.ts`  | How a kind of unit weighs its options: rusher, kiter, ambusher, support for monsters (`monsters.json`), fighter, skirmisher, healer for characters, from the build. `asCompanion`: the same profile as a companion plays it.  |
-| `skills.ts`    | Reads a skill from its data: who it helps or hurts, its reach and area, its cost, and its effects as numbers for this unit (`skillSummary`).                                                                                  |
-| `situation.ts` | What the unit knows when it chooses: who it may aim at, how far everyone really is, where it can walk and what the walk would cost and build; for a companion, its leader and the enemy the leader is after.                  |
-| `value.ts`     | What one use of a skill or one attack is worth, in hit points.                                                                                                                                                                |
-| `plan.ts`      | The general planner (`planCommands`): every "end the move on this hex and do that" is scored; the best one is played one command at a time. Its parts (positions, options, ground, first steps) are what `companion.ts` uses. |
-| `companion.ts` | How a companion plays: its rules in order, then its leader's enemy, near its leader and out of its way.                                                                                                                       |
+| File           | What                                                                                                                                                                                                                         |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `index.ts`     | `chooseCommand`, `rankCommands`: a companion with a standing leader is played by `companion.ts`, everybody else by the general planner.                                                                                      |
+| `profiles.ts`  | How a kind of unit weighs its options: rusher, kiter, ambusher, support for monsters (`monsters.json`), fighter, skirmisher, healer for characters, from the build. `asCompanion`: the same profile as a companion plays it. |
+| `skills.ts`    | Reads a skill from its data: who it helps or hurts, its reach and area, what it costs (action points, mana, cooldown), its effects and its payoff as numbers for this unit (`skillSummary`).                                 |
+| `situation.ts` | What the unit knows when it chooses: who it may aim at, how far everyone really is, where it can walk and what the walk would cost and build, what it can still pay for; for a companion, its leader and the leader's enemy. |
+| `value.ts`     | What one use of a skill or one attack is worth, in hit points, and what it is expected to leave behind (`Outcome`).                                                                                                          |
+| `options.ts`   | Where the unit can walk to this turn (`Position`) and what it could do from each of those hexes (`Option`).                                                                                                                  |
+| `turn.ts`      | Looking ahead within a turn: the fight as an action is expected to leave it (`project`) and the best rest of the turn after an action (`lookAhead`).                                                                         |
+| `plan.ts`      | The general planner (`planCommands`): every "end the move on this hex, do that, then make the best of what is left" is scored; the best one is played one command at a time. Ground and first steps, also for companions.    |
+| `companion.ts` | How a companion plays: its rules in order while it has the action points, then its leader's enemy, near its leader and out of its way.                                                                                       |
 
 The AI knows no skill, status, terrain or job by name. It values damage and
 healing with the engine's own estimates, a status by its polarity, flags and
 rules, the ground a skill leaves or a walk crosses by the terrain's rules,
-and job resources by what the unit's skills and passives do with them. A new
-skill made of existing effects is used without touching the AI; a new kind of
-effect needs a case in `skills.ts` (who it is for) and `value.ts` (its worth).
+job resources by what the unit's skills and passives do with them, and setups
+by the payoffs and the rules that wait for them. A new skill made of existing
+effects is used without touching the AI; a new kind of effect needs a case in
+`skills.ts` (who it is for) and `value.ts` (its worth).
+
+### A turn of action points
+
+A turn is movement plus action points (D29), so the best first action is not
+always the start of the best turn: two attacks can beat one heavy skill, and
+a cheap setup followed by the blow that pays off on it can beat two attacks.
+The AI is asked for one command at a time and keeps nothing in the state
+between two commands. Each time, the general planner works out the best way
+to spend what is left of the turn and returns its first step; after the
+command the engine has rolled the dice, and the next command is planned from
+what really happened.
+
+- **Options.** For every hex the unit can walk to, the attacks and skills it
+  can pay for there (`options.ts`), each with its worth (`value.ts`). Where
+  the unit stands, these are the engine's own answers (`attackTargets`,
+  `skillTargets`); elsewhere they are estimates, confirmed with the engine
+  before the unit walks there.
+- **The rest of the turn.** For an option, `lookAhead` finds what can follow
+  it. The fight is read as the option is expected to leave it (`project`: hit
+  points, statuses, action points with what a payoff gives back, mana,
+  cooldowns, job resources, ground; an effect counts as having happened from
+  a chance of one in two), the options then open on that hex are weighed in
+  that fight with the same worths, and so on until nothing can be paid for.
+  So a payoff counts once its setup is expected to be in place, a status is
+  not laid twice, a heal is not repeated on somebody already mended, and what
+  was laid on an enemy counts for nothing once the plan downs it. After the
+  first action the search also tries walking on to a few hexes that open
+  something the unit could not do from where it acted (the next enemy once
+  this one is down).
+- **The score** of "from this hex, do that" is the worth of the action, plus
+  the best rest of the turn, plus how good the hex is that the unit can end
+  its move on (`standing`, by its profile), minus what the walk costs
+  (harmful ground). Standing still, or walking somewhere without acting, is
+  scored the same way with no action. A unit that can get at an enemy this
+  turn always prefers acting to not acting (`ACT`).
+- **Bounds.** The search reads the fight ahead at most `READS` times per
+  command and at most `DEPTH` actions deep. It looks first at each action
+  from the best hex to make it from, and first at the actions that leave the
+  most to follow them; the same actions in another order are worked out
+  once. Past the bound an action is scored as the last one of the turn. A
+  command therefore costs a bounded amount of work, whatever the loadout.
+
+What this gives, in game terms: a unit spends its action points on the best
+combination it can pay for; it strikes with a payoff where the setup is, and
+lays the setup first when the two together are worth it; it does not use up
+a state that is worth more than the payoff adds; it downs an enemy and walks
+on to the next one when it has the movement; a unit that keeps its distance
+shoots with everything it has and then steps back; and nobody ends a turn
+while something useful and affordable is in reach, or spends points on
+something useless.
+
+### Setups and payoffs (D28)
+
+- A skill used where its payoff holds (`payoffStatusesHeld`) is weighed with
+  what the payoff adds: more damage on the units that carry the status, its
+  extra effects, the action points it gives back (worth a share of the basic
+  attack they help pay for), less what the setup it uses up (`consumes`) was
+  still worth.
+- A status or terrain put on a unit is also worth what it sets up: the rules
+  of the unit's allies whose trigger waits for it (`targetHasStatus`,
+  `targetOnTerrain`), and the payoffs its side could cash in on it, for
+  somebody who can get at that unit on its next turn. Each ally counts for a
+  share (`SET_UP`) of what its rule or payoff then adds; the enemy the leader
+  is after counts in full. The unit's own payoffs count for a small share,
+  for later turns: what it cashes in this same turn is found by the search.
+- A status with no `rules` and no `flags` is taken to do something
+  (`UNKNOWN_EFFECT`), unless the data says what it is for: a status that a
+  payoff or a `targetHasStatus` trigger names is worth what the unit's side
+  can do with it, and nothing else. Nobody lays a mark that nobody in the
+  fight can use.
+- **Openers.** A skill that is worth nothing by itself is still offered to
+  the search when it would put in place what one of the unit's own skills
+  pays off on and the unit can pay for both this turn (a mark gone before
+  its next turn). It costs the plan a little (`OPENER`) and is dropped
+  unless what follows earns it back.
+- What takes a share of a unit's damage (Weak), or its whole turn (a stun),
+  is weighed against all the basic attacks that unit can pay for in a turn,
+  and so is the danger of standing within an enemy's reach.
+- A debuff on an enemy that the unit's side is about to down is worth that
+  much less, and the worth credited for it is taken back if the plan itself
+  downs that enemy.
+
+All of it is read from the data (`payoff`, `trigger`, effects, estimates).
 
 ### Companions
 
-A companion takes no orders during a fight (D21, D23, D26): what it does
-follows from its loadout and from what its leader does. On each of its turns:
+A companion takes no orders during a fight (D21, D23, D26, D30): what it does
+follows from its loadout and from what its leader does. It is asked for one
+command at a time, and each time:
 
 1. **The first rule that applies.** Its loadout is tried in order. A rule
-   applies when there is a hex the companion can walk to this turn from which
-   the skill has a target (`skillTargets`: trigger, cooldown, mana, reach, line
-   of sight), the use is worth something (a heal on somebody unhurt is not)
-   and the walk costs less than the use brings (it does not cross fire for a
-   small blow). A skill without a trigger is a rule that always holds. Among
-   the ways to apply that one rule, the planner's valuation picks the target
-   and the hex. A companion keeps no mana back for later rules: the order
-   says what comes first.
+   applies when there is a hex the companion can walk to from which the skill
+   has a target (`skillTargets`: trigger, cooldown, mana, action points,
+   reach, line of sight), the use is worth something (a heal on somebody
+   unhurt is not) and the walk costs less than the use brings (it does not
+   cross fire for a small blow). A skill without a trigger is a rule that
+   always holds. Among the ways to apply that one rule, the planner's
+   valuation picks the target and the hex. A companion keeps no mana back for
+   later rules: the order says what comes first.
 2. **Otherwise a basic attack**, in this order: on the leader's focus
    (`leaderFocus`) wherever that takes it this turn; on an enemy whose attack
    reaches the leader; on any other enemy. For the last two it must be able
    to end its move as near to its leader as it could have without attacking.
 3. **Otherwise a walk**: back to its leader, a little towards the leader's
    enemy, and out of the leader's way.
+
+Over a turn of action points that is: its rules in their order for as long
+as it can pay for them (the same rule again only when it has no cooldown),
+then basic attacks with what is left, then its place. A companion does not
+reorder its rules to fit more into a turn: the order is the player's.
+
+**A setup for the leader.** A rule that waits for `leaderExploits` (D28) is
+aimed where the leader can use it: on the leader's focus when the leader has
+a payoff on what the rule leaves there, failing that on an enemy the leader
+can get at on its next turn (its movement plus the reach of the skill that
+pays off). Where the leader could not use it, or where the state is already
+in place, the rule is passed over and the next one is tried.
 
 What shapes all three:
 
@@ -387,15 +487,6 @@ What shapes all three:
 - **Without a standing leader** on its side (the fight is then lost, D25) the
   general planner plays it. The leader itself, on autoplay, is always played
   by the general planner.
-
-### Setting up an ally's rule
-
-A status or terrain put on an enemy is also worth what it sets off: the rules
-of the unit's allies whose trigger waits for it (`targetHasStatus`,
-`targetOnTerrain`), that are ready and that the ally could apply on its next
-turn. The worth is a share (`SET_UP`) of what the ally's rule deals beyond its
-basic attack. This is how a leader on autoplay opens with the skill its
-companion exploits, and it reads only data: triggers, effects and estimates.
 
 ### Fights end
 

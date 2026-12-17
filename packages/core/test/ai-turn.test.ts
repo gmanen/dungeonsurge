@@ -333,6 +333,51 @@ describe("setups and payoffs in the same turn", () => {
     const turn = playTurn(fight(c, knowing(["focus", "telling-blow"]), [foe(1, 0)]), c);
     expect(turn.did).toEqual(["focus p1", "telling-blow m1", "end"]);
   });
+
+  describe("a mark that does nothing by itself and is gone before its next turn", () => {
+    /** Note costs 1 point and deals nothing: its target is Noted until the end of its next turn. */
+    const note = invented("note", 1, 0, {
+      turns: 1,
+      effects: [{ type: "status", status: "noted", turns: "turns", potency: "one" }],
+    });
+    /** Reckoning deals 10 for 5 points, or 25 to somebody Noted. */
+    const reckoning = invented("reckoning", 5, 1, {
+      payoff: { on: "target", statuses: ["noted"], damage: "payoffDamage" },
+    });
+    reckoning.attributes.payoffDamage = { base: 2.5, perLevel: 0 };
+    const noting = (...skills: Skill[]): Content => {
+      const c = withSkills(...skills);
+      c.statuses.push({
+        id: "noted",
+        name: "Noted",
+        color: "#f9e79f",
+        description: "Singled out for a reckoning.",
+        polarity: "debuff",
+      });
+      return c;
+    };
+
+    it("is laid when its own blow can pay off on it in the same turn", () => {
+      // Note, then Reckoning for 25: more than the 20 of two plain attacks.
+      const c = noting(note, reckoning);
+      const turn = playTurn(fight(c, knowing(["note", "reckoning"]), [foe(1, 0)]), c);
+      expect(turn.did).toEqual(["note m1", "reckoning m1", "end"]);
+    });
+
+    it("is not laid with too few points left for the blow", () => {
+      // 4 points pay for an attack and for Note, not for Note and Reckoning.
+      const c = noting(note, reckoning);
+      const me = knowing(["note", "reckoning"], { actionPoints: 4 });
+      expect(playTurn(fight(c, me, [foe(1, 0)]), c).did).toEqual(["attack m1", "end"]);
+    });
+
+    it("is not laid by somebody who has nothing to follow it with, whatever points are left", () => {
+      // Reckoning exists, but nobody in this fight knows it: 7 points are two attacks and one point unspent.
+      const c = noting(note, reckoning);
+      const me = knowing(["note"], { actionPoints: 7 });
+      expect(playTurn(fight(c, me, [foe(1, 0)]), c).did).toEqual(["attack m1", "attack m1", "end"]);
+    });
+  });
 });
 
 describe("what a state is worth to the rest of the party", () => {
@@ -406,6 +451,38 @@ describe("movement between actions", () => {
     expect(turn.did).toEqual(["attack p1", "attack p1", "move", "end"]);
     const apart = hexDistance(turn.state.units.m1!.position, turn.state.units.p1!.position);
     expect(apart).toBeGreaterThan(3);
+  });
+
+  it("an archer with an enemy next to it still shoots twice, and ends its turn out of reach", () => {
+    const c = withSkills();
+    const state = turnOf(
+      startFight(
+        [
+          {
+            team: "monsters",
+            at: [0, 0],
+            spec: {
+              kind: "monster",
+              ai: "kiter",
+              actionPoints: 6,
+              attack: { range: 4, damage: 6, stat: "dex" },
+              ...stats({ agi: 40 }),
+            },
+          },
+          // Slow on its feet: it walks 3 hexes a turn.
+          { team: "players", at: [1, 0], spec: stats({ con: 50, agi: 0 }) },
+        ],
+        { content: c },
+      ),
+      "m1",
+      c,
+    ).state;
+    const turn = playTurn(state, c);
+    expect(turn.did.filter((d) => d === "attack p1")).toHaveLength(2);
+    expect(turn.did.at(-2)).toBe("move");
+    // The enemy walks 3 hexes and hits the next one: 5 hexes away is safe.
+    const apart = hexDistance(turn.state.units.m1!.position, turn.state.units.p1!.position);
+    expect(apart).toBeGreaterThanOrEqual(5);
   });
 });
 

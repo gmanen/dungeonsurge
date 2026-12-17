@@ -8,6 +8,7 @@
  * and who it may aim at; the planner confirms it with the engine before
  * walking there.
  */
+import { statusesCaused } from "@dungeonsurge/content";
 import { hexDistance, hexEquals, hexKey, type Hex } from "../hex.ts";
 import { attackTargets } from "../combat/engine.ts";
 import type { Reach } from "../combat/query.ts";
@@ -18,12 +19,21 @@ import { standingAt, type Situation } from "./situation.ts";
 import { isHelpful, type SkillRead } from "./skills.ts";
 import {
   attackValue,
+  carriesAny,
   emptyOutcome,
   enterHarm,
   skillValue,
   type Outcome,
+  type SkillWorth,
   type Standpoint,
 } from "./value.ts";
+
+/**
+ * What an opener costs a turn: a skill worth nothing by itself that puts in
+ * place what one of the unit's own skills pays off on (D28). What follows it
+ * in the same turn has to earn it back.
+ */
+export const OPENER = 0.05;
 
 /** A hex the unit could end a move on this turn. */
 export interface Position {
@@ -44,6 +54,7 @@ export interface Option {
   action: Command;
   /** The action in a word: the same attack or the same skill on the same hex has the same key from any position. */
   key: string;
+  /** What it is worth by itself; below 0 for an opener (`OPENER`), which only what follows it can justify. */
   value: number;
   /** Action points it costs (D29). */
   ap: number;
@@ -198,7 +209,7 @@ function optionsHere(sit: Situation): Option[] {
       if (aim && !aim.has(sit.grid.cell(target))) continue;
       const area = read.wide ? skillArea(content, state, read.id, target) : [target];
       const worth = skillValue(sit, read, at, target, area);
-      if (worth.value > 0) {
+      if (worth.value > 0 || opens(sit, read, worth, area)) {
         out.push(skillOption(read, target, area, worth, hexEquals(target, me.position)));
       }
     }
@@ -237,8 +248,9 @@ export function optionsFrom(sit: Situation, position: Position): Option[] {
         ? skillArea(content, (moved ??= standingAt(sit, from)), read.id, target)
         : [target];
       const worth = skillValue(sit, read, at, target, area);
-      if (worth.value > 0)
+      if (worth.value > 0 || opens(sit, read, worth, area)) {
         out.push(skillOption(read, target, area, worth, hexEquals(target, from)));
+      }
     };
     switch (kind) {
       case "self": {
@@ -300,18 +312,56 @@ const attackOption = (sit: Situation, target: Unit, value: number): Option => ({
   area: [],
 });
 
+/**
+ * True when a skill that is worth nothing by itself would open one of the
+ * unit's own payoffs (D28) for the rest of this turn: it leads to a status
+ * another of its skills pays off on, the unit can pay for both, and that
+ * status is not in place yet (on the unit, or on an enemy in the area). Such
+ * a skill is offered as an opener; one that would do harm never is.
+ */
+function opens(sit: Situation, read: SkillRead, worth: SkillWorth, area: readonly Hex[]): boolean {
+  if (worth.raw < 0) return false;
+  const { me, memo } = sit;
+  let waiting = memo.openers.get(read.id);
+  if (!waiting) {
+    const caused = statusesCaused(sit.content, read.skill);
+    waiting = sit.usable.filter(
+      (other) =>
+        other.payoff !== null &&
+        (other.id !== read.id || read.cooldown === 0) &&
+        other.ap + read.ap <= sit.turn.actionPoints &&
+        other.payoff.statuses.some((id) => caused.includes(id)),
+    );
+    memo.openers.set(read.id, waiting);
+  }
+  for (const other of waiting) {
+    const payoff = other.payoff;
+    if (!payoff) continue;
+    if (payoff.on === "self") {
+      if (!carriesAny(me, payoff.statuses)) return true;
+      continue;
+    }
+    for (const h of area) {
+      const cell = sit.grid.cell(h);
+      const unit = cell >= 0 ? sit.unitAt[cell] : undefined;
+      if (unit && unit.team !== me.team && !carriesAny(unit, payoff.statuses)) return true;
+    }
+  }
+  return false;
+}
+
 const skillOption = (
   read: SkillRead,
   target: Hex,
   area: readonly Hex[],
-  worth: { value: number; endsAt: Hex | null },
+  worth: SkillWorth,
   /** True when the skill is aimed at the user's own hex. */
   onSelf: boolean,
 ): Option => ({
   action: { type: "skill", skill: read.id, target },
   // A skill the user aims at itself is the same action wherever it stands.
   key: onSelf ? `skill ${read.id} self` : `skill ${read.id} ${hexKey(target)}`,
-  value: worth.value,
+  value: worth.value > 0 ? worth.value : -OPENER,
   ap: read.ap,
   engages: !isHelpful(read),
   endsAt: worth.endsAt,

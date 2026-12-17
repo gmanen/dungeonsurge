@@ -23,6 +23,8 @@
  */
 import {
   indexContent,
+  payoffStatuses,
+  type Content,
   type EffectWho,
   type OnHitApply,
   type Status,
@@ -522,7 +524,12 @@ function statusEffect(
     }
   }
 
-  if (!status.rules && !status.flags) worth = UNKNOWN_EFFECT * output(sit, bearer);
+  // A status the data says nothing about is taken to do something, unless the
+  // data names what it is for: a state a payoff or a rule waits for is worth
+  // what the unit's side can do with it (`setUpWorth`), and nothing else.
+  if (!status.rules && !status.flags && !isAwaited(content, status.id)) {
+    worth = UNKNOWN_EFFECT * output(sit, bearer);
+  }
 
   // A debuff on an enemy that will not live to feel it is worth that much
   // less: what the unit's side can deal it before its next turn against the
@@ -532,6 +539,28 @@ function statusEffect(
     if (coming > bearer.hp) worth *= Math.max(0, bearer.hp) / coming;
   }
   return worth;
+}
+
+const awaited = new WeakMap<Content, Set<string>>();
+
+/**
+ * True for a status some skill in the data waits for: a payoff holds on it
+ * (D28) or a rule's trigger asks for it (D23).
+ */
+function isAwaited(content: Content, status: string): boolean {
+  let known = awaited.get(content);
+  if (!known) {
+    known = new Set();
+    for (const skill of content.skills) {
+      for (const id of payoffStatuses(skill)) known.add(id);
+      for (const condition of skill.trigger ?? []) {
+        if (condition.type === "targetHasStatus")
+          for (const id of condition.statuses) known.add(id);
+      }
+    }
+    awaited.set(content, known);
+  }
+  return known.has(status);
 }
 
 /**
@@ -833,7 +862,9 @@ function setUpWorth(sit: Situation, at: Hex, bearer: Unit, status: string, turns
     // Carrying any one of its statuses is enough: a second one opens nothing.
     if (bearer.statuses.some((s) => payoff.statuses.includes(s.status))) continue;
     const own = user.id === me.id;
-    if (own && turns < 2) continue;
+    // Its own payoffs are for its next turn: the status must still be there
+    // (on the unit itself, a status gained on its own turn lasts one more).
+    if (own && turns < (bearer.id === me.id ? 1 : 2)) continue;
     const from = where(sit, user, at);
     const stride = mobility(sit, user) + read.targeting.range + read.spread;
     let target: Unit;
@@ -989,7 +1020,7 @@ function healWorth(target: Unit, amount: number): number {
   return restored * (1 + Math.max(0, SAFE - health) / SAFE);
 }
 
-const carriesAny = (unit: Unit, statuses: readonly string[]): boolean =>
+export const carriesAny = (unit: Unit, statuses: readonly string[]): boolean =>
   unit.statuses.some((s) => statuses.includes(s.status));
 
 /**
@@ -1343,6 +1374,8 @@ function weigh(cast: Cast, effect: EffectSummary, struck?: Unit, weight = 1): bo
 
 export interface SkillWorth {
   value: number;
+  /** The same before what the skill costs is taken off, and when it is 0 or less: how much harm it would do. */
+  raw: number;
   /** Where the user ends up when the skill moves it (a dash); null when it stays put. */
   endsAt: Hex | null;
 }
@@ -1415,6 +1448,7 @@ export function skillValue(
   return {
     // A small cost for the cooldown, the mana and the action points, so that equal options prefer the cheaper one.
     value: value > 0 ? value - (0.05 * read.cooldown + 0.02 * read.mana + AP_COST * read.ap) : 0,
+    raw: value,
     endsAt: hexEquals(cast.from, at.hex) ? null : cast.from,
   };
 }

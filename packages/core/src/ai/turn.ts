@@ -431,6 +431,8 @@ export function project(sit: Situation, position: Position, option: Option): Sit
       ...sit.memo,
       // A trigger may wait for a state, for ground or for a wound.
       triggers: new Map(),
+      // What can still be paid for has changed.
+      openers: new Map(),
       ...(reshaped
         ? {
             strikes: new Map(),

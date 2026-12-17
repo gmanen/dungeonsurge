@@ -67,6 +67,8 @@ export interface Memo {
   triggers: Map<string, boolean>;
   /** Cells worth aiming each ground skill at. */
   aims: Map<string, Set<number>>;
+  /** For each of the unit's skills, its skills with a payoff (D28) that it could open and still pay for this turn. */
+  openers: Map<string, SkillRead[]>;
   strikes: Map<string, number>;
   hitChances: Map<string, number>;
   damages: Map<string, number>;
@@ -336,6 +338,7 @@ export function survey(content: Content, state: CombatState, leader?: Unit): Sit
       exploits: null,
       triggers: new Map(),
       aims: new Map(),
+      openers: new Map(),
       strikes: new Map(),
       hitChances: new Map(),
       damages: new Map(),

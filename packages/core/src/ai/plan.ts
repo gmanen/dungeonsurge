@@ -30,6 +30,7 @@ import type { CombatState, Command } from "../combat/types.ts";
 import {
   actingOptions,
   landingOf,
+  OPENER,
   reachablePositions,
   type Acting,
   type Position,
@@ -81,7 +82,8 @@ export function planCommands(content: Content, state: CombatState, limit = 6): C
   // "Could act": it can still pay for its attack or for a skill (D29). A unit
   // that has spent action points this turn is done, not out of reach.
   const couldAct = sit.strikes || sit.usable.length > 0;
-  const closingIn = sit.fresh && couldAct && !acting.some((a) => a.option.engages);
+  const closingIn =
+    sit.fresh && couldAct && !acting.some((a) => a.option.engages && a.option.value > 0);
   const standOff = closingIn ? 0 : (sit.profile.standOff ?? Math.max(0, mobility(sit, sit.me) - 1));
 
   // A position is scored twice: as a place to get at the enemy from, and as a
@@ -139,6 +141,10 @@ export function planCommands(content: Content, state: CombatState, limit = 6): C
  * (a cheap setup before a heavy blow). An action that could not beat the
  * best turn found so far, whatever followed it, is weighed as the last
  * action of the turn.
+ *
+ * An opener (an action worth nothing by itself) is kept only when what
+ * follows it earns it: nobody spends action points on a setup it then does
+ * nothing with.
  */
 export function weighed(
   sit: Situation,
@@ -149,9 +155,14 @@ export function weighed(
     const after = a.option.endsAt ? landingOf(sit, a.position, a.option.endsAt) : a.position;
     return a.option.value + ground(after, a.option.engages) - a.position.harm;
   };
-  const entries = acting.map((a) => ({ acting: a, total: alone(a), place: 0, most: 0 }));
+  const entries = acting.map((a) => {
+    const total = alone(a);
+    return { acting: a, total, alone: total, place: 0, most: 0 };
+  });
+  const earned = () =>
+    entries.filter((e) => e.acting.option.value > 0 || e.total > e.alone + OPENER);
   const ahead = lookAhead(sit, acting, ground);
-  if (!ahead) return entries;
+  if (!ahead) return earned();
 
   entries.sort((a, b) => b.total - a.total || a.acting.position.cell - b.acting.position.cell);
   const places = new Map<string, number>();
@@ -173,7 +184,7 @@ export function weighed(
     }
     if (entry.total > best) best = entry.total;
   }
-  return entries;
+  return earned();
 }
 
 /**
