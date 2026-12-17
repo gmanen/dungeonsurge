@@ -196,6 +196,10 @@ No skill costs 6 yet. A data test checks the first row: a skill that only lays s
 
 **The AI.** Monsters and companions are played by the same AI as in turns, asked what it would do with a full turn's points: it walks where it wanted to go, then winds up the action when it has the points. Companions keep their rules (D23) and their setups for the player's loadout (D28, D30). Companions step out of painted areas.
 
+- Asked four times a second, it plans with a full turn's action points and at most 2 hexes of movement (it is asked again long before a longer walk would end). A move becomes a walk; an attack or a skill is started as soon as the bar holds its points. While it waits for a dear blow, it does a cheaper one the turn AI also ranks if both fit in one turn's points (a 2-point setup now, the 4-point blow after). Nothing to do: a companion stays within `followDistance` of its leader, anyone else holds and faces the nearest enemy.
+- Companions and the leader on autoplay step out of an enemy's painted area to the nearest free hex outside every one (out of the caster's reach for a blow aimed at them); when it is about to land and walking would be too late, they dodge if they can. Monsters neither step out nor dodge. Nobody walks onto painted ground, and nobody breaks off its own windup.
+- `pnpm sim --mode action` plays the encounters and parties in real time and prints the win rate, the fight length in seconds and the blows that whiffed.
+
 **Controls** (by physical key, so AZERTY works without remapping).
 
 | Action | Key |
