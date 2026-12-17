@@ -281,7 +281,13 @@ export const POINT_COLUMNS: Column[] = [
     help: "the leader, the companions together, the monsters together, then every unit",
   },
   { title: "Turns", right: true, help: "turns it played per fight" },
-  { title: "AP", right: true, help: "action points it had to spend in a turn, on average" },
+  {
+    title: "AP",
+    right: true,
+    help:
+      "action points it had to spend in a turn, on average: spent or left. " +
+      "Points a status took, or left when a fight ended in its turn, are not counted",
+  },
   { title: "Spent", right: true, help: "points it paid for attacks and skills in a turn" },
   {
     title: "Left %",
