@@ -412,13 +412,20 @@ included, and reports it as plain data:
 
 - **`units`**: what every unit did (`UnitReport`): its `role`, damage dealt
   and taken, healing, kills, how often it used each skill of its `loadout`
-  (a companion's rules, in their order, the unused ones with 0) and how often
+  (a companion's rules, in their order, the unused ones with 0), how often
   each of its `reactions` fired (`protections` counts those that were for
-  someone else, the `reacted` events with `protects`).
+  someone else, the `reacted` events with `protects`), its `actionPoints`,
+  and for a companion its `ruleNeeds`: what each of its rules waits for from
+  this party (`ruleNeeds` of the combat engine).
 - **`party`**: the players' side (`PartyReport`): who still stands, whether
   the `leader` went down and in which round (D25), and the leader's and the
   `companions`' parts of the party's work as a `WorkShare`: damage to the
   other side, kills, and damage taken (who is soaking).
+- **`actionPoints`** (`RolePoints`): the points of the leader, of the
+  companions together and of the monsters together.
+- **`combos`** (`ComboReport`): the payoffs that held and the setups laid.
+- **`stalls`** and **`notes`**: see "A fight always ends" and "What the
+  events do not say" below.
 
 "Work" is what a unit does to the other side: burning an ally counts as
 `damageDealt`, not as `damageToEnemies` or as a kill. A share is null, not 0,
@@ -427,11 +434,80 @@ when there is nothing to have a share of.
 `fightReport(state, events)` gives the same unit reports for any list of
 events, a fight a person played included, and `partyReport(units)` the party's
 numbers. Given the game data as a third argument, `fightReport` also lists the
-reactions a unit has that never fired, with 0; `simulateFight` does.
+reactions a unit has that never fired, with 0, and a companion's `ruleNeeds`;
+given the `FightNotes` of whoever played the fight as a fourth, the attacks
+passed up and the stalled turns. `simulateFight` gives both.
+
+**Action points (D29)** (`points.ts`). `actionPointUse(events, content?)`
+reads, per unit, an `ActionPointUse`: the `turns` it played, the points it
+had to spend (`available`), those it paid for basic attacks and skills
+(`spent`) and those left when its turns ended (`unspent`: lost), the points
+payoffs gave back (`refunded`), its `basicAttacks` and `skillUses`, its
+`idleTurns` (ended with points left and nothing paid for), its
+`attacksPassed` (turns ended with a basic attack paid for and a target in
+reach) and its `stalls`. `pointRates` turns the totals into a turn's worth
+and into shares (`unspentShare`, `actionsPerTurn`...), each null when there is
+nothing to divide by. Rules of the count:
+
+- `available` is `spent` plus `unspent`. Points a status took in the middle
+  of a turn are neither; points left when a turn was cut short (the unit went
+  down, the fight ended) are nobody's waste and are not counted.
+- A turn counts once it ended, or was cut short after something was paid for
+  in it. A turn the unit was stunned through counts, with no points.
+- The strikes of a skill and a guard's counter are not basic attacks.
+
+The events carry the number of points and not why it changed, so the reason
+is read from what stands next to the change (the cost of a skill comes just
+before its `skillUsed`, the cost of an attack before the unit's own strike,
+a refund after its `paidOff`). Checked against the commands of real fights,
+this is exact; one case stays a guess and is settled by the game data when it
+is given (a status that changes points lands on a unit in the middle of its
+own skill).
+
+**Setups and payoffs (D28)** (`payoffs.ts`). `comboReport(content, state,
+events, sources)` gives:
+
+- `payoffs`: per unit and skill, how often the payoff held (the `paidOff`
+  events), how often on a status another unit of its side had applied
+  (`setUpByAllies`), and per status who had last applied it (`SetupBy`:
+  `self`, `leader`, `companion`, `ally`, `enemy` or `unknown`). A payoff is
+  judged on what was in place when its skill was used, not on what the skill
+  applies on its way.
+- `setups`: per companion and rule that carries `leaderExploits`, how often
+  it was used (`laid`) and how many of those uses a payoff of its side then
+  held on (`used`). A setup is followed to what it leads to (the poison a
+  coated blade applies, the status ground gives later) and is used at most
+  once; it is lost when its status runs out or its bearer goes down.
+
+**What the events do not say.** `statusApplied` has no source, so the events
+alone cannot tell who set a payoff up. The state can
+(`StatusInstance.source`): `simulateFight` writes down, after each command,
+who applied the status of each `statusApplied` event
+(`FightNotes.statusSources`, by the event's place in the list). Without those
+notes every setter is `unknown`: nothing is guessed from the order of events.
+With them, `unknown` is left for a status no unit applied (ground that was
+there before the fight); a status applied again by no unit keeps the unit it
+had. In the same notes: `attacksPassed`, counted when the chooser ends a turn
+while `attackTargets` still has a target, and `stalls`.
+
+**A fight always ends.** A turn now holds many commands, so a round limit is
+not enough: an AI that keeps choosing commands that change nothing would
+never end its turn. After `maxTurnCommands` commands in one turn
+(`DEFAULT_MAX_TURN_COMMANDS`, 40) `simulateFight` ends the turn itself and
+counts a stall, for the fight and for the unit. A stall is a bug in whoever
+chooses; the numbers of a fight with stalls are not to be trusted.
+
+**What-ifs** (`tuning.ts`). `SimOptions.monsters` is a `MonsterTuning`, tried
+on every unit of the monsters' side without touching the data: `actionPoints`
+(added per turn, negative to take away, never below what the monster's
+attack and each of its skills cost), `hp` (a factor on max HP) and `damage`
+(a factor on the hit of its weapon, basic attack and weapon skills; poison,
+ground and a spell's own damage are not changed). The same seeds play the
+changed fight, so two runs compare number for number.
 
 `simulateMatchup` and `simulateBatch` play encounters x parties x seeds and
 summarise each pairing (`MatchupSummary`): wins, losses, draws and timeouts,
-length, survivors, then:
+length, survivors, `stalls`, then:
 
 - `leader` (`LeaderSummary`): how often it went down (`downs`, `downRate`:
   how a party loses), in which round on average, its HP left in the fights
@@ -440,8 +516,17 @@ length, survivors, then:
   `damageShare` is the number to read against that target.
 - `companions` (`CompanionsSummary`): how many still stand at the end on
   average, their shares together, and how often they stepped in for an ally.
+- `actionPoints`: an `ActionPointSummary` (the totals over all the fights
+  and their `PointRates`) for the leader, the companions and the monsters.
+- `combos` (`CombosSummary`): the party's `payoffs` per fight and those set
+  up by somebody else in the party, every payoff by unit and skill
+  (monsters' too), the `setupsLaid` per fight with the `setupsUsedShare`,
+  and the `idleRules`: the companions' rules that were not used once in the
+  pairing (D30), each with the needs this party does not meet (`unmet`).
+  Unmet needs: the party cannot trigger the rule. None: it could have and
+  never did.
 - `units` (`UnitSummary`): per unit, averages per fight, its share of its
-  side's work, and its rules and reactions per fight.
+  side's work, its rules and reactions per fight, and its `actionPoints`.
 
 Shares in a summary are parts of everything done over all the fights of the
 pairing, not averages of each fight's share. A party is one from the data, by
@@ -450,25 +535,43 @@ id, or a `PartyChoice` of builds put together for the occasion.
 `packages/sim` is the command line around it. `pnpm sim --help` lists the
 options:
 
-| Option                              | What                                                                                               |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `--seeds`, `--max-rounds`           | How many fights per pairing, and when to stop one.                                                 |
-| `--encounter`, `--level`, `--party` | Which encounters and which parties from the data.                                                  |
-| `--leader`, `--companions`          | A party that is not in the data, called `custom`: played alone, or after the `--party` ones.       |
-| `--units`                           | Per pairing: how the fights ended, who did the work, and a line per unit.                          |
-| `--balance`, `--target <min>-<max>` | One line per encounter: the range of win rates across the parties against a target (55-85).        |
-| `--json`                            | Everything as JSON (`JsonReport`: parties, balance lines, matchup summaries), to compare two runs. |
+| Option                                             | What                                                                                                            |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `--seeds`, `--max-rounds`                          | How many fights per pairing, and when to stop one.                                                              |
+| `--encounter`, `--level`, `--party`                | Which encounters and which parties from the data.                                                               |
+| `--leader`, `--companions`                         | A party that is not in the data, called `custom`: played alone, or after the `--party` ones.                    |
+| `--monster-ap`, `--monster-hp`, `--monster-damage` | A what-if on every monster: points added or taken away, HP and weapon damage in percent.                        |
+| `--units`                                          | Per pairing: how the fights ended, who did the work, and a line per unit.                                       |
+| `--ap`                                             | Per pairing: the action points of the leader, the companions, the monsters and every unit.                      |
+| `--combos`                                         | Per pairing: the payoffs and who set them up, the setups laid for the leader, the rules that never fired.       |
+| `--balance`, `--target <min>-<max>`                | One line per encounter: the range of win rates across the parties against a target (55-85).                     |
+| `--json`                                           | Everything as JSON (`JsonReport`: the what-if, parties, balance lines, matchup summaries), to compare two runs. |
+
+The main table keeps one line per pairing. Next to the win rate and the
+leader's numbers it shows `AP left`, the points left unspent by the leader,
+the companions and the monsters in percent (`33/20/100`: a leader that wastes
+a third of its points, monsters that never spend theirs), and `Payoffs`, the
+party's payoffs per fight: those somebody else in the party had set up, then
+all of them. Stalled turns are named under the table when there are any.
+
+The balance view judges the win rates only. Beside the verdict it shows what
+to look at before changing a number: how long the fights last (the party
+with the shortest to the one with the longest) and the points left unspent,
+all parties together; monsters that leave points unspent gain little from
+more. Fights stopped at the round limit count as not won, so they and the
+stalled turns are added to the verdict when there are any.
 
 | File         | What                                                                                               |
 | ------------ | -------------------------------------------------------------------------------------------------- |
 | `options.ts` | The command line read and checked: `parseOptions`, `selectPairings`, `customParty`.                |
-| `report.ts`  | The main table, the notes and table per pairing, the JSON.                                         |
+| `report.ts`  | The main table, the details per pairing (units, action points, setups and payoffs), the JSON.      |
 | `balance.ts` | The balance view: `balanceLine` and its verdict (ok, too hard, too easy, for all or some parties). |
 | `table.ts`   | Plain-text tables. A column carries its own `help`, and the legend is printed from the columns.    |
 | `cli.ts`     | Reads, plays and prints. The only file with I/O; the others are tested.                            |
 
 The simulator only measures. Retuning is a change of data in
-`packages/content/data`, checked by running it again.
+`packages/content/data`, checked by running it again; a what-if says which
+way to move a number and roughly how far before the data is edited.
 
 ## Tests
 
