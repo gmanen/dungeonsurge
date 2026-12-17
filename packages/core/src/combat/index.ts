@@ -9,8 +9,9 @@ export {
   attackTargets,
   attackBlocker,
   canAttack,
+  attackRefusal,
 } from "./engine.ts";
-export { skillBlocker, skillTargets, skillArea } from "./skills.ts";
+export { skillBlocker, skillTargets, skillArea, skillTargetRefusal } from "./skills.ts";
 export { triggerHolds } from "./triggers.ts";
 export { comboLinks, ruleNeeds } from "./combos.ts";
 export type { ComboLink, RuleNeed } from "./combos.ts";

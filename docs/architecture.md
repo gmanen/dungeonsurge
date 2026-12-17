@@ -664,12 +664,90 @@ The simulator only measures. Retuning is a change of data in
 `packages/content/data`, checked by running it again; a what-if says which
 way to move a number and roughly how far before the data is edited.
 
+## Action combat (`packages/core/src/action`)
+
+The A/B prototype of real-time combat (GDD 6.8, "Action combat"). The same
+fight as the turn engine, in real time: same content, same rule code.
+
+| File        | What                                                                                                                                                 |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `types.ts`  | The contract: `ActionState`, `Body`, `Cast`, `ActionInput`, `ActionEvent`, `AiOrder`.                                                                |
+| `engine.ts` | `createActionFight`, `stepAction` (one step of `rules.action.tickSeconds`), `runActionFight` (everyone on the AI), `resolutionContent`.              |
+| `view.ts`   | `turnView`: the fight as a `CombatState` in which it is one unit's turn, so the turn engine's queries answer. `apCap`, `windupSeconds`, `walkSpeed`. |
+| `space.ts`  | Hexes and world points: neighbouring hex centres are 1 apart.                                                                                        |
+| `ai.ts`     | `aiOrder`: what a unit nobody controls wants to do now.                                                                                              |
+
+**State.** `ActionState` = `time` + the turn engine's `CombatState`
+(`combat`, whose `turn` is always null between steps) + a `Body` per unit:
+its point in the arena, its angle, the action points it holds (`ap`,
+fractional), the time to its next start of turn, the blow it winds up
+(`cast`), its dodge, and the AI's current order (`intent`, `thinkAt`).
+`Unit.position` is always the hex the body is in, and `Unit.facing` the hex
+direction nearest its angle. Durations kept in turns in `combat` (cooldowns,
+statuses' `turnsLeft`, terrain) run down continuously, by `dt /
+secondsPerTurn` a step, so they become fractional. Plain JSON, like the
+combat state.
+
+**A step** (`stepAction(content, state, input, options?)`) clones the state
+once, then, in order, checking for a winner after each phase:
+
+1. the clock advances; action points refill (a turn's worth per
+   `secondsPerTurn`, up to `apCap`, none while stunned); cooldowns, statuses
+   and terrain run down (`statusExpired`, `terrainChanged` null); finished
+   dodges end;
+2. each unit's own start of turn, every `secondsPerTurn` on its own clock
+   (staggered at the start): mana, the ground under it (`turnStart`), damage
+   over time;
+3. blows whose windup is over land or miss;
+4. the player's input for the unit it drives (`options.controls`, default:
+   the first standing leader), and `aiOrder` for every other standing unit
+   (all of them with `options.autoLeader`; only `options.aiUnits` when given):
+   blows and dodges start, units turn, and each says where it walks;
+5. walking and dodging, hex by hex (`enterHex`: terrain, hidden enemies
+   found; `gainOnMove` resources; a `moved` event per hex), never into a
+   wall, the edge or another standing unit's hex.
+
+Paused or finished fights come back unchanged. Turn events (`turnStarted`,
+`roundStarted`, `turnEnded`) never appear.
+
+**Blows go through the turn code.** Starting one is checked on a `turnView`
+holding the unit's current points: `attackRefusal` (the attack command's own
+checks) or `skillBlocker` and `skillTargetRefusal`, with the cooldown told in
+seconds. Accepted, its action points leave the bar at once and a `Cast` is
+kept with `resolvesAt = time + windupSeconds`. When it lands, the cost goes
+back into the bar and the unit gets a one-blow turn: `combat.turn = { unit,
+movementLeft: 0, actionPoints: floor(ap) }`, `ctx.acting = unit`; the engine
+calls `weaponStrike` (after `attackRefusal`) or `useSkill` exactly as the
+commands do, then copies `turn.actionPoints` back into the bar (costs and
+payoff refunds), and sets `turn` back to null. It never calls
+`applyCommand`, which would move turns on. A status a unit gives itself
+during its blow is not given the extra turn the turn engine adds for the turn
+in progress. Blows aimed at a unit follow it and land on its current hex;
+they miss (`whiffed`, with a sentence) when it is down, dodging or no longer
+a valid target, and the points and the cooldown are spent anyway. A stun or a
+down breaks a windup (`castCancelled`), with no refund. Blows resolve with
+`resolutionContent(content)`: when `rules.action.hitRoll` is false, the data
+with the hit chance clamped to 1, so weapon strikes always hit (crits, block,
+guard and intercept unchanged). The end of the fight is the turn engine's
+`updateWinner` (D25).
+
+**AI orders.** `aiOrder(content, state, unitId)` returns an `AiOrder`: where
+to walk (`walkTo`), what to start (`act`) and where to look (`faceTo`). The
+engine asks every `rules.action.aiThinkSeconds`, and sooner when the unit has
+nothing left to do (its blow landed, it got where it was going). It keeps the
+order in `Body.intent`, walks the unit along the shortest way (`walkField`
+from the goal around standing units, then without them; the body steers to
+the centre of the next hex), and starts `act` as soon as it is accepted. A
+refused order is silent and tried again next step.
+
 ## Tests
 
 `packages/core/test/helpers.ts`: `startFight`, `spec`, `knows`, `stats`, `starterSquad`, `act`,
 `refusal`, `turnOf`, `nextTurnOf`, `eventsOf`, `damageTo`, `contentWith`, and
 `sureContent` (the real data with no misses and no crits). Tests that play
-many whole fights state their own time limit.
+many whole fights state their own time limit. Real-time fights:
+`packages/core/test/action/helpers.ts` (`actionFight`, `play`, `once`,
+`ofType`); `play` keeps the AI off unless told otherwise.
 
 ## Client (`apps/client`)
 

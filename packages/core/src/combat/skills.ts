@@ -157,18 +157,32 @@ export function skillArea(
   }
 }
 
+/**
+ * Why the current unit cannot aim `skillId` at `target` right now, in words
+ * for the player; null if it can. Assumes `skillBlocker` let the skill through.
+ */
+export function skillTargetRefusal(
+  content: Content,
+  state: CombatState,
+  skillId: string,
+  target: Hex,
+): string | null {
+  if (skillTargets(content, state, skillId).some((h) => hexEquals(h, target))) return null;
+  const skill = indexContent(content).skills.get(skillId) as Skill;
+  // In reach, but the skill's trigger does not hold there: its description says when it does.
+  const untriggered = targetsOf(content, state, skillId, false);
+  return skill.trigger && untriggered.some((h) => hexEquals(h, target))
+    ? `${skill.name} cannot be used on that target now. ${skill.description}`
+    : `${skill.name} cannot target that hex.`;
+}
+
 /** Uses a skill for the current unit. Returns an error for the player, or null on success. */
 export function useSkill(ctx: Ctx, unit: Unit, skillId: string, target: Hex): string | null {
   const blocker = skillBlocker(ctx.content, ctx.state, skillId);
   if (blocker !== null) return blocker;
   const skill = indexContent(ctx.content).skills.get(skillId) as Skill;
-  if (!skillTargets(ctx.content, ctx.state, skillId).some((h) => hexEquals(h, target))) {
-    // In reach, but the skill's trigger does not hold there: its description says when it does.
-    const untriggered = targetsOf(ctx.content, ctx.state, skillId, false);
-    return skill.trigger && untriggered.some((h) => hexEquals(h, target))
-      ? `${skill.name} cannot be used on that target now. ${skill.description}`
-      : `${skill.name} cannot target that hex.`;
-  }
+  const refusal = skillTargetRefusal(ctx.content, ctx.state, skillId, target);
+  if (refusal !== null) return refusal;
 
   const area = skillArea(ctx.content, ctx.state, skillId, target);
   if (skill.cost?.ap) changeActionPoints(ctx, unit, -skill.cost.ap);
