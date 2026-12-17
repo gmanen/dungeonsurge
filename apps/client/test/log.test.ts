@@ -1,31 +1,87 @@
 import { describe, expect, it } from "vitest";
-import { applyCommand, hex, type CombatEvent, type CombatState } from "@dungeonsurge/core";
+import {
+  applyCommand,
+  hex,
+  type CombatEvent,
+  type CombatState,
+  type Command,
+} from "@dungeonsurge/core";
 import { endSummary } from "../src/hud/endScreen.ts";
 import { describeEvent, endSentence, isHex, type Names } from "../src/log.ts";
 import { createNames } from "../src/names.ts";
+import { possessive } from "../src/text.ts";
 import { applyEvent } from "../src/view.ts";
 import {
   activeSkillOf,
+  afflict,
   companionFight,
   companionJob,
   content,
   contentWithSkill,
+  fightOf,
   firstFight,
+  INVENTED,
+  payoffData,
+  payoffParty,
+  plainEnemy,
   plainNames,
   skirmish,
   unitOfPart,
   unitOn,
 } from "./helpers.ts";
 
-const line = (event: CombatEvent, names: Names = plainNames): string =>
-  describeEvent(event, names).text;
+/** The sentence for an event; "" for one that deliberately gets none. */
+const line = (
+  event: CombatEvent,
+  names: Names = plainNames,
+  earlier: readonly CombatEvent[] = [],
+): string => describeEvent(event, names, earlier)?.text ?? "";
+
+/**
+ * Every event type of the contract. A type added to the rules core fails the
+ * type check here until somebody decides what the log says about it.
+ */
+const CONTRACT: Record<CombatEvent["type"], true> = {
+  roundStarted: true,
+  turnStarted: true,
+  turnEnded: true,
+  moved: true,
+  attacked: true,
+  skillUsed: true,
+  damaged: true,
+  healed: true,
+  manaChanged: true,
+  actionPointsChanged: true,
+  paidOff: true,
+  statusApplied: true,
+  statusChargeUsed: true,
+  statusExpired: true,
+  resourceChanged: true,
+  terrainChanged: true,
+  pushed: true,
+  reacted: true,
+  downed: true,
+  combatEnded: true,
+};
 
 describe("combat log sentences", () => {
   it("has a sentence for every event in the contract", () => {
+    // The fight as shown before each event: p1 has the turn, with 4 action points.
+    const names: Names = { ...plainNames, actionPoints: (id) => (id === "p1" ? 4 : undefined) };
+    const paid: CombatEvent = {
+      type: "paidOff",
+      unit: "p1",
+      skill: "cleave",
+      on: "m1",
+      statuses: ["marked"],
+    };
     const events: CombatEvent[] = [
       { type: "roundStarted", round: 2, order: ["p1", "m1"] },
       { type: "turnStarted", unit: "p1", actionPoints: 6 },
       { type: "turnEnded", unit: "p1" },
+      paid,
+      // A refund: more points than before, after a payoff of the unit's own.
+      { type: "actionPointsChanged", unit: "p1", actionPoints: 5 },
       {
         type: "moved",
         unit: "p1",
@@ -51,10 +107,69 @@ describe("combat log sentences", () => {
       { type: "combatEnded", winner: "players" },
     ];
     for (const event of events) {
-      const text = line(event);
+      const text = line(event, names, [paid]);
       expect(text, event.type).toMatch(/\S/);
       expect(text, event.type).not.toContain("undefined");
     }
+    expect(new Set(events.map((event) => event.type))).toEqual(new Set(Object.keys(CONTRACT)));
+  });
+
+  it("is deliberately silent about action points spent: the display shows them go", () => {
+    const names: Names = { ...plainNames, actionPoints: () => 6 };
+    // The price of an attack or a skill is the first thing its command reports.
+    const cost: CombatEvent = { type: "actionPointsChanged", unit: "p1", actionPoints: 3 };
+    expect(describeEvent(cost, names)).toBeNull();
+    // Nothing changed, or nothing known about the points before: nothing to say.
+    expect(describeEvent({ ...cost, actionPoints: 6 }, names)).toBeNull();
+    expect(describeEvent(cost, plainNames)).toBeNull();
+  });
+
+  it("says when a payoff holds, on whom and thanks to which setup", () => {
+    const paid: CombatEvent = {
+      type: "paidOff",
+      unit: "p1",
+      skill: "cleave",
+      on: "m1",
+      statuses: ["marked"],
+    };
+    expect(describeEvent(paid, plainNames)).toEqual({
+      tone: "payoff",
+      text: "[p1]'s <cleave> pays off on [m1]: it is <marked>.",
+    });
+    expect(line({ ...paid, statuses: ["marked", "weak"] })).toBe(
+      "[p1]'s <cleave> pays off on [m1]: it is <marked> and <weak>.",
+    );
+    // A payoff on a status the user itself carries.
+    expect(line({ ...paid, on: "p1", statuses: ["focused"] })).toBe(
+      "[p1]'s <cleave> pays off: [p1] is <focused>.",
+    );
+  });
+
+  it("tells action points given back by a payoff from points gained or lost otherwise", () => {
+    const names: Names = { ...plainNames, actionPoints: () => 3 };
+    const up: CombatEvent = { type: "actionPointsChanged", unit: "p1", actionPoints: 4 };
+    const paid: CombatEvent = {
+      type: "paidOff",
+      unit: "p1",
+      skill: "cleave",
+      on: "m1",
+      statuses: ["marked"],
+    };
+    const moved: CombatEvent = { type: "moved", unit: "p1", path: [] };
+    expect(describeEvent(up, names, [paid])).toEqual({
+      tone: "payoff",
+      text: "[p1] gets 1 action point back (4 left).",
+    });
+    // Without a payoff before it: a status gained on one's own turn.
+    expect(line(up, names, [moved])).toBe("[p1] gains 1 action point (4 left).");
+    expect(line({ ...up, actionPoints: 6 }, names)).toBe("[p1] gains 3 action points (6 left).");
+    // Points lost to something met on the way (not the price of an action, which comes first).
+    expect(line({ ...up, actionPoints: 1 }, names, [moved])).toBe(
+      "[p1] loses 2 action points (1 left).",
+    );
+    // A stun empties the points and already has a sentence of its own.
+    const stunned: Names = { ...names, hasFlag: (_id, flag) => flag === "stun" };
+    expect(describeEvent({ ...up, actionPoints: 0 }, stunned, [moved])).toBeNull();
   });
 
   it("says who moved how far", () => {
@@ -241,8 +356,8 @@ describe("combat log sentences", () => {
       text: "[p1]: shield raised (amount 3, against [m2]).",
     });
     const noUnit = { type: "doorOpened", hex: { q: 1, r: 2 } };
-    expect(describeEvent(noUnit, plainNames).text).toBe("Door opened (hex (1, 2)).");
-    expect(describeEvent({ type: "somethingOdd" }, plainNames).text).toBe("Something odd.");
+    expect(describeEvent(noUnit, plainNames)?.text).toBe("Door opened (hex (1, 2)).");
+    expect(describeEvent({ type: "somethingOdd" }, plainNames)?.text).toBe("Something odd.");
   });
 
   it("recognises a hex among other values", () => {
@@ -291,7 +406,7 @@ describe("names from the data and the fight", () => {
     // Played back the way the screen does: each line is written from the fight as shown so far.
     let view = state;
     const lines = result.events.map((event) => {
-      const text = describeEvent(event, createNames(content, view)).text;
+      const text = line(event, createNames(content, view));
       view = applyEvent(view, event, result.state, content);
       return text;
     });
@@ -515,5 +630,98 @@ describe("what companions do, and why, from the fight and the data", () => {
       sentence: "The party wins after 2 rounds.",
       note: null,
     });
+  });
+});
+
+describe("payoffs and action points, played back from a fight (D28, D29)", () => {
+  // The data has no payoff yet: Telling Blow and Mark are written for the tests (`payoffData`).
+  const data = payoffData();
+  const [leader, companion] = payoffParty(data);
+  if (!leader || !companion) throw new Error("the party needs a leader and a companion");
+  const foe = plainEnemy(data);
+
+  /** The leader next to an enemy, its companion behind it; the leader has the turn. */
+  const open = (nth = 0): CombatState =>
+    fightOf(
+      data,
+      [
+        { spec: leader.spec, team: "players", at: hex(0, 0) },
+        { spec: companion.spec, team: "players", at: hex(-1, 0) },
+        { spec: foe, team: "monsters", at: hex(1, 0) },
+      ],
+      { nth },
+    );
+
+  /** One command, and its lines the way the screen writes them: each from the fight as shown so far. */
+  function played(state: CombatState, command: Command) {
+    const result = applyCommand(data, state, command);
+    if (!result.ok) throw new Error(result.error);
+    let view = state;
+    const lines: string[] = [];
+    result.events.forEach((event, at) => {
+      const text = describeEvent(event, createNames(data, view), result.events.slice(0, at));
+      if (text) lines.push(text.text);
+      view = applyEvent(view, event, result.state, data);
+    });
+    return { ...result, lines };
+  }
+
+  it("a payoff: the log says where it held, that the setup is used up and that a point came back", () => {
+    // Other dice until the blow lands: a miss pays nothing off.
+    for (let nth = 0; nth < 20; nth++) {
+      const state = open(nth);
+      const user = unitOfPart(state, "leader");
+      const target = unitOn(state, hex(1, 0));
+      afflict(state, target.id, INVENTED.marked);
+      const before = state.turn?.actionPoints ?? 0;
+      const {
+        events,
+        lines,
+        state: after,
+      } = played(state, {
+        type: "skill",
+        skill: INVENTED.blow,
+        target: target.position,
+      });
+      if (!events.some((event) => event.type === "paidOff")) continue;
+
+      const names = createNames(data, state);
+      const who = names.unit(user.id);
+      const whom = names.unit(target.id);
+      expect(lines).toContain(`${who}'s Telling Blow pays off on ${whom}: it is Marked.`);
+      expect(lines).toContain(`${whom} is no longer Marked.`);
+      // 2 points paid, 1 given back: only the refund has a line.
+      expect(after.turn?.actionPoints).toBe(before - 2 + 1);
+      expect(lines.filter((text) => text.includes("action point"))).toEqual([
+        `${who} gets 1 action point back (${before - 1} left).`,
+      ]);
+      return;
+    }
+    throw new Error("the blow never landed");
+  });
+
+  it("an attack only spends: the log has no line about action points", () => {
+    const state = open();
+    const target = unitOn(state, hex(1, 0));
+    const { events, lines } = played(state, { type: "attack", target: target.id });
+    expect(events[0]?.type).toBe("actionPointsChanged");
+    expect(lines.some((text) => text.includes("action point"))).toBe(false);
+  });
+
+  it("a companion's setup says which skill of the leader will exploit it", () => {
+    const state = open();
+    const names = createNames(data, state);
+    const user = unitOfPart(state, "companion");
+    const target = unitOn(state, hex(1, 0));
+    expect(names.reason?.(user.id, INVENTED.mark, target.position)).toBe(
+      `${possessive(names.unit(unitOfPart(state, "leader").id))} Telling Blow pays off on Marked`,
+    );
+  });
+
+  it("knows the action points the fight shows, for the unit whose turn it is only", () => {
+    const state = open();
+    const names = createNames(data, state);
+    expect(names.actionPoints?.(unitOfPart(state, "leader").id)).toBe(state.turn?.actionPoints);
+    expect(names.actionPoints?.(unitOfPart(state, "companion").id)).toBeUndefined();
   });
 });

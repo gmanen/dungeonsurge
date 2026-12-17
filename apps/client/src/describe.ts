@@ -14,7 +14,7 @@ import {
   type Skill,
   type Targeting,
 } from "@dungeonsurge/content";
-import { count, formatNumber, humanize, percent, signed, titleCase } from "./text.ts";
+import { actionPoints, count, formatNumber, humanize, percent, signed, titleCase } from "./text.ts";
 
 type Loose = Record<string, unknown>;
 
@@ -76,8 +76,30 @@ export function describeLoose(value: Loose, skip: readonly string[] = []): strin
     .join(", ");
 }
 
+/**
+ * What one basic attack costs when that is not the usual price (D29): a light
+ * weapon's 2 action points, a heavy one's 4. Null for a weapon that sets no
+ * cost of its own, or the same as `rules.combat.actionPoints.attack`.
+ */
+export function unusualAttackCost(content: Content, attack: Attack): number | null {
+  return attack.ap !== undefined && attack.ap !== content.rules.combat.actionPoints.attack
+    ? attack.ap
+    : null;
+}
+
 export function describeAttack(content: Content, attack: Attack): string {
-  return `${attack.damage} damage, range ${attack.range}, scales with ${statName(content, attack.stat)}`;
+  const cost = unusualAttackCost(content, attack);
+  const price =
+    cost === null
+      ? ""
+      : `, ${actionPoints(cost)} per attack instead of ${content.rules.combat.actionPoints.attack}`;
+  return `${attack.damage} damage, range ${attack.range}, scales with ${statName(content, attack.stat)}${price}`;
+}
+
+/** A basic attack in a few characters, for a line of facts: "4 (DEX), range 1, 2 AP". */
+export function attackFact(content: Content, attack: Attack): string {
+  const cost = unusualAttackCost(content, attack);
+  return `${attack.damage} (${attack.stat.toUpperCase()}), range ${attack.range}${cost === null ? "" : `, ${cost} AP`}`;
 }
 
 /** What an on-hit effect does to its target: "Bleeding for 2 turns", "push 1 hex". */
@@ -138,9 +160,10 @@ export function describeTargeting(targeting: Targeting): string {
   return parts.join(", ");
 }
 
-/** Mana cost and cooldown as short facts; empty when the skill has neither. */
+/** Action points (D29), mana and cooldown as short facts; empty when the skill has none of them. */
 export function describeCost(skill: Skill): string[] {
   const out: string[] = [];
+  if (skill.cost?.ap) out.push(actionPoints(skill.cost.ap));
   if (skill.cost?.mana) out.push(`${skill.cost.mana} mana`);
   if (skill.cooldown) out.push(`cooldown ${count(skill.cooldown, "turn")}`);
   return out;

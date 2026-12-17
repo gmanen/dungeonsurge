@@ -18,6 +18,8 @@
   --bad: #ff8f84;
   --elite: #ffc93c;
   --mana: #4f8fe8;
+  /* A payoff (D28): setups the player can exploit, and what they give. */
+  --payoff: #e879f9;
   color-scheme: dark;
 }
 
@@ -304,6 +306,120 @@ button.is-disabled {
 
 .rule .ready {
   color: var(--good);
+}
+
+/* Live or idle with the party at hand (D30). */
+.rule-standing {
+  margin-top: 1px;
+  font-size: 12px;
+}
+
+.loadout-row > .rule-standing {
+  grid-column: 2 / -1;
+  padding-bottom: 4px;
+}
+
+.rule-standing.is-live {
+  color: var(--good);
+}
+
+.rule-standing.is-idle {
+  color: var(--accent);
+}
+
+.rule.is-idle .rule-name b,
+.rule.is-idle .rule-when,
+.rule.is-idle .rule-then {
+  opacity: 0.62;
+}
+
+.standing-badge {
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 1px solid currentcolor;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.standing-badge.is-live {
+  color: var(--good);
+}
+
+.standing-badge.is-idle {
+  color: var(--accent);
+}
+
+/* --- combos in a party (D28) ---------------------------------------------- */
+
+.combo-panel {
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--payoff);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.combo-panel > h3 {
+  margin-bottom: 6px;
+  color: var(--text);
+}
+
+.combo-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 8px 18px;
+}
+
+.combo-group h4 {
+  margin-top: 0;
+  color: var(--payoff);
+}
+
+.combo-group.group-idle h4 {
+  color: var(--accent);
+}
+
+.combo-group.is-empty h4 {
+  color: var(--muted);
+}
+
+.combo-lines {
+  margin-top: 3px;
+  font-size: 13px;
+}
+
+.combo-lines li {
+  position: relative;
+  padding: 1px 0 1px 12px;
+}
+
+.combo-lines li::before {
+  position: absolute;
+  left: 0;
+  color: var(--muted);
+  content: "›";
+}
+
+.combo-note {
+  margin-top: 3px;
+  font-size: 12.5px;
+}
+
+.combo-panel.is-compact {
+  margin: 8px 0 10px;
+  padding: 8px;
+}
+
+.combo-panel.is-compact .combo-groups {
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+
+.combo-panel.is-compact .combo-lines {
+  font-size: 12.5px;
 }
 
 /* --- setup screen -------------------------------------------------------- */
@@ -1455,6 +1571,10 @@ button.step {
   border-color: var(--accent);
 }
 
+.turn-points b {
+  color: var(--accent);
+}
+
 .stat-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -1500,6 +1620,20 @@ button.step {
 
 .pill.on-cooldown {
   opacity: 0.6;
+}
+
+/* A setup the player's own loadout pays off on (D28). */
+.pill.is-exploitable {
+  border-color: var(--payoff);
+  box-shadow: 0 0 0 1px var(--payoff);
+}
+
+.exploit-mark {
+  color: var(--payoff);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .pill .cooldown {
@@ -1566,6 +1700,11 @@ button.step {
   color: #c4b5fd;
 }
 
+.log-line.tone-payoff {
+  color: var(--payoff);
+  font-weight: 600;
+}
+
 /* --- action bar ---------------------------------------------------------- */
 
 .action-bar {
@@ -1579,9 +1718,16 @@ button.step {
   background: var(--panel);
 }
 
+/* Two lines, always: a long prompt must not push the arena about. */
 .hint {
-  min-height: 20px;
+  display: -webkit-box;
+  height: 40px;
+  overflow: hidden;
   font-weight: 600;
+  line-height: 20px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .hint.is-error {
@@ -1613,25 +1759,213 @@ button.step {
   font-weight: 400;
 }
 
+.action-row {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+}
+
+/* The action points of the unit whose turn it is (D29): the centre of the turn. */
+.points-meter {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  box-sizing: border-box;
+  min-width: 216px;
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--muted);
+  border-radius: 8px;
+  background: var(--panel-2);
+}
+
+.points-meter.part-leader {
+  border-left-color: var(--players);
+}
+
+.points-meter.part-companion {
+  border-left-color: var(--companions);
+}
+
+.points-meter.part-enemy {
+  border-left-color: var(--monsters);
+}
+
+.points-meter.is-own {
+  border-color: var(--accent);
+  border-left-color: var(--accent);
+}
+
+/* Takes the width the pips give it and no more: a price shown here moves nothing. */
+.points-head {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  width: 0;
+  min-width: 100%;
+}
+
+.points-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.points-whose {
+  color: var(--text);
+}
+
+.points-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 22px;
+}
+
+.points {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.point {
+  box-sizing: border-box;
+  width: 15px;
+  height: 15px;
+  border: 2px solid #6b7690;
+  border-radius: 4px;
+  transform: rotate(45deg) scale(0.82);
+  transition:
+    background 0.18s,
+    border-color 0.18s;
+}
+
+.point.is-left {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+/* What the action looked at would spend: still there, about to go. */
+.point.is-cost {
+  border-color: var(--accent);
+  background: repeating-linear-gradient(90deg, var(--accent) 0 3px, transparent 3px 6px);
+}
+
+.point.is-lacking {
+  border-color: var(--bad);
+  border-style: dashed;
+}
+
+.points-number {
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.points-number b {
+  color: var(--accent);
+  font-size: 19px;
+  line-height: 1;
+}
+
+.points-number.is-short b {
+  color: var(--bad);
+}
+
+.points-cost {
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.points-cost.is-short {
+  color: var(--bad);
+}
+
+.points-meter.is-empty {
+  opacity: 0.5;
+}
+
 .action-buttons {
   display: flex;
+  flex: 1;
   flex-wrap: wrap;
   gap: 8px;
+  min-width: 0;
   min-height: 46px;
 }
 
 .action {
   position: relative;
   display: grid;
-  grid-template-columns: auto auto;
+  grid-template-columns: auto auto auto;
   grid-template-rows: auto auto;
   column-gap: 8px;
   align-items: center;
   justify-content: start;
   min-width: 104px;
-  padding: 6px 12px 6px 8px;
+  padding: 6px 10px 6px 8px;
   border-radius: 8px;
   text-align: left;
+}
+
+/* What one use costs in action points (D29). */
+.action-cost {
+  grid-row: 1 / span 2;
+  grid-column: 3;
+  display: grid;
+  justify-items: center;
+  min-width: 26px;
+  margin-left: 4px;
+  padding: 2px 4px;
+  border: 1px solid #6b5a2a;
+  border-radius: 6px;
+  background: #2a2618;
+  color: var(--accent);
+  line-height: 1;
+}
+
+.action-cost b {
+  font-size: 15px;
+}
+
+.action-cost small {
+  font-size: 9px;
+  letter-spacing: 0.06em;
+}
+
+.action.is-short .action-cost {
+  border-color: #7a3a34;
+  background: #2a1a18;
+  color: var(--bad);
+}
+
+/* A target in reach carries the setup this skill pays off on (D28). */
+.action.pays-off {
+  border-color: var(--payoff);
+}
+
+.action-payoff {
+  position: absolute;
+  top: -8px;
+  left: 8px;
+  padding: 0 6px;
+  border: 1px solid #000;
+  border-radius: 999px;
+  background: var(--payoff);
+  color: #1a1a1a;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 
 .action kbd {

@@ -13,6 +13,7 @@ import {
   arenaHexes,
   hasStatusFlag,
   hexFromKey,
+  hexKey,
   inArena,
   isBlocked,
   isHidden,
@@ -273,9 +274,28 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
         .fill({ color: aim, alpha: 0.42 })
         .stroke({ width: 2.5, color: 0xffffff, alpha: 0.7 });
     }
+    // A skill with a payoff is aimed (D28): the units that carry its setup are ringed
+    // in the payoff colour, whether or not the pointer is on them.
+    const paying = new Set<string>(
+      (hl.focus ? hl.payoffs : hl.payoffUnits).map((found) => hexKey(found.hex)),
+    );
+    for (const found of hl.payoffUnits) {
+      const { x, y } = center(found.hex);
+      const lit = paying.has(hexKey(found.hex));
+      poly(found.hex, 1.5).stroke({ width: 3, color: THEME.payoff, alpha: lit ? 1 : 0.5 });
+      // A diamond on the lower rim: the mark stays readable under a preview.
+      const d = size * 0.17;
+      const cy = y + size * 0.86;
+      marks
+        .poly([x, cy - d, x + d, cy, x, cy + d, x - d, cy])
+        .fill({ color: THEME.payoff, alpha: lit ? 1 : 0.6 })
+        .stroke({ width: 1.5, color: 0x000000, alpha: 0.8 });
+    }
     // What the aimed strike would do to each unit it reaches: odds and damage.
+    const previewed = new Set<string>();
     for (const preview of hl.previews) {
       const at = center(preview.hex);
+      previewed.add(hexKey(preview.hex));
       const damage = formatNumber(preview.damage);
       const text =
         preview.hitChance === null
@@ -283,10 +303,17 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
           : `${Math.round(preview.hitChance * 100)}%  -${damage}`;
       note(
         { x: at.x, y: at.y - size * 1.12 },
-        text,
-        preview.followUp ? 0xffd9a0 : 0xffffff,
+        preview.paysOff ? `${text}  payoff` : text,
+        preview.paysOff ? THEME.payoff : preview.followUp ? 0xffd9a0 : 0xffffff,
         Math.max(11, size * (preview.followUp ? 0.36 : 0.42)),
       );
+    }
+    // A setup no strike preview already names: say what the ring means.
+    for (const found of hl.payoffUnits) {
+      const key = hexKey(found.hex);
+      if (previewed.has(key) || (hl.focus !== null && !paying.has(key))) continue;
+      const at = center(found.hex);
+      note({ x: at.x, y: at.y - size * 1.12 }, "payoff", THEME.payoff, Math.max(11, size * 0.38));
     }
     for (let i = notesUsed; i < notePool.length; i++) (notePool[i] as Text).visible = false;
 
@@ -742,6 +769,21 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
       case "downed":
         say(event.unit, "down", THEME.down, 1);
         return;
+      case "paidOff": {
+        // The setup paid off (D28): shown on whoever carried it.
+        const bearer = after.units[event.on] ?? before.units[event.on];
+        if (bearer) flashHexes([bearer.position], THEME.payoff, duration);
+        say(event.on, "payoff!", THEME.payoff, 1.05);
+        return;
+      }
+      case "actionPointsChanged": {
+        // Points coming back or gained are worth a word; a price paid shows on the display.
+        const had = before.turn?.unit === event.unit ? before.turn.actionPoints : undefined;
+        if (had !== undefined && event.actionPoints > had) {
+          say(event.unit, `+${formatNumber(event.actionPoints - had)} AP`, THEME.points, 0.9);
+        }
+        return;
+      }
       case "turnStarted": {
         // A stunned unit's turn passes by itself: say so where the player is looking.
         const unit = before.units[event.unit];

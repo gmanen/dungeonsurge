@@ -6,12 +6,18 @@
 import {
   indexContent,
   skillAttributes,
+  statusesCaused,
   type Content,
   type PassiveRule,
   type ReactionRule,
   type TriggerCondition,
 } from "@dungeonsurge/content";
-import { skillSummary, type EffectSummary, type SkillUser } from "@dungeonsurge/core";
+import {
+  skillSummary,
+  type EffectSummary,
+  type PayoffSummary,
+  type SkillUser,
+} from "@dungeonsurge/core";
 import {
   describeAttributes,
   describeCost,
@@ -21,7 +27,17 @@ import {
   statusName,
   terrainName,
 } from "./describe.ts";
-import { count, formatNumber, humanize, percent } from "./text.ts";
+import {
+  actionPoints,
+  andList,
+  count,
+  formatNumber,
+  humanize,
+  orList,
+  percent,
+  possessive,
+  withArticle,
+} from "./text.ts";
 
 type Loose = Record<string, unknown>;
 type Attributes = Readonly<Record<string, number>>;
@@ -56,6 +72,10 @@ export function describeStatusRules(content: Content, statusId: string, potency:
         return `${signedPercent(potency * rule.perPotency)} damage taken`;
       case "hitChance":
         return `${signedPercent(potency * rule.perPotency)} hit chance`;
+      case "actionPoints": {
+        const change = Math.round(potency * rule.perPotency);
+        return `${signedNumber(change)} action ${Math.abs(change) === 1 ? "point" : "points"} per turn`;
+      }
       case "coating": {
         const inner = describeStatusRules(content, rule.status, potency);
         const detail = inner.length > 0 ? `: ${inner.join(", ")}` : "";
@@ -231,13 +251,14 @@ export interface TriggerWords {
    * statuses or terrains a condition accepts, only those are named.
    */
   seen?: { statuses?: readonly string[]; terrain?: string | undefined };
+  /**
+   * The statuses the skill leads to (`statusesCaused`): what the leader has
+   * to have a payoff on for `leaderExploits` to hold (D28).
+   */
+  setup?: readonly string[];
+  /** In a fight: the names of the leader's loadout skills that pay off on them. */
+  exploiters?: readonly string[];
 }
-
-/** "A", "A or B", "A, B or C". */
-const orList = (names: readonly string[]): string =>
-  names.length <= 1
-    ? (names[0] ?? "")
-    : `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`;
 
 /** Who a skill is aimed at, as the subject of its trigger. */
 const TARGET_NOUNS: Record<string, string> = {
@@ -273,6 +294,8 @@ export function describeTrigger(
   const aimedAtLeader = conditions.some((c) => c.type === "targetIsLeader");
   const about: string[] = [];
   const besides: string[] = [];
+  /** "Is not already Marked": goes without saying in the log, unless it is all there is to say. */
+  const lacks: string[] = [];
   for (const condition of conditions) {
     switch (condition.type) {
       case "targetIsLeader":
@@ -309,6 +332,25 @@ export function describeTrigger(
         besides.push(`${leader} fights at range${how}`);
         break;
       }
+      case "targetLacksStatus": {
+        const clause = `is not already ${orList(condition.statuses.map((id) => statusName(content, id)))}`;
+        (words.brief ? lacks : about).push(clause);
+        break;
+      }
+      case "leaderExploits": {
+        // D28: a setup the leader's loadout has a payoff on. Named when the skill is known.
+        const setup = words.setup ?? [];
+        const on = setup.length > 0 ? orList(setup.map((id) => statusName(content, id))) : "it";
+        const skills = words.exploiters ?? [];
+        besides.push(
+          skills.length > 0
+            ? `${possessive(leader)} ${andList(skills)} ${skills.length === 1 ? "pays" : "pay"} off on ${on}`
+            : setup.length > 0
+              ? `${leader} has a skill that pays off on ${on}`
+              : `${leader} can exploit it`,
+        );
+        break;
+      }
       default: {
         const other = condition as Loose;
         const details = Object.entries(other)
@@ -329,6 +371,7 @@ export function describeTrigger(
     }
   }
 
+  if (about.length === 0 && besides.length === 0) about.push(...lacks);
   const subject = aimedAtLeader ? leader : words.target;
   const clauses = [
     ...(about.length > 0
@@ -358,8 +401,75 @@ export function triggerText(
   return describeTrigger(content, skill.trigger, skillAttributes(content, skill, user.skills), {
     target: TARGET_NOUNS[target] ?? "the target",
     leader: "the leader",
+    setup: statusesCaused(content, skill),
     ...words,
   });
+}
+
+// --- payoffs (D28) ----------------------------------------------------------------
+
+/** What a payoff adds in numbers, as short phrases: "+50% damage", "1 action point back". */
+export function payoffGains(payoff: PayoffSummary): string[] {
+  return [
+    ...(payoff.damage !== 1 ? [`${signedPercent(payoff.damage - 1)} damage`] : []),
+    ...(payoff.refund > 0 ? [`${actionPoints(payoff.refund)} back`] : []),
+  ];
+}
+
+/** The extra effects of a payoff, one sentence each: "Stunned on the target for 1 turn." */
+const payoffEffects = (content: Content, payoff: PayoffSummary): string[] =>
+  payoff.effects.flatMap((effect) => describeEffect(content, effect));
+
+/**
+ * A skill's payoff for a unit as one line, from the data: "Payoff: against a
+ * Marked or Weak enemy, +50% damage and 1 action point back. Uses the status
+ * up." Null for a skill without a payoff.
+ */
+export function payoffText(content: Content, user: SkillUser, skillId: string): string | null {
+  const skill = indexContent(content).skills.get(skillId);
+  const payoff = skillSummary(content, user, skillId)?.payoff;
+  if (!skill || !payoff) return null;
+
+  const names = orList(payoff.statuses.map((id) => statusName(content, id)));
+  const aim = skill.targeting?.target;
+  const where =
+    payoff.on === "self"
+      ? `while the user is ${names}`
+      : aim === "ally"
+        ? `on ${withArticle(names)} ally`
+        : `against ${withArticle(names)} ${aim === "enemy" ? "enemy" : "target"}`;
+
+  const gains = payoffGains(payoff);
+  const parts = gains.length > 0 ? [`Payoff: ${where}, ${andList(gains)}.`] : [];
+  for (const line of payoffEffects(content, payoff)) {
+    parts.push(
+      parts.length === 0 ? `Payoff: ${where}: ${lowerFirst(line)}` : `Also: ${lowerFirst(line)}`,
+    );
+  }
+  if (parts.length === 0) parts.push(`Payoff: ${where}.`);
+  if (payoff.consumes) parts.push("Uses the status up.");
+  return parts.join(" ");
+}
+
+/**
+ * What a payoff gives right now, for the prompt while aiming: "Pays off on
+ * Weak: +50% damage, 1 action point back, uses it up." `held` are the
+ * statuses it holds on (`payoffStatusesHeld`); `where` goes after their
+ * names (" (ringed)": how the arena marks who carries them).
+ */
+export function payoffHint(
+  content: Content,
+  payoff: PayoffSummary,
+  held: readonly string[],
+  where = "",
+): string {
+  const gives = [
+    ...payoffGains(payoff),
+    ...payoffEffects(content, payoff).map((line) => lowerFirst(line).replace(/\.$/, "")),
+    ...(payoff.consumes ? [held.length > 1 ? "uses them up" : "uses it up"] : []),
+  ];
+  const on = andList(held.map((id) => statusName(content, id)));
+  return `Pays off on ${on}${where}${gives.length > 0 ? `: ${gives.join(", ")}` : ""}.`;
 }
 
 /** A companion's rule in full (D23): when it applies, and what the companion then does. */
@@ -411,8 +521,8 @@ export function reactionText(
 /**
  * What a skill does for a unit, one fact per line, without its description:
  * for a skill with a trigger, when it may be used at all; then targeting and
- * cost, and each effect (active), rule (passive) or trigger (reaction) with
- * its numbers at the unit's levels.
+ * cost (action points, mana, cooldown), each effect (active), rule (passive)
+ * or trigger (reaction) with its numbers at the unit's levels, and its payoff.
  */
 export function skillFacts(content: Content, user: SkillUser, skillId: string): string[] {
   const trigger = triggerText(content, user, skillId);
@@ -437,6 +547,8 @@ function actionFacts(content: Content, user: SkillUser, skillId: string): string
   ];
   if (header.length > 0) lines.push(`${header.join(" · ")}.`);
   for (const effect of summary.effects) lines.push(...describeEffect(content, effect));
+  const payoff = payoffText(content, user, skillId);
+  if (payoff !== null) lines.push(payoff);
   for (const rule of skill.passive ?? []) {
     lines.push(describePassiveRule(content, rule, summary.attributes));
   }

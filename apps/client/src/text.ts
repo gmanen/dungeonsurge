@@ -49,3 +49,30 @@ export function percent(ratio: number): string {
 export function count(n: number, one: string, many = `${one}s`): string {
   return `${formatNumber(n)} ${n === 1 ? one : many}`;
 }
+
+/** "A", "A and B", "A, B and C". */
+export function andList(names: readonly string[]): string {
+  return names.length <= 1
+    ? (names[0] ?? "")
+    : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/** "A", "A or B", "A, B or C". */
+export function orList(names: readonly string[]): string {
+  return names.length <= 1
+    ? (names[0] ?? "")
+    : `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`;
+}
+
+/** "a Weak", "an Exposed": the indefinite article a name takes, by its first letter. */
+export function withArticle(name: string): string {
+  return `${/^[aeiou]/i.test(name.trim()) ? "an" : "a"} ${name}`;
+}
+
+/** "Brakk's", "Aldous'": the possessive of a name. */
+export function possessive(name: string): string {
+  return name.endsWith("s") ? `${name}'` : `${name}'s`;
+}
+
+/** Action points as a sentence says them: "1 action point", "3 action points". */
+export const actionPoints = (n: number): string => count(n, "action point");

@@ -32,7 +32,7 @@ import type { LogLine, Tone } from "../log.ts";
 import { attackBlocker, playerCommands } from "../rules.ts";
 import type { FightChoice } from "../setup/model.ts";
 import { createStore, type Store } from "../store.ts";
-import { AI_DELAY_MS, AUTO_ROUND_CAP, clampSpeed } from "../timing.ts";
+import { AI_DELAY_MS, AI_FOLLOW_MS, AUTO_ROUND_CAP, clampSpeed } from "../timing.ts";
 import { openingView } from "../view.ts";
 import { createEventPlayer } from "./player.ts";
 import type { Animator, FightSnapshot, LogEntry, Notice } from "./state.ts";
@@ -115,6 +115,7 @@ export function createFight(
     choice: options.choice,
     state: opening.state,
     view: openingView(opening.state),
+    turnPoints: 0,
     busy: false,
     mode: MOVE,
     hoverHex: null,
@@ -239,7 +240,11 @@ export function createFight(
     if (aiPending) return;
     const ticket = ++aiTicket;
     aiPending = true;
-    void wait(AI_DELAY_MS / store.get().speed).then(() => {
+    // A unit that goes on with its turn (D29) takes a shorter breath than one that begins it.
+    const { state, speed } = store.get();
+    const goesOn =
+      aiStreak.commands > 0 && aiStreak.unit === state.turn?.unit && aiStreak.round === state.round;
+    void wait((goesOn ? AI_FOLLOW_MS : AI_DELAY_MS) / speed).then(() => {
       if (disposed || ticket !== aiTicket) return;
       aiPending = false;
       if (store.get().busy) return; // the end of that playback settles again

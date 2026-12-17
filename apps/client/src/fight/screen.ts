@@ -1,9 +1,18 @@
 /** The fight screen: the Pixi arena in the middle, the HTML HUD around it. */
 import { indexContent, type Content } from "@dungeonsurge/content";
-import { currentUnit, hexEquals, hexKey, isBlocked, leaderFocus, unitAt } from "@dungeonsurge/core";
-import { terrainName } from "../describe.ts";
+import {
+  currentUnit,
+  hexEquals,
+  hexKey,
+  isBlocked,
+  leaderFocus,
+  unitAt,
+  type Unit,
+} from "@dungeonsurge/core";
+import type { ComboMember } from "../comboText.ts";
+import { skillName, terrainName } from "../describe.ts";
 import { h, keyed, replace } from "../dom.ts";
-import { nothingLeftToDo } from "../actions.ts";
+import { canStillAct, nothingLeftToDo } from "../actions.ts";
 import { computeHighlights, NO_HIGHLIGHTS } from "../highlights.ts";
 import { ENTER, ESCAPE, shortcutOf, SPACE } from "../keys.ts";
 import { hintFor, turnHeading } from "../hint.ts";
@@ -13,7 +22,7 @@ import { createLogPanel } from "../hud/logPanel.ts";
 import { createTurnOrder } from "../hud/turnOrder.ts";
 import { FOCUS_NOTE, unitCard } from "../hud/unitCard.ts";
 import { unitLabels, type UnitLabel } from "../labels.ts";
-import { playerCommands, unitPart } from "../rules.ts";
+import { exploitableStatuses, playerCommands, unitPart } from "../rules.ts";
 import { randomSeed, type FightChoice } from "../setup/model.ts";
 import { count } from "../text.ts";
 import { SPEEDS } from "../timing.ts";
@@ -200,6 +209,25 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
     const focus = leaderFocus(s.view)?.id ?? null;
     const leader = Object.values(s.view.units).find((u) => unitPart(u) === "leader");
     const leaderName = leader ? name(leader.id) : undefined;
+    // The player's side as its combos are read (D28): the leader first, then the companions.
+    // Whoever is down no longer sets anything up.
+    const party: ComboMember[] = Object.values(s.view.units)
+      .filter((u) => unitPart(u) !== "enemy" && !u.downed)
+      .sort((a, b) => Number(unitPart(b) === "leader") - Number(unitPart(a) === "leader"))
+      .map((u) => ({ name: name(u.id), spec: u }));
+    const partyKey = party.map((member) => [member.name, member.spec.loadout]);
+    /** The statuses on a unit that the player's loadout pays off on, with the skills' names. */
+    const exploitable = (unit: Unit): Map<string, string[]> =>
+      new Map(
+        leader && !leader.downed
+          ? [...exploitableStatuses(content, leader, unit)].map(
+              ([status, ids]): [string, string[]] => [
+                status,
+                ids.map((id) => skillName(content, id)),
+              ],
+            )
+          : [],
+      );
 
     renderer.setModel({
       content,
@@ -223,7 +251,7 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
     renderer.setCursor(attacks ? "crosshair" : clickable ? "pointer" : "default");
 
     turnOrder.update(s, labels, focus);
-    const bar = actionBar.update(s, interactive);
+    const bar = actionBar.update(s, interactive, name);
     logPanel.update(s.log);
     endScreen.update(s.view, choice.seed, labels, !s.busy);
 
@@ -238,6 +266,8 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
         heading,
         leaderName,
         s.controlCompanions,
+        s.turnPoints,
+        partyKey,
       ]),
       () => {
         replace(
@@ -246,10 +276,13 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
           active
             ? unitCard(content, active, labels.get(active.id) as UnitLabel, {
                 turn: s.view.turn,
+                turnPoints: s.turnPoints,
                 name,
                 leader: leaderName,
                 focus: focus === active.id,
                 controlCompanions: s.controlCompanions,
+                exploitable: exploitable(active),
+                party,
               })
             : h("p", { class: "muted" }, s.view.winner !== null ? "The fight is over." : "..."),
         );
@@ -270,6 +303,7 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
         leaderName,
         focus === inspected,
         s.controlCompanions,
+        partyKey,
       ]),
       () => {
         const terrain = ground ? indexContent(content).terrains.get(ground.terrain) : undefined;
@@ -282,6 +316,8 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
               leader: leaderName,
               focus: focus === target.id,
               controlCompanions: s.controlCompanions,
+              exploitable: exploitable(target),
+              party,
             }),
           ground &&
             h(
@@ -329,6 +365,7 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
       name,
       highlights,
       nothingLeft: interactive && nothingLeftToDo(bar),
+      canAct: !interactive || canStillAct(bar),
     });
     hintChanged(JSON.stringify([notice, prompt]), () => {
       hint.className = `hint${notice ? ` is-${notice.kind}` : ""}`;

@@ -1,18 +1,21 @@
 import { describe, expect, it } from "vitest";
 import type { AffixEffect, OnHitApply, Skill } from "@dungeonsurge/content";
 import {
+  attackFact,
   describeAffixEffect,
   describeAttack,
   describeAttributes,
   describeCost,
   describeOnHit,
   describeTargeting,
+  itemFacts,
   resourceName,
   skillName,
   statName,
   statusName,
   terrainName,
   resourceInfo,
+  unusualAttackCost,
 } from "../src/describe.ts";
 import { content } from "./helpers.ts";
 
@@ -62,6 +65,43 @@ describe("game data in words", () => {
     expect(describeAttack(content, { range: 2, damage: 7, stat: stat.id })).toBe(
       `7 damage, range 2, scales with ${stat.name}`,
     );
+  });
+
+  it("says what an attack costs in action points only when the weapon sets its own price (D29)", () => {
+    const usual = content.rules.combat.actionPoints.attack;
+    const attack = { range: 1, damage: 4, stat: stat.id };
+    // No price of its own, or the usual one: nothing to add.
+    expect(unusualAttackCost(content, attack)).toBeNull();
+    expect(unusualAttackCost(content, { ...attack, ap: usual })).toBeNull();
+    expect(describeAttack(content, { ...attack, ap: usual })).toBe(
+      `4 damage, range 1, scales with ${stat.name}`,
+    );
+    expect(attackFact(content, attack)).toBe(`4 (${stat.id.toUpperCase()}), range 1`);
+
+    // A light weapon and a heavy one.
+    expect(unusualAttackCost(content, { ...attack, ap: usual - 1 })).toBe(usual - 1);
+    expect(describeAttack(content, { ...attack, ap: usual + 1 })).toBe(
+      `4 damage, range 1, scales with ${stat.name}, ${usual + 1} action points per attack instead of ${usual}`,
+    );
+    expect(attackFact(content, { ...attack, ap: usual - 1 })).toBe(
+      `4 (${stat.id.toUpperCase()}), range 1, ${usual - 1} AP`,
+    );
+  });
+
+  it("every weapon in the data whose attack has its own price says so among its facts", () => {
+    const usual = content.rules.combat.actionPoints.attack;
+    const priced = content.items.filter(
+      (item) => item.attack?.ap !== undefined && item.attack.ap !== usual,
+    );
+    expect(priced.length).toBeGreaterThan(0);
+    for (const item of content.items) {
+      const facts = itemFacts(content, item).join(" · ");
+      if (priced.includes(item)) {
+        expect(facts, item.id).toContain(`per attack instead of ${usual}`);
+      } else {
+        expect(facts, item.id).not.toContain("action point");
+      }
+    }
   });
 
   it("describes each kind of affix effect", () => {
@@ -118,7 +158,9 @@ describe("game data in words", () => {
       cost: { ap: 3, mana: 5 },
       attributes: { damage: { base: 8, perLevel: 3 }, burningTurns: { base: 2, perLevel: 0 } },
     };
-    expect(describeCost(skill)).toEqual(["5 mana", "cooldown 3 turns"]);
+    // Action points first (D29), then mana and the cooldown.
+    expect(describeCost(skill)).toEqual(["3 action points", "5 mana", "cooldown 3 turns"]);
+    expect(describeCost({ ...skill, cooldown: 0, cost: { ap: 1 } })).toEqual(["1 action point"]);
     expect(describeCost({ ...skill, cooldown: 0, cost: undefined })).toEqual([]);
     expect(describeAttributes(content, skill, { "test-bolt": 3 })).toBe(
       "Damage 14 · Burning turns 2",

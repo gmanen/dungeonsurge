@@ -10,7 +10,7 @@ import { describeEvent, type AnyEvent, type LogLine } from "../log.ts";
 import { createNames } from "../names.ts";
 import type { Store } from "../store.ts";
 import { eventTiming } from "../timing.ts";
-import { applyEvent } from "../view.ts";
+import { applyEvent, turnPointsAfter, viewAtPlayback } from "../view.ts";
 import type { Animator, FightSnapshot, LogEntry } from "./state.ts";
 
 export interface EventPlayer {
@@ -49,13 +49,19 @@ export function createEventPlayer(deps: EventPlayerDeps): EventPlayer {
   function showNext(): number {
     const playback = current;
     if (!playback) return 0;
-    const event = playback.events[playback.next++] as AnyEvent;
+    const at = playback.next++;
+    const event = playback.events[at] as AnyEvent;
     const s = store.get();
-    const line = describeEvent(event, createNames(content, s.view));
+    // Null: an event that needs no sentence (a cost paid shows on the points themselves).
+    const line = describeEvent(event, createNames(content, s.view), playback.events.slice(0, at));
     const view = applyEvent(s.view, event, playback.final, content);
     const timing = eventTiming(event);
     animator.animate(event, s.view, view, timing.anim / s.speed);
-    store.set({ view, log: deps.appendLog(s.log, [line]) });
+    store.set({
+      view,
+      turnPoints: turnPointsAfter(s.turnPoints, event, view),
+      ...(line ? { log: deps.appendLog(s.log, [line]) } : {}),
+    });
     return timing.advance / s.speed;
   }
 
@@ -65,14 +71,19 @@ export function createEventPlayer(deps: EventPlayerDeps): EventPlayer {
     current = null;
     ticket++;
     let view = store.get().view;
+    let turnPoints = store.get().turnPoints;
     const lines: LogLine[] = [];
-    for (const event of playback.events.slice(playback.next)) {
-      lines.push(describeEvent(event, createNames(content, view)));
+    for (let at = playback.next; at < playback.events.length; at++) {
+      const event = playback.events[at] as AnyEvent;
+      const line = describeEvent(event, createNames(content, view), playback.events.slice(0, at));
+      if (line) lines.push(line);
       view = applyEvent(view, event, playback.final, content);
+      turnPoints = turnPointsAfter(turnPoints, event, view);
     }
     animator.reset();
     store.set({
       view: playback.final,
+      turnPoints: Math.max(turnPoints, playback.final.turn?.actionPoints ?? 0),
       busy: false,
       log: deps.appendLog(store.get().log, lines),
     });
@@ -87,7 +98,11 @@ export function createEventPlayer(deps: EventPlayerDeps): EventPlayer {
       }
     }
     current = null;
-    store.set({ view: final, busy: false });
+    store.set({
+      view: final,
+      turnPoints: Math.max(store.get().turnPoints, final.turn?.actionPoints ?? 0),
+      busy: false,
+    });
     done();
   }
 
@@ -97,11 +112,12 @@ export function createEventPlayer(deps: EventPlayerDeps): EventPlayer {
       const mine = ++ticket;
       current = { events, next: 0, final };
 
-      // Movement and actions left are not in the events: when the turn stays
-      // with the same unit, show them right away instead of after the animation.
+      // Movement left is not in the events: when the turn stays with the same
+      // unit, show it right away instead of after the animation. The action
+      // points have their own events and follow them one step at a time (D29).
       const view = store.get().view;
       const turnMoves = events.some((e) => e.type === "turnStarted" || e.type === "combatEnded");
-      store.set({ busy: true, view: turnMoves ? view : { ...view, turn: final.turn } });
+      store.set({ busy: true, view: turnMoves ? view : viewAtPlayback(view, final) });
 
       if (animate) {
         void run(mine, final, done);

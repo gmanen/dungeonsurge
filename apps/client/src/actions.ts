@@ -7,10 +7,12 @@
  */
 import { indexContent, type Content } from "@dungeonsurge/content";
 import {
+  attackCost,
   attackTargets,
   currentUnit,
   reachableHexes,
   skillBlocker,
+  skillSummary,
   skillTargets,
   type CombatState,
   type Unit,
@@ -18,9 +20,9 @@ import {
 import { describeAttack, describeOnHit, skillName } from "./describe.ts";
 import type { UiMode } from "./highlights.ts";
 import { SPACE } from "./keys.ts";
-import { attackBlocker, playerCharacter, playerCommands } from "./rules.ts";
+import { attackBlocker, payoffPreviews, playerCharacter, playerCommands } from "./rules.ts";
 import { skillFacts } from "./skillText.ts";
-import { percent } from "./text.ts";
+import { actionPoints, percent } from "./text.ts";
 
 export interface ActionButton {
   /** "attack", "end" or a skill id. */
@@ -33,6 +35,12 @@ export interface ActionButton {
   name: string;
   /** Short facts printed on the button: "5 mana", "range 2". */
   meta: string[];
+  /** Action points one use costs (D29); null for End turn, which costs none. */
+  cost: number | null;
+  /** The unit has fewer action points left than the cost: the price is what stops it. */
+  short: boolean;
+  /** A target in reach carries the setup the skill pays off on (D28): now is the time. */
+  paysOff: boolean;
   /** The unit's own turns before the skill is ready again; 0 when ready. */
   cooldownLeft: number;
   /** Why it cannot be used right now, from the rules core; null when it can. */
@@ -82,7 +90,10 @@ export function actionBar(
   const index = indexContent(content);
   const buttons: ActionButton[] = [];
 
+  // What is left to pay with: only known, and only matters, on the unit's own turn.
+  const left = interactive ? (state.turn?.actionPoints ?? 0) : Infinity;
   const attackBlock = interactive ? attackBlocker(state) : null;
+  const attackPrice = attackCost(unit);
   buttons.push({
     id: "attack",
     kind: "attack",
@@ -90,6 +101,9 @@ export function actionBar(
     otherKeys: [],
     name: "Attack",
     meta: [`${unit.attack.damage} dmg`, `range ${unit.attack.range}`],
+    cost: attackPrice,
+    short: attackPrice > left,
+    paysOff: false,
     cooldownLeft: 0,
     blocker: attackBlock,
     noTarget: interactive && attackBlock === null && attackTargets(state).length === 0,
@@ -97,6 +111,7 @@ export function actionBar(
     suggested: false,
     description: "Basic attack with the equipped weapon.",
     details: [
+      `${actionPoints(attackPrice)}.`,
       describeAttack(content, unit.attack),
       ...unit.onHit.map(
         (effect) => `${percent(effect.chance)} on hit: ${describeOnHit(content, effect.apply)}`,
@@ -107,6 +122,8 @@ export function actionBar(
   unit.loadout.forEach((id, i) => {
     const skill = index.skills.get(id);
     const blocker = interactive ? skillBlocker(content, state, id) : null;
+    const price = skillSummary(content, unit, id)?.apCost ?? 0;
+    const targets = interactive && blocker === null ? skillTargets(content, state, id) : [];
     buttons.push({
       id,
       kind: "skill",
@@ -119,9 +136,14 @@ export function actionBar(
             ...(skill.cooldown ? [`cd ${skill.cooldown}`] : []),
           ]
         : [],
+      cost: price,
+      short: price > left,
+      paysOff:
+        skill?.payoff !== undefined &&
+        targets.some((target) => payoffPreviews(content, state, id, target).length > 0),
       cooldownLeft: unit.cooldowns[id] ?? 0,
       blocker,
-      noTarget: interactive && blocker === null && skillTargets(content, state, id).length === 0,
+      noTarget: interactive && blocker === null && targets.length === 0,
       active: interactive && mode.kind === "skill" && mode.skill === id,
       suggested: false,
       description: skill?.description ?? "",
@@ -137,6 +159,9 @@ export function actionBar(
     otherKeys: ["E"],
     name: "End turn",
     meta: [],
+    cost: null,
+    short: false,
+    paysOff: false,
     cooldownLeft: 0,
     blocker: null,
     noTarget: false,
@@ -155,6 +180,42 @@ export function actionBar(
 /** True when the unit can neither move nor use anything: all that is left is to end the turn. */
 export const nothingLeftToDo = (bar: ActionBar): boolean =>
   bar.buttons.some((button) => button.kind === "end" && button.suggested);
+
+/**
+ * True while an attack or a skill could still be paid for and is ready: with
+ * nothing in reach, a move may yet bring a target. False when the points left
+ * buy nothing more this turn.
+ */
+export const canStillAct = (bar: ActionBar): boolean =>
+  bar.buttons.some((button) => button.kind !== "end" && button.blocker === null);
+
+/** One pip of the action point display. */
+export type PointPip =
+  /** A point the unit still has. */
+  | "left"
+  /** A point it still has, and that the action looked at would spend. */
+  | "cost"
+  /** A point already spent this turn. */
+  | "spent"
+  /** A point the action looked at needs and the unit does not have. */
+  | "lacking";
+
+/**
+ * The pips of the action point display (D29), first to last: `left` points
+ * out of a `scale` (the most the unit has had this turn), with the ones an
+ * action of price `cost` would spend marked, taken from the end of what is
+ * left. An action too dear shows what is missing instead.
+ */
+export function pointPips(left: number, scale: number, cost = 0): PointPip[] {
+  const have = Math.max(0, Math.round(left));
+  const price = Math.max(0, Math.round(cost));
+  const affordable = price <= have;
+  const total = Math.max(have, Math.round(scale), affordable ? 0 : price);
+  return Array.from({ length: total }, (_, i): PointPip => {
+    if (i < have) return affordable && i >= have - price ? "cost" : "left";
+    return !affordable && i < price ? "lacking" : "spent";
+  });
+}
 
 /** The button a shortcut presses, if any: "A", "Space", or a digit for the nth skill. */
 export function buttonForKey(bar: ActionBar, shortcut: string): ActionButton | undefined {
