@@ -252,8 +252,8 @@ describe("the four starter characters", () => {
     expect(
       players.map((u) => Object.keys(u.skills).filter((id) => skillOf(content, id).innate)),
     ).toEqual([["momentum"], ["devotion"], ["elemental-attunement"], ["flanking"]]);
-    // Brakk's Toughness 3 is in his max HP: 15 more than his stats alone give.
+    // Brakk's Toughness 2 is in his max HP: 10 more than his stats alone give.
     const brakk = players[0]!;
-    expect(brakk.maxHp).toBe(maxHp(sureContent, brakk.stats, brakk.level) + 15);
+    expect(brakk.maxHp).toBe(maxHp(sureContent, brakk.stats, brakk.level) + 10);
   });
 });

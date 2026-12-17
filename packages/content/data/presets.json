@@ -9,10 +9,11 @@
       "first-aid": 1,
       "swipe": 4,
       "charge": 3,
-      "toughness": 3,
-      "provoke": 1
+      "toughness": 2,
+      "provoke": 1,
+      "crushing-blow": 1
     },
-    "loadout": ["swipe", "charge", "provoke", "first-aid"],
+    "loadout": ["swipe", "charge", "provoke", "crushing-blow", "first-aid"],
     "equipment": [
       {
         "item": "short-sword",
@@ -116,16 +117,17 @@
   {
     "id": "thief-daggers",
     "name": "Pim",
-    "description": "Flanker: hides, then backstabs with a poisoned, barbed dagger.",
+    "description": "Flanker: hides, backstabs with a poisoned, barbed dagger, then Eviscerates what is Bleeding.",
     "level": 12,
     "jobs": ["adventurer", "thief"],
     "skills": {
       "keen-eye": 1,
       "backstab": 5,
       "hide": 2,
-      "poison-blade": 4
+      "poison-blade": 3,
+      "eviscerate": 1
     },
-    "loadout": ["backstab", "hide", "poison-blade"],
+    "loadout": ["backstab", "hide", "poison-blade", "eviscerate"],
     "equipment": [
       {
         "item": "dagger",
@@ -193,15 +195,16 @@
   {
     "id": "warrior-greatsword",
     "name": "Rurik",
-    "description": "Glass cannon: a greatsword and next to no armor. Charges in and Swipes the whole pack.",
+    "description": "Glass cannon: a greatsword and next to no armor. Charges in, Swipes the whole pack and saves a Crushing Blow for a Weak enemy.",
     "level": 12,
     "jobs": ["adventurer", "warrior"],
     "skills": {
       "swipe": 5,
       "charge": 5,
-      "toughness": 2
+      "toughness": 1,
+      "crushing-blow": 1
     },
-    "loadout": ["swipe", "charge"],
+    "loadout": ["swipe", "charge", "crushing-blow"],
     "equipment": [
       {
         "item": "greatsword",
@@ -228,16 +231,17 @@
   {
     "id": "acolyte-shield",
     "name": "Brother Tomas",
-    "description": "Battle cleric: a second shield for the wall, whose Sapping mace and Smite leave enemies Weak.",
+    "description": "Battle cleric: a second shield for the wall, whose Sapping mace and Smite leave enemies Weak for his Judgment.",
     "level": 12,
     "jobs": ["adventurer", "acolyte"],
     "skills": {
       "first-aid": 1,
       "heal": 3,
-      "blessing": 3,
-      "smite": 5
+      "blessing": 2,
+      "smite": 5,
+      "judgment": 1
     },
-    "loadout": ["smite", "heal", "blessing", "first-aid"],
+    "loadout": ["smite", "judgment", "heal", "blessing", "first-aid"],
     "equipment": [
       {
         "item": "mace",
@@ -269,16 +273,17 @@
   {
     "id": "mage-frost",
     "name": "Isolde",
-    "description": "Control: slows with a chilling wand from range and freezes the ground around her.",
+    "description": "Control: slows with a chilling wand and Frostbite from range, and freezes solid whatever reaches her Slowed.",
     "level": 12,
     "jobs": ["adventurer", "mage"],
     "skills": {
       "keen-eye": 1,
       "firebolt": 3,
       "frost-nova": 5,
-      "spark-line": 3
+      "spark-line": 2,
+      "frostbite": 1
     },
-    "loadout": ["frost-nova", "firebolt", "spark-line"],
+    "loadout": ["frost-nova", "frostbite", "firebolt", "spark-line"],
     "equipment": [
       {
         "item": "wand",
@@ -353,12 +358,13 @@
       "first-aid": 1,
       "swipe": 3,
       "charge": 2,
-      "toughness": 5,
+      "toughness": 4,
       "provoke": 1,
       "cleave": 3,
-      "guard": 5
+      "guard": 5,
+      "crushing-blow": 1
     },
-    "loadout": ["cleave", "charge", "provoke", "first-aid"],
+    "loadout": ["cleave", "charge", "provoke", "crushing-blow", "first-aid"],
     "equipment": [
       {
         "item": "short-sword",
@@ -401,12 +407,13 @@
     "skills": {
       "first-aid": 1,
       "swipe": 5,
-      "charge": 4,
+      "charge": 3,
       "toughness": 2,
       "cleave": 5,
-      "guard": 3
+      "guard": 3,
+      "crushing-blow": 1
     },
-    "loadout": ["cleave", "charge", "first-aid"],
+    "loadout": ["cleave", "charge", "crushing-blow", "first-aid"],
     "equipment": [
       {
         "item": "warhammer",
@@ -491,10 +498,11 @@
     "skills": {
       "first-aid": 5,
       "heal": 5,
-      "blessing": 5,
-      "smite": 5
+      "blessing": 4,
+      "smite": 5,
+      "judgment": 1
     },
-    "loadout": ["heal", "blessing", "smite", "first-aid"],
+    "loadout": ["heal", "blessing", "smite", "judgment", "first-aid"],
     "equipment": [
       {
         "item": "mace",
@@ -578,7 +586,7 @@
   {
     "id": "assassin-venom",
     "name": "Shade",
-    "description": "Glass cannon: acts first, poisons and bleeds from the flank, and falls quickly if caught.",
+    "description": "Glass cannon: acts first, poisons and bleeds from the flank, Eviscerates the wounded, and falls quickly if caught.",
     "level": 20,
     "jobs": ["adventurer", "thief", "assassin"],
     "skills": {
@@ -586,9 +594,10 @@
       "keen-eye": 3,
       "backstab": 5,
       "hide": 3,
-      "poison-blade": 5
+      "poison-blade": 5,
+      "eviscerate": 2
     },
-    "loadout": ["backstab", "poison-blade", "hide", "first-aid"],
+    "loadout": ["backstab", "poison-blade", "eviscerate", "hide", "first-aid"],
     "equipment": [
       {
         "item": "dagger",
@@ -625,18 +634,20 @@
   {
     "id": "shieldbearer-recruit",
     "name": "Dorn",
-    "description": "Companion. Guards the leader first: challenges whoever closes in on them, then hits Weak enemies hard.",
+    "description": "Companion. Guards the leader first: challenges whoever closes in on them, opens an enemy up for the leader's heavy skills, then hits Weak enemies hard.",
     "level": 12,
     "jobs": ["shieldbearer"],
     "skills": {
       "guard-leader": 1,
-      "exploit-weakness": 4,
-      "bulwark": 3,
+      "exploit-weakness": 3,
+      "bulwark": 2,
       "shield-wall": 2,
       "challenge": 1,
-      "shield-bash": 1
+      "shield-bash": 1,
+      "sunder": 1,
+      "gash": 1
     },
-    "loadout": ["challenge", "exploit-weakness", "shield-bash"],
+    "loadout": ["challenge", "sunder", "gash", "exploit-weakness", "shield-bash"],
     "equipment": [
       {
         "item": "short-sword",
@@ -668,18 +679,20 @@
   {
     "id": "shieldbearer-veteran",
     "name": "Hale",
-    "description": "Companion. A wall of plate that strikes first: punishes Weak, Slowed and Stunned enemies, and challenges the rest off the leader.",
+    "description": "Companion. A wall of plate that strikes first: punishes Weak, Slowed and Stunned enemies, then exposes or gashes one for the leader and challenges the rest off them.",
     "level": 20,
     "jobs": ["shieldbearer"],
     "skills": {
       "guard-leader": 1,
       "exploit-weakness": 5,
-      "bulwark": 5,
-      "shield-wall": 4,
+      "bulwark": 4,
+      "shield-wall": 3,
       "challenge": 1,
-      "shield-bash": 4
+      "shield-bash": 3,
+      "sunder": 2,
+      "gash": 1
     },
-    "loadout": ["exploit-weakness", "shield-bash", "challenge"],
+    "loadout": ["exploit-weakness", "shield-bash", "sunder", "gash", "challenge"],
     "equipment": [
       {
         "item": "short-sword",
@@ -716,17 +729,26 @@
   {
     "id": "marksman-recruit",
     "name": "Finch",
-    "description": "Companion. Covers the leader with a shortbow: knocks back whoever crowds a ranged leader, suppresses archers and shoots the wounded.",
+    "description": "Companion. Covers the leader with a shortbow: knocks back whoever crowds a ranged leader, suppresses archers, marks the leader's target and shoots the wounded.",
     "level": 12,
     "jobs": ["marksman"],
     "skills": {
-      "suppressing-fire": 3,
+      "suppressing-fire": 2,
       "leave-him-alone": 2,
       "wounded-prey": 3,
       "sitting-duck": 2,
-      "crossfire": 2
+      "crossfire": 1,
+      "mark-target": 1,
+      "crippling-shot": 1
     },
-    "loadout": ["leave-him-alone", "suppressing-fire", "wounded-prey", "sitting-duck"],
+    "loadout": [
+      "leave-him-alone",
+      "suppressing-fire",
+      "mark-target",
+      "crippling-shot",
+      "wounded-prey",
+      "sitting-duck"
+    ],
     "equipment": [
       {
         "item": "shortbow",
@@ -753,20 +775,24 @@
   {
     "id": "marksman-veteran",
     "name": "Rhosyn",
-    "description": "Companion. A longbow that never wastes an opening: every ailment the leader inflicts draws a heavy shot, and nothing wounded gets away.",
+    "description": "Companion. A longbow that never wastes an opening: marks and cripples the leader's target, answers every ailment the leader inflicts with a heavy shot, and lets nothing wounded get away.",
     "level": 20,
     "jobs": ["marksman"],
     "skills": {
-      "suppressing-fire": 4,
+      "suppressing-fire": 3,
       "leave-him-alone": 3,
       "wounded-prey": 5,
-      "sitting-duck": 4,
-      "crossfire": 2,
-      "finishing-shot": 2
+      "sitting-duck": 3,
+      "crossfire": 1,
+      "finishing-shot": 2,
+      "mark-target": 1,
+      "crippling-shot": 2
     },
     "loadout": [
       "leave-him-alone",
       "suppressing-fire",
+      "mark-target",
+      "crippling-shot",
       "wounded-prey",
       "sitting-duck",
       "finishing-shot"
@@ -802,17 +828,19 @@
   {
     "id": "chaplain-recruit",
     "name": "Odo",
-    "description": "Companion. Mace, shield and prayer: heals and cleanses the leader, and calls holy fire on the enemies the leader weakened.",
+    "description": "Companion. Mace, shield and prayer: heals, cleanses, blesses and exhorts the leader, and calls holy fire on the enemies the leader weakened.",
     "level": 12,
     "jobs": ["chaplain"],
     "skills": {
-      "mend": 4,
-      "purify": 2,
+      "mend": 3,
+      "purify": 1,
       "succor": 2,
       "rebuke": 2,
-      "condemn": 2
+      "condemn": 2,
+      "benediction": 1,
+      "exhort": 1
     },
-    "loadout": ["mend", "purify", "succor", "condemn", "rebuke"],
+    "loadout": ["mend", "purify", "benediction", "exhort", "succor", "condemn", "rebuke"],
     "equipment": [
       {
         "item": "mace",
@@ -839,18 +867,20 @@
   {
     "id": "chaplain-veteran",
     "name": "Maren",
-    "description": "Companion. A healer through and through: mends, cleanses and wards the leader, tends the other companions, and condemns the Weak when all are well.",
+    "description": "Companion. A healer through and through: mends, cleanses, wards and blesses the leader, tends the other companions, and condemns the Weak when all are well.",
     "level": 20,
     "jobs": ["chaplain"],
     "skills": {
       "mend": 5,
-      "purify": 3,
-      "succor": 4,
-      "ward": 3,
+      "purify": 2,
+      "succor": 3,
+      "ward": 2,
       "rebuke": 2,
-      "condemn": 3
+      "condemn": 2,
+      "benediction": 2,
+      "exhort": 2
     },
-    "loadout": ["mend", "purify", "ward", "succor", "condemn"],
+    "loadout": ["mend", "purify", "ward", "benediction", "exhort", "succor", "condemn"],
     "equipment": [
       {
         "item": "wand",
@@ -887,17 +917,19 @@
   {
     "id": "evoker-recruit",
     "name": "Quill",
-    "description": "Companion. Waits for the leader's opening: flares burning ground, bursts frozen ground and worsens Weak, Bleeding or Poisoned enemies.",
+    "description": "Companion. Chills or binds the leader's target when the leader can use it, and waits for the leader's opening: flares burning ground, bursts frozen ground and worsens Weak, Bleeding or Poisoned enemies.",
     "level": 12,
     "jobs": ["evoker"],
     "skills": {
       "arcane-bolt": 2,
       "resonance": 1,
-      "fan-the-flames": 3,
-      "shatter": 3,
-      "aggravate": 3
+      "fan-the-flames": 2,
+      "shatter": 2,
+      "aggravate": 3,
+      "chill": 1,
+      "bind": 1
     },
-    "loadout": ["fan-the-flames", "shatter", "aggravate", "arcane-bolt"],
+    "loadout": ["bind", "chill", "fan-the-flames", "shatter", "aggravate", "arcane-bolt"],
     "equipment": [
       {
         "item": "wand",
@@ -929,18 +961,28 @@
   {
     "id": "evoker-veteran",
     "name": "Thessaly",
-    "description": "Companion. Turns every kind of ground the leader lays into a spell, lightning first, and keeps a bolt for whatever the leader strikes.",
+    "description": "Companion. Binds or chills the leader's target when the leader can use it, turns every kind of ground the leader lays into a spell, lightning first, and keeps a bolt for whatever the leader strikes.",
     "level": 20,
     "jobs": ["evoker"],
     "skills": {
       "arcane-bolt": 2,
-      "resonance": 3,
+      "resonance": 2,
       "fan-the-flames": 4,
-      "shatter": 4,
+      "shatter": 3,
       "overload": 3,
-      "aggravate": 4
+      "aggravate": 3,
+      "chill": 2,
+      "bind": 1
     },
-    "loadout": ["overload", "fan-the-flames", "shatter", "aggravate", "arcane-bolt"],
+    "loadout": [
+      "bind",
+      "chill",
+      "overload",
+      "fan-the-flames",
+      "shatter",
+      "aggravate",
+      "arcane-bolt"
+    ],
     "equipment": [
       {
         "item": "wand",
