@@ -11,10 +11,12 @@ import {
   type Encounter,
 } from "@dungeonsurge/content";
 import { monsterUnitSpec } from "@dungeonsurge/core";
-import { jobName, skillName } from "../describe.ts";
+import { comboParty } from "../comboText.ts";
+import { attackFact, jobName, skillName } from "../describe.ts";
 import { h, replace, type Child } from "../dom.ts";
-import { count, titleCase } from "../text.ts";
+import { actionPoints, count, titleCase } from "../text.ts";
 import { buildSummary } from "./buildCard.ts";
+import { comboPanel } from "./comboPanel.ts";
 import { customisePanel } from "./customise.ts";
 import { blankFor, slotForBuild } from "./editor.ts";
 import type { BuildLibrary } from "./library.ts";
@@ -64,6 +66,7 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
   const partyPicker = h("div", { class: "party-picker" });
   const leaderSlot = h("div", { class: "slots slots-leader" });
   const companionList = h("div", { class: "slots slots-companions" });
+  const combos = h("div", { class: "party-part part-combos" });
   const launchNotes = h("div", { class: "launch-notes" });
   const overlay = h("div", { class: "editor-overlay", attrs: { hidden: true } });
 
@@ -115,7 +118,8 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
             (skills.length > 0 ? ` · ${skills.join(", ")}` : ""),
           title: [
             content.stats.map((s) => `${s.id.toUpperCase()} ${spec.stats[s.id] ?? 0}`).join("  "),
-            `Attack ${spec.attack.damage}, range ${spec.attack.range}`,
+            `Attack ${attackFact(content, spec.attack)}`,
+            `${actionPoints(spec.actionPoints ?? content.rules.combat.actionPoints.perTurn)} per turn`,
             spec.tags.map(titleCase).join(", "),
           ].join("\n"),
           elite: placed.elite !== undefined,
@@ -240,6 +244,16 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
       ),
     );
 
+    // The party as its combos are read (D28), and where each slot's build stands in it.
+    const builds = partyOf(content, model);
+    const members = comboParty(content, builds);
+    const slotCard = (i: number): HTMLElement => {
+      const build = slotBuild(content, model.slots[i] ?? EMPTY);
+      const member = build ? builds.indexOf(build) : -1;
+      return slotCardOf(i, { members, member });
+    };
+    replace(combos, comboPanel(content, members));
+
     replace(leaderSlot, slotCard(LEADER_SLOT));
     const companions = model.slots.map((_, i) => i).filter((i) => i !== LEADER_SLOT);
     replace(
@@ -263,8 +277,11 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
     return `${preset.name} · ${what} · level ${preset.level}`;
   }
 
-  /** One place in the party: the player's character, or a companion. */
-  function slotCard(i: number): HTMLElement {
+  /** One place in the party: the player's character, or a companion. `party` is where its build stands. */
+  function slotCardOf(
+    i: number,
+    party: { members: ReturnType<typeof comboParty>; member: number },
+  ): HTMLElement {
     const slot = model.slots[i] ?? EMPTY;
     const holder = slotHolder(i);
     const companion = holder === "companion";
@@ -400,7 +417,7 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
           ),
       ),
       build
-        ? buildSummary(content, build, { wide: !companion })
+        ? buildSummary(content, build, { wide: !companion, party })
         : h(
             "p",
             { class: "muted" },
@@ -439,6 +456,9 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
       build: slotBuild(content, slot),
       library,
       ...(recommended !== undefined ? { startLevel: recommended } : {}),
+      // The party as it would be with the edited build in this slot.
+      partyWith: (edited) =>
+        model.slots.flatMap((other, j) => (j === i ? [edited] : (slotBuild(content, other) ?? []))),
       onClose: close,
       onApply: (edited) => {
         customising = null;
@@ -606,6 +626,7 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
           ),
           leaderSlot,
         ),
+        combos,
         h(
           "div",
           { class: "party-part part-companions" },

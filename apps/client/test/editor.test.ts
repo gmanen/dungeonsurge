@@ -12,6 +12,7 @@ import {
   buildUnitSpec,
   createCombat,
   encounterSetup,
+  fightLoadout,
   itemOptions,
   loadoutOptions,
   skillOptions,
@@ -28,6 +29,7 @@ import {
   buildResult,
   draftFor,
   fitDraft,
+  ruleOrder,
   sameBuild,
   slotForBuild,
   withDraftAffix,
@@ -44,6 +46,7 @@ import {
   companionJob,
   companionPreset,
   content,
+  contentWith,
   contentWithSkill,
   playerPreset,
 } from "./helpers.ts";
@@ -250,15 +253,78 @@ describe("a companion in the editor (D22, D24)", () => {
       ok: false,
       error: "Second Rule is already last.",
     });
-    const left = build.loadout.filter((id) => id !== rules[1]);
-    expect(withLoadoutMove(data, { ...build, loadout: left }, rules[1], -1)).toEqual({
-      ok: false,
-      error: "Second Rule is not in the loadout.",
-    });
     expect(withLoadoutMove(data, build, "not-a-skill", 1)).toEqual({
+      ok: false,
+      error: `"not-a-skill" is not one of ${build.name}'s rules.`,
+    });
+    // The player's character has a loadout to be in or out of.
+    expect(withLoadoutMove(content, playerPreset(), "not-a-skill", 1)).toEqual({
       ok: false,
       error: '"not-a-skill" is not in the loadout.',
     });
+  });
+
+  it("every active skill a companion has learned is a rule, whatever its loadout lists (D30)", () => {
+    const { data, build, rules } = withTwoRules();
+    // Nothing to equip: an empty loadout still fights with both, in the order the data lists them.
+    const unlisted = { ...build, loadout: [] };
+    expect(validateBuild(data, unlisted)).toEqual([]);
+    expect(ruleOrder(data, unlisted)).toEqual(fightLoadout(data, unlisted));
+    expect([...ruleOrder(data, unlisted)].sort()).toEqual([...rules].sort());
+    expect(buildUnitSpec(data, unlisted).loadout).toEqual(ruleOrder(data, unlisted));
+    // What the loadout lists comes first; the rest follows.
+    expect(ruleOrder(data, { ...build, loadout: [rules[1]] })).toEqual([rules[1], rules[0]]);
+    expect(ruleOrder(data, { ...build, loadout: [rules[0]] })).toEqual([rules[0], rules[1]]);
+    // The player's character fights with its loadout and nothing else.
+    const mine = playerPreset();
+    expect(ruleOrder(content, mine)).toEqual(mine.loadout);
+  });
+
+  it("moving a rule the loadout never listed writes the whole order down", () => {
+    const { data, build, rules } = withTwoRules();
+    const partly = { ...build, loadout: [rules[0]] };
+    const moved = withLoadoutMove(data, partly, rules[1], -1);
+    if (!moved.ok) throw new Error(moved.error);
+    expect(moved.build.loadout).toEqual([rules[1], rules[0]]);
+    expect(buildUnitSpec(data, moved.build).loadout).toEqual([rules[1], rules[0]]);
+    expect(validateBuild(data, moved.build)).toEqual([]);
+  });
+
+  it("a companion's rules have no limit: more than the player's loadout holds, all in order", () => {
+    const job = companionJob();
+    const first = activeSkillOf(job);
+    const wanted = content.rules.loadoutLimit + 2;
+    const extra = Array.from({ length: wanted }, (_, i) => `test-rule-${i + 1}`);
+    const data = contentWith((d) => {
+      for (const id of extra) {
+        d.skills.push({ ...structuredClone(first), id, name: id, prerequisites: [], maxLevel: 1 });
+      }
+    });
+    let build = blankBuild(data, 60, job.id);
+    for (const id of extra) build = done(withSkillPoint(data, build, id, 1));
+
+    const order = ruleOrder(data, build);
+    expect(order).toEqual(extra);
+    expect(order.length).toBeGreaterThan(content.rules.loadoutLimit);
+    expect(validateBuild(data, build)).toEqual([]);
+    expect(buildUnitSpec(data, build).loadout).toEqual(extra);
+
+    // The last rule, far past the limit, moves like any other.
+    const last = extra[extra.length - 1] as string;
+    const moved = withLoadoutMove(data, build, last, -1);
+    if (!moved.ok) throw new Error(moved.error);
+    expect(moved.build.loadout).toHaveLength(wanted);
+    expect(moved.build.loadout.slice(-2)).toEqual([last, extra[extra.length - 2]]);
+    expect(validateBuild(data, moved.build)).toEqual([]);
+    // The player's character keeps its limit.
+    const mine = playerPreset();
+    expect(mine.loadout.length).toBeLessThanOrEqual(content.rules.loadoutLimit);
+  });
+
+  it("says how many action points the build has per turn (D29)", () => {
+    const perTurn = content.rules.combat.actionPoints.perTurn;
+    expect(buildResult(content, playerPreset()).actionPoints).toBe(perTurn);
+    expect(buildResult(content, companionPreset()).actionPoints).toBe(perTurn);
   });
 
   it("the player's own loadout is ordered the same way: the order is the keys its skills are on", () => {

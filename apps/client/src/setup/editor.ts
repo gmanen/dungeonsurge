@@ -6,6 +6,7 @@
  * `buildUnitSpec`, the combat formulas).
  */
 import {
+  buildHolder,
   companionJobs,
   indexContent,
   type CharacterBuild,
@@ -18,6 +19,7 @@ import {
   createCombat,
   effectiveMovement,
   emptyBuild,
+  fightLoadout,
   hex,
   itemOptions,
   maxHp,
@@ -41,6 +43,8 @@ export interface BuildResult {
   mana: number;
   /** Hexes per turn. */
   movement: number;
+  /** Action points at the start of a turn (D29). */
+  actionPoints: number;
   /** The job resources the unit has a pool for (momentum, devotion...). */
   resources: ResourcePool[];
   /** From `validateBuild`: empty when the build is legal. */
@@ -80,7 +84,9 @@ export function buildResult(content: Content, build: CharacterBuild): BuildResul
   } catch {
     spec = null;
   }
-  if (!spec) return { spec, hp: 0, mana: 0, movement: 0, resources: [], problems };
+  if (!spec) {
+    return { spec, hp: 0, mana: 0, movement: 0, actionPoints: 0, resources: [], problems };
+  }
 
   const unit = fightReady(content, spec);
   return unit
@@ -89,6 +95,7 @@ export function buildResult(content: Content, build: CharacterBuild): BuildResul
         hp: unit.maxHp,
         mana: unit.maxMana,
         movement: effectiveMovement(content, unit),
+        actionPoints: unit.actionPoints,
         resources: unitResources(content, unit),
         problems,
       }
@@ -98,6 +105,7 @@ export function buildResult(content: Content, build: CharacterBuild): BuildResul
         hp: maxHp(content, spec.stats, spec.level),
         mana: maxMana(content, spec.stats),
         movement: movement(content, spec.stats),
+        actionPoints: spec.actionPoints ?? content.rules.combat.actionPoints.perTurn,
         resources: [],
         problems,
       };
@@ -135,10 +143,24 @@ export function blankFor(content: Content, holder: Holder, level = 1): Character
 // --- the order of the loadout ---------------------------------------------------
 
 /**
- * Moves a skill one place up (`-1`) or down (`+1`) in the loadout. For a
- * companion that is the order its rules are tried in (D23); for the player's
- * character, the keys its skills are on. The rules core has no edit for this:
- * the reordered build is plain data, and `validateBuild` has the last word.
+ * The skills of a build in the order its editor lists them. The player's
+ * character: its loadout, on the keys 1 to 5. A companion: every active skill
+ * it has learned, in the order it fights with (`fightLoadout`, D30): the ones
+ * its loadout puts first, then the rest as the data lists them.
+ */
+export function ruleOrder(content: Content, build: CharacterBuild): string[] {
+  return buildHolder(content, build) === "companion"
+    ? fightLoadout(content, build)
+    : [...build.loadout];
+}
+
+/**
+ * Moves a skill one place up (`-1`) or down (`+1`) in `ruleOrder`. For a
+ * companion that is the order its rules are tried in (D23), and the whole
+ * order is written to its loadout, so that a rule it had never listed keeps
+ * its new place (D30); for the player's character, the keys its skills are
+ * on. The rules core has no edit for this: the reordered build is plain data,
+ * and `validateBuild` has the last word.
  */
 export function withLoadoutMove(
   content: Content,
@@ -147,13 +169,21 @@ export function withLoadoutMove(
   by: -1 | 1,
 ): BuildEdit {
   const name = indexContent(content).skills.get(skillId)?.name ?? `"${skillId}"`;
-  const from = build.loadout.indexOf(skillId);
-  if (from < 0) return { ok: false, error: `${name} is not in the loadout.` };
+  const companion = buildHolder(content, build) === "companion";
+  const loadout = ruleOrder(content, build);
+  const from = loadout.indexOf(skillId);
+  if (from < 0) {
+    return {
+      ok: false,
+      error: companion
+        ? `${name} is not one of ${build.name}'s rules.`
+        : `${name} is not in the loadout.`,
+    };
+  }
   const to = from + by;
   if (to < 0) return { ok: false, error: `${name} is already first.` };
-  if (to >= build.loadout.length) return { ok: false, error: `${name} is already last.` };
+  if (to >= loadout.length) return { ok: false, error: `${name} is already last.` };
 
-  const loadout = [...build.loadout];
   loadout[from] = loadout[to] as string;
   loadout[to] = skillId;
   const moved: CharacterBuild = { ...build, loadout };
