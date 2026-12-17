@@ -37,7 +37,7 @@ describe("using skills", () => {
     expect(eventsOf(used.events, "skillUsed")[0]).toMatchObject({ unit: "p1", skill: "firebolt" });
     expect(eventsOf(used.events, "damaged")[0]).toMatchObject({ unit: "m1", kind: "magic" });
     expect(state.units.p1!.mana).toBe(manaBefore - 5);
-    expect(state.turn?.actionsLeft).toBe(0);
+    expect(state.turn?.actionPoints).toBe(6 - 3); // Firebolt costs 3 of the 6 action points
   });
 
   it("cannot be used out of range, without mana, or when not equipped", () => {

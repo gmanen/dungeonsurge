@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyCommand,
   attackArc,
+  attackCost,
   attackTargets,
   hex,
   hexKey,
@@ -17,9 +18,27 @@ import {
   type TeamId,
 } from "@dungeonsurge/core";
 import { computeHighlights } from "../src/highlights.ts";
-import { hintFor, previewText, surpriseNotice } from "../src/hint.ts";
-import { strikePreviews, type AimedAction, type StrikePreview } from "../src/rules.ts";
-import { content, skirmish, unitOn } from "./helpers.ts";
+import { hintFor, previewText, surpriseNotice, turnLeft } from "../src/hint.ts";
+import {
+  exploitableStatuses,
+  exploitingSkills,
+  payoffPreviews,
+  strikePreviews,
+  type AimedAction,
+  type StrikePreview,
+} from "../src/rules.ts";
+import {
+  afflict,
+  content,
+  contentWith,
+  fightOf,
+  INVENTED,
+  payoffData,
+  payoffParty,
+  plainEnemy,
+  skirmish,
+  unitOn,
+} from "./helpers.ts";
 
 type Placed = { preset: string; team: TeamId; at: Hex };
 
@@ -74,6 +93,7 @@ describe("what a strike would do, before it is made", () => {
         damage: strikeEstimate(content, state, attacker, target),
         arc: attackArc(content, attacker.position, target),
         followUp: false,
+        paysOff: false,
       },
     ]);
     expect(previews[0]?.hitChance).toBeGreaterThan(0);
@@ -171,7 +191,7 @@ describe("the preview in the prompt and on the arena", () => {
   const ui = (state: CombatState) => ({ state, view: state, busy: false, auto: false, name });
 
   it("reads as a chance, a damage, the side it comes from and what follows", () => {
-    const strike = { hex: HERE, followUp: false };
+    const strike = { hex: HERE, followUp: false, paysOff: false };
     expect(
       previewText(
         [
@@ -196,8 +216,10 @@ describe("the preview in the prompt and on the arena", () => {
     expect(hl.focus).toEqual(EAST);
     expect(hl.aimed).toEqual({ kind: "attack" });
     expect(hl.previews).toEqual(strikePreviews(content, state, { kind: "attack" }, EAST));
+    // With what the attack costs: nothing is selected, so the prompt is where the price shows.
+    const price = attackCost(unitOn(state, HERE));
     expect(hintFor(content, { ...ui(state), mode: { kind: "move" }, highlights: hl })).toBe(
-      `Attack [${target.id}]: ${previewText(hl.previews, name)}. Click to attack.`,
+      `Attack [${target.id}] (${price} action points): ${previewText(hl.previews, name)}. Click to attack.`,
     );
 
     // Hovering anything else previews nothing, and says a click on an enemy attacks.
@@ -313,6 +335,236 @@ describe("the preview in the prompt and on the arena", () => {
       "[p1] has nothing left to do: press Space to end the turn.",
     );
   });
+
+  it("always says what is left of the turn: action points and hexes (D29)", () => {
+    expect(turnLeft(3, 2)).toBe("3 action points and 2 hexes left");
+    expect(turnLeft(1, 1)).toBe("1 action point and 1 hex left");
+    expect(turnLeft(4, 0)).toBe("4 action points left, no movement");
+    expect(turnLeft(0, 3)).toBe("no action points, 3 hexes left");
+    expect(turnLeft(0, 0)).toBe("no action points and no movement left");
+
+    const open = skirmish([warrior(), foe(EAST), foe(hex(3, -3))]);
+    const withTurn = (actionPoints: number, movementLeft: number): CombatState =>
+      ({ ...open, turn: { ...open.turn, actionPoints, movementLeft } }) as CombatState;
+    const prompt = (state: CombatState, canAct = true): string =>
+      hintFor(content, {
+        ...ui(state),
+        mode: { kind: "move" },
+        highlights: computeHighlights(content, state, { kind: "move" }, null),
+        canAct,
+      });
+
+    expect(prompt(withTurn(6, 3))).toBe(
+      "[p1]: 6 action points and 3 hexes left. Click a blue hex to move, click an enemy in reach to attack, or press Space to end the turn.",
+    );
+    // Too few points for the attack: the enemy is no longer a click away, but a skill may be.
+    expect(prompt(withTurn(2, 3))).toBe(
+      "[p1]: 2 action points and 3 hexes left. Click a blue hex to move, pick an action, or press Space to end the turn.",
+    );
+    expect(prompt(withTurn(6, 0))).toBe(
+      "[p1]: 6 action points left, no movement. Click an enemy in reach to attack, or press Space to end the turn.",
+    );
+    expect(prompt(withTurn(0, 2))).toBe(
+      "[p1]: no action points, 2 hexes left. Click a blue hex to move, or press Space to end the turn.",
+    );
+    // Points left that buy nothing: said, so the player does not look for a use.
+    expect(prompt(withTurn(1, 2), false)).toBe(
+      "[p1]: 1 action point and 2 hexes left, but nothing to spend the point on. Click a blue hex to move, or press Space to end the turn.",
+    );
+    expect(prompt(withTurn(2, 0), false)).toBe(
+      "[p1]: 2 action points left, no movement, but nothing to spend the points on. Press Space to end the turn.",
+    );
+  });
+});
+
+describe("payoffs while aiming (D28)", () => {
+  // The data has no payoff yet: Telling Blow and Mark are written for the tests (`payoffData`).
+  const data = payoffData();
+  const [leader, companion] = payoffParty(data);
+  if (!leader || !companion) throw new Error("the party needs a leader and a companion");
+  const name = (id: string): string => `[${id}]`;
+  const blow = { kind: "skill", skill: INVENTED.blow } as const;
+
+  /** The leader between two enemies (east and south-east), its companion behind; the leader's turn. */
+  function fight(nth = 0): CombatState {
+    const enemy = plainEnemy(data);
+    return fightOf(
+      data,
+      [
+        { spec: leader!.spec, team: "players", at: HERE },
+        { spec: companion!.spec, team: "players", at: hex(-1, 0) },
+        { spec: enemy, team: "monsters", at: EAST },
+        { spec: enemy, team: "monsters", at: SOUTH_EAST },
+      ],
+      { nth },
+    );
+  }
+  const ui = (state: CombatState) => ({ state, view: state, busy: false, auto: false, name });
+
+  it("holds on the target that carries the setup, and nowhere else", () => {
+    const state = fight();
+    const marked = unitOn(state, EAST);
+    expect(payoffPreviews(data, state, INVENTED.blow, EAST)).toEqual([]);
+
+    afflict(state, marked.id, INVENTED.marked);
+    expect(payoffPreviews(data, state, INVENTED.blow, EAST)).toEqual([
+      { unit: marked.id, hex: EAST, statuses: [INVENTED.marked] },
+    ]);
+    expect(payoffPreviews(data, state, INVENTED.blow, SOUTH_EAST)).toEqual([]);
+    // A skill without a payoff, or one the data does not have.
+    const other = unitOn(state, HERE).loadout.find((id) => id !== INVENTED.blow) as string;
+    expect(payoffPreviews(data, state, other, EAST)).toEqual([]);
+    expect(payoffPreviews(data, state, "not-a-skill", EAST)).toEqual([]);
+  });
+
+  it("the strike preview counts the payoff's damage, as a hit then deals it", () => {
+    const state = fight();
+    const marked = unitOn(state, EAST);
+    const plain = strikePreviews(data, state, blow, EAST);
+    expect(plain.map((p) => p.paysOff)).toEqual([false]);
+
+    afflict(state, marked.id, INVENTED.marked);
+    const boosted = strikePreviews(data, state, blow, EAST);
+    expect(boosted.map((p) => p.paysOff)).toEqual([true]);
+    const user = unitOn(state, HERE);
+    const bonus = skillSummary(data, user, INVENTED.blow)?.payoff?.damage ?? 1;
+    expect(bonus).toBeGreaterThan(1);
+    expect(boosted[0]?.damage).toBe(
+      strikeEstimate(data, state, user, marked, { multiplier: bonus }),
+    );
+    expect(boosted[0]?.damage).toBeGreaterThan(plain[0]?.damage ?? 0);
+
+    // For real, with other dice until it is a normal hit: exactly the preview.
+    for (let nth = 0; nth < 60; nth++) {
+      const again = fight(nth);
+      afflict(again, marked.id, INVENTED.marked);
+      const result = applyCommand(data, again, {
+        type: "skill",
+        skill: INVENTED.blow,
+        target: EAST,
+      });
+      if (!result.ok) throw new Error(result.error);
+      const strike = result.events.find((e) => e.type === "attacked");
+      if (strike?.type !== "attacked" || !strike.hit || strike.crit) continue;
+      if (result.events.some((e) => e.type === "reacted")) continue;
+      const hit = result.events.find((e) => e.type === "damaged");
+      expect(hit?.type === "damaged" && hit.amount).toBe(
+        strikePreviews(data, again, blow, EAST)[0]?.damage,
+      );
+      return;
+    }
+    throw new Error("no normal hit in 60 tries");
+  });
+
+  it("the arena rings every unit in reach that carries the setup, and the prompt says what it gives", () => {
+    const state = fight();
+    const marked = unitOn(state, EAST);
+    const other = unitOn(state, SOUTH_EAST);
+    afflict(state, marked.id, INVENTED.marked);
+
+    // Nothing hovered: the ringed unit is where the payoff is.
+    const idle = computeHighlights(data, state, blow, null);
+    expect(idle.payoffUnits).toEqual([{ unit: marked.id, hex: EAST, statuses: [INVENTED.marked] }]);
+    expect(idle.payoffs).toEqual([]);
+    expect(hintFor(data, { ...ui(state), mode: blow, highlights: idle })).toBe(
+      "Telling Blow: click a highlighted hex. Pays off on Marked (ringed): +50% damage, 1 action point back, uses it up. Esc cancels.",
+    );
+
+    // On the marked enemy: the preview has the extra damage, the prompt says why.
+    const onMarked = computeHighlights(data, state, blow, EAST);
+    expect(onMarked.payoffs).toEqual(idle.payoffUnits);
+    expect(hintFor(data, { ...ui(state), mode: blow, highlights: onMarked })).toBe(
+      `Telling Blow on [${marked.id}]: ${previewText(onMarked.previews, name)}. Pays off on Marked: +50% damage, 1 action point back, uses it up. Click to confirm. Esc cancels.`,
+    );
+
+    // On the other one: no payoff, and the prompt says what is missing.
+    const onOther = computeHighlights(data, state, blow, SOUTH_EAST);
+    expect(onOther.payoffs).toEqual([]);
+    expect(onOther.payoffUnits).toEqual(idle.payoffUnits);
+    expect(hintFor(data, { ...ui(state), mode: blow, highlights: onOther })).toBe(
+      `Telling Blow on [${other.id}]: ${previewText(onOther.previews, name)}. No payoff here: [${other.id}] is not Marked. Click to confirm. Esc cancels.`,
+    );
+  });
+
+  it("with no setup anywhere, the prompt says there is no payoff to be had", () => {
+    const state = fight();
+    const hl = computeHighlights(data, state, blow, null);
+    expect(hl.payoffUnits).toEqual([]);
+    expect(hintFor(data, { ...ui(state), mode: blow, highlights: hl })).toBe(
+      "Telling Blow: click a highlighted hex. No payoff in reach: nobody is Marked. Esc cancels.",
+    );
+    // A skill without a payoff says nothing about payoffs.
+    const other = unitOn(state, HERE).loadout.find(
+      (id) => id !== INVENTED.blow && skillTargets(data, state, id).length > 0,
+    );
+    if (other === undefined) throw new Error("the leader has no other skill to aim");
+    const mode = { kind: "skill", skill: other } as const;
+    expect(
+      hintFor(data, {
+        ...ui(state),
+        mode,
+        highlights: computeHighlights(data, state, mode, null),
+      }),
+    ).not.toMatch(/payoff|Pays off/);
+  });
+
+  it("a payoff on a status the user carries holds whatever the target, and rings the user", () => {
+    const [statusA] = data.statuses;
+    if (!statusA) throw new Error("the data has no status");
+    const onSelf = contentWith((d) => {
+      const skill = d.skills.find((s) => s.id === INVENTED.blow);
+      if (skill) skill.payoff = { on: "self", statuses: [statusA.id], damage: "bonus" };
+    }, data);
+    const state = fight();
+    const user = unitOn(state, HERE);
+    expect(payoffPreviews(onSelf, state, INVENTED.blow, EAST)).toEqual([]);
+    expect(
+      hintFor(onSelf, {
+        ...ui(state),
+        mode: blow,
+        highlights: computeHighlights(onSelf, state, blow, null),
+      }),
+    ).toContain(`No payoff: [${user.id}] is not ${statusA.name}.`);
+
+    afflict(state, user.id, statusA.id);
+    const held = [{ unit: user.id, hex: HERE, statuses: [statusA.id] }];
+    expect(payoffPreviews(onSelf, state, INVENTED.blow, EAST)).toEqual(held);
+    expect(payoffPreviews(onSelf, state, INVENTED.blow, SOUTH_EAST)).toEqual(held);
+    expect(computeHighlights(onSelf, state, blow, null).payoffUnits).toEqual(held);
+    expect(strikePreviews(onSelf, state, blow, EAST)[0]?.paysOff).toBe(true);
+  });
+
+  it("the unit cards flag a status the leader's loadout pays off on, with the skill", () => {
+    const state = fight();
+    const user = unitOn(state, HERE);
+    const enemy = unitOn(state, EAST);
+    const ally = unitOn(state, hex(-1, 0));
+    expect(exploitableStatuses(data, user, enemy)).toEqual(new Map());
+
+    afflict(state, enemy.id, INVENTED.marked);
+    afflict(state, ally.id, INVENTED.marked);
+    afflict(state, user.id, INVENTED.marked);
+    expect(exploitableStatuses(data, user, enemy)).toEqual(
+      new Map([[INVENTED.marked, [INVENTED.blow]]]),
+    );
+    // The blow is aimed at enemies: the same status on an ally or on the leader is no setup.
+    expect(exploitableStatuses(data, user, ally)).toEqual(new Map());
+    expect(exploitableStatuses(data, user, user)).toEqual(new Map());
+    // Only the loadout counts: a leader without the skill exploits nothing.
+    const without = { ...user, loadout: user.loadout.filter((id) => id !== INVENTED.blow) };
+    expect(exploitableStatuses(data, without, enemy)).toEqual(new Map());
+  });
+
+  it("names the leader's skills that pay off on what a setup skill leads to", () => {
+    const state = fight();
+    const user = unitOn(state, HERE);
+    const mark = data.skills.find((s) => s.id === INVENTED.mark);
+    const plain = data.skills.find((s) => s.id === INVENTED.blow);
+    if (!mark || !plain) throw new Error("the invented skills are missing");
+    expect(exploitingSkills(data, user, mark)).toEqual([INVENTED.blow]);
+    expect(exploitingSkills(data, user, plain)).toEqual([]);
+    expect(exploitingSkills(data, { loadout: [] }, mark)).toEqual([]);
+  });
 });
 
 describe("when a command does less than was asked", () => {
@@ -377,7 +629,7 @@ describe("when a command does less than was asked", () => {
       turn,
       units: { ...state.units, [mover.id]: { ...mover, ...patch } },
     });
-    const theirs = { unit: other.id, movementLeft: 0, actionsLeft: 0 };
+    const theirs = { unit: other.id, movementLeft: 0, actionPoints: 0 };
 
     expect(surpriseNotice(walk, mover, at({ position: EAST }))).toBe(
       `${mover.name} was stopped before reaching that hex.`,

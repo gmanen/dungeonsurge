@@ -248,13 +248,6 @@
           "q": -1,
           "r": -4
         }
-      },
-      {
-        "monster": "cave-spider",
-        "position": {
-          "q": 3,
-          "r": 2
-        }
       }
     ]
   },
@@ -571,13 +564,6 @@
         "position": {
           "q": 1,
           "r": 1
-        }
-      },
-      {
-        "monster": "skeleton-archer",
-        "position": {
-          "q": 1,
-          "r": 3
         }
       },
       {

@@ -11,7 +11,7 @@
     "name": "Dagger",
     "kind": "weapon",
     "occupies": ["main-hand"],
-    "attack": { "range": 1, "damage": 4, "stat": "dex" }
+    "attack": { "range": 1, "damage": 4, "stat": "dex", "ap": 2 }
   },
   {
     "id": "mace",
@@ -39,14 +39,14 @@
     "name": "Greatsword",
     "kind": "weapon",
     "occupies": ["main-hand", "off-hand"],
-    "attack": { "range": 1, "damage": 10, "stat": "str" }
+    "attack": { "range": 1, "damage": 10, "stat": "str", "ap": 4 }
   },
   {
     "id": "warhammer",
     "name": "Warhammer",
     "kind": "weapon",
     "occupies": ["main-hand", "off-hand"],
-    "attack": { "range": 1, "damage": 12, "stat": "str" },
+    "attack": { "range": 1, "damage": 12, "stat": "str", "ap": 4 },
     "stats": { "agi": -1 }
   },
   {

@@ -20,6 +20,11 @@ export const AttackSchema = z.strictObject({
   damage: PositiveInt,
   /** Stat that scales this attack. */
   stat: Id,
+  /**
+   * Action points one basic attack costs (D29): 2 for a light weapon, 4 for a
+   * heavy one. Default `rules.combat.actionPoints.attack`.
+   */
+  ap: PositiveInt.optional(),
 });
 
 /** Axial hex coordinate, same shape as `Hex` in the rules core. */

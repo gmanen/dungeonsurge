@@ -1,3 +1,4 @@
+import { statusesApplied, terrainsCreated } from "../combos.ts";
 import { jobAncestors } from "../jobs.ts";
 import { skillAttributeNames } from "../scaling.ts";
 import type { FollowUpEffect, Skill, SkillEffect } from "../schemas/index.ts";
@@ -214,12 +215,55 @@ function checkSkillRules({ c, err, ids }: CheckContext, skill: Skill): void {
     if (requirement.type === "resource") resource("a requirement", requirement.resource);
   }
 
+  // Costs (D29): every active skill costs action points, and nothing else has a cost.
+  if (skill.kind === "active" && !skill.cost) {
+    err(`${where}: active skills need a cost in action points`);
+  }
+  if (skill.kind !== "active" && skill.cost) err(`${where}: only active skills have a cost`);
+  const perTurn = c.rules.combat.actionPoints.perTurn;
+  if (skill.cost && skill.job !== undefined && skill.cost.ap > perTurn) {
+    err(
+      `${where}: costs ${skill.cost.ap} action points, more than the ${perTurn} a character has per turn`,
+    );
+  }
+
+  // Payoffs (D28): what the skill gains when a setup is in place.
+  const payoff = skill.payoff;
+  if (payoff) {
+    if (skill.kind !== "active") err(`${where}: only active skills have a payoff`);
+    for (const id of payoff.statuses) {
+      if (!ids.statuses.has(id)) err(`${where}: payoff names unknown status "${id}"`);
+    }
+    attr("payoff", payoff.damage);
+    attr("payoff", payoff.refund);
+    if (payoff.damage === undefined && !payoff.effects && payoff.refund === undefined) {
+      err(`${where}: payoff gives nothing: it needs damage, effects or a refund`);
+    }
+    // With `on: "target"` the effects land on the unit the payoff held for, like what follows a hit.
+    (payoff.effects ?? []).forEach((e, i) =>
+      checkEffect(e, `payoff.effects[${i}]`, payoff.on === "target"),
+    );
+    if (payoff.refund !== undefined && !skill.cooldown) {
+      err(
+        `${where}: a payoff that gives action points back needs a cooldown, or the skill could be used without end`,
+      );
+    }
+    const targeting = skill.targeting;
+    if (
+      payoff.on === "target" &&
+      targeting?.target === "self" &&
+      targeting.area.shape === "single"
+    ) {
+      err(`${where}: payoff is on the target, but the skill touches nobody except its user`);
+    }
+  }
+
   // Triggers (D23): conditions on what an active skill is aimed at.
   if (skill.trigger && skill.kind !== "active") err(`${where}: only active skills have a trigger`);
   const targetKind = skill.targeting?.target;
   (skill.trigger ?? []).forEach((condition, i) => {
     const what = `trigger[${i}]`;
-    const aboutTarget = condition.type !== "leaderIsRanged";
+    const aboutTarget = condition.type !== "leaderIsRanged" && condition.type !== "leaderExploits";
     if (aboutTarget && targetKind !== "enemy" && targetKind !== "ally") {
       err(`${where}: ${what} is about the target, but the skill targets no unit`);
     }
@@ -245,6 +289,16 @@ function checkSkillRules({ c, err, ids }: CheckContext, skill: Skill): void {
       case "targetIsLeaderFocus":
         if (targetKind === "ally") {
           err(`${where}: ${what} can never hold, the skill targets allies`);
+        }
+        return;
+      case "targetLacksStatus":
+        for (const id of condition.statuses) {
+          if (!ids.statuses.has(id)) err(`${where}: ${what} names unknown status "${id}"`);
+        }
+        return;
+      case "leaderExploits":
+        if (statusesApplied(skill).length === 0 && terrainsCreated(skill).length === 0) {
+          err(`${where}: ${what} can never hold, the skill applies no status to exploit`);
         }
         return;
       case "targetAdjacentToLeader":

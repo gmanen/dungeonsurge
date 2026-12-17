@@ -3,9 +3,17 @@
  * this client has never seen still gets a readable line.
  */
 import type { CombatEvent, Hex } from "@dungeonsurge/core";
-import { count, formatNumber, humanize, titleCase } from "./text.ts";
+import {
+  actionPoints,
+  andList,
+  count,
+  formatNumber,
+  humanize,
+  possessive,
+  titleCase,
+} from "./text.ts";
 
-export type Tone = "system" | "minor" | "action" | "harm" | "heal" | "status";
+export type Tone = "system" | "minor" | "action" | "harm" | "heal" | "status" | "payoff";
 
 export interface LogLine {
   text: string;
@@ -25,6 +33,8 @@ export interface Names {
   isUnit(id: string): boolean;
   /** The unit's mana as shown before the event, when known: lets the log say "spends 5". */
   mana?(id: string): number | undefined;
+  /** The action points of the unit whose turn it is, as shown before the event (D29). */
+  actionPoints?(id: string): number | undefined;
   /** True when the unit, as shown before the event, bears a status with this flag ("stun"...). */
   hasFlag?(id: string, flag: string): boolean;
   /** What the unit is to the player: their own character ("leader"), a companion or an enemy. */
@@ -47,8 +57,17 @@ export type AnyEvent = CombatEvent | { type: string; [key: string]: unknown };
 
 const where = (h: Hex): string => `(${h.q}, ${h.r})`;
 
-/** The sentence for one event. */
-export function describeEvent(input: AnyEvent, names: Names): LogLine {
+/**
+ * The sentence for one event, or null for an event that deliberately gets
+ * none: what it says is already on screen (the action points an attack or a
+ * skill costs, D29). `earlier` are the events of the same command that came
+ * before it: they tell a cost from a refund.
+ */
+export function describeEvent(
+  input: AnyEvent,
+  names: Names,
+  earlier: readonly AnyEvent[] = [],
+): LogLine | null {
   const event = input as CombatEvent;
   switch (event.type) {
     case "roundStarted":
@@ -126,6 +145,39 @@ export function describeEvent(input: AnyEvent, names: Names): LogLine {
             ? `${who} spends ${formatNumber(before - event.mana)} mana (${now} left).`
             : `${who} regains ${formatNumber(event.mana - before)} mana (${now}).`;
       return { tone: "minor", text };
+    }
+    case "actionPointsChanged": {
+      const before = names.actionPoints?.(event.unit);
+      if (before === undefined || before === event.actionPoints) return null;
+      const who = names.unit(event.unit);
+      const left = `(${formatNumber(event.actionPoints)} left)`;
+      if (event.actionPoints < before) {
+        // The price of an attack or a skill opens its command: the display says it, the log need not.
+        // A stun empties the points too, and has a sentence of its own.
+        if (earlier.length === 0 || names.hasFlag?.(event.unit, "stun")) return null;
+        return {
+          tone: "status",
+          text: `${who} loses ${actionPoints(before - event.actionPoints)} ${left}.`,
+        };
+      }
+      const gain = actionPoints(event.actionPoints - before);
+      // After a payoff of its own (D28) the points are the ones it gives back.
+      const refund = earlier.some((e) => e.type === "paidOff" && e.unit === event.unit);
+      return refund
+        ? { tone: "payoff", text: `${who} gets ${gain} back ${left}.` }
+        : { tone: "status", text: `${who} gains ${gain} ${left}.` };
+    }
+    case "paidOff": {
+      const user = names.unit(event.unit);
+      const skill = `${possessive(user)} ${names.skill(event.skill)}`;
+      const carried = andList(event.statuses.map((id) => names.status(id)));
+      return {
+        tone: "payoff",
+        text:
+          event.on === event.unit
+            ? `${skill} pays off: ${user} is ${carried}.`
+            : `${skill} pays off on ${names.unit(event.on)}: it is ${carried}.`,
+      };
     }
     case "statusApplied": {
       const charges = event.charges !== undefined ? ` (${count(event.charges, "charge")})` : "";

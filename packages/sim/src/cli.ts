@@ -4,12 +4,13 @@ import { simulateMatchup, type MatchupSummary } from "@dungeonsurge/core";
 import { balanceColumns, balanceLine, balanceRow, bandText } from "./balance.ts";
 import { parseOptions, partyChoice, selectPairings, USAGE } from "./options.ts";
 import {
+  detailLegends,
   jsonReport,
+  matchupDetails,
   reportHeader,
+  stallWarnings,
   summaryColumns,
   summaryRow,
-  UNIT_COLUMNS,
-  unitTable,
 } from "./report.ts";
 import { columnWidths, legend, tableHeader, tableRow } from "./table.ts";
 
@@ -48,6 +49,7 @@ function main(argv: string[]): number {
         party: partyChoice(content, party),
         seeds: options.seeds,
         ...(options.maxRounds === null ? {} : { maxRounds: options.maxRounds }),
+        ...(options.monsters === null ? {} : { monsters: options.monsters }),
       });
       summaries.push(summary);
       if (!options.balance) say(tableRow(columns, widths, summaryRow(content, summary)));
@@ -63,17 +65,20 @@ function main(argv: string[]): number {
     return 0;
   }
 
+  const warnings = stallWarnings(summaries);
+  if (warnings.length > 0) say();
+  for (const line of warnings) say(line);
+
   say();
   for (const line of legend(columns)) say(line);
 
-  if (options.units) {
+  if (options.units || options.ap || options.combos) {
     for (const summary of summaries) {
       say();
-      for (const line of unitTable(summary)) say(line);
+      for (const line of matchupDetails(summary, options)) say(line);
     }
     say();
-    say("Per unit, every amount is an average per fight.");
-    for (const line of legend(UNIT_COLUMNS)) say(line);
+    for (const line of detailLegends(options)) say(line);
   }
   return 0;
 }

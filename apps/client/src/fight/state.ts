@@ -20,6 +20,11 @@ export interface FightSnapshot {
   state: CombatState;
   /** The fight as drawn. Lags behind `state` while events play back. */
   view: CombatState;
+  /**
+   * The scale of the action point display (D29): the most points the unit
+   * whose turn is shown has had this turn. Follows the playback like `view`.
+   */
+  turnPoints: number;
   /** Events are playing back; input waits. */
   busy: boolean;
   /** What a click on the arena means. */

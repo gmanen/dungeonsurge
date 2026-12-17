@@ -14,9 +14,10 @@ import {
   type Hex,
 } from "../hex.ts";
 import type { Ctx } from "./context.ts";
-import { changeMana, removeFlagged } from "./effects.ts";
+import { changeActionPoints, changeMana, removeFlagged } from "./effects.ts";
 import { dashPath } from "./movement.ts";
 import {
+  actionPointsBlocker,
   alliesOf,
   arenaHexes,
   canTarget,
@@ -42,10 +43,16 @@ export function skillBlocker(content: Content, state: CombatState, skillId: stri
     return `${unit.name} has not equipped ${skill.name}.`;
   }
   if (hasStatusFlag(unit, "stun")) return `${unit.name} is stunned.`;
-  if (state.turn.actionsLeft <= 0) return `${unit.name} has already acted this turn.`;
   if ((unit.cooldowns[skillId] ?? 0) > 0) {
     return `${skill.name} is ready in ${unit.cooldowns[skillId]} turn(s).`;
   }
+  const points = actionPointsBlocker(
+    unit,
+    state.turn.actionPoints,
+    skill.cost?.ap ?? 0,
+    `use ${skill.name}`,
+  );
+  if (points !== null) return points;
   if ((skill.cost?.mana ?? 0) > unit.mana) return `Not enough mana for ${skill.name}.`;
 
   for (const requirement of skill.requires ?? []) {
@@ -164,6 +171,7 @@ export function useSkill(ctx: Ctx, unit: Unit, skillId: string, target: Hex): st
   }
 
   const area = skillArea(ctx.content, ctx.state, skillId, target);
+  if (skill.cost?.ap) changeActionPoints(ctx, unit, -skill.cost.ap);
   if (skill.cost?.mana) changeMana(ctx, unit, -skill.cost.mana);
   if (skill.cooldown) unit.cooldowns[skillId] = skill.cooldown;
   if (!hexEquals(target, unit.position)) unit.facing = hexDirection(unit.position, target);

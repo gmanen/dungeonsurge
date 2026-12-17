@@ -1,10 +1,12 @@
 /** The one-line prompt under the arena: what the player can do right now. Pure. */
 import type { Content } from "@dungeonsurge/content";
 import {
+  attackCost,
   currentUnit,
   hasStatusFlag,
   hexEquals,
   hexKey,
+  skillSummary,
   skillTargets,
   tauntedBy,
   unitAt,
@@ -13,10 +15,11 @@ import {
   type Hex,
   type Unit,
 } from "@dungeonsurge/core";
-import { skillName, terrainName } from "./describe.ts";
+import { skillName, statusName, terrainName } from "./describe.ts";
 import { NO_HIGHLIGHTS, type Highlights, type UiMode } from "./highlights.ts";
 import { PART_NAMES, playerCommands, unitPart, type StrikePreview } from "./rules.ts";
-import { count, formatNumber } from "./text.ts";
+import { payoffHint } from "./skillText.ts";
+import { actionPoints, count, formatNumber, orList } from "./text.ts";
 
 /** "87% to hit, about 9 damage from behind; then 4 to Giant Rat C". */
 export function previewText(
@@ -34,6 +37,28 @@ export function previewText(
     .map((p) => `${formatNumber(p.damage)} to ${name(p.unit)}`)
     .join(", ");
   return `${chance}, about ${formatNumber(first.damage)} damage${side}${rest ? `; then ${rest}` : ""}`;
+}
+
+/**
+ * What is left of a turn (D29): "3 action points and 2 hexes left". Action
+ * points pay for attacks and skills, hexes are movement; either can run out
+ * before the other.
+ */
+export function turnLeft(points: number, movement: number): string {
+  const hexes = count(movement, "hex", "hexes");
+  if (points > 0 && movement > 0) return `${actionPoints(points)} and ${hexes} left`;
+  if (points > 0) return `${actionPoints(points)} left, no movement`;
+  if (movement > 0) return `no action points, ${hexes} left`;
+  return "no action points and no movement left";
+}
+
+/** "A, B, or C." as one sentence, capitalised: the things a player can do next. */
+function choices(options: readonly string[]): string {
+  const text =
+    options.length <= 1
+      ? (options[0] ?? "")
+      : `${options.slice(0, -1).join(", ")}, or ${options[options.length - 1]}`;
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
 }
 
 /**
@@ -69,6 +94,11 @@ export function hintFor(
     hoverHex?: Hex | null;
     /** The unit can neither move nor use anything (see `nothingLeftToDo`). */
     nothingLeft?: boolean;
+    /**
+     * An attack or a skill can still be paid for and is ready (`canStillAct`).
+     * False: the points left buy nothing more this turn. Default true.
+     */
+    canAct?: boolean;
   },
 ): string {
   const { state, view, mode } = input;
@@ -97,10 +127,12 @@ export function hintFor(
   const focused = highlights.focus ? unitAt(state, highlights.focus) : undefined;
   const preview = previewText(highlights.previews, input.name);
 
+  const attackPrice = `(${actionPoints(attackCost(unit))})`;
+
   switch (mode.kind) {
     case "move": {
       if (focused && preview) {
-        return `Attack ${input.name(focused.id)}: ${preview}. Click to attack.`;
+        return `Attack ${input.name(focused.id)} ${attackPrice}: ${preview}. Click to attack.`;
       }
       const left = state.turn.movementLeft;
       const cost = hover ? highlights.reach.get(hexKey(hover)) : undefined;
@@ -115,36 +147,72 @@ export function hintFor(
       }
       if (input.nothingLeft) return `${who} has nothing left to do: press Space to end the turn.`;
 
+      // What is left of the turn, then what to do with it (D29).
+      const points = state.turn.actionPoints;
+      const canAct = points > 0 && (input.canAct ?? true);
+      const stuck =
+        points > 0 && !canAct
+          ? `, but nothing to spend the ${points === 1 ? "point" : "points"} on`
+          : "";
       const taunter = tauntedBy(state, unit);
       const options = [
-        left > 0
-          ? `click a blue hex to move (${count(left, "hex", "hexes")} left)`
-          : "no movement left",
-        ...(state.turn.actionsLeft > 0
+        ...(left > 0 ? ["click a blue hex to move"] : []),
+        ...(canAct
           ? [
               highlights.attackable.length > 0
                 ? "click an enemy in reach to attack"
                 : "pick an action",
             ]
           : []),
-        "or press Space to end the turn",
+        "press Space to end the turn",
       ];
       const provoked = taunter ? ` Provoked: can only attack ${input.name(taunter.id)}.` : "";
-      return `${who}: ${options.join(", ")}.${provoked}`;
+      return `${who}: ${turnLeft(points, left)}${stuck}. ${choices(options)}${provoked}`;
     }
     case "attack":
       return focused && preview
-        ? `Attack ${input.name(focused.id)}: ${preview}. Click it${highlights.targets.length === 1 ? " or press Enter" : ""}. Esc cancels.`
-        : "Attack: click a highlighted enemy. Esc cancels.";
+        ? `Attack ${input.name(focused.id)} ${attackPrice}: ${preview}. Click it${highlights.targets.length === 1 ? " or press Enter" : ""}. Esc cancels.`
+        : `Attack ${attackPrice}: click a highlighted enemy. Esc cancels.`;
     case "skill": {
       const single = skillTargets(content, state, mode.skill).length === 1;
       const how = single ? "click the highlighted hex or press Enter" : "click a highlighted hex";
       const name = skillName(content, mode.skill);
+      const payoff = payoffNote(content, unit, mode.skill, highlights, focused, input.name);
       return focused && preview
-        ? `${name} on ${input.name(focused.id)}: ${preview}. ${single ? "Click or press Enter" : "Click to confirm"}. Esc cancels.`
-        : `${name}: ${how}. Esc cancels.`;
+        ? `${name} on ${input.name(focused.id)}: ${preview}.${payoff} ${single ? "Click or press Enter" : "Click to confirm"}. Esc cancels.`
+        : `${name}: ${how}.${payoff} Esc cancels.`;
     }
   }
+}
+
+/**
+ * What the payoff of the skill being aimed (D28) would give, for the prompt:
+ * on the target under the pointer when there is one, otherwise on the units
+ * ringed in the arena. Says so too when there is none to be had. Empty for a
+ * skill without a payoff; otherwise starts with a space.
+ */
+function payoffNote(
+  content: Content,
+  unit: Unit,
+  skillId: string,
+  highlights: Highlights,
+  focused: Unit | undefined,
+  name: (id: string) => string,
+): string {
+  const payoff = skillSummary(content, unit, skillId)?.payoff;
+  if (!payoff) return "";
+  const aimed = highlights.focus !== null;
+  const found = aimed ? highlights.payoffs : highlights.payoffUnits;
+  const held = [...new Set(found.flatMap((p) => p.statuses))];
+  if (held.length > 0) return ` ${payoffHint(content, payoff, held, aimed ? "" : " (ringed)")}`;
+
+  const wanted = orList(payoff.statuses.map((id) => statusName(content, id)));
+  if (payoff.on === "self") return ` No payoff: ${name(unit.id)} is not ${wanted}.`;
+  if (!aimed) return ` No payoff in reach: nobody is ${wanted}.`;
+  // One unit aimed at is named; an area is "nobody in the area".
+  return focused && highlights.area.length <= 1
+    ? ` No payoff here: ${name(focused.id)} is not ${wanted}.`
+    : ` No payoff here: nobody in the area is ${wanted}.`;
 }
 
 /**

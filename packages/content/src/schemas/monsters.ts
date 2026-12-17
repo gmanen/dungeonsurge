@@ -9,6 +9,8 @@ export const MonsterSchema = z.strictObject({
   stats: StatMap,
   armor: NonNegInt.optional(),
   attack: AttackSchema,
+  /** Action points per turn (D29): fewer for vermin, more for chiefs. Default `rules.combat.actionPoints.perTurn`. */
+  actionPoints: PositiveInt.optional(),
   /** Job-less skills this monster can use. */
   skills: z.array(Id),
   /** AI profile id. */

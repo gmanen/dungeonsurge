@@ -70,6 +70,32 @@ The eight encounters were thinned for one character plus three companions, with 
 
 How to read it: these are rough numbers, not a balance. Autoplay plays the leader carelessly, and since the fight is lost when the leader falls (D25), parties led by a fragile character (mage, thief, assassin, greatsword) lose often on autoplay and parties led by a shielded Knight almost never. A person playing the leader should do better with the fragile ones. On autoplay the leader deals between a third and two thirds of the party's damage, around the "about half" target.
 
+### Action points and two-way setups pass (16 Dec 2026)
+
+Guillaume played the companions pass and found it much more aligned with the vision. He asked for three changes, decided as D28 to D30 and built in this pass:
+
+- **Action points (D29).** A turn is movement plus 6 action points. A basic attack costs 3 (a dagger 2, a greatsword or a warhammer 4), a skill 1 to 6; setups are cheap, heavy skills cost 5. Points not spent are lost. Monsters have 3 to 6. The rules and the cost of everything are in 6.8.
+- **Setups in both directions (D28).** 14 player skills have a payoff: a bonus when the target carries a given debuff or the user a given buff. Each companion job has two new setup rules that it uses only when the leader's loadout can exploit them. Three new statuses: Marked, Exposed, Inspired. The tables are in 6.2.
+- **Companions without a loadout limit (D30).** A companion fights with every rule it has learned; the player only orders them.
+- **Screens:** an action point meter and a price on every action, payoffs shown while aiming, "Combos in this party" on the setup screen, each companion rule marked live or idle with the reason.
+- **AI:** monsters, companions and the autoplay leader plan a whole turn of action points.
+- **`pnpm sim`** reports action points left unspent, setups laid and payoffs, and can try monster changes without editing the data.
+
+The eight encounters were rebalanced for it with the simulator (20 fights per pairing, the leader on autoplay too). Everybody does about twice as much per turn as before, so monsters have about 60% more HP and hit about 15% less hard: fights last 5 to 9 rounds, long enough for a setup to be used. The spider nest lost a spider and the bone gallery an archer.
+
+| Encounter | Level | Monsters | Rounds | Won on autoplay | Range across parties |
+| --- | --- | --- | --- | --- | --- |
+| Rat cellar | 12 | 5 | 4.7 | 100% | 100% |
+| Goblin camp | 12 | 4 | 6.3 | 84% | 50% to 100% |
+| Spider nest | 12 | 6 (was 7) | 6.5 | 88% | 60% to 100% |
+| Crypt gate | 12 | 6 | 8.6 | 78% | 40% to 100% |
+| Goblin warband | 20 | 7 | 8.2 | 80% | 55% to 100% |
+| Bone gallery | 20 | 7 (was 8) | 7.2 | 91% | 70% to 100% |
+| Ossuary | 20 | 8 | 8.9 | 92% | 80% to 100% |
+| Gnawer's warren | 20 | 14 | 9.4 | 85% | 70% to 100% |
+
+How to read it: still rough numbers. Parties led by a Warrior or a Knight win every fight on autoplay; parties led by a mage, a thief or an archer win 40% to 100%. The fights are on the easy side for a sturdy leader. In these fights the companions laid 3 to 11 setups for their leader per fight depending on the party, and 2 to 7 payoffs held per fight, nearly all of them on a status a companion had applied. The autoplay leader uses about a third of the setups it is given; a person who reads "Marked" on an enemy should use more.
+
 ## M2. One run
 
 - One biome territory; rooms generated at run start, with forced rooms (a boss room).

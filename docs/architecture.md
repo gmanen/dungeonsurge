@@ -86,6 +86,7 @@ The contract is in `types.ts`. In short:
 | `effects.ts`       | Primitives that change the fight and emit events: damage, heal, mana, resources, statuses, terrain, entering a hex, pushes.                                      |
 | `query.ts`         | Read-only helpers: units, `canTarget` (hidden, taunt), line of sight, `stepCost`, walking distances (`walkDistances`, `walkField`) and the arena as `arenaGrid`. |
 | `context.ts`       | `Ctx`, what rule code works with while one command resolves.                                                                                                     |
+| `combos.ts`        | `comboLinks`, `ruleNeeds`: the setups and payoffs of a party, read from the data for the setup screen (D28).                                                     |
 
 Nothing in these files names a skill, a status, a terrain or a job. A skill is
 a list of effects (`strike`, `damage`, `heal`, `status`, `cleanse`, `terrain`,
@@ -102,7 +103,8 @@ every change emits its event.
 ### Turn rules
 
 - Each round, standing units act once in initiative order (AGI plus a roll).
-  A turn is movement (splittable) plus `rules.combat.actionsPerTurn` actions.
+  A turn is movement (splittable) plus action points to spend on attacks and
+  skills (D29, below).
 - **Start of a turn**: cooldowns tick and mana comes back, then the ground the
   unit stands on and its damage-over-time statuses act. A unit downed by that,
   or stunned, does not get to act: its turn ends at once.
@@ -119,7 +121,8 @@ every change emits its event.
   covers one full turn. A status a unit gains during its own turn does not
   count that turn: it lasts its full length after it. Applying a status a unit
   already carries refreshes it; it does not stack. A change of statuses on the
-  acting unit takes effect at once (a slow takes movement, a stun the turn).
+  acting unit takes effect at once (a slow takes movement, a stun the turn, a
+  status with an `actionPoints` rule adds or takes action points).
 - **Terrain** counts down at the start of each round. Stepping onto difficult
   ground costs its `moveCost`; of two equally short ways, a walk takes the one
   crossing less terrain. New terrain replaces old unless the two react
@@ -135,6 +138,73 @@ every change emits its event.
 - **Job resources** start a fight empty. What builds and spends them is data:
   momentum grows per hex walked with a `move` and is spent by the next weapon
   strike that hits; devotion grows per heal that restores HP.
+
+### Action points (D29)
+
+What a unit can do in a turn besides walking. Every number is data.
+
+- **How many.** A turn starts with `Unit.actionPoints`: the unit's own
+  (`UnitSpec.actionPoints`, set per monster in `monsters.json`) or
+  `rules.combat.actionPoints.perTurn`, plus what its statuses add or take
+  (status rule `actionPoints`, per potency), never below 0, and 0 when stunned.
+  `actionPointsPerTurn(content, unit)` gives it. `turnStarted` carries the
+  number; `state.turn.actionPoints` is what is left.
+- **What they pay for.** A basic attack costs `Unit.attack.ap`
+  (`attackCost(unit)`): the weapon's `attack.ap` when it sets one, else
+  `rules.combat.actionPoints.attack`. An active skill costs its `cost.ap`.
+  Moving costs none: movement is its own budget. Reactions cost none.
+- **As often as they pay.** Nothing else limits how many attacks or skills a
+  turn holds. A skill with a cooldown is still used once per cooldown; one
+  without can be used again in the same turn.
+- **Lost at the end.** Points not spent do not carry over.
+- **Refusals.** `attackBlocker` and `skillBlocker` say what is missing in a
+  sentence (`actionPointsBlocker` in `query.ts`), and `attackTargets` and
+  `skillTargets` are empty when the points are short.
+- **Events.** Every change emits `actionPointsChanged` with the new total:
+  a cost paid, a payoff's refund, a status gained or lost during the unit's
+  own turn. Only `changeActionPoints` in `effects.ts` writes the number, and
+  only for the unit whose turn it is.
+- **The AI** chooses one command at a time and is asked again after each, so
+  a turn of several actions needs no plan object in the state.
+
+### Setups and payoffs (D28)
+
+Combos are written on the skills, in data, and work in both directions: the
+leader sets up its companions, and the companions set up the leader.
+
+- **A setup** is anything that leaves a status or a terrain: a skill's
+  effects, what follows a hit, a coated blade, ground that gives a status.
+  `statusesCaused` and `terrainsCreated` (`packages/content/src/combos.ts`)
+  read it from the data.
+- **Gaining from a setup, as a rule.** A `trigger` condition such as
+  `targetHasStatus` or `targetOnTerrain`: the skill can only be used there.
+  This is how companions follow up on the leader.
+- **Gaining from a setup, as a bonus.** A skill's `payoff`: statuses on the
+  target (`on: "target"`) or on the user (`on: "self"`), any one of which
+  makes it hold, and what it then gives: `damage` (multiplies the skill's
+  strikes and damage effects on that unit), `effects` (applied on each
+  carrier once the skill's own effects are done), `refund` (action points
+  back, once per use) and `consumes` (the statuses are removed afterwards).
+  The skill is usable without the setup; it is simply better with it. This
+  is how the leader's skills gain from what companions apply.
+- **How a payoff resolves** (`skill-effects.ts`). Who carries the statuses is
+  read when the skill is used, so what the skill itself applies on the way
+  never counts. The payoff counts for a carrier the skill actually touched: a
+  strike that hit it (not an ally that stepped in), a damage, heal, status,
+  push or cleanse effect on it. A payoff on the user counts for any use that
+  went through. Each carrier it counted for gets one `paidOff` event; then
+  the extra effects, the consumption and the refund, in that order.
+- **`leaderExploits`**, a trigger condition: the companion's rule holds only
+  when a skill in the leader's loadout has a payoff on a status the rule leads
+  to (`setsUp`). A companion keeps every skill it has learned (D30) and lays
+  only the setups its leader has a use for. `targetLacksStatus` keeps it from
+  laying one twice.
+- **Reading a party's combos.** `comboLinks(content, party)` lists who sets
+  up what for whom; `ruleNeeds(content, party, member, skill)` says what a
+  rule waits for and whether the party brings it, so a screen can show a rule
+  as live or idle before the fight. `skillSummary` carries `apCost` and the
+  `payoff` with its numbers; `payoffStatusesHeld(skill, user, target)` says
+  whether a use on that target would pay off.
 
 ### Leader and companions
 
@@ -156,13 +226,17 @@ All of it is data and plain state:
 - **Triggers (D23).** An active skill may carry `trigger`: a list of
   conditions from `TriggerConditionSchema` (`targetHasStatus`, `targetHpBelow`,
   `targetIsLeader`, `targetAdjacentToLeader`, `targetThreatensLeader`,
-  `targetIsLeaderFocus`, `targetOnTerrain`, `leaderIsRanged`). `triggers.ts`
+  `targetIsLeaderFocus`, `targetOnTerrain`, `targetLacksStatus`,
+  `leaderIsRanged`, `leaderExploits`). `triggers.ts`
   evaluates them and `skillTargets` only offers the hexes where all of them
   hold, so a trigger is a rule of the skill, not a hint for the AI: nobody can
   use the skill when it does not hold. A new condition is a schema entry, a
   check in `validate/skills.ts`, a case in `triggers.ts` and a test.
-- **Rules in order.** A companion's `loadout` is its list of rules, first one
-  first. The numbers companions read the fight with are in `rules.companions`.
+- **Rules in order, no limit (D30).** A companion fights with every active
+  skill it has learned: the `loadout` of its build only orders them, first
+  rule first, and skills it leaves out follow in data order (`fightLoadout`).
+  The loadout limit of `rules.json` applies to the leader alone. The numbers
+  companions read the fight with are in `rules.companions`.
 - **Reactions for someone else.** The `intercept` reaction (Guard): a
   companion steps in and takes a weapon strike aimed at its leader.
   - _When._ An enemy's weapon strike (a basic attack or a skill's strike, not
@@ -208,8 +282,10 @@ with what the matching command then does.
   `strikeHitChance`, `strikeEstimate` (with `withBlock` to count a ready
   shield), `blockShare`, `interceptorFor` (the companion that would step in
   for its leader).
+- Action points: `actionPointsPerTurn`, `attackCost`, `actionPointsBlocker`.
 - Skills: `skillBlocker`, `skillTargets`, `skillArea`, `skillSummary`,
-  `damageEstimate`, `dashPath`, `triggerHolds`.
+  `damageEstimate`, `dashPath`, `triggerHolds`, `payoffStatusesHeld`.
+- Combos: `comboLinks`, `ruleNeeds`.
 - Units: `unitResources`, `resourceMax`, `isHidden`, `tauntedBy`,
   `hasStatusFlag`, `hasLineOfSight`.
 
@@ -246,45 +322,145 @@ the data plus a party of builds gives the `CombatSetup` for `createCombat`.
 `chooseCommand(content, state)` gives the command of the unit whose turn it
 is: monsters, companions, and the leader on autoplay. It is deterministic (it
 never rolls dice and never touches the state), always legal, and always ends
-its turn. `rankCommands` gives the candidates behind it, best first.
+its turn: every command spends movement, spends action points or ends the
+turn. `rankCommands` gives the candidates behind it, best first.
 
-| File           | What                                                                                                                                                                                                                          |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `index.ts`     | `chooseCommand`, `rankCommands`: a companion with a standing leader is played by `companion.ts`, everybody else by the general planner.                                                                                       |
-| `profiles.ts`  | How a kind of unit weighs its options: rusher, kiter, ambusher, support for monsters (`monsters.json`), fighter, skirmisher, healer for characters, from the build. `asCompanion`: the same profile as a companion plays it.  |
-| `skills.ts`    | Reads a skill from its data: who it helps or hurts, its reach and area, its cost, and its effects as numbers for this unit (`skillSummary`).                                                                                  |
-| `situation.ts` | What the unit knows when it chooses: who it may aim at, how far everyone really is, where it can walk and what the walk would cost and build; for a companion, its leader and the enemy the leader is after.                  |
-| `value.ts`     | What one use of a skill or one attack is worth, in hit points.                                                                                                                                                                |
-| `plan.ts`      | The general planner (`planCommands`): every "end the move on this hex and do that" is scored; the best one is played one command at a time. Its parts (positions, options, ground, first steps) are what `companion.ts` uses. |
-| `companion.ts` | How a companion plays: its rules in order, then its leader's enemy, near its leader and out of its way.                                                                                                                       |
+| File           | What                                                                                                                                                                                                                         |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `index.ts`     | `chooseCommand`, `rankCommands`: a companion with a standing leader is played by `companion.ts`, everybody else by the general planner.                                                                                      |
+| `profiles.ts`  | How a kind of unit weighs its options: rusher, kiter, ambusher, support for monsters (`monsters.json`), fighter, skirmisher, healer for characters, from the build. `asCompanion`: the same profile as a companion plays it. |
+| `skills.ts`    | Reads a skill from its data: who it helps or hurts, its reach and area, what it costs (action points, mana, cooldown), its effects and its payoff as numbers for this unit (`skillSummary`).                                 |
+| `situation.ts` | What the unit knows when it chooses: who it may aim at, how far everyone really is, where it can walk and what the walk would cost and build, what it can still pay for; for a companion, its leader and the leader's enemy. |
+| `value.ts`     | What one use of a skill or one attack is worth, in hit points, and what it is expected to leave behind (`Outcome`).                                                                                                          |
+| `options.ts`   | Where the unit can walk to this turn (`Position`) and what it could do from each of those hexes (`Option`).                                                                                                                  |
+| `turn.ts`      | Looking ahead within a turn: the fight as an action is expected to leave it (`project`) and the best rest of the turn after an action (`lookAhead`).                                                                         |
+| `plan.ts`      | The general planner (`planCommands`): every "end the move on this hex, do that, then make the best of what is left" is scored; the best one is played one command at a time. Ground and first steps, also for companions.    |
+| `companion.ts` | How a companion plays: its rules in order while it has the action points, then its leader's enemy, near its leader and out of its way.                                                                                       |
 
 The AI knows no skill, status, terrain or job by name. It values damage and
 healing with the engine's own estimates, a status by its polarity, flags and
 rules, the ground a skill leaves or a walk crosses by the terrain's rules,
-and job resources by what the unit's skills and passives do with them. A new
-skill made of existing effects is used without touching the AI; a new kind of
-effect needs a case in `skills.ts` (who it is for) and `value.ts` (its worth).
+job resources by what the unit's skills and passives do with them, and setups
+by the payoffs and the rules that wait for them. A new skill made of existing
+effects is used without touching the AI; a new kind of effect needs a case in
+`skills.ts` (who it is for) and `value.ts` (its worth).
+
+### A turn of action points
+
+A turn is movement plus action points (D29), so the best first action is not
+always the start of the best turn: two attacks can beat one heavy skill, and
+a cheap setup followed by the blow that pays off on it can beat two attacks.
+The AI is asked for one command at a time and keeps nothing in the state
+between two commands. Each time, the general planner works out the best way
+to spend what is left of the turn and returns its first step; after the
+command the engine has rolled the dice, and the next command is planned from
+what really happened.
+
+- **Options.** For every hex the unit can walk to, the attacks and skills it
+  can pay for there (`options.ts`), each with its worth (`value.ts`). Where
+  the unit stands, these are the engine's own answers (`attackTargets`,
+  `skillTargets`); elsewhere they are estimates, confirmed with the engine
+  before the unit walks there.
+- **The rest of the turn.** For an option, `lookAhead` finds what can follow
+  it. The fight is read as the option is expected to leave it (`project`: hit
+  points, statuses, action points with what a payoff gives back, mana,
+  cooldowns, job resources, ground; an effect counts as having happened from
+  a chance of one in two), the options then open on that hex are weighed in
+  that fight with the same worths, and so on until nothing can be paid for.
+  So a payoff counts once its setup is expected to be in place, a status is
+  not laid twice, a heal is not repeated on somebody already mended, and what
+  was laid on an enemy counts for nothing once the plan downs it. After the
+  first action the search also tries walking on to a few hexes that open
+  something the unit could not do from where it acted (the next enemy once
+  this one is down).
+- **The score** of "from this hex, do that" is the worth of the action, plus
+  the best rest of the turn, plus how good the hex is that the unit can end
+  its move on (`standing`, by its profile), minus what the walk costs
+  (harmful ground). Standing still, or walking somewhere without acting, is
+  scored the same way with no action. A unit that can get at an enemy this
+  turn always prefers acting to not acting (`ACT`).
+- **Bounds.** The search reads the fight ahead at most `READS` times per
+  command and at most `DEPTH` actions deep. It looks first at each action
+  from the best hex to make it from, and first at the actions that leave the
+  most to follow them; the same actions in another order are worked out
+  once. Past the bound an action is scored as the last one of the turn. A
+  command therefore costs a bounded amount of work, whatever the loadout.
+
+What this gives, in game terms: a unit spends its action points on the best
+combination it can pay for; it strikes with a payoff where the setup is, and
+lays the setup first when the two together are worth it; it does not use up
+a state that is worth more than the payoff adds; it downs an enemy and walks
+on to the next one when it has the movement; a unit that keeps its distance
+shoots with everything it has and then steps back; and nobody ends a turn
+while something useful and affordable is in reach, or spends points on
+something useless.
+
+### Setups and payoffs (D28)
+
+- A skill used where its payoff holds (`payoffStatusesHeld`) is weighed with
+  what the payoff adds: more damage on the units that carry the status, its
+  extra effects, the action points it gives back (worth a share of the basic
+  attack they help pay for), less what the setup it uses up (`consumes`) was
+  still worth.
+- A status or terrain put on a unit is also worth what it sets up: the rules
+  of the unit's allies whose trigger waits for it (`targetHasStatus`,
+  `targetOnTerrain`), and the payoffs its side could cash in on it, for
+  somebody who can get at that unit on its next turn. Each ally counts for a
+  share (`SET_UP`) of what its rule or payoff then adds; the enemy the leader
+  is after counts in full. The unit's own payoffs count for a small share,
+  for later turns: what it cashes in this same turn is found by the search.
+- A status with no `rules` and no `flags` is taken to do something
+  (`UNKNOWN_EFFECT`), unless the data says what it is for: a status that a
+  payoff or a `targetHasStatus` trigger names is worth what the unit's side
+  can do with it, and nothing else. Nobody lays a mark that nobody in the
+  fight can use.
+- **Openers.** A skill that is worth nothing by itself is still offered to
+  the search when it would put in place what one of the unit's own skills
+  pays off on and the unit can pay for both this turn (a mark gone before
+  its next turn). It costs the plan a little (`OPENER`) and is dropped
+  unless what follows earns it back.
+- What takes a share of a unit's damage (Weak), or its whole turn (a stun),
+  is weighed against all the basic attacks that unit can pay for in a turn,
+  and so is the danger of standing within an enemy's reach.
+- A debuff on an enemy that the unit's side is about to down is worth that
+  much less, and the worth credited for it is taken back if the plan itself
+  downs that enemy.
+
+All of it is read from the data (`payoff`, `trigger`, effects, estimates).
 
 ### Companions
 
-A companion takes no orders during a fight (D21, D23, D26): what it does
-follows from its loadout and from what its leader does. On each of its turns:
+A companion takes no orders during a fight (D21, D23, D26, D30): what it does
+follows from its loadout and from what its leader does. It is asked for one
+command at a time, and each time:
 
 1. **The first rule that applies.** Its loadout is tried in order. A rule
-   applies when there is a hex the companion can walk to this turn from which
-   the skill has a target (`skillTargets`: trigger, cooldown, mana, reach, line
-   of sight), the use is worth something (a heal on somebody unhurt is not)
-   and the walk costs less than the use brings (it does not cross fire for a
-   small blow). A skill without a trigger is a rule that always holds. Among
-   the ways to apply that one rule, the planner's valuation picks the target
-   and the hex. A companion keeps no mana back for later rules: the order
-   says what comes first.
+   applies when there is a hex the companion can walk to from which the skill
+   has a target (`skillTargets`: trigger, cooldown, mana, action points,
+   reach, line of sight), the use is worth something (a heal on somebody
+   unhurt is not) and the walk costs less than the use brings (it does not
+   cross fire for a small blow). A skill without a trigger is a rule that
+   always holds. Among the ways to apply that one rule, the planner's
+   valuation picks the target and the hex. A companion keeps no mana back for
+   later rules: the order says what comes first.
 2. **Otherwise a basic attack**, in this order: on the leader's focus
    (`leaderFocus`) wherever that takes it this turn; on an enemy whose attack
    reaches the leader; on any other enemy. For the last two it must be able
    to end its move as near to its leader as it could have without attacking.
 3. **Otherwise a walk**: back to its leader, a little towards the leader's
    enemy, and out of the leader's way.
+
+Over a turn of action points that is: its rules in their order for as long
+as it can pay for them (the same rule again only when it has no cooldown),
+then basic attacks with what is left, then its place. A companion does not
+reorder its rules to fit more into a turn: the order is the player's.
+
+**A setup for the leader.** A rule that waits for `leaderExploits` (D28) is
+aimed where the leader can use it: on the leader's focus when the leader has
+a payoff on what the rule leaves there, failing that on an enemy the leader
+can get at on its next turn (its movement plus the reach of the skill that
+pays off). Where the leader could not use it, or where the state is already
+in place, the rule is passed over and the next one is tried.
 
 What shapes all three:
 
@@ -312,15 +488,6 @@ What shapes all three:
   general planner plays it. The leader itself, on autoplay, is always played
   by the general planner.
 
-### Setting up an ally's rule
-
-A status or terrain put on an enemy is also worth what it sets off: the rules
-of the unit's allies whose trigger waits for it (`targetHasStatus`,
-`targetOnTerrain`), that are ready and that the ally could apply on its next
-turn. The worth is a share (`SET_UP`) of what the ally's rule deals beyond its
-basic attack. This is how a leader on autoplay opens with the skill its
-companion exploits, and it reads only data: triggers, effects and estimates.
-
 ### Fights end
 
 As the rounds go by units care less for their own safety, and late in a fight
@@ -336,13 +503,20 @@ included, and reports it as plain data:
 
 - **`units`**: what every unit did (`UnitReport`): its `role`, damage dealt
   and taken, healing, kills, how often it used each skill of its `loadout`
-  (a companion's rules, in their order, the unused ones with 0) and how often
+  (a companion's rules, in their order, the unused ones with 0), how often
   each of its `reactions` fired (`protections` counts those that were for
-  someone else, the `reacted` events with `protects`).
+  someone else, the `reacted` events with `protects`), its `actionPoints`,
+  and for a companion its `ruleNeeds`: what each of its rules waits for from
+  this party (`ruleNeeds` of the combat engine).
 - **`party`**: the players' side (`PartyReport`): who still stands, whether
   the `leader` went down and in which round (D25), and the leader's and the
   `companions`' parts of the party's work as a `WorkShare`: damage to the
   other side, kills, and damage taken (who is soaking).
+- **`actionPoints`** (`RolePoints`): the points of the leader, of the
+  companions together and of the monsters together.
+- **`combos`** (`ComboReport`): the payoffs that held and the setups laid.
+- **`stalls`** and **`notes`**: see "A fight always ends" and "What the
+  events do not say" below.
 
 "Work" is what a unit does to the other side: burning an ally counts as
 `damageDealt`, not as `damageToEnemies` or as a kill. A share is null, not 0,
@@ -351,11 +525,80 @@ when there is nothing to have a share of.
 `fightReport(state, events)` gives the same unit reports for any list of
 events, a fight a person played included, and `partyReport(units)` the party's
 numbers. Given the game data as a third argument, `fightReport` also lists the
-reactions a unit has that never fired, with 0; `simulateFight` does.
+reactions a unit has that never fired, with 0, and a companion's `ruleNeeds`;
+given the `FightNotes` of whoever played the fight as a fourth, the attacks
+passed up and the stalled turns. `simulateFight` gives both.
+
+**Action points (D29)** (`points.ts`). `actionPointUse(events, content?)`
+reads, per unit, an `ActionPointUse`: the `turns` it played, the points it
+had to spend (`available`), those it paid for basic attacks and skills
+(`spent`) and those left when its turns ended (`unspent`: lost), the points
+payoffs gave back (`refunded`), its `basicAttacks` and `skillUses`, its
+`idleTurns` (ended with points left and nothing paid for), its
+`attacksPassed` (turns ended with a basic attack paid for and a target in
+reach) and its `stalls`. `pointRates` turns the totals into a turn's worth
+and into shares (`unspentShare`, `actionsPerTurn`...), each null when there is
+nothing to divide by. Rules of the count:
+
+- `available` is `spent` plus `unspent`. Points a status took in the middle
+  of a turn are neither; points left when a turn was cut short (the unit went
+  down, the fight ended) are nobody's waste and are not counted.
+- A turn counts once it ended, or was cut short after something was paid for
+  in it. A turn the unit was stunned through counts, with no points.
+- The strikes of a skill and a guard's counter are not basic attacks.
+
+The events carry the number of points and not why it changed, so the reason
+is read from what stands next to the change (the cost of a skill comes just
+before its `skillUsed`, the cost of an attack before the unit's own strike,
+a refund after its `paidOff`). Checked against the commands of real fights,
+this is exact; one case stays a guess and is settled by the game data when it
+is given (a status that changes points lands on a unit in the middle of its
+own skill).
+
+**Setups and payoffs (D28)** (`payoffs.ts`). `comboReport(content, state,
+events, sources)` gives:
+
+- `payoffs`: per unit and skill, how often the payoff held (the `paidOff`
+  events), how often on a status another unit of its side had applied
+  (`setUpByAllies`), and per status who had last applied it (`SetupBy`:
+  `self`, `leader`, `companion`, `ally`, `enemy` or `unknown`). A payoff is
+  judged on what was in place when its skill was used, not on what the skill
+  applies on its way.
+- `setups`: per companion and rule that carries `leaderExploits`, how often
+  it was used (`laid`) and how many of those uses a payoff of its side then
+  held on (`used`). A setup is followed to what it leads to (the poison a
+  coated blade applies, the status ground gives later) and is used at most
+  once; it is lost when its status runs out or its bearer goes down.
+
+**What the events do not say.** `statusApplied` has no source, so the events
+alone cannot tell who set a payoff up. The state can
+(`StatusInstance.source`): `simulateFight` writes down, after each command,
+who applied the status of each `statusApplied` event
+(`FightNotes.statusSources`, by the event's place in the list). Without those
+notes every setter is `unknown`: nothing is guessed from the order of events.
+With them, `unknown` is left for a status no unit applied (ground that was
+there before the fight); a status applied again by no unit keeps the unit it
+had. In the same notes: `attacksPassed`, counted when the chooser ends a turn
+while `attackTargets` still has a target, and `stalls`.
+
+**A fight always ends.** A turn now holds many commands, so a round limit is
+not enough: an AI that keeps choosing commands that change nothing would
+never end its turn. After `maxTurnCommands` commands in one turn
+(`DEFAULT_MAX_TURN_COMMANDS`, 40) `simulateFight` ends the turn itself and
+counts a stall, for the fight and for the unit. A stall is a bug in whoever
+chooses; the numbers of a fight with stalls are not to be trusted.
+
+**What-ifs** (`tuning.ts`). `SimOptions.monsters` is a `MonsterTuning`, tried
+on every unit of the monsters' side without touching the data: `actionPoints`
+(added per turn, negative to take away, never below what the monster's
+attack and each of its skills cost), `hp` (a factor on max HP) and `damage`
+(a factor on the hit of its weapon, basic attack and weapon skills; poison,
+ground and a spell's own damage are not changed). The same seeds play the
+changed fight, so two runs compare number for number.
 
 `simulateMatchup` and `simulateBatch` play encounters x parties x seeds and
 summarise each pairing (`MatchupSummary`): wins, losses, draws and timeouts,
-length, survivors, then:
+length, survivors, `stalls`, then:
 
 - `leader` (`LeaderSummary`): how often it went down (`downs`, `downRate`:
   how a party loses), in which round on average, its HP left in the fights
@@ -364,8 +607,17 @@ length, survivors, then:
   `damageShare` is the number to read against that target.
 - `companions` (`CompanionsSummary`): how many still stand at the end on
   average, their shares together, and how often they stepped in for an ally.
+- `actionPoints`: an `ActionPointSummary` (the totals over all the fights
+  and their `PointRates`) for the leader, the companions and the monsters.
+- `combos` (`CombosSummary`): the party's `payoffs` per fight and those set
+  up by somebody else in the party, every payoff by unit and skill
+  (monsters' too), the `setupsLaid` per fight with the `setupsUsedShare`,
+  and the `idleRules`: the companions' rules that were not used once in the
+  pairing (D30), each with the needs this party does not meet (`unmet`).
+  Unmet needs: the party cannot trigger the rule. None: it could have and
+  never did.
 - `units` (`UnitSummary`): per unit, averages per fight, its share of its
-  side's work, and its rules and reactions per fight.
+  side's work, its rules and reactions per fight, and its `actionPoints`.
 
 Shares in a summary are parts of everything done over all the fights of the
 pairing, not averages of each fight's share. A party is one from the data, by
@@ -374,25 +626,43 @@ id, or a `PartyChoice` of builds put together for the occasion.
 `packages/sim` is the command line around it. `pnpm sim --help` lists the
 options:
 
-| Option                              | What                                                                                               |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `--seeds`, `--max-rounds`           | How many fights per pairing, and when to stop one.                                                 |
-| `--encounter`, `--level`, `--party` | Which encounters and which parties from the data.                                                  |
-| `--leader`, `--companions`          | A party that is not in the data, called `custom`: played alone, or after the `--party` ones.       |
-| `--units`                           | Per pairing: how the fights ended, who did the work, and a line per unit.                          |
-| `--balance`, `--target <min>-<max>` | One line per encounter: the range of win rates across the parties against a target (55-85).        |
-| `--json`                            | Everything as JSON (`JsonReport`: parties, balance lines, matchup summaries), to compare two runs. |
+| Option                                             | What                                                                                                            |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `--seeds`, `--max-rounds`                          | How many fights per pairing, and when to stop one.                                                              |
+| `--encounter`, `--level`, `--party`                | Which encounters and which parties from the data.                                                               |
+| `--leader`, `--companions`                         | A party that is not in the data, called `custom`: played alone, or after the `--party` ones.                    |
+| `--monster-ap`, `--monster-hp`, `--monster-damage` | A what-if on every monster: points added or taken away, HP and weapon damage in percent.                        |
+| `--units`                                          | Per pairing: how the fights ended, who did the work, and a line per unit.                                       |
+| `--ap`                                             | Per pairing: the action points of the leader, the companions, the monsters and every unit.                      |
+| `--combos`                                         | Per pairing: the payoffs and who set them up, the setups laid for the leader, the rules that never fired.       |
+| `--balance`, `--target <min>-<max>`                | One line per encounter: the range of win rates across the parties against a target (55-85).                     |
+| `--json`                                           | Everything as JSON (`JsonReport`: the what-if, parties, balance lines, matchup summaries), to compare two runs. |
+
+The main table keeps one line per pairing. Next to the win rate and the
+leader's numbers it shows `AP left`, the points left unspent by the leader,
+the companions and the monsters in percent (`33/20/100`: a leader that wastes
+a third of its points, monsters that never spend theirs), and `Payoffs`, the
+party's payoffs per fight: those somebody else in the party had set up, then
+all of them. Stalled turns are named under the table when there are any.
+
+The balance view judges the win rates only. Beside the verdict it shows what
+to look at before changing a number: how long the fights last (the party
+with the shortest to the one with the longest) and the points left unspent,
+all parties together; monsters that leave points unspent gain little from
+more. Fights stopped at the round limit count as not won, so they and the
+stalled turns are added to the verdict when there are any.
 
 | File         | What                                                                                               |
 | ------------ | -------------------------------------------------------------------------------------------------- |
 | `options.ts` | The command line read and checked: `parseOptions`, `selectPairings`, `customParty`.                |
-| `report.ts`  | The main table, the notes and table per pairing, the JSON.                                         |
+| `report.ts`  | The main table, the details per pairing (units, action points, setups and payoffs), the JSON.      |
 | `balance.ts` | The balance view: `balanceLine` and its verdict (ok, too hard, too easy, for all or some parties). |
 | `table.ts`   | Plain-text tables. A column carries its own `help`, and the legend is printed from the columns.    |
 | `cli.ts`     | Reads, plays and prints. The only file with I/O; the others are tested.                            |
 
 The simulator only measures. Retuning is a change of data in
-`packages/content/data`, checked by running it again.
+`packages/content/data`, checked by running it again; a what-if says which
+way to move a number and roughly how far before the data is edited.
 
 ## Tests
 
@@ -406,7 +676,8 @@ many whole fights state their own time limit.
 Holds the current `CombatState`, calls the queries to show what is possible,
 sends commands through `applyCommand` and animates the returned events. It
 contains no game rules: if the client needs to know something about the
-rules, add a query to `core`.
+rules, add a query to `core`. What it still works out from core's public
+queries is gathered in `rules.ts`, to be moved into core when convenient.
 
 - **Who is who** (`rules.ts`). `unitPart(unit)` says what a unit is to the
   person playing: `"leader"` (their own character), `"companion"` or
@@ -427,37 +698,112 @@ rules, add a query to `core`.
   says in sentences what is wrong: nobody to play, a build of the wrong kind
   in a slot, too many for the encounter. The build editor (`customise.ts`)
   edits both kinds through `character/edit.ts`. A companion keeps its one job
-  (a new one starts from `emptyBuild` with that job), and its loadout is its
-  rules in priority order. Reordering has no edit in the core:
-  `withLoadoutMove` (`setup/editor.ts`) swaps two entries as plain data and
+  (a new one starts from `emptyBuild` with that job).
+- **Loadout and rules (D30)** (`setup/editor.ts`). `ruleOrder(build)` is what
+  the editor lists: the loadout of the player's character (its keys, limit
+  `rules.loadoutLimit`, with Add and Remove), and for a companion
+  `fightLoadout`, every active skill it has learned, with nothing to equip
+  and no limit. Reordering has no edit in the core: `withLoadoutMove` moves
+  one entry of `ruleOrder` as plain data, writes the whole order to
+  `loadout` (so a rule the companion had never listed keeps its place) and
   asks `validateBuild`.
-- **Rules in words (D23)** (`skillText.ts`). `describeTrigger` writes a
-  trigger from its conditions in the data: one phrase per condition type,
-  statuses and terrains by their names, numbers from `skillAttributes` at the
-  unit's levels. `ruleText` is the whole rule ("When ...", then what the skill
-  does), `reactionText` a reaction as a rule, `fallbackRule` what a companion
-  does when no rule holds (from `rules.companions`). The editor, the build
-  cards, the unit card and the log all go through these; no skill id is
-  special-cased, and a condition type the client has never seen still gets
-  words, from its name. A new condition type wants a phrase here.
+- **Combos in words (D28)** (`comboText.ts`, `setup/comboPanel.ts`).
+  `comboParty` turns builds into the `UnitSpec`s that `comboLinks` and
+  `ruleNeeds` read, the leader first. `ruleStanding` says whether a
+  companion's rule is **live** or **idle** with that party and why, one
+  clause per `RuleNeed` ("Idle: no skill in your loadout pays off on
+  Marked."); the editor, the build cards and the unit card in a fight show
+  it. `comboGroups` groups the links by direction, one sentence per setup
+  with everybody who gains from it: "Your companions set you up" and "You
+  set your companions up" are always there, with a note when empty (what is
+  missing, from `payoffStatuses` and the unmet needs); "Companions set each
+  other up", "You set yourself up" and "Idle rules" only when they have
+  lines. The panel "Combos in this party" sits between the player's
+  character and the companions and is redrawn with the party; the editor
+  shows a compact one for the party as it would be with the build being
+  edited (`partyWith`), so a change of skill or loadout shows at once.
+- **Rules in words (D23)** (`skillText.ts`, `describe.ts`). `describeTrigger`
+  writes a trigger from its conditions in the data: one phrase per condition
+  type, statuses and terrains by their names, numbers from `skillAttributes`
+  at the unit's levels. `targetLacksStatus` reads "is not already Marked";
+  `leaderExploits` names what the rule sets up (`statusesCaused`) and, in a
+  fight, the leader's skills that pay off on it (`exploitingSkills`).
+  `ruleText` is the whole rule ("When ...", then what the skill does),
+  `reactionText` a reaction as a rule, `fallbackRule` what a companion does
+  when no rule holds (from `rules.companions`). `describeCost` puts the
+  action points first, then mana and cooldown; `payoffText` writes a payoff
+  from `skillSummary(...).payoff` ("Payoff: against a Marked enemy, +50%
+  damage and 1 action point back. Uses the status up."), and `payoffHint`
+  the short form for the prompt. A weapon whose attack does not cost
+  `rules.combat.actionPoints.attack` says so wherever its attack is shown
+  (`describeAttack`, `attackFact`). The editor, the build cards, the unit
+  card and the log all go through these; no skill id is special-cased, and a
+  condition type the client has never seen still gets words, from its name.
+  A new condition type wants a phrase here.
 - **Fight screen** (`fight/`, `hud/`). The turn heading and the prompt
   (`hint.ts`) tell the player's turn from a companion's and an enemy's. The
   turn order and the unit card mark the three parts; a companion's card lists
-  its rules in order, with their triggers and cooldowns, and its reactions.
-  The log (`log.ts`, with `names.ts` for the fight at hand) says why a
-  companion used a rule (its trigger, in the words of that fight), when it
-  attacks the leader's target, and whom a reaction protected
-  (`reacted.protects`, worded after the reaction's rule type). `leaderFocus`
-  is marked on the arena and in the turn order. No event carries the focus:
-  the view that plays events back (`view.ts`) copies it from the state after
-  the command when an `attacked` or `skillUsed` event plays.
+  its rules in order, with their triggers, prices and cooldowns, and its
+  reactions. `leaderFocus` is marked on the arena and in the turn order. No
+  event carries the focus: the view that plays events back (`view.ts`) copies
+  it from the state after the command when an `attacked` or `skillUsed` event
+  plays.
+- **Action points on screen (D29).** The view follows them one event at a
+  time: `turnStarted` sets them, `actionPointsChanged` moves them
+  (`applyEvent`). `FightSnapshot.turnPoints` is the scale of the display, the
+  most the acting unit has had this turn (`turnPointsAfter`: reset at
+  `turnStarted`, raised by a refund or a buff that goes above). The meter in
+  the action bar (`hud/actionBar.ts`) shows the unit whose turn is drawn,
+  whoever plays it: one pip per point (`pointPips`: left, spent, what the
+  action looked at would spend, what it lacks) and "4 / 6"; the acting unit's
+  card repeats it above its movement. Every button carries its price
+  (`attackCost`, `skillSummary(...).apCost`); `attackBlocker` and
+  `skillBlocker` give the sentence for one that cannot be used, shown on the
+  button, in the detail line and, on a click, as the prompt. An action does
+  not end the turn: the prompt then says what is left (`turnLeft`: "3 action
+  points and 2 hexes left") and offers Space; `canStillAct` tells points that
+  buy nothing more, `nothingLeftToDo` the turn where only Space remains. The
+  turn is never ended for the player.
+- **Payoffs while aiming (D28)** (`rules.ts`, `highlights.ts`).
+  `payoffPreviews(state, skill, target)` lists the units on which the aimed
+  skill's payoff would hold, from `payoffStatusesHeld` over the units its
+  effects reach (`walkEffects`, the same walk `strikePreviews` makes; a
+  strike's estimate is multiplied by `payoff.damage` there). The highlights
+  carry them: `payoffUnits` (every unit in reach carrying the setup, ringed
+  in the arena in `THEME.payoff`) and `payoffs` (for the hex under the
+  pointer). The prompt says what the payoff gives or why there is none here;
+  the action bar tags a skill whose setup is in reach. On unit cards
+  `exploitableStatuses(leader, unit)` flags the statuses a skill of the
+  leader's loadout pays off on, with those skills in the tooltip.
+- **Log** (`log.ts`, with `names.ts` for the fight at hand). `describeEvent`
+  gives one sentence per event, or null for one that is deliberately silent:
+  an `actionPointsChanged` that pays for an action (the first event of its
+  command), which shows on the points themselves. A refund after `paidOff` in
+  the same command reads "Brakk gets 1 action point back (5 left)."; any
+  other gain or loss says so. `paidOff` reads "Brakk's Cleave pays off on
+  Giant Rat B: it is Marked." The log also says why a companion used a rule
+  (its trigger, in the words of that fight), when it attacks the leader's
+  target, and whom a reaction protected (`reacted.protects`, worded after the
+  reaction's rule type). `test/log.test.ts` lists every event type of the
+  contract: a new one fails to compile there until it has a sentence or a
+  decision to stay silent.
+- **Playback** (`fight/player.ts`, `timing.ts`). Events play one at a time;
+  `eventTiming` gives each its pause. A unit the AI plays now sends several
+  commands a turn: the controller waits `AI_DELAY_MS` before the first and
+  the shorter `AI_FOLLOW_MS` before the next ones of the same turn, so a
+  companion's second rule follows its first without a new beat.
 - **Losing (D25).** The last log line and the end screen say that the fight
   was lost because the leader went down (`endSentence`, `endSummary`).
 - **Deep links** (`params.ts`): `encounter`, `party`, `builds` (the leader
   first, then the companions, `-` for an empty place), `seed`, `speed`, `auto`
   and `control`. A sandboxed frame gives the page no query string: everything
   is reachable from the setup screen.
-- **Checks.** `pnpm test` covers the pure parts (setup model, rules in words,
-  log lines, who the player commands, prompts). `pnpm smoke` drives the built
-  client in Chrome under a strict content security policy: see
-  `apps/client/scripts/smoke.mjs`.
+- **Checks.** `pnpm test` covers the pure parts (setup model, rules and
+  combos in words, log lines, the view's playback, who the player commands,
+  prompts, the action bar). Setups and payoffs the data does not have are
+  invented in `test/helpers.ts` (`payoffData`, `payoffParty`). `pnpm smoke`
+  drives the built client in Chrome under a strict content security policy:
+  the setup screen with its combos panel, a deep-linked fight, several
+  actions in one turn with the action points on screen, both editors and a
+  sandboxed frame; see `apps/client/scripts/smoke.mjs`. It reads every id
+  from the running page and does not depend on what the AI chooses.

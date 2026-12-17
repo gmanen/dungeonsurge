@@ -66,3 +66,22 @@ export function effectiveMovement(content: Content, unit: Unit): number {
   );
   return Math.max(1, Math.floor(unit.movement + change));
 }
+
+/**
+ * Action points the unit gets at the start of a turn with its current
+ * statuses (D29): none when stunned; otherwise its own (or the rules'), plus
+ * what statuses add or take, rounded and never below 0.
+ */
+export function actionPointsPerTurn(content: Content, unit: Unit): number {
+  if (hasStatusFlag(unit, "stun")) return 0;
+  const change = statusRules(content, unit, "actionPoints").reduce(
+    (sum, { instance, rule }) => sum + instance.potency * rule.perPotency,
+    0,
+  );
+  return Math.max(0, Math.round(unit.actionPoints + change));
+}
+
+/** Action points one basic attack costs the unit (D29): its weapon's, or the rules' when the weapon sets none. */
+export function attackCost(unit: Pick<Unit, "attack">): number {
+  return unit.attack.ap;
+}

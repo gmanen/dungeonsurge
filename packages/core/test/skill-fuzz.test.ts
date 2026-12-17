@@ -72,7 +72,7 @@ function checkState(state: CombatState): void {
   if (state.turn && state.winner === null) {
     expect(state.units[state.turn.unit]?.downed).toBe(false);
     expect(state.turn.movementLeft).toBeGreaterThanOrEqual(0);
-    expect(state.turn.actionsLeft).toBeGreaterThanOrEqual(0);
+    expect(state.turn.actionPoints).toBeGreaterThanOrEqual(0);
   }
 }
 

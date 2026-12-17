@@ -41,6 +41,10 @@ export const THEME = {
     string,
     number
   >,
+  /** A payoff (D28): the units that carry a setup while a skill is aimed, and the payoff itself. */
+  payoff: 0xe879f9,
+  /** Action points given back or gained (D29). */
+  points: 0xffd166,
   heal: 0x6ee08a,
   miss: 0xb8c0cc,
   crit: 0xffd23c,

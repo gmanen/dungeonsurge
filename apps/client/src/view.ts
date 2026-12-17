@@ -41,12 +41,19 @@ export function applyEvent(
     case "roundStarted":
       return { ...view, round: event.round, order: [...event.order], turnIndex: -1 };
     case "turnStarted": {
-      const turn =
-        final.turn?.unit === event.unit
-          ? { ...final.turn }
-          : { unit: event.unit, movementLeft: 0, actionsLeft: 0 };
+      // The points are the event's (D29); movement is not in the events.
+      const turn = {
+        unit: event.unit,
+        movementLeft: final.turn?.unit === event.unit ? final.turn.movementLeft : 0,
+        actionPoints: event.actionPoints,
+      };
       return { ...view, turn, turnIndex: view.order.indexOf(event.unit) };
     }
+    case "actionPointsChanged":
+      // A cost paid, a refund, a status gained in one's own turn: the display follows step by step.
+      return view.turn?.unit === event.unit
+        ? { ...view, turn: { ...view.turn, actionPoints: event.actionPoints } }
+        : view;
     case "moved": {
       const to = event.path[event.path.length - 1];
       const before = event.path[event.path.length - 2];
@@ -130,6 +137,27 @@ export function applyEvent(
     default:
       return view;
   }
+}
+
+/**
+ * The scale of the action point display (D29) after one more event: the most
+ * points the acting unit has had this turn. A turn starts it at the points
+ * the unit gets; a refund or a status that takes the unit above it stretches
+ * it. `after` is the view once the event has played.
+ */
+export function turnPointsAfter(scale: number, input: AnyEvent, after: CombatState): number {
+  const left = after.turn?.actionPoints ?? 0;
+  return input.type === "turnStarted" ? left : Math.max(scale, left);
+}
+
+/**
+ * The view when a playback begins. Movement left is not in the events: when
+ * the turn stays with the same unit it is shown right away, while the action
+ * points wait for their own events.
+ */
+export function viewAtPlayback(view: CombatState, final: CombatState): CombatState {
+  if (!view.turn || !final.turn || view.turn.unit !== final.turn.unit) return view;
+  return { ...view, turn: { ...final.turn, actionPoints: view.turn.actionPoints } };
 }
 
 /**

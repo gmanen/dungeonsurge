@@ -29,6 +29,7 @@ export function monsterUnitSpec(content: Content, monsterId: string, elite?: Eli
     loadout: [...new Set(skillIds)],
     onHit: [],
     ai: monster.ai,
+    ...(monster.actionPoints !== undefined ? { actionPoints: monster.actionPoints } : {}),
     tags: [...monster.tags, ...(elite ? [ELITE_TAG] : [])],
   };
 }

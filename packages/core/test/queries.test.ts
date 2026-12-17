@@ -111,7 +111,7 @@ describe("why a unit cannot attack", () => {
     expect(attackBlocker(duel())).toBeNull();
   });
 
-  it("says so once the unit has acted, in the words the attack command uses", () => {
+  it("says so once the unit has spent its action points, in the words the attack command uses", () => {
     let state = turnOf(
       startFight([
         { team: "players", at: [0, 0], spec: { name: "Brakk", ...stats({ agi: 40, con: 50 }) } },
@@ -121,7 +121,9 @@ describe("why a unit cannot attack", () => {
     ).state;
     expect(attackTargets(state)).toEqual(["m1"]);
     state = act(state, { type: "attack", target: "m1" }).state;
-    expect(attackBlocker(state)).toBe("Brakk has already acted this turn.");
+    expect(attackBlocker(state)).toBeNull(); // 3 of 6 action points left: one more attack
+    state = act(state, { type: "attack", target: "m1" }).state;
+    expect(attackBlocker(state)).toBe("Brakk has no action points left this turn.");
     expect(refusal(state, { type: "attack", target: "m1" })).toBe(attackBlocker(state));
     expect(attackTargets(state)).toEqual([]);
   });

@@ -20,6 +20,7 @@ import { weaponStrike } from "./attack.ts";
 import type { Ctx } from "./context.ts";
 import {
   applyStatus,
+  changeActionPoints,
   dealDamage,
   gainResource,
   heal,
@@ -33,7 +34,7 @@ import { dashPath, travel } from "./movement.ts";
 import { attribute, damageOnTerrainMultiplier, terrainPotency } from "./passives.ts";
 import { hasStatusFlag, unitAt } from "./query.ts";
 import { statusDamageMultiplier } from "./statuses.ts";
-import type { CombatState, Unit, UnitSpec } from "./types.ts";
+import type { CombatState, Unit, UnitId, UnitSpec } from "./types.ts";
 
 /**
  * One effect of a skill with its numbers worked out for a unit: level
@@ -82,6 +83,22 @@ export type EffectSummary =
   | { type: "spendResource"; resource: string }
   | { type: "dash"; gain?: { resource: string; perHex: number } };
 
+/** A skill's payoff (D28) with its numbers worked out for a unit. */
+export interface PayoffSummary {
+  /** Whose statuses decide: the unit the skill is used on, or the user. */
+  on: "target" | "self";
+  /** Carrying any one of these is enough. */
+  statuses: string[];
+  /** Multiplies the skill's strikes and damage effects; 1 when the payoff adds no damage. */
+  damage: number;
+  /** Extra effects, applied once the skill's own are done. */
+  effects: EffectSummary[];
+  /** Action points given back to the user, once per use; 0 for none. */
+  refund: number;
+  /** The statuses that made it hold are removed afterwards. */
+  consumes: boolean;
+}
+
 /** What the numbers of a skill depend on. A `UnitSpec` is enough; resources count when present. */
 export type SkillUser = Pick<UnitSpec, "skills" | "stats" | "attack"> & {
   readonly resources?: Readonly<Record<string, number>>;
@@ -96,6 +113,10 @@ export interface SkillSummary {
   /** In the unit's own turns; 0 = none. */
   cooldown: number;
   manaCost: number;
+  /** Action points one use costs (D29); 0 for passives and reactions. */
+  apCost: number;
+  /** What the skill gains when a setup is in place (D28); absent without a payoff. */
+  payoff?: PayoffSummary;
   /** Every attribute at the unit's levels, with what the skill inherits from the one it evolves (D10). */
   attributes: Record<string, number>;
   /** Active skills: each effect with its numbers worked out for this unit, in order. */
@@ -115,6 +136,7 @@ export function skillSummary(
   const skill = indexContent(content).skills.get(skillId);
   if (!skill) return null;
   const attributes = skillAttributes(content, skill, unit.skills);
+  const payoff = summarisePayoff(content, unit, attributes, skill);
   return {
     skill: skill.id,
     name: skill.name,
@@ -122,9 +144,48 @@ export function skillSummary(
     level: unit.skills[skill.id] ?? 0,
     cooldown: skill.cooldown ?? 0,
     manaCost: skill.cost?.mana ?? 0,
+    apCost: skill.cost?.ap ?? 0,
+    ...(payoff ? { payoff } : {}),
     attributes,
     effects: (skill.effects ?? []).map((e) => summariseEffect(content, unit, attributes, e)),
   };
+}
+
+function summarisePayoff(
+  content: Content,
+  unit: SkillUser,
+  attributes: Readonly<Record<string, number>>,
+  skill: Skill,
+): PayoffSummary | null {
+  const payoff = skill.payoff;
+  if (!payoff) return null;
+  return {
+    on: payoff.on,
+    statuses: [...payoff.statuses],
+    damage: payoff.damage === undefined ? 1 : attribute(attributes, payoff.damage),
+    effects: (payoff.effects ?? []).map((e) => summariseEffect(content, unit, attributes, e)),
+    refund:
+      payoff.refund === undefined
+        ? 0
+        : Math.max(0, Math.round(attribute(attributes, payoff.refund))),
+    consumes: payoff.consumes === true,
+  };
+}
+
+/**
+ * The statuses that make `skill`'s payoff hold right now if `user` uses it on
+ * `target` (D28): those of its list that the target carries, or the user for
+ * a payoff on itself. Empty when it does not hold, or the skill has none.
+ */
+export function payoffStatusesHeld(
+  skill: Skill,
+  user: Pick<Unit, "statuses">,
+  target: Pick<Unit, "statuses"> | undefined,
+): string[] {
+  const payoff = skill.payoff;
+  const bearer = payoff?.on === "self" ? user : target;
+  if (!payoff || !bearer) return [];
+  return payoff.statuses.filter((id) => bearer.statuses.some((s) => s.status === id));
 }
 
 const wholeTurns = (value: number): number => Math.max(1, Math.floor(value));
@@ -266,6 +327,77 @@ interface Cast {
   readonly primary: Unit | undefined;
   /** Inside `onHit`: the unit the strike just hit. */
   readonly struck?: Unit;
+  /** The skill's payoff while its own effects resolve (D28); absent without one, and for the payoff's own effects. */
+  readonly payoff?: PayoffInPlay;
+}
+
+/** A payoff during one use of its skill. */
+interface PayoffInPlay {
+  readonly skill: string;
+  readonly summary: PayoffSummary;
+  /** Who carried which of the payoff's statuses when the skill was used: what it holds on. */
+  readonly held: ReadonlyMap<UnitId, string[]>;
+  /** The carriers the payoff has counted for so far, in the order the skill reached them. */
+  readonly paid: UnitId[];
+}
+
+/** The unit whose statuses decide whether the payoff holds when the skill reaches `unit`. */
+const payoffBearer = (cast: Cast, unit: Unit): Unit =>
+  cast.payoff?.summary.on === "self" ? cast.user : unit;
+
+/** The payoff's damage multiplier on `unit`: 1 when there is none or it does not hold. */
+function payoffDamage(cast: Cast, unit: Unit): number {
+  const payoff = cast.payoff;
+  return payoff && payoff.held.has(payoffBearer(cast, unit).id) ? payoff.summary.damage : 1;
+}
+
+/** The skill has done something to `unit`: if the payoff holds there, it now counts. */
+function reach(cast: Cast, unit: Unit): void {
+  const payoff = cast.payoff;
+  if (!payoff) return;
+  const bearer = payoffBearer(cast, unit);
+  if (payoff.held.has(bearer.id) && !payoff.paid.includes(bearer.id)) payoff.paid.push(bearer.id);
+}
+
+/**
+ * Once the skill's own effects are done: says where the payoff held, applies
+ * its extra effects, uses the setup up and gives action points back.
+ */
+function settlePayoff(cast: Cast): void {
+  const payoff = cast.payoff;
+  if (!payoff || payoff.paid.length === 0) return;
+  const { ctx, user } = cast;
+  const { summary } = payoff;
+  for (const id of payoff.paid) {
+    ctx.events.push({
+      type: "paidOff",
+      unit: user.id,
+      skill: payoff.skill,
+      on: id,
+      statuses: [...(payoff.held.get(id) ?? [])],
+    });
+  }
+
+  // The payoff's own effects never pay off again.
+  const { payoff: _done, struck: _struck, ...plain } = cast;
+  for (const id of payoff.paid) {
+    const bearer = ctx.state.units[id];
+    if (!bearer) continue;
+    for (const effect of summary.effects) {
+      if (user.downed || hasStatusFlag(user, "stun")) break;
+      applyEffect(summary.on === "self" ? plain : { ...plain, struck: bearer }, effect);
+    }
+  }
+  if (summary.consumes) {
+    for (const id of payoff.paid) {
+      const bearer = ctx.state.units[id];
+      if (!bearer) continue;
+      for (const status of payoff.held.get(id) ?? []) removeStatus(ctx, bearer, status);
+    }
+  }
+  if (summary.refund > 0 && !user.downed && !hasStatusFlag(user, "stun")) {
+    changeActionPoints(ctx, user, summary.refund);
+  }
 }
 
 /**
@@ -274,12 +406,40 @@ interface Cast {
  */
 export function resolveEffects(ctx: Ctx, user: Unit, skill: Skill, target: Hex, area: Hex[]): void {
   const attributes = skillAttributes(ctx.content, skill, user.skills);
-  const cast: Cast = { ctx, user, target, area, primary: unitAt(ctx.state, target) };
-  for (const effect of skill.effects ?? []) {
-    if (user.downed || hasStatusFlag(user, "stun")) return;
-    // Worked out one at a time: an effect can change what the next one reads (a resource spent).
-    if (!applyEffect(cast, summariseEffect(ctx.content, user, attributes, effect))) return;
+  const summary = summarisePayoff(ctx.content, user, attributes, skill);
+  // A payoff is judged on the setups in place when the skill is used: what
+  // the skill itself applies on the way does not count.
+  let payoff: PayoffInPlay | undefined;
+  if (summary) {
+    const held = new Map<UnitId, string[]>();
+    for (const unit of Object.values(ctx.state.units)) {
+      if (unit.downed) continue;
+      const carried = summary.statuses.filter((id) => unit.statuses.some((s) => s.status === id));
+      if (carried.length > 0) held.set(unit.id, carried);
+    }
+    payoff = { skill: skill.id, summary, held, paid: [] };
   }
+  const cast: Cast = {
+    ctx,
+    user,
+    target,
+    area,
+    primary: unitAt(ctx.state, target),
+    ...(payoff ? { payoff } : {}),
+  };
+
+  let done = true;
+  for (const effect of skill.effects ?? []) {
+    // Worked out one at a time: an effect can change what the next one reads (a resource spent).
+    done =
+      !user.downed &&
+      !hasStatusFlag(user, "stun") &&
+      applyEffect(cast, summariseEffect(ctx.content, user, attributes, effect));
+    if (!done) break;
+  }
+  // A payoff on the user itself counts for any use that went through, even one that touched nobody.
+  if (done && payoff?.summary.on === "self") reach(cast, user);
+  settlePayoff(cast);
 }
 
 /** The standing units an effect applies to, in a fixed order. */
@@ -326,7 +486,7 @@ function applyEffect(cast: Cast, effect: EffectSummary): boolean {
         if (user.downed || hasStatusFlag(user, "stun")) break;
         if (unit.downed) continue;
         const outcome = weaponStrike(ctx, user, unit, {
-          multiplier: effect.multiplier,
+          multiplier: effect.multiplier * payoffDamage(cast, unit),
           ...(effect.flankMultiplier !== undefined
             ? { flankMultiplier: effect.flankMultiplier }
             : {}),
@@ -335,6 +495,8 @@ function applyEffect(cast: Cast, effect: EffectSummary): boolean {
           noOnHit: effect.splash,
         });
         if (!outcome.hit) continue;
+        // A setup on the unit aimed at is not spent on an ally that stepped in.
+        if (outcome.struck.id === unit.id) reach(cast, unit);
         // What follows a hit lands on whoever was struck: an ally may have stepped in.
         for (const followUp of effect.onHit) {
           applyEffect({ ...cast, struck: outcome.struck }, followUp);
@@ -345,17 +507,25 @@ function applyEffect(cast: Cast, effect: EffectSummary): boolean {
 
     case "damage":
       for (const unit of chosenUnits(cast, effect.to)) {
-        const amount = effect.amount * damageSituation(ctx.content, ctx.state, user, unit);
+        const amount =
+          effect.amount *
+          damageSituation(ctx.content, ctx.state, user, unit) *
+          payoffDamage(cast, unit);
+        if (effect.to !== "self") reach(cast, unit);
         dealDamage(ctx, unit, amount, effect.kind, user);
       }
       return true;
 
     case "heal":
-      for (const unit of chosenUnits(cast, effect.to)) heal(ctx, unit, effect.amount, user);
+      for (const unit of chosenUnits(cast, effect.to)) {
+        if (effect.to !== "self") reach(cast, unit);
+        heal(ctx, unit, effect.amount, user);
+      }
       return true;
 
     case "status":
       for (const unit of chosenUnits(cast, effect.to)) {
+        if (effect.to !== "self") reach(cast, unit);
         applyStatus(
           ctx,
           unit,
@@ -379,12 +549,14 @@ function applyEffect(cast: Cast, effect: EffectSummary): boolean {
     case "push":
       for (const unit of chosenUnits(cast, effect.to)) {
         if (unit.id === user.id) continue;
+        reach(cast, unit);
         pushUnit(ctx, unit, hexDirection(user.position, unit.position), effect.distance);
       }
       return true;
 
     case "cleanse":
       for (const unit of chosenUnits(cast, effect.to)) {
+        if (effect.to !== "self") reach(cast, unit);
         for (const status of effect.statuses) {
           if (unit.statuses.some((s) => s.status === status)) removeStatus(ctx, unit, status);
         }

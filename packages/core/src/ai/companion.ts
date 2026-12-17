@@ -1,17 +1,19 @@
 /**
- * How a companion plays (D21, D23, D26): by its rules, in order, and near
- * its leader. The player gives it no orders during a fight, so everything it
- * does has to be readable from its loadout and from what the leader does.
+ * How a companion plays (D21, D23, D26, D30): by its rules, in order, and
+ * near its leader. The player gives it no orders during a fight, so
+ * everything it does has to be readable from its loadout and from what the
+ * leader does.
  *
- * On each of its turns, a companion:
+ * A turn is movement plus action points (D29). A companion is asked for one
+ * command at a time, and each time it:
  *
- * 1. applies the first rule of its loadout that it can apply this turn. A
- *    rule is a loadout skill; its trigger, cooldown, mana, reach and line of
- *    sight are the engine's business (`skillTargets`). It can be applied when
- *    there is a hex the companion can walk to this turn from which the skill
- *    has a target, the use is worth something (a heal on somebody unhurt is
- *    not) and the walk does not cost more than the use brings. A skill
- *    without a trigger is a rule that always holds.
+ * 1. applies the first rule of its loadout that it can apply now. A rule is
+ *    a loadout skill; its trigger, cooldown, mana, action points, reach and
+ *    line of sight are the engine's business (`skillTargets`). It can be
+ *    applied when there is a hex the companion can walk to from which the
+ *    skill has a target, the use is worth something (a heal on somebody
+ *    unhurt is not) and the walk does not cost more than the use brings. A
+ *    skill without a trigger is a rule that always holds.
  * 2. otherwise makes a basic attack: on the leader's focus if it can get at
  *    it this turn; failing that on an enemy whose attack reaches the leader,
  *    failing that on any enemy, both without giving up its place near the
@@ -19,6 +21,15 @@
  *    intercept reaction when that is shorter).
  * 3. otherwise walks: back to its leader, towards the leader's enemy within
  *    that distance, and out of the leader's way.
+ *
+ * So over a turn it applies its rules in their order while it has the action
+ * points for them (the same rule again only when it has no cooldown), then
+ * spends what is left on basic attacks, then takes its place.
+ *
+ * A setup it lays for its leader (a rule that waits for `leaderExploits`,
+ * D28) goes where the leader can use it: on the enemy the leader is after,
+ * failing that on one the leader can get at on its next turn. Where the
+ * leader could not use it, the rule is passed over.
  *
  * Which of several ways to do one of these is best is the general planner's
  * arithmetic (`plan.ts`, `value.ts`): the worth of the action, plus how good
@@ -34,7 +45,7 @@
  *
  * Nothing here names a skill, a status or a job, and nothing is random.
  */
-import { skillAttributes, type Content } from "@dungeonsurge/content";
+import { skillAttributes, statusesCaused, type Content } from "@dungeonsurge/content";
 import { hexDistance, hexLine, type Hex } from "../hex.ts";
 import { canAttack } from "../combat/engine.ts";
 import { attribute, skillsInEffect } from "../combat/passives.ts";
@@ -48,22 +59,17 @@ import {
 } from "../combat/query.ts";
 import type { CombatState, Command, Unit } from "../combat/types.ts";
 import {
-  ACT,
   actingOptions,
-  bestElsewhere,
-  END,
-  firstSteps,
   landingOf,
   reachablePositions,
-  standing,
-  STAY,
   type Acting,
-  type Plan,
   type Position,
-} from "./plan.ts";
+} from "./options.ts";
+import { ACT, bestElsewhere, END, firstSteps, standing, STAY, type Plan } from "./plan.ts";
 import { preferredReach } from "./profiles.ts";
 import { survey, type Situation } from "./situation.ts";
-import { loadoutShapes } from "./skills.ts";
+import { loadoutShapes, type SkillRead } from "./skills.ts";
+import { couldExploit } from "./value.ts";
 
 /**
  * Cost of each hex further from its leader than a companion keeps to. More
@@ -146,13 +152,41 @@ export function companionCommands(
     return steps.length > 0 ? [...steps, END] : null;
   };
 
-  // 1. The first rule of the loadout that can be applied this turn.
+  // A setup laid for the leader (D28) goes where the leader can use it: on
+  // the enemy it is after, failing that on one it can get at on its next
+  // turn, and nowhere else. A rule about the companion itself (a coating) or
+  // without that condition is applied wherever it is worth something.
+  const focus = leaderFocus(state);
+  const aims = (rule: SkillRead, uses: Acting[]): Acting[][] => {
+    const forLeader = rule.skill.trigger?.some((c) => c.type === "leaderExploits") === true;
+    if (!forLeader || (rule.targeting.target === "self" && !rule.wide)) return [uses];
+    const statuses = statusesCaused(content, rule.skill);
+    const onFocus: Acting[] = [];
+    const inReach: Acting[] = [];
+    for (const use of uses) {
+      let useful = false;
+      let aimed = false;
+      for (const h of use.option.area) {
+        const cell = sit.grid.cell(h);
+        const unit = cell >= 0 ? sit.unitAt[cell] : undefined;
+        if (!unit || unit.id === sit.me.id || !couldExploit(sit, leader, unit, statuses)) continue;
+        useful = true;
+        if (unit.id === focus?.id) aimed = true;
+      }
+      if (useful) (aimed ? onFocus : inReach).push(use);
+    }
+    return [onFocus, inReach];
+  };
+
+  // 1. The first rule of the loadout that can be applied now. The companion
+  // is asked again after each command: over a turn that is its rules in their
+  // order, for as long as it has the action points (D29).
   for (const rule of sit.skills) {
-    const uses = acting.filter(
-      (a) => a.option.action.type === "skill" && a.option.action.skill === rule.id && worthIt(a),
-    );
-    const commands = best(uses.map(plan));
-    if (commands) return commands;
+    const uses = acting.filter((a) => a.option.read?.id === rule.id && worthIt(a));
+    for (const aimed of aims(rule, uses)) {
+      const commands = best(aimed.map(plan));
+      if (commands) return commands;
+    }
   }
 
   // What it would settle for without acting, with and without its leash.
@@ -175,7 +209,6 @@ export function companionCommands(
   // always prefers a blow to none; one that does not weighs it against where
   // the blow would leave it.
   const eager = sit.profile.staysBehind > 0 || sit.me.attack.range < sit.reach ? 0 : ACT;
-  const focus = leaderFocus(state);
   const onFocus: Plan[] = [];
   const onThreat: Plan[] = [];
   const onOther: Plan[] = [];

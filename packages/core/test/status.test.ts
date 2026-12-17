@@ -60,7 +60,7 @@ describe("damage over time", () => {
     const state = afflict("poison", 3, 2);
     state.units.m1!.hp = 2;
     const { state: after, events } = act(state, { type: "endTurn" });
-    expect(eventsOf(events, "turnStarted")[0]).toEqual({ type: "turnStarted", unit: "m1" });
+    expect(eventsOf(events, "turnStarted")[0]).toMatchObject({ type: "turnStarted", unit: "m1" });
     expect(eventsOf(events, "downed")).toEqual([{ type: "downed", unit: "m1" }]);
     expect(after.winner).toBe("players");
   });

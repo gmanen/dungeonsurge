@@ -388,8 +388,9 @@ function equipSkillBlocker(content: Content, build: CharacterBuild, skill: Skill
   const problem = loadoutProblem(content, build, skill);
   if (problem) return problem;
   if (build.loadout.includes(skill.id)) return `${skill.name} is already in the loadout.`;
+  // D30: the limit is the player's; a companion's loadout only orders its rules.
   const limit = content.rules.loadoutLimit;
-  if (build.loadout.length >= limit) {
+  if (buildHolder(content, build) !== "companion" && build.loadout.length >= limit) {
     return `The loadout is full: ${build.name} takes ${countOf(limit, "active skill", "active skills")} into a fight. Remove one first.`;
   }
   return null;

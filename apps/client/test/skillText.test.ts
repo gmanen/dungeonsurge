@@ -8,6 +8,9 @@ import {
   describeStatusRules,
   describeTrigger,
   fallbackRule,
+  payoffGains,
+  payoffHint,
+  payoffText,
   reactionText,
   ruleText,
   skillFacts,
@@ -19,7 +22,11 @@ import {
   companionJob,
   companionPreset,
   content,
+  contentWith,
   contentWithSkill,
+  INVENTED,
+  payoffData,
+  payoffParty,
   playerPreset,
   skirmish,
 } from "./helpers.ts";
@@ -94,6 +101,48 @@ describe("skills in words, from the numbers the rules core works out", () => {
     expect(skillFacts(content, knight, "toughness")).toEqual([
       `+${skillSummary(content, knight, "toughness")?.attributes.maxHpBonus} max HP.`,
     ]);
+  });
+
+  it("every active skill in the data says what it costs in action points, with its mana and cooldown (D29)", () => {
+    for (const skill of content.skills) {
+      if (skill.kind !== "active") continue;
+      const unit = { ...user("warrior-sword-and-board"), skills: { [skill.id]: 1 } };
+      const header = skillFacts(content, unit, skill.id).find((line) =>
+        line.includes("action point"),
+      );
+      const cost = skillSummary(content, unit, skill.id)?.apCost ?? 0;
+      expect(header, skill.id).toContain(cost === 1 ? "1 action point" : `${cost} action points`);
+      if (skill.cost?.mana) expect(header, skill.id).toContain(`${skill.cost.mana} mana`);
+      if (skill.cooldown) expect(header, skill.id).toContain("cooldown");
+    }
+    // A passive or a reaction costs none and says nothing about them.
+    for (const skill of content.skills) {
+      if (skill.kind === "active") continue;
+      const unit = { ...user("warrior-sword-and-board"), skills: { [skill.id]: 1 } };
+      expect(skillFacts(content, unit, skill.id).join(" "), skill.id).not.toContain("action point");
+    }
+  });
+
+  it("a status that changes the action points of a turn says by how many", () => {
+    const base = content.statuses[0];
+    if (!base) throw new Error("the data has no status");
+    const data = contentWith((d) => {
+      d.statuses.push({
+        ...base,
+        id: "test-hasted",
+        name: "Hasted",
+        rules: [{ type: "actionPoints", perPotency: 1 }],
+      });
+      d.statuses.push({
+        ...base,
+        id: "test-dazed",
+        name: "Dazed",
+        rules: [{ type: "actionPoints", perPotency: -1 }],
+      });
+    });
+    expect(describeStatusRules(data, "test-hasted", 1)).toEqual(["+1 action point per turn"]);
+    expect(describeStatusRules(data, "test-hasted", 2)).toEqual(["+2 action points per turn"]);
+    expect(describeStatusRules(data, "test-dazed", 2)).toEqual(["-2 action points per turn"]);
   });
 
   it("the action bar shows the same facts for the unit whose turn it is", () => {
@@ -210,6 +259,45 @@ describe("a companion's rule in words: when it applies, then what it does (D23)"
     expect(inFight([{ type: "leaderIsRanged" }])).toBe("Brakk fights at range");
   });
 
+  it("a setup rule says what it must not double and whom it sets up (D28)", () => {
+    expect(say([{ type: "targetLacksStatus", statuses: [statusA.id] }])).toBe(
+      `an enemy is not already ${statusA.name}`,
+    );
+    expect(say([{ type: "targetLacksStatus", statuses: [statusA.id, statusB.id] }])).toBe(
+      `an enemy is not already ${statusA.name} or ${statusB.name}`,
+    );
+    // What the leader exploits is what the skill leads to: named when the skill is known.
+    expect(say([{ type: "leaderExploits" }])).toBe("the leader can exploit it");
+    expect(
+      describeTrigger(content, [{ type: "leaderExploits" }], {}, { ...words, setup: [statusA.id] }),
+    ).toBe(`the leader has a skill that pays off on ${statusA.name}`);
+    expect(
+      say([{ type: "targetLacksStatus", statuses: [statusA.id] }, { type: "leaderExploits" }]),
+    ).toBe(`an enemy is not already ${statusA.name} and the leader can exploit it`);
+  });
+
+  it("in a fight, a setup names the leader's skills that pay off on it, and leaves out what goes without saying", () => {
+    const inFight = (conditions: TriggerCondition[], exploiters: string[]): string =>
+      describeTrigger(
+        content,
+        conditions,
+        {},
+        { target: "it", leader: "Brakk", brief: true, setup: [statusA.id], exploiters },
+      );
+    const setup: TriggerCondition[] = [
+      { type: "targetLacksStatus", statuses: [statusA.id] },
+      { type: "leaderExploits" },
+    ];
+    expect(inFight(setup, ["Cleave"])).toBe(`Brakk's Cleave pays off on ${statusA.name}`);
+    expect(inFight(setup, ["Cleave", "Smite"])).toBe(
+      `Brakk's Cleave and Smite pay off on ${statusA.name}`,
+    );
+    // "Not already Marked" is only said when there is nothing else to say.
+    expect(inFight([{ type: "targetLacksStatus", statuses: [statusA.id] }], [])).toBe(
+      `it is not already ${statusA.name}`,
+    );
+  });
+
   it("a kind of condition added to the data later still gets words, with its numbers resolved", () => {
     const later = { type: "leaderManaBelow", ratio: "threshold" } as unknown as TriggerCondition;
     expect(say([later], { threshold: 0.25 })).toBe("leader mana below (ratio 0.25)");
@@ -308,5 +396,109 @@ describe("a companion's rule in words: when it applies, then what it does (D23)"
     const active = activeSkillOf(companionJob());
     expect(reactionText(content, user, active.id)).toBeNull();
     expect(reactionText(content, user, "not-a-skill")).toBeNull();
+  });
+});
+
+describe("a payoff in words, from the data (D28)", () => {
+  // The data has no payoff yet: Telling Blow and Mark are written for the tests (`payoffData`).
+  const data = payoffData();
+  const [leader, companion] = payoffParty(data);
+  if (!leader || !companion) throw new Error("the party needs a leader and a companion");
+  const blowOf = (c: typeof data) => {
+    const skill = c.skills.find((s) => s.id === INVENTED.blow);
+    if (!skill?.payoff) throw new Error("Telling Blow has no payoff");
+    return skill;
+  };
+  /** The data with Telling Blow's payoff changed. */
+  const withPayoff = (change: (skill: ReturnType<typeof blowOf>) => void) =>
+    contentWith((d) => change(blowOf(d)), data);
+  const [statusA] = content.statuses;
+  if (!statusA) throw new Error("the data has no status");
+
+  it("says against whom it holds, what it adds and that the setup is used up", () => {
+    expect(payoffText(data, leader.spec, INVENTED.blow)).toBe(
+      "Payoff: against a Marked enemy, +50% damage and 1 action point back. Uses the status up.",
+    );
+    const either = withPayoff((skill) => {
+      skill.payoff = { ...skill.payoff, statuses: [INVENTED.marked, statusA.id] } as never;
+    });
+    expect(payoffText(either, leader.spec, INVENTED.blow)).toContain(
+      `against a Marked or ${statusA.name} enemy`,
+    );
+  });
+
+  it("is a line of the skill's facts, after its effects, and so of its tooltip and its rule", () => {
+    const facts = skillFacts(data, leader.spec, INVENTED.blow);
+    expect(facts[0]).toBe("Enemy, range 1 · 2 action points · cooldown 1 turn.");
+    expect(facts[facts.length - 1]).toBe(payoffText(data, leader.spec, INVENTED.blow));
+    expect(skillTooltip(data, leader.spec, INVENTED.blow)).toContain(facts[facts.length - 1]);
+    expect(payoffText(data, leader.spec, "not-a-skill")).toBeNull();
+    // A skill without a payoff has no such line.
+    expect(payoffText(data, companion.spec, INVENTED.mark)).toBeNull();
+    expect(skillFacts(data, companion.spec, INVENTED.mark).join(" ")).not.toContain("Payoff");
+  });
+
+  it("says only what the payoff has: damage alone, points alone, an effect alone", () => {
+    const damageOnly = withPayoff((skill) => {
+      skill.payoff = { on: "target", statuses: [INVENTED.marked], damage: "bonus" };
+    });
+    expect(payoffText(damageOnly, leader.spec, INVENTED.blow)).toBe(
+      "Payoff: against a Marked enemy, +50% damage.",
+    );
+    const refundOnly = withPayoff((skill) => {
+      skill.attributes = { ...skill.attributes, back: { base: 2, perLevel: 0 } };
+      skill.payoff = { on: "target", statuses: [INVENTED.marked], refund: "back" };
+    });
+    expect(payoffText(refundOnly, leader.spec, INVENTED.blow)).toBe(
+      "Payoff: against a Marked enemy, 2 action points back.",
+    );
+    const effectOnly = withPayoff((skill) => {
+      skill.attributes = { ...skill.attributes, turns: { base: 2, perLevel: 0 } };
+      skill.payoff = {
+        on: "target",
+        statuses: [INVENTED.marked],
+        effects: [{ type: "status", status: statusA.id, turns: "turns" }],
+        consumes: true,
+      };
+    });
+    // The effect in the words every effect gets (`describeEffect`), after the condition.
+    const effect = skillSummary(effectOnly, leader.spec, INVENTED.blow)?.payoff?.effects[0];
+    if (!effect) throw new Error("the payoff has no effect");
+    const [line = ""] = describeEffect(effectOnly, effect);
+    expect(line).toMatch(/on the target for 2 turns\.$/);
+    expect(payoffText(effectOnly, leader.spec, INVENTED.blow)).toBe(
+      `Payoff: against a Marked enemy: ${line.charAt(0).toLowerCase()}${line.slice(1)} Uses the status up.`,
+    );
+  });
+
+  it("a payoff on a status the user carries says so", () => {
+    const onSelf = withPayoff((skill) => {
+      skill.payoff = { on: "self", statuses: [statusA.id], damage: "bonus" };
+    });
+    expect(payoffText(onSelf, leader.spec, INVENTED.blow)).toBe(
+      `Payoff: while the user is ${statusA.name}, +50% damage.`,
+    );
+  });
+
+  it("while aiming, says what it gives on the statuses it holds on", () => {
+    const payoff = skillSummary(data, leader.spec, INVENTED.blow)?.payoff;
+    if (!payoff) throw new Error("no payoff");
+    expect(payoffGains(payoff)).toEqual(["+50% damage", "1 action point back"]);
+    expect(payoffHint(data, payoff, [INVENTED.marked])).toBe(
+      "Pays off on Marked: +50% damage, 1 action point back, uses it up.",
+    );
+    expect(payoffHint(data, payoff, [INVENTED.marked, statusA.id], " (ringed)")).toBe(
+      `Pays off on Marked and ${statusA.name} (ringed): +50% damage, 1 action point back, uses them up.`,
+    );
+    expect(payoffHint(data, { ...payoff, consumes: false, refund: 0 }, [INVENTED.marked])).toBe(
+      "Pays off on Marked: +50% damage.",
+    );
+  });
+
+  it("a setup rule reads with what it sets up: the status its skill applies", () => {
+    expect(ruleText(data, companion.spec, INVENTED.mark)).toEqual({
+      when: "When an enemy is not already Marked and the leader has a skill that pays off on Marked.",
+      then: ["Enemy, range 4 · 2 action points.", "Marked on the target for 2 turns."],
+    });
   });
 });

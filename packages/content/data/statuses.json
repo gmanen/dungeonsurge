@@ -131,7 +131,7 @@
     "id": "weak",
     "name": "Weak",
     "color": "#a569bd",
-    "description": "Deals less damage. Companions have skills that punish a Weak enemy.",
+    "description": "Deals less damage. Some skills, of the companions and of the player, punish a Weak enemy.",
     "polarity": "debuff",
     "rules": [
       {
@@ -171,6 +171,39 @@
       {
         "type": "damageTaken",
         "perPotency": -1
+      }
+    ]
+  },
+  {
+    "id": "marked",
+    "name": "Marked",
+    "color": "#e67e22",
+    "description": "Pointed out to the party. Does nothing by itself: some skills hit a Marked enemy harder.",
+    "polarity": "debuff"
+  },
+  {
+    "id": "exposed",
+    "name": "Exposed",
+    "color": "#f1948a",
+    "description": "Takes more damage. Some skills hit an Exposed enemy harder still.",
+    "polarity": "debuff",
+    "rules": [
+      {
+        "type": "damageTaken",
+        "perPotency": 1
+      }
+    ]
+  },
+  {
+    "id": "inspired",
+    "name": "Inspired",
+    "color": "#85c1e9",
+    "description": "Has more action points on its turn.",
+    "polarity": "buff",
+    "rules": [
+      {
+        "type": "actionPoints",
+        "perPotency": 1
       }
     ]
   }
