@@ -21,7 +21,7 @@ import {
   type Reach,
 } from "../combat/query.ts";
 import { skillBlocker } from "../combat/skills.ts";
-import { effectiveMovement } from "../combat/statuses.ts";
+import { actionPointsPerTurn, attackCost, effectiveMovement } from "../combat/statuses.ts";
 import type { CombatState, TurnState, Unit } from "../combat/types.ts";
 import {
   asCompanion,
@@ -51,15 +51,30 @@ export interface AllyRule {
   trigger: readonly TriggerCondition[];
 }
 
+/** A skill with a payoff (D28) that somebody on the unit's side, itself included, could use on its next turn. */
+export interface Exploit {
+  user: Unit;
+  read: SkillRead;
+}
+
 /** Answers worked out once per command and reused while plans are weighed. */
 export interface Memo {
   /** The rules its allies could apply on their next turn; null until somebody asks. */
   allyRules: AllyRule[] | null;
+  /** The payoffs its side could cash in on its next turns; null until somebody asks. */
+  exploits: Exploit[] | null;
+  /** Whether a skill's trigger holds on a unit other than the user: it does not depend on where the user stands. */
+  triggers: Map<string, boolean>;
+  /** Cells worth aiming each ground skill at. */
+  aims: Map<string, Set<number>>;
+  /** For each of the unit's skills, its skills with a payoff (D28) that it could open and still pay for this turn. */
+  openers: Map<string, SkillRead[]>;
   strikes: Map<string, number>;
   hitChances: Map<string, number>;
   damages: Map<string, number>;
   powers: Map<string, number>;
   mobility: Map<string, number>;
+  blows: Map<string, number>;
   riders: Map<string, number>;
   resourceWorth: Map<string, number>;
   enterHarm: Map<number, { harm: number; stops: boolean }>;
@@ -83,8 +98,26 @@ export interface Situation {
   profile: Profile;
   /** The unit's loadout as it reads it, numbers included. */
   skills: SkillRead[];
+  /** The job resources the unit held when `skills` was read: what their numbers assume. */
+  held: Readonly<Record<string, number>>;
   /** Skills that can be used right now. */
   usable: SkillRead[];
+  /** True when the unit can pay for a basic attack right now (D29). */
+  strikes: boolean;
+  /** True until the unit has spent an action point this turn. */
+  fresh: boolean;
+  /** Mana kept back for a heal: skills that do not heal leave at least this much. */
+  reserve: number;
+  /** The cheapest thing the unit could ever spend action points on: with less left, it is done acting. */
+  cheapest: number;
+  /**
+   * While a turn is planned ahead (`turn.ts`): the chance that each unit is
+   * already down by what the plan did before, and the worth the plan was
+   * credited for what lingers on each enemy (lost if it then downs it). Both
+   * are empty when the fight is read as it is.
+   */
+  down: Map<string, number>;
+  credit: Map<string, number>;
   /** How far the unit likes to fight from. */
   reach: number;
   /** Ambushers: true while waiting for a target to come close. */
@@ -109,7 +142,7 @@ export interface Situation {
   packLead: number | null;
   /** Walking distances from each enemy, for profiles that care about being reached. */
   enemyFields: Map<string, Int16Array>;
-  /** What each enemy's basic attack is expected to do to `me`. */
+  /** What each enemy's basic attacks are expected to do to `me` in a turn. */
   threat: Map<string, number>;
   /** Enemies with none of their friends within two hexes. */
   isolated: Set<string>;
@@ -182,14 +215,8 @@ export function survey(content: Content, state: CombatState, leader?: Unit): Sit
   // companion keeps none back: the order of its rules says what comes first.
   const healCosts = skills.filter((s) => s.use === "heal" && s.mana > 0).map((s) => s.mana);
   const reserve = healCosts.length > 0 && !leader ? Math.min(...healCosts) : 0;
-  const usable =
-    turn.actionPoints <= 0
-      ? []
-      : skills.filter(
-          (s) =>
-            skillBlocker(content, state, s.id) === null &&
-            (s.use === "heal" || s.mana === 0 || me.mana - s.mana >= reserve),
-        );
+  const usable = usableSkills(content, state, me, skills, reserve);
+  const cheapest = skills.reduce((least, s) => Math.min(least, s.ap), attackCost(me));
 
   const isolated = new Set<string>();
   const engaged = new Set<string>();
@@ -244,7 +271,7 @@ export function survey(content: Content, state: CombatState, leader?: Unit): Sit
       : strikeEstimate(content, state, e, me, { withBlock: true }) *
         critBonusOf(content, e) *
         strikeHitChance(content, e, me);
-    threat.set(e.id, blow);
+    threat.set(e.id, blow * blowsPerTurn(content, e));
     if (profile.caution > 0) enemyFields.set(e.id, walkField(state, [e.position]));
   }
 
@@ -280,7 +307,14 @@ export function survey(content: Content, state: CombatState, leader?: Unit): Sit
     unitAt,
     profile,
     skills,
+    held: me.resources,
     usable,
+    strikes: canStrike(state, me),
+    fresh: turn.actionPoints >= actionPointsPerTurn(content, me),
+    reserve,
+    cheapest,
+    down: new Map(),
+    credit: new Map(),
     reach,
     holding,
     toFight,
@@ -301,11 +335,16 @@ export function survey(content: Content, state: CombatState, leader?: Unit): Sit
     critBonus: critBonusOf(content, me),
     memo: {
       allyRules: null,
+      exploits: null,
+      triggers: new Map(),
+      aims: new Map(),
+      openers: new Map(),
       strikes: new Map(),
       hitChances: new Map(),
       damages: new Map(),
       powers: new Map(),
       mobility: new Map(),
+      blows: new Map(),
       riders: new Map(),
       resourceWorth: new Map(),
       enterHarm: new Map(),
@@ -313,6 +352,30 @@ export function survey(content: Content, state: CombatState, leader?: Unit): Sit
     },
   };
 }
+
+/** The skills of a loadout the unit could use right now: ready, paid for, and leaving the mana a heal needs. */
+export function usableSkills(
+  content: Content,
+  state: CombatState,
+  me: Unit,
+  skills: readonly SkillRead[],
+  reserve: number,
+): SkillRead[] {
+  if (!state.turn || state.turn.actionPoints <= 0) return [];
+  return skills.filter(
+    (s) =>
+      skillBlocker(content, state, s.id) === null &&
+      (s.use === "heal" || s.mana === 0 || me.mana - s.mana >= reserve),
+  );
+}
+
+/** Basic attacks a unit can pay for in one of its turns (D29): at least one, so that nobody counts for nothing. */
+export const blowsPerTurn = (content: Content, unit: Unit): number =>
+  Math.max(1, Math.floor(actionPointsPerTurn(content, unit) / Math.max(1, attackCost(unit))));
+
+/** True when the unit whose turn it is can pay for a basic attack (D29). */
+export const canStrike = (state: CombatState, me: Unit): boolean =>
+  state.turn !== null && state.turn.actionPoints >= attackCost(me);
 
 /** The same fight with the current unit standing somewhere else, to ask the engine "what if". */
 export const standingAt = (sit: Situation, h: Hex): CombatState => ({

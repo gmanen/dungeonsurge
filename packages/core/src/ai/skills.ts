@@ -4,9 +4,10 @@
  * (D17):
  *
  * - who it is aimed at, how far and over which area (`targeting`);
- * - what it costs: cooldown, mana, what it `requires`;
+ * - what it costs: action points, cooldown, mana, what it `requires`;
  * - its `effects`, in order: strikes, damage, heals, statuses, terrain,
- *   pushes, dashes and job resources gained or spent.
+ *   pushes, dashes and job resources gained or spent;
+ * - its `payoff`: what it gains when a setup is in place (D28).
  *
  * The numbers of each effect come from the engine (`skillSummary`), worked
  * out for the unit: its level in the skill, what the skill inherits from the
@@ -23,7 +24,7 @@ import {
   type SkillEffect,
   type Targeting,
 } from "@dungeonsurge/content";
-import { skillSummary, type EffectSummary } from "../combat/skill-effects.ts";
+import { skillSummary, type EffectSummary, type PayoffSummary } from "../combat/skill-effects.ts";
 import type { Unit } from "../combat/types.ts";
 
 export type SkillUse =
@@ -47,6 +48,8 @@ export interface SkillShape {
   readonly use: SkillUse;
   readonly cooldown: number;
   readonly mana: number;
+  /** Action points one use costs (D29). */
+  readonly ap: number;
   /** True when the area can cover more than one hex. */
   readonly wide: boolean;
   /** How far from the aimed hex the area can stretch, in hexes. */
@@ -62,6 +65,8 @@ export interface SkillShape {
 /** A skill as one unit would use it: its shape, plus each effect with its numbers for that unit. */
 export interface SkillRead extends SkillShape {
   readonly effects: readonly EffectSummary[];
+  /** What it gains when one of its setups is in place (D28), with its numbers; null without a payoff. */
+  readonly payoff: PayoffSummary | null;
 }
 
 /** Whose side the units an effect applies to are on, seen from the user. */
@@ -172,6 +177,7 @@ export function skillShape(content: Content, skillId: string): SkillShape | null
         targeting,
         cooldown: skill.cooldown ?? 0,
         mana: skill.cost?.mana ?? 0,
+        ap: skill.cost?.ap ?? 0,
         wide,
         spread: wide ? Math.max(1, targeting.area.size) : 0,
         ...classify(content, skill, targeting),
@@ -196,7 +202,8 @@ export function loadoutShapes(content: Content, unit: Unit): SkillShape[] {
 export function readSkill(content: Content, unit: Unit, skillId: string): SkillRead | null {
   const shape = (unit.skills[skillId] ?? 0) > 0 ? skillShape(content, skillId) : null;
   if (!shape) return null;
-  return { ...shape, effects: skillSummary(content, unit, skillId)?.effects ?? [] };
+  const summary = skillSummary(content, unit, skillId);
+  return { ...shape, effects: summary?.effects ?? [], payoff: summary?.payoff ?? null };
 }
 
 /** Every active skill in the unit's loadout, in loadout order. */
