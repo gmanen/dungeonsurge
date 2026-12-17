@@ -9,7 +9,37 @@ import {
   type ActionState,
   type StepOptions,
 } from "../../src/index.ts";
-import { spec, sureContent, type Placement } from "../helpers.ts";
+import { spec, sureContent as baseContent, type Placement } from "../helpers.ts";
+
+/**
+ * The tuning these tests state their rules with (a turn of 3 s, 3 movement =
+ * 2.4 hexes/s...), so that retuning `rules.action` in the data does not
+ * rewrite the rules' tests. Tests of the data's own numbers read the data.
+ */
+export const TEST_ACTION_RULES: Content["rules"]["action"] = {
+  tickSeconds: 0.05,
+  secondsPerTurn: 3,
+  speed: { perMovement: 0.8 },
+  actionPoints: { bankTurns: 1 },
+  windup: { base: 0.1, perAp: 0.05, area: 0, monsterFactor: 2 },
+  dodge: { hexes: 2, seconds: 0.25, cooldown: 2 },
+  hitRoll: false,
+  aiThinkSeconds: 0.25,
+};
+
+const pinnedCache = new WeakMap<Content, Content>();
+/** `c` with the action tuning of these tests. */
+export function pinned(c: Content): Content {
+  let out = pinnedCache.get(c);
+  if (!out) {
+    out = { ...c, rules: { ...c.rules, action: TEST_ACTION_RULES } };
+    pinnedCache.set(c, out);
+  }
+  return out;
+}
+
+/** The sure-hit test content with the tests' action tuning. */
+export const sureContent = pinned(baseContent);
 
 /** Starts a real-time fight on an empty arena (ids p1, p2... and m1, m2... as in `startFight`). */
 export function actionFight(
@@ -21,7 +51,7 @@ export function actionFight(
     content?: Content;
   } = {},
 ): ActionState {
-  return createActionFight(options.content ?? sureContent, {
+  return createActionFight(pinned(options.content ?? baseContent), {
     seed: options.seed ?? 1,
     arenaRadius: options.radius ?? 5,
     blocked: (options.blocked ?? []).map(([q, r]) => hex(q, r)),
@@ -40,7 +70,7 @@ export function play(
   input: ActionInput | ((s: ActionState) => ActionInput) = {},
   options: StepOptions & { content?: Content } = {},
 ): { state: ActionState; events: Array<ActionEvent & { time: number }> } {
-  const c = options.content ?? sureContent;
+  const c = pinned(options.content ?? baseContent);
   const events: Array<ActionEvent & { time: number }> = [];
   const end = state.time + seconds - 1e-6;
   // A finished fight no longer advances.
@@ -70,4 +100,14 @@ export function ofType<T extends ActionEvent["type"]>(
   type: T,
 ): Array<Extract<ActionEvent, { type: T }>> {
   return events.filter((e): e is Extract<ActionEvent, { type: T }> => e.type === type);
+}
+
+/** The test content with some of the tests' action tuning changed (kept as it is by the helpers). */
+export function withActionRules(change: Partial<Content["rules"]["action"]>): Content {
+  const out = {
+    ...baseContent,
+    rules: { ...baseContent.rules, action: { ...TEST_ACTION_RULES, ...change } },
+  };
+  pinnedCache.set(out, out);
+  return out;
 }

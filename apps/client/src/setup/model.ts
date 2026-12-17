@@ -51,7 +51,7 @@ export const MODE_NAMES: Record<CombatMode, string> = {
 export const MODE_TITLES: Record<CombatMode, string> = {
   turn: "Turns: each unit acts in its turn, as long as you need to decide.",
   action:
-    "Real time (prototype): walk with ZQSD / WASD, aim with the mouse, click to attack, 1 to 5 for skills, Space to dodge.",
+    "Real time with pause (prototype): Space pauses and you still give orders; walk with ZQSD / WASD, aim with the mouse, click to attack, 1 to 5 for skills, F to dodge.",
 };
 
 /** Everything needed to start a fight. */

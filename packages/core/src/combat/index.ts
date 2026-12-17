@@ -22,3 +22,5 @@ export { dashPath } from "./movement.ts";
 export { actionPointsPerTurn, attackCost, effectiveMovement } from "./statuses.ts";
 export { unitResources, resourceMax } from "./passives.ts";
 export type { ResourcePool } from "./passives.ts";
+export { setupCallout, payoffCallout, statusesAlliesExploit } from "./callouts.ts";
+export type { Callout, NameOf } from "./callouts.ts";

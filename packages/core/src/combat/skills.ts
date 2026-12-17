@@ -184,7 +184,17 @@ export function useSkill(ctx: Ctx, unit: Unit, skillId: string, target: Hex): st
   const refusal = skillTargetRefusal(ctx.content, ctx.state, skillId, target);
   if (refusal !== null) return refusal;
 
-  const area = skillArea(ctx.content, ctx.state, skillId, target);
+  castSkill(ctx, unit, skill, target, skillArea(ctx.content, ctx.state, skillId, target));
+  return null;
+}
+
+/**
+ * Pays for a skill and resolves it on `area`, with no check of its target:
+ * for callers that checked already, or that lock an area in advance (the
+ * real-time mode's area skills land on the pattern shown, whoever stands there).
+ */
+export function castSkill(ctx: Ctx, unit: Unit, skill: Skill, target: Hex, area: Hex[]): void {
+  const skillId = skill.id;
   if (skill.cost?.ap) changeActionPoints(ctx, unit, -skill.cost.ap);
   if (skill.cost?.mana) changeMana(ctx, unit, -skill.cost.mana);
   if (skill.cooldown) unit.cooldowns[skillId] = skill.cooldown;
@@ -194,5 +204,4 @@ export function useSkill(ctx: Ctx, unit: Unit, skillId: string, target: Hex): st
   removeFlagged(ctx, unit, "hidden");
 
   resolveEffects(ctx, unit, skill, target, area);
-  return null;
 }

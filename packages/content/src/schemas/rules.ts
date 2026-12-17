@@ -80,12 +80,15 @@ export const ActionRulesSchema = z.strictObject({
   actionPoints: z.strictObject({ bankTurns: z.number().min(1) }),
   /**
    * Seconds between starting an attack or a skill and its effect:
-   * base + perAp * its cost in action points, times monsterFactor for monsters
+   * base + perAp * its cost in action points, plus `area` for a skill that
+   * covers more than one hex (its pattern is shown on the ground meanwhile),
+   * times monsterFactor for monsters
    * (their blows are telegraphed so the player can step out of the way).
    */
   windup: z.strictObject({
     base: z.number().nonnegative(),
     perAp: z.number().nonnegative(),
+    area: z.number().nonnegative(),
     monsterFactor: z.number().min(1),
   }),
   /** The dodge: a quick dash of `hexes` lasting `seconds`, during which aimed blows miss. */

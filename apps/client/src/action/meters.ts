@@ -54,3 +54,8 @@ export function durationText(seconds: number): string {
   if (minutes === 0) return `${rest} s`;
   return rest === 0 ? `${minutes} min` : `${minutes} min ${rest} s`;
 }
+
+/** "1.6 s": the seconds before a blow being wound up goes off (fight seconds). */
+export function countdownText(cast: Pick<Cast, "resolvesAt">, time: number): string {
+  return secondsText(Math.max(0, cast.resolvesAt - time)) || "0.0 s";
+}

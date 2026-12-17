@@ -10,7 +10,11 @@
         "type": "damageOverTime",
         "kind": "pure"
       }
-    ]
+    ],
+    "callouts": {
+      "setup": ["{target}'s bleeding, press them!", "Opening {target} up, follow through!"],
+      "payoff": ["Smell the blood!", "On it!", "Finishing the cut!"]
+    }
   },
   {
     "id": "poison",
@@ -23,7 +27,11 @@
         "type": "damageOverTime",
         "kind": "pure"
       }
-    ]
+    ],
+    "callouts": {
+      "setup": ["{target}'s poisoned, keep at them!", "Venom's in {target}, go!"],
+      "payoff": ["On it!", "Let the poison work!"]
+    }
   },
   {
     "id": "slow",
@@ -36,7 +44,15 @@
         "type": "movement",
         "perPotency": -1
       }
-    ]
+    ],
+    "callouts": {
+      "setup": [
+        "{target}'s slowed, close in!",
+        "Slowing {target}, catch them!",
+        "{target} can't run now!"
+      ],
+      "payoff": ["Got them!", "On it!", "Too slow!"]
+    }
   },
   {
     "id": "root",
@@ -44,7 +60,11 @@
     "color": "#7d6608",
     "description": "Cannot move.",
     "polarity": "debuff",
-    "flags": ["root"]
+    "flags": ["root"],
+    "callouts": {
+      "setup": ["{target} is pinned, go!", "Holding {target} in place, hit them!"],
+      "payoff": ["Stuck? Good.", "On it!", "Not going anywhere!"]
+    }
   },
   {
     "id": "stunned",
@@ -52,7 +72,11 @@
     "color": "#8e44ad",
     "description": "Loses its turn and cannot react.",
     "polarity": "debuff",
-    "flags": ["stun"]
+    "flags": ["stun"],
+    "callouts": {
+      "setup": ["{target} is reeling, now!", "Stunned {target}, strike!"],
+      "payoff": ["On it!", "While they're dazed!"]
+    }
   },
   {
     "id": "taunted",
@@ -60,7 +84,14 @@
     "color": "#d35400",
     "description": "Can only attack whoever provoked it.",
     "polarity": "debuff",
-    "flags": ["taunt"]
+    "flags": ["taunt"],
+    "callouts": {
+      "setup": [
+        "{target} only has eyes for me, take your shots!",
+        "I've got {target}'s attention, hit them!"
+      ],
+      "payoff": ["Sitting duck!", "On it!", "Thanks for the distraction!"]
+    }
   },
   {
     "id": "hidden",
@@ -85,7 +116,15 @@
         "type": "hitChance",
         "perPotency": 1
       }
-    ]
+    ],
+    "callouts": {
+      "setup": [
+        "Blessing you, {target}, go!",
+        "The light is with you, {target}!",
+        "You're blessed, {target}, strike!"
+      ],
+      "payoff": ["I feel it!", "With the light!", "On it!"]
+    }
   },
   {
     "id": "rallied",
@@ -138,7 +177,15 @@
         "type": "damageDealt",
         "perPotency": -0.25
       }
-    ]
+    ],
+    "callouts": {
+      "setup": [
+        "I'm breaking {target}'s guard, get them!",
+        "{target} is weakened, hit now!",
+        "Softening up {target}, go!"
+      ],
+      "payoff": ["On it!", "Weak? Not for long.", "Taking the opening!"]
+    }
   },
   {
     "id": "suppressed",
@@ -179,7 +226,15 @@
     "name": "Marked",
     "color": "#e67e22",
     "description": "Pointed out to the party. Does nothing by itself: some skills hit a Marked enemy harder.",
-    "polarity": "debuff"
+    "polarity": "debuff",
+    "callouts": {
+      "setup": [
+        "{target} is marked, focus them!",
+        "Marking {target}, take the shot!",
+        "There, {target}! Hit that one!"
+      ],
+      "payoff": ["I see the mark!", "On it!", "Marked and done!"]
+    }
   },
   {
     "id": "exposed",
@@ -192,7 +247,15 @@
         "type": "damageTaken",
         "perPotency": 1
       }
-    ]
+    ],
+    "callouts": {
+      "setup": [
+        "I'm breaking {target}'s armour, get them!",
+        "{target}'s armour is cracked, strike!",
+        "Armour's down on {target}!"
+      ],
+      "payoff": ["On it!", "Through the cracks!", "Got the opening!"]
+    }
   },
   {
     "id": "inspired",
@@ -205,6 +268,14 @@
         "type": "actionPoints",
         "perPotency": 1
       }
-    ]
+    ],
+    "callouts": {
+      "setup": [
+        "Go, {target}, you've got this!",
+        "{target}, now's your moment!",
+        "Push, {target}!"
+      ],
+      "payoff": ["Right behind you!", "On it!", "Here I go!"]
+    }
   }
 ]

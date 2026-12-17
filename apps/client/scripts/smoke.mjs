@@ -28,7 +28,8 @@
  *  6. action combat (the real-time A/B prototype, GDD 6.8), from a deep link
  *     with mode=action: the clock runs, the player's character walks on the
  *     keys of any layout (KeyW/A/S/D by position), a click attacks the enemy
- *     nearest the pointer, a digit key uses a skill, Space dodges, P and Esc
+ *     nearest the pointer, Space pauses (and orders given then wait in the
+ *     queue), F dodges, the game speed control works, P and Esc
  *     pause and resume, and the setup screen remembers the mode.
  *
  * `SMOKE_ONLY=action` (any part of a pass's name) runs only the passes that match.
@@ -1336,8 +1337,19 @@ async function until(page, predicate, arg, message) {
   }
 }
 
-/** Pass 6: action combat in real time. */
+/** The action settings a pass starts with: no auto-pause, so the clock checks are not cut short. */
+const QUIET_ACTION = {
+  speed: 1,
+  autoPause: { enemyArea: false, allyLow: false, leaderLow: false, queueEmpty: false },
+};
+
+/** Pass 6: action combat in real time with pause. */
 async function actionFight(page, origin) {
+  await page.addInitScript((quiet) => {
+    if (!localStorage.getItem("dungeonsurge.action.v1")) {
+      localStorage.setItem("dungeonsurge.action.v1", JSON.stringify(quiet));
+    }
+  }, QUIET_ACTION);
   await page.goto(`${origin}/`);
   await expectSetup(page);
   const ids = await page.evaluate(() => {
@@ -1418,9 +1430,12 @@ async function actionFight(page, origin) {
   );
   step(`walks on ${walked.join(", ")}`);
 
-  // A click attacks the enemy nearest the pointer.
+  // A click attacks the enemy nearest the pointer. Paused first: on a slow
+  // machine the rat would move between reading where it is and the click,
+  // and an attack on an enemy out of reach waits in the queue while Brakk walks.
   const enemy = await page.evaluate(() => {
     const action = window.__ds.action;
+    action.setPaused(true);
     const team = action.state.combat.units[action.leader].team;
     const unit = Object.values(action.state.combat.units).find((u) => !u.downed && u.team !== team);
     if (!unit) return null;
@@ -1432,35 +1447,155 @@ async function actionFight(page, origin) {
   await page.mouse.up();
   await until(
     page,
-    (id) => window.__ds.action.acts.some((act) => act.type === "attack" && act.target === id),
+    (id) =>
+      window.__ds.action.acts.some((act) => act.type === "attack" && act.target === id) ||
+      window.__ds.action.queue.some((name) => /attack/i.test(name)),
     enemy.id,
     "a click on an enemy sent no attack on it",
   );
+  await page.keyboard.press("Backspace");
+  await page.evaluate(() => window.__ds.action.setPaused(false));
   step(`a click attacks the enemy under the pointer (${enemy.id})`);
 
-  // A skill key by position: Digit1 is the key printed 1, without Shift on AZERTY too.
+  // Real time with pause: Space pauses, and the clock stands still.
+  await page.keyboard.press("Space");
+  await page.waitForSelector(".pause-banner:not([hidden])", { timeout: TIMEOUT });
+  const frozen = await page.evaluate(() => window.__ds.action.time);
+  await page.waitForTimeout(400);
+  const still = await page.evaluate(() => ({
+    time: window.__ds.action.time,
+    paused: window.__ds.action.paused,
+    controls: document.querySelector(".controls-list")?.textContent ?? "",
+    acts: window.__ds.action.acts.length,
+  }));
+  check(still.paused && still.time === frozen, "the clock runs on while the fight is paused");
+  check(
+    /ZQSD|WASD|[A-Z]{4}/.test(still.controls),
+    "the controls list does not name the walking keys",
+  );
+  step(`Space pauses at ${frozen.toFixed(2)} s`);
+
+  // Paused, orders wait in the queue: a skill key, then Shift + F for a dodge after it.
+  let queued = [];
   if (start.loadout.length > 0) {
     await page.keyboard.press("Digit1");
-    await until(
-      page,
-      () =>
-        window.__ds.action.acts.some((act) => act.type === "skill") ||
-        window.__ds.action.notice !== "",
-      null,
-      "the key 1 neither used a skill nor said why not",
+    await page.keyboard.down("Shift");
+    await page.keyboard.press("KeyF");
+    await page.keyboard.up("Shift");
+    queued = await page.evaluate(() => [...window.__ds.action.queue]);
+    const paused = await page.evaluate(() => ({
+      acts: window.__ds.action.acts.length,
+      chips: document.querySelectorAll(".action-queue .queue-chip").length,
+      notice: window.__ds.action.notice,
+    }));
+    check(
+      queued.length === 2 || paused.notice !== "",
+      `paused, key 1 and Shift + F did not queue two orders (${queued.join(", ")}) nor say why`,
     );
-    const sent = await page.evaluate(() => window.__ds.action.acts.find((a) => a.type === "skill"));
-    step(sent ? `key 1 uses ${sent.skill}` : "key 1 says why the skill cannot be used");
+    check(paused.acts === still.acts, "paused, an order went to the engine at once");
+    check(
+      paused.chips === queued.length,
+      `the queue on screen shows ${paused.chips} orders, not ${queued.length}`,
+    );
+    step(`paused, key 1 and Shift + F queue: ${queued.join(" then ")}`);
+    if (process.env.SMOKE_SHOTS && start.loadout.length >= 2) {
+      // Holding a skill key while paused shows its area; the order would go on release.
+      await page.keyboard.down("Digit2");
+      await page.waitForTimeout(150);
+      await page.screenshot({ path: join(process.env.SMOKE_SHOTS, "action-queue.png") });
+      await page.keyboard.press("Backspace");
+      await page.keyboard.up("Digit2");
+      check(
+        (await page.evaluate(() => window.__ds.action.queue.length)) === 1,
+        "a skill key let go while paused did not add its order after Backspace cleared the queue",
+      );
+      await page.keyboard.press("Backspace");
+      await page.keyboard.press("Digit1");
+      await page.keyboard.down("Shift");
+      await page.keyboard.press("KeyF");
+      await page.keyboard.up("Shift");
+    }
   }
 
+  // Resume: the queue runs, the skill first.
+  const before = await page.evaluate(() => window.__ds.action.events.length);
   await page.keyboard.press("Space");
+  await page.waitForSelector(".pause-banner[hidden]", { state: "attached", timeout: TIMEOUT });
+  if (queued.length > 0) {
+    // The skill may wait for action points or walk into reach first: give it a while.
+    await page
+      .waitForFunction(
+        (from) => {
+          const action = window.__ds.action;
+          const mine = action.events
+            .slice(from)
+            .some(
+              (e) =>
+                (e.type === "castStarted" && e.unit === action.leader && e.cast.kind === "skill") ||
+                (e.type === "dodged" && e.unit === action.leader),
+            );
+          return mine || (action.queue.length === 0 && action.notice !== "");
+        },
+        before,
+        { timeout: 15000 },
+      )
+      .catch(() => {
+        throw new Error("after the resume, the queued orders neither started nor said why not");
+      });
+    const ran = await page.evaluate(
+      (from) =>
+        window.__ds.action.events
+          .slice(from)
+          .filter((e) => e.unit === window.__ds.action.leader)
+          .filter((e) => e.type === "castStarted" || e.type === "dodged" || e.type === "refused")
+          .map((e) => (e.type === "castStarted" ? `${e.cast.skill ?? "attack"}` : e.type)),
+      before,
+    );
+    step(`Space resumes; the queue runs: ${ran.join(", ") || "nothing (it said why)"}`);
+  }
+  const resumedAt = await page.evaluate(() => window.__ds.action.time);
+  await page.waitForTimeout(300);
+  check(
+    (await page.evaluate(() => window.__ds.action.time)) > resumedAt,
+    "the clock did not run again after Space",
+  );
+
+  // F dodges (Space pauses now).
+  const dodges = await page.evaluate(
+    () => window.__ds.action.acts.filter((act) => act.type === "dodge").length,
+  );
+  await page.keyboard.press("KeyF");
   await until(
     page,
-    () => window.__ds.action.acts.some((act) => act.type === "dodge"),
-    null,
-    "Space sent no dodge",
+    (n) => window.__ds.action.acts.filter((act) => act.type === "dodge").length > n,
+    dodges,
+    "F sent no dodge",
   );
-  step("Space dodges");
+  step("F dodges");
+
+  // Game speed: at 0.5x a real second is half a second of fight.
+  await page.click('[data-speed="0.5"]');
+  const slow0 = await page.evaluate(() => window.__ds.action.time);
+  await page.waitForTimeout(1000);
+  const slow1 = await page.evaluate(() => ({
+    time: window.__ds.action.time,
+    speed: window.__ds.action.speed,
+    kept: localStorage.getItem("dungeonsurge.action.v1") ?? "",
+  }));
+  const ran = slow1.time - slow0;
+  check(slow1.speed === 0.5, `the speed control did not set 0.5x (${slow1.speed})`);
+  check(ran > 0.25 && ran < 0.75, `at 0.5x, a real second ran ${ran.toFixed(2)} s of fight`);
+  check(/"speed":0.5/.test(slow1.kept), "the game speed is not kept for the next visit");
+  await page.click('[data-speed="1"]');
+  step(`speed 0.5x: one real second ran ${ran.toFixed(2)} s of fight`);
+
+  // H shows the controls, without hiding the arena.
+  await page.keyboard.press("KeyH");
+  check(
+    await page.isVisible(".action-help .controls-list"),
+    "H does not show the list of controls",
+  );
+  await page.keyboard.press("KeyH");
 
   if (process.env.SMOKE_SHOTS) {
     await page.keyboard.down("Digit1");
@@ -1471,28 +1606,24 @@ async function actionFight(page, origin) {
 
   // Pause and resume: P, then Esc.
   await page.keyboard.press("KeyP");
-  await page.waitForSelector(".pause-overlay:not([hidden])", { timeout: TIMEOUT });
-  const frozen = await page.evaluate(() => window.__ds.action.time);
-  await page.waitForTimeout(400);
-  const still = await page.evaluate(() => ({
-    time: window.__ds.action.time,
-    paused: window.__ds.action.paused,
-    controls: document.querySelector(".controls-list")?.textContent ?? "",
-  }));
-  check(still.paused && still.time === frozen, "the clock runs on while the fight is paused");
+  await page.waitForSelector(".pause-banner:not([hidden])", { timeout: TIMEOUT });
+  const frozenP = await page.evaluate(() => window.__ds.action.time);
+  await page.waitForTimeout(300);
   check(
-    /ZQSD|WASD|[A-Z]{4}/.test(still.controls),
-    "the pause screen does not list the walking keys",
+    (await page.evaluate(() => window.__ds.action.time)) === frozenP,
+    "the clock runs on after P",
   );
   if (process.env.SMOKE_SHOTS) {
+    await page.keyboard.press("KeyH");
     await page.screenshot({ path: join(process.env.SMOKE_SHOTS, "action-paused.png") });
+    await page.keyboard.press("KeyH");
   }
   await page.keyboard.press("Escape");
-  await page.waitForSelector(".pause-overlay[hidden]", { state: "attached", timeout: TIMEOUT });
+  await page.waitForSelector(".pause-banner[hidden]", { state: "attached", timeout: TIMEOUT });
   await page.waitForTimeout(300);
   const resumed = await page.evaluate(() => window.__ds.action.time);
-  check(resumed > frozen, "the clock did not run again after Esc");
-  step(`P pauses at ${frozen.toFixed(2)} s, Esc resumes`);
+  check(resumed > frozenP, "the clock did not run again after Esc");
+  step(`P pauses at ${frozenP.toFixed(2)} s, Esc resumes`);
 
   // Headless steps for scripts: 60 steps are 3 seconds of fight.
   const stepped = await page.evaluate(() => {
@@ -1507,6 +1638,31 @@ async function actionFight(page, origin) {
   check(stepped.after > stepped.before, "headless steps do not advance the fight");
   step(`headless steps: ${stepped.before.toFixed(2)} s to ${stepped.after.toFixed(2)} s`);
 
+  // Callouts: on Autoplay, a party built around setups (D28) says what it does.
+  const said = await page.evaluate(() => {
+    const action = window.__ds.action;
+    action.setAuto(true);
+    for (let i = 0; i < 40 && action.callouts.length === 0 && !action.state.combat.winner; i++) {
+      action.steps(20);
+    }
+    action.setAuto(false);
+    return {
+      callouts: [...action.callouts],
+      lines: action.log.filter((line) => /: “.+”$/.test(line)),
+    };
+  });
+  if (said.callouts.length > 0) {
+    check(said.lines.length > 0, "a callout was said but the log does not quote it");
+    step(`callouts in the log: ${said.lines.slice(0, 2).join(" | ")}`);
+  } else {
+    step("no callout in this fight (optional)");
+  }
+  if (process.env.SMOKE_SHOTS) {
+    await page.screenshot({ path: join(process.env.SMOKE_SHOTS, "action-callouts.png") });
+  }
+
+  await actionTelegraph(page, origin);
+
   // Back to setup: the mode is remembered; turn-based still opens the turn screen.
   await page.click(".action-screen .back");
   await expectSetup(page);
@@ -1519,6 +1675,102 @@ async function actionFight(page, origin) {
     "turn-based was chosen but the mode did not change",
   );
   step("back on the setup screen: the mode is remembered, and turn-based opens the turn screen");
+}
+
+/**
+ * An enemy's area skill, painted with its countdown: in a fight where a
+ * monster has one, on Autoplay, with the auto-pause on area skills. Skipped
+ * when no monster of the data has an area skill.
+ */
+async function actionTelegraph(page, origin) {
+  const found = await page.evaluate(() => {
+    const { content } = window.__ds;
+    const skills = new Map(content.skills.map((s) => [s.id, s]));
+    // A harmful area skill: covers several hexes and deals damage.
+    const area = (id) => {
+      const skill = skills.get(id);
+      const shape = skill?.targeting?.area.shape;
+      const hurts = (skill?.effects ?? []).some((e) => e.type === "damage" || e.type === "strike");
+      return shape !== undefined && shape !== "single" && hurts;
+    };
+    const monsters = new Set(
+      content.monsters.filter((m) => (m.skills ?? []).some((s) => area(s))).map((m) => m.id),
+    );
+    const encounter = content.encounters.find((e) =>
+      e.monsters.some((m) => monsters.has(m.monster)),
+    );
+    return encounter ? { encounter: encounter.id, party: content.parties[0]?.id } : null;
+  });
+  if (!found) {
+    step("no monster has an area skill: no telegraph to show");
+    return;
+  }
+  await page.evaluate(() => {
+    localStorage.setItem(
+      "dungeonsurge.action.v1",
+      JSON.stringify({
+        speed: 1,
+        autoPause: { enemyArea: true, allyLow: false, leaderLow: false, queueEmpty: false },
+      }),
+    );
+  });
+  await page.goto(
+    `${origin}/?encounter=${found.encounter}&party=${found.party}&seed=3&mode=action&auto=1`,
+  );
+  await page.waitForFunction(() => window.__ds?.screen === "action", null, { timeout: TIMEOUT });
+  await page.waitForSelector(".action-screen canvas", { timeout: TIMEOUT });
+  // Headless steps until a monster starts an area skill (and the fight pauses by itself, if it can hurt).
+  const cast = await page.evaluate(() => {
+    const action = window.__ds.action;
+    action.setPaused(true);
+    action.setPaused(false);
+    const skills = new Map(window.__ds.content.skills.map((s) => [s.id, s]));
+    const team = action.state.combat.units[action.leader].team;
+    const seen = () =>
+      action.events.find(
+        (e) =>
+          e.type === "castStarted" &&
+          e.cast.kind === "skill" &&
+          e.cast.area.length > 1 &&
+          action.state.combat.units[e.unit]?.team !== team &&
+          (skills.get(e.cast.skill)?.effects ?? []).some((x) => x.type === "damage"),
+      );
+    for (let i = 0; i < 1200 && !seen() && !action.state.combat.winner; i++) {
+      if (action.paused) break;
+      action.steps(1);
+    }
+    const event = seen();
+    if (!event) return null;
+    // Stand still where the windup is: paused (by itself or by us).
+    action.setPaused(true);
+    return {
+      skill: event.cast.skill,
+      unit: event.unit,
+      reason: action.pauseReason,
+      winding: action.state.bodies[event.unit]?.cast !== null,
+    };
+  });
+  if (!cast) {
+    step("no monster cast an area skill in this fight");
+    return;
+  }
+  await page.waitForTimeout(250);
+  const shown = await page.evaluate(() => ({
+    banner: !document.querySelector(".pause-banner")?.hidden,
+    reason: document.querySelector(".pause-reason")?.textContent ?? "",
+    ticker: document.querySelector(".action-ticker")?.textContent ?? "",
+  }));
+  check(shown.banner, "the fight paused but the Paused banner is not on screen");
+  check(
+    shown.ticker.includes("winds up"),
+    `the ticker does not say who winds up what: "${shown.ticker}"`,
+  );
+  step(
+    `${cast.unit} winds up ${cast.skill}${cast.reason ? `: "${cast.reason}"` : " (it only helps its side: no auto-pause)"}`,
+  );
+  if (process.env.SMOKE_SHOTS) {
+    await page.screenshot({ path: join(process.env.SMOKE_SHOTS, "action-telegraph.png") });
+  }
 }
 
 async function main() {

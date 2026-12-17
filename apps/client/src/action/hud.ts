@@ -18,6 +18,7 @@ import type { UnitLabel } from "../labels.ts";
 import { payoffPreviews } from "../rules.ts";
 import { formatNumber } from "../text.ts";
 import { skillTarget } from "./aim.ts";
+import { orderName, type Order } from "./orders.ts";
 import { apSegments, castProgress, cooldownSeconds, cooldownShare, secondsText } from "./meters.ts";
 
 type Name = (id: string) => string;
@@ -183,7 +184,8 @@ export interface SkillBarView {
 export function createSkillBar(
   content: Content,
   leader: Unit | undefined,
-  press: (slot: number | "attack") => void,
+  /** A slot clicked; `shift` adds its order to the queue. */
+  press: (slot: number | "attack", shift: boolean) => void,
 ): { element: HTMLElement; notice: HTMLElement; update(view: SkillBarView): void } {
   const skills = indexContent(content).skills;
   const loadout = leader?.loadout.slice(0, 5) ?? [];
@@ -214,7 +216,7 @@ export function createSkillBar(
   }
 
   const attack = slotButton("Click", "Attack", leader ? `${leader.attack.ap} AP` : "", null);
-  attack.element.addEventListener("click", () => press("attack"));
+  attack.element.addEventListener("click", (e) => press("attack", e.shiftKey));
   slots.push(attack);
   loadout.forEach((id, i) => {
     const skill = skills.get(id);
@@ -225,7 +227,7 @@ export function createSkillBar(
       .filter(Boolean)
       .join(" · ");
     const slot = slotButton(String(i + 1), skillName(content, id), cost || "free", id);
-    slot.element.addEventListener("click", () => press(i));
+    slot.element.addEventListener("click", (e) => press(i, e.shiftKey));
     slots.push(slot);
   });
 
@@ -357,6 +359,68 @@ export function createUnitCards(
         if (cast)
           setWidth(card.cast.firstElementChild as HTMLElement, castProgress(cast, state.time));
       }
+    },
+  };
+}
+
+// --- the action queue -------------------------------------------------------------
+
+/** The orders waiting in the queue, in order, with a way to clear them. */
+export function createQueueView(
+  content: Content,
+  clear: () => void,
+): {
+  element: HTMLElement;
+  update(orders: readonly Order[], walking: boolean, paused: boolean): void;
+} {
+  const chips = h("span", { class: "queue-chips" });
+  const button = h(
+    "button",
+    {
+      class: "queue-clear",
+      attrs: { type: "button", tabindex: -1, "data-action": "clear-queue" },
+      title: "Clear the queue and the walk order (Backspace)",
+      on: { click: clear },
+    },
+    "Clear",
+  );
+  const element = h(
+    "div",
+    { class: "action-queue", attrs: { "data-queue": "" } },
+    h("span", { class: "queue-title" }, "Queue"),
+    chips,
+    button,
+  );
+  let shown = "";
+  return {
+    element,
+    update(orders, walking, paused) {
+      const names = orders.map((order) => orderName(content, order));
+      if (walking) names.push("Walk");
+      const key = `${names.join("|")}#${paused}`;
+      if (key === shown) return;
+      shown = key;
+      element.dataset.count = String(orders.length);
+      button.hidden = names.length === 0;
+      replace(
+        chips,
+        names.length === 0
+          ? h(
+              "span",
+              { class: "queue-empty muted" },
+              paused
+                ? "Paused: orders you give now wait here (up to 3)."
+                : "Empty. Shift + order adds to it.",
+            )
+          : names.map((name, i) =>
+              h(
+                "span",
+                { class: `queue-chip${name === "Walk" && i >= orders.length ? " is-walk" : ""}` },
+                h("b", null, String(i + 1)),
+                ` ${name}`,
+              ),
+            ),
+      );
     },
   };
 }

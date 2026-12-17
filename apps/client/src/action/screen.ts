@@ -1,9 +1,12 @@
 /**
  * The action fight screen (GDD 6.8, "Action combat (A/B prototype)"): the
- * same arena as turn-based combat, played in real time. The screen gathers
- * the keyboard and the mouse into an `ActionInput`, runs the engine one
- * fixed step at a time from the frame clock, and draws what comes back. It
- * holds no rules: the engine accepts or refuses, in a sentence.
+ * same arena as turn-based combat, played in real time with pause, as in
+ * Baldur's Gate or Pillars of Eternity. The screen gathers the keyboard and
+ * the mouse into orders (the action queue) and an `ActionInput`, runs the
+ * engine one fixed step at a time from the frame clock at the game speed,
+ * and draws what comes back: who casts what, enemy areas with their
+ * countdown, callouts. It holds no rules: the engine accepts or refuses, in
+ * a sentence.
  */
 import { indexContent, type Content } from "@dungeonsurge/content";
 import {
@@ -19,6 +22,7 @@ import {
   type Vec,
 } from "@dungeonsurge/core";
 import { h, replace } from "../dom.ts";
+import { browserStorage } from "../setup/library.ts";
 import type { ArenaRenderer } from "../fight/renderer.ts";
 import { NO_HIGHLIGHTS, type Highlights } from "../highlights.ts";
 import { createEndScreen } from "../hud/endScreen.ts";
@@ -28,12 +32,16 @@ import type { Point } from "../layout.ts";
 import { unitPart } from "../rules.ts";
 import { randomSeed, type FightChoice } from "../setup/model.ts";
 import { THEME } from "../theme.ts";
-import { attackAt, enemyNearest, skillAt, skillTarget, type Aimed } from "./aim.ts";
+import { attackAt, enemyNearest, skillAt, skillTarget, unitPoint, type Aimed } from "./aim.ts";
+import { autoPauseReason } from "./autopause.ts";
+import { createChatter, noteCallout, noteEvents, shown } from "./chatter.ts";
 import { startActionFight, type ActionFight } from "./fight.ts";
-import { createLeaderPanel, createSkillBar, createUnitCards } from "./hud.ts";
+import { createLeaderPanel, createQueueView, createSkillBar, createUnitCards } from "./hud.ts";
 import {
+  CLEAR_QUEUE_CODE,
   controlsList,
   DODGE_CODE,
+  HELP_CODE,
   isPauseKey,
   isWalkKey,
   skillSlotOf,
@@ -44,7 +52,16 @@ import {
 } from "./input.ts";
 import { isDodge } from "./log.ts";
 import { clockText, durationText } from "./meters.ts";
-import { createOverlay } from "./overlay.ts";
+import { orderTarget, type OrderMode } from "./orders.ts";
+import { createOverlay, type Ghost } from "./overlay.ts";
+import {
+  AUTO_PAUSE_LABELS,
+  loadActionSettings,
+  saveActionSettings,
+  SPEEDS,
+  speedText,
+  type AutoPause,
+} from "./settings.ts";
 
 export interface ActionScreenOptions {
   content: Content;
@@ -70,15 +87,22 @@ export interface ActionScreen {
 /** How long a refusal stays near the skill bar. */
 const NOTICE_MS = 2600;
 const SQRT3 = Math.sqrt(3);
+/** A left click this close to an enemy (in hexes) attacks it; farther, it walks there. */
+const CLICK_REACH = 0.9;
 
 export function openActionScreen(options: ActionScreenOptions): ActionScreen {
   const { content, renderer, choice } = options;
-  const fight = startActionFight(content, choice, { auto: options.auto });
+  const storage = browserStorage();
+  const settings = loadActionSettings(storage);
+  const fight = startActionFight(content, choice, { auto: options.auto, speed: settings.speed });
   const encounter = indexContent(content).encounters.get(choice.encounter);
   const leaderAtStart = fight.leaderId ? fight.state.combat.units[fight.leaderId] : undefined;
   const team = leaderAtStart?.team ?? null;
   const labels: Map<string, UnitLabel> = unitLabels(Object.values(fight.state.combat.units));
   const name = (id: string): string => labels.get(id)?.name ?? id;
+  fight.setAutoPause((seen) =>
+    autoPauseReason(content, seen, settings.autoPause, fight.leaderId, name),
+  );
 
   // --- input state ----------------------------------------------------------
 
@@ -87,9 +111,17 @@ export function openActionScreen(options: ActionScreenOptions): ActionScreen {
   let pointer: { x: number; y: number } | null = null;
   /** The skill key held down: its area is previewed at the pointer. */
   let preview: string | null = null;
+  /**
+   * A skill key pressed while paused: the order is given when it comes up,
+   * aimed where the pointer is then (hold, look at the area, let go).
+   */
+  let armed: number | null = null;
   let notice: { text: string; until: number } | null = null;
   let shownRefusal = 0;
   let walkKeys = "ZQSD / WASD";
+  const chatter = createChatter();
+  let lastCallout = 0;
+  let ghosts: Ghost[] = [];
 
   // --- elements -------------------------------------------------------------
 
@@ -97,10 +129,12 @@ export function openActionScreen(options: ActionScreenOptions): ActionScreen {
   const companions = createUnitCards(content, "Companions", "companion");
   const enemies = createUnitCards(content, "Enemies", "enemy");
   const logPanel = createLogPanel();
-  const skillBar = createSkillBar(content, leaderAtStart, (slot) => {
-    if (slot === "attack") clickAttack();
-    else useSlot(slot);
+  const skillBar = createSkillBar(content, leaderAtStart, (slot, shift) => {
+    if (slot === "attack") clickAttack(modeOf(shift));
+    else useSlot(slot, modeOf(shift));
   });
+  const queueView = createQueueView(content, () => clearOrders());
+  skillBar.element.prepend(queueView.element);
   const endScreen = createEndScreen({
     retry: () => options.onRestart(choice.seed),
     newSeed: () => options.onRestart(randomSeed()),
@@ -110,20 +144,22 @@ export function openActionScreen(options: ActionScreenOptions): ActionScreen {
   const host = h("div", { class: "arena-host" });
   const flash = h("div", { class: "payoff-flash" });
   const controls = h("dl", { class: "controls-list" });
-  const resume = h(
-    "button",
-    {
-      class: "primary",
-      attrs: { type: "button", "data-action": "resume" },
-      on: { click: () => setPaused(false) },
-    },
-    "Resume",
+  const help = h(
+    "aside",
+    { class: "action-help panel", attrs: { hidden: true, "data-help": "" } },
+    h("h3", null, "Controls"),
+    controls,
+    h("p", { class: "muted" }, "H or ? shows and hides this list."),
   );
-  const pauseOverlay = h(
+  const pauseReason = h("span", { class: "pause-reason" });
+  const pauseBanner = h(
     "div",
-    { class: "pause-overlay", attrs: { hidden: true } },
-    h("div", { class: "pause-card" }, h("h2", null, "Paused"), controls, resume),
+    { class: "pause-banner", attrs: { hidden: true, "data-paused": "" } },
+    h("b", null, "Paused"),
+    pauseReason,
+    h("span", { class: "pause-hint muted" }, "Space to resume · orders still work"),
   );
+  const ticker = h("div", { class: "action-ticker", attrs: { "aria-live": "polite" } });
   const clock = h("span", { class: "action-clock", attrs: { "data-clock": "" } }, "0:00");
   const autoBox = h("input", {
     attrs: { type: "checkbox", id: "auto-toggle" },
@@ -139,8 +175,8 @@ export function openActionScreen(options: ActionScreenOptions): ActionScreen {
   const pauseButton = h(
     "button",
     {
-      attrs: { type: "button", "data-action": "pause" },
-      title: "Pause (P or Esc)",
+      attrs: { type: "button", "data-action": "pause", tabindex: -1 },
+      title: "Pause (Space, P or Esc)",
       on: {
         click: () => {
           setPaused(!fight.paused);
@@ -149,6 +185,72 @@ export function openActionScreen(options: ActionScreenOptions): ActionScreen {
       },
     },
     "Pause",
+  );
+  const speedButtons = SPEEDS.map((speed) =>
+    h(
+      "button",
+      {
+        class: "speed-option",
+        attrs: { type: "button", "data-speed": speed, tabindex: -1 },
+        title: `Game speed ${speedText(speed)}`,
+        on: { click: () => setSpeed(speed) },
+      },
+      speedText(speed),
+    ),
+  );
+  const speedControl = h(
+    "div",
+    { class: "speed-control", attrs: { role: "group", "aria-label": "Game speed" } },
+    h("span", { class: "muted" }, "Speed"),
+    speedButtons,
+  );
+  const autoPauseBoxes = (Object.keys(AUTO_PAUSE_LABELS) as Array<keyof AutoPause>).map((key) => {
+    const box = h("input", {
+      attrs: { type: "checkbox", "data-autopause": key },
+      on: {
+        change: () => {
+          settings.autoPause[key] = box.checked;
+          saveActionSettings(storage, settings);
+          box.blur();
+        },
+      },
+    });
+    box.checked = settings.autoPause[key];
+    return h("label", null, box, ` ${AUTO_PAUSE_LABELS[key]}`);
+  });
+  const autoPausePanel = h(
+    "div",
+    { class: "autopause-panel panel", attrs: { hidden: true } },
+    h("b", null, "Pause by itself when"),
+    autoPauseBoxes,
+  );
+  const autoPauseButton = h(
+    "button",
+    {
+      attrs: { type: "button", "data-action": "autopause", tabindex: -1 },
+      title: "When the fight pauses by itself",
+      on: {
+        click: () => {
+          autoPausePanel.hidden = !autoPausePanel.hidden;
+          autoPauseButton.blur();
+        },
+      },
+    },
+    "Auto-pause ▾",
+  );
+  const helpButton = h(
+    "button",
+    {
+      attrs: { type: "button", "data-action": "help", tabindex: -1 },
+      title: "Controls (H)",
+      on: {
+        click: () => {
+          toggleHelp();
+          helpButton.blur();
+        },
+      },
+    },
+    "?",
   );
 
   const element = h(
@@ -166,9 +268,9 @@ export function openActionScreen(options: ActionScreenOptions): ActionScreen {
         "div",
         { class: "fight-title" },
         h("b", null, encounter?.name ?? choice.encounter),
-        h("span", { class: "muted" }, `seed ${choice.seed} · action (real time)`),
+        h("span", { class: "muted" }, `seed ${choice.seed} · real time with pause`),
       ),
-      h("div", { class: "action-top-mid" }, clock),
+      h("div", { class: "action-top-mid" }, clock, speedControl),
       h(
         "div",
         { class: "fight-controls" },
@@ -179,6 +281,8 @@ export function openActionScreen(options: ActionScreenOptions): ActionScreen {
           " Autoplay",
         ),
         pauseButton,
+        h("div", { class: "autopause-wrap" }, autoPauseButton, autoPausePanel),
+        helpButton,
         h(
           "button",
           {
@@ -191,7 +295,7 @@ export function openActionScreen(options: ActionScreenOptions): ActionScreen {
       ),
     ),
     h("aside", { class: "side side-left" }, leaderPanel.element, companions.element),
-    h("main", { class: "arena" }, host, flash, pauseOverlay, endScreen.element),
+    h("main", { class: "arena" }, host, flash, ticker, pauseBanner, help, endScreen.element),
     h("aside", { class: "side side-right" }, enemies.element, logPanel.element),
     skillBar.element,
   );
@@ -255,18 +359,23 @@ export function openActionScreen(options: ActionScreenOptions): ActionScreen {
     updateNotice();
   }
 
-  function send(aimed: Aimed): void {
-    if ("error" in aimed) say(aimed.error);
-    else fight.queue(aimed.act);
+  /** Shift, or a pause, adds an order to the queue; otherwise it replaces it. */
+  function modeOf(shift: boolean): OrderMode {
+    return shift || fight.paused ? "append" : "replace";
   }
 
-  /** Not while paused or over, and not when the AI plays the character. */
+  function send(aimed: Aimed, mode: OrderMode): void {
+    if ("error" in aimed) {
+      say(aimed.error);
+      return;
+    }
+    const error = fight.order(aimed.act, mode);
+    if (error) say(error);
+  }
+
+  /** Not when over, nor when the AI plays the character. Paused is fine: orders wait. */
   function canAct(): boolean {
     if (fight.over) return false;
-    if (fight.paused) {
-      say("The fight is paused: press P or Esc to resume.");
-      return false;
-    }
     if (fight.auto) {
       say("Autoplay is on: the AI plays your character. Untick it to play.");
       return false;
@@ -279,13 +388,35 @@ export function openActionScreen(options: ActionScreenOptions): ActionScreen {
     return true;
   }
 
-  function clickAttack(): void {
+  function clickAttack(mode: OrderMode): void {
     const at = aim() ?? leaderPos();
     if (!canAct() || !at || !fight.leaderId) return;
-    send(attackAt(fight.state, fight.leaderId, at));
+    send(attackAt(fight.state, fight.leaderId, at), mode);
   }
 
-  function useSlot(slot: number): void {
+  /** A click on the arena: the enemy under the pointer is attacked; open ground is walked to. */
+  function clickArena(mode: OrderMode): void {
+    const at = aim();
+    if (!canAct() || !at || !fight.leaderId) return;
+    const enemy = enemyNearest(fight.state, fight.leaderId, at);
+    if (enemy && Math.hypot(...diff(unitPoint(fight.state, enemy), at)) <= CLICK_REACH) {
+      send({ act: { type: "attack", target: enemy.id } }, mode);
+    } else {
+      walkTo(mode);
+    }
+  }
+
+  function diff(a: Vec, b: Vec): [number, number] {
+    return [a.x - b.x, a.y - b.y];
+  }
+
+  function walkTo(mode: OrderMode): void {
+    const at = aim();
+    if (!canAct() || !at) return;
+    fight.setWalkTo(at, mode);
+  }
+
+  function useSlot(slot: number, mode: OrderMode): void {
     const unit = leader();
     if (!canAct() || !unit || !fight.leaderId) return;
     const skill = unit.loadout[slot];
@@ -295,21 +426,36 @@ export function openActionScreen(options: ActionScreenOptions): ActionScreen {
     }
     const at = aim() ?? leaderPos();
     if (!at) return;
-    send(skillAt(content, fight.state, fight.leaderId, skill, at));
+    send(skillAt(content, fight.state, fight.leaderId, skill, at), mode);
   }
 
-  function dodge(): void {
+  function dodge(mode: OrderMode): void {
     if (!canAct()) return;
     const from = leaderPos();
     const at = aim();
     const direction = walkDirection(held) ?? (from && at ? towards(from, at) : null);
-    fight.queue(direction ? { type: "dodge", direction } : { type: "dodge" });
+    send({ act: direction ? { type: "dodge", direction } : { type: "dodge" } }, mode);
+  }
+
+  function clearOrders(): void {
+    fight.clearOrders();
+    say("The queue is cleared.");
   }
 
   function setPaused(on: boolean): void {
     if (fight.over) return;
     fight.setPaused(on);
     held.clear();
+  }
+
+  function setSpeed(speed: number): void {
+    fight.setSpeed(speed);
+    settings.speed = speed;
+    saveActionSettings(storage, settings);
+  }
+
+  function toggleHelp(): void {
+    help.hidden = !help.hidden;
   }
 
   // --- keyboard and mouse ------------------------------------------------------
@@ -323,19 +469,32 @@ export function openActionScreen(options: ActionScreenOptions): ActionScreen {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
     const code = e.code;
     if (isPauseKey(code)) {
+      // Space would also click a focused button: the fight owns it, unless the fight is over.
+      if (fight.over) return;
       if (!e.repeat) setPaused(!fight.paused);
       e.preventDefault();
       return;
     }
+    if (code === HELP_CODE || e.key === "?") {
+      if (!e.repeat) toggleHelp();
+      e.preventDefault();
+      return;
+    }
+    if (code === CLEAR_QUEUE_CODE) {
+      if (!e.repeat) clearOrders();
+      e.preventDefault();
+      return;
+    }
     if (isWalkKey(code)) {
-      if (!fight.paused) held.add(code);
+      held.add(code);
+      // The keys take over from a walk order.
+      if (fight.walkTo) fight.setWalkTo(null, "append");
       e.preventDefault();
       return;
     }
     if (code === DODGE_CODE) {
-      // Space would also click a focused button: the fight owns it, unless the fight is over.
       if (fight.over) return;
-      if (!e.repeat) dodge();
+      if (!e.repeat) dodge(modeOf(e.shiftKey));
       e.preventDefault();
       return;
     }
@@ -343,20 +502,28 @@ export function openActionScreen(options: ActionScreenOptions): ActionScreen {
     if (slot !== null) {
       e.preventDefault();
       preview = leader()?.loadout[slot] ?? null;
-      if (!e.repeat) useSlot(slot);
+      if (e.repeat) return;
+      if (fight.paused) armed = slot;
+      else useSlot(slot, modeOf(e.shiftKey));
     }
   }
 
   function onKeyUp(e: KeyboardEvent): void {
     held.delete(e.code);
     const slot = skillSlotOf(e.code);
-    if (slot !== null && leader()?.loadout[slot] === preview) preview = null;
+    if (slot === null) return;
+    if (leader()?.loadout[slot] === preview) preview = null;
+    if (armed === slot) {
+      armed = null;
+      if (!typing(e)) useSlot(slot, modeOf(e.shiftKey));
+    }
   }
 
   /** Keys released while the page had no focus never come up: let go of everything. */
   function onBlur(): void {
     held.clear();
     preview = null;
+    armed = null;
   }
 
   host.addEventListener("pointermove", (e) => {
@@ -366,9 +533,9 @@ export function openActionScreen(options: ActionScreenOptions): ActionScreen {
     pointer = null;
   });
   host.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0) return;
     pointer = { x: e.clientX, y: e.clientY };
-    clickAttack();
+    if (e.button === 0) clickArena(modeOf(e.shiftKey));
+    else if (e.button === 2) walkTo(modeOf(e.shiftKey));
   });
   host.addEventListener("contextmenu", (e) => e.preventDefault());
   window.addEventListener("keydown", onKeyDown);
@@ -410,6 +577,24 @@ export function openActionScreen(options: ActionScreenOptions): ActionScreen {
     };
   }
 
+  /** The queue's orders as ghosts: the hexes each would hit where it would land now. */
+  function queueGhosts(): Ghost[] {
+    const unit = leader();
+    if (!unit || unit.downed || fight.orders.length === 0) return [];
+    const view = turnView(content, fight.state, unit.id, { actionPoints: "turn" });
+    const out: Ghost[] = [];
+    fight.orders.forEach((order, i) => {
+      const target = orderTarget(fight.state, order);
+      if (!target) return;
+      const hexes =
+        order.act.type === "skill"
+          ? skillArea(content, view, order.act.skill, target.hex)
+          : [target.hex];
+      out.push({ hexes: hexes.length > 0 ? hexes : [target.hex], number: i + 1 });
+    });
+    return out;
+  }
+
   function updateNotice(): void {
     const refusal = fight.refusal;
     if (refusal && refusal.id !== shownRefusal) {
@@ -418,6 +603,22 @@ export function openActionScreen(options: ActionScreenOptions): ActionScreen {
     }
     const text = notice && performance.now() < notice.until ? notice.text : "";
     if (skillBar.notice.textContent !== text) skillBar.notice.textContent = text;
+  }
+
+  function updateTicker(lines: ReturnType<typeof shown>["ticker"]): void {
+    const key = lines.map((line) => line.id).join(",");
+    if (ticker.dataset.key === key) return;
+    ticker.dataset.key = key;
+    replace(
+      ticker,
+      lines.map((line) =>
+        h(
+          "div",
+          { class: `ticker-line side-${line.side}${line.speech ? " is-speech" : ""}` },
+          line.text,
+        ),
+      ),
+    );
   }
 
   /** The HUD and the arena model: after each step, not every frame. */
@@ -454,9 +655,17 @@ export function openActionScreen(options: ActionScreenOptions): ActionScreen {
     logPanel.update(fight.log);
     clock.textContent = clockText(state.time);
     endScreen.update(state.combat, choice.seed, labels, fight.over, durationText(state.time));
-    pauseOverlay.hidden = !fight.paused || fight.over;
+    const paused = fight.paused && !fight.over;
+    pauseBanner.hidden = !paused;
+    pauseReason.textContent = fight.pauseReason ? fight.pauseReason.replace(/^Paused: /, "") : "";
+    pauseBanner.classList.toggle("is-auto", fight.pauseReason !== null);
     pauseButton.textContent = fight.paused ? "Resume" : "Pause";
-    element.classList.toggle("is-paused", fight.paused);
+    element.classList.toggle("is-paused", paused);
+    for (const button of speedButtons) {
+      button.classList.toggle("is-on", Number(button.dataset.speed) === fight.speed);
+    }
+    queueView.update(fight.orders, fight.walkTo !== null, fight.paused);
+    ghosts = queueGhosts();
     if (autoBox.checked !== fight.auto) autoBox.checked = fight.auto;
     updateNotice();
   }
@@ -497,6 +706,14 @@ export function openActionScreen(options: ActionScreenOptions): ActionScreen {
     }
   }
 
+  const chatterContext = () => ({
+    content,
+    team,
+    teamOf: (id: UnitId) => fight.state.combat.units[id]?.team,
+    name,
+    time: fight.state.time,
+  });
+
   let dirty = true;
   const stopFrames = renderer.onFrame((deltaMs) => {
     const events = fight.advance(Math.min(deltaMs, 250) / 1000, gather);
@@ -514,6 +731,8 @@ export function openActionScreen(options: ActionScreenOptions): ActionScreen {
       at && fight.leaderId && unit && !unit.downed
         ? (enemyNearest(fight.state, fight.leaderId, at)?.id ?? null)
         : null;
+    const now = shown(chatter, fight.state.time);
+    updateTicker(now.ticker);
     overlay.draw({
       content,
       state: fight.state,
@@ -523,11 +742,23 @@ export function openActionScreen(options: ActionScreenOptions): ActionScreen {
       target,
       aimFrom: unit && !unit.downed ? (pos.get(unit.id) ?? null) : null,
       aimTo: at ? { x: at.x * s, y: at.y * s } : null,
+      banners: now.banners,
+      bubbles: now.bubbles,
+      ghosts,
+      walkTo: fight.walkTo ? { x: fight.walkTo.x * s, y: fight.walkTo.y * s } : null,
+      now: performance.now(),
     });
     updateNotice();
   });
-  const unsubscribe = fight.subscribe(() => {
+  // Every step, from the frame clock or from a script: who casts what, who says what.
+  const unsubscribe = fight.subscribe((batch) => {
     dirty = true;
+    if (batch.length > 0) noteEvents(chatter, batch, chatterContext());
+    for (const said of fight.callouts) {
+      if (said.id <= lastCallout) continue;
+      lastCallout = said.id;
+      noteCallout(chatter, said, chatterContext());
+    }
   });
   // The pointer moving or a key held changes the preview and the payoff marks.
   host.addEventListener("pointermove", () => {

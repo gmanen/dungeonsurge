@@ -64,10 +64,11 @@ describe("action controls", () => {
     expect(skillSlotOf("KeyQ")).toBeNull();
   });
 
-  it("P and Escape pause", () => {
+  it("Space, P and Escape pause, as in Baldur's Gate", () => {
+    expect(isPauseKey("Space")).toBe(true);
     expect(isPauseKey("KeyP")).toBe(true);
     expect(isPauseKey("Escape")).toBe(true);
-    expect(isPauseKey("Space")).toBe(false);
+    expect(isPauseKey("KeyF")).toBe(false);
   });
 
   it("the walking keys are named as printed on the keyboard, and never WASD alone by default", () => {
@@ -80,7 +81,10 @@ describe("action controls", () => {
     expect(walkKeysLabel(azerty)).toBe("ZQSD");
     expect(walkKeysLabel(null)).toBe("ZQSD / WASD");
     expect(walkKeysLabel(new Map())).toBe("ZQSD / WASD");
-    expect(controlsList(walkKeysLabel(null))[0]).toEqual(["ZQSD / WASD", "Walk"]);
+    expect(controlsList(walkKeysLabel(null))).toContainEqual([
+      "ZQSD / WASD",
+      "Walk (cancels a walk order)",
+    ]);
   });
 
   it("a dodge with no walking key goes towards the pointer", () => {
@@ -238,20 +242,17 @@ describe("the action fight loop", () => {
     expect(calls[1]?.options).toEqual({ autoLeader: true });
   });
 
-  it("sends one act a step, with the input of that step", () => {
+  it("sends the order with the input of that step", () => {
     const { calls, stepper } = recording();
     const f = fight(stepper);
     f.queue({ type: "dodge" });
-    f.queue({ type: "attack", target: "m1" });
     f.step({ move: { x: 1, y: 0 } });
-    f.step({});
-    f.step({});
-    expect(calls.map((c) => c.input.act?.type ?? null)).toEqual(["dodge", "attack", null]);
+    expect(calls[0]?.input.act?.type).toBe("dodge");
     expect(calls[0]?.input.move).toEqual({ x: 1, y: 0 });
-    expect(f.acts.map((a) => a.type)).toEqual(["dodge", "attack"]);
+    expect(f.acts.map((a) => a.type)).toEqual(["dodge"]);
   });
 
-  it("paused, the fight does not step, and acts are not kept for later", () => {
+  it("paused, the fight does not step, and orders wait for the resume", () => {
     const { calls, stepper } = recording();
     const f = fight(stepper);
     f.setPaused(true);
@@ -259,10 +260,10 @@ describe("the action fight loop", () => {
     expect(f.advance(1, () => ({}))).toEqual([]);
     f.step({});
     expect(calls).toHaveLength(0);
+    expect(f.orders).toHaveLength(1);
     f.setPaused(false);
-    f.advance(0.1, () => ({}));
-    expect(calls.length).toBe(2);
-    expect(calls.every((c) => c.input.act === undefined)).toBe(true);
+    f.advance(0.05, () => ({}));
+    expect(calls[0]?.input.act?.type).toBe("dodge");
   });
 
   it("a refused act comes back as the sentence to show near the skill bar", () => {

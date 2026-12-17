@@ -7,6 +7,7 @@
 import { loadContent, type Content } from "@dungeonsurge/content";
 import { createArenaRenderer, type ArenaRenderer } from "./fight/renderer.ts";
 import { openFightScreen, type FightScreen } from "./fight/screen.ts";
+import { orderName } from "./action/orders.ts";
 import { openActionScreen, type ActionScreen } from "./action/screen.ts";
 import type { ActionHook, TestHook } from "./hook.ts";
 import { h, replace } from "./dom.ts";
@@ -165,8 +166,20 @@ async function boot(root: HTMLElement): Promise<void> {
       get paused() {
         return f.paused;
       },
+      get pauseReason() {
+        return f.pauseReason;
+      },
       get auto() {
         return f.auto;
+      },
+      get speed() {
+        return f.speed;
+      },
+      get queue() {
+        return f.orders.map((order) => orderName(content, order));
+      },
+      get callouts() {
+        return f.callouts.map((c) => `${c.unit}: ${c.text}`);
       },
       leader: f.leaderId,
       steps(count, input = {}) {
@@ -177,6 +190,7 @@ async function boot(root: HTMLElement): Promise<void> {
       },
       setPaused: (on) => f.setPaused(on),
       setAuto: (on) => f.setAuto(on),
+      setSpeed: (speed) => f.setSpeed(speed),
       pagePoint: (at) => shown.pagePoint(at),
     };
   };

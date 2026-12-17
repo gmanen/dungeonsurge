@@ -35,6 +35,7 @@ import { attribute, passiveRules } from "../combat/passives.ts";
 import {
   arenaGrid,
   hasStatusFlag,
+  isBlocked,
   isFree,
   isPlayerControlled,
   stepCost,
@@ -42,7 +43,13 @@ import {
   UNREACHABLE,
   walkField,
 } from "../combat/query.ts";
-import { skillArea, skillBlocker, skillTargetRefusal, useSkill } from "../combat/skills.ts";
+import {
+  castSkill,
+  skillArea,
+  skillBlocker,
+  skillTargetRefusal,
+  useSkill,
+} from "../combat/skills.ts";
 import type { CombatEvent, CombatSetup, CombatState, Unit, UnitId } from "../combat/types.ts";
 import { hexDistance, hexEquals, hexFromKey, hexNeighbors, type Hex } from "../hex.ts";
 import { createRng } from "../rng.ts";
@@ -466,7 +473,9 @@ function startAct(
     const aim = skill.targeting.target === "self" ? unit.position : act.target;
     const refusal = skillTargetRefusal(content, view, act.skill, aim);
     if (refusal !== null) return refusal;
-    const aimed = aimsAtUnit(skill) ? unitAt(s.combat, aim) : undefined;
+    // A skill over several hexes lands on the pattern shown when it started;
+    // a single-target one follows its target.
+    const aimed = aimsAtUnit(skill) && !isWide(skill) ? unitAt(s.combat, aim) : undefined;
     cost = skill.cost?.ap ?? 0;
     cast = {
       kind: "skill",
@@ -475,7 +484,7 @@ function startAct(
       target: aim,
       area: skillArea(content, view, skill.id, aim),
       startedAt: s.time,
-      resolvesAt: s.time + windupSeconds(content, unit, cost),
+      resolvesAt: s.time + windupSeconds(content, unit, cost, skill.id),
     };
   }
 
@@ -533,6 +542,14 @@ function resolve(step: Step, unit: Unit, body: Body, cast: Cast): void {
         return null;
       }
       const id = (skill as Skill).id;
+      if (isWide(skill as Skill) && !aimsAtSelf(skill as Skill)) {
+        // The pattern was shown on the ground: it goes off there, on whoever stands in it.
+        const blocker = skillBlocker(ctx.content, ctx.state, id);
+        if (blocker !== null) return trim(blocker);
+        const area = cast.area.filter((h) => !isBlocked(ctx.state, h));
+        castSkill(ctx, unit, skill as Skill, cast.target, area);
+        return null;
+      }
       const at = target
         ? target.position
         : aimsAtSelf(skill as Skill)
@@ -611,6 +628,10 @@ const trim = (sentence: string): string => sentence.replace(/\.$/, "");
 
 const aimsAtUnit = (skill: Skill): boolean =>
   skill.targeting?.target === "enemy" || skill.targeting?.target === "ally";
+
+/** A skill whose area covers more than one hex: its pattern is shown before it lands. */
+const isWide = (skill: Skill): boolean =>
+  skill.targeting !== undefined && skill.targeting.area.shape !== "single";
 
 const aimsAtSelf = (skill: Skill): boolean => skill.targeting?.target === "self";
 
