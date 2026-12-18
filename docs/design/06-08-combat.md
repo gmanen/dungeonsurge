@@ -172,6 +172,8 @@ No skill costs 6 yet. A data test checks the first row: a skill that only lays s
 
 ## Action combat (A/B prototype)
 
+**Verdict (18 Dec 2026, D32).** Guillaume prefers the real-time-with-pause combat: plain turn-based can be tedious. Best of all would be a setting that lets the player choose between the two, if both can be balanced. The A/B is closed; both modes stay in the sandbox.
+
 [PROPOSAL, Claude, 17 Dec 2026] Guillaume asked to start comparing turn-based combat with action combat (D17). This is a second way to play the same fight, chosen on the setup screen; the turn-based mode stays as it is. Everything below is Claude's first pass, to confirm or change after playing both.
 
 **What the comparison holds fixed.** Same encounters, arena, jobs, skills, gear, monsters, companions and their rules, setups and payoffs (D28), the same damage, status and terrain rules. Only time and control change. So the A/B is about how the fight feels to play, not about different content.
