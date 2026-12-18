@@ -2726,3 +2726,339 @@ button.step {
   margin: 0;
   color: var(--muted);
 }
+
+/* --- dungeon run or single fight (setup, M2) ------------------------------ */
+
+.kind-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.kind-option {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 8px;
+  flex: 1 1 280px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  cursor: pointer;
+}
+
+.kind-option input {
+  grid-row: span 2;
+}
+
+.kind-option:has(input:checked) {
+  border-color: var(--accent);
+  background: #2c3346;
+}
+
+.kind-option:has(input:checked) b {
+  color: var(--accent);
+}
+
+.encounter-list[hidden] {
+  display: none;
+}
+
+/* --- the run screen (M2) --------------------------------------------------- */
+
+.run-screen {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  grid-template-rows: auto minmax(0, 1fr) minmax(160px, 34%);
+  grid-template-areas:
+    "top top"
+    "map side"
+    "bottom side";
+  gap: 8px;
+  height: 100%;
+  padding: 8px;
+}
+
+.run-clock {
+  margin-left: auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.run-main {
+  grid-area: map;
+  position: relative;
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #101218;
+}
+
+.run-map {
+  padding: 8px;
+}
+
+.map-svg {
+  display: block;
+  margin: 0 auto;
+}
+
+.map-door {
+  stroke: var(--line);
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+
+.map-room rect {
+  fill: var(--panel-2);
+  stroke: var(--line);
+  stroke-width: 2;
+}
+
+.map-room text {
+  fill: var(--text);
+  font-size: 11px;
+  text-anchor: middle;
+  pointer-events: none;
+}
+
+.map-room .map-name {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.map-room.is-unknown .map-name {
+  font-size: 24px;
+  fill: var(--muted);
+}
+
+.map-room .map-holds {
+  fill: var(--muted);
+}
+
+.map-room.is-seen rect {
+  fill: var(--panel);
+  stroke-dasharray: 5 4;
+}
+
+.map-room.is-boss rect {
+  stroke: var(--monsters-edge);
+}
+
+.map-room.is-here rect {
+  fill: #2c3346;
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+
+.map-room.is-walkable {
+  cursor: pointer;
+}
+
+.map-room.is-walkable:hover rect,
+.map-room.is-walkable:focus rect {
+  stroke: var(--players-edge);
+}
+
+.map-room:focus {
+  outline: none;
+}
+
+.run-found {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  max-width: 360px;
+}
+
+.found-card {
+  padding: 8px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.found-card p {
+  margin-top: 4px;
+}
+
+.run-side {
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow: hidden auto;
+}
+
+.run-notice {
+  display: none;
+  padding: 6px 10px;
+  border: 1px solid var(--bad);
+  border-radius: 8px;
+  color: var(--bad);
+  background: var(--panel);
+}
+
+.run-notice.is-on {
+  display: block;
+}
+
+.run-side .panel {
+  flex: none;
+  overflow: visible;
+}
+
+.room-description {
+  margin: 4px 0;
+  color: var(--muted);
+}
+
+.room-holds li::before {
+  content: "· ";
+}
+
+.room-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.run-member {
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+
+.run-member.is-downed .member-head b {
+  color: var(--bad);
+}
+
+.hp-bar {
+  position: relative;
+  height: 18px;
+  margin: 4px 0;
+  border-radius: 4px;
+  background: #2a1d22;
+  overflow: hidden;
+}
+
+.hp-fill {
+  height: 100%;
+  background: var(--good);
+  opacity: 0.55;
+}
+
+.hp-text {
+  position: absolute;
+  inset: 0;
+  padding-left: 6px;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.injuries,
+.member-gear {
+  margin: 4px 0;
+  font-size: 12px;
+}
+
+.injuries li {
+  color: var(--bad);
+}
+
+.gear-line,
+.pack-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+}
+
+.item-label {
+  flex: 1 1 auto;
+}
+
+.small-button {
+  padding: 1px 8px;
+  font-size: 12px;
+}
+
+.supply-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+}
+
+.supply-list li.is-empty {
+  color: var(--muted);
+}
+
+.supply-name {
+  flex: 1;
+}
+
+.run-bottom {
+  grid-area: bottom;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  min-height: 0;
+}
+
+.run-bottom .panel {
+  min-height: 0;
+}
+
+.run-log {
+  display: flex;
+  flex-direction: column;
+}
+
+.pack-materials,
+.pack-surveys {
+  margin-top: 6px;
+}
+
+/* --- the end of a run ------------------------------------------------------ */
+
+.run-end-screen {
+  display: grid;
+  place-items: center;
+  min-height: 100%;
+  padding: 20px;
+  box-sizing: border-box;
+}
+
+.run-end.outcome-extracted {
+  border-top-color: var(--good);
+}
+
+.run-end.outcome-wiped {
+  border-top-color: var(--bad);
+}
+
+.run-end-part {
+  margin-top: 12px;
+}
+
+.run-end-part h3 {
+  margin-bottom: 4px;
+}
+
+.run-end-party li {
+  padding: 2px 0;
+}
+
+.level-up {
+  color: var(--accent);
+}
+
+.injury {
+  color: var(--bad);
+}

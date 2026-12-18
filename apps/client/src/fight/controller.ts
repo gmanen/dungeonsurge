@@ -20,6 +20,7 @@ import {
   unitAt,
   type CombatEvent,
   type CombatState,
+  type CombatSetup,
   type Command,
   type CommandResult,
   type Hex,
@@ -99,7 +100,14 @@ const message = (error: unknown): string =>
 /** Starts a fight. Throws when the encounter or the party cannot be set up. */
 export function createFight(
   deps: FightDeps,
-  options: { choice: FightChoice; auto?: boolean; speed?: number; controlCompanions?: boolean },
+  options: {
+    choice: FightChoice;
+    auto?: boolean;
+    speed?: number;
+    controlCompanions?: boolean;
+    /** The fight laid out already (a run's room, `roomFightSetup`): wins over the encounter of `choice`. */
+    setup?: CombatSetup;
+  },
 ): Fight {
   const { content } = deps;
   const wait = deps.wait ?? sleep;
@@ -107,7 +115,7 @@ export function createFight(
   const choose = deps.choose ?? chooseCommand;
   const roundCap = deps.autoRoundCap ?? AUTO_ROUND_CAP;
 
-  const opening = createCombat(content, encounterSetup(content, options.choice));
+  const opening = createCombat(content, options.setup ?? encounterSetup(content, options.choice));
   const history: CombatEvent[] = [...opening.events];
   const sent: Command[] = [];
 

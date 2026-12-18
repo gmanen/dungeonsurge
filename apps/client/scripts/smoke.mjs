@@ -31,6 +31,13 @@
  *     nearest the pointer, Space pauses (and orders given then wait in the
  *     queue), F dodges, the game speed control works, P and Esc
  *     pause and resume, and the setup screen remembers the mode.
+ *  7. a dungeon run (M2) from the setup screen, which opens on one in real
+ *     time with pause (D32): the auto-map, a click on a room next door, its
+ *     fight (on Autoplay, or fled) handed back with Continue, the party
+ *     leaving the dungeon, the end of the run, and "Keep this party".
+ *
+ * The sandbox passes (1 to 5) choose a single fight, turn-based, since the
+ * setup screen now defaults to a run in real time.
  *
  * `SMOKE_ONLY=action` (any part of a pass's name) runs only the passes that match.
  * `SMOKE_SHOTS=dir` saves screenshots of the action pass there.
@@ -154,6 +161,16 @@ async function expectSetup(view) {
     (await view.evaluate(() => window.__ds?.screen)) === "setup",
     "the page did not open on the setup screen",
   );
+}
+
+/**
+ * The setup screen opens on a dungeon run in real time with pause (D32): the
+ * sandbox passes pick a single fight, turn-based.
+ */
+async function chooseSandboxTurns(view) {
+  await view.click('label[for="kind-fight"]');
+  await view.click('label[for="mode-turn"]');
+  check(await view.isChecked("#kind-fight"), "the setup screen has no single fight to choose");
 }
 
 /** Waits for the fight screen and its arena. */
@@ -432,7 +449,9 @@ async function deepLinkFight(page, origin) {
   );
   await checkCombos(page);
 
-  await page.goto(`${origin}/?encounter=${ids.encounter}&party=${ids.party}&seed=7&speed=8`);
+  await page.goto(
+    `${origin}/?encounter=${ids.encounter}&party=${ids.party}&seed=7&speed=8&mode=turn`,
+  );
   await expectFight(page);
   await page.evaluate(() => window.__ds.whenIdle());
   step(`deep link: fight "${ids.encounter}" with party "${ids.party}" is on screen`);
@@ -822,7 +841,7 @@ async function actionPointsFight(page, origin) {
   let attacks = 0;
   for (const seed of [7, 19, 43]) {
     await page.goto(
-      `${origin}/?encounter=${ids.encounter}&party=${ids.party}&seed=${seed}&speed=8`,
+      `${origin}/?encounter=${ids.encounter}&party=${ids.party}&seed=${seed}&speed=8&mode=turn`,
     );
     await expectFight(page);
     await page.evaluate(() => window.__ds.whenIdle());
@@ -958,6 +977,7 @@ async function reorder(page) {
 async function editedBuildFight(page, origin) {
   await page.goto(`${origin}/`);
   await expectSetup(page);
+  await chooseSandboxTurns(page);
   const slot = await page.getAttribute(
     '.slot-card[data-holder="player"] [data-customise]',
     "data-customise",
@@ -1104,6 +1124,7 @@ async function editedBuildFight(page, origin) {
 async function editedCompanionFight(page, origin) {
   await page.goto(`${origin}/`);
   await expectSetup(page);
+  await chooseSandboxTurns(page);
   const slot = await page.getAttribute(
     '.slot-card[data-holder="companion"] [data-customise]',
     "data-customise",
@@ -1316,6 +1337,7 @@ async function sandboxedFrame(page, origin) {
   const frame = await handle.contentFrame();
   check(frame !== null, "the sandboxed frame did not load");
   await expectSetup(frame);
+  await chooseSandboxTurns(frame);
   step("setup screen inside a sandboxed frame");
   // No address bar in there: the fight is started with what the setup screen proposes.
   check(!(await frame.isDisabled("#start")), "the setup screen proposes a party that cannot fight");
@@ -1364,11 +1386,11 @@ async function actionFight(page, origin) {
     };
   });
   check(
-    ids.modes.map((m) => m.value).join(",") === "turn,action",
-    "the setup screen offers no choice between turn-based and action combat",
+    ids.modes.map((m) => m.value).join(",") === "action,turn",
+    "the setup screen does not offer real time with pause first, then turn-based",
   );
-  check(ids.modes[0].checked, "the setup screen does not start on turn-based combat");
-  step("setup screen: Combat: Turn-based | Action (real time)");
+  check(ids.modes[0].checked, "the setup screen does not start on real time with pause (D32)");
+  step("setup screen: Combat: Real time with pause | Turn-based");
 
   await page.goto(`${origin}/?encounter=${ids.encounter}&party=${ids.party}&seed=7&mode=action`);
   await page.waitForFunction(() => window.__ds?.screen === "action", null, { timeout: TIMEOUT });
@@ -1773,6 +1795,112 @@ async function actionTelegraph(page, origin) {
   }
 }
 
+/** Pass 7: a dungeon run (M2), from the setup screen to the end of the run. */
+async function dungeonRun(page, origin) {
+  await page.addInitScript((quiet) => {
+    localStorage.setItem("dungeonsurge.action.v2", JSON.stringify(quiet));
+  }, QUIET_ACTION);
+  await page.goto(`${origin}/`);
+  await expectSetup(page);
+  check(await page.isChecked("#kind-run"), "the setup screen does not open on a dungeon run");
+  check(await page.isChecked("#mode-action"), "a run does not default to real time with pause");
+  const territory = await page.evaluate(() => window.__ds.content.territories[0]?.id ?? null);
+  check(territory !== null, "the game data has no territory");
+  check(
+    await page.isChecked(`input[name="territory"][value="${territory}"]`),
+    "the setup screen does not pick the first territory",
+  );
+  const label = (await page.textContent("#start"))?.trim();
+  check(label === "Start the run", `the start button says "${label}" for a run`);
+  await page.click("#start");
+  await page.waitForFunction(() => window.__ds?.screen === "run", null, { timeout: TIMEOUT });
+  const start = await page.evaluate(() => {
+    const { state } = window.__ds.run;
+    return {
+      at: state.at,
+      links: state.rooms[state.at]?.links ?? [],
+      drawn: document.querySelectorAll(".map-room").length,
+      here: document.querySelector(".map-room.is-here")?.getAttribute("data-room") ?? null,
+      clock: document.querySelector("[data-run-clock]")?.textContent ?? "",
+      members: document.querySelectorAll(".run-member").length,
+      party: state.party.length,
+    };
+  });
+  check(start.here === start.at, "the map does not highlight the party's room");
+  check(start.links.length > 0, "the entrance has no door");
+  check(start.drawn >= 1 + start.links.length, "the map does not draw the rooms next door");
+  check(/\d+:\d\d/.test(start.clock), `the dungeon clock reads "${start.clock}"`);
+  check(start.members === start.party, "the party panel does not list every member");
+  step(`run started at ${start.at}: ${start.drawn} rooms on the map, clock "${start.clock}"`);
+
+  const to = start.links[0];
+  await page.click(`.map-room[data-room="${to}"]`);
+  await page.waitForFunction(
+    (room) => {
+      const ds = window.__ds;
+      if (ds.screen === "run") return ds.run.state.at === room;
+      return ds.screen === "action" || ds.screen === "fight";
+    },
+    to,
+    { timeout: TIMEOUT },
+  );
+  const screen = await page.evaluate(() => window.__ds.screen);
+  if (screen === "action") {
+    await page.waitForSelector(".action-screen canvas", { timeout: TIMEOUT });
+    check(
+      (await page.$('.action-screen [data-action="flee"]')) !== null,
+      "a run's fight has no Flee button",
+    );
+    const over = await page.evaluate(() => {
+      const action = window.__ds.action;
+      action.setAuto(true);
+      for (let i = 0; i < 200 && !action.state.combat.winner; i++) action.steps(50);
+      return action.state.combat.winner;
+    });
+    if (over) {
+      await page.click('.end-screen:not([hidden]) [data-end="continue"]', { timeout: TIMEOUT });
+      step(`fight in ${to} on Autoplay: ${over} won, Continue`);
+    } else {
+      await page.click('.action-screen [data-action="flee"]');
+      step(`fight in ${to} still going: fled`);
+    }
+  } else if (screen === "fight") {
+    step(`fight in ${to} (turn-based): ${await runToEnd(page)}`);
+    await page.click('.end-screen:not([hidden]) [data-end="continue"]', { timeout: TIMEOUT });
+  } else {
+    step(`walked into ${to}: no fight`);
+  }
+  await page.waitForFunction(
+    () => window.__ds.screen === "run" || window.__ds.screen === "runEnd",
+    null,
+    { timeout: TIMEOUT },
+  );
+  if ((await page.evaluate(() => window.__ds.screen)) === "run") {
+    const log = await page.evaluate(() => window.__ds.run.log);
+    check(log.length > 0, "the run log is empty after a move");
+    await page.click('[data-run="extract"]');
+    await page.waitForFunction(() => window.__ds.screen === "runEnd", null, { timeout: TIMEOUT });
+  }
+  const end = await page.evaluate(() => ({
+    title: document.querySelector(".run-end h2")?.textContent ?? "",
+    buttons: [...document.querySelectorAll("[data-run-end]")].map((b) => b.dataset.runEnd),
+    outcome: window.__ds.run?.state.outcome ?? null,
+  }));
+  check(end.title !== "", "the end of the run has no title");
+  check(end.outcome !== null, "the run screen ended but the run has no outcome");
+  check(
+    end.buttons.join(",") === "new,keep,back",
+    `the end of the run offers ${end.buttons.join(", ")}`,
+  );
+  step(`end of the run: "${end.title}" (${end.outcome})`);
+
+  await page.click('[data-run-end="keep"]');
+  await expectSetup(page);
+  const kept = await page.$$eval(".slot-card .custom-mark", (marks) => marks.length);
+  check(kept >= 1, "Keep this party did not load the party's builds into the setup slots");
+  step(`kept the party: ${kept} build(s) of your own in the setup slots`);
+}
+
 async function main() {
   check(existsSync(join(DIST, "index.html")), `no build in ${DIST}: run "vite build" first`);
   const server = await serve();
@@ -1792,6 +1920,7 @@ async function main() {
       ["companion editor", editedCompanionFight],
       ["sandboxed frame", sandboxedFrame],
       ["action combat", actionFight],
+      ["dungeon run", dungeonRun],
     ].filter(([name]) => !process.env.SMOKE_ONLY || name.includes(process.env.SMOKE_ONLY));
     for (const [name, pass] of passes) {
       console.log(`smoke: ${name}`);

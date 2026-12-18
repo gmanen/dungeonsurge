@@ -1021,10 +1021,13 @@ queries is gathered in `rules.ts`, to be moved into core when convenient.
   companion's second rule follows its first without a new beat.
 - **Losing (D25).** The last log line and the end screen say that the fight
   was lost because the leader went down (`endSentence`, `endSummary`).
-- **Action combat** (`action/`, the A/B prototype of GDD 6.8). The setup
-  screen's "Combat: Turn-based | Action (real time)" (`SetupModel.mode`,
-  `mode=action` in a link) opens `action/screen.ts` instead of the turn
-  screen. `action/fight.ts` starts the fight with `createActionFight` on the
+- **Real time with pause is the main mode (D32).** The setup screen's
+  "Combat: Real time with pause | Turn-based" (`SetupModel.mode`, `COMBAT_MODES`
+  with the main mode first) starts on real time; turn-based stays a choice.
+  A link without `mode` plays in real time; `mode=turn` asks for turns, and
+  the links the client writes always say their mode.
+- **Action combat** (`action/`, GDD 6.8). `SetupModel.mode` `"action"` opens
+  `action/screen.ts` instead of the turn screen. `action/fight.ts` starts the fight with `createActionFight` on the
   same `encounterSetup` and calls `stepAction` once per
   `rules.action.tickSeconds` of real time (`clock.ts`: a fixed-step
   accumulator, at most a few steps a frame); Autoplay passes
@@ -1069,16 +1072,68 @@ queries is gathered in `rules.ts`, to be moved into core when convenient.
   at most every 4 s per character, a payoff every 2 s: `fight.ts`), as a
   bubble and a quoted log line, and on `skillUsed` / `paidOff` in the turn
   log (`fight/player.ts`).
+- **Dungeon run or single fight (M2)** (`setup/model.ts`). `SetupModel.kind`
+  is `"run"` (the default: a territory from `territories.json`, the same party
+  slots, seed and combat mode, "Start the run") or `"fight"` (the sandbox, as
+  in M1). A link with an `encounter` is a single fight. `setupProblems` asks a
+  run for a territory instead of an encounter; `levelWarning` compares the
+  party with the territory's level (`tunedFor`).
+- **Run screen** (`run/`, plain HTML and SVG, no Pixi). `run/session.ts`
+  holds the `RunState`, its events and its log; `send` is the only way it
+  changes (through `applyRunCommand`), and a refusal keeps the core's
+  sentence for the screen. `main.ts` routes after every accepted command: the
+  end of the run when `state.outcome` is set, the fight when `state.fight` is,
+  the map otherwise. `run/map.ts` lays the auto-map out from the rooms' grid
+  cells (`mapLayout`): visited rooms with their name and what they hold
+  (`roomHolds`: monsters or cleared, chest or opened, camp, boss), seen ones
+  as "?" unless `roomKnown` says their contents are known (surveyed), doors
+  between the rooms shown, the party's room highlighted; `moveBlocker` says
+  which rooms a click walks to (a door from the current room, no fight, run
+  not over) and why not. The side holds the room (Open chest, Rest at camp,
+  Survey, "Leave the dungeon"), the party (HP bars out of `memberMaxHp`,
+  downed, injuries, XP, a heal supply per member, equipped gear with "Take
+  off") and the supplies (their use kind from the data: a heal asks who, a
+  rest is for everyone); below, the pack (items by `run/text.ts`'s
+  `itemLabel`: rarity name and colour, affixes; "Equip on..." a member and
+  "Disassemble"; materials; survey data) and the run log. The clock shows
+  dungeon minutes as h:mm next to `rules.run.minutes.baseline`. The loot of
+  the last command (`lootFound`) shows on the map.
+- **Run log** (`run/log.ts`). `describeRunEvent` gives one sentence per
+  `RunEvent`, rooms by their template's name, members by their build's.
+  `test/run.test.ts` lists every run event type: a new one fails to compile
+  there until it has words.
+- **Fights in a run.** `roomFightSetup` lays the room's fight out; both fight
+  screens take it as `setup` (wins over `encounterSetup`) and an
+  `onFinish(combat, seconds, fled)`. With `onFinish` a screen shows "Flee"
+  (its title says what fleeing costs, from `rules.run.fleeLootLost`, D16) in
+  place of Restart and the way back to the setup, and the end screen offers
+  only "Continue". Seconds are the action state's `time`, or the rounds times
+  `rules.action.secondsPerTurn` turn-based (`turnFightSeconds`). `main.ts`
+  turns the last state into a `FightReport` with `runFightReport` and sends
+  `endFight` or `flee`.
+- **End of a run** (`run/end.ts`, from `runSummary`): the outcome, complete
+  or not, dungeon time, what was banked (or lost), survey data, XP, levels
+  and injuries per member. "New run" keeps the party with a new seed; "Keep
+  this party" (`run/keep.ts`) saves each member's build as the run left it,
+  at the level the summary gives, in the build library (a preset becomes a
+  new build of the player's own, a build already theirs is updated) and puts
+  them in the setup slots: the new job points are spent in the editor.
 - **Deep links** (`params.ts`): `encounter`, `party`, `builds` (the leader
   first, then the companions, `-` for an empty place), `seed`, `speed`, `auto`,
-  `control` and `mode`. A sandboxed frame gives the page no query string: everything
-  is reachable from the setup screen.
+  `control` and `mode` (`turn`; real time without it, D32). A run has no link
+  yet: it starts from the setup screen. A sandboxed frame gives the page no
+  query string: everything is reachable from the setup screen.
 - **Checks.** `pnpm test` covers the pure parts (setup model, rules and
   combos in words, log lines, the view's playback, who the player commands,
-  prompts, the action bar). Setups and payoffs the data does not have are
-  invented in `test/helpers.ts` (`payoffData`, `payoffParty`). `pnpm smoke`
+  prompts, the action bar, and the run screens' map, log, items and kept
+  party, on hand-built run states in `test/run.test.ts`). Setups and payoffs
+  the data does not have are invented in `test/helpers.ts` (`payoffData`, `payoffParty`). `pnpm smoke`
   drives the built client in Chrome under a strict content security policy:
   the setup screen with its combos panel, a deep-linked fight, several
   actions in one turn with the action points on screen, both editors and a
-  sandboxed frame; see `apps/client/scripts/smoke.mjs`. It reads every id
+  sandboxed frame, action combat, and a dungeon run (start, a room, its
+  fight on Autoplay or fled, Continue, extract, the end screen, "Keep this
+  party"; `window.__ds.run` gives scripts the run's state, events, log and
+  `send(command)`); see `apps/client/scripts/smoke.mjs`. The sandbox passes
+  pick a single turn-based fight first. It reads every id
   from the running page and does not depend on what the AI chooses.

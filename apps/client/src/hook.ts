@@ -9,6 +9,10 @@ import type {
   Command,
   CommandResult,
   Hex,
+  RunCommand,
+  RunEvent,
+  RunResult,
+  RunState,
   Vec,
 } from "@dungeonsurge/core";
 import type { Point } from "./layout.ts";
@@ -49,9 +53,28 @@ export interface ActionHook {
   pagePoint(at: Vec): Point | null;
 }
 
+/** `window.__ds.run`: the dungeon run in progress or just ended (M2). */
+export interface RunHook {
+  /** The run as the rules core has it now. */
+  readonly state: RunState;
+  /** Every run event since the run began. */
+  readonly events: readonly RunEvent[];
+  /** The run log, oldest line first. */
+  readonly log: readonly string[];
+  /** The last refusal's sentence, null when the last command went through. */
+  readonly refusal: string | null;
+  /**
+   * Sends a command as the screen would: a fight opens when the state has
+   * one, the end screen when the run is over.
+   */
+  send(command: RunCommand): RunResult;
+}
+
 export interface TestHook {
-  /** Which screen is showing. */
-  readonly screen: "loading" | "setup" | "fight" | "action";
+  /** Which screen is showing: "run" is the dungeon map, "runEnd" the end of a run. */
+  readonly screen: "loading" | "setup" | "fight" | "action" | "run" | "runEnd";
+  /** The dungeon run, from its start until the next one or the setup; null when none. */
+  readonly run: RunHook | null;
   /** The combat mode chosen on the setup screen. */
   readonly mode: CombatMode;
   /** The action fight on screen; null in any other screen. */
