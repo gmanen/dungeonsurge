@@ -10,6 +10,7 @@
 import { indexContent, type Content } from "@dungeonsurge/content";
 import {
   attackCost,
+  hasLineOfSight,
   hexDistance,
   hexToWorld,
   unitAt,
@@ -100,7 +101,7 @@ export type Readiness =
   /** Keep it: the character is busy, or its action points are still refilling. */
   | { kind: "wait" }
   /** Walk towards `to` (world units): the target is out of reach. */
-  | { kind: "approach"; to: Vec }
+  | { kind: "approach"; to: Vec; hex: Hex }
   /** It can no longer be done: drop it and say why. */
   | { kind: "drop"; error: string };
 
@@ -148,11 +149,16 @@ export function readiness(
     sent = { ...act, target: target?.hex ?? act.target };
   }
 
-  if (target && hexDistance(leader.position, target.hex) > reach) {
+  // Out of reach, or in reach but behind a wall: walk on until the shot is clear.
+  const blocked =
+    target !== null &&
+    reach !== Infinity &&
+    !hasLineOfSight(state.combat, leader.position, target.hex);
+  if (target && (hexDistance(leader.position, target.hex) > reach || blocked)) {
     const to = target.unit
       ? (state.bodies[target.unit]?.pos ?? hexToWorld(target.hex))
       : hexToWorld(target.hex);
-    return { kind: "approach", to };
+    return { kind: "approach", to, hex: target.hex };
   }
   if (body.ap + EPS < price) return { kind: "wait" };
   return { kind: "send", act: sent };

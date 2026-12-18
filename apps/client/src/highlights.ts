@@ -2,6 +2,8 @@
 import { indexContent, type Content } from "@dungeonsurge/content";
 import {
   attackTargets,
+  blockedShot,
+  currentUnit,
   getUnit,
   hexEquals,
   hexKey,
@@ -53,6 +55,30 @@ export interface Highlights {
   payoffUnits: PayoffPreview[];
   /** Where that payoff would hold if the skill were used on `focus`. */
   payoffs: PayoffPreview[];
+  /**
+   * The hovered target is in range but a wall stands in the way: the shot's
+   * line from the unit, and the first wall on it. Null when nothing is blocked.
+   */
+  blocked: BlockedShot | null;
+}
+
+/** A shot a wall stops: from the shooter's hex to the target's, and the wall in between. */
+export interface BlockedShot {
+  from: Hex;
+  to: Hex;
+  wall: Hex;
+}
+
+/** The blocked shot at `to`, if the current unit could reach it with `range` but a wall is in the way. */
+export function blockedAt(
+  state: CombatState,
+  from: Hex,
+  to: Hex | null,
+  range: number,
+): BlockedShot | null {
+  if (!to) return null;
+  const wall = blockedShot(state, from, to, range);
+  return wall ? { from, to, wall } : null;
 }
 
 export const NO_HIGHLIGHTS: Highlights = {
@@ -69,6 +95,7 @@ export const NO_HIGHLIGHTS: Highlights = {
   previews: [],
   payoffUnits: [],
   payoffs: [],
+  blocked: null,
 };
 
 export function computeHighlights(
@@ -100,6 +127,7 @@ export function computeHighlights(
       const aimed: AimedAction | null = focus ? { kind: "attack" } : null;
       return {
         ...NO_HIGHLIGHTS,
+        blocked: focus ? null : blockedEnemy(state, hover),
         kind: "move",
         aim: focus ? "enemy" : "",
         reach,
@@ -118,6 +146,7 @@ export function computeHighlights(
       const aimed: AimedAction = { kind: "attack" };
       return {
         ...NO_HIGHLIGHTS,
+        blocked: hovered(targets) ? null : blockedEnemy(state, hover),
         kind: "attack",
         aim: "enemy",
         targets,
@@ -141,8 +170,14 @@ export function computeHighlights(
           }
         }
       }
+      const unit = currentUnit(state);
+      const range = skill?.targeting?.target === "self" ? undefined : skill?.targeting?.range;
       return {
         ...NO_HIGHLIGHTS,
+        blocked:
+          unit && range !== undefined && hover && !hovered(targets)
+            ? blockedAt(state, unit.position, hover, range)
+            : null,
         kind: "skill",
         aim: skill?.targeting?.target ?? "",
         targets,
@@ -155,4 +190,14 @@ export function computeHighlights(
       };
     }
   }
+}
+
+/** An enemy under the pointer that the basic attack would reach but for a wall. */
+function blockedEnemy(state: CombatState, hover: Hex | null): BlockedShot | null {
+  const unit = currentUnit(state);
+  if (!unit || !hover) return null;
+  const enemy = Object.values(state.units).find(
+    (u) => !u.downed && u.team !== unit.team && hexEquals(u.position, hover),
+  );
+  return enemy ? blockedAt(state, unit.position, enemy.position, unit.attack.range) : null;
 }

@@ -286,6 +286,31 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
       marks.circle(end.x, end.y, size * 0.14).fill({ color: 0xffffff, alpha: 0.9 });
     }
 
+    // A shot a wall stops: the line up to the wall, a cross on the wall, and why.
+    if (hl.blocked) {
+      const from = center(hl.blocked.from);
+      const wall = center(hl.blocked.wall);
+      const to = center(hl.blocked.to);
+      dashed(marks, from, wall, size * 0.25).stroke({ width: 2.5, color: 0xffffff, alpha: 0.7 });
+      dashed(marks, wall, to, size * 0.25).stroke({ width: 2, color: SIGHT_BLOCKED, alpha: 0.45 });
+      poly(hl.blocked.wall, 2)
+        .fill({ color: SIGHT_BLOCKED, alpha: 0.3 })
+        .stroke({ width: 3, color: SIGHT_BLOCKED, alpha: 0.95 });
+      const r = size * 0.35;
+      marks
+        .moveTo(wall.x - r, wall.y - r)
+        .lineTo(wall.x + r, wall.y + r)
+        .moveTo(wall.x + r, wall.y - r)
+        .lineTo(wall.x - r, wall.y + r)
+        .stroke({ width: 3.5, color: SIGHT_BLOCKED, alpha: 1 });
+      note(
+        { x: to.x, y: to.y - size * 0.95 },
+        "No line of sight",
+        0xffd0c8,
+        Math.max(10, size * 0.32),
+      );
+    }
+
     const aim = aimColor(hl.aim);
     // Enemies a plain click would attack.
     for (const h of hl.attackable) {
@@ -959,4 +984,20 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
     animate,
     reset,
   };
+}
+
+/** A shot a wall stops is drawn in this red. */
+const SIGHT_BLOCKED = 0xff5a4a;
+
+/** Adds a dashed line from `a` to `b` to the path of `g`; stroke it after. */
+function dashed(g: Graphics, a: Point, b: Point, dash: number): Graphics {
+  const length = Math.hypot(b.x - a.x, b.y - a.y);
+  if (length <= 0) return g;
+  const ux = (b.x - a.x) / length;
+  const uy = (b.y - a.y) / length;
+  for (let d = 0; d < length; d += dash * 2) {
+    const end = Math.min(length, d + dash);
+    g.moveTo(a.x + ux * d, a.y + uy * d).lineTo(a.x + ux * end, a.y + uy * end);
+  }
+  return g;
 }
