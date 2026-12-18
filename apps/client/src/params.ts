@@ -8,14 +8,15 @@
  *   &seed=<n>  &speed=<n>     the dice, and the playback speed
  *   &auto=1                   the AI plays your character too
  *   &control=all              debug: you command the companions as well
- *   &mode=action              action combat (real time) instead of turns (GDD 6.8)
+ *   &mode=turn                turn-based combat; without it, real time with pause (D32)
  */
 import { clampSpeed } from "./timing.ts";
 
-/** How the fight is played: in turns, or in real time (the action A/B prototype). */
+/** How the fight is played: in real time with pause (the main mode, D32), or in turns. */
 export type CombatMode = "turn" | "action";
 
-export const COMBAT_MODES: readonly CombatMode[] = ["turn", "action"];
+/** In the order the setup screen offers them: the main mode first (D32). */
+export const COMBAT_MODES: readonly CombatMode[] = ["action", "turn"];
 
 export interface LinkParams {
   /** Encounter id. When present and valid, the page opens on the fight. */
@@ -34,7 +35,7 @@ export interface LinkParams {
   controlCompanions?: boolean;
   /** Playback speed multiplier. */
   speed?: number;
-  /** Turn-based or action combat. */
+  /** Real time with pause or turn-based combat. */
   mode?: CombatMode;
 }
 
@@ -92,7 +93,7 @@ export function formatParams(params: LinkParams): string {
   if (params.auto) add("auto", "1");
   if (params.controlCompanions) add("control", CONTROL_ALL);
   if (params.speed !== undefined && params.speed !== 1) add("speed", String(params.speed));
-  // Turns are the default: only action combat needs saying.
-  if (params.mode === "action") add("mode", "action");
+  // Said either way, so a link keeps its mode whatever the default is (D32 changed it once).
+  if (params.mode) add("mode", params.mode);
   return parts.length > 0 ? `?${parts.join("&")}` : "";
 }

@@ -103,7 +103,17 @@ How to read it: still rough numbers. Parties led by a Warrior or a Knight win ev
 - Several fights per run, limited heals, supplies and rest; exit out of combat anytime; flee penalty and injuries (D16).
 - Loot: mostly white gear, materials; disassembly. XP, levels and job points.
 
-**Decisions needed:** exploration mode (free movement or grid steps), what a "complete" run is, what a full wipe does.
+**Decisions needed:** exploration mode (free movement or grid steps), what a "complete" run is, what a full wipe does. Proposed and built in the first M2 pass (6.7, "M2 proposal"), to confirm.
+
+### First M2 pass (18 Dec 2026)
+
+Started after Guillaume closed the combat A/B: real time with pause is now the main combat mode (D32), turn-based a choice on the setup screen. Balance is out of scope for now.
+
+- **Runs** in one territory, the Upper warrens: 9 to 12 rooms generated from the seed, the Crypt Gate (boss) forced farthest from the entrance and a camp about halfway. Data: `territories.json`, `rooms.json`, `loot.json`, `materials.json`, `supplies.json`, `rules.run`.
+- **Exploration** room by room on an auto-map; entering a monster room starts its fight in the chosen mode, with the wounds the party carries.
+- **Supplies and rest**: healing draughts, rations, survey kits, two camps. **Flee** and **wipe** as in D16 and D2. **Extraction** any time out of combat.
+- **Loot**: mostly white gear with fitting affixes, materials and supplies; equip on anyone or disassemble. XP and levels; "Keep this party" carries the new gear and levels into the next run.
+- **`pnpm sim --run`** autoplays whole runs per party (both modes).
 
 ## M3. Town loop (vertical slice)
 

@@ -63,6 +63,8 @@ export const ItemSchema = z.strictObject({
   stats: StatMap.optional(),
   /** Job-less skills known at level 1 while the item is equipped. They cost no points. */
   grantsSkills: z.array(Id).optional(),
+  /** M2 (D13): materials this base gives when disassembled. Every item has some. */
+  salvage: z.array(z.strictObject({ material: Id, count: PositiveInt })).optional(),
 });
 
 /** A concrete item a character owns: a base, a rarity and that rarity's affixes (D12, D19). */

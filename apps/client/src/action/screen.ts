@@ -17,6 +17,8 @@ import {
   type ActionEvent,
   type ActionInput,
   type CombatEvent,
+  type CombatSetup,
+  type CombatState,
   type Unit,
   type UnitId,
   type Vec,
@@ -30,6 +32,7 @@ import { createLogPanel } from "../hud/logPanel.ts";
 import { unitLabels, type UnitLabel } from "../labels.ts";
 import type { Point } from "../layout.ts";
 import { unitPart } from "../rules.ts";
+import { fleeTitle } from "../run/text.ts";
 import { randomSeed, type FightChoice } from "../setup/model.ts";
 import { THEME } from "../theme.ts";
 import { attackAt, enemyNearest, skillAt, skillTarget, unitPoint, type Aimed } from "./aim.ts";
@@ -73,6 +76,14 @@ export interface ActionScreenOptions {
   onBack(): void;
   onRestart(seed: number): void;
   onSettings(settings: { auto: boolean }): void;
+  /** The fight laid out already (a dungeon run's room): wins over the encounter of `choice`. */
+  setup?: CombatSetup;
+  /**
+   * A fight of a dungeon run. When given, the screen offers Flee (D16) and,
+   * once the fight is over, Continue, in place of Restart and the way back to
+   * the setup. Called once, with the last state and the fight's seconds.
+   */
+  onFinish?(combat: CombatState, seconds: number, fled: boolean): void;
 }
 
 export interface ActionScreen {
@@ -94,7 +105,19 @@ export function openActionScreen(options: ActionScreenOptions): ActionScreen {
   const { content, renderer, choice } = options;
   const storage = browserStorage();
   const settings = loadActionSettings(storage);
-  const fight = startActionFight(content, choice, { auto: options.auto, speed: settings.speed });
+  const fight = startActionFight(content, choice, {
+    auto: options.auto,
+    speed: settings.speed,
+    ...(options.setup ? { setup: options.setup } : {}),
+  });
+  const onFinish = options.onFinish;
+  let finished = false;
+  /** Hands the fight back to the run, once. */
+  function finish(fled: boolean): void {
+    if (!onFinish || finished) return;
+    finished = true;
+    onFinish(fight.state.combat, fight.state.time, fled);
+  }
   const encounter = indexContent(content).encounters.get(choice.encounter);
   const leaderAtStart = fight.leaderId ? fight.state.combat.units[fight.leaderId] : undefined;
   const team = leaderAtStart?.team ?? null;
@@ -139,6 +162,7 @@ export function openActionScreen(options: ActionScreenOptions): ActionScreen {
     retry: () => options.onRestart(choice.seed),
     newSeed: () => options.onRestart(randomSeed()),
     back: options.onBack,
+    ...(onFinish ? { continue: () => finish(false) } : {}),
   });
 
   const host = h("div", { class: "arena-host" });
@@ -259,11 +283,12 @@ export function openActionScreen(options: ActionScreenOptions): ActionScreen {
     h(
       "header",
       { class: "top-bar" },
-      h(
-        "button",
-        { class: "back", attrs: { type: "button" }, on: { click: options.onBack } },
-        "← Setup",
-      ),
+      !onFinish &&
+        h(
+          "button",
+          { class: "back", attrs: { type: "button" }, on: { click: options.onBack } },
+          "← Setup",
+        ),
       h(
         "div",
         { class: "fight-title" },
@@ -283,15 +308,30 @@ export function openActionScreen(options: ActionScreenOptions): ActionScreen {
         pauseButton,
         h("div", { class: "autopause-wrap" }, autoPauseButton, autoPausePanel),
         helpButton,
-        h(
-          "button",
-          {
-            attrs: { type: "button" },
-            title: "Start this fight again with the same seed",
-            on: { click: () => options.onRestart(choice.seed) },
-          },
-          "Restart",
-        ),
+        onFinish
+          ? h(
+              "button",
+              {
+                class: "flee",
+                attrs: { type: "button", "data-action": "flee", tabindex: -1 },
+                title: fleeTitle(content),
+                on: {
+                  click: () => {
+                    if (!fight.over) finish(true);
+                  },
+                },
+              },
+              "Flee",
+            )
+          : h(
+              "button",
+              {
+                attrs: { type: "button" },
+                title: "Start this fight again with the same seed",
+                on: { click: () => options.onRestart(choice.seed) },
+              },
+              "Restart",
+            ),
       ),
     ),
     h("aside", { class: "side side-left" }, leaderPanel.element, companions.element),

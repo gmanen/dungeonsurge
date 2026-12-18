@@ -20,6 +20,11 @@ export interface CheckContext {
     readonly encounters: ReadonlySet<string>;
     readonly presets: ReadonlySet<string>;
     readonly parties: ReadonlySet<string>;
+    readonly materials: ReadonlySet<string>;
+    readonly supplies: ReadonlySet<string>;
+    readonly loot: ReadonlySet<string>;
+    readonly rooms: ReadonlySet<string>;
+    readonly territories: ReadonlySet<string>;
   };
   /** Reports unknown stat ids used as keys of a stat map. */
   readonly checkStatMap: (where: string, map: Record<string, number> | undefined) => void;
@@ -45,6 +50,11 @@ export function createContext(c: Content, err: (message: string) => void): Check
     encounters: set(c.encounters),
     presets: set(c.presets),
     parties: set(c.parties),
+    materials: set(c.materials),
+    supplies: set(c.supplies),
+    loot: set(c.loot),
+    rooms: set(c.rooms),
+    territories: set(c.territories),
   };
   return {
     c,

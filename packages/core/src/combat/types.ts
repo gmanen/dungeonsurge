@@ -156,7 +156,12 @@ export interface CombatSetup {
   seed: number;
   arenaRadius: number;
   blocked: Hex[];
-  units: Array<{ spec: UnitSpec; team: TeamId; position: Hex }>;
+  /**
+   * `hp`: what the unit starts the fight with, when it is not its max HP (a
+   * dungeon run carries wounds from one fight to the next, M2). Clamped to
+   * 1..max HP.
+   */
+  units: Array<{ spec: UnitSpec; team: TeamId; position: Hex; hp?: number }>;
 }
 
 /** What the unit whose turn it is can be told to do. */

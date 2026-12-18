@@ -1,7 +1,7 @@
 import { buildHolder, companionJobs, partyMembers, type Content } from "@dungeonsurge/content";
 import { buildUnitSpec } from "@dungeonsurge/core";
 import { describe, expect, it } from "vitest";
-import { formatParams, parseParams } from "../src/params.ts";
+import { COMBAT_MODES, formatParams, parseParams } from "../src/params.ts";
 import {
   companionSlots,
   defaultModel,
@@ -13,12 +13,14 @@ import {
   levelText,
   levelWarning,
   matchingParty,
+  MODE_NAMES,
   modelFromParams,
   paramsFromModel,
   partyLevel,
   partyOf,
   presetsFor,
   randomSeed,
+  runChoice,
   setupProblems,
   slotHolder,
   slotProblems,
@@ -289,6 +291,7 @@ describe("setup choices", () => {
       encounter,
       party: party?.id,
       seed: 9,
+      mode: "action",
     });
     const preset = content.presets[0];
     if (!preset) throw new Error("the data has no preset");
@@ -320,6 +323,7 @@ describe("setup choices", () => {
     const level = tuned.recommendedLevel;
     const partyAt = (partyLevel: number): SetupModel => ({
       ...defaultModel(content),
+      kind: "fight",
       encounter: tuned.id,
       slots: [{ kind: "custom", build: { ...preset, level: partyLevel } }],
     });
@@ -359,14 +363,15 @@ describe("setup choices", () => {
 });
 
 describe("combat mode (action A/B prototype)", () => {
-  it("mode=action asks for action combat; turns are the default and need no parameter", () => {
+  it("mode=turn asks for turn-based combat; real time with pause is the default (D32)", () => {
     expect(parseParams("?mode=action").mode).toBe("action");
     expect(parseParams("?mode=ACTION").mode).toBe("action");
     expect(parseParams("?mode=turn").mode).toBe("turn");
     expect(parseParams("?mode=chess").mode).toBeUndefined();
     expect(parseParams("?seed=3").mode).toBeUndefined();
     expect(formatParams({ encounter: "x", mode: "action" })).toBe("?encounter=x&mode=action");
-    expect(formatParams({ encounter: "x", mode: "turn" })).toBe("?encounter=x");
+    expect(formatParams({ encounter: "x", mode: "turn" })).toBe("?encounter=x&mode=turn");
+    expect(formatParams({ encounter: "x" })).toBe("?encounter=x");
   });
 
   it("survives a round trip through the link", () => {
@@ -374,18 +379,68 @@ describe("combat mode (action A/B prototype)", () => {
     expect(parseParams(formatParams(params))).toEqual(params);
   });
 
-  it("the setup starts on turn-based combat, and a link switches it", () => {
-    expect(defaultModel(content).mode).toBe("turn");
+  it("the setup starts on real time with pause (D32), and a link switches it to turns", () => {
+    expect(defaultModel(content).mode).toBe("action");
+    expect(COMBAT_MODES[0]).toBe("action");
+    expect(MODE_NAMES.action).toBe("Real time with pause");
     const encounter = content.encounters[0]?.id ?? "";
-    const { model, start } = modelFromParams(content, { encounter, mode: "action" });
-    expect(model.mode).toBe("action");
+    // A link without a mode plays in real time with pause.
+    expect(modelFromParams(content, { encounter }).model.mode).toBe("action");
+    const { model, start } = modelFromParams(content, { encounter, mode: "turn" });
+    expect(model.mode).toBe("turn");
     expect(start).toBe(true);
-    expect(paramsFromModel(content, model)?.mode).toBe("action");
-    expect(paramsFromModel(content, { ...model, mode: "turn" })?.mode).toBeUndefined();
+    expect(paramsFromModel(content, model)?.mode).toBe("turn");
+    expect(paramsFromModel(content, { ...model, mode: "action" })?.mode).toBe("action");
   });
 
   it("a link without a mode keeps the one already chosen", () => {
     const base: SetupModel = { ...defaultModel(content), mode: "action" };
     expect(modelFromParams(content, { seed: 4 }, base).model.mode).toBe("action");
+  });
+});
+
+describe("dungeon run or single fight (M2)", () => {
+  const territory = content.territories[0];
+
+  it("the setup screen starts on a dungeon run in the first territory of the data", () => {
+    const model = defaultModel(content);
+    expect(model.kind).toBe("run");
+    expect(model.territory).toBe(territory?.id);
+    expect(setupProblems(content, model)).toEqual([]);
+    expect(runChoice(content, { ...model, seed: 5 })).toEqual({
+      territory: territory?.id,
+      party: partyOf(content, model),
+      seed: 5,
+    });
+  });
+
+  it("a link to an encounter is a single fight of the sandbox", () => {
+    const encounter = content.encounters[0]?.id ?? "";
+    const { model, start } = modelFromParams(content, { encounter });
+    expect(model.kind).toBe("fight");
+    expect(start).toBe(true);
+    expect(modelFromParams(content, { seed: 3 }).model.kind).toBe("run");
+  });
+
+  it("a run needs a territory, not an encounter", () => {
+    const model: SetupModel = { ...defaultModel(content), encounter: "nowhere" };
+    expect(setupProblems(content, model)).toEqual([]);
+    expect(setupProblems(content, { ...model, territory: "nowhere" })).toEqual([
+      "Pick a territory.",
+    ]);
+    expect(setupProblems(content, { ...model, kind: "fight" })).toEqual(["Pick an encounter."]);
+  });
+
+  it("warns when the party is far from the territory's level, as for a fight", () => {
+    if (!territory) throw new Error("the data has no territory");
+    const preset = playerPreset();
+    const at = (level: number): SetupModel => ({
+      ...defaultModel(content),
+      slots: [{ kind: "custom", build: { ...preset, level } }],
+    });
+    expect(levelWarning(content, at(territory.level))).toBeNull();
+    expect(levelWarning(content, at(territory.level + LEVEL_GAP_WARNING))).toBe(
+      `The party is level ${territory.level + LEVEL_GAP_WARNING}; ${territory.name} is tuned for level ${territory.level}. Expect an easy run.`,
+    );
   });
 });

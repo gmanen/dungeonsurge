@@ -1,0 +1,62 @@
+[
+  {
+    "id": "iron-scrap",
+    "name": "Iron scrap",
+    "description": "Bent nails, broken blades and rings of chain. A smith's daily bread.",
+    "rarity": "common"
+  },
+  {
+    "id": "leather-scrap",
+    "name": "Leather scrap",
+    "description": "Cut straps and worn hide, good for patching and binding.",
+    "rarity": "common"
+  },
+  {
+    "id": "cloth",
+    "name": "Cloth",
+    "description": "Rags of wool and linen, for robes and bandages.",
+    "rarity": "common"
+  },
+  {
+    "id": "timber",
+    "name": "Timber",
+    "description": "Hafts, staves and splinters of seasoned wood.",
+    "rarity": "common"
+  },
+  {
+    "id": "bone",
+    "name": "Bone",
+    "description": "Picked clean by something. Carvers and priests both want it.",
+    "rarity": "common"
+  },
+  {
+    "id": "spider-silk",
+    "name": "Spider silk",
+    "description": "Strong, sticky thread from the cave spiders.",
+    "rarity": "common"
+  },
+  {
+    "id": "green-essence",
+    "name": "Green essence",
+    "description": "A faint glow left when uncommon gear is broken down. Needed to craft uncommon gear.",
+    "rarity": "uncommon"
+  },
+  {
+    "id": "blue-essence",
+    "name": "Blue essence",
+    "description": "A cold spark left by rare gear. Needed to craft rare gear.",
+    "rarity": "rare"
+  },
+  {
+    "id": "purple-essence",
+    "name": "Purple essence",
+    "description": "A humming shard left by epic gear. Needed to craft epic gear.",
+    "rarity": "epic"
+  },
+  {
+    "id": "orange-essence",
+    "name": "Orange essence",
+    "description": "A burning ember left by legendary gear. Needed to craft legendary gear.",
+    "rarity": "legendary"
+  }
+]

@@ -72,7 +72,7 @@ export function createCombat(
 
   const counters: Record<TeamId, number> = { players: 0, monsters: 0 };
   const taken = new Set<string>();
-  for (const { spec, team, position } of setup.units) {
+  for (const { spec, team, position, hp: startHp } of setup.units) {
     const key = hexKey(position);
     if (!inArena(state, position)) throw new Error(`${spec.name} starts outside the arena`);
     if (isBlocked(state, position)) throw new Error(`${spec.name} starts on a blocked hex`);
@@ -94,7 +94,7 @@ export function createCombat(
       position,
       facing: hexDirection(position, ORIGIN),
       maxHp: hp,
-      hp,
+      hp: startHp === undefined ? hp : Math.max(1, Math.min(hp, Math.round(startHp))),
       maxMana: mana,
       mana,
       movement: movement(content, spec.stats),

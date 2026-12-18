@@ -10,6 +10,11 @@ export interface EndScreenActions {
   retry(): void;
   newSeed(): void;
   back(): void;
+  /**
+   * A fight of a dungeon run: the only way on is back to the map with the
+   * result. When given, the end screen offers "Continue" instead of the others.
+   */
+  continue?(): void;
 }
 
 const TITLES: Record<string, string> = { players: "Victory", monsters: "Defeat", draw: "Draw" };
@@ -69,15 +74,30 @@ export function createEndScreen(actions: EndScreenActions): {
         const summary = endSummary(view, name, lasted);
         const units = Object.values(view.units).sort((a, b) => compareUnitIds(a.id, b.id));
         const teams = [...new Set(units.map((u) => u.team))];
-        const retry = h(
-          "button",
-          {
-            class: "primary",
-            attrs: { type: "button", "data-end": "retry" },
-            on: { click: actions.retry },
-          },
-          `Retry with the same seed (${seed})`,
-        );
+        const goOn = actions.continue;
+        const retry = goOn
+          ? h(
+              "button",
+              {
+                class: "primary",
+                attrs: { type: "button", "data-end": "continue" },
+                title:
+                  winner === "players"
+                    ? "Back to the dungeon map, with what the fight left you"
+                    : "See how the run ended",
+                on: { click: () => goOn() },
+              },
+              "Continue",
+            )
+          : h(
+              "button",
+              {
+                class: "primary",
+                attrs: { type: "button", "data-end": "retry" },
+                on: { click: actions.retry },
+              },
+              `Retry with the same seed (${seed})`,
+            );
         replace(
           element,
           h(
@@ -121,19 +141,21 @@ export function createEndScreen(actions: EndScreenActions): {
               "div",
               { class: "end-buttons" },
               retry,
-              h(
-                "button",
-                {
-                  attrs: { type: "button", "data-end": "new-seed" },
-                  on: { click: actions.newSeed },
-                },
-                "New seed",
-              ),
-              h(
-                "button",
-                { attrs: { type: "button", "data-end": "back" }, on: { click: actions.back } },
-                "Back to setup",
-              ),
+              !goOn &&
+                h(
+                  "button",
+                  {
+                    attrs: { type: "button", "data-end": "new-seed" },
+                    on: { click: actions.newSeed },
+                  },
+                  "New seed",
+                ),
+              !goOn &&
+                h(
+                  "button",
+                  { attrs: { type: "button", "data-end": "back" }, on: { click: actions.back } },
+                  "Back to setup",
+                ),
             ),
           ),
         );

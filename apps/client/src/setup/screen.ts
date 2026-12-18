@@ -1,6 +1,7 @@
 /**
- * The setup screen: pick an encounter, your character, its companions and a
- * seed, then start. Plain HTML.
+ * The setup screen: a dungeon run (a territory) or a single fight of the
+ * sandbox (an encounter), your character, its companions, the seed and the
+ * combat mode, then start. Plain HTML.
  */
 import {
   buildHolder,
@@ -9,6 +10,7 @@ import {
   type CharacterBuild,
   type Content,
   type Encounter,
+  type Territory,
 } from "@dungeonsurge/content";
 import { monsterUnitSpec } from "@dungeonsurge/core";
 import { comboParty } from "../comboText.ts";
@@ -25,6 +27,8 @@ import { COMBAT_MODES } from "../params.ts";
 import {
   companionSlots,
   EMPTY,
+  KIND_NAMES,
+  KIND_TITLES,
   MODE_NAMES,
   MODE_TITLES,
   kindProblem,
@@ -37,11 +41,13 @@ import {
   partySlots,
   presetsFor,
   randomSeed,
+  SETUP_KINDS,
   setupProblems,
   slotBuild,
   slotHolder,
   slotProblems,
   slotTitle,
+  tunedFor,
   type SetupModel,
   type SlotChoice,
 } from "./model.ts";
@@ -66,6 +72,8 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
   let customising: number | null = null;
 
   const encounters = h("div", { class: "encounter-list" });
+  const territories = h("div", { class: "encounter-list territory-list" });
+  const firstHeading = h("h2", null, "1. Encounter");
   const partyPicker = h("div", { class: "party-picker" });
   const leaderSlot = h("div", { class: "slots slots-leader" });
   const companionList = h("div", { class: "slots slots-companions" });
@@ -90,7 +98,7 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
       attrs: { type: "button", id: "start" },
       on: { click: () => options.onStart(model) },
     },
-    "Start fight",
+    model.kind === "run" ? "Start the run" : "Start fight",
   );
 
   function change(patch: Partial<SetupModel>, rerender = true): void {
@@ -198,6 +206,58 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
         );
       }),
     );
+  }
+
+  function renderTerritories(): void {
+    replace(
+      territories,
+      content.territories.map((territory: Territory) => {
+        const selected = territory.id === model.territory;
+        return h(
+          "label",
+          {
+            class: `encounter-card territory-card${selected ? " is-selected" : ""}`,
+            attrs: { "data-territory": territory.id },
+          },
+          h("input", {
+            attrs: { type: "radio", name: "territory", value: territory.id, checked: selected },
+            on: { change: () => change({ territory: territory.id }) },
+          }),
+          h(
+            "div",
+            { class: "encounter-body" },
+            h(
+              "div",
+              { class: "encounter-name" },
+              h("span", null, territory.name),
+              h(
+                "span",
+                { class: "level-badge", title: "The party level this territory is made for" },
+                `Level ${territory.level}`,
+              ),
+            ),
+            h("p", null, territory.description),
+            h(
+              "div",
+              { class: "muted small" },
+              territory.rooms.min === territory.rooms.max
+                ? `${count(territory.rooms.min, "room")}`
+                : `${territory.rooms.min} to ${territory.rooms.max} rooms`,
+            ),
+          ),
+        );
+      }),
+    );
+  }
+
+  /** The first column: the territories for a run, the encounters for a single fight. */
+  function renderFirst(): void {
+    const run = model.kind === "run";
+    firstHeading.textContent = run ? "1. Territory" : "1. Encounter";
+    encounters.hidden = run;
+    territories.hidden = !run;
+    if (run) renderTerritories();
+    else renderEncounters();
   }
 
   // --- party ----------------------------------------------------------------
@@ -451,7 +511,7 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
       customising = null;
       renderEditor();
     };
-    const recommended = index.encounters.get(model.encounter)?.recommendedLevel;
+    const recommended = tunedFor(content, model)?.level;
     const panel = customisePanel({
       content,
       slotName: slotTitle(i),
@@ -495,6 +555,7 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
     const problems = setupProblems(content, model);
     const warning = levelWarning(content, model);
     startButton.disabled = problems.length > 0;
+    startButton.textContent = model.kind === "run" ? "Start the run" : "Start fight";
     replace(
       launchNotes,
       problems.length > 0 &&
@@ -509,7 +570,7 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
   }
 
   function render(): void {
-    renderEncounters();
+    renderFirst();
     renderParty();
     renderEditor();
     renderLaunch();
@@ -518,7 +579,35 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
       controlBox.checked = model.controlCompanions;
     }
     for (const input of modeInputs) input.checked = input.value === model.mode;
+    for (const input of kindInputs) input.checked = input.value === model.kind;
   }
+
+  /** A dungeon run or a single fight of the sandbox (M2). */
+  const kindInputs = SETUP_KINDS.map((kind) =>
+    h("input", {
+      attrs: {
+        type: "radio",
+        name: "setup-kind",
+        id: `kind-${kind}`,
+        value: kind,
+        checked: model.kind === kind,
+      },
+      on: { change: () => change({ kind }) },
+    }),
+  );
+  const kindChoice = h(
+    "div",
+    { class: "kind-choice", attrs: { role: "radiogroup", "aria-label": "What to play" } },
+    SETUP_KINDS.map((kind, i) =>
+      h(
+        "label",
+        { class: "kind-option", attrs: { for: `kind-${kind}` }, title: KIND_TITLES[kind] },
+        kindInputs[i],
+        h("b", null, KIND_NAMES[kind]),
+        h("span", { class: "muted small" }, KIND_TITLES[kind]),
+      ),
+    ),
+  );
 
   const autoBox = h("input", {
     attrs: { type: "checkbox", id: "setup-auto", checked: model.auto },
@@ -528,7 +617,7 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
     attrs: { type: "checkbox", id: "setup-control", checked: model.controlCompanions },
     on: { change: () => change({ controlCompanions: controlBox.checked }, false) },
   });
-  /** Turn-based or action combat (the A/B prototype, GDD 6.8): one choice, kept with the other settings. */
+  /** Real time with pause (the main mode, D32) or turn-based: one choice, kept with the other settings. */
   const modeInputs = COMBAT_MODES.map((mode) =>
     h("input", {
       attrs: {
@@ -571,8 +660,8 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
           "span",
           { class: "muted" },
           companionCount > 0
-            ? `Combat sandbox: your character and up to ${count(companionCount, "companion")} against a monster group.`
-            : "Combat sandbox: your character against a monster group.",
+            ? `Your character and up to ${count(companionCount, "companion")}: into a dungeon, or against one monster group.`
+            : "Your character: into a dungeon, or against one monster group.",
         ),
       ),
       h(
@@ -621,6 +710,7 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
         startButton,
       ),
     ),
+    kindChoice,
     options.notes.length > 0 &&
       h(
         "ul",
@@ -634,7 +724,8 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
       h(
         "section",
         { class: "setup-section setup-encounter" },
-        h("h2", null, "1. Encounter"),
+        firstHeading,
+        territories,
         encounters,
       ),
       h(

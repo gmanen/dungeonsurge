@@ -19,6 +19,7 @@ import {
   type ActionInput,
   type ActionState,
   type ActionStep,
+  type CombatSetup,
   type UnitId,
   type Vec,
 } from "@dungeonsurge/core";
@@ -138,10 +139,16 @@ export interface ActionFight {
 export function startActionFight(
   content: Content,
   choice: FightChoice,
-  options: { auto?: boolean; stepper?: Stepper; speed?: number } = {},
+  options: {
+    auto?: boolean;
+    stepper?: Stepper;
+    speed?: number;
+    /** The fight laid out already (a run's room, `roomFightSetup`): wins over the encounter of `choice`. */
+    setup?: CombatSetup;
+  } = {},
 ): ActionFight {
   const stepper = options.stepper ?? engineStep;
-  const opening = createActionFight(content, encounterSetup(content, choice));
+  const opening = createActionFight(content, options.setup ?? encounterSetup(content, choice));
   let state = opening.state;
   let previous = state;
   const events: ActionEvent[] = [...opening.events];

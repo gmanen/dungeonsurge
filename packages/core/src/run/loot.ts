@@ -1,0 +1,83 @@
+/**
+ * Loot (D13): rolling a loot table, rolling an item's rarity and affixes,
+ * and what disassembling an item gives.
+ */
+import { indexContent, type Content, type ItemInstance } from "@dungeonsurge/content";
+import { affixOptions } from "../character/edit.ts";
+import type { Rng } from "../rng.ts";
+import { pickWeighted } from "./generate.ts";
+
+export interface Loot {
+  items: ItemInstance[];
+  materials: Record<string, number>;
+  supplies: Record<string, number>;
+}
+
+export const addCounts = (
+  into: Record<string, number>,
+  from: Readonly<Record<string, number>>,
+): Record<string, number> => {
+  const out = { ...into };
+  for (const [id, n] of Object.entries(from)) out[id] = (out[id] ?? 0) + n;
+  return out;
+};
+
+/**
+ * A new item of a base: its rarity drawn on `rarities[].dropWeight` (D13),
+ * then that rarity's number of affixes picked among those that fit one of the
+ * slots the base occupies, none twice. When too few fit, the item drops to
+ * the highest rarity before it in rarities.json whose affix count fits.
+ */
+export function rollItem(content: Content, itemId: string, rng: Rng): ItemInstance {
+  const fitting = affixOptions(content, itemId).map((a) => a.id);
+  const drawn = pickWeighted(rng, content.rarities, (r) => r.dropWeight ?? 0);
+  const order = content.rarities.indexOf(drawn);
+  const rarity =
+    content.rarities
+      .slice(0, order + 1)
+      .reverse()
+      .find((r) => r.affixCount <= fitting.length) ?? drawn;
+  const affixes = rng.shuffle(fitting).slice(0, rarity.affixCount);
+  return { item: itemId, rarity: rarity.id, affixes };
+}
+
+/** Rolls a loot table from loot.json: `rolls` entries drawn by weight, each independently. */
+export function rollLoot(content: Content, tableId: string, rng: Rng): Loot {
+  const table = indexContent(content).loot.get(tableId);
+  if (!table) throw new Error(`unknown loot table "${tableId}"`);
+  const loot: Loot = { items: [], materials: {}, supplies: {} };
+  for (let i = 0; i < table.rolls; i++) {
+    const entry = pickWeighted(rng, table.entries, (e) => e.weight);
+    switch (entry.kind) {
+      case "item": {
+        const bases = entry.items ?? content.items.map((item) => item.id);
+        loot.items.push(rollItem(content, rng.pick(bases), rng));
+        break;
+      }
+      case "material":
+        loot.materials = addCounts(loot.materials, {
+          [entry.material]: rng.int(entry.min, Math.max(entry.min, entry.max)),
+        });
+        break;
+      case "supply":
+        loot.supplies = addCounts(loot.supplies, { [entry.supply]: entry.count });
+        break;
+      case "nothing":
+        break;
+    }
+  }
+  return loot;
+}
+
+/** What breaking an item down gives (D13): its base's salvage, plus its rarity's (an essence for green and above). */
+export function salvageOf(content: Content, instance: ItemInstance): Record<string, number> {
+  const index = indexContent(content);
+  let materials: Record<string, number> = {};
+  for (const part of [
+    ...(index.items.get(instance.item)?.salvage ?? []),
+    ...(index.rarities.get(instance.rarity)?.salvage ?? []),
+  ]) {
+    materials = addCounts(materials, { [part.material]: part.count });
+  }
+  return materials;
+}

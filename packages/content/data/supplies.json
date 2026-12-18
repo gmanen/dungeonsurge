@@ -1,0 +1,28 @@
+[
+  {
+    "id": "healing-draught",
+    "name": "Healing draught",
+    "description": "One character drinks it and gets back half their health, or stands up again if they were downed.",
+    "use": {
+      "kind": "heal",
+      "hpShare": 0.5
+    }
+  },
+  {
+    "id": "ration",
+    "name": "Ration",
+    "description": "The party sits down, eats and binds its wounds: everyone standing gets back 40% of their health.",
+    "use": {
+      "kind": "rest",
+      "hpShare": 0.4
+    }
+  },
+  {
+    "id": "survey-kit",
+    "name": "Survey kit",
+    "description": "Ink and parchment: your character records this room and what waits in the rooms next to it.",
+    "use": {
+      "kind": "survey"
+    }
+  }
+]

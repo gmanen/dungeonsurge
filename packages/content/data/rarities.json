@@ -1,7 +1,61 @@
 [
-  { "id": "common", "name": "Common", "color": "#ffffff", "affixCount": 0 },
-  { "id": "uncommon", "name": "Uncommon", "color": "#3fbf3f", "affixCount": 1 },
-  { "id": "rare", "name": "Rare", "color": "#3f7fff", "affixCount": 2 },
-  { "id": "epic", "name": "Epic", "color": "#a040e0", "affixCount": 3 },
-  { "id": "legendary", "name": "Legendary", "color": "#ff9020", "affixCount": 4 }
+  {
+    "id": "common",
+    "name": "Common",
+    "color": "#ffffff",
+    "affixCount": 0,
+    "dropWeight": 80
+  },
+  {
+    "id": "uncommon",
+    "name": "Uncommon",
+    "color": "#3fbf3f",
+    "affixCount": 1,
+    "dropWeight": 16,
+    "salvage": [
+      {
+        "material": "green-essence",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "id": "rare",
+    "name": "Rare",
+    "color": "#3f7fff",
+    "affixCount": 2,
+    "dropWeight": 3.5,
+    "salvage": [
+      {
+        "material": "blue-essence",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "id": "epic",
+    "name": "Epic",
+    "color": "#a040e0",
+    "affixCount": 3,
+    "dropWeight": 0.5,
+    "salvage": [
+      {
+        "material": "purple-essence",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "id": "legendary",
+    "name": "Legendary",
+    "color": "#ff9020",
+    "affixCount": 4,
+    "dropWeight": 0,
+    "salvage": [
+      {
+        "material": "orange-essence",
+        "count": 1
+      }
+    ]
+  }
 ]
