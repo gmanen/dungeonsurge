@@ -2,13 +2,30 @@
   {
     "id": "upper-warrens",
     "name": "Upper warrens",
-    "description": "Tunnels under the town: rats, goblins and spiders, with an old crypt at the far end.",
+    "description": "Old stone halls under the town: rats, goblins and spiders, with a crypt at the far end.",
     "level": 12,
-    "rooms": {
-      "min": 9,
-      "max": 12
-    },
+    "biome": "dungeon",
     "entrance": "warren-entrance",
+    "path": {
+      "legs": {
+        "min": 2,
+        "max": 3
+      },
+      "roomsPerLeg": {
+        "min": 2,
+        "max": 4
+      }
+    },
+    "branches": {
+      "count": {
+        "min": 2,
+        "max": 3
+      },
+      "rooms": {
+        "min": 1,
+        "max": 2
+      }
+    },
     "forced": [
       {
         "room": "crypt-gate",
@@ -17,31 +34,39 @@
       {
         "room": "dry-alcove",
         "place": "middle"
+      },
+      {
+        "room": "treasure-nook",
+        "place": "branch"
       }
     ],
     "filler": [
       {
         "room": "rat-nest",
-        "weight": 3
+        "weight": 2
       },
       {
         "room": "goblin-den",
-        "weight": 3
+        "weight": 2
       },
       {
         "room": "spider-hollow",
-        "weight": 2
-      },
-      {
-        "room": "treasure-nook",
         "weight": 1
       },
       {
-        "room": "quiet-passage",
+        "room": "store-room",
         "weight": 2
+      },
+      {
+        "room": "old-library",
+        "weight": 1
+      },
+      {
+        "room": "quiet-hall",
+        "weight": 3
       }
     ],
-    "branching": 0.3,
+    "loops": 0.15,
     "supplies": {
       "healing-draught": 3,
       "ration": 2,

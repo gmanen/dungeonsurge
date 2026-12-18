@@ -86,8 +86,7 @@ export const checkRuns: Checker = ({ c, err, ids }) => {
         err(`${where}: has fightLoot but no encounters, so there is no fight to win it from`);
     }
     if (room.chest) {
-      if (!ids.loot.has(room.chest.loot))
-        err(`${where}: unknown chest loot table "${room.chest.loot}"`);
+      if (!ids.props.has(room.chest.prop)) err(`${where}: unknown chest prop "${room.chest.prop}"`);
       if (room.chest.chance === 0)
         err(`${where}: its chest has chance 0 and never appears; remove it`);
     }
@@ -123,14 +122,7 @@ export const checkRuns: Checker = ({ c, err, ids }) => {
     if (!t.forced.some((f) => rooms.get(f.room)?.boss)) {
       err(`${where}: no forced room is a boss room, so a run here could never be completed`);
     }
-    if (t.rooms.min > t.rooms.max)
-      err(`${where}: rooms.min ${t.rooms.min} is above rooms.max ${t.rooms.max}`);
-    const needed = 1 + t.forced.length + 1;
-    if (t.rooms.min < needed) {
-      err(
-        `${where}: rooms.min is ${t.rooms.min}, but the entrance, ${t.forced.length} forced room(s) and at least one filler room need ${needed}`,
-      );
-    }
+    // TODO(content agent): path, branches, biome, props, interests checks.
     for (const s of Object.keys(t.supplies)) {
       if (!ids.supplies.has(s)) err(`${where}: starts with unknown supply "${s}"`);
     }

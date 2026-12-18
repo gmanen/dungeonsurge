@@ -16,6 +16,9 @@ import parties from "../data/parties.json" with { type: "json" };
 import materials from "../data/materials.json" with { type: "json" };
 import supplies from "../data/supplies.json" with { type: "json" };
 import loot from "../data/loot.json" with { type: "json" };
+import interests from "../data/interests.json" with { type: "json" };
+import props from "../data/props.json" with { type: "json" };
+import biomes from "../data/biomes.json" with { type: "json" };
 import rooms from "../data/rooms.json" with { type: "json" };
 import territories from "../data/territories.json" with { type: "json" };
 import type { Content } from "./schemas/index.ts";
@@ -48,6 +51,9 @@ export const rawContent = {
   materials,
   supplies,
   loot,
+  interests,
+  props,
+  biomes,
   rooms,
   territories,
   rules,

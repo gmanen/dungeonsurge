@@ -1,0 +1,190 @@
+[
+  {
+    "id": "debris",
+    "name": "pile of debris",
+    "description": "Fallen stones and rotten beams.",
+    "blocksMove": true,
+    "blocksSight": false,
+    "interests": ["stones"],
+    "glyph": "\u25b2",
+    "color": "#7a6f63"
+  },
+  {
+    "id": "rubble",
+    "name": "scatter of rubble",
+    "description": "Loose stones underfoot.",
+    "blocksMove": false,
+    "blocksSight": false,
+    "interests": ["stones"],
+    "glyph": "\u2234",
+    "color": "#6b6359"
+  },
+  {
+    "id": "table",
+    "name": "wooden table",
+    "description": "A rough table, its legs gnawed.",
+    "blocksMove": true,
+    "blocksSight": false,
+    "interests": ["books", "curios"],
+    "glyph": "\u25ac",
+    "color": "#8a5a2b"
+  },
+  {
+    "id": "bookcase",
+    "name": "bookcase",
+    "description": "Shelves of swollen, mouldy books.",
+    "blocksMove": true,
+    "blocksSight": true,
+    "interests": ["books"],
+    "glyph": "\u25a4",
+    "color": "#6e4320"
+  },
+  {
+    "id": "crate",
+    "name": "crate",
+    "description": "A nailed crate, stencilled with a merchant's mark.",
+    "blocksMove": true,
+    "blocksSight": false,
+    "interests": ["containers"],
+    "glyph": "\u25a0",
+    "color": "#9c6b3a"
+  },
+  {
+    "id": "barrel",
+    "name": "barrel",
+    "description": "Something sloshes inside.",
+    "blocksMove": true,
+    "blocksSight": false,
+    "interests": ["containers"],
+    "glyph": "\u25cf",
+    "color": "#7d5230"
+  },
+  {
+    "id": "sack",
+    "name": "sack",
+    "description": "A sack of something lumpy.",
+    "blocksMove": false,
+    "blocksSight": false,
+    "interests": ["containers", "shiny"],
+    "glyph": "\u25d2",
+    "color": "#a08660"
+  },
+  {
+    "id": "bones",
+    "name": "heap of bones",
+    "description": "Picked clean by something.",
+    "blocksMove": false,
+    "blocksSight": false,
+    "interests": ["curios", "stones"],
+    "glyph": "\u2715",
+    "color": "#d8d0bc"
+  },
+  {
+    "id": "statue",
+    "name": "broken statue",
+    "description": "A headless knight in old stone.",
+    "blocksMove": true,
+    "blocksSight": true,
+    "interests": ["curios", "shiny"],
+    "glyph": "\u265c",
+    "color": "#9aa0a6"
+  },
+  {
+    "id": "pillar",
+    "name": "pillar",
+    "description": "Holds up the ceiling, for now.",
+    "blocksMove": true,
+    "blocksSight": true,
+    "glyph": "\u25c6",
+    "color": "#8d8d8d"
+  },
+  {
+    "id": "brazier",
+    "name": "brazier",
+    "description": "Coals still glowing. Someone was here not long ago.",
+    "blocksMove": true,
+    "blocksSight": false,
+    "light": {
+      "radius": 4
+    },
+    "interests": ["shiny"],
+    "glyph": "\u2668",
+    "color": "#ff9a3c"
+  },
+  {
+    "id": "candles",
+    "name": "candles",
+    "description": "Stubs of wax on a ledge.",
+    "blocksMove": false,
+    "blocksSight": false,
+    "light": {
+      "radius": 2
+    },
+    "interests": ["curios"],
+    "glyph": "\u00a1",
+    "color": "#ffd27a"
+  },
+  {
+    "id": "wall-torch",
+    "name": "wall torch",
+    "description": "A torch in an iron bracket.",
+    "blocksMove": true,
+    "blocksSight": false,
+    "light": {
+      "radius": 3
+    },
+    "glyph": "\u2020",
+    "color": "#ffb347"
+  },
+  {
+    "id": "chest",
+    "name": "chest",
+    "description": "An iron-bound chest.",
+    "blocksMove": true,
+    "blocksSight": false,
+    "chest": {
+      "loot": "chest"
+    },
+    "interests": ["shiny"],
+    "glyph": "\u25a3",
+    "color": "#d4a017"
+  },
+  {
+    "id": "hoard",
+    "name": "captain's hoard",
+    "description": "The crypt captain's treasure, heaped on a bier.",
+    "blocksMove": true,
+    "blocksSight": false,
+    "chest": {
+      "loot": "crypt-hoard"
+    },
+    "interests": ["shiny"],
+    "glyph": "\u265b",
+    "color": "#ffcc33"
+  },
+  {
+    "id": "campfire",
+    "name": "old campfire",
+    "description": "A ring of stones around cold ashes. A safe place to rest once.",
+    "blocksMove": false,
+    "blocksSight": false,
+    "camp": true,
+    "light": {
+      "radius": 3
+    },
+    "glyph": "\u2663",
+    "color": "#e07b39"
+  },
+  {
+    "id": "stairs-up",
+    "name": "stairs up",
+    "description": "The way back to daylight.",
+    "blocksMove": true,
+    "blocksSight": false,
+    "light": {
+      "radius": 3
+    },
+    "glyph": "\u21d1",
+    "color": "#c9c3b5"
+  }
+]

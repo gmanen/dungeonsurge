@@ -3,12 +3,20 @@
     "id": "warren-entrance",
     "name": "Collapsed stair",
     "description": "The way you came in. Daylight still reaches the bottom steps.",
-    "camp": true
+    "radius": {
+      "min": 3,
+      "max": 3
+    },
+    "camp": "stairs-up"
   },
   {
     "id": "rat-nest",
     "name": "Rat nest",
     "description": "Gnawed bones and a smell of wet fur. Something squeaks in the dark.",
+    "radius": {
+      "min": 3,
+      "max": 4
+    },
     "encounters": ["rat-cellar"],
     "fightLoot": "vermin-leavings"
   },
@@ -16,10 +24,14 @@
     "id": "goblin-den",
     "name": "Goblin den",
     "description": "A smoky fire, crude bedrolls and a chief who does not like visitors.",
+    "radius": {
+      "min": 4,
+      "max": 5
+    },
     "encounters": ["goblin-camp"],
     "fightLoot": "goblin-spoils",
     "chest": {
-      "loot": "chest",
+      "prop": "chest",
       "chance": 0.5
     }
   },
@@ -27,6 +39,10 @@
     "id": "spider-hollow",
     "name": "Spider hollow",
     "description": "Webs from wall to wall, and pillars to hide behind.",
+    "radius": {
+      "min": 4,
+      "max": 5
+    },
     "encounters": ["spider-nest"],
     "fightLoot": "spider-leavings"
   },
@@ -34,28 +50,65 @@
     "id": "treasure-nook",
     "name": "Forgotten nook",
     "description": "A dead end, and an old chest nobody came back for.",
+    "radius": {
+      "min": 2,
+      "max": 3
+    },
     "chest": {
-      "loot": "chest",
+      "prop": "chest",
       "chance": 1
     }
   },
   {
-    "id": "quiet-passage",
-    "name": "Quiet passage",
-    "description": "Dripping water and old footprints. Nothing here, for now."
+    "id": "store-room",
+    "name": "Store room",
+    "description": "Crates, barrels and sacks, most of them already broken open.",
+    "radius": {
+      "min": 3,
+      "max": 4
+    }
+  },
+  {
+    "id": "old-library",
+    "name": "Old library",
+    "description": "Rotting shelves and a reading table. The books smell of mould.",
+    "radius": {
+      "min": 3,
+      "max": 4
+    }
+  },
+  {
+    "id": "quiet-hall",
+    "name": "Quiet hall",
+    "description": "Dripping water and old footprints. Nothing here, for now.",
+    "radius": {
+      "min": 3,
+      "max": 5
+    }
   },
   {
     "id": "dry-alcove",
     "name": "Dry alcove",
     "description": "A sheltered corner where a party can catch its breath.",
-    "camp": true
+    "radius": {
+      "min": 2,
+      "max": 3
+    },
+    "camp": "campfire"
   },
   {
     "id": "crypt-gate",
     "name": "The Crypt Gate",
     "description": "Bones stir behind the gate. Their captain was buried with his treasure.",
+    "radius": {
+      "min": 5,
+      "max": 5
+    },
     "encounters": ["crypt-gate"],
-    "fightLoot": "crypt-hoard",
+    "chest": {
+      "prop": "hoard",
+      "chance": 1
+    },
     "boss": true
   }
 ]

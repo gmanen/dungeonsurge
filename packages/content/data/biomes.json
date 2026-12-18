@@ -1,0 +1,58 @@
+[
+  {
+    "id": "dungeon",
+    "name": "Dungeon",
+    "description": "Old stone corridors and rooms, wooden furniture and piles of debris.",
+    "floorColor": "#3a3631",
+    "wallColor": "#15130f",
+    "props": [
+      {
+        "prop": "debris",
+        "weight": 4
+      },
+      {
+        "prop": "rubble",
+        "weight": 4
+      },
+      {
+        "prop": "table",
+        "weight": 2
+      },
+      {
+        "prop": "bookcase",
+        "weight": 1
+      },
+      {
+        "prop": "crate",
+        "weight": 3
+      },
+      {
+        "prop": "barrel",
+        "weight": 2
+      },
+      {
+        "prop": "sack",
+        "weight": 2
+      },
+      {
+        "prop": "bones",
+        "weight": 2
+      },
+      {
+        "prop": "statue",
+        "weight": 1
+      },
+      {
+        "prop": "pillar",
+        "weight": 2
+      }
+    ],
+    "propsPerRoom": {
+      "min": 2,
+      "max": 6
+    },
+    "lights": ["brazier", "candles", "wall-torch"],
+    "litRooms": 0.5,
+    "corridorLightEvery": 14
+  }
+]

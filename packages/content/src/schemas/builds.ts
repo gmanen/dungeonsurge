@@ -30,6 +30,8 @@ export const CharacterBuildSchema = z.strictObject({
   loadout: z.array(Id),
   /** Equipped items. Slots follow from each item's `occupies`. */
   equipment: z.array(ItemInstanceSchema),
+  /** Companions: what catches their eye while exploring (interests.json). Flavour only. */
+  personality: z.strictObject({ interests: z.array(Id) }).optional(),
 });
 
 /**

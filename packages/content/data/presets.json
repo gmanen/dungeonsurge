@@ -674,7 +674,10 @@
         "rarity": "common",
         "affixes": []
       }
-    ]
+    ],
+    "personality": {
+      "interests": ["stones", "containers"]
+    }
   },
   {
     "id": "shieldbearer-veteran",
@@ -724,7 +727,10 @@
         "rarity": "common",
         "affixes": []
       }
-    ]
+    ],
+    "personality": {
+      "interests": ["stones", "containers"]
+    }
   },
   {
     "id": "marksman-recruit",
@@ -770,7 +776,10 @@
         "rarity": "common",
         "affixes": []
       }
-    ]
+    ],
+    "personality": {
+      "interests": ["shiny", "curios"]
+    }
   },
   {
     "id": "marksman-veteran",
@@ -823,7 +832,10 @@
         "rarity": "common",
         "affixes": []
       }
-    ]
+    ],
+    "personality": {
+      "interests": ["shiny", "curios"]
+    }
   },
   {
     "id": "chaplain-recruit",
@@ -862,7 +874,10 @@
         "rarity": "common",
         "affixes": []
       }
-    ]
+    ],
+    "personality": {
+      "interests": ["books", "curios"]
+    }
   },
   {
     "id": "chaplain-veteran",
@@ -912,7 +927,10 @@
         "rarity": "uncommon",
         "affixes": ["of-devotion"]
       }
-    ]
+    ],
+    "personality": {
+      "interests": ["books", "curios"]
+    }
   },
   {
     "id": "evoker-recruit",
@@ -956,7 +974,10 @@
         "rarity": "common",
         "affixes": []
       }
-    ]
+    ],
+    "personality": {
+      "interests": ["books", "shiny"]
+    }
   },
   {
     "id": "evoker-veteran",
@@ -1009,6 +1030,9 @@
         "rarity": "common",
         "affixes": []
       }
-    ]
+    ],
+    "personality": {
+      "interests": ["books", "shiny"]
+    }
   }
 ]

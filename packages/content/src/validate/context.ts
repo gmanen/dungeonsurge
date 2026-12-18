@@ -23,6 +23,9 @@ export interface CheckContext {
     readonly materials: ReadonlySet<string>;
     readonly supplies: ReadonlySet<string>;
     readonly loot: ReadonlySet<string>;
+    readonly interests: ReadonlySet<string>;
+    readonly props: ReadonlySet<string>;
+    readonly biomes: ReadonlySet<string>;
     readonly rooms: ReadonlySet<string>;
     readonly territories: ReadonlySet<string>;
   };
@@ -53,6 +56,9 @@ export function createContext(c: Content, err: (message: string) => void): Check
     materials: set(c.materials),
     supplies: set(c.supplies),
     loot: set(c.loot),
+    interests: set(c.interests),
+    props: set(c.props),
+    biomes: set(c.biomes),
     rooms: set(c.rooms),
     territories: set(c.territories),
   };
