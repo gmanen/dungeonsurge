@@ -181,6 +181,7 @@
     "description": "The way back to daylight.",
     "blocksMove": true,
     "blocksSight": false,
+    "camp": true,
     "light": {
       "radius": 3
     },

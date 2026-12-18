@@ -1,9 +1,11 @@
+import { buildHolder } from "../jobs.ts";
 import type { MaterialCount } from "../schemas/index.ts";
 import type { Checker } from "./context.ts";
 
 /**
- * M2 runs: materials, salvage, supplies, loot tables, room templates,
- * territories and `rules.run`. Every check here keeps a generated run
+ * M2 runs: materials, salvage, supplies, loot tables, interests, props,
+ * biomes, room templates, territories, companion personalities and
+ * `rules.run`. Every check here keeps a generated run
  * playable: rooms point at real fights and loot, loot points at real things,
  * and a territory always has a boss to beat.
  */
@@ -73,11 +75,77 @@ export const checkRuns: Checker = ({ c, err, ids }) => {
     }
   }
 
+  // Interests: lines companions say. {name} is the companion, {prop} the prop.
+  for (const i of c.interests) {
+    i.lines.forEach((line, n) => {
+      const at = `interests.${i.id}, line ${n + 1}`;
+      if (!line.includes("{name}")) {
+        err(`${at}: never says {name}, so nobody would know which companion did it`);
+      }
+      for (const [, key] of line.matchAll(/\{([^}]*)\}/g)) {
+        if (key !== "name" && key !== "prop") {
+          err(`${at}: unknown placeholder {${key}}; a line can use {name} and {prop}`);
+        }
+      }
+    });
+  }
+
+  // Props.
+  const props = new Map(c.props.map((p) => [p.id, p]));
+  const { explore } = c.rules.run;
+  for (const p of c.props) {
+    const where = `props.${p.id}`;
+    if (p.chest && !ids.loot.has(p.chest.loot)) {
+      err(`${where}: unknown chest loot table "${p.chest.loot}"`);
+    }
+    if (p.chest && p.camp) {
+      err(`${where}: is both a chest and a camp; a prop is opened or rested at, not both`);
+    }
+    for (const i of p.interests ?? []) {
+      if (!ids.interests.has(i)) err(`${where}: unknown interest "${i}"`);
+    }
+    if (p.light && p.light.radius > explore.sightRange) {
+      err(
+        `${where}: lights ${p.light.radius} hexes, beyond the party's sight range of ${explore.sightRange}`,
+      );
+    }
+  }
+
+  // Biomes.
+  for (const b of c.biomes) {
+    const where = `biomes.${b.id}`;
+    for (const { prop } of b.props) {
+      if (!ids.props.has(prop)) err(`${where}: unknown prop "${prop}"`);
+    }
+    for (const id of b.lights) {
+      const prop = props.get(id);
+      if (!prop) err(`${where}: unknown light prop "${id}"`);
+      else if (!prop.light) err(`${where}: light prop "${id}" gives no light`);
+    }
+    if (b.propsPerRoom.min > b.propsPerRoom.max) {
+      err(
+        `${where}: propsPerRoom.min ${b.propsPerRoom.min} is above propsPerRoom.max ${b.propsPerRoom.max}`,
+      );
+    }
+  }
+
   // Room templates.
+  const encounters = new Map(c.encounters.map((e) => [e.id, e]));
+  /** Hexes in a room of this radius: the centre and its rings. */
+  const hexesWithin = (r: number) => 1 + 3 * r * (r + 1);
   for (const room of c.rooms) {
     const where = `rooms.${room.id}`;
+    if (room.radius.min > room.radius.max) {
+      err(`${where}: radius.min ${room.radius.min} is above radius.max ${room.radius.max}`);
+    }
     for (const e of room.encounters ?? []) {
-      if (!ids.encounters.has(e)) err(`${where}: unknown encounter "${e}"`);
+      const encounter = encounters.get(e);
+      if (!encounter) err(`${where}: unknown encounter "${e}"`);
+      else if (encounter.monsters.length > hexesWithin(room.radius.max)) {
+        err(
+          `${where}: encounter "${e}" has ${encounter.monsters.length} monsters, more than the ${hexesWithin(room.radius.max)} hexes of a room of radius ${room.radius.max}`,
+        );
+      }
     }
     if (room.fightLoot !== undefined) {
       if (!ids.loot.has(room.fightLoot))
@@ -86,9 +154,16 @@ export const checkRuns: Checker = ({ c, err, ids }) => {
         err(`${where}: has fightLoot but no encounters, so there is no fight to win it from`);
     }
     if (room.chest) {
-      if (!ids.props.has(room.chest.prop)) err(`${where}: unknown chest prop "${room.chest.prop}"`);
+      const prop = props.get(room.chest.prop);
+      if (!prop) err(`${where}: unknown chest prop "${room.chest.prop}"`);
+      else if (!prop.chest) err(`${where}: chest prop "${room.chest.prop}" cannot be opened`);
       if (room.chest.chance === 0)
         err(`${where}: its chest has chance 0 and never appears; remove it`);
+    }
+    if (room.camp !== undefined) {
+      const prop = props.get(room.camp);
+      if (!prop) err(`${where}: unknown camp prop "${room.camp}"`);
+      else if (!prop.camp) err(`${where}: camp prop "${room.camp}" is not a place to rest`);
     }
     if (room.boss && !room.encounters) {
       err(`${where}: a boss room needs encounters; the run is completed by winning its fight`);
@@ -100,6 +175,15 @@ export const checkRuns: Checker = ({ c, err, ids }) => {
   if (c.territories.length === 0) err("territories: a run needs at least one territory");
   for (const t of c.territories) {
     const where = `territories.${t.id}`;
+    if (!ids.biomes.has(t.biome)) err(`${where}: unknown biome "${t.biome}"`);
+    const range = (name: string, r: { min: number; max: number }) => {
+      if (r.min > r.max) err(`${where}: ${name}.min ${r.min} is above ${name}.max ${r.max}`);
+    };
+    range("path.legs", t.path.legs);
+    range("path.roomsPerLeg", t.path.roomsPerLeg);
+    range("branches.count", t.branches.count);
+    range("branches.rooms", t.branches.rooms);
+
     const entrance = rooms.get(t.entrance);
     if (!entrance) err(`${where}: unknown entrance room "${t.entrance}"`);
     else if (entrance.encounters) {
@@ -119,12 +203,48 @@ export const checkRuns: Checker = ({ c, err, ids }) => {
       }
       if (f.room === t.entrance) err(`${where}: the entrance "${f.room}" is also a filler room`);
     }
-    if (!t.forced.some((f) => rooms.get(f.room)?.boss)) {
-      err(`${where}: no forced room is a boss room, so a run here could never be completed`);
+
+    // Where forced rooms go: the end of the main path, along it, or at the end of side paths.
+    const placed = (place: string) => t.forced.filter((f) => f.place === place);
+    if (!placed("farthest").some((f) => rooms.get(f.room)?.boss)) {
+      err(
+        `${where}: no boss room is placed "farthest", so a run here could never be completed at the end of its path`,
+      );
     }
-    // TODO(content agent): path, branches, biome, props, interests checks.
+    if (placed("farthest").length > 1) {
+      err(
+        `${where}: ${placed("farthest").length} rooms are placed "farthest"; the main path has one end`,
+      );
+    }
+    const onPath = t.forced.length - placed("branch").length;
+    const pathRooms = t.path.legs.min * t.path.roomsPerLeg.min;
+    if (onPath > pathRooms) {
+      err(
+        `${where}: ${onPath} forced rooms go on the main path, but the shortest main path has ${pathRooms} rooms`,
+      );
+    }
+    const branchRooms = placed("branch").length;
+    if (branchRooms > t.branches.count.min) {
+      err(
+        `${where}: ${branchRooms} forced rooms are placed "branch", but a run may have only ${t.branches.count.min} side paths (branches.count.min)`,
+      );
+    }
     for (const s of Object.keys(t.supplies)) {
       if (!ids.supplies.has(s)) err(`${where}: starts with unknown supply "${s}"`);
+    }
+  }
+
+  // Companion personalities.
+  for (const b of c.presets) {
+    if (!b.personality) continue;
+    const where = `presets.${b.id}`;
+    if (buildHolder(c, b) !== "companion") {
+      err(
+        `${where}: has a personality, but only companions have one; the player plays this character`,
+      );
+    }
+    for (const i of b.personality.interests) {
+      if (!ids.interests.has(i)) err(`${where}: unknown interest "${i}"`);
     }
   }
 
@@ -132,5 +252,15 @@ export const checkRuns: Checker = ({ c, err, ids }) => {
   const { injuryRuns } = c.rules.run;
   if (injuryRuns.min > injuryRuns.max) {
     err(`rules.run.injuryRuns: min ${injuryRuns.min} is above max ${injuryRuns.max}`);
+  }
+  if (explore.torchRadius > explore.sightRange) {
+    err(
+      `rules.run.explore: torchRadius ${explore.torchRadius} is above sightRange ${explore.sightRange}; the party would light hexes it cannot see`,
+    );
+  }
+  if (explore.monsterSight > explore.fightRadius) {
+    err(
+      `rules.run.explore: monsterSight ${explore.monsterSight} is above fightRadius ${explore.fightRadius}; a monster could start a fight with someone outside it`,
+    );
   }
 };
