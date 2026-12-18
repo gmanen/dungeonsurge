@@ -87,6 +87,29 @@
     "hitRoll": false,
     "aiThinkSeconds": 0.4
   },
+  "run": {
+    "minutes": {
+      "move": 3,
+      "fight": 5,
+      "fightSecondsPerMinute": 20,
+      "rest": 30,
+      "survey": 5,
+      "baseline": 30
+    },
+    "downedHpAfterWin": 0.25,
+    "manaRefillsAfterFight": true,
+    "fleeLootLost": 0.5,
+    "injuryRuns": {
+      "min": 1,
+      "max": 3
+    },
+    "xpPerMonsterLevel": 4,
+    "eliteXpFactor": 3,
+    "xpToLevel": {
+      "base": 100,
+      "perLevel": 10
+    }
+  },
   "elite": {
     "winsToElite": 1,
     "winsForExtraSkill": 3,

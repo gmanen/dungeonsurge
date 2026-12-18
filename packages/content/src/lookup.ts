@@ -18,6 +18,11 @@ export interface ContentIndex {
   readonly encounters: ById<Content["encounters"][number]>;
   readonly presets: ById<Content["presets"][number]>;
   readonly parties: ById<Content["parties"][number]>;
+  readonly materials: ById<Content["materials"][number]>;
+  readonly supplies: ById<Content["supplies"][number]>;
+  readonly loot: ById<Content["loot"][number]>;
+  readonly rooms: ById<Content["rooms"][number]>;
+  readonly territories: ById<Content["territories"][number]>;
   /** Skill id -> the skill that evolves (replaces) it, if any (D7). */
   readonly evolvedBy: ById<Content["skills"][number]>;
 }
@@ -45,6 +50,11 @@ export function indexContent(content: Content): ContentIndex {
       encounters: byId(content.encounters),
       presets: byId(content.presets),
       parties: byId(content.parties),
+      materials: byId(content.materials),
+      supplies: byId(content.supplies),
+      loot: byId(content.loot),
+      rooms: byId(content.rooms),
+      territories: byId(content.territories),
       evolvedBy: new Map(
         content.skills.flatMap((s) => (s.evolves ? [[s.evolves, s] as const] : [])),
       ),

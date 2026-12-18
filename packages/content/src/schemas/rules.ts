@@ -108,6 +108,37 @@ export const ActionRulesSchema = z.strictObject({
   aiThinkSeconds: z.number().positive(),
 });
 
+/** M2, one run (D16, GDD 6.7). Drafts to tune by playtest. */
+export const RunRulesSchema = z.strictObject({
+  /** The run clock (D3), in minutes of dungeon time. */
+  minutes: z.strictObject({
+    /** Walking into the next room. */
+    move: z.number().nonnegative(),
+    /** Each fight, plus one per `fightSecondsPerMinute` of fight time. */
+    fight: z.number().nonnegative(),
+    fightSecondsPerMinute: z.number().positive(),
+    /** A rest (a ration, or a camp). */
+    rest: z.number().nonnegative(),
+    /** Surveying a room. */
+    survey: z.number().nonnegative(),
+    /** About how long a run lasts (D16: about 30 minutes of play). Shown, not enforced. */
+    baseline: z.number().positive(),
+  }),
+  /** After a won fight, a downed character stands up with this share of max HP. */
+  downedHpAfterWin: z.number().positive().max(1),
+  /** Mana comes back in full between fights. */
+  manaRefillsAfterFight: z.boolean(),
+  /** D16: fleeing a fight abandons this share of the items in the pack (rounded up), picked at random. */
+  fleeLootLost: z.number().min(0).max(1),
+  /** D16: an injury lasts between these many runs. */
+  injuryRuns: z.strictObject({ min: PositiveInt, max: PositiveInt }),
+  /** XP for each monster defeated = its level times this; an elite gives `eliteXpFactor` times more. */
+  xpPerMonsterLevel: z.number().nonnegative(),
+  eliteXpFactor: z.number().positive(),
+  /** XP to go from level L to L + 1 = base + perLevel * L (D8: each level is one job point). */
+  xpToLevel: z.strictObject({ base: PositiveInt, perLevel: NonNegInt }),
+});
+
 export const RulesSchema = z.strictObject({
   /** D20: active skills a character can take into a run. */
   loadoutLimit: PositiveInt,
@@ -128,6 +159,7 @@ export const RulesSchema = z.strictObject({
   }),
   combat: CombatRulesSchema,
   action: ActionRulesSchema,
+  run: RunRulesSchema,
   /** D14 elites: thresholds in wins against players, and what being an elite adds. */
   elite: z.strictObject({
     winsToElite: PositiveInt,
@@ -142,4 +174,5 @@ export const RulesSchema = z.strictObject({
 
 export type CombatRules = z.infer<typeof CombatRulesSchema>;
 export type ActionRules = z.infer<typeof ActionRulesSchema>;
+export type RunRules = z.infer<typeof RunRulesSchema>;
 export type Rules = z.infer<typeof RulesSchema>;

@@ -1,0 +1,51 @@
+[
+  {
+    "id": "upper-warrens",
+    "name": "Upper warrens",
+    "description": "Tunnels under the town: rats, goblins and spiders, with an old crypt at the far end.",
+    "level": 12,
+    "rooms": {
+      "min": 9,
+      "max": 12
+    },
+    "entrance": "warren-entrance",
+    "forced": [
+      {
+        "room": "crypt-gate",
+        "place": "farthest"
+      },
+      {
+        "room": "dry-alcove",
+        "place": "middle"
+      }
+    ],
+    "filler": [
+      {
+        "room": "rat-nest",
+        "weight": 3
+      },
+      {
+        "room": "goblin-den",
+        "weight": 3
+      },
+      {
+        "room": "spider-hollow",
+        "weight": 2
+      },
+      {
+        "room": "treasure-nook",
+        "weight": 1
+      },
+      {
+        "room": "quiet-passage",
+        "weight": 2
+      }
+    ],
+    "branching": 0.3,
+    "supplies": {
+      "healing-draught": 3,
+      "ration": 2,
+      "survey-kit": 2
+    }
+  }
+]

@@ -13,6 +13,10 @@ export const RaritySchema = z.strictObject({
   color: Color,
   /** D12, D19: rarity sets the number of affixes. */
   affixCount: NonNegInt,
+  /** M2 loot (D13): relative chance that a looted item has this rarity. 0 or absent: never dropped. */
+  dropWeight: z.number().nonnegative().optional(),
+  /** Extra materials an item of this rarity gives when disassembled, on top of its base's. */
+  salvage: z.array(z.strictObject({ material: Id, count: PositiveInt })).optional(),
 });
 
 export const SlotSchema = z.strictObject({

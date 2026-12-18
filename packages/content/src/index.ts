@@ -13,6 +13,11 @@ import terrains from "../data/terrains.json" with { type: "json" };
 import encounters from "../data/encounters.json" with { type: "json" };
 import presets from "../data/presets.json" with { type: "json" };
 import parties from "../data/parties.json" with { type: "json" };
+import materials from "../data/materials.json" with { type: "json" };
+import supplies from "../data/supplies.json" with { type: "json" };
+import loot from "../data/loot.json" with { type: "json" };
+import rooms from "../data/rooms.json" with { type: "json" };
+import territories from "../data/territories.json" with { type: "json" };
 import type { Content } from "./schemas/index.ts";
 import { validateContent } from "./validate/index.ts";
 
@@ -40,6 +45,11 @@ export const rawContent = {
   encounters,
   presets,
   parties,
+  materials,
+  supplies,
+  loot,
+  rooms,
+  territories,
   rules,
 };
 

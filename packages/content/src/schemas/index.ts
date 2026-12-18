@@ -15,6 +15,13 @@ import { AffixSchema, ItemSchema } from "./gear.ts";
 import { JobSchema } from "./jobs.ts";
 import { EncounterSchema, MonsterSchema } from "./monsters.ts";
 import { RulesSchema } from "./rules.ts";
+import {
+  LootTableSchema,
+  MaterialSchema,
+  RoomTemplateSchema,
+  SupplySchema,
+  TerritorySchema,
+} from "./runs.ts";
 import { ResourceSchema, SkillSchema, StatusSchema, TerrainSchema } from "./skills.ts";
 
 export * from "./common.ts";
@@ -25,6 +32,7 @@ export * from "./gear.ts";
 export * from "./builds.ts";
 export * from "./monsters.ts";
 export * from "./rules.ts";
+export * from "./runs.ts";
 
 /** One key per file in `data/`. */
 export const ContentSchema = z.strictObject({
@@ -42,6 +50,11 @@ export const ContentSchema = z.strictObject({
   encounters: z.array(EncounterSchema),
   presets: z.array(CharacterBuildSchema),
   parties: z.array(PartySchema),
+  materials: z.array(MaterialSchema),
+  supplies: z.array(SupplySchema),
+  loot: z.array(LootTableSchema),
+  rooms: z.array(RoomTemplateSchema),
+  territories: z.array(TerritorySchema),
   rules: RulesSchema,
 });
 

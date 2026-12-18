@@ -4,72 +4,191 @@
     "name": "Short Sword",
     "kind": "weapon",
     "occupies": ["main-hand"],
-    "attack": { "range": 1, "damage": 6, "stat": "str" }
+    "attack": {
+      "range": 1,
+      "damage": 6,
+      "stat": "str"
+    },
+    "salvage": [
+      {
+        "material": "iron-scrap",
+        "count": 2
+      }
+    ]
   },
   {
     "id": "dagger",
     "name": "Dagger",
     "kind": "weapon",
     "occupies": ["main-hand"],
-    "attack": { "range": 1, "damage": 4, "stat": "dex", "ap": 2 }
+    "attack": {
+      "range": 1,
+      "damage": 4,
+      "stat": "dex",
+      "ap": 2
+    },
+    "salvage": [
+      {
+        "material": "iron-scrap",
+        "count": 1
+      }
+    ]
   },
   {
     "id": "mace",
     "name": "Mace",
     "kind": "weapon",
     "occupies": ["main-hand"],
-    "attack": { "range": 1, "damage": 5, "stat": "str" }
+    "attack": {
+      "range": 1,
+      "damage": 5,
+      "stat": "str"
+    },
+    "salvage": [
+      {
+        "material": "iron-scrap",
+        "count": 2
+      },
+      {
+        "material": "timber",
+        "count": 1
+      }
+    ]
   },
   {
     "id": "wand",
     "name": "Wand",
     "kind": "weapon",
     "occupies": ["main-hand"],
-    "attack": { "range": 4, "damage": 3, "stat": "int" }
+    "attack": {
+      "range": 4,
+      "damage": 3,
+      "stat": "int"
+    },
+    "salvage": [
+      {
+        "material": "timber",
+        "count": 1
+      }
+    ]
   },
   {
     "id": "spear",
     "name": "Spear",
     "kind": "weapon",
     "occupies": ["main-hand", "off-hand"],
-    "attack": { "range": 2, "damage": 7, "stat": "str" }
+    "attack": {
+      "range": 2,
+      "damage": 7,
+      "stat": "str"
+    },
+    "salvage": [
+      {
+        "material": "timber",
+        "count": 2
+      },
+      {
+        "material": "iron-scrap",
+        "count": 1
+      }
+    ]
   },
   {
     "id": "greatsword",
     "name": "Greatsword",
     "kind": "weapon",
     "occupies": ["main-hand", "off-hand"],
-    "attack": { "range": 1, "damage": 10, "stat": "str", "ap": 4 }
+    "attack": {
+      "range": 1,
+      "damage": 10,
+      "stat": "str",
+      "ap": 4
+    },
+    "salvage": [
+      {
+        "material": "iron-scrap",
+        "count": 4
+      }
+    ]
   },
   {
     "id": "warhammer",
     "name": "Warhammer",
     "kind": "weapon",
     "occupies": ["main-hand", "off-hand"],
-    "attack": { "range": 1, "damage": 12, "stat": "str", "ap": 4 },
-    "stats": { "agi": -1 }
+    "attack": {
+      "range": 1,
+      "damage": 12,
+      "stat": "str",
+      "ap": 4
+    },
+    "stats": {
+      "agi": -1
+    },
+    "salvage": [
+      {
+        "material": "iron-scrap",
+        "count": 3
+      },
+      {
+        "material": "timber",
+        "count": 1
+      }
+    ]
   },
   {
     "id": "shortbow",
     "name": "Shortbow",
     "kind": "weapon",
     "occupies": ["main-hand", "off-hand"],
-    "attack": { "range": 5, "damage": 5, "stat": "dex" }
+    "attack": {
+      "range": 5,
+      "damage": 5,
+      "stat": "dex"
+    },
+    "salvage": [
+      {
+        "material": "timber",
+        "count": 2
+      }
+    ]
   },
   {
     "id": "longbow",
     "name": "Longbow",
     "kind": "weapon",
     "occupies": ["main-hand", "off-hand"],
-    "attack": { "range": 6, "damage": 6, "stat": "dex" },
-    "stats": { "agi": -1 }
+    "attack": {
+      "range": 6,
+      "damage": 6,
+      "stat": "dex"
+    },
+    "stats": {
+      "agi": -1
+    },
+    "salvage": [
+      {
+        "material": "timber",
+        "count": 3
+      }
+    ]
   },
   {
     "id": "oak-staff",
     "name": "Oak Staff",
     "kind": "weapon",
     "occupies": ["main-hand", "off-hand"],
-    "attack": { "range": 1, "damage": 4, "stat": "int" }
+    "attack": {
+      "range": 1,
+      "damage": 4,
+      "stat": "int"
+    },
+    "salvage": [
+      {
+        "material": "timber",
+        "count": 3
+      }
+    ]
   },
   {
     "id": "wooden-shield",
@@ -77,7 +196,13 @@
     "kind": "armor",
     "occupies": ["off-hand"],
     "armor": 2,
-    "grantsSkills": ["shield-block"]
+    "grantsSkills": ["shield-block"],
+    "salvage": [
+      {
+        "material": "timber",
+        "count": 2
+      }
+    ]
   },
   {
     "id": "tower-shield",
@@ -85,24 +210,75 @@
     "kind": "armor",
     "occupies": ["off-hand"],
     "armor": 4,
-    "stats": { "agi": -1 },
-    "grantsSkills": ["shield-block"]
+    "stats": {
+      "agi": -1
+    },
+    "grantsSkills": ["shield-block"],
+    "salvage": [
+      {
+        "material": "iron-scrap",
+        "count": 3
+      },
+      {
+        "material": "timber",
+        "count": 1
+      }
+    ]
   },
   {
     "id": "crystal-orb",
     "name": "Crystal Orb",
     "kind": "accessory",
     "occupies": ["off-hand"],
-    "stats": { "int": 1, "spi": 1 }
+    "stats": {
+      "int": 1,
+      "spi": 1
+    },
+    "salvage": [
+      {
+        "material": "bone",
+        "count": 1
+      }
+    ]
   },
-  { "id": "leather-cap", "name": "Leather Cap", "kind": "armor", "occupies": ["head"], "armor": 1 },
-  { "id": "iron-helm", "name": "Iron Helm", "kind": "armor", "occupies": ["head"], "armor": 2 },
+  {
+    "id": "leather-cap",
+    "name": "Leather Cap",
+    "kind": "armor",
+    "occupies": ["head"],
+    "armor": 1,
+    "salvage": [
+      {
+        "material": "leather-scrap",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "id": "iron-helm",
+    "name": "Iron Helm",
+    "kind": "armor",
+    "occupies": ["head"],
+    "armor": 2,
+    "salvage": [
+      {
+        "material": "iron-scrap",
+        "count": 2
+      }
+    ]
+  },
   {
     "id": "leather-vest",
     "name": "Leather Vest",
     "kind": "armor",
     "occupies": ["body"],
-    "armor": 3
+    "armor": 3,
+    "salvage": [
+      {
+        "material": "leather-scrap",
+        "count": 2
+      }
+    ]
   },
   {
     "id": "scout-leathers",
@@ -110,7 +286,15 @@
     "kind": "armor",
     "occupies": ["body"],
     "armor": 2,
-    "stats": { "agi": 1 }
+    "stats": {
+      "agi": 1
+    },
+    "salvage": [
+      {
+        "material": "leather-scrap",
+        "count": 3
+      }
+    ]
   },
   {
     "id": "chain-mail",
@@ -118,7 +302,15 @@
     "kind": "armor",
     "occupies": ["body"],
     "armor": 5,
-    "stats": { "agi": -1 }
+    "stats": {
+      "agi": -1
+    },
+    "salvage": [
+      {
+        "material": "iron-scrap",
+        "count": 4
+      }
+    ]
   },
   {
     "id": "apprentice-robe",
@@ -126,7 +318,15 @@
     "kind": "armor",
     "occupies": ["body", "legs"],
     "armor": 2,
-    "stats": { "int": 1 }
+    "stats": {
+      "int": 1
+    },
+    "salvage": [
+      {
+        "material": "cloth",
+        "count": 3
+      }
+    ]
   },
   {
     "id": "vestments",
@@ -134,7 +334,15 @@
     "kind": "armor",
     "occupies": ["body", "legs"],
     "armor": 2,
-    "stats": { "spi": 1 }
+    "stats": {
+      "spi": 1
+    },
+    "salvage": [
+      {
+        "material": "cloth",
+        "count": 4
+      }
+    ]
   },
   {
     "id": "plate-armor",
@@ -142,29 +350,77 @@
     "kind": "armor",
     "occupies": ["body", "legs"],
     "armor": 8,
-    "stats": { "agi": -2 }
+    "stats": {
+      "agi": -2
+    },
+    "salvage": [
+      {
+        "material": "iron-scrap",
+        "count": 6
+      }
+    ]
   },
   {
     "id": "iron-gauntlets",
     "name": "Iron Gauntlets",
     "kind": "armor",
     "occupies": ["hands"],
-    "armor": 1
+    "armor": 1,
+    "salvage": [
+      {
+        "material": "iron-scrap",
+        "count": 2
+      }
+    ]
   },
   {
     "id": "leather-leggings",
     "name": "Leather Leggings",
     "kind": "armor",
     "occupies": ["legs"],
-    "armor": 1
+    "armor": 1,
+    "salvage": [
+      {
+        "material": "leather-scrap",
+        "count": 2
+      }
+    ]
   },
   {
     "id": "leather-boots",
     "name": "Leather Boots",
     "kind": "armor",
     "occupies": ["feet"],
-    "armor": 1
+    "armor": 1,
+    "salvage": [
+      {
+        "material": "leather-scrap",
+        "count": 2
+      }
+    ]
   },
-  { "id": "silver-amulet", "name": "Silver Amulet", "kind": "accessory", "occupies": ["neck"] },
-  { "id": "copper-ring", "name": "Copper Ring", "kind": "accessory", "occupies": ["ring"] }
+  {
+    "id": "silver-amulet",
+    "name": "Silver Amulet",
+    "kind": "accessory",
+    "occupies": ["neck"],
+    "salvage": [
+      {
+        "material": "iron-scrap",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "id": "copper-ring",
+    "name": "Copper Ring",
+    "kind": "accessory",
+    "occupies": ["ring"],
+    "salvage": [
+      {
+        "material": "iron-scrap",
+        "count": 1
+      }
+    ]
+  }
 ]

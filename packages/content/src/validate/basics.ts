@@ -17,6 +17,11 @@ export const checkBasics: Checker = ({ c, err }) => {
     encounters: c.encounters,
     presets: c.presets,
     parties: c.parties,
+    materials: c.materials,
+    supplies: c.supplies,
+    loot: c.loot,
+    rooms: c.rooms,
+    territories: c.territories,
   };
   for (const [name, list] of Object.entries(lists)) {
     const seen = new Set<string>();

@@ -1,0 +1,157 @@
+[
+  {
+    "id": "vermin-leavings",
+    "rolls": 2,
+    "entries": [
+      {
+        "kind": "material",
+        "weight": 4,
+        "material": "bone",
+        "min": 1,
+        "max": 3
+      },
+      {
+        "kind": "material",
+        "weight": 2,
+        "material": "leather-scrap",
+        "min": 1,
+        "max": 2
+      },
+      {
+        "kind": "item",
+        "weight": 1
+      },
+      {
+        "kind": "nothing",
+        "weight": 3
+      }
+    ]
+  },
+  {
+    "id": "goblin-spoils",
+    "rolls": 3,
+    "entries": [
+      {
+        "kind": "item",
+        "weight": 4
+      },
+      {
+        "kind": "material",
+        "weight": 3,
+        "material": "iron-scrap",
+        "min": 1,
+        "max": 3
+      },
+      {
+        "kind": "material",
+        "weight": 2,
+        "material": "leather-scrap",
+        "min": 1,
+        "max": 2
+      },
+      {
+        "kind": "supply",
+        "weight": 1,
+        "supply": "healing-draught",
+        "count": 1
+      },
+      {
+        "kind": "nothing",
+        "weight": 2
+      }
+    ]
+  },
+  {
+    "id": "spider-leavings",
+    "rolls": 2,
+    "entries": [
+      {
+        "kind": "material",
+        "weight": 5,
+        "material": "spider-silk",
+        "min": 1,
+        "max": 3
+      },
+      {
+        "kind": "item",
+        "weight": 2
+      },
+      {
+        "kind": "nothing",
+        "weight": 3
+      }
+    ]
+  },
+  {
+    "id": "chest",
+    "rolls": 3,
+    "entries": [
+      {
+        "kind": "item",
+        "weight": 5
+      },
+      {
+        "kind": "material",
+        "weight": 2,
+        "material": "iron-scrap",
+        "min": 2,
+        "max": 4
+      },
+      {
+        "kind": "material",
+        "weight": 1,
+        "material": "cloth",
+        "min": 1,
+        "max": 3
+      },
+      {
+        "kind": "supply",
+        "weight": 2,
+        "supply": "healing-draught",
+        "count": 1
+      },
+      {
+        "kind": "supply",
+        "weight": 1,
+        "supply": "ration",
+        "count": 1
+      },
+      {
+        "kind": "supply",
+        "weight": 1,
+        "supply": "survey-kit",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "id": "crypt-hoard",
+    "rolls": 5,
+    "entries": [
+      {
+        "kind": "item",
+        "weight": 6
+      },
+      {
+        "kind": "material",
+        "weight": 3,
+        "material": "bone",
+        "min": 2,
+        "max": 5
+      },
+      {
+        "kind": "material",
+        "weight": 1,
+        "material": "green-essence",
+        "min": 1,
+        "max": 1
+      },
+      {
+        "kind": "supply",
+        "weight": 1,
+        "supply": "healing-draught",
+        "count": 1
+      }
+    ]
+  }
+]

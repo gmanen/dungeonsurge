@@ -1,0 +1,61 @@
+[
+  {
+    "id": "warren-entrance",
+    "name": "Collapsed stair",
+    "description": "The way you came in. Daylight still reaches the bottom steps.",
+    "camp": true
+  },
+  {
+    "id": "rat-nest",
+    "name": "Rat nest",
+    "description": "Gnawed bones and a smell of wet fur. Something squeaks in the dark.",
+    "encounters": ["rat-cellar"],
+    "fightLoot": "vermin-leavings"
+  },
+  {
+    "id": "goblin-den",
+    "name": "Goblin den",
+    "description": "A smoky fire, crude bedrolls and a chief who does not like visitors.",
+    "encounters": ["goblin-camp"],
+    "fightLoot": "goblin-spoils",
+    "chest": {
+      "loot": "chest",
+      "chance": 0.5
+    }
+  },
+  {
+    "id": "spider-hollow",
+    "name": "Spider hollow",
+    "description": "Webs from wall to wall, and pillars to hide behind.",
+    "encounters": ["spider-nest"],
+    "fightLoot": "spider-leavings"
+  },
+  {
+    "id": "treasure-nook",
+    "name": "Forgotten nook",
+    "description": "A dead end, and an old chest nobody came back for.",
+    "chest": {
+      "loot": "chest",
+      "chance": 1
+    }
+  },
+  {
+    "id": "quiet-passage",
+    "name": "Quiet passage",
+    "description": "Dripping water and old footprints. Nothing here, for now."
+  },
+  {
+    "id": "dry-alcove",
+    "name": "Dry alcove",
+    "description": "A sheltered corner where a party can catch its breath.",
+    "camp": true
+  },
+  {
+    "id": "crypt-gate",
+    "name": "The Crypt Gate",
+    "description": "Bones stir behind the gate. Their captain was buried with his treasure.",
+    "encounters": ["crypt-gate"],
+    "fightLoot": "crypt-hoard",
+    "boss": true
+  }
+]
