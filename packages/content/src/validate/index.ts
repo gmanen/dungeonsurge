@@ -14,6 +14,7 @@ import { checkGear } from "./gear.ts";
 import { checkJobs } from "./jobs.ts";
 import { checkMonsters } from "./monsters.ts";
 import { checkRules } from "./rules.ts";
+import { checkRuns } from "./runs.ts";
 import { checkSkills } from "./skills.ts";
 
 export type { CheckContext, Checker } from "./context.ts";
@@ -26,6 +27,7 @@ const checkers: Checker[] = [
   checkBuilds,
   checkMonsters,
   checkRules,
+  checkRuns,
   checkCallouts,
 ];
 

@@ -31,23 +31,28 @@ two front ends of the same `core`; neither depends on the other.
 
 The data files, each under the same key in `Content`:
 
-| File              | What                                                                                                     |
-| ----------------- | -------------------------------------------------------------------------------------------------------- |
-| `stats.json`      | The six stats.                                                                                           |
-| `rarities.json`   | Item rarities and their affix counts.                                                                    |
-| `slots.json`      | Equipment slots.                                                                                         |
-| `jobs.json`       | The job tree.                                                                                            |
-| `skills.json`     | Every skill: active (`targeting` + `effects`), passive (`passive` rules) or reaction (`reaction`).       |
-| `resources.json`  | Job resources (momentum, devotion): name, colour and description of the ids that skills build and spend. |
-| `statuses.json`   | Temporary conditions on a unit: `polarity`, yes-or-no `flags` (root, stun, taunt, hidden) and `rules`.   |
-| `terrains.json`   | Temporary ground: what it does to who enters or stays, its move cost, how two terrains react.            |
-| `affixes.json`    | Item affixes.                                                                                            |
-| `items.json`      | Item bases.                                                                                              |
-| `monsters.json`   | Monster kinds: stats, attack, skills and the AI profile they play.                                       |
-| `encounters.json` | Fights: map, player starts, monsters and elites (D14), recommended party level.                          |
-| `presets.json`    | Ready-made character builds.                                                                             |
-| `parties.json`    | Parties of four presets.                                                                                 |
-| `rules.json`      | Tuning numbers: combat coefficients, loadout limit, elite bonuses...                                     |
+| File               | What                                                                                                     |
+| ------------------ | -------------------------------------------------------------------------------------------------------- |
+| `stats.json`       | The six stats.                                                                                           |
+| `rarities.json`    | Item rarities: affix counts, `dropWeight` (chance of a looted item's rarity), extra `salvage` materials. |
+| `slots.json`       | Equipment slots.                                                                                         |
+| `jobs.json`        | The job tree.                                                                                            |
+| `skills.json`      | Every skill: active (`targeting` + `effects`), passive (`passive` rules) or reaction (`reaction`).       |
+| `resources.json`   | Job resources (momentum, devotion): name, colour and description of the ids that skills build and spend. |
+| `statuses.json`    | Temporary conditions on a unit: `polarity`, yes-or-no `flags` (root, stun, taunt, hidden) and `rules`.   |
+| `terrains.json`    | Temporary ground: what it does to who enters or stays, its move cost, how two terrains react.            |
+| `affixes.json`     | Item affixes.                                                                                            |
+| `items.json`       | Item bases, with the `salvage` materials each gives when disassembled.                                   |
+| `monsters.json`    | Monster kinds: stats, attack, skills and the AI profile they play.                                       |
+| `encounters.json`  | Fights: map, player starts, monsters and elites (D14), recommended party level.                          |
+| `presets.json`     | Ready-made character builds.                                                                             |
+| `parties.json`     | Parties of four presets.                                                                                 |
+| `materials.json`   | Crafting materials, each of a rarity (D12, D13): looted or salvaged from gear.                           |
+| `supplies.json`    | What a party carries and uses up in a run (D16): heal, rest, survey.                                     |
+| `loot.json`        | Loot tables: rolls and weighted entries (an item, a material, a supply, nothing).                        |
+| `rooms.json`       | Room templates: encounter pool, fight loot, chest, camp, boss flag.                                      |
+| `territories.json` | How runs are generated: room count, entrance, forced and filler rooms, branching, starting supplies.     |
+| `rules.json`       | Tuning numbers: combat coefficients, loadout limit, elite bonuses, the run (`run`: clock, XP, injuries). |
 
 Adding a data file: JSON in `data/`, schema in `schemas/`, key in
 `ContentSchema` and `rawContent`, map in `lookup.ts`, id set in
