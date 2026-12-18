@@ -154,6 +154,23 @@ describe("attacking", () => {
       "p1",
     ).state;
     expect(attackTargets(state)).toEqual([]);
+    expect(refusal(state, { type: "attack", target: "m1" })).toMatch(
+      /no line of sight to .*: a wall is in the way/,
+    );
+  });
+
+  it("says a target is out of reach, not out of sight, when it is too far behind a wall", () => {
+    const state = turnOf(
+      startFight(
+        [
+          { team: "players", at: [0, 0], spec: { attack: { range: 2, damage: 5, stat: "dex" } } },
+          { team: "monsters", at: [3, 0] },
+        ],
+        { blocked: [[1, 0]] },
+      ),
+      "p1",
+    ).state;
+    expect(refusal(state, { type: "attack", target: "m1" })).toMatch(/out of reach/);
   });
 
   it("deals weapon damage plus half the attack stat, less half the armor", () => {

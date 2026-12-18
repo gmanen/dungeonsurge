@@ -171,9 +171,18 @@ export function skillTargetRefusal(
   const skill = indexContent(content).skills.get(skillId) as Skill;
   // In reach, but the skill's trigger does not hold there: its description says when it does.
   const untriggered = targetsOf(content, state, skillId, false);
-  return skill.trigger && untriggered.some((h) => hexEquals(h, target))
-    ? `${skill.name} cannot be used on that target now. ${skill.description}`
-    : `${skill.name} cannot target that hex.`;
+  if (skill.trigger && untriggered.some((h) => hexEquals(h, target)))
+    return `${skill.name} cannot be used on that target now. ${skill.description}`;
+  const unit = currentUnit(state);
+  const range = skill.targeting?.range;
+  if (
+    unit &&
+    range !== undefined &&
+    hexDistance(unit.position, target) <= range &&
+    !hasLineOfSight(state, unit.position, target)
+  )
+    return `${skill.name} needs a clear line: a wall blocks the way to that hex.`;
+  return `${skill.name} cannot target that hex.`;
 }
 
 /** Uses a skill for the current unit. Returns an error for the player, or null on success. */

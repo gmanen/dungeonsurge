@@ -228,6 +228,12 @@ export function attackRefusal(
         ?.name.toLowerCase() ?? "provoked";
     return `${unit.name} is ${how} and can only attack ${taunter.name}.`;
   }
+  if (
+    canTarget(state, unit, target) &&
+    hexDistance(unit.position, target.position) <= unit.attack.range &&
+    !hasLineOfSight(state, unit.position, target.position)
+  )
+    return `${unit.name} has no line of sight to ${target.name}: a wall is in the way.`;
   if (!canAttack(state, unit, target)) return `${target.name} is out of reach.`;
   return null;
 }

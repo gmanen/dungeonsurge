@@ -628,6 +628,9 @@ function missReason(refusal: string, target: Unit, skill?: Skill): string {
   ) {
     return `${target.name} got out of reach`;
   }
+  if (refusal.includes("a wall is in the way") || refusal.includes("a wall blocks the way")) {
+    return `${target.name} got behind a wall`;
+  }
   return trim(refusal);
 }
 
@@ -774,11 +777,11 @@ function tryMove(step: Step, unit: Unit, body: Body, delta: Vec): boolean {
 }
 
 /**
- * Where an AI unit heads to get to `goal`: towards the centre of the next hex
- * on the shortest way (around walls and units), or null when it is there or
- * cannot get closer.
+ * Which way a unit walks this step to get to `goal` along the shortest way
+ * round walls and other units, hex by hex; null once there or stuck. The
+ * client walks the player's character with it too.
  */
-function walkWay(combat: CombatState, unit: Unit, body: Body, goal: Hex): Vec | null {
+export function walkWay(combat: CombatState, unit: Unit, body: Body, goal: Hex): Vec | null {
   if (hexEquals(unit.position, goal) || walkSpeed0(unit)) return null;
   const grid = arenaGrid(combat.arena);
   const others = Object.values(combat.units)

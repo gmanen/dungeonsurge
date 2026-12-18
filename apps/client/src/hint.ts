@@ -129,6 +129,13 @@ export function hintFor(
 
   const attackPrice = `(${actionPoints(attackCost(unit))})`;
 
+  // Aimed at someone in range behind a wall: say so, instead of a plain "no".
+  if (highlights.blocked) {
+    const behind = unitAt(state, highlights.blocked.to);
+    const what = behind ? input.name(behind.id) : "that hex";
+    return `${who} has no line of sight to ${what}: a wall is in the way. Move to get a clear shot.${mode.kind === "move" ? "" : " Esc cancels."}`;
+  }
+
   switch (mode.kind) {
     case "move": {
       if (focused && preview) {

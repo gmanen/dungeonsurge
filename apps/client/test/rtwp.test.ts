@@ -5,6 +5,7 @@
  */
 import { indexContent } from "@dungeonsurge/content";
 import {
+  hexKey,
   setupCallout,
   type ActionEvent,
   type ActionInput,
@@ -233,6 +234,24 @@ describe("the action queue", () => {
       act: { type: "attack", target: far.id },
     });
     expect(ready.kind).toBe("approach");
+  });
+
+  it("an attack on an enemy in reach but behind a wall walks on until the shot is clear", () => {
+    const state = clone(opening());
+    const leader = state.combat.units[leaderOf(state).id] as Unit;
+    const enemy = state.combat.units[(enemiesOf(state)[0] as Unit).id] as Unit;
+    leader.attack = { ...leader.attack, range: 3 };
+    const { q, r } = leader.position;
+    enemy.position = { q: q + 2, r };
+    state.combat.arena = {
+      ...state.combat.arena,
+      blocked: [...state.combat.arena.blocked, hexKey({ q: q + 1, r })],
+    };
+    const ready = readiness(content, state, leader.id, {
+      id: 1,
+      act: { type: "attack", target: enemy.id },
+    });
+    expect(ready).toMatchObject({ kind: "approach", hex: enemy.position });
   });
 
   it("an order on an enemy already down is dropped, saying so", () => {

@@ -231,6 +231,20 @@ describe("the preview in the prompt and on the arena", () => {
     );
   });
 
+  it("hovering an enemy in range behind a wall shows the wall and says there is no line of sight", () => {
+    const state = skirmish([{ preset: "thief-archer", team: "players", at: HERE }, foe(hex(3, 0))]);
+    state.arena = { ...state.arena, blocked: [hexKey(hex(1, 0))] };
+    const hl = computeHighlights(content, state, { kind: "move" }, hex(3, 0));
+    expect(hl.attackable).toEqual([]);
+    expect(hl.blocked).toEqual({ from: HERE, to: hex(3, 0), wall: hex(1, 0) });
+    expect(hintFor(content, { ...ui(state), mode: { kind: "move" }, highlights: hl })).toBe(
+      `[p1] has no line of sight to [${unitOn(state, hex(3, 0)).id}]: a wall is in the way. Move to get a clear shot.`,
+    );
+    // With a clear line nothing is blocked.
+    state.arena = { ...state.arena, blocked: [] };
+    expect(computeHighlights(content, state, { kind: "move" }, hex(3, 0)).blocked).toBeNull();
+  });
+
   it("aiming a skill at its only target previews it without hovering", () => {
     const state = skirmish([warrior(), foe(EAST)]);
     const mode = { kind: "skill", skill: "swipe" } as const;

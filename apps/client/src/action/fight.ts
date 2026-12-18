@@ -7,10 +7,14 @@ import type { Content } from "@dungeonsurge/content";
 import {
   createActionFight,
   encounterSetup,
+  hexEquals,
   payoffCallout,
   setupCallout,
   stepAction,
+  walkWay,
+  worldToHex,
   type Callout,
+  type Hex,
   type ActionEvent,
   type ActionInput,
   type ActionState,
@@ -218,17 +222,22 @@ export function startActionFight(
   };
 
   /** Walks towards `to`; gives up (returns false) after a while with no headway. */
-  function walkTowards(sent: ActionInput, to: Vec): boolean {
+  function walkTowards(sent: ActionInput, to: Vec, goal: Hex = worldToHex(to)): boolean {
     if (!leaderId) return false;
-    const pos = state.bodies[leaderId]?.pos;
-    if (!pos) return false;
+    const body = state.bodies[leaderId];
+    const unit = state.combat.units[leaderId];
+    const pos = body?.pos;
+    if (!pos || !body || !unit) return false;
     if (!headway || Math.hypot(pos.x - headway.at.x, pos.y - headway.at.y) > 0.3) {
       headway = { at: { ...pos }, time: state.time };
     } else if (state.time - headway.time > STUCK_SECONDS) {
       headway = null;
       return false;
     }
-    const way = steer(pos, to, 0);
+    // Round walls along the shortest way, then straight to the point in the last hex.
+    const way =
+      (hexEquals(unit.position, goal) ? null : walkWay(state.combat, unit, body, goal)) ??
+      steer(pos, to, 0);
     if (way) sent.move = way;
     return true;
   }
@@ -258,7 +267,7 @@ export function startActionFight(
         refuse(droppedSentence(content, head, ready.error));
       } else if (ready.kind === "approach" && !walking) {
         steering = true;
-        if (!walkTowards(sent, ready.to)) {
+        if (!walkTowards(sent, ready.to, ready.hex)) {
           orders = orders.slice(1);
           refuse(droppedSentence(content, head, `${leader.name} cannot find a way to the target.`));
         }

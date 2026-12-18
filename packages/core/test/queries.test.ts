@@ -7,6 +7,7 @@ import {
   arenaGrid,
   attackBlocker,
   attackTargets,
+  blockedShot,
   blockShare,
   damageEstimate,
   hasLineOfSight,
@@ -264,6 +265,13 @@ describe("the arena as a grid", () => {
     for (const a of grid.open)
       for (const b of grid.open)
         expect(grid.sees(a, b)).toBe(hasLineOfSight(state, grid.hexes[a]!, grid.hexes[b]!));
+  });
+
+  it("names the wall that stops a shot in range, and nothing for a clear or too-long shot", () => {
+    const state = duel([[2, 0]]);
+    expect(blockedShot(state, at(0, 0), at(4, 0), 5)).toEqual(at(2, 0));
+    expect(blockedShot(state, at(0, 0), at(4, 0), 3)).toBeNull();
+    expect(blockedShot(state, at(0, 0), at(0, 3), 5)).toBeNull();
   });
 
   it("is shared by fights on the same map", () => {

@@ -21,6 +21,23 @@ describe("using skills", () => {
     ...extra,
   });
 
+  it("Firebolt cannot go through a wall, and the refusal says so", () => {
+    const state = turnOf(
+      startFight(
+        [
+          { team: "players", at: [0, 0], spec: mage() },
+          { team: "monsters", at: [3, 0], spec: tough },
+        ],
+        { blocked: [[1, 0]] },
+      ),
+      "p1",
+    ).state;
+    expect(skillTargets(sureContent, state, "firebolt")).toEqual([]);
+    expect(refusal(state, { type: "skill", skill: "firebolt", target: at(3, 0) })).toBe(
+      "Firebolt needs a clear line: a wall blocks the way to that hex.",
+    );
+  });
+
   it("Firebolt hits an enemy at range, costs mana and goes on cooldown", () => {
     let state = turnOf(
       startFight([

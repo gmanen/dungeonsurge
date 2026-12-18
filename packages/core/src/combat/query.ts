@@ -195,6 +195,29 @@ export function hasLineOfSight(state: CombatState, from: Hex, to: Hex): boolean 
   return grid.sees(a, b);
 }
 
+/**
+ * The first wall between two hexes, walking from `from`; null when the line is
+ * clear. Lets a client draw where a shot is stopped and say why.
+ */
+export function wallBlockingSight(state: CombatState, from: Hex, to: Hex): Hex | null {
+  const walls = new Set(state.arena.blocked);
+  return (
+    hexLine(from, to)
+      .slice(1, -1)
+      .find((h) => walls.has(hexKey(h))) ?? null
+  );
+}
+
+/**
+ * The wall that stops a shot from `from` at `to` when `to` is within `range`
+ * but out of sight; null when the shot is clear or simply too far. What the
+ * client shows when the player aims at someone behind a wall.
+ */
+export function blockedShot(state: CombatState, from: Hex, to: Hex, range: number): Hex | null {
+  if (hexDistance(from, to) > range) return null;
+  return wallBlockingSight(state, from, to);
+}
+
 /** True when one of the unit's statuses carries the flag (root, stun, taunt, hidden). */
 export const hasStatusFlag = (unit: Unit, flag: StatusFlag): boolean =>
   unit.statuses.some((s) => s.flags?.includes(flag) === true);

@@ -24,7 +24,7 @@ import {
 import { h, replace } from "../dom.ts";
 import { browserStorage } from "../setup/library.ts";
 import type { ArenaRenderer } from "../fight/renderer.ts";
-import { NO_HIGHLIGHTS, type Highlights } from "../highlights.ts";
+import { blockedAt, NO_HIGHLIGHTS, type Highlights } from "../highlights.ts";
 import { createEndScreen } from "../hud/endScreen.ts";
 import { createLogPanel } from "../hud/logPanel.ts";
 import { unitLabels, type UnitLabel } from "../labels.ts";
@@ -563,17 +563,30 @@ export function openActionScreen(options: ActionScreenOptions): ActionScreen {
   function highlights(): Highlights {
     const unit = leader();
     const at = aim();
-    if (!preview || !unit || unit.downed || !at) return NO_HIGHLIGHTS;
+    if (!unit || unit.downed || !at || !fight.leaderId) return NO_HIGHLIGHTS;
+    if (!preview) {
+      // The enemy a click would attack, when a wall stands between: show the wall.
+      const enemy = enemyNearest(fight.state, fight.leaderId, at);
+      const blocked = enemy
+        ? blockedAt(fight.state.combat, unit.position, enemy.position, unit.attack.range)
+        : null;
+      return blocked ? { ...NO_HIGHLIGHTS, blocked } : NO_HIGHLIGHTS;
+    }
     const targeting = indexContent(content).skills.get(preview)?.targeting;
     const target = skillTarget(content, fight.state, unit, preview, at);
     if (!targeting || !target) return NO_HIGHLIGHTS;
     const view = turnView(content, fight.state, unit.id, { actionPoints: "turn" });
+    const blocked =
+      targeting.target === "self"
+        ? null
+        : blockedAt(fight.state.combat, unit.position, target, targeting.range);
     return {
       ...NO_HIGHLIGHTS,
       kind: "skill",
       aim: targeting.target,
-      focus: target,
-      area: skillArea(content, view, preview, target),
+      focus: blocked ? null : target,
+      area: blocked ? [] : skillArea(content, view, preview, target),
+      blocked,
     };
   }
 

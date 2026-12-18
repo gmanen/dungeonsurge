@@ -7,6 +7,7 @@ export {
   resolutionContent,
   facingOf,
   angleOf,
+  walkWay,
 } from "./engine.ts";
 export type { StepOptions } from "./engine.ts";
 export { turnView, apCap, apPerSecond, windupSeconds, walkSpeed } from "./view.ts";
