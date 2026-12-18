@@ -33,4 +33,5 @@
 | D29 | An action point system replaces the single action per turn. Stronger skills cost more action points; setup skills cost fewer, so putting a debuff on does not feel like giving up the turn. | 16 Dec 2026 |
 | D30 | Companions have no loadout limit: they keep all their skills and use them depending on the player's loadout. The limit of 5 (D20) applies to the player's character only. | 16 Dec 2026 |
 | D31 | Movement stays a separate budget from action points: a unit walks its movement before, between or after its actions, and walking costs no action points. | 17 Dec 2026 |
+| D32 | Real time with pause (Baldur's Gate, Pillars of Eternity style) is the main combat mode. Turn-based stays available as a player option, to be balanced later; ideally the player can toggle between both. | 18 Dec 2026 |
 | Open | Combat model: the hybrid system is no longer assumed. To be chosen by which model best supports impactful crafting, gear and accumulated job trees. See 6.8 and Q2. |  |
