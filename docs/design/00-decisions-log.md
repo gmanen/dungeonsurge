@@ -33,4 +33,5 @@
 | D29 | An action point system replaces the single action per turn. Stronger skills cost more action points; setup skills cost fewer, so putting a debuff on does not feel like giving up the turn. | 16 Dec 2026 |
 | D30 | Companions have no loadout limit: they keep all their skills and use them depending on the player's loadout. The limit of 5 (D20) applies to the player's character only. | 16 Dec 2026 |
 | D31 | Movement stays a separate budget from action points: a unit walks its movement before, between or after its actions, and walking costs no action points. | 17 Dec 2026 |
+| D32 | After the action combat A/B (four playtest passes): Guillaume prefers real-time-with-pause combat, since plain turn-based can be tedious. Best of all would be a setting that lets the player choose between the two, if both can be balanced. The A/B is closed. | 18 Dec 2026 |
 | Open | Combat model: the hybrid system is no longer assumed. To be chosen by which model best supports impactful crafting, gear and accumulated job trees. See 6.8 and Q2. |  |
