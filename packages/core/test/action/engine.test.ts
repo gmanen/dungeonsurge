@@ -527,3 +527,40 @@ describe("the data's pacing", () => {
     expect(action.windup.area).toBeGreaterThan(0);
   });
 });
+
+describe("action points come back a whole point at a time", () => {
+  const perSecond = withActionRules({ actionPoints: { bankTurns: 1, secondsPerPoint: 1 } });
+
+  test("a character gets one point back each second, not a trickle", () => {
+    const state = actionFight(
+      [
+        { team: "players", at: [0, 0], spec: brakk() },
+        { team: "monsters", at: [4, 0], spec: grik() },
+      ],
+      { content: perSecond },
+    );
+    state.bodies.p1!.ap = 0;
+    const half = play(state, 0.5, {}, { content: perSecond }).state;
+    expect(half.bodies.p1!.ap).toBe(0);
+    expect(half.bodies.p1!.apCharge).toBeCloseTo(0.5);
+    const one = play(half, 0.5, {}, { content: perSecond }).state;
+    expect(one.bodies.p1!.ap).toBe(1);
+  });
+
+  test("a monster with half a character's points gets one every two seconds", () => {
+    const state = actionFight(
+      [
+        { team: "players", at: [0, 0], spec: brakk() },
+        { team: "monsters", at: [4, 0], spec: grik({ actionPoints: 3 }) },
+      ],
+      { content: perSecond },
+    );
+    state.bodies.m1!.ap = 0;
+    expect(play(state, 1.5, {}, { content: perSecond }).state.bodies.m1!.ap).toBe(0);
+    expect(play(state, 2, {}, { content: perSecond }).state.bodies.m1!.ap).toBe(1);
+  });
+
+  test("the data gives a character one point per second", () => {
+    expect(content.rules.action.actionPoints.secondsPerPoint).toBe(1);
+  });
+});

@@ -67,15 +67,16 @@
     "tickSeconds": 0.05,
     "secondsPerTurn": 5,
     "speed": {
-      "perMovement": 0.5
+      "perMovement": 0.35
     },
     "actionPoints": {
-      "bankTurns": 1
+      "bankTurns": 1,
+      "secondsPerPoint": 1
     },
     "windup": {
-      "base": 0.3,
-      "perAp": 0.1,
-      "area": 1.0,
+      "base": 0.4,
+      "perAp": 0.13,
+      "area": 1.3,
       "monsterFactor": 2
     },
     "dodge": {

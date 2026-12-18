@@ -5,7 +5,7 @@
  */
 import type { StorageLike } from "../setup/library.ts";
 
-export const ACTION_SETTINGS_KEY = "dungeonsurge.action.v1";
+export const ACTION_SETTINGS_KEY = "dungeonsurge.action.v2";
 
 /** The game speeds offered in the top bar: real seconds count this many fight seconds. */
 export const SPEEDS: readonly number[] = [0.5, 0.75, 1];
@@ -40,7 +40,7 @@ export const AUTO_PAUSE_LABELS: Readonly<Record<keyof AutoPause, string>> = {
 export function defaultActionSettings(): ActionSettings {
   return {
     speed: 1,
-    autoPause: { enemyArea: true, allyLow: true, leaderLow: true, queueEmpty: false },
+    autoPause: { enemyArea: false, allyLow: true, leaderLow: true, queueEmpty: false },
   };
 }
 

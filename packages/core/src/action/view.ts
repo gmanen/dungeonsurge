@@ -61,3 +61,15 @@ export function walkSpeed(content: Content, unit: Unit): number {
   const blocked = unit.statuses.some((s) => s.flags?.includes("root") || s.flags?.includes("stun"));
   return blocked ? 0 : moves * content.rules.action.speed.perMovement;
 }
+
+/**
+ * Action points a unit gets back per second: one every
+ * `rules.action.actionPoints.secondsPerPoint` for a character with the usual
+ * points per turn, in proportion for others (0 when stunned).
+ */
+export function apPerSecond(content: Content, unit: Unit): number {
+  const usual = content.rules.combat.actionPoints.perTurn;
+  return (
+    actionPointsPerTurn(content, unit) / usual / content.rules.action.actionPoints.secondsPerPoint
+  );
+}

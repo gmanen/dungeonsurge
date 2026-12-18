@@ -65,7 +65,7 @@ import type {
   Cast,
   Vec,
 } from "./types.ts";
-import { apCap, turnView, walkSpeed, windupSeconds } from "./view.ts";
+import { apCap, apPerSecond, turnView, walkSpeed, windupSeconds } from "./view.ts";
 
 /** Margin for comparing times and timers built from sums of steps. */
 const EPS = 1e-6;
@@ -256,11 +256,18 @@ function tickTimers(step: Step): void {
     if (body.dodge && s.time > body.dodge.until + EPS) body.dodge = null;
     if (unit.downed) continue;
 
-    // A turn's worth every period, up to the cap. Stunned: no refill
-    // (actionPointsPerTurn is 0), and Inspired refills faster.
+    // One whole point at a time (apPerSecond), up to the cap. Stunned: no
+    // refill, and Inspired refills faster.
     const cap = apCap(content, unit);
-    if (body.ap < cap) {
-      body.ap = Math.min(cap, body.ap + actionPointsPerTurn(content, unit) * turns);
+    if (body.ap + EPS < cap) {
+      let charge = (body.apCharge ?? 0) + apPerSecond(content, unit) * step.dt;
+      while (charge >= 1 - EPS && body.ap + EPS < cap) {
+        body.ap = Math.min(cap, body.ap + 1);
+        charge -= 1;
+      }
+      body.apCharge = body.ap + EPS >= cap ? 0 : Math.max(0, charge);
+    } else {
+      body.apCharge = 0;
     }
 
     for (const [skill, left] of Object.entries(unit.cooldowns)) {

@@ -1346,8 +1346,8 @@ const QUIET_ACTION = {
 /** Pass 6: action combat in real time with pause. */
 async function actionFight(page, origin) {
   await page.addInitScript((quiet) => {
-    if (!localStorage.getItem("dungeonsurge.action.v1")) {
-      localStorage.setItem("dungeonsurge.action.v1", JSON.stringify(quiet));
+    if (!localStorage.getItem("dungeonsurge.action.v2")) {
+      localStorage.setItem("dungeonsurge.action.v2", JSON.stringify(quiet));
     }
   }, QUIET_ACTION);
   await page.goto(`${origin}/`);
@@ -1580,7 +1580,7 @@ async function actionFight(page, origin) {
   const slow1 = await page.evaluate(() => ({
     time: window.__ds.action.time,
     speed: window.__ds.action.speed,
-    kept: localStorage.getItem("dungeonsurge.action.v1") ?? "",
+    kept: localStorage.getItem("dungeonsurge.action.v2") ?? "",
   }));
   const ran = slow1.time - slow0;
   check(slow1.speed === 0.5, `the speed control did not set 0.5x (${slow1.speed})`);
@@ -1707,7 +1707,7 @@ async function actionTelegraph(page, origin) {
   }
   await page.evaluate(() => {
     localStorage.setItem(
-      "dungeonsurge.action.v1",
+      "dungeonsurge.action.v2",
       JSON.stringify({
         speed: 1,
         autoPause: { enemyArea: true, allyLow: false, leaderLow: false, queueEmpty: false },

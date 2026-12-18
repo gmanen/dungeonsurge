@@ -20,7 +20,7 @@ export const TEST_ACTION_RULES: Content["rules"]["action"] = {
   tickSeconds: 0.05,
   secondsPerTurn: 3,
   speed: { perMovement: 0.8 },
-  actionPoints: { bankTurns: 1 },
+  actionPoints: { bankTurns: 1, secondsPerPoint: 0.5 },
   windup: { base: 0.1, perAp: 0.05, area: 0, monsterFactor: 2 },
   dodge: { hexes: 2, seconds: 0.25, cooldown: 2 },
   hitRoll: false,
