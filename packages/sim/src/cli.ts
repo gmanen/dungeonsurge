@@ -25,6 +25,7 @@ import {
   summaryColumns,
   summaryRow,
 } from "./report.ts";
+import { playPartyRuns, runColumns, runRow, type RunsSummary } from "./run.ts";
 import { columnWidths, legend, tableHeader, tableRow } from "./table.ts";
 
 function main(argv: string[]): number {
@@ -40,6 +41,7 @@ function main(argv: string[]): number {
     if (!options.json) console.log(line);
   };
 
+  if (options.run) return runReport(content, options, parties, say);
   if (options.mode === "action") return actionReport(content, options, encounters, parties, say);
 
   for (const line of reportHeader(content, options, encounters, parties)) say(line);
@@ -134,6 +136,46 @@ function actionReport(
   if (options.json) {
     console.log(
       JSON.stringify({ mode: "action", seeds: options.seeds, pairings: summaries }, null, 2),
+    );
+    return 0;
+  }
+  say();
+  for (const line of legend(columns)) say(line);
+  return 0;
+}
+
+/** `--run`: whole dungeon runs, one line per party. */
+function runReport(
+  content: Content,
+  options: ReportOptions,
+  parties: readonly PartyLineup[],
+  say: (line?: string) => void,
+): number {
+  const territory = content.territories[0];
+  say(
+    `Whole runs in ${territory?.name ?? "the first territory"}, seeds 1 to ${options.seeds}, ${options.mode === "action" ? "fights in real time" : "turn-based fights"}, everyone on autoplay.`,
+  );
+  say();
+  const columns = runColumns(parties.map((p) => p.id));
+  const widths = columnWidths(columns, []);
+  for (const line of tableHeader(columns, widths)) say(line);
+  const summaries: RunsSummary[] = [];
+  for (const party of parties) {
+    const summary = playPartyRuns(content, {
+      party: partyChoice(content, party),
+      seeds: options.seeds,
+      mode: options.mode,
+    });
+    summaries.push(summary);
+    say(tableRow(columns, widths, runRow(summary)));
+  }
+  if (options.json) {
+    console.log(
+      JSON.stringify(
+        { run: true, mode: options.mode, seeds: options.seeds, parties: summaries },
+        null,
+        2,
+      ),
     );
     return 0;
   }
