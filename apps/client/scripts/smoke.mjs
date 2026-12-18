@@ -1505,6 +1505,14 @@ async function actionFight(page, origin) {
     await page.keyboard.press("KeyF");
     await page.keyboard.up("Shift");
     queued = await page.evaluate(() => [...window.__ds.action.queue]);
+    // The queue chips are drawn on the next frame: give the page a moment.
+    await page
+      .waitForFunction(
+        (n) => document.querySelectorAll(".action-queue .queue-chip").length === n,
+        queued.length,
+        { timeout: 2000 },
+      )
+      .catch(() => {});
     const paused = await page.evaluate(() => ({
       acts: window.__ds.action.acts.length,
       chips: document.querySelectorAll(".action-queue .queue-chip").length,
