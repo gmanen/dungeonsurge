@@ -740,6 +740,150 @@ from the goal around standing units, then without them; the body steers to
 the centre of the next hex), and starts `act` as soon as it is accepted. A
 refused order is silent and tried again next step.
 
+## Runs (`packages/core/src/run`)
+
+One dungeon run (M2, GDD 6.7). The contract is in `types.ts`, the same
+principles as combat:
+
+- **`RunState`** is plain JSON: the generated rooms, where the party stands
+  and where it came from, the party (builds, HP, downed, injuries, XP), the
+  pack, the supplies, the run clock, the fight in progress, `complete` and
+  `outcome`. It carries its own generator state (`rngState`): loot, flee
+  losses, injuries and fight seeds come from it.
+- **`applyRunCommand(content, state, command)`** is the only way a run
+  advances. It returns a new state and the **`RunEvent`s**, or
+  `{ ok: false, error }` with a sentence. It never modifies its input; the
+  same seed and commands give the same run.
+- **Fights are not played here.** `roomFightSetup` lays out the fight in
+  progress as a `CombatSetup` for either engine; whoever plays it (the client,
+  `playRun`) hands its end back with `runFightReport` and the `endFight` or
+  `flee` command.
+
+| File          | What                                                                                                     |
+| ------------- | -------------------------------------------------------------------------------------------------------- |
+| `types.ts`    | State, rooms, members, pack, commands, events, `FightReport`, `RunSummary`. The client codes against it. |
+| `api.ts`      | The public functions: `createRun`, `roomKnown`, `runSummary`, and re-exports of the others.              |
+| `generate.ts` | `generateRooms`: the layout from the seed; `doorDistances`; `pickWeighted`.                              |
+| `commands.ts` | `applyRunCommand` and every command.                                                                     |
+| `fight.ts`    | `roomFightSetup`, `runFightReport`: between the run and the combat engines.                              |
+| `loot.ts`     | `rollLoot` (a loot table), `rollItem` (rarity and affixes), `salvageOf` (disassembly).                   |
+| `party.ts`    | `memberMaxHp`, XP per monster (`monsterXp`), levels (`xpToNext`, `levelWith`).                           |
+| `auto.ts`     | `playRun`: a whole run on autoplay, for tests and `pnpm sim --run`.                                      |
+
+Nothing in these files names a territory, room, supply, material or rarity:
+they come from `territories.json`, `rooms.json`, `supplies.json`,
+`loot.json`, `materials.json`, `rarities.json` and `rules.run`. A supply is
+read by what it does (`use.kind`: heal, rest, survey).
+
+### Generation
+
+- **Rooms**: a whole number in the territory's `rooms` [min, max]. The first,
+  `r0`, is the entrance, at grid cell (0, 0) with the territory's `entrance`
+  template.
+- **Layout**: each new room opens off a random room that still has a free
+  grid cell beside it, so the rooms form a tree on the grid and every room is
+  reachable. Then `branching` times the room count (rounded) extra doors join
+  rooms that sit side by side and are not linked yet. Doors go both ways.
+- **Forced rooms**, in the territory's order, by door distance from the
+  entrance on the final layout: `farthest` takes a room at the largest
+  distance, `middle` the room closest to half the largest distance, `near` a
+  room next to the entrance (else the closest). Ties are drawn.
+- **Filler**: every other room is drawn by weight. A room then picks its
+  encounter from its template's pool and rolls its chest with its chance. A
+  room without an encounter starts cleared.
+- **The map**: the entrance is visited, it and its neighbours are seen.
+  `roomKnown` says whether the map may show what a room holds: visited,
+  surveyed, or next to a surveyed room.
+
+### Commands
+
+Out of a fight unless said otherwise. Every refusal is a sentence: "You can't
+leave during a fight.", "There is no door from the Rat nest to that room.",
+"Brakk can't wear the Leather Cap: Leather Cap is Common, so it carries no
+affix, not 1."
+
+- **`move`** through a door of the current room: `rules.run.minutes.move`,
+  the room is visited and its doors seen. A room with an uncleared encounter
+  starts its fight at once (`state.fight`, with a seed from the run's
+  generator).
+- **`endFight`** (in a fight), with a `FightReport` in party order. The
+  fighters take their HP from it. XP: each defeated monster gives its level
+  times `xpPerMonsterLevel`, an elite `eliteXpFactor` times more; the total
+  is shared among the members who fought, each getting its share rounded up.
+  The clock runs `fight` minutes plus one per `fightSecondsPerMinute` seconds.
+  - _Won_: the room is cleared, members downed in the fight stand up with
+    `downedHpAfterWin` of their max HP (a member downed before the fight stays
+    down), the room's `fightLoot` is rolled into the pack and supplies, and
+    the boss room completes the run (`runComplete`). Mana, cooldowns and
+    statuses do not carry: only HP does.
+  - _Lost_ (refused while the leader stands, D25): a wipe. Everyone downed is
+    injured, the run ends `wiped`. The XP is kept; `runSummary` banks nothing
+    (D2), and `state.pack` keeps what was lost for the end screen.
+- **`flee`** (in a fight; refused once the leader is down): the fighters take
+  their HP from the report, `fleeLootLost` of the pack's items (rounded up)
+  are left behind at random, everyone downed in the fight is injured (1 to 3
+  runs, `injuryRuns`), and the party walks back to the room it came from. The
+  room stays uncleared: going back in starts the fight again.
+- **`openChest`**: once; rolls the chest's loot table.
+- **`useSupply`**: `heal` gives one member `hpShare` of max HP (rounded up),
+  or stands a downed one up with it; `rest` gives every standing member
+  `hpShare` and runs `minutes.rest`; `survey` records the room (once), adds
+  one to `pack.surveys`, sees its neighbours and runs `minutes.survey`.
+  Refused when it would do nothing (full health, already surveyed).
+- **`camp`**: a camp room's one free rest, worth the first rest supply's.
+- **`equip`** an item of the pack on a member, through `withItem`; any
+  problem `validateBuild` finds that the build did not have before refuses it,
+  in the build rules' own words. What it replaces goes to the pack. **`unequip`**
+  puts an equipped item in the pack through `withoutItem`. HP is clamped when
+  max HP drops; it does not rise with it.
+- **`disassemble`** an item of the pack: its base's `salvage` plus its
+  rarity's (an essence for green and above).
+- **`extract`**: the run ends `extracted`; `runSummary` banks the pack.
+
+Every command after the end is refused ("The run is over.").
+
+### Loot
+
+A loot table draws `rolls` entries by weight, each on its own. An item entry
+picks a base (its `items`, else any item), a rarity by `dropWeight` (D13),
+and that rarity's `affixCount` affixes among those whose `slots` meet the
+base's `occupies`, none twice. When too few fit, the item drops to the
+highest earlier rarity whose count fits. Every rolled item passes
+`validateItemInstance`.
+
+### Fights of a run
+
+`roomFightSetup` is `encounterSetup` with the standing members in party
+order and their current HP (`CombatSetup` units take an optional `hp`). Unit
+ids are p1, p2... in that order, so `runFightReport` maps them back to the
+party; members who stayed out keep their HP. Defeated monsters are the
+downed monster units, with `sourceId`, `level` and the `elite` tag
+(`ELITE_TAG`). A fight still going reads as `winner: "monsters"`, which
+`flee` ignores. In turn-based fights `seconds` is rounds times
+`rules.action.secondsPerTurn`.
+
+### Levels and the summary
+
+`runSummary` turns each member's XP into levels from its build's level
+(`xpToLevel`: base + perLevel x level for each next level), without changing
+the build. It lists the banked items, materials and surveys (nothing unless
+extracted), injuries, rooms visited and the dungeon minutes.
+
+### Autoplay
+
+`playRun(content, { territory, party, seed, mode, maxFights? })` plays a
+whole run: fights with everyone on the AI (`runActionFight` in real time,
+`simulateFight` turn-based; a fight nobody won in time is fled), heals the
+downed and anyone under 35% with a draught, rests (camp first, then a
+ration) when the party averages under 60%, opens chests, surveys a room with
+two or more unknown doors, walks to the nearest unvisited room through
+cleared ones, gives up on a room after fleeing it twice, and extracts once
+the boss is down, when nothing is left to explore, after `maxFights`, or
+when the leader is under 30% with no draught left. It returns the final
+state, every event and the number of fights. `pnpm sim --run [--seeds N]
+[--mode action|turn]` prints, per party, the runs completed, extracted and
+wiped, and per run the fights, dungeon minutes and items found.
+
 ## Tests
 
 `packages/core/test/helpers.ts`: `startFight`, `spec`, `knows`, `stats`, `starterSquad`, `act`,
