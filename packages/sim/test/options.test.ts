@@ -32,6 +32,7 @@ describe("pnpm sim options", () => {
       target: { min: 55, max: 85 },
       json: false,
       maxRounds: null,
+      run: false,
       help: false,
     });
     expect(parseOptions([]).target).toEqual(DEFAULT_TARGET);
@@ -71,6 +72,7 @@ describe("pnpm sim options", () => {
       target: DEFAULT_TARGET,
       json: true,
       maxRounds: 30,
+      run: false,
       help: false,
     });
   });

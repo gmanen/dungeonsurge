@@ -52,6 +52,8 @@ export interface ReportOptions {
   /** Print the numbers as JSON instead of tables. */
   json: boolean;
   maxRounds: number | null;
+  /** Play whole dungeon runs (M2) instead of single fights: one line per party. */
+  run: boolean;
   help: boolean;
 }
 
@@ -87,6 +89,12 @@ What to try before editing the data (the same seeds, the monsters changed)
   --monster-damage <pct>
                         every monster's weapon hits this hard, in percent:
                         its basic attack and the skills that strike with it
+
+Whole runs
+  --run                 play whole dungeon runs (M2) instead of single fights,
+                        seeds 1 to n, in either --mode: one line per party
+                        with the runs completed, extracted and wiped, and per
+                        run the fights, dungeon minutes and items found
 
 What to print
   --units               also, per pairing: how the fights ended, who did the
@@ -219,6 +227,7 @@ export function parseOptions(argv: readonly string[]): ReportOptions {
       "max-rounds": { type: "string" },
       mode: { type: "string" },
       "max-seconds": { type: "string" },
+      run: { type: "boolean", default: false },
       help: { type: "boolean", default: false },
     },
     strict: true,
@@ -251,6 +260,29 @@ export function parseOptions(argv: readonly string[]): ReportOptions {
       );
     }
   }
+  if (values.run) {
+    const fightOnly: string[] = [
+      ...(["units", "ap", "combos", "balance"] as const).filter((name) => values[name]),
+      ...(
+        [
+          "encounter",
+          "level",
+          "target",
+          "max-rounds",
+          "max-seconds",
+          "monster-ap",
+          "monster-hp",
+          "monster-damage",
+        ] as const
+      ).filter((name) => values[name] !== undefined),
+    ];
+    if (fightOnly.length > 0) {
+      throw new Error(
+        `--run plays whole runs in the territory's own rooms: ` +
+          `${fightOnly.map((n) => `--${n}`).join(", ")} ${fightOnly.length === 1 ? "is" : "are"} for single fights only.`,
+      );
+    }
+  }
   return {
     mode,
     maxSeconds: wholeNumber("max-seconds", values["max-seconds"], null),
@@ -270,6 +302,7 @@ export function parseOptions(argv: readonly string[]): ReportOptions {
     target: band(values.target),
     json: values.json,
     maxRounds: wholeNumber("max-rounds", values["max-rounds"], null),
+    run: values.run,
     help: values.help,
   };
 }
