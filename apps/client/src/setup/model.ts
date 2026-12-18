@@ -38,20 +38,39 @@ export interface SetupModel {
   speed: number;
   /** Debug: the player commands the companions too, instead of the AI. */
   controlCompanions: boolean;
-  /** Turn-based combat, or action combat in real time (GDD 6.8, A/B prototype). */
+  /** Real time with pause (the main mode, D32) or turn-based combat. */
   mode: CombatMode;
+  /** A dungeon run (M2), or a single fight in the sandbox. */
+  kind: SetupKind;
+  /** The territory a run goes to (territories.json). */
+  territory: string;
 }
+
+/** What the setup screen starts: a dungeon run, or one fight of the sandbox. */
+export type SetupKind = "run" | "fight";
+
+export const SETUP_KINDS: readonly SetupKind[] = ["run", "fight"];
+
+export const KIND_NAMES: Record<SetupKind, string> = {
+  run: "Dungeon run",
+  fight: "Single fight (sandbox)",
+};
+
+export const KIND_TITLES: Record<SetupKind, string> = {
+  run: "Room by room through a territory: fights, chests, camps and supplies, then leave with what you found.",
+  fight: "One encounter of your choice, to try a party or a build.",
+};
 
 /** The combat modes as the setup screen names them. */
 export const MODE_NAMES: Record<CombatMode, string> = {
+  action: "Real time with pause",
   turn: "Turn-based",
-  action: "Action (real time)",
 };
 
 export const MODE_TITLES: Record<CombatMode, string> = {
-  turn: "Turns: each unit acts in its turn, as long as you need to decide.",
   action:
-    "Real time with pause (prototype): Space pauses and you still give orders; walk with ZQSD / WASD, aim with the mouse, click to attack, 1 to 5 for skills, F to dodge.",
+    "Real time with pause: Space pauses and you still give orders; walk with ZQSD / WASD, aim with the mouse, click to attack, 1 to 5 for skills, F to dodge.",
+  turn: "Turns: each unit acts in its turn, as long as you need to decide.",
 };
 
 /** Everything needed to start a fight. */
@@ -121,7 +140,10 @@ export function defaultModel(content: Content): SetupModel {
     auto: false,
     speed: 1,
     controlCompanions: false,
-    mode: "turn",
+    // D32: real time with pause is the main combat mode; turn-based stays a choice.
+    mode: "action",
+    kind: "run",
+    territory: content.territories[0]?.id ?? "",
   };
 }
 
@@ -139,6 +161,8 @@ export function modelFromParams(
   const notes: string[] = [];
 
   if (params.encounter !== undefined) {
+    // A link to an encounter is a single fight of the sandbox.
+    model.kind = "fight";
     if (index.encounters.has(params.encounter)) model.encounter = params.encounter;
     else notes.push(`Unknown encounter "${params.encounter}".`);
   }
@@ -234,8 +258,12 @@ export function kindProblem(content: Content, slot: number, choice: SlotChoice):
 /** Everything that stops the fight from starting, in words for the player. */
 export function setupProblems(content: Content, model: SetupModel): string[] {
   const problems: string[] = [];
-  const encounter = indexContent(content).encounters.get(model.encounter);
-  if (!encounter) problems.push("Pick an encounter.");
+  const index = indexContent(content);
+  const run = model.kind === "run";
+  // A run's fights come from its rooms: the sandbox's encounter does not matter then.
+  const encounter = run ? undefined : index.encounters.get(model.encounter);
+  if (run && !index.territories.has(model.territory)) problems.push("Pick a territory.");
+  if (!run && !encounter) problems.push("Pick an encounter.");
 
   if (!slotBuild(content, model.slots[LEADER_SLOT] ?? EMPTY)) {
     problems.push("Choose your character: companions do not fight without the one you play.");
@@ -285,18 +313,36 @@ export function levelText(levels: { min: number; max: number }): string {
  */
 export const LEVEL_GAP_WARNING = 4;
 
-/** A sentence when the party is far from the level the encounter is tuned for; null otherwise. */
+/** What the party goes up against and the level it is tuned for: the territory of a run, or the encounter. */
+export function tunedFor(
+  content: Content,
+  model: SetupModel,
+): { name: string; level: number | undefined } | null {
+  const index = indexContent(content);
+  const target =
+    model.kind === "run"
+      ? index.territories.get(model.territory)
+      : index.encounters.get(model.encounter);
+  if (!target) return null;
+  return {
+    name: target.name,
+    level: "level" in target ? target.level : target.recommendedLevel,
+  };
+}
+
+/** A sentence when the party is far from the level the encounter (or territory) is tuned for; null otherwise. */
 export function levelWarning(content: Content, model: SetupModel): string | null {
-  const encounter = indexContent(content).encounters.get(model.encounter);
+  const target = tunedFor(content, model);
   const levels = partyLevel(partyOf(content, model));
-  const tuned = encounter?.recommendedLevel;
-  if (!encounter || !levels || tuned === undefined) return null;
+  const tuned = target?.level;
+  if (!target || !levels || tuned === undefined) return null;
   const gap = levels.average - tuned;
   if (Math.abs(gap) < LEVEL_GAP_WARNING) return null;
   const party = levelText(levels);
+  const what = model.kind === "run" ? "run" : "fight";
   return gap < 0
-    ? `The party is ${party}; ${encounter.name} is tuned for level ${tuned}. Expect a very hard fight.`
-    : `The party is ${party}; ${encounter.name} is tuned for level ${tuned}. Expect an easy fight.`;
+    ? `The party is ${party}; ${target.name} is tuned for level ${tuned}. Expect a very hard ${what}.`
+    : `The party is ${party}; ${target.name} is tuned for level ${tuned}. Expect an easy ${what}.`;
 }
 
 export function fightChoice(content: Content, model: SetupModel): FightChoice {
@@ -316,6 +362,17 @@ export function paramsFromModel(content: Content, model: SetupModel): LinkParams
   if (model.auto) params.auto = true;
   if (model.speed !== 1) params.speed = model.speed;
   if (model.controlCompanions) params.controlCompanions = true;
-  if (model.mode === "action") params.mode = "action";
+  params.mode = model.mode;
   return params;
+}
+
+/** Everything needed to start a run (M2): the territory, the party in order (the leader first), the seed. */
+export interface RunChoice {
+  territory: string;
+  party: CharacterBuild[];
+  seed: number;
+}
+
+export function runChoice(content: Content, model: SetupModel): RunChoice {
+  return { territory: model.territory, party: partyOf(content, model), seed: model.seed };
 }

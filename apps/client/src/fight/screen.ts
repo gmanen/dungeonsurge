@@ -7,6 +7,8 @@ import {
   isBlocked,
   leaderFocus,
   unitAt,
+  type CombatSetup,
+  type CombatState,
   type Unit,
 } from "@dungeonsurge/core";
 import type { ComboMember } from "../comboText.ts";
@@ -23,6 +25,7 @@ import { createTurnOrder } from "../hud/turnOrder.ts";
 import { FOCUS_NOTE, unitCard } from "../hud/unitCard.ts";
 import { unitLabels, type UnitLabel } from "../labels.ts";
 import { exploitableStatuses, playerCommands, unitPart } from "../rules.ts";
+import { fleeTitle, turnFightSeconds } from "../run/text.ts";
 import { randomSeed, type FightChoice } from "../setup/model.ts";
 import { count } from "../text.ts";
 import { SPEEDS } from "../timing.ts";
@@ -44,6 +47,15 @@ export interface FightScreenOptions {
   onRestart(seed: number): void;
   /** Auto, speed or the debug switch changed: remembered for the next fight and the link. */
   onSettings(settings: { auto: boolean; speed: number; controlCompanions: boolean }): void;
+  /** The fight laid out already (a dungeon run's room): wins over the encounter of `choice`. */
+  setup?: CombatSetup;
+  /**
+   * A fight of a dungeon run. When given, the screen offers Flee (D16) and,
+   * once the fight is over, Continue, in place of Restart and the way back to
+   * the setup. Called once, with the last state and the fight's seconds
+   * (rounds times `rules.action.secondsPerTurn`).
+   */
+  onFinish?(combat: CombatState, seconds: number, fled: boolean): void;
 }
 
 export interface FightScreen {
@@ -63,8 +75,18 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
       auto: options.auto,
       speed: options.speed,
       controlCompanions: options.controlCompanions,
+      ...(options.setup ? { setup: options.setup } : {}),
     },
   );
+  const onFinish = options.onFinish;
+  let finished = false;
+  /** Hands the fight back to the run, once: the rules' state, not the one being drawn. */
+  function finish(fled: boolean): void {
+    if (!onFinish || finished) return;
+    finished = true;
+    const state = fight.store.get().state;
+    onFinish(state, turnFightSeconds(content, state), fled);
+  }
   const encounter = indexContent(content).encounters.get(choice.encounter);
 
   // --- elements -------------------------------------------------------------
@@ -76,6 +98,7 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
     retry: () => options.onRestart(choice.seed),
     newSeed: () => options.onRestart(randomSeed()),
     back: options.onBack,
+    ...(onFinish ? { continue: () => finish(false) } : {}),
   });
 
   const acting = h("section", { class: "panel acting" });
@@ -120,11 +143,12 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
     h(
       "header",
       { class: "top-bar" },
-      h(
-        "button",
-        { class: "back", attrs: { type: "button" }, on: { click: options.onBack } },
-        "← Setup",
-      ),
+      !onFinish &&
+        h(
+          "button",
+          { class: "back", attrs: { type: "button" }, on: { click: options.onBack } },
+          "← Setup",
+        ),
       h(
         "div",
         { class: "fight-title" },
@@ -156,15 +180,30 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
           { class: "speeds", attrs: { role: "group", "aria-label": "Speed" } },
           speedButtons,
         ),
-        h(
-          "button",
-          {
-            attrs: { type: "button" },
-            title: "Start this fight again with the same seed",
-            on: { click: () => options.onRestart(choice.seed) },
-          },
-          "Restart",
-        ),
+        onFinish
+          ? h(
+              "button",
+              {
+                class: "flee",
+                attrs: { type: "button", "data-action": "flee" },
+                title: fleeTitle(content),
+                on: {
+                  click: () => {
+                    if (fight.store.get().state.winner === null) finish(true);
+                  },
+                },
+              },
+              "Flee",
+            )
+          : h(
+              "button",
+              {
+                attrs: { type: "button" },
+                title: "Start this fight again with the same seed",
+                on: { click: () => options.onRestart(choice.seed) },
+              },
+              "Restart",
+            ),
       ),
     ),
     h("aside", { class: "side side-left" }, acting, logPanel.element),
