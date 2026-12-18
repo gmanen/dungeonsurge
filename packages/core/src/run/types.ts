@@ -78,6 +78,8 @@ export interface MonsterGroup {
   monsters: GroupMonster[];
   /** asleep: waiting at home, not in any fight. fighting: in `fight`. dead: every monster down. */
   state: "asleep" | "fighting" | "dead";
+  /** Run time until which an asleep group does not notice the party: it has just gone home after the party escaped it. */
+  calmUntil?: number;
 }
 
 export interface DungeonMap {
@@ -162,6 +164,8 @@ export interface RunState {
   ambientAt: Record<number, number>;
   /** The boss room's fight has been won. */
   complete: boolean;
+  /** Exploring is paused (D32). In a fight the pause is `fight.action.paused`; see `isPaused`, `withPaused`. */
+  paused?: boolean;
   outcome: RunOutcome | null;
 }
 
@@ -173,6 +177,8 @@ export interface RunInput {
   goTo?: Hex | null;
   /** In a fight: the real-time input for the leader, in FIGHT coordinates (see toFight). */
   fight?: ActionInput;
+  /** Pause (true) or go on (false), exploring or fighting, before the step. A paused step changes nothing else. */
+  pause?: boolean;
 }
 
 export type RunCommand =

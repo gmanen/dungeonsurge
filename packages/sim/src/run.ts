@@ -58,10 +58,14 @@ export function summarizeRuns(party: string, results: readonly RunResult[]): Run
   };
 }
 
-/** Plays one party's runs in the first territory of the data, once per seed (1 to `seeds`). */
+/**
+ * Plays one party's runs in the first territory of the data, once per seed
+ * (1 to `seeds`), in real time (the dungeon is one place, explored and
+ * fought in real time).
+ */
 export function playPartyRuns(
   content: Content,
-  options: { party: Exclude<PartyChoice, string>; seeds: number; mode: "turn" | "action" },
+  options: { party: Exclude<PartyChoice, string>; seeds: number; maxSeconds?: number },
 ): RunsSummary {
   const territory = content.territories[0];
   if (!territory) throw new Error("The data has no territory to run in.");
@@ -71,7 +75,7 @@ export function playPartyRuns(
       territory: territory.id,
       party: options.party.builds,
       seed,
-      mode: options.mode,
+      ...(options.maxSeconds !== undefined ? { maxSeconds: options.maxSeconds } : {}),
     });
     results.push(runResult(played.state, played.events, played.fights));
   }
@@ -84,7 +88,7 @@ export function runColumns(parties: readonly string[]): Column[] {
     { title: "Complete", right: true, help: "runs where the boss room's fight was won" },
     { title: "Extracted", right: true, help: "runs that left the dungeon with their pack" },
     { title: "Wiped", right: true, help: "runs that ended with the leader down" },
-    { title: "Fights", right: true, help: "fights per run, fled ones included" },
+    { title: "Fights", right: true, help: "fights per run, escaped ones included" },
     { title: "Minutes", right: true, help: "dungeon minutes per run (the run clock, D3)" },
     { title: "Items", right: true, help: "items found per run, carried out or not" },
   ];

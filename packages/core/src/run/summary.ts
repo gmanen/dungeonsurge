@@ -1,0 +1,32 @@
+/** What a run brings home. */
+import type { Content } from "@dungeonsurge/content";
+import { levelWith } from "./party.ts";
+import { copyOf } from "./shared.ts";
+import type { RunState, RunSummary } from "./types.ts";
+
+/** All of the pack once extracted; only the XP once wiped (D2). Legs: the run's shape on the global map (D14). */
+export function runSummary(content: Content, state: RunState): RunSummary {
+  const banked = state.outcome === "extracted";
+  const rooms = Object.values(state.map.rooms);
+  return {
+    outcome: state.outcome,
+    complete: state.complete,
+    minutes: state.minutes,
+    items: banked ? copyOf(state.pack.items) : [],
+    materials: banked ? { ...state.pack.materials } : {},
+    surveys: banked ? state.pack.surveys : 0,
+    party: state.party.map((member) => {
+      const { level } = levelWith(content, member.build.level, member.xp);
+      return {
+        name: member.build.name,
+        xp: member.xp,
+        levelsGained: level - member.build.level,
+        level,
+        injuries: member.injuries.map((injury) => ({ ...injury })),
+      };
+    }),
+    roomsVisited: rooms.filter((r) => r.visited).length,
+    roomsTotal: rooms.length,
+    legs: state.map.legs.map((leg) => ({ ...leg })),
+  };
+}

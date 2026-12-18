@@ -153,7 +153,7 @@ function runReport(
 ): number {
   const territory = content.territories[0];
   say(
-    `Whole runs in ${territory?.name ?? "the first territory"}, seeds 1 to ${options.seeds}, ${options.mode === "action" ? "fights in real time" : "turn-based fights"}, everyone on autoplay.`,
+    `Whole runs in ${territory?.name ?? "the first territory"}, seeds 1 to ${options.seeds}, explored and fought in real time, everyone on autoplay.`,
   );
   say();
   const columns = runColumns(parties.map((p) => p.id));
@@ -164,19 +164,12 @@ function runReport(
     const summary = playPartyRuns(content, {
       party: partyChoice(content, party),
       seeds: options.seeds,
-      mode: options.mode,
     });
     summaries.push(summary);
     say(tableRow(columns, widths, runRow(summary)));
   }
   if (options.json) {
-    console.log(
-      JSON.stringify(
-        { run: true, mode: options.mode, seeds: options.seeds, parties: summaries },
-        null,
-        2,
-      ),
-    );
+    console.log(JSON.stringify({ run: true, seeds: options.seeds, parties: summaries }, null, 2));
     return 0;
   }
   say();
