@@ -43,7 +43,7 @@ export function roomFightSetup(_content: Content, _state: RunState): CombatSetup
 }
 
 /** Reads a finished (or abandoned) fight of `roomFightSetup` back into a report for `endFight` / `flee`. */
-export function fightReport(
+export function runFightReport(
   _content: Content,
   _state: RunState,
   _combat: CombatState,
