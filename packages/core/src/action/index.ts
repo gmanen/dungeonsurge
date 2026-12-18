@@ -9,5 +9,5 @@ export {
   angleOf,
 } from "./engine.ts";
 export type { StepOptions } from "./engine.ts";
-export { turnView, apCap, windupSeconds, walkSpeed } from "./view.ts";
+export { turnView, apCap, apPerSecond, windupSeconds, walkSpeed } from "./view.ts";
 export { aiOrder } from "./ai.ts";

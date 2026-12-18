@@ -74,10 +74,15 @@ export const ActionRulesSchema = z.strictObject({
   /** Walking speed in hexes per second = movement (hexes per turn) * perMovement. */
   speed: z.strictObject({ perMovement: z.number().positive() }),
   /**
-   * Action points refill continuously, a turn's worth every `secondsPerTurn`.
-   * A unit holds at most its per-turn points times `bankTurns`.
+   * Action points come back one whole point at a time: a character (with
+   * `combat.actionPoints.perTurn`) gets one every `secondsPerPoint`; a unit
+   * with more or fewer points per turn (a monster, Inspired, Stunned) refills
+   * in proportion. A unit holds at most its per-turn points times `bankTurns`.
    */
-  actionPoints: z.strictObject({ bankTurns: z.number().min(1) }),
+  actionPoints: z.strictObject({
+    bankTurns: z.number().min(1),
+    secondsPerPoint: z.number().positive(),
+  }),
   /**
    * Seconds between starting an attack or a skill and its effect:
    * base + perAp * its cost in action points, plus `area` for a skill that

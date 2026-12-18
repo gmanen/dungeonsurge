@@ -133,7 +133,7 @@ export function createLeaderPanel(content: Content): {
       const body = state.bodies[unit.id];
       const held = body?.ap ?? 0;
       const cap = apCap(content, unit);
-      const fills = apSegments(held, cap);
+      const fills = apSegments(held + (body?.apCharge ?? 0), cap);
       if (fills.length !== shownCap) {
         shownCap = fills.length;
         replace(

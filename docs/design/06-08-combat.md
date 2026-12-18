@@ -232,3 +232,9 @@ No skill costs 6 yet. A data test checks the first row: a skill that only lays s
 7. The player controls only their character (D21), as in turns; companions are AI.
 
 **Pass 2, after the first playtest (17 Dec 2026).** Slower: a turn lasts 5 seconds, walking is 0.5 hex per second per movement point, windups are 0.3 s + 0.1 s per action point, and a skill over several hexes takes 1 s more (2 s more for monsters) with its pattern locked on the ground, so it can be walked out of. Two monsters got an area attack so that the warning shows up in real fights: the Goblin Chief's Ground Slam (around an adjacent enemy) and the Skeleton Archer's Bone Volley (a patch of ground 4 hexes away). They are in the shared data, so they play in turn-based fights too. Simulated fights now last 20 to 60 seconds; a fragile party (storm-front) loses most fights against archers or a big swarm, where it won before.
+
+**Pass 3, after the second playtest (18 Dec 2026).** Guillaume asked for action points ticking back one per second, walking and windups about 30% slower, and no auto-pause on enemy area attacks now that they have a cast time (keep it when an ally is about to go down).
+
+- **Action points tick back one whole point at a time**: a character gets 1 per second (`rules.action.actionPoints.secondsPerPoint`), a unit with fewer or more points per turn in proportion (a 3-point monster: one every 2 s; Inspired: faster; Stunned: none). The bar shows the next point filling.
+- **30% slower**: walking 0.35 hex per second per movement point (was 0.5); windups 0.4 s + 0.13 s per action point (was 0.3 + 0.1), and 1.3 s more for an area skill (was 1). Turns still last 5 s for cooldowns, statuses and damage over time.
+- **Auto-pause**: off by default for enemy area attacks (still an option), on when a companion drops low or goes down, and when your character drops low. Saved settings were reset so the new defaults apply.

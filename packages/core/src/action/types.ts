@@ -60,8 +60,10 @@ export interface Body {
   pos: Vec;
   /** Direction it looks in, in radians (screen angle). `Unit.facing` is this rounded to a hex direction. */
   angle: number;
-  /** Action points held now; refill continuously up to the cap (`apCap`). */
+  /** Action points held now; they come back one whole point at a time, up to the cap (`apCap`). */
   ap: number;
+  /** Progress towards the next action point, 0 to 1 (absent = 0). */
+  apCharge?: number;
   /** Seconds until this unit's next "start of turn" (damage over time, mana, the ground under it). */
   nextTurnIn: number;
   /** The blow it is winding up, if any. A unit winding up does not walk. */
