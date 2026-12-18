@@ -143,12 +143,19 @@ export function startActionFight(
     auto?: boolean;
     stepper?: Stepper;
     speed?: number;
-    /** The fight laid out already (a run's room, `roomFightSetup`): wins over the encounter of `choice`. */
+    /** The fight laid out already: wins over the encounter of `choice`. */
     setup?: CombatSetup;
+    /**
+     * A fight already running (one in place in a dungeon run): the screen
+     * picks it up as it is, and `stepper` moves it on. Wins over `setup`.
+     */
+    initial?: ActionState;
   } = {},
 ): ActionFight {
   const stepper = options.stepper ?? engineStep;
-  const opening = createActionFight(content, options.setup ?? encounterSetup(content, choice));
+  const opening: ActionStep = options.initial
+    ? { state: options.initial, events: [] }
+    : createActionFight(content, options.setup ?? encounterSetup(content, choice));
   let state = opening.state;
   let previous = state;
   const events: ActionEvent[] = [...opening.events];

@@ -1,0 +1,80 @@
+/**
+ * What the world screen's panels say about the run: a member's health,
+ * where the leader stands, what the prop next to it offers, why the pack
+ * cannot be used now. Pure. The core still accepts or refuses every
+ * command; these only pick what the screen offers.
+ */
+import { indexContent, type Content } from "@dungeonsurge/content";
+import {
+  hexDistance,
+  memberMaxHp,
+  worldToHex,
+  type RunMember,
+  type RunState,
+} from "@dungeonsurge/core";
+import { count } from "../text.ts";
+import { roomAt, roomName } from "./log.ts";
+
+/** "18 / 30 HP", "Down · 0 / 30 HP". */
+export function hpText(content: Content, member: RunMember): string {
+  const max = Math.max(1, memberMaxHp(content, member.build));
+  return member.downed ? `Down · ${member.hp} / ${max} HP` : `${member.hp} / ${max} HP`;
+}
+
+/** "Injured (2 runs): a broken arm". */
+export function injuryText(injury: { runs: number; cause: string }): string {
+  return `Injured (${count(injury.runs, "run")}): ${injury.cause}`;
+}
+
+/** Where the leader stands: the room's name, or "A corridor". */
+export function whereText(content: Content, state: RunState): string {
+  const leader = state.party[0];
+  if (!leader) return "";
+  const room = roomAt(state, worldToHex(leader.pos));
+  return room ? roomName(content, state, room) : "A corridor";
+}
+
+/**
+ * Why the pack, the gear and the supplies cannot be used now, in a
+ * sentence; null when they can (out of combat, the run going on).
+ */
+export function packLocked(state: RunState): string | null {
+  if (state.outcome !== null) return "The run is over.";
+  if (state.fight !== null) return "Not during a fight: win it or get away first.";
+  return null;
+}
+
+/** A prop next to the leader that can be used: a chest to open, a camp to rest at. */
+export interface PropOffer {
+  prop: string;
+  label: string;
+  title: string;
+}
+
+/** The props next to the leader (or under it) the party can use now, nearest first. */
+export function propOffers(content: Content, state: RunState): PropOffer[] {
+  const leader = state.party[0];
+  if (!leader || state.fight !== null || state.outcome !== null) return [];
+  const at = worldToHex(leader.pos);
+  const props = indexContent(content).props;
+  return state.map.props
+    .filter((placed) => !placed.used && hexDistance(placed.hex, at) <= 1)
+    .sort((a, b) => hexDistance(a.hex, at) - hexDistance(b.hex, at) || a.id.localeCompare(b.id))
+    .flatMap((placed): PropOffer[] => {
+      const prop = props.get(placed.prop);
+      if (!prop) return [];
+      if (prop.chest) {
+        return [{ prop: placed.id, label: `Open the ${prop.name}`, title: prop.description }];
+      }
+      if (prop.camp) {
+        return [
+          {
+            prop: placed.id,
+            label: `Rest at the ${prop.name}`,
+            title: `${prop.description} A free rest, once: everyone standing gets health back.`,
+          },
+        ];
+      }
+      return [];
+    });
+}

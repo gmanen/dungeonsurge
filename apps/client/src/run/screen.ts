@@ -1,80 +1,240 @@
 /**
- * The run screen (M2): the auto-map of the dungeon, the room the party is
- * in, the party, its supplies and its pack, and the run log. Plain HTML and
- * SVG. It holds no rules: every button sends a `RunCommand` through the
- * session, and a refusal shows as the core's sentence.
+ * The world screen of a dungeon run (M2, Guillaume's continuous dungeon):
+ * one dungeon explored in real time, seen through the party's sight and
+ * light, with fights played in place on the same screen and the same
+ * renderer. Exploring, a fixed-step clock calls `stepRun` with the walking
+ * keys or a click; when monsters spot the party, the real-time fight HUD
+ * (`mountActionHud`) is mounted over the view and drives `stepRun` with the
+ * leader's input in fight coordinates. Side panels hold the party, the
+ * supplies, the pack, the run log and the auto-map.
+ *
+ * It holds no rules: every change goes through the session (`stepRun`,
+ * `applyRunCommand`), and a refusal shows as the core's sentence.
  */
-import { indexContent, type Content, type ItemInstance } from "@dungeonsurge/content";
-import { memberMaxHp, roomKnown, type RunCommand, type RunState } from "@dungeonsurge/core";
-import { h, replace, type Child } from "../dom.ts";
-import { MODE_NAMES } from "../setup/model.ts";
-import type { CombatMode } from "../params.ts";
+import { indexContent, type Content } from "@dungeonsurge/content";
+import {
+  type Hex,
+  type RunCommand,
+  type RunEvent,
+  type RunInput,
+  type RunState,
+  type Vec,
+} from "@dungeonsurge/core";
+import { blend, tick, type Clock } from "../action/clock.ts";
+import type { ActionFight } from "../action/fight.ts";
+import { isPauseKey, isWalkKey, walkKeysLabel, type LayoutMap } from "../action/input.ts";
+import { mountActionHud, type ActionHud } from "../action/mount.ts";
+import { loadActionSettings, saveActionSettings, SPEEDS, speedText } from "../action/settings.ts";
+import { h, replace } from "../dom.ts";
+import type { ArenaRenderer } from "../fight/renderer.ts";
+import { hexToPixel, pixelToHex, type Point } from "../layout.ts";
+import { browserStorage } from "../setup/library.ts";
 import { count } from "../text.ts";
-import { memberName, roomName } from "./log.ts";
-import { mapLayout, roomHolds, ROOM_H, ROOM_W, type MapLayout } from "./map.ts";
+import { followCamera, viewBounds, zoomCamera, type Camera } from "./camera.ts";
+import { clickRefusal, exploreInput } from "./explore.ts";
+import { fightFromRun, hiddenUnits, type FightLink } from "./fightLink.ts";
+import { spottedText } from "./log.ts";
+import { createMinimap } from "./minimap.ts";
+import { createRunPanels } from "./panels.ts";
 import type { RunSession } from "./session.ts";
-import { clockText, itemLabel, materialLines, surveysText } from "./text.ts";
+import { packLocked, propOffers, whereText } from "./status.ts";
+import { clockText, escapeHint } from "./text.ts";
+import {
+  createWorldView,
+  fightToPixels,
+  HEX_SIZE,
+  memberPoint,
+  toPixels,
+  type WorldBubble,
+} from "./world.ts";
 
-export interface RunScreenOptions {
+export interface WorldScreenOptions {
   content: Content;
   root: HTMLElement;
+  renderer: ArenaRenderer;
   session: RunSession;
-  mode: CombatMode;
-  /** Sends a command; the caller opens a fight or the end of the run when the state says so. */
-  send(command: RunCommand): void;
-  /** Leaves the run for the setup screen: nothing is banked. */
+  /** Autoplay at the start of each fight. */
+  auto: boolean;
+  onSettings(settings: { auto: boolean }): void;
+  /** The run has an outcome: the caller shows its end. Called once. */
+  onEnd(): void;
+  /** Back to the setup screen: nothing is banked. */
   onAbandon(): void;
 }
 
-export interface RunScreen {
-  /** Draws the run as the session has it now. */
-  refresh(): void;
+export interface WorldScreen {
+  /** The fight on screen, null while exploring. */
+  readonly fight: ActionFight | null;
+  /** Exploring paused (a fight has its own pause). */
+  readonly paused: boolean;
+  setPaused(on: boolean): void;
+  /** Sends a command as the panels would. */
+  send(command: RunCommand): void;
+  /** Runs `n` steps at once with this input, headless. */
+  step(n: number, input?: RunInput, options?: { autoLeader?: boolean }): RunState;
+  /** The sentence on the notice line ("" when none). */
+  notice(): string;
+  /** The page point of a world hex: for scripted clicks. */
+  hexPage(hex: Hex): Point;
   close(): void;
 }
 
-const SVG = "http://www.w3.org/2000/svg";
+/** How long an ambient line stays over a companion. */
+const BUBBLE_MS = 4000;
+/** How long a banner ("Spotted by the Goblin den!") stays. */
+const BANNER_MS = 2800;
+const NOTICE_MS = 3200;
 
-function svg<K extends keyof SVGElementTagNameMap>(
-  tag: K,
-  attrs: Record<string, string | number>,
-  ...children: Array<SVGElement | string>
-): SVGElementTagNameMap[K] {
-  const el = document.createElementNS(SVG, tag);
-  for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, String(value));
-  for (const child of children) {
-    el.append(typeof child === "string" ? document.createTextNode(child) : child);
-  }
-  return el;
-}
-
-export function openRunScreen(options: RunScreenOptions): RunScreen {
-  const { content, session } = options;
+export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
+  const { content, renderer, session } = options;
   const index = indexContent(content);
+  const storage = browserStorage();
+  const settings = loadActionSettings(storage);
+  const tickSeconds = content.rules.action.tickSeconds;
   const territory = index.territories.get(session.state.territory);
 
-  const clock = h("span", { class: "run-clock", attrs: { "data-run-clock": "" } });
-  const mapHost = h("div", { class: "run-map", attrs: { "data-run-map": "" } });
-  const notice = h("div", {
+  // --- state of the screen -----------------------------------------------------
+
+  const held = new Set<string>();
+  /** A click not sent yet: the next exploring step walks there. */
+  let click: Hex | undefined;
+  let paused = false;
+  const clock: Clock = { carry: 0 };
+  /** The party's positions before the last exploring step: drawn between the two. */
+  let before: Vec[] = session.state.party.map((m) => m.pos);
+  const leader0 = toPixels(session.state.party[0]?.pos ?? { x: 0, y: 0 });
+  let camera: Camera = { x: leader0.x, y: leader0.y, zoom: 1 };
+  let link: FightLink | null = null;
+  let hud: ActionHud | null = null;
+  /** The banner's sentence when monsters spotted the party, until the fight's HUD is up. */
+  let spotted: string | null = null;
+  let ended = false;
+  let bubbles: Array<{ member: number; text: string; until: number }> = [];
+  let notice: { text: string; until: number } | null = null;
+  let panelsDirty = true;
+  let walkKeys = "ZQSD / WASD";
+
+  // --- elements -------------------------------------------------------------------
+
+  const host = h("div", { class: "world-host arena-host" });
+  const where = h("span", { class: "run-where", attrs: { "data-run-where": "" } });
+  const clockLine = h("span", { class: "run-clock", attrs: { "data-run-clock": "" } });
+  const pauseButton = h(
+    "button",
+    {
+      attrs: { type: "button", "data-run": "pause", tabindex: -1 },
+      title: "Pause (Space, P or Esc)",
+      on: {
+        click: () => {
+          togglePause();
+          pauseButton.blur();
+        },
+      },
+    },
+    "Pause",
+  );
+  const speedButtons = SPEEDS.map((speed) =>
+    h(
+      "button",
+      {
+        class: "speed-option",
+        attrs: { type: "button", "data-speed": speed, tabindex: -1 },
+        title: `Game speed ${speedText(speed)}`,
+        on: { click: () => setSpeed(speed) },
+      },
+      speedText(speed),
+    ),
+  );
+  const spottedBox = h("input", {
+    attrs: { type: "checkbox", "data-run": "pause-spotted" },
+    on: {
+      change: () => {
+        settings.pauseWhenSpotted = spottedBox.checked;
+        saveActionSettings(storage, settings);
+        spottedBox.blur();
+      },
+    },
+  });
+  spottedBox.checked = settings.pauseWhenSpotted;
+  const fightControls = h("div", { class: "fight-controls world-fight-controls" });
+  const leaveButton = h(
+    "button",
+    {
+      class: "primary",
+      attrs: { type: "button", "data-run": "extract" },
+      title: "Extract now: the pack is banked and the run ends. No penalty out of combat.",
+      on: { click: () => send({ type: "extract" }) },
+    },
+    "Leave the dungeon",
+  );
+
+  const panels = createRunPanels(content, (command) => send(command));
+  const minimap = createMinimap(new Set(session.state.map.floor));
+  const fightLeft = h("div", { class: "world-fight-slot" });
+  const fightRight = h("div", { class: "world-fight-slot" });
+  const logList = h("div", { class: "log-lines", attrs: { role: "log" } });
+  const logPanel = h(
+    "section",
+    { class: "panel run-log", attrs: { "data-run-log": "" } },
+    h("h3", null, "Run log"),
+    logList,
+  );
+  let shownLog = 0;
+
+  const leftBody = h(
+    "div",
+    { class: "world-side-body" },
+    fightLeft,
+    panels.party,
+    panels.supplies,
+    panels.pack,
+  );
+  const leftToggle = h(
+    "button",
+    {
+      class: "world-toggle",
+      attrs: { type: "button", "aria-expanded": "true", "data-run": "toggle-left", tabindex: -1 },
+      title: "Show or hide the party, the supplies and the pack",
+      on: { click: () => toggleSide(left, leftToggle) },
+    },
+    "Party ◂",
+  );
+  const left = h("aside", { class: "world-side world-left" }, leftToggle, leftBody);
+  const rightBody = h("div", { class: "world-side-body" }, minimap.element, fightRight, logPanel);
+  const rightToggle = h(
+    "button",
+    {
+      class: "world-toggle",
+      attrs: { type: "button", "aria-expanded": "true", "data-run": "toggle-right", tabindex: -1 },
+      title: "Show or hide the map and the log",
+      on: { click: () => toggleSide(right, rightToggle) },
+    },
+    "▸ Log",
+  );
+  const right = h("aside", { class: "world-side world-right" }, rightToggle, rightBody);
+
+  const banner = h("div", { class: "world-banner", attrs: { "data-run-banner": "" } });
+  const explorePause = h(
+    "div",
+    { class: "pause-banner", attrs: { hidden: true, "data-run-paused": "" } },
+    h("b", null, "Paused"),
+    h("span", { class: "pause-hint muted" }, "Space to resume"),
+  );
+  const overlays = h("div", { class: "world-overlays" });
+  const offers = h("div", { class: "world-offers", attrs: { "data-run-offers": "" } });
+  const hint = h("p", { class: "world-hint muted small" });
+  const noticeLine = h("div", {
     class: "run-notice",
     attrs: { role: "status", "data-run-notice": "" },
   });
-  const found = h("div", { class: "run-found", attrs: { "data-run-found": "" } });
-  const roomPanel = h("section", { class: "panel run-room" });
-  const partyPanel = h("section", { class: "panel run-party" });
-  const suppliesPanel = h("section", { class: "panel run-supplies" });
-  const packPanel = h("section", { class: "panel run-pack" });
-  const logList = h("div", { class: "log-lines", attrs: { role: "log" } });
-  const logPanel = h("section", { class: "panel run-log" }, h("h3", null, "Run log"), logList);
-  let shownLog = 0;
-  /** A sentence of the screen's own (a room the party cannot walk to), shown until the next change. */
-  let said: string | null = null;
+  const bottom = h("div", { class: "world-bottom" }, noticeLine, offers, hint);
 
   const element = h(
     "div",
-    { class: "run-screen" },
+    { class: "world-screen action-screen" },
     h(
       "header",
-      { class: "top-bar" },
+      { class: "top-bar world-top" },
       h(
         "button",
         {
@@ -89,438 +249,240 @@ export function openRunScreen(options: RunScreenOptions): RunScreen {
         "div",
         { class: "fight-title" },
         h("b", null, territory?.name ?? session.state.territory),
-        h(
-          "span",
-          { class: "muted" },
-          `seed ${session.state.seed} · ${MODE_NAMES[options.mode].toLowerCase()}`,
-        ),
+        h("span", { class: "muted" }, `seed ${session.state.seed} · real time with pause`),
       ),
-      clock,
+      where,
+      clockLine,
+      h(
+        "div",
+        { class: "speed-control", attrs: { role: "group", "aria-label": "Game speed" } },
+        h("span", { class: "muted" }, "Speed"),
+        speedButtons,
+      ),
+      pauseButton,
+      h(
+        "label",
+        { class: "auto pause-spotted", title: "Pause by itself when monsters spot the party" },
+        spottedBox,
+        " Pause if spotted",
+      ),
+      fightControls,
+      leaveButton,
     ),
-    h("main", { class: "run-main" }, mapHost, found),
-    h("aside", { class: "run-side" }, notice, roomPanel, partyPanel, suppliesPanel),
-    h("div", { class: "run-bottom" }, packPanel, logPanel),
+    host,
+    overlays,
+    banner,
+    explorePause,
+    left,
+    right,
+    bottom,
   );
   replace(options.root, element);
+  renderer.mount(host);
+  const world = createWorldView(content, renderer, session.state);
+
+  const keyboard = (navigator as Navigator & { keyboard?: { getLayoutMap?(): Promise<LayoutMap> } })
+    .keyboard;
+  keyboard
+    ?.getLayoutMap?.()
+    .then((layout) => {
+      walkKeys = walkKeysLabel(layout);
+      renderHint();
+    })
+    .catch(() => undefined);
+
+  function toggleSide(side: HTMLElement, button: HTMLElement): void {
+    const closed = side.classList.toggle("is-closed");
+    button.setAttribute("aria-expanded", String(!closed));
+    button.blur();
+  }
+
+  // --- acting -------------------------------------------------------------------------
+
+  function say(text: string): void {
+    notice = { text, until: performance.now() + NOTICE_MS };
+    renderNotice();
+  }
 
   function send(command: RunCommand): void {
-    said = null;
-    options.send(command);
+    const result = session.send(command);
+    if (!result.ok) say(result.error);
   }
 
-  // --- the map ----------------------------------------------------------------
+  function togglePause(): void {
+    if (hud && link) hud.setPaused(!link.fight.paused);
+    else setPaused(!paused);
+  }
 
-  function drawMap(layout: MapLayout): SVGSVGElement {
-    const doors = layout.doors.map((door) =>
-      svg("line", {
-        class: "map-door",
-        x1: door.x1,
-        y1: door.y1,
-        x2: door.x2,
-        y2: door.y2,
-      }),
-    );
-    const rooms = layout.rooms.map((room) => {
-      const walkable = room.blocked === null;
-      const lines = room.holds.slice(0, 2);
-      const group = svg(
-        "g",
-        {
-          class: [
-            "map-room",
-            `is-${room.status}`,
-            walkable ? "is-walkable" : "",
-            room.known ? "is-known" : "is-unknown",
-            room.boss ? "is-boss" : "",
-          ]
-            .filter(Boolean)
-            .join(" "),
-          "data-room": room.id,
-          transform: `translate(${room.x - ROOM_W / 2} ${room.y - ROOM_H / 2})`,
-          role: walkable ? "button" : "img",
-          tabindex: walkable ? 0 : -1,
-        },
-        svg(
-          "title",
-          {},
-          room.known
-            ? `${room.name}: ${room.holds.join(", ")}${walkable ? ". Click to walk there." : ""}`
-            : `A room the party has not been to${walkable ? ". Click to walk there." : "."}`,
-        ),
-        svg("rect", { width: ROOM_W, height: ROOM_H, rx: 8 }),
-        svg(
-          "text",
-          { class: "map-name", x: ROOM_W / 2, y: room.known ? 20 : ROOM_H / 2 + 7 },
-          room.name,
-        ),
-        ...lines.map((line, i) =>
-          svg("text", { class: "map-holds", x: ROOM_W / 2, y: 38 + i * 14 }, line),
-        ),
-      );
-      const go = (): void => {
-        if (room.blocked) {
-          if (room.status !== "here") say(room.blocked);
-          return;
-        }
-        send({ type: "move", to: room.id });
-      };
-      group.addEventListener("click", go);
-      group.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          go();
-        }
-      });
-      return group;
+  function setPaused(on: boolean): void {
+    paused = on;
+    clock.carry = 0;
+    held.clear();
+    renderControls();
+  }
+
+  function setSpeed(speed: number): void {
+    settings.speed = speed;
+    saveActionSettings(storage, settings);
+    hud?.setSpeed(speed);
+    renderControls();
+  }
+
+  function showBanner(text: string): void {
+    banner.textContent = text;
+    banner.classList.remove("is-on");
+    void banner.offsetWidth;
+    banner.classList.add("is-on");
+    window.setTimeout(() => {
+      if (banner.textContent === text) banner.classList.remove("is-on");
+    }, BANNER_MS);
+  }
+
+  // --- the fight in place -------------------------------------------------------------
+
+  function mountFight(): void {
+    link = fightFromRun(session, { auto: options.auto, speed: settings.speed });
+    if (!link) return;
+    const fight = link.fight;
+    hud = mountActionHud({
+      content,
+      renderer,
+      fight,
+      host,
+      frame: element,
+      settings,
+      storage,
+      onAuto: (auto) => options.onSettings({ auto }),
+      hidden: () => hiddenUnits(session),
+      onUpdate: () => renderControls(),
     });
-    return svg(
-      "svg",
-      {
-        class: "map-svg",
-        width: layout.width,
-        height: layout.height,
-        viewBox: `0 0 ${layout.width} ${layout.height}`,
-        role: "group",
-        "aria-label": "Dungeon map",
-      },
-      ...doors,
-      ...rooms,
-    );
+    const p = hud.parts;
+    replace(fightLeft, p.leader, p.companions);
+    replace(fightRight, p.enemies, p.log);
+    replace(fightControls, p.autoLabel, p.autoPause, p.helpButton);
+    replace(overlays, p.flash, p.ticker, p.pauseBanner, p.help);
+    bottom.prepend(p.skillBar);
+    element.classList.add("is-fighting");
+    held.clear();
+    click = undefined;
+    if (spotted && settings.pauseWhenSpotted) fight.setPaused(true, `Paused: ${spotted}`);
+    spotted = null;
+    panelsDirty = true;
+    renderHint();
+    renderControls();
   }
 
-  // --- panels -----------------------------------------------------------------
-
-  const button = (
-    label: string,
-    attrs: Record<string, string | number | boolean>,
-    title: string,
-    command: RunCommand,
-    primary = false,
-  ): HTMLButtonElement =>
-    h(
-      "button",
-      {
-        class: primary ? "primary" : "",
-        attrs: { type: "button", ...attrs },
-        title,
-        on: { click: () => send(command) },
-      },
-      label,
-    );
-
-  /** The supplies of one kind of use (heal, rest, survey) the party has left, in data order. */
-  function suppliesOfKind(
-    state: RunState,
-    kind: string,
-  ): Array<{ id: string; name: string; left: number }> {
-    return content.supplies
-      .filter((supply) => supply.use.kind === kind)
-      .map((supply) => ({
-        id: supply.id,
-        name: supply.name,
-        left: state.supplies[supply.id] ?? 0,
-      }));
-  }
-
-  function renderRoom(state: RunState): void {
-    const room = state.rooms[state.at];
-    if (!room) {
-      replace(roomPanel, h("p", { class: "muted" }, "The party is nowhere."));
-      return;
+  function unmountFight(): void {
+    if (hud) {
+      const bar = hud.parts.skillBar;
+      hud.close();
+      bar.remove();
     }
-    const template = index.rooms.get(room.template);
-    const surveys = suppliesOfKind(state, "survey");
-    const survey = surveys.find((s) => s.left > 0) ?? surveys[0];
+    hud = null;
+    link = null;
+    replace(fightLeft);
+    replace(fightRight);
+    replace(fightControls);
+    replace(overlays);
+    element.classList.remove("is-fighting");
+    clock.carry = 0;
+    before = session.state.party.map((m) => m.pos);
+    panelsDirty = true;
+    renderHint();
+    renderControls();
+  }
+
+  // --- what the run says ----------------------------------------------------------------
+
+  function onEvents(batch: readonly RunEvent[]): void {
+    panelsDirty = true;
+    for (const event of batch) {
+      switch (event.type) {
+        case "fightStarted":
+          spotted = spottedText(content, session.state, event.spottedBy);
+          showBanner(spotted);
+          break;
+        case "fightWon":
+          showBanner("Victory!");
+          break;
+        case "escaped":
+          showBanner("You got away.");
+          break;
+        case "runComplete":
+          showBanner("The run is complete!");
+          break;
+        case "ambient":
+          bubbles = bubbles.filter((b) => b.member !== event.member);
+          bubbles.push({
+            member: event.member,
+            text: event.line,
+            until: performance.now() + BUBBLE_MS,
+          });
+          break;
+        default:
+          break;
+      }
+    }
+  }
+  const unsubscribe = session.subscribe(onEvents);
+
+  // --- drawing the HTML -----------------------------------------------------------------
+
+  function setText(el: HTMLElement, text: string): void {
+    if (el.textContent !== text) el.textContent = text;
+  }
+
+  function renderNotice(): void {
+    const text = notice && performance.now() < notice.until ? notice.text : "";
+    setText(noticeLine, text);
+    noticeLine.classList.toggle("is-on", text !== "");
+  }
+
+  function renderHint(): void {
+    setText(
+      hint,
+      hud
+        ? escapeHint(content)
+        : `${walkKeys} to walk · click a place you have seen to walk there · mouse wheel to zoom · Space to pause`,
+    );
+  }
+
+  let shownOffers = "";
+  function renderOffers(state: RunState): void {
+    const list = propOffers(content, state);
+    const key = list.map((o) => o.prop).join(",");
+    if (key === shownOffers) return;
+    shownOffers = key;
     replace(
-      roomPanel,
-      h("h3", null, roomName(content, state, room.id)),
-      template && h("p", { class: "room-description" }, template.description),
-      h(
-        "ul",
-        { class: "room-holds" },
-        roomHolds(content, room).map((line) => h("li", null, line)),
-        room.surveyed && h("li", { class: "muted" }, "Surveyed"),
-      ),
-      h(
-        "div",
-        { class: "room-buttons" },
-        room.chest &&
-          !room.chest.opened &&
-          button(
-            "Open chest",
-            { "data-run": "chest" },
-            "Open the chest and put what it holds in the pack",
-            { type: "openChest" },
-          ),
-        template?.camp &&
-          !room.campUsed &&
-          button(
-            "Rest at camp",
-            { "data-run": "camp" },
-            `A free rest, once: everyone standing gets health back (${count(content.rules.run.minutes.rest, "minute")})`,
-            { type: "camp" },
-          ),
-        survey &&
-          button(
-            `Survey (${survey.name}, ${survey.left} left)`,
-            { "data-run": "survey", disabled: survey.left <= 0 },
-            index.supplies.get(survey.id)?.description ?? "",
-            { type: "useSupply", supply: survey.id },
-          ),
-        button(
-          "Leave the dungeon",
-          { "data-run": "extract" },
-          "Extract now: the pack is banked and the run ends. No penalty out of combat.",
-          { type: "extract" },
-          true,
-        ),
-      ),
-    );
-  }
-
-  function equipmentLine(memberIndex: number, item: ItemInstance, slot: number): HTMLElement {
-    const label = itemLabel(content, item);
-    return h(
-      "li",
-      { class: "gear-line" },
-      itemName(label),
-      h(
-        "button",
-        {
-          class: "small-button",
-          attrs: { type: "button", "data-unequip": `${memberIndex}:${slot}` },
-          title: "Take it off and put it in the pack",
-          on: { click: () => send({ type: "unequip", member: memberIndex, item: slot }) },
-        },
-        "Take off",
-      ),
-    );
-  }
-
-  function itemName(label: ReturnType<typeof itemLabel>): Child {
-    return h(
-      "span",
-      { class: "item-label", title: [label.rarity, ...label.details].join("\n") },
-      h("span", { class: "item-name", style: { color: label.color } }, label.name),
-      h("span", { class: "muted small" }, ` ${label.rarity}`),
-      label.affixes.length > 0 &&
-        h("span", { class: "affix-name small" }, ` · ${label.affixes.join(", ")}`),
-    );
-  }
-
-  function renderParty(state: RunState): void {
-    const heals = suppliesOfKind(state, "heal").filter((s) => s.left > 0);
-    replace(
-      partyPanel,
-      h("h3", null, "Party"),
-      state.party.map((member, i) => {
-        const max = Math.max(1, memberMaxHp(content, member.build));
-        const share = Math.max(0, Math.min(1, member.hp / max));
-        return h(
-          "div",
-          { class: `run-member${member.downed ? " is-downed" : ""}`, attrs: { "data-member": i } },
-          h(
-            "div",
-            { class: "member-head" },
-            h("b", null, memberName(state, i)),
-            i === 0 && h("span", { class: "muted small" }, " · you"),
-            h("span", { class: "muted small" }, ` · level ${member.build.level}`),
-            h("span", { class: "member-xp small" }, ` · ${member.xp} XP this run`),
-          ),
-          h(
-            "div",
-            {
-              class: "hp-bar",
-              title: `${member.hp} / ${max} HP`,
-              attrs: { "data-hp": member.hp, "data-max-hp": max },
-            },
-            h("div", { class: "hp-fill", style: { width: `${Math.round(share * 100)}%` } }),
-            h(
-              "span",
-              { class: "hp-text" },
-              member.downed ? `Down · ${member.hp} / ${max} HP` : `${member.hp} / ${max} HP`,
-            ),
-          ),
-          member.injuries.length > 0 &&
-            h(
-              "ul",
-              { class: "injuries" },
-              member.injuries.map((injury) =>
-                h("li", null, `Injured (${count(injury.runs, "run")}): ${injury.cause}`),
-              ),
-            ),
-          heals.map((supply) =>
-            h(
-              "button",
-              {
-                class: "small-button",
-                attrs: { type: "button", "data-heal": `${i}:${supply.id}` },
-                title: index.supplies.get(supply.id)?.description ?? "",
-                on: { click: () => send({ type: "useSupply", supply: supply.id, member: i }) },
-              },
-              `${supply.name} (${supply.left})`,
-            ),
-          ),
-          member.build.equipment.length > 0 &&
-            h(
-              "ul",
-              { class: "member-gear" },
-              member.build.equipment.map((item, slot) => equipmentLine(i, item, slot)),
-            ),
-        );
-      }),
-    );
-  }
-
-  function renderSupplies(state: RunState): void {
-    replace(
-      suppliesPanel,
-      h("h3", null, "Supplies"),
-      h(
-        "ul",
-        { class: "supply-list" },
-        content.supplies.map((supply) => {
-          const left = state.supplies[supply.id] ?? 0;
-          let use: Child;
-          if (supply.use.kind === "heal") {
-            const picker = h(
-              "select",
-              {
-                attrs: {
-                  "aria-label": `${supply.name}: who drinks it`,
-                  "data-supply": supply.id,
-                  disabled: left <= 0,
-                },
-                on: {
-                  change: () => {
-                    const member = Number(picker.value);
-                    picker.value = "";
-                    if (Number.isInteger(member)) {
-                      send({ type: "useSupply", supply: supply.id, member });
-                    }
-                  },
-                },
-              },
-              h("option", { attrs: { value: "", selected: true } }, "Use on..."),
-              state.party.map((_, i) => h("option", { attrs: { value: i } }, memberName(state, i))),
-            );
-            use = picker;
-          } else {
-            use = h(
-              "button",
-              {
-                class: "small-button",
-                attrs: { type: "button", "data-supply": supply.id, disabled: left <= 0 },
-                title: supply.description,
-                on: { click: () => send({ type: "useSupply", supply: supply.id }) },
-              },
-              supply.use.kind === "rest" ? "Rest (everyone)" : "Use",
-            );
-          }
-          return h(
-            "li",
-            { class: left > 0 ? "" : "is-empty", title: supply.description },
-            h("span", { class: "supply-name" }, supply.name),
-            h("b", { class: "supply-count" }, ` × ${left}`),
-            use,
-          );
-        }),
-      ),
-    );
-  }
-
-  function renderPack(state: RunState): void {
-    const { pack } = state;
-    const materials = materialLines(content, pack.materials);
-    replace(
-      packPanel,
-      h(
-        "h3",
-        null,
-        "Pack",
+      offers,
+      list.map((offer) =>
         h(
-          "span",
-          { class: "muted small" },
-          " · lost if your character goes down, kept if you leave",
+          "button",
+          {
+            class: "primary",
+            attrs: { type: "button", "data-use-prop": offer.prop },
+            title: offer.title,
+            on: { click: () => send({ type: "useProp", prop: offer.prop }) },
+          },
+          offer.label,
         ),
-      ),
-      pack.items.length === 0
-        ? h("p", { class: "muted" }, "No gear yet.")
-        : h(
-            "ul",
-            { class: "pack-items" },
-            pack.items.map((item, i) => {
-              const picker = h(
-                "select",
-                {
-                  attrs: { "aria-label": "Equip on", "data-equip": i },
-                  on: {
-                    change: () => {
-                      const member = Number(picker.value);
-                      picker.value = "";
-                      if (Number.isInteger(member)) send({ type: "equip", item: i, member });
-                    },
-                  },
-                },
-                h("option", { attrs: { value: "", selected: true } }, "Equip on..."),
-                state.party.map((_, m) =>
-                  h("option", { attrs: { value: m } }, memberName(state, m)),
-                ),
-              );
-              return h(
-                "li",
-                { class: "pack-item" },
-                itemName(itemLabel(content, item)),
-                picker,
-                h(
-                  "button",
-                  {
-                    class: "small-button",
-                    attrs: { type: "button", "data-disassemble": i },
-                    title: "Break it down into crafting materials. It is gone for good.",
-                    on: { click: () => send({ type: "disassemble", item: i }) },
-                  },
-                  "Disassemble",
-                ),
-              );
-            }),
-          ),
-      h(
-        "div",
-        { class: "pack-materials" },
-        h("b", null, "Materials: "),
-        materials.length > 0
-          ? materials.map((m, i) =>
-              h(
-                "span",
-                { title: index.materials.get(m.id)?.description ?? "" },
-                `${i > 0 ? ", " : ""}${m.count} ${m.name}`,
-              ),
-            )
-          : h("span", { class: "muted" }, "none"),
-      ),
-      h(
-        "div",
-        { class: "pack-surveys" },
-        h("b", null, "Survey data: "),
-        pack.surveys > 0 ? surveysText(pack.surveys) : h("span", { class: "muted" }, "none"),
       ),
     );
   }
 
-  function renderFound(): void {
-    const loot = session.last.filter((event) => event.type === "lootFound");
-    const lines = session.log.filter((line) => line.type === "lootFound").slice(-loot.length);
-    replace(
-      found,
-      loot.length > 0 &&
-        h(
-          "div",
-          { class: "found-card" },
-          h("b", null, "Found"),
-          lines.map((line) => h("p", null, line.text)),
-        ),
-    );
+  function renderControls(): void {
+    const fightPaused = link ? link.fight.paused : false;
+    const isPaused = hud ? fightPaused : paused;
+    setText(pauseButton, isPaused ? "Resume" : "Pause");
+    explorePause.hidden = !(paused && !hud);
+    element.classList.toggle("is-paused", isPaused);
+    for (const button of speedButtons) {
+      button.classList.toggle("is-on", Number(button.dataset.speed) === settings.speed);
+    }
+    const locked = packLocked(session.state);
+    (leaveButton as HTMLButtonElement).disabled = locked !== null;
+    leaveButton.title =
+      locked ?? "Extract now: the pack is banked and the run ends. No penalty out of combat.";
   }
 
   function renderLog(): void {
@@ -536,34 +498,201 @@ export function openRunScreen(options: RunScreenOptions): RunScreen {
     logList.scrollTop = logList.scrollHeight;
   }
 
-  function say(text: string): void {
-    said = text;
-    notice.textContent = text;
-    notice.classList.add("is-on");
-  }
-
-  function refresh(): void {
-    const state = session.state;
-    const baseline = content.rules.run.minutes.baseline;
-    clock.textContent = `Dungeon time ${clockText(state.minutes)} · a run takes about ${clockText(baseline)}`;
-    clock.title = `${count(Math.round(state.minutes), "minute")} in the dungeon. The baseline is not a limit.`;
-    replace(mapHost, drawMap(mapLayout(content, state, (id) => roomKnown(state, id))));
-    renderRoom(state);
-    renderParty(state);
-    renderSupplies(state);
-    renderPack(state);
-    renderFound();
+  function renderPanels(state: RunState): void {
+    panels.update(state);
     renderLog();
-    const text = said ?? session.refusal ?? "";
-    notice.textContent = text;
-    notice.classList.toggle("is-on", text !== "");
+    renderOffers(state);
+    renderControls();
+    const minutes = Math.round(state.minutes);
+    setText(clockLine, `Dungeon time ${clockText(state.minutes)}`);
+    clockLine.title = `${count(minutes, "minute")} in the dungeon.`;
   }
 
-  refresh();
+  // --- input ------------------------------------------------------------------------------
+
+  function typing(e: Event): boolean {
+    const tag = e.target instanceof HTMLElement ? e.target.tagName : "";
+    return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+  }
+
+  function onKeyDown(e: KeyboardEvent): void {
+    // In a fight the HUD owns the keyboard.
+    if (hud || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
+    if (isPauseKey(e.code)) {
+      if (!e.repeat) setPaused(!paused);
+      e.preventDefault();
+      return;
+    }
+    if (isWalkKey(e.code)) {
+      held.add(e.code);
+      click = undefined;
+      e.preventDefault();
+    }
+  }
+  function onKeyUp(e: KeyboardEvent): void {
+    held.delete(e.code);
+  }
+  function onBlur(): void {
+    held.clear();
+  }
+  function onPointerDown(e: PointerEvent): void {
+    if (hud || e.button !== 0) return;
+    const at = renderer.worldPointAt(e.clientX, e.clientY);
+    const hex = pixelToHex(at.x, at.y, HEX_SIZE);
+    const map = session.state.map;
+    const why = clickRefusal(
+      map,
+      session.explored(),
+      (h) => session.core.isWalkable(content, map, h),
+      hex,
+    );
+    if (why) say(why);
+    else click = hex;
+  }
+  function onWheel(e: WheelEvent): void {
+    e.preventDefault();
+    camera = zoomCamera(camera, e.deltaY);
+  }
+  window.addEventListener("keydown", onKeyDown);
+  window.addEventListener("keyup", onKeyUp);
+  window.addEventListener("blur", onBlur);
+  host.addEventListener("pointerdown", onPointerDown);
+  host.addEventListener("wheel", onWheel, { passive: false });
+
+  // --- the frame --------------------------------------------------------------------------
+
+  function exploreStep(input: RunInput, stepOptions?: { autoLeader?: boolean }): void {
+    before = session.state.party.map((m) => m.pos);
+    session.step(input, stepOptions);
+  }
+
+  /** Mounts or takes down the fight's HUD as the run says; true when the run ended. */
+  function follow(): boolean {
+    const state = session.state;
+    if (hud && (!state.fight || !link?.inSync())) unmountFight();
+    if (state.outcome !== null) {
+      if (!ended) {
+        ended = true;
+        options.onEnd();
+      }
+      return true;
+    }
+    if (!hud && state.fight) mountFight();
+    return false;
+  }
+
+  function leaderPoint(state: RunState, t: number): Point {
+    const fight = state.fight;
+    if (fight && link) {
+      const id = link.fight.leaderId;
+      const body = id ? link.fight.state.bodies[id] : undefined;
+      if (body) return fightToPixels(body.pos, fight.centre);
+    }
+    const leader = state.party[0];
+    return leader ? memberPoint(before[0], leader.pos, t) : { x: 0, y: 0 };
+  }
+
+  function draw(seconds: number): void {
+    const state = session.state;
+    const t = paused || hud ? 1 : blend(clock, tickSeconds);
+    camera = followCamera(camera, leaderPoint(state, t), seconds);
+    renderer.setCamera({
+      size: HEX_SIZE,
+      x: camera.x,
+      y: camera.y,
+      zoom: camera.zoom,
+      offset: state.fight ? hexToPixel(state.fight.centre, HEX_SIZE) : { x: 0, y: 0 },
+      grid: false,
+    });
+    const inFight = new Set<number>();
+    if (state.fight) {
+      for (const who of Object.values(state.fight.units))
+        if ("member" in who) inFight.add(who.member);
+    }
+    const members = state.party.map((m, i) =>
+      inFight.has(i) ? null : memberPoint(before[i], m.pos, t),
+    );
+    const now = performance.now();
+    bubbles = bubbles.filter((b) => b.until > now);
+    const shownBubbles: WorldBubble[] = [];
+    for (const b of bubbles) {
+      const at = members[b.member];
+      if (at) shownBubbles.push({ at, text: b.text });
+    }
+    const visible = session.visible();
+    world.draw({
+      state,
+      visible,
+      lit: session.lit(),
+      explored: session.explored(),
+      members,
+      view: viewBounds(camera, renderer.screenSize(), HEX_SIZE * 2),
+      bubbles: shownBubbles,
+      goal: !state.fight && state.goal ? hexToPixel(state.goal, HEX_SIZE) : null,
+      now,
+    });
+    minimap.draw(state, session.explored(), visible);
+    setText(where, whereText(content, state));
+    if (panelsDirty) {
+      panelsDirty = false;
+      renderPanels(state);
+    }
+    renderNotice();
+  }
+
+  const stopFrames = renderer.onFrame((deltaMs) => {
+    const seconds = Math.min(deltaMs, 250) / 1000;
+    try {
+      if (follow()) return;
+      if (!hud && !paused) {
+        const steps = tick(clock, seconds * settings.speed, tickSeconds);
+        for (let i = 0; i < steps; i++) {
+          exploreStep(exploreInput(held, click));
+          click = undefined;
+          if (session.state.fight || session.state.outcome !== null) break;
+        }
+        if (follow()) return;
+      }
+      draw(seconds);
+    } catch (error) {
+      console.error(error);
+      say(`Something went wrong: ${error instanceof Error ? error.message : String(error)}`);
+      setPaused(true);
+    }
+  });
+
+  renderHint();
+  renderPanels(session.state);
 
   return {
-    refresh,
+    get fight() {
+      return link?.fight ?? null;
+    },
+    get paused() {
+      return paused;
+    },
+    setPaused,
+    send,
+    step(n, input = {}, stepOptions) {
+      for (let i = 0; i < n && session.state.outcome === null; i++) {
+        exploreStep(input, stepOptions);
+      }
+      // The HUD catches up on the next frame (it is mounted again from the new state).
+      panelsDirty = true;
+      return session.state;
+    },
+    notice: () => noticeLine.textContent ?? "",
+    hexPage: (hex) => renderer.worldPagePoint(hexToPixel(hex, HEX_SIZE)),
     close() {
+      stopFrames();
+      unsubscribe();
+      if (hud) hud.close();
+      hud = null;
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
+      world.close();
+      renderer.setCamera(null);
       element.remove();
     },
   };

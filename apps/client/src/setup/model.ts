@@ -57,7 +57,7 @@ export const KIND_NAMES: Record<SetupKind, string> = {
 };
 
 export const KIND_TITLES: Record<SetupKind, string> = {
-  run: "Room by room through a territory: fights, chests, camps and supplies, then leave with what you found.",
+  run: "One dungeon to explore in real time: what the party sees by its torches, monsters that notice it, chests, camps and supplies. Leave with what you found.",
   fight: "One encounter of your choice, to try a party or a build.",
 };
 

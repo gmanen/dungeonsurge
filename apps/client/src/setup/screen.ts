@@ -64,6 +64,16 @@ export interface SetupScreenOptions {
   onStart(model: SetupModel): void;
 }
 
+/** "2 to 3 legs of 2 to 4 rooms, 2 to 3 side paths": the shape of a territory's runs. */
+function territoryShape(territory: Territory): string {
+  const range = (r: { min: number; max: number }, one: string, many = `${one}s`): string =>
+    r.min === r.max ? count(r.min, one, many) : `${r.min} to ${r.max} ${many}`;
+  const { legs, roomsPerLeg } = territory.path;
+  const branches = territory.branches.count;
+  const side = branches.max > 0 ? `, ${range(branches, "side path")}` : "";
+  return `${range(legs, "leg")} of ${range(roomsPerLeg, "room")}${side}`;
+}
+
 export function openSetupScreen(options: SetupScreenOptions): { close(): void } {
   const { content, library } = options;
   const index = indexContent(content);
@@ -237,13 +247,7 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
               ),
             ),
             h("p", null, territory.description),
-            h(
-              "div",
-              { class: "muted small" },
-              territory.rooms.min === territory.rooms.max
-                ? `${count(territory.rooms.min, "room")}`
-                : `${territory.rooms.min} to ${territory.rooms.max} rooms`,
-            ),
+            h("div", { class: "muted small" }, territoryShape(territory)),
           ),
         );
       }),

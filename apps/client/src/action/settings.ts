@@ -25,6 +25,8 @@ export interface AutoPause {
 export interface ActionSettings {
   speed: number;
   autoPause: AutoPause;
+  /** In a dungeon run: pause when monsters spot the party and a fight begins. */
+  pauseWhenSpotted: boolean;
 }
 
 /** Below this share of their health a character counts as in danger. */
@@ -41,6 +43,7 @@ export function defaultActionSettings(): ActionSettings {
   return {
     speed: 1,
     autoPause: { enemyArea: false, allyLow: true, leaderLow: true, queueEmpty: false },
+    pauseWhenSpotted: true,
   };
 }
 
@@ -51,7 +54,9 @@ export function loadActionSettings(storage: StorageLike | null): ActionSettings 
     const raw = JSON.parse(storage.getItem(ACTION_SETTINGS_KEY) ?? "{}") as Partial<{
       speed: unknown;
       autoPause: Record<string, unknown>;
+      pauseWhenSpotted: unknown;
     }>;
+    if (typeof raw.pauseWhenSpotted === "boolean") settings.pauseWhenSpotted = raw.pauseWhenSpotted;
     if (typeof raw.speed === "number" && SPEEDS.includes(raw.speed)) settings.speed = raw.speed;
     for (const key of Object.keys(settings.autoPause) as Array<keyof AutoPause>) {
       const value = raw.autoPause?.[key];

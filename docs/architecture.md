@@ -1027,7 +1027,12 @@ queries is gathered in `rules.ts`, to be moved into core when convenient.
   A link without `mode` plays in real time; `mode=turn` asks for turns, and
   the links the client writes always say their mode.
 - **Action combat** (`action/`, GDD 6.8). `SetupModel.mode` `"action"` opens
-  `action/screen.ts` instead of the turn screen. `action/fight.ts` starts the fight with `createActionFight` on the
+  `action/screen.ts` instead of the turn screen. Its HUD and input are
+  `action/mount.ts` (`mountActionHud`: leader panel, unit cards, skill bar
+  and queue, log, cast overlay, callouts and ticker, pause banner, controls,
+  keys and mouse, the frame loop that advances the fight); the sandbox
+  screen lays those parts out around the arena, and a run's world screen
+  mounts the same parts over the dungeon. `action/fight.ts` starts the fight with `createActionFight` on the
   same `encounterSetup` and calls `stepAction` once per
   `rules.action.tickSeconds` of real time (`clock.ts`: a fixed-step
   accumulator, at most a few steps a frame); Autoplay passes
@@ -1078,46 +1083,90 @@ queries is gathered in `rules.ts`, to be moved into core when convenient.
   in M1). A link with an `encounter` is a single fight. `setupProblems` asks a
   run for a territory instead of an encounter; `levelWarning` compares the
   party with the territory's level (`tunedFor`).
-- **Run screen** (`run/`, plain HTML and SVG, no Pixi). `run/session.ts`
-  holds the `RunState`, its events and its log; `send` is the only way it
-  changes (through `applyRunCommand`), and a refusal keeps the core's
-  sentence for the screen. `main.ts` routes after every accepted command: the
-  end of the run when `state.outcome` is set, the fight when `state.fight` is,
-  the map otherwise. `run/map.ts` lays the auto-map out from the rooms' grid
-  cells (`mapLayout`): visited rooms with their name and what they hold
-  (`roomHolds`: monsters or cleared, chest or opened, camp, boss), seen ones
-  as "?" unless `roomKnown` says their contents are known (surveyed), doors
-  between the rooms shown, the party's room highlighted; `moveBlocker` says
-  which rooms a click walks to (a door from the current room, no fight, run
-  not over) and why not. The side holds the room (Open chest, Rest at camp,
-  Survey, "Leave the dungeon"), the party (HP bars out of `memberMaxHp`,
-  downed, injuries, XP, a heal supply per member, equipped gear with "Take
-  off") and the supplies (their use kind from the data: a heal asks who, a
-  rest is for everyone); below, the pack (items by `run/text.ts`'s
-  `itemLabel`: rarity name and colour, affixes; "Equip on..." a member and
-  "Disassemble"; materials; survey data) and the run log. The clock shows
-  dungeon minutes as h:mm next to `rules.run.minutes.baseline`. The loot of
-  the last command (`lootFound`) shows on the map.
-- **Run log** (`run/log.ts`). `describeRunEvent` gives one sentence per
-  `RunEvent`, rooms by their template's name, members by their build's.
+- **World screen of a run** (`run/screen.ts`, Guillaume's continuous
+  dungeon). One screen for the whole run, on the arena renderer: no switch
+  to another screen when a fight starts.
+  - _The core behind one door_ (`run/core.ts`). `RunCore` bundles
+    `createRun`, `stepRun`, `applyRunCommand`, `visibleHexes`, `litHexes`,
+    `isWalkable`, `toWorld` / `toFight` and `runSummary`; `main.ts` passes
+    `realRunCore`, tests pass fakes. `run/session.ts` holds the `RunState`,
+    its events and the run log; it changes only by `step(input)` (`stepRun`)
+    and `send(command)` (`applyRunCommand`, a refusal keeps the core's
+    sentence), and asks the core what is seen and lit once per state.
+  - _Pausing is the client's_: a paused run, exploring or fighting, is not
+    stepped. `ActionState.paused` is not used.
+  - _Drawing_ (`run/world.ts`, in the renderer's `ground` and `sky` layers,
+    world pixels). Hexes are `HEX_SIZE` (the scale of a fight), pointy-top;
+    floor in the biome's `floorColor`, rock next to floor in `wallColor`,
+    black beyond. The map is cut into chunks of `CHUNK` hexes, each with a
+    floor drawing (once) and a fog drawing (redrawn only when the visible
+    set, the lit set, the explored set or the light sources change in it),
+    hidden off screen. Fog (`run/fog.ts`): unseen hexes black, explored but
+    not visible washed dark and colourless, visible ones darker the farther
+    from a light (`lightLevel`: torches of standing members at
+    `explore.torchRadius`, light props at their radius, a soft falloff; lit
+    by `litHexes`), a warm tint near the flame. Props draw as their glyph
+    and colour under the fog, so they show only where explored and dim when
+    remembered. The party while exploring: tokens at `RunMember.pos` (world
+    points, `hexToWorld` scale, drawn between the last two steps), torch
+    glows, facing; monsters asleep at their homes when their hex is
+    visible; the click's goal; ambient lines as bubbles.
+  - _Camera_ (`run/camera.ts`, pure). Follows the leader with an exponential
+    ease (jumps when very far), mouse-wheel zoom between `ZOOM_MIN` and
+    `ZOOM_MAX`; `viewBounds` culls chunks. The renderer's `setCamera` sets
+    the hex size, the view centre and zoom, and `offset`, the world pixel of
+    the fight's centre hex.
+  - _Exploring_ (`run/explore.ts`). A fixed-step clock (`action/clock.ts`)
+    calls `stepRun` every `rules.action.tickSeconds` at the game speed
+    (shared with the fight settings). Walking keys by physical code
+    (`exploreInput`: held keys send `move` and `goTo: null`); a left click
+    on an explored floor hex sends `goTo` once (`clickRefusal` says why
+    not). Space, P or Esc pause exploring.
+  - _Fights in place_ (`run/fightLink.ts`). When `state.fight` is set the
+    world screen mounts `mountActionHud` over the view with an `ActionFight`
+    that starts from `fight.action` (`startActionFight(..., { initial })`)
+    and whose stepper is `stepRun(state, { fight: input })`: the HUD keeps
+    its queue, log, callouts, auto-pause and pause, the run stays the truth.
+    The HUD works in fight coordinates throughout; the renderer draws the
+    arena at `offset = hexToPixel(fight.centre)` inside the world (grid off:
+    the dungeon is the floor), so the pointer, the tokens and the overlay
+    need no other transform, and the leader's input reaches `stepRun` in
+    fight coordinates. Monsters on hexes the party cannot see are hidden
+    (`hiddenUnits`, through `toWorld`; `ArenaModel.hidden`) and left off the
+    enemy cards. Members not in the fight (downed before it) stay drawn by
+    the world. `fightStarted` shows "Spotted by the Goblin den!" and, with
+    `ActionSettings.pauseWhenSpotted` (default on), pauses the fight with
+    that reason; `fightWon` and `escaped` show banners. When the run's fight
+    ends (or a script stepped the run past the HUD's fight), the HUD is taken
+    down on the next frame and mounted again if a fight is still on.
+  - _Panels_ (`run/panels.ts`, `run/status.ts`, collapsible sides). Party
+    (HP from `memberMaxHp`, downed, injuries, XP, a heal per member, gear
+    with "Take off"), supplies (a heal asks who; rest; "Survey this room")
+    and pack (items by `itemLabel`, "Equip on...", "Disassemble",
+    materials, survey data); during a fight they are off with a sentence
+    (`packLocked`). The top bar: the room where the leader stands
+    (`whereText`, "A corridor" between rooms), the dungeon clock, speed,
+    pause, "Pause if spotted", and "Leave the dungeon" (off in a fight).
+    Props next to the leader offer a button (`propOffers`: "Open the
+    chest", "Rest at the old campfire") that sends `useProp`. The auto-map
+    (`run/minimap.ts`) draws explored floor, brighter where seen.
+- **Run log** (`run/log.ts`). `describeRunEvent(content, before, after,
+event)` gives one sentence per `RunEvent` (rooms by their template's name,
+  groups by their encounter's, members by their build's, props by their
+  data name), or null for `fight` (its events go to the fight's own log).
   `test/run.test.ts` lists every run event type: a new one fails to compile
   there until it has words.
-- **Fights in a run.** `roomFightSetup` lays the room's fight out; both fight
-  screens take it as `setup` (wins over `encounterSetup`) and an
-  `onFinish(combat, seconds, fled)`. With `onFinish` a screen shows "Flee"
-  (its title says what fleeing costs, from `rules.run.fleeLootLost`, D16) in
-  place of Restart and the way back to the setup, and the end screen offers
-  only "Continue". Seconds are the action state's `time`, or the rounds times
-  `rules.action.secondsPerTurn` turn-based (`turnFightSeconds`). `main.ts`
-  turns the last state into a `FightReport` with `runFightReport` and sends
-  `endFight` or `flee`.
 - **End of a run** (`run/end.ts`, from `runSummary`): the outcome, complete
-  or not, dungeon time, what was banked (or lost), survey data, XP, levels
-  and injuries per member. "New run" keeps the party with a new seed; "Keep
-  this party" (`run/keep.ts`) saves each member's build as the run left it,
-  at the level the summary gives, in the build library (a preset becomes a
-  new build of the player's own, a build already theirs is updated) and puts
-  them in the setup slots: the new job points are spent in the editor.
+  or not, dungeon time, the run's shape (`summary.legs` as a small polyline
+  from the entrance and "North 3 rooms, then East 2", `legsText`: how it
+  inscribes on the global map, D14), what was banked (or lost), survey data,
+  XP, levels and injuries per member. "New run" keeps the party with a new
+  seed; "Keep this party" (`run/keep.ts`) saves each member's build as the
+  run left it, at the level the summary gives, in the build library (a
+  preset becomes a new build of the player's own, a build already theirs is
+  updated) and puts them in the setup slots. Runs are played in real time
+  whatever the combat mode (turn-based fights inside runs come later); the
+  turn screen keeps its `setup` / `onFinish` options for then.
 - **Deep links** (`params.ts`): `encounter`, `party`, `builds` (the leader
   first, then the companions, `-` for an empty place), `seed`, `speed`, `auto`,
   `control` and `mode` (`turn`; real time without it, D32). A run has no link
@@ -1125,15 +1174,18 @@ queries is gathered in `rules.ts`, to be moved into core when convenient.
   query string: everything is reachable from the setup screen.
 - **Checks.** `pnpm test` covers the pure parts (setup model, rules and
   combos in words, log lines, the view's playback, who the player commands,
-  prompts, the action bar, and the run screens' map, log, items and kept
-  party, on hand-built run states in `test/run.test.ts`). Setups and payoffs
+  prompts, the action bar, and the world screen's camera, fog states, keys,
+  run log, panels' text, legs, session and fight link, on hand-built run
+  states and a fake `RunCore` in `test/run.test.ts`). Setups and payoffs
   the data does not have are invented in `test/helpers.ts` (`payoffData`, `payoffParty`). `pnpm smoke`
   drives the built client in Chrome under a strict content security policy:
   the setup screen with its combos panel, a deep-linked fight, several
   actions in one turn with the action points on screen, both editors and a
-  sandboxed frame, action combat, and a dungeon run (start, a room, its
-  fight on Autoplay or fled, Continue, extract, the end screen, "Keep this
-  party"; `window.__ds.run` gives scripts the run's state, events, log and
-  `send(command)`); see `apps/client/scripts/smoke.mjs`. The sandbox passes
+  sandboxed frame, action combat, and a dungeon run (start, walking keys
+  and the explored set growing, a click walking there, fights in place on
+  Autoplay, a chest or camp near the entrance, extract, the end screen with
+  the run's shape, "Keep this party"; `window.__ds.run` gives scripts the
+  run's state, events, log, `send(command)`, headless `step(n, input)`,
+  `visible()` and `hexPage(hex)`); see `apps/client/scripts/smoke.mjs`. The sandbox passes
   pick a single turn-based fight first. It reads every id
   from the running page and does not depend on what the AI chooses.
