@@ -8,6 +8,7 @@
  */
 import { indexContent, type CharacterBuild, type Content } from "@dungeonsurge/content";
 import { worldToHex } from "../action/space.ts";
+import type { Vec } from "../action/types.ts";
 import { hexDistance, hexEquals, hexFromKey, hexKey, hexNeighbors, type Hex } from "../hex.ts";
 import { applyRunCommand } from "./commands.ts";
 import { createRun } from "./create.ts";
@@ -63,6 +64,8 @@ export function playFrom(
   let target: { hex: Hex; key: string } | null = null;
   let lastHex = "";
   let lastMove = state.time;
+  let lastHp = -1;
+  let quietSince = state.time;
 
   const take = (list: readonly RunEvent[]): void => {
     for (const e of list) {
@@ -78,8 +81,8 @@ export function playFrom(
     take(result.events);
     return true;
   };
-  const step = (input: RunInput): void => {
-    const next = stepRun(content, state, input, { autoLeader: true });
+  const step = (input: RunInput, autoLeader = true): void => {
+    const next = stepRun(content, state, input, { autoLeader });
     state = next.state;
     take(next.events);
   };
@@ -87,8 +90,22 @@ export function playFrom(
   while (state.outcome === null) {
     if (state.fight) {
       if (state.time > limit + FIGHT_GRACE_SECONDS) break;
-      step({});
-      if (!state.fight) target = null;
+      // A stand-off (monsters that wait in ambush, a leader the AI holds
+      // back): after a while with no HP lost on either side, the autoplayed
+      // leader walks at the nearest enemy, as a player would.
+      const hp = fightHp(state);
+      if (hp !== lastHp) {
+        lastHp = hp;
+        quietSince = state.time;
+      }
+      if (state.time - quietSince > STANDOFF_SECONDS) {
+        step({ fight: { move: towardsEnemy(state) } }, false);
+        if (state.time - quietSince > STANDOFF_SECONDS + STANDOFF_WALK) quietSince = state.time;
+      } else step({});
+      if (!state.fight) {
+        target = null;
+        lastHp = -1;
+      }
       continue;
     }
     if (state.complete || state.time >= limit) break;
@@ -256,3 +273,39 @@ const besides = (grid: WalkGrid, at: Hex, key: string): Array<{ hex: Hex; key: s
     .map((h) => ({ hex: h, key }));
 
 const middleOf = (grid: WalkGrid, centre: Hex): Hex | null => nearestOpen(grid, centre);
+
+/** Seconds of a fight with no HP lost before the autoplayed leader walks at the enemy. */
+const STANDOFF_SECONDS = 6;
+/** How long it walks before the AI takes over again. */
+const STANDOFF_WALK = 2;
+
+/** Every unit's HP in the fight, summed: a change means somebody hit somebody. */
+function fightHp(state: RunState): number {
+  const units = state.fight?.action.combat.units ?? {};
+  return Object.values(units).reduce((sum, u) => sum + (u.downed ? 0 : u.hp), 0);
+}
+
+/** From the leader's body towards the nearest standing enemy, in fight coordinates. */
+function towardsEnemy(state: RunState): Vec {
+  const fight = state.fight;
+  if (!fight) return { x: 0, y: 0 };
+  const leaderId = Object.keys(fight.units).find((id) => {
+    const who = fight.units[id];
+    return who !== undefined && "member" in who && who.member === 0;
+  });
+  const me = leaderId ? fight.action.bodies[leaderId] : undefined;
+  if (!me) return { x: 0, y: 0 };
+  let best: Vec | null = null;
+  let bestD = Infinity;
+  for (const u of Object.values(fight.action.combat.units)) {
+    if (u.team !== "monsters" || u.downed) continue;
+    const b = fight.action.bodies[u.id];
+    if (!b) continue;
+    const d = Math.hypot(b.pos.x - me.pos.x, b.pos.y - me.pos.y);
+    if (d < bestD) {
+      bestD = d;
+      best = { x: b.pos.x - me.pos.x, y: b.pos.y - me.pos.y };
+    }
+  }
+  return best ?? { x: 0, y: 0 };
+}
