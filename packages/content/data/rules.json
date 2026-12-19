@@ -108,6 +108,16 @@
     "xpToLevel": {
       "base": 100,
       "perLevel": 10
+    },
+    "explore": {
+      "torchRadius": 3,
+      "sightRange": 10,
+      "monsterSight": 7,
+      "fightRadius": 8,
+      "escapeSeconds": 6,
+      "followDistance": 2,
+      "ambientSeconds": 12,
+      "minutesPerSecond": 0.25
     }
   },
   "elite": {

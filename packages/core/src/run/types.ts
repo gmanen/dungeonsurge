@@ -1,153 +1,212 @@
 /**
- * M2, one run (GDD 6.7): the contract between the run rules, the client and
- * tests. Same principles as combat: `RunState` is plain JSON, it changes only
- * through `applyRunCommand`, which returns a new state and the `RunEvent`s
- * that happened, or a sentence for the player. Same seed and commands, same
- * run.
+ * M2, one run, second design (Guillaume, 18 Dec 2026; GDD 6.7): a run is one
+ * contiguous dungeon, explored in real time. The party sees only what its
+ * line of sight and its light reach; monsters notice it when they see it, and
+ * the fight is played where it starts, on the hexes around it, by the
+ * real-time combat engine. The run follows a main path of a few legs (its
+ * shape on the global dungeon map, D14) with side paths off it.
  *
- * Fights are not played here. A room's fight is laid out by `roomFightSetup`
- * (a `CombatSetup` for either combat engine, carrying the party's wounds),
- * played by the client or the simulation, and its end handed back as a
- * `FightReport` with the `endFight` or `flee` command.
+ * Same principles as combat: `RunState` is plain JSON; it changes only
+ * through `stepRun` (time passes: walking, sight, fights) and
+ * `applyRunCommand` (out-of-combat actions), which return a new state and
+ * the events that happened, or a sentence for the player. Same seed and
+ * inputs, same run.
+ *
+ * Coordinates: the dungeon is a hex map in its own axial coordinates
+ * ("world hexes"); points are `Vec`s from action/space.ts (hexToWorld).
+ * A fight's `ActionState` lives in its own arena around (0, 0): world hex =
+ * fight hex + `fight.centre` (see `toWorld` / `toFight` in api.ts).
  */
 import type { CharacterBuild, ItemInstance } from "@dungeonsurge/content";
+import type { ActionEvent, ActionInput, ActionState, Vec } from "../action/types.ts";
+import type { UnitId } from "../combat/types.ts";
+import type { Hex } from "../hex.ts";
 
 export type RoomId = string;
+export type HexKey = string;
 
-/** A room's place on the run's grid map: neighbours differ by 1 in x or y. */
-export interface Cell {
-  x: number;
-  y: number;
+/** Compass directions of the main path's legs, on the global dungeon map. */
+export type Heading = "north" | "east" | "south" | "west";
+
+/** A leg of the main path: so many rooms heading one way. */
+export interface Leg {
+  heading: Heading;
+  rooms: number;
 }
 
 export interface Room {
   id: RoomId;
-  /** Room template id (rooms.json). Name, description and what it holds come from there. */
+  /** Room template id (rooms.json). */
   template: string;
-  cell: Cell;
-  /** Rooms a door leads to. Links go both ways. */
+  /** The room's middle, and every floor hex of it (corridors are not rooms). */
+  centre: Hex;
+  hexes: HexKey[];
+  /** Rooms a corridor leads to. Both ways. */
   links: RoomId[];
-  /** The encounter picked for this room, if it has monsters. */
-  encounter?: string;
-  /** Its fight has been won (or it never had one). */
-  cleared: boolean;
-  /** A chest, when the template rolled one: opened yet? */
-  chest?: { opened: boolean };
-  /** A camp's free rest has been used. */
-  campUsed?: boolean;
-  /** What the auto-map knows (GDD 6.6): seen = drawn as an unknown room; visited = the party was here. */
+  /** On the main path (index of its leg), or on a side path. */
+  path: { main: true; leg: number } | { main: false; branch: number };
+  forced: boolean;
+  /** Seen at least once (a hex of it was visible), entered, surveyed. */
   seen: boolean;
   visited: boolean;
-  /** Surveyed with a survey kit: the room and its neighbours' contents are recorded. */
   surveyed: boolean;
-  /** Placed by the territory's `forced` list. */
-  forced: boolean;
+}
+
+/** One prop standing on the map (props.json). */
+export interface PlacedProp {
+  id: string;
+  prop: string;
+  hex: Hex;
+  /** A chest that was opened, a camp that was rested at. */
+  used?: boolean;
+}
+
+/** A monster of a group, at home or not, alive or not. */
+export interface GroupMonster {
+  monster: string;
+  elite?: { name: string; extraSkills: string[] };
+  /** Where it waits while asleep. */
+  home: Hex;
+  down: boolean;
+}
+
+/** The monsters of one room, from one encounter of its template. */
+export interface MonsterGroup {
+  id: string;
+  room: RoomId;
+  encounter: string;
+  monsters: GroupMonster[];
+  /** asleep: waiting at home, not in any fight. fighting: in `fight`. dead: every monster down. */
+  state: "asleep" | "fighting" | "dead";
+  /** Run time until which an asleep group does not notice the party: it has just gone home after the party escaped it. */
+  calmUntil?: number;
+}
+
+export interface DungeonMap {
+  biome: string;
+  /** Every walkable hex (props that block movement stand on floor hexes). Everything else is rock. */
+  floor: HexKey[];
+  rooms: Record<RoomId, Room>;
+  entrance: RoomId;
+  /** Where the party arrives. */
+  start: Hex;
+  props: PlacedProp[];
+  /** The main path, from the entrance: the run's shape on the global map (D14). */
+  legs: Leg[];
+  /** The room at the end of the main path. */
+  end: RoomId;
 }
 
 export interface Injury {
   /** Runs the character will miss or be weakened for (D16: 1 to 3). Tracked across runs from M3. */
   runs: number;
-  /** How it happened, for the summary: "Downed while fleeing the Goblin den." */
   cause: string;
 }
 
-/** One character of the party during a run, in party order (the leader first, D21). */
+/** One character of the party, in party order (the leader first, D21). */
 export interface RunMember {
-  /** The build as it is now: gear equipped from the pack changes it. */
   build: CharacterBuild;
-  /** Current HP. Max HP follows from the build (`memberMaxHp`). */
+  /** Current HP, max from `memberMaxHp`. Kept up to date from the fight while one runs. */
   hp: number;
   downed: boolean;
   injuries: Injury[];
-  /** XP earned this run, not yet turned into levels. */
   xp: number;
+  /** Where the character stands while exploring (world point). In a fight, its unit's body is the truth. */
+  pos: Vec;
+  /** Facing, radians, for drawing. */
+  angle: number;
 }
 
-/** What the party found and carries out only if it leaves (D2: at risk until extraction). */
+/** What the party carries out only if it leaves (D2: at risk until extraction). */
 export interface Pack {
   items: ItemInstance[];
-  /** By material id. */
   materials: Record<string, number>;
-  /** Rooms surveyed this run: the survey data cartography will use (GDD 6.6). */
+  /** Rooms surveyed this run (GDD 6.6 placeholder). */
   surveys: number;
 }
 
-export type RunOutcome =
-  /** Left the dungeon out of combat (D16): the pack is banked. */
-  | "extracted"
-  /** The leader went down (D25): unbanked loot is lost (D2). */
-  | "wiped";
+/** A fight in progress, played on the hexes within `radius` of `centre`. */
+export interface LocalFight {
+  /** World hex at the middle of the fight's arena (fight hex (0,0)). */
+  centre: Hex;
+  radius: number;
+  /** The real-time fight. Its units: the standing party members, then the groups' monsters. */
+  action: ActionState;
+  /** Who each unit of the fight is. */
+  units: Record<UnitId, { member: number } | { group: string; monster: number }>;
+  groups: string[];
+  /** Fight seconds since a fighting monster last saw a standing party member (escape, D16). */
+  unseenFor: number;
+}
+
+export type RunOutcome = "extracted" | "wiped";
 
 export interface RunState {
-  version: 1;
+  version: 2;
   territory: string;
   seed: number;
-  /** The run's own random generator state (loot, flee losses, injuries). */
   rngState: number;
-  rooms: Record<RoomId, Room>;
-  entrance: RoomId;
-  /** Where the party stands. */
-  at: RoomId;
-  /** Where the party came from: fleeing goes back there. */
-  from: RoomId | null;
+  map: DungeonMap;
+  groups: MonsterGroup[];
   party: RunMember[];
   pack: Pack;
-  /** Supplies left, by supply id. */
   supplies: Record<string, number>;
+  /** Seconds of exploring and fighting since the run began. */
+  time: number;
   /** The run clock (D3), in dungeon minutes. */
   minutes: number;
-  /** A fight in progress in the current room, and the seed it is played with. */
-  fight: { room: RoomId; seed: number } | null;
-  /** A boss room's fight has been won: the run is complete (GDD 6.7, M2 proposal). */
+  /** Every hex the party has seen: the auto-map. Sorted keys. */
+  explored: HexKey[];
+  /** Where the leader is walking to while exploring (a click), or null. */
+  goal: Hex | null;
+  fight: LocalFight | null;
+  /** Per companion (party index), the time its next ambient interaction may happen. */
+  ambientAt: Record<number, number>;
+  /** The boss room's fight has been won. */
   complete: boolean;
-  /** Set when the run is over. No command is accepted after that. */
+  /** Exploring is paused (D32). In a fight the pause is `fight.action.paused`; see `isPaused`, `withPaused`. */
+  paused?: boolean;
   outcome: RunOutcome | null;
 }
 
-/** How a fight ended, from the combat engine's last state, in party order. */
-export interface FightReport {
-  /** "players": won; "monsters": the leader is down (D25). Ignored by `flee`. */
-  winner: "players" | "monsters";
-  /** Per party member, same order as `RunState.party`. */
-  party: Array<{ hp: number; downed: boolean }>;
-  /** Monsters downed in the fight, by monster id, and how many of them were elites (XP). */
-  defeated: Array<{ monster: string; level: number; elite: boolean }>;
-  /** Fight length in seconds (real-time) or rounds times `rules.action.secondsPerTurn` (turn-based). */
-  seconds: number;
+/** What the player does during one step. */
+export interface RunInput {
+  /** Exploring: walk this way (unit vector or zero), as the walking keys say. Overrides `goal`. */
+  move?: Vec;
+  /** Exploring: walk there along the shortest way (a click on the map). null clears it. */
+  goTo?: Hex | null;
+  /** In a fight: the real-time input for the leader, in FIGHT coordinates (see toFight). */
+  fight?: ActionInput;
+  /** Pause (true) or go on (false), exploring or fighting, before the step. A paused step changes nothing else. */
+  pause?: boolean;
 }
 
 export type RunCommand =
-  /** Walk through a door of the current room. Entering a room with monsters starts its fight. */
-  | { type: "move"; to: RoomId }
-  /** The fight in the current room ended with the party standing or the leader down. */
-  | { type: "endFight"; report: FightReport }
-  /** Run from the fight (D16): back to the previous room, part of the pack left behind, downed are injured. */
-  | { type: "flee"; report: FightReport }
-  | { type: "openChest" }
-  /** Use a supply. `member`: who drinks a heal (party index); ignored otherwise. */
+  /** Open a chest, or rest at a camp, standing next to its prop (out of combat). */
+  | { type: "useProp"; prop: string }
+  /** `member`: who drinks a heal (party index). Survey kits survey the room the leader stands in. */
   | { type: "useSupply"; supply: string; member?: number }
-  /** Rest at the current room's camp, for free, once. */
-  | { type: "camp" }
-  /** Equip an item from the pack on a party member; what it replaces goes to the pack. */
   | { type: "equip"; item: number; member: number }
-  /** Take an equipped item off (index into the member's `build.equipment`) and put it in the pack. */
   | { type: "unequip"; member: number; item: number }
-  /** Break an item of the pack down into materials (D13). */
   | { type: "disassemble"; item: number }
-  /** Leave the dungeon now (D16: any time out of combat, no penalty). */
+  /** Leave the dungeon now (D16: any time out of combat). */
   | { type: "extract" };
 
 export type RunEvent =
-  | { type: "moved"; from: RoomId; to: RoomId; minutes: number }
-  /** Rooms the auto-map now draws. */
-  | { type: "roomsSeen"; rooms: RoomId[] }
-  | { type: "fightStarted"; room: RoomId; encounter: string; seed: number }
-  | { type: "fightWon"; room: RoomId; minutes: number }
-  | { type: "fled"; room: RoomId; to: RoomId; lost: ItemInstance[] }
-  /** A downed character stood up after a won fight. */
+  /** The party entered a room for the first time. */
+  | { type: "roomEntered"; room: RoomId }
+  /** Monsters saw the party: a fight begins here. `spottedBy`: the group that saw it first. */
+  | { type: "fightStarted"; groups: string[]; centre: Hex; spottedBy: string }
+  /** What the real-time fight emitted this step, in fight coordinates. */
+  | { type: "fight"; events: ActionEvent[] }
+  | { type: "fightWon"; groups: string[] }
+  /** The party got away (D16): the monsters go home, part of the pack was dropped. */
+  | { type: "escaped"; groups: string[]; lost: ItemInstance[] }
   | { type: "stoodUp"; member: number; hp: number }
   | { type: "injured"; member: number; injury: Injury }
   | { type: "xpGained"; member: number; xp: number }
+  /** A companion did something with a prop it likes (flavour). `line` is the sentence. */
+  | { type: "ambient"; member: number; prop: string; line: string }
   | {
       type: "lootFound";
       source: "fight" | "chest";
@@ -155,7 +214,7 @@ export type RunEvent =
       materials: Record<string, number>;
       supplies: Record<string, number>;
     }
-  | { type: "chestOpened"; room: RoomId }
+  | { type: "propUsed"; prop: string }
   | { type: "supplyUsed"; supply: string; left: number }
   | { type: "healed"; member: number; amount: number; hp: number }
   | { type: "rested"; minutes: number }
@@ -163,23 +222,24 @@ export type RunEvent =
   | { type: "equipped"; member: number; item: ItemInstance; replaced: ItemInstance[] }
   | { type: "unequipped"; member: number; item: ItemInstance }
   | { type: "disassembled"; item: ItemInstance; materials: Record<string, number> }
-  /** The boss room's fight is won (GDD 6.7). */
   | { type: "runComplete"; room: RoomId }
   | { type: "runEnded"; outcome: RunOutcome };
 
 export type RunResult =
   { ok: true; state: RunState; events: RunEvent[] } | { ok: false; error: string };
 
-/** What the run brings home, for the end screen (and, from M3, the town). */
+export interface RunStep {
+  state: RunState;
+  events: RunEvent[];
+}
+
 export interface RunSummary {
   outcome: RunOutcome | null;
   complete: boolean;
   minutes: number;
-  /** Banked: the pack when extracted, nothing when wiped. */
   items: ItemInstance[];
   materials: Record<string, number>;
   surveys: number;
-  /** Per party member: XP earned (kept even on a wipe, M2 proposal), levels it makes, injuries. */
   party: Array<{
     name: string;
     xp: number;
@@ -189,4 +249,6 @@ export interface RunSummary {
   }>;
   roomsVisited: number;
   roomsTotal: number;
+  /** The run's shape for the global map (D14). */
+  legs: Leg[];
 }

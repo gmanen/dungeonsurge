@@ -11,6 +11,7 @@ import type {
   Hex,
   RunCommand,
   RunEvent,
+  RunInput,
   RunResult,
   RunState,
   Vec,
@@ -53,7 +54,7 @@ export interface ActionHook {
   pagePoint(at: Vec): Point | null;
 }
 
-/** `window.__ds.run`: the dungeon run in progress or just ended (M2). */
+/** `window.__ds.run`: the dungeon run in progress or just ended (M2, one continuous dungeon). */
 export interface RunHook {
   /** The run as the rules core has it now. */
   readonly state: RunState;
@@ -63,15 +64,28 @@ export interface RunHook {
   readonly log: readonly string[];
   /** The last refusal's sentence, null when the last command went through. */
   readonly refusal: string | null;
-  /**
-   * Sends a command as the screen would: a fight opens when the state has
-   * one, the end screen when the run is over.
-   */
+  /** Exploring is paused (a fight's pause is `__ds.action.paused`). */
+  readonly paused: boolean;
+  /** A fight is going on, in place: `__ds.action` is its HUD's fight. */
+  readonly fighting: boolean;
+  /** The sentence on the world screen's notice line, "" when none. */
+  readonly notice: string;
+  /** Sends a command as the panels would. */
   send(command: RunCommand): RunResult;
+  /**
+   * Runs `count` run steps at once with this input (headless): exploring
+   * input (`move`, `goTo`) or a fight's (`fight`, in fight coordinates).
+   */
+  step(count: number, input?: RunInput, options?: { autoLeader?: boolean }): RunState;
+  /** The hexes the party sees now, as sorted keys. */
+  visible(): string[];
+  setPaused(on: boolean): void;
+  /** Page coordinates of a world hex, for scripted clicks; null off the world screen. */
+  hexPage(hex: Hex): Point | null;
 }
 
 export interface TestHook {
-  /** Which screen is showing: "run" is the dungeon map, "runEnd" the end of a run. */
+  /** Which screen is showing: "run" is the world screen of a run (fights in place), "runEnd" its end. */
   readonly screen: "loading" | "setup" | "fight" | "action" | "run" | "runEnd";
   /** The dungeon run, from its start until the next one or the setup; null when none. */
   readonly run: RunHook | null;

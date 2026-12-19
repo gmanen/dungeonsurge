@@ -5,7 +5,7 @@
 import { indexContent, type Content, type ItemInstance } from "@dungeonsurge/content";
 import { affixOptions } from "../character/edit.ts";
 import type { Rng } from "../rng.ts";
-import { pickWeighted } from "./generate.ts";
+import { pickWeighted } from "./weighted.ts";
 
 export interface Loot {
   items: ItemInstance[];

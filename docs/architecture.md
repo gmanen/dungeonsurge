@@ -31,28 +31,31 @@ two front ends of the same `core`; neither depends on the other.
 
 The data files, each under the same key in `Content`:
 
-| File               | What                                                                                                     |
-| ------------------ | -------------------------------------------------------------------------------------------------------- |
-| `stats.json`       | The six stats.                                                                                           |
-| `rarities.json`    | Item rarities: affix counts, `dropWeight` (chance of a looted item's rarity), extra `salvage` materials. |
-| `slots.json`       | Equipment slots.                                                                                         |
-| `jobs.json`        | The job tree.                                                                                            |
-| `skills.json`      | Every skill: active (`targeting` + `effects`), passive (`passive` rules) or reaction (`reaction`).       |
-| `resources.json`   | Job resources (momentum, devotion): name, colour and description of the ids that skills build and spend. |
-| `statuses.json`    | Temporary conditions on a unit: `polarity`, yes-or-no `flags` (root, stun, taunt, hidden) and `rules`.   |
-| `terrains.json`    | Temporary ground: what it does to who enters or stays, its move cost, how two terrains react.            |
-| `affixes.json`     | Item affixes.                                                                                            |
-| `items.json`       | Item bases, with the `salvage` materials each gives when disassembled.                                   |
-| `monsters.json`    | Monster kinds: stats, attack, skills and the AI profile they play.                                       |
-| `encounters.json`  | Fights: map, player starts, monsters and elites (D14), recommended party level.                          |
-| `presets.json`     | Ready-made character builds.                                                                             |
-| `parties.json`     | Parties of four presets.                                                                                 |
-| `materials.json`   | Crafting materials, each of a rarity (D12, D13): looted or salvaged from gear.                           |
-| `supplies.json`    | What a party carries and uses up in a run (D16): heal, rest, survey.                                     |
-| `loot.json`        | Loot tables: rolls and weighted entries (an item, a material, a supply, nothing).                        |
-| `rooms.json`       | Room templates: encounter pool, fight loot, chest, camp, boss flag.                                      |
-| `territories.json` | How runs are generated: room count, entrance, forced and filler rooms, branching, starting supplies.     |
-| `rules.json`       | Tuning numbers: combat coefficients, loadout limit, elite bonuses, the run (`run`: clock, XP, injuries). |
+| File               | What                                                                                                                                                                                                |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stats.json`       | The six stats.                                                                                                                                                                                      |
+| `rarities.json`    | Item rarities: affix counts, `dropWeight` (chance of a looted item's rarity), extra `salvage` materials.                                                                                            |
+| `slots.json`       | Equipment slots.                                                                                                                                                                                    |
+| `jobs.json`        | The job tree.                                                                                                                                                                                       |
+| `skills.json`      | Every skill: active (`targeting` + `effects`), passive (`passive` rules) or reaction (`reaction`).                                                                                                  |
+| `resources.json`   | Job resources (momentum, devotion): name, colour and description of the ids that skills build and spend.                                                                                            |
+| `statuses.json`    | Temporary conditions on a unit: `polarity`, yes-or-no `flags` (root, stun, taunt, hidden) and `rules`.                                                                                              |
+| `terrains.json`    | Temporary ground: what it does to who enters or stays, its move cost, how two terrains react.                                                                                                       |
+| `affixes.json`     | Item affixes.                                                                                                                                                                                       |
+| `items.json`       | Item bases, with the `salvage` materials each gives when disassembled.                                                                                                                              |
+| `monsters.json`    | Monster kinds: stats, attack, skills and the AI profile they play.                                                                                                                                  |
+| `encounters.json`  | Fights: map, player starts, monsters and elites (D14), recommended party level.                                                                                                                     |
+| `presets.json`     | Ready-made character builds. Companion builds have a `personality` (`interests` ids).                                                                                                               |
+| `parties.json`     | Parties of four presets.                                                                                                                                                                            |
+| `materials.json`   | Crafting materials, each of a rarity (D12, D13): looted or salvaged from gear.                                                                                                                      |
+| `supplies.json`    | What a party carries and uses up in a run (D16): heal, rest, survey.                                                                                                                                |
+| `loot.json`        | Loot tables: rolls and weighted entries (an item, a material, a supply, nothing).                                                                                                                   |
+| `interests.json`   | What companions take an interest in while exploring (books, shiny things...): lines with `{name}` and `{prop}`. Flavour only.                                                                       |
+| `props.json`       | Things standing on a hex: blocks move or sight, `light` radius, `chest` loot table or `camp` (one free rest), `interests`, placeholder glyph.                                                       |
+| `biomes.json`      | The look of a kind of place: floor and wall colours, weighted props, props per room, light props, share of lit rooms, corridor lights.                                                              |
+| `rooms.json`       | Room templates: `radius` range, encounter pool, fight loot, `chest` (a prop and a chance), `camp` (a prop), boss flag.                                                                              |
+| `territories.json` | How runs are generated: `biome`, main `path` (`legs`, `roomsPerLeg`), side paths (`branches`), entrance, forced rooms (`farthest`, `middle`, `near`, `branch`), filler, `loops`, starting supplies. |
+| `rules.json`       | Tuning numbers: combat coefficients, loadout limit, elite bonuses, the run (`run`: clock, XP, injuries; `run.explore`: torch, sight, monster sight, fight radius, escape, follow, companion idle).  |
 
 Adding a data file: JSON in `data/`, schema in `schemas/`, key in
 `ContentSchema` and `rawContent`, map in `lookup.ts`, id set in
@@ -747,102 +750,158 @@ refused order is silent and tried again next step.
 
 ## Runs (`packages/core/src/run`)
 
-One dungeon run (M2, GDD 6.7). The contract is in `types.ts`, the same
-principles as combat:
+One dungeon run (M2, GDD 6.7), second design (Guillaume, 18 Dec 2026): one
+contiguous dungeon explored in real time, fights played in place. The
+contract is `types.ts` and `api.ts`; the same principles as combat:
 
-- **`RunState`** is plain JSON: the generated rooms, where the party stands
-  and where it came from, the party (builds, HP, downed, injuries, XP), the
-  pack, the supplies, the run clock, the fight in progress, `complete` and
-  `outcome`. It carries its own generator state (`rngState`): loot, flee
-  losses, injuries and fight seeds come from it.
-- **`applyRunCommand(content, state, command)`** is the only way a run
-  advances. It returns a new state and the **`RunEvent`s**, or
-  `{ ok: false, error }` with a sentence. It never modifies its input; the
-  same seed and commands give the same run.
-- **Fights are not played here.** `roomFightSetup` lays out the fight in
-  progress as a `CombatSetup` for either engine; whoever plays it (the client,
-  `playRun`) hands its end back with `runFightReport` and the `endFight` or
-  `flee` command.
+- **`RunState`** is plain JSON: the map (floor, rooms, props), the monster
+  groups, the party (builds, HP, downed, injuries, XP, world positions), the
+  pack, the supplies, the time and the run clock, the auto-map (`explored`),
+  the leader's `goal`, the fight in progress, `complete` and `outcome`. It
+  carries its own generator state (`rngState`): ambient lines, fight seeds,
+  loot, escape losses and injuries come from it.
+- **`stepRun(content, state, input, { autoLeader? })`**: time passes by one
+  `rules.action.tickSeconds`. **`applyRunCommand(content, state, command)`**:
+  out-of-combat actions. Both return a new state and the **`RunEvent`s**
+  (`applyRunCommand`: or `{ ok: false, error }` with a sentence). Neither
+  modifies its input; the same state and inputs give the same run.
+- **Coordinates**: the dungeon's hexes ("world hexes") and points (`Vec`,
+  `hexToWorld`). A fight's `ActionState` lives in its own arena around
+  (0, 0): `toWorld` / `toFight` translate hexes (by `fight.centre`),
+  `toWorldPoint` a body's point. The leader's fight input is in fight
+  coordinates.
+- **Pause** (D32): `input.pause` (true / false) before the step, or
+  `withPaused(state, paused)`; `isPaused(state)` reads it. Exploring, the
+  pause is `state.paused`; in a fight it is `fight.action.paused`. A paused
+  step changes nothing else, a finished run nothing at all.
 
-| File          | What                                                                                                     |
-| ------------- | -------------------------------------------------------------------------------------------------------- |
-| `types.ts`    | State, rooms, members, pack, commands, events, `FightReport`, `RunSummary`. The client codes against it. |
-| `api.ts`      | The public functions: `createRun`, `roomKnown`, `runSummary`, and re-exports of the others.              |
-| `generate.ts` | `generateRooms`: the layout from the seed; `doorDistances`; `pickWeighted`.                              |
-| `commands.ts` | `applyRunCommand` and every command.                                                                     |
-| `fight.ts`    | `roomFightSetup`, `runFightReport`: between the run and the combat engines.                              |
-| `loot.ts`     | `rollLoot` (a loot table), `rollItem` (rarity and affixes), `salvageOf` (disassembly).                   |
-| `party.ts`    | `memberMaxHp`, XP per monster (`monsterXp`), levels (`xpToNext`, `levelWith`).                           |
-| `auto.ts`     | `playRun`: a whole run on autoplay, for tests and `pnpm sim --run`.                                      |
+| File          | What                                                                                                            |
+| ------------- | --------------------------------------------------------------------------------------------------------------- |
+| `types.ts`    | State, map, groups, members, pack, the fight, inputs, commands, events, `RunSummary`.                           |
+| `api.ts`      | The public functions: the map work's ("Map") and re-exports of the run rules below.                             |
+| `geometry.ts` | The map functions as the run rules import them (one place, so tests can stand in for them).                     |
+| `paths.ts`    | Walking: a grid of the floor (`walkGrid`), distance fields (`fieldTo`, `walkSteps`, `nextStep`), `nearestOpen`. |
+| `create.ts`   | `createRun` (generates the dungeon) and `startRun` (a run on a given map: tests' hand-made ones).               |
+| `step.ts`     | `stepRun`, `isPaused`, `withPaused`.                                                                            |
+| `explore.ts`  | One step of exploring: walking, following, ambient lines, monsters noticing the party.                          |
+| `sight.ts`    | The auto-map, rooms seen and visited (`visibleHexes`, remembered per positions).                                |
+| `fight.ts`    | Fights in place: `startFight`, `stepFight`, `endFight`, `toWorld`, `toFight`.                                   |
+| `commands.ts` | `applyRunCommand` and every command.                                                                            |
+| `shared.ts`   | The working copy and the changes steps and commands share (healing, injuries, loot, rooms, props).              |
+| `summary.ts`  | `runSummary`.                                                                                                   |
+| `loot.ts`     | `rollLoot` (a loot table), `rollItem` (rarity and affixes), `salvageOf` (disassembly).                          |
+| `party.ts`    | `memberMaxHp`, XP per monster (`monsterXp`), levels (`xpToNext`, `levelWith`).                                  |
+| `auto.ts`     | `playRun` / `playFrom`: a whole run on autoplay, for tests and `pnpm sim --run`.                                |
 
-Nothing in these files names a territory, room, supply, material or rarity:
-they come from `territories.json`, `rooms.json`, `supplies.json`,
-`loot.json`, `materials.json`, `rarities.json` and `rules.run`. A supply is
-read by what it does (`use.kind`: heal, rest, survey).
+Nothing in these files names a territory, room, prop, interest, supply,
+material or rarity: they come from the data and `rules.run` (`explore` for
+everything in seconds and hexes). A prop is read by what it does (`chest`,
+`camp`, `light`, `interests`), a supply by `use.kind`.
 
-### Generation
+Steps copy only what they change: the map's floor, rooms and props stay the
+same objects from one step to the next unless a room or prop changed, which
+lets `paths.ts` and `sight.ts` remember their grids and fields (memos of
+pure functions, keyed by those objects; no rule depends on them).
 
-- **Rooms**: a whole number in the territory's `rooms` [min, max]. The first,
-  `r0`, is the entrance, at grid cell (0, 0) with the territory's `entrance`
-  template.
-- **Layout**: each new room opens off a random room that still has a free
-  grid cell beside it, so the rooms form a tree on the grid and every room is
-  reachable. Then `branching` times the room count (rounded) extra doors join
-  rooms that sit side by side and are not linked yet. Doors go both ways.
-- **Forced rooms**, in the territory's order, by door distance from the
-  entrance on the final layout: `farthest` takes a room at the largest
-  distance, `middle` the room closest to half the largest distance, `near` a
-  room next to the entrance (else the closest). Ties are drawn.
-- **Filler**: every other room is drawn by weight. A room then picks its
-  encounter from its template's pool and rolls its chest with its chance. A
-  room without an encounter starts cleared.
-- **The map**: the entrance is visited, it and its neighbours are seen.
-  `roomKnown` says whether the map may show what a room holds: visited,
-  surveyed, or next to a surveyed room.
+### A new run
+
+`createRun` generates the dungeon from the seed's generator
+(`generateDungeon`), then `startRun`: the leader on `map.start`, the
+companions on the nearest free floor that can be walked to; full HP; the
+territory's supplies; the entrance seen and visited; `explored` from the
+first `visibleHexes`; each companion's first ambient moment drawn within
+`ambientSeconds`.
+
+### Exploring (one step)
+
+1. **The leader walks**: `input.move` (any length, normalised; it clears
+   `goal`), else towards `goal` (`input.goTo` sets or clears it) one hex at a
+   time along the shortest way (`nextStep`); a goal on a blocking prop (a
+   chest) stops next to it. Speed: the leader's movement times
+   `rules.action.speed.perMovement`, as in a fight (`walkingSpeed`). Bodies
+   move in steps of 0.1 hex and never enter rock or a blocking prop; they
+   slide along walls.
+2. **Companions follow**: one more than `followDistance` walking steps from
+   the leader, a companion walks the shortest way towards it, preferring
+   hexes nobody stands on, at the faster of its own and the leader's speed
+   (half again when more than two steps behind).
+3. **Time**: `time` and `minutes` (`minutesPerSecond`) run, in fights too.
+4. **Sight**, when someone changed hex: what `visibleHexes` gives joins
+   `explored` (sorted), rooms with a hex in sight are seen, the room the
+   leader stands in is visited (`roomEntered`, once).
+5. **Ambient** (flavour): a standing companion whose `ambientAt` has come
+   picks, with the run's generator, a prop in sight within `torchRadius` of
+   it whose `interests` meet its `personality.interests`, and says a line of
+   one of those interests with `{name}` and `{prop}` ("the bookcase")
+   filled: `ambient`. It turns to face it. Next time: `ambientSeconds` to
+   twice that later.
+6. **Detection**: the first asleep group (map order) with a standing
+   monster whose home is within `monsterSight` of a standing member and
+   `seesHex` it starts a fight. A group that has just gone home after an
+   escape stays calm until `calmUntil` (`escapeSeconds` after).
+
+### Fights in place
+
+- **Start**: the centre is the floor hex nearest halfway between the
+  spotting monster and the member it saw; the arena is every hex within
+  `fightRadius` of it, its walls (`blocked`) every one of those that cannot
+  be walked on (rock, blocking props). Every asleep group with a standing
+  monster at home within the radius joins (`fighting`). Units: the standing
+  members in party order (p1, p2...) with their HP, then the groups'
+  standing monsters (m1, m2...), each on the free arena hex nearest where it
+  stands. `fight.units` says who each unit is. The seed comes from the
+  run's generator. `fightStarted`, then the fight's first events.
+- **Each step**: one `stepAction` with `input.fight` (`autoLeader` plays the
+  leader too); its events come wrapped in one `fight` event. Members' HP and
+  downed are copied from their units. `unseenFor` counts the seconds since a
+  standing monster of the fight last saw a standing member within
+  `monsterSight` (the dungeon's `seesHex`, so a crate, which blocks walking in
+  the fight, does not hide anyone).
+- **The end**, checked after each step: _won_ (the players won), _wiped_
+  (the leader, member 0, is down, or the monsters won), _escaped_
+  (`unseenFor` reaches `escapeSeconds`, or the leader stands on the arena's
+  edge). In every case members take back their bodies' world positions; the
+  XP of the monsters downed (level times `xpPerMonsterLevel`, an elite
+  `eliteXpFactor` times more) is shared among those who fought, each its
+  share rounded up; monsters downed stay down; a group with all its monsters
+  down is dead and rolls its room's `fightLoot` into the pack and supplies.
+  - _Won_: `fightWon`; members downed stand up with `downedHpAfterWin` of
+    max HP; a group of a `boss` room completes the run (`runComplete`). The
+    run still ends only by extracting.
+  - _Escaped_ (D16): `fleeLootLost` of the pack's items (rounded up), picked
+    by the generator, are dropped (`escaped`, with what was lost); members
+    downed are injured (`injuryRuns`) and come along at 1 HP; the groups'
+    other monsters are home again, asleep, at full health (monsters carry no
+    HP between fights), calm for `escapeSeconds`.
+  - _Wiped_ (D25): everyone downed is injured, the run ends `wiped`. XP is
+    kept; `runSummary` banks nothing (D2); `state.pack` keeps what was lost
+    for the end screen.
+- Mana, cooldowns and statuses do not carry out of a fight (members carry HP
+  only, so mana is full at each fight's start: `manaRefillsAfterFight`).
 
 ### Commands
 
-Out of a fight unless said otherwise. Every refusal is a sentence: "You can't
-leave during a fight.", "There is no door from the Rat nest to that room.",
-"Brakk can't wear the Leather Cap: Leather Cap is Common, so it carries no
-affix, not 1."
+Out of a fight. Every refusal is a sentence ("You can't open a chest during
+a fight.", "Walk up to the chest first.", "Brakk can't wear the Leather Cap:
+Leather Cap is Common, so it carries no affix, not 1.").
 
-- **`move`** through a door of the current room: `rules.run.minutes.move`,
-  the room is visited and its doors seen. A room with an uncleared encounter
-  starts its fight at once (`state.fight`, with a seed from the run's
-  generator).
-- **`endFight`** (in a fight), with a `FightReport` in party order. The
-  fighters take their HP from it. XP: each defeated monster gives its level
-  times `xpPerMonsterLevel`, an elite `eliteXpFactor` times more; the total
-  is shared among the members who fought, each getting its share rounded up.
-  The clock runs `fight` minutes plus one per `fightSecondsPerMinute` seconds.
-  - _Won_: the room is cleared, members downed in the fight stand up with
-    `downedHpAfterWin` of their max HP (a member downed before the fight stays
-    down), the room's `fightLoot` is rolled into the pack and supplies, and
-    the boss room completes the run (`runComplete`). Mana, cooldowns and
-    statuses do not carry: only HP does.
-  - _Lost_ (refused while the leader stands, D25): a wipe. Everyone downed is
-    injured, the run ends `wiped`. The XP is kept; `runSummary` banks nothing
-    (D2), and `state.pack` keeps what was lost for the end screen.
-- **`flee`** (in a fight; refused once the leader is down): the fighters take
-  their HP from the report, `fleeLootLost` of the pack's items (rounded up)
-  are left behind at random, everyone downed in the fight is injured (1 to 3
-  runs, `injuryRuns`), and the party walks back to the room it came from. The
-  room stays uncleared: going back in starts the fight again.
-- **`openChest`**: once; rolls the chest's loot table.
+- **`useProp`**, the leader within one hex of the prop: a `chest` rolls its
+  loot table once (`propUsed`, `lootFound`); a `camp` gives one free rest
+  worth the first rest supply's (refused when everyone standing is at full
+  health). Anything else: "There is nothing to do with the bookcase."
 - **`useSupply`**: `heal` gives one member `hpShare` of max HP (rounded up),
   or stands a downed one up with it; `rest` gives every standing member
-  `hpShare` and runs `minutes.rest`; `survey` records the room (once), adds
-  one to `pack.surveys`, sees its neighbours and runs `minutes.survey`.
-  Refused when it would do nothing (full health, already surveyed).
-- **`camp`**: a camp room's one free rest, worth the first rest supply's.
+  `hpShare` and runs `minutes.rest`; `survey` draws the room the leader
+  stands in and the rooms it leads to on the auto-map (their hexes and the
+  rock around them), marks the room surveyed and the others seen, adds one
+  to `pack.surveys` and runs `minutes.survey`. Refused when it would do
+  nothing.
 - **`equip`** an item of the pack on a member, through `withItem`; any
-  problem `validateBuild` finds that the build did not have before refuses it,
-  in the build rules' own words. What it replaces goes to the pack. **`unequip`**
-  puts an equipped item in the pack through `withoutItem`. HP is clamped when
-  max HP drops; it does not rise with it.
+  problem `validateBuild` finds that the build did not have before refuses
+  it, in the build rules' own words. What it replaces goes to the pack.
+  **`unequip`** through `withoutItem`. HP is clamped when max HP drops.
 - **`disassemble`** an item of the pack: its base's `salvage` plus its
-  rarity's (an essence for green and above).
+  rarity's.
 - **`extract`**: the run ends `extracted`; `runSummary` banks the pack.
 
 Every command after the end is refused ("The run is over.").
@@ -853,41 +912,100 @@ A loot table draws `rolls` entries by weight, each on its own. An item entry
 picks a base (its `items`, else any item), a rarity by `dropWeight` (D13),
 and that rarity's `affixCount` affixes among those whose `slots` meet the
 base's `occupies`, none twice. When too few fit, the item drops to the
-highest earlier rarity whose count fits. Every rolled item passes
-`validateItemInstance`.
+highest earlier rarity whose count fits.
 
-### Fights of a run
-
-`roomFightSetup` is `encounterSetup` with the standing members in party
-order and their current HP (`CombatSetup` units take an optional `hp`). Unit
-ids are p1, p2... in that order, so `runFightReport` maps them back to the
-party; members who stayed out keep their HP. Defeated monsters are the
-downed monster units, with `sourceId`, `level` and the `elite` tag
-(`ELITE_TAG`). A fight still going reads as `winner: "monsters"`, which
-`flee` ignores. In turn-based fights `seconds` is rounds times
-`rules.action.secondsPerTurn`.
-
-### Levels and the summary
+### The summary
 
 `runSummary` turns each member's XP into levels from its build's level
-(`xpToLevel`: base + perLevel x level for each next level), without changing
-the build. It lists the banked items, materials and surveys (nothing unless
-extracted), injuries, rooms visited and the dungeon minutes.
+(`xpToLevel`), without changing the build. It lists the banked items,
+materials and surveys (nothing unless extracted), injuries, rooms visited,
+the dungeon minutes, and the main path's `legs`: the run's shape on the
+global map (D14).
 
 ### Autoplay
 
-`playRun(content, { territory, party, seed, mode, maxFights? })` plays a
-whole run: fights with everyone on the AI (`runActionFight` in real time,
-`simulateFight` turn-based; a fight nobody won in time is fled), heals the
-downed and anyone under 35% with a draught, rests (camp first, then a
-ration) when the party averages under 60%, opens chests, surveys a room with
-two or more unknown doors, walks to the nearest unvisited room through
-cleared ones, gives up on a room after fleeing it twice, and extracts once
-the boss is down, when nothing is left to explore, after `maxFights`, or
-when the leader is under 30% with no draught left. It returns the final
-state, every event and the number of fights. `pnpm sim --run [--seeds N]
-[--mode action|turn]` prints, per party, the runs completed, extracted and
-wiped, and per run the fights, dungeon minutes and items found.
+`playRun(content, { territory, party, seed, maxSeconds? })` (and
+`playFrom(content, state, { maxSeconds? })`) plays a whole run with
+`autoLeader`: it drinks a heal for a member under 40%, opens a chest and
+uses a camp (when the party averages under 75%) it stands by, eats a ration
+under 55%, surveys a room with doors to rooms not seen yet, then walks to
+the nearest of: a chest seen and not opened, a camp seen (when worn), a room
+seen and not entered, the edge of the auto-map, the end room while the boss
+stands. It gives up on a target after 4 seconds without changing hex, and
+extracts once the boss is down, nothing is left, or `maxSeconds` (default 1800) of play have passed (a fight going on is finished first). It returns
+the final state, the events without the fights' own, and the number of
+fights. `pnpm sim --run [--seeds N]` prints, per party, the runs completed,
+extracted and wiped, and per run the fights, dungeon minutes and items
+found.
+
+## Dungeon map (`packages/core/src/map`)
+
+The contiguous dungeon of a run (M2, second design, Guillaume 18 Dec 2026):
+one hex map in world axial coordinates, on the same grid as combat. Pure
+geometry; the run rules and the client both read it. Everything is exported
+from `run/api.ts`.
+
+| File          | What                                                                                                          |
+| ------------- | ------------------------------------------------------------------------------------------------------------- |
+| `generate.ts` | `generateDungeon(content, territory, rng)`: plan, layout, props, monster groups.                              |
+| `sight.ts`    | `isWalkable`, `seesHex`, `litHexes`, `visibleHexes`, `memberHexes` (standing members' world hexes).           |
+| `query.ts`    | `mapBounds`, `roomAt`, `corridorHexes`, `wallHexes`, `propAt`, `walkPath` (A\*, `adjacent` stops beside).     |
+| `lookup.ts`   | Per-map caches: a WeakMap keyed by `map.floor` (floor, walls, rooms), props rebuilt when `map.props` changes. |
+| `cells.ts`    | Hexes packed into numbers, and `lineIsClear`: the steps of `hexLine`, without allocating.                     |
+
+### Generation
+
+1. **Plan.** `path.legs` legs: the first heads a random compass way, each next
+   one turns a right angle (never the same way, never straight back), each
+   with `roomsPerLeg` rooms. `branches.count` side paths (at least one per
+   forced `branch` room) of `branches.rooms` rooms. Rooms `r0` (the entrance
+   template), `r1`..`rN` along the main path, then the side paths' rooms in
+   order. Forced rooms take their slot: `farthest` the main path's last room
+   (`map.end`), `middle` the main room closest to N / 2, `near` the first
+   main room, `branch` the last room of a side path; filler by weight for the
+   rest. Each room rolls its radius from its template.
+2. **Layout.** The entrance at (0, 0). Each next room is a disc of its radius
+   with its outer ring partly worn away, placed the leg's way (north is up the
+   screen: world -y) at about 30 degrees of jitter, pulled back towards the
+   leg's axis, with 2 to 5 hexes of corridor beyond a 2-hex rock gap. Rooms
+   never overlap or touch. A corridor runs middle to middle, bent once by up
+   to 2 hexes, two hexes wide a third of the time; it may touch only its two
+   rooms (and other corridors near their doorways). A side path leaves a
+   main-path room (not the last) at a right angle to its leg, each on its own
+   origin when it can. A layout that does not fit starts over with new
+   jitter. Then `loops` x rooms extra corridors (the fraction is a chance)
+   join close rooms that are not forced, so the boss room and the nook keep
+   one way in. `Room.links` lists every corridor, both ways.
+3. **Props.** The entrance's camp (`stairs-up`) in its middle, the party's
+   `start` next to it towards the way on. Per room: its template's camp in
+   the middle, a light from `biome.lights` near the middle with `litRooms`
+   chance, its chest (with its chance) against the edge, and
+   `propsPerRoom` props by weight. No prop on a corridor or a doorway (a room
+   hex next to a corridor); a blocking prop is placed only if every floor hex
+   stays reachable from `start`. Corridors get a light about every
+   `corridorLightEvery` hexes: one that blocks movement hangs on a wall hex
+   beside the corridor, one that does not stands on it.
+4. **Monsters.** Each room whose template has `encounters` picks one; its
+   monsters keep their layout around the room's middle (the encounter's
+   positions minus their mean), each moved to the nearest free walkable hex
+   of the room when its own is taken. Groups `g0`.. start `asleep`; elites
+   are copied from the encounter.
+
+The upper warrens take about 1.6 ms a dungeon (about 12 rooms, 680 floor
+hexes, 67 props). `test/map/ascii.ts` prints one:
+`pnpm --filter @dungeonsurge/core exec tsx test/map/ascii.ts <seed>`.
+
+### Sight and light
+
+Line of sight is the combat rule: nothing solid strictly between the two
+hexes on `hexLine`; solid is rock and props that `blocksSight`. Lit: within
+`explore.torchRadius` of a standing member (no line needed), or within a
+light prop's radius in its line of sight (computed once per map). Visible:
+lit floor hexes within `explore.sightRange` in a standing member's line of
+sight, every hex next to a member, and the walls next to visible floor.
+Standing members are `RunMember.pos`, or in a fight the member units'
+bodies plus `fight.centre`. `visibleHexes` with four members takes about
+0.1 ms once the map's cache is built (about 1 ms, once).
 
 ## Tests
 
@@ -896,7 +1014,12 @@ wiped, and per run the fights, dungeon minutes and items found.
 `sureContent` (the real data with no misses and no crits). Tests that play
 many whole fights state their own time limit. Real-time fights:
 `packages/core/test/action/helpers.ts` (`actionFight`, `play`, `once`,
-`ofType`); `play` keeps the AI off unless told otherwise.
+`ofType`); `play` keeps the AI off unless told otherwise. Runs:
+`packages/core/test/run/helpers.ts` (`asciiMap`: a hand-made dungeon from
+text, `runOn`, `play`, `placed`, `deepFreeze`) and `fake-map.ts`, simple
+stand-ins for the map work's sight and walking that run tests on hand-made
+maps swap in with `vi.mock("../../src/run/geometry.ts", ...)`;
+`run.test.ts` uses the real generator.
 
 ## Client (`apps/client`)
 
@@ -1027,7 +1150,12 @@ queries is gathered in `rules.ts`, to be moved into core when convenient.
   A link without `mode` plays in real time; `mode=turn` asks for turns, and
   the links the client writes always say their mode.
 - **Action combat** (`action/`, GDD 6.8). `SetupModel.mode` `"action"` opens
-  `action/screen.ts` instead of the turn screen. `action/fight.ts` starts the fight with `createActionFight` on the
+  `action/screen.ts` instead of the turn screen. Its HUD and input are
+  `action/mount.ts` (`mountActionHud`: leader panel, unit cards, skill bar
+  and queue, log, cast overlay, callouts and ticker, pause banner, controls,
+  keys and mouse, the frame loop that advances the fight); the sandbox
+  screen lays those parts out around the arena, and a run's world screen
+  mounts the same parts over the dungeon. `action/fight.ts` starts the fight with `createActionFight` on the
   same `encounterSetup` and calls `stepAction` once per
   `rules.action.tickSeconds` of real time (`clock.ts`: a fixed-step
   accumulator, at most a few steps a frame); Autoplay passes
@@ -1078,46 +1206,90 @@ queries is gathered in `rules.ts`, to be moved into core when convenient.
   in M1). A link with an `encounter` is a single fight. `setupProblems` asks a
   run for a territory instead of an encounter; `levelWarning` compares the
   party with the territory's level (`tunedFor`).
-- **Run screen** (`run/`, plain HTML and SVG, no Pixi). `run/session.ts`
-  holds the `RunState`, its events and its log; `send` is the only way it
-  changes (through `applyRunCommand`), and a refusal keeps the core's
-  sentence for the screen. `main.ts` routes after every accepted command: the
-  end of the run when `state.outcome` is set, the fight when `state.fight` is,
-  the map otherwise. `run/map.ts` lays the auto-map out from the rooms' grid
-  cells (`mapLayout`): visited rooms with their name and what they hold
-  (`roomHolds`: monsters or cleared, chest or opened, camp, boss), seen ones
-  as "?" unless `roomKnown` says their contents are known (surveyed), doors
-  between the rooms shown, the party's room highlighted; `moveBlocker` says
-  which rooms a click walks to (a door from the current room, no fight, run
-  not over) and why not. The side holds the room (Open chest, Rest at camp,
-  Survey, "Leave the dungeon"), the party (HP bars out of `memberMaxHp`,
-  downed, injuries, XP, a heal supply per member, equipped gear with "Take
-  off") and the supplies (their use kind from the data: a heal asks who, a
-  rest is for everyone); below, the pack (items by `run/text.ts`'s
-  `itemLabel`: rarity name and colour, affixes; "Equip on..." a member and
-  "Disassemble"; materials; survey data) and the run log. The clock shows
-  dungeon minutes as h:mm next to `rules.run.minutes.baseline`. The loot of
-  the last command (`lootFound`) shows on the map.
-- **Run log** (`run/log.ts`). `describeRunEvent` gives one sentence per
-  `RunEvent`, rooms by their template's name, members by their build's.
+- **World screen of a run** (`run/screen.ts`, Guillaume's continuous
+  dungeon). One screen for the whole run, on the arena renderer: no switch
+  to another screen when a fight starts.
+  - _The core behind one door_ (`run/core.ts`). `RunCore` bundles
+    `createRun`, `stepRun`, `applyRunCommand`, `visibleHexes`, `litHexes`,
+    `isWalkable`, `toWorld` / `toFight` and `runSummary`; `main.ts` passes
+    `realRunCore`, tests pass fakes. `run/session.ts` holds the `RunState`,
+    its events and the run log; it changes only by `step(input)` (`stepRun`)
+    and `send(command)` (`applyRunCommand`, a refusal keeps the core's
+    sentence), and asks the core what is seen and lit once per state.
+  - _Pausing is the client's_: a paused run, exploring or fighting, is not
+    stepped. `ActionState.paused` is not used.
+  - _Drawing_ (`run/world.ts`, in the renderer's `ground` and `sky` layers,
+    world pixels). Hexes are `HEX_SIZE` (the scale of a fight), pointy-top;
+    floor in the biome's `floorColor`, rock next to floor in `wallColor`,
+    black beyond. The map is cut into chunks of `CHUNK` hexes, each with a
+    floor drawing (once) and a fog drawing (redrawn only when the visible
+    set, the lit set, the explored set or the light sources change in it),
+    hidden off screen. Fog (`run/fog.ts`): unseen hexes black, explored but
+    not visible washed dark and colourless, visible ones darker the farther
+    from a light (`lightLevel`: torches of standing members at
+    `explore.torchRadius`, light props at their radius, a soft falloff; lit
+    by `litHexes`), a warm tint near the flame. Props draw as their glyph
+    and colour under the fog, so they show only where explored and dim when
+    remembered. The party while exploring: tokens at `RunMember.pos` (world
+    points, `hexToWorld` scale, drawn between the last two steps), torch
+    glows, facing; monsters asleep at their homes when their hex is
+    visible; the click's goal; ambient lines as bubbles.
+  - _Camera_ (`run/camera.ts`, pure). Follows the leader with an exponential
+    ease (jumps when very far), mouse-wheel zoom between `ZOOM_MIN` and
+    `ZOOM_MAX`; `viewBounds` culls chunks. The renderer's `setCamera` sets
+    the hex size, the view centre and zoom, and `offset`, the world pixel of
+    the fight's centre hex.
+  - _Exploring_ (`run/explore.ts`). A fixed-step clock (`action/clock.ts`)
+    calls `stepRun` every `rules.action.tickSeconds` at the game speed
+    (shared with the fight settings). Walking keys by physical code
+    (`exploreInput`: held keys send `move` and `goTo: null`); a left click
+    on an explored floor hex sends `goTo` once (`clickRefusal` says why
+    not). Space, P or Esc pause exploring.
+  - _Fights in place_ (`run/fightLink.ts`). When `state.fight` is set the
+    world screen mounts `mountActionHud` over the view with an `ActionFight`
+    that starts from `fight.action` (`startActionFight(..., { initial })`)
+    and whose stepper is `stepRun(state, { fight: input })`: the HUD keeps
+    its queue, log, callouts, auto-pause and pause, the run stays the truth.
+    The HUD works in fight coordinates throughout; the renderer draws the
+    arena at `offset = hexToPixel(fight.centre)` inside the world (grid off:
+    the dungeon is the floor), so the pointer, the tokens and the overlay
+    need no other transform, and the leader's input reaches `stepRun` in
+    fight coordinates. Monsters on hexes the party cannot see are hidden
+    (`hiddenUnits`, through `toWorld`; `ArenaModel.hidden`) and left off the
+    enemy cards. Members not in the fight (downed before it) stay drawn by
+    the world. `fightStarted` shows "Spotted by the Goblin den!" and, with
+    `ActionSettings.pauseWhenSpotted` (default on), pauses the fight with
+    that reason; `fightWon` and `escaped` show banners. When the run's fight
+    ends (or a script stepped the run past the HUD's fight), the HUD is taken
+    down on the next frame and mounted again if a fight is still on.
+  - _Panels_ (`run/panels.ts`, `run/status.ts`, collapsible sides). Party
+    (HP from `memberMaxHp`, downed, injuries, XP, a heal per member, gear
+    with "Take off"), supplies (a heal asks who; rest; "Survey this room")
+    and pack (items by `itemLabel`, "Equip on...", "Disassemble",
+    materials, survey data); during a fight they are off with a sentence
+    (`packLocked`). The top bar: the room where the leader stands
+    (`whereText`, "A corridor" between rooms), the dungeon clock, speed,
+    pause, "Pause if spotted", and "Leave the dungeon" (off in a fight).
+    Props next to the leader offer a button (`propOffers`: "Open the
+    chest", "Rest at the old campfire") that sends `useProp`. The auto-map
+    (`run/minimap.ts`) draws explored floor, brighter where seen.
+- **Run log** (`run/log.ts`). `describeRunEvent(content, before, after,
+event)` gives one sentence per `RunEvent` (rooms by their template's name,
+  groups by their encounter's, members by their build's, props by their
+  data name), or null for `fight` (its events go to the fight's own log).
   `test/run.test.ts` lists every run event type: a new one fails to compile
   there until it has words.
-- **Fights in a run.** `roomFightSetup` lays the room's fight out; both fight
-  screens take it as `setup` (wins over `encounterSetup`) and an
-  `onFinish(combat, seconds, fled)`. With `onFinish` a screen shows "Flee"
-  (its title says what fleeing costs, from `rules.run.fleeLootLost`, D16) in
-  place of Restart and the way back to the setup, and the end screen offers
-  only "Continue". Seconds are the action state's `time`, or the rounds times
-  `rules.action.secondsPerTurn` turn-based (`turnFightSeconds`). `main.ts`
-  turns the last state into a `FightReport` with `runFightReport` and sends
-  `endFight` or `flee`.
 - **End of a run** (`run/end.ts`, from `runSummary`): the outcome, complete
-  or not, dungeon time, what was banked (or lost), survey data, XP, levels
-  and injuries per member. "New run" keeps the party with a new seed; "Keep
-  this party" (`run/keep.ts`) saves each member's build as the run left it,
-  at the level the summary gives, in the build library (a preset becomes a
-  new build of the player's own, a build already theirs is updated) and puts
-  them in the setup slots: the new job points are spent in the editor.
+  or not, dungeon time, the run's shape (`summary.legs` as a small polyline
+  from the entrance and "North 3 rooms, then East 2", `legsText`: how it
+  inscribes on the global map, D14), what was banked (or lost), survey data,
+  XP, levels and injuries per member. "New run" keeps the party with a new
+  seed; "Keep this party" (`run/keep.ts`) saves each member's build as the
+  run left it, at the level the summary gives, in the build library (a
+  preset becomes a new build of the player's own, a build already theirs is
+  updated) and puts them in the setup slots. Runs are played in real time
+  whatever the combat mode (turn-based fights inside runs come later); the
+  turn screen keeps its `setup` / `onFinish` options for then.
 - **Deep links** (`params.ts`): `encounter`, `party`, `builds` (the leader
   first, then the companions, `-` for an empty place), `seed`, `speed`, `auto`,
   `control` and `mode` (`turn`; real time without it, D32). A run has no link
@@ -1125,15 +1297,18 @@ queries is gathered in `rules.ts`, to be moved into core when convenient.
   query string: everything is reachable from the setup screen.
 - **Checks.** `pnpm test` covers the pure parts (setup model, rules and
   combos in words, log lines, the view's playback, who the player commands,
-  prompts, the action bar, and the run screens' map, log, items and kept
-  party, on hand-built run states in `test/run.test.ts`). Setups and payoffs
+  prompts, the action bar, and the world screen's camera, fog states, keys,
+  run log, panels' text, legs, session and fight link, on hand-built run
+  states and a fake `RunCore` in `test/run.test.ts`). Setups and payoffs
   the data does not have are invented in `test/helpers.ts` (`payoffData`, `payoffParty`). `pnpm smoke`
   drives the built client in Chrome under a strict content security policy:
   the setup screen with its combos panel, a deep-linked fight, several
   actions in one turn with the action points on screen, both editors and a
-  sandboxed frame, action combat, and a dungeon run (start, a room, its
-  fight on Autoplay or fled, Continue, extract, the end screen, "Keep this
-  party"; `window.__ds.run` gives scripts the run's state, events, log and
-  `send(command)`); see `apps/client/scripts/smoke.mjs`. The sandbox passes
+  sandboxed frame, action combat, and a dungeon run (start, walking keys
+  and the explored set growing, a click walking there, fights in place on
+  Autoplay, a chest or camp near the entrance, extract, the end screen with
+  the run's shape, "Keep this party"; `window.__ds.run` gives scripts the
+  run's state, events, log, `send(command)`, headless `step(n, input)`,
+  `visible()` and `hexPage(hex)`); see `apps/client/scripts/smoke.mjs`. The sandbox passes
   pick a single turn-based fight first. It reads every id
   from the running page and does not depend on what the AI chooses.

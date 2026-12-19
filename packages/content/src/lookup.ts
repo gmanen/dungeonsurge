@@ -21,6 +21,9 @@ export interface ContentIndex {
   readonly materials: ById<Content["materials"][number]>;
   readonly supplies: ById<Content["supplies"][number]>;
   readonly loot: ById<Content["loot"][number]>;
+  readonly interests: ById<Content["interests"][number]>;
+  readonly props: ById<Content["props"][number]>;
+  readonly biomes: ById<Content["biomes"][number]>;
   readonly rooms: ById<Content["rooms"][number]>;
   readonly territories: ById<Content["territories"][number]>;
   /** Skill id -> the skill that evolves (replaces) it, if any (D7). */
@@ -53,6 +56,9 @@ export function indexContent(content: Content): ContentIndex {
       materials: byId(content.materials),
       supplies: byId(content.supplies),
       loot: byId(content.loot),
+      interests: byId(content.interests),
+      props: byId(content.props),
+      biomes: byId(content.biomes),
       rooms: byId(content.rooms),
       territories: byId(content.territories),
       evolvedBy: new Map(

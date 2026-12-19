@@ -1,159 +1,311 @@
 /**
- * A whole run on autoplay, for tests and the simulator: explore the nearest
- * unvisited room, fight with everyone on the AI, mend when someone is low,
- * survey now and then, equip nothing, and leave once the boss is down (or
- * nothing is left to explore, or the party is spent). Deterministic.
+ * A whole run on autoplay, for tests and `pnpm sim --run`: explore the rooms
+ * the party has seen and not entered (else the nearest edge of the auto-map),
+ * fight with everyone on the AI, drink a draught when someone is low, eat a
+ * ration when the party is worn, rest at camps and open chests it has seen,
+ * survey a room with doors it has not seen through, and leave once the boss
+ * is down, nothing is left, or the time is up. Deterministic.
  */
-import type { CharacterBuild, Content } from "@dungeonsurge/content";
-import { runActionFight } from "../action/engine.ts";
-import type { CombatState } from "../combat/types.ts";
-import { simulateFight } from "../sim/index.ts";
-import { createRun, roomKnown } from "./api.ts";
+import { indexContent, type CharacterBuild, type Content } from "@dungeonsurge/content";
+import { worldToHex } from "../action/space.ts";
+import type { Vec } from "../action/types.ts";
+import { hexDistance, hexEquals, hexFromKey, hexKey, hexNeighbors, type Hex } from "../hex.ts";
 import { applyRunCommand } from "./commands.ts";
-import { roomFightSetup, runFightReport } from "./fight.ts";
+import { createRun } from "./create.ts";
+import { fieldTo, nearestOpen, walkGrid, type WalkGrid } from "./paths.ts";
 import { memberMaxHp } from "./party.ts";
-import type { RoomId, RunCommand, RunEvent, RunState } from "./types.ts";
+import { roomAt } from "./shared.ts";
+import { stepRun } from "./step.ts";
+import type { RunCommand, RunEvent, RunInput, RunMember, RunState } from "./types.ts";
 
 export interface PlayRunOptions {
   territory: string;
   party: readonly CharacterBuild[];
   seed: number;
-  /** Real time with pause (D32) or turn-based. */
-  mode: "action" | "turn";
-  /** Leave the dungeon after this many fights (default: no limit). */
-  maxFights?: number;
+  /** Leave the dungeon once this many seconds of play have passed (default 1800). A fight going on is finished first. */
+  maxSeconds?: number;
 }
 
 export interface PlayedRun {
   state: RunState;
+  /** The run's events, without the fights' own (`fight` events are left out to keep this small). */
   events: RunEvent[];
-  /** Fights played, fled ones included. */
+  /** Fights started, escaped ones included. */
   fights: number;
 }
 
-/** Times the party may flee one room before it gives up on it. */
-const GIVE_UP_AFTER = 2;
-/** Safety bound on commands; a run normally needs far fewer. */
-const MAX_COMMANDS = 400;
+const DEFAULT_SECONDS = 1800;
+/** Share of max HP under which a member drinks a healing supply. */
+const DRINK_BELOW = 0.4;
+/** Average share of max HP under which the party eats a ration. */
+const REST_BELOW = 0.55;
+/** Average share of max HP under which the party walks back to a camp it has seen. */
+const CAMP_BELOW = 0.75;
+/** Seconds without changing hex before the autoplayer gives up on where it was going. */
+const STUCK_SECONDS = 4;
+/** A fight still going this long after the time is up is left to its end anyway, up to this. */
+const FIGHT_GRACE_SECONDS = 600;
 
 export function playRun(content: Content, options: PlayRunOptions): PlayedRun {
-  let state = createRun(content, options);
-  const events: RunEvent[] = [];
-  const fled: Record<RoomId, number> = {};
-  let fights = 0;
+  return playFrom(content, createRun(content, options), options);
+}
 
-  const send = (command: RunCommand): void => {
+/** Autoplay from a given state (tests start from hand-made maps). */
+export function playFrom(
+  content: Content,
+  start: RunState,
+  options: { maxSeconds?: number } = {},
+): PlayedRun {
+  const limit = options.maxSeconds ?? DEFAULT_SECONDS;
+  let state = start;
+  const events: RunEvent[] = [];
+  let fights = 0;
+  const avoid = new Set<string>();
+  let target: { hex: Hex; key: string } | null = null;
+  let lastHex = "";
+  let lastMove = state.time;
+  let lastHp = -1;
+  let quietSince = state.time;
+
+  const take = (list: readonly RunEvent[]): void => {
+    for (const e of list) {
+      if (e.type === "fight") continue;
+      if (e.type === "fightStarted") fights++;
+      events.push(e);
+    }
+  };
+  const send = (command: RunCommand): boolean => {
     const result = applyRunCommand(content, state, command);
-    if (!result.ok) throw new Error(`autoplay sent a refused command: ${result.error}`);
+    if (!result.ok) return false;
     state = result.state;
-    events.push(...result.events);
+    take(result.events);
+    return true;
+  };
+  const step = (input: RunInput, autoLeader = true): void => {
+    const next = stepRun(content, state, input, { autoLeader });
+    state = next.state;
+    take(next.events);
   };
 
-  for (let n = 0; state.outcome === null && n < MAX_COMMANDS; n++) {
+  while (state.outcome === null) {
     if (state.fight) {
-      fights++;
-      const { combat, seconds } = playFight(content, state, options.mode);
-      const report = runFightReport(content, state, combat, seconds);
-      if (combat.winner === "players" || combat.winner === "monsters") {
-        send({ type: "endFight", report });
-      } else {
-        // Nobody won in time: run for it.
-        fled[state.fight.room] = (fled[state.fight.room] ?? 0) + 1;
-        send({ type: "flee", report });
+      if (state.time > limit + FIGHT_GRACE_SECONDS) break;
+      // A stand-off (monsters that wait in ambush, a leader the AI holds
+      // back): after a while with no HP lost on either side, the autoplayed
+      // leader walks at the nearest enemy, as a player would.
+      const hp = fightHp(state);
+      if (hp !== lastHp) {
+        lastHp = hp;
+        quietSince = state.time;
+      }
+      if (state.time - quietSince > STANDOFF_SECONDS) {
+        step({ fight: { move: towardsEnemy(state) } }, false);
+        if (state.time - quietSince > STANDOFF_SECONDS + STANDOFF_WALK) quietSince = state.time;
+      } else step({});
+      if (!state.fight) {
+        target = null;
+        lastHp = -1;
       }
       continue;
     }
-    const command = nextCommand(content, state, fled, fights, options.maxFights);
-    send(command);
+    if (state.complete || state.time >= limit) break;
+
+    const command = care(content, state);
+    if (command && send(command)) continue;
+
+    const leaderHex = worldToHex((state.party[0] as RunMember).pos);
+    if (hexKey(leaderHex) !== lastHex) {
+      lastHex = hexKey(leaderHex);
+      lastMove = state.time;
+    }
+    if (target && state.time - lastMove > STUCK_SECONDS) {
+      avoid.add(target.key);
+      target = null;
+    }
+    if (!target || state.goal === null) {
+      if (target && !state.goal) avoid.add(target.key);
+      target = pick(content, state, avoid);
+      if (!target) break;
+      lastMove = state.time;
+      step({ goTo: target.hex });
+      continue;
+    }
+    step({});
   }
   if (state.outcome === null && !state.fight) send({ type: "extract" });
   return { state, events, fights };
 }
 
-function playFight(
-  content: Content,
-  state: RunState,
-  mode: "action" | "turn",
-): { combat: CombatState; seconds: number } {
-  const setup = roomFightSetup(content, state);
-  if (mode === "action") {
-    const played = runActionFight(content, setup);
-    return { combat: played.state.combat, seconds: played.state.time };
-  }
-  const played = simulateFight(content, setup);
-  return {
-    combat: played.state,
-    seconds: played.rounds * content.rules.action.secondsPerTurn,
-  };
-}
+// ---------------------------------------------------------------------------
+// Looking after the party
 
-/** What the party does next, out of combat. */
-function nextCommand(
-  content: Content,
-  state: RunState,
-  fled: Readonly<Record<RoomId, number>>,
-  fights: number,
-  maxFights: number | undefined,
-): RunCommand {
-  const has = (supply: string) => (state.supplies[supply] ?? 0) > 0;
+const hpShare = (content: Content, m: RunMember): number =>
+  m.downed ? 0 : m.hp / memberMaxHp(content, m.build);
+
+const averageHp = (content: Content, state: RunState): number =>
+  state.party.reduce((sum, m) => sum + hpShare(content, m), 0) / state.party.length;
+
+/** The command the party needs now, if any: a draught, a ration, a chest or camp at hand, a survey. */
+function care(content: Content, state: RunState): RunCommand | null {
+  const index = indexContent(content);
   const supplyOf = (kind: string) =>
-    content.supplies.find((s) => s.use.kind === kind && has(s.id))?.id;
-  const share = state.party.map((m) => (m.downed ? 0 : m.hp / memberMaxHp(content, m.build)));
-  const standing = state.party.filter((m) => !m.downed).length;
-  const average = share.reduce((a, b) => a + b, 0) / Math.max(1, standing);
-  const room = state.rooms[state.at];
-  const template = content.rooms.find((t) => t.id === room?.template);
+    content.supplies.find((s) => s.use.kind === kind && (state.supplies[s.id] ?? 0) > 0);
 
-  // Mend: the downed and the badly hurt first, then the whole party.
-  const heal = supplyOf("heal");
-  const worst = share.indexOf(Math.min(...share));
-  if (heal && worst >= 0 && (state.party[worst]?.downed || (share[worst] ?? 1) < 0.35)) {
-    return { type: "useSupply", supply: heal, member: worst };
-  }
-  if (average < 0.6) {
-    if (template?.camp && !room?.campUsed) return { type: "camp" };
-    const ration = supplyOf("rest");
-    if (ration) return { type: "useSupply", supply: ration };
-  }
-  if (room?.chest && !room.chest.opened) return { type: "openChest" };
-
-  if (state.complete) return { type: "extract" };
-  if (maxFights !== undefined && fights >= maxFights) return { type: "extract" };
-  // Spent: the leader is low and nothing is left to mend with.
-  if ((share[0] ?? 0) < 0.3 && !heal) return { type: "extract" };
-
-  // Survey where several doors lead to rooms the map knows nothing of.
-  const survey = supplyOf("survey");
-  const unknown = room?.links.filter((id) => !roomKnown(state, id)).length ?? 0;
-  if (survey && room && !room.surveyed && unknown >= 2) {
-    return { type: "useSupply", supply: survey };
+  const draught = supplyOf("heal");
+  if (draught) {
+    let low = -1;
+    state.party.forEach((m, i) => {
+      if (
+        hpShare(content, m) < DRINK_BELOW &&
+        (low < 0 || hpShare(content, m) < hpShare(content, state.party[low]!))
+      )
+        low = i;
+    });
+    if (low >= 0) return { type: "useSupply", supply: draught.id, member: low };
   }
 
-  const step = stepToward(state, (id) => {
-    const r = state.rooms[id];
-    return r !== undefined && !r.visited && (fled[id] ?? 0) < GIVE_UP_AFTER;
-  });
-  return step === null ? { type: "extract" } : { type: "move", to: step };
-}
-
-/**
- * The first door on the shortest way to the nearest room that `wanted`
- * accepts, walking only through cleared rooms (and the target). Ties go to
- * the lowest room id. Null when no such room is reachable.
- */
-function stepToward(state: RunState, wanted: (id: RoomId) => boolean): RoomId | null {
-  const firstStep = new Map<RoomId, RoomId | null>([[state.at, null]]);
-  const queue: RoomId[] = [state.at];
-  for (let i = 0; i < queue.length; i++) {
-    const id = queue[i] as RoomId;
-    const links = [...(state.rooms[id]?.links ?? [])].sort();
-    for (const next of links) {
-      if (firstStep.has(next)) continue;
-      const step = firstStep.get(id) ?? next;
-      firstStep.set(next, step);
-      if (wanted(next)) return step;
-      if (state.rooms[next]?.cleared) queue.push(next);
+  const leaderHex = worldToHex((state.party[0] as RunMember).pos);
+  for (const placed of state.map.props) {
+    const prop = index.props.get(placed.prop);
+    if (placed.used || hexDistance(placed.hex, leaderHex) > 1) continue;
+    if (prop?.chest) return { type: "useProp", prop: placed.id };
+    if (prop?.camp && averageHp(content, state) < CAMP_BELOW) {
+      return { type: "useProp", prop: placed.id };
     }
   }
+
+  const ration = supplyOf("rest");
+  if (ration && averageHp(content, state) < REST_BELOW) {
+    return { type: "useSupply", supply: ration.id };
+  }
+
+  const kit = supplyOf("survey");
+  const here = roomAt(state.map, leaderHex);
+  const room = here === undefined ? undefined : state.map.rooms[here];
+  if (kit && room && !room.surveyed && room.links.some((l) => !state.map.rooms[l]?.seen)) {
+    return { type: "useSupply", supply: kit.id };
+  }
   return null;
+}
+
+// ---------------------------------------------------------------------------
+// Where to go next
+
+/**
+ * The nearest of, in order: a chest seen and not opened; a camp seen and not
+ * used when the party is worn; a room seen and not entered; the edge of the
+ * auto-map; the end of the main path while the boss stands.
+ */
+function pick(
+  content: Content,
+  state: RunState,
+  avoid: ReadonlySet<string>,
+): { hex: Hex; key: string } | null {
+  const grid = walkGrid(content, state.map);
+  const leaderHex = worldToHex((state.party[0] as RunMember).pos);
+  const field = fieldTo(grid, leaderHex);
+  const steps = (h: Hex): number => {
+    const c = grid.cell(h);
+    return c < 0 ? -1 : (field[c] as number);
+  };
+  const explored = new Set(state.explored);
+  const index = indexContent(content);
+  const nearest = (candidates: Array<{ hex: Hex; key: string }>) => {
+    let best: { hex: Hex; key: string } | null = null;
+    let bestSteps = Infinity;
+    for (const c of candidates) {
+      if (avoid.has(c.key)) continue;
+      const n = steps(c.hex);
+      if (n < 0 || n >= bestSteps) continue;
+      best = c;
+      bestSteps = n;
+    }
+    return best;
+  };
+
+  const props = state.map.props.filter((p) => !p.used && explored.has(hexKey(p.hex)));
+  const chests = props.filter((p) => index.props.get(p.prop)?.chest);
+  const chest = nearest(chests.flatMap((p) => besides(grid, p.hex, `prop:${p.id}`)));
+  if (chest) return chest;
+  if (averageHp(content, state) < CAMP_BELOW) {
+    const camps = props.filter((p) => index.props.get(p.prop)?.camp);
+    const camp = nearest(camps.flatMap((p) => besides(grid, p.hex, `prop:${p.id}`)));
+    if (camp) return camp;
+  }
+
+  const rooms = Object.values(state.map.rooms).filter((r) => r.seen && !r.visited);
+  const room = nearest(
+    rooms.flatMap((r) => {
+      const h = middleOf(grid, r.centre);
+      return h ? [{ hex: h, key: `room:${r.id}` }] : [];
+    }),
+  );
+  if (room) return room;
+
+  const frontier: Array<{ hex: Hex; key: string }> = [];
+  const floor = new Set(state.map.floor);
+  for (const key of state.explored) {
+    const h = hexFromKey(key);
+    const c = grid.cell(h);
+    if (c < 0 || grid.open[c] !== 1) continue;
+    if (hexNeighbors(h).some((n) => floor.has(hexKey(n)) && !explored.has(hexKey(n)))) {
+      frontier.push({ hex: h, key: `edge:${key}` });
+    }
+  }
+  const edge = nearest(frontier);
+  if (edge) return edge;
+
+  const end = state.map.rooms[state.map.end];
+  if (end && !state.complete) {
+    const h = middleOf(grid, end.centre);
+    if (h && !avoid.has("end") && !hexEquals(h, leaderHex)) return { hex: h, key: "end" };
+  }
+  return null;
+}
+
+/** Open hexes next to a prop: where to stand to use it. */
+const besides = (grid: WalkGrid, at: Hex, key: string): Array<{ hex: Hex; key: string }> =>
+  [at, ...hexNeighbors(at)]
+    .filter((h) => {
+      const c = grid.cell(h);
+      return c >= 0 && grid.open[c] === 1;
+    })
+    .map((h) => ({ hex: h, key }));
+
+const middleOf = (grid: WalkGrid, centre: Hex): Hex | null => nearestOpen(grid, centre);
+
+/** Seconds of a fight with no HP lost before the autoplayed leader walks at the enemy. */
+const STANDOFF_SECONDS = 6;
+/** How long it walks before the AI takes over again. */
+const STANDOFF_WALK = 2;
+
+/** Every unit's HP in the fight, summed: a change means somebody hit somebody. */
+function fightHp(state: RunState): number {
+  const units = state.fight?.action.combat.units ?? {};
+  return Object.values(units).reduce((sum, u) => sum + (u.downed ? 0 : u.hp), 0);
+}
+
+/** From the leader's body towards the nearest standing enemy, in fight coordinates. */
+function towardsEnemy(state: RunState): Vec {
+  const fight = state.fight;
+  if (!fight) return { x: 0, y: 0 };
+  const leaderId = Object.keys(fight.units).find((id) => {
+    const who = fight.units[id];
+    return who !== undefined && "member" in who && who.member === 0;
+  });
+  const me = leaderId ? fight.action.bodies[leaderId] : undefined;
+  if (!me) return { x: 0, y: 0 };
+  let best: Vec | null = null;
+  let bestD = Infinity;
+  for (const u of Object.values(fight.action.combat.units)) {
+    if (u.team !== "monsters" || u.downed) continue;
+    const b = fight.action.bodies[u.id];
+    if (!b) continue;
+    const d = Math.hypot(b.pos.x - me.pos.x, b.pos.y - me.pos.y);
+    if (d < bestD) {
+      bestD = d;
+      best = { x: b.pos.x - me.pos.x, y: b.pos.y - me.pos.y };
+    }
+  }
+  return best ?? { x: 0, y: 0 };
 }

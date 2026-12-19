@@ -53,6 +53,27 @@ export interface ArenaModel {
   speed: number;
   /** Writes each status's first letter on its dot over the token (action combat). */
   statusLetters?: boolean;
+  /** Units not drawn (a fight in the dungeon: the monsters the party cannot see). */
+  hidden?: ReadonlySet<UnitId>;
+}
+
+/**
+ * A camera over a bigger world (the dungeon of a run): hexes keep one size,
+ * the view follows a point and zooms. The arena (a fight in place) is drawn
+ * at `offset`, the pixel of its centre hex in the world's pixels. Without a
+ * camera the arena fills the canvas, centred (the sandbox).
+ */
+export interface RendererCamera {
+  /** Hex size in world pixels. */
+  size: number;
+  /** The world pixel at the middle of the canvas. */
+  x: number;
+  y: number;
+  zoom: number;
+  /** Where the arena's (0, 0) hex is, in world pixels. */
+  offset: Point;
+  /** Draw the arena's own floor and walls (false: the world draws them). */
+  grid: boolean;
 }
 
 export interface ArenaRenderer extends Animator {
@@ -75,8 +96,21 @@ export interface ArenaRenderer extends Animator {
   pointAt(clientX: number, clientY: number): Point | null;
   /** The page point of an arena pixel: for scripted mouse moves. */
   pagePoint(at: Point): Point;
-  /** Layers for drawings of the screen's own, in arena pixels: under the tokens, and over them. */
-  readonly layers: { under: Container; over: Container };
+  /**
+   * Layers for drawings of the screen's own. `under` and `over`: in arena
+   * pixels, under the tokens and over them (cleared with the model).
+   * `ground` and `sky`: in world pixels (the camera's), under the whole arena
+   * and over it; the screen that fills them empties them.
+   */
+  readonly layers: { under: Container; over: Container; ground: Container; sky: Container };
+  /** Follow a bigger world with a camera, or null to fit the arena to the canvas. */
+  setCamera(camera: RendererCamera | null): void;
+  /** A point of the page in world pixels (the camera's), with or without an arena. */
+  worldPointAt(clientX: number, clientY: number): Point;
+  /** The page point of a world pixel. */
+  worldPagePoint(at: Point): Point;
+  /** The canvas size in CSS pixels. */
+  screenSize(): { width: number; height: number };
   /** A floating text over a unit, like the ones events raise. */
   say(id: UnitId, text: string, color: number, scale?: number): void;
   /** Calls `draw` once per frame, before the frame is drawn. Returns the function that stops it. */
@@ -125,6 +159,11 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
   const canvas = app.canvas;
   canvas.classList.add("arena-canvas");
 
+  /** The camera's space (world pixels): the ground, the arena, the sky. */
+  const scene = new Container();
+  const ground = new Container();
+  const sky = new Container();
+  /** The arena, in arena pixels (origin at its centre hex). */
   const world = new Container();
   const grid = new Graphics();
   const terrain = new Graphics();
@@ -153,7 +192,9 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
   });
   banner.anchor.set(0.5);
   banner.alpha = 0;
-  app.stage.addChild(world, banner);
+  scene.addChild(ground, world, sky);
+  app.stage.addChild(scene, banner);
+  let camera: RendererCamera | null = null;
 
   const tokens = new Map<UnitId, Token>();
   const notePool: Text[] = [];
@@ -180,9 +221,36 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
     if (app.screen.width !== width || app.screen.height !== height) {
       app.renderer.resize(width, height);
     }
-    world.position.set(width / 2, height / 2);
+    place();
     banner.position.set(width / 2, Math.min(64, height * 0.12));
     dirty = true;
+  }
+
+  /** Puts the scene where the camera looks, or the arena in the middle of the canvas. */
+  function place(): void {
+    const width = app.screen.width;
+    const height = app.screen.height;
+    if (camera) {
+      scene.scale.set(camera.zoom);
+      scene.position.set(width / 2 - camera.x * camera.zoom, height / 2 - camera.y * camera.zoom);
+      world.position.set(camera.offset.x, camera.offset.y);
+    } else {
+      scene.scale.set(1);
+      scene.position.set(width / 2, height / 2);
+      world.position.set(0, 0);
+    }
+  }
+
+  /** A page point in the scene's pixels (the world's), and back. */
+  function toScene(clientX: number, clientY: number): Point {
+    const rect = canvas.getBoundingClientRect();
+    const k = scene.scale.x || 1;
+    return { x: (clientX - rect.left - scene.x) / k, y: (clientY - rect.top - scene.y) / k };
+  }
+  function fromScene(at: Point): Point {
+    const rect = canvas.getBoundingClientRect();
+    const k = scene.scale.x || 1;
+    return { x: rect.left + scene.x + at.x * k, y: rect.top + scene.y + at.y * k };
   }
 
   const center = (h: Hex): Point => hexToPixel(h, size);
@@ -191,27 +259,29 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
 
   function redraw(m: ArenaModel): void {
     const radius = m.view.arena.radius;
-    size = fitHexSize(app.screen.width, app.screen.height, radius, PADDING);
+    size = camera ? camera.size : fitHexSize(app.screen.width, app.screen.height, radius, PADDING);
 
-    const key = `${size}|${radius}|${m.view.arena.blocked.join(";")}`;
+    const drawGrid = camera ? camera.grid : true;
+    const key = `${size}|${radius}|${drawGrid}|${m.view.arena.blocked.join(";")}`;
     if (key !== gridKey) {
       gridKey = key;
       grid.clear();
-      for (const h of arenaHexes(m.view)) {
-        const { x, y } = center(h);
-        if (isBlocked(m.view, h)) {
-          grid
-            .poly(hexCorners(x, y, size - 1))
-            .fill(THEME.wall)
-            .stroke({ width: 2, color: THEME.wallEdge });
-          grid.poly(hexCorners(x, y - size * 0.08, size * 0.62)).fill(THEME.wallTop);
-        } else {
-          grid
-            .poly(hexCorners(x, y, size - 1))
-            .fill(THEME.floor)
-            .stroke({ width: 1, color: THEME.floorEdge });
+      if (drawGrid)
+        for (const h of arenaHexes(m.view)) {
+          const { x, y } = center(h);
+          if (isBlocked(m.view, h)) {
+            grid
+              .poly(hexCorners(x, y, size - 1))
+              .fill(THEME.wall)
+              .stroke({ width: 2, color: THEME.wallEdge });
+            grid.poly(hexCorners(x, y - size * 0.08, size * 0.62)).fill(THEME.wallTop);
+          } else {
+            grid
+              .poly(hexCorners(x, y, size - 1))
+              .fill(THEME.floor)
+              .stroke({ width: 1, color: THEME.floorEdge });
+          }
         }
-      }
     }
 
     terrain.clear();
@@ -741,6 +811,7 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
       if (!unit) continue;
       const at = token.override ?? positions?.get(id) ?? center(unit.position);
       token.root.position.set(at.x + token.dx, at.y + token.dy);
+      token.root.visible = !m.hidden?.has(id);
       token.root.zIndex = (unit.downed ? -100_000 : 0) + at.y;
       // A hidden unit is drawn see-through, for both sides.
       const alpha = unit.downed ? DOWNED_ALPHA : isHidden(unit) ? HIDDEN_ALPHA : 1;
@@ -931,15 +1002,14 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
 
     hexAt(clientX, clientY) {
       if (!model) return null;
-      const rect = canvas.getBoundingClientRect();
-      const h = pixelToHex(clientX - rect.left - world.x, clientY - rect.top - world.y, size);
+      const at = toScene(clientX, clientY);
+      const h = pixelToHex(at.x - world.x, at.y - world.y, size);
       return inArena(model.view, h) ? h : null;
     },
 
     hexCenter(h) {
-      const rect = canvas.getBoundingClientRect();
       const p = center(h);
-      return { x: rect.left + world.x + p.x, y: rect.top + world.y + p.y };
+      return fromScene({ x: world.x + p.x, y: world.y + p.y });
     },
 
     setCursor(cursor) {
@@ -954,16 +1024,29 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
 
     pointAt(clientX, clientY) {
       if (!model) return null;
-      const rect = canvas.getBoundingClientRect();
-      return { x: clientX - rect.left - world.x, y: clientY - rect.top - world.y };
+      const at = toScene(clientX, clientY);
+      return { x: at.x - world.x, y: at.y - world.y };
     },
 
     pagePoint(at) {
-      const rect = canvas.getBoundingClientRect();
-      return { x: rect.left + world.x + at.x, y: rect.top + world.y + at.y };
+      return fromScene({ x: world.x + at.x, y: world.y + at.y });
     },
 
-    layers: { under, over },
+    layers: { under, over, ground, sky },
+
+    setCamera(next) {
+      const before = camera;
+      camera = next ? { ...next, offset: { ...next.offset } } : null;
+      if (next) size = next.size;
+      place();
+      if (!before !== !next || before?.size !== next?.size || before?.grid !== next?.grid) {
+        dirty = true;
+      }
+    },
+
+    worldPointAt: (clientX, clientY) => toScene(clientX, clientY),
+    worldPagePoint: (at) => fromScene(at),
+    screenSize: () => ({ width: app.screen.width, height: app.screen.height }),
 
     say(id, text, color, scale = 1) {
       const token = tokens.get(id);

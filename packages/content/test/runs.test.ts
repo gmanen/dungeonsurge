@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { rawContent, validateContent } from "../src/index.ts";
+import { buildHolder } from "../src/jobs.ts";
 import { issuesFor } from "./helpers.ts";
 
 const byId = (list: any[], id: string) => list.find((x) => x.id === id);
@@ -105,10 +106,32 @@ describe("room templates", () => {
     );
   });
 
-  it("a chest with an unknown loot table is refused", () => {
+  it("a room's size cannot have a minimum above its maximum", () => {
+    fires((d) => (d.rooms[0].radius = { min: 5, max: 3 }), "radius.min 5 is above radius.max 3");
+  });
+
+  it("a room's monsters must fit in the room", () => {
+    fires((d) => {
+      const r = room(d, (x) => x.encounters);
+      r.radius = { min: 1, max: 1 };
+      const e = byId(d.encounters, r.encounters[0]);
+      while (e.monsters.length <= 7) e.monsters.push({ ...e.monsters[0] });
+    }, "more than the 7 hexes of a room of radius 1");
+  });
+
+  it("a room's chest must be a prop that can be opened", () => {
+    fires((d) => (room(d, (r) => r.chest).chest.prop = "anvil"), 'unknown chest prop "anvil"');
     fires(
-      (d) => (room(d, (r) => r.chest).chest.loot = "dragon-hoard"),
-      'unknown chest loot table "dragon-hoard"',
+      (d) => (room(d, (r) => r.chest).chest.prop = "barrel"),
+      'chest prop "barrel" cannot be opened',
+    );
+  });
+
+  it("a room's camp must be a prop the party can rest at", () => {
+    fires((d) => (room(d, (r) => r.camp).camp = "bedroll"), 'unknown camp prop "bedroll"');
+    fires(
+      (d) => (room(d, (r) => r.camp).camp = "crate"),
+      'camp prop "crate" is not a place to rest',
     );
   });
 
@@ -167,22 +190,64 @@ describe("territories", () => {
     fires((d) => (territory(d).supplies.elixir = 1), 'unknown supply "elixir"');
   });
 
-  it("rooms.min cannot be above rooms.max", () => {
-    fires((d) => (territory(d).rooms = { min: 12, max: 9 }), "rooms.min 12 is above rooms.max 9");
+  it("a territory's biome must exist", () => {
+    fires((d) => (territory(d).biome = "lava-caves"), 'unknown biome "lava-caves"');
   });
 
-  it("rooms.min leaves room for the entrance, every forced room and a filler", () => {
-    fires((d) => {
-      const t = territory(d);
-      t.rooms.min = t.forced.length + 1;
-    }, "at least one filler room need");
+  it("the main path and side paths cannot have a minimum above their maximum", () => {
+    fires(
+      (d) => (territory(d).path.legs = { min: 4, max: 2 }),
+      "path.legs.min 4 is above path.legs.max 2",
+    );
+    fires(
+      (d) => (territory(d).path.roomsPerLeg = { min: 5, max: 3 }),
+      "path.roomsPerLeg.min 5 is above path.roomsPerLeg.max 3",
+    );
+    fires(
+      (d) => (territory(d).branches.count = { min: 3, max: 1 }),
+      "branches.count.min 3 is above branches.count.max 1",
+    );
+    fires(
+      (d) => (territory(d).branches.rooms = { min: 3, max: 2 }),
+      "branches.rooms.min 3 is above branches.rooms.max 2",
+    );
   });
 
-  it("a territory without a boss room could never be completed", () => {
+  it("a territory without a boss at the end of its path could never be completed", () => {
     fires((d) => {
       const t = territory(d);
       t.forced = t.forced.filter((f: any) => f !== bossOf(d));
     }, "could never be completed");
+    fires((d) => (bossOf(d).place = "middle"), 'no boss room is placed "farthest"');
+  });
+
+  it("the main path has only one end", () => {
+    fires(
+      (d) => territory(d).forced.push({ room: "quiet-hall", place: "farthest" }),
+      'rooms are placed "farthest"; the main path has one end',
+    );
+  });
+
+  it("the forced rooms of the main path fit on the shortest main path", () => {
+    fires((d) => {
+      const t = territory(d);
+      t.path.legs.min = 1;
+      t.path.roomsPerLeg.min = 1;
+    }, "but the shortest main path has 1 rooms");
+  });
+
+  it("a side-path room needs a side path to stand at the end of", () => {
+    fires(
+      (d) => (territory(d).branches.count = { min: 0, max: 3 }),
+      'forced rooms are placed "branch", but a run may have only 0 side paths',
+    );
+  });
+
+  it("the entrance's camp is a place to rest", () => {
+    fires(
+      (d) => (byId(d.rooms, territory(d).entrance).camp = "brazier"),
+      'camp prop "brazier" is not a place to rest',
+    );
   });
 
   it("a boss room cannot be a filler room", () => {
@@ -197,11 +262,121 @@ describe("territories", () => {
   });
 });
 
+describe("interests", () => {
+  it("a companion's line names the companion", () => {
+    fires((d) => (d.interests[0].lines[0] = "Someone leafs through {prop}."), "never says {name}");
+  });
+
+  it("a line uses only {name} and {prop}", () => {
+    fires(
+      (d) => (d.interests[0].lines[0] = "{name} leafs through {book}."),
+      "unknown placeholder {book}",
+    );
+  });
+});
+
+describe("props", () => {
+  it("a chest prop rolls a loot table that exists", () => {
+    fires(
+      (d) => (byId(d.props, "chest").chest.loot = "dragon-hoard"),
+      'unknown chest loot table "dragon-hoard"',
+    );
+  });
+
+  it("a prop is a chest or a camp, not both", () => {
+    fires((d) => (byId(d.props, "chest").camp = true), "is both a chest and a camp");
+  });
+
+  it("a prop only catches the eye of interests that exist", () => {
+    fires((d) => (d.props[0].interests = ["gossip"]), 'unknown interest "gossip"');
+  });
+
+  it("a light does not reach beyond what the party can see", () => {
+    fires(
+      (d) => (byId(d.props, "brazier").light.radius = d.rules.run.explore.sightRange + 1),
+      "beyond the party's sight range",
+    );
+  });
+});
+
+describe("biomes", () => {
+  it("a biome scatters props that exist", () => {
+    fires((d) => d.biomes[0].props.push({ prop: "anvil", weight: 1 }), 'unknown prop "anvil"');
+  });
+
+  it("a biome's lights exist and give light", () => {
+    fires((d) => d.biomes[0].lights.push("lantern"), 'unknown light prop "lantern"');
+    fires((d) => d.biomes[0].lights.push("crate"), 'light prop "crate" gives no light');
+  });
+
+  it("a biome's props per room cannot have a minimum above its maximum", () => {
+    fires(
+      (d) => (d.biomes[0].propsPerRoom = { min: 6, max: 2 }),
+      "propsPerRoom.min 6 is above propsPerRoom.max 2",
+    );
+  });
+});
+
+describe("companion personalities", () => {
+  const companion = (d: Record<string, any>) => d.presets.find((b: any) => b.personality);
+
+  it("a companion's interests exist", () => {
+    fires((d) => (companion(d).personality.interests = ["gossip"]), 'unknown interest "gossip"');
+  });
+
+  it("only companions have a personality", () => {
+    fires(
+      (d) => (d.presets.find((b: any) => !b.personality).personality = { interests: ["books"] }),
+      "only companions have one",
+    );
+  });
+});
+
 describe("run rules", () => {
   it("an injury cannot last a minimum above its maximum", () => {
     fires(
       (d) => (d.rules.run.injuryRuns = { min: 4, max: 2 }),
       "rules.run.injuryRuns: min 4 is above max 2",
     );
+  });
+
+  it("a torch cannot light farther than the party sees", () => {
+    fires(
+      (d) => Object.assign(d.rules.run.explore, { torchRadius: 12, sightRange: 10 }),
+      "torchRadius 12 is above sightRange 10",
+    );
+  });
+
+  it("a monster cannot notice the party from outside the fight it starts", () => {
+    fires(
+      (d) => Object.assign(d.rules.run.explore, { monsterSight: 9, fightRadius: 8 }),
+      "monsterSight 9 is above fightRadius 8",
+    );
+  });
+});
+
+describe("data coverage", () => {
+  it("every companion preset has a personality", () => {
+    const content = validateContent(rawContent);
+    if (!content.ok) throw new Error("data does not validate");
+    const companions = content.content.presets.filter(
+      (b) => buildHolder(content.content, b) === "companion",
+    );
+    expect(companions.length).toBeGreaterThan(0);
+    for (const b of companions) expect(b.personality?.interests?.length, b.id).toBeGreaterThan(0);
+  });
+
+  it("every interest is found on some prop and held by some companion", () => {
+    const c = rawContent as any;
+    for (const i of c.interests) {
+      expect(
+        c.props.some((p: any) => p.interests?.includes(i.id)),
+        i.id,
+      ).toBe(true);
+      expect(
+        c.presets.some((b: any) => b.personality?.interests.includes(i.id)),
+        i.id,
+      ).toBe(true);
+    }
   });
 });

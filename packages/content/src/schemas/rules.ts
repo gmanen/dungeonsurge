@@ -137,6 +137,25 @@ export const RunRulesSchema = z.strictObject({
   eliteXpFactor: z.number().positive(),
   /** XP to go from level L to L + 1 = base + perLevel * L (D8: each level is one job point). */
   xpToLevel: z.strictObject({ base: PositiveInt, perLevel: NonNegInt }),
+  /** Exploring in real time (Guillaume, 18 Dec 2026). Distances in hexes, times in seconds. */
+  explore: z.strictObject({
+    /** Every character carries a torch: hexes within this many of them are lit. */
+    torchRadius: PositiveInt,
+    /** The party sees lit hexes in its line of sight up to this far. Unlit hexes only next to someone. */
+    sightRange: PositiveInt,
+    /** A monster notices a party member it can see (always lit: torches) this close. */
+    monsterSight: PositiveInt,
+    /** A fight is played on the hexes within this many of where it starts. Monster groups at home within it join. */
+    fightRadius: PositiveInt,
+    /** The party has escaped when no fighting monster has seen it for this long, or the leader reaches the fight's edge. */
+    escapeSeconds: z.number().positive(),
+    /** Companions keep within this many hexes of the leader while exploring. */
+    followDistance: PositiveInt,
+    /** A companion does something with a prop of its interests at most this often, each. */
+    ambientSeconds: z.number().positive(),
+    /** Dungeon minutes per second of exploring (the run clock, D3). */
+    minutesPerSecond: z.number().nonnegative(),
+  }),
 });
 
 export const RulesSchema = z.strictObject({

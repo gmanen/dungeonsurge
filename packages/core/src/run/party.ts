@@ -3,6 +3,7 @@ import type { CharacterBuild, Content } from "@dungeonsurge/content";
 import { buildUnitSpec } from "../character/build.ts";
 import { maxHp } from "../combat/formulas.ts";
 import { passiveMaxHp } from "../combat/passives.ts";
+import type { Vec } from "../action/types.ts";
 import type { RunMember } from "./types.ts";
 
 /** A party member's max HP with its current build: the same number the fight starts it with. */
@@ -15,8 +16,20 @@ export function memberMaxHp(content: Content, build: CharacterBuild): number {
 export const shareOf = (max: number, share: number): number => Math.max(1, Math.ceil(max * share));
 
 /** A new member of the party: full HP, nothing earned yet. */
-export function newMember(content: Content, build: CharacterBuild): RunMember {
-  return { build, hp: memberMaxHp(content, build), downed: false, injuries: [], xp: 0 };
+export function newMember(
+  content: Content,
+  build: CharacterBuild,
+  pos: Vec = { x: 0, y: 0 },
+): RunMember {
+  return {
+    build,
+    hp: memberMaxHp(content, build),
+    downed: false,
+    injuries: [],
+    xp: 0,
+    pos,
+    angle: 0,
+  };
 }
 
 /** XP needed to go from `level` to the next (rules.run.xpToLevel). */

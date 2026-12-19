@@ -1,0 +1,47 @@
+[
+  {
+    "id": "books",
+    "name": "Books and papers",
+    "lines": [
+      "{name} leafs through {prop}.",
+      "{name} squints at {prop}, mouthing the words.",
+      "{name} tucks a loose page from {prop} into a pocket."
+    ]
+  },
+  {
+    "id": "curios",
+    "name": "Curios",
+    "lines": [
+      "{name} turns over {prop}, curious.",
+      "{name} lingers over {prop}.",
+      "{name} taps {prop} and listens."
+    ]
+  },
+  {
+    "id": "stones",
+    "name": "Sticks and stones",
+    "lines": [
+      "{name} kicks a stone off {prop}.",
+      "{name} picks a stick out of {prop} and swings it.",
+      "{name} skims a pebble from {prop} down the corridor."
+    ]
+  },
+  {
+    "id": "shiny",
+    "name": "Shiny things",
+    "lines": [
+      "{name} spots something glinting in {prop}.",
+      "{name} rubs the dust off {prop} to see it shine.",
+      "{name} pockets a bright bead from {prop}."
+    ]
+  },
+  {
+    "id": "containers",
+    "name": "Crates and sacks",
+    "lines": [
+      "{name} rummages through {prop}.",
+      "{name} pries the lid of {prop} and peers in.",
+      "{name} pulls a rag out of {prop}, then drops it."
+    ]
+  }
+]

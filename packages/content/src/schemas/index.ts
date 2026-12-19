@@ -16,7 +16,10 @@ import { JobSchema } from "./jobs.ts";
 import { EncounterSchema, MonsterSchema } from "./monsters.ts";
 import { RulesSchema } from "./rules.ts";
 import {
+  BiomeSchema,
+  InterestSchema,
   LootTableSchema,
+  PropSchema,
   MaterialSchema,
   RoomTemplateSchema,
   SupplySchema,
@@ -53,6 +56,9 @@ export const ContentSchema = z.strictObject({
   materials: z.array(MaterialSchema),
   supplies: z.array(SupplySchema),
   loot: z.array(LootTableSchema),
+  interests: z.array(InterestSchema),
+  props: z.array(PropSchema),
+  biomes: z.array(BiomeSchema),
   rooms: z.array(RoomTemplateSchema),
   territories: z.array(TerritorySchema),
   rules: RulesSchema,

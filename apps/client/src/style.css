@@ -2767,18 +2767,35 @@ button.step {
 
 /* --- the run screen (M2) --------------------------------------------------- */
 
-.run-screen {
-  box-sizing: border-box;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px;
-  grid-template-rows: auto minmax(0, 1fr) minmax(160px, 34%);
-  grid-template-areas:
-    "top top"
-    "map side"
-    "bottom side";
-  gap: 8px;
+/* --- the world screen of a run: one dungeon, fights in place --------------- */
+
+.world-screen {
+  position: relative;
   height: 100%;
-  padding: 8px;
+  overflow: hidden;
+  background: #000;
+}
+
+.world-host {
+  position: absolute;
+  inset: 0;
+}
+
+.world-top {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  z-index: 5;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(20, 22, 28, 0.85);
+}
+
+.run-where {
+  font-weight: 600;
+  color: var(--accent);
 }
 
 .run-clock {
@@ -2787,111 +2804,215 @@ button.step {
   font-variant-numeric: tabular-nums;
 }
 
-.run-main {
-  grid-area: map;
-  position: relative;
+.world-fight-controls:empty {
+  display: none;
+}
+
+.world-side {
+  position: absolute;
+  top: 64px;
+  bottom: 132px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 300px;
   min-height: 0;
-  overflow: auto;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #101218;
-}
-
-.run-map {
-  padding: 8px;
-}
-
-.map-svg {
-  display: block;
-  margin: 0 auto;
-}
-
-.map-door {
-  stroke: var(--line);
-  stroke-width: 6;
-  stroke-linecap: round;
-}
-
-.map-room rect {
-  fill: var(--panel-2);
-  stroke: var(--line);
-  stroke-width: 2;
-}
-
-.map-room text {
-  fill: var(--text);
-  font-size: 11px;
-  text-anchor: middle;
   pointer-events: none;
 }
 
-.map-room .map-name {
-  font-size: 12px;
-  font-weight: 600;
+.world-left {
+  left: 8px;
+  align-items: flex-start;
 }
 
-.map-room.is-unknown .map-name {
-  font-size: 24px;
-  fill: var(--muted);
+.world-right {
+  right: 8px;
+  align-items: flex-end;
 }
 
-.map-room .map-holds {
-  fill: var(--muted);
+.world-side > * {
+  pointer-events: auto;
 }
 
-.map-room.is-seen rect {
-  fill: var(--panel);
-  stroke-dasharray: 5 4;
-}
-
-.map-room.is-boss rect {
-  stroke: var(--monsters-edge);
-}
-
-.map-room.is-here rect {
-  fill: #2c3346;
-  stroke: var(--accent);
-  stroke-width: 3;
-}
-
-.map-room.is-walkable {
-  cursor: pointer;
-}
-
-.map-room.is-walkable:hover rect,
-.map-room.is-walkable:focus rect {
-  stroke: var(--players-edge);
-}
-
-.map-room:focus {
-  outline: none;
-}
-
-.run-found {
-  position: absolute;
-  right: 10px;
-  bottom: 10px;
-  max-width: 360px;
-}
-
-.found-card {
-  padding: 8px 12px;
-  border: 1px solid var(--accent);
-  border-radius: 8px;
-  background: var(--panel);
-}
-
-.found-card p {
-  margin-top: 4px;
-}
-
-.run-side {
-  grid-area: side;
+.world-side-body {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
+  width: 100%;
   min-height: 0;
   overflow: hidden auto;
+}
+
+.world-side.is-closed .world-side-body {
+  display: none;
+}
+
+.world-side .panel,
+.world-side .log-panel {
+  flex: none;
+  overflow: visible;
+  background: rgba(27, 31, 41, 0.9);
+}
+
+.world-fight-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.world-fight-slot:empty {
+  display: none;
+}
+
+.world-toggle {
+  padding: 2px 10px;
+  font-size: 12px;
+}
+
+.world-screen.is-fighting .run-supplies,
+.world-screen.is-fighting .run-pack {
+  opacity: 0.6;
+}
+
+.run-minimap {
+  align-self: flex-end;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(10, 11, 14, 0.85);
+}
+
+.run-minimap-canvas {
+  display: block;
+}
+
+.world-right .world-right .run-log .log-lines {
+  max-height: calc(34vh - 40px);
+  overflow: auto;
+}
+
+.world-overlays {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.world-overlays .action-help {
+  right: 320px;
+  bottom: 150px;
+  pointer-events: auto;
+}
+
+.world-overlays .pause-banner {
+  top: 70px;
+  transform: translateX(-50%);
+}
+
+.world-overlays .action-ticker {
+  left: 320px;
+  bottom: 150px;
+  max-width: calc(100% - 640px);
+}
+
+.world-screen.is-fighting [data-run="extract"],
+.world-screen.is-fighting [data-run="pause-spotted"],
+.world-screen.is-fighting .pause-spotted {
+  display: none;
+}
+
+.world-top {
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.world-banner {
+  position: absolute;
+  top: 22%;
+  left: 50%;
+  z-index: 6;
+  padding: 10px 26px;
+  border: 1px solid var(--bad);
+  border-radius: 10px;
+  background: rgba(20, 22, 28, 0.9);
+  color: var(--text);
+  font-size: 26px;
+  font-weight: 700;
+  opacity: 0;
+  transform: translateX(-50%);
+  transition: opacity 0.35s;
+  pointer-events: none;
+}
+
+.world-banner.is-on {
+  opacity: 1;
+}
+
+.world-screen > .pause-banner {
+  top: 70px;
+  transform: translateX(-50%);
+}
+
+.world-bottom {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 640px);
+  min-width: 420px;
+  transform: translateX(-50%);
+}
+
+.world-bottom .action-bar {
+  background: rgba(27, 31, 41, 0.92);
+}
+
+.world-offers {
+  display: flex;
+  gap: 8px;
+}
+
+.world-hint {
+  margin: 0;
+  padding: 2px 10px;
+  border-radius: 6px;
+  background: rgba(10, 11, 14, 0.7);
+  text-align: center;
+}
+
+.run-locked {
+  margin: 2px 0 4px;
+}
+
+.run-legs {
+  display: block;
+  margin: 4px 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #101218;
+}
+
+.run-legs-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.run-legs-start {
+  fill: var(--good);
+}
+
+.run-legs-end {
+  fill: none;
+  stroke: var(--bad);
+  stroke-width: 2.5;
 }
 
 .run-notice {
@@ -2905,27 +3026,6 @@ button.step {
 
 .run-notice.is-on {
   display: block;
-}
-
-.run-side .panel {
-  flex: none;
-  overflow: visible;
-}
-
-.room-description {
-  margin: 4px 0;
-  color: var(--muted);
-}
-
-.room-holds li::before {
-  content: "· ";
-}
-
-.room-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
 }
 
 .run-member {
@@ -3001,18 +3101,6 @@ button.step {
 
 .supply-name {
   flex: 1;
-}
-
-.run-bottom {
-  grid-area: bottom;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 8px;
-  min-height: 0;
-}
-
-.run-bottom .panel {
-  min-height: 0;
 }
 
 .run-log {

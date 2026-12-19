@@ -1,84 +1,97 @@
 /**
- * The run's public functions. The rules live in generate.ts (rooms),
- * commands.ts (`applyRunCommand`), fight.ts (between the run and the combat
- * engines), loot.ts and party.ts; this file starts a run and reads it.
+ * The run's public functions (second design: one contiguous dungeon in real
+ * time). FOUNDATION STUBS: the signatures and doc comments are the contract
+ * between the map work (map/), the run rules (this folder) and the client.
+ * Keep the signatures; fill the bodies in their own files and re-export.
  */
-import { indexContent, type CharacterBuild, type Content } from "@dungeonsurge/content";
-import { createRng } from "../rng.ts";
-import { generateRooms } from "./generate.ts";
-import { levelWith, newMember } from "./party.ts";
-import type { RoomId, RunState, RunSummary } from "./types.ts";
+import type { Content } from "@dungeonsurge/content";
+import type { Hex } from "../hex.ts";
+import type { Rng } from "../rng.ts";
+import type { DungeonMap, HexKey, MonsterGroup, RunState } from "./types.ts";
 
-export { applyRunCommand } from "./commands.ts";
-export { roomFightSetup, runFightReport } from "./fight.ts";
-export { memberMaxHp } from "./party.ts";
+const todo = (name: string): never => {
+  throw new Error(`${name} is not built yet`);
+};
+
+// ---------------------------------------------------------------------------
+// Map (map work): generation, sight and light. Pure geometry on world hexes.
 
 /**
- * A new run in a territory: rooms generated from the seed (forced rooms
- * placed, the rest drawn from the filler), the party at the entrance with
- * full HP and the territory's supplies. Throws on an unknown territory or an
- * empty party (programming errors, not player errors).
+ * The map functions live in ../map (see docs/architecture.md, "Dungeon map").
+ *
+ * generateDungeon(content, territory, rng): a territory's dungeon for one
+ * run: the main path of `path.legs` legs, each heading one compass way (never
+ * straight back) for `roomsPerLeg` rooms, corridors between consecutive rooms
+ * (1 to 2 hexes wide, may bend), side paths of `branches`, a few loops, the
+ * entrance template first, forced rooms placed by rule (farthest = end of the
+ * main path; middle; near; branch = end of a side path), filler by weight.
+ * Rooms are blobs of their template's radius. Props from the biome (never
+ * blocking a doorway or cutting the map), chests, camps and lights; monster
+ * groups from each room's encounter, placed near the room's middle keeping
+ * the encounter's layout where they fit. Every floor hex is reachable from
+ * `start` without crossing a blocking prop.
+ *
+ * isWalkable(content, map, hex): floor, no blocking prop (cached per map).
+ * seesHex(content, map, from, to): line of sight; rock and sight-blocking
+ * props stop it (same rule as combat).
+ * litHexes(content, state): within `explore.torchRadius` of a standing party
+ * member (torches), or within a light prop's radius and in its line of sight.
+ * visibleHexes(content, state): what the party sees now (the player sees
+ * nothing else, Guillaume): hexes in a standing member's line of sight within
+ * `explore.sightRange` that are lit, plus every hex next to a member. Walls
+ * (rock next to a visible floor hex) count as seen.
  */
-export function createRun(
-  content: Content,
-  options: { territory: string; party: readonly CharacterBuild[]; seed: number },
-): RunState {
-  const territory = indexContent(content).territories.get(options.territory);
-  if (!territory) throw new Error(`unknown territory "${options.territory}"`);
-  if (options.party.length === 0) throw new Error("a run needs at least one character");
-  const rng = createRng(options.seed);
-  const rooms = generateRooms(content, territory, rng);
-  const party = (JSON.parse(JSON.stringify(options.party)) as CharacterBuild[]).map((build) =>
-    newMember(content, build),
-  );
-  return {
-    version: 1,
-    territory: territory.id,
-    seed: options.seed,
-    rngState: rng.state,
-    rooms,
-    entrance: "r0",
-    at: "r0",
-    from: null,
-    party,
-    pack: { items: [], materials: {}, surveys: 0 },
-    supplies: { ...territory.supplies },
-    minutes: 0,
-    fight: null,
-    complete: false,
-    outcome: null,
-  };
-}
+export {
+  generateDungeon,
+  isWalkable,
+  seesHex,
+  litHexes,
+  visibleHexes,
+  memberHexes,
+  mapBounds,
+  roomAt,
+  corridorHexes,
+  wallHexes,
+  propAt,
+  walkPath,
+  type MapBounds,
+} from "../map/index.ts";
 
-/** Whether the map may show what a room holds: visited, surveyed, or next to a surveyed room. */
-export function roomKnown(state: RunState, room: RoomId): boolean {
-  const r = state.rooms[room];
-  if (!r) return false;
-  return r.visited || r.surveyed || r.links.some((id) => state.rooms[id]?.surveyed === true);
-}
+// ---------------------------------------------------------------------------
+// Run rules (run work): the bodies are in their own files.
 
-/** What the run brings home (all of it once extracted, the XP only once wiped). */
-export function runSummary(content: Content, state: RunState): RunSummary {
-  const banked = state.outcome === "extracted";
-  const rooms = Object.values(state.rooms);
-  return {
-    outcome: state.outcome,
-    complete: state.complete,
-    minutes: state.minutes,
-    items: banked ? JSON.parse(JSON.stringify(state.pack.items)) : [],
-    materials: banked ? { ...state.pack.materials } : {},
-    surveys: banked ? state.pack.surveys : 0,
-    party: state.party.map((member) => {
-      const { level } = levelWith(content, member.build.level, member.xp);
-      return {
-        name: member.build.name,
-        xp: member.xp,
-        levelsGained: level - member.build.level,
-        level,
-        injuries: member.injuries.map((injury) => ({ ...injury })),
-      };
-    }),
-    roomsVisited: rooms.filter((r) => r.visited).length,
-    roomsTotal: rooms.length,
-  };
-}
+/**
+ * createRun: a new run, the dungeon generated from the seed, the party at the
+ * start, full HP, the territory's supplies.
+ *
+ * stepRun: time passes by `rules.action.tickSeconds`. Exploring: the leader
+ * walks (`input.move`, else towards `goal`), companions follow within
+ * `explore.followDistance` along the way, sight updates `explored` and rooms,
+ * companions sometimes do something with a prop of their interests in sight
+ * (`ambient`), and an asleep group that sees a standing member within
+ * `explore.monsterSight` starts a fight there (every asleep group with a
+ * monster at home within `explore.fightRadius` of the centre joins). In a
+ * fight: one `stepAction` with `input.fight`; the fight ends when its
+ * monsters are all down (won: loot, XP, the downed stand up), the leader is
+ * down (wiped, D25), or the party got away (escaped: no fighting monster saw
+ * a standing member for `explore.escapeSeconds`, or the leader stands on the
+ * arena's edge; the monsters go home healed, D16 losses apply). Paused runs
+ * (`input.pause`, `withPaused`) and finished runs come back unchanged.
+ *
+ * applyRunCommand: out-of-combat actions. Pure; an illegal command changes
+ * nothing and says why in a sentence.
+ *
+ * toWorld / toFight: a fight hex as a world hex, and back (unchanged when no
+ * fight is going on).
+ *
+ * runSummary: what the run brings home (all of it once extracted, the XP
+ * only once wiped).
+ */
+export { createRun, startRun } from "./create.ts";
+export { stepRun, isPaused, withPaused } from "./step.ts";
+export { applyRunCommand } from "./commands.ts";
+export { toWorld, toFight, toWorldPoint } from "./fight.ts";
+export { runSummary } from "./summary.ts";
+
+/** A party member's max HP with its current build. */
+export { memberMaxHp } from "./party.ts";
