@@ -931,11 +931,12 @@ describe("the AI contract, for companions", () => {
       { timeout: 60_000 },
       () => {
         for (const party of content.parties) {
+          // Counted over both seeds: a leader who dives in can fall before anyone else plays.
+          let companionTurns = 0;
           for (let seed = 1; seed <= 2; seed++) {
             let longestTurn = 0;
             let thisTurn = 0;
             let turnInProgress = "";
-            let companionTurns = 0;
             const result = simulateFight(
               content,
               encounterSetup(content, { encounter, party: partyBuilds(content, party.id), seed }),
@@ -962,11 +963,13 @@ describe("the AI contract, for companions", () => {
               },
             );
             expect(result.timedOut, `${party.id} seed ${seed} never ended`).toBe(false);
-            if (party.companions.length > 0) expect(companionTurns).toBeGreaterThan(0);
             // Movement can be split, so a turn is: move, act, move again. Much
             // more than that would be a companion that cannot make up its mind.
             // Two setups, an attack, the walks between them and the end of the turn.
             expect(longestTurn, `${party.id} seed ${seed}`).toBeLessThanOrEqual(8);
+          }
+          if (party.companions.length > 0) {
+            expect(companionTurns, `${party.id}: no companion ever played`).toBeGreaterThan(0);
           }
         }
       },

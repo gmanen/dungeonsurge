@@ -641,12 +641,12 @@ describe("preset parties (D21)", () => {
   const tierOf = (build: CharacterBuild): number =>
     Math.max(...build.jobs.map((id) => index.jobs.get(id)?.tier ?? 0));
 
-  it("there are at least six: one leader of the player's and three companions of the leader's level", () => {
+  it("there are at least six: one leader of the player's and companions of the leader's level filling the party", () => {
     expect(content.parties.length).toBeGreaterThanOrEqual(6);
     for (const party of content.parties) {
       const leader = preset(party.leader);
       expect(buildHolder(content, leader), party.id).toBe("player");
-      expect(party.companions, party.id).toHaveLength(3);
+      expect(party.companions, party.id).toHaveLength(content.rules.party.size - 1);
       expect(partyMembers(party), party.id).toHaveLength(content.rules.party.size);
       for (const id of party.companions) {
         expect(buildHolder(content, preset(id)), `${party.id} / ${id}`).toBe("companion");
@@ -687,7 +687,7 @@ describe("preset parties (D21)", () => {
     }
   });
 
-  it("in every party the leader can set off a follow-up rule of at least two of its companions", () => {
+  it("in every party the leader can set off a follow-up rule of all its companions but one", () => {
     for (const party of content.parties) {
       const opens = buildStates(content, preset(party.leader));
       const partners = party.companions.filter((id) =>
@@ -696,7 +696,9 @@ describe("preset parties (D21)", () => {
           return rule !== undefined && canSetOff(rule, opens);
         }),
       );
-      expect(partners.length, `${party.id}: only ${partners.join(", ")}`).toBeGreaterThanOrEqual(2);
+      expect(partners.length, `${party.id}: only ${partners.join(", ")}`).toBeGreaterThanOrEqual(
+        party.companions.length - 1,
+      );
     }
   });
 

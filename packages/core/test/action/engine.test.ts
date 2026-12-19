@@ -5,6 +5,7 @@ import {
   partyBuilds,
   runActionFight,
   stepAction,
+  walkWay,
   worldToHex,
   type ActionState,
 } from "../../src/index.ts";
@@ -152,6 +153,73 @@ describe("space", () => {
     state = play(state, 2, { move: east }).state;
     expect(state.combat.units.p1!.position).toEqual(at(1, 0));
     expect(worldToHex(state.bodies.p1!.pos)).toEqual(at(1, 0));
+  });
+
+  /** Walls on both sides of row r = 0: a corridor one hex wide. */
+  const corridor = (): Array<[number, number]> => {
+    const out: Array<[number, number]> = [];
+    for (let q = -5; q <= 5; q++) out.push([q, -1], [q + 1, -1], [q, 1], [q - 1, 1]);
+    return out;
+  };
+
+  test("allies walk past each other in a corridor one hex wide", () => {
+    let state = actionFight(
+      [
+        { team: "players", at: [-2, 0], spec: brakk() },
+        { team: "players", at: [-1, 0], spec: brakk() },
+        { team: "monsters", at: [4, 0], spec: grik() },
+      ],
+      { blocked: corridor() },
+    );
+    const run = play(state, 1.5, { move: east });
+    state = run.state;
+    // The character got past its ally, who stepped back into the hex it left.
+    expect(state.combat.units.p1!.position.q).toBeGreaterThan(0);
+    expect(state.combat.units.p2!.position).toEqual(at(-2, 0));
+    expect(ofType(run.events, "moved").some((e) => e.unit === "p2")).toBe(true);
+  });
+
+  test("allies never end up on the same hex while walking past each other", () => {
+    let state = actionFight(
+      [
+        { team: "players", at: [-2, 0], spec: brakk() },
+        { team: "players", at: [-1, 0], spec: brakk() },
+        { team: "monsters", at: [4, 0], spec: grik() },
+      ],
+      { blocked: corridor() },
+    );
+    for (let i = 0; i < 20; i++) {
+      state = once(state, { move: east }).state;
+      const { p1, p2 } = state.combat.units;
+      expect(p1!.position).not.toEqual(p2!.position);
+      expect(worldToHex(state.bodies.p2!.pos)).toEqual(p2!.position);
+    }
+  });
+
+  test("an enemy still blocks the corridor", () => {
+    let state = actionFight(
+      [
+        { team: "players", at: [-2, 0], spec: brakk() },
+        { team: "monsters", at: [0, 0], spec: grik() },
+      ],
+      { blocked: corridor() },
+    );
+    state = play(state, 2, { move: east }).state;
+    expect(state.combat.units.p1!.position).toEqual(at(-1, 0));
+  });
+
+  test("an order to walk somewhere goes through allies, not round them", () => {
+    let state = actionFight(
+      [
+        { team: "players", at: [-2, 0], spec: brakk() },
+        { team: "players", at: [-1, 0], spec: brakk() },
+        { team: "monsters", at: [4, 0], spec: grik() },
+      ],
+      { blocked: corridor() },
+    );
+    const way = walkWay(state.combat, state.combat.units.p1!, state.bodies.p1!, at(2, 0));
+    expect(way).not.toBeNull();
+    expect(way!.x).toBeGreaterThan(0);
   });
 
   test("walls and the edge of the arena stop a walker", () => {

@@ -52,7 +52,7 @@ The data files, each under the same key in `Content`:
 | `loot.json`        | Loot tables: rolls and weighted entries (an item, a material, a supply, nothing).                                                                                                                   |
 | `interests.json`   | What companions take an interest in while exploring (books, shiny things...): lines with `{name}` and `{prop}`. Flavour only.                                                                       |
 | `props.json`       | Things standing on a hex: blocks move or sight, `light` radius, `chest` loot table or `camp` (one free rest), `interests`, placeholder glyph.                                                       |
-| `biomes.json`      | The look of a kind of place: floor and wall colours, weighted props, props per room, light props, share of lit rooms, corridor lights.                                                              |
+| `biomes.json`      | The look of a kind of place: floor and wall colours, weighted props, props per room, light props, share of lit rooms, corridor lights, corridor width.                                              |
 | `rooms.json`       | Room templates: `radius` range, encounter pool, fight loot, `chest` (a prop and a chance), `camp` (a prop), boss flag.                                                                              |
 | `territories.json` | How runs are generated: `biome`, main `path` (`legs`, `roomsPerLeg`), side paths (`branches`), entrance, forced rooms (`farthest`, `middle`, `near`, `branch`), filler, `loops`, starting supplies. |
 | `rules.json`       | Tuning numbers: combat coefficients, loadout limit, elite bonuses, the run (`run`: clock, XP, injuries; `run.explore`: torch, sight, monster sight, fight radius, escape, follow, companion idle).  |
@@ -969,7 +969,8 @@ from `run/api.ts`.
    screen: world -y) at about 30 degrees of jitter, pulled back towards the
    leg's axis, with 2 to 5 hexes of corridor beyond a 2-hex rock gap. Rooms
    never overlap or touch. A corridor runs middle to middle, bent once by up
-   to 2 hexes, two hexes wide a third of the time; it may touch only its two
+   to 2 hexes, as wide as the biome's `corridorWidth` (each half widened on
+   its own left so the lanes stay side by side); it may touch only its two
    rooms (and other corridors near their doorways). A side path leaves a
    main-path room (not the last) at a right angle to its leg, each on its own
    origin when it can. A layout that does not fit starts over with new

@@ -130,11 +130,11 @@ describe("preset builds", () => {
 });
 
 describe("preset parties", () => {
-  it("there are at least six: one character of the player's and three companions, saying their tactic", () => {
+  it("there are at least six: one character of the player's and companions filling the party, saying their tactic", () => {
     expect(content.parties.length).toBeGreaterThanOrEqual(6);
     for (const party of content.parties) {
       const members = partyMembers(party);
-      expect(party.companions, party.id).toHaveLength(3);
+      expect(party.companions, party.id).toHaveLength(content.rules.party.size - 1);
       expect(members.length, party.id).toBeLessThanOrEqual(content.rules.party.size);
       expect(new Set(members).size, `${party.id} lists a member twice`).toBe(members.length);
       expect(party.description, party.id).toBeTruthy();

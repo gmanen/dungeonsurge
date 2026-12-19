@@ -53,6 +53,7 @@
     },
     "lights": ["brazier", "candles", "wall-torch"],
     "litRooms": 0.5,
-    "corridorLightEvery": 14
+    "corridorLightEvery": 14,
+    "corridorWidth": 2
   }
 ]

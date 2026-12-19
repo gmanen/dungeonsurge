@@ -353,7 +353,7 @@ describe("presets and parties show combos in both directions (D28, D30)", () => 
     }
   });
 
-  it("in every party at least two companions have a setup that the leader's loadout pays off on", () => {
+  it("in every party all companions but one have a setup that the leader's loadout pays off on", () => {
     for (const party of content.parties) {
       const leader = preset(party.leader);
       const partners = party.companions.filter((id) =>
@@ -361,7 +361,9 @@ describe("presets and parties show combos in both directions (D28, D30)", () => 
           (rule) => isSetup(rule) && setsUp(content, rule, leader.loadout),
         ),
       );
-      expect(partners.length, `${party.id}: only ${partners.join(", ")}`).toBeGreaterThanOrEqual(2);
+      expect(partners.length, `${party.id}: only ${partners.join(", ")}`).toBeGreaterThanOrEqual(
+        party.companions.length - 1,
+      );
     }
   });
 

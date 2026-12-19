@@ -725,7 +725,8 @@ function startDodge(
 /**
  * Moves a body `length` along `dir` (a unit vector). It enters hexes as a
  * walk does (terrain, hidden enemies found, momentum), never into a wall, the
- * edge or another unit's hex; with `slide` it slides along what stops it.
+ * edge or an enemy's hex; it trades places with an ally in the way (see
+ * `swappableAlly`); with `slide` it slides along what stops it.
  * Stops when the unit is downed, stunned or rooted on the way.
  */
 function moveBody(
@@ -761,9 +762,20 @@ function tryMove(step: Step, unit: Unit, body: Body, delta: Vec): boolean {
     body.pos = p;
     return true;
   }
-  if (hexDistance(h, unit.position) !== 1 || !isFree(s.combat, h)) return false;
-  step.events.push({ type: "moved", unit: unit.id, path: [unit.position, h] });
+  if (hexDistance(h, unit.position) !== 1) return false;
+  const ally = isFree(s.combat, h) ? undefined : swappableAlly(step, unit, h, delta);
+  if (!isFree(s.combat, h) && !ally) return false;
+  const from = unit.position;
+  step.events.push({ type: "moved", unit: unit.id, path: [from, h] });
   body.pos = p;
+  if (ally) {
+    // Allies walk past each other: the one in the way steps into the hex
+    // being left, so two units never share a hex.
+    unit.position = h;
+    step.events.push({ type: "moved", unit: ally.id, path: [h, from] });
+    (s.bodies[ally.id] as Body).pos = hexToWorld(from);
+    enterHex(ctx, ally, from);
+  }
   enterHex(ctx, unit, h);
   for (const passive of passiveRules(ctx.content, unit, "gainOnMove")) {
     gainResource(
@@ -777,6 +789,32 @@ function tryMove(step: Step, unit: Unit, body: Body, delta: Vec): boolean {
 }
 
 /**
+ * The ally standing on `h` that a unit walking along `delta` can trade places
+ * with: same team, standing, not dodging, casting, rooted or stunned, and not
+ * itself walking the same way (it would only step back into the way).
+ */
+function swappableAlly(step: Step, unit: Unit, h: Hex, delta: Vec): Unit | undefined {
+  const other = unitAt(step.s.combat, h);
+  if (!canPass(step.s.combat, unit, other)) return undefined;
+  const body = step.s.bodies[other.id] as Body;
+  if (body.cast || dodging(step.s, body)) return undefined;
+  const walk = step.walks?.get(other.id);
+  if (walk && walk.x * delta.x + walk.y * delta.y > 0) return undefined;
+  return other;
+}
+
+/** True when `unit` may walk through `other`'s hex: a standing ally that can be moved. */
+function canPass(combat: CombatState, unit: Unit, other: Unit | undefined): other is Unit {
+  return (
+    other !== undefined &&
+    other.id !== unit.id &&
+    other.team === unit.team &&
+    !other.downed &&
+    !walkSpeed0(other)
+  );
+}
+
+/**
  * Which way a unit walks this step to get to `goal` along the shortest way
  * round walls and other units, hex by hex; null once there or stuck. The
  * client walks the player's character with it too.
@@ -785,7 +823,7 @@ export function walkWay(combat: CombatState, unit: Unit, body: Body, goal: Hex):
   if (hexEquals(unit.position, goal) || walkSpeed0(unit)) return null;
   const grid = arenaGrid(combat.arena);
   const others = Object.values(combat.units)
-    .filter((u) => !u.downed && u.id !== unit.id)
+    .filter((u) => !u.downed && u.id !== unit.id && u.team !== unit.team)
     .map((u) => u.position);
   const pick = (field: Int16Array): Hex | null => {
     const mine = field[grid.cell(unit.position)] ?? UNREACHABLE;
@@ -795,7 +833,8 @@ export function walkWay(combat: CombatState, unit: Unit, body: Body, goal: Hex):
     for (const n of hexNeighbors(unit.position)) {
       const c = grid.cell(n);
       const cost = c < 0 ? UNREACHABLE : (field[c] ?? UNREACHABLE);
-      if (cost === UNREACHABLE || cost >= bestCost || !isFree(combat, n)) continue;
+      if (cost === UNREACHABLE || cost >= bestCost) continue;
+      if (!isFree(combat, n) && !canPass(combat, unit, unitAt(combat, n))) continue;
       best = n;
       bestCost = cost;
     }

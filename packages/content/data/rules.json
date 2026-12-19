@@ -1,7 +1,7 @@
 {
   "loadoutLimit": 5,
   "party": {
-    "size": 4
+    "size": 3
   },
   "companions": {
     "rangedReach": 3,

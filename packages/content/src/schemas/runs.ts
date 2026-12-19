@@ -123,6 +123,8 @@ export const BiomeSchema = z.strictObject({
   litRooms: z.number().min(0).max(1),
   /** Corridors get a light every this many hexes on average (0: never). */
   corridorLightEvery: NonNegInt,
+  /** Corridors between rooms are this many hexes wide (2 lets a party walk past each other). */
+  corridorWidth: z.union([z.literal(1), z.literal(2)]),
 });
 
 /** What a room of a run can hold. A generated room is one of these. */
