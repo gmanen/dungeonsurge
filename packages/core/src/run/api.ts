@@ -4,20 +4,10 @@
  * between the map work (map/), the run rules (this folder) and the client.
  * Keep the signatures; fill the bodies in their own files and re-export.
  */
-import type { CharacterBuild, Content } from "@dungeonsurge/content";
+import type { Content } from "@dungeonsurge/content";
 import type { Hex } from "../hex.ts";
 import type { Rng } from "../rng.ts";
-import type {
-  DungeonMap,
-  HexKey,
-  MonsterGroup,
-  RunCommand,
-  RunInput,
-  RunResult,
-  RunState,
-  RunStep,
-  RunSummary,
-} from "./types.ts";
+import type { DungeonMap, HexKey, MonsterGroup, RunState } from "./types.ts";
 
 const todo = (name: string): never => {
   throw new Error(`${name} is not built yet`);
@@ -68,19 +58,14 @@ export {
 } from "../map/index.ts";
 
 // ---------------------------------------------------------------------------
-// Run rules (run work).
-
-/** A new run: the dungeon generated from the seed, the party at the start, full HP, the territory's supplies. */
-export function createRun(
-  _content: Content,
-  _options: { territory: string; party: readonly CharacterBuild[]; seed: number },
-): RunState {
-  return todo("createRun");
-}
+// Run rules (run work): the bodies are in their own files.
 
 /**
- * Time passes by `rules.action.tickSeconds`. Exploring: the leader walks
- * (`input.move`, else towards `goal`), companions follow within
+ * createRun: a new run, the dungeon generated from the seed, the party at the
+ * start, full HP, the territory's supplies.
+ *
+ * stepRun: time passes by `rules.action.tickSeconds`. Exploring: the leader
+ * walks (`input.move`, else towards `goal`), companions follow within
  * `explore.followDistance` along the way, sight updates `explored` and rooms,
  * companions sometimes do something with a prop of their interests in sight
  * (`ambient`), and an asleep group that sees a standing member within
@@ -90,39 +75,23 @@ export function createRun(
  * monsters are all down (won: loot, XP, the downed stand up), the leader is
  * down (wiped, D25), or the party got away (escaped: no fighting monster saw
  * a standing member for `explore.escapeSeconds`, or the leader stands on the
- * arena's edge; the monsters go home healed, D16 losses apply). Paused fights
- * and finished runs come back unchanged.
+ * arena's edge; the monsters go home healed, D16 losses apply). Paused runs
+ * (`input.pause`, `withPaused`) and finished runs come back unchanged.
+ *
+ * applyRunCommand: out-of-combat actions. Pure; an illegal command changes
+ * nothing and says why in a sentence.
+ *
+ * toWorld / toFight: a fight hex as a world hex, and back (unchanged when no
+ * fight is going on).
+ *
+ * runSummary: what the run brings home (all of it once extracted, the XP
+ * only once wiped).
  */
-export function stepRun(
-  _content: Content,
-  _state: RunState,
-  _input: RunInput,
-  _options?: { autoLeader?: boolean },
-): RunStep {
-  return todo("stepRun");
-}
-
-/** Out-of-combat actions. Pure; an illegal command changes nothing and says why in a sentence. */
-export function applyRunCommand(
-  _content: Content,
-  _state: RunState,
-  _command: RunCommand,
-): RunResult {
-  return todo("applyRunCommand");
-}
-
-/** A fight hex as a world hex, and back. */
-export function toWorld(_state: RunState, _fightHex: Hex): Hex {
-  return todo("toWorld");
-}
-export function toFight(_state: RunState, _worldHex: Hex): Hex {
-  return todo("toFight");
-}
+export { createRun, startRun } from "./create.ts";
+export { stepRun, isPaused, withPaused } from "./step.ts";
+export { applyRunCommand } from "./commands.ts";
+export { toWorld, toFight, toWorldPoint } from "./fight.ts";
+export { runSummary } from "./summary.ts";
 
 /** A party member's max HP with its current build. */
 export { memberMaxHp } from "./party.ts";
-
-/** What the run brings home (all of it once extracted, the XP only once wiped). */
-export function runSummary(_content: Content, _state: RunState): RunSummary {
-  return todo("runSummary");
-}

@@ -6,3 +6,5 @@ export * from "./types.ts";
 export * from "./api.ts";
 export { rollItem, rollLoot, salvageOf, type Loot } from "./loot.ts";
 export { levelWith, xpToNext, monsterXp } from "./party.ts";
+export { playRun, playFrom, type PlayRunOptions, type PlayedRun } from "./auto.ts";
+export { walkingSpeed } from "./explore.ts";

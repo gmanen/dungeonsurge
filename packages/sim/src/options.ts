@@ -92,7 +92,7 @@ What to try before editing the data (the same seeds, the monsters changed)
 
 Whole runs
   --run                 play whole dungeon runs (M2) instead of single fights,
-                        seeds 1 to n, in either --mode: one line per party
+                        seeds 1 to n, in real time: one line per party
                         with the runs completed, extracted and wiped, and per
                         run the fights, dungeon minutes and items found
 
@@ -239,9 +239,12 @@ export function parseOptions(argv: readonly string[]): ReportOptions {
       "--companions needs --leader: a party is one character of yours and the companions that follow it.",
     );
   }
-  const mode = values.mode === undefined ? "turn" : values.mode.trim();
+  const mode = values.mode === undefined ? (values.run ? "action" : "turn") : values.mode.trim();
   if (mode !== "turn" && mode !== "action") {
     throw new Error(`--mode is "turn" or "action", not "${values.mode}".`);
+  }
+  if (values.run && mode === "turn") {
+    throw new Error("--run plays whole runs in real time: leave out --mode turn.");
   }
   if (mode === "turn" && values["max-seconds"] !== undefined) {
     throw new Error("--max-seconds is for real-time fights: add --mode action.");
