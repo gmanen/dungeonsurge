@@ -172,7 +172,14 @@ export function createWorldView(
           .fill(floorColor)
           .stroke({ width: 1, color: 0x000000, alpha: 0.25 });
       } else {
-        chunk.floor.poly(hexCorners(p.x, p.y, HEX_SIZE + 0.5)).fill(wallColor);
+        // Rock next to the floor: raised stone blocks, lighter than the floor.
+        chunk.floor
+          .poly(hexCorners(p.x, p.y, HEX_SIZE - 0.5))
+          .fill(wallColor)
+          .stroke({ width: 2, color: 0x1a1612, alpha: 0.9 });
+        chunk.floor
+          .poly(hexCorners(p.x, p.y - 2, HEX_SIZE * 0.55))
+          .fill({ color: 0xffffff, alpha: 0.06 });
       }
     }
   }

@@ -105,15 +105,13 @@ How to read it: still rough numbers. Parties led by a Warrior or a Knight win ev
 
 **Decisions needed:** exploration mode (free movement or grid steps), what a "complete" run is, what a full wipe does. Proposed and built in the first M2 pass (6.7, "M2 proposal"), to confirm.
 
-### First M2 pass (18 Dec 2026)
+### M2 passes (18 to 19 Dec 2026)
 
-Started after Guillaume closed the combat A/B: real time with pause is now the main combat mode (D32), turn-based a choice on the setup screen. Balance is out of scope for now.
+Started after Guillaume closed the combat A/B: real time with pause is now the main combat mode (D32). Balance is out of scope for now.
 
-- **Runs** in one territory, the Upper warrens: 9 to 12 rooms generated from the seed, the Crypt Gate (boss) forced farthest from the entrance and a camp about halfway. Data: `territories.json`, `rooms.json`, `loot.json`, `materials.json`, `supplies.json`, `rules.run`.
-- **Exploration** room by room on an auto-map; entering a monster room starts its fight in the chosen mode, with the wounds the party carries.
-- **Supplies and rest**: healing draughts, rations, survey kits, two camps. **Flee** and **wipe** as in D16 and D2. **Extraction** any time out of combat.
-- **Loot**: mostly white gear with fitting affixes, materials and supplies; equip on anyone or disassemble. XP and levels; "Keep this party" carries the new gear and levels into the next run.
-- **`pnpm sim --run`** autoplays whole runs per party (both modes).
+- **First pass (PR 15):** runs as a room-by-room map, fights in a separate arena. Guillaume: not what he had in mind.
+- **Rework:** one contiguous dungeon explored in real time, in the "dungeon" biome (stone, wooden furniture, debris). Only what the party sees, by line of sight and light (torches, braziers, candles), is shown; seen areas stay on the map, dimmed. Monsters notice the party on sight and the fight is played in place. The run follows a main path of 2 or 3 legs with side paths; its legs are its shape for the global map (D14). Companions follow and react to props that match their interests ("Dorn picks a stick out of the pile of debris and swings it."). Kept from the first pass: supplies, camps, loot, equip and disassemble, XP, extraction, wipes. Data: `biomes.json`, `props.json`, `interests.json`, `rooms.json`, `territories.json`, `rules.run.explore`. Choices to confirm in 6.7.
+- **`pnpm sim --run`** autoplays whole runs per party.
 
 ## M3. Town loop (vertical slice)
 

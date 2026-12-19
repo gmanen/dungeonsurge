@@ -1977,12 +1977,16 @@ async function dungeonRun(page, origin) {
         if (button) {
           const label = (await button.textContent())?.trim();
           await button.click();
+          // A camp at full health is refused in a sentence: either answer will do.
           await page.waitForFunction(
-            (id) => window.__ds.run.events.some((e) => e.type === "propUsed" && e.prop === id),
+            (id) =>
+              window.__ds.run.events.some((e) => e.type === "propUsed" && e.prop === id) ||
+              (window.__ds.run.notice ?? "") !== "",
             prop.id,
             { timeout: TIMEOUT },
           );
-          step(`"${label}": done`);
+          const notice = await page.evaluate(() => window.__ds.run.notice ?? "");
+          step(notice ? `"${label}": refused, "${notice}"` : `"${label}": done`);
         } else {
           step(`could not reach the ${prop.prop} near the entrance`);
         }
