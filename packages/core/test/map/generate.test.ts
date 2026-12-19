@@ -217,6 +217,36 @@ describe("walking the dungeon", () => {
     }
   });
 
+  it("makes corridors two hexes wide, so one character standing in one never blocks the way", () => {
+    expect(index.biomes.get(territory.biome)!.corridorWidth).toBe(2);
+    for (const seed of SEEDS) {
+      const { map } = dungeon(seed);
+      const walkable = new Set(map.floor.filter((k) => isWalkable(content, map, hexFromKey(k))));
+      const links = new Map(
+        [...walkable].map((k) => [
+          k,
+          hexNeighbors(hexFromKey(k))
+            .map(hexKey)
+            .filter((n) => walkable.has(n)),
+        ]),
+      );
+      for (const stand of corridorHexes(map)) {
+        // Everybody else can still reach every other walkable hex.
+        const from = [...links.get(stand)!][0]!;
+        const seen = new Set([from, stand]);
+        const queue = [from];
+        while (queue.length > 0) {
+          for (const k of links.get(queue.pop()!)!) {
+            if (seen.has(k)) continue;
+            seen.add(k);
+            queue.push(k);
+          }
+        }
+        expect(seen.size, `seed ${seed}, someone standing on ${stand}`).toBe(walkable.size);
+      }
+    }
+  });
+
   it("never puts a prop that blocks on a corridor or in a doorway", () => {
     for (const seed of SEEDS) {
       const { map } = dungeon(seed);

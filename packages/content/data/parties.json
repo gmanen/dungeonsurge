@@ -2,64 +2,64 @@
   {
     "id": "starter",
     "name": "Starter party",
-    "description": "Brakk Charges to leave an enemy Weak and Provokes the pack: Dorn and Finch punish them, then expose and mark a target for his Crushing Blow and Swipe, while Odo heals and blesses him.",
+    "description": "Brakk Charges to leave an enemy Weak and Provokes the pack: Finch punishes them and marks a target for his Crushing Blow and Swipe, while Odo heals and blesses him.",
     "leader": "warrior-sword-and-board",
-    "companions": ["shieldbearer-recruit", "marksman-recruit", "chaplain-recruit"]
+    "companions": ["marksman-recruit", "chaplain-recruit"]
   },
   {
     "id": "shield-wall",
     "name": "Shield wall",
-    "description": "Brother Tomas leaves enemies Weak with his mace and his Smite: Dorn, Odo and Quill punish the Weak, then Dorn exposes one for the next Smite and Quill chills one for his Judgment.",
+    "description": "Brother Tomas leaves enemies Weak with his mace and his Smite: Dorn and Quill punish the Weak, then Dorn exposes one for the next Smite and Quill chills one for his Judgment.",
     "leader": "acolyte-shield",
-    "companions": ["shieldbearer-recruit", "chaplain-recruit", "evoker-recruit"]
+    "companions": ["shieldbearer-recruit", "evoker-recruit"]
   },
   {
     "id": "ranged-line",
     "name": "Ranged line",
-    "description": "Wren poisons and slows from six hexes: Finch and Quill pile on the Poisoned and the Slowed, Dorn guards her, and what still reaches her is Marked and chilled for a cheap Backstab.",
+    "description": "Wren poisons and slows from six hexes: Finch and Quill pile on the Poisoned and the Slowed, and what still reaches her is Marked and chilled for a cheap Backstab.",
     "leader": "thief-archer",
-    "companions": ["shieldbearer-recruit", "marksman-recruit", "evoker-recruit"]
+    "companions": ["marksman-recruit", "evoker-recruit"]
   },
   {
     "id": "glass-cannons",
     "name": "Glass cannons",
-    "description": "Rurik Charges in and leaves enemies Weak and Bleeding: Finch, Odo and Quill finish them, while Finch marks and cripples and Quill chills his next target for Swipe, Crushing Blow and Charge.",
+    "description": "Rurik Charges in and leaves enemies Weak and Bleeding: Dorn and Finch punish them, Dorn gashes and exposes his next target and Finch marks it for Swipe and Charge.",
     "leader": "warrior-greatsword",
-    "companions": ["marksman-recruit", "chaplain-recruit", "evoker-recruit"]
+    "companions": ["shieldbearer-recruit", "marksman-recruit"]
   },
   {
     "id": "frozen-ground",
     "name": "Frozen ground",
-    "description": "Isolde freezes and burns the ground and slows what walks on it: Quill sets the ground off and binds enemies for her Frost Nova, Dorn and Finch expose and mark them for her Spark Line.",
+    "description": "Isolde freezes and burns the ground and slows what walks on it: Quill sets the ground off and binds enemies for her Frost Nova, and Dorn exposes them for her Spark Line.",
     "leader": "mage-frost",
-    "companions": ["shieldbearer-recruit", "marksman-recruit", "evoker-recruit"]
+    "companions": ["shieldbearer-recruit", "evoker-recruit"]
   },
   {
     "id": "knights-vanguard",
     "name": "Knights' vanguard",
-    "description": "Ser Aldric Charges, Provokes and holds the middle: Hale and Rhosyn punish the Weak and the Provoked, then expose and mark a target for his Crushing Blow and Cleave, and Maren blesses him.",
+    "description": "Ser Aldric Charges, Provokes and holds the middle: Hale and Rhosyn punish the Weak and the Provoked, then expose and mark a target for his Crushing Blow and Cleave.",
     "leader": "knight-shield-wall",
-    "companions": ["shieldbearer-veteran", "marksman-veteran", "chaplain-veteran"]
+    "companions": ["shieldbearer-veteran", "marksman-veteran"]
   },
   {
     "id": "veteran-strike-team",
     "name": "Veteran strike team",
-    "description": "Veska poisons, weakens and provokes from three hexes away: Rhosyn, Maren and Thessaly turn every ailment into a heavy hit, then mark and chill her next target for Swipe and Charge.",
+    "description": "Veska poisons, weakens and provokes from three hexes away: Rhosyn and Maren turn every ailment into a heavy hit, then Rhosyn marks her next target for Swipe and Charge.",
     "leader": "master-at-arms-lancer",
-    "companions": ["marksman-veteran", "chaplain-veteran", "evoker-veteran"]
+    "companions": ["marksman-veteran", "chaplain-veteran"]
   },
   {
     "id": "storm-front",
     "name": "Storm front",
-    "description": "Magister Corvin covers the field in charged, burning and frozen ground: Thessaly sets it off and binds enemies for his Frost Nova, Hale and Rhosyn expose and mark them for his Spark Line.",
+    "description": "Magister Corvin covers the field in charged, burning and frozen ground: Thessaly sets it off and binds enemies for his Frost Nova, and Hale exposes them for his Spark Line.",
     "leader": "wizard-storm",
-    "companions": ["shieldbearer-veteran", "marksman-veteran", "evoker-veteran"]
+    "companions": ["shieldbearer-veteran", "evoker-veteran"]
   },
   {
     "id": "knives-in-the-dark",
     "name": "Knives in the dark",
-    "description": "Hale challenges and gashes enemies so that Shade can get behind them and Eviscerate: every stab leaves them Bleeding and Poisoned for Rhosyn's arrows and Thessaly's bolts.",
+    "description": "Hale challenges and gashes enemies so that Shade can get behind them and Eviscerate: every stab leaves them Bleeding and Poisoned for Thessaly's bolts.",
     "leader": "assassin-venom",
-    "companions": ["shieldbearer-veteran", "marksman-veteran", "evoker-veteran"]
+    "companions": ["shieldbearer-veteran", "evoker-veteran"]
   }
 ]

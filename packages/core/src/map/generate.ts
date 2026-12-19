@@ -65,8 +65,6 @@ const ROOM_GAP = 2;
 /** Corridor length between two consecutive rooms of a path, in hexes. */
 const CORRIDOR_MIN = 2;
 const CORRIDOR_MAX = 5;
-/** Share of corridors two hexes wide. */
-const WIDE_CORRIDORS = 0.35;
 /** Share of a room's outer ring kept (the rest is eroded so rooms are blobs, not hexagons). */
 const OUTER_RING_KEPT = 0.6;
 const LAYOUT_ATTEMPTS = 60;
@@ -94,12 +92,14 @@ interface Corridor {
 
 /** The rooms and corridors laid out so far. Cheap to copy (a side path is tried on a copy). */
 class Layout {
+  /** Corridor width in hexes (the biome's `corridorWidth`). */
+  constructor(readonly corridorWidth: 1 | 2) {}
   owner = new Map<Cell, number>();
   rooms: PlacedRoom[] = [];
   corridors: Corridor[] = [];
 
   clone(): Layout {
-    const copy = new Layout();
+    const copy = new Layout(this.corridorWidth);
     copy.owner = new Map(this.owner);
     copy.rooms = [...this.rooms];
     copy.corridors = [...this.corridors];
@@ -146,7 +146,7 @@ export function generateDungeon(
 
   let layout: Layout | null = null;
   for (let attempt = 0; attempt < LAYOUT_ATTEMPTS && !layout; attempt++) {
-    layout = layOut(rng, slots, legs, branchSizes, mainCount);
+    layout = layOut(rng, slots, legs, branchSizes, mainCount, biome.corridorWidth);
   }
   if (!layout) throw new Error(`The dungeon of "${territoryId}" could not be laid out.`);
   addLoops(rng, layout, slots, territory.loops);
@@ -254,8 +254,9 @@ function layOut(
   legs: readonly Leg[],
   branchSizes: readonly number[],
   mainCount: number,
+  corridorWidth: 1 | 2,
 ): Layout | null {
-  const layout = new Layout();
+  const layout = new Layout(corridorWidth);
   const entrance = slots[0] as Slot;
   layout.addRoom(0, {
     centre: { q: 0, r: 0 },
@@ -371,7 +372,7 @@ function roomFits(layout: Layout, centre: Hex, radius: number, cells: readonly C
 
 /**
  * A corridor between rooms a and b: a line from middle to middle, maybe bent
- * once, maybe two hexes wide; its hexes are the ones outside both rooms.
+ * once, as wide as the biome says (1 or 2 hexes); its hexes are the ones outside both rooms.
  * Null when it would touch another room, or another corridor away from its
  * own doorways.
  */
@@ -387,22 +388,38 @@ function buildCorridor(rng: Rng, layout: Layout, a: number, b: number): Corridor
     x: (pa.x + pb.x) / 2 + side.x * bend,
     y: (pa.y + pb.y) / 2 + side.y * bend,
   });
-  const line = [...hexLine(A.centre, mid), ...hexLine(mid, B.centre).slice(1)].map(cellOfHex);
-  const wide = rng.chance(WIDE_CORRIDORS);
-  // The neighbour on the corridor's left, to widen it.
-  const widen = (() => {
+  const wide = layout.corridorWidth === 2;
+  // Each half of the corridor is widened on its own left, so the two lanes
+  // stay side by side through the bend (the bend hex gets both).
+  const leftOf = (from: Hex, to: Hex): number => {
+    const f = hexToWorld(from);
+    const t = hexToWorld(to);
+    const l = Math.hypot(t.x - f.x, t.y - f.y) || 1;
+    const sx = -(t.y - f.y) / l;
+    const sy = (t.x - f.x) / l;
     let best = 0;
     let bestDot = -Infinity;
     cellNeighbors(cellOfHex({ q: 0, r: 0 })).forEach((n, i) => {
       const v = hexToWorld(hexOfCell(n));
-      const dot = v.x * side.x + v.y * side.y;
+      const dot = v.x * sx + v.y * sy;
       if (dot > bestDot) {
         bestDot = dot;
         best = i;
       }
     });
     return best;
-  })();
+  };
+  const first = hexLine(A.centre, mid);
+  const second = hexLine(mid, B.centre).slice(1);
+  const widenFirst = leftOf(A.centre, mid);
+  const widenSecond = leftOf(mid, B.centre);
+  const steps: Array<{ cell: Cell; widen: number[] }> = [
+    ...first.map((h, i) => ({
+      cell: cellOfHex(h),
+      widen: i === first.length - 1 ? [widenFirst, widenSecond] : [widenFirst],
+    })),
+    ...second.map((h) => ({ cell: cellOfHex(h), widen: [widenSecond] })),
+  ];
 
   const ca = cellOfHex(A.centre);
   const cb = cellOfHex(B.centre);
@@ -424,9 +441,10 @@ function buildCorridor(rng: Rng, layout: Layout, a: number, b: number): Corridor
     cells.push(c);
     return true;
   };
-  for (const c of line) {
-    if (!add(c)) return null;
-    if (wide && !add(cellNeighbors(c)[widen] as Cell)) return null;
+  for (const { cell, widen } of steps) {
+    if (!add(cell)) return null;
+    if (!wide) continue;
+    for (const w of widen) if (!add(cellNeighbors(cell)[w] as Cell)) return null;
   }
   return { a, b, cells };
 }

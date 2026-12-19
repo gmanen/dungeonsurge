@@ -1,3 +1,4 @@
+import { indexContent } from "@dungeonsurge/content";
 import { describe, expect, it, vi } from "vitest";
 import { hexToWorld, worldToHex } from "../../src/action/space.ts";
 import { hexKey } from "../../src/hex.ts";
@@ -193,18 +194,26 @@ describe("companions and props (flavour)", () => {
       props: { B: "bookcase", C: "crate" },
     });
 
+  /** Brakk with Dorn (stones, containers) and Odo (books, curios). */
+  const dornAndOdo = () => {
+    const index = indexContent(content);
+    return ["warrior-sword-and-board", "shieldbearer-recruit", "chaplain-recruit"].map((id) =>
+      index.presets.get(id)!,
+    );
+  };
+
   it("each companion toys only with props of its own interests, in a line of those interests", () => {
     const made = library();
-    const { events } = play(runOn(made), 60);
+    const { events } = play(runOn(made, { party: dornAndOdo() }), 60);
     const ambient = events.flatMap((e) => (e.type === "ambient" ? [e] : []));
     const lines = Object.fromEntries(content.interests.map((i) => [i.id, i.lines]));
     const said = (member: number) => ambient.filter((e) => e.member === member);
     const fits = (line: string, name: string, prop: string, interest: string) =>
       lines[interest]!.some((l) => l.replace("{name}", name).replace("{prop}", prop) === line);
 
-    // Odo (3): the bookcase only.
-    expect(said(3).length).toBeGreaterThan(0);
-    for (const e of said(3)) {
+    // Odo (2): the bookcase only.
+    expect(said(2).length).toBeGreaterThan(0);
+    for (const e of said(2)) {
       expect(e.prop).toMatch(/^bookcase/);
       expect(fits(e.line, "Odo", "the bookcase", "books")).toBe(true);
     }
@@ -214,14 +223,13 @@ describe("companions and props (flavour)", () => {
       expect(e.prop).toMatch(/^crate/);
       expect(fits(e.line, "Dorn", "the crate", "containers")).toBe(true);
     }
-    // Finch (2) likes neither; the leader never does this.
-    expect(said(2)).toEqual([]);
+    // The leader never does this.
     expect(said(0)).toEqual([]);
   });
 
   it("a companion does it at most every ambientSeconds", () => {
     const made = library();
-    let s = runOn(made);
+    let s = runOn(made, { party: dornAndOdo() });
     const times: Record<number, number[]> = {};
     for (let t = 0; t < 90; t += 0.05) {
       const step = stepRun(content, s, {});
@@ -235,6 +243,6 @@ describe("companions and props (flavour)", () => {
         expect(list[i]! - list[i - 1]!).toBeGreaterThanOrEqual(explore.ambientSeconds - 0.1);
       }
     }
-    expect(times[3]!.length).toBeGreaterThan(2);
+    expect(times[2]!.length).toBeGreaterThan(2);
   });
 });

@@ -315,6 +315,10 @@ describe("biomes", () => {
       "propsPerRoom.min 6 is above propsPerRoom.max 2",
     );
   });
+  it("a biome's corridors are one or two hexes wide", () => {
+    expect(issuesFor((d) => (d.biomes[0].corridorWidth = 3)).length).toBeGreaterThan(0);
+    expect(issuesFor((d) => delete d.biomes[0].corridorWidth).join(" ")).toContain("corridorWidth");
+  });
 });
 
 describe("companion personalities", () => {

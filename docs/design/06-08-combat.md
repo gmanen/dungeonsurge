@@ -186,7 +186,7 @@ No skill costs 6 yet. A data test checks the first row: a skill that only lays s
 
 **Space.**
 
-4. **Free movement on the hex arena.** Units walk smoothly, at their movement per turn x 0.8 hexes per second (3 hexes per turn = 2.4 hexes per second). One unit stands on a hex at a time, and what a unit's reach, a skill's area, a push or a guard counts is still hexes, so all the hex rules work unchanged. Momentum still builds per hex walked. Slowed walks slower, Rooted cannot walk, and difficult ground (frozen) slows the walk by its movement cost.
+4. **Free movement on the hex arena.** Units walk smoothly, at their movement per turn x 0.8 hexes per second (3 hexes per turn = 2.4 hexes per second). One unit stands on a hex at a time; allies walk past each other by trading hexes (D33), enemies block. and what a unit's reach, a skill's area, a push or a guard counts is still hexes, so all the hex rules work unchanged. Momentum still builds per hex walked. Slowed walks slower, Rooted cannot walk, and difficult ground (frozen) slows the walk by its movement cost.
 5. **Facing follows the aim.** The player's character faces the mouse; others face what they attack or where they walk. Flank and rear hits work as in turns, so the Thief's backstab is about getting behind someone in real time.
 
 **Blows take time.**

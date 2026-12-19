@@ -61,13 +61,6 @@
           "q": 4,
           "r": 0
         }
-      },
-      {
-        "monster": "giant-rat",
-        "position": {
-          "q": 5,
-          "r": -1
-        }
       }
     ]
   },
@@ -231,22 +224,8 @@
       {
         "monster": "cave-spider",
         "position": {
-          "q": 1,
-          "r": 3
-        }
-      },
-      {
-        "monster": "cave-spider",
-        "position": {
           "q": -3,
           "r": 5
-        }
-      },
-      {
-        "monster": "cave-spider",
-        "position": {
-          "q": -1,
-          "r": -4
         }
       }
     ]
@@ -325,28 +304,10 @@
         }
       },
       {
-        "monster": "skeleton-warrior",
-        "position": {
-          "q": 2,
-          "r": 0
-        },
-        "elite": {
-          "name": "The Gatekeeper",
-          "extraSkills": ["shield-block", "bone-shield"]
-        }
-      },
-      {
         "monster": "bone-priest",
         "position": {
           "q": 4,
           "r": 0
-        }
-      },
-      {
-        "monster": "skeleton-warrior",
-        "position": {
-          "q": 1,
-          "r": 1
         }
       },
       {
@@ -438,24 +399,10 @@
         }
       },
       {
-        "monster": "goblin-shieldbearer",
-        "position": {
-          "q": 1,
-          "r": 2
-        }
-      },
-      {
         "monster": "goblin-scout",
         "position": {
           "q": 1,
           "r": 4
-        }
-      },
-      {
-        "monster": "goblin-scout",
-        "position": {
-          "q": 5,
-          "r": -1
         }
       }
     ]
@@ -565,20 +512,6 @@
           "q": 1,
           "r": 1
         }
-      },
-      {
-        "monster": "skeleton-warrior",
-        "position": {
-          "q": 2,
-          "r": 1
-        }
-      },
-      {
-        "monster": "bone-priest",
-        "position": {
-          "q": 3,
-          "r": 2
-        }
       }
     ]
   },
@@ -661,24 +594,10 @@
         }
       },
       {
-        "monster": "skeleton-warrior",
-        "position": {
-          "q": 0,
-          "r": 3
-        }
-      },
-      {
         "monster": "skeleton-archer",
         "position": {
           "q": 0,
           "r": 5
-        }
-      },
-      {
-        "monster": "skeleton-archer",
-        "position": {
-          "q": 4,
-          "r": 1
         }
       }
     ]
@@ -798,34 +717,6 @@
         "position": {
           "q": -4,
           "r": 5
-        }
-      },
-      {
-        "monster": "giant-rat",
-        "position": {
-          "q": -1,
-          "r": 5
-        }
-      },
-      {
-        "monster": "giant-rat",
-        "position": {
-          "q": 5,
-          "r": -5
-        }
-      },
-      {
-        "monster": "giant-rat",
-        "position": {
-          "q": -5,
-          "r": 5
-        }
-      },
-      {
-        "monster": "giant-rat",
-        "position": {
-          "q": -3,
-          "r": -2
         }
       }
     ]

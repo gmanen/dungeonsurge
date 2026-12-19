@@ -577,43 +577,33 @@ describe("the preset parties, both ways (D28, D30)", () => {
   it("the starter party: Brakk's loadout decides which setups his companions lay", () => {
     const party = partyOf("starter");
     const needs = (member: number, skill: string) => ruleNeeds(content, party, member, skill);
-    const [brakk, dorn, finch, odo] = party as [UnitSpec, UnitSpec, UnitSpec, UnitSpec];
-    expect([brakk.name, dorn.name, finch.name, odo.name]).toEqual([
-      "Brakk",
-      "Dorn",
-      "Finch",
-      "Odo",
-    ]);
+    const [brakk, finch, odo] = party as [UnitSpec, UnitSpec, UnitSpec];
+    expect([brakk.name, finch.name, odo.name]).toEqual(["Brakk", "Finch", "Odo"]);
     // Crushing Blow pays off on Exposed and Weak, Swipe on Marked, Provoke on Blessed and Inspired.
     for (const [member, skill] of [
-      [1, "sunder"],
-      [2, "mark-target"],
-      [2, "crippling-shot"],
-      [3, "benediction"],
-      [3, "exhort"],
+      [1, "mark-target"],
+      [1, "crippling-shot"],
+      [2, "benediction"],
+      [2, "exhort"],
     ] as const) {
       expect(needs(member, skill), skill).toEqual([
         expect.objectContaining({ kind: "leaderPayoff", met: true }),
       ]);
     }
-    // Nothing of Brakk's pays off on Bleeding: Dorn keeps Gash for another leader.
-    expect(needs(1, "gash")).toEqual([{ kind: "leaderPayoff", ids: ["bleed"], met: false }]);
 
-    // Take Crushing Blow out of the loadout and Sunder and Crippling Shot go idle with it.
+    // Take Crushing Blow out of the loadout and Crippling Shot goes idle with it.
     const lighter = [
       { ...brakk, loadout: brakk.loadout.filter((id) => id !== "crushing-blow") },
-      dorn,
       finch,
       odo,
     ];
-    expect(ruleNeeds(content, lighter, 1, "sunder")[0]?.met).toBe(false);
-    expect(ruleNeeds(content, lighter, 2, "crippling-shot")[0]?.met).toBe(false);
-    expect(ruleNeeds(content, lighter, 2, "mark-target")[0]?.met).toBe(true);
+    expect(ruleNeeds(content, lighter, 1, "crippling-shot")[0]?.met).toBe(false);
+    expect(ruleNeeds(content, lighter, 1, "mark-target")[0]?.met).toBe(true);
   });
 
   it("in a fight, the Marksman of the starter party marks what Brakk attacks, and stops when Brakk drops Swipe", () => {
     const fight = (loadout?: string[]) => {
-      const [brakk, , finch] = partyOf("starter") as [UnitSpec, UnitSpec, UnitSpec];
+      const [brakk, finch] = partyOf("starter") as [UnitSpec, UnitSpec];
       return startFight(
         [
           { team: "players", at: [0, 0], spec: loadout ? { ...brakk, loadout } : brakk },
