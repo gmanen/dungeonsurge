@@ -892,6 +892,75 @@ state, every event and the number of fights. `pnpm sim --run [--seeds N]
 [--mode action|turn]` prints, per party, the runs completed, extracted and
 wiped, and per run the fights, dungeon minutes and items found.
 
+## Dungeon map (`packages/core/src/map`)
+
+The contiguous dungeon of a run (M2, second design, Guillaume 18 Dec 2026):
+one hex map in world axial coordinates, on the same grid as combat. Pure
+geometry; the run rules and the client both read it. Everything is exported
+from `run/api.ts`.
+
+| File          | What                                                                                                          |
+| ------------- | ------------------------------------------------------------------------------------------------------------- |
+| `generate.ts` | `generateDungeon(content, territory, rng)`: plan, layout, props, monster groups.                              |
+| `sight.ts`    | `isWalkable`, `seesHex`, `litHexes`, `visibleHexes`, `memberHexes` (standing members' world hexes).           |
+| `query.ts`    | `mapBounds`, `roomAt`, `corridorHexes`, `wallHexes`, `propAt`, `walkPath` (A\*, `adjacent` stops beside).     |
+| `lookup.ts`   | Per-map caches: a WeakMap keyed by `map.floor` (floor, walls, rooms), props rebuilt when `map.props` changes. |
+| `cells.ts`    | Hexes packed into numbers, and `lineIsClear`: the steps of `hexLine`, without allocating.                     |
+
+### Generation
+
+1. **Plan.** `path.legs` legs: the first heads a random compass way, each next
+   one turns a right angle (never the same way, never straight back), each
+   with `roomsPerLeg` rooms. `branches.count` side paths (at least one per
+   forced `branch` room) of `branches.rooms` rooms. Rooms `r0` (the entrance
+   template), `r1`..`rN` along the main path, then the side paths' rooms in
+   order. Forced rooms take their slot: `farthest` the main path's last room
+   (`map.end`), `middle` the main room closest to N / 2, `near` the first
+   main room, `branch` the last room of a side path; filler by weight for the
+   rest. Each room rolls its radius from its template.
+2. **Layout.** The entrance at (0, 0). Each next room is a disc of its radius
+   with its outer ring partly worn away, placed the leg's way (north is up the
+   screen: world -y) at about 30 degrees of jitter, pulled back towards the
+   leg's axis, with 2 to 5 hexes of corridor beyond a 2-hex rock gap. Rooms
+   never overlap or touch. A corridor runs middle to middle, bent once by up
+   to 2 hexes, two hexes wide a third of the time; it may touch only its two
+   rooms (and other corridors near their doorways). A side path leaves a
+   main-path room (not the last) at a right angle to its leg, each on its own
+   origin when it can. A layout that does not fit starts over with new
+   jitter. Then `loops` x rooms extra corridors (the fraction is a chance)
+   join close rooms that are not forced, so the boss room and the nook keep
+   one way in. `Room.links` lists every corridor, both ways.
+3. **Props.** The entrance's camp (`stairs-up`) in its middle, the party's
+   `start` next to it towards the way on. Per room: its template's camp in
+   the middle, a light from `biome.lights` near the middle with `litRooms`
+   chance, its chest (with its chance) against the edge, and
+   `propsPerRoom` props by weight. No prop on a corridor or a doorway (a room
+   hex next to a corridor); a blocking prop is placed only if every floor hex
+   stays reachable from `start`. Corridors get a light about every
+   `corridorLightEvery` hexes: one that blocks movement hangs on a wall hex
+   beside the corridor, one that does not stands on it.
+4. **Monsters.** Each room whose template has `encounters` picks one; its
+   monsters keep their layout around the room's middle (the encounter's
+   positions minus their mean), each moved to the nearest free walkable hex
+   of the room when its own is taken. Groups `g0`.. start `asleep`; elites
+   are copied from the encounter.
+
+The upper warrens take about 1.6 ms a dungeon (about 12 rooms, 680 floor
+hexes, 67 props). `test/map/ascii.ts` prints one:
+`pnpm --filter @dungeonsurge/core exec tsx test/map/ascii.ts <seed>`.
+
+### Sight and light
+
+Line of sight is the combat rule: nothing solid strictly between the two
+hexes on `hexLine`; solid is rock and props that `blocksSight`. Lit: within
+`explore.torchRadius` of a standing member (no line needed), or within a
+light prop's radius in its line of sight (computed once per map). Visible:
+lit floor hexes within `explore.sightRange` in a standing member's line of
+sight, every hex next to a member, and the walls next to visible floor.
+Standing members are `RunMember.pos`, or in a fight the member units'
+bodies plus `fight.centre`. `visibleHexes` with four members takes about
+0.1 ms once the map's cache is built (about 1 ms, once).
+
 ## Tests
 
 `packages/core/test/helpers.ts`: `startFight`, `spec`, `knows`, `stats`, `starterSquad`, `act`,

@@ -27,53 +27,45 @@ const todo = (name: string): never => {
 // Map (map work): generation, sight and light. Pure geometry on world hexes.
 
 /**
- * A territory's dungeon for one run: the main path of `path.legs` legs, each
- * heading one compass way (never straight back) for `roomsPerLeg` rooms,
- * corridors between consecutive rooms (1 to 2 hexes wide, may bend), side
- * paths of `branches`, a few loops, the entrance template first, forced rooms
- * placed by rule (farthest = end of the main path; middle; near; branch =
- * end of a side path), filler by weight. Rooms are blobs of their template's
- * radius. Props from the biome (never blocking a doorway or cutting the map),
- * chests, camps and lights; monster groups from each room's encounter, placed
- * near the room's middle keeping the encounter's layout where they fit.
- * Every floor hex is reachable from `start` without crossing a blocking prop.
+ * The map functions live in ../map (see docs/architecture.md, "Dungeon map").
+ *
+ * generateDungeon(content, territory, rng): a territory's dungeon for one
+ * run: the main path of `path.legs` legs, each heading one compass way (never
+ * straight back) for `roomsPerLeg` rooms, corridors between consecutive rooms
+ * (1 to 2 hexes wide, may bend), side paths of `branches`, a few loops, the
+ * entrance template first, forced rooms placed by rule (farthest = end of the
+ * main path; middle; near; branch = end of a side path), filler by weight.
+ * Rooms are blobs of their template's radius. Props from the biome (never
+ * blocking a doorway or cutting the map), chests, camps and lights; monster
+ * groups from each room's encounter, placed near the room's middle keeping
+ * the encounter's layout where they fit. Every floor hex is reachable from
+ * `start` without crossing a blocking prop.
+ *
+ * isWalkable(content, map, hex): floor, no blocking prop (cached per map).
+ * seesHex(content, map, from, to): line of sight; rock and sight-blocking
+ * props stop it (same rule as combat).
+ * litHexes(content, state): within `explore.torchRadius` of a standing party
+ * member (torches), or within a light prop's radius and in its line of sight.
+ * visibleHexes(content, state): what the party sees now (the player sees
+ * nothing else, Guillaume): hexes in a standing member's line of sight within
+ * `explore.sightRange` that are lit, plus every hex next to a member. Walls
+ * (rock next to a visible floor hex) count as seen.
  */
-export function generateDungeon(
-  _content: Content,
-  _territory: string,
-  _rng: Rng,
-): { map: DungeonMap; groups: MonsterGroup[] } {
-  return todo("generateDungeon");
-}
-
-/** Hexes a move can enter: floor, no blocking prop. Built once per map (cache it). */
-export function isWalkable(_content: Content, _map: DungeonMap, _hex: Hex): boolean {
-  return todo("isWalkable");
-}
-
-/** Line of sight between two world hexes: rock and sight-blocking props stop it (same rule as combat). */
-export function seesHex(_content: Content, _map: DungeonMap, _from: Hex, _to: Hex): boolean {
-  return todo("seesHex");
-}
-
-/**
- * Hexes lit now: within `explore.torchRadius` of a standing party member
- * (torches), or within a light prop's radius and in its line of sight.
- */
-export function litHexes(_content: Content, state: RunState): Set<HexKey> {
-  void state;
-  return todo("litHexes");
-}
-
-/**
- * What the party sees now (the player sees nothing else, Guillaume): hexes in
- * a standing member's line of sight within `explore.sightRange` that are lit,
- * plus every hex next to a member. Walls (rock next to a visible floor hex)
- * count as seen.
- */
-export function visibleHexes(_content: Content, _state: RunState): Set<HexKey> {
-  return todo("visibleHexes");
-}
+export {
+  generateDungeon,
+  isWalkable,
+  seesHex,
+  litHexes,
+  visibleHexes,
+  memberHexes,
+  mapBounds,
+  roomAt,
+  corridorHexes,
+  wallHexes,
+  propAt,
+  walkPath,
+  type MapBounds,
+} from "../map/index.ts";
 
 // ---------------------------------------------------------------------------
 // Run rules (run work).
