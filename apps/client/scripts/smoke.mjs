@@ -32,9 +32,12 @@
  *     queue), F dodges, the game speed control works, P and Esc
  *     pause and resume, and the setup screen remembers the mode.
  *  7. a dungeon run (M2) from the setup screen, which opens on one in real
- *     time with pause (D32): the auto-map, a click on a room next door, its
- *     fight (on Autoplay, or fled) handed back with Continue, the party
- *     leaving the dungeon, the end of the run, and "Keep this party".
+ *     time with pause (D32): the world screen draws the dungeon, the party
+ *     walks on the keys and the explored map grows, a click on a seen place
+ *     walks there, fights in place run on Autoplay on the same screen, a
+ *     chest or a camp next to the entrance is used if there is one, the
+ *     party leaves the dungeon, the end of the run shows the run's shape,
+ *     and "Keep this party" loads the builds into the setup.
  *
  * The sandbox passes (1 to 5) choose a single fight, turn-based, since the
  * setup screen now defaults to a run in real time.
@@ -1803,7 +1806,20 @@ async function actionTelegraph(page, origin) {
   }
 }
 
-/** Pass 7: a dungeon run (M2), from the setup screen to the end of the run. */
+/** In a run: plays any fight in place to its end on Autoplay, headless. */
+async function finishRunFights(page) {
+  return page.evaluate(() => {
+    const ds = window.__ds;
+    let fights = 0;
+    for (let i = 0; i < 400 && ds.run.fighting && ds.run.state.outcome === null; i++) {
+      if (i === 0) fights++;
+      ds.run.step(25, {}, { autoLeader: true });
+    }
+    return { fights, fighting: ds.run.fighting, outcome: ds.run.state.outcome };
+  });
+}
+
+/** Pass 7: a dungeon run (M2, one continuous dungeon), from the setup screen to its end. */
 async function dungeonRun(page, origin) {
   await page.addInitScript((quiet) => {
     localStorage.setItem("dungeonsurge.action.v2", JSON.stringify(quiet));
@@ -1822,70 +1838,164 @@ async function dungeonRun(page, origin) {
   check(label === "Start the run", `the start button says "${label}" for a run`);
   await page.click("#start");
   await page.waitForFunction(() => window.__ds?.screen === "run", null, { timeout: TIMEOUT });
+  await page.waitForSelector(".world-screen canvas", { timeout: TIMEOUT });
   const start = await page.evaluate(() => {
     const { state } = window.__ds.run;
     return {
-      at: state.at,
-      links: state.rooms[state.at]?.links ?? [],
-      drawn: document.querySelectorAll(".map-room").length,
-      here: document.querySelector(".map-room.is-here")?.getAttribute("data-room") ?? null,
+      explored: state.explored.length,
+      visible: window.__ds.run.visible().length,
+      time: state.time,
       clock: document.querySelector("[data-run-clock]")?.textContent ?? "",
+      where: document.querySelector("[data-run-where]")?.textContent ?? "",
       members: document.querySelectorAll(".run-member").length,
       party: state.party.length,
+      minimap: document.querySelector("[data-run-minimap] canvas") !== null,
     };
   });
-  check(start.here === start.at, "the map does not highlight the party's room");
-  check(start.links.length > 0, "the entrance has no door");
-  check(start.drawn >= 1 + start.links.length, "the map does not draw the rooms next door");
+  check(start.explored > 0, "the party has explored nothing at the entrance");
+  check(start.visible > 0, "the party sees nothing at the entrance");
   check(/\d+:\d\d/.test(start.clock), `the dungeon clock reads "${start.clock}"`);
+  check(start.where !== "", "the screen does not say where the leader stands");
   check(start.members === start.party, "the party panel does not list every member");
-  step(`run started at ${start.at}: ${start.drawn} rooms on the map, clock "${start.clock}"`);
-
-  const to = start.links[0];
-  await page.click(`.map-room[data-room="${to}"]`);
-  await page.waitForFunction(
-    (room) => {
-      const ds = window.__ds;
-      if (ds.screen === "run") return ds.run.state.at === room;
-      return ds.screen === "action" || ds.screen === "fight";
-    },
-    to,
-    { timeout: TIMEOUT },
+  check(start.minimap, "the world screen has no auto-map");
+  step(
+    `run started: ${start.visible} hexes in sight, ${start.explored} explored, in "${start.where}"`,
   );
-  const screen = await page.evaluate(() => window.__ds.screen);
-  if (screen === "action") {
-    await page.waitForSelector(".action-screen canvas", { timeout: TIMEOUT });
-    check(
-      (await page.$('.action-screen [data-action="flee"]')) !== null,
-      "a run's fight has no Flee button",
-    );
-    const over = await page.evaluate(() => {
-      const action = window.__ds.action;
-      action.setAuto(true);
-      for (let i = 0; i < 200 && !action.state.combat.winner; i++) action.steps(50);
-      return action.state.combat.winner;
-    });
-    if (over) {
-      await page.click('.end-screen:not([hidden]) [data-end="continue"]', { timeout: TIMEOUT });
-      step(`fight in ${to} on Autoplay: ${over} won, Continue`);
-    } else {
-      await page.click('.action-screen [data-action="flee"]');
-      step(`fight in ${to} still going: fled`);
-    }
-  } else if (screen === "fight") {
-    step(`fight in ${to} (turn-based): ${await runToEnd(page)}`);
-    await page.click('.end-screen:not([hidden]) [data-end="continue"]', { timeout: TIMEOUT });
-  } else {
-    step(`walked into ${to}: no fight`);
+  if (process.env.SMOKE_SHOTS) {
+    await page.screenshot({ path: join(process.env.SMOKE_SHOTS, "run-start.png") });
   }
-  await page.waitForFunction(
-    () => window.__ds.screen === "run" || window.__ds.screen === "runEnd",
-    null,
-    { timeout: TIMEOUT },
-  );
+
+  // The clock runs: time passes while exploring.
+  await page.waitForFunction((t) => window.__ds.run.state.time > t + 0.2, start.time, {
+    timeout: TIMEOUT,
+  });
+
+  // Walking keys by position (KeyW/A/S/D are ZQSD on AZERTY): explored grows, or the leader moves.
+  let walked = null;
+  for (const code of ["KeyD", "KeyW", "KeyA", "KeyS"]) {
+    const before = await page.evaluate(() => ({
+      explored: window.__ds.run.state.explored.length,
+      pos: window.__ds.run.state.party[0].pos,
+    }));
+    await page.keyboard.down(code);
+    await page.waitForTimeout(1200);
+    await page.keyboard.up(code);
+    await finishRunFights(page);
+    const after = await page.evaluate(() => ({
+      explored: window.__ds.run.state.explored.length,
+      pos: window.__ds.run.state.party[0].pos,
+      over: window.__ds.run.state.outcome,
+    }));
+    const moved = Math.hypot(after.pos.x - before.pos.x, after.pos.y - before.pos.y);
+    if (after.explored > before.explored || moved > 0.5) {
+      walked = { code, grown: after.explored - before.explored, moved };
+      break;
+    }
+    if (after.over) break;
+  }
+  check(walked !== null, "the walking keys do not move the party");
+  step(`walked with ${walked.code}: ${walked.moved.toFixed(1)} hexes, explored +${walked.grown}`);
+  const grown = await page.evaluate(() => window.__ds.run.state.explored.length);
+  check(grown >= start.explored, "the explored map shrank");
+
+  // A click on a seen floor hex a few steps away walks there.
+  if ((await page.evaluate(() => window.__ds.run.state.outcome)) === null) {
+    const target = await page.evaluate(() => {
+      const { state } = window.__ds.run;
+      const explored = new Set(state.explored);
+      const lead = state.party[0].pos;
+      const r = lead.y / (Math.sqrt(3) / 2);
+      const q = lead.x - r / 2;
+      const blocked = new Set(
+        state.map.props
+          .filter((p) => window.__ds.content.props.find((d) => d.id === p.prop)?.blocksMove)
+          .map((p) => `${p.hex.q},${p.hex.r}`),
+      );
+      let best = null;
+      for (const key of state.map.floor) {
+        if (!explored.has(key) || blocked.has(key)) continue;
+        const [hq, hr] = key.split(",").map(Number);
+        const d = (Math.abs(hq - q) + Math.abs(hr - r) + Math.abs(hq + hr - q - r)) / 2;
+        if (d >= 2 && d <= 5 && (!best || d > best.d)) best = { hex: { q: hq, r: hr }, d };
+      }
+      return best;
+    });
+    if (target) {
+      const at = await page.evaluate((h) => window.__ds.run.hexPage(h), target.hex);
+      check(at !== null, "the world screen gives no page point for a hex");
+      const before = await page.evaluate(() => window.__ds.run.state.party[0].pos);
+      await page.mouse.click(at.x, at.y);
+      await page.waitForFunction(
+        (b) => {
+          const run = window.__ds.run;
+          const p = run.state.party[0].pos;
+          return run.fighting || run.state.goal !== null || Math.hypot(p.x - b.x, p.y - b.y) > 0.5;
+        },
+        before,
+        { timeout: TIMEOUT },
+      );
+      await page.waitForTimeout(1500);
+      const notice = await page.evaluate(() => window.__ds.run.notice);
+      check(notice === "", `the click on a seen hex was refused: "${notice}"`);
+      step(`clicked a hex ${Math.round(target.d)} away: the party walks there`);
+    }
+  }
+  const fought = await finishRunFights(page);
+  if (fought.fights > 0) step(`a fight in place, on Autoplay: ${fought.outcome ?? "over"}`);
+
+  // A chest or a camp near the entrance, if the dungeon has one in sight.
+  if ((await page.evaluate(() => window.__ds.run.state.outcome)) === null) {
+    const prop = await page.evaluate(() => {
+      const { state } = window.__ds.run;
+      const explored = new Set(state.explored);
+      const usable = state.map.props.find((p) => {
+        const data = window.__ds.content.props.find((d) => d.id === p.prop);
+        return !p.used && (data?.chest || data?.camp) && explored.has(`${p.hex.q},${p.hex.r}`);
+      });
+      return usable ?? null;
+    });
+    if (prop) {
+      const floor = await page.evaluate((p) => {
+        const set = new Set(window.__ds.run.state.map.floor);
+        const around = [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+          [1, -1],
+          [-1, 1],
+        ].map(([dq, dr]) => ({ q: p.hex.q + dq, r: p.hex.r + dr }));
+        return around.find((h) => set.has(`${h.q},${h.r}`)) ?? null;
+      }, prop);
+      if (floor) {
+        await page.evaluate((h) => window.__ds.run.step(1, { goTo: h }), floor);
+        await page
+          .waitForSelector(`[data-use-prop="${prop.id}"]`, { timeout: 8000 })
+          .catch(() => undefined);
+        await finishRunFights(page);
+        const button = await page.$(`[data-use-prop="${prop.id}"]`);
+        if (button) {
+          const label = (await button.textContent())?.trim();
+          await button.click();
+          await page.waitForFunction(
+            (id) => window.__ds.run.events.some((e) => e.type === "propUsed" && e.prop === id),
+            prop.id,
+            { timeout: TIMEOUT },
+          );
+          step(`"${label}": done`);
+        } else {
+          step(`could not reach the ${prop.prop} near the entrance`);
+        }
+      }
+    } else {
+      step("no chest or camp in sight at the entrance");
+    }
+  }
+  await finishRunFights(page);
+
   if ((await page.evaluate(() => window.__ds.screen)) === "run") {
     const log = await page.evaluate(() => window.__ds.run.log);
-    check(log.length > 0, "the run log is empty after a move");
+    check(log.length > 0, "the run log is empty after exploring");
     await page.click('[data-run="extract"]');
     await page.waitForFunction(() => window.__ds.screen === "runEnd", null, { timeout: TIMEOUT });
   }
@@ -1893,14 +2003,17 @@ async function dungeonRun(page, origin) {
     title: document.querySelector(".run-end h2")?.textContent ?? "",
     buttons: [...document.querySelectorAll("[data-run-end]")].map((b) => b.dataset.runEnd),
     outcome: window.__ds.run?.state.outcome ?? null,
+    legs: document.querySelector("[data-run-legs] p")?.textContent ?? "",
+    line: document.querySelector("[data-run-legs] polyline") !== null,
   }));
   check(end.title !== "", "the end of the run has no title");
   check(end.outcome !== null, "the run screen ended but the run has no outcome");
+  check(end.line && end.legs !== "", "the end of the run does not draw the run's shape");
   check(
     end.buttons.join(",") === "new,keep,back",
     `the end of the run offers ${end.buttons.join(", ")}`,
   );
-  step(`end of the run: "${end.title}" (${end.outcome})`);
+  step(`end of the run: "${end.title}" (${end.outcome}), shape "${end.legs}"`);
 
   await page.click('[data-run-end="keep"]');
   await expectSetup(page);

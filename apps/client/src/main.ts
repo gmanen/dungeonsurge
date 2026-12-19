@@ -7,15 +7,7 @@
  * state from the rules core and sends commands.
  */
 import { indexContent, loadContent, type Content } from "@dungeonsurge/content";
-import {
-  createRun,
-  roomFightSetup,
-  runFightReport,
-  runSummary,
-  type CombatState,
-  type RunCommand,
-  type RunResult,
-} from "@dungeonsurge/core";
+import type { RunCommand, RunResult } from "@dungeonsurge/core";
 import { createArenaRenderer, type ArenaRenderer } from "./fight/renderer.ts";
 import { openFightScreen, type FightScreen } from "./fight/screen.ts";
 import { orderName } from "./action/orders.ts";
@@ -23,7 +15,8 @@ import { openActionScreen, type ActionScreen } from "./action/screen.ts";
 import type { ActionHook, RunHook, TestHook } from "./hook.ts";
 import { openRunEndScreen } from "./run/end.ts";
 import { keepParty } from "./run/keep.ts";
-import { openRunScreen, type RunScreen } from "./run/screen.ts";
+import { realRunCore } from "./run/core.ts";
+import { openWorldScreen, type WorldScreen } from "./run/screen.ts";
 import { createRunSession, type RunSession } from "./run/session.ts";
 import { h, replace } from "./dom.ts";
 import { formatParams, parseParams, type LinkParams } from "./params.ts";
@@ -58,7 +51,7 @@ async function boot(root: HTMLElement): Promise<void> {
   let screen: { close(): void } | null = null;
   let fightScreen: FightScreen | null = null;
   let actionScreen: ActionScreen | null = null;
-  let runScreen: RunScreen | null = null;
+  let runScreen: WorldScreen | null = null;
   /** The dungeon run being played, or the one that just ended. */
   let session: RunSession | null = null;
   let kind: TestHook["screen"] = "loading";
@@ -99,7 +92,7 @@ async function boot(root: HTMLElement): Promise<void> {
       },
       onStart: (next) => {
         model = next;
-        if (model.kind === "run") startRun();
+        if (model.kind === "run") void startRun();
         else void showFight();
       },
     });
@@ -108,137 +101,71 @@ async function boot(root: HTMLElement): Promise<void> {
   // --- a dungeon run (M2) -------------------------------------------------------
 
   /** A new run from the setup model: its territory, its party, its seed. */
-  function startRun(): void {
+  async function startRun(): Promise<void> {
     const problems = setupProblems(content, model);
     if (problems.length > 0) {
       showSetup(problems);
       return;
     }
+    let run: RunSession;
     try {
-      session = createRunSession(content, createRun(content, runChoice(content, model)));
+      run = createRunSession(
+        content,
+        realRunCore.createRun(content, runChoice(content, model)),
+        realRunCore,
+      );
+      session = run;
     } catch (error) {
       console.error(error);
       showSetup([`The run could not start: ${message(error)}`]);
       return;
     }
-    route();
-  }
-
-  /** Shows what the run's state calls for: the end of the run, the fight in progress, or the map. */
-  function route(): void {
-    const run = session;
-    if (!run) return;
+    try {
+      rendererReady ??= createArenaRenderer();
+      renderer = await rendererReady;
+    } catch (error) {
+      console.error(error);
+      showSetup([`The dungeon could not be drawn: ${message(error)}`]);
+      return;
+    }
+    if (session !== run) return;
     if (run.state.outcome !== null) showRunEnd(run);
-    else if (run.state.fight !== null) void showRunFight(run);
-    else if (runScreen && kind === "run") runScreen.refresh();
-    else showRun(run);
+    else showRun(run, renderer);
   }
 
-  /** Every run command goes through here: the session asks the core, then the screen follows the state. */
+  /** Every run command from a script goes through here, as the screen would send it. */
   function sendRun(command: RunCommand): RunResult {
     const run = session;
     if (!run) return { ok: false, error: "No run is in progress." };
-    const result = run.send(command);
-    if (result.ok) route();
-    else runScreen?.refresh();
-    return result;
+    return run.send(command);
   }
 
-  function showRun(run: RunSession): void {
+  /** The world screen: the dungeon explored in real time, its fights in place. */
+  function showRun(run: RunSession, view: ArenaRenderer): void {
     screen?.close();
     fightScreen = null;
     actionScreen = null;
     kind = "run";
     setUrl(null);
-    runScreen = openRunScreen({
-      content,
-      root,
-      session: run,
-      mode: model.mode,
-      send: (command) => {
-        sendRun(command);
-      },
-      onAbandon: () => showSetup(),
-    });
-    screen = runScreen;
-  }
-
-  /** The fight of the room the party walked into, in the chosen combat mode, laid out by the core. */
-  async function showRunFight(run: RunSession): Promise<void> {
-    const state = run.state;
-    const fight = state.fight;
-    if (!fight) return;
     try {
-      const setup = roomFightSetup(content, state);
-      rendererReady ??= createArenaRenderer();
-      renderer = await rendererReady;
-      if (session !== run || run.state !== state) return;
-      screen?.close();
-      fightScreen = null;
-      actionScreen = null;
-      runScreen = null;
-      const choice = {
-        encounter: state.rooms[fight.room]?.encounter ?? "",
-        party: state.party.map((member) => member.build),
-        seed: fight.seed,
-      };
-      /** The fight is over or fled: its report goes back to the run. */
-      const onFinish = (combat: CombatState, seconds: number, fled: boolean): void => {
-        let report;
-        try {
-          report = runFightReport(content, run.state, combat, seconds);
-        } catch (error) {
-          console.error(error);
-          showSetup([`The fight could not be handed back to the run: ${message(error)}`]);
-          return;
-        }
-        const result = sendRun(fled ? { type: "flee", report } : { type: "endFight", report });
-        // Refused (it should not be): back to the map, which says why.
-        if (!result.ok) showRun(run);
-      };
-      const ignore = (): void => undefined;
-      if (model.mode === "action") {
-        actionScreen = openActionScreen({
-          content,
-          root,
-          renderer,
-          choice,
-          setup,
-          auto: model.auto,
-          onBack: ignore,
-          onRestart: ignore,
-          onSettings: (settings) => {
-            model = { ...model, ...settings };
-          },
-          onFinish,
-        });
-        screen = actionScreen;
-        kind = "action";
-      } else {
-        fightScreen = openFightScreen({
-          content,
-          root,
-          renderer,
-          choice,
-          setup,
-          auto: model.auto,
-          speed: model.speed,
-          controlCompanions: model.controlCompanions,
-          onBack: ignore,
-          onRestart: ignore,
-          onSettings: (settings) => {
-            model = { ...model, ...settings };
-          },
-          onFinish,
-        });
-        screen = fightScreen;
-        kind = "fight";
-      }
-      setUrl(null);
+      runScreen = openWorldScreen({
+        content,
+        root,
+        renderer: view,
+        session: run,
+        auto: model.auto,
+        onSettings: (settings) => {
+          model = { ...model, ...settings };
+        },
+        onEnd: () => showRunEnd(run),
+        onAbandon: () => showSetup(),
+      });
     } catch (error) {
       console.error(error);
-      showSetup([`The fight could not start: ${message(error)}`]);
+      showSetup([`The run could not be shown: ${message(error)}`]);
+      return;
     }
+    screen = runScreen;
   }
 
   function showRunEnd(run: RunSession): void {
@@ -251,7 +178,7 @@ async function boot(root: HTMLElement): Promise<void> {
     const territory = indexContent(content).territories.get(run.state.territory);
     let summary;
     try {
-      summary = runSummary(content, run.state);
+      summary = realRunCore.runSummary(content, run.state);
     } catch (error) {
       console.error(error);
       showSetup([`The end of the run could not be shown: ${message(error)}`]);
@@ -264,7 +191,7 @@ async function boot(root: HTMLElement): Promise<void> {
       territory: territory?.name ?? run.state.territory,
       onNewRun: () => {
         model = { ...model, seed: randomSeed() };
-        startRun();
+        void startRun();
       },
       onKeepParty: () => {
         model = { ...model, slots: keepParty(content, library, run.state, summary) };
@@ -353,15 +280,32 @@ async function boot(root: HTMLElement): Promise<void> {
       get refusal() {
         return run.refusal;
       },
+      get paused() {
+        return runScreen?.paused ?? false;
+      },
+      get fighting() {
+        return run.state.fight !== null;
+      },
+      get notice() {
+        return runScreen?.notice() ?? "";
+      },
       send: (command) => sendRun(command),
+      step(count, input = {}, options) {
+        if (runScreen) return runScreen.step(count, input, options);
+        for (let i = 0; i < count && run.state.outcome === null; i++) run.step(input, options);
+        return run.state;
+      },
+      visible: () => [...run.visible()].sort(),
+      setPaused: (on) => runScreen?.setPaused(on),
+      hexPage: (hex) => runScreen?.hexPage(hex) ?? null,
     };
   };
 
   const fight = () => fightScreen?.fight ?? null;
   const action = (): ActionHook | null => {
     const shown = actionScreen;
-    if (!shown) return null;
-    const f = shown.fight;
+    const f = shown?.fight ?? runScreen?.fight ?? null;
+    if (!f) return null;
     return {
       get state() {
         return f.state;
@@ -375,7 +319,7 @@ async function boot(root: HTMLElement): Promise<void> {
         return f.log.map((line) => line.text);
       },
       get notice() {
-        return shown.notice();
+        return shown ? shown.notice() : (runScreen?.notice() ?? "");
       },
       get paused() {
         return f.paused;
@@ -405,7 +349,7 @@ async function boot(root: HTMLElement): Promise<void> {
       setPaused: (on) => f.setPaused(on),
       setAuto: (on) => f.setAuto(on),
       setSpeed: (speed) => f.setSpeed(speed),
-      pagePoint: (at) => shown.pagePoint(at),
+      pagePoint: (at) => (shown ? shown.pagePoint(at) : null),
     };
   };
   const hook: TestHook = {

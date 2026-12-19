@@ -1,18 +1,28 @@
 /**
  * The run log (M2): one sentence per `RunEvent`, like `log.ts` for a fight.
- * Names come from the run (party members' builds) and the data (rooms,
- * encounters, supplies, items, materials). Pure.
+ * Names come from the run (party members' builds, rooms, monster groups,
+ * props) and the data (room templates, encounters, props, supplies, items,
+ * materials). Pure.
  */
 import { indexContent, type Content } from "@dungeonsurge/content";
-import type { RoomId, RunEvent, RunState } from "@dungeonsurge/core";
-import { count } from "../text.ts";
+import { hexKey, type Hex, type RoomId, type RunEvent, type RunState } from "@dungeonsurge/core";
+import { andList, count } from "../text.ts";
 import { itemLabel, itemsText, materialsText, suppliesText } from "./text.ts";
 
 /** The name of a room of the run, from its template: "Rat nest". */
 export function roomName(content: Content, state: RunState, id: RoomId): string {
-  const room = state.rooms[id];
+  const room = state.map.rooms[id];
   if (!room) return "a room";
   return indexContent(content).rooms.get(room.template)?.name ?? room.template;
+}
+
+/** The room a hex belongs to, or null in a corridor. */
+export function roomAt(state: RunState, at: Hex): RoomId | null {
+  const key = hexKey(at);
+  for (const room of Object.values(state.map.rooms)) {
+    if (room.hexes.includes(key)) return room.id;
+  }
+  return null;
 }
 
 /** A party member by its place in the party: its build's name. */
@@ -20,45 +30,71 @@ export function memberName(state: RunState, member: number): string {
   return state.party[member]?.build.name ?? `Party member ${member + 1}`;
 }
 
+/** A monster group by its encounter's name: "Goblin den". */
+export function groupName(content: Content, state: RunState, id: string): string {
+  const group = state.groups.find((g) => g.id === id);
+  if (!group) return "the monsters";
+  return indexContent(content).encounters.get(group.encounter)?.name ?? group.encounter;
+}
+
+/** A prop standing on the map, by its data name ("old campfire"). */
+export function propName(content: Content, state: RunState, id: string): string {
+  const placed = state.map.props.find((p) => p.id === id);
+  const prop = placed ? indexContent(content).props.get(placed.prop) : undefined;
+  return prop?.name ?? placed?.prop ?? "thing";
+}
+
 /** "the Rat nest", but "The Crypt Gate" keeps its own article. */
-function the(name: string): string {
+export function the(name: string): string {
   return /^the\s/i.test(name) ? name : `the ${name}`;
 }
 
 /** First letter up, for a name that starts a sentence. */
-function capital(text: string): string {
+export function capital(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** "Spotted by the Goblin den!": the banner when monsters notice the party. */
+export function spottedText(content: Content, state: RunState, group: string): string {
+  return `Spotted by ${the(groupName(content, state, group))}!`;
 }
 
 const minutes = (n: number): string => count(n, "minute");
 
 /**
- * One sentence for an event. `state` is the run after the command (rooms and
- * members keep their ids, so names read the same before and after).
+ * One sentence for an event, or null for what another log shows (the fight's
+ * own events go to the fight log). `before` and `after` are the run around
+ * the step or the command: names are read from whichever still has them.
  */
-export function describeRunEvent(content: Content, state: RunState, event: RunEvent): string {
+export function describeRunEvent(
+  content: Content,
+  before: RunState,
+  after: RunState,
+  event: RunEvent,
+): string | null {
   const index = indexContent(content);
-  const room = (id: RoomId): string => the(roomName(content, state, id));
-  const who = (member: number): string => memberName(state, member);
+  const room = (id: RoomId): string => the(roomName(content, after, id));
+  const who = (member: number): string => memberName(after, member);
+  const groups = (ids: readonly string[]): string =>
+    andList(ids.map((id) => the(groupName(content, before, id))));
   switch (event.type) {
-    case "moved":
-      return `The party walks into ${room(event.to)} (${minutes(event.minutes)}).`;
-    case "roomsSeen":
-      return event.rooms.length === 1
-        ? "A door leads on to a room the map did not show."
-        : `Doors lead on to ${count(event.rooms.length, "room")} the map did not show.`;
+    case "roomEntered":
+      return `The party enters ${room(event.room)}.`;
     case "fightStarted": {
-      const encounter = index.encounters.get(event.encounter)?.name ?? event.encounter;
-      return `Monsters in ${room(event.room)}: ${encounter}. The fight begins.`;
+      const others = event.groups.filter((g) => g !== event.spottedBy);
+      const joined = others.length > 0 ? ` ${capital(groups(others))} join in.` : "";
+      return `${spottedText(content, before, event.spottedBy)} The fight begins.${joined}`;
     }
+    case "fight":
+      return null;
     case "fightWon":
-      return `${capital(room(event.room))} is cleared (${minutes(event.minutes)}).`;
-    case "fled": {
+      return `${capital(groups(event.groups))} ${event.groups.length === 1 ? "is" : "are"} beaten.`;
+    case "escaped": {
       const lost =
         event.lost.length > 0
-          ? `leaving ${itemsText(content, event.lost)} behind`
-          : "without losing anything from the pack";
-      return `The party flees ${room(event.room)} back to ${room(event.to)}, ${lost}.`;
+          ? `, leaving ${itemsText(content, event.lost)} behind`
+          : " without losing anything from the pack";
+      return `The party gets away from ${groups(event.groups)}${lost}. The monsters go back to their lair.`;
     }
     case "stoodUp":
       return `${who(event.member)} stands up again with ${event.hp} HP.`;
@@ -66,6 +102,8 @@ export function describeRunEvent(content: Content, state: RunState, event: RunEv
       return `${who(event.member)} is injured for ${count(event.injury.runs, "run")}: ${event.injury.cause}`;
     case "xpGained":
       return `${who(event.member)} gains ${event.xp} XP.`;
+    case "ambient":
+      return event.line;
     case "lootFound": {
       const parts = [
         ...event.items.map((item) => itemLabel(content, item).text),
@@ -77,8 +115,14 @@ export function describeRunEvent(content: Content, state: RunState, event: RunEv
         ? `${where}: ${parts.join("; ")}.`
         : `${where}: nothing worth taking.`;
     }
-    case "chestOpened":
-      return `The party opens the chest in ${room(event.room)}.`;
+    case "propUsed": {
+      const placed = before.map.props.find((p) => p.id === event.prop);
+      const prop = placed ? index.props.get(placed.prop) : undefined;
+      const name = the(propName(content, before, event.prop));
+      if (prop?.chest) return `The party opens ${name}.`;
+      if (prop?.camp) return `The party settles by ${name}.`;
+      return `The party uses ${name}.`;
+    }
     case "supplyUsed": {
       const name = index.supplies.get(event.supply)?.name ?? event.supply;
       return `${name} used (${event.left} left).`;
@@ -89,7 +133,7 @@ export function describeRunEvent(content: Content, state: RunState, event: RunEv
       return `The party rests for ${minutes(event.minutes)}.`;
     case "surveyed":
       return event.rooms.length > 0
-        ? `${capital(room(event.room))} is surveyed: what the ${count(event.rooms.length, "room")} next to it ${event.rooms.length === 1 ? "holds is" : "hold is"} on the map.`
+        ? `${capital(room(event.room))} is surveyed: the ${count(event.rooms.length, "room")} next to it ${event.rooms.length === 1 ? "is" : "are"} on the map.`
         : `${capital(room(event.room))} is surveyed.`;
     case "equipped": {
       const replaced =

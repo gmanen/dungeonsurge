@@ -4,7 +4,7 @@
  * data, nothing here knows an item, a material or a supply by id.
  */
 import { indexContent, type Content, type ItemInstance } from "@dungeonsurge/content";
-import type { CombatState } from "@dungeonsurge/core";
+import type { CombatState, Heading, Leg } from "@dungeonsurge/core";
 import { describeAffixEffect } from "../describe.ts";
 import { andList, count, percent, titleCase } from "../text.ts";
 
@@ -23,7 +23,50 @@ export function fleeTitle(content: Content): string {
     lost > 0
       ? ` You leave ${percent(lost)} of the items in your pack behind, picked at random,`
       : " You keep your pack,";
-  return `Run back to the room you came from.${pack} and everyone downed in this fight is injured. The monsters stay.`;
+  return `Get away from the fight.${pack} and everyone downed in this fight is injured. The monsters stay.`;
+}
+
+/** How a fight in the dungeon can be left (D16), for the fight's hint line. */
+export function escapeHint(content: Content): string {
+  const { escapeSeconds } = content.rules.run.explore;
+  return `To get away, stay out of the monsters' sight for ${count(escapeSeconds, "second")}, or reach the edge of the fight.`;
+}
+
+const HEADINGS: Record<Heading, { name: string; dx: number; dy: number }> = {
+  north: { name: "North", dx: 0, dy: -1 },
+  east: { name: "East", dx: 1, dy: 0 },
+  south: { name: "South", dx: 0, dy: 1 },
+  west: { name: "West", dx: -1, dy: 0 },
+};
+
+/** The run's shape on the global map (D14): "North 3 rooms, then East 2". */
+export function legsText(legs: readonly Leg[]): string {
+  if (legs.length === 0) return "No path";
+  return legs
+    .map((leg, i) => {
+      const heading = HEADINGS[leg.heading]?.name ?? titleCase(leg.heading);
+      // "North 3 rooms, then East 2": the unit is said once.
+      return `${heading} ${i === 0 ? count(leg.rooms, "room") : leg.rooms}`;
+    })
+    .join(", then ");
+}
+
+/**
+ * The legs as a polyline on a grid, one unit per room, from the entrance at
+ * (0, 0): screen axes (north is -y). For the small drawing on the end screen.
+ */
+export function legsPolyline(legs: readonly Leg[]): Array<{ x: number; y: number }> {
+  const points = [{ x: 0, y: 0 }];
+  let x = 0;
+  let y = 0;
+  for (const leg of legs) {
+    const way = HEADINGS[leg.heading];
+    if (!way) continue;
+    x += way.dx * leg.rooms;
+    y += way.dy * leg.rooms;
+    points.push({ x, y });
+  }
+  return points;
 }
 
 /** How long a fight lasted in the run's terms: its real time, or its rounds of `secondsPerTurn` (turn-based). */
