@@ -31,6 +31,7 @@ import {
   type PlaceMaterials,
 } from "./dungeon.ts";
 import { createFigure, type Figure, type FigureState } from "./figure.ts";
+import { createFrameList } from "./frames.ts";
 import { createHud, type Hud } from "./hud.ts";
 import { AWAY, ELEVATION, WORLD_HEX, YAW, type IsoView } from "./iso.ts";
 import { createParticles, type Particles } from "./particles.ts";
@@ -363,7 +364,7 @@ export function createStage(): Stage {
 
   // --- the loop ------------------------------------------------------------------------
 
-  const listeners = new Set<(deltaMs: number) => void>();
+  const frames = createFrameList();
   let last: ((deltaMs: number) => void) | null = null;
   let before = performance.now();
   let slow = 0;
@@ -401,10 +402,7 @@ export function createStage(): Stage {
       sprite.position.set(p[0], p[1], p[2]);
       glows.push({ sprite, left: seconds, seconds, size });
     },
-    onFrame(draw) {
-      listeners.add(draw);
-      return () => void listeners.delete(draw);
-    },
+    onFrame: (draw) => frames.add(draw),
     lastly(draw) {
       last = draw;
     },
@@ -414,7 +412,7 @@ export function createStage(): Stage {
     requestAnimationFrame(frame);
     const delta = Math.max(0, now - before);
     before = now;
-    for (const draw of [...listeners]) draw(delta);
+    frames.run(delta);
     if (!canvas.isConnected) {
       requests.clear();
       fires = [];

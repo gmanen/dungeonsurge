@@ -8,6 +8,7 @@ import { hexToPixel } from "../src/layout.ts";
 import { characterFigure, jobColors, monsterFigure } from "../src/scene/appearance.ts";
 import { isLowWall, wallMount } from "../src/scene/dungeon.ts";
 import { BODY_NAMES } from "../src/scene/figure.ts";
+import { createFrameList } from "../src/scene/frames.ts";
 import {
   arenaZoom,
   AWAY,
@@ -102,6 +103,38 @@ describe("the isometric view", () => {
     expect(figureAt(view, chest, [front])).toBe("front");
     expect(figureAt(view, worldToView(view, behind.at), [front, behind])).toBe("behind");
     expect(figureAt(view, { x: 20, y: 20 }, [front, behind])).toBeNull();
+  });
+});
+
+describe("the frame", () => {
+  it("a fight that ends during a frame does not draw again over the dungeon", () => {
+    const frames = createFrameList();
+    const drawn: string[] = [];
+    let over = false;
+    frames.add(() => {
+      if (over) stopFight();
+      drawn.push("dungeon");
+    });
+    const stopFight = frames.add(() => drawn.push("fight"));
+    frames.run(16);
+    over = true;
+    frames.run(16);
+    frames.run(16);
+    expect(drawn).toEqual(["dungeon", "fight", "dungeon", "dungeon"]);
+  });
+
+  it("a fight that starts during a frame draws from the next one", () => {
+    const frames = createFrameList();
+    let fights = 0;
+    let started = false;
+    frames.add(() => {
+      if (!started) frames.add(() => fights++);
+      started = true;
+    });
+    frames.run(16);
+    expect(fights).toBe(0);
+    frames.run(16);
+    expect(fights).toBe(1);
   });
 });
 
