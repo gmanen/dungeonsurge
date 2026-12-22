@@ -45,11 +45,55 @@
       {
         "prop": "pillar",
         "weight": 2
+      },
+      {
+        "prop": "fallen-beams",
+        "weight": 2
+      },
+      {
+        "prop": "fallen-pillar",
+        "weight": 2
+      },
+      {
+        "prop": "weapon-rack",
+        "weight": 2
+      },
+      {
+        "prop": "urns",
+        "weight": 3
+      },
+      {
+        "prop": "lectern",
+        "weight": 1
+      },
+      {
+        "prop": "sarcophagus",
+        "weight": 1
+      },
+      {
+        "prop": "cage",
+        "weight": 1
+      },
+      {
+        "prop": "well",
+        "weight": 1
+      },
+      {
+        "prop": "pallet",
+        "weight": 2
+      },
+      {
+        "prop": "mushrooms",
+        "weight": 2
+      },
+      {
+        "prop": "cocoons",
+        "weight": 2
       }
     ],
     "propsPerRoom": {
-      "min": 2,
-      "max": 6
+      "min": 4,
+      "max": 9
     },
     "lights": ["brazier", "candles", "wall-torch"],
     "litRooms": 0.5,

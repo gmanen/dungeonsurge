@@ -109,6 +109,127 @@
     "color": "#8d8d8d"
   },
   {
+    "id": "fallen-beams",
+    "name": "fallen beams",
+    "description": "Roof timbers, come down with the stones they held.",
+    "model": "fallen-beams",
+    "blocksMove": true,
+    "blocksSight": false,
+    "interests": ["stones"],
+    "glyph": "\u2260",
+    "color": "#6b4a30"
+  },
+  {
+    "id": "fallen-pillar",
+    "name": "fallen pillar",
+    "description": "It held up the ceiling, until it didn't.",
+    "model": "fallen-pillar",
+    "blocksMove": true,
+    "blocksSight": false,
+    "interests": ["stones", "curios"],
+    "glyph": "\u2550",
+    "color": "#8d8890"
+  },
+  {
+    "id": "weapon-rack",
+    "name": "weapon rack",
+    "description": "Blades gone to rust. The good ones were taken long ago.",
+    "model": "weapon-rack",
+    "blocksMove": true,
+    "blocksSight": false,
+    "interests": ["shiny", "curios"],
+    "glyph": "\u2020",
+    "color": "#8a5238"
+  },
+  {
+    "id": "urns",
+    "name": "clay urns",
+    "description": "Some still have their lids. One did not survive.",
+    "model": "urns",
+    "blocksMove": true,
+    "blocksSight": false,
+    "interests": ["containers", "curios"],
+    "glyph": "o",
+    "color": "#b06a44"
+  },
+  {
+    "id": "lectern",
+    "name": "lectern",
+    "description": "A book left open at the same page for a hundred years.",
+    "model": "lectern",
+    "blocksMove": true,
+    "blocksSight": false,
+    "interests": ["books"],
+    "glyph": "\u0393",
+    "color": "#a8693c"
+  },
+  {
+    "id": "sarcophagus",
+    "name": "sarcophagus",
+    "description": "The lid has been pushed aside.",
+    "model": "sarcophagus",
+    "blocksMove": true,
+    "blocksSight": false,
+    "interests": ["curios", "shiny"],
+    "glyph": "\u25ad",
+    "color": "#c4b8b4"
+  },
+  {
+    "id": "cage",
+    "name": "iron cage",
+    "description": "Its last guest never left.",
+    "model": "cage",
+    "blocksMove": true,
+    "blocksSight": false,
+    "interests": ["curios"],
+    "glyph": "#",
+    "color": "#4c4a58"
+  },
+  {
+    "id": "well",
+    "name": "old well",
+    "description": "The water is a long way down, and very still.",
+    "model": "well",
+    "blocksMove": true,
+    "blocksSight": false,
+    "interests": ["shiny", "stones"],
+    "glyph": "\u25ef",
+    "color": "#4a7090"
+  },
+  {
+    "id": "pallet",
+    "name": "straw pallet",
+    "description": "Somebody slept here, and left in a hurry.",
+    "model": "pallet",
+    "blocksMove": false,
+    "blocksSight": false,
+    "interests": ["containers"],
+    "glyph": "\u2592",
+    "color": "#b99a54"
+  },
+  {
+    "id": "mushrooms",
+    "name": "patch of mushrooms",
+    "description": "They like it here. Nobody else does.",
+    "model": "mushrooms",
+    "blocksMove": false,
+    "blocksSight": false,
+    "interests": ["curios"],
+    "glyph": "\u2660",
+    "color": "#b8503c"
+  },
+  {
+    "id": "cocoons",
+    "name": "silk cocoons",
+    "description": "Wrapped tight. Some of them are about the size of a goblin.",
+    "model": "cocoons",
+    "blocksMove": false,
+    "blocksSight": false,
+    "interests": ["curios"],
+    "glyph": "%",
+    "color": "#d8d6dc"
+  },
+  {
     "id": "brazier",
     "name": "brazier",
     "description": "Coals still glowing. Someone was here not long ago.",

@@ -84,6 +84,11 @@ const GESTURE_SECONDS: Record<Gesture, number> = {
   block: 0.4,
   dodge: 0.35,
   reach: 2.6,
+  // Exploring gestures last as long as the companion is busy (interactSeconds).
+  read: 3,
+  rummage: 3,
+  kick: 3,
+  inspect: 3,
 };
 
 /** Full running speed, scene units per second. */

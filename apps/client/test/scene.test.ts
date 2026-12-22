@@ -6,7 +6,7 @@ import { loadContent } from "@dungeonsurge/content";
 import { hexKey, type Hex } from "@dungeonsurge/core";
 import { hexToPixel } from "../src/layout.ts";
 import { characterFigure, jobColors, monsterFigure } from "../src/scene/appearance.ts";
-import { isLowWall } from "../src/scene/dungeon.ts";
+import { isLowWall, wallMount } from "../src/scene/dungeon.ts";
 import { BODY_NAMES } from "../src/scene/figure.ts";
 import {
   arenaZoom,
@@ -23,7 +23,14 @@ import { MODEL_BONES } from "../src/scene/models/character.ts";
 import { isHeld } from "../src/scene/models/gear.ts";
 import { HAIR_STYLES, WORN_MODELS } from "../src/scene/models/humanoid.ts";
 import { PROP_MODELS } from "../src/scene/models/props.ts";
-import { poseHumanoid, poseRat, poseSpider, type Motion } from "../src/scene/pose.ts";
+import { separate } from "../src/scene/hud.ts";
+import {
+  ACTION_GESTURES,
+  poseHumanoid,
+  poseRat,
+  poseSpider,
+  type Motion,
+} from "../src/scene/pose.ts";
 
 const content = loadContent();
 const view: IsoView = { x: 120, y: -40, zoom: 1.5, width: 800, height: 600 };
@@ -97,6 +104,50 @@ describe("walls", () => {
   });
 });
 
+describe("a wall torch", () => {
+  const room = new Set(["0,0", "1,0", "0,1", "1,1", "-1,1"]);
+  const isFloor = (h: Hex) => room.has(hexKey(h));
+  const tall = () => 2.5;
+  const low = () => 0.4;
+
+  it("hangs on the wall beside it, turned to the room", () => {
+    const mount = wallMount({ q: 0, r: 0 }, isFloor, tall);
+    expect(mount).not.toBeNull();
+    // On the edge of its hex, and what is in front of it is the hex itself.
+    expect(Math.hypot(mount?.x ?? 0, mount?.z ?? 0)).toBeCloseTo(Math.sqrt(3) / 2);
+    const out = mount?.out ?? 0;
+    expect((mount?.x ?? 0) + (Math.cos(out) * Math.sqrt(3)) / 2).toBeCloseTo(0);
+    expect((mount?.z ?? 0) + (Math.sin(out) * Math.sqrt(3)) / 2).toBeCloseTo(0);
+  });
+
+  it("set in the wall of a corridor, hangs on the face that looks on the corridor", () => {
+    const rock: Hex = { q: 1, r: -1 };
+    const mount = wallMount(rock, isFloor, tall);
+    const at = hexToPixel(rock, 1);
+    const out = mount?.out ?? 0;
+    const front = {
+      x: at.x + Math.cos(out) * Math.sqrt(3),
+      y: at.y + Math.sin(out) * Math.sqrt(3),
+    };
+    expect(
+      [...room].some((key) => {
+        const [q = 0, r = 0] = key.split(",").map(Number);
+        const p = hexToPixel({ q, r }, 1);
+        return Math.hypot(p.x - front.x, p.y - front.y) < 0.01;
+      }),
+    ).toBe(true);
+  });
+
+  it("never floats: in the middle of a room, or by a wall cut low, it gets something to stand on", () => {
+    const open = () => true;
+    expect(wallMount({ q: 0, r: 0 }, open, tall)).toBeNull();
+    expect(wallMount({ q: 0, r: 0 }, isFloor, low)).toBeNull();
+    expect(wallMount({ q: 1, r: -1 }, isFloor, low)).toBeNull();
+    const torch = PROP_MODELS["wall-torch"];
+    expect(torch?.hung?.standing.flames).toHaveLength(1);
+  });
+});
+
 describe("looks", () => {
   it("every look the data names has a model", () => {
     const wearable = (model: string) => isHeld(model) || WORN_MODELS.includes(model);
@@ -146,7 +197,18 @@ describe("poses", () => {
 
   it("every movement of every body is a finite pose", () => {
     const styles = ["slash", "thrust", "heavy", "shoot", "magic", "claw"] as const;
-    const kinds = ["strike", "cast", "hit", "block", "dodge", "reach"] as const;
+    const kinds = [
+      "strike",
+      "cast",
+      "hit",
+      "block",
+      "dodge",
+      "reach",
+      "read",
+      "rummage",
+      "kick",
+      "inspect",
+    ] as const;
     for (const pose of [poseHumanoid, poseRat, poseSpider])
       for (const style of styles)
         for (const kind of kinds)
@@ -196,5 +258,39 @@ describe("characters with a model file", () => {
   it("the figure of a character carries the model its build names, and only then", () => {
     for (const preset of content.presets)
       expect(characterFigure(content, preset).model).toBe(preset.appearance?.model);
+  });
+});
+
+describe("companions busy with props", () => {
+  const content = loadContent();
+
+  it("every interest's action has its own gesture", () => {
+    for (const interest of content.interests) {
+      expect(ACTION_GESTURES[interest.action], interest.id).toBeDefined();
+    }
+  });
+});
+
+describe("speech bubbles", () => {
+  const overlaps = (a: { x: number; bottom: number; w: number; h: number }, b: typeof a) =>
+    Math.abs(a.x - b.x) * 2 < a.w + b.w && a.bottom > b.bottom - b.h && a.bottom - a.h < b.bottom;
+
+  it("push each other apart so that every one stays readable", () => {
+    const rects = [
+      { x: 100, bottom: 200, w: 120, h: 30 },
+      { x: 120, bottom: 205, w: 140, h: 30 },
+      { x: 90, bottom: 198, w: 100, h: 45 },
+      { x: 400, bottom: 200, w: 100, h: 30 },
+    ];
+    const out = separate(rects);
+    for (let i = 0; i < out.length; i++)
+      for (let j = i + 1; j < out.length; j++) expect(overlaps(out[i]!, out[j]!)).toBe(false);
+    // Only moved up, never sideways; the one far away and the lowest keep their place.
+    out.forEach((r, i) => {
+      expect(r.x).toBe(rects[i]!.x);
+      expect(r.bottom).toBeLessThanOrEqual(rects[i]!.bottom);
+    });
+    expect(out[3]).toEqual(rects[3]);
+    expect(out[1]!.bottom).toBe(205);
   });
 });

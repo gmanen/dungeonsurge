@@ -8,6 +8,7 @@ import {
   BufferAttribute,
   BufferGeometry,
   Color,
+  DoubleSide,
   Group,
   InstancedMesh,
   Matrix4,
@@ -22,20 +23,25 @@ import {
 import { hexFromKey, hexKey, hexNeighbors, type Hex, type HexKey } from "@dungeonsurge/core";
 import { hexToPixel, pixelToHex, type Point } from "../layout.ts";
 import { AWAY } from "./iso.ts";
+import { FLOOR_DRESSING, PROP_MODELS, UNKNOWN_PROP, WALL_DRESSING } from "./models/props.ts";
 import {
-  FLOOR_DRESSING,
-  PROP_MODELS,
   SceneryBuilder,
-  UNKNOWN_PROP,
-  WALL_DRESSING,
   type Flame,
   type Matter,
   type PropModel,
   type Scenery,
-} from "./models/props.ts";
+} from "./models/scenery.ts";
+import {
+  CORNER_WEBS,
+  FALLEN_BLOCKS,
+  FLOOR_CRACKS,
+  LITTER,
+  WALL_TOPS,
+  WALL_WEAR,
+} from "./models/wear.ts";
 import type { FogField } from "./shade.ts";
 import { scatter } from "./shapes.ts";
-import { flagstones, planks, roughStone, wallStones } from "./textures.ts";
+import { cobweb, flagstones, planks, roughStone, wallStones } from "./textures.ts";
 
 export const WALL_HEIGHT = 2.5;
 export const LOW_WALL = 0.42;
@@ -48,6 +54,50 @@ export function isLowWall(wall: Hex, isFloor: (h: Hex) => boolean): boolean {
     if (isFloor(pixelToHex(p.x + AWAY.x * d, p.y + AWAY.y * d, 1))) return true;
   }
   return false;
+}
+
+/** Below this height a wall can hold neither a torch nor a banner. */
+const HOLDS = 2;
+
+/** Hexes from the centre of a hex to its edges. */
+const REACH = Math.sqrt(3) / 2;
+
+/** Where a thing hangs on a wall: the foot of the wall's face, and the way it faces. */
+export interface Mount {
+  x: number;
+  z: number;
+  /** Direction from the wall into the room, radians on the ground. */
+  out: number;
+}
+
+/**
+ * The wall face a torch placed on `hex` hangs on, or null when no wall there
+ * is tall enough to hold it. The hex may be floor, with walls around it, or
+ * the wall itself, beside a corridor. Of several faces, the one the camera
+ * sees best.
+ */
+export function wallMount(
+  hex: Hex,
+  isFloor: (h: Hex) => boolean,
+  wallHeight: (h: Hex) => number,
+): Mount | null {
+  const p = hexToPixel(hex, 1);
+  const inWall = !isFloor(hex);
+  if (inWall && wallHeight(hex) < HOLDS) return null;
+  let best: Mount | null = null;
+  let bestScore = -Infinity;
+  for (let i = 0; i < 6; i++) {
+    const d = ACROSS[i] as Hex;
+    const next = { q: hex.q + d.q, r: hex.r + d.r };
+    if (inWall ? !isFloor(next) : isFloor(next) || wallHeight(next) < HOLDS) continue;
+    const a = (Math.PI / 3) * i;
+    const out = inWall ? a : a + Math.PI;
+    const score = -(Math.cos(out) * AWAY.x + Math.sin(out) * AWAY.y);
+    if (score <= bestScore) continue;
+    bestScore = score;
+    best = { x: p.x + Math.cos(a) * REACH, z: p.y + Math.sin(a) * REACH, out };
+  }
+  return best;
 }
 
 export interface PlaceLook {
@@ -91,6 +141,15 @@ export function placeMaterials(fog: FogField): PlaceMaterials {
       stone: lambert(rough),
       wood: lambert(planks()),
       plain: fog.patch(new MeshLambertMaterial({ vertexColors: true })),
+      web: fog.patch(
+        new MeshLambertMaterial({
+          vertexColors: true,
+          map: cobweb(),
+          transparent: true,
+          depthWrite: false,
+          side: DoubleSide,
+        }),
+      ),
       glow: fog.patch(new MeshBasicMaterial({ vertexColors: true, toneMapped: false })),
     },
   };
@@ -152,8 +211,22 @@ function sceneryOf(key: string, build: (b: SceneryBuilder) => void): Scenery {
   return s;
 }
 
+/** Slow blotches over the ground, 0 to 1: where damp and dirt gathered. */
+function blotch(x: number, z: number, salt: number): number {
+  const x0 = Math.floor(x);
+  const z0 = Math.floor(z);
+  const ease = (t: number) => t * t * (3 - 2 * t);
+  const fx = ease(x - x0);
+  const fz = ease(z - z0);
+  const near = scatter(x0, z0, salt) * (1 - fx) + scatter(x0 + 1, z0, salt) * fx;
+  const far = scatter(x0, z0 + 1, salt) * (1 - fx) + scatter(x0 + 1, z0 + 1, salt) * fx;
+  return near * (1 - fz) + far * fz;
+}
+
 interface Stand {
   x: number;
+  /** Height it stands at; the floor when absent. */
+  y?: number;
   z: number;
   turn: number;
   scale: number;
@@ -171,13 +244,13 @@ function instances(
       const mesh = new InstancedMesh(geometry, materials.matter[matter], at.length);
       at.forEach((s, i) => {
         m.compose(
-          new Vector3(s.x, 0, s.z),
+          new Vector3(s.x, s.y ?? 0, s.z),
           new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), s.turn),
           new Vector3(s.scale, s.scale, s.scale),
         );
         mesh.setMatrixAt(i, m);
       });
-      mesh.castShadow = matter !== "glow";
+      mesh.castShadow = matter !== "glow" && matter !== "web";
       mesh.receiveShadow = matter !== "glow";
       mesh.computeBoundingSphere();
       group.add(mesh);
@@ -200,12 +273,14 @@ export function buildPlace(
   const low = new Map<HexKey, number>();
   for (const key of rock) {
     const h = hexFromKey(key);
-    // Broken tops: no two blocks of a cut wall are quite as high.
+    // Broken tops: no two blocks of a cut wall are quite as high, and here
+    // and there the top of a tall one has come down.
+    const fallen = scatter(h.q, h.r, 5) < 0.13 ? 0.55 + scatter(h.q, h.r, 6) * 0.6 : 0;
     low.set(
       key,
       isLowWall(h, isFloor)
-        ? LOW_WALL * (0.75 + scatter(h.q, h.r, 3) * 0.6)
-        : WALL_HEIGHT + (scatter(h.q, h.r, 4) - 0.5) * 0.22,
+        ? LOW_WALL * (0.55 + scatter(h.q, h.r, 3) * 0.9)
+        : WALL_HEIGHT - fallen + (scatter(h.q, h.r, 4) - 0.5) * 0.3,
     );
   }
 
@@ -220,6 +295,13 @@ export function buildPlace(
   const wallTone = new Color(look.wallColor);
   const tone = new Color();
   const dark = new Color();
+  const mossTone = new Color(0x6f7a4a);
+  /** The colour of a stone at a point: `c` under the damp and the moss of the place. */
+  const worn = (c: Color, x: number, z: number, damp = 1): Color => {
+    c.multiplyScalar(1 - 0.34 * damp * Math.max(0, blotch(x * 0.45, z * 0.45, 7) * 2 - 0.9));
+    const green = Math.max(0, blotch(x * 0.3, z * 0.3, 8) * 2.4 - 1.5) * damp;
+    return c.lerp(mossTone, Math.min(0.45, green * 0.6));
+  };
 
   const hexagon = (soup: Soup, p: Point, y: number, size: number, c: Color, uv: number) => {
     for (let i = 0; i < 6; i++) {
@@ -244,12 +326,13 @@ export function buildPlace(
       const a = ACROSS[(i + 5) % 6] as Hex;
       const b = ACROSS[i % 6] as Hex;
       const walls = [a, b].filter((d) => !isFloor({ q: h.q + d.q, r: h.r + d.r })).length;
-      return dark.copy(tone).multiplyScalar(walls > 0 ? 0.6 : 1);
+      const [x, z] = corner(p, i);
+      return worn(dark.copy(tone).multiplyScalar(walls > 0 ? 0.6 : 1), x, z);
     };
     for (let i = 0; i < 6; i++) {
       const [ax, az] = corner(p, i);
       const [bx, bz] = corner(p, i + 1);
-      soup.vertex(p.x, 0, p.y, UP, p.x * 0.22, -p.y * 0.22, tone);
+      soup.vertex(p.x, 0, p.y, UP, p.x * 0.22, -p.y * 0.22, worn(dark.copy(tone), p.x, p.y));
       soup.vertex(bx, 0, bz, UP, bx * 0.22, -bz * 0.22, shade(i + 1));
       soup.vertex(ax, 0, az, UP, ax * 0.22, -az * 0.22, shade(i));
     }
@@ -284,7 +367,7 @@ export function buildPlace(
         ];
         for (const [x, y, z, c] of q) wall.vertex(x, y, z, n, along(x, z), y * 0.31, c);
       };
-      dark.copy(tone).multiplyScalar(0.55);
+      worn(dark.copy(tone).multiplyScalar(0.55), (ax + bx) / 2, (az + bz) / 2, 1.6);
       const foot = Math.min(height, beside + 0.35);
       face(beside, foot, dark, tone);
       if (height > foot) face(foot, height, tone, tone);
@@ -352,43 +435,82 @@ export function buildPlace(
     s.at.push(at);
   };
 
-  /** Stands a wall that faces a floor, seen by the camera: for things hung on walls. */
-  const dressed: Stands = new Map();
-  for (const [key, height] of low) {
-    if (height < 2) continue;
-    const h = hexFromKey(key);
-    if (scatter(h.q, h.r, 21) > 0.2) continue;
-    const p = hexToPixel(h, 1);
+  /** The face of a wall that looks on a floor, if the camera sees it well: for things hung there. */
+  function faceSeen(h: Hex, p: Point): Mount | null {
     for (let i = 0; i < 6; i++) {
       const d = ACROSS[i] as Hex;
       if (!isFloor({ q: h.q + d.q, r: h.r + d.r })) continue;
-      const a = (Math.PI / 3) * i;
-      const n = { x: Math.cos(a), y: Math.sin(a) };
-      if (n.x * AWAY.x + n.y * AWAY.y > -0.4) continue;
-      const pick = Math.floor(scatter(h.q, h.r, 22) * WALL_DRESSING.length);
-      const reach = Math.sqrt(3) / 2;
-      stand(dressed, `wall-${pick}`, (b) => WALL_DRESSING[pick]?.build(b, 0), {
-        x: p.x + n.x * reach,
-        z: p.y + n.y * reach,
-        turn: Math.PI / 2 - a,
-        scale: 1,
+      const out = (Math.PI / 3) * i;
+      const x = Math.cos(out);
+      const y = Math.sin(out);
+      if (x * AWAY.x + y * AWAY.y <= -0.4) return { x: p.x + x * REACH, z: p.y + y * REACH, out };
+    }
+    return null;
+  }
+
+  const dressed: Stands = new Map();
+  for (const [key, height] of low) {
+    const h = hexFromKey(key);
+    const p = hexToPixel(h, 1);
+    const broken = height < WALL_HEIGHT - 0.4;
+    if (scatter(h.q, h.r, 33) < (broken ? 0.7 : 0)) {
+      const pick = Math.floor(scatter(h.q, h.r, 34) * WALL_TOPS.length);
+      stand(dressed, `top-${pick}`, (b) => WALL_TOPS[pick]?.build(b, 0), {
+        x: p.x,
+        y: height - 0.02,
+        z: p.y,
+        turn: scatter(h.q, h.r, 35) * 6.28,
+        scale: 0.85 + scatter(h.q, h.r, 36) * 0.25,
       });
-      break;
+    }
+    const mount = isLowWall(h, isFloor) ? null : faceSeen(h, p);
+    if (!mount) continue;
+    const at: Stand = { x: mount.x, z: mount.z, turn: Math.PI / 2 - mount.out, scale: 1 };
+    if (broken) stand(dressed, "fallen", (b) => FALLEN_BLOCKS.build(b, 0), at);
+    if (height < HOLDS) continue;
+    const roll = scatter(h.q, h.r, 21);
+    if (roll < 0.16) {
+      const pick = Math.floor(scatter(h.q, h.r, 22) * WALL_DRESSING.length);
+      stand(dressed, `wall-${pick}`, (b) => WALL_DRESSING[pick]?.build(b, 0), at);
+    } else if (roll < 0.66 && !broken) {
+      const pick = Math.floor(scatter(h.q, h.r, 22) * WALL_WEAR.length);
+      stand(dressed, `wear-${pick}`, (b) => WALL_WEAR[pick]?.build(b, 0), at);
     }
   }
   for (const key of floor) {
     const h = hexFromKey(key);
-    if (scatter(h.q, h.r, 23) > 0.17) continue;
-    const pick = Math.floor(scatter(h.q, h.r, 24) * FLOOR_DRESSING.length);
-    // Drains and bones are rarer than pebbles.
-    if (pick > 2 && scatter(h.q, h.r, 25) > 0.35) continue;
     const p = hexToPixel(h, 1);
-    stand(dressed, `floor-${pick}`, (b) => FLOOR_DRESSING[pick]?.build(b, 0), {
-      x: p.x + (scatter(h.q, h.r, 26) - 0.5) * 0.7,
-      z: p.y + (scatter(h.q, h.r, 27) - 0.5) * 0.7,
-      turn: scatter(h.q, h.r, 28) * 6.28,
-      scale: 0.85 + scatter(h.q, h.r, 29) * 0.3,
-    });
+    // Something lying at a point of this hex, turned any way.
+    const lay = (kind: string, models: readonly PropModel[], salt: number, spread: number) => {
+      const pick = Math.floor(scatter(h.q, h.r, salt) * models.length);
+      stand(dressed, `${kind}-${pick}`, (b) => models[pick]?.build(b, 0), {
+        x: p.x + (scatter(h.q, h.r, salt + 1) - 0.5) * spread,
+        z: p.y + (scatter(h.q, h.r, salt + 2) - 0.5) * spread,
+        turn: scatter(h.q, h.r, salt + 3) * 6.28,
+        scale: 0.85 + scatter(h.q, h.r, salt + 4) * 0.35,
+      });
+    };
+    if (scatter(h.q, h.r, 23) < 0.27) lay("crack", FLOOR_CRACKS, 40, 0.8);
+    // Dirt gathers along walls and in corners.
+    const walls = ACROSS.filter((d) => !isFloor({ q: h.q + d.q, r: h.r + d.r })).length;
+    const roll = scatter(h.q, h.r, 24);
+    if (roll < 0.14 + Math.min(walls, 3) * 0.1) lay("litter", LITTER, 50, 0.7);
+    else if (roll > 0.95) lay("floor", FLOOR_DRESSING, 60, 0.6);
+    // Cobwebs, high up where two standing walls meet.
+    for (let i = 0; i < 6; i++) {
+      const stands = [ACROSS[(i + 5) % 6] as Hex, ACROSS[i] as Hex].every((d) => {
+        return (low.get(hexKey({ q: h.q + d.q, r: h.r + d.r })) ?? 0) > 2.3;
+      });
+      if (!stands || scatter(h.q, h.r, 70 + i) > 0.6) continue;
+      const [x, z] = corner(p, i);
+      const pick = scatter(h.q, h.r, 80 + i) < 0.6 ? 0 : 1;
+      stand(dressed, `web-${pick}`, (b) => CORNER_WEBS[pick]?.build(b, 0), {
+        x,
+        z,
+        turn: Math.atan2(p.x - x, p.y - z),
+        scale: 1,
+      });
+    }
   }
   group.add(instances(dressed, materials));
 
@@ -431,15 +553,28 @@ export function buildPlace(
       flames = [];
       const stands: Stands = new Map();
       for (const prop of props) {
-        const model = PROP_MODELS[prop.model] ?? UNKNOWN_PROP;
+        const named = PROP_MODELS[prop.model] ?? UNKNOWN_PROP;
         const { hex } = prop;
         const p = hexToPixel(hex, 1);
+        let model = named;
+        let kind = prop.model;
+        let mount: Mount | null = null;
+        if (named.hung) {
+          mount = wallMount(hex, isFloor, (h) => low.get(hexKey(h)) ?? 0);
+          if (mount) {
+            p.x = mount.x + Math.cos(mount.out) * named.hung.back;
+            p.y = mount.z + Math.sin(mount.out) * named.hung.back;
+          } else {
+            model = named.hung.standing;
+            kind += "-standing";
+          }
+        }
         const variant = Math.floor(scatter(hex.q, hex.r, 32) * (model.variants ?? 1));
-        const turn = facing(model, hex);
+        const turn = mount ? Math.PI / 2 - mount.out : facing(model, hex);
         const used = prop.used && model.used ? model.used : null;
         stand(
           stands,
-          `${prop.model}-${used ? "used" : variant}`,
+          `${kind}-${used ? "used" : variant}`,
           used ?? ((b) => model.build(b, variant)),
           { x: p.x, z: p.y, turn, scale: 1 },
         );

@@ -22,6 +22,8 @@ import { characterFigure, monsterFigure, type FigureSpec } from "../scene/appear
 import { rockAround } from "../scene/dungeon.ts";
 import { WORLD_HEX, worldToView } from "../scene/iso.ts";
 import { createGroundPen } from "../scene/pen.ts";
+import type { PlateItem } from "../scene/hud.ts";
+import { ACTION_GESTURES } from "../scene/pose.ts";
 import { scatter } from "../scene/shapes.ts";
 import { colorNumber } from "../text.ts";
 import { THEME } from "../theme.ts";
@@ -56,8 +58,8 @@ export interface WorldFrame {
 
 export interface WorldView {
   draw(frame: WorldFrame): void;
-  /** A party member rummages, picks something up, leafs through a book. */
-  reach(member: number): void;
+  /** A party member busy with a prop: rummages, picks something up, leafs through a book (interests.json `action`). */
+  interact(member: number, action: string, seconds: number): void;
   close(): void;
 }
 
@@ -203,6 +205,7 @@ export function createWorldView(
   }
 
   function drawParty(frame: WorldFrame): void {
+    const speech: PlateItem[] = [];
     frame.state.party.forEach((member, i) => {
       const at = frame.members[i];
       const key = memberKey(i);
@@ -235,15 +238,15 @@ export function createWorldView(
       const said = frame.bubbles.find((b) => b.member === i);
       if (!said) return;
       const head = worldToView(view, at, figure.height);
-      hud.add(4, (pen) =>
-        pen.plate(
-          said.text,
-          { x: head.x, y: head.y - 10 },
-          { size: 13, color: 0x1a1a1a, weight: 500 },
-          { fill: 0xf4efe4, edge: 0x1a1a1a, wrap: 200, tail: true },
-        ),
-      );
+      speech.push({
+        text: said.text,
+        at: { x: head.x, y: head.y - 10 },
+        ink: { size: 13, color: 0x1a1a1a, weight: 500 },
+        box: { fill: 0xf4efe4, edge: 0x1a1a1a, wrap: 200, tail: true },
+      });
     });
+    // All at once, so that bubbles close together push each other apart.
+    if (speech.length > 0) hud.add(4, (pen) => pen.plates(speech));
   }
 
   return {
@@ -264,7 +267,8 @@ export function createWorldView(
         stage.fire({ at, size: flame.size, radius: 2 + flame.size * 2.4, weight: 1 });
       }
     },
-    reach: (member) => stage.find(memberKey(member))?.play("reach"),
+    interact: (member, action, seconds) =>
+      stage.find(memberKey(member))?.play(ACTION_GESTURES[action] ?? "reach", seconds),
     close() {
       place.dispose();
       rings.mesh.removeFromParent();

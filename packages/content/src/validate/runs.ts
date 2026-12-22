@@ -129,6 +129,12 @@ export const checkRuns: Checker = ({ c, err, ids }) => {
     }
   }
 
+  // Exploring.
+  const { rest } = c.rules.run.explore.roam;
+  if (rest.min > rest.max) {
+    err(`rules.run.explore.roam: rest.min ${rest.min} is above rest.max ${rest.max}`);
+  }
+
   // Room templates.
   const encounters = new Map(c.encounters.map((e) => [e.id, e]));
   /** Hexes in a room of this radius: the centre and its rings. */
