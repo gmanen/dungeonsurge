@@ -1054,9 +1054,12 @@ queries is gathered in `rules.ts`, to be moved into core when convenient.
     (`isLowWall`). A model with `hung` hangs on a wall (`wallMount`) or, where
     no wall is tall enough, shows its `standing` model. `models/scenery.ts`
     holds the building blocks, `models/relics.ts` the furniture left behind
-    and `models/wear.ts` the age of the place (cracks, moss, cobwebs, fallen
-    blocks), which `buildPlace` scatters from the hexes' coordinates: the
-    same dungeon always looks the same. `shade.ts` puts the fog of war in every material.
+    and `models/wear.ts` the age of the place (fallen fragments, moss, damp,
+    cobwebs), which `buildPlace` scatters from the hexes' coordinates: the
+    same dungeon always looks the same. Cracks and missing pieces are not laid
+    on top: `textures.ts` paints them stone by stone, so that a break ends at
+    its stone's edges and keeps its colour. `floorSlab` tells where the slabs
+    are, for what is let into one (`models/grate.ts`). `shade.ts` puts the fog of war in every material.
   - `appearance.ts` (pure): what somebody looks like, from the data (`figure`
     of a monster; `appearance`, job `colors` and item `model` of a
     character). `models/humanoid.ts`, `models/beasts.ts` and `models/gear.ts`
