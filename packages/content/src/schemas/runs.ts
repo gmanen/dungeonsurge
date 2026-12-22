@@ -82,7 +82,15 @@ export const LootTableSchema = z.strictObject({
 export const InterestSchema = z.strictObject({
   id: Id,
   name: z.string().min(1),
+  /** What the run log says a companion did ({name}, {prop}). */
   lines: z.array(z.string().min(1)).min(1),
+  /** The animation the companion plays at the prop (the client maps it to a gesture). */
+  action: Id,
+  /**
+   * Said aloud only when another companion stands close: a line and the
+   * other's reply ({name}, {other}, {prop}).
+   */
+  chatter: z.array(z.strictObject({ say: z.string().min(1), reply: z.string().min(1) })).min(1),
 });
 
 /** A thing standing in the dungeon: furniture, debris, a chest, a brazier. Occupies one hex. */

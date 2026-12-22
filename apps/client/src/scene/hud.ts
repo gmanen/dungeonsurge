@@ -36,10 +36,65 @@ export interface HudPen {
       tail?: boolean;
     },
   ): number;
+  /**
+   * Several plates at once (speech bubbles) that push each other apart: a
+   * plate that would overlap one nearer its anchor moves up above it, so
+   * all of them stay readable. Its tail still points at its own anchor.
+   */
+  plates(items: readonly PlateItem[]): void;
   bar(at: Point, width: number, height: number, share: number, color: number): void;
   dot(at: Point, radius: number, color: number, edge?: number): void;
   star(at: Point, radius: number, color: number): void;
   cross(at: Point, radius: number, width: number, color: number, alpha?: number): void;
+}
+
+export interface PlateBox {
+  fill: number;
+  edge: number;
+  alpha?: number;
+  pad?: number;
+  wrap?: number;
+  tail?: boolean;
+}
+
+export interface PlateItem {
+  text: string;
+  at: Point;
+  ink: HudInk;
+  box: PlateBox;
+}
+
+/** A plate's place: centre x, bottom y, size. */
+export interface PlateRect {
+  x: number;
+  bottom: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * Moves rects up until none overlaps another, keeping each as low (near its
+ * anchor) as it can. The lowest anchors keep their place first. Pure.
+ */
+export function separate(rects: readonly PlateRect[], gap = 4): PlateRect[] {
+  const order = rects.map((r, i) => i).sort((a, b) => rects[b]!.bottom - rects[a]!.bottom || a - b);
+  const placed: PlateRect[] = [];
+  const out: PlateRect[] = rects.map((r) => ({ ...r }));
+  for (const i of order) {
+    const r = out[i]!;
+    for (let tries = 0; tries < rects.length + 1; tries++) {
+      const hit = placed.find(
+        (p) =>
+          Math.abs(p.x - r.x) * 2 < p.w + r.w + gap * 2 &&
+          r.bottom > p.bottom - p.h - gap &&
+          r.bottom - r.h < p.bottom + gap,
+      );
+      if (!hit) break;
+      r.bottom = hit.bottom - hit.h - gap;
+    }
+    placed.push(r);
+  }
+  return out;
 }
 
 export interface Hud {
@@ -130,6 +185,33 @@ export function createHud(): Hud {
         ctx.fillText(line, x, top + pad * 0.7 + lineHeight * (i + 0.5) + ink.size * 0.05),
       );
       return top;
+    },
+    plates(items) {
+      const sized = items.map((item) => {
+        font(item.ink);
+        const pad = item.box.pad ?? 5;
+        const lines = item.box.wrap ? wrapLines(item.text, item.box.wrap) : [item.text];
+        const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + pad * 2.6;
+        const h = lines.length * item.ink.size * 1.25 + pad * 1.4;
+        return { x: item.at.x, bottom: item.at.y, w, h };
+      });
+      const moved = separate(sized);
+      items.forEach((item, i) => {
+        const r = moved[i] as PlateRect;
+        const lifted = sized[i]!.bottom - r.bottom;
+        if (lifted > 1 && item.box.tail) {
+          // A thin stalk from the lifted plate down to its speaker.
+          ctx.globalAlpha = 0.7;
+          ctx.strokeStyle = css(item.box.edge);
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(item.at.x, r.bottom);
+          ctx.lineTo(item.at.x, item.at.y);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+        pen.plate(item.text, { x: r.x, y: r.bottom }, item.ink, item.box);
+      });
     },
     bar(at, w, h, share, color) {
       ctx.fillStyle = "rgba(0, 0, 0, 0.8)";

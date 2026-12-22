@@ -321,6 +321,20 @@ describe("biomes", () => {
   });
 });
 
+describe("exploring", () => {
+  it("a companion's rest at a spot cannot have a minimum above its maximum", () => {
+    fires(
+      (d) => (d.rules.run.explore.roam.rest = { min: 9, max: 2 }),
+      "rest.min 9 is above rest.max 2",
+    );
+  });
+
+  it("an interest names the animation of what a companion does, and what it says to another", () => {
+    expect(issuesFor((d) => delete d.interests[0].action).join(" ")).toContain("action");
+    expect(issuesFor((d) => (d.interests[0].chatter = [])).join(" ")).toContain("chatter");
+  });
+});
+
 describe("companion personalities", () => {
   const companion = (d: Record<string, any>) => d.presets.find((b: any) => b.personality);
 

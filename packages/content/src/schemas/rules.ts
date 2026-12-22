@@ -153,6 +153,23 @@ export const RunRulesSchema = z.strictObject({
     followDistance: PositiveInt,
     /** A companion does something with a prop of its interests at most this often, each. */
     ambientSeconds: z.number().positive(),
+    /** Walking speed while exploring, times the fight walking speed. */
+    walkFactor: z.number().positive(),
+    /** In a room, companions wander about the leader instead of trailing it. */
+    roam: z.strictObject({
+      /** Hexes from the leader a companion may wander. */
+      radius: PositiveInt,
+      /** Hexes kept between a companion's spot and anyone else's. */
+      spacing: PositiveInt,
+      /** Wandering speed, times its walking speed. */
+      pace: z.number().positive().max(1),
+      /** Seconds it stays at a spot before wandering on. */
+      rest: z.strictObject({ min: z.number().nonnegative(), max: z.number().nonnegative() }),
+    }),
+    /** Seconds a companion spends at a prop it toys with. */
+    interactSeconds: z.number().positive(),
+    /** Another companion this close (hexes) makes a companion at a prop say something aloud. */
+    chatRange: PositiveInt,
     /** Dungeon minutes per second of exploring (the run clock, D3). */
     minutesPerSecond: z.number().nonnegative(),
   }),

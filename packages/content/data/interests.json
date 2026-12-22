@@ -6,6 +6,21 @@
       "{name} leafs through {prop}.",
       "{name} squints at {prop}, mouthing the words.",
       "{name} tucks a loose page from {prop} into a pocket."
+    ],
+    "action": "read",
+    "chatter": [
+      {
+        "say": "Listen to this: \"{prop} holds no comfort.\" Cheerful.",
+        "reply": "Put it back, {name}."
+      },
+      {
+        "say": "{other}, someone wrote in the margins here.",
+        "reply": "Anything useful?"
+      },
+      {
+        "say": "This one's in a script I've never seen.",
+        "reply": "Then it can wait for town."
+      }
     ]
   },
   {
@@ -15,6 +30,21 @@
       "{name} turns over {prop}, curious.",
       "{name} lingers over {prop}.",
       "{name} taps {prop} and listens."
+    ],
+    "action": "inspect",
+    "chatter": [
+      {
+        "say": "{other}, look at this. Old work, and fine.",
+        "reply": "Fine enough to carry?"
+      },
+      {
+        "say": "Who leaves something like this down here?",
+        "reply": "Someone who didn't come back."
+      },
+      {
+        "say": "Feels warm. Is that odd?",
+        "reply": "Everything down here is odd."
+      }
     ]
   },
   {
@@ -24,6 +54,21 @@
       "{name} kicks a stone off {prop}.",
       "{name} picks a stick out of {prop} and swings it.",
       "{name} skims a pebble from {prop} down the corridor."
+    ],
+    "action": "kick",
+    "chatter": [
+      {
+        "say": "Bet I can hit that wall from here.",
+        "reply": "Bet you can't."
+      },
+      {
+        "say": "{other}, catch!",
+        "reply": "Not now!"
+      },
+      {
+        "say": "Good stick. I'm keeping it.",
+        "reply": "You said that about the last one."
+      }
     ]
   },
   {
@@ -33,6 +78,21 @@
       "{name} spots something glinting in {prop}.",
       "{name} rubs the dust off {prop} to see it shine.",
       "{name} pockets a bright bead from {prop}."
+    ],
+    "action": "pick-up",
+    "chatter": [
+      {
+        "say": "{other}, it glitters!",
+        "reply": "Most of what glitters down here bites."
+      },
+      {
+        "say": "Mine. I saw it first.",
+        "reply": "Nobody's arguing."
+      },
+      {
+        "say": "Polished up, this might fetch something.",
+        "reply": "If we get it out of here."
+      }
     ]
   },
   {
@@ -42,6 +102,21 @@
       "{name} rummages through {prop}.",
       "{name} pries the lid of {prop} and peers in.",
       "{name} pulls a rag out of {prop}, then drops it."
+    ],
+    "action": "rummage",
+    "chatter": [
+      {
+        "say": "Empty. Again.",
+        "reply": "They always are."
+      },
+      {
+        "say": "{other}, give me a hand with this lid.",
+        "reply": "Careful, it might be nesting rats."
+      },
+      {
+        "say": "Smells like old grain and older rats.",
+        "reply": "Then close it."
+      }
     ]
   }
 ]

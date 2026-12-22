@@ -117,6 +117,18 @@ export interface RunMember {
   angle: number;
 }
 
+/** A companion's own wandering while the party explores a room. */
+export interface Roam {
+  /** The hex it walks to, or null when it stands about. */
+  to: Hex | null;
+  /** The prop it walks over to, to toy with it. */
+  prop: string | null;
+  /** It stays where it is until then. */
+  restUntil: number;
+  /** Busy at a prop until then. */
+  busyUntil: number;
+}
+
 /** What the party carries out only if it leaves (D2: at risk until extraction). */
 export interface Pack {
   items: ItemInstance[];
@@ -162,6 +174,10 @@ export interface RunState {
   fight: LocalFight | null;
   /** Per companion (party index), the time its next ambient interaction may happen. */
   ambientAt: Record<number, number>;
+  /** Per companion (party index), what it does while the party explores a room. */
+  roam: Record<number, Roam>;
+  /** Props a companion has toyed with, and who: none toys with the same one twice. */
+  touched: Record<string, number[]>;
   /** The boss room's fight has been won. */
   complete: boolean;
   /** Exploring is paused (D32). In a fight the pause is `fight.action.paused`; see `isPaused`, `withPaused`. */
@@ -206,7 +222,18 @@ export type RunEvent =
   | { type: "injured"; member: number; injury: Injury }
   | { type: "xpGained"; member: number; xp: number }
   /** A companion did something with a prop it likes (flavour). `line` is the sentence. */
-  | { type: "ambient"; member: number; prop: string; line: string }
+  | {
+      type: "ambient";
+      member: number;
+      prop: string;
+      /** The animation to play (interests.json `action`). */
+      action: string;
+      /** For the log: what it did. */
+      line: string;
+      /** Said aloud, only when another companion stands close, who answers. */
+      say?: string;
+      reply?: { member: number; line: string };
+    }
   | {
       type: "lootFound";
       source: "fight" | "chest";
