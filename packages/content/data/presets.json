@@ -7,7 +7,8 @@
       "hair": "spiky",
       "hairColor": "#7a3b1e",
       "skin": "#e8b48c",
-      "eyes": "#3f7a4a"
+      "eyes": "#3f7a4a",
+      "model": "brakk"
     },
     "level": 12,
     "jobs": ["adventurer", "warrior"],
@@ -730,7 +731,8 @@
       "hair": "short",
       "hairColor": "#a85a2c",
       "skin": "#e4ae84",
-      "eyes": "#6a5030"
+      "eyes": "#6a5030",
+      "model": "dorn"
     },
     "level": 12,
     "jobs": ["shieldbearer"],
@@ -843,7 +845,8 @@
       "hair": "swept",
       "hairColor": "#d8a040",
       "skin": "#f0c49c",
-      "eyes": "#4a8a4a"
+      "eyes": "#4a8a4a",
+      "model": "finch"
     },
     "level": 12,
     "jobs": ["marksman"],
@@ -960,7 +963,8 @@
       "hair": "bald",
       "hairColor": "#3c2c20",
       "skin": "#7c4c32",
-      "eyes": "#5a4030"
+      "eyes": "#5a4030",
+      "model": "odo"
     },
     "level": 12,
     "jobs": ["chaplain"],

@@ -1068,9 +1068,9 @@ queries is gathered in `rules.ts`, to be moved into core when convenient.
     cannot. The same poses move both: a plain set of bones sits where the
     model has its joints, and `sync` passes their turns on.
     To add one: export it from VRoid Studio as VRM 1.0, run
-    `python3 tools/pack-character.py <export>.vrm
-apps/client/public/characters/<model>.glb [leggings colour]`, and name it
-    in the preset.
+    `python3 tools/pack-character.py <Model>.vrm` and name the model in the
+    preset. `tools/characters.json` says how each one is dressed: the dyes of
+    its clothes and the leggings, if any.
   - `pen.ts` draws marks on the ground, `hud.ts` what is written over the
     scene (bars, names, speech), `particles.ts` sparks and flames.
   - `fight/renderer.ts` shows a fight on that stage; in the sandbox it builds

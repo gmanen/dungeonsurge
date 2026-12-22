@@ -1,22 +1,35 @@
 #!/usr/bin/env python3
 """Makes a VRoid Studio export small enough for the game.
 
-    python3 tools/pack-character.py Isolde.vrm apps/client/public/characters/isolde.glb '#2c3350'
+    python3 tools/pack-character.py Isolde.vrm
 
-The colour, if given, paints leggings on the legs, up to the waist: the game's
-camera sees characters fall and sit. Needs Pillow. Keeps the mesh, the bones, the swinging hair and cloth, and the
-few face shapes the game plays. Leaves out what the game's own shading does
-not use (normal maps, the thumbnail, VRoid's materials) and saves the
-textures as WebP, at most 1024 pixels wide.
+Writes apps/client/public/characters/isolde.glb, and dresses the character as
+characters.json, beside this file, says for "isolde":
+
+- "legs" paints leggings of that colour on the skin below the waist: the
+  game's camera sees characters fall and sit.
+- "dye" recolours clothes, in order. "cloth" is the material's name
+  in the export, "only" the part to dye ("all", "black", "grey" or "red", which leave
+  gold and silver trimmings alone), "box" a part of the picture to keep to.
+- "hide" leaves out the skin drawn from that part of the skin's picture, where
+  a coat is too tight to cover it.
+
+Needs Pillow and numpy. Keeps the mesh, the bones, the swinging hair and
+cloth, and the few face shapes the game plays. Leaves out what the game's own
+shading does not use (normal maps, the thumbnail, VRoid's materials) and saves
+the textures as WebP, at most 1024 pixels wide.
 """
 
 import io
 import json
 import struct
 import sys
+from pathlib import Path
 
+import numpy as np
 from PIL import Image, ImageColor, ImageDraw, ImageFilter
 
+ROOT = Path(__file__).resolve().parent.parent
 LARGEST = 1024
 KEPT_FACES = ("blink", "happy", "angry", "surprised", "aa")
 COMPONENTS = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
@@ -71,7 +84,54 @@ def leggings(gltf, binary, material, image, colour):
     return Image.merge("RGBA", (*skin, alpha))
 
 
-def pack(source, target, legs=None):
+def ramp(values, start, end):
+    """0 up to start, 1 from end on, and a straight line between."""
+    return np.clip((values - start) / (end - start), 0, 1)
+
+
+def dye(image, only, colour, box=(0, 0, 1, 1)):
+    """Gives part of a cloth another colour, keeping its folds and trimmings."""
+    pixels = np.asarray(image.convert("RGBA"), dtype=np.float32) / 255
+    left, top, right, bottom = (
+        round(edge * size) for edge, size in zip(box, (image.width, image.height) * 2)
+    )
+    area = pixels[top:bottom, left:right]
+    rgb = area[..., :3]
+    light, dark = rgb.max(axis=2), rgb.min(axis=2)
+    chroma = light - dark
+    plain = 1 - ramp(chroma, 0.07, 0.13)
+    red = (rgb[..., 0] - np.maximum(rgb[..., 1], rgb[..., 2])) / np.maximum(chroma, 1e-3)
+    part = {
+        "all": np.ones_like(light),
+        "black": plain * (1 - ramp(light, 0.3, 0.4)),
+        "grey": plain * ramp(light, 0.3, 0.4) * (1 - ramp(light, 0.66, 0.74)),
+        "red": ramp(red, 0.5, 0.7) * ramp(chroma, 0.03, 0.07),
+    }[only]
+    dyed = (part > 0.5) & (area[..., 3] > 0.5)
+    usual = max(float(np.median(light[dyed])), 0.02)
+    shade = np.clip(0.55 + 0.45 * light / usual, 0, 1.35)[..., None]
+    cloth = np.clip(np.array(ImageColor.getrgb(colour), dtype=np.float32) / 255 * shade, 0, 1)
+    out = pixels.copy()
+    out[top:bottom, left:right, :3] = rgb + (cloth - rgb) * part[..., None]
+    return Image.fromarray((out * 255).round().astype(np.uint8), "RGBA")
+
+
+def uncovered(gltf, binary, primitive, box):
+    """The primitive's corners, without the triangles drawn from the box."""
+    left, top, right, bottom = box
+    uv = numbers(gltf, binary, primitive["attributes"]["TEXCOORD_0"], "f")
+    code = {5123: "H", 5125: "I"}[gltf["accessors"][primitive["indices"]]["componentType"]]
+    corners = [i[0] for i in numbers(gltf, binary, primitive["indices"], code)]
+    inside = [left < u < right and top < v < bottom for u, v in uv]
+    kept = []
+    for t in range(0, len(corners), 3):
+        three = corners[t : t + 3]
+        if not all(inside[i] for i in three):
+            kept += three
+    return struct.pack(f"<{len(kept)}I", *kept), len(kept)
+
+
+def pack(source, target, look):
     gltf, old = read(source)
     untouched = json.loads(json.dumps(gltf))
     views, accessors = gltf["bufferViews"], gltf["accessors"]
@@ -142,12 +202,21 @@ def pack(source, target, legs=None):
         mesh.pop("extras", None)
         if names and used:
             mesh["extras"] = {"targetNames": [names[i] for i in used]}
-        for primitive in mesh["primitives"]:
+        for place, primitive in enumerate(mesh["primitives"]):
             attributes = primitive["attributes"]
             attributes.pop("TANGENT", None)
             for name in attributes:
                 attributes[name] = accessor(attributes[name])
-            primitive["indices"] = accessor(primitive["indices"])
+            skin = "Body" in gltf["materials"][primitive["material"]]["name"]
+            if skin and "hide" in look:
+                was = untouched["meshes"][number]["primitives"][place]
+                chunk, count = uncovered(untouched, old, was, look["hide"])
+                new_accessors.append(
+                    {"bufferView": add_view(chunk), "componentType": 5125, "type": "SCALAR", "count": count}
+                )
+                primitive["indices"] = len(new_accessors) - 1
+            else:
+                primitive["indices"] = accessor(primitive["indices"])
             targets = primitive.pop("targets", None)
             if targets and used:
                 primitive["targets"] = [
@@ -168,8 +237,12 @@ def pack(source, target, legs=None):
         texture = dict(gltf["textures"][picture["index"]])
         view = gltf["images"][texture["source"]]
         image = Image.open(io.BytesIO(view_bytes(view["bufferView"])))
-        if legs and "Body" in material["name"]:
-            image = leggings(untouched, old, number, image, ImageColor.getrgb(legs))
+        if "legs" in look and "Body" in material["name"]:
+            image = leggings(untouched, old, number, image, ImageColor.getrgb(look["legs"]))
+        for job in look.get("dye", []):
+            # VRoid ends every material's name with " (Instance)".
+            if material["name"].split(" ")[0] == job["cloth"]:
+                image = dye(image, job["only"], job["colour"], job.get("box", (0, 0, 1, 1)))
         image.thumbnail((LARGEST, LARGEST), Image.Resampling.LANCZOS)
         out = io.BytesIO()
         image.save(out, "WEBP", quality=88, alpha_quality=95, method=6)
@@ -201,4 +274,6 @@ def pack(source, target, legs=None):
 
 
 if __name__ == "__main__":
-    pack(*sys.argv[1:4])
+    name = Path(sys.argv[1]).stem.lower()
+    looks = json.loads((ROOT / "tools/characters.json").read_text())
+    pack(sys.argv[1], ROOT / f"apps/client/public/characters/{name}.glb", looks[name])
