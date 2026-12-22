@@ -171,9 +171,10 @@ export function stepBrawl(
     events: out as BrawlCtx["events"],
     acting: null,
   };
+  // A key press counts once, what is held counts throughout.
+  const { skill: _skill, dodge: _dodge, ...held } = input;
   for (let i = 0; i < ticks && s.combat.winner === null; i++) {
-    // A key press counts once, what is held counts throughout.
-    tick(ctx, i === 0 ? input : { ...input, skill: undefined, dodge: false });
+    tick(ctx, i === 0 ? input : held);
   }
   s.combat.rngState = ctx.rng.state;
   return { state: s, events: out };
