@@ -9,6 +9,7 @@
 import {
   BackSide,
   Bone,
+  BufferAttribute,
   BufferGeometry,
   DoubleSide,
   FrontSide,
@@ -28,6 +29,7 @@ import {
 import type { GLTFLoaderPlugin, GLTFParser } from "three/addons/loaders/GLTFLoader.js";
 import type { VRM, VRMHumanBoneName } from "@pixiv/three-vrm";
 import type { FigureInk, FigureMaterials, Rig } from "../rig.ts";
+import { dye, KIT_FILE, kitParts, pickParts, SHUT, type KitLook } from "./kit.ts";
 
 /** As tall as the people built in code, in scene units. */
 const TALL = 2;
@@ -77,6 +79,9 @@ const RAISE = { R: LOWER.R.clone().invert(), L: LOWER.L.clone().invert() };
 
 export const characterUrl = (model: string): string => `./characters/${model}.glb`;
 
+/** Where a character comes from: a file of its own, or parts of the shared one. */
+export type CharacterSource = string | KitLook;
+
 const files = new Map<string, Promise<ArrayBuffer>>();
 
 function download(model: string): Promise<ArrayBuffer> {
@@ -115,11 +120,13 @@ function texturesFromMemory(parser: GLTFParser): GLTFLoaderPlugin {
   };
 }
 
-async function load(model: string): Promise<VRM> {
+async function load(source: CharacterSource): Promise<VRM> {
   const [{ GLTFLoader }, { VRMLoaderPlugin }, file] = await Promise.all([
     import("three/addons/loaders/GLTFLoader.js"),
     import("@pixiv/three-vrm"),
-    download(model),
+    typeof source === "string"
+      ? download(source)
+      : download(KIT_FILE).then((kit) => pickParts(kit, kitParts(source))),
   ]);
   const loader = new GLTFLoader();
   loader.register(texturesFromMemory);
@@ -131,9 +138,17 @@ async function load(model: string): Promise<VRM> {
 
 /** Painted parts of the face: no outline, laid over the skin. */
 const isPaint = (m: MeshStandardMaterial): boolean => m.transparent;
+/** Eyes and mouth are set into the face: an outline there would smudge them. */
+const isFace = (m: MeshStandardMaterial): boolean =>
+  /Face|Eye/.test(m.name) || m.userData.face === true;
 
 /** The game's light, fog and outline on the model's own textures. */
-function dress(vrm: VRM, ink: FigureInk, shared: FigureMaterials): Material[] {
+function dress(
+  vrm: VRM,
+  ink: FigureInk,
+  shared: FigureMaterials,
+  look: KitLook | null,
+): Material[] {
   const made: Material[] = [];
   const { tint, fade } = shared;
   const meshes: SkinnedMesh[] = [];
@@ -144,12 +159,13 @@ function dress(vrm: VRM, ink: FigureInk, shared: FigureMaterials): Material[] {
     const from = mesh.material as MeshStandardMaterial;
     const paint = isPaint(from);
     const cut = paint ? 0.02 : 0.5;
+    if (look) dye(from, look);
     const body = ink.fog.patch(
       new MeshToonMaterial({
         map: from.map,
         gradientMap: ink.steps,
         color: 0xa8a6b0,
-        emissive: /Face|Eye/.test(from.name) ? FACE_LIGHT : OWN_LIGHT,
+        emissive: isFace(from) ? FACE_LIGHT : OWN_LIGHT,
         emissiveMap: from.map,
         side: from.side === DoubleSide ? DoubleSide : FrontSide,
         alphaTest: cut,
@@ -163,8 +179,7 @@ function dress(vrm: VRM, ink: FigureInk, shared: FigureMaterials): Material[] {
     mesh.frustumCulled = false;
     made.push(body);
     from.dispose();
-    // Eyes and mouth are set into the face: an outline there would smudge them.
-    if (paint || /Face|Eye/.test(from.name)) continue;
+    if (paint || isFace(from)) continue;
     const line = ink.fog.patch(
       new MeshBasicMaterial({
         map: body.map,
@@ -175,7 +190,8 @@ function dress(vrm: VRM, ink: FigureInk, shared: FigureMaterials): Material[] {
       { tint: { value: new Vector4(0, 0, 0, 0) }, fade, outline: 0.016 * LINE },
     );
     made.push(line);
-    mesh.geometry.setAttribute("hull", mesh.geometry.getAttribute("normal"));
+    const { _hull: own, normal } = mesh.geometry.attributes;
+    mesh.geometry.setAttribute("hull", (own ?? normal) as BufferAttribute);
     const hull = new SkinnedMesh(mesh.geometry, line);
     hull.frustumCulled = false;
     hull.bind(mesh.skeleton, mesh.bindMatrix);
@@ -189,12 +205,21 @@ function dress(vrm: VRM, ink: FigureInk, shared: FigureMaterials): Material[] {
  * which its weapons are painted with and which carry its colour and fading.
  */
 export async function loadCharacter(
-  model: string,
+  source: CharacterSource,
   ink: FigureInk,
   materials: FigureMaterials,
 ): Promise<Rig> {
-  const vrm = await load(model);
-  const skins = dress(vrm, ink, materials);
+  const vrm = await load(source);
+  const model = vrm.meta.metaVersion === "1" ? vrm.meta.name : "";
+  /** The faces with open and with closed eyes, where they are painted. */
+  const lids: Array<{ mesh: Object3D; shut: boolean }> = [];
+  if (typeof source !== "string")
+    vrm.scene.traverse((o) => {
+      if (!(o instanceof SkinnedMesh)) return;
+      const { name } = o.material as Material;
+      if (name.startsWith("face:")) lids.push({ mesh: o, shut: name.endsWith(SHUT) });
+    });
+  const skins = dress(vrm, ink, materials, typeof source === "string" ? null : source);
   const { humanoid } = vrm;
 
   // --- the figure's bones, where the model's joints are -----------------------------
@@ -280,7 +305,9 @@ export async function loadCharacter(
       }
       blink -= seconds;
       if (blink < 0) blink = 2 + Math.random() * 4;
-      vrm.expressionManager?.setValue("blink", shut || blink < 0.12 ? 1 : 0);
+      const closed = shut || blink < 0.12;
+      vrm.expressionManager?.setValue("blink", closed ? 1 : 0);
+      for (const lid of lids) lid.mesh.visible = lid.shut === closed;
       vrm.humanoid.update();
       vrm.expressionManager?.update();
       root.updateWorldMatrix(true, true);

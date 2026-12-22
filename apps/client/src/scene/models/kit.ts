@@ -1,0 +1,156 @@
+/**
+ * Swappable characters: one file (`public/characters/people.glb`, built by
+ * `tools/kit/build.py`) holds one skeleton and many parts: a head, ears,
+ * faces, hairstyles and outfits. A character shows a few of them, dyed in its
+ * own colours. The file is a VRM like the characters made in VRoid Studio, so
+ * `character.ts` moves both the same way.
+ */
+import { CanvasTexture, SRGBColorSpace, type MeshStandardMaterial } from "three";
+
+export const KIT_FILE = "people";
+
+export const KIT_HAIR = ["tousled", "ponytail", "flowing", "bob"] as const;
+export const KIT_FACES = ["calm", "bright", "stern"] as const;
+export const KIT_EARS = ["round", "pointed"] as const;
+export const KIT_ARMOR = ["plain", "cloth", "leather", "plate"] as const;
+export type KitArmor = (typeof KIT_ARMOR)[number];
+
+/** The end of the name of a face with closed eyes. */
+export const SHUT = ":shut";
+
+export interface KitLook {
+  hair: string;
+  face: string;
+  ears: string;
+  armor: KitArmor;
+  /** The fine version of the armour, worn from the rarities the data marks. */
+  fine: boolean;
+  /** What the dyes of the parts stand for. */
+  colors: Readonly<Record<"skin" | "hair" | "eyes" | "main" | "trim", string>>;
+}
+
+/** The names in the file of the parts a look shows. */
+export function kitParts(look: KitLook): string[] {
+  const outfit =
+    look.armor === "plain" ? "plain" : `${look.armor}:${look.fine ? "rare" : "common"}`;
+  return [
+    "body",
+    `ears:${look.ears}`,
+    `face:${look.face}`,
+    `face:${look.face}${SHUT}`,
+    `hair:${look.hair}`,
+    `outfit:${outfit}`,
+  ];
+}
+
+interface KitJson {
+  scenes: Array<{ nodes: number[] }>;
+  nodes: Array<{ name: string; mesh?: number }>;
+  extensions: { VRMC_springBone: { springs: Array<{ name: string }> } };
+}
+
+/** The parts' names in a kit file. */
+export function partNames(file: ArrayBuffer): string[] {
+  return readJson(file).json.nodes.flatMap((n) => (n.mesh === undefined ? [] : [n.name]));
+}
+
+function readJson(file: ArrayBuffer): { json: KitJson; end: number } {
+  const length = new DataView(file).getUint32(12, true);
+  const text = new TextDecoder().decode(new Uint8Array(file, 20, length));
+  return { json: JSON.parse(text) as KitJson, end: 20 + length };
+}
+
+/** The same file with only these parts in its scene: the loader then reads nothing of the others. */
+export function pickParts(file: ArrayBuffer, wanted: readonly string[]): ArrayBuffer {
+  const { json, end } = readJson(file);
+  const missing = wanted.filter((name) => !json.nodes.some((n) => n.name === name));
+  if (missing.length > 0) throw new Error(`no such character parts: ${missing.join(", ")}`);
+  for (const scene of json.scenes)
+    scene.nodes = scene.nodes.filter((i) => {
+      const node = json.nodes[i];
+      return node?.mesh === undefined || wanted.includes(node.name);
+    });
+  const swing = json.extensions.VRMC_springBone;
+  swing.springs = swing.springs.filter((s) => wanted.includes(s.name));
+  const text = new TextEncoder().encode(JSON.stringify(json));
+  const length = Math.ceil(text.length / 4) * 4;
+  const out = new Uint8Array(20 + length + file.byteLength - end);
+  out.set(new Uint8Array(file, 0, 12));
+  out.fill(0x20, 20, 20 + length);
+  out.set(text, 20);
+  out.set(new Uint8Array(file, end), 20 + length);
+  const view = new DataView(out.buffer);
+  view.setUint32(8, out.length, true);
+  view.setUint32(12, length, true);
+  view.setUint32(16, 0x4e4f534a, true); // "JSON"
+  return out.buffer;
+}
+
+type Rgb = readonly [number, number, number];
+const rgb = (color: string): Rgb =>
+  [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)) as unknown as Rgb;
+
+/** This shade of grey in a part's picture is the dye itself; darker is shadow, lighter goes to white. */
+const FULL = 200;
+/** Shadows lean to violet, as the scene's do. */
+const LEAN: Rgb = [1.05, 1.22, 0.92];
+
+/**
+ * Fills in a part's dyes: its mask (in the place of the emissive picture)
+ * says how much of which dye each point takes, `userData.dyes` which colour
+ * of the character each dye is.
+ */
+export function dye(material: MeshStandardMaterial, look: KitLook): void {
+  const { map, emissiveMap: mask } = material;
+  const dyes = material.userData.dyes as Array<keyof KitLook["colors"]> | undefined;
+  if (!map || !mask || !dyes) return;
+  const picture = map.image as ImageBitmap;
+  const canvas = document.createElement("canvas");
+  const { width, height } = picture;
+  canvas.width = width;
+  canvas.height = height;
+  const pen = canvas.getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D;
+  pen.drawImage(mask.image as ImageBitmap, 0, 0, width, height);
+  const share = pen.getImageData(0, 0, width, height).data;
+  pen.clearRect(0, 0, width, height);
+  pen.drawImage(picture, 0, 0);
+  const image = pen.getImageData(0, 0, width, height);
+  const { data } = image;
+
+  // Every shade of every dye, worked out once.
+  const ramps = dyes.map((name) => {
+    const color = rgb(look.colors[name]);
+    const ramp = new Uint8ClampedArray(256 * 3);
+    for (let v = 0; v < 256; v++)
+      for (let c = 0; c < 3; c++) {
+        const full = color[c] as number;
+        ramp[v * 3 + c] =
+          v <= FULL
+            ? full * (v / FULL) ** (LEAN[c] as number)
+            : full + (255 - full) * ((v - FULL) / (255 - FULL)) * 0.8;
+      }
+    return ramp;
+  });
+  for (let i = 0; i < data.length; i += 4) {
+    for (let d = 0; d < ramps.length; d++) {
+      const part = (share[i + d] as number) / 255;
+      if (part < 0.02) continue;
+      const ramp = ramps[d] as Uint8ClampedArray;
+      const v = (data[i + 1] as number) * 3;
+      for (let c = 0; c < 3; c++) {
+        const own = data[i + c] as number;
+        data[i + c] = own + ((ramp[v + c] as number) - own) * part;
+      }
+      break;
+    }
+  }
+  pen.putImageData(image, 0, 0);
+  const texture = new CanvasTexture(canvas);
+  texture.flipY = false;
+  texture.colorSpace = SRGBColorSpace;
+  texture.anisotropy = 4;
+  map.dispose();
+  mask.dispose();
+  material.map = texture;
+  material.emissiveMap = null;
+}

@@ -20,10 +20,18 @@ export const CharacterBuildSchema = z.strictObject({
   /**
    * The face of the character, for its 3D figure. Absent: picked from its name.
    * `model`: a character file of its own, shown in place of the figure built
-   * from the rest. Looks only.
+   * from the rest. `parts`: put together from the parts swappable characters
+   * share, in the clothes of the armour worn. Looks only.
    */
   appearance: z
-    .strictObject({ hair: Id, hairColor: Color, skin: Color, eyes: Color, model: Id.optional() })
+    .strictObject({
+      hair: Id,
+      hairColor: Color,
+      skin: Color,
+      eyes: Color,
+      model: Id.optional(),
+      parts: z.strictObject({ hair: Id, face: Id, ears: Id }).optional(),
+    })
     .optional(),
   /** One point to spend per level (D8). */
   level: PositiveInt,

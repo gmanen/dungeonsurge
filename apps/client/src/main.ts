@@ -31,6 +31,7 @@ import {
   type SetupModel,
 } from "./setup/model.ts";
 import { openSetupScreen } from "./setup/screen.ts";
+import { openWardrobe, type WardrobeScreen } from "./wardrobe/screen.ts";
 import "./style.css";
 
 const message = (error: unknown): string =>
@@ -55,6 +56,7 @@ async function boot(root: HTMLElement): Promise<void> {
   /** The dungeon run being played, or the one that just ended. */
   let session: RunSession | null = null;
   let kind: TestHook["screen"] = "loading";
+  let wardrobe: WardrobeScreen | null = null;
 
   // Without a query string the page opens on the setup screen; a link with an
   // encounter jumps straight into the fight.
@@ -78,6 +80,7 @@ async function boot(root: HTMLElement): Promise<void> {
     fightScreen = null;
     actionScreen = null;
     runScreen = null;
+    wardrobe = null;
     session = null;
     kind = "setup";
     setUrl(null);
@@ -95,7 +98,16 @@ async function boot(root: HTMLElement): Promise<void> {
         if (model.kind === "run") void startRun();
         else void showFight();
       },
+      onWardrobe: () => showWardrobe(),
     });
+  }
+
+  /** The character test: hair, faces and armour to try on. */
+  function showWardrobe(): void {
+    screen?.close();
+    wardrobe = openWardrobe(root, () => showSetup());
+    screen = wardrobe;
+    kind = "wardrobe";
   }
 
   // --- a dungeon run (M2) -------------------------------------------------------
@@ -355,6 +367,9 @@ async function boot(root: HTMLElement): Promise<void> {
   const hook: TestHook = {
     get screen() {
       return kind;
+    },
+    get wardrobe() {
+      return wardrobe;
     },
     get mode() {
       return model.mode;

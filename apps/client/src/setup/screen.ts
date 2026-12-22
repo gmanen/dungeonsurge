@@ -62,6 +62,8 @@ export interface SetupScreenOptions {
   notes: string[];
   onChange(model: SetupModel): void;
   onStart(model: SetupModel): void;
+  /** Opens the character test. */
+  onWardrobe(): void;
 }
 
 /** "2 to 3 legs of 2 to 4 rooms, 2 to 3 side paths": the shape of a territory's runs. */
@@ -711,6 +713,15 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
           " Control companions",
         ),
         modeChoice,
+        h(
+          "button",
+          {
+            title: "Try the swappable hair, faces and armour on one character",
+            attrs: { type: "button", id: "wardrobe" },
+            on: { click: () => options.onWardrobe() },
+          },
+          "Character test",
+        ),
         startButton,
       ),
     ),

@@ -3157,3 +3157,71 @@ button.step {
 .injury {
   color: var(--bad);
 }
+
+/* The character test. */
+.wardrobe {
+  display: flex;
+  height: 100%;
+}
+
+.wardrobe-stage {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+}
+
+.wardrobe-stage canvas {
+  display: block;
+}
+
+.wardrobe-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 330px;
+  padding: 14px;
+  overflow-y: auto;
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+}
+
+.wardrobe-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.wardrobe-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.wardrobe-choices .is-on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.wardrobe-choices .swatch {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}
+
+@media (max-width: 760px) {
+  .wardrobe {
+    flex-direction: column;
+  }
+
+  .wardrobe-panel {
+    width: 100%;
+    max-height: 46%;
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+}

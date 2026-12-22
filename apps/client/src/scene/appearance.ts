@@ -9,6 +9,7 @@ import {
   type Content,
   type FigureColors,
 } from "@dungeonsurge/content";
+import type { KitArmor, KitLook } from "./models/kit.ts";
 
 export interface FigureSpec {
   /** Which body is built: "human", or the data's (`monsters[].figure.body`). */
@@ -22,7 +23,19 @@ export interface FigureSpec {
   face?: { hair: string; hairColor: string; eyes: string };
   /** A model file of its own (`public/characters`), clothes and all. */
   model?: string;
+  /** Put together from the parts all swappable characters share. */
+  parts?: KitLook;
 }
+
+/** Which of the kit's outfits a worn model shows. None of these worn: plain clothes. */
+const KIT_ARMOR: Readonly<Record<string, KitArmor>> = {
+  robe: "cloth",
+  vestments: "cloth",
+  leather: "leather",
+  "light-leather": "leather",
+  chain: "plate",
+  plate: "plate",
+};
 
 const PLAIN: FigureColors = { main: "#6f7f5c", trim: "#c9b27a" };
 
@@ -53,13 +66,15 @@ export function jobColors(content: Content, jobs: readonly string[]): FigureColo
 }
 
 export function characterFigure(content: Content, build: CharacterBuild): FigureSpec {
-  const items = indexContent(content).items;
+  const { items, rarities } = indexContent(content);
   const look = build.appearance;
+  const colors = jobColors(content, build.jobs);
+  const armor = build.equipment.find((worn) => KIT_ARMOR[items.get(worn.item)?.model ?? ""]);
   return {
     body: "human",
     scale: 1,
     skin: look?.skin ?? pick(SKINS, build.name, 1),
-    colors: jobColors(content, build.jobs),
+    colors,
     gear: build.equipment.flatMap((worn) => items.get(worn.item)?.model ?? []),
     face: {
       hair: look?.hair ?? pick(STYLES, build.name, 2),
@@ -67,6 +82,22 @@ export function characterFigure(content: Content, build: CharacterBuild): Figure
       eyes: look?.eyes ?? pick(EYES, build.name, 4),
     },
     ...(look?.model ? { model: look.model } : {}),
+    ...(look?.parts
+      ? {
+          parts: {
+            ...look.parts,
+            armor: KIT_ARMOR[items.get(armor?.item ?? "")?.model ?? ""] ?? "plain",
+            fine: rarities.get(armor?.rarity ?? "")?.fine ?? false,
+            colors: {
+              skin: look.skin,
+              hair: look.hairColor,
+              eyes: look.eyes,
+              main: colors.main,
+              trim: colors.trim,
+            },
+          },
+        }
+      : {}),
   };
 }
 

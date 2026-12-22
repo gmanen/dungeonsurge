@@ -1071,6 +1071,20 @@ queries is gathered in `rules.ts`, to be moved into core when convenient.
     `python3 tools/pack-character.py <Model>.vrm` and name the model in the
     preset. `tools/characters.json` says how each one is dressed: the dyes of
     its clothes and the leggings, if any.
+  - `models/kit.ts`: characters made of swappable parts (a test, 22 Dec
+    2026). `public/characters/people.glb` holds one skeleton and many parts
+    (a head, ears, faces, hairstyles, outfits), all our own, written by
+    `tools/kit/build.py` (Python with numpy and Pillow; shapes and paint are
+    code). It is a VRM, so `models/character.ts` moves it like the VRoid
+    characters. A build with `appearance.parts` shows a few parts of it:
+    `kitParts` names them, `pickParts` leaves the others out before the file
+    is read, and `dye` fills in the character's colours (skin, hair, eyes and
+    the two job colours). The outfit follows the armour worn
+    (`KIT_ARMOR` in `appearance.ts`: cloth, leather or plate, else plain
+    clothes) and its rarity (`fine` in rarities.json).
+    To change a part: edit `tools/kit/{body,faces,hair,outfits}.py`, run
+    `python3 tools/kit/build.py <part>` and look at it in the character test
+    (`wardrobe/`, a button on the setup screen).
   - `pen.ts` draws marks on the ground, `hud.ts` what is written over the
     scene (bars, names, speech), `particles.ts` sparks and flames.
   - `fight/renderer.ts` shows a fight on that stage; in the sandbox it builds

@@ -231,7 +231,8 @@
       "hair": "swept",
       "hairColor": "#2c2a33",
       "skin": "#c98e64",
-      "eyes": "#b03a30"
+      "eyes": "#b03a30",
+      "parts": { "hair": "tousled", "face": "calm", "ears": "round" }
     },
     "level": 12,
     "jobs": ["adventurer", "warrior"],
@@ -412,7 +413,8 @@
       "hair": "short",
       "hairColor": "#d8b45c",
       "skin": "#efc4a0",
-      "eyes": "#3a6ac0"
+      "eyes": "#3a6ac0",
+      "parts": { "hair": "tousled", "face": "stern", "ears": "round" }
     },
     "level": 20,
     "jobs": ["adventurer", "warrior", "knight"],
@@ -786,7 +788,8 @@
       "hair": "spiky",
       "hairColor": "#8a8c94",
       "skin": "#a8704c",
-      "eyes": "#3a6a8a"
+      "eyes": "#3a6a8a",
+      "parts": { "hair": "bob", "face": "calm", "ears": "round" }
     },
     "level": 20,
     "jobs": ["shieldbearer"],
@@ -901,7 +904,8 @@
       "hair": "long",
       "hairColor": "#8c3a24",
       "skin": "#dca47c",
-      "eyes": "#3a9a5a"
+      "eyes": "#3a9a5a",
+      "parts": { "hair": "ponytail", "face": "stern", "ears": "pointed" }
     },
     "level": 20,
     "jobs": ["marksman"],
@@ -1012,7 +1016,8 @@
       "hair": "bun",
       "hairColor": "#e6cfa0",
       "skin": "#f4d2b8",
-      "eyes": "#5a7ac0"
+      "eyes": "#5a7ac0",
+      "parts": { "hair": "flowing", "face": "bright", "ears": "round" }
     },
     "level": 20,
     "jobs": ["chaplain"],
@@ -1071,7 +1076,8 @@
       "hair": "spiky",
       "hairColor": "#e06a2c",
       "skin": "#f4cca8",
-      "eyes": "#d08a20"
+      "eyes": "#d08a20",
+      "parts": { "hair": "bob", "face": "bright", "ears": "round" }
     },
     "level": 12,
     "jobs": ["evoker"],
@@ -1124,7 +1130,8 @@
       "hair": "ponytail",
       "hairColor": "#2a5a6c",
       "skin": "#b67c58",
-      "eyes": "#e0903a"
+      "eyes": "#e0903a",
+      "parts": { "hair": "ponytail", "face": "calm", "ears": "round" }
     },
     "level": 20,
     "jobs": ["evoker"],

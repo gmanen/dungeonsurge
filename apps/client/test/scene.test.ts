@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { loadContent } from "@dungeonsurge/content";
-import { hexKey, type Hex } from "@dungeonsurge/core";
+import { createRng, hexKey, type Hex } from "@dungeonsurge/core";
 import { hexToPixel } from "../src/layout.ts";
 import { characterFigure, jobColors, monsterFigure } from "../src/scene/appearance.ts";
 import { isLowWall, wallMount } from "../src/scene/dungeon.ts";
@@ -20,6 +20,16 @@ import {
   type IsoView,
 } from "../src/scene/iso.ts";
 import { MODEL_BONES } from "../src/scene/models/character.ts";
+import {
+  KIT_ARMOR,
+  KIT_EARS,
+  KIT_FACES,
+  KIT_HAIR,
+  kitParts,
+  partNames,
+  pickParts,
+} from "../src/scene/models/kit.ts";
+import { chanceLook, FIRST_LOOK } from "../src/wardrobe/looks.ts";
 import { isHeld } from "../src/scene/models/gear.ts";
 import { HAIR_STYLES, WORN_MODELS } from "../src/scene/models/humanoid.ts";
 import { PROP_MODELS } from "../src/scene/models/props.ts";
@@ -292,5 +302,67 @@ describe("speech bubbles", () => {
     });
     expect(out[3]).toEqual(rects[3]);
     expect(out[1]!.bottom).toBe(205);
+  });
+});
+
+describe("characters made of parts", () => {
+  const bytes = readFileSync(new URL("../public/characters/people.glb", import.meta.url));
+  const kit = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+  const made = content.presets.filter((b) => b.appearance?.parts);
+  const [somebody] = made;
+  if (!somebody) throw new Error("no preset is made of parts");
+  const wearing = (item: string, rarity: string) =>
+    characterFigure(content, { ...somebody, equipment: [{ item, rarity, affixes: [] }] }).parts;
+
+  it("every hairstyle, face, pair of ears and armour that can be chosen is in the file", () => {
+    const names = partNames(kit);
+    for (const armor of KIT_ARMOR)
+      for (const fine of [false, true])
+        expect(names).toEqual(expect.arrayContaining(kitParts({ ...FIRST_LOOK, armor, fine })));
+    for (const hair of KIT_HAIR) expect(names).toContain(`hair:${hair}`);
+    for (const face of KIT_FACES) expect(names).toContain(`face:${face}`);
+    for (const ears of KIT_EARS) expect(names).toContain(`ears:${ears}`);
+  });
+
+  it("the preset characters made of parts name parts that exist", () => {
+    const names = partNames(kit);
+    for (const build of made) {
+      const { parts } = characterFigure(content, build);
+      if (!parts) throw new Error(`${build.name} shows no parts`);
+      expect(names).toEqual(expect.arrayContaining(kitParts(parts)));
+    }
+  });
+
+  it("a character shows the armour it wears: cloth, leather or plate, and plain clothes without any", () => {
+    expect(wearing("apprentice-robe", "common")?.armor).toBe("cloth");
+    expect(wearing("leather-vest", "common")?.armor).toBe("leather");
+    expect(wearing("plate-armor", "common")?.armor).toBe("plate");
+    expect(wearing("leather-boots", "common")?.armor).toBe("plain");
+  });
+
+  it("rare armour looks finer than common armour", () => {
+    expect(wearing("plate-armor", "common")?.fine).toBe(false);
+    expect(wearing("plate-armor", "rare")?.fine).toBe(true);
+  });
+
+  it("only the parts shown are read from the file", () => {
+    const wanted = kitParts(FIRST_LOOK);
+    const picked = pickParts(kit, wanted);
+    const head = new DataView(picked);
+    expect(head.getUint32(8, true)).toBe(picked.byteLength);
+    const json = JSON.parse(
+      new TextDecoder().decode(new Uint8Array(picked, 20, head.getUint32(12, true))),
+    );
+    const shown = json.scenes[0].nodes
+      .map((i: number) => json.nodes[i])
+      .filter((n: { mesh?: number }) => n.mesh !== undefined)
+      .map((n: { name: string }) => n.name);
+    expect(shown.sort()).toEqual([...wanted].sort());
+    expect(() => pickParts(kit, ["hair:none"])).toThrow("no such character parts: hair:none");
+  });
+
+  it("the same dice give the same stranger", () => {
+    expect(chanceLook(createRng(7))).toEqual(chanceLook(createRng(7)));
+    expect(chanceLook(createRng(7))).not.toEqual(chanceLook(createRng(8)));
   });
 });
