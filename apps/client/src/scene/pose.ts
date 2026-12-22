@@ -61,6 +61,8 @@ export interface Motion {
   gesture: { kind: Gesture; style: StrikeStyle; t: number } | null;
   /** Armed and on guard, or at ease with a torch. */
   guard: boolean;
+  /** Off guard, with nothing in hand: no torch either. */
+  free?: boolean;
   down: boolean;
   asleep: boolean;
   stunned: boolean;
@@ -169,7 +171,10 @@ export function poseHumanoid(m: Motion): Pose {
   // --- arms at rest --------------------------------------------------------------
   t.armL = [s * 0.55 * walking * swing * 1.5 + 0.05, 0, 0.16];
   t.foreL = [-0.3 - 0.6 * m.pace * walking, 0, 0];
-  if (!m.guard) {
+  if (!m.guard && m.free) {
+    t.armR = [-s * 0.55 * walking * swing * 1.5 + 0.05, 0, -0.16];
+    t.foreR = [-0.3 - 0.6 * m.pace * walking, 0, 0];
+  } else if (!m.guard) {
     // The torch, held out in front and high.
     t.armR = [-0.95 + breath * 0.02 - s * 0.05 * walking, 0, -0.32];
     t.foreR = [-1.05, 0, 0];

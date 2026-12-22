@@ -25,6 +25,8 @@ export interface FigureState {
   windup?: { skill: boolean; t: number } | null;
   /** In a fight: weapon in hand. Else it carries a torch. */
   guard: boolean;
+  /** Off guard, it carries no torch. */
+  free?: boolean;
   down: boolean;
   asleep?: boolean;
   stunned?: boolean;
@@ -35,6 +37,8 @@ export interface FigureState {
 export interface Figure {
   readonly root: Group;
   readonly spec: FigureSpec;
+  /** False while its model file is on its way and the body built in code stands in. */
+  readonly loaded: boolean;
   /** Puts it where it belongs and moves it on by `seconds`. */
   update(state: FigureState, seconds: number): void;
   /** Plays a movement once. */
@@ -174,8 +178,11 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   const tint = rig.materials.tint.value;
   const fade = rig.materials.fade;
 
-  if (spec.model)
-    loadCharacter(spec.model, ink, rig.materials)
+  let waiting = false;
+  const source = spec.parts ?? spec.model;
+  if (source) {
+    waiting = true;
+    loadCharacter(source, ink, rig.materials)
       .then((loaded) => {
         if (gone) return loaded.dispose();
         // It stands as the first one stood, and takes over what it held.
@@ -200,11 +207,16 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         fresh = true;
       })
       // The body built in code stays.
-      .catch((problem: unknown) => console.warn("Character model not loaded.", problem));
+      .catch((problem: unknown) => console.warn("Character model not loaded.", problem))
+      .finally(() => (waiting = false));
+  }
 
   return {
     root,
     spec,
+    get loaded() {
+      return !waiting;
+    },
     height: body.height * spec.scale * WORLD_HEX,
     style: strike,
 
@@ -212,6 +224,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       const x = state.x / WORLD_HEX;
       const z = state.y / WORLD_HEX;
       arm(state.guard || torch === null);
+      if (torch) torch.visible = !state.free;
 
       time += seconds;
       if (seconds > 0) {
@@ -246,6 +259,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
           : null,
         gesture: gesture ? { kind: gesture.kind, style: strike, t: gesture.t } : null,
         guard: state.guard || torch === null,
+        free: state.free ?? false,
         down: state.down,
         asleep: state.asleep ?? false,
         stunned: state.stunned ?? false,
@@ -294,7 +308,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     },
 
     torch(out) {
-      if (!torch || armed) return null;
+      if (!torch?.visible || armed) return null;
       torch.updateWorldMatrix(true, false);
       return out.set(0, 0, 0.46).applyMatrix4(torch.matrixWorld);
     },

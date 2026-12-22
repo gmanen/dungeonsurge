@@ -17,6 +17,8 @@ export const RaritySchema = z.strictObject({
   dropWeight: z.number().nonnegative().optional(),
   /** Extra materials an item of this rarity gives when disassembled, on top of its base's. */
   salvage: z.array(z.strictObject({ material: Id, count: PositiveInt })).optional(),
+  /** Armour of this rarity shows its fine version on a character made of parts. Looks only. */
+  fine: z.boolean().optional(),
 });
 
 export const SlotSchema = z.strictObject({
