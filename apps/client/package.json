@@ -13,6 +13,7 @@
   "dependencies": {
     "@dungeonsurge/content": "workspace:*",
     "@dungeonsurge/core": "workspace:*",
+    "@pixiv/three-vrm": "3.7.0",
     "three": "0.188.0"
   },
   "devDependencies": {

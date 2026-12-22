@@ -2,14 +2,15 @@
  * A living figure in the scene: its rig, what it holds, and its movement from
  * one frame to the next. The screens only say where it is and what it is
  * doing; how it gets there (turning round, stepping, drawing its sword) is
- * worked out here. A body loaded from a model file could take this one's
- * place behind the same `Figure`.
+ * worked out here. A character with a model file shows the body built in code
+ * until its own has loaded, then changes places behind the same `Figure`.
  */
-import { Group, Vector3 } from "three";
+import { Group, SkinnedMesh, Vector3 } from "three";
 import type { FigureSpec } from "./appearance.ts";
 import { WORLD_HEX } from "./iso.ts";
 import { buildRat, buildSpider } from "./models/beasts.ts";
 import { buildHeld, buildTorch, HELD, type StrikeStyle } from "./models/gear.ts";
+import { loadCharacter } from "./models/character.ts";
 import { buildHumanoid, HIP_HEIGHT } from "./models/humanoid.ts";
 import { poseHumanoid, poseRat, poseSpider, type Gesture, type Motion, type Pose } from "./pose.ts";
 import type { FigureInk, Rig } from "./rig.ts";
@@ -90,7 +91,7 @@ const RUN = 3.4;
 
 export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   const body = BODIES[spec.body] ?? PERSON;
-  const rig = body.build(spec, ink);
+  let rig = body.build(spec, ink);
   rig.root.scale.setScalar(spec.scale);
   const root = new Group();
   root.add(rig.root);
@@ -120,6 +121,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   const strike: StrikeStyle = style ?? "claw";
   const torch = spec.body === "human" ? buildTorch(rig.materials) : null;
   let armed: boolean | null = null;
+  let gone = false;
 
   /** Weapons in hand, or at the belt and on the back with a torch in hand. */
   function arm(on: boolean): void {
@@ -129,7 +131,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       const at = bone(on ? `hand${hand}` : stow);
       group.position.set(0, 0, 0);
       group.rotation.set(0, 0, 0);
-      if (on) group.position.y = isShield ? 0.02 : -0.02;
+      if (on) group.position.y = (isShield ? 0.02 : -0.02) - (rig.grip ?? 0);
       else if (stow === "belt") {
         // Point down and back at the hip.
         group.rotation.set(2.1, 0, 0);
@@ -145,6 +147,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       at?.add(group);
     });
     if (torch) {
+      torch.position.y = -(rig.grip ?? 0);
       if (on) torch.removeFromParent();
       else bone("handR")?.add(torch);
     }
@@ -165,6 +168,34 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   let flash: { left: number; seconds: number } | null = null;
   const tint = rig.materials.tint.value;
   const fade = rig.materials.fade;
+
+  if (spec.model)
+    loadCharacter(spec.model, ink, rig.materials)
+      .then((loaded) => {
+        if (gone) return loaded.dispose();
+        // It stands as the first one stood, and takes over what it held.
+        for (const [name, b] of loaded.bones) {
+          const was = bone(name);
+          if (was) b.rotation.copy(was.rotation);
+        }
+        const first = rig;
+        rig = loaded;
+        rig.root.scale.setScalar(spec.scale);
+        const on = armed;
+        armed = null;
+        if (on !== null) arm(on);
+        first.root.removeFromParent();
+        first.root.traverse((o) => {
+          if (o instanceof SkinnedMesh) {
+            o.geometry.dispose();
+            o.skeleton.dispose();
+          }
+        });
+        root.add(rig.root);
+        fresh = true;
+      })
+      // The body built in code stays.
+      .catch((problem: unknown) => console.warn("Character model not loaded.", problem));
 
   return {
     root,
@@ -229,12 +260,13 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       tip += (pose.tip - tip) * k;
       const first = rig.root.children[0];
       if (first) {
-        first.position.y = body.rest + lift;
+        first.position.y = (rig.rest ?? body.rest) + lift;
         first.position.z = forward;
         first.rotation.x = (pose.turns[first.name]?.[0] ?? 0) * (tip > 0.05 ? 0 : 1) - tip;
       }
       root.position.set(x, 0, z);
       root.rotation.y = Math.PI / 2 - angle;
+      rig.sync?.(seconds, state.down || (state.asleep ?? false));
 
       if (flash) {
         flash.left -= seconds;
@@ -263,6 +295,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     },
 
     dispose() {
+      gone = true;
       root.removeFromParent();
       torch?.traverse((o) => {
         const g = (o as { geometry?: { dispose(): void } }).geometry;

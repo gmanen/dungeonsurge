@@ -17,8 +17,14 @@ export const CharacterBuildSchema = z.strictObject({
   name: z.string().min(1),
   /** Presets only: one line on how the build plays, for the setup screen. */
   description: z.string().min(1).optional(),
-  /** The face of the character, for its 3D figure. Absent: picked from its name. Looks only. */
-  appearance: z.strictObject({ hair: Id, hairColor: Color, skin: Color, eyes: Color }).optional(),
+  /**
+   * The face of the character, for its 3D figure. Absent: picked from its name.
+   * `model`: a character file of its own, shown in place of the figure built
+   * from the rest. Looks only.
+   */
+  appearance: z
+    .strictObject({ hair: Id, hairColor: Color, skin: Color, eyes: Color, model: Id.optional() })
+    .optional(),
   /** One point to spend per level (D8). */
   level: PositiveInt,
   /** Jobs held, in the order they were taken. Starts with the root job; a companion holds only its companion job. */

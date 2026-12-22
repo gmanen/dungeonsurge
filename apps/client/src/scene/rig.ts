@@ -129,6 +129,12 @@ export interface Rig {
   root: Group;
   bones: ReadonlyMap<string, Bone>;
   materials: FigureMaterials;
+  /** Height of the first bone at rest, where it is not the usual one of its body. */
+  rest?: number;
+  /** How far down the hand held things sit. */
+  grip?: number;
+  /** Follows the bones once they are posed (a model from a file). `shut`: eyes closed. */
+  sync?(seconds: number, shut: boolean): void;
   dispose(): void;
 }
 

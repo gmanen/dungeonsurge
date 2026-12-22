@@ -66,6 +66,7 @@ const TYPES = {
   ".svg": "image/svg+xml",
   ".json": "application/json",
   ".map": "application/json",
+  ".glb": "model/gltf-binary",
 };
 
 /** What a host that embeds the game may well enforce. */
