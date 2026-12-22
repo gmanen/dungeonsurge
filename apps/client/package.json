@@ -13,9 +13,10 @@
   "dependencies": {
     "@dungeonsurge/content": "workspace:*",
     "@dungeonsurge/core": "workspace:*",
-    "pixi.js": "^8.23.0"
+    "three": "0.188.0"
   },
   "devDependencies": {
+    "@types/three": "0.188.0",
     "playwright-core": "^1.66.0",
     "vite": "^8.4.4"
   }

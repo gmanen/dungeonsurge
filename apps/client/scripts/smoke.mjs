@@ -1916,7 +1916,11 @@ async function dungeonRun(page, origin) {
         if (!explored.has(key) || blocked.has(key)) continue;
         const [hq, hr] = key.split(",").map(Number);
         const d = (Math.abs(hq - q) + Math.abs(hr - r) + Math.abs(hq + hr - q - r)) / 2;
-        if (d >= 2 && d <= 5 && (!best || d > best.d)) best = { hex: { q: hq, r: hr }, d };
+        if (d < 2 || d > 5 || (best && d <= best.d)) continue;
+        // One the player can click: not under a panel, nor off the screen.
+        const at = window.__ds.run.hexPage({ q: hq, r: hr });
+        const over = at && document.elementFromPoint(at.x, at.y);
+        if (over?.closest(".world-host")) best = { hex: { q: hq, r: hr }, d };
       }
       return best;
     });

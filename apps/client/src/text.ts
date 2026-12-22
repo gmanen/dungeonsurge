@@ -25,7 +25,7 @@ export function initials(name: string): string {
   return (first.charAt(0) + last.charAt(0)).toUpperCase();
 }
 
-/** "#e67e22" -> 0xe67e22 for Pixi; `fallback` when the string is not a colour. */
+/** "#e67e22" -> 0xe67e22 for drawing; `fallback` when the string is not a colour. */
 export function colorNumber(color: string | undefined, fallback: number): number {
   const match = /^#([0-9a-f]{6})$/i.exec(color ?? "");
   return match ? Number.parseInt(match[1] as string, 16) : fallback;

@@ -33,6 +33,7 @@ import { createLogPanel } from "../hud/logPanel.ts";
 import { unitLabels, type UnitLabel } from "../labels.ts";
 import type { Point } from "../layout.ts";
 import { unitPart } from "../rules.ts";
+import { screenToGround } from "../scene/iso.ts";
 import type { StorageLike } from "../setup/library.ts";
 import { THEME } from "../theme.ts";
 import { attackAt, enemyNearest, skillAt, skillTarget, unitPoint, type Aimed } from "./aim.ts";
@@ -82,6 +83,8 @@ export interface ActionHudOptions {
   onUpdate?(): void;
   /** Units not drawn now (in a run: the monsters the party cannot see). */
   hidden?(): ReadonlySet<UnitId>;
+  /** The figures the units already have in the scene (in a run). */
+  figures?: ReadonlyMap<UnitId, string>;
   /** Called at the start of every frame, before the fight runs: the caller's own drawing. */
   beforeFrame?(deltaMs: number): void;
   /** Called with the controls list, to add the caller's own lines. */
@@ -290,7 +293,7 @@ export function mountActionHud(options: ActionHudOptions): ActionHud {
     "?",
   );
 
-  const overlay = createOverlay(renderer.layers);
+  const overlay = createOverlay(renderer);
 
   function renderControls(): void {
     replace(
@@ -338,7 +341,7 @@ export function mountActionHud(options: ActionHudOptions): ActionHud {
     // On Autoplay the AI walks and aims for the player's character.
     if (fight.auto) return input;
     const move = walkDirection(held);
-    if (move) input.move = move;
+    if (move) input.move = screenToGround(move);
     const at = aim();
     if (at) input.aim = at;
     return input;
@@ -425,7 +428,8 @@ export function mountActionHud(options: ActionHudOptions): ActionHud {
     if (!canAct()) return;
     const from = leaderPos();
     const at = aim();
-    const direction = walkDirection(held) ?? (from && at ? towards(from, at) : null);
+    const keys = walkDirection(held);
+    const direction = keys ? screenToGround(keys) : from && at ? towards(from, at) : null;
     send({ act: direction ? { type: "dodge", direction } : { type: "dodge" } }, mode);
   }
 
@@ -542,17 +546,17 @@ export function mountActionHud(options: ActionHudOptions): ActionHud {
   // --- drawing ------------------------------------------------------------------
 
   /** Units drawn between their last two positions, in arena pixels. */
-  function positions(): Map<UnitId, Point> {
+  function positions(): Map<UnitId, Point & { angle: number }> {
     const s = scale();
     const t = fight.blend;
-    const out = new Map<UnitId, Point>();
+    const out = new Map<UnitId, Point & { angle: number }>();
     for (const [id, body] of Object.entries(fight.state.bodies)) {
       const before = fight.previous.bodies[id]?.pos ?? body.pos;
       // A jump (a push, a dash) is drawn where it ends, not slid through walls.
       const jump = Math.hypot(body.pos.x - before.x, body.pos.y - before.y) > 1.5;
       const x = jump ? body.pos.x : before.x + (body.pos.x - before.x) * t;
       const y = jump ? body.pos.y : before.y + (body.pos.y - before.y) * t;
-      out.set(id, { x: x * s, y: y * s });
+      out.set(id, { x: x * s, y: y * s, angle: body.angle });
     }
     return out;
   }
@@ -646,6 +650,8 @@ export function mountActionHud(options: ActionHudOptions): ActionHud {
       hoverHex: aim() ? worldToHex(aim() as Vec) : null,
       speed: 1,
       statusLetters: true,
+      party: fight.choice.party,
+      ...(options.figures ? { figures: options.figures } : {}),
       ...(hidden ? { hidden } : {}),
     });
     leaderPanel.update(state, unit, name);
@@ -694,10 +700,13 @@ export function mountActionHud(options: ActionHudOptions): ActionHud {
         case "turnEnded":
         case "roundStarted":
         case "castStarted":
-        case "dodged":
         case "refused":
           break;
+        case "dodged":
+          renderer.gesture(event.unit, "dodge");
+          break;
         case "whiffed": {
+          renderer.gesture(event.unit, "strike");
           const target = event.cast.targetUnit ?? event.unit;
           renderer.say(target, isDodge(event.reason) ? "Dodged" : "Miss", THEME.miss, 1);
           break;
@@ -737,6 +746,7 @@ export function mountActionHud(options: ActionHudOptions): ActionHud {
     }
     const pos = positions();
     renderer.setPositions(pos);
+    renderer.setTimeScale(fight.over ? 1 : fight.paused ? 0 : fight.speed);
     const at = aim();
     const s = scale();
     const unit = leader();

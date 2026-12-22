@@ -20,7 +20,7 @@ A strong side benefit for D1: the same TypeScript rules core can run on a Node s
 | --- | --- | --- |
 | Language and build | TypeScript (strict), Vite, pnpm workspace with packages for the rules core, the client and content data | npm workspaces |
 | Tests | Vitest for the core; Playwright for a scripted smoke playthrough and screenshots of the client | Jest |
-| Rendering (prototype) | PixiJS for a 2D hex view; plain HTML and CSS for menus and town screens | Phaser (more built-in game features); Three.js or Babylon.js for the full 3D look (Q9) |
+| Rendering (prototype) | three.js for an isometric 3D view (D34; PixiJS in 2D before that); plain HTML and CSS for menus and town screens | Phaser (more built-in game features); Babylon.js |
 | Content data | JSON or YAML with Zod schemas | A spreadsheet exported to JSON for balance tables |
 | Backend (when async starts) | Node service reusing the rules core, with Postgres (for example via Supabase) | Nakama game server; serverless functions |
 | Repo and CI | GitHub, Actions running type checks, tests and the smoke run on every change |  |

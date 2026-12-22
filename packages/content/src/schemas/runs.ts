@@ -102,7 +102,9 @@ export const PropSchema = z.strictObject({
   camp: z.boolean().optional(),
   /** What companions with these interests may do with it while exploring. */
   interests: z.array(Id).optional(),
-  /** Placeholder look until there are models: one character and a colour. */
+  /** The client's 3D model for it. */
+  model: Id,
+  /** One character and a colour, for text maps and as the fallback of a missing model. */
   glyph: z.string().min(1).max(2),
   color: Color,
 });

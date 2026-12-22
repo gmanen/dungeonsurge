@@ -1,14 +1,11 @@
 /**
- * The arena in PixiJS: hexes, walls, terrain, highlights, unit tokens and the
- * short animations that play an event back. It draws what it is given and
- * knows no rules.
+ * The arena of a fight in the 3D scene: figures for the units, the marks on
+ * the ground, and the short animations that play an event back. It draws
+ * what it is given and knows no rules. In the sandbox it builds a small room
+ * for the arena; in a dungeon run the fight takes place in the dungeon the
+ * world screen has built.
  */
-// Before anything else from Pixi: it makes Pixi build its shaders without
-// `new Function`, so the client runs under a content security policy that
-// forbids eval (an embedded frame).
-import "pixi.js/unsafe-eval";
-import { Application, Container, Graphics, Text } from "pixi.js";
-import { indexContent, type Content } from "@dungeonsurge/content";
+import { indexContent, type CharacterBuild, type Content } from "@dungeonsurge/content";
 import {
   arenaHexes,
   hasStatusFlag,
@@ -20,6 +17,7 @@ import {
   type CombatEvent,
   type CombatState,
   type Hex,
+  type HexKey,
   type Unit,
   type UnitId,
 } from "@dungeonsurge/core";
@@ -29,13 +27,19 @@ import { unitLabels, type UnitLabel } from "../labels.ts";
 import {
   alongPath,
   facingAngle,
-  fitHexSize,
   hexCorners,
   hexToPixel,
   pixelToHex,
   type Point,
 } from "../layout.ts";
 import type { AnyEvent } from "../log.ts";
+import { characterFigure, monsterFigure, type FigureSpec } from "../scene/appearance.ts";
+import { rockAround, type Place } from "../scene/dungeon.ts";
+import type { Figure } from "../scene/figure.ts";
+import { arenaZoom, figureAt, viewToWorld, WORLD_HEX, worldToView } from "../scene/iso.ts";
+import { createGroundPen, type GroundPen } from "../scene/pen.ts";
+import type { Gesture } from "../scene/pose.ts";
+import { createStage, type Stage } from "../scene/stage.ts";
 import { colorNumber, formatNumber, humanize } from "../text.ts";
 import { unitPart } from "../rules.ts";
 import { aimColor, damageColor, hpColor, THEME, tokenColors } from "../theme.ts";
@@ -55,25 +59,33 @@ export interface ArenaModel {
   statusLetters?: boolean;
   /** Units not drawn (a fight in the dungeon: the monsters the party cannot see). */
   hidden?: ReadonlySet<UnitId>;
+  /** The builds of the characters in the fight: what each of them looks like. */
+  party?: readonly CharacterBuild[];
+  /** The figures the units already had outside the fight (in a run), by the stage's key. */
+  figures?: ReadonlyMap<UnitId, string>;
+}
+
+/** A blow being wound up, as its figure shows it. */
+export interface Windup {
+  /** A skill, not a plain attack. */
+  skill: boolean;
+  /** 0 to 1: how far along. */
+  t: number;
 }
 
 /**
- * A camera over a bigger world (the dungeon of a run): hexes keep one size,
- * the view follows a point and zooms. The arena (a fight in place) is drawn
- * at `offset`, the pixel of its centre hex in the world's pixels. Without a
- * camera the arena fills the canvas, centred (the sandbox).
+ * A camera over a bigger world (the dungeon of a run): the view follows a
+ * point and zooms. The arena (a fight in place) is at `offset`, the pixel of
+ * its centre hex in the world. Without a camera the arena fills the canvas,
+ * centred, in a room of its own (the sandbox).
  */
 export interface RendererCamera {
-  /** Hex size in world pixels. */
-  size: number;
   /** The world pixel at the middle of the canvas. */
   x: number;
   y: number;
   zoom: number;
   /** Where the arena's (0, 0) hex is, in world pixels. */
   offset: Point;
-  /** Draw the arena's own floor and walls (false: the world draws them). */
-  grid: boolean;
 }
 
 export interface ArenaRenderer extends Animator {
@@ -87,22 +99,34 @@ export interface ArenaRenderer extends Animator {
   setCursor(cursor: string): void;
   /**
    * Action combat: where to draw each unit between hex centres, in pixels of
-   * the arena (`hexSize`), instead of at its hex. Null draws units on their hexes.
+   * the arena (`hexSize`), and where it looks (radians) instead of at its hex.
+   * Null draws units on their hexes.
    */
-  setPositions(positions: ReadonlyMap<UnitId, Point> | null): void;
+  setPositions(positions: ReadonlyMap<UnitId, Point & { angle?: number }> | null): void;
   /** Pixels from one hex's centre to the next is `hexSize() * sqrt(3)`. */
   hexSize(): number;
-  /** A point of the page in arena pixels (origin at the centre hex), or null with no arena shown. */
+  /**
+   * A point of the page in arena pixels (origin at the centre hex), or null
+   * with no arena shown. A point on a standing figure is where that unit stands.
+   */
   pointAt(clientX: number, clientY: number): Point | null;
   /** The page point of an arena pixel: for scripted mouse moves. */
   pagePoint(at: Point): Point;
+  /** Action combat: the blows being wound up, by unit. Null: none. */
+  setWindups(windups: ReadonlyMap<UnitId, Windup> | null): void;
+  /** How fast the figures move: 0 while the game is paused. */
+  setTimeScale(scale: number): void;
   /**
-   * Layers for drawings of the screen's own. `under` and `over`: in arena
-   * pixels, under the tokens and over them (cleared with the model).
-   * `ground` and `sky`: in world pixels (the camera's), under the whole arena
-   * and over it; the screen that fills them empties them.
+   * Pens for the screen's own drawings on the ground, in arena pixels:
+   * `under` the units' rings and `over` them. The screen clears them.
    */
-  readonly layers: { under: Container; over: Container; ground: Container; sky: Container };
+  readonly pens: { under: GroundPen; over: GroundPen };
+  /** The 3D scene itself: the world screen builds its dungeon there. */
+  readonly stage: Stage;
+  /** A point of the arena, `height` pixels up, on the canvas (CSS pixels). */
+  canvasPoint(at: Point, height?: number): Point;
+  /** Just over a unit's head and all that is written there (CSS pixels); null when it is not drawn. */
+  headPoint(id: UnitId): Point | null;
   /** Follow a bigger world with a camera, or null to fit the arena to the canvas. */
   setCamera(camera: RendererCamera | null): void;
   /** A point of the page in world pixels (the camera's), with or without an arena. */
@@ -111,6 +135,8 @@ export interface ArenaRenderer extends Animator {
   worldPagePoint(at: Point): Point;
   /** The canvas size in CSS pixels. */
   screenSize(): { width: number; height: number };
+  /** A unit's figure makes a movement once. */
+  gesture(id: UnitId, gesture: Gesture): void;
   /** A floating text over a unit, like the ones events raise. */
   say(id: UnitId, text: string, color: number, scale?: number): void;
   /** Calls `draw` once per frame, before the frame is drawn. Returns the function that stops it. */
@@ -124,90 +150,83 @@ interface Anim {
   finish?(): void;
 }
 
+/** What the renderer remembers about a unit between frames. */
 interface Token {
-  root: Container;
-  body: Graphics;
-  bars: Graphics;
-  /** Status letters over the dots (action combat). */
-  letters: Text[];
-  flash: Graphics;
-  label: Text;
-  tag: Text;
-  signature: string;
-  /** Where to draw the token instead of its hex, while it walks or is pushed. */
+  spec: FigureSpec;
+  figure: Figure | null;
+  /** Where it was drawn last, in arena pixels. */
+  at: Point;
+  /** Where to draw it instead of its hex, while it walks or is pushed. */
   override: Point | null;
-  dx: number;
-  dy: number;
+  /** Where it looks while it walks, in place of its facing. */
+  angle: number | null;
+  /** Height over its head already written on this frame, in CSS pixels. */
+  head: number;
 }
 
-const FONT = "system-ui, -apple-system, 'Segoe UI', sans-serif";
-const PADDING = 14;
-/** How see-through a token is: a downed unit, a hidden one. */
-const DOWNED_ALPHA = 0.28;
-const HIDDEN_ALPHA = 0.42;
+/** A small text of the highlights: a hex's move cost, a strike's odds. */
+interface Note {
+  at: Point;
+  height: number;
+  text: string;
+  color: number;
+  size: number;
+}
+
+/** Something in the air between two units. */
+interface Shot {
+  from: Point;
+  to: Point;
+  /** Seconds. */
+  age: number;
+  life: number;
+  color: number;
+  arrow: boolean;
+}
+
+const HIDDEN_FADE = 0.42;
+/** The hex size: everything is drawn at one scale and the camera zooms. */
+const size = WORLD_HEX;
+/** HUD levels: bars, then what the screens add, then numbers and banners on top. */
+const LEVEL = { bars: 1, notes: 5, floaters: 6, banner: 7 } as const;
+/** A shot leaves and lands at this height, in world pixels. */
+const CHEST = WORLD_HEX * 1.15;
+/** Scene units a second. */
+const SHOT_SPEED = 13;
+/** The arena's room in the sandbox. */
+const ROOM = { floorColor: 0xb09a88, wallColor: 0xa3958f };
+/** Text over the scene keeps to these sizes whatever the zoom. */
+const textScale = (zoom: number): number => Math.max(0.8, Math.min(1.5, zoom));
 
 export async function createArenaRenderer(): Promise<ArenaRenderer> {
-  const app = new Application();
-  await app.init({
-    background: THEME.background,
-    antialias: true,
-    autoDensity: true,
-    resolution: Math.min(window.devicePixelRatio || 1, 2),
-    width: 800,
-    height: 600,
-  });
-  const canvas = app.canvas;
-  canvas.classList.add("arena-canvas");
+  const stage = createStage();
+  const { canvas, hud, view } = stage;
 
-  /** The camera's space (world pixels): the ground, the arena, the sky. */
-  const scene = new Container();
-  const ground = new Container();
-  const sky = new Container();
-  /** The arena, in arena pixels (origin at its centre hex). */
-  const world = new Container();
-  const grid = new Graphics();
-  const terrain = new Graphics();
-  const marks = new Graphics();
-  const flashes = new Container();
-  const ring = new Graphics();
-  const tokenLayer = new Container();
-  tokenLayer.sortableChildren = true;
-  /** Small texts that belong to the highlights: a hex's move cost, a strike's odds. */
-  const notes = new Container();
-  const effects = new Container();
-  const under = new Container();
-  const over = new Container();
-  world.addChild(grid, terrain, marks, under, flashes, ring, tokenLayer, over, notes, effects);
-  /** Action combat: unit positions between hex centres (`setPositions`). */
-  let positions: ReadonlyMap<UnitId, Point> | null = null;
-  const banner = new Text({
-    text: "",
-    style: {
-      fontFamily: FONT,
-      fontSize: 34,
-      fontWeight: "700",
-      fill: 0xffffff,
-      stroke: { color: 0x000000, width: 5 },
-    },
-  });
-  banner.anchor.set(0.5);
-  banner.alpha = 0;
-  scene.addChild(ground, world, sky);
-  app.stage.addChild(scene, banner);
+  /** On the ground, from the floor up. */
+  const marks = createGroundPen(0.03, 1);
+  const under = createGroundPen(0.04, 2);
+  const flashes = createGroundPen(0.045, 3);
+  const rings = createGroundPen(0.05, 4);
+  const over = createGroundPen(0.06, 5);
+  const pens = [marks, under, flashes, rings, over];
+  for (const pen of pens) stage.add(pen.mesh);
+
+  let positions: ReadonlyMap<UnitId, Point & { angle?: number }> | null = null;
+  let windups: ReadonlyMap<UnitId, Windup> | null = null;
   let camera: RendererCamera | null = null;
+  /** The sandbox's room. */
+  let room: { key: string; place: Place } | null = null;
 
   const tokens = new Map<UnitId, Token>();
-  const notePool: Text[] = [];
-  let notesUsed = 0;
+  let notes: Note[] = [];
   let anims: Anim[] = [];
+  let shots: Shot[] = [];
   /** Recent floating texts per anchor, so that they stack instead of overlapping. */
   const stacks = new Map<string, { time: number; count: number }>();
 
   let model: ArenaModel | null = null;
   let labels = new Map<UnitId, UnitLabel>();
-  let size = 28;
   let dirty = true;
-  let gridKey = "";
   let observer: ResizeObserver | null = null;
 
   // --- layout ---------------------------------------------------------------
@@ -218,142 +237,133 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
     const width = host.clientWidth;
     const height = host.clientHeight;
     if (width <= 0 || height <= 0) return;
-    if (app.screen.width !== width || app.screen.height !== height) {
-      app.renderer.resize(width, height);
-    }
+    if (view.width !== width || view.height !== height) stage.resize(width, height);
     place();
-    banner.position.set(width / 2, Math.min(64, height * 0.12));
-    dirty = true;
   }
 
-  /** Puts the scene where the camera looks, or the arena in the middle of the canvas. */
+  /** Looks where the camera says, or at the whole arena. */
   function place(): void {
-    const width = app.screen.width;
-    const height = app.screen.height;
-    if (camera) {
-      scene.scale.set(camera.zoom);
-      scene.position.set(width / 2 - camera.x * camera.zoom, height / 2 - camera.y * camera.zoom);
-      world.position.set(camera.offset.x, camera.offset.y);
-    } else {
-      scene.scale.set(1);
-      scene.position.set(width / 2, height / 2);
-      world.position.set(0, 0);
+    if (camera) stage.look(camera, camera.zoom);
+    else {
+      const radius = model?.view.arena.radius ?? 6;
+      stage.look({ x: 0, y: 0 }, arenaZoom(view.width, view.height, radius));
     }
+    for (const pen of pens) pen.moveOrigin(origin());
   }
 
-  /** A page point in the scene's pixels (the world's), and back. */
-  function toScene(clientX: number, clientY: number): Point {
+  const origin = (): Point => camera?.offset ?? { x: 0, y: 0 };
+  /** An arena pixel in the world, and in the scene. */
+  const toWorld = (p: Point): Point => ({ x: p.x + origin().x, y: p.y + origin().y });
+  const toScene = (p: Point, height: number): { x: number; y: number; z: number } => {
+    const w = toWorld(p);
+    return { x: w.x / WORLD_HEX, y: height / WORLD_HEX, z: w.y / WORLD_HEX };
+  };
+  const canvasPoint = (at: Point, height = 0): Point => worldToView(view, toWorld(at), height);
+
+  function fromPage(clientX: number, clientY: number): Point {
     const rect = canvas.getBoundingClientRect();
-    const k = scene.scale.x || 1;
-    return { x: (clientX - rect.left - scene.x) / k, y: (clientY - rect.top - scene.y) / k };
+    return { x: clientX - rect.left, y: clientY - rect.top };
   }
-  function fromScene(at: Point): Point {
+  function toPage(at: Point): Point {
     const rect = canvas.getBoundingClientRect();
-    const k = scene.scale.x || 1;
-    return { x: rect.left + scene.x + at.x * k, y: rect.top + scene.y + at.y * k };
+    return { x: rect.left + at.x, y: rect.top + at.y };
   }
 
   const center = (h: Hex): Point => hexToPixel(h, size);
 
-  // --- static layers --------------------------------------------------------
-
-  function redraw(m: ArenaModel): void {
-    const radius = m.view.arena.radius;
-    size = camera ? camera.size : fitHexSize(app.screen.width, app.screen.height, radius, PADDING);
-
-    const drawGrid = camera ? camera.grid : true;
-    const key = `${size}|${radius}|${drawGrid}|${m.view.arena.blocked.join(";")}`;
-    if (key !== gridKey) {
-      gridKey = key;
-      grid.clear();
-      if (drawGrid)
-        for (const h of arenaHexes(m.view)) {
-          const { x, y } = center(h);
-          if (isBlocked(m.view, h)) {
-            grid
-              .poly(hexCorners(x, y, size - 1))
-              .fill(THEME.wall)
-              .stroke({ width: 2, color: THEME.wallEdge });
-            grid.poly(hexCorners(x, y - size * 0.08, size * 0.62)).fill(THEME.wallTop);
-          } else {
-            grid
-              .poly(hexCorners(x, y, size - 1))
-              .fill(THEME.floor)
-              .stroke({ width: 1, color: THEME.floorEdge });
-          }
-        }
+  /** The unit whose body a point of the canvas is on. */
+  function unitUnder(at: Point, but?: (unit: Unit) => boolean): UnitId | null {
+    const m = model;
+    if (!m) return null;
+    const standing: Array<{ id: UnitId; at: Point; scale: number }> = [];
+    for (const unit of Object.values(m.view.units)) {
+      const token = tokens.get(unit.id);
+      if (!token || unit.downed || m.hidden?.has(unit.id) || but?.(unit)) continue;
+      const tall = (token.figure?.height ?? size * 1.95) / (size * 1.95);
+      standing.push({ id: unit.id, at: toWorld(token.at), scale: tall });
     }
-
-    terrain.clear();
-    const terrains = indexContent(m.content).terrains;
-    for (const [hexKeyText, instance] of Object.entries(m.view.arena.terrain)) {
-      const { x, y } = center(hexFromKey(hexKeyText));
-      const color = colorNumber(terrains.get(instance.terrain)?.color, 0x999999);
-      terrain
-        .poly(hexCorners(x, y, size - 2.5))
-        .fill({ color, alpha: 0.4 })
-        .stroke({ width: 2, color, alpha: 0.95 });
-    }
-
-    drawMarks(m);
+    return figureAt(view, at, standing);
   }
 
-  /** Writes a small text of the highlight layer. The texts are reused from one draw to the next. */
-  function note(at: Point, text: string, color: number, fontSize: number): void {
-    let label = notePool[notesUsed];
-    if (!label) {
-      label = new Text({
-        text: "",
-        style: {
-          fontFamily: FONT,
-          fontSize: 12,
-          fontWeight: "700",
-          fill: 0xffffff,
-          stroke: { color: 0x000000, width: 4 },
-        },
-      });
-      label.anchor.set(0.5);
-      notes.addChild(label);
-      notePool.push(label);
+  // --- the sandbox's room ----------------------------------------------------
+
+  /** The arena's hexes, walls where it is blocked, and a brazier in an alcove at each corner. */
+  function buildRoom(m: ArenaModel): void {
+    if (camera) {
+      room?.place.dispose();
+      room = null;
+      return;
     }
-    notesUsed++;
-    label.visible = true;
-    label.text = text;
-    label.style.fill = color;
-    label.style.fontSize = fontSize;
-    label.position.set(at.x, at.y);
+    const radius = m.view.arena.radius;
+    const key = `${radius}|${m.view.arena.blocked.join(";")}`;
+    if (room?.key === key) return;
+    room?.place.dispose();
+    const floor = new Set<HexKey>();
+    for (const h of arenaHexes(m.view)) if (!isBlocked(m.view, h)) floor.add(hexKey(h));
+    const r = radius + 1;
+    const corners: Hex[] = [
+      { q: r, r: 0 },
+      { q: 0, r },
+      { q: -r, r },
+      { q: -r, r: 0 },
+      { q: 0, r: -r },
+      { q: r, r: -r },
+    ];
+    for (const h of corners) floor.add(hexKey(h));
+    const rock = rockAround(floor);
+    for (const h of arenaHexes(m.view)) if (isBlocked(m.view, h)) rock.add(hexKey(h));
+    const built = stage.buildPlace(floor, rock, ROOM);
+    built.setProps(corners.map((hex) => ({ model: "brazier", hex })));
+    room = { key, place: built };
+    stage.fog.setOn(false);
+  }
+
+  // --- the marks on the ground ------------------------------------------------
+
+  function note(at: Point, height: number, text: string, color: number, scale = 1): void {
+    notes.push({ at, height, text, color, size: 13 * scale });
+  }
+
+  function hexMark(
+    h: Hex,
+    inset: number,
+    fill: { color: number; alpha: number } | null,
+    line: { color: number; alpha: number; width: number } | null,
+  ): void {
+    const { x, y } = center(h);
+    const corners = hexCorners(x, y, size - inset);
+    if (fill) marks.fill(corners, fill);
+    if (line) marks.outline(corners, line.width, line);
   }
 
   function drawMarks(m: ArenaModel): void {
     marks.clear();
-    notesUsed = 0;
+    notes = [];
     const hl = m.highlights;
-    const poly = (h: Hex, inset: number) => {
-      const { x, y } = center(h);
-      return marks.poly(hexCorners(x, y, size - inset));
-    };
+    const terrains = indexContent(m.content).terrains;
+    for (const [key, instance] of Object.entries(m.view.arena.terrain)) {
+      const color = colorNumber(terrains.get(instance.terrain)?.color, 0x999999);
+      hexMark(hexFromKey(key), 2.5, { color, alpha: 0.34 }, { color, alpha: 0.85, width: 2 });
+    }
 
+    const move = THEME.move;
     for (const key of hl.reach.keys()) {
-      poly(hexFromKey(key), 2.5)
-        .fill({ color: THEME.move, alpha: 0.17 })
-        .stroke({ width: 1.5, color: THEME.move, alpha: 0.55 });
+      hexMark(
+        hexFromKey(key),
+        2.5,
+        { color: move, alpha: 0.2 },
+        { color: move, alpha: 0.6, width: 1.5 },
+      );
     }
     // Difficult ground in reach: what stepping onto it costs.
-    for (const [key, cost] of hl.slow) {
-      const at = center(hexFromKey(key));
-      note({ x: at.x, y: at.y + size * 0.42 }, `cost ${cost}`, 0xdcefff, Math.max(9, size * 0.3));
-    }
+    for (const [key, cost] of hl.slow)
+      note(center(hexFromKey(key)), 0, `cost ${cost}`, 0xdcefff, 0.85);
     if (hl.path.length > 1) {
-      for (const h of hl.path.slice(1)) poly(h, 2.5).fill({ color: THEME.move, alpha: 0.3 });
-      const first = center(hl.path[0] as Hex);
-      marks.moveTo(first.x, first.y);
-      for (const h of hl.path.slice(1)) {
-        const p = center(h);
-        marks.lineTo(p.x, p.y);
-      }
-      marks.stroke({ width: 3, color: 0xffffff, alpha: 0.75 });
-      const end = center(hl.path[hl.path.length - 1] as Hex);
-      marks.circle(end.x, end.y, size * 0.14).fill({ color: 0xffffff, alpha: 0.9 });
+      const points = hl.path.map(center);
+      for (const h of hl.path.slice(1)) hexMark(h, 2.5, { color: move, alpha: 0.3 }, null);
+      for (let i = 1; i < points.length; i++)
+        marks.line(points[i - 1] as Point, points[i] as Point, 3, { color: 0xffffff, alpha: 0.75 });
+      marks.disc(points[points.length - 1] as Point, size * 0.14, { color: 0xffffff, alpha: 0.9 });
     }
 
     // A shot a wall stops: the line up to the wall, a cross on the wall, and why.
@@ -361,60 +371,38 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
       const from = center(hl.blocked.from);
       const wall = center(hl.blocked.wall);
       const to = center(hl.blocked.to);
-      dashed(marks, from, wall, size * 0.25).stroke({ width: 2.5, color: 0xffffff, alpha: 0.7 });
-      dashed(marks, wall, to, size * 0.25).stroke({ width: 2, color: SIGHT_BLOCKED, alpha: 0.45 });
-      poly(hl.blocked.wall, 2)
-        .fill({ color: SIGHT_BLOCKED, alpha: 0.3 })
-        .stroke({ width: 3, color: SIGHT_BLOCKED, alpha: 0.95 });
-      const r = size * 0.35;
-      marks
-        .moveTo(wall.x - r, wall.y - r)
-        .lineTo(wall.x + r, wall.y + r)
-        .moveTo(wall.x + r, wall.y - r)
-        .lineTo(wall.x - r, wall.y + r)
-        .stroke({ width: 3.5, color: SIGHT_BLOCKED, alpha: 1 });
-      note(
-        { x: to.x, y: to.y - size * 0.95 },
-        "No line of sight",
-        0xffd0c8,
-        Math.max(10, size * 0.32),
+      marks.dashes(from, wall, 2.5, size * 0.25, { color: 0xffffff, alpha: 0.7 });
+      marks.dashes(wall, to, 2, size * 0.25, { color: SIGHT_BLOCKED, alpha: 0.45 });
+      hexMark(
+        hl.blocked.wall,
+        2,
+        { color: SIGHT_BLOCKED, alpha: 0.3 },
+        { color: SIGHT_BLOCKED, alpha: 0.95, width: 3 },
       );
+      note(wall, size * 0.8, "✕", SIGHT_BLOCKED, 2.2);
+      note(to, size * 2.2, "No line of sight", 0xffd0c8, 0.95);
     }
 
     const aim = aimColor(hl.aim);
     // Enemies a plain click would attack.
-    for (const h of hl.attackable) {
-      poly(h, 3).stroke({ width: 2, color: aimColor("enemy"), alpha: 0.7 });
-    }
-    for (const h of hl.targets) {
-      poly(h, 3).fill({ color: aim, alpha: 0.13 }).stroke({ width: 2, color: aim, alpha: 0.85 });
-    }
-    for (const h of hl.area) {
-      poly(h, 3)
-        .fill({ color: aim, alpha: 0.42 })
-        .stroke({ width: 2.5, color: 0xffffff, alpha: 0.7 });
-    }
+    for (const h of hl.attackable)
+      hexMark(h, 3, null, { color: aimColor("enemy"), alpha: 0.75, width: 2 });
+    for (const h of hl.targets)
+      hexMark(h, 3, { color: aim, alpha: 0.16 }, { color: aim, alpha: 0.9, width: 2 });
+    for (const h of hl.area)
+      hexMark(h, 3, { color: aim, alpha: 0.42 }, { color: 0xffffff, alpha: 0.7, width: 2.5 });
     // A skill with a payoff is aimed (D28): the units that carry its setup are ringed
     // in the payoff colour, whether or not the pointer is on them.
     const paying = new Set<string>(
       (hl.focus ? hl.payoffs : hl.payoffUnits).map((found) => hexKey(found.hex)),
     );
     for (const found of hl.payoffUnits) {
-      const { x, y } = center(found.hex);
       const lit = paying.has(hexKey(found.hex));
-      poly(found.hex, 1.5).stroke({ width: 3, color: THEME.payoff, alpha: lit ? 1 : 0.5 });
-      // A diamond on the lower rim: the mark stays readable under a preview.
-      const d = size * 0.17;
-      const cy = y + size * 0.86;
-      marks
-        .poly([x, cy - d, x + d, cy, x, cy + d, x - d, cy])
-        .fill({ color: THEME.payoff, alpha: lit ? 1 : 0.6 })
-        .stroke({ width: 1.5, color: 0x000000, alpha: 0.8 });
+      hexMark(found.hex, 1.5, null, { color: THEME.payoff, alpha: lit ? 1 : 0.5, width: 3.5 });
     }
     // What the aimed strike would do to each unit it reaches: odds and damage.
     const previewed = new Set<string>();
     for (const preview of hl.previews) {
-      const at = center(preview.hex);
       previewed.add(hexKey(preview.hex));
       const damage = formatNumber(preview.damage);
       const text =
@@ -422,242 +410,151 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
           ? `-${damage}`
           : `${Math.round(preview.hitChance * 100)}%  -${damage}`;
       note(
-        { x: at.x, y: at.y - size * 1.12 },
+        center(preview.hex),
+        size * 2.75,
         preview.paysOff ? `${text}  payoff` : text,
         preview.paysOff ? THEME.payoff : preview.followUp ? 0xffd9a0 : 0xffffff,
-        Math.max(11, size * (preview.followUp ? 0.36 : 0.42)),
+        preview.followUp ? 1 : 1.15,
       );
     }
     // A setup no strike preview already names: say what the ring means.
     for (const found of hl.payoffUnits) {
       const key = hexKey(found.hex);
       if (previewed.has(key) || (hl.focus !== null && !paying.has(key))) continue;
-      const at = center(found.hex);
-      note({ x: at.x, y: at.y - size * 1.12 }, "payoff", THEME.payoff, Math.max(11, size * 0.38));
-    }
-    for (let i = notesUsed; i < notePool.length; i++) (notePool[i] as Text).visible = false;
-
-    if (m.hoverHex && inArena(m.view, m.hoverHex)) {
-      poly(m.hoverHex, 1).stroke({ width: 2, color: 0xffffff, alpha: 0.55 });
+      note(center(found.hex), size * 2.75, "payoff", THEME.payoff);
     }
 
-    const inspected = m.inspected !== null ? m.view.units[m.inspected] : undefined;
-    if (inspected && !inspected.downed && inspected.id !== m.view.turn?.unit) {
-      const { x, y } = center(inspected.position);
-      marks.circle(x, y, size * 0.78).stroke({ width: 2, color: THEME.selectedRing, alpha: 0.8 });
-    }
+    if (m.hoverHex && inArena(m.view, m.hoverHex))
+      hexMark(m.hoverHex, 1, null, { color: 0xffffff, alpha: 0.55, width: 2 });
+    marks.flush();
   }
 
-  // --- tokens ---------------------------------------------------------------
+  // --- figures ---------------------------------------------------------------
 
-  function createToken(): Token {
-    const root = new Container();
-    const body = new Graphics();
-    const bars = new Graphics();
-    const flash = new Graphics();
-    flash.alpha = 0;
-    const textStyle = {
-      fontFamily: FONT,
-      fontSize: 14,
-      fontWeight: "700" as const,
-      fill: THEME.text,
-      stroke: { color: 0x000000, width: 3 },
-    };
-    const label = new Text({ text: "", style: { ...textStyle } });
-    const tag = new Text({ text: "", style: { ...textStyle, fill: THEME.elite } });
-    root.addChild(body, label, tag, flash, bars);
-    tokenLayer.addChild(root);
-    return {
-      root,
-      body,
-      bars,
-      letters: [],
-      flash,
-      label,
-      tag,
-      signature: "",
-      override: null,
-      dx: 0,
-      dy: 0,
-    };
-  }
-
-  function drawToken(token: Token, unit: Unit, label: UnitLabel, m: ArenaModel): void {
-    const r = size * 0.56;
-    // The player's own character, a companion or an enemy: told apart at a glance.
-    const part = unitPart(unit);
-    const colors = tokenColors(unit.team, part);
-    const elite = unit.tags.includes("elite");
-    const edge = elite ? THEME.elite : colors.edge;
-    const edgeWidth = elite ? Math.max(3, size * 0.11) : Math.max(1.5, size * 0.06);
-    const square = unit.kind === "monster";
-
-    const body = token.body;
-    body.clear();
-    if (!unit.downed) {
-      // Facing: a white beak on the rim, drawn first so the body covers its base.
-      const a = facingAngle(unit.facing);
-      const tip = r + size * 0.2;
-      const base = r * 0.9;
-      const spread = 0.46;
-      body
-        .poly([
-          Math.cos(a) * tip,
-          Math.sin(a) * tip,
-          Math.cos(a + spread) * base,
-          Math.sin(a + spread) * base,
-          Math.cos(a - spread) * base,
-          Math.sin(a - spread) * base,
-        ])
-        .fill(0xffffff)
-        .stroke({ width: 1, color: 0x000000, alpha: 0.7 });
-    }
-    const fill = unit.downed ? 0x4a4f5a : colors.fill;
-    if (square) {
-      const half = r * 0.9;
-      body
-        .roundRect(-half, -half, half * 2, half * 2, r * 0.28)
-        .fill(fill)
-        .stroke({ width: edgeWidth, color: edge });
-    } else {
-      body.circle(0, 0, r).fill(fill).stroke({ width: edgeWidth, color: edge });
-    }
-    if (part === "leader" && !unit.downed) {
-      // The one unit the player plays: a second ring inside the rim.
-      body
-        .circle(0, 0, r * 0.8)
-        .stroke({ width: Math.max(1.5, size * 0.05), color: THEME.leaderRing, alpha: 0.9 });
-    }
-    if (elite) {
-      body
-        .star(-r * 0.8, -r * 0.8, 5, size * 0.26, size * 0.12)
-        .fill(THEME.elite)
-        .stroke({ width: 1, color: 0x000000, alpha: 0.8 });
-    }
-    if (m.focus === unit.id && !unit.downed) {
-      // The leader's focus: a reticle on the corner the elite star leaves free.
-      const x = r * 0.84;
-      const y = -r * 0.84;
-      const outer = size * 0.23;
-      body.circle(x, y, outer).fill({ color: 0x14161c, alpha: 0.95 });
-      body.circle(x, y, outer).stroke({ width: Math.max(2, size * 0.06), color: THEME.focus });
-      body.circle(x, y, outer * 0.32).fill(THEME.focus);
-    }
-    // A status that takes something away (stunned, rooted, provoked) rings the token in its colour.
-    if (!unit.downed) {
-      const statuses = indexContent(m.content).statuses;
-      let radius = r + size * 0.16;
-      for (const s of unit.statuses) {
-        if (!s.flags || s.flags.length === 0 || s.flags.includes("hidden")) continue;
-        body.circle(0, 0, radius).stroke({
-          width: Math.max(2, size * 0.07),
-          color: colorNumber(statuses.get(s.status)?.color, 0xcccccc),
-          alpha: 0.95,
-        });
-        radius += size * 0.1;
-      }
-    }
-
-    token.flash.clear();
-    token.flash.circle(0, 0, r * 1.05).fill(0xffffff);
-
-    const fontSize = Math.max(9, size * (label.tag ? 0.42 : 0.48));
-    token.label.text = label.initials;
-    token.label.style.fontSize = fontSize;
-    token.tag.text = label.tag;
-    token.tag.style.fontSize = Math.max(8, size * 0.32);
-    if (label.tag) {
-      token.label.anchor.set(1, 0.5);
-      token.label.position.set(size * 0.14, 0);
-      token.tag.anchor.set(0, 0.5);
-      token.tag.position.set(size * 0.16, size * 0.08);
-    } else {
-      token.label.anchor.set(0.5);
-      token.label.position.set(0, 0);
-    }
-
-    const bars = token.bars;
-    bars.clear();
-    if (unit.downed) return;
-
-    const width = size * 1.1;
-    const height = Math.max(4, size * 0.14);
-    const top = r + size * 0.1;
-    const ratio = unit.maxHp > 0 ? Math.max(0, Math.min(1, unit.hp / unit.maxHp)) : 0;
-    bars
-      .rect(-width / 2 - 1, top - 1, width + 2, height + 2)
-      .fill({ color: 0x000000, alpha: 0.85 });
-    if (ratio > 0) bars.rect(-width / 2, top, width * ratio, height).fill(hpColor(ratio));
-
-    // One dot per status, in the status colour from the data.
-    const statuses = indexContent(m.content).statuses;
-    const shown = unit.statuses.slice(0, 6);
-    const dot = size * 0.1;
-    const gap = size * 0.26;
-    const letters = m.statusLetters === true;
-    const big = letters ? Math.max(5, size * 0.17) : dot;
-    const spacing = letters ? Math.max(gap, big * 2.3) : gap;
-    for (const letter of token.letters) letter.visible = false;
-    shown.forEach((s, i) => {
-      const x = (i - (shown.length - 1) / 2) * spacing;
-      const y = -r - size * (letters ? 0.32 : 0.2);
-      bars
-        .circle(x, y, big)
-        .fill(colorNumber(statuses.get(s.status)?.color, 0xcccccc))
-        .stroke({ width: 1.2, color: 0x000000, alpha: 0.9 });
-      if (!letters) return;
-      let text = token.letters[i];
-      if (!text) {
-        text = new Text({
-          text: "",
-          style: { fontFamily: FONT, fontWeight: "800", fill: 0x000000 },
-        });
-        text.anchor.set(0.5);
-        token.letters.push(text);
-        token.root.addChild(text);
-      }
-      text.visible = true;
-      text.text = statusName(m.content, s.status).slice(0, 1).toUpperCase();
-      text.style.fontSize = Math.max(7, big * 1.35);
-      text.position.set(x, y + 0.5);
-    });
+  function look(m: ArenaModel, unit: Unit): FigureSpec {
+    if (unit.kind === "monster")
+      return monsterFigure(m.content, unit.sourceId, unit.tags.includes("elite"));
+    const build =
+      m.party?.find((b) => b.id === unit.sourceId) ??
+      indexContent(m.content).presets.get(unit.sourceId);
+    return build
+      ? characterFigure(m.content, build)
+      : monsterFigure(m.content, unit.sourceId, false);
   }
 
   function syncTokens(m: ArenaModel): void {
-    for (const [id, token] of tokens) {
-      if (m.view.units[id]) continue;
-      token.root.destroy({ children: true });
-      tokens.delete(id);
-    }
+    for (const id of tokens.keys()) if (!m.view.units[id]) tokens.delete(id);
     for (const unit of Object.values(m.view.units)) {
-      let token = tokens.get(unit.id);
-      if (!token) {
-        token = createToken();
-        token.root.alpha = unit.downed ? DOWNED_ALPHA : 1;
-        tokens.set(unit.id, token);
-      }
-      const label = labels.get(unit.id) ?? { name: unit.name, initials: "?", tag: "" };
-      const signature = [
-        size,
-        unit.team,
-        unit.kind,
-        unit.hp,
-        unit.maxHp,
-        unit.facing,
-        unit.downed,
-        unit.tags.join(","),
-        unit.statuses.map((s) => `${s.status}:${(s.flags ?? []).join("+")}`).join(","),
-        unit.role ?? "",
-        m.statusLetters === true,
-        m.focus === unit.id,
-        label.initials,
-        label.tag,
-      ].join("|");
-      if (signature !== token.signature) {
-        token.signature = signature;
-        drawToken(token, unit, label, m);
-      }
+      if (tokens.has(unit.id)) continue;
+      tokens.set(unit.id, {
+        spec: look(m, unit),
+        figure: null,
+        at: center(unit.position),
+        override: null,
+        angle: null,
+        head: 0,
+      });
     }
+  }
+
+  /** Puts a unit's figure in the scene for this frame, and its rings under it. */
+  function drawUnit(m: ArenaModel, unit: Unit, token: Token, time: number): void {
+    const placed = positions?.get(unit.id);
+    const at = token.override ?? placed ?? center(unit.position);
+    token.at = at;
+    if (m.hidden?.has(unit.id)) {
+      token.figure = null;
+      return;
+    }
+    const w = toWorld(at);
+    const windup = windups?.get(unit.id) ?? null;
+    token.figure = stage.figure(m.figures?.get(unit.id) ?? `unit:${unit.id}`, token.spec, {
+      x: w.x,
+      y: w.y,
+      angle: token.angle ?? placed?.angle ?? facingAngle(unit.facing),
+      windup,
+      guard: true,
+      down: unit.downed,
+      stunned: hasStatusFlag(unit, "stun"),
+      fade: isHidden(unit) && !unit.downed ? HIDDEN_FADE : 1,
+    });
+    if (unit.downed) return;
+
+    // Whose side it is on: a ring under its feet, with a beak where it looks.
+    const part = unitPart(unit);
+    const colors = tokenColors(unit.team, part);
+    const elite = unit.tags.includes("elite");
+    const r = size * 0.56 * Math.max(0.85, token.spec.scale);
+    rings.disc(at, r, { color: colors.fill, alpha: 0.3 });
+    rings.ring(at, r, elite ? 4 : 2.5, { color: elite ? THEME.elite : colors.edge, alpha: 0.95 });
+    if (part === "leader") rings.ring(at, r + 3.5, 2, { color: THEME.leaderRing, alpha: 0.95 });
+    const a = facingAngle(unit.facing);
+    const facing = placed?.angle ?? a;
+    const tip = (angle: number, d: number): [number, number] => [
+      at.x + Math.cos(angle) * d,
+      at.y + Math.sin(angle) * d,
+    ];
+    rings.fill(
+      [...tip(facing, r + size * 0.24), ...tip(facing + 0.4, r), ...tip(facing - 0.4, r)],
+      { color: 0xffffff, alpha: 0.9 },
+    );
+    // A status that takes something away (stunned, rooted, provoked) rings it in its colour.
+    const statuses = indexContent(m.content).statuses;
+    let radius = r + size * 0.2;
+    for (const s of unit.statuses) {
+      if (!s.flags || s.flags.length === 0 || s.flags.includes("hidden")) continue;
+      const color = colorNumber(statuses.get(s.status)?.color, 0xcccccc);
+      rings.ring(at, radius, 2.5, { color, alpha: 0.95 });
+      radius += size * 0.11;
+    }
+    // The unit whose turn it is, and the one in the inspect panel.
+    if (m.view.turn?.unit === unit.id) {
+      const pulse = 0.5 + 0.5 * Math.sin(time / 260);
+      rings.ring(at, size * (0.84 + 0.05 * pulse), 3, {
+        color: THEME.activeRing,
+        alpha: 0.6 + 0.4 * pulse,
+      });
+    } else if (m.inspected === unit.id)
+      rings.ring(at, size * 0.82, 2, { color: THEME.selectedRing, alpha: 0.85 });
+    writeBars(m, unit, token);
+  }
+
+  /** The health bar over a unit's head, with its statuses. */
+  function writeBars(m: ArenaModel, unit: Unit, token: Token): void {
+    const k = textScale(view.zoom);
+    const head = canvasPoint(token.at, token.figure?.height ?? size * 2);
+    const width = 34 * k;
+    const height = Math.max(4, 4.5 * k);
+    const y = head.y - 8 * k;
+    const ratio = unit.maxHp > 0 ? unit.hp / unit.maxHp : 0;
+    const elite = unit.tags.includes("elite");
+    const tag = labels.get(unit.id)?.tag ?? "";
+    const statuses = indexContent(m.content).statuses;
+    const shown = unit.statuses.slice(0, 6);
+    const dot = (m.statusLetters ? 6 : 3.4) * k;
+    token.head = 10 * k + (shown.length > 0 ? dot * 2 + 3 : 0);
+    hud.add(LEVEL.bars, (pen) => {
+      pen.bar({ x: head.x, y }, width, height, ratio, hpColor(ratio));
+      const middle = y + height / 2;
+      if (elite) pen.star({ x: head.x - width / 2 - 8 * k, y: middle }, 6 * k, THEME.elite);
+      if (m.focus === unit.id) {
+        pen.dot({ x: head.x + width / 2 + 8 * k, y: middle }, 5.5 * k, 0x14161c, THEME.focus);
+        pen.dot({ x: head.x + width / 2 + 8 * k, y: middle }, 2 * k, THEME.focus, THEME.focus);
+      } else if (tag) {
+        const at = { x: head.x + width / 2 + 7 * k, y: middle };
+        pen.text(tag, at, { size: 11 * k, color: THEME.text, halo: 3 });
+      }
+      shown.forEach((s, i) => {
+        const at = {
+          x: head.x + (i - (shown.length - 1) / 2) * (dot * 2 + 2.5),
+          y: y - dot - 4,
+        };
+        pen.dot(at, dot, colorNumber(statuses.get(s.status)?.color, 0xcccccc));
+        if (!m.statusLetters) return;
+        const letter = statusName(m.content, s.status).slice(0, 1).toUpperCase();
+        pen.text(letter, at, { size: dot * 1.4, color: 0x000000, weight: 800 });
+      });
+    });
   }
 
   // --- animation primitives -------------------------------------------------
@@ -671,167 +568,194 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
     anims.push(anim);
   }
 
-  /** Text that rises from a point and fades. Texts on the same anchor stack upwards. */
-  function floater(anchor: string, at: Point, text: string, color: number, scale = 1): void {
+  /** Text that rises over a unit and fades. Texts on the same anchor stack upwards. */
+  function floater(anchor: UnitId, at: Point, text: string, color: number, scale = 1): void {
     const life = Math.max(380, 1100 / speed());
     const time = now();
     const stack = stacks.get(anchor);
     const slot = stack && time - stack.time < life * 0.6 ? stack.count + 1 : 0;
     stacks.set(anchor, { time, count: slot });
-
-    const label = new Text({
-      text,
-      style: {
-        fontFamily: FONT,
-        fontSize: Math.max(11, size * 0.46 * scale),
-        fontWeight: "800",
-        fill: color,
-        stroke: { color: 0x000000, width: 4 },
-      },
+    const height = tokens.get(anchor)?.figure?.height ?? size * 1.9;
+    addAnim(life, (t) => {
+      const k = textScale(view.zoom);
+      const p = canvasPoint(tokens.get(anchor)?.at ?? at, height * 0.8);
+      const y = p.y - slot * 16 * k - 24 * k * (1 - (1 - t) * (1 - t));
+      hud.add(LEVEL.floaters, (pen) =>
+        pen.text(
+          text,
+          { x: p.x, y },
+          {
+            size: 15 * scale * k,
+            color,
+            weight: 800,
+            halo: 4,
+            alpha: t < 0.65 ? 1 : 1 - (t - 0.65) / 0.35,
+          },
+        ),
+      );
     });
-    label.anchor.set(0.5);
-    effects.addChild(label);
-    const startY = at.y - size * 0.5 - slot * size * 0.5;
-    addAnim(
-      life,
-      (t) => {
-        label.position.set(at.x, startY - size * 0.75 * (1 - (1 - t) * (1 - t)));
-        label.alpha = t < 0.65 ? 1 : 1 - (t - 0.65) / 0.35;
-      },
-      () => label.destroy(),
-    );
   }
 
   function flashHexes(hexes: readonly Hex[], color: number, duration: number): void {
     if (hexes.length === 0) return;
-    const g = new Graphics();
-    for (const h of hexes) {
-      const { x, y } = center(h);
-      g.poly(hexCorners(x, y, size - 2)).fill(color);
-    }
-    flashes.addChild(g);
-    addAnim(
-      Math.max(160, duration),
-      (t) => {
-        g.alpha = 0.6 * (1 - t);
-      },
-      () => g.destroy(),
-    );
+    const each = Math.max(3, Math.round(26 / Math.sqrt(hexes.length)));
+    for (const h of hexes)
+      stage.particles.burst(toScene(center(h), 4), each, {
+        speed: 0.5,
+        up: 2.4,
+        spread: 1.1,
+        life: 0.75,
+        size: 0.3,
+        color,
+        gravity: 1.5,
+        alpha: 0.8,
+      });
+    addAnim(Math.max(160, duration), (t) => {
+      for (const h of hexes) {
+        const { x, y } = center(h);
+        flashes.fill(hexCorners(x, y, size - 2), { color, alpha: 0.6 * (1 - t) });
+      }
+    });
   }
 
-  function walk(id: UnitId, hexes: readonly Hex[], duration: number, ease: boolean): void {
+  function walk(id: UnitId, hexes: readonly Hex[], duration: number, pushed: boolean): void {
     const token = tokens.get(id);
     if (!token || hexes.length < 2) return;
     const points = hexes.map(center);
     addAnim(
       duration,
       (t) => {
-        token.override = alongPath(points, ease ? 1 - (1 - t) * (1 - t) : t);
+        const eased = pushed ? 1 - (1 - t) * (1 - t) : t;
+        const next = alongPath(points, eased);
+        const ahead = alongPath(points, Math.min(1, eased + 0.04));
+        const dx = ahead.x - next.x;
+        const dy = ahead.y - next.y;
+        if (!pushed && Math.hypot(dx, dy) > 0.01) token.angle = Math.atan2(dy, dx);
+        token.override = next;
       },
       () => {
         token.override = null;
+        token.angle = null;
       },
     );
   }
 
-  function nudge(id: UnitId, towards: Point, from: Point, duration: number): void {
-    const token = tokens.get(id);
-    const length = Math.hypot(towards.x - from.x, towards.y - from.y);
-    if (!token || length === 0) return;
-    const ux = ((towards.x - from.x) / length) * size * 0.45;
-    const uy = ((towards.y - from.y) / length) * size * 0.45;
-    addAnim(
-      duration,
-      (t) => {
-        const k = Math.sin(Math.PI * t);
-        token.dx = ux * k;
-        token.dy = uy * k;
-      },
-      () => {
-        token.dx = 0;
-        token.dy = 0;
-      },
-    );
-  }
-
-  function hitFlash(id: UnitId, color: number, duration: number, shake: boolean): void {
-    const token = tokens.get(id);
-    if (!token) return;
-    token.flash.tint = color;
-    addAnim(
-      Math.max(140, duration),
-      (t) => {
-        token.flash.alpha = 0.7 * (1 - t);
-        if (shake) token.dx = Math.sin(t * Math.PI * 5) * size * 0.09 * (1 - t);
-      },
-      () => {
-        token.flash.alpha = 0;
-        if (shake) token.dx = 0;
-      },
-    );
+  function hitFlash(id: UnitId, color: number, duration: number): void {
+    tokens.get(id)?.figure?.flash(color, Math.max(140, duration) / 1000);
   }
 
   function showBanner(text: string, duration: number): void {
-    banner.text = text;
-    addAnim(
-      Math.max(300, duration),
-      (t) => {
-        banner.alpha = t < 0.15 ? t / 0.15 : t > 0.7 ? (1 - t) / 0.3 : 1;
-      },
-      () => {
-        banner.alpha = 0;
-      },
-    );
+    addAnim(Math.max(300, duration), (t) => {
+      const alpha = t < 0.15 ? t / 0.15 : t > 0.7 ? (1 - t) / 0.3 : 1;
+      const at = { x: view.width / 2, y: Math.min(64, view.height * 0.12) };
+      hud.add(LEVEL.banner, (pen) =>
+        pen.text(text, at, { size: 34, color: 0xffffff, halo: 5, alpha }),
+      );
+    });
+  }
+
+  /** Something flies from one unit to another: an arrow, or a bolt of light. */
+  function shoot(from: Point, to: Point, color: number, arrow: boolean): void {
+    const far = Math.hypot(to.x - from.x, to.y - from.y) / WORLD_HEX;
+    shots.push({ from, to, age: 0, life: Math.max(0.08, far / SHOT_SPEED), color, arrow });
+  }
+
+  function moveShots(seconds: number): void {
+    const flying = shots;
+    shots = [];
+    for (const shot of flying) {
+      const before = shot.age / shot.life;
+      shot.age += seconds;
+      const after = Math.min(1, shot.age / shot.life);
+      const point = (t: number) =>
+        toScene(
+          {
+            x: shot.from.x + (shot.to.x - shot.from.x) * t,
+            y: shot.from.y + (shot.to.y - shot.from.y) * t,
+          },
+          CHEST,
+        );
+      const steps = 7;
+      for (let i = 1; i <= steps; i++)
+        stage.particles.add({
+          ...point(before + ((after - before) * i) / steps),
+          life: shot.arrow ? 0.12 : 0.3,
+          size: shot.arrow ? 0.12 : 0.42,
+          end: 0.1,
+          color: shot.color,
+          alpha: 0.9,
+        });
+      if (after < 1) shots.push(shot);
+      else if (!shot.arrow) {
+        const end = point(1);
+        stage.particles.burst(end, 14, {
+          speed: 1.6,
+          life: 0.4,
+          size: 0.28,
+          color: shot.color,
+        });
+        stage.glow([end.x, end.y, end.z], shot.color, 2.2, 0.35);
+      }
+    }
   }
 
   // --- frame ----------------------------------------------------------------
 
-  app.ticker.add((ticker) => {
+  stage.lastly((deltaMs) => {
+    place();
+    flashes.clear();
+    rings.clear();
     const m = model;
-    if (!m) return;
-    if (dirty) {
-      dirty = false;
-      redraw(m);
-      syncTokens(m);
+    if (m) {
+      if (dirty) {
+        dirty = false;
+        buildRoom(m);
+        syncTokens(m);
+        drawMarks(m);
+      }
+      const time = now();
+      const running = anims;
+      anims = [];
+      for (const anim of running) {
+        const t = anim.duration <= 0 ? 1 : Math.min(1, (time - anim.start) / anim.duration);
+        anim.update(t);
+        if (t >= 1) anim.finish?.();
+        else anims.push(anim);
+      }
+      for (const [id, token] of tokens) {
+        const unit = m.view.units[id];
+        if (unit) drawUnit(m, unit, token, time);
+      }
+      moveShots((Math.min(deltaMs, 100) / 1000) * stage.timeScale);
+      const k = textScale(view.zoom);
+      for (const n of notes) {
+        const at = canvasPoint(n.at, n.height);
+        hud.add(LEVEL.notes, (pen) =>
+          pen.text(n.text, at, { size: n.size * k, color: n.color, halo: 4 }),
+        );
+      }
+      const terrains = indexContent(m.content).terrains;
+      for (const [key, instance] of Object.entries(m.view.arena.terrain)) {
+        // The ground gives off motes in its colour.
+        if (Math.random() > (deltaMs / 1000) * 5 * stage.timeScale) continue;
+        const p = toScene(center(hexFromKey(key)), 2);
+        stage.particles.add({
+          x: p.x + (Math.random() - 0.5) * 1.2,
+          y: p.y,
+          z: p.z + (Math.random() - 0.5) * 1.2,
+          vy: 0.7,
+          life: 1.1,
+          size: 0.22,
+          color: colorNumber(terrains.get(instance.terrain)?.color, 0x999999),
+          alpha: 0.8,
+        });
+      }
     }
-
-    const time = now();
-    const running = anims;
-    anims = [];
-    for (const anim of running) {
-      const t = anim.duration <= 0 ? 1 : Math.min(1, (time - anim.start) / anim.duration);
-      anim.update(t);
-      if (t >= 1) anim.finish?.();
-      else anims.push(anim);
+    if (room) {
+      for (const { at, flame } of room.place.flames)
+        stage.fire({ at, size: flame.size, radius: 5, weight: 1 });
     }
-
-    const ease = Math.min(1, ticker.deltaMS / 140);
-    for (const [id, token] of tokens) {
-      const unit = m.view.units[id];
-      if (!unit) continue;
-      const at = token.override ?? positions?.get(id) ?? center(unit.position);
-      token.root.position.set(at.x + token.dx, at.y + token.dy);
-      token.root.visible = !m.hidden?.has(id);
-      token.root.zIndex = (unit.downed ? -100_000 : 0) + at.y;
-      // A hidden unit is drawn see-through, for both sides.
-      const alpha = unit.downed ? DOWNED_ALPHA : isHidden(unit) ? HIDDEN_ALPHA : 1;
-      token.root.alpha += (alpha - token.root.alpha) * ease;
-      token.root.scale.set(
-        token.root.scale.x + ((unit.downed ? 0.8 : 1) - token.root.scale.x) * ease,
-      );
-    }
-
-    // The unit whose turn it is: a pulsing ring that follows its token.
-    const active = m.view.turn ? tokens.get(m.view.turn.unit) : undefined;
-    ring.clear();
-    if (active) {
-      const pulse = 0.5 + 0.5 * Math.sin(time / 260);
-      ring.circle(active.root.x, active.root.y, size * (0.8 + 0.04 * pulse)).stroke({
-        width: Math.max(2.5, size * 0.09),
-        color: THEME.activeRing,
-        alpha: 0.65 + 0.35 * pulse,
-      });
-    }
+    for (const pen of pens) pen.flush();
   });
 
   // --- events ---------------------------------------------------------------
@@ -866,26 +790,43 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
         walk(event.unit, [event.from, event.to], duration, true);
         return;
       case "attacked": {
-        const from = unitPoint(before, event.unit);
-        const to = unitPoint(before, event.target);
-        if (from && to) nudge(event.unit, to, from, duration);
-        if (!event.hit) say(event.target, "miss", THEME.miss, 0.9);
-        else if (event.crit) say(event.target, "crit!", THEME.crit, 1.05);
+        const from = tokens.get(event.unit);
+        const to = tokens.get(event.target);
+        from?.figure?.play("strike");
+        const style = from?.figure?.style;
+        if (from && to && (style === "shoot" || style === "magic"))
+          shoot(from.at, to.at, style === "shoot" ? 0xfff0c8 : 0x9fc4ff, style === "shoot");
+        if (!event.hit) {
+          say(event.target, "miss", THEME.miss, 0.9);
+          to?.figure?.play("dodge");
+        } else if (event.crit) say(event.target, "crit!", THEME.crit, 1.05);
         return;
       }
       case "skillUsed": {
         const aim = indexContent(m.content).skills.get(event.skill)?.targeting?.target ?? "";
-        flashHexes(event.area, aimColor(aim), duration);
+        const color = aimColor(aim);
+        const caster = tokens.get(event.unit);
+        // A blow at arm's length is struck; anything further, or for a friend, is cast.
+        const target = center(event.target);
+        const far = caster ? Math.hypot(target.x - caster.at.x, target.y - caster.at.y) : 0;
+        const near = aim === "enemy" && far < size * 2.6;
+        caster?.figure?.play(near ? "strike" : "cast");
+        if (caster && !near && far > size) {
+          const arrow = caster.figure?.style === "shoot";
+          shoot(caster.at, target, arrow ? 0xfff0c8 : color, arrow);
+        }
+        flashHexes(event.area, color, duration);
         say(event.unit, skillName(m.content, event.skill), THEME.skill, 0.85);
         return;
       }
       case "damaged":
         say(event.unit, `-${formatNumber(event.amount)}`, damageColor(event.kind), 1.25);
-        hitFlash(event.unit, 0xff5040, duration, true);
+        hitFlash(event.unit, 0xff5040, duration);
+        tokens.get(event.unit)?.figure?.play("hit");
         return;
       case "healed":
         say(event.unit, `+${formatNumber(event.amount)}`, THEME.heal, 1.25);
-        hitFlash(event.unit, THEME.heal, duration, false);
+        hitFlash(event.unit, THEME.heal, duration);
         return;
       case "statusApplied": {
         const status = indexContent(m.content).statuses.get(event.status);
@@ -918,7 +859,8 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
       }
       case "reacted":
         say(event.unit, skillName(m.content, event.skill), THEME.reaction, 0.85);
-        hitFlash(event.unit, THEME.reaction, duration, false);
+        hitFlash(event.unit, THEME.reaction, duration);
+        tokens.get(event.unit)?.figure?.play("block");
         return;
       case "downed":
         say(event.unit, "down", THEME.down, 1);
@@ -966,13 +908,14 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
       anim.finish?.();
     }
     anims = [];
+    shots = [];
     stacks.clear();
   }
 
   return {
     mount(host) {
       observer?.disconnect();
-      host.appendChild(canvas);
+      host.append(canvas, hud.canvas);
       observer = new ResizeObserver(fit);
       observer.observe(host);
       fit();
@@ -984,33 +927,32 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
       }
       model = next;
       dirty = true;
-      if (!next) {
+      if (next) stage.timeScale = positions ? stage.timeScale : next.speed;
+      else {
         reset();
-        for (const token of tokens.values()) token.root.destroy({ children: true });
         tokens.clear();
-        gridKey = "";
-        grid.clear();
-        terrain.clear();
-        marks.clear();
-        ring.clear();
-        for (const label of notePool) label.visible = false;
+        room?.place.dispose();
+        room = null;
+        notes = [];
         positions = null;
-        under.removeChildren().forEach((child) => child.destroy());
-        over.removeChildren().forEach((child) => child.destroy());
+        windups = null;
+        stage.timeScale = 1;
+        for (const pen of pens) pen.clear();
       }
     },
 
     hexAt(clientX, clientY) {
       if (!model) return null;
-      const at = toScene(clientX, clientY);
-      const h = pixelToHex(at.x - world.x, at.y - world.y, size);
+      const p = fromPage(clientX, clientY);
+      const unit = model.view.units[unitUnder(p) ?? ""];
+      if (unit) return unit.position;
+      const at = viewToWorld(view, p);
+      const o = origin();
+      const h = pixelToHex(at.x - o.x, at.y - o.y, size);
       return inArena(model.view, h) ? h : null;
     },
 
-    hexCenter(h) {
-      const p = center(h);
-      return fromScene({ x: world.x + p.x, y: world.y + p.y });
-    },
+    hexCenter: (h) => toPage(canvasPoint(center(h))),
 
     setCursor(cursor) {
       if (canvas.style.cursor !== cursor) canvas.style.cursor = cursor;
@@ -1019,50 +961,56 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
     setPositions(next) {
       positions = next;
     },
+    setWindups(next) {
+      windups = next;
+    },
+    setTimeScale(scale) {
+      stage.timeScale = scale;
+    },
 
     hexSize: () => size,
 
     pointAt(clientX, clientY) {
       if (!model) return null;
-      const at = toScene(clientX, clientY);
-      return { x: at.x - world.x, y: at.y - world.y };
+      const p = fromPage(clientX, clientY);
+      // The player's own character is in the way more often than it is meant.
+      const id = unitUnder(p, (unit) => unitPart(unit) === "leader");
+      const token = id === null ? undefined : tokens.get(id);
+      if (token) return { ...token.at };
+      const at = viewToWorld(view, p);
+      return { x: at.x - origin().x, y: at.y - origin().y };
     },
 
-    pagePoint(at) {
-      return fromScene({ x: world.x + at.x, y: world.y + at.y });
-    },
+    pagePoint: (at) => toPage(canvasPoint(at)),
 
-    layers: { under, over, ground, sky },
+    pens: { under, over },
+    stage,
+    canvasPoint,
+    headPoint(id) {
+      const token = tokens.get(id);
+      if (!token?.figure) return null;
+      const head = canvasPoint(token.at, token.figure.height);
+      return { x: head.x, y: head.y - token.head };
+    },
 
     setCamera(next) {
-      const before = camera;
+      if (!camera !== !next) dirty = true;
       camera = next ? { ...next, offset: { ...next.offset } } : null;
-      if (next) size = next.size;
       place();
-      if (!before !== !next || before?.size !== next?.size || before?.grid !== next?.grid) {
-        dirty = true;
-      }
     },
 
-    worldPointAt: (clientX, clientY) => toScene(clientX, clientY),
-    worldPagePoint: (at) => fromScene(at),
-    screenSize: () => ({ width: app.screen.width, height: app.screen.height }),
+    worldPointAt: (clientX, clientY) => viewToWorld(view, fromPage(clientX, clientY)),
+    worldPagePoint: (at) => toPage(worldToView(view, at)),
+    screenSize: () => ({ width: view.width, height: view.height }),
 
     say(id, text, color, scale = 1) {
       const token = tokens.get(id);
-      const unit = model?.view.units[id];
-      if (!token || !unit) return;
-      floater(id, { x: token.root.x, y: token.root.y }, text, color, scale);
+      if (token) floater(id, token.at, text, color, scale);
     },
 
-    onFrame(draw) {
-      const listener = (ticker: { deltaMS: number }) => draw(ticker.deltaMS);
-      // Before the tokens are placed for the frame, so what it sets shows at once.
-      app.ticker.add(listener, undefined, 1);
-      return () => {
-        app.ticker.remove(listener);
-      };
-    },
+    gesture: (id, gesture) => tokens.get(id)?.figure?.play(gesture),
+
+    onFrame: (draw) => stage.onFrame(draw),
 
     animate,
     reset,
@@ -1071,16 +1019,3 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
 
 /** A shot a wall stops is drawn in this red. */
 const SIGHT_BLOCKED = 0xff5a4a;
-
-/** Adds a dashed line from `a` to `b` to the path of `g`; stroke it after. */
-function dashed(g: Graphics, a: Point, b: Point, dash: number): Graphics {
-  const length = Math.hypot(b.x - a.x, b.y - a.y);
-  if (length <= 0) return g;
-  const ux = (b.x - a.x) / length;
-  const uy = (b.y - a.y) / length;
-  for (let d = 0; d < length; d += dash * 2) {
-    const end = Math.min(length, d + dash);
-    g.moveTo(a.x + ux * d, a.y + uy * d).lineTo(a.x + ux * end, a.y + uy * end);
-  }
-  return g;
-}

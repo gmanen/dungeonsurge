@@ -3,6 +3,12 @@
     "id": "warrior-sword-and-board",
     "name": "Brakk",
     "description": "Shield wall: provokes, blocks with his shield and makes what he hits bleed.",
+    "appearance": {
+      "hair": "spiky",
+      "hairColor": "#7a3b1e",
+      "skin": "#e8b48c",
+      "eyes": "#3f7a4a"
+    },
     "level": 12,
     "jobs": ["adventurer", "warrior"],
     "skills": {
@@ -46,6 +52,12 @@
     "id": "acolyte-healer",
     "name": "Sister Elin",
     "description": "Healer: keeps the party standing, then spends her devotion on Smite.",
+    "appearance": {
+      "hair": "long",
+      "hairColor": "#f0d48a",
+      "skin": "#f6d3b8",
+      "eyes": "#3f78c8"
+    },
     "level": 12,
     "jobs": ["adventurer", "acolyte"],
     "skills": {
@@ -82,6 +94,12 @@
     "id": "mage-fire",
     "name": "Orwen",
     "description": "Fire mage: Firebolts from four hexes and leaves burning ground behind.",
+    "appearance": {
+      "hair": "swept",
+      "hairColor": "#d0482a",
+      "skin": "#f0c8a4",
+      "eyes": "#c87a20"
+    },
     "level": 12,
     "jobs": ["adventurer", "mage"],
     "skills": {
@@ -118,6 +136,12 @@
     "id": "thief-daggers",
     "name": "Pim",
     "description": "Flanker: hides, backstabs with a poisoned, barbed dagger, then Eviscerates what is Bleeding.",
+    "appearance": {
+      "hair": "bob",
+      "hairColor": "#4c8a78",
+      "skin": "#e9bd98",
+      "eyes": "#b05ac0"
+    },
     "level": 12,
     "jobs": ["adventurer", "thief"],
     "skills": {
@@ -155,6 +179,12 @@
     "id": "warrior-spear",
     "name": "Ilse",
     "description": "Spear reach: strikes three hexes away over an ally's shoulder and shoves enemies back.",
+    "appearance": {
+      "hair": "ponytail",
+      "hairColor": "#e8e4ee",
+      "skin": "#f3cdb0",
+      "eyes": "#8a4ac0"
+    },
     "level": 12,
     "jobs": ["adventurer", "warrior"],
     "skills": {
@@ -196,6 +226,12 @@
     "id": "warrior-greatsword",
     "name": "Rurik",
     "description": "Glass cannon: a greatsword and next to no armor. Charges in, Swipes the whole pack and saves a Crushing Blow for a Weak enemy.",
+    "appearance": {
+      "hair": "swept",
+      "hairColor": "#2c2a33",
+      "skin": "#c98e64",
+      "eyes": "#b03a30"
+    },
     "level": 12,
     "jobs": ["adventurer", "warrior"],
     "skills": {
@@ -232,6 +268,12 @@
     "id": "acolyte-shield",
     "name": "Brother Tomas",
     "description": "Battle cleric: a second shield for the wall, whose Sapping mace and Smite leave enemies Weak for his Judgment.",
+    "appearance": {
+      "hair": "short",
+      "hairColor": "#5c4028",
+      "skin": "#8c5a3c",
+      "eyes": "#4a7a50"
+    },
     "level": 12,
     "jobs": ["adventurer", "acolyte"],
     "skills": {
@@ -274,6 +316,12 @@
     "id": "mage-frost",
     "name": "Isolde",
     "description": "Control: slows with a chilling wand and Frostbite from range, and freezes solid whatever reaches her Slowed.",
+    "appearance": {
+      "hair": "long",
+      "hairColor": "#a8d4f0",
+      "skin": "#f8dcc8",
+      "eyes": "#4aa8e0"
+    },
     "level": 12,
     "jobs": ["adventurer", "mage"],
     "skills": {
@@ -316,6 +364,12 @@
     "id": "thief-archer",
     "name": "Wren",
     "description": "Ranged: a longbow from six hexes, with poisoned and slowing arrows to keep enemies away.",
+    "appearance": {
+      "hair": "ponytail",
+      "hairColor": "#a8642c",
+      "skin": "#e2ac80",
+      "eyes": "#5a9a3c"
+    },
     "level": 12,
     "jobs": ["adventurer", "thief"],
     "skills": {
@@ -352,6 +406,12 @@
     "id": "knight-shield-wall",
     "name": "Ser Aldric",
     "description": "Shield wall: plate and a tower shield. Guards the allies beside him and Cleaves whatever comes close.",
+    "appearance": {
+      "hair": "short",
+      "hairColor": "#d8b45c",
+      "skin": "#efc4a0",
+      "eyes": "#3a6ac0"
+    },
     "level": 20,
     "jobs": ["adventurer", "warrior", "knight"],
     "skills": {
@@ -402,6 +462,12 @@
     "id": "knight-cleaver",
     "name": "Dame Ysolt",
     "description": "Heavy hitter: a warhammer that roots and bleeds, and a maxed Cleave to chain through the pack.",
+    "appearance": {
+      "hair": "bob",
+      "hairColor": "#8c1f34",
+      "skin": "#f4d0b4",
+      "eyes": "#c03a4a"
+    },
     "level": 20,
     "jobs": ["adventurer", "warrior", "knight"],
     "skills": {
@@ -446,6 +512,12 @@
     "id": "master-at-arms-lancer",
     "name": "Veska",
     "description": "Spear reach: holds a three-hex line, pushes enemies off it and poisons them.",
+    "appearance": {
+      "hair": "spiky",
+      "hairColor": "#3a4a7c",
+      "skin": "#b87c54",
+      "eyes": "#d0a030"
+    },
     "level": 20,
     "jobs": ["adventurer", "warrior", "master-at-arms"],
     "skills": {
@@ -493,6 +565,12 @@
     "id": "priest-healer",
     "name": "Mother Anselma",
     "description": "Healer: the strongest heals and blessings, with spirit on every piece of gear.",
+    "appearance": {
+      "hair": "bun",
+      "hairColor": "#c8c4c0",
+      "skin": "#d8a07c",
+      "eyes": "#6a8ac0"
+    },
     "level": 20,
     "jobs": ["adventurer", "acolyte", "priest"],
     "skills": {
@@ -540,6 +618,12 @@
     "id": "wizard-storm",
     "name": "Magister Corvin",
     "description": "Artillery: every Mage spell at its best, and a long wand that leaves charged ground.",
+    "appearance": {
+      "hair": "long",
+      "hairColor": "#5a3a9c",
+      "skin": "#ecc6a8",
+      "eyes": "#50d0e0"
+    },
     "level": 20,
     "jobs": ["adventurer", "mage", "wizard"],
     "skills": {
@@ -587,6 +671,12 @@
     "id": "assassin-venom",
     "name": "Shade",
     "description": "Glass cannon: acts first, poisons and bleeds from the flank, Eviscerates the wounded, and falls quickly if caught.",
+    "appearance": {
+      "hair": "swept",
+      "hairColor": "#1f1d28",
+      "skin": "#e8c4ac",
+      "eyes": "#c02848"
+    },
     "level": 20,
     "jobs": ["adventurer", "thief", "assassin"],
     "skills": {
@@ -635,6 +725,12 @@
     "id": "shieldbearer-recruit",
     "name": "Dorn",
     "description": "Companion. Guards the leader first: challenges whoever closes in on them, opens an enemy up for the leader's heavy skills, then hits Weak enemies hard.",
+    "appearance": {
+      "hair": "short",
+      "hairColor": "#a85a2c",
+      "skin": "#e4ae84",
+      "eyes": "#6a5030"
+    },
     "level": 12,
     "jobs": ["shieldbearer"],
     "skills": {
@@ -683,6 +779,12 @@
     "id": "shieldbearer-veteran",
     "name": "Hale",
     "description": "Companion. A wall of plate that strikes first: punishes Weak, Slowed and Stunned enemies, then exposes or gashes one for the leader and challenges the rest off them.",
+    "appearance": {
+      "hair": "spiky",
+      "hairColor": "#8a8c94",
+      "skin": "#a8704c",
+      "eyes": "#3a6a8a"
+    },
     "level": 20,
     "jobs": ["shieldbearer"],
     "skills": {
@@ -736,6 +838,12 @@
     "id": "marksman-recruit",
     "name": "Finch",
     "description": "Companion. Covers the leader with a shortbow: knocks back whoever crowds a ranged leader, suppresses archers, marks the leader's target and shoots the wounded.",
+    "appearance": {
+      "hair": "swept",
+      "hairColor": "#d8a040",
+      "skin": "#f0c49c",
+      "eyes": "#4a8a4a"
+    },
     "level": 12,
     "jobs": ["marksman"],
     "skills": {
@@ -785,6 +893,12 @@
     "id": "marksman-veteran",
     "name": "Rhosyn",
     "description": "Companion. A longbow that never wastes an opening: marks and cripples the leader's target, answers every ailment the leader inflicts with a heavy shot, and lets nothing wounded get away.",
+    "appearance": {
+      "hair": "long",
+      "hairColor": "#8c3a24",
+      "skin": "#dca47c",
+      "eyes": "#3a9a5a"
+    },
     "level": 20,
     "jobs": ["marksman"],
     "skills": {
@@ -841,6 +955,12 @@
     "id": "chaplain-recruit",
     "name": "Odo",
     "description": "Companion. Mace, shield and prayer: heals, cleanses, blesses and exhorts the leader, and calls holy fire on the enemies the leader weakened.",
+    "appearance": {
+      "hair": "bald",
+      "hairColor": "#3c2c20",
+      "skin": "#7c4c32",
+      "eyes": "#5a4030"
+    },
     "level": 12,
     "jobs": ["chaplain"],
     "skills": {
@@ -883,6 +1003,12 @@
     "id": "chaplain-veteran",
     "name": "Maren",
     "description": "Companion. A healer through and through: mends, cleanses, wards and blesses the leader, tends the other companions, and condemns the Weak when all are well.",
+    "appearance": {
+      "hair": "bun",
+      "hairColor": "#e6cfa0",
+      "skin": "#f4d2b8",
+      "eyes": "#5a7ac0"
+    },
     "level": 20,
     "jobs": ["chaplain"],
     "skills": {
@@ -936,6 +1062,12 @@
     "id": "evoker-recruit",
     "name": "Quill",
     "description": "Companion. Chills or binds the leader's target when the leader can use it, and waits for the leader's opening: flares burning ground, bursts frozen ground and worsens Weak, Bleeding or Poisoned enemies.",
+    "appearance": {
+      "hair": "spiky",
+      "hairColor": "#e06a2c",
+      "skin": "#f4cca8",
+      "eyes": "#d08a20"
+    },
     "level": 12,
     "jobs": ["evoker"],
     "skills": {
@@ -983,6 +1115,12 @@
     "id": "evoker-veteran",
     "name": "Thessaly",
     "description": "Companion. Binds or chills the leader's target when the leader can use it, turns every kind of ground the leader lays into a spell, lightning first, and keeps a bolt for whatever the leader strikes.",
+    "appearance": {
+      "hair": "ponytail",
+      "hairColor": "#2a5a6c",
+      "skin": "#b67c58",
+      "eyes": "#e0903a"
+    },
     "level": 20,
     "jobs": ["evoker"],
     "skills": {

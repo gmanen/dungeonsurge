@@ -1,7 +1,7 @@
 /**
  * The world screen's camera: the world pixel at the middle of the view and
  * a zoom. It follows the leader smoothly and zooms with the mouse wheel.
- * Pure maths, no Pixi.
+ * Pure maths; how the view is turned is in scene/iso.ts.
  */
 import type { Point } from "../layout.ts";
 
@@ -12,13 +12,10 @@ export interface Camera {
   zoom: number;
 }
 
-export interface Screen {
-  width: number;
-  height: number;
-}
-
-export const ZOOM_MIN = 0.5;
-export const ZOOM_MAX = 2.5;
+export const ZOOM_MIN = 0.7;
+export const ZOOM_MAX = 4;
+/** Close enough to see faces, far enough to see a torch's light end. */
+export const ZOOM_START = 1.8;
 /** How fast the camera catches up: about 1 - e^-k of the way each second. */
 export const FOLLOW_RATE = 6;
 /** Farther than this (world pixels) from its target, the camera jumps rather than slides. */
@@ -46,42 +43,3 @@ export function zoomCamera(camera: Camera, deltaY: number): Camera {
   const factor = Math.exp(-deltaY * 0.0015);
   return { ...camera, zoom: clampZoom(camera.zoom * factor) };
 }
-
-/** A point of the view (CSS pixels from its top left) in world pixels. */
-export function screenToWorld(camera: Camera, screen: Screen, at: Point): Point {
-  return {
-    x: camera.x + (at.x - screen.width / 2) / camera.zoom,
-    y: camera.y + (at.y - screen.height / 2) / camera.zoom,
-  };
-}
-
-/** A world pixel as a point of the view. */
-export function worldToScreen(camera: Camera, screen: Screen, at: Point): Point {
-  return {
-    x: screen.width / 2 + (at.x - camera.x) * camera.zoom,
-    y: screen.height / 2 + (at.y - camera.y) * camera.zoom,
-  };
-}
-
-export interface Bounds {
-  minX: number;
-  minY: number;
-  maxX: number;
-  maxY: number;
-}
-
-/** What the view shows, in world pixels, grown by `margin` world pixels on every side. */
-export function viewBounds(camera: Camera, screen: Screen, margin = 0): Bounds {
-  const halfW = screen.width / 2 / camera.zoom + margin;
-  const halfH = screen.height / 2 / camera.zoom + margin;
-  return {
-    minX: camera.x - halfW,
-    minY: camera.y - halfH,
-    maxX: camera.x + halfW,
-    maxY: camera.y + halfH,
-  };
-}
-
-/** Whether two boxes overlap: a chunk of the map is drawn only when it does with the view. */
-export const overlaps = (a: Bounds, b: Bounds): boolean =>
-  a.minX <= b.maxX && b.minX <= a.maxX && a.minY <= b.maxY && b.minY <= a.maxY;

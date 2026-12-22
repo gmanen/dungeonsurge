@@ -1,9 +1,26 @@
 import { z } from "zod";
-import { AttackSchema, HexSchema, Id, NonNegInt, PositiveInt, StatMap } from "./common.ts";
+import {
+  AttackSchema,
+  Color,
+  FigureColorsSchema,
+  HexSchema,
+  Id,
+  NonNegInt,
+  PositiveInt,
+  StatMap,
+} from "./common.ts";
 
 export const MonsterSchema = z.strictObject({
   id: Id,
   name: z.string().min(1),
+  /** Its 3D figure: the client's model for the body, and the gear models it carries. Looks only. */
+  figure: z.strictObject({
+    body: Id,
+    scale: z.number().positive(),
+    skin: Color,
+    colors: FigureColorsSchema,
+    gear: z.array(Id),
+  }),
   level: PositiveInt,
   /** Must list every stat in stats.json. */
   stats: StatMap,

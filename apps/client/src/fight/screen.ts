@@ -1,4 +1,4 @@
-/** The fight screen: the Pixi arena in the middle, the HTML HUD around it. */
+/** The fight screen: the 3D arena in the middle, the HTML HUD around it. */
 import { indexContent, type Content } from "@dungeonsurge/content";
 import {
   currentUnit,
@@ -276,6 +276,7 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
       focus,
       hoverHex: s.hoverHex,
       speed: s.speed,
+      party: s.choice.party,
     });
     const hover = s.hoverHex;
     const attacks =
