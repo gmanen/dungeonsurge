@@ -23,6 +23,7 @@ import { MODEL_BONES } from "../src/scene/models/character.ts";
 import { isHeld } from "../src/scene/models/gear.ts";
 import { HAIR_STYLES, WORN_MODELS } from "../src/scene/models/humanoid.ts";
 import { PROP_MODELS } from "../src/scene/models/props.ts";
+import { floorSlab } from "../src/scene/textures.ts";
 import { separate } from "../src/scene/hud.ts";
 import {
   ACTION_GESTURES,
@@ -101,6 +102,34 @@ describe("walls", () => {
     // The view is turned so that a hex direction goes straight up the screen.
     expect(isLowWall({ q: -1, r: 1 }, isFloor)).toBe(true);
     expect(isLowWall({ q: 1, r: -1 }, isFloor)).toBe(false);
+  });
+});
+
+describe("the floor's slabs", () => {
+  it("every point of a slab finds the same slab, and a point past its edge the next", () => {
+    for (const [x, z] of [
+      [0, 0],
+      [7.3, -4.1],
+      [-12.8, 9.6],
+    ] as const) {
+      const slab = floorSlab(x, z);
+      expect(slab.minX).toBeLessThanOrEqual(x);
+      expect(slab.maxX).toBeGreaterThanOrEqual(x);
+      expect(slab.minZ).toBeLessThanOrEqual(z);
+      expect(slab.maxZ).toBeGreaterThanOrEqual(z);
+      const corner = floorSlab(slab.minX + 0.05, slab.maxZ - 0.05);
+      expect(corner.minX).toBeCloseTo(slab.minX);
+      expect(corner.maxZ).toBeCloseTo(slab.maxZ);
+      expect(corner.whole).toBe(slab.whole);
+      expect(floorSlab(slab.maxX + 0.05, z).minX).toBeCloseTo(slab.maxX);
+    }
+  });
+
+  it("some are broken, most are whole", () => {
+    let whole = 0;
+    for (let i = 0; i < 400; i++) if (floorSlab(i * 1.37, i * 0.91).whole) whole++;
+    expect(whole).toBeGreaterThan(200);
+    expect(whole).toBeLessThan(320);
   });
 });
 

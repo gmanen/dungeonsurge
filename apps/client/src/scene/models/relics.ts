@@ -18,6 +18,7 @@ import {
   bone,
   book,
   candle,
+  moss,
   sheet,
   skull,
   stones,
@@ -28,7 +29,6 @@ import {
 
 const RUST = "#8a5238";
 const CLAY = "#b06a44";
-const MOSS = "#6c7a45";
 
 const urn = (b: SceneryBuilder, x: number, z: number, s: number, color: string): void => {
   b.add(
@@ -304,7 +304,7 @@ export const RELICS: Readonly<Record<string, PropModel>> = {
         turn: [0.3, 0.3, 0.25],
       });
       stones(b, 11, 0.85, 0.14, 235 + variant);
-      b.add("plain", rock(0.2, 1), MOSS, { at: [0.12, 0.5, 0.02], scale: [1.4, 0.25, 0.8] });
+      moss(b, 237, [0.12, 0.585, 0.02], 0.3);
     },
   },
   mushrooms: {
@@ -337,8 +337,7 @@ export const RELICS: Readonly<Record<string, PropModel>> = {
           },
         );
       }
-      b.add("plain", rock(0.4, 1), MOSS, { at: [0, 0, 0], scale: [1.2, 0.09, 1] });
-      b.add("plain", rock(0.2, 1), MOSS, { at: [0.4, 0, 0.25], scale: [1.2, 0.12, 1] });
+      moss(b, 246, [0, 0.012, 0], 0.62);
     },
   },
   pallet: {

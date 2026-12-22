@@ -20,6 +20,8 @@ import {
   type Placement,
 } from "../shapes.ts";
 import { RELICS } from "./relics.ts";
+import { REMAINS } from "./remains.ts";
+import { STAIRS_UP } from "./stairs.ts";
 import {
   BONE,
   BOOKS,
@@ -340,22 +342,7 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
       if (variant) sack(0.42, 0.16, 0.75, -0.25);
     },
   },
-  bones: {
-    variants: 2,
-    build(b, variant) {
-      for (let i = 0; i < 9; i++) {
-        const a = scatter(i, variant, 51) * Math.PI * 2;
-        const d = scatter(i, variant, 52) * 0.45;
-        const l = 0.22 + scatter(i, variant, 53) * 0.2;
-        bone(b, l, {
-          at: [Math.cos(a) * d, 0.04 + (0.45 - d) * 0.22, Math.sin(a) * d],
-          turn: [Math.PI / 2, scatter(i, variant, 54) * 6, 0],
-        });
-      }
-      skull(b, 0.08, 0.2, 0.1, 0.4);
-      skull(b, -0.3, 0.12, 0.22, -0.8);
-    },
-  },
+  bones: REMAINS,
   statue: {
     wall: true,
     build(b) {
@@ -545,29 +532,7 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
         });
     },
   },
-  "stairs-up": {
-    wall: true,
-    build(b) {
-      // Steps climbing into the wall, between two posts under an arch.
-      for (let i = 0; i < 5; i++)
-        b.add("stone", box(1.16, 0.22 * (i + 1), 0.26), i % 2 ? STONE : PALE, {
-          at: [0, 0.11 * (i + 1), 0.5 - i * 0.26],
-        });
-      for (const x of [-0.7, 0.7]) {
-        b.add("stone", box(0.26, 1.7, 0.34), DARK_STONE, { at: [x, 0.85, -0.52] });
-        b.add("stone", box(0.34, 0.14, 0.42), STONE, { at: [x, 1.72, -0.52] });
-      }
-      for (let i = 0; i < 7; i++) {
-        const a = (Math.PI * (i + 0.5)) / 7;
-        b.add("stone", box(0.3, 0.26, 0.36), i % 2 ? STONE : DARK_STONE, {
-          at: [Math.cos(a) * 0.7, 1.78 + Math.sin(a) * 0.62, -0.52],
-          turn: [0, 0, a - Math.PI / 2],
-        });
-      }
-      // Daylight.
-      b.add("glow", box(1.12, 1.5, 0.02), "#a8d4e8", { at: [0, 1.4, -0.66] });
-    },
-  },
+  "stairs-up": STAIRS_UP,
 };
 
 /** What a prop with a model this client does not know is drawn as: a plain block. */
@@ -684,25 +649,11 @@ export const FLOOR_DRESSING: readonly PropModel[] = [
     },
   },
   {
-    // A drain.
+    // A few bones, dropped.
     build(b) {
-      b.add("plain", box(0.62, 0.012, 0.62), "#1d1a28", { at: [0, 0.008, 0] });
-      for (let i = -2; i <= 2; i++)
-        b.add("plain", box(0.045, 0.025, 0.62), IRON, { at: [i * 0.13, 0.02, 0] });
-      for (const z of [-0.31, 0.31])
-        b.add("plain", box(0.68, 0.03, 0.05), IRON, { at: [0, 0.02, z] });
-    },
-  },
-  {
-    build(b) {
-      b.add("plain", put(limb(0.02, 0.02, 0.3, 6), { at: [0, 0.15, 0] }), BONE, {
-        at: [0, 0.03, 0],
-        turn: [Math.PI / 2, 0.5, 0],
-      });
-      b.add("plain", put(limb(0.02, 0.02, 0.24, 6), { at: [0, 0.12, 0] }), BONE, {
-        at: [0.12, 0.03, 0.1],
-        turn: [Math.PI / 2, 1.9, 0],
-      });
+      bone(b, 0.3, { at: [0, 0.03, 0], turn: [Math.PI / 2, 0, 0.5] }, 0.017);
+      bone(b, 0.2, { at: [0.2, 0.025, 0.16], turn: [Math.PI / 2, 0, 1.9] }, 0.013);
+      bone(b, 0.13, { at: [-0.16, 0.025, 0.2], turn: [Math.PI / 2, 0, -0.6] }, 0.012);
     },
   },
 ];

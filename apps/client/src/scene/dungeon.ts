@@ -5,6 +5,7 @@
  * hides behind its own wall.
  */
 import {
+  AdditiveBlending,
   BufferAttribute,
   BufferGeometry,
   Color,
@@ -24,6 +25,7 @@ import { hexFromKey, hexKey, hexNeighbors, type Hex, type HexKey } from "@dungeo
 import { hexToPixel, pixelToHex, type Point } from "../layout.ts";
 import { AWAY } from "./iso.ts";
 import { FLOOR_DRESSING, PROP_MODELS, UNKNOWN_PROP, WALL_DRESSING } from "./models/props.ts";
+import { GRATE, GRATE_MODEL } from "./models/grate.ts";
 import {
   SceneryBuilder,
   type Flame,
@@ -31,17 +33,20 @@ import {
   type PropModel,
   type Scenery,
 } from "./models/scenery.ts";
-import {
-  CORNER_WEBS,
-  FALLEN_BLOCKS,
-  FLOOR_CRACKS,
-  LITTER,
-  WALL_TOPS,
-  WALL_WEAR,
-} from "./models/wear.ts";
+import { CORNER_WEBS, FALLEN_BLOCKS, LITTER, WALL_TOPS, WALL_WEAR } from "./models/wear.ts";
 import type { FogField } from "./shade.ts";
 import { scatter } from "./shapes.ts";
-import { cobweb, flagstones, planks, roughStone, wallStones } from "./textures.ts";
+import {
+  blot,
+  cobweb,
+  flagstones,
+  FLOOR_TILES,
+  floorSlab,
+  planks,
+  roughStone,
+  WALL_TILES,
+  wallStones,
+} from "./textures.ts";
 
 export const WALL_HEIGHT = 2.5;
 export const LOW_WALL = 0.42;
@@ -150,6 +155,26 @@ export function placeMaterials(fog: FogField): PlaceMaterials {
           side: DoubleSide,
         }),
       ),
+      stain: fog.patch(
+        new MeshLambertMaterial({
+          vertexColors: true,
+          map: blot(),
+          transparent: true,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+          polygonOffsetUnits: -1,
+        }),
+      ),
+      shine: fog.patch(
+        new MeshBasicMaterial({
+          vertexColors: true,
+          transparent: true,
+          blending: AdditiveBlending,
+          depthWrite: false,
+          side: DoubleSide,
+        }),
+      ),
       glow: fog.patch(new MeshBasicMaterial({ vertexColors: true, toneMapped: false })),
     },
   };
@@ -232,6 +257,9 @@ interface Stand {
   scale: number;
 }
 
+/** What casts no shadow: light itself, and what is as thin as paint. */
+const UNSHADED: ReadonlySet<Matter> = new Set(["glow", "web", "stain", "shine"]);
+
 /** One instanced mesh per material for every distinct model. */
 function instances(
   stands: ReadonlyMap<string, { scenery: Scenery; at: Stand[] }>,
@@ -250,8 +278,8 @@ function instances(
         );
         mesh.setMatrixAt(i, m);
       });
-      mesh.castShadow = matter !== "glow" && matter !== "web";
-      mesh.receiveShadow = matter !== "glow";
+      mesh.castShadow = !UNSHADED.has(matter);
+      mesh.receiveShadow = !UNSHADED.has(matter) || matter === "stain";
       mesh.computeBoundingSphere();
       group.add(mesh);
     }
@@ -332,9 +360,17 @@ export function buildPlace(
     for (let i = 0; i < 6; i++) {
       const [ax, az] = corner(p, i);
       const [bx, bz] = corner(p, i + 1);
-      soup.vertex(p.x, 0, p.y, UP, p.x * 0.22, -p.y * 0.22, worn(dark.copy(tone), p.x, p.y));
-      soup.vertex(bx, 0, bz, UP, bx * 0.22, -bz * 0.22, shade(i + 1));
-      soup.vertex(ax, 0, az, UP, ax * 0.22, -az * 0.22, shade(i));
+      soup.vertex(
+        p.x,
+        0,
+        p.y,
+        UP,
+        p.x * FLOOR_TILES,
+        -p.y * FLOOR_TILES,
+        worn(dark.copy(tone), p.x, p.y),
+      );
+      soup.vertex(bx, 0, bz, UP, bx * FLOOR_TILES, -bz * FLOOR_TILES, shade(i + 1));
+      soup.vertex(ax, 0, az, UP, ax * FLOOR_TILES, -az * FLOOR_TILES, shade(i));
     }
   }
 
@@ -355,7 +391,7 @@ export function buildPlace(
       const l = Math.hypot(mx, mz);
       const n = [mx / l, 0, mz / l];
       // Texture coordinates run on along the wall, whichever way it turns.
-      const along = (x: number, z: number) => (x * -n[2]! + z * n[0]!) * 0.31 + i * 0.37;
+      const along = (x: number, z: number) => (x * -n[2]! + z * n[0]!) * WALL_TILES + i * 0.37;
       const face = (y0: number, y1: number, c0: Color, c1: Color) => {
         const q: Array<[number, number, number, Color]> = [
           [ax, y0, az, c0],
@@ -365,7 +401,7 @@ export function buildPlace(
           [bx, y1, bz, c1],
           [bx, y0, bz, c0],
         ];
-        for (const [x, y, z, c] of q) wall.vertex(x, y, z, n, along(x, z), y * 0.31, c);
+        for (const [x, y, z, c] of q) wall.vertex(x, y, z, n, along(x, z), y * WALL_TILES, c);
       };
       worn(dark.copy(tone).multiplyScalar(0.55), (ax + bx) / 2, (az + bz) / 2, 1.6);
       const foot = Math.min(height, beside + 0.35);
@@ -477,6 +513,7 @@ export function buildPlace(
       stand(dressed, `wear-${pick}`, (b) => WALL_WEAR[pick]?.build(b, 0), at);
     }
   }
+  const drains = new Set<string>();
   for (const key of floor) {
     const h = hexFromKey(key);
     const p = hexToPixel(h, 1);
@@ -490,12 +527,27 @@ export function buildPlace(
         scale: 0.85 + scatter(h.q, h.r, salt + 4) * 0.35,
       });
     };
-    if (scatter(h.q, h.r, 23) < 0.27) lay("crack", FLOOR_CRACKS, 40, 0.8);
     // Dirt gathers along walls and in corners.
     const walls = ACROSS.filter((d) => !isFloor({ q: h.q + d.q, r: h.r + d.r })).length;
     const roll = scatter(h.q, h.r, 24);
     if (roll < 0.14 + Math.min(walls, 3) * 0.1) lay("litter", LITTER, 50, 0.7);
-    else if (roll > 0.95) lay("floor", FLOOR_DRESSING, 60, 0.6);
+    else if (roll > 0.97) lay("floor", FLOOR_DRESSING, 60, 0.6);
+    else if (roll > 0.88) {
+      // A drain takes the middle of one unbroken slab, square with it.
+      const slab = floorSlab(p.x, p.y);
+      const at = { x: (slab.minX + slab.maxX) / 2, z: (slab.minZ + slab.maxZ) / 2 };
+      const id = `${at.x.toFixed(2)},${at.z.toFixed(2)}`;
+      const fits = slab.whole && slab.maxX - slab.minX > GRATE.x + 0.4 && !drains.has(id);
+      const inside = [-1, 1].every((sx) =>
+        [-1, 1].every((sz) =>
+          isFloor(pixelToHex(at.x + (sx * GRATE.x) / 2, at.z + (sz * GRATE.z) / 2, 1)),
+        ),
+      );
+      if (fits && inside) {
+        drains.add(id);
+        stand(dressed, "grate", (b) => GRATE_MODEL.build(b, 0), { ...at, turn: 0, scale: 1 });
+      }
+    }
     // Cobwebs, high up where two standing walls meet.
     for (let i = 0; i < 6; i++) {
       const stands = [ACROSS[(i + 5) % 6] as Hex, ACROSS[i] as Hex].every((d) => {
@@ -518,6 +570,8 @@ export function buildPlace(
 
   /** Which way a prop faces: away from a wall next to it, or towards the camera more or less. */
   function facing(model: PropModel, h: Hex): number {
+    if (model.angled !== undefined)
+      return Math.PI / 2 - Math.atan2(-AWAY.y, -AWAY.x) + model.angled;
     if (model.wall) {
       let best: { a: number; score: number } | null = null;
       for (let i = 0; i < 6; i++) {
