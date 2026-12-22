@@ -568,12 +568,12 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
     anims.push(anim);
   }
 
-  /** Text that rises over a unit and fades. Texts on the same anchor stack upwards. */
+  /** Text that rises over a unit and fades. Texts on the same anchor stack upwards, a few at most. */
   function floater(anchor: UnitId, at: Point, text: string, color: number, scale = 1): void {
     const life = Math.max(380, 1100 / speed());
     const time = now();
     const stack = stacks.get(anchor);
-    const slot = stack && time - stack.time < life * 0.6 ? stack.count + 1 : 0;
+    const slot = stack && time - stack.time < life * 0.6 ? (stack.count + 1) % 5 : 0;
     stacks.set(anchor, { time, count: slot });
     const height = tokens.get(anchor)?.figure?.height ?? size * 1.9;
     addAnim(life, (t) => {
