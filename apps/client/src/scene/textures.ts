@@ -156,7 +156,9 @@ function masonry(
     stone = ((stone % columns) + columns) % columns;
     const edge = Math.min((x - left) / columns, (right - x) / columns, fy / rows, (1 - fy) / rows);
     const rough = fbm(u, v, 12, seed + 10, 3);
-    const line = joint * (0.35 + rough * 1.3);
+    // Chipped rims: here and there the edge of a stone has crumbled away.
+    const chip = clamp((fbm(u, v, 14, seed + 70, 2) - 0.6) * 9);
+    const line = joint * (0.35 + rough * 1.3 + chip * 1.9);
     const inside = clamp((edge - line) / (joint * 0.5));
     const tone = hash(stone, row, seed + 5);
     const hue = hash(stone, row, seed + 6);
@@ -164,11 +166,14 @@ function masonry(
     const wash = clamp((fbm(u, v, 5, seed + 20, 3) - 0.42) * 6);
     const brush = clamp((fbm(u * 1, v * 1, 20, seed + 30, 2) - 0.56) * 9);
     const crackLine = Math.abs(fbm(u, v, 6, seed + 60, 3) - 0.5);
-    const crack = tone > 0.68 ? clamp(1 - crackLine / 0.007) : 0;
+    const crack = tone > 0.5 ? clamp(1.3 - crackLine / 0.01) : 0;
+    // Grime settled in broad patches, whatever stone it fell on.
+    const grime = clamp((fbm(u, v, 3, seed + 80, 4) - 0.5) * 5);
     const base = hue < 0.4 ? PEACH : hue < 0.72 ? GREY : LAVENDER;
     let color = lit(mix(GREY, base, 0.85), 0.8 + tone * 0.2);
     color = mix(color, lit(color, 0.87), wash);
     color = mix(color, lit(color, 1.09), brush * 0.8);
+    color = mix(color, lit(mix(color, GRIME, 0.6), 0.8), grime * 0.55);
     // A light upper rim and a darker lower one, as a painter would edge a block.
     const rim = clamp(1 - (edge - line) / (joint * 2.2));
     color = lit(color, 1 + rim * (fy < 0.5 ? 0.1 : -0.12));
@@ -183,6 +188,7 @@ function masonry(
 const PEACH: Rgb = [1, 0.84, 0.73];
 const GREY: Rgb = [0.92, 0.88, 0.84];
 const LAVENDER: Rgb = [0.84, 0.82, 0.95];
+const GRIME: Rgb = [0.62, 0.56, 0.46];
 const JOINT: Rgb = [0.36, 0.22, 0.19];
 
 export const flagstones = (): Surface => masonry(512, 4, 3, 0.0075, 11, 3.2);
@@ -219,6 +225,45 @@ export const planks = (): Surface =>
       color: mix([0.32, 0.24, 0.24], lit(tone, 0.8 + shift * 0.2 - line * 0.2), gap),
     };
   });
+
+/**
+ * A cobweb seen flat, spun out of the corner at the texture's origin: threads
+ * running out, others slung between them, torn towards the edge. The colour is
+ * even; the threads are in the alpha.
+ */
+export function cobweb(): DataTexture {
+  const size = 256;
+  const threads = 6;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const u = (x + 0.5) / size;
+      const v = (y + 0.5) / size;
+      const r = Math.hypot(u, v);
+      const a = (Math.atan2(v, u) / (Math.PI / 2)) * threads;
+      const f = a - Math.floor(a);
+      const spoke = clamp(2 - (Math.min(f, 1 - f) * r * 1.57) / threads / 0.0035);
+      // Between two threads a strand hangs in towards the corner.
+      const slung = r / (1 - 0.16 * Math.sin(Math.PI * f));
+      const k = slung * 9 + hash(Math.floor(a), 3, 91) * 0.5;
+      const strand = clamp(1.9 - Math.abs(k - Math.round(k)) / 9 / 0.0035);
+      const torn = clamp((0.98 - r - noise(u, v, 7, 92) * 0.4) * 7);
+      const hole = noise(u, v, 5, 93) > 0.72 ? 0.15 : 1;
+      const dust = 0.1 + noise(u, v, 9, 94) * 0.2;
+      const i = (y * size + x) * 4;
+      data[i] = data[i + 1] = 226;
+      data[i + 2] = 236;
+      data[i + 3] = 255 * torn * clamp(Math.max(spoke, strand * 0.9 * hole, dust * hole));
+    }
+  const t = new DataTexture(data, size, size, RGBAFormat);
+  t.magFilter = LinearFilter;
+  t.minFilter = LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = 4;
+  t.colorSpace = SRGBColorSpace;
+  t.needsUpdate = true;
+  return t;
+}
 
 /** The steps of cel shading: a dark side, a mid tone, the light. */
 export function toonSteps(): DataTexture {
