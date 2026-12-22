@@ -749,6 +749,16 @@ from the goal around standing units, then without them; the body steers to
 the centre of the next hex), and starts `act` as soon as it is accepted. A
 refused order is silent and tried again next step.
 
+## Fully action combat, a test (`packages/core/src/brawl`)
+
+The one-fight test of D35, separate from `action/` and from runs. Data: `brawl.json` (schema `schemas/brawl.ts`, checks `validate/brawl.ts`).
+
+- `BrawlState` wraps a `CombatState` (health, statuses, who is down), so the client's renderer shows it as is. There `position` follows the body and a status's `turnsLeft` counts seconds. Damage, healing and statuses go through `combat/effects.ts`.
+- `createBrawl(content, { fight, leader, companions, seed })` starts a fight; `stepBrawl(content, state, input)` plays one tick (`tickSeconds`) and returns a new state and the `BrawlEvent`s. Same seed and inputs, same fight.
+- `moves.ts` starts and lands moves (arcs, circles, spots, shots, rushes), shields, long spells, and the two halves of combos. `minds.ts` is how companions decide: a list of scored choices, no scripts. `monsters.ts` picks targets and hands out turns to strike. `engine.ts` holds the player's character, movement, waves and the end.
+- `autoBrawlInput` plays the player's character with a human's delays and misses. `pnpm sim:brawl [--seeds n]` plays both fights with each trio of companions and counts the party moments that came up.
+- Client: `apps/client/src/brawl` (choice of fight and companions, input, overlay). `window.__ds.brawl` drives it from scripts.
+
 ## Runs (`packages/core/src/run`)
 
 One dungeon run (M2, GDD 6.7), second design (Guillaume, 18 Dec 2026): one

@@ -1,4 +1,5 @@
 /** `window.__ds`: what a scripted browser test (or a curious person in the console) can use. */
+import type { BrawlScreen } from "./brawl/screen.ts";
 import type { WardrobeScreen } from "./wardrobe/screen.ts";
 import type { Content } from "@dungeonsurge/content";
 import type {
@@ -87,9 +88,12 @@ export interface RunHook {
 
 export interface TestHook {
   /** Which screen is showing: "run" is the world screen of a run (fights in place), "runEnd" its end. */
-  readonly screen: "loading" | "setup" | "fight" | "action" | "run" | "runEnd" | "wardrobe";
+  readonly screen:
+    "loading" | "setup" | "fight" | "action" | "run" | "runEnd" | "wardrobe" | "brawl";
   /** The character test, while it is open. */
   readonly wardrobe: WardrobeScreen | null;
+  /** The action combat test, while it is open. */
+  readonly brawl: BrawlScreen | null;
   /** The dungeon run, from its start until the next one or the setup; null when none. */
   readonly run: RunHook | null;
   /** The combat mode chosen on the setup screen. */

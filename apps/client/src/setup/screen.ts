@@ -64,6 +64,8 @@ export interface SetupScreenOptions {
   onStart(model: SetupModel): void;
   /** Opens the character test. */
   onWardrobe(): void;
+  /** The action combat test. */
+  onBrawl(): void;
 }
 
 /** "2 to 3 legs of 2 to 4 rooms, 2 to 3 side paths": the shape of a territory's runs. */
@@ -721,6 +723,15 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
             on: { click: () => options.onWardrobe() },
           },
           "Character test",
+        ),
+        h(
+          "button",
+          {
+            title: "Play one fight of the fully action combat being tried out",
+            attrs: { type: "button", id: "brawl" },
+            on: { click: () => options.onBrawl() },
+          },
+          "Action combat test",
         ),
         startButton,
       ),

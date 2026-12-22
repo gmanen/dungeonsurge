@@ -7,6 +7,7 @@
  */
 import { ContentSchema, type Content } from "../schemas/index.ts";
 import { checkBasics } from "./basics.ts";
+import { checkBrawl } from "./brawl.ts";
 import { checkBuilds } from "./builds.ts";
 import { checkCallouts } from "./callouts.ts";
 import { createContext, type Checker } from "./context.ts";
@@ -29,6 +30,7 @@ const checkers: Checker[] = [
   checkRules,
   checkRuns,
   checkCallouts,
+  checkBrawl,
 ];
 
 export type ValidationResult =
