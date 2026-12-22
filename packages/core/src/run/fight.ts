@@ -53,6 +53,9 @@ export const toWorldPoint = (state: RunState, fightPoint: Vec): Vec =>
  */
 export function startFight(ctx: Ctx, spotter: string, from: Hex, seen: Hex): void {
   const { content, s } = ctx;
+  // Whatever a companion was doing, it drops it.
+  for (const [i, roam] of Object.entries(s.roam))
+    s.roam[Number(i)] = { ...roam, to: null, prop: null, idle: null, restUntil: 0 };
   const radius = content.rules.run.explore.fightRadius;
   const grid = walkGrid(content, s.map);
   const mid = hexRound((from.q + seen.q) / 2, (from.r + seen.r) / 2);

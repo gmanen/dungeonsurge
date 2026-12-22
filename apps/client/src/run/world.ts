@@ -10,6 +10,7 @@ import {
   hexFromKey,
   hexKey,
   hexToWorld,
+  idleOf,
   type Hex,
   type HexKey,
   type RunState,
@@ -20,6 +21,7 @@ import type { ArenaRenderer } from "../fight/renderer.ts";
 import { hexToPixel, type Point } from "../layout.ts";
 import { characterFigure, monsterFigure, type FigureSpec } from "../scene/appearance.ts";
 import { rockAround } from "../scene/dungeon.ts";
+import { activityOf } from "../scene/idles.ts";
 import { WORLD_HEX, worldToView } from "../scene/iso.ts";
 import { createGroundPen } from "../scene/pen.ts";
 import type { PlateItem } from "../scene/hud.ts";
@@ -228,6 +230,7 @@ export function createWorldView(
         angle: member.angle,
         guard: false,
         down: member.downed,
+        doing: activityOf(index.idles.get(idleOf(frame.state, i) ?? "")?.action),
       });
       if (!member.downed) {
         const colors = i === 0 ? (THEME.teams.players ?? THEME.companion) : THEME.companion;

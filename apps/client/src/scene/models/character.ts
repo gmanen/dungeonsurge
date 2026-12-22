@@ -268,15 +268,23 @@ export async function loadCharacter(
   const root = new Group();
   root.add(hips);
 
-  for (const [side, turn] of [
-    ["right", 1],
-    ["left", -1],
-  ] as const)
-    for (const finger of FINGERS)
-      for (const j of JOINTS)
-        humanoid
-          .getNormalizedBoneNode(`${side}${finger}${j}`)
-          ?.rotation.set(0, 0, turn * (j === "Distal" ? 0.6 : 1.1));
+  const fingers = (["right", "left"] as const).flatMap((side) =>
+    FINGERS.flatMap((finger) =>
+      JOINTS.flatMap((j) => {
+        const node = humanoid.getNormalizedBoneNode(`${side}${finger}${j}`);
+        const closed = (side === "right" ? 1 : -1) * (j === "Distal" ? 0.6 : 1.1);
+        return node ? [{ node, closed }] : [];
+      }),
+    ),
+  );
+  let stretched = -1;
+  /** The hands are closed around what they hold, or stretched with a slight curl. */
+  function open(k: number): void {
+    if (Math.abs(k - stretched) < 0.01) return;
+    stretched = k;
+    for (const { node, closed } of fingers) node.rotation.z = closed * (1 - 0.88 * k);
+  }
+  open(0);
 
   // --- each frame ----------------------------------------------------------------------
   const links = BONES.map(([name, own]) => ({
@@ -296,6 +304,7 @@ export async function loadCharacter(
     materials,
     rest,
     grip: GRIP,
+    open,
     sync(seconds, shut) {
       for (const { from, to, arm, upper } of links) {
         to.quaternion.copy(from.quaternion);

@@ -9,6 +9,7 @@
  * outwards, for the left a positive one.
  */
 import type { StrikeStyle } from "./models/gear.ts";
+import { idlePose, practice, type Activity, type Busy, type Frame } from "./idles.ts";
 import { SPIDER_SPLAY } from "./models/beasts.ts";
 
 export type Turn = [x: number, y: number, z: number];
@@ -49,6 +50,13 @@ export const ACTION_GESTURES: Readonly<Record<string, Gesture>> = {
   rummage: "rummage",
 };
 
+/** What the hands need for such a gesture (as `ACTIVITIES` says for what is done at rest). */
+export const GESTURE_NEEDS: Readonly<Partial<Record<Gesture, Busy>>> = {
+  read: { handsFree: true, holds: { what: "book", in: "both" } },
+  rummage: { handsFree: true },
+  inspect: { handsFree: true, holds: { what: "curio", in: "R" } },
+};
+
 export interface Motion {
   /** Seconds the figure has been alive, for breathing and swaying. */
   time: number;
@@ -66,6 +74,11 @@ export interface Motion {
   down: boolean;
   asleep: boolean;
   stunned: boolean;
+  /** What it is doing at rest, and for how many seconds now. */
+  doing?: Activity | null;
+  since?: number;
+  /** Its lengths, where they are not those of the people built in code. */
+  frame?: Frame;
   /** What it holds: it shapes the guard. */
   hold: { style: StrikeStyle; both: boolean; shield: boolean };
 }
@@ -87,7 +100,25 @@ function aimHand(p: Pose, side: "R" | "L", pitch: number): void {
   ];
 }
 
+/** From this pace on it runs. */
+const RUN_FROM = 0.6;
+/** 0 at a walk, 1 at a full run. */
+export const running = (pace: number): number =>
+  ease(Math.min(1, Math.max(0, (pace - RUN_FROM) / 0.6)));
+
 export function poseHumanoid(m: Motion): Pose {
+  if (m.doing === "practise" && !m.down) {
+    // Blows in the air, the same as in a fight.
+    const blow = practice(m.since ?? 0);
+    const { style } = m.hold;
+    return poseHumanoid({
+      ...m,
+      doing: null,
+      guard: true,
+      windup: blow.windup === null ? null : { style, t: blow.windup },
+      gesture: blow.strike === null ? null : { kind: "strike", style, t: blow.strike },
+    });
+  }
   const p = still();
   const t = p.turns;
   const breath = Math.sin(m.time * 1.9);
@@ -141,25 +172,37 @@ export function poseHumanoid(m: Motion): Pose {
   // --- legs: the step, or a stance ---------------------------------------------
   const s = Math.sin(m.stride);
   const c = Math.cos(m.stride);
-  const swing = 0.35 + 0.4 * m.pace;
+  const run = running(m.pace);
+  const swing = 0.35 + 0.4 * Math.min(1.2, m.pace);
   const walking = Math.min(1, m.pace * 3);
   const wide = m.guard ? 0.16 : 0.05;
   t.thighL = [lerp(m.guard ? -0.32 : 0, -s * swing - 0.12, walking), 0, wide * (1 - walking * 0.7)];
   t.thighR = [lerp(m.guard ? 0.16 : 0, s * swing - 0.12, walking), 0, -wide * (1 - walking * 0.7)];
   t.shinL = [
-    lerp(m.guard ? 0.36 : 0.02, 0.15 + Math.max(0, c) * 1.15 * swing * 1.6, walking),
+    lerp(
+      m.guard ? 0.36 : 0.02,
+      0.15 + 0.1 * run + Math.max(0, c) * (1.84 + 0.5 * run) * swing,
+      walking,
+    ),
     0,
     0,
   ];
   t.shinR = [
-    lerp(m.guard ? 0.3 : 0.02, 0.15 + Math.max(0, -c) * 1.15 * swing * 1.6, walking),
+    lerp(
+      m.guard ? 0.3 : 0.02,
+      0.15 + 0.1 * run + Math.max(0, -c) * (1.84 + 0.5 * run) * swing,
+      walking,
+    ),
     0,
     0,
   ];
   t.footL = [lerp(m.guard ? -0.04 : 0, s * 0.25, walking), 0, 0];
   t.footR = [lerp(m.guard ? -0.42 : 0, -s * 0.25, walking), 0, 0];
   p.lift =
-    lerp(m.guard ? -0.035 : 0, Math.abs(c) * 0.045 * m.pace - 0.02, walking) + breath * 0.004;
+    lerp(m.guard ? -0.035 : 0, Math.abs(c) * (0.045 * m.pace + 0.05 * run) - 0.02, walking) +
+    breath * 0.004;
+  // Quick steps are followed closely, or the legs would lag behind and shuffle.
+  p.rate = 14 + 16 * Math.min(1, m.pace);
   t.hips = [0, s * 0.14 * walking, 0];
   t.chest = [
     0.02 + breath * 0.018 + 0.16 * m.pace * walking,
@@ -167,6 +210,28 @@ export function poseHumanoid(m: Motion): Pose {
     0,
   ];
   t.head = [-0.1 * m.pace * walking + breath * 0.012, m.guard ? 0.2 * (1 - walking) : 0, 0];
+
+  if (!m.guard && walking < 1) {
+    // Standing at ease: the weight goes from one leg to the other, the eyes wander.
+    const calm = 1 - walking;
+    const shift = Math.tanh(Math.sin(m.time * 0.42) * 3) * calm;
+    const left = Math.max(0, shift);
+    const right = Math.max(0, -shift);
+    t.hips = [0, (t.hips[1] ?? 0) + shift * 0.07, 0];
+    t.chest[1] += shift * -0.1;
+    t.chest[2] = shift * 0.035;
+    // The leg without weight bends at the knee and stands a little out.
+    t.thighL[0] -= right * 0.2;
+    t.shinL[0] += right * 0.32;
+    t.footL[0] -= right * 0.12;
+    t.thighL[2] += right * 0.07;
+    t.thighR[0] -= left * 0.2;
+    t.shinR[0] += left * 0.32;
+    t.footR[0] -= left * 0.12;
+    t.thighR[2] -= left * 0.07;
+    const glance = Math.tanh(Math.sin(m.time * 0.37 + 1.3) * Math.sin(m.time * 0.83) * 4);
+    t.head[1] += glance * 0.5 * calm;
+  }
 
   // --- arms at rest --------------------------------------------------------------
   t.armL = [s * 0.55 * walking * swing * 1.5 + 0.05, 0, 0.16];
@@ -188,6 +253,7 @@ export function poseHumanoid(m: Motion): Pose {
     windUp(p, m.windup.style, ease(Math.min(1, m.windup.t * 1.6)), m);
     p.rate = 12;
   }
+  if (m.doing) idlePose(p, m);
   if (m.gesture) play(p, m);
 
   if (m.stunned) {
@@ -609,7 +675,6 @@ function busy(p: Pose, m: Motion, kind: "read" | "rummage" | "kick" | "inspect")
       blend("shinR", [0.3 - 0.3 * swing, 0, 0]);
       blend("chest", [-0.12 * swing, 0, 0]);
       blend("armL", [-0.5, 0, 0.45]);
-      blend("armR", [0.25, 0, -0.4]);
       break;
     }
     case "inspect": {

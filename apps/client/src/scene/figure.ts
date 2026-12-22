@@ -5,14 +5,32 @@
  * worked out here. A character with a model file shows the body built in code
  * until its own has loaded, then changes places behind the same `Figure`.
  */
-import { Group, SkinnedMesh, Vector3 } from "three";
+import { Euler, Group, Matrix4, Quaternion, SkinnedMesh, Vector3 } from "three";
 import type { FigureSpec } from "./appearance.ts";
+import {
+  ACTIVITIES,
+  FRAME,
+  tossHeight,
+  type Activity,
+  type Busy,
+  type Frame,
+  type Trinket,
+} from "./idles.ts";
 import { WORLD_HEX } from "./iso.ts";
 import { buildRat, buildSpider } from "./models/beasts.ts";
-import { buildHeld, buildTorch, HELD, type StrikeStyle } from "./models/gear.ts";
+import { buildHeld, buildTorch, buildTrinket, HELD, type StrikeStyle } from "./models/gear.ts";
 import { loadCharacter } from "./models/character.ts";
 import { buildHumanoid, HIP_HEIGHT } from "./models/humanoid.ts";
-import { poseHumanoid, poseRat, poseSpider, type Gesture, type Motion, type Pose } from "./pose.ts";
+import {
+  GESTURE_NEEDS,
+  poseHumanoid,
+  poseRat,
+  poseSpider,
+  running,
+  type Gesture,
+  type Motion,
+  type Pose,
+} from "./pose.ts";
 import type { FigureInk, Rig } from "./rig.ts";
 
 /** What a figure is doing this frame. */
@@ -29,6 +47,8 @@ export interface FigureState {
   free?: boolean;
   down: boolean;
   asleep?: boolean;
+  /** What it does while it stands still at rest: sits, stretches, warms its hands. */
+  doing?: Activity | null;
   stunned?: boolean;
   /** 1 solid, less when it hides. */
   fade?: number;
@@ -59,8 +79,9 @@ interface Body {
   /** The first bone's height at rest, and the figure's height. */
   rest: number;
   height: number;
-  /** How far one step cycle carries it. */
+  /** How far one step cycle carries it, and at a full run where that is farther. */
   step: number;
+  leap?: number;
 }
 
 const PERSON: Body = {
@@ -69,6 +90,7 @@ const PERSON: Body = {
   rest: HIP_HEIGHT,
   height: 1.95,
   step: 1.75,
+  leap: 3,
 };
 
 const BODIES: Readonly<Record<string, Body>> = {
@@ -97,6 +119,36 @@ const GESTURE_SECONDS: Record<Gesture, number> = {
 
 /** Full running speed, scene units per second. */
 const RUN = 3.4;
+/** Seconds the torch takes from the hand to the ground, and a trinket to come out. */
+const PUT_DOWN = 0.45;
+/** Seconds it takes its time to get up again. */
+const GET_UP = 0.5;
+/** The torch stood on the ground at its right side: base down, a little askew. */
+const PLANTED = {
+  at: new Vector3(-0.52, -0.07, 0.12),
+  turn: new Euler(-Math.PI / 2 + 0.1, 0.12, 0),
+};
+const PLANTED_TURN = new Quaternion().setFromEuler(PLANTED.turn);
+
+/** A person's lengths, as its bones have them. */
+function measure(rig: Rig, rest: number): Frame {
+  const at = (name: string) => rig.bones.get(name)?.position;
+  const [chest, arm, fore, hand] = [at("chest"), at("armL"), at("foreL"), at("handL")];
+  const [thigh, shin, foot] = [at("thighL"), at("shinL"), at("footL")];
+  if (!chest || !arm || !fore || !hand || !thigh || !shin || !foot) return FRAME;
+  return {
+    hip: rest,
+    chest: chest.y,
+    shoulder: arm.y,
+    wide: arm.x,
+    upper: -fore.y,
+    fore: -hand.y,
+    leg: thigh.x,
+    drop: -thigh.y,
+    thigh: -shin.y,
+    shin: -foot.y,
+  };
+}
 
 export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   const body = BODIES[spec.body] ?? PERSON;
@@ -130,20 +182,22 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   const strike: StrikeStyle = style ?? "claw";
   const torch = spec.body === "human" ? buildTorch(rig.materials) : null;
   let armed: boolean | null = null;
+  let swung = false;
   let gone = false;
 
-  /** Weapons in hand, or at the belt and on the back with a torch in hand. */
-  function arm(on: boolean): void {
-    if (armed === on) return;
+  /** Weapons in hand, or at the belt and on the back. */
+  function arm(on: boolean, low: boolean): void {
+    if (armed === on && swung === low) return;
     armed = on;
+    swung = low;
     held.forEach(({ group, hand, stow, shield: isShield }, i) => {
       const at = bone(on ? `hand${hand}` : stow);
       group.position.set(0, 0, 0);
       group.rotation.set(0, 0, 0);
       if (on) group.position.y = (isShield ? 0.02 : -0.02) - (rig.grip ?? 0);
       else if (stow === "belt") {
-        // Point down and back at the hip.
-        group.rotation.set(2.1, 0, 0);
+        // Point down and back at the hip; straight back when it sits.
+        group.rotation.set(low ? 3 : 2.1, 0, 0);
         group.position.set(0.02, 0.06, 0.02 + i * 0.03);
       } else if (isShield) {
         group.rotation.set(Math.PI / 2, 0, 0);
@@ -155,10 +209,86 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       }
       at?.add(group);
     });
-    if (torch) {
-      torch.position.y = -(rig.grip ?? 0);
-      if (on) torch.removeFromParent();
-      else bone("handR")?.add(torch);
+  }
+
+  // --- its torch, in hand or stood beside it, and what it busies its hands with -----------
+  /** 0 in hand, 1 on the ground. */
+  let planted = 0;
+  let trinket: { what: Trinket; group: Group; out: number } | null = null;
+  const inverse = new Matrix4();
+  const local = new Matrix4();
+  const spot = new Vector3();
+  const turn = new Quaternion();
+  const size = new Vector3();
+
+  /** Where a hand is, in the figure's own space. */
+  function handAt(side: "R" | "L", out: Vector3): Vector3 {
+    const b = bone(`hand${side}`);
+    if (!b) return out.set(0, 0, 0);
+    b.updateWorldMatrix(true, false);
+    return out
+      .set(0, -(rig.grip ?? 0), 0)
+      .applyMatrix4(b.matrixWorld)
+      .applyMatrix4(inverse);
+  }
+
+  function carryTorch(shown: boolean, down: boolean, seconds: number): void {
+    const hand = bone("handR");
+    if (!torch || !hand) return;
+    planted = Math.min(1, Math.max(0, planted + ((down ? 1 : -1) * seconds) / PUT_DOWN));
+    if (!shown) {
+      planted = 0;
+      torch.removeFromParent();
+      return;
+    }
+    if (planted === 0) {
+      if (torch.parent !== hand) hand.add(torch);
+      torch.position.set(0, -(rig.grip ?? 0), 0);
+      torch.quaternion.identity();
+      torch.scale.setScalar(1);
+      return;
+    }
+    if (torch.parent !== root) root.add(torch);
+    hand.updateWorldMatrix(true, false);
+    local.copy(inverse).multiply(hand.matrixWorld);
+    local.decompose(spot, turn, size);
+    handAt("R", spot);
+    const k = planted * planted * (3 - 2 * planted);
+    torch.position.copy(spot).lerp(PLANTED.at, k);
+    torch.quaternion.copy(turn).slerp(PLANTED_TURN, k);
+    torch.scale.copy(size);
+  }
+
+  function dropTrinket(): void {
+    trinket?.group.removeFromParent();
+    trinket?.group.traverse((o) => (o as { geometry?: { dispose(): void } }).geometry?.dispose());
+    trinket = null;
+  }
+
+  function carryTrinket(holds: Busy["holds"], seconds: number): void {
+    if (trinket && trinket.what !== holds?.what) {
+      trinket.out -= seconds / PUT_DOWN;
+      if (trinket.out <= 0) dropTrinket();
+    }
+    if (holds && !trinket) {
+      trinket = { what: holds.what, group: buildTrinket(holds.what, rig.materials), out: 0 };
+      root.add(trinket.group);
+    }
+    if (!trinket) return;
+    if (trinket.what === holds?.what) trinket.out = Math.min(1, trinket.out + seconds / PUT_DOWN);
+    const { group, what, out } = trinket;
+    group.scale.setScalar(Math.max(0.01, out) * spec.scale);
+    if (what === "book") {
+      // Open between the hands, tilted towards the eyes. The hand that turns a page leaves it be.
+      handAt("L", spot);
+      group.position.set(0, spot.y + 0.01, spot.z + 0.02);
+      group.rotation.set(-0.55, 0, 0);
+    } else {
+      handAt(what === "pebble" ? "L" : "R", spot);
+      if (what === "pebble") spot.y += 0.05 + tossHeight(time);
+      else spot.y += 0.06;
+      group.position.copy(spot);
+      group.rotation.set(what === "pebble" ? time * 5 : 0, time * 1.4, 0);
     }
   }
 
@@ -167,6 +297,12 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   let stride = 0;
   let pace = 0;
   let last: { x: number; y: number } | null = null;
+  let doing: Activity | null = null;
+  let since = 0;
+  /** Seconds left of getting up from what it did. */
+  let rising = 0;
+  let fingers = 0;
+  let frame = measure(rig, body.rest);
   let angle: number | null = null;
   let lift = 0;
   let forward = 0;
@@ -193,9 +329,10 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         const first = rig;
         rig = loaded;
         rig.root.scale.setScalar(spec.scale);
+        frame = measure(rig, rig.rest ?? body.rest);
         const on = armed;
         armed = null;
-        if (on !== null) arm(on);
+        if (on !== null) arm(on, swung);
         first.root.removeFromParent();
         first.root.traverse((o) => {
           if (o instanceof SkinnedMesh) {
@@ -223,17 +360,17 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     update(state, seconds) {
       const x = state.x / WORLD_HEX;
       const z = state.y / WORLD_HEX;
-      arm(state.guard || torch === null);
-      if (torch) torch.visible = !state.free;
 
       time += seconds;
       if (seconds > 0) {
         const moved = last ? Math.hypot(x - last.x, z - last.y) : 0;
         const jumped = moved > 2;
         const speed = jumped ? 0 : moved / seconds / RUN;
-        pace += (Math.min(1.2, speed) - pace) * Math.min(1, seconds * 12);
+        pace += (Math.min(1.5, speed) - pace) * Math.min(1, seconds * 12);
         if (pace < 0.01) pace = 0;
-        if (!jumped) stride += (moved / (body.step * spec.scale)) * Math.PI * 2;
+        // Longer steps, not only quicker ones, as it breaks into a run.
+        const step = body.step + ((body.leap ?? body.step) - body.step) * running(pace);
+        if (!jumped) stride += (moved / (step * spec.scale)) * Math.PI * 2;
         last = { x, y: z };
       }
 
@@ -246,6 +383,21 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         gesture.t += seconds / gesture.seconds;
         if (gesture.t >= 1 || state.down) gesture = null;
       }
+
+      // Standing still, it may have something to do.
+      const now = pace < 0.15 && !state.down && !state.guard ? (state.doing ?? null) : null;
+      if (now !== doing) {
+        if (doing && !state.guard) rising = GET_UP;
+        doing = now;
+        since = 0;
+      } else since += seconds;
+      rising = Math.max(0, rising - seconds);
+      const needs: Busy =
+        (gesture && !state.guard ? GESTURE_NEEDS[gesture.kind] : undefined) ??
+        (doing ? ACTIVITIES[doing] : {});
+      const drawn = needs.drawn === true && held.length > 0;
+      arm(state.guard || torch === null || drawn, needs.low === true);
+
       const pose = body.pose({
         time,
         stride,
@@ -263,10 +415,14 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         down: state.down,
         asleep: state.asleep ?? false,
         stunned: state.stunned ?? false,
+        doing,
+        since,
+        frame,
         hold: { style: strike, both, shield },
       });
 
-      const k = fresh ? 1 : 1 - Math.exp(-pose.rate * seconds);
+      const rate = rising > 0 ? Math.min(pose.rate, 7) : pose.rate;
+      const k = fresh ? 1 : 1 - Math.exp(-rate * seconds);
       for (const [name, turn] of Object.entries(pose.turns)) {
         const b = bone(name);
         if (!b) continue;
@@ -285,7 +441,13 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       }
       root.position.set(x, 0, z);
       root.rotation.y = Math.PI / 2 - angle;
-      rig.sync?.(seconds, state.down || (state.asleep ?? false));
+      fingers += ((needs.open ? 1 : 0) - fingers) * Math.min(1, seconds * 6);
+      rig.open?.(fingers);
+      rig.sync?.(seconds, state.down || (state.asleep ?? false) || needs.shut === true);
+      root.updateWorldMatrix(true, false);
+      inverse.copy(root.matrixWorld).invert();
+      carryTorch(!state.guard && !state.free, needs.handsFree === true, fresh ? 10 : seconds);
+      carryTrinket(state.guard || state.down ? undefined : needs.holds, seconds);
 
       if (flash) {
         flash.left -= seconds;
@@ -308,13 +470,14 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     },
 
     torch(out) {
-      if (!torch?.visible || armed) return null;
+      if (!torch?.parent) return null;
       torch.updateWorldMatrix(true, false);
       return out.set(0, 0, 0.46).applyMatrix4(torch.matrixWorld);
     },
 
     dispose() {
       gone = true;
+      dropTrinket();
       root.removeFromParent();
       torch?.traverse((o) => {
         const g = (o as { geometry?: { dispose(): void } }).geometry;

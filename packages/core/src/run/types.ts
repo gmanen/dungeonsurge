@@ -121,8 +121,12 @@ export interface RunMember {
 export interface Roam {
   /** The hex it walks to, or null when it stands about. */
   to: Hex | null;
-  /** The prop it walks over to, to toy with it. */
+  /** The prop it walks over to, to toy with it (or, with `idle`, to warm itself). */
   prop: string | null;
+  /** What it does at rest (idles.json), or is on its way to do; null: it just stands. See `idleOf`. */
+  idle: string | null;
+  /** What it did last at rest, so as not to do it again right away. */
+  last: string | null;
   /** It stays where it is until then. */
   restUntil: number;
   /** Busy at a prop until then. */

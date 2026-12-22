@@ -4,6 +4,7 @@
  * with its grip at the origin and pointing along +z, its flat facing up.
  */
 import type { Group } from "three";
+import type { Trinket } from "../idles.ts";
 import { PropBuilder, type FigureMaterials } from "../rig.ts";
 import { ball, bend, box, cone, limb, put, ring, tube, turned } from "../shapes.ts";
 
@@ -249,5 +250,34 @@ export function buildTorch(materials: FigureMaterials): Group {
     },
   );
   p.add(ball(0.055, 8), "#ff9a3c", { at: [0, 0, 0.44], scale: [1, 1, 1.4], glow: 1 });
+  return p.build(materials);
+}
+
+/** Small things companions have in their hands at rest. A book lies open, its pages up, its top towards +z. */
+export function buildTrinket(what: Trinket, materials: FigureMaterials): Group {
+  const p = new PropBuilder();
+  if (what === "pebble") p.add(ball(0.045, 7), "#a9a3ad", { scale: [1, 0.8, 1.15] });
+  else if (what === "curio") {
+    p.add(ball(0.05, 9), "#5fb8c4", { at: [0, 0.05, 0], glow: 0.35 });
+    p.add(ring(0.055, 0.012, 14), GOLD, { at: [0, 0.05, 0], turn: [Math.PI / 2, 0, 0] });
+    p.add(cone(0.035, 0.05, 8), GOLD, { at: [0, -0.01, 0] });
+  } else {
+    for (const x of [-1, 1]) {
+      p.add(box(0.155, 0.014, 0.23), "#7a2f2a", {
+        at: [x * 0.076, 0.012, 0],
+        turn: [0, 0, x * 0.22],
+      });
+      p.add(box(0.14, 0.022, 0.21), "#eadfc4", {
+        at: [x * 0.072, 0.03, 0],
+        turn: [0, 0, x * 0.22],
+      });
+      for (let i = 0; i < 5; i++)
+        p.add(box(0.1, 0.004, 0.008), "#8d8068", {
+          at: [x * 0.075, 0.044, 0.07 - i * 0.035],
+          turn: [0, 0, x * 0.22],
+          line: false,
+        });
+    }
+  }
   return p.build(materials);
 }

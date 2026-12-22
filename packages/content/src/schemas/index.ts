@@ -17,6 +17,7 @@ import { EncounterSchema, MonsterSchema } from "./monsters.ts";
 import { RulesSchema } from "./rules.ts";
 import {
   BiomeSchema,
+  IdleSchema,
   InterestSchema,
   LootTableSchema,
   PropSchema,
@@ -57,6 +58,7 @@ export const ContentSchema = z.strictObject({
   supplies: z.array(SupplySchema),
   loot: z.array(LootTableSchema),
   interests: z.array(InterestSchema),
+  idles: z.array(IdleSchema),
   props: z.array(PropSchema),
   biomes: z.array(BiomeSchema),
   rooms: z.array(RoomTemplateSchema),

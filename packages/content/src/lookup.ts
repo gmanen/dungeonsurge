@@ -22,6 +22,7 @@ export interface ContentIndex {
   readonly supplies: ById<Content["supplies"][number]>;
   readonly loot: ById<Content["loot"][number]>;
   readonly interests: ById<Content["interests"][number]>;
+  readonly idles: ById<Content["idles"][number]>;
   readonly props: ById<Content["props"][number]>;
   readonly biomes: ById<Content["biomes"][number]>;
   readonly rooms: ById<Content["rooms"][number]>;
@@ -57,6 +58,7 @@ export function indexContent(content: Content): ContentIndex {
       supplies: byId(content.supplies),
       loot: byId(content.loot),
       interests: byId(content.interests),
+      idles: byId(content.idles),
       props: byId(content.props),
       biomes: byId(content.biomes),
       rooms: byId(content.rooms),

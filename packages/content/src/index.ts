@@ -16,6 +16,7 @@ import parties from "../data/parties.json" with { type: "json" };
 import materials from "../data/materials.json" with { type: "json" };
 import supplies from "../data/supplies.json" with { type: "json" };
 import loot from "../data/loot.json" with { type: "json" };
+import idles from "../data/idles.json" with { type: "json" };
 import interests from "../data/interests.json" with { type: "json" };
 import props from "../data/props.json" with { type: "json" };
 import biomes from "../data/biomes.json" with { type: "json" };
@@ -52,6 +53,7 @@ export const rawContent = {
   supplies,
   loot,
   interests,
+  idles,
   props,
   biomes,
   rooms,

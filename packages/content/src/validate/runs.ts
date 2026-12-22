@@ -90,6 +90,15 @@ export const checkRuns: Checker = ({ c, err, ids }) => {
     });
   }
 
+  // What companions do at rest.
+  for (const i of c.idles) {
+    const { min, max } = i.seconds;
+    if (min > max) err(`idles.${i.id}: seconds.min ${min} is above seconds.max ${max}`);
+  }
+  if (c.idles.some((i) => i.warmth) && !c.props.some((p) => p.warm)) {
+    err("idles: one is done beside a warm prop, but no prop is warm");
+  }
+
   // Props.
   const props = new Map(c.props.map((p) => [p.id, p]));
   const { explore } = c.rules.run;
@@ -251,6 +260,9 @@ export const checkRuns: Checker = ({ c, err, ids }) => {
     }
     for (const i of b.personality.interests) {
       if (!ids.interests.has(i)) err(`${where}: unknown interest "${i}"`);
+    }
+    for (const i of b.personality.habits ?? []) {
+      if (!ids.idles.has(i)) err(`${where}: unknown habit "${i}"`);
     }
   }
 

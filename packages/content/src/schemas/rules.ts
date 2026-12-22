@@ -165,6 +165,10 @@ export const RunRulesSchema = z.strictObject({
       pace: z.number().positive().max(1),
       /** Seconds it stays at a spot before wandering on. */
       rest: z.strictObject({ min: z.number().nonnegative(), max: z.number().nonnegative() }),
+      /** How often such a rest is spent on something to do (idles.json) rather than standing about. */
+      idleChance: z.number().min(0).max(1),
+      /** How much likelier a companion's own habits are than what everyone does. */
+      habitWeight: z.number().positive(),
     }),
     /** Seconds a companion spends at a prop it toys with. */
     interactSeconds: z.number().positive(),
