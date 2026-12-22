@@ -1049,6 +1049,9 @@ queries is gathered in `rules.ts`, to be moved into core when convenient.
     `fire(...)`). It has four levels of quality: it starts at the simplest
     without a graphics card and steps down when frames lag. `?quality=0`
     (best) to `3` in the address fixes the level.
+  - `frames.ts`: who draws each frame, in order. A screen that is closed during
+    a frame (a fight that just ended) does not draw again, not even in that
+    frame.
   - `dungeon.ts`, `textures.ts`, `models/props.ts`: floors, walls and
     furniture. A wall between the camera and a floor is cut low
     (`isLowWall`). A model with `hung` hangs on a wall (`wallMount`) or, where
