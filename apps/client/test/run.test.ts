@@ -175,6 +175,8 @@ function fixture(): RunState {
     goal: null,
     fight: null,
     ambientAt: {},
+    roam: {},
+    touched: {},
     complete: false,
     outcome: null,
   };
@@ -423,7 +425,7 @@ describe("the run log", () => {
     { type: "stoodUp", member: 1, hp: 5 },
     { type: "injured", member: 0, injury },
     { type: "xpGained", member: 0, xp: 48 },
-    { type: "ambient", member: 1, prop: "p-plain", line: "Odo kicks a stone." },
+    { type: "ambient", member: 1, prop: "p-plain", action: "kick", line: "Odo kicks a stone." },
     {
       type: "lootFound",
       source: "chest",
@@ -473,9 +475,15 @@ describe("the run log", () => {
       /without losing anything from the pack\./,
     );
     expect(say({ type: "xpGained", member: 0, xp: 48 })).toBe(`${leader} gains 48 XP.`);
-    expect(say({ type: "ambient", member: 1, prop: "p-plain", line: "Odo kicks a stone." })).toBe(
-      "Odo kicks a stone.",
-    );
+    expect(
+      say({
+        type: "ambient",
+        member: 1,
+        prop: "p-plain",
+        action: "kick",
+        line: "Odo kicks a stone.",
+      }),
+    ).toBe("Odo kicks a stone.");
     expect(say({ type: "propUsed", prop: "p-chest" })).toBe(
       `The party opens the ${index.props.get(CHEST)?.name}.`,
     );

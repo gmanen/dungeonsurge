@@ -20,7 +20,14 @@ import {
 import { isHeld } from "../src/scene/models/gear.ts";
 import { HAIR_STYLES, WORN_MODELS } from "../src/scene/models/humanoid.ts";
 import { PROP_MODELS } from "../src/scene/models/props.ts";
-import { poseHumanoid, poseRat, poseSpider, type Motion } from "../src/scene/pose.ts";
+import { separate } from "../src/scene/hud.ts";
+import {
+  ACTION_GESTURES,
+  poseHumanoid,
+  poseRat,
+  poseSpider,
+  type Motion,
+} from "../src/scene/pose.ts";
 
 const content = loadContent();
 const view: IsoView = { x: 120, y: -40, zoom: 1.5, width: 800, height: 600 };
@@ -187,7 +194,18 @@ describe("poses", () => {
 
   it("every movement of every body is a finite pose", () => {
     const styles = ["slash", "thrust", "heavy", "shoot", "magic", "claw"] as const;
-    const kinds = ["strike", "cast", "hit", "block", "dodge", "reach"] as const;
+    const kinds = [
+      "strike",
+      "cast",
+      "hit",
+      "block",
+      "dodge",
+      "reach",
+      "read",
+      "rummage",
+      "kick",
+      "inspect",
+    ] as const;
     for (const pose of [poseHumanoid, poseRat, poseSpider])
       for (const style of styles)
         for (const kind of kinds)
@@ -204,5 +222,39 @@ describe("poses", () => {
     const right = walking.turns.thighR?.[0] ?? 0;
     expect(left * right).toBeLessThan(0);
     expect(poseHumanoid({ ...rest, down: true }).tip).toBeCloseTo(Math.PI / 2);
+  });
+});
+
+describe("companions busy with props", () => {
+  const content = loadContent();
+
+  it("every interest's action has its own gesture", () => {
+    for (const interest of content.interests) {
+      expect(ACTION_GESTURES[interest.action], interest.id).toBeDefined();
+    }
+  });
+});
+
+describe("speech bubbles", () => {
+  const overlaps = (a: { x: number; bottom: number; w: number; h: number }, b: typeof a) =>
+    Math.abs(a.x - b.x) * 2 < a.w + b.w && a.bottom > b.bottom - b.h && a.bottom - a.h < b.bottom;
+
+  it("push each other apart so that every one stays readable", () => {
+    const rects = [
+      { x: 100, bottom: 200, w: 120, h: 30 },
+      { x: 120, bottom: 205, w: 140, h: 30 },
+      { x: 90, bottom: 198, w: 100, h: 45 },
+      { x: 400, bottom: 200, w: 100, h: 30 },
+    ];
+    const out = separate(rects);
+    for (let i = 0; i < out.length; i++)
+      for (let j = i + 1; j < out.length; j++) expect(overlaps(out[i]!, out[j]!)).toBe(false);
+    // Only moved up, never sideways; the one far away and the lowest keep their place.
+    out.forEach((r, i) => {
+      expect(r.x).toBe(rects[i]!.x);
+      expect(r.bottom).toBeLessThanOrEqual(rects[i]!.bottom);
+    });
+    expect(out[3]).toEqual(rects[3]);
+    expect(out[1]!.bottom).toBe(205);
   });
 });

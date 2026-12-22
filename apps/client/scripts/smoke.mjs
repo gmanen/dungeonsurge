@@ -2002,6 +2002,14 @@ async function dungeonRun(page, origin) {
   await finishRunFights(page);
 
   if ((await page.evaluate(() => window.__ds.screen)) === "run") {
+    // Companions take their time to wander over to a prop they like: let 20 s pass.
+    await page.evaluate(() => {
+      const run = window.__ds.run;
+      if (!run.fighting && run.state.outcome === null) run.step(400, {});
+    });
+    await finishRunFights(page);
+  }
+  if ((await page.evaluate(() => window.__ds.screen)) === "run") {
     const log = await page.evaluate(() => window.__ds.run.log);
     check(log.length > 0, "the run log is empty after exploring");
     await page.click('[data-run="extract"]');

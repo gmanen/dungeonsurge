@@ -24,7 +24,30 @@ export interface Pose {
 }
 
 /** A movement that plays once. */
-export type Gesture = "strike" | "cast" | "hit" | "block" | "dodge" | "reach";
+export type Gesture =
+  | "strike"
+  | "cast"
+  | "hit"
+  | "block"
+  | "dodge"
+  | "reach"
+  // Exploring: a companion busy with a prop (interests.json `action`, see ACTION_GESTURES).
+  | "read"
+  | "rummage"
+  | "kick"
+  | "inspect";
+
+/**
+ * The gesture each interest `action` (interests.json) plays. Kept here, apart
+ * from the bones it moves, so a new character model only needs the gestures.
+ */
+export const ACTION_GESTURES: Readonly<Record<string, Gesture>> = {
+  read: "read",
+  inspect: "inspect",
+  kick: "kick",
+  "pick-up": "reach",
+  rummage: "rummage",
+};
 
 export interface Motion {
   /** Seconds the figure has been alive, for breathing and swaying. */
@@ -387,6 +410,12 @@ function play(p: Pose, m: Motion): void {
       t.shinR = [0.9 * k, 0, 0];
       p.lift = -0.2 * k;
       break;
+    case "read":
+    case "rummage":
+    case "kick":
+    case "inspect":
+      busy(p, m, kind);
+      break;
     case "reach": {
       // Down on one knee, a hand out to whatever caught its eye.
       const r = ease(Math.min(1, Math.min(g.t, 1 - g.t) * 5));
@@ -522,5 +551,71 @@ function beastGesture(p: Pose, m: Motion, head: string, jaw: string | null): voi
     p.forward = -0.2 * k;
   } else if (g.kind === "dodge") {
     p.lift += 0.3 * k;
+  }
+}
+
+/**
+ * A companion busy with a prop while exploring, for the gesture's whole
+ * length: eases in, loops a small movement, eases out.
+ */
+function busy(p: Pose, m: Motion, kind: "read" | "rummage" | "kick" | "inspect"): void {
+  const g = m.gesture;
+  if (!g) return;
+  const t = p.turns;
+  const r = ease(Math.min(1, Math.min(g.t, 1 - g.t) * 6));
+  const blend = (bone: string, turn: Turn) => {
+    const from = t[bone] ?? [0, 0, 0];
+    t[bone] = [lerp(from[0], turn[0], r), lerp(from[1], turn[1], r), lerp(from[2], turn[2], r)];
+  };
+  p.rate = 12;
+  switch (kind) {
+    case "read": {
+      // A book held up in both hands, head bowed, a page turned now and then.
+      const turnPage = Math.max(0, Math.sin(m.time * 1.4)) ** 6;
+      blend("chest", [0.12, 0, 0]);
+      blend("head", [0.5, 0, 0]);
+      blend("armL", [-0.85, 0, 0.35]);
+      blend("foreL", [-1.35, 0, 0]);
+      blend("armR", [-0.85 - 0.25 * turnPage, 0, -0.35 + 0.3 * turnPage]);
+      blend("foreR", [-1.35, 0, 0]);
+      break;
+    }
+    case "rummage": {
+      // Bent over, both hands digging in turn.
+      const dig = Math.sin(m.time * 7);
+      blend("chest", [0.8, 0.12 * dig, 0]);
+      blend("head", [0.25, 0, 0]);
+      blend("thighL", [-0.35, 0, 0.05]);
+      blend("shinL", [0.5, 0, 0]);
+      blend("thighR", [-0.35, 0, -0.05]);
+      blend("shinR", [0.5, 0, 0]);
+      blend("armL", [-1.1 + 0.35 * dig, 0, 0.15]);
+      blend("foreL", [-0.4, 0, 0]);
+      blend("armR", [-1.1 - 0.35 * dig, 0, -0.15]);
+      blend("foreR", [-0.4, 0, 0]);
+      p.lift = lerp(p.lift, -0.12, r);
+      break;
+    }
+    case "kick": {
+      // Two kicks at whatever lies there, arms out for balance.
+      const beat = (g.t * 2) % 1;
+      const swing = beat < 0.35 ? -ease(beat / 0.35) : -1 + ease((beat - 0.35) / 0.65);
+      blend("thighR", [0.35 + 1.25 * swing, 0, -0.05]);
+      blend("shinR", [0.3 - 0.3 * swing, 0, 0]);
+      blend("chest", [-0.12 * swing, 0, 0]);
+      blend("armL", [-0.5, 0, 0.45]);
+      blend("armR", [0.25, 0, -0.4]);
+      break;
+    }
+    case "inspect": {
+      // Something small held up to the eyes, turned this way and that.
+      const twist = Math.sin(m.time * 2.2) * 0.6;
+      blend("head", [0.25, 0.1, 0.18]);
+      blend("chest", [0.1, 0, 0]);
+      blend("armR", [-1.25, 0, -0.25]);
+      blend("foreR", [-1.55, 0, 0]);
+      blend("handR", [0, twist, 0]);
+      break;
+    }
   }
 }

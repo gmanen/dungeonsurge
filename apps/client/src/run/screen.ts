@@ -82,6 +82,8 @@ export interface WorldScreen {
 
 /** How long an ambient line stays over a companion. */
 const BUBBLE_MS = 4000;
+/** The other companion answers after this long. */
+const REPLY_DELAY_MS = 1400;
 /** How long a banner ("Spotted by the Goblin den!") stays. */
 const BANNER_MS = 2800;
 const NOTICE_MS = 3200;
@@ -110,7 +112,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   /** The banner's sentence when monsters spotted the party, until the fight's HUD is up. */
   let spotted: string | null = null;
   let ended = false;
-  let bubbles: Array<{ member: number; text: string; until: number }> = [];
+  let bubbles: Array<{ member: number; text: string; from: number; until: number }> = [];
   let notice: { text: string; until: number } | null = null;
   let panelsDirty = true;
   let walkKeys = "ZQSD / WASD";
@@ -413,15 +415,18 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
         case "runComplete":
           showBanner("The run is complete!");
           break;
-        case "ambient":
-          bubbles = bubbles.filter((b) => b.member !== event.member);
-          bubbles.push({
-            member: event.member,
-            text: event.line,
-            until: performance.now() + BUBBLE_MS,
-          });
-          world.reach(event.member);
+        case "ambient": {
+          // Mostly an animation; words only when another companion is close.
+          world.interact(event.member, event.action, content.rules.run.explore.interactSeconds);
+          const now = performance.now();
+          const say = (member: number, text: string, from: number) => {
+            bubbles = bubbles.filter((b) => b.member !== member);
+            bubbles.push({ member, text, from, until: from + BUBBLE_MS });
+          };
+          if (event.say) say(event.member, event.say, now);
+          if (event.reply) say(event.reply.member, event.reply.line, now + REPLY_DELAY_MS);
           break;
+        }
         default:
           break;
       }
@@ -617,7 +622,8 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     const now = performance.now();
     bubbles = bubbles.filter((b) => b.until > now);
     const shownBubbles: WorldBubble[] = [];
-    for (const b of bubbles) shownBubbles.push({ member: b.member, text: b.text });
+    for (const b of bubbles)
+      if (b.from <= now) shownBubbles.push({ member: b.member, text: b.text });
     const visible = session.visible();
     world.draw({
       state,

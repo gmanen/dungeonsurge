@@ -70,6 +70,12 @@ export function startRun(
         .slice(1)
         .map((_, i) => [i + 1, Math.round(rng.next() * ambientSeconds * 100) / 100]),
     ),
+    roam: Object.fromEntries(
+      options.party
+        .slice(1)
+        .map((_, i) => [i + 1, { to: null, prop: null, restUntil: 0, busyUntil: 0 }]),
+    ),
+    touched: {},
     complete: false,
     outcome: null,
   };

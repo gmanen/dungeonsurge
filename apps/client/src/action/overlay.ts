@@ -226,19 +226,20 @@ export function createOverlay(
     }
 
     // --- speech bubbles, above the banner if there is one
-    for (const bubble of f.bubbles) {
+    // All at once, so that bubbles close together push each other apart.
+    const speech = f.bubbles.flatMap((bubble) => {
       const head = renderer.headPoint(bubble.unit);
-      if (!head) continue;
-      const y = top(bubble.unit, head) - 10;
-      hud.add(LEVEL.bubbles, (pen) =>
-        pen.plate(
-          bubble.text,
-          { x: head.x, y },
-          { size: 12 * k, color: 0x1b1d22, weight: 600 },
-          { fill: 0xfbf7ea, edge: 0x1b1d22, alpha: 0.97, wrap: 170, tail: true },
-        ),
-      );
-    }
+      if (!head) return [];
+      return [
+        {
+          text: bubble.text,
+          at: { x: head.x, y: top(bubble.unit, head) - 10 },
+          ink: { size: 12 * k, color: 0x1b1d22, weight: 600 },
+          box: { fill: 0xfbf7ea, edge: 0x1b1d22, alpha: 0.97, wrap: 170, tail: true },
+        },
+      ];
+    });
+    if (speech.length > 0) hud.add(LEVEL.bubbles, (pen) => pen.plates(speech));
 
     if (f.aimFrom && f.aimTo) {
       under.line(f.aimFrom, f.aimTo, 1.5, { color: 0xffffff, alpha: 0.2 });
