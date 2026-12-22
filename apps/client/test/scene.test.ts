@@ -4,7 +4,7 @@ import { loadContent } from "@dungeonsurge/content";
 import { hexKey, type Hex } from "@dungeonsurge/core";
 import { hexToPixel } from "../src/layout.ts";
 import { characterFigure, jobColors, monsterFigure } from "../src/scene/appearance.ts";
-import { isLowWall } from "../src/scene/dungeon.ts";
+import { isLowWall, wallMount } from "../src/scene/dungeon.ts";
 import { BODY_NAMES } from "../src/scene/figure.ts";
 import {
   arenaZoom,
@@ -91,6 +91,50 @@ describe("walls", () => {
     // The view is turned so that a hex direction goes straight up the screen.
     expect(isLowWall({ q: -1, r: 1 }, isFloor)).toBe(true);
     expect(isLowWall({ q: 1, r: -1 }, isFloor)).toBe(false);
+  });
+});
+
+describe("a wall torch", () => {
+  const room = new Set(["0,0", "1,0", "0,1", "1,1", "-1,1"]);
+  const isFloor = (h: Hex) => room.has(hexKey(h));
+  const tall = () => 2.5;
+  const low = () => 0.4;
+
+  it("hangs on the wall beside it, turned to the room", () => {
+    const mount = wallMount({ q: 0, r: 0 }, isFloor, tall);
+    expect(mount).not.toBeNull();
+    // On the edge of its hex, and what is in front of it is the hex itself.
+    expect(Math.hypot(mount?.x ?? 0, mount?.z ?? 0)).toBeCloseTo(Math.sqrt(3) / 2);
+    const out = mount?.out ?? 0;
+    expect((mount?.x ?? 0) + (Math.cos(out) * Math.sqrt(3)) / 2).toBeCloseTo(0);
+    expect((mount?.z ?? 0) + (Math.sin(out) * Math.sqrt(3)) / 2).toBeCloseTo(0);
+  });
+
+  it("set in the wall of a corridor, hangs on the face that looks on the corridor", () => {
+    const rock: Hex = { q: 1, r: -1 };
+    const mount = wallMount(rock, isFloor, tall);
+    const at = hexToPixel(rock, 1);
+    const out = mount?.out ?? 0;
+    const front = {
+      x: at.x + Math.cos(out) * Math.sqrt(3),
+      y: at.y + Math.sin(out) * Math.sqrt(3),
+    };
+    expect(
+      [...room].some((key) => {
+        const [q = 0, r = 0] = key.split(",").map(Number);
+        const p = hexToPixel({ q, r }, 1);
+        return Math.hypot(p.x - front.x, p.y - front.y) < 0.01;
+      }),
+    ).toBe(true);
+  });
+
+  it("never floats: in the middle of a room, or by a wall cut low, it gets something to stand on", () => {
+    const open = () => true;
+    expect(wallMount({ q: 0, r: 0 }, open, tall)).toBeNull();
+    expect(wallMount({ q: 0, r: 0 }, isFloor, low)).toBeNull();
+    expect(wallMount({ q: 1, r: -1 }, isFloor, low)).toBeNull();
+    const torch = PROP_MODELS["wall-torch"];
+    expect(torch?.hung?.standing.flames).toHaveLength(1);
   });
 });
 
