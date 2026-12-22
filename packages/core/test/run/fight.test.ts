@@ -121,7 +121,7 @@ describe("monsters notice the party", () => {
       goblin: "asleep",
       skeleton: "asleep",
     });
-    // Units: the three members (p1..p3) and the three monsters (m1..m3).
+    // Units: the four members (p1..p4) and the three monsters (m1..m3).
     expect(Object.keys(fight.action.combat.units).sort()).toEqual([
       "m1",
       "m2",
@@ -129,6 +129,7 @@ describe("monsters notice the party", () => {
       "p1",
       "p2",
       "p3",
+      "p4",
     ]);
     expect(fight.units.p1).toEqual({ member: 0 });
     expect(fight.units.m3).toEqual({ group: "spider", monster: 0 });
@@ -176,7 +177,7 @@ describe("monsters notice the party", () => {
 describe("the end of a fight", () => {
   it("winning gives the room's loot and the XP, and stands the downed up", () => {
     const { state } = untilSpotted();
-    const odo = memberUnit(state, 2);
+    const odo = memberUnit(state, 3);
     const rigged = rigFight(state, (units, s) => {
       units[odo]!.downed = true;
       units[odo]!.hp = 0;
@@ -189,18 +190,18 @@ describe("the end of a fight", () => {
     expect(after.groups.find((g) => g.id === "spider")!.state).toBe("dead");
     // Loot: the rat nest's fightLoot (the spider hollow's too).
     expect(events.filter((e) => e.type === "lootFound" && e.source === "fight")).toHaveLength(2);
-    // XP: two rats and a spider, shared among the three who fought.
+    // XP: two rats and a spider, shared among the four who fought.
     const total = 2 * monsterXp(content, 6, false) + monsterXp(content, 8, false);
     const xp = events.flatMap((e) => (e.type === "xpGained" ? [e] : []));
-    expect(xp.map((e) => e.member)).toEqual([0, 1, 2]);
-    for (const e of xp) expect(e.xp).toBe(Math.ceil(total / 3));
+    expect(xp.map((e) => e.member)).toEqual([0, 1, 2, 3]);
+    for (const e of xp) expect(e.xp).toBe(Math.ceil(total / 4));
     // Odo stands up with a quarter of his health.
-    const odoMax = memberMaxHp(content, after.party[2]!.build);
-    expect(after.party[2]).toMatchObject({
+    const odoMax = memberMaxHp(content, after.party[3]!.build);
+    expect(after.party[3]).toMatchObject({
       downed: false,
       hp: Math.max(1, Math.ceil(odoMax * content.rules.run.downedHpAfterWin)),
     });
-    expect(events).toContainEqual({ type: "stoodUp", member: 2, hp: after.party[2]!.hp });
+    expect(events).toContainEqual({ type: "stoodUp", member: 3, hp: after.party[3]!.hp });
     // Everyone stands where their body was, back in world coordinates.
     const body = rigged.fight!.action.bodies[memberUnit(rigged, 0)]!.pos;
     const c = hexToWorld(rigged.fight!.centre);
@@ -228,7 +229,7 @@ describe("the end of a fight", () => {
   it("escaping drops half the pack, injures the downed and sends the monsters home healed", () => {
     const { state } = untilSpotted();
     const leader = memberUnit(state, 0);
-    const odo = memberUnit(state, 2);
+    const odo = memberUnit(state, 3);
     const [rat1] = monsterUnits(state);
     const rigged = rigFight(state, (units, s) => {
       s.pack.items = [item("leather-cap"), item("leather-cap"), item("leather-vest")];
@@ -249,8 +250,8 @@ describe("the end of a fight", () => {
     expect(escaped).toMatchObject({ groups: ["rats", "spider"] });
     expect(escaped && escaped.type === "escaped" && escaped.lost).toHaveLength(2);
     expect(after.pack.items).toHaveLength(1);
-    expect(after.party[2]).toMatchObject({ downed: false, hp: 1 });
-    expect(after.party[2]!.injuries).toHaveLength(1);
+    expect(after.party[3]).toMatchObject({ downed: false, hp: 1 });
+    expect(after.party[3]!.injuries).toHaveLength(1);
     const rats = after.groups.find((g) => g.id === "rats")!;
     expect(rats.state).toBe("asleep");
     expect(rats.monsters.map((m) => m.down)).toEqual([true, false]);
@@ -270,7 +271,7 @@ describe("the end of a fight", () => {
         units[id]!.position = h;
         s.fight!.action.bodies[id]!.pos = hexToWorld(h);
       };
-      [0, 1, 2].forEach((m, i) => put(memberUnit(s, m), spots[i]!));
+      [0, 1, 2, 3].forEach((m, i) => put(memberUnit(s, m), spots[i]!));
       monsterUnits(s).forEach((id, i) => put(id, far[i]!));
       s.fight!.unseenFor = explore.escapeSeconds - dt / 2;
     });

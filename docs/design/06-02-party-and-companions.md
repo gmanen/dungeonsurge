@@ -3,7 +3,7 @@
 *The original described this twice (8.1.0.6 to 8.1.0.7 and 8.2). Merged here.*
 
 - **Roster:** the main character plus every recruited companion. The roster shares an inventory and treasury while in town.
-- **Party size:** up to three on a run (main character plus two companions, D33; it was four until 19 Dec 2026). The others stay in town, work their crafting orders and run their shops.
+- **Party size:** up to four on a run (main character plus three companions). The others stay in town, work their crafting orders and run their shops.
 - **Recruiting:** three companions from the onboarding run; afterwards, lone adventurers are met randomly and relatively rarely in the dungeon, often after significant encounters or quests.
 - **Companion jobs:** each companion has a crafting job and a dungeoneering job. Dungeoneering jobs are companion versions of the player's second jobs (Knight, Priest and so on) with their own skills. Companions do not use the player's job trees (D22). They gain XP and crafting XP.
 - **Control in combat:** the player controls only their own character. Companions are support characters played by the AI (D21), as the original intended. The first sandbox let the player control all four, which the first playtest ruled out.
@@ -63,7 +63,7 @@ The skills of each job are listed rule by rule under "The four jobs, rule by rul
 
 **Losing.** The fight is lost when the player's character goes down (D25). Companions that go down are out of the fight.
 
-**Balance targets (proposal).** The player's character does about half of the party's work. An encounter is tuned for one player character and two companions (D33).
+**Balance targets (proposal).** The player's character does about half of the party's work. An encounter is tuned for one player character and three companions.
 
 ### The four jobs, rule by rule
 
@@ -233,19 +233,19 @@ Two presets per job: a recruit at level 12 and a veteran at level 20, each with 
 | Quill, Evoker recruit | 12 | Bind, Chill, Fan the Flames, Shatter, Aggravate, Arcane Bolt | Resonance |
 | Thessaly, Evoker veteran | 20 | Bind, Chill, Overload, Fan the Flames, Shatter, Aggravate, Arcane Bolt | Resonance |
 
-Nine preset parties, each one leader and two companions of the leader's level (D33; they had three until 19 Dec 2026, and each dropped the companion it needed least). Every party has combos in both directions: "Opens" is what the leader sets up for the companions, "Is set up by" is what the companions lay for the leader's payoffs.
+Nine preset parties, each one leader and three companions of the leader's level. Every party has combos in both directions: "Opens" is what the leader sets up for the companions, "Is set up by" is what the companions lay for the leader's payoffs.
 
 | Party | Leader | Companions | Opens | Is set up by |
 | --- | --- | --- | --- | --- |
-| Starter party | Brakk, Warrior (12) | Marksman, Chaplain | Charge leaves an enemy Weak, Provoke pins the pack: the companions hit the Weak and the Provoked. | Crippling Shot for Crushing Blow, Mark Target for Swipe, Benediction and Exhort for Provoke. |
-| Shield wall | Brother Tomas, Acolyte (12) | Shieldbearer, Evoker | A Sapping mace and Smite leave enemies Weak for both. | Sunder for Smite, Chill for Judgment. |
-| Ranged line | Wren, Thief archer (12) | Marksman, Evoker | Poison and slow from range; the Marksman knocks back whoever reaches her. | Mark Target and Chill for Backstab, which an archer only uses on what reaches her. |
-| Glass cannons | Rurik, Warrior (12) | Shieldbearer, Marksman | Weak and Bleeding from a greatsword. | Mark Target for Swipe, Sunder and Crippling Shot for Crushing Blow. |
-| Frozen ground | Isolde, Mage (12) | Shieldbearer, Evoker | Frozen and burning ground for the Evoker, Slowed enemies for the Shieldbearer. | Chill and Bind for Frost Nova, Sunder for Spark Line. |
-| Knights' vanguard | Ser Aldric, Knight (20) | Shieldbearer, Marksman | Charge and Provoke from the middle of the line. | Sunder and Crippling Shot for Crushing Blow, Mark Target for Cleave. |
-| Veteran strike team | Veska, Master-at-Arms (20) | Marksman, Chaplain | Poison, Weak and Provoked from three hexes away. | Mark Target for Swipe, Benediction and Exhort for Provoke. |
-| Storm front | Magister Corvin, Wizard (20) | Shieldbearer, Evoker | All three kinds of ground, and the Stunned that charged ground leaves. | Sunder for Spark Line, Chill and Bind for Frost Nova. |
-| Knives in the dark | Shade, Assassin (20) | Shieldbearer, Evoker | Challenge turns enemies away so the leader can get behind them; every stab bleeds and poisons. | Gash for Eviscerate, Chill for Backstab. |
+| Starter party | Brakk, Warrior (12) | Shieldbearer, Marksman, Chaplain | Charge leaves an enemy Weak, Provoke pins the pack: the companions hit the Weak and the Provoked. | Sunder and Crippling Shot for Crushing Blow, Mark Target for Swipe, Benediction and Exhort for Provoke. |
+| Shield wall | Brother Tomas, Acolyte (12) | Shieldbearer, Chaplain, Evoker | A Sapping mace and Smite leave enemies Weak for all three. | Sunder for Smite, Chill for Judgment, Benediction and Exhort for Heal. |
+| Ranged line | Wren, Thief archer (12) | Shieldbearer, Marksman, Evoker | Poison and slow from range; the Marksman knocks back whoever reaches her. | Mark Target and Chill for Backstab, which an archer only uses on what reaches her. The Shieldbearer has no setup she can use. |
+| Glass cannons | Rurik, Warrior (12) | Marksman, Chaplain, Evoker | Weak and Bleeding from a greatsword; no Shieldbearer, the Chaplain keeps him up. | Mark Target for Swipe, Crippling Shot for Crushing Blow, Chill and Bind for Charge. The Chaplain has no setup he can use: he has no Provoke. |
+| Frozen ground | Isolde, Mage (12) | Shieldbearer, Marksman, Evoker | Frozen and burning ground for the Evoker, Slowed enemies for the other two. | Chill and Bind for Frost Nova, Sunder and Mark Target for Spark Line. |
+| Knights' vanguard | Ser Aldric, Knight (20) | Shieldbearer, Marksman, Chaplain | Charge and Provoke from the middle of the line. | Sunder and Crippling Shot for Crushing Blow, Mark Target for Cleave, Benediction and Exhort for Provoke. |
+| Veteran strike team | Veska, Master-at-Arms (20) | Marksman, Chaplain, Evoker | Poison, Weak and Provoked from three hexes away. | Mark Target for Swipe, Chill and Bind for Charge, Benediction and Exhort for Provoke. |
+| Storm front | Magister Corvin, Wizard (20) | Shieldbearer, Marksman, Evoker | All three kinds of ground, and the Stunned that charged ground leaves. | Sunder and Mark Target for Spark Line, Chill and Bind for Frost Nova. |
+| Knives in the dark | Shade, Assassin (20) | Shieldbearer, Marksman, Evoker | Challenge turns enemies away so the leader can get behind them; every stab bleeds and poisons. | Gash for Eviscerate, Mark Target and Chill for Backstab. |
 
 ### In the sandbox
 
