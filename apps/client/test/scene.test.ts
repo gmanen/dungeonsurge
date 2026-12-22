@@ -1,4 +1,6 @@
+/// <reference types="node" />
 /** The 3D view: its maths, and that every look named in the data has a model. */
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { loadContent } from "@dungeonsurge/content";
 import { hexKey, type Hex } from "@dungeonsurge/core";
@@ -17,6 +19,7 @@ import {
   worldToView,
   type IsoView,
 } from "../src/scene/iso.ts";
+import { MODEL_BONES } from "../src/scene/models/character.ts";
 import { isHeld } from "../src/scene/models/gear.ts";
 import { HAIR_STYLES, WORN_MODELS } from "../src/scene/models/humanoid.ts";
 import { PROP_MODELS } from "../src/scene/models/props.ts";
@@ -222,6 +225,39 @@ describe("poses", () => {
     const right = walking.turns.thighR?.[0] ?? 0;
     expect(left * right).toBeLessThan(0);
     expect(poseHumanoid({ ...rest, down: true }).tip).toBeCloseTo(Math.PI / 2);
+  });
+});
+
+describe("characters with a model file", () => {
+  const models = content.presets.flatMap((p) => p.appearance?.model ?? []);
+  /** What a packed character says about itself (the JSON part of a binary glTF). */
+  const read = (model: string) => {
+    const file = readFileSync(new URL(`../public/characters/${model}.glb`, import.meta.url));
+    return {
+      bytes: file.length,
+      json: JSON.parse(file.toString("utf8", 20, 20 + file.readUInt32LE(12))),
+    };
+  };
+
+  it("every model named in the data has a file with all the bones the poses turn", () => {
+    expect(models.length).toBeGreaterThan(0);
+    for (const model of models) {
+      const bones = read(model).json.extensions.VRMC_vrm.humanoid.humanBones;
+      for (const bone of MODEL_BONES) expect(bones, `${model}: ${bone}`).toHaveProperty(bone);
+    }
+  });
+
+  it("is packed for the web: a few megabytes, WebP textures only", () => {
+    for (const model of models) {
+      const { bytes, json } = read(model);
+      expect(bytes, model).toBeLessThan(5_000_000);
+      for (const image of json.images) expect(image.mimeType).toBe("image/webp");
+    }
+  });
+
+  it("the figure of a character carries the model its build names, and only then", () => {
+    for (const preset of content.presets)
+      expect(characterFigure(content, preset).model).toBe(preset.appearance?.model);
   });
 });
 

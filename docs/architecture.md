@@ -1040,7 +1040,7 @@ queries is gathered in `rules.ts`, to be moved into core when convenient.
   acts.
 - **The 3D view** (`scene/`, three.js). An isometric scene: orthographic
   camera, turned 30 degrees, looking down at 40. Everything is made in code,
-  with no image or model file. The rest of the client keeps working in flat
+  except the characters that have a model file (below). The rest of the client keeps working in flat
   ground pixels (`WORLD_HEX` per hex size).
   - `iso.ts` (pure): ground to screen and back, screen directions to ground
     directions (the walking keys), and which figure a click is on.
@@ -1060,8 +1060,17 @@ queries is gathered in `rules.ts`, to be moved into core when convenient.
   - `appearance.ts` (pure): what somebody looks like, from the data (`figure`
     of a monster; `appearance`, job `colors` and item `model` of a
     character). `models/humanoid.ts`, `models/beasts.ts` and `models/gear.ts`
-    build it, `pose.ts` (pure) moves it, `figure.ts` ties them together. A
-    model loaded from a file could stand behind the same `Figure`.
+    build it, `pose.ts` (pure) moves it, `figure.ts` ties them together.
+  - `models/character.ts`: characters made in VRoid Studio. A build whose
+    `appearance.model` is set shows `public/characters/<model>.glb`, clothes
+    and all, so its worn armour does not show (held weapons do). The figure
+    built in code stands in until the file has loaded, or for good if it
+    cannot. The same poses move both: a plain set of bones sits where the
+    model has its joints, and `sync` passes their turns on.
+    To add one: export it from VRoid Studio as VRM 1.0, run
+    `python3 tools/pack-character.py <export>.vrm
+apps/client/public/characters/<model>.glb [leggings colour]`, and name it
+    in the preset.
   - `pen.ts` draws marks on the ground, `hud.ts` what is written over the
     scene (bars, names, speech), `particles.ts` sparks and flames.
   - `fight/renderer.ts` shows a fight on that stage; in the sandbox it builds

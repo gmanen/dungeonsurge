@@ -20,6 +20,8 @@ export interface FigureSpec {
   gear: readonly string[];
   /** Characters only. */
   face?: { hair: string; hairColor: string; eyes: string };
+  /** A model file of its own (`public/characters`), clothes and all. */
+  model?: string;
 }
 
 const PLAIN: FigureColors = { main: "#6f7f5c", trim: "#c9b27a" };
@@ -64,6 +66,7 @@ export function characterFigure(content: Content, build: CharacterBuild): Figure
       hairColor: look?.hairColor ?? pick(HAIR_COLORS, build.name, 3),
       eyes: look?.eyes ?? pick(EYES, build.name, 4),
     },
+    ...(look?.model ? { model: look.model } : {}),
   };
 }
 

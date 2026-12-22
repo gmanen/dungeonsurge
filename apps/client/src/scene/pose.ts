@@ -92,7 +92,7 @@ export function poseHumanoid(m: Motion): Pose {
   const { hold } = m;
 
   if (m.down) {
-    // Flat on the back, one arm flung out, one knee up.
+    // Flat on the back, one arm flung out, legs together (a coat or a robe keeps them covered).
     Object.assign(t, {
       hips: [0, 0, 0],
       chest: [0.08, 0.1, 0],
@@ -101,10 +101,10 @@ export function poseHumanoid(m: Motion): Pose {
       foreR: [-0.4, 0, 0],
       armL: [0.1, 0, 0.6],
       foreL: [-0.7, 0, 0],
-      thighR: [-0.1, 0, -0.22],
+      thighR: [-0.06, 0, -0.1],
       shinR: [0.1, 0, 0],
-      thighL: [-0.75, 0, 0.12],
-      shinL: [1.3, 0, 0],
+      thighL: [-0.14, 0, 0.04],
+      shinL: [0.3, 0, 0],
       cape: [0, 0, 0],
     } satisfies Record<string, Turn>);
     p.tip = Math.PI / 2;

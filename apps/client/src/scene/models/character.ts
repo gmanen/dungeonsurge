@@ -1,0 +1,307 @@
+/**
+ * A character made in VRoid Studio, standing in for the one built in code. The
+ * file (`public/characters/<model>.glb`, packed by `tools/pack-character.py`)
+ * brings the mesh, its textures and its swinging hair and cloth; the game
+ * brings the movement and the light. The figure's poses turn a plain set of
+ * bones, the same as for any person, whose joints sit where the model has
+ * its own; `sync` hands their turns on to the model.
+ */
+import {
+  BackSide,
+  Bone,
+  BufferGeometry,
+  DoubleSide,
+  FrontSide,
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+  MeshToonMaterial,
+  Quaternion,
+  SkinnedMesh,
+  Texture,
+  Vector3,
+  Vector4,
+  type Material,
+  type MeshStandardMaterial,
+  type Object3D,
+} from "three";
+import type { GLTFLoaderPlugin, GLTFParser } from "three/addons/loaders/GLTFLoader.js";
+import type { VRM, VRMHumanBoneName } from "@pixiv/three-vrm";
+import type { FigureInk, FigureMaterials, Rig } from "../rig.ts";
+
+/** As tall as the people built in code, in scene units. */
+const TALL = 2;
+/** The top of the head is about this much higher than its joint. */
+const CROWN = 1.16;
+/** Drawn a little larger than life: from the game's camera, faces are small. */
+const HEAD = 1.2;
+/** Light of its own, so that skin, hair and pale cloth keep their colours by night. */
+const OWN_LIGHT = 0x7a7c88;
+const FACE_LIGHT = 0x9a9498;
+/** How far the outline stands off the surface, as a share of the coded figures' outline. */
+const LINE = 0.4;
+/** From the wrist to the middle of the closed hand. */
+const GRIP = 0.075;
+
+/** The figure's bones and the model's: which is which. */
+const BONES = [
+  ["chest", "chest", "hips"],
+  ["head", "head", "chest"],
+  ["armR", "rightUpperArm", "chest"],
+  ["foreR", "rightLowerArm", "armR"],
+  ["handR", "rightHand", "foreR"],
+  ["armL", "leftUpperArm", "chest"],
+  ["foreL", "leftLowerArm", "armL"],
+  ["handL", "leftHand", "foreL"],
+  ["thighR", "rightUpperLeg", "hips"],
+  ["shinR", "rightLowerLeg", "thighR"],
+  ["footR", "rightFoot", "shinR"],
+  ["thighL", "leftUpperLeg", "hips"],
+  ["shinL", "leftLowerLeg", "thighL"],
+  ["footL", "leftFoot", "shinL"],
+] as const satisfies ReadonlyArray<readonly [string, VRMHumanBoneName, string]>;
+
+/** The bones a model must have. */
+export const MODEL_BONES: readonly string[] = ["hips", ...BONES.map(([, own]) => own)];
+
+const FINGERS = ["Index", "Middle", "Ring", "Little"] as const;
+const JOINTS = ["Proximal", "Intermediate", "Distal"] as const;
+
+/** The model stands with its arms out; the figure's hang. This lowers them. */
+const Z = new Vector3(0, 0, 1);
+const LOWER = {
+  R: new Quaternion().setFromAxisAngle(Z, Math.PI / 2),
+  L: new Quaternion().setFromAxisAngle(Z, -Math.PI / 2),
+};
+const RAISE = { R: LOWER.R.clone().invert(), L: LOWER.L.clone().invert() };
+
+export const characterUrl = (model: string): string => `./characters/${model}.glb`;
+
+const files = new Map<string, Promise<ArrayBuffer>>();
+
+function download(model: string): Promise<ArrayBuffer> {
+  let file = files.get(model);
+  if (!file) {
+    file = fetch(characterUrl(model)).then((r) => {
+      if (!r.ok) throw new Error(`no character "${model}" (${r.status})`);
+      return r.arrayBuffer();
+    });
+    files.set(model, file);
+    // A failed download may be tried again by the next figure.
+    file.catch(() => files.delete(model));
+  }
+  return file;
+}
+
+/** Decodes the textures from memory: no blob address, which a strict host page would refuse. */
+function texturesFromMemory(parser: GLTFParser): GLTFLoaderPlugin {
+  return {
+    name: "textures-from-memory",
+    async loadTexture(index) {
+      const { source } = parser.json.textures[index];
+      const { bufferView, mimeType } = parser.json.images[source];
+      const bytes = (await parser.getDependency("bufferView", bufferView)) as ArrayBuffer;
+      const texture = new Texture(
+        await createImageBitmap(new Blob([bytes], { type: mimeType }), {
+          premultiplyAlpha: "none",
+          colorSpaceConversion: "none",
+        }),
+      );
+      texture.flipY = false;
+      texture.anisotropy = 4;
+      texture.needsUpdate = true;
+      return texture;
+    },
+  };
+}
+
+async function load(model: string): Promise<VRM> {
+  const [{ GLTFLoader }, { VRMLoaderPlugin }, file] = await Promise.all([
+    import("three/addons/loaders/GLTFLoader.js"),
+    import("@pixiv/three-vrm"),
+    download(model),
+  ]);
+  const loader = new GLTFLoader();
+  loader.register(texturesFromMemory);
+  loader.register((parser) => new VRMLoaderPlugin(parser));
+  // Each figure has a body of its own: the file is read anew, not downloaded anew.
+  const gltf = await loader.parseAsync(file, "");
+  return gltf.userData.vrm as VRM;
+}
+
+/** Painted parts of the face: no outline, laid over the skin. */
+const isPaint = (m: MeshStandardMaterial): boolean => m.transparent;
+
+/** The game's light, fog and outline on the model's own textures. */
+function dress(vrm: VRM, ink: FigureInk, shared: FigureMaterials): Material[] {
+  const made: Material[] = [];
+  const { tint, fade } = shared;
+  const meshes: SkinnedMesh[] = [];
+  vrm.scene.traverse((o) => {
+    if (o instanceof SkinnedMesh) meshes.push(o);
+  });
+  for (const mesh of meshes) {
+    const from = mesh.material as MeshStandardMaterial;
+    const paint = isPaint(from);
+    const cut = paint ? 0.02 : 0.5;
+    const body = ink.fog.patch(
+      new MeshToonMaterial({
+        map: from.map,
+        gradientMap: ink.steps,
+        color: 0xa8a6b0,
+        emissive: /Face|Eye/.test(from.name) ? FACE_LIGHT : OWN_LIGHT,
+        emissiveMap: from.map,
+        side: from.side === DoubleSide ? DoubleSide : FrontSide,
+        alphaTest: cut,
+        transparent: paint,
+        depthWrite: !paint,
+      }),
+      { tint, fade },
+    );
+    mesh.material = body;
+    mesh.castShadow = !paint;
+    mesh.frustumCulled = false;
+    made.push(body);
+    from.dispose();
+    // Eyes and mouth are set into the face: an outline there would smudge them.
+    if (paint || /Face|Eye/.test(from.name)) continue;
+    const line = ink.fog.patch(
+      new MeshBasicMaterial({
+        map: body.map,
+        color: 0x120d12,
+        side: BackSide,
+        alphaTest: cut,
+      }),
+      { tint: { value: new Vector4(0, 0, 0, 0) }, fade, outline: 0.016 * LINE },
+    );
+    made.push(line);
+    mesh.geometry.setAttribute("hull", mesh.geometry.getAttribute("normal"));
+    const hull = new SkinnedMesh(mesh.geometry, line);
+    hull.frustumCulled = false;
+    hull.bind(mesh.skeleton, mesh.bindMatrix);
+    (mesh.parent as Object3D).add(hull);
+  }
+  return made;
+}
+
+/**
+ * Loads a character. It takes over the materials of the figure it replaces,
+ * which its weapons are painted with and which carry its colour and fading.
+ */
+export async function loadCharacter(
+  model: string,
+  ink: FigureInk,
+  materials: FigureMaterials,
+): Promise<Rig> {
+  const vrm = await load(model);
+  const skins = dress(vrm, ink, materials);
+  const { humanoid } = vrm;
+
+  // --- the figure's bones, where the model's joints are -----------------------------
+  vrm.scene.updateMatrixWorld(true);
+  const joint = (name: VRMHumanBoneName): Vector3 => {
+    const node = humanoid.getRawBoneNode(name);
+    if (!node) throw new Error(`the character "${model}" has no ${name}`);
+    return node.getWorldPosition(new Vector3());
+  };
+  const scale = TALL / (joint("head").y * CROWN);
+  const bones = new Map<string, Bone>();
+  const add = (name: string, parent: string | null, x: number, y: number, z: number): Bone => {
+    const bone = new Bone();
+    bone.name = name;
+    bone.position.set(x, y, z);
+    bones.set(name, bone);
+    if (parent) bones.get(parent)?.add(bone);
+    return bone;
+  };
+  humanoid.getRawBoneNode("head")?.scale.setScalar(HEAD);
+  const hipsAt = joint("hips");
+  const rest = hipsAt.y * scale;
+  const hips = add("hips", null, 0, rest, 0);
+  const places = new Map<string, Vector3>([["hips", hipsAt]]);
+  for (const [name, own, parent] of BONES) {
+    const at = joint(own);
+    places.set(name, at);
+    const gap = at
+      .clone()
+      .sub(places.get(parent) as Vector3)
+      .multiplyScalar(scale);
+    // Down the arm, the way it hangs.
+    if (/^(fore|hand)/.test(name)) gap.applyQuaternion(name.endsWith("R") ? LOWER.R : LOWER.L);
+    add(name, parent, gap.x, gap.y, gap.z);
+  }
+  // Things stowed: on the back, at the belt, clear of a coat.
+  add("back", "chest", 0, 0.1, -0.2);
+  add("belt", "hips", 0.26, -0.02, 0.02);
+
+  // The model hangs on the figure's hips, and so leans and falls with them.
+  const holder = new Group();
+  holder.scale.setScalar(scale);
+  holder.position.copy(hipsAt).multiplyScalar(-scale);
+  holder.add(vrm.scene);
+  hips.add(holder);
+  const root = new Group();
+  root.add(hips);
+
+  for (const [side, turn] of [
+    ["right", 1],
+    ["left", -1],
+  ] as const)
+    for (const finger of FINGERS)
+      for (const j of JOINTS)
+        humanoid
+          .getNormalizedBoneNode(`${side}${finger}${j}`)
+          ?.rotation.set(0, 0, turn * (j === "Distal" ? 0.6 : 1.1));
+
+  // --- each frame ----------------------------------------------------------------------
+  const links = BONES.map(([name, own]) => ({
+    from: bones.get(name) as Bone,
+    to: humanoid.getNormalizedBoneNode(own) as Object3D,
+    arm: /^(arm|fore|hand)/.test(name) ? ((name.endsWith("R") ? "R" : "L") as "R" | "L") : null,
+    upper: name.startsWith("arm"),
+  }));
+  const seen = new Vector3();
+  const here = new Vector3();
+  let settled = false;
+  let blink = 2 + Math.random() * 3;
+
+  return {
+    root,
+    bones,
+    materials,
+    rest,
+    grip: GRIP,
+    sync(seconds, shut) {
+      for (const { from, to, arm, upper } of links) {
+        to.quaternion.copy(from.quaternion);
+        if (!arm) continue;
+        to.quaternion.multiply(LOWER[arm]);
+        if (!upper) to.quaternion.premultiply(RAISE[arm]);
+      }
+      blink -= seconds;
+      if (blink < 0) blink = 2 + Math.random() * 4;
+      vrm.expressionManager?.setValue("blink", shut || blink < 0.12 ? 1 : 0);
+      vrm.humanoid.update();
+      vrm.expressionManager?.update();
+      root.updateWorldMatrix(true, true);
+      // Set down somewhere else at once: the hair does not fly after it.
+      root.getWorldPosition(here);
+      if (!settled || here.distanceTo(seen) > 2) vrm.springBoneManager?.reset();
+      settled = true;
+      seen.copy(here);
+      if (seconds > 0) vrm.springBoneManager?.update(Math.min(seconds, 0.05));
+    },
+    dispose() {
+      for (const skin of skins) {
+        (skin as MeshToonMaterial).map?.dispose();
+        skin.dispose();
+      }
+      materials.body.dispose();
+      materials.line.dispose();
+      root.traverse((o) => {
+        if (o instanceof SkinnedMesh) o.skeleton.dispose();
+        if (o instanceof Mesh) (o.geometry as BufferGeometry).dispose();
+      });
+    },
+  };
+}
