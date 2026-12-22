@@ -8,7 +8,7 @@ The original uses several words for the same things ("NPC", "NPC adventurer", "c
 | Companion | A recruited adventurer who belongs to the player. Fights in the dungeon or works in town. (The original calls these "NPCs".) |
 | Townsfolk | Non-recruitable characters in town who give information, lore and quests. |
 | Roster | All characters the player owns: main character plus every companion. |
-| Party | The up-to-three characters taken on a run (main character plus up to two companions, D33). |
+| Party | The up-to-four characters taken on a run (main character plus up to three companions). |
 | Run | One trip into the dungeon, from entering to returning to town. |
 | Management phase | Time in town between runs. |
 | Depth / Floor | Vertical progression in the dungeon. Deeper means harder and higher-tier materials. |
