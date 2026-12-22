@@ -10,6 +10,7 @@
  */
 import { z } from "zod";
 import { RaritySchema, SlotSchema, StatSchema } from "./basics.ts";
+import { BrawlSchema } from "./brawl.ts";
 import { CharacterBuildSchema, PartySchema } from "./builds.ts";
 import { AffixSchema, ItemSchema } from "./gear.ts";
 import { JobSchema } from "./jobs.ts";
@@ -37,6 +38,7 @@ export * from "./builds.ts";
 export * from "./monsters.ts";
 export * from "./rules.ts";
 export * from "./runs.ts";
+export * from "./brawl.ts";
 
 /** One key per file in `data/`. */
 export const ContentSchema = z.strictObject({
@@ -63,6 +65,7 @@ export const ContentSchema = z.strictObject({
   biomes: z.array(BiomeSchema),
   rooms: z.array(RoomTemplateSchema),
   territories: z.array(TerritorySchema),
+  brawl: BrawlSchema,
   rules: RulesSchema,
 });
 

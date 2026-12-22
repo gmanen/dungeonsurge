@@ -135,8 +135,17 @@ export interface ArenaRenderer extends Animator {
   worldPagePoint(at: Point): Point;
   /** The canvas size in CSS pixels. */
   screenSize(): { width: number; height: number };
-  /** A unit's figure makes a movement once. */
-  gesture(id: UnitId, gesture: Gesture): void;
+  /**
+   * The sandbox's view: over this arena pixel and `closer` times nearer than
+   * the whole arena. Null shows all of it.
+   */
+  setFocus(focus: (Point & { closer: number }) | null): void;
+  /** A unit's figure makes a movement once, in its own time or in `seconds`. */
+  gesture(id: UnitId, gesture: Gesture, seconds?: number): void;
+  /** An arrow or a bolt of light flies between two arena pixels. */
+  shoot(from: Point, to: Point, arrow: boolean): void;
+  /** The ground bursts within `radius` pixels of a point. */
+  blast(at: Point, radius: number, color: number): void;
   /** A floating text over a unit, like the ones events raise. */
   say(id: UnitId, text: string, color: number, scale?: number): void;
   /** Calls `draw` once per frame, before the frame is drawn. Returns the function that stops it. */
@@ -214,6 +223,7 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
   let positions: ReadonlyMap<UnitId, Point & { angle?: number }> | null = null;
   let windups: ReadonlyMap<UnitId, Windup> | null = null;
   let camera: RendererCamera | null = null;
+  let focus: (Point & { closer: number }) | null = null;
   /** The sandbox's room. */
   let room: { key: string; place: Place } | null = null;
 
@@ -246,7 +256,9 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
     if (camera) stage.look(camera, camera.zoom);
     else {
       const radius = model?.view.arena.radius ?? 6;
-      stage.look({ x: 0, y: 0 }, arenaZoom(view.width, view.height, radius));
+      const zoom = arenaZoom(view.width, view.height, radius);
+      if (focus) stage.look(focus, zoom * focus.closer);
+      else stage.look({ x: 0, y: 0 }, zoom);
     }
     for (const pen of pens) pen.moveOrigin(origin());
   }
@@ -1008,7 +1020,42 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
       if (token) floater(id, token.at, text, color, scale);
     },
 
-    gesture: (id, gesture) => tokens.get(id)?.figure?.play(gesture),
+    setFocus(next) {
+      focus = next;
+      place();
+    },
+
+    gesture: (id, gesture, seconds) => tokens.get(id)?.figure?.play(gesture, seconds),
+
+    shoot: (from, to, arrow) => shoot(from, to, arrow ? 0xfff0c8 : 0x9fc4ff, arrow),
+
+    blast(at, radius, color) {
+      const sparks = 60;
+      for (let i = 0; i < sparks; i++) {
+        const angle = (i / sparks) * Math.PI * 2 * 7;
+        const away = radius * Math.sqrt((i + 0.5) / sparks);
+        const from = { x: at.x + Math.cos(angle) * away, y: at.y + Math.sin(angle) * away };
+        stage.particles.burst(toScene(from, 4), 3, {
+          speed: 0.9,
+          up: 4.5,
+          spread: 0.8,
+          life: 0.9,
+          size: 0.5,
+          color,
+          gravity: 3,
+          alpha: 0.9,
+        });
+      }
+      const middle = toScene(at, 30);
+      stage.glow([middle.x, middle.y, middle.z], color, 9, 0.8);
+      addAnim(420, (t) => {
+        flashes.disc(at, radius * Math.min(1, 0.4 + t * 1.8), { color, alpha: 0.6 * (1 - t) });
+        flashes.ring(at, radius * Math.min(1, 0.4 + t * 1.8), 6, {
+          color: 0xffffff,
+          alpha: 0.8 * (1 - t),
+        });
+      });
+    },
 
     onFrame: (draw) => stage.onFrame(draw),
 

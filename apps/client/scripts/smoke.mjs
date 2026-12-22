@@ -4,7 +4,7 @@
  * It serves `dist/` the hard way the client must survive: as plain static
  * files under a strict content security policy (no eval, no inline script or
  * style, nothing from another host), then drives the system Chrome through
- * five passes and fails on any console error:
+ * the passes below and fails on any console error:
  *
  *  1. the setup screen with no query string (your character, the combos of
  *     the party, then the companion slots with their rules live or idle),
@@ -38,6 +38,10 @@
  *     chest or a camp next to the entrance is used if there is one, the
  *     party leaves the dungeon, the end of the run shows the run's shape,
  *     and "Keep this party" loads the builds into the setup.
+ *
+ *  8. the action combat test: it opens from the setup screen, the player's
+ *     character walks and strikes the moment it is asked, the dodge and the
+ *     pause work, and the fight runs to its end.
  *
  * The sandbox passes (1 to 5) choose a single fight, turn-based, since the
  * setup screen now defaults to a run in real time.
@@ -2039,6 +2043,51 @@ async function dungeonRun(page, origin) {
   step(`kept the party: ${kept} build(s) of your own in the setup slots`);
 }
 
+/** The action combat test, from the setup screen: input answers at once, and the fight ends. */
+async function actionTest(page, origin) {
+  await page.goto(origin);
+  await expectSetup(page);
+  await page.click("#brawl");
+  await page.click("#brawl-start");
+  await page.waitForFunction(() => window.__ds.brawl?.run?.state.time > 0.1);
+  const leader = () =>
+    page.evaluate(() => {
+      const { state, events } = window.__ds.brawl.run;
+      const unit = Object.values(state.combat.units).find((u) => u.role === "leader");
+      return {
+        ...state.bodies[unit.id].pos,
+        did: events.filter((e) => e.unit === unit.id).map((e) => e.type),
+      };
+    });
+  const before = await leader();
+  await page.keyboard.down("KeyD");
+  await page.waitForTimeout(500);
+  await page.keyboard.up("KeyD");
+  const after = await leader();
+  check(Math.hypot(after.x - before.x, after.y - before.y) > 0.3, "KeyD did not walk");
+  await page.mouse.move(640, 300);
+  await page.mouse.down();
+  await page.waitForTimeout(400);
+  await page.mouse.up();
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(400);
+  const { did } = await leader();
+  check(did.includes("moveStarted"), "holding the button did not strike");
+  check(did.includes("dodged"), "Space did not dodge");
+  await page.keyboard.press("Escape");
+  const paused = await page.evaluate(() => window.__ds.brawl.run.paused);
+  check(paused, "Escape did not pause");
+  await page.keyboard.press("Escape");
+  const over = await page.evaluate(() => {
+    const { run } = window.__ds.brawl;
+    run.steps(12000);
+    return { over: run.over, winner: run.state.combat.winner, time: run.state.time };
+  });
+  check(over.over, `the fight was not over after ${over.time} s`);
+  await page.waitForSelector(".brawl-screen .end-screen:not([hidden])");
+  step(`fight over after ${over.time.toFixed(0)} s: ${over.winner}`);
+}
+
 async function main() {
   check(existsSync(join(DIST, "index.html")), `no build in ${DIST}: run "vite build" first`);
   const server = await serve();
@@ -2059,6 +2108,7 @@ async function main() {
       ["sandboxed frame", sandboxedFrame],
       ["action combat", actionFight],
       ["dungeon run", dungeonRun],
+      ["brawl", actionTest],
     ].filter(([name]) => !process.env.SMOKE_ONLY || name.includes(process.env.SMOKE_ONLY));
     for (const [name, pass] of passes) {
       console.log(`smoke: ${name}`);

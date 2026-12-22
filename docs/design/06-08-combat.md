@@ -245,3 +245,28 @@ No skill costs 6 yet. A data test checks the first row: a skill that only lays s
 
 - **Line of sight** was already enforced in both modes: a wall between two hexes blocks attacks and skills (units do not block). What was missing was telling the player. A refusal now says why ("Mira has no line of sight to Grik: a wall is in the way.", "Firebolt needs a clear line: a wall blocks the way to that hex."), and a target in range behind a wall shows a dashed line up to the wall, the wall crossed out in red and "No line of sight" over the target, in both modes. In action combat, an attack or skill ordered on such a target walks the character round the wall (shortest way, as the AI walks) until the shot is clear, and a blow whose target steps behind a wall during the windup misses ("Grik got behind a wall").
 - **20% slower**: walking 0.28 hex per second per movement point (was 0.35); windups 0.5 s + 0.16 s per action point (was 0.4 + 0.13), and 1.6 s more for an area skill (was 1.3).
+
+## Fully action combat (test, D35)
+
+One fight in the fully action direction, played from "Action combat test" on the setup screen, next to the combat above, which has not changed. Every number is in `packages/content/data/brawl.json`; the values are Claude's first proposal, for playtesting.
+
+**The player acts at once.** Free movement, no hexes, no action points. Holding the attack button strings three blows together (a hit lands about 0.1 s after the press). Skills have cooldowns only, cut a plain blow short and may be pressed slightly early. A dodge gets out of anything and blows pass through it. A skill given up before it lands costs nothing.
+
+**The others act seldom.** Monsters take turns: at most two blows on their way to one character and three in all; the rest circle. Every enemy blow shows where it will land and stops turning with its target shortly before it falls, so stepping aside works. Shots stop at the first body in their way, so standing in front of somebody protects them.
+
+**Companions weigh the situation.** A few times a second each companion scores what it could do and does what scores best, with some chance in it:
+
+- take on enemies nobody holds, away from the player's own fight;
+- stand by an ally with enemies on them;
+- stand guard over an ally in a long spell;
+- heal;
+- begin a long spell when it would catch enough enemies and nobody is on the caster;
+- when a big blow is coming: get out of its reach, get behind a shield if that is nearer, or hold the shield if others would have trouble getting out.
+
+Each companion gives these its own weights (`weights`), says what it takes on, and sees what the others are about. Nothing knows about "moments": they are only counted, in simulation.
+
+**Combos.** When the player lays a status a companion can use, a companion may follow up, at most once every 7 s. A companion opens an enemy for the player at most once every 20 s: the player's skill that pays off on it is ready at once and lights up for 6 s.
+
+**What the simulation says** (`pnpm sim:brawl --seeds 12`, autoplay): a goblin raid lasts 70 to 90 s. With a mage in the party, a spell is guarded against enemies in about 5 to 8 fights out of 10; a second front of 5 s or more forms one to three times; with a shield bearer, two or more characters stand behind the shield for about 2 to 4 big blows in 10, and for half or more of them in the chief's hall. With a shield bearer (the only one who opens so far), companions' own openings come up once or twice a fight.
+
+**Left out of the test:** skill levels, mana and job resources, other leaders than Brakk, companions' other skills, terrain, elites. Gear counts through damage, armour, stats and on-hit effects.

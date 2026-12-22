@@ -31,6 +31,7 @@ import {
   type SetupModel,
 } from "./setup/model.ts";
 import { openSetupScreen } from "./setup/screen.ts";
+import { openBrawlScreen, type BrawlScreen } from "./brawl/screen.ts";
 import { openWardrobe, type WardrobeScreen } from "./wardrobe/screen.ts";
 import "./style.css";
 
@@ -57,6 +58,7 @@ async function boot(root: HTMLElement): Promise<void> {
   let session: RunSession | null = null;
   let kind: TestHook["screen"] = "loading";
   let wardrobe: WardrobeScreen | null = null;
+  let brawl: BrawlScreen | null = null;
 
   // Without a query string the page opens on the setup screen; a link with an
   // encounter jumps straight into the fight.
@@ -81,6 +83,7 @@ async function boot(root: HTMLElement): Promise<void> {
     actionScreen = null;
     runScreen = null;
     wardrobe = null;
+    brawl = null;
     session = null;
     kind = "setup";
     setUrl(null);
@@ -99,7 +102,24 @@ async function boot(root: HTMLElement): Promise<void> {
         else void showFight();
       },
       onWardrobe: () => showWardrobe(),
+      onBrawl: () => void showBrawl(),
     });
+  }
+
+  /** The fully action combat being tried out, one fight at a time. */
+  async function showBrawl(): Promise<void> {
+    try {
+      rendererReady ??= createArenaRenderer();
+      renderer = await rendererReady;
+      if (kind !== "setup") return;
+      screen?.close();
+      brawl = openBrawlScreen({ content, root, renderer, onBack: () => showSetup() });
+      screen = brawl;
+      kind = "brawl";
+    } catch (error) {
+      console.error(error);
+      showSetup([`The action combat test could not start: ${message(error)}`]);
+    }
   }
 
   /** The character test: hair, faces and armour to try on. */
@@ -370,6 +390,9 @@ async function boot(root: HTMLElement): Promise<void> {
     },
     get wardrobe() {
       return wardrobe;
+    },
+    get brawl() {
+      return brawl;
     },
     get mode() {
       return model.mode;
