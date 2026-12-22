@@ -6,6 +6,8 @@ First prototype (22 Dec 2026), everything built in code with three.js: a fixed i
 
 Second pass (22 Dec 2026), after Guillaume found the first too clean: the dungeon is old and beaten up. Slabs and walls are cracked, chipped and stained, some slabs are missing and some wall tops have come down; there is moss, damp, roots, cobwebs, litter and fallen blocks. Torches that are not on a wall stand on a broken column. Rooms hold more furniture, with eleven new pieces (listed in 06-07).
 
+Third pass (22 Dec 2026), after his feedback that the damage looked stuck on: a crack stays within its slab and takes its colour; what is missing from a wall is a jagged fragment of one of its big blocks, never a brick. Bones lie in messy heaps or in the rough shape of whoever died there (a person, a giant rat). The way out is a flight of steps seen at an angle, under a broken arch with daylight. Grates are let into a slab. The uneven slabs and the cobwebs stay as they were.
+
 Characters, what Guillaume wants in time (22 Dec 2026; not to be built now, but nothing should stand in its way):
 
 - The player's character is fully customizable: at least the hairstyle, the hair colour, and a choice of eyes, mouth and ears.
