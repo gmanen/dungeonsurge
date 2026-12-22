@@ -5,6 +5,7 @@
  */
 import { hexFromKey, worldToHex, type HexKey, type RunState } from "@dungeonsurge/core";
 import { hexToPixel } from "../layout.ts";
+import { groundToScreen } from "../scene/iso.ts";
 
 const SIZE = 168;
 
@@ -46,7 +47,7 @@ export function createMinimap(floor: ReadonlySet<HexKey>): Minimap {
       let maxY = -Infinity;
       for (const k of explored) {
         if (!floor.has(k)) continue;
-        const p = hexToPixel(hexFromKey(k), 1);
+        const p = groundToScreen(hexToPixel(hexFromKey(k), 1));
         points.push({ ...p, on: visible.has(k) });
         minX = Math.min(minX, p.x);
         minY = Math.min(minY, p.y);
@@ -66,7 +67,7 @@ export function createMinimap(floor: ReadonlySet<HexKey>): Minimap {
         ctx.fillRect(p.x * scale + ox - dot / 2, p.y * scale + oy - dot / 2, dot, dot);
       }
       if (at) {
-        const p = hexToPixel(at, 1);
+        const p = groundToScreen(hexToPixel(at, 1));
         ctx.fillStyle = "#58a6ff";
         ctx.beginPath();
         ctx.arc(p.x * scale + ox, p.y * scale + oy, Math.max(3, dot), 0, Math.PI * 2);

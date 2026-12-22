@@ -30,7 +30,7 @@ import type { ArenaRenderer } from "../fight/renderer.ts";
 import { hexToPixel, pixelToHex, type Point } from "../layout.ts";
 import { browserStorage } from "../setup/library.ts";
 import { count } from "../text.ts";
-import { followCamera, viewBounds, zoomCamera, type Camera } from "./camera.ts";
+import { followCamera, ZOOM_START, zoomCamera, type Camera } from "./camera.ts";
 import { clickRefusal, exploreInput } from "./explore.ts";
 import { fightFromRun, hiddenUnits, type FightLink } from "./fightLink.ts";
 import { spottedText } from "./log.ts";
@@ -41,6 +41,7 @@ import { packLocked, propOffers, whereText } from "./status.ts";
 import { clockText, escapeHint } from "./text.ts";
 import {
   createWorldView,
+  figureKeys,
   fightToPixels,
   HEX_SIZE,
   memberPoint,
@@ -103,7 +104,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   /** The party's positions before the last exploring step: drawn between the two. */
   let before: Vec[] = session.state.party.map((m) => m.pos);
   const leader0 = toPixels(session.state.party[0]?.pos ?? { x: 0, y: 0 });
-  let camera: Camera = { x: leader0.x, y: leader0.y, zoom: 1 };
+  let camera: Camera = { x: leader0.x, y: leader0.y, zoom: ZOOM_START };
   let link: FightLink | null = null;
   let hud: ActionHud | null = null;
   /** The banner's sentence when monsters spotted the party, until the fight's HUD is up. */
@@ -354,6 +355,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       storage,
       onAuto: (auto) => options.onSettings({ auto }),
       hidden: () => hiddenUnits(session),
+      figures: figureKeys(session.state),
       onUpdate: () => renderControls(),
     });
     const p = hud.parts;
@@ -418,6 +420,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
             text: event.line,
             until: performance.now() + BUBBLE_MS,
           });
+          world.reach(event.member);
           break;
         default:
           break;
@@ -594,15 +597,14 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
 
   function draw(seconds: number): void {
     const state = session.state;
+    if (!hud) renderer.setTimeScale(paused ? 0 : settings.speed);
     const t = paused || hud ? 1 : blend(clock, tickSeconds);
     camera = followCamera(camera, leaderPoint(state, t), seconds);
     renderer.setCamera({
-      size: HEX_SIZE,
       x: camera.x,
       y: camera.y,
       zoom: camera.zoom,
       offset: state.fight ? hexToPixel(state.fight.centre, HEX_SIZE) : { x: 0, y: 0 },
-      grid: false,
     });
     const inFight = new Set<number>();
     if (state.fight) {
@@ -615,10 +617,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     const now = performance.now();
     bubbles = bubbles.filter((b) => b.until > now);
     const shownBubbles: WorldBubble[] = [];
-    for (const b of bubbles) {
-      const at = members[b.member];
-      if (at) shownBubbles.push({ at, text: b.text });
-    }
+    for (const b of bubbles) shownBubbles.push({ member: b.member, text: b.text });
     const visible = session.visible();
     world.draw({
       state,
@@ -626,7 +625,6 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       lit: session.lit(),
       explored: session.explored(),
       members,
-      view: viewBounds(camera, renderer.screenSize(), HEX_SIZE * 2),
       bubbles: shownBubbles,
       goal: !state.fight && state.goal ? hexToPixel(state.goal, HEX_SIZE) : null,
       now,

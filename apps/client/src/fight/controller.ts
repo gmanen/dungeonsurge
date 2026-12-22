@@ -3,7 +3,7 @@
  * returned events to the event player, and lets the AI act for the units it
  * controls.
  *
- * No DOM and no Pixi in here: the screen gives it an `Animator`, and tests
+ * No DOM and no 3D in here: the screen gives it an `Animator`, and tests
  * run it without one.
  */
 import type { Content } from "@dungeonsurge/content";

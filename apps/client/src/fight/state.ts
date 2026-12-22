@@ -56,7 +56,7 @@ export function inspectedUnit(snapshot: FightSnapshot): UnitId | null {
     : null;
 }
 
-/** Draws events as they play. The Pixi renderer is one; tests use none. */
+/** Draws events as they play. The 3D renderer is one; tests use none. */
 export interface Animator {
   /** Starts animating one event. `before` and `after` are the view around it. */
   animate(event: AnyEvent, before: CombatState, after: CombatState, durationMs: number): void;

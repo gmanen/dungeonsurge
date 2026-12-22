@@ -163,3 +163,15 @@ describe("skill scaling", () => {
     expect(attrs.chainTargets).toBe(2);
   });
 });
+
+describe("looks", () => {
+  it("a monster without a figure, or with a colour that is none, is refused", () => {
+    expect(issuesFor((d) => delete d.monsters[0].figure).join(" ")).toContain("figure");
+    expect(issuesFor((d) => (d.monsters[0].figure.skin = "greenish")).join(" ")).toContain("skin");
+  });
+
+  it("a prop without a model and a job with half its colours are refused", () => {
+    expect(issuesFor((d) => delete d.props[0].model).join(" ")).toContain("model");
+    expect(issuesFor((d) => (d.jobs[0].colors = { main: "#ffffff" })).join(" ")).toContain("trim");
+  });
+});

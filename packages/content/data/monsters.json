@@ -2,6 +2,16 @@
   {
     "id": "giant-rat",
     "name": "Giant Rat",
+    "figure": {
+      "body": "rat",
+      "scale": 1,
+      "skin": "#c98a86",
+      "colors": {
+        "main": "#6b5a4c",
+        "trim": "#3d322a"
+      },
+      "gear": []
+    },
     "level": 6,
     "stats": {
       "str": 4,
@@ -24,6 +34,16 @@
   {
     "id": "goblin-scout",
     "name": "Goblin Scout",
+    "figure": {
+      "body": "goblin",
+      "scale": 0.82,
+      "skin": "#7f9d3f",
+      "colors": {
+        "main": "#6b4a2c",
+        "trim": "#a8402c"
+      },
+      "gear": ["shortbow", "light-leather"]
+    },
     "level": 8,
     "stats": {
       "str": 4,
@@ -47,6 +67,16 @@
   {
     "id": "goblin-shieldbearer",
     "name": "Goblin Shieldbearer",
+    "figure": {
+      "body": "goblin",
+      "scale": 0.92,
+      "skin": "#6d8c3a",
+      "colors": {
+        "main": "#5c5348",
+        "trim": "#b08a3c"
+      },
+      "gear": ["mace", "round-shield", "chain", "cap"]
+    },
     "level": 13,
     "stats": {
       "str": 10,
@@ -70,6 +100,17 @@
   {
     "id": "goblin-chief",
     "name": "Goblin Chief",
+    "figure": {
+      "body": "goblin",
+      "scale": 1.15,
+      "skin": "#8aa03a",
+      "colors": {
+        "main": "#7a2424",
+        "trim": "#d9a83c",
+        "cape": "#5c1a1a"
+      },
+      "gear": ["greatsword", "plate"]
+    },
     "level": 11,
     "stats": {
       "str": 12,
@@ -93,6 +134,16 @@
   {
     "id": "cave-spider",
     "name": "Cave Spider",
+    "figure": {
+      "body": "spider",
+      "scale": 1,
+      "skin": "#b03a2e",
+      "colors": {
+        "main": "#3a3340",
+        "trim": "#8c6a9c"
+      },
+      "gear": []
+    },
     "level": 8,
     "stats": {
       "str": 4,
@@ -115,6 +166,16 @@
   {
     "id": "skeleton-warrior",
     "name": "Skeleton Warrior",
+    "figure": {
+      "body": "skeleton",
+      "scale": 1,
+      "skin": "#ddd5bd",
+      "colors": {
+        "main": "#5c4a3c",
+        "trim": "#8a8f98"
+      },
+      "gear": ["sword", "round-shield", "helm"]
+    },
     "level": 9,
     "stats": {
       "str": 10,
@@ -138,6 +199,16 @@
   {
     "id": "skeleton-archer",
     "name": "Skeleton Archer",
+    "figure": {
+      "body": "skeleton",
+      "scale": 0.97,
+      "skin": "#d6cdb2",
+      "colors": {
+        "main": "#3f4a3c",
+        "trim": "#8a6a3c"
+      },
+      "gear": ["longbow"]
+    },
     "level": 9,
     "stats": {
       "str": 4,
@@ -161,6 +232,16 @@
   {
     "id": "bone-priest",
     "name": "Bone Priest",
+    "figure": {
+      "body": "skeleton",
+      "scale": 1.04,
+      "skin": "#e2dac4",
+      "colors": {
+        "main": "#3a2548",
+        "trim": "#58c48c"
+      },
+      "gear": ["staff", "robe"]
+    },
     "level": 9,
     "stats": {
       "str": 2,

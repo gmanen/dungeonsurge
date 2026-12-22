@@ -18,12 +18,12 @@ Current milestone: **M1, combat sandbox** (M0, foundations, is this setup).
 
 ## Layout
 
-| Path               | What                                                                                |
-| ------------------ | ----------------------------------------------------------------------------------- |
-| `packages/content` | Game data (`data/*.json`), Zod schemas, cross-file validation, lookups.             |
-| `packages/core`    | Pure rules: combat engine, character builds, AI, simulation. Deterministic.         |
-| `apps/client`      | Vite + PixiJS browser client. Renders core state and sends commands; no rules here. |
-| `docs/design`      | Design docs split from the GDD.                                                     |
+| Path               | What                                                                                                 |
+| ------------------ | ---------------------------------------------------------------------------------------------------- |
+| `packages/content` | Game data (`data/*.json`), Zod schemas, cross-file validation, lookups.                              |
+| `packages/core`    | Pure rules: combat engine, character builds, AI, simulation. Deterministic.                          |
+| `apps/client`      | Vite + three.js browser client (isometric 3D). Renders core state and sends commands; no rules here. |
+| `docs/design`      | Design docs split from the GDD.                                                                      |
 
 ## Rules
 
@@ -37,7 +37,7 @@ Current milestone: **M1, combat sandbox** (M0, foundations, is this setup).
    fires.
 3. **Determinism.** Never use `Math.random()` or `Date.now()` in `core`. Take an
    `Rng` (`createRng(seed)`) and pass it down. Same seed and inputs, same result.
-4. **Core stays pure.** `core` must not import from `client`, the DOM, Pixi or
+4. **Core stays pure.** `core` must not import from `client`, the DOM, three.js or
    Node APIs. State must be serialisable (plain objects, no classes with hidden
    state), for saves and future server validation (D1). A fight changes only
    through `applyCommand`, and every change emits a `CombatEvent`.

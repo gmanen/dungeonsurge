@@ -1,0 +1,526 @@
+/**
+ * Animation: which way every bone turns, worked out each frame from what the
+ * figure is doing (no recorded clips). `poseHumanoid` and the beasts' poses
+ * return targets; the figure turns its bones towards them, so one movement
+ * flows into the next. Pure.
+ *
+ * Angles, for limbs that hang down and a figure that faces +z: a negative x
+ * swings forward, a positive one back; for the right side a negative z lifts
+ * outwards, for the left a positive one.
+ */
+import type { StrikeStyle } from "./models/gear.ts";
+import { SPIDER_SPLAY } from "./models/beasts.ts";
+
+export type Turn = [x: number, y: number, z: number];
+
+export interface Pose {
+  turns: Record<string, Turn>;
+  /** The whole figure moved: up, forwards (scene units), and tipped over backwards (radians). */
+  lift: number;
+  forward: number;
+  tip: number;
+  /** How quickly the bones follow, per second. */
+  rate: number;
+}
+
+/** A movement that plays once. */
+export type Gesture = "strike" | "cast" | "hit" | "block" | "dodge" | "reach";
+
+export interface Motion {
+  /** Seconds the figure has been alive, for breathing and swaying. */
+  time: number;
+  /** Where it is in its step, in radians, and how fast it goes: 0 standing, 1 a full run. */
+  stride: number;
+  pace: number;
+  /** The blow being wound up: how, and how far (0 to 1). */
+  windup: { style: StrikeStyle | "cast"; t: number } | null;
+  /** The gesture playing, and how far. */
+  gesture: { kind: Gesture; style: StrikeStyle; t: number } | null;
+  /** Armed and on guard, or at ease with a torch. */
+  guard: boolean;
+  down: boolean;
+  asleep: boolean;
+  stunned: boolean;
+  /** What it holds: it shapes the guard. */
+  hold: { style: StrikeStyle; both: boolean; shield: boolean };
+}
+
+const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+const ease = (t: number): number => t * t * (3 - 2 * t);
+/** 0 at the ends, 1 in the middle. */
+const arc = (t: number): number => Math.sin(Math.PI * Math.min(1, Math.max(0, t)));
+
+const still = (): Pose => ({ turns: {}, lift: 0, forward: 0, tip: 0, rate: 14 });
+
+/** Points the held thing at `pitch` above the horizon, whatever the arm does. */
+function aimHand(p: Pose, side: "R" | "L", pitch: number): void {
+  const x = (bone: string) => p.turns[bone]?.[0] ?? 0;
+  p.turns[`hand${side}`] = [
+    -pitch - x("hips") - x("chest") - x(`arm${side}`) - x(`fore${side}`),
+    0,
+    0,
+  ];
+}
+
+export function poseHumanoid(m: Motion): Pose {
+  const p = still();
+  const t = p.turns;
+  const breath = Math.sin(m.time * 1.9);
+  const { hold } = m;
+
+  if (m.down) {
+    // Flat on the back, one arm flung out, one knee up.
+    Object.assign(t, {
+      hips: [0, 0, 0],
+      chest: [0.08, 0.1, 0],
+      head: [-0.15, 0.5, 0],
+      armR: [-0.3, 0, -1.25],
+      foreR: [-0.4, 0, 0],
+      armL: [0.1, 0, 0.6],
+      foreL: [-0.7, 0, 0],
+      thighR: [-0.1, 0, -0.22],
+      shinR: [0.1, 0, 0],
+      thighL: [-0.75, 0, 0.12],
+      shinL: [1.3, 0, 0],
+      cape: [0, 0, 0],
+    } satisfies Record<string, Turn>);
+    p.tip = Math.PI / 2;
+    p.lift = -0.74;
+    p.rate = 7;
+    return p;
+  }
+
+  if (m.asleep) {
+    // Sitting on the ground, chin on the chest.
+    const nod = Math.sin(m.time * 1.1) * 0.05;
+    Object.assign(t, {
+      hips: [-0.12, 0, 0],
+      chest: [0.42 + nod, 0, 0],
+      head: [0.5 + nod, 0.12, 0],
+      armR: [-0.75, 0, -0.2],
+      foreR: [-0.8, 0, 0.3],
+      armL: [-0.75, 0, 0.2],
+      foreL: [-0.8, 0, -0.3],
+      thighR: [-1.55, 0, -0.3],
+      shinR: [1.15, 0, 0],
+      thighL: [-1.35, 0, 0.3],
+      shinL: [1.35, 0, 0],
+      cape: [0.1, 0, 0],
+    } satisfies Record<string, Turn>);
+    aimHand(p, "R", -0.15);
+    aimHand(p, "L", hold.shield ? -1.2 : 0);
+    p.lift = -0.76;
+    return p;
+  }
+
+  // --- legs: the step, or a stance ---------------------------------------------
+  const s = Math.sin(m.stride);
+  const c = Math.cos(m.stride);
+  const swing = 0.35 + 0.4 * m.pace;
+  const walking = Math.min(1, m.pace * 3);
+  const wide = m.guard ? 0.16 : 0.05;
+  t.thighL = [lerp(m.guard ? -0.32 : 0, -s * swing - 0.12, walking), 0, wide * (1 - walking * 0.7)];
+  t.thighR = [lerp(m.guard ? 0.16 : 0, s * swing - 0.12, walking), 0, -wide * (1 - walking * 0.7)];
+  t.shinL = [
+    lerp(m.guard ? 0.36 : 0.02, 0.15 + Math.max(0, c) * 1.15 * swing * 1.6, walking),
+    0,
+    0,
+  ];
+  t.shinR = [
+    lerp(m.guard ? 0.3 : 0.02, 0.15 + Math.max(0, -c) * 1.15 * swing * 1.6, walking),
+    0,
+    0,
+  ];
+  t.footL = [lerp(m.guard ? -0.04 : 0, s * 0.25, walking), 0, 0];
+  t.footR = [lerp(m.guard ? -0.42 : 0, -s * 0.25, walking), 0, 0];
+  p.lift =
+    lerp(m.guard ? -0.035 : 0, Math.abs(c) * 0.045 * m.pace - 0.02, walking) + breath * 0.004;
+  t.hips = [0, s * 0.14 * walking, 0];
+  t.chest = [
+    0.02 + breath * 0.018 + 0.16 * m.pace * walking,
+    -s * 0.24 * walking + (m.guard ? -0.22 * (1 - walking) : 0),
+    0,
+  ];
+  t.head = [-0.1 * m.pace * walking + breath * 0.012, m.guard ? 0.2 * (1 - walking) : 0, 0];
+
+  // --- arms at rest --------------------------------------------------------------
+  t.armL = [s * 0.55 * walking * swing * 1.5 + 0.05, 0, 0.16];
+  t.foreL = [-0.3 - 0.6 * m.pace * walking, 0, 0];
+  if (!m.guard) {
+    // The torch, held out in front and high.
+    t.armR = [-0.95 + breath * 0.02 - s * 0.05 * walking, 0, -0.32];
+    t.foreR = [-1.05, 0, 0];
+    aimHand(p, "R", 1.25);
+  } else {
+    guardArms(p, m, breath);
+  }
+
+  // --- blows -----------------------------------------------------------------------
+  if (m.windup) {
+    windUp(p, m.windup.style, ease(Math.min(1, m.windup.t * 1.6)), m);
+    p.rate = 12;
+  }
+  if (m.gesture) play(p, m);
+
+  if (m.stunned) {
+    t.head = [0.35 + Math.sin(m.time * 3) * 0.12, Math.sin(m.time * 2.3) * 0.3, 0.15];
+    t.chest = [0.25, Math.sin(m.time * 1.7) * 0.15, 0];
+    t.armL = [-0.1, 0, 0.25];
+  }
+
+  // The cape and long hair trail behind.
+  const flow = 0.1 + 0.55 * m.pace * walking + Math.sin(m.time * 2.1) * 0.035;
+  t.cape = [flow, 0, Math.sin(m.stride) * 0.05 * walking];
+  t.capeLow = [flow * 0.45 + Math.sin(m.time * 2.1 - 0.9) * 0.05, 0, 0];
+  t.tail = [flow * 0.7 - 0.05, 0, Math.sin(m.stride * 1 - 0.6) * 0.16 * walking];
+  // Chin up: the camera looks down, and faces are what the player looks for.
+  t.head = [(t.head?.[0] ?? 0) - 0.26, t.head?.[1] ?? 0, t.head?.[2] ?? 0];
+  return p;
+}
+
+function guardArms(p: Pose, m: Motion, breath: number): void {
+  const t = p.turns;
+  const { hold } = m;
+  switch (hold.style) {
+    case "thrust":
+      t.armR = [0.15, 0, -0.3];
+      t.foreR = [-1.35, 0, 0];
+      t.armL = [-0.85, 0, -0.28];
+      t.foreL = [-0.75, 0, -0.2];
+      aimHand(p, "R", 0.42 + breath * 0.02);
+      break;
+    case "heavy":
+      t.armR = [-0.35, 0, -0.1];
+      t.foreR = [-1.0, 0, 0.3];
+      t.armL = [-0.6, 0, -0.35];
+      t.foreL = [-0.85, 0, -0.35];
+      aimHand(p, "R", 1.05 + breath * 0.02);
+      break;
+    case "shoot":
+      t.armL = [-0.7, 0, 0.14];
+      t.foreL = [-0.3, 0, 0];
+      t.armR = [-0.25, 0, -0.2];
+      t.foreR = [-1.15, 0, 0.4];
+      aimHand(p, "L", 0.35);
+      break;
+    case "magic":
+      t.armR = [-0.55, 0, -0.32];
+      t.foreR = [-0.85, 0, 0];
+      aimHand(p, "R", 1.45 + breath * 0.03);
+      break;
+    case "claw":
+      t.armR = [-0.5, 0, -0.35];
+      t.foreR = [-1.1, 0, 0];
+      t.armL = [-0.6, 0, 0.35];
+      t.foreL = [-1.1, 0, 0];
+      break;
+    default:
+      t.armR = [-0.3, 0, -0.3];
+      t.foreR = [-1.0, 0, 0];
+      aimHand(p, "R", 0.95 + breath * 0.02);
+  }
+  if (hold.shield) {
+    // The shield covers the front: its face looks forward when the arm is bent.
+    t.armL = [-0.55, 0, 0.12];
+    t.foreL = [-0.95, 0, -0.45];
+    aimHand(p, "L", Math.PI / 2);
+  }
+}
+
+/** `k` from 0 (on guard) to 1 (fully drawn back). */
+function windUp(p: Pose, style: StrikeStyle | "cast", k: number, m: Motion): void {
+  const t = p.turns;
+  const to = (bone: string, turn: Turn) => {
+    const from = t[bone] ?? [0, 0, 0];
+    t[bone] = [lerp(from[0], turn[0], k), lerp(from[1], turn[1], k), lerp(from[2], turn[2], k)];
+  };
+  const tremble = Math.sin(m.time * 34) * 0.02 * k;
+  switch (style) {
+    case "slash":
+      to("chest", [-0.1, -0.7, 0]);
+      to("head", [0, 0.6, 0]);
+      to("armR", [-2.35, 0, -0.55]);
+      to("foreR", [-0.95 + tremble, 0, 0]);
+      aimHand(p, "R", lerp(0.95, 2.3, k));
+      p.forward = -0.06 * k;
+      break;
+    case "heavy":
+      to("chest", [-0.24, -0.45, 0]);
+      to("head", [0.12, 0.4, 0]);
+      to("armR", [-2.75, 0, -0.1]);
+      to("foreR", [-0.7 + tremble, 0, 0.2]);
+      to("armL", [-2.7, 0, -0.3]);
+      to("foreL", [-0.7 + tremble, 0, -0.3]);
+      aimHand(p, "R", lerp(1.05, 2.7, k));
+      p.forward = -0.08 * k;
+      break;
+    case "thrust":
+      to("chest", [-0.05, -0.85, 0]);
+      to("head", [0, 0.75, 0]);
+      to("armR", [0.95, 0, -0.35]);
+      to("foreR", [-1.6 + tremble, 0, 0]);
+      to("armL", [-1.2, 0, -0.5]);
+      to("foreL", [-0.35, 0, 0]);
+      aimHand(p, "R", lerp(0.42, 0.02, k));
+      p.forward = -0.12 * k;
+      break;
+    case "shoot":
+      to("chest", [-0.04, -0.55, 0]);
+      to("head", [0, 0.5, 0]);
+      to("armL", [-1.52, 0.5, 0.08]);
+      to("foreL", [-0.02, 0, 0]);
+      to("armR", [-1.45, 0, -0.75 * k]);
+      to("foreR", [-1.5 - 0.7 * k + tremble, 0, 0.5]);
+      aimHand(p, "L", lerp(0.35, Math.PI / 2, k));
+      break;
+    case "magic":
+    case "cast": {
+      const sway = Math.sin(m.time * 5) * 0.06 * k;
+      to("chest", [-0.16, 0, 0]);
+      to("head", [-0.14, 0, 0]);
+      to("armR", [-2.45 + sway, 0, -0.35]);
+      to("foreR", [-0.35, 0, 0]);
+      if (!m.hold.shield) {
+        to("armL", [-1.75 - sway, 0, 0.3]);
+        to("foreL", [-0.4, 0, 0]);
+      }
+      if (style === "magic" || m.hold.style === "magic") aimHand(p, "R", lerp(1.45, 1.75, k));
+      else aimHand(p, "R", 1.5);
+      p.lift += 0.02 * k;
+      break;
+    }
+    case "claw":
+      to("chest", [-0.2, -0.5, 0]);
+      to("armR", [-2.4, 0, -0.5]);
+      to("foreR", [-0.9, 0, 0]);
+      break;
+  }
+}
+
+function play(p: Pose, m: Motion): void {
+  const g = m.gesture;
+  if (!g) return;
+  const t = p.turns;
+  const { kind, style } = g;
+  if (kind === "strike") {
+    // The blow falls at once, holds, then goes back to the guard.
+    const swing = ease(Math.min(1, g.t / 0.28));
+    const back = ease(Math.max(0, (g.t - 0.55) / 0.45));
+    const k = 1 - back;
+    p.rate = g.t < 0.55 ? 34 : 14;
+    p.forward =
+      0.3 * arc(Math.min(1, g.t * 1.25)) * (style === "shoot" || style === "magic" ? 0 : 1);
+    const to = (bone: string, turn: Turn) => {
+      const from = t[bone] ?? [0, 0, 0];
+      t[bone] = [lerp(from[0], turn[0], k), lerp(from[1], turn[1], k), lerp(from[2], turn[2], k)];
+    };
+    if (style === "slash" || style === "claw") {
+      to("chest", [0.22, lerp(-0.7, 0.75, swing), 0]);
+      to("head", [0, lerp(0.6, -0.55, swing), 0]);
+      to("armR", [lerp(-2.35, -0.75, swing), 0, lerp(-0.55, 0.35, swing)]);
+      to("foreR", [lerp(-0.95, -0.2, swing), 0, 0]);
+      aimHand(p, "R", lerp(lerp(2.3, -0.25, swing), 0.95, back));
+    } else if (style === "heavy") {
+      to("chest", [lerp(-0.24, 0.55, swing), lerp(-0.45, 0.3, swing), 0]);
+      to("armR", [lerp(-2.75, -0.7, swing), 0, 0.15]);
+      to("foreR", [lerp(-0.7, -0.15, swing), 0, 0.2]);
+      to("armL", [lerp(-2.7, -0.85, swing), 0, -0.4]);
+      to("foreL", [lerp(-0.7, -0.2, swing), 0, -0.3]);
+      aimHand(p, "R", lerp(lerp(2.7, -0.45, swing), 1.05, back));
+      p.lift -= 0.07 * arc(g.t);
+    } else if (style === "thrust") {
+      to("chest", [0.2, lerp(-0.85, 0.55, swing), 0]);
+      to("head", [0, lerp(0.75, -0.45, swing), 0]);
+      to("armR", [lerp(0.95, -1.35, swing), 0, -0.05]);
+      to("foreR", [lerp(-1.6, -0.1, swing), 0, 0]);
+      to("armL", [-0.8, 0, -0.2]);
+      aimHand(p, "R", lerp(0.02, 0.42, back));
+    } else if (style === "shoot") {
+      to("chest", [-0.06, -0.55, 0]);
+      to("head", [0, 0.5, 0]);
+      to("armL", [-1.52, 0.5, 0.08]);
+      to("foreL", [-0.02, 0, 0]);
+      to("armR", [-1.25, 0, lerp(-0.75, -1.35, swing)]);
+      to("foreR", [lerp(-2.2, -0.8, swing), 0, 0]);
+      aimHand(p, "L", lerp(Math.PI / 2, 0.35, back));
+    } else {
+      to("chest", [0.24, 0.35 * swing, 0]);
+      to("armR", [lerp(-2.45, -1.4, swing), 0, -0.05]);
+      to("foreR", [-0.05, 0, 0]);
+      aimHand(p, "R", lerp(lerp(1.75, 0.45, swing), 1.45, back));
+    }
+    return;
+  }
+  const k = arc(g.t);
+  switch (kind) {
+    case "cast":
+      p.rate = 24;
+      t.chest = [0.24 * k, 0, 0];
+      t.armR = [lerp(t.armR?.[0] ?? 0, -1.5, k), 0, -0.12];
+      t.foreR = [lerp(t.foreR?.[0] ?? 0, -0.05, k), 0, 0];
+      if (!m.hold.shield) {
+        t.armL = [lerp(t.armL?.[0] ?? 0, -1.5, k), 0, 0.12];
+        t.foreL = [lerp(t.foreL?.[0] ?? 0, -0.05, k), 0, 0];
+      }
+      aimHand(p, "R", 1.2);
+      break;
+    case "hit":
+      p.rate = 30;
+      t.chest = [(t.chest?.[0] ?? 0) - 0.42 * k, (t.chest?.[1] ?? 0) + 0.25 * k, 0];
+      t.head = [-0.4 * k, 0, 0.12 * k];
+      p.forward = -0.16 * k;
+      break;
+    case "block":
+      p.rate = 30;
+      t.armL = [-1.25 * k - 0.3, 0, 0.05];
+      t.foreL = [-0.9, 0, -0.5];
+      if (m.hold.shield) aimHand(p, "L", Math.PI / 2);
+      t.chest = [0.12 * k, 0.45 * k, 0];
+      p.forward = -0.08 * k;
+      break;
+    case "dodge":
+      p.rate = 26;
+      t.chest = [0.65 * k, 0, 0.2 * k];
+      t.thighL = [-1.15 * k, 0, 0.1];
+      t.shinL = [1.5 * k, 0, 0];
+      t.thighR = [0.5 * k, 0, -0.1];
+      t.shinR = [0.9 * k, 0, 0];
+      p.lift = -0.2 * k;
+      break;
+    case "reach": {
+      // Down on one knee, a hand out to whatever caught its eye.
+      const r = ease(Math.min(1, Math.min(g.t, 1 - g.t) * 5));
+      const poke = Math.sin(m.time * 6) * 0.12;
+      const blend = (bone: string, turn: Turn) => {
+        const from = t[bone] ?? [0, 0, 0];
+        t[bone] = [lerp(from[0], turn[0], r), lerp(from[1], turn[1], r), lerp(from[2], turn[2], r)];
+      };
+      blend("thighL", [-1.5, 0, 0.1]);
+      blend("shinL", [1.55, 0, 0]);
+      blend("thighR", [0.1, 0, -0.1]);
+      blend("shinR", [1.5, 0, 0]);
+      blend("footR", [0.6, 0, 0]);
+      blend("chest", [0.45, 0, 0]);
+      blend("head", [0.1, 0.1, 0]);
+      blend("armL", [-1.2 + poke, 0, 0.05]);
+      blend("foreL", [-0.35 - poke, 0, 0]);
+      p.lift = lerp(p.lift, -0.42, r);
+      break;
+    }
+  }
+}
+
+export function poseRat(m: Motion): Pose {
+  const p = still();
+  const t = p.turns;
+  const s = Math.sin(m.stride * 1.6);
+  const walking = Math.min(1, m.pace * 3);
+  const wag = Math.sin(m.time * 2.4);
+  if (m.down) {
+    t.body = [0, 0, 0];
+    for (const [leg, x] of [
+      ["legFR", -0.5],
+      ["legFL", 0.4],
+      ["legBR", 0.5],
+      ["legBL", -0.4],
+    ] as const)
+      t[leg] = [x, 0, 0];
+    t.head = [0.2, 0.3, 0];
+    t.tail1 = [0, 0.3, 0];
+    p.tip = Math.PI / 2;
+    p.lift = 0.05;
+    p.rate = 8;
+    return p;
+  }
+  const crouch = m.asleep ? 1 : 0;
+  t.legFR = [s * 0.7 * walking - crouch * 1.1, 0, 0];
+  t.legFL = [-s * 0.7 * walking - crouch * 1.1, 0, 0];
+  t.legBR = [-s * 0.7 * walking - crouch * 1.1, 0, 0];
+  t.legBL = [s * 0.7 * walking - crouch * 1.1, 0, 0];
+  p.lift = -crouch * 0.17 + Math.abs(s) * 0.04 * walking + Math.sin(m.time * 2) * 0.006;
+  t.body = [Math.sin(m.stride * 1.6) * 0.06 * walking, 0, 0];
+  t.head = [crouch * 0.25 + Math.sin(m.time * 3.1) * 0.04, Math.sin(m.time * 0.8) * 0.18, 0];
+  t.jaw = [0.05, 0, 0];
+  const curl = crouch * 0.9;
+  t.tail1 = [0.12, wag * 0.2 + curl, 0];
+  t.tail2 = [-0.06, wag * 0.3 + curl, 0];
+  t.tail3 = [-0.12, wag * 0.4 + curl, 0];
+  if (m.windup) {
+    const k = ease(Math.min(1, m.windup.t * 1.6));
+    t.body = [0.12 * k, 0, 0];
+    t.head = [-0.5 * k, 0, 0];
+    t.jaw = [0.7 * k, 0, 0];
+    p.forward = -0.2 * k;
+    p.lift -= 0.05 * k;
+  }
+  beastGesture(p, m, "head", "jaw");
+  return p;
+}
+
+export function poseSpider(m: Motion): Pose {
+  const p = still();
+  const t = p.turns;
+  const walking = Math.min(1, m.pace * 3);
+  const curl = m.down ? 1 : 0;
+  const low = m.asleep ? 1 : 0;
+  for (const [side, x] of [
+    ["R", -1],
+    ["L", 1],
+  ] as const)
+    for (let i = 0; i < 4; i++) {
+      const phase = m.stride * 1.7 + (i % 2) * Math.PI + (x > 0 ? Math.PI : 0);
+      const step = Math.sin(phase) * 0.3 * walking;
+      const raise = Math.max(0, Math.cos(phase)) * 0.35 * walking;
+      const splay = (SPIDER_SPLAY[i] as number) * x;
+      const twitch = Math.sin(m.time * 2.2 + i * 1.3 + x) * 0.02;
+      t[`hip${side}${i}`] = [
+        0,
+        -splay + step,
+        x * (0.62 + raise + twitch - low * 0.25 + curl * 0.5),
+      ];
+      t[`knee${side}${i}`] = [0, 0, x * (-0.36 - raise * 0.4 + low * 0.45 - curl * 1.9)];
+    }
+  const breathe = Math.sin(m.time * 2.3) * 0.03;
+  t.abdomen = [breathe - 0.05, 0, 0];
+  t.head = [0, 0, 0];
+  p.lift = Math.sin(m.time * 2.3) * 0.012 - low * 0.18;
+  if (m.down) {
+    p.tip = Math.PI;
+    p.lift = -0.05;
+    p.rate = 8;
+    return p;
+  }
+  if (m.windup) {
+    // Rears up on its back legs.
+    const k = ease(Math.min(1, m.windup.t * 1.6));
+    t.body = [-0.45 * k, 0, 0];
+    p.lift += 0.1 * k;
+    for (const [side, x] of [
+      ["R", -1],
+      ["L", 1],
+    ] as const) {
+      t[`hip${side}0`] = [0, -(SPIDER_SPLAY[0] as number) * x - x * 0.3 * k, x * (0.62 + 0.8 * k)];
+    }
+  }
+  beastGesture(p, m, "body", null);
+  return p;
+}
+
+function beastGesture(p: Pose, m: Motion, head: string, jaw: string | null): void {
+  const g = m.gesture;
+  if (!g) return;
+  const k = arc(g.t);
+  const t = p.turns;
+  if (g.kind === "strike" || g.kind === "cast") {
+    p.rate = 32;
+    p.forward = 0.5 * arc(Math.min(1, g.t * 1.6));
+    t[head] = [0.3 * k, 0, 0];
+    if (jaw) t[jaw] = [g.t < 0.3 ? 0.8 : 0, 0, 0];
+  } else if (g.kind === "hit" || g.kind === "block") {
+    p.rate = 30;
+    t[head] = [-0.35 * k, 0.4 * k, 0];
+    p.forward = -0.2 * k;
+  } else if (g.kind === "dodge") {
+    p.lift += 0.3 * k;
+  }
+}

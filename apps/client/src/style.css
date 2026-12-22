@@ -1432,6 +1432,13 @@ button.step {
   display: block;
 }
 
+/* Bars, names and speech over the 3D scene: the pointer goes through. */
+.arena-hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
 /* --- unit card ----------------------------------------------------------- */
 
 .unit-card {

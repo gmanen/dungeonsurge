@@ -1,0 +1,224 @@
+/**
+ * Figures made of simple shapes hung on bones. A builder collects coloured
+ * parts, each on its bone, and joins them into one skinned mesh with cel
+ * shading and a dark outline: two draw calls a figure. Held things (weapons,
+ * a torch) are meshes of their own, so they can go from the belt to the hand.
+ */
+import {
+  BackSide,
+  Bone,
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+  MeshToonMaterial,
+  Object3D,
+  Skeleton,
+  SkinnedMesh,
+  Uint16BufferAttribute,
+  Vector3,
+  Vector4,
+  type DataTexture,
+  type IUniform,
+} from "three";
+import type { FogField } from "./shade.ts";
+import { hullNormals, join, paint, put, type Placement } from "./shapes.ts";
+
+/** Colours as "#rrggbb" or a number. */
+export type Paint = string | number;
+
+/** How strongly each bone pulls a vertex (its place on the part's bone): for skirts and capes. */
+export type Weights = (v: Vector3) => ReadonlyArray<readonly [string, number]>;
+
+export interface PartOptions extends Placement {
+  /** Shines by itself, 0 to 1 (eyes, crystals, embers). */
+  glow?: number;
+  /** False: no dark outline (a mouth, an eye). */
+  line?: boolean;
+  weights?: Weights;
+}
+
+const ATTRIBUTES = [
+  ["position", 3],
+  ["normal", 3],
+  ["color", 3],
+  ["glow", 1],
+  ["line", 1],
+] as const;
+
+/** Shared by every figure: the cel shading steps and the fog. */
+export interface FigureInk {
+  steps: DataTexture;
+  fog: FogField;
+}
+
+export interface FigureMaterials {
+  body: MeshToonMaterial;
+  line: MeshBasicMaterial;
+  tint: IUniform<Vector4>;
+  fade: IUniform<number>;
+}
+
+const OUTLINE = 0.016;
+
+export function figureMaterials(ink: FigureInk): FigureMaterials {
+  const tint = { value: new Vector4(1, 1, 1, 0) };
+  const fade = { value: 1 };
+  const body = ink.fog.patch(
+    // A little under white, so that torchlight does not bleach pale cloth and skin.
+    new MeshToonMaterial({ vertexColors: true, gradientMap: ink.steps, color: 0xd8d4dc }),
+    { tint, fade },
+  );
+  const line = ink.fog.patch(new MeshBasicMaterial({ color: 0x120d12, side: BackSide }), {
+    tint: { value: new Vector4(0, 0, 0, 0) },
+    fade,
+    outline: OUTLINE,
+  });
+  return { body, line, tint, fade };
+}
+
+function dress(geometry: BufferGeometry, color: Paint, options: PartOptions): BufferGeometry {
+  const flat = geometry.index ? geometry.toNonIndexed() : geometry;
+  put(flat, options);
+  paint(flat, new Color(color));
+  const count = flat.getAttribute("position").count;
+  flat.setAttribute(
+    "glow",
+    new BufferAttribute(new Float32Array(count).fill(options.glow ?? 0), 1),
+  );
+  flat.setAttribute(
+    "line",
+    new BufferAttribute(new Float32Array(count).fill(options.line === false ? 0 : 1), 1),
+  );
+  return flat;
+}
+
+/** Which way each point of the outline's hull goes; nowhere for the parts without one. */
+function outlined(geometry: BufferGeometry): Float32Array {
+  const hull = hullNormals(geometry);
+  const line = geometry.getAttribute("line");
+  for (let i = 0; i < hull.length; i++)
+    hull[i] = (hull[i] as number) * line.getX(Math.floor(i / 3));
+  geometry.deleteAttribute("line");
+  return hull;
+}
+
+/** Collects the parts of one rigid thing (a sword, a shield). */
+export class PropBuilder {
+  private readonly parts: BufferGeometry[] = [];
+
+  add(geometry: BufferGeometry, color: Paint, options: PartOptions = {}): this {
+    this.parts.push(dress(geometry, color, options));
+    return this;
+  }
+
+  build(materials: FigureMaterials): Group {
+    const geometry = join(this.parts, ATTRIBUTES);
+    geometry.setAttribute("hull", new BufferAttribute(outlined(geometry), 3));
+    const group = new Group();
+    const mesh = new Mesh(geometry, materials.body);
+    mesh.castShadow = true;
+    group.add(mesh, new Mesh(geometry, materials.line));
+    return group;
+  }
+}
+
+export interface Rig {
+  root: Group;
+  bones: ReadonlyMap<string, Bone>;
+  materials: FigureMaterials;
+  dispose(): void;
+}
+
+export class RigBuilder {
+  private readonly bones = new Map<string, Bone>();
+  private readonly order: string[] = [];
+  private readonly rest = new Map<string, Vector3>();
+  private readonly parts: BufferGeometry[] = [];
+  private readonly sizes = new Map<string, number>();
+
+  /** Everything added on this bone from now on is drawn at `scale` (a head's size). */
+  size(bone: string, scale: number): this {
+    this.sizes.set(bone, scale);
+    return this;
+  }
+
+  /** A bone at `at` from its parent. All bones rest unturned. */
+  bone(name: string, parent: string | null, x: number, y: number, z: number): this {
+    const bone = new Bone();
+    bone.name = name;
+    bone.position.set(x, y, z);
+    const from = parent ? (this.rest.get(parent) as Vector3) : new Vector3();
+    if (parent) (this.bones.get(parent) as Bone).add(bone);
+    this.rest.set(name, from.clone().add(bone.position));
+    this.bones.set(name, bone);
+    this.order.push(name);
+    return this;
+  }
+
+  /** A part on a bone, placed in the bone's own space. */
+  add(bone: string, geometry: BufferGeometry, color: Paint, options: PartOptions = {}): this {
+    const flat = dress(geometry, color, options);
+    const scale = this.sizes.get(bone);
+    if (scale !== undefined) flat.scale(scale, scale, scale);
+    const position = flat.getAttribute("position");
+    const index = new Uint16Array(position.count * 4);
+    const weight = new Float32Array(position.count * 4);
+    const v = new Vector3();
+    const own = this.order.indexOf(bone);
+    if (own < 0) throw new Error(`no bone "${bone}"`);
+    for (let i = 0; i < position.count; i++) {
+      if (!options.weights) {
+        index[i * 4] = own;
+        weight[i * 4] = 1;
+        continue;
+      }
+      options.weights(v.fromBufferAttribute(position, i)).forEach(([name, w], k) => {
+        index[i * 4 + k] = this.order.indexOf(name);
+        weight[i * 4 + k] = w;
+      });
+    }
+    flat.setAttribute("skinIndex", new Uint16BufferAttribute(index, 4));
+    flat.setAttribute("skinWeight", new BufferAttribute(weight, 4));
+    const at = this.rest.get(bone) as Vector3;
+    flat.translate(at.x, at.y, at.z);
+    this.parts.push(flat);
+    return this;
+  }
+
+  build(ink: FigureInk): Rig {
+    const joined = join(this.parts, [...ATTRIBUTES, ["skinIndex", 4], ["skinWeight", 4]]);
+    const index = joined.getAttribute("skinIndex");
+    joined.setAttribute("skinIndex", new Uint16BufferAttribute(Uint16Array.from(index.array), 4));
+    joined.setAttribute("hull", new BufferAttribute(outlined(joined), 3));
+    const materials = figureMaterials(ink);
+    const bones = this.order.map((name) => this.bones.get(name) as Bone);
+    const root = new Group();
+    root.add(bones[0] as Bone);
+    root.updateMatrixWorld(true);
+    const skeleton = new Skeleton(bones);
+    const body = new SkinnedMesh(joined, materials.body);
+    const line = new SkinnedMesh(joined, materials.line);
+    body.castShadow = true;
+    for (const mesh of [body, line]) {
+      mesh.bind(skeleton, root.matrixWorld);
+      mesh.frustumCulled = false;
+      root.add(mesh);
+    }
+    return {
+      root,
+      bones: this.bones,
+      materials,
+      dispose() {
+        skeleton.dispose();
+        materials.body.dispose();
+        materials.line.dispose();
+        root.traverse((o: Object3D) => {
+          if (o instanceof Mesh) (o.geometry as BufferGeometry).dispose();
+        });
+      },
+    };
+  }
+}

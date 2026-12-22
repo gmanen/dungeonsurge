@@ -5,15 +5,16 @@
  */
 import { hexKey, type DungeonMap, type Hex, type HexKey, type RunInput } from "@dungeonsurge/core";
 import { walkDirection } from "../action/input.ts";
+import { screenToGround } from "../scene/iso.ts";
 
 /**
- * The input of one exploring step. Keys held walk that way and drop the
+ * The input of one exploring step. Keys held walk that way on screen and drop the
  * click's goal; a click not yet sent goes once (`goTo`); else nothing, and
  * the leader keeps walking to its goal.
  */
 export function exploreInput(held: Iterable<string>, click: Hex | null | undefined): RunInput {
   const move = walkDirection(held);
-  if (move) return { move, goTo: null };
+  if (move) return { move: screenToGround(move), goTo: null };
   if (click !== undefined) return { goTo: click };
   return {};
 }

@@ -1,0 +1,77 @@
+/**
+ * What somebody looks like, from the data: a monster's `figure`; a
+ * character's face, its last job's colours and the models of the gear it
+ * wears. Pure: no three.js, no names of jobs, items or monsters.
+ */
+import {
+  indexContent,
+  type CharacterBuild,
+  type Content,
+  type FigureColors,
+} from "@dungeonsurge/content";
+
+export interface FigureSpec {
+  /** Which body is built: "human", or the data's (`monsters[].figure.body`). */
+  body: string;
+  scale: number;
+  skin: string;
+  colors: FigureColors;
+  /** Model names of what it wears and holds. */
+  gear: readonly string[];
+  /** Characters only. */
+  face?: { hair: string; hairColor: string; eyes: string };
+}
+
+const PLAIN: FigureColors = { main: "#6f7f5c", trim: "#c9b27a" };
+
+/** Faces for characters whose build names none: picked by their name, always the same. */
+const HAIR_COLORS = ["#5c3a22", "#2c2a33", "#d8b45c", "#a8442c", "#8a8c94", "#3f6a8a", "#7a4a8c"];
+const SKINS = ["#f4d2b8", "#e8b48c", "#c98e64", "#8c5a3c"];
+const EYES = ["#3f78c8", "#3f7a4a", "#8a5a2a", "#8a4ac0", "#b04a3a"];
+const STYLES = ["short", "swept", "spiky", "bob", "long", "ponytail", "bun"];
+
+function pick<T>(list: readonly T[], name: string, salt: number): T {
+  let h = 2166136261 ^ salt;
+  for (let i = 0; i < name.length; i++) h = Math.imul(h ^ name.charCodeAt(i), 16777619);
+  return list[(h >>> 7) % list.length] as T;
+}
+
+/** The colours of the job taken last, or of the nearest job above it that has some. */
+export function jobColors(content: Content, jobs: readonly string[]): FigureColors {
+  const index = indexContent(content);
+  for (const id of [...jobs].reverse()) {
+    let job = index.jobs.get(id);
+    for (let hops = 0; job && hops < content.jobs.length; hops++) {
+      if (job.colors) return job.colors;
+      const parent: string | undefined = job.parents[0];
+      job = parent === undefined ? undefined : index.jobs.get(parent);
+    }
+  }
+  return PLAIN;
+}
+
+export function characterFigure(content: Content, build: CharacterBuild): FigureSpec {
+  const items = indexContent(content).items;
+  const look = build.appearance;
+  return {
+    body: "human",
+    scale: 1,
+    skin: look?.skin ?? pick(SKINS, build.name, 1),
+    colors: jobColors(content, build.jobs),
+    gear: build.equipment.flatMap((worn) => items.get(worn.item)?.model ?? []),
+    face: {
+      hair: look?.hair ?? pick(STYLES, build.name, 2),
+      hairColor: look?.hairColor ?? pick(HAIR_COLORS, build.name, 3),
+      eyes: look?.eyes ?? pick(EYES, build.name, 4),
+    },
+  };
+}
+
+/** An elite is the same monster, bigger. */
+const ELITE_SCALE = 1.18;
+
+export function monsterFigure(content: Content, id: string, elite: boolean): FigureSpec {
+  const figure = indexContent(content).monsters.get(id)?.figure;
+  if (!figure) return { body: "human", scale: 1, skin: "#c98e64", colors: PLAIN, gear: [] };
+  return elite ? { ...figure, scale: figure.scale * ELITE_SCALE } : figure;
+}

@@ -51,6 +51,8 @@ export const ItemSchema = z.strictObject({
   id: Id,
   name: z.string().min(1),
   kind: z.enum(["weapon", "armor", "accessory"]),
+  /** The client's 3D model for it on the wearer (sword, round-shield, robe...). Absent: not shown. */
+  model: Id.optional(),
   /** Slots taken when equipped; several = multi-slot item (D11). */
   occupies: z.array(Id).min(1),
   /**

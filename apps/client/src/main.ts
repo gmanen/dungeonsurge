@@ -46,7 +46,7 @@ async function boot(root: HTMLElement): Promise<void> {
   }
 
   let renderer: ArenaRenderer | null = null;
-  /** One Pixi application for the whole page, created when the first fight starts. */
+  /** One 3D scene for the whole page, created when the first fight starts. */
   let rendererReady: Promise<ArenaRenderer> | null = null;
   let screen: { close(): void } | null = null;
   let fightScreen: FightScreen | null = null;

@@ -2,6 +2,10 @@
   {
     "id": "adventurer",
     "name": "Adventurer",
+    "colors": {
+      "main": "#6f7f5c",
+      "trim": "#c9b27a"
+    },
     "tier": 0,
     "parents": [],
     "requirements": {
@@ -14,6 +18,10 @@
   {
     "id": "warrior",
     "name": "Warrior",
+    "colors": {
+      "main": "#9c2f2f",
+      "trim": "#d9a441"
+    },
     "tier": 1,
     "parents": ["adventurer"],
     "requirements": {
@@ -46,6 +54,10 @@
   {
     "id": "acolyte",
     "name": "Acolyte",
+    "colors": {
+      "main": "#e8e2d0",
+      "trim": "#4f7fc0"
+    },
     "tier": 1,
     "parents": ["adventurer"],
     "requirements": {
@@ -79,6 +91,10 @@
   {
     "id": "mage",
     "name": "Mage",
+    "colors": {
+      "main": "#3f3f92",
+      "trim": "#d0b050"
+    },
     "tier": 1,
     "parents": ["adventurer"],
     "requirements": {
@@ -111,6 +127,10 @@
   {
     "id": "thief",
     "name": "Thief",
+    "colors": {
+      "main": "#4a3f5c",
+      "trim": "#b04a5a"
+    },
     "tier": 1,
     "parents": ["adventurer"],
     "requirements": {
@@ -144,6 +164,11 @@
   {
     "id": "knight",
     "name": "Knight",
+    "colors": {
+      "main": "#27508f",
+      "trim": "#e6c25a",
+      "cape": "#8f2430"
+    },
     "tier": 2,
     "parents": ["warrior"],
     "requirements": {
@@ -177,6 +202,11 @@
   {
     "id": "master-at-arms",
     "name": "Master at Arms",
+    "colors": {
+      "main": "#7a2f1f",
+      "trim": "#c0c4cc",
+      "cape": "#2f2f38"
+    },
     "tier": 2,
     "parents": ["warrior"],
     "requirements": {
@@ -210,6 +240,11 @@
   {
     "id": "priest",
     "name": "Priest",
+    "colors": {
+      "main": "#f3eede",
+      "trim": "#e0b040",
+      "cape": "#f3eede"
+    },
     "tier": 2,
     "parents": ["acolyte"],
     "requirements": {
@@ -243,6 +278,10 @@
   {
     "id": "monk",
     "name": "Monk",
+    "colors": {
+      "main": "#d07a2a",
+      "trim": "#5c2f1a"
+    },
     "tier": 2,
     "parents": ["acolyte"],
     "requirements": {
@@ -277,6 +316,11 @@
   {
     "id": "wizard",
     "name": "Wizard",
+    "colors": {
+      "main": "#4b2a86",
+      "trim": "#5fd0e0",
+      "cape": "#2f1d5c"
+    },
     "tier": 2,
     "parents": ["mage"],
     "requirements": {
@@ -309,6 +353,11 @@
   {
     "id": "sage",
     "name": "Sage",
+    "colors": {
+      "main": "#2f6f6a",
+      "trim": "#e0d8a0",
+      "cape": "#24504c"
+    },
     "tier": 2,
     "parents": ["mage"],
     "requirements": {
@@ -343,6 +392,11 @@
   {
     "id": "assassin",
     "name": "Assassin",
+    "colors": {
+      "main": "#26242e",
+      "trim": "#a02338",
+      "cape": "#1b1a22"
+    },
     "tier": 2,
     "parents": ["thief"],
     "requirements": {
@@ -376,6 +430,10 @@
   {
     "id": "rogue",
     "name": "Rogue",
+    "colors": {
+      "main": "#3f5a3a",
+      "trim": "#c08a40"
+    },
     "tier": 2,
     "parents": ["thief"],
     "requirements": {
@@ -409,6 +467,10 @@
   {
     "id": "shieldbearer",
     "name": "Shieldbearer",
+    "colors": {
+      "main": "#4d6478",
+      "trim": "#d8dde4"
+    },
     "tier": 0,
     "parents": [],
     "requirements": {
@@ -443,6 +505,11 @@
   {
     "id": "marksman",
     "name": "Marksman",
+    "colors": {
+      "main": "#3d6b45",
+      "trim": "#d2a05a",
+      "cape": "#2c4a33"
+    },
     "tier": 0,
     "parents": [],
     "requirements": {
@@ -477,6 +544,10 @@
   {
     "id": "chaplain",
     "name": "Chaplain",
+    "colors": {
+      "main": "#d9cfb4",
+      "trim": "#a83a3a"
+    },
     "tier": 0,
     "parents": [],
     "requirements": {
@@ -511,6 +582,10 @@
   {
     "id": "evoker",
     "name": "Evoker",
+    "colors": {
+      "main": "#a8452c",
+      "trim": "#f0c060"
+    },
     "tier": 0,
     "parents": [],
     "requirements": {

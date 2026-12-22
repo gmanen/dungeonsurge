@@ -34,11 +34,7 @@ import { WALK_KEYS } from "../src/action/input.ts";
 import {
   clampZoom,
   followCamera,
-  overlaps,
-  screenToWorld,
   SNAP_DISTANCE,
-  viewBounds,
-  worldToScreen,
   zoomCamera,
   ZOOM_MAX,
   ZOOM_MIN,
@@ -74,7 +70,8 @@ import {
   legsText,
   turnFightSeconds,
 } from "../src/run/text.ts";
-import { chunkKey, CHUNK, memberPoint, toPixels, UNIT } from "../src/run/world.ts";
+import { AWAY, screenToGround } from "../src/scene/iso.ts";
+import { figureKeys, memberPoint, toPixels, UNIT } from "../src/run/world.ts";
 import { createLibrary } from "../src/setup/library.ts";
 import { content, firstChoice } from "./helpers.ts";
 
@@ -282,21 +279,6 @@ describe("the camera", () => {
     expect(zoomCamera(camera, 100_000).zoom).toBe(ZOOM_MIN);
     expect(clampZoom(Number.NaN)).toBe(1);
   });
-
-  it("turns view points into world pixels and back", () => {
-    const camera = { x: 300, y: -40, zoom: 2 };
-    expect(screenToWorld(camera, screen, { x: 400, y: 300 })).toEqual({ x: 300, y: -40 });
-    const world = screenToWorld(camera, screen, { x: 600, y: 100 });
-    expect(world).toEqual({ x: 400, y: -140 });
-    expect(worldToScreen(camera, screen, world)).toEqual({ x: 600, y: 100 });
-  });
-
-  it("knows what the view shows, to leave off-screen chunks undrawn", () => {
-    const view = viewBounds({ x: 0, y: 0, zoom: 2 }, screen);
-    expect(view).toEqual({ minX: -200, minY: -150, maxX: 200, maxY: 150 });
-    expect(overlaps(view, { minX: 190, minY: 0, maxX: 300, maxY: 10 })).toBe(true);
-    expect(overlaps(view, { minX: 210, minY: 0, maxX: 300, maxY: 10 })).toBe(false);
-  });
 });
 
 describe("fog of war and light", () => {
@@ -342,12 +324,6 @@ describe("fog of war and light", () => {
     expect(lightSources(content, downed).length).toBe(sources.length - state.party.length);
   });
 
-  it("cuts the map into chunks by axial position", () => {
-    expect(chunkKey(hex(0, 0))).toBe("0,0");
-    expect(chunkKey(hex(CHUNK - 1, 0))).toBe("0,0");
-    expect(chunkKey(hex(CHUNK, -1))).toBe("1,-1");
-  });
-
   it("draws world points at the fight's scale, and a jump where it ends", () => {
     expect(toPixels(hexToWorld(hex(1, 0)))).toEqual({ x: UNIT, y: 0 });
     expect(memberPoint({ x: 0, y: 0 }, { x: 1, y: 0 }, 0.5)).toEqual({ x: UNIT / 2, y: 0 });
@@ -355,17 +331,37 @@ describe("fog of war and light", () => {
   });
 });
 
+describe("figures in the dungeon", () => {
+  it("a fight's units keep the figures they had while exploring", () => {
+    const state = fixture();
+    const fight = {
+      units: { u1: { member: 0 }, u2: { group: "g1", monster: 2 } },
+    } as unknown as NonNullable<RunState["fight"]>;
+    expect([...figureKeys({ ...state, fight })]).toEqual([
+      ["u1", "member:0"],
+      ["u2", "monster:g1:2"],
+    ]);
+    expect(figureKeys({ ...state, fight: null }).size).toBe(0);
+  });
+});
+
 describe("exploring input", () => {
   it("the walking keys go by their place on the keyboard: ZQSD on AZERTY are the WASD codes", () => {
-    expect(exploreInput(["KeyW"], undefined).move).toEqual(WALK_KEYS.KeyW);
-    expect(exploreInput(["KeyW"], undefined).move).toEqual({ x: 0, y: -1 });
-    expect(exploreInput(["KeyA"], undefined).move).toEqual({ x: -1, y: 0 });
+    expect(exploreInput(["KeyW"], undefined).move).toEqual(
+      screenToGround(WALK_KEYS.KeyW ?? { x: 0, y: 0 }),
+    );
+    // "Up" walks away from the camera, whichever way the camera is turned.
+    expect(exploreInput(["KeyW"], undefined).move).toEqual(AWAY);
+    expect(exploreInput(["KeyA"], undefined).move).toEqual(screenToGround({ x: -1, y: 0 }));
     const diagonal = exploreInput(["KeyS", "KeyD"], undefined).move;
     expect(Math.hypot(diagonal?.x ?? 0, diagonal?.y ?? 0)).toBeCloseTo(1);
   });
 
   it("walking keys drop the click's goal; a click goes once; nothing held keeps the goal", () => {
-    expect(exploreInput(["KeyD"], hex(3, 0))).toEqual({ move: { x: 1, y: 0 }, goTo: null });
+    expect(exploreInput(["KeyD"], hex(3, 0))).toEqual({
+      move: screenToGround({ x: 1, y: 0 }),
+      goTo: null,
+    });
     expect(exploreInput([], hex(3, 0))).toEqual({ goTo: hex(3, 0) });
     expect(exploreInput([], undefined)).toEqual({});
     expect(exploreInput(["KeyW", "KeyS"], undefined)).toEqual({});

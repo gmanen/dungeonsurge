@@ -1038,6 +1038,29 @@ queries is gathered in `rules.ts`, to be moved into core when convenient.
   and lets `chooseCommand` play every other one; the action bar only ever
   shows the leader's actions (`playerCharacter`), also while somebody else
   acts.
+- **The 3D view** (`scene/`, three.js). An isometric scene: orthographic
+  camera, turned 30 degrees, looking down at 40. Everything is made in code,
+  with no image or model file. The rest of the client keeps working in flat
+  ground pixels (`WORLD_HEX` per hex size).
+  - `iso.ts` (pure): ground to screen and back, screen directions to ground
+    directions (the walking keys), and which figure a click is on.
+  - `stage.ts`: the scene, lights, fires, figures by key and the frame loop.
+    Screens describe each frame anew (`figure(key, spec, state)`,
+    `fire(...)`). It has four levels of quality: it starts at the simplest
+    without a graphics card and steps down when frames lag. `?quality=0`
+    (best) to `3` in the address fixes the level.
+  - `dungeon.ts`, `textures.ts`, `models/props.ts`: floors, walls and
+    furniture. A wall between the camera and a floor is cut low
+    (`isLowWall`). `shade.ts` puts the fog of war in every material.
+  - `appearance.ts` (pure): what somebody looks like, from the data (`figure`
+    of a monster; `appearance`, job `colors` and item `model` of a
+    character). `models/humanoid.ts`, `models/beasts.ts` and `models/gear.ts`
+    build it, `pose.ts` (pure) moves it, `figure.ts` ties them together. A
+    model loaded from a file could stand behind the same `Figure`.
+  - `pen.ts` draws marks on the ground, `hud.ts` what is written over the
+    scene (bars, names, speech), `particles.ts` sparks and flames.
+  - `fight/renderer.ts` shows a fight on that stage; in the sandbox it builds
+    a room for the arena.
 - **"Control companions"** is a debug switch (fight header, setup screen,
   `control=all` in a link). With it on, `playerCommands` is also true for the
   companions, and the controller, the prompt and the action bar follow. The
@@ -1219,27 +1242,20 @@ queries is gathered in `rules.ts`, to be moved into core when convenient.
     sentence), and asks the core what is seen and lit once per state.
   - _Pausing is the client's_: a paused run, exploring or fighting, is not
     stepped. `ActionState.paused` is not used.
-  - _Drawing_ (`run/world.ts`, in the renderer's `ground` and `sky` layers,
-    world pixels). Hexes are `HEX_SIZE` (the scale of a fight), pointy-top;
-    floor in the biome's `floorColor`, rock next to floor in `wallColor`,
-    black beyond. The map is cut into chunks of `CHUNK` hexes, each with a
-    floor drawing (once) and a fog drawing (redrawn only when the visible
-    set, the lit set, the explored set or the light sources change in it),
-    hidden off screen. Fog (`run/fog.ts`): unseen hexes black, explored but
-    not visible washed dark and colourless, visible ones darker the farther
-    from a light (`lightLevel`: torches of standing members at
-    `explore.torchRadius`, light props at their radius, a soft falloff; lit
-    by `litHexes`), a warm tint near the flame. Props draw as their glyph
-    and colour under the fog, so they show only where explored and dim when
-    remembered. The party while exploring: tokens at `RunMember.pos` (world
-    points, `hexToWorld` scale, drawn between the last two steps), torch
-    glows, facing; monsters asleep at their homes when their hex is
-    visible; the click's goal; ambient lines as bubbles.
+  - _Drawing_ (`run/world.ts`, on the renderer's `stage`, world pixels).
+    The dungeon is built once from the floor hexes and the rock around them.
+    Fog (`run/fog.ts`): unseen hexes black, explored but not visible dark and
+    nearly colourless, visible ones darker the farther from a light
+    (`lightLevel`: torches of standing members at `explore.torchRadius`,
+    light props at their radius, a soft falloff; lit by `litHexes`). The
+    party stands at `RunMember.pos` (drawn between the last two steps), torch
+    in hand; monsters asleep are at their homes when their hex is visible,
+    fallen ones where they fell. `figureKeys` names the figure of each fight
+    unit, so the same figure explores and fights.
   - _Camera_ (`run/camera.ts`, pure). Follows the leader with an exponential
     ease (jumps when very far), mouse-wheel zoom between `ZOOM_MIN` and
-    `ZOOM_MAX`; `viewBounds` culls chunks. The renderer's `setCamera` sets
-    the hex size, the view centre and zoom, and `offset`, the world pixel of
-    the fight's centre hex.
+    `ZOOM_MAX`. The renderer's `setCamera` sets the view centre and zoom, and
+    `offset`, the world pixel of the fight's centre hex.
   - _Exploring_ (`run/explore.ts`). A fixed-step clock (`action/clock.ts`)
     calls `stepRun` every `rules.action.tickSeconds` at the game speed
     (shared with the fight settings). Walking keys by physical code
@@ -1252,8 +1268,8 @@ queries is gathered in `rules.ts`, to be moved into core when convenient.
     and whose stepper is `stepRun(state, { fight: input })`: the HUD keeps
     its queue, log, callouts, auto-pause and pause, the run stays the truth.
     The HUD works in fight coordinates throughout; the renderer draws the
-    arena at `offset = hexToPixel(fight.centre)` inside the world (grid off:
-    the dungeon is the floor), so the pointer, the tokens and the overlay
+    arena at `offset = hexToPixel(fight.centre)` inside the world (the
+    dungeon is the floor), so the pointer, the tokens and the overlay
     need no other transform, and the leader's input reaches `stepRun` in
     fight coordinates. Monsters on hexes the party cannot see are hidden
     (`hiddenUnits`, through `toWorld`; `ArenaModel.hidden`) and left off the

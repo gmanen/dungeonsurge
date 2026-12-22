@@ -32,4 +32,12 @@ export const HexSchema = z.strictObject({ q: z.number().int(), r: z.number().int
 
 export const Color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 
+/** Clothes of a job or a monster, for its 3D figure: cloth, edging, and a cape where it wears one. */
+export const FigureColorsSchema = z.strictObject({
+  main: Color,
+  trim: Color,
+  cape: Color.optional(),
+});
+
+export type FigureColors = z.infer<typeof FigureColorsSchema>;
 export type Attack = z.infer<typeof AttackSchema>;

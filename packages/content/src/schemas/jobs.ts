@@ -1,9 +1,11 @@
 import { z } from "zod";
-import { Id, NonNegInt, PositiveInt, StatMap } from "./common.ts";
+import { FigureColorsSchema, Id, NonNegInt, PositiveInt, StatMap } from "./common.ts";
 
 export const JobSchema = z.strictObject({
   id: Id,
   name: z.string().min(1),
+  /** What its holders wear; the job taken last counts. Absent: the parent's. */
+  colors: FigureColorsSchema.optional(),
   /** 0 = Adventurer, 1 = first jobs, 2 = second jobs... */
   tier: NonNegInt,
   /** Parent job ids. Empty only for the root job. More than one = hybrid job (open question). */

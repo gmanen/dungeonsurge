@@ -23,7 +23,7 @@ export function pixelToHex(x: number, y: number, size: number): Hex {
   return hexRound(q, r);
 }
 
-/** Corner points of a pointy-top hex, flat array for Pixi's poly(). */
+/** Corner points of a pointy-top hex, as a flat list of coordinates. */
 export function hexCorners(cx: number, cy: number, size: number): number[] {
   const pts: number[] = [];
   for (let i = 0; i < 6; i++) {

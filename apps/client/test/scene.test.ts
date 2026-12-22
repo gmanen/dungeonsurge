@@ -1,0 +1,164 @@
+/** The 3D view: its maths, and that every look named in the data has a model. */
+import { describe, expect, it } from "vitest";
+import { loadContent } from "@dungeonsurge/content";
+import { hexKey, type Hex } from "@dungeonsurge/core";
+import { hexToPixel } from "../src/layout.ts";
+import { characterFigure, jobColors, monsterFigure } from "../src/scene/appearance.ts";
+import { isLowWall } from "../src/scene/dungeon.ts";
+import { BODY_NAMES } from "../src/scene/figure.ts";
+import {
+  arenaZoom,
+  AWAY,
+  figureAt,
+  groundToScreen,
+  screenToGround,
+  viewToWorld,
+  WORLD_HEX,
+  worldToView,
+  type IsoView,
+} from "../src/scene/iso.ts";
+import { isHeld } from "../src/scene/models/gear.ts";
+import { HAIR_STYLES, WORN_MODELS } from "../src/scene/models/humanoid.ts";
+import { PROP_MODELS } from "../src/scene/models/props.ts";
+import { poseHumanoid, poseRat, poseSpider, type Motion } from "../src/scene/pose.ts";
+
+const content = loadContent();
+const view: IsoView = { x: 120, y: -40, zoom: 1.5, width: 800, height: 600 };
+
+describe("the isometric view", () => {
+  it("turns ground points into view points and back", () => {
+    for (const at of [
+      { x: 0, y: 0 },
+      { x: 300, y: 75 },
+      { x: -90, y: 210 },
+    ]) {
+      const back = viewToWorld(view, worldToView(view, at));
+      expect(back.x).toBeCloseTo(at.x);
+      expect(back.y).toBeCloseTo(at.y);
+    }
+  });
+
+  it("what it looks at is in the middle, and what is raised is higher on screen", () => {
+    expect(worldToView(view, view)).toEqual({ x: 400, y: 300 });
+    expect(worldToView(view, view, 30).y).toBeLessThan(300);
+  });
+
+  it("walking up the screen goes away from the camera, straight up the view", () => {
+    const step = { x: view.x + AWAY.x * 100, y: view.y + AWAY.y * 100 };
+    const at = worldToView(view, step);
+    expect(at.x).toBeCloseTo(400);
+    expect(at.y).toBeLessThan(300);
+    const round = groundToScreen(screenToGround({ x: 0.3, y: -0.7 }));
+    expect(round.x).toBeCloseTo(0.3);
+    expect(round.y).toBeCloseTo(-0.7);
+  });
+
+  it("the whole arena fits on the canvas", () => {
+    const radius = 6;
+    const fit: IsoView = { ...view, x: 0, y: 0, zoom: arenaZoom(800, 600, radius) };
+    for (const corner of [
+      { q: radius, r: 0 },
+      { q: 0, r: radius },
+      { q: -radius, r: radius },
+      { q: 0, r: -radius },
+    ]) {
+      const p = worldToView(fit, hexToPixel(corner, WORLD_HEX));
+      expect(p.x).toBeGreaterThan(0);
+      expect(p.x).toBeLessThan(800);
+      expect(p.y).toBeGreaterThan(0);
+      expect(p.y).toBeLessThan(600);
+    }
+  });
+
+  it("a click on somebody's body means them; at somebody's feet means the one standing there", () => {
+    const front = { id: "front", at: { x: 120, y: -40 }, scale: 1 };
+    const behind = {
+      id: "behind",
+      at: { x: 120 + AWAY.x * 52, y: -40 + AWAY.y * 52 },
+      scale: 1,
+    };
+    const chest = worldToView(view, front.at, 30);
+    expect(figureAt(view, chest, [front])).toBe("front");
+    expect(figureAt(view, worldToView(view, behind.at), [front, behind])).toBe("behind");
+    expect(figureAt(view, { x: 20, y: 20 }, [front, behind])).toBeNull();
+  });
+});
+
+describe("walls", () => {
+  it("a wall between the camera and a floor is cut low; one behind the floor stands", () => {
+    const floor: Hex = { q: 0, r: 0 };
+    const isFloor = (h: Hex) => hexKey(h) === hexKey(floor);
+    // The view is turned so that a hex direction goes straight up the screen.
+    expect(isLowWall({ q: -1, r: 1 }, isFloor)).toBe(true);
+    expect(isLowWall({ q: 1, r: -1 }, isFloor)).toBe(false);
+  });
+});
+
+describe("looks", () => {
+  it("every look the data names has a model", () => {
+    const wearable = (model: string) => isHeld(model) || WORN_MODELS.includes(model);
+    for (const item of content.items)
+      if (item.model) expect(wearable(item.model), `${item.id}: ${item.model}`).toBe(true);
+    for (const { id, figure } of content.monsters) {
+      expect(BODY_NAMES, id).toContain(figure.body);
+      for (const model of figure.gear) expect(wearable(model), `${id}: ${model}`).toBe(true);
+    }
+    for (const prop of content.props) expect(Object.keys(PROP_MODELS)).toContain(prop.model);
+    for (const preset of content.presets)
+      if (preset.appearance) expect(HAIR_STYLES, preset.id).toContain(preset.appearance.hair);
+  });
+
+  it("a character wears its gear in its job's colours, and looks the same every time", () => {
+    for (const preset of content.presets) {
+      const figure = characterFigure(content, preset);
+      expect(figure).toEqual(characterFigure(content, preset));
+      expect(figure.colors).toEqual(jobColors(content, preset.jobs));
+      expect(HAIR_STYLES).toContain(figure.face?.hair);
+      const { appearance: _, ...faceless } = preset;
+      expect(HAIR_STYLES).toContain(characterFigure(content, faceless).face?.hair);
+    }
+  });
+
+  it("an elite is bigger than its kin", () => {
+    const id = content.monsters[0]!.id;
+    expect(monsterFigure(content, id, true).scale).toBeGreaterThan(
+      monsterFigure(content, id, false).scale,
+    );
+  });
+});
+
+describe("poses", () => {
+  const rest: Motion = {
+    time: 1,
+    stride: 0,
+    pace: 0,
+    windup: null,
+    gesture: null,
+    guard: true,
+    down: false,
+    asleep: false,
+    stunned: false,
+    hold: { style: "slash", both: false, shield: false },
+  };
+
+  it("every movement of every body is a finite pose", () => {
+    const styles = ["slash", "thrust", "heavy", "shoot", "magic", "claw"] as const;
+    const kinds = ["strike", "cast", "hit", "block", "dodge", "reach"] as const;
+    for (const pose of [poseHumanoid, poseRat, poseSpider])
+      for (const style of styles)
+        for (const kind of kinds)
+          for (const t of [0, 0.3, 0.7, 1]) {
+            const p = pose({ ...rest, gesture: { kind, style, t }, windup: { style, t } });
+            for (const turn of Object.values(p.turns))
+              for (const angle of turn) expect(Number.isFinite(angle)).toBe(true);
+          }
+  });
+
+  it("a walk swings the legs in turn, and a fallen figure lies flat", () => {
+    const walking = poseHumanoid({ ...rest, guard: false, pace: 1, stride: Math.PI / 2 });
+    const left = walking.turns.thighL?.[0] ?? 0;
+    const right = walking.turns.thighR?.[0] ?? 0;
+    expect(left * right).toBeLessThan(0);
+    expect(poseHumanoid({ ...rest, down: true }).tip).toBeCloseTo(Math.PI / 2);
+  });
+});

@@ -3,6 +3,7 @@
     "id": "short-sword",
     "name": "Short Sword",
     "kind": "weapon",
+    "model": "sword",
     "occupies": ["main-hand"],
     "attack": {
       "range": 1,
@@ -20,6 +21,7 @@
     "id": "dagger",
     "name": "Dagger",
     "kind": "weapon",
+    "model": "dagger",
     "occupies": ["main-hand"],
     "attack": {
       "range": 1,
@@ -38,6 +40,7 @@
     "id": "mace",
     "name": "Mace",
     "kind": "weapon",
+    "model": "mace",
     "occupies": ["main-hand"],
     "attack": {
       "range": 1,
@@ -59,6 +62,7 @@
     "id": "wand",
     "name": "Wand",
     "kind": "weapon",
+    "model": "wand",
     "occupies": ["main-hand"],
     "attack": {
       "range": 4,
@@ -76,6 +80,7 @@
     "id": "spear",
     "name": "Spear",
     "kind": "weapon",
+    "model": "spear",
     "occupies": ["main-hand", "off-hand"],
     "attack": {
       "range": 2,
@@ -97,6 +102,7 @@
     "id": "greatsword",
     "name": "Greatsword",
     "kind": "weapon",
+    "model": "greatsword",
     "occupies": ["main-hand", "off-hand"],
     "attack": {
       "range": 1,
@@ -115,6 +121,7 @@
     "id": "warhammer",
     "name": "Warhammer",
     "kind": "weapon",
+    "model": "hammer",
     "occupies": ["main-hand", "off-hand"],
     "attack": {
       "range": 1,
@@ -140,6 +147,7 @@
     "id": "shortbow",
     "name": "Shortbow",
     "kind": "weapon",
+    "model": "shortbow",
     "occupies": ["main-hand", "off-hand"],
     "attack": {
       "range": 5,
@@ -157,6 +165,7 @@
     "id": "longbow",
     "name": "Longbow",
     "kind": "weapon",
+    "model": "longbow",
     "occupies": ["main-hand", "off-hand"],
     "attack": {
       "range": 6,
@@ -177,6 +186,7 @@
     "id": "oak-staff",
     "name": "Oak Staff",
     "kind": "weapon",
+    "model": "staff",
     "occupies": ["main-hand", "off-hand"],
     "attack": {
       "range": 1,
@@ -194,6 +204,7 @@
     "id": "wooden-shield",
     "name": "Wooden Shield",
     "kind": "armor",
+    "model": "round-shield",
     "occupies": ["off-hand"],
     "armor": 2,
     "grantsSkills": ["shield-block"],
@@ -208,6 +219,7 @@
     "id": "tower-shield",
     "name": "Tower Shield",
     "kind": "armor",
+    "model": "tower-shield",
     "occupies": ["off-hand"],
     "armor": 4,
     "stats": {
@@ -229,6 +241,7 @@
     "id": "crystal-orb",
     "name": "Crystal Orb",
     "kind": "accessory",
+    "model": "orb",
     "occupies": ["off-hand"],
     "stats": {
       "int": 1,
@@ -245,6 +258,7 @@
     "id": "leather-cap",
     "name": "Leather Cap",
     "kind": "armor",
+    "model": "cap",
     "occupies": ["head"],
     "armor": 1,
     "salvage": [
@@ -258,6 +272,7 @@
     "id": "iron-helm",
     "name": "Iron Helm",
     "kind": "armor",
+    "model": "helm",
     "occupies": ["head"],
     "armor": 2,
     "salvage": [
@@ -271,6 +286,7 @@
     "id": "leather-vest",
     "name": "Leather Vest",
     "kind": "armor",
+    "model": "leather",
     "occupies": ["body"],
     "armor": 3,
     "salvage": [
@@ -284,6 +300,7 @@
     "id": "scout-leathers",
     "name": "Scout Leathers",
     "kind": "armor",
+    "model": "light-leather",
     "occupies": ["body"],
     "armor": 2,
     "stats": {
@@ -300,6 +317,7 @@
     "id": "chain-mail",
     "name": "Chain Mail",
     "kind": "armor",
+    "model": "chain",
     "occupies": ["body"],
     "armor": 5,
     "stats": {
@@ -316,6 +334,7 @@
     "id": "apprentice-robe",
     "name": "Apprentice Robe",
     "kind": "armor",
+    "model": "robe",
     "occupies": ["body", "legs"],
     "armor": 2,
     "stats": {
@@ -332,6 +351,7 @@
     "id": "vestments",
     "name": "Vestments",
     "kind": "armor",
+    "model": "vestments",
     "occupies": ["body", "legs"],
     "armor": 2,
     "stats": {
@@ -348,6 +368,7 @@
     "id": "plate-armor",
     "name": "Plate Armor",
     "kind": "armor",
+    "model": "plate",
     "occupies": ["body", "legs"],
     "armor": 8,
     "stats": {
@@ -364,6 +385,7 @@
     "id": "iron-gauntlets",
     "name": "Iron Gauntlets",
     "kind": "armor",
+    "model": "gauntlets",
     "occupies": ["hands"],
     "armor": 1,
     "salvage": [
@@ -390,6 +412,7 @@
     "id": "leather-boots",
     "name": "Leather Boots",
     "kind": "armor",
+    "model": "boots",
     "occupies": ["feet"],
     "armor": 1,
     "salvage": [
