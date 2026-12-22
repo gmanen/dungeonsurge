@@ -41,6 +41,9 @@ export interface FigureShade {
 /** Values glide at this rate per second. */
 const GLIDE = 7;
 
+/** From this much light on, times its own colour, a figure hardly gets any brighter (GLSL). */
+const BRIGHTEST = "1.5";
+
 export function createFogField(): FogField {
   let data = new Uint8Array(4);
   let shown = new Float32Array(2);
@@ -163,7 +166,13 @@ export function createFogField(): FogField {
             "#include <opaque_fragment>",
             `${
               extras && outline === undefined
-                ? `outgoingLight += diffuseColor.rgb * vGlow * 2.2;
+                ? `{
+              // Next to a fire the light is held back, or pale clothes and skin would bleach.
+              vec3 lit = outgoingLight / max(diffuseColor.rgb, vec3(0.06));
+              float most = max(lit.r, max(lit.g, lit.b));
+              if (most > ${BRIGHTEST}) outgoingLight *= (${BRIGHTEST} + (most - ${BRIGHTEST}) * 0.12) / most;
+            }
+            outgoingLight += diffuseColor.rgb * vGlow * 2.2;
             outgoingLight += diffuseColor.rgb * pow(1.0 - clamp(normal.z, 0.0, 1.0), 3.0) * 0.35;`
                 : ""
             }

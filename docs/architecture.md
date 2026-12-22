@@ -45,13 +45,14 @@ The data files, each under the same key in `Content`:
 | `items.json`       | Item bases, with the `salvage` materials each gives when disassembled.                                                                                                                                                       |
 | `monsters.json`    | Monster kinds: stats, attack, skills and the AI profile they play.                                                                                                                                                           |
 | `encounters.json`  | Fights: map, player starts, monsters and elites (D14), recommended party level.                                                                                                                                              |
-| `presets.json`     | Ready-made character builds. Companion builds have a `personality` (`interests` ids).                                                                                                                                        |
+| `presets.json`     | Ready-made character builds. Companion builds have a `personality` (`interests` and `habits` ids).                                                                                                                           |
 | `parties.json`     | Parties of four presets.                                                                                                                                                                                                     |
 | `materials.json`   | Crafting materials, each of a rarity (D12, D13): looted or salvaged from gear.                                                                                                                                               |
 | `supplies.json`    | What a party carries and uses up in a run (D16): heal, rest, survey.                                                                                                                                                         |
 | `loot.json`        | Loot tables: rolls and weighted entries (an item, a material, a supply, nothing).                                                                                                                                            |
 | `interests.json`   | What companions take an interest in while exploring (books, shiny things...): lines with `{name}` and `{prop}`. Flavour only.                                                                                                |
-| `props.json`       | Things standing on a hex: blocks move or sight, `light` radius, `chest` loot table or `camp` (one free rest), `interests`, placeholder glyph.                                                                                |
+| `idles.json`       | What companions do at rest while exploring (sit, stretch, warm their hands): `action`, `seconds`, `everyone` or only those with the habit, `warmth` for what is done beside a `warm` prop. Only to be looked at.             |
+| `props.json`       | Things standing on a hex: blocks move or sight, `light` radius, `chest` loot table or `camp` (one free rest), `warm` (a fire), `interests`, placeholder glyph.                                                               |
 | `biomes.json`      | The look of a kind of place: floor and wall colours, weighted props, props per room, light props, share of lit rooms, corridor lights, corridor width.                                                                       |
 | `rooms.json`       | Room templates: `radius` range, encounter pool, fight loot, `chest` (a prop and a chance), `camp` (a prop), boss flag.                                                                                                       |
 | `territories.json` | How runs are generated: `biome`, main `path` (`legs`, `roomsPerLeg`), side paths (`branches`), entrance, forced rooms (`farthest`, `middle`, `near`, `branch`), filler, `loops`, starting supplies.                          |
@@ -835,6 +836,13 @@ first `visibleHexes`; each companion's first ambient moment drawn within
    one of those interests with `{name}` and `{prop}` ("the bookcase")
    filled: `ambient`. It turns to face it. Next time: `ambientSeconds` to
    twice that later.
+   At a spot it wanders to, a companion often finds something to do
+   (`roam.idleChance`): `Roam.idle` names an entry of idles.json until
+   `restUntil`, and `idleOf` reads it. Its own habits (`personality.habits`)
+   are `roam.habitWeight` times likelier than what everyone does, and never
+   the same twice in a row. A `warmth` idle is done beside a `warm` prop,
+   once per companion and prop. It ends at once when the leader gets too far
+   or a fight starts.
 6. **Detection**: the first asleep group (map order) with a standing
    monster whose home is within `monsterSight` of a standing member and
    `seesHex` it starts a fight. A group that has just gone home after an
@@ -1067,6 +1075,14 @@ queries is gathered in `rules.ts`, to be moved into core when convenient.
     of a monster; `appearance`, job `colors` and item `model` of a
     character). `models/humanoid.ts`, `models/beasts.ts` and `models/gear.ts`
     build it, `pose.ts` (pure) moves it, `figure.ts` ties them together.
+  - `idles.ts` (pure): what companions do at rest (`ACTIVITIES`, named by
+    `action` in idles.json). A pose says where the hands and feet go and
+    `limb` finds the angles, from the lengths of the person's own bones, so
+    one movement fits every person, coded, VRoid or made of parts. It also
+    says what the hands need: `handsFree` stands the torch on the ground,
+    `holds` puts a book or a pebble in them. To add one: an entry in
+    idles.json, one in `ACTIVITIES`, a case in `idlePose`; look at it in the
+    character test (Movement).
   - `models/character.ts`: characters made in VRoid Studio. A build whose
     `appearance.model` is set shows `public/characters/<model>.glb`, clothes
     and all, so its worn armour does not show (held weapons do). The figure

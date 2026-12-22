@@ -1,0 +1,97 @@
+[
+  {
+    "id": "sit",
+    "name": "Sits down for a moment",
+    "action": "sit",
+    "seconds": {
+      "min": 9,
+      "max": 16
+    },
+    "everyone": true
+  },
+  {
+    "id": "stretch",
+    "name": "Stretches",
+    "action": "stretch",
+    "seconds": {
+      "min": 4,
+      "max": 5
+    },
+    "everyone": true
+  },
+  {
+    "id": "scan",
+    "name": "Shades its eyes and looks about",
+    "action": "scan",
+    "seconds": {
+      "min": 5,
+      "max": 8
+    },
+    "everyone": true
+  },
+  {
+    "id": "warm-hands",
+    "name": "Warms its hands at a fire",
+    "action": "warm-hands",
+    "seconds": {
+      "min": 7,
+      "max": 12
+    },
+    "everyone": true,
+    "warmth": true
+  },
+  {
+    "id": "fold-arms",
+    "name": "Waits with folded arms",
+    "action": "fold-arms",
+    "seconds": {
+      "min": 6,
+      "max": 11
+    }
+  },
+  {
+    "id": "practise",
+    "name": "Practises a few swings",
+    "action": "practise",
+    "seconds": {
+      "min": 6,
+      "max": 9
+    }
+  },
+  {
+    "id": "sit-read",
+    "name": "Sits down with a book of its own",
+    "action": "sit-read",
+    "seconds": {
+      "min": 11,
+      "max": 18
+    }
+  },
+  {
+    "id": "toss",
+    "name": "Tosses a pebble and catches it",
+    "action": "toss",
+    "seconds": {
+      "min": 6,
+      "max": 10
+    }
+  },
+  {
+    "id": "trace",
+    "name": "Crouches and traces lines in the dust",
+    "action": "trace",
+    "seconds": {
+      "min": 6,
+      "max": 9
+    }
+  },
+  {
+    "id": "meditate",
+    "name": "Sits upright with closed eyes",
+    "action": "meditate",
+    "seconds": {
+      "min": 10,
+      "max": 16
+    }
+  }
+]

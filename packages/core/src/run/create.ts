@@ -73,7 +73,10 @@ export function startRun(
     roam: Object.fromEntries(
       options.party
         .slice(1)
-        .map((_, i) => [i + 1, { to: null, prop: null, restUntil: 0, busyUntil: 0 }]),
+        .map((_, i) => [
+          i + 1,
+          { to: null, prop: null, idle: null, last: null, restUntil: 0, busyUntil: 0 },
+        ]),
     ),
     touched: {},
     complete: false,

@@ -777,7 +777,8 @@
       }
     ],
     "personality": {
-      "interests": ["stones", "containers"]
+      "interests": ["stones", "containers"],
+      "habits": ["fold-arms", "practise"]
     }
   },
   {
@@ -837,7 +838,8 @@
       }
     ],
     "personality": {
-      "interests": ["stones", "containers"]
+      "interests": ["stones", "containers"],
+      "habits": ["fold-arms", "sit"]
     }
   },
   {
@@ -893,7 +895,8 @@
       }
     ],
     "personality": {
-      "interests": ["shiny", "curios"]
+      "interests": ["shiny", "curios"],
+      "habits": ["toss", "scan"]
     }
   },
   {
@@ -956,7 +959,8 @@
       }
     ],
     "personality": {
-      "interests": ["shiny", "curios"]
+      "interests": ["shiny", "curios"],
+      "habits": ["toss", "trace"]
     }
   },
   {
@@ -1005,7 +1009,8 @@
       }
     ],
     "personality": {
-      "interests": ["books", "curios"]
+      "interests": ["books", "curios"],
+      "habits": ["meditate", "sit-read"]
     }
   },
   {
@@ -1065,7 +1070,8 @@
       }
     ],
     "personality": {
-      "interests": ["books", "curios"]
+      "interests": ["books", "curios"],
+      "habits": ["meditate", "warm-hands"]
     }
   },
   {
@@ -1119,7 +1125,8 @@
       }
     ],
     "personality": {
-      "interests": ["books", "shiny"]
+      "interests": ["books", "shiny"],
+      "habits": ["sit-read", "trace"]
     }
   },
   {
@@ -1182,7 +1189,8 @@
       }
     ],
     "personality": {
-      "interests": ["books", "shiny"]
+      "interests": ["books", "shiny"],
+      "habits": ["sit-read", "stretch"]
     }
   }
 ]

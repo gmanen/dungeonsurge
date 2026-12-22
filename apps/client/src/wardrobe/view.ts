@@ -19,13 +19,14 @@ import {
 } from "three";
 import type { FigureSpec } from "../scene/appearance.ts";
 import { createFigure, type Figure } from "../scene/figure.ts";
+import { ACTIVITIES, activityOf, type Activity } from "../scene/idles.ts";
 import { ELEVATION } from "../scene/iso.ts";
 import type { FigureInk } from "../scene/rig.ts";
 import { createFogField } from "../scene/shade.ts";
 import { toonSteps } from "../scene/textures.ts";
 
 export type Shot = "face" | "body" | "game";
-export type Act = "stand" | "guard" | "walk";
+export type Act = "stand" | "guard" | "walk" | "run" | Activity;
 
 export interface WardrobeView {
   readonly canvas: HTMLCanvasElement;
@@ -43,6 +44,17 @@ export interface WardrobeView {
   draw(frames: number): void;
   close(): void;
 }
+
+/** Walking speed, world pixels per second. */
+const WALK = 82;
+
+export const ACTS: readonly Act[] = [
+  "stand",
+  "walk",
+  "run",
+  "guard",
+  ...(Object.keys(ACTIVITIES) as Activity[]),
+];
 
 /** Where the camera looks, from how far, and how steeply. */
 const SHOTS: Record<Shot, { at: number; far: number; pitch: number }> = {
@@ -125,14 +137,17 @@ export function createWardrobeView(): WardrobeView {
       scene.add(figure.root);
     }
     if (view.spin) view.turn += seconds * 0.7;
-    if (view.act === "walk") walked += seconds * 82;
+    if (view.act === "walk") walked += seconds * WALK;
+    if (view.act === "run") walked += seconds * WALK * 1.7;
     figure?.update(
       {
         x: walked,
         y: 0,
         angle: Math.PI / 2 - view.turn,
         guard: view.act === "guard",
-        free: true,
+        // The torch is there when something is done with it, or beside it.
+        free: !activityOf(view.act),
+        doing: activityOf(view.act),
         down: false,
       },
       seconds,

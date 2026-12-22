@@ -14,7 +14,7 @@ import { seesHex } from "./geometry.ts";
 import { nextStep, walkGrid, walkSteps, type WalkGrid } from "./paths.ts";
 import { memberName, propName, roomAt, type Ctx } from "./shared.ts";
 import { seen, sightKey, updateSight } from "./sight.ts";
-import type { PlacedProp, Roam, RunEvent, RunInput, RunMember } from "./types.ts";
+import type { PlacedProp, Roam, RunEvent, RunInput, RunMember, RunState } from "./types.ts";
 
 /** Longest stretch a body moves in one go, so it never jumps over a hex (as in fights). */
 const SUBSTEP = 0.1;
@@ -141,7 +141,9 @@ function walkLeader(ctx: Ctx, grid: WalkGrid, input: RunInput): void {
  * the leader stands in, each wanders on its own (`roam`): it walks at an
  * easy pace to a spot within `roam.radius` of the leader, away from where
  * the others stand or head, rests there a while, then moves on; now and then
- * the spot is a prop it likes, which it toys with once (`ambient`).
+ * the spot is a prop it likes, which it toys with once (`ambient`). Many
+ * rests are spent on something to do (idles.json): it sits down, stretches,
+ * warms its hands at a fire; it gets up at once when the leader leaves.
  */
 function follow(ctx: Ctx, grid: WalkGrid): void {
   const s = ctx.s;
@@ -162,7 +164,8 @@ function follow(ctx: Ctx, grid: WalkGrid): void {
     const inRoom = leaderRoom !== undefined && roomAt(s.map, here) === leaderRoom;
     if (!inRoom || steps < 0 || steps > rules.radius + 1) {
       // Trail the leader.
-      if (roam.to) s.roam[i] = { ...roam, to: null, prop: null };
+      if (roam.to || roam.idle)
+        s.roam[i] = { ...roam, to: null, prop: null, idle: null, restUntil: 0 };
       if (steps <= followDistance) continue;
       const next = nextStep(grid, here, leaderHex, others);
       if (!next) continue;
@@ -179,7 +182,7 @@ function follow(ctx: Ctx, grid: WalkGrid): void {
     if (!target) {
       if (s.time < roam.restUntil) continue;
       const picked = pickSpot(ctx, grid, i, leaderHex, leaderRoom);
-      s.roam[i] = { ...roam, to: picked.to, prop: picked.prop };
+      s.roam[i] = { ...roam, ...picked };
       target = picked.to;
       if (!target) {
         s.roam[i] = { ...(s.roam[i] as Roam), restUntil: s.time + rest(ctx) };
@@ -189,13 +192,18 @@ function follow(ctx: Ctx, grid: WalkGrid): void {
     if (hexEquals(here, target)) {
       const now = s.roam[i] as Roam;
       s.roam[i] = { ...now, to: null, restUntil: s.time + rest(ctx) };
-      if (now.prop) toyWith(ctx, i, now.prop);
+      if (now.idle) settle(ctx, i, now.idle, now.prop);
+      else if (now.prop) toyWith(ctx, i, now.prop);
+      else {
+        const own = pickIdle(ctx, i);
+        if (own) settle(ctx, i, own, null);
+      }
       continue;
     }
     const next = nextStep(grid, here, target, others);
     if (!next || (others.has(hexKey(next)) && hexEquals(next, target))) {
       // Someone stands there now: look for another spot.
-      s.roam[i] = { ...(s.roam[i] as Roam), to: null, prop: null };
+      s.roam[i] = { ...(s.roam[i] as Roam), to: null, prop: null, idle: null };
       continue;
     }
     moveMember(
@@ -208,7 +216,58 @@ function follow(ctx: Ctx, grid: WalkGrid): void {
   }
 }
 
-const idle = (): Roam => ({ to: null, prop: null, restUntil: 0, busyUntil: 0 });
+const idle = (): Roam => ({
+  to: null,
+  prop: null,
+  idle: null,
+  last: null,
+  restUntil: 0,
+  busyUntil: 0,
+});
+
+/** What party member `i` is doing at rest (idles.json), or null: it walks, fights or just stands. */
+export function idleOf(state: RunState, i: number): string | null {
+  const roam = state.roam[i];
+  if (!roam?.idle || roam.to || state.fight || state.party[i]?.downed) return null;
+  return state.time < roam.restUntil ? roam.idle : null;
+}
+
+/** Something for companion `i` to do where it stands, not the same twice in a row; null: nothing this time. */
+function pickIdle(ctx: Ctx, i: number): string | null {
+  const s = ctx.s;
+  const { idleChance, habitWeight } = ctx.content.rules.run.explore.roam;
+  if (ctx.rng.next() >= idleChance) return null;
+  const habits = (s.party[i] as RunMember).build.personality?.habits ?? [];
+  const choices = ctx.content.idles
+    .filter((d) => !d.warmth && d.id !== s.roam[i]?.last)
+    .map((d) => ({ id: d.id, weight: habits.includes(d.id) ? habitWeight : d.everyone ? 1 : 0 }))
+    .filter((d) => d.weight > 0);
+  let roll = ctx.rng.next() * choices.reduce((sum, d) => sum + d.weight, 0);
+  for (const d of choices) if ((roll -= d.weight) < 0) return d.id;
+  return null;
+}
+
+/** Companion `i` begins to do `id`: facing `propId` when it is done beside a prop, else the leader. */
+function settle(ctx: Ctx, i: number, id: string, propId: string | null): void {
+  const s = ctx.s;
+  const what = indexContent(ctx.content).idles.get(id);
+  const placed = propId ? s.map.props.find((p) => p.id === propId) : undefined;
+  if (!what || (propId && !placed)) return;
+  const { min, max } = what.seconds;
+  const seconds = Math.round((min + (max - min) * ctx.rng.next()) * 100) / 100;
+  s.roam[i] = {
+    ...(s.roam[i] as Roam),
+    prop: null,
+    idle: id,
+    last: id,
+    restUntil: s.time + seconds,
+  };
+  if (placed) s.touched[placed.id] = [...(s.touched[placed.id] ?? []), i];
+  const member = s.party[i] as RunMember;
+  const look = towards(member.pos, placed?.hex ?? worldToHex((s.party[0] as RunMember).pos));
+  if (Math.hypot(look.x, look.y) > EPS)
+    s.party[i] = { ...member, angle: Math.atan2(look.y, look.x) };
+}
 
 function rest(ctx: Ctx): number {
   const { min, max } = ctx.content.rules.run.explore.roam.rest;
@@ -217,8 +276,9 @@ function rest(ctx: Ctx): number {
 
 /**
  * A spot for companion `i` to wander to: next to a prop it likes and has not
- * toyed with yet (when its `ambientAt` has come and one is in sight), else
- * a free floor hex of the room within `roam.radius` of the leader, at least
+ * toyed with yet (when its `ambientAt` has come and one is in sight), or,
+ * now and then, next to a fire it has not warmed itself at (`idle`), else a
+ * free floor hex of the room within `roam.radius` of the leader, at least
  * `roam.spacing` from everyone else and from where the others head.
  */
 function pickSpot(
@@ -227,9 +287,9 @@ function pickSpot(
   i: number,
   leaderHex: Hex,
   room: string,
-): { to: Hex | null; prop: string | null } {
+): Pick<Roam, "to" | "prop" | "idle"> {
   const s = ctx.s;
-  const { radius, spacing } = ctx.content.rules.run.explore.roam;
+  const { radius, spacing, idleChance } = ctx.content.rules.run.explore.roam;
   const taken = [
     ...s.party.filter((m, j) => j !== i && !m.downed).map((m) => worldToHex(m.pos)),
     ...Object.entries(s.roam).flatMap(([j, r]) => (Number(j) !== i && r.to ? [r.to] : [])),
@@ -240,21 +300,35 @@ function pickSpot(
     return n >= 0 && n <= radius;
   };
 
-  const prop = likedProp(ctx, i);
-  if (prop) {
-    const beside = hexNeighbors(prop.hex)
+  const besideOf = (prop: PlacedProp) =>
+    hexNeighbors(prop.hex)
       .filter((h) => open(grid, h) && near(h) && taken.every((t) => !hexEquals(t, h)))
       .sort(
         (a, b) =>
           hexDistance(a, worldToHex((s.party[i] as RunMember).pos)) -
           hexDistance(b, worldToHex((s.party[i] as RunMember).pos)),
       )[0];
-    if (beside) return { to: beside, prop: prop.id };
-  }
+  const prop = likedProp(ctx, i);
+  const beside = prop && besideOf(prop);
+  if (prop && beside) return { to: beside, prop: prop.id, idle: null };
+
+  const index = indexContent(ctx.content);
+  const fires = s.map.props.filter(
+    (p) => index.props.get(p.prop)?.warm && hexDistance(p.hex, leaderHex) <= radius + 1,
+  );
+  const warming = ctx.content.idles.find((d) => d.warmth);
+  const fire = fires.find((p) => !(s.touched[p.id] ?? []).includes(i));
+  const warm = fire && besideOf(fire);
+  if (warming && warm && ctx.rng.next() < idleChance)
+    return { to: warm, prop: fire.id, idle: warming.id };
 
   const roomHexes = s.map.rooms[room]?.hexes ?? [];
-  const spots = roomHexes.map(hexFromKey).filter((h) => open(grid, h) && near(h) && free(h));
-  return { to: spots.length > 0 ? ctx.rng.pick(spots) : null, prop: null };
+  const spots = roomHexes
+    .map(hexFromKey)
+    .filter((h) => open(grid, h) && near(h) && free(h))
+    // Nobody stands in the fire.
+    .filter((h) => fires.every((p) => !hexEquals(p.hex, h)));
+  return { to: spots.length > 0 ? ctx.rng.pick(spots) : null, prop: null, idle: null };
 }
 
 /** A prop in sight that companion `i` likes and has not toyed with, when its time has come. */
@@ -330,9 +404,11 @@ function toyWith(ctx: Ctx, i: number, propId: string): void {
     const chat = ctx.rng.pick(interest.chatter);
     event.say = fill(chat.say, near.m);
     event.reply = { member: near.j, line: fill(chat.reply, member) };
-    // The other turns to listen.
-    const look = towards(near.m.pos, here);
-    s.party[near.j] = { ...near.m, angle: Math.atan2(look.y, look.x) };
+    // The other turns to listen, unless it has settled down to something.
+    if (!idleOf(s, near.j)) {
+      const look = towards(near.m.pos, here);
+      s.party[near.j] = { ...near.m, angle: Math.atan2(look.y, look.x) };
+    }
   }
   s.touched[placed.id] = [...(s.touched[placed.id] ?? []), i];
   s.ambientAt[i] = Math.round((s.time + ambientSeconds * (1 + ctx.rng.next())) * 100) / 100;

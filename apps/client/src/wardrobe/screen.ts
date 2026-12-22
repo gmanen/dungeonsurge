@@ -8,7 +8,7 @@ import { h, replace } from "../dom.ts";
 import { HELD } from "../scene/models/gear.ts";
 import { KIT_ARMOR, KIT_EARS, KIT_FACES, KIT_HAIR, type KitLook } from "../scene/models/kit.ts";
 import { chanceLook, CLOTHS, EYES, FIRST_LOOK, HAIRS, SKINS } from "./looks.ts";
-import { createWardrobeView, type Act, type Shot, type WardrobeView } from "./view.ts";
+import { createWardrobeView, ACTS, type Shot, type WardrobeView } from "./view.ts";
 
 export interface WardrobeScreen {
   readonly view: WardrobeView;
@@ -38,6 +38,17 @@ const LABELS: Readonly<Record<string, string>> = {
   stand: "Stand",
   guard: "Weapon out",
   walk: "Walk",
+  run: "Run",
+  sit: "Sit",
+  stretch: "Stretch",
+  scan: "Look about",
+  "warm-hands": "Warm hands",
+  "fold-arms": "Fold arms",
+  practise: "Practise",
+  "sit-read": "Read",
+  toss: "Toss a pebble",
+  trace: "Draw in the dust",
+  meditate: "Meditate",
 };
 const label = (id: string): string => LABELS[id] ?? id;
 
@@ -163,7 +174,7 @@ export function openWardrobe(root: HTMLElement, onBack: () => void): WardrobeScr
       ),
       row(
         "Movement",
-        ...(["stand", "walk", "guard"] as const satisfies readonly Act[]).map((a) =>
+        ...ACTS.map((a) =>
           choice(a, view.act === a, () => {
             view.act = a;
             draw();

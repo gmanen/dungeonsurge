@@ -93,6 +93,22 @@ export const InterestSchema = z.strictObject({
   chatter: z.array(z.strictObject({ say: z.string().min(1), reply: z.string().min(1) })).min(1),
 });
 
+/**
+ * What a companion does while it rests at a spot in a room (Guillaume,
+ * 22 Dec 2026): sits down, stretches, warms its hands. Only to be looked at.
+ */
+export const IdleSchema = z.strictObject({
+  id: Id,
+  name: z.string().min(1),
+  /** The animation (the client maps it to a pose). */
+  action: Id,
+  seconds: z.strictObject({ min: z.number().positive(), max: z.number().positive() }),
+  /** Any companion may do it. Else only those who have it among their habits. */
+  everyone: z.boolean().optional(),
+  /** Done beside a `warm` prop, facing it; each companion does so once per prop. */
+  warmth: z.boolean().optional(),
+});
+
 /** A thing standing in the dungeon: furniture, debris, a chest, a brazier. Occupies one hex. */
 export const PropSchema = z.strictObject({
   id: Id,
@@ -104,6 +120,8 @@ export const PropSchema = z.strictObject({
   blocksSight: z.boolean(),
   /** A light source: hexes within this many, in its line of sight, are lit. */
   light: z.strictObject({ radius: PositiveInt }).optional(),
+  /** A fire to warm oneself at (idles.json `warmth`). */
+  warm: z.boolean().optional(),
   /** Opened next to it, out of combat, it rolls this loot table once. */
   chest: z.strictObject({ loot: Id }).optional(),
   /** A safe spot: the party may rest here once without spending a supply. */

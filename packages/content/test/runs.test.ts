@@ -329,6 +329,14 @@ describe("exploring", () => {
     );
   });
 
+  it("what a companion does at rest cannot have a minimum above its maximum", () => {
+    fires((d) => (d.idles[0].seconds = { min: 9, max: 2 }), "seconds.min 9 is above seconds.max 2");
+  });
+
+  it("companions can only warm their hands if something is warm", () => {
+    fires((d) => d.props.forEach((p: any) => delete p.warm), "no prop is warm");
+  });
+
   it("an interest names the animation of what a companion does, and what it says to another", () => {
     expect(issuesFor((d) => delete d.interests[0].action).join(" ")).toContain("action");
     expect(issuesFor((d) => (d.interests[0].chatter = [])).join(" ")).toContain("chatter");
@@ -340,6 +348,10 @@ describe("companion personalities", () => {
 
   it("a companion's interests exist", () => {
     fires((d) => (companion(d).personality.interests = ["gossip"]), 'unknown interest "gossip"');
+  });
+
+  it("a companion's habits exist", () => {
+    fires((d) => (companion(d).personality.habits = ["snoring"]), 'unknown habit "snoring"');
   });
 
   it("only companions have a personality", () => {
@@ -382,6 +394,17 @@ describe("data coverage", () => {
     );
     expect(companions.length).toBeGreaterThan(0);
     for (const b of companions) expect(b.personality?.interests?.length, b.id).toBeGreaterThan(0);
+  });
+
+  it("every companion has habits, and everything to do at rest is done by somebody", () => {
+    const c = rawContent as any;
+    const companions = c.presets.filter((b: any) => b.personality);
+    for (const b of companions) expect(b.personality.habits?.length, b.id).toBeGreaterThan(0);
+    for (const i of c.idles)
+      expect(
+        i.everyone || companions.some((b: any) => b.personality.habits.includes(i.id)),
+        i.id,
+      ).toBe(true);
   });
 
   it("every interest is found on some prop and held by some companion", () => {

@@ -2,12 +2,14 @@
 /** The 3D view: its maths, and that every look named in the data has a model. */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { Euler, Vector3 } from "three";
 import { loadContent } from "@dungeonsurge/content";
 import { createRng, hexKey, type Hex } from "@dungeonsurge/core";
 import { hexToPixel } from "../src/layout.ts";
 import { characterFigure, jobColors, monsterFigure } from "../src/scene/appearance.ts";
 import { isLowWall, wallMount } from "../src/scene/dungeon.ts";
 import { BODY_NAMES } from "../src/scene/figure.ts";
+import { ACTIVITIES, activityOf, FRAME, limb, type Activity } from "../src/scene/idles.ts";
 import { createFrameList } from "../src/scene/frames.ts";
 import {
   arenaZoom,
@@ -297,6 +299,68 @@ describe("poses", () => {
     const right = walking.turns.thighR?.[0] ?? 0;
     expect(left * right).toBeLessThan(0);
     expect(poseHumanoid({ ...rest, down: true }).tip).toBeCloseTo(Math.PI / 2);
+  });
+});
+
+describe("what companions do at rest", () => {
+  const rest: Motion = {
+    time: 1,
+    stride: 0,
+    pace: 0,
+    windup: null,
+    gesture: null,
+    guard: false,
+    down: false,
+    asleep: false,
+    stunned: false,
+    hold: { style: "slash", both: false, shield: false },
+  };
+  const activities = Object.keys(ACTIVITIES) as Activity[];
+  /** A person with longer legs, as the VRoid characters have. */
+  const tall = { ...FRAME, hip: 1.12, thigh: 0.43, shin: 0.5, upper: 0.24, fore: 0.28 };
+
+  it("everything companions can do at rest has its movement", () => {
+    for (const idle of content.idles) expect(activityOf(idle.action), idle.id).not.toBeNull();
+    expect(activityOf("juggle")).toBeNull();
+    expect(activityOf(null)).toBeNull();
+  });
+
+  it("each is a finite pose at any moment, for short and tall people", () => {
+    for (const doing of activities)
+      for (const frame of [FRAME, tall])
+        for (let since = 0; since < 12; since += 0.37) {
+          const p = poseHumanoid({ ...rest, time: since * 1.3, since, doing, frame });
+          for (const n of [p.lift, p.forward, ...Object.values(p.turns).flat()])
+            expect(Number.isFinite(n), `${doing} at ${since}`).toBe(true);
+        }
+  });
+
+  it("whoever sits down sits on the ground, however long their legs", () => {
+    for (const frame of [FRAME, tall])
+      for (const doing of ["sit", "sit-read", "meditate"] as const) {
+        const { lift } = poseHumanoid({ ...rest, since: 3, doing, frame });
+        expect(frame.hip + lift).toBeCloseTo(0.17);
+      }
+  });
+
+  it("a limb reaches the point it is sent to", () => {
+    const lengths = [0.4, 0.35] as const;
+    const end = [0.15, -0.3, 0.35] as const;
+    for (const joint of ["elbow", "knee"] as const) {
+      const [upper, lower] = limb([0, 0, 0], end, lengths, [0.4, 0.2, 1], joint);
+      const tip = new Vector3(0, -lengths[1], 0)
+        .applyEuler(new Euler(...lower))
+        .add(new Vector3(0, -lengths[0], 0))
+        .applyEuler(new Euler(...upper));
+      expect(tip.distanceTo(new Vector3(...end))).toBeLessThan(1e-6);
+      // Knees bend one way, elbows the other.
+      expect(Math.sign(lower[0])).toBe(joint === "knee" ? 1 : -1);
+    }
+  });
+
+  it("a fallen companion lies flat, whatever it was doing", () => {
+    for (const doing of activities)
+      expect(poseHumanoid({ ...rest, doing, down: true }).tip).toBeCloseTo(Math.PI / 2);
   });
 });
 

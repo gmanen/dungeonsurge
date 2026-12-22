@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { hexToWorld, worldToHex } from "../../src/action/space.ts";
 import { hexDistance, hexKey } from "../../src/hex.ts";
 import { walkGrid, walkSteps } from "../../src/run/paths.ts";
-import { walkingSpeed } from "../../src/run/explore.ts";
+import { idleOf, walkingSpeed } from "../../src/run/explore.ts";
 import { stepRun } from "../../src/run/step.ts";
 import { buildUnitSpec } from "../../src/character/build.ts";
 import { movement } from "../../src/combat/formulas.ts";
@@ -347,5 +347,98 @@ describe("companions in a room", () => {
         explore.roam.radius + 1,
       );
     }
+  });
+});
+
+describe("companions at rest", () => {
+  const camp = (fire = true) =>
+    asciiMap(
+      [
+        "###########",
+        "#.........#",
+        "#.........#",
+        "#...@..F..#",
+        "#.........#",
+        "###########",
+      ].map((row) => (fire ? row : row.replace("F", "."))),
+      {
+        rooms: [{ id: "camp", template: "quiet-hall", at: "@", radius: 7 }],
+        props: { F: "brazier" },
+      },
+    );
+  /** What each companion did, in order, over so many seconds with the leader standing still. */
+  function watch(made: ReturnType<typeof camp>, seconds: number) {
+    let s = runOn(made);
+    const done: string[][] = s.party.map(() => []);
+    const doing: Array<string | null> = s.party.map(() => null);
+    for (let t = 0; t < seconds; t += 0.1) {
+      const before = s;
+      s = play(s, 0.1).state;
+      for (let i = 0; i < s.party.length; i++) {
+        const now = idleOf(s, i);
+        // It stays where it is meanwhile.
+        if (now && doing[i] === now) expect(s.party[i]!.pos).toEqual(before.party[i]!.pos);
+        if (now && doing[i] !== now) done[i]!.push(now);
+        doing[i] = now;
+      }
+    }
+    return { s, done };
+  }
+
+  it("find something to do, each by its own habits, and never the same twice in a row", () => {
+    const { s, done } = watch(camp(false), 300);
+    expect(done[0]).toEqual([]);
+    for (let i = 1; i < s.party.length; i++) {
+      const habits = s.party[i]!.build.personality!.habits!;
+      const allowed = content.idles.filter((d) => d.everyone || habits.includes(d.id));
+      expect(done[i]!.length).toBeGreaterThan(8);
+      for (const id of done[i]!) expect(allowed.map((d) => d.id)).toContain(id);
+      for (const habit of habits) expect(done[i]).toContain(habit);
+      done[i]!.forEach((id, n) => expect(id).not.toBe(done[i]![n - 1]));
+      // Nothing is warm here.
+      expect(done[i]).not.toContain("warm-hands");
+    }
+  });
+
+  it("warm their hands at a fire, standing next to it and facing it, once each", () => {
+    const made = camp();
+    const fire = made.at("F");
+    let s = runOn(made);
+    const warmed = new Set<number>();
+    const { done } = watch(made, 200);
+    for (const list of done.slice(1))
+      expect(list.filter((id) => id === "warm-hands").length).toBeLessThanOrEqual(1);
+    for (let t = 0; t < 200; t += 0.1) {
+      s = play(s, 0.1).state;
+      for (let i = 1; i < s.party.length; i++) {
+        if (idleOf(s, i) !== "warm-hands") continue;
+        warmed.add(i);
+        expect(hexDistance(hexOf(s, i), fire)).toBe(1);
+        const at = hexToWorld(fire);
+        const { pos, angle } = s.party[i]!;
+        expect(Math.cos(angle - Math.atan2(at.y - pos.y, at.x - pos.x))).toBeGreaterThan(0.99);
+      }
+    }
+    expect(warmed.size).toBeGreaterThan(0);
+  });
+
+  it("get up at once and follow when the leader leaves", () => {
+    const made = asciiMap(
+      [
+        "####################",
+        "#.....##############",
+        "#..@..............G#",
+        "#.....##############",
+        "####################",
+      ],
+      { rooms: [{ id: "camp", template: "quiet-hall", at: "@", radius: 2 }], props: {} },
+    );
+    let s = runOn(made);
+    for (let t = 0; t < 120 && idleOf(s, 1) !== "sit"; t += 0.1) s = play(s, 0.1).state;
+    expect(idleOf(s, 1)).toBe("sit");
+    s = stepRun(content, s, { goTo: { q: made.at("@").q + 12, r: made.at("@").r } }).state;
+    s = play(s, 14).state;
+    expect(idleOf(s, 1)).toBeNull();
+    expect(hexDistance(hexOf(s, 1), hexOf(s, 0))).toBeLessThanOrEqual(explore.followDistance + 1);
   });
 });
