@@ -118,7 +118,7 @@
       "followDistance": 2,
       "ambientSeconds": 12,
       "minutesPerSecond": 0.25,
-      "walkFactor": 1.3,
+      "walkFactor": 1.82,
       "roam": {
         "radius": 4,
         "spacing": 2,
