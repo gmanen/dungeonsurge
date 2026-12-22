@@ -1,0 +1,40 @@
+{
+  "isolde": { "legs": "#2c3350" },
+  "brakk": {},
+  "dorn": {
+    "hide": [0.23, 0.13, 0.77, 0.52],
+    "dye": [
+      { "cloth": "N00_007_03_Tops_01_CLOTH", "only": "all", "colour": "#50708f" },
+      {
+        "cloth": "N00_007_03_Tops_01_CLOTH",
+        "only": "all",
+        "colour": "#5e4232",
+        "box": [0.165, 0.442, 0.835, 0.49]
+      },
+      { "cloth": "N00_013_01_Tops_01_CLOTH", "only": "all", "colour": "#3f5b7a" },
+      { "cloth": "N00_001_02_Bottoms_01_CLOTH_01", "only": "all", "colour": "#57504a" }
+    ]
+  },
+  "finch": {
+    "dye": [
+      { "cloth": "N00_007_01_Tops_01_CLOTH_01", "only": "grey", "colour": "#7d583a" },
+      { "cloth": "N00_007_01_Tops_01_CLOTH_01", "only": "black", "colour": "#3f6b3c" },
+      { "cloth": "N00_007_01_Tops_01_CLOTH_02", "only": "all", "colour": "#8f6d4a" },
+      { "cloth": "N00_007_03_Tops_01_CLOTH_01", "only": "black", "colour": "#345a34" },
+      { "cloth": "N00_007_03_Tops_01_CLOTH_02", "only": "all", "colour": "#345a34" },
+      { "cloth": "N00_007_03_Tops_01_CLOTH_03", "only": "all", "colour": "#6f7f3c" },
+      { "cloth": "N00_001_02_Bottoms_01_CLOTH_01", "only": "black", "colour": "#54463a" }
+    ]
+  },
+  "odo": {
+    "dye": [
+      { "cloth": "N00_002_01_Tops_01_CLOTH", "only": "red", "colour": "#e6dac0" },
+      { "cloth": "N00_013_01_Tops_01_CLOTH", "only": "black", "colour": "#b98d3e" },
+      { "cloth": "N00_013_06_Tops_01_CLOTH", "only": "black", "colour": "#b98d3e" },
+      { "cloth": "N00_013_06_Tops_01_CLOTH", "only": "red", "colour": "#e6dac0" },
+      { "cloth": "N00_001_03_Bottoms_01_CLOTH_01", "only": "red", "colour": "#cdbb94" },
+      { "cloth": "N00_001_03_Bottoms_01_CLOTH_02", "only": "black", "colour": "#cdbb94" },
+      { "cloth": "N00_001_02_Bottoms_01_CLOTH_01", "only": "black", "colour": "#5c4838" }
+    ]
+  }
+}
