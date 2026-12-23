@@ -43,6 +43,10 @@
  *     character walks and strikes the moment it is asked, the dodge and the
  *     pause work, and the fight runs to its end.
  *
+ *  9. the data editor: a skill renamed in the tree and an item with a value
+ *     that is not allowed, which is explained and undone; the game is then
+ *     played with the new name, after a reload too, until it is taken back.
+ *
  * The sandbox passes (1 to 5) choose a single fight, turn-based, since the
  * setup screen now defaults to a run in real time.
  *
@@ -2097,6 +2101,47 @@ async function actionTest(page, origin) {
   step(`fight over after ${over.time.toFixed(0)} s: ${over.winner}`);
 }
 
+/** The data editor: a change is saved, checked, played with, and taken back. */
+async function dataEditor(page, origin) {
+  await page.goto(`${origin}/`);
+  await page.click("#editor");
+  const skill = await page.getAttribute(".ed-skills [data-entry]", "data-entry");
+  await page.click(`.ed-skills [data-entry="${skill}"]`);
+  const nameNow = () =>
+    page.evaluate((id) => window.__ds.content.skills.find((s) => s.id === id).name, skill);
+  const name = await nameNow();
+  await page.fill("#field-name", "Smoke test");
+  await until(
+    page,
+    (id) =>
+      document.querySelector(`.ed-skills [data-entry="${id}"] strong`)?.textContent ===
+      "Smoke test",
+    skill,
+    "the tree did not follow the new name",
+  );
+  step(`${skill} renamed in its tree`);
+
+  await page.click("#ed-nav-items");
+  await page.click("[data-entry]");
+  await page.fill("#field-name", "");
+  await page.waitForSelector('[data-field="name"] > .ed-problem:not([hidden])');
+  await page.click("#ed-undo");
+  await page.waitForSelector('[data-field="name"] > .ed-problem', { state: "hidden" });
+  step("an empty name is refused in words, and undone");
+
+  await page.click("#ed-back");
+  check((await nameNow()) === "Smoke test", "the game does not use the edit");
+  await page.reload();
+  check((await nameNow()) === "Smoke test", "the edit did not survive a reload");
+  await page.click("#editor");
+  await page.click("#ed-nav-edits");
+  check((await page.locator("[data-draft]").count()) === 1, "the list of edits is not right");
+  await page.click("[data-draft] >> text=Take back");
+  await page.click("#ed-back");
+  check((await nameNow()) === name, "taking the edit back did not bring the game's name back");
+  step("played with, kept over a reload, and taken back");
+}
+
 async function main() {
   check(existsSync(join(DIST, "index.html")), `no build in ${DIST}: run "vite build" first`);
   const server = await serve();
@@ -2118,6 +2163,7 @@ async function main() {
       ["action combat", actionFight],
       ["dungeon run", dungeonRun],
       ["brawl", actionTest],
+      ["data editor", dataEditor],
     ].filter(([name]) => !process.env.SMOKE_ONLY || name.includes(process.env.SMOKE_ONLY));
     for (const [name, pass] of passes) {
       console.log(`smoke: ${name}`);

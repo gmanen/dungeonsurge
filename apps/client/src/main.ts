@@ -6,7 +6,15 @@
  * fight screens play its fights. The client holds no rules: it shows the
  * state from the rules core and sends commands.
  */
-import { indexContent, loadContent, type Content } from "@dungeonsurge/content";
+import {
+  applyDrafts,
+  indexContent,
+  loadContent,
+  rawContent,
+  sameData,
+  validateContent,
+  type Content,
+} from "@dungeonsurge/content";
 import type { RunCommand, RunResult } from "@dungeonsurge/core";
 import { createArenaRenderer, type ArenaRenderer } from "./fight/renderer.ts";
 import { openFightScreen, type FightScreen } from "./fight/screen.ts";
@@ -32,24 +40,37 @@ import {
 } from "./setup/model.ts";
 import { openSetupScreen } from "./setup/screen.ts";
 import { openBrawlScreen, type BrawlScreen } from "./brawl/screen.ts";
+import { createDraftStore, pageDrafts, type DraftStore } from "./editor/drafts.ts";
+import { openEditor } from "./editor/screen.ts";
 import { openWardrobe, type WardrobeScreen } from "./wardrobe/screen.ts";
 import "./style.css";
 
 const message = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
-async function boot(root: HTMLElement): Promise<void> {
+/** One 3D scene for the whole page, created when the first fight starts. */
+let rendererReady: Promise<ArenaRenderer> | null = null;
+
+/** The game's data with the person's drafts in it, or without them when they do not make valid data. */
+function contentWith(store: DraftStore): { content: Content; notes: string[] } {
+  const drafts = store.list();
+  const result = validateContent(applyDrafts(rawContent, drafts));
+  if (result.ok) return { content: result.content, notes: [] };
+  const notes = drafts.length > 0 ? ["Your edits are left out for now: see Edit game data."] : [];
+  return { content: loadContent(), notes };
+}
+
+async function boot(root: HTMLElement, drafts: DraftStore): Promise<void> {
   let content: Content;
+  let draftNotes: string[];
   try {
-    content = loadContent();
+    ({ content, notes: draftNotes } = contentWith(drafts));
   } catch (error) {
     replace(root, h("pre", { class: "fatal" }, message(error)));
     return;
   }
 
   let renderer: ArenaRenderer | null = null;
-  /** One 3D scene for the whole page, created when the first fight starts. */
-  let rendererReady: Promise<ArenaRenderer> | null = null;
   let screen: { close(): void } | null = null;
   let fightScreen: FightScreen | null = null;
   let actionScreen: ActionScreen | null = null;
@@ -92,7 +113,8 @@ async function boot(root: HTMLElement): Promise<void> {
       root,
       model,
       library,
-      notes,
+      notes: [...draftNotes, ...notes],
+      edits: drafts.list().length,
       onChange: (next) => {
         model = next;
       },
@@ -103,8 +125,34 @@ async function boot(root: HTMLElement): Promise<void> {
       },
       onWardrobe: () => showWardrobe(),
       onBrawl: () => void showBrawl(),
+      onEditor: () => showEditor(),
     });
   }
+
+  /** The game data, open for editing. The game starts afresh with whatever changed. */
+  function showEditor(): void {
+    const before = drafts.list();
+    screen?.close();
+    screen = openEditor({
+      root,
+      store: drafts,
+      onBack: () => {
+        if (sameData(before, drafts.list())) return showSetup();
+        screen?.close();
+        stopWatching();
+        void boot(root, drafts);
+      },
+    });
+    kind = "editor";
+  }
+
+  /** Edits made on another device, or brought into the game, arrive while the page is open. */
+  const stopWatching = drafts.subscribe((outside) => {
+    if (!outside || kind !== "setup") return;
+    screen?.close();
+    stopWatching();
+    void boot(root, drafts);
+  });
 
   /** The fully action combat being tried out, one fight at a time. */
   async function showBrawl(): Promise<void> {
@@ -452,4 +500,8 @@ async function boot(root: HTMLElement): Promise<void> {
 }
 
 const root = document.getElementById("app");
-if (root) void boot(root);
+if (root) {
+  const drafts = createDraftStore(browserStorage());
+  void boot(root, drafts);
+  void pageDrafts().then((store) => store && drafts.connect(store));
+}

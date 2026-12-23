@@ -89,7 +89,7 @@ export interface RunHook {
 export interface TestHook {
   /** Which screen is showing: "run" is the world screen of a run (fights in place), "runEnd" its end. */
   readonly screen:
-    "loading" | "setup" | "fight" | "action" | "run" | "runEnd" | "wardrobe" | "brawl";
+    "loading" | "setup" | "fight" | "action" | "run" | "runEnd" | "wardrobe" | "brawl" | "editor";
   /** The character test, while it is open. */
   readonly wardrobe: WardrobeScreen | null;
   /** The action combat test, while it is open. */

@@ -1405,3 +1405,29 @@ event)` gives one sentence per `RunEvent` (rooms by their template's name,
   `visible()` and `hexPage(hex)`); see `apps/client/scripts/smoke.mjs`. The sandbox passes
   pick a single turn-based fight first. It reads every id
   from the running page and does not depend on what the AI chooses.
+
+## The data editor
+
+"Edit game data" on the setup screen (`apps/client/src/editor`) edits every
+file of `packages/content/data`: jobs and skills as trees, the rest as lists,
+all with one form.
+
+- **It is built from the schemas.** `packages/content/src/shape.ts` turns the
+  Zod schemas into plain data; `drafts.ts` cuts the files into collections of
+  entries ("skills", "brawl.moves"). A new field or a new file shows up in the
+  editor by itself. The comment above a field in its schema is the help shown
+  under it (`apps/client/fieldHelp.ts`): write it for the person who fills it
+  in. Which field chooses from which list is read from the data (`links.ts`).
+  Only the tree view knows field names (`parents`, `job`, `prerequisites`).
+- **Changes are drafts**, one per entry, with the entry as it was when the
+  change began. They are kept in the browser and, on the published page, in
+  the `drafts` collection of the page's database (the artifact must declare
+  the `db` capability). The game boots with them applied, as long as the
+  result is valid data.
+- **Into the repository:** save the documents of `drafts` (or what "Copy my
+  edits" gives) to a file, then `pnpm content:apply <file>`. It writes nothing
+  if the data would be invalid, and leaves out entries that changed in the
+  repository since, unless `--force`. Then open a pull request as usual. Once a
+  build with the change is published, the page drops the draft by itself.
+- An entry's id never changes in the editor, since other data and voice files
+  refer to it: change its name instead.
