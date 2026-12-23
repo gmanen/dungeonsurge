@@ -18,4 +18,6 @@ VRoid Studio cannot be the source of those parts: its guidelines ask for a separ
 
 Next (23 Dec 2026, Guillaume): try proper cel shading on the characters and add detail, on one character first, which then becomes the reference for the others. The techniques are in [the character guide](../art/anime-characters.md).
 
+Direction (23 Dec 2026, D37): "Animated film", one style for characters and environment, with a dark dungeon and a lighter city. The rules are in [the style guide](../art/style-guide.md).
+
 [GAP] Whether the camera should turn, whether code-built models are good enough or characters need made models (for example from VRoid Studio), how anime characters and realistic environments sit together (toon shading and lighting), animation budget per job, gear shown on characters, and UI style. Character models, rigs and animations are the main art cost. [Q9]
