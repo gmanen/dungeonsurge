@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Euler, Vector3 } from "three";
-import { loadContent } from "@dungeonsurge/content";
+import { readyBuilds, loadContent } from "@dungeonsurge/content";
 import { createRng, hexKey, type Hex } from "@dungeonsurge/core";
 import { hexToPixel } from "../src/layout.ts";
 import { characterFigure, jobColors, monsterFigure } from "../src/scene/appearance.ts";
@@ -232,12 +232,12 @@ describe("looks", () => {
       for (const model of figure.gear) expect(wearable(model), `${id}: ${model}`).toBe(true);
     }
     for (const prop of content.props) expect(Object.keys(PROP_MODELS)).toContain(prop.model);
-    for (const preset of content.presets)
+    for (const preset of readyBuilds(content))
       if (preset.appearance) expect(HAIR_STYLES, preset.id).toContain(preset.appearance.hair);
   });
 
   it("a character wears its gear in its job's colours, and looks the same every time", () => {
-    for (const preset of content.presets) {
+    for (const preset of readyBuilds(content)) {
       const figure = characterFigure(content, preset);
       expect(figure).toEqual(characterFigure(content, preset));
       expect(figure.colors).toEqual(jobColors(content, preset.jobs));
@@ -365,7 +365,7 @@ describe("what companions do at rest", () => {
 });
 
 describe("characters with a model file", () => {
-  const models = content.presets.flatMap((p) => p.appearance?.model ?? []);
+  const models = readyBuilds(content).flatMap((p) => p.appearance?.model ?? []);
   /** What a packed character says about itself (the JSON part of a binary glTF). */
   const read = (model: string) => {
     const file = readFileSync(new URL(`../public/characters/${model}.glb`, import.meta.url));
@@ -392,7 +392,7 @@ describe("characters with a model file", () => {
   });
 
   it("the figure of a character carries the model its build names, and only then", () => {
-    for (const preset of content.presets)
+    for (const preset of readyBuilds(content))
       expect(characterFigure(content, preset).model).toBe(preset.appearance?.model);
   });
 });
@@ -434,7 +434,7 @@ describe("speech bubbles", () => {
 describe("characters made of parts", () => {
   const bytes = readFileSync(new URL("../public/characters/people.glb", import.meta.url));
   const kit = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-  const made = content.presets.filter((b) => b.appearance?.parts);
+  const made = readyBuilds(content).filter((b) => b.appearance?.parts);
   const [somebody] = made;
   if (!somebody) throw new Error("no preset is made of parts");
   const wearing = (item: string, rarity: string) =>

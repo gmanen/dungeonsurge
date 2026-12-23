@@ -1,4 +1,5 @@
 import {
+  readyBuilds,
   buildHolder,
   companionJobs,
   loadContent,
@@ -37,7 +38,7 @@ import {
 const content = loadContent();
 /** The first preset in the data of each kind. */
 function presetOf(kind: "player" | "companion"): CharacterBuild {
-  const preset = content.presets.find((p) => buildHolder(content, p) === kind);
+  const preset = readyBuilds(content).find((p) => buildHolder(content, p) === kind);
   if (!preset) throw new Error(`the data has no ${kind} preset`);
   return preset;
 }
@@ -185,7 +186,9 @@ describe("setup choices", () => {
     expect(mine.every((p) => buildHolder(content, p) === "player")).toBe(true);
     expect(companions.every((p) => buildHolder(content, p) === "companion")).toBe(true);
     expect([...mine, ...companions].map((p) => p.id).sort()).toEqual(
-      content.presets.map((p) => p.id).sort(),
+      readyBuilds(content)
+        .map((p) => p.id)
+        .sort(),
     );
   });
 

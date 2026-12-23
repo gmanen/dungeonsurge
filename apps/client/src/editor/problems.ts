@@ -1,11 +1,14 @@
 /** What the checks of the game data say, sorted by the entry each problem is about. */
 import {
   collections,
+  companionBuild,
   entriesOf,
   validateContent,
+  type CharacterBuild,
   type Collection,
   type RawContent,
 } from "@dungeonsurge/content";
+import { validateBuild } from "@dungeonsurge/core";
 
 export interface Problem {
   /** Absent when it is about no entry in particular. */
@@ -14,6 +17,8 @@ export interface Problem {
   /** The field, inside the entry, when the check names one: "effects.0.status". */
   field: string;
   text: string;
+  /** The game runs with it all the same: a build that breaks the rules only cannot be picked. */
+  playable?: boolean;
 }
 
 /** The schema's own words, made fit for a person filling in a form. */
@@ -51,8 +56,23 @@ function locate(raw: RawContent, issue: string): Problem {
   return { field: "", text: issue };
 }
 
+/** What is wrong with the data; when nothing is, what is wrong with the ready-made builds. */
 export function findProblems(raw: RawContent): Problem[] {
-  return validateContent(raw).issues.map((issue) => locate(raw, issue));
+  const result = validateContent(raw);
+  if (!result.ok) return result.issues.map((issue) => locate(raw, issue));
+  const { content } = result;
+  const illegal = (collection: string, build: CharacterBuild): Problem[] =>
+    validateBuild(content, build).map((text) => ({
+      collection,
+      entry: build.id,
+      field: "",
+      text,
+      playable: true,
+    }));
+  return [
+    ...content.companions.flatMap((c) => illegal("companions", companionBuild(c))),
+    ...content.presets.flatMap((b) => illegal("presets", b)),
+  ];
 }
 
 export const problemsOf = (

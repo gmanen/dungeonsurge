@@ -1,5 +1,6 @@
 /** Changing a build step by step, as the setup screen does. */
 import {
+  readyBuilds,
   validateContent,
   type CharacterBuild,
   type Content,
@@ -40,7 +41,7 @@ function frozen<T>(value: T): T {
 }
 
 const preset = (id: string): CharacterBuild => {
-  const build = content.presets.find((p) => p.id === id);
+  const build = readyBuilds(content).find((p) => p.id === id);
   if (!build) throw new Error(`no preset ${id}`);
   return frozen(JSON.parse(JSON.stringify(build)) as CharacterBuild);
 };

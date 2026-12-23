@@ -1,39 +1,44 @@
 import { buildHolder } from "../jobs.ts";
-import type { Checker } from "./context.ts";
+import type { CharacterBuild } from "../schemas/index.ts";
+import type { CheckContext, Checker } from "./context.ts";
+
+/** What a build names exists. */
+export function checkBuild({ err, ids }: CheckContext, where: string, b: CharacterBuild): void {
+  for (const s of Object.keys(b.skills)) {
+    if (!ids.skills.has(s)) err(`${where}: unknown skill "${s}"`);
+  }
+  for (const s of b.loadout) if (!ids.skills.has(s)) err(`${where}: unknown skill "${s}"`);
+  for (const e of b.equipment) {
+    if (!ids.items.has(e.item)) err(`${where}: unknown item "${e.item}"`);
+    if (!ids.rarities.has(e.rarity)) err(`${where}: unknown rarity "${e.rarity}"`);
+    for (const a of e.affixes) if (!ids.affixes.has(a)) err(`${where}: unknown affix "${a}"`);
+  }
+}
 
 /**
  * Preset builds and parties: references only. Whether a build is LEGAL
  * (points, prerequisites, slots...) is a game rule, checked by the rules core
  * (`validateBuild`) and by a test that runs it on every preset.
  */
-export const checkBuilds: Checker = ({ c, err, ids }) => {
+export const checkBuilds: Checker = (ctx) => {
+  const { c, err, ids } = ctx;
   for (const b of c.presets) {
     const where = `presets.${b.id}`;
     for (const j of b.jobs) if (!ids.jobs.has(j)) err(`${where}: unknown job "${j}"`);
-    for (const s of Object.keys(b.skills)) {
-      if (!ids.skills.has(s)) err(`${where}: unknown skill "${s}"`);
-    }
-    for (const s of b.loadout) if (!ids.skills.has(s)) err(`${where}: unknown skill "${s}"`);
-    for (const e of b.equipment) {
-      if (!ids.items.has(e.item)) err(`${where}: unknown item "${e.item}"`);
-      if (!ids.rarities.has(e.rarity)) err(`${where}: unknown rarity "${e.rarity}"`);
-      for (const a of e.affixes) if (!ids.affixes.has(a)) err(`${where}: unknown affix "${a}"`);
-    }
+    checkBuild(ctx, where, b);
+    if (buildHolder(c, b) === "companion")
+      err(`${where}: holds a companion job; companions go in companions.json`);
+    if (b.personality || b.special !== undefined)
+      err(`${where}: only companions have a personality or a special skill`);
   }
-  const presets = new Map(c.presets.map((b) => [b.id, b]));
   for (const p of c.parties) {
     const where = `parties.${p.id}`;
-    const leader = presets.get(p.leader);
-    if (!leader) err(`${where}: unknown preset "${p.leader}"`);
-    else if (buildHolder(c, leader) !== "player") {
-      err(`${where}: the leader "${p.leader}" is a companion build`);
-    }
+    if (ids.companions.has(p.leader)) err(`${where}: the leader "${p.leader}" is a companion`);
+    else if (!ids.presets.has(p.leader)) err(`${where}: unknown preset "${p.leader}"`);
     for (const id of p.companions) {
-      const companion = presets.get(id);
-      if (!companion) err(`${where}: unknown preset "${id}"`);
-      else if (buildHolder(c, companion) !== "companion") {
-        err(`${where}: "${id}" is not a companion build (D21: the player controls one character)`);
-      }
+      if (ids.presets.has(id))
+        err(`${where}: "${id}" is not a companion (D21: the player controls one character)`);
+      else if (!ids.companions.has(id)) err(`${where}: unknown companion "${id}"`);
     }
     if (new Set(p.companions).size !== p.companions.length) {
       err(`${where}: lists a companion twice`);

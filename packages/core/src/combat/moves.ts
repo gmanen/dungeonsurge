@@ -27,7 +27,7 @@ import { attackDamage, healAmount, sideOf } from "./formulas.ts";
 import { layGround, onGround } from "./ground.ts";
 import { behindShield, reaches } from "./reach.ts";
 import { hasStatusFlag, statusFactor, statusRules } from "./statuses.ts";
-import { say } from "./talk.ts";
+import { linesOf, say } from "./talk.ts";
 import type { MoveState, Unit } from "./types.ts";
 
 export function startMove(
@@ -60,7 +60,7 @@ export function startMove(
   ctx.out.push({ type: "moveStarted", unit: unit.id, move: id, seconds: move.windup, ...towards });
   if (move.long) {
     body.chanted = 0;
-    say(ctx, unit, "ask", move.long.ask);
+    say(ctx, unit, "ask", linesOf(ctx, unit, "ask"));
   }
 }
 
@@ -92,7 +92,7 @@ export function advanceMove(ctx: Ctx, unit: Unit): void {
     if (s.time < state.hitsAt) return;
     state.struck = true;
     if (move.cooldown) body.ready[move.id] = s.time + move.cooldown;
-    if (move.long) say(ctx, unit, "release", move.long.release);
+    if (move.long) say(ctx, unit, "release", linesOf(ctx, unit, "release"));
     if (move.side === "allies") help(ctx, unit, state, move);
     else land(ctx, unit, state, move);
     return;
@@ -107,7 +107,7 @@ function aimMove(ctx: Ctx, unit: Unit, state: MoveState, move: Move): void {
   const body = bodyOf(s, unit.id);
   const left = state.hitsAt - s.time;
   if (move.long) {
-    const lines = move.long.chant;
+    const lines = linesOf(ctx, unit, "chant") ?? [];
     const due = Math.floor(((s.time - state.startedAt) / move.windup) * (lines.length + 1));
     const line = lines[body.chanted];
     if (due > body.chanted && line && left > move.long.lockBefore) {
@@ -386,7 +386,7 @@ function throwOff(ctx: Ctx, target: Unit, move: Move, away: number): void {
     stopMove(ctx, target);
     // Half the wait of a spell that went off, before trying again.
     body.ready[doing.id] = s.time + (doing.cooldown ?? 0) / 2;
-    say(ctx, target, "broken", doing.long.broken);
+    say(ctx, target, "broken", linesOf(ctx, target, "broken"));
   }
   if (doing?.brace) return;
   if (monsterRules(content, target)?.steady && (!move.heavy || doing?.heavy)) return;

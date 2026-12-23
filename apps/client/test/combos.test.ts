@@ -1,4 +1,10 @@
-import { answeredStatuses, buildHolder, loadContent, payoffStatuses } from "@dungeonsurge/content";
+import {
+  readyBuilds,
+  answeredStatuses,
+  buildHolder,
+  loadContent,
+  payoffStatuses,
+} from "@dungeonsurge/content";
 import { buildUnitSpec, partyBuilds } from "@dungeonsurge/core";
 import { describe, expect, it } from "vitest";
 import { comboGroups, comboParty, type ComboGroupId, type ComboMember } from "../src/comboText.ts";
@@ -7,7 +13,7 @@ const content = loadContent();
 
 /** Somebody who takes exactly these skills into the fight, and nothing on their gear. */
 function member(name: string, kind: "player" | "companion", loadout: string[]): ComboMember {
-  const preset = content.presets.find((p) => buildHolder(content, p) === kind);
+  const preset = readyBuilds(content).find((p) => buildHolder(content, p) === kind);
   if (!preset) throw new Error(`the data has no ${kind} preset`);
   const skills = Object.fromEntries(loadout.map((id) => [id, 1]));
   return { name, spec: { ...buildUnitSpec(content, preset), loadout, skills, onHit: [] } };

@@ -1,4 +1,3 @@
-import { buildHolder } from "../jobs.ts";
 import type { MaterialCount } from "../schemas/index.ts";
 import type { Checker } from "./context.ts";
 
@@ -246,23 +245,6 @@ export const checkRuns: Checker = ({ c, err, ids }) => {
     }
     for (const s of Object.keys(t.supplies)) {
       if (!ids.supplies.has(s)) err(`${where}: starts with unknown supply "${s}"`);
-    }
-  }
-
-  // Companion personalities.
-  for (const b of c.presets) {
-    if (!b.personality) continue;
-    const where = `presets.${b.id}`;
-    if (buildHolder(c, b) !== "companion") {
-      err(
-        `${where}: has a personality, but only companions have one; the player plays this character`,
-      );
-    }
-    for (const i of b.personality.interests) {
-      if (!ids.interests.has(i)) err(`${where}: unknown interest "${i}"`);
-    }
-    for (const i of b.personality.habits ?? []) {
-      if (!ids.idles.has(i)) err(`${where}: unknown habit "${i}"`);
     }
   }
 

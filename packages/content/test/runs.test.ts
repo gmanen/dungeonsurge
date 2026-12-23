@@ -343,25 +343,6 @@ describe("exploring", () => {
   });
 });
 
-describe("companion personalities", () => {
-  const companion = (d: Record<string, any>) => d.presets.find((b: any) => b.personality);
-
-  it("a companion's interests exist", () => {
-    fires((d) => (companion(d).personality.interests = ["gossip"]), 'unknown interest "gossip"');
-  });
-
-  it("a companion's habits exist", () => {
-    fires((d) => (companion(d).personality.habits = ["snoring"]), 'unknown habit "snoring"');
-  });
-
-  it("only companions have a personality", () => {
-    fires(
-      (d) => (d.presets.find((b: any) => !b.personality).personality = { interests: ["books"] }),
-      "only companions have one",
-    );
-  });
-});
-
 describe("run rules", () => {
   it("an injury cannot last a minimum above its maximum", () => {
     fires(
@@ -386,19 +367,9 @@ describe("run rules", () => {
 });
 
 describe("data coverage", () => {
-  it("every companion preset has a personality", () => {
-    const content = validateContent(rawContent);
-    if (!content.ok) throw new Error("data does not validate");
-    const companions = content.content.presets.filter(
-      (b) => buildHolder(content.content, b) === "companion",
-    );
-    expect(companions.length).toBeGreaterThan(0);
-    for (const b of companions) expect(b.personality?.interests?.length, b.id).toBeGreaterThan(0);
-  });
-
   it("every companion has habits, and everything to do at rest is done by somebody", () => {
     const c = rawContent as any;
-    const companions = c.presets.filter((b: any) => b.personality);
+    const { companions } = c;
     for (const b of companions) expect(b.personality.habits?.length, b.id).toBeGreaterThan(0);
     for (const i of c.idles)
       expect(
@@ -415,7 +386,7 @@ describe("data coverage", () => {
         i.id,
       ).toBe(true);
       expect(
-        c.presets.some((b: any) => b.personality?.interests.includes(i.id)),
+        c.companions.some((b: any) => b.personality.interests.includes(i.id)),
         i.id,
       ).toBe(true);
     }

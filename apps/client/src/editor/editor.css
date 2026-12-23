@@ -405,3 +405,12 @@
     flex: 1;
   }
 }
+
+.ed-voice {
+  flex: none;
+  white-space: nowrap;
+}
+
+span.ed-voice {
+  font-size: 0.8rem;
+}

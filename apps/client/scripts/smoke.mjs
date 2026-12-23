@@ -1114,6 +1114,16 @@ async function dataEditor(page, origin) {
   await page.waitForSelector('[data-field="name"] > .ed-problem', { state: "hidden" });
   step("an empty name is refused in words, and undone");
 
+  await page.click("#ed-nav-companions");
+  await page.click("[data-entry]");
+  const line = page.locator('[data-field^="lines."]:has(> .ed-voice)').first();
+  check((await line.locator("button.ed-voice").count()) === 1, "a recorded line cannot be heard");
+  await line.locator("input, textarea").first().fill("Nobody has said this yet.");
+  await line.locator("span.ed-voice").waitFor();
+  await page.click("#ed-undo");
+  await line.locator("button.ed-voice").waitFor();
+  step("a companion's line can be heard, and loses its voice when its words change");
+
   await page.click("#ed-back");
   check((await nameNow()) === "Smoke test", "the game does not use the edit");
   await page.reload();

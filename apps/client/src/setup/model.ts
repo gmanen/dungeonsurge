@@ -20,7 +20,7 @@ export type Holder = "player" | "companion";
 
 export type SlotChoice =
   | { kind: "empty" }
-  /** A preset from presets.json, by id. */
+  /** A preset (presets.json) or a companion (companions.json), by id. */
   | { kind: "preset"; id: string }
   /** A build made in the build editor. */
   | { kind: "custom"; build: CharacterBuild };
@@ -81,7 +81,9 @@ export const slotTitle = (slot: number): string =>
 
 /** The presets of one kind, in data order: the ones a slot of that kind offers. */
 export const presetsFor = (content: Content, holder: Holder): CharacterBuild[] =>
-  content.presets.filter((preset) => buildHolder(content, preset) === holder);
+  [...indexContent(content).builds.values()].filter(
+    (preset) => buildHolder(content, preset) === holder,
+  );
 
 export function randomSeed(random: () => number = Math.random): number {
   return 1 + Math.floor(random() * 999_999);
@@ -151,7 +153,7 @@ export function modelFromParams(
       content,
       params.builds.map((id) => {
         if (id === "" || id === "-") return EMPTY;
-        if (index.presets.has(id)) return { kind: "preset", id };
+        if (index.builds.has(id)) return { kind: "preset", id };
         notes.push(`Unknown preset "${id}".`);
         return EMPTY;
       }),
@@ -179,7 +181,7 @@ export function modelFromParams(
 
 export function slotBuild(content: Content, slot: SlotChoice): CharacterBuild | null {
   if (slot.kind === "custom") return slot.build;
-  if (slot.kind === "preset") return indexContent(content).presets.get(slot.id) ?? null;
+  if (slot.kind === "preset") return indexContent(content).builds.get(slot.id) ?? null;
   return null;
 }
 
@@ -199,7 +201,7 @@ export function matchingParty(content: Content, model: SetupModel): string | nul
 
 /** Problems with one slot's build, from the rules core. */
 export function slotProblems(content: Content, slot: SlotChoice): string[] {
-  if (slot.kind === "preset" && !indexContent(content).presets.has(slot.id)) {
+  if (slot.kind === "preset" && !indexContent(content).builds.has(slot.id)) {
     return [`Unknown preset "${slot.id}".`];
   }
   const build = slotBuild(content, slot);

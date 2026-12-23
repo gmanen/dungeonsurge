@@ -15,6 +15,7 @@ export const checkBasics: Checker = ({ c, err }) => {
     monsters: c.monsters,
     encounters: c.encounters,
     presets: c.presets,
+    companions: c.companions,
     parties: c.parties,
     materials: c.materials,
     supplies: c.supplies,

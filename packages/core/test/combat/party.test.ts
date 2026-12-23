@@ -190,14 +190,14 @@ describe("combos are felt, not constant", () => {
   });
 
   it("companions open for the player only now and then", () => {
-    const { presets, parties } = indexContent(content);
+    const { builds, parties } = indexContent(content);
     const party = parties.get("starter");
     if (!party) throw new Error("no starter party");
     let state = createCombat(
       content,
       encounterSetup(content, {
         encounter: "goblin-raid",
-        party: [party.leader, ...party.companions].map((id) => presets.get(id) as never),
+        party: [party.leader, ...party.companions].map((id) => builds.get(id) as never),
         seed: 2,
       }),
     );
@@ -245,5 +245,44 @@ describe("companions call out", () => {
     expect(of(events, "said").filter((e) => e.kind === "fallen")).toEqual([
       expect.objectContaining({ unit: "p4", text: "No! Get up!" }),
     ]);
+  });
+
+  it("companions who are related have lines of their own for each other", () => {
+    /** What Quill says when Dorn goes down, being friends with `friend`. */
+    const lineFor = (friend: string) => {
+      const bonds = [
+        { companion: friend, about: "Old friends.", lines: { fallen: ["Not you! Get up!"] } },
+      ];
+      const data = {
+        ...content,
+        companions: content.companions.map((c) => (c.id === "quill" ? { ...c, bonds } : c)),
+      };
+      const sc = scene(
+        {
+          brakk: [0, 0],
+          companions: { dorn: [3, 0], quill: [2, 0] },
+          monsters: [["goblin-shieldbearer", [4, 0]]],
+        },
+        { content: data },
+      );
+      unit(sc, "dorn").hp = 1;
+      begin(sc, "m1", "goblin-club", "dorn");
+      return of(play(sc, 1.2), "said").find((e) => e.kind === "fallen")?.text;
+    };
+    expect(lineFor("dorn")).toBe("Not you! Get up!");
+    expect(lineFor("finch")).toBe("No! Get up!");
+  });
+
+  it("a mage says the words of a long spell in order, in a voice of its own", () => {
+    const sc = scene({
+      brakk: [-6, 0],
+      companions: { quill: [0, 0] },
+      monsters: [["goblin-shieldbearer", [5, 0]]],
+    });
+    begin(sc, "quill", "cinderfall", "m1");
+    const { lines } = content.companions.find((c) => c.id === "quill")!;
+    const said = of(play(sc, 9), "said");
+    expect(said.filter((e) => e.kind === "chant").map((e) => e.text)).toEqual(lines.chant);
+    expect(said.filter((e) => e.kind === "release").map((e) => e.text)).toEqual(lines.release);
   });
 });

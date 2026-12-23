@@ -1,4 +1,5 @@
-import type { Content } from "./schemas/index.ts";
+import { readyBuilds } from "./companions.ts";
+import type { CharacterBuild, Content } from "./schemas/index.ts";
 
 type ById<T> = ReadonlyMap<string, T>;
 
@@ -15,7 +16,9 @@ export interface ContentIndex {
   readonly items: ById<Content["items"][number]>;
   readonly monsters: ById<Content["monsters"][number]>;
   readonly encounters: ById<Content["encounters"][number]>;
-  readonly presets: ById<Content["presets"][number]>;
+  readonly companions: ById<Content["companions"][number]>;
+  /** Every ready-made build: the presets of the player's character and the companions. */
+  readonly builds: ById<CharacterBuild>;
   readonly parties: ById<Content["parties"][number]>;
   readonly materials: ById<Content["materials"][number]>;
   readonly supplies: ById<Content["supplies"][number]>;
@@ -50,7 +53,8 @@ export function indexContent(content: Content): ContentIndex {
       items: byId(content.items),
       monsters: byId(content.monsters),
       encounters: byId(content.encounters),
-      presets: byId(content.presets),
+      companions: byId(content.companions),
+      builds: byId(readyBuilds(content)),
       parties: byId(content.parties),
       materials: byId(content.materials),
       supplies: byId(content.supplies),

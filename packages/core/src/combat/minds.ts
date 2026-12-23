@@ -30,7 +30,7 @@ import {
 } from "./context.ts";
 import { bestSpot, startMove, stopMove } from "./moves.ts";
 import { behindShield, reachOf } from "./reach.ts";
-import { maySay, say } from "./talk.ts";
+import { linesOf, maySay, say } from "./talk.ts";
 import type { Plan, Unit } from "./types.ts";
 
 interface Choice {
@@ -141,8 +141,10 @@ function think(ctx: Ctx, unit: Unit, rules: Companion, coming: Danger[]): void {
     before?.kind === "fight" &&
     best.plan.kind === "support" &&
     monsters(s).every((m) => distance(bodyOf(s, m.id).pos, body.pos) > minds.secondFront);
-  const line = cleared && rules.lines.done ? "done" : best.line;
-  if (line && maySay(ctx, unit, line, best.urgent)) say(ctx, unit, line, rules.lines[line]);
+  const about = s.units[best.plan.on];
+  const line = cleared && linesOf(ctx, unit, "done", about) ? "done" : best.line;
+  if (line && maySay(ctx, unit, line, best.urgent))
+    say(ctx, unit, line, linesOf(ctx, unit, line, about));
 }
 
 /** The player's character has gone far: whatever happens here, go after them. */

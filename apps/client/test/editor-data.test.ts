@@ -21,6 +21,7 @@ import {
 import { linksOf } from "../src/editor/links.ts";
 import { findProblems } from "../src/editor/problems.ts";
 import { layoutTree } from "../src/editor/tree.ts";
+import { isLine, recordingOf } from "../src/editor/voices.ts";
 
 const collection = (id: string) => collections().find((c) => c.id === id)!;
 
@@ -100,6 +101,14 @@ describe("links between entries", () => {
     expect(linksOf(rawContent, collection("items")).get("occupies")).toBe("slots");
   });
 
+  it("offers companions for a bond, and skills for what is special about somebody", () => {
+    const links = linksOf(rawContent, collection("companions"));
+    expect(links.get("bonds.companion")).toBe("companions");
+    expect(links.get("special.skill")).toBe("skills");
+    expect(links.get("job")).toBe("jobs");
+    expect(links.get("personality.habits")).toBe("idles");
+  });
+
   it("does not take an entry's own id for a link", () => {
     for (const c of collections()) expect(linksOf(rawContent, c).has("id"), c.id).toBe(false);
   });
@@ -133,6 +142,30 @@ describe("problems", () => {
     expect(findProblems(raw)).toContainEqual(
       expect.objectContaining({ collection: "skills", entry: id }),
     );
+  });
+});
+
+describe("companions", () => {
+  const companions = entriesOf(rawContent, collection("companions"));
+
+  it("says who has spent more skill points than their level gives", () => {
+    const [id, first] = [...companions][0]!;
+    const value = { ...first, level: 1 };
+    const problems = findProblems(
+      applyDrafts(rawContent, [{ collection: "companions", entry: id, value, base: first }]),
+    );
+    expect(problems.length).toBeGreaterThan(0);
+    for (const p of problems)
+      expect(p).toMatchObject({ collection: "companions", entry: id, playable: true });
+  });
+
+  it("knows which lines have a voice", () => {
+    const [id, first] = [...companions][0]!;
+    const { join } = first.lines as { join: string[] };
+    expect(recordingOf(id, join[0]!)).toMatch(/^voices\/.+\.mp3$/);
+    expect(recordingOf(id, "Nobody ever said this.")).toBeNull();
+    expect(["lines.help.0", "bonds.1.lines.fallen.0"].every(isLine)).toBe(true);
+    expect(["lines.help", "about", "bonds.0.about"].some(isLine)).toBe(false);
   });
 });
 

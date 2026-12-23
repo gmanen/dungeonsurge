@@ -18,7 +18,7 @@ import {
 } from "./context.ts";
 import { applyStatus } from "./effects.ts";
 import { reachOf } from "./reach.ts";
-import { maySay, say, statusLines } from "./talk.ts";
+import { linesOf, maySay, say, statusLines } from "./talk.ts";
 import type { Unit } from "./types.ts";
 
 /** Leaves a status on an enemy, and lets a companion follow up on the player's, or the player on a companion's. */
@@ -54,7 +54,7 @@ export function lay(
     skill,
     status: status.status,
   });
-  const own = companionRules(content, unit)?.lines.setup;
+  const own = linesOf(ctx, unit, "setup");
   say(ctx, unit, "setup", own ?? statusLines(ctx, status.status)?.setup, { target });
 }
 
@@ -89,7 +89,7 @@ function answer(ctx: Ctx, target: Unit, status: string): void {
   s.answerReadyAt = s.time + every;
   ctx.out.push({ type: "answered", unit: unit.id, target: target.id, move, status });
   if (!maySay(ctx, unit, "payoff")) return;
-  const own = companionRules(content, unit)?.lines.payoff;
+  const own = linesOf(ctx, unit, "payoff");
   say(ctx, unit, "payoff", own ?? statusLines(ctx, status)?.payoff, { target });
 }
 

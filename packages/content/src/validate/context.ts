@@ -18,6 +18,7 @@ export interface CheckContext {
     readonly monsters: ReadonlySet<string>;
     readonly encounters: ReadonlySet<string>;
     readonly presets: ReadonlySet<string>;
+    readonly companions: ReadonlySet<string>;
     readonly parties: ReadonlySet<string>;
     readonly materials: ReadonlySet<string>;
     readonly supplies: ReadonlySet<string>;
@@ -51,6 +52,7 @@ export function createContext(c: Content, err: (message: string) => void): Check
     monsters: set(c.monsters),
     encounters: set(c.encounters),
     presets: set(c.presets),
+    companions: set(c.companions),
     parties: set(c.parties),
     materials: set(c.materials),
     supplies: set(c.supplies),

@@ -1,6 +1,7 @@
 /** What the combat rules share while one step resolves, and the questions they all ask. Never leaves the engine. */
 import {
   attackMove,
+  companionLike,
   indexContent,
   skillMove,
   skillPassives,
@@ -113,14 +114,10 @@ export const bodyOf = (s: CombatState, id: UnitId): Body => {
  */
 export function companionRules(content: Content, unit: Unit): Companion | undefined {
   if (unit.role !== "companion") return undefined;
-  const { companions } = content.combat;
-  const own = companions.find((c) => c.preset === unit.sourceId);
-  if (own) return own;
-  const { presets } = indexContent(content);
-  const like = companions.find((c) =>
-    presets.get(c.preset)?.jobs.some((job) => unit.tags.includes(job)),
-  );
-  return like && { ...like, lines: {} };
+  const like = companionLike(content, unit.sourceId, unit.tags);
+  if (!like || like.id === unit.sourceId) return like;
+  const { bonds: _, ...rest } = like;
+  return { ...rest, lines: {} };
 }
 
 export const monsterRules = (content: Content, unit: Unit): Monster | undefined =>

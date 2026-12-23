@@ -6,7 +6,7 @@
  *
  * A file that is missing or does not play is skipped: the words are on screen.
  */
-import { spokenLines, voiceFile, type Content, type SpokenKind } from "@dungeonsurge/content";
+import { spokenLines, voiceFile, type Content, type CompanionLine } from "@dungeonsurge/content";
 import type { UnitId } from "@dungeonsurge/core";
 import type { Cue } from "./cues.ts";
 import type { SoundSettings } from "./settings.ts";
@@ -36,7 +36,7 @@ const PREVIEW = "preview";
 interface Line {
   source: AudioBufferSourceNode;
   gain: GainNode;
-  kind: SpokenKind;
+  kind: CompanionLine;
 }
 
 export function createMixer(content: Content, settings: SoundSettings): Mixer {
@@ -168,7 +168,7 @@ export function createMixer(content: Content, settings: SoundSettings): Mixer {
     fadeOut(line.source, line.gain);
   }
 
-  function speak(unit: UnitId, file: string, kind: SpokenKind, pan: number): void {
+  function speak(unit: UnitId, file: string, kind: CompanionLine, pan: number): void {
     const buffer = ready.get(file);
     // One person at a time, but for a chant, which goes on under what the others say.
     for (const [other, line] of lines)
@@ -214,8 +214,7 @@ export function createMixer(content: Content, settings: SoundSettings): Mixer {
       for (const { id, takes } of sounds.sounds)
         for (let take = 1; take <= takes; take++) void load(effectFile(id, take));
       for (const speaker of speakers)
-        for (const { text } of spokenLines(content, speaker))
-          void load(voiceFile(content, speaker, text));
+        for (const { text } of spokenLines(content, speaker)) void load(voiceFile(speaker, text));
     },
     play(cues, pan) {
       if (!audio) return;

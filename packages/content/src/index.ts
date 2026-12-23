@@ -13,6 +13,7 @@ import statuses from "../data/statuses.json" with { type: "json" };
 import terrains from "../data/terrains.json" with { type: "json" };
 import encounters from "../data/encounters.json" with { type: "json" };
 import presets from "../data/presets.json" with { type: "json" };
+import companions from "../data/companions.json" with { type: "json" };
 import parties from "../data/parties.json" with { type: "json" };
 import materials from "../data/materials.json" with { type: "json" };
 import supplies from "../data/supplies.json" with { type: "json" };
@@ -29,6 +30,7 @@ import { validateContent } from "./validate/index.ts";
 export * from "./schemas/index.ts";
 export * from "./validate/index.ts";
 export * from "./jobs.ts";
+export * from "./companions.ts";
 export * from "./parties.ts";
 export * from "./scaling.ts";
 export * from "./lookup.ts";
@@ -51,6 +53,7 @@ export const rawContent = {
   monsters,
   encounters,
   presets,
+  companions,
   parties,
   materials,
   supplies,

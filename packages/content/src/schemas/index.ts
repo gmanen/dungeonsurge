@@ -12,6 +12,7 @@ import { z } from "zod";
 import { RaritySchema, SlotSchema, StatSchema } from "./basics.ts";
 import { CharacterBuildSchema, PartySchema } from "./builds.ts";
 import { CombatSchema } from "./combat.ts";
+import { CompanionSchema } from "./companions.ts";
 import { AffixSchema, ItemSchema } from "./gear.ts";
 import { JobSchema } from "./jobs.ts";
 import { EncounterSchema, MonsterSchema } from "./monsters.ts";
@@ -41,6 +42,7 @@ export * from "./monsters.ts";
 export * from "./rules.ts";
 export * from "./runs.ts";
 export * from "./combat.ts";
+export * from "./companions.ts";
 export * from "./sounds.ts";
 
 /** One key per file in `data/`. */
@@ -57,6 +59,7 @@ export const ContentSchema = z.strictObject({
   monsters: z.array(MonsterSchema),
   encounters: z.array(EncounterSchema),
   presets: z.array(CharacterBuildSchema),
+  companions: z.array(CompanionSchema),
   parties: z.array(PartySchema),
   materials: z.array(MaterialSchema),
   supplies: z.array(SupplySchema),

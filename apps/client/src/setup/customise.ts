@@ -271,7 +271,7 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
                 : kind === "job"
                   ? fresh(id)
                   : kind === "preset"
-                    ? index.presets.get(id ?? "")
+                    ? index.builds.get(id ?? "")
                     : library.get(id ?? "");
             if (next) startFrom(next);
           },

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  readyBuilds,
   buildHolder,
   companionJobs,
   indexContent,
@@ -47,7 +48,7 @@ import {
 const content = loadContent();
 /** The first preset in the data of each kind. */
 function presetOf(kind: "player" | "companion"): CharacterBuild {
-  const preset = content.presets.find((p) => buildHolder(content, p) === kind);
+  const preset = readyBuilds(content).find((p) => buildHolder(content, p) === kind);
   if (!preset) throw new Error(`the data has no ${kind} preset`);
   return preset;
 }
@@ -79,7 +80,7 @@ function activeSkillOf(job: Job): Skill {
 const index = indexContent(content);
 
 function preset(id: string): CharacterBuild {
-  const build = index.presets.get(id);
+  const build = index.builds.get(id);
   if (!build) throw new Error(`no preset "${id}" in the data`);
   return build;
 }
@@ -110,7 +111,7 @@ describe("what a build is worth, as the editor shows it", () => {
   it("every preset: the health, speed and stats of the unit that actually enters the fight", () => {
     const encounter = content.encounters[0];
     if (!encounter) throw new Error("the data has no encounter");
-    for (const build of content.presets) {
+    for (const build of readyBuilds(content)) {
       const result = buildResult(content, build);
       const state = createCombat(
         content,
@@ -349,7 +350,7 @@ describe("a companion in the editor (D22, D24)", () => {
   });
 
   it("the player's own loadout is ordered the same way: the order is the keys its skills are on", () => {
-    const build = content.presets.find(
+    const build = readyBuilds(content).find(
       (p) => buildHolder(content, p) === "player" && p.loadout.length >= 2,
     );
     if (!build) throw new Error("no player preset with two skills in its loadout");
@@ -455,7 +456,7 @@ describe("where an edited build goes", () => {
     expect(slot.build.id).toBe("custom-1");
     expect(slot.build.level).toBe(14);
     expect(slot.build.description).toBeUndefined();
-    expect(index.presets.has(slot.build.id)).toBe(false);
+    expect(index.builds.has(slot.build.id)).toBe(false);
     expect(library.list()).toEqual([slot.build]);
 
     // Editing it again keeps its id; another changed preset gets the next one.

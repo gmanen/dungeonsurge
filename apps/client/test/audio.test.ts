@@ -14,16 +14,16 @@ import { cuesFor } from "../src/audio/cues.ts";
 import { DEFAULT_SOUND, loadSoundSettings, SOUND_SETTINGS_KEY } from "../src/audio/settings.ts";
 
 const content = loadContent();
-const { presets } = indexContent(content);
+const { builds } = indexContent(content);
 const AUDIO = new URL("../public/audio/", import.meta.url);
 const preset = (id: string) => {
-  const build = presets.get(id);
+  const build = builds.get(id);
   if (!build) throw new Error(`unknown preset ${id}`);
   return build;
 };
 const ENCOUNTER = "goblin-raid";
 const LEADER_BUILD = "warrior-sword-and-board";
-const FOUR = ["shieldbearer-recruit", "marksman-recruit", "evoker-recruit"];
+const FOUR = ["dorn", "finch", "quill"];
 const begin = (companions: string[], seed = 1): CombatState => {
   const party = [LEADER_BUILD, ...companions].map(preset);
   return createCombat(content, encounterSetup(content, { encounter: ENCOUNTER, party, seed }));
@@ -37,10 +37,10 @@ describe("audio files", () => {
   const effects = content.sounds.sounds.flatMap((s) =>
     Array.from({ length: s.takes }, (_, i) => `effects/${s.id}-${i + 1}.mp3`),
   );
-  const voices = spokenLines(content).map((l) => voiceFile(content, l.speaker, l.text));
+  const voices = spokenLines(content).map((l) => voiceFile(l.speaker, l.text));
 
-  it("every effect and every line a companion can say has its file", () => {
-    expect([...effects, ...voices].filter((f) => !existsSync(new URL(f, AUDIO)))).toEqual([]);
+  it("every effect has its file; the data editor marks the lines that have none", () => {
+    expect(effects.filter((f) => !existsSync(new URL(f, AUDIO)))).toEqual([]);
   });
   it("no recording is left over from a line that has changed", () => {
     const known = new Set([...effects, ...voices]);
@@ -52,7 +52,7 @@ describe("audio files", () => {
   it("companions speak in a whole fight; only the shared callouts of a status have no recording", () => {
     const known = new Set(voices);
     const said = new Set<string>();
-    const trio = ["shieldbearer-recruit", "evoker-recruit", "chaplain-recruit"];
+    const trio = ["dorn", "quill", "odo"];
     for (const companions of [FOUR, trio]) {
       let s = begin(companions, 3);
       const rng = createRng(5);
@@ -84,7 +84,7 @@ describe("what a fight sounds like", () => {
   });
   it("ordinary attacks of companions and monsters are silent", () => {
     const attacks = [
-      ...content.combat.companions.flatMap((c) => c.attack ?? []),
+      ...content.companions.flatMap((c) => c.attack ?? []),
       ...content.monsters.map((m) => m.attack.move),
     ];
     for (const move of attacks)

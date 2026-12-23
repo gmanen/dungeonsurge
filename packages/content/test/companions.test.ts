@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import {
   answeredStatuses,
   buildHolder,
+  companionBuild,
   companionJobs,
   indexContent,
   isCompanionJob,
@@ -17,14 +18,15 @@ import {
   type CharacterBuild,
   type Skill,
 } from "../src/index.ts";
+import { issuesFor } from "./helpers.ts";
 
 const content = loadContent();
-const { skills, presets, statuses, terrains, items, affixes } = indexContent(content);
+const { skills, builds, statuses, terrains, items, affixes } = indexContent(content);
 const companions = companionJobs(content);
 const treeOf = (job: string): Skill[] => content.skills.filter((s) => s.job === job);
 const firstJobs = content.jobs.filter((j) => !isCompanionJob(j) && j.tier === 1);
-const recruits = content.presets.filter((p) => buildHolder(content, p) === "companion");
-const preset = (id: string): CharacterBuild => presets.get(id)!;
+const everyCompanion = content.companions.map(companionBuild);
+const preset = (id: string): CharacterBuild => builds.get(id)!;
 
 /** The statuses skills leave on enemies. */
 const onEnemies = (list: Iterable<Skill>): Set<string> =>
@@ -99,17 +101,17 @@ describe("companion jobs", () => {
   });
 });
 
-describe("preset companions", () => {
-  it("each job has a recruit at level 12 and a veteran at level 20, with a name of their own", () => {
-    for (const job of companions) {
-      expect(preset(`${job.id}-recruit`).level).toBe(12);
-      expect(preset(`${job.id}-veteran`).level).toBe(20);
-    }
-    expect(new Set(recruits.map((p) => p.name)).size).toBe(companions.length * 2);
+describe("the list of companions", () => {
+  it("each job has one at level 12 and one at level 20, with a name of their own", () => {
+    for (const job of companions)
+      expect(everyCompanion.filter((p) => p.jobs[0] === job.id).map((p) => p.level)).toEqual([
+        12, 20,
+      ]);
+    expect(new Set(everyCompanion.map((p) => p.name)).size).toBe(companions.length * 2);
   });
 
   it("each has spent one point per level in its own tree, and has a weapon", () => {
-    for (const build of recruits) {
+    for (const build of everyCompanion) {
       const spent = Object.values(build.skills).reduce((sum, level) => sum + level, 0);
       expect(spent, build.id).toBe(build.level * content.rules.character.pointsPerLevel);
       expect(
@@ -117,6 +119,64 @@ describe("preset companions", () => {
         build.id,
       ).toBe(true);
     }
+  });
+});
+
+describe("checks on companions", () => {
+  const fires = (mutate: (first: any, d: any) => void, text: string) =>
+    expect(issuesFor((d) => mutate(d.companions[0], d))).toContainEqual(
+      expect.stringContaining(text),
+    );
+  /** Gives the first companion a skill of its own. */
+  const special = (d: any, extra: object) => {
+    const { move } = d.skills.find((s: any) => s.use?.when === "attack");
+    const oath = { id: "oath", name: "Oath", kind: "active", maxLevel: 1, prerequisites: [] };
+    d.skills.push({ ...oath, description: "Strikes.", move, ...extra });
+    d.companions[0].special = { about: "Keeps an oath.", skill: "oath" };
+  };
+  const use = { when: "attack" };
+
+  it("a companion holds a companion job, and a preset never does", () => {
+    fires((c) => (c.job = "pirate"), 'companions.dorn.job: unknown job "pirate"');
+    fires((c) => (c.job = "warrior"), "is a job of the player's");
+    fires((c, d) => (d.presets[0].jobs = [c.job]), "companions go in companions.json");
+  });
+  it("only companions have a personality, and what they like exists", () => {
+    fires((c, d) => (d.presets[0].personality = c.personality), "only companions have");
+    fires((c) => (c.personality.interests = ["gossip"]), 'unknown interest "gossip"');
+    fires((c) => (c.personality.habits = ["snoring"]), 'unknown habit "snoring"');
+  });
+  it("a companion is one person: no preset or other companion has its id", () => {
+    fires((c, d) => (d.presets[0].id = c.id), "a preset has the same id");
+    fires((c, d) => d.companions.push({ ...c }), 'companions: duplicate id "dorn"');
+  });
+  it("its gear and skills exist, and it attacks with a skill it knows", () => {
+    fires((c) => (c.equipment[0].item = "excalibur"), 'unknown item "excalibur"');
+    fires((c) => (c.attack = "toughness"), "is not an active skill");
+    fires((c) => (c.attack = "swipe"), 'has not learned "swipe"');
+  });
+  it("what is special about it is a skill of nobody else's that it can use by itself", () => {
+    expect(issuesFor((d) => special(d, { use }))).toEqual([]);
+    fires((c) => (c.special = { about: "x", skill: "oath" }), 'unknown skill "oath"');
+    fires((_, d) => special(d, {}), "needs a use");
+    fires((_, d) => special(d, { use, job: "evoker" }), "others can learn it");
+    fires((c, d) => {
+      special(d, { use });
+      d.companions[1].special = c.special;
+    }, "is also what is special about");
+  });
+  it("only a bond's lines name somebody, and only the one it is with", () => {
+    const bond = (line: string, companion = "finch") => ({
+      companion,
+      about: "Old friends.",
+      lines: { help: [line] },
+    });
+    expect(issuesFor((d) => (d.companions[0].bonds = [bond("Finch, hold on!")]))).toEqual([]);
+    fires((c) => (c.bonds = [bond("Odo, hold on!")]), "names Odo");
+    fires((c) => (c.bonds = [bond("Hold on, {ally}!")]), "blank to fill in");
+    fires((c) => (c.bonds = [bond("Hold on!", "nobody")]), 'unknown companion "nobody"');
+    fires((c) => (c.bonds = [bond("Hold on!", "dorn")]), "no bond with itself");
+    fires((c) => (c.bonds = [bond("Hold on!"), bond("Wait!")]), "is listed twice");
   });
 });
 
@@ -137,7 +197,7 @@ describe("preset parties", () => {
     const leading = new Set(content.parties.flatMap((p) => preset(p.leader).jobs));
     for (const job of firstJobs) expect(leading.has(job.id), job.id).toBe(true);
     const used = new Set(content.parties.flatMap((p) => p.companions));
-    for (const c of recruits) expect(used.has(c.id), c.id).toBe(true);
+    for (const c of everyCompanion) expect(used.has(c.id), c.id).toBe(true);
   });
 
   it("each says its tactic in one line that names the leader", () => {

@@ -88,9 +88,9 @@ async function boot(root: HTMLElement, drafts: DraftStore): Promise<void> {
   const mixer = createMixer(content, loadSoundSettings(browserStorage()));
 
   /** A companion introduces itself when it is picked, to know its voice again in a fight. */
-  function introduce(preset: string): void {
-    const line = content.combat.companions.find((c) => c.preset === preset)?.lines.join?.[0];
-    if (line) mixer.preview(voiceFile(content, preset, line));
+  function introduce(companion: string): void {
+    const line = content.companions.find((c) => c.id === companion)?.lines.join?.[0];
+    if (line) mixer.preview(voiceFile(companion, line));
   }
 
   /** Keeps the address bar a link to what is on screen, where the page is allowed to. */
@@ -139,6 +139,7 @@ async function boot(root: HTMLElement, drafts: DraftStore): Promise<void> {
     screen = openEditor({
       root,
       store: drafts,
+      hear: (file) => mixer.preview(file),
       onBack: () => {
         if (sameData(before, drafts.list())) return showSetup();
         screen?.close();

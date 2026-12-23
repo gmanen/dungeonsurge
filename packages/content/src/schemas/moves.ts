@@ -109,6 +109,7 @@ export const MoveSchema = z.strictObject({
   /**
    * A long spell. Being struck does not stop it, but sets it back, and breaks
    * it after so many hits. `targets`: worth starting for this many enemies.
+   * What is said around it is in each companion's lines.
    */
   long: z
     .strictObject({
@@ -117,10 +118,6 @@ export const MoveSchema = z.strictObject({
       /** The place it falls on no longer moves this long before it does. */
       lockBefore: Seconds,
       targets: PositiveInt,
-      ask: Lines,
-      chant: Lines,
-      release: Lines,
-      broken: Lines,
     })
     .optional(),
   /** Heals by this share of max HP, more with `stat` (`rules.combat.healPerStat`). */

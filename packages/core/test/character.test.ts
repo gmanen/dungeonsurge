@@ -1,11 +1,16 @@
 /** From a build to the unit that fights: stats, attack, armor, skills, loadout and on-hit effects. */
-import type { CharacterBuild, Content, ItemInstance } from "@dungeonsurge/content";
+import {
+  readyBuilds,
+  type CharacterBuild,
+  type Content,
+  type ItemInstance,
+} from "@dungeonsurge/content";
 import { describe, expect, it } from "vitest";
-import { buildUnitSpec, jobPoints, knownSkills } from "../src/index.ts";
+import { buildUnitSpec, jobPoints, knownSkills, validateBuild } from "../src/index.ts";
 import { content } from "./helpers.ts";
 
 const preset = (id: string): CharacterBuild => {
-  const build = content.presets.find((p) => p.id === id);
+  const build = readyBuilds(content).find((p) => p.id === id);
   if (!build) throw new Error(`no preset ${id}`);
   return JSON.parse(JSON.stringify(build)) as CharacterBuild;
 };
@@ -274,5 +279,27 @@ describe("skills and loadout of the unit", () => {
       "shield-block": 1,
       "battle-instinct": 1,
     });
+  });
+
+  it("a companion knows what is special about it for no points, and nobody else does", () => {
+    const withOath = contentWith((c) => {
+      c.skills.push({
+        id: "oath",
+        name: "Oath",
+        kind: "passive",
+        maxLevel: 1,
+        prerequisites: [],
+        description: "Harder to bring down.",
+        passive: [{ type: "maxHp", amount: 25 }],
+      });
+      c.companions.find((x) => x.id === "dorn")!.special = { about: "Stubborn.", skill: "oath" };
+    });
+    const build = (c: Content, id: string) => readyBuilds(c).find((b) => b.id === id)!;
+    const dorn = build(withOath, "dorn");
+    expect(validateBuild(withOath, dorn)).toEqual([]);
+    expect(buildUnitSpec(withOath, dorn).maxHp).toBe(
+      buildUnitSpec(content, build(content, "dorn")).maxHp + 25,
+    );
+    expect(knownSkills(withOath, build(withOath, "hale")).oath).toBeUndefined();
   });
 });

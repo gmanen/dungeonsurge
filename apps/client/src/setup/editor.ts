@@ -200,7 +200,7 @@ export function slotForBuild(
   library: BuildLibrary,
   build: CharacterBuild,
 ): SlotChoice {
-  const preset = indexContent(content).presets.get(build.id);
+  const preset = indexContent(content).builds.get(build.id);
   if (preset && sameBuild(preset, build)) return { kind: "preset", id: preset.id };
 
   // A preset's one-line pitch no longer describes a build that was changed.
