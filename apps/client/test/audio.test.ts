@@ -75,12 +75,17 @@ describe("what a fight sounds like", () => {
 
   it("the player's own blows are louder than the companions'", () => {
     expect(cues({ type: "moveStarted", unit: LEADER, move: "blade-1", seconds: 0.1 })).toEqual([
-      { type: "sound", sound: "blade-swing", volume: sides.leader, at: LEADER },
+      { type: "sound", sound: "slash", volume: sides.leader, at: LEADER },
     ]);
-    expect(cues({ type: "moveStruck", unit: DORN, move: "dorn-strike", hit: [] })).toEqual([
-      { type: "sound", sound: "blade-swing", volume: sides.companions, at: DORN },
+    expect(cues({ type: "moveStarted", unit: DORN, move: "sunder", seconds: 0.4 })).toEqual([
+      { type: "sound", sound: "great-slash", volume: sides.companions, at: DORN },
     ]);
     expect(sides.leader).toBeGreaterThan(sides.companions);
+  });
+  it("ordinary attacks of companions and monsters are silent", () => {
+    const attacks = [...content.brawl.companions, ...content.brawl.monsters].map((u) => u.attack);
+    for (const move of attacks)
+      expect(cues({ type: "moveStarted", unit: DORN, move, seconds: 0.5 })).toEqual([]);
   });
   it("a long spell swells until it falls or is given up", () => {
     const start = cues({ type: "moveStarted", unit: QUILL, move: "cinderfall", seconds: 8 });
