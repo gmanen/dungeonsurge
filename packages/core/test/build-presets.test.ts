@@ -1,5 +1,11 @@
 /** The preset builds and parties of the sandbox: all legal, and different from each other. */
-import { buildHolder, indexContent, partyMembers } from "@dungeonsurge/content";
+import {
+  companionBuild,
+  readyBuilds,
+  buildHolder,
+  indexContent,
+  partyMembers,
+} from "@dungeonsurge/content";
 import { describe, expect, it } from "vitest";
 import {
   autoInput,
@@ -15,15 +21,16 @@ import {
 import { content } from "./helpers.ts";
 
 const index = indexContent(content);
-const playerPresets = content.presets.filter((p) => buildHolder(content, p) === "player");
-const companionPresets = content.presets.filter((p) => buildHolder(content, p) === "companion");
+const playerPresets = content.presets;
+const companionPresets = content.companions.map(companionBuild);
+const everybody = readyBuilds(content);
 
 /** The highest tier among the jobs a preset holds: 1 = first job, 2 = second job. */
 const tierOf = (presetId: string): number =>
-  Math.max(...(index.presets.get(presetId)?.jobs ?? []).map((j) => index.jobs.get(j)?.tier ?? 0));
+  Math.max(...(index.builds.get(presetId)?.jobs ?? []).map((j) => index.jobs.get(j)?.tier ?? 0));
 
 describe("preset builds", () => {
-  it.each(content.presets.map((p) => [p.id, p] as const))("%s is a legal build", (_id, build) => {
+  it.each(everybody.map((p) => [p.id, p] as const))("%s is a legal build", (_id, build) => {
     expect(validateBuild(content, build)).toEqual([]);
   });
 
@@ -109,7 +116,7 @@ describe("preset builds", () => {
   });
 
   it("play differently: no two fight with the same attack, loadout and on-hit effects", () => {
-    const signatures = content.presets.map((build) => {
+    const signatures = everybody.map((build) => {
       const unit = buildUnitSpec(content, build);
       return JSON.stringify([
         unit.attack,
@@ -119,11 +126,11 @@ describe("preset builds", () => {
         unit.armor,
       ]);
     });
-    expect(new Set(signatures).size).toBe(content.presets.length);
+    expect(new Set(signatures).size).toBe(everybody.length);
   });
 
   it("cover melee, reach and ranged weapons, shields and two-handers", () => {
-    const units = content.presets.map((build) => buildUnitSpec(content, build));
+    const units = everybody.map((build) => buildUnitSpec(content, build));
     const strikes = new Set(units.map((u) => u.strike));
     for (const strike of ["sword-strike", "spear-strike", "bow-strike"])
       expect(strikes).toContain(strike);

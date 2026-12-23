@@ -29,7 +29,7 @@ export function starterParty(): CharacterBuild[] {
   const index = indexContent(content);
   const party = index.parties.get("starter");
   if (!party) throw new Error("no starter party");
-  return [party.leader, ...party.companions].map((id) => index.presets.get(id) as CharacterBuild);
+  return [party.leader, ...party.companions].map((id) => index.builds.get(id) as CharacterBuild);
 }
 
 export interface AsciiRoom {

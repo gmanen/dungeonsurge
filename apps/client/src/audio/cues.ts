@@ -4,7 +4,7 @@ import {
   type Content,
   type MoveSounds,
   type SoundMoment,
-  type SpokenKind,
+  type CompanionLine,
 } from "@dungeonsurge/content";
 import type { CombatEvent, CombatState, UnitId } from "@dungeonsurge/core";
 
@@ -14,7 +14,7 @@ export type Cue =
   /** A sound that swells for `seconds`, until `stopSwell` for the same unit. */
   | { type: "swell"; sound: string; volume: number; at: UnitId; seconds: number }
   | { type: "stopSwell"; at: UnitId }
-  | { type: "voice"; file: string; kind: SpokenKind; at: UnitId };
+  | { type: "voice"; file: string; kind: CompanionLine; at: UnitId };
 
 /** What `events`, which led to `s`, sound like. The same sound from the same side is heard once. */
 export function cuesFor(content: Content, s: CombatState, events: readonly CombatEvent[]): Cue[] {
@@ -82,7 +82,7 @@ export function cuesFor(content: Content, s: CombatState, events: readonly Comba
         if (speaker)
           cues.push({
             type: "voice",
-            file: voiceFile(content, speaker, e.text),
+            file: voiceFile(speaker, e.text),
             kind: e.kind,
             at: e.unit,
           });

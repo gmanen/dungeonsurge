@@ -113,7 +113,7 @@ describe("validation of M1 combat data", () => {
       expect.stringContaining('unknown item "excalibur"'),
     );
     expect(issuesFor((d) => d.parties[0].companions.push("nobody"))).toContainEqual(
-      expect.stringContaining('unknown preset "nobody"'),
+      expect.stringContaining('unknown companion "nobody"'),
     );
   });
 

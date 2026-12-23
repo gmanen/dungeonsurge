@@ -44,8 +44,9 @@ The data files, each under the same key in `Content`:
 | `items.json`       | Item bases, with the `salvage` materials each gives when disassembled.                                                                                                                                           |
 | `monsters.json`    | Monster kinds: stats, attack, skills, how they fight, their look.                                                                                                                                                |
 | `encounters.json`  | Fights: the room, where the player's party and the monsters start, `waves` that come later, elites (D14), recommended party level.                                                                               |
-| `presets.json`     | Ready-made character builds. Companion builds have a `personality` (`interests` and `habits` ids).                                                                                                               |
-| `parties.json`     | Parties of four presets.                                                                                                                                                                                         |
+| `presets.json`     | Ready-made builds for the player's character.                                                                                                                                                                    |
+| `companions.json`  | The people who can come along, one entry each: look, `personality`, fighting style, build, what is `special` about them, voice `lines` and `bonds`.                                                              |
+| `parties.json`     | Parties of four: a preset and three companions.                                                                                                                                                                  |
 | `materials.json`   | Crafting materials, each of a rarity (D12, D13): looted or salvaged from gear.                                                                                                                                   |
 | `supplies.json`    | What a party carries and uses up in a run (D16): heal, rest, survey.                                                                                                                                             |
 | `loot.json`        | Loot tables: rolls and weighted entries (an item, a material, a supply, nothing).                                                                                                                                |
@@ -55,7 +56,7 @@ The data files, each under the same key in `Content`:
 | `biomes.json`      | The look of a kind of place: floor and wall colours, weighted props, props per room, light props, share of lit rooms, corridor lights, corridor width.                                                           |
 | `rooms.json`       | Room templates: `radius` range, encounter pool, fight loot, `chest` (a prop and a chance), `camp` (a prop), boss flag.                                                                                           |
 | `territories.json` | How runs are generated: `biome`, main `path` (`legs`, `roomsPerLeg`), side paths (`branches`), entrance, forced rooms (`farthest`, `middle`, `near`, `branch`), filler, `loops`, starting supplies.              |
-| `combat.json`      | How fights feel: ticks, the dodge, turns to strike, answers and openings, how companions think (`minds`), weapon `styles`, `moves`, each `companions` entry's weights and lines.                                 |
+| `combat.json`      | How fights feel: ticks, the dodge, turns to strike, answers and openings, how companions think (`minds`), weapon `styles`, `moves`.                                                                              |
 | `sounds.json`      | Which sound plays when: takes, volumes, what each move sounds like.                                                                                                                                              |
 | `rules.json`       | Tuning numbers: combat formulas, loadout limit, elite bonuses, the run (`run`: clock, XP, injuries; `run.explore`: torch, sight, monster sight, escape, follow, companion roaming and props, walk factor).       |
 
@@ -166,9 +167,28 @@ query here.
 ### Voices and sounds
 
 - **What plays when** is `sounds.json` (schema `schemas/sounds.ts`, checks `validate/sounds.ts`): the sounds, what each move sounds like when it starts, goes on (`during`), lands and strikes somebody, and the other moments (a wave, a dodge...). `apps/client/src/audio/cues.ts` turns a step's events into cues; `mixer.ts` plays them with Web Audio: panned to where the speaker stands, one line at a time (a chant goes on, quieter, under the others), effects lowered while somebody speaks.
-- **Files** are in `apps/client/public/audio`: `effects/<sound>-<take>.mp3` and `voices/<name>/<the line>.mp3`. A voice is looked up by speaker and words (`voiceFile` in `packages/content/src/voices.ts`), so another recording only has to take the old one's name.
-- **After changing a line** in `combat.json` (or a status's `callouts` in `statuses.json`), a client test names the recordings that are missing or left over. A line or a move without a sound is silent: the line still shows as text. `npx tsx tools/audio/lines.ts` lists every line with its file; `tools/audio/cast.json` describes each voice.
+- **Files** are in `apps/client/public/audio`: `effects/<sound>-<take>.mp3` and `voices/<companion id>/<the line>.mp3`. A voice is looked up by speaker and words (`voiceFile` in `packages/content/src/voices.ts`), so another recording only has to take the old one's name.
+- **After changing a line** in `companions.json`, a client test names the recordings that are left over, and the data editor marks the lines that have none. A line or a move without a sound is silent: the line still shows as text. `npx tsx tools/audio/lines.ts` lists every line with its file and whether it is recorded; `tools/audio/cast.json` describes each voice.
 - **Where they come from.** Voices: Qwen3-TTS 1.7B (Apache 2.0), on a PC with a graphics card. VoiceDesign makes a voice from the `description` in `cast.json`, saying its `sample`; Base then says every line in that voice, three takes each. `takes.json` names the take in use and `tools/audio/takes.py` trims and levels it (and lowers Dorn's). For a new line without such a PC, `tools/audio/voices.py` records a stand-in with Kokoro-82M (Apache 2.0). Effects: `tools/audio/effects.py`, layers of real recordings (blades, fire, thunder, drums, harp and strings), all CC0 and listed in `tools/audio/SOURCES.md`. All of it may be used in a game that is sold.
+
+### Companions
+
+`companions.json` is a list of people, not of kinds. Everything about one of
+them is in one entry; `companionBuild` (`packages/content/src/companions.ts`)
+gives the part that is a character build, and `indexContent(content).builds`
+holds the presets and the companions together.
+
+- **Lines** name nobody, since the party depends on the run. The validator
+  refuses names. The long spell's words (`ask`, `chant`, `release`, `broken`)
+  are the companion's, not the skill's.
+- **`bonds`**: a companion related to another has lines about them, said in
+  place of its usual ones when it covers, helps, heals, joins or loses that
+  one. Only these may use a name, and only the other's.
+- **`special`**: what only this one has: a sentence for the player and, if it
+  does something, a `skill` that belongs to no job. It is known at level 1 and
+  costs no points.
+- A companion the player builds by hand fights like the first one of its job
+  and has no lines.
 
 ## Characters (`packages/core/src/character`)
 
@@ -698,5 +718,9 @@ all with one form.
   if the data would be invalid, and leaves out entries that changed in the
   repository since, unless `--force`. Then open a pull request as usual. Once a
   build with the change is published, the page drops the draft by itself.
+- **Companions:** the form plays each line that has a recording and marks those
+  that do not (`voices.ts`, from the files in `public/audio`). A build that
+  breaks the rules of the game (too many points, a missing prerequisite) is
+  explained too; the game runs, but nobody can pick that companion.
 - An entry's id never changes in the editor, since other data and voice files
   refer to it: change its name instead.

@@ -57,7 +57,7 @@ export function partyBuilds(content: Content, partyId: string): CharacterBuild[]
   const party = index.parties.get(partyId);
   if (!party) throw new Error(`unknown party "${partyId}"`);
   return partyMembers(party).map((id) => {
-    const build = index.presets.get(id);
+    const build = index.builds.get(id);
     if (!build) throw new Error(`unknown preset "${id}"`);
     return build;
   });

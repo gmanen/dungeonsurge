@@ -1,0 +1,632 @@
+[
+  {
+    "id": "dorn",
+    "name": "Dorn",
+    "job": "shieldbearer",
+    "about": "Shield. Takes enemies on by himself, guards spellcasters, and shelters the party from big blows.",
+    "appearance": {
+      "hair": "short",
+      "hairColor": "#a85a2c",
+      "skin": "#e4ae84",
+      "eyes": "#6a5030",
+      "model": "dorn"
+    },
+    "personality": {
+      "interests": ["stones", "containers"],
+      "habits": ["fold-arms", "practise"]
+    },
+    "lines": {
+      "front": ["These are mine! You take the others!", "I'll hold this side!"],
+      "cover": ["Nobody gets past me!", "I've got you. Keep going!"],
+      "shelter": ["Behind me, now!", "Get behind the shield!"],
+      "help": ["Hold on, I'm coming!", "Leave them! Fight me!"],
+      "done": ["This side's clear! Coming to you!"],
+      "setup": ["Its armour's cracked! Hit it!", "I broke its guard! Strike now!"],
+      "payoff": ["It's weak! I'm charging!", "Stand clear, I'm going in!"],
+      "hurt": ["I can't hold them much longer!"],
+      "fallen": ["One of us is down!", "We've lost one! Stand fast!"],
+      "join": ["Stay behind my shield."]
+    },
+    "speed": 2.9,
+    "distance": 1.2,
+    "every": 2.6,
+    "weights": {
+      "front": 1.0,
+      "support": 0.5,
+      "cover": 1.0,
+      "heal": 0
+    },
+    "level": 12,
+    "skills": {
+      "guard-leader": 1,
+      "exploit-weakness": 3,
+      "bulwark": 2,
+      "shield-wall": 2,
+      "challenge": 1,
+      "shield-bash": 1,
+      "sunder": 1,
+      "gash": 1
+    },
+    "loadout": ["challenge", "sunder", "gash", "exploit-weakness", "shield-bash"],
+    "equipment": [
+      {
+        "item": "short-sword",
+        "rarity": "common",
+        "affixes": []
+      },
+      {
+        "item": "wooden-shield",
+        "rarity": "common",
+        "affixes": []
+      },
+      {
+        "item": "leather-cap",
+        "rarity": "uncommon",
+        "affixes": ["of-precision"]
+      },
+      {
+        "item": "leather-vest",
+        "rarity": "uncommon",
+        "affixes": ["of-the-bear"]
+      },
+      {
+        "item": "leather-boots",
+        "rarity": "common",
+        "affixes": []
+      }
+    ]
+  },
+  {
+    "id": "finch",
+    "name": "Finch",
+    "job": "marksman",
+    "about": "Bow. Supports whoever has too many enemies on them.",
+    "appearance": {
+      "hair": "swept",
+      "hairColor": "#d8a040",
+      "skin": "#f0c49c",
+      "eyes": "#4a8a4a",
+      "model": "finch"
+    },
+    "personality": {
+      "interests": ["shiny", "curios"],
+      "habits": ["toss", "scan"]
+    },
+    "lines": {
+      "cover": ["I'll watch your side.", "Keep casting, I'll pick them off."],
+      "help": ["I see them on you!", "Covering you!"],
+      "regroup": ["Behind the shield? Yes please!", "Coming, coming!"],
+      "payoff": ["It's bleeding! Mine!", "Good cut! I'll finish it!"],
+      "hurt": ["Ow! They're on me! A little help?"],
+      "fallen": ["Somebody's down! Hang on!"],
+      "join": ["Best bow you'll ever meet."]
+    },
+    "speed": 2.8,
+    "distance": 4.5,
+    "every": 3.4,
+    "weights": {
+      "front": 0.1,
+      "support": 1.0,
+      "cover": 0.7,
+      "heal": 0
+    },
+    "level": 12,
+    "skills": {
+      "suppressing-fire": 2,
+      "leave-him-alone": 2,
+      "wounded-prey": 3,
+      "sitting-duck": 2,
+      "crossfire": 1,
+      "mark-target": 1,
+      "crippling-shot": 1
+    },
+    "loadout": [
+      "leave-him-alone",
+      "suppressing-fire",
+      "mark-target",
+      "crippling-shot",
+      "wounded-prey",
+      "sitting-duck"
+    ],
+    "equipment": [
+      {
+        "item": "shortbow",
+        "rarity": "uncommon",
+        "affixes": ["of-precision"]
+      },
+      {
+        "item": "leather-cap",
+        "rarity": "common",
+        "affixes": []
+      },
+      {
+        "item": "scout-leathers",
+        "rarity": "common",
+        "affixes": []
+      },
+      {
+        "item": "leather-boots",
+        "rarity": "common",
+        "affixes": []
+      }
+    ]
+  },
+  {
+    "id": "odo",
+    "name": "Odo",
+    "job": "chaplain",
+    "about": "Healer. Stays close to whoever is hurt.",
+    "appearance": {
+      "hair": "bald",
+      "hairColor": "#3c2c20",
+      "skin": "#7c4c32",
+      "eyes": "#5a4030",
+      "model": "odo"
+    },
+    "personality": {
+      "interests": ["books", "curios"],
+      "habits": ["meditate", "sit-read"]
+    },
+    "lines": {
+      "help": ["Stay standing, friend.", "Breathe. I'm with you."],
+      "cover": ["Speak your piece. I'm here."],
+      "heal": ["Easy now. Let me see that.", "Up you get."],
+      "regroup": ["Room for one more?"],
+      "hurt": ["I could use a hand here!"],
+      "fallen": ["One of ours has fallen!"],
+      "join": ["I'll keep you standing."]
+    },
+    "speed": 2.6,
+    "distance": 4,
+    "attack": "rebuke",
+    "every": 4,
+    "weights": {
+      "front": 0.1,
+      "support": 0.8,
+      "cover": 0.5,
+      "heal": 1.0
+    },
+    "level": 12,
+    "skills": {
+      "mend": 3,
+      "purify": 1,
+      "succor": 2,
+      "rebuke": 2,
+      "condemn": 2,
+      "benediction": 1,
+      "exhort": 1
+    },
+    "loadout": ["mend", "purify", "benediction", "exhort", "succor", "condemn", "rebuke"],
+    "equipment": [
+      {
+        "item": "mace",
+        "rarity": "common",
+        "affixes": []
+      },
+      {
+        "item": "wooden-shield",
+        "rarity": "common",
+        "affixes": []
+      },
+      {
+        "item": "vestments",
+        "rarity": "uncommon",
+        "affixes": ["of-devotion"]
+      },
+      {
+        "item": "leather-boots",
+        "rarity": "common",
+        "affixes": []
+      }
+    ]
+  },
+  {
+    "id": "quill",
+    "name": "Quill",
+    "job": "evoker",
+    "about": "Mage. Now and then attempts a huge, slow spell, and needs time to finish it.",
+    "appearance": {
+      "hair": "spiky",
+      "hairColor": "#e06a2c",
+      "skin": "#f4cca8",
+      "eyes": "#d08a20",
+      "parts": {
+        "hair": "bob",
+        "face": "bright",
+        "ears": "round"
+      }
+    },
+    "personality": {
+      "interests": ["books", "shiny"],
+      "habits": ["sit-read", "trace"]
+    },
+    "lines": {
+      "help": ["Hands off my friends!", "Leave them alone!"],
+      "regroup": ["Make room, make room!"],
+      "hurt": ["Get them away from me!"],
+      "fallen": ["No! Get up!"],
+      "join": ["Give me time, and I'll burn it all."],
+      "ask": [
+        "Give me some time, I'll blast them off!",
+        "Keep them off me! This one's going to be big!",
+        "Nobody interrupts me now. Nobody!"
+      ],
+      "chant": [
+        "Ember that slept beneath the first mountain...",
+        "...wake, and remember the sky you fell from...",
+        "...let this hall be your hearth!"
+      ],
+      "release": ["CINDERFALL!"],
+      "broken": ["No, no, I lost the words!", "I was nearly there!"]
+    },
+    "speed": 2.5,
+    "distance": 5,
+    "attack": "arcane-bolt",
+    "every": 4,
+    "weights": {
+      "front": 0,
+      "support": 0.7,
+      "cover": 0.2,
+      "heal": 0
+    },
+    "level": 12,
+    "skills": {
+      "arcane-bolt": 2,
+      "resonance": 1,
+      "fan-the-flames": 2,
+      "shatter": 2,
+      "aggravate": 3,
+      "chill": 1,
+      "bind": 1
+    },
+    "loadout": ["bind", "chill", "fan-the-flames", "shatter", "aggravate", "arcane-bolt"],
+    "equipment": [
+      {
+        "item": "wand",
+        "rarity": "common",
+        "affixes": []
+      },
+      {
+        "item": "crystal-orb",
+        "rarity": "uncommon",
+        "affixes": ["of-insight"]
+      },
+      {
+        "item": "leather-cap",
+        "rarity": "common",
+        "affixes": []
+      },
+      {
+        "item": "apprentice-robe",
+        "rarity": "common",
+        "affixes": []
+      },
+      {
+        "item": "leather-boots",
+        "rarity": "common",
+        "affixes": []
+      }
+    ]
+  },
+  {
+    "id": "hale",
+    "name": "Hale",
+    "job": "shieldbearer",
+    "about": "Shield and plate. Holds a front alone and shelters the party from big blows.",
+    "appearance": {
+      "hair": "spiky",
+      "hairColor": "#8a8c94",
+      "skin": "#a8704c",
+      "eyes": "#3a6a8a",
+      "parts": {
+        "hair": "bob",
+        "face": "calm",
+        "ears": "round"
+      }
+    },
+    "personality": {
+      "interests": ["stones", "containers"],
+      "habits": ["fold-arms", "sit"]
+    },
+    "lines": {},
+    "speed": 2.9,
+    "distance": 1.2,
+    "every": 2.6,
+    "weights": {
+      "front": 1.0,
+      "support": 0.5,
+      "cover": 1.0,
+      "heal": 0
+    },
+    "level": 20,
+    "skills": {
+      "guard-leader": 1,
+      "exploit-weakness": 5,
+      "bulwark": 4,
+      "shield-wall": 3,
+      "challenge": 1,
+      "shield-bash": 3,
+      "sunder": 2,
+      "gash": 1
+    },
+    "loadout": ["exploit-weakness", "shield-bash", "sunder", "gash", "challenge"],
+    "equipment": [
+      {
+        "item": "short-sword",
+        "rarity": "uncommon",
+        "affixes": ["of-precision"]
+      },
+      {
+        "item": "tower-shield",
+        "rarity": "common",
+        "affixes": []
+      },
+      {
+        "item": "iron-helm",
+        "rarity": "uncommon",
+        "affixes": ["of-the-bear"]
+      },
+      {
+        "item": "plate-armor",
+        "rarity": "uncommon",
+        "affixes": ["of-the-bear"]
+      },
+      {
+        "item": "iron-gauntlets",
+        "rarity": "common",
+        "affixes": []
+      },
+      {
+        "item": "leather-boots",
+        "rarity": "common",
+        "affixes": []
+      }
+    ]
+  },
+  {
+    "id": "rhosyn",
+    "name": "Rhosyn",
+    "job": "marksman",
+    "about": "Longbow. Covers whoever is in trouble and finishes the wounded.",
+    "appearance": {
+      "hair": "long",
+      "hairColor": "#8c3a24",
+      "skin": "#dca47c",
+      "eyes": "#3a9a5a",
+      "parts": {
+        "hair": "ponytail",
+        "face": "stern",
+        "ears": "pointed"
+      }
+    },
+    "personality": {
+      "interests": ["shiny", "curios"],
+      "habits": ["toss", "trace"]
+    },
+    "lines": {},
+    "speed": 2.8,
+    "distance": 4.5,
+    "every": 3.4,
+    "weights": {
+      "front": 0.1,
+      "support": 1.0,
+      "cover": 0.7,
+      "heal": 0
+    },
+    "level": 20,
+    "skills": {
+      "suppressing-fire": 3,
+      "leave-him-alone": 3,
+      "wounded-prey": 5,
+      "sitting-duck": 3,
+      "crossfire": 1,
+      "finishing-shot": 2,
+      "mark-target": 1,
+      "crippling-shot": 2
+    },
+    "loadout": [
+      "leave-him-alone",
+      "suppressing-fire",
+      "mark-target",
+      "crippling-shot",
+      "wounded-prey",
+      "sitting-duck",
+      "finishing-shot"
+    ],
+    "equipment": [
+      {
+        "item": "longbow",
+        "rarity": "uncommon",
+        "affixes": ["long"]
+      },
+      {
+        "item": "leather-cap",
+        "rarity": "common",
+        "affixes": []
+      },
+      {
+        "item": "scout-leathers",
+        "rarity": "uncommon",
+        "affixes": ["of-the-bear"]
+      },
+      {
+        "item": "leather-leggings",
+        "rarity": "uncommon",
+        "affixes": ["of-swiftness"]
+      },
+      {
+        "item": "leather-boots",
+        "rarity": "common",
+        "affixes": []
+      }
+    ]
+  },
+  {
+    "id": "maren",
+    "name": "Maren",
+    "job": "chaplain",
+    "about": "Healer. Mends, wards and blesses whoever is in the thick of it.",
+    "appearance": {
+      "hair": "bun",
+      "hairColor": "#e6cfa0",
+      "skin": "#f4d2b8",
+      "eyes": "#5a7ac0",
+      "parts": {
+        "hair": "flowing",
+        "face": "bright",
+        "ears": "round"
+      }
+    },
+    "personality": {
+      "interests": ["books", "curios"],
+      "habits": ["meditate", "warm-hands"]
+    },
+    "lines": {},
+    "speed": 2.6,
+    "distance": 4,
+    "attack": "rebuke",
+    "every": 4,
+    "weights": {
+      "front": 0.1,
+      "support": 0.8,
+      "cover": 0.5,
+      "heal": 1.0
+    },
+    "level": 20,
+    "skills": {
+      "mend": 5,
+      "purify": 2,
+      "succor": 3,
+      "ward": 2,
+      "rebuke": 2,
+      "condemn": 2,
+      "benediction": 2,
+      "exhort": 2
+    },
+    "loadout": ["mend", "purify", "ward", "benediction", "exhort", "succor", "condemn", "rebuke"],
+    "equipment": [
+      {
+        "item": "wand",
+        "rarity": "common",
+        "affixes": []
+      },
+      {
+        "item": "wooden-shield",
+        "rarity": "uncommon",
+        "affixes": ["of-devotion"]
+      },
+      {
+        "item": "leather-cap",
+        "rarity": "uncommon",
+        "affixes": ["of-insight"]
+      },
+      {
+        "item": "vestments",
+        "rarity": "uncommon",
+        "affixes": ["of-the-bear"]
+      },
+      {
+        "item": "leather-boots",
+        "rarity": "common",
+        "affixes": []
+      },
+      {
+        "item": "silver-amulet",
+        "rarity": "uncommon",
+        "affixes": ["of-devotion"]
+      }
+    ]
+  },
+  {
+    "id": "thessaly",
+    "name": "Thessaly",
+    "job": "evoker",
+    "about": "Mage. Punishes what you leave on enemies, and attempts one huge, slow spell now and then.",
+    "appearance": {
+      "hair": "ponytail",
+      "hairColor": "#2a5a6c",
+      "skin": "#b67c58",
+      "eyes": "#e0903a",
+      "parts": {
+        "hair": "ponytail",
+        "face": "calm",
+        "ears": "round"
+      }
+    },
+    "personality": {
+      "interests": ["books", "shiny"],
+      "habits": ["sit-read", "stretch"]
+    },
+    "lines": {
+      "ask": [
+        "Give me some time, I'll blast them off!",
+        "Keep them off me! This one's going to be big!",
+        "Nobody interrupts me now. Nobody!"
+      ],
+      "chant": [
+        "Ember that slept beneath the first mountain...",
+        "...wake, and remember the sky you fell from...",
+        "...let this hall be your hearth!"
+      ],
+      "release": ["CINDERFALL!"],
+      "broken": ["No, no, I lost the words!", "I was nearly there!"]
+    },
+    "speed": 2.5,
+    "distance": 5,
+    "attack": "arcane-bolt",
+    "every": 4,
+    "weights": {
+      "front": 0,
+      "support": 0.7,
+      "cover": 0.2,
+      "heal": 0
+    },
+    "level": 20,
+    "skills": {
+      "arcane-bolt": 2,
+      "resonance": 2,
+      "fan-the-flames": 4,
+      "shatter": 3,
+      "overload": 3,
+      "aggravate": 3,
+      "chill": 2,
+      "bind": 1
+    },
+    "loadout": [
+      "bind",
+      "chill",
+      "overload",
+      "fan-the-flames",
+      "shatter",
+      "aggravate",
+      "arcane-bolt"
+    ],
+    "equipment": [
+      {
+        "item": "wand",
+        "rarity": "uncommon",
+        "affixes": ["long"]
+      },
+      {
+        "item": "crystal-orb",
+        "rarity": "uncommon",
+        "affixes": ["of-insight"]
+      },
+      {
+        "item": "leather-cap",
+        "rarity": "uncommon",
+        "affixes": ["of-insight"]
+      },
+      {
+        "item": "apprentice-robe",
+        "rarity": "uncommon",
+        "affixes": ["of-the-bear"]
+      },
+      {
+        "item": "leather-boots",
+        "rarity": "common",
+        "affixes": []
+      }
+    ]
+  }
+]

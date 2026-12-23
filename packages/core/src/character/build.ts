@@ -9,6 +9,7 @@
  */
 import {
   buildHolder,
+  companionLike,
   indexContent,
   jobStatBonuses,
   rootJob,
@@ -49,15 +50,17 @@ export function jobPoints(content: Content, build: CharacterBuild): Record<strin
 
 /**
  * Level of every skill the character knows, in the order of the skill list:
- * points spent (D9), plus the innate skills of the jobs held and the skills
- * granted by equipped gear, which cost nothing and are known at level 1.
+ * points spent (D9), plus the innate skills of the jobs held, the skills
+ * granted by equipped gear and a companion's special one, which cost nothing
+ * and are known at level 1.
  */
 export function knownSkills(content: Content, build: CharacterBuild): Record<string, number> {
   const granted = gearSkills(content, build.equipment);
   const out: Record<string, number> = {};
   for (const skill of content.skills) {
     const innate = skill.innate && skill.job !== undefined && build.jobs.includes(skill.job);
-    const level = Math.max(build.skills[skill.id] ?? 0, innate || granted.has(skill.id) ? 1 : 0);
+    const free = innate || granted.has(skill.id) || build.special === skill.id;
+    const level = Math.max(build.skills[skill.id] ?? 0, free ? 1 : 0);
     if (level > 0) out[skill.id] = level;
   }
   return out;
@@ -341,10 +344,5 @@ function attackStyle(content: Content, id: string): AttackStyle {
 
 /** Companions walk at their own pace, or at that of the first companion of their job in the data. */
 function companionSpeed(content: Content, build: CharacterBuild): number | undefined {
-  const { companions } = content.combat;
-  const { presets } = indexContent(content);
-  const like =
-    companions.find((c) => c.preset === build.id) ??
-    companions.find((c) => presets.get(c.preset)?.jobs.some((job) => build.jobs.includes(job)));
-  return like?.speed;
+  return companionLike(content, build.id, build.jobs)?.speed;
 }

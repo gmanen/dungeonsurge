@@ -54,7 +54,7 @@ A companion fights with every skill it has learned (D30): the limit of 5 is for 
 
 **Losing.** The fight is lost when the player's character goes down (D25). Companions that go down are out of the fight.
 
-**Later: a list of companions (Guillaume, 23 Dec 2026).** Rather than being generated, companions would come from a predefined list, one picked at random when one is met in the dungeon, so that each has a coherent look, personality and voice and something special. No line names another character, except between companions who are related.
+**A list of companions (Guillaume's leaning, 23 Dec 2026).** Companions are not generated: they come from a predefined list (`companions.json`), so that each has a coherent look, personality and voice, and something special. No line names another character, except between companions who are related (`bonds`). Still to come: meeting one at random in the dungeon, and what is special about each.
 
 ### The four jobs
 
@@ -145,11 +145,11 @@ The player's own statuses, and who answers them:
 
 Weapon affixes lay statuses too (Barbed, Venomous, Chilling, Sapping, Snaring and so on), so gear can open a combo as well. Every companion job answers something and, except the Chaplain, opens something; the Chaplain blesses, wards and spurs on instead.
 
-### Preset companions and parties
+### Companions and preset parties
 
-Two presets per job: a recruit at level 12 and a veteran at level 20, each with all its points spent.
+Two companions per job so far: one at level 12 and one at level 20, each with all its points spent.
 
-| Job | Recruit | Veteran |
+| Job | Level 12 | Level 20 |
 | --- | --- | --- |
 | Shieldbearer | Dorn | Hale |
 | Marksman | Finch | Rhosyn |

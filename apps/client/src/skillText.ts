@@ -212,7 +212,7 @@ function describePassive(rule: Passive): string {
 export function useText(content: Content, skill: Skill): string | null {
   const { use, move, after } = skill;
   if (!use) return null;
-  const { answers, openings, companions } = content.combat;
+  const { answers, openings } = content.combat;
   const when = (): string => {
     switch (use.when) {
       case "answer":
@@ -240,7 +240,7 @@ export function useText(content: Content, skill: Skill): string | null {
       case "crowd":
         return `When at least ${count(move?.long?.targets ?? 1, "enemy", "enemies")} stand together and somebody is near to cover it.`;
       case "attack": {
-        if (companions.some((c) => c.attack === skill.id)) return "As its plain attack.";
+        if (content.companions.some((c) => c.attack === skill.id)) return "As its plain attack.";
         const foe = [
           ...(use.below === undefined ? [] : [`has less than ${percent(use.below)} of its health`]),
           ...(use.crowding ? ["crowds an ally"] : []),

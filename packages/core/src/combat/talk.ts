@@ -1,5 +1,5 @@
 /** What characters say in a fight, and when they may. */
-import { indexContent } from "@dungeonsurge/content";
+import { indexContent, type BondLine, type CompanionLine } from "@dungeonsurge/content";
 import { distance } from "../space.ts";
 import { bodyOf, characters, companionRules, longCast, type Ctx } from "./context.ts";
 import type { CombatEvent, Unit } from "./types.ts";
@@ -25,6 +25,21 @@ export function maySay(ctx: Ctx, unit: Unit, kind: string, urgent = false): bool
   return !lately && (urgent || ctx.s.time >= ctx.s.talkAt);
 }
 
+/**
+ * What a companion can say here. `about`: whom it is about; a companion it is
+ * related to may have lines of their own.
+ */
+export function linesOf(
+  ctx: Ctx,
+  unit: Unit,
+  kind: CompanionLine,
+  about?: Unit,
+): readonly string[] | undefined {
+  const rules = companionRules(ctx.content, unit);
+  const bond = about && rules?.bonds?.find((b) => b.companion === about.sourceId);
+  return bond?.lines[kind as BondLine] ?? rules?.lines[kind];
+}
+
 /** What anybody may say about a status, for those with no line of their own. */
 export const statusLines = (ctx: Ctx, status: string) =>
   indexContent(ctx.content).statuses.get(status)?.callouts;
@@ -43,7 +58,7 @@ export function cryOut(ctx: Ctx, events: readonly CombatEvent[]): void {
     const [witness] = companions()
       .filter(free)
       .sort((a, b) => away(a) - away(b));
-    if (witness) say(ctx, witness, "fallen", companionRules(content, witness)?.lines.fallen);
+    if (witness) say(ctx, witness, "fallen", linesOf(ctx, witness, "fallen", ally));
   }
   const { hurtBelow } = content.combat.minds;
   for (const unit of companions()) {
@@ -51,7 +66,6 @@ export function cryOut(ctx: Ctx, events: readonly CombatEvent[]): void {
     const share = unit.hp / unit.maxHp;
     if (share > (1 + hurtBelow) / 2) delete said.hurt;
     else if (share < hurtBelow && said.hurt === undefined && free(unit))
-      if (maySay(ctx, unit, "hurt"))
-        say(ctx, unit, "hurt", companionRules(content, unit)?.lines.hurt);
+      if (maySay(ctx, unit, "hurt")) say(ctx, unit, "hurt", linesOf(ctx, unit, "hurt"));
   }
 }

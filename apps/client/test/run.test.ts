@@ -5,7 +5,7 @@
  * from the real game data, and the core is a fake where one is needed.
  */
 import { describe, expect, it } from "vitest";
-import { indexContent, loadContent, type ItemInstance } from "@dungeonsurge/content";
+import { readyBuilds, indexContent, loadContent, type ItemInstance } from "@dungeonsurge/content";
 import {
   createCombat,
   encounterSetup,
@@ -746,7 +746,7 @@ describe("keeping the party after a run", () => {
     const library = createLibrary(null);
     const slots = keepParty(content, library, state, summaryOf(state, []));
     expect(slots).toHaveLength(content.rules.party.size);
-    const presets = new Set(content.presets.map((p) => p.id));
+    const presets = new Set(readyBuilds(content).map((p) => p.id));
     const kept = slots.flatMap((s) => (s.kind === "custom" ? [s.build] : []));
     expect(kept.map((b) => b.name)).toEqual(state.party.map((m) => m.build.name));
     expect(kept.every((b) => !presets.has(b.id))).toBe(true);

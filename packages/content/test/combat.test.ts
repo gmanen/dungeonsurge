@@ -31,18 +31,6 @@ describe("how fights play, in the data", () => {
     fires((_, d) => (d.monsters[0].attack.move = "moonwalk"), 'unknown move "moonwalk"');
   });
 
-  it("every companion says how it behaves, once", () => {
-    fires((c) => c.companions.shift(), "needs an entry in combat.json companions");
-    fires((c) => c.companions.push({ ...c.companions[0] }), "listed twice");
-    fires((c) => (c.companions[0].preset = "nobody"), "combat.companions.nobody: unknown preset");
-  });
-
-  it("a companion attacks with a skill it knows", () => {
-    const mage = (c: any) => c.companions.find((x: any) => x.attack);
-    fires((c) => (mage(c).attack = "toughness"), "is not an active skill");
-    fires((c) => (mage(c).attack = "swipe"), 'has not learned "swipe"');
-  });
-
   it("the flank cannot start behind the rear", () => {
     fires((_, d) => (d.rules.combat.facing = { flank: 150, rear: 90 }), "rules.combat.facing");
   });

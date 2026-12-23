@@ -1796,19 +1796,7 @@
         "setback": 0.8,
         "breaksAfter": 5,
         "lockBefore": 1.4,
-        "targets": 3,
-        "ask": [
-          "Give me some time, I'll blast them off!",
-          "Keep them off me! This one's going to be big!",
-          "Nobody interrupts me now. Nobody!"
-        ],
-        "chant": [
-          "Ember that slept beneath the first mountain...",
-          "...wake, and remember the sky you fell from...",
-          "...let this hall be your hearth!"
-        ],
-        "release": ["CINDERFALL!"],
-        "broken": ["No, no, I lost the words!", "I was nearly there!"]
+        "targets": 3
       }
     },
     "use": {

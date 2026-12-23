@@ -6,6 +6,7 @@
  */
 import {
   buildHolder,
+  companionLike,
   indexContent,
   type CharacterBuild,
   type Content,
@@ -63,12 +64,10 @@ export function fightFacts(content: Content, spec: UnitSpec): Child {
 
 /** How a companion behaves, in a line. One built by hand behaves like the first of its job in the data. */
 function companionAbout(content: Content, build: CharacterBuild): string | undefined {
-  const { companions } = content.combat;
-  const { presets } = indexContent(content);
-  const like =
-    companions.find((c) => c.preset === build.id) ??
-    companions.find((c) => presets.get(c.preset)?.jobs.some((job) => build.jobs.includes(job)));
-  return like?.about;
+  const like = companionLike(content, build.id, build.jobs);
+  // What is special about somebody is theirs alone.
+  const special = like?.id === build.id ? like.special?.about : undefined;
+  return [like?.about, special].filter(Boolean).join(" ") || undefined;
 }
 
 export function buildSummary(

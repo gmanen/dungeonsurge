@@ -134,13 +134,13 @@ export function customParty(
   content: Content,
   custom: { leader: string; companions: readonly string[] },
 ): PartyLineup {
-  const presets = indexContent(content).presets;
+  const { builds } = indexContent(content);
   const idsOf = (holder: "player" | "companion") =>
-    content.presets.filter((b) => buildHolder(content, b) === holder).map((b) => b.id);
+    [...builds.values()].filter((b) => buildHolder(content, b) === holder).map((b) => b.id);
   const leaders = `Characters that can lead a party: ${idsOf("player").join(", ")}.`;
   const followers = `Companions: ${idsOf("companion").join(", ")}.`;
 
-  const leader = presets.get(custom.leader);
+  const leader = builds.get(custom.leader);
   if (!leader) throw new Error(`There is no preset "${custom.leader}". ${leaders}`);
   if (buildHolder(content, leader) !== "player") {
     throw new Error(
@@ -148,7 +148,7 @@ export function customParty(
     );
   }
   for (const id of custom.companions) {
-    const companion = presets.get(id);
+    const companion = builds.get(id);
     if (!companion) throw new Error(`There is no preset "${id}". ${followers}`);
     if (buildHolder(content, companion) !== "companion") {
       throw new Error(
@@ -180,11 +180,11 @@ export interface PartyChoice {
 }
 
 export function partyChoice(content: Content, party: PartyLineup): PartyChoice {
-  const presets = indexContent(content).presets;
+  const { builds } = indexContent(content);
   return {
     id: party.id,
     builds: partyMembers(party).map((id) => {
-      const build = presets.get(id);
+      const build = builds.get(id);
       if (!build) throw new Error(`There is no preset "${id}".`);
       return build;
     }),

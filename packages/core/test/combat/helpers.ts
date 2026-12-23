@@ -28,14 +28,14 @@ export interface Scene {
 export type Place = [x: number, y: number];
 
 const COMPANIONS = {
-  dorn: "shieldbearer-recruit",
-  finch: "marksman-recruit",
-  quill: "evoker-recruit",
-  odo: "chaplain-recruit",
+  dorn: "dorn",
+  finch: "finch",
+  quill: "quill",
+  odo: "odo",
 } as const;
 
 const build = (c: Content, id: string): UnitSpec => {
-  const preset = indexContent(c).presets.get(id);
+  const preset = indexContent(c).builds.get(id);
   if (!preset) throw new Error(`unknown preset ${id}`);
   return buildUnitSpec(c, preset);
 };

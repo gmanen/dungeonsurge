@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { Id, NonNegInt, PositiveInt } from "./common.ts";
-import { AttackMoveSchema, Distance, Lines, Seconds } from "./moves.ts";
+import { AttackMoveSchema, Distance, Seconds } from "./moves.ts";
 
 /**
  * How fights play (GDD 6.8, "Openings"): everybody moves freely, the player's
@@ -15,56 +15,6 @@ export const AttackStyleSchema = z.strictObject({
   chain: z.array(Id).min(1),
   /** A companion's or a monster's single blow. */
   strike: Id,
-});
-
-/**
- * What a companion may say: when it takes something on, when it opens an
- * enemy for the player ("setup") or follows up on one ("payoff"), when it is
- * in trouble itself ("hurt"), when somebody goes down ("fallen"), and to
- * introduce itself when the player picks it ("join").
- * No line names anybody: who is in the party depends on the run. Each line
- * has a voice recording: see
- * "Voices and sounds" in docs/architecture.md after changing one.
- */
-export const COMPANION_LINES = [
-  "front",
-  "cover",
-  "shelter",
-  "regroup",
-  "help",
-  "heal",
-  "done",
-  "setup",
-  "payoff",
-  "hurt",
-  "fallen",
-  "join",
-] as const;
-
-export const CompanionSchema = z.strictObject({
-  preset: Id,
-  /** One line for the player choosing who comes along. */
-  about: z.string().min(1),
-  speed: z.number().positive(),
-  /** How far from an enemy it likes to fight. */
-  distance: Distance,
-  /** The skill it uses as its plain attack; absent: its weapon. */
-  attack: Id.optional(),
-  /** Seconds between two attacks. */
-  every: z.number().positive(),
-  /**
-   * How much each kind of situation matters to it (0: never does it). All of
-   * its behaviour comes from weighing these, nothing is scripted:
-   * `front` takes on enemies nobody holds, `support` relieves whoever has
-   * enemies on them, `cover` stands by whoever is in a long spell, `heal`.
-   */
-  weights: z.strictObject({
-    front: z.number().min(0),
-    support: z.number().min(0),
-    cover: z.number().min(0),
-    heal: z.number().min(0),
-  }),
-  lines: z.partialRecord(z.enum(COMPANION_LINES), Lines),
 });
 
 /** How companions think. Scores are around 1: `commit` is what the current plan is worth on top. */
@@ -111,7 +61,6 @@ export const CombatSchema = z.strictObject({
   }),
   moves: z.array(AttackMoveSchema).min(1),
   styles: z.array(AttackStyleSchema).min(1),
-  companions: z.array(CompanionSchema),
   minds: MindsSchema,
   /** At most one companion answers the player, once every so many seconds. */
   answers: z.strictObject({ every: Seconds, delay: Seconds }),
@@ -133,5 +82,3 @@ export const CombatSchema = z.strictObject({
 
 export type Combat = z.infer<typeof CombatSchema>;
 export type AttackStyle = z.infer<typeof AttackStyleSchema>;
-export type Companion = z.infer<typeof CompanionSchema>;
-export type CompanionLine = (typeof COMPANION_LINES)[number];

@@ -20,6 +20,7 @@ import { buildForm, showProblems, type Choice } from "./form.ts";
 import { linksOf, type Links } from "./links.ts";
 import { findProblems, problemsOf, type Problem } from "./problems.ts";
 import { layoutTree } from "./tree.ts";
+import { showVoices } from "./voices.ts";
 import "./editor.css";
 
 type Entry = Record<string, unknown>;
@@ -29,6 +30,8 @@ export interface EditorOptions {
   root: HTMLElement;
   store: DraftStore;
   onBack(): void;
+  /** Plays a voice recording. */
+  hear(file: string): void;
 }
 
 export interface EditorScreen {
@@ -38,7 +41,7 @@ export interface EditorScreen {
 const NODE = { width: 164, height: 50, across: 212, down: 62 };
 
 /** What is edited most, when the data has it; the rest follows in the order of the data. */
-const OFTEN = ["items", "affixes", "companions", "brawl.companions", "presets", "statuses"];
+const OFTEN = ["companions", "items", "affixes", "presets", "statuses"];
 
 const SAVED: Record<SaveState, string> = {
   browser: "Saved in this browser only",
@@ -51,7 +54,7 @@ const SAVED: Record<SaveState, string> = {
 const nameOf = (entry: Entry, key: string | undefined, id: string): string =>
   typeof entry.name === "string" && entry.name !== "" ? entry.name : key === "id" ? id : label(id);
 
-export function openEditor({ root, store, onBack }: EditorOptions): EditorScreen {
+export function openEditor({ root, store, onBack, hear }: EditorOptions): EditorScreen {
   const all = collections();
   const byId = new Map(all.map((c) => [c.id, c]));
   const jobs = byId.get("jobs")!;
@@ -525,7 +528,13 @@ export function openEditor({ root, store, onBack }: EditorOptions): EditorScreen
         h(
           "div",
           { class: "ed-warning" },
-          h("strong", null, "The game leaves your edits out until this is put right:"),
+          h(
+            "strong",
+            null,
+            problems.every((p) => p.playable)
+              ? "Nobody can be picked for a fight while their build breaks the rules:"
+              : "The game leaves your edits out until this is put right:",
+          ),
           h(
             "ul",
             null,
@@ -769,6 +778,13 @@ export function openEditor({ root, store, onBack }: EditorOptions): EditorScreen
     const mine = problemsOf(problems, selected.collection, selected.entry);
     leftOver.textContent = showProblems(form, mine).join(" ");
     leftOver.hidden = leftOver.textContent === "";
+    if (selected.collection.id === "companions")
+      showVoices(
+        form,
+        selected.entry,
+        entriesOf(raw, selected.collection).get(selected.entry),
+        hear,
+      );
   }
 
   /** The form is only rebuilt when it must be: typing goes on undisturbed. */
