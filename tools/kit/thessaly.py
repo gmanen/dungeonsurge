@@ -30,18 +30,21 @@ def _narrow(y):
     return np.array([0.90, 1, 0.94]) * (1 - k) + k
 
 
-def build(p):
+def build(p, worn=False):
+    """`worn`: clothes; they keep clear of what is done to the face."""
     p = np.asarray(p, float) * 1.0
     y = p[..., 1].copy()
     p *= _narrow(y)
     # From below the cheeks the face runs down to a small soft chin; ears and neck stay.
     low = np.clip(1 - (y - 1.452) / 0.074, 0, 1)
-    jaw = 0.36 * low**1.45 * smooth(-0.005, 0.04, p[..., 2]) * (y > 1.4465) * (np.abs(p[..., 0]) < 0.088)
+    jaw = 0.56 * low**1.3 * smooth(-0.035, 0.045, p[..., 2]) * (y > 1.4465) * (np.abs(p[..., 0]) < 0.088) * (not worn)
     p[..., 0] *= 1 - jaw
     # A softer profile: less of a point to the nose, the mouth further back, a round chin.
     g = lambda h0, sx, sh: np.exp(-((p[..., 0] / sx) ** 2) - ((y - 1.452 - h0) / sh) ** 2)
     ahead = smooth(0.05, 0.075, p[..., 2]) * (y > 1.447)
     p[..., 2] -= ahead * (0.0048 * g(0.0655, 0.007, 0.008) + 0.0034 * g(0.038, 0.020, 0.010) + 0.0022 * g(0.012, 0.016, 0.012))
+    # The chin sits a little further back than the lips.
+    p[..., 2] -= 0.007 * np.clip(1 - (y - 1.452) / 0.034, 0, 1) * smooth(0.02, 0.07, p[..., 2]) * (y > 1.4465) * (not worn)
     p[..., 1] = np.where(y < 0.95, y * 1.08, y + 0.076)
     return p
 
@@ -131,22 +134,26 @@ def hem_rings(p, q, v, size, n, edge, seed):
     for k in np.argsort(bow):
         if len(kept) < n and all(abs(spots[k] - c) > size * 3.4 for c in kept):
             kept.append(spots[k])
-    # Two thin threads join them, a stitched dot halfway.
-    kept.sort()
-    tall = 0.8 * along[-1] / drop
+    # One thread runs along the hem; the rings sit on it.
     r = size / along[-1]
-    mid = [float(np.interp(c, along, u)) for c in kept]
+    mid = sorted(float(np.interp(c, along, u)) for c in kept)
     ends = [edge[0], *mid, edge[1]]
     for a, b in zip(ends[:-1], ends[1:]):
-        a, b = a + (r * 1.25 if a in mid else 0), b - (r * 1.25 if b in mid else 0)
-        if b - a < 0.02:
-            continue
-        m = (a + b) / 2
-        for side in (-1, 1):
-            p.line([(a, v), ((a + m) / 2, v + side * r * tall * 0.34), (m, v), ((b + m) / 2, v - side * r * tall * 0.34), (b, v)], 0.0045 / along[-1], OCHRE)
-        p.line([(m - 0.001, v), (m + 0.001, v)], 0.016 / along[-1], OCHRE)
+        a, b = a + (r if a in mid else 0), b - (r if b in mid else 0)
+        if b > a:
+            p.line([(a, v), (b, v)], 0.0055 / along[-1], OCHRE)
     for c in kept:
         ring_at(p, float(np.interp(c, along, u)), v, r, 0.8 * along[-1] / drop, rng.uniform(0, math.tau), width=0.0085 / along[-1])
+
+
+def sign(p, u, v, r, tall):
+    """Her sign: a broken ring in a broken ring, with short rays round it."""
+    ring_at(p, u, v, r, tall, -0.9, width=r * 0.15)
+    ring_at(p, u, v, r * 0.6, tall, 2.2, width=r * 0.11)
+    for b in np.linspace(0, math.tau, 13)[:-1]:
+        if abs(math.remainder(b + 0.9, math.tau)) > 0.6:
+            near, far = r * 1.18, r * (1.46 if round(b / 0.5236) % 2 else 1.30)
+            p.line([(u + k * math.cos(b), v + k * tall * math.sin(b)) for k in (near, far)], r * 0.10, OCHRE)
 
 
 def only(s, mark, right=False):
@@ -306,6 +313,7 @@ def hood(s):
     tone(p, [[(0, 0), (1, 0), (1, 0.20), (0.5, 0.26), (0, 0.20)]], (0.72, 0.52, 0.46))
     tone(p, [wedge(0.42, 0.5, 0.36, 1.0, 0.05), wedge(0.60, 0.48, 0.66, 1.0, 0.055), wedge(0.2, 0.55, 0.23, 1.0, 0.04), wedge(0.83, 0.5, 0.80, 1.0, 0.04)], COOL)
     pen(p, [[(0.43, 0.5), (0.39, 0.75), (0.36, 0.98)], [(0.60, 0.5), (0.64, 0.75), (0.67, 0.98)], [(0.0, 0.425), (0.5, 0.425), (1, 0.425)]], 5, INK)
+    sign(p, 0.515, 0.745, 0.043, 2.3)  # between the shoulders
     first = len(s.part.chunks)
     s.part.sheet(q, 0.006, p, "chest", away=np.stack([k * 0, np.interp(k, [0, 0.42, 1], [1.40, 1.42, 1.36]), k * 0 - 0.02], 1), lining_patch=s.plain(TEAL))
     ease(s, first, 0.3)
@@ -319,18 +327,6 @@ def cape(s):
     # Folds fall from the clasp over the chest.
     tone(p, [[(0.03, 0.10), (0.20, 0.45), (0.27, 0.98), (0.21, 0.98), (0.15, 0.5)], [(0.05, 0.06), (0.32, 0.36), (0.45, 0.96), (0.40, 0.96), (0.28, 0.42)]], COOL)
     pen(p, [[(0.03, 0.10), (0.15, 0.5), (0.21, 0.97)], [(0.05, 0.06), (0.28, 0.42), (0.40, 0.95)]], 6, INK)
-
-    # On the back, between shoulder and hem, her sign in ochre thread.
-    long = np.linalg.norm(np.diff(q[10], axis=0), axis=1).sum()
-    tall = long / np.linalg.norm(q[-1] - q[0], axis=-1)[38]
-    u0, v0 = 0.865, 0.72
-    r_ = 0.042 / long
-    ring_at(p, u0, v0, r_, tall, -0.9, width=0.0062)
-    ring_at(p, u0, v0, r_ * 0.62, tall, 2.2, width=0.0045)
-    for b in np.linspace(0, math.tau, 13)[:-1]:
-        if abs(math.remainder(b + 0.9, math.tau)) > 0.6:
-            a_, b_ = r_ * 1.16, r_ * (1.42 if round(b / 0.5236) % 2 else 1.28)
-            p.line([(u0 + a_ * math.cos(b), v0 + a_ * tall * math.sin(b)), (u0 + b_ * math.cos(b), v0 + b_ * tall * math.sin(b))], 0.0042, OCHRE)
 
     def w(v):
         side = smooth(0.14, 0.24, v[:, 0]) * smooth(1.38, 1.25, v[:, 1]) * 0.4
@@ -469,9 +465,11 @@ def hair():
     spine = spline(tie + np.array([[0, 0, 0], [0.020, 0.052, -0.022], [0.075, 0.052, -0.062], [0.150, -0.040, -0.092], [0.195, -0.180, -0.100], [0.250, -0.310, -0.105], [0.370, -0.400, -0.120]]), 8)
     w = h.chain("tail", spine, stiff=6.0, gravity=0.12, drag=0.5, radius=0.03)
     t = unit(np.gradient(spine, axis=0))
+    # Five locks that part on the way down, no two ending together.
+    whole, h.round = h.round, 0.25
     for i, (x, z, long, wide, flick) in enumerate((
-        (0, 0, 1.0, 0.040, (0.02, 0, 0)), (0.9, 0.3, 0.86, 0.034, (0.05, 0.03, 0)), (-0.9, 0.2, 0.93, 0.034, (-0.05, -0.02, 0)), (0.3, 1.0, 0.76, 0.032, (0.03, 0.02, 0.03)),
-        (-0.3, -1.0, 0.95, 0.034, (-0.02, -0.03, -0.03)), (0.6, -0.8, 0.70, 0.030, (0.07, 0.05, -0.02)), (-0.7, 0.9, 0.60, 0.026, (-0.05, 0.0, 0.03)), (-1.2, -0.4, 0.78, 0.024, (-0.09, -0.02, -0.02)),
+        (0.2, 0.2, 1.0, 0.038, (0.03, 0.01, 0)), (1.0, 0.3, 0.74, 0.034, (0.13, 0.07, 0.01)), (-0.9, 0.3, 0.88, 0.036, (-0.10, -0.05, 0.01)),
+        (-0.2, -0.9, 0.62, 0.034, (-0.02, -0.02, -0.06)), (-1.5, -0.2, 0.60, 0.022, (-0.17, -0.03, -0.01)),
     )):
         u = np.linspace(0, long, 9)
         at = np.stack([np.interp(u * 7, np.arange(8), spine[:, k]) for k in range(3)], -1)
@@ -480,6 +478,10 @@ def hair():
         deep = np.cross(d, across)
         swell = np.interp(u, [0, 0.12, 0.35, 0.7, 1], [0.012, 0.034, 0.046, 0.036, 0.016])[:, None]
         h.lock(at + across * x * swell + deep * z * swell * 0.8 + np.array(flick) * (u**2)[:, None], wide, raw=True, weights=w, tip=0.012, root=0.36, belly=0.38, n=20, thick=0.42, sides=8)
+    # One lock comes forward over her left shoulder.
+    fore = spline(tie + np.array([[0, 0, 0], [0.036, 0.036, -0.004], [0.090, -0.010, 0.012], [0.122, -0.120, 0.045], [0.132, -0.210, 0.110], [0.128, -0.300, 0.215], [0.108, -0.400, 0.262], [0.118, -0.480, 0.268]]), 6)
+    h.lock(fore, 0.024, raw=True, weights=h.chain("fore", fore, stiff=9.0, gravity=0.1, drag=0.6, radius=0.02), tip=0.012, root=0.4, belly=0.4, n=20, thick=0.45, sides=8, skin=1)
+    h.round = whole
     # The brass ring.
     ringed = h.part.atlas.patch(120, 60).fill(GOLD)
     up = unit(np.array([0.1, 0.75, -0.55]))

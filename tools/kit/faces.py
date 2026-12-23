@@ -22,20 +22,21 @@ SKIN = (0, 0, 255)  # drawn as a darker shade of the skin, whatever that is
 # upper edge from the nose outwards, then back along its lower edge.
 EYES = {
     "sleepy": dict(
-        size=0.0268,
+        size=0.0264,
+        tall=1.2,
         lash=[(-262, 46), (-200, 112), (-110, 150), (10, 168), (146, 172), (268, 142), (384, 66), (252, 30), (130, 62), (-70, 70), (-180, 56), (-240, 34)],
         white=[(-228, 44), (-196, -30), (-140, -104), (-60, -146), (70, -150), (168, -104), (224, -20), (232, 60), (110, 80), (-180, 70)],
-        iris=(-4, -40, 154, 172),
+        iris=(-4, -36, 166, 172),
         side=([(226, 52), (234, -12), (208, -62), (172, -102)], [32, 21, 11, 3]),
         under=([(-110, -152), (-10, -163), (90, -152)], [3, 11, 3]),
         fold=([(-190, 182), (-90, 212), (40, 224), (190, 212)], [3, 13, 13, 3]),
-        brow=([(-285, 258), (-120, 304), (70, 326), (320, 282)], [34, 66, 56, 8]),
+        brow=([(-265, 238), (-120, 272), (70, 290), (310, 250)], [20, 46, 40, 6]),
         lashes=[[(196, -74), (226, -100), (248, -112)], [(150, -112), (174, -140), (194, -154)], [(236, 92), (286, 108), (330, 142)]],
         shut=([(-250, -30), (-110, -66), (60, -68), (200, -38), (300, 0)], [8, 28, 32, 26, 4]),
     ),
 }
 FACES = {
-    "thessaly": dict(x=0.0385, y=0.0945, eyes="sleepy", mouth="still", nose="drawn", blush=0.1),
+    "thessaly": dict(x=0.0385, y=0.0945, eyes="sleepy", mouth="still", nose="drawn", brows=(34, 26, -6), smirk=0.0022, blush=0.1),
     # eye: centre x, height above the chin, width, opening above and below its middle, tilt of the outer corner
     "calm": dict(x=0.0385, y=0.0945, w=0.0375, up=0.0142, low=0.0125, tilt=0.0014, iris=0.0132, lash=0.0036, brow=(0.1235, 0.0030, 0.0032), mouth="calm"),
     "bright": dict(x=0.0390, y=0.0940, w=0.0400, up=0.0172, low=0.0140, tilt=0.0004, iris=0.0148, lash=0.0042, brow=(0.1290, 0.0010, 0.0024), mouth="smile", blush=0.32),
@@ -85,13 +86,16 @@ def disc(x, y, rx, ry, n=48):
     return np.stack([x + np.cos(a) * rx, y + np.sin(a) * ry], 1)
 
 
-def drawn_eye(c, m, x, y, kind, shut):
+def drawn_eye(c, m, x, y, kind, shut, brows=(0, 0, 0)):
     """An eye drawn after its outline in EYES: a level lid, a tall oval iris that the lid cuts, a thin line round it."""
     e = EYES[kind]
     k = e["size"] / 280
-    at = lambda pts: [(m * (x + a * k), y + b * k) for a, b in pts]
+    at = lambda pts: [(m * (x + a * k), y + b * k * e.get("tall", 1)) for a, b in pts]
     line = lambda pts, widths: c.shape(at(stroke(pts, widths)))
-    c.lay(line(*e["brow"]), (58, 58, 58), (0, 255, 0))
+    # `brows`: how far their inner ends sink, and how much higher her left and right one sit.
+    curve, widths = e["brow"]
+    up = brows[1] if m > 0 else brows[2]
+    c.lay(line([(a, b + up - brows[0] * max(0, -a) / 265) for a, b in curve], widths), (58, 58, 58), (0, 255, 0))
     c.lay(line(*e["fold"]), (120, 120, 120), SKIN, 0.85)
     if shut:
         c.lay(line(*e["shut"]), DARK)
@@ -104,7 +108,7 @@ def drawn_eye(c, m, x, y, kind, shut):
     both = ImageChops.multiply
     ball = both(white, oval(0, 0, rx, ry))
     # Darkest under the lid, clear at the foot, in flat steps with soft edges.
-    v = ((LOW + H - (np.arange(SIZE[1]) + 0.5) / PX) - y) / k
+    v = ((LOW + H - (np.arange(SIZE[1]) + 0.5) / PX) - y) / k / e.get("tall", 1)
     t = np.clip((iy + ry - v) / (2 * ry), 0, 1)
     g = np.interp(t, [0, 0.38, 0.44, 0.58, 0.68, 1], [40, 58, 132, 172, 222, 238]).astype(np.uint8)
     c.lay(ball, Image.merge("RGB", (Image.fromarray(g[:, None]),) * 3).resize(SIZE), (255, 0, 0))
@@ -142,7 +146,7 @@ def paint(look, shut=False):
         c.lay(blush, "#e0705c", strength=f.get("blush", 0.2))
     for m in (-1, 1):
         if "eyes" in f:
-            drawn_eye(c, m, f["x"], f["y"], f["eyes"], shut)
+            drawn_eye(c, m, f["x"], f["y"], f["eyes"], shut, f.get("brows", (0, 0, 0)))
             continue
         at = lambda pts: [(m * (f["x"] + x), f["y"] + y) for x, y in pts]
         w, up, low, tilt = f["w"] / 2, f["up"], f["low"], f["tilt"]
@@ -206,7 +210,7 @@ def paint(look, shut=False):
     elif f["mouth"] == "still":
         # Two short strokes that hardly bend and barely touch, and the shade under the lower lip.
         for m in (-1, 1):
-            c.lay(c.shape(stroke([(m * 0.0102, 0.0374), (m * 0.0050, 0.0383), (0.0, 0.0376)], [0.0004, 0.0014, 0.0007])), (74, 74, 74), SKIN)
+            c.lay(c.shape(stroke([(m * 0.0102, 0.0374 + (f.get("smirk", 0) if m > 0 else 0)), (m * 0.0050, 0.0383), (0.0, 0.0376)], [0.0004, 0.0014, 0.0007])), (74, 74, 74), SKIN)
         c.lay(c.shape(stroke([(-0.0042, 0.0312), (0, 0.0308), (0.0042, 0.0312)], [0.0002, 0.0010, 0.0002])), (150, 150, 150), SKIN, 0.6)
     elif f["mouth"] == "firm":
         c.lay(c.shape(stroke([(-corner * 0.8, 0.0377), (-0.003, 0.0369), (0.006, 0.0374), (corner * 0.86, 0.0403)], [0.0007, 0.0014, 0.0013, 0.0006])), (70, 70, 70), SKIN)

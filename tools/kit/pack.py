@@ -43,7 +43,7 @@ class Entry:
         self.paint, self.both, self.face, self.metal = paint, both, face, metal
 
 
-def write(path, entries, build=lambda p: p):
+def write(path, entries, build=lambda p, worn=False: p):
     """`build`: moves every point from the shared body to this file's own proportions."""
     out = bytearray()
     views, accessors, nodes, meshes, skins, materials, textures, images = ([] for _ in range(8))
@@ -90,7 +90,7 @@ def write(path, entries, build=lambda p: p):
     fine = lambda n: np.hstack([np.round(n * 32767), np.zeros((len(n), 1))]).astype("<i2")
     for e in entries:
         p, n, hull, uv, joints, weights, faces, names = e.mesh
-        p = build(p)
+        p = build(p, worn=e.name.startswith("outfit"))
         k = np.round(weights * 255).astype(int)
         k[:, 0] += 255 - k.sum(1)
         attributes = {
