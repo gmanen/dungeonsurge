@@ -37,7 +37,7 @@ def make(name):
         return Entry(name, body.ears_part(rest), ["skin"], face=True)
     if kind == "face":
         look, _, shut = rest.partition(":")
-        return Entry(name, faces.face_part(look, bool(shut)), ["eyes", "hair", "skin"], paint=True, face=True)
+        return Entry(name, faces.face_part(look, bool(shut), *([(45, 33)] if look in ALONE else [])), ["eyes", "hair", "skin"], paint=True, face=True)
     if rest in ALONE and kind in ("hair", "outfit"):
         one = importlib.import_module(rest)
         if kind == "outfit":
@@ -79,7 +79,10 @@ def main(asked):
     with ProcessPoolExecutor() as pool:
         for name, entry in zip(todo, pool.map(make, todo)):
             file(name).write_bytes(pickle.dumps(entry))
-    write(out, [pickle.loads(file(n).read_bytes()) for n in every], build)
+    entries = [pickle.loads(file(n).read_bytes()) for n in every]
+    if who:
+        importlib.import_module(who).bare(entries[0])
+    write(out, entries, build)
 
 
 if __name__ == "__main__":

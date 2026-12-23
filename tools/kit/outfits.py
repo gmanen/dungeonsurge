@@ -507,7 +507,7 @@ def gloves(s, colour, cuff=None, long=0.07, wide=0.012, trim=None):
     s.part.mirror(m)
 
 
-def legs(s, colour, puff=0.0, low=0.1, seed=4, dark=0.72, stripe=None):
+def legs(s, colour, puff=0.0, low=0.1, seed=4, dark=0.72, stripe=None, cols=25, rows=13):
     p = s.patch(300, 480, colour)
     weave(p, seed)
     folds_round(p, seed, 9, dark, (0.3, 0.95), 0.1, 15)
@@ -515,10 +515,10 @@ def legs(s, colour, puff=0.0, low=0.1, seed=4, dark=0.72, stripe=None):
     p.shade(lambda u, v: 1 - 0.22 * smooth(0.18, 0.0, np.abs(u - 0.25)))  # between the legs
     if stripe:
         p.rect(0.73, 0, 0.77, 1, stripe)
-    y = np.concatenate([np.linspace(0.945, 0.56, 13), np.linspace(0.53, low, 13)])
+    y = np.concatenate([np.linspace(0.945, 0.56, rows), np.linspace(0.53, low, rows)])
     bag = lambda yy: 0.004 + puff * np.exp(-(((yy - 0.47) / 0.085) ** 2)) + 0.5 * puff * smooth(0.5, 0.8, yy) * smooth(0.95, 0.85, yy)
     m = s.part.mark()
-    trouser(s.part, y, bag(y), p, push=lambda a, yy: 0.0022 * np.sin(yy * 95 + 2 * a) * smooth(0.7, 0.45, yy))
+    trouser(s.part, y, bag(y), p, push=lambda a, yy: 0.0022 * np.sin(yy * 95 + 2 * a) * smooth(0.7, 0.45, yy), cols=cols)
     s.part.mirror(m)
     seat = s.patch(300, 120, colour)
     weave(seat, seed + 1)
@@ -533,7 +533,7 @@ def hip_weights(q):
     return {"hips": w["hips"] * (1 - low), "chest": w["chest"], "leftUpperLeg": low * left, "rightUpperLeg": low * (1 - left)}
 
 
-def boots(s, colour, top=0.36, off=0.006, sole=LEATHER_DARK, cuff=None, cuff_drop=0.07, straps=(), clasp=None, laces=False, trim=None, seed=8, wide=0.0):
+def boots(s, colour, top=0.36, off=0.006, sole=LEATHER_DARK, cuff=None, cuff_drop=0.07, straps=(), clasp=None, laces=False, trim=None, seed=8, wide=0.0, cols=25, rows=22):
     p = s.patch(340, 460, colour)
     weave(p, seed, 0.06)
     v_ankle = 0.52
@@ -551,7 +551,7 @@ def boots(s, colour, top=0.36, off=0.006, sole=LEATHER_DARK, cuff=None, cuff_dro
             p.line([(0.55, v), (0.45, v + 0.05)], 0.01, LINEN)
     m = s.part.mark()
     out = lambda y: off + wide * smooth(0.2, top, y)
-    boot(s.part, top, out, p, push=lambda a, y: 0.0018 * np.sin(y * 150) * np.exp(-(((y - 0.13) / 0.04) ** 2)))
+    boot(s.part, top, out, p, push=lambda a, y: 0.0018 * np.sin(y * 150) * np.exp(-(((y - 0.13) / 0.04) ** 2)), cols=cols, rows=rows)
     # The sole, a little wider than the foot.
     tread = s.plain(sole)
     y = np.array([0.02, 0.019, 0.004, 0.0])

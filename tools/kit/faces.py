@@ -222,13 +222,13 @@ def paint(look, shut=False):
     return small
 
 
-def face_part(look, shut=False):
+def face_part(look, shut=False, net=(57, 45)):
     part = Part(Atlas(1024, 1024))
     patch = part.atlas.patch(*OUT)
     patch.rgb, patch.mask, patch.alpha = paint(look, shut)
     # The colour runs on under the clear parts, so the edges stay clean.
-    x = np.linspace(-W / 2, W / 2, 57)
-    h = np.linspace(LOW + H, LOW, 45)
+    x = np.linspace(-W / 2, W / 2, net[0])
+    h = np.linspace(LOW + H, LOW, net[1])
     xx, hh = np.meshgrid(x, h)
     z = front_of_face(xx, hh)
     p = np.stack([xx, hh + CHIN, z + 0.0009], -1)

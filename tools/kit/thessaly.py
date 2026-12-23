@@ -156,6 +156,17 @@ def sign(p, u, v, r, tall):
             p.line([(u + k * math.cos(b), v + k * tall * math.sin(b)) for k in (near, far)], r * 0.10, OCHRE)
 
 
+def bare(entry):
+    """Leaves out the skin that hair and clothes always cover: the scalp behind the hairline and the chest."""
+    p, *_, faces, _ = entry.mesh
+    h = p[:, 1] - CHIN
+    a = np.abs(np.degrees(np.arctan2(p[:, 0], p[:, 2] - HEAD_Z)))
+    hidden = (h > hairline(a) + 0.022) | (p[:, 1] < 1.40)
+    mesh = list(entry.mesh)
+    mesh[-2] = faces[~hidden[faces].all(1)]
+    entry.mesh = tuple(mesh)
+
+
 def only(s, mark, right=False):
     """Of what was modelled on the left arm or leg since `mark`: keep it there, or move it to the right."""
     if right:
@@ -403,10 +414,10 @@ def waist(s):
 
 
 def lower(s):
-    p = legs(s, CHARCOAL, puff=0.012, low=0.36)
+    p = legs(s, CHARCOAL, puff=0.012, low=0.36, cols=19, rows=9)
     tone(p, [wedge(0.55, 0.35, 0.62, 0.95, 0.12), wedge(0.3, 0.55, 0.25, 0.9, 0.08)])
     pen(p, [[(0.40, 0.60), (0.5, 0.66), (0.62, 0.62)], [(0.36, 0.72), (0.5, 0.79), (0.66, 0.74)]], 6, INK)
-    p = boots(s, BOOT, top=0.415, wide=0.014, cuff="#604838", cuff_drop=0.075, sole="#2c1f1c", straps=((0.285, 0.010), (0.150, 0.0)), clasp=s.plain(GOLD, "metal"))
+    p = boots(s, BOOT, top=0.415, wide=0.014, cuff="#604838", cuff_drop=0.075, sole="#2c1f1c", straps=((0.285, 0.010), (0.150, 0.0)), clasp=s.plain(GOLD, "metal"), cols=21, rows=18)
     tone(p, [[(0.05, 0.44), (0.4, 0.50), (0.8, 0.43), (0.8, 0.47), (0.4, 0.56), (0.05, 0.50)]])
     tone(p, [[(0.1, 0.52), (0.5, 0.60), (0.9, 0.5), (0.9, 0.58), (0.5, 0.70), (0.1, 0.60)], wedge(0.7, 0.12, 0.64, 0.5, 0.1)])
     pen(p, [[(0.25, 0.54), (0.5, 0.60), (0.75, 0.53)], [(0.28, 0.63), (0.5, 0.68), (0.72, 0.62)]], 6, INK)
@@ -451,7 +462,7 @@ def hair():
 
         h.skins.append(p.shine(shine))
     r = h.rng
-    big = dict(thick=0.3, tip=0.012, sides=8, belly=0.42)
+    big = dict(thick=0.3, tip=0.012, sides=6, belly=0.42)
     tie = np.array([0.016, CHIN + 0.226, -0.094])
     # Drawn back to the tie from all round, in broad bands.
     for m in (-1, 1):
@@ -477,10 +488,10 @@ def hair():
         across = unit(np.cross(d, [0, 0, 1.0]) + 1e-6)
         deep = np.cross(d, across)
         swell = np.interp(u, [0, 0.12, 0.35, 0.7, 1], [0.012, 0.034, 0.046, 0.036, 0.016])[:, None]
-        h.lock(at + across * x * swell + deep * z * swell * 0.8 + np.array(flick) * (u**2)[:, None], wide, raw=True, weights=w, tip=0.012, root=0.36, belly=0.38, n=20, thick=0.42, sides=8)
+        h.lock(at + across * x * swell + deep * z * swell * 0.8 + np.array(flick) * (u**2)[:, None], wide, raw=True, weights=w, tip=0.012, root=0.36, belly=0.38, n=20, thick=0.42, sides=6)
     # One lock comes forward over her left shoulder.
     fore = spline(tie + np.array([[0, 0, 0], [0.036, 0.036, -0.004], [0.090, -0.010, 0.012], [0.122, -0.120, 0.045], [0.132, -0.210, 0.110], [0.128, -0.300, 0.215], [0.108, -0.400, 0.262], [0.118, -0.480, 0.268]]), 6)
-    h.lock(fore, 0.024, raw=True, weights=h.chain("fore", fore, stiff=9.0, gravity=0.1, drag=0.6, radius=0.02), tip=0.012, root=0.4, belly=0.4, n=20, thick=0.45, sides=8, skin=1)
+    h.lock(fore, 0.024, raw=True, weights=h.chain("fore", fore, stiff=9.0, gravity=0.1, drag=0.6, radius=0.02), tip=0.012, root=0.4, belly=0.4, n=20, thick=0.45, sides=6, skin=1)
     h.round = whole
     # The brass ring.
     ringed = h.part.atlas.patch(120, 60).fill(GOLD)

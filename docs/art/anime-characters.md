@@ -3,9 +3,10 @@
 How to model, paint and shade a character or a piece of equipment for Dungeon
 Surge. Read it before you touch a character's look.
 
-Status: second version, 23 December 2026, from research, a shading test on
-Isolde and the first rebuild of Brakk. It becomes the standard once one character made with it has Guillaume's
-approval; correct it from what that work teaches. Lines marked _(practice)_ are
+Status: third version, 24 December 2026, from research, a shading test on
+Isolde, the first rebuild of Brakk and eight rounds on Thessaly, the reference.
+Thessaly awaits Guillaume's approval; until then nothing here is final. Where
+"What Thessaly taught" differs from an older section, it wins. Lines marked _(practice)_ are
 ordinary modelling practice we have not sourced or tested here.
 
 What characters and gear should look like is in the [style guide](style-guide.md);
@@ -124,6 +125,104 @@ What the work on Brakk taught:
 - A cape needs room: stand it off the coat and make its springs stiff, or the
   back shows through when the character strikes.
 
+## What Thessaly taught
+
+![Thessaly: test stand, casting in the archive, and close up](images/thessaly.jpg)
+
+Thessaly, the evoker, is the first character drawn on their own instead of put
+together from shared parts. Everything about her is in `tools/kit/thessaly.py`,
+her face in `faces.py`. She has the kit's skeleton, dyes and shader and a file of
+her own (`thessaly.glb`), about 47,000 triangles.
+
+**The order that worked**
+
+1. **Settle the design in flat pictures first**: front, side, back, a few faces.
+   An image model on our own computer draws many quickly. Describe shapes and
+   colours in the prompt, never an artist, a title or a character. Pick one
+   sentence that sums her up and one sign she wears everywhere (a broken ring).
+2. **Grey model, no paint.** Proportions, stance and the big shapes, compared
+   with the design from the same angles. Stay here until the black shape is right.
+3. **Drape the cloth.** Coat halves, mantle and the like fall in Blender on a
+   smooth copy of the standing body (`tools/kit/drape.py`, its settings in
+   `GARMENTS`). Start them wide, like an open umbrella, with as many folds as you
+   want to keep (`gather`), a little wind, and gravity tilted towards the hip that
+   carries the weight. Cloth shaped by formula always looked stiff.
+4. **Paint**: flat colour, tinted shade in shapes with a hard edge, then pen lines
+   along the folds that are really there (`folds` in `drawn.py` finds them).
+5. **Face**, then hair, then ornament. Most of the rounds went into the face.
+6. **Stand her in a real room**, by a lamp and in the dark, on guard, walking and
+   casting, before calling a round done.
+
+**Stance.** Weight on one leg, hips and shoulders tilted against each other, head a
+little to one side, the two hands doing different things. This removed more of
+the stiffness than any detail did.
+
+**Face**
+
+- A chin that comes to a soft point: narrow the face from the cheeks down, much
+  more than seems right (over half at the chin), and set the chin behind the lips.
+- Eyes taller than a first drawing has them, the iris cut by the upper lid and
+  nearly filling the height. Dark top third, light foot, fine rays from the rim,
+  one large highlight on the same side in both eyes. The upper lash is the
+  heaviest line in the face, thickest outside; two or three short lashes below.
+- Draw eyes from outlines (`EYES`), so that one kind can serve many characters.
+- An even face looks blank. Sink the inner ends of the brows, set one brow higher
+  and lift one corner of the mouth.
+- Nose and mouth: one short pen stroke and a wedge of shade; no modelled lips.
+- The game looks down at her. Keep the middle of the fringe short and the head
+  level, or hair hides the face; bowing the head even 9 degrees was too much.
+
+**Hair**
+
+- Fringe locks of very different widths and lengths, some crossing a brow.
+- A ponytail is four or five locks that part on the way down, no two ending
+  together, and one that falls over the shoulder. As one mass it is a flat sheet.
+- The shine is a thin, broken band in a lighter tone of the hair. Grey patches look
+  like stickers. Leave it out on some locks.
+- Hair is easily the most saturated thing in a scene. Make it greyer and darker
+  than looks right on its own, and keep pure blue out of its shade.
+
+**Clothes and ornament**
+
+- Three clear colour blocks next to each other: grey mantle, wine sash, plum coat.
+  When hair, mantle and sash were all teal, she read as one lump.
+- A coat of unequal length, split behind, with a bright lining that shows.
+- One sign, used large and seldom. On a hem: whole rings on flat cloth, sitting on
+  one clean line. Many small rings, or two crossing threads, became scribbles.
+- Put the largest ornament where the hair leaves it visible.
+- Boots, belts and books earn their detail from edges, straps, corners and folds.
+
+**Light.** One foot shadow under each figure ties it to the floor. Away from fires
+characters are a little darker than their paint. Pale skin is held back next to a
+lamp, or it burns out (`cel.ts`).
+
+**An image model as a critic.** Give it a picture of our own model and ask for the
+same pose as a finished animated drawing. What it changes is a list of what is
+missing: here rays in the iris, a pen stroke for the nose, a narrower chin. Redraw
+those by hand; do not put its picture into the game.
+
+**Triangles.** Coarser nets on sleeves, trousers, boots and locks, and leaving out
+the scalp and chest nobody sees, took her from 66,000 to 47,000 with hardly a visible
+change. The shapes that make the outline (hems, cuffs, boot folds) stayed.
+
+**Work in rounds.** Take the same pictures every time, set them next to the last
+round, list at most ten faults with the worst first, fix those, repeat. Have
+someone other than the maker write the list.
+
+### How to run it
+
+```sh
+export BLENDER=/path/to/blender          # only for draping
+python tools/kit/drape.py thessaly       # after a change to GARMENTS or the body
+python tools/kit/build.py thessaly       # all of her, or name parts: hair, outfit, face
+pnpm dev                                 # then /look/?scene=archive&who=thessaly&fq=1&fr=-2&q=1&r=-3&zoom=9
+```
+
+Add `&cast=1` for the casting pose. The character test in the game's menu shows any
+view close up. For a new character, copy the shape of `thessaly.py`, add the name to
+`ALONE` in `build.py`, a face to `FACES`, and `"who"` to the build's look in
+`companions.json`.
+
 ## Shading
 
 In this order; each step was tried on Isolde, and the order is that of the
@@ -237,7 +336,8 @@ ones, then trim and folds.
 
 **Size.** Guilty Gear Xrd uses about 40,000 triangles a character, our VRoid
 people 25,000 to 45,000, a kit person up to about 80,000. More polygons will not
-make them look better; stay at or under 40,000 for a dressed character.
+make them look better; aim for 40,000 for a dressed character. Thessaly has about
+47,000.
 
 ## Texturing
 
@@ -279,13 +379,17 @@ make them look better; stay at or under 40,000 for a dressed character.
 
 ## Prompt for a new character or piece of equipment
 
-> Read docs/art/anime-characters.md. Make <what> for Dungeon Surge. Shape:
-> <silhouette in one sentence>. Colours: <main, second, accent>. Materials:
-> <cloth, leather, metal>. Tier: <common or rare>. Start from <base mesh or
-> existing part>, use the shared skeleton and character shader, and work from
-> large shapes to small. Render at 105 pixels from the game's camera after each
-> stage and fix what does not read before adding detail. Finish with the
-> checklist and show the pictures it asks for.
+> Read docs/art/style-guide.md and docs/art/anime-characters.md, above all "What
+> Thessaly taught". Make <who or what> for Dungeon Surge. In one sentence: <who
+> they are>. Silhouette: <one sentence>. Colours: <main, second, accent>, all
+> different from their neighbours. Sign: <one simple shape>. Materials: <cloth,
+> leather, metal>. Tier: <common or rare>. First draw the design from the front,
+> the side and the back and choose one. Then use the shared skeleton and shader and
+> follow the order of the guide: grey shapes and stance, draped cloth, flat paint
+> with hard-edged shade and pen lines, face, hair, ornament. After every round take
+> the same pictures (test stand, face from three sides, by a lamp and in the dark
+> from the game's camera), list the ten worst faults and fix them from the top.
+> Finish with the checklist. Never copy a reference; take only techniques from it.
 
 ## Sources
 
