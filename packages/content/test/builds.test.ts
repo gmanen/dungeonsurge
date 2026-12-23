@@ -100,10 +100,10 @@ describe("preset and party data", () => {
       expect.stringContaining('unknown preset "nobody"'),
     );
     expect(issuesFor((d) => (d.parties[0].leader = companion(d)))).toContainEqual(
-      expect.stringContaining("is a companion build"),
+      expect.stringContaining("is a companion"),
     );
     expect(issuesFor((d) => d.parties[0].companions.push(leader(d)))).toContainEqual(
-      expect.stringContaining("is not a companion build"),
+      expect.stringContaining("is not a companion"),
     );
     expect(issuesFor((d) => d.parties[0].companions.push(companion(d)))).toContainEqual(
       expect.stringContaining("lists a companion twice"),

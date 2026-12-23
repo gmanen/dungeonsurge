@@ -1,6 +1,5 @@
 import { z } from "zod";
 import {
-  AttackSchema,
   Color,
   FigureColorsSchema,
   HexSchema,
@@ -25,14 +24,33 @@ export const MonsterSchema = z.strictObject({
   /** Must list every stat in stats.json. */
   stats: StatMap,
   armor: NonNegInt.optional(),
-  attack: AttackSchema,
-  /** Action points per turn (D29): fewer for vermin, more for chiefs. Default `rules.combat.actionPoints.perTurn`. */
-  actionPoints: PositiveInt.optional(),
-  /** Job-less skills this monster can use. */
+  attack: z.strictObject({
+    /** How it strikes: an entry of `moves` in combat.json. */
+    move: Id,
+    damage: PositiveInt,
+    /** Stat that scales this attack. */
+    stat: Id,
+  }),
+  /** Hexes a second. */
+  speed: z.number().positive(),
+  /** Seconds between two attacks. */
+  every: z.number().positive(),
+  /** How far from its target it likes to stand. */
+  distance: z.number().nonnegative(),
+  /** Its health, times what its stats and level give. */
+  toughness: z.number().positive(),
+  /** Only heavy blows throw it off. */
+  steady: z.boolean().optional(),
+  /** Job-less skills this monster uses, as their `use` says. */
   skills: z.array(Id),
-  /** AI profile id. */
-  ai: z.enum(["rusher", "kiter", "ambusher", "support"]),
   tags: z.array(Id),
+});
+
+const EncounterMonsterSchema = z.strictObject({
+  monster: Id,
+  position: HexSchema,
+  /** Makes this monster an elite (D14): its own name, extra skills and the bonuses in `rules.elite`. */
+  elite: z.strictObject({ name: z.string().min(1), extraSkills: z.array(Id) }).optional(),
 });
 
 /** One fight: an arena, where the party starts and which monsters stand where. */
@@ -48,18 +66,17 @@ export const EncounterSchema = z.strictObject({
   blocked: z.array(HexSchema),
   /** Start hexes for the party, in party order. */
   playerStarts: z.array(HexSchema).min(1),
-  monsters: z
+  monsters: z.array(EncounterMonsterSchema).min(1),
+  /** More monsters: each wave comes once at most `standing` of those before are left. */
+  waves: z
     .array(
-      z.strictObject({
-        monster: Id,
-        position: HexSchema,
-        /** Makes this monster an elite (D14): its own name, extra skills and the bonuses in `rules.elite`. */
-        elite: z.strictObject({ name: z.string().min(1), extraSkills: z.array(Id) }).optional(),
-      }),
+      z.strictObject({ standing: NonNegInt, monsters: z.array(EncounterMonsterSchema).min(1) }),
     )
-    .min(1),
+    .min(1)
+    .optional(),
 });
 
 export type Monster = z.infer<typeof MonsterSchema>;
 export type Encounter = z.infer<typeof EncounterSchema>;
-export type EliteSpec = NonNullable<Encounter["monsters"][number]["elite"]>;
+export type EncounterMonster = Encounter["monsters"][number];
+export type EliteSpec = NonNullable<EncounterMonster["elite"]>;

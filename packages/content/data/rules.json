@@ -3,101 +3,43 @@
   "party": {
     "size": 4
   },
-  "companions": {
-    "rangedReach": 3,
-    "followDistance": 2
-  },
   "character": {
     "baseStat": 3,
     "pointsPerLevel": 1
   },
   "combat": {
-    "actionPoints": {
-      "perTurn": 6,
-      "attack": 3
-    },
-    "movement": {
-      "base": 3,
-      "perAgi": 0.2,
-      "max": 6
+    "speed": {
+      "base": 3.45,
+      "perAgi": 0.05,
+      "max": 4.4
     },
     "hp": {
       "base": 12,
       "perCon": 3,
       "perLevel": 1
     },
-    "mana": {
-      "base": 6,
-      "perInt": 2,
-      "perSpi": 1,
-      "regenBase": 1,
-      "regenPerSpi": 0.2
-    },
-    "initiative": {
-      "perAgi": 1,
-      "roll": 6
-    },
     "damage": {
       "statScale": 0.5,
       "armorReduction": 0.5,
       "minimum": 1
     },
-    "hit": {
-      "base": 0.85,
-      "perPoint": 0.02,
-      "min": 0.5,
-      "max": 0.98
-    },
-    "crit": {
-      "base": 0.05,
-      "perDex": 0.01,
-      "multiplier": 1.5
-    },
+    "healPerStat": 0.04,
     "unarmed": {
-      "range": 1,
+      "style": "fists",
       "damage": 2,
       "stat": "str"
     },
     "facing": {
-      "flankFrom": 2,
-      "rearFrom": 3
+      "flank": 60,
+      "rear": 120
     }
-  },
-  "action": {
-    "tickSeconds": 0.05,
-    "secondsPerTurn": 5,
-    "speed": {
-      "perMovement": 0.28
-    },
-    "actionPoints": {
-      "bankTurns": 1,
-      "secondsPerPoint": 1
-    },
-    "windup": {
-      "base": 0.5,
-      "perAp": 0.16,
-      "area": 1.6,
-      "monsterFactor": 2
-    },
-    "dodge": {
-      "hexes": 2,
-      "seconds": 0.3,
-      "cooldown": 3
-    },
-    "hitRoll": false,
-    "aiThinkSeconds": 0.4
   },
   "run": {
     "minutes": {
-      "move": 3,
-      "fight": 5,
-      "fightSecondsPerMinute": 20,
       "rest": 30,
-      "survey": 5,
-      "baseline": 30
+      "survey": 5
     },
     "downedHpAfterWin": 0.25,
-    "manaRefillsAfterFight": true,
     "fleeLootLost": 0.5,
     "injuryRuns": {
       "min": 1,
@@ -113,12 +55,12 @@
       "torchRadius": 3,
       "sightRange": 10,
       "monsterSight": 7,
-      "fightRadius": 8,
+      "escapeDistance": 14,
       "escapeSeconds": 6,
       "followDistance": 2,
       "ambientSeconds": 12,
       "minutesPerSecond": 0.25,
-      "walkFactor": 1.82,
+      "walkFactor": 0.8,
       "roam": {
         "radius": 4,
         "spacing": 2,

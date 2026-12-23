@@ -6,9 +6,9 @@ Ordered by how much they block other work. Recommendations are suggestions to re
 
 Single-player first, async as soon as possible after. See section 5.
 
-## Q2. Combat model (open, reworked)
+## Q2. Combat model [DECIDED D36]
 
-Choose the model that best makes crafting, gear and accumulated job trees impactful. Options and analysis in 6.8. *Recommendation: turn-based tactics on a hex grid, the player controlling one character and the AI the companions (D21), with a Gloomhaven-style card variant tested later.* Best confirmed by the combat prototype (section 12, step 3).
+Fully action combat, the player controlling one character and the AI the companions (D21). See 6.8.
 
 ## Q3. Failure, death and run end [DECIDED D2]
 
@@ -24,7 +24,7 @@ Cartography. See 6.6.
 
 ## Q6. What carries over on a job change? [DECIDED D7]
 
-Everything carries over, with skill evolution (6.1). *Still open:* with every skill kept, is a loadout limit on active skills in combat (6.8) still wanted to keep turns readable?
+Everything carries over, with skill evolution (6.1). *Still open:* with every skill kept, is a loadout limit on active skills in combat (6.8) still wanted? Yes: 5 skills (D20).
 
 ## Q7. Persistence of the dungeon
 

@@ -1,5 +1,5 @@
 /**
- * The run log (M2): one sentence per `RunEvent`, like `log.ts` for a fight.
+ * The run log (M2): one sentence per `RunEvent`.
  * Names come from the run (party members' builds, rooms, monster groups,
  * props) and the data (room templates, encounters, props, supplies, items,
  * materials). Pure.
@@ -62,8 +62,7 @@ export function spottedText(content: Content, state: RunState, group: string): s
 const minutes = (n: number): string => count(n, "minute");
 
 /**
- * One sentence for an event, or null for what another log shows (the fight's
- * own events go to the fight log). `before` and `after` are the run around
+ * One sentence for an event, or null for the blows of a fight, which are seen. `before` and `after` are the run around
  * the step or the command: names are read from whichever still has them.
  */
 export function describeRunEvent(
@@ -80,11 +79,10 @@ export function describeRunEvent(
   switch (event.type) {
     case "roomEntered":
       return `The party enters ${room(event.room)}.`;
-    case "fightStarted": {
-      const others = event.groups.filter((g) => g !== event.spottedBy);
-      const joined = others.length > 0 ? ` ${capital(groups(others))} join in.` : "";
-      return `${spottedText(content, before, event.spottedBy)} The fight begins.${joined}`;
-    }
+    case "fightStarted":
+      return `${spottedText(content, before, event.spottedBy)} The fight begins.`;
+    case "fightJoined":
+      return `${capital(the(groupName(content, before, event.group)))} joins the fight.`;
     case "fight":
       return null;
     case "fightWon":

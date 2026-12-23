@@ -5,7 +5,7 @@
  * change.
  */
 import { indexContent, type CharacterBuild, type Content } from "@dungeonsurge/content";
-import { worldToHex } from "../action/space.ts";
+import { worldToHex } from "../space.ts";
 import { validateBuild } from "../character/build.ts";
 import { withItem, withoutItem } from "../character/edit.ts";
 import { hexDistance, hexKey, hexNeighbors } from "../hex.ts";
@@ -32,7 +32,8 @@ import {
   setMember,
   type Ctx,
 } from "./shared.ts";
-import type { HexKey, RunCommand, RunMember, RunResult, RunState } from "./types.ts";
+import type { HexKey } from "../grid.ts";
+import type { RunCommand, RunMember, RunResult, RunState } from "./types.ts";
 
 type Handler<C extends RunCommand["type"]> = (
   ctx: Ctx,

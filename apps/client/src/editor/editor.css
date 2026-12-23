@@ -1,0 +1,416 @@
+/* The data editor. Colours come from style.css. */
+.ed-screen {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.ed-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.ed-head h1 {
+  font-size: 18px;
+}
+
+.ed-status {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.ed-status.is-bad,
+.ed-problem {
+  color: var(--bad);
+}
+
+.ed-body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 190px minmax(0, 1fr);
+  min-height: 0;
+}
+
+.has-side .ed-body {
+  grid-template-columns: 190px minmax(0, 1fr) minmax(360px, 460px);
+}
+
+.ed-nav,
+.ed-main,
+.ed-side {
+  overflow: auto;
+  min-width: 0;
+}
+
+.ed-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 10px 8px;
+  border-right: 1px solid var(--line);
+}
+
+.ed-nav button {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  gap: 8px;
+  border-color: transparent;
+  background: none;
+  text-align: left;
+}
+
+.ed-nav h3 {
+  flex: none;
+  margin: 12px 0 4px;
+  padding: 0 11px;
+}
+
+.ed-nav button[aria-current="true"] {
+  background: var(--panel-2);
+  color: var(--accent);
+}
+
+.ed-nav .has-problem {
+  color: var(--bad);
+}
+
+.ed-count {
+  color: var(--accent);
+}
+
+.ed-main {
+  padding: 16px 20px 40px;
+}
+
+.ed-main section {
+  max-width: 1100px;
+}
+
+.ed-main h2 {
+  margin: 0 0 10px;
+}
+
+.ed-main .ed-tree-scroll + h2 {
+  margin-top: 18px;
+}
+
+.ed-skills {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.ed-actions,
+.ed-new {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.ed-new {
+  padding: 10px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+}
+
+.ed-new .ed-problem {
+  flex-basis: 100%;
+}
+
+.ed-tree-scroll {
+  overflow-x: auto;
+  padding: 3px;
+}
+
+.ed-tree {
+  position: relative;
+}
+
+.ed-tree svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.ed-tree path {
+  fill: none;
+  stroke: #56627a;
+  stroke-width: 2;
+}
+
+.ed-node {
+  position: absolute;
+  width: 164px;
+  height: 50px;
+  padding: 4px 10px;
+  text-align: left;
+}
+
+.ed-node strong,
+.ed-node span,
+.ed-entry span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ed-node span,
+.ed-entry span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.ed-node.is-open {
+  background: #34405a;
+}
+
+.is-edited strong::after {
+  content: " (edited)";
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.ed-node.has-problem,
+.ed-entry.has-problem {
+  border-color: var(--bad);
+}
+
+.ed-node.is-selected,
+.ed-entry.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.ed-entries {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 8px;
+}
+
+.ed-entry {
+  min-width: 0;
+  padding: 8px 12px;
+  text-align: left;
+}
+
+.ed-draft,
+.ed-warning {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.ed-warning {
+  border-color: var(--bad);
+}
+
+.ed-edits li {
+  margin-top: 5px;
+  overflow-wrap: anywhere;
+}
+
+.ed-edits del {
+  color: var(--muted);
+}
+
+.ed-edits ins {
+  color: var(--good);
+  text-decoration: none;
+}
+
+.ed-edits textarea {
+  width: 100%;
+}
+
+.ed-side {
+  padding: 14px 16px 60px;
+  border-left: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.ed-side-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.ed-side-head h2 {
+  font-size: 18px;
+}
+
+.ed-side-head code,
+.ed-color code {
+  color: var(--muted);
+}
+
+.ed-side-head .ed-small {
+  order: 1;
+  margin-left: auto;
+}
+
+.ed-small {
+  padding: 1px 8px;
+  font-size: 12px;
+}
+
+.ed-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ed-fields.is-row {
+  flex-flow: row wrap;
+  align-items: end;
+}
+
+.is-row > .ed-field {
+  flex: 1 1 90px;
+}
+
+.ed-label,
+.ed-link,
+.ed-tools,
+.ed-color {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ed-label > :first-child {
+  margin-right: auto;
+}
+
+.ed-link select {
+  flex: 1;
+  min-width: 0;
+}
+
+.ed-help {
+  margin: 2px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.ed-form input:not([type="checkbox"], [type="color"]),
+.ed-form select,
+.ed-form textarea {
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 3px;
+}
+
+.ed-form textarea {
+  resize: vertical;
+}
+
+.ed-form input[type="color"] {
+  width: 56px;
+  height: 30px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel-2);
+}
+
+.is-group > .ed-fields,
+.is-group > .ed-choice,
+.ed-item {
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.ed-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.ed-item-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.ed-list > .ed-small,
+.ed-chips select {
+  margin-top: 6px;
+}
+
+.ed-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ed-chip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px 2px 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.ed-chip-name {
+  border: 0;
+  background: none;
+}
+
+@media (max-width: 1100px) {
+  .ed-body,
+  .has-side .ed-body {
+    grid-template-columns: 160px minmax(0, 1fr);
+  }
+
+  /* The form covers what it was opened from. */
+  .has-side .ed-main {
+    display: none;
+  }
+
+  .ed-side {
+    border-left: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .ed-body,
+  .has-side .ed-body {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .ed-nav {
+    flex: none;
+    flex-direction: row;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .ed-main,
+  .ed-side {
+    flex: 1;
+  }
+}
+
+.ed-voice {
+  flex: none;
+  white-space: nowrap;
+}
+
+span.ed-voice {
+  font-size: 0.8rem;
+}

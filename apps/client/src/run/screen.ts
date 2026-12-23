@@ -1,12 +1,11 @@
 /**
- * The world screen of a dungeon run (M2, Guillaume's continuous dungeon):
- * one dungeon explored in real time, seen through the party's sight and
- * light, with fights played in place on the same screen and the same
- * renderer. Exploring, a fixed-step clock calls `stepRun` with the walking
- * keys or a click; when monsters spot the party, the real-time fight HUD
- * (`mountActionHud`) is mounted over the view and drives `stepRun` with the
- * leader's input in fight coordinates. Side panels hold the party, the
- * supplies, the pack, the run log and the auto-map.
+ * The world screen of a dungeon run: one dungeon explored in real time, seen
+ * through the party's sight and light, with fights played in place on the
+ * same screen and the same renderer. Exploring, the walking keys or a click
+ * step the run; when monsters spot the party, the fight's display
+ * (`createFightView`) comes up over the view and steps it with the player's
+ * input. Side panels hold the party, the supplies, the pack, the run log and
+ * the auto-map.
  *
  * It holds no rules: every change goes through the session (`stepRun`,
  * `applyRunCommand`), and a refusal shows as the core's sentence.
@@ -20,43 +19,35 @@ import {
   type RunState,
   type Vec,
 } from "@dungeonsurge/core";
-import { blend, tick, type Clock } from "../action/clock.ts";
-import type { ActionFight } from "../action/fight.ts";
-import { isPauseKey, isWalkKey, walkKeysLabel, type LayoutMap } from "../action/input.ts";
-import { mountActionHud, type ActionHud } from "../action/mount.ts";
-import { loadActionSettings, saveActionSettings, SPEEDS, speedText } from "../action/settings.ts";
+import type { Mixer } from "../audio/mixer.ts";
 import { h, replace } from "../dom.ts";
-import type { ArenaRenderer } from "../fight/renderer.ts";
+import { runFight, startFight, type Fight } from "../fight/fight.ts";
+import { ANY_WALK_KEYS, askWalkKeys, isPauseKey, isWalkKey } from "../fight/input.ts";
+import { createPausePanel } from "../fight/pause.ts";
+import type { FightRenderer } from "../fight/renderer.ts";
+import { createFightView, type FightView } from "../fight/view.ts";
 import { hexToPixel, pixelToHex, type Point } from "../layout.ts";
-import { browserStorage } from "../setup/library.ts";
+import { toPixels, WORLD_HEX } from "../scene/iso.ts";
 import { count } from "../text.ts";
 import { followCamera, ZOOM_START, zoomCamera, type Camera } from "./camera.ts";
 import { clickRefusal, exploreInput } from "./explore.ts";
-import { fightFromRun, hiddenUnits, type FightLink } from "./fightLink.ts";
 import { spottedText } from "./log.ts";
 import { createMinimap } from "./minimap.ts";
 import { createRunPanels } from "./panels.ts";
 import type { RunSession } from "./session.ts";
-import { packLocked, propOffers, whereText } from "./status.ts";
+import { hiddenUnits, packLocked, propOffers, whereText } from "./status.ts";
 import { clockText, escapeHint } from "./text.ts";
-import {
-  createWorldView,
-  figureKeys,
-  fightToPixels,
-  HEX_SIZE,
-  memberPoint,
-  toPixels,
-  type WorldBubble,
-} from "./world.ts";
+import { createWorldView, figureKeys, memberPoint, type WorldBubble } from "./world.ts";
 
 export interface WorldScreenOptions {
   content: Content;
   root: HTMLElement;
-  renderer: ArenaRenderer;
+  renderer: FightRenderer;
+  mixer: Mixer;
   session: RunSession;
-  /** Autoplay at the start of each fight. */
+  /** The game plays the player's character in fights. */
   auto: boolean;
-  onSettings(settings: { auto: boolean }): void;
+  onAuto(auto: boolean): void;
   /** The run has an outcome: the caller shows its end. Called once. */
   onEnd(): void;
   /** Back to the setup screen: nothing is banked. */
@@ -65,14 +56,9 @@ export interface WorldScreenOptions {
 
 export interface WorldScreen {
   /** The fight on screen, null while exploring. */
-  readonly fight: ActionFight | null;
-  /** Exploring paused (a fight has its own pause). */
+  readonly fight: Fight | null;
   readonly paused: boolean;
   setPaused(on: boolean): void;
-  /** Sends a command as the panels would. */
-  send(command: RunCommand): void;
-  /** Runs `n` steps at once with this input, headless. */
-  step(n: number, input?: RunInput, options?: { autoLeader?: boolean }): RunState;
   /** The sentence on the notice line ("" when none). */
   notice(): string;
   /** The page point of a world hex: for scripted clicks. */
@@ -87,14 +73,13 @@ const REPLY_DELAY_MS = 1400;
 /** How long a banner ("Spotted by the Goblin den!") stays. */
 const BANNER_MS = 2800;
 const NOTICE_MS = 3200;
+/** A page that was away does not have to catch up. */
+const LONGEST = 0.1;
 
 export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
-  const { content, renderer, session } = options;
-  const index = indexContent(content);
-  const storage = browserStorage();
-  const settings = loadActionSettings(storage);
-  const tickSeconds = content.rules.action.tickSeconds;
-  const territory = index.territories.get(session.state.territory);
+  const { content, renderer, mixer, session } = options;
+  const territory = indexContent(content).territories.get(session.state.territory);
+  const { tickSeconds } = content.combat;
 
   // --- state of the screen -----------------------------------------------------
 
@@ -102,20 +87,21 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   /** A click not sent yet: the next exploring step walks there. */
   let click: Hex | undefined;
   let paused = false;
-  const clock: Clock = { carry: 0 };
-  /** The party's positions before the last exploring step: drawn between the two. */
-  let before: Vec[] = session.state.party.map((m) => m.pos);
-  const leader0 = toPixels(session.state.party[0]?.pos ?? { x: 0, y: 0 });
-  let camera: Camera = { x: leader0.x, y: leader0.y, zoom: ZOOM_START };
-  let link: FightLink | null = null;
-  let hud: ActionHud | null = null;
-  /** The banner's sentence when monsters spotted the party, until the fight's HUD is up. */
-  let spotted: string | null = null;
+  let auto = options.auto;
+  /** Time not yet turned into ticks, and the last exploring step, to draw in between. */
+  let carry = 0;
+  let last: { before: Vec[]; ticks: number } = {
+    before: session.state.party.map((m) => m.pos),
+    ticks: 1,
+  };
+  const start = toPixels(session.state.party[0]?.pos ?? { x: 0, y: 0 });
+  let camera: Camera = { ...start, zoom: ZOOM_START };
+  let view: FightView | null = null;
   let ended = false;
   let bubbles: Array<{ member: number; text: string; from: number; until: number }> = [];
   let notice: { text: string; until: number } | null = null;
   let panelsDirty = true;
-  let walkKeys = "ZQSD / WASD";
+  let walkKeys = ANY_WALK_KEYS;
 
   // --- elements -------------------------------------------------------------------
 
@@ -126,46 +112,16 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     "button",
     {
       attrs: { type: "button", "data-run": "pause", tabindex: -1 },
-      title: "Pause (Space, P or Esc)",
-      on: {
-        click: () => {
-          togglePause();
-          pauseButton.blur();
-        },
-      },
+      title: "Pause (Esc or P)",
+      on: { click: () => setPaused(!paused) },
     },
     "Pause",
   );
-  const speedButtons = SPEEDS.map((speed) =>
-    h(
-      "button",
-      {
-        class: "speed-option",
-        attrs: { type: "button", "data-speed": speed, tabindex: -1 },
-        title: `Game speed ${speedText(speed)}`,
-        on: { click: () => setSpeed(speed) },
-      },
-      speedText(speed),
-    ),
-  );
-  const spottedBox = h("input", {
-    attrs: { type: "checkbox", "data-run": "pause-spotted" },
-    on: {
-      change: () => {
-        settings.pauseWhenSpotted = spottedBox.checked;
-        saveActionSettings(storage, settings);
-        spottedBox.blur();
-      },
-    },
-  });
-  spottedBox.checked = settings.pauseWhenSpotted;
-  const fightControls = h("div", { class: "fight-controls world-fight-controls" });
   const leaveButton = h(
     "button",
     {
       class: "primary",
       attrs: { type: "button", "data-run": "extract" },
-      title: "Extract now: the pack is banked and the run ends. No penalty out of combat.",
       on: { click: () => send({ type: "extract" }) },
     },
     "Leave the dungeon",
@@ -173,8 +129,6 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
 
   const panels = createRunPanels(content, (command) => send(command));
   const minimap = createMinimap(new Set(session.state.map.floor));
-  const fightLeft = h("div", { class: "world-fight-slot" });
-  const fightRight = h("div", { class: "world-fight-slot" });
   const logList = h("div", { class: "log-lines", attrs: { role: "log" } });
   const logPanel = h(
     "section",
@@ -184,57 +138,60 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   );
   let shownLog = 0;
 
-  const leftBody = h(
-    "div",
-    { class: "world-side-body" },
-    fightLeft,
-    panels.party,
-    panels.supplies,
-    panels.pack,
-  );
-  const leftToggle = h(
-    "button",
-    {
-      class: "world-toggle",
-      attrs: { type: "button", "aria-expanded": "true", "data-run": "toggle-left", tabindex: -1 },
-      title: "Show or hide the party, the supplies and the pack",
-      on: { click: () => toggleSide(left, leftToggle) },
-    },
-    "Party ◂",
-  );
-  const left = h("aside", { class: "world-side world-left" }, leftToggle, leftBody);
-  const rightBody = h("div", { class: "world-side-body" }, minimap.element, fightRight, logPanel);
-  const rightToggle = h(
-    "button",
-    {
-      class: "world-toggle",
-      attrs: { type: "button", "aria-expanded": "true", "data-run": "toggle-right", tabindex: -1 },
-      title: "Show or hide the map and the log",
-      on: { click: () => toggleSide(right, rightToggle) },
-    },
-    "▸ Log",
-  );
-  const right = h("aside", { class: "world-side world-right" }, rightToggle, rightBody);
+  function side(name: "left" | "right", label: string, title: string, ...body: HTMLElement[]) {
+    const toggle = h(
+      "button",
+      {
+        class: "world-toggle",
+        attrs: {
+          type: "button",
+          "aria-expanded": "true",
+          "data-run": `toggle-${name}`,
+          tabindex: -1,
+        },
+        title,
+        on: {
+          click: () => {
+            const closed = element.classList.toggle("is-closed");
+            toggle.setAttribute("aria-expanded", String(!closed));
+            toggle.blur();
+          },
+        },
+      },
+      label,
+    );
+    const element = h(
+      "aside",
+      { class: `world-side world-${name}` },
+      toggle,
+      h("div", { class: "world-side-body" }, body),
+    );
+    return element;
+  }
 
   const banner = h("div", { class: "world-banner", attrs: { "data-run-banner": "" } });
-  const explorePause = h(
-    "div",
-    { class: "pause-banner", attrs: { hidden: true, "data-run-paused": "" } },
-    h("b", null, "Paused"),
-    h("span", { class: "pause-hint muted" }, "Space to resume"),
-  );
-  const overlays = h("div", { class: "world-overlays" });
+  const pausePanel = createPausePanel({
+    mixer,
+    auto,
+    onAuto: (on) => {
+      auto = on;
+      if (view) view.fight.auto = on;
+      options.onAuto(on);
+    },
+    onResume: () => setPaused(false),
+  });
+  /** What a fight puts on screen; empty while exploring. */
+  const fightLayer = h("div", { class: "world-fight" });
   const offers = h("div", { class: "world-offers", attrs: { "data-run-offers": "" } });
   const hint = h("p", { class: "world-hint muted small" });
   const noticeLine = h("div", {
     class: "run-notice",
     attrs: { role: "status", "data-run-notice": "" },
   });
-  const bottom = h("div", { class: "world-bottom" }, noticeLine, offers, hint);
 
   const element = h(
     "div",
-    { class: "world-screen action-screen" },
+    { class: "world-screen" },
     h(
       "header",
       { class: "top-bar world-top" },
@@ -252,33 +209,27 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
         "div",
         { class: "fight-title" },
         h("b", null, territory?.name ?? session.state.territory),
-        h("span", { class: "muted" }, `seed ${session.state.seed} · real time with pause`),
+        h("span", { class: "muted" }, `seed ${session.state.seed}`),
       ),
       where,
       clockLine,
-      h(
-        "div",
-        { class: "speed-control", attrs: { role: "group", "aria-label": "Game speed" } },
-        h("span", { class: "muted" }, "Speed"),
-        speedButtons,
-      ),
       pauseButton,
-      h(
-        "label",
-        { class: "auto pause-spotted", title: "Pause by itself when monsters spot the party" },
-        spottedBox,
-        " Pause if spotted",
-      ),
-      fightControls,
       leaveButton,
     ),
     host,
-    overlays,
+    fightLayer,
     banner,
-    explorePause,
-    left,
-    right,
-    bottom,
+    side(
+      "left",
+      "Party ◂",
+      "Show or hide the party, the supplies and the pack",
+      panels.party,
+      panels.supplies,
+      panels.pack,
+    ),
+    side("right", "▸ Log", "Show or hide the map and the log", minimap.element, logPanel),
+    h("div", { class: "world-bottom" }, noticeLine, offers, hint),
+    pausePanel,
   );
   replace(options.root, element);
   renderer.mount(host);
@@ -291,22 +242,10 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
         .map((m) => ({ id: m.monster, elite: m.elite !== undefined })),
     ),
   );
-
-  const keyboard = (navigator as Navigator & { keyboard?: { getLayoutMap?(): Promise<LayoutMap> } })
-    .keyboard;
-  keyboard
-    ?.getLayoutMap?.()
-    .then((layout) => {
-      walkKeys = walkKeysLabel(layout);
-      renderHint();
-    })
-    .catch(() => undefined);
-
-  function toggleSide(side: HTMLElement, button: HTMLElement): void {
-    const closed = side.classList.toggle("is-closed");
-    button.setAttribute("aria-expanded", String(!closed));
-    button.blur();
-  }
+  void askWalkKeys().then((label) => {
+    walkKeys = label;
+    renderHint();
+  });
 
   // --- acting -------------------------------------------------------------------------
 
@@ -320,23 +259,15 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     if (!result.ok) say(result.error);
   }
 
-  function togglePause(): void {
-    if (hud && link) hud.setPaused(!link.fight.paused);
-    else setPaused(!paused);
-  }
-
   function setPaused(on: boolean): void {
     paused = on;
-    clock.carry = 0;
+    carry = 0;
     held.clear();
-    renderControls();
-  }
-
-  function setSpeed(speed: number): void {
-    settings.speed = speed;
-    saveActionSettings(storage, settings);
-    hud?.setSpeed(speed);
-    renderControls();
+    view?.release();
+    if (view) view.fight.paused = on;
+    mixer.setPaused(on);
+    pausePanel.hidden = !on;
+    pauseButton.blur();
   }
 
   function showBanner(text: string): void {
@@ -351,73 +282,54 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
 
   // --- the fight in place -------------------------------------------------------------
 
-  function mountFight(): void {
-    link = fightFromRun(session, { auto: options.auto, speed: settings.speed });
-    if (!link) return;
-    const fight = link.fight;
-    hud = mountActionHud({
+  function beginFight(): void {
+    const fight = startFight(content, runFight(session), auto);
+    fight.paused = paused;
+    view = createFightView({
       content,
       renderer,
-      fight,
+      mixer,
       host,
-      frame: element,
-      settings,
-      storage,
-      onAuto: (auto) => options.onSettings({ auto }),
-      hidden: () => hiddenUnits(session),
-      figures: figureKeys(session.state),
-      onUpdate: () => renderControls(),
+      fight,
+      party: session.state.party.map((m) => m.build),
+      figures: () => figureKeys(session.state),
+      hidden: () => hiddenUnits(session.state, session.visible()),
     });
-    const p = hud.parts;
-    replace(fightLeft, p.leader, p.companions);
-    replace(fightRight, p.enemies, p.log);
-    replace(fightControls, p.autoLabel, p.autoPause, p.helpButton);
-    replace(overlays, p.flash, p.ticker, p.pauseBanner, p.help);
-    bottom.prepend(p.skillBar);
+    replace(fightLayer, view.flash, view.party, view.opening, view.bar);
     element.classList.add("is-fighting");
     held.clear();
     click = undefined;
-    if (spotted && settings.pauseWhenSpotted) fight.setPaused(true, `Paused: ${spotted}`);
-    spotted = null;
     panelsDirty = true;
     renderHint();
-    renderControls();
   }
 
-  function unmountFight(): void {
-    if (hud) {
-      const bar = hud.parts.skillBar;
-      hud.close();
-      bar.remove();
-    }
-    hud = null;
-    link = null;
-    replace(fightLeft);
-    replace(fightRight);
-    replace(fightControls);
-    replace(overlays);
+  function closeFight(): void {
+    view?.close();
+    view = null;
+    replace(fightLayer);
     element.classList.remove("is-fighting");
-    clock.carry = 0;
-    before = session.state.party.map((m) => m.pos);
+    carry = 0;
+    last = { before: session.state.party.map((m) => m.pos), ticks: 1 };
     panelsDirty = true;
     renderHint();
-    renderControls();
   }
 
   // --- what the run says ----------------------------------------------------------------
 
   function onEvents(batch: readonly RunEvent[]): void {
-    panelsDirty = true;
+    // A fight changes the run fifty times a second: the panels follow what it says.
+    if (batch.some((e) => e.type !== "fight") || !session.state.fight) panelsDirty = true;
     for (const event of batch) {
       switch (event.type) {
         case "fightStarted":
-          spotted = spottedText(content, session.state, event.spottedBy);
-          showBanner(spotted);
+          showBanner(spottedText(content, session.state, event.spottedBy));
           break;
         case "fightWon":
           showBanner("Victory!");
           break;
         case "escaped":
+          // A spell still swelling has nobody left to fall on.
+          mixer.stop();
           showBanner("You got away.");
           break;
         case "runComplete":
@@ -427,16 +339,15 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
           // Mostly an animation; words only when another companion is close.
           world.interact(event.member, event.action, content.rules.run.explore.interactSeconds);
           const now = performance.now();
-          const say = (member: number, text: string, from: number) => {
+          const speak = (member: number, text: string, from: number) => {
             bubbles = bubbles.filter((b) => b.member !== member);
             bubbles.push({ member, text, from, until: from + BUBBLE_MS });
           };
-          if (event.say) say(event.member, event.say, now);
-          if (event.reply) say(event.reply.member, event.reply.line, now + REPLY_DELAY_MS);
+          if (event.say) speak(event.member, event.say, now);
+          if (event.reply) speak(event.reply.member, event.reply.line, now + REPLY_DELAY_MS);
           break;
         }
         default:
-          break;
       }
     }
   }
@@ -457,9 +368,9 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   function renderHint(): void {
     setText(
       hint,
-      hud
+      view
         ? escapeHint(content)
-        : `${walkKeys} to walk · click a place you have seen to walk there · mouse wheel to zoom · Space to pause`,
+        : `${walkKeys} to walk · click a place you have seen to walk there · mouse wheel to zoom · Esc to pause`,
     );
   }
 
@@ -486,23 +397,8 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     );
   }
 
-  function renderControls(): void {
-    const fightPaused = link ? link.fight.paused : false;
-    const isPaused = hud ? fightPaused : paused;
-    setText(pauseButton, isPaused ? "Resume" : "Pause");
-    explorePause.hidden = !(paused && !hud);
-    element.classList.toggle("is-paused", isPaused);
-    for (const button of speedButtons) {
-      button.classList.toggle("is-on", Number(button.dataset.speed) === settings.speed);
-    }
-    const locked = packLocked(session.state);
-    (leaveButton as HTMLButtonElement).disabled = locked !== null;
-    leaveButton.title =
-      locked ?? "Extract now: the pack is banked and the run ends. No penalty out of combat.";
-  }
-
   function renderLog(): void {
-    const log = session.log;
+    const { log } = session;
     const newest = log[log.length - 1]?.id ?? 0;
     if (newest === shownLog) return;
     for (const line of log) {
@@ -518,48 +414,37 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     panels.update(state);
     renderLog();
     renderOffers(state);
-    renderControls();
-    const minutes = Math.round(state.minutes);
+    const locked = packLocked(state);
+    leaveButton.disabled = locked !== null;
+    leaveButton.title =
+      locked ?? "Extract now: the pack is banked and the run ends. No penalty out of combat.";
     setText(clockLine, `Dungeon time ${clockText(state.minutes)}`);
-    clockLine.title = `${count(minutes, "minute")} in the dungeon.`;
+    clockLine.title = `${count(Math.round(state.minutes), "minute")} in the dungeon.`;
   }
 
   // --- input ------------------------------------------------------------------------------
 
-  function typing(e: Event): boolean {
-    const tag = e.target instanceof HTMLElement ? e.target.tagName : "";
-    return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
-  }
-
   function onKeyDown(e: KeyboardEvent): void {
-    // In a fight the HUD owns the keyboard.
-    if (hud || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (isPauseKey(e.code)) {
       if (!e.repeat) setPaused(!paused);
-      e.preventDefault();
-      return;
-    }
-    if (isWalkKey(e.code)) {
+    } else if (!view && !paused && isWalkKey(e.code)) {
       held.add(e.code);
       click = undefined;
-      e.preventDefault();
-    }
+    } else return;
+    e.preventDefault();
   }
-  function onKeyUp(e: KeyboardEvent): void {
-    held.delete(e.code);
-  }
-  function onBlur(): void {
-    held.clear();
-  }
+  const onKeyUp = (e: KeyboardEvent): void => void held.delete(e.code);
+  const onBlur = (): void => held.clear();
   function onPointerDown(e: PointerEvent): void {
-    if (hud || e.button !== 0) return;
-    const at = renderer.worldPointAt(e.clientX, e.clientY);
-    const hex = pixelToHex(at.x, at.y, HEX_SIZE);
-    const map = session.state.map;
+    if (view || paused || e.button !== 0) return;
+    const at = renderer.groundAt(e.clientX, e.clientY);
+    const hex = pixelToHex(at.x, at.y, WORLD_HEX);
+    const { map } = session.state;
     const why = clickRefusal(
       map,
       session.explored(),
-      (h) => session.core.isWalkable(content, map, h),
+      (place) => session.core.isWalkable(content, map, place),
       hex,
     );
     if (why) say(why);
@@ -577,15 +462,22 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
 
   // --- the frame --------------------------------------------------------------------------
 
-  function exploreStep(input: RunInput, stepOptions?: { autoLeader?: boolean }): void {
-    before = session.state.party.map((m) => m.pos);
-    session.step(input, stepOptions);
+  function explore(seconds: number): void {
+    carry += Math.min(seconds, LONGEST);
+    // A hair of slack, or rounding loses a tick now and then.
+    const ticks = Math.floor(carry / tickSeconds + 1e-9);
+    if (ticks === 0) return;
+    carry = Math.max(0, carry - ticks * tickSeconds);
+    last = { before: session.state.party.map((m) => m.pos), ticks };
+    const input: RunInput = exploreInput(held, click);
+    click = undefined;
+    session.step(input, { ticks });
   }
 
-  /** Mounts or takes down the fight's HUD as the run says; true when the run ended. */
+  /** Puts the fight on screen or takes it off as the run says; true when the run has ended. */
   function follow(): boolean {
-    const state = session.state;
-    if (hud && (!state.fight || !link?.inSync())) unmountFight();
+    const { state } = session;
+    if (view && !state.fight) closeFight();
     if (state.outcome !== null) {
       if (!ended) {
         ended = true;
@@ -593,54 +485,42 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       }
       return true;
     }
-    if (!hud && state.fight) mountFight();
+    if (!view && state.fight) beginFight();
     return false;
   }
 
-  function leaderPoint(state: RunState, t: number): Point {
-    const fight = state.fight;
-    if (fight && link) {
-      const id = link.fight.leaderId;
-      const body = id ? link.fight.state.bodies[id] : undefined;
-      if (body) return fightToPixels(body.pos, fight.centre);
-    }
-    const leader = state.party[0];
-    return leader ? memberPoint(before[0], leader.pos, t) : { x: 0, y: 0 };
-  }
-
   function draw(seconds: number): void {
-    const state = session.state;
-    if (!hud) renderer.setTimeScale(paused ? 0 : settings.speed);
-    const t = paused || hud ? 1 : blend(clock, tickSeconds);
-    camera = followCamera(camera, leaderPoint(state, t), seconds);
-    renderer.setCamera({
-      x: camera.x,
-      y: camera.y,
-      zoom: camera.zoom,
-      offset: state.fight ? hexToPixel(state.fight.centre, HEX_SIZE) : { x: 0, y: 0 },
-    });
-    const inFight = new Set<number>();
-    if (state.fight) {
-      for (const who of Object.values(state.fight.units))
-        if ("member" in who) inFight.add(who.member);
-    }
-    const members = state.party.map((m, i) =>
-      inFight.has(i) ? null : memberPoint(before[i], m.pos, t),
+    const { state } = session;
+    // The last step went from `before` to now in `ticks`: we are in its last tick.
+    const t = (last.ticks - 1 + carry / tickSeconds) / last.ticks;
+    const leader = state.party[0];
+    const at =
+      view?.leaderPoint() ?? (leader ? memberPoint(last.before[0], leader.pos, t) : { x: 0, y: 0 });
+    camera = followCamera(camera, at, seconds);
+    const jolt = view?.jolt() ?? { x: 0, y: 0 };
+    renderer.setCamera({ x: camera.x + jolt.x, y: camera.y + jolt.y, zoom: camera.zoom });
+    if (!view) renderer.setTimeScale(paused ? 0 : 1);
+
+    const fighting = new Set(
+      Object.values(state.fight?.units ?? {}).flatMap((who) =>
+        "member" in who ? [who.member] : [],
+      ),
     );
     const now = performance.now();
     bubbles = bubbles.filter((b) => b.until > now);
-    const shownBubbles: WorldBubble[] = [];
-    for (const b of bubbles)
-      if (b.from <= now) shownBubbles.push({ member: b.member, text: b.text });
     const visible = session.visible();
     world.draw({
       state,
       visible,
       lit: session.lit(),
       explored: session.explored(),
-      members,
-      bubbles: shownBubbles,
-      goal: !state.fight && state.goal ? hexToPixel(state.goal, HEX_SIZE) : null,
+      members: state.party.map((m, i) =>
+        fighting.has(i) ? null : memberPoint(last.before[i], m.pos, t),
+      ),
+      bubbles: bubbles
+        .filter((b) => b.from <= now)
+        .map(({ member, text }): WorldBubble => ({ member, text })),
+      goal: state.goal ? hexToPixel(state.goal, WORLD_HEX) : null,
       now,
     });
     minimap.draw(state, session.explored(), visible);
@@ -653,23 +533,16 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   }
 
   const stopFrames = renderer.onFrame((deltaMs) => {
-    const seconds = Math.min(deltaMs, 250) / 1000;
     try {
       if (follow()) return;
-      if (!hud && !paused) {
-        const steps = tick(clock, seconds * settings.speed, tickSeconds);
-        for (let i = 0; i < steps; i++) {
-          exploreStep(exploreInput(held, click));
-          click = undefined;
-          if (session.state.fight || session.state.outcome !== null) break;
-        }
-        if (follow()) return;
-      }
-      draw(seconds);
+      if (view) view.frame(deltaMs);
+      else if (!paused) explore(deltaMs / 1000);
+      if (follow()) return;
+      draw(Math.min(deltaMs, 250) / 1000);
     } catch (error) {
       console.error(error);
-      say(`Something went wrong: ${error instanceof Error ? error.message : String(error)}`);
       setPaused(true);
+      say(`Something went wrong: ${error instanceof Error ? error.message : String(error)}`);
     }
   });
 
@@ -678,33 +551,23 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
 
   return {
     get fight() {
-      return link?.fight ?? null;
+      return view?.fight ?? null;
     },
     get paused() {
       return paused;
     },
     setPaused,
-    send,
-    step(n, input = {}, stepOptions) {
-      for (let i = 0; i < n && session.state.outcome === null; i++) {
-        exploreStep(input, stepOptions);
-      }
-      // The HUD catches up on the next frame (it is mounted again from the new state).
-      panelsDirty = true;
-      return session.state;
-    },
     notice: () => noticeLine.textContent ?? "",
-    hexPage: (hex) => renderer.worldPagePoint(hexToPixel(hex, HEX_SIZE)),
+    hexPage: (hex) => renderer.pagePoint(hexToPixel(hex, WORLD_HEX)),
     close() {
       stopFrames();
       unsubscribe();
-      if (hud) hud.close();
-      hud = null;
+      view?.close();
+      mixer.stop();
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
       world.close();
-      renderer.setCamera(null);
       element.remove();
     },
   };

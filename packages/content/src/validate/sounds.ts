@@ -10,7 +10,10 @@ export const checkSounds: Checker = ({ c, err }) => {
     used.add(id);
     if (!known.has(id)) err(`${where}: unknown sound "${id}"`);
   };
-  const moves = new Set(c.brawl.moves.map((m) => m.id));
+  const moves = new Set([
+    ...c.combat.moves.map((m) => m.id),
+    ...c.skills.flatMap((s) => (s.move ? [s.id] : [])),
+  ]);
   const seen = new Set<string>();
   for (const { move, ...moments } of c.sounds.moves) {
     const where = `sounds.moves.${move}`;

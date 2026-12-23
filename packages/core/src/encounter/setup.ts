@@ -3,9 +3,12 @@ import {
   partyMembers,
   type CharacterBuild,
   type Content,
+  type EncounterMonster,
 } from "@dungeonsurge/content";
 import { buildUnitSpec } from "../character/build.ts";
-import type { CombatSetup } from "../combat/types.ts";
+import type { CombatSetup, Placement } from "../combat/types.ts";
+import { hex, hexesWithin, hexKey, type Hex } from "../hex.ts";
+import { hexToWorld } from "../space.ts";
 import { monsterUnitSpec } from "./monster.ts";
 
 /**
@@ -22,22 +25,29 @@ export function encounterSetup(
   if (options.party.length > encounter.playerStarts.length) {
     throw new Error(`"${encounter.id}" has room for ${encounter.playerStarts.length} characters`);
   }
+  const blocked = new Set(encounter.blocked.map(hexKey));
+  const place = (m: EncounterMonster): Placement => ({
+    spec: monsterUnitSpec(content, m.monster, m.elite),
+    team: "monsters",
+    at: hexToWorld(m.position),
+  });
   return {
     seed: options.seed,
-    arenaRadius: encounter.arenaRadius,
-    blocked: encounter.blocked,
+    floor: hexesWithin(hex(0, 0), encounter.arenaRadius)
+      .map(hexKey)
+      .filter((key) => !blocked.has(key)),
     units: [
       ...options.party.map((build, i) => ({
         spec: buildUnitSpec(content, build),
         team: "players" as const,
-        position: encounter.playerStarts[i] as { q: number; r: number },
+        at: hexToWorld(encounter.playerStarts[i] as Hex),
       })),
-      ...encounter.monsters.map((m) => ({
-        spec: monsterUnitSpec(content, m.monster, m.elite),
-        team: "monsters" as const,
-        position: m.position,
-      })),
+      ...encounter.monsters.map(place),
     ],
+    waves: (encounter.waves ?? []).map((w) => ({
+      standing: w.standing,
+      units: w.monsters.map(place),
+    })),
   };
 }
 
@@ -47,7 +57,7 @@ export function partyBuilds(content: Content, partyId: string): CharacterBuild[]
   const party = index.parties.get(partyId);
   if (!party) throw new Error(`unknown party "${partyId}"`);
   return partyMembers(party).map((id) => {
-    const build = index.presets.get(id);
+    const build = index.builds.get(id);
     if (!build) throw new Error(`unknown preset "${id}"`);
     return build;
   });

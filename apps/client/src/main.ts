@@ -1,18 +1,25 @@
 /**
- * Dungeon Surge client: a dungeon run (M2) or a single fight of the combat
- * sandbox. The setup screen picks the territory or the encounter, the
- * player's character, its companions, the seed and the combat mode (real
- * time with pause by default, D32); the run screen walks the dungeon and the
- * fight screens play its fights. The client holds no rules: it shows the
- * state from the rules core and sends commands.
+ * Dungeon Surge client: a dungeon run (M2) or a single fight. The setup
+ * screen picks the territory or the encounter, the player's character, its
+ * companions and the seed; the run screen walks the dungeon and plays its
+ * fights in place. The client holds no rules: it shows the state from the
+ * rules core and sends it what the player does.
  */
-import { indexContent, loadContent, type Content } from "@dungeonsurge/content";
-import type { RunCommand, RunResult } from "@dungeonsurge/core";
-import { createArenaRenderer, type ArenaRenderer } from "./fight/renderer.ts";
+import {
+  applyDrafts,
+  indexContent,
+  loadContent,
+  rawContent,
+  sameData,
+  validateContent,
+  voiceFile,
+  type Content,
+} from "@dungeonsurge/content";
+import { createMixer } from "./audio/mixer.ts";
+import { loadSoundSettings } from "./audio/settings.ts";
+import { createFightRenderer, type FightRenderer } from "./fight/renderer.ts";
 import { openFightScreen, type FightScreen } from "./fight/screen.ts";
-import { orderName } from "./action/orders.ts";
-import { openActionScreen, type ActionScreen } from "./action/screen.ts";
-import type { ActionHook, RunHook, TestHook } from "./hook.ts";
+import type { RunHook, TestHook } from "./hook.ts";
 import { openRunEndScreen } from "./run/end.ts";
 import { keepParty } from "./run/keep.ts";
 import { realRunCore } from "./run/core.ts";
@@ -31,34 +38,45 @@ import {
   type SetupModel,
 } from "./setup/model.ts";
 import { openSetupScreen } from "./setup/screen.ts";
-import { openBrawlScreen, type BrawlScreen } from "./brawl/screen.ts";
+import { toPixels } from "./scene/iso.ts";
+import { createDraftStore, pageDrafts, type DraftStore } from "./editor/drafts.ts";
+import { openEditor } from "./editor/screen.ts";
 import { openWardrobe, type WardrobeScreen } from "./wardrobe/screen.ts";
 import "./style.css";
 
 const message = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
-async function boot(root: HTMLElement): Promise<void> {
+/** One 3D scene for the whole page, created when the first fight starts. */
+let rendererReady: Promise<FightRenderer> | null = null;
+
+/** The game's data with the person's drafts in it, or without them when they do not make valid data. */
+function contentWith(store: DraftStore): { content: Content; notes: string[] } {
+  const drafts = store.list();
+  const result = validateContent(applyDrafts(rawContent, drafts));
+  if (result.ok) return { content: result.content, notes: [] };
+  const notes = drafts.length > 0 ? ["Your edits are left out for now: see Edit game data."] : [];
+  return { content: loadContent(), notes };
+}
+
+async function boot(root: HTMLElement, drafts: DraftStore): Promise<void> {
   let content: Content;
+  let draftNotes: string[];
   try {
-    content = loadContent();
+    ({ content, notes: draftNotes } = contentWith(drafts));
   } catch (error) {
     replace(root, h("pre", { class: "fatal" }, message(error)));
     return;
   }
 
-  let renderer: ArenaRenderer | null = null;
-  /** One 3D scene for the whole page, created when the first fight starts. */
-  let rendererReady: Promise<ArenaRenderer> | null = null;
+  let renderer: FightRenderer | null = null;
   let screen: { close(): void } | null = null;
   let fightScreen: FightScreen | null = null;
-  let actionScreen: ActionScreen | null = null;
   let runScreen: WorldScreen | null = null;
   /** The dungeon run being played, or the one that just ended. */
   let session: RunSession | null = null;
   let kind: TestHook["screen"] = "loading";
   let wardrobe: WardrobeScreen | null = null;
-  let brawl: BrawlScreen | null = null;
 
   // Without a query string the page opens on the setup screen; a link with an
   // encounter jumps straight into the fight.
@@ -66,6 +84,14 @@ async function boot(root: HTMLElement): Promise<void> {
   let model: SetupModel = link.model;
   /** The builds made in the editor. Falls back to memory where storage is not allowed. */
   const library = createLibrary(browserStorage());
+
+  const mixer = createMixer(content, loadSoundSettings(browserStorage()));
+
+  /** A companion introduces itself when it is picked, to know its voice again in a fight. */
+  function introduce(companion: string): void {
+    const line = content.companions.find((c) => c.id === companion)?.lines.join?.[0];
+    if (line) mixer.preview(voiceFile(companion, line));
+  }
 
   /** Keeps the address bar a link to what is on screen, where the page is allowed to. */
   function setUrl(params: LinkParams | null): void {
@@ -80,10 +106,8 @@ async function boot(root: HTMLElement): Promise<void> {
   function showSetup(notes: string[] = []): void {
     screen?.close();
     fightScreen = null;
-    actionScreen = null;
     runScreen = null;
     wardrobe = null;
-    brawl = null;
     session = null;
     kind = "setup";
     setUrl(null);
@@ -92,7 +116,8 @@ async function boot(root: HTMLElement): Promise<void> {
       root,
       model,
       library,
-      notes,
+      notes: [...draftNotes, ...notes],
+      edits: drafts.list().length,
       onChange: (next) => {
         model = next;
       },
@@ -102,25 +127,36 @@ async function boot(root: HTMLElement): Promise<void> {
         else void showFight();
       },
       onWardrobe: () => showWardrobe(),
-      onBrawl: () => void showBrawl(),
+      onCompanion: introduce,
+      onEditor: () => showEditor(),
     });
   }
 
-  /** The fully action combat being tried out, one fight at a time. */
-  async function showBrawl(): Promise<void> {
-    try {
-      rendererReady ??= createArenaRenderer(content);
-      renderer = await rendererReady;
-      if (kind !== "setup") return;
-      screen?.close();
-      brawl = openBrawlScreen({ content, root, renderer, onBack: () => showSetup() });
-      screen = brawl;
-      kind = "brawl";
-    } catch (error) {
-      console.error(error);
-      showSetup([`The action combat test could not start: ${message(error)}`]);
-    }
+  /** The game data, open for editing. The game starts afresh with whatever changed. */
+  function showEditor(): void {
+    const before = drafts.list();
+    screen?.close();
+    screen = openEditor({
+      root,
+      store: drafts,
+      hear: (file) => mixer.preview(file),
+      onBack: () => {
+        if (sameData(before, drafts.list())) return showSetup();
+        screen?.close();
+        stopWatching();
+        void boot(root, drafts);
+      },
+    });
+    kind = "editor";
   }
+
+  /** Edits made on another device, or brought into the game, arrive while the page is open. */
+  const stopWatching = drafts.subscribe((outside) => {
+    if (!outside || kind !== "setup") return;
+    screen?.close();
+    stopWatching();
+    void boot(root, drafts);
+  });
 
   /** The character test: hair, faces and armour to try on. */
   function showWardrobe(): void {
@@ -153,7 +189,7 @@ async function boot(root: HTMLElement): Promise<void> {
       return;
     }
     try {
-      rendererReady ??= createArenaRenderer(content);
+      rendererReady ??= createFightRenderer(content);
       renderer = await rendererReady;
     } catch (error) {
       console.error(error);
@@ -161,22 +197,15 @@ async function boot(root: HTMLElement): Promise<void> {
       return;
     }
     if (session !== run) return;
+    mixer.open(run.state.party.map((m) => m.build.id));
     if (run.state.outcome !== null) showRunEnd(run);
     else showRun(run, renderer);
   }
 
-  /** Every run command from a script goes through here, as the screen would send it. */
-  function sendRun(command: RunCommand): RunResult {
-    const run = session;
-    if (!run) return { ok: false, error: "No run is in progress." };
-    return run.send(command);
-  }
-
   /** The world screen: the dungeon explored in real time, its fights in place. */
-  function showRun(run: RunSession, view: ArenaRenderer): void {
+  function showRun(run: RunSession, view: FightRenderer): void {
     screen?.close();
     fightScreen = null;
-    actionScreen = null;
     kind = "run";
     setUrl(null);
     try {
@@ -184,10 +213,11 @@ async function boot(root: HTMLElement): Promise<void> {
         content,
         root,
         renderer: view,
+        mixer,
         session: run,
         auto: model.auto,
-        onSettings: (settings) => {
-          model = { ...model, ...settings };
+        onAuto: (auto) => {
+          model = { ...model, auto };
         },
         onEnd: () => showRunEnd(run),
         onAbandon: () => showSetup(),
@@ -203,7 +233,6 @@ async function boot(root: HTMLElement): Promise<void> {
   function showRunEnd(run: RunSession): void {
     screen?.close();
     fightScreen = null;
-    actionScreen = null;
     runScreen = null;
     kind = "runEnd";
     setUrl(null);
@@ -242,52 +271,31 @@ async function boot(root: HTMLElement): Promise<void> {
       return;
     }
     try {
-      rendererReady ??= createArenaRenderer(content);
+      rendererReady ??= createFightRenderer(content);
       renderer = await rendererReady;
       screen?.close();
-      fightScreen = null;
-      actionScreen = null;
       runScreen = null;
       session = null;
-      if (model.mode === "action") {
-        actionScreen = openActionScreen({
-          content,
-          root,
-          renderer,
-          choice: fightChoice(content, model),
-          auto: model.auto,
-          onBack: () => showSetup(),
-          onRestart: (seed) => {
-            model = { ...model, seed };
-            void showFight();
-          },
-          onSettings: (settings) => {
-            model = { ...model, ...settings };
-            setUrl(paramsFromModel(content, model));
-          },
-        });
-        screen = actionScreen;
-        kind = "action";
-        setUrl(paramsFromModel(content, model));
-        return;
-      }
+      const choice = fightChoice(content, model);
+      mixer.open(choice.party.map((build) => build.id));
+      const again = (seed: number): void => {
+        model = { ...model, seed };
+        void showFight();
+      };
       fightScreen = openFightScreen({
         content,
         root,
         renderer,
-        choice: fightChoice(content, model),
+        mixer,
+        choice,
         auto: model.auto,
-        speed: model.speed,
-        controlCompanions: model.controlCompanions,
-        onBack: () => showSetup(),
-        onRestart: (seed) => {
-          model = { ...model, seed };
-          void showFight();
-        },
-        onSettings: (settings) => {
-          model = { ...model, ...settings };
+        onAuto: (auto) => {
+          model = { ...model, auto };
           setUrl(paramsFromModel(content, model));
         },
+        onRetry: () => again(choice.seed),
+        onNewSeed: () => again(randomSeed()),
+        onBack: () => showSetup(),
       });
       screen = fightScreen;
       kind = "fight";
@@ -302,130 +310,41 @@ async function boot(root: HTMLElement): Promise<void> {
     const run = session;
     if (!run) return null;
     return {
+      session: run,
       get state() {
         return run.state;
       },
-      events: run.events,
       get log() {
         return run.log.map((line) => line.text);
-      },
-      get refusal() {
-        return run.refusal;
       },
       get paused() {
         return runScreen?.paused ?? false;
       },
-      get fighting() {
-        return run.state.fight !== null;
-      },
+      setPaused: (on) => runScreen?.setPaused(on),
       get notice() {
         return runScreen?.notice() ?? "";
       },
-      send: (command) => sendRun(command),
-      step(count, input = {}, options) {
-        if (runScreen) return runScreen.step(count, input, options);
-        for (let i = 0; i < count && run.state.outcome === null; i++) run.step(input, options);
-        return run.state;
-      },
-      visible: () => [...run.visible()].sort(),
-      setPaused: (on) => runScreen?.setPaused(on),
+      send: (command) => run.send(command),
       hexPage: (hex) => runScreen?.hexPage(hex) ?? null,
     };
   };
 
-  const fight = () => fightScreen?.fight ?? null;
-  const action = (): ActionHook | null => {
-    const shown = actionScreen;
-    const f = shown?.fight ?? runScreen?.fight ?? null;
-    if (!f) return null;
-    return {
-      get state() {
-        return f.state;
-      },
-      get time() {
-        return f.state.time;
-      },
-      events: f.events,
-      acts: f.acts,
-      get log() {
-        return f.log.map((line) => line.text);
-      },
-      get notice() {
-        return shown ? shown.notice() : (runScreen?.notice() ?? "");
-      },
-      get paused() {
-        return f.paused;
-      },
-      get pauseReason() {
-        return f.pauseReason;
-      },
-      get auto() {
-        return f.auto;
-      },
-      get speed() {
-        return f.speed;
-      },
-      get queue() {
-        return f.orders.map((order) => orderName(content, order));
-      },
-      get callouts() {
-        return f.callouts.map((c) => `${c.unit}: ${c.text}`);
-      },
-      leader: f.leaderId,
-      steps(count, input = {}) {
-        const { act, ...held } = input;
-        if (act) f.queue(act);
-        for (let i = 0; i < count && !f.over; i++) f.step(held);
-        return f.state;
-      },
-      setPaused: (on) => f.setPaused(on),
-      setAuto: (on) => f.setAuto(on),
-      setSpeed: (speed) => f.setSpeed(speed),
-      pagePoint: (at) => (shown ? shown.pagePoint(at) : null),
-    };
-  };
   const hook: TestHook = {
     get screen() {
       return kind;
     },
-    get wardrobe() {
-      return wardrobe;
-    },
-    get brawl() {
-      return brawl;
-    },
-    get mode() {
-      return model.mode;
-    },
-    get action() {
-      return action();
+    content,
+    get fight() {
+      return fightScreen?.fight ?? runScreen?.fight ?? null;
     },
     get run() {
       return runHook();
     },
-    content,
-    get state() {
-      return fight()?.store.get().state ?? null;
+    get wardrobe() {
+      return wardrobe;
     },
-    get view() {
-      return fight()?.store.get().view ?? null;
-    },
-    get busy() {
-      return fight()?.store.get().busy ?? false;
-    },
-    get events() {
-      return fight()?.events() ?? [];
-    },
-    get commands() {
-      return fight()?.commands() ?? [];
-    },
-    get log() {
-      return (
-        fight()
-          ?.store.get()
-          .log.map((line) => line.text) ?? []
-      );
-    },
+    played: mixer.played,
+    pagePoint: (at) => renderer?.pagePoint(toPixels(at)) ?? null,
     start(params) {
       const next = modelFromParams(content, params, model);
       const problems = [...next.notes, ...setupProblems(content, next.model)];
@@ -433,16 +352,6 @@ async function boot(root: HTMLElement): Promise<void> {
       model = next.model;
       void showFight();
     },
-    command(command) {
-      return fight()?.command(command) ?? { ok: false, error: "No fight is running." };
-    },
-    step: () => fight()?.step() ?? null,
-    runToEnd: (maxCommands) => fight()?.runToEnd(maxCommands) ?? null,
-    whenIdle: () => fight()?.whenIdle() ?? Promise.resolve(),
-    setAuto: (on) => fight()?.setAuto(on),
-    setControl: (companions) => fight()?.setControl(companions),
-    setSpeed: (speed) => fight()?.setSpeed(speed),
-    hexCenter: (hex) => (fight() && renderer ? renderer.hexCenter(hex) : null),
     setup: () => showSetup(),
   };
   window.__ds = hook;
@@ -452,4 +361,8 @@ async function boot(root: HTMLElement): Promise<void> {
 }
 
 const root = document.getElementById("app");
-if (root) void boot(root);
+if (root) {
+  const drafts = createDraftStore(browserStorage());
+  void boot(root, drafts);
+  void pageDrafts().then((store) => store && drafts.connect(store));
+}

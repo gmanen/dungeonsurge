@@ -2,8 +2,8 @@
  * M2, one run, second design (Guillaume, 18 Dec 2026; GDD 6.7): a run is one
  * contiguous dungeon, explored in real time. The party sees only what its
  * line of sight and its light reach; monsters notice it when they see it, and
- * the fight is played where it starts, on the hexes around it, by the
- * real-time combat engine. The run follows a main path of a few legs (its
+ * the fight is played where it starts, on the dungeon's own floor, by the
+ * combat engine. The run follows a main path of a few legs (its
  * shape on the global dungeon map, D14) with side paths off it.
  *
  * Same principles as combat: `RunState` is plain JSON; it changes only
@@ -12,18 +12,16 @@
  * the events that happened, or a sentence for the player. Same seed and
  * inputs, same run.
  *
- * Coordinates: the dungeon is a hex map in its own axial coordinates
- * ("world hexes"); points are `Vec`s from action/space.ts (hexToWorld).
- * A fight's `ActionState` lives in its own arena around (0, 0): world hex =
- * fight hex + `fight.centre` (see `toWorld` / `toFight` in api.ts).
+ * Coordinates: the dungeon is a hex map in axial coordinates; points are
+ * `Vec`s from space.ts (hexToWorld). Fights use the same.
  */
 import type { CharacterBuild, ItemInstance } from "@dungeonsurge/content";
-import type { ActionEvent, ActionInput, ActionState, Vec } from "../action/types.ts";
-import type { UnitId } from "../combat/types.ts";
+import type { CombatEvent, CombatInput, CombatState, UnitId } from "../combat/types.ts";
+import type { HexKey } from "../grid.ts";
 import type { Hex } from "../hex.ts";
+import type { Vec } from "../space.ts";
 
 export type RoomId = string;
-export type HexKey = string;
 
 /** Compass directions of the main path's legs, on the global dungeon map. */
 export type Heading = "north" | "east" | "south" | "west";
@@ -141,13 +139,10 @@ export interface Pack {
   surveys: number;
 }
 
-/** A fight in progress, played on the hexes within `radius` of `centre`. */
+/** A fight in progress, on the dungeon's floor. */
 export interface LocalFight {
-  /** World hex at the middle of the fight's arena (fight hex (0,0)). */
-  centre: Hex;
-  radius: number;
-  /** The real-time fight. Its units: the standing party members, then the groups' monsters. */
-  action: ActionState;
+  /** Its units: the standing party members, then the groups' monsters. */
+  combat: CombatState;
   /** Who each unit of the fight is. */
   units: Record<UnitId, { member: number } | { group: string; monster: number }>;
   groups: string[];
@@ -184,8 +179,6 @@ export interface RunState {
   touched: Record<string, number[]>;
   /** The boss room's fight has been won. */
   complete: boolean;
-  /** Exploring is paused (D32). In a fight the pause is `fight.action.paused`; see `isPaused`, `withPaused`. */
-  paused?: boolean;
   outcome: RunOutcome | null;
 }
 
@@ -195,10 +188,8 @@ export interface RunInput {
   move?: Vec;
   /** Exploring: walk there along the shortest way (a click on the map). null clears it. */
   goTo?: Hex | null;
-  /** In a fight: the real-time input for the leader, in FIGHT coordinates (see toFight). */
-  fight?: ActionInput;
-  /** Pause (true) or go on (false), exploring or fighting, before the step. A paused step changes nothing else. */
-  pause?: boolean;
+  /** In a fight: what the player's character does. */
+  fight?: CombatInput;
 }
 
 export type RunCommand =
@@ -216,9 +207,11 @@ export type RunEvent =
   /** The party entered a room for the first time. */
   | { type: "roomEntered"; room: RoomId }
   /** Monsters saw the party: a fight begins here. `spottedBy`: the group that saw it first. */
-  | { type: "fightStarted"; groups: string[]; centre: Hex; spottedBy: string }
-  /** What the real-time fight emitted this step, in fight coordinates. */
-  | { type: "fight"; events: ActionEvent[] }
+  | { type: "fightStarted"; groups: string[]; spottedBy: string }
+  /** Another group saw the party during a fight, and comes in. */
+  | { type: "fightJoined"; group: string }
+  /** What happened in the fight. */
+  | { type: "fight"; events: CombatEvent[] }
   | { type: "fightWon"; groups: string[] }
   /** The party got away (D16): the monsters go home, part of the pack was dropped. */
   | { type: "escaped"; groups: string[]; lost: ItemInstance[] }

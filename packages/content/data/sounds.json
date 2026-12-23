@@ -10,252 +10,116 @@
   },
   "sounds": [
     {
-      "id": "blade-swing",
+      "id": "slash",
       "takes": 3,
-      "volume": 0.45,
-      "vary": 0.08
-    },
-    {
-      "id": "blade-hit",
-      "takes": 3,
-      "volume": 0.7,
-      "vary": 0.08
-    },
-    {
-      "id": "heavy-swing",
-      "takes": 2,
-      "volume": 0.6,
+      "volume": 0.55,
       "vary": 0.06
     },
     {
-      "id": "heavy-hit",
+      "id": "slash-hit",
+      "takes": 3,
+      "volume": 0.7,
+      "vary": 0.06
+    },
+    {
+      "id": "great-slash",
+      "takes": 2,
+      "volume": 0.7,
+      "vary": 0.05
+    },
+    {
+      "id": "great-hit",
       "takes": 2,
       "volume": 0.9,
       "vary": 0.05
     },
     {
-      "id": "rush",
+      "id": "shield-raise",
       "takes": 1,
-      "volume": 0.7,
-      "vary": 0.05
-    },
-    {
-      "id": "war-cry",
-      "takes": 1,
-      "volume": 0.7
-    },
-    {
-      "id": "shield-up",
-      "takes": 1,
-      "volume": 0.9
-    },
-    {
-      "id": "shield-hit",
-      "takes": 2,
-      "volume": 0.8,
-      "vary": 0.06
+      "volume": 0.85
     },
     {
       "id": "bow-draw",
       "takes": 1,
-      "volume": 0.35,
+      "volume": 0.5,
+      "vary": 0.03
+    },
+    {
+      "id": "arrow-loose",
+      "takes": 1,
+      "volume": 0.75,
       "vary": 0.05
     },
     {
-      "id": "bow-shot",
-      "takes": 2,
-      "volume": 0.7,
-      "vary": 0.06
-    },
-    {
-      "id": "arrow-hit",
-      "takes": 2,
-      "volume": 0.6,
-      "vary": 0.08
-    },
-    {
-      "id": "magic-shot",
-      "takes": 2,
-      "volume": 0.55,
-      "vary": 0.06
-    },
-    {
-      "id": "magic-hit",
+      "id": "mend",
       "takes": 1,
-      "volume": 0.5,
-      "vary": 0.08
-    },
-    {
-      "id": "holy-shot",
-      "takes": 1,
-      "volume": 0.5,
-      "vary": 0.05
-    },
-    {
-      "id": "heal",
-      "takes": 1,
-      "volume": 0.8
+      "volume": 0.75
     },
     {
       "id": "fire-gathering",
       "takes": 1,
-      "volume": 0.55
+      "volume": 0.6
     },
     {
       "id": "fire-fall",
       "takes": 1,
       "volume": 1
-    },
-    {
-      "id": "club-hit",
-      "takes": 2,
-      "volume": 0.7,
-      "vary": 0.08
-    },
-    {
-      "id": "bite",
-      "takes": 2,
-      "volume": 0.6,
-      "vary": 0.1
-    },
-    {
-      "id": "quake-warning",
-      "takes": 1,
-      "volume": 0.9
-    },
-    {
-      "id": "quake",
-      "takes": 1,
-      "volume": 1
-    },
-    {
-      "id": "hurt",
-      "takes": 2,
-      "volume": 0.7,
-      "vary": 0.06
-    },
-    {
-      "id": "dodge",
-      "takes": 2,
-      "volume": 0.5,
-      "vary": 0.08
-    },
-    {
-      "id": "refused",
-      "takes": 1,
-      "volume": 0.35
-    },
-    {
-      "id": "opening",
-      "takes": 1,
-      "volume": 0.8
-    },
-    {
-      "id": "payoff",
-      "takes": 1,
-      "volume": 0.9
-    },
-    {
-      "id": "horn",
-      "takes": 1,
-      "volume": 0.8
-    },
-    {
-      "id": "monster-down",
-      "takes": 2,
-      "volume": 0.6,
-      "vary": 0.08
-    },
-    {
-      "id": "ally-down",
-      "takes": 1,
-      "volume": 0.9
-    },
-    {
-      "id": "won",
-      "takes": 1,
-      "volume": 0.8
-    },
-    {
-      "id": "lost",
-      "takes": 1,
-      "volume": 0.8
     }
   ],
   "moves": [
     {
       "move": "blade-1",
-      "start": "blade-swing",
-      "hit": "blade-hit"
+      "start": "slash",
+      "hit": "slash-hit"
     },
     {
       "move": "blade-2",
-      "start": "blade-swing",
-      "hit": "blade-hit"
+      "start": "slash",
+      "hit": "slash-hit"
     },
     {
       "move": "blade-3",
-      "start": "heavy-swing",
-      "hit": "heavy-hit"
+      "start": "great-slash",
+      "hit": "great-hit"
     },
     {
       "move": "swipe",
-      "start": "heavy-swing",
-      "hit": "heavy-hit"
+      "start": "great-slash",
+      "hit": "great-hit"
     },
     {
       "move": "charge",
-      "start": "rush",
-      "hit": "heavy-hit"
-    },
-    {
-      "move": "provoke",
-      "start": "war-cry"
+      "start": "great-slash",
+      "hit": "great-hit"
     },
     {
       "move": "crushing-blow",
-      "start": "heavy-swing",
-      "hit": "heavy-hit"
+      "start": "great-slash",
+      "hit": "great-hit"
     },
     {
       "move": "first-aid",
-      "strike": "heal"
-    },
-    {
-      "move": "dorn-strike",
-      "strike": "blade-swing",
-      "hit": "blade-hit"
+      "strike": "mend"
     },
     {
       "move": "exploit-weakness",
-      "start": "rush",
-      "hit": "heavy-hit"
+      "start": "great-slash",
+      "hit": "great-hit"
     },
     {
       "move": "sunder",
-      "strike": "heavy-swing",
-      "hit": "shield-hit"
+      "start": "great-slash",
+      "hit": "great-hit"
     },
     {
-      "move": "shield-brace",
-      "start": "shield-up"
-    },
-    {
-      "move": "finch-shot",
-      "start": "bow-draw",
-      "strike": "bow-shot",
-      "hit": "arrow-hit"
+      "move": "shield-wall",
+      "start": "shield-raise"
     },
     {
       "move": "wounded-prey",
       "start": "bow-draw",
-      "strike": "bow-shot",
-      "hit": "heavy-hit"
-    },
-    {
-      "move": "quill-bolt",
-      "strike": "magic-shot",
-      "hit": "magic-hit"
+      "strike": "arrow-loose",
+      "hit": "slash-hit"
     },
     {
       "move": "cinderfall",
@@ -263,51 +127,142 @@
       "strike": "fire-fall"
     },
     {
-      "move": "odo-smite",
-      "strike": "holy-shot",
-      "hit": "magic-hit"
-    },
-    {
       "move": "mend",
-      "strike": "heal"
+      "strike": "mend"
     },
     {
-      "move": "goblin-club",
-      "strike": "heavy-swing",
-      "hit": "club-hit"
+      "move": "dagger-1",
+      "start": "slash",
+      "hit": "slash-hit"
     },
     {
-      "move": "goblin-arrow",
-      "start": "bow-draw",
-      "strike": "bow-shot",
-      "hit": "arrow-hit"
+      "move": "dagger-2",
+      "start": "slash",
+      "hit": "slash-hit"
     },
     {
-      "move": "rat-bite",
-      "strike": "bite"
+      "move": "spear-1",
+      "start": "slash",
+      "hit": "slash-hit"
     },
     {
-      "move": "chief-cleave",
-      "strike": "heavy-swing",
-      "hit": "heavy-hit"
+      "move": "spear-2",
+      "start": "slash",
+      "hit": "slash-hit"
     },
     {
-      "move": "chief-quake",
-      "during": "quake-warning",
-      "strike": "quake"
+      "move": "mace-1",
+      "start": "slash",
+      "hit": "slash-hit"
+    },
+    {
+      "move": "mace-2",
+      "start": "slash",
+      "hit": "slash-hit"
+    },
+    {
+      "move": "dagger-3",
+      "start": "great-slash",
+      "hit": "great-hit"
+    },
+    {
+      "move": "spear-3",
+      "start": "great-slash",
+      "hit": "great-hit"
+    },
+    {
+      "move": "mace-3",
+      "start": "great-slash",
+      "hit": "great-hit"
+    },
+    {
+      "move": "heavy-1",
+      "start": "great-slash",
+      "hit": "great-hit"
+    },
+    {
+      "move": "heavy-2",
+      "start": "great-slash",
+      "hit": "great-hit"
+    },
+    {
+      "move": "cleave",
+      "start": "great-slash",
+      "hit": "great-hit"
+    },
+    {
+      "move": "backstab",
+      "start": "great-slash",
+      "hit": "great-hit"
+    },
+    {
+      "move": "eviscerate",
+      "start": "great-slash",
+      "hit": "great-hit"
+    },
+    {
+      "move": "shield-bash",
+      "start": "great-slash",
+      "hit": "great-hit"
+    },
+    {
+      "move": "gash",
+      "start": "great-slash",
+      "hit": "great-hit"
+    },
+    {
+      "move": "bow-1",
+      "strike": "arrow-loose",
+      "hit": "slash-hit"
+    },
+    {
+      "move": "bow-2",
+      "strike": "arrow-loose",
+      "hit": "slash-hit"
+    },
+    {
+      "move": "bow-3",
+      "strike": "arrow-loose",
+      "hit": "slash-hit"
+    },
+    {
+      "move": "sitting-duck",
+      "strike": "arrow-loose",
+      "hit": "slash-hit"
+    },
+    {
+      "move": "finishing-shot",
+      "strike": "arrow-loose",
+      "hit": "slash-hit"
+    },
+    {
+      "move": "leave-him-alone",
+      "strike": "arrow-loose",
+      "hit": "slash-hit"
+    },
+    {
+      "move": "suppressing-fire",
+      "strike": "arrow-loose",
+      "hit": "slash-hit"
+    },
+    {
+      "move": "mark-target",
+      "strike": "arrow-loose",
+      "hit": "slash-hit"
+    },
+    {
+      "move": "crippling-shot",
+      "strike": "arrow-loose",
+      "hit": "slash-hit"
+    },
+    {
+      "move": "heal",
+      "strike": "mend"
+    },
+    {
+      "move": "succor",
+      "strike": "mend"
     }
   ],
-  "moments": {
-    "leaderHurt": "hurt",
-    "dodged": "dodge",
-    "shielded": "shield-hit",
-    "refused": "refused",
-    "opened": "opening",
-    "paidOff": "payoff",
-    "waveArrived": "horn",
-    "monsterDown": "monster-down",
-    "companionDown": "ally-down",
-    "won": "won",
-    "lost": "lost"
-  }
+  "moments": {}
 }

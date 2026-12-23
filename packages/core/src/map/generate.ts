@@ -27,8 +27,8 @@ import {
   type RoomTemplate,
   type Territory,
 } from "@dungeonsurge/content";
-import { hexToWorld, worldToHex } from "../action/space.ts";
-import type { Vec } from "../action/types.ts";
+import { hexToWorld, worldToHex } from "../space.ts";
+import type { Vec } from "../space.ts";
 import { hexesWithin, hexLine, type Hex } from "../hex.ts";
 import type { Rng } from "../rng.ts";
 import type {

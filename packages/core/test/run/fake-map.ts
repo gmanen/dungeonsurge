@@ -6,7 +6,7 @@
  *
  * They follow the contract's doc comments in the simplest way: walkable =
  * floor without a blocking prop; sight = no rock or sight-blocking prop
- * strictly between two hexes (the combat rule); lit = within the torch
+ * strictly between two hexes; lit = within the torch
  * radius of a standing member, or within a light's radius and in its sight;
  * visible = lit and in a standing member's sight within `sightRange`, or
  * next to a member, plus the rock next to what is visible.
@@ -14,9 +14,10 @@
  * This file imports nothing from src/run (vi.mock factories must not).
  */
 import { indexContent, type Content } from "@dungeonsurge/content";
-import { worldToHex } from "../../src/action/space.ts";
+import { worldToHex } from "../../src/space.ts";
 import { hexesWithin, hexKey, hexLine, hexNeighbors, type Hex } from "../../src/hex.ts";
-import type { DungeonMap, HexKey, RunState } from "../../src/run/types.ts";
+import type { HexKey } from "../../src/grid.ts";
+import type { DungeonMap, RunState } from "../../src/run/types.ts";
 
 interface Cached {
   floor: Set<HexKey>;

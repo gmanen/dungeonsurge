@@ -1,0 +1,162 @@
+/** The fight screen's pure parts: the keys, the clock a fight runs on, and what it says. */
+import { describe, expect, it } from "vitest";
+import { loadContent } from "@dungeonsurge/content";
+import {
+  createCombat,
+  encounterSetup,
+  partyBuilds,
+  type CombatEvent,
+  type CombatInput,
+  type CombatState,
+} from "@dungeonsurge/core";
+import { endSummary } from "../src/fight/end.ts";
+import { encounterFight, startFight, type Source } from "../src/fight/fight.ts";
+import {
+  ANY_WALK_KEYS,
+  isPauseKey,
+  skillSlotOf,
+  walkDirection,
+  walkKeysLabel,
+} from "../src/fight/input.ts";
+import { clockText, doing, durationText } from "../src/fight/words.ts";
+
+const content = loadContent();
+const TICK = content.combat.tickSeconds;
+const choice = {
+  encounter: content.encounters[0]?.id ?? "",
+  party: partyBuilds(content, content.parties[0]?.id ?? ""),
+  seed: 7,
+};
+const opening = (): CombatState => createCombat(content, encounterSetup(content, choice));
+const LEADER = "p1";
+const COMPANION = "p2";
+
+describe("the keys of a fight", () => {
+  it("skills go by the place of the digit keys, with or without Shift, and the number pad", () => {
+    expect(skillSlotOf("Digit1")).toBe(0);
+    expect(skillSlotOf("Numpad5")).toBe(4);
+    expect(skillSlotOf("KeyE")).toBeNull();
+  });
+
+  it("two walking keys make a diagonal no faster than one, and opposite ones cancel out", () => {
+    const diagonal = walkDirection(["KeyW", "KeyD"]);
+    expect(Math.hypot(diagonal?.x ?? 0, diagonal?.y ?? 0)).toBeCloseTo(1);
+    expect(walkDirection(["KeyW", "ArrowUp"])).toEqual({ x: 0, y: -1 });
+    expect(walkDirection(["KeyA", "KeyD"])).toBeNull();
+  });
+
+  it("Escape and P pause; Space is for dodging", () => {
+    expect(["Escape", "KeyP", "Space"].map(isPauseKey)).toEqual([true, true, false]);
+  });
+
+  it("names the walking keys as they are printed: ZQSD on an AZERTY keyboard", () => {
+    const azerty = new Map([
+      ["KeyW", "z"],
+      ["KeyA", "q"],
+      ["KeyS", "s"],
+      ["KeyD", "d"],
+    ]);
+    expect(walkKeysLabel(azerty)).toBe("ZQSD");
+    expect(walkKeysLabel(null)).toBe(ANY_WALK_KEYS);
+  });
+});
+
+describe("the clock of a fight", () => {
+  /** A fight where nothing happens but what a test wants, and every input it was given. */
+  function quiet(events: CombatEvent[] = []) {
+    const inputs: Array<CombatInput | null> = [];
+    const source: Source = {
+      state: opening(),
+      over: false,
+      step(input) {
+        inputs.push(input);
+        return inputs.length === 1 ? events : [];
+      },
+    };
+    return { inputs, fight: startFight(content, source) };
+  }
+
+  it("moves on by whole ticks and keeps the rest for the next frame", () => {
+    const { inputs, fight } = quiet();
+    fight.advance(TICK * 0.75, {});
+    expect(inputs).toHaveLength(0);
+    expect(fight.blend).toBeCloseTo(0.75);
+    fight.advance(TICK * 0.75, {});
+    expect(inputs).toHaveLength(1);
+    expect(fight.blend).toBeCloseTo(0.5);
+  });
+
+  it("a press between two ticks is not lost, and counts once", () => {
+    const { inputs, fight } = quiet();
+    fight.press({ skill: "charge" });
+    fight.press("dodge");
+    fight.advance(TICK * 2.5, { attack: true });
+    expect(inputs).toEqual([{ attack: true, skill: "charge", dodge: true }, { attack: true }]);
+  });
+
+  it("stands still while paused, and does not catch up on a page left behind", () => {
+    const { inputs, fight } = quiet();
+    fight.paused = true;
+    fight.advance(1, {});
+    expect(inputs).toHaveLength(0);
+    fight.paused = false;
+    fight.advance(60, {});
+    expect(inputs.length * TICK).toBeLessThanOrEqual(0.1 + 1e-9);
+  });
+
+  it("freezes for a moment when the player lands a heavy blow, not when it misses", () => {
+    const heavy = content.combat.moves.find((m) => m.heavy)?.id ?? "";
+    const struck = (hit: string[]): CombatEvent => ({
+      type: "moveStruck",
+      unit: LEADER,
+      move: heavy,
+      hit,
+    });
+    const landed = quiet([struck(["m1"])]);
+    landed.fight.advance(TICK, {});
+    landed.fight.advance(TICK, {});
+    expect(landed.inputs).toHaveLength(1);
+    const missed = quiet([struck([])]);
+    missed.fight.advance(TICK, {});
+    missed.fight.advance(TICK, {});
+    expect(missed.inputs).toHaveLength(2);
+  });
+
+  it("with Auto on, the game plays the player's character to the end", () => {
+    const fight = startFight(content, encounterFight(content, choice), true);
+    for (let i = 0; i < 6000 && !fight.over; i++) fight.advance(0.1, {});
+    expect(fight.state.winner).not.toBeNull();
+    expect(fight.events.at(-1)?.type).toBe("combatEnded");
+  });
+});
+
+describe("what a fight says", () => {
+  const name = (id: string) => (id === LEADER ? "you" : id);
+
+  it("says what a companion is doing", () => {
+    const s = opening();
+    const body = s.bodies[COMPANION]!;
+    expect(doing(content, s, COMPANION, name)).toBe("Looking around");
+    body.plan = { kind: "cover", on: LEADER } as typeof body.plan;
+    expect(doing(content, s, COMPANION, name)).toBe("Guarding you");
+    s.units[COMPANION]!.downed = true;
+    expect(doing(content, s, COMPANION, name)).toBe("Down");
+  });
+
+  it("tells time as a clock and as a length", () => {
+    expect(clockText(65.4)).toBe("1:05");
+    expect([42, 60, 65].map(durationText)).toEqual(["42 s", "1 min", "1 min 5 s"]);
+  });
+
+  it("a lost fight says that it ended with the player's character, whoever still stood", () => {
+    const s = { ...opening(), time: 42, winner: "monsters" as const };
+    s.units[LEADER]!.downed = true;
+    const { sentence, note } = endSummary(s);
+    expect(sentence).toBe(`${s.units[LEADER]!.name} went down after 42 s: the fight is lost.`);
+    expect(note).toContain(s.units[COMPANION]!.name);
+    expect(endSummary({ ...s, winner: "players" })).toEqual({
+      sentence: "Every enemy is down after 42 s.",
+      note: null,
+    });
+  });
+});

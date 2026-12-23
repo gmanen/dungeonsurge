@@ -1,19 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
-import { hexToWorld, worldToHex } from "../../src/action/space.ts";
+import { hexToWorld, worldToHex } from "../../src/space.ts";
 import { hexDistance, hexKey } from "../../src/hex.ts";
-import { walkGrid, walkSteps } from "../../src/run/paths.ts";
+import { walkSteps } from "../../src/grid.ts";
+import { walkGrid } from "../../src/run/paths.ts";
 import { idleOf, walkingSpeed } from "../../src/run/explore.ts";
 import { stepRun } from "../../src/run/step.ts";
 import { buildUnitSpec } from "../../src/character/build.ts";
-import { movement } from "../../src/combat/formulas.ts";
 import { asciiMap, content, hexOf, placed, play, runOn } from "./helpers.ts";
 
 vi.mock("../../src/run/geometry.ts", () => import("./fake-map.ts"));
 
 const explore = content.rules.run.explore;
-const movementOf = (build: Parameters<typeof buildUnitSpec>[1]) =>
-  movement(content, buildUnitSpec(content, build).stats);
-
 /** A corridor three hexes tall, from the start westwards to a wall in the east; a table in the middle row further on. */
 const corridor = () =>
   asciiMap(
@@ -77,7 +74,7 @@ describe("walking", () => {
     const leader = s.party[0]!.build;
     expect(walked).toBeCloseTo(2 * walkingSpeed(content, leader), 1);
     expect(walkingSpeed(content, leader)).toBeCloseTo(
-      movementOf(leader) * content.rules.action.speed.perMovement * explore.walkFactor,
+      buildUnitSpec(content, leader).speed * explore.walkFactor,
     );
   });
 
@@ -131,16 +128,6 @@ describe("walking", () => {
     const s = play(runOn(corridor()), 4).state;
     expect(s.time).toBeCloseTo(4);
     expect(s.minutes).toBeCloseTo(4 * explore.minutesPerSecond);
-  });
-
-  it("a paused run changes nothing until it goes on", () => {
-    let s = runOn(corridor());
-    s = stepRun(content, s, { pause: true }).state;
-    const paused = play(s, 2, { move: { x: 1, y: 0 } }).state;
-    expect(paused).toBe(s);
-    const on = stepRun(content, s, { pause: false, move: { x: 1, y: 0 } }).state;
-    expect(on.time).toBeGreaterThan(0);
-    expect(on.paused).toBe(false);
   });
 });
 
@@ -240,7 +227,7 @@ describe("companions and props (flavour)", () => {
     let s = runOn(made);
     const times: Record<number, number[]> = {};
     const pairs = new Set<string>();
-    for (let t = 0; t < 120; t += 0.05) {
+    for (let t = 0; t < 120; t += content.combat.tickSeconds) {
       const step = stepRun(content, s, {});
       s = step.state;
       for (const e of step.events) {

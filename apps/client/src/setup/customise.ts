@@ -1,11 +1,10 @@
 /**
  * The build editor of a party slot: level, jobs, skill points, loadout and
  * gear, with the fight-ready result next to them. It edits the player's own
- * character or a companion (D24, D27): a companion keeps its one job, spends
- * its points in that job's small tree, and every active skill it learns is a
- * rule (D30: no limit, nothing to equip), which the editor shows in full,
- * says whether it is live or idle with the party at hand, and lets the player
- * put in order (D23). The player's own character keeps its loadout of five.
+ * character, with its loadout of five, or a companion (D24, D27): a companion
+ * keeps its one job, spends its points in that job's small tree, and uses
+ * every active skill it learns (D30: no limit, nothing to equip). Where two of
+ * its skills suit the same moment it uses the first, so they have an order.
  *
  * It holds no build rule. Every change is one call to the pure build API of
  * the rules core (`character/edit.ts`): the `...Options` functions say what is
@@ -30,7 +29,6 @@ import {
   loadoutOptions,
   pointsSummary,
   skillOptions,
-  skillSummary,
   withItem,
   withJob,
   withLevel,
@@ -43,23 +41,20 @@ import {
   type EquippedItem,
   type JobOption,
   type SkillOption,
-  type SkillUser,
 } from "@dungeonsurge/core";
-import { comboParty, ruleStanding, type ComboMember } from "../comboText.ts";
+import { comboParty } from "../comboText.ts";
 import {
-  attackFact,
   describeAffixEffect,
-  describeAttack,
   describeOnHit,
   itemFacts,
   jobName,
-  resourceInfo,
   skillName,
   slotName,
 } from "../describe.ts";
 import { h, replace, type Child } from "../dom.ts";
-import { fallbackRule, reactionText, ruleText, skillFacts, skillTooltip } from "../skillText.ts";
-import { count, formatNumber, percent, titleCase } from "../text.ts";
+import { cooldownText, skillFacts, skillTooltip, useText } from "../skillText.ts";
+import { count, percent, titleCase } from "../text.ts";
+import { fightFacts } from "./buildCard.ts";
 import { comboPanel } from "./comboPanel.ts";
 import {
   blankBuild,
@@ -67,7 +62,7 @@ import {
   buildResult,
   draftFor,
   fitDraft,
-  ruleOrder,
+  skillOrder,
   withDraftAffix,
   withLoadoutMove,
   type BuildResult,
@@ -90,8 +85,7 @@ export interface CustomiseOptions {
   startLevel?: number;
   /**
    * The party as it would fight with `build` in this slot, the player's
-   * character first: the editor then says which rules are live or idle and
-   * shows the party's combos as they change (D28, D30).
+   * character first: the editor then shows the party's combos as they change (D28).
    */
   partyWith?(build: CharacterBuild): readonly CharacterBuild[];
   /** "Use this build" was pressed. */
@@ -277,7 +271,7 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
                 : kind === "job"
                   ? fresh(id)
                   : kind === "preset"
-                    ? index.presets.get(id ?? "")
+                    ? index.builds.get(id ?? "")
                     : library.get(id ?? "");
             if (next) startFrom(next);
           },
@@ -543,7 +537,7 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
               h(
                 "div",
                 { class: "why soft" },
-                `A companion keeps its job. ${build.name}'s points go in the ${job.name} tree; the AI plays it on the rules you put in order.`,
+                `A companion keeps its job. ${build.name}'s points go in the ${job.name} tree, and it fights by itself.`,
               ),
             ),
           )
@@ -557,7 +551,7 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
           action("Start new", {
             key: `new-companion:${other.id}`,
             data: { edit: "new-companion", job: other.id },
-            title: `Start again from an empty ${other.name} at level ${build.level}: points, rules and gear are reset`,
+            title: `Start again from an empty ${other.name} at level ${build.level}: points, skills and gear are reset`,
             run: () => startFrom(blankBuild(content, build.level, other.id)),
           }),
         ),
@@ -571,23 +565,15 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
     const all = skillOptions(content, build);
     const points = pointsSummary(content, build);
     const levelOf = new Map(all.map((o) => [o.skill.id, o.level]));
-    /** The build with one skill at another level: what its numbers would be. */
-    const at = (skillId: string, level: number): SkillUser | null =>
-      result.spec ? { ...result.spec, skills: { ...result.spec.skills, [skillId]: level } } : null;
-    const factsAt = (skillId: string, level: number): string[] => {
-      const user = at(skillId, level);
-      return user ? skillFacts(content, user, skillId) : [];
-    };
+    /** What a skill would do at another level. */
+    const factsAt = (skillId: string, level: number): string[] =>
+      skillFacts(content, { skills: { ...result.spec?.skills, [skillId]: level } }, skillId);
 
     const skillRow = (o: SkillOption): HTMLElement => {
       const skill = o.skill;
       const innate = skill.innate === true;
-      const shown = Math.max(1, o.level);
-      const facts = factsAt(skill.id, shown);
-      // A skill with a trigger is a rule (D23): when it applies gets a line of its own.
-      const user = skill.trigger ? at(skill.id, shown) : null;
-      const rule = user ? ruleText(content, user, skill.id) : null;
-      const shownFacts = rule ? rule.then : facts;
+      const facts = factsAt(skill.id, Math.max(1, o.level));
+      const use = useText(content, skill);
       const next =
         !innate && o.level > 0 && o.level < o.maxLevel
           ? factsAt(skill.id, o.level + 1).filter((line) => !facts.includes(line))
@@ -665,13 +651,13 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
             ),
           ),
           h("p", { class: "skill-text" }, skill.description),
-          rule && h("p", { class: "skill-rule" }, h("span", { class: "tag" }, "rule"), rule.when),
-          shownFacts.length > 0 &&
+          use && h("p", { class: "skill-rule" }, h("span", { class: "tag" }, "used"), use),
+          facts.length > 0 &&
             h(
               "p",
               { class: "skill-facts" },
               o.level === 0 && h("i", null, "At level 1: "),
-              shownFacts.join(" "),
+              facts.join(" "),
             ),
           next.length > 0 &&
             h("p", { class: "skill-facts next" }, h("i", null, "Next level: "), next.join(" ")),
@@ -720,56 +706,12 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
     const always = Object.keys(spec.skills).filter(
       (id) => (spec.skills[id] ?? 0) > 0 && index.skills.get(id)?.kind !== "active",
     );
-    const fact = (name: string, value: string | number, title?: string): HTMLElement =>
-      h("span", { class: "fact", title }, h("span", { class: "muted" }, `${name} `), value);
     return [
-      h(
-        "div",
-        { class: "stat-grid" },
-        content.stats.map((stat) =>
-          h(
-            "span",
-            { class: "stat", title: `${stat.name}: ${stat.description}` },
-            h("b", null, stat.id.toUpperCase()),
-            ` ${formatNumber(spec.stats[stat.id] ?? 0)}`,
-          ),
-        ),
-      ),
-      h(
-        "div",
-        { class: "facts" },
-        fact("HP", result.hp),
-        fact("Mana", result.mana),
-        fact("Move", result.movement, "Hexes per turn"),
-        fact(
-          "Points",
-          result.actionPoints,
-          "Action points per turn: attacks and skills cost some, moving costs none",
-        ),
-        fact("Armor", formatNumber(spec.armor)),
-        fact(
-          "Attack",
-          attackFact(content, spec.attack),
-          `Basic attack, set by the weapon: ${describeAttack(content, spec.attack)}`,
-        ),
-      ),
-      (result.resources.length > 0 || spec.onHit.length > 0 || always.length > 0) &&
+      fightFacts(content, spec),
+      (spec.onHit.length > 0 || always.length > 0) &&
         h(
           "div",
           { class: "pills" },
-          result.resources.map((pool) => {
-            const info = resourceInfo(content, pool.resource);
-            return h(
-              "span",
-              {
-                class: "pill resource",
-                title: info.description || index.skills.get(pool.skill)?.description,
-                style: info.color ? { "border-color": info.color } : {},
-              },
-              `${info.name} `,
-              h("span", { class: "muted" }, `up to ${formatNumber(pool.max)}`),
-            );
-          }),
           always.map((id) =>
             h(
               "span",
@@ -796,23 +738,14 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
     ];
   }
 
-  /** The party with the build being edited in its slot, as combos are read; null when unknown. */
-  function partyNow(): { members: ComboMember[]; member: number } | null {
-    if (!options.partyWith) return null;
-    const builds = options.partyWith(build);
-    return { members: comboParty(content, builds), member: builds.indexOf(build) };
-  }
-
-  function loadoutBox(result: BuildResult): Child {
+  function loadoutBox({ spec }: BuildResult): Child {
     const companion = buildHolder(content, build) === "companion";
-    const spec = result.spec;
     const choices = loadoutOptions(content, build);
-    const byId = new Map(choices.map((o) => [o.skill.id, o]));
-    const party = companion ? partyNow() : null;
-    const tip = (id: string): string | undefined =>
-      spec ? skillTooltip(content, spec, id).join("\n") : undefined;
+    const skillsKnown = spec?.skills ?? build.skills;
+    const tip = (id: string): string =>
+      skillTooltip(content, { skills: skillsKnown }, id).join("\n");
     const title = (id: string): HTMLElement => {
-      const cost = spec ? (skillSummary(content, spec, id)?.apCost ?? 0) : 0;
+      const cooldown = cooldownText(content, { skills: skillsKnown }, id);
       return h(
         "span",
         { class: "loadout-name" },
@@ -820,56 +753,26 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
         h(
           "span",
           { class: "muted small" },
-          ` level ${spec?.skills[id] ?? 0}${cost > 0 ? ` · ${cost} AP` : ""}`,
+          ` level ${skillsKnown[id] ?? 0}${cooldown ? ` · ${cooldown}` : ""}`,
         ),
       );
     };
-    /** A companion's rule written out: when it applies, and what the companion then does (D23). */
-    const written = (id: string): Child => {
-      if (!companion || !spec) return null;
-      const rule = ruleText(content, spec, id);
-      return h(
-        "div",
-        { class: "loadout-rule" },
-        h("div", { class: "rule-when" }, rule.when),
-        rule.then.length > 0 && h("div", { class: "rule-then" }, rule.then.join(" ")),
-      );
-    };
-    /** Live or idle with the party at hand, and why (D30). */
-    const standingLine = (id: string): Child => {
-      if (!party || party.member < 0) return null;
-      const standing = ruleStanding(content, party.members, party.member, id);
-      return h(
-        "div",
-        {
-          class: `rule-standing is-${standing.state}`,
-          attrs: { "data-standing": standing.state, "data-rule": id },
-        },
-        standing.text,
-      );
-    };
-    const reactions = spec
-      ? Object.keys(spec.skills).filter(
-          (id) => (spec.skills[id] ?? 0) > 0 && index.skills.get(id)?.kind === "reaction",
-        )
-      : [];
-    // The player's character: its loadout, on its keys. A companion: every
-    // active skill it has learned, in the order it fights with (D30).
-    const order = ruleOrder(content, build);
+    const order = skillOrder(content, build);
 
     return [
       companion &&
         h(
           "p",
           { class: "muted small" },
-          `Every active skill ${build.name} learns is a rule: there is nothing to equip and no limit. On its turn it applies the first rule that holds, from the top, and starts again while it has action points left.`,
+          `${build.name} uses every active skill it learns, each when its moment comes: there is nothing to equip and no limit. When two suit the same moment, it uses the first one here.`,
         ),
-      // In order: for the player's character the number is the key that uses the skill;
-      // for a companion it is the rule's place in the queue.
+      // For the player's character the number is the key that uses the skill.
       order.map((id, i) => {
         const up = withLoadoutMove(content, build, id, -1);
         const down = withLoadoutMove(content, build, id, 1);
         const name = skillName(content, id);
+        const skill = index.skills.get(id);
+        const use = skill && useText(content, skill);
         return h(
           "div",
           {
@@ -888,8 +791,8 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
               class: "step",
               pop: true,
               blocker: up.ok ? null : up.error,
-              title: companion ? `Try ${name} earlier` : `Move ${name} to an earlier key`,
-              run: () => attempt(withLoadoutMove(content, build, id, -1)),
+              title: companion ? `Prefer ${name} more` : `Move ${name} to an earlier key`,
+              run: () => attempt(up),
             }),
             action("↓", {
               key: `loadout-down:${id}`,
@@ -897,10 +800,10 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
               class: "step",
               pop: true,
               blocker: down.ok ? null : down.error,
-              title: companion ? `Try ${name} later` : `Move ${name} to a later key`,
-              run: () => attempt(withLoadoutMove(content, build, id, 1)),
+              title: companion ? `Prefer ${name} less` : `Move ${name} to a later key`,
+              run: () => attempt(down),
             }),
-            // A companion's rule leaves with its last skill point, not with a button (D30).
+            // A companion's skill leaves with its last point, not with a button (D30).
             !companion &&
               action("Remove", {
                 key: `loadout-remove:${id}`,
@@ -908,8 +811,7 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
                 run: () => attempt(withoutLoadoutSkill(content, build, id)),
               }),
           ),
-          written(id),
-          standingLine(id),
+          use && h("div", { class: "loadout-rule" }, h("div", { class: "rule-when" }, use)),
         );
       }),
       order.length === 0 &&
@@ -917,10 +819,9 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
           "p",
           { class: "muted small" },
           companion
-            ? "No rule yet: spend a point on an active skill in the tree, and it becomes one."
+            ? "No skill to use yet: spend a point on an active skill in the tree."
             : "No active skill equipped.",
         ),
-      companion && h("p", { class: "loadout-otherwise" }, fallbackRule(content)),
       !companion &&
         choices
           .filter((o) => !o.equipped)
@@ -948,31 +849,8 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
           ),
       // An entry the rules would not offer (a damaged saved build) can still be taken out.
       !companion &&
-        build.loadout.some((id) => !byId.has(id)) &&
+        build.loadout.some((id) => !choices.some((o) => o.skill.id === id)) &&
         h("p", { class: "why soft" }, "Some equipped skills are not usable by this build."),
-      // A companion's reactions are rules too: they fire on their own, so they have no place in the order.
-      companion && reactions.length > 0 && h("h4", null, "Reactions, on their own"),
-      companion &&
-        reactions.map((id) =>
-          h(
-            "div",
-            { class: "loadout-row is-reaction", title: tip(id), attrs: { "data-reaction": id } },
-            h("kbd", { class: "off" }, "•"),
-            title(id),
-            h("span", { class: "loadout-buttons" }),
-            h(
-              "div",
-              { class: "loadout-rule" },
-              h(
-                "div",
-                { class: "rule-when" },
-                (spec && reactionText(content, spec, id)) ??
-                  index.skills.get(id)?.description ??
-                  "",
-              ),
-            ),
-          ),
-        ),
     ];
   }
 
@@ -1177,7 +1055,6 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
 
   function renderOutcome(result: BuildResult): void {
     const companion = buildHolder(content, build) === "companion";
-    const party = partyNow();
     replace(
       outcome,
       h("h3", null, "In a fight"),
@@ -1186,13 +1063,14 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
         "h3",
         null,
         companion
-          ? `Rules, in order (${ruleOrder(content, build).length})`
+          ? `Skills (${skillOrder(content, build).length})`
           : `Loadout (${build.loadout.length} of ${content.rules.loadoutLimit})`,
       ),
       loadoutBox(result),
       // What this build does to the rest of the party, as it is edited (D28).
-      party &&
-        comboPanel(content, party.members, {
+      result.spec &&
+        options.partyWith &&
+        comboPanel(content, comboParty(content, options.partyWith(build)), {
           compact: true,
           about: "With this build as it is now, before you use it.",
         }),
@@ -1215,8 +1093,7 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
     root.dataset.level = String(build.level);
     root.dataset.pointsLeft = String(points.left);
     root.dataset.equipment = String(build.equipment.length);
-    // The loadout in order: for a companion, its rules from the first tried to the last (D30).
-    const order = ruleOrder(content, build);
+    const order = skillOrder(content, build);
     root.dataset.loadout = String(order.length);
     root.dataset.rules = order.join(",");
     root.dataset.holder = buildHolder(content, build);

@@ -14,6 +14,7 @@ import type {
   RunResult,
   RunState,
   RunStep,
+  StepOptions,
 } from "@dungeonsurge/core";
 import { realRunCore, type RunCore } from "./core.ts";
 import { describeRunEvent } from "./log.ts";
@@ -35,8 +36,8 @@ export interface RunSession {
   readonly refusal: string | null;
   /** Sends a command. The state changes only when the core accepts it. */
   send(command: RunCommand): RunResult;
-  /** One step of `rules.action.tickSeconds` with this input. Its events. */
-  step(input: RunInput, options?: { autoLeader?: boolean }): RunStep;
+  /** Time passes with this input, by one tick unless `options` say more. Its events. */
+  step(input: RunInput, options?: StepOptions): RunStep;
   /** The hexes the party sees now (the same set until the state changes). */
   visible(): ReadonlySet<HexKey>;
   /** The hexes lit now. */

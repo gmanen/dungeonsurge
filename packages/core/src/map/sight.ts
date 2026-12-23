@@ -2,14 +2,14 @@
  * Sight and light on the dungeon map (Guillaume, 18 Dec 2026: the player sees
  * only what the characters see, limited by line of sight and light).
  *
- * Line of sight is the combat rule (`hasLineOfSight`): nothing solid strictly
- * between two hexes. Solid here: rock, and props that block sight (a
+ * Line of sight: nothing solid strictly between two hexes. Solid here: rock, and props that block sight (a
  * bookcase, a pillar; not a crate).
  */
 import type { Content } from "@dungeonsurge/content";
-import { worldToHex } from "../action/space.ts";
-import { hexAdd, type Hex } from "../hex.ts";
-import type { DungeonMap, HexKey, RunState } from "../run/types.ts";
+import { worldToHex } from "../space.ts";
+import type { Hex } from "../hex.ts";
+import type { HexKey } from "../grid.ts";
+import type { DungeonMap, RunState } from "../run/types.ts";
 import { cellNeighbors, cellOf, cellOfHex, lineIsClear, type Cell } from "./cells.ts";
 import { floorIndex, keyOfCell, propIndex, solidTest } from "./lookup.ts";
 
@@ -19,30 +19,14 @@ export function isWalkable(content: Content, map: DungeonMap, h: Hex): boolean {
   return floorIndex(map).floor.has(c) && !propIndex(content, map).blocksMove.has(c);
 }
 
-/** Line of sight between two world hexes: rock and sight-blocking props stop it (same rule as combat). */
+/** Line of sight between two world hexes: rock and sight-blocking props stop it. */
 export function seesHex(content: Content, map: DungeonMap, from: Hex, to: Hex): boolean {
   const solid = solidTest(floorIndex(map), propIndex(content, map));
   return lineIsClear(solid, from.q, from.r, to.q, to.r);
 }
 
-/**
- * Where the standing party members are, as world hexes, in party order
- * (`member` is the party index). Exploring: `RunMember.pos`. In a fight: the
- * bodies of the fight's member units, translated by `fight.centre`.
- */
+/** Where the standing party members are, in party order (`member` is the party index). */
 export function memberHexes(state: RunState): Array<{ member: number; hex: Hex }> {
-  const fight = state.fight;
-  if (fight) {
-    const out: Array<{ member: number; hex: Hex }> = [];
-    for (const [id, who] of Object.entries(fight.units)) {
-      if (!("member" in who)) continue;
-      const unit = fight.action.combat.units[id];
-      const body = fight.action.bodies[id];
-      if (!unit || unit.downed || !body) continue;
-      out.push({ member: who.member, hex: hexAdd(worldToHex(body.pos), fight.centre) });
-    }
-    return out.sort((a, b) => a.member - b.member);
-  }
   return state.party.flatMap((m, member) => (m.downed ? [] : [{ member, hex: worldToHex(m.pos) }]));
 }
 

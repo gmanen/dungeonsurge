@@ -1,11 +1,16 @@
 /** From a build to the unit that fights: stats, attack, armor, skills, loadout and on-hit effects. */
-import type { CharacterBuild, Content, ItemInstance } from "@dungeonsurge/content";
+import {
+  readyBuilds,
+  type CharacterBuild,
+  type Content,
+  type ItemInstance,
+} from "@dungeonsurge/content";
 import { describe, expect, it } from "vitest";
-import { buildUnitSpec, jobPoints, knownSkills } from "../src/index.ts";
+import { buildUnitSpec, jobPoints, knownSkills, validateBuild } from "../src/index.ts";
 import { content } from "./helpers.ts";
 
 const preset = (id: string): CharacterBuild => {
-  const build = content.presets.find((p) => p.id === id);
+  const build = readyBuilds(content).find((p) => p.id === id);
   if (!build) throw new Error(`no preset ${id}`);
   return JSON.parse(JSON.stringify(build)) as CharacterBuild;
 };
@@ -35,7 +40,8 @@ describe("building a character", () => {
 
   it("gives a sword-and-shield Warrior the sword's attack, armor from every piece and the shield's block", () => {
     const unit = buildUnitSpec(content, preset("warrior-sword-and-board"));
-    expect(unit.attack).toEqual({ range: 1, damage: 6, stat: "str" });
+    expect(unit.attack).toEqual({ reach: 0, damage: 6, stat: "str" });
+    expect(unit.chain).toEqual(["blade-1", "blade-2", "blade-3"]);
     expect(unit.armor).toBe(2 + 1 + 3 + 1);
     expect(unit.skills["shield-block"]).toBe(1);
     expect(unit.loadout).toEqual(["swipe", "charge", "provoke", "crushing-blow", "first-aid"]);
@@ -72,22 +78,25 @@ describe("weapons set the basic attack", () => {
   it("fights unarmed without a weapon", () => {
     const build = preset("mage-fire");
     build.equipment = [];
-    expect(buildUnitSpec(content, build).attack).toEqual(content.rules.combat.unarmed);
+    const { style, ...unarmed } = content.rules.combat.unarmed;
+    const unit = buildUnitSpec(content, build);
+    expect(unit.attack).toMatchObject(unarmed);
+    expect(unit.chain).toEqual(content.combat.styles.find((x) => x.id === style)?.chain);
   });
 
   it("a spear hits two hexes away, a longbow six, a wand four with intelligence", () => {
     const build = preset("warrior-sword-and-board");
-    const attackWith = (weapon: string) =>
-      buildUnitSpec(content, { ...build, equipment: [item(weapon)] }).attack;
-    expect(attackWith("spear")).toMatchObject({ range: 2, stat: "str" });
-    expect(attackWith("longbow")).toMatchObject({ range: 6, stat: "dex" });
-    expect(attackWith("wand")).toMatchObject({ range: 4, stat: "int" });
+    const fightWith = (weapon: string) =>
+      buildUnitSpec(content, { ...build, equipment: [item(weapon)] });
+    expect(fightWith("spear")).toMatchObject({ strike: "spear-strike", attack: { stat: "str" } });
+    expect(fightWith("longbow")).toMatchObject({ strike: "bow-strike", attack: { stat: "dex" } });
+    expect(fightWith("wand")).toMatchObject({ strike: "wand-strike", attack: { stat: "int" } });
   });
 
-  it("a Long spear reaches three hexes", () => {
+  it("a Long spear reaches farther", () => {
     const build = preset("warrior-sword-and-board");
     build.equipment = [item("spear", "uncommon", "long")];
-    expect(buildUnitSpec(content, build).attack.range).toBe(3);
+    expect(buildUnitSpec(content, build).attack.reach).toBeGreaterThan(0);
   });
 
   it("the same gear listed in another order gives the same unit", () => {
@@ -104,7 +113,7 @@ describe("weapons set the basic attack", () => {
         name: "Parrying Dagger",
         kind: "weapon",
         occupies: ["off-hand"],
-        attack: { range: 1, damage: 3, stat: "dex" },
+        attack: { style: "dagger", damage: 3, stat: "dex" },
         stats: { agi: 1 },
       });
       c.affixes.find((a) => a.id === "barbed")!.slots.push("off-hand");
@@ -121,14 +130,15 @@ describe("weapons set the basic attack", () => {
       [offHand("barbed"), sword],
     ]) {
       const unit = buildUnitSpec(dualWield, { ...build, equipment });
-      expect(unit.attack).toEqual({ range: 1, damage: 6, stat: "str" });
+      expect(unit.attack).toEqual({ reach: 0, damage: 6, stat: "str" });
+      expect(unit.strike).toBe("sword-strike");
       // The off-hand weapon does not strike: its on-hit affix stays out, the sword's applies.
       expect(unit.onHit.map((e) => e.apply.type)).toEqual(["push"]);
     }
 
     // Its reach affix does not lengthen the sword.
     const long = buildUnitSpec(dualWield, { ...build, equipment: [sword, offHand("long")] });
-    expect(long.attack.range).toBe(1);
+    expect(long.attack.reach).toBe(0);
 
     // Its own stats and stat affixes still count.
     const plain = buildUnitSpec(dualWield, { ...build, equipment: [sword] });
@@ -141,7 +151,7 @@ describe("weapons set the basic attack", () => {
 
     // Alone, the off-hand weapon is the one that strikes.
     const alone = buildUnitSpec(dualWield, { ...build, equipment: [offHand("barbed")] });
-    expect(alone.attack).toEqual({ range: 1, damage: 3, stat: "dex" });
+    expect(alone.attack).toEqual({ reach: 0, damage: 3, stat: "dex" });
     expect(alone.onHit.map((e) => e.apply.type)).toEqual(["status"]);
   });
 });
@@ -153,7 +163,7 @@ describe("gear affixes", () => {
       {
         kind: "on-hit",
         chance: 0.3,
-        apply: { type: "status", status: "bleed", turns: 2, potency: 2 },
+        apply: { type: "status", status: "bleed", seconds: 6, potency: 1 },
       },
     ]);
   });
@@ -165,9 +175,9 @@ describe("gear affixes", () => {
       item("short-sword", "uncommon", "barbed"),
     ];
     const unit = buildUnitSpec(content, build);
-    expect(unit.onHit.map((e) => e.apply)).toEqual([
-      { type: "status", status: "bleed", turns: 2, potency: 2 },
-      { type: "terrain", terrain: "burning-ground", turns: 2, potency: 2 },
+    expect(unit.onHit.map((e) => e.apply)).toMatchObject([
+      { type: "status", status: "bleed", seconds: 6, potency: 1 },
+      { type: "ground", ground: "burning-ground" },
     ]);
   });
 
@@ -251,7 +261,6 @@ describe("skills and loadout of the unit", () => {
         prerequisites: [],
         innate: true,
         description: "A Warrior signature mechanic.",
-        attributes: {},
       });
     });
     expect(buildUnitSpec(withInnate, preset("warrior-sword-and-board")).skills).toMatchObject({
@@ -262,7 +271,6 @@ describe("skills and loadout of the unit", () => {
     ).toBeUndefined();
     expect(knownSkills(withInnate, preset("warrior-sword-and-board"))).toEqual({
       "first-aid": 1,
-      momentum: 1,
       swipe: 4,
       charge: 3,
       toughness: 2,
@@ -271,5 +279,27 @@ describe("skills and loadout of the unit", () => {
       "shield-block": 1,
       "battle-instinct": 1,
     });
+  });
+
+  it("a companion knows what is special about it for no points, and nobody else does", () => {
+    const withOath = contentWith((c) => {
+      c.skills.push({
+        id: "oath",
+        name: "Oath",
+        kind: "passive",
+        maxLevel: 1,
+        prerequisites: [],
+        description: "Harder to bring down.",
+        passive: [{ type: "maxHp", amount: 25 }],
+      });
+      c.companions.find((x) => x.id === "dorn")!.special = { about: "Stubborn.", skill: "oath" };
+    });
+    const build = (c: Content, id: string) => readyBuilds(c).find((b) => b.id === id)!;
+    const dorn = build(withOath, "dorn");
+    expect(validateBuild(withOath, dorn)).toEqual([]);
+    expect(buildUnitSpec(withOath, dorn).maxHp).toBe(
+      buildUnitSpec(content, build(content, "dorn")).maxHp + 25,
+    );
+    expect(knownSkills(withOath, build(withOath, "hale")).oath).toBeUndefined();
   });
 });

@@ -1,576 +1,289 @@
 /**
- * Skills in words, from the numbers the rules core works out (`skillSummary`):
- * what the tooltip says is what the engine does. Like `describe.ts`, this reads
- * the data generically; an effect or rule added later still gets a line.
+ * Skills in words: what a move strikes, when it lands, what it leaves and what
+ * it pays off on, with the numbers at the level somebody knows it. Everything
+ * is read from the data, so what the tooltip says is what the fight does.
  */
 import {
   indexContent,
-  skillAttributes,
-  statusesCaused,
+  skillMove,
+  skillPassives,
   type Content,
-  type PassiveRule,
-  type ReactionRule,
-  type TriggerCondition,
+  type Move,
+  type Passive,
+  type Skill,
 } from "@dungeonsurge/content";
-import {
-  skillSummary,
-  type EffectSummary,
-  type PayoffSummary,
-  type SkillUser,
-} from "@dungeonsurge/core";
-import {
-  describeAttributes,
-  describeCost,
-  describeLoose,
-  describeTargeting,
-  resourceName,
-  statusName,
-  terrainName,
-} from "./describe.ts";
-import {
-  actionPoints,
-  andList,
-  count,
-  formatNumber,
-  humanize,
-  orList,
-  percent,
-  possessive,
-  withArticle,
-} from "./text.ts";
+import { damageAfterArmor, passivesOf, type UnitSpec } from "@dungeonsurge/core";
+import { hexes, seconds, statName, statusName, terrainName } from "./describe.ts";
+import { andList, count, orList, percent, signed, withArticle } from "./text.ts";
 
-type Loose = Record<string, unknown>;
-type Attributes = Readonly<Record<string, number>>;
+/** Whoever knows the skill: a `UnitSpec`, or a unit in a fight. */
+export type SkillUser = Pick<UnitSpec, "skills">;
 
-/** Who an effect applies to, in words. */
-const WHO: Record<string, string> = {
-  target: "the target",
-  self: "the user",
-  enemies: "enemies in the area",
-  allies: "allies in the area",
-  otherEnemies: "the other enemies in the area",
-};
-const who = (to: string): string => WHO[to] ?? humanize(to);
+/** Shorter than this, a windup or a stagger is not worth a sentence (seconds). */
+const NOTICEABLE = 0.3;
 
-const signedPercent = (ratio: number): string =>
-  `${ratio < 0 ? "-" : "+"}${formatNumber(Math.abs(ratio) * 100)}%`;
-const signedNumber = (n: number): string => `${n < 0 ? "-" : "+"}${formatNumber(Math.abs(n))}`;
-const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
+/** 0.25 and "damage" -> "25% more damage"; -0.25 -> "25% less damage". */
+const moreOrLess = (change: number, what: string): string =>
+  `${percent(Math.abs(change))} ${change < 0 ? "less" : "more"} ${what}`;
 
-/** What a status does at a potency, from its rules in the data: "+16% damage dealt". */
+const inside = (parts: readonly string[]): string =>
+  parts.length > 0 ? ` (${parts.join(", ")})` : "";
+
+const names = (content: Content, statuses: readonly string[]): string[] =>
+  statuses.map((id) => statusName(content, id));
+
+// --- statuses ---------------------------------------------------------------------
+
+/** What a status does to its bearer at a potency, from its rules: "deals 25% less damage". */
 export function describeStatusRules(content: Content, statusId: string, potency: number): string[] {
   const status = indexContent(content).statuses.get(statusId);
   return (status?.rules ?? []).map((rule) => {
     switch (rule.type) {
-      case "damageOverTime":
-        return `${formatNumber(potency)} ${rule.kind} damage per turn`;
-      case "movement":
-        return `${signedNumber(potency * rule.perPotency)} movement`;
+      case "damageOverTime": {
+        const lost = damageAfterArmor(content, potency, 0, rule.kind);
+        return `loses ${lost} health every ${seconds(content.combat.damageOverTimeEvery)}`;
+      }
+      case "speed": {
+        const change = potency * rule.perPotency;
+        return `walks ${percent(Math.abs(change))} ${change < 0 ? "slower" : "faster"}`;
+      }
       case "damageDealt":
-        return `${signedPercent(potency * rule.perPotency)} damage dealt`;
+        return `deals ${moreOrLess(potency * rule.perPotency, "damage")}`;
       case "damageTaken":
-        return `${signedPercent(potency * rule.perPotency)} damage taken`;
-      case "hitChance":
-        return `${signedPercent(potency * rule.perPotency)} hit chance`;
-      case "actionPoints": {
-        const change = Math.round(potency * rule.perPotency);
-        return `${signedNumber(change)} action ${Math.abs(change) === 1 ? "point" : "points"} per turn`;
+        return `takes ${moreOrLess(potency * rule.perPotency, "damage")}`;
+      case "cooldowns": {
+        const change = potency * rule.perPotency;
+        return `skills come back ${percent(Math.abs(change))} ${change < 0 ? "slower" : "faster"}`;
       }
       case "coating": {
-        const inner = describeStatusRules(content, rule.status, potency);
-        const detail = inner.length > 0 ? `: ${inner.join(", ")}` : "";
-        return `weapon hits apply ${statusName(content, rule.status)} for ${count(rule.turns, "turn")}${detail}`;
-      }
-      default: {
-        const other = rule as Loose;
-        return `${humanize(String(other.type))} ${describeLoose(other, ["type"])}`.trim();
+        const left = describeStatusRules(content, rule.status, potency);
+        return `weapon hits leave ${statusName(content, rule.status)} for ${seconds(rule.seconds)}${inside(left)}`;
       }
     }
   });
 }
 
-/** What standing on a terrain does at a potency: "3 magic damage". */
-function describeTerrainRules(content: Content, terrainId: string, potency: number): string[] {
-  const terrain = indexContent(content).terrains.get(terrainId);
+/** "Leaves Weak for 6 seconds: deals 25% less damage." One without numbers says what the data says of it. */
+function leavesStatus(
+  content: Content,
+  verb: "Leaves" | "Gives",
+  { status, seconds: lasts, potency, charges }: NonNullable<Move["applies"]>[number],
+): string {
+  const blows = charges === undefined ? "" : ` or ${count(charges, "weapon hit")}`;
+  const does = describeStatusRules(content, status, potency);
+  const about = indexContent(content).statuses.get(status)?.description ?? "";
+  return `${verb} ${statusName(content, status)} for ${seconds(lasts)}${blows}${does.length > 0 ? `: ${does.join(", ")}.` : `. ${about}`}`;
+}
+
+/** Ground left behind, as strong as the user's passives make it. */
+function leavesGround(
+  content: Content,
+  user: SkillUser,
+  { ground, radius, seconds: lasts, potency }: NonNullable<Move["leaves"]>,
+): string {
+  const terrain = indexContent(content).terrains.get(ground);
+  if (!terrain) return "";
+  const stronger = passivesOf(content, user.skills).reduce(
+    (sum, p) => sum + (p.type === "groundPotency" ? p.bonus : 0),
+    1,
+  );
+  const does = inside(describeStatusRules(content, terrain.status, potency * stronger));
+  const status = statusName(content, terrain.status);
+  const who = terrain.consumed
+    ? `the first enemy to step on it is ${status} for ${seconds(terrain.seconds)}`
+    : `enemies on it are ${status}`;
+  return `Leaves ${terrainName(content, ground)} for ${seconds(lasts)}, ${hexes(radius)} around: ${who}${does}.`;
+}
+
+// --- moves ------------------------------------------------------------------------
+
+/** Whom a move is for and where: "Strikes everyone up to 3 hexes around". */
+function describeReach({ shape, side, power }: Move): string {
+  const helps = side === "allies";
+  const verb = power > 0 ? "Strikes" : "Reaches";
+  const all = helps ? "every ally" : "every enemy";
+  switch (shape.type) {
+    case "arc":
+      return `${verb} ${all} in front, up to ${hexes(shape.reach)} away and ${shape.degrees} degrees wide`;
+    case "circle":
+      return `${verb} ${all} up to ${hexes(shape.radius)} around`;
+    case "line":
+      return shape.through
+        ? `${verb} ${all} in a line of ${hexes(shape.length)}`
+        : `${verb} the first enemy in its way, up to ${hexes(shape.length)} away`;
+    case "single":
+      if (shape.range === 0) return "For the user alone";
+      return `${verb} one ${helps ? "ally" : "enemy"} up to ${hexes(shape.range)} away`;
+    case "spot":
+      return `${verb} ${all} within ${hexes(shape.radius)} of a place up to ${hexes(shape.range)} away`;
+    case "dash":
+      return `Rushes up to ${hexes(shape.length)} and strikes ${all} in the way`;
+  }
+}
+
+/** What a payoff gives, as short phrases: "50% more damage", "ready again at once". */
+export function payoffGains(content: Content, payoff: NonNullable<Move["payoff"]>): string[] {
+  return [
+    ...(payoff.power === undefined ? [] : [moreOrLess(payoff.power - 1, "damage")]),
+    ...(payoff.applies ?? []).map(
+      (a) => `leaves ${statusName(content, a.status)} for ${seconds(a.seconds)}`,
+    ),
+    ...(payoff.readies ? ["ready again at once"] : []),
+  ];
+}
+
+/** "Payoff: on a Marked or Slowed enemy, 50% more damage. Uses it up." */
+function describePayoff(content: Content, payoff: NonNullable<Move["payoff"]>): string {
+  const on = withArticle(orList(names(content, payoff.statuses)));
+  const gains = andList(payoffGains(content, payoff));
+  return `Payoff: on ${on} enemy, ${gains}.${payoff.consumes ? " Uses it up." : ""}`;
+}
+
+/** What a move does, a sentence or two per line. */
+function describeMove(content: Content, user: SkillUser, move: Move): string[] {
   const out: string[] = [];
-  for (const rule of terrain?.rules ?? []) {
-    if (rule.type === "damage") out.push(`${formatNumber(potency)} ${rule.kind} damage`);
-    else if (rule.type === "status") {
-      out.push(`${statusName(content, rule.status)} for ${count(rule.turns, "turn")}`);
-    }
-  }
-  if (terrain?.moveCost !== undefined && terrain.moveCost !== 1) {
-    out.push(`${terrain.moveCost} movement to enter`);
-  }
+  const say = (line: string | false | 0 | undefined): void => {
+    if (line) out.push(line);
+  };
+  const { power, stat, behind, brace, long, heals, cooldown } = move;
+
+  if (brace)
+    say(
+      `Whoever stands behind the shield, up to ${hexes(brace.reach)} away, takes only ${percent(brace.damageTaken)} of the blow.`,
+    );
+  else if (power > 0) {
+    const magic = move.magic || move.shot === "magic";
+    say(
+      `${describeReach(move)}: ${percent(power)} of a weapon hit${magic ? " as magic, which armor does not reduce" : ""}${stat ? `, scaling with ${statName(content, stat)}` : ""}.`,
+    );
+  } else say(`${describeReach(move)}.`);
+  say(
+    behind && `${moreOrLess(behind - 1, "damage")} from the flank, from behind or out of hiding.`,
+  );
+  say(
+    heals &&
+      `Heals ${percent(heals)} of max health${stat ? `, and ${percent(content.rules.combat.healPerStat)} more of that per point of ${statName(content, stat)}` : ""}.`,
+  );
+  say(move.cleanses && `Takes away ${andList(names(content, move.cleanses))}.`);
+
+  const thrown = [
+    ...((move.stagger ?? 0) >= NOTICEABLE ? [`off balance for ${seconds(move.stagger ?? 0)}`] : []),
+    ...(move.push ? [`back ${hexes(move.push)}`] : []),
+  ];
+  say(thrown.length > 0 && `Throws them ${andList(thrown)}.`);
+  const verb = move.side === "allies" ? "Gives" : "Leaves";
+  for (const status of move.applies ?? []) say(leavesStatus(content, verb, status));
+  say(move.leaves && leavesGround(content, user, move.leaves));
+  say(move.payoff && describePayoff(content, move.payoff));
+
+  if (long)
+    say(
+      `Takes ${seconds(move.windup)} to cast. Each blow the caster takes sets it back ${seconds(long.setback)}, and ${count(long.breaksAfter, "blow")} break it.`,
+    );
+  else say(move.windup >= NOTICEABLE && `Lands after ${seconds(move.windup)}.`);
+  say(cooldown && `Ready again after ${seconds(cooldown)}.`);
   return out;
 }
 
-const bracket = (parts: readonly string[]): string =>
-  parts.length > 0 ? ` (${parts.join(", ")})` : "";
-
-/** One effect of an active skill as sentences, with the numbers worked out for the unit. */
-export function describeEffect(content: Content, effect: EffectSummary): string[] {
-  switch (effect.type) {
-    case "strike": {
-      const parts = [
-        `${percent(effect.multiplier)} weapon damage (${formatNumber(effect.damage)} before armor)`,
-      ];
-      if (effect.flankMultiplier !== undefined) {
-        parts.push(`×${formatNumber(effect.flankMultiplier)} from a flank or from behind`);
-      }
-      if (effect.limit !== undefined) parts.push(`at most ${count(effect.limit, "target")}`);
-      if (effect.splash) parts.push("cannot miss or crit");
-      return [
-        `Strikes ${who(effect.to)}: ${parts.join(", ")}.`,
-        ...effect.onHit.flatMap((follow) =>
-          describeEffect(content, follow).map((line) => `On a hit: ${lowerFirst(line)}`),
-        ),
-      ];
-    }
-    case "damage": {
-      const to = who(effect.to);
-      if (effect.perResource) {
-        const resource = resourceName(content, effect.perResource.resource).toLowerCase();
-        return [
-          `${formatNumber(effect.perResource.perPoint)} ${effect.kind} damage to ${to} per point of ${resource} held (${formatNumber(effect.amount)} right now).`,
-        ];
-      }
-      return [`${formatNumber(effect.amount)} ${effect.kind} damage to ${to}.`];
-    }
-    case "heal":
-      return [`Heals ${who(effect.to)} for ${formatNumber(effect.amount)}.`];
-    case "status": {
-      const rules = bracket(describeStatusRules(content, effect.status, effect.potency));
-      const charges = effect.charges !== undefined ? `, ${count(effect.charges, "charge")}` : "";
-      return [
-        `${statusName(content, effect.status)}${rules} on ${who(effect.to)} for ${count(effect.turns, "turn")}${charges}.`,
-      ];
-    }
-    case "terrain": {
-      const rules = bracket(describeTerrainRules(content, effect.terrain, effect.potency));
-      const where = effect.at === "area" ? "the whole area" : "the targeted hex";
-      return [
-        `${terrainName(content, effect.terrain)}${rules} on ${where} for ${count(effect.turns, "round")}.`,
-      ];
-    }
-    case "push":
-      return [`Pushes ${who(effect.to)} ${count(effect.distance, "hex", "hexes")} away.`];
-    case "cleanse":
-      return [
-        `Removes ${effect.statuses.map((id) => statusName(content, id)).join(", ")} from ${who(effect.to)}.`,
-      ];
-    case "gainResource":
-      return [
-        `Gains ${formatNumber(effect.amount)} ${resourceName(content, effect.resource).toLowerCase()}.`,
-      ];
-    case "spendResource":
-      return [`Spends all ${resourceName(content, effect.resource).toLowerCase()}.`];
-    case "dash": {
-      const gain = effect.gain
-        ? `, gaining ${formatNumber(effect.gain.perHex)} ${resourceName(content, effect.gain.resource).toLowerCase()} per hex`
-        : "";
-      return [`Runs in a straight line to the target${gain}.`];
-    }
-    default: {
-      const other = effect as Loose;
-      return [`${humanize(String(other.type))} ${describeLoose(other, ["type"])}`.trim()];
-    }
-  }
-}
-
-/** What a passive rule does at the unit's levels. */
-export function describePassiveRule(
-  content: Content,
-  rule: PassiveRule,
-  attributes: Attributes,
-): string {
-  const value = (name: string): number => attributes[name] ?? 0;
-  const resource = (id: string): string => resourceName(content, id).toLowerCase();
+/** What a passive does, all the time. */
+function describePassive(rule: Passive): string {
   switch (rule.type) {
     case "maxHp":
-      return `${signedNumber(value(rule.amount))} max HP.`;
-    case "resource":
-      return `Holds up to ${formatNumber(value(rule.max))} ${resource(rule.resource)}.`;
-    case "gainOnMove":
-      return `${signedNumber(value(rule.perHex))} ${resource(rule.resource)} per hex walked.`;
-    case "gainOnHeal":
-      return `${signedNumber(value(rule.amount))} ${resource(rule.resource)} per heal that restores HP.`;
-    case "strikeBonus":
-      return `A weapon hit spends all ${resource(rule.resource)}: ${signedPercent(value(rule.perPoint))} damage per point.`;
+      return `${signed(rule.amount)} max health.`;
     case "flanking":
-      return `Weapon strikes: ${signedPercent(value(rule.flank))} damage from a flank, ${signedPercent(value(rule.rear))} from behind.`;
+      return `${moreOrLess(rule.flank, "damage")} on an enemy's flank, ${moreOrLess(rule.rear, "damage")} on its back.`;
     case "guardZone":
-      return `Allies within ${count(value(rule.radius), "hex", "hexes")} take ${percent(value(rule.reduction))} less damage from weapon strikes.`;
-    case "terrainPotency":
-      return `Terrain this unit creates is ${percent(value(rule.bonus))} stronger.`;
-    case "damageOnTerrain":
-      return `${signedPercent(value(rule.bonus))} skill damage against units on temporary terrain.`;
-    default: {
-      const other = rule as Loose;
-      return `${humanize(String(other.type))} ${describeLoose(other, ["type"])}`.trim();
-    }
-  }
-}
-
-/**
- * When and how a reaction fires at the unit's levels. `leader` is how to name
- * the player's own character: "the leader", or its name in a fight.
- */
-export function describeReactionRule(
-  rule: ReactionRule,
-  attributes: Attributes,
-  leader = "the leader",
-): string {
-  const value = (name: string): number => attributes[name] ?? 0;
-  switch (rule.type) {
+      return `Allies up to ${hexes(rule.radius)} away take ${percent(rule.reduction)} less damage.`;
     case "block":
-      return `Blocks ${percent(value(rule.ratio))} of a weapon hit that comes from the front.`;
-    case "guard":
-      return `When an ally within ${count(value(rule.range), "hex", "hexes")} is hit by a weapon: takes ${percent(value(rule.share))} of the damage, then strikes back at ${percent(value(rule.counter))} weapon damage.`;
-    case "intercept":
-      return `When an enemy aims a weapon strike at ${leader}, ${leader} has no block ready and this unit is within ${count(value(rule.range), "hex", "hexes")}: rushes to ${leader}'s side and takes the strike instead.`;
-    default: {
-      const other = rule as Loose;
-      return `${humanize(String(other.type))} ${describeLoose(other, ["type"])}`.trim();
-    }
+      return `Stops ${percent(rule.share)} of a blow from the front, once every ${seconds(rule.every)}.`;
+    case "groundPotency":
+      return `The ground it leaves is ${percent(rule.bonus)} stronger.`;
+    case "damageOnGround":
+      return `${moreOrLess(rule.bonus, "damage")} to enemies on burning, frozen or other changed ground.`;
   }
 }
 
-// --- triggers (D23) ---------------------------------------------------------------
-
-/** How a trigger names who it is about. */
-export interface TriggerWords {
-  /** The unit the skill is aimed at: "an enemy" in a rule, "it" in the log of a fight. */
-  target: string;
-  /** The player's own character: "the leader" in a rule, its name in a fight. */
-  leader: string;
-  /** Leave out what a number in brackets would add: for the log, where the rule was read before. */
-  brief?: boolean;
-  /**
-   * What the target is seen to carry or stand on, in a fight: of several
-   * statuses or terrains a condition accepts, only those are named.
-   */
-  seen?: { statuses?: readonly string[]; terrain?: string | undefined };
-  /**
-   * The statuses the skill leads to (`statusesCaused`): what the leader has
-   * to have a payoff on for `leaderExploits` to hold (D28).
-   */
-  setup?: readonly string[];
-  /** In a fight: the names of the leader's loadout skills that pay off on them. */
-  exploiters?: readonly string[];
-}
-
-/** Who a skill is aimed at, as the subject of its trigger. */
-const TARGET_NOUNS: Record<string, string> = {
-  enemy: "an enemy",
-  ally: "an ally",
-  self: "the user",
-  ground: "the unit on the targeted hex",
-};
+// --- when companions and monsters use a skill (D23) ----------------------------------
 
 /**
- * A trigger as one clause, from its conditions in the data: "an enemy is Weak
- * and stands next to the leader". Every condition has to hold, hence "and".
- * A condition of a type added later still gets words, from its name.
+ * When a companion or a monster uses a skill, as sentences: "When you leave an
+ * enemy Weak, as a follow-up...". Null for a skill the player uses. "You" is the player.
  */
-export function describeTrigger(
-  content: Content,
-  conditions: readonly TriggerCondition[],
-  attributes: Attributes,
-  words: TriggerWords,
-): string {
-  const value = (name: string): number => attributes[name] ?? 0;
-  const { leader } = words;
-  /** Of the ids a condition accepts, the ones seen on the target; all of them when none is known. */
-  const among = (
-    ids: readonly string[],
-    seen: readonly string[] | undefined,
-  ): readonly string[] => {
-    const held = seen ? ids.filter((id) => seen.includes(id)) : [];
-    return held.length > 0 ? held : ids;
-  };
-
-  // The conditions about the target share one subject; the others are clauses of their own.
-  const aimedAtLeader = conditions.some((c) => c.type === "targetIsLeader");
-  const about: string[] = [];
-  const besides: string[] = [];
-  /** "Is not already Marked": goes without saying in the log, unless it is all there is to say. */
-  const lacks: string[] = [];
-  for (const condition of conditions) {
-    switch (condition.type) {
-      case "targetIsLeader":
-        break;
-      case "targetHasStatus": {
-        const ids = among(condition.statuses, words.seen?.statuses);
-        about.push(`is ${orList(ids.map((id) => statusName(content, id)))}`);
-        break;
-      }
-      case "targetHpBelow":
-        about.push(`is below ${percent(value(condition.ratio))} HP`);
-        break;
-      case "targetAdjacentToLeader":
-        about.push(`stands next to ${leader}`);
-        break;
-      case "targetThreatensLeader": {
-        const reach = condition.minReach ?? 1;
-        const ranged = reach > 1 && !words.brief ? ` (a reach of ${reach} or more)` : "";
-        about.push(`has ${leader} in reach of its basic attack${ranged}`);
-        break;
-      }
-      case "targetIsLeaderFocus":
-        about.push(`is the one ${leader} attacked last`);
-        break;
-      case "targetOnTerrain": {
-        const seen = words.seen?.terrain === undefined ? undefined : [words.seen.terrain];
-        const ids = among(condition.terrains, seen);
-        about.push(`stands on ${orList(ids.map((id) => terrainName(content, id)))}`);
-        break;
-      }
-      case "leaderIsRanged": {
-        const reach = content.rules.companions.rangedReach;
-        const how = words.brief ? "" : ` (a basic attack that reaches ${reach} hexes or more)`;
-        besides.push(`${leader} fights at range${how}`);
-        break;
-      }
-      case "targetLacksStatus": {
-        const clause = `is not already ${orList(condition.statuses.map((id) => statusName(content, id)))}`;
-        (words.brief ? lacks : about).push(clause);
-        break;
-      }
-      case "leaderExploits": {
-        // D28: a setup the leader's loadout has a payoff on. Named when the skill is known.
-        const setup = words.setup ?? [];
-        const on = setup.length > 0 ? orList(setup.map((id) => statusName(content, id))) : "it";
-        const skills = words.exploiters ?? [];
-        besides.push(
-          skills.length > 0
-            ? `${possessive(leader)} ${andList(skills)} ${skills.length === 1 ? "pays" : "pay"} off on ${on}`
-            : setup.length > 0
-              ? `${leader} has a skill that pays off on ${on}`
-              : `${leader} can exploit it`,
-        );
-        break;
-      }
-      default: {
-        const other = condition as Loose;
-        const details = Object.entries(other)
-          .filter(([key]) => key !== "type")
-          .map(([key, v]) => {
-            const shown =
-              typeof v === "string" && v in attributes
-                ? formatNumber(value(v))
-                : Array.isArray(v)
-                  ? v.join(", ")
-                  : typeof v === "object"
-                    ? JSON.stringify(v)
-                    : String(v);
-            return `${humanize(key)} ${shown}`;
-          });
-        besides.push(`${humanize(String(other.type))}${bracket(details)}`);
+export function useText(content: Content, skill: Skill): string | null {
+  const { use, move, after } = skill;
+  if (!use) return null;
+  const { answers, openings } = content.combat;
+  const when = (): string => {
+    switch (use.when) {
+      case "answer":
+        return `When you leave an enemy ${orList(names(content, use.statuses))}. One companion follows up on you at a time, at most every ${seconds(answers.every)}.`;
+      case "open":
+        return `When one of your skills pays off on ${orList(
+          names(
+            content,
+            (move?.applies ?? []).map((a) => a.status),
+          ),
+        )}: on the enemy you fight, at most every ${seconds(openings.every)}. Your skill is then ready at once.`;
+      case "hurt":
+        return `When somebody on its side has less than ${percent(use.below)} of their health.`;
+      case "ailing":
+        return `When somebody on its side is ${orList(names(content, move?.cleanses ?? []))}.`;
+      case "fighting":
+        return `When somebody on its side has enemies on them and is not ${orList(
+          names(
+            content,
+            (move?.applies ?? []).map((a) => a.status),
+          ),
+        )}.`;
+      case "shelter":
+        return "When a big blow is coming and others would have trouble getting out of its way.";
+      case "crowd":
+        return `When at least ${count(move?.long?.targets ?? 1, "enemy", "enemies")} stand together and somebody is near to cover it.`;
+      case "attack": {
+        if (content.companions.some((c) => c.attack === skill.id)) return "As its plain attack.";
+        const foe = [
+          ...(use.below === undefined ? [] : [`has less than ${percent(use.below)} of its health`]),
+          ...(use.crowding ? ["crowds an ally"] : []),
+        ];
+        return foe.length > 0
+          ? `When an enemy ${foe.join(" and ")}, in place of a plain attack.`
+          : "When it is ready, in place of a plain attack.";
       }
     }
-  }
-
-  if (about.length === 0 && besides.length === 0) about.push(...lacks);
-  const subject = aimedAtLeader ? leader : words.target;
-  const clauses = [
-    ...(about.length > 0
-      ? [`${subject} ${about.join(" and ")}`]
-      : aimedAtLeader
-        ? [`the target is ${leader}`]
-        : []),
-    ...besides,
-  ];
-  return clauses.join(" and ");
-}
-
-/**
- * The trigger of a skill as a unit knows it, as a clause: "an enemy is below
- * 50% HP". Null for a skill without a trigger. Numbers are the skill's
- * attributes at the unit's levels.
- */
-export function triggerText(
-  content: Content,
-  user: SkillUser,
-  skillId: string,
-  words: Partial<TriggerWords> = {},
-): string | null {
-  const skill = indexContent(content).skills.get(skillId);
-  if (!skill?.trigger) return null;
-  const target = skill.targeting?.target ?? "";
-  return describeTrigger(content, skill.trigger, skillAttributes(content, skill, user.skills), {
-    target: TARGET_NOUNS[target] ?? "the target",
-    leader: "the leader",
-    setup: statusesCaused(content, skill),
-    ...words,
-  });
-}
-
-// --- payoffs (D28) ----------------------------------------------------------------
-
-/** What a payoff adds in numbers, as short phrases: "+50% damage", "1 action point back". */
-export function payoffGains(payoff: PayoffSummary): string[] {
-  return [
-    ...(payoff.damage !== 1 ? [`${signedPercent(payoff.damage - 1)} damage`] : []),
-    ...(payoff.refund > 0 ? [`${actionPoints(payoff.refund)} back`] : []),
-  ];
-}
-
-/** The extra effects of a payoff, one sentence each: "Stunned on the target for 1 turn." */
-const payoffEffects = (content: Content, payoff: PayoffSummary): string[] =>
-  payoff.effects.flatMap((effect) => describeEffect(content, effect));
-
-/**
- * A skill's payoff for a unit as one line, from the data: "Payoff: against a
- * Marked or Weak enemy, +50% damage and 1 action point back. Uses the status
- * up." Null for a skill without a payoff.
- */
-export function payoffText(content: Content, user: SkillUser, skillId: string): string | null {
-  const skill = indexContent(content).skills.get(skillId);
-  const payoff = skillSummary(content, user, skillId)?.payoff;
-  if (!skill || !payoff) return null;
-
-  const names = orList(payoff.statuses.map((id) => statusName(content, id)));
-  const aim = skill.targeting?.target;
-  const where =
-    payoff.on === "self"
-      ? `while the user is ${names}`
-      : aim === "ally"
-        ? `on ${withArticle(names)} ally`
-        : `against ${withArticle(names)} ${aim === "enemy" ? "enemy" : "target"}`;
-
-  const gains = payoffGains(payoff);
-  const parts = gains.length > 0 ? [`Payoff: ${where}, ${andList(gains)}.`] : [];
-  for (const line of payoffEffects(content, payoff)) {
-    parts.push(
-      parts.length === 0 ? `Payoff: ${where}: ${lowerFirst(line)}` : `Also: ${lowerFirst(line)}`,
-    );
-  }
-  if (parts.length === 0) parts.push(`Payoff: ${where}.`);
-  if (payoff.consumes) parts.push("Uses the status up.");
-  return parts.join(" ");
-}
-
-/**
- * What a payoff gives right now, for the prompt while aiming: "Pays off on
- * Weak: +50% damage, 1 action point back, uses it up." `held` are the
- * statuses it holds on (`payoffStatusesHeld`); `where` goes after their
- * names (" (ringed)": how the arena marks who carries them).
- */
-export function payoffHint(
-  content: Content,
-  payoff: PayoffSummary,
-  held: readonly string[],
-  where = "",
-): string {
-  const gives = [
-    ...payoffGains(payoff),
-    ...payoffEffects(content, payoff).map((line) => lowerFirst(line).replace(/\.$/, "")),
-    ...(payoff.consumes ? [held.length > 1 ? "uses them up" : "uses it up"] : []),
-  ];
-  const on = andList(held.map((id) => statusName(content, id)));
-  return `Pays off on ${on}${where}${gives.length > 0 ? `: ${gives.join(", ")}` : ""}.`;
-}
-
-/** A companion's rule in full (D23): when it applies, and what the companion then does. */
-export interface RuleText {
-  /** "When an enemy is Weak." For a skill without a trigger: "Whenever it can." */
-  when: string;
-  /** Targeting and cost, then each effect with its numbers: `skillFacts` without the trigger. */
-  then: string[];
-}
-
-export function ruleText(
-  content: Content,
-  user: SkillUser,
-  skillId: string,
-  words: Partial<TriggerWords> = {},
-): RuleText {
-  const trigger = triggerText(content, user, skillId, words);
-  return {
-    when: trigger === null ? "Whenever it can." : `When ${trigger}.`,
-    then: actionFacts(content, user, skillId),
   };
+  return `${when()}${after ? ` Not in the first ${seconds(after)} of a fight.` : ""}`;
 }
 
-/**
- * What a companion does when none of its rules applies (GDD 6.2), after the
- * numbers in `rules.companions`. `leader` is how to name the player's character.
- */
-export function fallbackRule(content: Content, leader = "the leader"): string {
-  const near = count(content.rules.companions.followDistance, "hex", "hexes");
-  return `Otherwise: stays within ${near} of ${leader} and attacks the enemy ${leader} attacked last.`;
-}
+// --- skills -----------------------------------------------------------------------
 
-/**
- * A reaction as the rule it is, with the unit's numbers: "When ... : ...".
- * Null for a skill that is not a reaction.
- */
-export function reactionText(
-  content: Content,
-  user: SkillUser,
-  skillId: string,
-  leader = "the leader",
-): string | null {
-  const skill = indexContent(content).skills.get(skillId);
-  const summary = skillSummary(content, user, skillId);
-  if (!skill?.reaction || !summary) return null;
-  return describeReactionRule(skill.reaction, summary.attributes, leader);
-}
-
-/**
- * What a skill does for a unit, one fact per line, without its description:
- * for a skill with a trigger, when it may be used at all; then targeting and
- * cost (action points, mana, cooldown), each effect (active), rule (passive)
- * or trigger (reaction) with its numbers at the unit's levels, and its payoff.
- */
+/** What a skill does for somebody, one fact a line, without its description. */
 export function skillFacts(content: Content, user: SkillUser, skillId: string): string[] {
-  const trigger = triggerText(content, user, skillId);
-  return [
-    ...(trigger === null ? [] : [`Only when ${trigger}.`]),
-    ...actionFacts(content, user, skillId),
-  ];
-}
-
-/** `skillFacts` without the trigger. */
-function actionFacts(content: Content, user: SkillUser, skillId: string): string[] {
   const skill = indexContent(content).skills.get(skillId);
-  const summary = skillSummary(content, user, skillId);
-  if (!skill || !summary) return [];
-
-  const lines: string[] = [];
-  const header = [
-    ...(skill.targeting ? [describeTargeting(skill.targeting)] : []),
-    ...(skill.kind === "reaction" && skill.cooldown
-      ? [skill.cooldown === 1 ? "once per round" : `once every ${skill.cooldown} rounds`]
-      : describeCost(skill)),
+  if (!skill) return [];
+  // One that is not learned yet reads as it would at its first level.
+  const levels = { ...user.skills, [skillId]: Math.max(1, user.skills[skillId] ?? 0) };
+  const move = skillMove(content, skill, levels);
+  return [
+    ...(move ? describeMove(content, { skills: levels }, move) : []),
+    ...skillPassives(content, skill, levels).map(describePassive),
   ];
-  if (header.length > 0) lines.push(`${header.join(" · ")}.`);
-  for (const effect of summary.effects) lines.push(...describeEffect(content, effect));
-  const payoff = payoffText(content, user, skillId);
-  if (payoff !== null) lines.push(payoff);
-  for (const rule of skill.passive ?? []) {
-    lines.push(describePassiveRule(content, rule, summary.attributes));
-  }
-  if (skill.reaction) lines.push(describeReactionRule(skill.reaction, summary.attributes));
-  for (const requirement of skill.requires ?? []) {
-    if (requirement.type === "resource") {
-      lines.push(`Needs ${resourceName(content, requirement.resource).toLowerCase()}.`);
-    } else if (requirement.type === "noEnemyAdjacent") {
-      lines.push("Cannot be used next to an enemy.");
-    }
-  }
-  // A skill the engine gives no rule yet (a perception bonus): its raw numbers.
-  if (summary.effects.length === 0 && !skill.passive && !skill.reaction) {
-    const raw = describeAttributes(content, skill, user.skills);
-    if (raw !== "") lines.push(`${raw}.`);
-  }
-  return lines;
 }
 
-/** Tooltip for a skill: its description, then `skillFacts`. */
+/** How long an active skill takes to be ready again: "every 4 seconds". Undefined without a cooldown. */
+export function cooldownText(
+  content: Content,
+  user: SkillUser,
+  skillId: string,
+): string | undefined {
+  const skill = indexContent(content).skills.get(skillId);
+  const cooldown = skill && skillMove(content, skill, user.skills)?.cooldown;
+  return cooldown ? `every ${seconds(cooldown)}` : undefined;
+}
+
+/** Tooltip for a skill: its description, when a companion uses it, then `skillFacts`. */
 export function skillTooltip(content: Content, user: SkillUser, skillId: string): string[] {
   const skill = indexContent(content).skills.get(skillId);
   if (!skill) return ["Not in the game data."];
-  return [skill.description, ...skillFacts(content, user, skillId)];
+  const use = useText(content, skill);
+  return [skill.description, ...(use ? [use] : []), ...skillFacts(content, user, skillId)];
 }

@@ -7,9 +7,9 @@
  */
 import { ContentSchema, type Content } from "../schemas/index.ts";
 import { checkBasics } from "./basics.ts";
-import { checkBrawl } from "./brawl.ts";
 import { checkBuilds } from "./builds.ts";
-import { checkCallouts } from "./callouts.ts";
+import { checkCombat } from "./combat.ts";
+import { checkCompanions } from "./companions.ts";
 import { createContext, type Checker } from "./context.ts";
 import { checkGear } from "./gear.ts";
 import { checkJobs } from "./jobs.ts";
@@ -27,11 +27,11 @@ const checkers: Checker[] = [
   checkSkills,
   checkGear,
   checkBuilds,
+  checkCompanions,
   checkMonsters,
   checkRules,
   checkRuns,
-  checkCallouts,
-  checkBrawl,
+  checkCombat,
   checkSounds,
 ];
 
