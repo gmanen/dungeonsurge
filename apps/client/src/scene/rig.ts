@@ -143,8 +143,8 @@ export interface Rig {
   rest?: number;
   /** How far down the hand held things sit. */
   grip?: number;
-  /** Stretches the fingers (1) or closes them (0), where it has any. */
-  open?(k: number): void;
+  /** Stretches the fingers of each hand (1) or closes them (0), where it has any. */
+  open?(right: number, left: number): void;
   /** Follows the bones once they are posed (a model from a file). `shut`: eyes closed. */
   sync?(seconds: number, shut: boolean): void;
   dispose(): void;

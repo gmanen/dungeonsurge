@@ -80,7 +80,7 @@ export interface Motion {
   /** Its lengths, where they are not those of the people built in code. */
   frame?: Frame;
   /** What it holds: it shapes the guard. */
-  hold: { style: StrikeStyle; both: boolean; shield: boolean };
+  hold: { style: StrikeStyle; both: boolean; shield: boolean; orb?: boolean };
 }
 
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -217,28 +217,36 @@ export function poseHumanoid(m: Motion): Pose {
     const shift = Math.tanh(Math.sin(m.time * 0.42) * 3) * calm;
     const left = Math.max(0, shift);
     const right = Math.max(0, -shift);
-    t.hips = [0, (t.hips[1] ?? 0) + shift * 0.07, 0];
-    t.chest[1] += shift * -0.1;
-    t.chest[2] = shift * 0.035;
+    // The hips sink on the free side, the shoulders answer, the head settles back over the foot.
+    t.hips = [0, (t.hips[1] ?? 0) + shift * 0.1, shift * 0.085];
+    t.chest[1] += shift * -0.16;
+    t.chest[2] = shift * -0.15;
+    t.thighL[2] -= shift * 0.085;
+    t.thighR[2] -= shift * 0.085;
+    t.head[2] = shift * 0.1;
+    t.head[1] += shift * 0.06;
     // The leg without weight bends at the knee and stands a little out.
     t.thighL[0] -= right * 0.2;
     t.shinL[0] += right * 0.32;
     t.footL[0] -= right * 0.12;
-    t.thighL[2] += right * 0.07;
+    t.thighL[2] += right * 0.13;
+    t.thighL[1] = (0.1 + right * 0.28) * calm;
     t.thighR[0] -= left * 0.2;
     t.shinR[0] += left * 0.32;
     t.footR[0] -= left * 0.12;
-    t.thighR[2] -= left * 0.07;
+    t.thighR[2] -= left * 0.13;
+    t.thighR[1] = -(0.1 + left * 0.28) * calm;
     const glance = Math.tanh(Math.sin(m.time * 0.37 + 1.3) * Math.sin(m.time * 0.83) * 4);
     t.head[1] += glance * 0.5 * calm;
   }
 
   // --- arms at rest --------------------------------------------------------------
-  t.armL = [s * 0.55 * walking * swing * 1.5 + 0.05, 0, 0.16];
-  t.foreL = [-0.3 - 0.6 * m.pace * walking, 0, 0];
+  t.armL = [s * 0.55 * walking * swing * 1.5 + 0.08, 0, 0.2];
+  t.foreL = [-0.34 - 0.6 * m.pace * walking, 0, 0];
   if (!m.guard && m.free) {
-    t.armR = [-s * 0.55 * walking * swing * 1.5 + 0.05, 0, -0.16];
-    t.foreR = [-0.3 - 0.6 * m.pace * walking, 0, 0];
+    // No two arms hang alike.
+    t.armR = [-s * 0.55 * walking * swing * 1.5 - 0.02, 0, -0.26];
+    t.foreR = [-0.55 - 0.6 * m.pace * walking, 0, 0];
   } else if (!m.guard) {
     // The torch, held out in front and high.
     t.armR = [-0.95 + breath * 0.02 - s * 0.05 * walking, 0, -0.32];
@@ -298,6 +306,7 @@ function guardArms(p: Pose, m: Motion, breath: number): void {
       aimHand(p, "L", 0.35);
       break;
     case "magic":
+      casterStance(p, m, breath);
       t.armR = [-0.55, 0, -0.32];
       t.foreR = [-0.85, 0, 0];
       aimHand(p, "R", 1.45 + breath * 0.03);
@@ -313,12 +322,43 @@ function guardArms(p: Pose, m: Motion, breath: number): void {
       t.foreR = [-1.0, 0, 0];
       aimHand(p, "R", 0.95 + breath * 0.02);
   }
+  if (hold.orb) {
+    // The palm turned up under the orb.
+    t.armL = [-0.42 + breath * 0.015, 0, 0.34];
+    t.foreL = [-1.45 + breath * 0.02, 0.75, 0];
+    t.handL = [0.12, 0.75, -0.1];
+  }
   if (hold.shield) {
     // The shield covers the front: its face looks forward when the arm is bent.
     t.armL = [-0.55, 0, 0.12];
     t.foreL = [-0.95, 0, -0.45];
     aimHand(p, "L", Math.PI / 2);
   }
+}
+
+/**
+ * Whoever fights from afar does not crouch: the weight on the right leg, that
+ * hip out, the shoulders tilted the other way, the left foot forward and turned out.
+ */
+function casterStance(p: Pose, m: Motion, breath: number): void {
+  const k = 1 - Math.min(1, m.pace * 3);
+  if (k <= 0) return;
+  const t = p.turns;
+  const to = (bone: string, turn: Turn) => {
+    const from = t[bone] ?? [0, 0, 0];
+    t[bone] = [lerp(from[0], turn[0], k), lerp(from[1], turn[1], k), lerp(from[2], turn[2], k)];
+  };
+  const sway = Math.sin(m.time * 0.7) * 0.015;
+  to("hips", [0, -0.12, -0.13 + sway]);
+  to("chest", [-0.02 + breath * 0.018, -0.12, 0.21 - sway * 1.6]);
+  to("head", [breath * 0.012, 0.26, -0.13]);
+  to("thighR", [0.06, -0.1, 0.03]);
+  to("shinR", [0.04, 0, 0]);
+  to("footR", [-0.08, 0, 0.08]);
+  to("thighL", [-0.36, 0.42, 0.24]);
+  to("shinL", [0.42, 0, 0]);
+  to("footL", [-0.06, 0, -0.06]);
+  p.lift = lerp(p.lift, -0.014 + breath * 0.004, k);
 }
 
 /** `k` from 0 (on guard) to 1 (fully drawn back). */

@@ -36,7 +36,7 @@ import {
 } from "three";
 import type { GLTFLoaderPlugin, GLTFParser } from "three/addons/loaders/GLTFLoader.js";
 import type { VRM, VRMHumanBoneName } from "@pixiv/three-vrm";
-import { CEL, hairShadow, type CelKind } from "../cel.ts";
+import { CEL, seenThrough, hairShadow, type CelKind } from "../cel.ts";
 import type { FigureInk, FigureMaterials, Rig } from "../rig.ts";
 import { dye, KIT_FILE, kitParts, pickParts, SHUT, type KitLook } from "./kit.ts";
 
@@ -46,6 +46,8 @@ const TALL = 2;
 const CROWN = 1.16;
 /** Drawn a little larger than life: from the game's camera, faces are small. */
 const HEAD = 1.2;
+/** For characters drawn on their own, whose heads are nearly in life's proportion. */
+const OWN_HEAD = 1.03;
 /** From the wrist to the middle of the closed hand. */
 const GRIP = 0.075;
 
@@ -130,7 +132,7 @@ async function load(source: CharacterSource): Promise<VRM> {
     import("@pixiv/three-vrm"),
     typeof source === "string"
       ? download(source)
-      : download(KIT_FILE).then((kit) => pickParts(kit, kitParts(source))),
+      : download(source.who ?? KIT_FILE).then((kit) => pickParts(kit, kitParts(source))),
   ]);
   const loader = new GLTFLoader();
   loader.register(texturesFromMemory);
@@ -191,9 +193,10 @@ function dress(
     from.dispose();
     // The stencil marks where the face shows; hair in front of it wipes the mark.
     const hair = cel === "hair" || cel === "locks";
-    body.stencilWrite = hair || cel === "face";
+    // So does cloth, or the hair would cast its shadow on a collar before the chin.
+    body.stencilWrite = !paint || cel === "face";
     body.stencilRef = 1;
-    body.stencilZPass = hair ? ZeroStencilOp : ReplaceStencilOp;
+    body.stencilZPass = cel === "face" ? ReplaceStencilOp : ZeroStencilOp;
     if (hair) {
       const shade = new MeshBasicMaterial({
         map: body.map,
@@ -219,7 +222,26 @@ function dress(
       cast.bind(mesh.skeleton, mesh.bindMatrix);
       (mesh.parent as Object3D).add(cast);
     }
-    if (paint || isFace(from)) continue;
+    if (paint && cel === "face") {
+      const faint = new MeshBasicMaterial({
+        map: body.map,
+        transparent: true,
+        opacity: 0.42,
+        depthWrite: false,
+        stencilWrite: true,
+        stencilRef: 0,
+        stencilFunc: EqualStencilFunc,
+      });
+      seenThrough(faint);
+      made.push(faint);
+      const over = new SkinnedMesh(mesh.geometry, faint);
+      over.frustumCulled = false;
+      over.renderOrder = 2;
+      over.bind(mesh.skeleton, mesh.bindMatrix);
+      mesh.add(over);
+    }
+    // A head from the kit has its eyes on a skin of their own: its contour can be drawn.
+    if (paint || (isFace(from) && !look)) continue;
     const line = ink.fog.patch(
       new MeshBasicMaterial({
         map: body.map,
@@ -288,7 +310,7 @@ export async function loadCharacter(
     if (parent) bones.get(parent)?.add(bone);
     return bone;
   };
-  humanoid.getRawBoneNode("head")?.scale.setScalar(HEAD);
+  humanoid.getRawBoneNode("head")?.scale.setScalar(typeof source !== "string" && source.who ? OWN_HEAD : HEAD);
   const hipsAt = joint("hips");
   const rest = hipsAt.y * scale;
   const hips = add("hips", null, 0, rest, 0);
@@ -322,18 +344,25 @@ export async function loadCharacter(
       JOINTS.flatMap((j) => {
         const node = humanoid.getNormalizedBoneNode(`${side}${finger}${j}`);
         const closed = (side === "right" ? 1 : -1) * (j === "Distal" ? 0.6 : 1.1);
-        return node ? [{ node, closed }] : [];
+        // No two fingers bend alike: the hand opens from the first to the last.
+        const lag = 1 - FINGERS.indexOf(finger) * 0.09;
+        return node ? [{ node, closed, side, lag }] : [];
       }),
     ),
   );
-  let stretched = -1;
+  const stretched = { right: -1, left: -1 };
   /** The hands are closed around what they hold, or stretched with a slight curl. */
-  function open(k: number): void {
-    if (Math.abs(k - stretched) < 0.01) return;
-    stretched = k;
-    for (const { node, closed } of fingers) node.rotation.z = closed * (1 - 0.88 * k);
+  function open(right: number, left: number): void {
+    const wanted = { right, left };
+    for (const hand of ["right", "left"] as const) {
+      const k = wanted[hand];
+      if (Math.abs(k - stretched[hand]) < 0.01) continue;
+      stretched[hand] = k;
+      for (const { node, closed, side, lag } of fingers)
+        if (side === hand) node.rotation.z = closed * (1 - 0.88 * k * lag);
+    }
   }
-  open(0);
+  open(0, 0);
 
   // --- each frame ----------------------------------------------------------------------
   const links = BONES.map(([name, own]) => ({

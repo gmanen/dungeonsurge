@@ -43,7 +43,8 @@ class Entry:
         self.paint, self.both, self.face, self.metal = paint, both, face, metal
 
 
-def write(path, entries):
+def write(path, entries, build=lambda p: p):
+    """`build`: moves every point from the shared body to this file's own proportions."""
     out = bytearray()
     views, accessors, nodes, meshes, skins, materials, textures, images = ([] for _ in range(8))
 
@@ -74,6 +75,7 @@ def write(path, entries):
     bones = dict(skeleton())
     for e in entries:
         bones.update(e.bones)
+    bones = {n: (up, build(np.array(at, float))) for n, (up, at) in bones.items()}
     index = {}
     for name, (parent, at) in bones.items():
         base = np.array(bones[parent][1]) if parent else np.zeros(3)
@@ -88,6 +90,7 @@ def write(path, entries):
     fine = lambda n: np.hstack([np.round(n * 32767), np.zeros((len(n), 1))]).astype("<i2")
     for e in entries:
         p, n, hull, uv, joints, weights, faces, names = e.mesh
+        p = build(p)
         k = np.round(weights * 255).astype(int)
         k[:, 0] += 255 - k.sum(1)
         attributes = {
@@ -98,7 +101,7 @@ def write(path, entries):
             "WEIGHTS_0": accessor(k.astype(np.uint8), "VEC4", 5121, True),
         }
         views[accessors[attributes["NORMAL"]]["bufferView"]]["byteStride"] = 8
-        if not e.paint and not e.face:
+        if not e.paint:
             attributes["_HULL"] = accessor(signed(hull), "VEC3", 5120, True)
             views[accessors[attributes["_HULL"]]["bufferView"]]["byteStride"] = 4
         colour, mask = e.pictures

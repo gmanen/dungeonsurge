@@ -35,8 +35,8 @@ const HAIR: CelSettings = {
   edge: 0.16,
   soft: 0.03,
   rim: 0.06,
-  line: [0.16, 0.08, 0.1],
-  width: 0.7,
+  line: [0.1, 0.06, 0.09],
+  width: 0.85,
 };
 
 const CLOTH: CelSettings = {
@@ -54,8 +54,8 @@ export const CEL: Readonly<Record<CelKind, CelSettings>> = {
     edge: -0.3,
     soft: 0.03,
     rim: 0,
-    line: [0.3, 0.1, 0.09],
-    width: 0.7,
+    line: [0.16, 0.06, 0.08],
+    width: 1.15,
   },
   skin: {
     shade: [0.8, 0.46, 0.47],
@@ -107,10 +107,13 @@ if (!LIGHTS.includes("celPlace")) throw new Error("three.js changed its light lo
 /** Red, brown and blond hair darkens warm; blue, grey and white hair darkens cool. */
 const HAIR_SHADE = `mix(${vec3(CEL.hair.shade)}, vec3(0.5, 0.52, 0.78), smoothstep(-0.06, 0.04, paint.b - paint.r))`;
 
+/** Warm cloth darkens to brown, white and cool cloth to violet grey: a shade of its own for each, as in a painted ramp. */
+const CLOTH_SHADE = `mix(vec3(0.46, 0.44, 0.64), vec3(0.5, 0.4, 0.4), smoothstep(0.02, 0.16, paint.r - paint.b))`;
+
 /** The ring round the hair: drawn in the picture, bright in the light and faint in the shade. */
 const HAIR_RING = /* glsl */ `
       float ring = clamp((1.0 - diffuseColor.a) / ${(METAL * 0.62).toFixed(3)}, 0.0, 1.0);
-      outgoingLight += (paint * 0.55 + 0.1) * lamp * ring * (0.12 + 0.88 * lit);`;
+      outgoingLight += (paint * 0.75 + 0.17) * lamp * ring * (0.16 + 0.84 * lit);`;
 
 /**
  * Metal is drawn in hard bands, not two tones: a glint, its own colour, a dark
@@ -169,7 +172,7 @@ export function celShader(shader: WebGLProgramParametersWithUniforms, kind: CelK
       vec3 warm = fire > 0.0 ? celFire / fire : vec3(1.0);
       float near = fire / (fire + 2.2);
       vec3 lamp = ${LEVEL} * mix(vec3(1.0), warm * 0.45 + 0.65, near) * (1.0 + 0.22 * near);
-      vec3 outgoingLight = paint * mix(${kind === "hair" || kind === "locks" ? HAIR_SHADE : vec3(s.shade)}, vec3(1.0), lit) * lamp;
+      vec3 outgoingLight = paint * mix(${kind === "hair" || kind === "locks" ? HAIR_SHADE : kind === "gear" ? CLOTH_SHADE : vec3(s.shade)}, vec3(1.0), lit) * lamp;
       ${kind === "gear" ? METAL_TONES : kind === "locks" ? HAIR_RING : ""}
       float edgeOn = 1.0 - saturate(dot(normal, geometryViewDir));
       float rim = smoothstep(0.62, 0.7, edgeOn) * (0.25 + 0.75 * lit);
@@ -189,6 +192,19 @@ export function celLine(kind: CelKind): string {
     float screen = 2.0 * away / projectionMatrix[1][1];
     transformed += hull * clamp(screen * 0.0013, 0.0016, 0.011) * ${w.toFixed(3)};
   }`;
+}
+
+/** Eyes and brows drawn once more, faintly, over the hair right in front of them. */
+export function seenThrough(material: MeshBasicMaterial): void {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <project_vertex>",
+      `#include <project_vertex>
+      mvPosition.xyz -= normalize(mvPosition.xyz) * 0.07;
+      gl_Position = projectionMatrix * mvPosition;`,
+    );
+  };
+  material.customProgramCacheKey = () => "ds-seen-through";
 }
 
 /**

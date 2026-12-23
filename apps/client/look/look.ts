@@ -1,7 +1,8 @@
 /**
  * The biome look test (`pnpm dev`, then /look/): one room with every surface
  * and the reference props, under the game's own light. Only served in
- * development; it is not part of the build. `?x=&y=&zoom=` aims the camera.
+ * development; it is not part of the build. `?q=&r=&zoom=` aims the camera;
+ * `?who=<companion>&fq=&fr=&angle=` puts one on that hex, on guard.
  */
 import { loadContent } from "@dungeonsurge/content";
 import { hexKey, type Hex, type HexKey } from "@dungeonsurge/core";
@@ -70,7 +71,16 @@ console.info(
   `place ${Math.round(built - began)} ms, props ${Math.round(performance.now() - built)} ms`,
 );
 const at = hexToPixel({ q: asked("q", 0), r: asked("r", -1) }, WORLD_HEX);
+const companion = loadContent().companions.find((c) => c.id === query.get("who"));
+const stand = hexToPixel({ q: asked("fq", 0), r: asked("fr", 0) }, WORLD_HEX);
 stage.onFrame(() => {
+  if (companion)
+    stage.figure("who", companionFigure(companion.id), {
+      ...stand,
+      angle: asked("angle", 1.2),
+      guard: true,
+      down: false,
+    });
   stage.resize(innerWidth, innerHeight);
   stage.look(at, asked("zoom", 2));
   for (const { at, flame } of place.flames)

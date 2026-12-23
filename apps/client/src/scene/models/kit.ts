@@ -19,6 +19,8 @@ export type KitArmor = (typeof KIT_ARMOR)[number];
 export const SHUT = ":shut";
 
 export interface KitLook {
+  /** A character drawn on their own: the parts come from the file of this name, whatever they wear. */
+  who?: string;
   hair: string;
   face: string;
   ears: string;
@@ -31,6 +33,15 @@ export interface KitLook {
 
 /** The names in the file of the parts a look shows. */
 export function kitParts(look: KitLook): string[] {
+  if (look.who)
+    return [
+      "body",
+      `ears:${look.ears}`,
+      `face:${look.who}`,
+      `face:${look.who}${SHUT}`,
+      `hair:${look.who}`,
+      `outfit:${look.who}`,
+    ];
   const outfit =
     look.armor === "plain" ? "plain" : `${look.armor}:${look.fine ? "rare" : "common"}`;
   return [

@@ -161,7 +161,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   const bone = (name: string) => rig.bones.get(name);
 
   // --- what it holds: a second one-handed weapon goes to the other hand -------------
-  const held: Array<{ group: Group; hand: "R" | "L"; stow: "belt" | "back"; shield: boolean }> = [];
+  const held: Array<{ group: Group; hand: "R" | "L"; stow: "belt" | "back"; shield: boolean; floats: boolean }> = [];
   const taken = new Set<string>();
   let style: StrikeStyle | null = null;
   let both = false;
@@ -178,9 +178,10 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       style = info.style;
       both = info.both ?? false;
     }
-    held.push({ group, hand, stow: info.stow, shield: info.style === undefined && hand === "L" });
+    held.push({ group, hand, stow: info.stow, shield: info.style === undefined && hand === "L" && !info.floats, floats: info.floats ?? false });
   }
   const shield = held.some((h) => h.shield);
+  const orb = held.some((h) => h.floats && h.hand === "L");
   const strike: StrikeStyle = style ?? "claw";
   const torch = spec.body === "human" ? buildTorch(rig.materials) : null;
   let armed: boolean | null = null;
@@ -192,11 +193,12 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     if (armed === on && swung === low) return;
     armed = on;
     swung = low;
-    held.forEach(({ group, hand, stow, shield: isShield }, i) => {
+    held.forEach(({ group, hand, stow, shield: isShield, floats }, i) => {
       const at = bone(on ? `hand${hand}` : stow);
       group.position.set(0, 0, 0);
       group.rotation.set(0, 0, 0);
-      if (on) group.position.y = (isShield ? 0.02 : -0.02) - (rig.grip ?? 0);
+      if (on && floats) group.position.set(hand === "L" ? -0.15 : 0.15, -0.06 - (rig.grip ?? 0), 0);
+      else if (on) group.position.y = (isShield ? 0.02 : -0.02) - (rig.grip ?? 0);
       else if (stow === "belt") {
         // Point down and back at the hip; straight back when it sits.
         group.rotation.set(low ? 3 : 2.1, 0, 0);
@@ -303,7 +305,8 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   let since = 0;
   /** Seconds left of getting up from what it did. */
   let rising = 0;
-  let fingers = 0;
+  /** How far each hand is open. */
+  const fingers = { R: 0, L: 0 };
   let frame = measure(rig, body.rest);
   let angle: number | null = null;
   let lift = 0;
@@ -420,7 +423,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         doing,
         since,
         frame,
-        hold: { style: strike, both, shield },
+        hold: { style: strike, both, shield, orb },
       });
 
       const rate = rising > 0 ? Math.min(pose.rate, 7) : pose.rate;
@@ -443,8 +446,14 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       }
       root.position.set(x, 0, z);
       root.rotation.y = Math.PI / 2 - angle;
-      fingers += ((needs.open ? 1 : 0) - fingers) * Math.min(1, seconds * 6);
-      rig.open?.(fingers);
+      for (const side of ["R", "L"] as const) {
+        const full = held.some((h) => armed && h.hand === side && !h.floats);
+        const busy = full || (both && armed) || (torch?.parent && side === "R");
+        const over = armed && side === "L" && orb;
+        const want = needs.open ? 1 : needs.holds ? 0 : over ? 0.95 : busy ? 0 : 0.62;
+        fingers[side] += (want - fingers[side]) * (fresh ? 1 : Math.min(1, seconds * 6));
+      }
+      rig.open?.(fingers.R, fingers.L);
       rig.sync?.(seconds, state.down || (state.asleep ?? false) || needs.shut === true);
       root.updateWorldMatrix(true, false);
       inverse.copy(root.matrixWorld).invert();

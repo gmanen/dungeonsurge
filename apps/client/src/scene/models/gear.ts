@@ -29,6 +29,8 @@ export interface HeldModel {
   both?: boolean;
   /** Weapons: how it strikes. Shields and orbs have none. */
   style?: StrikeStyle;
+  /** It hangs in the air over the open hand. */
+  floats?: boolean;
   /** Where it goes while exploring. */
   stow: "belt" | "back";
   build(p: PropBuilder, trim: string): void;
@@ -343,6 +345,7 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
   },
   orb: {
     hand: "left",
+    floats: true,
     stow: "belt",
     build(p, trim) {
       p.add(ball(0.1, 12), trim, { at: [0, 0, 0.1], glow: 0.9 });
