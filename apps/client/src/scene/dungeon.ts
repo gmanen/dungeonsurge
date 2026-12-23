@@ -6,7 +6,6 @@
  */
 import {
   AdditiveBlending,
-  BufferAttribute,
   BufferGeometry,
   Color,
   DoubleSide,
@@ -16,10 +15,11 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
+  MeshStandardMaterial,
   Quaternion,
-  Vector2,
   Vector3,
   type Material,
+  type WebGLRenderer,
 } from "three";
 import { hexFromKey, hexKey, hexNeighbors, type Hex, type HexKey } from "@dungeonsurge/core";
 import { hexToPixel, pixelToHex, type Point } from "../layout.ts";
@@ -28,25 +28,19 @@ import { FLOOR_DRESSING, PROP_MODELS, UNKNOWN_PROP, WALL_DRESSING } from "./mode
 import { GRATE, GRATE_MODEL } from "./models/grate.ts";
 import {
   SceneryBuilder,
+  stain,
   type Flame,
   type Matter,
   type PropModel,
   type Scenery,
 } from "./models/scenery.ts";
 import { CORNER_WEBS, FALLEN_BLOCKS, LITTER, WALL_TOPS, WALL_WEAR } from "./models/wear.ts";
+import { loadWorn, wornLoaded } from "./models/worn.ts";
+import { layWall, Soup, type FaceEnd } from "./masonry.ts";
 import type { FogField } from "./shade.ts";
 import { scatter } from "./shapes.ts";
-import {
-  blot,
-  cobweb,
-  flagstones,
-  FLOOR_TILES,
-  floorSlab,
-  planks,
-  roughStone,
-  WALL_TILES,
-  wallStones,
-} from "./textures.ts";
+import { lay, loadSurfaces, type SurfaceKind, type Surfaces } from "./surfaces.ts";
+import { blot, cobweb, contact, FLOOR_TILES, floorSlab } from "./textures.ts";
 
 export const WALL_HEIGHT = 2.5;
 export const LOW_WALL = 0.42;
@@ -128,23 +122,44 @@ export interface Place {
 export interface PlaceMaterials {
   floor: Material;
   wall: Material;
+  /** The inside of a wall, seen where it was cut: rubble in mortar. */
+  fill: Material;
   matter: Record<Matter, Material>;
+  surfaces: Surfaces;
 }
 
-/** The surfaces are painted once for the whole page: it takes a moment. */
-export function placeMaterials(fog: FogField): PlaceMaterials {
-  const rough = roughStone();
-  const bumps = new Vector2(0.8, 0.8);
-  const lambert = (maps: {
-    map?: ReturnType<typeof roughStone>["map"];
-    normalMap?: ReturnType<typeof roughStone>["map"];
-  }) => fog.patch(new MeshLambertMaterial({ vertexColors: true, normalScale: bumps, ...maps }));
+/** The surfaces are loaded once for the whole page. `simple` is for a machine without a graphics card. */
+export function placeMaterials(
+  fog: FogField,
+  renderer: WebGLRenderer,
+  simple: boolean,
+): PlaceMaterials {
+  const surfaces = loadSurfaces(renderer, simple);
+  void loadWorn();
+  const laid = (kind: SurfaceKind, { depth = 0, times = 0, metalness = 0 } = {}) =>
+    lay(
+      fog.patch(
+        simple
+          ? new MeshLambertMaterial({ vertexColors: true })
+          : new MeshStandardMaterial({ vertexColors: true, metalness }),
+      ),
+      surfaces.reliefs[kind],
+      surfaces.deep,
+      { depth, ...(times > 0 && !simple && { grain: { relief: surfaces.reliefs.grain, times } }) },
+    );
   return {
-    floor: lambert(flagstones()),
-    wall: lambert(wallStones()),
+    surfaces,
+    floor: laid("slabs", { depth: 0.085, times: 7 }),
+    // Walls and props look alike, but one material for both would change its shader back and forth.
+    wall: laid("rock", { times: 2.3 }),
+    fill: laid("rubble", { depth: 0.09, times: 3 }),
     matter: {
-      stone: lambert(rough),
-      wood: lambert(planks()),
+      stone: laid("rock", { times: 2.3 }),
+      iron: laid("iron", { metalness: 0.35 }),
+      wood: laid("timber"),
+      cloth: laid("cloth"),
+      // Seen this small, the grain of a hide is that of a stone.
+      leather: laid("grain"),
       plain: fog.patch(new MeshLambertMaterial({ vertexColors: true })),
       web: fog.patch(
         new MeshLambertMaterial({
@@ -166,6 +181,17 @@ export function placeMaterials(fog: FogField): PlaceMaterials {
           polygonOffsetUnits: -1,
         }),
       ),
+      shade: fog.patch(
+        new MeshBasicMaterial({
+          vertexColors: true,
+          map: contact(),
+          transparent: true,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+          polygonOffsetUnits: -1,
+        }),
+      ),
       shine: fog.patch(
         new MeshBasicMaterial({
           vertexColors: true,
@@ -178,32 +204,6 @@ export function placeMaterials(fog: FogField): PlaceMaterials {
       glow: fog.patch(new MeshBasicMaterial({ vertexColors: true, toneMapped: false })),
     },
   };
-}
-
-/** Triangles with positions, normals, texture coordinates and colours, collected one by one. */
-class Soup {
-  private readonly position: number[] = [];
-  private readonly normal: number[] = [];
-  private readonly uv: number[] = [];
-  private readonly color: number[] = [];
-
-  vertex(x: number, y: number, z: number, n: readonly number[], u: number, v: number, c: Color) {
-    this.position.push(x, y, z);
-    this.normal.push(n[0] as number, n[1] as number, n[2] as number);
-    this.uv.push(u, v);
-    this.color.push(c.r, c.g, c.b);
-  }
-
-  build(): BufferGeometry {
-    const g = new BufferGeometry();
-    const set = (name: string, data: number[], size: number) =>
-      g.setAttribute(name, new BufferAttribute(new Float32Array(data), size));
-    set("position", this.position, 3);
-    set("normal", this.normal, 3);
-    set("uv", this.uv, 2);
-    set("color", this.color, 3);
-    return g;
-  }
 }
 
 /** Corner `i` of a hex of size 1, clockwise seen from above, starting to the north-east. */
@@ -231,7 +231,8 @@ function sceneryOf(key: string, build: (b: SceneryBuilder) => void): Scenery {
     const b = new SceneryBuilder();
     build(b);
     s = b.build();
-    sceneryCache.set(key, s);
+    // Until the shaped props are there, what is built may lack some of its parts.
+    if (wornLoaded()) sceneryCache.set(key, s);
   }
   return s;
 }
@@ -257,17 +258,40 @@ interface Stand {
   scale: number;
 }
 
-/** What casts no shadow: light itself, and what is as thin as paint. */
-export const UNSHADED: ReadonlySet<Matter> = new Set(["glow", "web", "stain", "shine"]);
+/** The dark under a piece of furniture. */
+const CONTACT: PropModel = {
+  build: (b) => stain(b, [0, 0.008, 0], [1.05, 0, 0], [0, 0, 1.05], "#ffffff", [0, 1, 0], "shade"),
+};
 
-/** One instanced mesh per material for every distinct model. */
+/** The layer (three.js) of what throws shadows by the light of a fire, not only by the moon's: each is drawn six times over. */
+export const BY_FIRE = 1;
+
+/** What casts no shadow: light itself, and what is as thin as paint. */
+export const UNSHADED: ReadonlySet<Matter> = new Set(["glow", "web", "stain", "shade", "shine"]);
+
+/** Things this many scene units apart are drawn apart, so that a camera or a fire draws only what is near. */
+const PLOT = 9;
+
+/** One instanced mesh per material for every distinct model of a plot. */
 function instances(
   stands: ReadonlyMap<string, { scenery: Scenery; at: Stand[] }>,
   materials: PlaceMaterials,
+  /** Whether they throw shadows, of the moon and of fires. */
+  casts: { moon: boolean; fire: (key: string) => boolean },
 ): Group {
   const group = new Group();
   const m = new Matrix4();
-  for (const { scenery, at } of stands.values()) {
+  const plots = [...stands].flatMap(([key, { scenery, at }]) => {
+    const split = new Map<string, Stand[]>();
+    for (const s of at) {
+      const plot = `${Math.floor(s.x / PLOT)},${Math.floor(s.z / PLOT)}`;
+      const there = split.get(plot);
+      if (there) there.push(s);
+      else split.set(plot, [s]);
+    }
+    return [...split.values()].map((stood) => ({ key, scenery, at: stood }));
+  });
+  for (const { key, scenery, at } of plots) {
     for (const [matter, geometry] of Object.entries(scenery) as Array<[Matter, BufferGeometry]>) {
       const mesh = new InstancedMesh(geometry, materials.matter[matter], at.length);
       at.forEach((s, i) => {
@@ -278,7 +302,8 @@ function instances(
         );
         mesh.setMatrixAt(i, m);
       });
-      mesh.castShadow = !UNSHADED.has(matter);
+      mesh.castShadow = casts.moon && !UNSHADED.has(matter);
+      if (casts.fire(key)) mesh.layers.enable(BY_FIRE);
       mesh.receiveShadow = !UNSHADED.has(matter) || matter === "stain";
       mesh.computeBoundingSphere();
       group.add(mesh);
@@ -286,6 +311,9 @@ function instances(
   }
   return group;
 }
+
+/** Into how many parts each side of a floor triangle is cut near walls, for the shade at their feet. */
+const FINE = 5;
 
 /** Chunks of this many hexes a side: each is drawn only when the camera sees it. */
 const CHUNK = 10;
@@ -301,14 +329,14 @@ export function buildPlace(
   const low = new Map<HexKey, number>();
   for (const key of rock) {
     const h = hexFromKey(key);
-    // Broken tops: no two blocks of a cut wall are quite as high, and here
-    // and there the top of a tall one has come down.
+    // Broken tops: a cut wall is a course higher or lower, and here and there
+    // the top of a tall one has come down.
     const fallen = scatter(h.q, h.r, 5) < 0.13 ? 0.55 + scatter(h.q, h.r, 6) * 0.6 : 0;
     low.set(
       key,
       isLowWall(h, isFloor)
-        ? LOW_WALL * (0.55 + scatter(h.q, h.r, 3) * 0.9)
-        : WALL_HEIGHT - fallen + (scatter(h.q, h.r, 4) - 0.5) * 0.3,
+        ? LOW_WALL * (0.6 + Math.floor(scatter(h.q, h.r, 3) * 3) * 0.42)
+        : WALL_HEIGHT - Math.round(fallen / 0.3) * 0.3,
     );
   }
 
@@ -349,28 +377,43 @@ export function buildPlace(
     const p = hexToPixel(h, 1);
     tone.copy(floorTone).multiplyScalar(0.93 + scatter(h.q, h.r, 1) * 0.12);
     const soup = soupOf(h).floor;
-    // Darker where the floor meets a wall: soot and shadow gather there.
-    const shade = (i: number): Color => {
-      const a = ACROSS[(i + 5) % 6] as Hex;
-      const b = ACROSS[i % 6] as Hex;
-      const walls = [a, b].filter((d) => !isFloor({ q: h.q + d.q, r: h.r + d.r })).length;
-      const [x, z] = corner(p, i);
-      return worn(dark.copy(tone).multiplyScalar(walls > 0 ? 0.6 : 1), x, z);
+    // Where walls stand near: little light gets into the corner under them.
+    const feet = [h, ...hexNeighbors(h).filter(isFloor)].flatMap((n) => {
+      const c = hexToPixel(n, 1);
+      return ACROSS.flatMap((d, i) =>
+        isFloor({ q: n.q + d.q, r: n.r + d.r }) ? [] : [[...corner(c, i), ...corner(c, i + 1)]],
+      );
+    }) as Array<[number, number, number, number]>;
+    const spot = (x: number, z: number): void => {
+      let open = 1;
+      let near = 9;
+      for (const [ax, az, bx, bz] of feet) {
+        const [ex, ez] = [bx - ax, bz - az];
+        const k = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez)));
+        near = Math.min(near, Math.hypot(x - ax - ex * k, z - az - ez * k));
+      }
+      open -= 0.5 * Math.exp(-near / 0.13) + 0.22 * Math.exp(-near / 0.6);
+      worn(dark.copy(tone).multiplyScalar(open), x, z);
+      soup.vertex(x, 0, z, UP, x * FLOOR_TILES, -z * FLOOR_TILES, dark);
     };
+    const parts = feet.length > 0 ? FINE : 1;
     for (let i = 0; i < 6; i++) {
       const [ax, az] = corner(p, i);
       const [bx, bz] = corner(p, i + 1);
-      soup.vertex(
-        p.x,
-        0,
-        p.y,
-        UP,
-        p.x * FLOOR_TILES,
-        -p.y * FLOOR_TILES,
-        worn(dark.copy(tone), p.x, p.y),
-      );
-      soup.vertex(bx, 0, bz, UP, bx * FLOOR_TILES, -bz * FLOOR_TILES, shade(i + 1));
-      soup.vertex(ax, 0, az, UP, ax * FLOOR_TILES, -az * FLOOR_TILES, shade(i));
+      const at = (a: number, b: number): [number, number] => [
+        p.x + ((ax - p.x) * a + (bx - p.x) * b) / parts,
+        p.y + ((az - p.y) * a + (bz - p.y) * b) / parts,
+      ];
+      for (let a = 0; a < parts; a++)
+        for (let b = 0; a + b < parts; b++) {
+          spot(...at(a, b));
+          spot(...at(a, b + 1));
+          spot(...at(a + 1, b));
+          if (a + b + 1 >= parts) continue;
+          spot(...at(a + 1, b));
+          spot(...at(a, b + 1));
+          spot(...at(a + 1, b + 1));
+        }
     }
   }
 
@@ -384,68 +427,52 @@ export function buildPlace(
       const next = { q: h.q + d.q, r: h.r + d.r };
       const beside = low.get(hexKey(next)) ?? (isFloor(next) ? 0 : height);
       if (beside >= height - 0.01) continue;
-      const [ax, az] = corner(p, i);
-      const [bx, bz] = corner(p, i + 1);
-      const mx = (ax + bx) / 2 - p.x;
-      const mz = (az + bz) / 2 - p.y;
-      const l = Math.hypot(mx, mz);
-      const n = [mx / l, 0, mz / l];
-      // Texture coordinates run on along the wall, whichever way it turns.
-      const along = (x: number, z: number) => (x * -n[2]! + z * n[0]!) * WALL_TILES + i * 0.37;
-      const face = (y0: number, y1: number, c0: Color, c1: Color) => {
-        const q: Array<[number, number, number, Color]> = [
-          [ax, y0, az, c0],
-          [ax, y1, az, c1],
-          [bx, y1, bz, c1],
-          [ax, y0, az, c0],
-          [bx, y1, bz, c1],
-          [bx, y0, bz, c0],
-        ];
-        for (const [x, y, z, c] of q) wall.vertex(x, y, z, n, along(x, z), y * WALL_TILES, c);
-      };
-      worn(dark.copy(tone).multiplyScalar(0.55), (ax + bx) / 2, (az + bz) / 2, 1.6);
-      const foot = Math.min(height, beside + 0.35);
-      face(beside, foot, dark, tone);
-      if (height > foot) face(foot, height, tone, tone);
-      // A course of stones along the foot of a wall and a coping along its top.
-      const out = (x: number, z: number, by: number): [number, number] => [
-        x + n[0]! * by,
-        z + n[2]! * by,
+      const grounded = isFloor(next);
+      const facing = (k: number): [number, number] => [
+        Math.cos((Math.PI / 3) * k),
+        Math.sin((Math.PI / 3) * k),
       ];
-      const ledge = (y0: number, y1: number, by: number, c: Color) => {
-        const [aox, aoz] = out(ax, az, by);
-        const [box_, boz] = out(bx, bz, by);
-        const front: Array<[number, number, number]> = [
-          [aox, y0, aoz],
-          [aox, y1, aoz],
-          [box_, y1, boz],
-          [aox, y0, aoz],
-          [box_, y1, boz],
-          [box_, y0, boz],
-        ];
-        for (const [x, y, z] of front) top.vertex(x, y, z, n, along(x, z) * 2, y * 0.6, c);
-        const lid: Array<[number, number]> = [
-          [aox, aoz],
-          [ax, az],
-          [bx, bz],
-          [aox, aoz],
-          [bx, bz],
-          [box_, boz],
-        ];
-        for (const [x, z] of lid) top.vertex(x, y1, z, UP, x * 0.6, z * 0.6, c);
+      /** What is round the corner at one end: another side of this block, or the wall next to it. */
+      const end = (k: number, way: 1 | -1): FaceEnd => {
+        const [x, z] = corner(p, k);
+        const third = ACROSS[(i + way + 6) % 6] as Hex;
+        const t = { q: h.q + third.q, r: h.r + third.r };
+        const there = low.get(hexKey(t)) ?? 0;
+        if (isFloor(t) || !grounded)
+          return { x, z, next: facing(i + way), wraps: isFloor(t) ? height - 0.17 : 0 };
+        return { x, z, next: facing(i - way), wraps: Math.min(there, height) - 0.17 };
       };
-      if (beside === 0) ledge(0, 0.14, 0.09, tone);
-      ledge(height - 0.12, height, 0.06, tone);
+      const normal = facing(i);
+      const middle = corner(p, i + 0.5, REACH);
+      // Damp and soot gather at the foot, and it is dark there.
+      const stain = worn(dark.copy(tone), middle[0], middle[1], 1.6).clone();
+      const dry = tone.clone();
+      layWall(wall, {
+        a: end(i, -1),
+        b: end(i + 1, 1),
+        normal,
+        from: beside,
+        to: height,
+        grounded,
+        tone: (y, into) => {
+          const up = Math.min(1, (y - beside) / 0.9);
+          return into
+            .copy(stain)
+            .lerp(dry, up)
+            .multiplyScalar(0.62 + 0.38 * Math.min(1, up * 1.8));
+        },
+        salt: [h.q + i * 0.13, h.r],
+      });
     }
-    tone.multiplyScalar(height > 1 ? 0.5 : 0.92);
-    hexagon(top, p, height, 1, tone, 0.6);
+    tone.multiplyScalar(height > 1 ? 0.5 : 0.72);
+    hexagon(top, p, height - 0.05, 1, tone, 0.3);
   }
 
   for (const s of soups.values()) {
     for (const [soup, material] of [
       [s.floor, materials.floor],
       [s.wall, materials.wall],
-      [s.top, materials.matter.stone],
+      [s.top, materials.fill],
     ] as const) {
       const geometry = soup.build();
       if (geometry.getAttribute("position").count === 0) continue;
@@ -453,6 +480,7 @@ export function buildPlace(
       const mesh = new Mesh(geometry, material);
       mesh.receiveShadow = true;
       mesh.castShadow = soup !== s.floor;
+      if (soup === s.wall) mesh.layers.enable(BY_FIRE);
       group.add(mesh);
     }
   }
@@ -564,7 +592,7 @@ export function buildPlace(
       });
     }
   }
-  group.add(instances(dressed, materials));
+  group.add(instances(dressed, materials, { moon: false, fire: () => false }));
 
   // --- props ---------------------------------------------------------------------
 
@@ -590,6 +618,9 @@ export function buildPlace(
 
   let furniture = new Group();
   group.add(furniture);
+  let gone = false;
+  /** What stood here before the shaped props had come is built again once they have. */
+  let again: readonly PropPlacement[] | null = null;
   let flames: Array<{ hex: Hex; flame: Flame; at: [number, number, number] }> = [];
 
   function clearFurniture(): void {
@@ -597,15 +628,24 @@ export function buildPlace(
     for (const child of furniture.children) (child as InstancedMesh).dispose();
   }
 
-  return {
+  const place: Place = {
     group,
     get flames() {
       return flames;
     },
     setProps(props) {
+      if (!wornLoaded()) {
+        if (!again)
+          void loadWorn().then(() => {
+            if (again && !gone) place.setProps(again);
+          });
+        again = props;
+      }
       clearFurniture();
       flames = [];
       const stands: Stands = new Map();
+      /** What carries a fire: it would stand in its own light. */
+      const burning = new Set<string>();
       for (const prop of props) {
         const named = PROP_MODELS[prop.model] ?? UNKNOWN_PROP;
         const { hex } = prop;
@@ -626,12 +666,22 @@ export function buildPlace(
         const variant = Math.floor(scatter(hex.q, hex.r, 32) * (model.variants ?? 1));
         const turn = mount ? Math.PI / 2 - mount.out : facing(model, hex);
         const used = prop.used && model.used ? model.used : null;
-        stand(
-          stands,
-          `${kind}-${used ? "used" : variant}`,
-          used ?? ((b) => model.build(b, variant)),
-          { x: p.x, z: p.y, turn, scale: 1 },
-        );
+        const key = `${kind}-${used ? "used" : variant}`;
+        if (model.flames) burning.add(key);
+        stand(stands, key, used ?? ((b) => model.build(b, variant)), {
+          x: p.x,
+          z: p.y,
+          turn,
+          scale: 1,
+        });
+        // What rests on the floor lets little light under it. Rubble and bones lie scattered.
+        if (!mount && !["debris", "rubble", "bones"].includes(kind))
+          stand(stands, "contact", (b) => CONTACT.build(b, 0), {
+            x: p.x,
+            z: p.y,
+            turn: scatter(hex.q, hex.r, 37) * 6.28,
+            scale: 1,
+          });
         for (const flame of model.flames ?? []) {
           const [x, y, z] = flame.at;
           flames.push({
@@ -645,10 +695,11 @@ export function buildPlace(
           });
         }
       }
-      furniture = instances(stands, materials);
+      furniture = instances(stands, materials, { moon: true, fire: (key) => !burning.has(key) });
       group.add(furniture);
     },
     dispose() {
+      gone = true;
       clearFurniture();
       group.removeFromParent();
       group.traverse((o) => {
@@ -658,6 +709,7 @@ export function buildPlace(
       });
     },
   };
+  return place;
 }
 
 /** The rock hexes next to a floor. */

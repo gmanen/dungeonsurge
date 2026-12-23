@@ -1,28 +1,17 @@
 /**
- * The environment's surfaces, painted in code in the manner of an animation
- * background: flat stones, each its own tint of peach, grey or lavender, drawn
- * apart by dark brown joints, with little fine noise. Each surface is a
- * colour map (light, tinted by the biome's colours) and a normal map,
- * both tileable. No
- * image files, so the client stays one small bundle under a strict content
- * security policy.
+ * How the floor's slabs are laid (look/carve.ts carves them the same way), and
+ * the small pictures painted in code when the page opens: cobwebs, stains and
+ * the steps of cel shading.
  */
 import {
   DataTexture,
   LinearFilter,
   LinearMipmapLinearFilter,
   NearestFilter,
-  NoColorSpace,
   RedFormat,
-  RepeatWrapping,
   RGBAFormat,
   SRGBColorSpace,
 } from "three";
-
-export interface Surface {
-  map: DataTexture;
-  normalMap: DataTexture;
-}
 
 const hash = (x: number, y: number, seed: number): number => {
   let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(seed, 1274126177)) | 0;
@@ -58,103 +47,6 @@ function fbm(u: number, v: number, cells: number, seed: number, octaves = 4): nu
     weight *= 0.5;
   }
   return sum / total;
-}
-
-/** `fbm` at every texel of a tile at once: the big surfaces need a dozen of these. */
-function fbmField(size: number, cells: number, seed: number, octaves: number): Float32Array {
-  const out = new Float32Array(size * size);
-  const low = new Int32Array(size);
-  const part = new Float32Array(size);
-  let weight = 1 / (2 - 2 ** (1 - octaves));
-  for (let o = 0; o < octaves; o++, weight *= 0.5) {
-    const n = cells << o;
-    const lattice = new Float32Array(n * n);
-    for (let y = 0; y < n; y++)
-      for (let x = 0; x < n; x++) lattice[y * n + x] = hash(x, y, seed + o);
-    for (let i = 0; i < size; i++) {
-      const at = (i / size) * n;
-      low[i] = Math.floor(at);
-      part[i] = smooth(at - Math.floor(at));
-    }
-    for (let y = 0; y < size; y++) {
-      const y0 = (low[y] as number) * n;
-      const y1 = (((low[y] as number) + 1) % n) * n;
-      const fy = part[y] as number;
-      for (let x = 0; x < size; x++) {
-        const x0 = low[x] as number;
-        const x1 = (x0 + 1) % n;
-        const fx = part[x] as number;
-        const a = lattice[y0 + x0] as number;
-        const b = lattice[y1 + x0] as number;
-        const top = a + ((lattice[y0 + x1] as number) - a) * fx;
-        const bottom = b + ((lattice[y1 + x1] as number) - b) * fx;
-        const i = y * size + x;
-        out[i] = (out[i] as number) + (top + (bottom - top) * fy) * weight;
-      }
-    }
-  }
-  return out;
-}
-
-type Rgb = readonly [number, number, number];
-
-const mix = (a: Rgb, b: Rgb, t: number): Rgb => [
-  a[0] + (b[0] - a[0]) * t,
-  a[1] + (b[1] - a[1]) * t,
-  a[2] + (b[2] - a[2]) * t,
-];
-const lit = (c: Rgb, k: number): Rgb => [c[0] * k, c[1] * k, c[2] * k];
-
-interface Texel {
-  /** Height of the surface, 0 to 1. */
-  height: number;
-  color: Rgb;
-}
-
-function surface(
-  size: number,
-  relief: number,
-  at: (u: number, v: number, i: number) => Texel,
-): Surface {
-  const heights = new Float32Array(size * size);
-  const color = new Uint8Array(size * size * 4);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const i = y * size + x;
-      const t = at(x / size, y / size, i);
-      heights[i] = t.height;
-      for (let k = 0; k < 3; k++) color[i * 4 + k] = 255 * clamp(t.color[k] as number);
-      color[i * 4 + 3] = 255;
-    }
-  }
-  const normal = new Uint8Array(size * size * 4);
-  const h = (x: number, y: number) =>
-    heights[((y + size) % size) * size + ((x + size) % size)] as number;
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const nx = (h(x - 1, y) - h(x + 1, y)) * relief;
-      const ny = (h(x, y - 1) - h(x, y + 1)) * relief;
-      const l = Math.hypot(nx, ny, 1);
-      const i = (y * size + x) * 4;
-      normal[i] = 127.5 + (127.5 * nx) / l;
-      normal[i + 1] = 127.5 + (127.5 * ny) / l;
-      normal[i + 2] = 127.5 + 127.5 / l;
-      normal[i + 3] = 255;
-    }
-  }
-  const texture = (data: Uint8Array<ArrayBuffer>, srgb: boolean) => {
-    const t = new DataTexture(data, size, size, RGBAFormat);
-    t.wrapS = RepeatWrapping;
-    t.wrapT = RepeatWrapping;
-    t.magFilter = LinearFilter;
-    t.minFilter = LinearMipmapLinearFilter;
-    t.generateMipmaps = true;
-    t.anisotropy = 4;
-    t.colorSpace = srgb ? SRGBColorSpace : NoColorSpace;
-    t.needsUpdate = true;
-    return t;
-  };
-  return { map: texture(color, true), normalMap: texture(normal, false) };
 }
 
 /** How stones are laid: rows of them, each row cut at its own places. Sizes per tile. */
@@ -217,144 +109,10 @@ const breakOf = ({ row, stone }: LaidStone, seed: number, ruin: Ruin): Break | n
   return { pieces: 3, gone: true };
 };
 
-/**
- * Masonry, painted stone by stone: worn corners, a shade each, stains. Damage
- * belongs to the stone it is in: a broken one falls into pieces along jagged
- * lines that end at its own edges, in its own colour, and a piece that is gone
- * leaves the rough inside of the block.
- */
-function masonry(size: number, bond: Bond, joint: number, relief: number, ruin: Ruin): Surface {
-  const { rows, columns, seed } = bond;
-  // Every wobble, stain and crack, drawn up front.
-  const field40 = fbmField(size, 16, seed + 40, 2);
-  const field50 = fbmField(size, 16, seed + 50, 2);
-  const field10 = fbmField(size, 24, seed + 10, 3);
-  const field70 = fbmField(size, 28, seed + 70, 2);
-  const field20 = fbmField(size, 10, seed + 20, 3);
-  const field30 = fbmField(size, 40, seed + 30, 2);
-  const field80 = fbmField(size, 6, seed + 80, 4);
-  const field61 = fbmField(size, 44, seed + 61, 3);
-  const field62 = fbmField(size, 44, seed + 62, 3);
-  const field65 = fbmField(size, 36, seed + 65, 2);
-  const field67 = fbmField(size, 12, seed + 67, 2);
-  return surface(size, relief, (u, v, texel) => {
-    // Joints wander a little: nothing in here was laid with a laser.
-    const wu = u + ((field40[texel] as number) - 0.5) * 0.01;
-    const wv = v + ((field50[texel] as number) - 0.5) * 0.01;
-    const at = stoneAt(bond, wu, wv);
-    const { row, stone, left, right, x, across } = at;
-    const wide = (right - left) / columns;
-    const high = 1 / rows;
-    const px = (x - left) / columns;
-    const py = across * high;
-    const edge = Math.min(px, wide - px, py, high - py);
-    const rough = field10[texel] as number;
-    // Chipped rims: here and there the edge of a stone has crumbled away.
-    const chip = clamp(((field70[texel] as number) - 0.6) * 9);
-    const line = joint * (0.35 + rough * 1.3 + chip * 1.9);
-    const inside = clamp((edge - line) / (joint * 0.5));
-    const tone = hash(stone, row, seed + 5);
-    const hue = hash(stone, row, seed + 6);
-    // Washes of paint: broad stains and a dry brush, no fine grain.
-    const wash = clamp(((field20[texel] as number) - 0.42) * 6);
-    const brush = clamp(((field30[texel] as number) - 0.56) * 9);
-    // Grime settled in broad patches, whatever stone it fell on.
-    const grime = clamp(((field80[texel] as number) - 0.5) * 5);
-    const base = hue < 0.4 ? PEACH : hue < 0.72 ? GREY : LAVENDER;
-    let color = lit(mix(GREY, base, 0.85), 0.8 + tone * 0.2);
-    color = mix(color, lit(color, 0.87), wash);
-    color = mix(color, lit(color, 1.09), brush * 0.8);
-    color = mix(color, lit(mix(color, GRIME, 0.6), 0.8), grime * 0.55);
-    // A light upper rim and a darker lower one, as a painter would edge a block.
-    const rim = clamp(1 - (edge - line) / (joint * 2.2));
-    color = lit(color, 1 + rim * (across < 0.5 ? 0.1 : -0.12));
-    let height = smooth(clamp((edge - line) / (joint * 2))) * (0.8 + tone * 0.2);
-
-    const broken = breakOf(at, seed, ruin);
-    if (broken) {
-      // The pieces: the point belongs to the nearest of a few centres, with
-      // the lines between them bent into the jags of split rock.
-      const jx = px + ((field61[texel] as number) - 0.5) * high * 0.42;
-      const jy = py + ((field62[texel] as number) - 0.5) * high * 0.42;
-      const centre = (i: number): [number, number] => {
-        const a = hash(stone * 7 + i, row, seed + 63);
-        const b = hash(stone * 7 + i, row, seed + 64);
-        // Two or three pieces share the length; more lie anywhere, the first in a corner.
-        if (!broken.gone) return [((i + 0.25 + a * 0.5) / broken.pieces) * wide, b * high];
-        if (i > 0) {
-          // The rest of the stone, away from the corner that is gone.
-          const side = hash(stone * 7, row, seed + 63) < 0.5 ? 0.45 : 0;
-          return [(side + a * 0.55) * wide, (0.15 + b * 0.7) * high];
-        }
-        return [(a < 0.5 ? 0.1 + a * 0.3 : 0.72 + a * 0.18) * wide, (b < 0.5 ? 0.1 : 0.9) * high];
-      };
-      let piece = 0;
-      let near = Infinity;
-      for (let i = 0; i < broken.pieces; i++) {
-        const [cx, cy] = centre(i);
-        const d = (jx - cx) ** 2 + (jy - cy) ** 2;
-        if (d < near) {
-          near = d;
-          piece = i;
-        }
-      }
-      const [nx, ny] = centre(piece);
-      let gap = Infinity;
-      let beside = piece;
-      for (let i = 0; i < broken.pieces; i++) {
-        if (i === piece) continue;
-        const [cx, cy] = centre(i);
-        const away = ((jx - cx) ** 2 + (jy - cy) ** 2 - near) / (2 * Math.hypot(cx - nx, cy - ny));
-        if (away < gap) {
-          gap = away;
-          beside = i;
-        }
-      }
-      if (broken.gone && piece === 0) {
-        // The inside of the block: facets of raw stone, darkest under its edges.
-        const facet = field65[texel] as number;
-        const deep = clamp(gap / 0.012);
-        const raw = lit(
-          mix(color, GRIME, 0.35),
-          0.4 + 0.22 * deep + clamp((facet - 0.45) * 5) * 0.14,
-        );
-        color = raw;
-        height *= 0.25 + facet * 0.3 + (1 - deep) * 0.1;
-      } else {
-        // Each piece has settled its own way and caught its own light.
-        color = lit(color, 0.92 + hash(stone * 7 + piece, row, seed + 66) * 0.14);
-        const gone = broken.gone && beside === 0;
-        const width = gone
-          ? 0.0012
-          : 0.0005 + clamp((field67[texel] as number) * 1.8 - 0.45) * 0.0036;
-        // A freshly broken edge is paler than the worn face.
-        color = lit(color, 1 + clamp(1 - (gap - width) / 0.0035) * (gone ? 0.2 : 0.07));
-        const split = clamp((width - gap) / 0.0009 + 0.5);
-        color = mix(color, lit(mix(color, JOINT, 0.6), 0.5), split);
-        height *= 1 - split * 0.6;
-      }
-    }
-    return { height, color: mix(JOINT, color, inside) };
-  });
-}
-
-const PEACH: Rgb = [1, 0.84, 0.73];
-const GREY: Rgb = [0.92, 0.88, 0.84];
-const LAVENDER: Rgb = [0.84, 0.82, 0.95];
-const GRIME: Rgb = [0.62, 0.56, 0.46];
-const JOINT: Rgb = [0.36, 0.22, 0.19];
-
-const FLOOR_BOND: Bond = { rows: 8, columns: 6, seed: 11 };
-const FLOOR_RUIN: Ruin = { whole: 0.6, split: 0.2, three: 0.12 };
-const WALL_BOND: Bond = { rows: 12, columns: 6, seed: 23 };
-const WALL_RUIN: Ruin = { whole: 0.66, split: 0.12, three: 0.06 };
-
-/** Tiles of each surface per scene unit. */
+export const FLOOR_BOND: Bond = { rows: 8, columns: 6, seed: 11 };
+export const FLOOR_RUIN: Ruin = { whole: 0.6, split: 0.2, three: 0.12 };
+/** Tiles of the floor's surface per scene unit. */
 export const FLOOR_TILES = 0.11;
-export const WALL_TILES = 0.155;
-
-export const flagstones = (): Surface => masonry(1024, FLOOR_BOND, 0.00375, 3.2, FLOOR_RUIN);
-export const wallStones = (): Surface => masonry(1024, WALL_BOND, 0.00325, 3.6, WALL_RUIN);
 
 /** The floor's slab under a point of the ground, by its edges, and whether it is unbroken. */
 export function floorSlab(x: number, z: number) {
@@ -371,38 +129,6 @@ export function floorSlab(x: number, z: number) {
     whole: breakOf(at, seed, FLOOR_RUIN) === null,
   };
 }
-
-/** Rough rock: the tops of walls, rubble, statues. */
-export const roughStone = (): Surface =>
-  surface(256, 3, (u, v) => {
-    const big = fbm(u, v, 4, 71);
-    const wash = clamp((big - 0.36) * 3.2);
-    const brush = clamp((fbm(u, v, 14, 72, 2) - 0.58) * 8);
-    return {
-      height: big,
-      color: lit(mix(mix(LAVENDER, GREY, 0.6), mix(GREY, PEACH, 0.35), wash), 0.86 + brush * 0.1),
-    };
-  });
-
-/** Planks along v, with a few painted grain lines and their gaps. */
-export const planks = (): Surface =>
-  surface(256, 3, (u, v) => {
-    const n = 4;
-    const x = u * n;
-    const plank = Math.floor(x) % n;
-    const f = x - Math.floor(x);
-    const edge = Math.min(f, 1 - f);
-    const shift = hash(plank, 0, 81);
-    const drift = fbm(u, v, 3, 82, 2);
-    const grain = 0.5 + 0.5 * Math.sin((f * 4 + drift * 5 + shift * 9) * Math.PI * 2);
-    const line = clamp((grain - 0.9) * 14);
-    const gap = clamp((edge - 0.03) / 0.03);
-    const tone: Rgb = [0.98, 0.93, 0.88];
-    return {
-      height: gap - line * 0.15,
-      color: mix([0.32, 0.24, 0.24], lit(tone, 0.8 + shift * 0.2 - line * 0.2), gap),
-    };
-  });
 
 /**
  * A cobweb seen flat, spun out of the corner at the texture's origin: threads
@@ -462,6 +188,18 @@ export function blot(): DataTexture {
       const i = (y * size + x) * 4;
       data[i] = data[i + 1] = data[i + 2] = 200 + 55 * clamp((fbm(u, v, 12, 97, 2) - 0.4) * 4);
       data[i + 3] = 255 * body * (0.45 + 0.55 * speck);
+    }
+  return painted(data, size);
+}
+
+/** The dark under a thing that stands on the floor: a soft round, its strength in the alpha. */
+export function contact(): DataTexture {
+  const size = 64;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const r = Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2) / (size / 2);
+      data[(y * size + x) * 4 + 3] = 255 * clamp(1 - r) ** 1.4 * 0.95;
     }
   return painted(data, size);
 }

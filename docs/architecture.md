@@ -535,10 +535,25 @@ the client needs to know something about the rules, add a query to `core`.
     holds the building blocks, `models/relics.ts` the furniture left behind
     and `models/wear.ts` the age of the place (fallen fragments, moss, damp,
     cobwebs), which `buildPlace` scatters from the hexes' coordinates: the
-    same dungeon always looks the same. Cracks and missing pieces are not laid
-    on top: `textures.ts` paints them stone by stone, so that a break ends at
-    its stone's edges and keeps its colour. `floorSlab` tells where the slabs
-    are, for what is let into one (`models/grate.ts`). `shade.ts` puts the fog of war in every material.
+    same dungeon always looks the same. `floorSlab` (`textures.ts`) tells
+    where the slabs are, for what is let into one (`models/grate.ts`).
+  - `surfaces.ts`, `masonry.ts`, `models/carpentry.ts`: the detail of a place.
+    Stone, wood and iron have surfaces with a colour and a relief (normal,
+    roughness, height), loaded from `public/surfaces`. They are made in code
+    ahead of time: `look/carve.ts` carves the height first and paints from it,
+    so cracks are grooves in their stone. After a change there, run
+    `node look/bake.mjs` while `pnpm dev` runs. The floor's joints have real
+    depth in the shader (`lay`). Walls are laid block by block
+    (`layWall`), and every `box` given to `SceneryBuilder` as stone or wood
+    becomes a hewn block or a board.
+  - The light of a place (`stage.ts`): a faint sky, one directional moon and
+    the fires, which do most of the work. At the best levels the nearest fires
+    throw shadows, drawn six times over each, so only what is in the layer
+    `BY_FIRE` (walls, furniture, figures) throws them, no farther than
+    `SHADOW_REACH`.
+  - `look/` (development only): one room with every surface and the reference
+    props at `/look/`; `node look/shots.mjs <folder>` takes pictures of it.
+  - `shade.ts` puts the fog of war in every material.
   - `cel.ts`: the cel shading of characters with painted textures and of what
     they hold: settings for each kind of surface (`CEL`), metal, outlines. How
     to use it: [the character guide](art/anime-characters.md).
@@ -578,6 +593,15 @@ the client needs to know something about the rules, add a query to `core`.
     To change a part: edit `tools/kit/{body,faces,hair,outfits}.py`, run
     `python3 tools/kit/build.py <part>` and look at it in the character test
     (`wardrobe/`, a button on the setup screen).
+  - `models/worn.ts`: props shaped in Blender (a test, 23 Dec 2026: crates,
+    chest, books, bookcase), because what is put together from boxes in code
+    looks too straight. `tools/props/build.py` runs inside Blender 5.3
+    without its window and writes `public/props/worn.glb`: boards are cut
+    with uneven outlines and split ends, made fine, worn down at their edges
+    and brought back to few triangles, and the shade in the corners is
+    counted into their colours. A model puts one in with `b.worn(name)`; the
+    materials are the scene's own. The file loads with the surfaces, and
+    `setProps` builds again what was asked for before it came.
   - `pen.ts` draws marks on the ground, `hud.ts` what is written over the
     scene (bars, names, speech), `particles.ts` sparks and flames.
   - `fight/renderer.ts` shows a fight on that stage.

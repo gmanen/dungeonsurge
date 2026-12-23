@@ -36,6 +36,8 @@ import { chanceLook, FIRST_LOOK } from "../src/wardrobe/looks.ts";
 import { isHeld } from "../src/scene/models/gear.ts";
 import { HAIR_STYLES, WORN_MODELS } from "../src/scene/models/humanoid.ts";
 import { PROP_MODELS } from "../src/scene/models/props.ts";
+import { BOOKS, type PropModel, type SceneryBuilder } from "../src/scene/models/scenery.ts";
+import { readWorn } from "../src/scene/models/worn.ts";
 import { floorSlab } from "../src/scene/textures.ts";
 import { separate } from "../src/scene/hud.ts";
 import {
@@ -234,6 +236,34 @@ describe("looks", () => {
     for (const prop of content.props) expect(Object.keys(PROP_MODELS)).toContain(prop.model);
     for (const preset of readyBuilds(content))
       if (preset.appearance) expect(HAIR_STYLES, preset.id).toContain(preset.appearance.hair);
+  });
+
+  it("every shaped prop a model asks for is in the file, and small enough", () => {
+    const file = readFileSync(new URL("../public/props/worn.glb", import.meta.url));
+    const props = readWorn(file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
+    const asked = new Set(Array.from({ length: BOOKS }, (_, i) => `book-${i}`));
+    // Takes every part and only notes the shaped ones.
+    const b = {
+      add: () => b,
+      worn: (name: string) => (asked.add(name), b),
+    } as unknown as SceneryBuilder;
+    for (const model of Object.values<PropModel>(PROP_MODELS)) {
+      for (let i = 0; i < (model.variants ?? 1); i++) model.build(b, i);
+      model.used?.(b);
+    }
+    expect([...props.keys()].sort()).toEqual([...asked].sort());
+    for (const [name, parts] of props) {
+      let triangles = 0;
+      for (const [, g] of parts) {
+        triangles += g.index!.count / 3;
+        g.computeBoundingBox();
+        const { min, max } = g.boundingBox!;
+        expect(Math.max(max.x, max.z, -min.x, -min.z), name).toBeLessThan(1.1);
+        expect(max.y, name).toBeLessThan(2.2);
+        expect(min.y, name).toBeGreaterThan(-0.1);
+      }
+      expect(triangles, name).toBeLessThan(80_000);
+    }
   });
 
   it("a character wears its gear in its job's colours, and looks the same every time", () => {
