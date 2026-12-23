@@ -15,7 +15,7 @@ export interface SpokenLine {
   text: string;
 }
 
-/** The recording of a line, under the client's audio folder: "Hold on, Finch!" by Dorn is `voices/dorn/hold-on-finch.mp3`. */
+/** The recording of a line, under the client's audio folder: "Hold on!" by Dorn is `voices/dorn/hold-on.mp3`. */
 export function voiceFile(content: Content, speaker: string, text: string): string {
   const slug = (s: string) =>
     s
@@ -27,23 +27,15 @@ export function voiceFile(content: Content, speaker: string, text: string): stri
   return `voices/${slug(name)}/${slug(text)}.mp3`;
 }
 
-/** The lines of one companion, or of all, with every name that can come up filled in. */
+/** The lines of one companion, or of all. */
 export function spokenLines(content: Content, speaker?: string): SpokenLine[] {
   const { brawl } = content;
-  const { presets } = indexContent(content);
-  const people = [...brawl.fights.map((f) => f.leader), ...brawl.companions.map((c) => c.preset)];
   const out = new Map<string, SpokenLine>();
   for (const companion of brawl.companions) {
     if (speaker !== undefined && companion.preset !== speaker) continue;
-    const allies = people
-      .filter((id) => id !== companion.preset)
-      .map((id) => presets.get(id)?.name ?? id);
     const add = (kind: SpokenKind, lines: readonly string[] = []) => {
-      for (const line of lines)
-        for (const ally of line.includes("{ally}") ? new Set(allies) : [""]) {
-          const text = line.replaceAll("{ally}", ally);
-          out.set(`${companion.preset} ${text}`, { speaker: companion.preset, kind, text });
-        }
+      for (const text of lines)
+        out.set(`${companion.preset} ${text}`, { speaker: companion.preset, kind, text });
     };
     for (const [kind, lines] of Object.entries(companion.lines)) add(kind as BrawlLine, lines);
     const long = brawl.moves.find((m) => m.id === companion.big)?.long;
