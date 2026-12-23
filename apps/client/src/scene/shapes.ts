@@ -55,6 +55,12 @@ export const tube = (top: number, bottom: number, h: number, sides = 10): Buffer
   new CylinderGeometry(top, bottom, h, sides);
 export const ring = (r: number, thick: number, sides = 16, arc = Math.PI * 2): BufferGeometry =>
   new TorusGeometry(r, thick, 6, sides, arc);
+/** A cut stone: flat faces, no smoothing over their edges. */
+export const gem = (r: number): BufferGeometry => {
+  const cut = new IcosahedronGeometry(r, 1);
+  cut.computeVertexNormals();
+  return cut;
+};
 export const rock = (r: number, detail = 0): BufferGeometry => new IcosahedronGeometry(r, detail);
 
 /** A profile of [radius, height] points turned around the y axis. */

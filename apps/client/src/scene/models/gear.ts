@@ -11,6 +11,7 @@ import {
   bend,
   box,
   cone,
+  gem,
   limb,
   loft,
   put,
@@ -263,11 +264,26 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
     style: "magic",
     stow: "belt",
     build(p, trim) {
-      p.add(tube(0.009, 0.017, 0.46, 8), DARK_WOOD, { at: [0, 0, 0.16], turn: FORWARD });
-      p.add(tube(0.019, 0.022, 0.13, 8), LEATHER, { at: [0, 0, 0], turn: FORWARD });
-      p.add(ball(0.02, 8), GOLD, { at: [0, 0, -0.08] });
-      p.add(tube(0.02, 0.012, 0.035, 8), GOLD, { at: [0, 0, 0.385], turn: FORWARD });
-      p.add(cone(0.017, 0.055, 6), trim, { at: [0, 0, 0.43], turn: FORWARD, glow: 0.8 });
+      // A crooked twig that has closed round a splinter of crystal.
+      const bends: Triple[] = [
+        [0, 0, -0.06],
+        [0.004, 0.002, 0.04],
+        [-0.007, 0.006, 0.1],
+        [0.009, -0.002, 0.16],
+        [0.001, 0.01, 0.21],
+      ];
+      for (let i = 1; i < bends.length; i++) {
+        const [a, b] = [bends[i - 1]!, bends[i]!];
+        const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const;
+        const long = Math.hypot(...d);
+        p.add(tube(0.0135 - i * 0.0016, 0.0155 - i * 0.0016, long + 0.01, 7), WOOD, {
+          at: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2],
+          turn: [Math.PI / 2 - Math.asin(d[1] / long), 0, -Math.atan2(d[0], d[2])],
+        });
+      }
+      p.add(tube(0.0185, 0.0185, 0.07, 8), LEATHER, { turn: FORWARD });
+      p.add(cone(0.007, 0.05, 5), WOOD, { at: [0.018, 0, 0.175], turn: [Math.PI / 2, 0, -0.9] });
+      p.add(gem(0.017), trim, { at: [0, 0.012, 0.225], scale: [0.8, 0.8, 1.5], glow: 0.7 });
     },
   },
   spear: {
@@ -350,8 +366,14 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
     floats: true,
     stow: "belt",
     build(p, trim) {
-      p.add(ball(0.068, 22), "#a9cfdc", { glow: 0.45 });
-      p.add(ring(0.086, 0.0045, 30), trim, { turn: [1.1, 0.35, 0] });
+      p.add(gem(0.05), "#9cc6d6", { glow: 0.4 });
+      // Light gathers in its middle.
+      p.add(gem(0.0515), "#d9f1f6", {
+        at: [-0.004, 0.006, 0],
+        scale: [0.9, 0.62, 0.9],
+        glow: 0.9,
+        line: false,
+      });
     },
   },
 };

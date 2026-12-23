@@ -16,7 +16,7 @@ from mesh import curve, smooth, spline, unit
 from outfits import D, DARK, GOLD, LEATHER_DARK, Suit, boots, ease, hip_weights, legs, weave
 
 HAIR = (0, 200)
-PLUM, PLUM_DARK, TEAL, SASH, OCHRE = "#4a3b3f", "#2c2329", "#50646a", "#2f5058", "#b08a42"
+PLUM, PLUM_DARK, TEAL, SASH, OCHRE = "#4a3b3f", "#2c2329", "#50646a", "#2f5058", "#a37e3c"
 BONE, CHARCOAL, BOOT, BELT, GLOVE = "#efe7da", "#47433f", "#4d392d", "#6d4c38", "#332f36"
 INK = (0.5, 0.42, 0.46)  # pen lines on dark cloth: this much of its colour
 WAIST = 1.055
@@ -34,7 +34,9 @@ def build(p):
     p = np.asarray(p, float) * 1.0
     y = p[..., 1].copy()
     p *= _narrow(y)
-    jaw = np.where((y > 1.447) & (np.abs(p[..., 0]) < 0.088) & (p[..., 2] > -0.03), 0.06 * (1 - np.clip((y - 1.452) / 0.085, 0, 1)) ** 1.2, 0)
+    # From below the cheeks the face runs down to a small soft chin; ears and neck stay.
+    low = np.clip(1 - (y - 1.452) / 0.074, 0, 1)
+    jaw = 0.23 * low**1.25 * smooth(-0.005, 0.04, p[..., 2]) * (y > 1.4465) * (np.abs(p[..., 0]) < 0.088)
     p[..., 0] *= 1 - jaw
     p[..., 1] = np.where(y < 0.95, y * 1.08, y + 0.076)
     return p
@@ -62,11 +64,11 @@ def panel(a0, a1, long, off, flare, rows=19, cols=61, top=WAIST):
 
 
 def coat_right():
-    return panel(-186, -17, lambda a: 0.50 + 0.10 * smooth(-60, -180, a), 0.020, 0.10)
+    return panel(-183, -17, lambda a: 0.50 + 0.10 * smooth(-60, -180, a), 0.020, 0.10)
 
 
 def coat_left():
-    return panel(20, 194, lambda a: 0.80 + 0.03 * np.sin(a * D) - 0.05 * smooth(90, 190, a), 0.026, 0.10)
+    return panel(20, 184, lambda a: 0.80 + 0.03 * np.sin(a * D) - 0.05 * smooth(90, 190, a), 0.026, 0.10)
 
 
 def mantle():
@@ -109,6 +111,9 @@ def rings(p, v, r, n, colour=OCHRE, width=0.0065, u0=0.03, u1=0.97, seed=1):
         gap, half = rng.uniform(0, math.tau), rng.uniform(0.3, 0.75)
         b = np.linspace(gap + half, gap + math.tau - half, 26)
         p.line([(u + r * math.cos(x), v + r * p.w / p.h * math.sin(x)) for x in b], width, colour)
+        # A dot stands in the gap.
+        x, y = u + r * math.cos(gap), v + r * p.w / p.h * math.sin(gap)
+        p.line([(x - width * 0.2, y), (x + width * 0.2, y)], width * 1.7, colour)
     return p
 
 
@@ -180,6 +185,15 @@ def coat(s):
         weave(p, seed, 0.018)
         folds(p, q, WARM, INK, wide=6, depth=0.007, ink_at=0.011, pen_width=7, least=6, top=0.2)
         tone(p, [under(0.10, 0.012, 2)])
+        if left:  # two large folds down the back
+            tone(p, [wedge(0.70, 0.12, 0.62, 0.86, 0.085, 0.02), wedge(0.87, 0.10, 0.84, 0.84, 0.06, -0.015)])
+            pen(p, [[(0.70, 0.12), (0.655, 0.5), (0.60, 0.88)], [(0.87, 0.10), (0.845, 0.45), (0.815, 0.86)]], 7, INK)
+        # The split behind: its edges fall open and show the lining.
+        e = 1 if left else 0
+        turned = lambda v: e + (1 - 2 * e) * (0.055 if left else 0.08) * smooth(0.18, 1.0, v)
+        v_ = np.linspace(0.18, 1, 12)
+        p.poly([(e, 0.18), *((turned(v), v) for v in v_), (e, 1)], OCHRE)
+        p.line([(turned(v), v) for v in v_], 0.006, PLUM_DARK)
         # Only the hem has a band, of large broken rings; the other edges are plain.
         rings(p, 0.90 if left else 0.865, 0.036 if left else 0.052, n, width=0.011, seed=seed)
         lin = s.patch(500, 420, OCHRE)
@@ -282,7 +296,8 @@ def cape(s):
     at, f = on_torso(-3 * D, 1.366, 0.060)
     brass = s.plain(GOLD, "metal")
     s.part.blob(at, (0.026, 0.017, 0.007), brass, "chest", axes=f, square=(0.5, 0.5), n=8)
-    s.part.tube([at + f[2] * 0.007 + f[0] * 0.0095 * math.cos(b) + f[1] * 0.0095 * math.sin(b) for b in np.linspace(0.6, 5.6, 12)], 0.0022, s.plain(LEATHER_DARK), "chest", sides=5, up=f[2])
+    s.part.tube([at + f[2] * 0.007 + f[0] * 0.0095 * math.cos(b) + f[1] * 0.0095 * math.sin(b) for b in np.linspace(2.7, 7.7, 12)], 0.0022, s.plain(LEATHER_DARK), "chest", sides=5, up=f[2])
+    s.part.blob(at + f[2] * 0.007 + f[0] * 0.0095 * math.cos(2.06) + f[1] * 0.0095 * math.sin(2.06), (0.0026, 0.0026, 0.0026), s.plain(LEATHER_DARK), "chest", axes=f, n=5)
 
 
 def waist(s):
@@ -312,7 +327,20 @@ def waist(s):
     at, f = on_torso(10 * D, 1.030, 0.060)
     brass = s.plain(GOLD, "metal")
     s.part.blob(at, (0.037, 0.037, 0.008), brass, "hips", axes=f, n=9)
-    s.part.tube([at + f[2] * 0.007 + f[0] * 0.024 * math.cos(b_) + f[1] * 0.024 * math.sin(b_) for b_ in np.linspace(0.9, 6.0, 18)], 0.0034, s.plain(LEATHER_DARK), "hips", sides=5, up=f[2])
+    s.part.tube([at + f[2] * 0.007 + f[0] * 0.024 * math.cos(b_) + f[1] * 0.024 * math.sin(b_) for b_ in np.linspace(4.6, 9.8, 18)], 0.0032, s.plain(LEATHER_DARK), "hips", sides=5, up=f[2])
+    for b_, r_ in [(4.05, 0.024), *((x, 0.0315) for x in np.linspace(0, math.tau, 13)[:-1]), (0, 0)]:
+        big = 0.0036 if r_ == 0.024 else 0.0016 if r_ else 0.007
+        s.part.blob(at + f[2] * 0.0072 + f[0] * r_ * math.cos(b_) + f[1] * r_ * math.sin(b_), (big, big, 0.002), s.plain(LEATHER_DARK), "hips", axes=f, n=4)
+    # A half-belt gathers the coat behind, over the split.
+    h = s.patch(300, 60, BELT).shade(lambda u, v: 1.08 - 0.2 * v)
+    h.rect(0, 0, 1, 0.12, LEATHER_DARK).rect(0, 0.88, 1, 1, LEATHER_DARK)
+    spots = [on_torso(a * D, 0.957 + 0.006 * math.cos(a * D), 0.068) for a in np.linspace(128, 232, 21)]
+    s.band([q[0] for q in spots], [q[1][2] for q in spots], 0.030, 0.007, h, "hips")
+    at, f = on_torso(188 * D, 0.951, 0.074)
+    s.buckle(at, f, 0.019, 0.021, brass, "hips", 0.0036)
+    for a in (130, 230):
+        q, g = on_torso(a * D, 0.953, 0.073)
+        s.knob(q, g, 0.010, brass, "hips")
     # On her right the book in its strap, on her left two pouches.
     at, f = on_torso(-72 * D, 0.945, 0.085)
     f = np.stack([f[0] * 0.97 + np.array([0, 0.24, 0]), [0, 1, 0], f[2]])
@@ -326,6 +354,9 @@ def waist(s):
     strap = s.plain(LEATHER_DARK)
     for x in (-0.022, 0.026):
         box(at + f[0] * x, (0.007, 0.078, 0.026), strap)
+    for x in (-0.047, 0.047):
+        for y in (-0.064, 0.064):
+            box(at + f[0] * x + f[1] * y + f[2] * 0.020, (0.0115, 0.0115, 0.0055), brass)
     s.pouch(66, 0.955, 0.052, (0.040, 0.046, 0.024), s.plain(BELT), brass, 0.06)
     s.pouch(100, 0.965, 0.052, (0.031, 0.036, 0.022), s.plain("#74492e"), brass, -0.05)
 
@@ -334,7 +365,8 @@ def lower(s):
     p = legs(s, CHARCOAL, puff=0.012, low=0.36)
     tone(p, [wedge(0.55, 0.35, 0.62, 0.95, 0.12), wedge(0.3, 0.55, 0.25, 0.9, 0.08)])
     pen(p, [[(0.40, 0.60), (0.5, 0.66), (0.62, 0.62)], [(0.36, 0.72), (0.5, 0.79), (0.66, 0.74)]], 6, INK)
-    p = boots(s, BOOT, top=0.415, wide=0.014, cuff="#604838", cuff_drop=0.075, sole="#3a2a26")
+    p = boots(s, BOOT, top=0.415, wide=0.014, cuff="#604838", cuff_drop=0.075, sole="#2c1f1c", straps=((0.285, 0.010), (0.150, 0.0)), clasp=s.plain(GOLD, "metal"))
+    tone(p, [[(0.05, 0.44), (0.4, 0.50), (0.8, 0.43), (0.8, 0.47), (0.4, 0.56), (0.05, 0.50)]])
     tone(p, [[(0.1, 0.52), (0.5, 0.60), (0.9, 0.5), (0.9, 0.58), (0.5, 0.70), (0.1, 0.60)], wedge(0.7, 0.12, 0.64, 0.5, 0.1)])
     pen(p, [[(0.25, 0.54), (0.5, 0.60), (0.75, 0.53)], [(0.28, 0.63), (0.5, 0.68), (0.72, 0.62)]], 6, INK)
 
@@ -371,7 +403,9 @@ def hair():
         def shine(u, v, k=k):
             saw = lambda x: 2 * np.abs(x - np.floor(x + 0.5))
             up, down = 0.012 + 0.05 * saw(u * 5.3 + 0.31 * k) * saw(u * 2.1 + 0.17 * k), 0.010 + 0.085 * saw(u * 4.1 + 0.23 * k) ** 1.6
-            d = v - 0.36
+            d = v - (0.36, 0, 0.42, 0)[k]
+            if k % 2:  # the band is broken: half the locks have none
+                return u * 0
             return smooth(1.08, 0.94, np.where(d < 0, -d / up, d / down)) * smooth(0.05, 0.07, u) * smooth(0.47, 0.45, u)
 
         h.skins.append(p.shine(shine))
@@ -409,8 +443,8 @@ def hair():
     a = np.linspace(0, math.tau, 17)[:-1]
     h.part.tube(np.stack([tie + up * 0.010 + side * 0.0245 * math.cos(b) + fore * 0.0245 * math.sin(b) for b in a]), 0.0110, ringed, "head", loop=True, up=up, flat=0.6)
     # The fringe: six broad points, none as long as the next, from a parting on her left.
-    for a, end, wd, bend, off in ((-55, 0.080, 0.026, -7, 0.018), (-35, 0.104, 0.028, -10, 0.021), (-14, 0.092, 0.026, -9, 0.024), (6, 0.120, 0.022, -4, 0.024), (27, 0.106, 0.028, 9, 0.022), (50, 0.084, 0.027, 7, 0.018)):
-        h.lock([(a * 0.35 + 8, 0.232, 0.006), (a * 0.78 + 3, 0.212, 0.026), (a + bend * 0.3, 0.165, 0.031), (a + bend, end + 0.022, 0.5 * (0.03 + off)), (a + bend * 1.6, end, off)], wd, n=16, root=0.35, **{**big, "belly": 0.5})
+    for a, end, wd, bend, off, skin in ((-58, 0.060, 0.023, -6, 0.018, 1), (-36, 0.086, 0.037, -10, 0.021, 0), (-13, 0.114, 0.019, -9, 0.024, 3), (7, 0.080, 0.031, -6, 0.025, 2), (28, 0.118, 0.018, 9, 0.022, 3), (49, 0.074, 0.037, 7, 0.018, 1)):
+        h.lock([(a * 0.35 + 8, 0.232, 0.006), (a * 0.78 + 3, 0.212, 0.026), (a + bend * 0.3, 0.165, 0.031), (a + bend, end + 0.022, 0.5 * (0.03 + off)), (a + bend * 1.6, end, off)], wd, n=16, root=0.35, skin=skin, **{**big, "belly": 0.5})
     for a, end, bend in ((-24, 0.126, 6), (18, 0.124, 7)):
         h.lock([(a * 0.4 + 8, 0.232, 0.008), (a * 0.8, 0.208, 0.030), (a, 0.16, 0.034), (a + bend, end, 0.029)], 0.008, n=12, root=0.4, **big)
     # Two loose locks at the jaw, one longer; short wisps at the nape.

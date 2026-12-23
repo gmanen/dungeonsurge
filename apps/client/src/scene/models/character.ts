@@ -226,7 +226,7 @@ function dress(
       const faint = new MeshBasicMaterial({
         map: body.map,
         transparent: true,
-        opacity: 0.42,
+        opacity: 0.6,
         depthWrite: false,
         stencilWrite: true,
         stencilRef: 0,
