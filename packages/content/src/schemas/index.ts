@@ -27,6 +27,7 @@ import {
   SupplySchema,
   TerritorySchema,
 } from "./runs.ts";
+import { SoundsSchema } from "./sounds.ts";
 import { ResourceSchema, SkillSchema, StatusSchema, TerrainSchema } from "./skills.ts";
 
 export * from "./common.ts";
@@ -39,6 +40,7 @@ export * from "./monsters.ts";
 export * from "./rules.ts";
 export * from "./runs.ts";
 export * from "./brawl.ts";
+export * from "./sounds.ts";
 
 /** One key per file in `data/`. */
 export const ContentSchema = z.strictObject({
@@ -66,6 +68,7 @@ export const ContentSchema = z.strictObject({
   rooms: z.array(RoomTemplateSchema),
   territories: z.array(TerritorySchema),
   brawl: BrawlSchema,
+  sounds: SoundsSchema,
   rules: RulesSchema,
 });
 

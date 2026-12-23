@@ -7,6 +7,7 @@ import affixes from "../data/affixes.json" with { type: "json" };
 import items from "../data/items.json" with { type: "json" };
 import monsters from "../data/monsters.json" with { type: "json" };
 import brawl from "../data/brawl.json" with { type: "json" };
+import sounds from "../data/sounds.json" with { type: "json" };
 import rules from "../data/rules.json" with { type: "json" };
 import resources from "../data/resources.json" with { type: "json" };
 import statuses from "../data/statuses.json" with { type: "json" };
@@ -33,6 +34,7 @@ export * from "./parties.ts";
 export * from "./scaling.ts";
 export * from "./lookup.ts";
 export * from "./combos.ts";
+export * from "./voices.ts";
 
 /** The raw data files, unvalidated. One key per file in data/. */
 export const rawContent = {
@@ -60,6 +62,7 @@ export const rawContent = {
   rooms,
   territories,
   brawl,
+  sounds,
   rules,
 };
 

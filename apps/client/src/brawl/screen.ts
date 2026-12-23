@@ -3,7 +3,7 @@
  * the real time with pause it is compared with. First the choice of a fight
  * and three companions, then the fight. It holds no rules.
  */
-import { indexContent, type Content } from "@dungeonsurge/content";
+import { indexContent, voiceFile, type Content } from "@dungeonsurge/content";
 import {
   brawlMove,
   type BrawlEvent,
@@ -18,6 +18,9 @@ import {
   walkKeysLabel,
   type LayoutMap,
 } from "../action/input.ts";
+import { cuesFor } from "../audio/cues.ts";
+import { createMixer, type Mixer } from "../audio/mixer.ts";
+import { loadSoundSettings, saveSoundSettings } from "../audio/settings.ts";
 import { durationText } from "../action/meters.ts";
 import { h, replace } from "../dom.ts";
 import type { ArenaRenderer } from "../fight/renderer.ts";
@@ -26,6 +29,7 @@ import { createEndScreen } from "../hud/endScreen.ts";
 import { unitLabels } from "../labels.ts";
 import type { Point } from "../layout.ts";
 import { screenToGround } from "../scene/iso.ts";
+import { browserStorage } from "../setup/library.ts";
 import { randomSeed } from "../setup/model.ts";
 import { THEME } from "../theme.ts";
 import { startBrawl, type BrawlChoice, type BrawlRun } from "./fight.ts";
@@ -35,6 +39,8 @@ import { controls, doing } from "./words.ts";
 export interface BrawlScreen {
   /** The fight on screen; null while choosing. */
   readonly run: BrawlRun | null;
+  /** What is heard, for scripts. */
+  readonly mixer: Mixer;
   start(choice?: Partial<BrawlChoice>): void;
   /** Where a place of the fight is on the page, for scripts. */
   pagePoint(at: Vec): Point;
@@ -79,6 +85,44 @@ export function openBrawlScreen(options: BrawlScreenOptions): BrawlScreen {
       if (!playing) showChoice();
     })
     .catch(() => undefined);
+
+  const storage = browserStorage();
+  const volumes = loadSoundSettings(storage);
+  const mixer = createMixer(content, volumes);
+
+  /** A companion's introduction, to know the voice again in a fight. */
+  function introduce(preset: string | undefined): void {
+    const line = content.brawl.companions.find((c) => c.preset === preset)?.lines.join?.[0];
+    if (preset && line) mixer.preview(voiceFile(content, preset, line));
+  }
+
+  const volumeSliders = (onRelease?: () => void) =>
+    h(
+      "div",
+      { class: "brawl-volumes" },
+      (["voices", "effects"] as const).map((kind) => {
+        const slider = h("input", {
+          attrs: {
+            type: "range",
+            min: 0,
+            max: 100,
+            value: Math.round(volumes[kind] * 100),
+            "data-volume": kind,
+          },
+          on: {
+            input: () => {
+              volumes[kind] = Number(slider.value) / 100;
+              mixer.setVolumes(volumes);
+              saveSoundSettings(storage, volumes);
+            },
+            change: () => {
+              if (kind === "voices") onRelease?.();
+            },
+          },
+        });
+        return h("label", null, kind === "voices" ? "Voices" : "Effects", slider);
+      }),
+    );
 
   const controlsTable = () =>
     h(
@@ -137,18 +181,41 @@ export function openBrawlScreen(options: BrawlScreenOptions): BrawlScreen {
                   class: `brawl-option${on ? " is-on" : ""}`,
                   attrs: { type: "button", "data-companion": c.preset, "aria-pressed": String(on) },
                   on: {
-                    click: () =>
+                    click: () => {
+                      if (!on) introduce(c.preset);
                       pick({
                         companions: on
                           ? choice.companions.filter((id) => id !== c.preset)
                           : [...choice.companions, c.preset].slice(-COMPANIONS),
-                      }),
+                      });
+                    },
                   },
                 },
                 h("b", null, build?.name ?? c.preset),
                 h("span", { class: "muted" }, c.about),
               );
             }),
+          ),
+          h("h3", null, "Sound"),
+          h(
+            "div",
+            { class: "brawl-sound" },
+            volumeSliders(() => introduce(choice.companions[0])),
+            h(
+              "div",
+              { class: "brawl-voices" },
+              h("span", { class: "muted" }, "Hear"),
+              content.brawl.companions.map((c) =>
+                h(
+                  "button",
+                  {
+                    attrs: { type: "button", "data-voice": c.preset },
+                    on: { click: () => introduce(c.preset) },
+                  },
+                  presets.get(c.preset)?.name ?? c.preset,
+                ),
+              ),
+            ),
           ),
           h("h3", null, "Controls"),
           controlsTable(),
@@ -181,6 +248,7 @@ export function openBrawlScreen(options: BrawlScreenOptions): BrawlScreen {
   function start(change: Partial<BrawlChoice> = {}): void {
     playing?.stop();
     choice = { ...choice, ...change };
+    mixer.open(choice.companions);
     playing = play(startBrawl(content, choice));
   }
 
@@ -214,7 +282,7 @@ export function openBrawlScreen(options: BrawlScreenOptions): BrawlScreen {
     const pausePanel = h(
       "div",
       { class: "brawl-pause", attrs: { hidden: true } },
-      h("div", { class: "panel" }, h("h2", null, "Paused"), controlsTable()),
+      h("div", { class: "panel" }, h("h2", null, "Paused"), controlsTable(), volumeSliders()),
     );
     const cards = party.map((unit) => {
       const fill = h("i");
@@ -307,6 +375,7 @@ export function openBrawlScreen(options: BrawlScreenOptions): BrawlScreen {
       held.clear();
       attacking = false;
       pausePanel.hidden = !run.paused;
+      mixer.setPaused(run.paused);
     }
     function aim(): Vec | null {
       if (!pointer) return null;
@@ -491,6 +560,7 @@ export function openBrawlScreen(options: BrawlScreenOptions): BrawlScreen {
         card.fill.style.width = `${Math.max(0, (unit.hp / unit.maxHp) * 100).toFixed(1)}%`;
         card.element.classList.toggle("is-low", unit.hp < unit.maxHp * 0.35);
         card.element.classList.toggle("is-down", unit.downed);
+        card.element.classList.toggle("is-talking", mixer.speaking.has(card.id));
         const text = card.id === leaderId ? "You" : doing(content, state, card.id, name);
         if (card.what.textContent !== text) card.what.textContent = text;
       }
@@ -551,6 +621,12 @@ export function openBrawlScreen(options: BrawlScreenOptions): BrawlScreen {
       if (events.length > 0) show(events);
       const pos = positions();
       renderer.setPositions(pos);
+      if (events.length > 0)
+        mixer.play(cuesFor(content, run.state, events), (id) => {
+          const box = host.getBoundingClientRect();
+          const at = pos.get(id);
+          return at ? ((renderer.pagePoint(at).x - box.left) / box.width) * 2 - 1 : 0;
+        });
       renderer.setTimeScale(run.paused ? 0 : 1);
       const now = performance.now();
       slashes = slashes.filter((s) => now - s.from < SLASH_MS);
@@ -590,6 +666,7 @@ export function openBrawlScreen(options: BrawlScreenOptions): BrawlScreen {
       run,
       stop() {
         stopFrames();
+        mixer.stop();
         window.removeEventListener("keydown", onKeyDown);
         window.removeEventListener("keyup", onKeyUp);
         window.removeEventListener("blur", onBlur);
@@ -609,6 +686,7 @@ export function openBrawlScreen(options: BrawlScreenOptions): BrawlScreen {
     get run() {
       return playing?.run ?? null;
     },
+    mixer,
     start,
     pagePoint(at) {
       const scale = renderer.hexSize() * Math.sqrt(3);
@@ -617,6 +695,7 @@ export function openBrawlScreen(options: BrawlScreenOptions): BrawlScreen {
     close() {
       playing?.stop();
       playing = null;
+      mixer.stop();
       replace(root);
     },
   };

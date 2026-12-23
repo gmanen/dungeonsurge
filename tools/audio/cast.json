@@ -1,0 +1,30 @@
+{
+  "shieldbearer-recruit": {
+    "voice": "bm_lewis",
+    "lang": "en-gb",
+    "speed": 1.12,
+    "semitones": -1,
+    "description": "Dorn, shield bearer. A deep, gruff man in his forties. Steady and loud, short of words, shouting over a fight."
+  },
+  "marksman-recruit": {
+    "voice": "am_puck",
+    "lang": "en-us",
+    "speed": 1.05,
+    "semitones": 3,
+    "description": "Finch, archer. A light, quick young man, cheeky and eager, who talks fast."
+  },
+  "evoker-recruit": {
+    "voice": "bf_isabella",
+    "lang": "en-gb",
+    "speed": 1.08,
+    "semitones": 1,
+    "description": "Quill, fire mage. A bright, theatrical young woman. Proud of her spells, slow and solemn while she chants, furious when interrupted."
+  },
+  "chaplain-recruit": {
+    "voice": "bm_george",
+    "lang": "en-gb",
+    "speed": 0.98,
+    "semitones": 0,
+    "description": "Odo, chaplain. A warm, calm man in his fifties. Never hurries, even in the worst of a fight."
+  }
+}

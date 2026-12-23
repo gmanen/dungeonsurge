@@ -759,6 +759,13 @@ The one-fight test of D35, separate from `action/` and from runs. Data: `brawl.j
 - `autoBrawlInput` plays the player's character with a human's delays and misses. `pnpm sim:brawl [--seeds n]` plays both fights with each trio of companions and counts the party moments that came up.
 - Client: `apps/client/src/brawl` (choice of fight and companions, input, overlay). `window.__ds.brawl` drives it from scripts.
 
+### Voices and sounds
+
+- **What plays when** is `sounds.json` (schema `schemas/sounds.ts`, checks `validate/sounds.ts`): the sounds, what each move sounds like when it starts, goes on (`during`), lands and strikes somebody, and the other moments (a wave, a dodge...). `apps/client/src/audio/cues.ts` turns a step's events into cues; `mixer.ts` plays them with Web Audio: panned to where the speaker stands, one line at a time (a chant goes on, quieter, under the others), effects lowered while somebody speaks.
+- **Files** are in `apps/client/public/audio`: `effects/<sound>-<take>.mp3` and `voices/<name>/<the line>.mp3`. A voice is looked up by speaker and words (`voiceFile` in `packages/content/src/voices.ts`), so another recording only has to take the old one's name.
+- **After changing a line** in `brawl.json`, a client test names the recordings that are missing or left over. `npx tsx tools/audio/lines.ts` lists every line with its file; `tools/audio/cast.json` describes each voice.
+- **Where they come from.** Voices: recorded with Kokoro-82M (Apache 2.0) by `tools/audio/voices.py`, a stand-in until better ones. Effects: `tools/audio/effects.py`, from SFX Kit by Wyzowl (CC0) and sounds computed there. All of it may be used in a game that is sold.
+
 ## Runs (`packages/core/src/run`)
 
 One dungeon run (M2, GDD 6.7), second design (Guillaume, 18 Dec 2026): one

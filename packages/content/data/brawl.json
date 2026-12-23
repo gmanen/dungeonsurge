@@ -429,7 +429,12 @@
         "cover": ["Nobody gets past me, {ally}!", "I've got you, {ally}. Keep going!"],
         "shelter": ["Behind me, now!", "Get behind the shield!"],
         "help": ["Hold on, {ally}, I'm coming!"],
-        "done": ["This side's clear! Coming to you!"]
+        "done": ["This side's clear! Coming to you!"],
+        "setup": ["Its armour's cracked! Hit it!", "I broke its guard! Strike now!"],
+        "payoff": ["It's weak! I'm charging!", "Stand clear, I'm going in!"],
+        "hurt": ["I can't hold them much longer!"],
+        "fallen": ["{ally} is down!"],
+        "join": ["Dorn. Stay behind my shield."]
       }
     },
     {
@@ -453,9 +458,13 @@
       ],
       "opens": [],
       "lines": {
-        "cover": ["I'll watch your side, {ally}.", "Keep reading, {ally}, I'll pick them off."],
-        "help": ["I see them on you, {ally}!", "Covering {ally}!"],
-        "regroup": ["Behind Dorn? Yes please!", "Coming, coming!"]
+        "cover": ["I'll watch your side, {ally}.", "Keep casting, {ally}, I'll pick them off."],
+        "help": ["I see them on you, {ally}!", "Covering you, {ally}!"],
+        "regroup": ["Behind the shield? Yes please!", "Coming, coming!"],
+        "payoff": ["It's bleeding! Mine!", "Good cut! I'll finish it!"],
+        "hurt": ["Ow! They're on me! A little help?"],
+        "fallen": ["{ally}'s down! Hang on!"],
+        "join": ["Finch! Best bow you'll ever meet."]
       }
     },
     {
@@ -476,7 +485,10 @@
       "big": "cinderfall",
       "lines": {
         "help": ["Hands off {ally}!"],
-        "regroup": ["Make room, make room!"]
+        "regroup": ["Make room, make room!"],
+        "hurt": ["Get them away from me!"],
+        "fallen": ["No! {ally}!"],
+        "join": ["Quill. Give me time, and I'll burn it all."]
       },
       "bigAfter": 12
     },
@@ -500,7 +512,10 @@
         "help": ["Stay standing, {ally}."],
         "cover": ["Speak your piece, {ally}. I'm here."],
         "heal": ["Easy, {ally}. Let me see that.", "Up you get, {ally}."],
-        "regroup": ["Room for one more?"]
+        "regroup": ["Room for one more?"],
+        "hurt": ["I could use a hand here!"],
+        "fallen": ["{ally} has fallen!"],
+        "join": ["Odo. I'll keep you standing."]
       }
     }
   ],
@@ -513,7 +528,8 @@
     "talkGap": 2.5,
     "sameLineEvery": 16,
     "secondFront": 3.5,
-    "outnumbered": 2
+    "outnumbered": 2,
+    "hurtBelow": 0.35
   },
   "answers": {
     "every": 7,

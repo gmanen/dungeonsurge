@@ -1,0 +1,107 @@
+/** Which sounds an action fight's events call for. Pure: `mixer.ts` plays them. */
+import {
+  voiceFile,
+  type Content,
+  type MoveSounds,
+  type SoundMoment,
+  type SpokenKind,
+} from "@dungeonsurge/content";
+import type { BrawlEvent, BrawlState, UnitId } from "@dungeonsurge/core";
+
+export type Cue =
+  /** `at`: whose place it comes from; none for the player's own signals. */
+  | { type: "sound"; sound: string; volume: number; at?: UnitId }
+  /** A sound that swells for `seconds`, until `stopSwell` for the same unit. */
+  | { type: "swell"; sound: string; volume: number; at: UnitId; seconds: number }
+  | { type: "stopSwell"; at: UnitId }
+  | { type: "voice"; file: string; kind: SpokenKind; at: UnitId };
+
+/** What `events`, which led to `s`, sound like. The same sound from the same side is heard once. */
+export function cuesFor(content: Content, s: BrawlState, events: readonly BrawlEvent[]): Cue[] {
+  const { sides, moves, moments } = content.sounds;
+  const cues: Cue[] = [];
+  const heard = new Set<string>();
+  const volumeOf = (id: UnitId): number => {
+    const unit = s.combat.units[id];
+    if (unit?.role === "leader") return sides.leader;
+    return unit?.team === "players" ? sides.companions : sides.monsters;
+  };
+  const play = (sound: string | undefined, volume: number, at?: UnitId): void => {
+    if (!sound || heard.has(`${sound} ${volume}`)) return;
+    heard.add(`${sound} ${volume}`);
+    cues.push({ type: "sound", sound, volume, ...(at ? { at } : {}) });
+  };
+  const moment = (name: SoundMoment, at?: UnitId): void => play(moments[name], 1, at);
+  const soundsOf = (move: string | undefined): MoveSounds | undefined =>
+    moves.find((m) => m.move === move);
+
+  for (const e of events) {
+    switch (e.type) {
+      case "moveStarted": {
+        const sounds = soundsOf(e.move);
+        play(sounds?.start, volumeOf(e.unit), e.unit);
+        // A big blow is everybody's business, whoever strikes it.
+        if (sounds?.during)
+          cues.push({
+            type: "swell",
+            sound: sounds.during,
+            volume: 1,
+            at: e.unit,
+            seconds: e.seconds,
+          });
+        break;
+      }
+      case "moveStopped":
+        if (soundsOf(e.move)?.during) cues.push({ type: "stopSwell", at: e.unit });
+        break;
+      case "moveStruck": {
+        const sounds = soundsOf(e.move);
+        if (sounds?.during) cues.push({ type: "stopSwell", at: e.unit });
+        play(sounds?.strike, sounds?.during ? 1 : volumeOf(e.unit), e.unit);
+        break;
+      }
+      case "damaged": {
+        // Bleeding and the like make no sound of their own.
+        if (e.kind === "pure" || !e.source) break;
+        play(soundsOf(s.bodies[e.source]?.move?.id)?.hit, volumeOf(e.source), e.unit);
+        if (s.combat.units[e.unit]?.role === "leader") moment("leaderHurt");
+        break;
+      }
+      case "paidOff":
+        if (s.combat.units[e.unit]?.role === "leader") moment("paidOff", e.on);
+        break;
+      case "downed": {
+        const unit = s.combat.units[e.unit];
+        cues.push({ type: "stopSwell", at: e.unit });
+        if (unit?.team === "monsters") moment("monsterDown", e.unit);
+        else if (unit?.role !== "leader") moment("companionDown", e.unit);
+        break;
+      }
+      case "said": {
+        const speaker = s.combat.units[e.unit]?.sourceId;
+        if (speaker)
+          cues.push({
+            type: "voice",
+            file: voiceFile(content, speaker, e.text),
+            kind: e.kind,
+            at: e.unit,
+          });
+        break;
+      }
+      case "dodged":
+      case "evaded":
+      case "shielded":
+        moment(e.type, e.unit);
+        break;
+      case "refused":
+      case "opened":
+      case "waveArrived":
+        moment(e.type);
+        break;
+      case "combatEnded":
+        moment(e.winner === "players" ? "won" : "lost");
+        break;
+    }
+  }
+  return cues;
+}

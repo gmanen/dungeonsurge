@@ -1,0 +1,133 @@
+import { existsSync, readdirSync } from "node:fs";
+import { indexContent, loadContent, spokenLines, voiceFile } from "@dungeonsurge/content";
+import {
+  createBrawl,
+  createRng,
+  autoBrawlInput,
+  stepBrawl,
+  type BrawlEvent,
+  type BrawlState,
+} from "@dungeonsurge/core";
+import { describe, expect, it } from "vitest";
+import { cuesFor } from "../src/audio/cues.ts";
+import { DEFAULT_SOUND, loadSoundSettings, SOUND_SETTINGS_KEY } from "../src/audio/settings.ts";
+
+const content = loadContent();
+const { presets } = indexContent(content);
+const AUDIO = new URL("../public/audio/", import.meta.url);
+const preset = (id: string) => {
+  const build = presets.get(id);
+  if (!build) throw new Error(`unknown preset ${id}`);
+  return build;
+};
+const [fight] = content.brawl.fights;
+if (!fight) throw new Error("no fight");
+const begin = (companions: string[], seed = 1): BrawlState =>
+  createBrawl(content, {
+    fight: fight.id,
+    leader: preset(fight.leader),
+    companions: companions.map(preset),
+    seed,
+  });
+const state = begin(fight.companions);
+const LEADER = "p1";
+const DORN = "p2";
+const QUILL = "p4";
+
+describe("audio files", () => {
+  const effects = content.sounds.sounds.flatMap((s) =>
+    Array.from({ length: s.takes }, (_, i) => `effects/${s.id}-${i + 1}.mp3`),
+  );
+  const voices = spokenLines(content).map((l) => voiceFile(content, l.speaker, l.text));
+
+  it("every effect and every line a companion can say has its file", () => {
+    expect([...effects, ...voices].filter((f) => !existsSync(new URL(f, AUDIO)))).toEqual([]);
+  });
+  it("no recording is left over from a line that has changed", () => {
+    const known = new Set([...effects, ...voices]);
+    const files = readdirSync(AUDIO, { recursive: true, encoding: "utf8" })
+      .map((f) => f.replaceAll("\\", "/"))
+      .filter((f) => f.endsWith(".mp3"));
+    expect(files.filter((f) => !known.has(f))).toEqual([]);
+  });
+  it("whatever companions say in a whole fight has a recording", () => {
+    const known = new Set(voices);
+    const said = new Set<string>();
+    const trio = ["shieldbearer-recruit", "evoker-recruit", "chaplain-recruit"];
+    for (const companions of [fight.companions, trio]) {
+      let s = begin(companions, 3);
+      const rng = createRng(5);
+      while (s.combat.winner === null && s.time < 120) {
+        const step = stepBrawl(content, s, autoBrawlInput(content, s, rng), 2);
+        s = step.state;
+        for (const cue of cuesFor(content, s, step.events))
+          if (cue.type === "voice") said.add(cue.file);
+      }
+    }
+    expect(said.size).toBeGreaterThan(5);
+    expect([...said].filter((f) => !known.has(f))).toEqual([]);
+  });
+});
+
+describe("what a fight sounds like", () => {
+  const cues = (...events: BrawlEvent[]) => cuesFor(content, state, events);
+  const { sides } = content.sounds;
+
+  it("the player's own blows are louder than the companions'", () => {
+    expect(cues({ type: "moveStarted", unit: LEADER, move: "blade-1", seconds: 0.1 })).toEqual([
+      { type: "sound", sound: "blade-swing", volume: sides.leader, at: LEADER },
+    ]);
+    expect(cues({ type: "moveStruck", unit: DORN, move: "dorn-strike", hit: [] })).toEqual([
+      { type: "sound", sound: "blade-swing", volume: sides.companions, at: DORN },
+    ]);
+    expect(sides.leader).toBeGreaterThan(sides.companions);
+  });
+  it("a long spell swells until it falls or is given up", () => {
+    const start = cues({ type: "moveStarted", unit: QUILL, move: "cinderfall", seconds: 8 });
+    expect(start).toContainEqual(expect.objectContaining({ type: "swell", at: QUILL, seconds: 8 }));
+    for (const end of [
+      { type: "moveStruck", unit: QUILL, move: "cinderfall", hit: [] },
+      { type: "moveStopped", unit: QUILL, move: "cinderfall" },
+      { type: "downed", unit: QUILL },
+    ] as const)
+      expect(cues(end as BrawlEvent)).toContainEqual({ type: "stopSwell", at: QUILL });
+  });
+  it("one blow that strikes three enemies is one sound", () => {
+    const struck = structuredClone(state);
+    const body = struck.bodies[LEADER];
+    if (body) body.move = { id: "swipe", startedAt: 0, hitsAt: 0, endsAt: 1, struck: true };
+    const hit = (unit: string): BrawlEvent => ({
+      type: "damaged",
+      unit,
+      amount: 3,
+      hpAfter: 5,
+      kind: "physical",
+      source: LEADER,
+    });
+    expect(cuesFor(content, struck, [hit("m1"), hit("m2"), hit("m3")])).toHaveLength(1);
+  });
+  it("bleeding is silent", () => {
+    expect(
+      cues({ type: "damaged", unit: "m1", amount: 1, hpAfter: 5, kind: "pure", source: LEADER }),
+    ).toEqual([]);
+  });
+  it("a line is heard in the voice of whoever says it", () => {
+    expect(cues({ type: "said", unit: DORN, kind: "shelter", text: "Behind me, now!" })).toEqual([
+      { type: "voice", file: "voices/dorn/behind-me-now.mp3", kind: "shelter", at: DORN },
+    ]);
+  });
+});
+
+describe("volumes", () => {
+  const storage = (value: string) => ({ getItem: () => value, setItem: () => undefined });
+  it("are kept between visits, and damaged ones fall back to the defaults", () => {
+    expect(SOUND_SETTINGS_KEY).toContain("sound");
+    expect(loadSoundSettings(storage('{"voices":0.2,"effects":0}'))).toEqual({
+      voices: 0.2,
+      effects: 0,
+    });
+    expect(loadSoundSettings(storage('{"voices":7}'))).toEqual(DEFAULT_SOUND);
+    expect(loadSoundSettings(storage("not json"))).toEqual(DEFAULT_SOUND);
+    expect(loadSoundSettings(null)).toEqual(DEFAULT_SOUND);
+  });
+});
