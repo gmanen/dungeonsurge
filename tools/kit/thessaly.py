@@ -52,7 +52,7 @@ def unbuild(p):
 # --- what falls -------------------------------------------------------------------------------------
 
 
-def panel(a0, a1, long, off, flare, rows=19, cols=61, top=WAIST):
+def panel(a0, a1, long, off, flare, rows=13, cols=45, top=WAIST):
     """Cloth from the waist down between two angles; `long(a)` in metres."""
     a, t = np.meshgrid(np.linspace(a0, a1, cols), np.linspace(0, 1, rows))
     d = long(a) * (1 + 0.035 * np.sin(a * 0.083 + 1) + 0.02 * np.sin(a * 0.21)) * t
@@ -73,7 +73,7 @@ def coat_left():
 
 def mantle():
     """Over the left shoulder only, from the clasp in front to past the spine; longest over the arm, pointed behind."""
-    a, t = np.meshgrid(np.linspace(-14, 206, 61), np.linspace(0, 1, 21))
+    a, t = np.meshgrid(np.linspace(-14, 206, 45), np.linspace(0, 1, 15))
     point = lambda m, w: np.exp(-(((a - m) / w) ** 2))
     d = t * (0.20 + 0.13 * point(78, 45) + 0.13 * point(158, 26) - 0.05 * point(-8, 16) + 0.014 * np.sin(a * 0.14))
     shape = curve(
@@ -176,7 +176,7 @@ def coat(s):
     tone(p, [wedge(0.24, 0.5, 0.21, 1.0, 0.05), wedge(0.77, 0.45, 0.80, 1.0, 0.05), wedge(0.5, 0.35, 0.5, 1.0, 0.05, 0.02)])
     pen(p, [[(0.23, 0.55), (0.21, 0.8), (0.215, 1)], [(0.5, 0.05), (0.503, 0.5), (0.5, 1)]], 5, INK)
     p.rect(0, 0, 0.012, 1, PLUM_DARK).rect(0.988, 0, 1, 1, PLUM_DARK)
-    s.wrap(1.0, 1.40, lambda a, t: 0.016 + 0.004 * smooth(0.6, 1, t), p, rows=14, cols=49, span=(30, 330), thick=0.006, lining=inside)
+    s.wrap(1.0, 1.40, lambda a, t: 0.016 + 0.004 * smooth(0.6, 1, t), p, rows=11, cols=37, span=(30, 330), thick=0.006, lining=inside)
     # Below the waist two halves, that part behind.
     for name, start, seed, k, n in (("coat-right", coat_right, 5, 5, 6), ("coat-left", coat_left, 6, 6, 8)):
         q = hung(f"thessaly-{name}", start().shape[:2])
@@ -205,7 +205,7 @@ def coat(s):
 
 def sleeves(s):
     """Wide from the elbow on and slit there, so that the lining shows; the left one has a band of rings."""
-    x = np.concatenate([np.linspace(0.153, 0.362, 9), np.linspace(0.382, 0.555, 9)])
+    x = np.concatenate([np.linspace(0.153, 0.362, 7), np.linspace(0.385, 0.555, 8)])
     for right in (False, True):
         m = s.part.mark()
         p = s.patch(420, 520, PLUM)
@@ -216,7 +216,7 @@ def sleeves(s):
             rings(p, 0.86, 0.062, 5, width=0.018, u0=0.12, u1=0.88)
         wide = smooth(0.36, 0.555, x)
         gap = 62 * wide**1.5  # degrees: the slit, in front of the forearm
-        t = np.linspace(0, 1, 27)
+        t = np.linspace(0, 1, 21)
         rows = []
         for xi, w, g in zip(x, wide, gap):
             a = (62 + g / 2 + (360 - g) * t) * D
@@ -254,7 +254,7 @@ def forearms(s):
 
 def hood(s):
     """The hood let down: it stands round the neck, folds over outwards, and its bag lies on the back."""
-    b = np.linspace(15, 345, 61)
+    b = np.linspace(15, 345, 45)
     k = np.linspace(0, 1, 13)
     bb, kk = np.meshgrid(b, k)
     back = smooth(95, 180, np.minimum(bb, 360 - bb))
@@ -346,7 +346,7 @@ def waist(s):
     f = np.stack([f[0] * 0.97 + np.array([0, 0.24, 0]), [0, 1, 0], f[2]])
     f[0] = unit(f[0]); f[1] = unit(np.cross(f[2], f[0])); f[2] = np.cross(f[0], f[1])
     cover, pages = s.plain("#6e2f2c"), s.plain(BONE)
-    box = lambda c, size, stuff: s.part.blob(c, size, stuff, "hips", axes=f, square=(0.12, 0.12), n=8)
+    box = lambda c, size, stuff: s.part.blob(c, size, stuff, "hips", axes=f, square=(0.12, 0.12), n=5)
     box(at, (0.050, 0.068, 0.017), pages)
     for z in (-0.019, 0.019):
         box(at + f[2] * z, (0.056, 0.073, 0.0045), cover)

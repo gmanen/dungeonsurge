@@ -2,7 +2,7 @@
  * The biome look test (`pnpm dev`, then /look/): one room with every surface
  * and the reference props, under the game's own light. Only served in
  * development; it is not part of the build. `?q=&r=&zoom=` aims the camera;
- * `?who=<ready-made build>&fq=&fr=&angle=` puts one on that hex, on guard.
+ * `?who=<ready-made build>&fq=&fr=&angle=` puts one on that hex, on guard, or `&cast=0..1` that far into a spell.
  */
 import { loadContent, readyBuilds } from "@dungeonsurge/content";
 import { hexKey, type Hex, type HexKey } from "@dungeonsurge/core";
@@ -99,6 +99,7 @@ stage.onFrame(() => {
       angle: asked("angle", 1.2),
       guard: true,
       down: false,
+      windup: query.has("cast") ? { skill: true, t: asked("cast", 1) } : null,
     });
   for (const { at, radius } of place.holes) stage.shaft(at, radius);
   stage.resize(innerWidth, innerHeight);

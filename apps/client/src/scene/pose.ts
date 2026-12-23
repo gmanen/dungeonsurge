@@ -412,7 +412,7 @@ function windUp(p: Pose, style: StrikeStyle | "cast", k: number, m: Motion): voi
       const sway = Math.sin(m.time * 5) * 0.06 * k;
       to("chest", [-0.16, 0, 0]);
       to("head", [-0.14, 0, 0]);
-      to("armR", [-2.45 + sway, 0, -0.35]);
+      to("armR", [-2.4 + sway, 0, -0.62]);
       to("foreR", [-0.35, 0, 0]);
       if (!m.hold.shield) {
         to("armL", [-1.75 - sway, 0, 0.3]);
