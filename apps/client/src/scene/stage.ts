@@ -31,6 +31,7 @@ import {
 import type { Point } from "../layout.ts";
 import type { FigureSpec } from "./appearance.ts";
 import {
+  BY_FIRE,
   buildPlace,
   placeMaterials,
   UNSHADED,
@@ -106,14 +107,16 @@ interface Quality {
   ratio: number;
   shadows: number;
   lights: number;
+  /** How many of the fires throw shadows. */
+  casting: number;
   /** Whether what is low in a relief hides behind what stands out. */
   deep: boolean;
 }
 const QUALITIES: readonly Quality[] = [
-  { ratio: 2, shadows: 2048, lights: 6, deep: true },
-  { ratio: 1.25, shadows: 1024, lights: 5, deep: true },
-  { ratio: 1, shadows: 0, lights: 3, deep: false },
-  { ratio: 0.55, shadows: 0, lights: 2, deep: false },
+  { ratio: 2, shadows: 2048, lights: 6, casting: 4, deep: true },
+  { ratio: 1.25, shadows: 1024, lights: 5, casting: 2, deep: true },
+  { ratio: 1, shadows: 0, lights: 3, casting: 0, deep: false },
+  { ratio: 0.55, shadows: 0, lights: 2, casting: 0, deep: false },
 ];
 /** `?quality=0` (best) to `3` in the address fixes it, for screenshots and for comparing. */
 const ASKED = /[?&]quality=([0-3])/.exec(globalThis.location?.search ?? "")?.[1];
@@ -121,11 +124,22 @@ const ASKED = /[?&]quality=([0-3])/.exec(globalThis.location?.search ?? "")?.[1]
 const LAG_MS = 36;
 const LAG_FRAMES = 45;
 
-/** Cool shadows, warm fires: night blue from above, violet bounced from the ground. */
-const SKY = 0xb4b8e4;
-const GROUND = 0x6a5468;
-const MOON = 0xe0dcff;
-const FIRE = 0xff9a4c;
+/**
+ * Fires make the picture: what they do not reach is left to a faint night
+ * blue, just enough to tell shapes apart. The moon is the one light with a
+ * direction everywhere: it models what stands in the dark, and the figures'
+ * two tones follow it.
+ */
+const SKY = 0x929ed0;
+const GROUND = 0x3a2c44;
+const SKY_LIGHT = 0.9;
+const MOON = 0xc6cdf6;
+const MOON_LIGHT = 1.35;
+const FIRE = 0xffa35c;
+/** A lamp that goes from one fire to another dims and lights up again at this rate per second. */
+const KINDLE = 5;
+/** How far from a fire things throw shadows, in scene units. */
+const SHADOW_REACH = 8;
 const NIGHT = 0x000000;
 
 /** One small triangle with all that the surfaces' shaders read. */
@@ -187,12 +201,23 @@ export function createStage(): Stage {
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 220);
   const view: IsoView = { x: 0, y: 0, zoom: 1, width: 800, height: 600 };
 
-  const sky = new HemisphereLight(SKY, GROUND, 1.75);
-  const moon = new DirectionalLight(MOON, 1.7);
+  const sky = new HemisphereLight(SKY, GROUND, SKY_LIGHT);
+  const moon = new DirectionalLight(MOON, MOON_LIGHT);
   moon.shadow.bias = -0.0006;
   moon.shadow.normalBias = 0.03;
   scene.add(sky, moon, moon.target);
-  let lamps: PointLight[] = [];
+  interface Lamp {
+    light: PointLight;
+    /** The fire it stands at, by its place; a torch in hand is always the same one. */
+    fire: string | null;
+    /** 0 to 1: how far it has lit up. */
+    lit: number;
+    /** Its shadows are those of another place. */
+    stale: boolean;
+  }
+  let lamps: Lamp[] = [];
+  /** Whose shadows are drawn anew in this frame: one fire at a time. */
+  let casting = 0;
 
   const fog = createFogField();
   const ink: FigureInk = { steps: toonSteps(), fog };
@@ -231,11 +256,33 @@ export function createStage(): Stage {
     }
     if (surfaces) surfaces.surfaces.deep.value = q.deep ? 1 : 0;
     // The shaders are made for a number of lights: it changes only here.
-    for (const lamp of lamps) lamp.removeFromParent();
-    lamps = Array.from({ length: q.lights }, () => {
-      const lamp = new PointLight(FIRE, 0, 10, 1.4);
-      scene.add(lamp);
-      return lamp;
+    for (const { light } of lamps) {
+      light.removeFromParent();
+      light.dispose();
+    }
+    lamps = Array.from({ length: q.lights }, (_, i) => {
+      const light = new PointLight(FIRE, 0, 10, 1.25);
+      if (i < q.casting) {
+        light.castShadow = true;
+        light.shadow.mapSize.set(512, 512);
+        light.shadow.camera.near = 0.6;
+        light.shadow.bias = -0.004;
+        light.shadow.normalBias = 0.04;
+        light.shadow.radius = 3;
+        light.shadow.autoUpdate = false;
+        // Shadows end before the light does: far out it is faint, and there is much to draw.
+        const { shadow } = light;
+        const frustum = shadow.getFrustum.bind(shadow);
+        shadow.getFrustum = () => {
+          const near = frustum();
+          const far = near.planes[5]!;
+          far.constant -= Math.max(0, light.distance - SHADOW_REACH);
+          return near;
+        };
+        shadow.camera.layers.set(BY_FIRE);
+      }
+      scene.add(light);
+      return { light, fire: null, lit: 0, stale: true };
     });
   }
   applyQuality();
@@ -318,7 +365,17 @@ export function createStage(): Stage {
     return entry.figure;
   }
 
+  /** Figures that throw shadows by firelight already. */
+  const shadowed = new WeakSet<Figure>();
+
   function moveFigures(seconds: number): void {
+    for (const { figure: f } of figures.values()) {
+      if (shadowed.has(f) || !f.loaded) continue;
+      shadowed.add(f);
+      f.root.traverse((o) => {
+        if (o.castShadow) o.layers.enable(BY_FIRE);
+      });
+    }
     for (const [key, entry] of figures) {
       const state = requests.get(key);
       entry.figure.root.visible = state !== undefined;
@@ -346,18 +403,53 @@ export function createStage(): Stage {
     const lit = lighting
       .map((f) => ({ f, d: Math.hypot(f.at[0] - cx, f.at[2] - cz) / f.weight }))
       .sort((a, b) => a.d - b.d);
+    // A lamp stays with its fire as long as that is among the nearest, so that light and
+    // shadows do not jump as the camera glides.
+    const nameOf = (f: Fire) => (f.hand ? "hand" : f.at.map((v) => v.toFixed(1)).join());
+    const wanted = new Map(lit.slice(0, lamps.length).map(({ f }) => [nameOf(f), f]));
+    const free = [...wanted.keys()].filter((name) => !lamps.some((l) => l.fire === name));
+    casting = (casting + 1) % Math.max(1, quality().casting);
     lamps.forEach((lamp, i) => {
-      const f = lit[i]?.f;
+      const { light } = lamp;
+      const kept = lamp.fire !== null && wanted.has(lamp.fire);
+      if (!kept) {
+        lamp.lit = Math.max(0, lamp.lit - KINDLE * seconds);
+        if (lamp.lit > 0 && seconds > 0) {
+          light.intensity *= Math.exp(-KINDLE * seconds * 2);
+          return;
+        }
+        lamp.fire = free.shift() ?? null;
+        lamp.stale = true;
+      }
+      const f = lamp.fire === null ? undefined : wanted.get(lamp.fire);
       if (!f) {
-        lamp.intensity = 0;
+        light.intensity = 0;
         return;
       }
+      lamp.lit = seconds > 0 ? Math.min(1, lamp.lit + KINDLE * seconds) : 1;
       const [x, y, z] = f.at;
+      if (light.castShadow) {
+        // Shadows stand still unless the fire or somebody near it moves.
+        const watched =
+          f.hand ||
+          [...figures.values()].some(
+            ({ last: s }) =>
+              s && Math.hypot(s.x / WORLD_HEX - x, s.y / WORLD_HEX - z) < f.radius * 2 + 2,
+          );
+        // While all is got ready, everything is drawn whether it is near or not: one fire will do.
+        const due = phase === "play" ? lamp.stale : lamp.stale && i === 0;
+        if (due || (i === casting && phase === "play" && (watched || Math.random() < 0.03))) {
+          light.shadow.needsUpdate = true;
+          lamp.stale = false;
+        }
+      }
       const flicker =
         1 + Math.sin(clock * 11 + x * 3) * 0.05 + Math.sin(clock * 17.3 + z * 5) * 0.05;
-      lamp.position.set(x, y + (f.hand ? 1.7 : 0.35), z);
-      lamp.distance = f.radius * 2.4 + 2;
-      lamp.intensity = (4.5 + f.radius * 2) * flicker;
+      // One in hand hangs a little nearer to the camera, to light the sides of the figures it sees.
+      const lead = f.hand ? 1.1 : 0;
+      light.position.set(x - AWAY.x * lead, y + (f.hand ? 1.7 : 0.35), z - AWAY.y * lead);
+      light.distance = f.radius * 3 + 4;
+      light.intensity = (9 + f.radius * 3) * (f.hand ? 1.35 : 1) * flicker * lamp.lit;
     });
     fires.forEach((f, i) => {
       const [x, y, z] = f.at;

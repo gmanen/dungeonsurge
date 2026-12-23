@@ -11,10 +11,13 @@ import {
   limb,
   put,
   ring,
+  rock,
   scatter,
   tube,
   type Placement,
+  type Triple,
 } from "../shapes.ts";
+import { rope } from "./craft.ts";
 import {
   DARK_OAK,
   GOLD,
@@ -44,19 +47,61 @@ const plank = (wide: number, long: number, thick: number, salt: number): BufferG
   );
 
 const nail = (b: SceneryBuilder, geometry: Placement, outer: Placement): void =>
-  void b.add("iron", put(ball(0.014, 6), geometry), LIGHT_IRON, outer);
+  void b.add("iron", put(rock(0.016), geometry), LIGHT_IRON, outer);
 
 /** A crate `s` across: boards on every side, a frame over them, nails at the corners. */
-export function nailedCrate(b: SceneryBuilder, s: number, place: Placement, salt: number): void {
+export function nailedCrate(
+  b: SceneryBuilder,
+  s: number,
+  place: Placement,
+  salt: number,
+  open = false,
+): void {
   const h = s / 2;
   // Dark inside, seen between the boards.
-  b.add("plain", box(s * 0.93, s * 0.93, s * 0.93), "#1a1114", place);
+  const deep = s * (open ? 0.6 : 0.93);
+  b.add(
+    "plain",
+    put(box(s * 0.93, deep, s * 0.93), { at: [0, deep / 2 - s * 0.465, 0] }),
+    "#1a1114",
+    place,
+  );
+  // Straps of iron round the corners, bent over the frame.
+  const strap = s * 0.2;
+  for (const x of [-1, 1])
+    for (const z of [-1, 1])
+      for (const y of [-1, 1]) {
+        const at = (dx: number, dy: number, dz: number): Triple => [
+          x * (h + 0.034 - dx),
+          y * (h - 0.05 - dy),
+          z * (h + 0.034 - dz),
+        ];
+        b.add("iron", put(box(strap, 0.05, 0.01), { at: at(strap / 2, 0, 0) }), IRON, place);
+        b.add("iron", put(box(0.01, 0.05, strap), { at: at(0, 0, strap / 2) }), IRON, place);
+        nail(b, { at: at(strap * 0.75, 0, -0.004), scale: 1.2 }, place);
+        nail(b, { at: at(-0.004, 0, strap * 0.75), scale: 1.2 }, place);
+      }
+  // Rope handles on two sides, knotted through the boards.
+  if (s > 0.6)
+    for (const x of [-1, 1]) {
+      const out = h + 0.03;
+      const grip: Triple[] = [
+        [x * out, 0.07, -0.13],
+        [x * (out + 0.035), 0.01, -0.09],
+        [x * (out + 0.045), -0.05, 0],
+        [x * (out + 0.035), 0.01, 0.09],
+        [x * out, 0.07, 0.13],
+      ];
+      b.add("cloth", rope(grip, 0.016), "#a98a58", place);
+      for (const z of [-0.13, 0.13])
+        b.add("cloth", put(ball(0.027, 9), { at: [x * out, 0.07, z] }), "#a98a58", place);
+    }
   const sides: Array<[number, number, number]> = [
     [0, 0, 0],
     [0, Math.PI / 2, 0],
     [0, Math.PI, 0],
     [0, -Math.PI / 2, 0],
-    [-Math.PI / 2, 0, 0],
+    ...(open ? [] : [[-Math.PI / 2, 0, 0] as [number, number, number]]),
   ];
   const frame = s * 0.13;
   sides.forEach((turn, side) => {
@@ -187,6 +232,17 @@ export function stavedBarrel(
     const low = belly(t - wide / 2 / high) + 0.031;
     const top = belly(t + wide / 2 / high) + 0.031;
     b.add("iron", put(tube(top, low, wide, 30), { at: [0, t * high, 0] }), IRON, place);
+    // Rolled edges, and the end of the band riveted over its beginning.
+    for (const [r, y] of [
+      [low, -wide / 2],
+      [top, wide / 2],
+    ] as const)
+      b.add(
+        "iron",
+        put(ring(r - 0.001, 0.0055, 30), { turn: [Math.PI / 2, 0, 0], at: [0, t * high + y, 0] }),
+        LIGHT_IRON,
+        place,
+      );
     const a = scatter(salt, Math.round(t * 10), 843) * 6;
     for (const side of [-0.05, 0.05])
       nail(
@@ -309,11 +365,26 @@ export function boundChest(b: SceneryBuilder, open: boolean, gold: boolean): voi
     for (const y of [0.08, 0.2, 0.34]) nail(b, { at: [x, y, deep / 2 + 0.018], scale: 1.2 }, {});
   };
   for (const x of [-0.3, 0.3]) strap(x, 0.02);
-  for (const x of [-1, 1])
-    for (const z of [-1, 1])
-      b.add("iron", box(0.05, high + 0.01, 0.05), metal, {
-        at: [x * (wide / 2 - 0.018), 0.21, z * (deep / 2 - 0.018)],
-      });
+  for (const x of [-1, 1]) {
+    for (const z of [-1, 1]) {
+      const [cx, cz] = [x * (wide / 2 - 0.018), z * (deep / 2 - 0.018)];
+      b.add("iron", box(0.05, high + 0.01, 0.05), metal, { at: [cx, 0.21, cz] });
+      // Feet, and flat caps over the corners with a rivet in each arm.
+      b.add("iron", put(ball(0.04, 12), { scale: [1, 0.8, 1] }), metal, { at: [cx, 0.02, cz] });
+      for (const y of [0.075, 0.355]) {
+        b.add("iron", box(0.13, 0.06, 0.012), metal, {
+          at: [cx - x * 0.05, y, z * (deep / 2 + 0.01)],
+        });
+        nail(b, { at: [cx - x * 0.085, y, z * (deep / 2 + 0.018)], scale: 1.1 }, {});
+      }
+    }
+    // A ring to lift it by.
+    b.add("iron", box(0.014, 0.08, 0.07), metal, { at: [x * (wide / 2 + 0.006), 0.27, 0] });
+    b.add("iron", ring(0.058, 0.0105, 18), IRON, {
+      at: [x * (wide / 2 + 0.028), 0.225, 0],
+      turn: [0, Math.PI / 2, x * 0.2],
+    });
+  }
   for (const z of [-1, 1])
     b.add("iron", box(wide + 0.02, 0.035, 0.03), metal, { at: [0, 0.03, z * (deep / 2)] });
   if (open) return;

@@ -26,7 +26,15 @@ import {
 } from "three";
 
 /** Texels a side of each surface. */
-export const SURFACES = { slabs: 2048, rock: 1024, rubble: 1024, timber: 1024, iron: 512 } as const;
+export const SURFACES = {
+  slabs: 2048,
+  rock: 1024,
+  rubble: 1024,
+  timber: 1024,
+  iron: 512,
+  grain: 512,
+  cloth: 512,
+} as const;
 export type SurfaceKind = keyof typeof SURFACES;
 
 export interface Relief {
@@ -149,11 +157,19 @@ export function loadSurfaces(renderer: WebGLRenderer, simple: boolean): Surfaces
  * through. With `depth` (in scene units) the relief has real depth: what
  * is low is hidden behind what stands out, as the camera looks.
  */
+/** What `lay` may add to a surface. */
+export interface Laying {
+  /** How deep the relief is, in scene units. */
+  depth?: number;
+  /** Stone's fine grain over it, this many times as small as the surface itself. */
+  grain?: { relief: Relief; times: number };
+}
+
 export function lay<M extends MeshStandardMaterial | MeshLambertMaterial>(
   material: M,
   relief: Relief,
   deep: IUniform<number>,
-  depth = 0,
+  { depth = 0, grain }: Laying = {},
 ): M {
   const fog = material.onBeforeCompile;
   const key = material.customProgramCacheKey();
@@ -164,6 +180,7 @@ export function lay<M extends MeshStandardMaterial | MeshLambertMaterial>(
       uShape: relief.shape,
       uDepth: { value: depth },
       uDeep: deep,
+      ...(grain && { uGrain: grain.relief.shape, uTimes: { value: grain.times } }),
     });
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec2 vSurface;")
@@ -176,7 +193,8 @@ export function lay<M extends MeshStandardMaterial | MeshLambertMaterial>(
         uniform sampler2D uColor;
         uniform sampler2D uShape;
         uniform float uDepth;
-        uniform float uDeep;`,
+        uniform float uDeep;
+        ${grain ? "uniform sampler2D uGrain; uniform float uTimes;" : ""}`,
       )
       .replace(
         "#include <map_fragment>",
@@ -215,7 +233,13 @@ export function lay<M extends MeshStandardMaterial | MeshLambertMaterial>(
         }
         vec4 dsColor = textureGrad(uColor, dsUv, dsX, dsY);
         vec4 dsShape = textureGrad(uShape, dsUv, dsX, dsY);
-        diffuseColor.rgb *= dsColor.rgb;`,
+        diffuseColor.rgb *= dsColor.rgb;
+        ${
+          grain
+            ? `vec4 dsGrain = textureGrad(uGrain, dsUv * uTimes, dsX * uTimes, dsY * uTimes);
+        diffuseColor.rgb *= 0.62 + dsGrain.a * 0.76;`
+            : ""
+        }`,
       )
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = dsShape.b;")
       .replace(
@@ -226,10 +250,12 @@ export function lay<M extends MeshStandardMaterial | MeshLambertMaterial>(
           float most = max(dot(t, t), dot(b, b));
           float k = most > 0.0 ? inversesqrt(most) : 0.0;
           vec2 slope = dsShape.xy * 2.0 - 1.0;
+          ${grain ? "slope += (dsGrain.xy * 2.0 - 1.0) * 0.6;" : ""}
           normal = normalize(t * k * slope.x + b * k * slope.y + dsN * sqrt(max(0.05, 1.0 - dot(slope, slope))));
         }`,
       );
   };
-  material.customProgramCacheKey = () => `${key}-laid-${depth > 0 ? "deep" : "flat"}`;
+  material.customProgramCacheKey = () =>
+    `${key}-laid-${depth > 0 ? "deep" : "flat"}${grain ? "-grain" : ""}`;
   return material;
 }

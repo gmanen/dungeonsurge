@@ -99,11 +99,32 @@ export function bend(geometry: BufferGeometry, f: (v: Vector3) => void): BufferG
   return geometry;
 }
 
-/** One colour over the whole geometry, as a vertex attribute (linear). */
+/**
+ * Changes every vertex with `f`, which also says how much light and dirt leave
+ * of the colour there: 0 deep in a hollow, 1 in the open. Points that lie
+ * together stay together.
+ */
+export function sculpt(geometry: BufferGeometry, f: (v: Vector3) => number): BufferGeometry {
+  geometry.deleteAttribute("uv");
+  geometry.deleteAttribute("normal");
+  const merged = mergeVertices(geometry, 1e-4);
+  const shade: number[] = [];
+  bend(merged, (v) => void shade.push(f(v)));
+  merged.setAttribute("shade", new BufferAttribute(new Float32Array(shade), 1));
+  return merged;
+}
+
+/** One colour over the whole geometry, as a vertex attribute (linear), under what `sculpt` shaded. */
 export function paint(geometry: BufferGeometry, color: Color): BufferGeometry {
   const count = geometry.getAttribute("position").count;
   const colors = new Float32Array(count * 3);
-  for (let i = 0; i < count; i++) color.toArray(colors, i * 3);
+  const shade = geometry.getAttribute("shade");
+  for (let i = 0; i < count; i++) {
+    const k = shade ? shade.getX(i) : 1;
+    colors[i * 3] = color.r * k;
+    colors[i * 3 + 1] = color.g * k;
+    colors[i * 3 + 2] = color.b * k;
+  }
   geometry.setAttribute("color", new BufferAttribute(colors, 3));
   return geometry;
 }
@@ -111,24 +132,25 @@ export function paint(geometry: BufferGeometry, color: Color): BufferGeometry {
 /** Texture coordinates from the position, along whichever axis each face looks. */
 export function boxUv(geometry: BufferGeometry, scale: number): BufferGeometry {
   const flat = geometry.index ? geometry.toNonIndexed() : geometry;
-  const p = flat.getAttribute("position");
-  const uv = new Float32Array(p.count * 2);
-  const a = new Vector3();
-  const b = new Vector3();
-  const c = new Vector3();
-  for (let i = 0; i < p.count; i += 3) {
-    a.fromBufferAttribute(p, i);
-    b.fromBufferAttribute(p, i + 1);
-    c.fromBufferAttribute(p, i + 2);
-    const n = b.clone().sub(a).cross(c.clone().sub(a));
-    const x = Math.abs(n.x);
-    const y = Math.abs(n.y);
-    const z = Math.abs(n.z);
-    [a, b, c].forEach((v, k) => {
-      const [s, t] = y >= x && y >= z ? [v.x, v.z] : x >= z ? [v.z, v.y] : [v.x, v.y];
-      uv[(i + k) * 2] = s * scale;
-      uv[(i + k) * 2 + 1] = t * scale;
-    });
+  const p = flat.getAttribute("position").array;
+  const uv = new Float32Array((p.length / 3) * 2);
+  const at = (i: number) => p[i] as number;
+  for (let i = 0; i < p.length; i += 9) {
+    const [ax, ay, az] = [at(i), at(i + 1), at(i + 2)];
+    const [ux, uy, uz] = [at(i + 3) - ax, at(i + 4) - ay, at(i + 5) - az];
+    const [vx, vy, vz] = [at(i + 6) - ax, at(i + 7) - ay, at(i + 8) - az];
+    const x = Math.abs(uy * vz - uz * vy);
+    const y = Math.abs(uz * vx - ux * vz);
+    const z = Math.abs(ux * vy - uy * vx);
+    const top = y >= x && y >= z;
+    const s = top || x < z ? 0 : 2;
+    const t = top ? 2 : 1;
+    for (let k = 0; k < 3; k++) {
+      const from = i + k * 3;
+      const to = (from / 3) * 2;
+      uv[to] = at(from + s) * scale;
+      uv[to + 1] = at(from + t) * scale;
+    }
   }
   flat.setAttribute("uv", new BufferAttribute(uv, 2));
   return flat;
@@ -148,6 +170,11 @@ export function join(
     for (const g of flat) {
       const from = g.getAttribute(name);
       if (!from) throw new Error(`a part has no "${name}"`);
+      if (from.itemSize === size && from instanceof BufferAttribute) {
+        data.set(from.array, offset);
+        offset += from.count * size;
+        continue;
+      }
       for (let i = 0; i < from.count; i++) {
         for (let k = 0; k < size; k++) data[offset++] = from.getComponent(i, k);
       }

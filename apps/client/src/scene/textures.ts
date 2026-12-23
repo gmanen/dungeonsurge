@@ -192,6 +192,18 @@ export function blot(): DataTexture {
   return painted(data, size);
 }
 
+/** The dark under a thing that stands on the floor: a soft round, its strength in the alpha. */
+export function contact(): DataTexture {
+  const size = 64;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const r = Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2) / (size / 2);
+      data[(y * size + x) * 4 + 3] = 255 * clamp(1 - r) ** 1.4 * 0.95;
+    }
+  return painted(data, size);
+}
+
 /** The steps of cel shading: a dark side, a mid tone, the light. */
 export function toonSteps(): DataTexture {
   const data = new Uint8Array([96, 96, 150, 205, 255, 255]);

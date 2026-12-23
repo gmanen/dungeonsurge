@@ -1,6 +1,6 @@
 /**
- * The workshop where a place's surfaces are made: slabs, rock, rubble, timber
- * and iron. Each is worked out in two steps, the way a sculptor and then a
+ * The workshop where a place's surfaces are made: slabs, rock, rubble, timber,
+ * iron and cloth, and the fine grain laid over all stone. Each is worked out in two steps, the way a sculptor and then a
  * painter would do it:
  *
  *  1. carve: how high every point stands, and what it is (which stone, how
@@ -33,11 +33,13 @@ import { FLOOR_BOND, FLOOR_RUIN } from "../src/scene/textures.ts";
 
 /** How steep the relief is drawn. */
 const STEEP: Record<SurfaceKind, number> = {
-  slabs: 0.013,
-  rock: 0.02,
-  rubble: 0.035,
-  timber: 0.009,
-  iron: 0.006,
+  slabs: 0.016,
+  rock: 0.026,
+  rubble: 0.036,
+  timber: 0.012,
+  iron: 0.007,
+  grain: 0.011,
+  cloth: 0.01,
 };
 
 const VERTEX = /* glsl */ `
@@ -124,7 +126,12 @@ float skin(vec2 uv, int n, int seed) {
   float pits = 1.0 - smoothstep(0.0, 0.32, cells(bent, ivec2(n * 14), seed + 14).y);
   pits *= ramp(0.5, 0.66, noise(uv, ivec2(n * 3), seed + 17));
   float grit = fbm(uv, n * 40, seed + 20, 3);
-  return swell * 0.42 + flake * 0.42 + grit * 0.16 - pits * 0.16;
+  // Pores, close together where the stone is soft, and long scratches.
+  float pores = 1.0 - smoothstep(0.08, 0.36, cells(bent, ivec2(n * 34), seed + 24).y);
+  pores *= ramp(0.42, 0.62, noise(uv, ivec2(n * 4), seed + 27));
+  vec2 s = vec2(uv.x + uv.y, uv.y - uv.x);
+  float scratch = ramp(0.76, 0.9, noise(s, ivec2(n * 5, n * 44), seed + 29)) * ramp(0.5, 0.64, noise(uv, ivec2(n * 2), seed + 30));
+  return swell * 0.4 + flake * 0.44 + grit * 0.24 - pits * 0.2 - pores * 0.11 - scratch * 0.1;
 }
 
 void slabs() {
@@ -294,12 +301,46 @@ void iron() {
   what = vec4(1.0, rust, fbm(at, 4, 609, 3), crust);
 }
 
+/** Grains of sand and mineral, seen from close: laid many times over a surface. */
+void grain() {
+  vec2 bent = at + (vec2(noise(at, ivec2(40), 700), noise(at, ivec2(40), 701)) - 0.5) * 0.012;
+  vec3 coarse = cells(bent, ivec2(64), 702);
+  vec3 fine = cells(bent, ivec2(150), 705);
+  float h = 0.5 + (coarse.z - 0.5) * 0.3 * smoothstep(0.02, 0.2, coarse.x) + (fine.z - 0.5) * 0.34 * smoothstep(0.02, 0.25, fine.x);
+  // Pocks of every size, in clusters.
+  vec3 hole = cells(bent + (vec2(fbm(at, 50, 715, 2), fbm(at, 50, 716, 2)) - 0.5) * 0.02, ivec2(30), 708);
+  float wide = 0.08 + pow(hole.z, 3.0) * 0.4;
+  float pock = (1.0 - smoothstep(wide * 0.4, wide, hole.y)) * ramp(0.45, 0.62, noise(at, ivec2(5), 714)) * 0.8;
+  h += (fbm(at, 12, 711, 3) - 0.5) * 0.3 - pock * 0.4;
+  height = vec4(h, 0.0, 0.0, 0.0);
+  what = vec4(1.0, fine.z, coarse.z, 0.0);
+}
+
+/** Plain weave of uneven thread, worn thin in places. */
+void cloth() {
+  float n = 64.0;
+  vec2 w = at + (vec2(fbm(at, 8, 800, 3), fbm(at, 8, 801, 3)) - 0.5) * 0.01;
+  vec2 x = w * n;
+  ivec2 i = ivec2(floor(x));
+  vec2 f = fract(x) - 0.5;
+  bool over = ((i.x + i.y) & 1) == 0;
+  float across = over ? f.x : f.y;
+  float along = over ? f.y : f.x;
+  float thread = hash(wrap(ivec2(over ? i.x : i.y, over ? 1 : 2), ivec2(64)), 803);
+  float h = sqrt(max(0.0, 1.0 - pow(across * (2.1 + thread * 0.3), 2.0))) * (0.55 + 0.45 * cos(along * 3.1416));
+  float worn = fbm(at, 5, 806, 4);
+  height = vec4(0.2 + h * 0.6 + (fbm(at, 90, 809, 2) - 0.5) * 0.25, 0.0, 0.0, 0.0);
+  what = vec4(1.0, worn, thread, 0.0);
+}
+
 void main() {
   if (kind == 0) slabs();
   else if (kind == 1) rock();
   else if (kind == 2) rubble();
   else if (kind == 3) timber();
-  else iron();
+  else if (kind == 4) iron();
+  else if (kind == 5) grain();
+  else cloth();
 }`;
 
 const PAINT = /* glsl */ `
@@ -309,9 +350,9 @@ uniform sampler2D carved;
 uniform sampler2D what;
 uniform float steep;
 uniform float texel;
-const vec3 PEACH = vec3(1.0, 0.84, 0.73);
-const vec3 GREY = vec3(0.92, 0.88, 0.84);
-const vec3 LAVENDER = vec3(0.84, 0.82, 0.95);
+const vec3 PEACH = vec3(0.98, 0.87, 0.78);
+const vec3 GREY = vec3(0.9, 0.88, 0.85);
+const vec3 LAVENDER = vec3(0.84, 0.84, 0.91);
 const vec3 EARTH = vec3(0.4, 0.29, 0.24);
 const vec3 MOSS = vec3(0.42, 0.47, 0.22);
 
@@ -344,6 +385,12 @@ void main() {
     c = vec3(0.95) * (0.8 + w.z * 0.3);
     c = mix(c, vec3(1.0, 0.56, 0.34) * (0.55 + w.w * 0.6), w.y * 0.75);
     rough = mix(0.42, 0.9, w.y);
+  } else if (kind == 5) {
+    c = vec3(0.9);
+  } else if (kind == 6) {
+    c = vec3(0.92) * (0.8 + w.z * 0.2) * (0.72 + 0.4 * ramp(0.3, 0.6, w.y));
+    c = mix(c, c * vec3(0.78, 0.68, 0.6), ramp(0.55, 0.7, fbm(at, 4, 820, 4)) * 0.7);
+    rough = 0.95;
   } else {
     float broad = fbm(at, 5, 710, 4);
     float blot = fbm(at, 22, 720, 4);
@@ -355,7 +402,18 @@ void main() {
     c = mix(c, c * vec3(0.86, 0.88, 0.98), ramp(0.5, 0.3, broad) * 0.6);
     float drying = 1.0 - smoothstep(0.0, 0.035, abs(blot - 0.55));
     c *= 1.0 - ramp(0.55, 0.62, blot) * 0.1 - drying * 0.05;
-    c *= 0.93 + fbm(at, 130, 730, 3) * 0.14;
+    c *= 0.86 + fbm(at, 130, 730, 3) * 0.28;
+    // Mineral: dark and pale specks, more in some stones than in others.
+    vec3 speck = cells(at, ivec2(kind == 0 ? 300 : 150), 740);
+    float dot_ = 1.0 - smoothstep(0.1, 0.4, speck.y);
+    c *= 1.0 - dot_ * (speck.z < 0.16 ? 0.12 + 0.16 * w.z : 0.0);
+    c = mix(c, vec3(1.0, 0.97, 0.92), dot_ * (speck.z > 0.9 ? 0.3 : 0.0));
+    // Soot and foot dirt rubbed in, and pale lichen in ragged rounds.
+    float soot = ramp(0.5, 0.72, fbm(at, 9, 750, 5));
+    c *= 1.0 - soot * 0.24;
+    vec3 round_ = cells(at + (vec2(fbm(at, 30, 760, 3), fbm(at, 30, 761, 3)) - 0.5) * 0.03, ivec2(9), 762);
+    float ring = round_.z > 0.72 ? smoothstep(0.34, 0.2, round_.y) * ramp(0.4, 0.58, fbm(at, 60, 764, 3)) : 0.0;
+    c = mix(c, vec3(0.72, 0.74, 0.62), ring * 0.5);
     // Broken faces are raw: cleaner and a touch warmer.
     c = mix(c, c * vec3(1.05, 0.97, 0.9), w.w);
     c = mix(c, EARTH * (0.72 + h.w * 0.75) * (kind == 2 ? vec3(1.0, 1.12, 1.25) : vec3(1.0)), 1.0 - w.x);

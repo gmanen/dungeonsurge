@@ -5,21 +5,24 @@
  * back to it). A model may differ by `variant`, so that two heaps of rubble
  * are not twins.
  */
+import type { Vector3 } from "three";
 import {
   ball,
   bend,
   boulder,
   box,
   cone,
-  hewn,
   limb,
+  lumps,
   put,
   ring,
   rock,
   scatter,
+  sculpt,
   tube,
   turned,
   type Placement,
+  type Triple,
 } from "../shapes.ts";
 import {
   boardColor,
@@ -30,6 +33,19 @@ import {
   stave,
   stavedBarrel,
 } from "./carpentry.ts";
+import {
+  bottle,
+  columnBase,
+  columnCapital,
+  columnShaft,
+  hanging,
+  knife,
+  rope,
+  straw,
+  supper,
+  tankard,
+  turnedStone,
+} from "./craft.ts";
 import { RELICS } from "./relics.ts";
 import { REMAINS } from "./remains.ts";
 import { STAIRS_UP } from "./stairs.ts";
@@ -48,37 +64,82 @@ import {
   bone,
   book,
   candle,
+  grained,
   skull,
   stones,
   web,
   type PropModel,
 } from "./scenery.ts";
 
-/** Where no wall can hold a torch: the stump of a column with the torch set in its top. */
+/** Where no wall can hold a torch: the stump of a column with an iron bowl set in its top. */
 const TORCH_POST: PropModel = {
   flames: [{ at: [0, 1.8, 0], size: 0.95 }],
   build(b) {
-    b.add("stone", hewn(0.78, 0.22, 0.78, 181, { round: 0.05, chipped: 0.6 }), DARK_STONE, {
-      at: [0, 0.1, 0],
-    });
-    for (let i = 0; i < 3; i++)
-      b.add("stone", hewn(0.46, 0.335, 0.46, 182 + i, { chipped: 0.55 }), i % 2 ? STONE : PALE, {
-        at: [(scatter(i, 171) - 0.5) * 0.05, 0.36 + i * 0.335, (scatter(i, 172) - 0.5) * 0.05],
-        turn: [0, (scatter(i, 173) - 0.5) * 0.25, 0],
-      });
-    b.add("stone", hewn(0.24, 0.14, 0.34, 186, { chipped: 0.8 }), PALE, {
-      at: [-0.12, 1.24, 0.04],
-      turn: [0, 0.3, 0.2],
-    });
-    b.add("iron", tube(0.12, 0.09, 0.14, 16), IRON, { at: [0, 1.25, 0] });
-    b.add("iron", ring(0.12, 0.016, 18), LIGHT_IRON, {
-      at: [0, 1.31, 0],
-      turn: [Math.PI / 2, 0, 0],
-    });
+    columnBase(b, 181);
+    columnShaft(b, 0.44, 2, 0.46, 186, true);
+    // Three bent legs carry a bowl; the torch stands in it among old ash.
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2 + 0.5;
+      const [c, s] = [Math.cos(a), Math.sin(a)];
+      const leg: Triple[] = [
+        [c * 0.24, 1.02, s * 0.24],
+        [c * 0.2, 1.16, s * 0.2],
+        [c * 0.09, 1.22, s * 0.09],
+        [c * 0.12, 1.34, s * 0.12],
+      ];
+      b.add("iron", rope(leg, 0.016), IRON);
+    }
+    b.add(
+      "iron",
+      turned(
+        [
+          [0.001, 1.24],
+          [0.09, 1.25],
+          [0.16, 1.31],
+          [0.18, 1.38],
+          [0.195, 1.385],
+          [0.195, 1.4],
+          [0.165, 1.4],
+          [0.12, 1.34],
+          [0.001, 1.33],
+        ],
+        28,
+      ),
+      IRON,
+    );
     boundTorch(b, 1.45, 0, 0);
     stones(b, 5, 0.7, 0.09, 175);
   },
 };
+
+/** A drum of the column that fell, about its own axis. */
+const FALLEN_DRUM: ReadonlyArray<readonly [number, number]> = [
+  [0.001, -0.3],
+  [0.2, -0.29],
+  [0.31, -0.24],
+  [0.315, -0.1],
+  [0.312, 0.05],
+  [0.31, 0.2],
+  [0.29, 0.22],
+  [0.001, 0.21],
+];
+
+/** A leg turned on the lathe. */
+const LEG: ReadonlyArray<readonly [number, number]> = [
+  [0.001, 0],
+  [0.035, 0],
+  [0.045, 0.03],
+  [0.03, 0.08],
+  [0.04, 0.12],
+  [0.04, 0.22],
+  [0.028, 0.25],
+  [0.043, 0.28],
+  [0.05, 0.36],
+  [0.034, 0.46],
+  [0.028, 0.5],
+  [0.042, 0.52],
+  [0.04, 0.68],
+];
 
 export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
   ...RELICS,
@@ -101,63 +162,66 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
     variants: 2,
     build(b, variant) {
       boardedTop(b, 1.34, 0.74, 0.69, 260 + variant);
-      for (const x of [-0.56, 0.56])
-        for (const z of [-0.26, 0.26])
-          b.add("wood", box(0.09, 0.66, 0.09), DARK_OAK, { at: [x, 0.33, z] });
-      b.add("wood", box(1.06, 0.07, 0.06), DARK_OAK, { at: [0, 0.2, 0] });
+      // Turned legs with square blocks where the rails go in.
+      for (const x of [-0.54, 0.54]) {
+        for (const z of [-0.26, 0.26]) {
+          b.add("wood", grained(turned(LEG, 18)), DARK_OAK, { at: [x, 0, z] });
+          for (const y of [0.16, 0.6])
+            b.add("wood", box(0.1, 0.13, 0.1), DARK_OAK, { at: [x, y, z] });
+        }
+        b.add("wood", box(0.05, 0.07, 0.46), OAK, { at: [x, 0.16, 0] });
+        b.add("wood", box(0.04, 0.1, 0.46), OAK, { at: [x, 0.6, 0] });
+      }
+      b.add("wood", box(1.14, 0.07, 0.05), OAK, { at: [0, 0.17, 0] });
+      for (const z of [-0.26, 0.26]) b.add("wood", box(1.0, 0.1, 0.035), OAK, { at: [0, 0.6, z] });
       if (variant === 0) {
         candle(b, 0.42, 0.72, -0.12, 0.13);
-        b.add("plain", box(0.3, 0.012, 0.22), "#e6d8b0", {
-          at: [-0.12, 0.725, 0.06],
-          turn: [0, 0.4, 0],
-        });
+        // A letter that will not lie flat.
+        for (const side of hanging(0.3, 0.22, (v, x, down) => {
+          v.set(x, 0.004 + (Math.abs(x) / 0.15) ** 3 * 0.035, down - 0.11);
+          return Math.abs(x) < 0.11 && Math.sin(down * 190) > 0.35 && down > 0.03 && down < 0.19
+            ? 0.5
+            : 1;
+        }))
+          b.add("plain", side, "#e6d8b0", { at: [-0.12, 0.72, 0.06], turn: [0, 0.4, 0] });
         book(b, BOOKS[0] as string, { at: [-0.42, 0.745, -0.1], turn: [0, 0.3, Math.PI / 2] });
-        b.add(
-          "iron",
-          turned(
-            [
-              [0.04, 0],
-              [0.05, 0.02],
-              [0.03, 0.06],
-              [0.055, 0.15],
-            ],
-            9,
-          ),
-          LIGHT_IRON,
-          {
-            at: [0.14, 0.72, 0.17],
-          },
-        );
+        tankard(b, [0.14, 0.718, 0.17], 0.6);
+        supper(b, [0.38, 0.718, 0.14]);
       } else {
-        b.add(
-          "plain",
-          turned(
-            [
-              [0.05, 0],
-              [0.13, 0.06],
-              [0.14, 0.09],
-            ],
-            12,
-          ),
-          "#8a5a3a",
-          {
-            at: [0.05, 0.72, 0],
-          },
-        );
-        b.add("iron", box(0.05, 0.015, 0.3), LIGHT_IRON, {
-          at: [-0.3, 0.73, 0.05],
-          turn: [0, 0.6, 0],
-        });
-        b.add("plain", box(0.3, 0.42, 0.012), CLOTH, { at: [0.44, 0.53, 0.38] });
-        b.add("plain", box(0.3, 0.012, 0.5), CLOTH, { at: [0.44, 0.725, 0.13] });
+        supper(b, [0.02, 0.718, -0.06]);
+        tankard(b, [-0.34, 0.718, -0.18], 2.4);
+        knife(b, { at: [-0.24, 0.73, 0.06], turn: [0, 0.6, 0] });
+        // A runner across the end, falling in folds over the edge.
+        const [half, top] = [0.36, 0.742];
+        for (const side of hanging(0.34, 1.16, (v, x, down) => {
+          const over = down - 0.75;
+          const fold = Math.sin(x * 38 + 0.8) * 0.5 + Math.sin(x * 21) * 0.5;
+          if (over <= 0) {
+            v.set(x, top + 0.003 + Math.max(0, fold) * 0.004, down - 0.36);
+            return 0.92 + fold * 0.08;
+          }
+          const t = Math.min(1, over / 0.2);
+          const ragged = over > 0.36 ? scatter(Math.round(x * 60), 3, 7) * 0.05 : 0;
+          v.set(x * (1 - t * 0.08), top - over + ragged, half + 0.035 + (0.012 + fold * 0.026) * t);
+          return 0.72 + fold * 0.28 * t;
+        }))
+          b.add("cloth", side, CLOTH, { at: [0.42, 0, 0] });
       }
       // A stool pulled out.
-      b.add("wood", tube(0.17, 0.17, 0.06, 10), OAK, { at: [0.2, 0.4, 0.62] });
+      b.add(
+        "wood",
+        bend(tube(0.18, 0.165, 0.055, 26), (v) => {
+          // Sat hollow.
+          if (v.y > 0) v.y -= Math.max(0, 1 - Math.hypot(v.x, v.z) / 0.17) * 0.012;
+        }),
+        OAK,
+        { at: [0.2, 0.41, 0.66] },
+      );
       for (let i = 0; i < 3; i++) {
         const a = (i / 3) * Math.PI * 2;
-        b.add("wood", tube(0.025, 0.03, 0.4, 6), DARK_OAK, {
-          at: [0.2 + Math.cos(a) * 0.12, 0.2, 0.62 + Math.sin(a) * 0.12],
-          turn: [Math.sin(a) * 0.15, 0, -Math.cos(a) * 0.15],
+        b.add("wood", grained(put(turned(LEG, 12), { scale: [0.55, 0.62, 0.55] })), DARK_OAK, {
+          at: [0.2 + Math.cos(a) * 0.15, 0, 0.66 + Math.sin(a) * 0.15],
+          turn: [-Math.sin(a) * 0.14, 0, Math.cos(a) * 0.14],
         });
       }
     },
@@ -176,10 +240,11 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
         for (let i = 0; i < 15; i++) {
           if (scatter(i, shelf, variant + 40) < 0.24) continue;
           const lean = scatter(i, shelf, variant + 41) < 0.2 ? 0.25 : 0;
+          const tall = 0.82 + scatter(i, shelf, 5) * 0.55;
           book(b, BOOKS[Math.floor(scatter(i, shelf, variant + 42) * BOOKS.length)] as string, {
-            at: [-0.56 + i * 0.08, y + 0.15 + scatter(i, shelf, 3) * 0.03, 0.03],
+            at: [-0.56 + i * 0.08, y + 0.03 + 0.12 * tall, 0.03 + scatter(i, shelf, 3) * 0.06],
             turn: [0, 0, lean],
-            scale: [1.2, 0.9 + scatter(i, shelf, 5) * 0.4, 1.1],
+            scale: [0.95 + scatter(i, shelf, 6) * 0.5, tall, 1.1],
           });
         }
       }
@@ -195,7 +260,8 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
   crate: {
     variants: 4,
     build(b, variant) {
-      const crate = (s: number, place: Placement) => nailedCrate(b, s, place, variant);
+      const crate = (s: number, place: Placement, open = false) =>
+        nailedCrate(b, s, place, variant, open);
       if (variant === 3) {
         // Stove in: a corner still stands among its boards.
         b.add("wood", box(0.72, 0.1, 0.72), DARK_OAK, { at: [0, 0.06, 0], turn: [0, 0.2, 0] });
@@ -211,9 +277,24 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
           });
         return;
       }
-      crate(0.72, { at: [variant === 2 ? 0 : -0.14, 0.38, -0.05], turn: [0, 0.15, 0] });
+      if (variant === 2) {
+        // Opened: bottles packed in straw, the lid leaning on its side.
+        crate(0.72, { at: [0, 0.38, -0.05], turn: [0, 0.15, 0] }, true);
+        straw(b, [0, 0.6, -0.05], 0.27, 60, 311);
+        for (let i = 0; i < 5; i++)
+          bottle(b, ["#3f6a4a", "#6a4a2c", "#3f6a4a", "#4a5a78", "#3f6a4a"][i] as string, {
+            at: [-0.18 + (i % 3) * 0.17, 0.5, -0.16 + Math.floor(i / 3) * 0.2],
+            turn: [(scatter(i, 312) - 0.5) * 0.4, 0, (scatter(i, 313) - 0.5) * 0.4],
+          });
+        for (let i = 0; i < 4; i++)
+          b.add("wood", box(0.16, 0.7, 0.03), boardColor(i, 314), {
+            at: [0.52 + i * 0.008, 0.33, -0.3 + i * 0.17],
+            turn: [0, Math.PI / 2 + 0.05, 0.2],
+          });
+        return;
+      }
+      crate(0.72, { at: [-0.14, 0.38, -0.05], turn: [0, 0.15, 0] });
       if (variant === 0) crate(0.46, { at: [0.48, 0.25, 0.32], turn: [0, 0.7, 0] });
-      if (variant === 2) web(b, [-0.36, 0.76, 0.32], [0.62, 0.01, 0.05], [0.02, -0.6, 0.12]);
       if (variant === 1) crate(0.5, { at: [-0.1, 1.02, -0.05], turn: [0, 0.55, 0] });
     },
   },
@@ -245,29 +326,51 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
   sack: {
     variants: 2,
     build(b, variant) {
+      /** `up` its own axis from where it stands. */
+      const raised = (p: Placement, up: number): Placement => {
+        const [x, , z] = p.at!;
+        const [, , lean] = p.turn!;
+        const s = p.scale as number;
+        return { ...p, at: [x - Math.sin(lean) * up * s, Math.cos(lean) * up * s, z] };
+      };
       const sack = (x: number, z: number, s: number, lean: number) => {
+        const place: Placement = { at: [x, 0, z], scale: s, turn: [0, x * 9, lean] };
         b.add(
-          "plain",
-          bend(ball(0.3, 12), (v) => {
-            if (v.y < -0.12) v.y = -0.16;
-            if (v.y > 0.16) {
-              v.x *= 0.5;
-              v.z *= 0.5;
-            }
+          "cloth",
+          sculpt(ball(0.3, 40), (v) => {
+            const a = Math.atan2(v.z, v.x);
+            const up = v.y / 0.3;
+            // Full and slack below, gathered in folds towards the cord, a ruff above it.
+            const fold = Math.sin(a * 11 + Math.sin(a * 3) * 1.5);
+            const neck = Math.max(0, (up - 0.1) / 0.9);
+            const slump = 1 + lumps(v.x * 5, v.y * 5, v.z * 5, 9) * 0.12 + Math.max(0, -up) * 0.12;
+            const k = slump * (1 - neck * 0.35 + fold * neck * 0.12);
+            v.x *= k;
+            v.z *= k;
+            v.y = up < -0.55 ? -0.165 : v.y * 1.12;
+            return 0.72 + 0.28 * (neck > 0 ? 0.5 + fold * 0.5 : 1);
           }),
           "#b89868",
-          { at: [x, 0.17 * s, z], scale: s, turn: [0, 0, lean] },
+          raised(place, 0.175),
         );
-        b.add("plain", cone(0.12, 0.14, 8), "#b89868", {
-          at: [x - lean * 0.35, 0.52 * s, z],
-          turn: [Math.PI, 0, lean],
-          scale: s,
-        });
-        b.add("plain", ring(0.075, 0.02, 10), DARK_OAK, {
-          at: [x - lean * 0.3, 0.46 * s, z],
-          turn: [Math.PI / 2, lean, 0],
-          scale: s,
-        });
+        b.add(
+          "cloth",
+          sculpt(tube(0.13, 0.055, 0.13, 30), (v) => {
+            const a = Math.atan2(v.z, v.x);
+            const k = 1 + Math.sin(a * 7) * 0.16 * (v.y > 0 ? 1.4 : 0.5);
+            v.x *= k;
+            v.z *= k;
+            if (v.y > 0) v.y += Math.sin(a * 4) * 0.02;
+            return v.y > 0 ? (Math.hypot(v.x, v.z) < 0.03 ? 0.2 : 1) : 0.6;
+          }),
+          "#b89868",
+          raised(place, 0.55),
+        );
+        for (const y of [0.485, 0.505])
+          b.add("cloth", ring(0.066, 0.014, 18), "#7a5c38", {
+            ...raised(place, y),
+            turn: [Math.PI / 2, lean, 0],
+          });
       };
       sack(0, 0, 1, 0.1);
       if (variant) sack(0.42, 0.16, 0.75, -0.25);
@@ -320,46 +423,29 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
   pillar: {
     variants: 3,
     build(b, variant) {
-      b.add(
-        "stone",
-        hewn(1.0, 0.22, 1.0, 190 + variant, { round: 0.05, chipped: 0.6 }),
-        DARK_STONE,
-        {
-          at: [0, 0.09, 0],
-        },
-      );
-      b.add("stone", hewn(0.84, 0.18, 0.84, 194 + variant, { round: 0.06 }), STONE, {
-        at: [0, 0.29, 0],
-      });
-      // Stacked blocks, none quite over the last.
-      const blocks = variant === 1 ? 3 : 4;
-      for (let i = 0; i < blocks; i++)
-        b.add("stone", hewn(0.62, 0.42, 0.62, 200 + i + variant * 7), i % 2 ? STONE : PALE, {
-          at: [(scatter(i, 1) - 0.5) * 0.05, 0.6 + i * 0.425, (scatter(i, 2) - 0.5) * 0.05],
-          turn: [0, (scatter(i, 3) - 0.5) * 0.12, 0],
-        });
+      columnBase(b, 190 + variant * 40);
+      columnShaft(b, 0.44, variant === 1 ? 3 : 4, 0.4, 200 + variant * 40, variant === 1);
       if (variant === 1) {
-        // Broken off: a splintered top, the rest of it on the floor.
-        for (let i = 0; i < 5; i++)
-          b.add("stone", boulder(235 + i, 0.7), i % 2 ? STONE : PALE, {
-            at: [(scatter(i, 162) - 0.5) * 0.34, 1.68, (scatter(i, 163) - 0.5) * 0.34],
-            turn: [0.3, i, 0.4 - i * 0.2],
-            scale: 0.3 + scatter(i, 161) * 0.16,
-          });
-        b.add("stone", hewn(0.56, 0.42, 0.6, 230, { chipped: 0.7, rough: 0.03 }), PALE, {
-          at: [0.56, 0.2, 0.5],
-          turn: [0.3, 0.7, 0.2],
+        // Broken off: a length of it lies beside, among its splinters.
+        const drum = put(turnedStone(FALLEN_DRUM, 235, { sides: 64, flutes: 16 }), {
+          turn: [Math.PI / 2, 0, 0],
         });
-        stones(b, 9, 0.95, 0.13, 92);
+        b.add("stone", drum, PALE, { at: [0.62, 0.29, 0.2], turn: [0.1, 0.5, 0.1] });
+        stones(b, 13, 0.95, 0.12, 92);
         return;
       }
-      if (variant === 2) web(b, [0.32, 2.1, 0.34], [-0.6, 0, 0.03], [0.1, -0.7, 0.14]);
-      b.add("stone", hewn(0.78, 0.15, 0.78, 240 + variant, { round: 0.05 }), STONE, {
-        at: [0, 2.17, 0],
-      });
-      b.add("stone", hewn(0.94, 0.18, 0.94, 244 + variant, { chipped: 0.6 }), DARK_STONE, {
-        at: [0, 2.32, 0],
-      });
+      if (variant === 2) {
+        // An old crack held together with iron.
+        for (const y of [1.12, 1.3]) {
+          b.add("iron", tube(0.335, 0.338, 0.05, 40), IRON, { at: [0, y, 0] });
+          for (let i = 0; i < 6; i++)
+            b.add("iron", ball(0.018, 8), LIGHT_IRON, {
+              at: [Math.cos(i * 1.047) * 0.338, y, Math.sin(i * 1.047) * 0.338],
+            });
+        }
+        web(b, [0.32, 2.1, 0.34], [-0.6, 0, 0.03], [0.1, -0.7, 0.14]);
+      }
+      columnCapital(b, 2.02, 240 + variant * 40);
       stones(b, 5, 0.85, 0.09, 91);
     },
   },
@@ -497,23 +583,40 @@ export const WALL_DRESSING: readonly PropModel[] = [
         at: [0, 1.95, 0.07],
         turn: [0, 0, Math.PI / 2],
       });
-      b.add(
-        "plain",
-        bend(box(0.6, 1.1, 0.02), (v) => {
-          if (v.y < -0.5) v.y += Math.abs(v.x) < 0.05 ? 0 : 0.18;
-        }),
-        CLOTH,
-        { at: [0, 1.4, 0.06] },
-      );
-      b.add("plain", box(0.62, 0.07, 0.024), GOLD, { at: [0, 1.84, 0.064] });
-      b.add("plain", box(0.2, 0.2, 0.024), GOLD, {
-        at: [0, 1.45, 0.064],
-        turn: [0, 0, Math.PI / 4],
-      });
-      b.add("plain", box(0.1, 0.1, 0.03), CLOTH, {
-        at: [0, 1.45, 0.067],
-        turn: [0, 0, Math.PI / 4],
-      });
+      /** How it hangs: in soft folds, deeper towards the hem. */
+      const fold = (x: number, down: number) =>
+        Math.sin(x * 19 + Math.sin(down * 3) * 0.7) * (0.2 + down * 0.8);
+      const lay = (v: Vector3, x: number, down: number, out: number): number => {
+        const deep = fold(x, down);
+        v.set(x * (1 - down * 0.05), 1.95 - down, 0.075 + out + deep * 0.03);
+        return 0.7 + deep * 0.34 - Math.min(0.2, down * 0.12);
+      };
+      // The field, its hem torn into tails.
+      for (const side of hanging(0.62, 1.2, (v, x, down) => {
+        const tails = 0.16 * Math.abs(Math.sin(x * 15.2)) + scatter(Math.round(x * 33), 5) * 0.1;
+        return lay(v, x, down > 0.9 ? 0.9 + (down - 0.9) * (1 - tails * 3) : down, 0);
+      }))
+        b.add("cloth", side, CLOTH);
+      for (const at of [0.06, 0.82])
+        b.add("cloth", hanging(0.6, 0.045, (v, x, down) => lay(v, x, at + down, 0.007))[0]!, GOLD);
+      // A sword under a crescent, sewn on.
+      const sewn = (wide: number, high: number, at: number, bow = 0) =>
+        b.add(
+          "cloth",
+          hanging(wide, high, (v, x, down) =>
+            lay(v, x, at + down + (bow ? Math.cos((x / wide) * 3.1) * bow : 0), 0.009),
+          )[0]!,
+          GOLD,
+        );
+      sewn(0.045, 0.42, 0.26);
+      sewn(0.18, 0.035, 0.36);
+      sewn(0.3, 0.05, 0.6, 0.09);
+      // Rings hold it to the pole.
+      for (const x of [-0.24, 0, 0.24])
+        b.add("iron", ring(0.034, 0.007, 12), LIGHT_IRON, {
+          at: [x, 1.945, 0.07],
+          turn: [0, Math.PI / 2, 0],
+        });
     },
   },
   {

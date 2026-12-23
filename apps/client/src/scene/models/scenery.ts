@@ -13,16 +13,20 @@ import {
   hewn,
   join,
   paint,
+  lumps,
   put,
   scatter,
+  sculpt,
   tube,
+  turned,
   type Placement,
   type Triple,
 } from "../shapes.ts";
 import { ROCK_TILES } from "../masonry.ts";
 
 /** What a part is made of: which material draws it. */
-export type Matter = "stone" | "wood" | "iron" | "plain" | "glow" | "web" | "stain" | "shine";
+export type Matter =
+  "stone" | "wood" | "iron" | "cloth" | "plain" | "glow" | "web" | "stain" | "shade" | "shine";
 
 export type Scenery = Partial<Record<Matter, BufferGeometry>>;
 
@@ -38,15 +42,17 @@ const UV_SCALE: Record<Matter, number> = {
   stone: ROCK_TILES,
   wood: 0.8,
   iron: 0.9,
+  cloth: 1.5,
   plain: 1,
   glow: 1,
   web: 1,
   stain: 1,
+  shade: 1,
   shine: 1,
 };
 
 /** What is drawn with a surface of its own (surfaces.ts). */
-const WORKED: ReadonlySet<Matter> = new Set(["stone", "wood", "iron"]);
+const WORKED: ReadonlySet<Matter> = new Set(["stone", "wood", "iron", "cloth"]);
 
 /** Dirt and shadow gather at the foot of whatever stands on the floor. */
 function grime(part: BufferGeometry): void {
@@ -91,7 +97,7 @@ export class SceneryBuilder {
       });
     } else if (size && matter === "wood") shape = board(...size, salt);
     const mapped =
-      matter === "web" || matter === "stain" || shape.userData.mapped
+      matter === "web" || matter === "stain" || matter === "shade" || shape.userData.mapped
         ? shape
         : boxUv(shape, UV_SCALE[matter]);
     const part = put(paint(mapped, new Color(color)), place);
@@ -144,14 +150,14 @@ export const STONE = "#a89c98";
 export const PALE = "#c4b8b4";
 /** Warm like most of the masonry's blocks: what breaks off a wall looks like the wall. */
 export const WARM_STONE = "#b89a86";
-export const DARK_STONE = "#7f7684";
+export const DARK_STONE = "#7d767a";
 export const OAK = "#a8693c";
 export const DARK_OAK = "#6e4428";
 export const PALE_WOOD = "#c08850";
 export const IRON = "#4c4a58";
 export const LIGHT_IRON = "#7a7888";
 export const GOLD = "#e0aa38";
-export const BONE = "#e2d8bd";
+export const BONE = "#cfc09a";
 export const CLOTH = "#a02c34";
 
 /** A fragment of a block, about a unit across: split faces, no two alike. `detail`: how finely it is made. */
@@ -192,6 +198,7 @@ export const stain = (
   v: Triple,
   color: string,
   normal: Triple = [0, 1, 0],
+  matter: "stain" | "shade" = "stain",
 ): void => {
   const to = (s: number, t: number): Triple => [
     at[0] + u[0] * s + v[0] * t,
@@ -199,7 +206,7 @@ export const stain = (
     at[2] + u[2] * s + v[2] * t,
   ];
   b.add(
-    "stain",
+    matter,
     sheet(
       [to(-1, -1), to(1, -1), to(1, 1), to(-1, -1), to(1, 1), to(-1, 1)],
       normal,
@@ -234,47 +241,135 @@ export const moss = (
   }
 };
 
+/** A candle burnt down some way, its wax run over the side. */
 export const candle = (b: SceneryBuilder, x: number, y: number, z: number, h: number): void => {
-  b.add("plain", tube(0.035, 0.042, h, 8), "#f0e4c4", { at: [x, y + h / 2, z] });
-  b.add("glow", cone(0.018, 0.075, 6), "#ffc14a", { at: [x, y + h + 0.045, z] });
+  b.add(
+    "plain",
+    sculpt(tube(0.033, 0.036, h, 14), (v) => {
+      const a = Math.atan2(v.z, v.x);
+      const drip = Math.max(0, Math.sin(a * 3 + x * 40)) ** 2;
+      const k = 1 + drip * 0.3;
+      if (Math.hypot(v.x, v.z) > 0.01) {
+        v.x *= k;
+        v.z *= k;
+        if (v.y > 0) v.y -= drip * 0.012;
+      }
+      return v.y > 0 ? 1 : 0.8;
+    }),
+    "#f0e4c4",
+    { at: [x, y + h / 2, z] },
+  );
+  b.add("plain", tube(0.046, 0.058, 0.012, 12), "#e4d6b2", { at: [x, y + 0.006, z] });
+  b.add("plain", tube(0.004, 0.004, 0.025, 4), "#241a18", { at: [x, y + h + 0.01, z] });
+  b.add("glow", cone(0.016, 0.075, 8), "#ffc14a", { at: [x, y + h + 0.052, z] });
 };
 
+/** A book standing up, its spine towards +z: boards, pages, bands across the spine. */
 export const book = (b: SceneryBuilder, color: string, place: Placement): void => {
-  b.add("plain", box(0.05, 0.24, 0.17), color, place);
+  for (const x of [-1, 1])
+    b.add("plain", put(box(0.007, 0.24, 0.165), { at: [x * 0.0225, 0, -0.003] }), color, place);
+  b.add(
+    "plain",
+    put(tube(0.026, 0.026, 0.24, 10), { at: [0, 0, 0.072], scale: [1, 1, 0.55] }),
+    color,
+    place,
+  );
+  b.add("plain", put(box(0.04, 0.225, 0.15), { at: [0, 0, -0.004] }), "#cdbd96", place);
+  for (const y of [-0.075, 0.075])
+    b.add(
+      "iron",
+      put(tube(0.0275, 0.0275, 0.012, 10), { at: [0, y, 0.072], scale: [1, 1, 0.6] }),
+      GOLD,
+      place,
+    );
 };
 
-export const BOOKS = ["#8a3030", "#2f5a7a", "#3f6a44", "#8a6a2a", "#5a3a6a", "#a0583a"];
+export const BOOKS = ["#6e3230", "#34495a", "#3f5440", "#75603a", "#4c3c52", "#80503a"];
 
-/** A long bone along y, thin in the shaft, knobbed at the ends. */
+/** A long bone along y: thin in the shaft, two knuckles at each end. */
 export const bone = (b: SceneryBuilder, length: number, place: Placement, thick = 0.02): void => {
-  const shaft = tube(thick, thick, length, 6);
-  b.add("plain", shaft, BONE, place);
+  const n = 8;
+  const profile = Array.from({ length: n + 1 }, (_, i): [number, number] => {
+    const t = (i / n) * 2 - 1;
+    return [thick * (0.78 + 0.62 * t ** 4), (t * length) / 2];
+  });
+  b.add(
+    "plain",
+    sculpt(turned(profile, 9), (v) => {
+      v.x += Math.sin((v.y / length) * 3.1) * thick * 0.5;
+      return 0.78 + lumps(v.x * 40, v.y * 40, v.z * 40) * 0.22;
+    }),
+    BONE,
+    place,
+  );
   for (const end of [-1, 1])
     for (const side of [-1, 1])
       b.add(
         "plain",
-        put(ball(thick * 1.45, 6), { at: [side * thick * 0.8, (end * length) / 2, 0] }),
+        put(ball(thick * 1.4, 9), {
+          at: [side * thick * 0.95 + end * thick * 0.5, end * (length / 2 + thick * 0.3), 0],
+          scale: [1, 0.9, 1.15],
+        }),
         BONE,
         place,
       );
 };
 
+/** Hollows pressed into a skull: where, how wide, how deep. The face looks to +z. */
+const HOLLOWS: ReadonlyArray<readonly [number, number, number, number, number]> = [
+  [-0.05, 0.004, 0.13, 0.04, 0.05],
+  [0.05, 0.004, 0.13, 0.04, 0.05],
+  [0, -0.045, 0.145, 0.021, 0.03],
+  [-0.115, -0.015, 0.05, 0.04, 0.022],
+  [0.115, -0.015, 0.05, 0.04, 0.022],
+];
+
 /** A skull looking along `turn` around the y axis (0: towards +z). */
 export const skull = (b: SceneryBuilder, x: number, y: number, z: number, turn: number): void => {
+  const place: Placement = { at: [x, y, z], turn: [0.1, turn, 0] };
+  const at = new Vector3();
   b.add(
     "plain",
-    bend(ball(0.14, 11), (v) => {
-      // Narrow at the jaw, long at the back.
-      if (v.y < -0.02) v.x *= 0.72;
-      if (v.z < 0) v.z *= 1.12;
+    sculpt(ball(0.14, 44), (v) => {
+      // Long at the back, flat at the temples, the face drawn down to the teeth.
+      if (v.z < 0) v.z *= 1.16;
+      v.x *= 0.86 + 0.07 * (v.z < 0 ? 1 : 0);
+      const face = Math.max(0, Math.min(1, (v.z - 0.02) / 0.08));
+      if (v.y < -0.02) {
+        v.x *= 1 - face * 0.28 - (1 - face) * 0.12;
+        v.y = -0.02 + (v.y + 0.02) * (0.62 + face * 0.32);
+        v.z += face * 0.012;
+      }
+      // The brow stands out over the eyes, the cheekbones under them.
+      v.z += 0.016 * face * Math.exp(-(((v.y - 0.045) / 0.016) ** 2));
+      const cheek =
+        Math.exp(-(((v.y + 0.03) / 0.014) ** 2)) * face * Math.min(1, Math.abs(v.x) / 0.06);
+      v.x += Math.sign(v.x) * cheek * 0.014;
+      let light = 0.8 + lumps(v.x * 22, v.y * 22, v.z * 22, 3) * 0.2;
+      for (const [hx, hy, hz, wide, deep] of HOLLOWS) {
+        const k = Math.max(0, 1 - at.set(hx, hy, hz).distanceTo(v) / wide);
+        const press = Math.min(1, k * 2.4);
+        v.z -= press * deep;
+        light *= 1 - Math.min(1, k * 3) * 0.9 * (deep / 0.05);
+      }
+      return Math.max(0.04, light);
     }),
     BONE,
-    { at: [x, y, z], turn: [0.1, turn, 0] },
+    place,
   );
-  for (const s of [-1, 1])
-    b.add("plain", ball(0.036, 7), "#231a1c", {
-      at: [x + Math.sin(turn + s * 0.42) * 0.12, y, z + Math.cos(turn + s * 0.42) * 0.12],
-    });
+  // Teeth above, a few gone.
+  for (let i = -3; i <= 3; i++) {
+    if (scatter(i, Math.round(x * 50), 861) < 0.2) continue;
+    b.add(
+      "plain",
+      put(box(0.0125, 0.024, 0.012), {
+        at: [i * 0.0145, -0.108, 0.108 - i * i * 0.0025],
+        turn: [0, i * 0.13, 0],
+      }),
+      "#d9cca4",
+      place,
+    );
+  }
 };
 
 /** Flat triangles, three points each, facing `normal`. */

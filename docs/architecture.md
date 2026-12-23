@@ -1104,6 +1104,11 @@ queries is gathered in `rules.ts`, to be moved into core when convenient.
     depth in the shader (`lay`). Walls are laid block by block
     (`layWall`), and every `box` given to `SceneryBuilder` as stone or wood
     becomes a hewn block or a board.
+  - The light of a place (`stage.ts`): a faint sky, one directional moon and
+    the fires, which do most of the work. At the best levels the nearest fires
+    throw shadows, drawn six times over each, so only what is in the layer
+    `BY_FIRE` (walls, furniture, figures) throws them, no farther than
+    `SHADOW_REACH`.
   - `look/` (development only): one room with every surface and the reference
     props at `/look/`; `node look/shots.mjs <folder>` takes pictures of it.
   - `shade.ts` puts the fog of war in every material.

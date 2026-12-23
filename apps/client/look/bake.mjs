@@ -7,7 +7,8 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 
 const asked = process.argv.slice(2);
-const kinds = asked.length > 0 ? asked : ["slabs", "rock", "rubble", "timber", "iron"];
+const kinds =
+  asked.length > 0 ? asked : ["slabs", "rock", "rubble", "timber", "iron", "grain", "cloth"];
 const origin = process.env.LOOK_URL ?? "http://localhost:5173";
 const folder = fileURLToPath(new URL("../public/surfaces/", import.meta.url));
 mkdirSync(folder, { recursive: true });
@@ -23,7 +24,7 @@ const browser = await chromium.launch({
   ],
 });
 try {
-  await Promise.all(
+  const made = await Promise.all(
     kinds.map(async (kind) => {
       const page = await browser.newPage();
       page.on("console", (m) => m.type() === "error" && console.log(`${kind}: ${m.text()}`));
@@ -33,13 +34,16 @@ try {
         page.waitForFunction(() => globalThis.baked, null, { timeout: 55_000 }),
         failed,
       ]);
-      for (const [part, url] of Object.entries(await page.evaluate(() => globalThis.baked))) {
-        const data = Buffer.from(url.slice(url.indexOf(",") + 1), "base64");
-        writeFileSync(`${folder}${kind}-${part}.webp`, data);
-        console.log(`${kind}-${part}.webp: ${Math.round(data.length / 1024)} kB`);
-      }
+      return { kind, baked: await page.evaluate(() => globalThis.baked) };
     }),
   );
+  // Written when all are done: the server reloads its pages when a picture changes.
+  for (const { kind, baked } of made)
+    for (const [part, url] of Object.entries(baked)) {
+      const data = Buffer.from(url.slice(url.indexOf(",") + 1), "base64");
+      writeFileSync(`${folder}${kind}-${part}.webp`, data);
+      console.log(`${kind}-${part}.webp: ${Math.round(data.length / 1024)} kB`);
+    }
 } finally {
   await browser.close();
 }

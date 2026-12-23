@@ -4,31 +4,50 @@
  * it catches the light and throws shadow by itself. Courses run on along a
  * wall, and at its corners the blocks reach round in turn, as masons do.
  */
-import { BufferAttribute, BufferGeometry, Color, Vector3 } from "three";
+import {
+  BufferGeometry,
+  Color,
+  InterleavedBuffer,
+  InterleavedBufferAttribute,
+  Vector3,
+} from "three";
 import { scatter } from "./shapes.ts";
 
 /** Triangles with positions, normals, texture coordinates and colours, collected one by one. */
 export class Soup {
-  private readonly position: number[] = [];
-  private readonly normal: number[] = [];
-  private readonly uv: number[] = [];
-  private readonly color: number[] = [];
+  /** Position, normal, texture coordinates, colour: this many numbers a point. */
+  private static readonly SIZE = 11;
+  private data = new Float32Array(Soup.SIZE * 1024);
+  private points = 0;
 
   vertex(x: number, y: number, z: number, n: readonly number[], u: number, v: number, c: Color) {
-    this.position.push(x, y, z);
-    this.normal.push(n[0] as number, n[1] as number, n[2] as number);
-    this.uv.push(u, v);
-    this.color.push(c.r, c.g, c.b);
+    const i = this.points++ * Soup.SIZE;
+    if (i + Soup.SIZE > this.data.length) {
+      const larger = new Float32Array(this.data.length * 2);
+      larger.set(this.data);
+      this.data = larger;
+    }
+    const { data } = this;
+    data[i] = x;
+    data[i + 1] = y;
+    data[i + 2] = z;
+    data[i + 3] = n[0] as number;
+    data[i + 4] = n[1] as number;
+    data[i + 5] = n[2] as number;
+    data[i + 6] = u;
+    data[i + 7] = v;
+    data[i + 8] = c.r;
+    data[i + 9] = c.g;
+    data[i + 10] = c.b;
   }
 
   build(): BufferGeometry {
     const g = new BufferGeometry();
-    const set = (name: string, data: number[], size: number) =>
-      g.setAttribute(name, new BufferAttribute(new Float32Array(data), size));
-    set("position", this.position, 3);
-    set("normal", this.normal, 3);
-    set("uv", this.uv, 2);
-    set("color", this.color, 3);
+    const buffer = new InterleavedBuffer(this.data.slice(0, this.points * Soup.SIZE), Soup.SIZE);
+    g.setAttribute("position", new InterleavedBufferAttribute(buffer, 3, 0));
+    g.setAttribute("normal", new InterleavedBufferAttribute(buffer, 3, 3));
+    g.setAttribute("uv", new InterleavedBufferAttribute(buffer, 2, 6));
+    g.setAttribute("color", new InterleavedBufferAttribute(buffer, 3, 8));
     return g;
   }
 }
@@ -43,7 +62,7 @@ const COURSE = 0.42;
 const RIM = 0.05;
 
 /** The colours of the blocks, multiplied into the biome's wall colour (sRGB). */
-const TINTS = ["#ffd9bd", "#ebe1d7", "#d6d1f2", "#f2c9ae", "#e2dbd8"].map((c) => new Color(c));
+const TINTS = ["#f8dcc6", "#ebe1d7", "#dad7e8", "#eacdb8", "#e2dbd8"].map((c) => new Color(c));
 export const tintOf = (roll: number): Color => TINTS[Math.floor(roll * TINTS.length)] as Color;
 
 /** The height at which course `i` begins. */
@@ -184,7 +203,7 @@ function lay(soup: Soup, p: Patch): void {
       e.cross(f).negate();
       for (const k of q) normals[k]!.add(e);
     }
-  for (const n of normals) n.normalize();
+  const facings = normals.map((n) => n.normalize().toArray());
   const shiftU = scatter(k0, k1, k2 + 651);
   const shiftV = scatter(k0, k1, k2 + 652);
   for (const [a, b, c, d] of quads)
@@ -194,7 +213,7 @@ function lay(soup: Soup, p: Patch): void {
         at.x,
         at.y,
         at.z,
-        normals[k]!.toArray(),
+        facings[k]!,
         (across[k % nx] as number) * ROCK_TILES + shiftU,
         (up[Math.floor(k / nx)] as number) * ROCK_TILES + shiftV,
         colors[k]!,

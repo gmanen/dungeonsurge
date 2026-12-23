@@ -12,6 +12,11 @@ const VIEWS = {
   floor: "q=1&r=-1&zoom=4",
   wall: "q=2&r=-5&zoom=4",
   props: "q=3&r=-4&zoom=4",
+  table: "q=-1&r=3&zoom=11",
+  crates: "q=3&r=-5&zoom=9",
+  bones: "q=1&r=3&zoom=11",
+  sacks: "q=-3&r=0&zoom=8",
+  shelf: "q=2&r=-6&zoom=8",
   corridor: "q=9&r=-1&zoom=2.4",
 };
 

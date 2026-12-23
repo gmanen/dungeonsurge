@@ -43,7 +43,13 @@ const props: PropPlacement[] = (
     ["debris", -4, 1],
     ["chest", 1, -5],
     ["table", -1, 3],
+    ["crate", -3, -1],
+    ["sack", -4, 0],
+    ["bookcase", 2, -5],
+    ["bones", 1, 3],
     ["sarcophagus", 13, -2],
+    ["weapon-rack", 11, 0],
+    ["urns", 15, -4],
   ] as Array<[string, number, number]>
 ).map(([model, q, r]) => ({ model, hex: { q, r } }));
 
