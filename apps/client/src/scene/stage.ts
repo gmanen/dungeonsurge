@@ -6,10 +6,16 @@
  */
 import {
   AdditiveBlending,
+  BufferAttribute,
+  BufferGeometry,
   CanvasTexture,
   Color,
   DirectionalLight,
+  Group,
   HemisphereLight,
+  InstancedMesh,
+  Matrix4,
+  Mesh,
   NeutralToneMapping,
   OrthographicCamera,
   PCFShadowMap,
@@ -20,21 +26,26 @@ import {
   Vector3,
   WebGLRenderer,
   type Object3D,
+  type Texture,
 } from "three";
 import type { Point } from "../layout.ts";
 import type { FigureSpec } from "./appearance.ts";
 import {
   buildPlace,
   placeMaterials,
+  UNSHADED,
   type Place,
   type PlaceLook,
   type PlaceMaterials,
 } from "./dungeon.ts";
 import { createFigure, type Figure, type FigureState } from "./figure.ts";
+import { coverPage } from "./cover.ts";
 import { createFrameList } from "./frames.ts";
 import { createHud, type Hud } from "./hud.ts";
+import type { Matter } from "./models/scenery.ts";
 import { AWAY, ELEVATION, WORLD_HEX, YAW, type IsoView } from "./iso.ts";
 import { createParticles, type Particles } from "./particles.ts";
+import { createPool, signatureOf } from "./pool.ts";
 import type { FigureInk } from "./rig.ts";
 import { createFogField, type FogField } from "./shade.ts";
 import { toonSteps } from "./textures.ts";
@@ -80,6 +91,13 @@ export interface Stage {
   onFrame(draw: (deltaMs: number) => void): () => void;
   /** The last to draw, after every `onFrame`. */
   lastly(draw: (deltaMs: number) => void): void;
+  /**
+   * Gets everything drawn from now on ready, behind a cover: the figures on
+   * screen, those of `specs` (everybody who may still come), the shaders and
+   * the textures. Time stands still for the screens until it is done. When
+   * all of it is ready already, there is no cover and no wait.
+   */
+  prepare(specs: readonly FigureSpec[]): Promise<void>;
 }
 
 /** What the scene costs to draw. The stage starts at what the machine seems to be and steps down if it lags. */
@@ -108,8 +126,26 @@ const MOON = 0xe0dcff;
 const FIRE = 0xff9a4c;
 const NIGHT = 0x000000;
 
+/** One small triangle with all that the surfaces' shaders read. */
+function scrapGeometry(): BufferGeometry {
+  const geometry = new BufferGeometry();
+  const three = (...values: number[]) => new BufferAttribute(new Float32Array(values), 3);
+  geometry.setAttribute("position", three(0, 0, 0, 0, 0, 0.1, 0.1, 0, 0));
+  geometry.setAttribute("normal", three(0, 1, 0, 0, 1, 0, 0, 1, 0));
+  geometry.setAttribute("color", three(1, 1, 1, 1, 1, 1, 1, 1, 1));
+  geometry.setAttribute("uv", new BufferAttribute(new Float32Array(6), 2));
+  return geometry;
+}
+
 /** A figure not shown for this long (seconds) is taken apart. */
 const FORGET = 6;
+
+/** Getting ready takes no longer than this (ms), whatever is still missing: the bodies built in code stand in. */
+const PATIENCE = 20_000;
+/** Ready means this many frames in a row under `CALM_MS`; a slow machine is not waited for beyond `CALM_WAIT`. */
+const CALM_FRAMES = 4;
+const CALM_MS = 34;
+const CALM_WAIT = 1200;
 
 /** Whether the browser draws 3D without a graphics card: everything must be cheap then. */
 function drawnInSoftware(renderer: WebGLRenderer): boolean {
@@ -242,18 +278,34 @@ export function createStage(): Stage {
     string,
     { figure: Figure; spec: FigureSpec; signature: string; seen: number; last?: FigureState }
   >();
+  const pool = createPool<Figure>();
   const requests = new Map<string, FigureState>();
   let clock = 0;
+
+  function make(spec: FigureSpec): Figure {
+    const made = createFigure(spec, ink);
+    made.root.visible = false;
+    scene.add(made.root);
+    return made;
+  }
+
+  /** Off the screen, but kept for the next one who looks the same. */
+  function putAway(key: string): void {
+    const entry = figures.get(key);
+    if (!entry) return;
+    figures.delete(key);
+    entry.figure.root.visible = false;
+    entry.figure.reset();
+    pool.put(entry.signature, entry.figure);
+  }
 
   function figure(key: string, spec: FigureSpec, state: FigureState): Figure {
     let entry = figures.get(key);
     if (!entry || entry.spec !== spec) {
-      const signature = JSON.stringify(spec);
+      const signature = signatureOf(spec);
       if (!entry || entry.signature !== signature) {
-        entry?.figure.dispose();
-        const made = createFigure(spec, ink);
-        scene.add(made.root);
-        entry = { figure: made, spec, signature, seen: clock };
+        putAway(key);
+        entry = { figure: pool.take(signature) ?? make(spec), spec, signature, seen: clock };
         figures.set(key, entry);
       } else entry.spec = spec;
     }
@@ -268,10 +320,7 @@ export function createStage(): Stage {
       const state = requests.get(key);
       entry.figure.root.visible = state !== undefined;
       if (state) entry.figure.update(state, seconds);
-      else if (clock - entry.seen > FORGET) {
-        entry.figure.dispose();
-        figures.delete(key);
-      }
+      else if (clock - entry.seen > FORGET) putAway(key);
     }
     requests.clear();
   }
@@ -368,6 +417,153 @@ export function createStage(): Stage {
   let last: ((deltaMs: number) => void) | null = null;
   let before = performance.now();
   let slow = 0;
+
+  // --- getting ready ---------------------------------------------------------------
+
+  /**
+   * "play" but for a `prepare`, when time stands still: "wait", nothing at
+   * all happens in the scene; "place", the screens put everything in its
+   * place but nothing is drawn, since a first drawing freezes the page until
+   * every shader is made; "draw", it is drawn, under the cover.
+   */
+  let phase: "play" | "wait" | "place" | "draw" = "play";
+  /** The shaders and the textures of the place have been on the graphics card once. */
+  let warm = false;
+  let endPreparing: (() => void) | null = null;
+
+  const nextFrame = (): Promise<void> => new Promise((done) => requestAnimationFrame(() => done()));
+
+  /** A scrap of each surface a place may be made of, whether or not this one shows it. */
+  function scraps(materials: PlaceMaterials): Group {
+    const group = new Group();
+    for (const [matter, material] of Object.entries(materials.matter)) {
+      const mesh = new InstancedMesh(scrapGeometry(), material, 1);
+      mesh.setMatrixAt(0, new Matrix4());
+      mesh.castShadow = !UNSHADED.has(matter as Matter);
+      group.add(mesh);
+    }
+    group.position.set(view.x / WORLD_HEX, 0, view.y / WORLD_HEX);
+    return group;
+  }
+
+  async function prepare(specs: readonly FigureSpec[]): Promise<void> {
+    endPreparing?.();
+    for (const key of [...figures.keys()]) putAway(key);
+    const wanted = new Map(specs.map((spec) => [signatureOf(spec), spec]));
+    const signatures = specs.map(signatureOf);
+    const missing = pool.missing(signatures);
+    if (warm && missing.length === 0 && pool.all().every((f) => f.loaded)) return;
+
+    const uncover = coverPage();
+    const undo: Array<() => void> = [uncover];
+    let over = false;
+    const end = (): void => {
+      if (over) return;
+      over = true;
+      endPreparing = null;
+      phase = "play";
+      slow = 0;
+      for (const step of undo) step();
+    };
+    endPreparing = end;
+    phase = "wait";
+    const until = performance.now() + PATIENCE;
+    /** Not when another one began, the screen closed, or it took too long. */
+    const going = (): boolean => !over && canvas.isConnected && performance.now() < until;
+    const waitFor = async (ready: () => boolean): Promise<boolean> => {
+      while (going() && !ready()) await nextFrame();
+      return going();
+    };
+    try {
+      // The cover shows before the page gets busy.
+      await nextFrame();
+      await nextFrame();
+      if (!going()) return;
+      for (const f of pool.spare(signatures)) f.dispose();
+      for (const signature of missing) pool.put(signature, make(wanted.get(signature)!));
+      if (!(await waitFor(() => pool.all().every((f) => f.loaded)))) return;
+
+      phase = "place";
+      await nextFrame();
+      await nextFrame();
+      if (!going()) return;
+      const waiting = pool.all();
+      const x = view.x;
+      const y = view.y;
+      for (const f of waiting) {
+        f.root.visible = true;
+        f.update({ x, y, angle: 0, guard: true, down: false }, 0);
+      }
+      undo.push(() => {
+        for (const f of waiting) {
+          // One may have been called on stage meanwhile.
+          if ([...figures.values()].some((e) => e.figure === f)) continue;
+          f.root.visible = false;
+          f.reset();
+        }
+      });
+      if (surfaces) {
+        const group = scraps(surfaces);
+        scene.add(group);
+        undo.push(() => {
+          group.removeFromParent();
+          for (const mesh of group.children as InstancedMesh[]) {
+            mesh.geometry.dispose();
+            mesh.dispose();
+          }
+        });
+      }
+      // What is out of the camera's sight now will be in it later.
+      const culled: Object3D[] = [];
+      scene.traverse((o) => {
+        if (o.frustumCulled) culled.push(o);
+      });
+      for (const o of culled) o.frustumCulled = false;
+      undo.push(() => {
+        for (const o of culled) o.frustumCulled = true;
+      });
+      const middle = { x: x / WORLD_HEX, y: 1, z: y / WORLD_HEX };
+      particles.add({ ...middle, life: 0.1, size: 0.1, color: FIRE });
+      stage.glow([middle.x, middle.y, middle.z], NIGHT, 0.1, 0.1);
+
+      // Every shader at once, made beside the page's own work where the browser can.
+      let compiled = false;
+      void renderer.compileAsync(scene, camera).then(() => (compiled = true));
+      if (!(await waitFor(() => compiled))) return;
+
+      // Also what is hidden at this moment: the face with its eyes closed, until the first blink.
+      scene.traverse((o) => {
+        const map = o instanceof Mesh ? (o.material as { map?: Texture | null }).map : null;
+        if (map) renderer.initTexture(map);
+      });
+
+      // Drawn for real: textures and shapes go to the graphics card, shadows get their shaders.
+      phase = "draw";
+      await nextFrame();
+      await nextFrame();
+      if (!going()) return;
+      const gl = renderer.getContext() as WebGL2RenderingContext;
+      const drawn = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
+      if (drawn) {
+        await waitFor(() => gl.getSyncParameter(drawn, gl.SYNC_STATUS) === gl.SIGNALED);
+        gl.deleteSync(drawn);
+      }
+      const settled = performance.now() + CALM_WAIT;
+      let calm = 0;
+      let then = performance.now();
+      await waitFor(() => {
+        const now = performance.now();
+        calm = now - then < CALM_MS ? calm + 1 : 0;
+        then = now;
+        return calm > CALM_FRAMES || now > settled;
+      });
+      warm = going();
+    } finally {
+      end();
+    }
+  }
+
   const stage: Stage = {
     canvas,
     hud,
@@ -406,12 +602,15 @@ export function createStage(): Stage {
     lastly(draw) {
       last = draw;
     },
+    prepare,
   };
 
   function frame(now: number): void {
     requestAnimationFrame(frame);
-    const delta = Math.max(0, now - before);
+    const passed = Math.max(0, now - before);
     before = now;
+    if (phase === "wait" && canvas.isConnected) return;
+    const delta = phase === "play" ? passed : 0;
     frames.run(delta);
     if (!canvas.isConnected) {
       requests.clear();
@@ -432,7 +631,7 @@ export function createStage(): Stage {
     burn(seconds);
     particles.update(seconds, view.zoom * WORLD_HEX * renderer.getPixelRatio());
     aim();
-    renderer.render(scene, camera);
+    if (phase !== "place") renderer.render(scene, camera);
     hud.render();
 
     // A machine that cannot keep up gets a simpler picture (not one that just came back to the tab).

@@ -283,6 +283,14 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   replace(options.root, element);
   renderer.mount(host);
   const world = createWorldView(content, renderer, session.state);
+  void renderer.prepare(
+    session.state.party.map((m) => m.build),
+    session.state.groups.flatMap((g) =>
+      g.monsters
+        .filter((m) => !m.down)
+        .map((m) => ({ id: m.monster, elite: m.elite !== undefined })),
+    ),
+  );
 
   const keyboard = (navigator as Navigator & { keyboard?: { getLayoutMap?(): Promise<LayoutMap> } })
     .keyboard;

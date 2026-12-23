@@ -65,6 +65,8 @@ export interface Figure {
   play(gesture: Gesture, seconds?: number): void;
   /** Lays a colour over it for a moment. */
   flash(color: number, seconds: number): void;
+  /** Forgets what it was doing: next it stands for somebody else, or in another fight. */
+  reset(): void;
   /** Where the flame of its torch is, or null when it holds none. */
   torch(out: Vector3): Vector3 | null;
   /** Its height in world pixels, for what is written over it. */
@@ -467,6 +469,14 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     flash(color, seconds) {
       tint.set(((color >> 16) & 255) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255, 0.75);
       flash = { left: seconds, seconds };
+    },
+
+    reset() {
+      last = angle = doing = gesture = flash = null;
+      stride = pace = since = rising = planted = 0;
+      tint.w = 0;
+      dropTrinket();
+      fresh = true;
     },
 
     torch(out) {

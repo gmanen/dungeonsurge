@@ -258,7 +258,7 @@ interface Stand {
 }
 
 /** What casts no shadow: light itself, and what is as thin as paint. */
-const UNSHADED: ReadonlySet<Matter> = new Set(["glow", "web", "stain", "shine"]);
+export const UNSHADED: ReadonlySet<Matter> = new Set(["glow", "web", "stain", "shine"]);
 
 /** One instanced mesh per material for every distinct model. */
 function instances(

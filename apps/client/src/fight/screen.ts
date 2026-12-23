@@ -30,7 +30,7 @@ import { randomSeed, type FightChoice } from "../setup/model.ts";
 import { count } from "../text.ts";
 import { SPEEDS } from "../timing.ts";
 import { createFight, type Fight } from "./controller.ts";
-import type { ArenaRenderer } from "./renderer.ts";
+import { monsterLooks, type ArenaRenderer } from "./renderer.ts";
 import { inspectedUnit, type FightSnapshot } from "./state.ts";
 
 export interface FightScreenOptions {
@@ -514,11 +514,17 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
 
   const unsubscribe = fight.store.subscribe(render);
   render(fight.store.get());
-  fight.start();
+  let closed = false;
+  void renderer
+    .prepare(choice.party, monsterLooks(Object.values(fight.store.get().view.units)))
+    .then(() => {
+      if (!closed) fight.start();
+    });
 
   return {
     fight,
     close() {
+      closed = true;
       unsubscribe();
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKeyUp);
