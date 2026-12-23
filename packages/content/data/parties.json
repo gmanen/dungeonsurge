@@ -16,7 +16,7 @@
   {
     "id": "ranged-line",
     "name": "Ranged line",
-    "description": "Wren poisons and slows from six hexes: Finch and Quill pile on the Poisoned and the Slowed, Dorn guards her, and what still reaches her is Marked and chilled for a cheap Backstab.",
+    "description": "Wren poisons and slows from afar: Finch and Quill pile on the Poisoned and the Slowed, Dorn guards her, and what still reaches her is Marked and chilled for a cheap Backstab.",
     "leader": "thief-archer",
     "companions": ["shieldbearer-recruit", "marksman-recruit", "evoker-recruit"]
   },

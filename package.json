@@ -14,7 +14,6 @@
     "test:watch": "vitest",
     "validate:content": "pnpm --filter @dungeonsurge/content validate",
     "sim": "tsx packages/sim/src/cli.ts",
-    "sim:brawl": "tsx packages/sim/src/brawl.ts",
     "smoke": "pnpm --filter @dungeonsurge/client smoke",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

@@ -5,7 +5,7 @@ import { issuesFor } from "./helpers.ts";
 const fires = (mutate: (s: any) => void, text: string) =>
   expect(issuesFor((d) => mutate(d.sounds))).toContainEqual(expect.stringContaining(text));
 
-describe("the action fight's sounds", () => {
+describe("the sounds of a fight", () => {
   it("two sounds with the same id are refused", () => {
     fires((s) => s.sounds.push({ ...s.sounds[0] }), "two sounds have the same id");
   });

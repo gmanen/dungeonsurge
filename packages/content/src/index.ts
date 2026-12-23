@@ -6,10 +6,9 @@ import skills from "../data/skills.json" with { type: "json" };
 import affixes from "../data/affixes.json" with { type: "json" };
 import items from "../data/items.json" with { type: "json" };
 import monsters from "../data/monsters.json" with { type: "json" };
-import brawl from "../data/brawl.json" with { type: "json" };
+import combat from "../data/combat.json" with { type: "json" };
 import sounds from "../data/sounds.json" with { type: "json" };
 import rules from "../data/rules.json" with { type: "json" };
-import resources from "../data/resources.json" with { type: "json" };
 import statuses from "../data/statuses.json" with { type: "json" };
 import terrains from "../data/terrains.json" with { type: "json" };
 import encounters from "../data/encounters.json" with { type: "json" };
@@ -43,7 +42,6 @@ export const rawContent = {
   slots,
   jobs,
   skills,
-  resources,
   statuses,
   terrains,
   affixes,
@@ -61,7 +59,7 @@ export const rawContent = {
   biomes,
   rooms,
   territories,
-  brawl,
+  combat,
   sounds,
   rules,
 };

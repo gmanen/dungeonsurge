@@ -9,7 +9,6 @@ export interface ContentIndex {
   readonly slots: ById<Content["slots"][number]>;
   readonly jobs: ById<Content["jobs"][number]>;
   readonly skills: ById<Content["skills"][number]>;
-  readonly resources: ById<Content["resources"][number]>;
   readonly statuses: ById<Content["statuses"][number]>;
   readonly terrains: ById<Content["terrains"][number]>;
   readonly affixes: ById<Content["affixes"][number]>;
@@ -45,7 +44,6 @@ export function indexContent(content: Content): ContentIndex {
       slots: byId(content.slots),
       jobs: byId(content.jobs),
       skills: byId(content.skills),
-      resources: byId(content.resources),
       statuses: byId(content.statuses),
       terrains: byId(content.terrains),
       affixes: byId(content.affixes),

@@ -2,110 +2,30 @@ import { z } from "zod";
 import { AttackSchema, NonNegInt, PositiveInt } from "./common.ts";
 
 /**
- * Tuning numbers. Formulas live in the rules core (`packages/core/src/combat/formulas.ts`);
- * every coefficient they use lives here. All values are drafts to tune by playtest.
+ * What stats are worth. Formulas live in the rules core
+ * (`packages/core/src/combat/formulas.ts`); how fights play is in combat.json.
+ * All values are drafts to tune by playtest.
  */
 export const CombatRulesSchema = z.strictObject({
-  /**
-   * D29: action points (AP). A unit spends them during its turn on basic
-   * attacks and skills, in any order and as many as they pay for. Movement is
-   * a separate budget. What is left at the end of the turn is lost.
-   */
-  actionPoints: z.strictObject({
-    /** AP per turn of a character, and of a monster that does not set its own. */
-    perTurn: PositiveInt,
-    /** Cost of a basic attack whose weapon (or monster) does not set its own. */
-    attack: PositiveInt,
-  }),
-  /** Hexes per turn = floor(base + AGI * perAgi), capped at max. */
-  movement: z.strictObject({ base: z.number(), perAgi: z.number(), max: PositiveInt }),
+  /** The player's character walks base + AGI * perAgi hexes a second, at most max. */
+  speed: z.strictObject({ base: z.number(), perAgi: z.number(), max: z.number().positive() }),
   /** Max HP = base + CON * perCon + level * perLevel. */
   hp: z.strictObject({ base: z.number(), perCon: z.number(), perLevel: z.number() }),
-  /** Max mana = base + INT * perInt + SPI * perSpi; regen per turn = regenBase + SPI * regenPerSpi. */
-  mana: z.strictObject({
-    base: z.number(),
-    perInt: z.number(),
-    perSpi: z.number(),
-    regenBase: z.number(),
-    regenPerSpi: z.number(),
-  }),
-  /** Initiative each round = AGI * perAgi + a roll of 1..roll. Highest acts first. */
-  initiative: z.strictObject({ perAgi: z.number(), roll: PositiveInt }),
   /** Damage = (attack damage + stat * statScale) * multipliers - armor * armorReduction, at least minimum. */
   damage: z.strictObject({
     statScale: z.number(),
     armorReduction: z.number(),
     minimum: z.number(),
   }),
-  /** Hit chance = base + (attacker DEX - defender AGI) * perPoint, clamped to [min, max]. */
-  hit: z.strictObject({
-    base: z.number(),
-    perPoint: z.number(),
-    min: z.number().min(0).max(1),
-    max: z.number().min(0).max(1),
-  }),
-  /** Crit chance = base + DEX * perDex; a crit multiplies damage. */
-  crit: z.strictObject({ base: z.number(), perDex: z.number(), multiplier: z.number() }),
+  /** A heal with a stat behind it gives this much more per point (0.05 = +5%). */
+  healPerStat: z.number().nonnegative(),
   /** Basic attack of a character with no weapon. */
   unarmed: AttackSchema,
-  /**
-   * Where a hit comes from, counted in sixths of a turn between the way the
-   * target faces and the attacker (0 = straight ahead, 3 = directly behind):
-   * from `flankFrom` it is a flank hit, from `rearFrom` a rear hit.
-   */
+  /** Degrees between the way a target looks and the attacker from which a blow is on its flank, or its back. */
   facing: z.strictObject({
-    flankFrom: z.number().int().min(1).max(3),
-    rearFrom: z.number().int().min(1).max(3),
+    flank: z.number().positive().max(180),
+    rear: z.number().positive().max(180),
   }),
-});
-
-/**
- * The action-combat variant (GDD 6.8, "Action combat (A/B prototype)"): the
- * same fight in real time. Time is counted in turns of `secondsPerTurn`, so
- * every duration in the other data (cooldowns, statuses, terrain) and every
- * per-turn number (action points, movement, mana, damage over time) keeps its
- * meaning. Drafts to tune by playtest.
- */
-export const ActionRulesSchema = z.strictObject({
-  /** Length of one simulation step. The fight advances in steps of exactly this. */
-  tickSeconds: z.number().positive().max(0.1),
-  /** One turn of the turn-based rules lasts this long in real time. */
-  secondsPerTurn: z.number().positive(),
-  /** Walking speed in hexes per second = movement (hexes per turn) * perMovement. */
-  speed: z.strictObject({ perMovement: z.number().positive() }),
-  /**
-   * Action points come back one whole point at a time: a character (with
-   * `combat.actionPoints.perTurn`) gets one every `secondsPerPoint`; a unit
-   * with more or fewer points per turn (a monster, Inspired, Stunned) refills
-   * in proportion. A unit holds at most its per-turn points times `bankTurns`.
-   */
-  actionPoints: z.strictObject({
-    bankTurns: z.number().min(1),
-    secondsPerPoint: z.number().positive(),
-  }),
-  /**
-   * Seconds between starting an attack or a skill and its effect:
-   * base + perAp * its cost in action points, plus `area` for a skill that
-   * covers more than one hex (its pattern is shown on the ground meanwhile),
-   * times monsterFactor for monsters
-   * (their blows are telegraphed so the player can step out of the way).
-   */
-  windup: z.strictObject({
-    base: z.number().nonnegative(),
-    perAp: z.number().nonnegative(),
-    area: z.number().nonnegative(),
-    monsterFactor: z.number().min(1),
-  }),
-  /** The dodge: a quick dash of `hexes` lasting `seconds`, during which aimed blows miss. */
-  dodge: z.strictObject({
-    hexes: PositiveInt,
-    seconds: z.number().positive(),
-    cooldown: z.number().positive(),
-  }),
-  /** false: weapon strikes always hit, and only stepping away or dodging avoids them. */
-  hitRoll: z.boolean(),
-  /** How often a unit played by the AI reconsiders what it is doing, in seconds. */
-  aiThinkSeconds: z.number().positive(),
 });
 
 /** M2, one run (D16, GDD 6.7). Drafts to tune by playtest. */
@@ -126,8 +46,6 @@ export const RunRulesSchema = z.strictObject({
   }),
   /** After a won fight, a downed character stands up with this share of max HP. */
   downedHpAfterWin: z.number().positive().max(1),
-  /** Mana comes back in full between fights. */
-  manaRefillsAfterFight: z.boolean(),
   /** D16: fleeing a fight abandons this share of the items in the pack (rounded up), picked at random. */
   fleeLootLost: z.number().min(0).max(1),
   /** D16: an injury lasts between these many runs. */
@@ -145,15 +63,15 @@ export const RunRulesSchema = z.strictObject({
     sightRange: PositiveInt,
     /** A monster notices a party member it can see (always lit: torches) this close. */
     monsterSight: PositiveInt,
-    /** A fight is played on the hexes within this many of where it starts. Monster groups at home within it join. */
-    fightRadius: PositiveInt,
-    /** The party has escaped when no fighting monster has seen it for this long, or the leader reaches the fight's edge. */
+    /** The party has got away when its leader is this far from every monster of the fight. */
+    escapeDistance: PositiveInt,
+    /** The party has escaped when no fighting monster has seen it for this long. */
     escapeSeconds: z.number().positive(),
     /** Companions keep within this many hexes of the leader while exploring. */
     followDistance: PositiveInt,
     /** A companion does something with a prop of its interests at most this often, each. */
     ambientSeconds: z.number().positive(),
-    /** Walking speed while exploring, times the fight walking speed. */
+    /** Walking speed while exploring, times the walking speed in fights. */
     walkFactor: z.number().positive(),
     /** In a room, companions wander about the leader instead of trailing it. */
     roam: z.strictObject({
@@ -184,13 +102,6 @@ export const RulesSchema = z.strictObject({
   loadoutLimit: PositiveInt,
   /** Characters in a party: the player's own character plus its companions (D21). */
   party: z.strictObject({ size: PositiveInt }),
-  /** How companions read the fight (D23). Drafts to tune by playtest. */
-  companions: z.strictObject({
-    /** A basic attack that reaches this far or further is a ranged one ("your leader fights at range"). */
-    rangedReach: PositiveInt,
-    /** With no rule to apply and nobody to attack, a companion stays within this many hexes of its leader. */
-    followDistance: PositiveInt,
-  }),
   character: z.strictObject({
     /** Value of every stat before job bonuses and gear. */
     baseStat: z.number(),
@@ -198,7 +109,6 @@ export const RulesSchema = z.strictObject({
     pointsPerLevel: PositiveInt,
   }),
   combat: CombatRulesSchema,
-  action: ActionRulesSchema,
   run: RunRulesSchema,
   /** D14 elites: thresholds in wins against players, and what being an elite adds. */
   elite: z.strictObject({
@@ -213,6 +123,5 @@ export const RulesSchema = z.strictObject({
 });
 
 export type CombatRules = z.infer<typeof CombatRulesSchema>;
-export type ActionRules = z.infer<typeof ActionRulesSchema>;
 export type RunRules = z.infer<typeof RunRulesSchema>;
 export type Rules = z.infer<typeof RulesSchema>;

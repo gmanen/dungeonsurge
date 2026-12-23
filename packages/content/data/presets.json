@@ -52,7 +52,7 @@
   {
     "id": "acolyte-healer",
     "name": "Sister Elin",
-    "description": "Healer: keeps the party standing, then spends her devotion on Smite.",
+    "description": "Healer: keeps the party standing, blesses it, and Smites whatever comes close.",
     "appearance": {
       "hair": "long",
       "hairColor": "#f0d48a",
@@ -94,7 +94,7 @@
   {
     "id": "mage-fire",
     "name": "Orwen",
-    "description": "Fire mage: Firebolts from four hexes and leaves burning ground behind.",
+    "description": "Fire mage: Firebolts from afar and leaves burning ground behind.",
     "appearance": {
       "hair": "swept",
       "hairColor": "#d0482a",
@@ -179,7 +179,7 @@
   {
     "id": "warrior-spear",
     "name": "Ilse",
-    "description": "Spear reach: strikes three hexes away over an ally's shoulder and shoves enemies back.",
+    "description": "Spear reach: strikes over an ally's shoulder and shoves enemies back.",
     "appearance": {
       "hair": "ponytail",
       "hairColor": "#e8e4ee",
@@ -366,7 +366,7 @@
   {
     "id": "thief-archer",
     "name": "Wren",
-    "description": "Ranged: a longbow from six hexes, with poisoned and slowing arrows to keep enemies away.",
+    "description": "Ranged: a longbow, with poisoned and slowing arrows to keep enemies away.",
     "appearance": {
       "hair": "ponytail",
       "hairColor": "#a8642c",
@@ -465,7 +465,7 @@
   {
     "id": "knight-cleaver",
     "name": "Dame Ysolt",
-    "description": "Heavy hitter: a warhammer that roots and bleeds, and a maxed Cleave to chain through the pack.",
+    "description": "Heavy hitter: a warhammer that roots and bleeds, and a maxed Cleave to sweep through the pack.",
     "appearance": {
       "hair": "bob",
       "hairColor": "#8c1f34",
@@ -515,7 +515,7 @@
   {
     "id": "master-at-arms-lancer",
     "name": "Veska",
-    "description": "Spear reach: holds a three-hex line, pushes enemies off it and poisons them.",
+    "description": "Spear reach: holds a line, pushes enemies off it and poisons them.",
     "appearance": {
       "hair": "spiky",
       "hairColor": "#3a4a7c",
@@ -674,7 +674,7 @@
   {
     "id": "assassin-venom",
     "name": "Shade",
-    "description": "Glass cannon: acts first, poisons and bleeds from the flank, Eviscerates the wounded, and falls quickly if caught.",
+    "description": "Glass cannon: quick, poisons and bleeds from the flank, Eviscerates the wounded, and falls quickly if caught.",
     "appearance": {
       "hair": "swept",
       "hairColor": "#1f1d28",

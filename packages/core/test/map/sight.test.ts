@@ -6,16 +6,13 @@ import {
   hexKey,
   hexLine,
   hexNeighbors,
-  hexToWorld,
   hexesWithin,
   isWalkable,
   litHexes,
-  memberHexes,
   seesHex,
   visibleHexes,
   wallHexes,
   type Hex,
-  type RunState,
 } from "../../src/index.ts";
 import { content, disc, dungeon, exploring, handMap, line, withExplore, now } from "./helpers.ts";
 
@@ -166,28 +163,6 @@ describe("what the party sees", () => {
     const seen = visibleHexes(content, exploring(map, [{ q: 0, r: 0 }]));
     for (const wall of wallHexes(map)) expect(seen.has(wall)).toBe(true);
     expect(seen.has("5,0")).toBe(false);
-  });
-
-  it("in a fight, sees from where the fighters' bodies stand", () => {
-    const { map, near, far } = twoRooms();
-    const centre = { q: 8, r: 0 };
-    const local = { q: far.q - centre.q, r: far.r - centre.r };
-    const state = {
-      ...exploring(map, [near]),
-      fight: {
-        centre,
-        radius: 8,
-        units: { "p-0": { member: 0 }, "m-0": { group: "g0", monster: 0 } },
-        action: {
-          combat: { units: { "p-0": { downed: false }, "m-0": { downed: false } } },
-          bodies: { "p-0": { pos: hexToWorld(local) }, "m-0": { pos: hexToWorld({ q: 0, r: 0 }) } },
-        },
-      },
-    } as unknown as RunState;
-    expect(memberHexes(state)).toEqual([{ member: 0, hex: far }]);
-    const seen = visibleHexes(content, state);
-    expect(seen.has(hexKey(far))).toBe(true);
-    expect(seen.has(hexKey(near))).toBe(false);
   });
 
   it("is quick enough to ask every frame on a whole dungeon", () => {

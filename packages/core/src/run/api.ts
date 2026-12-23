@@ -1,18 +1,8 @@
 /**
  * The run's public functions (second design: one contiguous dungeon in real
- * time). FOUNDATION STUBS: the signatures and doc comments are the contract
- * between the map work (map/), the run rules (this folder) and the client.
- * Keep the signatures; fill the bodies in their own files and re-export.
+ * time): the contract between the map (map/), the run rules (this folder)
+ * and the client.
  */
-import type { Content } from "@dungeonsurge/content";
-import type { Hex } from "../hex.ts";
-import type { Rng } from "../rng.ts";
-import type { DungeonMap, HexKey, MonsterGroup, RunState } from "./types.ts";
-
-const todo = (name: string): never => {
-  throw new Error(`${name} is not built yet`);
-};
-
 // ---------------------------------------------------------------------------
 // Map (map work): generation, sight and light. Pure geometry on world hexes.
 
@@ -64,33 +54,29 @@ export {
  * createRun: a new run, the dungeon generated from the seed, the party at the
  * start, full HP, the territory's supplies.
  *
- * stepRun: time passes by `rules.action.tickSeconds`. Exploring: the leader
- * walks (`input.move`, else towards `goal`), companions follow within
- * `explore.followDistance` along the way, sight updates `explored` and rooms,
- * companions sometimes do something with a prop of their interests in sight
- * (`ambient`), and an asleep group that sees a standing member within
- * `explore.monsterSight` starts a fight there (every asleep group with a
- * monster at home within `explore.fightRadius` of the centre joins). In a
- * fight: one `stepAction` with `input.fight`; the fight ends when its
- * monsters are all down (won: loot, XP, the downed stand up), the leader is
- * down (wiped, D25), or the party got away (escaped: no fighting monster saw
- * a standing member for `explore.escapeSeconds`, or the leader stands on the
- * arena's edge; the monsters go home healed, D16 losses apply). Paused runs
- * (`input.pause`, `withPaused`) and finished runs come back unchanged.
+ * stepRun: time passes by `combat.tickSeconds`, or `ticks` of them.
+ * Exploring: the leader walks (`input.move`, else towards `goal`), companions
+ * follow within `explore.followDistance` along the way, sight updates
+ * `explored` and rooms, companions sometimes do something with a prop of
+ * their interests in sight (`ambient`), and an asleep group that sees a
+ * standing member within `explore.monsterSight` starts a fight there. In a
+ * fight: `stepCombat` with `input.fight`; asleep groups that see a member
+ * join in. The fight ends when its monsters are all down (won: loot, XP, the
+ * downed stand up), the leader is down (wiped, D25), or the party got away
+ * (escaped: no fighting monster saw a standing member for
+ * `explore.escapeSeconds`, or the leader is `explore.escapeDistance` from all
+ * of them; the monsters go home healed, D16 losses apply). A finished run
+ * comes back unchanged.
  *
  * applyRunCommand: out-of-combat actions. Pure; an illegal command changes
  * nothing and says why in a sentence.
- *
- * toWorld / toFight: a fight hex as a world hex, and back (unchanged when no
- * fight is going on).
  *
  * runSummary: what the run brings home (all of it once extracted, the XP
  * only once wiped).
  */
 export { createRun, startRun } from "./create.ts";
-export { stepRun, isPaused, withPaused } from "./step.ts";
+export { stepRun } from "./step.ts";
 export { applyRunCommand } from "./commands.ts";
-export { toWorld, toFight, toWorldPoint } from "./fight.ts";
 export { runSummary } from "./summary.ts";
 
 /** A party member's max HP with its current build. */

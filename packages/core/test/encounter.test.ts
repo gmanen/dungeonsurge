@@ -5,11 +5,13 @@ import {
   encounterSetup,
   monsterUnitSpec,
   partyBuilds,
-  simulateFight,
+  hexKey,
+  hexToWorld,
+  stepCombat,
 } from "../src/index.ts";
-import { content, starterSquad } from "./helpers.ts";
+import { content } from "./helpers.ts";
 
-const starter = starterSquad();
+const starter = partyBuilds(content, "starter");
 const monsterById = (id: string) => content.monsters.find((m) => m.id === id)!;
 
 /** Every elite placed by an encounter in the data. */
@@ -28,12 +30,13 @@ describe("monsters", () => {
       kind: "monster",
       sourceId: id,
       level: monster.level,
-      ai: monster.ai,
       stats: monster.stats,
-      attack: monster.attack,
+      strike: monster.attack.move,
+      attack: { damage: monster.attack.damage, stat: monster.attack.stat, reach: 0 },
+      speed: monster.speed,
       armor: monster.armor ?? 0,
     });
-    expect(unit.loadout).toEqual(monster.skills);
+    expect(Object.keys(unit.skills)).toEqual(monster.skills);
     expect(unit.tags).toEqual(monster.tags);
   });
 
@@ -71,21 +74,22 @@ describe("encounters", () => {
       const setup = encounterSetup(content, { encounter: id, party: starter, seed: 1 });
 
       const players = setup.units.filter((u) => u.team === "players");
-      expect(players.map((u) => u.position)).toEqual(
-        encounter.playerStarts.slice(0, starter.length),
+      expect(players.map((u) => u.at)).toEqual(
+        encounter.playerStarts.slice(0, starter.length).map(hexToWorld),
       );
       expect(players.map((u) => u.spec.name)).toEqual(starter.map((b) => b.name));
 
       const monsters = setup.units.filter((u) => u.team === "monsters");
-      expect(monsters.map((u) => u.position)).toEqual(encounter.monsters.map((m) => m.position));
+      expect(monsters.map((u) => u.at)).toEqual(
+        encounter.monsters.map((m) => hexToWorld(m.position)),
+      );
       expect(monsters.map((u) => u.spec.sourceId)).toEqual(
         encounter.monsters.map((m) => m.monster),
       );
-      expect(setup.arenaRadius).toBe(encounter.arenaRadius);
-      expect(setup.blocked).toEqual(encounter.blocked);
+      for (const h of encounter.blocked) expect(setup.floor).not.toContain(hexKey(h));
+      expect(setup.waves).toHaveLength(encounter.waves?.length ?? 0);
 
-      // The engine accepts the layout: nobody on a wall, on another unit or off the arena.
-      const { state } = createCombat(content, setup);
+      const state = createCombat(content, setup);
       expect(Object.keys(state.units)).toHaveLength(setup.units.length);
     },
   );
@@ -115,7 +119,7 @@ describe("elites in the encounters (D14 preview)", () => {
     "%s is in the fight at %s, with its name, its mark and its extra skill",
     (_name, _encounter, { encounter, index, placed, elite }) => {
       const setup = encounterSetup(content, { encounter, party: starter, seed: 1 });
-      const { state } = createCombat(content, setup);
+      const state = createCombat(content, setup);
       const unit = Object.values(state.units).find(
         (u) => u.team === "monsters" && u.name === elite.name,
       );
@@ -127,11 +131,10 @@ describe("elites in the encounters (D14 preview)", () => {
       expect(unit.sourceId).toBe(placed.monster);
       expect(unit.tags).toContain(ELITE_TAG);
       expect(unit.level).toBe(plain.level + content.rules.elite.levelBonus);
-      expect(unit.maxHp).toBeGreaterThan(plainMaxHp(placed.monster));
+      expect(unit.maxHp).toBeGreaterThan(plain.maxHp);
       expect(elite.extraSkills.length).toBeGreaterThan(0);
       for (const skill of elite.extraSkills) {
-        expect(plain.loadout).not.toContain(skill);
-        expect(unit.loadout).toContain(skill);
+        expect(plain.skills[skill]).toBeUndefined();
         expect(unit.skills[skill]).toBeGreaterThan(0);
       }
     },
@@ -144,39 +147,41 @@ describe("elites in the encounters (D14 preview)", () => {
       const active = elite.extraSkills.filter(
         (skill) => content.skills.find((s) => s.id === skill)?.kind === "active",
       );
-      // An elite whose extra skills are all reactions or passives has nothing to choose.
-      if (active.length === 0) return;
-
-      let used = 0;
-      for (let seed = 1; seed <= 10; seed++) {
-        const fight = simulateFight(
+      let used = false;
+      for (let seed = 1; seed <= 5 && !used; seed++) {
+        let state = createCombat(
           content,
           encounterSetup(content, { encounter, party: starter, seed }),
         );
-        const report = fight.units.find((u) => u.id === id)!;
-        expect(report.name).toBe(elite.name);
-        expect(report.elite).toBe(true);
-        if (active.some((skill) => (report.skillsUsed[skill] ?? 0) > 0)) used++;
+        expect(state.units[id]?.name).toBe(elite.name);
+        while (!state.winner && state.time < 60 && !used) {
+          const step = stepCombat(content, state, {}, 5);
+          state = step.state;
+          used = step.events.some(
+            (e) => e.type === "moveStruck" && e.unit === id && active.includes(e.move),
+          );
+        }
       }
-      expect(used, `${elite.name} never used ${active.join(" or ")}`).toBeGreaterThan(0);
+      expect(used, `${elite.name} never used ${active.join(" or ")}`).toBe(true);
     },
     60_000,
   );
-});
 
-/** Max HP of the plain monster, as the engine computes it. */
-function plainMaxHp(monsterId: string): number {
-  const { state } = createCombat(content, {
-    seed: 1,
-    arenaRadius: 2,
-    blocked: [],
-    units: [
-      {
-        spec: monsterUnitSpec(content, monsterId),
-        team: "monsters",
-        position: { q: 0, r: 0 },
-      },
-    ],
+  it("a wave comes in once few enough of the one before are left", () => {
+    const setup = encounterSetup(content, { encounter: "goblin-raid", party: starter, seed: 1 });
+    const state = createCombat(content, setup);
+    expect(state.reserve).toHaveLength(1);
+    const { standing } = state.reserve[0]!;
+    const first = Object.values(state.units).filter((u) => u.team === "monsters");
+    expect(first.length).toBeGreaterThan(standing);
+    for (const u of first.slice(standing)) {
+      u.downed = true;
+      u.hp = 0;
+    }
+    const step = stepCombat(content, state);
+    const arrived = step.events.find((e) => e.type === "waveArrived");
+    expect(arrived?.type === "waveArrived" && arrived.units.length).toBeGreaterThan(0);
+    expect(step.state.reserve).toHaveLength(0);
+    expect(step.state.winner).toBeNull();
   });
-  return Object.values(state.units)[0]!.maxHp;
-}
+});

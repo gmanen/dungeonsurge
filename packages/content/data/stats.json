@@ -2,23 +2,31 @@
   {
     "id": "str",
     "name": "Strength",
-    "description": "Melee and thrown damage, push distance, heavy gear requirements."
+    "description": "Damage of swords, maces, spears and other heavy weapons."
   },
   {
     "id": "dex",
     "name": "Dexterity",
-    "description": "Accuracy, critical chance, ranged damage, trap disarming."
+    "description": "Damage of bows and daggers."
   },
-  { "id": "agi", "name": "Agility", "description": "Initiative, movement range, evasion." },
+  {
+    "id": "agi",
+    "name": "Agility",
+    "description": "Walking speed."
+  },
   {
     "id": "con",
     "name": "Constitution",
-    "description": "Max HP, physical resistance, injury recovery."
+    "description": "Health."
   },
-  { "id": "int", "name": "Intelligence", "description": "Spell power, area size, mana." },
+  {
+    "id": "int",
+    "name": "Intelligence",
+    "description": "Power of the mage's spells."
+  },
   {
     "id": "spi",
     "name": "Spirit",
-    "description": "Healing power, status resistance, mana regeneration."
+    "description": "Power of heals and holy strikes."
   }
 ]

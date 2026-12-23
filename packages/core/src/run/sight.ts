@@ -1,10 +1,11 @@
 /** What the party sees: the auto-map, rooms seen and visited. */
 import type { Content } from "@dungeonsurge/content";
-import { worldToHex } from "../action/space.ts";
+import { worldToHex } from "../space.ts";
 import { hexKey } from "../hex.ts";
 import { visibleHexes } from "./geometry.ts";
 import { addExplored, patchRoom, roomAt, seeRooms, type Ctx } from "./shared.ts";
-import type { DungeonMap, HexKey, RoomId, RunState } from "./types.ts";
+import type { HexKey } from "../grid.ts";
+import type { DungeonMap, RoomId, RunState } from "./types.ts";
 
 /** Where everyone stands, as hexes, and who is standing: what sight depends on. */
 export const sightKey = (state: RunState): string =>

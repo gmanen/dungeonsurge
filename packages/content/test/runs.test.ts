@@ -377,10 +377,10 @@ describe("run rules", () => {
     );
   });
 
-  it("a monster cannot notice the party from outside the fight it starts", () => {
+  it("a monster cannot notice the party from where it would count as escaped", () => {
     fires(
-      (d) => Object.assign(d.rules.run.explore, { monsterSight: 9, fightRadius: 8 }),
-      "monsterSight 9 is above fightRadius 8",
+      (d) => Object.assign(d.rules.run.explore, { monsterSight: 9, escapeDistance: 9 }),
+      "monsterSight 9 is not below escapeDistance 9",
     );
   });
 });

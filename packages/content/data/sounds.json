@@ -222,7 +222,7 @@
       "strike": "heal"
     },
     {
-      "move": "dorn-strike",
+      "move": "sword-strike",
       "strike": "blade-swing",
       "hit": "blade-hit"
     },
@@ -237,11 +237,11 @@
       "hit": "shield-hit"
     },
     {
-      "move": "shield-brace",
+      "move": "shield-wall",
       "start": "shield-up"
     },
     {
-      "move": "finch-shot",
+      "move": "bow-strike",
       "start": "bow-draw",
       "strike": "bow-shot",
       "hit": "arrow-hit"
@@ -253,7 +253,7 @@
       "hit": "heavy-hit"
     },
     {
-      "move": "quill-bolt",
+      "move": "arcane-bolt",
       "strike": "magic-shot",
       "hit": "magic-hit"
     },
@@ -263,7 +263,7 @@
       "strike": "fire-fall"
     },
     {
-      "move": "odo-smite",
+      "move": "rebuke",
       "strike": "holy-shot",
       "hit": "magic-hit"
     },
@@ -292,9 +292,252 @@
       "hit": "heavy-hit"
     },
     {
-      "move": "chief-quake",
+      "move": "ground-slam",
       "during": "quake-warning",
       "strike": "quake"
+    },
+    {
+      "move": "dagger-1",
+      "start": "blade-swing",
+      "hit": "blade-hit"
+    },
+    {
+      "move": "dagger-2",
+      "start": "blade-swing",
+      "hit": "blade-hit"
+    },
+    {
+      "move": "dagger-3",
+      "start": "blade-swing",
+      "hit": "blade-hit"
+    },
+    {
+      "move": "spear-1",
+      "start": "blade-swing",
+      "hit": "blade-hit"
+    },
+    {
+      "move": "spear-2",
+      "start": "blade-swing",
+      "hit": "blade-hit"
+    },
+    {
+      "move": "backstab",
+      "start": "blade-swing",
+      "hit": "blade-hit"
+    },
+    {
+      "move": "heavy-1",
+      "start": "heavy-swing",
+      "hit": "heavy-hit"
+    },
+    {
+      "move": "heavy-2",
+      "start": "heavy-swing",
+      "hit": "heavy-hit"
+    },
+    {
+      "move": "spear-3",
+      "start": "heavy-swing",
+      "hit": "heavy-hit"
+    },
+    {
+      "move": "mace-1",
+      "start": "heavy-swing",
+      "hit": "heavy-hit"
+    },
+    {
+      "move": "mace-2",
+      "start": "heavy-swing",
+      "hit": "heavy-hit"
+    },
+    {
+      "move": "mace-3",
+      "start": "heavy-swing",
+      "hit": "heavy-hit"
+    },
+    {
+      "move": "cleave",
+      "start": "heavy-swing",
+      "hit": "heavy-hit"
+    },
+    {
+      "move": "eviscerate",
+      "start": "heavy-swing",
+      "hit": "heavy-hit"
+    },
+    {
+      "move": "staff-1",
+      "strike": "magic-shot",
+      "hit": "magic-hit"
+    },
+    {
+      "move": "staff-2",
+      "strike": "magic-shot",
+      "hit": "magic-hit"
+    },
+    {
+      "move": "staff-3",
+      "strike": "magic-shot",
+      "hit": "magic-hit"
+    },
+    {
+      "move": "wand-1",
+      "strike": "magic-shot",
+      "hit": "magic-hit"
+    },
+    {
+      "move": "wand-2",
+      "strike": "magic-shot",
+      "hit": "magic-hit"
+    },
+    {
+      "move": "wand-3",
+      "strike": "magic-shot",
+      "hit": "magic-hit"
+    },
+    {
+      "move": "firebolt",
+      "strike": "magic-shot",
+      "hit": "magic-hit"
+    },
+    {
+      "move": "frost-nova",
+      "strike": "magic-shot",
+      "hit": "magic-hit"
+    },
+    {
+      "move": "spark-line",
+      "strike": "magic-shot",
+      "hit": "magic-hit"
+    },
+    {
+      "move": "frostbite",
+      "strike": "magic-shot",
+      "hit": "magic-hit"
+    },
+    {
+      "move": "fan-the-flames",
+      "strike": "magic-shot",
+      "hit": "magic-hit"
+    },
+    {
+      "move": "shatter",
+      "strike": "magic-shot",
+      "hit": "magic-hit"
+    },
+    {
+      "move": "overload",
+      "strike": "magic-shot",
+      "hit": "magic-hit"
+    },
+    {
+      "move": "aggravate",
+      "strike": "magic-shot",
+      "hit": "magic-hit"
+    },
+    {
+      "move": "chill",
+      "strike": "magic-shot",
+      "hit": "magic-hit"
+    },
+    {
+      "move": "bind",
+      "strike": "magic-shot",
+      "hit": "magic-hit"
+    },
+    {
+      "move": "smite",
+      "strike": "holy-shot",
+      "hit": "magic-hit"
+    },
+    {
+      "move": "judgment",
+      "strike": "holy-shot",
+      "hit": "magic-hit"
+    },
+    {
+      "move": "condemn",
+      "strike": "holy-shot",
+      "hit": "magic-hit"
+    },
+    {
+      "move": "bow-1",
+      "start": "bow-draw",
+      "strike": "bow-shot",
+      "hit": "arrow-hit"
+    },
+    {
+      "move": "bow-2",
+      "start": "bow-draw",
+      "strike": "bow-shot",
+      "hit": "arrow-hit"
+    },
+    {
+      "move": "bow-3",
+      "start": "bow-draw",
+      "strike": "bow-shot",
+      "hit": "arrow-hit"
+    },
+    {
+      "move": "sitting-duck",
+      "start": "bow-draw",
+      "strike": "bow-shot",
+      "hit": "arrow-hit"
+    },
+    {
+      "move": "finishing-shot",
+      "start": "bow-draw",
+      "strike": "bow-shot",
+      "hit": "arrow-hit"
+    },
+    {
+      "move": "leave-him-alone",
+      "start": "bow-draw",
+      "strike": "bow-shot",
+      "hit": "arrow-hit"
+    },
+    {
+      "move": "suppressing-fire",
+      "start": "bow-draw",
+      "strike": "bow-shot",
+      "hit": "arrow-hit"
+    },
+    {
+      "move": "mark-target",
+      "start": "bow-draw",
+      "strike": "bow-shot",
+      "hit": "arrow-hit"
+    },
+    {
+      "move": "crippling-shot",
+      "start": "bow-draw",
+      "strike": "bow-shot",
+      "hit": "arrow-hit"
+    },
+    {
+      "move": "heal",
+      "strike": "heal"
+    },
+    {
+      "move": "blessing",
+      "strike": "heal"
+    },
+    {
+      "move": "succor",
+      "strike": "heal"
+    },
+    {
+      "move": "purify",
+      "strike": "heal"
+    },
+    {
+      "move": "ward",
+      "strike": "heal"
+    },
+    {
+      "move": "benediction",
+      "strike": "heal"
     }
   ],
   "moments": {

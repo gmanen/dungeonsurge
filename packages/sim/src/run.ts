@@ -6,7 +6,8 @@
  * Playing is `playPartyRuns`; everything else is pure, so it can be tested.
  */
 import type { Content } from "@dungeonsurge/content";
-import { playRun, type PartyChoice, type RunEvent, type RunState } from "@dungeonsurge/core";
+import { playRun, type RunEvent, type RunState } from "@dungeonsurge/core";
+import type { PartyChoice } from "./options.ts";
 import { oneDecimal, percent, type Column } from "./table.ts";
 
 /** What one run came to. */
@@ -60,12 +61,11 @@ export function summarizeRuns(party: string, results: readonly RunResult[]): Run
 
 /**
  * Plays one party's runs in the first territory of the data, once per seed
- * (1 to `seeds`), in real time (the dungeon is one place, explored and
- * fought in real time).
+ * (1 to `seeds`).
  */
 export function playPartyRuns(
   content: Content,
-  options: { party: Exclude<PartyChoice, string>; seeds: number; maxSeconds?: number },
+  options: { party: PartyChoice; seeds: number; maxSeconds?: number },
 ): RunsSummary {
   const territory = content.territories[0];
   if (!territory) throw new Error("The data has no territory to run in.");

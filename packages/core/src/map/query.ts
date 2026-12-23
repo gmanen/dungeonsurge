@@ -1,8 +1,9 @@
 /** Small questions about a dungeon map, for the client (drawing, clicks) and the run rules (walking). */
 import type { Content } from "@dungeonsurge/content";
-import { hexToWorld } from "../action/space.ts";
+import { hexToWorld } from "../space.ts";
 import type { Hex } from "../hex.ts";
-import type { DungeonMap, HexKey, PlacedProp, Room } from "../run/types.ts";
+import type { HexKey } from "../grid.ts";
+import type { DungeonMap, PlacedProp, Room } from "../run/types.ts";
 import {
   cellDistance,
   cellNeighbors,

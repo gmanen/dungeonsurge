@@ -1,0 +1,422 @@
+/** Starting a move, landing it, and what a blow does to whoever it strikes. */
+import type { Move } from "@dungeonsurge/content";
+import {
+  add,
+  angleTo,
+  distance,
+  fromAngle,
+  offSegment,
+  scale,
+  turnBetween,
+  type Vec,
+} from "../space.ts";
+import { untilWall, wallBetween } from "./arena.ts";
+import { lay } from "./combos.ts";
+import {
+  bodyOf,
+  characters,
+  foesOf,
+  monsterRules,
+  moveOf,
+  passivesOfType,
+  standing,
+  type Ctx,
+  type View,
+} from "./context.ts";
+import { applyStatus, dealDamage, heal, removeFlagged, removeStatus } from "./effects.ts";
+import { attackDamage, healAmount, sideOf } from "./formulas.ts";
+import { layGround, onGround } from "./ground.ts";
+import { behindShield, reaches } from "./reach.ts";
+import { hasStatusFlag, statusFactor, statusRules } from "./statuses.ts";
+import { say } from "./talk.ts";
+import type { MoveState, Unit } from "./types.ts";
+
+export function startMove(
+  ctx: Ctx,
+  unit: Unit,
+  id: string,
+  aim: { target?: Unit; at?: Vec; angle?: number } = {},
+): void {
+  const { s } = ctx;
+  const body = bodyOf(s, unit.id);
+  const move = moveOf(ctx.content, unit, id);
+  const at = aim.at ?? (aim.target ? bodyOf(s, aim.target.id).pos : undefined);
+  if (aim.angle !== undefined) body.angle = aim.angle;
+  else if (at && distance(at, body.pos) > 0.05) body.angle = angleTo(body.pos, at);
+  if (move.shape.type === "arc" && move.lunge)
+    shove(ctx, unit, body.angle, move.lunge, move.windup);
+  const towards = {
+    ...(aim.target ? { target: aim.target.id } : {}),
+    ...(at ? { at: { ...at } } : {}),
+  };
+  body.move = {
+    id,
+    startedAt: s.time,
+    hitsAt: s.time + move.windup,
+    endsAt: s.time + move.windup + move.recover,
+    struck: false,
+    ...towards,
+    ...(move.long ? { setbacks: 0 } : {}),
+  };
+  ctx.out.push({ type: "moveStarted", unit: unit.id, move: id, seconds: move.windup, ...towards });
+  if (move.long) {
+    body.chanted = 0;
+    say(ctx, unit, "ask", move.long.ask);
+  }
+}
+
+/** Gives a move up. One that has not landed costs no cooldown. */
+export function stopMove(ctx: Ctx, unit: Unit): void {
+  const body = bodyOf(ctx.s, unit.id);
+  if (!body.move) return;
+  if (!body.move.struck) ctx.out.push({ type: "moveStopped", unit: unit.id, move: body.move.id });
+  body.move = null;
+}
+
+/** Slides somebody along: a knock back, or a step into a blow. */
+function shove(ctx: Ctx, unit: Unit, angle: number, length: number, seconds: number): void {
+  const dir = fromAngle(angle);
+  const k = length / Math.max(seconds, ctx.content.combat.tickSeconds);
+  bodyOf(ctx.s, unit.id).push = { x: dir.x * k, y: dir.y * k, until: ctx.s.time + seconds };
+}
+
+/** Moves a move along: a long spell follows its target, chants and falls; a blow lands; a rush runs. */
+export function advanceMove(ctx: Ctx, unit: Unit): void {
+  const { s, content } = ctx;
+  const body = bodyOf(s, unit.id);
+  const state = body.move;
+  if (!state) return;
+  const move = moveOf(content, unit, state.id);
+
+  if (!state.struck) {
+    aimMove(ctx, unit, state, move);
+    if (s.time < state.hitsAt) return;
+    state.struck = true;
+    if (move.cooldown) body.ready[move.id] = s.time + move.cooldown;
+    if (move.long) say(ctx, unit, "release", move.long.release);
+    if (move.side === "allies") help(ctx, unit, state, move);
+    else land(ctx, unit, state, move);
+    return;
+  }
+  if (state.hit) runDash(ctx, unit, state, move);
+  if (s.time >= state.endsAt) body.move = null;
+}
+
+/** Until shortly before it strikes, a companion's or monster's blow follows its target. */
+function aimMove(ctx: Ctx, unit: Unit, state: MoveState, move: Move): void {
+  const { s, content } = ctx;
+  const body = bodyOf(s, unit.id);
+  const left = state.hitsAt - s.time;
+  if (move.long) {
+    const lines = move.long.chant;
+    const due = Math.floor(((s.time - state.startedAt) / move.windup) * (lines.length + 1));
+    const line = lines[body.chanted];
+    if (due > body.chanted && line && left > move.long.lockBefore) {
+      ctx.out.push({ type: "said", unit: unit.id, kind: "chant", text: line });
+      body.chanted++;
+    }
+    if (left > move.long.lockBefore)
+      state.at = bestSpot(ctx, unit, move)?.at ?? state.at ?? body.pos;
+    if (state.at) body.angle = angleTo(body.pos, state.at);
+    return;
+  }
+  if (unit.role === "leader" || !state.target) return;
+  const lock = unit.team === "monsters" ? content.combat.attackers.aimLock : 0;
+  const target = s.units[state.target];
+  if (left <= lock || !target || target.downed) return;
+  const { pos } = bodyOf(s, target.id);
+  body.angle = angleTo(body.pos, pos);
+  state.at = { ...pos };
+}
+
+/** The place where a spell catches the most enemies, and how many. */
+export function bestSpot(ctx: View, unit: Unit, move: Move): { at: Vec; count: number } | null {
+  if (move.shape.type !== "spot") return null;
+  const { range, radius } = move.shape;
+  const from = bodyOf(ctx.s, unit.id).pos;
+  const foes = foesOf(ctx.s, unit).map((f) => bodyOf(ctx.s, f.id).pos);
+  const spots = foes.flatMap((a, i) => [a, ...foes.slice(i + 1).map((b) => scale(add(a, b), 0.5))]);
+  let best: { at: Vec; count: number; spread: number } | null = null;
+  for (const at of spots) {
+    if (distance(from, at) > range || wallBetween(ctx.s.arena, from, at)) continue;
+    const near = foes.map((f) => distance(f, at)).filter((d) => d <= radius);
+    const spread = near.reduce((a, b) => a + b, 0);
+    if (!best || near.length > best.count || (near.length === best.count && spread < best.spread))
+      best = { at: { ...at }, count: near.length, spread };
+  }
+  return best;
+}
+
+/** What helps allies: one of them, or everyone around. */
+function help(ctx: Ctx, unit: Unit, state: MoveState, move: Move): void {
+  const { s, content } = ctx;
+  const { pos } = bodyOf(s, unit.id);
+  const one = (state.target && s.units[state.target]) || unit;
+  const helped =
+    move.shape.type === "circle"
+      ? standing(s, unit.team).filter((a) =>
+          reaches(content, move, { pos, angle: 0 }, bodyOf(s, a.id).pos),
+        )
+      : one.downed
+        ? []
+        : [one];
+  for (const ally of helped) {
+    if (move.heals)
+      heal(ctx, ally, healAmount(content, ally.maxHp, move.heals, unit.stats, move.stat), unit);
+    for (const status of move.cleanses ?? []) removeStatus(ctx, ally, status);
+    for (const status of move.applies ?? []) applyStatus(ctx, ally, status, unit);
+  }
+  ctx.out.push({
+    type: "moveStruck",
+    unit: unit.id,
+    move: move.id,
+    hit: helped.map((h) => h.id),
+  });
+}
+
+function land(ctx: Ctx, unit: Unit, state: MoveState, move: Move): void {
+  const { s } = ctx;
+  const body = bodyOf(s, unit.id);
+  const { at } = state;
+
+  if (move.shape.type === "dash") {
+    const length = Math.min(
+      move.shape.length,
+      // Somebody with a target stops at it; the player's rush stops where it was aimed.
+      at ? Math.max(0.6, distance(body.pos, at)) : move.shape.length,
+    );
+    const seconds = length / ctx.content.combat.dashSpeed;
+    shove(ctx, unit, body.angle, length, seconds);
+    state.at = add(body.pos, scale(fromAngle(body.angle), length));
+    state.hit = [];
+    state.endsAt = s.time + seconds + move.recover;
+    ctx.out.push({ type: "moveStruck", unit: unit.id, move: move.id, hit: [], at: state.at });
+    return;
+  }
+
+  const hit = struckBy(ctx, unit, state, move);
+  ctx.out.push({
+    type: "moveStruck",
+    unit: unit.id,
+    move: move.id,
+    hit: hit.map((h) => h.id),
+    ...(at ? { at } : {}),
+  });
+  // Who stands behind a shield is settled before anybody falls: it holds for the whole blow.
+  const origin = move.shape.type === "spot" && at ? at : body.pos;
+  const shields = hit.map((target) => shieldFor(ctx, target, origin));
+  const places = move.leaves ? groundPlaces(ctx, unit, state, move, hit) : [];
+  hit.forEach((target, i) => strike(ctx, unit, target, move, origin, shields[i] ?? null));
+  for (const place of places) if (move.leaves) layGround(ctx, unit, move.leaves, place);
+}
+
+/** Where a move leaves its ground: all along a line that goes through, else where it landed. */
+function groundPlaces(ctx: Ctx, unit: Unit, state: MoveState, move: Move, hit: Unit[]): Vec[] {
+  const { pos, angle } = bodyOf(ctx.s, unit.id);
+  const { shape } = move;
+  const radius = move.leaves?.radius ?? 1;
+  if (shape.type === "circle") return [pos];
+  if (shape.type === "spot") return [state.at ?? pos];
+  if (shape.type !== "line" || !shape.through) {
+    const [first] = hit;
+    if (first) return [bodyOf(ctx.s, first.id).pos];
+  }
+  const reach = shape.type === "line" ? shape.length : 1;
+  const end = untilWall(ctx.s.arena, pos, add(pos, scale(fromAngle(angle), reach)));
+  if (shape.type !== "line" || !shape.through) return [end];
+  const patches = Math.max(1, Math.floor(distance(pos, end) / (radius * 1.6)));
+  return Array.from({ length: patches }, (_, i) =>
+    add(pos, scale(fromAngle(angle), ((i + 1) * distance(pos, end)) / patches)),
+  );
+}
+
+function struckBy(ctx: Ctx, unit: Unit, state: MoveState, move: Move): Unit[] {
+  const { s, content } = ctx;
+  const body = bodyOf(s, unit.id);
+  const pos = (u: Unit) => bodyOf(s, u.id).pos;
+  const from = move.shape.type === "spot" ? (state.at ?? body.pos) : body.pos;
+  const open = foesOf(s, unit).filter((f) => !wallBetween(s.arena, from, pos(f)));
+  if (move.shape.type === "single") return open.filter((f) => f.id === state.target);
+  const inReach = open.filter((f) => reaches(content, move, body, pos(f), state.at));
+  if (move.shape.type !== "line" || move.shape.through) return inReach;
+  // A shot stops at the first body in its way.
+  inReach.sort((a, b) => distance(body.pos, pos(a)) - distance(body.pos, pos(b)));
+  return inReach.slice(0, 1);
+}
+
+function runDash(ctx: Ctx, unit: Unit, state: MoveState, move: Move): void {
+  const { s, content } = ctx;
+  if (move.shape.type !== "dash" || !state.hit) return;
+  const body = bodyOf(s, unit.id);
+  const reach = move.shape.width / 2 + content.combat.bodyRadius;
+  const ahead = add(body.pos, scale(fromAngle(body.angle), 0.4));
+  // Nobody is caught once the rush is over.
+  if (s.time > state.endsAt - move.recover + 0.06) return;
+  for (const foe of foesOf(s, unit)) {
+    if (state.hit.includes(foe.id)) continue;
+    const { pos } = bodyOf(s, foe.id);
+    if (offSegment(pos, body.pos, ahead) > reach || wallBetween(s.arena, body.pos, pos)) continue;
+    state.hit.push(foe.id);
+    strike(ctx, unit, foe, move, body.pos, shieldFor(ctx, foe, body.pos));
+  }
+}
+
+/** One blow on one target: dodged, softened by a shield, or taken, with all that comes with it. */
+function strike(
+  ctx: Ctx,
+  unit: Unit,
+  target: Unit,
+  move: Move,
+  origin: Vec,
+  shield: Shield | null,
+): void {
+  const { s, content } = ctx;
+  const struck = bodyOf(s, target.id);
+  if (struck.dodge) {
+    ctx.out.push({ type: "evaded", unit: target.id, source: unit.id });
+    return;
+  }
+  const softened = shield ?? block(ctx, target, move, origin);
+  let power = move.power * factorOf(ctx, unit, target, move, origin);
+  removeFlagged(ctx, unit, "hidden");
+
+  const { payoff } = move;
+  const held = payoff ? target.statuses.filter((x) => payoff.statuses.includes(x.status)) : [];
+  const pays = payoff && held.length > 0;
+  if (pays) {
+    power *= payoff.power ?? 1;
+    const statuses = held.map((x) => x.status);
+    ctx.out.push({ type: "paidOff", unit: unit.id, skill: move.id, on: target.id, statuses });
+    if (payoff.readies) bodyOf(s, unit.id).ready[move.id] = 0;
+    if (payoff.consumes) for (const status of statuses) removeStatus(ctx, target, status);
+    if (unit.role === "leader" && s.opening?.on === target.id) s.opening = null;
+  }
+  if (softened) {
+    power *= softened.damageTaken;
+    ctx.out.push({ type: "shielded", unit: target.id, by: softened.by.id });
+  }
+  if (power > 0) {
+    const spell = move.shot === "magic" || move.magic;
+    const attack = { ...unit.attack, ...(move.stat ? { stat: move.stat } : {}) };
+    const damage = attackDamage(content, attack, unit.stats, power);
+    dealDamage(ctx, target, damage, spell ? "magic" : "physical", unit);
+    if (!spell) onHit(ctx, unit, target);
+  }
+  if (target.downed) {
+    struck.move = null;
+    return;
+  }
+  removeFlagged(ctx, target, "hidden");
+  anger(ctx, unit, target, move);
+  if (!softened) throwOff(ctx, target, move, angleTo(origin, struck.pos));
+  for (const status of [...(move.applies ?? []), ...(pays ? (payoff.applies ?? []) : [])])
+    lay(ctx, unit, target, status);
+}
+
+/** What changes a blow's damage, besides payoffs and shields: statuses, where it comes from, the ground, guards. */
+function factorOf(ctx: Ctx, unit: Unit, target: Unit, move: Move, origin: Vec): number {
+  const { s, content } = ctx;
+  const struck = bodyOf(s, target.id);
+  let factor = statusFactor(content, unit, "damageDealt");
+  const side = sideOf(content, turnBetween(struck.angle, angleTo(struck.pos, origin)));
+  if (side !== "front") for (const p of passivesOfType(unit, "flanking")) factor *= 1 + p[side];
+  if (move.behind && (side !== "front" || hasStatusFlag(unit, "hidden"))) factor *= move.behind;
+  if (onGround(s, struck.pos))
+    for (const p of passivesOfType(unit, "damageOnGround")) factor *= 1 + p.bonus;
+  // Of several guards, the best one counts.
+  const guard = standing(s, target.team)
+    .filter((ally) => ally.id !== target.id)
+    .flatMap((ally) =>
+      passivesOfType(ally, "guardZone")
+        .filter((p) => distance(bodyOf(s, ally.id).pos, struck.pos) <= p.radius)
+        .map((p) => p.reduction),
+    );
+  factor *= 1 - Math.max(0, ...guard);
+  return target.role === "leader" ? factor * content.combat.player.damageTaken : factor;
+}
+
+interface Shield {
+  by: Unit;
+  damageTaken: number;
+}
+
+/** The raised shield a blow from `origin` has to go through to reach `target`. */
+function shieldFor(ctx: View, target: Unit, origin: Vec): Shield | null {
+  const { pos } = bodyOf(ctx.s, target.id);
+  for (const by of standing(ctx.s, target.team)) {
+    const { move, pos: bearer } = bodyOf(ctx.s, by.id);
+    const brace = move?.struck ? moveOf(ctx.content, by, move.id).brace : undefined;
+    if (brace && (by.id === target.id || behindShield(brace, bearer, origin, pos)))
+      return { by, damageTaken: brace.damageTaken };
+  }
+  return null;
+}
+
+/** A shield on the arm stops part of a blow from the front, every so often. */
+function block(ctx: Ctx, target: Unit, move: Move, origin: Vec): Shield | null {
+  const body = bodyOf(ctx.s, target.id);
+  const [rule] = passivesOfType(target, "block");
+  if (!rule || move.power === 0 || body.blockAt > ctx.s.time) return null;
+  if (hasStatusFlag(target, "stun")) return null;
+  const turn = turnBetween(body.angle, angleTo(body.pos, origin));
+  if (sideOf(ctx.content, turn) !== "front") return null;
+  body.blockAt = ctx.s.time + rule.every;
+  return { by: target, damageTaken: 1 - rule.share };
+}
+
+/** A blow makes a monster turn on whoever stands there striking it. Shots do not. */
+function anger(ctx: Ctx, unit: Unit, target: Unit, move: Move): void {
+  if (target.team !== "monsters" || move.shot) return;
+  const { angerSeconds } = ctx.content.combat.attackers;
+  bodyOf(ctx.s, target.id).anger = { at: unit.id, until: ctx.s.time + angerSeconds };
+}
+
+function throwOff(ctx: Ctx, target: Unit, move: Move, away: number): void {
+  const { s, content } = ctx;
+  const body = bodyOf(s, target.id);
+  const doing = body.move && moveOf(content, target, body.move.id);
+  if (body.move && doing?.long && !body.move.struck) {
+    // A long spell is set back by blows, and lost after too many.
+    body.move.setbacks = (body.move.setbacks ?? 0) + 1;
+    if (body.move.setbacks < doing.long.breaksAfter) {
+      body.move.hitsAt += doing.long.setback;
+      body.move.endsAt += doing.long.setback;
+      ctx.out.push({ type: "setBack", unit: target.id, move: doing.id });
+      return;
+    }
+    stopMove(ctx, target);
+    // Half the wait of a spell that went off, before trying again.
+    body.ready[doing.id] = s.time + (doing.cooldown ?? 0) / 2;
+    say(ctx, target, "broken", doing.long.broken);
+  }
+  if (doing?.brace) return;
+  if (monsterRules(content, target)?.steady && (!move.heavy || doing?.heavy)) return;
+  // The player's character is only thrown off by heavy blows, so it stays in hand.
+  if (target.role === "leader" && !move.heavy) return;
+  if (move.stagger) {
+    body.staggerUntil = Math.max(body.staggerUntil, s.time + move.stagger);
+    // A light blow does not stop a blow that is on its way; a heavy one does.
+    if (move.heavy) stopMove(ctx, target);
+  }
+  if (move.push) shove(ctx, target, away, move.push, 0.12);
+}
+
+/** What a weapon does besides wounding: its affixes, and what its blade is coated with. */
+function onHit(ctx: Ctx, unit: Unit, target: Unit): void {
+  const { s, content } = ctx;
+  for (const { instance, rule } of statusRules(content, unit, "coating")) {
+    if (target.downed) break;
+    const { status, seconds } = rule;
+    lay(ctx, unit, target, { status, seconds, potency: instance.potency });
+    if (instance.charges === undefined) continue;
+    instance.charges--;
+    if (instance.charges <= 0) removeStatus(ctx, unit, instance.status);
+  }
+  const { pos } = bodyOf(s, target.id);
+  for (const { chance, apply } of unit.onHit) {
+    if (target.downed || !ctx.rng.chance(chance)) continue;
+    if (apply.type === "status") lay(ctx, unit, target, apply);
+    else if (apply.type === "ground") layGround(ctx, unit, apply, pos);
+    else shove(ctx, target, angleTo(bodyOf(s, unit.id).pos, pos), apply.distance, 0.15);
+  }
+}

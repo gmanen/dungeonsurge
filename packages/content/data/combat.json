@@ -1,0 +1,875 @@
+{
+  "tickSeconds": 0.02,
+  "damageOverTimeEvery": 1.5,
+  "bodyRadius": 0.4,
+  "dashSpeed": 16,
+  "player": {
+    "chainWindow": 0.5,
+    "buffer": 0.25,
+    "damageTaken": 0.8,
+    "aimHelp": {
+      "reach": 2.8,
+      "degrees": 35
+    },
+    "dodge": {
+      "distance": 2.4,
+      "seconds": 0.26,
+      "cooldown": 0.8
+    }
+  },
+  "attackers": {
+    "onOne": 2,
+    "total": 3,
+    "waitDistance": 2.6,
+    "angerSeconds": 4,
+    "noticeCasting": 1.4,
+    "aimLock": 0.45
+  },
+  "answers": {
+    "every": 7,
+    "delay": 0.25
+  },
+  "openings": {
+    "first": 14,
+    "every": 20,
+    "seconds": 6
+  },
+  "minds": {
+    "thinkSeconds": 0.4,
+    "commit": 0.3,
+    "wander": 0.12,
+    "longCast": 2,
+    "bigBlow": 2.5,
+    "talkGap": 2.5,
+    "sameLineEvery": 16,
+    "secondFront": 3.5,
+    "outnumbered": 2,
+    "hurtBelow": 0.35,
+    "leash": 8
+  },
+  "styles": [
+    {
+      "id": "sword",
+      "name": "Sword",
+      "chain": ["blade-1", "blade-2", "blade-3"],
+      "strike": "sword-strike"
+    },
+    {
+      "id": "dagger",
+      "name": "Dagger",
+      "chain": ["dagger-1", "dagger-2", "dagger-3"],
+      "strike": "dagger-strike"
+    },
+    {
+      "id": "heavy",
+      "name": "Heavy weapon",
+      "chain": ["heavy-1", "heavy-2"],
+      "strike": "heavy-strike"
+    },
+    {
+      "id": "spear",
+      "name": "Spear",
+      "chain": ["spear-1", "spear-2", "spear-3"],
+      "strike": "spear-strike"
+    },
+    {
+      "id": "mace",
+      "name": "Mace",
+      "chain": ["mace-1", "mace-2", "mace-3"],
+      "strike": "mace-strike"
+    },
+    {
+      "id": "staff",
+      "name": "Staff",
+      "chain": ["staff-1", "staff-2", "staff-3"],
+      "strike": "staff-strike"
+    },
+    {
+      "id": "wand",
+      "name": "Wand",
+      "chain": ["wand-1", "wand-2", "wand-3"],
+      "strike": "wand-strike"
+    },
+    {
+      "id": "bow",
+      "name": "Bow",
+      "chain": ["bow-1", "bow-2", "bow-3"],
+      "strike": "bow-strike"
+    },
+    {
+      "id": "fists",
+      "name": "Bare hands",
+      "chain": ["fists-1", "fists-2"],
+      "strike": "fists-1"
+    }
+  ],
+  "moves": [
+    {
+      "id": "blade-1",
+      "name": "Cut",
+      "shape": {
+        "type": "arc",
+        "reach": 1.65,
+        "degrees": 120
+      },
+      "power": 0.5,
+      "windup": 0.1,
+      "recover": 0.2,
+      "walk": 0.55,
+      "stagger": 0.18,
+      "push": 0.1,
+      "lunge": 0.2
+    },
+    {
+      "id": "blade-2",
+      "name": "Back cut",
+      "shape": {
+        "type": "arc",
+        "reach": 1.65,
+        "degrees": 120
+      },
+      "power": 0.5,
+      "windup": 0.1,
+      "recover": 0.2,
+      "walk": 0.55,
+      "stagger": 0.18,
+      "push": 0.1,
+      "lunge": 0.2
+    },
+    {
+      "id": "blade-3",
+      "name": "Follow through",
+      "shape": {
+        "type": "arc",
+        "reach": 1.85,
+        "degrees": 130
+      },
+      "power": 0.85,
+      "windup": 0.16,
+      "recover": 0.3,
+      "walk": 0.35,
+      "stagger": 0.35,
+      "push": 0.7,
+      "lunge": 0.35,
+      "heavy": true
+    },
+    {
+      "id": "sword-strike",
+      "name": "Strike",
+      "shape": {
+        "type": "arc",
+        "reach": 1.6,
+        "degrees": 100
+      },
+      "power": 0.6,
+      "windup": 0.35,
+      "recover": 0.45,
+      "stagger": 0.15
+    },
+    {
+      "id": "dagger-1",
+      "name": "Stab",
+      "shape": {
+        "type": "arc",
+        "reach": 1.45,
+        "degrees": 90
+      },
+      "power": 0.42,
+      "windup": 0.07,
+      "recover": 0.13,
+      "walk": 0.7,
+      "stagger": 0.12,
+      "lunge": 0.2
+    },
+    {
+      "id": "dagger-2",
+      "name": "Back stab",
+      "shape": {
+        "type": "arc",
+        "reach": 1.45,
+        "degrees": 90
+      },
+      "power": 0.42,
+      "windup": 0.07,
+      "recover": 0.13,
+      "walk": 0.7,
+      "stagger": 0.12,
+      "lunge": 0.2
+    },
+    {
+      "id": "dagger-3",
+      "name": "Twist",
+      "shape": {
+        "type": "arc",
+        "reach": 1.6,
+        "degrees": 90
+      },
+      "power": 0.75,
+      "windup": 0.12,
+      "recover": 0.22,
+      "walk": 0.45,
+      "stagger": 0.3,
+      "push": 0.3,
+      "lunge": 0.35,
+      "heavy": true
+    },
+    {
+      "id": "dagger-strike",
+      "name": "Stab",
+      "shape": {
+        "type": "arc",
+        "reach": 1.4,
+        "degrees": 90
+      },
+      "power": 0.6,
+      "windup": 0.3,
+      "recover": 0.35,
+      "stagger": 0.12
+    },
+    {
+      "id": "heavy-1",
+      "name": "Broad swing",
+      "shape": {
+        "type": "arc",
+        "reach": 2.0,
+        "degrees": 140
+      },
+      "power": 0.75,
+      "windup": 0.2,
+      "recover": 0.3,
+      "walk": 0.4,
+      "stagger": 0.35,
+      "push": 0.4,
+      "lunge": 0.25,
+      "heavy": true
+    },
+    {
+      "id": "heavy-2",
+      "name": "Overhead blow",
+      "shape": {
+        "type": "arc",
+        "reach": 2.1,
+        "degrees": 120
+      },
+      "power": 1.15,
+      "windup": 0.28,
+      "recover": 0.4,
+      "walk": 0.25,
+      "stagger": 0.55,
+      "push": 0.9,
+      "lunge": 0.35,
+      "heavy": true
+    },
+    {
+      "id": "heavy-strike",
+      "name": "Heavy blow",
+      "shape": {
+        "type": "arc",
+        "reach": 1.9,
+        "degrees": 120
+      },
+      "power": 0.8,
+      "windup": 0.5,
+      "recover": 0.55,
+      "stagger": 0.3,
+      "heavy": true
+    },
+    {
+      "id": "spear-1",
+      "name": "Thrust",
+      "shape": {
+        "type": "arc",
+        "reach": 2.4,
+        "degrees": 45
+      },
+      "power": 0.5,
+      "windup": 0.11,
+      "recover": 0.2,
+      "walk": 0.5,
+      "stagger": 0.18,
+      "push": 0.15,
+      "lunge": 0.15
+    },
+    {
+      "id": "spear-2",
+      "name": "Second thrust",
+      "shape": {
+        "type": "arc",
+        "reach": 2.4,
+        "degrees": 45
+      },
+      "power": 0.5,
+      "windup": 0.11,
+      "recover": 0.2,
+      "walk": 0.5,
+      "stagger": 0.18,
+      "push": 0.15,
+      "lunge": 0.15
+    },
+    {
+      "id": "spear-3",
+      "name": "Sweep",
+      "shape": {
+        "type": "arc",
+        "reach": 2.3,
+        "degrees": 170
+      },
+      "power": 0.8,
+      "windup": 0.18,
+      "recover": 0.32,
+      "walk": 0.35,
+      "stagger": 0.35,
+      "push": 0.7,
+      "lunge": 0.2,
+      "heavy": true
+    },
+    {
+      "id": "spear-strike",
+      "name": "Thrust",
+      "shape": {
+        "type": "arc",
+        "reach": 2.3,
+        "degrees": 45
+      },
+      "power": 0.6,
+      "windup": 0.38,
+      "recover": 0.45,
+      "stagger": 0.15
+    },
+    {
+      "id": "mace-1",
+      "name": "Blow",
+      "shape": {
+        "type": "arc",
+        "reach": 1.6,
+        "degrees": 110
+      },
+      "power": 0.55,
+      "windup": 0.12,
+      "recover": 0.22,
+      "walk": 0.5,
+      "stagger": 0.2,
+      "push": 0.15,
+      "lunge": 0.2
+    },
+    {
+      "id": "mace-2",
+      "name": "Back blow",
+      "shape": {
+        "type": "arc",
+        "reach": 1.6,
+        "degrees": 110
+      },
+      "power": 0.55,
+      "windup": 0.12,
+      "recover": 0.22,
+      "walk": 0.5,
+      "stagger": 0.2,
+      "push": 0.15,
+      "lunge": 0.2
+    },
+    {
+      "id": "mace-3",
+      "name": "Crushing swing",
+      "shape": {
+        "type": "arc",
+        "reach": 1.75,
+        "degrees": 120
+      },
+      "power": 0.95,
+      "windup": 0.2,
+      "recover": 0.34,
+      "walk": 0.3,
+      "stagger": 0.45,
+      "push": 0.8,
+      "lunge": 0.3,
+      "heavy": true
+    },
+    {
+      "id": "mace-strike",
+      "name": "Blow",
+      "shape": {
+        "type": "arc",
+        "reach": 1.55,
+        "degrees": 100
+      },
+      "power": 0.6,
+      "windup": 0.4,
+      "recover": 0.45,
+      "stagger": 0.18
+    },
+    {
+      "id": "staff-1",
+      "name": "Spark",
+      "shape": {
+        "type": "line",
+        "length": 6.5,
+        "width": 0.4
+      },
+      "power": 0.75,
+      "windup": 0.14,
+      "recover": 0.22,
+      "walk": 0.55,
+      "stagger": 0.1,
+      "shot": "magic"
+    },
+    {
+      "id": "staff-2",
+      "name": "Second spark",
+      "shape": {
+        "type": "line",
+        "length": 6.5,
+        "width": 0.4
+      },
+      "power": 0.75,
+      "windup": 0.14,
+      "recover": 0.22,
+      "walk": 0.55,
+      "stagger": 0.1,
+      "shot": "magic"
+    },
+    {
+      "id": "staff-3",
+      "name": "Burst",
+      "shape": {
+        "type": "line",
+        "length": 7,
+        "width": 0.6
+      },
+      "power": 1.2,
+      "windup": 0.22,
+      "recover": 0.32,
+      "walk": 0.35,
+      "stagger": 0.3,
+      "push": 0.4,
+      "shot": "magic",
+      "heavy": true
+    },
+    {
+      "id": "staff-strike",
+      "name": "Spark",
+      "shape": {
+        "type": "single",
+        "range": 6.5
+      },
+      "power": 0.8,
+      "windup": 0.55,
+      "recover": 0.45,
+      "shot": "magic",
+      "stagger": 0.1
+    },
+    {
+      "id": "wand-1",
+      "name": "Dart",
+      "shape": {
+        "type": "line",
+        "length": 7,
+        "width": 0.35
+      },
+      "power": 0.65,
+      "windup": 0.1,
+      "recover": 0.18,
+      "walk": 0.65,
+      "stagger": 0.08,
+      "shot": "magic"
+    },
+    {
+      "id": "wand-2",
+      "name": "Second dart",
+      "shape": {
+        "type": "line",
+        "length": 7,
+        "width": 0.35
+      },
+      "power": 0.65,
+      "windup": 0.1,
+      "recover": 0.18,
+      "walk": 0.65,
+      "stagger": 0.08,
+      "shot": "magic"
+    },
+    {
+      "id": "wand-3",
+      "name": "Bright dart",
+      "shape": {
+        "type": "line",
+        "length": 7.5,
+        "width": 0.5
+      },
+      "power": 1.1,
+      "windup": 0.18,
+      "recover": 0.28,
+      "walk": 0.45,
+      "stagger": 0.25,
+      "push": 0.3,
+      "shot": "magic",
+      "heavy": true
+    },
+    {
+      "id": "wand-strike",
+      "name": "Dart",
+      "shape": {
+        "type": "single",
+        "range": 6.5
+      },
+      "power": 0.9,
+      "windup": 0.5,
+      "recover": 0.45,
+      "shot": "magic",
+      "stagger": 0.1
+    },
+    {
+      "id": "bow-1",
+      "name": "Quick shot",
+      "shape": {
+        "type": "line",
+        "length": 8,
+        "width": 0.35
+      },
+      "power": 0.7,
+      "windup": 0.18,
+      "recover": 0.18,
+      "walk": 0.6,
+      "stagger": 0.12,
+      "shot": "arrow"
+    },
+    {
+      "id": "bow-2",
+      "name": "Second shot",
+      "shape": {
+        "type": "line",
+        "length": 8,
+        "width": 0.35
+      },
+      "power": 0.7,
+      "windup": 0.18,
+      "recover": 0.18,
+      "walk": 0.6,
+      "stagger": 0.12,
+      "shot": "arrow"
+    },
+    {
+      "id": "bow-3",
+      "name": "Full draw",
+      "shape": {
+        "type": "line",
+        "length": 9,
+        "width": 0.4
+      },
+      "power": 1.25,
+      "windup": 0.34,
+      "recover": 0.26,
+      "walk": 0.35,
+      "stagger": 0.4,
+      "push": 0.5,
+      "shot": "arrow",
+      "heavy": true
+    },
+    {
+      "id": "bow-strike",
+      "name": "Shot",
+      "shape": {
+        "type": "single",
+        "range": 7
+      },
+      "power": 0.7,
+      "windup": 0.5,
+      "recover": 0.4,
+      "shot": "arrow",
+      "stagger": 0.12
+    },
+    {
+      "id": "fists-1",
+      "name": "Punch",
+      "shape": {
+        "type": "arc",
+        "reach": 1.4,
+        "degrees": 100
+      },
+      "power": 0.6,
+      "windup": 0.08,
+      "recover": 0.14,
+      "walk": 0.65,
+      "stagger": 0.12,
+      "lunge": 0.2
+    },
+    {
+      "id": "fists-2",
+      "name": "Other fist",
+      "shape": {
+        "type": "arc",
+        "reach": 1.4,
+        "degrees": 100
+      },
+      "power": 0.6,
+      "windup": 0.08,
+      "recover": 0.14,
+      "walk": 0.65,
+      "stagger": 0.12,
+      "lunge": 0.2
+    },
+    {
+      "id": "goblin-club",
+      "name": "Club",
+      "shape": {
+        "type": "arc",
+        "reach": 1.5,
+        "degrees": 90
+      },
+      "power": 0.9,
+      "windup": 0.95,
+      "recover": 0.7,
+      "stagger": 0.15,
+      "push": 0.25
+    },
+    {
+      "id": "goblin-arrow",
+      "name": "Arrow",
+      "shape": {
+        "type": "line",
+        "length": 8,
+        "width": 0.4
+      },
+      "power": 0.9,
+      "windup": 1.15,
+      "recover": 0.6,
+      "shot": "arrow",
+      "stagger": 0.1
+    },
+    {
+      "id": "rat-bite",
+      "name": "Bite",
+      "shape": {
+        "type": "arc",
+        "reach": 1.3,
+        "degrees": 80
+      },
+      "power": 0.9,
+      "windup": 0.7,
+      "recover": 0.6,
+      "stagger": 0.05
+    },
+    {
+      "id": "chief-cleave",
+      "name": "Cleave",
+      "shape": {
+        "type": "arc",
+        "reach": 2.0,
+        "degrees": 130
+      },
+      "power": 1.1,
+      "windup": 1.05,
+      "recover": 0.8,
+      "stagger": 0.25,
+      "push": 0.4,
+      "heavy": true
+    },
+    {
+      "id": "spider-bite",
+      "name": "Fangs",
+      "shape": {
+        "type": "arc",
+        "reach": 1.35,
+        "degrees": 80
+      },
+      "power": 0.9,
+      "windup": 0.65,
+      "recover": 0.6,
+      "lunge": 0.4,
+      "stagger": 0.08
+    },
+    {
+      "id": "bone-sword",
+      "name": "Rusted blade",
+      "shape": {
+        "type": "arc",
+        "reach": 1.6,
+        "degrees": 100
+      },
+      "power": 0.95,
+      "windup": 0.9,
+      "recover": 0.7,
+      "stagger": 0.15,
+      "push": 0.2
+    },
+    {
+      "id": "bone-arrow",
+      "name": "Bone arrow",
+      "shape": {
+        "type": "line",
+        "length": 8.5,
+        "width": 0.4
+      },
+      "power": 0.9,
+      "windup": 1.2,
+      "recover": 0.6,
+      "shot": "arrow",
+      "stagger": 0.1
+    },
+    {
+      "id": "grave-bolt",
+      "name": "Grave light",
+      "shape": {
+        "type": "line",
+        "length": 7,
+        "width": 0.45
+      },
+      "power": 0.9,
+      "windup": 1.2,
+      "recover": 0.6,
+      "shot": "magic",
+      "stagger": 0.1
+    }
+  ],
+  "companions": [
+    {
+      "preset": "shieldbearer-recruit",
+      "about": "Shield. Takes enemies on by himself, guards spellcasters, and shelters the party from big blows.",
+      "speed": 2.9,
+      "distance": 1.2,
+      "every": 2.6,
+      "weights": {
+        "front": 1.0,
+        "support": 0.5,
+        "cover": 1.0,
+        "heal": 0
+      },
+      "lines": {
+        "front": ["These are mine! You take the others!", "I'll hold this side!"],
+        "cover": ["Nobody gets past me, {ally}!", "I've got you, {ally}. Keep going!"],
+        "shelter": ["Behind me, now!", "Get behind the shield!"],
+        "help": ["Hold on, {ally}, I'm coming!"],
+        "done": ["This side's clear! Coming to you!"],
+        "setup": ["Its armour's cracked! Hit it!", "I broke its guard! Strike now!"],
+        "payoff": ["It's weak! I'm charging!", "Stand clear, I'm going in!"],
+        "hurt": ["I can't hold them much longer!"],
+        "fallen": ["{ally} is down!"],
+        "join": ["Dorn. Stay behind my shield."]
+      }
+    },
+    {
+      "preset": "marksman-recruit",
+      "about": "Bow. Supports whoever has too many enemies on them.",
+      "speed": 2.8,
+      "distance": 4.5,
+      "every": 3.4,
+      "weights": {
+        "front": 0.1,
+        "support": 1.0,
+        "cover": 0.7,
+        "heal": 0
+      },
+      "lines": {
+        "cover": ["I'll watch your side, {ally}.", "Keep casting, {ally}, I'll pick them off."],
+        "help": ["I see them on you, {ally}!", "Covering you, {ally}!"],
+        "regroup": ["Behind the shield? Yes please!", "Coming, coming!"],
+        "payoff": ["It's bleeding! Mine!", "Good cut! I'll finish it!"],
+        "hurt": ["Ow! They're on me! A little help?"],
+        "fallen": ["{ally}'s down! Hang on!"],
+        "join": ["Finch! Best bow you'll ever meet."]
+      }
+    },
+    {
+      "preset": "evoker-recruit",
+      "about": "Mage. Now and then attempts a huge, slow spell, and needs time to finish it.",
+      "speed": 2.5,
+      "distance": 5,
+      "attack": "arcane-bolt",
+      "every": 4,
+      "weights": {
+        "front": 0,
+        "support": 0.7,
+        "cover": 0.2,
+        "heal": 0
+      },
+      "lines": {
+        "help": ["Hands off {ally}!"],
+        "regroup": ["Make room, make room!"],
+        "hurt": ["Get them away from me!"],
+        "fallen": ["No! {ally}!"],
+        "join": ["Quill. Give me time, and I'll burn it all."]
+      }
+    },
+    {
+      "preset": "chaplain-recruit",
+      "about": "Healer. Stays close to whoever is hurt.",
+      "speed": 2.6,
+      "distance": 4,
+      "attack": "rebuke",
+      "every": 4,
+      "weights": {
+        "front": 0.1,
+        "support": 0.8,
+        "cover": 0.5,
+        "heal": 1.0
+      },
+      "lines": {
+        "help": ["Stay standing, {ally}."],
+        "cover": ["Speak your piece, {ally}. I'm here."],
+        "heal": ["Easy, {ally}. Let me see that.", "Up you get, {ally}."],
+        "regroup": ["Room for one more?"],
+        "hurt": ["I could use a hand here!"],
+        "fallen": ["{ally} has fallen!"],
+        "join": ["Odo. I'll keep you standing."]
+      }
+    },
+    {
+      "preset": "shieldbearer-veteran",
+      "about": "Shield and plate. Holds a front alone and shelters the party from big blows.",
+      "speed": 2.9,
+      "distance": 1.2,
+      "every": 2.6,
+      "weights": {
+        "front": 1.0,
+        "support": 0.5,
+        "cover": 1.0,
+        "heal": 0
+      },
+      "lines": {}
+    },
+    {
+      "preset": "marksman-veteran",
+      "about": "Longbow. Covers whoever is in trouble and finishes the wounded.",
+      "speed": 2.8,
+      "distance": 4.5,
+      "every": 3.4,
+      "weights": {
+        "front": 0.1,
+        "support": 1.0,
+        "cover": 0.7,
+        "heal": 0
+      },
+      "lines": {}
+    },
+    {
+      "preset": "evoker-veteran",
+      "about": "Mage. Punishes what you leave on enemies, and attempts one huge, slow spell now and then.",
+      "speed": 2.5,
+      "distance": 5,
+      "attack": "arcane-bolt",
+      "every": 4,
+      "weights": {
+        "front": 0,
+        "support": 0.7,
+        "cover": 0.2,
+        "heal": 0
+      },
+      "lines": {}
+    },
+    {
+      "preset": "chaplain-veteran",
+      "about": "Healer. Mends, wards and blesses whoever is in the thick of it.",
+      "speed": 2.6,
+      "distance": 4,
+      "attack": "rebuke",
+      "every": 4,
+      "weights": {
+        "front": 0.1,
+        "support": 0.8,
+        "cover": 0.5,
+        "heal": 1.0
+      },
+      "lines": {}
+    }
+  ]
+}

@@ -6,14 +6,13 @@
  * parts nobody touched stay shared with it (the map's floor, for one).
  */
 import { indexContent, type Content, type ItemInstance } from "@dungeonsurge/content";
-import type { Vec } from "../action/types.ts";
+import type { HexKey } from "../grid.ts";
 import { hexKey, type Hex } from "../hex.ts";
 import type { Rng } from "../rng.ts";
 import { addCounts, rollLoot } from "./loot.ts";
 import { memberMaxHp } from "./party.ts";
 import type {
   DungeonMap,
-  HexKey,
   Injury,
   PlacedProp,
   Room,
@@ -176,5 +175,3 @@ export function endRun(ctx: Ctx, outcome: RunOutcome): void {
 
 /** Sums of fixed steps, kept free of floating-point dust. */
 export const round = (x: number): number => Math.round(x * 1e9) / 1e9;
-
-export const addVec = (a: Vec, b: Vec): Vec => ({ x: a.x + b.x, y: a.y + b.y });

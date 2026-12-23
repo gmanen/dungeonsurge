@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  jobStatBonuses,
-  loadContent,
-  rawContent,
-  skillAttributes,
-  validateContent,
-} from "../src/index.ts";
+import { jobStatBonuses, loadContent, rawContent, validateContent } from "../src/index.ts";
 import { issuesFor } from "./helpers.ts";
 
 describe("game data", () => {
@@ -131,7 +125,7 @@ describe("validation of M1 combat data", () => {
     ).toContainEqual(expect.stringContaining("uses job skill"));
     expect(
       issuesFor((d) => (d.skills.find((s: any) => s.id === "swipe").innate = true)),
-    ).toContainEqual(expect.stringContaining("innate skills are passives or reactions"));
+    ).toContainEqual(expect.stringContaining("innate skills"));
   });
 
   it("rejects an unarmed attack with an unknown stat", () => {
@@ -148,19 +142,6 @@ describe("job stat bonuses", () => {
     expect(jobStatBonuses(warrior, 3)).toEqual({ str: 1, dex: 1, con: 2 });
     expect(jobStatBonuses(warrior, 4)).toEqual({ str: 2, dex: 1, con: 2 });
     expect(jobStatBonuses(warrior, 0)).toEqual({});
-  });
-});
-
-describe("skill scaling", () => {
-  it("stacks an evolved skill on its base (D10: Swipe into Cleave)", () => {
-    const c = loadContent();
-    const cleave = c.skills.find((s) => s.id === "cleave")!;
-    const attrs = skillAttributes(c, cleave, { swipe: 5, cleave: 3 });
-    // Swipe levels still raise the first hit.
-    expect(attrs.damageMultiplier).toBeCloseTo(1.4);
-    // Cleave levels raise the chain share.
-    expect(attrs.chainRatio).toBeCloseTo(0.6);
-    expect(attrs.chainTargets).toBe(2);
   });
 });
 
