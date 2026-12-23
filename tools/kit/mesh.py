@@ -90,15 +90,20 @@ class Ink:
     """A colour of its own ("#rrggbb"), or a dye the game fills in: 0, 1 or 2 with a shade.
 
     A dye's shade 200 is the dye itself; darker is shadow, lighter goes to white.
+    The colours in `METALS` shine: the mask is see-through where they are.
     """
 
     def __init__(self, what, shade=200):
         if isinstance(what, str):
             self.rgb = tuple(int(what[i : i + 2], 16) for i in (1, 3, 5))
-            self.mask = (0, 0, 0)
+            self.mask = (0, 0, 0, 0 if what in METALS else 255)
         else:
             self.rgb = (shade,) * 3
-            self.mask = tuple(255 if k == what else 0 for k in range(3))
+            self.mask = (*(255 if k == what else 0 for k in range(3)), 255)
+
+
+# Paints that the game's shader treats as metal.
+METALS = set()
 
 
 def ink(x):
@@ -114,7 +119,7 @@ class Patch:
         self.x = self.y = 0
         self.w, self.h = w, h
         self.rgb = Image.new("RGB", (w, h), (200, 200, 200))
-        self.mask = Image.new("RGB", (w, h))
+        self.mask = Image.new("RGBA", (w, h), (0, 0, 0, 255))
         self.alpha = None
         self._draw()
 
@@ -221,7 +226,7 @@ class Atlas:
 
     def pictures(self):
         rgb = Image.new("RGBA", (self.size, self.size), (128, 128, 128, 255))
-        mask = Image.new("RGB", (self.size, self.size))
+        mask = Image.new("RGBA", (self.size, self.size), (0, 0, 0, 255))
         for p in self.patches:
             colour = p.rgb.convert("RGBA")
             if p.alpha is not None:

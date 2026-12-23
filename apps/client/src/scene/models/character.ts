@@ -141,6 +141,7 @@ const isFace = (m: MeshStandardMaterial): boolean =>
 
 /** Which settings of the cel shader a material takes. */
 function kindOf(m: MeshStandardMaterial): CelKind {
+  if (m.name.startsWith("outfit:")) return "gear";
   if (isFace(m)) return "face";
   if (/hair/i.test(m.name)) return "hair";
   return /skin|body/i.test(m.name) ? "skin" : "cloth";
@@ -222,12 +223,12 @@ export async function loadCharacter(
     });
   const skins = dress(vrm, ink, materials, typeof source === "string" ? null : source);
   // What it holds is drawn like the rest of it.
-  ink.fog.patch(materials.body, { tint: materials.tint, fade: materials.fade, cel: "cloth" });
+  ink.fog.patch(materials.body, { tint: materials.tint, fade: materials.fade, cel: "gear" });
   ink.fog.patch(materials.line, {
     tint: { value: new Vector4(0, 0, 0, 0) },
     fade: materials.fade,
     outline: 0,
-    cel: "cloth",
+    cel: "gear",
   });
   materials.body.needsUpdate = materials.line.needsUpdate = true;
   const { humanoid } = vrm;

@@ -10,7 +10,7 @@ from body import (
     ANKLE, ELBOW, KNEE, PALM, SHOULDER, WRIST, angles, arm, arm_radius, arm_z, boot, boot_point, hand, leg, leg_point,
     leg_x, on_leg, on_torso, ring, shell, sleeve, torso, trouser, trunk,
 )
-from mesh import TAU, Atlas, Part, curve, smooth, spline, turn, unit
+from mesh import METALS, TAU, Atlas, Part, curve, smooth, spline, turn, unit
 
 MAIN, TRIM, SKIN = 0, 1, 2
 LINEN = "#e2d8c4"
@@ -20,8 +20,10 @@ LEATHER = "#7a5135"
 LEATHER_DARK = "#4a3026"
 LEATHER_PALE = "#a87b4f"
 IRON = "#a3a9b4"
-STEEL = "#ccd3e0"
+STEEL = "#b9c2d3"
 GOLD = "#e3b552"
+STONE = "#35a89a"  # gems and phials: the one accent colour
+METALS.update((IRON, STEEL, GOLD, "#7d8490", "#7c828e", "#c9ced8"))
 D = math.pi / 180
 
 
@@ -130,6 +132,16 @@ class Suit:
         self.part.blob(c, (r, r * tall, r * 0.7), stone, weights, axes=frame, n=8)
         return self
 
+    def fold_back(self, points, outs, width, thick, patch, weights):
+        """A turned-back edge (a lapel, a cuff's flap): a strip of its own thickness from the edge
+        `points`, laid over what is under it, `width` wide at each point, its free edge lifted."""
+        p, o = np.asarray(points, float), unit(outs)
+        s = unit(np.cross(unit(np.gradient(p, axis=0)), o))
+        w = np.broadcast_to(np.asarray(width, float), (len(p),))[:, None]
+        rows = [p + s * w * k + o * up for k, up in ((0, 0.001), (0.12, 0.009), (0.55, 0.012), (1, 0.013))]
+        self.part.sheet(np.stack(rows), thick, patch, weights, away=p.mean(0) - o.mean(0) * 0.3)
+        return self
+
     def pouch(self, a, y, off, size, stuff, clasp, tilt=0.0):
         at, frame = on_torso(a * D, y, off)
         frame = turn(frame[2], tilt) @ frame.T
@@ -137,8 +149,8 @@ class Suit:
         w, h, d = size
         c = at + frame[2] * d
         near = lambda p: {"hips": np.full(len(p), 0.86), ("left" if at[0] > 0 else "right") + "UpperLeg": np.full(len(p), 0.14)}
-        self.part.blob(c, (w, h, d), stuff, near, axes=frame, square=(0.5, 0.45), n=9)
-        self.part.blob(c + frame[1] * h * 0.42 + frame[2] * d * 0.12, (w * 1.07, h * 0.62, d * 1.02), self.plain(LEATHER_DARK), near, axes=frame, square=(0.6, 0.5), n=9)
+        self.part.blob(c, (w, h, d), stuff, near, axes=frame, square=(0.5, 0.45), n=6)
+        self.part.blob(c + frame[1] * h * 0.42 + frame[2] * d * 0.12, (w * 1.07, h * 0.62, d * 1.02), self.plain(LEATHER_DARK), near, axes=frame, square=(0.6, 0.5), n=6)
         self.knob(c + frame[2] * d * 1.12, frame, w * 0.2, clasp, near)
         return self
 
@@ -350,14 +362,13 @@ class Suit:
 
 
 def metal(p, bright=1.0, bands=1, curve_=0.0):
-    """Polished plates as anime paints them: light above, a hard dark line, a glow of the ground below."""
+    """Polished plates. The game's shader draws their light and dark; painted are a slope to the ground and a glint."""
 
     def light(u, v):
         x = (v * bands + curve_ * np.cos((u - 0.5) * TAU)) % 1.0 if bands > 1 or curve_ else v
-        g = 1.18 - 0.35 * smooth(0.0, 0.42, x)
-        g = g - 0.30 * smooth(0.46, 0.5, x) + 0.34 * smooth(0.56, 0.95, x)
+        g = 1.08 - 0.2 * x
         glint = np.exp(-(((u + 0.35 * v - 0.62) / 0.022) ** 2)) + 0.7 * np.exp(-(((u + 0.35 * v - 0.69) / 0.009) ** 2))
-        return (g + 0.22 * glint) * bright
+        return (g + 0.16 * glint) * bright
 
     return p.shade(light)
 
@@ -399,7 +410,7 @@ def seam(p, points, dark=0.5, width=0.005):
 
 def pale(p):
     """White cloth: its folds are drawn lighter."""
-    return min(p.rgb.getpixel((0, 0))) > 170 and p.mask.getpixel((0, 0)) == (0, 0, 0)
+    return min(p.rgb.getpixel((0, 0))) > 170 and p.mask.getpixel((0, 0))[:3] == (0, 0, 0)
 
 
 def folds_round(p, seed, n=7, dark=0.74, v=(0.05, 0.95), slant=0.12, width=16):
@@ -783,88 +794,128 @@ def bracer(s, colour, clasp, n, lo=0.462, hi=0.592, off=0.012, trim=None):
 
 
 def leather_rare(s):
-    """A ranger's long coat of dark leather: hood, crossed straps, a guard on one shoulder, high boots."""
+    """A ranger's long coat: broad lapels, a hood and a short cape, a layered guard on one shoulder, high boots.
+
+    Dark at the feet, light towards the head; three large colours (leather, main, trim), gold where
+    it is held together, one accent in the stones.
+    """
     gold = s.plain(GOLD, "metal")
-    dark = "#54382c"
-    tunic = shirt(s, (MAIN, 178), 0.005, lo=0.98)
-    sleeves(s, (MAIN, 178), off=0.011, to=0.587, puff=0.008, seed=41)
-    p = s.patch(700, 400, dark)
-    weave(p, 42, 0.08)
-    wear(p, 43, LEATHER_PALE, 18)
-    for u in (0.30, 0.70):
-        stitches(p, [(u, 0.0), (u + (0.5 - u) * 0.25, 0.5), (u, 1)], GOLD, 0.003, 30)
-    for u, v in ((0.0, 0.03), (0.97, 1.0)):
-        p.rect(u, 0, v, 1, (TRIM, 190))
-    seam(p, [(0.2, 0.3), (0.5, 0.42), (0.8, 0.3)], 0.5, 0.006)
-    s.wrap(1.0, 1.385, 0.015, p, rows=18, cols=57, span=(17, 343), thick=0.006, lining=s.plain((MAIN, 130)))
-    k = s.patch(1240, 480, dark)
-    weave(k, 44, 0.07)
-    wear(k, 45, LEATHER_PALE, 24)
-    pleats_paint(k, 6, 320, 0.76)
-    k.rect(0, 0.93, 1, 1, (TRIM, 190)).rect(0, 0, 0.018, 1, (TRIM, 190)).rect(0.982, 0, 1, 1, (TRIM, 190))
-    stitches(k, [(0.026, 0.02), (0.026, 0.89)], GOLD, 0.0018, 30)
-    stitches(k, [(0.974, 0.02), (0.974, 0.89)], GOLD, 0.0018, 30)
-    stitches(k, [(0.026, 0.9), (0.5, 0.9), (0.974, 0.9)], GOLD, 0.0018, 110)
-    for u in (0.12, 0.88):  # a badge on each side
-        k.poly([(u, 0.50), (u + 0.026, 0.60), (u, 0.76), (u - 0.026, 0.60)], (TRIM, 200))
-        k.poly([(u, 0.545), (u + 0.014, 0.605), (u, 0.70), (u - 0.014, 0.605)], dark)
-        k.dot(u, 0.61, 0.005, GOLD)
-    # Split behind too: two long tails.
-    s.skirt("coat", 1.03, 0.58, k, s.patch(300, 200, (MAIN, 150)).shade(lambda u, v: 0.75 + 0.3 * v), span=(24, 336), off=0.018, flare=0.2, pleats=6, deep=0.012, rows=22, cols=79, back=0.3, open_out=0.055, cut=lambda a: 1 - 0.16 * np.exp(-(((np.abs((a + 360) % 360 - 180)) / 10) ** 2)) - 0.1 * smooth(60, 24, np.minimum((a + 360) % 360, 360 - (a + 360) % 360)))
-    t = s.patch(420, 180, (MAIN, 186))
+    stone = s.plain(STONE, "gem")
+    dark, mid, light = "#553625", "#74492e", "#93613a"
+    shirt(s, (MAIN, 186), 0.005, lo=0.98)
+    sleeves(s, (MAIN, 190), off=0.012, to=0.56, puff=0.012, seed=41)
+
+    # The coat's body, open in front.
+    p = s.patch(700, 400, mid)
+    weave(p, 42, 0.04)
+    p.shade(lambda u, v: 1.06 - 0.16 * v)
+    for u in (0.27, 0.73):  # its seams, sewn twice
+        seam(p, [(u, 0.0), (u + (0.5 - u) * 0.25, 0.5), (u, 1)], 0.5, 0.005)
+        for d in (-0.012, 0.012):
+            stitches(p, [(u + d, 0.0), (u + d + (0.5 - u) * 0.25, 0.5), (u + d, 1)], LEATHER_PALE, 0.002, 26)
+    s.wrap(1.0, 1.385, 0.015, p, rows=12, cols=41, span=(17, 343), thick=0.008, lining=s.plain((MAIN, 130)))
+
+    # Its skirts: few deep folds, a thick hem, split in front and behind.
+    k = s.patch(1240, 480, mid)
+    weave(k, 44, 0.04)
+    pleats_paint(k, 7, 312, 0.74)
+    k.shade(lambda u, v: 1.02 - 0.24 * v)
+    k.rect(0, 0.9, 1, 1, (TRIM, 186)).rect(0, 0, 0.02, 1, (TRIM, 186)).rect(0.98, 0, 1, 1, (TRIM, 186))
+    k.rect(0.02, 0.885, 0.98, 0.9, dark).rect(0.02, 0, 0.0245, 0.9, dark).rect(0.9755, 0, 0.98, 0.9, dark)
+    stitches(k, [(0.031, 0.02), (0.031, 0.86)], GOLD, 0.0016, 26)
+    stitches(k, [(0.969, 0.02), (0.969, 0.86)], GOLD, 0.0016, 26)
+    stitches(k, [(0.031, 0.86), (0.5, 0.86), (0.969, 0.86)], GOLD, 0.0016, 90)
+    for u in (0.13, 0.87):  # a badge on each side
+        k.poly([(u, 0.46), (u + 0.028, 0.60), (u, 0.80), (u - 0.028, 0.60)], (TRIM, 200))
+        k.poly([(u, 0.52), (u + 0.016, 0.605), (u, 0.73), (u - 0.016, 0.605)], (MAIN, 190))
+        k.dot(u, 0.61, 0.006, GOLD)
+    split = lambda a: np.abs((a + 360) % 360 - 180)
+    ahead = lambda a: np.minimum((a + 360) % 360, 360 - (a + 360) % 360)
+    s.skirt("coat", 1.03, 0.6, k, s.patch(300, 200, (MAIN, 150)).shade(lambda u, v: 0.75 + 0.3 * v), span=(24, 336), off=0.018, flare=0.2, pleats=7, deep=0.019, rows=13, cols=71, back=0.3, open_out=0.065, thick=0.008, cut=lambda a: 1 - 0.13 * np.exp(-((split(a) / 11) ** 2)) - 0.12 * smooth(66, 24, ahead(a)))
+    t = s.patch(420, 180, (MAIN, 190))
     weave(t, 46)
-    t.rect(0, 0.86, 1, 0.94, (TRIM, 190))
-    pleats_paint(t, 10, 130, 0.7)
-    s.skirt("tunic", 1.03, 0.25, t, s.plain((MAIN, 100)), span=(-65, 65), off=0.008, flare=0.1, pleats=10, deep=0.006, rows=9, cols=31, swing=False)
-    # Belts, straps, pouches.
-    belt = s.patch(600, 60, LEATHER_DARK)
-    belt.rect(0, 0, 1, 0.12, LEATHER_PALE).rect(0, 0.88, 1, 1, LEATHER_PALE)
-    for u in np.linspace(0, 1, 25)[:-1]:
-        belt.dot(u + 0.02, 0.5, 0.0055, GOLD)
-    s.belt(1.035, 0.046, 0.006, 0.024, belt)
-    thin = s.patch(500, 40, LEATHER)
-    stitches(thin, [(0, 0.5), (1, 0.5)], LEATHER_PALE, 0.0022, 60)
-    s.belt(0.985, 0.026, 0.005, 0.034, thin, tilt=0.03)
-    at, f = on_torso(0, 1.035, 0.031)
-    s.buckle(at, f, 0.021, 0.021, gold, trunk, 0.004)
-    s.pouch(-66, 0.965, 0.042, (0.034, 0.038, 0.02), s.plain(LEATHER), gold)
-    s.pouch(74, 0.99, 0.042, (0.026, 0.032, 0.018), s.plain(LEATHER), gold)
-    s.pouch(100, 0.985, 0.042, (0.024, 0.028, 0.017), s.plain(LEATHER), gold)
+    t.rect(0, 0.84, 1, 0.94, (TRIM, 190))
+    pleats_paint(t, 8, 130, 0.7)
+    s.skirt("tunic", 1.03, 0.25, t, s.plain((MAIN, 100)), span=(-65, 65), off=0.008, flare=0.1, pleats=8, deep=0.009, rows=7, cols=27, swing=False, thick=0.006)
+
+    # Lapels, turned back from the neck to the belt: the pale frame round the chest.
+    lap = s.patch(420, 90, (TRIM, 196)).shade(lambda u, v: 1.03 - 0.1 * u)
+    lap.rect(0, 0.84, 1, 1, GOLD)
     for m in (1, -1):
-        s.strap([(-52 * m, 1.375), (-24 * m, 1.29), (8 * m, 1.18), (44 * m, 1.06)], 0.028, 0.005, 0.022 + 0.004 * (m > 0), thin)
-        s.strap([(-128 * m, 1.375), (-150 * m, 1.29), (178 * m if m > 0 else -178, 1.18), (140 * m, 1.06)] if False else [(180 + 52 * m, 1.375), (180 + 24 * m, 1.29), (180 - 8 * m, 1.18), (180 - 44 * m, 1.06)], 0.028, 0.005, 0.022 + 0.004 * (m > 0), thin)
-    at, f = on_torso(0, 1.213, 0.033)
-    s.gem(at, f, 0.014, s.plain((TRIM, 205), "gem"), gold, trunk, 1.0)
-    for k2, (a, y) in enumerate(((22, 1.135), (28, 1.115), (34, 1.095))):  # phials on the strap
-        q, f = on_torso(a * D, y + 0.012, 0.036)
-        s.part.tube([q - f[1] * 0.02, q + f[1] * 0.014], 0.0065, s.plain((TRIM, 215), "gem"), trunk, sides=8, up=f[2])
-        s.part.tube([q + f[1] * 0.014, q + f[1] * 0.022], 0.0045, s.plain(LEATHER_PALE), trunk, sides=6, up=f[2])
-    hoodc = s.patch(400, 200, (MAIN, 196))
-    folds_round(hoodc, 47, 9, 0.66, slant=0.22)
-    s.hood(hoodc, s.plain((MAIN, 100)), 1.12)
-    at = np.array([0, 1.352, 0.098])
-    s.knob(at, np.eye(3), 0.013, gold, "chest")
-    # The shoulder guard: three plates of boiled leather, on the left arm only.
-    for i, (inner, deg, r) in enumerate(((0, 52, 0.079), (40, 74, 0.082), (62, 95, 0.085))):
-        g = s.patch(420, 90, LEATHER)
-        wear(g, 48 + i, LEATHER_PALE, 10)
-        g.rect(0, 0.78, 1, 1, GOLD)
-        g.shade(lambda u, v: 1.12 - 0.3 * v)
-        s.dome((r, r, r * 1.02), deg, g, 0.004, inner=inner, lip=0.03, centre=(0.0, -0.006, 0))
-    q = s.hang(np.array([[0.082 * 0.82 + 0.004, 0.082 * 0.57, 0]]))[0]
-    s.gem(q, unit([[0, 0, 1], [-0.82, -0.57, 0], [-0.57, 0.82, 0]]), 0.012, s.plain((TRIM, 205), "gem"), gold, "leftUpperArm", 1.0)
-    bracer(s, dark, gold, 3, lo=0.437, hi=0.592, off=0.016, trim=(TRIM, 190))
+        spots = [on_torso(m * a * D, y, 0.02) for a, y in zip(np.linspace(21, 18, 11), np.linspace(1.376, 1.075, 11))]
+        t2 = np.linspace(0, 1, 11)
+        wide = 0.05 * np.interp(t2, [0, 0.12, 0.3, 1], [0.55, 0.85, 1, 0.22])
+        # Drawn upwards on the left, so that both fold outwards.
+        order = slice(None) if m < 0 else slice(None, None, -1)
+        s.fold_back([q[0] for q in spots][order], [q[1][2] for q in spots][order], wide[order], 0.005, lap, trunk)
+
+    # Belts, a strap across (the cape hides it behind), pouches.
+    belt = s.patch(600, 60, LEATHER_DARK)
+    belt.rect(0, 0, 1, 0.1, light).rect(0, 0.9, 1, 1, light)
+    for u in np.linspace(0, 1, 17)[:-1]:
+        belt.dot(u + 0.03, 0.5, 0.008, GOLD)
+    s.belt(1.035, 0.054, 0.008, 0.025, belt)
+    thin = s.patch(500, 40, light)
+    thin.rect(0, 0, 1, 0.1, LEATHER_DARK).rect(0, 0.9, 1, 1, LEATHER_DARK)
+    stitches(thin, [(0, 0.25), (1, 0.25)], LEATHER_DARK, 0.002, 50)
+    stitches(thin, [(0, 0.75), (1, 0.75)], LEATHER_DARK, 0.002, 50)
+    s.belt(0.985, 0.028, 0.006, 0.036, thin, tilt=0.034)
+    at, f = on_torso(0, 1.035, 0.035)
+    s.buckle(at, f, 0.027, 0.026, gold, trunk, 0.0055)
+    s.pouch(-64, 0.965, 0.045, (0.036, 0.04, 0.022), s.plain(mid), gold)
+    s.pouch(82, 0.985, 0.045, (0.03, 0.035, 0.02), s.plain(mid), gold)
+    s.strap([(-50, 1.375), (-24, 1.29), (8, 1.18), (44, 1.06)], 0.032, 0.007, 0.03, thin)
+    at, f = on_torso(-8 * D, 1.236, 0.041)
+    s.buckle(at, turn(f[2], -0.62).dot(f.T).T, 0.021, 0.019, gold, trunk, 0.004)
+    for a, y in ((14, 1.158), (22, 1.13), (30, 1.102)):  # phials on the strap
+        q, f = on_torso(a * D, y + 0.012, 0.045)
+        s.part.tube([q - f[1] * 0.024, q + f[1] * 0.014], 0.008, stone, trunk, sides=7, up=f[2])
+        s.part.tube([q + f[1] * 0.014, q + f[1] * 0.024], 0.0055, s.plain(LEATHER_PALE), trunk, sides=5, up=f[2])
+
+    # The hood, and a short cape under it: from above and behind, the largest shape of all.
+    hoodc = s.patch(400, 200, (MAIN, 198))
+    folds_round(hoodc, 47, 6, 0.7, slant=0.22)
+    s.hood(hoodc, s.plain((MAIN, 100)), 1.2)
+    c = s.patch(620, 420, (MAIN, 200))
+    c.shade(lambda u, v: (1 - 0.26 * smooth(0.05, 0.5, v) * smooth(-0.2, -1, -np.cos((u * 2 - 1) * 3.5 * math.pi))) * (1.05 - 0.18 * v))
+    c.rect(0, 0.88, 1, 0.95, (TRIM, 190)).rect(0, 0, 0.03, 1, (TRIM, 176)).rect(0.97, 0, 1, 1, (TRIM, 176))
+    c.poly([(0.5, 0.42), (0.565, 0.56), (0.5, 0.78), (0.435, 0.56)], (TRIM, 200)).poly([(0.5, 0.48), (0.538, 0.565), (0.5, 0.70), (0.462, 0.565)], (MAIN, 180))
+    s.cape("cape", 0.5, c, s.patch(200, 200, (MAIN, 120)).shade(lambda u, v: 0.75 + 0.3 * v), top=1.374, wide=0.135, low=0.235, cols=29, rows=12, deep=0.018)
+    for m in (-1, 1):  # what holds it
+        s.gem((0.083 * m, 1.352, 0.106), unit([[1, 0, -0.4 * m], [0, 1, 0], [0.4 * m, 0.1, 1]]), 0.014, stone, gold, "chest", 1.0)
+
+    # The shoulder guard: three plates of boiled leather with metal edges, on the left arm only.
+    for i, (inner, deg, r) in enumerate(((64, 104, 0.088), (42, 82, 0.094), (0, 60, 0.1))):
+        g = s.patch(420, 90, light)
+        g.shade(lambda u, v: 1.1 - 0.34 * v)
+        stitches(g, [(0, 0.8), (0.5, 0.8), (1, 0.8)], LEATHER_DARK, 0.004, 24)
+        q = s.dome((r, r, r * 1.05), deg, g, 0.006, inner=inner, lip=0.05, ridge=0.05, centre=(0.0, -0.01, 0), rows=5)
+        s.rim(s.hang(q[-1]), 0.0036, gold, "leftUpperArm", up=(1, 0.4, 0))
+    q = s.hang(np.array([[0.1 * 0.82 + 0.004, 0.1 * 0.57 - 0.01, 0]]))[0]
+    s.gem(q, unit([[0, 0, 1], [-0.82, -0.57, 0], [-0.57, 0.82, 0]]), 0.02, stone, gold, "leftUpperArm", 1.0)
+
+    # Forearms: flared cuffs of the coat's leather, plated outside.
+    bracer(s, mid, gold, 2, lo=0.43, hi=0.592, off=0.02, trim=(TRIM, 190))
     gloves(s, LEATHER_DARK)
-    legs(s, "#4b4348", puff=0.01)
-    boots(s, dark, top=0.5, cuff=LEATHER, cuff_drop=0.075, straps=((0.15, 0), (0.24, 0.01), (0.33, -0.01)), clasp=gold, wide=0.006, seed=49)
+    legs(s, "#6f6268", puff=0.01)
+    boots(s, "#412a20", top=0.5, cuff=light, cuff_drop=0.085, straps=((0.15, 0),), clasp=gold, wide=0.012, seed=49)
+
+    def shin():
+        g = s.patch(220, 260, mid)
+        g.shade(lambda u, v: 1.1 - 0.25 * v)
+        for d in (0.18, 0.3):
+            g.line([(0.5 - d, 0.05), (0.5, 0.3 + d), (0.5 + d, 0.05)], 0.02, dark)
+        return g
+
+    greaves(s, shin, gold, top=0.43, knee=False, off=0.017, ridge=0.012)
     # Straps round the right thigh, with a knife.
     m = s.part.mark()
     for y in (0.72, 0.68):
-        s.leg_belt(y, 0.014, 0.004, 0.012, s.plain(LEATHER_DARK))
-    q, f = on_leg(95 * D, 0.69, 0.02)
-    s.part.blob(q, (0.013, 0.055, 0.008), s.plain(LEATHER), leg, axes=f, square=(0.6, 0.6), n=8)
-    s.part.tube([q + f[1] * 0.05, q + f[1] * 0.105], 0.0085, s.plain(LEATHER_DARK), leg, sides=8, up=f[2])
-    s.knob(q + f[1] * 0.108, f, 0.011, gold, leg, 1.0)
+        s.leg_belt(y, 0.018, 0.005, 0.012, s.plain(LEATHER_DARK))
+    q, f = on_leg(95 * D, 0.69, 0.022)
+    s.part.blob(q, (0.016, 0.06, 0.01), s.plain(light), leg, axes=f, square=(0.6, 0.6), n=6)
+    s.part.tube([q + f[1] * 0.05, q + f[1] * 0.11], 0.0095, s.plain(LEATHER_DARK), leg, sides=7, up=f[2])
+    s.knob(q + f[1] * 0.113, f, 0.013, gold, leg, 1.0)
     chunks = s.part.chunks[m:]
     s.part.mirror(m)
     del s.part.chunks[m : m + len(chunks)]

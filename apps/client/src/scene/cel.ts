@@ -6,8 +6,10 @@
  * cloth each have their own settings. `shade.ts` adds fog, tint and fading.
  */
 import { ShaderChunk, type WebGLProgramParametersWithUniforms } from "three";
+import { METAL } from "./models/kit.ts";
 
-export type CelKind = "face" | "skin" | "hair" | "cloth";
+/** "gear" is cloth and leather that may have metal on it: what the kit's people wear and hold. */
+export type CelKind = "face" | "skin" | "hair" | "cloth" | "gear";
 
 interface CelSettings {
   /** What the paint is multiplied with in the dark tone (linear light). */
@@ -23,6 +25,15 @@ interface CelSettings {
   /** Outline width, as a share of the common one. */
   width: number;
 }
+
+const CLOTH: CelSettings = {
+  shade: [0.42, 0.33, 0.52],
+  edge: 0.12,
+  soft: 0.02,
+  rim: 0.3,
+  line: [0.12, 0.07, 0.1],
+  width: 1,
+};
 
 export const CEL: Readonly<Record<CelKind, CelSettings>> = {
   face: {
@@ -49,18 +60,12 @@ export const CEL: Readonly<Record<CelKind, CelSettings>> = {
     line: [0.16, 0.08, 0.1],
     width: 0.7,
   },
-  cloth: {
-    shade: [0.42, 0.33, 0.52],
-    edge: 0.12,
-    soft: 0.02,
-    rim: 0.3,
-    line: [0.12, 0.07, 0.1],
-    width: 1,
-  },
+  cloth: CLOTH,
+  gear: CLOTH,
 };
 
 /** Light on the bright tone where no fire is near. */
-const LEVEL = "0.92";
+const LEVEL = "0.97";
 
 /** Where the key light comes from, as the camera sees it: the side, or nothing would be in shade. */
 const KEY = [-0.74, 0.56, 0.37] as const;
@@ -86,15 +91,51 @@ void RE_IndirectDiffuse_Cel(const in vec3 irradiance, const in vec3 p, const in 
 
 /** The same loops over the lights; the directional ones, the scene's moon, leave the figure alone. */
 const DIRECTIONAL = "#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )";
-const LIGHTS = ShaderChunk.lights_fragment_begin.replace(DIRECTIONAL, `celPlace = true;\n${DIRECTIONAL}`);
+const LIGHTS = ShaderChunk.lights_fragment_begin.replace(
+  DIRECTIONAL,
+  `celPlace = true;\n${DIRECTIONAL}`,
+);
 if (!LIGHTS.includes("celPlace")) throw new Error("three.js changed its light loops: see cel.ts");
 
 /** Red, brown and blond hair darkens warm; blue, grey and white hair darkens cool. */
 const HAIR_SHADE = `mix(${vec3(CEL.hair.shade)}, vec3(0.5, 0.52, 0.78), smoothstep(-0.06, 0.04, paint.b - paint.r))`;
 
+/**
+ * Metal is drawn in hard bands, not two tones: a glint, its own colour, a dark
+ * cold band and the ground's light from below. It says where it is in its
+ * picture's alpha (`kit.ts`), or point by point where it has no picture.
+ */
+const METAL_TONES = /* glsl */ `
+      #ifdef USE_MAP
+        float metal = clamp((1.0 - diffuseColor.a) / ${METAL.toFixed(3)}, 0.0, 1.0);
+      #else
+        float metal = vMetal;
+      #endif
+      if (metal > 0.01) {
+        float w = 0.02 + fwidth(facing) * 0.5;
+        float glint = smoothstep(0.93 - w, 0.93 + w, dot(normal, normalize(${vec3(KEY)} + geometryViewDir)));
+        vec3 tone = mix(vec3(0.62, 0.55, 0.78), vec3(0.3, 0.28, 0.44), smoothstep(-0.42 - w, -0.42 + w, facing));
+        tone = mix(tone, vec3(0.66, 0.64, 0.78), smoothstep(-0.02 - w, -0.02 + w, facing));
+        tone = mix(tone, vec3(1.0), smoothstep(0.36 - w, 0.36 + w, facing));
+        vec3 shine = (paint * tone + (paint * 0.5 + 0.3) * glint) * lamp;
+        outgoingLight = mix(outgoingLight, shine, metal);
+      }`;
+
 /** Turns a toon material's shader into the cel shader of one kind of surface. */
 export function celShader(shader: WebGLProgramParametersWithUniforms, kind: CelKind): void {
   const s = CEL[kind];
+  if (kind === "gear") {
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        "#include <common>",
+        "#include <common>\nattribute float metal; varying float vMetal;",
+      )
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvMetal = metal;");
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <common>",
+      "#include <common>\nvarying float vMetal;",
+    );
+  }
   shader.fragmentShader = shader.fragmentShader
     .replace("#include <lights_toon_pars_fragment>", PARS)
     .replace("#include <lights_fragment_begin>", LIGHTS)
@@ -111,6 +152,7 @@ export function celShader(shader: WebGLProgramParametersWithUniforms, kind: CelK
       float near = fire / (fire + 2.2);
       vec3 lamp = ${LEVEL} * mix(vec3(1.0), warm * 0.45 + 0.65, near) * (1.0 + 0.22 * near);
       vec3 outgoingLight = paint * mix(${kind === "hair" ? HAIR_SHADE : vec3(s.shade)}, vec3(1.0), lit) * lamp;
+      ${kind === "gear" ? METAL_TONES : ""}
       float edgeOn = 1.0 - saturate(dot(normal, geometryViewDir));
       float rim = smoothstep(0.62, 0.7, edgeOn) * (0.25 + 0.75 * lit);
       outgoingLight += paint * lamp * rim * ${s.rim.toFixed(3)};`,

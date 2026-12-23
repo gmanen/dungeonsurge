@@ -35,6 +35,8 @@ export type Weights = (v: Vector3) => ReadonlyArray<readonly [string, number]>;
 export interface PartOptions extends Placement {
   /** Shines by itself, 0 to 1 (eyes, crystals, embers). */
   glow?: number;
+  /** Drawn as metal where the figure is cel shaded (cel.ts). */
+  metal?: boolean;
   /** False: no dark outline (a mouth, an eye). */
   line?: boolean;
   weights?: Weights;
@@ -46,6 +48,7 @@ const ATTRIBUTES = [
   ["color", 3],
   ["glow", 1],
   ["line", 1],
+  ["metal", 1],
 ] as const;
 
 /** Shared by every figure: the cel shading steps and the fog. */
@@ -92,6 +95,10 @@ function dress(geometry: BufferGeometry, color: Paint, options: PartOptions): Bu
     "line",
     new BufferAttribute(new Float32Array(count).fill(options.line === false ? 0 : 1), 1),
   );
+  flat.setAttribute(
+    "metal",
+    new BufferAttribute(new Float32Array(count).fill(options.metal ? 1 : 0), 1),
+  );
   return flat;
 }
 
@@ -109,8 +116,11 @@ function outlined(geometry: BufferGeometry): Float32Array {
 export class PropBuilder {
   private readonly parts: BufferGeometry[] = [];
 
+  /** `metals`: the colours that are metal wherever they are used. */
+  constructor(private readonly metals: ReadonlySet<Paint> = new Set()) {}
+
   add(geometry: BufferGeometry, color: Paint, options: PartOptions = {}): this {
-    this.parts.push(dress(geometry, color, options));
+    this.parts.push(dress(geometry, color, { metal: this.metals.has(color), ...options }));
     return this;
   }
 

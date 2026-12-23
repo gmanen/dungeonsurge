@@ -92,8 +92,12 @@ const rgb = (color: string): Rgb =>
 
 /** This shade of grey in a part's picture is the dye itself; darker is shadow, lighter goes to white. */
 const FULL = 200;
+/** How much of the alpha says "metal": more would cut holes. */
+export const METAL = 0.4;
 /** Shadows lean to violet, as the scene's do. */
 const LEAN: Rgb = [1.05, 1.22, 0.92];
+/** Those on skin stay red, as the shader's do (cel.ts). */
+const SKIN_LEAN: Rgb = [0.3, 1.05, 1];
 
 /**
  * Fills in a part's dyes: its mask (in the place of the emissive picture)
@@ -120,18 +124,22 @@ export function dye(material: MeshStandardMaterial, look: KitLook): void {
   // Every shade of every dye, worked out once.
   const ramps = dyes.map((name) => {
     const color = rgb(look.colors[name]);
+    const lean = name === "skin" ? SKIN_LEAN : LEAN;
     const ramp = new Uint8ClampedArray(256 * 3);
     for (let v = 0; v < 256; v++)
       for (let c = 0; c < 3; c++) {
         const full = color[c] as number;
         ramp[v * 3 + c] =
           v <= FULL
-            ? full * (v / FULL) ** (LEAN[c] as number)
+            ? full * (v / FULL) ** (lean[c] as number)
             : full + (255 - full) * ((v - FULL) / (255 - FULL)) * 0.8;
       }
     return ramp;
   });
   for (let i = 0; i < data.length; i += 4) {
+    // Where the mask is see-through the paint is metal: the shader (cel.ts) reads it from the picture's alpha.
+    const metal = 1 - (share[i + 3] as number) / 255;
+    if (metal > 0) data[i + 3] = (data[i + 3] as number) * (1 - metal * METAL);
     for (let d = 0; d < ramps.length; d++) {
       const part = (share[i + d] as number) / 255;
       if (part < 0.02) continue;
