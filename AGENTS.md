@@ -60,6 +60,7 @@ pnpm install
 pnpm check             # everything CI runs: format, types, data, tests, build
 pnpm test              # Vitest, all packages
 pnpm validate:content  # data checks with readable messages
+pnpm content:apply f   # writes drafts from the data editor into data/ (docs/architecture.md)
 pnpm dev               # client at http://localhost:5173
 pnpm format            # Prettier
 ```

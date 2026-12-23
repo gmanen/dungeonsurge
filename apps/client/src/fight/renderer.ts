@@ -953,8 +953,8 @@ export async function createArenaRenderer(content: Content): Promise<ArenaRender
 
     prepare: (party, monsters) =>
       stage.prepare([
-        ...party.map((build) => characterFigure(content, build)),
-        ...monsters.map(({ id, elite }) => monsterFigure(content, id, elite)),
+        ...party.map((build) => characterFigure(model?.content ?? content, build)),
+        ...monsters.map(({ id, elite }) => monsterFigure(model?.content ?? content, id, elite)),
       ]),
 
     setModel(next) {
