@@ -235,8 +235,7 @@ function cryOut(ctx: BrawlCtx, before: number): void {
     const [witness] = companions()
       .filter((u) => !longCast(content, s, u.id))
       .sort((a, b) => away(a) - away(b));
-    if (witness)
-      say(ctx, witness, "fallen", companionRules(content, witness)?.lines.fallen, { ally });
+    if (witness) say(ctx, witness, "fallen", companionRules(content, witness)?.lines.fallen);
   }
   const { hurtBelow } = content.brawl.minds;
   for (const unit of companions()) {

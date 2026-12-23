@@ -112,13 +112,12 @@ export function say(
   unit: Unit,
   kind: Extract<BrawlEvent, { type: "said" }>["kind"],
   lines: readonly string[] | undefined,
-  names: { ally?: Unit; target?: Unit } = {},
+  names: { target?: Unit } = {},
 ): void {
   if (!lines?.length || unit.downed) return;
   const { talkGap } = ctx.content.brawl.minds;
   const text = ctx.rng
     .pick(lines)
-    .replaceAll("{ally}", names.ally?.name ?? "friend")
     .replaceAll("{target}", names.target?.name ?? "them")
     .replaceAll("{user}", unit.name);
   ctx.out.push({ type: "said", unit: unit.id, kind, text });

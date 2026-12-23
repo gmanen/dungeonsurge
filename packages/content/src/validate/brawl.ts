@@ -17,8 +17,22 @@ export const checkBrawl: Checker = ({ c, err, ids }) => {
     for (const id of m.payoff?.statuses ?? []) status(`brawl.moves.${m.id}.payoff`, id);
   }
   for (const id of b.player.chain) move("brawl.player.chain", id);
+  const names = c.presets.map((p) => p.name);
+  const unnamed = (where: string, lines: readonly string[] = []) => {
+    for (const line of lines) {
+      const name = names.find((n) => new RegExp(`\\b${n}\\b`, "i").test(line));
+      if (name) err(`${where}: "${line}" names ${name}, who may not be in the party`);
+      if (/[{}]/.test(line))
+        err(`${where}: "${line}" has a blank to fill in, but it is a recording`);
+    }
+  };
+  for (const { id, long } of b.moves)
+    if (long)
+      for (const kind of ["ask", "chant", "release", "broken"] as const)
+        unnamed(`brawl.moves.${id}.long.${kind}`, long[kind]);
   for (const p of b.companions) {
     const where = `brawl.companions.${p.preset}`;
+    for (const [kind, lines] of Object.entries(p.lines)) unnamed(`${where}.lines.${kind}`, lines);
     if (!ids.presets.has(p.preset)) err(`${where}: unknown preset`);
     move(where, p.attack);
     for (const rule of [...p.answers, ...p.opens]) {

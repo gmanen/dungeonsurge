@@ -92,7 +92,8 @@ export const BrawlMoveSchema = z.strictObject({
  * enemy for the player ("setup") or follows up on one ("payoff"), when it is
  * in trouble itself ("hurt"), when somebody goes down ("fallen"), and to
  * introduce itself when the player picks it ("join").
- * `{ally}` is who it is for or about. Each line has a voice recording: see
+ * No line names anybody: who is in the party depends on the run. Each line has
+ * a voice recording: see
  * "Voices and sounds" in docs/architecture.md after changing one.
  */
 export const BRAWL_LINES = [

@@ -26,14 +26,15 @@ describe("spoken lines", () => {
   const content = loadContent();
   const lines = spokenLines(content);
 
-  it("a line about an ally is spoken once for each ally, never for the speaker", () => {
-    const help = lines.filter((l) => l.speaker === "shieldbearer-recruit" && l.kind === "help");
-    expect(help.map((l) => l.text).sort()).toEqual([
-      "Hold on, Brakk, I'm coming!",
-      "Hold on, Finch, I'm coming!",
-      "Hold on, Odo, I'm coming!",
-      "Hold on, Quill, I'm coming!",
-    ]);
+  it("a line that names somebody, or has a blank to fill in, is refused", () => {
+    const help = (line: string) =>
+      issuesFor((d) => {
+        const [first] = d.brawl.companions;
+        if (first) first.lines.help = [line];
+      });
+    expect(help("Hold on, Brakk!")).toContainEqual(expect.stringContaining("names Brakk"));
+    expect(help("Hold on, {ally}!")).toContainEqual(expect.stringContaining("blank to fill in"));
+    expect(help("Hold on!")).toEqual([]);
   });
   it("the mage's long spell is part of what the mage says", () => {
     const quill = spokenLines(content, "evoker-recruit").map((l) => l.kind);
@@ -42,8 +43,8 @@ describe("spoken lines", () => {
   it("every line has a recording of its own", () => {
     const files = lines.map((l) => voiceFile(content, l.speaker, l.text));
     expect(new Set(files).size).toBe(lines.length);
-    expect(voiceFile(content, "shieldbearer-recruit", "Hold on, Finch, I'm coming!")).toBe(
-      "voices/dorn/hold-on-finch-im-coming.mp3",
+    expect(voiceFile(content, "shieldbearer-recruit", "Hold on, I'm coming!")).toBe(
+      "voices/dorn/hold-on-im-coming.mp3",
     );
   });
 });

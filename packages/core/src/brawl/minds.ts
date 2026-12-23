@@ -48,7 +48,6 @@ interface Choice {
   score: number;
   /** What to say when taking it on. */
   line?: BrawlLine;
-  ally?: Unit;
   /** Worth interrupting whoever is talking. */
   urgent?: boolean;
 }
@@ -146,8 +145,7 @@ function think(ctx: BrawlCtx, unit: Unit, rules: BrawlCompanion, coming: Danger[
     best.plan.kind === "support" &&
     monsters(s).every((m) => distance(bodyOf(s, m.id).pos, body.pos) > minds.secondFront);
   const line = cleared && rules.lines.done ? "done" : best.line;
-  if (line && maySay(ctx, unit, line, best.urgent))
-    say(ctx, unit, line, rules.lines[line], best.ally ? { ally: best.ally } : {});
+  if (line && maySay(ctx, unit, line, best.urgent)) say(ctx, unit, line, rules.lines[line]);
 }
 
 /** A big blow is about to land here: get out, or behind a shield when that is nearer. */
@@ -301,7 +299,6 @@ function coverCaster(ctx: BrawlCtx, unit: Unit, rules: BrawlCompanion): Choice[]
         plan: { kind: "cover", on: ally.id, foe: foe.id, spot },
         score,
         line: "cover",
-        ally,
       },
     ];
   });
@@ -326,7 +323,6 @@ function healSomebody(ctx: BrawlCtx, unit: Unit, rules: BrawlCompanion): Choice[
         plan: { kind: "heal", on: ally.id },
         score: rules.weights.heal * (1.9 - share),
         line: "heal",
-        ally,
       },
     ];
   });
