@@ -182,9 +182,15 @@ async function chooseSandboxTurns(view) {
 }
 
 /** Waits for the fight screen and its arena. */
+/** The scene has got ready (shaders, models): time runs from here on. */
+async function uncovered(view) {
+  await view.waitForSelector(".scene-cover", { state: "detached", timeout: TIMEOUT * 2 });
+}
+
 async function expectFight(view) {
   await view.waitForFunction(() => window.__ds?.screen === "fight", null, { timeout: TIMEOUT });
   await view.waitForSelector(".fight-screen canvas", { timeout: TIMEOUT });
+  await uncovered(view);
 }
 
 /** Lets the AI finish the fight and checks that the end screen says who won. */
@@ -1403,6 +1409,7 @@ async function actionFight(page, origin) {
   await page.goto(`${origin}/?encounter=${ids.encounter}&party=${ids.party}&seed=7&mode=action`);
   await page.waitForFunction(() => window.__ds?.screen === "action", null, { timeout: TIMEOUT });
   await page.waitForSelector(".action-screen canvas", { timeout: TIMEOUT });
+  await uncovered(page);
   check(
     new URL(page.url()).searchParams.get("mode") === "action",
     "the address bar of an action fight does not say mode=action",
@@ -1757,6 +1764,7 @@ async function actionTelegraph(page, origin) {
   );
   await page.waitForFunction(() => window.__ds?.screen === "action", null, { timeout: TIMEOUT });
   await page.waitForSelector(".action-screen canvas", { timeout: TIMEOUT });
+  await uncovered(page);
   // Headless steps until a monster starts an area skill (and the fight pauses by itself, if it can hurt).
   const cast = await page.evaluate(() => {
     const action = window.__ds.action;
@@ -1844,6 +1852,7 @@ async function dungeonRun(page, origin) {
   await page.click("#start");
   await page.waitForFunction(() => window.__ds?.screen === "run", null, { timeout: TIMEOUT });
   await page.waitForSelector(".world-screen canvas", { timeout: TIMEOUT });
+  await uncovered(page);
   const start = await page.evaluate(() => {
     const { state } = window.__ds.run;
     return {

@@ -8,7 +8,7 @@ import { indexContent, type Content } from "@dungeonsurge/content";
 import type { Vec } from "@dungeonsurge/core";
 import { h, replace } from "../dom.ts";
 import { browserStorage } from "../setup/library.ts";
-import type { ArenaRenderer } from "../fight/renderer.ts";
+import { monsterLooks, type ArenaRenderer } from "../fight/renderer.ts";
 import { createEndScreen } from "../hud/endScreen.ts";
 import { unitLabels } from "../labels.ts";
 import type { Point } from "../layout.ts";
@@ -125,6 +125,7 @@ export function openActionScreen(options: ActionScreenOptions): ActionScreen {
   );
   replace(options.root, element);
   renderer.mount(host);
+  void renderer.prepare(fight.choice.party, monsterLooks(Object.values(fight.state.combat.units)));
 
   return {
     fight,

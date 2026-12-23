@@ -109,7 +109,7 @@ async function boot(root: HTMLElement): Promise<void> {
   /** The fully action combat being tried out, one fight at a time. */
   async function showBrawl(): Promise<void> {
     try {
-      rendererReady ??= createArenaRenderer();
+      rendererReady ??= createArenaRenderer(content);
       renderer = await rendererReady;
       if (kind !== "setup") return;
       screen?.close();
@@ -153,7 +153,7 @@ async function boot(root: HTMLElement): Promise<void> {
       return;
     }
     try {
-      rendererReady ??= createArenaRenderer();
+      rendererReady ??= createArenaRenderer(content);
       renderer = await rendererReady;
     } catch (error) {
       console.error(error);
@@ -242,7 +242,7 @@ async function boot(root: HTMLElement): Promise<void> {
       return;
     }
     try {
-      rendererReady ??= createArenaRenderer();
+      rendererReady ??= createArenaRenderer(content);
       renderer = await rendererReady;
       screen?.close();
       fightScreen = null;

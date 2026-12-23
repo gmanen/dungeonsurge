@@ -3439,3 +3439,43 @@ button.step {
   min-width: 380px;
   padding: 18px 24px;
 }
+
+/* --- the scene getting ready ---------------------------------------------- */
+
+.scene-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-content: center;
+  gap: 12px;
+  background: var(--bg);
+  color: var(--muted);
+  text-align: center;
+}
+
+.scene-cover-bar {
+  width: 220px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--panel-2);
+}
+
+/* Only a transform moves: it goes on while the page is busy. */
+.scene-cover-bar i {
+  display: block;
+  width: 40%;
+  height: 100%;
+  background: var(--accent);
+  animation: scene-cover-slide 1.1s ease-in-out infinite alternate;
+}
+
+@keyframes scene-cover-slide {
+  from {
+    transform: translateX(-20%);
+  }
+  to {
+    transform: translateX(170%);
+  }
+}

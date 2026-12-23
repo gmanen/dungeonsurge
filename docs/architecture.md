@@ -1074,6 +1074,15 @@ queries is gathered in `rules.ts`, to be moved into core when convenient.
     `fire(...)`). It has four levels of quality: it starts at the simplest
     without a graphics card and steps down when frames lag. `?quality=0`
     (best) to `3` in the address fixes the level.
+  - Getting ready (`Stage.prepare`, called by every screen through
+    `ArenaRenderer.prepare` once its canvas is in place): shaders, textures and
+    character models take seconds the first time, so they are made behind a
+    cover (`cover.ts`) while time stands still, and nothing is left to make
+    when the fight begins. A screen names everybody who may still come (later
+    waves, a dungeon's monsters). Figures off screen wait in `pool.ts` for the
+    next one who looks the same, so a restart has no cover and no wait. A new
+    kind of material that a fight may show later must be in the scene during
+    `prepare`, or its first appearance will stutter.
   - `frames.ts`: who draws each frame, in order. A screen that is closed during
     a frame (a fight that just ended) does not draw again, not even in that
     frame.

@@ -65,6 +65,18 @@ export interface ArenaModel {
   figures?: ReadonlyMap<UnitId, string>;
 }
 
+/** A kind of monster, as it looks. */
+export interface MonsterLook {
+  id: string;
+  elite: boolean;
+}
+
+/** The monsters among these units. */
+export const monsterLooks = (units: readonly Unit[]): MonsterLook[] =>
+  units
+    .filter((u) => u.kind === "monster")
+    .map((u) => ({ id: u.sourceId, elite: u.tags.includes("elite") }));
+
 /** A blow being wound up, as its figure shows it. */
 export interface Windup {
   /** A skill, not a plain attack. */
@@ -91,6 +103,12 @@ export interface RendererCamera {
 export interface ArenaRenderer extends Animator {
   /** Moves the canvas into `host` and keeps it the size of `host`. */
   mount(host: HTMLElement): void;
+  /**
+   * Once the canvas is in place and the model set: gets everybody of this
+   * fight or dungeon ready to be drawn, those yet to come too, so that the
+   * first moments do not stutter (`Stage.prepare`). Time waits for it.
+   */
+  prepare(party: readonly CharacterBuild[], monsters: readonly MonsterLook[]): Promise<void>;
   setModel(model: ArenaModel | null): void;
   /** The arena hex under a point of the page, or null outside the arena. */
   hexAt(clientX: number, clientY: number): Hex | null;
@@ -207,7 +225,7 @@ const ROOM = { floorColor: 0xb09a88, wallColor: 0xa3958f };
 /** Text over the scene keeps to these sizes whatever the zoom. */
 const textScale = (zoom: number): number => Math.max(0.8, Math.min(1.5, zoom));
 
-export async function createArenaRenderer(): Promise<ArenaRenderer> {
+export async function createArenaRenderer(content: Content): Promise<ArenaRenderer> {
   const stage = createStage();
   const { canvas, hud, view } = stage;
 
@@ -932,6 +950,12 @@ export async function createArenaRenderer(): Promise<ArenaRenderer> {
       observer.observe(host);
       fit();
     },
+
+    prepare: (party, monsters) =>
+      stage.prepare([
+        ...party.map((build) => characterFigure(content, build)),
+        ...monsters.map(({ id, elite }) => monsterFigure(content, id, elite)),
+      ]),
 
     setModel(next) {
       if (next && next.view.units !== model?.view.units) {

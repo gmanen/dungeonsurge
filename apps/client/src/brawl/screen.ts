@@ -23,7 +23,7 @@ import { createMixer, type Mixer } from "../audio/mixer.ts";
 import { loadSoundSettings, saveSoundSettings } from "../audio/settings.ts";
 import { durationText } from "../action/meters.ts";
 import { h, replace } from "../dom.ts";
-import type { ArenaRenderer } from "../fight/renderer.ts";
+import { monsterLooks, type ArenaRenderer } from "../fight/renderer.ts";
 import { NO_HIGHLIGHTS } from "../highlights.ts";
 import { createEndScreen } from "../hud/endScreen.ts";
 import { unitLabels } from "../labels.ts";
@@ -661,6 +661,7 @@ export function openBrawlScreen(options: BrawlScreenOptions): BrawlScreen {
     renderer.setModel(model());
     renderer.setPositions(positions());
     updateHud();
+    void renderer.prepare(model().party, monsterLooks(everybody));
 
     return {
       run,
