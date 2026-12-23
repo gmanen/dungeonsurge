@@ -13,6 +13,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "validate:content": "pnpm --filter @dungeonsurge/content validate",
+    "content:apply": "tsx packages/content/src/apply-drafts.ts",
     "sim": "tsx packages/sim/src/cli.ts",
     "smoke": "pnpm --filter @dungeonsurge/client smoke",
     "format": "prettier --write .",

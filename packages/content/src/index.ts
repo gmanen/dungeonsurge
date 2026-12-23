@@ -34,6 +34,8 @@ export * from "./scaling.ts";
 export * from "./lookup.ts";
 export * from "./combos.ts";
 export * from "./voices.ts";
+export * from "./shape.ts";
+export * from "./drafts.ts";
 
 /** The raw data files, unvalidated. One key per file in data/. */
 export const rawContent = {

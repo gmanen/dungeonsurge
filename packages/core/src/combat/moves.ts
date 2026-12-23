@@ -14,7 +14,6 @@ import { untilWall, wallBetween } from "./arena.ts";
 import { lay } from "./combos.ts";
 import {
   bodyOf,
-  characters,
   foesOf,
   monsterRules,
   moveOf,

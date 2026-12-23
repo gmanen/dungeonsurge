@@ -15,7 +15,7 @@ export interface SpokenLine {
   text: string;
 }
 
-/** The recording of a line, under the client's audio folder: "Hold on, Finch!" by Dorn is `voices/dorn/hold-on-finch.mp3`. */
+/** The recording of a line, under the client's audio folder: "Hold on!" by Dorn is `voices/dorn/hold-on.mp3`. */
 export function voiceFile(content: Content, speaker: string, text: string): string {
   const slug = (s: string) =>
     s
@@ -27,32 +27,22 @@ export function voiceFile(content: Content, speaker: string, text: string): stri
   return `voices/${slug(name)}/${slug(text)}.mp3`;
 }
 
-/** The lines of one companion, or of all, with every name that can come up filled in. */
+/** The lines of one companion, or of all. */
 export function spokenLines(content: Content, speaker?: string): SpokenLine[] {
   const { companions } = content.combat;
   const { presets, skills } = indexContent(content);
-  const speakers = companions.filter((c) => Object.keys(c.lines).length > 0);
-  // The first party's leader, and whoever has a voice.
-  const people = [
-    ...content.parties.slice(0, 1).map((p) => p.leader),
-    ...speakers.map((c) => c.preset),
-  ];
   const out = new Map<string, SpokenLine>();
-  for (const companion of speakers) {
+  for (const companion of companions) {
     if (speaker !== undefined && companion.preset !== speaker) continue;
-    const allies = people
-      .filter((id) => id !== companion.preset)
-      .map((id) => presets.get(id)?.name ?? id);
     const add = (kind: SpokenKind, lines: readonly string[] = []) => {
-      for (const line of lines)
-        for (const ally of line.includes("{ally}") ? new Set(allies) : [""]) {
-          const text = line.replaceAll("{ally}", ally);
-          out.set(`${companion.preset} ${text}`, { speaker: companion.preset, kind, text });
-        }
+      for (const text of lines)
+        out.set(`${companion.preset} ${text}`, { speaker: companion.preset, kind, text });
     };
     for (const [kind, lines] of Object.entries(companion.lines)) add(kind as CompanionLine, lines);
     const jobs = presets.get(companion.preset)?.jobs ?? [];
     const spells = [...skills.values()].filter((s) => s.job !== undefined && jobs.includes(s.job));
+    // Those without lines of their own have no voice yet.
+    if (Object.keys(companion.lines).length === 0) continue;
     for (const { move } of spells) {
       const long = move?.long;
       if (!long) continue;

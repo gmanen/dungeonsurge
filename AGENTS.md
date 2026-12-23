@@ -13,6 +13,8 @@ Guillaume owns design decisions, playtesting and taste.
   includes and, as important, what it excludes.
 - `docs/architecture.md`: how the code is organised and the contracts between
   its parts (combat state, commands, events).
+- `docs/art/anime-characters.md`: how characters and equipment are modelled,
+  painted and shaded. Read it before changing how they look.
 
 Current milestone: **M1, combat sandbox** (M0, foundations, is this setup).
 
@@ -60,6 +62,7 @@ pnpm install
 pnpm check             # everything CI runs: format, types, data, tests, build
 pnpm test              # Vitest, all packages
 pnpm validate:content  # data checks with readable messages
+pnpm content:apply f   # writes drafts from the data editor into data/ (docs/architecture.md)
 pnpm dev               # client at http://localhost:5173
 pnpm format            # Prettier
 ```

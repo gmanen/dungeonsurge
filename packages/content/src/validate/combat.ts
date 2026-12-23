@@ -72,6 +72,8 @@ export const checkCombat: Checker = (ctx) => {
       err(`${where}: unknown preset`);
       continue;
     }
+    for (const [kind, lines] of Object.entries(p.lines))
+      checkRecorded(ctx, `${where}.lines.${kind}`, lines);
     if (p.attack === undefined) continue;
     const skill = skills.get(p.attack);
     if (!skill?.move) err(`${where}: attacks with "${p.attack}", which is not an active skill`);
@@ -87,8 +89,20 @@ export const checkCombat: Checker = (ctx) => {
       ...(s.use?.when === "answer" ? s.use.statuses : []),
     ]),
   );
+  for (const { id, move } of c.skills)
+    for (const kind of ["ask", "chant", "release", "broken"] as const)
+      checkRecorded(ctx, `skills.${id}.move.long.${kind}`, move?.long?.[kind]);
   for (const s of c.statuses) checkCallouts(ctx, s, wanted.has(s.id));
 };
+
+/** A recorded line names nobody, since who is in the party depends on the run, and has no blank to fill in. */
+function checkRecorded({ c, err }: CheckContext, where: string, lines: readonly string[] = []) {
+  for (const line of lines) {
+    const named = c.presets.find((p) => new RegExp(`\\b${p.name}\\b`, "i").test(line));
+    if (named) err(`${where}: "${line}" names ${named.name}, who may not be in the party`);
+    if (/[{}]/.test(line)) err(`${where}: "${line}" has a blank to fill in, but it is a recording`);
+  }
+}
 
 /** Every status somebody pays off on has lines, and lines only use the target's name. */
 function checkCallouts({ err }: CheckContext, status: Status, wanted: boolean): void {

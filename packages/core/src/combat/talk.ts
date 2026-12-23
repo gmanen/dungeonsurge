@@ -9,13 +9,10 @@ export function say(
   unit: Unit,
   kind: Extract<CombatEvent, { type: "said" }>["kind"],
   lines: readonly string[] | undefined,
-  names: { ally?: Unit; target?: Unit } = {},
+  names: { target?: Unit } = {},
 ): void {
   if (!lines?.length || unit.downed) return;
-  const text = ctx.rng
-    .pick(lines)
-    .replaceAll("{ally}", names.ally?.name ?? "friend")
-    .replaceAll("{target}", names.target?.name ?? "them");
+  const text = ctx.rng.pick(lines).replaceAll("{target}", names.target?.name ?? "them");
   ctx.out.push({ type: "said", unit: unit.id, kind, text });
   bodyOf(ctx.s, unit.id).said[kind] = ctx.s.time;
   ctx.s.talkAt = ctx.s.time + ctx.content.combat.minds.talkGap;
@@ -46,8 +43,7 @@ export function cryOut(ctx: Ctx, events: readonly CombatEvent[]): void {
     const [witness] = companions()
       .filter(free)
       .sort((a, b) => away(a) - away(b));
-    if (witness)
-      say(ctx, witness, "fallen", companionRules(content, witness)?.lines.fallen, { ally });
+    if (witness) say(ctx, witness, "fallen", companionRules(content, witness)?.lines.fallen);
   }
   const { hurtBelow } = content.combat.minds;
   for (const unit of companions()) {

@@ -66,6 +66,10 @@ export interface SetupScreenOptions {
   onWardrobe(): void;
   /** The action combat test. */
   onBrawl(): void;
+  /** The data editor. */
+  onEditor(): void;
+  /** How many entries of the game data the person has changed. */
+  edits: number;
 }
 
 /** "2 to 3 legs of 2 to 4 rooms, 2 to 3 side paths": the shape of a territory's runs. */
@@ -732,6 +736,15 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
             on: { click: () => options.onBrawl() },
           },
           "Action combat test",
+        ),
+        h(
+          "button",
+          {
+            title: "Change jobs, skills, items and the rest of the game's data",
+            attrs: { type: "button", id: "editor" },
+            on: { click: () => options.onEditor() },
+          },
+          options.edits > 0 ? `Edit game data (${count(options.edits, "edit")})` : "Edit game data",
         ),
         startButton,
       ),

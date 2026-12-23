@@ -232,7 +232,7 @@ describe("companions call out", () => {
     expect(of(play(sc, 1), "said").filter((e) => e.kind === "hurt")).toHaveLength(1);
   });
 
-  it("when somebody goes down, the nearest companion says who", () => {
+  it("when somebody goes down, the nearest companion calls out", () => {
     const sc = scene({
       brakk: [0, 0],
       companions: { dorn: [3, 0], finch: [-5, 0], quill: [2, 0] },
@@ -243,7 +243,7 @@ describe("companions call out", () => {
     const events = play(sc, 1.2);
     expect(of(events, "downed").map((e) => e.unit)).toEqual(["p2"]);
     expect(of(events, "said").filter((e) => e.kind === "fallen")).toEqual([
-      expect.objectContaining({ unit: "p4", text: "No! Dorn!" }),
+      expect.objectContaining({ unit: "p4", text: "No! Get up!" }),
     ]);
   });
 });

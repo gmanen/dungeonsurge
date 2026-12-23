@@ -38,7 +38,6 @@ interface Choice {
   score: number;
   /** What to say when taking it on. */
   line?: CompanionLine;
-  ally?: Unit;
   /** Worth interrupting whoever is talking. */
   urgent?: boolean;
 }
@@ -110,10 +109,7 @@ function think(ctx: Ctx, unit: Unit, rules: Companion, coming: Danger[]): void {
   const { minds } = content.combat;
   const body = bodyOf(s, unit.id);
   const before = body.plan;
-  const choices = [
-    ...inDanger(ctx, unit, rules, coming),
-    ...shelterOthers(ctx, unit, rules, coming),
-  ];
+  const choices = [...inDanger(ctx, unit, coming), ...shelterOthers(ctx, unit, coming)];
   // In a long spell, only a big blow is worth thinking about.
   if (!longCast(content, s, unit.id)) {
     choices.push(
@@ -146,8 +142,7 @@ function think(ctx: Ctx, unit: Unit, rules: Companion, coming: Danger[]): void {
     best.plan.kind === "support" &&
     monsters(s).every((m) => distance(bodyOf(s, m.id).pos, body.pos) > minds.secondFront);
   const line = cleared && rules.lines.done ? "done" : best.line;
-  if (line && maySay(ctx, unit, line, best.urgent))
-    say(ctx, unit, line, rules.lines[line], best.ally ? { ally: best.ally } : {});
+  if (line && maySay(ctx, unit, line, best.urgent)) say(ctx, unit, line, rules.lines[line]);
 }
 
 /** The player's character has gone far: whatever happens here, go after them. */
@@ -164,7 +159,7 @@ function keepUp(ctx: Ctx, unit: Unit): Choice[] {
 }
 
 /** A big blow is about to land here: get out, or behind a shield when that is nearer. */
-function inDanger(ctx: Ctx, unit: Unit, rules: Companion, coming: Danger[]): Choice[] {
+function inDanger(ctx: Ctx, unit: Unit, coming: Danger[]): Choice[] {
   const { s, content } = ctx;
   const body = bodyOf(s, unit.id);
   const cast = longCast(content, s, unit.id);
@@ -234,7 +229,7 @@ function shieldOf(ctx: Ctx, unit: Unit): Move["brace"] {
 }
 
 /** A big blow is coming and others would have trouble getting out: hold the shield for them. */
-function shelterOthers(ctx: Ctx, unit: Unit, rules: Companion, coming: Danger[]): Choice[] {
+function shelterOthers(ctx: Ctx, unit: Unit, coming: Danger[]): Choice[] {
   const { s, content } = ctx;
   const [shield] = skillsFor(content, unit, "shelter");
   if (!shield) return [];
@@ -304,7 +299,6 @@ function coverCaster(ctx: Ctx, unit: Unit, rules: Companion): Choice[] {
         plan: { kind: "cover", on: ally.id, foe: foe.id, spot },
         score,
         line: "cover",
-        ally,
       },
     ];
   });
@@ -331,7 +325,6 @@ function helpSomebody(ctx: Ctx, unit: Unit, rules: Companion): Choice[] {
   const help = (on: Unit, skill: string, score: number): Choice => ({
     plan: { kind: "help", on: on.id, skill },
     score,
-    ally: on,
   });
   const share = (u: Unit) => u.hp / u.maxHp;
   const care = Math.max(rules.weights.heal, rules.weights.support);
@@ -448,7 +441,7 @@ function supportSomebody(ctx: Ctx, unit: Unit, rules: Companion): Choice[] {
       {
         plan: { kind: "support", on: ally.id, foe: foe.id },
         score,
-        ...(many ? { line: "help" as const, ally } : {}),
+        ...(many ? { line: "help" as const } : {}),
       },
     ];
   });

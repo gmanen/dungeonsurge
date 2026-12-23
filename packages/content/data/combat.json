@@ -736,15 +736,15 @@
       },
       "lines": {
         "front": ["These are mine! You take the others!", "I'll hold this side!"],
-        "cover": ["Nobody gets past me, {ally}!", "I've got you, {ally}. Keep going!"],
+        "cover": ["Nobody gets past me!", "I've got you. Keep going!"],
         "shelter": ["Behind me, now!", "Get behind the shield!"],
-        "help": ["Hold on, {ally}, I'm coming!"],
+        "help": ["Hold on, I'm coming!", "Leave them! Fight me!"],
         "done": ["This side's clear! Coming to you!"],
         "setup": ["Its armour's cracked! Hit it!", "I broke its guard! Strike now!"],
         "payoff": ["It's weak! I'm charging!", "Stand clear, I'm going in!"],
         "hurt": ["I can't hold them much longer!"],
-        "fallen": ["{ally} is down!"],
-        "join": ["Dorn. Stay behind my shield."]
+        "fallen": ["One of us is down!", "We've lost one! Stand fast!"],
+        "join": ["Stay behind my shield."]
       }
     },
     {
@@ -760,13 +760,13 @@
         "heal": 0
       },
       "lines": {
-        "cover": ["I'll watch your side, {ally}.", "Keep casting, {ally}, I'll pick them off."],
-        "help": ["I see them on you, {ally}!", "Covering you, {ally}!"],
+        "cover": ["I'll watch your side.", "Keep casting, I'll pick them off."],
+        "help": ["I see them on you!", "Covering you!"],
         "regroup": ["Behind the shield? Yes please!", "Coming, coming!"],
         "payoff": ["It's bleeding! Mine!", "Good cut! I'll finish it!"],
         "hurt": ["Ow! They're on me! A little help?"],
-        "fallen": ["{ally}'s down! Hang on!"],
-        "join": ["Finch! Best bow you'll ever meet."]
+        "fallen": ["Somebody's down! Hang on!"],
+        "join": ["Best bow you'll ever meet."]
       }
     },
     {
@@ -783,11 +783,11 @@
         "heal": 0
       },
       "lines": {
-        "help": ["Hands off {ally}!"],
+        "help": ["Hands off my friends!", "Leave them alone!"],
         "regroup": ["Make room, make room!"],
         "hurt": ["Get them away from me!"],
-        "fallen": ["No! {ally}!"],
-        "join": ["Quill. Give me time, and I'll burn it all."]
+        "fallen": ["No! Get up!"],
+        "join": ["Give me time, and I'll burn it all."]
       }
     },
     {
@@ -804,13 +804,13 @@
         "heal": 1.0
       },
       "lines": {
-        "help": ["Stay standing, {ally}."],
-        "cover": ["Speak your piece, {ally}. I'm here."],
-        "heal": ["Easy, {ally}. Let me see that.", "Up you get, {ally}."],
+        "help": ["Stay standing, friend.", "Breathe. I'm with you."],
+        "cover": ["Speak your piece. I'm here."],
+        "heal": ["Easy now. Let me see that.", "Up you get."],
         "regroup": ["Room for one more?"],
         "hurt": ["I could use a hand here!"],
-        "fallen": ["{ally} has fallen!"],
-        "join": ["Odo. I'll keep you standing."]
+        "fallen": ["One of ours has fallen!"],
+        "join": ["I'll keep you standing."]
       }
     },
     {

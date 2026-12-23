@@ -764,7 +764,7 @@ The one-fight test of D35, separate from `action/` and from runs. Data: `brawl.j
 - **What plays when** is `sounds.json` (schema `schemas/sounds.ts`, checks `validate/sounds.ts`): the sounds, what each move sounds like when it starts, goes on (`during`), lands and strikes somebody, and the other moments (a wave, a dodge...). `apps/client/src/audio/cues.ts` turns a step's events into cues; `mixer.ts` plays them with Web Audio: panned to where the speaker stands, one line at a time (a chant goes on, quieter, under the others), effects lowered while somebody speaks.
 - **Files** are in `apps/client/public/audio`: `effects/<sound>-<take>.mp3` and `voices/<name>/<the line>.mp3`. A voice is looked up by speaker and words (`voiceFile` in `packages/content/src/voices.ts`), so another recording only has to take the old one's name.
 - **After changing a line** in `brawl.json`, a client test names the recordings that are missing or left over. `npx tsx tools/audio/lines.ts` lists every line with its file; `tools/audio/cast.json` describes each voice.
-- **Where they come from.** Voices: Qwen3-TTS 1.7B (Apache 2.0), on a PC with a graphics card. VoiceDesign makes a voice from the `description` in `cast.json`, saying its `sample`; Base then says every line in that voice, three takes each. `takes.json` names the take in use and `tools/audio/takes.py` trims and levels it (and lowers Dorn's). For a new line without such a PC, `tools/audio/voices.py` records a stand-in with Kokoro-82M (Apache 2.0). Effects: `tools/audio/effects.py`, from SFX Kit by Wyzowl (CC0) and sounds computed there. All of it may be used in a game that is sold.
+- **Where they come from.** Voices: Qwen3-TTS 1.7B (Apache 2.0), on a PC with a graphics card. VoiceDesign makes a voice from the `description` in `cast.json`, saying its `sample`; Base then says every line in that voice, three takes each. `takes.json` names the take in use and `tools/audio/takes.py` trims and levels it (and lowers Dorn's). For a new line without such a PC, `tools/audio/voices.py` records a stand-in with Kokoro-82M (Apache 2.0). Effects: `tools/audio/effects.py`, layers of real recordings (blades, fire, thunder, drums, harp and strings), all CC0 and listed in `tools/audio/SOURCES.md`. All of it may be used in a game that is sold.
 
 ## Runs (`packages/core/src/run`)
 
@@ -1405,3 +1405,29 @@ event)` gives one sentence per `RunEvent` (rooms by their template's name,
   `visible()` and `hexPage(hex)`); see `apps/client/scripts/smoke.mjs`. The sandbox passes
   pick a single turn-based fight first. It reads every id
   from the running page and does not depend on what the AI chooses.
+
+## The data editor
+
+"Edit game data" on the setup screen (`apps/client/src/editor`) edits every
+file of `packages/content/data`: jobs and skills as trees, the rest as lists,
+all with one form.
+
+- **It is built from the schemas.** `packages/content/src/shape.ts` turns the
+  Zod schemas into plain data; `drafts.ts` cuts the files into collections of
+  entries ("skills", "brawl.moves"). A new field or a new file shows up in the
+  editor by itself. The comment above a field in its schema is the help shown
+  under it (`apps/client/fieldHelp.ts`): write it for the person who fills it
+  in. Which field chooses from which list is read from the data (`links.ts`).
+  Only the tree view knows field names (`parents`, `job`, `prerequisites`).
+- **Changes are drafts**, one per entry, with the entry as it was when the
+  change began. They are kept in the browser and, on the published page, in
+  the `drafts` collection of the page's database (the artifact must declare
+  the `db` capability). The game boots with them applied, as long as the
+  result is valid data.
+- **Into the repository:** save the documents of `drafts` (or what "Copy my
+  edits" gives) to a file, then `pnpm content:apply <file>`. It writes nothing
+  if the data would be invalid, and leaves out entries that changed in the
+  repository since, unless `--force`. Then open a pull request as usual. Once a
+  build with the change is published, the page drops the draft by itself.
+- An entry's id never changes in the editor, since other data and voice files
+  refer to it: change its name instead.
