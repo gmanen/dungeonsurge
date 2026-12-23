@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Records the companions' lines with Kokoro, a free voice model (Apache 2.0).
+"""Records new lines with Kokoro, a free voice model (Apache 2.0) that needs no graphics card.
+
+A stand-in for a line that has no Qwen3-TTS recording yet (see takes.py).
 
     npx tsx tools/audio/lines.ts > /tmp/lines.json
     python3 tools/audio/voices.py /tmp/lines.json model.onnx voices.npz [--all]
@@ -18,7 +20,6 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from kokoro_onnx import Kokoro
 from scipy.signal import resample_poly
 
 HERE = Path(__file__).parent
@@ -64,6 +65,8 @@ def save(path, audio):
 
 
 def main():
+    from kokoro_onnx import Kokoro
+
     lines_file, model, voices = sys.argv[1:4]
     cast = json.loads((HERE / "cast.json").read_text())
     kokoro = Kokoro(model, voices)
