@@ -36,7 +36,7 @@ def make(name):
         return Entry(name, faces.face_part(look, bool(shut)), ["eyes", "hair", "skin"], paint=True, face=True)
     if kind == "hair":
         h = hair.STYLES[rest]()
-        return Entry(name, h.part, ["hair", "trim"], h.bones, h.springs)
+        return Entry(name, h.part, ["hair", "trim"], h.bones, h.springs, both=True)
     return outfits.make(name)
 
 

@@ -90,20 +90,21 @@ class Ink:
     """A colour of its own ("#rrggbb"), or a dye the game fills in: 0, 1 or 2 with a shade.
 
     A dye's shade 200 is the dye itself; darker is shadow, lighter goes to white.
-    The colours in `METALS` shine: the mask is see-through where they are.
+    How see-through the mask is says what stuff it is: not at all cloth, half
+    the colours in `LEATHERS`, wholly those in `METALS`.
     """
 
     def __init__(self, what, shade=200):
         if isinstance(what, str):
             self.rgb = tuple(int(what[i : i + 2], 16) for i in (1, 3, 5))
-            self.mask = (0, 0, 0, 0 if what in METALS else 255)
+            self.mask = (0, 0, 0, 0 if what in METALS else 128 if what in LEATHERS else 255)
         else:
             self.rgb = (shade,) * 3
             self.mask = (*(255 if k == what else 0 for k in range(3)), 255)
 
 
-# Paints that the game's shader treats as metal.
-METALS = set()
+# Paints that the game's shader treats as metal and as leather.
+METALS, LEATHERS = set(), set()
 
 
 def ink(x):
@@ -180,6 +181,12 @@ class Patch:
         self._draw()
         return self
 
+    def shine(self, amount):
+        """Where the hair shines, 0 to 1, by a function of (u, v): it goes into the mask's see-through part."""
+        self.mask.putalpha(Image.fromarray((255 - 165 * np.clip(amount(*self.grid()), 0, 1)).astype(np.uint8)))
+        self._draw()
+        return self
+
     def soften(self, pixels):
         self.rgb = self.rgb.filter(ImageFilter.GaussianBlur(pixels))
         self._draw()
@@ -225,7 +232,9 @@ class Atlas:
             self.size += 128
 
     def pictures(self):
-        rgb = Image.new("RGBA", (self.size, self.size), (128, 128, 128, 255))
+        # Round see-through paint the ground is clear too, or its edge would show as a line.
+        ground = 0 if any(p.alpha is not None for p in self.patches) else 255
+        rgb = Image.new("RGBA", (self.size, self.size), (128, 128, 128, ground))
         mask = Image.new("RGBA", (self.size, self.size), (0, 0, 0, 255))
         for p in self.patches:
             colour = p.rgb.convert("RGBA")
@@ -282,7 +291,8 @@ class Part:
             n = unit(normals(flat, n))
         # Where on the patch; `finish` finds the patch its place.
         st = (patch, np.stack([uu, vv], -1).reshape(-1, 2))
-        self.chunks.append([flat, n, st, faces, weights])
+        # The last: how thick its outline is, 0 to 1, for all or for each point.
+        self.chunks.append([flat, n, st, faces, weights, 1.0])
         return self
 
     def sheet(self, outer, thick, patch, weights, uv=(0, 0, 1, 1), lining=(0, 0, 1, 1), lining_patch=None, away=None, edge=None):
@@ -335,7 +345,11 @@ class Part:
             ends = [np.repeat(p[k][None, None], sides + 1, 1) for k in (0, -1)]
             g = np.concatenate([ends[0], g, ends[1]])
             centres = np.vstack([p[:1] + t[:1] * 1e-4, p, p[-1:] - t[-1:] * 1e-4])
-        return self.grid(g, patch, weights, uv, away=centres)
+        self.grid(g, patch, weights, uv, away=centres)
+        # Thin things and tips get a thin line.
+        thin = np.clip(np.concatenate([r[:1], r, r[-1:]]) if caps and not loop else r, 0, None) / 0.012
+        self.chunks[-1][5] = np.repeat(np.clip(thin, 0.35, 1), sides + 1)
+        return self
 
     def blob(self, centre, size, patch, weights, uv=(0, 0, 1, 1), square=(1.0, 1.0), axes=None, n=10, half=False):
         """A ball, squashed and squared (1 round, 0.2 a box). `axes`: its x, y and z as rows."""
@@ -349,13 +363,15 @@ class Part:
         z = f(np.cos(a), e1) * f(np.cos(b), e2)
         local = np.stack([x * size[0], -y * size[1], z * size[2]], -1)
         frame = np.eye(3) if axes is None else np.asarray(axes, float)
-        return self.grid(local @ frame + np.asarray(centre), patch, weights, uv, away=np.asarray(centre))
+        self.grid(local @ frame + np.asarray(centre), patch, weights, uv, away=np.asarray(centre))
+        self.chunks[-1][5] = float(np.clip(np.median(size) / 0.016, 0.35, 1))
+        return self
 
     def mirror(self, start):
         """The right-hand twin of every surface since `start` (a length of `chunks`)."""
-        for flat, n, st, faces, weights in list(self.chunks[start:]):
+        for flat, n, st, faces, weights, line in list(self.chunks[start:]):
             m = np.array([-1, 1, 1])
-            self.chunks.append([flat * m, n * m, st, faces[:, ::-1], mirrored(weights)])
+            self.chunks.append([flat * m, n * m, st, faces[:, ::-1], mirrored(weights), line])
         return self
 
     def mark(self):
@@ -369,14 +385,15 @@ class Part:
         uv = np.vstack([(st * [p.w, p.h] + [p.x, p.y]) / self.atlas.size for p, st in (c[2] for c in self.chunks)])
         faces, base = [], 0
         names, joints, weights = [], [], []
-        for flat, _, _, f, w in self.chunks:
+        for flat, _, _, f, w, _ in self.chunks:
             faces.append(f + base)
             base += len(flat)
             j, k = resolve(w, flat, names)
             joints.append(j)
             weights.append(k)
         faces = np.vstack(faces)
-        return points, normals, weld_normals(points, faces), uv, np.vstack(joints), np.vstack(weights), faces, names
+        line = np.concatenate([np.broadcast_to(c[5], (len(c[0]),)) for c in self.chunks])
+        return points, normals, weld_normals(points, faces) * line[:, None], uv, np.vstack(joints), np.vstack(weights), faces, names
 
 
 def weld_normals(p, faces):

@@ -170,7 +170,12 @@ function softDisc(): CanvasTexture {
 }
 
 export function createStage(): Stage {
-  const renderer = new WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+  const renderer = new WebGLRenderer({
+    antialias: true,
+    // The hair's shadow falls on the face only (models/character.ts).
+    stencil: true,
+    powerPreference: "high-performance",
+  });
   let level =
     ASKED !== undefined ? Number(ASKED) : drawnInSoftware(renderer) ? QUALITIES.length - 1 : 0;
   const quality = (): Quality => QUALITIES[level] as Quality;

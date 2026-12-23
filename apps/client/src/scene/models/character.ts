@@ -12,24 +12,31 @@ import {
   BufferAttribute,
   BufferGeometry,
   Color,
+  CustomBlending,
   DoubleSide,
+  EqualStencilFunc,
   FrontSide,
   Group,
+  IncrementStencilOp,
   Mesh,
   MeshBasicMaterial,
   MeshToonMaterial,
   Quaternion,
+  ReplaceStencilOp,
   SkinnedMesh,
+  SrcColorFactor,
   Texture,
   Vector3,
   Vector4,
+  ZeroFactor,
+  ZeroStencilOp,
   type Material,
   type MeshStandardMaterial,
   type Object3D,
 } from "three";
 import type { GLTFLoaderPlugin, GLTFParser } from "three/addons/loaders/GLTFLoader.js";
 import type { VRM, VRMHumanBoneName } from "@pixiv/three-vrm";
-import { CEL, type CelKind } from "../cel.ts";
+import { CEL, hairShadow, type CelKind } from "../cel.ts";
 import type { FigureInk, FigureMaterials, Rig } from "../rig.ts";
 import { dye, KIT_FILE, kitParts, pickParts, SHUT, type KitLook } from "./kit.ts";
 
@@ -142,6 +149,7 @@ const isFace = (m: MeshStandardMaterial): boolean =>
 /** Which settings of the cel shader a material takes. */
 function kindOf(m: MeshStandardMaterial): CelKind {
   if (m.name.startsWith("outfit:")) return "gear";
+  if (m.name.startsWith("hair:")) return "locks";
   if (isFace(m)) return "face";
   if (/hair/i.test(m.name)) return "hair";
   return /skin|body/i.test(m.name) ? "skin" : "cloth";
@@ -181,6 +189,36 @@ function dress(
     mesh.frustumCulled = false;
     made.push(body);
     from.dispose();
+    // The stencil marks where the face shows; hair in front of it wipes the mark.
+    const hair = cel === "hair" || cel === "locks";
+    body.stencilWrite = hair || cel === "face";
+    body.stencilRef = 1;
+    body.stencilZPass = hair ? ZeroStencilOp : ReplaceStencilOp;
+    if (hair) {
+      const shade = new MeshBasicMaterial({
+        map: body.map,
+        color: new Color(...CEL.face.shade),
+        alphaTest: cut,
+        transparent: true,
+        depthWrite: false,
+        toneMapped: false,
+        blending: CustomBlending,
+        blendSrc: ZeroFactor,
+        blendDst: SrcColorFactor,
+        stencilWrite: true,
+        stencilRef: 1,
+        stencilFunc: EqualStencilFunc,
+        // Once a pixel, however many locks lie over it.
+        stencilZPass: IncrementStencilOp,
+      });
+      hairShadow(shade);
+      made.push(shade);
+      const cast = new SkinnedMesh(mesh.geometry, shade);
+      cast.frustumCulled = false;
+      cast.renderOrder = 1;
+      cast.bind(mesh.skeleton, mesh.bindMatrix);
+      (mesh.parent as Object3D).add(cast);
+    }
     if (paint || isFace(from)) continue;
     const line = ink.fog.patch(
       new MeshBasicMaterial({

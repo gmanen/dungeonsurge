@@ -5,11 +5,15 @@
  * shade: they tint, and light the edge that faces them. Skin, face, hair and
  * cloth each have their own settings. `shade.ts` adds fog, tint and fading.
  */
-import { ShaderChunk, type WebGLProgramParametersWithUniforms } from "three";
+import {
+  ShaderChunk,
+  type MeshBasicMaterial,
+  type WebGLProgramParametersWithUniforms,
+} from "three";
 import { METAL } from "./models/kit.ts";
 
-/** "gear" is cloth and leather that may have metal on it: what the kit's people wear and hold. */
-export type CelKind = "face" | "skin" | "hair" | "cloth" | "gear";
+/** "gear" is cloth and leather that may have metal on it: what the kit's people wear and hold; "locks" their hair, whose picture says where it shines. */
+export type CelKind = "face" | "skin" | "hair" | "locks" | "cloth" | "gear";
 
 interface CelSettings {
   /** What the paint is multiplied with in the dark tone (linear light). */
@@ -25,6 +29,15 @@ interface CelSettings {
   /** Outline width, as a share of the common one. */
   width: number;
 }
+
+const HAIR: CelSettings = {
+  shade: [0.5, 0.3, 0.4],
+  edge: 0.16,
+  soft: 0.03,
+  rim: 0.06,
+  line: [0.16, 0.08, 0.1],
+  width: 0.7,
+};
 
 const CLOTH: CelSettings = {
   shade: [0.42, 0.33, 0.52],
@@ -52,14 +65,8 @@ export const CEL: Readonly<Record<CelKind, CelSettings>> = {
     line: [0.3, 0.1, 0.09],
     width: 0.8,
   },
-  hair: {
-    shade: [0.5, 0.3, 0.4],
-    edge: 0.16,
-    soft: 0.03,
-    rim: 0.4,
-    line: [0.16, 0.08, 0.1],
-    width: 0.7,
-  },
+  hair: HAIR,
+  locks: HAIR,
   cloth: CLOTH,
   gear: CLOTH,
 };
@@ -100,6 +107,11 @@ if (!LIGHTS.includes("celPlace")) throw new Error("three.js changed its light lo
 /** Red, brown and blond hair darkens warm; blue, grey and white hair darkens cool. */
 const HAIR_SHADE = `mix(${vec3(CEL.hair.shade)}, vec3(0.5, 0.52, 0.78), smoothstep(-0.06, 0.04, paint.b - paint.r))`;
 
+/** The ring round the hair: drawn in the picture, bright in the light and faint in the shade. */
+const HAIR_RING = /* glsl */ `
+      float ring = clamp((1.0 - diffuseColor.a) / ${(METAL * 0.62).toFixed(3)}, 0.0, 1.0);
+      outgoingLight += (paint * 0.55 + 0.1) * lamp * ring * (0.12 + 0.88 * lit);`;
+
 /**
  * Metal is drawn in hard bands, not two tones: a glint, its own colour, a dark
  * cold band and the ground's light from below. It says where it is in its
@@ -111,6 +123,11 @@ const METAL_TONES = /* glsl */ `
       #else
         float metal = vMetal;
       #endif
+      // Halfway to metal is leather: a broad, dull light where it faces the lamp.
+      float hide = smoothstep(0.25, 0.4, metal) * (1.0 - smoothstep(0.6, 0.75, metal));
+      float sheen = smoothstep(0.84, 0.9, dot(normal, normalize(${vec3(KEY)} + geometryViewDir)));
+      outgoingLight += (paint * 0.32 + 0.012) * lamp * hide * sheen;
+      metal = smoothstep(0.6, 0.85, metal);
       if (metal > 0.01) {
         float w = 0.02 + fwidth(facing) * 0.5;
         float glint = smoothstep(0.93 - w, 0.93 + w, dot(normal, normalize(${vec3(KEY)} + geometryViewDir)));
@@ -146,13 +163,14 @@ export function celShader(shader: WebGLProgramParametersWithUniforms, kind: CelK
       float facing = dot(normal, normalize(${vec3(kind === "face" ? FACE_KEY : KEY)}));
       float half_ = ${s.soft.toFixed(4)} + fwidth(facing) * 0.5;
       float lit = smoothstep(${s.edge.toFixed(4)} - half_, ${s.edge.toFixed(4)} + half_, facing);
+      ${kind === "locks" ? "if (!gl_FrontFacing) lit = 0.0; // the inside of the hair" : ""}
       // Fires warm the colour more than they brighten it, however near.
       float fire = max(celFire.r, max(celFire.g, celFire.b));
       vec3 warm = fire > 0.0 ? celFire / fire : vec3(1.0);
       float near = fire / (fire + 2.2);
       vec3 lamp = ${LEVEL} * mix(vec3(1.0), warm * 0.45 + 0.65, near) * (1.0 + 0.22 * near);
-      vec3 outgoingLight = paint * mix(${kind === "hair" ? HAIR_SHADE : vec3(s.shade)}, vec3(1.0), lit) * lamp;
-      ${kind === "gear" ? METAL_TONES : ""}
+      vec3 outgoingLight = paint * mix(${kind === "hair" || kind === "locks" ? HAIR_SHADE : vec3(s.shade)}, vec3(1.0), lit) * lamp;
+      ${kind === "gear" ? METAL_TONES : kind === "locks" ? HAIR_RING : ""}
       float edgeOn = 1.0 - saturate(dot(normal, geometryViewDir));
       float rim = smoothstep(0.62, 0.7, edgeOn) * (0.25 + 0.75 * lit);
       outgoingLight += paint * lamp * rim * ${s.rim.toFixed(3)};`,
@@ -171,4 +189,26 @@ export function celLine(kind: CelKind): string {
     float screen = 2.0 * away / projectionMatrix[1][1];
     transformed += hull * clamp(screen * 0.0013, 0.0016, 0.011) * ${w.toFixed(3)};
   }`;
+}
+
+/**
+ * The hair's shadow on the face: the hair drawn once more, a little down and to
+ * the right as the camera sees it, darkening only pixels that show the face
+ * (`dress` in character.ts marks those in the stencil).
+ */
+export function hairShadow(material: MeshBasicMaterial): void {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <project_vertex>",
+      `#include <project_vertex>
+      mvPosition.xyz += vec3(0.013, -0.026, -0.008);
+      gl_Position = projectionMatrix * mvPosition;`,
+    );
+    // Only the shape of the hair counts, not its colour.
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <map_fragment>",
+      "diffuseColor.a *= texture2D(map, vMapUv).a;",
+    );
+  };
+  material.customProgramCacheKey = () => "ds-hair-shadow";
 }

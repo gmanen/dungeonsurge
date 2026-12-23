@@ -10,7 +10,7 @@ from body import (
     ANKLE, ELBOW, KNEE, PALM, SHOULDER, WRIST, angles, arm, arm_radius, arm_z, boot, boot_point, hand, leg, leg_point,
     leg_x, on_leg, on_torso, ring, shell, sleeve, torso, trouser, trunk,
 )
-from mesh import METALS, TAU, Atlas, Part, curve, smooth, spline, turn, unit
+from mesh import LEATHERS, METALS, TAU, Atlas, Part, curve, smooth, spline, turn, unit
 
 MAIN, TRIM, SKIN = 0, 1, 2
 LINEN = "#e2d8c4"
@@ -24,6 +24,7 @@ STEEL = "#b9c2d3"
 GOLD = "#e3b552"
 STONE = "#35a89a"  # gems and phials: the one accent colour
 METALS.update((IRON, STEEL, GOLD, "#7d8490", "#7c828e", "#c9ced8"))
+LEATHERS.update((LEATHER, LEATHER_DARK, LEATHER_PALE, "#553625", "#74492e", "#93613a", "#412a20"))
 D = math.pi / 180
 
 
@@ -308,17 +309,17 @@ class Suit:
         self.part.sheet(p, thick, patch, w, away=np.stack([t * 0, y.mean(1), t * 0 - 0.016], 1), lining_patch=lining)
         return p
 
-    def hood(self, patch, lining, big=1.0):
+    def hood(self, patch, lining, big=1.0, end=150):
         """A hood let down: a thick roll round the neck and its bag on the back."""
         path = []
         radii = []
-        for b in np.linspace(-150, 150, 23):
+        for b in np.linspace(-end, end, 23):
             c = math.cos(b * D)  # 1 at the back
             path.append([math.sin(b * D) * 0.092, 1.398 + 0.012 * c + 0.0 * b, -0.02 - c * 0.082 - 0.0])
             radii.append((0.019 + 0.019 * smooth(-0.6, 1, c)) * big)
         path = np.array(path)
-        path[:, 1] -= 0.045 * smooth(100, 150, np.abs(np.linspace(-150, 150, 23)))
-        path[:, 2] += 0.012 * smooth(100, 150, np.abs(np.linspace(-150, 150, 23)))
+        path[:, 1] -= 0.045 * smooth(100, 150, np.abs(np.linspace(-end, end, 23)))
+        path[:, 2] += 0.012 * smooth(100, 150, np.abs(np.linspace(-end, end, 23)))
         self.part.tube(path, radii, patch, "chest", sides=12, up=(0, 1, 0), flat=1.05)
         a = np.linspace(-1, 1, 17)
         t = np.linspace(0, 1, 10)
@@ -433,6 +434,37 @@ def pleats_paint(p, k, span=360, dark=0.68, top=0.05):
         return 1 - (1 - dark) * smooth(top, 0.75, v) * smooth(0.15, -0.95, c) + 0.05 * smooth(0.7, 1, c)
 
     return p.shade(light)
+
+
+def scrolls(p, a, b, size, n, colour=GOLD, edge=LEATHER_DARK, flip=False):
+    """Gold tendrils that curl left and right of a line from a to b, drawn over a dark edge."""
+    k = np.array([p.w, p.h], float)
+    a, b = np.array(a) * k, np.array(b) * k
+    along = (b - a) / n
+    d = along / np.linalg.norm(along)
+    side = np.array([-d[1], d[0]]) * (-1 if flip else 1)
+    size = size * p.w
+    curls = []
+    for i in range(n):
+        m = 1 if i % 2 else -1
+        q = a + along * (i + 0.5)
+        t = np.linspace(0, 1, 26)
+        turn_, r = t * 1.45 * TAU, size * 0.46 * (1 - 0.82 * t)
+        c = q + side * m * size * 0.3
+        curl = c + np.outer(np.cos(turn_) * r, -side * m) + np.outer(np.sin(turn_) * r, d)
+        curls.append((np.vstack([q - along * 0.55, q - along * 0.25 - side * m * size * 0.16, curl]), 1.0))
+        curls.append((np.array([q + d * size * 0.1, q + d * size * 0.34 - side * m * size * 0.3, q + d * size * 0.62 - side * m * size * 0.62]), 1.5))
+    for wide, ink_ in ((0.2, edge), (0.11, colour)):
+        for pts, fat in curls:
+            p.line(pts / k, max(1.0, wide * fat * size * (0.8 if fat > 1 else 1)) / p.w, ink_)
+
+
+def ease(s, start, much):
+    """Light falls on cloth made since `start` as on one plain shape: a few large shades, not one a fold."""
+    for chunk in s.part.chunks[start:]:
+        out = unit(chunk[0] * [1, 0, 1] + [0, 1e-6, 0.012])
+        facing = np.sign(np.einsum("ij,ij->i", out, chunk[1]))[:, None]
+        chunk[1] = unit(chunk[1] * (1 - much) + out * facing * much)
 
 
 def key_pattern(p, u0, u1, v0, v1, colour, n, line=0.004):
@@ -802,7 +834,20 @@ def leather_rare(s):
     gold = s.plain(GOLD, "metal")
     stone = s.plain(STONE, "gem")
     dark, mid, light = "#553625", "#74492e", "#93613a"
-    shirt(s, (MAIN, 186), 0.005, lo=0.98)
+    shirt(s, LINEN, 0.004, lo=0.98)
+    # A waistcoat over the shirt: laid over to one side, edged, held by toggles.
+    v = s.patch(420, 420, (MAIN, 184))
+    weave(v, 40)
+    v.creases([([(0.2, 0.62), (0.36, 0.74), (0.47, 0.92)], 9), ([(0.8, 0.6), (0.66, 0.73), (0.55, 0.93)], 9), ([(0.14, 0.3), (0.26, 0.4), (0.3, 0.55)], 8)], 0.66, 3)
+    v.shade(lambda u, w: 1.06 - 0.2 * w)
+    v.rect(0, 0, 1, 0.045, (TRIM, 190))
+    v.line([(0.5, 0), (0.5, 1)], 0.085, (TRIM, 190)).line([(0.455, 0), (0.455, 1)], 0.01, GOLD).line([(0.545, 0), (0.545, 1)], 0.01, GOLD)
+    s.wrap(0.99, 1.345, 0.0085, v, rows=12, cols=25, span=(-62, 62), thick=0.005, weights=trunk)
+    for y in (1.29, 1.235, 1.18, 1.125):
+        q, f = on_torso(0, y, 0.0165)
+        s.part.blob(q, (0.019, 0.0048, 0.0045), gold, trunk, axes=f, square=(0.8, 0.8), n=5)
+        for m in (-1, 1):
+            s.knob(q + f[0] * 0.02 * m, f, 0.0062, gold, trunk, 0.7)
     sleeves(s, (MAIN, 190), off=0.012, to=0.56, puff=0.012, seed=41)
 
     # The coat's body, open in front.
@@ -813,7 +858,7 @@ def leather_rare(s):
         seam(p, [(u, 0.0), (u + (0.5 - u) * 0.25, 0.5), (u, 1)], 0.5, 0.005)
         for d in (-0.012, 0.012):
             stitches(p, [(u + d, 0.0), (u + d + (0.5 - u) * 0.25, 0.5), (u + d, 1)], LEATHER_PALE, 0.002, 26)
-    s.wrap(1.0, 1.385, 0.015, p, rows=12, cols=41, span=(17, 343), thick=0.008, lining=s.plain((MAIN, 130)))
+    s.wrap(1.0, 1.385, 0.016, p, rows=12, cols=41, span=(26, 334), thick=0.008, lining=s.plain((MAIN, 130)))
 
     # Its skirts: few deep folds, a thick hem, split in front and behind.
     k = s.patch(1240, 480, mid)
@@ -825,13 +870,19 @@ def leather_rare(s):
     stitches(k, [(0.031, 0.02), (0.031, 0.86)], GOLD, 0.0016, 26)
     stitches(k, [(0.969, 0.02), (0.969, 0.86)], GOLD, 0.0016, 26)
     stitches(k, [(0.031, 0.86), (0.5, 0.86), (0.969, 0.86)], GOLD, 0.0016, 90)
+    k.rect(0, 0.893, 1, 0.9, GOLD).rect(0, 0.988, 1, 1, GOLD)
+    for m in (0, 1):  # gold tendrils climb the front corners
+        at = lambda u: u if not m else 1 - u
+        scrolls(k, (at(0.062), 0.84), (at(0.05), 0.42), 0.034, 7, flip=bool(m))
     for u in (0.13, 0.87):  # a badge on each side
         k.poly([(u, 0.46), (u + 0.028, 0.60), (u, 0.80), (u - 0.028, 0.60)], (TRIM, 200))
         k.poly([(u, 0.52), (u + 0.016, 0.605), (u, 0.73), (u - 0.016, 0.605)], (MAIN, 190))
         k.dot(u, 0.61, 0.006, GOLD)
     split = lambda a: np.abs((a + 360) % 360 - 180)
     ahead = lambda a: np.minimum((a + 360) % 360, 360 - (a + 360) % 360)
+    since = s.part.mark()
     s.skirt("coat", 1.03, 0.6, k, s.patch(300, 200, (MAIN, 150)).shade(lambda u, v: 0.75 + 0.3 * v), span=(24, 336), off=0.018, flare=0.2, pleats=7, deep=0.019, rows=13, cols=71, back=0.3, open_out=0.065, thick=0.008, stiff=3.4, cut=lambda a: 1 - 0.13 * np.exp(-((split(a) / 11) ** 2)) - 0.12 * smooth(66, 24, ahead(a)))
+    ease(s, since, 0.4)
     t = s.patch(420, 180, (MAIN, 190))
     weave(t, 46)
     t.rect(0, 0.84, 1, 0.94, (TRIM, 190))
@@ -840,9 +891,10 @@ def leather_rare(s):
 
     # Lapels, turned back from the neck to the belt: the pale frame round the chest.
     lap = s.patch(420, 90, (TRIM, 196)).shade(lambda u, v: 1.03 - 0.1 * u)
-    lap.rect(0, 0.84, 1, 1, GOLD)
+    lap.rect(0, 0.86, 1, 1, GOLD).rect(0, 0.82, 1, 0.86, LEATHER_DARK)
+    scrolls(lap, (0.04, 0.42), (0.78, 0.42), 0.1, 7)
     for m in (1, -1):
-        spots = [on_torso(m * a * D, y, 0.02) for a, y in zip(np.linspace(21, 18, 11), np.linspace(1.376, 1.075, 11))]
+        spots = [on_torso(m * a * D, y, 0.021) for a, y in zip(np.linspace(33, 25, 11), np.linspace(1.376, 1.075, 11))]
         t2 = np.linspace(0, 1, 11)
         wide = 0.05 * np.interp(t2, [0, 0.12, 0.3, 1], [0.55, 0.85, 1, 0.22])
         # Drawn upwards on the left, so that both fold outwards.
@@ -872,13 +924,34 @@ def leather_rare(s):
         s.part.tube([q - f[1] * 0.024, q + f[1] * 0.014], 0.008, stone, trunk, sides=7, up=f[2])
         s.part.tube([q + f[1] * 0.014, q + f[1] * 0.024], 0.0055, s.plain(LEATHER_PALE), trunk, sides=5, up=f[2])
 
+    # A shirt collar with its points turned down, and a neckcloth tucked into the waistcoat.
+    cloth = s.patch(260, 80, LINEN).shade(lambda u, v: 1.04 - 0.2 * v)
+    cloth.rect(0, 0, 1, 0.09, GOLD)
+    s.collar(cloth, 1.372, 1.446, 0.088, 0.064, gap=13, thick=0.004, flare=0.012, point=0.006)
+    nec = s.patch(260, 90, (MAIN, 196))
+    folds_round(nec, 53, 9, 0.62, slant=0.3, width=9)
+    s.collar(nec, 1.392, 1.428, 0.063, 0.055, gap=0.5, thick=0.006)
+    fall = s.patch(160, 200, (MAIN, 196))
+    pleats_paint(fall, 5, 200, 0.58)
+    fall.rect(0, 0.86, 1, 0.94, (TRIM, 196))
+    for i, (y0, long, wide) in enumerate(((1.392, 0.098, 0.047), (1.395, 0.068, 0.038))):
+        a, t = np.meshgrid(np.linspace(-1, 1, 15), np.linspace(0, 1, 7))
+        w = wide * (0.3 + 0.7 * smooth(0, 0.8, t))
+        z = 0.072 + 0.007 * i + 0.022 * smooth(0, 0.5, t) + 0.005 * np.cos(a * 2.5 * math.pi) * smooth(0, 0.5, t) - 0.03 * (a * w / 0.05) ** 2
+        y = y0 - long * t * (1 - 0.14 * np.abs(a)) - 0.004 * np.cos(a * 2.5 * math.pi) * t
+        s.part.sheet(np.stack([a * w, y, z], -1), 0.004, fall, "chest", away=(0, 1.33, -0.1))
+    s.gem((0, 1.388, 0.088), unit([[1, 0, 0], [0, 1, -0.2], [0, 0.2, 1]]), 0.013, stone, gold, "chest", 1.0)
+
     # The hood, and a short cape under it: from above and behind, the largest shape of all.
     hoodc = s.patch(400, 200, (MAIN, 198))
     folds_round(hoodc, 47, 6, 0.7, slant=0.22)
-    s.hood(hoodc, s.plain((MAIN, 100)), 1.2)
+    s.hood(hoodc, s.plain((MAIN, 100)), 1.2, 132)
     c = s.patch(620, 420, (MAIN, 200))
     c.shade(lambda u, v: (1 - 0.26 * smooth(0.05, 0.5, v) * smooth(-0.2, -1, -np.cos((u * 2 - 1) * 3.5 * math.pi))) * (1.05 - 0.18 * v))
     c.rect(0, 0.88, 1, 0.95, (TRIM, 190)).rect(0, 0, 0.03, 1, (TRIM, 176)).rect(0.97, 0, 1, 1, (TRIM, 176))
+    c.rect(0, 0.872, 1, 0.882, GOLD).rect(0, 0.948, 1, 0.958, GOLD)
+    scrolls(c, (0.06, 0.8), (0.42, 0.8), 0.062, 6)
+    scrolls(c, (0.94, 0.8), (0.58, 0.8), 0.062, 6, flip=True)
     c.poly([(0.5, 0.42), (0.565, 0.56), (0.5, 0.78), (0.435, 0.56)], (TRIM, 200)).poly([(0.5, 0.48), (0.538, 0.565), (0.5, 0.70), (0.462, 0.565)], (MAIN, 180))
     s.cape("cape", 0.5, c, s.patch(200, 200, (MAIN, 120)).shade(lambda u, v: 0.75 + 0.3 * v), top=1.374, wide=0.135, low=0.235, cols=29, rows=12, deep=0.018, stand=0.052, stiff=3.4)
     for m in (-1, 1):  # what holds it
@@ -888,7 +961,7 @@ def leather_rare(s):
     for i, (inner, deg, r) in enumerate(((64, 104, 0.088), (42, 82, 0.094), (0, 60, 0.1))):
         g = s.patch(420, 90, light)
         g.shade(lambda u, v: 1.1 - 0.34 * v)
-        stitches(g, [(0, 0.8), (0.5, 0.8), (1, 0.8)], LEATHER_DARK, 0.004, 24)
+        scrolls(g, (0.02, 0.5), (0.98, 0.5), 0.1, 13)
         q = s.dome((r, r, r * 1.05), deg, g, 0.006, inner=inner, lip=0.05, ridge=0.05, centre=(0.0, -0.01, 0), rows=5)
         s.rim(s.hang(q[-1]), 0.0036, gold, "leftUpperArm", up=(1, 0.4, 0))
     q = s.hang(np.array([[0.1 * 0.82 + 0.004, 0.1 * 0.57 - 0.01, 0]]))[0]

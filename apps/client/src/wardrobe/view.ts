@@ -64,7 +64,11 @@ const SHOTS: Record<Shot, { at: number; far: number; pitch: number }> = {
 };
 
 export function createWardrobeView(): WardrobeView {
-  const renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  const renderer = new WebGLRenderer({
+    stencil: true,
+    antialias: true,
+    preserveDrawingBuffer: true,
+  });
   renderer.toneMapping = NeutralToneMapping;
   renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true;

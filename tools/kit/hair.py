@@ -8,6 +8,7 @@ from body import CHIN, HEAD_Z, angles, head_point
 from mesh import Atlas, Part, curve, smooth, spline, unit
 
 DEG = math.pi / 180
+BAND = 0.36  # where down a lock's picture its shine is painted
 
 # How far down the hair grows, by the angle from the face, in degrees.
 hairline = curve([0, 25, 48, 66, 80, 96, 112, 140, 180], [0.186, 0.184, 0.172, 0.14, 0.118, 0.112, 0.07, 0.035, 0.028])
@@ -22,8 +23,9 @@ def scalp(a, h, out):
 
 
 class Hair:
-    def __init__(self, name, seed=1, round=0.55):
-        self.name, self.round = name, round
+    def __init__(self, name, seed=1, round=0.55, ring=0.2):
+        # `ring`: how high over the chin the shine runs round the head.
+        self.name, self.round, self.ring = name, round, ring
         self.part = Part(Atlas(1024, 512))
         self.rng = np.random.default_rng(seed)
         self.skins = [self._skin(k) for k in range(4)]
@@ -31,27 +33,27 @@ class Hair:
         self.bones, self.springs = {}, []
 
     def _skin(self, k, plain=False):
-        """Strands from root to tip: dark at the root, a band of light, a lighter tip."""
+        """Strands from root to tip: dark at the root, a lighter tip, and a band that the shader lets shine."""
         p = self.part.atlas.patch(190, 480).fill((0, 200))
         rng = np.random.default_rng(40 + k)
-        for _ in range(12):
-            u = rng.uniform(0, 1)
-            sway = rng.uniform(-0.05, 0.05)
-            v0, v1 = sorted(rng.uniform(-0.1, 1.1, 2))
-            shade = int(rng.choice([160, 172, 182, 210]))
-            p.line([(u + sway * t * t, v0 + (v1 - v0) * t) for t in np.linspace(0, 1, 9)], rng.uniform(0.006, 0.022), (0, shade))
-        p.soften(1.6)
-        band = [0.30, 0.36, 0.27, 0.42][k]
+        for shade, wide, count in ((190, 0.12, 4), (206, 0.09, 3), (150, 0.008, 3)):
+            for _ in range(count):
+                u, sway = rng.uniform(0, 1), rng.uniform(-0.07, 0.07)
+                v0 = rng.uniform(-0.1, 0.5)
+                v1 = v0 + rng.uniform(0.4, 0.9)
+                p.line([(u + sway * t * t, v0 + (v1 - v0) * t) for t in np.linspace(0, 1, 9)], wide * rng.uniform(0.6, 1.2), (0, shade))
+        p.soften(1.0)
+        p.shade(lambda u, v: (0.62 if plain else 0.76) + (0 if plain else 1) * (0.24 * smooth(0.0, 0.4, v) + 0.1 * smooth(0.5, 1, v)))
+        if plain:
+            return p
 
-        def light(u, v):
-            base = 0.78 + 0.22 * smooth(0.0, 0.34, v) + 0.08 * smooth(0.55, 1, v)
-            teeth = 0.022 * np.sin(u * 40 + k) + 0.014 * np.sin(u * 87 + 2 * k)
-            # A drawn band with an edge, toothed like a comb, widest in the middle of the lock.
-            half = 0.05 * np.clip(1.15 - np.abs(u % 0.5 - 0.25) * 4.2, 0, 1) + 0.006
-            shine = smooth(1.25, 0.85, np.abs(v - band - teeth) / half)
-            return base + (0 if plain else 0.11) * shine
+        def ring(u, v):
+            # A drawn band with an edge, toothed like a comb.
+            teeth = 0.03 * np.sin(u * 38 + k) + 0.022 * np.sin(u * 83 + 2 * k)
+            half = 0.045 + 0.02 * np.sin(u * 25 + 3 * k)
+            return smooth(1.15, 0.9, np.abs(v - BAND - teeth) / half)
 
-        return p.shade(light)
+        return p.shine(ring)
 
     def cap(self, off=0.005, line=hairline, lift=0.0):
         a = angles(61)
@@ -79,12 +81,35 @@ class Hair:
         out = unit(p - axis)
         k = int(self.rng.integers(4)) if skin is None else skin
         self.part.tube(p, w * width, self.skins[k], weights, uv or (0, 0.01, 1, 0.99), sides=sides, up=out, flat=thick)
+        # The picture is slid along the lock until its shine lies at the height of the ring.
+        chunk = self.part.chunks[-1]
+        high = p[:, 1] - CHIN
+        down = np.flatnonzero((high[:-1] >= self.ring) & (high[1:] < self.ring))
+        if len(down):
+            cross = s[down[-1]]
+            knots = ([0, np.clip(cross, 0.04, 0.9), 1], [0, BAND, 1])
+        else:
+            knots = ([0, 1], [0.5, 1]) if high[0] < self.ring else ([0, 1], [0, 0.26])
+        chunk[2] = (chunk[2][0], np.stack([chunk[2][1][:, 0], np.interp(chunk[2][1][:, 1], *knots)], 1))
         if self.round:
             # Light falls on the hair as on one big shape, not lock by lock.
-            chunk = self.part.chunks[-1]
             whole = unit((chunk[0] - [0, CHIN + 0.12, HEAD_Z]) / np.array([0.1, 0.125, 0.115]) ** 2)
             chunk[1] = unit(chunk[1] * (1 - self.round) + whole * self.round)
         return p
+
+    def clump(self, path, width, strands=3, fan=1.0, **how):
+        """A lock of several strands that start together, lie side by side and end apart, none as long as the next."""
+        path = np.asarray(path, float)
+        t = np.linspace(0, 1, len(path))
+        how = {"thick": 0.3, "tip": 0.015, "belly": 0.4, "n": 11, "sides": 6, **how}
+        for j in range(strands):
+            k = (j - (strands - 1) / 2) / max(1, strands - 1) * 2  # -1 to 1 across
+            q = path.copy()
+            q[:, 0] += k * width / 0.1 / DEG * 0.62 * fan * (0.25 + 0.75 * np.sin(np.minimum(t * 1.5, 1.2))) + self.rng.uniform(-3, 3) * t**2
+            short = abs(k) * self.rng.uniform(0.1, 0.26)
+            q[-1] = q[-1] + (q[-2] - q[-1]) * short
+            q[:, 2] += (0.004 * (1 - abs(k)) + self.rng.uniform(-0.002, 0.003)) * np.minimum(1, t * 3)
+            self.lock(q, width * (0.7 if k else 0.85), **how)
 
     def chain(self, name, points, **spring):
         """Bones along points, that swing. Returns weights for what hangs on them."""
@@ -154,35 +179,40 @@ def tousled():
 
 
 def spiky():
-    """Thick clumps that stand off the head and point back and out; a heavy fringe swept to one side."""
-    h = Hair("hair:spiky", 21).cap(0.008)
+    """Layers of strands from one whorl, their tips turned out; a fringe swept to one side."""
+    h = Hair("hair:spiky", 21, round=0.72, ring=0.205).cap(0.007)
     r = h.rng
     # The nape: short, turned out over the collar.
-    for a in np.linspace(118, 242, 6):
+    for a in np.linspace(120, 240, 6):
         d, e, _ = jitter(r, 4, 0.006, 0)
-        h.lock([(a * 0.9 + 18, 0.15, 0.01), (a, 0.09, 0.018), (a + d, 0.045, 0.02), (a + d * 2, 0.012 + e, 0.038)], 0.03, tip=0.02, belly=0.4, thick=0.42)
-    # Behind the ears and round the back: broad clumps with their tips kicked out.
-    for i, a in enumerate(np.linspace(116, 244, 6)):
+        h.clump([(a * 0.9 + 18, 0.15, 0.008), (a, 0.09, 0.014), (a + d, 0.045, 0.014), (a + d * 2, 0.008 + e, 0.03)], 0.025, 2)
+    # Behind the ears and round the back.
+    for i, a in enumerate(np.linspace(112, 248, 7)):
         d, e, _ = jitter(r, 5, 0.008, 0)
-        h.lock([(a * 0.86 + 25, 0.21, 0.014), (a, 0.165, 0.03), (a + d, 0.115, 0.034), (a + d * 2, 0.074 + e + 0.012 * (i % 2), 0.066)], 0.036, tip=0.02, belly=0.42, thick=0.46)
-    # In front of the ears, leaving them free.
+        h.clump([(a * 0.86 + 25, 0.21, 0.01), (a, 0.165, 0.021), (a + d, 0.115, 0.024), (a + d * 2, 0.066 + e + 0.014 * (i % 2), 0.042)], 0.034, 2)
+    # In front of the ears, leaving them free; then over them.
     for m in (-1, 1):
-        h.lock([(m * 48, 0.214, 0.012), (m * 62, 0.17, 0.024), (m * 66, 0.12, 0.018), (m * 64, 0.062, 0.016)], 0.019, tip=0.02, belly=0.4, thick=0.42, n=14)
-        h.lock([(m * 66, 0.214, 0.012), (m * 86, 0.182, 0.032), (m * 98, 0.156, 0.038), (m * 114, 0.132, 0.064)], 0.028, tip=0.02, belly=0.42, thick=0.44)
-    # The crown, in two rings from one whorl: the lower lies out over the back, the upper stands up at its tips.
-    for i, a in enumerate(np.linspace(72, 288, 8)):
+        h.clump([(m * 46, 0.214, 0.01), (m * 60, 0.17, 0.019), (m * 65, 0.12, 0.014), (m * 63, 0.055, 0.012)], 0.0145, 2, n=14)
+        h.clump([(m * 64, 0.214, 0.01), (m * 84, 0.182, 0.024), (m * 96, 0.15, 0.028), (m * 112, 0.12, 0.05)], 0.026, 2)
+        h.lock([(m * 56, 0.21, 0.009), (m * 72, 0.17, 0.017), (m * 80, 0.13, 0.016), (m * 90, 0.098, 0.024)], 0.017, thick=0.3, tip=0.015, sides=6)
+    # The crown, in two rings from one whorl, each with its tips further out than the one below.
+    for i, a in enumerate(np.linspace(74, 286, 9)):
         d, e, _ = jitter(r, 5, 0.006, 0)
-        h.lock([(a - 14, 0.2362, 0.01), (a - 4, 0.216, 0.034), (a, 0.178, 0.046), (a + d, 0.146 + e + 0.014 * (i % 2), 0.088)], 0.037, tip=0.015, belly=0.45, thick=0.46, n=14)
-    for i, a in enumerate(np.linspace(40, 320, 8)):
+        h.clump([(a - 14, 0.2362, 0.004), (a - 4, 0.216, 0.02), (a, 0.176, 0.028), (a + d, 0.128 + e + 0.016 * (i % 2), 0.052)], 0.033, 2, root=0.3)
+    for i, a in enumerate(np.linspace(50, 310, 8)):
         d, e, _ = jitter(r, 6, 0.005, 0)
-        h.lock([(a - 16, 0.2365, 0.008), (a - 4, 0.232, 0.03), (a, 0.212, 0.054), (a + d, 0.2 + e, 0.094 + 0.014 * (i % 2))], 0.034, tip=0.015, belly=0.45, thick=0.5, n=14)
-    # One more over the parting, or the crown would have a dip in front.
-    h.lock([(170, 0.234, 0.012), (60, 0.2368, 0.022), (14, 0.228, 0.032), (-16, 0.186, 0.044)], 0.025, tip=0.012, root=0.4, belly=0.38, thick=0.4, n=14)
-    # The fringe, from a parting on his right: five clumps, the longest between the eyes.
-    part = 26
-    for a, end, w, bend, off in ((-56, 0.108, 0.021, -8, 0.018), (-36, 0.116, 0.024, -9, 0.02), (-14, 0.108, 0.025, -10, 0.022), (8, 0.124, 0.02, -7, 0.024), (40, 0.118, 0.024, 10, 0.02), (58, 0.106, 0.02, 9, 0.018)):
+        h.clump([(a - 26, 0.2368, 0.002), (a - 10, 0.231, 0.014), (a, 0.2, 0.029), (a + d + 4, 0.164 + e, 0.052 + 0.012 * (i % 2))], 0.035, 2, root=0.2)
+    # One over the parting, or the crown would have a dip in front.
+    h.clump([(150, 0.2355, 0.002), (50, 0.2368, 0.01), (10, 0.226, 0.021), (-18, 0.176, 0.031)], 0.026, 2, n=13, root=0.2)
+    # Two strands that break away on top.
+    top = CHIN + 0.236
+    for x, z, dx, dy, dz in ((0.012, -0.01, 0.034, 0.024, 0.016), (-0.004, -0.03, -0.026, 0.02, -0.03)):
+        h.lock([(x, top - 0.004, z), (x + dx * 0.3, top + dy * 0.9, z + dz * 0.3), (x + dx, top + dy, z + dz), (x + dx * 1.8, top + dy * 0.4, z + dz * 1.6)], 0.008, raw=True, tip=0.02, n=9)
+    # The fringe, from a parting on his right, the longest between the eyes.
+    part = 24
+    for a, end, w, bend, off, k in ((-57, 0.096, 0.018, -8, 0.013, 2), (-39, 0.108, 0.019, -9, 0.015, 2), (-20, 0.112, 0.019, -9, 0.016, 2), (-2, 0.100, 0.019, -8, 0.017, 3), (15, 0.124, 0.014, -5, 0.018, 2), (36, 0.114, 0.019, 9, 0.016, 2), (54, 0.100, 0.018, 9, 0.014, 2)):
         start = part + (a - part) * 0.35
-        h.lock([(start, 0.23, 0.012), (part + (a - part) * 0.72, 0.21, 0.036), (a, 0.168, 0.036), (a + bend, end, off)], w, tip=0.015, belly=0.42, thick=0.44, n=15)
+        h.clump([(start, 0.233, 0.009), (part + (a - part) * 0.74, 0.212, 0.026), (a, 0.168, 0.027), (a + bend, end, off)], w, k, n=14, belly=0.45)
     return h
 
 

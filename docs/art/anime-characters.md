@@ -79,15 +79,39 @@ Guillaume's verdict.
   colours in `METALS` of `models/gear.ts`.
 - The kit's lighting normals are 16-bit (`tools/kit/pack.py`). In 8 bits, light
   on a smooth face shows steps: those were the facets on the kit's faces.
-- Not built: a face shadow map, a painted shade texture, the shine of leather,
-  outline widths per point, and the hair's shadow on the face.
+- **Leather** has a dull highlight: the paints in `LEATHERS` mark it.
+- **Hair shines in a ring** (`ring` in `tools/kit/hair.py`, a height over the
+  chin): every lock's picture is slid until its shine lies at that height. The
+  shader makes it bright in the light and faint in the shade.
+- **The hair casts a shadow on the face**: the hair is drawn once more, shifted
+  down and to the right as the camera sees it, and darkens only pixels that show
+  the face (`hairShadow` in `cel.ts`, a stencil). The game and the character
+  test each make a renderer: both need `stencil: true`.
+- **Outlines thin out** towards tips and on small parts: the length of `_HULL`
+  is the line's width at that point (`tools/kit/mesh.py`).
+- Not built: a face shadow map (rounded normals do) and a painted shade texture.
+
+Guillaume's verdict on the first rebuild (23 December 2026): slightly better, but
+use every technique here, and bring the model itself closer to the anime style,
+of which Isolde is a good example.
 
 What the work on Brakk taught:
 
-- Hair: lay locks over the scalp in rings from one whorl, each ring's tips
-  standing further off than the one below. Spikes placed freely above the head
-  look like a wig on a cap. Mix a little over half of a smooth cap into the
-  normals.
+- Put the new head next to Isolde's from the front, three quarters and the side,
+  same light, same size. What was wrong showed at once: a narrow face, a long
+  chin, small eyes set high, a thick neck.
+- An anime face: cheeks widest just under the eyes, a small chin, eyes a third
+  of the way up and nearly as tall as wide, nose and mouth low and close
+  together, a slim neck.
+- Hair: lay clumps over the scalp in rings from one whorl, and make each clump of
+  two or three flat strands that start together and end apart, none as long as
+  the next. One fat leaf a clump looks like an artichoke; more than three
+  strands, or rim light on each, looks scratched. Mix about 70% of a smooth cap
+  into the normals. Draw the inside of the hair too, in its shade colour.
+- Ornament makes gear look costly: a gold edge with a dark line beside it, and
+  tendrils (`scrolls` in `outfits.py`) on lapels, hems and guards. Keep them to
+  borders and leave the large areas plain.
+- Give the chest something to look at: collar, neckcloth, fastenings.
 - A drawn shadow of the head on the neck, with a hard edge, does much for a face.
 - Look at the ears from the side and from behind: ours were turned into the head
   and nobody had noticed.

@@ -348,21 +348,22 @@ def boot(part, top, off, patch, uv=(0, 0, 1, 1), cols=25, push=None, rows=22, we
 
 _head = curve(
     [0.0, 0.005, 0.014, 0.028, 0.045, 0.065, 0.09, 0.12, 0.15, 0.178, 0.203, 0.222, 0.233, 0.237],
-    # half width, front, back, squareness; heights from the chin
+    # half width, front, back, squareness; heights from the chin.
+    # Broad cheeks that run down to a small chin, a jaw that climbs towards the ear.
     [
-        [0.003, 0.066, -0.05, 2.0],
-        [0.0110, 0.0725, -0.030, 2.0],
-        [0.0215, 0.0765, 0.006, 2.1],
-        [0.0350, 0.0785, 0.040, 2.15],
-        [0.0490, 0.079, 0.066, 2.2],
-        [0.0630, 0.0795, 0.083, 2.25],
-        [0.0712, 0.0795, 0.094, 2.25],
-        [0.0775, 0.083, 0.100, 2.2],
-        [0.078, 0.084, 0.101, 2.15],
-        [0.0725, 0.077, 0.094, 2.1],
-        [0.0585, 0.061, 0.077, 2.05],
-        [0.039, 0.040, 0.053, 2.0],
-        [0.019, 0.020, 0.027, 2.0],
+        [0.003, 0.060, -0.052, 2.0],
+        [0.0150, 0.0675, -0.036, 2.0],
+        [0.0300, 0.0725, -0.012, 2.05],
+        [0.0480, 0.0755, 0.016, 2.1],
+        [0.0635, 0.0775, 0.042, 2.15],
+        [0.0745, 0.0785, 0.068, 2.2],
+        [0.0815, 0.0790, 0.090, 2.2],
+        [0.0855, 0.0845, 0.102, 2.15],
+        [0.0855, 0.0865, 0.104, 2.1],
+        [0.0790, 0.0800, 0.097, 2.1],
+        [0.0640, 0.0640, 0.080, 2.05],
+        [0.0430, 0.0425, 0.055, 2.0],
+        [0.0210, 0.0210, 0.028, 2.0],
         [0.001, 0.001, 0.001, 2.0],
     ],
 )
@@ -382,13 +383,13 @@ def head_point(a, h, off=0.0):
     g = lambda x0, h0, sx, sh: np.exp(-(((x - x0) / sx) ** 2) - ((h - h0) / sh) ** 2)
     face = smooth(0.2, 0.7, c) * smooth(0.0, 0.014, h)
     z = z + face * (
-        0.0125 * g(0, 0.073, 0.0065, 0.009)  # the nose
-        + 0.0045 * g(0, 0.088, 0.006, 0.018)
-        + 0.0026 * g(0, 0.047, 0.014, 0.0055)  # the lips
-        - 0.0022 * g(0, 0.034, 0.02, 0.006)
+        0.0145 * g(0, 0.0655, 0.0058, 0.0075)  # the nose, little more than a point
+        + 0.0050 * g(0, 0.079, 0.0055, 0.014)
+        + 0.0022 * g(0, 0.040, 0.012, 0.0055)  # the lips
+        - 0.0016 * g(0, 0.028, 0.018, 0.006)
         + 0.0035 * g(0, 0.012, 0.014, 0.012)  # the chin
-        - 0.0052 * (g(0.034, 0.098, 0.021, 0.014) + g(-0.034, 0.098, 0.021, 0.014))  # the eyes
-        + 0.003 * (g(0.045, 0.066, 0.02, 0.014) + g(-0.045, 0.066, 0.02, 0.014))  # the cheeks
+        - 0.0052 * (g(0.038, 0.094, 0.023, 0.016) + g(-0.038, 0.094, 0.023, 0.016))  # the eyes
+        + 0.003 * (g(0.050, 0.060, 0.02, 0.014) + g(-0.050, 0.060, 0.02, 0.014))  # the cheeks
     )
     return np.stack([x, h + CHIN, z + HEAD_Z], -1)
 
@@ -406,8 +407,8 @@ def front_of_face(x, h):
 
 def round_face(p, n):
     """Light falls on a face as on an egg: no harsh shadows from the nose and the lids."""
-    egg = unit((p - np.array([0, CHIN + 0.115, -0.01])) / np.array([0.08, 0.13, 0.1]) ** 2)
-    front = smooth(0.02, 0.05, p[:, 2])[:, None] * smooth(CHIN + 0.0, CHIN + 0.02, p[:, 1])[:, None]
+    egg = unit((p - np.array([0, CHIN + 0.115, -0.01])) / np.array([0.088, 0.13, 0.1]) ** 2)
+    front = smooth(0.02, 0.05, p[:, 2])[:, None] * smooth(CHIN - 0.004, CHIN + 0.006, p[:, 1])[:, None]
     return n * (1 - front) + egg * front
 
 
@@ -424,7 +425,7 @@ def head_part():
     # The head's shadow on the neck, with an edge, as it would be drawn: lower in front.
     neck.shade(lambda u, v: 1 - 0.24 * smooth(0.02, -0.02, v - 0.5 - 0.1 * np.cos((u - 0.5) * TAU)))
     y = np.linspace(1.53, 1.37, 9)
-    r = np.interp(y, [1.37, 1.4, 1.44, 1.53], [0.066, 0.052, 0.0445, 0.043])
+    r = np.interp(y, [1.37, 1.4, 1.44, 1.53], [0.062, 0.047, 0.0395, 0.038])
     a = angles(21)
     g = np.stack([np.stack([ri * np.sin(a), np.full(21, yi), ri * 1.05 * np.cos(a) - 0.016 - 0.012 * (1.5 - yi)], -1) for yi, ri in zip(y, r)])
     part.grid(g, neck, lambda q: {"chest": 1 - smooth(1.39, 1.42, q[:, 1]), "neck": smooth(1.39, 1.42, q[:, 1]) * (1 - smooth(1.44, 1.49, q[:, 1])), "head": smooth(1.44, 1.49, q[:, 1])}, away=np.stack([y * 0, y, y * 0 - 0.017], 1))
@@ -449,7 +450,7 @@ def ears_part(kind):
         lean = -0.62
     outline = spline([*rim, rim[0]], 25)
     mid = outline[:-1].mean(0) + (np.array([0.006, 0]) if kind == "round" else np.array([0.012, 0]))
-    base = np.array([0.0705, CHIN + 0.086, -0.004])
+    base = np.array([0.0785, CHIN + 0.084, -0.004])
     back = turn((0, 1, 0), lean) @ turn((0, 0, 1), -0.12)
     rows = []
     for grow, deep in ((0.02, 0.002), (0.55, -0.003), (0.82, 0.0035), (1.0, 0.0035), (1.0, -0.0035), (0.6, -0.008), (0.02, -0.01)):
