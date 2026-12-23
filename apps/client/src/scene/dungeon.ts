@@ -147,14 +147,14 @@ export function placeMaterials(
       surfaces.deep,
       { depth, ...(times > 0 && !simple && { grain: { relief: surfaces.reliefs.grain, times } }) },
     );
-  const rock = laid("rock", { times: 2.3 });
   return {
     surfaces,
     floor: laid("slabs", { depth: 0.085, times: 7 }),
-    wall: rock,
+    // Walls and props look alike, but one material for both would change its shader back and forth.
+    wall: laid("rock", { times: 2.3 }),
     fill: laid("rubble", { depth: 0.09, times: 3 }),
     matter: {
-      stone: rock,
+      stone: laid("rock", { times: 2.3 }),
       iron: laid("iron", { metalness: 0.35 }),
       wood: laid("timber"),
       cloth: laid("cloth"),

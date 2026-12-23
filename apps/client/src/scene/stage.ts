@@ -43,6 +43,7 @@ import { createFigure, type Figure, type FigureState } from "./figure.ts";
 import { coverPage } from "./cover.ts";
 import { createFrameList } from "./frames.ts";
 import { createHud, type Hud } from "./hud.ts";
+import { boundByBones } from "./cull.ts";
 import type { Matter } from "./models/scenery.ts";
 import { wornLoaded } from "./models/worn.ts";
 import { AWAY, ELEVATION, WORLD_HEX, YAW, type IsoView } from "./iso.ts";
@@ -368,14 +369,18 @@ export function createStage(): Stage {
 
   /** Figures that throw shadows by firelight already. */
   const shadowed = new WeakSet<Figure>();
+  /** Which frame this is. */
+  let drawn = 0;
 
   function moveFigures(seconds: number): void {
-    for (const { figure: f } of figures.values()) {
+    drawn++;
+    for (const { figure: f, spec } of figures.values()) {
       if (shadowed.has(f) || !f.loaded) continue;
       shadowed.add(f);
       f.root.traverse((o) => {
         if (o.castShadow) o.layers.enable(BY_FIRE);
       });
+      boundByBones(f.root, spec.scale, () => drawn);
     }
     for (const [key, entry] of figures) {
       const state = requests.get(key);
