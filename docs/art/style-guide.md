@@ -128,8 +128,10 @@ Not built yet; these rules keep its look compatible.
 
 ## What it may cost
 
-The dungeon thread measured about 50 to 55 frames per second at best quality on
-Guillaume's PC (RTX 4090) on 23 December, before these rules. So:
+On 23 December the dungeon ran at roughly 90 to 100 frames per second, uncapped,
+at best quality on Guillaume's PC (RTX 4090), from single runs. The reshaped
+props cost nothing measurable; shadows from every torch did. Slower machines have
+less room, so:
 
 - Lamps: only the few nearest ones cast real light and shadow. Bake or fake the
   rest as a painted pool on floor and wall.
