@@ -131,8 +131,21 @@ def hem_rings(p, q, v, size, n, edge, seed):
     for k in np.argsort(bow):
         if len(kept) < n and all(abs(spots[k] - c) > size * 3.4 for c in kept):
             kept.append(spots[k])
+    # Two thin threads join them, a stitched dot halfway.
+    kept.sort()
+    tall = 0.8 * along[-1] / drop
+    r = size / along[-1]
+    mid = [float(np.interp(c, along, u)) for c in kept]
+    ends = [edge[0], *mid, edge[1]]
+    for a, b in zip(ends[:-1], ends[1:]):
+        a, b = a + (r * 1.25 if a in mid else 0), b - (r * 1.25 if b in mid else 0)
+        if b - a < 0.02:
+            continue
+        m = (a + b) / 2
+        for side in (-1, 1):
+            p.line([(a, v), ((a + m) / 2, v + side * r * tall * 0.34), (m, v), ((b + m) / 2, v - side * r * tall * 0.34), (b, v)], 0.0045 / along[-1], OCHRE)
+        p.line([(m - 0.001, v), (m + 0.001, v)], 0.016 / along[-1], OCHRE)
     for c in kept:
-        r = size / along[-1]
         ring_at(p, float(np.interp(c, along, u)), v, r, 0.8 * along[-1] / drop, rng.uniform(0, math.tau), width=0.0085 / along[-1])
 
 

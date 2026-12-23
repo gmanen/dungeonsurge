@@ -176,7 +176,8 @@ export function celShader(shader: WebGLProgramParametersWithUniforms, kind: CelK
       ${kind === "gear" ? METAL_TONES : kind === "locks" ? HAIR_RING : ""}
       float edgeOn = 1.0 - saturate(dot(normal, geometryViewDir));
       float rim = smoothstep(0.62, 0.7, edgeOn) * (0.25 + 0.75 * lit);
-      outgoingLight += paint * lamp * rim * ${s.rim.toFixed(3)};`,
+      outgoingLight += paint * lamp * rim * ${s.rim.toFixed(3)};
+      ${kind === "face" || kind === "skin" ? "outgoingLight *= min(1.0, 0.72 / max(outgoingLight.g, 0.001)); // pale skin keeps its colour by a lamp" : ""}`,
     );
 }
 

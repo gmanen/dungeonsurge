@@ -22,7 +22,7 @@ SKIN = (0, 0, 255)  # drawn as a darker shade of the skin, whatever that is
 # upper edge from the nose outwards, then back along its lower edge.
 EYES = {
     "sleepy": dict(
-        size=0.0256,
+        size=0.0268,
         lash=[(-262, 46), (-200, 112), (-110, 150), (10, 168), (146, 172), (268, 142), (384, 66), (252, 30), (130, 62), (-70, 70), (-180, 56), (-240, 34)],
         white=[(-228, 44), (-196, -30), (-140, -104), (-60, -146), (70, -150), (168, -104), (224, -20), (232, 60), (110, 80), (-180, 70)],
         iris=(-4, -40, 154, 172),
@@ -30,11 +30,12 @@ EYES = {
         under=([(-110, -152), (-10, -163), (90, -152)], [3, 11, 3]),
         fold=([(-190, 182), (-90, 212), (40, 224), (190, 212)], [3, 13, 13, 3]),
         brow=([(-285, 258), (-120, 304), (70, 326), (320, 282)], [34, 66, 56, 8]),
+        lashes=[[(196, -74), (226, -100), (248, -112)], [(150, -112), (174, -140), (194, -154)], [(236, 92), (286, 108), (330, 142)]],
         shut=([(-250, -30), (-110, -66), (60, -68), (200, -38), (300, 0)], [8, 28, 32, 26, 4]),
     ),
 }
 FACES = {
-    "thessaly": dict(x=0.0385, y=0.0945, eyes="sleepy", mouth="still", blush=0.1),
+    "thessaly": dict(x=0.0385, y=0.0945, eyes="sleepy", mouth="still", nose="drawn", blush=0.1),
     # eye: centre x, height above the chin, width, opening above and below its middle, tilt of the outer corner
     "calm": dict(x=0.0385, y=0.0945, w=0.0375, up=0.0142, low=0.0125, tilt=0.0014, iris=0.0132, lash=0.0036, brow=(0.1235, 0.0030, 0.0032), mouth="calm"),
     "bright": dict(x=0.0390, y=0.0940, w=0.0400, up=0.0172, low=0.0140, tilt=0.0004, iris=0.0148, lash=0.0042, brow=(0.1290, 0.0010, 0.0024), mouth="smile", blush=0.32),
@@ -110,12 +111,18 @@ def drawn_eye(c, m, x, y, kind, shut):
     # The light gathers at the foot, in a fan.
     fan = both(oval(0, -ry * 0.62, rx * 0.66, ry * 0.36), ball).filter(ImageFilter.GaussianBlur(2))
     c.lay(fan, (232, 232, 232), (255, 0, 0), 0.8)
+    # Rays run in from the rim, uneven as a pen draws them.
+    for j, a in enumerate(np.linspace(math.radians(188), math.radians(352), 13)):
+        r0, r1 = 0.90, (0.60, 0.48, 0.68, 0.54)[j % 4]
+        c.lay(both(ball, line([(ix + rx * r * math.cos(a), iy + ry * r * math.sin(a)) for r in (r0, (r0 + r1) / 2, r1)], [13, 8, 1])), (104, 104, 104), (255, 0, 0), 0.75)
     c.lay(oval(0, ry * 0.02, rx * 0.27, ry * 0.36).filter(ImageFilter.GaussianBlur(2)), (34, 34, 34), (255, 0, 0))
     c.lay(both(ImageChops.subtract(ball, oval(0, ry * 0.05, rx * 0.87, ry * 0.93)), ball), (36, 36, 36), (255, 0, 0), 0.95)
     # The lid's shadow on the white and the iris.
     c.lay(both(both(white, ImageChops.invert(ball)), c.shape(at([(-300, 200), (300, 200), (300, 78), (110, 92), (-90, 92), (-300, 70)]))), "#b9b2cc", strength=0.8)
     c.lay(line(*e["side"]), DARK)
     c.lay(line(*e["under"]), DARK, strength=0.85)
+    for pts in e.get("lashes", ()):
+        c.lay(line(pts, [15, 9, 1]), DARK)
     lid = np.array(e["lash"], float)
     c.lay(c.shape(at(np.vstack([spline(lid[:7], 50), spline(lid[6:], 40)]))), DARK)
     # The light falls from the same side in both eyes.
@@ -185,6 +192,10 @@ def paint(look, shut=False):
         c.lay(c.shape(at(stroke(b, [thick * 0.7, thick, thick * 0.8, thick * 0.12]))), (112, 112, 112), (0, 255, 0))
     # The nose: a touch of shade under its tip, no more.
     c.lay(c.shape([(-0.0010, 0.0632), (0.0036, 0.0608), (0.0002, 0.0592)]), (150, 150, 150), SKIN, 0.9)
+    if f.get("nose") == "drawn":
+        # One pen stroke down the far side of the tip, and a wedge of shade beside it.
+        c.lay(c.shape([(0.0012, 0.0760), (0.0050, 0.0640), (0.0030, 0.0606), (0.0002, 0.0600), (0.0016, 0.0650)]), (168, 168, 168), SKIN, 0.75)
+        c.lay(c.shape(stroke([(-0.0030, 0.0606), (0.0004, 0.0594), (0.0036, 0.0612)], [0.0002, 0.0013, 0.0003])), (84, 84, 84), SKIN)
     line, corner = (84, 84, 84), 0.0165
     if f["mouth"] == "smile":
         m = [(-corner * 0.72, 0.0407), (-corner * 0.35, 0.0377), (corner * 0.35, 0.0377), (corner * 0.72, 0.0407)]
