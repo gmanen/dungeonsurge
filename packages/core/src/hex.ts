@@ -86,8 +86,6 @@ export function hexRound(fq: number, fr: number): Hex {
   return hex(q + 0, r + 0);
 }
 
-export const hexSubtract = (a: Hex, b: Hex): Hex => hex(a.q - b.q, a.r - b.r);
-
 export function hexFromKey(key: string): Hex {
   const [q, r] = key.split(",").map(Number);
   return hex(q ?? 0, r ?? 0);
