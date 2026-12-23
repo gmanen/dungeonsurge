@@ -24,7 +24,7 @@ OUT = Path(__file__).parent.parent.parent / "apps/client/public/audio/effects"
 RATE = 44100
 FOLDER = Path(sys.argv[1]) if len(sys.argv) > 1 else Path()
 # Files that hold several recordings, one every so many seconds.
-SLOTS = {"sword-clash": 0.9, "shield-block": 0.6, "arrow": 0.8, "whoosh-cuts": 0.6, "impact-hits": 0.7}
+SLOTS = {"shield-block": 0.6, "arrow": 0.8, "impact-hits": 0.7}
 rng = np.random.default_rng(11)
 
 
@@ -128,93 +128,111 @@ def hall(x, seconds, wet):
     return mix((x, 1.0), (tail, wet))
 
 
-def ring(take, semitones=0.0, seconds=0.6):
-    """What a blade goes on singing after it was struck: the blow itself is left out."""
-    return swell(above(recorded("sword-clash", take, 0.05, seconds, semitones), 1800), 0.03)
+def strike(x, seconds):
+    """Dies away within `seconds`: all blow and no ringing."""
+    return x * 10 ** (-3 * np.arange(len(x)) / RATE / seconds)
 
 
-def slash(whoosh, blade, semitones):
+def drop(start, end, seconds, bend=0.05):
+    """The weight of a blow, felt more than heard: a deep tone that falls from `start` to `end` hertz."""
+    t = np.arange(int(seconds * RATE)) / RATE
+    hertz = end + (start - end) * np.exp(-t / bend)
+    x = np.sin(2 * np.pi * np.cumsum(hertz) / RATE) * np.minimum(1, t / 0.002)
+    return strike(x, seconds)
+
+
+def press(x, amount):
+    """Pushed hard, like a loud thing recorded close: thicker, and the quiet end comes up."""
+    x = np.tanh(amount * x / np.abs(x).max())
+    return x / np.abs(x).max()
+
+
+def slash(peak, top, bottom):
+    """One sharp pass of the blade: nothing rings and nothing follows it."""
+    return hall(mix((air(peak + 0.1, peak, top, bottom), 1.0), (above(air(peak + 0.05, peak, 11000, 2500), 4000), 0.5)), 0.35, 0.12)
+
+
+def cut(body, start=0.0):
     return hall(
         mix(
-            (air(0.3, 0.075, 6200, 700), 1.0),
-            (above(recorded("whoosh-cuts", whoosh, 0, 0.2, semitones), 250), 0.3, 0.02),
-            (ring(blade, 1, 0.45), 0.5, 0.05),
+            (strike(recorded("impact-hits", body, start, 0.3, -2), 0.3), 0.9),
+            (above(air(0.1, 0.008, 6500, 1200), 900), 0.8),
+            (drop(150, 60, 0.18), 0.5),
         ),
-        0.7,
-        0.35,
+        0.4,
+        0.15,
     )
 
 
-def cut(body, blade, start=0.0):
+def great_slash(peak, top):
     return hall(
         mix(
-            (above(recorded("impact-hits", body, start, 0.3), 110), 0.6),
-            (above(air(0.14, 0.012, 7000, 1500), 1200), 1.0),
-            (above(recorded("sword-clash", blade, 0, 0.35, -2), 1500), 0.6),
+            (air(peak + 0.13, peak, top, 110), 1.0),
+            (above(air(peak + 0.06, peak, 7500, 900), 2500), 0.3),
+            (below(air(peak + 0.2, peak + 0.01, 420, 70), 500), 0.8),
         ),
-        0.6,
-        0.3,
+        0.5,
+        0.15,
     )
 
 
-def great_slash(whoosh, blade):
-    return hall(
-        mix(
-            (air(0.52, 0.2, 4200, 260), 1.0),
-            (recorded("whoosh-cuts", whoosh, 0, 0.4, -6), 0.45, 0.1),
-            (ring(blade, -4, 0.8), 0.5, 0.14),
-        ),
-        1.1,
-        0.45,
+def great_cut(body, start, semitones):
+    blow = mix(
+        (strike(recorded("impact-hits", body, start, 0.4, semitones), 0.5), 1.0),
+        (strike(recorded("Thud-Heavy-Dirt", 0, 0.27, 0.5, -3), 0.5), 0.6),
+        (strike(recorded("drum-center-loud", 0, 0, 0.6, -4), 0.5), 0.6),
+        (drop(170, 48, 0.4), 0.6),
+        (strike(below(above(recorded("Metal-Hit", 0, 0, 0.3, -9), 150), 1800), 0.25), 0.5),
+        (strike(below(above(recorded("impact-hits", 6, 0, 0.4, -4), 140), 1500), 0.4), 0.9),
+        (below(above(air(0.16, 0.008, 3800, 500), 400), 6000), 0.7),
+        (strike(recorded("Rubble-Debris-Crash", 0, 0.1, 0.35, -4), 0.35), 0.3, 0.02),
     )
-
-
-def great_cut(blade):
-    return hall(
-        mix(
-            (recorded("impact-hits", 3, 0.045, 0.45, -3), 0.7),
-            (recorded("drum-edge-loud", 0, 0, 0.7), 0.45),
-            (above(air(0.25, 0.015, 6000, 700), 800), 0.9),
-            (recorded("lightning-1", 0, 0.12, 0.4, 5), 0.5),
-            (above(recorded("sword-clash", blade, 0, 0.6, -5), 900), 0.7),
-            (recorded("Rubble-Debris-Crash", 0, 0.1, 0.7), 0.4, 0.05),
-        ),
-        1.3,
-        0.45,
-    )
+    return hall(press(blow, 2.2), 0.6, 0.15)
 
 
 def shield_raise():
-    return hall(
-        mix(
-            (recorded("shield-block", 4, 0, 0.5, -7), 0.8),
-            (recorded("sword-clash", 7, 0, 0.8, -12), 0.5),
-            (recorded("drum-center-loud", 0, 0, 0.6), 0.9),
-            (swell(recorded("Bell-Tibetan-Bowl", 0, 0, 1.3, 5), 0.12), 0.5, 0.05),
-            (air(0.7, 0.2, 2600, 300), 0.35, 0.03),
-        ),
-        1.4,
-        0.5,
+    """A heavy shield planted on the ground: wood, weight and a dull clank."""
+    blow = mix(
+        (strike(recorded("impact-hits", 4, 0, 0.5, -5), 0.6), 0.9),
+        (strike(recorded("Thud-Heavy-Dirt", 0, 0.27, 0.6, -5), 0.6), 0.7),
+        (strike(recorded("Door-Metal-Slam", 0, 0.5, 0.4, -5), 0.35), 0.6),
+        (drop(120, 50, 0.45), 0.4),
+        (strike(below(above(recorded("Wood-Crack", 0, 0.03, 0.4, -10), 120), 1500), 0.4), 0.8),
+        (below(recorded("shield-block", 4, 0, 0.25, -19), 2200), 0.25),
     )
+    return hall(mix((press(blow, 1.8), 1.0), (below(air(0.4, 0.14, 700, 120), 900), 0.35)), 0.5, 0.12)
+
+
+def bow_draw():
+    """The bow creaks as its string is pulled: as long as the shot is prepared, ending when the arrow leaves."""
+    creak = below(recorded("Door-Creak-Short", 0, 0.12, 0.35, -9), 2600)
+    creak = creak[: int(0.35 * RATE)]
+    x = swell(creak, 0.25) * np.interp(np.arange(len(creak)), [0, len(creak) * 0.93, len(creak)], [0.5, 1, 0])
+    return hall(x, 0.3, 0.1)
 
 
 def arrow_loose():
+    """The string snaps back and hums, and the arrow is gone."""
+    t = np.arange(int(0.3 * RATE)) / RATE
+    hum = sum(np.sin(2 * np.pi * 98 * k * np.sqrt(1 + 0.002 * k * k) * t) * np.exp(-t * (14 + 9 * k)) / k for k in range(1, 9))
     return hall(
         mix(
-            (above(recorded("arrow", 1), 90), 0.8),
-            (recorded("arrow", 0, 0, 0.28), 0.8),
-            (air(0.3, 0.05, 5200, 900), 0.8, 0.02),
+            (hum / np.abs(hum).max(), 0.6),
+            (recorded("arrow", 1, 0, 0.12), 0.8),
+            (strike(recorded("arrow", 0, 0, 0.3), 0.25), 0.6),
+            (air(0.24, 0.035, 5200, 900), 0.6, 0.015),
         ),
-        0.7,
-        0.3,
+        0.4,
+        0.12,
     )
 
 
 def mend():
-    notes = [("hp-c5", 0.0), ("hp-e5", 0.07), ("hp-g5", 0.14), ("hp-b5", 0.22)]
-    harp = mix(*[(recorded(name, 0, 0, 1.6), 0.6 + 0.12 * i, at) for i, (name, at) in enumerate(notes)])
-    strings = mix((recorded("str-vn-c5", 0, 0.4, 1.7), 0.5), (recorded("str-vn-e5", 0, 0.4, 1.7), 0.5))
-    return hall(mix((harp, 1.0), (swell(strings, 0.5), 0.5), (shimmer(1.5), 0.3, 0.05)), 2.0, 0.6)
+    notes = [("hp-e3", 0.0), ("hp-b3", 0.09), ("hp-e3", 0.18, 12), ("hp-g3", 0.27, 12)]
+    harp = mix(*[(recorded(n[0], 0, 0, 1.6, n[2] if len(n) > 2 else 0), 0.8, n[1]) for n in notes])
+    strings = mix((recorded("str-va-e3", 0, 0.4, 1.7), 0.5), (recorded("str-va-b3", 0, 0.4, 1.7), 0.5))
+    breath = below(air(1.4, 0.45, 900, 200), 1800)
+    return hall(mix((harp, 1.0), (swell(strings, 0.5), 0.6), (breath, 0.25)), 1.3, 0.35)
 
 
 def fire_gathering():
@@ -237,29 +255,30 @@ def fire_gathering():
 
 
 def fire_fall():
-    burst = roar(2.4) * np.exp(-np.arange(int(2.4 * RATE)) / RATE / 0.7)
+    """The sky falls in: one great blow, then the fire and the stones coming down."""
+    burst = roar(2.6) * np.exp(-np.arange(int(2.6 * RATE)) / RATE / 0.6)
     crackle = above(recorded("Detail-Fire-Crackles", 0, 14, 2.6), 400)
-    return hall(
-        mix(
-            (recorded("lightning-1", 0, 0.05, 2.0, -3), 1.0),
-            (recorded("Boom-Low-Distant", 0, 0, 1.2), 0.6),
-            (recorded("drum-center-loud", 0, 0, 1.5, -5), 0.5),
-            (burst, 1.0),
-            (air(1.6, 0.12, 3200, 250), 0.9),
-            (recorded("Rubble-Debris-Crash", 0, 0, 1.8, -2), 0.4, 0.1),
-            (crackle, 0.6, 0.2),
-        ),
-        2.2,
-        0.5,
+    blow = mix(
+        (recorded("Boom-Low-Distant", 0, 0, 1.4), 1.0),
+        (drop(130, 30, 1.6, 0.12), 1.2),
+        (recorded("lightning-1", 0, 0.05, 1.6, -5), 1.0),
+        (recorded("Thunder-Mid-Crack-Rumble", 0, 0.3, 2.6, -3), 0.5, 0.05),
+        (strike(recorded("impact-hits", 4, 0, 0.6, -7), 0.7), 0.9),
+        (recorded("drum-center-loud", 0, 0, 1.5, -7), 0.7),
+        (air(0.7, 0.01, 6000, 200), 0.9),
+        (burst, 0.9),
     )
+    after = mix((recorded("Rubble-Debris-Crash", 0, 0, 1.8, -5), 0.5), (crackle, 0.35, 0.1))
+    return hall(mix((press(blow, 3.0), 1.0), (after, 0.6, 0.18)), 1.8, 0.3)
 
 
 RECIPES = {
-    "slash": [lambda: slash(3, 1, 5), lambda: slash(5, 3, 3), lambda: slash(2, 6, 6)],
-    "slash-hit": [lambda: cut(3, 1, 0.045), lambda: cut(7, 4), lambda: cut(6, 6)],
-    "great-slash": [lambda: great_slash(3, 7), lambda: great_slash(7, 6)],
-    "great-hit": [lambda: great_cut(7), lambda: great_cut(2)],
+    "slash": [lambda: slash(0.07, 4800, 450), lambda: slash(0.06, 5400, 550), lambda: slash(0.08, 4200, 400)],
+    "slash-hit": [lambda: cut(3, 0.045), lambda: cut(1), lambda: cut(6)],
+    "great-slash": [lambda: great_slash(0.15, 3000), lambda: great_slash(0.17, 2500)],
+    "great-hit": [lambda: great_cut(4, 0, -3), lambda: great_cut(3, 0.03, -4)],
     "shield-raise": [shield_raise],
+    "bow-draw": [bow_draw],
     "arrow-loose": [arrow_loose],
     "mend": [mend],
     "fire-gathering": [fire_gathering],
