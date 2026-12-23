@@ -3308,6 +3308,33 @@ button.step {
   border-left-color: var(--players);
 }
 
+.brawl-card.is-talking {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.brawl-volumes,
+.brawl-voices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+}
+
+.brawl-voices {
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.brawl-volumes label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.brawl-pause .brawl-volumes {
+  margin-top: 14px;
+}
+
 .brawl-card.is-down {
   opacity: 0.5;
 }

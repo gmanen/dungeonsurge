@@ -17,6 +17,7 @@ import { checkMonsters } from "./monsters.ts";
 import { checkRules } from "./rules.ts";
 import { checkRuns } from "./runs.ts";
 import { checkSkills } from "./skills.ts";
+import { checkSounds } from "./sounds.ts";
 
 export type { CheckContext, Checker } from "./context.ts";
 
@@ -31,6 +32,7 @@ const checkers: Checker[] = [
   checkRuns,
   checkCallouts,
   checkBrawl,
+  checkSounds,
 ];
 
 export type ValidationResult =

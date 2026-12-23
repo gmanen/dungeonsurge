@@ -87,7 +87,14 @@ export const BrawlMoveSchema = z.strictObject({
   heavy: z.boolean().optional(),
 });
 
-/** What a companion may say when it takes something on. `{ally}` is who it is for. */
+/**
+ * What a companion may say: when it takes something on, when it opens an
+ * enemy for the player ("setup") or follows up on one ("payoff"), when it is
+ * in trouble itself ("hurt"), when somebody goes down ("fallen"), and to
+ * introduce itself when the player picks it ("join").
+ * `{ally}` is who it is for or about. Each line has a voice recording: see
+ * "Voices and sounds" in docs/architecture.md after changing one.
+ */
 export const BRAWL_LINES = [
   "front",
   "cover",
@@ -96,6 +103,11 @@ export const BRAWL_LINES = [
   "help",
   "heal",
   "done",
+  "setup",
+  "payoff",
+  "hurt",
+  "fallen",
+  "join",
 ] as const;
 
 export const BrawlCompanionSchema = z.strictObject({
@@ -149,6 +161,8 @@ export const BrawlMindsSchema = z.strictObject({
   secondFront: Distance,
   /** This many enemies on somebody is too many. */
   outnumbered: PositiveInt,
+  /** Below this share of its health a companion calls out, once until it has recovered. */
+  hurtBelow: z.number().min(0).max(1),
 });
 
 export const BrawlMonsterSchema = z.strictObject({

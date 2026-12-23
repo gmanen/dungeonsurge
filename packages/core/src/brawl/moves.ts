@@ -406,7 +406,8 @@ function lay(
     skill: pays.skill,
     status: status.status,
   });
-  say(ctx, unit, "setup", statusLines(content, status.status)?.setup, { target });
+  const lines = companionRules(content, unit)?.lines.setup;
+  say(ctx, unit, "setup", lines ?? statusLines(content, status.status)?.setup, { target });
 }
 
 /** The player has just laid a status: now and then, a companion who can use it does. */
@@ -446,6 +447,8 @@ function answer(ctx: BrawlCtx, target: Unit, status: string): void {
     move: first.rule.move,
     status,
   });
-  if (maySay(ctx, first.unit, "payoff"))
-    say(ctx, first.unit, "payoff", statusLines(content, status)?.payoff, { target });
+  if (maySay(ctx, first.unit, "payoff")) {
+    const lines = companionRules(content, first.unit)?.lines.payoff;
+    say(ctx, first.unit, "payoff", lines ?? statusLines(content, status)?.payoff, { target });
+  }
 }

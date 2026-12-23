@@ -267,6 +267,8 @@ Each companion gives these its own weights (`weights`), says what it takes on, a
 
 **Combos.** When the player lays a status a companion can use, a companion may follow up, at most once every 7 s. A companion opens an enemy for the player at most once every 20 s: the player's skill that pays off on it is ready at once and lights up for 6 s.
 
+**Heard, not watched.** Companions speak their lines aloud, each in a voice of their own and from where they stand, so that the player can follow them without looking: what they take on, whom they help, that a shield is up, that a spell needs time. They also call out when they are in trouble (below 35% health, once until they recover) and when somebody goes down. Every action has its sound; the player's own are the loudest, and all of them step back while somebody speaks. Voices and effects have a volume each.
+
 **What the simulation says** (`pnpm sim:brawl --seeds 12`, autoplay): a goblin raid lasts 70 to 90 s. With a mage in the party, a spell is guarded against enemies in about 5 to 8 fights out of 10; a second front of 5 s or more forms one to three times; with a shield bearer, two or more characters stand behind the shield for about 2 to 4 big blows in 10, and for half or more of them in the chief's hall. With a shield bearer (the only one who opens so far), companions' own openings come up once or twice a fight.
 
 **Left out of the test:** skill levels, mana and job resources, other leaders than Brakk, companions' other skills, terrain, elites. Gear counts through damage, armour, stats and on-hit effects.

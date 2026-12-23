@@ -13,11 +13,15 @@ import { createRng } from "../rng.ts";
 import {
   bodyOf,
   brawlMove,
+  characters,
   companionRules,
   isReady,
   leader,
+  longCast,
+  maySay,
   monsterRules,
   monsters,
+  say,
   type BrawlCtx,
 } from "./context.ts";
 import { offerOpening, playCompanion } from "./minds.ts";
@@ -182,6 +186,7 @@ export function stepBrawl(
 
 function tick(ctx: BrawlCtx, input: BrawlInput): void {
   const { s, content } = ctx;
+  const before = ctx.out.length;
   s.time += content.brawl.tickSeconds;
   runStatuses(ctx);
   if (settle(ctx)) return;
@@ -214,7 +219,34 @@ function tick(ctx: BrawlCtx, input: BrawlInput): void {
     }
   }
   moveBodies(ctx);
-  settle(ctx);
+  if (!settle(ctx)) cryOut(ctx, before);
+}
+
+/** Companions call out when one of them goes down, and when they are in trouble themselves. */
+function cryOut(ctx: BrawlCtx, before: number): void {
+  const { s, content } = ctx;
+  const companions = () => characters(s).filter((u) => u.role === "companion");
+  for (const e of ctx.out.slice(before)) {
+    const ally = e.type === "downed" ? s.combat.units[e.unit] : undefined;
+    if (ally?.team !== "players") continue;
+    const { pos } = bodyOf(s, ally.id);
+    const away = (u: Unit) => distance(bodyOf(s, u.id).pos, pos);
+    // Whoever is nearest saw it best, unless they are in the middle of a spell.
+    const [witness] = companions()
+      .filter((u) => !longCast(content, s, u.id))
+      .sort((a, b) => away(a) - away(b));
+    if (witness)
+      say(ctx, witness, "fallen", companionRules(content, witness)?.lines.fallen, { ally });
+  }
+  const { hurtBelow } = content.brawl.minds;
+  for (const unit of companions()) {
+    const { said } = bodyOf(s, unit.id);
+    const share = unit.hp / unit.maxHp;
+    if (share > (1 + hurtBelow) / 2) delete said.hurt;
+    else if (share < hurtBelow && said.hurt === undefined && !longCast(content, s, unit.id))
+      if (maySay(ctx, unit, "hurt"))
+        say(ctx, unit, "hurt", companionRules(content, unit)?.lines.hurt);
+  }
 }
 
 /** Statuses run out by the second, and those that hurt do so every so often. */

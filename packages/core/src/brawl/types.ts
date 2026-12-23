@@ -140,9 +140,9 @@ export type BrawlEvent =
   | { type: "answered"; unit: UnitId; target: UnitId; move: string; status: string }
   /** A companion opened an enemy: the player's `skill` is ready and pays off on it. */
   | { type: "opened"; unit: UnitId; target: UnitId; skill: string; status: string }
-  /** `kind`: a companion's line, or "ask", "chant", "release", "broken", "setup", "payoff". */
+  /** `kind`: a companion's line, or "ask", "chant", "release" or "broken" for a long spell. */
   | { type: "said"; unit: UnitId; kind: BrawlLine | BrawlTalk; text: string }
   /** The player asked for something that cannot be done now; `reason` is a sentence. */
   | { type: "refused"; unit: UnitId; skill: string; reason: string };
 
-export type BrawlTalk = "ask" | "chant" | "release" | "broken" | "setup" | "payoff";
+export type BrawlTalk = "ask" | "chant" | "release" | "broken";

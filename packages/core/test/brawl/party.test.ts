@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import { createBrawl, stepBrawl, autoBrawlInput, createRng } from "../../src/index.ts";
 import { indexContent } from "@dungeonsurge/content";
 import { content } from "../helpers.ts";
-import { begin, body, of, play, scene, unit } from "./helpers.ts";
+import { begin, body, of, play, scene, unit, type Scene } from "./helpers.ts";
 
 const gap = (a: { x: number; y: number }, b: { x: number; y: number }) =>
   Math.hypot(a.x - b.x, a.y - b.y);
+
+const id = (sc: Scene, name: string): string => sc.ids[name] ?? name;
 
 describe("monsters take turns", () => {
   it("however many there are, only a few blows are on their way at once", () => {
@@ -211,5 +213,38 @@ describe("combos are felt, not constant", () => {
     opened.forEach((t, i) => {
       if (i > 0) expect(t - (opened[i - 1] as number)).toBeGreaterThan(12);
     });
+  });
+});
+
+describe("companions call out", () => {
+  it("one in trouble says so, once until it has recovered", () => {
+    const sc = scene({
+      brakk: [0, 0],
+      companions: { finch: [3, 0] },
+      monsters: [["giant-rat", [8, 0]]],
+    });
+    const finch = unit(sc, id(sc, "finch"));
+    finch.hp = Math.floor(finch.maxHp * 0.3);
+    expect(of(play(sc, 1), "said").filter((e) => e.kind === "hurt")).toHaveLength(1);
+    expect(of(play(sc, 20), "said").filter((e) => e.kind === "hurt")).toHaveLength(0);
+    unit(sc, id(sc, "finch")).hp = finch.maxHp;
+    play(sc, 1);
+    unit(sc, id(sc, "finch")).hp = 1;
+    expect(of(play(sc, 1), "said").filter((e) => e.kind === "hurt")).toHaveLength(1);
+  });
+
+  it("when somebody goes down, the nearest companion says who", () => {
+    const sc = scene({
+      brakk: [0, 0],
+      companions: { dorn: [3, 0], finch: [-5, 0], quill: [2, 0] },
+      monsters: [["goblin-shieldbearer", [4, 0]]],
+    });
+    unit(sc, id(sc, "dorn")).hp = 1;
+    begin(sc, "m1", "goblin-club", id(sc, "dorn"));
+    const events = play(sc, 1.2);
+    expect(of(events, "downed").map((e) => e.unit)).toEqual([id(sc, "dorn")]);
+    expect(of(events, "said").filter((e) => e.kind === "fallen")).toEqual([
+      expect.objectContaining({ unit: id(sc, "quill"), text: "No! Dorn!" }),
+    ]);
   });
 });
