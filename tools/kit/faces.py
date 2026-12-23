@@ -25,7 +25,7 @@ EYES = {
         size=0.0256,
         lash=[(-262, 46), (-200, 112), (-110, 150), (10, 168), (146, 172), (268, 142), (384, 66), (252, 30), (130, 62), (-70, 70), (-180, 56), (-240, 34)],
         white=[(-228, 44), (-196, -30), (-140, -104), (-60, -146), (70, -150), (168, -104), (224, -20), (232, 60), (110, 80), (-180, 70)],
-        iris=(-4, -34, 126, 156),
+        iris=(-4, -40, 154, 172),
         side=([(226, 52), (234, -12), (208, -62), (172, -102)], [32, 21, 11, 3]),
         under=([(-110, -152), (-10, -163), (90, -152)], [3, 11, 3]),
         fold=([(-190, 182), (-90, 212), (40, 224), (190, 212)], [3, 13, 13, 3]),
@@ -105,7 +105,7 @@ def drawn_eye(c, m, x, y, kind, shut):
     # Darkest under the lid, clear at the foot, in flat steps with soft edges.
     v = ((LOW + H - (np.arange(SIZE[1]) + 0.5) / PX) - y) / k
     t = np.clip((iy + ry - v) / (2 * ry), 0, 1)
-    g = np.interp(t, [0, 0.40, 0.46, 0.62, 0.72, 1], [40, 58, 132, 172, 222, 238]).astype(np.uint8)
+    g = np.interp(t, [0, 0.38, 0.44, 0.58, 0.68, 1], [40, 58, 132, 172, 222, 238]).astype(np.uint8)
     c.lay(ball, Image.merge("RGB", (Image.fromarray(g[:, None]),) * 3).resize(SIZE), (255, 0, 0))
     # The light gathers at the foot, in a fan.
     fan = both(oval(0, -ry * 0.62, rx * 0.66, ry * 0.36), ball).filter(ImageFilter.GaussianBlur(2))

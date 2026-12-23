@@ -51,7 +51,7 @@ const CLOTH: CelSettings = {
 export const CEL: Readonly<Record<CelKind, CelSettings>> = {
   face: {
     shade: [0.84, 0.54, 0.54],
-    edge: -0.3,
+    edge: -0.48,
     soft: 0.03,
     rim: 0,
     line: [0.16, 0.06, 0.08],
@@ -113,7 +113,7 @@ const CLOTH_SHADE = `mix(vec3(0.46, 0.44, 0.64), vec3(0.5, 0.4, 0.4), smoothstep
 /** The ring round the hair: drawn in the picture, bright in the light and faint in the shade. */
 const HAIR_RING = /* glsl */ `
       float ring = clamp((1.0 - diffuseColor.a) / ${(METAL * 0.62).toFixed(3)}, 0.0, 1.0);
-      outgoingLight += (paint * 0.75 + 0.17) * lamp * ring * (0.16 + 0.84 * lit);`;
+      outgoingLight += (paint * 1.7 + vec3(0.03, 0.05, 0.055)) * lamp * ring * (0.16 + 0.84 * lit);`;
 
 /**
  * Metal is drawn in hard bands, not two tones: a glint, its own colour, a dark
@@ -171,7 +171,7 @@ export function celShader(shader: WebGLProgramParametersWithUniforms, kind: CelK
       float fire = max(celFire.r, max(celFire.g, celFire.b));
       vec3 warm = fire > 0.0 ? celFire / fire : vec3(1.0);
       float near = fire / (fire + 2.2);
-      vec3 lamp = ${LEVEL} * mix(vec3(1.0), warm * 0.5 + 0.6, near) * (1.0 + 0.42 * near);
+      vec3 lamp = ${LEVEL} * mix(vec3(1.0), warm * 0.5 + 0.6, near) * (1.0 + ${kind === "face" || kind === "skin" ? "0.2" : "0.42"} * near);
       vec3 outgoingLight = paint * mix(${kind === "hair" || kind === "locks" ? HAIR_SHADE : kind === "gear" ? CLOTH_SHADE : vec3(s.shade)}, vec3(1.0), lit) * lamp;
       ${kind === "gear" ? METAL_TONES : kind === "locks" ? HAIR_RING : ""}
       float edgeOn = 1.0 - saturate(dot(normal, geometryViewDir));
@@ -217,7 +217,7 @@ export function hairShadow(material: MeshBasicMaterial): void {
     shader.vertexShader = shader.vertexShader.replace(
       "#include <project_vertex>",
       `#include <project_vertex>
-      mvPosition.xyz += vec3(0.013, -0.026, -0.008);
+      mvPosition.xyz += vec3(0.009, -0.013, -0.008);
       gl_Position = projectionMatrix * mvPosition;`,
     );
     // Only the shape of the hair counts, not its colour.

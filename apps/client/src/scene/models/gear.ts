@@ -366,12 +366,12 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
     floats: true,
     stow: "belt",
     build(p, trim) {
-      p.add(gem(0.05), "#9cc6d6", { glow: 0.4 });
+      p.add(ball(0.05, 22), "#8fbccd", { glow: 0.4 });
       // Light gathers in its middle.
-      p.add(gem(0.0515), "#d9f1f6", {
-        at: [-0.004, 0.006, 0],
-        scale: [0.9, 0.62, 0.9],
-        glow: 0.9,
+      p.add(ball(0.0512, 22), "#e2f6fa", {
+        at: [-0.006, 0.004, 0],
+        scale: [0.9, 0.66, 0.9],
+        glow: 0.95,
         line: false,
       });
     },

@@ -16,7 +16,7 @@ from mesh import curve, smooth, spline, unit
 from outfits import D, DARK, GOLD, LEATHER_DARK, Suit, boots, ease, hip_weights, legs, weave
 
 HAIR = (0, 200)
-PLUM, PLUM_DARK, TEAL, SASH, OCHRE = "#4a3b3f", "#2c2329", "#50646a", "#2f5058", "#a37e3c"
+PLUM, PLUM_DARK, TEAL, SASH, OCHRE = "#4a3b3f", "#2c2329", "#5a6264", "#74303a", "#a37e3c"
 BONE, CHARCOAL, BOOT, BELT, GLOVE = "#efe7da", "#47433f", "#4d392d", "#6d4c38", "#332f36"
 INK = (0.5, 0.42, 0.46)  # pen lines on dark cloth: this much of its colour
 WAIST = 1.055
@@ -36,8 +36,12 @@ def build(p):
     p *= _narrow(y)
     # From below the cheeks the face runs down to a small soft chin; ears and neck stay.
     low = np.clip(1 - (y - 1.452) / 0.074, 0, 1)
-    jaw = 0.23 * low**1.25 * smooth(-0.005, 0.04, p[..., 2]) * (y > 1.4465) * (np.abs(p[..., 0]) < 0.088)
+    jaw = 0.36 * low**1.45 * smooth(-0.005, 0.04, p[..., 2]) * (y > 1.4465) * (np.abs(p[..., 0]) < 0.088)
     p[..., 0] *= 1 - jaw
+    # A softer profile: less of a point to the nose, the mouth further back, a round chin.
+    g = lambda h0, sx, sh: np.exp(-((p[..., 0] / sx) ** 2) - ((y - 1.452 - h0) / sh) ** 2)
+    ahead = smooth(0.05, 0.075, p[..., 2]) * (y > 1.447)
+    p[..., 2] -= ahead * (0.0048 * g(0.0655, 0.007, 0.008) + 0.0034 * g(0.038, 0.020, 0.010) + 0.0022 * g(0.012, 0.016, 0.012))
     p[..., 1] = np.where(y < 0.95, y * 1.08, y + 0.076)
     return p
 
@@ -104,17 +108,32 @@ def body(s):
 # --- paint ---------------------------------------------------------------------------------------------
 
 
-def rings(p, v, r, n, colour=OCHRE, width=0.0065, u0=0.03, u1=0.97, seed=1):
-    """Her motif: a row of broken circles, each open at another place."""
-    rng = np.random.default_rng(seed)
-    for u in np.linspace(u0, u1, n) + rng.uniform(-0.2, 0.2, n) * (u1 - u0) / n:
-        gap, half = rng.uniform(0, math.tau), rng.uniform(0.3, 0.75)
-        b = np.linspace(gap + half, gap + math.tau - half, 26)
-        p.line([(u + r * math.cos(x), v + r * p.w / p.h * math.sin(x)) for x in b], width, colour)
-        # A dot stands in the gap.
-        x, y = u + r * math.cos(gap), v + r * p.w / p.h * math.sin(gap)
-        p.line([(x - width * 0.2, y), (x + width * 0.2, y)], width * 1.7, colour)
-    return p
+def ring_at(p, u, v, r, tall, gap, colour=OCHRE, width=0.0075):
+    """Her motif: a broken circle with a dot in its gap. `tall`: how much higher than wide it is painted, to hang round."""
+    b = np.linspace(gap + 0.5, gap + math.tau - 0.5, 30)
+    p.line([(u + r * math.cos(x), v + r * tall * math.sin(x)) for x in b], width, colour)
+    x, y = u + r * math.cos(gap), v + r * tall * math.sin(gap)
+    p.line([(x - width * 0.2, y), (x + width * 0.2, y)], width * 1.7, colour)
+
+
+def hem_rings(p, q, v, size, n, edge, seed):
+    """Whole rings of `size` metres along a hem, only where the cloth hangs flat. `edge`: (first, last) share that is free."""
+    row = q[int(round(v * (len(q) - 1)))]
+    step = np.linalg.norm(np.diff(row, axis=0), axis=1)
+    along = np.concatenate([[0], np.cumsum(step)])
+    drop = np.linalg.norm(q[-1] - q[0], axis=-1).mean()
+    u = np.linspace(0, 1, len(row))
+    at = lambda s: np.stack([np.interp(s, along, row[:, k]) for k in range(3)], -1)
+    spots = np.linspace(along[-1] * edge[0] + size, along[-1] * edge[1] - size, 90)
+    # How far the cloth bows away from straight across one ring.
+    bow = [np.linalg.norm(at(c) - (at(c - size) + at(c + size)) / 2) for c in spots]
+    rng, kept = np.random.default_rng(seed), []
+    for k in np.argsort(bow):
+        if len(kept) < n and all(abs(spots[k] - c) > size * 3.4 for c in kept):
+            kept.append(spots[k])
+    for c in kept:
+        r = size / along[-1]
+        ring_at(p, float(np.interp(c, along, u)), v, r, 0.8 * along[-1] / drop, rng.uniform(0, math.tau), width=0.0085 / along[-1])
 
 
 def only(s, mark, right=False):
@@ -178,7 +197,7 @@ def coat(s):
     p.rect(0, 0, 0.012, 1, PLUM_DARK).rect(0.988, 0, 1, 1, PLUM_DARK)
     s.wrap(1.0, 1.40, lambda a, t: 0.016 + 0.004 * smooth(0.6, 1, t), p, rows=11, cols=37, span=(30, 330), thick=0.006, lining=inside)
     # Below the waist two halves, that part behind.
-    for name, start, seed, k, n in (("coat-right", coat_right, 5, 5, 6), ("coat-left", coat_left, 6, 6, 8)):
+    for name, start, seed, k, n in (("coat-right", coat_right, 5, 5, 0), ("coat-left", coat_left, 6, 6, 0)):
         q = hung(f"thessaly-{name}", start().shape[:2])
         left = name == "coat-left"
         p = s.patch(1000, 900 if left else 640, PLUM)
@@ -195,7 +214,7 @@ def coat(s):
         p.poly([(e, 0.18), *((turned(v), v) for v in v_), (e, 1)], OCHRE)
         p.line([(turned(v), v) for v in v_], 0.006, PLUM_DARK)
         # Only the hem has a band, of large broken rings; the other edges are plain.
-        rings(p, 0.90 if left else 0.865, 0.036 if left else 0.052, n, width=0.011, seed=seed)
+        hem_rings(p, q, 0.90 if left else 0.87, 0.043, 5 if left else 3, (0.03, 0.93) if left else (0.10, 0.97), seed)
         lin = s.patch(500, 420, OCHRE)
         tone(lin, [under(0.30, 0.03, 3), wedge(0.3, 0.2, 0.26, 1, 0.09), wedge(0.68, 0.25, 0.72, 1, 0.1)], (0.78, 0.6, 0.5))
         pen(lin, [[(0.3, 0.3), (0.28, 0.7), (0.25, 1)], [(0.7, 0.35), (0.72, 0.7), (0.73, 1)]], 5, (0.62, 0.42, 0.36))
@@ -213,7 +232,8 @@ def sleeves(s):
         tone(p, [wedge(0.32, 0.34, 0.25, 0.62, 0.10), wedge(0.62, 0.42, 0.70, 0.98, 0.11, 0.03), wedge(0.15, 0.6, 0.10, 1, 0.06), [(0.2, 0.40), (0.5, 0.47), (0.8, 0.41), (0.5, 0.52)]])
         pen(p, [[(0.25, 0.42), (0.45, 0.48), (0.66, 0.44)], [(0.66, 0.5), (0.70, 0.7), (0.74, 0.95)], [(0.3, 0.36), (0.36, 0.42), (0.5, 0.43)], [(0.2, 0.66), (0.16, 0.8), (0.14, 0.95)]], 6, INK)
         if not right:
-            rings(p, 0.86, 0.062, 5, width=0.018, u0=0.12, u1=0.88)
+            for k, u in enumerate((0.2, 0.5, 0.8)):
+                ring_at(p, u, 0.84, 0.062, p.w / p.h * 1.3, 1.1 + 2.3 * k, width=0.018)
         wide = smooth(0.36, 0.555, x)
         gap = 62 * wide**1.5  # degrees: the slit, in front of the forearm
         t = np.linspace(0, 1, 21)
@@ -286,6 +306,18 @@ def cape(s):
     # Folds fall from the clasp over the chest.
     tone(p, [[(0.03, 0.10), (0.20, 0.45), (0.27, 0.98), (0.21, 0.98), (0.15, 0.5)], [(0.05, 0.06), (0.32, 0.36), (0.45, 0.96), (0.40, 0.96), (0.28, 0.42)]], COOL)
     pen(p, [[(0.03, 0.10), (0.15, 0.5), (0.21, 0.97)], [(0.05, 0.06), (0.28, 0.42), (0.40, 0.95)]], 6, INK)
+
+    # On the back, between shoulder and hem, her sign in ochre thread.
+    long = np.linalg.norm(np.diff(q[10], axis=0), axis=1).sum()
+    tall = long / np.linalg.norm(q[-1] - q[0], axis=-1)[38]
+    u0, v0 = 0.865, 0.72
+    r_ = 0.042 / long
+    ring_at(p, u0, v0, r_, tall, -0.9, width=0.0062)
+    ring_at(p, u0, v0, r_ * 0.62, tall, 2.2, width=0.0045)
+    for b in np.linspace(0, math.tau, 13)[:-1]:
+        if abs(math.remainder(b + 0.9, math.tau)) > 0.6:
+            a_, b_ = r_ * 1.16, r_ * (1.42 if round(b / 0.5236) % 2 else 1.28)
+            p.line([(u0 + a_ * math.cos(b), v0 + a_ * tall * math.sin(b)), (u0 + b_ * math.cos(b), v0 + b_ * tall * math.sin(b))], 0.0042, OCHRE)
 
     def w(v):
         side = smooth(0.14, 0.24, v[:, 0]) * smooth(1.38, 1.25, v[:, 1]) * 0.4
@@ -402,9 +434,9 @@ def hair():
 
         def shine(u, v, k=k):
             saw = lambda x: 2 * np.abs(x - np.floor(x + 0.5))
-            up, down = 0.012 + 0.05 * saw(u * 5.3 + 0.31 * k) * saw(u * 2.1 + 0.17 * k), 0.010 + 0.085 * saw(u * 4.1 + 0.23 * k) ** 1.6
-            d = v - (0.36, 0, 0.42, 0)[k]
-            if k % 2:  # the band is broken: half the locks have none
+            up, down = 0.008 + 0.022 * saw(u * 5.3 + 0.31 * k), 0.008 + 0.034 * saw(u * 4.1 + 0.23 * k) ** 1.6
+            d = v - (0.36, 0.38, 0.40, 0)[k]
+            if k == 3:  # the band is broken: some locks have none
                 return u * 0
             return smooth(1.08, 0.94, np.where(d < 0, -d / up, d / down)) * smooth(0.05, 0.07, u) * smooth(0.47, 0.45, u)
 
@@ -443,14 +475,24 @@ def hair():
     a = np.linspace(0, math.tau, 17)[:-1]
     h.part.tube(np.stack([tie + up * 0.010 + side * 0.0245 * math.cos(b) + fore * 0.0245 * math.sin(b) for b in a]), 0.0110, ringed, "head", loop=True, up=up, flat=0.6)
     # The fringe: six broad points, none as long as the next, from a parting on her left.
-    for a, end, wd, bend, off, skin in ((-58, 0.060, 0.023, -6, 0.018, 1), (-36, 0.086, 0.037, -10, 0.021, 0), (-13, 0.114, 0.019, -9, 0.024, 3), (7, 0.080, 0.031, -6, 0.025, 2), (28, 0.118, 0.018, 9, 0.022, 3), (49, 0.074, 0.037, 7, 0.018, 1)):
+    for a, end, wd, bend, off, skin in ((-60, 0.060, 0.024, -5, 0.018, 1), (-40, 0.108, 0.024, -12, 0.021, 0), (-15, 0.130, 0.019, -7, 0.024, 3), (4, 0.112, 0.025, -7, 0.025, 2), (26, 0.128, 0.018, 9, 0.022, 3), (48, 0.076, 0.036, 8, 0.018, 0)):
         h.lock([(a * 0.35 + 8, 0.232, 0.006), (a * 0.78 + 3, 0.212, 0.026), (a + bend * 0.3, 0.165, 0.031), (a + bend, end + 0.022, 0.5 * (0.03 + off)), (a + bend * 1.6, end, off)], wd, n=16, root=0.35, skin=skin, **{**big, "belly": 0.5})
     for a, end, bend in ((-24, 0.126, 6), (18, 0.124, 7)):
         h.lock([(a * 0.4 + 8, 0.232, 0.008), (a * 0.8, 0.208, 0.030), (a, 0.16, 0.034), (a + bend, end, 0.029)], 0.008, n=12, root=0.4, **big)
     # Two loose locks at the jaw, one longer; short wisps at the nape.
-    for m, end in ((-1, -0.040), (1, -0.004)):
+    for m, end in ((-1, 0.012), (1, 0.026)):
         h.lock([(m * 40, 0.224, 0.007), (m * 62, 0.18, 0.026), (m * 69, 0.115, 0.027), (m * 66, 0.045, 0.022), (m * 60, end, 0.020)], 0.019, n=18, root=0.4, **big)
         h.lock([(m * 52, 0.215, 0.007), (m * 72, 0.17, 0.022), (m * 80, 0.11, 0.024), (m * 82, 0.062, 0.030)], 0.013, n=12, root=0.4, **big)
         for a, e in ((150, -0.002), (168, 0.008)):
             h.lock([(m * a, 0.075, 0.006), (m * a, 0.035, 0.010), (m * (a + 4), e, 0.018)], 0.012, n=8, root=0.6, **big)
+    # Loose hair breaks the outline: at the crown, over the ears, under the tie.
+    for q, wd in (
+        ([(34, 0.222, 0.006), (54, 0.226, 0.016), (74, 0.206, 0.026), (86, 0.176, 0.036)], 0.0085),
+        ([(-40, 0.220, 0.006), (-62, 0.222, 0.016), (-84, 0.196, 0.028), (-94, 0.160, 0.040)], 0.0095),
+        ([(-70, 0.205, 0.008), (-88, 0.170, 0.020), (-98, 0.120, 0.034), (-104, 0.076, 0.050)], 0.0100),
+        ([(74, 0.200, 0.008), (92, 0.160, 0.022), (100, 0.112, 0.036), (112, 0.080, 0.056)], 0.0090),
+        ([(150, 0.110, 0.006), (156, 0.070, 0.018), (150, 0.030, 0.030), (140, -0.004, 0.046)], 0.0090),
+        ([(-160, 0.100, 0.006), (-158, 0.060, 0.018), (-150, 0.024, 0.030), (-138, 0.000, 0.044)], 0.0085),
+    ):
+        h.lock(q, wd, n=12, root=0.4, skin=3, **big)
     return h
