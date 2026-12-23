@@ -44,8 +44,8 @@ Genshin Impact and Hi-Fi Rush all rest on this.
 ## What our camera allows
 
 The camera is orthographic and looks down at 40 degrees. On a 1920x1080 screen
-a person is roughly 130 pixels tall in the action fight, 90 where a run starts
-and 190 at the closest zoom. A face is 15 to 30 pixels. So:
+a person is roughly 105 pixels tall in the action fight, 90 where a run starts
+and 190 at the closest zoom. A face is 12 to 30 pixels. So:
 
 1. **Judge at fight size first**, then at the closest zoom, then close up. A
    detail that only shows close up is still worth having (character test,
@@ -116,7 +116,7 @@ picture above.
 
 ![Today, and all steps, from the game's camera](images/game-camera.jpg)
 
-![Outline widths at fight size, enlarged four times](images/lines-at-fight-size.jpg)
+![Outline widths on a figure about 140 pixels tall, a little larger than in a fight, enlarged four times](images/lines-at-fight-size.jpg)
 
 In code: extend the existing patch in `scene/shade.ts` or write one shader for
 all characters, VRoid and kit. It must keep the fog of war, `uTint`, `uFade`,
@@ -217,8 +217,8 @@ make them look better; stay at or under 40,000 for a dressed character.
 
 ## Before showing a character
 
-- [ ] Filled in black at 130 pixels, it is recognisable and unlike the others.
-- [ ] At 130 pixels in grey, face, body and legs are still distinct.
+- [ ] Filled in black at 105 pixels, it is recognisable and unlike the others.
+- [ ] At 105 pixels in grey, face, body and legs are still distinct.
 - [ ] Light turned all the way round the character: the face never shows a spot,
       a jagged edge or half a nose.
 - [ ] No pure black line, no grey shade.
@@ -235,7 +235,7 @@ make them look better; stay at or under 40,000 for a dressed character.
 > <silhouette in one sentence>. Colours: <main, second, accent>. Materials:
 > <cloth, leather, metal>. Tier: <common or rare>. Start from <base mesh or
 > existing part>, use the shared skeleton and character shader, and work from
-> large shapes to small. Render at 130 pixels from the game's camera after each
+> large shapes to small. Render at 105 pixels from the game's camera after each
 > stage and fix what does not read before adding detail. Finish with the
 > checklist and show the pictures it asks for.
 
