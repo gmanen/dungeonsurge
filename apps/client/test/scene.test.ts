@@ -7,7 +7,7 @@ import { readyBuilds, loadContent } from "@dungeonsurge/content";
 import { createRng, hexKey, type Hex } from "@dungeonsurge/core";
 import { hexToPixel } from "../src/layout.ts";
 import { characterFigure, jobColors, monsterFigure } from "../src/scene/appearance.ts";
-import { isLowWall, wallMount } from "../src/scene/dungeon.ts";
+import { isLowWall, WALL_HEIGHT, wallMount } from "../src/scene/dungeon.ts";
 import { BODY_NAMES } from "../src/scene/figure.ts";
 import { ACTIVITIES, activityOf, FRAME, limb, type Activity } from "../src/scene/idles.ts";
 import { createFrameList } from "../src/scene/frames.ts";
@@ -259,7 +259,8 @@ describe("looks", () => {
         g.computeBoundingBox();
         const { min, max } = g.boundingBox!;
         expect(Math.max(max.x, max.z, -min.x, -min.z), name).toBeLessThan(1.1);
-        expect(max.y, name).toBeLessThan(2.2);
+        // Nothing stands taller than a wall.
+        expect(max.y, name).toBeLessThan(WALL_HEIGHT);
         // The arm is hung on a wall by its middle; everything else stands on the floor.
         expect(min.y, name).toBeGreaterThan(name === "lantern-arm" ? -0.3 : -0.1);
       }
