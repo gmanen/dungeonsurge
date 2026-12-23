@@ -18,6 +18,7 @@ export interface WardrobeScreen {
 
 const LABELS: Readonly<Record<string, string>> = {
   tousled: "Tousled",
+  spiky: "Spiky",
   ponytail: "Ponytail",
   flowing: "Long",
   bob: "Bob",

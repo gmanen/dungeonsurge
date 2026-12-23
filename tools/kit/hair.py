@@ -22,8 +22,8 @@ def scalp(a, h, out):
 
 
 class Hair:
-    def __init__(self, name, seed=1):
-        self.name = name
+    def __init__(self, name, seed=1, round=0.55):
+        self.name, self.round = name, round
         self.part = Part(Atlas(1024, 512))
         self.rng = np.random.default_rng(seed)
         self.skins = [self._skin(k) for k in range(4)]
@@ -34,11 +34,11 @@ class Hair:
         """Strands from root to tip: dark at the root, a band of light, a lighter tip."""
         p = self.part.atlas.patch(190, 480).fill((0, 200))
         rng = np.random.default_rng(40 + k)
-        for _ in range(26):
+        for _ in range(12):
             u = rng.uniform(0, 1)
             sway = rng.uniform(-0.05, 0.05)
             v0, v1 = sorted(rng.uniform(-0.1, 1.1, 2))
-            shade = int(rng.choice([150, 168, 178, 214, 222]))
+            shade = int(rng.choice([160, 172, 182, 210]))
             p.line([(u + sway * t * t, v0 + (v1 - v0) * t) for t in np.linspace(0, 1, 9)], rng.uniform(0.006, 0.022), (0, shade))
         p.soften(1.6)
         band = [0.30, 0.36, 0.27, 0.42][k]
@@ -46,8 +46,10 @@ class Hair:
         def light(u, v):
             base = 0.78 + 0.22 * smooth(0.0, 0.34, v) + 0.08 * smooth(0.55, 1, v)
             teeth = 0.022 * np.sin(u * 40 + k) + 0.014 * np.sin(u * 87 + 2 * k)
-            shine = np.exp(-(((v - band - teeth) / 0.045) ** 2)) * (0.75 + 0.25 * np.sin(u * 29 + k))
-            return base + (0 if plain else 0.27) * np.clip(shine, 0, 1)
+            # A drawn band with an edge, toothed like a comb, widest in the middle of the lock.
+            half = 0.05 * np.clip(1.15 - np.abs(u % 0.5 - 0.25) * 4.2, 0, 1) + 0.006
+            shine = smooth(1.25, 0.85, np.abs(v - band - teeth) / half)
+            return base + (0 if plain else 0.11) * shine
 
         return p.shade(light)
 
@@ -77,6 +79,11 @@ class Hair:
         out = unit(p - axis)
         k = int(self.rng.integers(4)) if skin is None else skin
         self.part.tube(p, w * width, self.skins[k], weights, uv or (0, 0.01, 1, 0.99), sides=sides, up=out, flat=thick)
+        if self.round:
+            # Light falls on the hair as on one big shape, not lock by lock.
+            chunk = self.part.chunks[-1]
+            whole = unit((chunk[0] - [0, CHIN + 0.12, HEAD_Z]) / np.array([0.1, 0.125, 0.115]) ** 2)
+            chunk[1] = unit(chunk[1] * (1 - self.round) + whole * self.round)
         return p
 
     def chain(self, name, points, **spring):
@@ -143,6 +150,39 @@ def tousled():
     top = CHIN + 0.236
     for x, z, dx, dy, dz in ((0.004, 0.02, 0.03, 0.034, 0.022), (0.02, -0.015, 0.036, 0.022, -0.02), (-0.018, -0.025, -0.03, 0.022, -0.028)):
         h.lock([(x, top - 0.004, z), (x + dx * 0.3, top + dy * 0.8, z + dz * 0.3), (x + dx, top + dy, z + dz), (x + dx * 1.7, top + dy * 0.55, z + dz * 1.5)], 0.0085, raw=True, tip=0.03, n=9)
+    return h
+
+
+def spiky():
+    """Thick clumps that stand off the head and point back and out; a heavy fringe swept to one side."""
+    h = Hair("hair:spiky", 21).cap(0.008)
+    r = h.rng
+    # The nape: short, turned out over the collar.
+    for a in np.linspace(118, 242, 6):
+        d, e, _ = jitter(r, 4, 0.006, 0)
+        h.lock([(a * 0.9 + 18, 0.15, 0.01), (a, 0.09, 0.018), (a + d, 0.045, 0.02), (a + d * 2, 0.012 + e, 0.038)], 0.03, tip=0.02, belly=0.4, thick=0.42)
+    # Behind the ears and round the back: broad clumps with their tips kicked out.
+    for i, a in enumerate(np.linspace(116, 244, 6)):
+        d, e, _ = jitter(r, 5, 0.008, 0)
+        h.lock([(a * 0.86 + 25, 0.21, 0.014), (a, 0.165, 0.03), (a + d, 0.115, 0.034), (a + d * 2, 0.074 + e + 0.012 * (i % 2), 0.066)], 0.036, tip=0.02, belly=0.42, thick=0.46)
+    # In front of the ears, leaving them free.
+    for m in (-1, 1):
+        h.lock([(m * 48, 0.214, 0.012), (m * 62, 0.17, 0.024), (m * 66, 0.12, 0.018), (m * 64, 0.062, 0.016)], 0.019, tip=0.02, belly=0.4, thick=0.42, n=14)
+        h.lock([(m * 66, 0.214, 0.012), (m * 86, 0.182, 0.032), (m * 98, 0.156, 0.038), (m * 114, 0.132, 0.064)], 0.028, tip=0.02, belly=0.42, thick=0.44)
+    # The crown, in two rings from one whorl: the lower lies out over the back, the upper stands up at its tips.
+    for i, a in enumerate(np.linspace(72, 288, 8)):
+        d, e, _ = jitter(r, 5, 0.006, 0)
+        h.lock([(a - 14, 0.2362, 0.01), (a - 4, 0.216, 0.034), (a, 0.178, 0.046), (a + d, 0.146 + e + 0.014 * (i % 2), 0.088)], 0.037, tip=0.015, belly=0.45, thick=0.46, n=14)
+    for i, a in enumerate(np.linspace(40, 320, 8)):
+        d, e, _ = jitter(r, 6, 0.005, 0)
+        h.lock([(a - 16, 0.2365, 0.008), (a - 4, 0.232, 0.03), (a, 0.212, 0.054), (a + d, 0.2 + e, 0.094 + 0.014 * (i % 2))], 0.034, tip=0.015, belly=0.45, thick=0.5, n=14)
+    # One more over the parting, or the crown would have a dip in front.
+    h.lock([(170, 0.234, 0.012), (60, 0.2368, 0.03), (12, 0.226, 0.044), (-6, 0.196, 0.062)], 0.03, tip=0.015, belly=0.5, thick=0.5, n=14)
+    # The fringe, from a parting on his right: five clumps, the longest between the eyes.
+    part = 26
+    for a, end, w, bend, off in ((-56, 0.108, 0.021, -8, 0.018), (-36, 0.116, 0.024, -9, 0.02), (-14, 0.108, 0.025, -10, 0.022), (8, 0.124, 0.02, -7, 0.024), (40, 0.118, 0.024, 10, 0.02), (58, 0.106, 0.02, 9, 0.018)):
+        start = part + (a - part) * 0.35
+        h.lock([(start, 0.23, 0.012), (part + (a - part) * 0.72, 0.21, 0.036), (a, 0.168, 0.036), (a + bend, end, off)], w, tip=0.015, belly=0.42, thick=0.44, n=15)
     return h
 
 
@@ -241,4 +281,4 @@ def bob():
     return h
 
 
-STYLES = {"tousled": tousled, "ponytail": ponytail, "flowing": flowing, "bob": bob}
+STYLES = {"tousled": tousled, "spiky": spiky, "ponytail": ponytail, "flowing": flowing, "bob": bob}

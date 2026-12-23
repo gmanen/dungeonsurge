@@ -9,7 +9,7 @@ import { CanvasTexture, SRGBColorSpace, type MeshStandardMaterial } from "three"
 
 export const KIT_FILE = "people";
 
-export const KIT_HAIR = ["tousled", "ponytail", "flowing", "bob"] as const;
+export const KIT_HAIR = ["tousled", "spiky", "ponytail", "flowing", "bob"] as const;
 export const KIT_FACES = ["calm", "bright", "stern"] as const;
 export const KIT_EARS = ["round", "pointed"] as const;
 export const KIT_ARMOR = ["plain", "cloth", "leather", "plate"] as const;

@@ -1,6 +1,6 @@
 /**
- * Cel shading for characters with painted textures. One key light (the first
- * directional one, the moon) splits a surface into two flat tones. The dark
+ * Cel shading for characters with painted textures. One key light, the same for
+ * the whole figure and always at the player's left, splits a surface into two flat tones. The dark
  * one is the paint times a warm or violet tint, never grey. Fires do not
  * shade: they tint, and light the edge that faces them. Skin, face, hair and
  * cloth each have their own settings. `shade.ts` adds fog, tint and fading.
@@ -26,16 +26,16 @@ interface CelSettings {
 
 export const CEL: Readonly<Record<CelKind, CelSettings>> = {
   face: {
-    shade: [0.8, 0.46, 0.47],
-    edge: -0.62,
+    shade: [0.84, 0.54, 0.54],
+    edge: -0.3,
     soft: 0.03,
-    rim: 0.1,
+    rim: 0,
     line: [0.3, 0.1, 0.09],
     width: 0.7,
   },
   skin: {
     shade: [0.8, 0.46, 0.47],
-    edge: 0.2,
+    edge: 0.12,
     soft: 0.025,
     rim: 0.15,
     line: [0.3, 0.1, 0.09],
@@ -43,7 +43,7 @@ export const CEL: Readonly<Record<CelKind, CelSettings>> = {
   },
   hair: {
     shade: [0.5, 0.3, 0.4],
-    edge: 0.4,
+    edge: 0.16,
     soft: 0.03,
     rim: 0.4,
     line: [0.16, 0.08, 0.1],
@@ -51,7 +51,7 @@ export const CEL: Readonly<Record<CelKind, CelSettings>> = {
   },
   cloth: {
     shade: [0.42, 0.33, 0.52],
-    edge: 0.34,
+    edge: 0.12,
     soft: 0.02,
     rim: 0.3,
     line: [0.12, 0.07, 0.1],
@@ -62,55 +62,57 @@ export const CEL: Readonly<Record<CelKind, CelSettings>> = {
 /** Light on the bright tone where no fire is near. */
 const LEVEL = "0.92";
 
+/** Where the key light comes from, as the camera sees it: the side, or nothing would be in shade. */
+const KEY = [-0.74, 0.56, 0.37] as const;
+/** On the face it comes in level, or a brow would put half of it in shade. */
+const FACE_KEY = [-0.8, 0.12, 0.59] as const;
+
 const vec3 = (v: readonly [number, number, number]): string =>
   `vec3(${v.map((x) => x.toFixed(4)).join(", ")})`;
 
-const PARS = (s: CelSettings): string => /* glsl */ `
+const PARS = /* glsl */ `
 varying vec3 vViewPosition;
 struct ToonMaterial { vec3 diffuseColor; };
-/** x: how lit by the key light; yzw: the fires' light. */
-vec4 celLight = vec4(0.0);
-bool celKey = false;
+/** What the fires give. */
+vec3 celFire = vec3(0.0);
+bool celPlace = false;
 void RE_Direct_Cel(const in IncidentLight light, const in vec3 p, const in vec3 n, const in vec3 v, const in vec3 cc, const in ToonMaterial m, inout ReflectedLight r) {
-  float facing = dot(n, light.direction);
-  if (celKey) {
-    float w = ${s.soft.toFixed(4)} + fwidth(facing) * 0.5;
-    celLight.x = max(celLight.x, smoothstep(${s.edge.toFixed(4)} - w, ${s.edge.toFixed(4)} + w, facing));
-  } else {
-    celLight.yzw += light.color * (0.45 + 0.55 * smoothstep(-0.05, 0.05, facing));
-  }
+  if (!celPlace) celFire += light.color * (0.45 + 0.55 * smoothstep(-0.05, 0.05, dot(n, light.direction)));
 }
 void RE_IndirectDiffuse_Cel(const in vec3 irradiance, const in vec3 p, const in vec3 n, const in vec3 v, const in vec3 cc, const in ToonMaterial m, inout ReflectedLight r) {}
 #define RE_Direct RE_Direct_Cel
 #define RE_IndirectDiffuse RE_IndirectDiffuse_Cel
 `;
 
-/** The same loops over the lights, told when the directional ones begin. */
+/** The same loops over the lights; the directional ones, the scene's moon, leave the figure alone. */
 const DIRECTIONAL = "#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )";
-const LIGHTS = ShaderChunk.lights_fragment_begin.replace(
-  DIRECTIONAL,
-  `celKey = true;\n${DIRECTIONAL}`,
-);
-if (!LIGHTS.includes("celKey")) throw new Error("three.js changed its light loops: see cel.ts");
+const LIGHTS = ShaderChunk.lights_fragment_begin.replace(DIRECTIONAL, `celPlace = true;\n${DIRECTIONAL}`);
+if (!LIGHTS.includes("celPlace")) throw new Error("three.js changed its light loops: see cel.ts");
+
+/** Red, brown and blond hair darkens warm; blue, grey and white hair darkens cool. */
+const HAIR_SHADE = `mix(${vec3(CEL.hair.shade)}, vec3(0.5, 0.52, 0.78), smoothstep(-0.06, 0.04, paint.b - paint.r))`;
 
 /** Turns a toon material's shader into the cel shader of one kind of surface. */
 export function celShader(shader: WebGLProgramParametersWithUniforms, kind: CelKind): void {
   const s = CEL[kind];
   shader.fragmentShader = shader.fragmentShader
-    .replace("#include <lights_toon_pars_fragment>", PARS(s))
+    .replace("#include <lights_toon_pars_fragment>", PARS)
     .replace("#include <lights_fragment_begin>", LIGHTS)
     .replace(
       "vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;",
       /* glsl */ `
       vec3 paint = diffuseColor.rgb;
+      float facing = dot(normal, normalize(${vec3(kind === "face" ? FACE_KEY : KEY)}));
+      float half_ = ${s.soft.toFixed(4)} + fwidth(facing) * 0.5;
+      float lit = smoothstep(${s.edge.toFixed(4)} - half_, ${s.edge.toFixed(4)} + half_, facing);
       // Fires warm the colour more than they brighten it, however near.
-      float fire = max(celLight.y, max(celLight.z, celLight.w));
-      vec3 warm = fire > 0.0 ? celLight.yzw / fire : vec3(1.0);
+      float fire = max(celFire.r, max(celFire.g, celFire.b));
+      vec3 warm = fire > 0.0 ? celFire / fire : vec3(1.0);
       float near = fire / (fire + 2.2);
       vec3 lamp = ${LEVEL} * mix(vec3(1.0), warm * 0.45 + 0.65, near) * (1.0 + 0.22 * near);
-      vec3 outgoingLight = paint * mix(${vec3(s.shade)}, vec3(1.0), celLight.x) * lamp;
+      vec3 outgoingLight = paint * mix(${kind === "hair" ? HAIR_SHADE : vec3(s.shade)}, vec3(1.0), lit) * lamp;
       float edgeOn = 1.0 - saturate(dot(normal, geometryViewDir));
-      float rim = smoothstep(0.62, 0.7, edgeOn) * (0.25 + 0.75 * celLight.x);
+      float rim = smoothstep(0.62, 0.7, edgeOn) * (0.25 + 0.75 * lit);
       outgoingLight += paint * lamp * rim * ${s.rim.toFixed(3)};`,
     );
 }

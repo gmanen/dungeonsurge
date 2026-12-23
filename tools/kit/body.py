@@ -351,12 +351,12 @@ _head = curve(
     # half width, front, back, squareness; heights from the chin
     [
         [0.003, 0.066, -0.05, 2.0],
-        [0.0105, 0.0725, -0.030, 2.0],
-        [0.0195, 0.0765, 0.006, 2.1],
-        [0.0315, 0.0785, 0.040, 2.1],
-        [0.0455, 0.079, 0.066, 2.15],
-        [0.0600, 0.0795, 0.083, 2.2],
-        [0.0700, 0.0795, 0.094, 2.2],
+        [0.0150, 0.0725, -0.030, 2.0],
+        [0.0265, 0.0765, 0.006, 2.1],
+        [0.0400, 0.0785, 0.040, 2.15],
+        [0.0525, 0.079, 0.066, 2.2],
+        [0.0630, 0.0795, 0.083, 2.25],
+        [0.0712, 0.0795, 0.094, 2.25],
         [0.0775, 0.083, 0.100, 2.2],
         [0.078, 0.084, 0.101, 2.15],
         [0.0725, 0.077, 0.094, 2.1],
@@ -420,15 +420,16 @@ def head_part():
     p = head_point(aa, hh)
     centre = np.stack([h * 0, h + CHIN, np.interp(h, [0, 0.03, 0.05], [0.055, 0.03, 0.0])], 1)
     part.grid(p, skin, "head", (0, 1, 1, 0), away=centre, normals=round_face)
-    neck = part.atlas.patch(300, 200).fill((0, 186))
-    neck.shade(lambda u, v: 1 - 0.2 * smooth(0.75, 0.25, v))
+    neck = part.atlas.patch(300, 200).fill((0, 200))
+    # The head's shadow on the neck, with an edge, as it would be drawn: lower in front.
+    neck.shade(lambda u, v: 1 - 0.24 * smooth(0.02, -0.02, v - 0.5 - 0.1 * np.cos((u - 0.5) * TAU)))
     y = np.linspace(1.53, 1.37, 9)
-    r = np.interp(y, [1.37, 1.4, 1.44, 1.53], [0.062, 0.046, 0.0385, 0.0385])
+    r = np.interp(y, [1.37, 1.4, 1.44, 1.53], [0.066, 0.052, 0.0445, 0.043])
     a = angles(21)
     g = np.stack([np.stack([ri * np.sin(a), np.full(21, yi), ri * 1.05 * np.cos(a) - 0.016 - 0.012 * (1.5 - yi)], -1) for yi, ri in zip(y, r)])
     part.grid(g, neck, lambda q: {"chest": 1 - smooth(1.39, 1.42, q[:, 1]), "neck": smooth(1.39, 1.42, q[:, 1]) * (1 - smooth(1.44, 1.49, q[:, 1])), "head": smooth(1.44, 1.49, q[:, 1])}, away=np.stack([y * 0, y, y * 0 - 0.017], 1))
     # A little of the chest, for open collars.
-    chest = part.atlas.patch(300, 200).fill((0, 196))
+    chest = part.atlas.patch(300, 200).fill((0, 200))
     shell(part, np.linspace(1.432, 1.27, 8), -0.002, chest)
     return part
 
@@ -436,18 +437,19 @@ def head_part():
 def ears_part(kind):
     part = Part(Atlas(512, 256))
     skin = part.atlas.patch(480, 240).fill((0, 200))
-    skin.shade(lambda u, v: 1 - 0.3 * np.exp(-(((u - 0.72) / 0.09) ** 2) - ((v - 0.5) / 0.28) ** 2))
+    # From its middle (v 0) to the rim and round behind: the hollow is one flat dark shape, with an edge.
+    skin.shade(lambda u, v: 1 - 0.3 * smooth(0.27, 0.23, v) - 0.12 * smooth(0.7, 0.8, v))
     start = part.mark()
     # An outline in the ear's own plane, thickened: height along y, depth along z.
     if kind == "round":
         rim = [(0.0, -0.022), (0.006, -0.027), (0.0, -0.031), (-0.012, -0.02), (-0.021, 0.004), (-0.021, 0.022), (-0.012, 0.031), (0.0, 0.029), (0.006, 0.015)]
-        lean, out = 0.42, 0.0
+        lean = -0.5
     else:
         rim = [(0.0, -0.022), (0.004, -0.026), (-0.006, -0.026), (-0.022, -0.008), (-0.048, 0.022), (-0.088, 0.052), (-0.052, 0.038), (-0.018, 0.031), (0.004, 0.018)]
-        lean, out = 0.62, 0.0
+        lean = -0.62
     outline = spline([*rim, rim[0]], 25)
     mid = outline[:-1].mean(0) + (np.array([0.006, 0]) if kind == "round" else np.array([0.012, 0]))
-    base = np.array([0.0745, CHIN + 0.086, -0.006])
+    base = np.array([0.0705, CHIN + 0.086, -0.004])
     back = turn((0, 1, 0), lean) @ turn((0, 0, 1), -0.12)
     rows = []
     for grow, deep in ((0.02, 0.002), (0.55, -0.003), (0.82, 0.0035), (1.0, 0.0035), (1.0, -0.0035), (0.6, -0.008), (0.02, -0.01)):
