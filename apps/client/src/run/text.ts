@@ -4,9 +4,9 @@
  * data, nothing here knows an item, a material or a supply by id.
  */
 import { indexContent, type Content, type ItemInstance } from "@dungeonsurge/content";
-import type { CombatState, Heading, Leg } from "@dungeonsurge/core";
+import type { Heading, Leg } from "@dungeonsurge/core";
 import { describeAffixEffect } from "../describe.ts";
-import { andList, count, percent, titleCase } from "../text.ts";
+import { andList, count, titleCase } from "../text.ts";
 
 /** Dungeon minutes as a clock: 0 -> "0:00", 75 -> "1:15". */
 export function clockText(minutes: number): string {
@@ -16,20 +16,10 @@ export function clockText(minutes: number): string {
   return `${h}:${String(m).padStart(2, "0")}`;
 }
 
-/** What the Flee button says when hovered (D16: fleeing costs part of the pack). */
-export function fleeTitle(content: Content): string {
-  const lost = content.rules.run.fleeLootLost;
-  const pack =
-    lost > 0
-      ? ` You leave ${percent(lost)} of the items in your pack behind, picked at random,`
-      : " You keep your pack,";
-  return `Get away from the fight.${pack} and everyone downed in this fight is injured. The monsters stay.`;
-}
-
 /** How a fight in the dungeon can be left (D16), for the fight's hint line. */
 export function escapeHint(content: Content): string {
   const { escapeSeconds } = content.rules.run.explore;
-  return `To get away, stay out of the monsters' sight for ${count(escapeSeconds, "second")}, or reach the edge of the fight.`;
+  return `To get away, stay out of the monsters' sight for ${count(escapeSeconds, "second")}, or run far away.`;
 }
 
 const HEADINGS: Record<Heading, { name: string; dx: number; dy: number }> = {
@@ -67,11 +57,6 @@ export function legsPolyline(legs: readonly Leg[]): Array<{ x: number; y: number
     points.push({ x, y });
   }
   return points;
-}
-
-/** How long a fight lasted in the run's terms: its real time, or its rounds of `secondsPerTurn` (turn-based). */
-export function turnFightSeconds(content: Content, combat: CombatState): number {
-  return Math.max(0, combat.round) * content.rules.action.secondsPerTurn;
 }
 
 /** An item of the pack or of a build, as a line says it. */

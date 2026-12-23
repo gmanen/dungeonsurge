@@ -112,7 +112,7 @@
       "hit": "great-hit"
     },
     {
-      "move": "shield-brace",
+      "move": "shield-wall",
       "start": "shield-raise"
     },
     {
@@ -128,6 +128,139 @@
     },
     {
       "move": "mend",
+      "strike": "mend"
+    },
+    {
+      "move": "dagger-1",
+      "start": "slash",
+      "hit": "slash-hit"
+    },
+    {
+      "move": "dagger-2",
+      "start": "slash",
+      "hit": "slash-hit"
+    },
+    {
+      "move": "spear-1",
+      "start": "slash",
+      "hit": "slash-hit"
+    },
+    {
+      "move": "spear-2",
+      "start": "slash",
+      "hit": "slash-hit"
+    },
+    {
+      "move": "mace-1",
+      "start": "slash",
+      "hit": "slash-hit"
+    },
+    {
+      "move": "mace-2",
+      "start": "slash",
+      "hit": "slash-hit"
+    },
+    {
+      "move": "dagger-3",
+      "start": "great-slash",
+      "hit": "great-hit"
+    },
+    {
+      "move": "spear-3",
+      "start": "great-slash",
+      "hit": "great-hit"
+    },
+    {
+      "move": "mace-3",
+      "start": "great-slash",
+      "hit": "great-hit"
+    },
+    {
+      "move": "heavy-1",
+      "start": "great-slash",
+      "hit": "great-hit"
+    },
+    {
+      "move": "heavy-2",
+      "start": "great-slash",
+      "hit": "great-hit"
+    },
+    {
+      "move": "cleave",
+      "start": "great-slash",
+      "hit": "great-hit"
+    },
+    {
+      "move": "backstab",
+      "start": "great-slash",
+      "hit": "great-hit"
+    },
+    {
+      "move": "eviscerate",
+      "start": "great-slash",
+      "hit": "great-hit"
+    },
+    {
+      "move": "shield-bash",
+      "start": "great-slash",
+      "hit": "great-hit"
+    },
+    {
+      "move": "gash",
+      "start": "great-slash",
+      "hit": "great-hit"
+    },
+    {
+      "move": "bow-1",
+      "strike": "arrow-loose",
+      "hit": "slash-hit"
+    },
+    {
+      "move": "bow-2",
+      "strike": "arrow-loose",
+      "hit": "slash-hit"
+    },
+    {
+      "move": "bow-3",
+      "strike": "arrow-loose",
+      "hit": "slash-hit"
+    },
+    {
+      "move": "sitting-duck",
+      "strike": "arrow-loose",
+      "hit": "slash-hit"
+    },
+    {
+      "move": "finishing-shot",
+      "strike": "arrow-loose",
+      "hit": "slash-hit"
+    },
+    {
+      "move": "leave-him-alone",
+      "strike": "arrow-loose",
+      "hit": "slash-hit"
+    },
+    {
+      "move": "suppressing-fire",
+      "strike": "arrow-loose",
+      "hit": "slash-hit"
+    },
+    {
+      "move": "mark-target",
+      "strike": "arrow-loose",
+      "hit": "slash-hit"
+    },
+    {
+      "move": "crippling-shot",
+      "strike": "arrow-loose",
+      "hit": "slash-hit"
+    },
+    {
+      "move": "heal",
+      "strike": "mend"
+    },
+    {
+      "move": "succor",
       "strike": "mend"
     }
   ],

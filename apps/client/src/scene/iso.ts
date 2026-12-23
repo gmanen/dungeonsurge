@@ -10,6 +10,10 @@ import type { Point } from "../layout.ts";
 
 /** Hex size (centre to corner) in world pixels. In the 3D scene it is 1. */
 export const WORLD_HEX = 30;
+/** World pixels between two neighbouring hex centres: one hex of distance in the rules. */
+export const UNIT = WORLD_HEX * Math.sqrt(3);
+/** A place of the rules (hexes, `hexToWorld`) in world pixels. */
+export const toPixels = (at: Vec): Point => ({ x: at.x * UNIT, y: at.y * UNIT });
 /** How far the camera is turned: 30 degrees puts a hex direction straight up the screen. */
 export const YAW = Math.PI / 6;
 /** How steeply it looks down. */

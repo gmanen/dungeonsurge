@@ -6,32 +6,23 @@
     "kind": "active",
     "maxLevel": 5,
     "prerequisites": [],
-    "description": "Patch up an adjacent ally.",
-    "targeting": {
-      "target": "ally",
-      "range": 1,
-      "area": {
-        "shape": "single",
-        "size": 0
+    "description": "Patch your wounds: get back 30% of your health, 4% more per level.",
+    "move": {
+      "side": "allies",
+      "shape": {
+        "type": "single",
+        "range": 0
+      },
+      "power": 0,
+      "windup": 0.3,
+      "recover": 0.2,
+      "walk": 0.7,
+      "cooldown": 18,
+      "heals": {
+        "base": 0.3,
+        "perLevel": 0.04
       }
-    },
-    "cooldown": 3,
-    "cost": {
-      "ap": 2
-    },
-    "attributes": {
-      "heal": {
-        "base": 6,
-        "perLevel": 3
-      }
-    },
-    "effects": [
-      {
-        "type": "heal",
-        "amount": "heal",
-        "scalesWith": "spi"
-      }
-    ]
+    }
   },
   {
     "id": "keen-eye",
@@ -40,54 +31,7 @@
     "kind": "passive",
     "maxLevel": 3,
     "prerequisites": [],
-    "description": "Better at spotting traps and hidden things.",
-    "attributes": {
-      "perception": {
-        "base": 1,
-        "perLevel": 1
-      }
-    }
-  },
-  {
-    "id": "momentum",
-    "name": "Momentum",
-    "job": "warrior",
-    "kind": "passive",
-    "maxLevel": 1,
-    "prerequisites": [],
-    "innate": true,
-    "description": "Each hex walked builds momentum. Your next weapon strike that hits spends it all for extra damage.",
-    "attributes": {
-      "max": {
-        "base": 4,
-        "perLevel": 0
-      },
-      "gainPerHex": {
-        "base": 1,
-        "perLevel": 0
-      },
-      "damagePerPoint": {
-        "base": 0.1,
-        "perLevel": 0
-      }
-    },
-    "passive": [
-      {
-        "type": "resource",
-        "resource": "momentum",
-        "max": "max"
-      },
-      {
-        "type": "gainOnMove",
-        "resource": "momentum",
-        "perHex": "gainPerHex"
-      },
-      {
-        "type": "strikeBonus",
-        "resource": "momentum",
-        "perPoint": "damagePerPoint"
-      }
-    ]
+    "description": "Notices more while exploring. Not at work yet."
   },
   {
     "id": "swipe",
@@ -96,52 +40,29 @@
     "kind": "active",
     "maxLevel": 5,
     "prerequisites": [],
-    "description": "Hit a target; half the damage spreads to enemies adjacent to it. Payoff: half again as much damage to a Marked enemy, and the mark is used up.",
-    "targeting": {
-      "target": "enemy",
-      "range": 1,
-      "area": {
-        "shape": "adjacent",
-        "size": 1
-      }
-    },
-    "cooldown": 2,
-    "cost": {
-      "ap": 4
-    },
-    "attributes": {
-      "damageMultiplier": {
-        "base": 1,
+    "description": "Strike everyone around you and throw them back. Payoff: 50% more damage to a Marked enemy, which uses the mark up.",
+    "move": {
+      "shape": {
+        "type": "arc",
+        "reach": 2.2,
+        "degrees": 240
+      },
+      "power": {
+        "base": 1.0,
         "perLevel": 0.1
       },
-      "splashRatio": {
-        "base": 0.5,
-        "perLevel": 0
-      },
-      "markedBonus": {
-        "base": 1.5,
-        "perLevel": 0
+      "windup": 0.14,
+      "recover": 0.26,
+      "walk": 0.4,
+      "stagger": 0.4,
+      "push": 0.6,
+      "cooldown": 4,
+      "heavy": true,
+      "payoff": {
+        "statuses": ["marked"],
+        "power": 1.5,
+        "consumes": true
       }
-    },
-    "effects": [
-      {
-        "type": "strike",
-        "multiplier": "damageMultiplier",
-        "onHit": [
-          {
-            "type": "strike",
-            "to": "otherEnemies",
-            "multiplier": ["damageMultiplier", "splashRatio"],
-            "splash": true
-          }
-        ]
-      }
-    ],
-    "payoff": {
-      "on": "target",
-      "statuses": ["marked"],
-      "damage": "markedBonus",
-      "consumes": true
     }
   },
   {
@@ -151,61 +72,34 @@
     "kind": "active",
     "maxLevel": 5,
     "prerequisites": [],
-    "description": "Move in a straight line to an enemy and strike; each hex moved adds momentum. A hit leaves the target Weak. Payoff: hitting a Slowed or Rooted enemy gives back 2 action points.",
-    "targeting": {
-      "target": "enemy",
-      "range": 4,
-      "area": {
-        "shape": "single",
-        "size": 0
-      }
-    },
-    "cooldown": 3,
-    "cost": {
-      "ap": 3
-    },
-    "attributes": {
-      "damageMultiplier": {
+    "description": "Rush forwards and strike everyone in the way: they are left Weak. Payoff: ready again at once when it catches a Slowed or Rooted enemy.",
+    "move": {
+      "shape": {
+        "type": "dash",
+        "length": 4,
+        "width": 0.8
+      },
+      "power": {
         "base": 0.8,
         "perLevel": 0.1
       },
-      "momentumPerHex": {
-        "base": 1,
-        "perLevel": 0
-      },
-      "weakTurns": {
-        "base": 2,
-        "perLevel": 0
-      },
-      "pinnedRefund": {
-        "base": 2,
-        "perLevel": 0
-      }
-    },
-    "effects": [
-      {
-        "type": "dash",
-        "gain": {
-          "resource": "momentum",
-          "perHex": "momentumPerHex"
+      "windup": 0.05,
+      "recover": 0.18,
+      "stagger": 0.6,
+      "push": 0.5,
+      "cooldown": 6,
+      "applies": [
+        {
+          "status": "weak",
+          "seconds": 6,
+          "potency": 1
         }
-      },
-      {
-        "type": "strike",
-        "multiplier": "damageMultiplier",
-        "onHit": [
-          {
-            "type": "status",
-            "status": "weak",
-            "turns": "weakTurns"
-          }
-        ]
+      ],
+      "heavy": true,
+      "payoff": {
+        "statuses": ["slow", "root"],
+        "readies": true
       }
-    ],
-    "payoff": {
-      "on": "target",
-      "statuses": ["slow", "root"],
-      "refund": "pinnedRefund"
     }
   },
   {
@@ -215,17 +109,14 @@
     "kind": "passive",
     "maxLevel": 5,
     "prerequisites": [],
-    "description": "More max HP.",
-    "attributes": {
-      "maxHpBonus": {
-        "base": 5,
-        "perLevel": 5
-      }
-    },
+    "description": "More health: 5, and 5 more per level.",
     "passive": [
       {
         "type": "maxHp",
-        "amount": "maxHpBonus"
+        "amount": {
+          "base": 5,
+          "perLevel": 5
+        }
       }
     ]
   },
@@ -241,46 +132,22 @@
         "level": 2
       }
     ],
-    "description": "Force nearby enemies to target you next turn. Payoff: while you are Blessed or Inspired, they stay Provoked for 2 turns.",
-    "targeting": {
-      "target": "self",
-      "range": 0,
-      "area": {
-        "shape": "radius",
-        "size": 2
-      }
-    },
-    "cooldown": 4,
-    "cost": {
-      "ap": 2
-    },
-    "attributes": {
-      "durationTurns": {
-        "base": 1,
-        "perLevel": 0
+    "description": "Every enemy near you goes for you for 5 seconds.",
+    "move": {
+      "shape": {
+        "type": "circle",
+        "radius": 4
       },
-      "emboldenedTurns": {
-        "base": 2,
-        "perLevel": 0
-      }
-    },
-    "effects": [
-      {
-        "type": "status",
-        "to": "enemies",
-        "status": "taunted",
-        "turns": "durationTurns"
-      }
-    ],
-    "payoff": {
-      "on": "self",
-      "statuses": ["blessed", "inspired"],
-      "effects": [
+      "power": 0,
+      "windup": 0.12,
+      "recover": 0.25,
+      "walk": 0.5,
+      "cooldown": 12,
+      "applies": [
         {
-          "type": "status",
-          "to": "enemies",
           "status": "taunted",
-          "turns": "emboldenedTurns"
+          "seconds": 5,
+          "potency": 1
         }
       ]
     }
@@ -297,39 +164,28 @@
         "level": 2
       }
     ],
-    "description": "A slow, heavy strike on one enemy. Payoff: half again as much damage to a Weak or Exposed enemy.",
-    "targeting": {
-      "target": "enemy",
-      "range": 1,
-      "area": {
-        "shape": "single",
-        "size": 0
-      }
-    },
-    "cooldown": 3,
-    "cost": {
-      "ap": 5
-    },
-    "attributes": {
-      "damageMultiplier": {
-        "base": 1.8,
-        "perLevel": 0.1
+    "description": "A slow, very heavy blow. Payoff: 70% more damage to a Weak or Exposed enemy.",
+    "move": {
+      "shape": {
+        "type": "arc",
+        "reach": 2.0,
+        "degrees": 90
       },
-      "openingBonus": {
-        "base": 1.5,
-        "perLevel": 0
+      "power": {
+        "base": 2.4,
+        "perLevel": 0.15
+      },
+      "windup": 0.32,
+      "recover": 0.34,
+      "walk": 0.2,
+      "stagger": 0.9,
+      "push": 0.8,
+      "cooldown": 8,
+      "heavy": true,
+      "payoff": {
+        "statuses": ["weak", "exposed"],
+        "power": 1.7
       }
-    },
-    "effects": [
-      {
-        "type": "strike",
-        "multiplier": "damageMultiplier"
-      }
-    ],
-    "payoff": {
-      "on": "target",
-      "statuses": ["weak", "exposed"],
-      "damage": "openingBonus"
     }
   },
   {
@@ -340,22 +196,12 @@
     "maxLevel": 1,
     "prerequisites": [],
     "innate": true,
-    "description": "Allies next to you take less damage from weapon strikes.",
-    "attributes": {
-      "radius": {
-        "base": 1,
-        "perLevel": 0
-      },
-      "damageReduction": {
-        "base": 0.15,
-        "perLevel": 0
-      }
-    },
+    "description": "Allies close to you take 15% less damage.",
     "passive": [
       {
         "type": "guardZone",
-        "radius": "radius",
-        "reduction": "damageReduction"
+        "radius": 1.5,
+        "reduction": 0.15
       }
     ]
   },
@@ -367,114 +213,47 @@
     "maxLevel": 5,
     "prerequisites": [],
     "evolves": "swipe",
-    "description": "Full damage to the first target, then a share to an adjacent enemy, then the same share again to another adjacent enemy not already hit. Swipe levels still raise the first hit. Payoff: half again as much damage to a Marked enemy, and the mark is used up.",
-    "targeting": {
-      "target": "enemy",
-      "range": 1,
-      "area": {
-        "shape": "adjacent",
-        "size": 1
-      }
-    },
-    "cooldown": 2,
-    "cost": {
-      "ap": 4
-    },
-    "attributes": {
-      "chainTargets": {
-        "base": 2,
-        "perLevel": 0
+    "description": "Swipe becomes Cleave: wider, further and heavier. Payoff: 50% more damage to a Marked enemy, which uses the mark up.",
+    "move": {
+      "shape": {
+        "type": "arc",
+        "reach": 2.6,
+        "degrees": 300
       },
-      "chainRatio": {
-        "base": 0.5,
-        "perLevel": 0.05
+      "power": {
+        "base": 1.2,
+        "perLevel": 0.1
       },
-      "markedBonus": {
-        "base": 1.5,
-        "perLevel": 0
+      "windup": 0.14,
+      "recover": 0.26,
+      "walk": 0.4,
+      "stagger": 0.5,
+      "push": 0.8,
+      "cooldown": 4,
+      "heavy": true,
+      "payoff": {
+        "statuses": ["marked"],
+        "power": 1.5,
+        "consumes": true
       }
-    },
-    "effects": [
-      {
-        "type": "strike",
-        "multiplier": "damageMultiplier",
-        "onHit": [
-          {
-            "type": "strike",
-            "to": "otherEnemies",
-            "limit": "chainTargets",
-            "multiplier": ["damageMultiplier", "chainRatio"],
-            "splash": true
-          }
-        ]
-      }
-    ],
-    "payoff": {
-      "on": "target",
-      "statuses": ["marked"],
-      "damage": "markedBonus",
-      "consumes": true
     }
   },
   {
     "id": "guard",
     "name": "Guard",
     "job": "knight",
-    "kind": "reaction",
+    "kind": "passive",
     "maxLevel": 5,
     "prerequisites": [],
-    "description": "Once per round, when an adjacent ally is hit, take part of the damage and counter.",
-    "cooldown": 1,
-    "attributes": {
-      "range": {
-        "base": 1,
-        "perLevel": 0
-      },
-      "damageTakenRatio": {
-        "base": 0.5,
-        "perLevel": 0
-      },
-      "counterMultiplier": {
-        "base": 0.4,
-        "perLevel": 0.1
-      }
-    },
-    "reaction": {
-      "type": "guard",
-      "range": "range",
-      "share": "damageTakenRatio",
-      "counter": "counterMultiplier"
-    }
-  },
-  {
-    "id": "devotion",
-    "name": "Devotion",
-    "job": "acolyte",
-    "kind": "passive",
-    "maxLevel": 1,
-    "prerequisites": [],
-    "innate": true,
-    "description": "Each heal that restores HP builds devotion, spent on holy strikes.",
-    "attributes": {
-      "max": {
-        "base": 5,
-        "perLevel": 0
-      },
-      "gainPerHeal": {
-        "base": 1,
-        "perLevel": 0
-      }
-    },
+    "description": "Allies up to 2.5 hexes away take less damage: 10%, and 3% more per level.",
     "passive": [
       {
-        "type": "resource",
-        "resource": "devotion",
-        "max": "max"
-      },
-      {
-        "type": "gainOnHeal",
-        "resource": "devotion",
-        "amount": "gainPerHeal"
+        "type": "guardZone",
+        "radius": 2.5,
+        "reduction": {
+          "base": 0.1,
+          "perLevel": 0.03
+        }
       }
     ]
   },
@@ -485,41 +264,23 @@
     "kind": "active",
     "maxLevel": 5,
     "prerequisites": [],
-    "description": "Heal an ally; builds devotion. Payoff: while you are Blessed or Inspired, the heal gives back 1 action point.",
-    "targeting": {
-      "target": "ally",
-      "range": 3,
-      "area": {
-        "shape": "single",
-        "size": 0
-      }
-    },
-    "cooldown": 1,
-    "cost": {
-      "ap": 3,
-      "mana": 4
-    },
-    "attributes": {
-      "heal": {
-        "base": 10,
-        "perLevel": 4
+    "description": "Heal whoever you point at, or yourself. Stronger with Spirit.",
+    "move": {
+      "shape": {
+        "type": "single",
+        "range": 6
       },
-      "ferventRefund": {
-        "base": 1,
-        "perLevel": 0
-      }
-    },
-    "effects": [
-      {
-        "type": "heal",
-        "amount": "heal",
-        "scalesWith": "spi"
-      }
-    ],
-    "payoff": {
-      "on": "self",
-      "statuses": ["blessed", "inspired"],
-      "refund": "ferventRefund"
+      "power": 0,
+      "windup": 0.25,
+      "recover": 0.2,
+      "side": "allies",
+      "heals": {
+        "base": 0.22,
+        "perLevel": 0.03
+      },
+      "stat": "spi",
+      "cooldown": 5,
+      "walk": 0.5
     }
   },
   {
@@ -529,38 +290,29 @@
     "kind": "active",
     "maxLevel": 5,
     "prerequisites": [],
-    "description": "Raise an ally's accuracy and damage for a few turns.",
-    "targeting": {
-      "target": "ally",
-      "range": 3,
-      "area": {
-        "shape": "single",
-        "size": 0
-      }
-    },
-    "cooldown": 3,
-    "cost": {
-      "ap": 2,
-      "mana": 6
-    },
-    "attributes": {
-      "damageBonus": {
-        "base": 0.1,
-        "perLevel": 0.03
+    "description": "Bless everyone near you for 8 seconds: they deal more damage.",
+    "move": {
+      "shape": {
+        "type": "circle",
+        "radius": 4
       },
-      "durationTurns": {
-        "base": 2,
-        "perLevel": 0
-      }
-    },
-    "effects": [
-      {
-        "type": "status",
-        "status": "blessed",
-        "turns": "durationTurns",
-        "potency": "damageBonus"
-      }
-    ]
+      "power": 0,
+      "windup": 0.3,
+      "recover": 0.2,
+      "side": "allies",
+      "applies": [
+        {
+          "status": "blessed",
+          "seconds": 8,
+          "potency": {
+            "base": 0.15,
+            "perLevel": 0.04
+          }
+        }
+      ],
+      "cooldown": 14,
+      "walk": 0.5
+    }
   },
   {
     "id": "smite",
@@ -574,75 +326,42 @@
         "level": 2
       }
     ],
-    "description": "Spend all devotion on a holy strike. The target reels: Weak and Slowed for 2 turns. Payoff: half again as much damage to a Marked or Exposed enemy.",
-    "targeting": {
-      "target": "enemy",
-      "range": 2,
-      "area": {
-        "shape": "single",
-        "size": 0
+    "description": "Holy light strikes in front of you and leaves enemies Weak and Slowed. Payoff: 60% more damage to a Marked or Exposed enemy.",
+    "move": {
+      "shape": {
+        "type": "arc",
+        "reach": 2.8,
+        "degrees": 100
+      },
+      "power": {
+        "base": 1.4,
+        "perLevel": 0.15
+      },
+      "windup": 0.2,
+      "recover": 0.28,
+      "stat": "spi",
+      "magic": true,
+      "heavy": true,
+      "stagger": 0.4,
+      "push": 0.4,
+      "walk": 0.4,
+      "cooldown": 5,
+      "applies": [
+        {
+          "status": "weak",
+          "seconds": 5,
+          "potency": 1
+        },
+        {
+          "status": "slow",
+          "seconds": 4,
+          "potency": 1
+        }
+      ],
+      "payoff": {
+        "statuses": ["marked", "exposed"],
+        "power": 1.6
       }
-    },
-    "cooldown": 2,
-    "cost": {
-      "ap": 3
-    },
-    "attributes": {
-      "damagePerDevotion": {
-        "base": 4,
-        "perLevel": 1
-      },
-      "weakTurns": {
-        "base": 2,
-        "perLevel": 0
-      },
-      "slowTurns": {
-        "base": 2,
-        "perLevel": 0
-      },
-      "slowHexes": {
-        "base": 1,
-        "perLevel": 0
-      },
-      "openingBonus": {
-        "base": 1.5,
-        "perLevel": 0
-      }
-    },
-    "requires": [
-      {
-        "type": "resource",
-        "resource": "devotion"
-      }
-    ],
-    "effects": [
-      {
-        "type": "damage",
-        "amount": "damagePerDevotion",
-        "perResource": "devotion",
-        "kind": "magic",
-        "scalesWith": "spi"
-      },
-      {
-        "type": "spendResource",
-        "resource": "devotion"
-      },
-      {
-        "type": "status",
-        "status": "weak",
-        "turns": "weakTurns"
-      },
-      {
-        "type": "status",
-        "status": "slow",
-        "turns": "slowTurns",
-        "potency": "slowHexes"
-      }
-    ],
-    "payoff": {
-      "on": "target",
-      "statuses": ["marked", "exposed"],
-      "damage": "openingBonus"
     }
   },
   {
@@ -657,42 +376,29 @@
         "level": 2
       }
     ],
-    "description": "Call down heavy holy damage on one enemy. Payoff: half again as much damage to a Weak or Slowed enemy.",
-    "targeting": {
-      "target": "enemy",
-      "range": 3,
-      "area": {
-        "shape": "single",
-        "size": 0
-      }
-    },
-    "cooldown": 3,
-    "cost": {
-      "ap": 5,
-      "mana": 8
-    },
-    "attributes": {
-      "damage": {
-        "base": 14,
-        "perLevel": 4
+    "description": "Call light down on a place a moment later. Payoff: 70% more damage to a Weak or Slowed enemy.",
+    "move": {
+      "shape": {
+        "type": "spot",
+        "range": 6,
+        "radius": 1.6
       },
-      "openingBonus": {
-        "base": 1.5,
-        "perLevel": 0
+      "power": {
+        "base": 2.4,
+        "perLevel": 0.2
+      },
+      "windup": 0.5,
+      "recover": 0.3,
+      "stat": "spi",
+      "magic": true,
+      "heavy": true,
+      "stagger": 0.7,
+      "walk": 0.2,
+      "cooldown": 9,
+      "payoff": {
+        "statuses": ["weak", "slow"],
+        "power": 1.7
       }
-    },
-    "effects": [
-      {
-        "type": "damage",
-        "amount": "damage",
-        "kind": "magic",
-        "scalesWith": "spi"
-      }
-    ],
-    "payoff": {
-      "on": "target",
-      "statuses": ["weak", "slow"],
-      "damage": "openingBonus"
     }
   },
   {
@@ -703,25 +409,15 @@
     "maxLevel": 1,
     "prerequisites": [],
     "innate": true,
-    "description": "The ground you set alight or charge is stronger, and your spells hit harder against anyone standing on burning, frozen or charged ground.",
-    "attributes": {
-      "terrainPotencyBonus": {
-        "base": 0.5,
-        "perLevel": 0
-      },
-      "damageOnTerrainBonus": {
-        "base": 0.25,
-        "perLevel": 0
-      }
-    },
+    "description": "The ground your spells leave is 50% stronger, and enemies standing on such ground take 25% more damage from you.",
     "passive": [
       {
-        "type": "terrainPotency",
-        "bonus": "terrainPotencyBonus"
+        "type": "groundPotency",
+        "bonus": 0.5
       },
       {
-        "type": "damageOnTerrain",
-        "bonus": "damageOnTerrainBonus"
+        "type": "damageOnGround",
+        "bonus": 0.25
       }
     ]
   },
@@ -732,48 +428,36 @@
     "kind": "active",
     "maxLevel": 5,
     "prerequisites": [],
-    "description": "Ranged fire damage; leaves burning ground on the target hex.",
-    "targeting": {
-      "target": "enemy",
-      "range": 4,
-      "area": {
-        "shape": "single",
-        "size": 0
-      }
-    },
-    "cooldown": 1,
-    "cost": {
-      "ap": 3,
-      "mana": 5
-    },
-    "attributes": {
-      "damage": {
-        "base": 8,
-        "perLevel": 3
+    "description": "A bolt of fire that bursts into burning ground.",
+    "move": {
+      "shape": {
+        "type": "line",
+        "length": 8,
+        "width": 0.5
       },
-      "burningTurns": {
-        "base": 2,
-        "perLevel": 0
+      "power": {
+        "base": 1.5,
+        "perLevel": 0.2
       },
-      "burningDamage": {
-        "base": 2,
-        "perLevel": 0.5
+      "windup": 0.18,
+      "recover": 0.24,
+      "stat": "int",
+      "shot": "magic",
+      "heavy": true,
+      "stagger": 0.3,
+      "push": 0.3,
+      "walk": 0.5,
+      "cooldown": 3,
+      "leaves": {
+        "ground": "burning-ground",
+        "radius": 1.2,
+        "seconds": 5,
+        "potency": {
+          "base": 1,
+          "perLevel": 0.3
+        }
       }
-    },
-    "effects": [
-      {
-        "type": "damage",
-        "amount": "damage",
-        "kind": "magic",
-        "scalesWith": "int"
-      },
-      {
-        "type": "terrain",
-        "terrain": "burning-ground",
-        "turns": "burningTurns",
-        "potency": "burningDamage"
-      }
-    ]
+    }
   },
   {
     "id": "frost-nova",
@@ -782,74 +466,51 @@
     "kind": "active",
     "maxLevel": 5,
     "prerequisites": [],
-    "description": "Freeze the ground around you; enemies on it are slowed. Payoff: an enemy that was already Slowed or Rooted freezes solid, Stunned for 1 turn.",
-    "targeting": {
-      "target": "self",
-      "range": 0,
-      "area": {
-        "shape": "radius",
-        "size": 1
-      }
-    },
-    "cooldown": 4,
-    "cost": {
-      "ap": 4,
-      "mana": 8
-    },
-    "attributes": {
-      "damage": {
-        "base": 4,
-        "perLevel": 2
+    "description": "Ice bursts out around you: enemies are Slowed and the ground freezes. Payoff: a Slowed or Rooted enemy is Stunned.",
+    "move": {
+      "shape": {
+        "type": "circle",
+        "radius": 3
       },
-      "slowTurns": {
-        "base": 1,
-        "perLevel": 0.25
+      "power": {
+        "base": 0.9,
+        "perLevel": 0.15
       },
-      "slowHexes": {
-        "base": 1,
-        "perLevel": 0
-      },
-      "frozenTurns": {
-        "base": 2,
-        "perLevel": 0
-      },
-      "frozenSolidTurns": {
-        "base": 1,
-        "perLevel": 0
-      }
-    },
-    "effects": [
-      {
-        "type": "damage",
-        "to": "enemies",
-        "amount": "damage",
-        "kind": "magic",
-        "scalesWith": "int"
-      },
-      {
-        "type": "status",
-        "to": "enemies",
-        "status": "slow",
-        "turns": "slowTurns",
-        "potency": "slowHexes"
-      },
-      {
-        "type": "terrain",
-        "at": "area",
-        "terrain": "frozen-ground",
-        "turns": "frozenTurns"
-      }
-    ],
-    "payoff": {
-      "on": "target",
-      "statuses": ["slow", "root"],
-      "effects": [
+      "windup": 0.16,
+      "recover": 0.26,
+      "stat": "int",
+      "magic": true,
+      "heavy": true,
+      "stagger": 0.4,
+      "push": 0.8,
+      "walk": 0.4,
+      "cooldown": 8,
+      "applies": [
         {
-          "type": "status",
-          "status": "stunned",
-          "turns": "frozenSolidTurns"
+          "status": "slow",
+          "seconds": {
+            "base": 3,
+            "perLevel": 0.5
+          },
+          "potency": 1
         }
-      ]
+      ],
+      "leaves": {
+        "ground": "frozen-ground",
+        "radius": 2.4,
+        "seconds": 5,
+        "potency": 1
+      },
+      "payoff": {
+        "statuses": ["slow", "root"],
+        "applies": [
+          {
+            "status": "stunned",
+            "seconds": 1.8,
+            "potency": 1
+          }
+        ]
+      }
     }
   },
   {
@@ -864,53 +525,36 @@
         "level": 3
       }
     ],
-    "description": "Lightning along a line; charged ground stuns the next unit to step on it. Payoff: half again as much damage to a Marked or Exposed enemy.",
-    "targeting": {
-      "target": "ground",
-      "range": 4,
-      "area": {
-        "shape": "line",
-        "size": 4
-      }
-    },
-    "cooldown": 3,
-    "cost": {
-      "ap": 5,
-      "mana": 10
-    },
-    "attributes": {
-      "damage": {
-        "base": 6,
-        "perLevel": 2
+    "description": "Lightning through everyone in a line. It leaves charged ground where it ends. Payoff: 60% more damage to a Marked or Exposed enemy.",
+    "move": {
+      "shape": {
+        "type": "line",
+        "length": 7,
+        "width": 0.9,
+        "through": true
       },
-      "chargedTurns": {
-        "base": 2,
-        "perLevel": 0
+      "power": {
+        "base": 1.6,
+        "perLevel": 0.18
       },
-      "openingBonus": {
-        "base": 1.5,
-        "perLevel": 0
-      }
-    },
-    "effects": [
-      {
-        "type": "damage",
-        "to": "enemies",
-        "amount": "damage",
-        "kind": "magic",
-        "scalesWith": "int"
+      "windup": 0.3,
+      "recover": 0.3,
+      "stat": "int",
+      "magic": true,
+      "heavy": true,
+      "stagger": 0.5,
+      "walk": 0.3,
+      "cooldown": 7,
+      "leaves": {
+        "ground": "charged-ground",
+        "radius": 1,
+        "seconds": 6,
+        "potency": 1
       },
-      {
-        "type": "terrain",
-        "at": "area",
-        "terrain": "charged-ground",
-        "turns": "chargedTurns"
+      "payoff": {
+        "statuses": ["marked", "exposed"],
+        "power": 1.6
       }
-    ],
-    "payoff": {
-      "on": "target",
-      "statuses": ["marked", "exposed"],
-      "damage": "openingBonus"
     }
   },
   {
@@ -925,50 +569,37 @@
         "level": 1
       }
     ],
-    "description": "Chill one enemy from afar: it is Slowed. No damage. Payoff: while you are Blessed or Inspired, the cold also Roots it for 1 turn.",
-    "targeting": {
-      "target": "enemy",
-      "range": 4,
-      "area": {
-        "shape": "single",
-        "size": 0
-      }
-    },
-    "cooldown": 2,
-    "cost": {
-      "ap": 2,
-      "mana": 3
-    },
-    "attributes": {
-      "slowTurns": {
-        "base": 2,
-        "perLevel": 1
+    "description": "A quick shard of ice that holds an enemy in place.",
+    "move": {
+      "shape": {
+        "type": "line",
+        "length": 8,
+        "width": 0.5
       },
-      "slowHexes": {
-        "base": 1,
-        "perLevel": 0
-      },
-      "rootTurns": {
-        "base": 1,
-        "perLevel": 0
-      }
-    },
-    "effects": [
-      {
-        "type": "status",
-        "status": "slow",
-        "turns": "slowTurns",
-        "potency": "slowHexes"
-      }
-    ],
-    "payoff": {
-      "on": "self",
-      "statuses": ["blessed", "inspired"],
-      "effects": [
+      "power": 0.5,
+      "windup": 0.1,
+      "recover": 0.2,
+      "stat": "int",
+      "shot": "magic",
+      "stagger": 0.2,
+      "walk": 0.6,
+      "cooldown": 7,
+      "applies": [
         {
-          "type": "status",
           "status": "root",
-          "turns": "rootTurns"
+          "seconds": {
+            "base": 2,
+            "perLevel": 0.5
+          },
+          "potency": 1
+        },
+        {
+          "status": "slow",
+          "seconds": {
+            "base": 4,
+            "perLevel": 0.5
+          },
+          "potency": 1
         }
       ]
     }
@@ -981,22 +612,12 @@
     "maxLevel": 1,
     "prerequisites": [],
     "innate": true,
-    "description": "Your weapon strikes deal more damage from an enemy's flank, and more still from behind.",
-    "attributes": {
-      "flankBonus": {
-        "base": 0.15,
-        "perLevel": 0
-      },
-      "rearBonus": {
-        "base": 0.3,
-        "perLevel": 0
-      }
-    },
+    "description": "15% more damage on an enemy's flank, 30% on its back.",
     "passive": [
       {
         "type": "flanking",
-        "flank": "flankBonus",
-        "rear": "rearBonus"
+        "flank": 0.15,
+        "rear": 0.3
       }
     ]
   },
@@ -1007,55 +628,39 @@
     "kind": "active",
     "maxLevel": 5,
     "prerequisites": [],
-    "description": "Strike from behind or a flank for bonus damage. A hit leaves the target Bleeding. Payoff: hitting a Marked or Slowed enemy gives back 1 action point.",
-    "targeting": {
-      "target": "enemy",
-      "range": 1,
-      "area": {
-        "shape": "single",
-        "size": 0
-      }
-    },
-    "cooldown": 1,
-    "cost": {
-      "ap": 3
-    },
-    "attributes": {
-      "flankMultiplier": {
+    "description": "Step in and stab: the target Bleeds. Much stronger from the flank, the back or out of hiding. Payoff: ready again at once on a Marked or Slowed enemy.",
+    "move": {
+      "shape": {
+        "type": "arc",
+        "reach": 1.9,
+        "degrees": 70
+      },
+      "power": 1.1,
+      "windup": 0.1,
+      "recover": 0.2,
+      "heavy": true,
+      "stagger": 0.35,
+      "lunge": 0.8,
+      "walk": 0.5,
+      "cooldown": 4,
+      "behind": {
         "base": 1.5,
         "perLevel": 0.15
       },
-      "bleedPerTurn": {
-        "base": 1,
-        "perLevel": 0.5
-      },
-      "bleedTurns": {
-        "base": 2,
-        "perLevel": 0
-      },
-      "openingRefund": {
-        "base": 1,
-        "perLevel": 0
-      }
-    },
-    "effects": [
-      {
-        "type": "strike",
-        "flankMultiplier": "flankMultiplier",
-        "onHit": [
-          {
-            "type": "status",
-            "status": "bleed",
-            "turns": "bleedTurns",
-            "potency": "bleedPerTurn"
+      "applies": [
+        {
+          "status": "bleed",
+          "seconds": 6,
+          "potency": {
+            "base": 0.5,
+            "perLevel": 0.25
           }
-        ]
+        }
+      ],
+      "payoff": {
+        "statuses": ["marked", "slow"],
+        "readies": true
       }
-    ],
-    "payoff": {
-      "on": "target",
-      "statuses": ["marked", "slow"],
-      "refund": "openingRefund"
     }
   },
   {
@@ -1065,38 +670,29 @@
     "kind": "active",
     "maxLevel": 3,
     "prerequisites": [],
-    "description": "Become untargetable until you act or an enemy moves adjacent. Cannot be used next to an enemy.",
-    "targeting": {
-      "target": "self",
-      "range": 0,
-      "area": {
-        "shape": "single",
-        "size": 0
-      }
-    },
-    "cooldown": 4,
-    "cost": {
-      "ap": 2
-    },
-    "attributes": {
-      "maxTurns": {
-        "base": 1,
-        "perLevel": 1
-      }
-    },
-    "requires": [
-      {
-        "type": "noEnemyAdjacent"
-      }
-    ],
-    "effects": [
-      {
-        "type": "status",
-        "to": "self",
-        "status": "hidden",
-        "turns": "maxTurns"
-      }
-    ]
+    "description": "Vanish: enemies lose you until you strike or are struck.",
+    "move": {
+      "shape": {
+        "type": "single",
+        "range": 0
+      },
+      "power": 0,
+      "windup": 0.1,
+      "recover": 0.1,
+      "side": "allies",
+      "walk": 0.8,
+      "cooldown": 14,
+      "applies": [
+        {
+          "status": "hidden",
+          "seconds": {
+            "base": 3,
+            "perLevel": 1
+          },
+          "potency": 1
+        }
+      ]
+    }
   },
   {
     "id": "poison-blade",
@@ -1110,58 +706,27 @@
         "level": 2
       }
     ],
-    "description": "Coat your weapon: your next hits poison the target. Payoff: while you are Blessed or Inspired, the coating lasts 4 hits instead of 2.",
-    "targeting": {
-      "target": "self",
-      "range": 0,
-      "area": {
-        "shape": "single",
-        "size": 0
-      }
-    },
-    "cooldown": 4,
-    "cost": {
-      "ap": 1
-    },
-    "attributes": {
-      "poisonPerTurn": {
-        "base": 2,
-        "perLevel": 1
+    "description": "Coat your weapon: your next blows poison whoever they strike.",
+    "move": {
+      "shape": {
+        "type": "single",
+        "range": 0
       },
-      "charges": {
-        "base": 2,
-        "perLevel": 0
-      },
-      "coatingTurns": {
-        "base": 3,
-        "perLevel": 0
-      },
-      "steadyCharges": {
-        "base": 4,
-        "perLevel": 0
-      }
-    },
-    "effects": [
-      {
-        "type": "status",
-        "to": "self",
-        "status": "poisoned-blade",
-        "turns": "coatingTurns",
-        "potency": "poisonPerTurn",
-        "charges": "charges"
-      }
-    ],
-    "payoff": {
-      "on": "self",
-      "statuses": ["blessed", "inspired"],
-      "effects": [
+      "power": 0,
+      "windup": 0.12,
+      "recover": 0.1,
+      "side": "allies",
+      "walk": 0.8,
+      "cooldown": 12,
+      "applies": [
         {
-          "type": "status",
-          "to": "self",
           "status": "poisoned-blade",
-          "turns": "coatingTurns",
-          "potency": "poisonPerTurn",
-          "charges": "steadyCharges"
+          "seconds": 10,
+          "potency": {
+            "base": 1,
+            "perLevel": 0.5
+          },
+          "charges": 5
         }
       ]
     }
@@ -1178,60 +743,45 @@
         "level": 3
       }
     ],
-    "description": "A slow, deep cut on one enemy. Payoff: half again as much damage to a Bleeding or Poisoned enemy, and the wound is used up.",
-    "targeting": {
-      "target": "enemy",
-      "range": 1,
-      "area": {
-        "shape": "single",
-        "size": 0
-      }
-    },
-    "cooldown": 3,
-    "cost": {
-      "ap": 5
-    },
-    "attributes": {
-      "damageMultiplier": {
-        "base": 2.4,
-        "perLevel": 0.15
+    "description": "One deep, heavy cut. Payoff: 80% more damage to a Bleeding or Poisoned enemy, which uses the wound up.",
+    "move": {
+      "shape": {
+        "type": "arc",
+        "reach": 1.8,
+        "degrees": 70
       },
-      "woundBonus": {
-        "base": 1.5,
-        "perLevel": 0
+      "power": {
+        "base": 2.4,
+        "perLevel": 0.2
+      },
+      "windup": 0.22,
+      "recover": 0.3,
+      "heavy": true,
+      "stagger": 0.6,
+      "lunge": 0.5,
+      "walk": 0.3,
+      "cooldown": 8,
+      "payoff": {
+        "statuses": ["bleed", "poison"],
+        "power": 1.8,
+        "consumes": true
       }
-    },
-    "effects": [
-      {
-        "type": "strike",
-        "multiplier": "damageMultiplier"
-      }
-    ],
-    "payoff": {
-      "on": "target",
-      "statuses": ["bleed", "poison"],
-      "damage": "woundBonus",
-      "consumes": true
     }
   },
   {
     "id": "shield-block",
     "name": "Shield Block",
-    "kind": "reaction",
+    "kind": "passive",
     "maxLevel": 1,
     "prerequisites": [],
-    "description": "Granted by shields: block part of a frontal hit once per round.",
-    "cooldown": 1,
-    "attributes": {
-      "blockRatio": {
-        "base": 0.5,
-        "perLevel": 0
+    "description": "The shield stops half of a blow from the front, once every 6 seconds.",
+    "passive": [
+      {
+        "type": "block",
+        "share": 0.5,
+        "every": 6
       }
-    },
-    "reaction": {
-      "type": "block",
-      "ratio": "blockRatio"
-    }
+    ]
   },
   {
     "id": "web-spit",
@@ -1239,67 +789,55 @@
     "kind": "active",
     "maxLevel": 1,
     "prerequisites": [],
-    "description": "Monster skill: roots a target for a turn.",
-    "targeting": {
-      "target": "enemy",
-      "range": 3,
-      "area": {
-        "shape": "single",
-        "size": 0
-      }
+    "description": "Spits a web that holds whoever it hits in place.",
+    "move": {
+      "shape": {
+        "type": "line",
+        "length": 6,
+        "width": 0.5
+      },
+      "power": 0,
+      "windup": 0.9,
+      "recover": 0.5,
+      "shot": "magic",
+      "cooldown": 11,
+      "applies": [
+        {
+          "status": "root",
+          "seconds": 1.5,
+          "potency": 1
+        }
+      ]
     },
-    "cooldown": 3,
-    "cost": {
-      "ap": 2
+    "use": {
+      "when": "attack"
     },
-    "attributes": {
-      "rootTurns": {
-        "base": 1,
-        "perLevel": 0
-      }
-    },
-    "effects": [
-      {
-        "type": "status",
-        "status": "root",
-        "turns": "rootTurns"
-      }
-    ]
+    "after": 4
   },
   {
     "id": "ground-slam",
-    "name": "Ground Slam",
+    "name": "Hall Breaker",
     "kind": "active",
     "maxLevel": 1,
     "prerequisites": [],
-    "description": "Monster skill: slams the ground at an adjacent enemy, hurting every enemy around it.",
-    "targeting": {
-      "target": "enemy",
-      "range": 1,
-      "area": {
-        "shape": "radius",
-        "size": 1
-      }
+    "description": "Raises its weapon for a long moment, then breaks the whole hall.",
+    "move": {
+      "shape": {
+        "type": "circle",
+        "radius": 6
+      },
+      "power": 4.2,
+      "windup": 3.4,
+      "recover": 1.6,
+      "cooldown": 20,
+      "stagger": 0.8,
+      "push": 1.2,
+      "heavy": true
     },
-    "cooldown": 3,
-    "cost": {
-      "ap": 4
+    "use": {
+      "when": "attack"
     },
-    "attributes": {
-      "damage": {
-        "base": 6,
-        "perLevel": 0
-      }
-    },
-    "effects": [
-      {
-        "type": "damage",
-        "to": "enemies",
-        "amount": "damage",
-        "kind": "physical",
-        "scalesWith": "str"
-      }
-    ]
+    "after": 9
   },
   {
     "id": "bone-volley",
@@ -1307,34 +845,24 @@
     "kind": "active",
     "maxLevel": 1,
     "prerequisites": [],
-    "description": "Monster skill: a hail of arrows on a patch of ground, hurting every enemy there.",
-    "targeting": {
-      "target": "ground",
-      "range": 4,
-      "area": {
-        "shape": "radius",
-        "size": 1
-      }
+    "description": "Bones rain down on a place.",
+    "move": {
+      "shape": {
+        "type": "spot",
+        "range": 7,
+        "radius": 1.7
+      },
+      "power": 1.2,
+      "windup": 1.7,
+      "recover": 0.7,
+      "cooldown": 12,
+      "stagger": 0.3,
+      "heavy": true
     },
-    "cooldown": 3,
-    "cost": {
-      "ap": 3
+    "use": {
+      "when": "attack"
     },
-    "attributes": {
-      "damage": {
-        "base": 4,
-        "perLevel": 0
-      }
-    },
-    "effects": [
-      {
-        "type": "damage",
-        "to": "enemies",
-        "amount": "damage",
-        "kind": "physical",
-        "scalesWith": "dex"
-      }
-    ]
+    "after": 6
   },
   {
     "id": "war-cry",
@@ -1342,38 +870,29 @@
     "kind": "active",
     "maxLevel": 1,
     "prerequisites": [],
-    "description": "Monster skill: nearby allies gain damage for two turns.",
-    "targeting": {
-      "target": "self",
-      "range": 0,
-      "area": {
-        "shape": "radius",
-        "size": 2
-      }
-    },
-    "cooldown": 4,
-    "cost": {
-      "ap": 2
-    },
-    "attributes": {
-      "damageBonus": {
-        "base": 0.2,
-        "perLevel": 0
+    "description": "Shouts its side on: they deal more damage.",
+    "move": {
+      "shape": {
+        "type": "circle",
+        "radius": 5
       },
-      "durationTurns": {
-        "base": 2,
-        "perLevel": 0
-      }
+      "power": 0,
+      "windup": 0.7,
+      "recover": 0.4,
+      "side": "allies",
+      "cooldown": 20,
+      "applies": [
+        {
+          "status": "rallied",
+          "seconds": 8,
+          "potency": 0.2
+        }
+      ]
     },
-    "effects": [
-      {
-        "type": "status",
-        "to": "allies",
-        "status": "rallied",
-        "turns": "durationTurns",
-        "potency": "damageBonus"
-      }
-    ]
+    "use": {
+      "when": "fighting"
+    },
+    "after": 5
   },
   {
     "id": "mend-bones",
@@ -1381,33 +900,24 @@
     "kind": "active",
     "maxLevel": 1,
     "prerequisites": [],
-    "description": "Monster skill: heals an undead ally.",
-    "targeting": {
-      "target": "ally",
-      "range": 3,
-      "area": {
-        "shape": "single",
-        "size": 0
+    "description": "Puts a wounded ally back together.",
+    "move": {
+      "shape": {
+        "type": "single",
+        "range": 6
       },
-      "tag": "undead"
+      "power": 0,
+      "windup": 1.4,
+      "recover": 0.5,
+      "side": "allies",
+      "heals": 0.2,
+      "cooldown": 8
     },
-    "cooldown": 2,
-    "cost": {
-      "ap": 2
+    "use": {
+      "when": "hurt",
+      "below": 0.6
     },
-    "attributes": {
-      "heal": {
-        "base": 8,
-        "perLevel": 0
-      }
-    },
-    "effects": [
-      {
-        "type": "heal",
-        "amount": "heal",
-        "scalesWith": "spi"
-      }
-    ]
+    "after": 3
   },
   {
     "id": "venom-bite",
@@ -1415,47 +925,30 @@
     "kind": "active",
     "maxLevel": 1,
     "prerequisites": [],
-    "description": "Monster skill: a bite that poisons its target.",
-    "targeting": {
-      "target": "enemy",
-      "range": 1,
-      "area": {
-        "shape": "single",
-        "size": 0
-      }
-    },
-    "cooldown": 2,
-    "cost": {
-      "ap": 3
-    },
-    "attributes": {
-      "damageMultiplier": {
-        "base": 1,
-        "perLevel": 0
+    "description": "A bite that poisons.",
+    "move": {
+      "shape": {
+        "type": "arc",
+        "reach": 1.4,
+        "degrees": 80
       },
-      "poisonPerTurn": {
-        "base": 2,
-        "perLevel": 0
-      },
-      "poisonTurns": {
-        "base": 3,
-        "perLevel": 0
-      }
+      "power": 1,
+      "windup": 0.8,
+      "recover": 0.6,
+      "cooldown": 8,
+      "stagger": 0.1,
+      "applies": [
+        {
+          "status": "poison",
+          "seconds": 8,
+          "potency": 1
+        }
+      ]
     },
-    "effects": [
-      {
-        "type": "strike",
-        "multiplier": "damageMultiplier",
-        "onHit": [
-          {
-            "type": "status",
-            "status": "poison",
-            "turns": "poisonTurns",
-            "potency": "poisonPerTurn"
-          }
-        ]
-      }
-    ]
+    "use": {
+      "when": "attack"
+    },
+    "after": 2
   },
   {
     "id": "bone-shield",
@@ -1463,58 +956,45 @@
     "kind": "active",
     "maxLevel": 1,
     "prerequisites": [],
-    "description": "Monster skill: a shell of bone that reduces the damage it takes for a few turns.",
-    "targeting": {
-      "target": "self",
-      "range": 0,
-      "area": {
-        "shape": "single",
-        "size": 0
-      }
-    },
-    "cooldown": 4,
-    "cost": {
-      "ap": 2
-    },
-    "attributes": {
-      "damageReduction": {
-        "base": 0.3,
-        "perLevel": 0
+    "description": "Bones close round it: it takes less damage for a while.",
+    "move": {
+      "shape": {
+        "type": "single",
+        "range": 0
       },
-      "durationTurns": {
-        "base": 2,
-        "perLevel": 0
-      }
+      "power": 0,
+      "windup": 0.6,
+      "recover": 0.3,
+      "side": "allies",
+      "cooldown": 18,
+      "applies": [
+        {
+          "status": "bone-shield",
+          "seconds": 7,
+          "potency": 0.3
+        }
+      ]
     },
-    "effects": [
-      {
-        "type": "status",
-        "to": "self",
-        "status": "bone-shield",
-        "turns": "durationTurns",
-        "potency": "damageReduction"
-      }
-    ]
+    "use": {
+      "when": "fighting"
+    },
+    "after": 4
   },
   {
     "id": "guard-leader",
     "name": "Guard",
     "job": "shieldbearer",
-    "kind": "reaction",
+    "kind": "passive",
     "maxLevel": 1,
     "prerequisites": [],
-    "description": "When an enemy strikes at the leader and the leader has no block ready, rush to the leader's side and take the strike instead. Once per round.",
-    "cooldown": 1,
-    "attributes": {
-      "range": {
-        "base": 2,
-        "perLevel": 0
+    "description": "Allies up to 2 hexes away take 10% less damage.",
+    "passive": [
+      {
+        "type": "guardZone",
+        "radius": 2,
+        "reduction": 0.1
       }
-    },
-    "reaction": {
-      "type": "intercept",
-      "range": "range"
-    }
+    ]
   },
   {
     "id": "exploit-weakness",
@@ -1523,37 +1003,27 @@
     "kind": "active",
     "maxLevel": 5,
     "prerequisites": [],
-    "description": "When an enemy is Weak, strike it for heavy damage.",
-    "targeting": {
-      "target": "enemy",
-      "range": 1,
-      "area": {
-        "shape": "single",
-        "size": 0
-      }
+    "description": "When you leave an enemy Weak, rushes in and strikes it hard.",
+    "move": {
+      "shape": {
+        "type": "dash",
+        "length": 5,
+        "width": 0.8
+      },
+      "power": {
+        "base": 2.0,
+        "perLevel": 0.2
+      },
+      "windup": 0.2,
+      "recover": 0.4,
+      "stagger": 0.7,
+      "push": 0.6,
+      "heavy": true
     },
-    "cooldown": 2,
-    "cost": {
-      "ap": 3
-    },
-    "attributes": {
-      "damageMultiplier": {
-        "base": 1.6,
-        "perLevel": 0.15
-      }
-    },
-    "trigger": [
-      {
-        "type": "targetHasStatus",
-        "statuses": ["weak"]
-      }
-    ],
-    "effects": [
-      {
-        "type": "strike",
-        "multiplier": "damageMultiplier"
-      }
-    ]
+    "use": {
+      "when": "answer",
+      "statuses": ["weak"]
+    }
   },
   {
     "id": "bulwark",
@@ -1562,17 +1032,14 @@
     "kind": "passive",
     "maxLevel": 5,
     "prerequisites": [],
-    "description": "More max HP.",
-    "attributes": {
-      "hpBonus": {
-        "base": 8,
-        "perLevel": 4
-      }
-    },
+    "description": "More health: 8, and 4 more per level.",
     "passive": [
       {
         "type": "maxHp",
-        "amount": "hpBonus"
+        "amount": {
+          "base": 8,
+          "perLevel": 4
+        }
       }
     ]
   },
@@ -1580,7 +1047,7 @@
     "id": "shield-wall",
     "name": "Shield Wall",
     "job": "shieldbearer",
-    "kind": "passive",
+    "kind": "active",
     "maxLevel": 5,
     "prerequisites": [
       {
@@ -1588,24 +1055,27 @@
         "level": 1
       }
     ],
-    "description": "Allies next to the Shieldbearer take less damage from weapon strikes.",
-    "attributes": {
-      "radius": {
-        "base": 1,
-        "perLevel": 0
+    "description": "When a big blow is coming, raises the shield: whoever stands behind it is nearly unharmed.",
+    "move": {
+      "shape": {
+        "type": "circle",
+        "radius": 0
       },
-      "damageReduction": {
-        "base": 0.1,
-        "perLevel": 0.025
+      "power": 0,
+      "windup": 0.15,
+      "recover": 0.2,
+      "brace": {
+        "reach": 2.4,
+        "degrees": 110,
+        "damageTaken": {
+          "base": 0.14,
+          "perLevel": -0.02
+        }
       }
     },
-    "passive": [
-      {
-        "type": "guardZone",
-        "radius": "radius",
-        "reduction": "damageReduction"
-      }
-    ]
+    "use": {
+      "when": "shelter"
+    }
   },
   {
     "id": "challenge",
@@ -1619,37 +1089,28 @@
         "level": 2
       }
     ],
-    "description": "When an enemy stands next to the leader, challenge it: for a turn it can attack nobody but the Shieldbearer.",
-    "targeting": {
-      "target": "enemy",
-      "range": 3,
-      "area": {
-        "shape": "single",
-        "size": 0
-      }
+    "description": "When an enemy crowds an ally, draws it away for 5 seconds.",
+    "move": {
+      "shape": {
+        "type": "single",
+        "range": 3.5
+      },
+      "power": 0,
+      "windup": 0.3,
+      "recover": 0.3,
+      "cooldown": 14,
+      "applies": [
+        {
+          "status": "challenged",
+          "seconds": 5,
+          "potency": 1
+        }
+      ]
     },
-    "cooldown": 3,
-    "cost": {
-      "ap": 2
-    },
-    "attributes": {
-      "durationTurns": {
-        "base": 1,
-        "perLevel": 0
-      }
-    },
-    "trigger": [
-      {
-        "type": "targetAdjacentToLeader"
-      }
-    ],
-    "effects": [
-      {
-        "type": "status",
-        "status": "challenged",
-        "turns": "durationTurns"
-      }
-    ]
+    "use": {
+      "when": "attack",
+      "crowding": true
+    }
   },
   {
     "id": "shield-bash",
@@ -1663,47 +1124,27 @@
         "level": 2
       }
     ],
-    "description": "When an enemy is Slowed, Rooted or Stunned, strike it and shove it back a hex.",
-    "targeting": {
-      "target": "enemy",
-      "range": 1,
-      "area": {
-        "shape": "single",
-        "size": 0
-      }
-    },
-    "cooldown": 2,
-    "cost": {
-      "ap": 3
-    },
-    "attributes": {
-      "damageMultiplier": {
-        "base": 1.2,
-        "perLevel": 0.1
+    "description": "When you Slow, Root or Stun an enemy, knocks it down and back.",
+    "move": {
+      "shape": {
+        "type": "dash",
+        "length": 3.5,
+        "width": 0.8
       },
-      "pushDistance": {
-        "base": 1,
-        "perLevel": 0
-      }
+      "power": {
+        "base": 1.6,
+        "perLevel": 0.15
+      },
+      "windup": 0.2,
+      "recover": 0.4,
+      "heavy": true,
+      "stagger": 0.7,
+      "push": 1.2
     },
-    "trigger": [
-      {
-        "type": "targetHasStatus",
-        "statuses": ["slow", "root", "stunned"]
-      }
-    ],
-    "effects": [
-      {
-        "type": "strike",
-        "multiplier": "damageMultiplier",
-        "onHit": [
-          {
-            "type": "push",
-            "distance": "pushDistance"
-          }
-        ]
-      }
-    ]
+    "use": {
+      "when": "answer",
+      "statuses": ["slow", "root", "stunned"]
+    }
   },
   {
     "id": "sunder",
@@ -1717,46 +1158,32 @@
         "level": 1
       }
     ],
-    "description": "When the leader has a skill that pays off on an Exposed enemy and an enemy in reach is not Exposed, batter its guard open: it is Exposed and takes more damage for 3 turns. The enemy the leader fights comes first.",
-    "targeting": {
-      "target": "enemy",
-      "range": 1,
-      "area": {
-        "shape": "single",
-        "size": 0
-      }
-    },
-    "cooldown": 3,
-    "cost": {
-      "ap": 2
-    },
-    "attributes": {
-      "damageTakenBonus": {
-        "base": 0.1,
-        "perLevel": 0.05
+    "description": "Now and then cracks an enemy's armor when you have a skill for it: it is Exposed.",
+    "move": {
+      "shape": {
+        "type": "arc",
+        "reach": 1.8,
+        "degrees": 110
       },
-      "exposedTurns": {
-        "base": 3,
-        "perLevel": 0
-      }
+      "power": 0.4,
+      "windup": 0.4,
+      "recover": 0.4,
+      "stagger": 0.5,
+      "applies": [
+        {
+          "status": "exposed",
+          "seconds": 6,
+          "potency": {
+            "base": 0.15,
+            "perLevel": 0.05
+          }
+        }
+      ],
+      "heavy": true
     },
-    "trigger": [
-      {
-        "type": "leaderExploits"
-      },
-      {
-        "type": "targetLacksStatus",
-        "statuses": ["exposed"]
-      }
-    ],
-    "effects": [
-      {
-        "type": "status",
-        "status": "exposed",
-        "turns": "exposedTurns",
-        "potency": "damageTakenBonus"
-      }
-    ]
+    "use": {
+      "when": "open"
+    }
   },
   {
     "id": "gash",
@@ -1770,46 +1197,31 @@
         "level": 1
       }
     ],
-    "description": "When the leader has a skill that pays off on a Bleeding enemy and an enemy in reach is not Bleeding, cut it open: it is Bleeding for 3 turns. The enemy the leader fights comes first.",
-    "targeting": {
-      "target": "enemy",
-      "range": 1,
-      "area": {
-        "shape": "single",
-        "size": 0
-      }
-    },
-    "cooldown": 3,
-    "cost": {
-      "ap": 2
-    },
-    "attributes": {
-      "bleedPerTurn": {
-        "base": 2,
-        "perLevel": 1
+    "description": "Now and then opens a wound when you have a skill for it: the enemy Bleeds.",
+    "move": {
+      "shape": {
+        "type": "arc",
+        "reach": 1.8,
+        "degrees": 90
       },
-      "bleedTurns": {
-        "base": 3,
-        "perLevel": 0
-      }
+      "power": 0.5,
+      "windup": 0.4,
+      "recover": 0.4,
+      "stagger": 0.3,
+      "applies": [
+        {
+          "status": "bleed",
+          "seconds": 7,
+          "potency": {
+            "base": 1,
+            "perLevel": 0.5
+          }
+        }
+      ]
     },
-    "trigger": [
-      {
-        "type": "leaderExploits"
-      },
-      {
-        "type": "targetLacksStatus",
-        "statuses": ["bleed"]
-      }
-    ],
-    "effects": [
-      {
-        "type": "status",
-        "status": "bleed",
-        "turns": "bleedTurns",
-        "potency": "bleedPerTurn"
-      }
-    ]
+    "use": {
+      "when": "open"
+    }
   },
   {
     "id": "suppressing-fire",
@@ -1818,51 +1230,35 @@
     "kind": "active",
     "maxLevel": 5,
     "prerequisites": [],
-    "description": "When an enemy that attacks from range has the leader in its reach, shoot at it: hit or miss, it is Suppressed and hits less often for 2 turns.",
-    "targeting": {
-      "target": "enemy",
-      "range": 5,
-      "area": {
-        "shape": "single",
-        "size": 0
-      }
-    },
-    "cooldown": 2,
-    "cost": {
-      "ap": 3
-    },
-    "attributes": {
-      "damageMultiplier": {
-        "base": 0.5,
+    "description": "Pins an enemy down now and then: it deals less damage for a while.",
+    "move": {
+      "shape": {
+        "type": "single",
+        "range": 7
+      },
+      "power": {
+        "base": 0.7,
         "perLevel": 0.05
       },
-      "hitPenalty": {
-        "base": 0.2,
-        "perLevel": 0.05
-      },
-      "suppressedTurns": {
-        "base": 2,
-        "perLevel": 0
-      }
+      "windup": 0.5,
+      "recover": 0.4,
+      "shot": "arrow",
+      "stagger": 0.3,
+      "cooldown": 13,
+      "applies": [
+        {
+          "status": "suppressed",
+          "seconds": 5,
+          "potency": {
+            "base": 0.2,
+            "perLevel": 0.05
+          }
+        }
+      ]
     },
-    "trigger": [
-      {
-        "type": "targetThreatensLeader",
-        "minReach": 3
-      }
-    ],
-    "effects": [
-      {
-        "type": "strike",
-        "multiplier": "damageMultiplier"
-      },
-      {
-        "type": "status",
-        "status": "suppressed",
-        "turns": "suppressedTurns",
-        "potency": "hitPenalty"
-      }
-    ]
+    "use": {
+      "when": "attack"
+    }
   },
   {
     "id": "leave-him-alone",
@@ -1876,49 +1272,31 @@
         "level": 1
       }
     ],
-    "description": "When the leader fights at range and an enemy stands next to them, shoot that enemy: a hit knocks it back.",
-    "targeting": {
-      "target": "enemy",
-      "range": 5,
-      "area": {
-        "shape": "single",
-        "size": 0
-      }
-    },
-    "cooldown": 2,
-    "cost": {
-      "ap": 3
-    },
-    "attributes": {
-      "damageMultiplier": {
+    "description": "When an enemy crowds an ally, shoots it back.",
+    "move": {
+      "shape": {
+        "type": "single",
+        "range": 7
+      },
+      "power": {
         "base": 0.8,
         "perLevel": 0.1
       },
-      "knockback": {
+      "windup": 0.45,
+      "recover": 0.4,
+      "shot": "arrow",
+      "heavy": true,
+      "stagger": 0.5,
+      "push": {
         "base": 1,
-        "perLevel": 0.5
-      }
-    },
-    "trigger": [
-      {
-        "type": "leaderIsRanged"
+        "perLevel": 0.3
       },
-      {
-        "type": "targetAdjacentToLeader"
-      }
-    ],
-    "effects": [
-      {
-        "type": "strike",
-        "multiplier": "damageMultiplier",
-        "onHit": [
-          {
-            "type": "push",
-            "distance": "knockback"
-          }
-        ]
-      }
-    ]
+      "cooldown": 10
+    },
+    "use": {
+      "when": "attack",
+      "crowding": true
+    }
   },
   {
     "id": "wounded-prey",
@@ -1927,37 +1305,27 @@
     "kind": "active",
     "maxLevel": 5,
     "prerequisites": [],
-    "description": "When an enemy is Bleeding or Poisoned, shoot it for heavy damage.",
-    "targeting": {
-      "target": "enemy",
-      "range": 5,
-      "area": {
-        "shape": "single",
-        "size": 0
-      }
+    "description": "When you make an enemy Bleed or poison it, shoots it hard.",
+    "move": {
+      "shape": {
+        "type": "single",
+        "range": 8
+      },
+      "power": {
+        "base": 1.8,
+        "perLevel": 0.2
+      },
+      "windup": 0.35,
+      "recover": 0.4,
+      "shot": "arrow",
+      "stagger": 0.5,
+      "push": 0.5,
+      "heavy": true
     },
-    "cooldown": 2,
-    "cost": {
-      "ap": 3
-    },
-    "attributes": {
-      "damageMultiplier": {
-        "base": 1.5,
-        "perLevel": 0.15
-      }
-    },
-    "trigger": [
-      {
-        "type": "targetHasStatus",
-        "statuses": ["bleed", "poison"]
-      }
-    ],
-    "effects": [
-      {
-        "type": "strike",
-        "multiplier": "damageMultiplier"
-      }
-    ]
+    "use": {
+      "when": "answer",
+      "statuses": ["bleed", "poison"]
+    }
   },
   {
     "id": "sitting-duck",
@@ -1971,37 +1339,26 @@
         "level": 2
       }
     ],
-    "description": "When an enemy is Provoked, Slowed, Rooted or Stunned, shoot it for heavy damage.",
-    "targeting": {
-      "target": "enemy",
-      "range": 5,
-      "area": {
-        "shape": "single",
-        "size": 0
-      }
+    "description": "When you Provoke, Slow, Root or Stun an enemy, shoots it hard.",
+    "move": {
+      "shape": {
+        "type": "single",
+        "range": 8
+      },
+      "power": {
+        "base": 1.7,
+        "perLevel": 0.15
+      },
+      "windup": 0.35,
+      "recover": 0.4,
+      "shot": "arrow",
+      "heavy": true,
+      "stagger": 0.4
     },
-    "cooldown": 2,
-    "cost": {
-      "ap": 3
-    },
-    "attributes": {
-      "damageMultiplier": {
-        "base": 1.4,
-        "perLevel": 0.1
-      }
-    },
-    "trigger": [
-      {
-        "type": "targetHasStatus",
-        "statuses": ["taunted", "slow", "root", "stunned"]
-      }
-    ],
-    "effects": [
-      {
-        "type": "strike",
-        "multiplier": "damageMultiplier"
-      }
-    ]
+    "use": {
+      "when": "answer",
+      "statuses": ["taunted", "slow", "root", "stunned"]
+    }
   },
   {
     "id": "crossfire",
@@ -2010,22 +1367,18 @@
     "kind": "passive",
     "maxLevel": 3,
     "prerequisites": [],
-    "description": "Shots deal more damage from an enemy's flank, and more still from behind.",
-    "attributes": {
-      "flankBonus": {
-        "base": 0.1,
-        "perLevel": 0.05
-      },
-      "rearBonus": {
-        "base": 0.2,
-        "perLevel": 0.05
-      }
-    },
+    "description": "More damage on an enemy's flank (10%) or back (20%), 5% more per level.",
     "passive": [
       {
         "type": "flanking",
-        "flank": "flankBonus",
-        "rear": "rearBonus"
+        "flank": {
+          "base": 0.1,
+          "perLevel": 0.05
+        },
+        "rear": {
+          "base": 0.2,
+          "perLevel": 0.05
+        }
       }
     ]
   },
@@ -2041,41 +1394,27 @@
         "level": 1
       }
     ],
-    "description": "When an enemy has less than 30% of its HP left, shoot it for heavy damage.",
-    "targeting": {
-      "target": "enemy",
-      "range": 5,
-      "area": {
-        "shape": "single",
-        "size": 0
-      }
-    },
-    "cooldown": 2,
-    "cost": {
-      "ap": 4
-    },
-    "attributes": {
-      "damageMultiplier": {
-        "base": 1.4,
+    "description": "Finishes an enemy that has less than 30% of its health left.",
+    "move": {
+      "shape": {
+        "type": "single",
+        "range": 8
+      },
+      "power": {
+        "base": 1.6,
         "perLevel": 0.2
       },
-      "threshold": {
-        "base": 0.3,
-        "perLevel": 0
-      }
+      "windup": 0.6,
+      "recover": 0.4,
+      "shot": "arrow",
+      "heavy": true,
+      "stagger": 0.3,
+      "cooldown": 9
     },
-    "trigger": [
-      {
-        "type": "targetHpBelow",
-        "ratio": "threshold"
-      }
-    ],
-    "effects": [
-      {
-        "type": "strike",
-        "multiplier": "damageMultiplier"
-      }
-    ]
+    "use": {
+      "when": "attack",
+      "below": 0.3
+    }
   },
   {
     "id": "mark-target",
@@ -2084,41 +1423,27 @@
     "kind": "active",
     "maxLevel": 1,
     "prerequisites": [],
-    "description": "When the leader has a skill that pays off on a Marked enemy and an enemy is not Marked, point it out: it is Marked for 3 turns. The enemy the leader fights comes first, then one the leader can get at.",
-    "targeting": {
-      "target": "enemy",
-      "range": 5,
-      "area": {
-        "shape": "single",
-        "size": 0
-      }
-    },
-    "cooldown": 2,
-    "cost": {
-      "ap": 1
-    },
-    "attributes": {
-      "markedTurns": {
-        "base": 3,
-        "perLevel": 0
-      }
-    },
-    "trigger": [
-      {
-        "type": "leaderExploits"
+    "description": "Now and then points an enemy out when you have a skill for it: it is Marked.",
+    "move": {
+      "shape": {
+        "type": "single",
+        "range": 8
       },
-      {
-        "type": "targetLacksStatus",
-        "statuses": ["marked"]
-      }
-    ],
-    "effects": [
-      {
-        "type": "status",
-        "status": "marked",
-        "turns": "markedTurns"
-      }
-    ]
+      "power": 0.2,
+      "windup": 0.35,
+      "recover": 0.3,
+      "shot": "arrow",
+      "applies": [
+        {
+          "status": "marked",
+          "seconds": 8,
+          "potency": 1
+        }
+      ]
+    },
+    "use": {
+      "when": "open"
+    }
   },
   {
     "id": "crippling-shot",
@@ -2132,41 +1457,31 @@
         "level": 1
       }
     ],
-    "description": "When the leader has a skill that pays off on a Weak enemy and an enemy is not Weak, shoot at its weapon arm: no damage, but it is Weak for 2 turns (3 at level 2). The enemy the leader fights comes first, then one the leader can get at.",
-    "targeting": {
-      "target": "enemy",
-      "range": 5,
-      "area": {
-        "shape": "single",
-        "size": 0
-      }
-    },
-    "cooldown": 4,
-    "cost": {
-      "ap": 2
-    },
-    "attributes": {
-      "weakTurns": {
-        "base": 2,
-        "perLevel": 1
-      }
-    },
-    "trigger": [
-      {
-        "type": "leaderExploits"
+    "description": "Now and then leaves an enemy Weak when you have a skill for it.",
+    "move": {
+      "shape": {
+        "type": "single",
+        "range": 8
       },
-      {
-        "type": "targetLacksStatus",
-        "statuses": ["weak"]
-      }
-    ],
-    "effects": [
-      {
-        "type": "status",
-        "status": "weak",
-        "turns": "weakTurns"
-      }
-    ]
+      "power": 0.5,
+      "windup": 0.4,
+      "recover": 0.3,
+      "shot": "arrow",
+      "stagger": 0.3,
+      "applies": [
+        {
+          "status": "weak",
+          "seconds": {
+            "base": 5,
+            "perLevel": 1
+          },
+          "potency": 1
+        }
+      ]
+    },
+    "use": {
+      "when": "open"
+    }
   },
   {
     "id": "mend",
@@ -2175,46 +1490,26 @@
     "kind": "active",
     "maxLevel": 5,
     "prerequisites": [],
-    "description": "When the leader has less than half of their HP left, heal them.",
-    "targeting": {
-      "target": "ally",
-      "range": 4,
-      "area": {
-        "shape": "single",
-        "size": 0
-      }
-    },
-    "cooldown": 2,
-    "cost": {
-      "ap": 3,
-      "mana": 5
-    },
-    "attributes": {
-      "heal": {
-        "base": 12,
-        "perLevel": 4
+    "description": "Heals an ally who has less than 70% of their health.",
+    "move": {
+      "shape": {
+        "type": "single",
+        "range": 6
       },
-      "threshold": {
-        "base": 0.5,
-        "perLevel": 0
-      }
-    },
-    "trigger": [
-      {
-        "type": "targetIsLeader"
+      "power": 0,
+      "windup": 0.7,
+      "recover": 0.3,
+      "heals": {
+        "base": 0.29,
+        "perLevel": 0.03
       },
-      {
-        "type": "targetHpBelow",
-        "ratio": "threshold"
-      }
-    ],
-    "effects": [
-      {
-        "type": "heal",
-        "amount": "heal",
-        "scalesWith": "spi"
-      }
-    ]
+      "cooldown": 7,
+      "side": "allies"
+    },
+    "use": {
+      "when": "hurt",
+      "below": 0.7
+    }
   },
   {
     "id": "succor",
@@ -2228,43 +1523,26 @@
         "level": 2
       }
     ],
-    "description": "When an ally has less than 40% of their HP left, heal them.",
-    "targeting": {
-      "target": "ally",
-      "range": 3,
-      "area": {
-        "shape": "single",
-        "size": 0
-      }
-    },
-    "cooldown": 2,
-    "cost": {
-      "ap": 3,
-      "mana": 4
-    },
-    "attributes": {
-      "heal": {
-        "base": 8,
-        "perLevel": 3
+    "description": "A quick heal for an ally in real danger, below 40% of their health.",
+    "move": {
+      "shape": {
+        "type": "single",
+        "range": 5
       },
-      "threshold": {
-        "base": 0.4,
-        "perLevel": 0
-      }
+      "power": 0,
+      "windup": 0.35,
+      "recover": 0.3,
+      "side": "allies",
+      "heals": {
+        "base": 0.18,
+        "perLevel": 0.03
+      },
+      "cooldown": 14
     },
-    "trigger": [
-      {
-        "type": "targetHpBelow",
-        "ratio": "threshold"
-      }
-    ],
-    "effects": [
-      {
-        "type": "heal",
-        "amount": "heal",
-        "scalesWith": "spi"
-      }
-    ]
+    "use": {
+      "when": "hurt",
+      "below": 0.4
+    }
   },
   {
     "id": "purify",
@@ -2273,45 +1551,26 @@
     "kind": "active",
     "maxLevel": 3,
     "prerequisites": [],
-    "description": "When the leader is Poisoned, Bleeding, Slowed, Rooted, Stunned or Weak, lift those ailments and heal them a little.",
-    "targeting": {
-      "target": "ally",
-      "range": 4,
-      "area": {
-        "shape": "single",
-        "size": 0
-      }
-    },
-    "cooldown": 2,
-    "cost": {
-      "ap": 2,
-      "mana": 3
-    },
-    "attributes": {
-      "heal": {
-        "base": 4,
-        "perLevel": 2
-      }
-    },
-    "trigger": [
-      {
-        "type": "targetIsLeader"
+    "description": "Takes poison, bleeding and everything that holds an ally back away, and heals a little.",
+    "move": {
+      "shape": {
+        "type": "single",
+        "range": 6
       },
-      {
-        "type": "targetHasStatus",
-        "statuses": ["poison", "bleed", "slow", "root", "stunned", "weak"]
-      }
-    ],
-    "effects": [
-      {
-        "type": "cleanse",
-        "statuses": ["poison", "bleed", "slow", "root", "stunned", "weak"]
+      "power": 0,
+      "windup": 0.4,
+      "recover": 0.3,
+      "side": "allies",
+      "heals": {
+        "base": 0.06,
+        "perLevel": 0.03
       },
-      {
-        "type": "heal",
-        "amount": "heal"
-      }
-    ]
+      "cooldown": 10,
+      "cleanses": ["poison", "bleed", "burning", "slow", "root", "stunned", "weak"]
+    },
+    "use": {
+      "when": "ailing"
+    }
   },
   {
     "id": "ward",
@@ -2325,51 +1584,31 @@
         "level": 1
       }
     ],
-    "description": "When the leader has less than three quarters of their HP left, ward them: they take less damage for 2 turns.",
-    "targeting": {
-      "target": "ally",
-      "range": 4,
-      "area": {
-        "shape": "single",
-        "size": 0
-      }
-    },
-    "cooldown": 4,
-    "cost": {
-      "ap": 2,
-      "mana": 4
-    },
-    "attributes": {
-      "damageReduction": {
-        "base": 0.15,
-        "perLevel": 0.05
+    "description": "Wards an ally in the thick of the fight: they take less damage.",
+    "move": {
+      "shape": {
+        "type": "single",
+        "range": 6
       },
-      "durationTurns": {
-        "base": 2,
-        "perLevel": 0
-      },
-      "threshold": {
-        "base": 0.75,
-        "perLevel": 0
-      }
+      "power": 0,
+      "windup": 0.5,
+      "recover": 0.3,
+      "side": "allies",
+      "cooldown": 16,
+      "applies": [
+        {
+          "status": "warded",
+          "seconds": 7,
+          "potency": {
+            "base": 0.15,
+            "perLevel": 0.05
+          }
+        }
+      ]
     },
-    "trigger": [
-      {
-        "type": "targetIsLeader"
-      },
-      {
-        "type": "targetHpBelow",
-        "ratio": "threshold"
-      }
-    ],
-    "effects": [
-      {
-        "type": "status",
-        "status": "warded",
-        "turns": "durationTurns",
-        "potency": "damageReduction"
-      }
-    ]
+    "use": {
+      "when": "fighting"
+    }
   },
   {
     "id": "rebuke",
@@ -2378,38 +1617,24 @@
     "kind": "active",
     "maxLevel": 3,
     "prerequisites": [],
-    "description": "When an enemy stands next to the leader, sear it with holy light.",
-    "targeting": {
-      "target": "enemy",
-      "range": 3,
-      "area": {
-        "shape": "single",
-        "size": 0
-      }
+    "description": "Strikes with light from a distance.",
+    "move": {
+      "shape": {
+        "type": "single",
+        "range": 5
+      },
+      "power": {
+        "base": 0.7,
+        "perLevel": 0.1
+      },
+      "windup": 0.5,
+      "recover": 0.5,
+      "shot": "magic",
+      "stagger": 0.1
     },
-    "cooldown": 2,
-    "cost": {
-      "ap": 2,
-      "mana": 2
-    },
-    "attributes": {
-      "damage": {
-        "base": 4,
-        "perLevel": 2
-      }
-    },
-    "trigger": [
-      {
-        "type": "targetAdjacentToLeader"
-      }
-    ],
-    "effects": [
-      {
-        "type": "damage",
-        "amount": "damage",
-        "kind": "magic"
-      }
-    ]
+    "use": {
+      "when": "attack"
+    }
   },
   {
     "id": "condemn",
@@ -2423,40 +1648,27 @@
         "level": 2
       }
     ],
-    "description": "When an enemy is Weak, Rooted or Stunned, call holy fire down on it for heavy damage.",
-    "targeting": {
-      "target": "enemy",
-      "range": 3,
-      "area": {
-        "shape": "single",
-        "size": 0
-      }
+    "description": "When you leave an enemy Weak, Rooted or Stunned, strikes it with light.",
+    "move": {
+      "shape": {
+        "type": "single",
+        "range": 7
+      },
+      "power": {
+        "base": 1.7,
+        "perLevel": 0.2
+      },
+      "windup": 0.4,
+      "recover": 0.4,
+      "stat": "spi",
+      "shot": "magic",
+      "heavy": true,
+      "stagger": 0.4
     },
-    "cooldown": 2,
-    "cost": {
-      "ap": 3,
-      "mana": 5
-    },
-    "attributes": {
-      "damage": {
-        "base": 8,
-        "perLevel": 3
-      }
-    },
-    "trigger": [
-      {
-        "type": "targetHasStatus",
-        "statuses": ["weak", "root", "stunned"]
-      }
-    ],
-    "effects": [
-      {
-        "type": "damage",
-        "amount": "damage",
-        "kind": "magic",
-        "scalesWith": "spi"
-      }
-    ]
+    "use": {
+      "when": "answer",
+      "statuses": ["weak", "root", "stunned"]
+    }
   },
   {
     "id": "benediction",
@@ -2465,50 +1677,32 @@
     "kind": "active",
     "maxLevel": 3,
     "prerequisites": [],
-    "description": "When the leader has a skill that pays off while Blessed and is not Blessed, bless them: they deal more damage and hit more often for 2 turns.",
-    "targeting": {
-      "target": "ally",
-      "range": 4,
-      "area": {
-        "shape": "single",
-        "size": 0
-      }
-    },
-    "cooldown": 4,
-    "cost": {
-      "ap": 2,
-      "mana": 4
-    },
-    "attributes": {
-      "damageBonus": {
-        "base": 0.1,
-        "perLevel": 0.05
+    "description": "Blesses an ally who is fighting: they deal more damage.",
+    "move": {
+      "shape": {
+        "type": "single",
+        "range": 6
       },
-      "durationTurns": {
-        "base": 2,
-        "perLevel": 0
-      }
+      "power": 0,
+      "windup": 0.5,
+      "recover": 0.3,
+      "side": "allies",
+      "cooldown": 18,
+      "applies": [
+        {
+          "status": "blessed",
+          "seconds": 8,
+          "potency": {
+            "base": 0.12,
+            "perLevel": 0.05
+          }
+        }
+      ]
     },
-    "trigger": [
-      {
-        "type": "leaderExploits"
-      },
-      {
-        "type": "targetIsLeader"
-      },
-      {
-        "type": "targetLacksStatus",
-        "statuses": ["blessed"]
-      }
-    ],
-    "effects": [
-      {
-        "type": "status",
-        "status": "blessed",
-        "turns": "durationTurns",
-        "potency": "damageBonus"
-      }
-    ]
+    "use": {
+      "when": "fighting"
+    },
+    "after": 4
   },
   {
     "id": "exhort",
@@ -2522,50 +1716,32 @@
         "level": 1
       }
     ],
-    "description": "When the leader has a skill that pays off while Inspired and is not Inspired, urge them on: they are Inspired and have 1 more action point on their next turn (2 at level 2).",
-    "targeting": {
-      "target": "ally",
-      "range": 4,
-      "area": {
-        "shape": "single",
-        "size": 0
-      }
-    },
-    "cooldown": 3,
-    "cost": {
-      "ap": 2,
-      "mana": 3
-    },
-    "attributes": {
-      "extraActionPoints": {
-        "base": 1,
-        "perLevel": 1
+    "description": "Spurs an ally who is fighting on: their skills come back faster.",
+    "move": {
+      "shape": {
+        "type": "single",
+        "range": 6
       },
-      "durationTurns": {
-        "base": 1,
-        "perLevel": 0
-      }
+      "power": 0,
+      "windup": 0.4,
+      "recover": 0.3,
+      "side": "allies",
+      "cooldown": 22,
+      "applies": [
+        {
+          "status": "inspired",
+          "seconds": 7,
+          "potency": {
+            "base": 0.3,
+            "perLevel": 0.15
+          }
+        }
+      ]
     },
-    "trigger": [
-      {
-        "type": "leaderExploits"
-      },
-      {
-        "type": "targetIsLeader"
-      },
-      {
-        "type": "targetLacksStatus",
-        "statuses": ["inspired"]
-      }
-    ],
-    "effects": [
-      {
-        "type": "status",
-        "status": "inspired",
-        "turns": "durationTurns",
-        "potency": "extraActionPoints"
-      }
-    ]
+    "use": {
+      "when": "fighting"
+    },
+    "after": 10
   },
   {
     "id": "arcane-bolt",
@@ -2574,38 +1750,71 @@
     "kind": "active",
     "maxLevel": 3,
     "prerequisites": [],
-    "description": "When an enemy is the one the leader attacked last, hit it with a bolt of force.",
-    "targeting": {
-      "target": "enemy",
-      "range": 4,
-      "area": {
-        "shape": "single",
-        "size": 0
+    "description": "Strikes with a bolt from a distance.",
+    "move": {
+      "shape": {
+        "type": "single",
+        "range": 6.5
+      },
+      "power": {
+        "base": 1.1,
+        "perLevel": 0.1
+      },
+      "windup": 0.6,
+      "recover": 0.5,
+      "shot": "magic",
+      "stagger": 0.1
+    },
+    "use": {
+      "when": "attack"
+    }
+  },
+  {
+    "id": "cinderfall",
+    "name": "Cinderfall",
+    "job": "evoker",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "innate": true,
+    "description": "Now and then attempts a huge, slow spell when enemies stand together. It needs time to finish it.",
+    "move": {
+      "shape": {
+        "type": "spot",
+        "range": 9,
+        "radius": 3.2
+      },
+      "power": 9,
+      "windup": 8,
+      "recover": 1.5,
+      "cooldown": 38,
+      "stagger": 1.2,
+      "push": 1.2,
+      "heavy": true,
+      "shot": "magic",
+      "long": {
+        "setback": 0.8,
+        "breaksAfter": 5,
+        "lockBefore": 1.4,
+        "targets": 3,
+        "ask": [
+          "Give me some time, I'll blast them off!",
+          "Keep them off me! This one's going to be big!",
+          "Nobody interrupts me now. Nobody!"
+        ],
+        "chant": [
+          "Ember that slept beneath the first mountain...",
+          "...wake, and remember the sky you fell from...",
+          "...let this hall be your hearth!"
+        ],
+        "release": ["CINDERFALL!"],
+        "broken": ["No, no, I lost the words!", "I was nearly there!"]
       }
     },
-    "cooldown": 2,
-    "cost": {
-      "ap": 2,
-      "mana": 2
+    "use": {
+      "when": "crowd"
     },
-    "attributes": {
-      "damage": {
-        "base": 5,
-        "perLevel": 2
-      }
-    },
-    "trigger": [
-      {
-        "type": "targetIsLeaderFocus"
-      }
-    ],
-    "effects": [
-      {
-        "type": "damage",
-        "amount": "damage",
-        "kind": "magic"
-      }
-    ]
+    "after": 12
   },
   {
     "id": "resonance",
@@ -2614,17 +1823,14 @@
     "kind": "passive",
     "maxLevel": 3,
     "prerequisites": [],
-    "description": "Spells hit harder against anyone standing on burning, frozen or charged ground.",
-    "attributes": {
-      "damageOnTerrainBonus": {
-        "base": 0.1,
-        "perLevel": 0.1
-      }
-    },
+    "description": "More damage to enemies on burning, frozen or charged ground: 10%, and 10% more per level.",
     "passive": [
       {
-        "type": "damageOnTerrain",
-        "bonus": "damageOnTerrainBonus"
+        "type": "damageOnGround",
+        "bonus": {
+          "base": 0.1,
+          "perLevel": 0.1
+        }
       }
     ]
   },
@@ -2640,40 +1846,28 @@
         "level": 1
       }
     ],
-    "description": "When an enemy stands on burning ground, make the flames flare up under it for heavy fire damage.",
-    "targeting": {
-      "target": "enemy",
-      "range": 4,
-      "area": {
-        "shape": "single",
-        "size": 0
-      }
+    "description": "When you set an enemy burning, makes the fire flare up.",
+    "move": {
+      "shape": {
+        "type": "spot",
+        "range": 7,
+        "radius": 1.3
+      },
+      "power": {
+        "base": 1.7,
+        "perLevel": 0.2
+      },
+      "windup": 0.4,
+      "recover": 0.4,
+      "stat": "int",
+      "magic": true,
+      "heavy": true,
+      "stagger": 0.4
     },
-    "cooldown": 2,
-    "cost": {
-      "ap": 3,
-      "mana": 5
-    },
-    "attributes": {
-      "damage": {
-        "base": 8,
-        "perLevel": 3
-      }
-    },
-    "trigger": [
-      {
-        "type": "targetOnTerrain",
-        "terrains": ["burning-ground"]
-      }
-    ],
-    "effects": [
-      {
-        "type": "damage",
-        "amount": "damage",
-        "kind": "magic",
-        "scalesWith": "int"
-      }
-    ]
+    "use": {
+      "when": "answer",
+      "statuses": ["burning"]
+    }
   },
   {
     "id": "shatter",
@@ -2687,41 +1881,28 @@
         "level": 1
       }
     ],
-    "description": "When an enemy stands on frozen ground, burst the ice under it: it and the enemies next to it take damage.",
-    "targeting": {
-      "target": "enemy",
-      "range": 4,
-      "area": {
-        "shape": "adjacent",
-        "size": 1
-      }
+    "description": "When you Slow an enemy with cold, breaks the ice around it.",
+    "move": {
+      "shape": {
+        "type": "spot",
+        "range": 7,
+        "radius": 1.6
+      },
+      "power": {
+        "base": 1.4,
+        "perLevel": 0.15
+      },
+      "windup": 0.45,
+      "recover": 0.4,
+      "stat": "int",
+      "magic": true,
+      "heavy": true,
+      "stagger": 0.4
     },
-    "cooldown": 3,
-    "cost": {
-      "ap": 4,
-      "mana": 6
-    },
-    "attributes": {
-      "damage": {
-        "base": 6,
-        "perLevel": 2
-      }
-    },
-    "trigger": [
-      {
-        "type": "targetOnTerrain",
-        "terrains": ["frozen-ground"]
-      }
-    ],
-    "effects": [
-      {
-        "type": "damage",
-        "to": "enemies",
-        "amount": "damage",
-        "kind": "magic",
-        "scalesWith": "int"
-      }
-    ]
+    "use": {
+      "when": "answer",
+      "statuses": ["slow"]
+    }
   },
   {
     "id": "overload",
@@ -2735,40 +1916,27 @@
         "level": 2
       }
     ],
-    "description": "When an enemy stands on charged ground, call lightning down on it for heavy damage.",
-    "targeting": {
-      "target": "enemy",
-      "range": 4,
-      "area": {
-        "shape": "single",
-        "size": 0
-      }
+    "description": "When you Stun an enemy, sends lightning through it.",
+    "move": {
+      "shape": {
+        "type": "single",
+        "range": 8
+      },
+      "power": {
+        "base": 2.1,
+        "perLevel": 0.25
+      },
+      "windup": 0.4,
+      "recover": 0.4,
+      "stat": "int",
+      "shot": "magic",
+      "heavy": true,
+      "stagger": 0.5
     },
-    "cooldown": 3,
-    "cost": {
-      "ap": 4,
-      "mana": 7
-    },
-    "attributes": {
-      "damage": {
-        "base": 12,
-        "perLevel": 4
-      }
-    },
-    "trigger": [
-      {
-        "type": "targetOnTerrain",
-        "terrains": ["charged-ground"]
-      }
-    ],
-    "effects": [
-      {
-        "type": "damage",
-        "amount": "damage",
-        "kind": "magic",
-        "scalesWith": "int"
-      }
-    ]
+    "use": {
+      "when": "answer",
+      "statuses": ["stunned"]
+    }
   },
   {
     "id": "aggravate",
@@ -2782,40 +1950,27 @@
         "level": 2
       }
     ],
-    "description": "When an enemy is Weak, Bleeding or Poisoned, strike at its affliction with a bolt of magic for heavy damage.",
-    "targeting": {
-      "target": "enemy",
-      "range": 4,
-      "area": {
-        "shape": "single",
-        "size": 0
-      }
+    "description": "When you leave an enemy Weak, Bleeding or Poisoned, makes it worse.",
+    "move": {
+      "shape": {
+        "type": "single",
+        "range": 7
+      },
+      "power": {
+        "base": 1.4,
+        "perLevel": 0.15
+      },
+      "windup": 0.4,
+      "recover": 0.4,
+      "stat": "int",
+      "shot": "magic",
+      "heavy": true,
+      "stagger": 0.3
     },
-    "cooldown": 2,
-    "cost": {
-      "ap": 3,
-      "mana": 4
-    },
-    "attributes": {
-      "damage": {
-        "base": 6,
-        "perLevel": 2.5
-      }
-    },
-    "trigger": [
-      {
-        "type": "targetHasStatus",
-        "statuses": ["weak", "bleed", "poison"]
-      }
-    ],
-    "effects": [
-      {
-        "type": "damage",
-        "amount": "damage",
-        "kind": "magic",
-        "scalesWith": "int"
-      }
-    ]
+    "use": {
+      "when": "answer",
+      "statuses": ["weak", "bleed", "poison"]
+    }
   },
   {
     "id": "chill",
@@ -2829,47 +1984,31 @@
         "level": 1
       }
     ],
-    "description": "When the leader has a skill that pays off on a Slowed enemy and an enemy is neither Slowed nor Rooted, chill it: it is Slowed for 3 turns. The enemy the leader fights comes first, then one the leader can get at.",
-    "targeting": {
-      "target": "enemy",
-      "range": 4,
-      "area": {
-        "shape": "single",
-        "size": 0
-      }
-    },
-    "cooldown": 3,
-    "cost": {
-      "ap": 2,
-      "mana": 3
-    },
-    "attributes": {
-      "slowHexes": {
-        "base": 1,
-        "perLevel": 1
+    "description": "Now and then Slows an enemy when you have a skill for it.",
+    "move": {
+      "shape": {
+        "type": "single",
+        "range": 7
       },
-      "slowTurns": {
-        "base": 3,
-        "perLevel": 0
-      }
+      "power": 0.4,
+      "windup": 0.4,
+      "recover": 0.3,
+      "stat": "int",
+      "shot": "magic",
+      "applies": [
+        {
+          "status": "slow",
+          "seconds": 6,
+          "potency": {
+            "base": 1,
+            "perLevel": 0.4
+          }
+        }
+      ]
     },
-    "trigger": [
-      {
-        "type": "leaderExploits"
-      },
-      {
-        "type": "targetLacksStatus",
-        "statuses": ["slow", "root"]
-      }
-    ],
-    "effects": [
-      {
-        "type": "status",
-        "status": "slow",
-        "turns": "slowTurns",
-        "potency": "slowHexes"
-      }
-    ]
+    "use": {
+      "when": "open"
+    }
   },
   {
     "id": "bind",
@@ -2883,41 +2022,27 @@
         "level": 1
       }
     ],
-    "description": "When the leader has a skill that pays off on a Rooted enemy and an enemy is neither Slowed nor Rooted, freeze its feet to the ground: it is Rooted for 2 turns. The enemy the leader fights comes first, then one the leader can get at.",
-    "targeting": {
-      "target": "enemy",
-      "range": 4,
-      "area": {
-        "shape": "single",
-        "size": 0
-      }
-    },
-    "cooldown": 5,
-    "cost": {
-      "ap": 2,
-      "mana": 4
-    },
-    "attributes": {
-      "rootTurns": {
-        "base": 2,
-        "perLevel": 0
-      }
-    },
-    "trigger": [
-      {
-        "type": "leaderExploits"
+    "description": "Now and then holds an enemy in place when you have a skill for it.",
+    "move": {
+      "shape": {
+        "type": "single",
+        "range": 7
       },
-      {
-        "type": "targetLacksStatus",
-        "statuses": ["slow", "root"]
-      }
-    ],
-    "effects": [
-      {
-        "type": "status",
-        "status": "root",
-        "turns": "rootTurns"
-      }
-    ]
+      "power": 0.3,
+      "windup": 0.4,
+      "recover": 0.3,
+      "stat": "int",
+      "shot": "magic",
+      "applies": [
+        {
+          "status": "root",
+          "seconds": 3,
+          "potency": 1
+        }
+      ]
+    },
+    "use": {
+      "when": "open"
+    }
   }
 ]

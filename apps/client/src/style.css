@@ -13,11 +13,9 @@
   --companions-edge: #9af0e2;
   --monsters: #c04a3c;
   --monsters-edge: #ffb3a6;
-  --focus: #ff9f43;
   --good: #6ee08a;
   --bad: #ff8f84;
   --elite: #ffc93c;
-  --mana: #4f8fe8;
   /* A payoff (D28): setups the player can exploit, and what they give. */
   --payoff: #e879f9;
   color-scheme: dark;
@@ -174,86 +172,7 @@ button.is-disabled {
   color: var(--elite);
 }
 
-.dot {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  margin-right: 5px;
-  border-radius: 50%;
-  border: 1px solid rgba(0, 0, 0, 0.6);
-  vertical-align: baseline;
-}
-
-/* --- unit chips (turn order, panels) ------------------------------------- */
-
-.chip {
-  position: relative;
-  display: inline-grid;
-  grid-auto-flow: column;
-  place-content: center;
-  flex: none;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: 2px solid var(--players-edge);
-  border-radius: 50%;
-  background: var(--players);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.chip sub {
-  align-self: end;
-  font-size: 9px;
-  color: var(--elite);
-}
-
-.chip.kind-monster {
-  border-radius: 7px;
-}
-
-.chip.team-monsters,
-.team-monsters .chip {
-  background: var(--monsters);
-  border-color: var(--monsters-edge);
-}
-
-.chip.is-elite {
-  border-color: var(--elite);
-  box-shadow: 0 0 0 1px var(--elite);
-}
-
-/* Who is who: your character has a second ring inside, a companion its own colour. */
-.chip.part-leader {
-  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.9);
-}
-
-.chip.part-companion {
-  background: var(--companions);
-  border-color: var(--companions-edge);
-}
-
-/* The leader's focus: the same reticle as on the arena. */
-.focus-mark {
-  display: inline-block;
-  box-sizing: border-box;
-  flex: none;
-  width: 11px;
-  height: 11px;
-  border: 2px solid var(--focus);
-  border-radius: 50%;
-  background: radial-gradient(var(--focus) 0 28%, #14161c 34%);
-}
-
-.chip .focus-mark {
-  position: absolute;
-  top: -5px;
-  right: -5px;
-}
-
-/* --- rules of a companion (setup cards, editor, unit card) ------------------ */
+/* --- rules of a companion (setup cards, editor) ------------------ */
 
 .rule-list {
   margin: 3px 0 0;
@@ -266,13 +185,6 @@ button.is-disabled {
   gap: 6px;
   padding: 2px 0;
   font-size: 13px;
-}
-
-.rule-number {
-  flex: none;
-  min-width: 15px;
-  color: var(--companions-edge);
-  font-weight: 700;
 }
 
 .rule-body {
@@ -288,68 +200,6 @@ button.is-disabled {
 .rule-then {
   color: var(--muted);
   font-size: 12px;
-}
-
-.rule.otherwise .rule-when {
-  color: var(--muted);
-  font-style: italic;
-}
-
-.rule.on-cooldown .rule-name b,
-.rule.on-cooldown .rule-when {
-  opacity: 0.6;
-}
-
-.rule .cooldown {
-  color: var(--accent);
-}
-
-.rule .ready {
-  color: var(--good);
-}
-
-/* Live or idle with the party at hand (D30). */
-.rule-standing {
-  margin-top: 1px;
-  font-size: 12px;
-}
-
-.loadout-row > .rule-standing {
-  grid-column: 2 / -1;
-  padding-bottom: 4px;
-}
-
-.rule-standing.is-live {
-  color: var(--good);
-}
-
-.rule-standing.is-idle {
-  color: var(--accent);
-}
-
-.rule.is-idle .rule-name b,
-.rule.is-idle .rule-when,
-.rule.is-idle .rule-then {
-  opacity: 0.62;
-}
-
-.standing-badge {
-  margin-left: 6px;
-  padding: 0 6px;
-  border: 1px solid currentcolor;
-  border-radius: 999px;
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.standing-badge.is-live {
-  color: var(--good);
-}
-
-.standing-badge.is-idle {
-  color: var(--accent);
 }
 
 /* --- combos in a party (D28) ---------------------------------------------- */
@@ -376,10 +226,6 @@ button.is-disabled {
 .combo-group h4 {
   margin-top: 0;
   color: var(--payoff);
-}
-
-.combo-group.group-idle h4 {
-  color: var(--accent);
 }
 
 .combo-group.is-empty h4 {
@@ -479,10 +325,6 @@ button.is-disabled {
 }
 
 /* A switch for testing, not part of the game: quieter than the rest. */
-.auto.debug {
-  color: var(--muted);
-  font-size: 12.5px;
-}
 
 .launch-notes .problems {
   margin: 0 0 10px;
@@ -1146,13 +988,6 @@ button.step {
   padding-bottom: 3px;
 }
 
-.loadout-otherwise {
-  margin: 2px 0 8px 30px;
-  color: var(--muted);
-  font-size: 12.5px;
-  font-style: italic;
-}
-
 .skill-rule {
   font-size: 13px;
   font-weight: 600;
@@ -1188,10 +1023,6 @@ button.step {
 
 .loadout-row kbd.off {
   border-style: dashed;
-  color: var(--muted);
-}
-
-.loadout-row:not(.is-equipped, .is-reaction) .loadout-name {
   color: var(--muted);
 }
 
@@ -1247,24 +1078,116 @@ button.step {
   gap: 8px;
 }
 
-/* --- fight screen -------------------------------------------------------- */
+/* --- fight: the pieces a single fight and a run share --------------------- */
 
 .fight-screen {
-  box-sizing: border-box;
-  display: grid;
-  grid-template-columns: 272px minmax(0, 1fr) 300px;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  grid-template-areas:
-    "top top top"
-    "left arena right"
-    "left bar bar";
-  gap: 8px;
+  position: relative;
   height: 100%;
-  padding: 8px;
+  overflow: hidden;
+  user-select: none;
+}
+
+.fight-party {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: grid;
+  gap: 6px;
+  width: 190px;
+  pointer-events: none;
+}
+
+.fight-card {
+  padding: 6px 10px;
+  border-left: 3px solid var(--companions);
+  border-radius: 6px;
+  background: rgba(20, 22, 28, 0.78);
+  line-height: 1.25;
+}
+
+.fight-card.is-leader {
+  border-left-color: var(--players);
+}
+
+.fight-card.is-talking {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.fight-card.is-down {
+  opacity: 0.5;
+}
+
+.fight-doing {
+  font-size: 12px;
+}
+
+.fight-hp {
+  height: 6px;
+  margin: 3px 0;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #0c0e12;
+}
+
+.fight-hp i {
+  display: block;
+  height: 100%;
+  background: var(--good);
+}
+
+.fight-card.is-low .fight-hp i {
+  background: var(--bad);
+}
+
+.fight-top {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fight-clock {
+  font-variant-numeric: tabular-nums;
+}
+
+.fight-opening {
+  position: absolute;
+  bottom: 118px;
+  left: 50%;
+  padding: 6px 14px;
+  border: 1px solid var(--payoff);
+  border-radius: 8px;
+  background: rgba(40, 14, 46, 0.88);
+  font-weight: 700;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.fight-opening[hidden] {
+  display: none;
+}
+
+.fight-bar {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  width: min(1120px, calc(100% - 24px));
+  text-align: center;
+  transform: translateX(-50%);
+}
+
+.fight-notice {
+  height: 20px;
+  overflow: hidden;
+  color: var(--bad);
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .top-bar {
-  grid-area: top;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -1282,145 +1205,16 @@ button.step {
   font-size: 12px;
 }
 
-.turn-order {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  padding: 4px 10px;
-  overflow-x: auto;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--panel);
-  min-height: 38px;
-}
-
-.turn-order .round {
-  flex: none;
-  min-width: 62px;
-  margin-right: 4px;
-  font-weight: 600;
-}
-
-.turn-order .chip {
-  cursor: pointer;
-}
-
-.turn-order .chip.is-done {
-  opacity: 0.45;
-}
-
-.turn-order .chip.is-downed {
-  opacity: 0.22;
-  filter: grayscale(1);
-}
-
-/* Hidden: see-through, like its token. Stunned: its turn will pass. */
-.turn-order .chip.is-hidden {
-  opacity: 0.5;
-  border-style: dashed;
-}
-
-.turn-order .chip.is-stunned {
-  filter: grayscale(0.8);
-  text-decoration: line-through;
-}
-
-.turn-order .chip.is-current {
-  outline: 3px solid var(--accent);
-  outline-offset: 1px;
-  transform: scale(1.12);
-  margin: 0 4px;
-}
-
-.turn-order .chip.is-inspected:not(.is-current) {
-  outline: 2px solid #fff;
-  outline-offset: 1px;
-}
-
-.fight-controls {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 10px;
-}
-
-.speeds {
-  display: inline-flex;
-}
-
-.speeds .speed {
-  padding: 5px 8px;
-  border-radius: 0;
-  margin-left: -1px;
-}
-
-.speeds .speed:first-child {
-  border-radius: 6px 0 0 6px;
-  margin-left: 0;
-}
-
-.speeds .speed:last-child {
-  border-radius: 0 6px 6px 0;
-}
-
-.speeds .speed.is-active {
-  background: #3a4560;
-  border-color: var(--accent);
-  color: var(--accent);
-  position: relative;
-}
-
-.side {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-height: 0;
-}
-
-.side-left {
-  grid-area: left;
-}
-
-.side-right {
-  grid-area: right;
-}
-
-.panel,
-.log-panel {
+.panel {
   padding: 10px;
   border: 1px solid var(--line);
   border-radius: 8px;
+  overflow: hidden auto;
   background: var(--panel);
 }
 
-.panel {
-  overflow: hidden auto;
-}
-
-.panel.acting {
-  flex: 0 1 auto;
-  min-height: 150px;
-}
-
-.panel.inspect {
-  flex: 1;
-}
-
-.panel > h3,
-.log-panel > h3 {
+.panel > h3 {
   margin-bottom: 6px;
-}
-
-.arena {
-  grid-area: arena;
-  position: relative;
-  min-height: 0;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--bg);
 }
 
 .arena-host {
@@ -1439,126 +1233,7 @@ button.step {
   pointer-events: none;
 }
 
-/* --- unit card ----------------------------------------------------------- */
-
-.unit-card {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.unit-card.is-downed {
-  opacity: 0.6;
-}
-
-.unit-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.unit-name {
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.2;
-}
-
-.unit-sub {
-  color: var(--muted);
-  font-size: 12px;
-}
-
-/* Your character, a companion or an enemy: said in words on every card. */
-.part-badge {
-  padding: 2px 8px;
-  border-left: 3px solid var(--monsters);
-  border-radius: 4px;
-  background: var(--panel-2);
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.part-badge b {
-  color: var(--text);
-}
-
-.part-badge.part-leader {
-  border-left-color: var(--players-edge);
-}
-
-.part-badge.part-companion {
-  border-left-color: var(--companions);
-}
-
-.focus-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 4px 8px;
-  border: 1px solid #8a5a22;
-  border-radius: 6px;
-  background: #2a2216;
-  font-size: 12px;
-}
-
-.focus-note .focus-mark {
-  margin-top: 2px;
-}
-
-.card-section.rules .rule {
-  font-size: 12.5px;
-}
-
-.bar {
-  position: relative;
-  height: 18px;
-  overflow: hidden;
-  border: 1px solid #000;
-  border-radius: 4px;
-  background: #0c0e12;
-}
-
-.bar-fill {
-  height: 100%;
-  background: var(--good);
-  transition: width 0.18s ease-out;
-}
-
-.bar-hp.high .bar-fill {
-  background: #3f9a52;
-}
-
-.bar-hp.mid .bar-fill {
-  background: #b98322;
-}
-
-.bar-hp.low .bar-fill {
-  background: #b93a33;
-}
-
-.bar-mana .bar-fill {
-  background: #2f66bd;
-}
-
-.bar-text {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  font-size: 12px;
-  font-weight: 600;
-  text-shadow: 0 1px 2px #000;
-}
-
-.turn-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  padding: 5px 8px;
-  border-radius: 6px;
-  background: var(--panel-2);
-  font-size: 13px;
-}
+/* --- the numbers of a build ---------------------------------------------- */
 
 .pips {
   display: inline-flex;
@@ -1576,10 +1251,6 @@ button.step {
 .pip.on {
   background: var(--accent);
   border-color: var(--accent);
-}
-
-.turn-points b {
-  color: var(--accent);
 }
 
 .stat-grid {
@@ -1617,57 +1288,11 @@ button.step {
   font-size: 12px;
 }
 
-.pill.polarity-buff {
-  border-color: #3d7a50;
-}
-
-.pill.polarity-debuff {
-  border-color: #8a4640;
-}
-
-.pill.on-cooldown {
-  opacity: 0.6;
-}
-
-/* A setup the player's own loadout pays off on (D28). */
-.pill.is-exploitable {
-  border-color: var(--payoff);
-  box-shadow: 0 0 0 1px var(--payoff);
-}
-
-.exploit-mark {
-  color: var(--payoff);
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.pill .cooldown {
-  color: var(--accent);
-}
-
-.pill .ready {
-  color: var(--good);
-}
-
 .pill .pips {
   margin: 0 2px;
 }
 
-.ground-note {
-  margin-top: 6px;
-  font-size: 13px;
-}
-
 /* --- log ----------------------------------------------------------------- */
-
-.log-panel {
-  display: flex;
-  flex: 1 1 140px;
-  flex-direction: column;
-  min-height: 140px;
-}
 
 .log-lines {
   flex: 1;
@@ -1681,379 +1306,6 @@ button.step {
 
 .log-line {
   padding: 1px 0;
-}
-
-.log-line.tone-system {
-  margin-top: 5px;
-  padding-top: 4px;
-  border-top: 1px solid var(--line);
-  color: var(--accent);
-  font-weight: 600;
-}
-
-.log-line.tone-minor {
-  color: #6f788a;
-}
-
-.log-line.tone-harm {
-  color: var(--bad);
-}
-
-.log-line.tone-heal {
-  color: var(--good);
-}
-
-.log-line.tone-status {
-  color: #c4b5fd;
-}
-
-.log-line.tone-payoff {
-  color: var(--payoff);
-  font-weight: 600;
-}
-
-.log-line.tone-speech {
-  color: #f3e6c4;
-  font-style: italic;
-}
-
-/* --- action bar ---------------------------------------------------------- */
-
-.action-bar {
-  grid-area: bar;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--panel);
-}
-
-/* Two lines, always: a long prompt must not push the arena about. */
-.hint {
-  display: -webkit-box;
-  height: 40px;
-  overflow: hidden;
-  font-weight: 600;
-  line-height: 20px;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-}
-
-.hint.is-error {
-  color: var(--bad);
-}
-
-.hint.is-info {
-  color: var(--accent);
-}
-
-.action-detail {
-  display: -webkit-box;
-  height: 54px;
-  overflow: hidden;
-  font-size: 13px;
-  line-height: 18px;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
-}
-
-.blocker {
-  color: var(--bad);
-  font-weight: 600;
-}
-
-.blocker.soft {
-  color: var(--accent);
-  font-weight: 400;
-}
-
-.action-row {
-  display: flex;
-  align-items: stretch;
-  gap: 12px;
-}
-
-/* The action points of the unit whose turn it is (D29): the centre of the turn. */
-.points-meter {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  justify-content: center;
-  gap: 3px;
-  box-sizing: border-box;
-  min-width: 216px;
-  padding: 5px 12px;
-  border: 1px solid var(--line);
-  border-left: 3px solid var(--muted);
-  border-radius: 8px;
-  background: var(--panel-2);
-}
-
-.points-meter.part-leader {
-  border-left-color: var(--players);
-}
-
-.points-meter.part-companion {
-  border-left-color: var(--companions);
-}
-
-.points-meter.part-enemy {
-  border-left-color: var(--monsters);
-}
-
-.points-meter.is-own {
-  border-color: var(--accent);
-  border-left-color: var(--accent);
-}
-
-/* Takes the width the pips give it and no more: a price shown here moves nothing. */
-.points-head {
-  display: flex;
-  gap: 8px;
-  align-items: baseline;
-  width: 0;
-  min-width: 100%;
-}
-
-.points-label {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-overflow: ellipsis;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.points-whose {
-  color: var(--text);
-}
-
-.points-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 22px;
-}
-
-.points {
-  display: inline-flex;
-  gap: 4px;
-}
-
-.point {
-  box-sizing: border-box;
-  width: 15px;
-  height: 15px;
-  border: 2px solid #6b7690;
-  border-radius: 4px;
-  transform: rotate(45deg) scale(0.82);
-  transition:
-    background 0.18s,
-    border-color 0.18s;
-}
-
-.point.is-left {
-  border-color: var(--accent);
-  background: var(--accent);
-}
-
-/* What the action looked at would spend: still there, about to go. */
-.point.is-cost {
-  border-color: var(--accent);
-  background: repeating-linear-gradient(90deg, var(--accent) 0 3px, transparent 3px 6px);
-}
-
-.point.is-lacking {
-  border-color: var(--bad);
-  border-style: dashed;
-}
-
-.points-number {
-  color: var(--muted);
-  font-size: 13px;
-  white-space: nowrap;
-}
-
-.points-number b {
-  color: var(--accent);
-  font-size: 19px;
-  line-height: 1;
-}
-
-.points-number.is-short b {
-  color: var(--bad);
-}
-
-.points-cost {
-  color: var(--accent);
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.points-cost.is-short {
-  color: var(--bad);
-}
-
-.points-meter.is-empty {
-  opacity: 0.5;
-}
-
-.action-buttons {
-  display: flex;
-  flex: 1;
-  flex-wrap: wrap;
-  gap: 8px;
-  min-width: 0;
-  min-height: 46px;
-}
-
-.action {
-  position: relative;
-  display: grid;
-  grid-template-columns: auto auto auto;
-  grid-template-rows: auto auto;
-  column-gap: 8px;
-  align-items: center;
-  justify-content: start;
-  min-width: 104px;
-  padding: 6px 10px 6px 8px;
-  border-radius: 8px;
-  text-align: left;
-}
-
-/* What one use costs in action points (D29). */
-.action-cost {
-  grid-row: 1 / span 2;
-  grid-column: 3;
-  display: grid;
-  justify-items: center;
-  min-width: 26px;
-  margin-left: 4px;
-  padding: 2px 4px;
-  border: 1px solid #6b5a2a;
-  border-radius: 6px;
-  background: #2a2618;
-  color: var(--accent);
-  line-height: 1;
-}
-
-.action-cost b {
-  font-size: 15px;
-}
-
-.action-cost small {
-  font-size: 9px;
-  letter-spacing: 0.06em;
-}
-
-.action.is-short .action-cost {
-  border-color: #7a3a34;
-  background: #2a1a18;
-  color: var(--bad);
-}
-
-/* A target in reach carries the setup this skill pays off on (D28). */
-.action.pays-off {
-  border-color: var(--payoff);
-}
-
-.action-payoff {
-  position: absolute;
-  top: -8px;
-  left: 8px;
-  padding: 0 6px;
-  border: 1px solid #000;
-  border-radius: 999px;
-  background: var(--payoff);
-  color: #1a1a1a;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-.action kbd {
-  grid-row: 1 / span 2;
-  display: grid;
-  place-items: center;
-  min-width: 14px;
-  height: 24px;
-  padding: 0 5px;
-  border: 1px solid #5b667d;
-  border-bottom-width: 2px;
-  border-radius: 5px;
-  background: #171b24;
-  font:
-    600 12px ui-monospace,
-    Menlo,
-    Consolas,
-    monospace;
-}
-
-.action-name {
-  font-weight: 600;
-}
-
-.action-meta {
-  grid-column: 2;
-  min-height: 15px;
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.action-end {
-  margin-left: auto;
-}
-
-.action.is-active {
-  border-color: var(--accent);
-  background: #343a2a;
-  box-shadow: 0 0 0 2px rgba(255, 209, 102, 0.3);
-}
-
-.action.is-suggested {
-  border-color: var(--accent);
-  animation: suggest 1.2s ease-in-out infinite;
-}
-
-@keyframes suggest {
-  50% {
-    box-shadow: 0 0 0 4px rgba(255, 209, 102, 0.28);
-  }
-}
-
-.action.is-disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.action.no-target {
-  border-style: dashed;
-  opacity: 0.75;
-}
-
-.action-cooldown {
-  position: absolute;
-  top: -7px;
-  right: -7px;
-  display: grid;
-  place-items: center;
-  min-width: 20px;
-  height: 20px;
-  border: 1px solid #000;
-  border-radius: 999px;
-  background: var(--accent);
-  color: #1a1a1a;
-  font-size: 12px;
-  font-weight: 700;
 }
 
 /* --- end screen ---------------------------------------------------------- */
@@ -2151,225 +1403,9 @@ button.step {
   .build.is-wide {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
-
-  .fight-screen {
-    grid-template-columns: 220px minmax(0, 1fr) 230px;
-  }
 }
 
-/* --- combat mode (setup) ------------------------------------------------- */
-
-.mode-choice {
-  display: inline-flex;
-  align-items: center;
-  gap: 0;
-  margin: 0 6px;
-}
-
-.mode-label {
-  margin-right: 6px;
-  color: var(--muted);
-}
-
-.mode-option {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 9px;
-  border: 1px solid var(--line);
-  margin-left: -1px;
-  background: var(--panel);
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.mode-option:first-of-type {
-  border-radius: 6px 0 0 6px;
-}
-
-.mode-option:last-of-type {
-  border-radius: 0 6px 6px 0;
-}
-
-.mode-option:has(input:checked) {
-  border-color: var(--accent);
-  color: var(--accent);
-  background: #2c3346;
-  position: relative;
-}
-
-/* --- action combat (A/B prototype) --------------------------------------- */
-
-.action-top-mid {
-  display: flex;
-  flex: 1;
-  justify-content: center;
-}
-
-.action-clock {
-  padding: 4px 14px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--panel);
-  font-size: 18px;
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
-}
-
-.action-screen.is-paused .action-clock {
-  color: var(--accent);
-}
-
-.action-top-mid {
-  align-items: center;
-}
-
-.action-leader {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.action-leader .bar[hidden] {
-  display: none;
-}
-
-.ap-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.ap-segments {
-  display: flex;
-  flex: 1;
-  gap: 3px;
-}
-
-.ap-seg {
-  position: relative;
-  flex: 1;
-  height: 14px;
-  overflow: hidden;
-  border: 1px solid #000;
-  border-radius: 3px;
-  background: #0c0e12;
-}
-
-.ap-seg i {
-  display: block;
-  height: 100%;
-  width: 0;
-  background: #8a7433;
-}
-
-.ap-seg.is-full i {
-  background: var(--accent);
-}
-
-.ap-text {
-  min-width: 58px;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
-.leader-doing,
-.leader-status {
-  min-height: 18px;
-  font-size: 12.5px;
-}
-
-.action-group {
-  flex: 1;
-}
-
-.side-right .action-group {
-  flex: 0 1 auto;
-  max-height: 45%;
-}
-
-.mini-cards {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.mini-card {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.mini-card.is-downed {
-  opacity: 0.4;
-}
-
-.mini-card .bar {
-  height: 14px;
-}
-
-.mini-card .bar-text {
-  font-size: 11px;
-}
-
-.mini-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 12.5px;
-}
-
-.mini-doing {
-  overflow: hidden;
-  color: var(--muted);
-  text-align: right;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.mini-cast {
-  height: 4px;
-  overflow: hidden;
-  border-radius: 2px;
-  background: #0c0e12;
-}
-
-.mini-cast[hidden] {
-  display: none;
-}
-
-.mini-cast i {
-  display: block;
-  height: 100%;
-  width: 0;
-  background: #ffa53a;
-}
-
-.group-companion .mini-cast i {
-  background: #58a6ff;
-}
-
-.mini-status {
-  font-size: 11.5px;
-}
-
-.mini-status:empty {
-  display: none;
-}
-
-.action-skillbar {
-  gap: 6px;
-}
-
-.action-notice {
-  height: 20px;
-  overflow: hidden;
-  color: var(--bad);
-  font-weight: 600;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
+/* --- skill slots --------------------------------------------------------- */
 
 .skill-slots {
   display: flex;
@@ -2378,20 +1414,24 @@ button.step {
 
 .skill-slot {
   position: relative;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-template-rows: auto auto;
-  column-gap: 8px;
+  display: flex;
   flex: 1;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
+  min-height: 44px;
   padding: 6px 10px;
   overflow: hidden;
+  background: rgba(27, 31, 41, 0.92);
   text-align: left;
 }
 
+.dodge-slot {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
 .skill-slot kbd {
-  grid-row: span 2;
-  align-self: center;
   min-width: 18px;
   padding: 2px 6px;
   border: 1px solid var(--line);
@@ -2408,11 +1448,6 @@ button.step {
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.slot-cost {
-  color: var(--muted);
-  font-size: 12px;
 }
 
 /* The cooldown: a dark sweep that shrinks as the skill comes back. */
@@ -2435,26 +1470,24 @@ button.step {
   text-shadow: 0 1px 3px #000;
 }
 
-.slot-payoff {
-  position: absolute;
-  top: 2px;
-  right: 6px;
-  display: none;
-  color: var(--payoff);
-  font-size: 12px;
-}
-
 .skill-slot.is-dim {
   opacity: 0.5;
 }
 
-.skill-slot.pays-off {
+/* The skill a waiting opening calls for. */
+.skill-slot.is-open {
   border-color: var(--payoff);
-  box-shadow: 0 0 0 1px var(--payoff) inset;
+  opacity: 1;
+  animation: slot-open 0.5s ease-in-out infinite alternate;
 }
 
-.skill-slot.pays-off .slot-payoff {
-  display: block;
+@keyframes slot-open {
+  from {
+    box-shadow: 0 0 4px 1px var(--payoff);
+  }
+  to {
+    box-shadow: 0 0 18px 5px var(--payoff);
+  }
 }
 
 /* A payoff (D28) lights the arena's edge for a moment. */
@@ -2486,235 +1519,45 @@ button.step {
 }
 
 /* Paused (real time with pause): a banner, never a veil over the arena. */
-.pause-banner {
-  position: absolute;
-  top: 10px;
-  left: 50%;
-  z-index: 4;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 12px;
-  width: max-content;
-  max-width: 80%;
-  padding: 6px 16px;
-  border: 1px solid var(--accent);
-  border-radius: 8px;
-  background: rgba(20, 22, 28, 0.88);
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
-  transform: translateX(-50%);
-  pointer-events: none;
-}
-
-.pause-banner[hidden] {
-  display: none;
-}
-
-.pause-banner b {
-  color: var(--accent);
-  font-size: 18px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.pause-banner.is-auto {
-  border-color: var(--bad);
-}
-
-.pause-reason {
-  font-weight: 600;
-  /* A long reason wraps under the title instead of squeezing into a column. */
-  flex: 1 1 260px;
-  min-width: 220px;
-}
-
-.pause-reason:empty {
-  display: none;
-}
-
-.pause-hint {
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-.action-screen.is-paused .arena {
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 2px rgba(255, 209, 102, 0.35);
-}
 
 /* What everyone is doing, newest at the bottom: over the arena's bottom left corner. */
-.action-ticker {
+
+/* --- the pause panel ------------------------------------------------------ */
+
+.pause-panel {
   position: absolute;
-  bottom: 8px;
-  left: 8px;
-  z-index: 3;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  max-width: 38%;
-  font-size: 12.5px;
-  pointer-events: none;
+  inset: 0;
+  z-index: 8;
+  display: grid;
+  place-items: center;
+  background: rgba(10, 12, 16, 0.55);
 }
 
-.ticker-line {
-  padding: 2px 8px;
-  border-left: 3px solid #58a6ff;
-  border-radius: 3px;
-  background: rgba(12, 14, 18, 0.72);
-  color: #dcecff;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.ticker-line.side-enemy {
-  border-left-color: #ff6b5a;
-  color: #ffd9d3;
-}
-
-.ticker-line.is-speech {
-  border-left-color: var(--accent);
-  color: #f3e6c4;
-  font-style: italic;
-}
-
-.ticker-line:not(:last-child) {
-  opacity: 0.75;
-}
-
-.action-help {
-  position: absolute;
-  right: 10px;
-  bottom: 10px;
-  z-index: 4;
-  max-width: 440px;
-  padding: 10px 16px;
-  border-top: 3px solid var(--accent);
-  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.55);
-}
-
-.action-help[hidden] {
+.pause-panel[hidden] {
   display: none;
 }
 
-.action-help h3 {
-  margin: 0;
+.pause-panel .panel {
+  min-width: 380px;
+  padding: 18px 24px;
 }
 
-.action-help p {
-  margin: 0;
-  font-size: 12px;
+.pause-panel .auto {
+  display: block;
+  margin: 14px 0;
 }
 
-.speed-control {
-  display: inline-flex;
+.volumes {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0;
-  margin-left: 12px;
+  gap: 8px 20px;
 }
 
-.speed-control > span {
-  margin-right: 6px;
-  font-size: 12.5px;
-}
-
-.speed-option {
-  padding: 4px 8px;
-  border-radius: 0;
-  margin-left: -1px;
-  font-variant-numeric: tabular-nums;
-}
-
-.speed-option:first-of-type {
-  border-radius: 6px 0 0 6px;
-}
-
-.speed-option:last-of-type {
-  border-radius: 0 6px 6px 0;
-}
-
-.speed-option.is-on {
-  position: relative;
-  border-color: var(--accent);
-  background: #2c3346;
-  color: var(--accent);
-}
-
-.autopause-wrap {
-  position: relative;
-}
-
-.autopause-panel {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: 10;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  width: 300px;
-  padding: 10px 12px;
-  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.55);
-  font-size: 13px;
-}
-
-.autopause-panel[hidden] {
-  display: none;
-}
-
-.autopause-panel label {
-  display: flex;
-  gap: 6px;
-  align-items: baseline;
-}
-
-.action-queue {
+.volumes label {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 24px;
-  font-size: 12.5px;
-}
-
-.queue-title {
-  color: var(--muted);
-  font-weight: 700;
-  text-transform: uppercase;
-  font-size: 11px;
-  letter-spacing: 0.08em;
-}
-
-.queue-chips {
-  display: flex;
-  flex: 1;
-  gap: 6px;
-  min-width: 0;
-  overflow: hidden;
-}
-
-.queue-chip {
-  padding: 1px 8px;
-  border: 1px solid #f5d76e;
-  border-radius: 10px;
-  background: rgba(245, 215, 110, 0.12);
-  white-space: nowrap;
-}
-
-.queue-chip b {
-  color: #f5d76e;
-}
-
-.queue-chip.is-walk {
-  border-style: dashed;
-}
-
-.queue-clear {
-  padding: 1px 10px;
-  font-size: 12px;
-}
-
-.queue-clear[hidden] {
-  display: none;
 }
 
 .controls-list {
@@ -2772,8 +1615,6 @@ button.step {
   display: none;
 }
 
-/* --- the run screen (M2) --------------------------------------------------- */
-
 /* --- the world screen of a run: one dungeon, fights in place --------------- */
 
 .world-screen {
@@ -2809,10 +1650,6 @@ button.step {
   margin-left: auto;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
-}
-
-.world-fight-controls:empty {
-  display: none;
 }
 
 .world-side {
@@ -2855,21 +1692,10 @@ button.step {
   display: none;
 }
 
-.world-side .panel,
-.world-side .log-panel {
+.world-side .panel {
   flex: none;
   overflow: visible;
   background: rgba(27, 31, 41, 0.9);
-}
-
-.world-fight-slot {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.world-fight-slot:empty {
-  display: none;
 }
 
 .world-toggle {
@@ -2877,9 +1703,29 @@ button.step {
   font-size: 12px;
 }
 
-.world-screen.is-fighting .run-supplies,
-.world-screen.is-fighting .run-pack {
-  opacity: 0.6;
+/* In a fight the cards take the place of the party's panel; the pack waits. */
+.world-screen.is-fighting .world-left {
+  display: none;
+}
+
+.world-fight {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.world-fight .fight-party {
+  top: 64px;
+}
+
+.world-fight .fight-bar {
+  bottom: 40px;
+  pointer-events: auto;
+}
+
+.world-fight .fight-opening {
+  bottom: 146px;
 }
 
 .run-minimap {
@@ -2894,38 +1740,12 @@ button.step {
   display: block;
 }
 
-.world-right .world-right .run-log .log-lines {
+.world-right .run-log .log-lines {
   max-height: calc(34vh - 40px);
   overflow: auto;
 }
 
-.world-overlays {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  pointer-events: none;
-}
-
-.world-overlays .action-help {
-  right: 320px;
-  bottom: 150px;
-  pointer-events: auto;
-}
-
-.world-overlays .pause-banner {
-  top: 70px;
-  transform: translateX(-50%);
-}
-
-.world-overlays .action-ticker {
-  left: 320px;
-  bottom: 150px;
-  max-width: calc(100% - 640px);
-}
-
-.world-screen.is-fighting [data-run="extract"],
-.world-screen.is-fighting [data-run="pause-spotted"],
-.world-screen.is-fighting .pause-spotted {
+.world-screen.is-fighting [data-run="extract"] {
   display: none;
 }
 
@@ -2956,11 +1776,6 @@ button.step {
   opacity: 1;
 }
 
-.world-screen > .pause-banner {
-  top: 70px;
-  transform: translateX(-50%);
-}
-
 .world-bottom {
   position: absolute;
   bottom: 8px;
@@ -2973,10 +1788,6 @@ button.step {
   max-width: calc(100% - 640px);
   min-width: 420px;
   transform: translateX(-50%);
-}
-
-.world-bottom .action-bar {
-  background: rgba(27, 31, 41, 0.92);
 }
 
 .world-offers {
@@ -3224,220 +2035,6 @@ button.step {
     border-top: 1px solid var(--line);
     border-left: 0;
   }
-}
-
-/* --- the action combat test ------------------------------------------------ */
-
-.brawl-choice {
-  display: grid;
-  place-items: center;
-  min-height: 100%;
-  padding: 16px;
-  overflow: auto;
-}
-
-.brawl-choice-card {
-  width: min(760px, 100%);
-  padding: 20px 24px;
-}
-
-.brawl-choice-card h3 {
-  margin: 16px 0 8px;
-}
-
-.brawl-options {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
-.brawl-option {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 10px 12px;
-  text-align: left;
-  white-space: normal;
-}
-
-.brawl-option .muted {
-  font-size: 13px;
-}
-
-.brawl-option.is-on {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent) inset;
-}
-
-.brawl-choice-buttons {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 18px;
-}
-
-.brawl-screen {
-  position: relative;
-  height: 100%;
-  overflow: hidden;
-  user-select: none;
-}
-
-.brawl-screen .arena-host {
-  cursor: crosshair;
-}
-
-.brawl-party {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  display: grid;
-  gap: 6px;
-  width: 190px;
-  pointer-events: none;
-}
-
-.brawl-card {
-  padding: 6px 10px;
-  border-left: 3px solid var(--companions);
-  border-radius: 6px;
-  background: rgba(20, 22, 28, 0.78);
-  line-height: 1.25;
-}
-
-.brawl-card.is-leader {
-  border-left-color: var(--players);
-}
-
-.brawl-card.is-talking {
-  box-shadow: 0 0 0 2px var(--accent);
-}
-
-.brawl-volumes,
-.brawl-voices {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 20px;
-}
-
-.brawl-voices {
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.brawl-volumes label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.brawl-pause .brawl-volumes {
-  margin-top: 14px;
-}
-
-.brawl-card.is-down {
-  opacity: 0.5;
-}
-
-.brawl-doing {
-  font-size: 12px;
-}
-
-.brawl-hp {
-  height: 6px;
-  margin: 3px 0;
-  overflow: hidden;
-  border-radius: 3px;
-  background: #0c0e12;
-}
-
-.brawl-hp i {
-  display: block;
-  height: 100%;
-  background: var(--good);
-}
-
-.brawl-card.is-low .brawl-hp i {
-  background: var(--bad);
-}
-
-.brawl-top {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.brawl-opening {
-  position: absolute;
-  bottom: 118px;
-  left: 50%;
-  padding: 6px 14px;
-  border: 1px solid var(--payoff);
-  border-radius: 8px;
-  background: rgba(40, 14, 46, 0.88);
-  font-weight: 700;
-  transform: translateX(-50%);
-  pointer-events: none;
-}
-
-.brawl-opening[hidden] {
-  display: none;
-}
-
-.brawl-bar {
-  position: absolute;
-  bottom: 12px;
-  left: 50%;
-  width: min(1000px, calc(100% - 24px));
-  text-align: center;
-  transform: translateX(-50%);
-}
-
-.brawl-bar .skill-slot {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  background: rgba(27, 31, 41, 0.92);
-}
-
-.brawl-dodge {
-  border: 1px solid var(--line);
-  border-radius: 6px;
-}
-
-.skill-slot.is-open {
-  border-color: var(--payoff);
-  opacity: 1;
-  animation: brawl-open 0.5s ease-in-out infinite alternate;
-}
-
-@keyframes brawl-open {
-  from {
-    box-shadow: 0 0 4px 1px var(--payoff);
-  }
-  to {
-    box-shadow: 0 0 18px 5px var(--payoff);
-  }
-}
-
-.brawl-pause {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: rgba(10, 12, 16, 0.55);
-}
-
-.brawl-pause[hidden] {
-  display: none;
-}
-
-.brawl-pause .panel {
-  min-width: 380px;
-  padding: 18px 24px;
 }
 
 /* --- the scene getting ready ---------------------------------------------- */

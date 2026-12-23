@@ -276,9 +276,9 @@ export const checkRuns: Checker = ({ c, err, ids }) => {
       `rules.run.explore: torchRadius ${explore.torchRadius} is above sightRange ${explore.sightRange}; the party would light hexes it cannot see`,
     );
   }
-  if (explore.monsterSight > explore.fightRadius) {
+  if (explore.monsterSight >= explore.escapeDistance) {
     err(
-      `rules.run.explore: monsterSight ${explore.monsterSight} is above fightRadius ${explore.fightRadius}; a monster could start a fight with someone outside it`,
+      `rules.run.explore: monsterSight ${explore.monsterSight} is not below escapeDistance ${explore.escapeDistance}; a fight would be escaped as it starts`,
     );
   }
 };

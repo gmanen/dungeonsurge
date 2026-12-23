@@ -6,52 +6,30 @@
  * style, nothing from another host), then drives the system Chrome through
  * the passes below and fails on any console error:
  *
- *  1. the setup screen with no query string (your character, the combos of
- *     the party, then the companion slots with their rules live or idle),
- *     then a fight started by a deep link: the player is asked to act for
- *     their own character only, its action points and the price of every
- *     action are on screen, the keys work on any keyboard layout, a companion
- *     takes its turn on its own, the debug switch "Control companions" hands
- *     it to the player, and the fight runs to its end;
- *  2. several actions in one turn (D29): the player's character walks up to
- *     an enemy and attacks through the action bar; the turn stays theirs, the
- *     action points on screen follow, an action too dear is refused in a
- *     sentence, and the display follows everybody else's turn;
- *  3. the player's build changed in the editor (a level, a skill point, the
- *     order of its loadout, an item) with the combos following the loadout,
- *     and that fight run to its end;
- *  4. a companion made in the editor (points spent in its small tree; every
- *     active skill it learns is a rule, live or idle, put in order: D30),
- *     taken into a fight and run to its end;
- *  5. the same page inside a sandboxed frame, where storage and the address
- *     bar are off limits: the fight starts from the setup screen;
- *  6. action combat (the real-time A/B prototype, GDD 6.8), from a deep link
- *     with mode=action: the clock runs, the player's character walks on the
- *     keys of any layout (KeyW/A/S/D by position), a click attacks the enemy
- *     nearest the pointer, Space pauses (and orders given then wait in the
- *     queue), F dodges, the game speed control works, P and Esc
- *     pause and resume, and the setup screen remembers the mode.
- *  7. a dungeon run (M2) from the setup screen, which opens on one in real
- *     time with pause (D32): the world screen draws the dungeon, the party
+ *  1. setup: the setup screen with no query string: your character, the
+ *     combos of the party, which follow it, and the companion slots;
+ *  2. fight: a single fight from a deep link, as the player plays it. The
+ *     walking keys go by position (ZQSD on AZERTY), holding the button
+ *     strikes, a digit key uses a skill, Space dodges, Escape and P pause,
+ *     and the end screen offers another go;
+ *  3. build editor: a level, a skill point, the order of the loadout and an
+ *     item, with the combos following the loadout, then a fight with it;
+ *  4. companion editor: points spent in a new companion's small tree, every
+ *     active skill it learns used (D30) in the order given, then a fight;
+ *  5. sandboxed frame: the same page where storage and the address bar are
+ *     off limits: the fight starts from the setup screen;
+ *  6. dungeon run (M2), from the setup screen, which opens on one: the party
  *     walks on the keys and the explored map grows, a click on a seen place
- *     walks there, fights in place run on Autoplay on the same screen, a
- *     chest or a camp next to the entrance is used if there is one, the
- *     party leaves the dungeon, the end of the run shows the run's shape,
- *     and "Keep this party" loads the builds into the setup.
+ *     walks there, a fight in place is played on the same screen, a chest or
+ *     a camp near the entrance is used if there is one, the party leaves,
+ *     the end shows the run's shape, and "Keep this party" loads the builds
+ *     into the setup;
+ *  7. data editor: a skill renamed in the tree and an item with a value that
+ *     is not allowed, which is explained and undone; the game is then played
+ *     with the new name, after a reload too, until it is taken back.
  *
- *  8. the action combat test: it opens from the setup screen, the player's
- *     character walks and strikes the moment it is asked, the dodge and the
- *     pause work, and the fight runs to its end.
- *
- *  9. the data editor: a skill renamed in the tree and an item with a value
- *     that is not allowed, which is explained and undone; the game is then
- *     played with the new name, after a reload too, until it is taken back.
- *
- * The sandbox passes (1 to 5) choose a single fight, turn-based, since the
- * setup screen now defaults to a run in real time.
- *
- * `SMOKE_ONLY=action` (any part of a pass's name) runs only the passes that match.
- * `SMOKE_SHOTS=dir` saves screenshots of the action pass there.
+ * `SMOKE_ONLY=run` (any part of a pass's name) runs only the passes that match.
+ * `SMOKE_SHOTS=dir` saves screenshots of a fight and of a run there.
  *
  * Nothing here names an encounter, a party, a job or a skill: ids are read
  * from the running page, so the test follows the game data. Nothing depends
@@ -175,160 +153,53 @@ async function expectSetup(view) {
   );
 }
 
-/**
- * The setup screen opens on a dungeon run in real time with pause (D32): the
- * sandbox passes pick a single fight, turn-based.
- */
-async function chooseSandboxTurns(view) {
+/** The setup screen opens on a dungeon run: picks a single fight. */
+async function chooseFight(view) {
   await view.click('label[for="kind-fight"]');
-  await view.click('label[for="mode-turn"]');
   check(await view.isChecked("#kind-fight"), "the setup screen has no single fight to choose");
 }
 
-/** Waits for the fight screen and its arena. */
 /** The scene has got ready (shaders, models): time runs from here on. */
 async function uncovered(view) {
   await view.waitForSelector(".scene-cover", { state: "detached", timeout: TIMEOUT * 2 });
 }
 
+/** Waits for the fight screen and its arena. */
 async function expectFight(view) {
   await view.waitForFunction(() => window.__ds?.screen === "fight", null, { timeout: TIMEOUT });
   await view.waitForSelector(".fight-screen canvas", { timeout: TIMEOUT });
   await uncovered(view);
 }
 
-/** Lets the AI finish the fight and checks that the end screen says who won. */
-async function runToEnd(view) {
+/** The game plays the player's character to the end of the fight; checks that the end screen says who won. */
+async function playToEnd(view) {
   const result = await view.evaluate(() => {
-    const state = window.__ds.runToEnd();
-    return { winner: state?.winner ?? null, round: state?.round ?? 0 };
+    const { fight } = window.__ds;
+    const perSecond = 1 / window.__ds.content.combat.tickSeconds;
+    // Ten minutes of fighting is more than any fight takes.
+    fight.steps(600 * perSecond);
+    return { over: fight.over, winner: fight.state.winner, time: fight.state.time };
   });
-  check(result.winner !== null, `the fight had no winner after ${result.round} rounds`);
-  await view.waitForSelector(".end-screen:not([hidden]) .end-card", { timeout: TIMEOUT });
+  check(result.over, `the fight was not over after ${result.time} s`);
+  await view.waitForSelector(".end-screen .end-card", { timeout: TIMEOUT });
   const title = (await view.textContent(".end-card h2"))?.trim() ?? "";
   check(title !== "", "the end screen has no title");
-  return `${title} (${result.winner}) in round ${result.round}`;
+  return `${title} (${result.winner}) after ${result.time.toFixed(0)} s`;
 }
 
-/**
- * Whose turn it is, from the fight itself: the player's own character
- * ("leader"), a companion the AI plays, or an enemy. Also what the screen says.
- */
-function turnNow(view) {
-  return view.evaluate(() => {
-    const ds = window.__ds;
-    const state = ds.state;
-    /** The action point display: whose points, how many are left, out of how many, and its pips. */
-    const readMeter = (meter) =>
-      meter?.dataset.points === undefined
-        ? null
-        : {
-            unit: meter.dataset.unit,
-            points: Number(meter.dataset.points),
-            scale: Number(meter.dataset.scale),
-            pips: meter.querySelectorAll(".point").length,
-            lit: meter.querySelectorAll(".point.is-left, .point.is-cost").length,
-          };
-    const unit = state?.turn ? state.units[state.turn.unit] : null;
-    const part = !unit
-      ? null
-      : unit.team !== "players"
-        ? "enemy"
-        : unit.role === "companion"
-          ? "companion"
-          : "leader";
-    return {
-      over: !state || state.winner !== null,
-      unit: unit?.id ?? null,
-      name: unit?.name ?? null,
-      part,
-      loadout: unit?.loadout ?? [],
-      // Action points (D29): what the rules say is left, and what an attack costs.
-      points: state?.turn?.actionPoints ?? null,
-      attackCost: unit?.attack?.ap ?? null,
-      meter: readMeter(document.querySelector(".points-meter")),
-      costs: Object.fromEntries(
-        [...document.querySelectorAll(".action-buttons [data-action]")].map((button) => [
-          button.dataset.action,
-          button.dataset.cost === undefined ? null : Number(button.dataset.cost),
-        ]),
-      ),
-      heading: document.querySelector("[data-turn]")?.getAttribute("data-turn") ?? "",
-      headingText: document.querySelector("[data-turn]")?.textContent?.trim() ?? "",
-      hint: document.querySelector(".hint")?.textContent?.trim() ?? "",
-      buttons: [...document.querySelectorAll(".action-buttons [data-action]")].map(
-        (button) => button.dataset.action,
-      ),
-      commands: ds.commands.length,
-      events: ds.events.length,
-      companionsUp: Object.values(state?.units ?? {}).filter(
-        (u) => u.team === "players" && u.role === "companion" && !u.downed,
-      ).length,
-    };
-  });
+/** Saves what is on screen, when asked to. */
+async function shot(page, name) {
+  if (process.env.SMOKE_SHOTS)
+    await page.screenshot({ path: join(process.env.SMOKE_SHOTS, `${name}.png`) });
 }
 
-/** The turns companions have started since event number `from`. */
-function companionTurns(view, from = 0) {
-  return view.evaluate((since) => {
-    const ds = window.__ds;
-    const units = ds.state?.units ?? {};
-    return ds.events
-      .slice(since)
-      .filter((e) => e.type === "turnStarted" && units[e.unit]?.role === "companion").length;
-  }, from);
-}
-
-/**
- * The action points on screen (D29) are those of the unit the fight waits
- * for: the number the rules have, one lit pip each, and a price on every
- * action but End turn.
- */
-function checkPoints(now) {
-  const meter = now.meter;
-  check(meter !== null, `no action points are on screen on the turn of ${now.name}`);
-  check(
-    meter.unit === now.unit,
-    `the action points on screen are those of "${meter.unit}" on the turn of ${now.name}`,
-  );
-  check(
-    meter.points === now.points,
-    `the screen shows ${meter.points} action points; ${now.name} has ${now.points} left`,
-  );
-  check(
-    meter.scale >= meter.points && meter.pips >= meter.scale && meter.lit === meter.points,
-    `the action point pips are off: ${meter.lit} lit of ${meter.pips} for ${meter.points} of ${meter.scale}`,
-  );
-  for (const [action, cost] of Object.entries(now.costs)) {
-    if (action === "end") check(cost === null, "End turn shows a price in action points");
-    else {
-      check(
-        Number.isInteger(cost) && cost >= 1,
-        `the action "${action}" shows no price in action points`,
-      );
-    }
+/** Waits until `predicate` (run in the page with `arg`) is true; fails with `message`. */
+async function until(page, predicate, arg, message) {
+  try {
+    await page.waitForFunction(predicate, arg, { timeout: 5000 });
+  } catch {
+    throw new Error(message);
   }
-  check(
-    now.costs.attack === now.attackCost,
-    `the Attack button says ${now.costs.attack} action points; an attack of ${now.name} costs ${now.attackCost}`,
-  );
-}
-
-/** The fight waits for the player: it must be for their own character, with its actions on the bar. */
-function checkLeaderTurn(now) {
-  check(
-    now.part === "leader",
-    `the fight waits for the player on the turn of ${now.name}, who is ${now.part === "companion" ? "a companion" : "an enemy"}`,
-  );
-  check(
-    now.heading === "leader",
-    `the turn heading says "${now.headingText}" on the player's turn`,
-  );
-  check(
-    now.buttons.join(",") === ["attack", ...now.loadout, "end"].join(","),
-    `the action bar does not show the player's own actions (it shows ${now.buttons.join(", ")})`,
-  );
-  checkPoints(now);
 }
 
 /** What the "Combos in this party" panel of the setup screen says, group by group. */
@@ -339,7 +210,6 @@ function readCombos(page, scope = ".part-combos") {
     return {
       title: panel.querySelector(".combo-title")?.firstChild?.textContent?.trim() ?? "",
       text: panel.textContent ?? "",
-      // Setups that somebody gains from; idle rules are not counted.
       links: Number(panel.dataset.combos),
       groups: [...panel.querySelectorAll(".combo-group")].map((group) => ({
         id: group.dataset.group,
@@ -383,10 +253,9 @@ function checkComboGroups(combos, where) {
 }
 
 /**
- * The setup screen tells the party's combos (D28) and whether each
- * companion's rule is live or idle (D30), and both follow the party: with
- * every companion sent home there is no combo left, and they come back with
- * the companions.
+ * The setup screen tells the party's combos (D28), and they follow the
+ * party: with every companion sent home there is none left, and they come
+ * back with the companions.
  */
 async function checkCombos(page) {
   const full = await readCombos(page);
@@ -394,26 +263,6 @@ async function checkCombos(page) {
   step(`combos panel: ${full.groups.map((g) => `${g.title} (${g.count})`).join(", ")}`);
   const told = full.groups.flatMap((g) => g.lines)[0];
   if (told) step(`a combo: "${told}"`);
-
-  const rules = await page.$$eval('.slot-card[data-holder="companion"] .rule[data-rule]', (all) =>
-    all.map((rule) => ({
-      skill: rule.dataset.rule,
-      standing: rule.dataset.standing ?? "",
-      why: rule.querySelector(".rule-standing")?.textContent?.trim() ?? "",
-    })),
-  );
-  const idle = rules.filter((rule) => rule.standing === "idle");
-  check(
-    rules.every((rule) => rule.standing === "live" || rule.standing === "idle"),
-    "a companion's rule on the setup screen does not say whether it is live or idle",
-  );
-  check(
-    idle.every((rule) => /^Idle: .+\.$/.test(rule.why)),
-    "an idle rule on the setup screen does not say what it waits for",
-  );
-  step(
-    `${rules.length} companion rules: ${rules.length - idle.length} live, ${idle.length} idle${idle[0] ? ` ("${idle[0].why}")` : ""}`,
-  );
 
   const slots = await page.$$eval(
     '.slot-card[data-holder="companion"] select[data-slot]',
@@ -439,496 +288,137 @@ async function checkCombos(page) {
   step(`combos follow the party; alone: "${alone.groups[0].note}"`);
 }
 
-/** Pass 1: setup screen, deep link, the player's turn, a companion's turn, the end screen. */
-async function deepLinkFight(page, origin) {
+/** Pass 1: the setup screen. */
+async function setupScreen(page, origin) {
+  await page.goto(`${origin}/`);
+  await expectSetup(page);
+  await chooseFight(page);
+  const found = await page.evaluate(() => ({
+    room: window.__ds.content.rules.party.size - 1,
+    encounters: document.querySelectorAll(".encounter-card").length,
+    own: document.querySelectorAll('.slot-card[data-holder="player"]').length,
+    companions: document.querySelectorAll('.slot-card[data-holder="companion"]').length,
+  }));
+  check(found.encounters > 0, "the setup screen lists no encounter");
+  check(found.own === 1, `the setup screen has ${found.own} slots for your character, not 1`);
+  check(
+    found.companions === found.room,
+    `the setup screen has ${found.companions} companion slots; the rules allow ${found.room}`,
+  );
+  step(`${found.encounters} encounters, your character and ${found.companions} companion slots`);
+  await checkCombos(page);
+}
+
+/** Where the player's character is and what it has done. */
+function leaderNow(page) {
+  return page.evaluate(() => {
+    const { state, events, paused } = window.__ds.fight;
+    const unit = Object.values(state.units).find((u) => u.role === "leader");
+    return {
+      ...state.bodies[unit.id].pos,
+      time: state.time,
+      paused,
+      did: events.filter((e) => e.unit === unit.id).map((e) => e.type),
+      moves: events.flatMap((e) =>
+        e.type === "moveStarted" && e.unit === unit.id ? [e.move] : [],
+      ),
+      loadout: unit.loadout,
+    };
+  });
+}
+
+/** Pass 2: one fight, played by hand, then to its end. */
+async function singleFight(page, origin) {
   await page.goto(`${origin}/`);
   await expectSetup(page);
   const ids = await page.evaluate(() => {
     const { content } = window.__ds;
     return {
       encounter: content.encounters[0]?.id,
-      // A party that brings somebody: the player's character and at least one companion.
       party: content.parties.find((party) => party.companions.length > 0)?.id,
-      room: content.rules.party.size - 1,
-      encounters: document.querySelectorAll(".encounter-card").length,
-      own: document.querySelectorAll('.slot-card[data-holder="player"]').length,
-      companions: document.querySelectorAll('.slot-card[data-holder="companion"]').length,
     };
   });
   check(ids.encounter && ids.party, "the game data has no encounter, or no party with a companion");
-  check(ids.encounters > 0, "the setup screen lists no encounter");
-  check(ids.own === 1, `the setup screen has ${ids.own} slots for the player's character, not 1`);
-  check(
-    ids.companions === ids.room,
-    `the setup screen has ${ids.companions} companion slots; the rules allow ${ids.room}`,
-  );
-  step(
-    `setup screen: ${ids.encounters} encounters, your character and ${ids.companions} companion slots`,
-  );
-  await checkCombos(page);
-
-  await page.goto(
-    `${origin}/?encounter=${ids.encounter}&party=${ids.party}&seed=7&speed=8&mode=turn`,
-  );
+  await page.goto(`${origin}/?encounter=${ids.encounter}&party=${ids.party}&seed=7`);
   await expectFight(page);
-  await page.evaluate(() => window.__ds.whenIdle());
-  step(`deep link: fight "${ids.encounter}" with party "${ids.party}" is on screen`);
+  await until(page, () => window.__ds.fight.state.time > 0.1, null, "the clock does not run");
+  step(`deep link: "${ids.encounter}" with the party "${ids.party}"`);
 
-  // The opening has played and the player's own character waits for orders:
-  // read a skill's description from the bar, then end the turn with its button.
-  const bar = await turnNow(page);
-  check(!bar.over && bar.buttons.length >= 2, "the action bar is not ready for the player's turn");
-  checkLeaderTurn(bar);
-  check(bar.companionsUp > 0, "the party of the deep link brought no companion into the fight");
-  step(`"${bar.headingText}": ${bar.name}, with ${bar.companionsUp} companion(s) at its side`);
-  await page.hover(".action-buttons .action-skill, .action-buttons .action-attack");
-  check(
-    ((await page.textContent(".action-detail")) ?? "").trim().length > 20,
-    "hovering an action shows no description",
+  const before = await leaderNow(page);
+  await page.keyboard.down("KeyD");
+  await page.waitForTimeout(500);
+  await page.keyboard.up("KeyD");
+  const after = await leaderNow(page);
+  const walked = Math.hypot(after.x - before.x, after.y - before.y);
+  check(walked > 0.3, "KeyD did not walk");
+  step(`KeyD walked ${walked.toFixed(1)} steps`);
+
+  await page.mouse.move(640, 300);
+  await page.mouse.down();
+  await until(
+    page,
+    () => window.__ds.fight.events.some((e) => e.type === "moveStarted" && e.unit === "p1"),
+    null,
+    "holding the button did not strike",
   );
-
-  // Keys: on an AZERTY keyboard the top-row key 1 types "&"; it must still pick the first skill.
-  const hintText = () => page.evaluate(() => document.querySelector(".hint")?.textContent ?? "");
-  const idle = await hintText();
+  await page.mouse.up();
+  await shot(page, "fight");
+  // On an AZERTY keyboard the top-row key 1 types "&": keys go by position.
+  await page.waitForTimeout(600);
   await page.evaluate(() =>
     window.dispatchEvent(
       new KeyboardEvent("keydown", { key: "&", code: "Digit1", bubbles: true, cancelable: true }),
     ),
   );
-  await page.waitForFunction(
-    (before) => document.querySelector(".hint")?.textContent !== before,
-    idle,
-    {
-      timeout: TIMEOUT,
+  await until(
+    page,
+    () => {
+      const { events, state } = window.__ds.fight;
+      const first = state.units.p1.loadout[0];
+      return events.some(
+        (e) =>
+          (e.type === "moveStarted" && e.move === first) ||
+          (e.type === "refused" && e.skill === first),
+      );
     },
+    null,
+    "the key 1 did not ask for the first skill",
   );
-  check(
-    (await page.evaluate(() => window.__ds.commands.length)) === bar.commands,
-    "picking a skill with its key sent a command before any target was chosen",
-  );
-  step(`key 1 on an AZERTY keyboard reached the first skill: "${(await hintText()).trim()}"`);
-  await page.keyboard.press("Escape");
-
-  // From here on, note everything the screen says about whose turn it is.
-  await page.evaluate(() => {
-    const seen = { hints: new Set(), headings: new Set() };
-    window.__smokeSeen = seen;
-    const note = () => {
-      seen.hints.add(document.querySelector(".hint")?.textContent?.trim() ?? "");
-      seen.headings.add(document.querySelector("[data-turn]")?.getAttribute("data-turn") ?? "");
-    };
-    new MutationObserver(note).observe(document.querySelector(".fight-screen"), {
-      subtree: true,
-      childList: true,
-      characterData: true,
-      attributes: true,
-    });
-  });
-
-  // Space ends the turn, also right after a click left the focus on a button.
-  await page.click('[data-action="attack"]');
-  await page.keyboard.press("Escape");
+  await page.waitForTimeout(600);
   await page.keyboard.press("Space");
-  await page.waitForFunction((before) => window.__ds.commands.length > before, bar.commands, {
-    timeout: TIMEOUT,
-  });
-  const afterSpace = await page.evaluate(() => window.__ds.commands.map((c) => c.type));
-  check(
-    afterSpace[bar.commands] === "endTurn",
-    `Space should end the turn and nothing else; the command sent was ${afterSpace[bar.commands]}`,
+  await until(
+    page,
+    () => window.__ds.fight.events.some((e) => e.type === "dodged" && e.unit === "p1"),
+    null,
+    "Space did not dodge",
   );
-  step("Space ended the turn");
+  step("the button strikes, 1 uses the first skill, Space dodges");
 
-  // Everybody else acts on their own; the fight comes back to the player for their character only.
-  await page.evaluate(() => window.__ds.whenIdle());
-  let next = await turnNow(page);
-  if (!next.over) {
-    checkLeaderTurn(next);
-    // A button reached with the keyboard keeps Space for itself: here, End turn.
-    await page.focus('[data-action="end"]');
-    await page.keyboard.press("Space");
-    await page.waitForFunction((before) => window.__ds.commands.length > before, next.commands, {
-      timeout: TIMEOUT,
-    });
-    const sent = await page.evaluate(() => window.__ds.commands.map((c) => c.type));
-    check(
-      sent[next.commands] === "endTurn",
-      `Space on the focused End turn button should press it once; the command sent was ${sent[next.commands]}`,
-    );
-    step("the End turn button ended the turn");
-    await page.evaluate(() => window.__ds.whenIdle());
-    next = await turnNow(page);
-    if (!next.over) checkLeaderTurn(next);
+  for (const key of ["Escape", "KeyP"]) {
+    await page.keyboard.press(key);
+    const paused = await leaderNow(page);
+    check(paused.paused, `${key} did not pause`);
+    check(await page.isVisible("[data-paused]"), "a paused fight does not show the controls");
+    await page.waitForTimeout(200);
+    check((await leaderNow(page)).time === paused.time, "time runs in a paused fight");
+    if (key === "Escape") await shot(page, "pause");
+    await page.keyboard.press(key);
+    check(!(await leaderNow(page)).paused, `${key} did not resume`);
   }
+  step("Escape and P pause and resume");
 
-  // Two of the player's turns have gone by: a companion had its own in between,
-  // played by the AI, and the screen said so while it lasted.
-  const turns = await companionTurns(page, bar.events);
-  const seen = await page.evaluate(() => ({
-    hints: [...window.__smokeSeen.hints],
-    headings: [...window.__smokeSeen.headings],
-    log: window.__ds.log.filter((line) => line.endsWith("turn (companion).")).length,
-  }));
-  check(turns > 0, "no companion took a turn between two turns of the player");
-  check(
-    seen.headings.includes("companion"),
-    "the turn heading never showed a companion's turn while one was played",
+  step(`fight over: ${await playToEnd(page)}`);
+  await shot(page, "fight-end");
+  await page.click('[data-end="retry"]');
+  await until(
+    page,
+    () => window.__ds.fight && !window.__ds.fight.over,
+    null,
+    "Retry did not start the fight again",
   );
-  const acting = seen.hints.find((hint) => /\(companion\) is acting\.\.\.$/.test(hint));
-  check(acting !== undefined, "the prompt never said that a companion was acting");
-  check(seen.log > 0, "the log has no line for a companion's turn");
-  step(`${turns} companion turn(s) played by the AI: "${acting}"`);
-
-  // The debug switch: with it on, a companion's turn waits for the player like their own.
-  if (!next.over && next.companionsUp > 0) {
-    check(
-      !(await page.isChecked("#control-toggle")),
-      "Control companions is on without being asked",
-    );
-    await page.check("#control-toggle");
-    let waited = null;
-    for (let i = 0; i < 8 && waited === null; i++) {
-      const now = await turnNow(page);
-      if (now.over || now.companionsUp === 0) break;
-      check(
-        now.part !== "enemy",
-        `the fight waits for the player on an enemy's turn (${now.name})`,
-      );
-      if (now.part === "companion") waited = now;
-      else {
-        await page.keyboard.press("Space");
-        await page.waitForFunction((before) => window.__ds.commands.length > before, now.commands, {
-          timeout: TIMEOUT,
-        });
-        await page.evaluate(() => window.__ds.whenIdle());
-      }
-    }
-    if (waited !== null) {
-      check(
-        waited.heading === "companion" && waited.hint.includes("(companion)"),
-        `on a companion's turn under the debug switch the screen says "${waited.headingText}" and "${waited.hint}"`,
-      );
-      check(
-        waited.buttons.join(",") === ["attack", ...waited.loadout, "end"].join(","),
-        "under the debug switch the action bar does not show the companion's actions",
-      );
-      checkPoints(waited);
-      await page.keyboard.press("Space");
-      await page.waitForFunction(
-        (before) => window.__ds.commands.length > before,
-        waited.commands,
-        {
-          timeout: TIMEOUT,
-        },
-      );
-      step(`Control companions: the fight waited for ${waited.name}, and Space ended its turn`);
-    } else {
-      step("Control companions: no companion was left standing to take over");
-    }
-    await page.uncheck("#control-toggle");
-    await page.evaluate(() => window.__ds.whenIdle());
-    const back = await turnNow(page);
-    if (!back.over) checkLeaderTurn(back);
-  }
-
-  step(`fight over: ${await runToEnd(page)}`);
-}
-
-/** Parks the pointer where it hovers nothing: the prompt then says what is left of the turn. */
-const pointerAway = (page) => page.mouse.move(2, 2);
-
-/**
- * Walks the unit whose turn it is as close to an enemy as its movement
- * allows: every hex in range is offered to the rules, nearest to an enemy
- * first, and the first move they accept is made. False when no hex is closer.
- */
-function approach(page) {
-  return page.evaluate(() => {
-    const ds = window.__ds;
-    const state = ds.state;
-    const me = state.units[state.turn.unit];
-    const far = (a, b) =>
-      (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r)) / 2;
-    const foes = Object.values(state.units).filter((u) => u.team !== me.team && !u.downed);
-    const nearest = (hex) => Math.min(...foes.map((foe) => far(hex, foe.position)));
-    const reach = state.turn.movementLeft;
-    const here = nearest(me.position);
-    const hexes = [];
-    for (let q = -reach; q <= reach; q++) {
-      for (let r = Math.max(-reach, -q - reach); r <= Math.min(reach, -q + reach); r++) {
-        const hex = { q: me.position.q + q, r: me.position.r + r };
-        const gap = nearest(hex);
-        if (gap >= 1 && gap < here) hexes.push({ hex, gap });
-      }
-    }
-    hexes.sort((a, b) => a.gap - b.gap);
-    return hexes.some(({ hex }) => ds.command({ type: "move", to: hex }).ok);
-  });
-}
-
-/** True when the Attack button says an enemy is in reach and the attack can be paid for. */
-function canAttack(page) {
-  return page.evaluate(() => {
-    const button = document.querySelector('.action-buttons [data-action="attack"]');
-    return (
-      button !== null &&
-      button.getAttribute("aria-disabled") !== "true" &&
-      !button.classList.contains("no-target")
-    );
-  });
-}
-
-/**
- * One attack the way a player makes it: the Attack button, then a click on an
- * enemy in the arena. Returns what the screen said before and after, or null
- * when no enemy in reach took the click.
- */
-async function attackThroughBar(page) {
-  const before = await turnNow(page);
-  await page.click('.action-buttons [data-action="attack"]');
-  const targets = await page.evaluate(() => {
-    const ds = window.__ds;
-    const state = ds.state;
-    const me = state.units[state.turn.unit];
-    const far = (a, b) =>
-      (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r)) / 2;
-    return Object.values(state.units)
-      .filter((u) => u.team !== me.team && !u.downed)
-      .map((u) => ({
-        name: u.name,
-        gap: far(u.position, me.position),
-        at: ds.hexCenter(u.position),
-      }))
-      .filter((target) => target.gap <= me.attack.range && target.at !== null)
-      .sort((a, b) => a.gap - b.gap);
-  });
-  for (const target of targets) {
-    await page.mouse.click(target.at.x, target.at.y);
-    const sent = await page
-      .waitForFunction((n) => window.__ds.commands.length > n, before.commands, { timeout: 1500 })
-      .then(
-        () => true,
-        () => false,
-      );
-    if (!sent) continue;
-    await page.evaluate(() => window.__ds.whenIdle());
-    await pointerAway(page);
-    const made = await page.evaluate(
-      ({ command, event }) => ({
-        command: window.__ds.commands[command],
-        first: window.__ds.events[event],
-      }),
-      { command: before.commands, event: before.events },
-    );
-    check(
-      made.command.type === "attack",
-      `a click on ${target.name} with Attack chosen sent "${made.command.type}"`,
-    );
-    // The price is paid before anything else happens: the first event of the command.
-    check(
-      made.first.type === "actionPointsChanged" &&
-        made.first.unit === before.unit &&
-        made.first.actionPoints === before.points - before.attackCost,
-      `an attack of ${before.attackCost} action points did not start by paying them (${JSON.stringify(made.first)})`,
-    );
-    return { before, after: await turnNow(page), target: target.name };
-  }
-  await page.keyboard.press("Escape");
-  return null;
-}
-
-/**
- * The heart of pass 2, on one fight: the player's character walks up to an
- * enemy and attacks as often as its action points allow. Returns how many
- * attacks one turn held, or 0 when the fight ended before it got to attack.
- */
-async function severalActions(page) {
-  for (let turn = 0; turn < 12; turn++) {
-    let now = await turnNow(page);
-    if (now.over) return 0;
-    checkLeaderTurn(now);
-    if (!(await canAttack(page))) {
-      await approach(page);
-      await page.evaluate(() => window.__ds.whenIdle());
-      now = await turnNow(page);
-      if (now.over) return 0;
-      // A walk can be cut short or end the turn (a trap, a reaction): see who waits now.
-      if (now.part !== "leader") return 0;
-    }
-    if (!(await canAttack(page))) {
-      // Nobody in reach yet: next turn.
-      await pointerAway(page);
-      await page.keyboard.press("Space");
-      await page.waitForFunction((before) => window.__ds.commands.length > before, now.commands, {
-        timeout: TIMEOUT,
-      });
-      await page.evaluate(() => window.__ds.whenIdle());
-      continue;
-    }
-
-    // In reach, with the points of a whole turn: attack while they last.
-    const started = now.points;
-    let attacks = 0;
-    let last = null;
-    while (attacks < 6 && (await canAttack(page))) {
-      const attack = await attackThroughBar(page);
-      if (attack === null) break;
-      attacks++;
-      last = attack;
-      const { before, after } = attack;
-      if (attacks === 1)
-        step(`${before.name} attacks ${attack.target} for ${before.attackCost} action points`);
-      if (after.over) break;
-      // D29: an action does not end the turn.
-      check(
-        after.unit === before.unit,
-        `after one attack with ${before.points - before.attackCost} action points left, the turn went to ${after.name}`,
-      );
-      checkLeaderTurn(after);
-      check(
-        after.meter.pips - after.meter.lit >= started - after.points,
-        `the spent action points do not show: ${after.meter.lit} lit of ${after.meter.pips} after ${started - after.points} spent`,
-      );
-      check(
-        after.hint.includes("Space to end the turn") &&
-          (after.points === 0 || after.hint.includes(`${after.points} action point`)),
-        `after an action the prompt does not say what is left of the turn: "${after.hint}"`,
-      );
-    }
-    if (attacks === 0) {
-      // Something stood in the way (no line of sight): end the turn and try again.
-      await page.keyboard.press("Space");
-      await page.waitForFunction((before) => window.__ds.commands.length > before, now.commands, {
-        timeout: TIMEOUT,
-      });
-      await page.evaluate(() => window.__ds.whenIdle());
-      continue;
-    }
-    if (last && !last.after.over) {
-      step(
-        `${attacks} attack(s) in one turn, ${last.after.points} of ${started} action points left: "${last.after.hint}"`,
-      );
-      // What cannot be paid for is greyed, priced in red, and a click says why.
-      const short = await page.evaluate(() => {
-        const button = document.querySelector('.action-buttons [data-action="attack"]');
-        return (
-          button !== null &&
-          button.classList.contains("is-short") &&
-          button.getAttribute("aria-disabled") === "true"
-        );
-      });
-      check(
-        short === last.after.points < last.after.attackCost,
-        `with ${last.after.points} action points left, an attack of ${last.after.attackCost} is ${short ? "" : "not "}shown as too dear`,
-      );
-      if (short) {
-        await page.click('.action-buttons [data-action="attack"]', { force: true });
-        await page.waitForSelector(".hint.is-error", { timeout: TIMEOUT });
-        const sentence = ((await page.textContent(".hint")) ?? "").trim();
-        check(
-          sentence.length > 10 && /action point/.test(sentence),
-          `a refused attack showed no reason ("${sentence}")`,
-        );
-        check(
-          (await page.evaluate(() => window.__ds.commands.length)) === last.after.commands,
-          "an attack that cannot be paid for sent a command",
-        );
-        step(`too dear: "${sentence}"`);
-        await pointerAway(page);
-      }
-    }
-    return attacks;
-  }
-  return 0;
-}
-
-/** Pass 2: several actions in one turn, the points on screen, and everybody else's turn (D29). */
-async function actionPointsFight(page, origin) {
-  await page.goto(`${origin}/`);
+  await page.click('[data-fight="leave"]');
   await expectSetup(page);
-  const ids = await page.evaluate(() => {
-    const { content } = window.__ds;
-    return {
-      encounter: content.encounters[0]?.id,
-      party: content.parties.find((party) => party.companions.length > 0)?.id,
-      perTurn: content.rules.combat.actionPoints.perTurn,
-    };
-  });
-  // Whether the leader gets to attack does not hang on what the AI does, but a
-  // fight can still go wrong for it (downed on the way): then another seed.
-  let attacks = 0;
-  for (const seed of [7, 19, 43]) {
-    await page.goto(
-      `${origin}/?encounter=${ids.encounter}&party=${ids.party}&seed=${seed}&speed=8&mode=turn`,
-    );
-    await expectFight(page);
-    await page.evaluate(() => window.__ds.whenIdle());
-    const opening = await turnNow(page);
-    if (opening.over) continue;
-    if (attacks === 0 && seed === 7) {
-      step(
-        `${opening.name} starts with ${opening.points} action points (${ids.perTurn} a turn for a character); attack ${opening.attackCost}, skills ${opening.loadout.map((id) => opening.costs[id]).join(", ")}`,
-      );
-    }
-    attacks = await severalActions(page);
-    if (attacks > 0) break;
-    step(`seed ${seed}: the fight ended before the player's character could attack; another seed`);
-  }
-  check(attacks > 0, "in three fights the player's character never got to attack an enemy");
-
-  // Everybody else's turn: the display follows it, unit by unit, from what
-  // each turn starts with. Nothing here hangs on what they choose to do.
-  const now = await turnNow(page);
-  if (!now.over) {
-    await page.evaluate(() => {
-      const seen = [];
-      window.__smokePoints = seen;
-      const meter = document.querySelector(".points-meter");
-      const note = () => {
-        const entry = `${meter.dataset.unit}:${meter.dataset.points}`;
-        if (seen[seen.length - 1] !== entry) seen.push(entry);
-      };
-      new MutationObserver(note).observe(meter, {
-        attributes: true,
-        attributeFilter: ["data-unit", "data-points"],
-      });
-    });
-    await pointerAway(page);
-    await page.keyboard.press("Space");
-    await page.waitForFunction((before) => window.__ds.commands.length > before, now.commands, {
-      timeout: TIMEOUT,
-    });
-    await page.evaluate(() => window.__ds.whenIdle());
-    const played = await page.evaluate((since) => {
-      const ds = window.__ds;
-      const events = ds.events.slice(since);
-      return {
-        seen: window.__smokePoints,
-        turns: events
-          .filter((e) => e.type === "turnStarted")
-          .map((e) => ({
-            entry: `${e.unit}:${e.actionPoints}`,
-            name: ds.state.units[e.unit]?.name ?? e.unit,
-            points: e.actionPoints,
-          })),
-        actions: events.filter((e) => e.type === "actionPointsChanged").length,
-        commands: ds.commands.length,
-      };
-    }, now.events);
-    const others = played.turns.filter((turn) => !turn.entry.startsWith(`${now.unit}:`));
-    for (const turn of others) {
-      check(
-        played.seen.includes(turn.entry),
-        `the action points on screen never showed ${turn.name} starting its turn with ${turn.points}`,
-      );
-    }
-    step(
-      `${others.length} turn(s) of the others, ${played.actions} change(s) of action points: the display went ${played.seen.slice(0, 8).join(" > ")}${played.seen.length > 8 ? " ..." : ""}`,
-    );
-    const back = await turnNow(page);
-    if (!back.over) checkLeaderTurn(back);
-  }
-  step(`fight over: ${await runToEnd(page)}`);
+  step("fought again, and left");
 }
 
 /** What the open build editor says about the build in it. */
@@ -991,11 +481,11 @@ async function reorder(page) {
   return moved;
 }
 
-/** Pass 3: edit the player's build (level, skill point, loadout order, item), use it, fight with it. */
+/** Pass 3: edits the player's build (level, skill point, loadout order, item), use it, fight with it. */
 async function editedBuildFight(page, origin) {
   await page.goto(`${origin}/`);
   await expectSetup(page);
-  await chooseSandboxTurns(page);
+  await chooseFight(page);
   const slot = await page.getAttribute(
     '.slot-card[data-holder="player"] [data-customise]',
     "data-customise",
@@ -1043,7 +533,7 @@ async function editedBuildFight(page, origin) {
       name: row.querySelector(".loadout-name")?.firstChild?.textContent?.trim() ?? "",
     })),
   );
-  const told = combos.groups.filter((g) => g.id !== "idle").flatMap((g) => g.lines);
+  const told = combos.groups.flatMap((g) => g.lines);
   const pivot = hinge.find(({ name }) => told.some((line) => line.includes(`our ${name} `)));
   if (pivot) {
     const { rules } = await readEditor(page);
@@ -1053,20 +543,19 @@ async function editedBuildFight(page, origin) {
       rules.filter((id) => id !== pivot.skill),
     );
     const without = await readCombos(page, ".editor");
+    const lines = (panel) => panel.groups.flatMap((g) => g.lines);
     check(
-      without.links < combos.links,
-      `the combos in the editor still count ${without.links} with "${pivot.name}" out of the loadout (${combos.links} before)`,
+      !lines(without).some((line) => line.includes(`our ${pivot.name} `)),
+      `the combos in the editor still tell of "${pivot.name}" once it is out of the loadout`,
     );
     await page.click(`[data-edit="loadout-add"][data-skill="${pivot.skill}"]`);
     await expectRules(page, [...rules.filter((id) => id !== pivot.skill), pivot.skill]);
     const again = await readCombos(page, ".editor");
     check(
-      again.links === combos.links,
-      `the combos in the editor count ${again.links} with "${pivot.name}" back in the loadout (${combos.links} before)`,
+      lines(again).some((line) => line.includes(`our ${pivot.name} `)),
+      `the combos in the editor do not tell of "${pivot.name}" once it is back in the loadout`,
     );
-    step(
-      `combos follow the loadout: ${combos.links} with "${pivot.name}", ${without.links} without it`,
-    );
+    step(`combos follow the loadout: "${pivot.name}" taken out and put back`);
   } else {
     step(`combos in the editor: ${combos.links}, none of them hangs on a skill of the loadout`);
   }
@@ -1118,31 +607,32 @@ async function editedBuildFight(page, origin) {
   await page.click("#start");
   await expectFight(page);
   const fighter = await page.evaluate(() => {
-    const unit = Object.values(window.__ds.state.units).find(
-      (u) => u.team === "players" && u.role !== "companion",
-    );
-    return { level: unit?.level, source: unit?.sourceId, loadout: unit?.loadout ?? [] };
+    const units = Object.values(window.__ds.fight.state.units);
+    const unit = units.find((u) => u.role === "leader");
+    return {
+      level: unit?.level,
+      source: unit?.sourceId,
+      loadout: unit?.loadout ?? [],
+      party: units.filter((u) => u.team === "players").length,
+    };
   });
   check(fighter.level === edited.level, "the fight does not use the edited build");
   check(
     fighter.loadout.join(",") === edited.rules.join(","),
     "the fight does not use the loadout in the order the editor left it",
   );
-  await page.evaluate(() => window.__ds.whenIdle());
-  const alone = await turnNow(page);
-  check(alone.companionsUp === 0, "a companion is in the fight after its slot was emptied");
-  if (!alone.over) checkLeaderTurn(alone);
+  check(fighter.party === 1, "a companion is in the fight after its slot was emptied");
   step(
     `fight started with the edited build "${fighter.source}" at level ${fighter.level}, without companions`,
   );
-  step(`fight over: ${await runToEnd(page)}`);
+  step(`fight over: ${await playToEnd(page)}`);
 }
 
 /** Pass 4: make a companion (points in its tree, every active skill a rule, in order), take it along, fight. */
 async function editedCompanionFight(page, origin) {
   await page.goto(`${origin}/`);
   await expectSetup(page);
-  await chooseSandboxTurns(page);
+  await chooseFight(page);
   const slot = await page.getAttribute(
     '.slot-card[data-holder="companion"] [data-customise]',
     "data-customise",
@@ -1233,40 +723,20 @@ async function editedCompanionFight(page, origin) {
     `${added.length} rules without equipping anything (the player's own loadout holds ${known.limit})`,
   );
 
-  // Each rule is written out in full (D23): when it applies, then what the
-  // companion does, and whether it is live or idle with this party (D30).
+  // Each says when the companion uses it.
   const written = await page.$$eval(".loadout-row.is-equipped", (rows) =>
     rows.map((row) => ({
       skill: row.dataset.skill,
-      position: row.dataset.position,
       when: row.querySelector(".rule-when")?.textContent?.trim() ?? "",
-      then: row.querySelector(".rule-then")?.textContent?.trim() ?? "",
-      standing: row.querySelector(".rule-standing")?.dataset.standing ?? "",
-      why: row.querySelector(".rule-standing")?.textContent?.trim() ?? "",
     })),
   );
   check(
     written.map((rule) => rule.skill).join(",") === added.join(","),
-    "the editor does not list the rules in the order of the loadout",
+    "the editor does not list the skills in the order of the loadout",
   );
-  for (const rule of written) {
-    check(
-      /^When(ever)? .+\.$/.test(rule.when),
-      `rule "${rule.skill}" does not say when it applies`,
-    );
-    check(rule.then.length > 10, `rule "${rule.skill}" does not say what the companion does`);
-    check(
-      (rule.standing === "live" && /^Live: .+\.$/.test(rule.why)) ||
-        (rule.standing === "idle" && /^Idle: .+\.$/.test(rule.why)),
-      `rule "${rule.skill}" does not say whether it is live or idle with this party ("${rule.why}")`,
-    );
-  }
-  const otherwise = ((await page.textContent(".loadout-otherwise")) ?? "").trim();
-  check(
-    /^Otherwise: /.test(otherwise),
-    "the editor does not say what a companion does with no rule",
-  );
-  step(`rule 1 of ${written.length}: "${written[0].when}" ${written[0].why}`);
+  for (const rule of written)
+    check(SENTENCE.test(rule.when), `"${rule.skill}" does not say when it is used`);
+  step(`skill 1 of ${written.length}: "${written[0].when}"`);
   checkComboGroups(await readCombos(page, ".editor"), "the companion editor");
 
   // The order is the priority: move the first rule down.
@@ -1300,7 +770,7 @@ async function editedCompanionFight(page, origin) {
   await page.click("#start");
   await expectFight(page);
   const fighter = await page.evaluate((source) => {
-    const unit = Object.values(window.__ds.state.units).find((u) => u.sourceId === source);
+    const unit = Object.values(window.__ds.fight.state.units).find((u) => u.sourceId === source);
     return unit
       ? {
           id: unit.id,
@@ -1323,29 +793,7 @@ async function editedCompanionFight(page, origin) {
   );
   step(`fight started with ${fighter.name}, rules in order: ${fighter.loadout.join(", ")}`);
 
-  // Its card in the fight lists the same rules in the same order, each with its trigger.
-  await page.evaluate(() => window.__ds.whenIdle());
-  await page.click(`.turn-order [data-unit="${fighter.id}"]`);
-  await page.waitForSelector('.unit-card[data-part="companion"] .rule-list', { timeout: TIMEOUT });
-  const card = await page.$$eval('.unit-card[data-part="companion"] .rule[data-rule]', (rules) =>
-    rules.map((rule) => ({
-      skill: rule.dataset.rule,
-      when: rule.querySelector(".rule-when")?.textContent?.trim() ?? "",
-    })),
-  );
-  const shown = card.slice(0, fighter.loadout.length);
-  check(
-    shown.map((rule) => rule.skill).join(",") === fighter.loadout.join(","),
-    "the companion's card does not list its rules in order",
-  );
-  check(
-    shown.every((rule) => /^When(ever)? /.test(rule.when)),
-    "a rule on the companion's card does not say when it applies",
-  );
-  const now = await turnNow(page);
-  if (!now.over) checkLeaderTurn(now);
-  step(`its card in the fight: "1. ${shown[0].when}"`);
-  step(`fight over: ${await runToEnd(page)}`);
+  step(`fight over: ${await playToEnd(page)}`);
 }
 
 /** Pass 5: the page inside a sandboxed frame, from the setup screen on. */
@@ -1355,496 +803,55 @@ async function sandboxedFrame(page, origin) {
   const frame = await handle.contentFrame();
   check(frame !== null, "the sandboxed frame did not load");
   await expectSetup(frame);
-  await chooseSandboxTurns(frame);
+  await chooseFight(frame);
   step("setup screen inside a sandboxed frame");
   // No address bar in there: the fight is started with what the setup screen proposes.
   check(!(await frame.isDisabled("#start")), "the setup screen proposes a party that cannot fight");
   await frame.click("#start");
   await expectFight(frame);
-  await frame.evaluate(() => window.__ds.whenIdle());
-  const now = await turnNow(frame);
-  if (!now.over) checkLeaderTurn(now);
-  step(`fight started from the setup screen: ${now.name} and ${now.companionsUp} companion(s)`);
-  step(`fight over: ${await runToEnd(frame)}`);
+  await until(frame, () => window.__ds.fight.state.time > 0.1, null, "the clock does not run");
+  step("fight started from the setup screen");
+  step(`fight over: ${await playToEnd(frame)}`);
 }
 
-/** Waits until `predicate` (run in the page with `arg`) is true; fails with `message`. */
-async function until(page, predicate, arg, message) {
-  try {
-    await page.waitForFunction(predicate, arg, { timeout: 5000 });
-  } catch {
-    throw new Error(message);
-  }
-}
-
-/** The action settings a pass starts with: no auto-pause, so the clock checks are not cut short. */
-const QUIET_ACTION = {
-  speed: 1,
-  autoPause: { enemyArea: false, allyLow: false, leaderLow: false, queueEmpty: false },
-};
-
-/** Pass 6: action combat in real time with pause. */
-async function actionFight(page, origin) {
-  await page.addInitScript((quiet) => {
-    if (!localStorage.getItem("dungeonsurge.action.v2")) {
-      localStorage.setItem("dungeonsurge.action.v2", JSON.stringify(quiet));
-    }
-  }, QUIET_ACTION);
-  await page.goto(`${origin}/`);
-  await expectSetup(page);
-  const ids = await page.evaluate(() => {
-    const { content } = window.__ds;
-    return {
-      encounter: content.encounters[0]?.id,
-      party: content.parties.find((party) => party.companions.length > 0)?.id,
-      modes: [...document.querySelectorAll('input[name="combat-mode"]')].map((input) => ({
-        value: input.value,
-        checked: input.checked,
-      })),
-    };
-  });
-  check(
-    ids.modes.map((m) => m.value).join(",") === "action,turn",
-    "the setup screen does not offer real time with pause first, then turn-based",
-  );
-  check(ids.modes[0].checked, "the setup screen does not start on real time with pause (D32)");
-  step("setup screen: Combat: Real time with pause | Turn-based");
-
-  await page.goto(`${origin}/?encounter=${ids.encounter}&party=${ids.party}&seed=7&mode=action`);
-  await page.waitForFunction(() => window.__ds?.screen === "action", null, { timeout: TIMEOUT });
-  await page.waitForSelector(".action-screen canvas", { timeout: TIMEOUT });
-  await uncovered(page);
-  check(
-    new URL(page.url()).searchParams.get("mode") === "action",
-    "the address bar of an action fight does not say mode=action",
-  );
-  const start = await page.evaluate(() => {
-    const action = window.__ds.action;
-    const leader = action.state.combat.units[action.leader];
-    return {
-      time: action.time,
-      leader: action.leader,
-      name: leader?.name,
-      loadout: leader?.loadout ?? [],
-      slots: document.querySelectorAll(".skill-slot").length,
-      segments: document.querySelectorAll(".ap-seg").length,
-    };
-  });
-  check(start.leader !== null, "the action fight has no player's character");
-  check(
-    start.slots === Math.min(5, start.loadout.length) + 1,
-    `the skill bar shows ${start.slots} slots for an attack and ${start.loadout.length} skills`,
-  );
-  check(start.segments > 0, "the action point bar has no segment");
-  await page.waitForTimeout(600);
-  const later = await page.evaluate(() => window.__ds.action.time);
-  check(later > start.time + 0.2, `the clock does not run: ${start.time} s, then ${later} s`);
-  step(`action fight on screen: ${start.name}, clock at ${later.toFixed(2)} s`);
-
-  // The pointer rests on the arena, away from everybody: it aims, nothing else.
-  const box = await page.locator(".action-screen .arena-host").boundingBox();
-  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
-
-  // Walking by physical key: KeyD is D on QWERTY and on AZERTY alike.
-  const pos = () =>
-    page.evaluate(() => {
-      const action = window.__ds.action;
-      return { ...action.state.bodies[action.leader].pos };
-    });
-  const walked = [];
-  for (const [code, axis, sign] of [
-    ["KeyD", "x", 1],
-    ["KeyA", "x", -1],
-    ["KeyW", "y", -1],
-    ["KeyS", "y", 1],
-  ]) {
-    const before = await pos();
-    await page.keyboard.down(code);
-    await page.waitForTimeout(350);
-    await page.keyboard.up(code);
-    const after = await pos();
-    if ((after[axis] - before[axis]) * sign > 0.05) walked.push(code);
-  }
-  check(
-    walked.length >= 2,
-    `the player's character did not walk on the keys (moved on: ${walked.join(", ") || "none"})`,
-  );
-  step(`walks on ${walked.join(", ")}`);
-
-  // A click attacks the enemy nearest the pointer. Paused first: on a slow
-  // machine the rat would move between reading where it is and the click,
-  // and an attack on an enemy out of reach waits in the queue while Brakk walks.
-  const enemy = await page.evaluate(() => {
-    const action = window.__ds.action;
-    action.setPaused(true);
-    const team = action.state.combat.units[action.leader].team;
-    const unit = Object.values(action.state.combat.units).find((u) => !u.downed && u.team !== team);
-    if (!unit) return null;
-    return { id: unit.id, at: action.pagePoint(action.state.bodies[unit.id].pos) };
-  });
-  check(enemy !== null, "the action fight has no enemy");
-  await page.mouse.move(enemy.at.x, enemy.at.y);
-  await page.mouse.down();
-  await page.mouse.up();
-  await until(
-    page,
-    (id) =>
-      window.__ds.action.acts.some((act) => act.type === "attack" && act.target === id) ||
-      window.__ds.action.queue.some((name) => /attack/i.test(name)),
-    enemy.id,
-    "a click on an enemy sent no attack on it",
-  );
-  await page.keyboard.press("Backspace");
-  await page.evaluate(() => window.__ds.action.setPaused(false));
-  step(`a click attacks the enemy under the pointer (${enemy.id})`);
-
-  // Real time with pause: Space pauses, and the clock stands still.
-  await page.keyboard.press("Space");
-  await page.waitForSelector(".pause-banner:not([hidden])", { timeout: TIMEOUT });
-  const frozen = await page.evaluate(() => window.__ds.action.time);
-  await page.waitForTimeout(400);
-  const still = await page.evaluate(() => ({
-    time: window.__ds.action.time,
-    paused: window.__ds.action.paused,
-    controls: document.querySelector(".controls-list")?.textContent ?? "",
-    acts: window.__ds.action.acts.length,
-  }));
-  check(still.paused && still.time === frozen, "the clock runs on while the fight is paused");
-  check(
-    /ZQSD|WASD|[A-Z]{4}/.test(still.controls),
-    "the controls list does not name the walking keys",
-  );
-  step(`Space pauses at ${frozen.toFixed(2)} s`);
-
-  // Paused, orders wait in the queue: a skill key, then Shift + F for a dodge after it.
-  let queued = [];
-  if (start.loadout.length > 0) {
-    await page.keyboard.press("Digit1");
-    await page.keyboard.down("Shift");
-    await page.keyboard.press("KeyF");
-    await page.keyboard.up("Shift");
-    queued = await page.evaluate(() => [...window.__ds.action.queue]);
-    // The queue chips are drawn on the next frame: give the page a moment.
-    await page
-      .waitForFunction(
-        (n) => document.querySelectorAll(".action-queue .queue-chip").length === n,
-        queued.length,
-        { timeout: 2000 },
-      )
-      .catch(() => {});
-    const paused = await page.evaluate(() => ({
-      acts: window.__ds.action.acts.length,
-      chips: document.querySelectorAll(".action-queue .queue-chip").length,
-      notice: window.__ds.action.notice,
-    }));
-    check(
-      queued.length === 2 || paused.notice !== "",
-      `paused, key 1 and Shift + F did not queue two orders (${queued.join(", ")}) nor say why`,
-    );
-    check(paused.acts === still.acts, "paused, an order went to the engine at once");
-    check(
-      paused.chips === queued.length,
-      `the queue on screen shows ${paused.chips} orders, not ${queued.length}`,
-    );
-    step(`paused, key 1 and Shift + F queue: ${queued.join(" then ")}`);
-    if (process.env.SMOKE_SHOTS && start.loadout.length >= 2) {
-      // Holding a skill key while paused shows its area; the order would go on release.
-      await page.keyboard.down("Digit2");
-      await page.waitForTimeout(150);
-      await page.screenshot({ path: join(process.env.SMOKE_SHOTS, "action-queue.png") });
-      await page.keyboard.press("Backspace");
-      await page.keyboard.up("Digit2");
-      check(
-        (await page.evaluate(() => window.__ds.action.queue.length)) === 1,
-        "a skill key let go while paused did not add its order after Backspace cleared the queue",
-      );
-      await page.keyboard.press("Backspace");
-      await page.keyboard.press("Digit1");
-      await page.keyboard.down("Shift");
-      await page.keyboard.press("KeyF");
-      await page.keyboard.up("Shift");
-    }
-  }
-
-  // Resume: the queue runs, the skill first.
-  const before = await page.evaluate(() => window.__ds.action.events.length);
-  await page.keyboard.press("Space");
-  await page.waitForSelector(".pause-banner[hidden]", { state: "attached", timeout: TIMEOUT });
-  if (queued.length > 0) {
-    // The skill may wait for action points or walk into reach first: give it a while.
-    await page
-      .waitForFunction(
-        (from) => {
-          const action = window.__ds.action;
-          const mine = action.events
-            .slice(from)
-            .some(
-              (e) =>
-                (e.type === "castStarted" && e.unit === action.leader && e.cast.kind === "skill") ||
-                (e.type === "dodged" && e.unit === action.leader),
-            );
-          return mine || (action.queue.length === 0 && action.notice !== "");
-        },
-        before,
-        { timeout: 15000 },
-      )
-      .catch(() => {
-        throw new Error("after the resume, the queued orders neither started nor said why not");
-      });
-    const ran = await page.evaluate(
-      (from) =>
-        window.__ds.action.events
-          .slice(from)
-          .filter((e) => e.unit === window.__ds.action.leader)
-          .filter((e) => e.type === "castStarted" || e.type === "dodged" || e.type === "refused")
-          .map((e) => (e.type === "castStarted" ? `${e.cast.skill ?? "attack"}` : e.type)),
-      before,
-    );
-    step(`Space resumes; the queue runs: ${ran.join(", ") || "nothing (it said why)"}`);
-  }
-  const resumedAt = await page.evaluate(() => window.__ds.action.time);
-  await page.waitForTimeout(300);
-  check(
-    (await page.evaluate(() => window.__ds.action.time)) > resumedAt,
-    "the clock did not run again after Space",
-  );
-
-  // F dodges (Space pauses now).
-  const dodges = await page.evaluate(
-    () => window.__ds.action.acts.filter((act) => act.type === "dodge").length,
-  );
-  await page.keyboard.press("KeyF");
-  await until(
-    page,
-    (n) => window.__ds.action.acts.filter((act) => act.type === "dodge").length > n,
-    dodges,
-    "F sent no dodge",
-  );
-  step("F dodges");
-
-  // Game speed: at 0.5x a real second is half a second of fight.
-  await page.click('[data-speed="0.5"]');
-  const slow0 = await page.evaluate(() => window.__ds.action.time);
-  await page.waitForTimeout(1000);
-  const slow1 = await page.evaluate(() => ({
-    time: window.__ds.action.time,
-    speed: window.__ds.action.speed,
-    kept: localStorage.getItem("dungeonsurge.action.v2") ?? "",
-  }));
-  const ran = slow1.time - slow0;
-  check(slow1.speed === 0.5, `the speed control did not set 0.5x (${slow1.speed})`);
-  check(ran > 0.25 && ran < 0.75, `at 0.5x, a real second ran ${ran.toFixed(2)} s of fight`);
-  check(/"speed":0.5/.test(slow1.kept), "the game speed is not kept for the next visit");
-  await page.click('[data-speed="1"]');
-  step(`speed 0.5x: one real second ran ${ran.toFixed(2)} s of fight`);
-
-  // H shows the controls, without hiding the arena.
-  await page.keyboard.press("KeyH");
-  check(
-    await page.isVisible(".action-help .controls-list"),
-    "H does not show the list of controls",
-  );
-  await page.keyboard.press("KeyH");
-
-  if (process.env.SMOKE_SHOTS) {
-    await page.keyboard.down("Digit1");
-    await page.waitForTimeout(150);
-    await page.screenshot({ path: join(process.env.SMOKE_SHOTS, "action-fight.png") });
-    await page.keyboard.up("Digit1");
-  }
-
-  // Pause and resume: P, then Esc.
-  await page.keyboard.press("KeyP");
-  await page.waitForSelector(".pause-banner:not([hidden])", { timeout: TIMEOUT });
-  const frozenP = await page.evaluate(() => window.__ds.action.time);
-  await page.waitForTimeout(300);
-  check(
-    (await page.evaluate(() => window.__ds.action.time)) === frozenP,
-    "the clock runs on after P",
-  );
-  if (process.env.SMOKE_SHOTS) {
-    await page.keyboard.press("KeyH");
-    await page.screenshot({ path: join(process.env.SMOKE_SHOTS, "action-paused.png") });
-    await page.keyboard.press("KeyH");
-  }
-  await page.keyboard.press("Escape");
-  await page.waitForSelector(".pause-banner[hidden]", { state: "attached", timeout: TIMEOUT });
-  await page.waitForTimeout(300);
-  const resumed = await page.evaluate(() => window.__ds.action.time);
-  check(resumed > frozenP, "the clock did not run again after Esc");
-  step(`P pauses at ${frozenP.toFixed(2)} s, Esc resumes`);
-
-  // Headless steps for scripts: 60 steps are 3 seconds of fight.
-  const stepped = await page.evaluate(() => {
-    const action = window.__ds.action;
-    action.setPaused(true);
-    const before = action.time;
-    const after = action.steps(60).time;
-    action.setPaused(false);
-    // Paused, a step changes nothing: the hook steps only a running fight.
-    return { before, after: action.steps(60).time, paused: after };
-  });
-  check(stepped.after > stepped.before, "headless steps do not advance the fight");
-  step(`headless steps: ${stepped.before.toFixed(2)} s to ${stepped.after.toFixed(2)} s`);
-
-  // Callouts: on Autoplay, a party built around setups (D28) says what it does.
-  const said = await page.evaluate(() => {
-    const action = window.__ds.action;
-    action.setAuto(true);
-    for (let i = 0; i < 40 && action.callouts.length === 0 && !action.state.combat.winner; i++) {
-      action.steps(20);
-    }
-    action.setAuto(false);
-    return {
-      callouts: [...action.callouts],
-      lines: action.log.filter((line) => /: “.+”$/.test(line)),
-    };
-  });
-  if (said.callouts.length > 0) {
-    check(said.lines.length > 0, "a callout was said but the log does not quote it");
-    step(`callouts in the log: ${said.lines.slice(0, 2).join(" | ")}`);
-  } else {
-    step("no callout in this fight (optional)");
-  }
-  if (process.env.SMOKE_SHOTS) {
-    await page.screenshot({ path: join(process.env.SMOKE_SHOTS, "action-callouts.png") });
-  }
-
-  await actionTelegraph(page, origin);
-
-  // Back to setup: the mode is remembered; turn-based still opens the turn screen.
-  await page.click(".action-screen .back");
-  await expectSetup(page);
-  check(await page.isChecked("#mode-action"), "the setup screen forgot the action mode");
-  await page.click('label[for="mode-turn"]');
-  await page.click("#start");
-  await expectFight(page);
-  check(
-    (await page.evaluate(() => window.__ds.mode)) === "turn",
-    "turn-based was chosen but the mode did not change",
-  );
-  step("back on the setup screen: the mode is remembered, and turn-based opens the turn screen");
-}
-
-/**
- * An enemy's area skill, painted with its countdown: in a fight where a
- * monster has one, on Autoplay, with the auto-pause on area skills. Skipped
- * when no monster of the data has an area skill.
- */
-async function actionTelegraph(page, origin) {
-  const found = await page.evaluate(() => {
-    const { content } = window.__ds;
-    const skills = new Map(content.skills.map((s) => [s.id, s]));
-    // A harmful area skill: covers several hexes and deals damage.
-    const area = (id) => {
-      const skill = skills.get(id);
-      const shape = skill?.targeting?.area.shape;
-      const hurts = (skill?.effects ?? []).some((e) => e.type === "damage" || e.type === "strike");
-      return shape !== undefined && shape !== "single" && hurts;
-    };
-    const monsters = new Set(
-      content.monsters.filter((m) => (m.skills ?? []).some((s) => area(s))).map((m) => m.id),
-    );
-    const encounter = content.encounters.find((e) =>
-      e.monsters.some((m) => monsters.has(m.monster)),
-    );
-    return encounter ? { encounter: encounter.id, party: content.parties[0]?.id } : null;
-  });
-  if (!found) {
-    step("no monster has an area skill: no telegraph to show");
-    return;
-  }
-  await page.evaluate(() => {
-    localStorage.setItem(
-      "dungeonsurge.action.v2",
-      JSON.stringify({
-        speed: 1,
-        autoPause: { enemyArea: true, allyLow: false, leaderLow: false, queueEmpty: false },
-      }),
-    );
-  });
-  await page.goto(
-    `${origin}/?encounter=${found.encounter}&party=${found.party}&seed=3&mode=action&auto=1`,
-  );
-  await page.waitForFunction(() => window.__ds?.screen === "action", null, { timeout: TIMEOUT });
-  await page.waitForSelector(".action-screen canvas", { timeout: TIMEOUT });
-  await uncovered(page);
-  // Headless steps until a monster starts an area skill (and the fight pauses by itself, if it can hurt).
-  const cast = await page.evaluate(() => {
-    const action = window.__ds.action;
-    action.setPaused(true);
-    action.setPaused(false);
-    const skills = new Map(window.__ds.content.skills.map((s) => [s.id, s]));
-    const team = action.state.combat.units[action.leader].team;
-    const seen = () =>
-      action.events.find(
-        (e) =>
-          e.type === "castStarted" &&
-          e.cast.kind === "skill" &&
-          e.cast.area.length > 1 &&
-          action.state.combat.units[e.unit]?.team !== team &&
-          (skills.get(e.cast.skill)?.effects ?? []).some((x) => x.type === "damage"),
-      );
-    for (let i = 0; i < 1200 && !seen() && !action.state.combat.winner; i++) {
-      if (action.paused) break;
-      action.steps(1);
-    }
-    const event = seen();
-    if (!event) return null;
-    // Stand still where the windup is: paused (by itself or by us).
-    action.setPaused(true);
-    return {
-      skill: event.cast.skill,
-      unit: event.unit,
-      reason: action.pauseReason,
-      winding: action.state.bodies[event.unit]?.cast !== null,
-    };
-  });
-  if (!cast) {
-    step("no monster cast an area skill in this fight");
-    return;
-  }
-  await page.waitForTimeout(250);
-  const shown = await page.evaluate(() => ({
-    banner: !document.querySelector(".pause-banner")?.hidden,
-    reason: document.querySelector(".pause-reason")?.textContent ?? "",
-    ticker: document.querySelector(".action-ticker")?.textContent ?? "",
-  }));
-  check(shown.banner, "the fight paused but the Paused banner is not on screen");
-  check(
-    shown.ticker.includes("winds up"),
-    `the ticker does not say who winds up what: "${shown.ticker}"`,
-  );
-  step(
-    `${cast.unit} winds up ${cast.skill}${cast.reason ? `: "${cast.reason}"` : " (it only helps its side: no auto-pause)"}`,
-  );
-  if (process.env.SMOKE_SHOTS) {
-    await page.screenshot({ path: join(process.env.SMOKE_SHOTS, "action-telegraph.png") });
-  }
-}
-
-/** In a run: plays any fight in place to its end on Autoplay, headless. */
+/** In a run: the game plays any fight going on to its end. */
 async function finishRunFights(page) {
   return page.evaluate(() => {
-    const ds = window.__ds;
-    let fights = 0;
-    for (let i = 0; i < 400 && ds.run.fighting && ds.run.state.outcome === null; i++) {
-      if (i === 0) fights++;
-      ds.run.step(25, {}, { autoLeader: true });
-    }
-    return { fights, fighting: ds.run.fighting, outcome: ds.run.state.outcome };
+    const { run } = window.__ds;
+    if (!run?.state.fight || run.state.outcome !== null) return { fights: 0 };
+    for (let i = 0; i < 400 && run.state.fight && run.state.outcome === null; i++)
+      run.session.step({}, { ticks: 50, autoLeader: true });
+    return { fights: 1, fighting: run.state.fight !== null, outcome: run.state.outcome };
   });
 }
 
-/** Pass 7: a dungeon run (M2, one continuous dungeon), from the setup screen to its end. */
+/** Walks the party towards monsters until they see it: true once a fight has begun. */
+async function findFight(page) {
+  return page.evaluate(() => {
+    const { run } = window.__ds;
+    const { state } = run;
+    const [near] = state.groups
+      .filter((g) => g.state === "asleep")
+      .map((g) => ({
+        at: g.monsters[0].home,
+        far: Math.hypot(g.monsters[0].home.q, g.monsters[0].home.r),
+      }))
+      .sort((a, b) => a.far - b.far);
+    if (!near) return false;
+    run.session.step({ goTo: near.at });
+    for (let i = 0; i < 400 && !run.state.fight && run.state.outcome === null; i++) {
+      // The way is told again as more of it is seen.
+      run.session.step({ goTo: near.at }, { ticks: 10 });
+    }
+    return run.state.fight !== null;
+  });
+}
+
+/** Pass 6: a dungeon run (M2, one continuous dungeon), from the setup screen to its end. */
 async function dungeonRun(page, origin) {
-  await page.addInitScript((quiet) => {
-    localStorage.setItem("dungeonsurge.action.v2", JSON.stringify(quiet));
-  }, QUIET_ACTION);
   await page.goto(`${origin}/`);
   await expectSetup(page);
   check(await page.isChecked("#kind-run"), "the setup screen does not open on a dungeon run");
-  check(await page.isChecked("#mode-action"), "a run does not default to real time with pause");
   const territory = await page.evaluate(() => window.__ds.content.territories[0]?.id ?? null);
   check(territory !== null, "the game data has no territory");
   check(
@@ -1861,7 +868,7 @@ async function dungeonRun(page, origin) {
     const { state } = window.__ds.run;
     return {
       explored: state.explored.length,
-      visible: window.__ds.run.visible().length,
+      visible: window.__ds.run.session.visible().size,
       time: state.time,
       clock: document.querySelector("[data-run-clock]")?.textContent ?? "",
       where: document.querySelector("[data-run-where]")?.textContent ?? "",
@@ -1879,9 +886,7 @@ async function dungeonRun(page, origin) {
   step(
     `run started: ${start.visible} hexes in sight, ${start.explored} explored, in "${start.where}"`,
   );
-  if (process.env.SMOKE_SHOTS) {
-    await page.screenshot({ path: join(process.env.SMOKE_SHOTS, "run-start.png") });
-  }
+  await shot(page, "run-start");
 
   // The clock runs: time passes while exploring.
   await page.waitForFunction((t) => window.__ds.run.state.time > t + 0.2, start.time, {
@@ -1951,7 +956,9 @@ async function dungeonRun(page, origin) {
         (b) => {
           const run = window.__ds.run;
           const p = run.state.party[0].pos;
-          return run.fighting || run.state.goal !== null || Math.hypot(p.x - b.x, p.y - b.y) > 0.5;
+          return (
+            run.state.fight || run.state.goal !== null || Math.hypot(p.x - b.x, p.y - b.y) > 0.5
+          );
         },
         before,
         { timeout: TIMEOUT },
@@ -1962,8 +969,7 @@ async function dungeonRun(page, origin) {
       step(`clicked a hex ${Math.round(target.d)} away: the party walks there`);
     }
   }
-  const fought = await finishRunFights(page);
-  if (fought.fights > 0) step(`a fight in place, on Autoplay: ${fought.outcome ?? "over"}`);
+  await finishRunFights(page);
 
   // A chest or a camp near the entrance, if the dungeon has one in sight.
   if ((await page.evaluate(() => window.__ds.run.state.outcome)) === null) {
@@ -1990,7 +996,7 @@ async function dungeonRun(page, origin) {
         return around.find((h) => set.has(`${h.q},${h.r}`)) ?? null;
       }, prop);
       if (floor) {
-        await page.evaluate((h) => window.__ds.run.step(1, { goTo: h }), floor);
+        await page.evaluate((h) => window.__ds.run.session.step({ goTo: h }), floor);
         await page
           .waitForSelector(`[data-use-prop="${prop.id}"]`, { timeout: 8000 })
           .catch(() => undefined);
@@ -2002,7 +1008,7 @@ async function dungeonRun(page, origin) {
           // A camp at full health is refused in a sentence: either answer will do.
           await page.waitForFunction(
             (id) =>
-              window.__ds.run.events.some((e) => e.type === "propUsed" && e.prop === id) ||
+              window.__ds.run.session.events.some((e) => e.type === "propUsed" && e.prop === id) ||
               (window.__ds.run.notice ?? "") !== "",
             prop.id,
             { timeout: TIMEOUT },
@@ -2023,11 +1029,35 @@ async function dungeonRun(page, origin) {
     // Companions take their time to wander over to a prop they like: let 20 s pass.
     await page.evaluate(() => {
       const run = window.__ds.run;
-      if (!run.fighting && run.state.outcome === null) run.step(400, {});
+      const { tickSeconds } = window.__ds.content.combat;
+      run.session.step({}, { ticks: Math.round(20 / tickSeconds) });
     });
     await finishRunFights(page);
   }
+
+  // Monsters see the party: the fight is played on the same screen.
   if ((await page.evaluate(() => window.__ds.screen)) === "run") {
+    check(await findFight(page), "no monster ever saw the party");
+    await page.waitForSelector(".world-screen.is-fighting .fight-bar", { timeout: TIMEOUT });
+    await page.mouse.move(700, 300);
+    await page.mouse.down();
+    await page.waitForTimeout(1500);
+    await page.mouse.up();
+    await shot(page, "run-fight");
+    const { hits, time } = await page.evaluate(() => {
+      const { fight } = window.__ds;
+      return {
+        hits: fight?.events.filter((e) => e.type === "moveStarted" && e.unit === "p1").length ?? 0,
+        time: fight?.state.time ?? 0,
+      };
+    });
+    check(hits > 0, "holding the button did not strike in a run's fight");
+    const fought = await finishRunFights(page);
+    step(`a fight in place, ${time.toFixed(1)} s by hand, then ${fought.outcome ?? "over"}`);
+  }
+  await page.waitForTimeout(300);
+  if ((await page.evaluate(() => window.__ds.screen)) === "run") {
+    await page.waitForSelector(".world-screen:not(.is-fighting)", { timeout: TIMEOUT });
     const log = await page.evaluate(() => window.__ds.run.log);
     check(log.length > 0, "the run log is empty after exploring");
     await page.click('[data-run="extract"]');
@@ -2056,52 +1086,7 @@ async function dungeonRun(page, origin) {
   step(`kept the party: ${kept} build(s) of your own in the setup slots`);
 }
 
-/** The action combat test, from the setup screen: input answers at once, and the fight ends. */
-async function actionTest(page, origin) {
-  await page.goto(origin);
-  await expectSetup(page);
-  await page.click("#brawl");
-  await page.click("#brawl-start");
-  await page.waitForFunction(() => window.__ds.brawl?.run?.state.time > 0.1);
-  const leader = () =>
-    page.evaluate(() => {
-      const { state, events } = window.__ds.brawl.run;
-      const unit = Object.values(state.combat.units).find((u) => u.role === "leader");
-      return {
-        ...state.bodies[unit.id].pos,
-        did: events.filter((e) => e.unit === unit.id).map((e) => e.type),
-      };
-    });
-  const before = await leader();
-  await page.keyboard.down("KeyD");
-  await page.waitForTimeout(500);
-  await page.keyboard.up("KeyD");
-  const after = await leader();
-  check(Math.hypot(after.x - before.x, after.y - before.y) > 0.3, "KeyD did not walk");
-  await page.mouse.move(640, 300);
-  await page.mouse.down();
-  await page.waitForTimeout(400);
-  await page.mouse.up();
-  await page.keyboard.press("Space");
-  await page.waitForTimeout(400);
-  const { did } = await leader();
-  check(did.includes("moveStarted"), "holding the button did not strike");
-  check(did.includes("dodged"), "Space did not dodge");
-  await page.keyboard.press("Escape");
-  const paused = await page.evaluate(() => window.__ds.brawl.run.paused);
-  check(paused, "Escape did not pause");
-  await page.keyboard.press("Escape");
-  const over = await page.evaluate(() => {
-    const { run } = window.__ds.brawl;
-    run.steps(12000);
-    return { over: run.over, winner: run.state.combat.winner, time: run.state.time };
-  });
-  check(over.over, `the fight was not over after ${over.time} s`);
-  await page.waitForSelector(".brawl-screen .end-screen:not([hidden])");
-  step(`fight over after ${over.time.toFixed(0)} s: ${over.winner}`);
-}
-
-/** The data editor: a change is saved, checked, played with, and taken back. */
+/** Pass 7: the data editor: a change is saved, checked, played with, and taken back. */
 async function dataEditor(page, origin) {
   await page.goto(`${origin}/`);
   await page.click("#editor");
@@ -2155,14 +1140,12 @@ async function main() {
   const problems = [];
   try {
     const passes = [
-      ["deep link", deepLinkFight],
-      ["action points", actionPointsFight],
+      ["setup", setupScreen],
+      ["fight", singleFight],
       ["build editor", editedBuildFight],
       ["companion editor", editedCompanionFight],
       ["sandboxed frame", sandboxedFrame],
-      ["action combat", actionFight],
       ["dungeon run", dungeonRun],
-      ["brawl", actionTest],
       ["data editor", dataEditor],
     ].filter(([name]) => !process.env.SMOKE_ONLY || name.includes(process.env.SMOKE_ONLY));
     for (const [name, pass] of passes) {

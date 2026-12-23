@@ -12,7 +12,7 @@ import {
   type Content,
 } from "@dungeonsurge/content";
 import { validateBuild } from "@dungeonsurge/core";
-import type { CombatMode, LinkParams } from "../params.ts";
+import type { LinkParams } from "../params.ts";
 import { count } from "../text.ts";
 
 /** Whose build a slot takes: the player's own character, or a companion (`buildHolder`). */
@@ -35,11 +35,6 @@ export interface SetupModel {
   seed: number;
   /** The AI plays the player's character too. */
   auto: boolean;
-  speed: number;
-  /** Debug: the player commands the companions too, instead of the AI. */
-  controlCompanions: boolean;
-  /** Real time with pause (the main mode, D32) or turn-based combat. */
-  mode: CombatMode;
   /** A dungeon run (M2), or a single fight in the sandbox. */
   kind: SetupKind;
   /** The territory a run goes to (territories.json). */
@@ -57,20 +52,8 @@ export const KIND_NAMES: Record<SetupKind, string> = {
 };
 
 export const KIND_TITLES: Record<SetupKind, string> = {
-  run: "One dungeon to explore in real time: what the party sees by its torches, monsters that notice it, chests, camps and supplies. Leave with what you found.",
+  run: "One dungeon to explore: what the party sees by its torches, monsters that notice it, chests, camps and supplies. Leave with what you found.",
   fight: "One encounter of your choice, to try a party or a build.",
-};
-
-/** The combat modes as the setup screen names them. */
-export const MODE_NAMES: Record<CombatMode, string> = {
-  action: "Real time with pause",
-  turn: "Turn-based",
-};
-
-export const MODE_TITLES: Record<CombatMode, string> = {
-  action:
-    "Real time with pause: Space pauses and you still give orders; walk with ZQSD / WASD, aim with the mouse, click to attack, 1 to 5 for skills, F to dodge.",
-  turn: "Turns: each unit acts in its turn, as long as you need to decide.",
 };
 
 /** Everything needed to start a fight. */
@@ -138,10 +121,6 @@ export function defaultModel(content: Content): SetupModel {
     slots,
     seed: 1,
     auto: false,
-    speed: 1,
-    controlCompanions: false,
-    // D32: real time with pause is the main combat mode; turn-based stays a choice.
-    mode: "action",
     kind: "run",
     territory: content.territories[0]?.id ?? "",
   };
@@ -190,9 +169,6 @@ export function modelFromParams(
 
   if (params.seed !== undefined) model.seed = params.seed;
   if (params.auto !== undefined) model.auto = params.auto;
-  if (params.speed !== undefined) model.speed = params.speed;
-  if (params.controlCompanions !== undefined) model.controlCompanions = params.controlCompanions;
-  if (params.mode !== undefined) model.mode = params.mode;
 
   const start =
     params.encounter !== undefined &&
@@ -227,7 +203,11 @@ export function slotProblems(content: Content, slot: SlotChoice): string[] {
     return [`Unknown preset "${slot.id}".`];
   }
   const build = slotBuild(content, slot);
-  if (!build) return [];
+  return build ? buildProblems(content, build) : [];
+}
+
+/** What the rules core has against a build, in sentences. */
+export function buildProblems(content: Content, build: CharacterBuild): string[] {
   try {
     return validateBuild(content, build);
   } catch (error) {
@@ -360,9 +340,6 @@ export function paramsFromModel(content: Content, model: SetupModel): LinkParams
   if (party !== null) params.party = party;
   else params.builds = model.slots.map((slot) => (slot.kind === "preset" ? slot.id : "-"));
   if (model.auto) params.auto = true;
-  if (model.speed !== 1) params.speed = model.speed;
-  if (model.controlCompanions) params.controlCompanions = true;
-  params.mode = model.mode;
   return params;
 }
 

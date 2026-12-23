@@ -5,7 +5,7 @@ import { issuesFor } from "./helpers.ts";
 const fires = (mutate: (s: any) => void, text: string) =>
   expect(issuesFor((d) => mutate(d.sounds))).toContainEqual(expect.stringContaining(text));
 
-describe("the action fight's sounds", () => {
+describe("the sounds of a fight", () => {
   it("two sounds with the same id are refused", () => {
     fires((s) => s.sounds.push({ ...s.sounds[0] }), "two sounds have the same id");
   });
@@ -29,7 +29,7 @@ describe("spoken lines", () => {
   it("a line that names somebody, or has a blank to fill in, is refused", () => {
     const help = (line: string) =>
       issuesFor((d) => {
-        const [first] = d.brawl.companions;
+        const [first] = d.combat.companions;
         if (first) first.lines.help = [line];
       });
     expect(help("Hold on, Brakk!")).toContainEqual(expect.stringContaining("names Brakk"));

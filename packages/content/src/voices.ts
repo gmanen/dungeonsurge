@@ -1,12 +1,12 @@
 /**
- * Every line a companion can say in the fully action fight, with the name of
+ * Every line a companion can say in a fight, with the name of
  * its recording. The game looks a recording up by who speaks and what they
  * say, so replacing a voice is replacing files.
  */
 import { indexContent } from "./lookup.ts";
-import type { BrawlLine, Content } from "./schemas/index.ts";
+import type { CompanionLine, Content } from "./schemas/index.ts";
 
-export type SpokenKind = BrawlLine | "ask" | "chant" | "release" | "broken";
+export type SpokenKind = CompanionLine | "ask" | "chant" | "release" | "broken";
 
 export interface SpokenLine {
   /** Preset id of the companion. */
@@ -29,18 +29,25 @@ export function voiceFile(content: Content, speaker: string, text: string): stri
 
 /** The lines of one companion, or of all. */
 export function spokenLines(content: Content, speaker?: string): SpokenLine[] {
-  const { brawl } = content;
+  const { companions } = content.combat;
+  const { presets, skills } = indexContent(content);
   const out = new Map<string, SpokenLine>();
-  for (const companion of brawl.companions) {
+  for (const companion of companions) {
     if (speaker !== undefined && companion.preset !== speaker) continue;
     const add = (kind: SpokenKind, lines: readonly string[] = []) => {
       for (const text of lines)
         out.set(`${companion.preset} ${text}`, { speaker: companion.preset, kind, text });
     };
-    for (const [kind, lines] of Object.entries(companion.lines)) add(kind as BrawlLine, lines);
-    const long = brawl.moves.find((m) => m.id === companion.big)?.long;
-    if (long)
+    for (const [kind, lines] of Object.entries(companion.lines)) add(kind as CompanionLine, lines);
+    const jobs = presets.get(companion.preset)?.jobs ?? [];
+    const spells = [...skills.values()].filter((s) => s.job !== undefined && jobs.includes(s.job));
+    // Those without lines of their own have no voice yet.
+    if (Object.keys(companion.lines).length === 0) continue;
+    for (const { move } of spells) {
+      const long = move?.long;
+      if (!long) continue;
       for (const kind of ["ask", "chant", "release", "broken"] as const) add(kind, long[kind]);
+    }
   }
   return [...out.values()];
 }

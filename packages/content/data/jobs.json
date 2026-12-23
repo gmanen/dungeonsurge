@@ -29,7 +29,7 @@
       "quest": "job-change-warrior"
     },
     "maxPoints": 15,
-    "signature": "Momentum: moving builds momentum, attacks spend it for extra damage.",
+    "signature": "In the thick of it: heavy blows that throw enemies back, and Charge to open them.",
     "statBonuses": [
       {
         "points": 1,
@@ -65,7 +65,7 @@
       "quest": "job-change-acolyte"
     },
     "maxPoints": 15,
-    "signature": "Devotion: healing allies builds devotion, spent on holy strikes.",
+    "signature": "Light: heals and blessings for the party, holy strikes that slow and weaken.",
     "statBonuses": [
       {
         "points": 1,
@@ -102,7 +102,7 @@
       "quest": "job-change-mage"
     },
     "maxPoints": 15,
-    "signature": "Elemental terrain: spells leave burning, frozen or charged ground.",
+    "signature": "Elemental ground: spells leave burning, frozen or charged ground.",
     "statBonuses": [
       {
         "points": 1,
@@ -138,7 +138,7 @@
       "quest": "job-change-thief"
     },
     "maxPoints": 15,
-    "signature": "Flanking: facing and flanking give backstab bonuses.",
+    "signature": "Flanking: blows on the flank and the back deal more.",
     "statBonuses": [
       {
         "points": 1,
@@ -176,7 +176,7 @@
       "quest": "job-change-knight"
     },
     "maxPoints": 20,
-    "signature": "Guard zones: reacts when allies next to the Knight are hit.",
+    "signature": "Guard zones: allies close to the Knight take less damage.",
     "statBonuses": [
       {
         "points": 1,
@@ -479,7 +479,7 @@
     "holder": "companion",
     "versionOf": "knight",
     "role": "Melee protector",
-    "signature": "Guard: takes the weapon strikes aimed at the leader.",
+    "signature": "Shield Wall: shelters everyone behind it from big blows.",
     "statBonuses": [
       {
         "points": 1,
@@ -556,7 +556,7 @@
     "holder": "companion",
     "versionOf": "priest",
     "role": "Healer and cleanser",
-    "signature": "Vigil: heals and cleanses the leader as soon as they are in trouble.",
+    "signature": "Vigil: heals and cleanses whoever is in trouble.",
     "statBonuses": [
       {
         "points": 1,

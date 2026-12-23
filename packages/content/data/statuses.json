@@ -3,7 +3,7 @@
     "id": "bleed",
     "name": "Bleeding",
     "color": "#c0392b",
-    "description": "Loses HP at the start of each of its turns.",
+    "description": "Loses health every moment.",
     "polarity": "debuff",
     "rules": [
       {
@@ -20,7 +20,7 @@
     "id": "poison",
     "name": "Poisoned",
     "color": "#27ae60",
-    "description": "Loses HP at the start of each of its turns.",
+    "description": "Loses health every moment.",
     "polarity": "debuff",
     "rules": [
       {
@@ -34,15 +34,32 @@
     }
   },
   {
-    "id": "slow",
-    "name": "Slowed",
-    "color": "#5dade2",
-    "description": "Moves fewer hexes.",
+    "id": "burning",
+    "name": "Burning",
+    "color": "#e67e22",
+    "description": "Loses health every moment.",
     "polarity": "debuff",
     "rules": [
       {
-        "type": "movement",
-        "perPotency": -1
+        "type": "damageOverTime",
+        "kind": "magic"
+      }
+    ],
+    "callouts": {
+      "setup": ["{target}'s on fire!"],
+      "payoff": ["Let it burn!", "More fire!"]
+    }
+  },
+  {
+    "id": "slow",
+    "name": "Slowed",
+    "color": "#5dade2",
+    "description": "Walks slower.",
+    "polarity": "debuff",
+    "rules": [
+      {
+        "type": "speed",
+        "perPotency": -0.3
       }
     ],
     "callouts": {
@@ -58,7 +75,7 @@
     "id": "root",
     "name": "Rooted",
     "color": "#7d6608",
-    "description": "Cannot move.",
+    "description": "Cannot walk.",
     "polarity": "debuff",
     "flags": ["root"],
     "callouts": {
@@ -70,7 +87,7 @@
     "id": "stunned",
     "name": "Stunned",
     "color": "#8e44ad",
-    "description": "Loses its turn and cannot react.",
+    "description": "Cannot do anything.",
     "polarity": "debuff",
     "flags": ["stun"],
     "callouts": {
@@ -82,7 +99,7 @@
     "id": "taunted",
     "name": "Provoked",
     "color": "#d35400",
-    "description": "Can only attack whoever provoked it.",
+    "description": "Only goes for whoever provoked it.",
     "polarity": "debuff",
     "flags": ["taunt"],
     "callouts": {
@@ -97,7 +114,7 @@
     "id": "hidden",
     "name": "Hidden",
     "color": "#566573",
-    "description": "Enemies cannot target it until it acts or one of them moves next to it.",
+    "description": "Enemies do not see them, until they strike or are struck.",
     "polarity": "buff",
     "flags": ["hidden"]
   },
@@ -105,15 +122,11 @@
     "id": "blessed",
     "name": "Blessed",
     "color": "#f4d03f",
-    "description": "Deals more damage and hits more often.",
+    "description": "Deals more damage.",
     "polarity": "buff",
     "rules": [
       {
         "type": "damageDealt",
-        "perPotency": 1
-      },
-      {
-        "type": "hitChance",
         "perPotency": 1
       }
     ],
@@ -143,13 +156,13 @@
     "id": "poisoned-blade",
     "name": "Poisoned blade",
     "color": "#1e8449",
-    "description": "Its next weapon hits poison their target.",
+    "description": "Their next blows poison whoever they strike.",
     "polarity": "buff",
     "rules": [
       {
         "type": "coating",
         "status": "poison",
-        "turns": 3
+        "seconds": 8
       }
     ]
   },
@@ -191,11 +204,11 @@
     "id": "suppressed",
     "name": "Suppressed",
     "color": "#b9770e",
-    "description": "Its weapon strikes hit less often.",
+    "description": "Deals less damage.",
     "polarity": "debuff",
     "rules": [
       {
-        "type": "hitChance",
+        "type": "damageDealt",
         "perPotency": -1
       }
     ]
@@ -204,7 +217,7 @@
     "id": "challenged",
     "name": "Challenged",
     "color": "#ca6f1e",
-    "description": "Can only attack the companion that challenged it.",
+    "description": "Only goes for whoever challenged it.",
     "polarity": "debuff",
     "flags": ["taunt"]
   },
@@ -261,11 +274,11 @@
     "id": "inspired",
     "name": "Inspired",
     "color": "#85c1e9",
-    "description": "Has more action points on its turn.",
+    "description": "Their skills come back faster.",
     "polarity": "buff",
     "rules": [
       {
-        "type": "actionPoints",
+        "type": "cooldowns",
         "perPotency": 1
       }
     ],

@@ -1,21 +1,21 @@
 import { z } from "zod";
 import { AttackSchema, Id, NonNegInt, PositiveInt, StatMap } from "./common.ts";
+import { LaidGroundSchema } from "./moves.ts";
 
 /** What an on-hit affix does to the target of a successful weapon hit. */
 export const OnHitApplySchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("status"),
     status: Id,
-    turns: PositiveInt,
+    seconds: z.number().positive(),
     potency: z.number(),
   }),
   /** Pushes the target directly away from the attacker. */
-  z.strictObject({ type: z.literal("push"), distance: PositiveInt }),
-  /** Leaves terrain on the target's hex. */
-  z.strictObject({
-    type: z.literal("terrain"),
-    terrain: Id,
-    turns: PositiveInt,
+  z.strictObject({ type: z.literal("push"), distance: z.number().positive() }),
+  /** Leaves ground where the target stands. */
+  LaidGroundSchema.extend({
+    type: z.literal("ground"),
+    seconds: z.number().positive(),
     potency: z.number(),
   }),
 ]);
@@ -34,8 +34,8 @@ export const OnHitEffectSchema = z.strictObject({
 export const AffixEffectSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("stat"), stat: Id, value: z.number() }),
   OnHitEffectSchema,
-  /** Adds to the attack range of the weapon that carries it. */
-  z.strictObject({ kind: z.literal("reach"), value: z.number().int() }),
+  /** Adds to the reach of the weapon that carries it, in hexes. */
+  z.strictObject({ kind: z.literal("reach"), value: z.number() }),
 ]);
 
 export const AffixSchema = z.strictObject({

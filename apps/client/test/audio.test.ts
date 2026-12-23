@@ -1,12 +1,13 @@
 import { existsSync, readdirSync } from "node:fs";
 import { indexContent, loadContent, spokenLines, voiceFile } from "@dungeonsurge/content";
 import {
-  createBrawl,
+  autoInput,
+  createCombat,
   createRng,
-  autoBrawlInput,
-  stepBrawl,
-  type BrawlEvent,
-  type BrawlState,
+  encounterSetup,
+  stepCombat,
+  type CombatEvent,
+  type CombatState,
 } from "@dungeonsurge/core";
 import { describe, expect, it } from "vitest";
 import { cuesFor } from "../src/audio/cues.ts";
@@ -20,16 +21,14 @@ const preset = (id: string) => {
   if (!build) throw new Error(`unknown preset ${id}`);
   return build;
 };
-const [fight] = content.brawl.fights;
-if (!fight) throw new Error("no fight");
-const begin = (companions: string[], seed = 1): BrawlState =>
-  createBrawl(content, {
-    fight: fight.id,
-    leader: preset(fight.leader),
-    companions: companions.map(preset),
-    seed,
-  });
-const state = begin(fight.companions);
+const ENCOUNTER = "goblin-raid";
+const LEADER_BUILD = "warrior-sword-and-board";
+const FOUR = ["shieldbearer-recruit", "marksman-recruit", "evoker-recruit"];
+const begin = (companions: string[], seed = 1): CombatState => {
+  const party = [LEADER_BUILD, ...companions].map(preset);
+  return createCombat(content, encounterSetup(content, { encounter: ENCOUNTER, party, seed }));
+};
+const state = begin(FOUR);
 const LEADER = "p1";
 const DORN = "p2";
 const QUILL = "p4";
@@ -50,18 +49,19 @@ describe("audio files", () => {
       .filter((f) => f.endsWith(".mp3"));
     expect(files.filter((f) => !known.has(f))).toEqual([]);
   });
-  it("whatever companions say in a whole fight has a recording", () => {
+  it("companions speak in a whole fight; only the shared callouts of a status have no recording", () => {
     const known = new Set(voices);
     const said = new Set<string>();
     const trio = ["shieldbearer-recruit", "evoker-recruit", "chaplain-recruit"];
-    for (const companions of [fight.companions, trio]) {
+    for (const companions of [FOUR, trio]) {
       let s = begin(companions, 3);
       const rng = createRng(5);
-      while (s.combat.winner === null && s.time < 120) {
-        const step = stepBrawl(content, s, autoBrawlInput(content, s, rng), 2);
+      while (s.winner === null && s.time < 120) {
+        const step = stepCombat(content, s, autoInput(content, s, rng), 2);
         s = step.state;
         for (const cue of cuesFor(content, s, step.events))
-          if (cue.type === "voice") said.add(cue.file);
+          if (cue.type === "voice" && cue.kind !== "setup" && cue.kind !== "payoff")
+            said.add(cue.file);
       }
     }
     expect(said.size).toBeGreaterThan(5);
@@ -70,7 +70,7 @@ describe("audio files", () => {
 });
 
 describe("what a fight sounds like", () => {
-  const cues = (...events: BrawlEvent[]) => cuesFor(content, state, events);
+  const cues = (...events: CombatEvent[]) => cuesFor(content, state, events);
   const { sides } = content.sounds;
 
   it("the player's own blows are louder than the companions'", () => {
@@ -83,7 +83,10 @@ describe("what a fight sounds like", () => {
     expect(sides.leader).toBeGreaterThan(sides.companions);
   });
   it("ordinary attacks of companions and monsters are silent", () => {
-    const attacks = [...content.brawl.companions, ...content.brawl.monsters].map((u) => u.attack);
+    const attacks = [
+      ...content.combat.companions.flatMap((c) => c.attack ?? []),
+      ...content.monsters.map((m) => m.attack.move),
+    ];
     for (const move of attacks)
       expect(cues({ type: "moveStarted", unit: DORN, move, seconds: 0.5 })).toEqual([]);
   });
@@ -95,13 +98,13 @@ describe("what a fight sounds like", () => {
       { type: "moveStopped", unit: QUILL, move: "cinderfall" },
       { type: "downed", unit: QUILL },
     ] as const)
-      expect(cues(end as BrawlEvent)).toContainEqual({ type: "stopSwell", at: QUILL });
+      expect(cues(end as CombatEvent)).toContainEqual({ type: "stopSwell", at: QUILL });
   });
   it("one blow that strikes three enemies is one sound", () => {
     const struck = structuredClone(state);
     const body = struck.bodies[LEADER];
     if (body) body.move = { id: "swipe", startedAt: 0, hitsAt: 0, endsAt: 1, struck: true };
-    const hit = (unit: string): BrawlEvent => ({
+    const hit = (unit: string): CombatEvent => ({
       type: "damaged",
       unit,
       amount: 3,

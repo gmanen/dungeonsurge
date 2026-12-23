@@ -1,7 +1,7 @@
 /**
  * The setup screen: a dungeon run (a territory) or a single fight of the
- * sandbox (an encounter), your character, its companions, the seed and the
- * combat mode, then start. Plain HTML.
+ * sandbox (an encounter), your character, its companions and the seed,
+ * then start. Plain HTML.
  */
 import {
   buildHolder,
@@ -10,27 +10,25 @@ import {
   type CharacterBuild,
   type Content,
   type Encounter,
+  type EncounterMonster,
   type Territory,
 } from "@dungeonsurge/content";
 import { monsterUnitSpec } from "@dungeonsurge/core";
 import { comboParty } from "../comboText.ts";
 import { attackFact, jobName, skillName } from "../describe.ts";
 import { h, replace, type Child } from "../dom.ts";
-import { actionPoints, count, titleCase } from "../text.ts";
+import { count, titleCase } from "../text.ts";
 import { buildSummary } from "./buildCard.ts";
 import { comboPanel } from "./comboPanel.ts";
 import { customisePanel } from "./customise.ts";
 import { blankFor, slotForBuild } from "./editor.ts";
 import type { BuildLibrary } from "./library.ts";
 import { miniMap } from "./minimap.ts";
-import { COMBAT_MODES } from "../params.ts";
 import {
   companionSlots,
   EMPTY,
   KIND_NAMES,
   KIND_TITLES,
-  MODE_NAMES,
-  MODE_TITLES,
   kindProblem,
   LEADER_SLOT,
   levelText,
@@ -64,8 +62,8 @@ export interface SetupScreenOptions {
   onStart(model: SetupModel): void;
   /** Opens the character test. */
   onWardrobe(): void;
-  /** The action combat test. */
-  onBrawl(): void;
+  /** A companion from the data has been picked. */
+  onCompanion(preset: string): void;
   /** The data editor. */
   onEditor(): void;
   /** How many entries of the game data the person has changed. */
@@ -132,9 +130,15 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
 
   // --- encounters -----------------------------------------------------------
 
-  function monsterLines(encounter: Encounter): Child[] {
+  /** Every monster of a fight, those of its later waves included. */
+  const everyMonster = (encounter: Encounter): EncounterMonster[] => [
+    ...encounter.monsters,
+    ...(encounter.waves ?? []).flatMap((wave) => wave.monsters),
+  ];
+
+  function monsterLines(monsters: readonly EncounterMonster[]): Child[] {
     const groups = new Map<string, { text: string; title: string; elite: boolean; n: number }>();
-    for (const placed of encounter.monsters) {
+    for (const placed of monsters) {
       let line: { text: string; title: string; elite: boolean };
       try {
         const spec = monsterUnitSpec(content, placed.monster, placed.elite);
@@ -148,7 +152,7 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
           title: [
             content.stats.map((s) => `${s.id.toUpperCase()} ${spec.stats[s.id] ?? 0}`).join("  "),
             `Attack ${attackFact(content, spec.attack)}`,
-            `${actionPoints(spec.actionPoints ?? content.rules.combat.actionPoints.perTurn)} per turn`,
+            `${spec.maxHp} health`,
             spec.tags.map(titleCase).join(", "),
           ].join("\n"),
           elite: placed.elite !== undefined,
@@ -176,7 +180,7 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
       encounters,
       content.encounters.map((encounter) => {
         const selected = encounter.id === model.encounter;
-        const elites = encounter.monsters.flatMap((placed) => placed.elite?.name ?? []);
+        const elites = everyMonster(encounter).flatMap((placed) => placed.elite?.name ?? []);
         return h(
           "label",
           {
@@ -211,8 +215,24 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
               ),
             // The full list for the chosen encounter; a count for the others keeps the column short.
             selected
-              ? h("ul", { class: "monster-list" }, monsterLines(encounter))
-              : h("div", { class: "muted small" }, count(encounter.monsters.length, "monster")),
+              ? [
+                  h("ul", { class: "monster-list" }, monsterLines(encounter.monsters)),
+                  (encounter.waves ?? []).map((wave) => [
+                    h(
+                      "div",
+                      { class: "muted small" },
+                      wave.standing > 0
+                        ? `Once ${wave.standing} or fewer are left, more come:`
+                        : "Once they are all down, more come:",
+                    ),
+                    h("ul", { class: "monster-list" }, monsterLines(wave.monsters)),
+                  ]),
+                ]
+              : h(
+                  "div",
+                  { class: "muted small" },
+                  `${count(everyMonster(encounter).length, "monster")}${encounter.waves ? `, in ${count(encounter.waves.length + 1, "wave")}` : ""}`,
+                ),
             selected &&
               h(
                 "div",
@@ -319,15 +339,7 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
       ),
     );
 
-    // The party as its combos are read (D28), and where each slot's build stands in it.
-    const builds = partyOf(content, model);
-    const members = comboParty(content, builds);
-    const slotCard = (i: number): HTMLElement => {
-      const build = slotBuild(content, model.slots[i] ?? EMPTY);
-      const member = build ? builds.indexOf(build) : -1;
-      return slotCardOf(i, { members, member });
-    };
-    replace(combos, comboPanel(content, members));
+    replace(combos, comboPanel(content, comboParty(content, partyOf(content, model))));
 
     replace(leaderSlot, slotCard(LEADER_SLOT));
     const companions = model.slots.map((_, i) => i).filter((i) => i !== LEADER_SLOT);
@@ -352,11 +364,8 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
     return `${preset.name} · ${what} · level ${preset.level}`;
   }
 
-  /** One place in the party: the player's character, or a companion. `party` is where its build stands. */
-  function slotCardOf(
-    i: number,
-    party: { members: ReturnType<typeof comboParty>; member: number },
-  ): HTMLElement {
+  /** One place in the party: the player's character, or a companion. */
+  function slotCard(i: number): HTMLElement {
     const slot = model.slots[i] ?? EMPTY;
     const holder = slotHolder(i);
     const companion = holder === "companion";
@@ -386,6 +395,7 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
           change: () => {
             const [kind, id] = picker.value.split(":");
             const own = kind === "custom" ? library.get(id ?? "") : undefined;
+            if (companion && kind === "preset" && id) options.onCompanion(id);
             setSlot(
               i,
               kind === "preset" && id
@@ -479,7 +489,7 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
               class: "customise-button",
               attrs: { type: "button", "data-customise": i },
               title: companion
-                ? "Level, skill points, the order of its rules and gear"
+                ? "Level, skill points, which skills it prefers and gear"
                 : "Level, jobs, skill points, loadout and gear",
               on: {
                 click: () => {
@@ -492,7 +502,7 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
           ),
       ),
       build
-        ? buildSummary(content, build, { wide: !companion, party })
+        ? buildSummary(content, build, { wide: !companion })
         : h(
             "p",
             { class: "muted" },
@@ -587,10 +597,6 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
     renderEditor();
     renderLaunch();
     if (seedInput.value !== String(model.seed)) seedInput.value = String(model.seed);
-    if (controlBox.checked !== model.controlCompanions) {
-      controlBox.checked = model.controlCompanions;
-    }
-    for (const input of modeInputs) input.checked = input.value === model.mode;
     for (const input of kindInputs) input.checked = input.value === model.kind;
   }
 
@@ -625,36 +631,6 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
     attrs: { type: "checkbox", id: "setup-auto", checked: model.auto },
     on: { change: () => change({ auto: autoBox.checked }, false) },
   });
-  const controlBox = h("input", {
-    attrs: { type: "checkbox", id: "setup-control", checked: model.controlCompanions },
-    on: { change: () => change({ controlCompanions: controlBox.checked }, false) },
-  });
-  /** Real time with pause (the main mode, D32) or turn-based: one choice, kept with the other settings. */
-  const modeInputs = COMBAT_MODES.map((mode) =>
-    h("input", {
-      attrs: {
-        type: "radio",
-        name: "combat-mode",
-        id: `mode-${mode}`,
-        value: mode,
-        checked: model.mode === mode,
-      },
-      on: { change: () => change({ mode }, false) },
-    }),
-  );
-  const modeChoice = h(
-    "div",
-    { class: "mode-choice", attrs: { role: "radiogroup", "aria-label": "Combat" } },
-    h("span", { class: "mode-label" }, "Combat:"),
-    COMBAT_MODES.map((mode, i) =>
-      h(
-        "label",
-        { class: "mode-option", attrs: { for: `mode-${mode}` }, title: MODE_TITLES[mode] },
-        modeInputs[i],
-        MODE_NAMES[mode],
-      ),
-    ),
-  );
   const companionCount = companionSlots(content);
   const jobs = companionJobs(content);
 
@@ -708,18 +684,6 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
           " Auto",
         ),
         h(
-          "label",
-          {
-            class: "auto debug",
-            attrs: { for: "setup-control" },
-            title:
-              "Debug: give the companions their orders yourself, instead of the AI playing them on their rules",
-          },
-          controlBox,
-          " Control companions",
-        ),
-        modeChoice,
-        h(
           "button",
           {
             title: "Try the swappable hair, faces and armour on one character",
@@ -727,15 +691,6 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
             on: { click: () => options.onWardrobe() },
           },
           "Character test",
-        ),
-        h(
-          "button",
-          {
-            title: "Play one fight of the fully action combat being tried out",
-            attrs: { type: "button", id: "brawl" },
-            on: { click: () => options.onBrawl() },
-          },
-          "Action combat test",
         ),
         h(
           "button",
@@ -799,7 +754,7 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
               "span",
               { class: "part-about" },
               jobs.length > 0
-                ? `Up to ${companionCount}, played by the AI. You choose their points, their gear and the order of their rules; they take no orders in a fight.`
+                ? `Up to ${companionCount}, who fight by themselves. You choose their points and their gear; they take no orders in a fight.`
                 : "The game data has no companion job yet.",
             ),
           ),

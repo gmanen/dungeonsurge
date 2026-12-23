@@ -1,14 +1,18 @@
 /**
- * The combat contract: everything the client, the AI and simulations may rely on.
+ * The combat contract: everything the client, runs and simulations may rely on.
  *
- * - `CombatState` is plain JSON: it can be saved, sent to a server and replayed.
- * - The fight advances only through `applyCommand(content, state, command)`,
- *   which returns a NEW state plus the `CombatEvent`s that happened.
- * - Everything random comes from `state.rngState`, so the same state and
- *   command always give the same result.
+ * Everybody moves freely over the floor; the player's character answers at
+ * once and the others act seldom, so the fight stays readable ("Openings").
+ *
+ * - `CombatState` is plain JSON and advances only through `stepCombat`, which
+ *   returns a NEW state plus the `CombatEvent`s that happened.
+ * - Everything random comes from `state.rngState`: the same state and inputs
+ *   always give the same fight.
+ * - Places are world points (space.ts), times are seconds, distances hexes.
  */
-import type { Attack, OnHitEffect, StatusFlag } from "@dungeonsurge/content";
-import type { Hex } from "../hex.ts";
+import type { CompanionLine, OnHitEffect, Passive, StatusFlag } from "@dungeonsurge/content";
+import type { HexKey } from "../grid.ts";
+import type { Vec } from "../space.ts";
 
 export type UnitId = string;
 export type TeamId = "players" | "monsters";
@@ -16,7 +20,7 @@ export type TeamId = "players" | "monsters";
 /**
  * A fight-ready unit before it is placed in a fight. Characters get theirs
  * from a build (`buildUnitSpec`), monsters from data (`monsterUnitSpec`).
- * The engine never looks at jobs or gear: everything they do is already in here.
+ * The engine never looks at jobs or gear: everything they do is already here.
  */
 export interface UnitSpec {
   name: string;
@@ -26,27 +30,27 @@ export interface UnitSpec {
   level: number;
   /** Final stats keyed by stat id; every stat in stats.json is present. */
   stats: Record<string, number>;
+  maxHp: number;
   armor: number;
-  /** Basic attack, set by the weapon (or the monster's data). */
-  attack: Attack;
+  /** Hexes a second. */
+  speed: number;
+  /** The weapon (or the claws): its damage, the stat behind it, and reach on top of its moves'. */
+  attack: { damage: number; stat: string; reach: number };
+  /** The player's character: its blows, one after the other. Moves in combat.json. */
+  chain: string[];
+  /** Everybody else's single blow. */
+  strike: string;
   /** Level of every learned or granted skill, keyed by skill id. Includes the base of an evolved skill. */
   skills: Record<string, number>;
-  /** Active skills usable in this fight (D20). Passives and reactions are always on when learned. */
+  /** Active skills usable in this fight (D20). */
   loadout: string[];
-  /** On-hit effects from gear affixes, applied by basic attacks and weapon skills. */
+  /** What its passive skills do. */
+  passives: Passive[];
+  /** On-hit effects from gear affixes, applied by weapon hits. */
   onHit: OnHitEffect[];
-  /** AI profile id, for units the AI controls. */
-  ai?: string;
   /**
-   * Action points per turn before statuses (D29). Absent:
-   * `rules.combat.actionPoints.perTurn`. Monsters set their own in the data.
-   */
-  actionPoints?: number;
-  /**
-   * Characters only (D21). "leader": the player's own character, the one unit
-   * the player controls; the fight is lost when every leader is down (D25).
-   * "companion": played by the AI on its rules (D23). Absent on monsters, and
-   * on characters made without a role, which the player controls as before.
+   * Characters only (D21). "leader": the player's own character; the fight is
+   * lost when it goes down (D25). "companion": plays by itself.
    */
   role?: "leader" | "companion";
   tags: string[];
@@ -55,139 +59,197 @@ export interface UnitSpec {
 export interface StatusInstance {
   /** Status id from statuses.json. */
   status: string;
-  /**
-   * Counts down at the END of each of the bearer's turns; removed at 0. A
-   * status gained during the bearer's own turn does not count that turn.
-   */
-  turnsLeft: number;
-  /** How strong it is; what that means is set per status in statuses.json (HP per turn, hexes, a share...). */
+  secondsLeft: number;
+  /** How strong it is; what that means is set per status in statuses.json. */
   potency: number;
-  /** Who applied it. A taunted unit must aim at this unit. */
+  /** Who applied it. A taunted unit goes for this one. */
   source?: UnitId;
   /** Weapon hits left, for statuses that are used up by striking (a coated blade). */
   charges?: number;
-  /**
-   * The status's yes-or-no rules (root, stun, taunt, hidden), copied from
-   * statuses.json when it is applied so that questions like "who can be
-   * targeted" need only the state.
-   */
+  /** The status's yes-or-no rules, copied from statuses.json. */
   flags?: StatusFlag[];
-}
-
-export interface TerrainInstance {
-  /** Terrain id from terrains.json. */
-  terrain: string;
-  /** Counts down at the start of each round; removed at 0. */
-  turnsLeft: number;
-  /** How strong it is; what that means is set per terrain in terrains.json (damage per trigger...). */
-  potency: number;
-  source?: UnitId;
-  /** Movement spent to step onto this hex when it is not 1, copied from terrains.json. */
-  moveCost?: number;
 }
 
 /** A unit in a fight. */
 export interface Unit extends UnitSpec {
-  /** The basic attack, with its cost in action points settled (D29). */
-  attack: Attack & { ap: number };
-  /** Action points per turn before statuses, settled when the fight starts (D29). */
-  actionPoints: number;
   id: UnitId;
   team: TeamId;
-  position: Hex;
-  /** Index into HEX_DIRECTIONS: where the unit looks. Set by moving and attacking. */
-  facing: number;
-  maxHp: number;
   hp: number;
-  maxMana: number;
-  mana: number;
-  /** Hexes per turn before statuses. */
-  movement: number;
-  /** Own turns left before each skill can be used again. Absent or 0 = ready. */
-  cooldowns: Record<string, number>;
   statuses: StatusInstance[];
-  /** Job resources such as momentum or devotion. */
-  resources: Record<string, number>;
-  /** Out of the fight. Downed units stay in `units` (injuries, D16) but occupy no hex. */
+  /** Out of the fight. Downed units stay in `units` (injuries, D16). */
   downed: boolean;
 }
 
+/** Where a fight takes place. Whatever is not floor is wall: it stops bodies, shots and sight. */
 export interface Arena {
-  /** The arena is every hex within this distance of (0, 0). */
-  radius: number;
-  /** Hex keys ("q,r") of impassable hexes. They also block line of sight. */
-  blocked: string[];
-  /** Temporary terrain by hex key. */
-  terrain: Record<string, TerrainInstance>;
+  floor: HexKey[];
 }
 
-export interface TurnState {
-  unit: UnitId;
-  movementLeft: number;
-  /**
-   * Action points left this turn (D29). Basic attacks and skills spend them;
-   * moving does not. What is left when the turn ends is lost.
-   */
-  actionPoints: number;
+/** Ground set on fire, frozen...: enemies of `team` who stand on it get its status. */
+export interface Ground {
+  /** Id in terrains.json. */
+  ground: string;
+  at: Vec;
+  radius: number;
+  until: number;
+  potency: number;
+  team: TeamId;
+  source: UnitId;
+}
+
+/** A move in progress. */
+export interface MoveState {
+  /** Id of a skill, or of a plain attack in combat.json. See `moveOf`. */
+  id: string;
+  startedAt: number;
+  /** When it strikes (or struck), and when its user is free again. */
+  hitsAt: number;
+  endsAt: number;
+  struck: boolean;
+  /** The one it is meant for, when it has one. */
+  target?: UnitId;
+  /** Where a spell falls, or where a rush ends. */
+  at?: Vec;
+  /** Whom a rush has struck so far. */
+  hit?: UnitId[];
+  /** Blows taken during a long spell. */
+  setbacks?: number;
+}
+
+/** What a companion has made up its mind to do. */
+export interface Plan {
+  kind:
+    | "fight"
+    | "support"
+    | "cover"
+    | "shelter"
+    | "regroup"
+    | "evade"
+    | "help"
+    | "cast"
+    /** Keep up with the player's character, who has gone far. */
+    | "follow";
+  /** Whom it is about: the enemy fought, or the ally covered, helped or sheltered behind. */
+  on: UnitId;
+  /** The enemy it strikes when it can. */
+  foe?: UnitId;
+  /** Where it wants to stand, or where a long spell should fall. */
+  spot?: Vec;
+  /** The skill it is for ("shelter", "help", "cast"). */
+  skill?: string;
+}
+
+/** A single blow a companion has promised, before going back to its plan. */
+export interface Order {
+  kind: "answer" | "opening";
+  move: string;
+  target: UnitId;
+  /** Not before, and forgotten after. */
+  from: number;
+  until: number;
+}
+
+export interface Body {
+  pos: Vec;
+  /** Where it looks, in radians. */
+  angle: number;
+  /** How it is walking now, in hexes a second (for the walk animation). */
+  walking: Vec;
+  /** Being knocked back: this fast, until then. */
+  push: { x: number; y: number; until: number } | null;
+  move: MoveState | null;
+  staggerUntil: number;
+  dodge: { x: number; y: number; until: number } | null;
+  dodgeReadyAt: number;
+  /** When each skill with a cooldown can be used again. */
+  ready: Record<string, number>;
+  /** When a passive block works again. */
+  blockAt: number;
+  /** When the next plain attack may start (companions and monsters). */
+  nextAt: number;
+  thinkAt: number;
+  /** The enemy it is after. */
+  target: UnitId | null;
+  /** Player's character: how far into the chain of blows it is, and the skill it pressed early. */
+  chain: number;
+  chainUntil: number;
+  buffer: { skill: string; aim: Vec; until: number } | null;
+  /** Companions. */
+  plan: Plan | null;
+  order: Order | null;
+  /** When it last said each kind of line. */
+  said: Record<string, number>;
+  /** Lines of its long spell spoken so far. */
+  chanted: number;
+  /** Monsters: whom it is angry at, and how readily it is drawn to spellcasters (0 to 1). */
+  anger: { at: UnitId; until: number } | null;
+  temper: number;
+}
+
+/** A companion has opened an enemy for the player: `skill` pays off on it and is ready. */
+export interface Opening {
+  by: UnitId;
+  on: UnitId;
+  skill: string;
+  status: string;
+  until: number;
+}
+
+/** Monsters still to come, once at most `standing` of those before are left. */
+export interface Wave {
+  standing: number;
+  units: Array<{ unit: Unit; at: Vec }>;
 }
 
 export interface CombatState {
-  version: 1;
-  /** State of the seeded generator. Restored with createRng({ state }). */
+  version: 2;
+  /** State of the seeded generator. */
   rngState: number;
-  round: number;
+  /** Seconds since the fight began. */
+  time: number;
   arena: Arena;
   units: Record<UnitId, Unit>;
-  /** Turn order of the current round. */
-  order: UnitId[];
-  /** Index into `order` of the unit whose turn it is. */
-  turnIndex: number;
-  /** The turn in progress; null once the fight is over. */
-  turn: TurnState | null;
-  winner: TeamId | "draw" | null;
-  /**
-   * The enemy a leader last aimed an attack or a skill at. Companions with
-   * nothing better to do attack it (GDD 6.2). It may be downed by now.
-   */
-  focus?: UnitId;
+  bodies: Record<UnitId, Body>;
+  grounds: Ground[];
+  /** Waves still to come, first first. */
+  reserve: Wave[];
+  opening: Opening | null;
+  answerReadyAt: number;
+  openingReadyAt: number;
+  /** When somebody may speak again. */
+  talkAt: number;
+  /** When statuses that hurt next do. */
+  dotAt: number;
+  winner: TeamId | null;
+}
+
+/** A unit entering a fight. `hp`: when it is not at full health (wounds carry over in a run). */
+export interface Placement {
+  spec: UnitSpec;
+  team: TeamId;
+  at: Vec;
+  hp?: number;
 }
 
 export interface CombatSetup {
   seed: number;
-  arenaRadius: number;
-  blocked: Hex[];
-  /**
-   * `hp`: what the unit starts the fight with, when it is not its max HP (a
-   * dungeon run carries wounds from one fight to the next, M2). Clamped to
-   * 1..max HP.
-   */
-  units: Array<{ spec: UnitSpec; team: TeamId; position: Hex; hp?: number }>;
+  floor: HexKey[];
+  units: Placement[];
+  waves?: Array<{ standing: number; units: Placement[] }>;
 }
 
-/** What the unit whose turn it is can be told to do. */
-export type Command =
-  /** Walk to a reachable hex along the shortest path. */
-  | { type: "move"; to: Hex }
-  /** Basic attack with the equipped weapon. Costs the weapon's action points (`attackCost`). */
-  | { type: "attack"; target: UnitId }
-  /** Use an active skill on a hex (the unit's own hex for self-targeted skills). Costs the skill's action points. */
-  | { type: "skill"; skill: string; target: Hex }
-  | { type: "endTurn" };
+/** What the player holds and presses during a step. Directions and places are in world units. */
+export interface CombatInput {
+  move?: Vec;
+  aim?: Vec;
+  /** The attack button is held. */
+  attack?: boolean;
+  skill?: string;
+  dodge?: boolean;
+}
 
 /** What happened, in order. The client animates these; logs and tests read them. */
 export type CombatEvent =
-  | { type: "roundStarted"; round: number; order: UnitId[] }
-  /** `actionPoints` is what the unit has to spend this turn (0 when it is stunned). */
-  | { type: "turnStarted"; unit: UnitId; actionPoints: number }
-  | { type: "turnEnded"; unit: UnitId }
-  /**
-   * `path` starts at the hex the unit left and ends where it stands now. A
-   * walk that sets something off on the way (burning ground, a trap) is
-   * reported as several of these, with what happened in between.
-   */
-  | { type: "moved"; unit: UnitId; path: Hex[] }
-  | { type: "attacked"; unit: UnitId; target: UnitId; hit: boolean; crit: boolean }
-  | { type: "skillUsed"; unit: UnitId; skill: string; target: Hex; area: Hex[] }
   | {
       type: "damaged";
       unit: UnitId;
@@ -198,43 +260,34 @@ export type CombatEvent =
       source?: UnitId;
     }
   | { type: "healed"; unit: UnitId; amount: number; hpAfter: number; source?: UnitId }
-  | { type: "manaChanged"; unit: UnitId; mana: number }
-  /**
-   * The unit whose turn it is spent action points, got some back or lost
-   * some to a status; `actionPoints` is what it has left.
-   */
-  | { type: "actionPointsChanged"; unit: UnitId; actionPoints: number }
-  /**
-   * A payoff held (D28): `unit` used `skill` while `on` (its target, or
-   * itself) carried `statuses`, the setup the skill pays off on.
-   */
-  | { type: "paidOff"; unit: UnitId; skill: string; on: UnitId; statuses: string[] }
-  | {
-      type: "statusApplied";
-      unit: UnitId;
-      status: string;
-      turns: number;
-      potency: number;
-      charges?: number;
-    }
-  /** A status used one of its charges (a coated blade hit); `charges` is what is left. */
-  | { type: "statusChargeUsed"; unit: UnitId; status: string; charges: number }
-  /** The status is gone: it ran out, was used up or was broken (a hidden unit found). */
+  | { type: "statusApplied"; unit: UnitId; status: string; seconds: number; potency: number }
+  /** The status is gone: it ran out, was used up, taken away or broken. */
   | { type: "statusExpired"; unit: UnitId; status: string }
-  | { type: "resourceChanged"; unit: UnitId; resource: string; value: number }
-  /** `terrain` is null when the hex returns to normal. */
-  | { type: "terrainChanged"; hex: Hex; terrain: string | null }
-  | { type: "pushed"; unit: UnitId; from: Hex; to: Hex }
-  /**
-   * A reaction skill fired (a shield block, a guard...). `protects` names the
-   * ally it was for when that is not the unit itself (a companion stepping in
-   * front of its leader).
-   */
-  | { type: "reacted"; unit: UnitId; skill: string; protects?: UnitId }
+  /** A payoff held (D28): `unit` used `skill` on somebody who had `statuses`. */
+  | { type: "paidOff"; unit: UnitId; skill: string; on: UnitId; statuses: string[] }
+  | { type: "groundLaid"; ground: string; at: Vec; radius: number }
   | { type: "downed"; unit: UnitId }
-  | { type: "combatEnded"; winner: TeamId | "draw" };
+  | { type: "combatEnded"; winner: TeamId }
+  | { type: "waveArrived"; units: UnitId[] }
+  | { type: "moveStarted"; unit: UnitId; move: string; seconds: number; target?: UnitId; at?: Vec }
+  /** The move landed (or fell short, with nobody in `hit`). */
+  | { type: "moveStruck"; unit: UnitId; move: string; hit: UnitId[]; at?: Vec }
+  /** The move was given up or knocked away before it landed. */
+  | { type: "moveStopped"; unit: UnitId; move: string }
+  /** A long spell was set back by a blow. */
+  | { type: "setBack"; unit: UnitId; move: string }
+  | { type: "dodged"; unit: UnitId }
+  /** A blow passed through somebody dodging. */
+  | { type: "evaded"; unit: UnitId; source: UnitId }
+  /** A blow on `unit` came through `by`'s shield, or landed on it. */
+  | { type: "shielded"; unit: UnitId; by: UnitId }
+  /** A companion follows up on something the player did. */
+  | { type: "answered"; unit: UnitId; target: UnitId; move: string; status: string }
+  /** A companion opened an enemy: the player's `skill` is ready and pays off on it. */
+  | { type: "opened"; unit: UnitId; target: UnitId; skill: string; status: string }
+  /** `kind`: a companion's line, or one of a long spell's. */
+  | { type: "said"; unit: UnitId; kind: CompanionLine | SpellLine; text: string }
+  /** The player asked for something that cannot be done now; `reason` is a sentence. */
+  | { type: "refused"; unit: UnitId; skill: string; reason: string };
 
-export type CommandResult =
-  | { ok: true; state: CombatState; events: CombatEvent[] }
-  /** The command was illegal; nothing changed. `error` says why, for the player. */
-  | { ok: false; error: string };
+export type SpellLine = "ask" | "chant" | "release" | "broken";

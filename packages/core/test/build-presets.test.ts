@@ -2,12 +2,14 @@
 import { buildHolder, indexContent, partyMembers } from "@dungeonsurge/content";
 import { describe, expect, it } from "vitest";
 import {
+  autoInput,
   buildUnitSpec,
   createCombat,
+  createRng,
   encounterSetup,
   partyBuilds,
   pointsSummary,
-  simulateFight,
+  stepCombat,
   validateBuild,
 } from "../src/index.ts";
 import { content } from "./helpers.ts";
@@ -79,16 +81,16 @@ describe("preset builds", () => {
         left: 0,
       });
       const unit = buildUnitSpec(content, build);
-      // Its loadout says which rules come first; the other skills it learned follow.
+      // Its loadout says which skills come first; the other skills it learned follow.
       expect(unit.loadout.slice(0, build.loadout.length), build.id).toEqual(build.loadout);
-      const learned = Object.keys(build.skills).filter(
+      const learned = Object.keys(unit.skills).filter(
         (id) => index.skills.get(id)?.kind === "active",
       );
       expect([...unit.loadout].sort(), build.id).toEqual(learned.sort());
       expect(unit.loadout.length, build.id).toBeGreaterThanOrEqual(2);
-      // Every rule it fights with says when it applies.
+      // Every skill it fights with says when to use it.
       for (const id of unit.loadout) {
-        expect(index.skills.get(id)?.trigger?.length, `${build.id}: ${id}`).toBeGreaterThan(0);
+        expect(index.skills.get(id)?.use, `${build.id}: ${id}`).toBeDefined();
       }
     }
   });
@@ -109,22 +111,28 @@ describe("preset builds", () => {
   it("play differently: no two fight with the same attack, loadout and on-hit effects", () => {
     const signatures = content.presets.map((build) => {
       const unit = buildUnitSpec(content, build);
-      return JSON.stringify([unit.attack, [...unit.loadout].sort(), unit.onHit, unit.armor]);
+      return JSON.stringify([
+        unit.attack,
+        unit.strike,
+        [...unit.loadout].sort(),
+        unit.onHit,
+        unit.armor,
+      ]);
     });
     expect(new Set(signatures).size).toBe(content.presets.length);
   });
 
   it("cover melee, reach and ranged weapons, shields and two-handers", () => {
     const units = content.presets.map((build) => buildUnitSpec(content, build));
-    const ranges = new Set(units.map((u) => u.attack.range));
-    expect(ranges.has(1)).toBe(true); // melee
-    expect(ranges.has(3)).toBe(true); // a Long spear
-    expect(Math.max(...ranges)).toBeGreaterThanOrEqual(5); // bows
+    const strikes = new Set(units.map((u) => u.strike));
+    for (const strike of ["sword-strike", "spear-strike", "bow-strike"])
+      expect(strikes).toContain(strike);
+    expect(units.some((u) => u.attack.reach > 0)).toBe(true); // a Long weapon
     expect(units.some((u) => u.skills["shield-block"])).toBe(true);
     expect(new Set(units.map((u) => u.attack.stat)).size).toBeGreaterThanOrEqual(3);
-    // Every on-hit verb of the affix list shows up somewhere: status, push and terrain.
+    // Every on-hit verb of the affix list shows up somewhere: status, push and ground.
     expect(new Set(units.flatMap((u) => u.onHit.map((e) => e.apply.type)))).toEqual(
-      new Set(["status", "push", "terrain"]),
+      new Set(["status", "push", "ground"]),
     );
   });
 });
@@ -171,19 +179,19 @@ describe("preset parties", () => {
     expect(companionPresets.filter((p) => !used.has(p.id)).map((p) => p.id)).toEqual([]);
   });
 
-  it("every party can start every encounter and be played by the AI without an illegal command", () => {
+  it("every party can start every encounter and fight in it", () => {
     for (const party of content.parties) {
       const builds = partyBuilds(content, party.id);
       for (const encounter of content.encounters) {
         const setup = encounterSetup(content, { encounter: encounter.id, party: builds, seed: 1 });
-        const { state } = createCombat(content, setup);
+        let state = createCombat(content, setup);
         const players = Object.values(state.units).filter((u) => u.team === "players");
         expect(players.map((u) => u.name)).toEqual(builds.map((b) => b.name));
-        for (const unit of players) {
-          expect(unit.maxHp, unit.name).toBeGreaterThan(0);
-          expect(unit.movement, unit.name).toBeGreaterThan(0);
-        }
-        expect(() => simulateFight(content, setup), `${party.id} in ${encounter.id}`).not.toThrow();
+        const rng = createRng(1);
+        while (!state.winner && state.time < 15)
+          state = stepCombat(content, state, autoInput(content, state, rng), 5).state;
+        const blows = Object.values(state.units).some((u) => u.hp < u.maxHp);
+        expect(blows, `${party.id} in ${encounter.id}`).toBe(true);
       }
     }
   }, 60_000);

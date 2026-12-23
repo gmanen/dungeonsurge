@@ -1,6 +1,6 @@
 /** Helpers for run tests: hand-made dungeons from ASCII, a party, stepping. */
 import { indexContent, type CharacterBuild, type ItemInstance } from "@dungeonsurge/content";
-import { hexToWorld, worldToHex } from "../../src/action/space.ts";
+import { hexToWorld, worldToHex } from "../../src/space.ts";
 import { hex, hexDistance, hexKey, type Hex } from "../../src/hex.ts";
 import { startRun } from "../../src/run/create.ts";
 import { stepRun } from "../../src/run/step.ts";
@@ -164,7 +164,7 @@ export function play(
   input: RunInput | ((s: RunState) => RunInput) = {},
   options: { autoLeader?: boolean; until?: (s: RunState, e: RunEvent[]) => boolean } = {},
 ): { state: RunState; events: RunEvent[] } {
-  const dt = content.rules.action.tickSeconds;
+  const dt = content.combat.tickSeconds;
   const steps = Math.round(seconds / dt);
   const events: RunEvent[] = [];
   let s = state;

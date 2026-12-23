@@ -8,7 +8,8 @@
  */
 import type { Content } from "@dungeonsurge/content";
 import { indexContent } from "@dungeonsurge/content";
-import type { DungeonMap, HexKey, PlacedProp, RoomId } from "../run/types.ts";
+import type { HexKey } from "../grid.ts";
+import type { DungeonMap, PlacedProp, RoomId } from "../run/types.ts";
 import {
   cellKey,
   cellNeighbors,
