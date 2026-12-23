@@ -106,12 +106,14 @@ interface Quality {
   ratio: number;
   shadows: number;
   lights: number;
+  /** Whether what is low in a relief hides behind what stands out. */
+  deep: boolean;
 }
 const QUALITIES: readonly Quality[] = [
-  { ratio: 2, shadows: 2048, lights: 6 },
-  { ratio: 1.25, shadows: 1024, lights: 5 },
-  { ratio: 1, shadows: 0, lights: 3 },
-  { ratio: 0.55, shadows: 0, lights: 2 },
+  { ratio: 2, shadows: 2048, lights: 6, deep: true },
+  { ratio: 1.25, shadows: 1024, lights: 5, deep: true },
+  { ratio: 1, shadows: 0, lights: 3, deep: false },
+  { ratio: 0.55, shadows: 0, lights: 2, deep: false },
 ];
 /** `?quality=0` (best) to `3` in the address fixes it, for screenshots and for comparing. */
 const ASKED = /[?&]quality=([0-3])/.exec(globalThis.location?.search ?? "")?.[1];
@@ -171,8 +173,8 @@ function softDisc(): CanvasTexture {
 
 export function createStage(): Stage {
   const renderer = new WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-  let level =
-    ASKED !== undefined ? Number(ASKED) : drawnInSoftware(renderer) ? QUALITIES.length - 1 : 0;
+  const software = drawnInSoftware(renderer);
+  let level = ASKED !== undefined ? Number(ASKED) : software ? QUALITIES.length - 1 : 0;
   const quality = (): Quality => QUALITIES[level] as Quality;
   renderer.toneMapping = NeutralToneMapping;
   renderer.toneMappingExposure = 1.05;
@@ -227,6 +229,7 @@ export function createStage(): Stage {
       moon.shadow.map?.dispose();
       moon.shadow.map = null;
     }
+    if (surfaces) surfaces.surfaces.deep.value = q.deep ? 1 : 0;
     // The shaders are made for a number of lights: it changes only here.
     for (const lamp of lamps) lamp.removeFromParent();
     lamps = Array.from({ length: q.lights }, () => {
@@ -481,7 +484,8 @@ export function createStage(): Stage {
       if (!going()) return;
       for (const f of pool.spare(signatures)) f.dispose();
       for (const signature of missing) pool.put(signature, make(wanted.get(signature)!));
-      if (!(await waitFor(() => pool.all().every((f) => f.loaded)))) return;
+      const ready = () => pool.all().every((f) => f.loaded) && surfaces?.surfaces.loaded !== false;
+      if (!(await waitFor(ready))) return;
 
       phase = "place";
       await nextFrame();
@@ -584,7 +588,10 @@ export function createStage(): Stage {
     },
     add: (object) => void scene.add(object),
     buildPlace(floor, rock, look) {
-      surfaces ??= placeMaterials(fog);
+      if (!surfaces) {
+        surfaces = placeMaterials(fog, renderer, software);
+        surfaces.surfaces.deep.value = quality().deep ? 1 : 0;
+      }
       const place = buildPlace(floor, rock, look, surfaces);
       scene.add(place.group);
       return place;

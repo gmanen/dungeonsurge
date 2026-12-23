@@ -1,0 +1,45 @@
+/**
+ * Makes the pictures in public/surfaces from look/carve.ts, while `pnpm dev`
+ * runs: `node look/bake.mjs [kind...]` (slabs, rock, rubble, timber, iron).
+ */
+import { mkdirSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright-core";
+
+const asked = process.argv.slice(2);
+const kinds = asked.length > 0 ? asked : ["slabs", "rock", "rubble", "timber", "iron"];
+const origin = process.env.LOOK_URL ?? "http://localhost:5173";
+const folder = fileURLToPath(new URL("../public/surfaces/", import.meta.url));
+mkdirSync(folder, { recursive: true });
+const browser = await chromium.launch({
+  channel: "chrome",
+  headless: true,
+  // Not Direct3D: takes minutes to translate shaders this long.
+  args: [
+    "--enable-gpu",
+    "--use-angle=vulkan",
+    "--enable-features=Vulkan",
+    "--ignore-gpu-blocklist",
+  ],
+});
+try {
+  await Promise.all(
+    kinds.map(async (kind) => {
+      const page = await browser.newPage();
+      page.on("console", (m) => m.type() === "error" && console.log(`${kind}: ${m.text()}`));
+      const failed = new Promise((_, reject) => page.on("pageerror", reject));
+      await page.goto(`${origin}/look/bake.html?kind=${kind}`, { timeout: 55_000 });
+      await Promise.race([
+        page.waitForFunction(() => globalThis.baked, null, { timeout: 55_000 }),
+        failed,
+      ]);
+      for (const [part, url] of Object.entries(await page.evaluate(() => globalThis.baked))) {
+        const data = Buffer.from(url.slice(url.indexOf(",") + 1), "base64");
+        writeFileSync(`${folder}${kind}-${part}.webp`, data);
+        console.log(`${kind}-${part}.webp: ${Math.round(data.length / 1024)} kB`);
+      }
+    }),
+  );
+} finally {
+  await browser.close();
+}

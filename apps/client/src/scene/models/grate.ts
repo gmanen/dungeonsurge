@@ -50,14 +50,14 @@ export const GRATE_MODEL: PropModel = {
     }
     // The iron, level with the floor.
     for (const s of [-1, 1]) {
-      b.add("plain", box(GRATE.x + 0.04, 0.02, 0.045), IRON, { at: [0, 0.01, s * z] });
-      b.add("plain", box(0.045, 0.02, GRATE.z), IRON, { at: [s * x, 0.01, 0] });
+      b.add("iron", box(GRATE.x + 0.04, 0.02, 0.045), IRON, { at: [0, 0.01, s * z] });
+      b.add("iron", box(0.045, 0.02, GRATE.z), IRON, { at: [s * x, 0.01, 0] });
     }
     for (let i = -3; i <= 3; i++) {
       // One bar has rusted through.
       const short = i === 2;
       b.add(
-        "plain",
+        "iron",
         box(0.036, 0.018, short ? GRATE.z * 0.55 : GRATE.z),
         i % 3 ? IRON : LIGHT_IRON,
         {
@@ -65,6 +65,6 @@ export const GRATE_MODEL: PropModel = {
         },
       );
     }
-    b.add("plain", box(GRATE.x, 0.014, 0.034), IRON, { at: [0, 0.014, 0] });
+    b.add("iron", box(GRATE.x, 0.014, 0.034), IRON, { at: [0, 0.014, 0] });
   },
 };

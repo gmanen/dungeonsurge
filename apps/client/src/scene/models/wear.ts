@@ -9,7 +9,6 @@ import { ball, box, limb, put, scatter, type Triple } from "../shapes.ts";
 import {
   BONE,
   DARK_OAK,
-  IRON,
   PALE_WOOD,
   STONE,
   WARM_STONE,
@@ -54,25 +53,8 @@ export const LITTER: readonly PropModel[] = [
       bone(b, 0.24, { at: [-0.2, 0.035, 0.26], turn: [Math.PI / 2, 1.7, 0] });
     },
   },
-  { build: (b) => moss(b, 352, [0, 0.012, 0], 0.62) },
-  { build: (b) => moss(b, 361, [0, 0.012, 0], 0.8) },
-  {
-    // Water that dripped for years.
-    build(b) {
-      stain(b, [0, 0.01, 0], [0.8, 0, 0.1], [-0.1, 0, 0.62], "#8c766e");
-      stain(b, [0.05, 0.013, 0], [0.5, 0, -0.1], [0.05, 0, 0.36], "#75635f");
-    },
-  },
-  {
-    // A broken blade.
-    build(b) {
-      b.add("plain", box(0.06, 0.02, 0.5), "#8a5238", {
-        at: [-0.18, 0.02, 0.1],
-        turn: [0, 0.6, 0],
-      });
-      b.add("plain", box(0.2, 0.03, 0.045), IRON, { at: [-0.32, 0.025, -0.1], turn: [0, 0.6, 0] });
-    },
-  },
+  { build: (b) => stones(b, 7, 0.55, 0.08, 344) },
+  { build: (b) => stones(b, 16, 0.75, 0.045, 345) },
 ];
 
 /** Wear on the face of a wall of full height. */
@@ -157,7 +139,6 @@ export const WALL_TOPS: readonly PropModel[] = [
   {
     build(b) {
       stones(b, 5, 0.6, 0.13, 475);
-      moss(b, 476, [0, 0.03, 0], 0.7);
     },
   },
 ];

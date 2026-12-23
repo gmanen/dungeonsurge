@@ -1,0 +1,75 @@
+/**
+ * The biome look test (`pnpm dev`, then /look/): one room with every surface
+ * and the reference props, under the game's own light. Only served in
+ * development; it is not part of the build. `?x=&y=&zoom=` aims the camera.
+ */
+import { loadContent } from "@dungeonsurge/content";
+import { hexKey, type Hex, type HexKey } from "@dungeonsurge/core";
+import { hexToPixel } from "../src/layout.ts";
+import { rockAround, type PropPlacement } from "../src/scene/dungeon.ts";
+import { WORLD_HEX } from "../src/scene/iso.ts";
+import { createStage } from "../src/scene/stage.ts";
+
+const query = new URLSearchParams(location.search);
+const asked = (name: string, fallback: number): number => Number(query.get(name) ?? fallback);
+
+const floor = new Set<HexKey>();
+const room = (centre: Hex, radius: number) => {
+  for (let q = -radius; q <= radius; q++)
+    for (let r = -radius; r <= radius; r++)
+      if (Math.abs(q + r) <= radius) floor.add(hexKey({ q: centre.q + q, r: centre.r + r }));
+};
+room({ q: 0, r: 0 }, 5);
+for (let i = 5; i < 11; i++) for (const r of [0, 1]) floor.add(hexKey({ q: i, r: r - 1 }));
+room({ q: 13, r: -2 }, 3);
+
+const props: PropPlacement[] = (
+  [
+    ["wall-torch", 0, -5],
+    ["wall-torch", 5, -5],
+    ["wall-torch", -2, 1],
+    ["wall-torch", 2, 2],
+    ["wall-torch", 13, -4],
+    ["pillar", -2, -1],
+    ["pillar", 2, -3],
+    ["pillar", 1, 1],
+    ["barrel", 4, -5],
+    ["barrel", 4, -3],
+    ["barrel", -1, -3],
+    ["crate", 3, -5],
+    ["crate", 0, -1],
+    ["crate", 3, -1],
+    ["rubble", -3, 1],
+    ["debris", -4, 1],
+    ["chest", 1, -5],
+    ["table", -1, 3],
+    ["sarcophagus", 13, -2],
+  ] as Array<[string, number, number]>
+).map(([model, q, r]) => ({ model, hex: { q, r } }));
+
+const biome = loadContent().biomes.find((b) => b.id === (query.get("biome") ?? "dungeon"));
+if (!biome) throw new Error("no such biome");
+const color = (hex: string): number => Number.parseInt(hex.slice(1), 16);
+
+const began = performance.now();
+const stage = createStage();
+document.body.append(stage.canvas);
+const place = stage.buildPlace(floor, rockAround(floor), {
+  floorColor: color(biome.floorColor),
+  wallColor: color(biome.wallColor),
+});
+const built = performance.now();
+place.setProps(props);
+console.info(
+  `place ${Math.round(built - began)} ms, props ${Math.round(performance.now() - built)} ms`,
+);
+const at = hexToPixel({ q: asked("q", 0), r: asked("r", -1) }, WORLD_HEX);
+stage.onFrame(() => {
+  stage.resize(innerWidth, innerHeight);
+  stage.look(at, asked("zoom", 2));
+  for (const { at, flame } of place.flames)
+    stage.fire({ at, size: flame.size, radius: 2 + flame.size * 2.4, weight: 1 });
+});
+await stage.prepare([]);
+console.info(`ready ${Math.round(performance.now() - began)} ms`);
+Object.assign(globalThis, { lookReady: true });

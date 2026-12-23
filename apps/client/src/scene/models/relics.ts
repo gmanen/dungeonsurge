@@ -2,7 +2,7 @@
  * What the people who used this place left behind, long ago: the racks, tombs
  * and cages that make a room worth poking around in.
  */
-import { ball, bend, box, cone, limb, put, ring, rock, scatter, tube, turned } from "../shapes.ts";
+import { ball, bend, box, cone, limb, put, ring, scatter, tube, turned } from "../shapes.ts";
 import {
   BONE,
   CLOTH,
@@ -76,14 +76,14 @@ export const RELICS: Readonly<Record<string, PropModel>> = {
           at: [x, 0.6, -0.14],
           turn: [-0.12, 0, lean],
         });
-        b.add("plain", box(0.26, 0.05, 0.05), IRON, { at: [x, 1.04, -0.19], turn: [0, 0, lean] });
+        b.add("iron", box(0.26, 0.05, 0.05), IRON, { at: [x, 1.04, -0.19], turn: [0, 0, lean] });
         b.add("wood", tube(0.025, 0.025, 0.2, 6), DARK_OAK, { at: [x, 1.16, -0.2] });
       }
       b.add("wood", tube(0.026, 0.026, 1.7, 6), PALE_WOOD, {
         at: [0.3, 0.88, -0.14],
         turn: [-0.1, 0, -0.1],
       });
-      b.add("plain", cone(0.06, 0.26, 4), LIGHT_IRON, {
+      b.add("iron", cone(0.06, 0.26, 4), LIGHT_IRON, {
         at: [0.39, 1.84, -0.23],
         turn: [-0.1, 0, -0.1],
       });
@@ -93,7 +93,7 @@ export const RELICS: Readonly<Record<string, PropModel>> = {
           turn: [-0.45, 0, 0],
         });
         b.add("plain", ring(0.28, 0.03, 18), RUST, { at: [0.42, 0.29, 0.14], turn: [-0.45, 0, 0] });
-        b.add("plain", ball(0.07, 8), IRON, { at: [0.42, 0.31, 0.17] });
+        b.add("iron", ball(0.07, 8), IRON, { at: [0.42, 0.31, 0.17] });
       } else
         b.add("plain", box(0.075, 0.8, 0.025), RUST, {
           at: [0.3, 0.03, 0.3],
@@ -105,22 +105,22 @@ export const RELICS: Readonly<Record<string, PropModel>> = {
   cage: {
     variants: 2,
     build(b, variant) {
-      b.add("plain", tube(0.5, 0.52, 0.07, 14), IRON, { at: [0, 0.05, 0] });
+      b.add("iron", tube(0.5, 0.52, 0.07, 14), IRON, { at: [0, 0.05, 0] });
       for (const y of [0.75, 1.45])
-        b.add("plain", ring(0.48, 0.025, 20), IRON, { at: [0, y, 0], turn: [Math.PI / 2, 0, 0] });
+        b.add("iron", ring(0.48, 0.025, 20), IRON, { at: [0, y, 0], turn: [Math.PI / 2, 0, 0] });
       for (let i = 0; i < 12; i++) {
         // Some bars are gone from the open side.
         if (variant && (i === 2 || i === 3)) continue;
         const a = (i / 12) * Math.PI * 2;
-        b.add("plain", tube(0.02, 0.02, 1.4, 5), i % 4 ? IRON : RUST, {
+        b.add("iron", tube(0.02, 0.02, 1.4, 5), i % 4 ? IRON : RUST, {
           at: [Math.cos(a) * 0.48, 0.75, Math.sin(a) * 0.48],
         });
-        b.add("plain", tube(0.018, 0.018, 0.58, 5), IRON, {
+        b.add("iron", tube(0.018, 0.018, 0.58, 5), IRON, {
           at: [Math.cos(a) * 0.24, 1.62, Math.sin(a) * 0.24],
           turn: [-Math.sin(a) * 0.95, 0, Math.cos(a) * 0.95],
         });
       }
-      b.add("plain", ring(0.1, 0.028, 12), IRON, { at: [0, 1.88, 0] });
+      b.add("iron", ring(0.1, 0.028, 12), IRON, { at: [0, 1.88, 0] });
       // Whoever was in there still is.
       skull(b, 0.05, 0.52, 0.02, 0.6);
       for (let i = 0; i < 5; i++)
@@ -406,7 +406,7 @@ export const RELICS: Readonly<Record<string, PropModel>> = {
         [-0.3, 0.45],
         [0.25, 0.35],
       ] as const)
-        b.add("plain", limb(0.016, 0.004, 0.16, 5), IRON, {
+        b.add("iron", limb(0.016, 0.004, 0.16, 5), IRON, {
           at: [x, y + 0.14, 0.2],
           turn: [0, 0, 0.4],
         });

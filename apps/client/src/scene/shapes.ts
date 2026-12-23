@@ -16,6 +16,7 @@ import {
   Vector2,
   Vector3,
 } from "three";
+import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 
 export type Triple = readonly [number, number, number];
 
@@ -28,6 +29,7 @@ export interface Placement {
 
 /** Moves, turns and scales a geometry in place. */
 export function put(geometry: BufferGeometry, p: Placement): BufferGeometry {
+  delete geometry.userData.box;
   const s = p.scale ?? 1;
   const scale = typeof s === "number" ? new Vector3(s, s, s) : new Vector3(...s);
   return geometry.applyMatrix4(
@@ -41,7 +43,12 @@ export function put(geometry: BufferGeometry, p: Placement): BufferGeometry {
 
 export const ball = (r: number, detail = 12): BufferGeometry =>
   new SphereGeometry(r, detail, Math.max(6, Math.round(detail * 0.7)));
-export const box = (x: number, y: number, z: number): BufferGeometry => new BoxGeometry(x, y, z);
+/** A plain box. Where it is stone or wood, `SceneryBuilder` makes a hewn block or a board of it. */
+export const box = (x: number, y: number, z: number): BufferGeometry => {
+  const geometry = new BoxGeometry(x, y, z);
+  geometry.userData.box = [x, y, z];
+  return geometry;
+};
 export const cone = (r: number, h: number, sides = 8): BufferGeometry =>
   new ConeGeometry(r, h, sides);
 export const tube = (top: number, bottom: number, h: number, sides = 10): BufferGeometry =>
@@ -80,6 +87,7 @@ export function limb(r1: number, r2: number, length: number, sides = 9): BufferG
 
 /** Changes every vertex with `f`, then smooths the normals again. */
 export function bend(geometry: BufferGeometry, f: (v: Vector3) => void): BufferGeometry {
+  delete geometry.userData.box;
   const position = geometry.getAttribute("position");
   const v = new Vector3();
   for (let i = 0; i < position.count; i++) {
@@ -172,4 +180,136 @@ export function hullNormals(geometry: BufferGeometry): Float32Array {
 export function scatter(a: number, b: number, salt = 0): number {
   const s = Math.sin(a * 127.1 + b * 311.7 + salt * 74.7) * 43758.5453;
   return s - Math.floor(s);
+}
+
+/** Smooth noise in space, -1 to 1. */
+export function lumps(x: number, y: number, z: number, salt = 0): number {
+  const [i, j, k] = [Math.floor(x), Math.floor(y), Math.floor(z)];
+  const ease = (t: number) => t * t * (3 - 2 * t);
+  const [fx, fy, fz] = [ease(x - i), ease(y - j), ease(z - k)];
+  let sum = 0;
+  for (let c = 0; c < 8; c++) {
+    const [a, b, d] = [c & 1, (c >> 1) & 1, c >> 2];
+    sum +=
+      scatter(i + a, j + b, k + d + salt) *
+      (a ? fx : 1 - fx) *
+      (b ? fy : 1 - fy) *
+      (d ? fz : 1 - fz);
+  }
+  return sum * 2 - 1;
+}
+
+/** Joins the points that lie together, so that light runs smoothly round the edges. */
+const softened = (geometry: BufferGeometry): BufferGeometry => {
+  geometry.deleteAttribute("uv");
+  geometry.deleteAttribute("normal");
+  const merged = mergeVertices(geometry, 1e-4);
+  merged.computeVertexNormals();
+  return merged;
+};
+
+/** Cuts off what lies beyond planes `reach` from the middle. */
+const cut = (v: Vector3, planes: ReadonlyArray<{ n: Vector3; reach: number }>): void => {
+  for (const { n, reach } of planes) {
+    const over = v.dot(n) - reach;
+    if (over > 0) v.addScaledVector(n, -over);
+  }
+};
+
+export interface Hewing {
+  /** How far its edges are worn round. */
+  round?: number;
+  /** How uneven its faces are. */
+  rough?: number;
+  /** The share of its eight corners that are knocked off, 0 to 1. */
+  chipped?: number;
+  /** Fewer triangles, for boards and what is seen small. */
+  plain?: boolean;
+}
+
+/** A block cut by hand: worn edges, uneven faces, knocked corners. */
+export function hewn(
+  x: number,
+  y: number,
+  z: number,
+  salt: number,
+  { round = 0.035, rough = 0.012, chipped = 0.4, plain = false }: Hewing = {},
+): BufferGeometry {
+  const half = new Vector3(x / 2, y / 2, z / 2);
+  const r = Math.min(round, half.x * 0.6, half.y * 0.6, half.z * 0.6);
+  const rows = plain ? 1 : 2;
+  const parts = (size: number) =>
+    Math.max(1, Math.min(8, Math.round((size - r * 2) / (plain ? 0.22 : 0.12)))) + rows * 2;
+  const count = { x: parts(x), y: parts(y), z: parts(z) };
+  const geometry = new BoxGeometry(x, y, z, count.x, count.y, count.z);
+  const planes: Array<{ n: Vector3; reach: number }> = [];
+  for (let i = 0; i < 8; i++) {
+    if (scatter(i, salt, 801) > chipped) continue;
+    const corner = new Vector3(i & 1 ? 1 : -1, i & 2 ? 1 : -1, i & 4 ? 1 : -1);
+    const n = corner
+      .clone()
+      .multiply(
+        new Vector3(
+          0.4 + scatter(i, salt, 802),
+          0.4 + scatter(i, salt, 803),
+          0.4 + scatter(i, salt, 804),
+        ),
+      )
+      .normalize();
+    const smallest = Math.min(x, y, z);
+    planes.push({
+      n,
+      reach: corner.multiply(half).dot(n) - smallest * (0.12 + scatter(i, salt, 805) * 0.24),
+    });
+  }
+  // The outer rows of each side belong to its worn edge.
+  const grid = (v: number, h: number, n: number): number => {
+    const i = Math.round(((v + h) / (h * 2)) * n);
+    const inner = h - r;
+    if (i < rows) return i === 0 ? -h : -h + r * 0.35;
+    if (i > n - rows) return i === n ? h : h - r * 0.35;
+    return -inner + ((i - rows) / (n - rows * 2)) * inner * 2;
+  };
+  const position = geometry.getAttribute("position");
+  const v = new Vector3();
+  const core = new Vector3();
+  for (let i = 0; i < position.count; i++) {
+    v.fromBufferAttribute(position, i);
+    v.set(grid(v.x, half.x, count.x), grid(v.y, half.y, count.y), grid(v.z, half.z, count.z));
+    core.set(
+      Math.max(-half.x + r, Math.min(half.x - r, v.x)),
+      Math.max(-half.y + r, Math.min(half.y - r, v.y)),
+      Math.max(-half.z + r, Math.min(half.z - r, v.z)),
+    );
+    const out = v.clone().sub(core);
+    if (out.lengthSq() > 0) v.copy(core).addScaledVector(out.normalize(), r);
+    cut(v, planes);
+    const k = 1 + (lumps(v.x * 5, v.y * 5, v.z * 5, salt) * rough) / Math.max(0.1, v.length());
+    v.multiplyScalar(k);
+    position.setXYZ(i, v.x, v.y, v.z);
+  }
+  return softened(geometry);
+}
+
+/** A broken stone about a unit across: split faces, edges just worn, no two alike. */
+export function boulder(salt: number, flat = 0.62, detail = 3): BufferGeometry {
+  const planes: Array<{ n: Vector3; reach: number }> = [
+    { n: new Vector3(0, 1, 0), reach: flat * 0.5 },
+    { n: new Vector3(0, -1, 0), reach: flat * 0.5 },
+  ];
+  for (let i = 0; i < 9; i++) {
+    const a = ((i + scatter(i, salt, 811) * 0.8) / 9) * Math.PI * 2;
+    const lean = (scatter(i, salt, 812) - 0.45) * 1.3;
+    planes.push({
+      n: new Vector3(Math.cos(a) * 0.8, lean, Math.sin(a)).normalize(),
+      reach: 0.3 + scatter(i, salt, 813) * 0.17,
+    });
+  }
+  return softened(
+    bend(new IcosahedronGeometry(0.72, detail), (v) => {
+      cut(v, planes);
+      cut(v, planes);
+      v.multiplyScalar(1 + lumps(v.x * 6, v.y * 6, v.z * 6, salt) * 0.035);
+    }),
+  );
 }
