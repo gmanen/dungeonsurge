@@ -6,25 +6,6 @@ export function titleCase(id: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-/** "statusApplied" -> "status applied", "damage-bonus" -> "damage bonus". */
-export function humanize(name: string): string {
-  return name
-    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-    .replace(/[-_]+/g, " ")
-    .trim()
-    .toLowerCase();
-}
-
-/** Two letters to print on a token: "Sister Elin" -> "SE", "Brakk" -> "Br". */
-export function initials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  const first = words[0];
-  if (!first) return "?";
-  if (words.length === 1) return first.charAt(0).toUpperCase() + first.charAt(1).toLowerCase();
-  const last = words[words.length - 1] as string;
-  return (first.charAt(0) + last.charAt(0)).toUpperCase();
-}
-
 /** "#e67e22" -> 0xe67e22 for drawing; `fallback` when the string is not a colour. */
 export function colorNumber(color: string | undefined, fallback: number): number {
   const match = /^#([0-9a-f]{6})$/i.exec(color ?? "");
@@ -73,6 +54,3 @@ export function withArticle(name: string): string {
 export function possessive(name: string): string {
   return name.endsWith("s") ? `${name}'` : `${name}'s`;
 }
-
-/** Action points as a sentence says them: "1 action point", "3 action points". */
-export const actionPoints = (n: number): string => count(n, "action point");

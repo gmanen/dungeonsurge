@@ -43,7 +43,6 @@ export {
   corridorHexes,
   wallHexes,
   propAt,
-  walkPath,
   type MapBounds,
 } from "../map/index.ts";
 
@@ -75,7 +74,7 @@ export {
  * only once wiped).
  */
 export { createRun, startRun } from "./create.ts";
-export { stepRun } from "./step.ts";
+export { stepRun, type StepOptions } from "./step.ts";
 export { applyRunCommand } from "./commands.ts";
 export { runSummary } from "./summary.ts";
 

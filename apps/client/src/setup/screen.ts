@@ -62,6 +62,8 @@ export interface SetupScreenOptions {
   onStart(model: SetupModel): void;
   /** Opens the character test. */
   onWardrobe(): void;
+  /** A companion from the data has been picked. */
+  onCompanion(preset: string): void;
   /** The data editor. */
   onEditor(): void;
   /** How many entries of the game data the person has changed. */
@@ -393,6 +395,7 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
           change: () => {
             const [kind, id] = picker.value.split(":");
             const own = kind === "custom" ? library.get(id ?? "") : undefined;
+            if (companion && kind === "preset" && id) options.onCompanion(id);
             setSlot(
               i,
               kind === "preset" && id

@@ -9,20 +9,18 @@ import { indexContent, type Content } from "@dungeonsurge/content";
 import {
   hexFromKey,
   hexKey,
-  hexToWorld,
   idleOf,
-  type Hex,
   type HexKey,
   type RunState,
   type UnitId,
   type Vec,
 } from "@dungeonsurge/core";
-import type { ArenaRenderer } from "../fight/renderer.ts";
+import type { FightRenderer } from "../fight/renderer.ts";
 import { hexToPixel, type Point } from "../layout.ts";
 import { characterFigure, monsterFigure, type FigureSpec } from "../scene/appearance.ts";
 import { rockAround } from "../scene/dungeon.ts";
 import { activityOf } from "../scene/idles.ts";
-import { WORLD_HEX, worldToView } from "../scene/iso.ts";
+import { toPixels, WORLD_HEX, worldToView } from "../scene/iso.ts";
 import { createGroundPen } from "../scene/pen.ts";
 import type { PlateItem } from "../scene/hud.ts";
 import { ACTION_GESTURES } from "../scene/pose.ts";
@@ -30,14 +28,6 @@ import { scatter } from "../scene/shapes.ts";
 import { colorNumber } from "../text.ts";
 import { THEME } from "../theme.ts";
 import { darkness, fogOf, lightLevel, lightSources, sourcesKey } from "./fog.ts";
-
-/** Hex size in world pixels: the same scale a fight's arena is drawn at. */
-export const HEX_SIZE = WORLD_HEX;
-/** Pixels between two hex centres. */
-export const UNIT = HEX_SIZE * Math.sqrt(3);
-
-/** A world point (hex units, `hexToWorld`) in world pixels. */
-export const toPixels = (at: Vec): Point => ({ x: at.x * UNIT, y: at.y * UNIT });
 
 /** A sentence over a character's head (ambient lines, a word or two). */
 export interface WorldBubble {
@@ -81,7 +71,7 @@ const MEMORY_COLOR = 0.12;
 
 export function createWorldView(
   content: Content,
-  renderer: ArenaRenderer,
+  renderer: FightRenderer,
   start: RunState,
 ): WorldView {
   const { stage } = renderer;
@@ -171,7 +161,7 @@ export function createWorldView(
       group.monsters.forEach((monster, i) => {
         const key = monsterKey(group.id, i);
         if (fighting.has(key) || !frame.visible.has(hexKey(monster.home))) return;
-        const home = hexToPixel(monster.home, HEX_SIZE);
+        const home = hexToPixel(monster.home, WORLD_HEX);
         const at = monster.down ? (fell.get(key) ?? { ...home, angle: 0 }) : home;
         const angle =
           monster.down && "angle" in at
@@ -191,7 +181,7 @@ export function createWorldView(
         if (monster.down) return;
         const colors = THEME.teams.monsters ?? { fill: 0xc04a3c, edge: 0xffb3a6 };
         const ink = { color: monster.elite ? THEME.elite : colors.edge, alpha: 0.6 };
-        rings.ring(at, HEX_SIZE * 0.56, 2, ink);
+        rings.ring(at, WORLD_HEX * 0.56, 2, ink);
         // Asleep: a "z" that drifts up.
         const t = (frame.now / 2200 + i * 0.37) % 1;
         const p = worldToView(view, at, figure.height * 0.7 + t * 22);
@@ -234,7 +224,7 @@ export function createWorldView(
       });
       if (!member.downed) {
         const colors = i === 0 ? (THEME.teams.players ?? THEME.companion) : THEME.companion;
-        const r = HEX_SIZE * 0.5;
+        const r = WORLD_HEX * 0.5;
         rings.ring(at, r, 2, { color: colors.edge, alpha: i === 0 ? 0.8 : 0.45 });
         if (i === 0) rings.ring(at, r + 3.5, 1.5, { color: THEME.leaderRing, alpha: 0.7 });
       }
@@ -261,7 +251,7 @@ export function createWorldView(
       drawParty(frame);
       if (frame.goal) {
         const pulse = 0.6 + 0.4 * Math.sin(frame.now / 200);
-        rings.ring(frame.goal, HEX_SIZE * 0.4, 2.5, { color: THEME.move, alpha: pulse });
+        rings.ring(frame.goal, WORLD_HEX * 0.4, 2.5, { color: THEME.move, alpha: pulse });
       }
       rings.flush();
       for (const { hex, at, flame } of place.flames) {
@@ -287,10 +277,4 @@ export function memberPoint(before: Vec | undefined, after: Vec, t: number): Poi
   // A jump (a fight ended, the party came back) is drawn where it ends.
   if (Math.hypot(after.x - from.x, after.y - from.y) > 1.5) return toPixels(after);
   return toPixels({ x: from.x + (after.x - from.x) * t, y: from.y + (after.y - from.y) * t });
-}
-
-/** A fight unit's point (fight world units) in world pixels, given the fight's centre hex. */
-export function fightToPixels(at: Vec, centre: Hex): Point {
-  const o = hexToWorld(centre);
-  return toPixels({ x: at.x + o.x, y: at.y + o.y });
 }

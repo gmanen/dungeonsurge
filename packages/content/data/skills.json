@@ -8,6 +8,7 @@
     "prerequisites": [],
     "description": "Patch your wounds: get back 30% of your health, 4% more per level.",
     "move": {
+      "side": "allies",
       "shape": {
         "type": "single",
         "range": 0
@@ -1157,7 +1158,7 @@
         "level": 1
       }
     ],
-    "description": "Now and then cracks an enemy's armour when you have a skill for it: it is Exposed.",
+    "description": "Now and then cracks an enemy's armor when you have a skill for it: it is Exposed.",
     "move": {
       "shape": {
         "type": "arc",

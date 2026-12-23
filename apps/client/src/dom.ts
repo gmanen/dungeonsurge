@@ -50,17 +50,3 @@ export function replace(parent: Element, ...children: Child[]): void {
   parent.replaceChildren();
   append(parent, children);
 }
-
-/**
- * Returns a function that runs `render` only when `key` differs from last
- * time: keeps hover and focus on buttons alive while the store ticks for
- * unrelated reasons.
- */
-export function keyed(): (key: string, render: () => void) => void {
-  let last: string | null = null;
-  return (key, render) => {
-    if (key === last) return;
-    last = key;
-    render();
-  };
-}

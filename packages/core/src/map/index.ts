@@ -4,12 +4,4 @@
  */
 export { generateDungeon } from "./generate.ts";
 export { isWalkable, seesHex, litHexes, visibleHexes, memberHexes } from "./sight.ts";
-export {
-  mapBounds,
-  roomAt,
-  corridorHexes,
-  wallHexes,
-  propAt,
-  walkPath,
-  type MapBounds,
-} from "./query.ts";
+export { mapBounds, roomAt, corridorHexes, wallHexes, propAt, type MapBounds } from "./query.ts";

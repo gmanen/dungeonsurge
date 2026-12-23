@@ -27,7 +27,7 @@ const collection = (id: string) => collections().find((c) => c.id === id)!;
 describe("words", () => {
   it("names fields and entries for a person", () => {
     expect(label("damageOverTimeEvery")).toBe("Damage over time every");
-    expect(label("brawl.moves")).toBe("Brawl moves");
+    expect(label("combat.moves")).toBe("Combat moves");
   });
 
   it("makes a valid id out of any name", () => {

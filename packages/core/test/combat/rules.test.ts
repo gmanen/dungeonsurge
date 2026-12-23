@@ -38,6 +38,17 @@ describe("skills that help allies", () => {
     expect(of(events, "healed").map((e) => e.unit)).toEqual(["p3"]);
   });
 
+  it("First Aid heals the one who does it, wherever it is pointed", () => {
+    const sc = scene(
+      { brakk: [0, 0], companions: { dorn: [3, 0] }, monsters: [["giant-rat", [-9, 0]]] },
+      { skills: { brakk: { "first-aid": 1 } } },
+    );
+    unit(sc, "brakk").hp = 10;
+    unit(sc, "dorn").hp = 5;
+    const events = play(sc, 0.6, { skill: "first-aid", aim: { x: 3, y: 0 } });
+    expect(of(events, "healed").map((e) => e.unit)).toEqual(["p1"]);
+  });
+
   it("a chaplain cleanses an ally who suffers", () => {
     const sc = scene(
       { brakk: [0, 0], companions: { odo: [3, 0] }, monsters: [["giant-rat", [-9, 0]]] },

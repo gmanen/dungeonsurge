@@ -55,6 +55,10 @@ describe("skills in the data", () => {
     fires("skills", "toughness", (s) => (s.after = 3), "passive skills have no move, use or after");
   });
 
+  it("a skill that heals is for its own side", () => {
+    fires("skills", "first-aid", (s) => delete s.move.side, 'heals, so it needs `"side": "allies"`');
+  });
+
   it("a companion's skill says when it is used, the player's does not", () => {
     fires("skills", "mend", (s) => delete s.use, "a companion's skill needs a use");
     fires("skills", "swipe", (s) => (s.use = { when: "attack" }), "the player decides when");

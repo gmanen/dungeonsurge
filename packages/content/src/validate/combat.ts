@@ -25,7 +25,7 @@ export function checkMove({ err, ids }: CheckContext, where: string, move: MoveD
     err(`${where}: a long spell falls on a spot, so its shape must be "spot"`);
   if (move.side === "allies" && !["single", "circle"].includes(move.shape.type))
     err(`${where}: what helps allies is aimed at one of them ("single") or all near ("circle")`);
-  if (move.heals !== undefined && move.side !== "allies" && move.shape.type !== "single")
+  if (move.heals !== undefined && move.side !== "allies")
     err(`${where}: heals, so it needs \`"side": "allies"\``);
 }
 

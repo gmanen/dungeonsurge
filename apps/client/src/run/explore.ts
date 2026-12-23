@@ -1,10 +1,10 @@
 /**
  * The player's input while exploring, as a `RunInput`: the walking keys by
- * physical code (ZQSD on AZERTY is the WASD codes, see action/input.ts) and
+ * physical code (ZQSD on AZERTY is the WASD codes, see fight/input.ts) and
  * a click on the map. Pure.
  */
 import { hexKey, type DungeonMap, type Hex, type HexKey, type RunInput } from "@dungeonsurge/core";
-import { walkDirection } from "../action/input.ts";
+import { walkDirection } from "../fight/input.ts";
 import { screenToGround } from "../scene/iso.ts";
 
 /**

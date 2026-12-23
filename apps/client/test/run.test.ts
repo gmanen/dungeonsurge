@@ -1,25 +1,22 @@
 /**
  * The world screen's pure parts (M2, one continuous dungeon): the camera,
  * fog and light, the exploring keys and clicks, the run log, the panels'
- * text, the legs of the run, the session and the fight link, keeping the
- * party. The run rules are not called: the states here are built by hand
+ * text, the legs of the run, the session and its fight, keeping the party. The run rules are not called: the states here are built by hand
  * from the real game data, and the core is a fake where one is needed.
  */
 import { describe, expect, it } from "vitest";
-import { indexContent, type ItemInstance } from "@dungeonsurge/content";
+import { indexContent, loadContent, type ItemInstance } from "@dungeonsurge/content";
 import {
-  createActionFight,
+  createCombat,
   encounterSetup,
   hex,
-  hexAdd,
   hexesWithin,
   hexKey,
   hexToWorld,
-  hexSubtract,
   memberMaxHp,
   partyBuilds,
-  type ActionEvent,
-  type CombatState,
+  type CombatEvent,
+  worldToHex,
   type Hex,
   type HexKey,
   type LocalFight,
@@ -30,7 +27,8 @@ import {
   type RunState,
   type RunSummary,
 } from "@dungeonsurge/core";
-import { WALK_KEYS } from "../src/action/input.ts";
+import { runFight, startFight } from "../src/fight/fight.ts";
+import { WALK_KEYS } from "../src/fight/input.ts";
 import {
   clampZoom,
   followCamera,
@@ -42,7 +40,6 @@ import {
 import type { RunCore } from "../src/run/core.ts";
 import { runEndTitle } from "../src/run/end.ts";
 import { clickRefusal, exploreInput } from "../src/run/explore.ts";
-import { fightFromRun, hiddenUnits } from "../src/run/fightLink.ts";
 import {
   darkness,
   EDGE_LEVEL,
@@ -61,20 +58,13 @@ import {
   spottedText,
 } from "../src/run/log.ts";
 import { createRunSession } from "../src/run/session.ts";
-import { hpText, packLocked, propOffers, whereText } from "../src/run/status.ts";
-import {
-  clockText,
-  escapeHint,
-  itemLabel,
-  legsPolyline,
-  legsText,
-  turnFightSeconds,
-} from "../src/run/text.ts";
-import { AWAY, screenToGround } from "../src/scene/iso.ts";
-import { figureKeys, memberPoint, toPixels, UNIT } from "../src/run/world.ts";
+import { hiddenUnits, hpText, packLocked, propOffers, whereText } from "../src/run/status.ts";
+import { clockText, escapeHint, itemLabel, legsPolyline, legsText } from "../src/run/text.ts";
+import { AWAY, screenToGround, toPixels, UNIT } from "../src/scene/iso.ts";
+import { figureKeys, memberPoint } from "../src/run/world.ts";
 import { createLibrary } from "../src/setup/library.ts";
-import { content, firstChoice } from "./helpers.ts";
 
+const content = loadContent();
 const index = indexContent(content);
 
 const territory = content.territories[0];
@@ -202,8 +192,6 @@ function fakeCore(parts: Partial<RunCore>): RunCore {
     visibleHexes: no("visibleHexes"),
     litHexes: no("litHexes"),
     isWalkable: no("isWalkable"),
-    toWorld: (state, h) => (state.fight ? hexAdd(h, state.fight.centre) : h),
-    toFight: (state, h) => (state.fight ? hexSubtract(h, state.fight.centre) : h),
     runSummary: no("runSummary"),
     ...parts,
   };
@@ -216,11 +204,6 @@ describe("the dungeon clock and the run's shape", () => {
     expect(clockText(0)).toBe("0:00");
     expect(clockText(9)).toBe("0:09");
     expect(clockText(75)).toBe("1:15");
-  });
-
-  it("a turn-based fight lasts its rounds times the seconds of a turn", () => {
-    const combat = { round: 4 } as CombatState;
-    expect(turnFightSeconds(content, combat)).toBe(4 * content.rules.action.secondsPerTurn);
   });
 
   it("says the legs of the main path as they go on the global map", () => {
@@ -390,6 +373,7 @@ describe("exploring input", () => {
 const CONTRACT: Record<RunEvent["type"], true> = {
   roomEntered: true,
   fightStarted: true,
+  fightJoined: true,
   fight: true,
   fightWon: true,
   escaped: true,
@@ -418,7 +402,8 @@ describe("the run log", () => {
   const injury = { runs: 2, cause: "Downed while getting away." };
   const events: RunEvent[] = [
     { type: "roomEntered", room: "r1" },
-    { type: "fightStarted", groups: ["g1"], centre: hex(8, 0), spottedBy: "g1" },
+    { type: "fightStarted", groups: ["g1"], spottedBy: "g1" },
+    { type: "fightJoined", group: "g1" },
     { type: "fight", events: [] },
     { type: "fightWon", groups: ["g1"] },
     { type: "escaped", groups: ["g1"], lost: [item] },
@@ -445,7 +430,7 @@ describe("the run log", () => {
     { type: "runEnded", outcome: "extracted" },
   ];
 
-  it("has a sentence for every event in the contract, but the fight's own (the fight log)", () => {
+  it("has a sentence for every event in the contract, but the blows of a fight", () => {
     expect([...new Set(events.map((e) => e.type))].sort()).toEqual(Object.keys(CONTRACT).sort());
     for (const event of events) {
       const text = describeRunEvent(content, state, state, event);
@@ -467,7 +452,7 @@ describe("the run log", () => {
     );
     expect(groupName(content, state, "g1")).toBe(group);
     expect(spottedText(content, state, "g1")).toBe(`Spotted by the ${group}!`);
-    expect(say({ type: "fightStarted", groups: ["g1"], centre: hex(8, 0), spottedBy: "g1" })).toBe(
+    expect(say({ type: "fightStarted", groups: ["g1"], spottedBy: "g1" })).toBe(
       `Spotted by the ${group}! The fight begins.`,
     );
     expect(say({ type: "fightWon", groups: ["g1"] })).toBe(`The ${group} is beaten.`);
@@ -573,7 +558,7 @@ describe("the run session", () => {
     expect(session.log.map((l) => l.text)).toEqual(["The party rests for 10 minutes."]);
   });
 
-  it("steps through stepRun, logs the step's events and leaves the fight's to the fight log", () => {
+  it("steps through stepRun, logs the step's events and leaves out the blows of a fight", () => {
     const start = fixture();
     const inputs: RunInput[] = [];
     const session = createRunSession(
@@ -634,93 +619,76 @@ describe("the run session", () => {
   });
 });
 
-describe("a fight in place, as the HUD sees it", () => {
-  /** The run with a fight going on around (8, 0): the fixture's party against the first encounter. */
-  function fighting(): RunState {
+describe("a fight in place", () => {
+  const TICK = content.combat.tickSeconds;
+
+  /** The run with a fight going on round the leader: the fixture's party against the first encounter. */
+  function fighting(): RunState & { fight: LocalFight } {
     const state = fixture();
-    const opening = createActionFight(content, encounterSetup(content, firstChoice()));
+    const party = state.party.map((m) => m.build);
+    const combat = createCombat(
+      content,
+      encounterSetup(content, { encounter: ENCOUNTER, party, seed: 1 }),
+    );
     const units: LocalFight["units"] = {};
     let member = 0;
-    for (const unit of Object.values(opening.state.combat.units)) {
+    for (const unit of Object.values(combat.units))
       units[unit.id] = unit.team === "players" ? { member: member++ } : { group: "g1", monster: 0 };
-    }
     return {
       ...state,
       groups: state.groups.map((g) => ({ ...g, state: "fighting" })),
-      fight: {
-        centre: hex(8, 0),
-        radius: content.rules.run.explore.fightRadius,
-        action: opening.state,
-        units,
-        groups: ["g1"],
-        unseenFor: 0,
-      },
+      fight: { combat, units, groups: ["g1"], unseenFor: 0 },
     };
   }
 
   it("hides the monsters on hexes out of the party's sight, never the party", () => {
     const state = fighting();
-    const fight = state.fight as LocalFight;
-    const monsters = Object.entries(fight.units).filter(([, who]) => "group" in who);
-    const [seenId] = monsters[0] ?? [];
-    const seen = fight.action.combat.units[seenId ?? ""];
-    if (!seen) throw new Error("no monster");
-    const seenHex = hexKey(hexAdd(seen.position, fight.centre));
-    const session = createRunSession(
-      content,
-      state,
-      fakeCore({ visibleHexes: () => new Set([seenHex]) }),
+    const placeOf = (id: string) => hexKey(worldToHex(state.fight.combat.bodies[id]!.pos));
+    const monsters = Object.entries(state.fight.units).flatMap(([id, who]) =>
+      "group" in who ? [id] : [],
     );
-    const hidden = hiddenUnits(session);
-    expect(hidden.has(seen.id)).toBe(false);
-    for (const [id, who] of Object.entries(fight.units)) {
-      if ("member" in who) expect(hidden.has(id)).toBe(false);
-    }
-    expect(hidden.size).toBe(
-      monsters.filter(([id]) => {
-        const u = fight.action.combat.units[id];
-        return u && hexKey(hexAdd(u.position, fight.centre)) !== seenHex;
-      }).length,
-    );
+    const seen = placeOf(monsters[0]!);
+    const hidden = hiddenUnits(state, new Set([seen]));
+    expect([...hidden].sort()).toEqual(monsters.filter((id) => placeOf(id) !== seen).sort());
+    expect(hiddenUnits(state, new Set(monsters.map(placeOf))).size).toBe(0);
   });
 
-  it("each step of the HUD's fight is a stepRun with the leader's input in fight coordinates", () => {
-    const state = fighting();
+  it("each tick of the fight is a step of the run, with what the player does", () => {
     const seen: RunInput[] = [];
-    const struck: ActionEvent = { type: "roundStarted", round: 1 } as ActionEvent;
+    const refused: CombatEvent = {
+      type: "refused",
+      unit: "p1",
+      skill: "charge",
+      reason: "Not yet.",
+    };
     const session = createRunSession(
       content,
-      state,
+      fighting(),
       fakeCore({
         stepRun: (_c, run, input) => {
           seen.push(input);
           const fight = run.fight as LocalFight;
-          const action = { ...fight.action, time: fight.action.time + 0.05 };
+          const combat = { ...fight.combat, time: fight.combat.time + TICK };
           return {
-            state: { ...run, fight: { ...fight, action } },
-            events: [{ type: "fight", events: [struck] }],
+            state: { ...run, fight: { ...fight, combat } },
+            events: [{ type: "fight", events: [refused] }],
           };
         },
       }),
     );
-    const link = fightFromRun(session, { auto: false, speed: 1 });
-    if (!link) throw new Error("no fight");
-    const events = link.fight.step({ move: { x: 1, y: 0 } });
+    const fight = startFight(content, runFight(session));
+    expect(fight.advance(TICK, { move: { x: 1, y: 0 } })).toEqual([refused]);
     expect(seen).toEqual([{ fight: { move: { x: 1, y: 0 } } }]);
-    expect(events).toEqual([struck]);
-    expect(link.fight.state.time).toBeCloseTo(0.05);
-    expect(link.inSync()).toBe(true);
-    // Paused: nothing is stepped.
-    link.fight.setPaused(true);
-    link.fight.step({});
+    expect(fight.state.time).toBeCloseTo(TICK);
+    fight.paused = true;
+    fight.advance(TICK, {});
     expect(seen).toHaveLength(1);
   });
 
   it("stays as it last was once the run's fight is over", () => {
-    const state = fighting();
     const session = createRunSession(
       content,
-      state,
+      fighting(),
       fakeCore({
         stepRun: (_c, run) => ({
           state: { ...run, fight: null },
@@ -728,14 +696,14 @@ describe("a fight in place, as the HUD sees it", () => {
         }),
       }),
     );
-    const link = fightFromRun(session, { auto: false, speed: 1 });
-    if (!link) throw new Error("no fight");
-    const before = link.fight.state;
-    link.fight.step({});
+    const fight = startFight(content, runFight(session));
+    const before = fight.state;
+    fight.advance(TICK, {});
     expect(session.state.fight).toBeNull();
-    expect(link.fight.state).toBe(before);
-    expect(link.fight.step({})).toEqual([]);
-    expect(fightFromRun(session, { auto: false, speed: 1 })).toBeNull();
+    expect(fight.over).toBe(true);
+    expect(fight.state).toBe(before);
+    expect(fight.advance(TICK, {})).toEqual([]);
+    expect(() => runFight(session)).toThrow();
   });
 });
 
