@@ -3,7 +3,7 @@
  * a build, the item being picked for a slot, and where an edited build goes
  * (back to its preset, or into the library). Pure, and without a rule of its
  * own: legality and numbers come from the rules core (`character/edit.ts`,
- * `buildUnitSpec`, the combat formulas).
+ * `buildUnitSpec`).
  */
 import {
   buildHolder,
@@ -16,99 +16,31 @@ import {
 import {
   affixOptions,
   buildUnitSpec,
-  createCombat,
-  effectiveMovement,
   emptyBuild,
   fightLoadout,
-  hex,
   itemOptions,
-  maxHp,
-  maxMana,
-  movement,
-  unitResources,
   validateBuild,
   type BuildEdit,
-  type ResourcePool,
-  type Unit,
   type UnitSpec,
 } from "@dungeonsurge/core";
 import { freshBuildId, type BuildLibrary } from "./library.ts";
-import type { Holder, SlotChoice } from "./model.ts";
+import { buildProblems, type Holder, type SlotChoice } from "./model.ts";
 
-/** What a build is worth in a fight, and what is wrong with it. */
+/** The unit a build fights as (null when it is too broken to derive one), and what is wrong with it. */
 export interface BuildResult {
-  /** The unit the engine would fight with. Null when the build is too broken to derive one. */
   spec: UnitSpec | null;
-  hp: number;
-  mana: number;
-  /** Hexes per turn. */
-  movement: number;
-  /** Action points at the start of a turn (D29). */
-  actionPoints: number;
-  /** The job resources the unit has a pool for (momentum, devotion...). */
-  resources: ResourcePool[];
   /** From `validateBuild`: empty when the build is legal. */
   problems: string[];
 }
 
-/**
- * The unit as the engine places it in a fight: a one-unit fight is set up and
- * read back, so max HP counts what passives add, exactly as in a real fight.
- */
-function fightReady(content: Content, spec: UnitSpec): Unit | null {
-  try {
-    const { state } = createCombat(content, {
-      seed: 1,
-      arenaRadius: 1,
-      blocked: [],
-      units: [{ spec, team: "players", position: hex(0, 0) }],
-    });
-    return Object.values(state.units)[0] ?? null;
-  } catch {
-    return null;
-  }
-}
-
 export function buildResult(content: Content, build: CharacterBuild): BuildResult {
-  let problems: string[];
-  try {
-    problems = validateBuild(content, build);
-  } catch (error) {
-    problems = [
-      `This build could not be checked: ${error instanceof Error ? error.message : error}`,
-    ];
-  }
   let spec: UnitSpec | null = null;
   try {
     spec = buildUnitSpec(content, build);
   } catch {
-    spec = null;
+    // Its problems say why.
   }
-  if (!spec) {
-    return { spec, hp: 0, mana: 0, movement: 0, actionPoints: 0, resources: [], problems };
-  }
-
-  const unit = fightReady(content, spec);
-  return unit
-    ? {
-        spec,
-        hp: unit.maxHp,
-        mana: unit.maxMana,
-        movement: effectiveMovement(content, unit),
-        actionPoints: unit.actionPoints,
-        resources: unitResources(content, unit),
-        problems,
-      }
-    : {
-        spec,
-        // The formulas alone: without what passives add.
-        hp: maxHp(content, spec.stats, spec.level),
-        mana: maxMana(content, spec.stats),
-        movement: movement(content, spec.stats),
-        actionPoints: spec.actionPoints ?? content.rules.combat.actionPoints.perTurn,
-        resources: [],
-        problems,
-      };
+  return { spec, problems: buildProblems(content, build) };
 }
 
 /**
@@ -148,19 +80,19 @@ export function blankFor(content: Content, holder: Holder, level = 1): Character
  * it has learned, in the order it fights with (`fightLoadout`, D30): the ones
  * its loadout puts first, then the rest as the data lists them.
  */
-export function ruleOrder(content: Content, build: CharacterBuild): string[] {
+export function skillOrder(content: Content, build: CharacterBuild): string[] {
   return buildHolder(content, build) === "companion"
     ? fightLoadout(content, build)
     : [...build.loadout];
 }
 
 /**
- * Moves a skill one place up (`-1`) or down (`+1`) in `ruleOrder`. For a
- * companion that is the order its rules are tried in (D23), and the whole
- * order is written to its loadout, so that a rule it had never listed keeps
- * its new place (D30); for the player's character, the keys its skills are
- * on. The rules core has no edit for this: the reordered build is plain data,
- * and `validateBuild` has the last word.
+ * Moves a skill one place up (`-1`) or down (`+1`) in `skillOrder`: which key
+ * it is on for the player's character, and which of two skills that suit the
+ * same moment a companion uses. The whole order is written to the loadout, so
+ * that a skill it had never listed keeps its new place (D30). The rules core
+ * has no edit for this: the reordered build is plain data, and `validateBuild`
+ * has the last word.
  */
 export function withLoadoutMove(
   content: Content,
@@ -170,13 +102,13 @@ export function withLoadoutMove(
 ): BuildEdit {
   const name = indexContent(content).skills.get(skillId)?.name ?? `"${skillId}"`;
   const companion = buildHolder(content, build) === "companion";
-  const loadout = ruleOrder(content, build);
+  const loadout = skillOrder(content, build);
   const from = loadout.indexOf(skillId);
   if (from < 0) {
     return {
       ok: false,
       error: companion
-        ? `${name} is not one of ${build.name}'s rules.`
+        ? `${name} is not one of ${build.name}'s skills.`
         : `${name} is not in the loadout.`,
     };
   }

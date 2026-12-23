@@ -1,7 +1,14 @@
-import { buildHolder, companionJobs, partyMembers, type Content } from "@dungeonsurge/content";
+import {
+  buildHolder,
+  companionJobs,
+  loadContent,
+  partyMembers,
+  type CharacterBuild,
+  type Content,
+} from "@dungeonsurge/content";
 import { buildUnitSpec } from "@dungeonsurge/core";
 import { describe, expect, it } from "vitest";
-import { COMBAT_MODES, formatParams, parseParams } from "../src/params.ts";
+import { formatParams, parseParams } from "../src/params.ts";
 import {
   companionSlots,
   defaultModel,
@@ -13,7 +20,6 @@ import {
   levelText,
   levelWarning,
   matchingParty,
-  MODE_NAMES,
   modelFromParams,
   paramsFromModel,
   partyLevel,
@@ -27,16 +33,24 @@ import {
   slotTitle,
   type SetupModel,
 } from "../src/setup/model.ts";
-import { companionPreset, content, playerPreset } from "./helpers.ts";
+
+const content = loadContent();
+/** The first preset in the data of each kind. */
+function presetOf(kind: "player" | "companion"): CharacterBuild {
+  const preset = content.presets.find((p) => buildHolder(content, p) === kind);
+  if (!preset) throw new Error(`the data has no ${kind} preset`);
+  return preset;
+}
+const playerPreset = () => presetOf("player");
+const companionPreset = () => presetOf("companion");
 
 describe("deep link parameters", () => {
   it("reads a full link", () => {
-    expect(parseParams("?encounter=goblin-camp&party=starter&seed=7&auto=1&speed=4")).toEqual({
+    expect(parseParams("?encounter=goblin-camp&party=starter&seed=7&auto=1")).toEqual({
       encounter: "goblin-camp",
       party: "starter",
       seed: 7,
       auto: true,
-      speed: 4,
     });
   });
 
@@ -48,25 +62,11 @@ describe("deep link parameters", () => {
     ]);
   });
 
-  it("control=all hands the companions to the player; anything else leaves them to the AI", () => {
-    expect(parseParams("?control=all").controlCompanions).toBe(true);
-    expect(parseParams("?control=ALL").controlCompanions).toBe(true);
-    expect(parseParams("?control=leader").controlCompanions).toBe(false);
-    expect(parseParams("?control").controlCompanions).toBe(false);
-    expect(parseParams("?seed=3").controlCompanions).toBeUndefined();
-    expect(formatParams({ encounter: "x", controlCompanions: true })).toBe(
-      "?encounter=x&control=all",
-    );
-    expect(formatParams({ encounter: "x", controlCompanions: false })).toBe("?encounter=x");
-    const params = { encounter: "x", party: "y", seed: 2, controlCompanions: true };
-    expect(parseParams(formatParams(params))).toEqual(params);
-  });
-
   it("ignores what it cannot use", () => {
     expect(parseParams("")).toEqual({});
-    expect(parseParams("?seed=abc&speed=fast&encounter=")).toEqual({});
-    expect(parseParams("?speed=-3")).toEqual({});
-    expect(parseParams("?speed=1000").speed).toBe(16);
+    expect(parseParams("?seed=abc&encounter=")).toEqual({});
+    // Links from when there were other ways to fight still open; those parts say nothing now.
+    expect(parseParams("?encounter=x&mode=turn&speed=4&control=all")).toEqual({ encounter: "x" });
     expect(parseParams("?seed=12.9").seed).toBe(12);
   });
 
@@ -78,8 +78,8 @@ describe("deep link parameters", () => {
   });
 
   it("writes a link that reads back the same", () => {
-    const params = { encounter: "goblin-camp", party: "starter", seed: 7, auto: true, speed: 4 };
-    expect(formatParams(params)).toBe("?encounter=goblin-camp&party=starter&seed=7&auto=1&speed=4");
+    const params = { encounter: "goblin-camp", party: "starter", seed: 7, auto: true };
+    expect(formatParams(params)).toBe("?encounter=goblin-camp&party=starter&seed=7&auto=1");
     expect(parseParams(formatParams(params))).toEqual(params);
     const builds = { encounter: "rat-cellar", builds: ["a", "-", "b"], seed: 1 };
     expect(parseParams(formatParams(builds))).toEqual(builds);
@@ -103,10 +103,10 @@ describe("setup choices", () => {
   });
 
   it("a link with a valid encounter starts the fight; one without opens the setup screen", () => {
-    const linked = modelFromParams(content, { encounter, seed: 42, auto: true, speed: 4 });
+    const linked = modelFromParams(content, { encounter, seed: 42, auto: true });
     expect(linked.start).toBe(true);
     expect(linked.notes).toEqual([]);
-    expect(linked.model).toMatchObject({ encounter, seed: 42, auto: true, speed: 4 });
+    expect(linked.model).toMatchObject({ encounter, seed: 42, auto: true });
     expect(fightChoice(content, linked.model)).toMatchObject({ encounter, seed: 42 });
 
     expect(modelFromParams(content, { seed: 42 }).start).toBe(false);
@@ -264,15 +264,6 @@ describe("setup choices", () => {
     expect(start).toBe(false);
   });
 
-  it("a link can hand the companions to the player, and the link of a model says so", () => {
-    const { model, start } = modelFromParams(content, { encounter, controlCompanions: true });
-    expect(model.controlCompanions).toBe(true);
-    expect(start).toBe(true);
-    expect(paramsFromModel(content, model)?.controlCompanions).toBe(true);
-    expect(defaultModel(content).controlCompanions).toBe(false);
-    expect(paramsFromModel(content, defaultModel(content))?.controlCompanions).toBeUndefined();
-  });
-
   it("shows the rules core's problems with a build", () => {
     const preset = content.presets[0];
     if (!preset) throw new Error("the data has no preset");
@@ -291,7 +282,6 @@ describe("setup choices", () => {
       encounter,
       party: party?.id,
       seed: 9,
-      mode: "action",
     });
     const preset = content.presets[0];
     if (!preset) throw new Error("the data has no preset");
@@ -362,44 +352,7 @@ describe("setup choices", () => {
   });
 });
 
-describe("combat mode (action A/B prototype)", () => {
-  it("mode=turn asks for turn-based combat; real time with pause is the default (D32)", () => {
-    expect(parseParams("?mode=action").mode).toBe("action");
-    expect(parseParams("?mode=ACTION").mode).toBe("action");
-    expect(parseParams("?mode=turn").mode).toBe("turn");
-    expect(parseParams("?mode=chess").mode).toBeUndefined();
-    expect(parseParams("?seed=3").mode).toBeUndefined();
-    expect(formatParams({ encounter: "x", mode: "action" })).toBe("?encounter=x&mode=action");
-    expect(formatParams({ encounter: "x", mode: "turn" })).toBe("?encounter=x&mode=turn");
-    expect(formatParams({ encounter: "x" })).toBe("?encounter=x");
-  });
-
-  it("survives a round trip through the link", () => {
-    const params = { encounter: "x", party: "y", seed: 2, mode: "action" as const };
-    expect(parseParams(formatParams(params))).toEqual(params);
-  });
-
-  it("the setup starts on real time with pause (D32), and a link switches it to turns", () => {
-    expect(defaultModel(content).mode).toBe("action");
-    expect(COMBAT_MODES[0]).toBe("action");
-    expect(MODE_NAMES.action).toBe("Real time with pause");
-    const encounter = content.encounters[0]?.id ?? "";
-    // A link without a mode plays in real time with pause.
-    expect(modelFromParams(content, { encounter }).model.mode).toBe("action");
-    const { model, start } = modelFromParams(content, { encounter, mode: "turn" });
-    expect(model.mode).toBe("turn");
-    expect(start).toBe(true);
-    expect(paramsFromModel(content, model)?.mode).toBe("turn");
-    expect(paramsFromModel(content, { ...model, mode: "action" })?.mode).toBe("action");
-  });
-
-  it("a link without a mode keeps the one already chosen", () => {
-    const base: SetupModel = { ...defaultModel(content), mode: "action" };
-    expect(modelFromParams(content, { seed: 4 }, base).model.mode).toBe("action");
-  });
-});
-
-describe("dungeon run or single fight (M2)", () => {
+describe("dungeon run or single fight", () => {
   const territory = content.territories[0];
 
   it("the setup screen starts on a dungeon run in the first territory of the data", () => {

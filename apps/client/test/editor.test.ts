@@ -4,8 +4,11 @@ import {
   companionJobs,
   indexContent,
   isCompanionJob,
+  loadContent,
   type CharacterBuild,
   type Content,
+  type Job,
+  type Skill,
 } from "@dungeonsurge/content";
 import {
   affixOptions,
@@ -16,7 +19,6 @@ import {
   itemOptions,
   loadoutOptions,
   skillOptions,
-  unitResources,
   validateBuild,
   withItem,
   withLevel,
@@ -29,7 +31,7 @@ import {
   buildResult,
   draftFor,
   fitDraft,
-  ruleOrder,
+  skillOrder,
   sameBuild,
   slotForBuild,
   withDraftAffix,
@@ -41,15 +43,38 @@ import {
   LIBRARY_KEY,
   type StorageLike,
 } from "../src/setup/library.ts";
-import {
-  activeSkillOf,
-  companionJob,
-  companionPreset,
-  content,
-  contentWith,
-  contentWithSkill,
-  playerPreset,
-} from "./helpers.ts";
+
+const content = loadContent();
+/** The first preset in the data of each kind. */
+function presetOf(kind: "player" | "companion"): CharacterBuild {
+  const preset = content.presets.find((p) => buildHolder(content, p) === kind);
+  if (!preset) throw new Error(`the data has no ${kind} preset`);
+  return preset;
+}
+const playerPreset = () => presetOf("player");
+const companionPreset = () => presetOf("companion");
+
+/** A copy of the game data with a change applied. */
+function contentWith(change: (c: Content) => void): Content {
+  const copy = structuredClone(content);
+  change(copy);
+  return copy;
+}
+
+function companionJob(): Job {
+  const job = companionJobs(content)[0];
+  if (!job) throw new Error("the data has no companion job");
+  return job;
+}
+
+/** An active skill of a job that needs no other first. */
+function activeSkillOf(job: Job): Skill {
+  const skill = content.skills.find(
+    (s) => s.job === job.id && s.kind === "active" && s.prerequisites.length === 0,
+  );
+  if (!skill) throw new Error(`${job.name} has no active skill to start with`);
+  return skill;
+}
 
 const index = indexContent(content);
 
@@ -82,12 +107,12 @@ const brokenStorage: StorageLike = {
 };
 
 describe("what a build is worth, as the editor shows it", () => {
-  it("every preset: the HP, mana and stats of the unit that actually enters the fight", () => {
+  it("every preset: the health, speed and stats of the unit that actually enters the fight", () => {
     const encounter = content.encounters[0];
     if (!encounter) throw new Error("the data has no encounter");
     for (const build of content.presets) {
       const result = buildResult(content, build);
-      const { state } = createCombat(
+      const state = createCombat(
         content,
         encounterSetup(content, { encounter: encounter.id, party: [build], seed: 1 }),
       );
@@ -96,20 +121,22 @@ describe("what a build is worth, as the editor shows it", () => {
 
       expect(result.problems, build.id).toEqual([]);
       expect(result.spec, build.id).toEqual(buildUnitSpec(content, build));
-      expect(result.hp, build.id).toBe(unit.maxHp);
-      expect(result.mana, build.id).toBe(unit.maxMana);
-      expect(result.movement, build.id).toBe(unit.movement);
-      expect(result.resources, build.id).toEqual(unitResources(content, unit));
+      expect(result.spec, build.id).toMatchObject({
+        maxHp: unit.maxHp,
+        speed: unit.speed,
+        armor: unit.armor,
+        attack: unit.attack,
+      });
     }
   });
 
-  it("a passive that adds max HP counts: more Toughness, more HP", () => {
+  it("a passive that adds max health counts: more Toughness, more health", () => {
     const base = withLevel(content, preset("warrior-greatsword"), 30);
     if (!base.ok) throw new Error(base.error);
     const tougher = withSkillPoint(content, base.build, "toughness", 1);
     if (!tougher.ok) throw new Error(tougher.error);
-    expect(buildResult(content, tougher.build).hp).toBeGreaterThan(
-      buildResult(content, base.build).hp,
+    expect(buildResult(content, tougher.build).spec?.maxHp).toBeGreaterThan(
+      buildResult(content, base.build).spec?.maxHp ?? Infinity,
     );
   });
 
@@ -120,17 +147,15 @@ describe("what a build is worth, as the editor shows it", () => {
     expect(result.problems).toEqual(validateBuild(content, overspent));
     expect(result.problems.length).toBeGreaterThan(0);
     expect(result.spec).not.toBeNull();
-    expect(result.hp).toBeGreaterThan(0);
+    expect(result.spec?.maxHp).toBeGreaterThan(0);
   });
 
   it("a build too broken to derive a unit from shows its problems and no numbers", () => {
-    const broken: CharacterBuild = {
-      ...preset("mage-fire"),
-      equipment: [{ item: "not-an-item", rarity: "common", affixes: [] }],
-    };
+    // What a damaged save can hold: gear that is not even a list.
+    const broken = { ...preset("mage-fire"), equipment: null } as unknown as CharacterBuild;
     const result = buildResult(content, broken);
     expect(result.problems.length).toBeGreaterThan(0);
-    if (result.spec === null) expect(result.hp).toBe(0);
+    expect(result.spec).toBeNull();
   });
 
   it("a new character has the starting job, its level's points to spend, and is legal", () => {
@@ -153,16 +178,18 @@ describe("a companion in the editor (D22, D24)", () => {
   };
 
   /**
-   * A companion that knows two rules and takes both into a fight. The data may
+   * A companion that knows two active skills and takes both into a fight. The data may
    * give a companion job a single active skill: a second one is written for
    * the test, a copy of the job's own under another id.
    */
-  function withTwoRules(): { data: Content; build: CharacterBuild; rules: [string, string] } {
+  function withTwoSkills(): { data: Content; build: CharacterBuild; known: [string, string] } {
     const job = companionJob();
     const first = activeSkillOf(job);
-    const data = contentWithSkill(first, { id: "test-second-rule", name: "Second Rule" });
+    const data = contentWith((d) => {
+      d.skills.push({ ...structuredClone(first), id: "test-second-skill", name: "Second Skill" });
+    });
     let build = blankBuild(data, 20, job.id);
-    for (const id of [first.id, "test-second-rule"]) {
+    for (const id of [first.id, "test-second-skill"]) {
       // Whatever the first skill needs before it can be learned is learned on the way.
       for (let i = 0; i < 40 && (build.skills[id] ?? 0) === 0; i++) {
         const options = skillOptions(data, build);
@@ -173,7 +200,7 @@ describe("a companion in the editor (D22, D24)", () => {
       }
       build = done(withLoadoutSkill(data, build, id));
     }
-    return { data, build, rules: [first.id, "test-second-rule"] };
+    return { data, build, known: [first.id, "test-second-skill"] };
   }
 
   it("a new companion of each companion job is that job alone, with points to spend, and legal", () => {
@@ -222,40 +249,40 @@ describe("a companion in the editor (D22, D24)", () => {
     expect(validateBuild(content, slot.build)).toEqual([]);
   });
 
-  it("moving a rule up or down changes the order its rules are tried in, and nothing else", () => {
-    const { data, build, rules } = withTwoRules();
-    expect(build.loadout).toEqual(rules);
+  it("moving a skill up or down changes which one a companion prefers, and nothing else", () => {
+    const { data, build, known } = withTwoSkills();
+    expect(build.loadout).toEqual(known);
     expect(validateBuild(data, build)).toEqual([]);
 
-    const up = withLoadoutMove(data, build, rules[1], -1);
+    const up = withLoadoutMove(data, build, known[1], -1);
     if (!up.ok) throw new Error(up.error);
-    expect(up.build.loadout).toEqual([rules[1], rules[0]]);
-    expect(up.build).toEqual({ ...build, loadout: [rules[1], rules[0]] });
+    expect(up.build.loadout).toEqual([known[1], known[0]]);
+    expect(up.build).toEqual({ ...build, loadout: [known[1], known[0]] });
     expect(validateBuild(data, up.build)).toEqual([]);
-    // The fight gets the rules in that order.
-    expect(buildUnitSpec(data, up.build).loadout).toEqual([rules[1], rules[0]]);
+    // The fight gets the skills in that order.
+    expect(buildUnitSpec(data, up.build).loadout).toEqual([known[1], known[0]]);
 
-    const back = withLoadoutMove(data, up.build, rules[1], 1);
+    const back = withLoadoutMove(data, up.build, known[1], 1);
     if (!back.ok) throw new Error(back.error);
-    expect(back.build.loadout).toEqual(rules);
+    expect(back.build.loadout).toEqual(known);
     // The build it was given is not changed.
-    expect(build.loadout).toEqual(rules);
+    expect(build.loadout).toEqual(known);
   });
 
   it("refuses a move that goes nowhere, in a sentence", () => {
-    const { data, build, rules } = withTwoRules();
+    const { data, build, known } = withTwoSkills();
     const name = (id: string) => indexContent(data).skills.get(id)?.name;
-    expect(withLoadoutMove(data, build, rules[0], -1)).toEqual({
+    expect(withLoadoutMove(data, build, known[0], -1)).toEqual({
       ok: false,
-      error: `${name(rules[0])} is already first.`,
+      error: `${name(known[0])} is already first.`,
     });
-    expect(withLoadoutMove(data, build, rules[1], 1)).toEqual({
+    expect(withLoadoutMove(data, build, known[1], 1)).toEqual({
       ok: false,
-      error: "Second Rule is already last.",
+      error: "Second Skill is already last.",
     });
     expect(withLoadoutMove(data, build, "not-a-skill", 1)).toEqual({
       ok: false,
-      error: `"not-a-skill" is not one of ${build.name}'s rules.`,
+      error: `"not-a-skill" is not one of ${build.name}'s skills.`,
     });
     // The player's character has a loadout to be in or out of.
     expect(withLoadoutMove(content, playerPreset(), "not-a-skill", 1)).toEqual({
@@ -264,37 +291,37 @@ describe("a companion in the editor (D22, D24)", () => {
     });
   });
 
-  it("every active skill a companion has learned is a rule, whatever its loadout lists (D30)", () => {
-    const { data, build, rules } = withTwoRules();
+  it("a companion fights with every active skill it has learned, whatever its loadout lists (D30)", () => {
+    const { data, build, known } = withTwoSkills();
     // Nothing to equip: an empty loadout still fights with both, in the order the data lists them.
     const unlisted = { ...build, loadout: [] };
     expect(validateBuild(data, unlisted)).toEqual([]);
-    expect(ruleOrder(data, unlisted)).toEqual(fightLoadout(data, unlisted));
-    expect([...ruleOrder(data, unlisted)].sort()).toEqual([...rules].sort());
-    expect(buildUnitSpec(data, unlisted).loadout).toEqual(ruleOrder(data, unlisted));
+    expect(skillOrder(data, unlisted)).toEqual(fightLoadout(data, unlisted));
+    expect([...skillOrder(data, unlisted)].sort()).toEqual([...known].sort());
+    expect(buildUnitSpec(data, unlisted).loadout).toEqual(skillOrder(data, unlisted));
     // What the loadout lists comes first; the rest follows.
-    expect(ruleOrder(data, { ...build, loadout: [rules[1]] })).toEqual([rules[1], rules[0]]);
-    expect(ruleOrder(data, { ...build, loadout: [rules[0]] })).toEqual([rules[0], rules[1]]);
+    expect(skillOrder(data, { ...build, loadout: [known[1]] })).toEqual([known[1], known[0]]);
+    expect(skillOrder(data, { ...build, loadout: [known[0]] })).toEqual([known[0], known[1]]);
     // The player's character fights with its loadout and nothing else.
     const mine = playerPreset();
-    expect(ruleOrder(content, mine)).toEqual(mine.loadout);
+    expect(skillOrder(content, mine)).toEqual(mine.loadout);
   });
 
-  it("moving a rule the loadout never listed writes the whole order down", () => {
-    const { data, build, rules } = withTwoRules();
-    const partly = { ...build, loadout: [rules[0]] };
-    const moved = withLoadoutMove(data, partly, rules[1], -1);
+  it("moving a skill the loadout never listed writes the whole order down", () => {
+    const { data, build, known } = withTwoSkills();
+    const partly = { ...build, loadout: [known[0]] };
+    const moved = withLoadoutMove(data, partly, known[1], -1);
     if (!moved.ok) throw new Error(moved.error);
-    expect(moved.build.loadout).toEqual([rules[1], rules[0]]);
-    expect(buildUnitSpec(data, moved.build).loadout).toEqual([rules[1], rules[0]]);
+    expect(moved.build.loadout).toEqual([known[1], known[0]]);
+    expect(buildUnitSpec(data, moved.build).loadout).toEqual([known[1], known[0]]);
     expect(validateBuild(data, moved.build)).toEqual([]);
   });
 
-  it("a companion's rules have no limit: more than the player's loadout holds, all in order", () => {
+  it("a companion's skills have no limit: more than the player's loadout holds, all in order", () => {
     const job = companionJob();
     const first = activeSkillOf(job);
     const wanted = content.rules.loadoutLimit + 2;
-    const extra = Array.from({ length: wanted }, (_, i) => `test-rule-${i + 1}`);
+    const extra = Array.from({ length: wanted }, (_, i) => `test-skill-${i + 1}`);
     const data = contentWith((d) => {
       for (const id of extra) {
         d.skills.push({ ...structuredClone(first), id, name: id, prerequisites: [], maxLevel: 1 });
@@ -303,13 +330,13 @@ describe("a companion in the editor (D22, D24)", () => {
     let build = blankBuild(data, 60, job.id);
     for (const id of extra) build = done(withSkillPoint(data, build, id, 1));
 
-    const order = ruleOrder(data, build);
+    const order = skillOrder(data, build);
     expect(order).toEqual(extra);
     expect(order.length).toBeGreaterThan(content.rules.loadoutLimit);
     expect(validateBuild(data, build)).toEqual([]);
     expect(buildUnitSpec(data, build).loadout).toEqual(extra);
 
-    // The last rule, far past the limit, moves like any other.
+    // The last skill, far past the limit, moves like any other.
     const last = extra[extra.length - 1] as string;
     const moved = withLoadoutMove(data, build, last, -1);
     if (!moved.ok) throw new Error(moved.error);
@@ -319,12 +346,6 @@ describe("a companion in the editor (D22, D24)", () => {
     // The player's character keeps its limit.
     const mine = playerPreset();
     expect(mine.loadout.length).toBeLessThanOrEqual(content.rules.loadoutLimit);
-  });
-
-  it("says how many action points the build has per turn (D29)", () => {
-    const perTurn = content.rules.combat.actionPoints.perTurn;
-    expect(buildResult(content, playerPreset()).actionPoints).toBe(perTurn);
-    expect(buildResult(content, companionPreset()).actionPoints).toBe(perTurn);
   });
 
   it("the player's own loadout is ordered the same way: the order is the keys its skills are on", () => {
@@ -340,14 +361,14 @@ describe("a companion in the editor (D22, D24)", () => {
   });
 
   it("a build that was already illegal can still be put in order", () => {
-    const { data, build, rules } = withTwoRules();
+    const { data, build, known } = withTwoSkills();
     const overLevel = { ...build, level: 1 };
     expect(validateBuild(data, overLevel).length).toBeGreaterThan(0);
-    const moved = withLoadoutMove(data, overLevel, rules[1], -1);
+    const moved = withLoadoutMove(data, overLevel, known[1], -1);
     expect(moved.ok).toBe(true);
   });
 
-  it("every rule a companion can take is offered once, and a player's skills are not among them", () => {
+  it("every skill a companion can take is offered once, and a player's skills are not among them", () => {
     const build = blankBuild(content, 20, companionJob().id);
     const mine = playerPreset();
     const offered = skillOptions(content, build).map((option) => option.skill.id);
