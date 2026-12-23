@@ -7,7 +7,7 @@ import { readyBuilds, loadContent } from "@dungeonsurge/content";
 import { createRng, hexKey, type Hex } from "@dungeonsurge/core";
 import { hexToPixel } from "../src/layout.ts";
 import { characterFigure, jobColors, monsterFigure } from "../src/scene/appearance.ts";
-import { isLowWall, wallMount } from "../src/scene/dungeon.ts";
+import { isLowWall, WALL_HEIGHT, wallMount } from "../src/scene/dungeon.ts";
 import { BODY_NAMES } from "../src/scene/figure.ts";
 import { ACTIVITIES, activityOf, FRAME, limb, type Activity } from "../src/scene/idles.ts";
 import { createFrameList } from "../src/scene/frames.ts";
@@ -259,8 +259,10 @@ describe("looks", () => {
         g.computeBoundingBox();
         const { min, max } = g.boundingBox!;
         expect(Math.max(max.x, max.z, -min.x, -min.z), name).toBeLessThan(1.1);
-        expect(max.y, name).toBeLessThan(2.2);
-        expect(min.y, name).toBeGreaterThan(-0.1);
+        // Nothing stands taller than a wall.
+        expect(max.y, name).toBeLessThan(WALL_HEIGHT);
+        // The arm is hung on a wall by its middle; everything else stands on the floor.
+        expect(min.y, name).toBeGreaterThan(name === "lantern-arm" ? -0.3 : -0.1);
       }
       expect(triangles, name).toBeLessThan(80_000);
     }
@@ -481,10 +483,13 @@ describe("characters made of parts", () => {
   });
 
   it("the preset characters made of parts name parts that exist", () => {
-    const names = partNames(kit);
     for (const build of made) {
       const { parts } = characterFigure(content, build);
       if (!parts) throw new Error(`${build.name} shows no parts`);
+      const own =
+        parts.who &&
+        readFileSync(new URL(`../public/characters/${parts.who}.glb`, import.meta.url));
+      const names = partNames(own ? new Uint8Array(own).buffer : kit);
       expect(names).toEqual(expect.arrayContaining(kitParts(parts)));
     }
   });

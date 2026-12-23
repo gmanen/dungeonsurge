@@ -544,13 +544,14 @@
     "about": "Mage. Punishes what you leave on enemies, and attempts one huge, slow spell now and then.",
     "appearance": {
       "hair": "ponytail",
-      "hairColor": "#2a5a6c",
-      "skin": "#b67c58",
+      "hairColor": "#25505f",
+      "skin": "#b18264",
       "eyes": "#e0903a",
       "parts": {
         "hair": "ponytail",
         "face": "calm",
-        "ears": "round"
+        "ears": "round",
+        "who": "thessaly"
       }
     },
     "personality": {

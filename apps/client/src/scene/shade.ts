@@ -9,6 +9,7 @@ import {
   Color,
   DataTexture,
   LinearFilter,
+  MeshLambertMaterial,
   RGBAFormat,
   Vector4,
   type IUniform,
@@ -17,6 +18,7 @@ import {
 } from "three";
 import type { Hex } from "@dungeonsurge/core";
 import { celLine, celShader, type CelKind } from "./cel.ts";
+import { lampShader, type Shaft } from "./lamplight.ts";
 
 export interface FogField {
   /** Axial bounds of the hexes that will be set. */
@@ -47,7 +49,7 @@ const GLIDE = 7;
 /** From this much light on, times its own colour, a figure hardly gets any brighter (GLSL). */
 const BRIGHTEST = "1.5";
 
-export function createFogField(): FogField {
+export function createFogField(shaft: Shaft): FogField {
   let data = new Uint8Array(4);
   let shown = new Float32Array(2);
   let wanted = new Float32Array(2);
@@ -115,12 +117,15 @@ export function createFogField(): FogField {
       const cel = extras?.cel;
       material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
         Object.assign(shader.uniforms, { uFog, uFogOn, uFogGrid, uMemory });
+        const place = !extras && material instanceof MeshLambertMaterial;
+        if (place) lampShader(shader, shaft);
         if (extras) Object.assign(shader.uniforms, { uTint: extras.tint, uFade: extras.fade });
         shader.vertexShader = shader.vertexShader
           .replace(
             "#include <common>",
             `#include <common>
             varying vec2 vGround;
+            varying float vHigh;
             ${extras ? "attribute float glow; varying float vGlow;" : ""}
             ${outline !== undefined ? "attribute vec3 hull;" : ""}`,
           )
@@ -138,7 +143,9 @@ export function createFogField(): FogField {
               #ifdef USE_INSTANCING
                 ground = instanceMatrix * ground;
               #endif
-              vGround = (modelMatrix * ground).xz;
+              ground = modelMatrix * ground;
+              vGround = ground.xz;
+              vHigh = ground.y;
             }`,
           );
         if (cel && outline === undefined) celShader(shader, cel);
@@ -147,6 +154,7 @@ export function createFogField(): FogField {
             "#include <common>",
             `#include <common>
             varying vec2 vGround;
+            varying float vHigh;
             uniform sampler2D uFog;
             uniform float uFogOn;
             uniform vec4 uFogGrid;

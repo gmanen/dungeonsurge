@@ -60,7 +60,29 @@ import {
   stones,
   web,
   type PropModel,
+  type SceneryBuilder,
 } from "./scenery.ts";
+
+/** The size of the flame in a lantern: small, but its light reaches as far as it should. */
+const LANTERN = 0.5;
+
+/** What burns in a lantern whose foot is at a point. */
+function lanternLight(b: SceneryBuilder, [x, y, z]: Triple): void {
+  b.add("glow", put(ball(0.036, 8), { scale: [1, 1.9, 1] }), "#ffd27a", { at: [x, y + 0.115, z] });
+  b.add("glow", put(ball(0.02, 7), { scale: [1, 1.9, 1] }), "#fff4cf", {
+    at: [x, y + 0.1, z + 0.02],
+  });
+}
+
+/** Crates on each other, a lantern left burning on top. */
+const CRATE_LANTERN: PropModel = {
+  flames: [{ at: [-0.08, 1.42, 0], size: LANTERN, covered: true }],
+  build(b) {
+    b.worn("crate-1");
+    b.worn("lantern", { at: [-0.08, 1.275, -0.02] });
+    lanternLight(b, [-0.08, 1.275, -0.02]);
+  },
+};
 
 /** Where no wall can hold a torch: the stump of a column with an iron bowl set in its top. */
 const TORCH_POST: PropModel = {
@@ -458,6 +480,19 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
       });
       boundTorch(b, 1.28, -0.45, 0.12);
     },
+  },
+  "wall-lantern": {
+    hung: { back: 0.025, standing: CRATE_LANTERN },
+    flames: [{ at: [0, 1.52, 0.345], size: LANTERN, covered: true }],
+    build(b) {
+      b.worn("lantern-arm", { at: [0, 1.65, 0] });
+      lanternLight(b, [0, 1.4, 0.345]);
+    },
+  },
+  "crate-lantern": CRATE_LANTERN,
+  archway: {
+    wall: true,
+    build: (b) => void b.worn("archway", { at: [0, 0, -0.8] }),
   },
   chest: {
     wall: true,

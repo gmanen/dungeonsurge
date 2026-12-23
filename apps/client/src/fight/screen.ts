@@ -138,7 +138,8 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
       zoom: arenaZoom(width, height, radius) * CLOSER,
     });
     for (const { at: flameAt, flame } of room.flames)
-      stage.fire({ at: flameAt, size: flame.size, radius: 5, weight: 1 });
+      stage.fire({ ...flame, at: flameAt, radius: 5, weight: 1 });
+    for (const { at: holeAt, radius: wide } of room.holes) stage.shaft(holeAt, wide);
     const time = clockText(fight.state.time);
     if (clock.textContent !== time) clock.textContent = time;
     if (fight.over && !ended) {

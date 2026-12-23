@@ -20,7 +20,7 @@ export const SHUT = ":shut";
 
 export interface KitLook {
   /** A character drawn on their own: the parts come from the file of this name, whatever they wear. */
-  who?: string;
+  who?: string | undefined;
   hair: string;
   face: string;
   ears: string;

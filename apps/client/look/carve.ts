@@ -131,14 +131,14 @@ float skin(vec2 uv, int n, int seed) {
   pores *= ramp(0.42, 0.62, noise(uv, ivec2(n * 4), seed + 27));
   vec2 s = vec2(uv.x + uv.y, uv.y - uv.x);
   float scratch = ramp(0.76, 0.9, noise(s, ivec2(n * 5, n * 44), seed + 29)) * ramp(0.5, 0.64, noise(uv, ivec2(n * 2), seed + 30));
-  return swell * 0.4 + flake * 0.44 + grit * 0.24 - pits * 0.2 - pores * 0.11 - scratch * 0.1;
+  return 0.06 + swell * 0.42 + flake * 0.46 + grit * 0.04 - pits * 0.05 - pores * 0.02 - scratch * 0.04;
 }
 
 void slabs() {
   int rows = int(bond.x);
   int columns = int(bond.y);
   int seed = int(bond.z);
-  vec2 w = at + (vec2(fbm(at, 16, seed + 40, 3), fbm(at, 16, seed + 50, 3)) - 0.5) * 0.008;
+  vec2 w = at + (vec2(fbm(at, 16, seed + 40, 3), fbm(at, 16, seed + 50, 3)) - 0.5) * 0.013;
   float y = w.y * bond.x;
   int row = wrap(ivec2(floor(y)), ivec2(rows)).x;
   float x = w.x * bond.y + hash(ivec2(row, 1), seed);
@@ -159,7 +159,7 @@ void slabs() {
   if (corner.x > 0.0 && corner.y > 0.0) edge = 0.011 - length(corner);
   float nibble = ramp(0.52, 0.78, fbm(at, 26, seed + 70, 3));
   float worn = fbm(at, 56, seed + 10, 3);
-  float inside = edge - 0.0016 - (worn - 0.35) * 0.0028 - nibble * 0.0062;
+  float inside = edge - 0.0002 - (worn - 0.35) * 0.0022 - nibble * 0.0058;
   float tone = hash(me, seed + 5);
   float hue = hash(me, seed + 6);
 
@@ -233,12 +233,14 @@ void slabs() {
   vec3 gravel = cells(at, ivec2(150), seed + 120);
   float earth = 0.12 + fbm(at, 60, seed + 121, 3) * 0.16 + (gravel.z > 0.62 ? smoothstep(0.0, 0.35, gravel.x) * 0.17 : 0.0);
   float damp = fbm(at, 5, seed + 130, 4);
-  float moss = ramp(0.57, 0.66, damp + (fbm(at, 70, seed + 131, 3) - 0.5) * 0.34) * (1.0 - smoothstep(0.0, 0.008, inside + (worn - 0.6) * 0.012));
+  float moss = ramp(0.64, 0.72, damp + (fbm(at, 70, seed + 131, 3) - 0.5) * 0.34) * (1.0 - smoothstep(0.0, 0.008, inside + (worn - 0.6) * 0.012));
   earth += moss * (0.2 + 0.3 * noise(at, ivec2(420), seed + 132));
   float in_ = smoothstep(-0.0004, 0.0012, inside);
   height = vec4(mix(earth, max(earth, mix(0.36, top, shoulder)), in_), 0.0, 0.0, 1.0);
   what = vec4(in_ * (1.0 - moss), hue, mix(tone, shade, 0.3), raw * 0.5 + crack * 0.0);
-  height.y = crack;
+  // Each slab is drawn round with a line that swells and thins.
+  float pen = 0.0012 + 0.0016 * noise(at, ivec2(24), seed + 140);
+  height.y = max(crack, 1.0 - smoothstep(pen * 0.6, pen * 1.4, abs(inside - 0.0008)));
   height.z = moss;
   height.w = in_ > 0.5 ? 0.0 : gravel.z;
 }
@@ -288,7 +290,7 @@ void timber() {
   float strip = fbm(g, ivec2(26, 2), 509, 2);
   float split = 1.0 - smoothstep(0.0, 0.035, abs(strip - 0.5));
   split *= ramp(0.56, 0.66, noise(at, ivec2(7, 3), 512));
-  float h = 0.62 + (fibre - 0.5) * 0.42 + late * 0.1 - split * 0.42 - knot * 0.08;
+  float h = 0.62 + (fibre - 0.5) * 0.12 + late * 0.07 - split * 0.42 - knot * 0.08;
   height = vec4(h, split, 0.0, 0.0);
   what = vec4(1.0, late, fbm(at, ivec2(6, 2), 515, 4), knot);
 }
@@ -350,15 +352,16 @@ uniform sampler2D carved;
 uniform sampler2D what;
 uniform float steep;
 uniform float texel;
-const vec3 PEACH = vec3(0.98, 0.87, 0.78);
-const vec3 GREY = vec3(0.9, 0.88, 0.85);
-const vec3 LAVENDER = vec3(0.84, 0.84, 0.91);
-const vec3 EARTH = vec3(0.4, 0.29, 0.24);
-const vec3 MOSS = vec3(0.42, 0.47, 0.22);
+const vec3 WARM = vec3(0.86, 0.78, 0.7);
+const vec3 SAND = vec3(0.9, 0.8, 0.69);
+const vec3 DUSK = vec3(0.8, 0.735, 0.68);
+const vec3 EARTH = vec3(0.27, 0.2, 0.17);
+const vec3 MOSS = vec3(0.3, 0.3, 0.17);
+/** Of the drawn lines: a dark brown, never black. */
+const vec3 INK = vec3(0.17, 0.11, 0.1);
 
 vec3 stoneOf(float hue) {
-  vec3 base = hue < 0.4 ? PEACH : hue < 0.72 ? GREY : LAVENDER;
-  return mix(GREY, base, 0.85);
+  return hue < 0.3 ? SAND : hue < 0.7 ? WARM : DUSK;
 }
 
 void main() {
@@ -374,8 +377,8 @@ void main() {
   vec3 c;
   float rough = 0.86;
   if (kind == 3) {
-    c = mix(vec3(0.98, 0.93, 0.88), vec3(0.74, 0.62, 0.54), w.y * 0.5);
-    c *= 0.78 + w.z * 0.42;
+    c = mix(vec3(0.95, 0.88, 0.82), vec3(0.74, 0.62, 0.54), smoothstep(0.75, 0.95, w.y) * 0.45);
+    c *= 0.86 + smoothstep(0.48, 0.56, w.z) * 0.2;
     // Old boards go grey where hands do not reach.
     c = mix(c, vec3(0.74, 0.73, 0.76), ramp(0.5, 0.75, w.z) * 0.35);
     c = mix(c, vec3(0.4, 0.27, 0.22), w.w * 0.6);
@@ -392,33 +395,21 @@ void main() {
     c = mix(c, c * vec3(0.78, 0.68, 0.6), ramp(0.55, 0.7, fbm(at, 4, 820, 4)) * 0.7);
     rough = 0.95;
   } else {
-    float broad = fbm(at, 5, 710, 4);
-    float blot = fbm(at, 22, 720, 4);
-    c = kind == 1 ? mix(GREY, vec3(0.95, 0.89, 0.86), broad) : stoneOf(kind == 2 ? w.y * 0.8 : w.y);
-    if (kind == 2) c = mix(c, GREY, 0.4) * 0.86;
-    c *= 0.8 + w.z * 0.2;
-    // Veils of other minerals, then blotches with a drying edge.
-    c = mix(c, c * vec3(1.07, 0.96, 0.86), ramp(0.5, 0.7, broad) * 0.7);
-    c = mix(c, c * vec3(0.86, 0.88, 0.98), ramp(0.5, 0.3, broad) * 0.6);
-    float drying = 1.0 - smoothstep(0.0, 0.035, abs(blot - 0.55));
-    c *= 1.0 - ramp(0.55, 0.62, blot) * 0.1 - drying * 0.05;
-    c *= 0.86 + fbm(at, 130, 730, 3) * 0.28;
-    // Mineral: dark and pale specks, more in some stones than in others.
-    vec3 speck = cells(at, ivec2(kind == 0 ? 300 : 150), 740);
-    float dot_ = 1.0 - smoothstep(0.1, 0.4, speck.y);
-    c *= 1.0 - dot_ * (speck.z < 0.16 ? 0.12 + 0.16 * w.z : 0.0);
-    c = mix(c, vec3(1.0, 0.97, 0.92), dot_ * (speck.z > 0.9 ? 0.3 : 0.0));
-    // Soot and foot dirt rubbed in, and pale lichen in ragged rounds.
-    float soot = ramp(0.5, 0.72, fbm(at, 9, 750, 5));
-    c *= 1.0 - soot * 0.24;
-    vec3 round_ = cells(at + (vec2(fbm(at, 30, 760, 3), fbm(at, 30, 761, 3)) - 0.5) * 0.03, ivec2(9), 762);
-    float ring = round_.z > 0.72 ? smoothstep(0.34, 0.2, round_.y) * ramp(0.4, 0.58, fbm(at, 60, 764, 3)) : 0.0;
-    c = mix(c, vec3(0.72, 0.74, 0.62), ring * 0.5);
+    // Laid on as a painter would: a colour for the stone, one broad darker
+    // patch with a soft edge, one paler, and the rest left quiet.
+    float broad = fbm(at, 5, 710, 3);
+    float blot = fbm(at, 11, 720, 3);
+    c = kind == 1 ? mix(WARM, DUSK, ramp(0.45, 0.6, broad) * 0.5) : stoneOf(kind == 2 ? w.y * 0.8 : w.y);
+    if (kind == 2) c *= 0.86;
+    c *= 0.84 + w.z * 0.16;
+    c = mix(c, c * vec3(0.8, 0.74, 0.74), smoothstep(0.52, 0.57, blot) * 0.75);
+    c = mix(c, c * vec3(1.1, 1.07, 1.0), smoothstep(0.42, 0.38, blot) * 0.6);
+    c *= 0.96 + fbm(at, 40, 730, 2) * 0.08;
     // Broken faces are raw: cleaner and a touch warmer.
     c = mix(c, c * vec3(1.05, 0.97, 0.9), w.w);
-    c = mix(c, EARTH * (0.72 + h.w * 0.75) * (kind == 2 ? vec3(1.0, 1.12, 1.25) : vec3(1.0)), 1.0 - w.x);
-    c = mix(c, vec3(0.27, 0.17, 0.15), h.y * 0.75);
-    c = mix(c, MOSS * (0.6 + 0.8 * h.x), h.z * 0.8);
+    c = mix(c, EARTH * (0.8 + h.w * 0.35) * (kind == 2 ? vec3(1.0, 1.05, 1.1) : vec3(1.0)), 1.0 - w.x);
+    c = mix(c, INK, h.y * 0.85);
+    c = mix(c, MOSS * (0.7 + 0.5 * h.x), h.z * 0.7);
     // Trodden smooth on top, dull below.
     rough = mix(0.95, 0.6 + 0.25 * blot, w.x * ramp(0.55, 0.85, h.x));
   }

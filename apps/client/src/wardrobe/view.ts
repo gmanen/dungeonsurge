@@ -22,6 +22,7 @@ import { createFigure, type Figure } from "../scene/figure.ts";
 import { ACTIVITIES, activityOf, type Activity } from "../scene/idles.ts";
 import { ELEVATION } from "../scene/iso.ts";
 import type { FigureInk } from "../scene/rig.ts";
+import { createShaft } from "../scene/lamplight.ts";
 import { createFogField } from "../scene/shade.ts";
 import { toonSteps } from "../scene/textures.ts";
 
@@ -98,7 +99,7 @@ export function createWardrobeView(): WardrobeView {
   stone.receiveShadow = true;
   scene.add(stone);
 
-  const ink: FigureInk = { steps: toonSteps(), fog: createFogField() };
+  const ink: FigureInk = { steps: toonSteps(), fog: createFogField(createShaft()) };
   let figure: Figure | null = null;
   /** The next one, not shown before all its parts are there. */
   let next: Figure | null = null;

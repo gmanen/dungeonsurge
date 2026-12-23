@@ -5,7 +5,21 @@
  * worked out here. A character with a model file shows the body built in code
  * until its own has loaded, then changes places behind the same `Figure`.
  */
-import { Euler, Group, Matrix4, Quaternion, SkinnedMesh, Vector3 } from "three";
+import {
+  AdditiveBlending,
+  CanvasTexture,
+  Euler,
+  Group,
+  Matrix4,
+  Mesh,
+  MeshBasicMaterial,
+  NormalBlending,
+  PlaneGeometry,
+  Quaternion,
+  SkinnedMesh,
+  Vector3,
+  type Blending,
+} from "three";
 import type { FigureSpec } from "./appearance.ts";
 import {
   ACTIVITIES,
@@ -152,16 +166,77 @@ function measure(rig: Rig, rest: number): Frame {
   };
 }
 
+/** A round patch on the floor, darkest or brightest in the middle, in two steps as the rest is drawn. */
+let patch: CanvasTexture | null = null;
+function spotTexture(): CanvasTexture {
+  if (patch) return patch;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 128;
+  const pen = canvas.getContext("2d") as CanvasRenderingContext2D;
+  const fill = pen.createRadialGradient(64, 64, 0, 64, 64, 62);
+  fill.addColorStop(0, "rgba(255,255,255,1)");
+  fill.addColorStop(0.5, "rgba(255,255,255,0.9)");
+  fill.addColorStop(0.62, "rgba(255,255,255,0.5)");
+  fill.addColorStop(0.9, "rgba(255,255,255,0.12)");
+  fill.addColorStop(1, "rgba(255,255,255,0)");
+  pen.fillStyle = fill;
+  pen.fillRect(0, 0, 128, 128);
+  return (patch = new CanvasTexture(canvas));
+}
+
+/** Where it stands, even far from any lamp: a dark patch at its feet, and the light of an orb on the floor. */
+function underfoot(scale: number): { shadow: Mesh; glow: Mesh; dispose(): void } {
+  const flat = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  const make = (color: number, size: number, blending: Blending, order: number): Mesh => {
+    const mesh = new Mesh(
+      flat,
+      new MeshBasicMaterial({
+        map: spotTexture(),
+        color,
+        transparent: true,
+        depthWrite: false,
+        // It lies on uneven stones.
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -60,
+        blending,
+      }),
+    );
+    mesh.scale.set(size * scale, 1, size * scale * 0.8);
+    mesh.position.y = 0.014;
+    mesh.renderOrder = order;
+    return mesh;
+  };
+  const shadow = make(0x0a0610, 0.95, NormalBlending, -2);
+  const glow = make(0x7fb4c4, 2.6, AdditiveBlending, -1);
+  return {
+    shadow,
+    glow,
+    dispose() {
+      flat.dispose();
+      for (const m of [shadow, glow]) (m.material as MeshBasicMaterial).dispose();
+    },
+  };
+}
+
 export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   const body = BODIES[spec.body] ?? PERSON;
   let rig = body.build(spec, ink);
   rig.root.scale.setScalar(spec.scale);
   const root = new Group();
   root.add(rig.root);
+  const ground = underfoot(spec.scale);
+  root.add(ground.shadow);
   const bone = (name: string) => rig.bones.get(name);
 
   // --- what it holds: a second one-handed weapon goes to the other hand -------------
-  const held: Array<{ group: Group; hand: "R" | "L"; stow: "belt" | "back"; shield: boolean; floats: boolean }> = [];
+  const held: Array<{
+    group: Group;
+    hand: "R" | "L";
+    stow: "belt" | "back";
+    shield: boolean;
+    floats: boolean;
+  }> = [];
   const taken = new Set<string>();
   let style: StrikeStyle | null = null;
   let both = false;
@@ -178,12 +253,19 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       style = info.style;
       both = info.both ?? false;
     }
-    held.push({ group, hand, stow: info.stow, shield: info.style === undefined && hand === "L" && !info.floats, floats: info.floats ?? false });
+    held.push({
+      group,
+      hand,
+      stow: info.stow,
+      shield: info.style === undefined && hand === "L" && !info.floats,
+      floats: info.floats ?? false,
+    });
   }
   const shield = held.some((h) => h.shield);
   const orb = held.some((h) => h.floats && h.hand === "L");
   const strike: StrikeStyle = style ?? "claw";
   const torch = spec.body === "human" ? buildTorch(rig.materials) : null;
+  if (orb) root.add(ground.glow);
   let armed: boolean | null = null;
   let swung = false;
   let gone = false;
@@ -466,6 +548,11 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         if (flash.left <= 0) flash = null;
       }
       fade.value += ((state.fade ?? 1) - fade.value) * (fresh ? 1 : Math.min(1, seconds * 7));
+      (ground.shadow.material as MeshBasicMaterial).opacity =
+        0.62 * fade.value * (state.down ? 0 : 1);
+      ground.glow.visible = armed === true && !state.down;
+      (ground.glow.material as MeshBasicMaterial).opacity =
+        (0.1 + 0.012 * Math.sin(time * 2.3)) * fade.value;
       fresh = false;
     },
 
@@ -496,6 +583,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
 
     dispose() {
       gone = true;
+      ground.dispose();
       dropTrinket();
       root.removeFromParent();
       torch?.traverse((o) => {

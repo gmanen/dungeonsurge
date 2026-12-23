@@ -17,7 +17,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import glb  # noqa: E402
-from shapes import board, book, noise, plane, rivet, rope, shade, strap, turn  # noqa: E402
+from shapes import board, book, noise, plane, prism, rivet, rope, shade, strap, turn, worn  # noqa: E402
 
 OUT = HERE.parent.parent / "apps/client/public/props"
 
@@ -363,6 +363,131 @@ def bookcase(seed):
     return [p.warp(lambda q: q + np.stack([q[:, 1] * lean, q[:, 0] * 0, q[:, 0] * 0], 1)) for p in out]
 
 
+STONES = ["#a4917f", "#97867a", "#b09a84", "#8f7f74", "#a08c7c"]
+
+
+def block(outline, deep, seed, color, tris=520):
+    """A stone cut to an outline: its rims worn round, a corner or two knocked off."""
+    r = np.random.default_rng(seed)
+    p = np.array(outline, dtype=float)
+    mid = p.mean(0)
+    pts = []
+    for i in range(len(p)):
+        a, b, c = p[i - 1], p[i], p[(i + 1) % len(p)]
+        cut = r.uniform(0.03, 0.09) if r.random() < 0.45 else 0.012
+        for q in (a, c):
+            d = q - b
+            pts.append(b + d / np.linalg.norm(d) * min(cut * r.uniform(0.6, 1.4), np.linalg.norm(d) * 0.3))
+        # A long side bows.
+        d = c - b
+        if np.linalg.norm(d) > 0.25:
+            pts.append((b + c) / 2 + (mid - (b + c) / 2) * r.uniform(-0.02, 0.07))
+    q, f = prism(pts, deep)
+    return worn(q, f, seed, 0.016, 5, 0, tris, color, matter="stone", hew=0.005, pale="#cdb89e")
+
+
+def lathe(profile, around, seed, color, voxel=0.006, rub=3, tris=300, matter="iron"):
+    """Turned about y: `profile` gives radius and height from the foot up."""
+    p = [(rad * math.cos(a), y, -rad * math.sin(a)) for rad, y in profile for a in np.arange(around) * 2 * math.pi / around]
+    f = [list(range(around - 1, -1, -1)), list(range((len(profile) - 1) * around, len(profile) * around))]
+    for k in range(len(profile) - 1):
+        for i in range(around):
+            j = (i + 1) % around
+            f.append([k * around + i, k * around + j, (k + 1) * around + j, (k + 1) * around + i])
+    return worn(p, f, seed, voxel, rub, 0, tris, color, matter=matter, hew=0.003, pale="#a8a0a4")
+
+
+def lantern(seed):
+    """Stands on its foot at the origin, 0.4 high with its ring; the light goes between its posts."""
+    r = np.random.default_rng(seed)
+    out = [
+        lathe([(0.088, 0), (0.095, 0.012), (0.09, 0.03), (0.066, 0.04)], 10, seed, IRON, tris=260),
+        lathe([(0.098, 0.222), (0.1, 0.234), (0.062, 0.272), (0.03, 0.296), (0.03, 0.312), (0.014, 0.318)], 10, seed + 1, IRON, tris=340),
+    ]
+    for i in range(5):
+        a = i / 5 * 2 * math.pi + 0.3
+        x, z = math.cos(a) * 0.076, math.sin(a) * 0.076
+        out.append(strap([(x, 0.03, z), (x * 1.05, 0.13, z * 1.05), (x, 0.232, z)], [(x, 0, z)] * 3, 0.014, 0.008, IRON, seed + 9 + i, dent=0.002))
+    ring = rope([(math.cos(a) * 0.034, 0.348 + math.sin(a) * 0.036, 0) for a in np.linspace(0, 2 * math.pi, 13)], 0.007, IRON, seed)
+    ring.matter = "iron"
+    out.append(ring)
+    lean = r.normal() * 0.03
+    return [p.warp(lambda q: q + np.stack([q[:, 1] * lean, q[:, 0] * 0, q[:, 0] * 0], 1)) for p in out]
+
+
+def bracket():
+    """An arm of iron from a wall at z = 0, a lantern hanging from its end."""
+    out = [
+        strap([(0, 0.2, 0.012), (0.004, 0, 0.018), (0, -0.2, 0.012)], [(0, 0, 1)] * 3, 0.085, 0.016, IRON, 801, dent=0.005),
+        strap([(0, 0.13, 0.02), (0, 0.15, 0.2), (0, 0.135, 0.34), (0, 0.165, 0.38)], [(0, 1, 0)] * 4, 0.032, 0.02, IRON, 802, dent=0.004),
+        strap([(0, -0.13, 0.02), (0, -0.05, 0.12), (0, 0.09, 0.2), (0, 0.13, 0.26)], [(0, 1, -0.8)] * 4, 0.026, 0.014, IRON, 803, dent=0.004),
+    ]
+    for y in (0.17, -0.165):
+        out.append(rivet((0.008, y, 0.026), (0, 0, 1), 0.018, RIVET, 804 + int(y * 100)))
+    return out + group(lantern(810), (0, -0.245, 0.345), (0.05, 0.4, 0))
+
+
+def archway(seed=900):
+    """A door of heavy boards in an arch of worked stone; its back at z = 0."""
+    r = np.random.default_rng(seed)
+    out = []
+    half, spring, thick = 0.56, 1.28, 0.3
+    color = lambda: STONES[int(r.integers(len(STONES)))]
+    for side in (-1, 1):
+        y, i = 0.0, 0
+        while y < spring - 0.02:
+            high = r.uniform(0.26, 0.42)
+            if spring - y - high < 0.2:
+                high = spring - y
+            wide = thick + (0.12 if i % 2 == 0 else -0.02) + r.uniform(-0.02, 0.03)
+            foot = 0.05 if i == 0 else 0
+            x0, x1 = half - foot, half + wide
+            shape = [(x0, y + 0.005), (x1, y + 0.005), (x1, y + high - 0.008), (x0 + r.uniform(-0.01, 0.01), y + high - 0.008)]
+            out.append(block(shape, 0.42 + foot + r.uniform(-0.03, 0.03), seed + i * 7 + (side + 1) * 50, color())
+                       .put((0, 0, 0.2 + foot / 2), (0, 0, 0)))
+            if side < 0:
+                out[-1].p[:, 0] *= -1
+                out[-1].n[:, 0] *= -1
+                out[-1].rest[:, 0] *= -1
+                out[-1].tri = out[-1].tri[:, ::-1]
+            y += high
+            i += 1
+    # The arch, of wedges; the middle one hangs lower and stands out.
+    n = 7
+    cuts = np.linspace(0, math.pi, n + 1) + np.concatenate([[0], r.uniform(-0.05, 0.05, n - 1), [0]])
+    for i in range(n):
+        a, b = cuts[i] + 0.012, cuts[i + 1] - 0.012
+        key = i == n // 2
+        r0 = half - (0.045 if key else r.uniform(-0.005, 0.015))
+        r1 = half + (0.4 if key else thick + r.uniform(-0.02, 0.07))
+        at = lambda ang, rad: (math.cos(ang) * rad, spring + math.sin(ang) * rad)
+        out.append(block([at(a, r0), at(a, r1), at((a + b) / 2, r1 + 0.02), at(b, r1), at(b, r0), at((a + b) / 2, r0)],
+                         0.4 + (0.08 if key else 0) + r.uniform(-0.03, 0.03), seed + 200 + i, color()).put((0, 0, 0.21 + (0.03 if key else 0))))
+    # A worn step.
+    out.append(block([(-0.66, 0), (0.66, 0), (0.64, 0.085), (0.1, 0.066), (-0.3, 0.07), (-0.65, 0.09)], 0.5, seed + 300, color(), tris=600).put((0.01, 0, 0.36)))
+    # The door: boards of unequal width, cut to the arch.
+    w, x = widths(r, half * 2 - 0.02, 6, 0.007)
+    for i in range(6):
+        l, h = x[i] - w[i] / 2, x[i] + w[i] / 2
+        top = [(q, spring + math.sqrt(max(0.0, (half + 0.01) ** 2 - q * q)) + r.uniform(-0.006, 0.004)) for q in np.linspace(h, l, 5)]
+        ragged = [(q, 0.09 + r.uniform(0, 0.03)) for q in np.linspace(l, h, 5)]
+        q, f = prism(ragged + top, 0.06)
+        piece = worn(q, f, seed + 400 + i, 0.009, 5, 0.002, 420, ["#6d4730", "#7a5138", "#60402c", "#74503a"][int(r.integers(4))])
+        out.append(piece.put((0, 0, 0.13 + r.uniform(-0.006, 0.006))))
+    out.append(plane((half * 2, spring + 0.3, 0.02), DARK, (0, spring / 2 + 0.1, 0.08)))
+    for y in (0.42, 1.2):
+        out.append(strap([(-half + 0.02, y, 0.168), (-0.1, y + 0.012, 0.174), (0.34, y - 0.004, 0.17), (0.43, y, 0.166)], [(0, 0, 1)] * 4,
+                         0.085, 0.014, IRON, seed + 500 + int(y * 10), dent=0.006))
+        for q in np.linspace(-half + 0.08, 0.36, 6):
+            if r.random() < 0.9:
+                out.append(rivet((q + r.uniform(-0.01, 0.01), y + r.uniform(-0.01, 0.014), 0.186), (0, 0, 1), 0.0175, RIVET, int(r.integers(1e9))))
+    ring = rope([(0.36 + math.sin(a) * 0.062, 0.78 + math.cos(a) * 0.068, 0.186 + 0.014 * (1 - math.cos(a)) / 2) for a in np.linspace(0, 2 * math.pi, 15)], 0.0115, "#8a642c", seed)
+    ring.matter = "iron"
+    out += [ring, rivet((0.36, 0.85, 0.178), (0, 0, 1), 0.032, "#8a642c", 5)]
+    lean = 0.008
+    return [p.warp(lambda q: q + np.stack([q[:, 1] * lean, q[:, 0] * 0, noise(q * 1.3, seed) * 0.008], 1)) for p in out]
+
+
 PROPS = {
     "crate-0": crate_0,
     "crate-1": crate_1,
@@ -373,6 +498,9 @@ PROPS = {
     "treasure-open": lambda: chest(True, True, 77),
     "bookcase-0": lambda: bookcase(41),
     "bookcase-1": lambda: bookcase(58),
+    "lantern": lambda: lantern(800),
+    "lantern-arm": bracket,
+    "archway": archway,
     **books(),
 }
 
@@ -382,7 +510,7 @@ def main():
     done = {}
     for name in asked or PROPS:
         began = time.time()
-        done[name] = shade(PROPS[name](), floor=not name.startswith("book-"))
+        done[name] = shade(PROPS[name](), floor=not name.startswith(("book-", "lantern-")))
         print(f"{name}: {time.time() - began:.1f} s", flush=True)
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / ("worn-try.glb" if asked else "worn.glb")

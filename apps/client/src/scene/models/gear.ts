@@ -263,9 +263,11 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
     style: "magic",
     stow: "belt",
     build(p, trim) {
-      p.add(tube(0.013, 0.022, 0.42, 6), WOOD, { at: [0, 0, 0.14], turn: FORWARD });
-      p.add(ball(0.05, 8), trim, { at: [0, 0, 0.38], glow: 0.9 });
-      p.add(ring(0.04, 0.012, 10), GOLD, { at: [0, 0, 0.33] });
+      p.add(tube(0.009, 0.017, 0.46, 8), DARK_WOOD, { at: [0, 0, 0.16], turn: FORWARD });
+      p.add(tube(0.019, 0.022, 0.13, 8), LEATHER, { at: [0, 0, 0], turn: FORWARD });
+      p.add(ball(0.02, 8), GOLD, { at: [0, 0, -0.08] });
+      p.add(tube(0.02, 0.012, 0.035, 8), GOLD, { at: [0, 0, 0.385], turn: FORWARD });
+      p.add(cone(0.017, 0.055, 6), trim, { at: [0, 0, 0.43], turn: FORWARD, glow: 0.8 });
     },
   },
   spear: {
@@ -348,8 +350,8 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
     floats: true,
     stow: "belt",
     build(p, trim) {
-      p.add(ball(0.1, 12), trim, { at: [0, 0, 0.1], glow: 0.9 });
-      p.add(ring(0.115, 0.014, 14), GOLD, { at: [0, 0, 0.1], turn: [0.5, 0.4, 0] });
+      p.add(ball(0.068, 22), "#a9cfdc", { glow: 0.45 });
+      p.add(ring(0.086, 0.0045, 30), trim, { turn: [1.1, 0.35, 0] });
     },
   },
 };

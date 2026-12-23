@@ -16,8 +16,8 @@ from mesh import curve, smooth, spline, unit
 from outfits import D, DARK, GOLD, LEATHER_DARK, Suit, boots, ease, hip_weights, legs, weave
 
 HAIR = (0, 200)
-PLUM, PLUM_DARK, TEAL, SASH, OCHRE = "#4a3a40", "#2c2329", "#3f5f66", "#2f5560", "#b08a42"
-BONE, CHARCOAL, BOOT, BELT, GLOVE = "#efe7da", "#4f4b56", "#5a4334", "#6d4c38", "#332f36"
+PLUM, PLUM_DARK, TEAL, SASH, OCHRE = "#4a3b3f", "#2c2329", "#50646a", "#2f5058", "#b08a42"
+BONE, CHARCOAL, BOOT, BELT, GLOVE = "#efe7da", "#47433f", "#4d392d", "#6d4c38", "#332f36"
 INK = (0.5, 0.42, 0.46)  # pen lines on dark cloth: this much of its colour
 WAIST = 1.055
 
@@ -334,7 +334,7 @@ def lower(s):
     p = legs(s, CHARCOAL, puff=0.012, low=0.36)
     tone(p, [wedge(0.55, 0.35, 0.62, 0.95, 0.12), wedge(0.3, 0.55, 0.25, 0.9, 0.08)])
     pen(p, [[(0.40, 0.60), (0.5, 0.66), (0.62, 0.62)], [(0.36, 0.72), (0.5, 0.79), (0.66, 0.74)]], 6, INK)
-    p = boots(s, BOOT, top=0.415, wide=0.014, cuff="#6b513f", cuff_drop=0.075, sole="#3a2a26")
+    p = boots(s, BOOT, top=0.415, wide=0.014, cuff="#604838", cuff_drop=0.075, sole="#3a2a26")
     tone(p, [[(0.1, 0.52), (0.5, 0.60), (0.9, 0.5), (0.9, 0.58), (0.5, 0.70), (0.1, 0.60)], wedge(0.7, 0.12, 0.64, 0.5, 0.1)])
     pen(p, [[(0.25, 0.54), (0.5, 0.60), (0.75, 0.53)], [(0.28, 0.63), (0.5, 0.68), (0.72, 0.62)]], 6, INK)
 
@@ -409,9 +409,9 @@ def hair():
     a = np.linspace(0, math.tau, 17)[:-1]
     h.part.tube(np.stack([tie + up * 0.010 + side * 0.0245 * math.cos(b) + fore * 0.0245 * math.sin(b) for b in a]), 0.0110, ringed, "head", loop=True, up=up, flat=0.6)
     # The fringe: six broad points, none as long as the next, from a parting on her left.
-    for a, end, wd, bend, off in ((-55, 0.066, 0.026, -5, 0.018), (-35, 0.092, 0.029, -8, 0.021), (-13, 0.078, 0.027, -7, 0.024), (8, 0.104, 0.024, -4, 0.024), (28, 0.086, 0.029, 7, 0.022), (50, 0.070, 0.027, 5, 0.018)):
+    for a, end, wd, bend, off in ((-55, 0.080, 0.026, -7, 0.018), (-35, 0.104, 0.028, -10, 0.021), (-14, 0.092, 0.026, -9, 0.024), (6, 0.120, 0.022, -4, 0.024), (27, 0.106, 0.028, 9, 0.022), (50, 0.084, 0.027, 7, 0.018)):
         h.lock([(a * 0.35 + 8, 0.232, 0.006), (a * 0.78 + 3, 0.212, 0.026), (a + bend * 0.3, 0.165, 0.031), (a + bend, end + 0.022, 0.5 * (0.03 + off)), (a + bend * 1.6, end, off)], wd, n=16, root=0.35, **{**big, "belly": 0.5})
-    for a, end, bend in ((-24, 0.112, 6), (18, 0.110, 7)):
+    for a, end, bend in ((-24, 0.126, 6), (18, 0.124, 7)):
         h.lock([(a * 0.4 + 8, 0.232, 0.008), (a * 0.8, 0.208, 0.030), (a, 0.16, 0.034), (a + bend, end, 0.029)], 0.008, n=12, root=0.4, **big)
     # Two loose locks at the jaw, one longer; short wisps at the nape.
     for m, end in ((-1, -0.040), (1, -0.004)):

@@ -72,7 +72,7 @@ export const CEL: Readonly<Record<CelKind, CelSettings>> = {
 };
 
 /** Light on the bright tone where no fire is near. */
-const LEVEL = "0.97";
+const LEVEL = "0.86";
 
 /** Where the key light comes from, as the camera sees it: the side, or nothing would be in shade. */
 const KEY = [-0.74, 0.56, 0.37] as const;
@@ -171,7 +171,7 @@ export function celShader(shader: WebGLProgramParametersWithUniforms, kind: CelK
       float fire = max(celFire.r, max(celFire.g, celFire.b));
       vec3 warm = fire > 0.0 ? celFire / fire : vec3(1.0);
       float near = fire / (fire + 2.2);
-      vec3 lamp = ${LEVEL} * mix(vec3(1.0), warm * 0.45 + 0.65, near) * (1.0 + 0.22 * near);
+      vec3 lamp = ${LEVEL} * mix(vec3(1.0), warm * 0.5 + 0.6, near) * (1.0 + 0.42 * near);
       vec3 outgoingLight = paint * mix(${kind === "hair" || kind === "locks" ? HAIR_SHADE : kind === "gear" ? CLOTH_SHADE : vec3(s.shade)}, vec3(1.0), lit) * lamp;
       ${kind === "gear" ? METAL_TONES : kind === "locks" ? HAIR_RING : ""}
       float edgeOn = 1.0 - saturate(dot(normal, geometryViewDir));

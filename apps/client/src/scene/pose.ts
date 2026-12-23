@@ -351,7 +351,7 @@ function casterStance(p: Pose, m: Motion, breath: number): void {
   const sway = Math.sin(m.time * 0.7) * 0.015;
   to("hips", [0, -0.12, -0.13 + sway]);
   to("chest", [-0.02 + breath * 0.018, -0.12, 0.21 - sway * 1.6]);
-  to("head", [breath * 0.012, 0.26, -0.13]);
+  to("head", [-0.09 + breath * 0.012, 0.2, -0.13]);
   to("thighR", [0.06, -0.1, 0.03]);
   to("shinR", [0.04, 0, 0]);
   to("footR", [-0.08, 0, 0.08]);

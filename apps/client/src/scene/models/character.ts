@@ -47,7 +47,7 @@ const CROWN = 1.16;
 /** Drawn a little larger than life: from the game's camera, faces are small. */
 const HEAD = 1.2;
 /** For characters drawn on their own, whose heads are nearly in life's proportion. */
-const OWN_HEAD = 1.03;
+const OWN_HEAD = 1.08;
 /** From the wrist to the middle of the closed hand. */
 const GRIP = 0.075;
 
@@ -310,7 +310,9 @@ export async function loadCharacter(
     if (parent) bones.get(parent)?.add(bone);
     return bone;
   };
-  humanoid.getRawBoneNode("head")?.scale.setScalar(typeof source !== "string" && source.who ? OWN_HEAD : HEAD);
+  humanoid
+    .getRawBoneNode("head")
+    ?.scale.setScalar(typeof source !== "string" && source.who ? OWN_HEAD : HEAD);
   const hipsAt = joint("hips");
   const rest = hipsAt.y * scale;
   const hips = add("hips", null, 0, rest, 0);

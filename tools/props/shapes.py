@@ -14,7 +14,7 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 
-UV_SCALE = {"wood": 0.8, "iron": 0.9, "cloth": 1.5, "plain": 1.0, "leather": 4.4}
+UV_SCALE = {"stone": 0.42, "wood": 0.8, "iron": 0.9, "cloth": 1.5, "plain": 1.0, "leather": 4.4}
 
 
 def linear(color):

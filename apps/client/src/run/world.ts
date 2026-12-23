@@ -257,8 +257,10 @@ export function createWorldView(
       for (const { hex, at, flame } of place.flames) {
         // A flame out of sight neither shows nor lights anything.
         if (!frame.visible.has(hexKey(hex))) continue;
-        stage.fire({ at, size: flame.size, radius: 2 + flame.size * 2.4, weight: 1 });
+        stage.fire({ ...flame, at, radius: 2 + flame.size * 2.4, weight: 1 });
       }
+      for (const { hex, at, radius } of place.holes)
+        if (frame.visible.has(hexKey(hex))) stage.shaft(at, radius);
     },
     interact: (member, action, seconds) =>
       stage.find(memberKey(member))?.play(ACTION_GESTURES[action] ?? "reach", seconds),
