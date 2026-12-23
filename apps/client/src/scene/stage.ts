@@ -41,6 +41,7 @@ import {
 } from "./dungeon.ts";
 import { createFigure, type Figure, type FigureState } from "./figure.ts";
 import { coverPage } from "./cover.ts";
+import { createFlames } from "./flames.ts";
 import { createFrameList } from "./frames.ts";
 import { createHud, type Hud } from "./hud.ts";
 import { boundByBones } from "./cull.ts";
@@ -50,6 +51,7 @@ import { AWAY, ELEVATION, WORLD_HEX, YAW, type IsoView } from "./iso.ts";
 import { createParticles, type Particles } from "./particles.ts";
 import { createPool, signatureOf } from "./pool.ts";
 import type { FigureInk } from "./rig.ts";
+import { createBeam, createShaft, leanWith, reachOf } from "./lamplight.ts";
 import { createFogField, type FogField } from "./shade.ts";
 import { toonSteps } from "./textures.ts";
 import type { HexKey } from "@dungeonsurge/core";
@@ -64,6 +66,8 @@ export interface Fire {
   radius: number;
   /** Lights are few: the ones that matter most are lit first. */
   weight: number;
+  /** No flame is drawn: what holds it shows it already. */
+  covered?: boolean;
   /** Held up by somebody: its light hangs higher, so as not to bleach who holds it. */
   hand?: boolean;
 }
@@ -86,6 +90,8 @@ export interface Stage {
   last(key: string): FigureState | undefined;
   /** Lights a fire this frame. */
   fire(fire: Fire): void;
+  /** This frame, daylight or moonlight falls through a hole in the roof onto a point of the floor. Only one does. */
+  shaft(at: readonly [number, number], radius: number): void;
   /** Passing light, in the scene (a spell): it fades over `seconds`. */
   glow(at: readonly [number, number, number], color: number, size: number, seconds: number): void;
   /** How fast the figures and sparks move: 0 while the game is paused. */
@@ -221,7 +227,13 @@ export function createStage(): Stage {
   /** Whose shadows are drawn anew in this frame: one fire at a time. */
   let casting = 0;
 
-  const fog = createFogField();
+  const shaft = createShaft();
+  const time = { value: 0 };
+  const beam = createBeam(shaft, time);
+  beam.visible = false;
+  const flames = createFlames(time);
+  scene.add(beam, flames.mesh);
+  const fog = createFogField(shaft);
   const ink: FigureInk = { steps: toonSteps(), fog };
   let surfaces: PlaceMaterials | null = null;
   const particles = createParticles();
@@ -322,6 +334,7 @@ export function createStage(): Stage {
     const sz = Math.round(z / texel) * texel;
     moon.target.position.set(sx, 0, sz);
     moon.position.set(sx + Math.cos(a) * 22, 34, sz + Math.sin(a) * 22);
+    leanWith(shaft, moon.position, moon.target.position);
   }
 
   // --- figures ---------------------------------------------------------------------
@@ -394,6 +407,20 @@ export function createStage(): Stage {
   // --- fires -------------------------------------------------------------------------
 
   let fires: Fire[] = [];
+  let shafts: Array<{ x: number; z: number; radius: number }> = [];
+  /** The one nearest to the middle of the view comes in; another only once that has gone dark. */
+  function shine(seconds: number): void {
+    const spot = shaft.spot.value;
+    const far = (s: { x: number; z: number }) =>
+      Math.hypot(s.x - view.x / WORLD_HEX, s.z - view.y / WORLD_HEX);
+    const best = shafts.sort((a, b) => far(a) - far(b))[0];
+    shafts = [];
+    const same = best && Math.hypot(best.x - spot.x, best.z - spot.y) < 0.01;
+    if (best && !same && spot.w === 0) spot.set(best.x, best.z, best.radius, 0);
+    const step = seconds > 0 ? KINDLE * 0.4 * seconds : 1;
+    spot.w = Math.min(1, Math.max(0, spot.w + (same || spot.w === 0 ? (best ? step : 0) : -step)));
+    beam.visible = spot.w > 0;
+  }
   const at = new Vector3();
   function burn(seconds: number): void {
     const cx = view.x / WORLD_HEX;
@@ -455,7 +482,8 @@ export function createStage(): Stage {
       // One in hand hangs a little nearer to the camera, to light the sides of the figures it sees.
       const lead = f.hand ? 1.1 : 0;
       light.position.set(x - AWAY.x * lead, y + (f.hand ? 1.7 : 0.35), z - AWAY.y * lead);
-      light.distance = f.radius * 3 + 4;
+      // One held up has the floor further below it.
+      light.distance = reachOf(f.hand ? 5 : f.radius);
       light.intensity = (9 + f.radius * 3) * (f.hand ? 1.35 : 1) * flicker * lamp.lit;
     });
     fires.forEach((f, i) => {
@@ -465,24 +493,8 @@ export function createStage(): Stage {
       if (f.size <= 0) return;
       sprite.position.set(x, y + 0.12 * f.size, z);
       sprite.scale.setScalar(f.size * (2.1 + Math.sin(clock * 13 + i * 2) * 0.12));
-      sprite.material.opacity = f.hand ? 0.24 : 0.42;
-      // Flames: a steady stream of short-lived sparks.
-      const rate = (level >= 3 ? 9 : 26) * Math.min(1.3, 0.5 + f.size * 0.6);
-      if (Math.random() < rate * seconds)
-        particles.add({
-          x: x + (Math.random() - 0.5) * 0.2 * f.size,
-          y,
-          z: z + (Math.random() - 0.5) * 0.2 * f.size,
-          vx: (Math.random() - 0.5) * 0.1,
-          vz: (Math.random() - 0.5) * 0.1,
-          vy: (0.75 + Math.random() * 0.6) * Math.sqrt(f.size),
-          life: 0.38 + Math.random() * 0.25,
-          size: 0.46 * f.size,
-          end: 0.15,
-          color: 0xffc860,
-          to: 0xff4a14,
-          alpha: 0.85,
-        });
+      sprite.material.opacity = f.hand ? 0.2 : 0.3;
+      // A spark now and then.
       if (Math.random() < 1.1 * f.size * seconds)
         particles.add({
           x,
@@ -498,6 +510,7 @@ export function createStage(): Stage {
           to: 0xff5020,
         });
     });
+    flames.show(fires.filter((f) => !f.covered));
     for (let i = fires.length; i < halos.length; i++) (halos[i] as Sprite).visible = false;
     fires = [];
     for (let i = glows.length - 1; i >= 0; i--) {
@@ -701,6 +714,7 @@ export function createStage(): Stage {
     find: (key) => figures.get(key)?.figure,
     last: (key) => figures.get(key)?.last,
     fire: (f) => void fires.push(f),
+    shaft: (at_, radius) => void shafts.push({ x: at_[0], z: at_[1], radius }),
     glow(p, color, size, seconds) {
       const sprite = halo(color);
       sprite.position.set(p[0], p[1], p[2]);
@@ -723,6 +737,7 @@ export function createStage(): Stage {
     if (!canvas.isConnected) {
       requests.clear();
       fires = [];
+      shafts = [];
       return;
     }
     last?.(delta);
@@ -737,6 +752,8 @@ export function createStage(): Stage {
       fires.push({ at: [at.x, at.y, at.z], size: 0.62, radius: 3, weight: 3, hand: true });
     }
     burn(seconds);
+    shine(seconds);
+    time.value = clock;
     particles.update(seconds, view.zoom * WORLD_HEX * renderer.getPixelRatio());
     aim();
     if (phase !== "place") renderer.render(scene, camera);

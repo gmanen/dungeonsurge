@@ -27,17 +27,7 @@ import { wornParts } from "./worn.ts";
 
 /** What a part is made of: which material draws it. */
 export type Matter =
-  | "stone"
-  | "wood"
-  | "iron"
-  | "cloth"
-  | "leather"
-  | "plain"
-  | "glow"
-  | "web"
-  | "stain"
-  | "shade"
-  | "shine";
+  "stone" | "wood" | "iron" | "cloth" | "leather" | "plain" | "glow" | "web" | "stain" | "shade";
 
 export type Scenery = Partial<Record<Matter, BufferGeometry>>;
 
@@ -60,7 +50,6 @@ const UV_SCALE: Record<Matter, number> = {
   web: 1,
   stain: 1,
   shade: 1,
-  shine: 1,
 };
 
 /** What is drawn with a surface of its own (surfaces.ts). */
@@ -144,12 +133,16 @@ export class SceneryBuilder {
 export interface Flame {
   at: readonly [number, number, number];
   size: number;
+  /** Behind glass: the model shows it burn, the scene adds only its light. */
+  covered?: boolean;
 }
 
 export interface PropModel {
   build(b: SceneryBuilder, variant: number): void;
   /** Where it burns. */
   flames?: readonly Flame[];
+  /** Daylight falls on it, through a hole this wide (its radius). */
+  daylight?: number;
   /** Stands with its back against a wall where there is one. */
   wall?: boolean;
   /** Stands turned this far (radians) from facing the camera, to be seen from the side. */

@@ -237,7 +237,7 @@ export function lay<M extends MeshStandardMaterial | MeshLambertMaterial>(
         ${
           grain
             ? `vec4 dsGrain = textureGrad(uGrain, dsUv * uTimes, dsX * uTimes, dsY * uTimes);
-        diffuseColor.rgb *= 0.62 + dsGrain.a * 0.76;`
+        diffuseColor.rgb *= 0.9 + dsGrain.a * 0.2;`
             : ""
         }`,
       )
@@ -250,7 +250,7 @@ export function lay<M extends MeshStandardMaterial | MeshLambertMaterial>(
           float most = max(dot(t, t), dot(b, b));
           float k = most > 0.0 ? inversesqrt(most) : 0.0;
           vec2 slope = dsShape.xy * 2.0 - 1.0;
-          ${grain ? "slope += (dsGrain.xy * 2.0 - 1.0) * 0.6;" : ""}
+          ${grain ? "slope += (dsGrain.xy * 2.0 - 1.0) * 0.12;" : ""}
           normal = normalize(t * k * slope.x + b * k * slope.y + dsN * sqrt(max(0.05, 1.0 - dot(slope, slope))));
         }`,
       );

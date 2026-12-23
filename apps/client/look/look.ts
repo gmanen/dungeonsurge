@@ -23,34 +23,50 @@ room({ q: 0, r: 0 }, 5);
 for (let i = 5; i < 11; i++) for (const r of [0, 1]) floor.add(hexKey({ q: i, r: r - 1 }));
 room({ q: 13, r: -2 }, 3);
 
+const ARCHIVE: Array<[string, number, number]> = [
+  ["wall-torch", 0, -5],
+  ["archway", 1, -5],
+  ["crate-lantern", 3, -5],
+  ["bookcase", 2, -5],
+  ["bookcase", 4, -5],
+  ["wall-lantern", -4, 0],
+  ["crate", -2, -3],
+  ["crate", -4, 1],
+  ["barrel", -3, -2],
+  ["chest", 3, -3],
+];
+const archive = query.get("scene") === "archive";
+
 const props: PropPlacement[] = (
-  [
-    ["wall-torch", 0, -5],
-    ["wall-torch", 5, -5],
-    ["wall-torch", -2, 1],
-    ["wall-torch", 2, 2],
-    ["wall-torch", 13, -4],
-    ["pillar", -2, -1],
-    ["pillar", 2, -3],
-    ["pillar", 1, 1],
-    ["barrel", 4, -5],
-    ["barrel", 4, -3],
-    ["barrel", -1, -3],
-    ["crate", 3, -5],
-    ["crate", 0, -1],
-    ["crate", 3, -1],
-    ["rubble", -3, 1],
-    ["debris", -4, 1],
-    ["chest", 1, -5],
-    ["table", -1, 3],
-    ["crate", -3, -1],
-    ["sack", -4, 0],
-    ["bookcase", 2, -5],
-    ["bones", 1, 3],
-    ["sarcophagus", 13, -2],
-    ["weapon-rack", 11, 0],
-    ["urns", 15, -4],
-  ] as Array<[string, number, number]>
+  archive
+    ? ARCHIVE
+    : ([
+        ["wall-torch", 0, -5],
+        ["wall-torch", 5, -5],
+        ["wall-torch", -2, 1],
+        ["wall-torch", 2, 2],
+        ["wall-torch", 13, -4],
+        ["pillar", -2, -1],
+        ["pillar", 2, -3],
+        ["pillar", 1, 1],
+        ["barrel", 4, -5],
+        ["barrel", 4, -3],
+        ["barrel", -1, -3],
+        ["crate", 3, -5],
+        ["crate", 0, -1],
+        ["crate", 3, -1],
+        ["rubble", -3, 1],
+        ["debris", -4, 1],
+        ["chest", 1, -5],
+        ["table", -1, 3],
+        ["crate", -3, -1],
+        ["sack", -4, 0],
+        ["bookcase", 2, -5],
+        ["bones", 1, 3],
+        ["sarcophagus", 13, -2],
+        ["weapon-rack", 11, 0],
+        ["urns", 15, -4],
+      ] as Array<[string, number, number]>)
 ).map(([model, q, r]) => ({ model, hex: { q, r } }));
 
 const biome = loadContent().biomes.find((b) => b.id === (query.get("biome") ?? "dungeon"));
@@ -71,11 +87,16 @@ console.info(
 );
 const at = hexToPixel({ q: asked("q", 0), r: asked("r", -1) }, WORLD_HEX);
 stage.onFrame(() => {
+  for (const { at, radius } of place.holes) stage.shaft(at, radius);
   stage.resize(innerWidth, innerHeight);
   stage.look(at, asked("zoom", 2));
   for (const { at, flame } of place.flames)
-    stage.fire({ at, size: flame.size, radius: 2 + flame.size * 2.4, weight: 1 });
+    stage.fire({ ...flame, at, radius: 2 + flame.size * 2.4, weight: 1 });
 });
+if (archive) {
+  const chest = hexToPixel({ q: 3, r: -3 }, 1);
+  stage.onFrame(() => stage.shaft([chest.x, chest.y], asked("hole", 1.5)));
+}
 await stage.prepare([]);
 console.info(`ready ${Math.round(performance.now() - began)} ms`);
 Object.assign(globalThis, { lookReady: true });

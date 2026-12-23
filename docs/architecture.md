@@ -546,11 +546,16 @@ the client needs to know something about the rules, add a query to `core`.
     depth in the shader (`lay`). Walls are laid block by block
     (`layWall`), and every `box` given to `SceneryBuilder` as stone or wood
     becomes a hewn block or a board.
-  - The light of a place (`stage.ts`): a faint sky, one directional moon and
-    the fires, which do most of the work. At the best levels the nearest fires
-    throw shadows, drawn six times over each, so only what is in the layer
+  - The light of a place (`lamplight.ts`, by `docs/art/style-guide.md`): not
+    three.js's own shading. A lamp gives a small pool in two tones, hot and
+    amber, with an edge between them; elsewhere it is nearly black. Where the
+    roof has a hole (`daylight` of a model, `stage.shaft`) one pale shaft
+    falls in. Lines are drawn where a shape turns sharply. The point lights
+    and the moon are still there for the figures and for their shadows: the
+    nearest fires' are drawn six times over each, so only what is in the layer
     `BY_FIRE` (walls, furniture, figures) throws them, no farther than
-    `SHADOW_REACH`.
+    `SHADOW_REACH`, and `cull.ts` leaves out figures a lamp does not see.
+    `flames.ts` draws the flames as flat shapes.
   - `look/` (development only): one room with every surface and the reference
     props at `/look/`; `node look/shots.mjs <folder>` takes pictures of it.
   - `shade.ts` puts the fog of war in every material.
@@ -590,8 +595,8 @@ the client needs to know something about the rules, add a query to `core`.
     To change a part: edit `tools/kit/{body,faces,hair,outfits}.py`, run
     `python3 tools/kit/build.py <part>` and look at it in the character test
     (`wardrobe/`, a button on the setup screen).
-  - `models/worn.ts`: props shaped in Blender (a test, 23 Dec 2026: crates,
-    chest, books, bookcase), because what is put together from boxes in code
+  - `models/worn.ts`: props shaped in Blender (crates, chest,
+    books, bookcase, arched door, lanterns), because what is put together from boxes in code
     looks too straight. `tools/props/build.py` runs inside Blender 5.3
     without its window and writes `public/props/worn.glb`: boards are cut
     with uneven outlines and split ends, made fine, worn down at their edges
@@ -600,7 +605,7 @@ the client needs to know something about the rules, add a query to `core`.
     materials are the scene's own. The file loads with the surfaces, and
     `setProps` builds again what was asked for before it came.
   - `pen.ts` draws marks on the ground, `hud.ts` what is written over the
-    scene (bars, names, speech), `particles.ts` sparks and flames.
+    scene (bars, names, speech), `particles.ts` sparks.
   - `fight/renderer.ts` shows a fight on that stage.
 - **Setup screen** (`setup/`). The party is `slots[0]`, the player's
   character, then `rules.party.size - 1` companion slots (`model.ts`). Each

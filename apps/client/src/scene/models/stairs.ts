@@ -29,6 +29,7 @@ const BACK = FRONT - STEPS * RUN - 0.14;
 
 export const STAIRS_UP: PropModel = {
   angled: 0.72,
+  daylight: 1.35,
   build(b) {
     for (let i = 0; i < STEPS; i++) {
       const y = i * RISE;
@@ -125,7 +126,7 @@ export const STAIRS_UP: PropModel = {
         turn: [0, y * 9, 0.2],
       });
 
-    // Daylight: the sky in the opening, brighter low down, and its light on the steps.
+    // Daylight: the sky in the opening, brighter low down.
     const sky = BACK - 0.12;
     const half = WIDE / 2 - 0.06;
     const pane = (y0: number, y1: number, w0: number, w1: number, color: string) =>
@@ -144,31 +145,11 @@ export const STAIRS_UP: PropModel = {
         ),
         color,
       );
-    pane(TOP, TOP + 0.3, half, half, "#f4efd8");
-    pane(TOP + 0.3, TOP + 0.58, half, half, "#dbe8e2");
-    pane(TOP + 0.58, spring + 0.16, half, half * 0.96, "#bcd9e4");
-    pane(spring + 0.16, spring + 0.34, half * 0.96, half * 0.74, "#a3c9de");
-    pane(spring + 0.34, spring + 0.47, half * 0.74, half * 0.3, "#93bdd8");
-    const beam = (w: number, reach: number, color: string) => {
-      const foot = (x: number): Triple => [
-        x,
-        TOP - reach * (RISE / RUN) + 0.1,
-        BACK + 0.12 + reach,
-      ];
-      const head = (x: number): Triple => [x, spring + 0.3, BACK + 0.12];
-      b.add(
-        "shine",
-        sheet(
-          [foot(-w), foot(w), head(half * 0.7), foot(-w), head(half * 0.7), head(-half * 0.7)],
-          [0, 0.7, 0.7],
-        ),
-        color,
-      );
-    };
-    beam(half * 0.9, 0.5, "#2c2a22");
-    beam(half * 0.95, 0.9, "#24241f");
-    beam(half, 1.3, "#1c1d1b");
-
+    pane(TOP, TOP + 0.3, half, half, "#a9b0a6");
+    pane(TOP + 0.3, TOP + 0.58, half, half, "#93a3a4");
+    pane(TOP + 0.58, spring + 0.16, half, half * 0.96, "#7b919b");
+    pane(spring + 0.16, spring + 0.34, half * 0.96, half * 0.74, "#667f8d");
+    pane(spring + 0.34, spring + 0.47, half * 0.74, half * 0.3, "#566f7e");
     // A lantern ring, moss, a web, grit at the foot.
     b.add("plain", tube(0.012, 0.012, 0.3, 5), IRON, { at: [0.55, spring - 0.2, BACK + 0.24] });
     for (const [x, y, z] of [

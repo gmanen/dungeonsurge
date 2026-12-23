@@ -5,7 +5,6 @@
  * hides behind its own wall.
  */
 import {
-  AdditiveBlending,
   BufferGeometry,
   Color,
   DoubleSide,
@@ -15,7 +14,6 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
-  MeshStandardMaterial,
   Quaternion,
   Vector3,
   type Material,
@@ -116,6 +114,8 @@ export interface Place {
   setProps(props: readonly PropPlacement[]): void;
   /** Where the props' flames burn, with the hex each prop stands on. */
   readonly flames: ReadonlyArray<{ hex: Hex; flame: Flame; at: [number, number, number] }>;
+  /** Where daylight comes in through the roof. */
+  readonly holes: ReadonlyArray<{ hex: Hex; at: [number, number]; radius: number }>;
   dispose(): void;
 }
 
@@ -136,13 +136,9 @@ export function placeMaterials(
 ): PlaceMaterials {
   const surfaces = loadSurfaces(renderer, simple);
   void loadWorn();
-  const laid = (kind: SurfaceKind, { depth = 0, times = 0, metalness = 0 } = {}) =>
+  const laid = (kind: SurfaceKind, { depth = 0, times = 0 } = {}) =>
     lay(
-      fog.patch(
-        simple
-          ? new MeshLambertMaterial({ vertexColors: true })
-          : new MeshStandardMaterial({ vertexColors: true, metalness }),
-      ),
+      fog.patch(new MeshLambertMaterial({ vertexColors: true })),
       surfaces.reliefs[kind],
       surfaces.deep,
       { depth, ...(times > 0 && !simple && { grain: { relief: surfaces.reliefs.grain, times } }) },
@@ -155,7 +151,7 @@ export function placeMaterials(
     fill: laid("rubble", { depth: 0.09, times: 3 }),
     matter: {
       stone: laid("rock", { times: 2.3 }),
-      iron: laid("iron", { metalness: 0.35 }),
+      iron: laid("iron"),
       wood: laid("timber"),
       cloth: laid("cloth"),
       // Seen this small, the grain of a hide is that of a stone.
@@ -190,15 +186,6 @@ export function placeMaterials(
           polygonOffset: true,
           polygonOffsetFactor: -1,
           polygonOffsetUnits: -1,
-        }),
-      ),
-      shine: fog.patch(
-        new MeshBasicMaterial({
-          vertexColors: true,
-          transparent: true,
-          blending: AdditiveBlending,
-          depthWrite: false,
-          side: DoubleSide,
         }),
       ),
       glow: fog.patch(new MeshBasicMaterial({ vertexColors: true, toneMapped: false })),
@@ -267,7 +254,7 @@ const CONTACT: PropModel = {
 export const BY_FIRE = 1;
 
 /** What casts no shadow: light itself, and what is as thin as paint. */
-export const UNSHADED: ReadonlySet<Matter> = new Set(["glow", "web", "stain", "shade", "shine"]);
+export const UNSHADED: ReadonlySet<Matter> = new Set(["glow", "web", "stain", "shade"]);
 
 /** Things this many scene units apart are drawn apart, so that a camera or a fire draws only what is near. */
 const PLOT = 9;
@@ -351,7 +338,7 @@ export function buildPlace(
   const wallTone = new Color(look.wallColor);
   const tone = new Color();
   const dark = new Color();
-  const mossTone = new Color(0x6f7a4a);
+  const mossTone = new Color(0x5d5a40);
   /** The colour of a stone at a point: `c` under the damp and the moss of the place. */
   const worn = (c: Color, x: number, z: number, damp = 1): Color => {
     c.multiplyScalar(1 - 0.34 * damp * Math.max(0, blotch(x * 0.45, z * 0.45, 7) * 2 - 0.9));
@@ -621,6 +608,7 @@ export function buildPlace(
   let gone = false;
   /** What stood here before the shaped props had come is built again once they have. */
   let again: readonly PropPlacement[] | null = null;
+  let holes: Array<{ hex: Hex; at: [number, number]; radius: number }> = [];
   let flames: Array<{ hex: Hex; flame: Flame; at: [number, number, number] }> = [];
 
   function clearFurniture(): void {
@@ -633,6 +621,9 @@ export function buildPlace(
     get flames() {
       return flames;
     },
+    get holes() {
+      return holes;
+    },
     setProps(props) {
       if (!wornLoaded()) {
         if (!again)
@@ -643,6 +634,7 @@ export function buildPlace(
       }
       clearFurniture();
       flames = [];
+      holes = [];
       const stands: Stands = new Map();
       /** What carries a fire: it would stand in its own light. */
       const burning = new Set<string>();
@@ -668,6 +660,7 @@ export function buildPlace(
         const used = prop.used && model.used ? model.used : null;
         const key = `${kind}-${used ? "used" : variant}`;
         if (model.flames) burning.add(key);
+        if (model.daylight) holes.push({ hex, at: [p.x, p.y], radius: model.daylight });
         stand(stands, key, used ?? ((b) => model.build(b, variant)), {
           x: p.x,
           z: p.y,
@@ -675,7 +668,7 @@ export function buildPlace(
           scale: 1,
         });
         // What rests on the floor lets little light under it. Rubble and bones lie scattered.
-        if (!mount && !["debris", "rubble", "bones"].includes(kind))
+        if (!mount && !["debris", "rubble", "bones", "archway"].includes(kind))
           stand(stands, "contact", (b) => CONTACT.build(b, 0), {
             x: p.x,
             z: p.y,

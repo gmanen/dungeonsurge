@@ -260,7 +260,8 @@ describe("looks", () => {
         const { min, max } = g.boundingBox!;
         expect(Math.max(max.x, max.z, -min.x, -min.z), name).toBeLessThan(1.1);
         expect(max.y, name).toBeLessThan(2.2);
-        expect(min.y, name).toBeGreaterThan(-0.1);
+        // The arm is hung on a wall by its middle; everything else stands on the floor.
+        expect(min.y, name).toBeGreaterThan(name === "lantern-arm" ? -0.3 : -0.1);
       }
       expect(triangles, name).toBeLessThan(80_000);
     }

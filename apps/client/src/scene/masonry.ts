@@ -62,7 +62,7 @@ const COURSE = 0.42;
 const RIM = 0.05;
 
 /** The colours of the blocks, multiplied into the biome's wall colour (sRGB). */
-const TINTS = ["#f8dcc6", "#ebe1d7", "#dad7e8", "#eacdb8", "#e2dbd8"].map((c) => new Color(c));
+const TINTS = ["#f4dcc6", "#ebdccd", "#dccfc6", "#e6cbb4", "#d8cbc4"].map((c) => new Color(c));
 export const tintOf = (roll: number): Color => TINTS[Math.floor(roll * TINTS.length)] as Color;
 
 /** The height at which course `i` begins. */
