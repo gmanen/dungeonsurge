@@ -114,7 +114,7 @@ const breakOf = (slab: number, ruin: Ruin): Break | null => {
   return { pieces: 3, gone: true };
 };
 
-export const FLOOR_RUIN: Ruin = { whole: 0.6, split: 0.2, three: 0.12 };
+export const FLOOR_RUIN: Ruin = { whole: 0.78, split: 0.12, three: 0.06 };
 /** Tiles of the floor's surface per scene unit. */
 export const FLOOR_TILES = 0.135;
 

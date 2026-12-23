@@ -476,7 +476,8 @@ export function buildPlace(
         salt: [h.q + i * 0.13, h.r],
       });
     }
-    tone.multiplyScalar(height > 1 ? 0.5 : 0.72);
+    // Nothing to see up there: nearly black, so that the eye stays in the room.
+    tone.multiplyScalar(height > 1 ? 0.16 : 0.34);
     hexagon(top, h, height - 0.05, tone, 0.3);
   }
 
@@ -595,7 +596,7 @@ export function buildPlace(
       const stands = [ACROSS[(i + 5) % 6] as Hex, ACROSS[i] as Hex].every((d) => {
         return (low.get(hexKey({ q: h.q + d.q, r: h.r + d.r })) ?? 0) > 2.3;
       });
-      if (!stands || scatter(h.q, h.r, 70 + i) > 0.6) continue;
+      if (!stands || scatter(h.q, h.r, 70 + i) > 0.3) continue;
       const sides = [i - 1, i].map((k) => faceOf(neighbour(h, k), k + 3, isFloor).out) as [
         number,
         number,
@@ -712,7 +713,10 @@ export function buildPlace(
           scale: 1,
         });
         // What rests on the floor lets little light under it. Rubble and bones lie scattered.
-        if (!mount && !["debris", "rubble", "bones", "archway", "papers"].includes(kind))
+        if (
+          !mount &&
+          !["debris", "rubble", "bones", "archway", "papers", "rug", "buttress"].includes(kind)
+        )
           stand(stands, "contact", (b) => CONTACT.build(b, 0), {
             x: p.x,
             z: p.y,

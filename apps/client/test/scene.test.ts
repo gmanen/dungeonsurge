@@ -176,7 +176,7 @@ describe("the floor's slabs", () => {
     let whole = 0;
     for (let i = 0; i < 400; i++) if (floorSlab(i * 1.37, i * 0.91).whole) whole++;
     expect(whole).toBeGreaterThan(200);
-    expect(whole).toBeLessThan(320);
+    expect(whole).toBeLessThan(370);
   });
 });
 

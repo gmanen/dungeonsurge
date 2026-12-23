@@ -559,6 +559,9 @@ the client needs to know something about the rules, add a query to `core`.
     `BY_FIRE` (walls, furniture, figures) throws them, no farther than
     `SHADOW_REACH`, and `cull.ts` leaves out figures a lamp does not see.
     `flames.ts` draws the flames as flat shapes.
+    The tone mapping would take the blue out of dark stone, so the shader adds
+    it back first. `turns.ts`: the place is drawn, then the dust in the shaft,
+    then the figures, so that the dust never washes them out.
   - `look/` (development only): one room with every surface and the reference
     props at `/look/`; `node look/shots.mjs <folder>` takes pictures of it.
   - `shade.ts` puts the fog of war in every material.

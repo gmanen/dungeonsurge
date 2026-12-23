@@ -223,7 +223,7 @@ void slabs() {
   // Hairlines that wander over some slabs and stop at their edges.
   vec2 h = at + (vec2(fbm(at, 22, seed + 81, 4), fbm(at, 22, seed + 82, 4)) - 0.5) * 0.05;
   float hair = cells(h + hash(me, seed + 83), ivec2(9), seed + 84).x;
-  float some = step(0.45, hash(me, seed + 85)) * ramp(0.45, 0.6, noise(at, ivec2(12), seed + 86));
+  float some = step(0.84, hash(me, seed + 85)) * ramp(0.45, 0.6, noise(at, ivec2(12), seed + 86));
   float line = (1.0 - smoothstep(0.004, 0.022, hair)) * some;
   top -= line * 0.09;
   crack = max(crack, line * 0.55);
@@ -250,7 +250,7 @@ void rock() {
   float face = skin(at, 3, 300);
   vec2 bent = at + (vec2(fbm(at, 6, 330, 5), fbm(at, 6, 331, 5)) - 0.5) * 0.16;
   float gap = cells(bent, ivec2(4, 5), 332).x;
-  float some = ramp(0.5, 0.58, noise(at, ivec2(5), 333));
+  float some = ramp(0.62, 0.7, noise(at, ivec2(5), 333));
   float cut = (1.0 - smoothstep(0.004, 0.016, gap)) * some;
   float lip = (1.0 - smoothstep(0.01, 0.06, gap)) * some;
   // The mason's chisel: short slanted strokes, here and there.
@@ -357,7 +357,7 @@ const vec3 WARM = vec3(0.86, 0.78, 0.7);
 const vec3 SAND = vec3(0.9, 0.8, 0.69);
 const vec3 DUSK = vec3(0.81, 0.75, 0.7);
 const vec3 EARTH = vec3(0.3, 0.255, 0.225);
-const vec3 MOSS = vec3(0.3, 0.3, 0.17);
+const vec3 MOSS = vec3(0.29, 0.28, 0.2);
 /** Of the drawn lines: a dark brown, never black. */
 const vec3 INK = vec3(0.2, 0.15, 0.14);
 

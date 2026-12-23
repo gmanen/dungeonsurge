@@ -78,8 +78,8 @@ export const WALL_WEAR: readonly PropModel[] = [
   {
     // Moss climbing from the foot.
     build(b) {
-      moss(b, 441, [0, 0.35, 0.012], 0.7, "wall");
-      moss(b, 447, [0.1, 0.8, 0.02], 0.4, "wall");
+      moss(b, 441, [0, 0.14, 0.012], 0.4, "wall");
+      moss(b, 447, [0.3, 0.1, 0.02], 0.26, "wall");
     },
   },
   {
@@ -91,10 +91,10 @@ export const WALL_WEAR: readonly PropModel[] = [
           [(i - 1.5) * 0.18, 1.7 - scatter(i, 452) * 0.3, 0.008 + i * 0.002],
           [0.13, 0, 0],
           [0, 0.85, 0],
-          "#4c3b40",
+          "#4a4038",
           [0, 0, 1],
         );
-      moss(b, 455, [0, 0.3, 0.018], 0.45, "wall");
+      moss(b, 455, [0, 0.12, 0.018], 0.3, "wall");
     },
   },
   {
@@ -113,7 +113,7 @@ export const WALL_WEAR: readonly PropModel[] = [
             b.add(
               "plain",
               put(ball(0.06, 6), { scale: [1.2, 0.8, 0.4] }),
-              i % 2 ? "#5f6d3e" : "#73804a",
+              i % 2 ? "#4f5138" : "#5c5c40",
               { at },
             );
         }
@@ -175,7 +175,5 @@ export const CORNER_WEBS: readonly PropModel[] = [
     // One on each wall, a little off it, and one slung between them.
     for (const s of [-1, 1]) web(b, [0, y, 0.05], along(s, size, 0.02), [0, -size, 0.03]);
     web(b, [0, y - size * 0.45, 0.02], along(-1, size, size * 0.3), along(1, size, size * 0.22));
-    // Dust hanging by a thread.
-    b.add("plain", box(0.008, 0.5, 0.008), BONE, { at: [0.05, y - size * 0.75, size * 0.4] });
   },
 }));

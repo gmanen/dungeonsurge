@@ -53,6 +53,7 @@ import { createPool, signatureOf } from "./pool.ts";
 import type { FigureInk } from "./rig.ts";
 import { createBeam, createShaft, leanWith, reachOf } from "./lamplight.ts";
 import { createFogField, type FogField } from "./shade.ts";
+import { inTurn } from "./turns.ts";
 import { toonSteps } from "./textures.ts";
 import type { HexKey } from "@dungeonsurge/core";
 
@@ -199,6 +200,7 @@ export function createStage(): Stage {
   let level = ASKED !== undefined ? Number(ASKED) : software ? QUALITIES.length - 1 : 0;
   const quality = (): Quality => QUALITIES[level] as Quality;
   renderer.toneMapping = NeutralToneMapping;
+  renderer.setOpaqueSort(inTurn);
   renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.type = PCFShadowMap;
   const canvas = renderer.domElement;

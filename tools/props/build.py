@@ -27,7 +27,7 @@ IRON = "#545052"
 RIVET = "#85807e"
 ROPE = "#a08558"
 DARK = "#140e10"
-COVERS = ["#6e3230", "#34495a", "#3f5440", "#75603a", "#4c3c52", "#80503a", "#5a4632", "#3a3436"]
+COVERS = ["#6e3230", "#3b4a50", "#434f3e", "#75603a", "#4a3a3a", "#80503a", "#5a4632", "#3a3436"]
 
 
 def group(pieces, at=(0, 0, 0), rot=(0, 0, 0), scale=1.0):
@@ -509,6 +509,29 @@ def pier(seed=950):
     return out
 
 
+def buttress(seed=980):
+    """Stones that hold a wall up, each further back than the one below; the wall's face is at z = 0."""
+    r = np.random.default_rng(seed)
+    out = []
+    y = 0.0
+    for i, (high, deep) in enumerate([(0.36, 0.62), (0.42, 0.54), (0.36, 0.52), (0.44, 0.4), (0.38, 0.38), (0.32, 0.26)]):
+        h = (0.62 if i == 0 else 0.52 if i % 2 else 0.56) / 2
+        # Seen from the side: its top slopes where the next stone stands back.
+        slope = 0.1 if i in (2, 4, 5) else 0.0
+        front = deep + r.uniform(-0.015, 0.015)
+        shape = [(-0.06, 0.004), (front, 0.004), (front - 0.01, high - 0.008 - slope), (front - slope * 1.1, high - 0.008), (-0.06, high - 0.008)]
+        out.append(block(shape, h * 2 + r.uniform(-0.03, 0.03), seed + i * 3, STONES[int(r.integers(len(STONES)))], tris=700)
+                   .put(rot=(0, -math.pi / 2, 0)).put((r.normal() * 0.008, y, 0), (0, r.normal() * 0.01, 0)))
+        y += high
+    return out
+
+
+def fallen_bookcase():
+    """A bookcase on its back, half its books shaken out of place."""
+    pieces = bookcase(63)
+    return [p.put((0, -1.0, 0)).put(rot=(-math.pi / 2, 0, 0)).put((0, 0.235, 0), (0.01, 0, -0.02)) for p in pieces]
+
+
 PROPS = {
     "crate-0": crate_0,
     "crate-1": crate_1,
@@ -523,6 +546,8 @@ PROPS = {
     "lantern-arm": bracket,
     "archway": archway,
     "pier": pier,
+    "buttress": buttress,
+    "bookcase-fallen": fallen_bookcase,
     **books(),
 }
 
