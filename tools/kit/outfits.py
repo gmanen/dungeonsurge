@@ -249,7 +249,7 @@ class Suit:
         self.part.sheet(p, thick, patch, w, away=away, lining_patch=lining)
         return p
 
-    def cape(self, name, long, patch, lining, top=1.372, wide=0.15, low=0.30, cols=33, rows=22, stand=0.035, deep=0.016):
+    def cape(self, name, long, patch, lining, top=1.372, wide=0.15, low=0.30, cols=33, rows=22, stand=0.035, deep=0.016, stiff=1.7):
         u = np.linspace(-1, 1, cols)
         t = np.linspace(0, 1, rows)
         uu, tt = np.meshgrid(u, t)
@@ -267,7 +267,7 @@ class Suit:
             wq = wide + (low - wide) * tq**0.8
             return np.clip((q[:, 0] / wq + 1) * 2, 0, 4), tq * 4.4
 
-        wgt = self.chains(name, rows_, spread, parent="chest", stiff=1.7, gravity=0.45, drag=0.35, radius=0.03)
+        wgt = self.chains(name, rows_, spread, parent="chest", stiff=stiff, gravity=0.45, drag=0.35, radius=0.03)
         self.part.sheet(p, 0.005, patch, wgt, away=(0, 1.0, 0.6), lining_patch=lining)
         return p
 
@@ -766,7 +766,7 @@ def leather_common(s):
     s.pouch(-62, 0.985, 0.028, (0.034, 0.036, 0.018), s.plain(LEATHER), iron)
     legs(s, WOOL, puff=0.014)
     boots(s, LEATHER, top=0.36, cuff=LEATHER_PALE, cuff_drop=0.06, straps=((0.16, 0),), clasp=iron)
-    bracer(s, LEATHER, iron, 2)
+    bracer(s, LEATHER, iron, 2, off=0.022)
     bare_hands(s)
 
 
@@ -831,7 +831,7 @@ def leather_rare(s):
         k.dot(u, 0.61, 0.006, GOLD)
     split = lambda a: np.abs((a + 360) % 360 - 180)
     ahead = lambda a: np.minimum((a + 360) % 360, 360 - (a + 360) % 360)
-    s.skirt("coat", 1.03, 0.6, k, s.patch(300, 200, (MAIN, 150)).shade(lambda u, v: 0.75 + 0.3 * v), span=(24, 336), off=0.018, flare=0.2, pleats=7, deep=0.019, rows=13, cols=71, back=0.3, open_out=0.065, thick=0.008, cut=lambda a: 1 - 0.13 * np.exp(-((split(a) / 11) ** 2)) - 0.12 * smooth(66, 24, ahead(a)))
+    s.skirt("coat", 1.03, 0.6, k, s.patch(300, 200, (MAIN, 150)).shade(lambda u, v: 0.75 + 0.3 * v), span=(24, 336), off=0.018, flare=0.2, pleats=7, deep=0.019, rows=13, cols=71, back=0.3, open_out=0.065, thick=0.008, stiff=3.4, cut=lambda a: 1 - 0.13 * np.exp(-((split(a) / 11) ** 2)) - 0.12 * smooth(66, 24, ahead(a)))
     t = s.patch(420, 180, (MAIN, 190))
     weave(t, 46)
     t.rect(0, 0.84, 1, 0.94, (TRIM, 190))
@@ -880,7 +880,7 @@ def leather_rare(s):
     c.shade(lambda u, v: (1 - 0.26 * smooth(0.05, 0.5, v) * smooth(-0.2, -1, -np.cos((u * 2 - 1) * 3.5 * math.pi))) * (1.05 - 0.18 * v))
     c.rect(0, 0.88, 1, 0.95, (TRIM, 190)).rect(0, 0, 0.03, 1, (TRIM, 176)).rect(0.97, 0, 1, 1, (TRIM, 176))
     c.poly([(0.5, 0.42), (0.565, 0.56), (0.5, 0.78), (0.435, 0.56)], (TRIM, 200)).poly([(0.5, 0.48), (0.538, 0.565), (0.5, 0.70), (0.462, 0.565)], (MAIN, 180))
-    s.cape("cape", 0.5, c, s.patch(200, 200, (MAIN, 120)).shade(lambda u, v: 0.75 + 0.3 * v), top=1.374, wide=0.135, low=0.235, cols=29, rows=12, deep=0.018)
+    s.cape("cape", 0.5, c, s.patch(200, 200, (MAIN, 120)).shade(lambda u, v: 0.75 + 0.3 * v), top=1.374, wide=0.135, low=0.235, cols=29, rows=12, deep=0.018, stand=0.052, stiff=3.4)
     for m in (-1, 1):  # what holds it
         s.gem((0.083 * m, 1.352, 0.106), unit([[1, 0, -0.4 * m], [0, 1, 0], [0.4 * m, 0.1, 1]]), 0.014, stone, gold, "chest", 1.0)
 
@@ -994,7 +994,7 @@ def plate_common(s):
     weave(k, 53)
     pleats_paint(k, 12, 360, 0.66)
     k.rect(0, 0.86, 1, 0.93, (TRIM, 170))
-    s.skirt("skirt", 1.02, 0.27, k, s.plain((MAIN, 100)), off=0.012, flare=0.17, pleats=12, deep=0.008, rows=11, swing=False)
+    s.skirt("skirt", 1.02, 0.27, k, s.plain((MAIN, 100)), off=0.02, flare=0.19, pleats=12, deep=0.008, rows=11, swing=False)
     p = s.patch(760, 330, IRON)
     metal(p, 1.0)
     rng = np.random.default_rng(54)
@@ -1029,7 +1029,7 @@ def plate_common(s):
         return g.rect(0, 0, 1, 0.05, "#7d8490").rect(0, 0.95, 1, 1, "#7d8490")
 
     greaves(s, shin, None, top=0.42, knee=False, ridge=0.004)
-    bracer(s, IRON, iron, 2, off=0.016, trim="#7d8490")
+    bracer(s, IRON, iron, 2, off=0.023, trim="#7d8490")
     gloves(s, LEATHER)
 
 

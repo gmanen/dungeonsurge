@@ -3,8 +3,8 @@
 How to model, paint and shade a character or a piece of equipment for Dungeon
 Surge. Read it before you touch a character's look.
 
-Status: first version, 23 December 2026, from research and a shading test on
-Isolde. It becomes the standard once one character made with it has Guillaume's
+Status: second version, 23 December 2026, from research, a shading test on
+Isolde and the first rebuild of Brakk. It becomes the standard once one character made with it has Guillaume's
 approval; correct it from what that work teaches. Lines marked _(practice)_ are
 ordinary modelling practice we have not sourced or tested here.
 
@@ -60,19 +60,42 @@ and 190 at the closest zoom. A face is 12 to 30 pixels. So:
 5. **Fine gold filigree turns into speckle** at fight size. Use one wide trim
    where three thin ones would go.
 
-## What is wrong today
+## What is built
 
-Checked in the code and in the `.vrm` files:
+The colour and light of step 7 in the picture above were accepted by Guillaume
+as a good base on 23 December 2026. The shader in the game follows it, and
+Brakk is being rebuilt from our own parts as the reference; he awaits
+Guillaume's verdict.
 
-- `tools/pack-character.py` drops VRoid's own toon materials (MToon). They hold
-  a shade colour per material, a shift that keeps the face almost fully lit, a
-  matcap and thin dark brown outlines.
-- `models/character.ts` replaces them with `MeshToonMaterial`: grey steps, for
-  every light at once, so several lights overlap in patches. A strong `emissive`
-  then flattens the shade.
-- The outline is near-black, one width everywhere, on hair as well. Close up it
-  is far too thick.
-- The kit's faces (`tools/kit`) show facets when lit.
+![Brakk before and now](images/brakk-before-and-now.jpg)
+
+- `scene/cel.ts` shades every character with painted textures (VRoid and kit)
+  and what they hold: one key light fixed to the camera, two tones, a shade
+  colour per kind of surface (`CEL`), rim light, outlines that follow the zoom.
+  Hair takes a warm or a cool shade by its own hue. Fires only tint.
+- **Metal** is drawn in hard bands computed in the shader; there is no matcap.
+  In the kit, the paints in `METALS` (`tools/kit/outfits.py`) are metal
+  wherever they are used, down to a painted trim. For held things it is the
+  colours in `METALS` of `models/gear.ts`.
+- The kit's lighting normals are 16-bit (`tools/kit/pack.py`). In 8 bits, light
+  on a smooth face shows steps: those were the facets on the kit's faces.
+- Not built: a face shadow map, a painted shade texture, the shine of leather,
+  outline widths per point, and the hair's shadow on the face.
+
+What the work on Brakk taught:
+
+- Hair: lay locks over the scalp in rings from one whorl, each ring's tips
+  standing further off than the one below. Spikes placed freely above the head
+  look like a wig on a cap. Mix a little over half of a smooth cap into the
+  normals.
+- A drawn shadow of the head on the neck, with a hard edge, does much for a face.
+- Look at the ears from the side and from behind: ours were turned into the head
+  and nobody had noticed.
+- The face needs its key light nearly level, and its shade edge late (-0.3).
+- Edges that turn over (lapels, cuffs, boot tops) give more depth than any
+  amount of painted stitching. Remove scratches and other small noise.
+- A cape needs room: stand it off the coat and make its springs stiff, or the
+  back shows through when the character strikes.
 
 ## Shading
 
@@ -87,9 +110,8 @@ picture above.
 2. **Two tones**, edge just soft enough not to be jagged. A third, darker tone
    only for painted creases.
 3. **Tinted shade.** Multiply the base texture by a shade colour per material.
-   Starting points (linear RGB): skin 0.80 0.48 0.54, face 0.86 0.56 0.60, hair
-   0.50 0.52 0.78, cloth 0.52 0.47 0.72. These were chosen for Isolde; warm
-   hair needs a warmer shade. Later, a painted shade texture gives more control.
+   The values in use are in `CEL` (`scene/cel.ts`); change them there, for
+   everybody. Later, a painted shade texture gives more control.
 4. **The face has its own rules.** Flatten the light's height before shading it,
    or a high light puts half the face in shade (visible in the picture below).
    Then either:
@@ -111,17 +133,16 @@ picture above.
 6. **Rim light** on the lit side, narrow and with a hard edge, on hair and cloth,
    not on the face.
 7. **Materials differ.** Hair: a painted angel ring that shows mostly in the
-   light. Metal: a matcap with two or three hard bands. Leather: a small dull
+   light. Metal: hard bands of light and dark. Leather: a small dull
    highlight. Cloth: none. This difference is how gear tiers will read.
 
 ![Today, and all steps, from the game's camera](images/game-camera.jpg)
 
 ![Outline widths on a figure about 140 pixels tall, a little larger than in a fight, enlarged four times](images/lines-at-fight-size.jpg)
 
-In code: extend the existing patch in `scene/shade.ts` or write one shader for
-all characters, VRoid and kit. It must keep the fog of war, `uTint`, `uFade`,
-`vGlow` and shadows received, and be in the scene during `Stage.prepare`, or the
-first fight stutters. `MToonMaterial` (three-vrm) is a good reference for the
+In code this is `scene/cel.ts`, put into the materials by `scene/shade.ts`, which
+adds the fog of war, `uTint`, `uFade` and `vGlow`. Figures do not receive cast
+shadows. `MToonMaterial` (three-vrm) is a good reference for the
 formula, but it lets every light draw its own edge and does not know our fog.
 The heart of the shader, as tried in the test:
 

@@ -1097,6 +1097,9 @@ queries is gathered in `rules.ts`, to be moved into core when convenient.
     on top: `textures.ts` paints them stone by stone, so that a break ends at
     its stone's edges and keeps its colour. `floorSlab` tells where the slabs
     are, for what is let into one (`models/grate.ts`). `shade.ts` puts the fog of war in every material.
+  - `cel.ts`: the cel shading of characters with painted textures and of what
+    they hold: settings for each kind of surface (`CEL`), metal, outlines. How
+    to use it: [the character guide](art/anime-characters.md).
   - `appearance.ts` (pure): what somebody looks like, from the data (`figure`
     of a monster; `appearance`, job `colors` and item `model` of a
     character). `models/humanoid.ts`, `models/beasts.ts` and `models/gear.ts`
@@ -1127,7 +1130,7 @@ queries is gathered in `rules.ts`, to be moved into core when convenient.
     characters. A build with `appearance.parts` shows a few parts of it:
     `kitParts` names them, `pickParts` leaves the others out before the file
     is read, and `dye` fills in the character's colours (skin, hair, eyes and
-    the two job colours). The outfit follows the armour worn
+    the two job colours) and marks what is metal. The outfit follows the armour worn
     (`KIT_ARMOR` in `appearance.ts`: cloth, leather or plate, else plain
     clothes) and its rarity (`fine` in rarities.json).
     To change a part: edit `tools/kit/{body,faces,hair,outfits}.py`, run
