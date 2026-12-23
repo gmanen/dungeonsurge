@@ -21,23 +21,33 @@ const room = (centre: Hex, radius: number) => {
     for (let r = -radius; r <= radius; r++)
       if (Math.abs(q + r) <= radius) floor.add(hexKey({ q: centre.q + q, r: centre.r + r }));
 };
-room({ q: 0, r: 0 }, 5);
-for (let i = 5; i < 11; i++) for (const r of [0, 1]) floor.add(hexKey({ q: i, r: r - 1 }));
-room({ q: 13, r: -2 }, 3);
+
+const archive = query.get("scene") === "archive";
+if (archive) {
+  // One corner of a small room.
+  for (let r = -3; r <= 2; r++)
+    for (let q = -4; q <= 3; q++) if (q + r >= -4 && q + r <= 4) floor.add(hexKey({ q, r }));
+} else {
+  room({ q: 0, r: 0 }, 5);
+  for (let i = 5; i < 11; i++) for (const r of [0, 1]) floor.add(hexKey({ q: i, r: r - 1 }));
+  room({ q: 13, r: -2 }, 3);
+}
 
 const ARCHIVE: Array<[string, number, number]> = [
-  ["wall-torch", 0, -5],
-  ["archway", 1, -5],
-  ["crate-lantern", 3, -5],
-  ["bookcase", 2, -5],
-  ["bookcase", 4, -5],
-  ["wall-lantern", -4, 0],
-  ["crate", -2, -3],
-  ["crate", -4, 1],
-  ["barrel", -3, -2],
-  ["chest", 3, -3],
+  ["wall-torch", -1, -3],
+  ["archway", 0, -3],
+  ["bookcase", 1, -3],
+  ["crate-lantern", 2, -3],
+  ["chest", 2, -2],
+  ["banner", 3, -2],
+  ["bookcase", 3, -1],
+  ["papers", 2, -1],
+  ["crate", 3, 1],
+  ["pier", 3, 0],
+  ["wall-lantern", 2, 2],
+  ["crate", -3, -1],
+  ["papers", 0, -2],
 ];
-const archive = query.get("scene") === "archive";
 
 const props: PropPlacement[] = (
   archive
@@ -108,8 +118,8 @@ stage.onFrame(() => {
     stage.fire({ ...flame, at, radius: 2 + flame.size * 2.4, weight: 1 });
 });
 if (archive) {
-  const chest = hexToPixel({ q: 3, r: -3 }, 1);
-  stage.onFrame(() => stage.shaft([chest.x, chest.y], asked("hole", 1.5)));
+  const chest = hexToPixel({ q: 2, r: -2 }, 1);
+  stage.onFrame(() => stage.shaft([chest.x, chest.y], asked("hole", 1.25)));
 }
 await stage.prepare([]);
 console.info(`ready ${Math.round(performance.now() - began)} ms`);

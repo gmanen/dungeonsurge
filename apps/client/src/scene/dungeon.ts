@@ -40,14 +40,14 @@ import { scatter } from "./shapes.ts";
 import { lay, loadSurfaces, type SurfaceKind, type Surfaces } from "./surfaces.ts";
 import { blot, cobweb, contact, FLOOR_TILES, floorSlab } from "./textures.ts";
 
-export const WALL_HEIGHT = 2.5;
+export const WALL_HEIGHT = 3;
 export const LOW_WALL = 0.42;
 
 /** Whether a wall hex must be cut low: a floor lies close behind it, as the camera looks. */
 export function isLowWall(wall: Hex, isFloor: (h: Hex) => boolean): boolean {
   const p = hexToPixel(wall, 1);
   // What a wall of full height hides behind it, on the ground.
-  for (let d = 1; d <= 4.2; d += 0.8) {
+  for (let d = 1; d <= 5; d += 0.8) {
     if (isFloor(pixelToHex(p.x + AWAY.x * d, p.y + AWAY.y * d, 1))) return true;
   }
   return false;
@@ -56,8 +56,30 @@ export function isLowWall(wall: Hex, isFloor: (h: Hex) => boolean): boolean {
 /** Below this height a wall can hold neither a torch nor a banner. */
 const HOLDS = 2;
 
-/** Hexes from the centre of a hex to its edges. */
+/** From the centre of a hex to its edges. */
 const REACH = Math.sqrt(3) / 2;
+
+/**
+ * Corner `i` of a hex, as a place is built. Where floor meets rock, the hexes'
+ * zigzag is drawn halfway in: a row of them makes one straight wall.
+ */
+function bent(h: Hex, i: number, isFloor: (h: Hex) => boolean): [number, number] {
+  const around = [h, neighbour(h, i - 1), neighbour(h, i)];
+  const floors = around.map(isFloor);
+  const count = floors.filter(Boolean).length;
+  const [x, z] = corner(hexToPixel(h, 1), i);
+  if (count === 0 || count === 3) return [x, z];
+  // The one that differs from the other two gives way.
+  const alone = hexToPixel(around[floors.indexOf(count === 1)]!, 1);
+  return [alone.x + (x - alone.x) * 0.75, alone.y + (z - alone.y) * 0.75];
+}
+
+/** The side of a wall hex that looks on its neighbour `i`: its middle, and the way it faces. */
+function faceOf(wall: Hex, i: number, isFloor: (h: Hex) => boolean): Mount {
+  const [ax, az] = bent(wall, i, isFloor);
+  const [bx, bz] = bent(wall, i + 1, isFloor);
+  return { x: (ax + bx) / 2, z: (az + bz) / 2, out: Math.atan2(ax - bx, bz - az) };
+}
 
 /** Where a thing hangs on a wall: the foot of the wall's face, and the way it faces. */
 export interface Mount {
@@ -78,7 +100,6 @@ export function wallMount(
   isFloor: (h: Hex) => boolean,
   wallHeight: (h: Hex) => number,
 ): Mount | null {
-  const p = hexToPixel(hex, 1);
   const inWall = !isFloor(hex);
   if (inWall && wallHeight(hex) < HOLDS) return null;
   let best: Mount | null = null;
@@ -87,12 +108,11 @@ export function wallMount(
     const d = ACROSS[i] as Hex;
     const next = { q: hex.q + d.q, r: hex.r + d.r };
     if (inWall ? !isFloor(next) : isFloor(next) || wallHeight(next) < HOLDS) continue;
-    const a = (Math.PI / 3) * i;
-    const out = inWall ? a : a + Math.PI;
-    const score = -(Math.cos(out) * AWAY.x + Math.sin(out) * AWAY.y);
-    if (score <= bestScore) continue;
+    const face = inWall ? faceOf(hex, i, isFloor) : faceOf(next, i + 3, isFloor);
+    const score = -(Math.cos(face.out) * AWAY.x + Math.sin(face.out) * AWAY.y);
+    if (score <= bestScore + 1e-6) continue;
     bestScore = score;
-    best = { x: p.x + Math.cos(a) * REACH, z: p.y + Math.sin(a) * REACH, out };
+    best = face;
   }
   return best;
 }
@@ -208,6 +228,11 @@ const ACROSS: readonly Hex[] = [
   { q: 0, r: -1 },
   { q: 1, r: -1 },
 ];
+
+const neighbour = (h: Hex, i: number): Hex => {
+  const d = ACROSS[(i + 6) % 6] as Hex;
+  return { q: h.q + d.q, r: h.r + d.r };
+};
 
 const UP = [0, 1, 0] as const;
 
@@ -346,10 +371,11 @@ export function buildPlace(
     return c.lerp(mossTone, Math.min(0.45, green * 0.6));
   };
 
-  const hexagon = (soup: Soup, p: Point, y: number, size: number, c: Color, uv: number) => {
+  const hexagon = (soup: Soup, h: Hex, y: number, c: Color, uv: number) => {
+    const p = hexToPixel(h, 1);
     for (let i = 0; i < 6; i++) {
-      const [ax, az] = corner(p, i, size);
-      const [bx, bz] = corner(p, i + 1, size);
+      const [ax, az] = bent(h, i, isFloor);
+      const [bx, bz] = bent(h, i + 1, isFloor);
       for (const [x, z] of [
         [p.x, p.y],
         [bx, bz],
@@ -366,9 +392,8 @@ export function buildPlace(
     const soup = soupOf(h).floor;
     // Where walls stand near: little light gets into the corner under them.
     const feet = [h, ...hexNeighbors(h).filter(isFloor)].flatMap((n) => {
-      const c = hexToPixel(n, 1);
-      return ACROSS.flatMap((d, i) =>
-        isFloor({ q: n.q + d.q, r: n.r + d.r }) ? [] : [[...corner(c, i), ...corner(c, i + 1)]],
+      return ACROSS.flatMap((_, i) =>
+        isFloor(neighbour(n, i)) ? [] : [[...bent(n, i, isFloor), ...bent(n, i + 1, isFloor)]],
       );
     }) as Array<[number, number, number, number]>;
     const spot = (x: number, z: number): void => {
@@ -385,8 +410,8 @@ export function buildPlace(
     };
     const parts = feet.length > 0 ? FINE : 1;
     for (let i = 0; i < 6; i++) {
-      const [ax, az] = corner(p, i);
-      const [bx, bz] = corner(p, i + 1);
+      const [ax, az] = bent(h, i, isFloor);
+      const [bx, bz] = bent(h, i + 1, isFloor);
       const at = (a: number, b: number): [number, number] => [
         p.x + ((ax - p.x) * a + (bx - p.x) * b) / parts,
         p.y + ((az - p.y) * a + (bz - p.y) * b) / parts,
@@ -415,24 +440,24 @@ export function buildPlace(
       const beside = low.get(hexKey(next)) ?? (isFloor(next) ? 0 : height);
       if (beside >= height - 0.01) continue;
       const grounded = isFloor(next);
-      const facing = (k: number): [number, number] => [
-        Math.cos((Math.PI / 3) * k),
-        Math.sin((Math.PI / 3) * k),
-      ];
+      const facing = (wall: Hex, k: number): [number, number] => {
+        const { out } = faceOf(wall, k, isFloor);
+        return [Math.cos(out), Math.sin(out)];
+      };
       /** What is round the corner at one end: another side of this block, or the wall next to it. */
       const end = (k: number, way: 1 | -1): FaceEnd => {
-        const [x, z] = corner(p, k);
+        const [x, z] = bent(h, k, isFloor);
         const third = ACROSS[(i + way + 6) % 6] as Hex;
         const t = { q: h.q + third.q, r: h.r + third.r };
         const there = low.get(hexKey(t)) ?? 0;
         if (isFloor(t) || !grounded)
-          return { x, z, next: facing(i + way), wraps: isFloor(t) ? height - 0.17 : 0 };
-        return { x, z, next: facing(i - way), wraps: Math.min(there, height) - 0.17 };
+          return { x, z, next: facing(h, i + way), wraps: isFloor(t) ? height - 0.17 : 0 };
+        return { x, z, next: facing(t, i - way), wraps: Math.min(there, height) - 0.17 };
       };
-      const normal = facing(i);
-      const middle = corner(p, i + 0.5, REACH);
+      const normal = facing(h, i);
+      const { x, z } = faceOf(h, i, isFloor);
       // Damp and soot gather at the foot, and it is dark there.
-      const stain = worn(dark.copy(tone), middle[0], middle[1], 1.6).clone();
+      const stain = worn(dark.copy(tone), x, z, 1.6).clone();
       const dry = tone.clone();
       layWall(wall, {
         a: end(i, -1),
@@ -452,7 +477,7 @@ export function buildPlace(
       });
     }
     tone.multiplyScalar(height > 1 ? 0.5 : 0.72);
-    hexagon(top, p, height - 0.05, 1, tone, 0.3);
+    hexagon(top, h, height - 0.05, tone, 0.3);
   }
 
   for (const s of soups.values()) {
@@ -487,14 +512,12 @@ export function buildPlace(
   };
 
   /** The face of a wall that looks on a floor, if the camera sees it well: for things hung there. */
-  function faceSeen(h: Hex, p: Point): Mount | null {
+  function faceSeen(h: Hex): Mount | null {
     for (let i = 0; i < 6; i++) {
       const d = ACROSS[i] as Hex;
       if (!isFloor({ q: h.q + d.q, r: h.r + d.r })) continue;
-      const out = (Math.PI / 3) * i;
-      const x = Math.cos(out);
-      const y = Math.sin(out);
-      if (x * AWAY.x + y * AWAY.y <= -0.4) return { x: p.x + x * REACH, z: p.y + y * REACH, out };
+      const face = faceOf(h, i, isFloor);
+      if (Math.cos(face.out) * AWAY.x + Math.sin(face.out) * AWAY.y <= -0.4) return face;
     }
     return null;
   }
@@ -514,7 +537,7 @@ export function buildPlace(
         scale: 0.85 + scatter(h.q, h.r, 36) * 0.25,
       });
     }
-    const mount = isLowWall(h, isFloor) ? null : faceSeen(h, p);
+    const mount = isLowWall(h, isFloor) ? null : faceSeen(h);
     if (!mount) continue;
     const at: Stand = { x: mount.x, z: mount.z, turn: Math.PI / 2 - mount.out, scale: 1 };
     if (broken) stand(dressed, "fallen", (b) => FALLEN_BLOCKS.build(b, 0), at);
@@ -552,7 +575,11 @@ export function buildPlace(
       const slab = floorSlab(p.x, p.y);
       const at = { x: (slab.minX + slab.maxX) / 2, z: (slab.minZ + slab.maxZ) / 2 };
       const id = `${at.x.toFixed(2)},${at.z.toFixed(2)}`;
-      const fits = slab.whole && slab.maxX - slab.minX > GRATE.x + 0.4 && !drains.has(id);
+      const fits =
+        slab.whole &&
+        slab.maxX - slab.minX > GRATE.x + 0.4 &&
+        slab.maxZ - slab.minZ > GRATE.z + 0.3 &&
+        !drains.has(id);
       const inside = [-1, 1].every((sx) =>
         [-1, 1].every((sz) =>
           isFloor(pixelToHex(at.x + (sx * GRATE.x) / 2, at.z + (sz * GRATE.z) / 2, 1)),
@@ -569,7 +596,13 @@ export function buildPlace(
         return (low.get(hexKey({ q: h.q + d.q, r: h.r + d.r })) ?? 0) > 2.3;
       });
       if (!stands || scatter(h.q, h.r, 70 + i) > 0.6) continue;
-      const [x, z] = corner(p, i);
+      const sides = [i - 1, i].map((k) => faceOf(neighbour(h, k), k + 3, isFloor).out) as [
+        number,
+        number,
+      ];
+      // A straight wall has no corner to spin a web in.
+      if (Math.cos(sides[0] - sides[1]) > 0.93) continue;
+      const [x, z] = bent(h, i, isFloor);
       const pick = scatter(h.q, h.r, 80 + i) < 0.6 ? 0 : 1;
       stand(dressed, `web-${pick}`, (b) => CORNER_WEBS[pick]?.build(b, 0), {
         x,
@@ -584,20 +617,31 @@ export function buildPlace(
   // --- props ---------------------------------------------------------------------
 
   /** Which way a prop faces: away from a wall next to it, or towards the camera more or less. */
-  function facing(model: PropModel, h: Hex): number {
+  function facing(model: PropModel, h: Hex, p: Point): number {
     if (model.angled !== undefined)
       return Math.PI / 2 - Math.atan2(-AWAY.y, -AWAY.x) + model.angled;
     if (model.wall) {
-      let best: { a: number; score: number } | null = null;
+      let best: Mount | null = null;
+      let bestScore = -Infinity;
       for (let i = 0; i < 6; i++) {
-        const d = ACROSS[i] as Hex;
-        if (isFloor({ q: h.q + d.q, r: h.r + d.r })) continue;
-        const a = (Math.PI / 3) * i;
+        const wall = neighbour(h, i);
+        if (isFloor(wall)) continue;
         // The wall furthest from the camera shows the prop's front best.
-        const score = Math.cos(a) * AWAY.x + Math.sin(a) * AWAY.y;
-        if (!best || score > best.score) best = { a, score };
+        const face = faceOf(wall, i + 3, isFloor);
+        const score = -(Math.cos(face.out) * AWAY.x + Math.sin(face.out) * AWAY.y);
+        if (score <= bestScore + 1e-6) continue;
+        bestScore = score;
+        best = face;
       }
-      if (best) return Math.PI / 2 - (best.a + Math.PI);
+      if (best) {
+        // Its back against it: models reckon with a wall as far off as a hex's edge.
+        const x = Math.cos(best.out);
+        const z = Math.sin(best.out);
+        const short = REACH - ((p.x - best.x) * x + (p.y - best.z) * z);
+        p.x += x * short;
+        p.y += z * short;
+        return Math.PI / 2 - best.out;
+      }
       return Math.PI / 2 - Math.atan2(-AWAY.y, -AWAY.x);
     }
     return scatter(h.q, h.r, 31) * Math.PI * 2;
@@ -656,7 +700,7 @@ export function buildPlace(
           }
         }
         const variant = Math.floor(scatter(hex.q, hex.r, 32) * (model.variants ?? 1));
-        const turn = mount ? Math.PI / 2 - mount.out : facing(model, hex);
+        const turn = mount ? Math.PI / 2 - mount.out : facing(model, hex, p);
         const used = prop.used && model.used ? model.used : null;
         const key = `${kind}-${used ? "used" : variant}`;
         if (model.flames) burning.add(key);
@@ -668,7 +712,7 @@ export function buildPlace(
           scale: 1,
         });
         // What rests on the floor lets little light under it. Rubble and bones lie scattered.
-        if (!mount && !["debris", "rubble", "bones", "archway"].includes(kind))
+        if (!mount && !["debris", "rubble", "bones", "archway", "papers"].includes(kind))
           stand(stands, "contact", (b) => CONTACT.build(b, 0), {
             x: p.x,
             z: p.y,

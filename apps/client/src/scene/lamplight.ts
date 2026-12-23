@@ -20,13 +20,13 @@ import {
 } from "three";
 
 /** What a surface's colour is multiplied with (linear light). */
-const HOT = "vec3(4.0, 2.8, 1.65)";
-const AMBER = "vec3(1.4, 0.93, 0.62)";
-const FAINT = "vec3(0.26, 0.19, 0.15)";
+const HOT = "vec3(3.4, 2.75, 2.0)";
+const AMBER = "vec3(1.24, 0.91, 0.69)";
+const FAINT = "vec3(0.23, 0.185, 0.155)";
 const PALE = "vec3(1.75, 2.0, 2.15)";
 /** In the dark: what faces the sky, and what does not. */
-const NIGHT_UP = "vec3(0.16, 0.205, 0.31)";
-const NIGHT_SIDE = "vec3(0.09, 0.115, 0.18)";
+const NIGHT_UP = "vec3(0.185, 0.205, 0.265)";
+const NIGHT_SIDE = "vec3(0.105, 0.115, 0.15)";
 
 /** How a lamp's reach (in scene units) is written into its light's `distance`, which figures are lit by too. */
 export const reachOf = (radius: number): number => radius * 3 + 4;
@@ -43,25 +43,14 @@ export const createShaft = (): Shaft => ({
   lean: { value: new Vector2() },
 });
 
-/** Its sides: which way each lies, and how far off, as a share of the shaft's radius. */
-const SIDES = [
-  [0.2, 1.0],
-  [1.0, 0.86],
-  [1.75, 1.12],
-  [2.7, 0.8],
-  [3.6, 1.02],
-  [4.35, 0.78],
-  [5.4, 1.06],
-] as const;
-
-/** Below 1 inside the shaft. Where stones have fallen out of a roof, the hole has sides and corners. */
+/** Below 1 inside the shaft. Stones have fallen out of the roof: the hole is ragged, but no edge of it is straight. */
 const HOLE = /* glsl */ `
   float dsHole(vec2 from) {
     vec2 p = from / uShaft.z;
-    p += vec2(sin(p.y * 7.0 + 1.0), sin(p.x * 8.0)) * 0.035;
-    float out_ = 0.0;
-    ${SIDES.map(([a, d]) => `out_ = max(out_, dot(p, vec2(${Math.cos(a).toFixed(3)}, ${Math.sin(a).toFixed(3)})) / ${d.toFixed(2)});`).join("\n    ")}
-    return out_;
+    float a = atan(p.y, p.x);
+    float rim = 0.9 + 0.1 * sin(a * 2.0 + 0.7) + 0.075 * sin(a * 3.0 + 2.1) + 0.05 * sin(a * 5.0 + 0.4);
+    rim += 0.022 * sin(a * 9.0 + sin(a * 4.0) * 1.5) + 0.007 * sin(a * 17.0 + 2.0);
+    return length(p) / rim;
   }`;
 
 const PARS = /* glsl */ `
@@ -96,7 +85,7 @@ const CALL =
 const [HEAD, ...REST] = ShaderChunk.lights_fragment_begin.split(CALL);
 const LIGHTS =
   // The tones follow the shape; its fine relief only roughens their edges.
-  "vec3 dsForm = normalize(mix(normalize(vNormal), normal, 0.45));\n" +
+  "vec3 dsForm = normalize(mix(normalize(vNormal), normal, 0.28));\n" +
   swap(
     `${HEAD}`,
     "getPointLightInfo( pointLight, geometryPosition, directLight );",
@@ -146,7 +135,8 @@ export function lampShader(shader: WebGLProgramParametersWithUniforms, shaft: Sh
     dsLight = mix(dsLight, ${HOT} * (0.7 + 0.45 * dsV), smoothstep(0.56 - dsW, 0.56 + dsW, dsV));
     if (uShaft.w > 0.0) {
       float dsIn = dsHole(vGround - uLean * vHigh - uShaft.xy);
-      float dsPale = (1.0 - smoothstep(0.985, 1.015, dsIn)) * dsMoon;
+      // An edge, and a thin half-light outside it.
+      float dsPale = (1.0 - smoothstep(0.965, 0.995, dsIn) * 0.6 - smoothstep(1.02, 1.1, dsIn) * 0.4) * dsMoon;
       dsLight = mix(dsLight, max(dsLight, ${PALE}), dsPale * uShaft.w);
       // What it lights up throws some of it back.
       dsLight += vec3(0.16, 0.19, 0.24) * uShaft.w * (1.0 - smoothstep(0.8, 2.6, dsIn)) * (1.0 - dsPale);
