@@ -1,0 +1,254 @@
+# Making anime characters
+
+How to model, paint and shade a character or a piece of equipment for Dungeon
+Surge. Read it before you touch a character's look.
+
+Status: first version, 23 December 2026, from research and a shading test on
+Isolde. It becomes the standard once one character made with it has Guillaume's
+approval; correct it from what that work teaches. Lines marked _(practice)_ are
+ordinary modelling practice we have not sourced or tested here.
+
+## The idea in one paragraph
+
+The industry calls the whole field **stylised** or **non-photorealistic
+rendering (NPR)**; the anime look is **cel shading**, also called **toon
+shading**. Cel shading is only the first step. What makes a model look drawn is
+that an artist decides where every shadow falls and what colour it has, and
+the model, its textures and its shader are all built to obey. Guilty Gear,
+Genshin Impact and Hi-Fi Rush all rest on this.
+
+![Isolde, one technique added at a time](images/shading-steps.jpg)
+
+## The words
+
+| Term                     | What it means                                                                                                         |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| Cel or toon shading      | Light falls in two or three flat tones with a clear edge, as in a drawn frame, not in a smooth gradient.              |
+| Shade colour             | The colour of the dark tone. Painted or chosen per material: warm on skin, cool on hair and cloth. Never plain grey.  |
+| Ramp                     | A small strip of colours that says how light turns into shade.                                                        |
+| Normals                  | The direction each point of the surface claims to face. Light only sees normals, so changing them moves the shadows.  |
+| Normal editing, transfer | Setting normals by hand, or copying them from a simpler shape (a ball for a head), so that shadows get simple shapes. |
+| Face shadow map          | A picture that says, for each point of the face, at which light angle it goes dark. Also "SDF face shadow".           |
+| Control map              | A texture that holds instructions, not colours: where it shines, where shade comes early. "ILM map" or "light map".   |
+| Outline, inverted hull   | A slightly larger copy of the model, drawn inside out in a dark colour, so that only its edge shows.                  |
+| Inner lines              | Drawn lines inside the shape: seams, folds, plate edges.                                                              |
+| Rim light                | A thin bright edge that lifts the character off the background.                                                       |
+| Matcap                   | A picture of a lit ball used as fake reflection. Good for metal.                                                      |
+| Angel ring               | The band of shine across anime hair.                                                                                  |
+| Silhouette               | The outline shape alone, filled in black.                                                                             |
+| Topology, retopology     | How the polygons are laid out; laying them out again so that the surface bends and shades cleanly.                    |
+| Base mesh                | A finished plain body or head from which characters start.                                                            |
+| Skinning, weights        | How strongly each bone pulls each point.                                                                              |
+| Spring bones             | Small bones that let hair and cloth swing.                                                                            |
+
+## What our camera allows
+
+The camera is orthographic and looks down at 40 degrees. On a 1920x1080 screen
+a person is roughly 105 pixels tall in the action fight, 90 where a run starts
+and 190 at the closest zoom. A face is 12 to 30 pixels. So:
+
+1. **Judge at fight size first**, then at the closest zoom, then close up. A
+   detail that only shows close up is still worth having (character test,
+   future character sheet), but it comes last.
+2. **Top of the head, hair, shoulders and back** are what the player sees most.
+   Give them the design's best shapes.
+3. **Three or four big colour blocks** a character, one accent colour. Light and
+   dark differ between neighbours (hair and collar, coat and boots).
+4. **Dark at the feet, lighter towards the head**, painted into the textures, so
+   that the eye goes to the face and hands. Leave large quiet areas between
+   detailed ones. Dota 2, also seen from above, works this way.
+5. **Fine gold filigree turns into speckle** at fight size. Use one wide trim
+   where three thin ones would go.
+
+## What is wrong today
+
+Checked in the code and in the `.vrm` files:
+
+- `tools/pack-character.py` drops VRoid's own toon materials (MToon). They hold
+  a shade colour per material, a shift that keeps the face almost fully lit, a
+  matcap and thin dark brown outlines.
+- `models/character.ts` replaces them with `MeshToonMaterial`: grey steps, for
+  every light at once, so several lights overlap in patches. A strong `emissive`
+  then flattens the shade.
+- The outline is near-black, one width everywhere, on hair as well. Close up it
+  is far too thick.
+- The kit's faces (`tools/kit`) show facets when lit.
+
+## Shading
+
+In this order; each step was tried on Isolde, and the order is that of the
+picture above.
+
+1. **One key light a character.** Compute the tone from a single direction, the
+   same for the whole figure. Point it from the side, slightly behind the
+   character as the camera sees it: from the front everything is lit and the cel shading vanishes.
+   Fires and torches only tint and brighten the result; they never add an edge
+   of their own.
+2. **Two tones**, edge just soft enough not to be jagged. A third, darker tone
+   only for painted creases.
+3. **Tinted shade.** Multiply the base texture by a shade colour per material.
+   Starting points (linear RGB): skin 0.80 0.48 0.54, face 0.86 0.56 0.60, hair
+   0.50 0.52 0.78, cloth 0.52 0.47 0.72. These were chosen for Isolde; warm
+   hair needs a warmer shade. Later, a painted shade texture gives more control.
+4. **The face has its own rules.** Flatten the light's height before shading it,
+   or a high light puts half the face in shade (visible in the picture below).
+   Then either:
+   - rounded normals: replace the face's normals with those of a simple rounded
+     shape. Cheap, works for every face, and enough at our distance. Start here.
+   - a face shadow map: paint the face's shade for several light angles, blend
+     them into one threshold picture, compare it with the light's angle around
+     the head bone, mirrored for the other side. Better close up. Only if
+     rounded normals disappoint.
+5. **Outlines**: an inverted hull in a dark version of the neighbouring colour,
+   never pure black.
+   - Width follows the zoom: about 1 to 1.5 pixels on screen in fights, and no
+     more than about 2 mm of the model close up. One fixed width cannot do both
+     (picture below). Arc System Works scales it with distance too.
+   - Keep the outline's directions (`_HULL` in the kit) apart from the lighting
+     normals, smoothed across hard edges, or the line breaks open.
+   - Store a width per vertex: thin on hair tips and small parts, almost none in
+     valleys such as folds and cuffs, none at eyes and mouth.
+6. **Rim light** on the lit side, narrow and with a hard edge, on hair and cloth,
+   not on the face.
+7. **Materials differ.** Hair: a painted angel ring that shows mostly in the
+   light. Metal: a matcap with two or three hard bands. Leather: a small dull
+   highlight. Cloth: none. This difference is how gear tiers will read.
+
+![Today, and all steps, from the game's camera](images/game-camera.jpg)
+
+![Outline widths on a figure about 140 pixels tall, a little larger than in a fight, enlarged four times](images/lines-at-fight-size.jpg)
+
+In code: extend the existing patch in `scene/shade.ts` or write one shader for
+all characters, VRoid and kit. It must keep the fog of war, `uTint`, `uFade`,
+`vGlow` and shadows received, and be in the scene during `Stage.prepare`, or the
+first fight stutters. `MToonMaterial` (three-vrm) is a good reference for the
+formula, but it lets every light draw its own edge and does not know our fog.
+The heart of the shader, as tried in the test:
+
+```glsl
+float d = dot(normalize(vNormal), uKey) + shift;      // shift: 0.12 on the face
+float lit = smoothstep(-0.025, 0.025, d);
+vec3 color = base * mix(uShade, vec3(1.0), lit);
+float edge = pow(1.0 - max(dot(n, toCamera), 0.0), 3.0);
+color += base * smoothstep(0.32, 0.42, edge) * (0.25 + 0.75 * lit) * 0.55; // rim
+```
+
+## Modelling
+
+**Work from large to small**, and do not start a level before the one above it
+reads at fight size: proportions and silhouette, then big shapes, then medium
+ones, then trim and folds.
+
+**Body and head**
+
+- Near-adult proportions, as in Guillaume's references. Never copy those images
+  into the repo or the game.
+- Start from a base mesh, not from nothing. Blender's Human Base Meshes are CC0
+  and include stylised people; the head needs reshaping to anime proportions.
+  Our kit body is the other start.
+- An anime head is not a small realistic one _(practice)_: broad flat cheeks,
+  small chin, a nose that is little more than a point, no modelled lips or
+  nostrils, eyes large and set in shallow sockets. Check front, three-quarter
+  and profile.
+- Lay polygon rings around the eyes and the mouth _(practice)_. Points at the
+  edge of the cheek decide the shadow's shape: keep them on one smooth curve.
+- Eyes are layered pictures (white, iris, pupil, highlight, lashes) on almost
+  flat surfaces. Lashes and upper lid are the darkest thing in the face; at
+  distance they are the eyes.
+
+**Hair**
+
+- Three levels: a big shape that makes the silhouette, medium clumps over it,
+  a few small strands that break away.
+- Closed, tapered locks along curves, not flat cards full of thin strands
+  _(practice)_: they take an outline and a clean two-tone shade.
+- Take the lighting normals from a smooth cap over the whole hair, partly
+  blended with the locks' own, so that shade falls in large pieces.
+- Seen from above, the parting and crown are the hairstyle. Design them.
+
+**Clothes and armour**
+
+- Real thickness at hems, collars, cuffs and plate edges _(practice)_. A thick
+  edge catches a line and a tone; a paper-thin one looks unfinished.
+- Model what changes the silhouette (pauldrons, capes, belts, pouches, folds at
+  elbow and waist). Paint or line what does not (stitches, engraving).
+- Few, large, deliberate folds. Flat areas between them.
+- Edit normals on big cloth so that a coat has one shade shape, not ten.
+- Inner lines: paint them into the texture. For lines that must stay sharp close
+  up, lay the UVs so that the line runs exactly along a row or column of pixels
+  (the Guilty Gear method); save it for a few long seams.
+
+**Swappable parts** (needed for customisation and gear)
+
+- One skeleton for everybody. Every part is skinned to it on its own; copy the
+  weights from the body, then correct them.
+- Every outfit hides the skin under it, so nothing pokes through.
+- Parts share the shader and the names of the dyes, so any two fit together.
+- VRoid parts must not feed a character creator (pixiv asks for a separate
+  licence). Make parts players can combine ourselves.
+
+**Size.** Guilty Gear Xrd uses about 40,000 triangles a character, our VRoid
+people 25,000 to 45,000, a kit person up to about 80,000. More polygons will not
+make them look better; stay at or under 40,000 for a dressed character.
+
+## Texturing
+
+- Paint flat colour first, then soft large gradients (darker down, warmer at
+  cheeks, knuckles, knees), then lines, then small accents.
+- Do not paint directional light: the shader does that. Creases that are always
+  dark may be painted.
+- Put instructions in a control map, for example red: how much it shines, green:
+  shade comes earlier or later, blue: which material. Genshin and Guilty Gear
+  both steer their shaders with such data in textures or vertices.
+- Keep dye masks, so colours stay changeable (`dye` in `models/kit.ts`).
+
+## Tools
+
+- **Blender, scripted** (`bpy`), for shapes, weights, normals and export. The
+  Data Transfer modifier copies normals and weights from another mesh. Render
+  from the game's angle after every step and look at it.
+- **VRoid Studio** for predefined companions: good faces and hair quickly. Its
+  output is a start; the shader above is what lifts it.
+- **AI image-to-3D** is untested here and not part of the method. Expected use
+  is a rough shape to model over: its meshes are one fused surface, no use for
+  swappable parts as they come. Licences matter: Hunyuan3D 2.1's excludes the
+  EU, the UK and South Korea, results included, so do not use it. TRELLIS.2 is
+  MIT with some separately licensed dependencies.
+
+## Before showing a character
+
+- [ ] Filled in black at 105 pixels, it is recognisable and unlike the others.
+- [ ] At 105 pixels in grey, face, body and legs are still distinct.
+- [ ] Light turned all the way round the character: the face never shows a spot,
+      a jagged edge or half a nose.
+- [ ] No pure black line, no grey shade.
+- [ ] Next to a torch and far from one, in the real dungeon, not only on a plain
+      background.
+- [ ] Walking, striking, fallen: nothing pokes through, no line floats.
+- [ ] Every other hairstyle and outfit still fits (kit parts).
+- [ ] Pictures for Guillaume: fight size, closest zoom, close up, next to the
+      previous version.
+
+## Prompt for a new character or piece of equipment
+
+> Read docs/art/anime-characters.md. Make <what> for Dungeon Surge. Shape:
+> <silhouette in one sentence>. Colours: <main, second, accent>. Materials:
+> <cloth, leather, metal>. Tier: <common or rare>. Start from <base mesh or
+> existing part>, use the shared skeleton and character shader, and work from
+> large shapes to small. Render at 105 pixels from the game's camera after each
+> stage and fix what does not read before adding detail. Finish with the
+> checklist and show the pictures it asks for.
+
+## Sources
+
+- Arc System Works, [Guilty Gear toon line control](https://docswell.com/s/ASW_Academy/5LVY67-GG-Toonline-Eng): outlines, widths, valleys, separate outline normals.
+- J. Motomura, [Guilty Gear Xrd's art style](https://www.ggxrd.com/Motomura_Junya_GuiltyGearXrd.pdf): one light a character, tint texture, edited normals, inner lines.
+- [Genshin Impact character shading, analysed](https://juejin.cn/post/7207631397094948920) (Chinese, a fan's reconstruction) and [recreated in Blender](https://bjayers.artstation.com/blog/category/5): control map, ramps, face shadow.
+- Neople, [natural toon shading](https://www.invenglobal.com/articles/22927/natural-toon-shading-techniques-from-a-dungeon-fighter-technical-artist-at-neople): shade colours per part, few tones.
+- [Face shadow maps: how to make one](https://erichu33.github.io/ASPDocs/en/articles/face-shadow-map-creation-and-baking-workflow.html), [the shader](https://godotshaders.com/shader/anime-style-face-shader/), and [QuickSDFTool](https://yeczrtu.github.io/QuickSDFTool/material-setup/) (MIT).
+- [MToon specification](https://github.com/vrm-c/vrm-specification/blob/master/specification/VRMC_materials_mtoon-1.0/README.md).
+- [Hi-Fi Rush's toon rendering](https://80.lv/articles/the-making-of-hi-fi-rush-s-3d-toon-rendering-style): same approach across characters and world.
+- [Hair in big, medium and small shapes](https://blog.cgcookie.com/posts/how-to-model-hair-in-blender/).
+- Dota 2's character art guide, as summarised in [this thesis](https://www.theseus.fi/bitstream/handle/10024/904059/Olgskaia-Mustonen_Kristina.pdf?sequence=2&isAllowed=y) (the guide itself could not be opened).
+- [Clothing swap workflow](https://forums.unrealengine.com/t/best-workflow-for-a-clothing-swap-system-in-ue5-blender-auto-rig-pro/2763194).
+- [Blender's CC0 base meshes](https://www.cgchannel.com/2023/06/download-blender-studios-free-human-base-meshes), [Hunyuan3D 2.1 licence](https://gitserver.onethingai.com/ai-models/Hunyuan3D-2.1/raw/branch/main/LICENSE) (a mirror).
