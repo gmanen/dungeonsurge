@@ -25,11 +25,12 @@ import {
   Scene,
   ShaderMaterial,
   Vector3,
+  Vector4,
   WebGLRenderer,
   WebGLRenderTarget,
 } from "three";
 import { SURFACES, type SurfaceKind } from "../src/scene/surfaces.ts";
-import { FLOOR_BOND, FLOOR_RUIN } from "../src/scene/textures.ts";
+import { FLOOR_CELLS, FLOOR_RUIN, FLOOR_SEED, FLOOR_SLABS } from "../src/scene/textures.ts";
 
 /** How steep the relief is drawn. */
 const STEEP: Record<SurfaceKind, number> = {
@@ -113,7 +114,7 @@ float ramp(float a, float b, float x) { return clamp((x - a) / (b - a), 0.0, 1.0
 const CARVE = /* glsl */ `
 layout(location = 0) out vec4 height;
 layout(location = 1) out vec4 what;
-uniform vec3 bond; // rows, columns, seed
+uniform vec4 laid[${FLOOR_SLABS.length}]; // every slab: x, y, wide, deep, in cells
 uniform vec3 ruin; // shares: whole, split, in three
 
 /** The skin of split and weathered stone: swells, scars, pits, grit. */
@@ -135,31 +136,31 @@ float skin(vec2 uv, int n, int seed) {
 }
 
 void slabs() {
-  int rows = int(bond.x);
-  int columns = int(bond.y);
-  int seed = int(bond.z);
-  vec2 w = at + (vec2(fbm(at, 16, seed + 40, 3), fbm(at, 16, seed + 50, 3)) - 0.5) * 0.013;
-  float y = w.y * bond.x;
-  int row = wrap(ivec2(floor(y)), ivec2(rows)).x;
-  float x = w.x * bond.y + hash(ivec2(row, 1), seed);
-  int column = int(floor(x));
-  #define CUT(c) (float(c) + (hash(ivec2(wrap(ivec2(c), ivec2(columns)).x, row), seed) - 0.5) * 0.5)
-  int first = x < CUT(column) ? column - 1 : x >= CUT(column + 1) ? column + 1 : column;
-  int stone = wrap(ivec2(first), ivec2(columns)).x;
-  float left = CUT(first);
-  float right = CUT(first + 1);
-  ivec2 me = ivec2(stone, row);
-  vec2 size = vec2((right - left) / bond.y, 1.0 / bond.x);
-  vec2 p = vec2((x - left) / bond.y, fract(y) / bond.x);
+  int seed = ${FLOOR_SEED};
+  float n = ${FLOOR_CELLS}.0;
+  vec2 w = at + (vec2(fbm(at, 16, seed + 40, 3), fbm(at, 16, seed + 50, 3)) - 0.5) * 0.012;
+  // No edge is straight for long, and none runs quite like the next.
+  w += (vec2(noise(at, ivec2(7), seed + 41), noise(at, ivec2(7), seed + 51)) - 0.5) * 0.02;
+  int slab = 0;
+  vec2 p = vec2(0.0);
+  vec2 size = vec2(1.0);
+  for (int i = 0; i < ${FLOOR_SLABS.length}; i++) {
+    vec2 d = mod(w * n - laid[i].xy, n);
+    if (d.x < laid[i].z && d.y < laid[i].w) { slab = i; p = d / n; size = laid[i].zw / n; }
+  }
+  ivec2 me = ivec2(slab, 7);
   vec2 rim = min(p, size - p);
-  // Corners worn round, edges nibbled.
-  vec2 corner = max(vec2(0.0), 0.011 - rim);
-  float edge = min(0.011, min(max(rim.x, 0.0), 9.0)) ;
-  edge = min(rim.x, rim.y);
-  if (corner.x > 0.0 && corner.y > 0.0) edge = 0.011 - length(corner);
-  float nibble = ramp(0.52, 0.78, fbm(at, 26, seed + 70, 3));
+  float edge = min(rim.x, rim.y);
+  // Corners worn round, or knocked off.
+  int which = slab * 4 + (p.x < size.x * 0.5 ? 0 : 1) + (p.y < size.y * 0.5 ? 0 : 2);
+  float cut_ = hash(ivec2(which, 3), seed + 31);
+  cut_ = cut_ < 0.4 ? 0.012 + cut_ * 0.05 : 0.006;
+  edge = min(edge, (rim.x + rim.y - cut_) * 0.7071);
+  float nibble = ramp(0.55, 0.8, fbm(at, 26, seed + 70, 3));
   float worn = fbm(at, 56, seed + 10, 3);
-  float inside = edge - 0.0002 - (worn - 0.35) * 0.0022 - nibble * 0.0058;
+  // Here the slabs lie close, there the joint has opened.
+  float open_ = ramp(0.42, 0.68, noise(at, ivec2(11), seed + 71));
+  float inside = edge - 0.0001 - (0.0002 + max(0.0, worn - 0.35) * 0.0016 + nibble * 0.0042) * open_;
   float tone = hash(me, seed + 5);
   float hue = hash(me, seed + 6);
 
@@ -176,13 +177,13 @@ void slabs() {
   if (roll >= ruin.x) {
     bool gone = roll >= ruin.x + ruin.y + ruin.z;
     int pieces = roll < ruin.x + ruin.y ? 2 : 3;
-    vec2 j = p + (vec2(fbm(at, 30, seed + 61, 5), fbm(at, 30, seed + 62, 5)) - 0.5) * size.y * 0.5;
+    vec2 j = p + (vec2(fbm(at, 30, seed + 61, 5), fbm(at, 30, seed + 62, 5)) - 0.5) * min(size.x, size.y) * 0.5;
     vec2 centre[3];
     for (int i = 0; i < 3; i++) {
-      float a = hash(ivec2(stone * 7 + i, row), seed + 63);
-      float b = hash(ivec2(stone * 7 + i, row), seed + 64);
+      float a = hash(ivec2(slab * 7 + i, 7), seed + 63);
+      float b = hash(ivec2(slab * 7 + i, 7), seed + 64);
       if (!gone) centre[i] = vec2((float(i) + 0.25 + a * 0.5) / float(pieces), b);
-      else if (i > 0) centre[i] = vec2((hash(ivec2(stone * 7, row), seed + 63) < 0.5 ? 0.45 : 0.0) + a * 0.55, 0.15 + b * 0.7);
+      else if (i > 0) centre[i] = vec2((hash(ivec2(slab * 7, 7), seed + 63) < 0.5 ? 0.45 : 0.0) + a * 0.55, 0.15 + b * 0.7);
       else centre[i] = vec2(a < 0.5 ? 0.1 + a * 0.3 : 0.72 + a * 0.18, b < 0.5 ? 0.1 : 0.9);
       centre[i] *= size;
     }
@@ -200,8 +201,8 @@ void slabs() {
       float away = (dot(d, d) - near) / (2.0 * length(centre[i] - centre[piece]));
       if (away < gap) { gap = away; beside = i; }
     }
-    shade = hash(ivec2(stone * 7 + piece, row), seed + 66);
-    vec2 lean = (vec2(hash(ivec2(stone * 7 + piece, row), seed + 67), hash(ivec2(stone * 7 + piece, row), seed + 68)) - 0.5);
+    shade = hash(ivec2(slab * 7 + piece, 7), seed + 66);
+    vec2 lean = (vec2(hash(ivec2(slab * 7 + piece, 7), seed + 67), hash(ivec2(slab * 7 + piece, 7), seed + 68)) - 0.5);
     top += (shade - 0.5) * 0.1 + dot(p / size - 0.5, lean) * 0.12;
     if (gone && piece == 0) {
       // The inside of the slab: stepped flakes of raw stone going down from the break.
@@ -233,13 +234,13 @@ void slabs() {
   vec3 gravel = cells(at, ivec2(150), seed + 120);
   float earth = 0.12 + fbm(at, 60, seed + 121, 3) * 0.16 + (gravel.z > 0.62 ? smoothstep(0.0, 0.35, gravel.x) * 0.17 : 0.0);
   float damp = fbm(at, 5, seed + 130, 4);
-  float moss = ramp(0.64, 0.72, damp + (fbm(at, 70, seed + 131, 3) - 0.5) * 0.34) * (1.0 - smoothstep(0.0, 0.008, inside + (worn - 0.6) * 0.012));
+  float moss = ramp(0.68, 0.76, damp + (fbm(at, 70, seed + 131, 3) - 0.5) * 0.34) * (1.0 - smoothstep(0.0, 0.008, inside + (worn - 0.6) * 0.012));
   earth += moss * (0.2 + 0.3 * noise(at, ivec2(420), seed + 132));
   float in_ = smoothstep(-0.0004, 0.0012, inside);
   height = vec4(mix(earth, max(earth, mix(0.36, top, shoulder)), in_), 0.0, 0.0, 1.0);
   what = vec4(in_ * (1.0 - moss), hue, mix(tone, shade, 0.3), raw * 0.5 + crack * 0.0);
   // Each slab is drawn round with a line that swells and thins.
-  float pen = 0.0012 + 0.0016 * noise(at, ivec2(24), seed + 140);
+  float pen = 0.0007 + 0.001 * noise(at, ivec2(24), seed + 140);
   height.y = max(crack, 1.0 - smoothstep(pen * 0.6, pen * 1.4, abs(inside - 0.0008)));
   height.z = moss;
   height.w = in_ > 0.5 ? 0.0 : gravel.z;
@@ -283,14 +284,14 @@ void timber() {
   float knot = k.z > 0.6 ? 1.0 - smoothstep(0.02, 0.3, k.y) : 0.0;
   g.x += knot * 0.035;
   float fibre = fbm(g, ivec2(90, 2), 503, 3);
-  float ring = 0.5 + 0.5 * sin((g.x * 34.0 + fbm(g, ivec2(5, 1), 506, 3) * 9.0) * 6.2831);
+  float ring = 0.5 + 0.5 * sin((g.x * 15.0 + fbm(g, ivec2(5, 1), 506, 3) * 9.0) * 6.2831);
   float eye = k.z > 0.6 ? 0.5 + 0.5 * sin(k.y * 70.0) : 0.0;
   float late = mix(ring, eye, smoothstep(0.25, 0.6, knot));
   // Splits along the grain.
-  float strip = fbm(g, ivec2(26, 2), 509, 2);
-  float split = 1.0 - smoothstep(0.0, 0.035, abs(strip - 0.5));
-  split *= ramp(0.56, 0.66, noise(at, ivec2(7, 3), 512));
-  float h = 0.62 + (fibre - 0.5) * 0.12 + late * 0.07 - split * 0.42 - knot * 0.08;
+  float strip = fbm(g, ivec2(11, 1), 509, 2);
+  float split = 1.0 - smoothstep(0.004, 0.017, abs(strip - 0.5));
+  split *= ramp(0.5, 0.6, noise(at, ivec2(7, 3), 512));
+  float h = 0.62 + (fibre - 0.5) * 0.06 + late * 0.04 - split * 0.42 - knot * 0.08;
   height = vec4(h, split, 0.0, 0.0);
   what = vec4(1.0, late, fbm(at, ivec2(6, 2), 515, 4), knot);
 }
@@ -354,11 +355,11 @@ uniform float steep;
 uniform float texel;
 const vec3 WARM = vec3(0.86, 0.78, 0.7);
 const vec3 SAND = vec3(0.9, 0.8, 0.69);
-const vec3 DUSK = vec3(0.8, 0.735, 0.68);
-const vec3 EARTH = vec3(0.27, 0.2, 0.17);
+const vec3 DUSK = vec3(0.81, 0.75, 0.7);
+const vec3 EARTH = vec3(0.3, 0.255, 0.225);
 const vec3 MOSS = vec3(0.3, 0.3, 0.17);
 /** Of the drawn lines: a dark brown, never black. */
-const vec3 INK = vec3(0.17, 0.11, 0.1);
+const vec3 INK = vec3(0.2, 0.15, 0.14);
 
 vec3 stoneOf(float hue) {
   return hue < 0.3 ? SAND : hue < 0.7 ? WARM : DUSK;
@@ -377,7 +378,7 @@ void main() {
   vec3 c;
   float rough = 0.86;
   if (kind == 3) {
-    c = mix(vec3(0.95, 0.88, 0.82), vec3(0.74, 0.62, 0.54), smoothstep(0.75, 0.95, w.y) * 0.45);
+    c = mix(vec3(0.95, 0.88, 0.82), vec3(0.74, 0.62, 0.54), smoothstep(0.7, 0.98, w.y) * 0.28);
     c *= 0.86 + smoothstep(0.48, 0.56, w.z) * 0.2;
     // Old boards go grey where hands do not reach.
     c = mix(c, vec3(0.74, 0.73, 0.76), ramp(0.5, 0.75, w.z) * 0.35);
@@ -402,8 +403,8 @@ void main() {
     c = kind == 1 ? mix(WARM, DUSK, ramp(0.45, 0.6, broad) * 0.5) : stoneOf(kind == 2 ? w.y * 0.8 : w.y);
     if (kind == 2) c *= 0.86;
     c *= 0.84 + w.z * 0.16;
-    c = mix(c, c * vec3(0.8, 0.74, 0.74), smoothstep(0.52, 0.57, blot) * 0.75);
-    c = mix(c, c * vec3(1.1, 1.07, 1.0), smoothstep(0.42, 0.38, blot) * 0.6);
+    c = mix(c, c * vec3(0.8, 0.77, 0.77), smoothstep(0.52, 0.57, blot) * 0.45);
+    c = mix(c, c * vec3(1.1, 1.07, 1.0), smoothstep(0.42, 0.38, blot) * 0.4);
     c *= 0.96 + fbm(at, 40, 730, 2) * 0.08;
     // Broken faces are raw: cleaner and a touch warmer.
     c = mix(c, c * vec3(1.05, 0.97, 0.9), w.w);
@@ -413,7 +414,7 @@ void main() {
     // Trodden smooth on top, dull below.
     rough = mix(0.95, 0.6 + 0.25 * blot, w.x * ramp(0.55, 0.85, h.x));
   }
-  c = mix(c, c * vec3(0.4, 0.3, 0.33), hollow);
+  c = mix(c, c * vec3(0.44, 0.38, 0.4), hollow);
   c = mix(c, min(vec3(1.0), c * 1.22 + 0.03), rim * (kind == 4 ? 0.8 : 0.62));
   color = vec4(clamp(c, 0.0, 1.0), h.x);
 
@@ -466,7 +467,7 @@ function carve(kind: SurfaceKind): { color: HTMLCanvasElement; relief: HTMLCanva
     generateMipmaps: true,
   });
   draw(carved, CARVE, {
-    bond: new Vector3(FLOOR_BOND.rows, FLOOR_BOND.columns, FLOOR_BOND.seed),
+    laid: FLOOR_SLABS.map((s) => new Vector4(...s)),
     ruin: new Vector3(FLOOR_RUIN.whole, FLOOR_RUIN.split, FLOOR_RUIN.three),
   });
   const done = new WebGLRenderTarget(size, size, { count: 2, depthBuffer: false });

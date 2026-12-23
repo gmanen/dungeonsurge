@@ -57,12 +57,12 @@ export const ROCK_TILES = 0.42;
 /** How deep the mortar lies behind the face of the wall. */
 export const MORTAR = 0.075;
 /** The height of a course of blocks, and how much courses differ. */
-const COURSE = 0.42;
+const COURSE = 0.48;
 /** How wide the worn rim of a block is. */
 const RIM = 0.05;
 
 /** The colours of the blocks, multiplied into the biome's wall colour (sRGB). */
-const TINTS = ["#f4dcc6", "#ebdccd", "#dccfc6", "#e6cbb4", "#d8cbc4"].map((c) => new Color(c));
+const TINTS = ["#ece0d4", "#e6dcd2", "#d8d0ca", "#e0d0c2", "#d0cac8"].map((c) => new Color(c));
 export const tintOf = (roll: number): Color => TINTS[Math.floor(roll * TINTS.length)] as Color;
 
 /** The height at which course `i` begins. */
@@ -109,6 +109,8 @@ interface Patch {
   salt: readonly [number, number, number];
   /** A piece has broken off its face. */
   broken?: boolean;
+  /** It runs on past the high end of `s`: its texture is measured from there. */
+  onward?: boolean;
 }
 
 const round = (e: number): number => {
@@ -214,7 +216,7 @@ function lay(soup: Soup, p: Patch): void {
         at.y,
         at.z,
         facings[k]!,
-        (across[k % nx] as number) * ROCK_TILES + shiftU,
+        ((across[k % nx] as number) - (p.onward ? width : 0)) * ROCK_TILES + shiftU,
         (up[Math.floor(k / nx)] as number) * ROCK_TILES + shiftV,
         colors[k]!,
       );
@@ -282,7 +284,7 @@ export function layWall(soup: Soup, face: WallFace): void {
     const key = (end: FaceEnd) => [Math.round(end.x * 20), Math.round(end.z * 20)] as const;
     const wraps = (end: FaceEnd) => {
       const [x, z] = key(end);
-      return end.wraps >= y1 - 0.01 && scatter(x, z, 660 + course) < 0.55;
+      return end.wraps >= y1 - 0.01 && scatter(x, z, 660 + course) < 0.7;
     };
     const wa = wraps(a);
     const wb = wraps(b);
@@ -321,6 +323,7 @@ export function layWall(soup: Soup, face: WallFace): void {
             .multiplyScalar(lost ? 0.38 : light),
         salt: [piece.id[0], piece.id[1], course],
         broken: whole && fate > 0.88,
+        onward: piece.r,
       });
     }
     if (y1 >= top) break;

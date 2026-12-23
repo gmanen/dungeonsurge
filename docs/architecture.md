@@ -546,6 +546,9 @@ the client needs to know something about the rules, add a query to `core`.
     depth in the shader (`lay`). Walls are laid block by block
     (`layWall`), and every `box` given to `SceneryBuilder` as stone or wood
     becomes a hewn block or a board.
+    Where floor meets rock the hexes' zigzag is drawn halfway in (`bent` in
+    `dungeon.ts`), so a row of hexes has one straight wall; the rules still
+    count in hexes. The floor's slabs come in all sizes (`FLOOR_SLABS`).
   - The light of a place (`lamplight.ts`, by `docs/art/style-guide.md`): not
     three.js's own shading. A lamp gives a small pool in two tones, hot and
     amber, with an edge between them; elsewhere it is nearly black. Where the

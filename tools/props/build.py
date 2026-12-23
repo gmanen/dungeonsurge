@@ -23,8 +23,8 @@ OUT = HERE.parent.parent / "apps/client/public/props"
 
 BOARDS = ["#8f6a4a", "#a88058", "#785636", "#93826f", "#684a32", "#b09a7e", "#7f6a58"]
 FRAME = ["#7d583a", "#86623f", "#6d4c33"]
-IRON = "#55525c"
-RIVET = "#85808a"
+IRON = "#545052"
+RIVET = "#85807e"
 ROPE = "#a08558"
 DARK = "#140e10"
 COVERS = ["#6e3230", "#34495a", "#3f5440", "#75603a", "#4c3c52", "#80503a", "#5a4632", "#3a3436"]
@@ -488,6 +488,27 @@ def archway(seed=900):
     return [p.warp(lambda q: q + np.stack([q[:, 1] * lean, q[:, 0] * 0, noise(q * 1.3, seed) * 0.008], 1)) for p in out]
 
 
+def pier(seed=950):
+    """A square pillar thick enough to hold a vault, with ledges, of a few big stones."""
+    r = np.random.default_rng(seed)
+    out = []
+    y = 0.0
+    # How high each course is, and how wide.
+    for i, (high, wide) in enumerate([(0.26, 1.04), (0.17, 0.88), (0.5, 0.7), (0.42, 0.69), (0.12, 0.84), (0.46, 0.66), (0.38, 0.65), (0.13, 0.82), (0.2, 1.0)]):
+        h = wide / 2
+        shape = [(-h, 0.004), (h, 0.004), (h + r.uniform(-0.012, 0.012), high - 0.006), (-h + r.uniform(-0.012, 0.012), high - 0.006)]
+        out.append(block(shape, wide + r.uniform(-0.02, 0.02), seed + i * 3, STONES[int(r.integers(len(STONES)))], tris=900)
+                   .put((0, 0, 0), (0, int(r.integers(4)) * math.pi / 2 + r.normal() * 0.012, 0)).put((r.normal() * 0.006, y, r.normal() * 0.006)))
+        y += high
+    # What has come off it lies at its foot.
+    for i in range(5):
+        a, s = r.uniform(0, 2 * math.pi), r.uniform(0.05, 0.13)
+        shape = [(math.cos(q) * s * r.uniform(0.7, 1.1), math.sin(q) * s * r.uniform(0.7, 1.1)) for q in np.arange(5) * 2 * math.pi / 5]
+        out.append(block(shape, s * 1.1, seed + 60 + i, STONES[int(r.integers(len(STONES)))], tris=70)
+                   .put(rot=(r.uniform(-0.4, 0.4), a, r.uniform(-0.4, 0.4))).put((math.cos(a) * 0.72, s * 0.6, math.sin(a) * 0.72)))
+    return out
+
+
 PROPS = {
     "crate-0": crate_0,
     "crate-1": crate_1,
@@ -501,6 +522,7 @@ PROPS = {
     "lantern": lambda: lantern(800),
     "lantern-arm": bracket,
     "archway": archway,
+    "pier": pier,
     **books(),
 }
 

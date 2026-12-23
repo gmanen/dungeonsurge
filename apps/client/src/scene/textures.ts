@@ -49,44 +49,49 @@ function fbm(u: number, v: number, cells: number, seed: number, octaves = 4): nu
   return sum / total;
 }
 
-/** How stones are laid: rows of them, each row cut at its own places. Sizes per tile. */
-interface Bond {
-  rows: number;
-  columns: number;
-  seed: number;
-}
+/** The floor's tile is this many cells wide and deep; every slab covers a few of them. */
+export const FLOOR_CELLS = 16;
+/** The number all chances of the floor are drawn with. */
+export const FLOOR_SEED = 11;
 
-interface LaidStone {
-  /** Which stone of the tile this is. */
-  row: number;
-  stone: number;
-  /** Its ends and the point asked for, along the row, in average stones. */
-  left: number;
-  right: number;
-  x: number;
-  /** How far across the row the point is, 0 to 1. */
-  across: number;
-}
+/** A slab of the tile, in cells: where it begins, and how far it runs. It may run on over the tile's edge. */
+export type Slab = readonly [x: number, y: number, wide: number, deep: number];
 
-function stoneAt({ rows, columns, seed }: Bond, u: number, v: number): LaidStone {
-  const y = v * rows;
-  const row = ((Math.floor(y) % rows) + rows) % rows;
-  const x = u * columns + hash(row, 1, seed);
-  const column = Math.floor(x);
-  // Each cut moves within its stone's width, so stones differ in length.
-  const cut = (c: number) => c + (hash(((c % columns) + columns) % columns, row, seed) - 0.5) * 0.5;
-  let first = column;
-  if (x < cut(column)) first = column - 1;
-  else if (x >= cut(column + 1)) first = column + 1;
-  return {
-    row,
-    stone: ((first % columns) + columns) % columns,
-    left: cut(first),
-    right: cut(first + 1),
-    x,
-    across: y - Math.floor(y),
-  };
+/** The sizes slabs are cut to, and how often. */
+const CUTS: ReadonlyArray<readonly [wide: number, deep: number, often: number]> = [
+  [4, 3, 5],
+  [3, 3, 4],
+  [3, 2, 4],
+  [2, 3, 4],
+  [4, 2, 3],
+  [2, 2, 2],
+  [2, 1, 0.5],
+  [1, 2, 0.5],
+  [1, 1, 0.1],
+];
+
+/** Slabs of all sizes fitted together, so that no joint runs far. */
+function laySlabs(): Slab[] {
+  const n = FLOOR_CELLS;
+  const taken = new Set<number>();
+  const cell = (x: number, y: number) => (y % n) * n + (x % n);
+  const slabs: Slab[] = [];
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      if (taken.has(cell(x, y))) continue;
+      const cells = (wide: number, deep: number) =>
+        Array.from({ length: wide * deep }, (_, i) =>
+          cell(x + (i % wide), y + Math.floor(i / wide)),
+        );
+      const fit = CUTS.filter(([w, d]) => cells(w, d).every((c) => !taken.has(c)));
+      let roll = hash(x, y, FLOOR_SEED) * fit.reduce((sum, [, , often]) => sum + often, 0);
+      const [wide, deep] = fit.find(([, , often]) => (roll -= often) < 0) ?? fit[0]!;
+      for (const c of cells(wide, deep)) taken.add(c);
+      slabs.push([x, y, wide, deep]);
+    }
+  return slabs;
 }
+export const FLOOR_SLABS: readonly Slab[] = laySlabs();
 
 /** How a stone has broken: into so many pieces, of which perhaps one is gone. */
 interface Break {
@@ -101,32 +106,38 @@ interface Ruin {
   three: number;
 }
 
-const breakOf = ({ row, stone }: LaidStone, seed: number, ruin: Ruin): Break | null => {
-  const roll = hash(stone, row, seed + 90);
+const breakOf = (slab: number, ruin: Ruin): Break | null => {
+  const roll = hash(slab, 7, FLOOR_SEED + 90);
   if (roll < ruin.whole) return null;
   if (roll < ruin.whole + ruin.split) return { pieces: 2, gone: false };
   if (roll < ruin.whole + ruin.split + ruin.three) return { pieces: 3, gone: false };
   return { pieces: 3, gone: true };
 };
 
-export const FLOOR_BOND: Bond = { rows: 8, columns: 6, seed: 11 };
 export const FLOOR_RUIN: Ruin = { whole: 0.6, split: 0.2, three: 0.12 };
 /** Tiles of the floor's surface per scene unit. */
-export const FLOOR_TILES = 0.11;
+export const FLOOR_TILES = 0.135;
 
 /** The floor's slab under a point of the ground, by its edges, and whether it is unbroken. */
 export function floorSlab(x: number, z: number) {
-  const { rows, columns, seed } = FLOOR_BOND;
-  const v = -z * FLOOR_TILES;
-  const at = stoneAt(FLOOR_BOND, x * FLOOR_TILES, v);
-  const along = (end: number) => x + (end - at.x) / columns / FLOOR_TILES;
-  const top = z + at.across / rows / FLOOR_TILES;
+  const n = FLOOR_CELLS;
+  const unit = 1 / FLOOR_TILES / n;
+  const past = (at: number, from: number) => (((at - from) % n) + n) % n;
+  // The surface runs the other way than z.
+  const u = x / unit;
+  const v = -z / unit;
+  const id = FLOOR_SLABS.findIndex(
+    ([sx, sy, wide, deep]) => past(u, sx) < wide && past(v, sy) < deep,
+  );
+  const [sx, sy, wide, deep] = FLOOR_SLABS[id]!;
+  const minX = x - past(u, sx) * unit;
+  const maxZ = z + past(v, sy) * unit;
   return {
-    minX: along(at.left),
-    maxX: along(at.right),
-    minZ: top - 1 / rows / FLOOR_TILES,
-    maxZ: top,
-    whole: breakOf(at, seed, FLOOR_RUIN) === null,
+    minX,
+    maxX: minX + wide * unit,
+    minZ: maxZ - deep * unit,
+    maxZ,
+    whole: breakOf(id, FLOOR_RUIN) === null,
   };
 }
 

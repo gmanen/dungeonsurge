@@ -440,7 +440,8 @@ def book(wide, high, deep, color, seed, gilt=True, splay=0.0, fine=True):
     leaves = max(5, int(wide / (0.0055 if fine else 0.0085)))
     x = np.linspace(-1, 1, leaves + 1)
     pp, tt, cc = [], [], []
-    paper = linear("#c9b48a")
+    # On a shelf only their heads show, in the shade of the covers.
+    paper = linear("#c9b48a" if fine else "#6a5540")
     for i in range(leaves):
         xm = (x[i] + x[i + 1]) / 2
         z0 = back + rim + (1 - xm * xm) * wide * 0.16 + r.uniform(0, 0.004)

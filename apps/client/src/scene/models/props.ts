@@ -549,6 +549,32 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
     },
   },
   "stairs-up": STAIRS_UP,
+  pier: { angled: 0.5, build: (b) => void b.worn("pier") },
+  papers: {
+    variants: 2,
+    build(b, variant) {
+      const sheets = variant ? 4 : 7;
+      for (let i = 0; i < sheets; i++) {
+        const roll = (salt: number) => scatter(i, variant, 900 + salt);
+        const curl = 0.02 + roll(1) * 0.05;
+        for (const side of hanging(0.23, 0.31, (v, x, down) => {
+          const far = down - 0.155;
+          // Corners lift, and one of them has been torn off.
+          v.set(x, 0.006 + i * 0.003 + curl * (Math.abs(x + far * 0.6) / 0.2) ** 3, far);
+          const line = Math.abs(x) < 0.085 && down > 0.04 && down < 0.2 + roll(2) * 0.08;
+          return line && Math.sin(down * 165) > 0.45 ? 0.45 : 1;
+        }))
+          b.add("plain", side, roll(3) < 0.4 ? "#b5a27c" : "#c8b78f", {
+            at: [(roll(4) - 0.5) * 1.2, 0, (roll(5) - 0.5) * 1.1],
+            turn: [0, roll(6) * 6.28, 0],
+          });
+      }
+    },
+  },
+  banner: {
+    hung: { back: 0.01, standing: { build: () => {} } },
+    build: (b) => WALL_DRESSING[0]!.build(b, 0),
+  },
 };
 
 /** What a prop with a model this client does not know is drawn as: a plain block. */
@@ -622,8 +648,8 @@ export const WALL_DRESSING: readonly PropModel[] = [
   {
     // An arched niche, a cold window or a shrine.
     build(b) {
-      b.add("plain", box(0.44, 0.8, 0.02), "#2c2840", { at: [0, 1.15, 0.015] });
-      b.add("plain", tube(0.22, 0.22, 0.02, 14), "#2c2840", {
+      b.add("plain", box(0.44, 0.8, 0.02), "#1b1716", { at: [0, 1.15, 0.015] });
+      b.add("plain", tube(0.22, 0.22, 0.02, 14), "#1b1716", {
         at: [0, 1.55, 0.015],
         turn: [Math.PI / 2, 0, 0],
       });
@@ -646,7 +672,7 @@ export const WALL_DRESSING: readonly PropModel[] = [
   {
     // A grate over a dark duct.
     build(b) {
-      b.add("plain", box(0.6, 0.62, 0.02), "#1d1a28", { at: [0, 0.62, 0.012] });
+      b.add("plain", box(0.6, 0.62, 0.02), "#1b1716", { at: [0, 0.62, 0.012] });
       for (let i = -2; i <= 2; i++)
         b.add("iron", tube(0.02, 0.02, 0.64, 6), IRON, { at: [i * 0.12, 0.62, 0.05] });
       b.add("iron", box(0.66, 0.045, 0.045), IRON, { at: [0, 0.62, 0.055] });

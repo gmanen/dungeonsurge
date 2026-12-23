@@ -8,9 +8,9 @@ import { join } from "node:path";
 import { chromium } from "playwright-core";
 
 const VIEWS = {
-  archive: "scene=archive&q=1&r=-3.4&zoom=3.2",
-  dark: "scene=archive&q=-1&r=0&zoom=3.2",
-  close: "scene=archive&q=2.4&r=-4&zoom=6",
+  archive: "scene=archive&q=1&r=-1.9&zoom=3.4",
+  dark: "scene=archive&q=2&r=0&zoom=5",
+  close: "scene=archive&q=1.4&r=-3.2&zoom=6",
   room: "q=0&r=-1&zoom=1.8",
   floor: "q=1&r=-1&zoom=4",
   wall: "q=2&r=-5&zoom=4",
