@@ -127,7 +127,7 @@ What the work on Brakk taught:
 
 ## What Thessaly taught
 
-![Thessaly: test stand, casting in the archive, and close up](images/thessaly.jpg)
+![Thessaly: on the test stand, in the archive room, and close up](images/thessaly.jpg)
 
 Thessaly, the evoker, is the first character drawn on their own instead of put
 together from shared parts. Everything about her is in `tools/kit/thessaly.py`,
@@ -194,7 +194,9 @@ the stiffness than any detail did.
 
 **Light.** One foot shadow under each figure ties it to the floor. Away from fires
 characters are a little darker than their paint. Pale skin is held back next to a
-lamp, or it burns out (`cel.ts`).
+lamp, or it burns out (`cel.ts`). The renderer's tone mapping makes dark
+colours garish; `keepDarks` (`lamplight.ts`) gives part of that back, so check a
+costume's colours in the room and not only in the paint.
 
 **An image model as a critic.** Give it a picture of our own model and ask for the
 same pose as a finished animated drawing. What it changes is a list of what is

@@ -45,8 +45,13 @@ const ARCHIVE: Array<[string, number, number]> = [
   ["crate", 3, 1],
   ["pier", 3, 0],
   ["wall-lantern", 2, 2],
+  ["wall-lantern", 3, -3],
+  ["wall-lantern", 3, 0],
   ["crate", -3, -1],
   ["papers", 0, -2],
+  ["rug", -2, 0],
+  ["fallen-bookcase", 2, 1],
+  ["buttress", -2, -2],
 ];
 
 const props: PropPlacement[] = (

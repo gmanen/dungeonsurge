@@ -550,6 +550,42 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
   },
   "stairs-up": STAIRS_UP,
   pier: { angled: 0.5, build: (b) => void b.worn("pier") },
+  buttress: { wall: true, build: (b) => void b.worn("buttress", { at: [0, 0, -0.866] }) },
+  "fallen-bookcase": {
+    angled: 0.9,
+    build(b) {
+      b.worn("bookcase-fallen");
+      // What slid off its shelves.
+      for (let i = 0; i < 9; i++)
+        book(b, i % 6, {
+          at: [
+            (scatter(i, 921) - 0.5) * 1.5,
+            i % 4 === 0 ? 0.09 : 0.034,
+            1.12 + scatter(i, 922) * 0.45,
+          ],
+          turn: [0, scatter(i, 923) * 6.28, Math.PI / 2],
+        });
+    },
+  },
+  rug: {
+    angled: 0.55,
+    build(b) {
+      // Trodden thin, one end frayed and turned over.
+      for (const side of hanging(1.5, 2.3, (v, x, down) => {
+        const z = down - 1.15;
+        const ruck = Math.exp(-(((z + x * 0.4 - 0.35) / 0.09) ** 2));
+        const lift = Math.max(0, x * 0.7 + z - 1.35);
+        const torn = (scatter(Math.round(x * 24), 931) - 0.4) * 0.07 * Math.max(0, Math.abs(z) - 1);
+        v.set(x + Math.sin(z * 2.2) * 0.03, 0.008 + ruck * 0.035 + lift * lift * 1.1, z + torn);
+        const rim = Math.max(Math.abs(x) / 0.75, Math.abs(z) / 1.15);
+        const band = rim > 0.78 && rim < 0.86;
+        const worn = 0.75 + 0.25 * lumps(x * 3, 0, z * 3, 933);
+        const middle = Math.abs(x) * 1.5 + Math.abs(z) < 0.62;
+        return worn * (band ? 0.45 : middle ? 0.7 : 1) * (1 - ruck * 0.15);
+      }))
+        b.add("cloth", side, "#94574a");
+    },
+  },
   papers: {
     variants: 2,
     build(b, variant) {
@@ -564,7 +600,7 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
           const line = Math.abs(x) < 0.085 && down > 0.04 && down < 0.2 + roll(2) * 0.08;
           return line && Math.sin(down * 165) > 0.45 ? 0.45 : 1;
         }))
-          b.add("plain", side, roll(3) < 0.4 ? "#b5a27c" : "#c8b78f", {
+          b.add("plain", side, roll(3) < 0.4 ? "#94866a" : "#a59879", {
             at: [(roll(4) - 0.5) * 1.2, 0, (roll(5) - 0.5) * 1.1],
             turn: [0, roll(6) * 6.28, 0],
           });

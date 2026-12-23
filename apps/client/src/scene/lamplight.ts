@@ -18,15 +18,16 @@ import {
   type Vector3,
   type WebGLProgramParametersWithUniforms,
 } from "three";
+import { BEAM_TURN } from "./turns.ts";
 
 /** What a surface's colour is multiplied with (linear light). */
-const HOT = "vec3(3.4, 2.75, 2.0)";
-const AMBER = "vec3(1.24, 0.91, 0.69)";
-const FAINT = "vec3(0.23, 0.185, 0.155)";
-const PALE = "vec3(1.75, 2.0, 2.15)";
+const HOT = "vec3(2.35, 1.6, 1.05)";
+const AMBER = "vec3(0.95, 0.62, 0.43)";
+const FAINT = "vec3(0.16, 0.11, 0.09)";
+const PALE = "vec3(1.5, 1.6, 1.58)";
 /** In the dark: what faces the sky, and what does not. */
-const NIGHT_UP = "vec3(0.185, 0.205, 0.265)";
-const NIGHT_SIDE = "vec3(0.105, 0.115, 0.15)";
+const NIGHT_UP = "vec3(0.066, 0.059, 0.066)";
+const NIGHT_SIDE = "vec3(0.045, 0.04, 0.045)";
 
 /** How a lamp's reach (in scene units) is written into its light's `distance`, which figures are lit by too. */
 export const reachOf = (radius: number): number => radius * 3 + 4;
@@ -43,14 +44,27 @@ export const createShaft = (): Shaft => ({
   lean: { value: new Vector2() },
 });
 
-/** Below 1 inside the shaft. Stones have fallen out of the roof: the hole is ragged, but no edge of it is straight. */
+/**
+ * Below 1 inside the shaft. A roof does not open in one neat hole: light comes
+ * through where stones are gone, past what is left of the beams.
+ */
 const HOLE = /* glsl */ `
+  float dsGap(vec2 p, vec2 at, float wide, float salt) {
+    p -= at;
+    float a = atan(p.y, p.x);
+    float rim = 0.88 + 0.12 * sin(a * 2.0 + salt) + 0.09 * sin(a * 3.0 + salt * 2.3) + 0.06 * sin(a * 5.0 + salt * 0.7);
+    rim += 0.03 * sin(a * 9.0 + sin(a * 4.0) * 1.5);
+    return length(p) / (rim * wide);
+  }
   float dsHole(vec2 from) {
     vec2 p = from / uShaft.z;
-    float a = atan(p.y, p.x);
-    float rim = 0.9 + 0.1 * sin(a * 2.0 + 0.7) + 0.075 * sin(a * 3.0 + 2.1) + 0.05 * sin(a * 5.0 + 0.4);
-    rim += 0.022 * sin(a * 9.0 + sin(a * 4.0) * 1.5) + 0.007 * sin(a * 17.0 + 2.0);
-    return length(p) / rim;
+    float gap = dsGap(p, vec2(-0.08, 0.04), 0.76, 0.7);
+    gap = min(gap, dsGap(p, vec2(0.72, -0.42), 0.34, 2.9));
+    gap = min(gap, dsGap(p, vec2(-0.5, 0.82), 0.27, 4.4));
+    gap = min(gap, dsGap(p, vec2(0.66, 0.52), 0.17, 1.7));
+    // A beam across it, not quite straight.
+    float beam = abs(dot(p, vec2(0.52, 0.85)) - 0.5 + 0.035 * sin(p.x * 5.0 + 1.0));
+    return max(gap, 1.2 - max(0.0, beam - 0.035) * 9.0);
   }`;
 
 const PARS = /* glsl */ `
@@ -65,8 +79,9 @@ float dsFar = 0.0;
 float dsMoon = 0.0;
 // There are lights to go through.
 #define RE_Direct
-void dsFire(const in float reach, const in float away, const in float facing, const in float shadow, const in float strength) {
-  float near = max(0.0, 1.0 - away / reach);
+void dsFire(const in float reach, const in float away, const in float facing, const in float shadow, const in float strength, const in float level) {
+  // Walls drink the light in; the floor gets less of it.
+  float near = max(0.0, 1.0 - away / (reach * (1.0 - 0.26 * level))) * (1.0 - 0.16 * level);
   float turned = smoothstep(-0.15, 0.75, facing);
   dsLamp = max(dsLamp, near * (0.25 + 0.75 * turned) * shadow * strength);
   float far = max(0.0, 1.0 - away / (reach * 2.1));
@@ -100,7 +115,7 @@ const LIGHTS =
       // How high it hangs counts for less than how far off it is: a torch held up still lights the floor.
       vec3 dsAloft = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
       dsTo -= dsAloft * dot(dsTo, dsAloft) * 0.6;
-      dsFire(dsReach, length(dsTo), dot(dsForm, directLight.direction), directLight.color.r, dsBurn);
+      dsFire(dsReach, length(dsTo), dot(dsForm, directLight.direction), directLight.color.r, dsBurn, max(0.0, dot(dsForm, dsAloft)));
     }` +
   REST.join(CALL)
     .replace(
@@ -125,7 +140,8 @@ export function lampShader(shader: WebGLProgramParametersWithUniforms, shaft: Sh
     "vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;",
     /* glsl */ `
     // The edges between the tones wander a little, as a brush would leave them.
-    float dsBrush = (sin(vGround.x * 5.1 + sin(vGround.y * 3.7 + vHigh * 4.0)) + sin(vGround.y * 6.3 + vHigh * 5.0 + sin(vGround.x * 4.3))) * 0.014;
+    float dsBrush = (sin(vGround.x * 5.1 + sin(vGround.y * 3.7 + vHigh * 4.0)) + sin(vGround.y * 6.3 + vHigh * 5.0 + sin(vGround.x * 4.3))) * 0.02;
+    dsBrush += (sin(vGround.x * 13.0 + sin(vGround.y * 9.0) * 1.6 + vHigh * 7.0) + sin(vGround.y * 17.0 - vHigh * 11.0 + sin(vGround.x * 11.0))) * 0.008;
     float dsV = dsLamp + dsBrush * step(0.02, dsLamp);
     float dsW = fwidth(dsV) * 0.6 + 0.012;
     float dsSky = smoothstep(0.3, 0.5, dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)));
@@ -139,7 +155,7 @@ export function lampShader(shader: WebGLProgramParametersWithUniforms, shaft: Sh
       float dsPale = (1.0 - smoothstep(0.965, 0.995, dsIn) * 0.6 - smoothstep(1.02, 1.1, dsIn) * 0.4) * dsMoon;
       dsLight = mix(dsLight, max(dsLight, ${PALE}), dsPale * uShaft.w);
       // What it lights up throws some of it back.
-      dsLight += vec3(0.16, 0.19, 0.24) * uShaft.w * (1.0 - smoothstep(0.8, 2.6, dsIn)) * (1.0 - dsPale);
+      dsLight += vec3(0.05, 0.06, 0.072) * uShaft.w * (1.0 - smoothstep(0.8, 2.6, dsIn)) * (1.0 - dsPale);
     }
     // Where a shape turns sharply, a board's edge or a stone's, runs a drawn
     // line: the colour of the thing itself, darkened.
@@ -150,6 +166,26 @@ export function lampShader(shader: WebGLProgramParametersWithUniforms, shaft: Sh
     dsInk = max(dsInk, smoothstep(0.86, 0.94, 1.0 - abs(normalize(vNormal).z)));
     dsInk *= 1.0 - 0.35 * smoothstep(0.5, 0.9, dsV);
     vec3 outgoingLight = diffuseColor.rgb * dsLight * mix(vec3(1.0), vec3(0.2, 0.13, 0.13), dsInk);`,
+  );
+  shader.fragmentShader = keepDarks(shader.fragmentShader);
+}
+
+/**
+ * The tone mapping takes the darks' weakest colour away, so that dark stone turns
+ * orange and dark cloth garish. What it will take, or a `share` of it, is added first.
+ */
+export function keepDarks(fragment: string, share = 1): string {
+  return fragment.replace(
+    "#include <tonemapping_fragment>",
+    /* glsl */ `
+    #ifdef TONE_MAPPING
+    {
+      float dsLeast = max(0.0, min(gl_FragColor.r, min(gl_FragColor.g, gl_FragColor.b)) * toneMappingExposure);
+      float dsBack = dsLeast < 0.04 ? sqrt(dsLeast / 6.25) - dsLeast : 0.04;
+      gl_FragColor.rgb += dsBack * ${share.toFixed(2)} / toneMappingExposure;
+    }
+    #endif
+    #include <tonemapping_fragment>`,
   );
 }
 
@@ -183,14 +219,13 @@ export function createBeam(shaft: Shaft, time: IUniform<number>): Mesh {
         #include <colorspace_fragment>
       }`,
     blending: AdditiveBlending,
-    transparent: true,
     depthWrite: false,
     // It would end in a line where it goes through something.
     depthTest: false,
   });
+  material.userData.turn = BEAM_TURN;
   const beam = new Mesh(new PlaneGeometry(1, 1, 1, 8), material);
   beam.frustumCulled = false;
-  beam.renderOrder = 18;
   return beam;
 }
 

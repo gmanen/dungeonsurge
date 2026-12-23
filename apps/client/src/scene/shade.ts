@@ -18,7 +18,8 @@ import {
 } from "three";
 import type { Hex } from "@dungeonsurge/core";
 import { celLine, celShader, type CelKind } from "./cel.ts";
-import { lampShader, type Shaft } from "./lamplight.ts";
+import { keepDarks, lampShader, type Shaft } from "./lamplight.ts";
+import { FIGURE_TURN } from "./turns.ts";
 
 export interface FogField {
   /** Axial bounds of the hexes that will be set. */
@@ -115,6 +116,7 @@ export function createFogField(shaft: Shaft): FogField {
     patch(material, extras) {
       const outline = extras?.outline;
       const cel = extras?.cel;
+      if (extras) material.userData.turn = FIGURE_TURN;
       material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
         Object.assign(shader.uniforms, { uFog, uFogOn, uFogGrid, uMemory });
         const place = !extras && material instanceof MeshLambertMaterial;
@@ -148,7 +150,10 @@ export function createFogField(shaft: Shaft): FogField {
               vHigh = ground.y;
             }`,
           );
-        if (cel && outline === undefined) celShader(shader, cel);
+        if (cel && outline === undefined) {
+          celShader(shader, cel);
+          shader.fragmentShader = keepDarks(shader.fragmentShader, 0.6);
+        }
         shader.fragmentShader = shader.fragmentShader
           .replace(
             "#include <common>",

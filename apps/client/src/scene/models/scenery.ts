@@ -158,25 +158,25 @@ export interface PropModel {
   used?(b: SceneryBuilder): void;
 }
 
-export const STONE = "#a89c98";
-export const PALE = "#c4b8b4";
+export const STONE = "#a0968c";
+export const PALE = "#b0a699";
 /** Warm like most of the masonry's blocks: what breaks off a wall looks like the wall. */
-export const WARM_STONE = "#b89a86";
-export const DARK_STONE = "#7d767a";
+export const WARM_STONE = "#ab9785";
+export const DARK_STONE = "#78716a";
 export const OAK = "#a8693c";
 export const DARK_OAK = "#6e4428";
 export const PALE_WOOD = "#c08850";
 export const IRON = "#4a4748";
 export const LIGHT_IRON = "#7a7674";
 export const GOLD = "#e0aa38";
-export const BONE = "#cfc09a";
+export const BONE = "#a3957a";
 export const CLOTH = "#a02c34";
 
 /** A fragment of a block, about a unit across: split faces, no two alike. `detail`: how finely it is made. */
 export const chunk = (salt: number, flat = 0.62, detail = 3): BufferGeometry =>
   boulder(salt, flat, detail);
 
-const RUBBLE = [WARM_STONE, STONE, WARM_STONE, "#a99aa2"] as const;
+const RUBBLE = [WARM_STONE, STONE, WARM_STONE, "#a0968c"] as const;
 
 export const stones = (
   b: SceneryBuilder,
@@ -228,7 +228,7 @@ export const stain = (
   );
 };
 
-const MOSSES = ["#4f5a34", "#5f6a3e", "#414c30"] as const;
+const MOSSES = ["#4a4a34", "#54523a", "#40422f"] as const;
 
 /** Moss: a few stains over each other, thickest in the middle. */
 export const moss = (
@@ -404,6 +404,6 @@ export const web = (b: SceneryBuilder, at: Triple, u: Triple, v: Triple): void =
       [0, 1, 0],
       [0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1],
     ),
-    "#ffffff",
+    "#a8a29a",
   );
 };
