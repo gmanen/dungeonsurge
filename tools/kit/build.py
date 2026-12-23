@@ -10,12 +10,13 @@ while working on one.
 
 import pickle
 import sys
+import tempfile
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent.parent / "apps/client/public/characters/people.glb"
-KEPT = Path("/tmp/dungeonsurge-kit")
+KEPT = Path(tempfile.gettempdir()) / "dungeonsurge-kit"
 
 
 def make(name):
