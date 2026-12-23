@@ -16,6 +16,7 @@ import {
   type WebGLProgramParametersWithUniforms,
 } from "three";
 import type { Hex } from "@dungeonsurge/core";
+import { celLine, celShader, type CelKind } from "./cel.ts";
 
 export interface FogField {
   /** Axial bounds of the hexes that will be set. */
@@ -36,6 +37,8 @@ export interface FigureShade {
   fade: IUniform<number>;
   /** Pushes the surface out along its normals: the dark hull that outlines a figure. */
   outline?: number;
+  /** Cel shading for this kind of painted surface (cel.ts), or its outline. */
+  cel?: CelKind;
 }
 
 /** Values glide at this rate per second. */
@@ -109,6 +112,7 @@ export function createFogField(): FogField {
     },
     patch(material, extras) {
       const outline = extras?.outline;
+      const cel = extras?.cel;
       material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
         Object.assign(shader.uniforms, { uFog, uFogOn, uFogGrid, uMemory });
         if (extras) Object.assign(shader.uniforms, { uTint: extras.tint, uFade: extras.fade });
@@ -124,7 +128,7 @@ export function createFogField(): FogField {
             "#include <begin_vertex>",
             `#include <begin_vertex>
             ${extras ? "vGlow = glow;" : ""}
-            ${outline !== undefined ? `transformed += hull * ${outline.toFixed(4)};` : ""}`,
+            ${outline === undefined ? "" : cel ? celLine(cel) : `transformed += hull * ${outline.toFixed(4)};`}`,
           )
           .replace(
             "#include <project_vertex>",
@@ -137,6 +141,7 @@ export function createFogField(): FogField {
               vGround = (modelMatrix * ground).xz;
             }`,
           );
+        if (cel && outline === undefined) celShader(shader, cel);
         shader.fragmentShader = shader.fragmentShader
           .replace(
             "#include <common>",
@@ -165,17 +170,17 @@ export function createFogField(): FogField {
           .replace(
             "#include <opaque_fragment>",
             `${
-              extras && outline === undefined
+              extras && outline === undefined && !cel
                 ? `{
               // Next to a fire the light is held back, or pale clothes and skin would bleach.
               vec3 lit = outgoingLight / max(diffuseColor.rgb, vec3(0.06));
               float most = max(lit.r, max(lit.g, lit.b));
               if (most > ${BRIGHTEST}) outgoingLight *= (${BRIGHTEST} + (most - ${BRIGHTEST}) * 0.12) / most;
             }
-            outgoingLight += diffuseColor.rgb * vGlow * 2.2;
             outgoingLight += diffuseColor.rgb * pow(1.0 - clamp(normal.z, 0.0, 1.0), 3.0) * 0.35;`
                 : ""
             }
+            ${extras && outline === undefined ? "outgoingLight += diffuseColor.rgb * vGlow * 2.2;" : ""}
             ${extras ? "outgoingLight = mix(outgoingLight, uTint.rgb, uTint.a);" : ""}
             if (uFogOn > 0.5) {
               float r = vGround.y / 1.5;
@@ -187,7 +192,7 @@ export function createFogField(): FogField {
             #include <opaque_fragment>`,
           );
       };
-      const key = `ds-${extras ? "figure" : "place"}-${outline ?? "surface"}`;
+      const key = `ds-${extras ? "figure" : "place"}-${outline ?? "surface"}-${cel ?? ""}`;
       material.customProgramCacheKey = () => key;
       return material;
     },

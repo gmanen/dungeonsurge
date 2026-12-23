@@ -1,0 +1,130 @@
+/**
+ * Cel shading for characters with painted textures. One key light (the first
+ * directional one, the moon) splits a surface into two flat tones. The dark
+ * one is the paint times a warm or violet tint, never grey. Fires do not
+ * shade: they tint, and light the edge that faces them. Skin, face, hair and
+ * cloth each have their own settings. `shade.ts` adds fog, tint and fading.
+ */
+import { ShaderChunk, type WebGLProgramParametersWithUniforms } from "three";
+
+export type CelKind = "face" | "skin" | "hair" | "cloth";
+
+interface CelSettings {
+  /** What the paint is multiplied with in the dark tone (linear light). */
+  shade: readonly [number, number, number];
+  /** Where the edge between the tones lies: 0 a quarter turn from the light, lower lights more. */
+  edge: number;
+  /** Half the width of that edge. */
+  soft: number;
+  /** How bright the edge of the figure lights up. */
+  rim: number;
+  /** Outline: the paint times this. */
+  line: readonly [number, number, number];
+  /** Outline width, as a share of the common one. */
+  width: number;
+}
+
+export const CEL: Readonly<Record<CelKind, CelSettings>> = {
+  face: {
+    shade: [0.8, 0.46, 0.47],
+    edge: -0.62,
+    soft: 0.03,
+    rim: 0.1,
+    line: [0.3, 0.1, 0.09],
+    width: 0.7,
+  },
+  skin: {
+    shade: [0.8, 0.46, 0.47],
+    edge: 0.2,
+    soft: 0.025,
+    rim: 0.15,
+    line: [0.3, 0.1, 0.09],
+    width: 0.8,
+  },
+  hair: {
+    shade: [0.5, 0.3, 0.4],
+    edge: 0.4,
+    soft: 0.03,
+    rim: 0.4,
+    line: [0.16, 0.08, 0.1],
+    width: 0.7,
+  },
+  cloth: {
+    shade: [0.42, 0.33, 0.52],
+    edge: 0.34,
+    soft: 0.02,
+    rim: 0.3,
+    line: [0.12, 0.07, 0.1],
+    width: 1,
+  },
+};
+
+/** Light on the bright tone where no fire is near. */
+const LEVEL = "0.92";
+
+const vec3 = (v: readonly [number, number, number]): string =>
+  `vec3(${v.map((x) => x.toFixed(4)).join(", ")})`;
+
+const PARS = (s: CelSettings): string => /* glsl */ `
+varying vec3 vViewPosition;
+struct ToonMaterial { vec3 diffuseColor; };
+/** x: how lit by the key light; yzw: the fires' light. */
+vec4 celLight = vec4(0.0);
+bool celKey = false;
+void RE_Direct_Cel(const in IncidentLight light, const in vec3 p, const in vec3 n, const in vec3 v, const in vec3 cc, const in ToonMaterial m, inout ReflectedLight r) {
+  float facing = dot(n, light.direction);
+  if (celKey) {
+    float w = ${s.soft.toFixed(4)} + fwidth(facing) * 0.5;
+    celLight.x = max(celLight.x, smoothstep(${s.edge.toFixed(4)} - w, ${s.edge.toFixed(4)} + w, facing));
+  } else {
+    celLight.yzw += light.color * (0.45 + 0.55 * smoothstep(-0.05, 0.05, facing));
+  }
+}
+void RE_IndirectDiffuse_Cel(const in vec3 irradiance, const in vec3 p, const in vec3 n, const in vec3 v, const in vec3 cc, const in ToonMaterial m, inout ReflectedLight r) {}
+#define RE_Direct RE_Direct_Cel
+#define RE_IndirectDiffuse RE_IndirectDiffuse_Cel
+`;
+
+/** The same loops over the lights, told when the directional ones begin. */
+const DIRECTIONAL = "#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )";
+const LIGHTS = ShaderChunk.lights_fragment_begin.replace(
+  DIRECTIONAL,
+  `celKey = true;\n${DIRECTIONAL}`,
+);
+if (!LIGHTS.includes("celKey")) throw new Error("three.js changed its light loops: see cel.ts");
+
+/** Turns a toon material's shader into the cel shader of one kind of surface. */
+export function celShader(shader: WebGLProgramParametersWithUniforms, kind: CelKind): void {
+  const s = CEL[kind];
+  shader.fragmentShader = shader.fragmentShader
+    .replace("#include <lights_toon_pars_fragment>", PARS(s))
+    .replace("#include <lights_fragment_begin>", LIGHTS)
+    .replace(
+      "vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;",
+      /* glsl */ `
+      vec3 paint = diffuseColor.rgb;
+      // Fires warm the colour more than they brighten it, however near.
+      float fire = max(celLight.y, max(celLight.z, celLight.w));
+      vec3 warm = fire > 0.0 ? celLight.yzw / fire : vec3(1.0);
+      float near = fire / (fire + 2.2);
+      vec3 lamp = ${LEVEL} * mix(vec3(1.0), warm * 0.45 + 0.65, near) * (1.0 + 0.22 * near);
+      vec3 outgoingLight = paint * mix(${vec3(s.shade)}, vec3(1.0), celLight.x) * lamp;
+      float edgeOn = 1.0 - saturate(dot(normal, geometryViewDir));
+      float rim = smoothstep(0.62, 0.7, edgeOn) * (0.25 + 0.75 * celLight.x);
+      outgoingLight += paint * lamp * rim * ${s.rim.toFixed(3)};`,
+    );
+}
+
+/**
+ * The outline's vertices: about as thick on the screen from any distance, a
+ * little thicker close up, never a slab. `common` is in shares of the
+ * screen's height.
+ */
+export function celLine(kind: CelKind): string {
+  const w = CEL[kind].width;
+  return /* glsl */ `{
+    float away = isPerspectiveMatrix(projectionMatrix) ? -(modelViewMatrix * vec4(position, 1.0)).z : 1.0;
+    float screen = 2.0 * away / projectionMatrix[1][1];
+    transformed += hull * clamp(screen * 0.0013, 0.0016, 0.011) * ${w.toFixed(3)};
+  }`;
+}

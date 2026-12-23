@@ -11,6 +11,7 @@ import {
   Bone,
   BufferAttribute,
   BufferGeometry,
+  Color,
   DoubleSide,
   FrontSide,
   Group,
@@ -28,6 +29,7 @@ import {
 } from "three";
 import type { GLTFLoaderPlugin, GLTFParser } from "three/addons/loaders/GLTFLoader.js";
 import type { VRM, VRMHumanBoneName } from "@pixiv/three-vrm";
+import { CEL, type CelKind } from "../cel.ts";
 import type { FigureInk, FigureMaterials, Rig } from "../rig.ts";
 import { dye, KIT_FILE, kitParts, pickParts, SHUT, type KitLook } from "./kit.ts";
 
@@ -37,11 +39,6 @@ const TALL = 2;
 const CROWN = 1.16;
 /** Drawn a little larger than life: from the game's camera, faces are small. */
 const HEAD = 1.2;
-/** Light of its own, so that skin, hair and pale cloth keep their colours by night. */
-const OWN_LIGHT = 0x7a7c88;
-const FACE_LIGHT = 0x9a9498;
-/** How far the outline stands off the surface, as a share of the coded figures' outline. */
-const LINE = 0.4;
 /** From the wrist to the middle of the closed hand. */
 const GRIP = 0.075;
 
@@ -142,6 +139,13 @@ const isPaint = (m: MeshStandardMaterial): boolean => m.transparent;
 const isFace = (m: MeshStandardMaterial): boolean =>
   /Face|Eye/.test(m.name) || m.userData.face === true;
 
+/** Which settings of the cel shader a material takes. */
+function kindOf(m: MeshStandardMaterial): CelKind {
+  if (isFace(m)) return "face";
+  if (/hair/i.test(m.name)) return "hair";
+  return /skin|body/i.test(m.name) ? "skin" : "cloth";
+}
+
 /** The game's light, fog and outline on the model's own textures. */
 function dress(
   vrm: VRM,
@@ -159,20 +163,17 @@ function dress(
     const from = mesh.material as MeshStandardMaterial;
     const paint = isPaint(from);
     const cut = paint ? 0.02 : 0.5;
+    const cel = kindOf(from);
     if (look) dye(from, look);
     const body = ink.fog.patch(
       new MeshToonMaterial({
         map: from.map,
-        gradientMap: ink.steps,
-        color: 0xa8a6b0,
-        emissive: isFace(from) ? FACE_LIGHT : OWN_LIGHT,
-        emissiveMap: from.map,
         side: from.side === DoubleSide ? DoubleSide : FrontSide,
         alphaTest: cut,
         transparent: paint,
         depthWrite: !paint,
       }),
-      { tint, fade },
+      { tint, fade, cel },
     );
     mesh.material = body;
     mesh.castShadow = !paint;
@@ -183,11 +184,11 @@ function dress(
     const line = ink.fog.patch(
       new MeshBasicMaterial({
         map: body.map,
-        color: 0x120d12,
+        color: new Color(...CEL[cel].line),
         side: BackSide,
         alphaTest: cut,
       }),
-      { tint: { value: new Vector4(0, 0, 0, 0) }, fade, outline: 0.016 * LINE },
+      { tint: { value: new Vector4(0, 0, 0, 0) }, fade, outline: 0, cel },
     );
     made.push(line);
     const { _hull: own, normal } = mesh.geometry.attributes;
@@ -220,6 +221,15 @@ export async function loadCharacter(
       if (name.startsWith("face:")) lids.push({ mesh: o, shut: name.endsWith(SHUT) });
     });
   const skins = dress(vrm, ink, materials, typeof source === "string" ? null : source);
+  // What it holds is drawn like the rest of it.
+  ink.fog.patch(materials.body, { tint: materials.tint, fade: materials.fade, cel: "cloth" });
+  ink.fog.patch(materials.line, {
+    tint: { value: new Vector4(0, 0, 0, 0) },
+    fade: materials.fade,
+    outline: 0,
+    cel: "cloth",
+  });
+  materials.body.needsUpdate = materials.line.needsUpdate = true;
   const { humanoid } = vrm;
 
   // --- the figure's bones, where the model's joints are -----------------------------
