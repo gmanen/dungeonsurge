@@ -65,7 +65,7 @@ The original's ideas imply two different things, and this is the key choice for 
 
 ## Open questions for cartography
 
-- [Q11] Surveying cost: time, AP, supplies, or a mini-game? Should combat interrupt it?
+- [Q11] Surveying cost: time, supplies, or a mini-game? Should combat interrupt it?
 - [Q12] What happens to an outdated map: unusable, still runnable as a "historical" instance with lower rewards, or updatable by re-surveying?
 - [Q13] Guide or instance (recommendation: instance).
 - Can the main character's job choices boost cartography (for example a scout-type job surveys faster)?

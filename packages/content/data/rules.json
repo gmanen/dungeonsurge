@@ -36,12 +36,8 @@
   },
   "run": {
     "minutes": {
-      "move": 3,
-      "fight": 5,
-      "fightSecondsPerMinute": 20,
       "rest": 30,
-      "survey": 5,
-      "baseline": 30
+      "survey": 5
     },
     "downedHpAfterWin": 0.25,
     "fleeLootLost": 0.5,

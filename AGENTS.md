@@ -1,6 +1,6 @@
 # Agent instructions
 
-Dungeon Surge is a dungeon-crawler with turn-based hex combat, job trees,
+Dungeon Surge is a dungeon-crawler with action combat, job trees,
 crafting and a living dungeon. This repo is built mostly by coding agents;
 Guillaume owns design decisions, playtesting and taste.
 
@@ -12,7 +12,7 @@ Guillaume owns design decisions, playtesting and taste.
 - `docs/design/12-milestones-and-roadmap.md`: what the current milestone
   includes and, as important, what it excludes.
 - `docs/architecture.md`: how the code is organised and the contracts between
-  its parts (combat state, commands, events).
+  its parts (combat state, input, events).
 - `docs/art/anime-characters.md`: how characters and equipment are modelled,
   painted and shaded. Read it before changing how they look.
 
@@ -20,12 +20,12 @@ Current milestone: **M1, combat sandbox** (M0, foundations, is this setup).
 
 ## Layout
 
-| Path               | What                                                                                                 |
-| ------------------ | ---------------------------------------------------------------------------------------------------- |
-| `packages/content` | Game data (`data/*.json`), Zod schemas, cross-file validation, lookups.                              |
-| `packages/core`    | Pure rules: combat engine, character builds, AI, simulation. Deterministic.                          |
-| `apps/client`      | Vite + three.js browser client (isometric 3D). Renders core state and sends commands; no rules here. |
-| `docs/design`      | Design docs split from the GDD.                                                                      |
+| Path               | What                                                                                                |
+| ------------------ | --------------------------------------------------------------------------------------------------- |
+| `packages/content` | Game data (`data/*.json`), Zod schemas, cross-file validation, lookups.                             |
+| `packages/core`    | Pure rules: combat engine, character builds, AI, simulation. Deterministic.                         |
+| `apps/client`      | Vite + three.js browser client (isometric 3D). Draws core state and passes on input; no rules here. |
+| `docs/design`      | Design docs split from the GDD.                                                                     |
 
 ## Rules
 
@@ -42,15 +42,15 @@ Current milestone: **M1, combat sandbox** (M0, foundations, is this setup).
 4. **Core stays pure.** `core` must not import from `client`, the DOM, three.js or
    Node APIs. State must be serialisable (plain objects, no classes with hidden
    state), for saves and future server validation (D1). A fight changes only
-   through `applyCommand`, and every change emits a `CombatEvent`.
-5. **Keep combat model-agnostic where cheap (D17).** Describe skills by target,
-   range, area, cooldown and scaled attributes, so a different combat client
-   could reuse them.
+   through `stepCombat`, and every change emits a `CombatEvent`.
+5. **One combat (D36).** Fights are fully action, everywhere. Skills are moves
+   described in data (shape, reach, power, cooldown, statuses); nothing in code
+   names a skill, a status or a monster.
 6. **Tests with every rule.** Each combat or progression rule gets a Vitest test
-   that states it in game terms ("a spear hits two hexes away"). Use the helpers
-   in `packages/core/test/helpers.ts`.
+   that states it in game terms ("a blow passes through a dodge"). Use the helpers
+   in `packages/core/test/combat/helpers.ts`.
 7. **Errors the player sees are sentences.** A refused command or an illegal
-   build explains itself in plain words ("Brakk has already acted this turn.").
+   build explains itself in plain words ("Brakk can't wear the Leather Cap.").
 8. **Small changes.** One task, one focused PR. Update the matching design doc
    if behaviour or data shape changes; record new decisions in the decisions log
    only when Guillaume made them.

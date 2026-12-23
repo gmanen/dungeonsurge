@@ -32,17 +32,10 @@ export const CombatRulesSchema = z.strictObject({
 export const RunRulesSchema = z.strictObject({
   /** The run clock (D3), in minutes of dungeon time. */
   minutes: z.strictObject({
-    /** Walking into the next room. */
-    move: z.number().nonnegative(),
-    /** Each fight, plus one per `fightSecondsPerMinute` of fight time. */
-    fight: z.number().nonnegative(),
-    fightSecondsPerMinute: z.number().positive(),
     /** A rest (a ration, or a camp). */
     rest: z.number().nonnegative(),
     /** Surveying a room. */
     survey: z.number().nonnegative(),
-    /** About how long a run lasts (D16: about 30 minutes of play). Shown, not enforced. */
-    baseline: z.number().positive(),
   }),
   /** After a won fight, a downed character stands up with this share of max HP. */
   downedHpAfterWin: z.number().positive().max(1),
