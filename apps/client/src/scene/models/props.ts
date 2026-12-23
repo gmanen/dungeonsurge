@@ -24,15 +24,7 @@ import {
   type Placement,
   type Triple,
 } from "../shapes.ts";
-import {
-  boardColor,
-  boardedTop,
-  boundChest,
-  boundTorch,
-  nailedCrate,
-  stave,
-  stavedBarrel,
-} from "./carpentry.ts";
+import { boardColor, boardedTop, boundTorch, stave, stavedBarrel } from "./carpentry.ts";
 import {
   bottle,
   columnBase,
@@ -50,7 +42,6 @@ import { RELICS } from "./relics.ts";
 import { REMAINS } from "./remains.ts";
 import { STAIRS_UP } from "./stairs.ts";
 import {
-  BOOKS,
   CLOTH,
   DARK_OAK,
   DARK_STONE,
@@ -184,7 +175,7 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
             : 1;
         }))
           b.add("plain", side, "#e6d8b0", { at: [-0.12, 0.72, 0.06], turn: [0, 0.4, 0] });
-        book(b, BOOKS[0] as string, { at: [-0.42, 0.745, -0.1], turn: [0, 0.3, Math.PI / 2] });
+        book(b, 0, { at: [-0.3, 0.75, -0.1], turn: [0, 0.3, Math.PI / 2] });
         tankard(b, [0.14, 0.718, 0.17], 0.6);
         supper(b, [0.38, 0.718, 0.14]);
       } else {
@@ -230,72 +221,28 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
     wall: true,
     variants: 2,
     build(b, variant) {
-      b.add("wood", box(1.3, 1.85, 0.06), DARK_OAK, { at: [0, 0.95, -0.2] });
-      for (const x of [-0.66, 0.66])
-        b.add("wood", box(0.08, 1.95, 0.46), OAK, { at: [x, 0.97, 0] });
-      for (let shelf = 0; shelf < 5; shelf++) {
-        const y = 0.1 + shelf * 0.44;
-        b.add("wood", box(1.3, 0.06, 0.44), OAK, { at: [0, y, 0] });
-        if (shelf === 4) break;
-        for (let i = 0; i < 15; i++) {
-          if (scatter(i, shelf, variant + 40) < 0.24) continue;
-          const lean = scatter(i, shelf, variant + 41) < 0.2 ? 0.25 : 0;
-          const tall = 0.82 + scatter(i, shelf, 5) * 0.55;
-          book(b, BOOKS[Math.floor(scatter(i, shelf, variant + 42) * BOOKS.length)] as string, {
-            at: [-0.56 + i * 0.08, y + 0.03 + 0.12 * tall, 0.03 + scatter(i, shelf, 3) * 0.06],
-            turn: [0, 0, lean],
-            scale: [0.95 + scatter(i, shelf, 6) * 0.5, tall, 1.1],
-          });
-        }
-      }
-      b.add("wood", box(1.46, 0.1, 0.52), DARK_OAK, { at: [0, 1.98, 0] });
-      skull(b, 0.35, 2.14, 0.06, 0.3);
-      web(b, [-0.62, 1.9, 0.24], [0.8, 0, 0.02], [0, -0.8, 0.02]);
+      b.worn(`bookcase-${variant}`);
+      skull(b, 0.35, 2.15, 0.06, 0.3);
+      web(b, [-0.6, 1.9, 0.24], [0.8, 0, 0.02], [0, -0.8, 0.02]);
       if (variant) web(b, [0.62, 0.98, 0.24], [-0.5, 0, 0.02], [0, -0.45, 0.02]);
       // Books that fell and stayed.
-      book(b, BOOKS[1] as string, { at: [-0.3, 0.03, 0.45], turn: [0, 0.5, Math.PI / 2] });
-      book(b, BOOKS[4] as string, { at: [0.25, 0.03, 0.52], turn: [0, -0.9, Math.PI / 2] });
+      book(b, 1, { at: [-0.18, 0.035, 0.45], turn: [0, 0.5, Math.PI / 2] });
+      book(b, 4, { at: [0.36, 0.03, 0.52], turn: [0, -0.9, Math.PI / 2] });
     },
   },
   crate: {
     variants: 4,
     build(b, variant) {
-      const crate = (s: number, place: Placement, open = false) =>
-        nailedCrate(b, s, place, variant, open);
-      if (variant === 3) {
-        // Stove in: a corner still stands among its boards.
-        b.add("wood", box(0.72, 0.1, 0.72), DARK_OAK, { at: [0, 0.06, 0], turn: [0, 0.2, 0] });
-        b.add("wood", box(0.7, 0.5, 0.07), PALE_WOOD, {
-          at: [-0.07, 0.34, -0.32],
-          turn: [0, 0.2, 0],
+      // 0 a big and a small one, 1 a small one on a big one, 2 opened, 3 stove in.
+      b.worn(`crate-${variant}`);
+      if (variant !== 2) return;
+      // Bottles packed in straw.
+      straw(b, [0, 0.58, -0.05], 0.27, 60, 311);
+      for (let i = 0; i < 5; i++)
+        bottle(b, ["#3f6a4a", "#6a4a2c", "#3f6a4a", "#4a5a78", "#3f6a4a"][i] as string, {
+          at: [-0.18 + (i % 3) * 0.17, 0.48, -0.16 + Math.floor(i / 3) * 0.2],
+          turn: [(scatter(i, 312) - 0.5) * 0.4, 0, (scatter(i, 313) - 0.5) * 0.4],
         });
-        b.add("wood", box(0.07, 0.34, 0.5), OAK, { at: [-0.37, 0.27, 0.02], turn: [0, 0.2, 0.12] });
-        for (let i = 0; i < 6; i++)
-          b.add("wood", box(0.13, 0.04, 0.62), i % 2 ? PALE_WOOD : OAK, {
-            at: [0.1 + scatter(i, 141) * 0.4, 0.12 + i * 0.03, scatter(i, 142) * 0.6 - 0.1],
-            turn: [scatter(i, 143) * 0.5 - 0.1, scatter(i, 144) * 3, scatter(i, 145) * 0.4 - 0.2],
-          });
-        return;
-      }
-      if (variant === 2) {
-        // Opened: bottles packed in straw, the lid leaning on its side.
-        crate(0.72, { at: [0, 0.38, -0.05], turn: [0, 0.15, 0] }, true);
-        straw(b, [0, 0.6, -0.05], 0.27, 60, 311);
-        for (let i = 0; i < 5; i++)
-          bottle(b, ["#3f6a4a", "#6a4a2c", "#3f6a4a", "#4a5a78", "#3f6a4a"][i] as string, {
-            at: [-0.18 + (i % 3) * 0.17, 0.5, -0.16 + Math.floor(i / 3) * 0.2],
-            turn: [(scatter(i, 312) - 0.5) * 0.4, 0, (scatter(i, 313) - 0.5) * 0.4],
-          });
-        for (let i = 0; i < 4; i++)
-          b.add("wood", box(0.16, 0.7, 0.03), boardColor(i, 314), {
-            at: [0.52 + i * 0.008, 0.33, -0.3 + i * 0.17],
-            turn: [0, Math.PI / 2 + 0.05, 0.2],
-          });
-        return;
-      }
-      crate(0.72, { at: [-0.14, 0.38, -0.05], turn: [0, 0.15, 0] });
-      if (variant === 0) crate(0.46, { at: [0.48, 0.25, 0.32], turn: [0, 0.7, 0] });
-      if (variant === 1) crate(0.5, { at: [-0.1, 1.02, -0.05], turn: [0, 0.55, 0] });
     },
   },
   barrel: {
@@ -514,14 +461,14 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
   },
   chest: {
     wall: true,
-    build: (b) => boundChest(b, false, false),
-    used: (b) => boundChest(b, true, false),
+    build: (b) => void b.worn("chest"),
+    used: (b) => void b.worn("chest-open"),
   },
   hoard: {
     wall: true,
     build(b) {
       b.add("stone", box(1.4, 0.16, 1.1), DARK_STONE, { at: [0, 0.08, 0] });
-      boundChest(b, true, true);
+      b.worn("treasure-open");
       for (let i = 0; i < 60; i++) {
         const a = scatter(i, 71) * Math.PI * 2;
         const d = 0.2 + scatter(i, 72) * 0.5;
@@ -540,7 +487,7 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
     },
     used(b) {
       b.add("stone", box(1.4, 0.16, 1.1), DARK_STONE, { at: [0, 0.08, 0] });
-      boundChest(b, true, true);
+      b.worn("treasure-open");
     },
   },
   campfire: {

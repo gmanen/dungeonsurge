@@ -239,7 +239,7 @@ export const RELICS: Readonly<Record<string, PropModel>> = {
       }
       candle(b, 0.42, 0, 0.3, 0.2);
       candle(b, 0.34, 0, 0.4, 0.1);
-      book(b, "#2f5a7a", { at: [-0.4, 0.03, 0.34], turn: [0, 0.8, Math.PI / 2] });
+      book(b, 1, { at: [-0.28, 0.03, 0.34], turn: [0, 0.8, Math.PI / 2] });
       b.add("plain", box(0.2, 0.008, 0.26), "#e6d8b0", {
         at: [-0.12, 0.012, 0.52],
         turn: [0, 0.5, 0],

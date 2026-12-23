@@ -23,10 +23,21 @@ import {
   type Triple,
 } from "../shapes.ts";
 import { ROCK_TILES } from "../masonry.ts";
+import { wornParts } from "./worn.ts";
 
 /** What a part is made of: which material draws it. */
 export type Matter =
-  "stone" | "wood" | "iron" | "cloth" | "plain" | "glow" | "web" | "stain" | "shade" | "shine";
+  | "stone"
+  | "wood"
+  | "iron"
+  | "cloth"
+  | "leather"
+  | "plain"
+  | "glow"
+  | "web"
+  | "stain"
+  | "shade"
+  | "shine";
 
 export type Scenery = Partial<Record<Matter, BufferGeometry>>;
 
@@ -43,6 +54,7 @@ const UV_SCALE: Record<Matter, number> = {
   wood: 0.8,
   iron: 0.9,
   cloth: 1.5,
+  leather: 4.4,
   plain: 1,
   glow: 1,
   web: 1,
@@ -111,6 +123,13 @@ export class SceneryBuilder {
       grime(part);
     }
     parts.push(part);
+    return this;
+  }
+
+  /** A prop shaped in Blender, as it is: coloured, textured and shaded already. */
+  worn(name: string, place: Placement = {}): this {
+    for (const [matter, geometry] of wornParts(name))
+      (this.parts[matter] ??= []).push(put(geometry.clone(), place));
     return this;
   }
 
@@ -264,27 +283,12 @@ export const candle = (b: SceneryBuilder, x: number, y: number, z: number, h: nu
   b.add("glow", cone(0.016, 0.075, 8), "#ffc14a", { at: [x, y + h + 0.052, z] });
 };
 
-/** A book standing up, its spine towards +z: boards, pages, bands across the spine. */
-export const book = (b: SceneryBuilder, color: string, place: Placement): void => {
-  for (const x of [-1, 1])
-    b.add("plain", put(box(0.007, 0.24, 0.165), { at: [x * 0.0225, 0, -0.003] }), color, place);
-  b.add(
-    "plain",
-    put(tube(0.026, 0.026, 0.24, 10), { at: [0, 0, 0.072], scale: [1, 1, 0.55] }),
-    color,
-    place,
-  );
-  b.add("plain", put(box(0.04, 0.225, 0.15), { at: [0, 0, -0.004] }), "#cdbd96", place);
-  for (const y of [-0.075, 0.075])
-    b.add(
-      "iron",
-      put(tube(0.0275, 0.0275, 0.012, 10), { at: [0, y, 0.072], scale: [1, 1, 0.6] }),
-      GOLD,
-      place,
-    );
-};
+/** How many books there are to choose from, each bound and worn in its own way. */
+export const BOOKS = 6;
 
-export const BOOKS = ["#6e3230", "#34495a", "#3f5440", "#75603a", "#4c3c52", "#80503a"];
+/** A book standing up on the origin of `place`, its spine towards +z. */
+export const book = (b: SceneryBuilder, which: number, place: Placement): void =>
+  void b.worn(`book-${which % BOOKS}`, place);
 
 /** A long bone along y: thin in the shaft, two knuckles at each end. */
 export const bone = (b: SceneryBuilder, length: number, place: Placement, thick = 0.02): void => {

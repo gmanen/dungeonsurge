@@ -35,6 +35,7 @@ import {
   type Scenery,
 } from "./models/scenery.ts";
 import { CORNER_WEBS, FALLEN_BLOCKS, LITTER, WALL_TOPS, WALL_WEAR } from "./models/wear.ts";
+import { loadWorn, wornLoaded } from "./models/worn.ts";
 import { layWall, Soup, type FaceEnd } from "./masonry.ts";
 import type { FogField } from "./shade.ts";
 import { scatter } from "./shapes.ts";
@@ -134,6 +135,7 @@ export function placeMaterials(
   simple: boolean,
 ): PlaceMaterials {
   const surfaces = loadSurfaces(renderer, simple);
+  void loadWorn();
   const laid = (kind: SurfaceKind, { depth = 0, times = 0, metalness = 0 } = {}) =>
     lay(
       fog.patch(
@@ -156,6 +158,8 @@ export function placeMaterials(
       iron: laid("iron", { metalness: 0.35 }),
       wood: laid("timber"),
       cloth: laid("cloth"),
+      // Seen this small, the grain of a hide is that of a stone.
+      leather: laid("grain"),
       plain: fog.patch(new MeshLambertMaterial({ vertexColors: true })),
       web: fog.patch(
         new MeshLambertMaterial({
@@ -227,7 +231,8 @@ function sceneryOf(key: string, build: (b: SceneryBuilder) => void): Scenery {
     const b = new SceneryBuilder();
     build(b);
     s = b.build();
-    sceneryCache.set(key, s);
+    // Until the shaped props are there, what is built may lack some of its parts.
+    if (wornLoaded()) sceneryCache.set(key, s);
   }
   return s;
 }
@@ -613,6 +618,9 @@ export function buildPlace(
 
   let furniture = new Group();
   group.add(furniture);
+  let gone = false;
+  /** What stood here before the shaped props had come is built again once they have. */
+  let again: readonly PropPlacement[] | null = null;
   let flames: Array<{ hex: Hex; flame: Flame; at: [number, number, number] }> = [];
 
   function clearFurniture(): void {
@@ -620,12 +628,19 @@ export function buildPlace(
     for (const child of furniture.children) (child as InstancedMesh).dispose();
   }
 
-  return {
+  const place: Place = {
     group,
     get flames() {
       return flames;
     },
     setProps(props) {
+      if (!wornLoaded()) {
+        if (!again)
+          void loadWorn().then(() => {
+            if (again && !gone) place.setProps(again);
+          });
+        again = props;
+      }
       clearFurniture();
       flames = [];
       const stands: Stands = new Map();
@@ -684,6 +699,7 @@ export function buildPlace(
       group.add(furniture);
     },
     dispose() {
+      gone = true;
       clearFurniture();
       group.removeFromParent();
       group.traverse((o) => {
@@ -693,6 +709,7 @@ export function buildPlace(
       });
     },
   };
+  return place;
 }
 
 /** The rock hexes next to a floor. */

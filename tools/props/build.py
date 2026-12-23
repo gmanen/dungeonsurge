@@ -1,0 +1,394 @@
+"""Builds the props shaped in Blender: apps/client/public/props/worn.glb.
+
+    blender --background --factory-startup --python tools/props/build.py
+
+Blender 5.3 was used. Everything follows from the seeds: the same script gives
+the same props. With names after `--` only those are built, into `worn-try.glb`
+next to it, for a quick look.
+"""
+
+import math
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import glb  # noqa: E402
+from shapes import board, book, noise, plane, rivet, rope, shade, strap, turn  # noqa: E402
+
+OUT = HERE.parent.parent / "apps/client/public/props"
+
+BOARDS = ["#8f6a4a", "#a88058", "#785636", "#93826f", "#684a32", "#b09a7e", "#7f6a58"]
+FRAME = ["#7d583a", "#86623f", "#6d4c33"]
+IRON = "#55525c"
+RIVET = "#85808a"
+ROPE = "#a08558"
+DARK = "#140e10"
+COVERS = ["#6e3230", "#34495a", "#3f5440", "#75603a", "#4c3c52", "#80503a", "#5a4632", "#3a3436"]
+
+
+def group(pieces, at=(0, 0, 0), rot=(0, 0, 0), scale=1.0):
+    return [p.put(at, rot, scale) for p in pieces]
+
+
+def widths(r, total, n, gap):
+    """Boards sawn from different trees: their widths, and where their middles are."""
+    w = r.uniform(0.65, 1.45, n)
+    w = w / w.sum() * (total - gap * (n - 1))
+    x = np.cumsum(np.concatenate([[0], w[:-1] + gap])) + w / 2 - total / 2
+    return w, x
+
+
+def crate(s, seed, open_=False, lying=False, hole=None):
+    """A crate `s` across on the floor. `lying`: its boards run level. `hole`: the side with a broken board, 4 its top."""
+    r = np.random.default_rng(seed)
+    out = []
+    h = s / 2
+    frame = s * 0.135
+    sides = [0, 1, 2, 3] + ([] if open_ else [4])
+    for side in sides:
+        rot = [(0, side * math.pi / 2, 0), (-math.pi / 2, 0, 0)][side == 4]
+        put = lambda piece, x, y, z, spin=0.0: out.append(piece.put((x, y, z), (0, 0, spin)).put((0, h, 0), rot))
+        n = int(r.integers(3, 6)) if s > 0.6 else int(r.integers(3, 5))
+        w, x = widths(r, s - 0.02, n, 0.009)
+        level = lying and side != 4
+        for i in range(n):
+            snapped = r.uniform(0.3, 0.42) if hole == side and i == n // 2 else 0.0
+            b = board(w[i], s - 0.03 + r.uniform(-0.012, 0.012), 0.032, r.choice(BOARDS), seed * 97 + side * 13 + i,
+                      splits=2, broken=snapped, tris=240 if s > 0.6 else 180)
+            a = r.normal() * 0.012 + (math.pi / 2 if level else 0)
+            at = (0, x[i]) if level else (x[i], 0)
+            put(b, at[0], at[1], h - 0.018 + r.uniform(-0.008, 0.006), a)
+        # The frame nailed over them: heavier wood, cut by eye.
+        for end in (-1, 1):
+            long = s + r.uniform(0.0, 0.05)
+            fw = frame * r.uniform(0.85, 1.2)
+            put(board(fw, long, 0.042, r.choice(FRAME), seed * 89 + side * 7 + end, splits=2, tris=220, ragged=0.022),
+                r.uniform(-0.01, 0.01), end * (h - frame / 2 + r.uniform(-0.006, 0.006)), h + 0.016,
+                math.pi / 2 + r.normal() * 0.014)
+            if side != 4:
+                put(board(frame * r.uniform(0.85, 1.1), s - frame * 1.7, 0.038, r.choice(FRAME), seed * 83 + side * 5 + end,
+                          splits=1, tris=180),
+                    end * (h - frame / 2 + r.uniform(-0.006, 0.004)), 0, h + 0.012, r.normal() * 0.014)
+            for i in range(n):
+                for _ in range(1 if w[i] < 0.15 else 2):
+                    if r.random() < 0.12:
+                        continue
+                    nx = x[i] + r.uniform(-0.3, 0.3) * w[i] if not level else r.uniform(-0.42, 0.42) * s
+                    q = np.array([nx, end * (h - frame / 2 + r.uniform(-0.018, 0.018)), h + 0.036])
+                    m = turn(*rot)
+                    out.append(rivet(m @ q + [0, h, 0], m @ [0, 0, 1], r.uniform(0.0085, 0.0125), RIVET, int(r.integers(1e9))))
+        if side in (0, 2) and s > 0.5:
+            way = r.choice([-1, 1])
+            put(board(frame * 0.92, (s - frame * 2) * 1.3, 0.03, r.choice(BOARDS), seed * 79 + side, splits=1, tris=260),
+                0, 0, h + 0.008, way * (math.pi / 4 + r.normal() * 0.03))
+    # Iron bent round some of the corners; others lost theirs.
+    for x in (-1, 1):
+        for z in (-1, 1):
+            for y in (0, 1):
+                if r.random() < 0.3:
+                    continue
+                lift = r.uniform(-0.01, 0.01)
+                at = (frame * 0.5 + lift) if y == 0 else s - frame * 0.5 + lift
+                o = h + 0.038
+                a, b = s * r.uniform(0.13, 0.22), s * r.uniform(0.13, 0.22)
+                path = [(x * (o - a), at, z * o), (x * (o - 0.012), at, z * o), (x * o, at, z * (o - 0.012)), (x * o, at, z * (o - b))]
+                k = 0.7071
+                out.append(strap(path, [(0, 0, z), (x * 0.3, 0, z), (x, 0, z * 0.3), (x, 0, 0)], 0.052, 0.0055, IRON,
+                                 int(r.integers(1e9)), dent=0.004))
+                for q, n_ in (((x * (o - a * 0.75), at, z * (o + 0.004)), (0, 0, z)), ((x * (o + 0.004), at, z * (o - b * 0.75)), (x, 0, 0))):
+                    if r.random() < 0.85:
+                        out.append(rivet(q, n_, 0.0125, RIVET, int(r.integers(1e9))))
+    if s > 0.6:
+        for x in (-1, 1):
+            o = h + 0.028
+            sag = r.uniform(0.09, 0.15)
+            y0, y1 = h + 0.08 + r.uniform(-0.02, 0.02), h + 0.08 + r.uniform(-0.02, 0.02)
+            out.append(rope([(x * (o - 0.02), y0, -0.12), (x * (o + 0.02), y0 - 0.012, -0.118), (x * (o + 0.03), y0 - sag * 0.7, -0.07),
+                             (x * (o + 0.035), y0 - sag, r.uniform(-0.03, 0.03)), (x * (o + 0.03), y1 - sag * 0.65, 0.075),
+                             (x * (o + 0.02), y1 - 0.012, 0.125), (x * (o - 0.02), y1, 0.127)], 0.0145, ROPE, seed + x))
+            for z, y in ((-0.12, y0), (0.126, y1)):
+                knot = rivet((x * (o + 0.004), y, z), (x, 0, 0), 0.03, ROPE, seed + 50 + int(z * 90))
+                knot.matter = "cloth"
+                out.append(knot)
+    deep = s * (0.55 if open_ or hole == 4 else 0.9)
+    out.append(plane((s * 0.9, deep, s * 0.9), DARK, (0, deep / 2 + 0.03, 0)))
+    # Years under other crates: nothing about it is square any more.
+    lean, twist, belly = r.uniform(-0.035, 0.035, 2), r.uniform(-0.05, 0.05), r.uniform(0.008, 0.02)
+
+    def tired(p):
+        t = p[:, 1] / s
+        a = twist * (t - 0.5)
+        x, z = p[:, 0], p[:, 2]
+        k = 1 + belly * np.sin(np.clip(t, 0, 1) * math.pi) - 0.015 * t
+        q = np.stack([(x * np.cos(a) + z * np.sin(a)) * k + lean[0] * p[:, 1], p[:, 1],
+                      (z * np.cos(a) - x * np.sin(a)) * k + lean[1] * p[:, 1]], 1)
+        q[:, 1] += noise(p * 1.7 + 3, seed) * 0.02 * t
+        return q
+
+    return [p.warp(tired) for p in out]
+
+
+def loose(wide, long, thick, seed, at, rot, broken=0.0, color=None):
+    r = np.random.default_rng(seed)
+    return board(wide, long, thick, color or r.choice(BOARDS), seed, splits=2, broken=broken, tris=280, bow=0.02).put(at, rot)
+
+
+def crate_0():
+    return group(crate(0.72, 3, hole=4), (-0.14, 0, -0.05), (0, 0.15, 0)) \
+        + group(crate(0.46, 11, lying=True), (0.48, 0, 0.32), (0, 0.7, 0))
+
+
+def crate_1():
+    return group(crate(0.72, 5), (-0.14, 0, -0.05), (0, 0.15, 0)) \
+        + group(crate(0.5, 17, lying=True), (-0.1, 0.765, -0.05), (0.012, 0.55, -0.01))
+
+
+def crate_2():
+    """Opened: its lid lies in boards beside it."""
+    return group(crate(0.72, 23, open_=True), (0, 0, -0.05), (0, 0.15, 0)) + [
+        loose(0.17, 0.72, 0.03, 60, (0.55, 0.33, -0.28), (0, math.pi / 2 + 0.1, 0.24)),
+        loose(0.13, 0.7, 0.03, 61, (0.57, 0.32, -0.08), (0, math.pi / 2 - 0.05, 0.27)),
+        loose(0.19, 0.66, 0.03, 62, (0.56, 0.27, 0.13), (0, math.pi / 2 + 0.02, 0.22), broken=0.2),
+        loose(0.15, 0.7, 0.03, 63, (0.2, 0.025, 0.55), (math.pi / 2, 0.02, 1.25)),
+    ]
+
+
+def crate_3():
+    """Stove in: a corner still stands among its boards."""
+    turned = (0, 0.2, 0)
+    out = []
+    for i in range(4):
+        out.append(loose(0.17, 0.7, 0.035, 70 + i, (-0.27 + i * 0.18, 0.05, 0), (math.pi / 2, 0, 0)))
+    for i, gone in enumerate((0.1, 0.35, 0.22, 0.6)):
+        out.append(loose(0.165, 0.62, 0.035, 80 + i, (-0.26 + i * 0.175, 0.36, -0.33), (0.03 * i - 0.04, 0, 0.02 - i * 0.02), broken=gone))
+    for i, gone in enumerate((0.2, 0.5, 0.7)):
+        out.append(loose(0.165, 0.6, 0.035, 90 + i, (-0.35, 0.35, -0.23 + i * 0.18), (0, math.pi / 2, 0.05 * i), broken=gone))
+    out.append(loose(0.1, 0.72, 0.042, 95, (0, 0.13, -0.36), (0, 0, math.pi / 2), color=FRAME[0]))
+    out.append(loose(0.1, 0.62, 0.042, 96, (-0.38, 0.13, 0.02), (math.pi / 2, 0, math.pi / 2), color=FRAME[1]))
+    out.append(loose(0.1, 0.66, 0.042, 97, (-0.33, 0.35, -0.36), (0, 0, 0.01), color=FRAME[2], broken=0.05))
+    out = group(out, rot=turned)
+    r = np.random.default_rng(9)
+    for i in range(7):
+        out.append(loose(r.uniform(0.09, 0.17), r.uniform(0.4, 0.66), 0.032, 100 + i,
+                         (0.08 + r.uniform(-0.1, 0.42), 0.1 + i * 0.028, r.uniform(-0.15, 0.5)),
+                         (math.pi / 2 + r.uniform(-0.22, 0.12), r.uniform(-0.12, 0.12), r.uniform(0, 3)),
+                         broken=r.choice([0.0, 0.25, 0.4])))
+    for i in range(12):
+        out.append(rivet((r.uniform(-0.3, 0.6), 0.012, r.uniform(0.2, 0.7)), (r.normal() * 0.4, 1, r.normal() * 0.4), 0.012, RIVET, i))
+    return out
+
+
+def chest(open_, fine, seed):
+    """A chest 0.88 wide: heavy boards, a barrelled lid, straps beaten to its shape."""
+    r = np.random.default_rng(seed)
+    woods = ["#6f2f2a", "#7c3a32", "#63302c"] if fine else ["#8a6242", "#7a5638", "#94704e", "#815c44"]
+    metal, bright = ("#c08a34", "#e6b850") if fine else (IRON, RIVET)
+    wide, high, deep = 0.88, 0.39, 0.54
+    body, lid = [], []
+    # Front and back, two or three boards of differing height; the ends the same.
+    for z in (-1, 1):
+        n = 3 if z > 0 else 2
+        w, y = widths(r, high - 0.04, n, 0.006)
+        for i in range(n):
+            body.append(board(w[i], wide - 0.01 + r.uniform(-0.008, 0.008), 0.042, r.choice(woods), seed * 31 + i + z * 5, tris=420, splits=2, bow=0.007)
+                        .put(rot=(0, 0, math.pi / 2 + r.normal() * 0.006)).put((0, y[i] + high / 2 + 0.02, z * (deep / 2 - 0.02 + r.uniform(-0.003, 0.004))), (0, 0 if z > 0 else math.pi, 0)))
+    for x in (-1, 1):
+        w, y = widths(r, high - 0.04, 2, 0.006)
+        for i in range(2):
+            body.append(board(w[i], deep - 0.05, 0.04, r.choice(woods), seed * 37 + i + x * 9, tris=260, splits=1, bow=0.006)
+                        .put(rot=(0, 0, math.pi / 2)).put((x * (wide / 2 - 0.024), y[i] + high / 2 + 0.02, 0), (0, x * math.pi / 2, 0)))
+    rad = deep / 2
+    rise = 0.8
+    n = 6
+    cuts = np.concatenate([[0], np.cumsum(r.uniform(0.75, 1.3, n))])
+    cuts = cuts / cuts[-1] * math.pi
+    arc = lambda a, o=0.0: np.array([0, math.sin(a) * (rad * rise + o), math.cos(a) * (rad + o)])
+    out_ = lambda a: np.array([0, math.sin(a) / rise, math.cos(a)]) / math.hypot(math.sin(a) / rise, math.cos(a))
+    for i in range(n):
+        a = (cuts[i] + cuts[i + 1]) / 2
+        w = np.linalg.norm(arc(cuts[i + 1]) - arc(cuts[i])) * 0.985
+        d = out_(a)
+        lid.append(board(w, wide + r.uniform(-0.012, 0.014), 0.036, r.choice(woods), seed * 41 + i, tris=420, splits=2, bow=0.006)
+                   .put(rot=(0, 0, math.pi / 2)).put(arc(a) * [1, 0.99, 0.98] + d * r.uniform(-0.004, 0.003), (-math.atan2(d[1], d[2]), 0, 0)))
+    # Round ends to the lid, of boards cut to the arc.
+    for x in (-1, 1):
+        p = [(math.cos(a) * rad * 0.93, math.sin(a) * rad * rise * 0.93) for a in np.linspace(0, math.pi, 14)]
+        from shapes import prism, worn
+        q, f = prism(p, 0.04)
+        piece = worn(q, f, seed * 43 + x, 0.006, 5, 0.002, 200, r.choice(woods))
+        piece.rest = piece.p[:, [1, 0, 2]]
+        lid.append(piece.put((x * (wide / 2 - 0.03), 0, 0), (0, math.pi / 2, 0)))
+    lid.append(plane((wide - 0.1, 0.004, deep - 0.09), DARK, (0, 0.012, 0)))
+    for x in (-0.3, 0.3):
+        x += r.uniform(-0.012, 0.012)
+        t = np.linspace(0.03, math.pi - 0.03, 22)
+        sway = r.uniform(-0.01, 0.01)
+        lid.append(strap([arc(a, 0.02) + [x + sway * math.sin(a), 0, 0] for a in t], [out_(a) for a in t], 0.074, 0.009, metal, seed + int(x * 90), dent=0.005))
+        for a in np.linspace(0.18, math.pi - 0.18, 7):
+            if r.random() < 0.9:
+                a += r.normal() * 0.03
+                lid.append(rivet(arc(a, 0.029) + [x + r.uniform(-0.013, 0.013), 0, 0], out_(a), r.uniform(0.012, 0.0155), bright, int(r.integers(1e9))))
+        body.append(strap([(x, high + 0.012, deep / 2 + 0.002), (x + sway, high / 2, deep / 2 + 0.006), (x, 0.02, deep / 2 + 0.002)], [(0, 0, 1)] * 3, 0.074, 0.009, metal, seed + 7 + int(x * 90), dent=0.005))
+        for y in (0.075, 0.2, 0.335):
+            body.append(rivet((x + r.uniform(-0.014, 0.014), y + r.uniform(-0.012, 0.012), deep / 2 + 0.014), (0, 0, 1), 0.0145, bright, int(r.integers(1e9))))
+    # Corners: iron beaten round the edge from top to bottom.
+    for x in (-1, 1):
+        for z in (-1, 1):
+            ox, oz = wide / 2 + 0.002, deep / 2 + 0.004
+            for y in (0.055, high - 0.035):
+                a, b = r.uniform(0.09, 0.14), r.uniform(0.08, 0.13)
+                y += r.uniform(-0.006, 0.006)
+                body.append(strap([(x * (ox - a), y, z * oz), (x * (ox - 0.014), y, z * oz), (x * ox, y, z * (oz - 0.014)), (x * ox, y, z * (oz - b))],
+                                  [(0, 0, z), (x * 0.3, 0, z), (x, 0, z * 0.3), (x, 0, 0)], 0.07, 0.008, metal, int(r.integers(1e9)), dent=0.005))
+                for q, n_ in (((x * (ox - a * 0.72), y, z * (oz + 0.008)), (0, 0, z)), ((x * (ox + 0.008), y, z * (oz - b * 0.72)), (x, 0, 0))):
+                    body.append(rivet(q, n_, 0.0125, bright, int(r.integers(1e9))))
+            body.append(strap([(x * (ox - 0.012), 0.02, z * (oz - 0.012)), (x * (ox - 0.012), high, z * (oz - 0.012))], [(x, 0, z)] * 2, 0.05, 0.011, metal, int(r.integers(1e9)), dent=0.004))
+        # A ring hanging from a staple.
+        cy, cz, k = 0.2, r.uniform(-0.015, 0.015), np.linspace(0, 2 * math.pi, 15)
+        from shapes import Piece  # noqa: F401
+        ringed = rope([(x * (wide / 2 + 0.018 + 0.012 * (1 - math.cos(a)) / 2), cy + math.cos(a) * 0.056 + 0.0, cz + math.sin(a) * 0.05) for a in k], 0.0095, metal, seed + x)
+        ringed.matter = "iron"
+        body.append(ringed)
+        body.append(strap([(x * (wide / 2 - 0.006), cy + 0.035, cz), (x * (wide / 2 + 0.02), cy + 0.05, cz), (x * (wide / 2 + 0.02), cy + 0.066, cz), (x * (wide / 2 - 0.006), cy + 0.085, cz)],
+                          [(x, -0.6, 0), (x, -0.3, 0), (x, 0.3, 0), (x, 0.6, 0)], 0.03, 0.006, metal, seed + 60 + x))
+    # The foot it stands on, worn on the floor.
+    for z in (-1, 1):
+        body.append(board(0.05, wide + 0.02, 0.05, FRAME[2], seed * 47 + z, tris=200).put(rot=(0, 0, math.pi / 2)).put((0, 0.022, z * (deep / 2 - 0.004))))
+    body.append(plane((wide - 0.07, 0.07 if open_ else high - 0.03, deep - 0.07), DARK, (0, 0.075 if open_ else high / 2 + 0.03, 0)))
+    if not open_:
+        # A lock plate cut like a shield, hanging a little askew, with its hasp.
+        from shapes import prism, worn
+        shield = [(-0.066, 0.075), (-0.03, 0.082), (0, 0.075), (0.032, 0.084), (0.068, 0.074), (0.071, 0.0), (0.055, -0.05), (0.02, -0.078), (0, -0.092), (-0.022, -0.076), (-0.056, -0.048), (-0.07, 0.0)]
+        q, f = prism(shield, 0.018)
+        plate = worn(q, f, seed + 3, 0.004, 3, 0, 260, "#a87a34", matter="iron", hew=0.0035, pale="#f0cc78")
+        body.append(plate.put((0.004, 0.305, deep / 2 + 0.018), (0, 0, 0.05)))
+        for x, y in ((-0.05, 0.36), (0.055, 0.362), (0.004, 0.232)):
+            body.append(rivet((x, y, deep / 2 + 0.028), (0, 0, 1), 0.0085, "#d8ac58", int(r.integers(1e9))))
+        body.append(strap([(0.004, 0.475, deep / 2 + 0.004), (0.004, 0.44, deep / 2 + 0.028), (0.004, 0.345, deep / 2 + 0.034)], [(0, 0.4, 1), (0, 0.2, 1), (0, 0, 1)], 0.044, 0.01, "#8a642c", seed + 5, dent=0.004))
+        body.append(plane((0.013, 0.036, 0.01), "#0c080a", (0.006, 0.287, deep / 2 + 0.0265), (0, 0, 0.05)))
+        body.append(plane((0.022, 0.02, 0.01), "#0c080a", (0.005, 0.305, deep / 2 + 0.0265), (0, 0, 0.75)))
+    # The body swells a little, the lid sits crooked on it.
+    swell = lambda p: np.stack([p[:, 0] * (1 + 0.028 * np.clip(p[:, 1] / high, 0, 1)),
+                                p[:, 1] - 0.012 * np.cos(p[:, 0] / wide * math.pi) * (p[:, 1] > 0.1),
+                                p[:, 2] * (1 + 0.03 * np.cos(p[:, 0] / wide * math.pi))], 1)
+    crown = lambda p: np.stack([p[:, 0] * 1.03, p[:, 1] * (1 + 0.07 * np.cos(p[:, 0] / wide * math.pi)),
+                                p[:, 2] * (1 + 0.035 * np.cos(p[:, 0] / wide * math.pi))], 1)
+    body = [p.warp(swell) for p in body]
+    lid = [p.warp(crown) for p in lid]
+    if open_:
+        lid = group(group(lid, (0, 0, rad)), (0, high + 0.02, -rad), (-1.82, 0.0, 0.0))
+    else:
+        lid = group(lid, (0.004, high + 0.022, 0.003), (0, 0.012, 0.009))
+    return body + lid
+
+
+def books(names=6):
+    return {f"book-{i}": lambda i=i: book([0.05, 0.062, 0.042, 0.072, 0.05, 0.058][i], [0.25, 0.27, 0.22, 0.29, 0.24, 0.26][i],
+                                          [0.17, 0.185, 0.16, 0.2, 0.175, 0.18][i], COVERS[i], 500 + i, splay=0.03) for i in range(names)}
+
+
+def bookcase(seed):
+    """Shelves sagging under what is left of a library."""
+    r = np.random.default_rng(seed)
+    out = []
+    dark = ["#5d402b", "#674831", "#523826"]
+    wood = ["#7d583a", "#86623f", "#74523a"]
+    # The back, of upright boards with daylight between some.
+    w, x = widths(r, 1.3, 7, 0.006)
+    for i in range(7):
+        out.append(board(w[i], 1.84 + r.uniform(-0.03, 0.03), 0.028, r.choice(dark), seed * 7 + i, tris=260).put((x[i], 0.95, -0.2), (0, 0, r.normal() * 0.004)))
+    for s in (-1, 1):
+        out.append(board(0.45, 1.97, 0.075, r.choice(wood), seed * 11 + s, tris=700, splits=2, bow=0.012, taper=0.04)
+                   .put(rot=(0, s * math.pi / 2, 0)).put((s * 0.66, 0.985, 0), (0, 0, s * r.uniform(-0.006, 0.01))))
+    colors = COVERS + ["#6a4a3a", "#2f4038", "#7a4a2c"]
+    count = 0
+
+    def one(thick, high, deep):
+        nonlocal count
+        count += 1
+        return book(thick, high, deep, colors[int(r.integers(len(colors)))], seed * 1000 + count, gilt=r.random() < 0.6, fine=False)
+
+    for shelf in range(5):
+        y = 0.1 + shelf * 0.44
+        sag = [0.004, 0.02, 0.028, 0.018, 0.008][shelf] * r.uniform(0.8, 1.3)
+        tilt = r.normal() * 0.006
+        top = lambda q: y + 0.03 - sag * (1 - (q / 0.62) ** 2) + tilt * q
+        plank = board(0.43, 1.27, 0.058, r.choice(wood), seed * 13 + shelf, tris=620, splits=2, bow=0.004, taper=0.02)
+        plank.put(rot=(0, 0, math.pi / 2)).put(rot=(-math.pi / 2, 0, 0))
+        out.append(plank.warp(lambda p, s=sag, t=tilt: p + np.stack([p[:, 0] * 0, -s * (1 - np.clip(p[:, 0] / 0.62, -1, 1) ** 2) + t * p[:, 0], p[:, 0] * 0], 1)).put((0, y, 0.0)))
+        if shelf == 4:
+            break
+        x = -0.6
+        while x < 0.52:
+            roll = r.random()
+            if roll < 0.13:
+                x += r.uniform(0.06, 0.16)
+                continue
+            if roll < 0.3 and x < 0.3:
+                # A few laid flat on each other, not one square with the next.
+                at = top(x + 0.13)
+                for _ in range(int(r.integers(2, 5))):
+                    thick, high, deep = r.uniform(0.035, 0.065), r.uniform(0.2, 0.26), r.uniform(0.15, 0.19)
+                    flat = group(one(thick, high, deep), (0, -high / 2, 0))
+                    group(flat, rot=(0, 0, math.pi / 2))
+                    out += group(flat, (x + 0.13, at + thick / 2 + 0.006, 0.08 + r.uniform(-0.02, 0.02)), (0, r.normal() * 0.14, 0))
+                    at += thick + 0.012
+                x += 0.27
+                continue
+            # A row standing, its last one leaning on the others.
+            for _ in range(int(r.integers(3, 7))):
+                thick, high, deep = r.uniform(0.032, 0.075), r.uniform(0.21, 0.335), r.uniform(0.15, 0.21)
+                if x + thick > 0.6:
+                    break
+                out += group(one(thick, high, deep), (x + thick / 2 + 0.005, top(x), 0.1 - deep / 2 + 0.06 + r.uniform(-0.035, 0.03)), (0, r.normal() * 0.03, r.normal() * 0.012))
+                x += thick + 0.0125
+            if r.random() < 0.75 and x < 0.42:
+                thick, high = r.uniform(0.035, 0.06), r.uniform(0.21, 0.29)
+                a = r.uniform(0.16, 0.34)
+                foot = x + high * math.sin(a) + 0.008
+                out += group(group(one(thick, high, 0.17), (thick / 2, 0, 0)), (foot, top(foot), 0.07), (0, r.normal() * 0.05, a))
+                x = foot + thick + 0.025
+    out.append(board(0.5, 1.47, 0.085, r.choice(dark), seed * 17, tris=700, splits=2, bow=0.012, taper=0.03, ragged=0.02)
+               .put(rot=(0, 0, math.pi / 2)).put(rot=(-math.pi / 2, 0, 0)).put((0.005, 1.995, 0.005), (0, 0.006, -0.009)))
+    for x in (-0.66, 0.66):
+        for z in (-0.12, 0.13):
+            out.append(rivet((x + r.normal() * 0.008, 2.04, z), (0, 1, 0), 0.014, RIVET, int(r.integers(1e9))))
+        for shelf in range(5):
+            out.append(rivet((x + r.normal() * 0.008, 0.1 + shelf * 0.44 + r.normal() * 0.006, 0.226), (0, 0, 1), 0.011, RIVET, int(r.integers(1e9))))
+    lean = r.uniform(0.006, 0.014)
+    return [p.warp(lambda q: q + np.stack([q[:, 1] * lean, q[:, 0] * 0, q[:, 0] * 0], 1)) for p in out]
+
+
+PROPS = {
+    "crate-0": crate_0,
+    "crate-1": crate_1,
+    "crate-2": crate_2,
+    "crate-3": crate_3,
+    "chest": lambda: chest(False, False, 71),
+    "chest-open": lambda: chest(True, False, 71),
+    "treasure-open": lambda: chest(True, True, 77),
+    "bookcase-0": lambda: bookcase(41),
+    "bookcase-1": lambda: bookcase(58),
+    **books(),
+}
+
+
+def main():
+    asked = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+    done = {}
+    for name in asked or PROPS:
+        began = time.time()
+        done[name] = shade(PROPS[name](), floor=not name.startswith("book-"))
+        print(f"{name}: {time.time() - began:.1f} s", flush=True)
+    OUT.mkdir(parents=True, exist_ok=True)
+    path = OUT / ("worn-try.glb" if asked else "worn.glb")
+    for name, triangles in glb.write(path, done).items():
+        print(f"{name}: {triangles} triangles")
+    print(f"{path.name}: {path.stat().st_size / 1e6:.2f} MB")
+
+
+main()

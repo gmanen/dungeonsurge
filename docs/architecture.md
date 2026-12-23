@@ -590,6 +590,15 @@ the client needs to know something about the rules, add a query to `core`.
     To change a part: edit `tools/kit/{body,faces,hair,outfits}.py`, run
     `python3 tools/kit/build.py <part>` and look at it in the character test
     (`wardrobe/`, a button on the setup screen).
+  - `models/worn.ts`: props shaped in Blender (a test, 23 Dec 2026: crates,
+    chest, books, bookcase), because what is put together from boxes in code
+    looks too straight. `tools/props/build.py` runs inside Blender 5.3
+    without its window and writes `public/props/worn.glb`: boards are cut
+    with uneven outlines and split ends, made fine, worn down at their edges
+    and brought back to few triangles, and the shade in the corners is
+    counted into their colours. A model puts one in with `b.worn(name)`; the
+    materials are the scene's own. The file loads with the surfaces, and
+    `setProps` builds again what was asked for before it came.
   - `pen.ts` draws marks on the ground, `hud.ts` what is written over the
     scene (bars, names, speech), `particles.ts` sparks and flames.
   - `fight/renderer.ts` shows a fight on that stage.

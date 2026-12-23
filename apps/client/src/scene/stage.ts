@@ -44,6 +44,7 @@ import { coverPage } from "./cover.ts";
 import { createFrameList } from "./frames.ts";
 import { createHud, type Hud } from "./hud.ts";
 import type { Matter } from "./models/scenery.ts";
+import { wornLoaded } from "./models/worn.ts";
 import { AWAY, ELEVATION, WORLD_HEX, YAW, type IsoView } from "./iso.ts";
 import { createParticles, type Particles } from "./particles.ts";
 import { createPool, signatureOf } from "./pool.ts";
@@ -577,7 +578,9 @@ export function createStage(): Stage {
       if (!going()) return;
       for (const f of pool.spare(signatures)) f.dispose();
       for (const signature of missing) pool.put(signature, make(wanted.get(signature)!));
-      const ready = () => pool.all().every((f) => f.loaded) && surfaces?.surfaces.loaded !== false;
+      const ready = () =>
+        pool.all().every((f) => f.loaded) &&
+        (!surfaces || (surfaces.surfaces.loaded && wornLoaded()));
       if (!(await waitFor(ready))) return;
 
       phase = "place";
