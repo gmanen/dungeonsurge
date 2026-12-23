@@ -271,22 +271,22 @@ const PLOT = 9;
 function instances(
   stands: ReadonlyMap<string, { scenery: Scenery; at: Stand[] }>,
   materials: PlaceMaterials,
-  /** Whether they throw shadows by firelight too: not for small things. */
-  casts: boolean,
+  /** Whether they throw shadows, of the moon and of fires. */
+  casts: { moon: boolean; fire: (key: string) => boolean },
 ): Group {
   const group = new Group();
   const m = new Matrix4();
-  const plots = [...stands.values()].flatMap(({ scenery, at }) => {
+  const plots = [...stands].flatMap(([key, { scenery, at }]) => {
     const split = new Map<string, Stand[]>();
     for (const s of at) {
-      const key = `${Math.floor(s.x / PLOT)},${Math.floor(s.z / PLOT)}`;
-      const there = split.get(key);
+      const plot = `${Math.floor(s.x / PLOT)},${Math.floor(s.z / PLOT)}`;
+      const there = split.get(plot);
       if (there) there.push(s);
-      else split.set(key, [s]);
+      else split.set(plot, [s]);
     }
-    return [...split.values()].map((stood) => ({ scenery, at: stood }));
+    return [...split.values()].map((stood) => ({ key, scenery, at: stood }));
   });
-  for (const { scenery, at } of plots) {
+  for (const { key, scenery, at } of plots) {
     for (const [matter, geometry] of Object.entries(scenery) as Array<[Matter, BufferGeometry]>) {
       const mesh = new InstancedMesh(geometry, materials.matter[matter], at.length);
       at.forEach((s, i) => {
@@ -297,8 +297,8 @@ function instances(
         );
         mesh.setMatrixAt(i, m);
       });
-      mesh.castShadow = casts && !UNSHADED.has(matter);
-      if (casts) mesh.layers.enable(BY_FIRE);
+      mesh.castShadow = casts.moon && !UNSHADED.has(matter);
+      if (casts.fire(key)) mesh.layers.enable(BY_FIRE);
       mesh.receiveShadow = !UNSHADED.has(matter) || matter === "stain";
       mesh.computeBoundingSphere();
       group.add(mesh);
@@ -587,7 +587,7 @@ export function buildPlace(
       });
     }
   }
-  group.add(instances(dressed, materials, false));
+  group.add(instances(dressed, materials, { moon: false, fire: () => false }));
 
   // --- props ---------------------------------------------------------------------
 
@@ -629,6 +629,8 @@ export function buildPlace(
       clearFurniture();
       flames = [];
       const stands: Stands = new Map();
+      /** What carries a fire: it would stand in its own light. */
+      const burning = new Set<string>();
       for (const prop of props) {
         const named = PROP_MODELS[prop.model] ?? UNKNOWN_PROP;
         const { hex } = prop;
@@ -649,14 +651,16 @@ export function buildPlace(
         const variant = Math.floor(scatter(hex.q, hex.r, 32) * (model.variants ?? 1));
         const turn = mount ? Math.PI / 2 - mount.out : facing(model, hex);
         const used = prop.used && model.used ? model.used : null;
-        stand(
-          stands,
-          `${kind}-${used ? "used" : variant}`,
-          used ?? ((b) => model.build(b, variant)),
-          { x: p.x, z: p.y, turn, scale: 1 },
-        );
+        const key = `${kind}-${used ? "used" : variant}`;
+        if (model.flames) burning.add(key);
+        stand(stands, key, used ?? ((b) => model.build(b, variant)), {
+          x: p.x,
+          z: p.y,
+          turn,
+          scale: 1,
+        });
         // What rests on the floor lets little light under it. Rubble and bones lie scattered.
-        if (!mount && kind !== "debris" && kind !== "bones")
+        if (!mount && !["debris", "rubble", "bones"].includes(kind))
           stand(stands, "contact", (b) => CONTACT.build(b, 0), {
             x: p.x,
             z: p.y,
@@ -676,7 +680,7 @@ export function buildPlace(
           });
         }
       }
-      furniture = instances(stands, materials, true);
+      furniture = instances(stands, materials, { moon: true, fire: (key) => !burning.has(key) });
       group.add(furniture);
     },
     dispose() {

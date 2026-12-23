@@ -440,7 +440,8 @@ export function createStage(): Stage {
         const due = phase === "play" ? lamp.stale : lamp.stale && i === 0;
         if (due || (i === casting && phase === "play" && (watched || Math.random() < 0.03))) {
           light.shadow.needsUpdate = true;
-          lamp.stale = false;
+          // What is drawn while getting ready is not all there yet.
+          lamp.stale = phase !== "play";
         }
       }
       const flicker =
