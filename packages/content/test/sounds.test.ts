@@ -5,7 +5,7 @@ import { issuesFor } from "./helpers.ts";
 const fires = (mutate: (s: any) => void, text: string) =>
   expect(issuesFor((d) => mutate(d.sounds))).toContainEqual(expect.stringContaining(text));
 
-describe("the action fight's sounds", () => {
+describe("the sounds of a fight", () => {
   it("two sounds with the same id are refused", () => {
     fires((s) => s.sounds.push({ ...s.sounds[0] }), "two sounds have the same id");
   });
@@ -29,22 +29,19 @@ describe("spoken lines", () => {
   it("a line that names somebody, or has a blank to fill in, is refused", () => {
     const help = (line: string) =>
       issuesFor((d) => {
-        const [first] = d.brawl.companions;
-        if (first) first.lines.help = [line];
+        d.companions[0].lines.help = [line];
       });
     expect(help("Hold on, Brakk!")).toContainEqual(expect.stringContaining("names Brakk"));
     expect(help("Hold on, {ally}!")).toContainEqual(expect.stringContaining("blank to fill in"));
     expect(help("Hold on!")).toEqual([]);
   });
   it("the mage's long spell is part of what the mage says", () => {
-    const quill = spokenLines(content, "evoker-recruit").map((l) => l.kind);
+    const quill = spokenLines(content, "quill").map((l) => l.kind);
     expect(quill).toEqual(expect.arrayContaining(["ask", "chant", "release", "broken"]));
   });
   it("every line has a recording of its own", () => {
-    const files = lines.map((l) => voiceFile(content, l.speaker, l.text));
+    const files = lines.map((l) => voiceFile(l.speaker, l.text));
     expect(new Set(files).size).toBe(lines.length);
-    expect(voiceFile(content, "shieldbearer-recruit", "Hold on, I'm coming!")).toBe(
-      "voices/dorn/hold-on-im-coming.mp3",
-    );
+    expect(voiceFile("dorn", "Hold on, I'm coming!")).toBe("voices/dorn/hold-on-im-coming.mp3");
   });
 });

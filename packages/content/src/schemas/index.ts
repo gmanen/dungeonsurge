@@ -10,8 +10,9 @@
  */
 import { z } from "zod";
 import { RaritySchema, SlotSchema, StatSchema } from "./basics.ts";
-import { BrawlSchema } from "./brawl.ts";
 import { CharacterBuildSchema, PartySchema } from "./builds.ts";
+import { CombatSchema } from "./combat.ts";
+import { CompanionSchema } from "./companions.ts";
 import { AffixSchema, ItemSchema } from "./gear.ts";
 import { JobSchema } from "./jobs.ts";
 import { EncounterSchema, MonsterSchema } from "./monsters.ts";
@@ -28,18 +29,20 @@ import {
   TerritorySchema,
 } from "./runs.ts";
 import { SoundsSchema } from "./sounds.ts";
-import { ResourceSchema, SkillSchema, StatusSchema, TerrainSchema } from "./skills.ts";
+import { SkillSchema, StatusSchema, TerrainSchema } from "./skills.ts";
 
 export * from "./common.ts";
 export * from "./basics.ts";
 export * from "./jobs.ts";
+export * from "./moves.ts";
 export * from "./skills.ts";
 export * from "./gear.ts";
 export * from "./builds.ts";
 export * from "./monsters.ts";
 export * from "./rules.ts";
 export * from "./runs.ts";
-export * from "./brawl.ts";
+export * from "./combat.ts";
+export * from "./companions.ts";
 export * from "./sounds.ts";
 
 /** One key per file in `data/`. */
@@ -49,7 +52,6 @@ export const ContentSchema = z.strictObject({
   slots: z.array(SlotSchema).min(1),
   jobs: z.array(JobSchema).min(1),
   skills: z.array(SkillSchema),
-  resources: z.array(ResourceSchema),
   statuses: z.array(StatusSchema),
   terrains: z.array(TerrainSchema),
   affixes: z.array(AffixSchema),
@@ -57,6 +59,7 @@ export const ContentSchema = z.strictObject({
   monsters: z.array(MonsterSchema),
   encounters: z.array(EncounterSchema),
   presets: z.array(CharacterBuildSchema),
+  companions: z.array(CompanionSchema),
   parties: z.array(PartySchema),
   materials: z.array(MaterialSchema),
   supplies: z.array(SupplySchema),
@@ -67,7 +70,7 @@ export const ContentSchema = z.strictObject({
   biomes: z.array(BiomeSchema),
   rooms: z.array(RoomTemplateSchema),
   territories: z.array(TerritorySchema),
-  brawl: BrawlSchema,
+  combat: CombatSchema,
   sounds: SoundsSchema,
   rules: RulesSchema,
 });

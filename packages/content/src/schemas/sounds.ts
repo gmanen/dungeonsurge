@@ -2,7 +2,7 @@ import { z } from "zod";
 import { Id, PositiveInt } from "./common.ts";
 
 /**
- * What the fully action fight sounds like. The files are the client's
+ * What a fight sounds like. The files are the client's
  * (`apps/client/public/audio`); this says which sound goes with what.
  */
 const Volume = z.number().min(0).max(1);

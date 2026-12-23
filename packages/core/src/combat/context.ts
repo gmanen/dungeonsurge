@@ -1,41 +1,202 @@
-import type { Content } from "@dungeonsurge/content";
-import { createRng, type Rng } from "../rng.ts";
-import type { CombatEvent, CombatState, UnitId } from "./types.ts";
+/** What the combat rules share while one step resolves, and the questions they all ask. Never leaves the engine. */
+import {
+  attackMove,
+  companionLike,
+  indexContent,
+  skillMove,
+  skillPassives,
+  type Companion,
+  type Content,
+  type Monster,
+  type Move,
+  type Passive,
+  type Skill,
+} from "@dungeonsurge/content";
+import type { Rng } from "../rng.ts";
+import { hasStatusFlag } from "./statuses.ts";
+import type { Body, CombatEvent, CombatState, TeamId, Unit, UnitId } from "./types.ts";
 
-/**
- * What rule code works with while one command resolves: a private, mutable
- * copy of the state, the seeded generator and the list of events so far.
- * Never leaves the engine; callers only see the finished state and events.
- */
 export interface Ctx {
   readonly content: Content;
-  readonly state: CombatState;
+  readonly s: CombatState;
   readonly rng: Rng;
-  readonly events: CombatEvent[];
-  /**
-   * The unit whose turn is in progress, or null between turns (while one turn
-   * ends and the next unit's start-of-turn effects resolve).
-   */
-  acting: UnitId | null;
+  readonly out: CombatEvent[];
+}
+/** Enough to look at a fight without changing it. */
+export type View = Pick<Ctx, "content" | "s">;
+
+// ---------------------------------------------------------------------------
+// Moves
+
+const moves = new WeakMap<Content, Map<string, Move>>();
+
+/**
+ * What `id` does when `unit` uses it: a skill at the unit's level, or a plain
+ * attack from combat.json with the reach of the unit's weapon.
+ */
+export function moveOf(content: Content, unit: Pick<Unit, "skills" | "attack">, id: string): Move {
+  let known = moves.get(content);
+  if (!known) moves.set(content, (known = new Map()));
+  const { skills } = indexContent(content);
+  const skill = skills.get(id);
+  let key = skill ? id : `${id}+${unit.attack.reach}`;
+  for (let s = skill; s; s = skills.get(s.evolves ?? "")) key += `/${unit.skills[s.id] ?? 0}`;
+  let move = known.get(key);
+  if (!move) {
+    const attack = content.combat.moves.find((m) => m.id === id);
+    move = skill
+      ? skillMove(content, skill, { ...unit.skills, [id]: Math.max(1, unit.skills[id] ?? 0) })
+      : attack && reaching(attackMove(attack), unit.attack.reach);
+    if (!move) throw new Error(`"${id}" is not a move`);
+    known.set(key, move);
+  }
+  return move;
 }
 
-/** Deep copy through JSON. Also proves the state stays plain data. */
-export const cloneState = (state: CombatState): CombatState =>
-  JSON.parse(JSON.stringify(state)) as CombatState;
-
-export function beginCtx(content: Content, state: CombatState): Ctx {
-  const copy = cloneState(state);
-  return {
-    content,
-    state: copy,
-    rng: createRng({ state: copy.rngState }),
-    events: [],
-    acting: copy.winner === null && copy.turn ? copy.turn.unit : null,
-  };
+/** A plain attack with a longer (or shorter) weapon. */
+function reaching(move: Move, more: number): Move {
+  const { shape } = move;
+  switch (shape.type) {
+    case "arc":
+      return { ...move, shape: { ...shape, reach: shape.reach + more } };
+    case "line":
+    case "dash":
+      return { ...move, shape: { ...shape, length: shape.length + more } };
+    case "single":
+    case "spot":
+      return { ...move, shape: { ...shape, range: shape.range + more } };
+    case "circle":
+      return { ...move, shape: { ...shape, radius: shape.radius + more } };
+  }
 }
 
-/** Stores the generator's state back so the next command continues the sequence. */
-export function finishCtx(ctx: Ctx): { state: CombatState; events: CombatEvent[] } {
-  ctx.state.rngState = ctx.rng.state;
-  return { state: ctx.state, events: ctx.events };
+/** What the passive skills somebody knows do, at their levels. */
+export const passivesOf = (content: Content, skills: Readonly<Record<string, number>>): Passive[] =>
+  content.skills
+    .filter((s) => s.passive && (skills[s.id] ?? 0) > 0)
+    .flatMap((s) => skillPassives(content, s, skills));
+
+export const passivesOfType = <T extends Passive["type"]>(
+  unit: Pick<Unit, "passives">,
+  type: T,
+): Array<Extract<Passive, { type: T }>> =>
+  unit.passives.filter((p): p is Extract<Passive, { type: T }> => p.type === type);
+
+type Use = NonNullable<Skill["use"]>;
+
+/** The skills somebody uses on such an occasion, in the order of their loadout. */
+export function skillsFor<W extends Use["when"]>(
+  content: Content,
+  unit: Unit,
+  when: W,
+): Array<{ id: string; use: Extract<Use, { when: W }>; move: Move }> {
+  const { skills } = indexContent(content);
+  return unit.loadout.flatMap((id) => {
+    const use = skills.get(id)?.use;
+    return use?.when === when
+      ? [{ id, use: use as Extract<Use, { when: W }>, move: moveOf(content, unit, id) }]
+      : [];
+  });
 }
+
+// ---------------------------------------------------------------------------
+// Who is who
+
+export const bodyOf = (s: CombatState, id: UnitId): Body => {
+  const body = s.bodies[id];
+  if (!body) throw new Error(`"${id}" is not in this fight`);
+  return body;
+};
+
+/**
+ * How a companion behaves. One built by hand behaves like the first companion
+ * of its job in the data, but has nothing to say.
+ */
+export function companionRules(content: Content, unit: Unit): Companion | undefined {
+  if (unit.role !== "companion") return undefined;
+  const like = companionLike(content, unit.sourceId, unit.tags);
+  if (!like || like.id === unit.sourceId) return like;
+  const { bonds: _, ...rest } = like;
+  return { ...rest, lines: {} };
+}
+
+export const monsterRules = (content: Content, unit: Unit): Monster | undefined =>
+  unit.kind === "monster" ? indexContent(content).monsters.get(unit.sourceId) : undefined;
+
+/** What a companion strikes with: the skill it prefers to its weapon when it knows it, or its weapon. */
+export const plainAttack = (rules: Companion, unit: Unit): string =>
+  rules.attack !== undefined && unit.skills[rules.attack] ? rules.attack : unit.strike;
+
+export const leader = (s: CombatState): Unit | undefined =>
+  Object.values(s.units).find((u) => u.team === "players" && u.role === "leader");
+
+/** Units still standing. */
+export const standing = (s: CombatState, team?: TeamId): Unit[] =>
+  Object.values(s.units).filter((u) => !u.downed && (team === undefined || u.team === team));
+export const characters = (s: CombatState): Unit[] => standing(s, "players");
+export const monsters = (s: CombatState): Unit[] => standing(s, "monsters");
+export const foesOf = (s: CombatState, unit: Pick<Unit, "team">): Unit[] =>
+  standing(s, unit.team === "players" ? "monsters" : "players");
+
+/** The enemies that are after somebody. */
+export const hunters = (s: CombatState, id: UnitId): Unit[] =>
+  monsters(s).filter((m) => bodyOf(s, m.id).target === id);
+
+// ---------------------------------------------------------------------------
+// What is going on
+
+export const isReady = (s: CombatState, body: Body, skill: string): boolean =>
+  (body.ready[skill] ?? 0) <= s.time;
+
+/** In the middle of something, thrown off, or stunned. */
+export const isBusy = (s: CombatState, unit: Unit, body: Body): boolean =>
+  body.move !== null ||
+  body.dodge !== null ||
+  body.staggerUntil > s.time ||
+  hasStatusFlag(unit, "stun");
+
+/** The long spell somebody is in the middle of, and the seconds it still needs. */
+export function longCast(
+  content: Content,
+  s: CombatState,
+  id: UnitId,
+): { move: Move; left: number } | null {
+  const state = bodyOf(s, id).move;
+  const unit = s.units[id];
+  if (!state || !unit || state.struck) return null;
+  const move = moveOf(content, unit, state.id);
+  return move.windup >= content.combat.minds.longCast && move.long
+    ? { move, left: state.hitsAt - s.time }
+    : null;
+}
+
+/** A big sweeping blow that `team`'s enemies are about to land. */
+export interface Danger {
+  by: Unit;
+  body: Body;
+  move: Move;
+  left: number;
+}
+
+export const dangers = (content: Content, s: CombatState, team: TeamId): Danger[] =>
+  foesOf(s, { team }).flatMap((by) => {
+    const body = bodyOf(s, by.id);
+    if (!body.move || body.move.struck) return [];
+    const move = moveOf(content, by, body.move.id);
+    const sweeps = move.shape.type === "circle" || move.shape.type === "spot";
+    return sweeps && move.power >= content.combat.minds.bigBlow
+      ? [{ by, body, move, left: body.move.hitsAt - s.time }]
+      : [];
+  });
+
+/** The player's skills that pay off on a status, and on which. */
+export const leaderPayoffs = (
+  content: Content,
+  s: CombatState,
+): Array<{ skill: string; statuses: string[] }> => {
+  const player = leader(s);
+  return (player?.loadout ?? []).flatMap((skill) => {
+    const payoff = player && moveOf(content, player, skill).payoff;
+    return payoff ? [{ skill, statuses: payoff.statuses }] : [];
+  });
+};

@@ -6,14 +6,14 @@ import skills from "../data/skills.json" with { type: "json" };
 import affixes from "../data/affixes.json" with { type: "json" };
 import items from "../data/items.json" with { type: "json" };
 import monsters from "../data/monsters.json" with { type: "json" };
-import brawl from "../data/brawl.json" with { type: "json" };
+import combat from "../data/combat.json" with { type: "json" };
 import sounds from "../data/sounds.json" with { type: "json" };
 import rules from "../data/rules.json" with { type: "json" };
-import resources from "../data/resources.json" with { type: "json" };
 import statuses from "../data/statuses.json" with { type: "json" };
 import terrains from "../data/terrains.json" with { type: "json" };
 import encounters from "../data/encounters.json" with { type: "json" };
 import presets from "../data/presets.json" with { type: "json" };
+import companions from "../data/companions.json" with { type: "json" };
 import parties from "../data/parties.json" with { type: "json" };
 import materials from "../data/materials.json" with { type: "json" };
 import supplies from "../data/supplies.json" with { type: "json" };
@@ -30,11 +30,14 @@ import { validateContent } from "./validate/index.ts";
 export * from "./schemas/index.ts";
 export * from "./validate/index.ts";
 export * from "./jobs.ts";
+export * from "./companions.ts";
 export * from "./parties.ts";
 export * from "./scaling.ts";
 export * from "./lookup.ts";
 export * from "./combos.ts";
 export * from "./voices.ts";
+export * from "./shape.ts";
+export * from "./drafts.ts";
 
 /** The raw data files, unvalidated. One key per file in data/. */
 export const rawContent = {
@@ -43,7 +46,6 @@ export const rawContent = {
   slots,
   jobs,
   skills,
-  resources,
   statuses,
   terrains,
   affixes,
@@ -51,6 +53,7 @@ export const rawContent = {
   monsters,
   encounters,
   presets,
+  companions,
   parties,
   materials,
   supplies,
@@ -61,7 +64,7 @@ export const rawContent = {
   biomes,
   rooms,
   territories,
-  brawl,
+  combat,
   sounds,
   rules,
 };

@@ -11,9 +11,6 @@ export interface Hex {
 
 export const hex = (q: number, r: number): Hex => ({ q, r });
 
-/** Third cube coordinate, derived. */
-export const hexS = (h: Hex): number => -h.q - h.r;
-
 export const hexEquals = (a: Hex, b: Hex): boolean => a.q === b.q && a.r === b.r;
 
 export const hexAdd = (a: Hex, b: Hex): Hex => hex(a.q + b.q, a.r + b.r);
@@ -87,25 +84,6 @@ export function hexRound(fq: number, fr: number): Hex {
   else if (dr > ds) r = -q - s;
   // +0 normalises -0 so keys and equality stay stable.
   return hex(q + 0, r + 0);
-}
-
-export const hexSubtract = (a: Hex, b: Hex): Hex => hex(a.q - b.q, a.r - b.r);
-
-/**
- * Index into HEX_DIRECTIONS of the step that leads from `from` towards `to`
- * (the first step of the straight line between them). 0 when they are equal.
- */
-export function hexDirection(from: Hex, to: Hex): number {
-  if (hexEquals(from, to)) return 0;
-  const first = hexLine(from, to)[1] as Hex;
-  const step = hexSubtract(first, from);
-  const index = HEX_DIRECTIONS.findIndex((d) => hexEquals(d, step));
-  return index < 0 ? 0 : index;
-}
-
-/** The hex one step from `h` in direction `direction` (an index into HEX_DIRECTIONS). */
-export function hexStep(h: Hex, direction: number): Hex {
-  return hexAdd(h, HEX_DIRECTIONS[((direction % 6) + 6) % 6] as Hex);
 }
 
 export function hexFromKey(key: string): Hex {

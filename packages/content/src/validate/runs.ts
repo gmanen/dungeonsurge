@@ -1,4 +1,3 @@
-import { buildHolder } from "../jobs.ts";
 import type { MaterialCount } from "../schemas/index.ts";
 import type { Checker } from "./context.ts";
 
@@ -249,23 +248,6 @@ export const checkRuns: Checker = ({ c, err, ids }) => {
     }
   }
 
-  // Companion personalities.
-  for (const b of c.presets) {
-    if (!b.personality) continue;
-    const where = `presets.${b.id}`;
-    if (buildHolder(c, b) !== "companion") {
-      err(
-        `${where}: has a personality, but only companions have one; the player plays this character`,
-      );
-    }
-    for (const i of b.personality.interests) {
-      if (!ids.interests.has(i)) err(`${where}: unknown interest "${i}"`);
-    }
-    for (const i of b.personality.habits ?? []) {
-      if (!ids.idles.has(i)) err(`${where}: unknown habit "${i}"`);
-    }
-  }
-
   // Run rules.
   const { injuryRuns } = c.rules.run;
   if (injuryRuns.min > injuryRuns.max) {
@@ -276,9 +258,9 @@ export const checkRuns: Checker = ({ c, err, ids }) => {
       `rules.run.explore: torchRadius ${explore.torchRadius} is above sightRange ${explore.sightRange}; the party would light hexes it cannot see`,
     );
   }
-  if (explore.monsterSight > explore.fightRadius) {
+  if (explore.monsterSight >= explore.escapeDistance) {
     err(
-      `rules.run.explore: monsterSight ${explore.monsterSight} is above fightRadius ${explore.fightRadius}; a monster could start a fight with someone outside it`,
+      `rules.run.explore: monsterSight ${explore.monsterSight} is not below escapeDistance ${explore.escapeDistance}; a fight would be escaped as it starts`,
     );
   }
 };

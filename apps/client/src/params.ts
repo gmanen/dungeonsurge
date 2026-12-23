@@ -5,19 +5,9 @@
  *   &party=<id>               a party from parties.json: its leader and its companions
  *   &builds=<a>,<b>,<c>,<d>   preset ids instead: the first is your character (the
  *                             leader), the others its companions; "-" leaves a place empty
- *   &seed=<n>  &speed=<n>     the dice, and the playback speed
+ *   &seed=<n>                 the dice
  *   &auto=1                   the AI plays your character too
- *   &control=all              debug: you command the companions as well
- *   &mode=turn                turn-based combat; without it, real time with pause (D32)
  */
-import { clampSpeed } from "./timing.ts";
-
-/** How the fight is played: in real time with pause (the main mode, D32), or in turns. */
-export type CombatMode = "turn" | "action";
-
-/** In the order the setup screen offers them: the main mode first (D32). */
-export const COMBAT_MODES: readonly CombatMode[] = ["action", "turn"];
-
 export interface LinkParams {
   /** Encounter id. When present and valid, the page opens on the fight. */
   encounter?: string;
@@ -31,16 +21,7 @@ export interface LinkParams {
   seed?: number;
   /** The AI also plays the player's character. */
   auto?: boolean;
-  /** Debug (`control=all`): the player commands the companions too. */
-  controlCompanions?: boolean;
-  /** Playback speed multiplier. */
-  speed?: number;
-  /** Real time with pause or turn-based combat. */
-  mode?: CombatMode;
 }
-
-/** The value of `control` that hands the companions to the player. */
-const CONTROL_ALL = "all";
 
 export function parseParams(search: string): LinkParams {
   const query = new URLSearchParams(search);
@@ -66,19 +47,6 @@ export function parseParams(search: string): LinkParams {
   const auto = query.get("auto");
   if (auto !== null) out.auto = !["0", "false", "off", "no"].includes(auto.toLowerCase());
 
-  // "all" is the only value that means something; any other leaves the companions to the AI.
-  const control = query.get("control");
-  if (control !== null) out.controlCompanions = control.trim().toLowerCase() === CONTROL_ALL;
-
-  const speedText = query.get("speed")?.trim();
-  if (speedText) {
-    const speed = Number(speedText);
-    if (Number.isFinite(speed) && speed > 0) out.speed = clampSpeed(speed);
-  }
-
-  const mode = query.get("mode")?.trim().toLowerCase();
-  if (mode === "action" || mode === "turn") out.mode = mode;
-
   return out;
 }
 
@@ -91,9 +59,5 @@ export function formatParams(params: LinkParams): string {
   else if (params.party) add("party", params.party);
   if (params.seed !== undefined) add("seed", String(params.seed));
   if (params.auto) add("auto", "1");
-  if (params.controlCompanions) add("control", CONTROL_ALL);
-  if (params.speed !== undefined && params.speed !== 1) add("speed", String(params.speed));
-  // Said either way, so a link keeps its mode whatever the default is (D32 changed it once).
-  if (params.mode) add("mode", params.mode);
   return parts.length > 0 ? `?${parts.join("&")}` : "";
 }

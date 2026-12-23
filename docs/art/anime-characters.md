@@ -8,6 +8,9 @@ Isolde and the first rebuild of Brakk. It becomes the standard once one characte
 approval; correct it from what that work teaches. Lines marked _(practice)_ are
 ordinary modelling practice we have not sourced or tested here.
 
+What characters and gear should look like is in the [style guide](style-guide.md);
+this file is about how to get there.
+
 ## The idea in one paragraph
 
 The industry calls the whole field **stylised** or **non-photorealistic

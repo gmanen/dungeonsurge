@@ -1,0 +1,67 @@
+/** What a fight says about itself in words. Pure. */
+import type { Content } from "@dungeonsurge/content";
+import { moveOf, type CombatState, type UnitId } from "@dungeonsurge/core";
+import { skillName } from "../describe.ts";
+
+/** What a companion is doing, in a few words, for its card. */
+export function doing(
+  content: Content,
+  s: CombatState,
+  id: UnitId,
+  name: (id: UnitId) => string,
+): string {
+  const body = s.bodies[id];
+  const unit = s.units[id];
+  if (!body || !unit) return "";
+  if (unit.downed) return "Down";
+  if (body.move) {
+    const move = moveOf(content, unit, body.move.id);
+    if (move.brace) return "Holding the shield";
+    if (move.long && !body.move.struck) return `Casting ${move.name}`;
+  }
+  const { plan } = body;
+  if (!plan) return "Looking around";
+  switch (plan.kind) {
+    case "fight":
+      return `Fighting ${name(plan.on)}`;
+    case "support":
+      return `Helping ${name(plan.on)}`;
+    case "cover":
+      return `Guarding ${name(plan.on)}`;
+    case "help":
+      return `${skillName(content, plan.skill ?? "")} for ${name(plan.on)}`;
+    case "shelter":
+      return "Raising the shield";
+    case "regroup":
+      return `Getting behind ${name(plan.on)}`;
+    case "evade":
+      return "Getting clear";
+    case "cast":
+      return "Preparing a spell";
+    case "follow":
+      return "Catching up with you";
+  }
+}
+
+/** The controls: the key, and what it does. */
+export const controls = (walkKeys: string): Array<[string, string]> => [
+  [walkKeys, "Move"],
+  ["Mouse", "Aim"],
+  ["Left click", "Attack. Hold it to keep striking"],
+  ["1 to 5", "Skills, towards the pointer"],
+  ["Space", "Dodge the way you move. Blows pass through you"],
+  ["Esc or P", "Pause"],
+];
+
+/** "0:42" for the fight's clock. */
+export const clockText = (seconds: number): string =>
+  `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+
+/** "42 s", "1 min 5 s": how long a fight lasted. */
+export function durationText(seconds: number): string {
+  const whole = Math.max(0, Math.round(seconds));
+  const minutes = Math.floor(whole / 60);
+  const rest = whole % 60;
+  if (minutes === 0) return `${rest} s`;
+  return rest === 0 ? `${minutes} min` : `${minutes} min ${rest} s`;
+}

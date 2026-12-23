@@ -3,7 +3,7 @@
  * light. Skipped while those are still the contract's stubs.
  */
 import { describe, expect, it } from "vitest";
-import { worldToHex } from "../../src/action/space.ts";
+import { worldToHex } from "../../src/space.ts";
 import { hexKey } from "../../src/hex.ts";
 import { playRun } from "../../src/run/auto.ts";
 import { createRun } from "../../src/run/create.ts";

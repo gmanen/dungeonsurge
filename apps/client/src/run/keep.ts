@@ -5,7 +5,7 @@
  * them. The new job points are spent in the build editor. Pure but for the
  * library it saves into.
  */
-import type { CharacterBuild, Content } from "@dungeonsurge/content";
+import { indexContent, type CharacterBuild, type Content } from "@dungeonsurge/content";
 import type { RunState, RunSummary } from "@dungeonsurge/core";
 import { freshBuildId, type BuildLibrary } from "../setup/library.ts";
 import { EMPTY, type SlotChoice } from "../setup/model.ts";
@@ -30,7 +30,7 @@ export function keepParty(
   state: RunState,
   summary: RunSummary,
 ): SlotChoice[] {
-  const presets = new Set(content.presets.map((p) => p.id));
+  const presets = indexContent(content).builds;
   const slots: SlotChoice[] = keptBuilds(state, summary).map((build) => {
     const own = !presets.has(build.id) && library.get(build.id) !== undefined;
     const kept = own ? build : { ...build, id: freshBuildId(content, library) };

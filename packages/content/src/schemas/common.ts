@@ -13,18 +13,18 @@ export const StatMap = z.record(z.string(), z.number());
 /** A value that scales with skill level: value = base + perLevel * (level - 1). */
 export const ScalingSchema = z.strictObject({ base: z.number(), perLevel: z.number() });
 
+/** A number of a skill: the same at every level, or one that grows with the skill's level. */
+export const ScaledSchema = z.union([z.number(), ScalingSchema]);
+
 /** A basic attack: what a weapon (or a monster's claws) does. */
 export const AttackSchema = z.strictObject({
-  /** In hexes. A spear has 2, a bow 5. */
-  range: PositiveInt,
+  /** How it is swung or shot: an entry of `styles` in combat.json. */
+  style: Id,
   damage: PositiveInt,
   /** Stat that scales this attack. */
   stat: Id,
-  /**
-   * Action points one basic attack costs (D29): 2 for a light weapon, 4 for a
-   * heavy one. Default `rules.combat.actionPoints.attack`.
-   */
-  ap: PositiveInt.optional(),
+  /** Hexes it reaches further than its style does. */
+  reach: z.number().optional(),
 });
 
 /** Axial hex coordinate, same shape as `Hex` in the rules core. */
@@ -40,4 +40,6 @@ export const FigureColorsSchema = z.strictObject({
 });
 
 export type FigureColors = z.infer<typeof FigureColorsSchema>;
+export type Scaling = z.infer<typeof ScalingSchema>;
+export type Scaled = z.infer<typeof ScaledSchema>;
 export type Attack = z.infer<typeof AttackSchema>;

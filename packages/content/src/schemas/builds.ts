@@ -3,12 +3,35 @@ import { Color, Id, PositiveInt } from "./common.ts";
 import { ItemInstanceSchema } from "./gear.ts";
 
 /**
+ * The face of a character, for its 3D figure. Looks only.
+ */
+export const AppearanceSchema = z.strictObject({
+  hair: Id,
+  hairColor: Color,
+  skin: Color,
+  eyes: Color,
+  /** A character file of its own, shown in place of the figure built from the rest. */
+  model: Id.optional(),
+  /** Put together from the parts swappable characters share, in the clothes of the armour worn. */
+  parts: z.strictObject({ hair: Id, face: Id, ears: Id }).optional(),
+});
+
+/** What a companion is like while exploring. Flavour only. */
+export const PersonalitySchema = z.strictObject({
+  /** What catches its eye (interests.json). */
+  interests: z.array(Id),
+  /** What it likes to do at rest (idles.json). */
+  habits: z.array(Id).optional(),
+});
+
+/**
  * Everything the player decides about one character before a fight:
  * jobs held, points spent on skills (D8, D9), the active loadout (D20) and gear (D11).
  * The rules core turns a build into a fight-ready unit.
  *
  * A companion's build has the same shape (D24, D27): it holds one companion
- * job. A companion takes every active skill it has learned into the fight
+ * job. Those of the predefined companions come from companions.json
+ * (`companionBuild`). A companion takes every active skill it has learned into the fight
  * (D30); its `loadout` only says in which order its rules are tried, and
  * skills it does not list come after, in the order the data lists them.
  */
@@ -17,22 +40,8 @@ export const CharacterBuildSchema = z.strictObject({
   name: z.string().min(1),
   /** Presets only: one line on how the build plays, for the setup screen. */
   description: z.string().min(1).optional(),
-  /**
-   * The face of the character, for its 3D figure. Absent: picked from its name.
-   * `model`: a character file of its own, shown in place of the figure built
-   * from the rest. `parts`: put together from the parts swappable characters
-   * share, in the clothes of the armour worn. Looks only.
-   */
-  appearance: z
-    .strictObject({
-      hair: Id,
-      hairColor: Color,
-      skin: Color,
-      eyes: Color,
-      model: Id.optional(),
-      parts: z.strictObject({ hair: Id, face: Id, ears: Id }).optional(),
-    })
-    .optional(),
+  /** Absent: picked from its name. */
+  appearance: AppearanceSchema.optional(),
   /** One point to spend per level (D8). */
   level: PositiveInt,
   /** Jobs held, in the order they were taken. Starts with the root job; a companion holds only its companion job. */
@@ -46,13 +55,10 @@ export const CharacterBuildSchema = z.strictObject({
   loadout: z.array(Id),
   /** Equipped items. Slots follow from each item's `occupies`. */
   equipment: z.array(ItemInstanceSchema),
-  /**
-   * Companions, flavour only: what catches their eye while exploring
-   * (interests.json) and what they like to do at rest (idles.json).
-   */
-  personality: z
-    .strictObject({ interests: z.array(Id), habits: z.array(Id).optional() })
-    .optional(),
+  /** Companions only. */
+  personality: PersonalitySchema.optional(),
+  /** Companions only: the skill nobody else has, known at level 1 for no points. */
+  special: Id.optional(),
 });
 
 /**
@@ -66,7 +72,7 @@ export const PartySchema = z.strictObject({
   description: z.string().min(1).optional(),
   /** The player's own character: a preset build with player jobs. */
   leader: Id,
-  /** The companions: preset builds that hold a companion job (D22). */
+  /** The companions (D22). */
   companions: z.array(Id),
 });
 

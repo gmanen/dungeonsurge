@@ -11,7 +11,6 @@ export interface CheckContext {
     readonly slots: ReadonlySet<string>;
     readonly jobs: ReadonlySet<string>;
     readonly skills: ReadonlySet<string>;
-    readonly resources: ReadonlySet<string>;
     readonly statuses: ReadonlySet<string>;
     readonly terrains: ReadonlySet<string>;
     readonly affixes: ReadonlySet<string>;
@@ -19,6 +18,7 @@ export interface CheckContext {
     readonly monsters: ReadonlySet<string>;
     readonly encounters: ReadonlySet<string>;
     readonly presets: ReadonlySet<string>;
+    readonly companions: ReadonlySet<string>;
     readonly parties: ReadonlySet<string>;
     readonly materials: ReadonlySet<string>;
     readonly supplies: ReadonlySet<string>;
@@ -45,7 +45,6 @@ export function createContext(c: Content, err: (message: string) => void): Check
     slots: set(c.slots),
     jobs: set(c.jobs),
     skills: set(c.skills),
-    resources: set(c.resources),
     statuses: set(c.statuses),
     terrains: set(c.terrains),
     affixes: set(c.affixes),
@@ -53,6 +52,7 @@ export function createContext(c: Content, err: (message: string) => void): Check
     monsters: set(c.monsters),
     encounters: set(c.encounters),
     presets: set(c.presets),
+    companions: set(c.companions),
     parties: set(c.parties),
     materials: set(c.materials),
     supplies: set(c.supplies),

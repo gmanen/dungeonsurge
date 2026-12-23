@@ -51,17 +51,4 @@ export function legend(columns: readonly Column[]): string[] {
 /** A share from 0 to 1 as a whole percentage. */
 export const percent = (share: number): string => `${Math.round(share * 100)}%`;
 
-/** The same, with a dash for a share that does not exist (no leader, no damage, no fight won). */
-export const percentOrDash = (share: number | null | undefined): string =>
-  share === null || share === undefined ? "-" : percent(share);
-
-/**
- * Several shares in one cell, as bare whole percentages: "32/38/25". A dash
- * for one that does not exist.
- */
-export const percents = (shares: readonly (number | null | undefined)[]): string =>
-  shares
-    .map((share) => (share === null || share === undefined ? "-" : String(Math.round(share * 100))))
-    .join("/");
-
 export const oneDecimal = (n: number): string => n.toFixed(1);

@@ -1,26 +1,29 @@
-import { describe, expect, it } from "vitest";
-import { comboLinks, partyBuilds, ruleNeeds } from "@dungeonsurge/core";
-import { comboGroups, comboParty, ruleStanding, type ComboMember } from "../src/comboText.ts";
-import { skillName } from "../src/describe.ts";
 import {
-  companionPreset,
-  content,
-  contentWith,
-  INVENTED,
-  payoffData,
-  payoffParty,
-  playerPreset,
-} from "./helpers.ts";
+  readyBuilds,
+  answeredStatuses,
+  buildHolder,
+  loadContent,
+  payoffStatuses,
+} from "@dungeonsurge/content";
+import { buildUnitSpec, partyBuilds } from "@dungeonsurge/core";
+import { describe, expect, it } from "vitest";
+import { comboGroups, comboParty, type ComboGroupId, type ComboMember } from "../src/comboText.ts";
 
-/** Every party the data proposes, as its combos are read. */
-const parties = content.parties.map((party) => ({
-  id: party.id,
-  members: comboParty(content, partyBuilds(content, party.id)),
-}));
+const content = loadContent();
 
-function groupOf(data: typeof content, party: readonly ComboMember[], id: string) {
-  return comboGroups(data, party).find((group) => group.id === id);
+/** Somebody who takes exactly these skills into the fight, and nothing on their gear. */
+function member(name: string, kind: "player" | "companion", loadout: string[]): ComboMember {
+  const preset = readyBuilds(content).find((p) => buildHolder(content, p) === kind);
+  if (!preset) throw new Error(`the data has no ${kind} preset`);
+  const skills = Object.fromEntries(loadout.map((id) => [id, 1]));
+  return { name, spec: { ...buildUnitSpec(content, preset), loadout, skills, onHit: [] } };
 }
+
+const group = (party: ComboMember[], id: ComboGroupId) =>
+  comboGroups(content, party).find((g) => g.id === id);
+
+const you = (...loadout: string[]) => member("Brakk", "player", loadout);
+const dorn = (...loadout: string[]) => member("Dorn", "companion", loadout);
 
 describe("a party as its combos are read", () => {
   it("lists the player's character first, then its companions, each under its build's name", () => {
@@ -34,263 +37,103 @@ describe("a party as its combos are read", () => {
   });
 
   it("still reads a build that is not legal yet: an unfinished character keeps its place", () => {
-    const unfinished = { ...playerPreset(), name: "Half Done", loadout: ["no-such-skill"] };
-    const members = comboParty(content, [unfinished, companionPreset()]);
-    expect(members.map((m) => m.name)).toEqual(["Half Done", companionPreset().name]);
-    expect(() => comboGroups(content, members)).not.toThrow();
-  });
-});
-
-describe("whether a companion's rule is live or idle with the party (D30)", () => {
-  const data = payoffData();
-
-  it("a setup rule is live when the leader's loadout pays off on what it applies, and says with which skill", () => {
-    const standing = ruleStanding(data, payoffParty(data), 1, INVENTED.mark);
-    expect(standing.state).toBe("live");
-    expect(standing.text).toBe("Live: your Telling Blow pays off on Marked.");
-  });
-
-  it("the same rule goes idle when the payoff leaves the leader's loadout, and says what is missing", () => {
-    const standing = ruleStanding(data, payoffParty(data, { blow: false }), 1, INVENTED.mark);
-    expect(standing.state).toBe("idle");
-    expect(standing.text).toBe("Idle: no skill in your loadout pays off on Marked.");
-  });
-
-  it("a rule that waits for a status nobody brings is idle and names the status", () => {
-    // A rule of its own, waiting for the invented status: nobody in the data applies it.
-    const waiting = contentWith((draft) => {
-      const mark = draft.skills.find((s) => s.id === INVENTED.mark);
-      if (!mark) throw new Error("no Mark in the invented data");
-      mark.trigger = [{ type: "targetHasStatus", statuses: [INVENTED.marked] }];
-      mark.effects = [];
-    }, data);
-    const standing = ruleStanding(waiting, payoffParty(waiting), 1, INVENTED.mark);
-    expect(standing.state).toBe("idle");
-    expect(standing.text).toBe("Idle: nobody in the party makes an enemy Marked.");
-  });
-
-  it("a rule that waits for nothing from the party says so", () => {
-    const free = contentWith((draft) => {
-      const mark = draft.skills.find((s) => s.id === INVENTED.mark);
-      if (!mark) throw new Error("no Mark in the invented data");
-      mark.trigger = [{ type: "targetLacksStatus", statuses: [INVENTED.marked] }];
-    }, data);
-    expect(ruleStanding(free, payoffParty(free), 1, INVENTED.mark).text).toBe(
-      "Live: waits for nothing from the party.",
-    );
-  });
-
-  it("agrees with the core on every rule of every party in the data, in a sentence", () => {
-    let rules = 0;
-    for (const { members } of parties) {
-      const specs = members.map((m) => m.spec);
-      members.forEach((member, at) => {
-        if (member.spec.role !== "companion") return;
-        for (const id of member.spec.loadout) {
-          const needs = ruleNeeds(content, specs, at, id);
-          const standing = ruleStanding(content, members, at, id);
-          const met = needs.every((need) => need.met);
-          expect(standing.state, `${member.name}: ${id}`).toBe(met ? "live" : "idle");
-          expect(standing.text).toMatch(met ? /^Live: .+\.$/ : /^Idle: .+\.$/);
-          // One clause per need when live, one per missing need when idle.
-          expect(standing.reasons).toHaveLength(
-            met ? needs.length : needs.filter((need) => !need.met).length,
-          );
-          expect(standing.text).not.toMatch(/undefined|\[object/);
-          rules++;
-        }
-      });
-    }
-    expect(rules).toBeGreaterThan(0);
-  });
-
-  it("a live rule names what the leader does for it", () => {
-    // Any trigger link from the leader in the data: its rule is live and names the leader's skill.
-    let checked = 0;
-    for (const { members } of parties) {
-      const specs = members.map((m) => m.spec);
-      for (const link of comboLinks(content, specs)) {
-        if (link.from.member !== 0 || link.from.skill === null || link.to.how !== "trigger") {
-          continue;
-        }
-        const standing = ruleStanding(content, members, link.to.member, link.to.skill);
-        if (standing.state !== "live" || /more\)/.test(standing.text)) continue;
-        const sources = comboLinks(content, specs).filter(
-          (other) => other.to.member === link.to.member && other.to.skill === link.to.skill,
-        );
-        // Only the first two sources are spelled out.
-        if (sources.indexOf(link) > 1) continue;
-        expect(standing.text).toContain(`your ${skillName(content, link.from.skill)}`);
-        checked++;
-      }
-    }
-    expect(checked).toBeGreaterThan(0);
+    const party = [you("no-such-skill"), dorn("sunder")];
+    expect(() => comboGroups(content, party)).not.toThrow();
   });
 });
 
 describe("the combos of a party, by direction (D28)", () => {
-  const data = payoffData();
-
-  it("a companion's setup and the leader's payoff read as one sentence, with what the payoff gives", () => {
-    const party = payoffParty(data);
-    const companion = party[1]?.name;
-    expect(groupOf(data, party, "companionsToLeader")).toMatchObject({
-      title: "Your companions set you up",
-      lines: [
-        `${companion}'s Mark applies Marked: your Telling Blow (+50% damage, 1 action point back) pays off on it.`,
-      ],
-    });
+  it("a companion opens an enemy for the player's payoff, with what the payoff gives", () => {
+    expect(group([you("crushing-blow"), dorn("sunder")], "companionsToLeader")?.lines).toEqual([
+      "Dorn's Sunder leaves Exposed: your Crushing Blow (70% more damage) pays off on it.",
+    ]);
   });
 
-  it("the two main directions are always there, in that order, each with a title", () => {
-    for (const party of [payoffParty(data), payoffParty(data, { blow: false }), []]) {
-      const groups = comboGroups(data, party);
-      expect(groups.slice(0, 2).map((g) => g.id)).toEqual([
-        "companionsToLeader",
-        "leaderToCompanions",
-      ]);
-      expect(groups.slice(0, 2).map((g) => g.title)).toEqual([
-        "Your companions set you up",
-        "You set your companions up",
-      ]);
-    }
+  it("of two openers that suit, a companion uses the first, and the line names the other", () => {
+    const lines = (...order: string[]) =>
+      group([you("crushing-blow", "swipe"), dorn(...order)], "companionsToLeader")?.lines;
+    expect(lines("mark-target", "sunder")).toEqual([
+      "Dorn's Mark Target leaves Marked: your Swipe (50% more damage) pays off on it. It comes before Sunder, which would do too.",
+    ]);
+    expect(lines("sunder", "mark-target")?.[0]).toMatch(/^Dorn's Sunder leaves Exposed/);
   });
 
-  it("taking the payoff out of the loadout empties the direction and idles the companion's rule", () => {
-    const party = payoffParty(data, { blow: false });
-    const companion = party[1]?.name;
-    const toLeader = groupOf(data, party, "companionsToLeader");
-    expect(toLeader?.lines).toEqual([]);
-    expect(toLeader?.note).toMatch(/^No skill in your loadout has a payoff\./);
-    expect(groupOf(data, party, "idle")?.lines).toContain(
-      `${companion}'s Mark is idle: no skill in your loadout pays off on Marked.`,
+  it("an opener the player has no payoff for is not used, so not told", () => {
+    const opened = group([you("crushing-blow"), dorn("mark-target")], "companionsToLeader");
+    expect(opened?.lines).toEqual([]);
+    expect(opened?.note).toBe(
+      "Your loadout pays off on Weak or Exposed, but no companion here opens an enemy with any of them.",
     );
-    // With the payoff back, the rule is no longer listed as idle.
-    const back = groupOf(data, payoffParty(data), "idle")?.lines ?? [];
-    expect(back.some((line) => line.includes("Mark is idle"))).toBe(false);
   });
 
-  it("a payoff no companion sets up says which setup is missing", () => {
-    // The companion comes without Mark: the loadout pays off on Marked, nobody applies it.
-    const [leader] = payoffParty(data);
-    const plain = comboParty(data, [companionPreset()]);
-    if (!leader) throw new Error("no leader");
-    expect(groupOf(data, [leader, ...plain], "companionsToLeader")).toMatchObject({
+  it("companions follow up on what the player leaves, all of them in one sentence", () => {
+    const odo = member("Odo", "companion", ["condemn"]);
+    const party = [you("charge"), dorn("exploit-weakness"), odo];
+    expect(group(party, "leaderToCompanions")?.lines).toEqual([
+      "Your Charge leaves Weak: Dorn can follow up with Exploit Weakness and Odo can follow up with Condemn.",
+    ]);
+  });
+
+  it("what the player's weapon leaves counts as well", () => {
+    const leader = you();
+    leader.spec.onHit = [
+      {
+        kind: "on-hit",
+        chance: 0.3,
+        apply: { type: "status", status: "weak", seconds: 4, potency: 1 },
+      },
+    ];
+    expect(group([leader, dorn("exploit-weakness")], "leaderToCompanions")?.lines).toEqual([
+      "Your weapon hits can leave Weak: Dorn can follow up with Exploit Weakness.",
+    ]);
+  });
+
+  it("says what the companions wait for when the player leaves none of it", () => {
+    const party = [you("crushing-blow"), dorn("exploit-weakness")];
+    expect(group(party, "leaderToCompanions")).toMatchObject({
       lines: [],
-      note: "Your loadout pays off on Marked, but no companion here applies it.",
+      note: "Nothing in your loadout or on your weapon leaves what your companions follow up on: Weak.",
     });
   });
 
-  it("an empty group says something useful: no character yet, or no companion", () => {
-    for (const group of comboGroups(content, []).slice(0, 2)) {
-      expect(group.lines).toEqual([]);
-      expect(group.note).toBe("Choose your character to see what the party does for it.");
-    }
-    // Alone, a character can still set itself up: only the two directions with companions are empty.
-    const alone = comboGroups(content, comboParty(content, [playerPreset()])).slice(0, 2);
-    expect(alone.map((g) => g.id)).toEqual(["companionsToLeader", "leaderToCompanions"]);
-    for (const group of alone) {
-      expect(group.lines).toEqual([]);
-      expect(group.note).toBe("No companion comes along: take one to see what it sets up.");
-    }
+  it("the player's own combos have a group only when there are some", () => {
+    expect(group([you("charge", "crushing-blow")], "leaderAlone")?.lines).toEqual([
+      "Your Charge leaves Weak: your Crushing Blow (70% more damage) pays off on it.",
+    ]);
+    expect(group([you("charge")], "leaderAlone")).toBeUndefined();
   });
 
-  it("a group never shows empty-handed: lines, or a note in a full sentence", () => {
-    for (const { members } of parties) {
-      for (const group of comboGroups(content, members)) {
-        if (group.lines.length === 0) expect(group.note).toMatch(/^[A-Z].+\.$/);
-        for (const line of group.lines) {
-          expect(line).toMatch(/^[A-Z].+\.$/);
-          expect(line).not.toMatch(/undefined|\[object/);
-        }
+  it("the two main directions are always there, with a sentence when empty", () => {
+    const parties = [[], [you("charge")], [dorn("sunder")], [you(), dorn()]];
+    for (const party of parties) {
+      const groups = comboGroups(content, party);
+      expect(groups.map((g) => g.id)).toEqual(["companionsToLeader", "leaderToCompanions"]);
+      for (const { lines, note } of groups) {
+        expect(lines).toEqual([]);
+        expect(note).toMatch(/^[A-Z].*\.$/);
       }
     }
   });
 
-  it("every link the core finds is told, in the group of its direction", () => {
-    for (const { id, members } of parties) {
-      const specs = members.map((m) => m.spec);
-      const groups = comboGroups(content, members);
-      for (const link of comboLinks(content, specs)) {
-        const from = link.from.member === 0;
-        const to = link.to.member === 0;
-        const group = groups.find(
-          (g) =>
-            g.id ===
-            (from && to
-              ? "leaderAlone"
-              : to
-                ? "companionsToLeader"
-                : from
-                  ? "leaderToCompanions"
-                  : "betweenCompanions"),
+  it("every party in the data has combos both ways, told only of skills that make them", () => {
+    const skill = (name: string) => content.skills.find((s) => s.name === name);
+    for (const party of content.parties) {
+      const members = comboParty(content, partyBuilds(content, party.id));
+      const opened = group(members, "companionsToLeader")?.lines ?? [];
+      const followed = group(members, "leaderToCompanions")?.lines ?? [];
+      expect(opened.length, party.id).toBeGreaterThan(0);
+      expect(followed.length, party.id).toBeGreaterThan(0);
+      for (const line of opened) {
+        const [, opener = "", payoff = ""] = /^\S+ (.+) leaves .*: your (.+?) \(/.exec(line) ?? [];
+        expect(skill(opener)?.use?.when, line).toBe("open");
+        expect(payoffStatuses(skill(payoff) ?? content.skills[0]!).length, line).toBeGreaterThan(0);
+      }
+      for (const line of followed) {
+        const [, answer = ""] = /follow up with (.+?)(?:,| and \S+ can|\.)/.exec(line) ?? [];
+        expect(answeredStatuses(skill(answer) ?? content.skills[0]!).length, line).toBeGreaterThan(
+          0,
         );
-        const gainer = members[link.to.member];
-        const told = group?.lines.some(
-          (line) =>
-            line.includes(skillName(content, link.to.skill)) &&
-            (to || line.includes(gainer?.name ?? "?")),
-        );
-        expect(told, `${id}: ${JSON.stringify(link)}`).toBe(true);
       }
     }
-  });
-
-  it("the rules that sit idle are listed once each, with the reason", () => {
-    for (const { members } of parties) {
-      const idle = members.flatMap((member, at) =>
-        member.spec.role === "companion"
-          ? member.spec.loadout.filter(
-              (id) => ruleStanding(content, members, at, id).state === "idle",
-            )
-          : [],
-      );
-      const lines = groupOf(content, members, "idle")?.lines ?? [];
-      expect(lines).toHaveLength(idle.length);
-      for (const line of lines) expect(line).toMatch(/ is idle: .+\.$/);
-    }
-  });
-
-  it("what companions do for each other gets its own group, with the companions' names", () => {
-    // A second companion that waits for the mark the first one lays.
-    const chained = contentWith((draft) => {
-      const mark = draft.skills.find((s) => s.id === INVENTED.mark);
-      if (!mark) throw new Error("no Mark in the invented data");
-      draft.skills.push({
-        ...mark,
-        id: "test-follow-up",
-        name: "Follow Up",
-        effects: [],
-        trigger: [{ type: "targetHasStatus", statuses: [INVENTED.marked] }],
-      });
-    }, data);
-    const [leader, first] = payoffParty(chained);
-    if (!leader || !first) throw new Error("no party");
-    const second: ComboMember = {
-      name: "Second",
-      spec: {
-        ...first.spec,
-        skills: { ...first.spec.skills, "test-follow-up": 1 },
-        loadout: ["test-follow-up"],
-      },
-    };
-    const group = groupOf(chained, [leader, first, second], "betweenCompanions");
-    expect(group?.title).toBe("Companions set each other up");
-    expect(group?.lines).toEqual([
-      `${first.name}'s Mark applies Marked: Second can then use Follow Up.`,
-    ]);
-
-    // A companion that follows up on its own setup is "it", not its name twice.
-    const both: ComboMember = {
-      name: first.name,
-      spec: {
-        ...first.spec,
-        skills: { ...first.spec.skills, "test-follow-up": 1 },
-        loadout: [INVENTED.mark, "test-follow-up"],
-      },
-    };
-    expect(groupOf(chained, [leader, both], "betweenCompanions")?.lines).toEqual([
-      `${first.name}'s Mark applies Marked: it can then use Follow Up.`,
-    ]);
   });
 });

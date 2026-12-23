@@ -19,10 +19,7 @@ export function comboPanel(
   options: ComboPanelOptions = {},
 ): HTMLElement {
   const groups = comboGroups(content, party);
-  const links = groups.reduce(
-    (sum, group) => sum + (group.id === "idle" ? 0 : group.lines.length),
-    0,
-  );
+  const links = groups.reduce((sum, group) => sum + group.lines.length, 0);
   return h(
     "div",
     {

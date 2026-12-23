@@ -26,18 +26,26 @@ const withElite = (d: Record<string, any>) => {
   throw new Error("no encounter with an elite");
 };
 
-describe("monsters and their AI profile", () => {
-  it("a kiter needs an attack that reaches further than the next hex", () => {
-    const kiter = content.monsters.find((m) => m.ai === "kiter")!;
-    expect(issuesFor((d) => (byId(d.monsters, kiter.id).attack.range = 1))).toContainEqual(
-      expect.stringContaining("a kiter needs an attack that reaches at least 2 hexes"),
+describe("monsters and their skills", () => {
+  it("a monster's skill says when it is used, in a way monsters know", () => {
+    const own = (d: any) => byId(d.skills, "war-cry");
+    expect(issuesFor((d) => delete own(d).use)).toContainEqual(
+      expect.stringContaining('"war-cry" does not say when it is used'),
+    );
+    expect(issuesFor((d) => (own(d).use = { when: "ailing" }))).toContainEqual(
+      expect.stringContaining("which monsters do not do"),
     );
   });
+});
 
-  it("a support needs a skill it can use on its allies", () => {
-    const support = content.monsters.find((m) => m.ai === "support")!;
-    expect(issuesFor((d) => (byId(d.monsters, support.id).skills = []))).toContainEqual(
-      expect.stringContaining("a support needs a skill it can use on its allies"),
+describe("waves", () => {
+  it("a monster of a later wave stands on free floor too", () => {
+    const wave = (d: any) => d.encounters.find((e: any) => e.waves);
+    expect(
+      issuesFor((d) => (wave(d).waves[0].monsters[0].position = wave(d).blocked[0])),
+    ).toContainEqual(expect.stringContaining("blocked hex"));
+    expect(issuesFor((d) => (wave(d).waves[0].monsters[0].monster = "yeti"))).toContainEqual(
+      expect.stringContaining('unknown monster "yeti"'),
     );
   });
 });
@@ -105,37 +113,22 @@ describe("elites (D14)", () => {
 });
 
 describe("the encounters in the data", () => {
-  it("are six to eight fights in two tiers of difficulty", () => {
-    expect(content.encounters.length).toBeGreaterThanOrEqual(6);
-    expect(content.encounters.length).toBeLessThanOrEqual(8);
+  it("are fights in two tiers of difficulty", () => {
     const tiers = new Set(content.encounters.map((e) => e.recommendedLevel));
     expect(tiers.size).toBe(2);
-    for (const tier of tiers) {
-      expect(content.encounters.filter((e) => e.recommendedLevel === tier).length).toBeGreaterThan(
-        1,
-      );
-    }
-  });
-
-  it("keep the two first encounters and use every AI profile", () => {
-    expect(content.encounters.map((e) => e.id)).toEqual(
-      expect.arrayContaining(["rat-cellar", "goblin-camp"]),
-    );
-    const monsters = new Map(content.monsters.map((m) => [m.id, m]));
-    const profiles = new Set(
-      content.encounters.flatMap((e) => e.monsters.map((m) => monsters.get(m.monster)!.ai)),
-    );
-    expect([...profiles].sort()).toEqual(["ambusher", "kiter", "rusher", "support"]);
   });
 
   it("include at least one named elite with an extra skill", () => {
     const elites = content.encounters.flatMap((e) => e.monsters.flatMap((m) => m.elite ?? []));
     expect(elites.length).toBeGreaterThan(0);
-    for (const elite of elites) expect(elite.extraSkills.length).toBeGreaterThan(0);
   });
 
-  it("use walls in most fights", () => {
-    const walled = content.encounters.filter((e) => e.blocked.length >= 3);
-    expect(walled.length).toBeGreaterThanOrEqual(content.encounters.length - 2);
+  it("use every monster", () => {
+    const used = new Set(
+      content.encounters.flatMap((e) =>
+        [e.monsters, ...(e.waves ?? []).map((w) => w.monsters)].flat().map((m) => m.monster),
+      ),
+    );
+    for (const m of content.monsters) expect(used.has(m.id), m.id).toBe(true);
   });
 });

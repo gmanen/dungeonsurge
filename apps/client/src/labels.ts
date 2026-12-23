@@ -1,11 +1,14 @@
-/** Names and token letters that tell units apart, including four rats with the same name. */
-import { initials } from "./text.ts";
+/** Names that tell units apart, including four rats with the same name, and who is who. */
+import type { Unit } from "@dungeonsurge/core";
+
+export type UnitPart = "leader" | "companion" | "enemy";
+
+/** What a unit is to the player: its own character, a companion, or an enemy. */
+export const unitPart = (unit: Pick<Unit, "role">): UnitPart => unit.role ?? "enemy";
 
 export interface UnitLabel {
   /** Unique display name: "Giant Rat B", or just "Brakk". */
   name: string;
-  /** Two letters for the token. */
-  initials: string;
   /** "A", "B"... when several units share a name; "" otherwise. */
   tag: string;
 }
@@ -33,7 +36,7 @@ export function unitLabels(units: Iterable<{ id: string; name: string }>): Map<s
     ids.sort(compareUnitIds);
     ids.forEach((id, i) => {
       const tag = ids.length === 1 ? "" : (LETTERS[i] ?? String(i + 1));
-      out.set(id, { name: tag ? `${name} ${tag}` : name, initials: initials(name), tag });
+      out.set(id, { name: tag ? `${name} ${tag}` : name, tag });
     });
   }
   return out;

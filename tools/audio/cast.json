@@ -1,5 +1,5 @@
 {
-  "shieldbearer-recruit": {
+  "dorn": {
     "description": "A deep, gruff man in his forties, a shield bearer. British accent. Steady and loud, short of words, shouting orders over the noise of a battle.",
     "sample": "Hold the line! Shields up, all of you, and stay behind me! I've got this side. Nobody gets through, do you hear me? Nobody!",
     "lower": 3.5,
@@ -8,7 +8,7 @@
     "speed": 1.12,
     "semitones": -1
   },
-  "marksman-recruit": {
+  "finch": {
     "description": "A light, quick young man in his early twenties, an archer. Cheeky, eager, talks fast, calling out excitedly in the middle of a battle.",
     "sample": "Over there, two more of them! I've got the left one, don't you worry! Ha! Did you see that shot? Come on, keep moving, I'm right behind you!",
     "voice": "am_puck",
@@ -16,7 +16,7 @@
     "speed": 1.05,
     "semitones": 3
   },
-  "evoker-recruit": {
+  "quill": {
     "description": "A bright, theatrical young woman, a fire mage. British accent. Proud and dramatic, shouting with fierce excitement in the middle of a battle.",
     "sample": "Oh, now you've made me angry! Stand back, everyone, and watch closely! I'll burn this whole hall to the ground, and you with it!",
     "voice": "bf_isabella",
@@ -24,7 +24,7 @@
     "speed": 1.08,
     "semitones": 1
   },
-  "chaplain-recruit": {
+  "odo": {
     "description": "A warm, calm man in his fifties with a rich low voice, a priest and healer. Kind and unhurried, but raising his voice to be heard over a battle.",
     "sample": "Stay with me now, friend. That wound looks worse than it is. Breathe, stand up, and take my hand. We are not done here yet!",
     "voice": "bm_george",

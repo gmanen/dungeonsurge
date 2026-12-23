@@ -9,16 +9,19 @@
  */
 import {
   buildHolder,
+  companionLike,
   indexContent,
   jobStatBonuses,
   rootJob,
-  type Attack,
+  type AttackStyle,
   type CharacterBuild,
   type Content,
   type Item,
   type ItemInstance,
   type OnHitEffect,
 } from "@dungeonsurge/content";
+import { passivesOf } from "../combat/context.ts";
+import { maxHp, walkSpeed } from "../combat/formulas.ts";
 import type { UnitSpec } from "../combat/types.ts";
 import {
   countOf,
@@ -47,15 +50,17 @@ export function jobPoints(content: Content, build: CharacterBuild): Record<strin
 
 /**
  * Level of every skill the character knows, in the order of the skill list:
- * points spent (D9), plus the innate skills of the jobs held and the skills
- * granted by equipped gear, which cost nothing and are known at level 1.
+ * points spent (D9), plus the innate skills of the jobs held, the skills
+ * granted by equipped gear and a companion's special one, which cost nothing
+ * and are known at level 1.
  */
 export function knownSkills(content: Content, build: CharacterBuild): Record<string, number> {
   const granted = gearSkills(content, build.equipment);
   const out: Record<string, number> = {};
   for (const skill of content.skills) {
     const innate = skill.innate && skill.job !== undefined && build.jobs.includes(skill.job);
-    const level = Math.max(build.skills[skill.id] ?? 0, innate || granted.has(skill.id) ? 1 : 0);
+    const free = innate || granted.has(skill.id) || build.special === skill.id;
+    const level = Math.max(build.skills[skill.id] ?? 0, free ? 1 : 0);
     if (level > 0) out[skill.id] = level;
   }
   return out;
@@ -264,7 +269,7 @@ export function fightLoadout(
  *
  * - Stats: the base value, each job's pattern for the points spent in it, item
  *   stats and stat affixes. A stat never drops below 0.
- * - Basic attack: the weapon in the earliest slot of the slot list (main hand
+ * - Attack: the weapon in the earliest slot of the slot list (main hand
  *   before off hand); unarmed without one. Reach affixes only count on that weapon.
  * - On-hit affixes count on that weapon and on gear that is not a weapon (a
  *   shield, a ring). A second weapon that does not strike adds only its stats.
@@ -286,7 +291,8 @@ export function buildUnitSpec(content: Content, build: CharacterBuild): UnitSpec
 
   const pieces = equippedPieces(content, build);
   const weapon = pieces.find((piece) => piece.item.attack !== undefined);
-  const attack: Attack = { ...(weapon?.item.attack ?? content.rules.combat.unarmed) };
+  const { style, damage, stat, reach = 0 } = weapon?.item.attack ?? content.rules.combat.unarmed;
+  const attack = { damage, stat, reach };
   let armor = 0;
   const onHit: OnHitEffect[] = [];
 
@@ -299,26 +305,44 @@ export function buildUnitSpec(content: Content, build: CharacterBuild): UnitSpec
       for (const effect of index.affixes.get(affixId)?.effects ?? []) {
         if (effect.kind === "stat") addStats({ [effect.stat]: effect.value });
         else if (effect.kind === "on-hit" && (strikes || !isWeapon)) onHit.push(effect);
-        else if (effect.kind === "reach" && strikes) attack.range += effect.value;
+        else if (effect.kind === "reach" && strikes) attack.reach += effect.value;
       }
     }
   }
-  attack.range = Math.max(1, attack.range);
   for (const id of Object.keys(stats)) stats[id] = Math.max(0, stats[id] ?? 0);
 
   const skills = knownSkills(content, build);
+  const passives = passivesOf(content, skills);
+  const { chain, strike } = attackStyle(content, style);
+  const companion = buildHolder(content, build) === "companion";
   return {
     name: build.name,
     kind: "character",
     sourceId: build.id,
     level: build.level,
     stats,
+    maxHp: maxHp(content, stats, build.level, passives),
     armor,
+    speed: (companion && companionSpeed(content, build)) || walkSpeed(content, stats),
     attack,
+    chain: [...chain],
+    strike,
     skills,
     loadout: fightLoadout(content, build, skills),
+    passives,
     onHit,
-    role: buildHolder(content, build) === "companion" ? "companion" : "leader",
+    role: companion ? "companion" : "leader",
     tags: [...build.jobs],
   };
+}
+
+function attackStyle(content: Content, id: string): AttackStyle {
+  const style = content.combat.styles.find((s) => s.id === id);
+  if (!style) throw new Error(`unknown attack style "${id}"`);
+  return style;
+}
+
+/** Companions walk at their own pace, or at that of the first companion of their job in the data. */
+function companionSpeed(content: Content, build: CharacterBuild): number | undefined {
+  return companionLike(content, build.id, build.jobs)?.speed;
 }

@@ -1,12 +1,12 @@
-/** Which sounds an action fight's events call for. Pure: `mixer.ts` plays them. */
+/** Which sounds a fight's events call for. Pure: `mixer.ts` plays them. */
 import {
   voiceFile,
   type Content,
   type MoveSounds,
   type SoundMoment,
-  type SpokenKind,
+  type CompanionLine,
 } from "@dungeonsurge/content";
-import type { BrawlEvent, BrawlState, UnitId } from "@dungeonsurge/core";
+import type { CombatEvent, CombatState, UnitId } from "@dungeonsurge/core";
 
 export type Cue =
   /** `at`: whose place it comes from; none for the player's own signals. */
@@ -14,15 +14,15 @@ export type Cue =
   /** A sound that swells for `seconds`, until `stopSwell` for the same unit. */
   | { type: "swell"; sound: string; volume: number; at: UnitId; seconds: number }
   | { type: "stopSwell"; at: UnitId }
-  | { type: "voice"; file: string; kind: SpokenKind; at: UnitId };
+  | { type: "voice"; file: string; kind: CompanionLine; at: UnitId };
 
 /** What `events`, which led to `s`, sound like. The same sound from the same side is heard once. */
-export function cuesFor(content: Content, s: BrawlState, events: readonly BrawlEvent[]): Cue[] {
+export function cuesFor(content: Content, s: CombatState, events: readonly CombatEvent[]): Cue[] {
   const { sides, moves, moments } = content.sounds;
   const cues: Cue[] = [];
   const heard = new Set<string>();
   const volumeOf = (id: UnitId): number => {
-    const unit = s.combat.units[id];
+    const unit = s.units[id];
     if (unit?.role === "leader") return sides.leader;
     return unit?.team === "players" ? sides.companions : sides.monsters;
   };
@@ -64,25 +64,25 @@ export function cuesFor(content: Content, s: BrawlState, events: readonly BrawlE
         // Bleeding and the like make no sound of their own.
         if (e.kind === "pure" || !e.source) break;
         play(soundsOf(s.bodies[e.source]?.move?.id)?.hit, volumeOf(e.source), e.unit);
-        if (s.combat.units[e.unit]?.role === "leader") moment("leaderHurt");
+        if (s.units[e.unit]?.role === "leader") moment("leaderHurt");
         break;
       }
       case "paidOff":
-        if (s.combat.units[e.unit]?.role === "leader") moment("paidOff", e.on);
+        if (s.units[e.unit]?.role === "leader") moment("paidOff", e.on);
         break;
       case "downed": {
-        const unit = s.combat.units[e.unit];
+        const unit = s.units[e.unit];
         cues.push({ type: "stopSwell", at: e.unit });
         if (unit?.team === "monsters") moment("monsterDown", e.unit);
         else if (unit?.role !== "leader") moment("companionDown", e.unit);
         break;
       }
       case "said": {
-        const speaker = s.combat.units[e.unit]?.sourceId;
+        const speaker = s.units[e.unit]?.sourceId;
         if (speaker)
           cues.push({
             type: "voice",
-            file: voiceFile(content, speaker, e.text),
+            file: voiceFile(speaker, e.text),
             kind: e.kind,
             at: e.unit,
           });

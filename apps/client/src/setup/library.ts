@@ -4,7 +4,12 @@
  * private browsing, a full quota): the library then lives in memory for the
  * page's lifetime, and nothing throws.
  */
-import { CharacterBuildSchema, type CharacterBuild, type Content } from "@dungeonsurge/content";
+import {
+  CharacterBuildSchema,
+  indexContent,
+  type CharacterBuild,
+  type Content,
+} from "@dungeonsurge/content";
 
 /** The part of `Storage` the library uses. */
 export interface StorageLike {
@@ -86,7 +91,10 @@ export function createLibrary(storage: StorageLike | null): BuildLibrary {
 
 /** An id for a new custom build: not a preset's, not one already in the library. */
 export function freshBuildId(content: Content, library: BuildLibrary): string {
-  const taken = new Set([...content.presets.map((p) => p.id), ...library.list().map((b) => b.id)]);
+  const taken = new Set([
+    ...indexContent(content).builds.keys(),
+    ...library.list().map((b) => b.id),
+  ]);
   for (let n = 1; ; n++) {
     const id = `${CUSTOM_PREFIX}${n}`;
     if (!taken.has(id)) return id;

@@ -3,8 +3,7 @@
  * call the world screen makes goes through a `RunCore`, so tests (and a
  * client running before the core lands) can hand in a fake.
  *
- * Pausing is the client's: a paused run, exploring or fighting, is simply
- * not stepped. The core's `ActionState.paused` is left alone.
+ * Pausing is the client's: a paused run is simply not stepped.
  */
 import type { CharacterBuild, Content } from "@dungeonsurge/content";
 import {
@@ -14,8 +13,6 @@ import {
   litHexes,
   runSummary,
   stepRun,
-  toFight,
-  toWorld,
   visibleHexes,
   type DungeonMap,
   type Hex,
@@ -26,6 +23,7 @@ import {
   type RunState,
   type RunStep,
   type RunSummary,
+  type StepOptions,
 } from "@dungeonsurge/core";
 
 export interface RunCore {
@@ -33,18 +31,11 @@ export interface RunCore {
     content: Content,
     options: { territory: string; party: readonly CharacterBuild[]; seed: number },
   ): RunState;
-  stepRun(
-    content: Content,
-    state: RunState,
-    input: RunInput,
-    options?: { autoLeader?: boolean },
-  ): RunStep;
+  stepRun(content: Content, state: RunState, input: RunInput, options?: StepOptions): RunStep;
   applyRunCommand(content: Content, state: RunState, command: RunCommand): RunResult;
   visibleHexes(content: Content, state: RunState): Set<HexKey>;
   litHexes(content: Content, state: RunState): Set<HexKey>;
   isWalkable(content: Content, map: DungeonMap, hex: Hex): boolean;
-  toWorld(state: RunState, fightHex: Hex): Hex;
-  toFight(state: RunState, worldHex: Hex): Hex;
   runSummary(content: Content, state: RunState): RunSummary;
 }
 
@@ -55,7 +46,5 @@ export const realRunCore: RunCore = {
   visibleHexes,
   litHexes,
   isWalkable,
-  toWorld,
-  toFight,
   runSummary,
 };

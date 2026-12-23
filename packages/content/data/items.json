@@ -6,7 +6,7 @@
     "model": "sword",
     "occupies": ["main-hand"],
     "attack": {
-      "range": 1,
+      "style": "sword",
       "damage": 6,
       "stat": "str"
     },
@@ -24,10 +24,9 @@
     "model": "dagger",
     "occupies": ["main-hand"],
     "attack": {
-      "range": 1,
+      "style": "dagger",
       "damage": 4,
-      "stat": "dex",
-      "ap": 2
+      "stat": "dex"
     },
     "salvage": [
       {
@@ -43,7 +42,7 @@
     "model": "mace",
     "occupies": ["main-hand"],
     "attack": {
-      "range": 1,
+      "style": "mace",
       "damage": 5,
       "stat": "str"
     },
@@ -65,7 +64,7 @@
     "model": "wand",
     "occupies": ["main-hand"],
     "attack": {
-      "range": 4,
+      "style": "wand",
       "damage": 3,
       "stat": "int"
     },
@@ -83,7 +82,7 @@
     "model": "spear",
     "occupies": ["main-hand", "off-hand"],
     "attack": {
-      "range": 2,
+      "style": "spear",
       "damage": 7,
       "stat": "str"
     },
@@ -105,10 +104,9 @@
     "model": "greatsword",
     "occupies": ["main-hand", "off-hand"],
     "attack": {
-      "range": 1,
+      "style": "heavy",
       "damage": 10,
-      "stat": "str",
-      "ap": 4
+      "stat": "str"
     },
     "salvage": [
       {
@@ -124,10 +122,9 @@
     "model": "hammer",
     "occupies": ["main-hand", "off-hand"],
     "attack": {
-      "range": 1,
+      "style": "heavy",
       "damage": 12,
-      "stat": "str",
-      "ap": 4
+      "stat": "str"
     },
     "stats": {
       "agi": -1
@@ -150,7 +147,7 @@
     "model": "shortbow",
     "occupies": ["main-hand", "off-hand"],
     "attack": {
-      "range": 5,
+      "style": "bow",
       "damage": 5,
       "stat": "dex"
     },
@@ -168,9 +165,10 @@
     "model": "longbow",
     "occupies": ["main-hand", "off-hand"],
     "attack": {
-      "range": 6,
+      "style": "bow",
       "damage": 6,
-      "stat": "dex"
+      "stat": "dex",
+      "reach": 1
     },
     "stats": {
       "agi": -1
@@ -189,7 +187,7 @@
     "model": "staff",
     "occupies": ["main-hand", "off-hand"],
     "attack": {
-      "range": 1,
+      "style": "staff",
       "damage": 4,
       "stat": "int"
     },

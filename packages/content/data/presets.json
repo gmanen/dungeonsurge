@@ -52,7 +52,7 @@
   {
     "id": "acolyte-healer",
     "name": "Sister Elin",
-    "description": "Healer: keeps the party standing, then spends her devotion on Smite.",
+    "description": "Healer: keeps the party standing, blesses it, and Smites whatever comes close.",
     "appearance": {
       "hair": "long",
       "hairColor": "#f0d48a",
@@ -94,7 +94,7 @@
   {
     "id": "mage-fire",
     "name": "Orwen",
-    "description": "Fire mage: Firebolts from four hexes and leaves burning ground behind.",
+    "description": "Fire mage: Firebolts from afar and leaves burning ground behind.",
     "appearance": {
       "hair": "swept",
       "hairColor": "#d0482a",
@@ -179,7 +179,7 @@
   {
     "id": "warrior-spear",
     "name": "Ilse",
-    "description": "Spear reach: strikes three hexes away over an ally's shoulder and shoves enemies back.",
+    "description": "Spear reach: strikes over an ally's shoulder and shoves enemies back.",
     "appearance": {
       "hair": "ponytail",
       "hairColor": "#e8e4ee",
@@ -232,7 +232,11 @@
       "hairColor": "#2c2a33",
       "skin": "#c98e64",
       "eyes": "#b03a30",
-      "parts": { "hair": "tousled", "face": "calm", "ears": "round" }
+      "parts": {
+        "hair": "tousled",
+        "face": "calm",
+        "ears": "round"
+      }
     },
     "level": 12,
     "jobs": ["adventurer", "warrior"],
@@ -366,7 +370,7 @@
   {
     "id": "thief-archer",
     "name": "Wren",
-    "description": "Ranged: a longbow from six hexes, with poisoned and slowing arrows to keep enemies away.",
+    "description": "Ranged: a longbow, with poisoned and slowing arrows to keep enemies away.",
     "appearance": {
       "hair": "ponytail",
       "hairColor": "#a8642c",
@@ -414,7 +418,11 @@
       "hairColor": "#d8b45c",
       "skin": "#efc4a0",
       "eyes": "#3a6ac0",
-      "parts": { "hair": "tousled", "face": "stern", "ears": "round" }
+      "parts": {
+        "hair": "tousled",
+        "face": "stern",
+        "ears": "round"
+      }
     },
     "level": 20,
     "jobs": ["adventurer", "warrior", "knight"],
@@ -465,7 +473,7 @@
   {
     "id": "knight-cleaver",
     "name": "Dame Ysolt",
-    "description": "Heavy hitter: a warhammer that roots and bleeds, and a maxed Cleave to chain through the pack.",
+    "description": "Heavy hitter: a warhammer that roots and bleeds, and a maxed Cleave to sweep through the pack.",
     "appearance": {
       "hair": "bob",
       "hairColor": "#8c1f34",
@@ -515,7 +523,7 @@
   {
     "id": "master-at-arms-lancer",
     "name": "Veska",
-    "description": "Spear reach: holds a three-hex line, pushes enemies off it and poisons them.",
+    "description": "Spear reach: holds a line, pushes enemies off it and poisons them.",
     "appearance": {
       "hair": "spiky",
       "hairColor": "#3a4a7c",
@@ -674,7 +682,7 @@
   {
     "id": "assassin-venom",
     "name": "Shade",
-    "description": "Glass cannon: acts first, poisons and bleeds from the flank, Eviscerates the wounded, and falls quickly if caught.",
+    "description": "Glass cannon: quick, poisons and bleeds from the flank, Eviscerates the wounded, and falls quickly if caught.",
     "appearance": {
       "hair": "swept",
       "hairColor": "#1f1d28",
@@ -724,473 +732,5 @@
         "affixes": ["of-swiftness"]
       }
     ]
-  },
-  {
-    "id": "shieldbearer-recruit",
-    "name": "Dorn",
-    "description": "Companion. Guards the leader first: challenges whoever closes in on them, opens an enemy up for the leader's heavy skills, then hits Weak enemies hard.",
-    "appearance": {
-      "hair": "short",
-      "hairColor": "#a85a2c",
-      "skin": "#e4ae84",
-      "eyes": "#6a5030",
-      "model": "dorn"
-    },
-    "level": 12,
-    "jobs": ["shieldbearer"],
-    "skills": {
-      "guard-leader": 1,
-      "exploit-weakness": 3,
-      "bulwark": 2,
-      "shield-wall": 2,
-      "challenge": 1,
-      "shield-bash": 1,
-      "sunder": 1,
-      "gash": 1
-    },
-    "loadout": ["challenge", "sunder", "gash", "exploit-weakness", "shield-bash"],
-    "equipment": [
-      {
-        "item": "short-sword",
-        "rarity": "common",
-        "affixes": []
-      },
-      {
-        "item": "wooden-shield",
-        "rarity": "common",
-        "affixes": []
-      },
-      {
-        "item": "leather-cap",
-        "rarity": "uncommon",
-        "affixes": ["of-precision"]
-      },
-      {
-        "item": "leather-vest",
-        "rarity": "uncommon",
-        "affixes": ["of-the-bear"]
-      },
-      {
-        "item": "leather-boots",
-        "rarity": "common",
-        "affixes": []
-      }
-    ],
-    "personality": {
-      "interests": ["stones", "containers"],
-      "habits": ["fold-arms", "practise"]
-    }
-  },
-  {
-    "id": "shieldbearer-veteran",
-    "name": "Hale",
-    "description": "Companion. A wall of plate that strikes first: punishes Weak, Slowed and Stunned enemies, then exposes or gashes one for the leader and challenges the rest off them.",
-    "appearance": {
-      "hair": "spiky",
-      "hairColor": "#8a8c94",
-      "skin": "#a8704c",
-      "eyes": "#3a6a8a",
-      "parts": { "hair": "bob", "face": "calm", "ears": "round" }
-    },
-    "level": 20,
-    "jobs": ["shieldbearer"],
-    "skills": {
-      "guard-leader": 1,
-      "exploit-weakness": 5,
-      "bulwark": 4,
-      "shield-wall": 3,
-      "challenge": 1,
-      "shield-bash": 3,
-      "sunder": 2,
-      "gash": 1
-    },
-    "loadout": ["exploit-weakness", "shield-bash", "sunder", "gash", "challenge"],
-    "equipment": [
-      {
-        "item": "short-sword",
-        "rarity": "uncommon",
-        "affixes": ["of-precision"]
-      },
-      {
-        "item": "tower-shield",
-        "rarity": "common",
-        "affixes": []
-      },
-      {
-        "item": "iron-helm",
-        "rarity": "uncommon",
-        "affixes": ["of-the-bear"]
-      },
-      {
-        "item": "plate-armor",
-        "rarity": "uncommon",
-        "affixes": ["of-the-bear"]
-      },
-      {
-        "item": "iron-gauntlets",
-        "rarity": "common",
-        "affixes": []
-      },
-      {
-        "item": "leather-boots",
-        "rarity": "common",
-        "affixes": []
-      }
-    ],
-    "personality": {
-      "interests": ["stones", "containers"],
-      "habits": ["fold-arms", "sit"]
-    }
-  },
-  {
-    "id": "marksman-recruit",
-    "name": "Finch",
-    "description": "Companion. Covers the leader with a shortbow: knocks back whoever crowds a ranged leader, suppresses archers, marks the leader's target and shoots the wounded.",
-    "appearance": {
-      "hair": "swept",
-      "hairColor": "#d8a040",
-      "skin": "#f0c49c",
-      "eyes": "#4a8a4a",
-      "model": "finch"
-    },
-    "level": 12,
-    "jobs": ["marksman"],
-    "skills": {
-      "suppressing-fire": 2,
-      "leave-him-alone": 2,
-      "wounded-prey": 3,
-      "sitting-duck": 2,
-      "crossfire": 1,
-      "mark-target": 1,
-      "crippling-shot": 1
-    },
-    "loadout": [
-      "leave-him-alone",
-      "suppressing-fire",
-      "mark-target",
-      "crippling-shot",
-      "wounded-prey",
-      "sitting-duck"
-    ],
-    "equipment": [
-      {
-        "item": "shortbow",
-        "rarity": "uncommon",
-        "affixes": ["of-precision"]
-      },
-      {
-        "item": "leather-cap",
-        "rarity": "common",
-        "affixes": []
-      },
-      {
-        "item": "scout-leathers",
-        "rarity": "common",
-        "affixes": []
-      },
-      {
-        "item": "leather-boots",
-        "rarity": "common",
-        "affixes": []
-      }
-    ],
-    "personality": {
-      "interests": ["shiny", "curios"],
-      "habits": ["toss", "scan"]
-    }
-  },
-  {
-    "id": "marksman-veteran",
-    "name": "Rhosyn",
-    "description": "Companion. A longbow that never wastes an opening: marks and cripples the leader's target, answers every ailment the leader inflicts with a heavy shot, and lets nothing wounded get away.",
-    "appearance": {
-      "hair": "long",
-      "hairColor": "#8c3a24",
-      "skin": "#dca47c",
-      "eyes": "#3a9a5a",
-      "parts": { "hair": "ponytail", "face": "stern", "ears": "pointed" }
-    },
-    "level": 20,
-    "jobs": ["marksman"],
-    "skills": {
-      "suppressing-fire": 3,
-      "leave-him-alone": 3,
-      "wounded-prey": 5,
-      "sitting-duck": 3,
-      "crossfire": 1,
-      "finishing-shot": 2,
-      "mark-target": 1,
-      "crippling-shot": 2
-    },
-    "loadout": [
-      "leave-him-alone",
-      "suppressing-fire",
-      "mark-target",
-      "crippling-shot",
-      "wounded-prey",
-      "sitting-duck",
-      "finishing-shot"
-    ],
-    "equipment": [
-      {
-        "item": "longbow",
-        "rarity": "uncommon",
-        "affixes": ["long"]
-      },
-      {
-        "item": "leather-cap",
-        "rarity": "common",
-        "affixes": []
-      },
-      {
-        "item": "scout-leathers",
-        "rarity": "uncommon",
-        "affixes": ["of-the-bear"]
-      },
-      {
-        "item": "leather-leggings",
-        "rarity": "uncommon",
-        "affixes": ["of-swiftness"]
-      },
-      {
-        "item": "leather-boots",
-        "rarity": "common",
-        "affixes": []
-      }
-    ],
-    "personality": {
-      "interests": ["shiny", "curios"],
-      "habits": ["toss", "trace"]
-    }
-  },
-  {
-    "id": "chaplain-recruit",
-    "name": "Odo",
-    "description": "Companion. Mace, shield and prayer: heals, cleanses, blesses and exhorts the leader, and calls holy fire on the enemies the leader weakened.",
-    "appearance": {
-      "hair": "bald",
-      "hairColor": "#3c2c20",
-      "skin": "#7c4c32",
-      "eyes": "#5a4030",
-      "model": "odo"
-    },
-    "level": 12,
-    "jobs": ["chaplain"],
-    "skills": {
-      "mend": 3,
-      "purify": 1,
-      "succor": 2,
-      "rebuke": 2,
-      "condemn": 2,
-      "benediction": 1,
-      "exhort": 1
-    },
-    "loadout": ["mend", "purify", "benediction", "exhort", "succor", "condemn", "rebuke"],
-    "equipment": [
-      {
-        "item": "mace",
-        "rarity": "common",
-        "affixes": []
-      },
-      {
-        "item": "wooden-shield",
-        "rarity": "common",
-        "affixes": []
-      },
-      {
-        "item": "vestments",
-        "rarity": "uncommon",
-        "affixes": ["of-devotion"]
-      },
-      {
-        "item": "leather-boots",
-        "rarity": "common",
-        "affixes": []
-      }
-    ],
-    "personality": {
-      "interests": ["books", "curios"],
-      "habits": ["meditate", "sit-read"]
-    }
-  },
-  {
-    "id": "chaplain-veteran",
-    "name": "Maren",
-    "description": "Companion. A healer through and through: mends, cleanses, wards and blesses the leader, tends the other companions, and condemns the Weak when all are well.",
-    "appearance": {
-      "hair": "bun",
-      "hairColor": "#e6cfa0",
-      "skin": "#f4d2b8",
-      "eyes": "#5a7ac0",
-      "parts": { "hair": "flowing", "face": "bright", "ears": "round" }
-    },
-    "level": 20,
-    "jobs": ["chaplain"],
-    "skills": {
-      "mend": 5,
-      "purify": 2,
-      "succor": 3,
-      "ward": 2,
-      "rebuke": 2,
-      "condemn": 2,
-      "benediction": 2,
-      "exhort": 2
-    },
-    "loadout": ["mend", "purify", "ward", "benediction", "exhort", "succor", "condemn", "rebuke"],
-    "equipment": [
-      {
-        "item": "wand",
-        "rarity": "common",
-        "affixes": []
-      },
-      {
-        "item": "wooden-shield",
-        "rarity": "uncommon",
-        "affixes": ["of-devotion"]
-      },
-      {
-        "item": "leather-cap",
-        "rarity": "uncommon",
-        "affixes": ["of-insight"]
-      },
-      {
-        "item": "vestments",
-        "rarity": "uncommon",
-        "affixes": ["of-the-bear"]
-      },
-      {
-        "item": "leather-boots",
-        "rarity": "common",
-        "affixes": []
-      },
-      {
-        "item": "silver-amulet",
-        "rarity": "uncommon",
-        "affixes": ["of-devotion"]
-      }
-    ],
-    "personality": {
-      "interests": ["books", "curios"],
-      "habits": ["meditate", "warm-hands"]
-    }
-  },
-  {
-    "id": "evoker-recruit",
-    "name": "Quill",
-    "description": "Companion. Chills or binds the leader's target when the leader can use it, and waits for the leader's opening: flares burning ground, bursts frozen ground and worsens Weak, Bleeding or Poisoned enemies.",
-    "appearance": {
-      "hair": "spiky",
-      "hairColor": "#e06a2c",
-      "skin": "#f4cca8",
-      "eyes": "#d08a20",
-      "parts": { "hair": "bob", "face": "bright", "ears": "round" }
-    },
-    "level": 12,
-    "jobs": ["evoker"],
-    "skills": {
-      "arcane-bolt": 2,
-      "resonance": 1,
-      "fan-the-flames": 2,
-      "shatter": 2,
-      "aggravate": 3,
-      "chill": 1,
-      "bind": 1
-    },
-    "loadout": ["bind", "chill", "fan-the-flames", "shatter", "aggravate", "arcane-bolt"],
-    "equipment": [
-      {
-        "item": "wand",
-        "rarity": "common",
-        "affixes": []
-      },
-      {
-        "item": "crystal-orb",
-        "rarity": "uncommon",
-        "affixes": ["of-insight"]
-      },
-      {
-        "item": "leather-cap",
-        "rarity": "common",
-        "affixes": []
-      },
-      {
-        "item": "apprentice-robe",
-        "rarity": "common",
-        "affixes": []
-      },
-      {
-        "item": "leather-boots",
-        "rarity": "common",
-        "affixes": []
-      }
-    ],
-    "personality": {
-      "interests": ["books", "shiny"],
-      "habits": ["sit-read", "trace"]
-    }
-  },
-  {
-    "id": "evoker-veteran",
-    "name": "Thessaly",
-    "description": "Companion. Binds or chills the leader's target when the leader can use it, turns every kind of ground the leader lays into a spell, lightning first, and keeps a bolt for whatever the leader strikes.",
-    "appearance": {
-      "hair": "ponytail",
-      "hairColor": "#2a5a6c",
-      "skin": "#b67c58",
-      "eyes": "#e0903a",
-      "parts": { "hair": "ponytail", "face": "calm", "ears": "round" }
-    },
-    "level": 20,
-    "jobs": ["evoker"],
-    "skills": {
-      "arcane-bolt": 2,
-      "resonance": 2,
-      "fan-the-flames": 4,
-      "shatter": 3,
-      "overload": 3,
-      "aggravate": 3,
-      "chill": 2,
-      "bind": 1
-    },
-    "loadout": [
-      "bind",
-      "chill",
-      "overload",
-      "fan-the-flames",
-      "shatter",
-      "aggravate",
-      "arcane-bolt"
-    ],
-    "equipment": [
-      {
-        "item": "wand",
-        "rarity": "uncommon",
-        "affixes": ["long"]
-      },
-      {
-        "item": "crystal-orb",
-        "rarity": "uncommon",
-        "affixes": ["of-insight"]
-      },
-      {
-        "item": "leather-cap",
-        "rarity": "uncommon",
-        "affixes": ["of-insight"]
-      },
-      {
-        "item": "apprentice-robe",
-        "rarity": "uncommon",
-        "affixes": ["of-the-bear"]
-      },
-      {
-        "item": "leather-boots",
-        "rarity": "common",
-        "affixes": []
-      }
-    ],
-    "personality": {
-      "interests": ["books", "shiny"],
-      "habits": ["sit-read", "stretch"]
-    }
   }
 ]

@@ -1,10 +1,9 @@
-import { statusesApplied, terrainsCreated } from "../combos.ts";
-import { jobAncestors } from "../jobs.ts";
-import { skillAttributeNames } from "../scaling.ts";
-import type { FollowUpEffect, Skill, SkillEffect } from "../schemas/index.ts";
+import { isCompanionJob, jobAncestors } from "../jobs.ts";
+import type { Skill } from "../schemas/index.ts";
+import { checkMove } from "./combat.ts";
 import type { CheckContext, Checker } from "./context.ts";
 
-/** Skill trees: jobs, prerequisites (D10), evolutions (D7); then what skills, resources, statuses and terrains do. */
+/** Skill trees: jobs, prerequisites (D10), evolutions (D7); then what skills, statuses and grounds do. */
 export const checkSkills: Checker = (ctx) => {
   const { c, err, ids } = ctx;
   const skills = new Map(c.skills.map((s) => [s.id, s]));
@@ -14,14 +13,8 @@ export const checkSkills: Checker = (ctx) => {
     if (skill.job !== undefined && !ids.jobs.has(skill.job)) {
       err(`${where}: unknown job "${skill.job}"`);
     }
-    if (skill.kind === "active" && !skill.targeting) err(`${where}: active skills need targeting`);
-    if (skill.kind !== "active" && skill.targeting) {
-      err(`${where}: only active skills have targeting`);
-    }
-
     if (skill.innate) {
       if (skill.job === undefined) err(`${where}: innate skills belong to a job`);
-      if (skill.kind === "active") err(`${where}: innate skills are passives or reactions`);
       if (skill.maxLevel !== 1) err(`${where}: innate skills have a max level of 1`);
     }
 
@@ -82,319 +75,70 @@ export const checkSkills: Checker = (ctx) => {
   }
 
   for (const skill of c.skills) checkSkillRules(ctx, skill);
-  checkResources(ctx);
   checkStatuses(ctx);
-  checkTerrains(ctx);
 };
 
-/** Effect types that apply to units chosen with `to` ("target" when omitted). */
-const UNIT_EFFECTS: ReadonlySet<string> = new Set(["strike", "damage", "heal", "status", "push"]);
-const unitsOf = (effect: SkillEffect | FollowUpEffect): string | undefined =>
-  "to" in effect ? effect.to : undefined;
-
-/** Job resources exist once a passive gives units a pool for them. */
-const resourcePools = (c: CheckContext["c"]): Set<string> =>
-  new Set(
-    c.skills.flatMap((s) =>
-      (s.passive ?? []).flatMap((rule) => (rule.type === "resource" ? [rule.resource] : [])),
-    ),
-  );
-
-/** Effects, requirements, passive rules and reactions: the right ones for the kind, with known references. */
-function checkSkillRules({ c, err, ids }: CheckContext, skill: Skill): void {
+/** The right parts for its kind, and a use its move can serve. */
+function checkSkillRules(ctx: CheckContext, skill: Skill): void {
+  const { c, err } = ctx;
   const where = `skills.${skill.id}`;
-  const attributes = skillAttributeNames(c, skill);
-  const pools = resourcePools(c);
+  const { move, use } = skill;
+  if (skill.kind === "active" && !move) err(`${where}: active skills need a move`);
+  if (skill.kind === "active" && skill.passive)
+    err(`${where}: active skills have no passive rules`);
+  if (skill.kind === "passive" && (move || use || skill.after !== undefined))
+    err(`${where}: passive skills have no move, use or after`);
+  if (move) checkMove(ctx, where, move);
 
-  const attr = (what: string, name: string | undefined): void => {
-    if (name !== undefined && !attributes.has(name)) {
-      err(`${where}: ${what} reads unknown attribute "${name}"`);
-    }
-  };
-  const resource = (what: string, id: string | undefined): void => {
-    if (id === undefined) return;
-    if (!ids.resources.has(id)) {
-      err(`${where}: ${what} uses resource "${id}", which is not in resources.json`);
-    } else if (!pools.has(id)) {
-      err(`${where}: ${what} uses resource "${id}", which no passive gives a pool to`);
-    }
-  };
-  const stat = (what: string, id: string | undefined): void => {
-    if (id !== undefined && !ids.stats.has(id))
-      err(`${where}: ${what} scales with unknown stat "${id}"`);
-  };
+  const holder = c.jobs.find((j) => j.id === skill.job);
+  const played = holder !== undefined && !isCompanionJob(holder);
+  if (played && use) err(`${where}: the player decides when to use it, so it has no use`);
+  if (move && holder && !played && !use) err(`${where}: a companion's skill needs a use`);
+  if (!move || !use) return;
 
-  if (skill.kind === "active" && !skill.effects) err(`${where}: active skills need effects`);
-  if (skill.kind !== "active" && skill.effects) err(`${where}: only active skills have effects`);
-  if (skill.kind !== "active" && skill.requires) {
-    err(`${where}: only active skills have requirements`);
-  }
-  if (skill.kind !== "passive" && skill.passive) {
-    err(`${where}: only passive skills have passive rules`);
-  }
-  if (skill.kind === "reaction" && !skill.reaction) {
-    err(`${where}: reaction skills need a reaction`);
-  }
-  if (skill.kind !== "reaction" && skill.reaction) {
-    err(`${where}: only reaction skills have a reaction`);
-  }
-
-  const tag = skill.targeting?.tag;
-  if (tag !== undefined && !ids.jobs.has(tag) && !c.monsters.some((m) => m.tags.includes(tag))) {
-    err(`${where}: targets the tag "${tag}", which no monster or job carries`);
-  }
-
-  const checkEffect = (
-    effect: SkillEffect | FollowUpEffect,
-    what: string,
-    followUp = false,
-  ): void => {
-    // Inside onHit, "target" is the unit just struck; elsewhere it is whoever stands on the targeted hex.
-    const aimsAtTarget =
-      UNIT_EFFECTS.has(effect.type) && (unitsOf(effect) ?? "target") === "target";
-    if (aimsAtTarget && !followUp && skill.targeting?.target === "ground") {
-      err(`${where}: ${what} aims at "target", but the skill targets the ground`);
-    }
-    switch (effect.type) {
-      case "strike":
-        for (const name of [effect.multiplier ?? []].flat()) attr(what, name);
-        attr(what, effect.flankMultiplier);
-        attr(what, effect.limit);
-        if ("onHit" in effect) {
-          (effect.onHit ?? []).forEach((e, i) => checkEffect(e, `${what}.onHit[${i}]`, true));
-        }
-        return;
-      case "damage":
-        attr(what, effect.amount);
-        stat(what, effect.scalesWith);
-        resource(what, effect.perResource);
-        return;
-      case "heal":
-        attr(what, effect.amount);
-        stat(what, effect.scalesWith);
-        return;
-      case "status":
-        if (!ids.statuses.has(effect.status))
-          err(`${where}: ${what} applies unknown status "${effect.status}"`);
-        attr(what, effect.turns);
-        attr(what, effect.potency);
-        attr(what, effect.charges);
-        return;
-      case "terrain":
-        if (!ids.terrains.has(effect.terrain))
-          err(`${where}: ${what} creates unknown terrain "${effect.terrain}"`);
-        attr(what, effect.turns);
-        attr(what, effect.potency);
-        return;
-      case "push":
-        attr(what, effect.distance);
-        return;
-      case "cleanse":
-        for (const id of effect.statuses) {
-          if (!ids.statuses.has(id)) err(`${where}: ${what} removes unknown status "${id}"`);
-        }
-        return;
-      case "gainResource":
-        resource(what, effect.resource);
-        attr(what, effect.amount);
-        return;
-      case "spendResource":
-        resource(what, effect.resource);
-        return;
-      case "dash":
-        if (skill.targeting?.target !== "enemy")
-          err(`${where}: ${what} needs an enemy target to run to`);
-        resource(what, effect.gain?.resource);
-        attr(what, effect.gain?.perHex);
-        return;
-    }
-  };
-  (skill.effects ?? []).forEach((e, i) => checkEffect(e, `effects[${i}]`));
-
-  for (const requirement of skill.requires ?? []) {
-    if (requirement.type === "resource") resource("a requirement", requirement.resource);
-  }
-
-  // Costs (D29): every active skill costs action points, and nothing else has a cost.
-  if (skill.kind === "active" && !skill.cost) {
-    err(`${where}: active skills need a cost in action points`);
-  }
-  if (skill.kind !== "active" && skill.cost) err(`${where}: only active skills have a cost`);
-  const perTurn = c.rules.combat.actionPoints.perTurn;
-  if (skill.cost && skill.job !== undefined && skill.cost.ap > perTurn) {
-    err(
-      `${where}: costs ${skill.cost.ap} action points, more than the ${perTurn} a character has per turn`,
-    );
-  }
-
-  // Payoffs (D28): what the skill gains when a setup is in place.
-  const payoff = skill.payoff;
-  if (payoff) {
-    if (skill.kind !== "active") err(`${where}: only active skills have a payoff`);
-    for (const id of payoff.statuses) {
-      if (!ids.statuses.has(id)) err(`${where}: payoff names unknown status "${id}"`);
-    }
-    attr("payoff", payoff.damage);
-    attr("payoff", payoff.refund);
-    if (payoff.damage === undefined && !payoff.effects && payoff.refund === undefined) {
-      err(`${where}: payoff gives nothing: it needs damage, effects or a refund`);
-    }
-    // With `on: "target"` the effects land on the unit the payoff held for, like what follows a hit.
-    (payoff.effects ?? []).forEach((e, i) =>
-      checkEffect(e, `payoff.effects[${i}]`, payoff.on === "target"),
-    );
-    if (payoff.refund !== undefined && !skill.cooldown) {
-      err(
-        `${where}: a payoff that gives action points back needs a cooldown, or the skill could be used without end`,
-      );
-    }
-    const targeting = skill.targeting;
-    if (
-      payoff.on === "target" &&
-      targeting?.target === "self" &&
-      targeting.area.shape === "single"
-    ) {
-      err(`${where}: payoff is on the target, but the skill touches nobody except its user`);
-    }
-  }
-
-  // Triggers (D23): conditions on what an active skill is aimed at.
-  if (skill.trigger && skill.kind !== "active") err(`${where}: only active skills have a trigger`);
-  const targetKind = skill.targeting?.target;
-  (skill.trigger ?? []).forEach((condition, i) => {
-    const what = `trigger[${i}]`;
-    const aboutTarget = condition.type !== "leaderIsRanged" && condition.type !== "leaderExploits";
-    if (aboutTarget && targetKind !== "enemy" && targetKind !== "ally") {
-      err(`${where}: ${what} is about the target, but the skill targets no unit`);
-    }
-    switch (condition.type) {
-      case "targetHasStatus":
-        for (const id of condition.statuses) {
-          if (!ids.statuses.has(id)) err(`${where}: ${what} names unknown status "${id}"`);
-        }
-        return;
-      case "targetHpBelow":
-        return attr(what, condition.ratio);
-      case "targetOnTerrain":
-        for (const id of condition.terrains) {
-          if (!ids.terrains.has(id)) err(`${where}: ${what} names unknown terrain "${id}"`);
-        }
-        return;
-      case "targetIsLeader":
-        if (targetKind === "enemy") {
-          err(`${where}: ${what} can never hold, the skill targets enemies`);
-        }
-        return;
-      case "targetThreatensLeader":
-      case "targetIsLeaderFocus":
-        if (targetKind === "ally") {
-          err(`${where}: ${what} can never hold, the skill targets allies`);
-        }
-        return;
-      case "targetLacksStatus":
-        for (const id of condition.statuses) {
-          if (!ids.statuses.has(id)) err(`${where}: ${what} names unknown status "${id}"`);
-        }
-        return;
-      case "leaderExploits":
-        if (statusesApplied(skill).length === 0 && terrainsCreated(skill).length === 0) {
-          err(`${where}: ${what} can never hold, the skill applies no status to exploit`);
-        }
-        return;
-      case "targetAdjacentToLeader":
-      case "leaderIsRanged":
-        return;
-    }
-  });
-
-  (skill.passive ?? []).forEach((rule, i) => {
-    const what = `passive[${i}]`;
-    switch (rule.type) {
-      case "maxHp":
-        return attr(what, rule.amount);
-      case "resource":
-        if (!ids.resources.has(rule.resource)) {
-          err(
-            `${where}: ${what} gives a pool of "${rule.resource}", which is not in resources.json`,
-          );
-        }
-        return attr(what, rule.max);
-      case "gainOnMove":
-        resource(what, rule.resource);
-        return attr(what, rule.perHex);
-      case "gainOnHeal":
-        resource(what, rule.resource);
-        return attr(what, rule.amount);
-      case "strikeBonus":
-        resource(what, rule.resource);
-        return attr(what, rule.perPoint);
-      case "flanking":
-        attr(what, rule.flank);
-        return attr(what, rule.rear);
-      case "guardZone":
-        attr(what, rule.radius);
-        return attr(what, rule.reduction);
-      case "terrainPotency":
-      case "damageOnTerrain":
-        return attr(what, rule.bonus);
-    }
-  });
-
-  if (skill.reaction?.type === "block") attr("the reaction", skill.reaction.ratio);
-  if (skill.reaction?.type === "intercept") attr("the reaction", skill.reaction.range);
-  if (skill.reaction?.type === "guard") {
-    attr("the reaction", skill.reaction.range);
-    attr("the reaction", skill.reaction.share);
-    attr("the reaction", skill.reaction.counter);
-  }
-}
-
-/** A resource nobody can hold is a leftover or a misspelt id. */
-function checkResources({ c, err }: CheckContext): void {
-  const pools = resourcePools(c);
-  for (const resource of c.resources) {
-    if (!pools.has(resource.id)) {
-      err(`resources.${resource.id}: no passive gives units a pool of it`);
-    }
+  const allies = move.side === "allies";
+  switch (use.when) {
+    case "answer":
+      for (const id of use.statuses)
+        if (!ctx.ids.statuses.has(id)) err(`${where}: answers unknown status "${id}"`);
+      if (allies) err(`${where}: an answer strikes an enemy, and this helps allies`);
+      return;
+    case "open":
+      if (allies || !move.applies) err(`${where}: opens an enemy, so it must leave a status on it`);
+      return;
+    case "hurt":
+      if (!allies || move.heals === undefined) err(`${where}: is for the hurt, so it must heal`);
+      return;
+    case "ailing":
+      if (!allies || !move.cleanses) err(`${where}: is for the ailing, so it must cleanse`);
+      return;
+    case "fighting":
+      if (!allies || !move.applies) err(`${where}: must leave a status on allies`);
+      return;
+    case "shelter":
+      if (!move.brace) err(`${where}: shelters, so it needs a brace`);
+      return;
+    case "crowd":
+      if (!move.long) err(`${where}: is for a crowd, so it must be a long spell`);
+      return;
+    case "attack":
+      if (allies) err(`${where}: an attack strikes enemies, and this helps allies`);
   }
 }
 
 function checkStatuses({ c, err, ids }: CheckContext): void {
-  const statuses = new Map(c.statuses.map((s) => [s.id, s]));
   for (const status of c.statuses) {
     const where = `statuses.${status.id}`;
-    if (new Set(status.flags).size !== (status.flags ?? []).length) {
-      err(`${where}: lists a flag twice`);
-    }
-    for (const rule of status.rules ?? []) {
-      if (rule.type !== "coating") continue;
-      if (!ids.statuses.has(rule.status))
+    if (!status.flags && !status.rules && status.polarity === "buff")
+      err(`${where}: does nothing: it needs flags or rules`);
+    for (const rule of status.rules ?? [])
+      if (rule.type === "coating" && !ids.statuses.has(rule.status))
         err(`${where}: coats with unknown status "${rule.status}"`);
-      if (statuses.get(rule.status)?.rules?.some((r) => r.type === "coating")) {
-        err(`${where}: coats with "${rule.status}", which is itself a coating`);
-      }
-    }
   }
-}
-
-function checkTerrains({ c, err, ids }: CheckContext): void {
-  for (const terrain of c.terrains) {
-    const where = `terrains.${terrain.id}`;
-    for (const rule of terrain.rules ?? []) {
-      if (rule.type === "status" && !ids.statuses.has(rule.status)) {
-        err(`${where}: applies unknown status "${rule.status}"`);
-      }
-    }
-    const seen = new Set<string>();
-    for (const reaction of terrain.reactions ?? []) {
-      if (!ids.terrains.has(reaction.with))
-        err(`${where}: reacts with unknown terrain "${reaction.with}"`);
-      if (reaction.with === terrain.id) err(`${where}: reacts with itself`);
-      if (seen.has(reaction.with)) err(`${where}: reacts with "${reaction.with}" twice`);
-      seen.add(reaction.with);
-      if (reaction.becomes !== null && !ids.terrains.has(reaction.becomes)) {
-        err(`${where}: becomes unknown terrain "${reaction.becomes}"`);
-      }
-    }
+  for (const t of c.terrains) {
+    const where = `terrains.${t.id}`;
+    if (!ids.statuses.has(t.status)) err(`${where}: gives unknown status "${t.status}"`);
+    for (const id of t.cancels ?? [])
+      if (!ids.terrains.has(id)) err(`${where}: cancels unknown ground "${id}"`);
   }
 }

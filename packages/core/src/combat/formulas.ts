@@ -5,62 +5,42 @@
  * Stat ids (agi, con...) are read from the rules' point of view: the formulas
  * below are what gives each stat its meaning (GDD 6.1, D18).
  */
-import type { Attack, Content } from "@dungeonsurge/content";
-import { hexDirection, type Hex } from "../hex.ts";
+import type { Content, Passive } from "@dungeonsurge/content";
 
 type Stats = Readonly<Record<string, number>>;
 type Rules = Pick<Content, "rules">;
 
 const stat = (stats: Stats, id: string): number => stats[id] ?? 0;
 
-export function maxHp(content: Rules, stats: Stats, level: number): number {
+export function maxHp(
+  content: Rules,
+  stats: Stats,
+  level: number,
+  passives: readonly Passive[] = [],
+): number {
   const { hp } = content.rules.combat;
-  return Math.max(1, Math.round(hp.base + stat(stats, "con") * hp.perCon + level * hp.perLevel));
-}
-
-export function maxMana(content: Rules, stats: Stats): number {
-  const { mana } = content.rules.combat;
+  const more = passives.reduce((sum, p) => sum + (p.type === "maxHp" ? p.amount : 0), 0);
   return Math.max(
-    0,
-    Math.round(mana.base + stat(stats, "int") * mana.perInt + stat(stats, "spi") * mana.perSpi),
+    1,
+    Math.round(hp.base + stat(stats, "con") * hp.perCon + level * hp.perLevel + more),
   );
 }
 
-export function manaRegen(content: Rules, stats: Stats): number {
-  const { mana } = content.rules.combat;
-  return Math.max(0, Math.floor(mana.regenBase + stat(stats, "spi") * mana.regenPerSpi));
+/** Hexes a second the player's character walks. */
+export function walkSpeed(content: Rules, stats: Stats): number {
+  const { base, perAgi, max } = content.rules.combat.speed;
+  return Math.min(max, base + stat(stats, "agi") * perAgi);
 }
 
-export function movement(content: Rules, stats: Stats): number {
-  const m = content.rules.combat.movement;
-  return Math.max(1, Math.min(m.max, Math.floor(m.base + stat(stats, "agi") * m.perAgi)));
-}
-
-/** Initiative before the per-round roll. */
-export function initiativeBase(content: Rules, stats: Stats): number {
-  return stat(stats, "agi") * content.rules.combat.initiative.perAgi;
-}
-
-export function hitChance(content: Rules, attacker: Stats, defender: Stats): number {
-  const h = content.rules.combat.hit;
-  const raw = h.base + (stat(attacker, "dex") - stat(defender, "agi")) * h.perPoint;
-  return Math.max(h.min, Math.min(h.max, raw));
-}
-
-export function critChance(content: Rules, attacker: Stats): number {
-  const c = content.rules.combat.crit;
-  return Math.max(0, Math.min(1, c.base + stat(attacker, "dex") * c.perDex));
-}
-
-/** Damage of an attack before the target's armor: (attack damage + stat * statScale) * multiplier. */
+/** Damage of a blow before the target's armor: (weapon damage + stat * statScale) * power. */
 export function attackDamage(
   content: Rules,
-  attack: Attack,
+  attack: { damage: number; stat: string },
   attacker: Stats,
-  multiplier = 1,
+  power: number,
 ): number {
   const { statScale } = content.rules.combat.damage;
-  return (attack.damage + stat(attacker, attack.stat) * statScale) * multiplier;
+  return (attack.damage + stat(attacker, attack.stat) * statScale) * power;
 }
 
 /** Final damage taken. Armor only reduces "physical" damage. */
@@ -75,20 +55,24 @@ export function damageAfterArmor(
   return Math.max(d.minimum, Math.round(reduced));
 }
 
-/** Where a hit lands on its target: in front, on a flank or in the back. */
-export type Arc = "front" | "flank" | "rear";
-
-/**
- * The side of `target` that an attack from the hex `from` comes at, given
- * where the target faces. The thresholds are in `rules.combat.facing`.
- */
-export function attackArc(
+/** HP a heal of this share of max HP gives; `by`: the stat behind it, if any. */
+export const healAmount = (
   content: Rules,
-  from: Hex,
-  target: { readonly position: Hex; readonly facing: number },
-): Arc {
-  const { flankFrom, rearFrom } = content.rules.combat.facing;
-  const turn = Math.abs(hexDirection(target.position, from) - target.facing) % 6;
-  const sixths = Math.min(turn, 6 - turn);
-  return sixths >= rearFrom ? "rear" : sixths >= flankFrom ? "flank" : "front";
+  maxHp: number,
+  share: number,
+  healer: Stats,
+  by?: string,
+): number =>
+  maxHp *
+  share *
+  (1 + (by === undefined ? 0 : stat(healer, by) * content.rules.combat.healPerStat));
+
+/** Where a blow lands on its target: in front, on a flank or in the back. */
+export type Side = "front" | "flank" | "rear";
+
+/** `turn`: radians between the way the target looks and where the blow comes from. */
+export function sideOf(content: Rules, turn: number): Side {
+  const { flank, rear } = content.rules.combat.facing;
+  const degrees = (turn * 180) / Math.PI;
+  return degrees >= rear ? "rear" : degrees >= flank ? "flank" : "front";
 }

@@ -7,10 +7,13 @@
 import { indexContent, type Content } from "@dungeonsurge/content";
 import {
   hexDistance,
+  hexKey,
   memberMaxHp,
   worldToHex,
+  type HexKey,
   type RunMember,
   type RunState,
+  type UnitId,
 } from "@dungeonsurge/core";
 import { count } from "../text.ts";
 import { roomAt, roomName } from "./log.ts";
@@ -77,4 +80,15 @@ export function propOffers(content: Content, state: RunState): PropOffer[] {
       }
       return [];
     });
+}
+
+/** The monsters of the fight on a hex out of the party's sight. Its own are always drawn. */
+export function hiddenUnits(state: RunState, visible: ReadonlySet<HexKey>): Set<UnitId> {
+  const { fight } = state;
+  return new Set(
+    Object.entries(fight?.units ?? {}).flatMap(([id, who]) => {
+      const pos = fight?.combat.bodies[id]?.pos;
+      return "member" in who || !pos || visible.has(hexKey(worldToHex(pos))) ? [] : [id];
+    }),
+  );
 }

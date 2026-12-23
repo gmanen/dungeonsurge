@@ -1,5 +1,6 @@
 /** Changing a build step by step, as the setup screen does. */
 import {
+  readyBuilds,
   validateContent,
   type CharacterBuild,
   type Content,
@@ -40,7 +41,7 @@ function frozen<T>(value: T): T {
 }
 
 const preset = (id: string): CharacterBuild => {
-  const build = content.presets.find((p) => p.id === id);
+  const build = readyBuilds(content).find((p) => p.id === id);
   if (!build) throw new Error(`no preset ${id}`);
   return frozen(JSON.parse(JSON.stringify(build)) as CharacterBuild);
 };
@@ -325,7 +326,6 @@ describe("skill points", () => {
     expect(skillOptions(content, tess).map((o) => o.skill.id)).toEqual([
       "first-aid",
       "keen-eye",
-      "momentum",
       "swipe",
       "charge",
       "toughness",
@@ -647,7 +647,6 @@ describe("any sequence of accepted changes", () => {
         prerequisites: [],
         innate: true,
         description: "A Warrior signature mechanic.",
-        attributes: {},
       },
       {
         id: "holy-cleave",
@@ -658,10 +657,13 @@ describe("any sequence of accepted changes", () => {
         prerequisites: [],
         evolves: "cleave",
         description: "Cleave, blessed.",
-        targeting: { target: "enemy", range: 1, area: { shape: "adjacent", size: 1 } },
-        cost: { ap: 4 },
-        attributes: {},
-        effects: [{ type: "strike", multiplier: "damageMultiplier" }],
+        move: {
+          shape: { type: "circle", radius: 2 },
+          power: 1.5,
+          windup: 0.2,
+          recover: 0.3,
+          cooldown: 6,
+        },
       },
       {
         id: "sanctuary",
@@ -672,10 +674,15 @@ describe("any sequence of accepted changes", () => {
         prerequisites: [{ skill: "holy-cleave", level: 1 }],
         evolves: "heal",
         description: "Heal, as an area.",
-        targeting: { target: "ally", range: 3, area: { shape: "radius", size: 1 } },
-        cost: { ap: 3 },
-        attributes: {},
-        effects: [{ type: "heal", to: "allies", amount: "heal", scalesWith: "spi" }],
+        move: {
+          shape: { type: "circle", radius: 4 },
+          power: 0,
+          windup: 0.3,
+          recover: 0.3,
+          side: "allies",
+          heals: 0.2,
+          cooldown: 12,
+        },
       },
     );
     c.jobs.push({

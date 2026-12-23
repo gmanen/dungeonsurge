@@ -1,10 +1,11 @@
 /** A new run: the dungeon from the seed, the party at its start. */
 import { indexContent, type CharacterBuild, type Content } from "@dungeonsurge/content";
-import { hexToWorld } from "../action/space.ts";
+import { hexToWorld } from "../space.ts";
+import { nearestOpen, walkSteps } from "../grid.ts";
 import { hexKey, type Hex } from "../hex.ts";
 import { createRng, type Rng } from "../rng.ts";
 import { generateDungeon } from "./geometry.ts";
-import { nearestOpen, walkGrid, walkSteps } from "./paths.ts";
+import { walkGrid } from "./paths.ts";
 import { newMember } from "./party.ts";
 import { draft, type Ctx } from "./shared.ts";
 import { updateSight } from "./sight.ts";
