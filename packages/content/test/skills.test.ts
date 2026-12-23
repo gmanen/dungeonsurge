@@ -56,7 +56,12 @@ describe("skills in the data", () => {
   });
 
   it("a skill that heals is for its own side", () => {
-    fires("skills", "first-aid", (s) => delete s.move.side, 'heals, so it needs `"side": "allies"`');
+    fires(
+      "skills",
+      "first-aid",
+      (s) => delete s.move.side,
+      'heals, so it needs `"side": "allies"`',
+    );
   });
 
   it("a companion's skill says when it is used, the player's does not", () => {
