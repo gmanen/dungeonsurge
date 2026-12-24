@@ -15,7 +15,7 @@ from drawn import tone, under, wedge
 from heads import head
 from hair import Hair, scalp
 from mesh import TAU, curve, smooth, spline, unit
-from outfits import D, Suit, boots, legs, weave
+from outfits import D, Suit, boots, legs, stitches, weave
 
 ICE, ICE_DARK, LINING = "#6d889c", "#48607a", "#55648a"
 NAVY, SILVER = "#2f3856", "#a9b2ba"
@@ -91,9 +91,22 @@ def coat(s):
     tone(p, [wedge(0.24, 0.45, 0.20, 1.0, 0.05), wedge(0.76, 0.45, 0.80, 1.0, 0.05), wedge(0.5, 0.35, 0.5, 1.0, 0.05, 0.02)], SHADE)
     relief.creased(p, [[(0.23, 0.55), (0.21, 0.8), (0.215, 1)], [(0.77, 0.55), (0.79, 0.8), (0.785, 1)], [(0.5, 0.05), (0.503, 0.5), (0.5, 1)]], 8, 1.1, 0.66)
     p.rect(0, 0, 0.022, 1, ICE_DARK).rect(0.978, 0, 1, 1, ICE_DARK)
+    # The seam down the middle of the back, sewn on both sides.
+    for m in (-1, 1):
+        stitches(p, [(0.5 + 0.007 * m, 0.03), (0.5 + 0.007 * m, 0.98)], SNOW_DARK, 0.0045, 40)
     s.wrap(WAIST - 0.03, 1.402, lambda a, t: 0.022 + 0.006 * smooth(0.6, 1, t), p, rows=13, cols=45, span=(30, 330), thick=0.007, lining=inside)
     for lo, hi, seed, folds in ((-181, -32, 5, (-0.55, 0.0, 0.50)), (32, 181, 6, (-0.45, 0.08, 0.58))):
         tail(s, lo, hi, 0.700, seed, folds, inside)
+    # A half belt holds its width together behind; two buttons, near its ends.
+    h = s.patch(420, 90, ICE_DARK)
+    weave(h, 22, 0.016)
+    stitches(h, [(0.02, 0.14), (0.98, 0.14)], SNOW, 0.008, 34)
+    stitches(h, [(0.02, 0.86), (0.98, 0.86)], SNOW, 0.008, 34)
+    y = WAIST + 0.030
+    s.strap([(118, y + 0.004), (150, y), (180, y - 0.002), (210, y), (242, y + 0.004)], 0.040, 0.006, 0.0345, h, n=27, whole=True)
+    for a_ in (124, 236):
+        at, f = on_torso(a_ * D, y + 0.003, 0.0405)
+        s.knob(at, f, 0.0115, s.plain(SILVER, "metal"), trunk, deep=0.5)
 
 
 def tail(s, lo, hi, long, seed, folds, inside):
@@ -111,6 +124,12 @@ def tail(s, lo, hi, long, seed, folds, inside):
     for f in folds:
         lift = lift - 0.026 * smooth(0.05, 0.9, tt) * np.exp(-(((k - f - 0.05 * tt) / 0.11) ** 2))
     x, z = ring(aa * D, half + lift, front + lift, rear + lift, 2.15)
+    # Behind, a vent: closed a hand's breadth down, then the halves part, one lying a little over the other.
+    vent = smooth(0.30, 1.0, tt) * np.exp(-(((1 - u) / 0.16) ** 2))
+    x = x + np.sign(aa) * 0.034 * vent * (1 if lo > 0 else 0.55)
+    z = z - 0.012 * vent * (lo > 0)
+    # Its hem is worn uneven.
+    d = d - 0.008 * tt**6 * (np.sin(aa * 0.31 + seed) + 0.6 * np.sin(aa * 0.83 + 2 * seed))
     # The front edges swing outwards.
     x = x + np.sign(aa) * 0.055 * tt**1.4 * np.exp(-((u / 0.22) ** 2))
     q = np.stack([x, WAIST + 0.004 - d, z], -1)
@@ -123,6 +142,17 @@ def tail(s, lo, hi, long, seed, folds, inside):
     p.poly([(e, 0), (abs(e - 0.035), 0), (abs(e - 0.05), 1), (e, 1)], ICE_DARK)
     p.rect(0, 0.965, 1, 1, ICE_DARK)
     p.emboss(lambda u, v: 1.5 * smooth(0.960, 0.968, v))
+    b = 1 - e  # the edge behind
+    p.poly([(b, 0.33), (abs(b - 0.030), 0.33), (abs(b - 0.036), 1), (b, 1)], ICE_DARK)
+    p.rect(min(b, abs(b - 0.05)), 0.315, max(b, abs(b - 0.05)), 0.332, SNOW)  # sewn fast where the vent begins
+    # Rubbed pale along the hem, and frayed through in places.
+    rng = np.random.default_rng(seed)
+    for c in rng.uniform(0.06, 0.94, 9):
+        w = rng.uniform(0.012, 0.038)
+        p.poly([(c - w, 1), (c - w * 0.7, 0.984), (c - w * 0.1, 0.972 + 0.010 * rng.random()), (c + w * 0.6, 0.982), (c + w, 1)], ICE)
+        for j in range(3):
+            at = c + rng.uniform(-w, w) * 0.7
+            p.line([(at, 1), (at + rng.uniform(-0.006, 0.006), 0.972)], 0.0025, SNOW)
     if lo > 0:  # torn once, on ice, and drawn together with silver thread
         relief.mended(p, [(0.50, 0.70), (0.565, 0.69), (0.575, 0.80), (0.51, 0.81)], ICE_DARK, SNOW, 0.6)
     for v, w in ((0.935, 0.0045),):
@@ -280,7 +310,7 @@ def hair():
         pts = [scalp(a * 0.80 if abs(a) < 150 else a, 0.2362, 0.004), scalp(a, 0.205, 0.018), scalp(a, 0.140, 0.023), scalp(a, 0.070, 0.030)]
         for y, k in ((1.440, 0.93), (1.340, 1.0), (1.200, 1.04), (1.080, 1.02), (end, 0.94)):
             if y > end + 0.02 or y == end:
-                pts.append(np.array([x * k, y, z - 0.012 * smooth(1.46, 1.36, y)]))
+                pts.append(np.array([x * k, y, z - 0.026 * smooth(1.47, 1.38, y)]))
         h.blade(pts, w, raw=True, weights=weights, skin=skin, n=n, **how)
 
     for i, (a, end) in enumerate(((180, 0.930), (158, 0.965), (-158, 0.950), (138, 0.990), (-138, 1.000), (120, 1.050), (-120, 1.040))):

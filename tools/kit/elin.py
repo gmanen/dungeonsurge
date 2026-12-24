@@ -118,8 +118,33 @@ def apron(s):
     tone(p, [wedge(0.29, 0.05, 0.27, 1.0, 0.07), wedge(0.74, 0.05, 0.77, 1.0, 0.08), under(0.06, 0.01, 3)], WARM)
     relief.creased(p, [[(0.30, 0.05), (0.285, 0.5), (0.27, 0.92)], [(0.74, 0.05), (0.755, 0.5), (0.77, 0.92)]], 9, 1.1, 0.66)
     p.line([(0.035, 0.0), (0.035, 0.90), (0.10, 0.955), (0.5, 0.965), (0.90, 0.955), (0.965, 0.90), (0.965, 0.0)], 0.012, edge)
+    # What does not wash out: broth, herbs, and once blood.
+    for u, v, r, seed, tint in ((0.50, 0.30, 0.055, 1, (0.80, 0.74, 0.62)), (0.57, 0.37, 0.022, 2, (0.80, 0.74, 0.62)), (0.83, 0.66, 0.050, 3, (0.80, 0.86, 0.66)), (0.40, 0.76, 0.040, 4, (0.84, 0.72, 0.68)), (0.45, 0.82, 0.014, 5, (0.84, 0.72, 0.68))):
+        b_ = np.linspace(0, math.tau, 25)[:-1]
+        k = r * (1 + 0.16 * np.sin(b_ * 3 + seed) + 0.10 * np.sin(b_ * 5 + 2 * seed))
+        blot = lambda f: [*zip(u + f * k * np.cos(b_), v + f * k * np.sin(b_) * 0.9)]
+        tone(p, [blot(1.0)], tint)
+        tone(p, [blot(0.80)], tuple(1 + (1 - c) * 0.35 for c in tint))  # darkest at its edge, as a stain dries
     relief.mended(p, [(0.60, 0.50), (0.715, 0.485), (0.725, 0.61), (0.61, 0.63)], "#a3967f", STRAW_DARK, 0.75)
     s.part.sheet(q, 0.006, p, s.low, away=np.stack([t[:, 0] * 0, q[..., 1].mean(1), t[:, 0] * 0], 1), lining_patch=s.plain(STRAW_DARK))
+    # One pocket, at her right, its mouth pulled down by what she keeps in it: a roll of bandage.
+    aa, vv = np.meshgrid(np.linspace(-37, -13, 11), np.linspace(0, 1, 9))
+    k = (aa + 25) / 12
+    low = 0.195 + 0.012 * (1 - k**2) + (0.190 - 0.020 * np.clip((np.abs(k) - 0.55) / 0.45, 0, 1) ** 2) * vv
+    full = np.sin(np.clip(vv * 1.1, 0, 1) * math.pi) ** 0.6 * (1 - k**4)
+    q = skirt_at(aa, low, 0.0165 + 0.004 * low + 0.013 * full + 0.004 * (1 - vv) * (1 - k**2))
+    pk = s.patch(260, 260, STRAW)
+    weave(pk, 17, 0.024)
+    tone(pk, [wedge(0.30, 0.22, 0.42, 0.95, 0.12), wedge(0.74, 0.2, 0.62, 0.8, 0.10)], WARM)
+    relief.creased(pk, [[(0.30, 0.2), (0.33, 0.5), (0.42, 0.85)], [(0.74, 0.18), (0.72, 0.4), (0.63, 0.72)]], 7, 1.1, 0.66)
+    pk.rect(0, 0, 1, 0.13, edge)
+    stitches(pk, [(0.03, 0.165), (0.97, 0.165)], STRAW_DARK, 0.012, 18)
+    stitches(pk, [(0.045, 0.16), (0.045, 0.86), (0.16, 0.95), (0.84, 0.95), (0.955, 0.86), (0.955, 0.16)], STRAW_DARK, 0.012, 44)
+    s.part.sheet(q, 0.004, pk, s.low, away=np.stack([vv[:, 0] * 0, q[..., 1].mean(1), vv[:, 0] * 0], 1), lining_patch=s.plain(STRAW_DARK))
+    roll = s.patch(120, 80, "#d2c7ac")
+    stitches(roll, [(0.0, 0.5), (1.0, 0.5)], "#a3967f", 0.03, 8)
+    c = [skirt_at(np.array(a_), np.array(0.196), 0.0270) for a_ in (-32, -26, -21)]
+    s.part.tube([c[0] + [0, -0.010, 0], c[1] + [0, -0.005, 0], c[2] + [0, -0.001, 0]], 0.0145, roll, s.low, sides=9)
     # The bib, narrower at the top, and its one sun.
     rows, cols = 15, 27
     tt, uu = np.meshgrid(np.linspace(0, 1, rows), np.linspace(-1, 1, cols), indexing="ij")
@@ -157,7 +182,10 @@ def apron(s):
 
 def satchel(s):
     """A belt that slants over the hip, and one bag on it with what a healer needs."""
-    s.belt(WAIST - 0.034, 0.028, 0.006, 0.046, s.plain(HIDE), tilt=0.022)
+    # The apron is tied on over it: before, it lies close to the dress.
+    round_ = np.linspace(-math.pi, math.pi, 49)[:-1]
+    spots = [on_torso(b, WAIST - 0.034 + 0.022 * math.sin(b), 0.046 - 0.034 * float(smooth(54, 44, abs(b) / D))) for b in round_]
+    s.band([q[0] for q in spots], [q[1][2] for q in spots], 0.028, 0.006, s.plain(HIDE), trunk, loop=True)
     brass = s.plain(BRASS, "metal")
     at, f = on_torso(-64 * D, WAIST - 0.034 + 0.022 * math.sin(-64 * D), 0.057)
     s.buckle(at, f, 0.019, 0.020, brass, trunk, 0.0040)

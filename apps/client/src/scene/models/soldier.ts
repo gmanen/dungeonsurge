@@ -141,42 +141,118 @@ function soldiersSheath(p: PropBuilder): void {
 
 const WIDE = 0.29;
 const HIGH = 0.075;
-/** Five boards: where each begins, from left to right, how far it stands forward, whether it is painted. */
-const BOARDS = [
-  [-0.285, 0, true],
-  [-0.172, 0.0035, true],
-  [-0.05, -0.001, false],
-  [0.066, 0.0025, false],
-  [0.176, 0.001, false],
-  [0.285, 0, false],
-] as const;
+type Rim = "hide" | "iron" | "hoop";
 
-function boards(p: PropBuilder, trim: string): void {
+/** One shield of a kind that every village makes, and no two villages alike. */
+interface Boards {
+  /** Where each begins, from left to right, how far it stands forward, whether it is painted. The last is only an end. */
+  boards: ReadonlyArray<readonly [from: number, up: number, painted: boolean]>;
+  /** Which way they run: 0 upright, a quarter turn level. */
+  lie: number;
+  /** Painted only this far from the middle, by how far to the side: a band, a disc. Without it a painted board is all paint. */
+  reach?: (x: number) => number;
+  rim: Rim;
+  mend: "bar" | "board" | "patch";
+  boss: "bowl" | "cone" | "small";
+}
+
+/** Upright boards, two of them painted; rawhide round the edge; an iron bar over the board that split. */
+const UPRIGHT: Boards = {
+  boards: [
+    [-0.285, 0, true],
+    [-0.172, 0.0035, true],
+    [-0.05, -0.001, false],
+    [0.066, 0.0025, false],
+    [0.176, 0.001, false],
+    [0.285, 0, false],
+  ],
+  lie: 0,
+  rim: "hide",
+  mend: "bar",
+  boss: "bowl",
+};
+/** Level boards with a painted band down the middle; an iron edge in four pieces; one board is new and was never painted. */
+const LEVEL: Boards = {
+  boards: [
+    [-0.285, 0.001, true],
+    [-0.196, -0.001, true],
+    [-0.072, 0.003, true],
+    [0.058, 0.0045, false],
+    [0.158, 0, true],
+    [0.285, 0, true],
+  ],
+  lie: Math.PI / 2,
+  reach: () => 0.088,
+  rim: "iron",
+  mend: "board",
+  boss: "cone",
+};
+/** Boards on the slant with a painted disc; a hoop of ash, lashed on; a crack with leather sewn over it. */
+const SLANTED: Boards = {
+  boards: [
+    [-0.285, 0, true],
+    [-0.15, 0.003, true],
+    [-0.006, 0, true],
+    [0.128, 0.0025, true],
+    [0.285, 0, true],
+  ],
+  lie: 0.62,
+  reach: (x) => Math.sqrt(Math.max(0, 0.175 ** 2 - x * x)),
+  rim: "hoop",
+  mend: "patch",
+  boss: "small",
+};
+
+const NEW_WOOD = "#a07c50";
+const ASH = "#8c6a44";
+
+function boards(p: PropBuilder, trim: string, kind: Boards): void {
   const face = (x: number, z: number): number => -HIGH * (1 - (x * x + z * z) / WIDE ** 2);
   const reach = (x: number): number => Math.sqrt(Math.max(0.0004, 0.28 ** 2 - x * x));
-  BOARDS.slice(0, -1).forEach(([from, up, painted], i) => {
-    const to = (BOARDS[i + 1] as (typeof BOARDS)[number])[0];
-    const rows = brief ? 5 : 11;
+  const turn = [0, kind.lie, 0] as const;
+  /** Where a place on the boards is on the shield. */
+  const spun = (x: number, y: number, z: number): Triple => [
+    x * Math.cos(kind.lie) + z * Math.sin(kind.lie),
+    y,
+    z * Math.cos(kind.lie) - x * Math.sin(kind.lie),
+  ];
+  kind.boards.slice(0, -1).forEach(([from, up, painted], i) => {
+    const to = (kind.boards[i + 1] as Boards["boards"][number])[0];
     const across = brief ? [0, 0.5, 1] : [0, 0.05, 0.35, 0.65, 0.95, 1];
-    p.add(
-      loft(
-        Array.from({ length: rows }, (_, k): Triple[] => {
-          const t = (k / (rows - 1)) * 2 - 1;
-          const side = (back: boolean): Triple[] =>
-            across.map((c): Triple => {
-              const x = between(from + 0.0015, to - 0.0015, c);
-              const z = t * reach(x);
-              const edge = c === 0 || c === 1 ? 0.005 : 0;
-              // Planed by hand: not one of them is quite flat.
-              const plane = brief ? 0 : 0.0022 * lumps(x * 16, z * 9, 2, 30 + i);
-              return [x, face(x, z) + (back ? 0.014 : edge - up + plane), z];
-            });
-          return [...side(true), ...side(false).reverse()];
-        }),
-      ),
-      painted ? trim : WOOD,
-      { grain: "wood" },
-    );
+    const paint = kind.reach;
+    const inner = (x: number): number => Math.min(reach(x), paint ? paint(x) : 9);
+    /** From where to where along the board, and what lies on it. */
+    const pieces: Array<[(x: number) => number, (x: number) => number, string]> =
+      paint && painted
+        ? [
+            [(x) => -reach(x), (x) => -inner(x), WOOD],
+            [(x) => -inner(x), inner, trim],
+            [inner, reach, WOOD],
+          ]
+        : [[(x) => -reach(x), reach, painted ? trim : kind.mend === "board" ? NEW_WOOD : WOOD]];
+    const rows = pieces.length > 1 ? (brief ? 3 : 5) : brief ? 5 : 11;
+    for (const [start, end, stuff] of pieces) {
+      const middle = (from + to) / 2;
+      if (Math.max(...[from, middle, to].map((x) => end(x) - start(x))) < 0.004) continue;
+      p.add(
+        loft(
+          Array.from({ length: rows }, (_, k): Triple[] => {
+            const side = (back: boolean): Triple[] =>
+              across.map((c): Triple => {
+                const x = between(from + 0.0015, to - 0.0015, c);
+                const z = between(start(x), end(x), k / (rows - 1));
+                const edge = c === 0 || c === 1 ? 0.005 : 0;
+                // Planed by hand: not one of them is quite flat.
+                const plane = brief ? 0 : 0.0022 * lumps(x * 16, z * 9, 2, 30 + i);
+                return [x, face(x, z) + (back ? 0.014 : edge - up + plane), z];
+              });
+            return [...side(true), ...side(false).reverse()];
+          }),
+        ),
+        stuff,
+        { grain: "wood", turn },
+      );
+    }
   });
   const circle = (r: number, y: number, salt = 0): Triple[] => {
     const n = brief ? 18 : 40;
@@ -191,44 +267,115 @@ function boards(p: PropBuilder, trim: string): void {
     });
   };
   const on = (r: number): number => -HIGH * (1 - r * r);
-  // Rawhide, sewn on wet and shrunk round the edge.
-  p.add(
-    loft(
-      [
-        circle(0.87, on(0.87) + 0.006),
-        circle(0.875, on(0.875) - 0.011, 5),
-        circle(0.94, on(0.94) - 0.014, 5),
-        circle(1.02, -0.008, 6),
-        circle(1.03, 0.008, 6),
-        circle(0.97, 0.019),
-        circle(0.87, 0.012),
-      ].filter((_, i) => !brief || i !== 2),
-      true,
-      false,
-    ),
-    LEATHER,
-  );
-  for (let i = 0; i < 22; i++) {
-    const a = ((i + 0.5) / 22) * Math.PI * 2;
-    nail(
-      p,
-      strip(
+  if (kind.rim === "hide") {
+    // Rawhide, sewn on wet and shrunk round the edge.
+    p.add(
+      loft(
         [
-          [0, 0, -0.011, 0.003],
-          [0, 0.003, 0, 0.0038],
-          [0, 0, 0.011, 0.003],
-        ],
-        0.002,
+          circle(0.87, on(0.87) + 0.006),
+          circle(0.875, on(0.875) - 0.011, 5),
+          circle(0.94, on(0.94) - 0.014, 5),
+          circle(1.02, -0.008, 6),
+          circle(1.03, 0.008, 6),
+          circle(0.97, 0.019),
+          circle(0.87, 0.012),
+        ].filter((_, i) => !brief || i !== 2),
+        true,
+        false,
       ),
-      DARK_LEATHER,
-      {
-        at: [Math.sin(a) * 0.885 * WIDE, on(0.885) - 0.013, Math.cos(a) * 0.885 * WIDE],
-        turn: [Math.PI, -a + (i % 2 ? 0.35 : 0.2), 0],
-        line: false,
-      },
+      LEATHER,
     );
+    for (let i = 0; i < 22; i++) {
+      const a = ((i + 0.5) / 22) * Math.PI * 2;
+      nail(
+        p,
+        strip(
+          [
+            [0, 0, -0.011, 0.003],
+            [0, 0.003, 0, 0.0038],
+            [0, 0, 0.011, 0.003],
+          ],
+          0.002,
+        ),
+        DARK_LEATHER,
+        {
+          at: [Math.sin(a) * 0.885 * WIDE, on(0.885) - 0.013, Math.cos(a) * 0.885 * WIDE],
+          turn: [Math.PI, -a + (i % 2 ? 0.35 : 0.2), 0],
+          line: false,
+        },
+      );
+    }
+  } else if (kind.rim === "iron") {
+    // Four strips, bent over the edge and nailed; they do not quite meet, and one was beaten flat again.
+    const steps = brief ? 6 : 13;
+    for (let q = 0; q < 4; q++) {
+      const at = (t: number): number => ((q + 0.022 + 0.956 * t) / 4) * Math.PI * 2 + 0.3;
+      p.add(
+        loft(
+          Array.from({ length: steps }, (_, k): Triple[] => {
+            const a = at(k / (steps - 1));
+            const beaten = brief ? 0 : 0.006 * lumps(Math.sin(a) * 5, Math.cos(a) * 5, 2, 8 + q);
+            return (
+              [
+                [0.885 + beaten, on(0.885) - 0.006],
+                [0.95, on(0.95) - 0.0125],
+                [1.02 + beaten, -0.006],
+                [1.026 + beaten, 0.009],
+                [0.96, 0.018],
+                [0.9, 0.012],
+              ] as const
+            ).map(([k_, y]): Triple => [Math.sin(a) * k_ * WIDE, y, Math.cos(a) * k_ * WIDE]);
+          }),
+        ),
+        DARK_STEEL,
+      );
+      for (const t of [0.04, 0.35, 0.66, 0.96]) {
+        const a = at(t);
+        nail(p, rivet(0.0068), STEEL, {
+          at: [Math.sin(a) * 0.925 * WIDE, on(0.925) - 0.0115, Math.cos(a) * 0.925 * WIDE],
+          turn: [Math.PI, 0, 0],
+          line: false,
+        });
+      }
+    }
+  } else {
+    // A split ash rod, bent round while it was green, and tied down with cord.
+    p.add(
+      loft(
+        [
+          circle(0.925, on(0.925) + 0.006),
+          circle(0.93, on(0.93) - 0.012, 5),
+          circle(0.985, on(0.985) - 0.0165, 6),
+          circle(1.035, -0.003, 6),
+          circle(1.02, 0.015),
+          circle(0.93, 0.014),
+        ],
+        true,
+        false,
+      ),
+      ASH,
+      { grain: "wood" },
+    );
+    for (let i = 0; i < 11; i++) {
+      const a = ((i + 0.35 + 0.16 * (i % 3)) / 11) * Math.PI * 2;
+      for (const m of brief ? [0] : [-1, 1])
+        p.add(
+          strip(
+            [
+              [m * 0.006, on(0.86) - 0.002, 0.86 * WIDE, 0.0045],
+              [m * 0.005, on(0.93) - 0.0165, 0.925 * WIDE, 0.005],
+              [m * 0.005, on(0.985) - 0.0215, 0.985 * WIDE, 0.005],
+              [m * 0.005, -0.006, 1.052 * WIDE, 0.005],
+              [m * 0.005, 0.018, 1.03 * WIDE, 0.005],
+            ],
+            0.003,
+          ),
+          LEATHER,
+          { turn: [0, a, 0], line: false },
+        );
+    }
   }
-  // Two battens hold the boards from behind, and an iron strap holds the split one before.
+  // Two battens hold the boards from behind.
   for (const z of [-0.12, 0.12])
     p.add(
       loft(
@@ -243,6 +390,7 @@ function boards(p: PropBuilder, trim: string): void {
         }),
       ),
       DARK_WOOD,
+      { turn },
     );
   const strap = (x: number, w: number): Triple[] => {
     const z = -0.135 + (x - 0.12) * 0.16;
@@ -253,17 +401,61 @@ function boards(p: PropBuilder, trim: string): void {
       [x, face(x, z + w) - 0.002, z + w],
     ];
   };
-  p.add(
-    loft(
-      (brief ? [0.04, 0.195] : [0.036, 0.044, 0.09, 0.14, 0.19, 0.198]).map((x) =>
-        strap(x, x < 0.04 || x > 0.195 ? 0.009 : 0.014),
+  if (kind.mend === "bar") {
+    // It holds the board that split.
+    p.add(
+      loft(
+        (brief ? [0.04, 0.195] : [0.036, 0.044, 0.09, 0.14, 0.19, 0.198]).map((x) =>
+          strap(x, x < 0.04 || x > 0.195 ? 0.009 : 0.014),
+        ),
       ),
-    ),
-    DARK_STEEL,
-  );
-  for (const x of [0.055, 0.105, 0.135, 0.182]) {
-    const z = -0.135 + (x - 0.12) * 0.16;
-    nail(p, rivet(0.0075), STEEL, { at: [x, face(x, z) - 0.0095, z], turn: [Math.PI, 0, 0] });
+      DARK_STEEL,
+      { turn },
+    );
+    for (const x of [0.055, 0.105, 0.135, 0.182]) {
+      const z = -0.135 + (x - 0.12) * 0.16;
+      nail(p, rivet(0.0075), STEEL, { at: spun(x, face(x, z) - 0.0095, z), turn: [Math.PI, 0, 0] });
+    }
+  } else if (kind.mend === "patch") {
+    // Leather over the crack, cut from an old boot, sewn through the boards.
+    const cuts = brief ? [0.062, 0.12, 0.178] : [0.062, 0.07, 0.1, 0.135, 0.168, 0.176];
+    const half = (x: number): number =>
+      0.036 - 0.55 * Math.abs(x - 0.115) * 0.25 + 0.004 * Math.sin(x * 90);
+    const low = (x: number, z: number, off: number): Triple => [x, face(x, z) - off, z];
+    const where = (x: number): number => -0.125 + (x - 0.12) * 0.3;
+    p.add(
+      loft(
+        cuts.map((x): Triple[] => {
+          const [z, w] = [where(x), half(x)];
+          const thin = x === cuts[0] || x === cuts.at(-1) ? 0.004 : 0.0085;
+          return [
+            low(x, z - w, 0),
+            low(x, z - w * 0.9, thin),
+            low(x, z, thin + 0.001),
+            low(x, z + w * 0.9, thin),
+            low(x, z + w, 0),
+          ];
+        }),
+      ),
+      LEATHER,
+      { turn },
+    );
+    for (const x of brief ? [] : [0.072, 0.092, 0.112, 0.132, 0.152, 0.168])
+      for (const m of [-1, 1]) {
+        const z = where(x) + m * half(x);
+        p.add(
+          strip(
+            [
+              [x + 0.002, face(x, z + m * 0.008) - 0.004, z + m * 0.008, 0.002],
+              [x, face(x, z) - 0.0105, z - m * 0.002, 0.0024],
+              [x - 0.002, face(x, z) - 0.0105, z - m * 0.011, 0.002],
+            ],
+            0.002,
+          ),
+          "#b49a72",
+          { turn, line: false },
+        );
+      }
   }
   // The boss: a bowl beaten out of one plate, its flange nailed to the boards, dented on one side.
   const bowl = (r: number, y: number): Triple[] => {
@@ -275,6 +467,13 @@ function boards(p: PropBuilder, trim: string): void {
       return [x, on(0) - y + dent, z];
     });
   };
+  // Beaten to a point, or small and on a round of leather, or simply a bowl.
+  const [broad, tall] = { bowl: [1, 1], cone: [1.12, 1.25], small: [0.74, 0.8] }[kind.boss] as [
+    number,
+    number,
+  ];
+  const drawn = (r: number, y: number): number =>
+    (kind.boss === "cone" && r < 0.06 ? 0.03 + 0.036 * (1 - r / 0.06) : y) * tall;
   const rings: ReadonlyArray<readonly [number, number]> = brief
     ? [
         [0.001, 0.06],
@@ -292,9 +491,14 @@ function boards(p: PropBuilder, trim: string): void {
         [0.094, 0.007],
         [0.098, 0.0],
       ];
+  if (kind.boss === "small")
+    p.add(
+      loft([bowl(0.001, 0.0045), bowl(0.095, 0.0045), bowl(0.101, -0.004)], true),
+      DARK_LEATHER,
+    );
   p.add(
     loft(
-      rings.map(([r, y]) => bowl(r, y)),
+      rings.map(([r, y]) => bowl(r * broad, drawn(r, y))),
       true,
     ),
     STEEL,
@@ -303,7 +507,7 @@ function boards(p: PropBuilder, trim: string): void {
   for (let i = 0; i < 6; i++) {
     const a = ((i + 0.3) / 6) * Math.PI * 2;
     nail(p, ball(0.0075, 6), DARK_STEEL, {
-      at: [Math.sin(a) * 0.081, on(0) - 0.011, Math.cos(a) * 0.081],
+      at: [Math.sin(a) * 0.081 * broad, on(0) - 0.011 * tall, Math.cos(a) * 0.081 * broad],
       line: false,
     });
   }
@@ -311,4 +515,6 @@ function boards(p: PropBuilder, trim: string): void {
 
 export const armingSword = inTwo(soldiersSword);
 export const armingSheath = (p: PropBuilder): void => inTwo(soldiersSheath)(p, "");
-export const boardShield = inTwo(boards);
+export const boardShield = inTwo((p, trim) => boards(p, trim, UPRIGHT));
+export const levelShield = inTwo((p, trim) => boards(p, trim, LEVEL));
+export const slantedShield = inTwo((p, trim) => boards(p, trim, SLANTED));

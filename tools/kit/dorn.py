@@ -14,7 +14,7 @@ from body import CHIN, HEAD_Z, boot_point, head_point, on_torso, ring, sleeve, t
 from drawn import pen, tone, under, wedge
 from heads import head
 from hair import Hair, scalp
-from mesh import curve, smooth
+from mesh import curve, smooth, spline
 from outfits import D, Suit, boots, gloves, legs, stitches, weave
 
 FELT, FELT_DARK, THREAD, BAND = "#3c4a6e", "#28314f", "#28314f", "#c2b292"
@@ -219,11 +219,37 @@ def girdle(s):
     relief.creased(b, [[(0.30, 0.30), (0.32, 0.55), (0.31, 0.78)], [(0.70, 0.26), (0.68, 0.5), (0.69, 0.74)]], 8, 1.2, 0.7)
     s.belt(BELT + 0.004, 0.098, 0.012, 0.050, b)
     iron = s.plain(IRON, "metal")
-    # Two straps with two buckles close it, a little to his left.
-    for dy in (0.024, -0.024):
-        at, f = on_torso(10 * D, BELT + 0.004 + dy, 0.064)
-        s.strap([(-10, BELT + 0.004 + dy), (12, BELT + 0.004 + dy), (34, BELT + 0.004 + dy)], 0.021, 0.004, 0.062, s.plain(EDGE), n=11)
-        s.buckle(at, f, 0.017, 0.015, iron, trunk, 0.0034)
+    # Its end lies over it before his belly, a second layer. Two straps are sewn under that end; they run through two
+    # buckles, which tabs hold on the girdle itself, and on through a keeper.
+    mid = BELT + 0.004
+    end = s.patch(300, 130, HIDE)
+    end.shade(lambda u, v: 1.14 - 0.2 * v)
+    end.rect(0.955, 0, 1, 1, EDGE)
+    stitches(end, [(0.93, 0.06), (0.93, 0.94)], HORN, 0.010, 9)
+    stitches(end, [(0.02, 0.09), (0.93, 0.09)], HORN, 0.010, 20)
+    stitches(end, [(0.02, 0.91), (0.93, 0.91)], HORN, 0.010, 20)
+    s.strap([(-46, mid), (-28, mid), (-10, mid)], 0.096, 0.007, 0.0605, end, n=13, whole=True)
+    dark = s.plain(EDGE)
+    for i, dy in enumerate((0.024, -0.024)):
+        y = mid + dy
+        for a_ in np.linspace(12, 24, 2):  # the tab, folded round the buckle's bar and riveted
+            at, f = on_torso(a_ * D, y, 0.066)
+            if a_ > 12:
+                s.knob(at, f, 0.0050, iron, trunk)
+        s.strap([(8, y), (17, y), (27, y)], 0.024, 0.004, 0.0615, s.plain(HIDE), n=7)
+        tip = (40, 45)[i]
+        ways = [(-13, 0.0600), (-8, 0.0660), (2, 0.0665), (9, 0.0715), (16, 0.0715), (28, 0.0680), (tip, 0.0660)]
+        fine = spline(np.array(ways) * [1 / 60, 10], 20) / [1 / 60, 10]
+        spots = [on_torso(a_ * D, y - 0.004 * smooth(26, 46, a_), off) for a_, off in fine]
+        s.band([q[0] for q in spots], [q[1][2] for q in spots], 0.019, 0.004, dark, trunk)
+        at, f = on_torso(9 * D, y, 0.0680)
+        s.buckle(at, f, 0.0135, 0.0150, iron, trunk, 0.0032)
+        s.part.tube([at - f[0] * 0.013 + f[2] * 0.006, at + f[2] * 0.0095, at + f[0] * 0.014 + f[2] * 0.0065], 0.0020, iron, trunk, sides=5)
+        for a_ in (18, 23):  # holes it does not use
+            q, f = on_torso(a_ * D, y, 0.0745)
+            s.part.blob(q, (0.0022, 0.0022, 0.0010), s.plain("#1c1412"), trunk, axes=f, n=5)
+        at, f = on_torso(32 * D, y, 0.0660)
+        s.band([at - f[1] * 0.0135 - f[2] * 0.004, at - f[1] * 0.012 + f[2] * 0.0065, at + f[1] * 0.012 + f[2] * 0.0065, at + f[1] * 0.0135 - f[2] * 0.004], [-f[1] + f[2], f[2], f[2], f[1] + f[2]], 0.009, 0.0025, s.plain(HIDE), trunk)
     # A pouch of stones, and his hammer in a loop, at his right.
     s.pouch(-52, BELT - 0.075, 0.052, (0.046, 0.050, 0.028), s.plain(HIDE), s.plain(HORN), tilt=0.05)
     at, f = on_torso(-88 * D, BELT - 0.040, 0.062)
