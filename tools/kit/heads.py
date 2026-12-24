@@ -24,6 +24,8 @@ LINES = {
     "firm": [64, 75, 81.6, 84.4, 85.2, 85.8, 86.9, 87.3, 87.0, 88.0, 93.4, 101.4, 99.8, 97.0, 94.4, 92.2, 91.4, 92.0, 93.4, 94.4, 94.4, 93.6],
 }
 
+EDGE = np.arange(0, 0.049, 0.004)  # from the middle outwards
+
 
 @lru_cache
 def _bend(line):
@@ -59,6 +61,12 @@ def head(p, kind):
     back = back**2 / (back + 0.22) * 1.2  # it leaves the chin in a curve: a small round chin, not a point
     on_skin = smooth(0.090, 0.080, np.abs(p[..., 0])) * smooth(-0.045, -0.020, p[..., 2])
     h = h + on_skin * 0.030 * back * np.interp(h, [-0.050, -0.012, 0.0, 0.020, 0.075], [0, 0.55, 1, 0.8, 0])
+    # The tip is round, as wide as the middle of the mouth, and the edge bends evenly from there to the ear: only what lies
+    # near the edge comes down for it, the mouth stays.
+    out = np.abs(x * side)
+    edge = np.interp(out, EDGE, [15, 16, 18.5, 21.5, 25, 28, 30.5, 33, 35.5, 38, 41, 44, 47]) / 1000
+    tip = np.interp(out, EDGE, [0, 1.0, 2.9, 4.5, 5.3, 5.3, 4.8, 4.1, 3.4, 2.5, 1.6, 0.7, 0]) / 1000
+    h = h - tip * smooth(-0.015, 0.010, p[..., 2]) * smooth(0.024, 0.004, h - edge) * smooth(-0.020, 0.004, h)
     size = 1 + (f["size"] - 1) * on
     neck = 1 + (f["neck"] - 1) * smooth(-0.060, -0.035, h) * (1 - smooth(-0.012, 0.010, h)) * smooth(0.062, 0.052, np.hypot(x, p[..., 2] + 0.02))
     rise = f["eyes"] * np.interp(h, [0, 0.0945, 0.125, 0.237], [0, 1, 1, 0])

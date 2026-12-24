@@ -57,6 +57,7 @@ const WOOD = "#7a5230";
 const DARK_WOOD = "#3d2618";
 const LEATHER = "#4a3020";
 const DARK_LEATHER = "#2f2421";
+const HORSEHAIR = "#6b3029";
 const GOLD = "#d9a63c";
 const DARK_GOLD = "#8a5a1c";
 /** Stones set in weapons, as in the outfits (tools/kit/outfits.py). */
@@ -238,7 +239,7 @@ function warHammer(p: PropBuilder, trim: string): void {
 }
 
 /** Veska's: a leaf-shaped point with a ridge, two short wings under it, and a tassel. */
-function wingedSpear(p: PropBuilder, trim: string): void {
+function wingedSpear(p: PropBuilder): void {
   p.add(tube(0.02, 0.023, 1.72, 8), WOOD, { at: [0, 0, 0.18], turn: FORWARD });
   wound(p, -0.13, 0.16, 0.0215);
   wound(p, 0.44, 0.61, 0.021);
@@ -297,32 +298,32 @@ function wingedSpear(p: PropBuilder, trim: string): void {
       ]),
       STEEL,
     );
-  // The tassel: strips of uneven length round the shaft, gathered under a band.
+  // The tassel: six soft strands of dyed horsehair that lie along the shaft, gathered under a band.
   p.add(tube(0.031, 0.031, 0.026, 8), DARK_LEATHER, { at: [0, 0, 0.882], turn: FORWARD });
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * Math.PI * 2;
-    const long = [0.17, 0.13, 0.19, 0.15, 0.12, 0.18, 0.14, 0.2, 0.13][i] as number;
-    const at = (out: number, z: number, w: number): Triple[] =>
-      [
-        [-w, 0.004],
-        [w, 0.004],
-        [w, -0.004],
-        [-w, -0.004],
-      ].map(([x, y]): Triple => {
-        const [along, off] = [x as number, out + (y as number)];
+  for (let i = 0; i < 6; i++) {
+    const long = [0.24, 0.19, 0.26, 0.21, 0.25, 0.18][i] as number;
+    const sway = [0.5, -0.35, 0.3, -0.5, 0.4, -0.3][i] as number;
+    const at = (t: number, out: number, w: number, thick: number): Triple[] => {
+      const a = (i / 6) * Math.PI * 2 + sway * t * t;
+      return Array.from({ length: 6 }, (_, k): Triple => {
+        const b = (k / 6) * Math.PI * 2;
+        const [along, off] = [Math.cos(b) * w, out + Math.sin(b) * thick];
         return [
           Math.cos(a) * off - Math.sin(a) * along,
           Math.sin(a) * off + Math.cos(a) * along,
-          z,
+          0.885 - long * t,
         ];
       });
+    };
     p.add(
       loft([
-        at(0.029, 0.88, 0.009),
-        at(0.047, 0.88 - long * 0.45, 0.013),
-        at(0.05, 0.88 - long, 0.003),
+        at(0, 0.026, 0.012, 0.006),
+        at(0.25, 0.037, 0.018, 0.01),
+        at(0.55, 0.036, 0.017, 0.01),
+        at(0.8, 0.031, 0.01, 0.007),
+        at(1, 0.027, 0.001, 0.001),
       ]),
-      trim,
+      HORSEHAIR,
     );
   }
 }

@@ -869,6 +869,8 @@ Tried on Dame Ysolt and Veska. Detail that is only painted looks drawn on, becau
   From the front the cheeks narrow smoothly to a small rounded point. Older men get a wider jaw, not a larger chin.
 - The jaw climbs from the chin to the ear. A jaw that runs level makes the lower face a box, most of all in three-quarter
   view. It starts to climb a little behind the tip of the chin, or the chin becomes a beak. `heads.py` does it for all heads.
+- From the front the tip of the chin is round, about as wide as the middle of the mouth, and the edge bends evenly from there
+  to the ear. A straight jaw that meets in the middle is a sharp point; one that dips only at the tip is a knob.
 - Short hair at the temple and the nape is a few locks of uneven length and width. A row of equal ones looks like a comb.
 - Hairline about a fifth of the face lower than on a real head, larger irises, the lash line darkest, thin tapered brows.
 - When a head is bent (`heads.py`), only what lies on the face may move with it, or the locks beside it get a kink.

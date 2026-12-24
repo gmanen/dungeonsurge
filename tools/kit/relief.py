@@ -157,16 +157,15 @@ def folded_along_seams(chunk, across, down):
     half = len(f) // 2
     if len(f) != 2 * half:
         return
-    a, d, c = f[:half].T
-    a2, c2, b = f[half:].T
-    if np.any(a != a2) or np.any(c != c2):  # turned over: the same corners the other way round
-        a, c, d = f[:half].T
-        a2, b, c2 = f[half:].T
-        if np.any(a != a2) or np.any(c != c2):
-            return
-        turned = True
+    # As the grid made them, or turned over: the same corners the other way round.
+    for order in ([0, 1, 2], [2, 1, 0], [0, 2, 1]):
+        a, d, c = f[:half, order].T
+        a2, c2, b = f[half:, order].T
+        if np.all(a == a2) and np.all(c == c2):
+            break
     else:
-        turned = False
+        return
+    turned = order != [0, 1, 2]
     m = (st[a] + st[c]) / 2
     x, y = lozenges(m[:, 0], m[:, 1], across, down)
     near = lambda q: np.abs(q - np.round(q))
