@@ -526,8 +526,8 @@ In the VRoid models (`tools/characters.json`): Dorn's coat was `#50708f` and
 ## Monsters
 
 Figures built in code (`rig.ts`: every monster, and whoever has no model file) are drawn with the
-same cel shader as the cast, as `gear`: same two tones, steel, thin tinted line and colour
-correction. In `models/humanoid.ts` the steel, dark steel and chain colours are metal wherever a
+same cel shader as the cast: same two tones, steel, thin tinted line and colour correction. People
+are `gear`; monsters are `monster`, which adds a cool edge so that dull bodies show on dark stone. In `models/humanoid.ts` the steel, dark steel and chain colours are metal wherever a
 body uses them.
 
 - **Stance:** goblins and skeletons stand stooped (`poseStooped` in `pose.ts`). A blow being wound up

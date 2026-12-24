@@ -86,7 +86,7 @@ export function buildRat(spec: FigureSpec, ink: FigureInk): Rig {
         turn: [Math.PI / 2, 0, 0],
       });
   }
-  return b.build(ink);
+  return b.build(ink, "monster");
 }
 
 /** Leg pairs of the spider, front to back: how each splays. */
@@ -150,5 +150,5 @@ export function buildSpider(spec: FigureSpec, ink: FigureInk): Rig {
       b.add(`knee${s}${i}`, ball(0.038, 6), trim);
       b.add(`knee${s}${i}`, limb(0.03, 0.007, 0.74, 6), main);
     }
-  return b.build(ink);
+  return b.build(ink, "monster");
 }

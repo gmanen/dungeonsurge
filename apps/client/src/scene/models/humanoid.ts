@@ -810,5 +810,5 @@ export function buildHumanoid(spec: FigureSpec, ink: FigureInk): Rig {
   }
   for (const model of worn) HEADGEAR[model]?.(b, spec);
   if (colors.cape) cape(b, colors.cape, colors.trim, outfit === "plate" ? 0.07 : 0);
-  return b.build(ink);
+  return b.build(ink, spec.body === "human" ? "gear" : "monster");
 }

@@ -12,8 +12,8 @@ import {
 } from "three";
 import { METAL } from "./models/kit.ts";
 
-/** "gear" is cloth and leather that may have metal on it: what the kit's people wear and hold; "locks" their hair, whose picture says where it shines. */
-export type CelKind = "face" | "skin" | "hair" | "locks" | "cloth" | "gear";
+/** "gear" is cloth and leather that may have metal on it: what the kit's people wear and hold; "locks" their hair, whose picture says where it shines; "monster" is gear with a cool edge, so that dull bodies show on dark stone. */
+export type CelKind = "face" | "skin" | "hair" | "locks" | "cloth" | "gear" | "monster";
 
 interface CelSettings {
   /** What the paint is multiplied with in the dark tone (linear light). */
@@ -69,7 +69,14 @@ export const CEL: Readonly<Record<CelKind, CelSettings>> = {
   locks: HAIR,
   cloth: CLOTH,
   gear: CLOTH,
+  monster: CLOTH,
 };
+
+/** Kinds with metal on them, point by point. */
+const metallic = (kind: CelKind): boolean => kind === "gear" || kind === "monster";
+
+/** What the edge of a monster gives back, whatever its own colour. */
+const COOL_EDGE = [0.1, 0.135, 0.175] as const;
 
 /** Light on the bright tone where no fire is near. */
 const LEVEL = "0.86";
@@ -160,7 +167,7 @@ const METAL_TONES = /* glsl */ `
 /** Turns a toon material's shader into the cel shader of one kind of surface. */
 export function celShader(shader: WebGLProgramParametersWithUniforms, kind: CelKind): void {
   const s = CEL[kind];
-  if (kind === "gear") {
+  if (metallic(kind)) {
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
@@ -188,11 +195,12 @@ export function celShader(shader: WebGLProgramParametersWithUniforms, kind: CelK
       vec3 warm = fire > 0.0 ? celFire / fire : vec3(1.0);
       float near = fire / (fire + 2.2);
       vec3 lamp = ${LEVEL} * mix(vec3(1.0), warm * 0.5 + 0.6, near) * (1.0 + ${kind === "face" || kind === "skin" ? "0.2" : "0.42"} * near);
-      vec3 outgoingLight = paint * mix(${kind === "hair" || kind === "locks" ? HAIR_SHADE : kind === "gear" ? CLOTH_SHADE : vec3(s.shade)}, vec3(1.0), lit) * lamp;
-      ${kind === "gear" ? METAL_TONES : kind === "locks" ? HAIR_RING : ""}
+      vec3 outgoingLight = paint * mix(${kind === "hair" || kind === "locks" ? HAIR_SHADE : metallic(kind) ? CLOTH_SHADE : vec3(s.shade)}, vec3(1.0), lit) * lamp;
+      ${metallic(kind) ? METAL_TONES : kind === "locks" ? HAIR_RING : ""}
       float edgeOn = 1.0 - saturate(dot(normal, geometryViewDir));
       float rim = smoothstep(0.62, 0.7, edgeOn) * (0.25 + 0.75 * lit);
       outgoingLight += paint * lamp * rim * ${s.rim.toFixed(3)};
+      ${kind === "monster" ? `outgoingLight += ${vec3(COOL_EDGE)} * rim;` : ""}
       ${kind === "face" || kind === "skin" ? "outgoingLight *= min(1.0, 0.72 / max(outgoingLight.g, 0.001)); // pale skin keeps its colour by a lamp" : ""}`,
     );
 }

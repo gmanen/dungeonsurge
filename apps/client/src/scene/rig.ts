@@ -22,7 +22,7 @@ import {
   Vector4,
   type IUniform,
 } from "three";
-import { CEL } from "./cel.ts";
+import { CEL, type CelKind } from "./cel.ts";
 import type { FogField } from "./shade.ts";
 import { hullNormals, join, paint, put, type Placement } from "./shapes.ts";
 
@@ -63,25 +63,25 @@ export interface FigureMaterials {
   fade: IUniform<number>;
 }
 
-export function figureMaterials(ink: FigureInk): FigureMaterials {
+export function figureMaterials(ink: FigureInk, cel: CelKind): FigureMaterials {
   const tint = { value: new Vector4(1, 1, 1, 0) };
   const fade = { value: 1 };
   const body = ink.fog.patch(new MeshToonMaterial({ vertexColors: true }), {
     tint,
     fade,
-    cel: "gear",
+    cel,
   });
   const line = ink.fog.patch(
     new MeshBasicMaterial({
       vertexColors: true,
-      color: new Color(...CEL.gear.line),
+      color: new Color(...CEL[cel].line),
       side: BackSide,
     }),
     {
       tint: { value: new Vector4(0, 0, 0, 0) },
       fade,
       outline: true,
-      cel: "gear",
+      cel,
     },
   );
   return { body, line, tint, fade };
@@ -214,12 +214,12 @@ export class RigBuilder {
     return this;
   }
 
-  build(ink: FigureInk): Rig {
+  build(ink: FigureInk, cel: CelKind): Rig {
     const joined = join(this.parts, [...ATTRIBUTES, ["skinIndex", 4], ["skinWeight", 4]]);
     const index = joined.getAttribute("skinIndex");
     joined.setAttribute("skinIndex", new Uint16BufferAttribute(Uint16Array.from(index.array), 4));
     joined.setAttribute("hull", new BufferAttribute(outlined(joined), 3));
-    const materials = figureMaterials(ink);
+    const materials = figureMaterials(ink, cel);
     const bones = this.order.map((name) => this.bones.get(name) as Bone);
     const root = new Group();
     root.add(bones[0] as Bone);
