@@ -775,6 +775,15 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
       p.add(box(0.13, 0.032, 0.03), DARK_STEEL, { at: [0, 0, 0.055] });
       p.add(tube(0.017, 0.019, 0.12, 7), trim, { at: [0, 0, -0.01], turn: FORWARD });
     },
+    own: {
+      // Nothing on it catches the light: a dark grip, a small plain guard.
+      shade(p) {
+        blade(p, 0.34, 0.055, 0.06);
+        p.add(box(0.1, 0.028, 0.026), DARK_STEEL, { at: [0, 0, 0.055] });
+        p.add(tube(0.016, 0.018, 0.12, 7), DARK_LEATHER, { at: [0, 0, -0.01], turn: FORWARD });
+        p.add(ball(0.021, 8), DARK_STEEL, { at: [0, 0, -0.075] });
+      },
+    },
   },
   mace: {
     hand: "right",

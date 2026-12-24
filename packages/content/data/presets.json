@@ -789,11 +789,12 @@
       "skin": "#e8c4ac",
       "eyes": "#c02848",
       "parts": {
+        "who": "shade",
         "hair": "bob",
         "face": "stern",
         "ears": "round",
-        "legs": "#484d55",
-        "boots": "#302824"
+        "legs": "#37363e",
+        "boots": "#29262a"
       }
     },
     "level": 20,

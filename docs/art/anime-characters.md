@@ -813,6 +813,15 @@ The earlier look is still in the data: take `"who": "hale"` out of `hale` in `co
   belt that reaches up into its hem. The mace hangs a hand lower for that reason (`tomas.loop(s, low)`).
 - **An orb gets a ring of its own:** a bone named `orb` in the outfit says where it rests out of a fight.
 
+### What Shade taught
+
+- **Somebody in grey needs one pale thing:** the ash scarf is what the eye finds in a dark room; its thin violet edge is
+  all the colour there is. Red stays with the eyes, because red on the ground and in the air means danger.
+- **Wrapped, not buttoned:** a second layer from the throat to the hip with a dark bound edge (`shade.tunic`) says old
+  cloth at once; seams, pockets and yokes say today.
+- **A weapon may follow its owner:** `own` in `scene/models/gear.ts` gives one person's dagger a dark grip, whatever the
+  item's own colour is.
+
 ### Long cloth on somebody who sits
 
 A skirt that hangs on the thighs stands up like a board when they do, and one that goes with the shins shows them.
