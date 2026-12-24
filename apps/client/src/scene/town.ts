@@ -53,6 +53,17 @@ export const sceneToTown = (x: number, z: number): [number, number] => [
   x * Math.sin(YAW) - z * Math.cos(YAW),
 ];
 
+/** The way to the sun, in the scene's directions. */
+export function sunOf(light: TownLight): Vector3 {
+  const [from, high] = [light.sunFrom, light.sunHigh].map((d) => (d * Math.PI) / 180) as [
+    number,
+    number,
+  ];
+  // It stands on the camera's side, so that what one sees is lit.
+  const [x, z] = townToScene([Math.sin(from), -Math.cos(from)]);
+  return new Vector3(x * Math.cos(high), Math.sin(high), z * Math.cos(high));
+}
+
 /** Something that burns or shines in the town. */
 export interface TownFlame {
   at: [number, number, number];
@@ -91,6 +102,13 @@ const FLAMES: Readonly<
     { at: [-2.95, 1.35, 0.75], size: 1.15, reach: 5.2 },
     { at: [-2.55, 1.3, 0.85], size: 0.75, reach: 0 },
   ],
+  inn: [
+    { at: [-1.15, 2, 3.4], size: 0, reach: 3.6 },
+    { at: [1.15, 2, 3.4], size: 0, reach: 3.6 },
+  ],
+  "map-house": [{ at: [-0.2, 2.1, 3.1], size: 0, reach: 3.2 }],
+  alchemist: [{ at: [4.55, 0.35, 3.5], size: 0.45, reach: 2.6 }],
+  jeweler: [{ at: [0.62, 2.2, 2.9], size: 0, reach: 3 }],
 };
 
 const UP = new Vector3(0, 1, 0);
@@ -164,7 +182,8 @@ export function buildTown(
     stone: laid("rock"),
     wood: laid("timber"),
     iron: laid("iron"),
-    cloth: laid("cloth"),
+    cloth: laid("grain", 0, 0.6),
+    leather: laid("grain"),
     plaster: laid("grain"),
     tile: laid("grain", 0, 0.8),
     plain: lit(),
@@ -207,6 +226,8 @@ export function buildTown(
   };
   put(town.entrance.model, town.entrance.at);
   for (const { id, at, turn } of [...town.buildings, ...town.stalls]) put(id, at, turn);
+
+  for (const { model, at, turn } of town.props) put(model, at, turn);
 
   // Many houses, few models: each kind is drawn in one go.
   const kinds = new Map<string, Matrix4[]>();

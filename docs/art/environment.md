@@ -418,6 +418,12 @@ Open it with `?town` (`?town=evening` for the other light). It is a fixed plan, 
   (`scene/daylight.ts`) makes two flat tones of them: sun, and a shade that is a colour and never black.
 - **The models** come from `tools/props/town.py` into their own file, so the dungeon does not load
   them. `-- smithy` builds one alone, into `town-try.glb`.
+- **A new house** begins with `shell` (stone, plaster, timbers, roof), `door`, `hatch` (the counter where
+  one is served), `sign` and `wall_lamp`, and then gets one thing no other house has, large enough to tell
+  it by from above: hides on frames, a dome, a crooked hat, a stone in a claw. What it sells lies on the counter.
+- **Points where the shade is.** Shade is baked into points. A large plain face needs some in its middle,
+  or the dark from its buried corners spreads over all of it.
+- **What stands about** (`props`) goes where people would have left it, never before a door or a counter.
 - **What the camera sees.** Something of height `h` hides `1.19 h` of ground behind it. A roof hides
   what lies deep in a workshop: put the fire, the counter and the goods within the front third, and the
   eave at 3.8 or higher.

@@ -13,7 +13,7 @@ import {
 } from "three";
 import type { TownLight } from "@dungeonsurge/content";
 
-type Tone = "uSun" | "uShade" | "uSky" | "uBelow" | "uGlow";
+type Tone = "uEdge" | "uSun" | "uShade" | "uSky" | "uBelow" | "uGlow";
 export type Daylight = Readonly<Record<Tone, IUniform<Color>>>;
 
 export function daylight(light: TownLight): Daylight {
@@ -22,6 +22,7 @@ export function daylight(light: TownLight): Daylight {
   });
   return {
     uSun: of(light.sun, light.sunLight),
+    uEdge: of(light.edge, 1),
     uShade: of(light.shade, light.shadeLight),
     uSky: of(light.sky, light.shadeLight),
     uBelow: of(light.deep, light.shadeLight),
@@ -34,7 +35,7 @@ const LAMPS = 6;
 const PARS = /* glsl */ `
 varying vec3 vViewPosition;
 struct LambertMaterial { vec3 diffuseColor; float specularStrength; };
-uniform vec3 uSun, uShade, uSky, uBelow, uGlow;
+uniform vec3 uEdge, uSun, uShade, uSky, uBelow, uGlow;
 uniform vec4 uLamps[${LAMPS * 2}];
 varying vec3 vWorld;
 `;
@@ -45,9 +46,11 @@ const CAST = /* glsl */ `
 float dsCastOn(sampler2DShadow map, vec2 size, float bias, vec3 at) {
   at.z += bias;
   if (any(lessThan(at.xy, vec2(0.0))) || any(greaterThan(at, vec3(1.0)))) return 1.0;
+  // A drawn edge is not a ruled one.
+  at.xy += (vec2(sin(vWorld.x * 3.1 + sin(vWorld.z * 2.3) * 1.4), sin(vWorld.z * 3.7 + sin(vWorld.x * 2.9) * 1.3)) * 1.6 + vec2(sin(vWorld.z * 11.0), sin(vWorld.x * 12.0)) * 0.5) / size;
   float sum = 0.0;
   for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++)
-    sum += texture(map, vec3(at.xy + vec2(x, y) * 1.1 / size, at.z));
+    sum += textureLod(map, vec3(at.xy + vec2(x, y) * 1.6 / size, at.z), 0.0);
   return sum / 9.0;
 }
 #endif
@@ -77,6 +80,9 @@ const TONES = /* glsl */ `
   dsLight += uSun * 0.09 * (1.0 - smoothstep(0.0, 2.6, vWorld.y)) * (1.0 - max(0.0, dsUp));
   // A face that looks straight at the sun is a little brighter than one it grazes.
   dsLight = mix(dsLight, uSun * (0.86 + 0.16 * smoothstep(0.45, 0.75, dsTold)), dsSunny);
+  // Light that turns to shade glows for a moment in a colour of its own.
+  float dsTurned = dsReached * (1.0 - dsReached) * 4.0 * step(0.16, dsTold);
+  dsLight += uEdge * 0.4 * smoothstep(0.25, 0.9, dsTurned) * (1.0 - 0.6 * dsSunny);
   // Below the ground it gets cold, step by step.
   float dsDown = smoothstep(0.1, -2.9, vWorld.y + dsBrush * 4.0);
   dsLight = mix(dsLight, uBelow * (1.1 - 0.62 * dsDown), dsDown * mix(1.0, 0.45, dsSunny));

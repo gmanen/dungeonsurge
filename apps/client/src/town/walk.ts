@@ -10,6 +10,17 @@ export type Spot = [number, number];
 /** Half the width and depth of what a building stands on. */
 const SIZES: Readonly<Record<string, readonly [number, number]>> = {
   smithy: [4.8, 3.3],
+  leatherworker: [4.3, 3],
+  tailor: [4.3, 3.1],
+  inn: [5.3, 3.3],
+  "map-house": [3.2, 3],
+  alchemist: [4.4, 2.8],
+  jeweler: [3.6, 2.8],
+  greens: [1.9, 1.5],
+  supplies: [1.9, 1.5],
+  potions: [1.9, 1.5],
+  cloth: [1.9, 1.5],
+  bank: [1.9, 1.5],
 };
 
 /** How wide somebody is. */
@@ -69,13 +80,23 @@ export function seenAt(town: Town, ground: Spot): Spot {
   return ground;
 }
 
-/** Beyond this from the middle there is nothing to see yet. */
-const EDGE = 24;
+/** Round things stand in the way too. */
+const ROUND: Readonly<Record<string, number>> = {
+  well: 1.3,
+  cart: 1.3,
+  stack: 1.5,
+  bench: 0.8,
+  planter: 0.9,
+  tree: 1.65,
+};
+
+/** The square's far corners: here the lanes begin. */
+const EDGE = { side: 22.5, far: 19, near: -19.8 };
 
 /** The nearest place to `at` where one can stand. `built`: what is there of the plan. */
 export function clear(town: Town, built: ReadonlySet<string>, at: Spot): Spot {
   let [x, y] = at;
-  for (const { id, at: middle, turn } of town.buildings) {
+  for (const { id, at: middle, turn } of [...town.buildings, ...town.stalls]) {
     const size = SIZES[id];
     if (!size || !built.has(id)) continue;
     const a = (turn * Math.PI) / 180;
@@ -119,8 +140,14 @@ export function clear(town: Town, built: ReadonlySet<string>, at: Spot): Spot {
     }
   }
   [x, y] = [x + ex, y + ey];
-  const out = Math.hypot(x, y);
-  return out > EDGE ? [(x * EDGE) / out, (y * EDGE) / out] : [x, y];
+  for (const { model, at: middle } of town.props) {
+    const round = (ROUND[model] ?? -BODY) + BODY;
+    const [dx, dy] = [x - middle[0], y - middle[1]];
+    const off = Math.hypot(dx, dy);
+    if (off < round)
+      [x, y] = [middle[0] + (dx / (off || 1)) * round, middle[1] + (dy / (off || 1)) * round];
+  }
+  return [Math.max(-EDGE.side, Math.min(EDGE.side, x)), Math.max(EDGE.near, Math.min(EDGE.far, y))];
 }
 
 /** Whether somebody stands at the dungeon's door. */
@@ -145,8 +172,8 @@ export function before(
   town: Town,
   built: ReadonlySet<string>,
   at: Spot,
-): Town["buildings"][number] | null {
-  for (const building of town.buildings) {
+): Town["stalls"][number] | null {
+  for (const building of [...town.stalls, ...town.buildings]) {
     const size = SIZES[building.id];
     if (!size || !built.has(building.id)) continue;
     const a = (building.turn * Math.PI) / 180;

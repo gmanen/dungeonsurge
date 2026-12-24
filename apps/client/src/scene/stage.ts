@@ -62,7 +62,7 @@ import { createDrips, createLife, driftDust } from "./life.ts";
 import { createBeam, createShaft, leanWith, paintLamps, reachOf } from "./lamplight.ts";
 import { createBackdrop, createMurk } from "./murk.ts";
 import type { Standing } from "./standing.ts";
-import { buildTown, type TownModels, type TownPlace } from "./town.ts";
+import { buildTown, sunOf, type TownModels, type TownPlace } from "./town.ts";
 import { createGlow } from "./cel.ts";
 import { createFogField, type FogField } from "./shade.ts";
 import { createTones, setTones } from "./tones.ts";
@@ -512,6 +512,12 @@ export function createStage(): Stage {
     const sz = Math.round(z / texel) * texel;
     moon.target.position.set(sx, 0, sz);
     moon.position.set(sx + Math.cos(a) * 22, 34, sz + Math.sin(a) * 22);
+    if (sun) {
+      // The town's own sun, as low as it likes: shadows come from further off.
+      moon.position.set(sx + sun.x * 60, sun.y * 60, sz + sun.z * 60);
+      s.far = 150;
+      s.updateProjectionMatrix();
+    }
     leanWith(shaft, moon.position, moon.target.position);
   }
 
@@ -974,6 +980,8 @@ export function createStage(): Stage {
   let ground: Standing | null = null;
   /** Under the open sky: houses out of the picture throw long shadows into it. */
   let outside = false;
+  /** Where the town's sun stands; null in the dungeon. */
+  let sun: Vector3 | null = null;
   const pictures: Array<() => void> = [];
 
   function picture(widest: number): Promise<HTMLCanvasElement> {
@@ -1046,11 +1054,13 @@ export function createStage(): Stage {
       scene.add(place.group);
       ground = place.group;
       outside = true;
+      sun = sunOf(light);
       return {
         ...place,
         dispose() {
           place.dispose();
           outside = false;
+          sun = null;
           set(...night, ...before);
         },
       };
