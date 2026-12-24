@@ -63,6 +63,10 @@ Each step hides the faults of the one after it, so go in this order.
 - Where two floors meet, the later one runs out over the other by its own
   height, so its last stones lie among the others and no seam shows.
 - What looks the same each time it is seen, like a grate, comes once in a room.
+- Earth lying open is a dark brown, a little under the stone's own tone. As dark as
+  the joints, it looks like a hole wherever no lamp reaches.
+- Stones of one size look like scales. Let some be two or three times as large, and
+  let those lie in groups.
 - Water is part of the floor, never a sheet laid on it (`WATER` in `surfaces.ts`). It
   has a level in the floor's own relief: the joints fill first, then the slabs that
   have sunk, and the stones make its edge. One sees the stones through the shallow
