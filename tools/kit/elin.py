@@ -118,8 +118,33 @@ def apron(s):
     tone(p, [wedge(0.29, 0.05, 0.27, 1.0, 0.07), wedge(0.74, 0.05, 0.77, 1.0, 0.08), under(0.06, 0.01, 3)], WARM)
     relief.creased(p, [[(0.30, 0.05), (0.285, 0.5), (0.27, 0.92)], [(0.74, 0.05), (0.755, 0.5), (0.77, 0.92)]], 9, 1.1, 0.66)
     p.line([(0.035, 0.0), (0.035, 0.90), (0.10, 0.955), (0.5, 0.965), (0.90, 0.955), (0.965, 0.90), (0.965, 0.0)], 0.012, edge)
+    # What does not wash out: broth, herbs, and once blood.
+    for u, v, r, seed, tint in ((0.50, 0.30, 0.055, 1, (0.80, 0.74, 0.62)), (0.57, 0.37, 0.022, 2, (0.80, 0.74, 0.62)), (0.83, 0.66, 0.050, 3, (0.80, 0.86, 0.66)), (0.40, 0.76, 0.040, 4, (0.84, 0.72, 0.68)), (0.45, 0.82, 0.014, 5, (0.84, 0.72, 0.68))):
+        b_ = np.linspace(0, math.tau, 25)[:-1]
+        k = r * (1 + 0.16 * np.sin(b_ * 3 + seed) + 0.10 * np.sin(b_ * 5 + 2 * seed))
+        blot = lambda f: [*zip(u + f * k * np.cos(b_), v + f * k * np.sin(b_) * 0.9)]
+        tone(p, [blot(1.0)], tint)
+        tone(p, [blot(0.80)], tuple(1 + (1 - c) * 0.35 for c in tint))  # darkest at its edge, as a stain dries
     relief.mended(p, [(0.60, 0.50), (0.715, 0.485), (0.725, 0.61), (0.61, 0.63)], "#a3967f", STRAW_DARK, 0.75)
     s.part.sheet(q, 0.006, p, s.low, away=np.stack([t[:, 0] * 0, q[..., 1].mean(1), t[:, 0] * 0], 1), lining_patch=s.plain(STRAW_DARK))
+    # One pocket, at her right, its mouth pulled down by what she keeps in it: a roll of bandage.
+    aa, vv = np.meshgrid(np.linspace(-37, -13, 11), np.linspace(0, 1, 9))
+    k = (aa + 25) / 12
+    low = 0.195 + 0.012 * (1 - k**2) + (0.190 - 0.020 * np.clip((np.abs(k) - 0.55) / 0.45, 0, 1) ** 2) * vv
+    full = np.sin(np.clip(vv * 1.1, 0, 1) * math.pi) ** 0.6 * (1 - k**4)
+    q = skirt_at(aa, low, 0.0165 + 0.004 * low + 0.013 * full + 0.004 * (1 - vv) * (1 - k**2))
+    pk = s.patch(260, 260, STRAW)
+    weave(pk, 17, 0.024)
+    tone(pk, [wedge(0.30, 0.22, 0.42, 0.95, 0.12), wedge(0.74, 0.2, 0.62, 0.8, 0.10)], WARM)
+    relief.creased(pk, [[(0.30, 0.2), (0.33, 0.5), (0.42, 0.85)], [(0.74, 0.18), (0.72, 0.4), (0.63, 0.72)]], 7, 1.1, 0.66)
+    pk.rect(0, 0, 1, 0.13, edge)
+    stitches(pk, [(0.03, 0.165), (0.97, 0.165)], STRAW_DARK, 0.012, 18)
+    stitches(pk, [(0.045, 0.16), (0.045, 0.86), (0.16, 0.95), (0.84, 0.95), (0.955, 0.86), (0.955, 0.16)], STRAW_DARK, 0.012, 44)
+    s.part.sheet(q, 0.004, pk, s.low, away=np.stack([vv[:, 0] * 0, q[..., 1].mean(1), vv[:, 0] * 0], 1), lining_patch=s.plain(STRAW_DARK))
+    roll = s.patch(120, 80, "#d2c7ac")
+    stitches(roll, [(0.0, 0.5), (1.0, 0.5)], "#a3967f", 0.03, 8)
+    c = [skirt_at(np.array(a_), np.array(0.196), 0.0270) for a_ in (-32, -26, -21)]
+    s.part.tube([c[0] + [0, -0.010, 0], c[1] + [0, -0.005, 0], c[2] + [0, -0.001, 0]], 0.0145, roll, s.low, sides=9)
     # The bib, narrower at the top, and its one sun.
     rows, cols = 15, 27
     tt, uu = np.meshgrid(np.linspace(0, 1, rows), np.linspace(-1, 1, cols), indexing="ij")
@@ -157,7 +182,10 @@ def apron(s):
 
 def satchel(s):
     """A belt that slants over the hip, and one bag on it with what a healer needs."""
-    s.belt(WAIST - 0.034, 0.028, 0.006, 0.046, s.plain(HIDE), tilt=0.022)
+    # The apron is tied on over it: before, it lies close to the dress.
+    round_ = np.linspace(-math.pi, math.pi, 49)[:-1]
+    spots = [on_torso(b, WAIST - 0.034 + 0.022 * math.sin(b), 0.046 - 0.034 * float(smooth(54, 44, abs(b) / D))) for b in round_]
+    s.band([q[0] for q in spots], [q[1][2] for q in spots], 0.028, 0.006, s.plain(HIDE), trunk, loop=True)
     brass = s.plain(BRASS, "metal")
     at, f = on_torso(-64 * D, WAIST - 0.034 + 0.022 * math.sin(-64 * D), 0.057)
     s.buckle(at, f, 0.019, 0.020, brass, trunk, 0.0040)
@@ -251,7 +279,7 @@ def outfit():
 
 def hair():
     """A blunt bob to the jaw under the scarf, and a short fringe that will not stay under it."""
-    h = Hair("hair:elin", 21, round=0.36, ring=0.150).cap(0.005, line=hairline).planes((216, 207, 196, 182))
+    h = Hair("hair:elin", 21, ring=0.150, cap=0.78).cap(0.005, line=hairline).drawn(184, 8, lift=26)
     how = dict(root=0.60, belly=0.50, thick=0.28, cup=0.30, fine=2.4, n=18, sides=8)
     for i, a in enumerate(np.linspace(96, 264, 7)):
         h.blade([(a, 0.120, 0.006), (a, 0.080, 0.016), (a, 0.040, 0.018), (a, 0.012 + 0.006 * (i % 2), 0.014)], 0.036, skin=3, **how)
@@ -264,4 +292,17 @@ def hair():
     # The fringe, swept to her right.
     for a_, end, wd, bend, skin in ((-60, 0.030, 0.0165, -5, 1), (-44, 0.096, 0.0190, -7, 0), (-24, 0.126, 0.0200, -9, 2), (-4, 0.134, 0.0190, -9, 0), (15, 0.138, 0.0190, -8, 1), (34, 0.122, 0.0200, 7, 0), (50, 0.088, 0.0185, 7, 2), (63, 0.022, 0.0160, 4, 1)):
         h.blade([(a_ - bend * 0.8, 0.210, 0.010), (a_ - bend * 0.2, 0.190, 0.026), (a_ + bend * 0.6, (end + 0.186) / 2, 0.029), (a_ + bend * 1.6, end, 0.023)], wd, n=18, root=0.55, belly=0.45, thick=0.26, cup=0.32, skin=skin, fine=1.6)
+    # Narrow ones over the joins, in the fringe and all round; their ends are not as blunt as the rest.
+    for a_, end, wd, bend, skin in ((-52, 0.060, 0.0090, -7, 3), (-14, 0.138, 0.0090, -11, 3), (25, 0.134, 0.0085, 6, 3), (58, 0.050, 0.0085, 6, 3)):
+        h.blade([(a_ - bend * 0.8, 0.208, 0.016), (a_ - bend * 0.2, 0.188, 0.033), (a_ + bend * 0.6, (end + 0.186) / 2, 0.035), (a_ + bend * 1.6, end, 0.028)], wd, n=16, root=0.45, belly=0.45, thick=0.32, cup=0.25, skin=skin, fine=1.5, sides=6)
+    for i, (a, end) in enumerate(((74, 0.006), (96, 0.026), (117, 0.008), (152, 0.024), (170, 0.004), (194, 0.020), (209, 0.006), (244, 0.024), (262, 0.004), (285, 0.022))):
+        k = (-1) ** i
+        h.blade([(a, 0.176, 0.028), (a + k, 0.120, 0.037), (a + 2 * k, 0.066, 0.039), (a + 6 * k, end, 0.030 + 0.006 * (i % 2))], 0.0115, skin=(1, 3, 0)[i % 3], **{**how, "n": 16, "sides": 6, "thick": 0.36, "fine": 1.7})
+    h.points(most=0.030).loose([
+        ([(-52, 0.176, 0.036), (-70, 0.110, 0.040), (-74, 0.050, 0.038), (-70, 0.002, 0.040)], 0.9),
+        ([(52, 0.176, 0.036), (72, 0.104, 0.042), (78, 0.044, 0.040), (74, -0.004, 0.046)], 0.9),
+        ([(-120, 0.080, 0.044), (-116, 0.030, 0.046), (-104, -0.012, 0.056)], 0.8),
+        ([(140, 0.080, 0.044), (144, 0.028, 0.046), (134, -0.014, 0.058)], 0.8),
+        ([(184, 0.076, 0.044), (180, 0.024, 0.046), (190, -0.016, 0.054)], 0.8),
+    ], past="woman")
     return h

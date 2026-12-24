@@ -412,7 +412,7 @@ def beard(h):
     a = np.linspace(-90, 90, 47)
     far = np.abs(a)
     top = np.interp(far, [0, 8, 16, 24, 36, 54, 72, 90], [0.0230, 0.0250, 0.0330, 0.0400, 0.0400, 0.0480, 0.0720, 0.1080])
-    low = np.interp(far, [0, 40, 58, 72, 82, 90], [-0.002, -0.004, -0.006, -0.002, 0.018, 0.060])
+    low = np.interp(far, [0, 40, 58, 72, 82, 90], [-0.004, -0.010, -0.016, -0.016, 0.004, 0.050])
     aa, t = np.meshgrid(a, np.linspace(0, 1, 7))
     edge = np.minimum(t, 1 - t) * 2
     ground = h.part.atlas.patch(260, 80).fill((0, 180))
@@ -431,11 +431,11 @@ def beard(h):
         s_, c_ = math.sin(b * D), math.cos(b * D)
         h.blade([at(b * 1.06, 0.034 + 0.026 * (abs(b) > 80), 0.002), at(b, 0.012 + 0.014 * (abs(b) > 80), 0.0075), [0.060 * s_, CHIN - 0.004 - 0.010 * c_, 0.012 + 0.078 * c_]], 0.0150, skin=i // 2 % 3, **how)
     for x, long, skin in ((-0.012, 0.014, 1), (0.013, 0.013, 0), (0.0, 0.022, 2)):
-        h.blade([at(x * 900, 0.0225, 0.002), at(x * 800, 0.008, 0.0095), [x * 0.7, CHIN - long, 0.092]], 0.0125, skin=skin, **how)
+        h.blade([at(x * 900, 0.0225, 0.002), at(x * 800, 0.006, 0.0070), [x * 0.7, CHIN - long, 0.077]], 0.0125, skin=skin, **how)
     # Short thin ones over the joins: from the cheeks and under the lip.
     for b, y0, long in ((-78, 0.060, 0.030), (78, 0.058, 0.030), (-60, 0.044, 0.026), (60, 0.045, 0.026), (-41, 0.036, 0.026), (41, 0.036, 0.026), (-23, 0.028, 0.024), (23, 0.028, 0.024)):
         h.blade([at(b, y0, 0.004), at(b * 0.98, y0 - long * 0.5, 0.0115), at(b * 0.90, max(y0 - long, 0.001), 0.0135)], 0.0062, skin=1 + (abs(b) // 10) % 2, **{**how, "sides": 5, "n": 9})
     # A thin moustache; its ends rise a little with the corners of the mouth.
     for m in (-1, 1):
-        h.blade([at(m * 0.3, 0.0472, 0.0026), at(m * 10, 0.0474, 0.0036), at(m * 19, 0.0452, 0.0044), at(m * 26, 0.0438, 0.0050), at(m * 32, 0.0458, 0.0062)], 0.0050, skin=4, raw=True, n=14, root=0.75, belly=0.40, thick=0.34, cup=0.0, sides=7, straight=(0.05, 0.6), fine=1.6)
+        h.blade([at(m * -1.0, 0.0474, 0.0006), at(m * 9, 0.0476, 0.0018), at(m * 19, 0.0452, 0.0030), at(m * 26, 0.0438, 0.0040), at(m * 32, 0.0458, 0.0054)], 0.0046, skin=4, raw=True, n=14, root=0.75, belly=0.40, thick=0.24, cup=0.0, sides=7, straight=(0.05, 0.6), fine=1.6)
     h.round = whole

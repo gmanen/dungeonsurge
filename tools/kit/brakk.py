@@ -324,7 +324,7 @@ def outfit():
 
 def hair():
     """Short at the sides; on top broad pointed locks from a whorl behind, swept forward and over to his right, the ends up."""
-    h = Hair("hair:brakk", 9, round=0.38, ring=0.192).cap(0.007, line=hairline).planes((214, 206, 196, 184))
+    h = Hair("hair:brakk", 9, ring=0.192, cap=0.78).cap(0.007, line=hairline).drawn(182, 9, lift=30)
     how = dict(root=0.55, belly=0.42, thick=0.34, cup=0.28, fine=1.5, n=16, sides=8)
     # Nape and sides, cropped.
     for i, a in enumerate(np.linspace(112, 248, 9)):
@@ -345,5 +345,16 @@ def hair():
     # The fringe: parted over the left brow, it goes up from the hairline and falls to his right; two points on the brow.
     for a, bend, low, off, w, skin in ((46, 24, 0.118, 0.028, 0.0215, 2), (32, 18, 0.140, 0.030, 0.0195, 0), (18, -13, 0.126, 0.032, 0.0215, 1), (2, -18, 0.110, 0.032, 0.0205, 0), (-16, -18, 0.124, 0.034, 0.0215, 2), (-34, -18, 0.102, 0.033, 0.0215, 1)):
         h.blade([(a * 0.8 + 6, 0.226, 0.012), (a + bend * 0.12, 0.214, 0.032), (a + bend * 0.5, 0.184, 0.034), (a + bend, low, off)], w, skin=skin, **{**how, "n": 20, "belly": 0.42})
-    h.wisps([(-46, 0.024), (-28, 0.020), (10, 0.020), (28, 0.022), (50, 0.026)], hairline, lean=-6)
+    # Between them narrower ones, that break the row of points.
+    for a, bend, low, off, w, skin in ((39, 20, 0.142, 0.034, 0.0095, 1), (9, -16, 0.138, 0.038, 0.0100, 3), (-26, -18, 0.120, 0.039, 0.0100, 3)):
+        h.blade([(a * 0.8 + 6, 0.224, 0.016), (a + bend * 0.12, 0.212, 0.037), (a + bend * 0.5, 0.182, 0.040), (a + bend, low, off)], w, skin=skin, **{**how, "n": 18, "sides": 6})
+    for i, (a, end) in enumerate(((104, 0.104), (132, 0.090), (161, 0.100), (190, 0.088), (218, 0.102), (246, 0.092))):
+        k = (-1) ** i
+        h.blade([(a, 0.200, 0.022), (a - 3, 0.164, 0.030), (a - 6 - 2 * k, 0.126, 0.033), (a - 14 - 5 * k, end, 0.046)], 0.0130, skin=(1, 0, 2)[i % 3], **{**how, "sides": 6})
+    h.points().loose([
+        ([(30, 0.206, 0.038), (14, 0.184, 0.041), (0, 0.150, 0.038), (-6, 0.120, 0.034)], 0.8),
+        ([(120, 0.176, 0.044), (112, 0.140, 0.050), (102, 0.112, 0.056)], 0.8),
+        ([(204, 0.100, 0.026), (200, 0.062, 0.030), (190, 0.026, 0.036)], 0.8),
+        ([(150, 0.096, 0.026), (146, 0.058, 0.030), (136, 0.022, 0.038)], 0.8),
+    ])
     return h

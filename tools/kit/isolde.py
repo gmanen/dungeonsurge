@@ -15,7 +15,7 @@ from drawn import tone, under, wedge
 from heads import head
 from hair import Hair, scalp
 from mesh import TAU, curve, smooth, spline, unit
-from outfits import D, Suit, boots, legs, weave
+from outfits import D, Suit, boots, legs, stitches, weave
 
 ICE, ICE_DARK, LINING = "#6d889c", "#48607a", "#55648a"
 NAVY, SILVER = "#2f3856", "#a9b2ba"
@@ -91,9 +91,22 @@ def coat(s):
     tone(p, [wedge(0.24, 0.45, 0.20, 1.0, 0.05), wedge(0.76, 0.45, 0.80, 1.0, 0.05), wedge(0.5, 0.35, 0.5, 1.0, 0.05, 0.02)], SHADE)
     relief.creased(p, [[(0.23, 0.55), (0.21, 0.8), (0.215, 1)], [(0.77, 0.55), (0.79, 0.8), (0.785, 1)], [(0.5, 0.05), (0.503, 0.5), (0.5, 1)]], 8, 1.1, 0.66)
     p.rect(0, 0, 0.022, 1, ICE_DARK).rect(0.978, 0, 1, 1, ICE_DARK)
+    # The seam down the middle of the back, sewn on both sides.
+    for m in (-1, 1):
+        stitches(p, [(0.5 + 0.007 * m, 0.03), (0.5 + 0.007 * m, 0.98)], SNOW_DARK, 0.0045, 40)
     s.wrap(WAIST - 0.03, 1.402, lambda a, t: 0.022 + 0.006 * smooth(0.6, 1, t), p, rows=13, cols=45, span=(30, 330), thick=0.007, lining=inside)
     for lo, hi, seed, folds in ((-181, -32, 5, (-0.55, 0.0, 0.50)), (32, 181, 6, (-0.45, 0.08, 0.58))):
         tail(s, lo, hi, 0.700, seed, folds, inside)
+    # A half belt holds its width together behind; two buttons, near its ends.
+    h = s.patch(420, 90, ICE_DARK)
+    weave(h, 22, 0.016)
+    stitches(h, [(0.02, 0.14), (0.98, 0.14)], SNOW, 0.008, 34)
+    stitches(h, [(0.02, 0.86), (0.98, 0.86)], SNOW, 0.008, 34)
+    y = WAIST + 0.030
+    s.strap([(118, y + 0.004), (150, y), (180, y - 0.002), (210, y), (242, y + 0.004)], 0.040, 0.006, 0.0345, h, n=27, whole=True)
+    for a_ in (124, 236):
+        at, f = on_torso(a_ * D, y + 0.003, 0.0405)
+        s.knob(at, f, 0.0115, s.plain(SILVER, "metal"), trunk, deep=0.5)
 
 
 def tail(s, lo, hi, long, seed, folds, inside):
@@ -111,6 +124,12 @@ def tail(s, lo, hi, long, seed, folds, inside):
     for f in folds:
         lift = lift - 0.026 * smooth(0.05, 0.9, tt) * np.exp(-(((k - f - 0.05 * tt) / 0.11) ** 2))
     x, z = ring(aa * D, half + lift, front + lift, rear + lift, 2.15)
+    # Behind, a vent: closed a hand's breadth down, then the halves part, one lying a little over the other.
+    vent = smooth(0.30, 1.0, tt) * np.exp(-(((1 - u) / 0.16) ** 2))
+    x = x + np.sign(aa) * 0.034 * vent * (1 if lo > 0 else 0.55)
+    z = z - 0.012 * vent * (lo > 0)
+    # Its hem is worn uneven.
+    d = d - 0.008 * tt**6 * (np.sin(aa * 0.31 + seed) + 0.6 * np.sin(aa * 0.83 + 2 * seed))
     # The front edges swing outwards.
     x = x + np.sign(aa) * 0.055 * tt**1.4 * np.exp(-((u / 0.22) ** 2))
     q = np.stack([x, WAIST + 0.004 - d, z], -1)
@@ -123,6 +142,17 @@ def tail(s, lo, hi, long, seed, folds, inside):
     p.poly([(e, 0), (abs(e - 0.035), 0), (abs(e - 0.05), 1), (e, 1)], ICE_DARK)
     p.rect(0, 0.965, 1, 1, ICE_DARK)
     p.emboss(lambda u, v: 1.5 * smooth(0.960, 0.968, v))
+    b = 1 - e  # the edge behind
+    p.poly([(b, 0.33), (abs(b - 0.030), 0.33), (abs(b - 0.036), 1), (b, 1)], ICE_DARK)
+    p.rect(min(b, abs(b - 0.05)), 0.315, max(b, abs(b - 0.05)), 0.332, SNOW)  # sewn fast where the vent begins
+    # Rubbed pale along the hem, and frayed through in places.
+    rng = np.random.default_rng(seed)
+    for c in rng.uniform(0.06, 0.94, 9):
+        w = rng.uniform(0.012, 0.038)
+        p.poly([(c - w, 1), (c - w * 0.7, 0.984), (c - w * 0.1, 0.972 + 0.010 * rng.random()), (c + w * 0.6, 0.982), (c + w, 1)], ICE)
+        for j in range(3):
+            at = c + rng.uniform(-w, w) * 0.7
+            p.line([(at, 1), (at + rng.uniform(-0.006, 0.006), 0.972)], 0.0025, SNOW)
     if lo > 0:  # torn once, on ice, and drawn together with silver thread
         relief.mended(p, [(0.50, 0.70), (0.565, 0.69), (0.575, 0.80), (0.51, 0.81)], ICE_DARK, SNOW, 0.6)
     for v, w in ((0.935, 0.0045),):
@@ -250,7 +280,7 @@ def past_jaw(h, points, width, **how):
 
 def hair():
     """Parted in the middle of nowhere special and simply left to grow: straight, heavy, to the small of her back."""
-    h = Hair("hair:isolde", 9, round=0.36, ring=0.186).cap(0.007, line=hairline).planes((212, 204, 194, 180))
+    h = Hair("hair:isolde", 9, ring=0.186, cap=0.78).cap(0.007, line=hairline).drawn(186, 4, lift=16)
     how = dict(root=0.45, belly=0.40, thick=0.26, cup=0.26, fine=2.2, sides=8)
     # Three chains behind, so that it follows her in one sheet, not strand by strand.
     fall = lambda x: np.array([[x * 0.55, CHIN + 0.080, -0.128], [x * 0.85, 1.440, -0.172], [x, 1.330, -0.196], [x * 1.05, 1.200, -0.196], [x * 1.08, 1.080, -0.198], [x * 1.05, 0.965, -0.206]])
@@ -280,13 +310,16 @@ def hair():
         pts = [scalp(a * 0.80 if abs(a) < 150 else a, 0.2362, 0.004), scalp(a, 0.205, 0.018), scalp(a, 0.140, 0.023), scalp(a, 0.070, 0.030)]
         for y, k in ((1.440, 0.93), (1.340, 1.0), (1.200, 1.04), (1.080, 1.02), (end, 0.94)):
             if y > end + 0.02 or y == end:
-                pts.append(np.array([x * k, y, z - 0.012 * smooth(1.46, 1.36, y)]))
+                pts.append(np.array([x * k, y, z - 0.026 * smooth(1.47, 1.38, y)]))
         h.blade(pts, w, raw=True, weights=weights, skin=skin, n=n, **how)
 
     for i, (a, end) in enumerate(((180, 0.930), (158, 0.965), (-158, 0.950), (138, 0.990), (-138, 1.000), (120, 1.050), (-120, 1.040))):
         long_(a, end, 0.047, (0, 1, 2)[i % 3])
     for i, (a, end) in enumerate(((169, 1.010), (-169, 0.985), (148, 1.040), (-148, 1.020), (129, 1.09), (-129, 1.08))):
         long_(a, end, 0.030, (2, 0, 1)[i % 3], off=0.010, n=30)
+    # Narrow ones that lie on the sheet, each with an end of its own.
+    for i, (a, end) in enumerate(((172, 0.915), (-160, 0.940), (146, 0.985), (-134, 1.010))):
+        long_(a, end, 0.0200, (1, 3, 0)[i % 3], off=0.017, n=26)
     # The sides, tucked behind the ears and carried back.
     for m in (-1, 1):
         for a0, a1, end, w, skin in ((62, 122, 1.200, 0.040, 2), (84, 116, 1.260, 0.040, 1), (36, 104, 1.330, 0.036, 1), (56, 110, 1.250, 0.034, 0)):
@@ -301,4 +334,11 @@ def hair():
     # Parted a little to her left; it falls to both sides of the brow like a curtain.
     for a_, end, wd, bend, off, skin in ((-56, 0.090, 0.025, -8, 0.022, 1), (-36, 0.118, 0.026, -14, 0.025, 0), (-13, 0.142, 0.022, -14, 0.027, 2), (30, 0.132, 0.023, 14, 0.026, 1), (50, 0.098, 0.026, 10, 0.022, 0)):
         h.blade([(8 + (a_ - 8) * 0.35, 0.222, 0.008), (8 + (a_ - 8) * 0.80, 0.208, 0.026), (a_, 0.176, 0.030), (a_ + bend * 0.8, end + 0.018, 0.027), (a_ + bend * 1.9, end, off)], wd, n=24, root=0.38, belly=0.46, thick=0.24, cup=0.32, skin=skin, fine=1.6)
+    # Narrow ones between them.
+    for a_, end, wd, bend, skin in ((-46, 0.104, 0.0100, -12, 3), (-24, 0.136, 0.0095, -14, 3), (40, 0.120, 0.0100, 13, 3)):
+        h.blade([(8 + (a_ - 8) * 0.40, 0.221, 0.013), (8 + (a_ - 8) * 0.82, 0.207, 0.033), (a_, 0.175, 0.037), (a_ + bend * 0.8, end + 0.018, 0.033), (a_ + bend * 1.8, end, 0.028)], wd, n=20, root=0.35, belly=0.46, thick=0.32, cup=0.25, skin=skin, fine=1.5, sides=6)
+    h.points(most=0.028).loose([
+        ([(-30, 0.200, 0.038), (-62, 0.150, 0.042), (-78, 0.090, 0.040), (-80, 0.030, 0.040)], 0.9),
+        ([(40, 0.200, 0.038), (68, 0.146, 0.042), (80, 0.086, 0.040), (84, 0.022, 0.042)], 0.9),
+    ], past="woman")
     return h

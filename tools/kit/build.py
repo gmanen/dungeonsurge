@@ -104,7 +104,7 @@ def main(asked):
         asked = asked[1:]
         one = importlib.import_module(who)
         every = ["body:drawn" if getattr(one, "NECK", False) else "body", f"ears:{'pointed' if who in POINTED else 'round'}{':drawn' if hasattr(one, 'head') else ''}", f"face:{who}", f"face:{who}:shut", *([f"face:{who}:half"] if faces.deep(who) else []), *(f"face:{who}:{m}" for m in faces.MOODS if who in MOODY and (faces.deep(who) or m not in faces.RARE)), f"hair:{who}", f"outfit:{who}"]
-        if faces.deep(who):
+        if faces.beheld(who):
             every[-2:-2] = [f"side:{who}", f"side:{who}:open"]
         if faces.deep(who):
             # A second file with the head for close-ups, which is fetched only where one is shown. Two moods are only in it.
