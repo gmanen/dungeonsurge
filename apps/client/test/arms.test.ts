@@ -1,0 +1,50 @@
+import { Box3, Mesh, type BufferAttribute, type BufferGeometry, type Group } from "three";
+import { afterEach, describe, expect, it } from "vitest";
+import { buildHeld, buildSheath } from "../src/scene/models/gear.ts";
+import { thrift } from "../src/scene/models/joined.ts";
+import { figureMaterials } from "../src/scene/rig.ts";
+import { createFogField } from "../src/scene/shade.ts";
+import { createShaft } from "../src/scene/lamplight.ts";
+
+const materials = figureMaterials({ fog: createFogField(createShaft()) }, "gear");
+const parts = (group: Group): Mesh[] => {
+  const all: Mesh[] = [];
+  group.traverse((o) => void (o instanceof Mesh && all.push(o)));
+  return all;
+};
+/** What is drawn of it now: how many triangles, and the room they take. */
+const drawn = (mesh: Mesh): { count: number; room: Box3 } => {
+  (mesh.onBeforeRender as () => void)();
+  const { drawRange } = mesh.geometry as BufferGeometry;
+  const at = mesh.geometry.getAttribute("position") as BufferAttribute;
+  const some = at.array.slice(drawRange.start * 3, (drawRange.start + drawRange.count) * 3);
+  return { count: drawRange.count / 3, room: new Box3().setFromArray(some) };
+};
+
+describe("the arms of single companions", () => {
+  afterEach(() => void (thrift.figures = false));
+
+  const made: ReadonlyArray<readonly [string, Group | null | undefined]> = [
+    ["Dame Ysolt's hammer", buildHeld("hammer", "#c84", materials, "ysolt")?.group],
+    ["Ser Aldric's sword", buildHeld("sword", "#c84", materials, "aldric")?.group],
+    ["Ser Aldric's sheath", buildSheath("sword", materials, "aldric")],
+    ["Ser Aldric's shield", buildHeld("tower-shield", "#c84", materials, "aldric")?.group],
+  ];
+
+  it.each(made)("%s has a short list that takes the same room", (_, group) => {
+    const meshes = parts(group as Group);
+    expect(meshes.length).toBeGreaterThan(1);
+    for (const mesh of meshes) {
+      thrift.figures = false;
+      const whole = drawn(mesh);
+      thrift.figures = true;
+      const short = drawn(mesh);
+      expect(short.count).toBeGreaterThan(200);
+      expect(short.count).toBeLessThanOrEqual(1200);
+      expect(short.count).toBeLessThan(whole.count * 0.6);
+      // Rivets stand out by up to a centimetre and a half; the short list leaves them out.
+      for (const end of ["min", "max"] as const)
+        expect(short.room[end].distanceTo(whole.room[end])).toBeLessThan(0.02);
+    }
+  });
+});

@@ -166,8 +166,10 @@ def arm(p):
     return {"leftUpperArm": 1 - fore, "leftLowerArm": fore * (1 - hand), "leftHand": hand}
 
 
-def sleeve(part, x, off, patch, uv=(0, 0, 1, 1), cols=21, weights=arm, push=None, drop=None, cap=True):
-    """A tube round the left arm. u 0.5 is the outer side once the arm hangs; v runs to the hand."""
+def sleeve(part, x, off, patch, uv=(0, 0, 1, 1), cols=21, weights=arm, push=None, drop=None, cap=True, run=0.0):
+    """A tube round the left arm. u 0.5 is the outer side once the arm hangs; v runs to the hand.
+
+    `run`: how much of v the cap over the joint gets, for a pattern that goes on over the shoulder."""
     x = np.asarray(x, float)
     r = arm_radius(x) + np.broadcast_to(np.asarray(off, float), x.shape)
     a = angles(cols)
@@ -181,7 +183,7 @@ def sleeve(part, x, off, patch, uv=(0, 0, 1, 1), cols=21, weights=arm, push=None
     z = arm_z(x)[:, None] + rr * np.sin(aa)
     p = np.stack([xx, y, z], -1)
     centre = np.stack([x, x * 0 + SHOULDER[1], arm_z(x)], 1)
-    v = uv[1] + (x - x[0]) / (x[-1] - x[0]) * (uv[3] - uv[1])
+    v = uv[1] + (run + (1 - run) * (x - x[0]) / (x[-1] - x[0])) * (uv[3] - uv[1])
     if cap:
         # Round over the joint, like a doll's shoulder: it turns inside the torso.
         rows = []
@@ -192,7 +194,7 @@ def sleeve(part, x, off, patch, uv=(0, 0, 1, 1), cols=21, weights=arm, push=None
             ringed[:, 0] = c[0] - r[0] * math.cos(t * math.pi / 2) * 0.92
             rows.append(ringed)
         p = np.concatenate([np.stack(rows), p])
-        v = np.concatenate([np.full(6, uv[1]), v])
+        v = np.concatenate([uv[1] + run * (uv[3] - uv[1]) * np.array([0.02, 0.2, 0.42, 0.63, 0.82, 0.94]), v])
         centre = np.vstack([np.repeat(centre[:1], 6, 0), centre])
     part.grid(p, patch, weights, uv, away=centre, vs=v)
     return p
@@ -426,7 +428,8 @@ def round_face(p, n):
     return n * (1 - front) + egg * front
 
 
-def head_part():
+def head_part(drawn=False):
+    """The head and its neck. `drawn`: the neck is a little slimmer in the middle and shows two faint muscles."""
     part = Part(Atlas(1024, 512))
     skin = part.atlas.patch(1000, 600).fill((0, 200))
     # Warm on the cheeks, the tip of the nose lit, shadow under the jaw.
@@ -440,6 +443,16 @@ def head_part():
     neck.shade(lambda u, v: 1 - 0.24 * smooth(0.02, -0.02, v - 0.5 - 0.1 * np.cos((u - 0.5) * TAU)))
     y = np.linspace(1.53, 1.37, 9)
     r = np.interp(y, [1.37, 1.4, 1.44, 1.53], [0.062, 0.047, 0.0395, 0.038])
+    if drawn:
+        # From behind the ears to the pit of the throat, thinner at both ends.
+        def muscles(u, v):
+            t = np.clip((v - 0.40) / 0.44, 0, 1)
+            gap = np.abs(np.abs(u - 0.5) - (0.150 - 0.118 * t**0.8))
+            wide = 0.0085 * np.sin(np.pi * np.clip(t, 0.02, 0.98)) ** 0.6
+            return 1 - 0.17 * smooth(1.0, 0.55, gap / wide) * (v > 0.40) * (v < 0.84)
+
+        neck.shade(muscles)
+        r = np.interp(y, [1.37, 1.4, 1.43, 1.47, 1.53], [0.062, 0.0480, 0.0405, 0.0365, 0.0375])
     a = angles(21)
     g = np.stack([np.stack([ri * np.sin(a), np.full(21, yi), ri * 1.05 * np.cos(a) - 0.016 - 0.012 * (1.5 - yi)], -1) for yi, ri in zip(y, r)])
     part.grid(g, neck, lambda q: {"chest": 1 - smooth(1.39, 1.42, q[:, 1]), "neck": smooth(1.39, 1.42, q[:, 1]) * (1 - smooth(1.44, 1.49, q[:, 1])), "head": smooth(1.44, 1.49, q[:, 1])}, away=np.stack([y * 0, y, y * 0 - 0.017], 1))
@@ -449,11 +462,16 @@ def head_part():
     return part
 
 
-def ears_part(kind):
+def ears_part(kind, drawn=False):
     part = Part(Atlas(512, 256))
     skin = part.atlas.patch(480, 240).fill((0, 200))
     # From its middle (v 0) to the rim and round behind: the hollow is one flat dark shape, with an edge.
     skin.shade(lambda u, v: 1 - 0.3 * smooth(0.27, 0.23, v) - 0.12 * smooth(0.7, 0.8, v))
+    if drawn:
+        # The fold inside the rim, and a short one in the hollow.
+        from drawn import pen
+
+        pen(skin, [[(0.20, 0.40), (0.45, 0.42), (0.68, 0.41), (0.86, 0.38)], [(0.34, 0.30), (0.50, 0.22), (0.62, 0.30)]], 9, (0.62,) * 3)
     start = part.mark()
     # An outline in the ear's own plane, thickened: height along y, depth along z.
     if kind == "round":

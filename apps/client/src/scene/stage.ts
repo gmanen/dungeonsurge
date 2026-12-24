@@ -42,6 +42,7 @@ import {
 import { createFigure, type Figure, type FigureState } from "./figure.ts";
 import { coverPage } from "./cover.ts";
 import { createFlames } from "./flames.ts";
+import { grainShown } from "./grain.ts";
 import { thrift } from "./models/joined.ts";
 import type { Hue } from "./models/scenery.ts";
 import { buildTorch } from "./models/gear.ts";
@@ -420,6 +421,7 @@ export function createStage(): Stage {
     }
     thrift.figures = q.figures === "short";
     thrift.shadows = q.figures !== "whole";
+    grainShown.value = thrift.figures ? 0 : 1;
     if (surfaces) surfaces.surfaces.deep.value = q.deep ? 1 : 0;
     shaft.fine.value = q.deep ? 1 : 0;
     // The shaders are made for a number of lights: it changes only here.

@@ -49,6 +49,7 @@ import {
   moodParts,
   partNames,
   pickParts,
+  RELIEF,
   SHUT,
   type CreatureLook,
   type KitLook,
@@ -260,6 +261,7 @@ function dress(
   // What is solid about somebody from the kit is drawn as one: a surface for each way of shading, one outline.
   const lined = new Set<SkinnedMesh>();
   let last: (() => void) | null = null;
+  let relief: Texture | null = null;
   if (look) {
     const parts = meshes.flatMap((mesh) => {
       const from = mesh.material as MeshStandardMaterial;
@@ -269,6 +271,7 @@ function dress(
     });
     const joined = joinParts(parts);
     if (joined) {
+      relief = joined.relief;
       for (const { lender: mesh, geometry } of joined.surfaces) {
         mesh.geometry = geometry;
         (mesh.material as MeshStandardMaterial).map = joined.map;
@@ -302,6 +305,10 @@ function dress(
       }),
       { fade, flat, cel },
     );
+    if (relief && (cel === "gear" || cel === "monster")) {
+      body.bumpScale = RELIEF;
+      body.userData.relief = relief;
+    }
     mesh.material = body;
     mesh.castShadow = !paint;
     unculled(mesh);
@@ -390,7 +397,18 @@ export async function loadCharacter(
   scene.traverse((o) => {
     if (o instanceof SkinnedMesh) drawn.push(o);
   });
-  const fitted = thrifty(drawn);
+  const carved = skins.filter((m): m is MeshToonMaterial => !!m.userData.relief);
+  const listed = thrifty(drawn);
+  const fitted = (): void => {
+    listed();
+    // Fine relief is for the qualities that draw figures whole.
+    for (const m of carved) {
+      const wanted = thrift.figures ? null : (m.userData.relief as Texture);
+      if (m.bumpMap === wanted) continue;
+      m.bumpMap = wanted;
+      m.needsUpdate = true;
+    }
+  };
   const still = stillness(drawn);
   /** One of its faces at a time: closed eyes, or what it feels where it can show that. */
   function show(shut: boolean, blinks: boolean, mood: Mood | null): void {
@@ -675,9 +693,11 @@ function swinging(): (springs: VRMSpringBoneManager | null | undefined, seconds:
 function clear(root: Object3D, skins: readonly Material[], materials: FigureMaterials): void {
   for (const skin of skins) {
     (skin as MeshToonMaterial).map?.dispose();
+    (skin.userData.relief as Texture | undefined)?.dispose();
     skin.dispose();
   }
   materials.body.dispose();
+  materials.held.dispose();
   materials.line.dispose();
   materials.rim.dispose();
   root.traverse((o) => {

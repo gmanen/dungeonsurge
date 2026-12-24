@@ -13,6 +13,7 @@ import {
   type MeshBasicMaterial,
   type WebGLProgramParametersWithUniforms,
 } from "three";
+import { grainShown } from "./grain.ts";
 import { METAL } from "./models/kit.ts";
 
 /** "gear" is cloth and leather that may have metal on it: what the kit's people wear and hold; "locks" their hair, whose picture says where it shines; "monster" is gear with a cool edge, so that dull bodies show on dark stone. */
@@ -113,10 +114,13 @@ struct ToonMaterial { vec3 diffuseColor; };
 vec3 celFire = vec3(0.0);
 /** The same, whichever way the surface faces. */
 vec3 celRound = vec3(0.0);
+/** Where they are, the brightest counting most. */
+vec3 celWay = vec3(0.0);
 bool celPlace = false;
 void RE_Direct_Cel(const in IncidentLight light, const in vec3 p, const in vec3 n, const in vec3 v, const in vec3 cc, const in ToonMaterial m, inout ReflectedLight r) {
   if (celPlace) return;
   celRound += light.color;
+  celWay += light.direction * dot(light.color, vec3(0.33));
   celFire += light.color * (0.45 + 0.55 * smoothstep(-0.05, 0.05, dot(n, light.direction)));
 }
 void RE_IndirectDiffuse_Cel(const in vec3 irradiance, const in vec3 p, const in vec3 n, const in vec3 v, const in vec3 cc, const in ToonMaterial m, inout ReflectedLight r) {}
@@ -131,6 +135,28 @@ const LIGHTS = ShaderChunk.lights_fragment_begin.replace(
   `celPlace = true;\n${DIRECTIONAL}`,
 );
 if (!LIGHTS.includes("celPlace")) throw new Error("three.js changed its light loops: see cel.ts");
+
+/**
+ * three.js makes relief as steep as the screen is fine. Here it is as steep as it is made, from any distance, and
+ * goes out where its picture is drawn at under half its size, or it would flicker.
+ */
+const RELIEF = ShaderChunk.bumpmap_pars_fragment
+  .replace("normalize( dFdx( surf_pos.xyz ) )", "dFdx( surf_pos.xyz )")
+  .replace("normalize( dFdy( surf_pos.xyz ) )", "dFdy( surf_pos.xyz )")
+  .replace(
+    "return vec2( dBx, dBy );",
+    `vec2 size = vec2( textureSize( bumpMap, 0 ) );
+		float step_ = max( length( dSTdx * size ), length( dSTdy * size ) );
+		return vec2( dBx, dBy ) * ( 1.0 - smoothstep( 2.0, 4.0, step_ ) );`,
+  );
+/** Held things have three reliefs in one picture, and say point by point which is theirs (grain.ts). */
+const GRAIN = RELIEF.replaceAll(
+  /texture2D\( bumpMap, ([^;]+?) \)\.x/g,
+  "dot(texture2D( bumpMap, $1 ).rgb, vGrain)",
+);
+if (!GRAIN.includes("vGrain")) throw new Error("three.js changed its relief: see cel.ts");
+if (!RELIEF.includes("= dFdy( surf_pos") || !RELIEF.includes("step_"))
+  throw new Error("three.js changed its relief: see cel.ts");
 
 /** Red, brown and blond hair darkens warm; blue, grey and white hair darkens cool. */
 const HAIR_SHADE = `mix(${vec3(CEL.hair.shade)}, vec3(0.5, 0.54, 0.66), smoothstep(-0.06, 0.04, paint.b - paint.r))`;
@@ -163,6 +189,18 @@ const METAL_TONES = /* glsl */ `
         float w = 0.012 + fwidth(facing) * 0.5;
         float tone = max(uFlat, smoothstep(0.2 - w, 0.2 + w, facing));
         vec3 steel = paint * mix(vec3(0.24, 0.22, 0.26), vec3(1.25 - 0.4 * min(1.0, paint.g * 2.0)), tone);
+        #ifdef USE_BUMPMAP
+          // Beaten and scaled metal gives the lamp back piece by piece.
+          float glint = dot(normal, normalize(normalize(mix(${vec3(KEY)}, toLamp, near)) + geometryViewDir));
+          float g = 0.008 + fwidth(glint) * 0.5;
+          #ifdef USE_GRAIN
+            float beaten = vGrain.r; // what is polished flat has its one hard light only
+          #else
+            float beaten = 1.0;
+          #endif
+          steel *= carved;
+          steel += (paint * vec3(1.0, 1.25, 1.2) + vec3(0.07, 0.075, 0.04)) * beaten * smoothstep(0.972 - g, 0.972 + g, glint);
+        #endif
         // One hard light: the streak painted near white, or a bow along the upper edge where there is no picture.
         #ifdef USE_MAP
           float streak = smoothstep(0.72, 0.8, min(paint.r, min(paint.g, paint.b)));
@@ -181,22 +219,52 @@ const METAL_TONES = /* glsl */ `
         outgoingLight = mix(outgoingLight, steel, metal);
       }`;
 
+/** What has relief shows it within the light and within the shade too: one flat step more in each. */
+const RELIEF_TONES = /* glsl */ `
+      #ifdef USE_BUMPMAP
+        float cw = 0.015 + fwidth(facing) * 0.5;
+        float carved = mix(
+          mix(0.72, 1.0, smoothstep(-0.24 - cw, -0.24 + cw, facing)),
+          mix(0.83, 1.0, smoothstep(0.6 - cw, 0.6 + cw, facing)),
+          lit);
+        // By a lamp, what faces it is a step brighter and what turns away from it a step darker.
+        vec3 toLamp = normalize(celWay + vec3(0.0, 0.0, 0.0001));
+        float faced = dot(normal, toLamp);
+        float fw = 0.015 + fwidth(faced) * 0.5;
+        carved *= mix(1.0, mix(0.76, 1.2, smoothstep(0.42 - fw, 0.42 + fw, faced)), near);
+        // Cloth stays at one light and one dark side, or its folds break into scraps.
+        #ifdef USE_GRAIN
+          carved = mix(1.0, carved, min(1.0, vGrain.r + vGrain.g + vGrain.b));
+        #else
+          carved = mix(1.0, carved, smoothstep(0.6, 0.85, (1.0 - diffuseColor.a) / ${METAL.toFixed(3)}));
+        #endif
+        outgoingLight *= carved;
+      #endif`;
+
 /** Turns a toon material's shader into the cel shader of one kind of surface. */
 export function celShader(shader: WebGLProgramParametersWithUniforms, kind: CelKind): void {
   const s = CEL[kind];
   if (metallic(kind)) {
+    shader.uniforms.uGrain = grainShown;
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
-        "#include <common>\nattribute float metal; varying float vMetal;",
+        "#include <common>\nattribute float metal; varying float vMetal;\n#ifdef USE_GRAIN\nattribute vec3 grain; varying vec3 vGrain; uniform float uGrain;\n#endif",
       )
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvMetal = metal;");
+      .replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nvMetal = metal;\n#ifdef USE_GRAIN\nvGrain = grain * uGrain;\n#endif",
+      );
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <common>",
-      "#include <common>\nvarying float vMetal;",
+      "#include <common>\nvarying float vMetal;\n#ifdef USE_GRAIN\nvarying vec3 vGrain;\n#endif",
     );
   }
   shader.fragmentShader = shader.fragmentShader
+    .replace(
+      "#include <bumpmap_pars_fragment>",
+      `#ifdef USE_GRAIN\n${GRAIN}\n#else\n${RELIEF}\n#endif`,
+    )
     .replace("#include <lights_toon_pars_fragment>", PARS)
     .replace("#include <lights_fragment_begin>", LIGHTS)
     .replace(
@@ -214,6 +282,7 @@ export function celShader(shader: WebGLProgramParametersWithUniforms, kind: CelK
       float near = fire / (fire + 2.2);
       vec3 lamp = ${LEVEL} * mix(vec3(1.0), warm * 0.5 + 0.6, near) * (1.0 + ${kind === "face" || kind === "skin" ? "0.2" : "0.42"} * near);
       vec3 outgoingLight = paint * mix(${kind === "hair" || kind === "locks" ? HAIR_SHADE : metallic(kind) ? CLOTH_SHADE : vec3(s.shade)}, vec3(1.0), lit) * lamp;
+      ${metallic(kind) ? RELIEF_TONES : ""}
       ${metallic(kind) ? METAL_TONES : kind === "locks" ? HAIR_RING : ""}
       ${kind === "glow" ? "outgoingLight = paint * 1.15;" : ""}
       float edgeOn = 1.0 - saturate(dot(normal, geometryViewDir));

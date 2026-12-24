@@ -23,8 +23,10 @@ import {
   type IUniform,
 } from "three";
 import { CEL, type CelKind } from "./cel.ts";
+import { GRAIN_DEPTH, grainPicture, lay, type Grain } from "./grain.ts";
 import type { FogField } from "./shade.ts";
 import { hullNormals, join, paint, put, type Placement } from "./shapes.ts";
+import { thrift } from "./models/joined.ts";
 import type { Mood } from "./models/kit.ts";
 
 /** Colours as "#rrggbb" or a number. */
@@ -41,6 +43,8 @@ export interface PartOptions extends Placement {
   /** False: no dark outline (a mouth, an eye). */
   line?: boolean;
   weights?: Weights;
+  /** Held things only: the relief of what it is made of (grain.ts). */
+  grain?: Grain;
 }
 
 const ATTRIBUTES = [
@@ -59,6 +63,8 @@ export interface FigureInk {
 
 export interface FigureMaterials {
   body: MeshToonMaterial;
+  /** The same, for held things: they have a grain. */
+  held: MeshToonMaterial;
   line: MeshBasicMaterial;
   fade: IUniform<number>;
   /** The edge round it when it is struck: its colour, and how thick. */
@@ -114,6 +120,13 @@ export function figureMaterials(ink: FigureInk, cel: CelKind): FigureMaterials {
     lit,
     cel,
   });
+  const carved = new MeshToonMaterial({
+    vertexColors: true,
+    bumpMap: grainPicture(),
+    bumpScale: GRAIN_DEPTH,
+  });
+  carved.defines = { ...carved.defines, USE_GRAIN: "" };
+  const held = ink.fog.patch(carved, { fade, flat, lit, cel });
   const line = ink.fog.patch(
     new MeshBasicMaterial({
       vertexColors: true,
@@ -127,7 +140,7 @@ export function figureMaterials(ink: FigureInk, cel: CelKind): FigureMaterials {
     },
   );
   const rim = edgePaint(ink, line, { fade, edge }, cel);
-  return { body, line, fade, edge, flat, lit, rim, edges: [] };
+  return { body, held, line, fade, edge, flat, lit, rim, edges: [] };
 }
 
 function dress(geometry: BufferGeometry, color: Paint, options: PartOptions): BufferGeometry {
@@ -163,26 +176,63 @@ function outlined(geometry: BufferGeometry): Float32Array {
 /** Collects the parts of one rigid thing (a sword, a shield). */
 export class PropBuilder {
   private readonly parts: BufferGeometry[] = [];
+  /** Where the parts of the short list begin. */
+  private split = 0;
+  /** The grain of what is painted so, unless a part says otherwise. */
+  grains: ReadonlyMap<Paint, Grain> = new Map();
 
   /** `metals`: the colours that are metal wherever they are used. */
   constructor(private readonly metals: ReadonlySet<Paint> = new Set()) {}
 
   add(geometry: BufferGeometry, color: Paint, options: PartOptions = {}): this {
-    this.parts.push(dress(geometry, color, { metal: this.metals.has(color), ...options }));
+    const flat = dress(geometry, color, { metal: this.metals.has(color), ...options });
+    lay(flat, options.grain ?? this.grains.get(color));
+    this.parts.push(flat);
+    return this;
+  }
+
+  /** Everything added from here on is the same thing once more in few triangles, for phones and for shadows. */
+  short(): this {
+    this.split = this.parts.length;
     return this;
   }
 
   build(materials: FigureMaterials): Group {
-    const geometry = join(this.parts, ATTRIBUTES);
-    geometry.setAttribute("hull", new BufferAttribute(outlined(geometry), 3));
+    const drawn = [...ATTRIBUTES, ["uv", 2], ["grain", 3]] as const;
+    // Each list has a hull of its own, or the points they share would pull at each other's.
+    const made = (parts: BufferGeometry[]): BufferGeometry => {
+      const one = join(parts, drawn);
+      return one.setAttribute("hull", new BufferAttribute(outlined(one), 3));
+    };
+    const lists = this.split
+      ? [made(this.parts.slice(0, this.split)), made(this.parts.slice(this.split))]
+      : [made(this.parts)];
+    const geometry =
+      lists.length > 1
+        ? join(lists, [...drawn.filter(([name]) => name !== "line"), ["hull", 3]])
+        : (lists[0] as BufferGeometry);
     const group = new Group();
-    const mesh = new Mesh(geometry, materials.body);
+    const mesh = new Mesh(geometry, materials.held);
     mesh.castShadow = true;
     const line = new Mesh(geometry, materials.line);
     addEdge(line, materials.rim, materials.edges);
     group.add(mesh, line);
+    if (this.split)
+      either(group, geometry, (lists[0] as BufferGeometry).getAttribute("position").count);
     return group;
   }
+}
+
+/** Draws only the first `whole` points of a held thing, or, where figures are drawn thriftily, only those after them. */
+function either(group: Group, geometry: BufferGeometry, whole: number): void {
+  const all = geometry.getAttribute("position").count;
+  const show = (short: boolean): void =>
+    short ? geometry.setDrawRange(whole, all - whole) : geometry.setDrawRange(0, whole);
+  show(false);
+  group.traverse((mesh) => {
+    mesh.onBeforeRender = () => show(thrift.figures);
+    mesh.onBeforeShadow = () => show(thrift.shadows);
+  });
 }
 
 export interface Rig {
@@ -288,6 +338,7 @@ export class RigBuilder {
       dispose() {
         skeleton.dispose();
         materials.body.dispose();
+        materials.held.dispose();
         materials.line.dispose();
         materials.rim.dispose();
         root.traverse((o: Object3D) => {

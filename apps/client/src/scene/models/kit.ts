@@ -128,6 +128,8 @@ const rgb = (color: string): Rgb =>
 const FULL = 200;
 /** How much of the alpha says "metal": more would cut holes. */
 export const METAL = 0.4;
+/** From the deepest to the highest that a part's relief shows, in metres (`HIGHEST` in tools/kit/mesh.py). */
+export const RELIEF = 0.006;
 /** Trousers and boots, for looks that name no colour for theirs. */
 const LEGS = "#5a5049";
 const BOOTS = "#46332a";

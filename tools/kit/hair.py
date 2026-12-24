@@ -55,6 +55,32 @@ class Hair:
 
         return p.shine(ring)
 
+    def planes(self, bases):
+        """Quiet pictures for large locks: a shade of its own for each, one dark side, one line into the tip, a clean glint on two."""
+        from drawn import pen, tone
+
+        self.skins = []
+        for k, base in enumerate(bases):
+            p = self.part.atlas.patch(220, 480).fill((0, base))
+            p.shade(lambda u, v: 0.84 + 0.16 * smooth(0.0, 0.35, v))
+            e = 0.20 + 0.04 * (k % 3)
+            tone(p, [[(0, 0), (e * 0.8, 0), (e * 0.6, 0.3), (e * 1.2, 0.62), (e * 2.0, 1), (0, 1)]], (0.70,) * 3)
+            a = 0.50 + 0.06 * (k % 3)
+            pen(p, [[(a + 0.04, 0.42), (a + 0.05, 0.70), (a - 0.02, 0.99)]], 5, (0.58,) * 3)
+
+            def shine(u, v, k=k):
+                if k > 1:
+                    return u * 0
+                x = np.clip((u - 0.36) / 0.44, 0, 1)
+                bow = np.sin(np.pi * x)
+                foot = BAND + 0.02 * bow
+                for at, long in (((0.48, 0.10), (0.64, 0.16)), ((0.44, 0.15), (0.60, 0.08)))[k]:
+                    foot = np.maximum(foot, BAND + long * np.clip(1 - np.abs(u - at) / 0.09, 0, 1) ** 1.6)
+                return 0.7 * smooth(0.004, -0.004, BAND - 0.025 * bow - v) * smooth(0.004, -0.004, v - foot) * ((u > 0.36) & (u < 0.80))
+
+            self.skins.append(p.shine(shine))
+        return self
+
     def cap(self, off=0.005, line=hairline, lift=0.0):
         a = angles(61)
         top = 0.2368
@@ -113,7 +139,7 @@ class Hair:
             fine_pts = spline(pts * [1 / 90, 10, 20], n * 3) / [1 / 90, 10, 20]
             p = spline(scalp(fine_pts[:, 0], fine_pts[:, 1], np.maximum(fine_pts[:, 2], 0.002)), n)
         s = np.linspace(0, 1, n)
-        w = np.where(s < belly, root + (1 - root) * np.sin(s / belly * np.pi / 2) ** 0.8, tip + (1 - tip) * (1 - np.clip((s - belly) / (1 - belly), 0, 1) ** fine))
+        w = np.where(s < belly, root + (1 - root) * np.sin(np.minimum(s / belly, 1) * np.pi / 2) ** 0.8, tip + (1 - tip) * (1 - np.clip((s - belly) / (1 - belly), 0, 1) ** fine))
         w = np.maximum(w, 0.004) * width
         t = unit(np.gradient(p, axis=0))
         if up is None:
@@ -160,12 +186,24 @@ class Hair:
             q[:, 2] += (0.004 * (1 - abs(k)) + self.rng.uniform(-0.002, 0.003)) * np.minimum(1, t * 3)
             self.lock(q, width * (0.7 if k else 0.85), **how)
 
-    def chain(self, name, points, **spring):
-        """Bones along points, that swing. Returns weights for what hangs on them."""
+    def wisps(self, at, line, lean=0, width=0.0055):
+        """Short thin hairs that grow over the edge of the cap: (angle, how long, and how wide if it is a lock of its own), each leaning `lean` degrees."""
+        for i, (a, long, *wide) in enumerate(at):
+            low = float(line(abs(a)))
+            if not wide:
+                a, long = a + self.rng.uniform(-2.5, 2.5), long * self.rng.uniform(0.45, 1.35)
+            wd = wide[0] if wide else width * self.rng.uniform(0.7, 1.6)
+            self.blade([(a - lean * 0.6, low + 0.022, 0.003), (a, low + 0.004, 0.009), (a + lean, low - long, 0.006)], wd, root=0.4, thick=0.3, cup=0.1, n=9, sides=5, skin=i % 3)
+
+    def chain(self, name, points, rest=0, **spring):
+        """Bones along points, that swing. Returns weights for what hangs on them.
+
+        `rest`: the point that lies on a shoulder. It goes with the chest, and only what hangs below it swings;
+        what lies before it follows the head."""
         names = [f"{self.name}:{name}{i}" for i in range(len(points))]
         for i, (n, at) in enumerate(zip(names, points)):
-            self.bones[n] = ("head" if i == 0 else names[i - 1], tuple(map(float, at)))
-        self.springs.append({"joints": names, **spring})
+            self.bones[n] = ("head" if i == 0 else "chest" if i == rest else names[i - 1], tuple(map(float, at)))
+        self.springs.append({"joints": names[rest:], **spring})
         pts = np.asarray(points, float)
         seg = np.diff(pts, axis=0)
         length = np.linalg.norm(seg, axis=1)
