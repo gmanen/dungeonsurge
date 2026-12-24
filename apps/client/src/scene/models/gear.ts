@@ -158,19 +158,49 @@ function chipped(p: PropBuilder): void {
     ),
     GRAVE_IRON,
   );
-  // Rust, in blots on both its faces.
-  for (const [x, z, r, long] of [
-    [0.01, 0.15, 0.022, 1.7],
-    [-0.012, 0.3, 0.016, 2.2],
-    [0.012, 0.46, 0.017, 1.8],
-    [-0.01, 0.62, 0.019, 1.9],
-    [0.008, 0.76, 0.012, 1.8],
-  ] as const)
-    for (const side of [-1, 1]) {
-      const at = [x * side, 0.0125 * side, z] as const;
-      p.add(ball(r, 9), RUST, { at, scale: [1, 0.09, long], line: false });
-      p.add(ball(r * 0.5, 7), DEEP_RUST, { at, scale: [1, 0.24, long], line: false });
-    }
+  // Both edges are worn bright, so that the blade shows against a dark floor when the arm goes up.
+  for (const side of [-1, 1])
+    p.add(
+      loft(
+        edge.map(([z, left, right]) => {
+          const reach = side < 0 ? left : right;
+          const inner = reach * 0.74;
+          return [
+            [side * (reach + 0.002), 0, z],
+            [side * inner, 0.0085, z],
+            [side * inner, -0.0085, z],
+          ];
+        }),
+      ),
+      "#bcc2c6",
+      { line: false },
+    );
+  // Rust has run along it in uneven streaks, from the guard and from the notches.
+  for (const [x, z, half, long] of [
+    [-0.012, 0.095, 0.011, 0.2],
+    [0.013, 0.1, 0.008, 0.12],
+    [0.012, 0.25, 0.007, 0.15],
+    [-0.008, 0.39, 0.009, 0.17],
+    [0.009, 0.55, 0.01, 0.16],
+    [-0.004, 0.7, 0.006, 0.09],
+  ] as const) {
+    const streak = (k: number, high: number, share: number) =>
+      loft(
+        [0, 0.12, 0.35, 0.6, 0.82, 1].map((t, i) => {
+          const w = half * k * ([0.7, 1, 0.6, 0.72, 0.3, 0.02][i] as number);
+          const at = x + Math.sin(z * 40 + i * 1.9) * half * 0.3;
+          const along = z + long * share * t;
+          return [
+            [at - w, high, along],
+            [at + w, high, along],
+            [at + w, -high, along],
+            [at - w, -high, along],
+          ];
+        }),
+      );
+    p.add(streak(1, 0.0138, 1), RUST, { line: false });
+    p.add(streak(0.45, 0.0146, 0.6), DEEP_RUST, { line: false });
+  }
 }
 
 /** What is left of a round shield: six boards, two of them hacked short, and pieces of the rim. */
@@ -244,7 +274,6 @@ function wreck(p: PropBuilder): void {
     { at: [0, 0, -0.1] },
   );
   p.add(ball(0.082, 16), GRAVE_IRON, { at: [0, -0.066, 0], scale: [1, 0.62, 1] });
-  p.add(ball(0.02, 8), RUST, { at: [0.02, -0.116, 0.02], scale: [1.3, 0.3, 1], line: false });
   p.add(box(0.5, 0.03, 0.05), DARK_WOOD, { at: [0, 0.03, 0] });
 }
 
