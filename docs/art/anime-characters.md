@@ -715,6 +715,15 @@ The earlier look is still in the data: take `"who": "hale"` out of `hale` in `co
   sheet. Locks before the shoulders need more gravity and little stiffness, or they stand off the chest.
 - **Calm is a level brow over a heavy lid.** Brows that come down towards the nose look angry at the game's distance.
 
+### What Elin taught
+
+- **What lies on a skirt is cut from the same function as the skirt** (`skirt_at(a, t, off)`), a finger's breadth
+  further out and with the same weights: an apron then has the skirt's folds and never sinks into it.
+- **One sign, once, and large.** The sun is on the bib and nowhere else on the clothes; the shield has its own.
+- **Undyed is a colour too:** a grey brown linen keeps her apart from Maren's cream, and lets the straw yellow speak.
+- **A headscarf follows the head to the nape,** its folds run to the knot, and it stands off the hair at the sides.
+  The hair under it starts at its edge.
+
 ### Long cloth on somebody who sits
 
 A skirt that hangs on the thighs stands up like a board when they do, and one that goes with the shins shows them.

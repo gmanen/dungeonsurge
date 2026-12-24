@@ -66,6 +66,7 @@
       "skin": "#f6d3b8",
       "eyes": "#3f78c8",
       "parts": {
+        "who": "elin",
         "hair": "bob",
         "face": "bright",
         "ears": "round",
