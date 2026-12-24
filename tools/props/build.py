@@ -20,7 +20,7 @@ from mathutils.kdtree import KDTree
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import pack  # noqa: E402
-from shapes import Piece, board, book, line, noise, plane, prism, rivet, rope, seen, settle, shade, strap, through, turn, unheld, unit, worn  # noqa: E402
+from shapes import Piece, board, book, line, noise, plane, prism, rivet, rope, seen, settle, shade, strap, linear, through, turn, unheld, unit, worn  # noqa: E402
 
 OUT = HERE.parent.parent / "apps/client/public/props"
 
@@ -802,6 +802,31 @@ def lashing(at, along, thick, seed, turns=4):
     return out
 
 
+def crack(tree, line_, wide, seed, color="#17100d"):
+    """A dark line drawn on a shape as seen from above: (x, z) points, drawn out to nothing at its end."""
+    r = np.random.default_rng(seed)
+    pts = []
+    for (ax, az), (bx, bz) in zip(line_, line_[1:]):
+        for t in np.linspace(0, 1, 5)[:-1]:
+            pts.append((ax + (bx - ax) * t + r.normal() * 0.007, az + (bz - az) * t + r.normal() * 0.007))
+    pts.append(line_[-1])
+    pts = np.array(pts)
+    way = unit(np.gradient(pts, axis=0))
+    size = wide * np.linspace(1, 0.15, len(pts)) * r.uniform(0.7, 1.3, len(pts))
+    p, tri = [], []
+    for (x, z), (dx, dz), w in zip(pts, way, size):
+        for s_ in (-1, 1):
+            at = tree.ray_cast(Vector((x - dz * w * s_, 2, z + dx * w * s_)), Vector((0, -1, 0)))[0]
+            p.append((at.x, at.y + 0.006, at.z) if at else (x, p[-1][1] if p else 0, z))
+    for i in range(len(pts) - 1):
+        a = 2 * i
+        tri += [(a, a + 1, a + 2), (a + 1, a + 3, a + 2)]
+    p, tri = np.array(p), np.array(tri)
+    if np.cross(p[tri[0][1]] - p[tri[0][0]], p[tri[0][2]] - p[tri[0][0]])[1] < 0:
+        tri = tri[:, ::-1]
+    return Piece("plain", p, tri, linear(color))
+
+
 def beast_skull(seed=4300):
     """The skull of something nobody down here has met alive; its nose towards +z, its middle at the origin."""
     # A broad flat brow, then a wedge down to the nose; it is seen from above, as it hangs.
@@ -817,7 +842,7 @@ def beast_skull(seed=4300):
         (0.13, -0.1, 0.7, (0.09, 0.1, 0.36)),
         (0.42, 0.14, -0.22, (0.16, 0.14, 0.15)),
     )])
-    out = worn(p, f, seed, 0.017, 3, 0, 1900, "#b3a284", matter="plain", hew=0.007, pale="#dccba6")
+    out = worn(p, f, seed, 0.015, 3, 0, 3400, "#b3a284", matter="plain", hew=0.007, pale="#dccba6")
     dark = np.zeros(len(out.p))
     # Eyes that look up and aside, and the long hole of the nose with a bridge in its middle.
     for x, y, z, wide, long, deep in [(-0.27, 0.23, 0.27, 0.15, 1.3, 0.17), (0.27, 0.23, 0.27, 0.15, 1.3, 0.17),
@@ -827,33 +852,71 @@ def beast_skull(seed=4300):
         k = k * k * (3 - 2 * k)
         out.p[:, 1] -= k * deep
         dark = np.maximum(dark, np.clip(k * 2.6, 0, 1))
-    # The seam over its crown, and cracks from it.
-    seam = np.abs(out.p[:, 0] - noise(out.p * 6, seed + 3) * 0.035)
-    dark = np.maximum(dark, (seam < 0.011) * (out.p[:, 1] > 0.12) * 0.7)
     out.color = out.color * (1 - 0.93 * dark[:, None])
+    # Old bone is stained in patches, and dark where one bone meets the next.
+    out.color = out.color * (1 + 0.3 * np.minimum(0, noise(out.p * 5, seed + 3)))[:, None]
+    # Years of soot from the fire under its nose.
+    soot = np.clip((out.p[:, 2] - 0.56 + noise(out.p * 7, seed + 4) * 0.2) / 0.4, 0, 1)
+    out.color = out.color * (1 - 0.86 * soot[:, None])
+    tree = BVHTree.FromPolygons([Vector(v) for v in out.p], out.tri.tolist())
     parts = [out]
+    # The seams between its bones, then what the blow that killed it left.
+    for i, (wide, way) in enumerate((
+        (0.011, [(0.0, -0.34), (0.02, -0.2), (-0.015, -0.02), (0.012, 0.16), (0.0, 0.34), (0.01, 0.56), (0.0, 0.7)]),
+        (0.009, [(0.0, 0.0), (-0.12, 0.03), (-0.2, -0.03), (-0.31, 0.0)]),
+        (0.009, [(0.0, 0.0), (0.11, -0.03), (0.21, 0.02), (0.32, -0.02)]),
+        (0.008, [(0.0, 0.5), (-0.09, 0.54), (-0.17, 0.5)]),
+        (0.008, [(0.0, 0.5), (0.08, 0.55), (0.17, 0.51)]),
+        (0.021, [(0.3, -0.2), (0.21, -0.12), (0.23, -0.02), (0.13, 0.07), (0.15, 0.17), (0.07, 0.27)]),
+        (0.012, [(0.22, -0.05), (0.12, -0.13), (0.09, -0.24)]),
+        (0.012, [(0.14, 0.1), (0.05, 0.08), (-0.03, 0.13)]),
+        (0.015, [(-0.15, 0.42), (-0.1, 0.52), (-0.13, 0.62), (-0.08, 0.7)]),
+        (0.012, [(-0.33, -0.12), (-0.24, -0.16), (-0.2, -0.26)]),
+    )):
+        parts.append(crack(tree, way, wide, seed + 60 + i))
+    # The long holes of the nose.
+    for s in (-1, 1):
+        q, g = blob((s * 0.078, 0.115, 0.87), (0.036, 0.07, 0.125), 12, 8)
+        parts.append(worn(q, g, seed + 8 + s, 0.012, 2, 0, 60, "#0d0a09", matter="plain", hew=0.001, pale="#0d0a09"))
     # What lies in the sockets stays black, whichever way the light falls.
     for s in (-1, 1):
         q, g = blob((s * 0.275, 0.135, 0.27), (0.105, 0.075, 0.145), 14, 8)
         parts.append(worn(q, g, seed + 5 + s, 0.012, 2, 0, 90, "#0d0a09", matter="plain", hew=0.001, pale="#0d0a09"))
     for s in (-1, 1):
-        t = np.linspace(0, 1, 15)
+        t = np.linspace(0, 1, 44)
         # Out to the side, then up and forward.
         x = s * (0.46 + 0.92 * np.sin(t * 1.75))
         y = 0.26 - 0.16 * np.sin(t * math.pi) + 0.9 * t**2.1
         z = -0.16 + 0.34 * t**2
         size = 0.155 * (1 - t) ** 0.72 + 0.022
-        q, g = melted([blob((x[i], y[i], z[i]), (size[i],) * 3, 14, 8) for i in range(15)])
+        q, g = melted([blob((x[i], y[i], z[i]), (size[i],) * 3, 14, 8) for i in range(44)])
         horn = worn(q, g, seed + 10 + s, 0.017, 3, 0, 460, "#4f443b", matter="plain", hew=0.006, pale="#a08c6c")
         # Rings of growth, and paler towards the point.
         far = np.clip((np.abs(horn.p[:, 0]) - 0.46) / 0.95, 0, 1)
         horn.color = horn.color * (1 + 0.25 * np.sin(far * 70))[:, None] * (0.8 + 0.7 * far[:, None])
+        if s > 0:
+            # Its tip broke off long ago, against somebody's shield.
+            cut = np.array([0.55, 0.8, 0.25]) / np.linalg.norm([0.55, 0.8, 0.25])
+            over = np.maximum(0, horn.p @ cut - 1.17 - noise(horn.p * 26, seed + 12) * 0.03)
+            horn.p = horn.p - over[:, None] * cut
+            horn.color = np.where(over[:, None] > 0, linear("#cdb893"), horn.color)
         parts.append(horn)
-        for i, (zz, long) in enumerate(((1.0, 0.24), (0.84, 0.13), (0.7, 0.14), (0.56, 0.11))):
-            if s > 0 and i == 2:
-                continue
-            q, g = blob((s * (0.15 + 0.01 * i), -0.14 - long * 0.42, zz), (0.045, long, 0.05), 12, 10)
-            parts.append(worn(q, g, seed + 30 + i + s * 7, 0.012, 2, 0, 56, "#c6b48f", matter="plain", hew=0.002, pale="#e2d3ae"))
+    # Its upper teeth, all round the jaw and splayed, or nobody would see them from above; two are gone.
+    for i, a in enumerate(np.linspace(-1, 1, 13)):
+        if i in (3, 8):
+            continue
+        s, far = np.sign(a), abs(a)
+        # Round the front, then back along the sides.
+        x = math.sin(min(1, far * 1.8) * math.pi / 2) * (0.19 + 0.05 * max(0, far - 0.55))
+        z = 1.12 - 0.62 * max(0, far - 0.4) - 0.06 * min(1, far * 1.8) ** 2
+        long = 0.21 if i in (4, 7) or 0.25 < far < 0.4 else 0.125 + 0.02 * math.sin(i * 2.3)
+        q, g = blob((0, long * 0.3, 0), (0.037, long * 0.75, 0.037), 10, 10)
+        q = [(u * (1.25 - 0.75 * np.clip(v / long, 0, 1)), v, w * (1.25 - 0.75 * np.clip(v / long, 0, 1))) for u, v, w in q]
+        side = s * (0.25 + 0.75 * min(1, far * 1.3))
+        tooth = worn(q, g, seed + 30 + i, 0.01, 2, 0, 70, "#c9b88f", matter="plain", hew=0.002, pale="#e8dab4")
+        # From pointing up to pointing out of the jaw and down.
+        tooth.put(rot=(math.pi / 2 + 0.55, 0, 0)).put(rot=(0, side * math.pi / 2, 0))
+        parts.append(tooth.put((s * x, -0.015, z - 0.03)))
     return parts
 
 

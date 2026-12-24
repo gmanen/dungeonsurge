@@ -158,6 +158,10 @@ It writes `public/props/worn.glb`; a model uses a prop with `b.worn(name)`.
   - What hangs over its fire needs light from the front, or its face lies in the dark: draw the
     flame with `reach: 0`, and give its light a place further out. A short `onWall` lets that light
     reach back into the hollow.
+  - A flame shows its tips. One that is cut off by what hangs over it looks like a tube: draw a few
+    small ones that end below it.
+  - Cracks and seams are thin dark strips laid on the shape (`crack` in `build.py`). Its own colours
+    are too coarse for a line.
   - Holes, such as the sockets of a skull, are filled with a black shape. Dark paint alone goes
     pale beside a flame.
 - A step between two heights of rock is nearly as dark as the top of the rock. Lit like a wall, its
