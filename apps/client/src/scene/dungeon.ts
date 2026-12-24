@@ -126,6 +126,8 @@ export interface PlaceLook {
   wallColor: number;
   /** The rooms, each with its own floor; what lies between them is paved with slabs. */
   rooms?: ReadonlyArray<{ hexes: readonly HexKey[]; floor?: FloorKind | undefined }>;
+  /** Where water has come up through the floor. */
+  pools?: readonly Hex[];
 }
 
 export interface PropPlacement {
@@ -149,6 +151,8 @@ export interface PlaceMaterials {
   floor: Record<FloorKind, Material>;
   /** The same where they run out over another floor. */
   floorOver: Record<FloorKind, Material>;
+  /** The same with water standing in them. */
+  floorWet: Record<FloorKind, Material>;
   wall: Material;
   /** The inside of a wall, seen where it was cut: rubble in mortar. */
   fill: Material;
@@ -164,7 +168,7 @@ export function placeMaterials(
 ): PlaceMaterials {
   const surfaces = loadSurfaces(renderer, simple);
   void loadWorn();
-  const laid = (kind: SurfaceKind, { depth = 0, times = 0, over = false } = {}) =>
+  const laid = (kind: SurfaceKind, { depth = 0, times = 0, over = false, water = false } = {}) =>
     lay(
       fog.patch(new MeshLambertMaterial({ vertexColors: true })),
       surfaces.reliefs[kind],
@@ -172,6 +176,7 @@ export function placeMaterials(
       {
         depth,
         over,
+        water,
         ...(times > 0 && !simple && { grain: { relief: surfaces.reliefs.grain, times } }),
       },
     );
@@ -186,6 +191,11 @@ export function placeMaterials(
       slabs: laid("slabs", { depth: 0.085, times: 7, over: true }),
       cobbles: laid("cobbles", { depth: 0.085, times: 7, over: true }),
       broken: laid("broken", { depth: 0.1, times: 7, over: true }),
+    },
+    floorWet: {
+      slabs: laid("slabs", { depth: 0.085, times: 7, water: true }),
+      cobbles: laid("cobbles", { depth: 0.085, times: 7, water: true }),
+      broken: laid("broken", { depth: 0.1, times: 7, water: true }),
     },
     // Walls and props look alike, but one material for both would change its shader back and forth.
     wall: laid("rock", { times: 2.3 }),
@@ -359,6 +369,24 @@ function away(x: number, z: number, [ax, az, bx, bz]: Line): number {
 /** Into how many parts each side of a floor triangle is cut near walls, for the shade at their feet. */
 const FINE = 5;
 
+/** How far from its middle a pool's last water stands in the joints (scene units). */
+const POOL = 2.9;
+
+/**
+ * How high water stands at a point of a pool, as a share of the floor's
+ * relief. Level over most of it, a little under the tops of the slabs: those
+ * that have sunk are covered, the others stand out, and so the stones make
+ * its edge. Round it only the joints are full.
+ */
+function waterAt(x: number, z: number): number {
+  const a = Math.atan2(z, x);
+  const wander = 1 + Math.sin(a * 2 + 1.2) * 0.12 + Math.sin(a * 3 + 2.5) * 0.08;
+  const far = Math.hypot(x, z / 0.86) / wander / (POOL / 1.2);
+  const between = (from: number, to: number) =>
+    Math.min(1, Math.max(0, (far - from) / (to - from)));
+  return 0.96 - 0.13 * between(0.15, 0.82) - 0.33 * between(0.82, 0.92) - 0.5 * between(0.92, 1);
+}
+
 /** No two drains lie closer than this (scene units): about as far as one sees at once. */
 const DRAINS_APART = 15;
 
@@ -434,7 +462,10 @@ export function buildPlace(
   const paved = (h: Hex): FloorKind => roomOf.get(hexKey(h))?.floor ?? "slabs";
 
   const floorSoups = () => ({ slabs: new Soup(), cobbles: new Soup(), broken: new Soup() });
-  type Soups = Record<"floor" | "over", Record<FloorKind, Soup>> & { wall: Soup; top: Soup };
+  type Soups = Record<"floor" | "over" | "wet", Record<FloorKind, Soup>> & {
+    wall: Soup;
+    top: Soup;
+  };
   const soups = new Map<string, Soups>();
   const soupOf = (h: Hex) => {
     const key = `${Math.floor(h.q / CHUNK)},${Math.floor(h.r / CHUNK)}`;
@@ -442,7 +473,13 @@ export function buildPlace(
     if (!s)
       soups.set(
         key,
-        (s = { floor: floorSoups(), over: floorSoups(), wall: new Soup(), top: new Soup() }),
+        (s = {
+          floor: floorSoups(),
+          over: floorSoups(),
+          wet: floorSoups(),
+          wall: new Soup(),
+          top: new Soup(),
+        }),
       );
     return s;
   };
@@ -488,7 +525,10 @@ export function buildPlace(
         isFloor(neighbour(n, i)) ? [] : [[...bent(n, i, isFloor), ...bent(n, i + 1, isFloor)]],
       );
     }) as Line[];
-    const soup = soupOf(h).floor[kind];
+    const pools = (look.pools ?? [])
+      .map((pool) => hexToPixel(pool, 1))
+      .filter((at) => Math.hypot(at.x - p.x, at.y - p.y) < POOL + 1);
+    const soup = soupOf(h)[pools.length > 0 ? "wet" : "floor"][kind];
     const over = running.map((k) => ({
       soup: soupOf(h).over[k],
       from: beside
@@ -503,13 +543,14 @@ export function buildPlace(
       for (const line of feet) near = Math.min(near, away(x, z, line));
       open -= 0.62 * Math.exp(-((near / 0.2) ** 2)) + 0.24 * Math.exp(-near / 0.6);
       worn(dark.copy(tone).multiplyScalar(open), x, z);
-      soup.vertex(x, 0, z, UP, x * FLOOR_TILES, -z * FLOOR_TILES, dark);
+      const water = Math.max(0, ...pools.map((at) => waterAt(x - at.x, z - at.y)));
+      soup.vertex(x, 0, z, UP, x * FLOOR_TILES, -z * FLOOR_TILES, dark, water);
       for (const { soup, from } of over) {
         const share = 1 - Math.min(...from.map((line) => away(x, z, line))) / 0.8;
         soup.vertex(x, 0.003, z, UP, x * FLOOR_TILES, -z * FLOOR_TILES, dark, Math.max(0, share));
       }
     };
-    const parts = feet.length + over.length > 0 ? FINE : 1;
+    const parts = feet.length + over.length + pools.length > 0 ? FINE : 1;
     for (let i = 0; i < 6; i++) {
       const [ax, az] = bent(h, i, isFloor);
       const [bx, bz] = bent(h, i + 1, isFloor);
@@ -586,10 +627,11 @@ export function buildPlace(
     for (const [soup, material, kind] of [
       ...FLOORS.map((k) => [s.floor[k], materials.floor[k], "floor"] as const),
       ...FLOORS.map((k) => [s.over[k], materials.floorOver[k], "over"] as const),
+      ...FLOORS.map((k) => [s.wet[k], materials.floorWet[k], "wet"] as const),
       [s.wall, materials.wall, "wall"],
       [s.top, materials.fill, "top"],
     ] as const) {
-      const geometry = soup.build(kind === "over");
+      const geometry = soup.build(kind === "over" || kind === "wet");
       if (geometry.getAttribute("position").count === 0) continue;
       geometry.computeBoundingSphere();
       const mesh = new Mesh(geometry, material);

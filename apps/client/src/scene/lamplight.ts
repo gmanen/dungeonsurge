@@ -182,7 +182,7 @@ export function lampShader(shader: WebGLProgramParametersWithUniforms, shaft: Sh
     // And where it turns away from the eye.
     dsInk = max(dsInk, smoothstep(0.86, 0.94, 1.0 - abs(normalize(vNormal).z)));
     dsInk *= 1.0 - 0.35 * smoothstep(0.5, 0.9, dsV);
-    vec3 outgoingLight = diffuseColor.rgb * dsLight * mix(vec3(1.0), vec3(0.2, 0.13, 0.13), dsInk);`,
+    vec3 outgoingLight = diffuseColor.rgb * dsLight * mix(vec3(1.0), vec3(0.2, 0.13, 0.13), dsInk) + totalEmissiveRadiance;`,
   );
   // The tone mapping takes the darks' weakest colour away, so that dark stone
   // turns orange. What it will take is added first.
