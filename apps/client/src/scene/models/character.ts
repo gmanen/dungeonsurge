@@ -18,6 +18,7 @@ import {
   FrontSide,
   Group,
   IncrementStencilOp,
+  MathUtils,
   Mesh,
   MeshBasicMaterial,
   MeshToonMaterial,
@@ -498,13 +499,33 @@ export async function loadCharacter(
     arm: /^(arm|fore|hand)/.test(name) ? ((name.endsWith("R") ? "R" : "L") as "R" | "L") : null,
     upper: name.startsWith("arm"),
   }));
-  // Plates over a shoulder go only part of the way with the arm (`follower` in tools/kit/outfits.py).
-  const plates: Array<{ plate: Object3D; arm: Object3D; hangs: Quaternion; share: number }> = [];
+  // Plates over a shoulder go only part of the way with the arm, a stiff skirt with the thighs
+  // (`follower` and `hinges` in tools/kit/outfits.py).
+  /** `way`: which way about the x axis a thigh pushes that half of a skirt. */
+  const plates: Array<{
+    plate: Object3D;
+    limb: Object3D;
+    hangs: Quaternion;
+    share: number;
+    way: number;
+    height: number;
+  }> = [];
   vrm.scene.traverse((plate) => {
-    const [, side, share] = /^(left|right)Follow(\d+)$/.exec(plate.name) ?? [];
-    const arm = side && humanoid.getRawBoneNode(`${side}UpperArm` as VRMHumanBoneName);
-    if (arm)
-      plates.push({ plate, arm, hangs: LOWER[side === "left" ? "L" : "R"], share: +share! / 100 });
+    const [, side, skirt, share] = /^(left|right)(Front|Back)?Follow(\d+)$/.exec(plate.name) ?? [];
+    if (!side) return;
+    const limb = humanoid.getRawBoneNode(
+      `${side}Upper${skirt ? "Leg" : "Arm"}` as VRMHumanBoneName,
+    );
+    if (!limb) return;
+    const hangs = skirt ? limb.quaternion.clone() : LOWER[side === "left" ? "L" : "R"];
+    plates.push({
+      plate,
+      limb,
+      hangs,
+      share: +share! / 100,
+      way: skirt === "Front" ? -1 : skirt ? 1 : 0,
+      height: plate.position.y,
+    });
   });
   const seen = new Vector3();
   const here = new Vector3();
@@ -540,8 +561,19 @@ export async function loadCharacter(
         if (each || handsMoved)
           to.quaternion.copy(from.quaternion).multiply(after).premultiply(before);
       handsMoved = false;
-      for (const { plate, arm, hangs, share } of plates)
-        plate.quaternion.slerpQuaternions(hangs, arm.quaternion, share);
+      for (const { plate, limb, hangs, share, way, height } of plates) {
+        const { quaternion: turned } = limb;
+        // The half of a skirt that a thigh moves away from hangs down. The other
+        // lies on the thigh of somebody who sits, a little over the hip.
+        const away = way * turned.x < 0;
+        const sat = way && !away ? MathUtils.smoothstep(turned.angleTo(hangs), 0.9, 1.5) : 0;
+        plate.quaternion.slerpQuaternions(
+          hangs,
+          turned,
+          away ? share * 0.25 : share + (LAID - share) * sat,
+        );
+        plate.position.y = height + 0.02 * sat;
+      }
       vrm.expressionManager?.update();
       apart.placed();
       // Set down somewhere else at once: the hair does not fly after it.
@@ -555,6 +587,9 @@ export async function loadCharacter(
     dispose: () => clear(root, skins, materials),
   };
 }
+
+/** How far a stiff skirt turns with the thighs of somebody who sits: it starts higher than they do, and slants. */
+const LAID = 0.78;
 
 /** Moves hair and cloth on: each frame, or every other frame where figures are drawn thriftily. */
 function swinging(): (springs: VRMSpringBoneManager | null | undefined, seconds: number) => void {

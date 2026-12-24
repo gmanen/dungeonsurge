@@ -323,6 +323,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   let pulled = 0;
   /** How far an archer's arms are lined up with the shot, 0 to 1. */
   let aimed = 0;
+  const who = spec.parts && "who" in spec.parts ? spec.parts.who : undefined;
   const taken = new Set<string>();
   let style: StrikeStyle | null = null;
   let both = false;
@@ -332,7 +333,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     let hand: "R" | "L" = info.hand === "right" ? "R" : "L";
     if (taken.has(hand)) hand = hand === "R" ? "L" : "R";
     if (taken.has(hand)) continue;
-    const built = buildHeld(model, spec.colors.trim, rig.materials);
+    const built = buildHeld(model, spec.colors.trim, rig.materials, who);
     if (!built) continue;
     const { group } = built;
     bowstring ??= built.string && { ...built, string: built.string };
@@ -362,7 +363,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
 
   /** Weapons in hand, or at the belt and on the back. */
   /** Those drawn on their own wear coats and skirts that stand out from the leg. */
-  const skirted = !!spec.parts && "who" in spec.parts && !!spec.parts.who;
+  const skirted = !!who;
   function arm(on: boolean, low: boolean): void {
     if (armed === on && swung === low) return;
     armed = on;
