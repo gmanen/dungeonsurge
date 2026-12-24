@@ -274,9 +274,12 @@ export function lampShader(
     dsLight = mix(dsLight, uLamp * dsTint * (0.62 + 0.75 * dsV), smoothstep(0.2 - dsW, 0.2 + dsW, dsV));
     dsLight = mix(dsLight, uHot * dsTint * (0.7 + 0.45 * dsV) * (1.0 - 0.45 * dsGlare), smoothstep(0.5 - dsW, 0.5 + dsW, dsV));
     // The stone right behind a small lamp is hotter still, and the edges near it catch the flame.
-    dsLight += uHot * dsTint * (0.75 * smoothstep(0.3 - dsW, 0.3 + dsW, dsCore + dsBrush * 2.0) * step(0.02, dsV) + 0.3 * dsCore);
-    float dsRim = smoothstep(4.0, 9.0, dsTurn) * smoothstep(0.3, 0.55, dsV) * uFine;
-    dsLight += uHot * dsTint * 0.8 * dsRim;
+    float dsRim = 0.0;
+    if (uFine > 0.5 && dsV > 0.02) {
+      dsLight += uHot * dsTint * (0.75 * smoothstep(0.3 - dsW, 0.3 + dsW, dsCore + dsBrush * 2.0) + 0.3 * dsCore);
+      dsRim = smoothstep(4.0, 9.0, dsTurn) * smoothstep(0.3, 0.55, dsV);
+      dsLight += uHot * dsTint * 0.8 * dsRim;
+    }
     if (uShaft.w > 0.0) {
       float dsIn = dsHole(vGround - uLean * vHigh - uShaft.xy);
       float dsPale = (1.0 - smoothstep(0.985, 1.015, dsIn)) * dsMoon;
