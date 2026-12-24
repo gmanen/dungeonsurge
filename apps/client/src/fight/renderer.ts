@@ -283,7 +283,7 @@ export async function createFightRenderer(content: Content): Promise<FightRender
     const dot = 6 * k;
     token.head = 10 * k + (shown.length > 0 ? dot * 2 + 3 : 0);
     hud.add(LEVEL.bars, (pen) => {
-      pen.bar({ x: head.x, y }, width, height, ratio, hpColor(ratio));
+      pen.bar({ x: head.x, y }, width, height, ratio, hpColor(ratio, unit.team));
       const middle = y + height / 2;
       if (unit.tags.includes("elite"))
         pen.star({ x: head.x - width / 2 - 8 * k, y: middle }, 6 * k, THEME.elite);
