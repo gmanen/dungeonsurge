@@ -105,6 +105,7 @@ export function createWorldView(
         hexes: r.hexes,
         floor: index.rooms.get(r.template)?.floor,
       })),
+      pools: map.props.filter((p) => p.prop === "still-water").map((p) => p.hex),
     },
     new Set(hung),
   );
