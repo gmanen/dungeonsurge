@@ -289,9 +289,10 @@ def mantle(s):
         s.part.blob(c + o * 0.030, (0.018, 0.018, 0.009), horn, "chest", axes=np.array([side, np.cross(o, side), o]), n=8)
         ends.append(c + o * 0.034)
     a_, b_ = ends
-    mid = (a_ + b_) / 2 + [0, -0.012, 0.016]
-    for dy in (0.006, -0.006):
-        s.part.tube([a_ + [0, dy, 0.004], mid + [0, dy, 0], b_ + [0, dy, 0.004]], 0.0042, cord, "chest", sides=6)
+    # It hangs in a bow, the lower strand a little more than the upper one.
+    for dy, sag in ((0.006, 0.016), (-0.006, 0.026)):
+        way = [a_ + (b_ - a_) * t + np.array([0, dy, 0.004]) + np.array([0, -sag, 0.013]) * 4 * t * (1 - t) for t in np.linspace(0, 1, 11)]
+        s.part.tube(way, 0.0042, cord, "chest", sides=6)
 
 
 # --- arms and legs --------------------------------------------------------------------------------------------------------

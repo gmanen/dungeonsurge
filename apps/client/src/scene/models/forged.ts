@@ -259,6 +259,36 @@ function longSword(p: PropBuilder, trim: string): void {
       ],
     },
   );
+  // The groove is dark with old oil, and its two lips are worn bright.
+  for (const m of [-1, 1]) {
+    p.add(
+      strip(
+        [
+          [0, 0.0085 * m, from + 0.12, 0.013],
+          [0, 0.0085 * m, 0.5, 0.0125],
+          [0, 0.008 * m, 0.77, 0.011],
+          [0, 0.0075 * m, 0.81, 0.002],
+        ],
+        0.0015,
+      ),
+      GRAVE_IRON,
+      { line: false },
+    );
+    for (const x of [-1, 1])
+      p.add(
+        strip(
+          [
+            [0.026 * x, 0.0132 * m, from + 0.125, 0.0035],
+            [0.0245 * x, 0.0128 * m, 0.5, 0.0032],
+            [0.0215 * x, 0.0118 * m, 0.77, 0.003],
+            [0.006 * x, 0.0118 * m, 0.83, 0.0012],
+          ],
+          0.0012,
+        ),
+        BRIGHT,
+        { line: false },
+      );
+  }
   // Leather over the root of the blade, for a hand that reaches past the guard.
   for (const m of [-1, 1])
     p.add(

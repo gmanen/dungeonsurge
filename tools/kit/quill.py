@@ -202,7 +202,7 @@ def collar(s):
     # The shirt that shows between.
     v = s.patch(200, 120, PAGE)
     tone(v, [under(0.3, 0.02, 3)], WOOL_SHADE)
-    s.wrap(1.318, 1.418, lambda a, t: 0.021, v, rows=5, cols=11, span=(-17, 17))
+    s.wrap(1.318, 1.418, lambda a, t: 0.021, v, rows=5, cols=19, span=(-36, 36))
 
 
 def arms(s):
