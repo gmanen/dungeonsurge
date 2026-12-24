@@ -136,7 +136,7 @@ def shoulders(s):
     m = s.part.mark()
     p = bronze(820, 520)
     rng = np.random.default_rng(3)
-    relief.dents(p, [(rng.uniform(0.1, 0.9), rng.uniform(0.08, 0.6), rng.uniform(0.05, 0.08)) for _ in range(14)], 1.0)
+    relief.dents(p, [(rng.uniform(0.1, 0.9), rng.uniform(0.08, 0.6), rng.uniform(0.020, 0.032)) for _ in range(8)], 1.3)
     points, centre = hale.plate(s, p, 0.132, -24, 82, 68, flare=0.20, point=12, seed=1.0, off=(0.0, -0.014, 0.0), edge=BRONZE_PALE)
     hale.rivets(s, points, centre, ((2, 2), (2, 22)))
     s.part.mirror(m)
@@ -243,8 +243,8 @@ def hair():
     h.blade([(24, 0.196, 0.005), (6, 0.202, 0.030), (-12, 0.180, 0.032), (-28, 0.140, 0.022)], 0.0150, skin=2, **how)
     h.blade([(26, 0.194, 0.005), (14, 0.192, 0.024), (4, 0.172, 0.026), (-5, 0.146, 0.020)], 0.0110, skin=0, **how)
     # Short hairs along the brow and the cropped temple, so that the hair does not end in a line.
-    h.wisps([(a, 0.026) for a in range(14, 84, 7)], hairline, lean=-7)
-    h.wisps([(m * a, 0.020) for a in range(100, 180, 9) for m in (1, -1)], hairline, lean=3, width=0.0075)
+    h.wisps([(17, 0.034, 0.013), (33, 0.018, 0.009), (52, 0.040, 0.015), (74, 0.024, 0.011)], hairline, lean=-9)
+    h.wisps([(108, 0.018, 0.012), (127, 0.036, 0.018), (150, 0.022, 0.015), (174, 0.040, 0.019), (-158, 0.026, 0.017), (-132, 0.038, 0.018), (-110, 0.018, 0.012)], hairline, lean=5)
     # Tips that stand up along the parting.
     for i, (x, z, dx, dy) in enumerate(((0.040, 0.050, 0.020, 0.030), (0.044, 0.016, 0.026, 0.034), (0.040, -0.022, 0.020, 0.030), (0.030, -0.062, 0.006, 0.020))):
         h.blade([[x + 0.014, CHIN + 0.212, z], [x - 0.004, CHIN + 0.238, z - 0.002], [x - 0.050, CHIN + 0.256, z - 0.008], [x - 0.100 - dx, CHIN + 0.236 + dy, z - 0.022]], 0.026, raw=True, up=[0.5, 1.0, 0], skin=(1, 0, 2, 1)[i], **{**how, "n": 16})

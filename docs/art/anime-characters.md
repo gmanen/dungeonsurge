@@ -848,7 +848,11 @@ Tried on Dame Ysolt and Veska. Detail that is only painted looks drawn on, becau
   fades it where it would be finer than a pixel or two, and leaves it out at the lowest quality.
 - A scale is a flat plate with a bevelled edge, tilted a little differently from its neighbours. Dents on something that
   small only look like noise.
-- Quilting needs height more than lines: high cushions, a wide groove, stitches and small puckers, a thin dark seam.
+- Quilting needs height more than lines: high cushions, stitches and a thin dark seam. `relief.cushions` gives every cushion
+  one clean light side and one clean dark one. Fine puckers, or normals shared across a seam, tear the light into scraps
+  that look like camouflage. The extra steps of light from relief are for metal only.
+- Metal needs a hard, bright glint on a few pieces. Brown with soft light looks like leather. Bow each scale slightly, so
+  that the glint crosses some and not others. On a plate, a few small dents are better than many wide ones.
 - At most 85,000 triangles a person. Leave out linings nobody sees first.
 - Check: photograph the figure with a lamp on the left, in front, on the right and behind. The armour must differ each time.
 
@@ -863,6 +867,9 @@ Tried on Dame Ysolt and Veska. Detail that is only painted looks drawn on, becau
 
 - From the side one shallow curve runs from the lips to the throat, and the tip of the chin lies a little behind the lips.
   From the front the cheeks narrow smoothly to a small rounded point. Older men get a wider jaw, not a larger chin.
+- The jaw climbs from the chin to the ear. A jaw that runs level makes the lower face a box, most of all in three-quarter
+  view. It starts to climb a little behind the tip of the chin, or the chin becomes a beak. `heads.py` does it for all heads.
+- Short hair at the temple and the nape is a few locks of uneven length and width. A row of equal ones looks like a comb.
 - Hairline about a fifth of the face lower than on a real head, larger irises, the lash line darkest, thin tapered brows.
 - When a head is bent (`heads.py`), only what lies on the face may move with it, or the locks beside it get a kink.
 - Check the side view in all four expressions.

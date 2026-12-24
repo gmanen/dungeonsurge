@@ -122,7 +122,7 @@ def coat(s):
         return 0.0175 + full + 0.013 * np.exp(-((a / 60) ** 2)) * np.exp(-(((t - 0.38) / 0.27) ** 2)) + 0.004 * smooth(0.8, 1, t)
 
     s.wrap(lo, hi, off, p, rows=32, cols=81)
-    relief.folded_along_seams(s.part.chunks[-1], 10, 3.875)
+    relief.cushions(s.part.chunks[-1], 10, 3.875, loop=True)
     # One front lies over the other, bound with a cord, and closes with copper studs.
     y = np.linspace(1.392, BELT + 0.02, 24)
     s.part.tube([on_torso(2.2 * D, h, 0.0215 + 0.013 * np.exp(-((((1.404 - h) / 0.379 - 0.38) / 0.27) ** 2)))[0] for h in y], 0.0062, s.plain(HEM), trunk, sides=7)
@@ -143,7 +143,7 @@ def coat(s):
     hang_ = lambda a, xx: 0.004 * np.cos(3 * a + 0.6) * smooth(0.26, 0.37, xx)
     full = lambda a, xx: hang_(a, xx) + 0.0150 * relief.puff((a / np.pi + 1) / 2, (xx - 0.148) / 0.224, 4, 3.5)
     sleeve(s.part, x, base, p, cols=33, push=full, drop=0.012 * smooth(0.26, 0.372, x))
-    relief.folded_along_seams(s.part.chunks[-1], 4, 3.5)
+    relief.cushions(s.part.chunks[-1], 4, 3.5, loop=True)
     xi = np.array([0.372, 0.350, 0.320])
     end = sleeve(s.part, xi, [0.036, 0.028, 0.008], s.plain(STONE_DARK), cols=33, push=hang_, drop=0.012 * smooth(0.26, 0.372, xi), cap=False)
     c = s.part.chunks[-1]
@@ -168,7 +168,7 @@ def flap(s, lo, hi, seed, folds):
     tone(p, [under(0.11, 0.012, 4)], SHADE)
     g = np.stack([x, BELT + 0.004 - d, z], -1)
     s.part.sheet(g, 0.010, p, s.low, away=np.stack([t * 0, BELT - d.mean(1), t * 0], 1), lining_patch=s.plain(STONE_DARK))
-    relief.folded_along_seams(s.part.chunks[-3], 5, 3)
+    relief.cushions(s.part.chunks[-3], 5, 3)
     # Bound in a darker cord down both edges and along the hem.
     edge = np.vstack([g[:, 0], g[-1, 1:-1], g[::-1, -1]])
     s.part.tube(edge - unit(edge * [1, 0, 1]) * 0.004, 0.0085, s.plain(HEM), s.low, sides=7)
@@ -181,8 +181,8 @@ def beaten(p):
     """Copper, hammered by hand: dents, and a line cut along the edge."""
     p.poly([(0, 0), (1, 0), (1, 0.03), (0, 0.03)], COPPER_LOW)
     rng = np.random.default_rng(p.w)
-    at = [(rng.uniform(0.08, 0.92), rng.uniform(0.10, 0.84), rng.uniform(0.050, 0.075)) for _ in range(26)]
-    relief.dents(p, at, 1.7)
+    at = [(rng.uniform(0.08, 0.92), rng.uniform(0.10, 0.84), rng.uniform(0.022, 0.034)) for _ in range(13)]
+    relief.dents(p, at, 1.5)
     tall = 0.045 * p.w / p.h
     p.rect(0, 1 - tall * 0.9, 1, 1, COPPER_LOW)
     line = lambda u, v: np.minimum(np.minimum(np.abs(u - 0.045), np.abs(u - 0.955)), np.abs(v - 1 + tall * 1.6) * p.h / p.w)
@@ -337,7 +337,7 @@ def hair():
     # Before: one great wave over the left brow that falls past the cheek, a second one inside it that ends in a point
     # over the temple; the right side goes back behind the ear.
     flat = {**how, "raw": False, "root": 0.36, "fine": 1.2, "thick": 0.34}
-    h.blade([(-16, 0.216, 0.005), (4, 0.226, 0.030), (30, 0.196, 0.038), (52, 0.142, 0.034), (64, 0.080, 0.032), (72, 0.024, 0.040), (62, -0.034, 0.050)], 0.028, **{**flat, "n": 34}, skin=0)
+    h.blade([(-16, 0.216, 0.005), (4, 0.226, 0.030), (30, 0.196, 0.038), (52, 0.142, 0.034), (64, 0.080, 0.032), (73, 0.026, 0.036), (71, -0.030, 0.033)], 0.028, **{**flat, "n": 34}, skin=0)
     h.blade([(-15, 0.212, 0.005), (2, 0.213, 0.030), (21, 0.182, 0.037), (36, 0.138, 0.032), (40, 0.098, 0.030), (33, 0.062, 0.034)], 0.0205, **{**flat, "n": 28}, skin=2)
     h.blade([(-16, 0.208, 0.005), (-4, 0.206, 0.029), (8, 0.178, 0.035), (18, 0.140, 0.030), (15, 0.098, 0.026)], 0.0190, **flat, skin=1)
     h.blade([(-18, 0.206, 0.005), (-16, 0.203, 0.028), (-10, 0.176, 0.034), (-5, 0.142, 0.028), (-11, 0.108, 0.025)], 0.0160, **flat, skin=3)

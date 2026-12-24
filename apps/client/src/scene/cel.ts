@@ -187,7 +187,7 @@ const METAL_TONES = /* glsl */ `
           float glint = dot(normal, normalize(normalize(mix(${vec3(KEY)}, toLamp, near)) + geometryViewDir));
           float g = 0.008 + fwidth(glint) * 0.5;
           steel *= carved;
-          steel += paint * 0.55 * smoothstep(0.955 - g, 0.955 + g, glint);
+          steel += (paint * vec3(1.0, 1.25, 1.2) + vec3(0.07, 0.075, 0.04)) * smoothstep(0.972 - g, 0.972 + g, glint);
         #endif
         // One hard light: the streak painted near white, or a bow along the upper edge where there is no picture.
         #ifdef USE_MAP
@@ -220,6 +220,8 @@ const RELIEF_TONES = /* glsl */ `
         float faced = dot(normal, toLamp);
         float fw = 0.015 + fwidth(faced) * 0.5;
         carved *= mix(1.0, mix(0.76, 1.2, smoothstep(0.42 - fw, 0.42 + fw, faced)), near);
+        // Cloth stays at one light and one dark side, or its folds break into scraps.
+        carved = mix(1.0, carved, smoothstep(0.6, 0.85, (1.0 - diffuseColor.a) / ${METAL.toFixed(3)}));
         outgoingLight *= carved;
       #endif`;
 

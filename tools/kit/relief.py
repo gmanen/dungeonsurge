@@ -80,7 +80,8 @@ def scales(part, surface, across, down, patches, weights, seed=0, loop=False, li
             c = part.chunks[-1]
             m = rings.shape[1]
             rim = unit(rings[1] - rings[1].mean(0))
-            c[1] = np.concatenate([rim, unit(face * 0.75 + rim * 0.66), np.tile(face, (m, 1)), np.tile(face, (m, 1))])
+            # Hardly bowed: enough for a hard glint to cross some of them, as on polished bronze.
+            c[1] = np.concatenate([rim, unit(face * 0.75 + rim * 0.66), unit(face + rim * 0.20), np.tile(face, (m, 1))])
             c[5] = 0.55
 
 
@@ -99,17 +100,15 @@ def puff(u, v, across, down):
 
 
 def quilted(p, across, down, seam):
-    """The seams of a quilt on its picture: sunk, with each stitch standing out, and creases where they cross."""
+    """The seams of a quilt on its picture: sunk, with each stitch standing out."""
     def high(u, v):
         a, b = lozenges(u, v, across, down)
         off = lambda x: np.abs(x - np.round(x))
         da, db = off(a), off(b)
         d, along = np.minimum(da, db), np.where(da < db, b, a)
-        groove = -2.6 * np.exp(-((d / 0.085) ** 1.5))
-        stitch = 1.7 * np.exp(-((d / 0.024) ** 2)) * smooth(-0.1, 0.5, np.cos(along * 2 * np.pi * 7))
-        r = np.hypot(da, db)
-        pulled = 0.55 * np.sin(np.arctan2(db, da) * 8) * np.exp(-(((r - 0.17) / 0.09) ** 2))
-        return groove + stitch + pulled
+        groove = -1.5 * np.exp(-((d / 0.045) ** 2))
+        stitch = 1.5 * np.exp(-((d / 0.024) ** 2)) * smooth(-0.1, 0.5, np.cos(along * 2 * np.pi * 7))
+        return groove + stitch
 
     p.emboss(high)
 
@@ -119,6 +118,37 @@ def quilted(p, across, down, seam):
         return 1 - (1 - seam) * smooth(0.022, 0.006, d)
 
     return p.shade(dark)
+
+
+def cushions(chunk, across, down, loop=False, full=0.62):
+    """Gives a quilted grid cushions that take the light one by one: a clean light side and a clean dark one each.
+
+    The points on a seam are doubled, one for the cushion on either side, and each looks away from its own cushion's
+    middle. Shared ones would look straight out, and the shade would break into scraps along every seam. `loop`: the
+    grid goes all the way round.
+    """
+    folded_along_seams(chunk, across, down)
+    p, n, st, f = chunk[0], chunk[1], chunk[2][1], chunk[3]
+    # The surface under the padding: the normals evened out over more than one cushion.
+    size = np.sqrt(np.median(np.ptp(p[f], axis=1).max(1)) ** 2) * 6
+    base = np.array([(n * np.exp(-(((p - q) ** 2).sum(1)) / (2 * (size * 0.6) ** 2))[:, None] * (n @ m > -0.2)[:, None]).sum(0) for q, m in zip(p, n)])
+    base = unit(base)
+    a, b = (np.floor(x + 1e-6).astype(int) for x in lozenges(*st[f].mean(1).T, across, down))
+    one, two = a + b, a - b
+    if loop:
+        one = one % (2 * across)
+    _, which = np.unique(np.stack([one, two], 1), axis=0, return_inverse=True)
+    which = which.reshape(-1)
+    corners = f.reshape(-1) * (which.max() + 1) + np.repeat(which, 3)
+    keys, index = np.unique(corners, return_inverse=True)
+    old, own = keys // (which.max() + 1), keys % (which.max() + 1)
+    middle = np.stack([np.bincount(own, p[old, j]) / np.bincount(own) for j in range(3)], 1)
+    way = p[old] - middle[own]
+    way = way - base[old] * (way * base[old]).sum(1)[:, None]
+    far = np.maximum.reduceat(np.linalg.norm(way, axis=1)[np.argsort(own, kind="stable")], np.searchsorted(np.sort(own), np.arange(own.max() + 1)))
+    chunk[0], chunk[1] = p[old], unit(base[old] + full * way / np.maximum(np.median(far), 1e-6))
+    chunk[2] = (chunk[2][0], st[old], *chunk[2][2:])
+    chunk[3] = index.reshape(-1, 3)
 
 
 def folded_along_seams(chunk, across, down):
