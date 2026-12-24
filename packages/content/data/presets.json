@@ -66,6 +66,7 @@
       "skin": "#f6d3b8",
       "eyes": "#3f78c8",
       "parts": {
+        "who": "elin",
         "hair": "bob",
         "face": "bright",
         "ears": "round",
@@ -115,10 +116,11 @@
       "skin": "#f0c8a4",
       "eyes": "#c87a20",
       "parts": {
+        "who": "orwen",
         "hair": "tousled",
         "face": "calm",
         "ears": "round",
-        "legs": "#3f3d42",
+        "legs": "#37353c",
         "boots": "#46332a"
       }
     },
@@ -164,11 +166,12 @@
       "skin": "#e9bd98",
       "eyes": "#b05ac0",
       "parts": {
+        "who": "pim",
         "hair": "spiky",
         "face": "bright",
         "ears": "pointed",
-        "legs": "#4f4e38",
-        "boots": "#302824"
+        "legs": "#45403f",
+        "boots": "#2f2927"
       }
     },
     "level": 12,
@@ -371,7 +374,14 @@
       "hairColor": "#a8d4f0",
       "skin": "#f8dcc8",
       "eyes": "#4aa8e0",
-      "model": "isolde"
+      "parts": {
+        "who": "isolde",
+        "hair": "long",
+        "face": "calm",
+        "ears": "round",
+        "legs": "#2f3856",
+        "boots": "#8c98a4"
+      }
     },
     "level": 12,
     "jobs": ["adventurer", "mage"],

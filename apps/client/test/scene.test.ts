@@ -696,6 +696,45 @@ describe("what companions do at rest", () => {
     }
   });
 
+  it("what the fallen held lies flat on the floor, however they fell", () => {
+    const pen = { createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} };
+    vi.stubGlobal("document", { createElement: () => ({ getContext: () => pen }) });
+    const ink = { fog: createFogField(createShaft()) };
+    const spec = {
+      body: "goblin",
+      scale: 1.15,
+      skin: "#674",
+      colors: { main: "#456", trim: "#ccc" },
+    };
+    const state = { x: 0, y: 0, angle: 0, guard: true, down: false };
+    const chance = vi.spyOn(Math, "random");
+    for (const [gear, thin] of [
+      ["greatsword", new Vector3(0, 1, 0)],
+      ["shortbow", new Vector3(1, 0, 0)],
+    ] as const)
+      for (const how of [0.1, 0.4, 0.6, 0.9]) {
+        chance.mockReturnValue(how);
+        const figure = createFigure({ ...spec, gear: [gear] }, ink);
+        const hands = ["handR", "handL"].map((name) => figure.root.getObjectByName(name)!);
+        const empty = hands.map((hand) => hand.children.length);
+        for (let t = 0; t < 1; t += 1 / 60) figure.update(state, 1 / 60);
+        const held = hands.flatMap((hand, i) => hand.children.slice(empty[i]));
+        expect(held, gear).toHaveLength(1);
+        const [thing] = held;
+        const home = thing!.position.clone();
+        for (let t = 0; t < 2; t += 1 / 60) figure.update({ ...state, down: true }, 1 / 60);
+        figure.root.updateMatrixWorld(true);
+        const up = thin.clone().transformDirection(thing!.matrixWorld);
+        expect(Math.abs(up.y), `${gear}, ${how}`).toBeGreaterThan(0.99);
+        expect(thing!.getWorldPosition(new Vector3()).y, `${gear}, ${how}`).toBeLessThan(0.1);
+        // Back on its feet, it has it in hand as before.
+        for (let t = 0; t < 2; t += 1 / 60) figure.update(state, 1 / 60);
+        expect(thing!.position.distanceTo(home), `${gear}, ${how}`).toBeLessThan(1e-6);
+        figure.dispose();
+      }
+    chance.mockRestore();
+  });
+
   it("a limb reaches the point it is sent to", () => {
     const lengths = [0.4, 0.35] as const;
     const end = [0.15, -0.3, 0.35] as const;
@@ -775,8 +814,20 @@ describe("characters with a model file", () => {
     };
   };
 
+  it("everybody the data names as a person of their own has a small file with all the bones", () => {
+    const people = readyBuilds(content).flatMap((p) => p.appearance?.parts?.who ?? []);
+    expect(people.length).toBeGreaterThan(0);
+    for (const who of people) {
+      const { bytes, json } = read(who);
+      expect(bytes, who).toBeLessThan(2_000_000);
+      for (const image of json.images) expect(image.mimeType, who).toBe("image/webp");
+      const bones = json.extensions.VRMC_vrm.humanoid.humanBones;
+      for (const bone of MODEL_BONES) expect(bones, `${who}: ${bone}`).toHaveProperty(bone);
+    }
+  });
+
+  // Nobody who comes with the game has a whole model any more; a build may still name one.
   it("every model named in the data has a file with all the bones the poses turn", () => {
-    expect(models.length).toBeGreaterThan(0);
     for (const model of models) {
       const bones = read(model).json.extensions.VRMC_vrm.humanoid.humanBones;
       for (const bone of MODEL_BONES) expect(bones, `${model}: ${bone}`).toHaveProperty(bone);

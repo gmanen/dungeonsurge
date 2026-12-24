@@ -284,6 +284,35 @@ const POINT = new Vector3();
 const FLAT = new Vector3();
 const EDGE = new Vector3();
 const HANGS = new Matrix4();
+/** How high the middle of a dropped weapon is over the floor. */
+const DROPPED = 0.035;
+const THIN = new Vector3();
+const UP = new Vector3(0, 1, 0);
+const SETTLE = new Quaternion();
+const ABOVE = new Quaternion();
+const LANDS = new Vector3();
+
+/**
+ * What somebody who fell had in their hand, `k` of the way from the hand to the
+ * floor, flat side up. The pose alone cannot do that: which way a hand is
+ * turned at the end depends on the side it fell on and on the body.
+ */
+function layFlat(group: Object3D, bow: boolean, k: number): void {
+  const { parent } = group;
+  if (!parent) return;
+  parent.updateWorldMatrix(true, false);
+  parent.getWorldQuaternion(ABOVE);
+  SETTLE.copy(ABOVE).multiply(group.quaternion);
+  // A bow is thin from side to side, all else from its face to its back.
+  THIN.set(bow ? 1 : 0, bow ? 0 : 1, 0).applyQuaternion(SETTLE);
+  if (THIN.y < 0) THIN.negate();
+  const flat = new Quaternion().setFromUnitVectors(THIN, UP).multiply(SETTLE);
+  SETTLE.slerp(flat, k);
+  group.quaternion.copy(ABOVE.invert().multiply(SETTLE));
+  parent.localToWorld(LANDS.copy(group.position));
+  LANDS.y += (DROPPED - LANDS.y) * k;
+  group.position.copy(parent.worldToLocal(LANDS));
+}
 
 /**
  * At the left hip, a sword's guard over the belt, its point down, back and clear
@@ -315,14 +344,19 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   // --- what it holds: a second one-handed weapon goes to the other hand -------------
   const held: Array<{
     group: Group;
+    /** Where it is in the hand, while somebody who fell has let go of it. */
+    home: { at: Vector3; turn: Quaternion } | null;
     hand: "R" | "L";
     stow: "belt" | "back";
     shield: boolean;
     floats: boolean;
     sheath: Group | null;
     hangs: number;
+    headUp: boolean;
   }> = [];
   let bowstring: { group: Group; string: Bowstring } | null = null;
+  /** How far what it held has come down with it, 0 to 1. */
+  let dropped = 0;
   let pulled = 0;
   /** How far an archer's arms are lined up with the shot, 0 to 1. */
   let aimed = 0;
@@ -347,11 +381,13 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     }
     held.push({
       group,
+      home: null,
       hand,
       stow: info.stow,
       shield: info.style === undefined && hand === "L" && !info.floats,
       floats: info.floats ?? false,
       hangs: info.hangs ?? 0.03,
+      headUp: info.headUp ?? false,
       sheath: spec.body === "human" ? buildSheath(model, rig.materials) : null,
     });
   }
@@ -372,7 +408,9 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     if (armed === on && swung === low) return;
     armed = on;
     swung = low;
-    held.forEach(({ group, hand, stow, shield: isShield, floats, sheath, hangs }, i) => {
+    held.forEach((thing, i) => {
+      const { group, hand, stow, shield: isShield, floats, sheath, hangs, headUp } = thing;
+      thing.home = null;
       const at = bone(on ? `hand${hand}` : stow);
       group.position.set(0, 0, 0);
       group.rotation.set(0, 0, 0);
@@ -383,12 +421,16 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         // Upright, its face to the back.
         group.rotation.set(Math.PI / 2, Math.PI, 0);
         group.position.set(0, low ? 0.08 : hangs, -0.03 - i * 0.04);
+      } else if (headUp) {
+        // Across the back, its head over the right shoulder; flatter behind somebody who sits.
+        group.rotation.set(-Math.PI / 2, low ? -0.95 : -0.5, 0, "ZXY");
+        group.position.set(0, low ? 0.1 : 0.02, -0.04 - i * 0.04);
       } else {
         // Across the back, handle over the right shoulder.
-        group.rotation.set(Math.PI / 2, 0.6, 0, "ZXY");
-        // A bow hangs a little lower, its tip clear of a hat's brim.
-        const hung = group === bowstring?.group && skirted ? -0.07 : 0.05;
-        group.position.set(0, hung, -0.04 - i * 0.04);
+        // A bow hangs a little lower, its tip clear of a hat's brim; of somebody who sits it lies flatter, off the floor.
+        const bow = group === bowstring?.group && skirted;
+        group.rotation.set(Math.PI / 2, bow && low ? 1.05 : 0.6, 0, "ZXY");
+        group.position.set(0, bow ? (low ? 0.04 : -0.07) : 0.05, -0.04 - i * 0.04);
       }
       at?.add(group);
       if (!sheath) return;
@@ -853,6 +895,19 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       if (moodLeft <= 0) mood = state.mood ?? null;
       rig.sync?.(seconds, state.down || (state.asleep ?? false) || needs.shut === true, mood);
       root.updateWorldMatrix(true, false);
+      dropped = state.down && fall ? laid(fall.how, fall.t) : Math.max(0, dropped - seconds * 4);
+      for (const thing of held) {
+        const { group } = thing;
+        if (!armed || thing.floats) continue;
+        if (thing.home) {
+          group.position.copy(thing.home.at);
+          group.quaternion.copy(thing.home.turn);
+        }
+        if (dropped > 0) {
+          thing.home ??= { at: group.position.clone(), turn: group.quaternion.clone() };
+          layFlat(group, group === bowstring?.group, dropped);
+        } else thing.home = null;
+      }
       inverse.copy(root.matrixWorld).invert();
       if (bowstring) {
         // The fingers reach for it, draw, and let go all at once.
