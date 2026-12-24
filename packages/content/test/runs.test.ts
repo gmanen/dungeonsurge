@@ -491,7 +491,7 @@ describe("outlines of rooms", () => {
   });
 
   it("a landmark is only for rooms with furniture, whose back corner is always there", () => {
-fires((d) => delete room(d, (r) => r.landmark).furniture, "a landmark needs furniture");
+    fires((d) => delete room(d, (r) => r.landmark).furniture, "a landmark needs furniture");
   });
 
   it("a room's outlines exist and leave its own furniture in place", () => {
