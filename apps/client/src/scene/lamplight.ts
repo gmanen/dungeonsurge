@@ -181,7 +181,7 @@ const LIGHTS =
       float dsReach = (pointLight.distance - 4.0) / 3.0;
       float dsBurn = clamp(pointLight.color.r / (9.0 + dsReach * 3.0), 0.0, 1.15);
       // How high it hangs counts for less than how far off it is: a torch held up still lights the floor.
-      vec3 dsAloft = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+      vec3 dsAloft = viewMatrix[1].xyz;
       float dsLevel = max(0.0, dot(dsForm, dsAloft));
       dsTo -= dsAloft * dot(dsTo, dsAloft) * 0.6 * dsLevel;
       dsFire(dsReach, length(dsTo), dot(dsForm, directLight.direction), directLight.color.r, dsBurn, dsLevel, vec2(1.0 - smoothstep(0.17, 0.33, pointLight.color.g / max(pointLight.color.r, 1e-4)), smoothstep(0.4, 0.9, pointLight.color.b / max(pointLight.color.r, 1e-4))));
@@ -242,7 +242,7 @@ export function lampShader(
     if (uFine > 0.5) dsBrush += (sin(vGround.x * 13.0 + sin(vGround.y * 9.0) * 1.6 + vHigh * 7.0) + sin(vGround.y * 17.0 - vHigh * 11.0 + sin(vGround.x * 11.0))) * 0.008;
     float dsV = dsLamp + dsBrush * step(0.02, dsLamp);
     float dsW = fwidth(dsV) * 0.6 + 0.012;
-    float dsSky = smoothstep(0.3, 0.5, dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)));
+    float dsSky = smoothstep(0.3, 0.5, dot(normal, viewMatrix[1].xyz));
     // Pale things, bone and paper, would glare next to a flame or in the shaft.
     float dsGlare = smoothstep(0.14, 0.5, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)));
     vec3 dsTint = mix(mix(vec3(1.0), uEmbers, dsHue.x), uCaps, dsHue.y);
@@ -257,7 +257,17 @@ export function lampShader(
     vec2 dsAt = vGround + vec2(vHigh * 0.7, vHigh * 0.4);
     float dsPart = sin(dsAt.x * 0.78 + sin(dsAt.y * 0.61) * 1.5) + sin(dsAt.y * 0.92 + sin(dsAt.x * 0.53 + 1.7) * 1.4) + dsBrush * 5.0;
     if (uFine > 0.5) dsPart += 0.5 * sin(dsAt.x * 1.9 + dsAt.y * 0.7 + sin(dsAt.y * 2.3));
-    dsLight *= mix(0.45, 1.12, smoothstep(-0.7, 0.4, dsPart));
+    dsLight *= mix(0.6, 1.12, smoothstep(-0.7, 0.4, dsPart));
+    // A little more falls from above on the left: without it, every stone out of the light is flat.
+    float dsOver = dot(normal, viewMatrix[1].xyz) - normal.x * 0.3;
+    dsLight *= mix(clamp(1.0 + 1.1 * dsOver, 0.5, 1.7), 1.0, dsSky);
+    #ifdef BLOCKS
+      // Light tells the blocks of a wall apart; out of it, their own tones must, so those count for more
+      // there. The foot of a wall is darker (dungeon.ts), which is not the blocks' doing. 0.2 is how light
+      // the dungeon's blocks are on average: a biome with paler or darker walls needs its own.
+      float dsOwn = dot(vColor.rgb, vec3(0.3, 0.59, 0.11)) / (0.4 + 0.6 * clamp(vHigh * 2.7, 0.0, 1.0));
+      dsLight *= mix(clamp(pow(dsOwn / 0.20, 1.3), 0.55, 1.6), 1.0, dsSky);
+    #endif
     dsLight += uNightUp * 2.2 * dsEdge;
     dsLight = mix(dsLight, uLamp * dsTint * (0.62 + 0.75 * dsV), smoothstep(0.2 - dsW, 0.2 + dsW, dsV));
     dsLight = mix(dsLight, uHot * dsTint * (0.7 + 0.45 * dsV) * (1.0 - 0.45 * dsGlare), smoothstep(0.5 - dsW, 0.5 + dsW, dsV));

@@ -66,6 +66,17 @@ Each step hides the faults of the one after it, so go in this order.
 - Carve the height first and paint from it, then bake: `node look/bake.mjs slabs`.
   Look at any floor in any room with `/look/?scene=<room id>&floor=cobbles`.
 - Stone colours are nearly neutral; the lamp makes them gold.
+- Walls are built of blocks, not of bricks: a course is about 0.7 high and a block about
+  twice as long, some as high as two courses. `blocks` in `masonry.ts` lays them along the
+  whole straight line of a wall, so one block runs over several hex sides. Even, level
+  courses of small stones look like a garden wall.
+- Some stand out, some are set back, a few are missing or have lost a corner: at most
+  0.065 out, or they swallow the flat pillars.
+- What no lamp reaches is a dim brown (`dark.up` and `dark.side` of the look), lit a little
+  from above on the left, so that every block still has a shape. About half of a room as
+  seen on screen should lie between 10% and 25% brightness; the haze outside stays dark.
+- In the dark, the tones of neighbouring blocks differ more than in the light (`BLOCKS` in
+  `lamplight.ts`), or a wall out of the light is one flat shape.
 - About one slab in five is broken. A crack never crosses a joint.
 - There are three floors, and a room names its own (`floor` in `rooms.json`).
   Slabs: halls and corridors, laid with care. Cobbles: where people worked and

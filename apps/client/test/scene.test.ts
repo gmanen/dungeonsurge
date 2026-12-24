@@ -29,6 +29,7 @@ import {
   WALL_HEIGHT,
   wallMount,
 } from "../src/scene/dungeon.ts";
+import { blocks } from "../src/scene/masonry.ts";
 import { PALE, struckLook } from "../src/scene/struck.ts";
 import { createFogField } from "../src/scene/shade.ts";
 import { BODY_NAMES, createFigure } from "../src/scene/figure.ts";
@@ -290,6 +291,33 @@ describe("stretches of wall", () => {
   it("end at a gap and at a step in the wall", () => {
     expect(stretches([side(0, 1), side(2, 3)])).toHaveLength(2);
     expect(stretches([side(0, 1), side(1, 2, 1.5)])).toHaveLength(2);
+  });
+});
+
+describe("blocks of a wall", () => {
+  const line = 215;
+  const high = 0.68;
+  it("are the same whichever part of the wall asks: they run on from face to face", () => {
+    for (let course = 0; course < 6; course++) {
+      const inside = (runs: ReturnType<typeof blocks>) =>
+        runs.filter((r) => r.to > 2 && r.from < 3).map((r) => [r.from, r.to, r.tall]);
+      const near = inside(blocks(line, course, high, 2, 3));
+      expect(near.length).toBeGreaterThan(0);
+      expect(inside(blocks(line, course, high, -4, 9))).toEqual(near);
+    }
+  });
+  it("fill each course, tall ones both of theirs, with no slivers", () => {
+    let tall = 0;
+    for (let course = 0; course < 20; course += 2) {
+      const lower = blocks(line, course, high, 0, 20).filter((r) => r.from < 20 && r.to > 0);
+      const over = lower.filter((r) => r.tall);
+      const upper = blocks(line, course + 1, high, 0, 20).filter((r) => r.from < 20 && r.to > 0);
+      tall += over.length;
+      for (const r of [...lower, ...upper]) expect(r.to - r.from).toBeGreaterThan(0.3);
+      const both = [...upper, ...over].sort((p, q) => p.from - q.from);
+      both.slice(1).forEach((r, i) => expect(r.from).toBeCloseTo(both[i]!.to));
+    }
+    expect(tall).toBeGreaterThan(5);
   });
 });
 
