@@ -31,35 +31,36 @@ two front ends of the same `core`; neither depends on the other.
 
 The data files, each under the same key in `Content`:
 
-| File               | What                                                                                                                                                                                                             |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `stats.json`       | The six stats.                                                                                                                                                                                                   |
-| `rarities.json`    | Item rarities: affix counts, `dropWeight` (chance of a looted item's rarity), extra `salvage` materials.                                                                                                         |
-| `slots.json`       | Equipment slots.                                                                                                                                                                                                 |
-| `jobs.json`        | The job tree.                                                                                                                                                                                                    |
-| `skills.json`      | Every skill: active (`move`, and for companions and monsters `use`: when they use it) or `passive`.                                                                                                              |
-| `statuses.json`    | Temporary conditions on a unit: `polarity`, yes-or-no `flags` (root, stun, taunt, hidden), `rules`, and the `callouts` companions say when they lay one or follow up on it.                                      |
-| `terrains.json`    | Ground set on fire, frozen or charged: what it does to who stands on it, how two of them react.                                                                                                                  |
-| `looks.json`       | The kinds of magic and blows as they are drawn: the shape their effects are cut out as and three colours. Every move names one in `look`.                                                                        |
-| `affixes.json`     | Item affixes.                                                                                                                                                                                                    |
-| `items.json`       | Item bases, with the `salvage` materials each gives when disassembled.                                                                                                                                           |
-| `monsters.json`    | Monster kinds: stats, attack, skills, how they fight, their look.                                                                                                                                                |
-| `encounters.json`  | Fights: the room, where the player's party and the monsters start, `waves` that come later, elites (D14), recommended party level.                                                                               |
-| `presets.json`     | Ready-made builds for the player's character.                                                                                                                                                                    |
-| `companions.json`  | The people who can come along, one entry each: look, `personality`, fighting style, build, what is `special` about them, voice `lines` and `bonds`.                                                              |
-| `parties.json`     | Parties of four: a preset and three companions.                                                                                                                                                                  |
-| `materials.json`   | Crafting materials, each of a rarity (D12, D13): looted or salvaged from gear.                                                                                                                                   |
-| `supplies.json`    | What a party carries and uses up in a run (D16): heal, rest, survey.                                                                                                                                             |
-| `loot.json`        | Loot tables: rolls and weighted entries (an item, a material, a supply, nothing).                                                                                                                                |
-| `interests.json`   | What companions take an interest in while exploring (books, shiny things...): lines with `{name}` and `{prop}`. Flavour only.                                                                                    |
-| `idles.json`       | What companions do at rest while exploring (sit, stretch, warm their hands): `action`, `seconds`, `everyone` or only those with the habit, `warmth` for what is done beside a `warm` prop. Only to be looked at. |
-| `props.json`       | Things standing on a hex: blocks move or sight, `light` radius, `chest` loot table or `camp` (one free rest), `warm` (a fire), `interests`, placeholder glyph.                                                   |
-| `biomes.json`      | The look of a kind of place: floor and wall colours, weighted props, props per room, light props, share of lit rooms, corridor lights, corridor width.                                                           |
-| `rooms.json`       | Room templates: `radius` range, encounter pool, fight loot, `chest` (a prop and a chance), `camp` (a prop), `furniture` set out by hand (offsets from the middle; one hex outside hangs in the wall), boss flag. |
-| `territories.json` | How runs are generated: `biome`, main `path` (`legs`, `roomsPerLeg`), side paths (`branches`), entrance, forced rooms (`farthest`, `middle`, `near`, `branch`), filler, `loops`, starting supplies.              |
-| `combat.json`      | How fights feel: ticks, the dodge, turns to strike, answers and openings, how companions think (`minds`), weapon `styles`, `moves`.                                                                              |
-| `sounds.json`      | Which sound plays when: takes, volumes, what each move sounds like.                                                                                                                                              |
-| `rules.json`       | Tuning numbers: combat formulas, loadout limit, elite bonuses, the run (`run`: clock, XP, injuries; `run.explore`: torch, sight, monster sight, escape, follow, companion roaming and props, walk factor).       |
+| File               | What                                                                                                                                                                                                                                                                                                                                                                                       |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `stats.json`       | The six stats.                                                                                                                                                                                                                                                                                                                                                                             |
+| `rarities.json`    | Item rarities: affix counts, `dropWeight` (chance of a looted item's rarity), extra `salvage` materials.                                                                                                                                                                                                                                                                                   |
+| `slots.json`       | Equipment slots.                                                                                                                                                                                                                                                                                                                                                                           |
+| `jobs.json`        | The job tree.                                                                                                                                                                                                                                                                                                                                                                              |
+| `skills.json`      | Every skill: active (`move`, and for companions and monsters `use`: when they use it) or `passive`.                                                                                                                                                                                                                                                                                        |
+| `statuses.json`    | Temporary conditions on a unit: `polarity`, yes-or-no `flags` (root, stun, taunt, hidden), `rules`, and the `callouts` companions say when they lay one or follow up on it.                                                                                                                                                                                                                |
+| `terrains.json`    | Ground set on fire, frozen or charged: what it does to who stands on it, how two of them react.                                                                                                                                                                                                                                                                                            |
+| `looks.json`       | The kinds of magic and blows as they are drawn: the shape their effects are cut out as and three colours. Every move names one in `look`.                                                                                                                                                                                                                                                  |
+| `affixes.json`     | Item affixes.                                                                                                                                                                                                                                                                                                                                                                              |
+| `items.json`       | Item bases, with the `salvage` materials each gives when disassembled.                                                                                                                                                                                                                                                                                                                     |
+| `monsters.json`    | Monster kinds: stats, attack, skills, how they fight, their look.                                                                                                                                                                                                                                                                                                                          |
+| `arenas.json`      | What the place of a single fight is made of: `floor`, `tall`, `arches` in the back walls, a `fire`, what `blocks` the way, the `corners`.                                                                                                                                                                                                                                                  |
+| `encounters.json`  | Fights: the `arena` and its size, where the player's party and the monsters start, `waves` that come later, elites (D14), recommended party level.                                                                                                                                                                                                                                         |
+| `presets.json`     | Ready-made builds for the player's character.                                                                                                                                                                                                                                                                                                                                              |
+| `companions.json`  | The people who can come along, one entry each: look, `personality`, fighting style, build, what is `special` about them, voice `lines` and `bonds`.                                                                                                                                                                                                                                        |
+| `parties.json`     | Parties of four: a preset and three companions.                                                                                                                                                                                                                                                                                                                                            |
+| `materials.json`   | Crafting materials, each of a rarity (D12, D13): looted or salvaged from gear.                                                                                                                                                                                                                                                                                                             |
+| `supplies.json`    | What a party carries and uses up in a run (D16): heal, rest, survey.                                                                                                                                                                                                                                                                                                                       |
+| `loot.json`        | Loot tables: rolls and weighted entries (an item, a material, a supply, nothing).                                                                                                                                                                                                                                                                                                          |
+| `interests.json`   | What companions take an interest in while exploring (books, shiny things...): lines with `{name}` and `{prop}`. Flavour only.                                                                                                                                                                                                                                                              |
+| `idles.json`       | What companions do at rest while exploring (sit, stretch, warm their hands): `action`, `seconds`, `everyone` or only those with the habit, `warmth` for what is done beside a `warm` prop. Only to be looked at.                                                                                                                                                                           |
+| `props.json`       | Things standing on a hex: blocks move or sight, `light` radius, `chest` loot table or `camp` (one free rest), `warm` (a fire), `interests`, placeholder glyph.                                                                                                                                                                                                                             |
+| `biomes.json`      | The look of a kind of place: floor and wall colours, weighted props, props per room, light props, share of lit rooms, corridor lights, corridor width.                                                                                                                                                                                                                                     |
+| `rooms.json`       | Room templates: `radius` range, encounter pool, fight loot, `chest` (a prop and a chance, and `at` for its own place), `camp` (a prop), `furniture` set out by hand (offsets from the middle; one hex outside hangs in the wall), `floor` (`slabs`, `cobbles` or `broken`; slabs unless named), `tall` (higher walls), `again` (the room a run gets instead every second time), boss flag. |
+| `territories.json` | How runs are generated: `biome`, main `path` (`legs`, `roomsPerLeg`), side paths (`branches`), entrance, forced rooms (`farthest`, `middle`, `near`, `branch`), filler, `loops`, starting supplies.                                                                                                                                                                                        |
+| `combat.json`      | How fights feel: ticks, the dodge, turns to strike, answers and openings, how companions think (`minds`), weapon `styles`, `moves`.                                                                                                                                                                                                                                                        |
+| `sounds.json`      | Which sound plays when: takes, volumes, what each move sounds like.                                                                                                                                                                                                                                                                                                                        |
+| `rules.json`       | Tuning numbers: combat formulas, loadout limit, elite bonuses, the run (`run`: clock, XP, injuries; `run.explore`: torch, sight, monster sight, escape, follow, companion roaming and props, walk factor).                                                                                                                                                                                 |
 
 Adding a data file: JSON in `data/`, schema in `schemas/`, key in
 `ContentSchema` and `rawContent`, map in `lookup.ts`, id set in
@@ -518,7 +519,8 @@ the client needs to know something about the rules, add a query to `core`.
     Screens describe each frame anew (`figure(key, spec, state)`,
     `fire(...)`). It has four levels of quality: it starts at the simplest
     without a graphics card and steps down when frames lag. `?quality=0`
-    (best) to `3` in the address fixes the level.
+    (best) to `3` in the address fixes the level. A phone's small screen gets
+    at least so many pixels (`least`), or the simple levels would be a blur there.
   - Getting ready (`Stage.prepare`, called by every screen through
     `ArenaRenderer.prepare` once its canvas is in place): shaders, textures and
     character models take seconds the first time, so they are made behind a
@@ -545,7 +547,7 @@ the client needs to know something about the rules, add a query to `core`.
     roughness, height), loaded from `public/surfaces`. They are made in code
     ahead of time: `look/carve.ts` carves the height first and paints from it,
     so cracks are grooves in their stone. After a change there, run
-    `node look/bake.mjs` while `pnpm dev` runs. The floor's joints have real
+    `node look/bake.mjs` while `pnpm dev` runs, then `python3 tools/surfaces.py`. The floor's joints have real
     depth in the shader (`lay`). Walls are laid block by block
     (`layWall`), and every `box` given to `SceneryBuilder` as stone or wood
     becomes a hewn block or a board.
@@ -673,16 +675,24 @@ the client needs to know something about the rules, add a query to `core`.
   - `input.ts` (pure): the keys, by physical place (`KeyboardEvent.code`), so
     Z Q S D on AZERTY walk; hold the left button to attack, 1 to 5 for
     skills, Space dodges, Esc or P pauses.
-  - `view.ts`: what each event looks and sounds like, the bar with health and
-    skills, companions' cards. `renderer.ts` draws figures and ground,
-    `warnings.ts` where enemy blows will land and how soon, on ground that
-    `dangerOf` in core works out from the rules' own tests (reach, walls,
-    cover), so that feet inside the edge are always in danger. `overlay.ts`
-    draws long spells, raised shields, openings and speech. `words.ts` (pure) puts things in
+  - `view.ts`: what each event looks and sounds like, the skills. Each has a
+    symbol chosen from its move's data (`symbols.ts`), so a new skill has one.
+    `renderer.ts` draws figures and ground, `warnings.ts` where enemy blows
+    will land and how soon, on ground that `dangerOf` in core works out from
+    the rules' own tests (reach, walls, cover), so that feet inside the edge
+    are always in danger. `overlay.ts` draws long spells, raised shields,
+    openings and speech. `words.ts` (pure) puts things in
     words.
   - `screen.ts` is a single fight in a room of its own, `end.ts` its end
     (D25: it says why the fight was lost), `pause.ts` the pause panel with the
     controls and the volumes, shared with runs.
+- **Look of the interface**. `play.css` dresses everything on screen while
+  playing (`.play`): leather for what holds things, paper for what is to be
+  read or pressed now. Its uneven frames are drawn by `tools/ui/build.py`
+  into `src/ui`. Titles are in Grenze, the rest in Alegreya Sans (both SIL
+  Open Font License, from `@fontsource`). All sizes follow `--u`: a phone held
+  sideways has the same interface, smaller. The setup screen and the editors
+  keep the plain look of `style.css`.
 - **Dungeon run or single fight (M2)** (`setup/model.ts`). `SetupModel.kind`
   is `"run"` (the default: a territory from `territories.json`, the same party
   slots and seed, "Start the run") or `"fight"` (one encounter). A link with an `encounter` is a single fight. `setupProblems` asks a
@@ -720,14 +730,24 @@ the client needs to know something about the rules, add a query to `core`.
     source: the run stays the truth. Monsters where the party cannot see are
     hidden (`hiddenUnits`). `fightStarted` and `fightJoined` say who has
     spotted the party. When the fight ends the view is taken down.
-  - _Panels_ (`run/panels.ts`, `run/status.ts`, collapsible sides). Party
+  - _What is on screen_. Exploring: the party's cards (`fight/cards.ts`, the
+    same in a fight: portrait, name, health, what a companion is doing), the
+    auto-map with the room and the dungeon clock, the name of a room for three
+    seconds when the party walks in, the last line of the log for four. A
+    fight: the cards, the skills, what must be read now. The hints on keys show
+    until the party has walked a little, and in the first fight; the pause
+    panel always has them. Portraits are taken of the figures themselves
+    (`stage.portrait`), again when the gear changes.
+  - _The party's things_ (`run/panels.ts`, `run/status.ts`), behind "Party and
+    pack" or a click on a card: they open over the dungeon, which stands still
+    until Esc or P closes them. Party
     (HP from `memberMaxHp`, downed, injuries, XP, a heal per member, gear
     with "Take off"), supplies (a heal asks who; rest; "Survey this room")
     and pack (items by `itemLabel`, "Equip on...", "Disassemble",
     materials, survey data); during a fight they are off with a sentence
-    (`packLocked`). The top bar: the room where the leader stands
-    (`whereText`, "A corridor" between rooms), the dungeon clock,
-    pause, and "Leave the dungeon" (off in a fight).
+    (`packLocked`). Under the map: where the leader stands
+    (`whereText`, "A corridor" between rooms), the log, pause, and "Leave the
+    dungeon". "Abandon run" and the seed are in the pause panel.
     Props next to the leader offer a button (`propOffers`: "Open the
     chest", "Rest at the old campfire") that sends `useProp`. The auto-map
     (`run/minimap.ts`) draws explored floor, brighter where seen.

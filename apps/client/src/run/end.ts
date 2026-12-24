@@ -111,7 +111,7 @@ export function openRunEndScreen(options: RunEndOptions): { close(): void } {
   );
   const element = h(
     "div",
-    { class: "run-end-screen" },
+    { class: "play run-end-screen" },
     h(
       "div",
       { class: `end-card run-end outcome-${summary.outcome ?? "none"}` },

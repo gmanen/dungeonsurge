@@ -71,7 +71,7 @@ const CUTS: ReadonlyArray<readonly [wide: number, deep: number, often: number]> 
 ];
 
 /** Slabs of all sizes fitted together, so that no joint runs far. */
-function laySlabs(): Slab[] {
+export function laySlabs(seed: number): Slab[] {
   const n = FLOOR_CELLS;
   const taken = new Set<number>();
   const cell = (x: number, y: number) => (y % n) * n + (x % n);
@@ -84,14 +84,14 @@ function laySlabs(): Slab[] {
           cell(x + (i % wide), y + Math.floor(i / wide)),
         );
       const fit = CUTS.filter(([w, d]) => cells(w, d).every((c) => !taken.has(c)));
-      let roll = hash(x, y, FLOOR_SEED) * fit.reduce((sum, [, , often]) => sum + often, 0);
+      let roll = hash(x, y, seed) * fit.reduce((sum, [, , often]) => sum + often, 0);
       const [wide, deep] = fit.find(([, , often]) => (roll -= often) < 0) ?? fit[0]!;
       for (const c of cells(wide, deep)) taken.add(c);
       slabs.push([x, y, wide, deep]);
     }
   return slabs;
 }
-export const FLOOR_SLABS: readonly Slab[] = laySlabs();
+export const FLOOR_SLABS: readonly Slab[] = laySlabs(FLOOR_SEED);
 
 /** How a stone has broken: into so many pieces, of which perhaps one is gone. */
 interface Break {
@@ -115,6 +115,9 @@ const breakOf = (slab: number, ruin: Ruin): Break | null => {
 };
 
 export const FLOOR_RUIN: Ruin = { whole: 0.78, split: 0.12, three: 0.06 };
+/** The same for a floor long given up: other slabs, few of them whole. */
+export const BROKEN_SEED = 47;
+export const BROKEN_RUIN: Ruin = { whole: 0.4, split: 0.24, three: 0.18 };
 /** Tiles of the floor's surface per scene unit. */
 export const FLOOR_TILES = 0.135;
 

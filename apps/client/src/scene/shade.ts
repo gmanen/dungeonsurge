@@ -19,6 +19,7 @@ import {
 import type { Hex } from "@dungeonsurge/core";
 import { celLine, celShader, createGlow, type CelKind, type Glow } from "./cel.ts";
 import { keepDarks, lampShader, type Shaft } from "./lamplight.ts";
+import { createMurk, MURK, type Murk } from "./murk.ts";
 import { FIGURE_TURN } from "./turns.ts";
 
 export interface FogField {
@@ -54,7 +55,11 @@ export interface FigureShade {
 /** Values glide at this rate per second. */
 const GLIDE = 7;
 
-export function createFogField(shaft: Shaft, glow: Glow = createGlow()): FogField {
+export function createFogField(
+  shaft: Shaft,
+  murk: Murk = createMurk(),
+  glow: Glow = createGlow(),
+): FogField {
   let data = new Uint8Array(4);
   let shown = new Float32Array(2);
   let wanted = new Float32Array(2);
@@ -125,6 +130,7 @@ export function createFogField(shaft: Shaft, glow: Glow = createGlow()): FogFiel
       if (extras) material.userData.turn = FIGURE_TURN;
       material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
         Object.assign(shader.uniforms, { uFog, uFogOn, uFogGrid, uMemory });
+        Object.assign(shader.uniforms, { uMurkView: murk.view, uMurkMiddle: murk.middle });
         const place = !extras && material instanceof MeshLambertMaterial;
         if (place) lampShader(shader, shaft);
         if (extras) Object.assign(shader.uniforms, { uFade: extras.fade });
@@ -186,6 +192,7 @@ export function createFogField(shaft: Shaft, glow: Glow = createGlow()): FogFiel
             uniform float uFogOn;
             uniform vec4 uFogGrid;
             uniform vec3 uMemory;
+            ${MURK}
             ${extras ? "uniform float uFade; varying float vGlow; uniform float uFlat; uniform float uLit;" : ""}
             ${inked ? "varying vec3 vInk;" : ""}
             ${edge ? "uniform vec4 uEdge;" : ""}`,
@@ -214,7 +221,9 @@ export function createFogField(shaft: Shaft, glow: Glow = createGlow()): FogFiel
               float q = vGround.x / 1.7320508 - r * 0.5;
               vec4 fog = texture2D(uFog, (vec2(q, r) - uFogGrid.xy + 0.5) / uFogGrid.zw);
               vec3 memory = uMemory * dot(outgoingLight, vec3(0.3, 0.59, 0.11));
-              outgoingLight = mix(memory, outgoingLight, fog.g) * fog.r;
+              outgoingLight = mix(memory, outgoingLight, fog.g);
+              // Most of the picture is in full sight: the haze is worked out only where it shows.
+              if (fog.r < 0.999) outgoingLight = mix(dsMurk(), outgoingLight, fog.r);
             }
             #include <opaque_fragment>`,
           );

@@ -1,6 +1,7 @@
 /**
- * Makes the pictures in public/surfaces from look/carve.ts, while `pnpm dev`
- * runs: `node look/bake.mjs [kind...]` (slabs, rock, rubble, timber, iron).
+ * Makes the pictures of the surfaces from look/carve.ts, while `pnpm dev` runs,
+ * without loss, in look/baked. `tools/surfaces.py` then packs them into
+ * public/surfaces. `node look/bake.mjs [kind...]` (slabs, cobbles, broken, rock, rubble, timber, iron).
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -8,9 +9,11 @@ import { chromium } from "playwright-core";
 
 const asked = process.argv.slice(2);
 const kinds =
-  asked.length > 0 ? asked : ["slabs", "rock", "rubble", "timber", "iron", "grain", "cloth"];
+  asked.length > 0
+    ? asked
+    : ["slabs", "cobbles", "broken", "rock", "rubble", "timber", "iron", "grain", "cloth"];
 const origin = process.env.LOOK_URL ?? "http://localhost:5173";
-const folder = fileURLToPath(new URL("../public/surfaces/", import.meta.url));
+const folder = fileURLToPath(new URL("./baked/", import.meta.url));
 mkdirSync(folder, { recursive: true });
 const browser = await chromium.launch({
   channel: "chrome",
@@ -41,8 +44,8 @@ try {
   for (const { kind, baked } of made)
     for (const [part, url] of Object.entries(baked)) {
       const data = Buffer.from(url.slice(url.indexOf(",") + 1), "base64");
-      writeFileSync(`${folder}${kind}-${part}.webp`, data);
-      console.log(`${kind}-${part}.webp: ${Math.round(data.length / 1024)} kB`);
+      writeFileSync(`${folder}${kind}-${part}.png`, data);
+      console.log(`${kind}-${part}.png: ${Math.round(data.length / 1024)} kB`);
     }
 } finally {
   await browser.close();

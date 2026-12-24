@@ -49,7 +49,7 @@ function checkUses(
   }
 }
 
-/** Monsters and encounters. */
+/** Monsters, encounters and their arenas. */
 export const checkMonsters: Checker = ({ c, err, ids, checkStatMap }) => {
   const skills = new Map(c.skills.map((s) => [s.id, s]));
   const monsters = new Map(c.monsters.map((m) => [m.id, m]));
@@ -67,8 +67,22 @@ export const checkMonsters: Checker = ({ c, err, ids, checkStatMap }) => {
     checkUses(err, where, m.skills, skills);
   }
 
+  const props = new Map(c.props.map((p) => [p.id, p]));
+  for (const a of c.arenas) {
+    const where = `arenas.${a.id}`;
+    for (const id of [...Object.values(a.arches), a.fire, ...a.blocks, ...Object.values(a.corners)])
+      if (!props.has(id)) err(`${where}: unknown prop "${id}"`);
+    // Nobody walks there in the rules, so it must look like it.
+    for (const id of [a.fire, ...a.blocks])
+      if (props.get(id)?.blocksMove === false)
+        err(`${where}: "${id}" stands in the way, but one can walk through that prop`);
+    if (props.get(a.fire) && !props.get(a.fire)?.light)
+      err(`${where}: its fire "${a.fire}" gives no light`);
+  }
+
   for (const e of c.encounters) {
     const where = `encounters.${e.id}`;
+    if (!ids.arenas.has(e.arena)) err(`${where}: unknown arena "${e.arena}"`);
     const blocked = new Set(e.blocked.map(key));
     const taken = new Set<string>();
     const place = (what: string, h: { q: number; r: number }) => {

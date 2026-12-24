@@ -1,14 +1,22 @@
 /// <reference types="node" />
 /** The 3D view: its maths, and that every look named in the data has a model. */
 import { readdirSync, readFileSync, statSync } from "node:fs";
+import { inflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { Euler, Vector3 } from "three";
 import { readyBuilds, loadContent } from "@dungeonsurge/content";
-import { createRng, hexKey, type Hex } from "@dungeonsurge/core";
+import {
+  createRng,
+  generateDungeon,
+  hexDistance,
+  hexKey,
+  hexNeighbors,
+  type Hex,
+} from "@dungeonsurge/core";
 import { hexToPixel, pixelToHex } from "../src/layout.ts";
 import { characterFigure, jobColors, monsterFigure } from "../src/scene/appearance.ts";
+import { drains, isLowWall, openings, WALL_HEIGHT, wallMount } from "../src/scene/dungeon.ts";
 import { PALE, struckLook } from "../src/scene/struck.ts";
-import { isLowWall, WALL_HEIGHT, wallMount } from "../src/scene/dungeon.ts";
 import { BODY_NAMES } from "../src/scene/figure.ts";
 import { ACTIVITIES, activityOf, FRAME, limb, type Activity } from "../src/scene/idles.ts";
 import { createFrameList } from "../src/scene/frames.ts";
@@ -34,14 +42,16 @@ import {
   partNames,
   pickParts,
 } from "../src/scene/models/kit.ts";
+import { RECESS_MODELS } from "../src/scene/models/recesses.ts";
+import { CORRIDOR_KINDS, placedRecesses, recesses } from "../src/scene/recesses.ts";
 import { unsqueeze } from "../src/scene/models/squeezed.ts";
 import { chanceLook, FIRST_LOOK } from "../src/wardrobe/looks.ts";
 import { isHeld } from "../src/scene/models/gear.ts";
 import { HAIR_STYLES, WORN_MODELS } from "../src/scene/models/humanoid.ts";
 import { LITTER } from "../src/scene/models/wear.ts";
-import { PROP_MODELS, WALL_DRESSING } from "../src/scene/models/props.ts";
-import { BOOKS, type PropModel, type SceneryBuilder } from "../src/scene/models/scenery.ts";
-import { readWorn } from "../src/scene/models/worn.ts";
+import { PROP_MODELS, UNKNOWN_PROP, WALL_DRESSING } from "../src/scene/models/props.ts";
+import { BOOKS, SceneryBuilder, type PropModel } from "../src/scene/models/scenery.ts";
+import { packedIn, readWorn } from "../src/scene/models/worn.ts";
 import { floorSlab } from "../src/scene/textures.ts";
 import { separate } from "../src/scene/hud.ts";
 import {
@@ -203,6 +213,100 @@ describe("the floor's slabs", () => {
   });
 });
 
+describe("drains in the floor", () => {
+  it("are one to a room at most, on slabs, and never two in sight", () => {
+    const content = loadContent();
+    let all = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const { map } = generateDungeon(content, "upper-warrens", createRng(seed));
+      const rooms = Object.values(map.rooms).map((r) => ({
+        hexes: r.hexes,
+        floor: content.rooms.find((t) => t.id === r.template)?.floor,
+      }));
+      const found = drains(new Set(map.floor), rooms);
+      all += found.length;
+      const lies = found.map((d) => hexKey(pixelToHex(d.x, d.z, 1)));
+      for (const room of rooms) {
+        const here = lies.filter((key) => room.hexes.includes(key)).length;
+        expect(here).toBeLessThanOrEqual(room.floor && room.floor !== "slabs" ? 0 : 1);
+      }
+      for (const [i, a] of found.entries())
+        for (const b of found.slice(i + 1))
+          expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(14);
+    }
+    expect(all).toBeGreaterThan(12);
+  });
+});
+
+describe("openings of rooms", () => {
+  it("have a pier in the wall at each side, and stones across the floor between them", () => {
+    const content = loadContent();
+    let gates = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const { map } = generateDungeon(content, "upper-warrens", createRng(seed));
+      const floor = new Set(map.floor);
+      const { jambs, sills } = openings(floor, Object.values(map.rooms));
+      gates += jambs.length / 2;
+      for (const { wall, x, z } of jambs) {
+        expect(floor.has(hexKey(wall))).toBe(false);
+        // Its middle is in the rock: nobody walks through it.
+        expect(floor.has(hexKey(pixelToHex(x, z, 1)))).toBe(false);
+      }
+      for (const { x, z } of sills) expect(floor.has(hexKey(pixelToHex(x, z, 1)))).toBe(true);
+      // Every sill lies between two piers that are not far off.
+      for (const s of sills)
+        expect(
+          jambs.filter((j) => Math.hypot(j.x - s.x, j.z - s.z) < 8).length,
+        ).toBeGreaterThanOrEqual(2);
+    }
+    expect(gates).toBeGreaterThan(12 * 6);
+  });
+});
+
+describe("recesses in corridors", () => {
+  it("open into rock beside a corridor, apart from each other, and lead nowhere", () => {
+    const content = loadContent();
+    const models = new Set<string>();
+    for (let seed = 1; seed <= 12; seed++) {
+      const { map } = generateDungeon(content, "upper-warrens", createRng(seed));
+      const floor = new Set(map.floor);
+      const rooms = new Set(Object.values(map.rooms).flatMap((r) => r.hexes));
+      const hung = new Set(map.props.map((p) => hexKey(p.hex)).filter((k) => !floor.has(k)));
+      const found = recesses(floor, rooms, hung);
+      expect(found.length).toBeGreaterThan(2);
+      expect(recesses(floor, rooms, hung)).toEqual(found);
+      for (const [i, { hex, front, model }] of found.entries()) {
+        models.add(model);
+        expect(floor.has(hexKey(hex)) || hung.has(hexKey(hex))).toBe(false);
+        expect(floor.has(front) && !rooms.has(front)).toBe(true);
+        // Every floor it touches is the corridor's.
+        const beside = hexNeighbors(hex).map(hexKey);
+        expect(beside).toContain(front);
+        expect(beside.some((key) => rooms.has(key))).toBe(false);
+        for (const other of found.slice(i + 1))
+          expect(hexDistance(hex, other.hex)).toBeGreaterThan(3);
+      }
+    }
+    expect([...models].sort()).toEqual([...CORRIDOR_KINDS].sort());
+  });
+});
+
+describe("an arch in the wall of a room", () => {
+  it("opens the wall it is put in, and only what is put in a wall", () => {
+    const floor = new Set(["0,0", "1,0", "0,1", "1,1"]);
+    const arch = { model: "book-arch", hex: { q: 1, r: -1 } };
+    const [found, ...more] = placedRecesses(floor, [
+      arch,
+      { model: "book-arch", hex: { q: 0, r: 0 } },
+      { model: "wall-torch", hex: { q: 0, r: -1 } },
+    ]);
+    expect(more).toEqual([]);
+    expect(found).toMatchObject(arch);
+    expect(floor.has(found!.front)).toBe(true);
+    expect(hexNeighbors(arch.hex).map(hexKey)).toContain(found!.front);
+  });
+});
+
 describe("a wall torch", () => {
   const room = new Set(["0,0", "1,0", "0,1", "1,1", "-1,1"]);
   const isFloor = (h: Hex) => room.has(hexKey(h));
@@ -258,13 +362,34 @@ describe("looks", () => {
       expect(BODY_NAMES, id).toContain(figure.body);
       for (const model of figure.gear) expect(wearable(model), `${id}: ${model}`).toBe(true);
     }
-    for (const prop of content.props) expect(Object.keys(PROP_MODELS)).toContain(prop.model);
+    for (const prop of content.props)
+      expect(Object.keys({ ...PROP_MODELS, ...RECESS_MODELS })).toContain(prop.model);
     for (const preset of readyBuilds(content))
       if (preset.appearance) expect(HAIR_STYLES, preset.id).toContain(preset.appearance.hair);
   });
 
-  it("every shaped prop a model asks for is in the file, and small enough", () => {
+  it("the shaped props travel in a file any host knows: glTF, whose lengths are right", () => {
     const file = readFileSync(new URL("../public/props/worn.glb", import.meta.url));
+    expect(file.toString("latin1", 0, 4)).toBe("glTF");
+    expect(file.readUInt32LE(8)).toBe(file.length);
+    const text = file.readUInt32LE(12);
+    expect(28 + text + file.readUInt32LE(20 + text)).toBe(file.length);
+    expect(JSON.parse(file.toString("utf8", 20, 20 + text)).asset.version).toBe("2.0");
+  });
+
+  it("a prop whose shapes did not come is known to be empty: a box stands in for it", () => {
+    const b = new SceneryBuilder();
+    PROP_MODELS["crate-stack"]!.build(b, 0);
+    expect(b.empty).toBe(true);
+    UNKNOWN_PROP.build(b, 0);
+    expect(b.empty).toBe(false);
+  });
+
+  it("every shaped prop a model asks for is in the file, and small enough", () => {
+    const { buffer } = Uint8Array.from(
+      readFileSync(new URL("../public/props/worn.glb", import.meta.url)),
+    );
+    const file = inflateSync(packedIn(buffer));
     const props = readWorn(file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
     const asked = new Set(Array.from({ length: BOOKS }, (_, i) => `book-${i}`));
     // Takes every part and only notes the shaped ones.
@@ -272,7 +397,7 @@ describe("looks", () => {
       add: () => b,
       worn: (name: string) => (asked.add(name), b),
     } as unknown as SceneryBuilder;
-    for (const model of Object.values<PropModel>(PROP_MODELS)) {
+    for (const model of Object.values<PropModel>({ ...PROP_MODELS, ...RECESS_MODELS })) {
       for (let i = 0; i < (model.variants ?? 1); i++) model.build(b, i);
       model.used?.(b);
     }

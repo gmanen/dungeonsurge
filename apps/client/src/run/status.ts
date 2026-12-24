@@ -37,6 +37,12 @@ export function whereText(content: Content, state: RunState): string {
   return room ? roomName(content, state, room) : "A corridor";
 }
 
+/** Whether the leader stands in a room, not in a corridor. */
+export function inRoom(state: RunState): boolean {
+  const leader = state.party[0];
+  return !!leader && roomAt(state, worldToHex(leader.pos)) !== null;
+}
+
 /**
  * Why the pack, the gear and the supplies cannot be used now, in a
  * sentence; null when they can (out of combat, the run going on).

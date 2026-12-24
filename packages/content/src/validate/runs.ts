@@ -173,6 +173,15 @@ export const checkRuns: Checker = ({ c, err, ids }) => {
       else if (!prop.chest) err(`${where}: chest prop "${room.chest.prop}" cannot be opened`);
       if (room.chest.chance === 0)
         err(`${where}: its chest has chance 0 and never appears; remove it`);
+      const at = room.chest.at;
+      if (at && Math.max(Math.abs(at.q), Math.abs(at.r), Math.abs(at.q + at.r)) > room.radius.min)
+        err(`${where}: its chest at ${at.q},${at.r} is outside the room`);
+    }
+    if (room.again !== undefined) {
+      const other = c.rooms.find((r) => r.id === room.again);
+      if (!other) err(`${where}: unknown room "${room.again}" for when it comes up again`);
+      else if (other === room) err(`${where}: comes up again as itself`);
+      else if (other.boss) err(`${where}: comes up again as the boss room "${room.again}"`);
     }
     if (room.camp !== undefined) {
       const prop = props.get(room.camp);

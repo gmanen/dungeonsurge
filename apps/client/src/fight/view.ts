@@ -18,7 +18,9 @@ import type { Fight } from "./fight.ts";
 import { DODGE_CODE, isWalkKey, skillSlotOf, walkDirection } from "./input.ts";
 import { createFightOverlay, type Speech } from "./overlay.ts";
 import { createShouts, late } from "./shout.ts";
+import type { MemberCard } from "./cards.ts";
 import type { FightRenderer, Placed, StruckWith } from "./renderer.ts";
+import { drawSymbol, symbolOf } from "./symbols.ts";
 import { doing } from "./words.ts";
 
 export interface FightViewOptions {
@@ -30,6 +32,8 @@ export interface FightViewOptions {
   fight: Fight;
   /** The builds of the characters, for their looks. */
   party: readonly CharacterBuild[];
+  /** The party's cards on the screen, kept up to date here. */
+  cards: ReadonlyMap<UnitId, MemberCard>;
   /** In a run: the figures the units had while exploring, and those out of sight. */
   figures?(): ReadonlyMap<UnitId, string>;
   hidden?(): ReadonlySet<UnitId>;
@@ -37,7 +41,6 @@ export interface FightViewOptions {
 
 export interface FightView {
   readonly fight: Fight;
-  readonly party: HTMLElement;
   readonly opening: HTMLElement;
   readonly bar: HTMLElement;
   /** Lights the edge of the screen when a payoff lands. */
@@ -104,25 +107,6 @@ export function createFightView(options: FightViewOptions): FightView {
     attrs: { role: "status", "data-notice": "" },
   });
   const opening = h("div", { class: "fight-opening", attrs: { hidden: true } });
-  const cards = units
-    .filter((u) => u.team === "players")
-    .map((unit) => {
-      const fill = h("i");
-      const what = h("span", { class: "fight-doing muted" });
-      const element = h(
-        "div",
-        { class: `fight-card${unit.id === leaderId ? " is-leader" : ""}` },
-        h("b", null, unit.name),
-        h("div", { class: "fight-hp" }, fill),
-        what,
-      );
-      return { id: unit.id, element, fill, what };
-    });
-  const party = h(
-    "div",
-    { class: "fight-party" },
-    cards.map((c) => c.element),
-  );
   const slots = me.loadout.map((id, i) => {
     const move = moveOf(content, me, id);
     const sweep = h("span", { class: "cd-sweep" });
@@ -135,10 +119,15 @@ export function createFightView(options: FightViewOptions): FightView {
         title: [skills.get(id)?.description, ...skillTooltip(content, me, id)].join("\n"),
         on: { click: () => fight.press({ skill: id }) },
       },
-      sweep,
-      h("kbd", null, String(i + 1)),
+      h(
+        "span",
+        { class: "slot-face" },
+        drawSymbol(symbolOf(move)),
+        sweep,
+        seconds,
+        h("kbd", null, String(i + 1)),
+      ),
       h("span", { class: "slot-name" }, move.name),
-      seconds,
     );
     return { id, element, sweep, seconds, cooldown: move.cooldown ?? 1 };
   });
@@ -152,10 +141,13 @@ export function createFightView(options: FightViewOptions): FightView {
       { class: "skill-slots" },
       slots.map((s) => s.element),
       h(
-        "div",
-        { class: "skill-slot dodge-slot" },
-        dodgeSweep,
-        h("kbd", null, "Space"),
+        "button",
+        {
+          class: "skill-slot dodge-slot",
+          attrs: { type: "button", tabindex: -1 },
+          on: { click: () => fight.press("dodge") },
+        },
+        h("span", { class: "slot-face" }, drawSymbol("dodge"), dodgeSweep, h("kbd", null, "Space")),
         h("span", { class: "slot-name" }, "Dodge"),
       ),
     ),
@@ -384,14 +376,16 @@ export function createFightView(options: FightViewOptions): FightView {
   function updateHud(): void {
     const s = fight.state;
     const body = s.bodies[leaderId];
-    for (const card of cards) {
-      const unit = s.units[card.id];
+    for (const [id, card] of options.cards) {
+      const unit = s.units[id];
       if (!unit) continue;
-      card.fill.style.width = `${Math.max(0, (unit.hp / unit.maxHp) * 100).toFixed(1)}%`;
-      card.element.classList.toggle("is-low", unit.hp < unit.maxHp * 0.35);
-      card.element.classList.toggle("is-down", unit.downed);
-      card.element.classList.toggle("is-talking", mixer.speaking.has(card.id));
-      setText(card.what, card.id === leaderId ? "You" : doing(content, s, card.id, name));
+      card.update({
+        hp: unit.hp,
+        maxHp: unit.maxHp,
+        down: unit.downed,
+        talking: mixer.speaking.has(id),
+        doing: id === leaderId ? "" : doing(content, s, id, name),
+      });
     }
     const turn = (share: number) => `${(Math.min(1, share) * 360).toFixed(0)}deg`;
     for (const slot of slots) {
@@ -433,7 +427,6 @@ export function createFightView(options: FightViewOptions): FightView {
 
   return {
     fight,
-    party,
     opening,
     bar,
     flash,

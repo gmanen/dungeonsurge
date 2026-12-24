@@ -5,3 +5,4 @@ coverage/
 .DS_Store
 .vite/
 __pycache__/
+apps/client/look/baked/

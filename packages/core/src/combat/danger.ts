@@ -85,28 +85,55 @@ function wallLines(arena: Arena, walls: readonly Vec[]): Array<[Vec, Vec]> {
   ]);
 }
 
-/** The first distance at which a ray comes within `FOOT` of a line. */
-function footAhead(from: Vec, dir: Vec, [a, b]: [Vec, Vec], far: number): number {
-  let first = far;
+/** The distances along a ray at which it comes within `FOOT` of a line and leaves it again, if it does. */
+function footSpan(from: Vec, dir: Vec, [a, b]: [Vec, Vec]): [number, number] | null {
+  let [start, end] = [Infinity, -Infinity];
+  const meet = (t0: number, t1: number): void => {
+    start = Math.min(start, t0);
+    end = Math.max(end, t1);
+  };
   // Round either end.
   for (const c of [a, b]) {
     const [x, y] = [c.x - from.x, c.y - from.y];
     const along = x * dir.x + y * dir.y;
     const off = x * dir.y - y * dir.x;
-    if (along <= 0 || Math.abs(off) >= FOOT) continue;
-    first = Math.min(first, Math.max(0, along - Math.sqrt(FOOT * FOOT - off * off)));
+    if (Math.abs(off) >= FOOT) continue;
+    const half = Math.sqrt(FOOT * FOOT - off * off);
+    meet(along - half, along + half);
   }
   // And along its sides.
   const long = distance(a, b);
-  if (long < 1e-6) return first;
-  const [ux, uy] = [(b.x - a.x) / long, (b.y - a.y) / long];
-  const off = (from.x - a.x) * -uy + (from.y - a.y) * ux;
-  const speed = dir.x * -uy + dir.y * ux;
-  if (off * speed >= 0) return first;
-  const t = (Math.abs(off) - FOOT) / Math.abs(speed);
-  if (t < 0 || t >= first) return first;
-  const s = (from.x + dir.x * t - a.x) * ux + (from.y + dir.y * t - a.y) * uy;
-  return s >= 0 && s <= long ? t : first;
+  if (long > 1e-6) {
+    const [ux, uy] = [(b.x - a.x) / long, (b.y - a.y) / long];
+    const off = (from.x - a.x) * -uy + (from.y - a.y) * ux;
+    const speed = dir.x * -uy + dir.y * ux;
+    if (Math.abs(speed) > 1e-9)
+      for (const side of [-FOOT, FOOT]) {
+        const t = (side - off) / speed;
+        const s = (from.x + dir.x * t - a.x) * ux + (from.y + dir.y * t - a.y) * uy;
+        if (s >= 0 && s <= long) meet(t, t);
+      }
+  }
+  return end > 0 && start < Infinity ? [Math.max(0, start), end] : null;
+}
+
+/**
+ * Where a ray that ends at `reach` is drawn to end: before the foot of the wall
+ * it ends at. A wall it only brushed past on its way does not count, for behind
+ * that one people are struck.
+ */
+function edgeBefore(from: Vec, dir: Vec, lines: ReadonlyArray<[Vec, Vec]>, reach: number): number {
+  const spans = lines.flatMap((line) => {
+    const span = footSpan(from, dir, line);
+    return span ? [span] : [];
+  });
+  let edge = reach;
+  for (;;) {
+    // From one stretch of the wall to the next, back to where the ray came to it.
+    const back = spans.reduce((d, [t0, t1]) => (t1 >= edge - TINY ? Math.min(d, t0) : d), edge);
+    if (back >= edge) return edge;
+    edge = back;
+  }
 }
 
 const SECTORS = 48;
@@ -245,10 +272,7 @@ export function dangerOf(
       const sector = Math.min(SECTORS - 1, Math.floor((angle / FULL) * SECTORS));
       const reach = Math.min(limit, wallAhead(near[sector]!, from, angle, limit));
       const dir = fromAngle(angle);
-      const edge = lines[sector]!.reduce(
-        (d, line) => Math.min(d, footAhead(from, dir, line, d)),
-        reach,
-      );
+      const edge = edgeBefore(from, dir, lines[sector]!, reach);
       return { angle, limit, reach, edge };
     });
 

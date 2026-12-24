@@ -55,6 +55,7 @@ import { createParticles, type Particles } from "./particles.ts";
 import { createPool, signatureOf } from "./pool.ts";
 import type { FigureInk } from "./rig.ts";
 import { createBeam, createShaft, leanWith, reachOf } from "./lamplight.ts";
+import { createBackdrop, createMurk } from "./murk.ts";
 import { createGlow } from "./cel.ts";
 import { createFogField, type FogField } from "./shade.ts";
 import { createSpells, type Spells } from "./spells.ts";
@@ -103,6 +104,12 @@ export interface Stage {
   find(key: string): Figure | undefined;
   /** What a figure was doing when last shown. */
   last(key: string): FigureState | undefined;
+  /**
+   * A small picture of a figure's face, as it stands there, in a light of its
+   * own; null as long as the figure is not ready. To be asked for in `onFrame`:
+   * the frame is drawn over it.
+   */
+  portrait(key: string, size: number): HTMLCanvasElement | null;
   /** Lights a fire this frame. */
   fire(fire: Fire): void;
   /**
@@ -140,14 +147,19 @@ interface Quality {
   lights: number;
   /** How many of the fires throw shadows. */
   casting: number;
+  /**
+   * A small screen with fine pixels is drawn finer than that, up to this many pixels in all: a
+   * phone's few points, each a good deal larger than one pixel, would be a blur.
+   */
+  least: number;
   /** Whether what is low in a relief hides behind what stands out. */
   deep: boolean;
 }
 const QUALITIES: readonly Quality[] = [
-  { ratio: 2, shadows: 2048, lights: 8, casting: 4, deep: true },
-  { ratio: 1.25, shadows: 1024, lights: 6, casting: 2, deep: true },
-  { ratio: 1, shadows: 0, lights: 3, casting: 0, deep: false },
-  { ratio: 0.55, shadows: 0, lights: 2, casting: 0, deep: false },
+  { ratio: 2, least: 0, shadows: 2048, lights: 8, casting: 4, deep: true },
+  { ratio: 1.25, least: 1.05e6, shadows: 1024, lights: 6, casting: 2, deep: true },
+  { ratio: 1, least: 0.75e6, shadows: 0, lights: 3, casting: 0, deep: false },
+  { ratio: 0.55, least: 0.45e6, shadows: 0, lights: 2, casting: 0, deep: false },
 ];
 /** `?quality=0` (best) to `3` in the address fixes it, for screenshots and for comparing. */
 const ASKED = /[?&]quality=([0-3])/.exec(globalThis.location?.search ?? "")?.[1];
@@ -169,6 +181,8 @@ const MOON_LIGHT = 1.35;
 const FIRE = 0xffa35c;
 /** Other lights. `lamplight.ts` tells them by how much green and blue they have for their red. */
 const HUES: Readonly<Record<Hue, number>> = { embers: 0xff6430, pale: 0xa8d8d0 };
+/** Half of what a portrait shows, in scene units: a head with its hair and collar. */
+const FACE = 0.3;
 /** Seconds a dropped torch takes to the floor. */
 const FALL = 0.45;
 /** A lamp that goes from one fire to another dims and lights up again at this rate per second. */
@@ -272,8 +286,10 @@ export function createStage(): Stage {
   /** The light of magic: one for all of it, none on the slowest machines. */
   const spark = new PointLight(FIRE, 0, SPARK_REACH, 1.1);
   scene.add(beam, flames.mesh, ...spells.meshes);
+  const murk = createMurk();
+  scene.add(createBackdrop(murk));
   const glow = createGlow();
-  const fog = createFogField(shaft, glow);
+  const fog = createFogField(shaft, murk, glow);
   const ink: FigureInk = { fog };
   let surfaces: PlaceMaterials | null = null;
   const particles = createParticles();
@@ -335,9 +351,16 @@ export function createStage(): Stage {
     return s;
   };
 
+  function setRatio(): void {
+    const { ratio, least } = quality();
+    const most = window.devicePixelRatio || 1;
+    const fine = most > 1 ? Math.sqrt(least / Math.max(1, view.width * view.height)) : 0;
+    renderer.setPixelRatio(Math.min(most, Math.max(ratio, fine)));
+  }
+
   function applyQuality(): void {
     const q = quality();
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.ratio));
+    setRatio();
     renderer.shadowMap.enabled = q.shadows > 0;
     moon.castShadow = q.shadows > 0;
     if (q.shadows > 0) {
@@ -397,6 +420,11 @@ export function createStage(): Stage {
     camera.position.set(x - AWAY.x * cos * far, sin * far, z - AWAY.y * cos * far);
     camera.lookAt(x, 0, z);
     camera.updateMatrixWorld();
+    // Where the view is on the picture plane: across, and up.
+    const e = camera.matrixWorld.elements;
+    const ratio = renderer.getPixelRatio();
+    murk.view.value.set(e[0]! * x + e[2]! * z, e[4]! * x + e[6]! * z, 1 / (k * ratio), 0);
+    murk.middle.value.set((view.width * ratio) / 2, (view.height * ratio) / 2, 0, 0);
 
     // The moon shines over the player's left shoulder; its shadows cover the view.
     const reach = Math.min(34, Math.hypot(view.width, view.height / sin) / 2 / k + 3);
@@ -774,6 +802,85 @@ export function createStage(): Stage {
     }
   }
 
+  // --- faces -----------------------------------------------------------------------
+
+  const faceCamera = new OrthographicCamera(-FACE, FACE, FACE, -FACE, 0.1, 6);
+  const faceGround = new Color("#33261f");
+
+  /**
+   * Drawn by the same renderer in a corner of the canvas, with every light still
+   * there but dark: another number of lights would mean new shaders.
+   */
+  function portrait(key: string, size: number): HTMLCanvasElement | null {
+    const entry = figures.get(key);
+    if (phase !== "play" || !entry?.last || !entry.figure.loaded || !entry.figure.root.visible)
+      return null;
+    const { figure: f } = entry;
+    const head = f.head();
+    if (!head) return null;
+    const middle = head.at;
+    middle.y += FACE * 0.42;
+
+    // From the front, a little to the side and from above.
+    const turn = head.turn + 0.45;
+    const ahead = new Vector3(Math.sin(turn), 0.12, Math.cos(turn));
+    faceCamera.position.copy(middle).addScaledVector(ahead, 3);
+    faceCamera.lookAt(middle);
+
+    const hidden = scene.children.filter((o) => {
+      const light = o === sky || o === moon || o === moon.target || o instanceof PointLight;
+      return o.visible && !light && o !== f.root;
+    });
+    const dark = lamps.map(({ light }) => light.intensity);
+    const before = {
+      background: scene.background,
+      sky: sky.intensity,
+      moon: moon.intensity,
+      from: moon.position.clone(),
+      to: moon.target.position.clone(),
+      shade: moon.shadow.intensity,
+      ratio: renderer.getPixelRatio(),
+    };
+    // Whoever reads or sits by the fire just now still shows their face.
+    const lower = f.holdHeadUp();
+    for (const o of hidden) o.visible = false;
+    for (const { light } of lamps) light.intensity = 0;
+    scene.background = faceGround;
+    sky.intensity = 2;
+    moon.intensity = 3;
+    moon.shadow.intensity = 0;
+    moon.target.position.copy(middle);
+    moon.position
+      .copy(middle)
+      .add(new Vector3(Math.sin(turn - 0.8) * 3, 2.2, Math.cos(turn - 0.8) * 3));
+    renderer.shadowMap.autoUpdate = false;
+    const side = size / before.ratio;
+    renderer.setViewport(0, 0, side, side);
+    renderer.setScissor(0, 0, side, side);
+    renderer.setScissorTest(true);
+    renderer.render(scene, faceCamera);
+    lower();
+
+    const picture = document.createElement("canvas");
+    picture.width = picture.height = size;
+    picture
+      .getContext("2d")
+      ?.drawImage(canvas, 0, canvas.height - size, size, size, 0, 0, size, size);
+
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, view.width, view.height);
+    renderer.shadowMap.autoUpdate = true;
+    scene.background = before.background;
+    sky.intensity = before.sky;
+    moon.intensity = before.moon;
+    moon.shadow.intensity = before.shade;
+    moon.position.copy(before.from);
+    moon.target.position.copy(before.to);
+    lamps.forEach(({ light }, i) => (light.intensity = dark[i] as number));
+    for (const o of hidden) o.visible = true;
+    return picture;
+  }
+
   const stage: Stage = {
     canvas,
     hud,
@@ -785,6 +892,7 @@ export function createStage(): Stage {
     resize(width, height) {
       view.width = width;
       view.height = height;
+      setRatio();
       renderer.setSize(width, height);
       hud.resize(width, height);
     },
@@ -806,6 +914,7 @@ export function createStage(): Stage {
     figure,
     find: (key) => figures.get(key)?.figure,
     last: (key) => figures.get(key)?.last,
+    portrait,
     fire: (f) => void fires.push(f),
     lay(at, angle, seen) {
       lying = { at, angle, seen };

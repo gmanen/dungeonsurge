@@ -15,12 +15,22 @@ import { scatter } from "./shapes.ts";
 
 /** Triangles with positions, normals, texture coordinates and colours, collected one by one. */
 export class Soup {
-  /** Position, normal, texture coordinates, colour: this many numbers a point. */
-  private static readonly SIZE = 11;
+  /** Position, normal, texture coordinates, colour, share: this many numbers a point. */
+  private static readonly SIZE = 12;
   private data = new Float32Array(Soup.SIZE * 1024);
   private points = 0;
 
-  vertex(x: number, y: number, z: number, n: readonly number[], u: number, v: number, c: Color) {
+  /** `share` is how much of this surface shows where another lies under it (see `Laying.over`). */
+  vertex(
+    x: number,
+    y: number,
+    z: number,
+    n: readonly number[],
+    u: number,
+    v: number,
+    c: Color,
+    share = 1,
+  ) {
     const i = this.points++ * Soup.SIZE;
     if (i + Soup.SIZE > this.data.length) {
       const larger = new Float32Array(this.data.length * 2);
@@ -39,15 +49,17 @@ export class Soup {
     data[i + 8] = c.r;
     data[i + 9] = c.g;
     data[i + 10] = c.b;
+    data[i + 11] = share;
   }
 
-  build(): BufferGeometry {
+  build(shared = false): BufferGeometry {
     const g = new BufferGeometry();
     const buffer = new InterleavedBuffer(this.data.slice(0, this.points * Soup.SIZE), Soup.SIZE);
     g.setAttribute("position", new InterleavedBufferAttribute(buffer, 3, 0));
     g.setAttribute("normal", new InterleavedBufferAttribute(buffer, 3, 3));
     g.setAttribute("uv", new InterleavedBufferAttribute(buffer, 2, 6));
     g.setAttribute("color", new InterleavedBufferAttribute(buffer, 3, 8));
+    if (shared) g.setAttribute("share", new InterleavedBufferAttribute(buffer, 1, 11));
     return g;
   }
 }

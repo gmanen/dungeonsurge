@@ -5,7 +5,8 @@ Surge. Read it before you touch a character's look.
 
 Status: third version, 24 December 2026, from research, a shading test on
 Isolde, the first rebuild of Brakk and eight rounds on Thessaly, the reference.
-Thessaly awaits Guillaume's approval; until then nothing here is final. Where
+Guillaume approved her on 24 December 2026: she is the model for every other
+character. Where
 "What Thessaly taught" differs from an older section, it wins. Lines marked _(practice)_ are
 ordinary modelling practice we have not sourced or tested here.
 
@@ -81,8 +82,8 @@ and 190 at the closest zoom. A face is 12 to 30 pixels. So:
 
 The colour and light of step 7 in the picture above were accepted by Guillaume
 as a good base on 23 December 2026. The shader in the game follows it, and
-Brakk is being rebuilt from our own parts as the reference; he awaits
-Guillaume's verdict.
+Brakk was rebuilt from our own parts to try it. This Brakk is in the game for
+now (Guillaume, 24 December 2026) and gets a remodel in Thessaly's style.
 
 ![Brakk before and now](images/brakk-before-and-now.jpg)
 
@@ -321,15 +322,7 @@ material: one finished piece, photographed by a lamp and away from it.
   it. A border pattern all round is noise at the game's distance.
 - **A plate is rigid**: it hangs on one bone only.
 
-When Hale is taken up again, in this order:
-
-1. Test the plates in motion before making more of them: a raised shield, a sword
-   swing, a deep crouch.
-2. The streak looks a little like a sticker. Let it run out to the plate's edge or
-   crease, make its width uneven, and keep it on big plates only.
-3. Make the blue streak away from the lamps a bit weaker.
-4. Bring back two or three small dents and nicks, along the lower edges only: the
-   armour is twenty years old.
+How this was carried on is under "What Hale taught".
 
 Lower plates that lie in shade from one side are fine; their bright rims carry them.
 
@@ -626,6 +619,21 @@ Maren (`tools/kit/maren.py`) is short and broad beside the other two: a bell wit
 - **A braid** is three tubes round one ring, each a third of a turn behind the last. Nine turns round a head read as a braid, thirteen as a rope.
 
 The earlier look is still in the data: take `"who": "maren"` out of `maren` in `companions.json`.
+
+### What Hale taught
+
+Hale (`tools/kit/hale.py`) is broad and heavy: steel over a quilted coat, brick red at the skirt, one great shoulder.
+
+- **Every strap, buckle and hook holds something.** Ask of each: what does it carry, and where are its two ends? The straps over the shoulders hold breast and back plate together, those behind the legs hold the greaves, the hook on the back carries the shield by its loop. A belt drawn across the front of a shield holds nothing, and it was the first thing the player saw.
+- **A shield is held from behind**: two loops on iron bands, a wide one for the forearm and a narrow one for the fist. The face lies 8 cm before the fist, or the fingers come through it.
+- **A sword is put away in a sheath, with its guard above the belt.** The sheath (`sheath` in `gear.ts`, `hangSheath` in `figure.ts`) stays at the belt, empty, while the sword is in the hand; both use one place and one turn, so that the sword always fits. Its point is swung out from the skirt, and lies level behind somebody who sits.
+- **One side carries the weight.** Three plates on the sword arm, the uppermost the largest and the only one engraved; a cap on the arm the shield covers.
+- **A streak of light runs from edge to crease**, slanted and uneven, on big plates only. Two or three nicks along the lower edges are enough for twenty years.
+- **Quilting is a wide net of lozenges**, eight across a sleeve. Finer, it turns to grey noise at the size of the game.
+- **Panels of a skirt flare little** (`flare` in `panel`), or they stand off like a bell. The linen under them has to flare as much, or it comes through.
+- **Hair that stands up** is a row of broad blades from the hairline, up first and then outwards, over a cropped back and sides. Spikes from a single point on the crown look like a tuft of grass.
+
+The earlier look is still in the data: take `"who": "hale"` out of `hale` in `companions.json`.
 
 ### Small files
 
