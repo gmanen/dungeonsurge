@@ -26,6 +26,8 @@ import {
   PropSchema,
   MaterialSchema,
   RoomTemplateSchema,
+  SceneSchema,
+  ShapeSchema,
   SupplySchema,
   TerritorySchema,
 } from "./runs.ts";
@@ -70,6 +72,8 @@ export const ContentSchema = z.strictObject({
   interests: z.array(InterestSchema),
   idles: z.array(IdleSchema),
   props: z.array(PropSchema),
+  shapes: z.array(ShapeSchema),
+  scenes: z.array(SceneSchema),
   biomes: z.array(BiomeSchema),
   rooms: z.array(RoomTemplateSchema),
   territories: z.array(TerritorySchema),

@@ -1,0 +1,585 @@
+[
+  {
+    "id": "shelf-row",
+    "name": "A row of shelves",
+    "place": "wall",
+    "turns": [0, 1, 2, 5],
+    "pieces": [
+      {
+        "prop": "bookcase",
+        "at": {
+          "q": 0,
+          "r": 0
+        },
+        "wall": true
+      },
+      {
+        "prop": "bookcase",
+        "at": {
+          "q": 1,
+          "r": 0
+        },
+        "wall": true
+      },
+      {
+        "prop": "papers",
+        "at": {
+          "q": 0,
+          "r": 1
+        }
+      }
+    ]
+  },
+  {
+    "id": "shelf-and-candles",
+    "name": "A shelf somebody still uses",
+    "place": "wall",
+    "turns": [0, 1, 2, 5],
+    "pieces": [
+      {
+        "prop": "bookcase",
+        "at": {
+          "q": 0,
+          "r": 0
+        },
+        "wall": true
+      },
+      {
+        "prop": "candles",
+        "at": {
+          "q": 1,
+          "r": 0
+        },
+        "wall": true
+      },
+      {
+        "prop": "stool",
+        "at": {
+          "q": 0,
+          "r": 1
+        },
+        "faces": 4
+      }
+    ]
+  },
+  {
+    "id": "reading-table",
+    "name": "A reading table",
+    "place": "open",
+    "pieces": [
+      {
+        "prop": "table",
+        "at": {
+          "q": 0,
+          "r": 0
+        },
+        "faces": 5
+      },
+      {
+        "prop": "stool",
+        "at": {
+          "q": 1,
+          "r": 0
+        },
+        "faces": 3
+      },
+      {
+        "prop": "stool",
+        "at": {
+          "q": -1,
+          "r": 0
+        },
+        "faces": 0
+      },
+      {
+        "prop": "papers",
+        "at": {
+          "q": 0,
+          "r": 1
+        }
+      },
+      {
+        "prop": "candles",
+        "at": {
+          "q": -1,
+          "r": 1
+        }
+      }
+    ]
+  },
+  {
+    "id": "meal-table",
+    "name": "A table and two seats",
+    "place": "open",
+    "pieces": [
+      {
+        "prop": "table",
+        "at": {
+          "q": 0,
+          "r": 0
+        },
+        "faces": 5
+      },
+      {
+        "prop": "stool",
+        "at": {
+          "q": 1,
+          "r": 0
+        },
+        "faces": 3
+      },
+      {
+        "prop": "stool",
+        "at": {
+          "q": -1,
+          "r": 0
+        },
+        "faces": 0
+      },
+      {
+        "prop": "barrel",
+        "at": {
+          "q": 1,
+          "r": -1
+        }
+      }
+    ]
+  },
+  {
+    "id": "storage-corner",
+    "name": "A storage corner",
+    "place": "corner",
+    "pieces": [
+      {
+        "prop": "crate-stack",
+        "at": {
+          "q": 0,
+          "r": 0
+        },
+        "wall": true
+      },
+      {
+        "prop": "barrel",
+        "at": {
+          "q": -1,
+          "r": 0
+        },
+        "wall": true
+      },
+      {
+        "prop": "crate",
+        "at": {
+          "q": 0,
+          "r": 1
+        },
+        "wall": true
+      },
+      {
+        "prop": "sack",
+        "at": {
+          "q": -1,
+          "r": 1
+        }
+      }
+    ]
+  },
+  {
+    "id": "barrel-row",
+    "name": "Barrels along the wall",
+    "place": "wall",
+    "pieces": [
+      {
+        "prop": "barrel",
+        "at": {
+          "q": 0,
+          "r": 0
+        },
+        "wall": true
+      },
+      {
+        "prop": "barrel",
+        "at": {
+          "q": 1,
+          "r": 0
+        },
+        "wall": true
+      },
+      {
+        "prop": "crate",
+        "at": {
+          "q": 2,
+          "r": 0
+        },
+        "wall": true
+      },
+      {
+        "prop": "sack",
+        "at": {
+          "q": 0,
+          "r": 1
+        }
+      }
+    ]
+  },
+  {
+    "id": "bedrolls",
+    "name": "Bedrolls along the wall",
+    "place": "wall",
+    "pieces": [
+      {
+        "prop": "pallet",
+        "at": {
+          "q": 0,
+          "r": 0
+        },
+        "wall": true
+      },
+      {
+        "prop": "candles",
+        "at": {
+          "q": 1,
+          "r": 0
+        },
+        "wall": true
+      },
+      {
+        "prop": "pallet",
+        "at": {
+          "q": 2,
+          "r": 0
+        },
+        "wall": true
+      },
+      {
+        "prop": "sack",
+        "at": {
+          "q": 1,
+          "r": 1
+        }
+      }
+    ]
+  },
+  {
+    "id": "armoury",
+    "name": "Weapons along the wall",
+    "place": "wall",
+    "turns": [0, 1, 2, 5],
+    "pieces": [
+      {
+        "prop": "weapon-rack",
+        "at": {
+          "q": 0,
+          "r": 0
+        },
+        "wall": true
+      },
+      {
+        "prop": "weapon-rack",
+        "at": {
+          "q": 1,
+          "r": 0
+        },
+        "wall": true
+      },
+      {
+        "prop": "crate",
+        "at": {
+          "q": 2,
+          "r": 0
+        },
+        "wall": true
+      }
+    ]
+  },
+  {
+    "id": "cages",
+    "name": "Cages along the wall",
+    "place": "wall",
+    "pieces": [
+      {
+        "prop": "cage",
+        "at": {
+          "q": 0,
+          "r": 0
+        },
+        "wall": true
+      },
+      {
+        "prop": "cage",
+        "at": {
+          "q": 1,
+          "r": 0
+        },
+        "wall": true
+      },
+      {
+        "prop": "bones",
+        "at": {
+          "q": 0,
+          "r": 1
+        }
+      }
+    ]
+  },
+  {
+    "id": "fallen-column",
+    "name": "A column that fell",
+    "place": "open",
+    "pieces": [
+      {
+        "prop": "pillar",
+        "at": {
+          "q": -1,
+          "r": 0
+        }
+      },
+      {
+        "prop": "fallen-pillar",
+        "at": {
+          "q": 1,
+          "r": 0
+        },
+        "faces": 0
+      },
+      {
+        "prop": "rubble",
+        "at": {
+          "q": 2,
+          "r": 0
+        }
+      }
+    ]
+  },
+  {
+    "id": "tomb-row",
+    "name": "Tombs along the wall",
+    "place": "wall",
+    "pieces": [
+      {
+        "prop": "sarcophagus",
+        "at": {
+          "q": 0,
+          "r": 0
+        },
+        "wall": true
+      },
+      {
+        "prop": "candles",
+        "at": {
+          "q": 1,
+          "r": 0
+        },
+        "wall": true
+      },
+      {
+        "prop": "sarcophagus",
+        "at": {
+          "q": 2,
+          "r": 0
+        },
+        "wall": true
+      }
+    ]
+  },
+  {
+    "id": "urn-row",
+    "name": "Urns along the wall",
+    "place": "wall",
+    "pieces": [
+      {
+        "prop": "urns",
+        "at": {
+          "q": 0,
+          "r": 0
+        },
+        "wall": true
+      },
+      {
+        "prop": "urns",
+        "at": {
+          "q": 1,
+          "r": 0
+        },
+        "wall": true
+      }
+    ]
+  },
+  {
+    "id": "statue-pair",
+    "name": "Two statues and a light between",
+    "place": "wall",
+    "turns": [0, 1, 2, 5],
+    "pieces": [
+      {
+        "prop": "statue",
+        "at": {
+          "q": 0,
+          "r": 0
+        },
+        "wall": true
+      },
+      {
+        "prop": "candles",
+        "at": {
+          "q": 1,
+          "r": 0
+        },
+        "wall": true
+      },
+      {
+        "prop": "statue",
+        "at": {
+          "q": 2,
+          "r": 0
+        },
+        "wall": true
+      }
+    ]
+  },
+  {
+    "id": "larder",
+    "name": "A spider's larder",
+    "place": "wall",
+    "pieces": [
+      {
+        "prop": "cocoons",
+        "at": {
+          "q": 0,
+          "r": 0
+        },
+        "wall": true
+      },
+      {
+        "prop": "cocoons",
+        "at": {
+          "q": 1,
+          "r": 0
+        },
+        "wall": true
+      },
+      {
+        "prop": "bones",
+        "at": {
+          "q": 0,
+          "r": 1
+        }
+      }
+    ]
+  },
+  {
+    "id": "larder-corner",
+    "name": "Cocoons in a corner",
+    "place": "corner",
+    "pieces": [
+      {
+        "prop": "cocoons",
+        "at": {
+          "q": 0,
+          "r": 0
+        },
+        "wall": true
+      },
+      {
+        "prop": "cocoons",
+        "at": {
+          "q": -1,
+          "r": 0
+        },
+        "wall": true
+      },
+      {
+        "prop": "cocoons",
+        "at": {
+          "q": 0,
+          "r": 1
+        },
+        "wall": true
+      }
+    ]
+  },
+  {
+    "id": "mushroom-corner",
+    "name": "Mushrooms in a damp corner",
+    "place": "corner",
+    "pieces": [
+      {
+        "prop": "glowcaps",
+        "at": {
+          "q": 0,
+          "r": 0
+        },
+        "wall": true
+      },
+      {
+        "prop": "mushrooms",
+        "at": {
+          "q": -1,
+          "r": 0
+        },
+        "wall": true
+      },
+      {
+        "prop": "mushrooms",
+        "at": {
+          "q": 0,
+          "r": 1
+        },
+        "wall": true
+      }
+    ]
+  },
+  {
+    "id": "gnawed-corner",
+    "name": "Gnawed bones in a corner",
+    "place": "corner",
+    "pieces": [
+      {
+        "prop": "bones",
+        "at": {
+          "q": 0,
+          "r": 0
+        },
+        "wall": true
+      },
+      {
+        "prop": "sack",
+        "at": {
+          "q": -1,
+          "r": 0
+        },
+        "wall": true
+      },
+      {
+        "prop": "bones",
+        "at": {
+          "q": 0,
+          "r": 1
+        },
+        "wall": true
+      }
+    ]
+  },
+  {
+    "id": "lost-pack",
+    "name": "A pack somebody left by the wall",
+    "place": "wall",
+    "pieces": [
+      {
+        "prop": "sack",
+        "at": {
+          "q": 0,
+          "r": 0
+        },
+        "wall": true
+      },
+      {
+        "prop": "lost-lantern",
+        "at": {
+          "q": 1,
+          "r": 0
+        },
+        "wall": true
+      }
+    ]
+  }
+]
