@@ -29,8 +29,21 @@ const EMBERS = "vec3(0.98, 0.6, 0.42)";
 const GLOW = "vec3(0.34, 1.1, 2.4)";
 const PALE = "vec3(1.5, 1.6, 1.58)";
 /** In the dark: what faces the sky, and what does not. */
-const NIGHT_UP = "vec3(0.066, 0.059, 0.066)";
-const NIGHT_SIDE = "vec3(0.045, 0.04, 0.045)";
+const NIGHT_UP = "vec3(0.058, 0.066, 0.092)";
+const NIGHT_SIDE = "vec3(0.036, 0.041, 0.058)";
+
+/**
+ * The tone mapping takes the darks' weakest colour away, so that dark stone
+ * turns orange. What it will take is added first (GLSL, before it).
+ */
+export const TRUE_DARKS = /* glsl */ `
+    #ifdef TONE_MAPPING
+    {
+      float dsLeast = max(0.0, min(gl_FragColor.r, min(gl_FragColor.g, gl_FragColor.b)) * toneMappingExposure);
+      float dsBack = dsLeast < 0.04 ? sqrt(dsLeast / 6.25) - dsLeast : 0.04;
+      gl_FragColor.rgb += dsBack / toneMappingExposure;
+    }
+    #endif`;
 
 /** How a lamp's reach (in scene units) is written into its light's `distance`, which figures are lit by too. */
 export const reachOf = (radius: number): number => radius * 3 + 4;
@@ -162,6 +175,10 @@ export function lampShader(shader: WebGLProgramParametersWithUniforms, shaft: Sh
     vec3 dsTint = mix(mix(vec3(1.0), ${EMBERS}, dsHue.x), ${GLOW}, dsHue.y);
     vec3 dsLight = mix(${NIGHT_SIDE}, ${NIGHT_UP}, dsSky);
     dsLight += ${FAINT} * dsTint * dsFar * 2.0;
+    // The dark is not even: large shapes of it lie over the floor and climb the walls.
+    vec2 dsAt = vGround + vec2(vHigh * 0.7, vHigh * 0.4);
+    float dsPart = sin(dsAt.x * 0.78 + sin(dsAt.y * 0.61) * 1.5) + sin(dsAt.y * 0.92 + sin(dsAt.x * 0.53 + 1.7) * 1.4) + dsBrush * 5.0;
+    dsLight *= mix(0.42, 1.12, smoothstep(-0.32, 0.18, dsPart));
     dsLight = mix(dsLight, ${AMBER} * dsTint * (0.62 + 0.75 * dsV), smoothstep(0.2 - dsW, 0.2 + dsW, dsV));
     dsLight = mix(dsLight, ${HOT} * dsTint * (0.7 + 0.45 * dsV) * (1.0 - 0.45 * dsGlare), smoothstep(0.5 - dsW, 0.5 + dsW, dsV));
     if (uShaft.w > 0.0) {
@@ -184,19 +201,10 @@ export function lampShader(shader: WebGLProgramParametersWithUniforms, shaft: Sh
     dsInk *= 1.0 - 0.35 * smoothstep(0.5, 0.9, dsV);
     vec3 outgoingLight = diffuseColor.rgb * dsLight * mix(vec3(1.0), vec3(0.2, 0.13, 0.13), dsInk) + totalEmissiveRadiance;`,
   );
-  // The tone mapping takes the darks' weakest colour away, so that dark stone
-  // turns orange. What it will take is added first.
   shader.fragmentShader = swap(
     shader.fragmentShader,
     "#include <tonemapping_fragment>",
-    /* glsl */ `
-    #ifdef TONE_MAPPING
-    {
-      float dsLeast = max(0.0, min(gl_FragColor.r, min(gl_FragColor.g, gl_FragColor.b)) * toneMappingExposure);
-      float dsBack = dsLeast < 0.04 ? sqrt(dsLeast / 6.25) - dsLeast : 0.04;
-      gl_FragColor.rgb += dsBack / toneMappingExposure;
-    }
-    #endif
+    `${TRUE_DARKS}
     #include <tonemapping_fragment>`,
   );
 }
