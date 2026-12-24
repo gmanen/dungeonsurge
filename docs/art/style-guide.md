@@ -5,10 +5,11 @@ before you make or change anything visible. How to build and shade a character
 is in [anime-characters.md](anime-characters.md); where the two differ on looks,
 this file wins.
 
-Status: first version, 23 December 2026. Guillaume chose the direction (D37);
-the detailed rules are proposals until one character in one room corner built
-with them has his approval. Numbers are starting points taken from the test
-pictures below, which are painted stills, not the running game.
+Status: second version, 24 December 2026. Guillaume chose the direction (D37);
+the detailed rules are proposals until he approves the first scene built with
+them: Thessaly in a lamplit archive. The dungeon and metal numbers were corrected
+from that scene in the game's own renderer. The two pictures below are painted
+stills, not the running game.
 
 ## The direction: animated film, dark below ground
 
@@ -64,12 +65,22 @@ pauldron, a bag on one side, a scarf that falls one way.
   narrow, wide and open. Older faces get planes and a few lines.
 
 **Hair.** A clear silhouette first, then broad pointed locks, then a few strays.
-One jagged band of light, broken by the locks. Never a smooth helmet.
+One thin jagged band of light in a lighter tone of the hair's own colour, broken by
+the locks; white or grey patches look like stickers. A ponytail or long hair is
+several locks with gaps and an uneven end. Never a smooth helmet.
 
 **Colour.** Two muted colours cover most of the figure, a light neutral separates
 them, and one accent is seen from across the room. Dark at the feet, lighter
 towards the face. Good pairs: ink teal and crimson, warm black and royal blue, ivory
-and violet, bone white and black.
+and violet, bone white and black. Shapes that touch (hair, mantle, sash) need
+different colours, or they merge into one at fight size. Hair is never the most
+saturated thing in the picture, and coats are not plain black in the dungeon.
+
+**The back counts.** The camera often shows it: give it a split, a belt or one large
+sign between the shoulders, where hair leaves it visible.
+
+**Check the face from the game's camera**, not only from the front. The fringe must
+leave the near eye free, and most of the face stays in its light tone.
 
 ## Gear
 
@@ -80,7 +91,13 @@ and violet, bone white and black.
   forearm carry the shape; the chest stays calmer.
 - **Engraving comes in clusters:** a shoulder, a knee, a belt plate, the hem of a
   coat or tabard. One motif per character, repeated two or three times, with
-  strokes wide enough to survive at fight size. The rest is plain.
+  strokes wide enough to survive at fight size. The rest is plain. Place motifs on
+  flat cloth: a ring cut by a fold or seam reads as a letter.
+- **Metal** has more contrast than cloth: a light tone, a much darker blue-brown
+  shade, a bright rim and one hard streak of light with sharp ends that runs to an
+  edge or crease. By a lamp the streak and rim turn warm orange; away from lamps, dim
+  blue at about half strength. Plates have creases and nearly flat sides; a round
+  dome reads as stone.
 - **Things for travelling:** a wide belt that sags, pouches on one side, wraps on
   forearms or shins, tall boots with folded cuffs.
 - **Long shapes move:** a split coat, tabard, sash or scarf gives each figure one
@@ -98,15 +115,28 @@ and violet, bone white and black.
   Paint it in the range `#4a4340` to `#82735f`; light makes it golden.
 - **Warm lamps, cool dark.** Lanterns, candles and torches are the main light,
   each a small pool that ends within two or three metres. Leave dark gaps between
-  pools. Unlit stone keeps a hint of blue.
+  pools. Unlit stone keeps some blue: when a room looks too orange, the dark tones
+  are usually missing blue, and the lamps are fine.
+- **Light hugs the walls.** It fades within two or three blocks of its lamp, the top
+  row of a wall is darker, and a dark strip marks where wall meets floor. Floor pools
+  are smaller and dimmer, with a ragged edge. Every patch of light has a visible
+  source.
+- **Walls have depth:** a niche, a buttress or a pier in each corner that matters.
+  Wall tops are nearly black and plain, or they become the busiest thing in view.
+- **Damage is rare.** About one floor slab in four is cracked, and no crack crosses a
+  joint. Joints are thin and broken, not thick black lines.
 - **Two steps of lamplight:** hot next to the flame, amber further out, with a
   visible edge between them. Stone further away only gets a faint brown.
 - **At most one pale shaft of daylight or moonlight in a view**, through a ragged
-  hole, with a little dust in it. It marks something: loot, an exit, a boss.
-- **No fill light that lifts the whole room.** In the test picture above,
-  about half of the pixels are nearly black (below 10% brightness), a third are
-  dark (10 to 25%) and one in twenty is bright (above 45%). Start there, compare
-  with a histogram, and lighten if play suffers.
+  hole, with a little dust in it. It marks something: loot, an exit, a boss. Its haze
+  is drawn behind characters, never over them.
+- **No fill light that lifts the whole room.** Measure a picture from the game's
+  camera, leaving out the black outside the room. Aim for 35 to 40% of pixels nearly
+  black (below 10% brightness), a similar share dark (10 to 25%) and about one in
+  twenty bright (above 45%). Average red over average blue is about 2; near 3 looks
+  orange. Lighten if play suffers.
+- **One small story per room:** a leaning bookcase with its books spilled, a niche
+  with candles. One spot, not clutter everywhere.
 - **The party, enemies and things to pick up stay readable.** Characters keep their
   own key light and a thin cool rim even in the dark. A hazard or enemy is never
   hidden by darkness alone.
