@@ -1,0 +1,206 @@
+/*
+ * The start screen in the clothes of the rest of the game (play.css): dark
+ * leather for what can be chosen, a lamp's amber on what is, paper for Start.
+ */
+
+.setup-screen {
+  --players: #7f9fc0;
+  --companions: #6fa596;
+  --elite: #e8b84a;
+  --payoff: #e0a050;
+
+  max-width: 1560px;
+  background: #0d0908;
+  background: radial-gradient(ellipse 75% 60% at 50% 0, #2a1c13, transparent) no-repeat;
+}
+
+/* `font` in the rules below sets the digits back to old-style ones, which jump up and down. */
+.setup-screen * {
+  font-variant-numeric: lining-nums;
+}
+
+/* The light comes from above, over the whole window. */
+#app:has(> .setup-screen) {
+  background: #0d0908;
+}
+
+.setup-head h1 {
+  color: var(--accent);
+  font: 600 calc(44 * var(--u)) / 1 var(--display);
+}
+
+.launch {
+  flex-wrap: wrap;
+}
+
+.setup-screen .seed {
+  box-sizing: border-box;
+  width: 84px;
+  height: 32px;
+  border-color: var(--line);
+  border-radius: 2px;
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+}
+
+.setup-screen .start {
+  padding: 0 calc(24 * var(--u)) calc(4 * var(--u));
+  border-width: calc(10 * var(--u));
+  font: 600 calc(26 * var(--u)) / 1.1 var(--display);
+}
+
+/* --- what can be chosen ------------------------------------------------------ */
+
+.setup-screen :is(.kind-option, .encounter-card, .slot-card, .combo-panel) {
+  border: calc(12 * var(--u)) solid transparent;
+  border-radius: 0;
+  border-image: url("./ui/panel.svg") 30 fill / calc(16 * var(--u));
+  background: none;
+}
+
+.setup-screen :is(.kind-option, .encounter-card) {
+  padding: 0 calc(4 * var(--u));
+}
+
+.setup-screen .slot-card {
+  padding: calc(2 * var(--u));
+}
+
+.setup-screen :is(.kind-option, .encounter-card):hover {
+  filter: brightness(1.15);
+}
+
+.setup-screen :is(.kind-option:has(input:checked), .encounter-card.is-selected) {
+  background: none;
+  border-image-source: url("./ui/button-on.svg");
+}
+
+.setup-screen .slot-card.has-problems {
+  filter: none;
+  outline: 1px solid #7a3a34;
+}
+
+.setup-screen .slot-card.is-empty {
+  opacity: 0.75;
+}
+
+.setup-screen :is(.kind-option b, .encounter-name, .build-name) {
+  font: 600 calc(21 * var(--u)) / 1.15 var(--display);
+}
+
+.setup-screen .build.is-wide .build-name {
+  font-size: calc(26 * var(--u));
+}
+
+.setup-screen .level-badge {
+  padding: 0;
+  background: none;
+  font:
+    700 calc(14 * var(--u)) / 1.2 "Alegreya Sans",
+    system-ui,
+    sans-serif;
+}
+
+.setup-screen :is(.encounter-body p, .party-about, .monster-list, .encounter-elites) {
+  font-size: calc(15 * var(--u));
+}
+
+.setup-screen :is(.part-about, .build-sub, .build-pitch, .build-signature, .affix) {
+  font:
+    500 calc(14.5 * var(--u)) / 1.35 "Alegreya Sans",
+    system-ui,
+    sans-serif;
+}
+
+.setup-screen :is(.skill-list li, .gear-list li) {
+  font-size: calc(15 * var(--u));
+}
+
+.setup-screen :is(h4, .slot-number) {
+  color: var(--accent);
+  font: 600 calc(16 * var(--u)) / 1.3 var(--display);
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+
+.setup-screen .mini-floor {
+  fill: #3a2c23;
+}
+
+.setup-screen .mini-wall {
+  fill: #8d7a62;
+}
+
+.setup-screen .level-warning {
+  border: 0;
+  border-left: 3px solid var(--accent);
+  border-radius: 0;
+  background: #2a1f14;
+  font-size: calc(15 * var(--u));
+}
+
+.setup-screen .setup-section {
+  scrollbar-color: var(--line) transparent;
+}
+
+/* The build editor opens over this screen and takes most of the look from it. */
+.setup-screen .editor-overlay {
+  background: rgb(8 5 4 / 80%);
+}
+
+/* A phone: read and scrolled, not glanced at, so the letters stay large. */
+@media (max-height: 480px), (max-width: 700px) {
+  .setup-screen {
+    --u: 0.92px;
+
+    padding: 8px 12px 0;
+  }
+
+  /* Start stays within reach of the thumb. */
+  .setup-screen .start {
+    position: fixed;
+    right: 12px;
+    bottom: 10px;
+    z-index: 5;
+  }
+
+  .setup-screen .setup-party {
+    padding-bottom: 80px;
+  }
+}
+
+@media (max-width: 700px) {
+  .setup-screen :is(.build.is-wide, .combo-groups) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .setup-screen select {
+    max-width: 100%;
+  }
+}
+
+/* --- the build editor, over this screen ---------------------------------------- */
+
+.setup-screen :is(.job-row, .skill-row, .gear-row:not(.is-open)) {
+  border-color: #33261e;
+}
+
+.setup-screen .job-main .tag {
+  display: inline-block;
+  border-radius: 9px;
+  white-space: normal;
+}
+
+.setup-screen .skill-facts.next {
+  color: #c9b48c;
+}
+
+.setup-screen .skill-row:not(.is-learned) .skill-title b {
+  color: #c3b396;
+}
+
+.setup-screen .loadout-row kbd {
+  border-color: #6b5442;
+  background: #17100d;
+}

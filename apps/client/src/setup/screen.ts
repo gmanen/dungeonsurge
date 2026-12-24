@@ -636,7 +636,7 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
 
   const element = h(
     "div",
-    { class: "setup-screen" },
+    { class: "play setup-screen" },
     h(
       "header",
       { class: "setup-head" },
