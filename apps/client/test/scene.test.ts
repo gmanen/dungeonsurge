@@ -14,7 +14,7 @@ import {
 } from "@dungeonsurge/core";
 import { hexToPixel, pixelToHex } from "../src/layout.ts";
 import { characterFigure, jobColors, monsterFigure } from "../src/scene/appearance.ts";
-import { drains, isLowWall, WALL_HEIGHT, wallMount } from "../src/scene/dungeon.ts";
+import { drains, isLowWall, openings, WALL_HEIGHT, wallMount } from "../src/scene/dungeon.ts";
 import { BODY_NAMES } from "../src/scene/figure.ts";
 import { ACTIVITIES, activityOf, FRAME, limb, type Activity } from "../src/scene/idles.ts";
 import { createFrameList } from "../src/scene/frames.ts";
@@ -212,6 +212,31 @@ describe("drains in the floor", () => {
           expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(14);
     }
     expect(all).toBeGreaterThan(12);
+  });
+});
+
+describe("openings of rooms", () => {
+  it("have a pier in the wall at each side, and stones across the floor between them", () => {
+    const content = loadContent();
+    let gates = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const { map } = generateDungeon(content, "upper-warrens", createRng(seed));
+      const floor = new Set(map.floor);
+      const { jambs, sills } = openings(floor, Object.values(map.rooms));
+      gates += jambs.length / 2;
+      for (const { wall, x, z } of jambs) {
+        expect(floor.has(hexKey(wall))).toBe(false);
+        // Its middle is in the rock: nobody walks through it.
+        expect(floor.has(hexKey(pixelToHex(x, z, 1)))).toBe(false);
+      }
+      for (const { x, z } of sills) expect(floor.has(hexKey(pixelToHex(x, z, 1)))).toBe(true);
+      // Every sill lies between two piers that are not far off.
+      for (const s of sills)
+        expect(
+          jambs.filter((j) => Math.hypot(j.x - s.x, j.z - s.z) < 8).length,
+        ).toBeGreaterThanOrEqual(2);
+    }
+    expect(gates).toBeGreaterThan(12 * 6);
   });
 });
 

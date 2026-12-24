@@ -8,6 +8,7 @@
 import { box, scatter, type Triple } from "../shapes.ts";
 import { rope } from "./craft.ts";
 import {
+  PALE,
   STONE,
   WARM_STONE,
   bone,
@@ -165,6 +166,44 @@ export const WALL_TOPS: readonly PropModel[] = [
     },
   },
 ];
+
+/** What is left of a pier where the wall beside an opening is cut low: its foot, and a course or two askew on it. */
+export const JAMB_STUMPS: readonly PropModel[] = [0, 1].map((n) => ({
+  build(b) {
+    b.add("stone", box(1.16, 0.3, 1.16), STONE, { at: [0, 0.15, 0] });
+    b.add("stone", box(0.94, 0.2, 0.94), WARM_STONE, { at: [0.01, 0.4, 0], turn: [0, 0.03, 0] });
+    if (n === 0)
+      b.add("stone", box(0.8, 0.36, 0.42), STONE, { at: [-0.03, 0.68, -0.2], turn: [0, -0.06, 0] });
+    b.add("stone", chunk(700 + n, 0.75), WARM_STONE, {
+      at: [0.5, 0.16, 0.62],
+      turn: [0.2, n * 1.7 + 0.4, 0.1],
+      scale: 0.34,
+    });
+    stones(b, 9, 0.85, 0.1, 702 + n);
+  },
+}));
+
+/** Stones across an opening, a side of a hex long, worn by those who came through. */
+export const SILLS: readonly PropModel[] = [0, 1, 2].map((n) => {
+  const cut = [0.1, -0.17, 0.02][n]!;
+  return {
+    build(b) {
+      for (const [side, from, to] of [
+        [0, -0.54, cut - 0.014],
+        [1, cut + 0.014, 0.54],
+      ] as const)
+        b.add(
+          "stone",
+          box(to - from, 0.12, 0.5 + side * 0.05),
+          side === n % 2 ? PALE : WARM_STONE,
+          {
+            at: [(from + to) / 2, side * 0.008, (side - 0.5) * 0.05],
+            turn: [0, (n - 1) * 0.025 + side * 0.02, 0],
+          },
+        );
+    },
+  };
+});
 
 /** What came down from a broken wall, at its foot. */
 export const FALLEN_BLOCKS: PropModel = {

@@ -33,7 +33,15 @@ import {
   type PropModel,
   type Scenery,
 } from "./models/scenery.ts";
-import { CORNER_WEBS, FALLEN_BLOCKS, LITTER, WALL_TOPS, WALL_WEAR } from "./models/wear.ts";
+import {
+  CORNER_WEBS,
+  FALLEN_BLOCKS,
+  JAMB_STUMPS,
+  LITTER,
+  SILLS,
+  WALL_TOPS,
+  WALL_WEAR,
+} from "./models/wear.ts";
 import { loadWorn, wornLoaded } from "./models/worn.ts";
 import { layWall, Soup, type FaceEnd } from "./masonry.ts";
 import type { FogField } from "./shade.ts";
@@ -442,6 +450,80 @@ export function drains(
   return found.map(({ x, z }) => ({ x, z }));
 }
 
+/** Where a corridor opens into a room. */
+export interface Openings {
+  /** Where the wall ends beside it: the wall, a place just inside it, and how the opening lies. */
+  jambs: Array<{ wall: Hex; x: number; z: number; turn: number }>;
+  /** Places for stones, one after the other across the opening, and how long each is. */
+  sills: Array<{ x: number; z: number; turn: number; long: number }>;
+}
+
+/** How far into the wall the middle of a jamb stands: hardly in the way of who walks by. */
+const INTO_WALL = 0.3;
+/** A pier stands a little higher than a wall: seen from afar, two of them are a gate. */
+const PIER = 1.2;
+
+/** The openings of all rooms. Recesses are neither room nor corridor. */
+export function openings(
+  floor: ReadonlySet<HexKey>,
+  rooms: PlaceLook["rooms"],
+  recesses: ReadonlySet<HexKey> = new Set(),
+): Openings {
+  const roomOf = roomsByHex(rooms);
+  const isFloor = (h: Hex) => floor.has(hexKey(h));
+  type End = { x: number; z: number; wall: Hex };
+  /** Sides of hexes that hang together, by the corners they have; and where walls end at them. */
+  const spans = new Map<string, { corners: Set<string>; ends: Map<string, End> }>();
+  for (const [key, room] of roomOf) {
+    if (!floor.has(key) || recesses.has(key)) continue;
+    const h = hexFromKey(key);
+    for (let i = 0; i < 6; i++) {
+      const out = hexKey(neighbour(h, i));
+      if (!floor.has(out) || roomOf.get(out) === room || recesses.has(out)) continue;
+      const span = { corners: new Set<string>(), ends: new Map<string, End>() };
+      for (const [k, wall] of [
+        [i, neighbour(h, i - 1)],
+        [i + 1, neighbour(h, i + 1)],
+      ] as const) {
+        const [x, z] = bent(h, k, isFloor);
+        const at = `${x.toFixed(2)},${z.toFixed(2)}`;
+        span.corners.add(at);
+        if (!isFloor(wall)) span.ends.set(at, { x, z, wall });
+      }
+      for (const other of new Set([...span.corners].flatMap((c) => spans.get(c) ?? []))) {
+        for (const c of other.corners) span.corners.add(c);
+        for (const [c, end] of other.ends) span.ends.set(c, end);
+      }
+      for (const c of span.corners) spans.set(c, span);
+    }
+  }
+  const found: Openings = { jambs: [], sills: [] };
+  for (const { ends } of new Set(spans.values())) {
+    const [a, b] = [...ends.values()];
+    // One that runs round a whole side of its room is no gate.
+    if (!a || !b || ends.size > 2) continue;
+    const [dx, dz] = [b.x - a.x, b.z - a.z];
+    const wide = Math.hypot(dx, dz);
+    const turn = -Math.atan2(dz, dx);
+    for (const { x, z, wall } of [a, b]) {
+      const p = hexToPixel(wall, 1);
+      const far = Math.hypot(p.x - x, p.y - z);
+      found.jambs.push({
+        wall,
+        x: x + ((p.x - x) / far) * INTO_WALL,
+        z: z + ((p.y - z) / far) * INTO_WALL,
+        turn,
+      });
+    }
+    const count = Math.max(1, Math.round(wide));
+    for (let i = 0; i < count; i++) {
+      const k = (i + 0.5) / count;
+      found.sills.push({ x: a.x + dx * k, z: a.z + dz * k, turn, long: wide / count });
+    }
+  }
+  return found;
+}
+
 export function buildPlace(
   floor: ReadonlySet<HexKey>,
   rock: ReadonlySet<HexKey>,
@@ -694,6 +776,7 @@ export function buildPlace(
       })),
     );
 
+  const open = openings(floor, look.rooms, look.recesses);
   let gone = false;
   /** Where the props hang: nothing else hangs there. */
   let hung: Mount[] = [];
@@ -729,6 +812,34 @@ export function buildPlace(
         const pick = Math.floor(scatter(h.q, h.r, 22) * WALL_WEAR.length);
         stand(dressed, `wear-${pick}`, (b) => WALL_WEAR[pick]?.build(b, 0), at);
       }
+    }
+    // A wall ends in a pier beside an opening, or in the stump of one; worn stones lie across it.
+    for (const { wall, x, z, turn } of open.jambs) {
+      const cut = (low.get(hexKey(wall)) ?? 0) < HOLDS;
+      const pick = Math.floor(scatter(wall.q, wall.r, 90) * JAMB_STUMPS.length);
+      if (cut)
+        stand(dressed, `jamb-${pick}`, (b) => JAMB_STUMPS[pick]?.build(b, 0), {
+          x,
+          z,
+          turn,
+          scale: 1,
+        });
+      else
+        stand(dressed, "jamb", (b) => PROP_MODELS["pier"]?.build(b, 0), {
+          x,
+          z,
+          turn,
+          scale: PIER,
+        });
+    }
+    for (const { x, z, turn, long } of open.sills) {
+      const pick = Math.floor(scatter(Math.round(x * 9), Math.round(z * 9), 91) * SILLS.length);
+      stand(dressed, `sill-${pick}`, (b) => SILLS[pick]?.build(b, 0), {
+        x,
+        z,
+        turn,
+        scale: long / 1.08,
+      });
     }
     for (const { x, z, lit } of grates) {
       const model = lit ? LIT_GRATE_MODEL : GRATE_MODEL;
