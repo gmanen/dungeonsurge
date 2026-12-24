@@ -77,6 +77,20 @@ export function figureKeys(state: RunState): Map<UnitId, string> {
   return keys;
 }
 
+/**
+ * Whether a monster out of any fight is drawn, by the place it is at (world
+ * pixels), which for a fallen one is not its home. One asleep shows while in
+ * sight; the fallen stay, like the furniture, wherever the party has been.
+ */
+export function monsterShown(
+  down: boolean,
+  at: Point,
+  known: { visible: ReadonlySet<HexKey>; explored: ReadonlySet<HexKey> },
+): boolean {
+  const key = hexKey(worldToHex({ x: at.x / UNIT, y: at.y / UNIT }));
+  return known.visible.has(key) || (down && known.explored.has(key));
+}
+
 /** The colour a remembered place keeps: a little, the rest is grey. */
 const MEMORY_COLOR = 0.12;
 
@@ -208,9 +222,10 @@ export function createWorldView(
     for (const group of state.groups) {
       group.monsters.forEach((monster, i) => {
         const key = monsterKey(group.id, i);
-        if (fighting.has(key) || !frame.visible.has(hexKey(monster.home))) return;
+        if (fighting.has(key)) return;
         const home = hexToPixel(monster.home, WORLD_HEX);
         const at = monster.down ? (fell.get(key) ?? { ...home, angle: 0 }) : home;
+        if (!monsterShown(monster.down, at, frame)) return;
         const angle =
           monster.down && "angle" in at
             ? (at.angle as number)

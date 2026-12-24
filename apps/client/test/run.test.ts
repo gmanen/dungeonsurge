@@ -68,7 +68,7 @@ import {
 } from "../src/run/status.ts";
 import { clockText, escapeHint, itemLabel, legsPolyline, legsText } from "../src/run/text.ts";
 import { AWAY, screenToGround, toPixels, UNIT } from "../src/scene/iso.ts";
-import { figureKeys, memberPoint } from "../src/run/world.ts";
+import { figureKeys, memberPoint, monsterShown } from "../src/run/world.ts";
 import { createLibrary } from "../src/setup/library.ts";
 
 const content = loadContent();
@@ -334,6 +334,26 @@ describe("figures in the dungeon", () => {
       ["u2", "monster:g1:2"],
     ]);
     expect(figureKeys({ ...state, fight: null }).size).toBe(0);
+  });
+
+  it("a monster that fell in a corridor stays there when its own room is out of sight", () => {
+    const corridor = toPixels(hexToWorld(hex(5, 0)));
+    const known = (visible: string[], explored: string[]) => ({
+      visible: new Set(visible),
+      explored: new Set(explored),
+    });
+    expect(monsterShown(true, corridor, known(["5,0"], ["5,0", "10,0"]))).toBe(true);
+    // Out of sight too, as the party remembers the place.
+    expect(monsterShown(true, corridor, known(["0,0"], ["0,0", "5,0"]))).toBe(true);
+    // Never where the party has not been, whatever is seen of its home.
+    expect(monsterShown(true, corridor, known(["10,0"], ["10,0"]))).toBe(false);
+  });
+
+  it("a monster asleep shows only while it is in sight", () => {
+    const home = toPixels(hexToWorld(hex(10, 0)));
+    const explored = new Set(["10,0"]);
+    expect(monsterShown(false, home, { visible: new Set(["10,0"]), explored })).toBe(true);
+    expect(monsterShown(false, home, { visible: new Set(["0,0"]), explored })).toBe(false);
   });
 });
 
@@ -657,9 +677,20 @@ describe("a fight in place", () => {
       "group" in who ? [id] : [],
     );
     const seen = placeOf(monsters[0]!);
-    const hidden = hiddenUnits(state, new Set([seen]));
+    const hidden = hiddenUnits(state, new Set([seen]), new Set());
     expect([...hidden].sort()).toEqual(monsters.filter((id) => placeOf(id) !== seen).sort());
-    expect(hiddenUnits(state, new Set(monsters.map(placeOf))).size).toBe(0);
+    expect(hiddenUnits(state, new Set(monsters.map(placeOf)), new Set()).size).toBe(0);
+  });
+
+  it("a monster killed in the fight stays where the party has been, a standing one hides", () => {
+    const state = fighting();
+    const { units, combat } = state.fight as LocalFight;
+    const monsters = Object.entries(units).flatMap(([id, who]) => ("group" in who ? [id] : []));
+    const been = new Set(monsters.map((id) => hexKey(worldToHex(combat.bodies[id]!.pos))));
+    expect(hiddenUnits(state, new Set(), been).size).toBe(monsters.length);
+    for (const id of monsters) combat.units[id]!.downed = true;
+    expect(hiddenUnits(state, new Set(), been).size).toBe(0);
+    expect(hiddenUnits(state, new Set(), new Set()).size).toBe(monsters.length);
   });
 
   it("each tick of the fight is a step of the run, with what the player does", () => {
