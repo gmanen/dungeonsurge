@@ -35,6 +35,10 @@ export interface HeldModel {
   /** Where it goes while exploring. */
   stow: "belt" | "back";
   build(p: PropBuilder, trim: string): void;
+  /** What it goes into at the belt of people whose clothes have room for it. */
+  sheath?(p: PropBuilder): void;
+  /** On the back: how high its middle is, from the chest. */
+  hangs?: number;
   /** Bows: how far each end is from the grip. */
   strung?: number;
 }
@@ -46,6 +50,7 @@ const BRIGHT = "#8d99a3";
 const WOOD = "#7a5230";
 const DARK_WOOD = "#3d2618";
 const LEATHER = "#4a3020";
+const DARK_LEATHER = "#2f2421";
 const GOLD = "#d9a63c";
 /** Stones set in weapons, as in the outfits (tools/kit/outfits.py). */
 const STONE = "#35a89a";
@@ -430,19 +435,127 @@ function dome(radii: readonly number[], wide: number, tall: number, high: number
   );
 }
 
-function shield(p: PropBuilder, wide: number, tall: number, square: boolean, trim: string): void {
-  // Held on the forearm: its face looks along -y... turned outwards by the hand.
-  if (square) {
-    const face = bend(box(wide * 2, 0.05, tall * 2), (v) => {
-      v.y += (v.x / wide) ** 2 * 0.07;
-      if (v.z < 0) v.x *= 0.62;
+/** Five corners, the lowest a point, bowed round the arm: bare steel in front, boards behind. Its face looks along -y. */
+function towerShield(p: PropBuilder): void {
+  /** How far before the fist its middle is: the hand holds the narrow loop behind it. */
+  const ahead = 0.085;
+  const bow = (x: number): number => (x / 0.29) ** 2 * 0.075 - ahead;
+  const corners: ReadonlyArray<readonly [number, number]> = [
+    [0, 0.47],
+    [0.29, 0.4],
+    [0.265, -0.1],
+    [0, -0.52],
+    [-0.265, -0.1],
+    [-0.29, 0.4],
+  ];
+  /** Round the shield, `k` of its size, `up` off its bowed face. */
+  const round = (k: number, up: number, steps = 5): Triple[] =>
+    corners.flatMap(([x, z], i) => {
+      const [x2, z2] = corners[(i + 1) % corners.length] as readonly [number, number];
+      return Array.from({ length: steps }, (_, j): Triple => {
+        const t = j / steps;
+        const a = (x + (x2 - x) * t) * k;
+        const b = (z + (z2 - z) * t) * k;
+        return [a, bow(a) - up, b];
+      });
     });
-    p.add(face, DARK_STEEL);
-    p.add(box(wide * 0.3, 0.06, tall * 1.7), trim, { at: [0, -0.025, 0] });
-    p.add(box(wide * 1.5, 0.06, tall * 0.26), trim, { at: [0, -0.01, tall * 0.35] });
-    p.add(ball(0.08, 10), GOLD, { at: [0, -0.05, 0], scale: [1, 0.7, 1] });
-    return;
+  // The face rises to a ridge down the middle, so that it breaks into a light and a dark half.
+  const face = (k: number, up: number): Triple[] =>
+    round(k, up).map(([x, y, z]): Triple => [x, y - 0.045 * (1 - Math.abs(x) / 0.29), z]);
+  p.add(
+    loft(
+      [0.02, 0.3, 0.6, 0.82, 0.87].map((k) => face(k, 0.012)),
+      true,
+    ),
+    STEEL,
+  );
+  // The rim, turned over the edge.
+  p.add(
+    loft(
+      [
+        face(0.86, 0.008),
+        face(0.865, 0.022),
+        face(0.88, 0.027),
+        face(0.965, 0.027),
+        face(0.985, 0.022),
+        face(1, 0.012),
+        round(1, -0.02),
+        round(0.9, -0.022),
+      ],
+      true,
+      false,
+    ),
+    STEEL,
+  );
+  p.add(loft([round(0.9, -0.018), round(0.02, -0.018)], true), DARK_WOOD);
+  corners.forEach(([x, z], i) => {
+    const [x2, z2] = corners[(i + 1) % corners.length] as readonly [number, number];
+    for (const t of [0.12, 0.5]) {
+      const a = (x + (x2 - x) * t) * 0.925;
+      const y = bow(a) - 0.045 * (1 - Math.abs(a) / 0.29) - 0.028;
+      p.add(ball(0.0135, 7), BRIGHT, { at: [a, y, (z + (z2 - z) * t) * 0.925], line: false });
+    }
+  });
+  // The boss: a lozenge with a ridge.
+  p.add(
+    put(tube(0.02, 0.098, 0.05, 4), { at: [0, -0.078 - ahead, 0.03], scale: [0.85, 1, 1.35] }),
+    STEEL,
+  );
+  // Behind: two iron bands, on each a loop of leather, a wide one for the forearm and a narrow one for the hand.
+  for (const [z, half, wide] of [
+    [0.2, 0.1, 0.09],
+    [-0.04, 0.062, 0.045],
+  ] as const) {
+    p.add(
+      bend(box(0.46, 0.012, 0.05), (v) => {
+        v.y += bow(v.x);
+      }),
+      DARK_STEEL,
+      { at: [0, 0.024, z] },
+    );
+    const strap = [-1, -0.75, -0.35, 0.35, 0.75, 1].map((t): Triple[] => {
+      const y = 0.036 - ahead + 0.062 * Math.min(1, (1 - Math.abs(t)) * 1.9);
+      const across = half * t;
+      return [
+        [across, y, z - wide / 2],
+        [across, y, z + wide / 2],
+        [across, y + 0.01, z + wide / 2],
+        [across, y + 0.01, z - wide / 2],
+      ];
+    });
+    p.add(loft(strap), LEATHER);
+    for (const m of [-1, 1])
+      p.add(ball(0.012, 7), BRIGHT, { at: [m * half * 0.93, 0.052 - ahead, z], line: false });
   }
+}
+
+/**
+ * What a sword goes into, drawn where the sword is when it is put away: the
+ * mouth under the guard, the point at its foot, and a loop of leather that
+ * goes round the belt.
+ */
+function sheath(p: PropBuilder): void {
+  const at = (z: number, w: number, h: number): Triple[] => [
+    [-w, 0, z],
+    [-w * 0.5, h, z],
+    [w * 0.5, h, z],
+    [w, 0, z],
+    [w * 0.5, -h, z],
+    [-w * 0.5, -h, z],
+  ];
+  p.add(loft([at(0.13, 0.058, 0.024), at(0.5, 0.054, 0.022), at(0.8, 0.046, 0.019)]), DARK_LEATHER);
+  p.add(loft([at(0.118, 0.063, 0.029), at(0.175, 0.061, 0.028)]), STEEL);
+  p.add(loft([at(0.76, 0.05, 0.024), at(0.86, 0.042, 0.02), at(0.93, 0.008, 0.006)]), STEEL);
+  // The frog, riveted round the sheath.
+  p.add(loft([at(0.21, 0.064, 0.031), at(0.36, 0.061, 0.029)]), LEATHER);
+  for (const z of [0.235, 0.335])
+    for (const x of [-0.03, 0.03])
+      for (const m of [-1, 1])
+        p.add(ball(0.0085, 6), BRIGHT, { at: [x, 0.03 * m, z], line: false });
+}
+
+function shield(p: PropBuilder, wide: number, tall: number, trim: string): void {
+  // Held on the forearm: its face looks along -y... turned outwards by the hand.
   const high = 0.075;
   const on = (r: number): number => -high * (1 - r * r);
   // The boards, dark seams between them, and the back.
@@ -562,6 +675,7 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
     hand: "right",
     style: "slash",
     stow: "belt",
+    sheath,
     build(p, trim) {
       blade(p, 0.78, 0.098, 0.09);
       // The guard: arms that sweep towards the point and end in knobs, a stone in the middle.
@@ -723,7 +837,7 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
   "round-shield": {
     hand: "left",
     stow: "back",
-    build: (p, trim) => shield(p, 0.3, 0.3, false, trim),
+    build: (p, trim) => shield(p, 0.3, 0.3, trim),
   },
   "cellar-door": {
     hand: "left",
@@ -794,7 +908,8 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
   "tower-shield": {
     hand: "left",
     stow: "back",
-    build: (p, trim) => shield(p, 0.3, 0.46, true, trim),
+    hangs: -0.15,
+    build: towerShield,
   },
   orb: {
     hand: "left",
@@ -826,6 +941,15 @@ export function buildHeld(
   held.build(p, trim);
   const group = p.build(materials);
   return { group, string: held.strung ? strung(group, held.strung, materials) : null };
+}
+
+/** What a weapon goes into, drawn where the weapon is when it is put away. */
+export function buildSheath(model: string, materials: FigureMaterials): Group | null {
+  const held = HELD[model];
+  if (!held?.sheath) return null;
+  const p = new PropBuilder(METALS);
+  held.sheath(p);
+  return p.build(materials);
 }
 
 /** The torch every explorer carries: light is how the party sees. */
