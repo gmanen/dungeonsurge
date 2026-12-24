@@ -3,262 +3,150 @@
     "id": "small-chamber",
     "name": "Small chamber",
     "floor": [
-      {
-        "q": [-6, 0],
-        "r": [0, 6],
-        "s": [-3, 3]
-      }
+      { "q": { "from": -6, "to": 0 }, "r": { "from": 0, "to": 6 }, "s": { "from": -3, "to": 3 } }
     ]
   },
   {
     "id": "small-hall",
     "name": "Small hall",
     "floor": [
-      {
-        "q": [-9, 0],
-        "r": [0, 4],
-        "s": [-6, 2]
-      }
+      { "q": { "from": -9, "to": 0 }, "r": { "from": 0, "to": 4 }, "s": { "from": -6, "to": 2 } }
     ]
   },
   {
     "id": "small-skew",
     "name": "Leaning room",
     "floor": [
-      {
-        "q": [-9, 0],
-        "r": [0, 5],
-        "s": [-4, 1]
-      }
+      { "q": { "from": -9, "to": 0 }, "r": { "from": 0, "to": 5 }, "s": { "from": -4, "to": 1 } }
     ]
   },
   {
     "id": "small-kite",
     "name": "Kite",
     "floor": [
-      {
-        "q": [-5, 0],
-        "r": [0, 5],
-        "s": [-4, 4]
-      }
+      { "q": { "from": -5, "to": 0 }, "r": { "from": 0, "to": 5 }, "s": { "from": -4, "to": 4 } }
     ]
   },
   {
     "id": "small-alcove",
     "name": "Chamber with an alcove",
     "floor": [
-      {
-        "q": [-5, 0],
-        "r": [0, 5],
-        "s": [-3, 3]
-      },
-      {
-        "q": [-9, -4],
-        "r": [2, 4],
-        "s": [-6, -1]
-      }
+      { "q": { "from": -5, "to": 0 }, "r": { "from": 0, "to": 5 }, "s": { "from": -3, "to": 3 } },
+      { "q": { "from": -9, "to": -4 }, "r": { "from": 2, "to": 4 }, "s": { "from": -6, "to": -1 } }
     ]
   },
   {
     "id": "chamber",
     "name": "Chamber",
     "floor": [
-      {
-        "q": [-8, 0],
-        "r": [0, 8],
-        "s": [-4, 4]
-      }
+      { "q": { "from": -8, "to": 0 }, "r": { "from": 0, "to": 8 }, "s": { "from": -4, "to": 4 } }
     ]
   },
   {
     "id": "hall",
     "name": "Long hall",
     "floor": [
-      {
-        "q": [-12, 0],
-        "r": [0, 5],
-        "s": [-9, 3]
-      }
+      { "q": { "from": -12, "to": 0 }, "r": { "from": 0, "to": 5 }, "s": { "from": -9, "to": 3 } }
     ]
   },
   {
     "id": "fan",
     "name": "Widening hall",
     "floor": [
-      {
-        "q": [-12, 0],
-        "r": [0, 6],
-        "s": [-6, 4]
-      }
+      { "q": { "from": -12, "to": 0 }, "r": { "from": 0, "to": 6 }, "s": { "from": -6, "to": 4 } }
     ]
   },
   {
     "id": "slant",
     "name": "Slanting hall",
     "floor": [
-      {
-        "q": [-10, 0],
-        "r": [0, 6],
-        "s": [-10, 4]
-      }
+      { "q": { "from": -10, "to": 0 }, "r": { "from": 0, "to": 6 }, "s": { "from": -10, "to": 4 } }
     ]
   },
   {
     "id": "corner",
     "name": "Hall round a corner",
     "floor": [
-      {
-        "q": [-9, 0],
-        "r": [0, 4],
-        "s": [-7, 2]
-      },
-      {
-        "q": [-4, 0],
-        "r": [0, 9],
-        "s": [-2, 7]
-      }
+      { "q": { "from": -9, "to": 0 }, "r": { "from": 0, "to": 4 }, "s": { "from": -7, "to": 2 } },
+      { "q": { "from": -4, "to": 0 }, "r": { "from": 0, "to": 9 }, "s": { "from": -2, "to": 7 } }
     ]
   },
   {
     "id": "tee",
     "name": "Hall with a side arm",
     "floor": [
-      {
-        "q": [-12, 0],
-        "r": [0, 4],
-        "s": [-9, 2]
-      },
-      {
-        "q": [-8, -4],
-        "r": [4, 9],
-        "s": [-4, 4]
-      }
+      { "q": { "from": -12, "to": 0 }, "r": { "from": 0, "to": 4 }, "s": { "from": -9, "to": 2 } },
+      { "q": { "from": -8, "to": -4 }, "r": { "from": 4, "to": 9 }, "s": { "from": -4, "to": 4 } }
     ]
   },
   {
     "id": "annex",
     "name": "Chamber with a back room",
     "floor": [
-      {
-        "q": [-7, 0],
-        "r": [0, 7],
-        "s": [-4, 3]
-      },
-      {
-        "q": [-10, -6],
-        "r": [4, 6],
-        "s": [-5, 0]
-      },
-      {
-        "q": [-14, -9],
-        "r": [3, 7],
-        "s": [-9, -4]
-      }
+      { "q": { "from": -7, "to": 0 }, "r": { "from": 0, "to": 7 }, "s": { "from": -4, "to": 3 } },
+      { "q": { "from": -10, "to": -6 }, "r": { "from": 4, "to": 6 }, "s": { "from": -5, "to": 0 } },
+      { "q": { "from": -14, "to": -9 }, "r": { "from": 3, "to": 7 }, "s": { "from": -9, "to": -4 } }
     ]
   },
   {
     "id": "notched",
     "name": "Chamber with a corner walled off",
     "floor": [
-      {
-        "q": [-9, 0],
-        "r": [0, 8],
-        "s": [-5, 4]
-      }
+      { "q": { "from": -9, "to": 0 }, "r": { "from": 0, "to": 8 }, "s": { "from": -5, "to": 4 } }
     ],
     "rock": [
-      {
-        "q": [-9, -6],
-        "r": [4, 8],
-        "s": [-5, 2]
-      }
+      { "q": { "from": -9, "to": -6 }, "r": { "from": 4, "to": 8 }, "s": { "from": -5, "to": 2 } }
     ]
   },
   {
     "id": "great-chamber",
     "name": "Great chamber",
     "floor": [
-      {
-        "q": [-10, 0],
-        "r": [0, 10],
-        "s": [-5, 5]
-      }
+      { "q": { "from": -10, "to": 0 }, "r": { "from": 0, "to": 10 }, "s": { "from": -5, "to": 5 } }
     ]
   },
   {
     "id": "nave",
     "name": "Nave",
     "floor": [
-      {
-        "q": [-15, 0],
-        "r": [0, 7],
-        "s": [-11, 4]
-      }
+      { "q": { "from": -15, "to": 0 }, "r": { "from": 0, "to": 7 }, "s": { "from": -11, "to": 4 } }
     ]
   },
   {
     "id": "great-corner",
     "name": "Great hall round a corner",
     "floor": [
-      {
-        "q": [-12, 0],
-        "r": [0, 5],
-        "s": [-9, 3]
-      },
-      {
-        "q": [-5, 0],
-        "r": [0, 12],
-        "s": [-3, 9]
-      }
+      { "q": { "from": -12, "to": 0 }, "r": { "from": 0, "to": 5 }, "s": { "from": -9, "to": 3 } },
+      { "q": { "from": -5, "to": 0 }, "r": { "from": 0, "to": 12 }, "s": { "from": -3, "to": 9 } }
     ]
   },
   {
     "id": "great-fan",
     "name": "Widening great hall",
     "floor": [
-      {
-        "q": [-14, 0],
-        "r": [0, 8],
-        "s": [-7, 5]
-      }
+      { "q": { "from": -14, "to": 0 }, "r": { "from": 0, "to": 8 }, "s": { "from": -7, "to": 5 } }
     ]
   },
   {
     "id": "piered-hall",
     "name": "Hall round a great pier",
     "floor": [
-      {
-        "q": [-14, 0],
-        "r": [0, 9],
-        "s": [-9, 4]
-      }
+      { "q": { "from": -14, "to": 0 }, "r": { "from": 0, "to": 9 }, "s": { "from": -9, "to": 4 } }
     ],
     "rock": [
-      {
-        "q": [-10, -9],
-        "r": [4, 5],
-        "s": [-6, -4]
-      }
+      { "q": { "from": -10, "to": -9 }, "r": { "from": 4, "to": 5 }, "s": { "from": -6, "to": -4 } }
     ]
   },
   {
     "id": "great-annex",
     "name": "Great chamber with a back room",
     "floor": [
+      { "q": { "from": -9, "to": 0 }, "r": { "from": 0, "to": 9 }, "s": { "from": -5, "to": 4 } },
+      { "q": { "from": -12, "to": -8 }, "r": { "from": 5, "to": 7 }, "s": { "from": -6, "to": 0 } },
       {
-        "q": [-9, 0],
-        "r": [0, 9],
-        "s": [-5, 4]
-      },
-      {
-        "q": [-12, -8],
-        "r": [5, 7],
-        "s": [-6, 0]
-      },
-      {
-        "q": [-17, -11],
-        "r": [4, 9],
-        "s": [-11, -5]
+        "q": { "from": -17, "to": -11 },
+        "r": { "from": 4, "to": 9 },
+        "s": { "from": -11, "to": -5 }
       }
     ]
   }

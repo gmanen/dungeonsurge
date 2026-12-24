@@ -55,6 +55,8 @@ export interface PlacedProp {
   id: string;
   prop: string;
   hex: Hex;
+  /** The neighbour it faces, where its scene says: 0 is east, then clockwise in steps of 60 degrees. */
+  faces?: number;
   /** A chest that was opened, a camp that was rested at. */
   used?: boolean;
 }

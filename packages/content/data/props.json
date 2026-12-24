@@ -7,7 +7,7 @@
     "blocksMove": true,
     "blocksSight": false,
     "interests": ["stones"],
-    "glyph": "▲",
+    "glyph": "\u25b2",
     "color": "#7a6f63"
   },
   {
@@ -18,7 +18,7 @@
     "blocksMove": false,
     "blocksSight": false,
     "interests": ["stones"],
-    "glyph": "∴",
+    "glyph": "\u2234",
     "color": "#6b6359"
   },
   {
@@ -39,7 +39,7 @@
     "blocksMove": true,
     "blocksSight": false,
     "interests": ["books", "curios"],
-    "glyph": "▬",
+    "glyph": "\u25ac",
     "color": "#8a5a2b"
   },
   {
@@ -60,7 +60,7 @@
     "blocksMove": true,
     "blocksSight": true,
     "interests": ["books"],
-    "glyph": "▤",
+    "glyph": "\u25a4",
     "color": "#6e4320"
   },
   {
@@ -71,7 +71,7 @@
     "blocksMove": true,
     "blocksSight": false,
     "interests": ["containers"],
-    "glyph": "■",
+    "glyph": "\u25a0",
     "color": "#9c6b3a"
   },
   {
@@ -82,7 +82,7 @@
     "blocksMove": true,
     "blocksSight": false,
     "interests": ["containers"],
-    "glyph": "●",
+    "glyph": "\u25cf",
     "color": "#7d5230"
   },
   {
@@ -93,7 +93,7 @@
     "blocksMove": false,
     "blocksSight": false,
     "interests": ["containers", "shiny"],
-    "glyph": "◒",
+    "glyph": "\u25d2",
     "color": "#a08660"
   },
   {
@@ -104,7 +104,7 @@
     "blocksMove": false,
     "blocksSight": false,
     "interests": ["curios", "stones"],
-    "glyph": "✕",
+    "glyph": "\u2715",
     "color": "#d8d0bc"
   },
   {
@@ -115,7 +115,7 @@
     "blocksMove": true,
     "blocksSight": true,
     "interests": ["curios", "shiny"],
-    "glyph": "♜",
+    "glyph": "\u265c",
     "color": "#9aa0a6"
   },
   {
@@ -125,7 +125,7 @@
     "model": "pillar",
     "blocksMove": true,
     "blocksSight": true,
-    "glyph": "◆",
+    "glyph": "\u25c6",
     "color": "#8d8d8d"
   },
   {
@@ -136,7 +136,7 @@
     "blocksMove": true,
     "blocksSight": false,
     "interests": ["stones"],
-    "glyph": "≠",
+    "glyph": "\u2260",
     "color": "#6b4a30"
   },
   {
@@ -147,7 +147,7 @@
     "blocksMove": true,
     "blocksSight": false,
     "interests": ["stones", "curios"],
-    "glyph": "═",
+    "glyph": "\u2550",
     "color": "#8d8890"
   },
   {
@@ -158,7 +158,7 @@
     "blocksMove": true,
     "blocksSight": false,
     "interests": ["shiny", "curios"],
-    "glyph": "†",
+    "glyph": "\u2020",
     "color": "#8a5238"
   },
   {
@@ -180,7 +180,7 @@
     "blocksMove": true,
     "blocksSight": false,
     "interests": ["books"],
-    "glyph": "Γ",
+    "glyph": "\u0393",
     "color": "#a8693c"
   },
   {
@@ -191,7 +191,7 @@
     "blocksMove": true,
     "blocksSight": false,
     "interests": ["curios", "shiny"],
-    "glyph": "▭",
+    "glyph": "\u25ad",
     "color": "#c4b8b4"
   },
   {
@@ -213,7 +213,7 @@
     "blocksMove": true,
     "blocksSight": false,
     "interests": ["shiny", "stones"],
-    "glyph": "◯",
+    "glyph": "\u25ef",
     "color": "#4a7090"
   },
   {
@@ -224,7 +224,7 @@
     "blocksMove": false,
     "blocksSight": false,
     "interests": ["curios"],
-    "glyph": "▒",
+    "glyph": "\u2592",
     "color": "#b99a54"
   },
   {
@@ -235,7 +235,7 @@
     "blocksMove": false,
     "blocksSight": false,
     "interests": ["curios"],
-    "glyph": "♠",
+    "glyph": "\u2660",
     "color": "#b8503c"
   },
   {
@@ -261,7 +261,7 @@
       "radius": 4
     },
     "interests": ["shiny"],
-    "glyph": "♨",
+    "glyph": "\u2668",
     "color": "#ff9a3c"
   },
   {
@@ -275,7 +275,7 @@
       "radius": 2
     },
     "interests": ["curios"],
-    "glyph": "¡",
+    "glyph": "\u00a1",
     "color": "#ffd27a"
   },
   {
@@ -288,7 +288,7 @@
     "light": {
       "radius": 3
     },
-    "glyph": "†",
+    "glyph": "\u2020",
     "color": "#ffb347"
   },
   {
@@ -302,7 +302,7 @@
       "loot": "chest"
     },
     "interests": ["shiny"],
-    "glyph": "▣",
+    "glyph": "\u25a3",
     "color": "#d4a017"
   },
   {
@@ -316,7 +316,7 @@
       "loot": "crypt-hoard"
     },
     "interests": ["shiny"],
-    "glyph": "♛",
+    "glyph": "\u265b",
     "color": "#ffcc33"
   },
   {
@@ -331,7 +331,7 @@
     "light": {
       "radius": 3
     },
-    "glyph": "♣",
+    "glyph": "\u2663",
     "color": "#e07b39"
   },
   {
@@ -345,7 +345,7 @@
     "light": {
       "radius": 3
     },
-    "glyph": "⇑",
+    "glyph": "\u21d1",
     "color": "#c9c3b5"
   },
   {
@@ -359,7 +359,7 @@
       "radius": 2
     },
     "interests": ["books"],
-    "glyph": "Γ",
+    "glyph": "\u0393",
     "color": "#e6dcc0"
   },
   {
@@ -370,7 +370,7 @@
     "blocksMove": true,
     "blocksSight": false,
     "interests": ["books"],
-    "glyph": "▧",
+    "glyph": "\u25a7",
     "color": "#6e4320"
   },
   {
@@ -381,7 +381,7 @@
     "blocksMove": false,
     "blocksSight": false,
     "interests": ["books"],
-    "glyph": "≡",
+    "glyph": "\u2261",
     "color": "#b8a988"
   },
   {
@@ -391,7 +391,7 @@
     "model": "rug",
     "blocksMove": false,
     "blocksSight": false,
-    "glyph": "▒",
+    "glyph": "\u2592",
     "color": "#7a2f2a"
   },
   {
@@ -401,7 +401,7 @@
     "model": "buttress",
     "blocksMove": true,
     "blocksSight": true,
-    "glyph": "◆",
+    "glyph": "\u25c6",
     "color": "#8d8d8d"
   },
   {
@@ -415,7 +415,7 @@
       "radius": 1
     },
     "interests": ["curios"],
-    "glyph": "∩",
+    "glyph": "\u2229",
     "color": "#c4b8b4"
   },
   {
@@ -429,7 +429,7 @@
       "radius": 2
     },
     "interests": ["curios"],
-    "glyph": "∩",
+    "glyph": "\u2229",
     "color": "#ffd27a"
   },
   {
@@ -439,11 +439,9 @@
     "model": "barred-tomb",
     "blocksMove": true,
     "blocksSight": false,
-    "light": {
-      "radius": 2
-    },
+    "light": { "radius": 2 },
     "interests": ["curios"],
-    "glyph": "∩",
+    "glyph": "\u2229",
     "color": "#a8d8d0"
   },
   {
@@ -453,11 +451,9 @@
     "model": "burial-arch",
     "blocksMove": true,
     "blocksSight": false,
-    "light": {
-      "radius": 2
-    },
+    "light": { "radius": 2 },
     "interests": ["curios"],
-    "glyph": "∩",
+    "glyph": "\u2229",
     "color": "#ffd27a"
   },
   {
@@ -467,11 +463,9 @@
     "model": "candle-recess",
     "blocksMove": true,
     "blocksSight": false,
-    "light": {
-      "radius": 2
-    },
+    "light": { "radius": 2 },
     "interests": ["curios"],
-    "glyph": "∩",
+    "glyph": "\u2229",
     "color": "#ffd27a"
   },
   {
@@ -482,7 +476,7 @@
     "blocksMove": true,
     "blocksSight": false,
     "interests": ["shiny", "stones"],
-    "glyph": "◯",
+    "glyph": "\u25ef",
     "color": "#4a7090"
   },
   {
@@ -493,7 +487,7 @@
     "blocksMove": true,
     "blocksSight": false,
     "interests": ["curios"],
-    "glyph": "∩",
+    "glyph": "\u2229",
     "color": "#8a4a3a"
   },
   {
@@ -504,7 +498,7 @@
     "blocksMove": true,
     "blocksSight": false,
     "interests": ["curios", "containers"],
-    "glyph": "≈",
+    "glyph": "\u2248",
     "color": "#a08858"
   },
   {
@@ -514,11 +508,9 @@
     "model": "lost-lantern",
     "blocksMove": false,
     "blocksSight": false,
-    "light": {
-      "radius": 2
-    },
+    "light": { "radius": 2 },
     "interests": ["curios", "containers"],
-    "glyph": "¡",
+    "glyph": "\u00a1",
     "color": "#ffd27a"
   },
   {
@@ -528,11 +520,9 @@
     "model": "webbed-arch",
     "blocksMove": true,
     "blocksSight": false,
-    "light": {
-      "radius": 2
-    },
+    "light": { "radius": 2 },
     "interests": ["curios"],
-    "glyph": "∩",
+    "glyph": "\u2229",
     "color": "#a8d8d0"
   },
   {
@@ -553,9 +543,7 @@
     "model": "lit-cocoon",
     "blocksMove": true,
     "blocksSight": false,
-    "light": {
-      "radius": 2
-    },
+    "light": { "radius": 2 },
     "interests": ["curios"],
     "glyph": "0",
     "color": "#ffb45a"
@@ -567,11 +555,9 @@
     "model": "dug-way",
     "blocksMove": true,
     "blocksSight": false,
-    "light": {
-      "radius": 2
-    },
+    "light": { "radius": 2 },
     "interests": ["curios", "stones"],
-    "glyph": "∩",
+    "glyph": "\u2229",
     "color": "#ffd27a"
   },
   {
@@ -582,7 +568,7 @@
     "blocksMove": true,
     "blocksSight": false,
     "interests": ["curios", "shiny"],
-    "glyph": "☠",
+    "glyph": "\u2620",
     "color": "#d8d0bc"
   },
   {
@@ -593,7 +579,7 @@
     "blocksMove": false,
     "blocksSight": false,
     "interests": ["shiny"],
-    "glyph": "·",
+    "glyph": "\u00b7",
     "color": "#ffcc33"
   },
   {
@@ -603,11 +589,9 @@
     "model": "bunk-recess",
     "blocksMove": true,
     "blocksSight": false,
-    "light": {
-      "radius": 2
-    },
+    "light": { "radius": 2 },
     "interests": ["curios"],
-    "glyph": "∩",
+    "glyph": "\u2229",
     "color": "#ffb45a"
   },
   {
@@ -629,7 +613,7 @@
     "blocksMove": true,
     "blocksSight": false,
     "interests": ["curios"],
-    "glyph": "≡",
+    "glyph": "\u2261",
     "color": "#a8693c"
   },
   {
@@ -650,11 +634,9 @@
     "model": "saint-recess",
     "blocksMove": true,
     "blocksSight": false,
-    "light": {
-      "radius": 2
-    },
+    "light": { "radius": 2 },
     "interests": ["curios"],
-    "glyph": "∩",
+    "glyph": "\u2229",
     "color": "#ffd27a"
   },
   {
@@ -678,7 +660,7 @@
     "light": {
       "radius": 3
     },
-    "glyph": "□",
+    "glyph": "\u25a1",
     "color": "#ffd27a"
   },
   {
@@ -693,7 +675,7 @@
       "radius": 3
     },
     "interests": ["curios"],
-    "glyph": "♨",
+    "glyph": "\u2668",
     "color": "#d9581c"
   },
   {
@@ -704,7 +686,7 @@
     "blocksMove": true,
     "blocksSight": false,
     "interests": ["containers"],
-    "glyph": "▣",
+    "glyph": "\u25a3",
     "color": "#9b6b3f"
   },
   {
@@ -715,7 +697,7 @@
     "blocksMove": true,
     "blocksSight": false,
     "interests": ["curios", "shiny"],
-    "glyph": "♖",
+    "glyph": "\u2656",
     "color": "#8a6a3c"
   },
   {
@@ -730,7 +712,7 @@
       "radius": 4
     },
     "interests": ["stones"],
-    "glyph": "♨",
+    "glyph": "\u2668",
     "color": "#ff9a3c"
   },
   {
@@ -741,7 +723,7 @@
     "blocksMove": false,
     "blocksSight": false,
     "interests": ["stones"],
-    "glyph": "≈",
+    "glyph": "\u2248",
     "color": "#27504f"
   },
   {
@@ -755,7 +737,7 @@
       "radius": 2
     },
     "interests": ["curios"],
-    "glyph": "♣",
+    "glyph": "\u2663",
     "color": "#9fe8d2"
   },
   {
@@ -769,7 +751,7 @@
       "radius": 2
     },
     "interests": ["containers"],
-    "glyph": "▣",
+    "glyph": "\u25a3",
     "color": "#8c7a58"
   },
   {
@@ -780,7 +762,7 @@
     "blocksMove": true,
     "blocksSight": false,
     "interests": [],
-    "glyph": "≣",
+    "glyph": "\u2263",
     "color": "#c4b8a4"
   }
 ]

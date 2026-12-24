@@ -1,4 +1,5 @@
 import type { MaterialCount } from "../schemas/index.ts";
+import { holdsFurniture, shapeHexes } from "../outline.ts";
 import type { Checker } from "./context.ts";
 
 /**
@@ -135,6 +136,60 @@ export const checkRuns: Checker = ({ c, err, ids }) => {
         `${where}: propsPerRoom.min ${b.propsPerRoom.min} is above propsPerRoom.max ${b.propsPerRoom.max}`,
       );
     }
+    const { collapse, ...layout } = b.layout;
+    for (const [name, range] of [
+      ["corridorLength", layout.corridorLength],
+      ["wear", layout.wear],
+      ["wearBroken", layout.wearBroken],
+      ["collapse.ways", collapse.ways],
+      ["collapse.deadEnds", collapse.deadEnds],
+    ] as const) {
+      if (range.min > range.max)
+        err(`${where}: layout.${name}.min ${range.min} is above its max ${range.max}`);
+    }
+    const heap = props.get(collapse.prop);
+    if (!heap) err(`${where}: unknown collapse prop "${collapse.prop}"`);
+    else if (!heap.blocksMove || !heap.blocksSight)
+      err(`${where}: collapse prop "${collapse.prop}" must block both the way and the view`);
+    const lamp = props.get(collapse.light);
+    if (!lamp?.light || lamp.blocksMove)
+      err(`${where}: collapse light "${collapse.light}" must give light and leave the way free`);
+    for (const { prop } of collapse.around) {
+      const loose = props.get(prop);
+      if (!loose) err(`${where}: unknown prop "${prop}" around a collapse`);
+      else if (loose.blocksMove)
+        err(`${where}: "${prop}" around a collapse must leave the way free`);
+    }
+  }
+
+  // Outlines of rooms.
+  for (const s of c.shapes) {
+    for (const part of [...s.floor, ...(s.rock ?? [])]) {
+      for (const axis of ["q", "r", "s"] as const) {
+        if (part[axis].from > part[axis].to)
+          err(`shapes.${s.id}: ${axis} runs from ${part[axis].from} down to ${part[axis].to}`);
+      }
+    }
+    if (shapeHexes(s, 0).length === 0) err(`shapes.${s.id}: has no floor`);
+  }
+
+  // Scenes.
+  for (const s of c.scenes) {
+    const where = `scenes.${s.id}`;
+    const taken = new Set<string>();
+    for (const { prop: id, at, wall } of s.pieces) {
+      const prop = props.get(id);
+      if (!prop) err(`${where}: unknown prop "${id}"`);
+      else if (prop.chest || prop.camp)
+        err(`${where}: "${id}" is a chest or a camp, which only a room places`);
+      const spot = `${at.q},${at.r}`;
+      if (taken.has(spot)) err(`${where}: two pieces at ${spot}`);
+      taken.add(spot);
+      if (wall && s.place === "open")
+        err(`${where}: "${id}" needs a wall, but the scene stands in the open`);
+      if (wall && s.place === "wall" && at.r !== 0)
+        err(`${where}: "${id}" needs the wall, so it must be in the row along it (r 0)`);
+    }
   }
 
   // Exploring.
@@ -204,6 +259,16 @@ export const checkRuns: Checker = ({ c, err, ids }) => {
         if (far > room.radius.max + 1)
           err(`${where}: furniture "${id}" at ${spot} is outside the room and its walls`);
       }
+    }
+    for (const id of room.scenes ?? [])
+      if (!ids.scenes.has(id)) err(`${where}: unknown scene "${id}"`);
+    for (const id of room.shapes ?? []) {
+      const shape = c.shapes.find((s) => s.id === id);
+      if (!shape) err(`${where}: unknown shape "${id}"`);
+      else if (
+        ![false, true].some((m) => holdsFurniture(shapeHexes(shape, room.radius.max, m), room))
+      )
+        err(`${where}: shape "${id}" has no place for all of its own furniture, either way round`);
     }
     if (room.boss && !room.encounters) {
       err(`${where}: a boss room needs encounters; the run is completed by winning its fight`);

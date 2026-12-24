@@ -177,6 +177,33 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
     variants: 3,
     build: (b, variant) => stones(b, 9, 0.62, 0.15, 30 + variant),
   },
+  // A stand-in: heaped blocks and beams, as high as whoever stands before them.
+  "cave-in": {
+    variants: 4,
+    build(b, variant) {
+      for (const [k, [x, y, z, size]] of (
+        [
+          [-0.3, 0, 0.25, 1.5],
+          [0.35, 0, -0.2, 1.6],
+          [0, 0.55, 0, 1.45],
+          [-0.12, 1.1, -0.1, 1.15],
+        ] as const
+      ).entries())
+        b.worn(`tumbled-${(k + variant) % 2}`, {
+          at: [x, y, z],
+          scale: size,
+          turn: [0, variant * 1.7 + k * 2.3, 0],
+        });
+      stones(b, 16, 0.95, 0.2, 60 + variant);
+      if (variant % 2 === 0)
+        b.worn(`beams-${variant / 2}`, {
+          at: [0.05, 0.9, 0.1],
+          scale: 1.1,
+          turn: [0.5, variant * 2.1, 0.25],
+        });
+    },
+  },
+  stool: { build: (b) => void b.worn("stool") },
   table: {
     variants: 2,
     build(b, variant) {

@@ -7,7 +7,12 @@ interface At {
 }
 
 const inside = (p: ShapePart, q: number, r: number): boolean =>
-  q >= p.q[0] && q <= p.q[1] && r >= p.r[0] && r <= p.r[1] && q + r >= p.s[0] && q + r <= p.s[1];
+  q >= p.q.from &&
+  q <= p.q.to &&
+  r >= p.r.from &&
+  r <= p.r.to &&
+  q + r >= p.s.from &&
+  q + r <= p.s.to;
 
 /**
  * The hexes of a shape, from the middle of a room whose back walls are
@@ -16,8 +21,8 @@ const inside = (p: ShapePart, q: number, r: number): boolean =>
 export function shapeHexes(shape: RoomShape, radius: number, mirrored = false): At[] {
   const found = new Map<string, At>();
   for (const part of shape.floor) {
-    for (let q = part.q[0]; q <= part.q[1]; q++) {
-      for (let r = part.r[0]; r <= part.r[1]; r++) {
+    for (let q = part.q.from; q <= part.q.to; q++) {
+      for (let r = part.r.from; r <= part.r.to; r++) {
         if (!inside(part, q, r) || shape.rock?.some((p) => inside(p, q, r))) continue;
         const at = mirrored ? { q: radius - r, r: -q - radius } : { q: q + radius, r: r - radius };
         found.set(`${at.q},${at.r}`, at);

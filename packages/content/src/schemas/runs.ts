@@ -135,7 +135,7 @@ export const PropSchema = z.strictObject({
   color: Color,
 });
 
-const Span = z.tuple([z.number().int(), z.number().int()]);
+const Span = z.strictObject({ from: z.number().int(), to: z.number().int() });
 
 /**
  * A block of hexes with straight walls: every hex with `q`, `r` and `s` (q + r)

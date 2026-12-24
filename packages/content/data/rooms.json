@@ -4,61 +4,16 @@
     "name": "Collapsed stair",
     "description": "The way you came in. Somebody waited here before you, and counted the days.",
     "floor": "cobbles",
-    "radius": {
-      "min": 3,
-      "max": 3
-    },
+    "radius": { "min": 3, "max": 3 },
     "camp": "stairs-up",
     "furniture": [
-      {
-        "prop": "left-packs",
-        "at": {
-          "q": 2,
-          "r": -3
-        }
-      },
-      {
-        "prop": "tally",
-        "at": {
-          "q": 3,
-          "r": -4
-        }
-      },
-      {
-        "prop": "crate",
-        "at": {
-          "q": 3,
-          "r": -1
-        }
-      },
-      {
-        "prop": "barrel",
-        "at": {
-          "q": 3,
-          "r": -2
-        }
-      },
-      {
-        "prop": "still-water",
-        "at": {
-          "q": 0,
-          "r": 1
-        }
-      },
-      {
-        "prop": "pallet",
-        "at": {
-          "q": 2,
-          "r": 1
-        }
-      },
-      {
-        "prop": "candles",
-        "at": {
-          "q": 1,
-          "r": 2
-        }
-      }
+      { "prop": "left-packs", "at": { "q": 2, "r": -3 } },
+      { "prop": "tally", "at": { "q": 3, "r": -4 } },
+      { "prop": "crate", "at": { "q": 3, "r": -1 } },
+      { "prop": "barrel", "at": { "q": 3, "r": -2 } },
+      { "prop": "still-water", "at": { "q": 0, "r": 1 } },
+      { "prop": "pallet", "at": { "q": 2, "r": 1 } },
+      { "prop": "candles", "at": { "q": 1, "r": 2 } }
     ],
     "shapes": ["small-chamber", "small-hall", "small-skew", "small-kite", "small-alcove"],
     "scenes": ["storage-corner", "lost-pack"]
@@ -68,60 +23,15 @@
     "name": "Rat nest",
     "description": "Gnawed bones and a smell of wet fur. Something squeaks in the dark.",
     "floor": "broken",
-    "radius": {
-      "min": 4,
-      "max": 4
-    },
+    "radius": { "min": 4, "max": 4 },
     "furniture": [
-      {
-        "prop": "rat-hole",
-        "at": {
-          "q": 3,
-          "r": -5
-        }
-      },
-      {
-        "prop": "rat-heap",
-        "at": {
-          "q": 4,
-          "r": -4
-        }
-      },
-      {
-        "prop": "lost-lantern",
-        "at": {
-          "q": 2,
-          "r": -3
-        }
-      },
-      {
-        "prop": "crate-stack",
-        "at": {
-          "q": 1,
-          "r": -4
-        }
-      },
-      {
-        "prop": "sack",
-        "at": {
-          "q": 0,
-          "r": -4
-        }
-      },
-      {
-        "prop": "barrel",
-        "at": {
-          "q": 4,
-          "r": -2
-        }
-      },
-      {
-        "prop": "bones",
-        "at": {
-          "q": 3,
-          "r": -2
-        }
-      }
+      { "prop": "rat-hole", "at": { "q": 3, "r": -5 } },
+      { "prop": "rat-heap", "at": { "q": 4, "r": -4 } },
+      { "prop": "lost-lantern", "at": { "q": 2, "r": -3 } },
+      { "prop": "crate-stack", "at": { "q": 1, "r": -4 } },
+      { "prop": "sack", "at": { "q": 0, "r": -4 } },
+      { "prop": "barrel", "at": { "q": 4, "r": -2 } },
+      { "prop": "bones", "at": { "q": 3, "r": -2 } }
     ],
     "encounters": ["rat-cellar"],
     "fightLoot": "vermin-leavings",
@@ -133,73 +43,19 @@
     "name": "Goblin den",
     "description": "A high fire, crude bedrolls and a chief on a seat of plunder who does not like visitors.",
     "floor": "broken",
-    "radius": {
-      "min": 5,
-      "max": 5
-    },
+    "radius": { "min": 5, "max": 5 },
     "encounters": ["goblin-camp"],
     "fightLoot": "goblin-spoils",
-    "chest": {
-      "prop": "chest",
-      "chance": 0.5
-    },
+    "chest": { "prop": "chest", "chance": 0.5 },
     "furniture": [
-      {
-        "prop": "chief-seat",
-        "at": {
-          "q": 4,
-          "r": -4
-        }
-      },
-      {
-        "prop": "bonfire",
-        "at": {
-          "q": 2,
-          "r": -3
-        }
-      },
-      {
-        "prop": "cage",
-        "at": {
-          "q": 5,
-          "r": -3
-        }
-      },
-      {
-        "prop": "pallet",
-        "at": {
-          "q": 1,
-          "r": -5
-        }
-      },
-      {
-        "prop": "pallet",
-        "at": {
-          "q": 5,
-          "r": -1
-        }
-      },
-      {
-        "prop": "crate-stack",
-        "at": {
-          "q": 3,
-          "r": -5
-        }
-      },
-      {
-        "prop": "barrel",
-        "at": {
-          "q": 0,
-          "r": -4
-        }
-      },
-      {
-        "prop": "sack",
-        "at": {
-          "q": 5,
-          "r": -4
-        }
-      }
+      { "prop": "chief-seat", "at": { "q": 4, "r": -4 } },
+      { "prop": "bonfire", "at": { "q": 2, "r": -3 } },
+      { "prop": "cage", "at": { "q": 5, "r": -3 } },
+      { "prop": "pallet", "at": { "q": 1, "r": -5 } },
+      { "prop": "pallet", "at": { "q": 5, "r": -1 } },
+      { "prop": "crate-stack", "at": { "q": 3, "r": -5 } },
+      { "prop": "barrel", "at": { "q": 0, "r": -4 } },
+      { "prop": "sack", "at": { "q": 5, "r": -4 } }
     ],
     "shapes": ["great-chamber", "nave", "great-corner", "great-fan", "piered-hall", "great-annex"],
     "scenes": ["bedrolls", "armoury", "storage-corner", "meal-table", "cages"]
@@ -209,82 +65,19 @@
     "name": "Spider hollow",
     "description": "Webs from wall to wall, and pillars to hide behind.",
     "floor": "broken",
-    "radius": {
-      "min": 5,
-      "max": 5
-    },
+    "radius": { "min": 5, "max": 5 },
     "tall": true,
     "furniture": [
-      {
-        "prop": "webbed-arch",
-        "at": {
-          "q": 3,
-          "r": -6
-        }
-      },
-      {
-        "prop": "lit-cocoon",
-        "at": {
-          "q": 5,
-          "r": -4
-        }
-      },
-      {
-        "prop": "web-curtain",
-        "at": {
-          "q": -1,
-          "r": -3
-        }
-      },
-      {
-        "prop": "web-curtain",
-        "at": {
-          "q": 4,
-          "r": -2
-        }
-      },
-      {
-        "prop": "cocoons",
-        "at": {
-          "q": 4,
-          "r": -5
-        }
-      },
-      {
-        "prop": "cocoons",
-        "at": {
-          "q": 0,
-          "r": -5
-        }
-      },
-      {
-        "prop": "cocoons",
-        "at": {
-          "q": 5,
-          "r": -1
-        }
-      },
-      {
-        "prop": "pillar",
-        "at": {
-          "q": -2,
-          "r": -1
-        }
-      },
-      {
-        "prop": "pillar",
-        "at": {
-          "q": 2,
-          "r": -2
-        }
-      },
-      {
-        "prop": "glowcaps",
-        "at": {
-          "q": -3,
-          "r": -2
-        }
-      }
+      { "prop": "webbed-arch", "at": { "q": 3, "r": -6 } },
+      { "prop": "lit-cocoon", "at": { "q": 5, "r": -4 } },
+      { "prop": "web-curtain", "at": { "q": -1, "r": -3 } },
+      { "prop": "web-curtain", "at": { "q": 4, "r": -2 } },
+      { "prop": "cocoons", "at": { "q": 4, "r": -5 } },
+      { "prop": "cocoons", "at": { "q": 0, "r": -5 } },
+      { "prop": "cocoons", "at": { "q": 5, "r": -1 } },
+      { "prop": "pillar", "at": { "q": -2, "r": -1 } },
+      { "prop": "pillar", "at": { "q": 2, "r": -2 } },
+      { "prop": "glowcaps", "at": { "q": -3, "r": -2 } }
     ],
     "encounters": ["spider-nest"],
     "fightLoot": "spider-leavings",
@@ -296,62 +89,16 @@
     "name": "Forgotten nook",
     "description": "A dead end, and an old chest nobody came back for.",
     "floor": "broken",
-    "radius": {
-      "min": 3,
-      "max": 3
-    },
+    "radius": { "min": 3, "max": 3 },
     "furniture": [
-      {
-        "prop": "dug-way",
-        "at": {
-          "q": 2,
-          "r": -4
-        }
-      },
-      {
-        "prop": "last-owner",
-        "at": {
-          "q": 1,
-          "r": -2
-        }
-      },
-      {
-        "prop": "spilled-coins",
-        "at": {
-          "q": 2,
-          "r": -2
-        }
-      },
-      {
-        "prop": "rubble",
-        "at": {
-          "q": 3,
-          "r": -1
-        }
-      },
-      {
-        "prop": "urns",
-        "at": {
-          "q": 3,
-          "r": -2
-        }
-      },
-      {
-        "prop": "sack",
-        "at": {
-          "q": 0,
-          "r": -3
-        }
-      }
+      { "prop": "dug-way", "at": { "q": 2, "r": -4 } },
+      { "prop": "last-owner", "at": { "q": 1, "r": -2 } },
+      { "prop": "spilled-coins", "at": { "q": 2, "r": -2 } },
+      { "prop": "rubble", "at": { "q": 3, "r": -1 } },
+      { "prop": "urns", "at": { "q": 3, "r": -2 } },
+      { "prop": "sack", "at": { "q": 0, "r": -3 } }
     ],
-    "chest": {
-      "prop": "chest",
-      "chance": 1,
-      "at": {
-        "q": 3,
-        "r": -3
-      }
-    },
+    "chest": { "prop": "chest", "chance": 1, "at": { "q": 3, "r": -3 } },
     "shapes": ["small-chamber", "small-hall", "small-kite", "small-alcove"],
     "scenes": ["urn-row"]
   },
@@ -360,74 +107,17 @@
     "name": "Store room",
     "description": "Crates and barrels, piled up as a screen. Behind them a pot still hangs over the embers.",
     "floor": "cobbles",
-    "radius": {
-      "min": 4,
-      "max": 4
-    },
+    "radius": { "min": 4, "max": 4 },
     "furniture": [
-      {
-        "prop": "cook-fire",
-        "at": {
-          "q": 2,
-          "r": -2
-        }
-      },
-      {
-        "prop": "pallet",
-        "at": {
-          "q": 3,
-          "r": -4
-        }
-      },
-      {
-        "prop": "crate-stack",
-        "at": {
-          "q": 4,
-          "r": -3
-        }
-      },
-      {
-        "prop": "crate",
-        "at": {
-          "q": 4,
-          "r": -1
-        }
-      },
-      {
-        "prop": "barrel",
-        "at": {
-          "q": 4,
-          "r": -2
-        }
-      },
-      {
-        "prop": "crate-stack",
-        "at": {
-          "q": 2,
-          "r": -4
-        }
-      },
-      {
-        "prop": "barrel",
-        "at": {
-          "q": 1,
-          "r": -4
-        }
-      },
-      {
-        "prop": "sack",
-        "at": {
-          "q": 1,
-          "r": -2
-        }
-      },
-      {
-        "prop": "candles",
-        "at": {
-          "q": 4,
-          "r": -4
-        }
-      }
+      { "prop": "cook-fire", "at": { "q": 2, "r": -2 } },
+      { "prop": "pallet", "at": { "q": 3, "r": -4 } },
+      { "prop": "crate-stack", "at": { "q": 4, "r": -3 } },
+      { "prop": "crate", "at": { "q": 4, "r": -1 } },
+      { "prop": "barrel", "at": { "q": 4, "r": -2 } },
+      { "prop": "crate-stack", "at": { "q": 2, "r": -4 } },
+      { "prop": "barrel", "at": { "q": 1, "r": -4 } },
+      { "prop": "sack", "at": { "q": 1, "r": -2 } },
+      { "prop": "candles", "at": { "q": 4, "r": -4 } }
     ],
     "shapes": ["chamber", "hall", "fan", "slant", "corner", "annex", "notched"],
     "scenes": ["storage-corner", "barrel-row", "meal-table", "urn-row"]
@@ -436,103 +126,22 @@
     "id": "old-library",
     "name": "Old archive",
     "description": "Rotting shelves under a broken roof. One book lies open in the daylight.",
-    "radius": {
-      "min": 4,
-      "max": 4
-    },
+    "radius": { "min": 4, "max": 4 },
     "tall": true,
     "furniture": [
-      {
-        "prop": "book-arch",
-        "at": {
-          "q": 3,
-          "r": -5
-        }
-      },
-      {
-        "prop": "book-arch",
-        "at": {
-          "q": 5,
-          "r": -2
-        }
-      },
-      {
-        "prop": "niche",
-        "at": {
-          "q": 5,
-          "r": -5
-        }
-      },
-      {
-        "prop": "wall-torch",
-        "at": {
-          "q": 0,
-          "r": -5
-        }
-      },
-      {
-        "prop": "daylit-lectern",
-        "at": {
-          "q": 2,
-          "r": -2
-        }
-      },
-      {
-        "prop": "buttress",
-        "at": {
-          "q": 4,
-          "r": -3
-        }
-      },
-      {
-        "prop": "bookcase",
-        "at": {
-          "q": 1,
-          "r": -4
-        }
-      },
-      {
-        "prop": "bookcase",
-        "at": {
-          "q": 4,
-          "r": 0
-        }
-      },
-      {
-        "prop": "candles",
-        "at": {
-          "q": 4,
-          "r": -4
-        }
-      },
-      {
-        "prop": "fallen-bookcase",
-        "at": {
-          "q": 2,
-          "r": 1
-        }
-      },
-      {
-        "prop": "papers",
-        "at": {
-          "q": 3,
-          "r": -2
-        }
-      },
-      {
-        "prop": "papers",
-        "at": {
-          "q": 1,
-          "r": -2
-        }
-      },
-      {
-        "prop": "rug",
-        "at": {
-          "q": 0,
-          "r": -1
-        }
-      }
+      { "prop": "book-arch", "at": { "q": 3, "r": -5 } },
+      { "prop": "book-arch", "at": { "q": 5, "r": -2 } },
+      { "prop": "niche", "at": { "q": 5, "r": -5 } },
+      { "prop": "wall-torch", "at": { "q": 0, "r": -5 } },
+      { "prop": "daylit-lectern", "at": { "q": 2, "r": -2 } },
+      { "prop": "buttress", "at": { "q": 4, "r": -3 } },
+      { "prop": "bookcase", "at": { "q": 1, "r": -4 } },
+      { "prop": "bookcase", "at": { "q": 4, "r": 0 } },
+      { "prop": "candles", "at": { "q": 4, "r": -4 } },
+      { "prop": "fallen-bookcase", "at": { "q": 2, "r": 1 } },
+      { "prop": "papers", "at": { "q": 3, "r": -2 } },
+      { "prop": "papers", "at": { "q": 1, "r": -2 } },
+      { "prop": "rug", "at": { "q": 0, "r": -1 } }
     ],
     "shapes": ["chamber", "fan", "slant", "corner", "notched"],
     "scenes": ["shelf-row", "reading-table", "shelf-and-candles"]
@@ -541,53 +150,14 @@
     "id": "still-hall",
     "name": "Drowned hall",
     "description": "Black water between the slabs, and pale caps that shine on it.",
-    "radius": {
-      "min": 4,
-      "max": 4
-    },
+    "radius": { "min": 4, "max": 4 },
     "furniture": [
-      {
-        "prop": "still-water",
-        "at": {
-          "q": 2,
-          "r": -2
-        }
-      },
-      {
-        "prop": "glowcaps",
-        "at": {
-          "q": 3,
-          "r": -4
-        }
-      },
-      {
-        "prop": "statue",
-        "at": {
-          "q": 4,
-          "r": -4
-        }
-      },
-      {
-        "prop": "glowcaps",
-        "at": {
-          "q": 4,
-          "r": -2
-        }
-      },
-      {
-        "prop": "glowcaps",
-        "at": {
-          "q": 0,
-          "r": -3
-        }
-      },
-      {
-        "prop": "urns",
-        "at": {
-          "q": -1,
-          "r": -3
-        }
-      }
+      { "prop": "still-water", "at": { "q": 2, "r": -2 } },
+      { "prop": "glowcaps", "at": { "q": 3, "r": -4 } },
+      { "prop": "statue", "at": { "q": 4, "r": -4 } },
+      { "prop": "glowcaps", "at": { "q": 4, "r": -2 } },
+      { "prop": "glowcaps", "at": { "q": 0, "r": -3 } },
+      { "prop": "urns", "at": { "q": -1, "r": -3 } }
     ],
     "shapes": ["chamber", "hall", "fan", "slant", "corner", "tee", "annex", "notched"],
     "scenes": ["mushroom-corner", "fallen-column", "statue-pair", "urn-row"]
@@ -598,60 +168,15 @@
     "description": "Dripping water and old footprints. Nothing here, for now.",
     "again": "quiet-chapel",
     "tall": true,
-    "radius": {
-      "min": 4,
-      "max": 4
-    },
+    "radius": { "min": 4, "max": 4 },
     "furniture": [
-      {
-        "prop": "daylit-well",
-        "at": {
-          "q": 1,
-          "r": -1
-        }
-      },
-      {
-        "prop": "candle-recess",
-        "at": {
-          "q": 3,
-          "r": -5
-        }
-      },
-      {
-        "prop": "niche",
-        "at": {
-          "q": 5,
-          "r": -4
-        }
-      },
-      {
-        "prop": "pillar",
-        "at": {
-          "q": 0,
-          "r": -2
-        }
-      },
-      {
-        "prop": "pillar",
-        "at": {
-          "q": 3,
-          "r": -3
-        }
-      },
-      {
-        "prop": "pillar",
-        "at": {
-          "q": 3,
-          "r": -1
-        }
-      },
-      {
-        "prop": "urns",
-        "at": {
-          "q": 4,
-          "r": -4
-        }
-      }
+      { "prop": "daylit-well", "at": { "q": 1, "r": -1 } },
+      { "prop": "candle-recess", "at": { "q": 3, "r": -5 } },
+      { "prop": "niche", "at": { "q": 5, "r": -4 } },
+      { "prop": "pillar", "at": { "q": 0, "r": -2 } },
+      { "prop": "pillar", "at": { "q": 3, "r": -3 } },
+      { "prop": "pillar", "at": { "q": 3, "r": -1 } },
+      { "prop": "urns", "at": { "q": 4, "r": -4 } }
     ],
     "shapes": ["chamber", "hall", "fan", "slant", "corner", "tee", "annex", "notched"],
     "scenes": ["fallen-column", "statue-pair", "urn-row", "lost-pack"]
@@ -661,74 +186,17 @@
     "name": "Quiet chapel",
     "description": "Benches before a saint with no name. Nothing here, for now.",
     "tall": true,
-    "radius": {
-      "min": 4,
-      "max": 4
-    },
+    "radius": { "min": 4, "max": 4 },
     "furniture": [
-      {
-        "prop": "saint-recess",
-        "at": {
-          "q": 3,
-          "r": -5
-        }
-      },
-      {
-        "prop": "candles",
-        "at": {
-          "q": 4,
-          "r": -4
-        }
-      },
-      {
-        "prop": "candles",
-        "at": {
-          "q": 1,
-          "r": -4
-        }
-      },
-      {
-        "prop": "pew",
-        "at": {
-          "q": 2,
-          "r": -2
-        }
-      },
-      {
-        "prop": "pew",
-        "at": {
-          "q": 0,
-          "r": -2
-        }
-      },
-      {
-        "prop": "pew",
-        "at": {
-          "q": 1,
-          "r": 0
-        }
-      },
-      {
-        "prop": "pew",
-        "at": {
-          "q": -1,
-          "r": 0
-        }
-      },
-      {
-        "prop": "lectern",
-        "at": {
-          "q": 4,
-          "r": -3
-        }
-      },
-      {
-        "prop": "buttress",
-        "at": {
-          "q": 4,
-          "r": -2
-        }
-      }
+      { "prop": "saint-recess", "at": { "q": 3, "r": -5 } },
+      { "prop": "candles", "at": { "q": 4, "r": -4 } },
+      { "prop": "candles", "at": { "q": 1, "r": -4 } },
+      { "prop": "pew", "at": { "q": 2, "r": -2 } },
+      { "prop": "pew", "at": { "q": 0, "r": -2 } },
+      { "prop": "pew", "at": { "q": 1, "r": 0 } },
+      { "prop": "pew", "at": { "q": -1, "r": 0 } },
+      { "prop": "lectern", "at": { "q": 4, "r": -3 } },
+      { "prop": "buttress", "at": { "q": 4, "r": -2 } }
     ],
     "shapes": ["chamber", "hall", "fan", "slant", "corner", "tee", "annex", "notched"],
     "scenes": ["statue-pair", "urn-row", "shelf-and-candles"]
@@ -738,67 +206,16 @@
     "name": "Dry alcove",
     "description": "A sheltered corner where a party can catch its breath.",
     "floor": "cobbles",
-    "radius": {
-      "min": 3,
-      "max": 3
-    },
+    "radius": { "min": 3, "max": 3 },
     "furniture": [
-      {
-        "prop": "bunk-recess",
-        "at": {
-          "q": 4,
-          "r": -2
-        }
-      },
-      {
-        "prop": "tally",
-        "at": {
-          "q": 2,
-          "r": -4
-        }
-      },
-      {
-        "prop": "drying-line",
-        "at": {
-          "q": 1,
-          "r": -3
-        }
-      },
-      {
-        "prop": "wood-pile",
-        "at": {
-          "q": 3,
-          "r": -3
-        }
-      },
-      {
-        "prop": "barrel",
-        "at": {
-          "q": 0,
-          "r": -3
-        }
-      },
-      {
-        "prop": "log-seat",
-        "at": {
-          "q": 1,
-          "r": -2
-        }
-      },
-      {
-        "prop": "log-seat",
-        "at": {
-          "q": 2,
-          "r": -1
-        }
-      },
-      {
-        "prop": "sack",
-        "at": {
-          "q": 3,
-          "r": 0
-        }
-      }
+      { "prop": "bunk-recess", "at": { "q": 4, "r": -2 } },
+      { "prop": "tally", "at": { "q": 2, "r": -4 } },
+      { "prop": "drying-line", "at": { "q": 1, "r": -3 } },
+      { "prop": "wood-pile", "at": { "q": 3, "r": -3 } },
+      { "prop": "barrel", "at": { "q": 0, "r": -3 } },
+      { "prop": "log-seat", "at": { "q": 1, "r": -2 } },
+      { "prop": "log-seat", "at": { "q": 2, "r": -1 } },
+      { "prop": "sack", "at": { "q": 3, "r": 0 } }
     ],
     "camp": "campfire",
     "shapes": ["small-chamber", "small-kite", "small-alcove"],
@@ -808,88 +225,22 @@
     "id": "crypt-gate",
     "name": "The Crypt Gate",
     "description": "Bones stir behind the gate. Their captain was buried with his treasure.",
-    "radius": {
-      "min": 5,
-      "max": 5
-    },
+    "radius": { "min": 5, "max": 5 },
     "tall": true,
     "furniture": [
-      {
-        "prop": "barred-tomb",
-        "at": {
-          "q": 3,
-          "r": -6
-        }
-      },
-      {
-        "prop": "burial-arch",
-        "at": {
-          "q": 6,
-          "r": -3
-        }
-      },
-      {
-        "prop": "statue",
-        "at": {
-          "q": 1,
-          "r": -5
-        }
-      },
-      {
-        "prop": "statue",
-        "at": {
-          "q": 4,
-          "r": -5
-        }
-      },
-      {
-        "prop": "brazier",
-        "at": {
-          "q": 4,
-          "r": -3
-        }
-      },
-      {
-        "prop": "sarcophagus",
-        "at": {
-          "q": 0,
-          "r": -4
-        }
-      },
-      {
-        "prop": "sarcophagus",
-        "at": {
-          "q": 5,
-          "r": -1
-        }
-      },
-      {
-        "prop": "candles",
-        "at": {
-          "q": 1,
-          "r": -4
-        }
-      },
-      {
-        "prop": "pillar",
-        "at": {
-          "q": 3,
-          "r": -1
-        }
-      },
-      {
-        "prop": "urns",
-        "at": {
-          "q": 5,
-          "r": -5
-        }
-      }
+      { "prop": "barred-tomb", "at": { "q": 3, "r": -6 } },
+      { "prop": "burial-arch", "at": { "q": 6, "r": -3 } },
+      { "prop": "statue", "at": { "q": 1, "r": -5 } },
+      { "prop": "statue", "at": { "q": 4, "r": -5 } },
+      { "prop": "brazier", "at": { "q": 4, "r": -3 } },
+      { "prop": "sarcophagus", "at": { "q": 0, "r": -4 } },
+      { "prop": "sarcophagus", "at": { "q": 5, "r": -1 } },
+      { "prop": "candles", "at": { "q": 1, "r": -4 } },
+      { "prop": "pillar", "at": { "q": 3, "r": -1 } },
+      { "prop": "urns", "at": { "q": 5, "r": -5 } }
     ],
     "encounters": ["crypt-gate"],
-    "chest": {
-      "prop": "hoard",
-      "chance": 1
-    },
+    "chest": { "prop": "hoard", "chance": 1 },
     "boss": true,
     "shapes": ["great-chamber", "nave", "great-corner", "great-fan", "piered-hall", "great-annex"],
     "scenes": ["tomb-row", "statue-pair", "urn-row", "fallen-column"]

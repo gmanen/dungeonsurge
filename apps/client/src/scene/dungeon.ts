@@ -151,6 +151,8 @@ export interface PropPlacement {
   model: string;
   hex: Hex;
   used?: boolean;
+  /** The neighbour it faces (0 is east, then clockwise); without it, the way its model stands. */
+  faces?: number | undefined;
 }
 
 export interface Place {
@@ -1016,7 +1018,11 @@ export function buildPlace(
           });
         }
         const variant = Math.floor(scatter(hex.q, hex.r, 32) * (model.variants ?? 1));
-        const turn = mount ? Math.PI / 2 - mount.out : facing(model, hex, p);
+        const turn = mount
+          ? Math.PI / 2 - mount.out
+          : prop.faces !== undefined
+            ? Math.PI / 2 - (prop.faces * Math.PI) / 3
+            : facing(model, hex, p);
         const used = prop.used && model.used ? model.used : null;
         const key = `${kind}-${used ? "used" : variant}`;
         if (model.flames) burning.add(key);
