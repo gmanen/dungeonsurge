@@ -665,6 +665,16 @@ The earlier look is still in the data: take `"who": "hale"` out of `hale` in `co
 - **What trails must pass under what is carried.** The scarf's tails lie on the back
   down to the belt, below the shield's rim, and swing only from there.
 
+### What Dorn taught
+
+- **Stout is girth, not size.** Everybody is scaled to one height, so shorter legs
+  make a bigger head and chest; the belly comes from `_wide`, most at the girdle.
+  His file has a bone `belt` that says where a sword hangs, clear of all that.
+- **A coat's sides stay nearly straight** where the hands hang; it flares before and
+  behind. Otherwise he stands with his hands inside it.
+- **A beard needs a ground.** A dark shell along the jaw and under the chin, then few
+  broad locks that all lead to one point; the moustache goes on last.
+
 ### Small files
 
 Character files travel squeezed: `tools/kit/squeeze.py` packs them when they are built (`pack.py` and `pack-character.py` call it), and `scene/models/squeezed.ts` unpacks them in the browser before anything reads them. Nine tenths of a file was mesh numbers; written as steps from one point to the next and deflated, all files together went from 40.2 to 9.3 MB. Points move by at most 0.025 mm. No other tool can open a squeezed file: take it apart with `unsqueeze`, or build it with `container(gltf, bytes(out))` alone in `pack.py`.

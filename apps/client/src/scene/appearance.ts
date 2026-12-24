@@ -75,7 +75,7 @@ export function jobColors(content: Content, jobs: readonly string[]): FigureColo
 }
 
 /** Drawn anew since: a kept character or run may still name the model they had before. */
-const REDRAWN = new Set(["brakk"]);
+const REDRAWN = new Set(["brakk", "dorn"]);
 
 export function characterFigure(content: Content, build: CharacterBuild): PersonSpec {
   const { items, rarities } = indexContent(content);

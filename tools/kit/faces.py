@@ -96,6 +96,7 @@ MOODS = {
     "pleased": dict(lid=16, rise=52, brows=(8, 46, 38), mouth="glad", blush=0.3),
 }
 FACES = {
+    "dorn": dict(x=0.0384, y=0.0945, eyes="steady", mouth="still", nose="drawn", brows=(30, 4, -6), smirk=0.0, wide=1.0, blush=0.0, lines="worn"),
     "brakk": dict(x=0.0384, y=0.0945, eyes="keen", mouth="still", nose="drawn", brows=(40, -14, -6), smirk=0.0010, wide=1.35, blush=0.0),
     "hale": dict(x=0.0380, y=0.0945, eyes="steady", mouth="still", nose="drawn", brows=(72, -18, -24), smirk=-0.0006, wide=1.45, blush=0.0, lines="worn", hard=True, scar=True),
     "rhosyn": dict(x=0.0382, y=0.0945, eyes="steady", mouth="still", nose="drawn", brows=(36, -4, -14), smirk=-0.0004, wide=1.2, blush=0.0),

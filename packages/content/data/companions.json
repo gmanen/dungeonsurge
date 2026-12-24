@@ -9,7 +9,14 @@
       "hairColor": "#86694a",
       "skin": "#e4ae84",
       "eyes": "#6a5030",
-      "model": "dorn"
+      "parts": {
+        "who": "dorn",
+        "hair": "short",
+        "face": "calm",
+        "ears": "round",
+        "legs": "#4a4240",
+        "boots": "#46332a"
+      }
     },
     "personality": {
       "interests": ["stones", "containers"],

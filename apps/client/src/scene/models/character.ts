@@ -440,7 +440,10 @@ export async function loadCharacter(
   }
   // Things stowed: on the back, at the belt, clear of a coat.
   add("back", "chest", 0, 0.1, -0.2);
-  add("belt", "hips", 0.26, -0.02, 0.02);
+  // Somebody stout says where, with a bone of that name.
+  const side = vrm.scene.getObjectByName("belt")?.getWorldPosition(new Vector3());
+  if (side) side.sub(hipsAt).multiplyScalar(scale);
+  add("belt", "hips", side?.x ?? 0.26, side?.y ?? -0.02, side?.z ?? 0.02);
 
   // The model hangs on the figure's hips, and so leans and falls with them.
   const holder = new Group();

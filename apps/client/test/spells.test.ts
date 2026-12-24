@@ -184,7 +184,7 @@ test("ground on fire or frozen does not show on a wall or behind it", () => {
   expect(far).toBeCloseTo(4);
 });
 
-test.each(["thessaly", "corvin", "maren", "hale", "rhosyn", "brakk"])(
+test.each(["thessaly", "corvin", "maren", "hale", "rhosyn", "brakk", "dorn"])(
   "the face of %s shows every mood the game knows",
   async (who) => {
     const file = readFileSync(new URL(`../public/characters/${who}.glb`, import.meta.url));
