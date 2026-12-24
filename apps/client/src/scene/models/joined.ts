@@ -248,7 +248,7 @@ export function joinParts(
     }
     const index = geometry.index as BufferAttribute;
     const alike = `${kind} ${(mesh.material as MeshStandardMaterial).side}`;
-    const { index: mine } = surface.get(alike) ?? { index: [] };
+    const mine: number[] = surface.get(alike)?.index ?? [];
     if (!surface.has(alike)) surface.set(alike, { lender: mesh, index: mine });
     for (let i = 0; i < index.count; i++) {
       mine.push(at + index.getX(i));
