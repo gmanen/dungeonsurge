@@ -87,6 +87,22 @@ It writes `public/props/worn.glb`; a model uses a prop with `b.worn(name)`.
   put a dim pattern in its colours.
 - A small flame can light a niche: give the model a `covered` flame.
 
+## Corridors (`scene/recesses.ts`, `scene/models/recesses.ts`)
+
+- The long wall that faces the camera is what one sees of a corridor. One hex of its
+  rock is opened up, about once a corridor, and something small stands in it with a
+  light of its own: it gives depth where a thing on the wall only gives detail.
+- A recess is only drawn. In the game it stays rock, so it changes no map, no path and
+  no fight. It is seen when the floor in front of it is.
+- What stands in it is low, under a metre and a half, and leaves the wall behind it in
+  view. An arch belongs on that back wall, with a dark filling: standing in front, it
+  hides what it should frame.
+- To add one, write a model in `RECESS_MODELS`: opening towards +z, wall at the back
+  near z = -0.85, about 1.3 wide. Nothing else needs to know of it.
+- A light belongs to something: candles, a lantern, pale caps, a fire below a grate.
+  It reaches about four hexes. Only the eight strongest lights in view are drawn, so
+  one more costs little, but it can take the place of a weaker one.
+
 ## Setting out a room (`packages/content/data/rooms.json`)
 
 A room template with `furniture` is set out by hand; the others get props at

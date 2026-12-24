@@ -4,7 +4,14 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Euler, Vector3 } from "three";
 import { readyBuilds, loadContent } from "@dungeonsurge/content";
-import { createRng, generateDungeon, hexKey, type Hex } from "@dungeonsurge/core";
+import {
+  createRng,
+  generateDungeon,
+  hexDistance,
+  hexKey,
+  hexNeighbors,
+  type Hex,
+} from "@dungeonsurge/core";
 import { hexToPixel, pixelToHex } from "../src/layout.ts";
 import { characterFigure, jobColors, monsterFigure } from "../src/scene/appearance.ts";
 import { drains, isLowWall, WALL_HEIGHT, wallMount } from "../src/scene/dungeon.ts";
@@ -32,6 +39,8 @@ import {
   partNames,
   pickParts,
 } from "../src/scene/models/kit.ts";
+import { RECESS_MODELS } from "../src/scene/models/recesses.ts";
+import { recesses } from "../src/scene/recesses.ts";
 import { chanceLook, FIRST_LOOK } from "../src/wardrobe/looks.ts";
 import { isHeld } from "../src/scene/models/gear.ts";
 import { HAIR_STYLES, WORN_MODELS } from "../src/scene/models/humanoid.ts";
@@ -203,6 +212,34 @@ describe("drains in the floor", () => {
           expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(14);
     }
     expect(all).toBeGreaterThan(12);
+  });
+});
+
+describe("recesses in corridors", () => {
+  it("open into rock beside a corridor, apart from each other, and lead nowhere", () => {
+    const content = loadContent();
+    const models = new Set<string>();
+    for (let seed = 1; seed <= 12; seed++) {
+      const { map } = generateDungeon(content, "upper-warrens", createRng(seed));
+      const floor = new Set(map.floor);
+      const rooms = new Set(Object.values(map.rooms).flatMap((r) => r.hexes));
+      const hung = new Set(map.props.map((p) => hexKey(p.hex)).filter((k) => !floor.has(k)));
+      const found = recesses(floor, rooms, hung);
+      expect(found.length).toBeGreaterThan(2);
+      expect(recesses(floor, rooms, hung)).toEqual(found);
+      for (const [i, { hex, front, model }] of found.entries()) {
+        models.add(model);
+        expect(floor.has(hexKey(hex)) || hung.has(hexKey(hex))).toBe(false);
+        expect(floor.has(front) && !rooms.has(front)).toBe(true);
+        // Every floor it touches is the corridor's.
+        const beside = hexNeighbors(hex).map(hexKey);
+        expect(beside).toContain(front);
+        expect(beside.some((key) => rooms.has(key))).toBe(false);
+        for (const other of found.slice(i + 1))
+          expect(hexDistance(hex, other.hex)).toBeGreaterThan(3);
+      }
+    }
+    expect([...models].sort()).toEqual(Object.keys(RECESS_MODELS).sort());
   });
 });
 

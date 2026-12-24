@@ -10,17 +10,33 @@ import { IRON, LIGHT_IRON, sheet, stain, type PropModel, type SceneryBuilder } f
 export const GRATE = { x: 0.84, z: 0.6 } as const;
 const DEEP = 0.34;
 
-const flat = (b: SceneryBuilder, corners: readonly Triple[], color: string): void => {
+const flat = (
+  b: SceneryBuilder,
+  corners: readonly Triple[],
+  color: string,
+  matter: "plain" | "glow" = "plain",
+): void => {
   const [p, q, r, s] = corners as [Triple, Triple, Triple, Triple];
-  b.add("plain", sheet([p, q, r, p, r, s], [0, 1, 0]), color);
+  b.add(matter, sheet([p, q, r, p, r, s], [0, 1, 0]), color);
 };
 
-export const GRATE_MODEL: PropModel = {
+/** How the shaft looks: its bottom, and its walls from the deepest up. */
+type Tones = readonly [string, string, string, string];
+
+const grate = (tones: Tones, matter: "plain" | "glow"): PropModel => ({
   build(b) {
     const [x, z] = [GRATE.x / 2, GRATE.z / 2];
     // Water has stained the slab around it, and worn its lip.
     stain(b, [0.05, 0.004, 0.03], [0.72, 0, 0], [0, 0, 0.55], "#4a3a3a");
-    const quad = (y: number, x0: number, x1: number, z0: number, z1: number, color: string) =>
+    const quad = (
+      y: number,
+      x0: number,
+      x1: number,
+      z0: number,
+      z1: number,
+      color: string,
+      made: "plain" | "glow" = matter,
+    ) =>
       flat(
         b,
         [
@@ -30,16 +46,17 @@ export const GRATE_MODEL: PropModel = {
           [x0, y, z1],
         ],
         color,
+        made,
       );
-    quad(0.006, -x - 0.05, x + 0.05, -z - 0.05, z + 0.05, "#6b5148");
-    quad(0.008, -x, x, -z, z, "#120d12");
+    quad(0.006, -x - 0.05, x + 0.05, -z - 0.05, z + 0.05, "#6b5148", "plain");
+    quad(0.008, -x, x, -z, z, tones[0]);
     // The two sides of the shaft that face the camera, down to where the dark takes them.
     const sx = Math.sign(AWAY.x);
     const sz = Math.sign(AWAY.y);
     for (const [depth, lift, tone] of [
-      [1, 0.009, "#2c2126"],
-      [0.6, 0.01, "#4a383a"],
-      [0.28, 0.011, "#6d564f"],
+      [1, 0.009, tones[1]],
+      [0.6, 0.01, tones[2]],
+      [0.28, 0.011, tones[3]],
     ] as const) {
       const dx = (Math.abs(AWAY.x) * DEEP * depth) / Math.tan(ELEVATION);
       const dz = (Math.abs(AWAY.y) * DEEP * depth) / Math.tan(ELEVATION);
@@ -67,4 +84,12 @@ export const GRATE_MODEL: PropModel = {
     }
     b.add("iron", box(GRATE.x, 0.014, 0.034), IRON, { at: [0, 0.014, 0] });
   },
+});
+
+export const GRATE_MODEL = grate(["#120d12", "#2c2126", "#4a383a", "#6d564f"], "plain");
+
+/** One with a fire burning somewhere below: the deeper, the brighter. */
+export const LIT_GRATE_MODEL: PropModel = {
+  ...grate(["#b4571c", "#8f4319", "#5f2e17", "#3d2118"], "glow"),
+  flames: [{ at: [0, 0.3, 0], size: 0.42, covered: true, hue: "embers", reach: 3.4 }],
 };

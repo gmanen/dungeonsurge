@@ -9,6 +9,7 @@ import { indexContent, type Content } from "@dungeonsurge/content";
 import {
   hexFromKey,
   hexKey,
+  hexNeighbors,
   idleOf,
   worldToHex,
   type HexKey,
@@ -32,6 +33,7 @@ import {
 import { createGroundPen } from "../scene/pen.ts";
 import type { PlateItem } from "../scene/hud.ts";
 import { ACTION_GESTURES } from "../scene/pose.ts";
+import { recesses } from "../scene/recesses.ts";
 import { scatter } from "../scene/shapes.ts";
 import { colorNumber } from "../text.ts";
 import { THEME } from "../theme.ts";
@@ -91,12 +93,26 @@ export function createWorldView(
   // --- the place ----------------------------------------------------------------
 
   const floor = new Set<HexKey>(map.floor);
-  const rock = rockAround(floor);
-  const all = [...floor, ...rock].map((key) => ({ key, hex: hexFromKey(key) }));
   // What was put in the rock hangs on it.
-  const hung = map.props.map((p) => hexKey(p.hex)).filter((key) => rock.has(key));
+  const hung = map.props.map((p) => hexKey(p.hex)).filter((key) => !floor.has(key));
+  const inRooms = new Set(Object.values(map.rooms).flatMap((r) => r.hexes));
+  const opened = recesses(floor, inRooms, new Set(hung));
+  const drawn = new Set([...floor, ...opened.map((r) => hexKey(r.hex))]);
+  const rock = rockAround(drawn);
+  /** Hexes only a recess has: they are seen, lit and remembered with the floor in front of it. */
+  const seenWith = new Map<HexKey, HexKey>();
+  const known = rockAround(floor);
+  for (const { hex, front } of opened) {
+    seenWith.set(hexKey(hex), front);
+    for (const n of hexNeighbors(hex).map(hexKey))
+      if (!floor.has(n) && !known.has(n)) seenWith.set(n, front);
+  }
+  const all = [...drawn, ...rock].map((key) => ({
+    key: seenWith.get(key) ?? key,
+    hex: hexFromKey(key),
+  }));
   const place = stage.buildPlace(
-    floor,
+    drawn,
     rock,
     {
       floorColor: colorNumber(biome?.floorColor, THEME.floor),
@@ -105,6 +121,7 @@ export function createWorldView(
         hexes: r.hexes,
         floor: index.rooms.get(r.template)?.floor,
       })),
+      recesses: new Set(opened.map((r) => hexKey(r.hex))),
       pools: map.props.filter((p) => p.prop === "still-water").map((p) => p.hex),
     },
     new Set(hung),
@@ -126,13 +143,14 @@ export function createWorldView(
   function syncProps(state: RunState): void {
     if (state.map.props === shownProps) return;
     shownProps = state.map.props;
-    place.setProps(
-      shownProps.map((placed) => ({
+    place.setProps([
+      ...shownProps.map((placed) => ({
         model: index.props.get(placed.prop)?.model ?? "",
         hex: placed.hex,
         used: placed.used === true,
       })),
-    );
+      ...opened.map(({ hex, model }) => ({ model, hex })),
+    ]);
   }
 
   // --- fog and light --------------------------------------------------------------
@@ -295,7 +313,7 @@ export function createWorldView(
       rings.flush();
       for (const { hex, at, flame } of place.flames) {
         // A flame out of sight neither shows nor lights anything.
-        if (!frame.visible.has(hexKey(hex))) continue;
+        if (!frame.visible.has(seenWith.get(hexKey(hex)) ?? hexKey(hex))) continue;
         // A candle gives up its light before a torch does.
         stage.fire({
           ...flame,
