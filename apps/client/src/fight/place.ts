@@ -4,7 +4,7 @@
  * furniture, one of them alight; arches open in the two walls the camera
  * sees; the corners are alcoves. Past the walls it fades into the dark.
  */
-import type { Arena, Encounter } from "@dungeonsurge/content";
+import type { Arena, Biome, Encounter } from "@dungeonsurge/content";
 import { hexDistance, hexFromKey, hexKey, type Hex, type HexKey } from "@dungeonsurge/core";
 import { rockAround, type Place } from "../scene/dungeon.ts";
 import type { Stage } from "../scene/stage.ts";
@@ -70,12 +70,12 @@ export function buildSetting(
   modelOf: (prop: string) => string,
   encounter: Encounter,
   arena: Arena,
-  colors: { floorColor: number; wallColor: number },
+  biome: Biome,
 ): Place {
   const { floor, recesses, props, look } = settingOf(encounter, arena);
   const rock = rockAround(floor);
   const place = stage.buildPlace(floor, rock, {
-    ...colors,
+    biome,
     rooms: [{ hexes: [...floor], ...look }],
     recesses,
   });

@@ -784,6 +784,30 @@ event)` gives one sentence per `RunEvent` (rooms by their template's name,
   `window.__ds` (`hook.ts`): the fight and the run in progress, headless
   steps, page coordinates of places, and what was played.
 
+## Feedback from the player
+
+While the game is opened from Claude, "Feedback" (F2) in a run or a fight
+stops time: a click picks something, and what is written about it is kept for
+Claude to read (`apps/client/src/feedback`). The data editor has the same for
+every entry, and lists all of it under "My feedback". Anywhere else (`pnpm
+dev`, a plain file server) the page has no storage and shows none of this.
+
+- **A note** (`Note` in `notes.ts`) is one document of the `feedback`
+  collection of the page's database. `about` names an entry of the data, as
+  the editor does (`kind` "props", `id` "barrel"), so it keeps its meaning in
+  later builds; walls, floors, corridors and what lies about by itself
+  ("scenery") have kinds of their own. `where` has the seed, the hex, the room
+  and the party, `build` the commit, `edits` the drafts in play. `picture` is
+  the id of an asset: the view, with a ring round the place clicked. The
+  artifact must declare the `db` capability, and `assets` for the pictures.
+- **Answering:** set `status` to `"done"` and `answer` to a sentence for the
+  player ("The lid is thicker now."). The page shows it under "Done", where the
+  player can open the note again. Only the player deletes notes.
+- **What a click is on:** `stage.pick` (`scene/pick.ts`) casts a ray at the
+  place, whose meshes say what they are in `userData` (`PlacePart`), and
+  `subjects.ts` turns it into choices, the likeliest first. Whatever new is
+  added to a place needs a `PlacePart` to be picked.
+
 ## The data editor
 
 "Edit game data" on the setup screen (`apps/client/src/editor`) edits every

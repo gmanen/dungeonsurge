@@ -5,6 +5,7 @@
  * What no lamp reaches is nearly black, with a hint of blue. The moon comes
  * in only where the roof has a hole: one pale shaft, with its own shadows.
  * Figures are lit apart from this, so that they can be told from the dark.
+ * The colours of all this are the biome's (tones.ts).
  */
 import {
   AdditiveBlending,
@@ -18,19 +19,8 @@ import {
   type Vector3,
   type WebGLProgramParametersWithUniforms,
 } from "three";
+import type { Tones } from "./tones.ts";
 import { BEAM_TURN } from "./turns.ts";
-
-/** What a surface's colour is multiplied with (linear light). */
-const HOT = "vec3(2.7, 1.86, 1.24)";
-const AMBER = "vec3(0.95, 0.62, 0.43)";
-const FAINT = "vec3(0.115, 0.094, 0.088)";
-/** What embers and pale caps make of all three. */
-const EMBERS = "vec3(0.98, 0.6, 0.42)";
-const GLOW = "vec3(0.34, 1.1, 2.4)";
-const PALE = "vec3(1.5, 1.6, 1.58)";
-/** In the dark: what faces the sky, and what does not. */
-const NIGHT_UP = "vec3(0.062, 0.074, 0.104)";
-const NIGHT_SIDE = "vec3(0.038, 0.045, 0.064)";
 
 /**
  * The tone mapping takes the darks' weakest colour away, so that dark stone
@@ -91,6 +81,7 @@ varying vec3 vViewPosition;
 struct LambertMaterial { vec3 diffuseColor; float specularStrength; };
 uniform vec4 uShaft;
 uniform vec2 uLean;
+uniform vec3 uHot, uLamp, uFaint, uEmbers, uCaps, uPale, uBounce, uNightUp, uNightSide;
 ${HOLE}
 /** The brightest lamp counts, not the sum: pools stay pools where they meet. */
 float dsLamp = 0.0;
@@ -156,8 +147,12 @@ const LIGHTS =
     );
 
 /** Lights a surface of a place (a Lambert material) this way. Needs `vGround` and `vHigh`. */
-export function lampShader(shader: WebGLProgramParametersWithUniforms, shaft: Shaft): void {
-  Object.assign(shader.uniforms, { uShaft: shaft.spot, uLean: shaft.lean });
+export function lampShader(
+  shader: WebGLProgramParametersWithUniforms,
+  shaft: Shaft,
+  tones: Tones,
+): void {
+  Object.assign(shader.uniforms, tones, { uShaft: shaft.spot, uLean: shaft.lean });
   shader.fragmentShader = swap(
     swap(shader.fragmentShader, "#include <lights_lambert_pars_fragment>", PARS),
     "#include <lights_fragment_begin>",
@@ -175,24 +170,24 @@ export function lampShader(shader: WebGLProgramParametersWithUniforms, shaft: Sh
     float dsSky = smoothstep(0.3, 0.5, dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)));
     // Pale things, bone and paper, would glare next to a flame or in the shaft.
     float dsGlare = smoothstep(0.14, 0.5, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)));
-    vec3 dsTint = mix(mix(vec3(1.0), ${EMBERS}, dsHue.x), ${GLOW}, dsHue.y);
-    vec3 dsLight = mix(${NIGHT_SIDE}, ${NIGHT_UP}, dsSky);
-    dsLight += ${FAINT} * dsTint * dsFar * 2.0;
+    vec3 dsTint = mix(mix(vec3(1.0), uEmbers, dsHue.x), uCaps, dsHue.y);
+    vec3 dsLight = mix(uNightSide, uNightUp, dsSky);
+    dsLight += uFaint * dsTint * dsFar * 2.0;
     // The dark is not even: large shapes of it lie over the floor and climb the walls.
     vec2 dsAt = vGround + vec2(vHigh * 0.7, vHigh * 0.4);
     float dsPart = sin(dsAt.x * 0.78 + sin(dsAt.y * 0.61) * 1.5) + sin(dsAt.y * 0.92 + sin(dsAt.x * 0.53 + 1.7) * 1.4) + 0.5 * sin(dsAt.x * 1.9 + dsAt.y * 0.7 + sin(dsAt.y * 2.3)) + dsBrush * 5.0;
     dsLight *= mix(0.45, 1.12, smoothstep(-0.7, 0.4, dsPart));
-    dsLight = mix(dsLight, ${AMBER} * dsTint * (0.62 + 0.75 * dsV), smoothstep(0.2 - dsW, 0.2 + dsW, dsV));
-    dsLight = mix(dsLight, ${HOT} * dsTint * (0.7 + 0.45 * dsV) * (1.0 - 0.45 * dsGlare), smoothstep(0.5 - dsW, 0.5 + dsW, dsV));
+    dsLight = mix(dsLight, uLamp * dsTint * (0.62 + 0.75 * dsV), smoothstep(0.2 - dsW, 0.2 + dsW, dsV));
+    dsLight = mix(dsLight, uHot * dsTint * (0.7 + 0.45 * dsV) * (1.0 - 0.45 * dsGlare), smoothstep(0.5 - dsW, 0.5 + dsW, dsV));
     if (uShaft.w > 0.0) {
       float dsIn = dsHole(vGround - uLean * vHigh - uShaft.xy);
       float dsPale = (1.0 - smoothstep(0.985, 1.015, dsIn)) * dsMoon;
       // Where a lamp is brighter, the shaft takes its strength but keeps its own colour.
-      vec3 dsDay = ${PALE} * (1.0 - 0.68 * dsGlare) * mix(0.42, 1.0, dsSky);
+      vec3 dsDay = uPale * (1.0 - 0.68 * dsGlare) * mix(0.42, 1.0, dsSky);
       dsDay *= max(1.0, dot(dsLight, vec3(0.3, 0.59, 0.11)) / dot(dsDay, vec3(0.3, 0.59, 0.11)));
       dsLight = mix(dsLight, dsDay, dsPale * uShaft.w);
       // What it lights up throws a little of it back.
-      dsLight += vec3(0.02, 0.022, 0.024) * uShaft.w * (1.0 - smoothstep(0.8, 2.6, dsIn)) * (1.0 - dsPale);
+      dsLight += uBounce * uShaft.w * (1.0 - smoothstep(0.8, 2.6, dsIn)) * (1.0 - dsPale);
     }
     // Where a shape turns sharply, a board's edge or a stone's, runs a drawn
     // line: the colour of the thing itself, darkened.
@@ -221,9 +216,9 @@ export function keepDarks(fragment: string, share = 1): string {
 const HIGH = 7;
 
 /** The dust in the shaft: a flat, see-through shape that faces the camera. */
-export function createBeam(shaft: Shaft, time: IUniform<number>): Mesh {
+export function createBeam(shaft: Shaft, time: IUniform<number>, tones: Tones): Mesh {
   const material = new ShaderMaterial({
-    uniforms: { uShaft: shaft.spot, uLean: shaft.lean, uTime: time },
+    uniforms: { uShaft: shaft.spot, uLean: shaft.lean, uTime: time, uDust: tones.uDust },
     vertexShader: /* glsl */ `
       uniform vec4 uShaft; uniform vec2 uLean; varying vec2 vAt;
       void main() {
@@ -236,14 +231,14 @@ export function createBeam(shaft: Shaft, time: IUniform<number>): Mesh {
         gl_Position = projectionMatrix * mid;
       }`,
     fragmentShader: /* glsl */ `
-      uniform vec4 uShaft; uniform float uTime; varying vec2 vAt;
+      uniform vec4 uShaft; uniform float uTime; uniform vec3 uDust; varying vec2 vAt;
       void main() {
         float x = vAt.x;
         float sides = 1.0 - smoothstep(0.55, 1.0, abs(x));
         // Streaks, where the hole's rim lets more or less through.
         float streaks = 0.72 + 0.16 * sin(x * 9.0 + 1.0) + 0.12 * sin(x * 21.0 + sin(uTime * 0.13) * 1.5);
         float ends = smoothstep(0.0, 0.22, vAt.y) * (1.0 - smoothstep(0.35, 1.0, vAt.y));
-        gl_FragColor = vec4(vec3(0.62, 0.72, 0.86) * sides * streaks * ends * 0.055 * uShaft.w, 1.0);
+        gl_FragColor = vec4(uDust * sides * streaks * ends * 0.055 * uShaft.w, 1.0);
         #include <colorspace_fragment>
       }`,
     blending: AdditiveBlending,

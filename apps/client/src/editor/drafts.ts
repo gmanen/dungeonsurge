@@ -14,6 +14,7 @@ import {
   type RawContent,
   type StoredDraft,
 } from "@dungeonsurge/content";
+import { pageCapability, type PageDb } from "../page.ts";
 import type { StorageLike } from "../setup/library.ts";
 
 export const DRAFTS_KEY = "dungeonsurge.drafts.v1";
@@ -254,25 +255,9 @@ export function createDraftStore(
 
 const first = (ids: ReadonlySet<string>): string | undefined => ids.values().next().value;
 
-/** The parts of the page's `db` capability used here. */
-interface PageDb {
-  collection(path: string): {
-    doc(id: string): { set(data: object): Promise<void>; delete(): Promise<void> };
-    onSnapshot(
-      next: (snap: {
-        docs: { id: string; data(): unknown }[];
-        metadata: { fromCache: boolean };
-      }) => void,
-      error: (e: unknown) => void,
-    ): () => void;
-  };
-}
-
 /** The store of the published page; null anywhere else (`pnpm dev`, a plain file server). */
 export async function pageDrafts(): Promise<RemoteDrafts | null> {
-  const host = (globalThis as { claude?: { use?(name: string): Promise<unknown> } }).claude;
-  if (!host?.use) return null;
-  const db = (await host.use("db").catch(() => null)) as PageDb | null;
+  const db = await pageCapability<PageDb>("db");
   if (!db) return null;
   const drafts = db.collection("drafts");
   return {

@@ -57,6 +57,7 @@ describe("arenas", () => {
   it("a fight takes place in a known arena, made of known props", () => {
     fires((d) => (d.encounters[0].arena = "beach"), 'unknown arena "beach"');
     fires((d) => (d.arenas[0].corners.front = "sofa"), 'unknown prop "sofa"');
+    fires((d) => (d.arenas[0].biome = "moon"), 'unknown biome "moon"');
   });
 
   it("what blocks the way looks like it, and its fire gives light", () => {
