@@ -6,7 +6,7 @@
  */
 import type { Color, IUniform, Mesh } from "three";
 import { type CUT, createCutouts, TWOS, type Cutout, type Scorch, type Tones } from "./cutouts.ts";
-import { erupt, KINDS, upright, type Eruption } from "./eruptions.ts";
+import { erupt, KINDS, roomAt, upright, type Eruption } from "./eruptions.ts";
 import { ELEVATION, YAW } from "./iso.ts";
 
 type Spot = readonly [x: number, z: number];
@@ -210,7 +210,12 @@ export interface Lump {
   late: number;
   /** 1: the one in the middle. */
   size: number;
+  /** How far the floor goes round it (see `roomAt`). */
+  room?: readonly number[];
 }
+
+/** How wide the mark of a lump is. */
+const markOf = (size: number): number => 1.5 * size ** 0.7;
 
 /**
  * Where the burning lumps of a burst come down: the largest in the middle, at the moment of the
@@ -526,7 +531,8 @@ export function createSpells(time: IUniform<number>): Spells {
       if (left > 0)
         floor.push({
           at: lump.at,
-          radius: 1.5 * lump.size ** 0.7,
+          radius: markOf(lump.size),
+          ...(lump.room ? { room: lump.room } : {}),
           seed,
           glow: cooling,
           left,
@@ -670,7 +676,8 @@ export function createSpells(time: IUniform<number>): Spells {
       const bulk = Math.min(1, 0.45 + 0.1 * radius);
       const lumps = lumpsOf(at, from, radius, open)
         .slice(0, bulk < 0.8 ? 4 : undefined)
-        .map((l) => ({ ...l, size: l.size * bulk }));
+        .map((l) => ({ ...l, size: l.size * bulk }))
+        .map((l) => ({ ...l, room: roomAt(l.at, markOf(l.size), open) }));
       bursts.push({ at, way, lumps, radius, open, tones, age: 0 });
       // Scraps torn off the crown, large and uneven, up and away from the caster.
       const scraps = bulk < 0.8 ? 5 : 9;

@@ -37,15 +37,20 @@ import { buildHeld, buildTorch, buildTrinket, HELD, type StrikeStyle } from "./m
 import { loadCharacter } from "./models/character.ts";
 import { buildHumanoid, HIP_HEIGHT } from "./models/humanoid.ts";
 import {
+  fallFrom,
   GESTURE_NEEDS,
   LEAP,
   poseHumanoid,
   poseRat,
   poseSpider,
   poseStooped,
+  RAT_STEP,
+  ROBE_STEP,
   running,
   SIDLE,
+  SPIDER_STEP,
   STEP,
+  TREADS,
   type Gesture,
   type Motion,
   type Pose,
@@ -106,6 +111,8 @@ interface Body {
   /** How far one step cycle carries it, and at a full run where that is farther. */
   step: number;
   leap?: number;
+  /** On many legs: how far its steps get as it turns by one radian on the spot. */
+  treads?: number;
 }
 
 const PERSON: Body = {
@@ -123,8 +130,15 @@ const BODIES: Readonly<Record<string, Body>> = {
   human: PERSON,
   goblin: STOOPED,
   skeleton: STOOPED,
-  rat: { build: buildRat, pose: poseRat, rest: 0.36, height: 0.95, step: 1.9 },
-  spider: { build: buildSpider, pose: poseSpider, rest: 0.42, height: 1.1, step: 1.5 },
+  rat: { build: buildRat, pose: poseRat, rest: 0.36, height: 0.95, step: RAT_STEP, treads: TREADS },
+  spider: {
+    build: buildSpider,
+    pose: poseSpider,
+    rest: 0.42,
+    height: 1.1,
+    step: SPIDER_STEP,
+    treads: TREADS,
+  },
 };
 
 export const BODY_NAMES: readonly string[] = Object.keys(BODIES);
@@ -145,6 +159,10 @@ const GESTURE_SECONDS: Record<Gesture, number> = {
 
 /** Full running speed, scene units per second. */
 const RUN = 3.4;
+/** A monster turns round no faster than this, in radians a second: it takes steps. */
+const TURN = 9;
+/** The clothes that hide the legs of bodies built in code. */
+const ROBES = ["robe", "vestments"];
 /** Seconds the torch takes from the hand to the ground, and a trinket to come out. */
 const PUT_DOWN = 0.45;
 /** Seconds it takes its time to get up again. */
@@ -393,6 +411,12 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   let stride = 0;
   let pace = 0;
   let aside = 0;
+  let turning = 0;
+  const monster = spec.body !== "human";
+  const robed = monster && spec.gear.some((g) => ROBES.includes(g));
+  /** Where the last blow came from, and how it fell. */
+  let blow: Motion["blow"];
+  let fall: Motion["fall"];
   let last: { x: number; y: number } | null = null;
   let doing: Activity | null = null;
   let since = 0;
@@ -410,7 +434,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   let gesture: { kind: Gesture; t: number; seconds: number } | null = null;
   let hurt: { hit: Hit; age: number; flat: boolean } | null = null;
   let sinceFlat = Infinity;
-  const { edge, edges, flat } = rig.materials;
+  const { edge, edges, flat, lit } = rig.materials;
   const edgeColor = new Color();
   const fade = rig.materials.fade;
 
@@ -482,7 +506,8 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
             ? ((x - last.x) * Math.sin(angle) - (z - last.y) * Math.cos(angle)) / moved
             : 0;
         aside += (left * way - aside) * Math.min(1, seconds * 10);
-        const short = 1 - (1 - SIDLE) * Math.abs(aside);
+        const short =
+          (body.treads ? 1 : 1 - (1 - SIDLE) * Math.abs(aside)) * (robed ? ROBE_STEP : 1);
         if (!jumped) stride += ((way * moved) / (step * short * spec.scale)) * Math.PI * 2;
         last = { x, y: z };
       }
@@ -490,7 +515,24 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       // Turn the short way round.
       if (angle === null) angle = state.angle;
       const gap = Math.atan2(Math.sin(state.angle - angle), Math.cos(state.angle - angle));
-      angle += gap * Math.min(1, seconds * 12);
+      const most = monster ? TURN * seconds : Infinity;
+      const by = Math.max(-most, Math.min(most, gap * Math.min(1, seconds * 12)));
+      angle += by;
+      if (seconds > 0) {
+        // On the spot it takes steps to turn, a quarter round each.
+        const quick = state.down ? 0 : Math.min(1, Math.max(0, Math.abs(by) / seconds - 0.8) / 2);
+        turning += (quick - turning) * Math.min(1, seconds * (quick > turning ? 20 : 7));
+        if (turning < 0.01) turning = 0;
+        stride += Math.abs(by) * (body.treads ?? 2) * (1 - Math.min(1, pace * 3));
+      }
+      if (!state.down) fall = undefined;
+      else if (fall) fall.t += seconds;
+      else {
+        const { ahead, left } = blow ?? { ahead: 1, left: 0 };
+        // From its left it falls to its right.
+        const side = (Math.abs(left) > 0.3 ? left > 0 : Math.random() < 0.5) ? 1 : -1;
+        fall = { how: fallFrom(ahead, left, Math.random()), side, t: fresh ? 9 : 0 };
+      }
 
       if (gesture) {
         gesture.t += seconds / gesture.seconds;
@@ -516,6 +558,11 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         stride,
         pace,
         aside: Math.max(-1, Math.min(1, aside)),
+        turning,
+        turn: -gap,
+        robed,
+        blow,
+        fall,
         windup: state.windup
           ? {
               style:
@@ -551,7 +598,8 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       if (first) {
         first.position.y = (rig.rest ?? body.rest) + lift;
         first.position.z = forward;
-        first.rotation.x = (pose.turns[first.name]?.[0] ?? 0) * (tip > 0.05 ? 0 : 1) - tip;
+        first.rotation.x =
+          (pose.turns[first.name]?.[0] ?? 0) * (Math.abs(tip) > 0.05 ? 0 : 1) - tip;
       }
       root.position.set(x, 0, z);
       root.rotation.y = Math.PI / 2 - angle;
@@ -568,6 +616,10 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       inverse.copy(root.matrixWorld).invert();
       carryTorch(!state.guard && !state.free, needs.handsFree === true, fresh ? 10 : seconds);
       carryTrinket(state.guard || state.down ? undefined : needs.holds, seconds);
+
+      // The eyes of the dead go out.
+      const dead = monster && state.down;
+      lit.value += ((dead ? 0 : 1) - lit.value) * (fresh ? 1 : Math.min(1, seconds * 5));
 
       sinceFlat += seconds;
       if (hurt) {
@@ -594,6 +646,10 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     },
 
     struck(hit) {
+      if (!hit.healed) {
+        const from = hit.from === undefined || angle === null ? 0 : hit.from - angle;
+        blow = { ahead: Math.cos(from), left: -Math.sin(from), hard: hit.heavy ? 1.3 : 1 };
+      }
       edgeColor.set(hit.color);
       edge.value.set(edgeColor.r, edgeColor.g, edgeColor.b, 0);
       // Struck again and again, it does not flicker: only the edge starts anew.
@@ -604,10 +660,11 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
 
     reset() {
       last = angle = doing = gesture = hurt = null;
+      blow = fall = undefined;
       sinceFlat = Infinity;
       flat.value = 0;
       for (const mesh of edges) mesh.visible = false;
-      stride = pace = aside = since = rising = planted = 0;
+      stride = pace = aside = turning = since = rising = planted = 0;
       dropTrinket();
       fresh = true;
     },

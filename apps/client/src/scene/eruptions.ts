@@ -33,6 +33,22 @@ export interface Trace {
   at: Spot;
   radius: number;
   seed: number;
+  /** How far the floor goes (see `roomAt`). */
+  room?: readonly number[];
+}
+
+/** How far there is floor round a mark that wide, in eight directions: it must not climb a wall. */
+export function roomAt([x, z]: Spot, radius: number, open: (at: Spot) => boolean): number[] {
+  const step = Math.max(0.12, radius / 12);
+  return Array.from({ length: 8 }, (_, k) => {
+    let least = 99;
+    for (const off of [-0.25, 0, 0.25]) {
+      const a = ((k + off) / 8) * Math.PI * 2;
+      for (let d = step; d < Math.min(least, radius + step); d += step)
+        if (!open([x + Math.cos(a) * d, z + Math.sin(a) * d])) least = d - step;
+    }
+    return least;
+  });
 }
 
 /** What flies off it. */
@@ -213,7 +229,7 @@ export function erupt(
   switch (shape) {
     case "splinters":
       if (own) {
-        ring("splinter", 7, 0.45, 0.42, 0.24, 0.5);
+        ring("splinter", 4, 0.45, 0.42, 0.24, 0.5);
         ring("splinter", 15, 0.82, 0.78, 0.36, 0.45, 0, 0.04);
       } else {
         middle("splinter", 1.55, 0.6, 0.05, -0.06);
@@ -244,5 +260,6 @@ export function erupt(
       break;
     default:
   }
+  for (const t of traces) t.room = roomAt(t.at, t.radius, open);
   return { stands, traces };
 }

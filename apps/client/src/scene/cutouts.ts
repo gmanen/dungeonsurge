@@ -79,6 +79,8 @@ export interface Scorch {
   /** 1 to 0: how much of it is left. */
   left: number;
   tones: Tones;
+  /** How far there is floor, in eight directions from +x round to +z, where walls are near. */
+  room?: readonly number[];
 }
 
 export interface Cutouts {
@@ -89,6 +91,7 @@ export interface Cutouts {
 
 const MOST_AIR = 200;
 const MOST_FLOOR = 48;
+const FAR = [99, 99, 99, 99] as const;
 
 const NOISE = /* glsl */ `
   float chance(float n) { return fract(sin(n * 91.345 + 4.17) * 47453.545); }
@@ -399,15 +402,18 @@ export function createCutouts(time: IUniform<number>): Cutouts {
 
   const floor = quads(
     MOST_FLOOR,
-    { place: 4, state: 2, core: 3, tone: 3, edge: 3 },
+    { place: 4, state: 2, core: 3, tone: 3, edge: 3, near: 4, off: 4 },
     new ShaderMaterial({
       vertexShader: /* glsl */ `
         attribute vec4 place; attribute vec2 state;
         attribute vec3 core; attribute vec3 tone; attribute vec3 edge;
+        attribute vec4 near; attribute vec4 off;
+        varying vec4 vNear; varying vec4 vOff;
         varying vec2 vAt; varying vec2 vState; varying float vSeed;
         varying vec3 vCore; varying vec3 vTone; varying vec3 vEdge;
         void main() {
           vAt = position.xy; vState = state; vSeed = place.w;
+          vNear = near / place.z; vOff = off / place.z;
           vCore = core; vTone = tone; vEdge = edge;
           gl_Position = projectionMatrix * viewMatrix *
             vec4(place.x + position.x * place.z, 0.02, place.y + position.y * place.z, 1.0);
@@ -415,9 +421,15 @@ export function createCutouts(time: IUniform<number>): Cutouts {
       fragmentShader: /* glsl */ `
         varying vec2 vAt; varying vec2 vState; varying float vSeed;
         varying vec3 vCore; varying vec3 vTone; varying vec3 vEdge;
+        varying vec4 vNear; varying vec4 vOff;
         ${NOISE}
+        float room(int k) { return k < 4 ? vNear[k] : vOff[k - 4]; }
         void main() {
           float r = length(vAt), a = atan(vAt.y, vAt.x) / 6.2832 + 0.5;
+          // It ends where the floor does.
+          float way = fract(a + 0.5) * 8.0;
+          int k = int(way) % 8;
+          if (r > mix(room(k), room((k + 1) % 8), fract(way))) discard;
           a = fract(a + 0.035 * sin(a * 12.5664 + vSeed * 20.0) + 1.0);
           // Nine uneven points, straight between them.
           float n = a * 9.0, i = floor(n), f = n - i;
@@ -471,7 +483,13 @@ export function createCutouts(time: IUniform<number>): Cutouts {
         ]),
       );
       floor.fill(
-        marks.map((s) => [[...s.at, s.radius, s.seed], [s.glow, s.left], ...inks(s.tones)]),
+        marks.map((s) => [
+          [...s.at, s.radius, s.seed],
+          [s.glow, s.left],
+          ...inks(s.tones),
+          s.room?.slice(0, 4) ?? FAR,
+          s.room?.slice(4) ?? FAR,
+        ]),
       );
     },
   };

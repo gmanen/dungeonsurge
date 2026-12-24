@@ -36,6 +36,7 @@ import { createStage, type Stage } from "../scene/stage.ts";
 import { MENDED, PALE } from "../scene/struck.ts";
 import { colorNumber, formatNumber } from "../text.ts";
 import { damageColor, hpColor, THEME, tokenColors } from "../theme.ts";
+import { createReached } from "./reached.ts";
 
 export interface FightModel {
   content: Content;
@@ -219,6 +220,7 @@ export async function createFightRenderer(content: Content): Promise<FightRender
 
   /** On the ground, from the floor up. */
   const grounds = createGroundPen(0.03, 1);
+  const reached = createReached();
   const under = createGroundPen(0.04, 2);
   const flashes = createGroundPen(0.045, 3);
   const rings = createGroundPen(0.05, 4);
@@ -422,8 +424,7 @@ export async function createFightRenderer(content: Content): Promise<FightRender
       const color = colorNumber(terrains.get(ground.ground)?.color, 0x999999);
       const at = toPixels(ground.at);
       const radius = ground.radius * UNIT;
-      grounds.disc(at, radius, { color, alpha: 0.32 });
-      grounds.ring(at, radius, 2.5, { color, alpha: 0.85 });
+      reached.draw(grounds, m.content, m.combat.arena, at, radius, color);
       if (Math.random() > seconds * MOTES * stage.timeScale) continue;
       const angle = Math.random() * Math.PI * 2;
       const away = radius * Math.sqrt(Math.random());
@@ -567,12 +568,14 @@ export async function createFightRenderer(content: Content): Promise<FightRender
         }
         const { magic, heavy = false, flight = 0, lasting } = blow ?? {};
         if (lasting) return;
-        const { unit, amount } = event;
+        const { unit, amount, source } = event;
         const land = () => {
+          const [on, by] = [positions.get(unit), source && positions.get(source)];
           const figure = tokens.get(unit)?.figure;
           figure?.struck({
             color: magic ? colorNumber(lookOf(model?.content ?? content, magic).core, PALE) : PALE,
             heavy,
+            from: on && by && source !== unit ? Math.atan2(by.y - on.y, by.x - on.x) : undefined,
             own: model?.combat.units[unit]?.role === "leader",
           });
           figure?.play("hit");
@@ -793,7 +796,11 @@ export async function createFightRenderer(content: Content): Promise<FightRender
       const content_ = model?.content ?? content;
       const spot = (p: Point): [number, number] => [p.x / size, p.y / size];
       const kind = { shape: lookOf(content_, look).shape, tones: tonesOf(content_, look) };
-      stage.spells.burst(spot(at), spot(from), radius / size, kind, quiet, openIn(model));
+      const floored = openIn(model);
+      const seen = model && reached.from(content_, model.combat.arena, at, radius);
+      const open = (p: readonly [number, number]) =>
+        floored(p) && (!seen || seen({ x: p[0] * size, y: p[1] * size }));
+      stage.spells.burst(spot(at), spot(from), radius / size, kind, quiet, open);
     },
 
     say,

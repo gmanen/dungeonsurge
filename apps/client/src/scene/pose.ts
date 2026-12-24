@@ -65,6 +65,15 @@ export interface Motion {
   pace: number;
   /** How much of its way leads to its left (1) or right (-1) while the stride runs forwards. */
   aside?: number;
+  /** Turning round: how busy the feet are with it (0 to 1), and how far it still has to its left, in radians. */
+  turning?: number;
+  turn?: number;
+  /** In a robe down to the ground: short steps, and the heels stay under it. */
+  robed?: boolean;
+  /** Where the last blow came from: 1 ahead to -1 behind, 1 its left to -1 its right. */
+  blow?: { ahead: number; left: number; hard: number } | undefined;
+  /** How it fell, and for how many seconds now. Without: flat on the back. */
+  fall?: { how: Fall; side: 1 | -1; t: number } | undefined;
   /** The blow being wound up: how, and how far (0 to 1). */
   windup: { style: StrikeStyle | "cast"; t: number } | null;
   /** The gesture playing, and how far. */
@@ -83,6 +92,16 @@ export interface Motion {
   frame?: Frame;
   /** What it holds: it shapes the guard. */
   hold: { style: StrikeStyle; both: boolean; shield: boolean; orb?: boolean };
+}
+
+/** On its back, on its face, on one side, or first to its knees and then on its face or its side. */
+export type Fall = "back" | "front" | "side" | "knees-front" | "knees-side";
+
+/** How somebody falls who was struck from there; `chance` from 0 to 1. */
+export function fallFrom(ahead: number, left: number, chance: number): Fall {
+  if (ahead < -0.4) return "front";
+  if (Math.abs(left) > 0.75) return "side";
+  return chance < 0.45 ? "back" : chance < 0.75 ? "knees-front" : "knees-side";
 }
 
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -115,6 +134,8 @@ export const STEP = 1.65;
 export const LEAP = 3;
 export const stepLength = (pace: number): number => STEP + (LEAP - STEP) * running(pace);
 
+/** In a long robe steps are this much shorter. */
+export const ROBE_STEP = 0.5;
 /** A step aside is this much shorter than one ahead. */
 export const SIDLE = 0.65;
 /** Thigh, shin and foot, and how far the leg swings out to the left. */
@@ -131,7 +152,11 @@ function stepping(m: Motion, run: number): { L: Leg; R: Leg; lift: number } {
   const long = thigh + shin;
   /** The share of the time a foot is down, and how far the body gets meanwhile. */
   const down = lerp(0.5, 0.33, run);
-  const reach = down * stepLength(m.pace);
+  // On the spot the feet go up and down only.
+  const going = Math.min(1, m.pace * 3);
+  const share = going > 0 ? going / Math.max(going, m.turning ?? 0) : 0;
+  const short = m.robed ? ROBE_STEP : 1;
+  const reach = down * stepLength(m.pace) * short * share;
   const [front, back] = [0.44 * reach, -0.56 * reach];
   // Low enough for the front leg to touch the ground, higher as the body passes over the foot.
   const drop = long - Math.sqrt((long * 0.985) ** 2 - front ** 2);
@@ -151,8 +176,8 @@ function stepping(m: Motion, run: number): { L: Leg; R: Leg; lift: number } {
     const swung = stands ? lerp(front, back, u) : lerp(back, front, ease(u));
     const ahead = swung * onward;
     // The heel comes up before the toes leave the ground.
-    const heel = 0.07 * (stands ? Math.max(0, (u - 0.65) / 0.35) ** 2 : 1 - u);
-    const up = heel + (stands ? 0 : lerp(0.1, 0.34, run) * Math.sin(Math.PI * u ** 0.8));
+    const heel = 0.07 * short * (stands ? Math.max(0, (u - 0.65) / 0.35) ** 2 : 1 - u);
+    const up = heel + (stands ? 0 : lerp(0.1, 0.34, run) * short * Math.sin(Math.PI * u ** 0.8));
     const deep = long + lift - up;
     const far = Math.min(long * 0.999, Math.hypot(ahead, deep));
     const knee = Math.PI - Math.acos((thigh ** 2 + shin ** 2 - far ** 2) / (2 * thigh * shin));
@@ -239,24 +264,26 @@ export function poseHumanoid(m: Motion): Pose {
   const swing = 0.35 + 0.4 * Math.min(1.2, m.pace);
   const walking = Math.min(1, m.pace * 3);
   const wide = m.guard ? 0.16 : 0.05;
+  /** The feet are busy walking or turning. */
+  const busy = Math.max(walking, m.turning ?? 0);
   const legs = stepping(m, run);
   t.thighL = [
-    lerp(m.guard ? -0.32 : 0, legs.L[0], walking),
+    lerp(m.guard ? -0.32 : 0, legs.L[0], busy),
     0,
-    wide * (1 - walking * 0.7) + legs.L[3] * walking,
+    wide * (1 - walking * 0.7) + legs.L[3] * busy,
   ];
   t.thighR = [
-    lerp(m.guard ? 0.16 : 0, legs.R[0], walking),
+    lerp(m.guard ? 0.16 : 0, legs.R[0], busy),
     0,
-    -wide * (1 - walking * 0.7) + legs.R[3] * walking,
+    -wide * (1 - walking * 0.7) + legs.R[3] * busy,
   ];
-  t.shinL = [lerp(m.guard ? 0.36 : 0.02, legs.L[1], walking), 0, 0];
-  t.shinR = [lerp(m.guard ? 0.3 : 0.02, legs.R[1], walking), 0, 0];
-  t.footL = [lerp(m.guard ? -0.04 : 0, legs.L[2], walking), 0, 0];
-  t.footR = [lerp(m.guard ? -0.42 : 0, legs.R[2], walking), 0, 0];
-  p.lift = lerp(m.guard ? -0.035 : 0, legs.lift, walking) + breath * 0.004;
+  t.shinL = [lerp(m.guard ? 0.36 : 0.02, legs.L[1], busy), 0, 0];
+  t.shinR = [lerp(m.guard ? 0.3 : 0.02, legs.R[1], busy), 0, 0];
+  t.footL = [lerp(m.guard ? -0.04 : 0, legs.L[2], busy), 0, 0];
+  t.footR = [lerp(m.guard ? -0.42 : 0, legs.R[2], busy), 0, 0];
+  p.lift = lerp(m.guard ? -0.035 : 0, legs.lift, busy) + breath * 0.004;
   // Quick steps are followed closely, or the legs would lag behind and shuffle.
-  p.rate = 14 + 26 * Math.min(1, m.pace * 1.5);
+  p.rate = 14 + 26 * Math.min(1, Math.max(m.pace * 1.5, (m.turning ?? 0) * 0.8));
   t.hips = [0, s * 0.14 * walking, 0];
   t.chest = [
     0.02 + breath * 0.018 + 0.16 * m.pace * walking,
@@ -345,7 +372,9 @@ const reach = (thigh: number, shin: number): number =>
  * that it changes their outline all the more.
  */
 export function poseStooped(m: Motion): Pose {
+  if (m.down && m.fall && m.fall.how !== "back") return fallen(m, m.fall);
   const p = poseHumanoid(m);
+  if (m.down && m.fall) p.rate = falling(m.fall.t);
   if (m.down || m.asleep) return p;
   const t = p.turns;
   const rise = m.windup ? Math.min(1, drawnBack(m.windup.t)) : 0;
@@ -370,6 +399,94 @@ export function poseStooped(m: Motion): Pose {
   add("chest", lean, 0.09 * (1 - rise));
   add("head", -lean * 0.75, -0.06 * (1 - rise));
   add("cape", -lean * 0.35);
+  // Turning round, the head goes first and the shoulders follow.
+  const lead = Math.max(-0.8, Math.min(0.8, m.turn ?? 0));
+  t.head = [t.head?.[0] ?? 0, (t.head?.[1] ?? 0) + lead * 0.7, t.head?.[2] ?? 0];
+  t.chest = [t.chest?.[0] ?? 0, (t.chest?.[1] ?? 0) + lead * 0.35, t.chest?.[2] ?? 0];
+  return p;
+}
+
+/** A body tips slowly at first, then drops. */
+const falling = (t: number): number => Math.min(10, 2.5 + Math.max(0, t) * 32);
+/** Seconds somebody stays on their knees before they go down. */
+const ON_KNEES = 0.42;
+
+function fallen(m: Motion, { how, side, t: since }: NonNullable<Motion["fall"]>): Pose {
+  const p = still();
+  const { hold } = m;
+  const kneels = how === "knees-front" || how === "knees-side";
+  if (kneels && since < ON_KNEES) {
+    // The legs give way; the head hangs, the arms too.
+    Object.assign(p.turns, {
+      hips: [0, 0, 0],
+      chest: [0.5, 0, side * 0.12],
+      head: [0.5, 0, 0],
+      armR: [-0.3, 0, -0.2],
+      foreR: [-0.35, 0, 0],
+      armL: [-0.35, 0, 0.2],
+      foreL: [-0.3, 0, 0],
+      thighR: [-0.22, 0, -0.14],
+      shinR: [1.75, 0, 0],
+      footR: [0.6, 0, 0],
+      thighL: [-0.3, 0, 0.14],
+      shinL: [1.8, 0, 0],
+      footL: [0.6, 0, 0],
+      cape: [0, 0, 0],
+    } satisfies Record<string, Turn>);
+    aimHand(p, "R", -0.5);
+    aimHand(p, "L", hold.shield ? 0.7 : -0.5);
+    p.lift = -0.4;
+    p.rate = 11;
+    return p;
+  }
+  p.rate = falling(kneels ? since - ON_KNEES + 0.08 : since);
+  if (how === "front" || how === "knees-front") {
+    // On its face, one arm ahead of it.
+    Object.assign(p.turns, {
+      hips: [0, 0, 0],
+      chest: [-0.05, side * 0.12, 0],
+      head: [-0.12, side * 0.95, 0],
+      armR: [-2.75, 0, -0.35],
+      foreR: [-0.25, 0, 0.5],
+      armL: [0.12, 0, 0.55],
+      foreL: [-0.25, 0, 0],
+      thighR: [0.05, 0, -0.16],
+      shinR: [0.12, 0, 0],
+      footR: [1, 0, 0],
+      thighL: [-0.05, 0, 0.2],
+      shinL: [0.4, 0, 0],
+      footL: [0.9, 0, 0],
+      cape: [0, 0, 0],
+    } satisfies Record<string, Turn>);
+    aimHand(p, "R", 1.5);
+    aimHand(p, "L", hold.shield ? Math.PI / 2 : -1.5);
+    if (hold.style === "shoot") (p.turns.handL as Turn)[2] = Math.PI / 2;
+    p.tip = -Math.PI / 2;
+    p.lift = -0.68;
+    return p;
+  }
+  // On its side, curled up a little, the arms before it.
+  Object.assign(p.turns, {
+    hips: [0, 0, side * 1.5],
+    chest: [0.15, 0, side * 0.05],
+    head: [0.25, 0, side * 0.2],
+    // The arm it lies on is stretched out past the head.
+    armR: [side > 0 ? -2.6 : -0.75, 0, -0.05],
+    foreR: [side > 0 ? -0.2 : -0.7, 0, 0],
+    armL: [side > 0 ? -0.75 : -2.6, 0, 0.05],
+    foreL: [side > 0 ? -0.7 : -0.2, 0, 0],
+    thighR: [side > 0 ? -0.05 : -0.6, 0, 0],
+    shinR: [side > 0 ? 0.2 : 1, 0, 0],
+    footR: [0.4, 0, 0],
+    thighL: [side > 0 ? -0.6 : -0.05, 0, 0],
+    shinL: [side > 0 ? 1 : 0.2, 0, 0],
+    footL: [0.4, 0, 0],
+    cape: [0.1, 0, 0],
+  } satisfies Record<string, Turn>);
+  aimHand(p, "R", 0);
+  aimHand(p, "L", 0);
+  if (hold.shield) (p.turns.handL as Turn)[2] = Math.PI / 2;
+  p.lift = -0.64;
   return p;
 }
 
@@ -464,7 +581,7 @@ function guardArms(p: Pose, m: Motion, breath: number): void {
  * hip out, the shoulders tilted the other way, the left foot forward and turned out.
  */
 function casterStance(p: Pose, m: Motion, breath: number): void {
-  const k = 1 - Math.min(1, m.pace * 3);
+  const k = 1 - Math.max(Math.min(1, m.pace * 3), m.turning ?? 0);
   if (k <= 0) return;
   const t = p.turns;
   const to = (bone: string, turn: Turn) => {
@@ -554,6 +671,9 @@ function windUp(p: Pose, style: StrikeStyle | "cast", k: number, m: Motion): voi
   }
 }
 
+/** From straight ahead, where nothing says otherwise. */
+const blowOf = (m: Motion) => m.blow ?? { ahead: 1, left: 0, hard: 1 };
+
 function play(p: Pose, m: Motion): void {
   const g = m.gesture;
   if (!g) return;
@@ -621,12 +741,22 @@ function play(p: Pose, m: Motion): void {
       }
       aimHand(p, "R", 1.2);
       break;
-    case "hit":
+    case "hit": {
       p.rate = 30;
-      t.chest = [(t.chest?.[0] ?? 0) - 0.42 * k, (t.chest?.[1] ?? 0) + 0.25 * k, 0];
-      t.head = [-0.4 * k, 0, 0.12 * k];
-      p.forward = -0.16 * k;
+      // Away from the blow: over backwards, forwards or to the other side; the head follows late.
+      const { ahead, left, hard } = blowOf(m);
+      const j = k * hard;
+      const [x, y, z] = t.chest ?? [0, 0, 0];
+      t.chest = [
+        x - (ahead > 0 ? 0.42 : 0.34) * ahead * j,
+        y + (0.22 * Math.abs(ahead) + 0.45 * Math.abs(left)) * (left < 0 ? -1 : 1) * j,
+        z * (1 - k) + 0.38 * left * j,
+      ];
+      t.head = [-0.4 * ahead * j, 0.2 * left * j, (0.12 * Math.abs(ahead) - 0.35 * left) * j];
+      t.hips = [t.hips?.[0] ?? 0, t.hips?.[1] ?? 0, (t.hips?.[2] ?? 0) + 0.12 * left * j];
+      p.forward = -0.16 * ahead * j;
       break;
+    }
     case "block":
       p.rate = 30;
       t.armL = [-1.25 * k - 0.3, 0, 0.05];
@@ -676,7 +806,7 @@ function play(p: Pose, m: Motion): void {
 export function poseRat(m: Motion): Pose {
   const p = still();
   const t = p.turns;
-  const s = Math.sin(m.stride * 1.6);
+  const s = Math.sin(m.stride);
   const walking = Math.min(1, m.pace * 3);
   const wag = Math.sin(m.time * 2.4);
   if (m.down) {
@@ -696,12 +826,14 @@ export function poseRat(m: Motion): Pose {
     return p;
   }
   const crouch = m.asleep ? 1 : 0;
-  t.legFR = [s * 0.7 * walking - crouch * 1.1, 0, 0];
-  t.legFL = [-s * 0.7 * walking - crouch * 1.1, 0, 0];
-  t.legBR = [-s * 0.7 * walking - crouch * 1.1, 0, 0];
-  t.legBL = [s * 0.7 * walking - crouch * 1.1, 0, 0];
+  for (const [leg, x, z, phase] of RAT_LEGS) {
+    const [dx, dz] = treading(m, phase, RAT_REACH, x, z);
+    const swing = (d: number) => Math.asin(Math.max(-0.85, Math.min(0.85, d / RAT_LEG)));
+    t[leg] = [-swing(dz) - crouch * 1.1, 0, swing(dx)];
+  }
+  p.rate = 14 + 26 * Math.max(walking, m.turning ?? 0);
   p.lift = -crouch * 0.17 + Math.abs(s) * 0.04 * walking + Math.sin(m.time * 2) * 0.006;
-  t.body = [Math.sin(m.stride * 1.6) * 0.06 * walking, 0, 0];
+  t.body = [s * 0.06 * walking, 0, 0];
   // It sniffs in short bursts, and looks about.
   const sniff = Math.max(0, Math.sin(m.time * 0.9)) * Math.sin(m.time * 17) * 0.05 * (1 - crouch);
   const look = Math.tanh(Math.sin(m.time * 0.8) * 2.5) * 0.3 * (1 - 0.6 * walking);
@@ -729,52 +861,122 @@ export function poseRat(m: Motion): Pose {
   return p;
 }
 
+/** The rat's legs: where they hang from, and when each steps (across from one another together). */
+const RAT_LEGS = [
+  ["legFR", -0.2, 0.26, 0],
+  ["legFL", 0.2, 0.26, 0.5],
+  ["legBR", -0.22, -0.28, 0.5],
+  ["legBL", 0.22, -0.28, 0],
+] as const;
+const RAT_LEG = 0.3;
+/** How far a beast's foot goes before and behind where it stands at rest. */
+const RAT_REACH = 0.18;
+const SPIDER_REACH = 0.22;
+/** How far round a beast gets while a foot is down, either way, in radians. */
+const TREAD = 0.35;
+/** One round of steps carries a beast four times its reach, or turns it by as much of `TREAD`. */
+export const RAT_STEP = RAT_REACH * 4;
+export const SPIDER_STEP = SPIDER_REACH * 4;
+export const TREADS = (Math.PI * 2) / (TREAD * 4);
+
+/**
+ * Where a beast's foot is next to where it stands at rest at (x, z): it stays
+ * put on the ground while the body goes on, sideways or round, then swings
+ * ahead again. And how far up it is, 0 to 1.
+ */
+function treading(
+  m: Motion,
+  phase: number,
+  reach: number,
+  x: number,
+  z: number,
+): [dx: number, dz: number, up: number] {
+  const walking = Math.min(1, m.pace * 3);
+  const round = (m.turning ?? 0) * (1 - walking) * Math.sign(m.turn ?? 0);
+  const at = (((m.stride / (Math.PI * 2) + phase) % 1) + 1) % 1;
+  const down = at < 0.5;
+  const v = down ? 1 - at * 4 : lerp(-1, 1, ease(at * 2 - 1));
+  const aside = m.aside ?? 0;
+  const far = v * reach * walking;
+  const a = v * TREAD * round;
+  const [cos, sin] = [Math.cos(a), Math.sin(a)];
+  return [
+    far * aside + x * cos + z * sin - x,
+    far * Math.sqrt(Math.max(0, 1 - aside * aside)) + z * cos - x * sin - z,
+    down ? 0 : arc(at * 2 - 1) * Math.max(walking, Math.abs(round)),
+  ];
+}
+
+/** The spider's legs: upper and lower, how far out the feet stand, how high the body is. */
+const [UPPER, LOWER, OUT, HIGH] = [0.42, 0.74, 0.53, 0.43];
+
+/** Turns one leg of the spider so that its foot is at (x, y, z), seen from its hip. */
+function spiderLeg(p: Pose, leg: string, side: 1 | -1, x: number, y: number, z: number): void {
+  const out = Math.max(0.12, Math.hypot(x, z));
+  const far = Math.min((UPPER + LOWER) * 0.99, Math.max(LOWER - UPPER + 0.02, Math.hypot(out, y)));
+  const bend = Math.acos((UPPER ** 2 + far ** 2 - LOWER ** 2) / (2 * UPPER * far));
+  const up = Math.atan2(y, out) + bend;
+  const [tx, ty] = [Math.cos(up - bend) * far, Math.sin(up - bend) * far];
+  const low = Math.atan2(tx - UPPER * Math.cos(up), UPPER * Math.sin(up) - ty);
+  p.turns[`hip${leg}`] = [0, Math.atan2(-z * side, x * side), side * up];
+  p.turns[`knee${leg}`] = [0, 0, side * (low - up)];
+}
+
 export function poseSpider(m: Motion): Pose {
   const p = still();
   const t = p.turns;
-  const walking = Math.min(1, m.pace * 3);
-  const curl = m.down ? 1 : 0;
-  const low = m.asleep ? 1 : 0;
-  for (const [side, x] of [
+  const sides = [
     ["R", -1],
     ["L", 1],
-  ] as const)
-    for (let i = 0; i < 4; i++) {
-      const phase = m.stride * 1.7 + (i % 2) * Math.PI + (x > 0 ? Math.PI : 0);
-      const step = Math.sin(phase) * 0.46 * walking;
-      const raise = Math.max(0, Math.cos(phase)) * 0.5 * walking;
-      const splay = (SPIDER_SPLAY[i] as number) * x;
-      const twitch = Math.sin(m.time * 2.2 + i * 1.3 + x) * 0.02;
-      t[`hip${side}${i}`] = [
-        0,
-        -splay + step,
-        x * (0.62 + raise + twitch - low * 0.25 + curl * 0.5),
-      ];
-      t[`knee${side}${i}`] = [0, 0, x * (-0.36 - raise * 0.4 + low * 0.45 - curl * 1.9)];
-    }
-  const breathe = Math.sin(m.time * 2.3) * 0.03;
-  t.abdomen = [breathe - 0.05, 0, 0];
+  ] as const;
+  t.abdomen = [Math.sin(m.time * 2.3) * 0.03 - 0.05, 0, 0];
   t.head = [0, 0, 0];
-  p.lift = Math.sin(m.time * 2.3) * 0.012 - low * 0.18;
+  t.body = [0, 0, 0];
   if (m.down) {
+    for (const [side, x] of sides)
+      for (let i = 0; i < 4; i++) {
+        t[`hip${side}${i}`] = [0, -(SPIDER_SPLAY[i] as number) * x, x * 1.12];
+        t[`knee${side}${i}`] = [0, 0, x * -2.26];
+      }
     p.tip = Math.PI;
     p.lift = -0.05;
     p.rate = 8;
     return p;
   }
-  if (m.windup) {
-    // Rears up on its back legs.
-    const k = drawnBack(m.windup.t);
-    t.body = [-0.45 * k, 0, 0];
-    p.lift += 0.1 * k;
-    for (const [side, x] of [
-      ["R", -1],
-      ["L", 1],
-    ] as const) {
-      t[`hip${side}0`] = [0, -(SPIDER_SPLAY[0] as number) * x - x * 0.3 * k, x * (0.62 + 0.8 * k)];
-    }
-  }
+  p.lift = Math.sin(m.time * 2.3) * 0.012 - (m.asleep ? 0.18 : 0);
+  p.rate = 14 + 26 * Math.max(Math.min(1, m.pace * 3), m.turning ?? 0);
+  // Rears up on its back legs.
+  const rear = m.windup ? drawnBack(m.windup.t) : 0;
+  t.body = [-0.45 * rear, 0, 0];
+  p.lift += 0.1 * rear;
   beastGesture(p, m, "body", null);
+
+  const [tilt, turned, rolled] = t.body;
+  const [cos, sin] = [Math.cos(tilt), Math.sin(tilt)];
+  for (const [side, x] of sides)
+    for (let i = 0; i < 4; i++) {
+      const leg = `${side}${i}`;
+      const splay = SPIDER_SPLAY[i] as number;
+      const twitch = Math.sin(m.time * 2.2 + i * 1.3 + x) * 0.012;
+      const hip = [x * 0.14, 0.13 - i * 0.09] as const;
+      const foot = [hip[0] + x * OUT * Math.cos(splay), hip[1] + OUT * Math.sin(splay)] as const;
+      const phase = (i % 2) * 0.5 + (x > 0 ? 0.5 : 0);
+      const [dx, dz, up] = treading(m, phase, SPIDER_REACH, ...foot);
+      // The feet stay where they are while the body turns, rears or leaps; the front ones leap too.
+      const fx = foot[0] + dx + twitch - turned * foot[1] * 0.6;
+      const fz = foot[1] + dz - p.forward * (i < 2 ? 0.2 : 0.7) + turned * foot[0] * 0.6;
+      const raised = i === 0 ? rear : 0;
+      const fy = -HIGH - p.lift + up * 0.16 + raised * 0.75 - rolled * fx * 0.3;
+      // Seen from the body, which may be tilted.
+      spiderLeg(
+        p,
+        leg,
+        x,
+        fx - hip[0],
+        fy * cos + (fz + raised * 0.15) * sin,
+        (fz + raised * 0.15) * cos - fy * sin - hip[1],
+      );
+    }
   return p;
 }
 
@@ -791,8 +993,10 @@ function beastGesture(p: Pose, m: Motion, head: string, jaw: string | null): voi
     if (jaw) t[jaw] = [g.t < 0.3 ? 0.8 : 0, 0, 0];
   } else if (g.kind === "hit" || g.kind === "block") {
     p.rate = 30;
-    t[head] = [-0.35 * k, 0.4 * k, 0];
-    p.forward = -0.2 * k;
+    const { ahead, left, hard } = blowOf(m);
+    const j = k * hard;
+    t[head] = [-0.35 * ahead * j, -0.6 * left * j + 0.25 * Math.abs(ahead) * j, 0.25 * left * j];
+    p.forward = -0.2 * ahead * j;
   } else if (g.kind === "dodge") {
     p.lift += 0.3 * k;
   }

@@ -8,6 +8,8 @@ export interface Hit {
   /** The edge: 0xrrggbb. */
   color: number;
   heavy: boolean;
+  /** Where the blow came from, seen from who is struck: an angle on the ground, in radians. */
+  from?: number | undefined;
   /** The player's own character. */
   own: boolean;
   /** Not struck but healed: an edge alone. */

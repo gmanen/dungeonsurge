@@ -56,13 +56,13 @@ const SIDES = [
   ["L", 1],
 ] as const;
 
-/** A skirt or a robe: the hem goes with the legs. */
+/** A skirt or a robe: the hem goes with the legs, a long one nearly all the way. */
 const hem =
   (length: number): Weights =>
   (v) => {
     const down = Math.min(1, Math.max(0, -v.y / length));
     const left = 0.5 + Math.max(-0.5, Math.min(0.5, v.x * 3));
-    const legs = down * 0.62;
+    const legs = down * (length > 0.6 ? 0.85 : 0.62);
     return [
       ["hips", 1 - legs],
       ["thighL", legs * left],
@@ -85,13 +85,15 @@ function skirt(
     profile.push([wide * (0.62 + 0.38 * t ** 0.8) + (i % 2 ? 0.006 : 0), -t * length + 0.05]);
   }
   profile.reverse();
-  b.add("hips", turned(profile, 16, open), color, { scale: [1, 1, 0.82], weights: hem(length) });
+  // A wide closed one is deep enough for the knees.
+  const deep = wide > 0.3 && open === 0 ? 0.96 : 0.82;
+  b.add("hips", turned(profile, 16, open), color, { scale: [1, 1, deep], weights: hem(length) });
   const border = [
     [wide * 1.0, -length + 0.05],
     [wide * 0.99, -length + 0.1],
   ] as const;
   b.add("hips", turned(border, 16, open), trim, {
-    scale: [1.03, 1, 0.85],
+    scale: [1.03, 1, deep + 0.03],
     weights: hem(length),
   });
   if (open === 0) return;
@@ -627,9 +629,10 @@ const OUTFITS: Readonly<Record<string, (b: RigBuilder, spec: FigureSpec) => void
     belt(b, colors.trim, 1.1);
     shoulders(b, STEEL, colors.trim, 0.128);
   },
-  robe(b, { colors }) {
+  robe(b, { colors, body }) {
     torso(b, colors.main, 1.04);
-    skirt(b, colors.main, colors.trim, 0.72, 0.31, 0.42);
+    // Bare bones have nothing to show underneath: theirs is closed.
+    skirt(b, colors.main, colors.trim, 0.72, 0.31, body === "human" ? 0.42 : 0);
     mantle(b, colors.main, colors.trim, 0.24, true);
     b.add("chest", box(0.05, 0.42, 0.014), colors.trim, {
       at: [0, 0.06, 0.143],

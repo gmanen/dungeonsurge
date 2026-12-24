@@ -64,6 +64,8 @@ export interface FigureMaterials {
   edge: IUniform<Vector4>;
   /** 1: all of it is in its light tone. */
   flat: IUniform<number>;
+  /** 1 while its eyes shine, 0 when it is dead. */
+  lit: IUniform<number>;
   rim: MeshBasicMaterial;
   /** What draws that edge, hidden until then. */
   edges: Mesh[];
@@ -101,9 +103,11 @@ export function figureMaterials(ink: FigureInk, cel: CelKind): FigureMaterials {
   const fade = { value: 1 };
   const edge = { value: new Vector4(1, 1, 1, 0) };
   const flat = { value: 0 };
+  const lit = { value: 1 };
   const body = ink.fog.patch(new MeshToonMaterial({ vertexColors: true }), {
     fade,
     flat,
+    lit,
     cel,
   });
   const line = ink.fog.patch(
@@ -119,7 +123,7 @@ export function figureMaterials(ink: FigureInk, cel: CelKind): FigureMaterials {
     },
   );
   const rim = edgePaint(ink, line, { fade, edge }, cel);
-  return { body, line, fade, edge, flat, rim, edges: [] };
+  return { body, line, fade, edge, flat, lit, rim, edges: [] };
 }
 
 function dress(geometry: BufferGeometry, color: Paint, options: PartOptions): BufferGeometry {

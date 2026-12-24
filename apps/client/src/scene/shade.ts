@@ -43,6 +43,8 @@ export interface FigureShade {
   edge?: IUniform<Vector4>;
   /** 1: all of it is in its light tone. */
   flat?: IUniform<number>;
+  /** 0: what shines by itself (eyes) has gone out. */
+  lit?: IUniform<number>;
   /** Cel shading for this kind of painted surface (cel.ts), or its outline. */
   cel: CelKind;
 }
@@ -123,7 +125,10 @@ export function createFogField(shaft: Shaft, glow: Glow = createGlow()): FogFiel
         const place = !extras && material instanceof MeshLambertMaterial;
         if (place) lampShader(shader, shaft);
         if (extras) Object.assign(shader.uniforms, { uFade: extras.fade });
-        if (extras) shader.uniforms.uFlat = extras.flat ?? { value: 0 };
+        if (extras) {
+          shader.uniforms.uFlat = extras.flat ?? { value: 0 };
+          shader.uniforms.uLit = extras.lit ?? { value: 1 };
+        }
         if (edge) shader.uniforms.uEdge = edge;
         shader.vertexShader = shader.vertexShader
           .replace(
@@ -176,7 +181,7 @@ export function createFogField(shaft: Shaft, glow: Glow = createGlow()): FogFiel
             uniform float uFogOn;
             uniform vec4 uFogGrid;
             uniform vec3 uMemory;
-            ${extras ? "uniform float uFade; varying float vGlow; uniform float uFlat;" : ""}
+            ${extras ? "uniform float uFade; varying float vGlow; uniform float uFlat; uniform float uLit;" : ""}
             ${edge ? "uniform vec4 uEdge;" : ""}`,
           )
           .replace(
@@ -195,7 +200,7 @@ export function createFogField(shaft: Shaft, glow: Glow = createGlow()): FogFiel
           )
           .replace(
             "#include <opaque_fragment>",
-            `${extras && !outline ? "outgoingLight += diffuseColor.rgb * vGlow * 2.2;" : ""}
+            `${extras && !outline ? "outgoingLight *= mix(1.0, mix(0.07, 1.0, uLit), min(1.0, vGlow * 2.0)); outgoingLight += diffuseColor.rgb * vGlow * 2.2 * uLit;" : ""}
             ${edge ? "outgoingLight = uEdge.rgb;" : ""}
             if (uFogOn > 0.5) {
               float r = vGround.y / 1.5;

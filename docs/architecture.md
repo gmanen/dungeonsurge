@@ -573,12 +573,16 @@ the client needs to know something about the rules, add a query to `core`.
     when it hits. Marks on the floor lie under the warnings. Bolts, arrows, bites, heals and
     wards are one recipe each, made of the pieces of their kind (`PIECES`). `eruptions.ts` (pure)
     says what stands up from the floor where any burst but fire lands: a new kind is an entry in
-    `KINDS`. A shot has struck by the rules before it is seen to arrive: until then the renderer
+    `KINDS`. Bursts and marks end at walls (`roomAt`; `fight/reached.ts`, which also draws
+    ground on fire or frozen, as far as the room goes). A shot has struck by the rules before it is seen to arrive: until then the renderer
     keeps the old health (`arriving`), and the sound of the blow waits too (`wait` of a cue).
   - **Words over a figure** come one at a time, "down" in place of any other; a number stands on
     the side away from the nearest figure, or above the health bar when both sides are taken.
   - **Monsters on guard** are never still (`alert` in `pose.ts`), and whoever steps aside moves
-    the feet across (`aside`), so that they do not slide.
+    the feet across (`aside`), so that they do not slide. Whoever turns on the spot steps round
+    (`turning`). The feet of rats and spiders stay where they are set down (`treading`).
+    How a two-legged monster falls depends on where the blow came from (`fallFrom`), and so does
+    the way it flinches; the eyes of the dead go dark (`lit` in `rig.ts`).
   - **Struck figures** (`struck.ts`) keep their colours: for a moment they lose their shade and
     get a pale edge (healed ones the edge alone), a second hull behind the outline's (`addEdge` in `rig.ts`) that is hidden the
     rest of the time. Thicker and longer on the player's own character.
