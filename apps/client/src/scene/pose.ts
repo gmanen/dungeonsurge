@@ -130,7 +130,8 @@ function stepping(m: Motion, run: number): { L: Turn; R: Turn; lift: number } {
   const half = (((turn * 2) % 1) + 1) % 1;
   const on = Math.min(1, half / (down * 2));
   const off = Math.max(0, (half - down * 2) / Math.max(0.001, 1 - down * 2));
-  const lift = -drop * (1 - 0.4 * Math.sin(Math.PI * on) ** 2) + 0.09 * run * Math.sin(Math.PI * off);
+  const lift =
+    -drop * (1 - 0.4 * Math.sin(Math.PI * on) ** 2) + 0.09 * run * Math.sin(Math.PI * off);
   const leg = (at: number): Turn => {
     const phase = ((at % 1) + 1) % 1;
     const stands = phase < down;
