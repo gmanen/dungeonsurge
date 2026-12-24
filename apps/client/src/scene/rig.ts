@@ -26,6 +26,7 @@ import { CEL, type CelKind } from "./cel.ts";
 import { GRAIN_DEPTH, grainPicture, lay, type Grain } from "./grain.ts";
 import type { FogField } from "./shade.ts";
 import { hullNormals, join, paint, put, type Placement } from "./shapes.ts";
+import { thrift } from "./models/joined.ts";
 import type { Mood } from "./models/kit.ts";
 
 /** Colours as "#rrggbb" or a number. */
@@ -175,6 +176,8 @@ function outlined(geometry: BufferGeometry): Float32Array {
 /** Collects the parts of one rigid thing (a sword, a shield). */
 export class PropBuilder {
   private readonly parts: BufferGeometry[] = [];
+  /** Where the parts of the short list begin. */
+  private split = 0;
   /** The grain of what is painted so, unless a part says otherwise. */
   grains: ReadonlyMap<Paint, Grain> = new Map();
 
@@ -188,17 +191,48 @@ export class PropBuilder {
     return this;
   }
 
+  /** Everything added from here on is the same thing once more in few triangles, for phones and for shadows. */
+  short(): this {
+    this.split = this.parts.length;
+    return this;
+  }
+
   build(materials: FigureMaterials): Group {
-    const geometry = join(this.parts, [...ATTRIBUTES, ["uv", 2], ["grain", 3]]);
-    geometry.setAttribute("hull", new BufferAttribute(outlined(geometry), 3));
+    const drawn = [...ATTRIBUTES, ["uv", 2], ["grain", 3]] as const;
+    // Each list has a hull of its own, or the points they share would pull at each other's.
+    const made = (parts: BufferGeometry[]): BufferGeometry => {
+      const one = join(parts, drawn);
+      return one.setAttribute("hull", new BufferAttribute(outlined(one), 3));
+    };
+    const lists = this.split
+      ? [made(this.parts.slice(0, this.split)), made(this.parts.slice(this.split))]
+      : [made(this.parts)];
+    const geometry =
+      lists.length > 1
+        ? join(lists, [...drawn.filter(([name]) => name !== "line"), ["hull", 3]])
+        : (lists[0] as BufferGeometry);
     const group = new Group();
     const mesh = new Mesh(geometry, materials.held);
     mesh.castShadow = true;
     const line = new Mesh(geometry, materials.line);
     addEdge(line, materials.rim, materials.edges);
     group.add(mesh, line);
+    if (this.split)
+      either(group, geometry, (lists[0] as BufferGeometry).getAttribute("position").count);
     return group;
   }
+}
+
+/** Draws only the first `whole` points of a held thing, or, where figures are drawn thriftily, only those after them. */
+function either(group: Group, geometry: BufferGeometry, whole: number): void {
+  const all = geometry.getAttribute("position").count;
+  const show = (short: boolean): void =>
+    short ? geometry.setDrawRange(whole, all - whole) : geometry.setDrawRange(0, whole);
+  show(false);
+  group.traverse((mesh) => {
+    mesh.onBeforeRender = () => show(thrift.figures);
+    mesh.onBeforeShadow = () => show(thrift.shadows);
+  });
 }
 
 export interface Rig {

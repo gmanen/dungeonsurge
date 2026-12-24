@@ -30,6 +30,29 @@ const MADE: ReadonlyMap<Paint, Grain> = new Map<Paint, Grain>([
   [DARK_LEATHER, "hide"],
 ]);
 
+/**
+ * Whether the short list is being made: the same thing without what a phone
+ * cannot show. An arm is made in one go, so nothing else ever sees it set.
+ */
+let brief = false;
+
+type Make = (p: PropBuilder, trim: string) => void;
+
+/** An arm with both its lists of triangles, the whole one first. */
+const inTwo =
+  (make: Make): Make =>
+  (p, trim) => {
+    p.grains = MADE;
+    make(p, trim);
+    p.short();
+    brief = true;
+    try {
+      make(p, trim);
+    } finally {
+      brief = false;
+    }
+  };
+
 const FORWARD = [Math.PI / 2, 0, 0] as const;
 const between = (a: number, b: number, t: number): number => a + (b - a) * t;
 
@@ -87,7 +110,7 @@ function forged(
   cuts.forEach((c, i) => {
     const next = cuts[i + 1];
     if (!next) return void steps.push(c);
-    const n = Math.max(1, Math.round(Math.abs(next[0] - c[0]) / fine));
+    const n = brief ? 1 : Math.max(1, Math.round(Math.abs(next[0] - c[0]) / fine));
     for (let k = 0; k < n; k++)
       steps.push(c.map((v, j) => between(v, next[j] as number, k / n)) as unknown as Cut);
   });
@@ -146,8 +169,18 @@ function strip(
   );
 }
 
+/** Something too small for the short list: a rivet, a scratch. */
+const nail: (p: PropBuilder, ...part: Parameters<PropBuilder["add"]>) => void = (p, ...part) => {
+  if (!brief) p.add(...part);
+};
+
 /** Leather wound round a grip that swells in the middle, bound off with cord at both ends. */
 function grip(p: PropBuilder, from: number, to: number, radius: number, swell = 0): void {
+  if (brief) {
+    const [r, middle] = [radius + 0.0065 + swell / 2, (from + to) / 2];
+    p.add(tube(r, r, to - from, 8), LEATHER, { at: [0, 0, middle], turn: FORWARD });
+    return;
+  }
   const turns = Math.round((to - from) / 0.026);
   const long = (to - from) / turns;
   for (let i = 0; i < turns; i++) {
@@ -171,17 +204,17 @@ function grip(p: PropBuilder, from: number, to: number, radius: number, swell = 
  * the other. A copper band and two long riveted straps hold it on a shaft of
  * ash that was never quite straight.
  */
-export function warHammer(p: PropBuilder, trim: string): void {
-  p.grains = MADE;
+function hammer(p: PropBuilder, trim: string): void {
   const HEAD = 0.86;
   const across = { at: [0, 0, HEAD], turn: [0, Math.PI / 2, 0] } as const;
   const crook = (z: number): number =>
     0.006 * Math.sin(z * 5.2 + 0.4) * Math.min(1, (HEAD - z) * 4);
+  const rows = brief ? 5 : 18;
   // The shaft: eight sides cut with a drawknife, thicker here and thinner there.
   p.add(
     loft(
-      Array.from({ length: 19 }, (_, i): Triple[] => {
-        const z = between(-0.25, HEAD - 0.06, i / 18);
+      Array.from({ length: rows + 1 }, (_, i): Triple[] => {
+        const z = between(-0.25, HEAD - 0.06, i / rows);
         const r = 0.0275 + 0.0018 * Math.sin(z * 9) + 0.0016 * lumps(z * 11, 0, 2, 7);
         return Array.from({ length: 8 }, (_, k): Triple => {
           const a = (k / 8) * Math.PI * 2 + 0.39;
@@ -238,7 +271,7 @@ export function warHammer(p: PropBuilder, trim: string): void {
     ),
     STEEL,
   );
-  p.add(ring(0.031, 0.0055, 10), trim, { at: [0, 0, -0.262] });
+  nail(p, ring(0.031, 0.0055, 10), trim, { at: [0, 0, -0.262] });
 
   // The block: a waist, and cheeks that swell towards both ends.
   p.add(
@@ -352,7 +385,7 @@ export function warHammer(p: PropBuilder, trim: string): void {
           [0.06 * side, 0.088, 0.084, 0.026],
           [0.066 * side, 0.088, 0.084, 0.026],
           [0.069 * side, 0.08, 0.076, 0.024],
-        ],
+        ].filter((_, i) => !brief || i < 2 || i > 5) as unknown as Cut[],
         17,
         { fine: 0.03 },
       ),
@@ -361,7 +394,7 @@ export function warHammer(p: PropBuilder, trim: string): void {
     );
     for (const face of [-1, 1])
       for (const z of [-0.036, 0.036])
-        p.add(rivet(0.0085), BRIGHT, {
+        nail(p, rivet(0.0085), BRIGHT, {
           at: [0.05 * side, 0.081 * face, HEAD + z],
           scale: [1, 0.7, 1],
           line: false,
@@ -384,10 +417,11 @@ export function warHammer(p: PropBuilder, trim: string): void {
       STEEL,
     );
     for (const z of [0.288, 0.2, 0.105])
-      p.add(rivet(0.0085), trim, { at: [0, side * 0.0355, HEAD - z], scale: [1, 0.6, 1] });
+      nail(p, rivet(0.0085), trim, { at: [0, side * 0.0355, HEAD - z], scale: [1, 0.6, 1] });
   }
   // The block once cracked beside the band: two iron staples hold it, on one side only.
-  p.add(
+  nail(
+    p,
     strip(
       [
         [0.082, -0.0755, HEAD - 0.044, 0.0008],
@@ -405,12 +439,12 @@ export function warHammer(p: PropBuilder, trim: string): void {
     [-0.024, 0.16],
     [0.02, -0.1],
   ] as const) {
-    p.add(box(0.046, 0.007, 0.011), STEEL, {
+    nail(p, box(0.046, 0.007, 0.011), STEEL, {
       at: [0.089, -0.0835, HEAD + z],
       turn: [0, tilt, 0],
     });
     for (const m of [-1, 1])
-      p.add(rivet(0.007), BRIGHT, {
+      nail(p, rivet(0.007), BRIGHT, {
         at: [0.089 + m * 0.018, -0.0865, HEAD + z - m * 0.018 * tilt],
         line: false,
       });
@@ -439,8 +473,7 @@ const NICKS: ReadonlyArray<readonly [number, number, number]> = [
 ];
 
 /** Ser Aldric's sword: an old blade in a good hilt. */
-export function knightSword(p: PropBuilder, trim: string): void {
-  p.grains = MADE;
+function sword(p: PropBuilder, trim: string): void {
   const [from, long, w] = [0.09, 0.78, 0.049];
   /** The flat of the blade with its groove, out to where the edge begins. */
   const BEVEL = 0.62;
@@ -476,10 +509,11 @@ export function knightSword(p: PropBuilder, trim: string): void {
         : t < 0.8
           ? between(1, 0.77, (t - 0.1) / 0.7)
           : 0.77 * Math.sqrt(Math.max(0, 1 - ((t - 0.8) / 0.2) ** 1.7));
-  const stops = new Set([
+  const stops = new Set<number>([
     0, 0.07, 0.1, 0.2, 0.3, 0.45, 0.6, 0.62, 0.7, 0.8, 0.86, 0.92, 0.965, 0.99,
   ]);
-  for (const [n] of NICKS) for (const d of [-0.014, 0, 0.014]) stops.add(n + d);
+  if (brief) for (const t of [0.2, 0.3, 0.45, 0.7, 0.86, 0.965]) stops.delete(t);
+  else for (const [n] of NICKS) for (const d of [-0.014, 0, 0.014]) stops.add(n + d);
   const along = [...stops].sort((a, b) => a - b);
   p.add(loft(along.map((t) => at(t, Math.max(0.03, size(t)), t < 0.61 ? 0.76 : 1))), STEEL);
   for (const side of [-1, 1])
@@ -520,17 +554,18 @@ export function knightSword(p: PropBuilder, trim: string): void {
       [0, up * m, 0.082 - 0.032 * k],
     ];
     p.add(loft([plate(1, 0.004), plate(1, 0.0155), plate(0.72, 0.02)]), GOLD);
-    p.add(loft([plate(0.6, 0.016), plate(0.5, 0.0225), plate(0.05, 0.025)]), DARK_GOLD, {
+    nail(p, loft([plate(0.6, 0.016), plate(0.5, 0.0225), plate(0.05, 0.025)]), DARK_GOLD, {
       line: false,
     });
   }
   // The grip swells in the hand; wire over the leather.
   grip(p, -0.074, 0.054, 0.0165, 0.003);
-  for (const z of [-0.076, 0.057]) p.add(ring(0.0215, 0.0045, 10), GOLD, { at: [0, 0, z] });
+  for (const z of [-0.076, 0.057]) nail(p, ring(0.0215, 0.0045, 10), GOLD, { at: [0, 0, z] });
   // The pommel: a wheel with a raised hub, and the end of the tang hammered over it.
+  const spokes = brief ? 8 : 12;
   const wheel = (r: number, y: number): Triple[] =>
-    Array.from({ length: 12 }, (_, i): Triple => {
-      const a = (i / 12) * Math.PI * 2;
+    Array.from({ length: spokes }, (_, i): Triple => {
+      const a = (i / spokes) * Math.PI * 2;
       return [Math.sin(a) * r, y, -0.112 + Math.cos(a) * r];
     });
   p.add(
@@ -547,7 +582,11 @@ export function knightSword(p: PropBuilder, trim: string): void {
     GOLD,
   );
   for (const m of [-1, 1])
-    p.add(ball(0.0125, 9), trim, { at: [0, 0.0215 * m, -0.112], scale: [1, 0.5, 1], line: false });
+    p.add(ball(0.0125, brief ? 5 : 9), trim, {
+      at: [0, 0.0215 * m, -0.112],
+      scale: [1, 0.5, 1],
+      line: false,
+    });
   p.add(
     forged(
       [
@@ -561,8 +600,7 @@ export function knightSword(p: PropBuilder, trim: string): void {
 }
 
 /** What Ser Aldric's sword goes into: leather on wood, with a seam, three bands and a shod point. */
-export function knightSheath(p: PropBuilder): void {
-  p.grains = MADE;
+function sheath(p: PropBuilder): void {
   const [from, long, w] = [0.09, 0.78, 0.049];
   const at = (t: number, k: number, more = 0, dip = 0): Triple[] => {
     const [x, y, z] = [w * 1.16 * k + more, w * 0.47 * k + more, from + long * t];
@@ -592,7 +630,7 @@ export function knightSheath(p: PropBuilder): void {
   for (const t of [0.5, 0.66]) {
     p.add(loft([at(t, size(t), 0.005), at(t + 0.028, size(t), 0.005)]), DARK_STEEL);
     for (const m of [-1, 1])
-      p.add(rivet(0.0065), BRIGHT, {
+      nail(p, rivet(0.0065), BRIGHT, {
         at: [0, (w * 0.55 * size(t) + 0.005) * m, from + long * (t + 0.014)],
         line: false,
       });
@@ -606,15 +644,14 @@ export function knightSheath(p: PropBuilder): void {
   for (const t of [0.2, 0.3])
     for (const x of [-0.6, 0.6])
       for (const m of [-1, 1])
-        p.add(rivet(0.0085), BRIGHT, {
+        nail(p, rivet(0.0085), BRIGHT, {
           at: [w * x, (w * 0.5 + 0.008) * m, from + long * t],
           line: false,
         });
 }
 
 /** Ser Aldric's shield: painted leather over boards, bound in steel that has been struck and hammered out again. */
-export function leafShield(p: PropBuilder): void {
-  p.grains = MADE;
+function shield(p: PropBuilder): void {
   const ahead = 0.085;
   const bow = (x: number): number => (x / 0.29) ** 2 * 0.075 - ahead;
   // Its corners, and how far the edge after each swells beyond a straight line.
@@ -632,7 +669,7 @@ export function leafShield(p: PropBuilder): void {
     [2, 0.6, 0.016],
     [5, 0.5, 0.018],
   ] as const;
-  const STEPS = 10;
+  const STEPS = brief ? 5 : 10;
   const outline = corners.flatMap(([x, z, swell], i) => {
     const [x2, z2] = corners[(i + 1) % corners.length] as (typeof corners)[number];
     const length = Math.hypot(x2 - x, z2 - z);
@@ -673,7 +710,9 @@ export function leafShield(p: PropBuilder): void {
 
   p.add(
     loft(
-      [0.02, 0.16, 0.3, 0.45, 0.6, 0.73, 0.82, 0.87].map((k) => at(k, 0.012)),
+      (brief ? [0.02, 0.45, 0.87] : [0.02, 0.16, 0.3, 0.45, 0.6, 0.73, 0.82, 0.87]).map((k) =>
+        at(k, 0.012),
+      ),
       true,
     ),
     "#d8ccb0",
@@ -686,20 +725,31 @@ export function leafShield(p: PropBuilder): void {
     [-0.185, 0.305, 0.036, 0.052, 8],
     [-0.03, -0.395, 0.026, 0.03, 5],
   ] as const) {
+    const turns = brief ? 7 : 14;
     const torn = (k: number, up: number): Triple[] =>
-      Array.from({ length: 14 }, (_, i): Triple => {
-        const a = (i / 14) * Math.PI * 2;
+      Array.from({ length: turns }, (_, i): Triple => {
+        const a = (i / turns) * Math.PI * 2;
         const r = k * (0.78 + 0.42 * lumps(Math.cos(a) * 2.6, Math.sin(a) * 2.6, salt, salt));
         const [px, pz] = [x + Math.sin(a) * wide * r, z + Math.cos(a) * tall * r];
         return [px, face(px, pz) - up, pz];
       });
-    p.add(loft([torn(1, 0.0125), torn(0.94, 0.0142), torn(0.05, 0.0142)], true), LEATHER, {
-      line: false,
-    });
+    p.add(
+      loft([torn(1, 0.0125), torn(0.94, 0.0142), torn(0.05, 0.0142)].slice(brief ? 1 : 0), true),
+      LEATHER,
+      {
+        line: false,
+      },
+    );
   }
   // A second, narrow line of leather sewn on inside the rim.
   p.add(
-    loft([at(0.785, 0.01), at(0.79, 0.0165), at(0.812, 0.0165), at(0.817, 0.01)], true, false),
+    loft(
+      brief
+        ? [at(0.79, 0.0165), at(0.812, 0.0165)]
+        : [at(0.785, 0.01), at(0.79, 0.0165), at(0.812, 0.0165), at(0.817, 0.01)],
+      true,
+      false,
+    ),
     DARK_LEATHER,
     { line: false },
   );
@@ -717,7 +767,7 @@ export function leafShield(p: PropBuilder): void {
         at(1, 0.008, 1),
         back(1, -0.02),
         back(0.9, -0.022),
-      ],
+      ].filter((_, i) => !brief || [0, 2, 5, 7, 9].includes(i)),
       true,
       false,
     ),
@@ -731,7 +781,7 @@ export function leafShield(p: PropBuilder): void {
     return [o.x * k, face(o.x * k, o.z * k) - up, o.z * k];
   };
   corners.forEach((_, c) => {
-    const reach = c === 3 || c === 0 ? 3 : 2;
+    const reach = brief ? 1 : c === 3 || c === 0 ? 3 : 2;
     const cut = (i: number): Triple[] => {
       const end = Math.abs(i) === reach;
       const [a, b] = end ? [0.912, 0.95] : [0.888, 1.004];
@@ -744,13 +794,13 @@ export function leafShield(p: PropBuilder): void {
     };
     p.add(loft(Array.from({ length: reach * 2 + 1 }, (_, i) => cut(i - reach))), DARK_STEEL);
     for (const i of [-1.0, 1.0])
-      p.add(rivet(0.011), BRIGHT, {
+      nail(p, rivet(0.011), BRIGHT, {
         at: on(c * STEPS + i, 0.94, 0.032),
         scale: [1, 0.7, 1],
         line: false,
       });
-    p.add(rivet(0.011), BRIGHT, {
-      at: on(c * STEPS + STEPS / 2 + (c === 5 || c === 2 ? -2 : 1), 0.925, 0.024),
+    nail(p, rivet(0.011), BRIGHT, {
+      at: on(c * STEPS + Math.floor(STEPS / 2) + (c === 5 || c === 2 ? -2 : 1), 0.925, 0.024),
       scale: [1, 0.7, 1],
       line: false,
     });
@@ -770,7 +820,8 @@ export function leafShield(p: PropBuilder): void {
         const wide = 0.0062 * Math.sin(Math.PI * Math.min(0.97, Math.max(0.03, t))) + 0.0004;
         return [between(x, x2, t) + side * 0.0075, between(z, z2, t), wide] as const;
       });
-      p.add(
+      nail(
+        p,
         loft(
           line.map(([a, b, wide]): Triple[] => [
             [a - wide, face(a - wide, b) - 0.01, b],
@@ -795,7 +846,8 @@ function oakLeaf(p: PropBuilder, face: (x: number, z: number) => number): void {
     0.152 *
       Math.sin(Math.PI * Math.min(1, t ** 0.8)) ** 0.55 *
       (0.4 + 0.6 * Math.abs(Math.sin(t * 3.5 * Math.PI + 0.6)) ** 0.6);
-  const rows = Array.from({ length: 43 }, (_, i) => i / 42);
+  const steps = brief ? 12 : 42;
+  const rows = Array.from({ length: steps + 1 }, (_, i) => i / steps);
   // Each half slopes from the middle to a rounded edge, so that the lobes catch the light one by one.
   p.add(
     loft(
@@ -842,7 +894,7 @@ function oakLeaf(p: PropBuilder, face: (x: number, z: number) => number): void {
       [0.82, 0.07],
     ] as const)
       vein(
-        [0, 0.35, 0.7, 1].map(
+        (brief ? [0, 1] : [0, 0.35, 0.7, 1]).map(
           (k) => [side * out * k, t - 0.13 * k ** 1.2, 0.0052 * (1 - k * 0.8)] as const,
         ),
       );
@@ -852,7 +904,7 @@ function oakLeaf(p: PropBuilder, face: (x: number, z: number) => number): void {
     [-0.075, 0.47],
     [0, 1.2],
   ] as const)
-    p.add(rivet(0.0085), GOLD, {
+    nail(p, rivet(0.0085), GOLD, {
       at: [x, face(x, z(t)) - 0.036, z(t)],
       scale: [1, 0.7, 1],
       line: false,
@@ -871,7 +923,7 @@ function arm(p: PropBuilder, bow: (x: number) => number, ahead: number): void {
       { at: [0, 0.024, z] },
     );
     for (const x of [-0.205, 0.205])
-      p.add(put(rivet(0.011), { scale: [1, 0.7, 1] }), BRIGHT, {
+      nail(p, put(rivet(0.011), { scale: [1, 0.7, 1] }), BRIGHT, {
         at: [x, bow(x) + 0.032, z],
         line: false,
       });
@@ -886,6 +938,11 @@ function arm(p: PropBuilder, bow: (x: number) => number, ahead: number): void {
     });
     p.add(loft(strap), LEATHER);
     for (const m of [-1, 1])
-      p.add(rivet(0.012), BRIGHT, { at: [m * half * 0.93, 0.052 - ahead, z], line: false });
+      nail(p, rivet(0.012), BRIGHT, { at: [m * half * 0.93, 0.052 - ahead, z], line: false });
   }
 }
+
+export const warHammer = inTwo(hammer);
+export const knightSword = inTwo(sword);
+export const knightSheath = (p: PropBuilder): void => inTwo(sheath)(p, "");
+export const leafShield = (p: PropBuilder): void => inTwo(shield)(p, "");

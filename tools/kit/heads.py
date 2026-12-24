@@ -11,10 +11,10 @@ from mesh import smooth
 # how wide the face is there. `line`: which profile. `neck`: how wide it is. `slim`: how much slimmer
 # the face is than the first one was (SLIM).
 HEADS = {
-    "young": dict(size=0.98, eyes=0.0085, cheek=0.96, jaw=0.92, chin=0.78, line="soft", neck=0.97, slim=0.92),
+    "young": dict(size=0.98, eyes=0.0085, cheek=0.96, jaw=0.92, chin=0.70, line="soft", neck=0.97, slim=0.92),
     "woman": dict(size=0.955, eyes=0.0085, cheek=0.93, jaw=0.85, chin=0.74, line="soft", neck=1.0, slim=1.16),
     "lean": dict(size=0.93, eyes=0.0170, cheek=0.885, jaw=0.985, chin=0.90, line="firm", neck=1.12, slim=1.00),
-    "broad": dict(size=0.965, eyes=0.0130, cheek=0.99, jaw=1.12, chin=1.00, line="firm", neck=1.18, slim=0.85),
+    "broad": dict(size=0.965, eyes=0.0130, cheek=0.99, jaw=1.12, chin=0.88, line="firm", neck=1.18, slim=0.85),
     "old": dict(size=0.945, eyes=0.0090, cheek=0.94, jaw=0.99, chin=0.86, line="aged", neck=0.98, slim=0.95),
 }
 # The middle of the face from the chin up, as one drawn line: how far forward it lies, by the height over the chin, in
