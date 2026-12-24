@@ -501,7 +501,8 @@ hexes on `hexLine`; solid is rock and props that `blocksSight`. Lit: within
 `explore.torchRadius` of a standing member (no line needed), or within a
 light prop's radius in its line of sight (computed once per map). Visible:
 lit floor hexes within `explore.sightRange` in a standing member's line of
-sight, every hex next to a member, and the walls next to visible floor.
+sight, every hex next to a member, the walls next to visible floor, and the whole of
+a collapse that visible floor touches (the auto-map leaves collapses out).
 Standing members are at `RunMember.pos`, in a fight too. `visibleHexes` with four members takes about
 0.1 ms once the map's cache is built (about 1 ms, once).
 
