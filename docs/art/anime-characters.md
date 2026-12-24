@@ -822,6 +822,12 @@ The earlier look is still in the data: take `"who": "hale"` out of `hale` in `co
 - **A weapon may follow its owner:** `own` in `scene/models/gear.ts` gives one person's dagger a dark grip, whatever the
   item's own colour is.
 
+### Hair and cloth in a fast turn
+
+Somebody who turns round at once would leave hair and cape in front of the body, and they would come back through it. So
+swinging bones trail as in a turn of five radians a second, whatever the turn, and the body carries them the rest of the
+way (`carried` in `scene/models/character.ts`). Nothing has to be set for a new person.
+
 ### Long cloth on somebody who sits
 
 A skirt that hangs on the thighs stands up like a board when they do, and one that goes with the shins shows them.

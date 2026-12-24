@@ -707,6 +707,17 @@ def p_dark(colour):
 # --- the outfits ---------------------------------------------------------------------------------------
 
 
+def lined(s, colour, cloth, knee, long=0.12):
+    """The lining of a round skirt. Where it folds beside a raised knee, at `knee` of its height, a sliver of the lining
+    turns outward (scene/models/lap.ts): there it has the colour of the cloth, so that no hole seems to be in it."""
+    p = s.patch(360, 200, colour)
+    p.shade(lambda u, v: 1.32 - 0.27 * v)
+    for u in (0.25, 0.75):
+        p.rect(u - 0.055, knee - long, u + 0.055, knee + long, cloth)
+    p.shade(lambda u, v: 0.80 + 0 * v)
+    return p
+
+
 def plain_clothes(s):
     """What is under the armour: a linen shirt, wool trousers, soft shoes."""
     shirt(s, LINEN, vee=0.07, lo=0.93)

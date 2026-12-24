@@ -180,6 +180,11 @@ def tail(s, lo, hi, long, seed, folds, inside):
     lin = s.patch(300, 420, EMBER)
     weave(lin, seed + 1, 0.018)
     tone(lin, [wedge(0.35, 0.1, 0.30, 1, 0.12), wedge(0.72, 0.2, 0.75, 1, 0.12)], WARM)
+    # Beside a raised knee a sliver of it turns outward (`lined` in outfits.py): there it is dark.
+    for side in (-90, 90, 270):
+        if lo - 20 < side < hi + 20:
+            u = (side - lo) / (hi - lo)
+            lin.rect(max(u - 0.17, 0), 0.30, min(u + 0.17, 1), 0.72, COAT)
     burnt(lin, 0.92, seed + 3, 17)
     s.part.sheet(q, 0.008, p, s.low, away=np.stack([t * 0, q[..., 1].mean(1), t * 0], 1), lining_patch=lin)
 
