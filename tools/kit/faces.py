@@ -168,14 +168,6 @@ EYES["round"] = {
     "brow": ([(-200, 250), (-78, 288), (86, 290), (268, 232)], [16, 28, 22, 3]),
     "flicks": [[(232, 118), (288, 128), (326, 154)]],
 }
-# A man who squints a little into the wind: the lid low and straight, the brow close over it.
-EYES["fierce"] = {**EYES["bold"], "size": 0.0240, "tall": 1.08, "brow": ([(-296, 176), (-130, 198), (100, 232), (336, 196)], [40, 74, 60, 5]), "fold": ([(-150, 134), (-50, 152), (80, 156), (228, 134)], [2, 9, 9, 2])}
-# Tired and patient, under heavy brows that hang at the ends.
-EYES["weary"] = {**EYES["knight"], "size": 0.0236, "tall": 1.06, "brow": ([(-280, 190), (-120, 222), (96, 224), (306, 158)], [54, 84, 66, 8])}
-# Open and bright: she looks at people.
-EYES["sunny"] = {**EYES["warm"], "size": 0.0262, "tall": 1.22, "brow": ([(-232, 236), (-96, 272), (92, 276), (296, 222)], [22, 36, 28, 3])}
-# The lid half down, long lashes: awake, but in no hurry to show it.
-EYES["drowsy"] = {**EYES["cool"], "size": 0.0262, "tall": 1.12, "lash": [(-268, 0), (-206, 66), (-112, 108), (6, 124), (142, 126), (264, 106), (392, 58), (256, 26), (134, 50), (4, 52), (-112, 34), (-202, 8)], "brow": ([(-252, 208), (-108, 236), (94, 244), (300, 196)], [18, 30, 23, 3]), "flicks": [[(262, 92), (320, 90), (368, 106)], [(236, 70), (300, 62), (340, 70)]]}
 # Drawn in depth, for a face that fills the screen (`deep_eye`). `lid`: the lower edge of the upper lid, from the nose
 # outwards; `foot`: the lower lid, from outside back to the nose. `heavy`: how thick the lashes are at two thirds of their
 # way. `iris`: its middle, half its width and height: an upright oval with white on both sides. `second`: the colour it
@@ -213,6 +205,68 @@ EYES["curious"] = {
     "ticks": [(0.12, (26, -20), 12), (0.30, (16, -28), 10)],
     "shut": ([(-226, -4), (-112, -66), (36, -82), (172, -54), (268, 8)], [5, 20, 30, 26, 4]),
 }
+# A man who squints a little into the wind: small, level and sharp, the brow close over it. Green that turns to moss gold.
+EYES["fierce"] = {
+    "deep": True,
+    "size": 0.0244,
+    "tall": 1.02,
+    "lid": [(-238, -26), (-190, 34), (-104, 72), (6, 90), (122, 97), (212, 86), (270, 54)],
+    "foot": [(252, 14), (222, -44), (160, -98), (62, -128), (-50, -126), (-138, -96), (-200, -56)],
+    "heavy": 62,
+    "iris": (2, 10, 152, 160),
+    "second": "#a9bf4c",
+    "fold": ([(-150, 138), (-40, 162), (90, 170), (226, 152)], [1, 8, 9, 1]),
+    "brow": ([(-296, 176), (-130, 198), (100, 232), (336, 196)], [40, 74, 60, 5]),
+    "points": [(1.0, (54, 24), 40)],
+    "shut": ([(-246, -22), (-116, -62), (44, -70), (190, -40), (284, 14)], [5, 20, 28, 24, 4]),
+}
+# Tired and patient: the lid hangs at its outer end, under heavy brows that hang there too. Hazel that turns to amber.
+EYES["weary"] = {
+    "deep": True,
+    "size": 0.0240,
+    "tall": 1.02,
+    "lid": [(-234, 6), (-186, 54), (-100, 80), (6, 85), (118, 74), (206, 44), (262, -4)],
+    "foot": [(246, -26), (212, -68), (150, -110), (56, -132), (-52, -130), (-138, -98), (-198, -38)],
+    "heavy": 60,
+    "iris": (0, -4, 148, 154),
+    "second": "#c8964a",
+    "fold": ([(-150, 138), (-44, 160), (86, 156), (228, 108)], [1, 9, 10, 1]),
+    "brow": ([(-280, 190), (-120, 222), (96, 224), (306, 158)], [54, 84, 66, 8]),
+    "points": [(1.0, (46, -6), 38)],
+    "shut": ([(-240, 0), (-114, -52), (40, -72), (186, -60), (276, -26)], [5, 20, 28, 24, 4]),
+}
+# Open and bright: she looks at people. Blue that turns to the green of shallow water.
+EYES["sunny"] = {
+    "deep": True,
+    "size": 0.0262,
+    "tall": 1.15,
+    "lid": [(-228, -4), (-184, 58), (-102, 98), (4, 112), (116, 107), (204, 78), (258, 30)],
+    "foot": [(246, 4), (218, -54), (158, -112), (66, -144), (-46, -144), (-132, -112), (-192, -52)],
+    "heavy": 78,
+    "iris": (0, 12, 160, 162),
+    "second": "#4fb8d2",
+    "fold": ([(-140, 164), (-34, 204), (96, 210), (220, 180)], [1, 8, 9, 1]),
+    "brow": ([(-232, 240), (-96, 276), (92, 280), (296, 226)], [20, 34, 26, 3]),
+    "points": [(1.0, (72, 44), 46), (0.88, (68, 66), 40)],
+    "ticks": [(0.12, (26, -22), 12)],
+    "shut": ([(-234, -6), (-114, -68), (40, -84), (184, -54), (282, 10)], [5, 21, 32, 28, 4]),
+}
+# The lid half down, long lashes: awake, but in no hurry to show it. Ice blue that turns to mint.
+EYES["drowsy"] = {
+    "deep": True,
+    "size": 0.0264,
+    "tall": 1.06,
+    "lid": [(-246, -12), (-198, 34), (-112, 66), (6, 78), (124, 77), (218, 58), (280, 22)],
+    "foot": [(264, 0), (232, -50), (168, -106), (70, -138), (-50, -138), (-140, -106), (-206, -52)],
+    "heavy": 88,
+    "iris": (0, 4, 162, 160),
+    "second": "#86d8d4",
+    "fold": ([(-160, 138), (-44, 172), (98, 182), (238, 154)], [1, 9, 11, 1]),
+    "brow": ([(-252, 208), (-108, 236), (94, 244), (300, 196)], [18, 30, 23, 3]),
+    "points": [(1.0, (96, 20), 48), (0.90, (92, 40), 42), (0.79, (66, 50), 28)],
+    "ticks": [(0.10, (34, -14), 13)],
+    "shut": ([(-252, -12), (-122, -62), (44, -76), (196, -54), (300, -6)], [6, 22, 34, 30, 4]),
+}
 # What a face can show besides its everyday look. `lid`: how far the upper lid comes down, `rise` the lower one up;
 # `brows` as in FACES; `squeeze`: which eye is pressed shut, 1 her left, -1 her right.
 MOODS = {
@@ -236,13 +290,13 @@ FACES = {
     "wren": dict(x=0.0390, y=0.0935, eyes="keen", mouth="calm", smile=0.0020, wide=1.5, nose="drawn", brows=(20, 26, 8), blush=0.14, freckles=True),
     "pim": dict(x=0.0394, y=0.0930, eyes="wide", mouth="still", nose="drawn", brows=(28, 26, 6), smirk=0.0050, wide=1.6, blush=0.16),
     "orwen": dict(x=0.0384, y=0.0945, eyes="keen", mouth="still", nose="drawn", brows=(6, 30, 10), smirk=0.0046, wide=1.6, blush=0.0),
-    "elin": dict(x=0.0382, y=0.0935, eyes="sunny", mouth="soft", smile=0.0040, wide=1.28, rise=9, nose="drawn", brows=(6, 14, 14), blush=0.22),
-    "isolde": dict(x=0.0378, y=0.0935, eyes="drowsy", mouth="still", nose="drawn", brows=(10, 14, 2), smirk=0.0004, wide=1.05, blush=0.05),
+    "elin": dict(x=0.0382, y=0.0935, eyes="sunny", mouth="soft", smile=0.0036, wide=1.25, deep=dict(rise=8), nose="drawn", brows=(6, 14, 14), blush=0.22),
+    "isolde": dict(x=0.0378, y=0.0935, eyes="drowsy", mouth="still", deep=dict(), pleased=dict(mouth="soft", smile=0.0040, wide=1.25, deep=dict(lid=10, rise=60, pupil=1.12, glint=1.4)), surprised=dict(deep=dict(lid=-26, rise=-6, iris=0.90, pupil=0.86, brow=20)), nose="drawn", brows=(10, 14, 2), smirk=0.0004, wide=1.05, blush=0.05),
     "quill": dict(x=0.0388, y=0.0925, eyes="curious", mouth="soft", smile=0.0034, wide=1.15, deep=dict(), effort=dict(brows=(172, -46, -58)), nose="drawn", brows=(26, 34, 26), blush=0.30, freckles=True),
     "odo": dict(x=0.0384, y=0.0940, eyes="steady", mouth="calm", smile=0.0014, wide=1.5, nose="drawn", brows=(-24, 14, 18), blush=0.0, lines="worn"),
     "finch": dict(x=0.0386, y=0.0945, eyes="keen", mouth="still", nose="drawn", brows=(-6, 26, 14), smirk=0.0036, wide=1.4, blush=0.12),
-    "dorn": dict(x=0.0376, y=0.0942, eyes="weary", mouth="still", nose="strong", brows=(24, 2, -4), smirk=0.0, wide=1.0, blush=0.0, lines="worn"),
-    "brakk": dict(x=0.0362, y=0.0942, eyes="fierce", mouth="soft", smile=0.0012, wide=1.25, nose="strong", brows=(40, -8, -8), blush=0.0),
+    "dorn": dict(x=0.0376, y=0.0942, eyes="weary", mouth="still", deep=dict(), pleased=dict(deep=dict(lid=12, tilt=-14, rise=100, pupil=1.1, glint=1.4)), nose="strong", brows=(24, 2, -4), smirk=0.0, wide=1.0, blush=0.0, lines="worn"),
+    "brakk": dict(x=0.0362, y=0.0942, eyes="fierce", mouth="soft", deep=dict(), smile=0.0012, wide=1.25, nose="strong", brows=(40, -8, -8), blush=0.0),
     "hale": dict(x=0.0380, y=0.0945, eyes="steady", mouth="still", nose="drawn", brows=(72, -18, -24), smirk=-0.0006, wide=1.45, blush=0.0, lines="worn", hard=True, scar=True),
     "rhosyn": dict(x=0.0382, y=0.0945, eyes="steady", mouth="still", nose="drawn", brows=(36, -4, -14), smirk=-0.0004, wide=1.2, blush=0.0),
     "thessaly": dict(x=0.0385, y=0.0945, eyes="sleepy", mouth="still", nose="drawn", brows=(34, 26, -6), smirk=0.0022, blush=0.1),
