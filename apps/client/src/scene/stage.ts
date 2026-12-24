@@ -54,7 +54,6 @@ import type { FigureInk } from "./rig.ts";
 import { createBeam, createShaft, leanWith, reachOf } from "./lamplight.ts";
 import { createFogField, type FogField } from "./shade.ts";
 import { inTurn } from "./turns.ts";
-import { toonSteps } from "./textures.ts";
 import type { HexKey } from "@dungeonsurge/core";
 
 /** Something burning: it lights what is around it. */
@@ -241,7 +240,7 @@ export function createStage(): Stage {
   const flames = createFlames(time);
   scene.add(beam, flames.mesh);
   const fog = createFogField(shaft);
-  const ink: FigureInk = { steps: toonSteps(), fog };
+  const ink: FigureInk = { fog };
   let surfaces: PlaceMaterials | null = null;
   const particles = createParticles();
   scene.add(particles.points);

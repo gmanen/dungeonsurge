@@ -20,9 +20,9 @@ import {
   Uint16BufferAttribute,
   Vector3,
   Vector4,
-  type DataTexture,
   type IUniform,
 } from "three";
+import { CEL } from "./cel.ts";
 import type { FogField } from "./shade.ts";
 import { hullNormals, join, paint, put, type Placement } from "./shapes.ts";
 
@@ -51,9 +51,8 @@ const ATTRIBUTES = [
   ["metal", 1],
 ] as const;
 
-/** Shared by every figure: the cel shading steps and the fog. */
+/** Shared by every figure: the fog. */
 export interface FigureInk {
-  steps: DataTexture;
   fog: FogField;
 }
 
@@ -64,21 +63,27 @@ export interface FigureMaterials {
   fade: IUniform<number>;
 }
 
-const OUTLINE = 0.016;
-
 export function figureMaterials(ink: FigureInk): FigureMaterials {
   const tint = { value: new Vector4(1, 1, 1, 0) };
   const fade = { value: 1 };
-  const body = ink.fog.patch(
-    // A little under white, so that torchlight does not bleach pale cloth and skin.
-    new MeshToonMaterial({ vertexColors: true, gradientMap: ink.steps, color: 0xd8d4dc }),
-    { tint, fade },
-  );
-  const line = ink.fog.patch(new MeshBasicMaterial({ color: 0x120d12, side: BackSide }), {
-    tint: { value: new Vector4(0, 0, 0, 0) },
+  const body = ink.fog.patch(new MeshToonMaterial({ vertexColors: true }), {
+    tint,
     fade,
-    outline: OUTLINE,
+    cel: "gear",
   });
+  const line = ink.fog.patch(
+    new MeshBasicMaterial({
+      vertexColors: true,
+      color: new Color(...CEL.gear.line),
+      side: BackSide,
+    }),
+    {
+      tint: { value: new Vector4(0, 0, 0, 0) },
+      fade,
+      outline: true,
+      cel: "gear",
+    },
+  );
   return { body, line, tint, fade };
 }
 
@@ -157,6 +162,9 @@ export class RigBuilder {
   private readonly parts: BufferGeometry[] = [];
   private readonly sizes = new Map<string, number>();
 
+  /** `metals`: the colours that are metal wherever they are used. */
+  constructor(private readonly metals: ReadonlySet<Paint> = new Set()) {}
+
   /** Everything added on this bone from now on is drawn at `scale` (a head's size). */
   size(bone: string, scale: number): this {
     this.sizes.set(bone, scale);
@@ -178,7 +186,7 @@ export class RigBuilder {
 
   /** A part on a bone, placed in the bone's own space. */
   add(bone: string, geometry: BufferGeometry, color: Paint, options: PartOptions = {}): this {
-    const flat = dress(geometry, color, options);
+    const flat = dress(geometry, color, { metal: this.metals.has(color), ...options });
     const scale = this.sizes.get(bone);
     if (scale !== undefined) flat.scale(scale, scale, scale);
     const position = flat.getAttribute("position");

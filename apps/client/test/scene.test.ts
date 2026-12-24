@@ -43,6 +43,7 @@ import { separate } from "../src/scene/hud.ts";
 import {
   ACTION_GESTURES,
   poseHumanoid,
+  poseStooped,
   poseRat,
   poseSpider,
   type Motion,
@@ -317,7 +318,7 @@ describe("poses", () => {
       "kick",
       "inspect",
     ] as const;
-    for (const pose of [poseHumanoid, poseRat, poseSpider])
+    for (const pose of [poseHumanoid, poseStooped, poseRat, poseSpider])
       for (const style of styles)
         for (const kind of kinds)
           for (const t of [0, 0.3, 0.7, 1]) {

@@ -280,6 +280,42 @@ export function poseHumanoid(m: Motion): Pose {
   return p;
 }
 
+/** How far down the leg reaches from the hip, with the thigh and the shin turned like this. */
+const reach = (thigh: number, shin: number): number =>
+  0.43 * Math.cos(thigh) + 0.42 * Math.cos(thigh + shin);
+
+/**
+ * Monsters do not stand like people: knees bent, shoulders forward, head ahead
+ * of the feet, one shoulder low. A blow being wound up straightens them, so
+ * that it changes their outline all the more.
+ */
+export function poseStooped(m: Motion): Pose {
+  const p = poseHumanoid(m);
+  if (m.down || m.asleep) return p;
+  const t = p.turns;
+  const rise = m.windup ? ease(Math.min(1, m.windup.t * 1.6)) : 0;
+  const lean = 0.34 * (1 - rise);
+  const bend = 0.26 * (1 - 0.6 * Math.min(1, m.pace * 3));
+  const add = (bone: string, x: number, z = 0) => {
+    const [a, b, c] = t[bone] ?? [0, 0, 0];
+    t[bone] = [a + x, b, c + z];
+  };
+  const leg = (side: "L" | "R") => reach(t[`thigh${side}`]?.[0] ?? 0, t[`shin${side}`]?.[0] ?? 0);
+  const before = Math.max(leg("L"), leg("R"));
+  for (const side of ["L", "R"] as const) {
+    add(`thigh${side}`, -bend);
+    add(`shin${side}`, bend * 2);
+    add(`foot${side}`, -bend);
+    // The arms hang and aim as they did, from shoulders that lean.
+    add(`arm${side}`, -lean);
+  }
+  p.lift += Math.max(leg("L"), leg("R")) - before;
+  add("chest", lean, 0.09 * (1 - rise));
+  add("head", -lean * 0.75, -0.06 * (1 - rise));
+  add("cape", -lean * 0.35);
+  return p;
+}
+
 function guardArms(p: Pose, m: Motion, breath: number): void {
   const t = p.turns;
   const { hold } = m;

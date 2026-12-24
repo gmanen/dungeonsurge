@@ -56,7 +56,7 @@ export function buildRat(spec: FigureSpec, ink: FigureInk): Rig {
       scale: [0.9, 1, 0.3],
       turn: [0, x * 0.5, 0],
     });
-    b.add("head", ball(0.032, 8), "#ff4030", { at: [x * 0.105, 0.05, 0.17], glow: 0.9 });
+    b.add("head", ball(0.026, 8), "#b03a2e", { at: [x * 0.105, 0.05, 0.17], glow: 0.5 });
     b.add("head", box(0.018, 0.07, 0.012), "#f4ecd0", { at: [x * 0.014, -0.11, 0.31] });
     for (let i = 0; i < 2; i++)
       b.add("head", box(0.2, 0.006, 0.006), "#2a2220", {
@@ -91,6 +91,9 @@ export function buildRat(spec: FigureSpec, ink: FigureInk): Rig {
 
 /** Leg pairs of the spider, front to back: how each splays. */
 export const SPIDER_SPLAY = [0.95, 0.35, -0.3, -0.9] as const;
+
+/** The spider's eyes. */
+const VIOLET = "#9a8cc0";
 
 export function buildSpider(spec: FigureSpec, ink: FigureInk): Rig {
   const b = new RigBuilder();
@@ -129,10 +132,10 @@ export function buildSpider(spec: FigureSpec, ink: FigureInk): Rig {
   }
   b.add("head", ball(0.14, 12), main, { at: [0, 0, 0.06], scale: [1.1, 0.85, 1] });
   for (const x of [-1, 1]) {
-    b.add("head", ball(0.034, 8), spec.skin, { at: [x * 0.05, 0.055, 0.175], glow: 1 });
-    b.add("head", ball(0.022, 7), spec.skin, { at: [x * 0.1, 0.075, 0.13], glow: 1 });
-    b.add("head", ball(0.018, 7), spec.skin, { at: [x * 0.03, 0.1, 0.14], glow: 1 });
-    b.add("head", limb(0.04, 0.03, 0.08, 7), trim, { at: [x * 0.05, -0.05, 0.16] });
+    b.add("head", ball(0.03, 8), VIOLET, { at: [x * 0.05, 0.055, 0.175], glow: 0.55 });
+    b.add("head", ball(0.02, 7), VIOLET, { at: [x * 0.1, 0.075, 0.13], glow: 0.55 });
+    b.add("head", ball(0.016, 7), VIOLET, { at: [x * 0.03, 0.1, 0.14], glow: 0.55 });
+    b.add("head", limb(0.04, 0.03, 0.08, 7), spec.skin, { at: [x * 0.05, -0.05, 0.16] });
     b.add("head", cone(0.022, 0.12, 5), "#e8d8c0", {
       at: [x * 0.045, -0.17, 0.17],
       turn: [Math.PI, 0, 0],

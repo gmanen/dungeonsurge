@@ -522,3 +522,18 @@ In the VRoid models (`tools/characters.json`): Dorn's coat was `#50708f` and
 `#3f5b7a`, his trousers `#57504a`; Finch's greens `#3f6b3c`, `#345a34` and
 `#6f7f3c`; Odo's cape `#b98d3e` and robe `#e6dac0`. Steel in
 `models/gear.ts` was `#b4bdcc`, `#7d8696` and `#e9edf4`.
+
+## Monsters
+
+Figures built in code (`rig.ts`: every monster, and whoever has no model file) are drawn with the
+same cel shader as the cast, as `gear`: same two tones, steel, thin tinted line and colour
+correction. In `models/humanoid.ts` the steel, dark steel and chain colours are metal wherever a
+body uses them.
+
+- **Stance:** goblins and skeletons stand stooped (`poseStooped` in `pose.ts`). A blow being wound up
+  straightens them, so the warning changes the outline.
+- **Heads** are about a third smaller than those first built, eyes are small with a faint glow: dull
+  red for the rat, pale violet for the spider, yellow-green for goblins, cold blue-green for the dead.
+- **Colours** are in `monsters.json`. What stands near a lamp shows stronger than its value, greens
+  most of all, so pick them duller than they should look and judge them in the archive
+  (`&monsters=goblin-scout,giant-rat` on the look page).

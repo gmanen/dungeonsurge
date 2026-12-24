@@ -40,6 +40,7 @@ import {
   poseHumanoid,
   poseRat,
   poseSpider,
+  poseStooped,
   running,
   type Gesture,
   type Motion,
@@ -109,10 +110,12 @@ const PERSON: Body = {
   leap: 3,
 };
 
+const STOOPED: Body = { ...PERSON, pose: poseStooped };
+
 const BODIES: Readonly<Record<string, Body>> = {
   human: PERSON,
-  goblin: PERSON,
-  skeleton: PERSON,
+  goblin: STOOPED,
+  skeleton: STOOPED,
   rat: { build: buildRat, pose: poseRat, rest: 0.36, height: 0.95, step: 1.9 },
   spider: { build: buildSpider, pose: poseSpider, rest: 0.42, height: 1.1, step: 1.5 },
 };

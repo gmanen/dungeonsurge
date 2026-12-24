@@ -9,10 +9,13 @@ import { ball, bend, box, cone, limb, put, ring, tube, turned } from "../shapes.
 
 const LEATHER = "#5a3b25";
 const DARK_LEATHER = "#3a271a";
-const STEEL = "#b4bcc9";
-const DARK_STEEL = "#6d7686";
-const CHAIN = "#8b939f";
-const LINEN = "#cfc4ab";
+const STEEL = "#6a7078";
+const DARK_STEEL = "#545a62";
+const CHAIN = "#60666e";
+const METALS = new Set([STEEL, DARK_STEEL, CHAIN]);
+/** The cold light in an empty eye socket. */
+const DEAD_EYES = "#4fa892";
+const LINEN = "#cfc1a6";
 const TROUSERS = "#4a4038";
 
 /** Where the joints are, in scene units. */
@@ -154,7 +157,7 @@ function limbs(
 function boots(b: RigBuilder, color: string): void {
   for (const [s] of SIDES) {
     b.add(`shin${s}`, limb(0.086, 0.064, 0.34, 10), color, { at: [0, -0.04, 0] });
-    b.add(`shin${s}`, tube(0.105, 0.088, 0.08, 10), "#8a6240", { at: [0, -0.05, 0] });
+    b.add(`shin${s}`, tube(0.105, 0.088, 0.08, 10), "#6e5038", { at: [0, -0.05, 0] });
     b.add(`shin${s}`, ring(0.074, 0.013, 12), DARK_LEATHER, {
       at: [0, -0.27, 0.004],
       turn: [Math.PI / 2, 0, 0],
@@ -362,9 +365,9 @@ function goblinHead(b: RigBuilder, spec: FigureSpec): void {
       turn: [-0.15, 0, x * -1.25],
       scale: [1, 1, 0.45],
     });
-    b.add("head", ball(1, 9), "#f6d83a", {
+    b.add("head", ball(1, 9), "#c3c74a", {
       at: [x * 0.105, 0.22, 0.212],
-      scale: [0.058, 0.048, 0.018],
+      scale: [0.05, 0.034, 0.018],
       turn: [0, x * 0.4, x * 0.25],
       glow: 0.5,
     });
@@ -399,7 +402,7 @@ function boneHead(b: RigBuilder, spec: FigureSpec): void {
       scale: [0.064, 0.066, 0.034],
       turn: [0, x * 0.3, 0],
     });
-    b.add("head", ball(0.024, 7), spec.colors.trim, { at: [x * 0.09, 0.22, 0.232], glow: 1 });
+    b.add("head", ball(0.024, 7), DEAD_EYES, { at: [x * 0.09, 0.22, 0.232], glow: 0.7 });
   }
   b.add("head", cone(0.03, 0.06, 4), "#17110f", { at: [0, 0.15, 0.215] });
   for (let i = 0; i < 5; i++)
@@ -692,14 +695,20 @@ export const OUTFIT_MODELS: readonly string[] = Object.keys(OUTFITS);
 
 const HEADGEAR: Readonly<Record<string, (b: RigBuilder, spec: FigureSpec) => void>> = {
   /** A leather headband with a steel plate, tied behind: the hair stays in sight. */
-  cap(b, { colors }) {
-    b.add("head", tube(0.292, 0.296, 0.075, 20), LEATHER, {
+  cap(b, spec) {
+    const { colors } = spec;
+    // A goblin's skull is lower: up there it is narrower.
+    const wide = spec.body === "goblin" ? 0.86 : 1;
+    b.add("head", tube(0.292 * wide, 0.296 * wide, 0.075, 20), LEATHER, {
       at: [0, 0.335, -0.02],
       turn: [-0.12, 0, 0],
     });
-    b.add("head", box(0.17, 0.085, 0.03), STEEL, { at: [0, 0.36, 0.27], turn: [-0.15, 0, 0] });
+    b.add("head", box(0.17, 0.085, 0.03), STEEL, {
+      at: [0, 0.36, 0.27 * wide],
+      turn: [-0.15, 0, 0],
+    });
     b.add("head", box(0.05, 0.05, 0.034), colors.trim, {
-      at: [0, 0.36, 0.274],
+      at: [0, 0.36, 0.274 * wide],
       turn: [-0.15, 0, Math.PI / 4],
     });
     for (const [, x] of SIDES)
@@ -745,7 +754,8 @@ const HEADGEAR: Readonly<Record<string, (b: RigBuilder, spec: FigureSpec) => voi
 
 export const WORN_MODELS: readonly string[] = [...OUTFIT_MODELS, ...Object.keys(HEADGEAR)];
 
-function cape(b: RigBuilder, color: string, trim: string): void {
+/** `off`: how much farther from the back it hangs, over armour. */
+function cape(b: RigBuilder, color: string, trim: string, off: number): void {
   const cloth = (top: number, bottom: number, wide: number, low: number) =>
     bend(box(1, 1, 0.022), (v) => {
       const t = 0.5 - v.y;
@@ -753,7 +763,7 @@ function cape(b: RigBuilder, color: string, trim: string): void {
       const x = v.x * 2;
       v.x = x * w;
       v.y = top + (bottom - top) * t;
-      v.z += -0.05 * (1 - x * x) - 0.02;
+      v.z += -0.05 * (1 - x * x) - 0.02 - off;
     });
   b.add("cape", cloth(0.05, -0.42, 0.17, 0.24), color);
   b.add("capeLow", cloth(0, -0.36, 0.24, 0.3), color);
@@ -763,8 +773,8 @@ function cape(b: RigBuilder, color: string, trim: string): void {
 
 /** Builds a humanoid from its spec: its body, its clothes, its head. */
 export function buildHumanoid(spec: FigureSpec, ink: FigureInk): Rig {
-  const b = new RigBuilder();
-  skeleton(b, spec.body === "goblin" ? 0.95 : spec.body === "skeleton" ? 0.82 : 0.78);
+  const b = new RigBuilder(METALS);
+  skeleton(b, spec.body === "goblin" ? 0.68 : spec.body === "skeleton" ? 0.6 : 0.78);
   const worn = spec.gear.filter((model) => WORN_MODELS.includes(model));
   const outfit = worn.find((model) => OUTFITS[model]);
   const covered = worn.includes("helm");
@@ -799,6 +809,6 @@ export function buildHumanoid(spec: FigureSpec, ink: FigureInk): Rig {
     else personHead(b, spec, covered);
   }
   for (const model of worn) HEADGEAR[model]?.(b, spec);
-  if (colors.cape) cape(b, colors.cape, colors.trim);
+  if (colors.cape) cape(b, colors.cape, colors.trim, outfit === "plate" ? 0.07 : 0);
   return b.build(ink);
 }

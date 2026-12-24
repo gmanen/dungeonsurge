@@ -249,7 +249,7 @@ function dress(
         side: BackSide,
         alphaTest: cut,
       }),
-      { tint: { value: new Vector4(0, 0, 0, 0) }, fade, outline: 0, cel },
+      { tint: { value: new Vector4(0, 0, 0, 0) }, fade, outline: true, cel },
     );
     made.push(line);
     const { _hull: own, normal } = mesh.geometry.attributes;
@@ -282,15 +282,6 @@ export async function loadCharacter(
       if (name.startsWith("face:")) lids.push({ mesh: o, shut: name.endsWith(SHUT) });
     });
   const skins = dress(vrm, ink, materials, typeof source === "string" ? null : source);
-  // What it holds is drawn like the rest of it.
-  ink.fog.patch(materials.body, { tint: materials.tint, fade: materials.fade, cel: "gear" });
-  ink.fog.patch(materials.line, {
-    tint: { value: new Vector4(0, 0, 0, 0) },
-    fade: materials.fade,
-    outline: 0,
-    cel: "gear",
-  });
-  materials.body.needsUpdate = materials.line.needsUpdate = true;
   const { humanoid } = vrm;
 
   // --- the figure's bones, where the model's joints are -----------------------------
