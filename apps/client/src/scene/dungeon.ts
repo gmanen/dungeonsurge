@@ -23,7 +23,8 @@ import { hexFromKey, hexKey, hexNeighbors, type Hex, type HexKey } from "@dungeo
 import { hexToPixel, pixelToHex, type Point } from "../layout.ts";
 import { AWAY } from "./iso.ts";
 import { FLOOR_DRESSING, PROP_MODELS, UNKNOWN_PROP, WALL_DRESSING } from "./models/props.ts";
-import { GRATE, GRATE_MODEL } from "./models/grate.ts";
+import { GRATE, GRATE_MODEL, LIT_GRATE_MODEL } from "./models/grate.ts";
+import { RECESS_MODELS } from "./models/recesses.ts";
 import {
   SceneryBuilder,
   stain,
@@ -126,6 +127,8 @@ export interface PlaceLook {
   wallColor: number;
   /** The rooms, each with its own floor; what lies between them is paved with slabs. */
   rooms?: ReadonlyArray<{ hexes: readonly HexKey[]; floor?: FloorKind | undefined }>;
+  /** Floor that is a recess in a wall (recesses.ts): nothing hangs in there by chance. */
+  recesses?: ReadonlySet<HexKey>;
 }
 
 export interface PropPlacement {
@@ -625,6 +628,21 @@ export function buildPlace(
     return null;
   }
 
+  // In a corridor, somebody below has a fire.
+  const grates = drains(floor, look.rooms).map(({ x, z }) => {
+    const hex = pixelToHex(x, z, 1);
+    return { x, z, hex, lit: look.rooms !== undefined && !roomOf.has(hexKey(hex)) };
+  });
+  const below = grates
+    .filter((g) => g.lit)
+    .flatMap(({ x, z, hex }) =>
+      (LIT_GRATE_MODEL.flames ?? []).map((flame) => ({
+        hex,
+        flame,
+        at: [x + flame.at[0], flame.at[1], z + flame.at[2]] as [number, number, number],
+      })),
+    );
+
   let gone = false;
   /** Where the props hang: nothing else hangs there. */
   let hung: Mount[] = [];
@@ -650,6 +668,7 @@ export function buildPlace(
       const at: Stand = { x: mount.x, z: mount.z, turn: Math.PI / 2 - mount.out, scale: 1 };
       if (broken) stand(dressed, "fallen", (b) => FALLEN_BLOCKS.build(b, 0), at);
       if (height < HOLDS) continue;
+      if (hexNeighbors(h).some((n) => look.recesses?.has(hexKey(n)))) continue;
       if (hung.some((m) => Math.hypot(m.x - mount.x, m.z - mount.z) < 0.5)) continue;
       const roll = scatter(h.q, h.r, 21);
       if (roll < 0.16) {
@@ -660,8 +679,15 @@ export function buildPlace(
         stand(dressed, `wear-${pick}`, (b) => WALL_WEAR[pick]?.build(b, 0), at);
       }
     }
-    for (const at of drains(floor, look.rooms))
-      stand(dressed, "grate", (b) => GRATE_MODEL.build(b, 0), { ...at, turn: 0, scale: 1 });
+    for (const { x, z, lit } of grates) {
+      const model = lit ? LIT_GRATE_MODEL : GRATE_MODEL;
+      stand(dressed, lit ? "grate-lit" : "grate", (b) => model.build(b, 0), {
+        x,
+        z,
+        turn: 0,
+        scale: 1,
+      });
+    }
     for (const key of floor) {
       const h = hexFromKey(key);
       const p = hexToPixel(h, 1);
@@ -789,13 +815,13 @@ export function buildPlace(
         mounts.some((m, i) => m.x !== hung[i]?.x || m.z !== hung[i]?.z);
       hung = mounts;
       if (moved) dressAgain();
-      flames = [];
+      flames = [...below];
       holes = [];
       const stands: Stands = new Map();
       /** What carries a fire: it would stand in its own light. */
       const burning = new Set<string>();
       for (const prop of props) {
-        const named = PROP_MODELS[prop.model] ?? UNKNOWN_PROP;
+        const named = PROP_MODELS[prop.model] ?? RECESS_MODELS[prop.model] ?? UNKNOWN_PROP;
         const { hex } = prop;
         const p = hexToPixel(hex, 1);
         let model = named;
@@ -826,7 +852,8 @@ export function buildPlace(
         // What rests on the floor lets little light under it. Rubble and bones lie scattered.
         if (
           !mount &&
-          !["debris", "rubble", "bones", "archway", "papers", "rug", "buttress"].includes(kind)
+          !["debris", "rubble", "bones", "archway", "papers", "rug", "buttress"].includes(kind) &&
+          !RECESS_MODELS[kind]
         )
           stand(stands, "contact", (b) => CONTACT.build(b, 0), {
             x: p.x,
