@@ -135,6 +135,12 @@ It writes `public/props/worn.glb`; a model uses a prop with `b.worn(name)`.
   (`scene/dungeon.ts`) finds the straight stretches the camera sees and gives them flat
   pillars, arches that were never opened, and lamps. `look.bays` in the biome says which
   models, how far apart, and how many lamps a room has by its walls.
+- A large room needs something heavy. `look.bays.great` names pieces about four units wide:
+  two thick piers and an arch set back twice, or the same with a door nailed shut. One
+  stands on the wall farthest from the camera, where the wall is free and high enough;
+  halls with high arches have none. It needs a lamp of its own: in the dark, nobody sees it.
+- The stone right behind a small lamp is hotter than its pool (`dsCore`), and the edges of
+  stones near it are lit (`dsRim`), where away from lamps they are drawn dark.
 - Light on a wall counts for more than light on the floor. A room gets its lamps where it is
   darkest, on a pillar where there is one, with dark between them.
 - These lamps are painted (`onWall` in a flame, `paintLamps` in `scene/lamplight.ts`): they cast
@@ -152,6 +158,12 @@ It writes `public/props/worn.glb`; a model uses a prop with `b.worn(name)`.
   cut stones let into the floor there, where nothing stands on them. Nothing let into
   a floor may stand higher than 0.025 in the scene: enemy warnings are drawn at 0.03 (`createGroundPen`
   in `fight/renderer.ts`), and a higher stone hides parts of them.
+
+- Feet wear a floor. `tracks` (`scene/paths.ts`) finds the ways between the openings of a
+  room, round what stands in it, and the floor there is about twice as light as beside it.
+  Less than that is lost between the pools of light. Paint the paths red once to see them.
+- Nothing lies on a path. Dust (`look.dust`), grit and broken slabs (`dressing.foot`) gather at
+  the foot of the walls.
 
 ### Stone that came down
 

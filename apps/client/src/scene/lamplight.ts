@@ -135,6 +135,8 @@ uniform vec3 uHot, uLamp, uFaint, uEmbers, uCaps, uPale, uBounce, uNightUp, uNig
 ${HOLE}
 /** The brightest lamp counts, not the sum: pools stay pools where they meet. */
 float dsLamp = 0.0;
+/** How near the flame of a small lamp is: 1 beside it, 0 from about a block away. */
+float dsCore = 0.0;
 float dsFar = 0.0;
 /** How much of the light comes from embers, and from pale caps. */
 vec2 dsHue = vec2(0.0);
@@ -208,6 +210,7 @@ const WALL_LAMPS = /* glsl */ `
       // Without the finest strokes, its faint glow ends sooner too.
       if (dsSquare > dsPlace.w * dsPlace.w * mix(2.0, 4.4, uFine) || dot(dsTo, dsWay.xyz) > 0.9) continue;
       float dsAway = sqrt(dsSquare);
+      dsCore = max(dsCore, (1.0 - smoothstep(0.3, 1.0, dsAway)) * dsWay.w);
       // Nothing behind its wall is lit.
       float dsBefore = smoothstep(-0.9, -0.6, -dot(dsTo, dsWay.xyz));
       float dsEnd = mix(1.0 - smoothstep(1.2, 2.0, dsSquare / (dsPlace.w * dsPlace.w)), 1.0, uFine);
@@ -270,6 +273,10 @@ export function lampShader(
     dsLight += uNightUp * 2.2 * dsEdge;
     dsLight = mix(dsLight, uLamp * dsTint * (0.62 + 0.75 * dsV), smoothstep(0.2 - dsW, 0.2 + dsW, dsV));
     dsLight = mix(dsLight, uHot * dsTint * (0.7 + 0.45 * dsV) * (1.0 - 0.45 * dsGlare), smoothstep(0.5 - dsW, 0.5 + dsW, dsV));
+    // The stone right behind a small lamp is hotter still, and the edges near it catch the flame.
+    dsLight += uHot * dsTint * (0.75 * smoothstep(0.3 - dsW, 0.3 + dsW, dsCore + dsBrush * 2.0) * step(0.02, dsV) + 0.3 * dsCore);
+    float dsRim = smoothstep(4.0, 9.0, dsTurn) * smoothstep(0.3, 0.55, dsV) * uFine;
+    dsLight += uHot * dsTint * 0.8 * dsRim;
     if (uShaft.w > 0.0) {
       float dsIn = dsHole(vGround - uLean * vHigh - uShaft.xy);
       float dsPale = (1.0 - smoothstep(0.985, 1.015, dsIn)) * dsMoon;
@@ -285,7 +292,7 @@ export function lampShader(
     float dsInk = smoothstep(9.0, 22.0, dsTurn);
     // And where it turns away from the eye.
     dsInk = max(dsInk, smoothstep(0.86, 0.94, 1.0 - abs(dsSide.z)));
-    dsInk *= 1.0 - 0.35 * smoothstep(0.5, 0.9, dsV);
+    dsInk *= (1.0 - 0.35 * smoothstep(0.5, 0.9, dsV)) * (1.0 - 0.75 * dsRim);
     vec3 outgoingLight = diffuseColor.rgb * dsLight * mix(vec3(1.0), vec3(0.2, 0.13, 0.13), dsInk) + totalEmissiveRadiance;`,
   );
   shader.fragmentShader = keepDarks(shader.fragmentShader);
