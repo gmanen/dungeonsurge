@@ -48,6 +48,8 @@ export interface Shaft {
   lean: IUniform<Vector2>;
   /** Small lamps on walls: for each its place and reach, then the way its wall faces and how bright it is. */
   lamps: IUniform<Vector4[]>;
+  /** 1 where the finest strokes are drawn too; 0 saves their cost at every point. */
+  fine: IUniform<number>;
 }
 
 /** So many small lamps are lit at once. */
@@ -96,6 +98,7 @@ export const createShaft = (): Shaft => ({
   spot: { value: new Vector4(0, 0, 1, 0) },
   lean: { value: new Vector2() },
   lamps: { value: Array.from({ length: LAMPS * 2 }, () => new Vector4(0, 0, 0, 0)) },
+  fine: { value: 1 },
 });
 
 /**
@@ -126,6 +129,7 @@ varying vec3 vViewPosition;
 struct LambertMaterial { vec3 diffuseColor; float specularStrength; };
 uniform vec4 uShaft;
 uniform vec2 uLean;
+uniform float uFine;
 uniform vec4 uLamps[${LAMPS * 2}];
 uniform vec3 uHot, uLamp, uFaint, uEmbers, uCaps, uPale, uBounce, uNightUp, uNightSide;
 ${HOLE}
@@ -201,13 +205,15 @@ const WALL_LAMPS = /* glsl */ `
       if (dsWay.w <= 0.0) break;
       vec3 dsTo = dsPlace.xyz - vec3(vGround.x, vHigh, vGround.y);
       float dsSquare = dot(dsTo, dsTo);
-      if (dsSquare > dsPlace.w * dsPlace.w * 4.4 || dot(dsTo, dsWay.xyz) > 0.9) continue;
+      // Without the finest strokes, its faint glow ends sooner too.
+      if (dsSquare > dsPlace.w * dsPlace.w * mix(2.0, 4.4, uFine) || dot(dsTo, dsWay.xyz) > 0.9) continue;
       float dsAway = sqrt(dsSquare);
       // Nothing behind its wall is lit.
       float dsBefore = smoothstep(-0.9, -0.6, -dot(dsTo, dsWay.xyz));
+      float dsEnd = mix(1.0 - smoothstep(1.2, 2.0, dsSquare / (dsPlace.w * dsPlace.w)), 1.0, uFine);
       vec3 dsWorldForm = (vec4(dsForm, 0.0) * viewMatrix).xyz;
       float dsLevel = max(0.0, dsWorldForm.y);
-      dsFire(dsPlace.w, dsAway, dot(dsWorldForm, dsTo / dsAway), dsBefore, dsWay.w, dsLevel, vec2(0.0));
+      dsFire(dsPlace.w, dsAway, dot(dsWorldForm, dsTo / dsAway), dsBefore, dsWay.w * dsEnd, dsLevel, vec2(0.0));
     }`;
 
 /** Lights a surface of a place (a Lambert material) this way. Needs `vGround` and `vHigh`. */
@@ -220,6 +226,7 @@ export function lampShader(
     uShaft: shaft.spot,
     uLean: shaft.lean,
     uLamps: shaft.lamps,
+    uFine: shaft.fine,
   });
   shader.fragmentShader = swap(
     swap(shader.fragmentShader, "#include <lights_lambert_pars_fragment>", PARS),
@@ -232,7 +239,7 @@ export function lampShader(
     /* glsl */ `
     // The edges between the tones wander a little, as a brush would leave them.
     float dsBrush = (sin(vGround.x * 5.1 + sin(vGround.y * 3.7 + vHigh * 4.0)) + sin(vGround.y * 6.3 + vHigh * 5.0 + sin(vGround.x * 4.3))) * 0.02;
-    dsBrush += (sin(vGround.x * 13.0 + sin(vGround.y * 9.0) * 1.6 + vHigh * 7.0) + sin(vGround.y * 17.0 - vHigh * 11.0 + sin(vGround.x * 11.0))) * 0.008;
+    if (uFine > 0.5) dsBrush += (sin(vGround.x * 13.0 + sin(vGround.y * 9.0) * 1.6 + vHigh * 7.0) + sin(vGround.y * 17.0 - vHigh * 11.0 + sin(vGround.x * 11.0))) * 0.008;
     float dsV = dsLamp + dsBrush * step(0.02, dsLamp);
     float dsW = fwidth(dsV) * 0.6 + 0.012;
     float dsSky = smoothstep(0.3, 0.5, dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)));
@@ -248,7 +255,8 @@ export function lampShader(
     float dsEdge = smoothstep(0.62, 0.74, -dsSide.x) * smoothstep(0.9, 1.8, dsTurn) * (1.0 - dsSky);
     // The dark is not even: large shapes of it lie over the floor and climb the walls.
     vec2 dsAt = vGround + vec2(vHigh * 0.7, vHigh * 0.4);
-    float dsPart = sin(dsAt.x * 0.78 + sin(dsAt.y * 0.61) * 1.5) + sin(dsAt.y * 0.92 + sin(dsAt.x * 0.53 + 1.7) * 1.4) + 0.5 * sin(dsAt.x * 1.9 + dsAt.y * 0.7 + sin(dsAt.y * 2.3)) + dsBrush * 5.0;
+    float dsPart = sin(dsAt.x * 0.78 + sin(dsAt.y * 0.61) * 1.5) + sin(dsAt.y * 0.92 + sin(dsAt.x * 0.53 + 1.7) * 1.4) + dsBrush * 5.0;
+    if (uFine > 0.5) dsPart += 0.5 * sin(dsAt.x * 1.9 + dsAt.y * 0.7 + sin(dsAt.y * 2.3));
     dsLight *= mix(0.45, 1.12, smoothstep(-0.7, 0.4, dsPart));
     dsLight += uNightUp * 2.2 * dsEdge;
     dsLight = mix(dsLight, uLamp * dsTint * (0.62 + 0.75 * dsV), smoothstep(0.2 - dsW, 0.2 + dsW, dsV));
