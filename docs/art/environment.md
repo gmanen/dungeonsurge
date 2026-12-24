@@ -67,6 +67,10 @@ Each step hides the faults of the one after it, so go in this order.
   the joints, it looks like a hole wherever no lamp reaches.
 - Stones of one size look like scales. Let some be two or three times as large, and
   let those lie in groups.
+- Water is part of the floor, never a sheet laid on it (`WATER` in `surfaces.ts`). It
+  has a level in the floor's own relief: the joints fill first, then the slabs that
+  have sunk, and the stones make its edge. One sees the stones through the shallow
+  part. A few level strokes of light, in the colour of the lamp near it, say "wet".
 - A zigzag of wall hexes is built as one straight wall. The rules still count
   in hexes, so check people at walls and in corners after changing it.
 
