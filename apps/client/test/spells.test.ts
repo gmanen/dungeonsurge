@@ -12,6 +12,7 @@ import {
   fallFrom,
   layAcross,
   poseHumanoid,
+  poseCrouched,
   poseStooped,
   type Fall,
   type Motion,
@@ -186,4 +187,12 @@ test("Thessaly's face shows every mood the game knows", () => {
   const file = readFileSync(new URL("../public/characters/thessaly.glb", import.meta.url));
   const names = partNames(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
   for (const mood of MOODS) expect(names).toContain(`face:thessaly:${mood}`);
+});
+
+test("a goblin sinks over its bow, where others straighten", () => {
+  const drawn = motion({ guard: true, windup: { style: "shoot", t: 0.95 } });
+  const [low, tall] = [poseCrouched(drawn), poseStooped(drawn)];
+  expect(low.lift).toBeLessThan(tall.lift - 0.1);
+  expect(low.turns.chest![0]).toBeGreaterThan(tall.turns.chest![0] + 0.2);
+  expect(low.turns.thighL![2] - low.turns.thighR![2]).toBeGreaterThan(0.5);
 });

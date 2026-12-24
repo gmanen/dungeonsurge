@@ -43,6 +43,17 @@ export interface KitLook {
 export const moodParts = (look: KitLook): string[] =>
   look.who ? MOODS.map((mood) => `face:${look.who}:${mood}`) : [];
 
+/** A monster from a file of its kind, which holds a body, a face and what each of them wears. */
+export interface CreatureLook {
+  file: string;
+  wears: string;
+  colors: KitLook["colors"];
+}
+
+/** The parts of a creature; `named`: all its file has. */
+export const creatureParts = (look: CreatureLook, named: readonly string[]): string[] =>
+  named.filter((n) => !n.startsWith("outfit:") || n === `outfit:${look.wears}`);
+
 /** The names in the file of the parts a look shows. */
 export function kitParts(look: KitLook): string[] {
   if (look.who)
@@ -132,7 +143,7 @@ const SKIN_LEAN: Rgb = [0.3, 1.05, 1];
  * says how much of which dye each point takes, `userData.dyes` which colour
  * of the character each dye is.
  */
-export function dye(material: MeshStandardMaterial, look: KitLook): void {
+export function dye(material: MeshStandardMaterial, look: KitLook | CreatureLook): void {
   const { map, emissiveMap: mask } = material;
   const dyes = material.userData.dyes as Array<keyof KitLook["colors"]> | undefined;
   if (!map || !mask || !dyes) return;
@@ -152,7 +163,7 @@ export function dye(material: MeshStandardMaterial, look: KitLook): void {
   // Every shade of every dye, worked out once.
   const rampOf = (name: keyof KitLook["colors"]): Uint8ClampedArray => {
     const color = rgb(look.colors[name] ?? (name === "legs" ? LEGS : BOOTS));
-    const lean = name === "skin" ? SKIN_LEAN : LEAN;
+    const lean = name === "skin" && !("file" in look) ? SKIN_LEAN : LEAN;
     const ramp = new Uint8ClampedArray(256 * 3);
     for (let v = 0; v < 256; v++)
       for (let c = 0; c < 3; c++) {

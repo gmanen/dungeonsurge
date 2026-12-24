@@ -35,16 +35,18 @@ COLLIDERS = [
 class Entry:
     """A finished part: its mesh, dyes, own bones and swinging chains."""
 
-    def __init__(self, name, part, dyes, bones=None, springs=None, paint=False, both=False, face=False, metal=False):
+    def __init__(self, name, part, dyes, bones=None, springs=None, paint=False, both=False, face=False, metal=False, kind=None):
         self.name, self.dyes = name, dyes
         # Worked out here, so that parts can be made side by side.
         self.mesh, self.pictures = part.finish(), part.atlas.pictures()
         self.bones, self.springs = bones or {}, springs or []
         self.paint, self.both, self.face, self.metal = paint, both, face, metal
+        self.kind = kind  # which shader it takes (cel.ts), where its name does not say
 
 
-def write(path, entries, build=lambda p, worn=False: p):
-    """`build`: moves every point from the shared body to this file's own proportions."""
+def write(path, entries, build=lambda p, worn=False: p, bones=None, human=HUMAN, colliders=COLLIDERS):
+    """`build`: moves every point from the shared body to this file's own proportions. `bones`, `human` and
+    `colliders`: of a body that is no person's."""
     out = bytearray()
     views, accessors, nodes, meshes, skins, materials, textures, images = ([] for _ in range(8))
 
@@ -72,7 +74,7 @@ def write(path, entries, build=lambda p, worn=False: p):
         return len(textures) - 1
 
     # Bones, the shared ones first.
-    bones = dict(skeleton())
+    bones = dict(bones or skeleton())
     for e in entries:
         bones.update(e.bones)
     bones = {n: (up, build(np.array(at, float))) for n, (up, at) in bones.items()}
@@ -112,7 +114,7 @@ def write(path, entries, build=lambda p, worn=False: p):
                 "metallicFactor": 0,
             },
             "emissiveTexture": {"index": picture(mask, 80)},
-            "extras": {"dyes": e.dyes, **({"face": True} if e.face else {})},
+            "extras": {"dyes": e.dyes, **({"face": True} if e.face else {}), **({"kind": e.kind} if e.kind else {})},
         }
         if e.paint:
             material["alphaMode"] = "BLEND"
@@ -132,10 +134,10 @@ def write(path, entries, build=lambda p, worn=False: p):
         roots.append(len(nodes) - 1)
         print(f"  {e.name}: {len(p)} points, {len(faces)} triangles")
 
-    colliders = []
-    for bone, a, b, r in COLLIDERS:
+    shapes = []
+    for bone, a, b, r in colliders:
         shape = {"capsule": {"offset": a, "tail": b, "radius": r}} if b else {"sphere": {"offset": a, "radius": r}}
-        colliders.append({"node": index[bone], "shape": shape})
+        shapes.append({"node": index[bone], "shape": shape})
     springs = []
     for e in entries:
         for s in e.springs:
@@ -161,9 +163,9 @@ def write(path, entries, build=lambda p, worn=False: p):
             "VRMC_vrm": {
                 "specVersion": "1.0",
                 "meta": {"name": "Dungeon Surge people", "authors": ["Dungeon Surge"], "licenseUrl": "https://vrm.dev/licenses/1.0/"},
-                "humanoid": {"humanBones": {b: {"node": index[b]} for b in HUMAN}},
+                "humanoid": {"humanBones": {b: {"node": index[b]} for b in human}},
             },
-            "VRMC_springBone": {"specVersion": "1.0", "colliders": colliders, "colliderGroups": [{"name": "body", "colliders": list(range(len(colliders)))}], "springs": springs},
+            "VRMC_springBone": {"specVersion": "1.0", "colliders": shapes, "colliderGroups": [{"name": "body", "colliders": list(range(len(shapes)))}], "springs": springs},
         },
     }
     while len(out) % 4:

@@ -202,15 +202,18 @@ const people = (archive ? (PEOPLE[query.get("party") ?? ""] ?? []) : []).map(
     return { spec, p, angle };
   },
 );
+// `&aim=0..1`: the monsters that far into a blow; `&down=1`: struck down.
+const aims = query.get("aim");
 stage.onFrame(() =>
   people.forEach(({ spec, p, angle }, i) => {
     stage.figure(`person ${i}`, spec, {
       x: p.x * Math.sqrt(3) * WORLD_HEX,
       y: p.y * Math.sqrt(3) * WORLD_HEX,
       angle,
-      guard: false,
+      guard: aims !== null && !!monsters[i],
+      windup: aims !== null && monsters[i] ? { skill: false, t: Number(aims) } : null,
       free: i > 0,
-      down: false,
+      down: query.has("down") && !!monsters[i],
     });
   }),
 );

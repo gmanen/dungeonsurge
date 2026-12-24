@@ -550,3 +550,26 @@ body uses them.
 - **Colours** are in `monsters.json`. What stands near a lamp shows stronger than its value, greens
   most of all, so pick them duller than they should look and judge them in the archive
   (`&monsters=goblin-scout,giant-rat` on the look page).
+
+### What the goblin scout taught
+
+The first monster made like Thessaly: a file for its kind (`goblins.glb`, built by `tools/kit/goblin.py`)
+with one body, its faces and what each goblin wears. In `monsters.json`, `"model": "goblins:scout"`
+picks it; until it has loaded, or if it cannot, the body built in code stands in.
+
+- **Living shapes are melted, not stacked** (`solid.py`): a few balls and bars run into each other, and a
+  net is cast over them. Brow, muzzle, knuckles and calves then grow out of one skin.
+- **The deep places paint themselves** (`hollows`): flat shade wherever the solid closes in on itself. Pen
+  strokes by hand only where skin folds: knuckles, knees, elbows, between the brows.
+- **The face is painted from the front onto the head's own net**, so nothing shows through. Its light falls
+  as on a simpler head (`calm`), or brow and sockets break the shade into splinters.
+- **No outline in hollows** (`thin`): it would come out through the other side.
+- **Clothes that do not fit** are what make it a thief: cloth fallen in Blender (`GARMENTS`), torn hems
+  (`ragged`), a rope for a belt, a boot for a quiver, a buckle from a hero. Few trinkets, and large.
+- **Three stuffs, three colours:** rust hood, brown jerkin, pale rope and wraps. All brown, it is one lump.
+- **Ears tell a goblin from above:** out sideways first, drooping only from the middle, one torn.
+- **It shoots low** (`poseCrouched`): legs wide, back bent, so the warning is a wider and lower shape.
+
+A new goblin: add what it wears as a function in `WEARS` and its name to `PARTS`, then run
+`python3 tools/kit/drape.py goblin` for new cloth and `python3 tools/kit/build.py goblins`. Judge it with
+`/look/?scene=archive&party=1&monsters=goblin-scout` and `&aim=0.95` or `&down=1`.

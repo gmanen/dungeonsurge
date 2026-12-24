@@ -39,12 +39,13 @@
     "figure": {
       "body": "goblin",
       "scale": 0.82,
-      "skin": "#636b48",
+      "skin": "#707a4e",
       "colors": {
         "main": "#54402e",
-        "trim": "#7a3a2c"
+        "trim": "#6a3d2e"
       },
-      "gear": ["shortbow", "light-leather"]
+      "gear": ["shortbow", "light-leather"],
+      "model": "goblins:scout"
     },
     "level": 8,
     "stats": {

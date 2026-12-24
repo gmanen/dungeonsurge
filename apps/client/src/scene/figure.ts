@@ -45,6 +45,7 @@ import {
   poseHumanoid,
   poseRat,
   poseSpider,
+  poseCrouched,
   poseStooped,
   RAT_STEP,
   ROBE_STEP,
@@ -136,7 +137,7 @@ const STOOPED: Body = { ...PERSON, pose: poseStooped };
 
 const BODIES: Readonly<Record<string, Body>> = {
   human: PERSON,
-  goblin: STOOPED,
+  goblin: { ...STOOPED, pose: poseCrouched },
   skeleton: STOOPED,
   rat: { build: buildRat, pose: poseRat, rest: 0.36, height: 0.95, step: RAT_STEP, treads: TREADS },
   spider: {
@@ -618,7 +619,9 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       tip += (pose.tip - tip) * k;
       const first = rig.root.children[0];
       if (first) {
-        first.position.y = (rig.rest ?? body.rest) + lift;
+        // Poses sink as far as long legs need: shorter ones less.
+        const rest = rig.rest ?? body.rest;
+        first.position.y = rest + lift * (monster ? rest / body.rest : 1);
         first.position.z = forward;
         first.rotation.x =
           (pose.turns[first.name]?.[0] ?? 0) * (Math.abs(tip) > 0.05 ? 0 : 1) - tip;

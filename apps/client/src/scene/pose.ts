@@ -389,7 +389,7 @@ const reach = (thigh: number, shin: number): number =>
  * of the feet, one shoulder low. A blow being wound up straightens them, so
  * that it changes their outline all the more.
  */
-export function poseStooped(m: Motion): Pose {
+export function poseStooped(m: Motion, crouches = false): Pose {
   if (m.down && m.fall && m.fall.how !== "back") return fallen(m, m.fall);
   const p = poseHumanoid(m);
   if (m.down && m.fall) p.rate = falling(m.fall.t);
@@ -398,8 +398,10 @@ export function poseStooped(m: Motion): Pose {
   const rise = m.windup ? Math.min(1, drawnBack(m.windup.t)) : 0;
   if (m.guard && !m.windup && !m.gesture && !m.stunned)
     alert(p, m, 0.9 * (1 - Math.min(1, m.pace * 3)));
-  const lean = 0.34 * (1 - rise);
-  const bend = 0.26 * (1 - 0.6 * Math.min(1, m.pace * 3));
+  const shot = m.gesture?.kind === "strike" && m.gesture.style === "shoot" ? m.gesture.t : 1;
+  const low = !crouches ? 0 : m.windup?.style === "shoot" ? rise : ease(1 - Math.min(1, shot));
+  const lean = 0.34 * (1 - rise * (1 - low)) + 0.08 * low;
+  const bend = 0.26 * (1 - 0.6 * Math.min(1, m.pace * 3)) + 0.34 * low;
   const add = (bone: string, x: number, z = 0) => {
     const [a, b, c] = t[bone] ?? [0, 0, 0];
     t[bone] = [a + x, b, c + z];
@@ -407,13 +409,15 @@ export function poseStooped(m: Motion): Pose {
   const leg = (side: "L" | "R") => reach(t[`thigh${side}`]?.[0] ?? 0, t[`shin${side}`]?.[0] ?? 0);
   const before = Math.max(leg("L"), leg("R"));
   for (const side of ["L", "R"] as const) {
-    add(`thigh${side}`, -bend);
+    const out = (side === "L" ? 0.42 : -0.42) * low;
+    add(`thigh${side}`, -bend, out);
     add(`shin${side}`, bend * 2);
-    add(`foot${side}`, -bend);
+    add(`foot${side}`, -bend, -out);
     // The arms hang and aim as they did, from shoulders that lean.
     add(`arm${side}`, -lean);
   }
   p.lift += Math.max(leg("L"), leg("R")) - before;
+  p.lift -= 0.07 * low;
   add("chest", lean, 0.09 * (1 - rise));
   add("head", -lean * 0.75, -0.06 * (1 - rise));
   add("cape", -lean * 0.35);
@@ -423,6 +427,9 @@ export function poseStooped(m: Motion): Pose {
   t.chest = [t.chest?.[0] ?? 0, (t.chest?.[1] ?? 0) + lead * 0.35, t.chest?.[2] ?? 0];
   return p;
 }
+
+/** Goblins never straighten their backs to shoot: they sink over wide, bent legs, and the bow stands out. */
+export const poseCrouched = (m: Motion): Pose => poseStooped(m, true);
 
 /** A body tips slowly at first, then drops. */
 const falling = (t: number): number => Math.min(10, 2.5 + Math.max(0, t) * 32);

@@ -29,6 +29,7 @@ import {
   KIT_EARS,
   KIT_FACES,
   KIT_HAIR,
+  creatureParts,
   kitParts,
   partNames,
   pickParts,
@@ -499,6 +500,20 @@ describe("characters made of parts", () => {
         readFileSync(new URL(`../public/characters/${parts.who}.glb`, import.meta.url));
       const names = partNames(own ? new Uint8Array(own).buffer : kit);
       expect(names).toEqual(expect.arrayContaining(kitParts(parts)));
+    }
+  });
+
+  it("monsters with a model file name one that is there, and show only what they wear", () => {
+    const looks = content.monsters.flatMap((m) => {
+      const { parts } = monsterFigure(content, m.id, false);
+      return parts && "file" in parts ? [parts] : [];
+    });
+    expect(looks.length).toBeGreaterThan(0);
+    for (const look of looks) {
+      const file = readFileSync(new URL(`../public/characters/${look.file}.glb`, import.meta.url));
+      const shown = creatureParts(look, partNames(new Uint8Array(file).buffer));
+      expect(shown.filter((name) => name.startsWith("outfit:"))).toEqual([`outfit:${look.wears}`]);
+      expect(shown).toEqual(expect.arrayContaining(["body", "face:goblin", "face:goblin:shut"]));
     }
   });
 

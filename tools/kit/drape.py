@@ -112,8 +112,9 @@ def main(who, asked):
     kept = HERE / "draped"
     kept.mkdir(exist_ok=True)
     s = Suit("dummy")
-    one.body(s)
-    p, arm = posed(s.part, {**skeleton(), **s.bones}, one.build)
+    # What is no person has bones of its own.
+    getattr(one, "drape_on", one.body)(s)
+    p, arm = posed(s.part, {**getattr(one, "skeleton", skeleton)(), **s.bones}, one.build)
     fallen = []
     for name, how in one.GARMENTS.items():
         file = kept / f"{who}-{name}.npz"

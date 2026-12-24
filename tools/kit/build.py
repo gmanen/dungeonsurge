@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Builds the game's swappable people (apps/client/public/characters/people.glb) and the characters
-drawn on their own, each a file with the same bones (`thessaly.glb`; ALONE).
+drawn on their own, each a file with the same bones (`thessaly.glb`; ALONE), and monsters, a file for
+each kind (`goblins.glb`; CREATURES).
 
     python3 tools/kit/build.py [part ...]
     python3 tools/kit/build.py thessaly [part ...]
+    python3 tools/kit/build.py goblins [part ...]
 
 Needs numpy and Pillow. With names (or their beginnings) it builds only those
 parts and keeps the others as they were last built here, which is quicker
@@ -21,6 +23,7 @@ HERE = Path(__file__).resolve().parent
 OUT = HERE.parent.parent / "apps/client/public/characters/people.glb"
 ALONE = ("thessaly", "hale")
 MOODY = ("thessaly",)  # whose faces show more than one mood
+CREATURES = {"goblins": "goblin"}  # files of monsters, and the module that makes each
 KEPT = Path(tempfile.gettempdir()) / "dungeonsurge-kit"
 
 
@@ -31,6 +34,9 @@ def make(name):
     import outfits
     from pack import Entry
 
+    if "/" in name:
+        file, _, name = name.partition("/")
+        return importlib.import_module(CREATURES[file]).make(name)
     kind, _, rest = name.partition(":")
     if name == "body":
         return Entry(name, body.head_part(), ["skin"], face=True)
@@ -64,11 +70,24 @@ def names():
     ]
 
 
+def built(every, asked):
+    file = lambda n: KEPT / (n.replace(":", "_").replace("/", "_") + ".pickle")
+    todo = [n for n in every if not asked or any(n.startswith(a) for a in asked) or not file(n).exists()]
+    with ProcessPoolExecutor() as pool:
+        for name, entry in zip(todo, pool.map(make, todo)):
+            file(name).write_bytes(pickle.dumps(entry))
+    return [pickle.loads(file(n).read_bytes()) for n in every]
+
+
 def main(asked):
     import faces
     from pack import write
 
     KEPT.mkdir(exist_ok=True)
+    if asked and asked[0] in CREATURES:
+        one = importlib.import_module(CREATURES[asked[0]])
+        entries = built([f"{asked[0]}/{n}" for n in one.PARTS], [f"{asked[0]}/{a}" for a in asked[1:]])
+        return write(OUT.with_name(f"{asked[0]}.glb"), entries, bones=one.skeleton(), human=one.HUMAN, colliders=one.COLLIDERS)
     who = asked[0] if asked and asked[0] in ALONE else None
     if who:
         asked = asked[1:]
@@ -76,12 +95,7 @@ def main(asked):
         build, out = importlib.import_module(who).build, OUT.with_name(f"{who}.glb")
     else:
         every, build, out = names(), lambda p, worn=False: p, OUT
-    file = lambda n: KEPT / (n.replace(":", "_") + ".pickle")
-    todo = [n for n in every if not asked or any(n.startswith(a) for a in asked) or not file(n).exists()]
-    with ProcessPoolExecutor() as pool:
-        for name, entry in zip(todo, pool.map(make, todo)):
-            file(name).write_bytes(pickle.dumps(entry))
-    entries = [pickle.loads(file(n).read_bytes()) for n in every]
+    entries = built(every, asked)
     if who:
         importlib.import_module(who).bare(entries[0])
     write(out, entries, build)

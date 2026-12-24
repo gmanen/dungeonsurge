@@ -210,8 +210,8 @@ class Patch:
 class Atlas:
     """One picture for one part, and the masks that say which dye goes where."""
 
-    def __init__(self, size=2048, final=1024):
-        self.size, self.final = size, final
+    def __init__(self, size=2048, final=1024, gap=8):
+        self.size, self.final, self.gap = size, final, gap  # `gap`: pixels between two patches
         self.patches = []
 
     def patch(self, w, h):
@@ -220,7 +220,7 @@ class Atlas:
 
     def pack(self):
         """Finds every patch its place: tallest first, in rows, on a picture as large as it takes."""
-        gap = 8
+        gap = self.gap
         while True:
             x = y = row = 0
             for p in sorted(self.patches, key=lambda p: (-p.h, -p.w)):
@@ -244,8 +244,9 @@ class Atlas:
                 colour.putalpha(p.alpha)
             # Paint runs over the edge, so that no seam shows the ground colour.
             for to, what in ((rgb, colour), (mask, p.mask)):
-                big = what.resize((p.w + 8, p.h + 8), Image.Resampling.NEAREST)
-                to.paste(big, (p.x - 4, p.y - 4))
+                e = self.gap // 2
+                big = what.resize((p.w + 2 * e, p.h + 2 * e), Image.Resampling.NEAREST)
+                to.paste(big, (p.x - e, p.y - e))
                 to.paste(what, (p.x, p.y))
         size = (self.final, self.final)
         return rgb.resize(size, Image.Resampling.LANCZOS), mask.resize(size, Image.Resampling.BOX)
@@ -297,8 +298,8 @@ class Part:
         self.chunks.append([flat, n, st, faces, weights, 1.0])
         return self
 
-    def sheet(self, outer, thick, patch, weights, uv=(0, 0, 1, 1), lining=(0, 0, 1, 1), lining_patch=None, away=None, edge=None):
-        """Cloth with two sides and a rim: `outer` is a grid of points, open all round."""
+    def sheet(self, outer, thick, patch, weights, uv=(0, 0, 1, 1), lining=(0, 0, 1, 1), lining_patch=None, away=None, edge=None, closed=False):
+        """Cloth with two sides and a rim: `outer` is a grid of points, open all round, or only above and below (`closed`)."""
         p = np.asarray(outer, float)
         rows, cols, _ = p.shape
         i = np.arange(rows * cols).reshape(rows, cols)
@@ -323,6 +324,10 @@ class Part:
         rim_i = np.concatenate([inner[0, :-1], inner[:-1, -1], inner[-1, :0:-1], inner[:0:-1, 0], inner[:1, 0]])
         centre = p.reshape(-1, 3).mean(0)
         e = edge or (0.001, 0.001, 0.02, 0.02)
+        if closed:
+            for r in (0, -1):
+                self.grid(np.stack([p[r], inner[r]]), patch, weights, e, away=p[len(p) // 2].mean(0))
+            return self
         self.grid(np.stack([rim_o, rim_i]), patch, weights, e, away=centre)
         return self
 

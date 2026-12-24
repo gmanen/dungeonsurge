@@ -41,12 +41,14 @@ import { addEdge, edgePaint, type FigureInk, type FigureMaterials, type Rig } fr
 import {
   dye,
   KIT_FILE,
+  creatureParts,
   kitParts,
   MOODS,
   moodParts,
   partNames,
   pickParts,
   SHUT,
+  type CreatureLook,
   type KitLook,
   type Mood,
 } from "./kit.ts";
@@ -97,7 +99,10 @@ const RAISE = { R: LOWER.R.clone().invert(), L: LOWER.L.clone().invert() };
 export const characterUrl = (model: string): string => `./characters/${model}.glb`;
 
 /** Where a character comes from: a file of its own, or parts of the shared one. */
-export type CharacterSource = string | KitLook;
+export type CharacterSource = string | KitLook | CreatureLook;
+
+const isCreature = (source: CharacterSource): source is CreatureLook =>
+  typeof source !== "string" && "file" in source;
 
 const files = new Map<string, Promise<ArrayBuffer>>();
 
@@ -143,11 +148,13 @@ async function load(source: CharacterSource): Promise<VRM> {
     import("@pixiv/three-vrm"),
     typeof source === "string"
       ? download(source)
-      : download(source.who ?? KIT_FILE).then((kit) => {
-          const names = partNames(kit);
-          const moods = moodParts(source).filter((name) => names.includes(name));
-          return pickParts(kit, [...kitParts(source), ...moods]);
-        }),
+      : isCreature(source)
+        ? download(source.file).then((kit) => pickParts(kit, creatureParts(source, partNames(kit))))
+        : download(source.who ?? KIT_FILE).then((kit) => {
+            const names = partNames(kit);
+            const moods = moodParts(source).filter((name) => names.includes(name));
+            return pickParts(kit, [...kitParts(source), ...moods]);
+          }),
   ]);
   const loader = new GLTFLoader();
   loader.register(texturesFromMemory);
@@ -165,6 +172,7 @@ const isFace = (m: MeshStandardMaterial): boolean =>
 
 /** Which settings of the cel shader a material takes. */
 function kindOf(m: MeshStandardMaterial): CelKind {
+  if (m.userData.kind) return m.userData.kind as CelKind;
   if (m.name.startsWith("outfit:")) return "gear";
   if (m.name.startsWith("hair:")) return "locks";
   if (isFace(m)) return "face";
@@ -177,7 +185,7 @@ function dress(
   vrm: VRM,
   ink: FigureInk,
   shared: FigureMaterials,
-  look: KitLook | null,
+  look: KitLook | CreatureLook | null,
 ): Material[] {
   const made: Material[] = [];
   const { fade, flat } = shared;
@@ -313,7 +321,9 @@ export async function loadCharacter(
     if (!node) throw new Error(`the character "${model}" has no ${name}`);
     return node.getWorldPosition(new Vector3());
   };
-  const scale = TALL / (joint("head").y * CROWN);
+  // Creatures are made as large as they are; people all as tall as each other.
+  const creature = isCreature(source);
+  const scale = creature ? 1 : TALL / (joint("head").y * CROWN);
   const bones = new Map<string, Bone>();
   const add = (name: string, parent: string | null, x: number, y: number, z: number): Bone => {
     const bone = new Bone();
@@ -325,7 +335,7 @@ export async function loadCharacter(
   };
   humanoid
     .getRawBoneNode("head")
-    ?.scale.setScalar(typeof source !== "string" && source.who ? OWN_HEAD : HEAD);
+    ?.scale.setScalar(creature ? 1 : typeof source !== "string" && source.who ? OWN_HEAD : HEAD);
   const hipsAt = joint("hips");
   const rest = hipsAt.y * scale;
   const hips = add("hips", null, 0, rest, 0);
