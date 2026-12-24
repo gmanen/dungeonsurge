@@ -966,6 +966,14 @@ export function buildPlace(
     return scatter(h.q, h.r, 31) * Math.PI * 2;
   }
 
+  /** A wall of full height at `next`, seen from the front, or from along or behind: there it has no back. */
+  function wallBeside(h: Hex, next: Hex): "faced" | "behind" | null {
+    if (isFloor(next) || (low.get(hexKey(next)) ?? 0) < WALL_HEIGHT) return null;
+    const [from, to] = [hexToPixel(h, 1), hexToPixel(next, 1)];
+    const away = (to.x - from.x) * AWAY.x + (to.y - from.y) * AWAY.y;
+    return away > 0.6 ? "faced" : "behind";
+  }
+
   /** Draws a seat at `p` up to a table next to it. Which way it faces then, if there is one. */
   function drawnUp(h: Hex, p: Point, tables: ReadonlySet<HexKey>): number | null {
     const table = hexNeighbors(h).find((n) => tables.has(hexKey(n)));
@@ -1057,6 +1065,15 @@ export function buildPlace(
             hex,
           });
         }
+        // Clear of walls that it would show through.
+        if (model.joined)
+          for (const next of hexNeighbors(hex)) {
+            if (wallBeside(hex, next) !== "behind") continue;
+            const to = hexToPixel(next, 1);
+            const own = hexToPixel(hex, 1);
+            p.x += (own.x - to.x) * 0.13;
+            p.y += (own.y - to.y) * 0.13;
+          }
         const variant = Math.floor(scatter(hex.q, hex.r, 32) * (model.variants ?? 1));
         const turn = mount
           ? Math.PI / 2 - mount.out
@@ -1094,10 +1111,15 @@ export function buildPlace(
           for (let i = 0; i < 6; i++) {
             const next = neighbour(hex, i);
             const same = at.get(hexKey(next)) === prop.model;
-            // Each pair once.
-            if (same ? i >= 3 : isFloor(next) || (low.get(hexKey(next)) ?? 0) < WALL_HEIGHT)
-              continue;
             const to = hexToPixel(next, 1);
+            // Each pair once.
+            if (same ? i >= 3 : wallBeside(hex, next) !== "faced") continue;
+            // Next to a wall it would show through.
+            if (
+              !same &&
+              [i + 1, i + 5].some((k) => wallBeside(hex, neighbour(hex, k)) === "behind")
+            )
+              continue;
             stand(stands, `${kind}-joined`, (b) => joined.build(b, 0), {
               x: (p.x + to.x) / 2,
               z: (p.y + to.y) / 2,
