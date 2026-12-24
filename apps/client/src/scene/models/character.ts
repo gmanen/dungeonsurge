@@ -52,7 +52,7 @@ import {
   type KitLook,
   type Mood,
 } from "./kit.ts";
-import { bonesApart, joinParts, shareSkeleton, unculled } from "./joined.ts";
+import { bonesApart, joinParts, shareSkeleton, thrifty, unculled } from "./joined.ts";
 import { unsqueeze } from "./squeezed.ts";
 
 /** As tall as the people built in code, in scene units. */
@@ -170,6 +170,16 @@ async function load(source: CharacterSource): Promise<Loaded> {
   loader.register((parser) => new VRMLoaderPlugin(parser));
   // Each figure has a body of its own: the file is read anew, not downloaded anew.
   const gltf = await loader.parseAsync(file, "");
+  const short: Array<Promise<void>> = [];
+  gltf.scene.traverse((o) => {
+    if (!(o instanceof SkinnedMesh)) return;
+    const { userData } = o.geometry as BufferGeometry;
+    if (typeof userData.far !== "number") return;
+    short.push(
+      gltf.parser.getDependency("accessor", userData.far).then((far) => void (userData.far = far)),
+    );
+  });
+  await Promise.all(short);
   return {
     scene: gltf.scene,
     vrm: (gltf.userData.vrm as VRM | undefined) ?? null,
@@ -365,6 +375,11 @@ export async function loadCharacter(
       lids.push({ mesh: o, shows: shows ?? null });
     });
   const skins = dress(scene, ink, materials, typeof source === "string" ? null : source);
+  const drawn: SkinnedMesh[] = [];
+  scene.traverse((o) => {
+    if (o instanceof SkinnedMesh) drawn.push(o);
+  });
+  const fitted = thrifty(drawn);
   /** One of its faces at a time: closed eyes, or what it feels where it can show that. */
   function show(shut: boolean, blinks: boolean, mood: Mood | null): void {
     const known = mood && lids.some((l) => l.shows === mood) ? mood : null;
@@ -373,7 +388,7 @@ export async function loadCharacter(
   }
   /** Eyes without lids never blink. */
   const lidless = lids.some((l) => l.mesh.name.includes("lidless"));
-  if (!vrm) return beast(scene, springs, skins, materials, lidless, show);
+  if (!vrm) return beast(scene, springs, skins, materials, lidless, show, fitted);
   const { humanoid } = vrm;
 
   // --- the figure's bones, where the model's joints are -----------------------------
@@ -494,6 +509,7 @@ export async function loadCharacter(
       settled = true;
       seen.copy(here);
       if (seconds > 0) vrm.springBoneManager?.update(Math.min(seconds, 0.05));
+      fitted();
     },
     dispose: () => clear(root, skins, materials),
   };
@@ -521,6 +537,7 @@ function beast(
   materials: FigureMaterials,
   lidless: boolean,
   show: (shut: boolean, blinks: boolean, mood: Mood | null) => void,
+  fitted: () => void,
 ): Rig {
   const bones = new Map<string, Bone>();
   scene.traverse((o) => {
@@ -546,6 +563,7 @@ function beast(
       if (!settled) springs?.reset();
       settled = true;
       if (seconds > 0) springs?.update(Math.min(seconds, 0.05));
+      fitted();
     },
     dispose: () => clear(root, skins, materials),
   };

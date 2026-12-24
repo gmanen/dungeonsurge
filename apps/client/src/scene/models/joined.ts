@@ -19,6 +19,34 @@ import {
 } from "three";
 import { CEL, type CelKind } from "../cel.ts";
 
+/** Whether figures are drawn from their short lists of triangles, and whether their shadows are. The stage decides. */
+export const thrift = { figures: false, shadows: false };
+
+/** The short list of a surface's triangles, over the same points (tools/kit/far.mjs). */
+const farOf = (geometry: BufferGeometry): BufferAttribute | null =>
+  geometry.userData.far instanceof BufferAttribute ? geometry.userData.far : null;
+
+/** Lets these surfaces change between their whole and their short list. Call what comes back each frame. */
+export function thrifty(meshes: readonly SkinnedMesh[]): () => void {
+  const lists = new Map<BufferGeometry, { whole: BufferAttribute; far: BufferAttribute }>();
+  for (const mesh of meshes) {
+    const { geometry } = mesh;
+    const far = farOf(geometry);
+    if (!far || !geometry.index) continue;
+    lists.set(geometry, { whole: geometry.index, far });
+    if (!mesh.castShadow) continue;
+    mesh.onBeforeShadow = () => {
+      if (thrift.shadows) geometry.index = far;
+    };
+    mesh.onAfterShadow = () => {
+      geometry.index = lists.get(geometry)![thrift.figures ? "far" : "whole"];
+    };
+  }
+  return () => {
+    for (const [geometry, { whole, far }] of lists) geometry.index = thrift.figures ? far : whole;
+  };
+}
+
 const near = (a: Matrix4, b: Matrix4): boolean =>
   a.elements.every((v, i) => Math.abs(v - (b.elements[i] as number)) < 1e-4);
 
@@ -235,8 +263,10 @@ export function joinParts(
   }
   const bones = new Uint16Array(count * 4);
   const ink = new Float32Array(count * 4);
-  const order: number[] = [];
-  const surface = new Map<string, { lender: SkinnedMesh; index: number[] }>();
+  /** Each list of triangles twice: whole, and short. */
+  const lists = (): [number[], number[]] => [[], []];
+  const order = lists();
+  const surface = new Map<string, { lender: SkinnedMesh; index: [number[], number[]] }>();
   let at = 0;
   for (const { mesh, kind } of parts) {
     const { geometry } = mesh;
@@ -246,25 +276,28 @@ export function joinParts(
       for (let k = 0; k < 4; k++) bones[(at + i) * 4 + k] = own.getComponent(i, k);
       ink.set([...line, wide], (at + i) * 4);
     }
-    const index = geometry.index as BufferAttribute;
     const alike = `${kind} ${(mesh.material as MeshStandardMaterial).side}`;
-    const mine: number[] = surface.get(alike)?.index ?? [];
+    const mine = surface.get(alike)?.index ?? lists();
     if (!surface.has(alike)) surface.set(alike, { lender: mesh, index: mine });
-    for (let i = 0; i < index.count; i++) {
-      mine.push(at + index.getX(i));
-      order.push(at + index.getX(i));
-    }
+    const whole = geometry.index as BufferAttribute;
+    [whole, farOf(geometry) ?? whole].forEach((index, k) => {
+      for (let i = 0; i < index.count; i++) {
+        mine[k]!.push(at + index.getX(i));
+        order[k]!.push(at + index.getX(i));
+      }
+    });
     at += own.count;
   }
   all.setAttribute("skinIndex", new BufferAttribute(bones, 4));
   all.computeBoundingSphere();
-  const only = (index: number[]): BufferGeometry => {
+  const listed = (index: number[]): BufferAttribute =>
+    new BufferAttribute(count > 65535 ? new Uint32Array(index) : new Uint16Array(index), 1);
+  const only = ([whole, far]: [number[], number[]]): BufferGeometry => {
     const geometry = new BufferGeometry();
     for (const [name, attribute] of Object.entries(all.attributes))
       geometry.setAttribute(name, attribute);
-    geometry.setIndex(
-      new BufferAttribute(count > 65535 ? new Uint32Array(index) : new Uint16Array(index), 1),
-    );
+    geometry.setIndex(listed(whole));
+    if (far.length < whole.length) geometry.userData.far = listed(far);
     geometry.boundingSphere = all.boundingSphere;
     return geometry;
   };

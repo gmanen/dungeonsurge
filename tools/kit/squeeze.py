@@ -5,7 +5,8 @@
 
 The numbers of a mesh are stored as steps from the point before (or as how that step changed), byte by
 byte in rows of their own, and then deflated: neighbours are alike, so little is left. Points are kept to a
-twentieth of a millimetre, directions to a thousandth. `scene/models/squeezed.ts` undoes it.
+twentieth of a millimetre, directions to a thousandth. `scene/models/squeezed.ts` undoes it. Run on a file that is squeezed already,
+it only makes the short lists of triangles anew.
 
 The file is still a glTF container, one that says it needs `DS_squeezed`: a small JSON chunk, and in the
 binary chunk, deflated, the length of a header, the header ({gltf, views}) and the views one after another.
@@ -13,7 +14,9 @@ binary chunk, deflated, the length of a header, the header ({gltf, views}) and t
 
 import json
 import struct
+import subprocess
 import sys
+import tempfile
 import zlib
 from pathlib import Path
 
@@ -67,6 +70,15 @@ def steps(a):
     return best[1], best[2]
 
 
+def with_far(data):
+    """The plain file, with the short lists of triangles for phones and shadows (`far.mjs`, needs Node)."""
+    with tempfile.TemporaryDirectory() as folder:
+        one, two = Path(folder, "in.glb"), Path(folder, "out.glb")
+        one.write_bytes(data)
+        subprocess.run(["node", str(Path(__file__).with_name("far.mjs")), str(one), str(two)], check=True)
+        return two.read_bytes()
+
+
 def squeeze(data):
     gltf, blob = chunks(data)
     if NEED in gltf.get("extensionsRequired", []):
@@ -75,6 +87,8 @@ def squeeze(data):
     for m in gltf["meshes"]:
         for p in m["primitives"]:
             role[p["indices"]] = "index"
+            if "far" in p.get("extras", {}):
+                role[p["extras"]["far"]] = "index"
             for name, a in p["attributes"].items():
                 role[a] = name
             for t in p.get("targets", []):
@@ -160,6 +174,6 @@ if __name__ == "__main__":
     for name in sys.argv[1:]:
         path = Path(name)
         before = path.read_bytes()
-        after = squeeze(before)
+        after = squeeze(with_far(before))
         path.write_bytes(after)
         print(f"{path.name}: {len(before) / 1e6:.2f} to {len(after) / 1e6:.2f} MB")

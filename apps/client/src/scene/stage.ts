@@ -42,6 +42,7 @@ import {
 import { createFigure, type Figure, type FigureState } from "./figure.ts";
 import { coverPage } from "./cover.ts";
 import { createFlames } from "./flames.ts";
+import { thrift } from "./models/joined.ts";
 import type { Hue } from "./models/scenery.ts";
 import { buildTorch } from "./models/gear.ts";
 import { figureMaterials } from "./rig.ts";
@@ -154,12 +155,22 @@ interface Quality {
   least: number;
   /** Whether what is low in a relief hides behind what stands out. */
   deep: boolean;
+  /** Whether figures, and whether their shadows, are drawn with a quarter of their triangles. */
+  figures: "whole" | "short shadows" | "short";
 }
 const QUALITIES: readonly Quality[] = [
-  { ratio: 2, least: 0, shadows: 2048, lights: 8, casting: 4, deep: true },
-  { ratio: 1.25, least: 1.05e6, shadows: 1024, lights: 6, casting: 2, deep: true },
-  { ratio: 1, least: 0.75e6, shadows: 0, lights: 3, casting: 0, deep: false },
-  { ratio: 0.55, least: 0.45e6, shadows: 0, lights: 2, casting: 0, deep: false },
+  { ratio: 2, least: 0, shadows: 2048, lights: 8, casting: 4, deep: true, figures: "whole" },
+  {
+    ratio: 1.25,
+    least: 1.05e6,
+    shadows: 1024,
+    lights: 6,
+    casting: 2,
+    deep: true,
+    figures: "short shadows",
+  },
+  { ratio: 1, least: 0.75e6, shadows: 0, lights: 3, casting: 0, deep: false, figures: "short" },
+  { ratio: 0.55, least: 0.45e6, shadows: 0, lights: 2, casting: 0, deep: false, figures: "short" },
 ];
 /** `?quality=0` (best) to `3` in the address fixes it, for screenshots and for comparing. */
 const ASKED = /[?&]quality=([0-3])/.exec(globalThis.location?.search ?? "")?.[1];
@@ -368,6 +379,8 @@ export function createStage(): Stage {
       moon.shadow.map?.dispose();
       moon.shadow.map = null;
     }
+    thrift.figures = q.figures === "short";
+    thrift.shadows = q.figures !== "whole";
     if (surfaces) surfaces.surfaces.deep.value = q.deep ? 1 : 0;
     // The shaders are made for a number of lights: it changes only here.
     if (level < QUALITIES.length - 1) scene.add(spark);
