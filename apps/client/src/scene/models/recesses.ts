@@ -2,14 +2,16 @@
  * What is found in the recesses of corridors (recesses.ts). The opening is
  * towards +z, the wall at its back near z = -0.85, and it is about 1.3 wide.
  */
-import { ball, box, put, scatter, tube } from "../shapes.ts";
+import { ball, box, limb, put, ring, scatter, tube } from "../shapes.ts";
 import { PROP_MODELS } from "./props.ts";
 import {
+  bone,
   book,
   candle,
   chunk,
   DARK_STONE,
   GOLD,
+  IRON,
   LIGHT_IRON,
   moss,
   PALE,
@@ -163,6 +165,42 @@ const TALL_ARCH: PropModel = {
   },
 };
 
+/** The same arch, shut with iron bars: one is bent, as if something had wanted out. */
+const BARRED_ARCH: PropModel = {
+  build(b) {
+    TALL_ARCH.build(b, 0);
+    const z = FACE - 0.16;
+    const n = 7;
+    for (let i = 0; i < n; i++) {
+      const x = ((i + 0.5) / n - 0.5) * 2 * HALF;
+      const top = SPRING + Math.sqrt(HALF * HALF - x * x);
+      const bent = i === 4;
+      if (bent) {
+        b.add("iron", limb(0.026, 0.03, 0.8, 7), LIGHT_IRON, {
+          at: [x, 0.4, z],
+          turn: [0.24, 0, 0.1],
+        });
+        b.add("iron", limb(0.026, 0.026, top - 0.72, 7), LIGHT_IRON, {
+          at: [x, (top + 0.72) / 2, z],
+          turn: [-0.08, 0, -0.03],
+        });
+        continue;
+      }
+      b.add("iron", tube(0.026, 0.028, top, 8), i % 2 ? IRON : LIGHT_IRON, { at: [x, top / 2, z] });
+    }
+    for (const y of [0.32, 1.12, SPRING - 0.02]) {
+      b.add("iron", box(HALF * 2, 0.07, 0.035), IRON, { at: [0, y, z + 0.02] });
+      for (let i = 0; i < n; i++)
+        b.add("iron", ball(0.03, 8), LIGHT_IRON, {
+          at: [((i + 0.5) / n - 0.5) * 2 * HALF, y, z + 0.045],
+        });
+    }
+    // Its lock.
+    b.add("iron", box(0.2, 0.26, 0.09), IRON, { at: [-0.02, 1.0, z + 0.06] });
+    b.add("iron", ring(0.05, 0.014, 12), LIGHT_IRON, { at: [-0.02, 1.02, z + 0.115] });
+  },
+};
+
 export const RECESS_MODELS: Record<string, PropModel> = {
   /** Candles on two worn steps, for whoever is remembered here. */
   "candle-recess": {
@@ -269,6 +307,69 @@ export const RECESS_MODELS: Record<string, PropModel> = {
       candle(b, -0.35, 0, 0.3, 0.14);
       candle(b, -0.25, 0, 0.38, 0.07);
       wax(b, -0.3, 0.004, 0.34, 0.11);
+    },
+  },
+  /** The captain's grave behind its bars. Whatever shines in there is not a flame. */
+  "barred-tomb": {
+    wall: true,
+    front: BARRED_ARCH,
+    flames: [{ at: [0, 0.95, -0.1], size: 1.15, covered: true, hue: "pale", reach: 6.4 }],
+    build(b) {
+      blindArch(b, 0.55, 1.45, 2);
+      b.worn("sarcophagus-0", { at: [0, 0, -0.35], scale: 0.86 });
+      skull(b, -0.3, 0.52, -0.2, 0.4);
+      for (let i = 0; i < 7; i++)
+        b.add("glow", ball(0.022, 8), "#b8efe4", {
+          at: [
+            (scatter(i, 981) - 0.5) * 0.9,
+            0.7 + scatter(i, 982) * 0.7,
+            -0.45 + scatter(i, 983) * 0.5,
+          ],
+        });
+      stones(b, 6, 0.7, 0.07, 984);
+    },
+  },
+  /** The dead on their shelves, and candles for them. */
+  "burial-arch": {
+    wall: true,
+    front: TALL_ARCH,
+    flames: [{ at: [-0.1, 0.55, 0.15], size: 0.55, covered: true, reach: 4.8 }],
+    build(b) {
+      b.add("plain", box(1.7, 2.4, 0.02), "#0e0a0d", { at: [0, 1.2, -0.82] });
+      for (let row = 0; row < 3; row++) {
+        const y = 0.34 + row * 0.56;
+        b.add("stone", box(1.6, 0.12, 0.6), row % 2 ? PALE : WARM_STONE, { at: [0, y, -0.52] });
+        for (const x of [-0.72, 0.72])
+          b.add("stone", box(0.16, 0.44, 0.52), STONE, { at: [x, y + 0.28, -0.56] });
+        if (row === 1) {
+          // Somebody still lies here, wrapped.
+          b.add("plain", limb(0.11, 0.14, 0.72, 10), "#a89a80", {
+            at: [0.04, y + 0.17, -0.44],
+            turn: [0, 0, Math.PI / 2],
+          });
+          skull(b, -0.46, y + 0.16, -0.38, 0.5);
+          continue;
+        }
+        for (let i = 0; i < 4; i++)
+          skull(
+            b,
+            -0.45 + i * 0.29,
+            y + 0.15,
+            -0.4 + scatter(i, 985 + row) * 0.08,
+            (scatter(i, 986 + row) - 0.5) * 1.2,
+          );
+        for (let i = 0; i < 4; i++)
+          bone(b, 0.42, {
+            at: [-0.3 + i * 0.2, y + 0.09, -0.27],
+            turn: [Math.PI / 2, 0, 1.2 + scatter(i, 987 + row) * 0.7],
+          });
+      }
+      b.add("stone", box(1.5, 0.28, 0.5), DARK_STONE, { at: [0, 0.14, -0.5] });
+      candle(b, -0.38, 0, 0.12, 0.17);
+      candle(b, -0.24, 0, 0.22, 0.08);
+      candle(b, 0.34, 0, 0.16, 0.12);
+      wax(b, -0.32, 0.004, 0.16, 0.14);
+      stones(b, 5, 0.6, 0.06, 988);
     },
   },
 };
