@@ -653,6 +653,12 @@ export const WALL_DRESSING: Readonly<Record<string, PropModel>> = {
         at: [0, 1.95, 0.07],
         turn: [0, 0, Math.PI / 2],
       });
+      // Two hooks driven into the wall carry the pole.
+      for (const x of [-0.34, 0.34]) {
+        b.add("iron", box(0.05, 0.14, 0.02), IRON, { at: [x, 1.94, 0.01] });
+        b.add("iron", box(0.022, 0.022, 0.1), IRON, { at: [x, 1.915, 0.055] });
+        b.add("iron", box(0.022, 0.06, 0.02), IRON, { at: [x, 1.94, 0.105] });
+      }
       /** How it hangs: in soft folds, deeper towards the hem. */
       const fold = (x: number, down: number) =>
         Math.sin(x * 19 + Math.sin(down * 3) * 0.7) * (0.2 + down * 0.8);
@@ -696,6 +702,15 @@ export const WALL_DRESSING: Readonly<Record<string, PropModel>> = {
         [-0.22, 7],
         [0.24, 5],
       ] as const) {
+        // A plate on the wall, a staple in it, and the ring through that.
+        b.add("iron", box(0.13, 0.15, 0.024), IRON, {
+          at: [x, 1.92, 0.012],
+          turn: [0, 0, x * 0.3],
+        });
+        b.add("iron", ring(0.04, 0.013, 10), LIGHT_IRON, {
+          at: [x, 1.92, 0.045],
+          turn: [0, Math.PI / 2, 0],
+        });
         b.add("iron", ring(0.075, 0.02, 10), IRON, { at: [x, 1.85, 0.06] });
         for (let i = 0; i < n; i++)
           b.add("iron", ring(0.05, 0.014, 8), LIGHT_IRON, {
