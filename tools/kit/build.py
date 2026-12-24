@@ -73,7 +73,7 @@ def main(asked):
         every = ["body", "ears:round", f"face:{who}", f"face:{who}:shut", f"hair:{who}", f"outfit:{who}"]
         build, out = importlib.import_module(who).build, OUT.with_name(f"{who}.glb")
     else:
-        every, build, out = names(), lambda p: p, OUT
+        every, build, out = names(), lambda p, worn=False: p, OUT
     file = lambda n: KEPT / (n.replace(":", "_") + ".pickle")
     todo = [n for n in every if not asked or any(n.startswith(a) for a in asked) or not file(n).exists()]
     with ProcessPoolExecutor() as pool:

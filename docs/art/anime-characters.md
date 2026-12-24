@@ -444,3 +444,77 @@ make them look better; aim for 40,000 for a dressed character. Thessaly has abou
 - Dota 2's character art guide, as summarised in [this thesis](https://www.theseus.fi/bitstream/handle/10024/904059/Olgskaia-Mustonen_Kristina.pdf?sequence=2&isAllowed=y) (the guide itself could not be opened).
 - [Clothing swap workflow](https://forums.unrealengine.com/t/best-workflow-for-a-clothing-swap-system-in-ue5-blender-auto-rig-pro/2763194).
 - [Blender's CC0 base meshes](https://www.cgchannel.com/2023/06/download-blender-studios-free-human-base-meshes), [Hunyuan3D 2.1 licence](https://gitserver.onethingai.com/ai-models/Hunyuan3D-2.1/raw/branch/main/LICENSE) (a mirror).
+
+## The rest of the cast
+
+People made of the shared parts, and the four from VRoid Studio, follow the
+same colour rules without new models:
+
+- **Clothes** about a third less saturated and a little darker than feels right
+  on a white page: the lamps add colour. Whites are warm linen (`#cfc1a6`). One
+  accent a person stays bright, usually the job's `trim`.
+- **Hair** keeps its family, darker and less saturated, and no two people of a
+  party share a tone. Its shine is one thin broken band, never a broad pale one.
+  VRoid's own band is taken out by `"hair"` in `tools/characters.json`.
+- **Steel** is a dark blue grey, for shields and blades as for armour; only a
+  ground edge or a rivet is lighter.
+- **Boots and trousers**: a cuff with a line under its fold, one strap, a dark
+  sole, and two or three hard folds at knee and ankle, each thick where the
+  cloth is pinched and running out to a point.
+- **Hems**: a thin accent line with a darker border under it.
+- **The top of the head** is what the game's camera sees most. Look at every
+  hairstyle from above, from four sides, before calling it done.
+
+Colours that changed when this was done, should anyone want one back:
+
+| Where             | Whose           | What      | Old       | New       |
+| ----------------- | --------------- | --------- | --------- | --------- |
+| `jobs.json`       | Warrior         | main      | `#9c2f2f` | `#7c3630` |
+| `jobs.json`       | Acolyte         | main      | `#e8e2d0` | `#cbc2ac` |
+| `jobs.json`       | Acolyte         | trim      | `#4f7fc0` | `#4a6f9c` |
+| `jobs.json`       | Mage            | main      | `#3f3f92` | `#3b3e55` |
+| `jobs.json`       | Thief           | main      | `#4a3f5c` | `#4a4253` |
+| `jobs.json`       | Knight          | main      | `#27508f` | `#36455a` |
+| `jobs.json`       | Knight          | trim      | `#e6c25a` | `#c0a25e` |
+| `jobs.json`       | Knight          | cape      | `#8f2430` | `#7a2d35` |
+| `jobs.json`       | Master at Arms  | main      | `#7a2f1f` | `#69372a` |
+| `jobs.json`       | Master at Arms  | trim      | `#c0c4cc` | `#a3a7ae` |
+| `jobs.json`       | Priest          | main      | `#f3eede` | `#cfc1a6` |
+| `jobs.json`       | Priest          | cape      | `#f3eede` | `#cfc1a6` |
+| `jobs.json`       | Monk            | main      | `#d07a2a` | `#a5683a` |
+| `jobs.json`       | Monk            | trim      | `#5c2f1a` | `#5c3a26` |
+| `jobs.json`       | Wizard          | main      | `#4b2a86` | `#413a50` |
+| `jobs.json`       | Wizard          | trim      | `#5fd0e0` | `#6fabb5` |
+| `jobs.json`       | Wizard          | cape      | `#2f1d5c` | `#2f2547` |
+| `jobs.json`       | Sage            | main      | `#2f6f6a` | `#3a625e` |
+| `jobs.json`       | Sage            | trim      | `#e0d8a0` | `#c6bd94` |
+| `jobs.json`       | Sage            | cape      | `#24504c` | `#2a4a46` |
+| `jobs.json`       | Assassin        | main      | `#26242e` | `#2b2932` |
+| `jobs.json`       | Assassin        | cape      | `#1b1a22` | `#1f1e26` |
+| `jobs.json`       | Shieldbearer    | main      | `#4d6478` | `#465a70` |
+| `jobs.json`       | Shieldbearer    | trim      | `#d8dde4` | `#cfc1a6` |
+| `jobs.json`       | Marksman        | main      | `#3d6b45` | `#46573a` |
+| `jobs.json`       | Marksman        | cape      | `#2c4a33` | `#2f4434` |
+| `jobs.json`       | Chaplain        | main      | `#d9cfb4` | `#cfc1a6` |
+| `jobs.json`       | Evoker          | main      | `#a8452c` | `#7d3b2a` |
+| `companions.json` | Dorn            | hairColor | `#a85a2c` | `#86694a` |
+| `companions.json` | Finch           | hairColor | `#d8a040` | `#b58d4e` |
+| `companions.json` | Quill           | hairColor | `#e06a2c` | `#a05c36` |
+| `companions.json` | Rhosyn          | hairColor | `#8c3a24` | `#5c2c24` |
+| `presets.json`    | Brakk           | hairColor | `#7a3b1e` | `#5e2f22` |
+| `presets.json`    | Sister Elin     | hairColor | `#f0d48a` | `#d9bd80` |
+| `presets.json`    | Orwen           | hairColor | `#d0482a` | `#7c3d2a` |
+| `presets.json`    | Pim             | hairColor | `#4c8a78` | `#4a6158` |
+| `presets.json`    | Ilse            | hairColor | `#e8e4ee` | `#cdc6ba` |
+| `presets.json`    | Brother Tomas   | hairColor | `#5c4028` | `#4a3426` |
+| `presets.json`    | Wren            | hairColor | `#a8642c` | `#8f5a30` |
+| `presets.json`    | Dame Ysolt      | hairColor | `#8c1f34` | `#5e2a32` |
+| `presets.json`    | Veska           | hairColor | `#3a4a7c` | `#343b4c` |
+| `presets.json`    | Mother Anselma  | hairColor | `#c8c4c0` | `#b5ad9f` |
+| `presets.json`    | Magister Corvin | hairColor | `#5a3a9c` | `#4b4459` |
+| `presets.json`    | Shade           | hairColor | `#1f1d28` | `#26242e` |
+
+In the VRoid models (`tools/characters.json`): Dorn's coat was `#50708f` and
+`#3f5b7a`, his trousers `#57504a`; Finch's greens `#3f6b3c`, `#345a34` and
+`#6f7f3c`; Odo's cape `#b98d3e` and robe `#e6dac0`. Steel in
+`models/gear.ts` was `#b4bdcc`, `#7d8696` and `#e9edf4`.

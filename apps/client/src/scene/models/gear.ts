@@ -37,10 +37,10 @@ export interface HeldModel {
   build(p: PropBuilder, trim: string): void;
 }
 
-const STEEL = "#b4bdcc";
-const DARK_STEEL = "#7d8696";
+const STEEL = "#6a7078";
+const DARK_STEEL = "#545a62";
 /** The ground edge of a blade. */
-const BRIGHT = "#e9edf4";
+const BRIGHT = "#8d99a3";
 const WOOD = "#7a5230";
 const DARK_WOOD = "#3d2618";
 const LEATHER = "#4a3020";

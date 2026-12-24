@@ -23,16 +23,16 @@ def scalp(a, h, out):
 
 
 class Hair:
-    def __init__(self, name, seed=1, round=0.55, ring=0.2):
-        # `ring`: how high over the chin the shine runs round the head.
+    def __init__(self, name, seed=1, round=0.55, ring=0.2, cap=0.62):
+        # `ring`: how high over the chin the shine runs round the head. `cap`: how light the scalp under the locks is.
         self.name, self.round, self.ring = name, round, ring
         self.part = Part(Atlas(1024, 512))
         self.rng = np.random.default_rng(seed)
         self.skins = [self._skin(k) for k in range(4)]
-        self.cap_skin = self._skin(0, plain=True)
+        self.cap_skin = self._skin(0, plain=cap)
         self.bones, self.springs = {}, []
 
-    def _skin(self, k, plain=False):
+    def _skin(self, k, plain=None):
         """Strands from root to tip: dark at the root, a lighter tip, and a band that the shader lets shine."""
         p = self.part.atlas.patch(190, 480).fill((0, 200))
         rng = np.random.default_rng(40 + k)
@@ -43,7 +43,7 @@ class Hair:
                 v1 = v0 + rng.uniform(0.4, 0.9)
                 p.line([(u + sway * t * t, v0 + (v1 - v0) * t) for t in np.linspace(0, 1, 9)], wide * rng.uniform(0.6, 1.2), (0, shade))
         p.soften(1.0)
-        p.shade(lambda u, v: (0.62 if plain else 0.76) + (0 if plain else 1) * (0.24 * smooth(0.0, 0.4, v) + 0.1 * smooth(0.5, 1, v)))
+        p.shade(lambda u, v: (plain or 0.76) + (0 if plain else 1) * (0.24 * smooth(0.0, 0.4, v) + 0.1 * smooth(0.5, 1, v)))
         if plain:
             return p
 
@@ -63,6 +63,9 @@ class Hair:
         h = top + (low - top) * t**0.8
         o = off * (1 - 0.75 * t**6) + lift * np.sin(np.pi * t)
         p = scalp(np.repeat(a[None] / DEG, 15, 0), h, np.repeat(o, 61, 1))
+        # The uppermost ring closes to a point, or the scalp would show at the crown.
+        crown = p[0].mean(0) + [0, 0.0008, 0]
+        p = np.concatenate([np.broadcast_to(crown, p[:1].shape), p])
         self.part.grid(p, self.cap_skin, "head", (0, 0, 1, 0.9), away=(0, CHIN + 0.12, HEAD_Z))
         return self
 
@@ -218,7 +221,7 @@ def spiky():
 
 def ponytail():
     """Drawn back and tied high; the fringe parted, long locks before the ears."""
-    h = Hair("hair:ponytail", 5).cap(0.006)
+    h = Hair("hair:ponytail", 5, cap=0.86).cap(0.006)
     r = h.rng
     tie = np.array([0, CHIN + 0.205, -0.118])
     # Drawn back to the tie from all round.
@@ -229,8 +232,17 @@ def ponytail():
         mid1 = scalp(a + (180 * m - a) * 0.3, low + (0.2 - low) * 0.42, 0.0125)
         mid2 = scalp(a + (180 * m - a) * 0.68, low + (0.2 - low) * 0.8, 0.0135)
         h.lock([start, mid1, mid2, tie + [m * 0.004, 0, 0.012]], 0.0185, raw=True, tip=0.45, root=0.5, thick=0.3, skin=None)
-    for a in (-22, -8, 8, 22):
-        h.lock([(a, 0.187, 0.004), (a * 1.2, 0.226, 0.014), (180 - a * 1.5, 0.228, 0.014), (180 - a * 0.6, 0.207, 0.022)], 0.021, tip=0.5, root=0.6, thick=0.32)
+    # Straight back over the top, side by side, so that no scalp shows between them.
+    aa, hh = np.meshgrid(np.linspace(-180, 180, 181), np.linspace(0.17, 0.2365, 60))
+    skull = scalp(aa, hh, np.zeros_like(aa)).reshape(-1, 3)
+
+    def above(x, z, off):
+        k = np.argmin((skull[:, 0] - x) ** 2 + (skull[:, 2] - z) ** 2)
+        return np.array([x, skull[k, 1] + off, z])
+
+    for x in np.linspace(-0.062, 0.062, 7):
+        over = [above(x, 0.052, 0.006), above(x, 0.012, 0.011), above(x * 0.95, -0.035, 0.012), above(x * 0.7, -0.078, 0.012)]
+        h.lock([*over, tie + [x * 0.08, 0.004, 0.012]], 0.0185, raw=True, tip=0.45, root=0.6, thick=0.3, n=14)
     # The tail: a chain of bones with thick locks round it.
     spine = spline([tie, tie + [0, 0.022, -0.045], tie + [0, -0.03, -0.092], tie + [0, -0.14, -0.105], tie + [0, -0.27, -0.09], tie + [0, -0.38, -0.082]], 6)
     w = h.chain("tail", spine, stiff=1.7, gravity=0.45, drag=0.35, radius=0.03)

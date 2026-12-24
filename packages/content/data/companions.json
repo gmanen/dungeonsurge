@@ -6,7 +6,7 @@
     "about": "Shield. Takes enemies on by himself, guards spellcasters, and shelters the party from big blows.",
     "appearance": {
       "hair": "short",
-      "hairColor": "#a85a2c",
+      "hairColor": "#86694a",
       "skin": "#e4ae84",
       "eyes": "#6a5030",
       "model": "dorn"
@@ -83,7 +83,7 @@
     "about": "Bow. Supports whoever has too many enemies on them.",
     "appearance": {
       "hair": "swept",
-      "hairColor": "#d8a040",
+      "hairColor": "#b58d4e",
       "skin": "#f0c49c",
       "eyes": "#4a8a4a",
       "model": "finch"
@@ -227,7 +227,7 @@
     "about": "Mage. Now and then attempts a huge, slow spell, and needs time to finish it.",
     "appearance": {
       "hair": "spiky",
-      "hairColor": "#e06a2c",
+      "hairColor": "#a05c36",
       "skin": "#f4cca8",
       "eyes": "#d08a20",
       "parts": {
@@ -390,7 +390,7 @@
     "about": "Longbow. Covers whoever is in trouble and finishes the wounded.",
     "appearance": {
       "hair": "long",
-      "hairColor": "#8c3a24",
+      "hairColor": "#5c2c24",
       "skin": "#dca47c",
       "eyes": "#3a9a5a",
       "parts": {

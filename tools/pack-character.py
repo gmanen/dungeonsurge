@@ -9,8 +9,10 @@ characters.json, beside this file, says for "isolde":
 - "legs" paints leggings of that colour on the skin below the waist: the
   game's camera sees characters fall and sit.
 - "dye" recolours clothes, in order. "cloth" is the material's name
-  in the export, "only" the part to dye ("all", "black", "grey" or "red", which leave
-  gold and silver trimmings alone), "box" a part of the picture to keep to.
+  in the export, "only" the part to dye ("all", "black", "grey", "red" or "leather", which
+  leave gold and silver trimmings alone), "box" a part of the picture to keep to.
+- "hair" is the hair's colour; its shine becomes a thin broken band.
+- "folds" draws hard folds on a cloth, each [u0, v0, u1, v1, thickness].
 - "hide" leaves out the skin drawn from that part of the skin's picture, where
   a coat is too tight to cover it.
 
@@ -106,6 +108,7 @@ def dye(image, only, colour, box=(0, 0, 1, 1)):
         "black": plain * (1 - ramp(light, 0.3, 0.4)),
         "grey": plain * ramp(light, 0.3, 0.4) * (1 - ramp(light, 0.66, 0.74)),
         "red": ramp(red, 0.5, 0.7) * ramp(chroma, 0.03, 0.07),
+        "leather": 1 - ramp(chroma, 0.16, 0.24),
     }[only]
     dyed = (part > 0.5) & (area[..., 3] > 0.5)
     usual = max(float(np.median(light[dyed])), 0.02)
@@ -114,6 +117,48 @@ def dye(image, only, colour, box=(0, 0, 1, 1)):
     out = pixels.copy()
     out[top:bottom, left:right, :3] = rgb + (cloth - rgb) * part[..., None]
     return Image.fromarray((out * 255).round().astype(np.uint8), "RGBA")
+
+
+def folded(image, places):
+    """Hard folds in flat shade, each thick at (u0, v0) and running out to a point at (u1, v1)."""
+    shade = Image.new("L", (image.width * 2, image.height * 2))
+    t = np.linspace(0, 1, 12)
+    for u0, v0, u1, v1, thick in places:
+        u, v = u0 + (u1 - u0) * t, v0 + (v1 - v0) * t + 0.35 * thick * np.sin(t * np.pi)
+        low = v + thick * (1 - t) ** 0.7
+        edge = [*zip(u, v), *zip(u[::-1], low[::-1])]
+        ImageDraw.Draw(shade).polygon([(x * shade.width, y * shade.height) for x, y in edge], fill=255)
+    shade = np.asarray(shade.resize(image.size, Image.Resampling.LANCZOS), dtype=np.float32) / 255
+    pixels = np.asarray(image.convert("RGBA"), dtype=np.float32).copy()
+    pixels[..., :3] *= 1 - shade[..., None] * np.array([0.38, 0.45, 0.4], dtype=np.float32)
+    return Image.fromarray(pixels.round().astype(np.uint8), "RGBA")
+
+
+def hair_colour(image, colour):
+    """Hair in another colour, its strands kept and VRoid's broad band of light left out."""
+    pixels = np.asarray(image.convert("RGBA"), dtype=np.float32) / 255
+    light, there = pixels[..., :3].max(axis=2), pixels[..., 3] > 0.5
+    down = np.array([np.median(row[t]) if t.any() else 0 for row, t in zip(light, there)])
+    strands = np.clip(1 + 1.6 * (light / np.maximum(down[:, None], 0.02) - 1), 0.6, 1.3)
+    v = np.linspace(0, 1, len(light))[:, None]
+    shade = strands * (0.72 + 0.26 * ramp(v, 0, 0.35) + 0.1 * ramp(v, 0.5, 1))
+    out = pixels.copy()
+    rgb = np.array(ImageColor.getrgb(colour), dtype=np.float32) / 255
+    out[..., :3] = np.clip(rgb * shade[..., None], 0, 1)
+    return Image.fromarray((out * 255).round().astype(np.uint8), "RGBA")
+
+
+def hair_ring(image, at=0.3):
+    """A thin broken band where the hair shines, toothed like a comb. It goes into the
+    picture's alpha, as in the kit's hair (tools/kit/hair.py), whose shading it then takes."""
+    pixels = np.asarray(image.convert("RGBA")).copy()
+    v, u = np.mgrid[0:1:1j * image.height, 0:1:1j * image.width]
+    teeth = 0.022 * np.sin(u * 38) + 0.014 * np.sin(u * 83 + 2)
+    half = 0.026 + 0.016 * np.sin(u * 25)
+    broken = ramp(np.sin(u * 44 + 1), -0.75, -0.45)
+    band = ramp(1.15 - np.abs(v - at - teeth) / half, 0, 0.25) * broken
+    pixels[..., 3] = 255 - 63 * band
+    return Image.fromarray(pixels, "RGBA")
 
 
 def uncovered(gltf, binary, primitive, box):
@@ -243,6 +288,13 @@ def pack(source, target, look):
             # VRoid ends every material's name with " (Instance)".
             if material["name"].split(" ")[0] == job["cloth"]:
                 image = dye(image, job["only"], job["colour"], job.get("box", (0, 0, 1, 1)))
+        if material["name"].split(" ")[0] == look.get("folds", {}).get("cloth"):
+            image = folded(image, look["folds"]["at"])
+        if "hair" in look and "HAIR" in material["name"]:
+            image = hair_colour(image, look["hair"])
+            if "HairBack" not in material["name"]:
+                image = hair_ring(image)
+                material["name"] = f"hair:{material['name']}"
         image.thumbnail((LARGEST, LARGEST), Image.Resampling.LANCZOS)
         out = io.BytesIO()
         image.save(out, "WEBP", quality=88, alpha_quality=95, method=6)

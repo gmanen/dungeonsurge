@@ -10,21 +10,23 @@ from body import (
     ANKLE, ELBOW, KNEE, PALM, SHOULDER, WRIST, angles, arm, arm_radius, arm_z, boot, boot_point, hand, leg, leg_point,
     leg_x, on_leg, on_torso, ring, shell, sleeve, torso, trouser, trunk,
 )
+from drawn import pen, tone
 from mesh import LEATHERS, METALS, TAU, Atlas, Part, curve, smooth, spline, turn, unit
 
 MAIN, TRIM, SKIN = 0, 1, 2
-LINEN = "#e2d8c4"
+LINEN = "#cfc1a6"
 WOOL = "#6a5f58"
 DARK = "#3b3336"
 LEATHER = "#7a5135"
 LEATHER_DARK = "#4a3026"
 LEATHER_PALE = "#a87b4f"
-IRON = "#a3a9b4"
-STEEL = "#b9c2d3"
+BOOT, BOOT_CUFF, SOLE = "#543a2c", "#75563c", "#2a1d18"
+IRON = "#66727f"
+STEEL = "#7b8792"
 GOLD = "#e3b552"
 STONE = "#35a89a"  # gems and phials: the one accent colour
-METALS.update((IRON, STEEL, GOLD, "#7d8490", "#7c828e", "#c9ced8"))
-LEATHERS.update((LEATHER, LEATHER_DARK, LEATHER_PALE, "#553625", "#74492e", "#93613a", "#412a20"))
+METALS.update((IRON, STEEL, GOLD, "#525c68", "#4a535e", "#8d99a3"))
+LEATHERS.update((BOOT, BOOT_CUFF, LEATHER, LEATHER_DARK, LEATHER_PALE, "#553625", "#74492e", "#93613a", "#412a20"))
 D = math.pi / 180
 
 
@@ -351,7 +353,7 @@ class Suit:
             + j * (np.sin(cc) * np.sin(bb) * r)[..., None]
         ) * np.asarray(radii) + np.asarray(centre)
         place = frame or self.hang
-        self.part.sheet(place(q), thick, patch, weights, (0, 0, 1, 1), away=place(np.asarray(centre, float)[None])[0], lining_patch=self.plain("#4a4d58"))
+        self.part.sheet(place(q), thick, patch, weights, (0, 0, 1, 1), away=place(np.asarray(centre, float)[None])[0], lining_patch=self.plain("#3f454e"))
         return q
 
     def rim(self, points, r, patch, weights, loop=True, up=(0, 1, 0)):
@@ -526,6 +528,26 @@ def legs(s, colour, puff=0.0, low=0.1, seed=4, dark=0.72, stripe=None, cols=25, 
     return p
 
 
+def fold(u0, v0, u1, v1, thick):
+    """A hard fold across a leg: thick where it is pinched, at the first end, running out to a point at the other."""
+    t = np.linspace(0, 1, 10)
+    u, v = u0 + (u1 - u0) * t, v0 + (v1 - v0) * t + 0.35 * thick * np.sin(t * math.pi)
+    h = thick * (1 - t) ** 0.7
+    return [*zip(u, v), *zip(u[::-1], (v + h)[::-1])]
+
+
+def drawn_folds(leg_p, boot_p, top):
+    """Draws the few folds an animator would: at the knee, over the boot, at the ankle. `top` is the boot's height."""
+    knee, tuck = 0.53, 0.5 + 0.5 * (0.53 - top) / 0.43
+    at = [(0.72, knee - 0.035, 0.42, knee + 0.012, 0.030), (0.30, knee + 0.035, 0.56, knee + 0.055, 0.026), (0.96, knee, 0.80, knee + 0.03, 0.026)]
+    at += [(0.74, tuck - 0.07, 0.44, tuck - 0.035, 0.026), (0.28, tuck - 0.045, 0.52, tuck - 0.02, 0.022)]
+    tone(leg_p, [fold(*q) for q in at], (0.62, 0.55, 0.6))
+    pen(leg_p, [[(a, b), ((a + c) / 2, (b + d) / 2 + 0.006), (c, d)] for a, b, c, d, _ in at], 3.5)
+    ankle = [(0.80, 0.50, 0.52, 0.545, 0.034), (0.20, 0.555, 0.46, 0.585, 0.030)]
+    tone(boot_p, [fold(*q) for q in ankle], (0.6, 0.55, 0.6))
+    boot_p.rect(0, 0.93, 1, 1, SOLE)
+
+
 def hip_weights(q):
     low = smooth(0.93, 0.84, q[:, 1]) * 0.5
     left = 0.5 + np.clip(q[:, 0] * 5, -0.5, 0.5)
@@ -533,7 +555,7 @@ def hip_weights(q):
     return {"hips": w["hips"] * (1 - low), "chest": w["chest"], "leftUpperLeg": low * left, "rightUpperLeg": low * (1 - left)}
 
 
-def boots(s, colour, top=0.36, off=0.006, sole=LEATHER_DARK, cuff=None, cuff_drop=0.07, straps=(), clasp=None, laces=False, trim=None, seed=8, wide=0.0, cols=25, rows=22):
+def boots(s, colour, top=0.36, off=0.006, sole=LEATHER_DARK, cuff=None, cuff_drop=0.07, straps=(), clasp=None, laces=False, trim=None, seed=8, wide=0.0, cols=25, rows=22, drawn=False):
     p = s.patch(340, 460, colour)
     weave(p, seed, 0.06)
     v_ankle = 0.52
@@ -565,7 +587,10 @@ def boots(s, colour, top=0.36, off=0.006, sole=LEATHER_DARK, cuff=None, cuff_dro
         if trim:
             c.rect(0, 0.78, 1, 0.95, trim)
         else:
-            stitches(c, [(0, 0.85), (0.5, 0.85), (1, 0.85)], LEATHER_PALE, 0.005, 36)
+            if drawn:
+                c.rect(0, 0.9, 1, 1, SOLE)
+                pen(c, [[(0, 0.16), (0.5, 0.2), (1, 0.16)]], 5)
+            stitches(c, [(0, 0.78 if drawn else 0.85), (0.5, 0.78 if drawn else 0.85), (1, 0.78 if drawn else 0.85)], LEATHER_PALE, 0.005, 36)
         ys = np.array([top - 0.004, top + 0.008, top + 0.004, top - cuff_drop * 0.5, top - cuff_drop])
         aa, yy = np.meshgrid(angles(25), ys)
         o = np.array([out(top) - 0.001, out(top) + 0.004, out(top) + 0.012, out(top) + 0.014, out(top) + 0.017])[:, None]
@@ -626,12 +651,12 @@ def plain_clothes(s):
     shirt(s, LINEN, vee=0.07, lo=0.93)
     sleeves(s, LINEN, off=0.009, to=0.587, puff=0.006)
     s.collar(s.patch(240, 60, LINEN), lo=1.385, hi=1.418, r0=0.07, r1=0.066, gap=22)
-    legs(s, WOOL, puff=0.008)
+    trousers = legs(s, WOOL, puff=0.008)
     belt = s.patch(400, 40, LEATHER)
     s.belt(1.005, 0.03, 0.004, 0.009, belt)
     at, f = on_torso(0, 1.005, 0.014)
     s.buckle(at, f, 0.013, 0.015, s.plain(IRON, "metal"), trunk)
-    boots(s, LEATHER, top=0.2, laces=True)
+    drawn_folds(trousers, boots(s, BOOT, top=0.2, laces=True, sole=SOLE), 0.2)
     bare_hands(s)
 
 
@@ -648,7 +673,7 @@ def cloth_common(s):
     k = s.patch(860, 300, (MAIN, 194))
     weave(k, 13)
     pleats_paint(k, 9)
-    k.rect(0, 0.9, 1, 0.95, (TRIM, 176))
+    k.rect(0, 0.9, 1, 0.95, (TRIM, 176)).rect(0, 0.95, 1, 1, (MAIN, 112))
     s.skirt("skirt", 1.03, 0.40, k, s.plain((MAIN, 110)), flare=0.16, deep=0.011, cut=lambda a: 1 - 0.0 * a)
     sash = s.patch(500, 60, (TRIM, 184))
     sash.creases([([(0, 0.3), (0.5, 0.42), (1, 0.3)], 8), ([(0, 0.7), (0.5, 0.6), (1, 0.7)], 8)], 0.65, 3)
@@ -657,8 +682,9 @@ def cloth_common(s):
     hoodc = s.patch(300, 160, (MAIN, 180))
     folds_round(hoodc, 5, 8, 0.7, slant=0.2)
     s.hood(hoodc, s.plain((MAIN, 100)), 0.9)
-    legs(s, WOOL, puff=0.01)
-    boots(s, LEATHER, top=0.27, cuff=LEATHER_PALE, cuff_drop=0.045)
+    trousers = legs(s, WOOL, puff=0.01)
+    b = boots(s, BOOT, top=0.27, cuff=BOOT_CUFF, cuff_drop=0.045, straps=((0.15, 0),), clasp=s.plain(IRON, "metal"), sole=SOLE, drawn=True)
+    drawn_folds(trousers, b, 0.27)
     bare_hands(s)
 
 
@@ -784,7 +810,7 @@ def leather_common(s):
     for u in np.linspace(0, 1, 7)[1:-1]:
         seam(k, [(u, 0.05), (u, 0.5), (u, 1)], 0.45, 0.004)
         stitches(k, [(u + 0.008, 0.05), (u + 0.008, 0.95)], LEATHER_PALE, 0.0022, 16)
-    k.rect(0, 0.9, 1, 1, LEATHER_DARK)
+    k.rect(0, 0.9, 1, 1, LEATHER_DARK).rect(0, 0.875, 1, 0.892, (TRIM, 176))
     s.skirt("skirt", 1.03, 0.2, k, s.plain(LEATHER_DARK), span=(12, 348), off=0.014, flare=0.2, deep=0.003, rows=9, cols=57, swing=False, thick=0.005)
     scarf = s.patch(300, 120, (MAIN, 196))
     folds_round(scarf, 36, 7, 0.68, slant=0.25)
@@ -796,8 +822,9 @@ def leather_common(s):
     at, f = on_torso(0, 1.015, 0.026)
     s.buckle(at, f, 0.016, 0.018, iron, trunk)
     s.pouch(-62, 0.985, 0.028, (0.034, 0.036, 0.018), s.plain(LEATHER), iron)
-    legs(s, WOOL, puff=0.014)
-    boots(s, LEATHER, top=0.36, cuff=LEATHER_PALE, cuff_drop=0.06, straps=((0.16, 0),), clasp=iron)
+    trousers = legs(s, WOOL, puff=0.014)
+    b = boots(s, BOOT, top=0.36, cuff=BOOT_CUFF, cuff_drop=0.06, straps=((0.16, 0),), clasp=iron, sole=SOLE, drawn=True)
+    drawn_folds(trousers, b, 0.36)
     bracer(s, LEATHER, iron, 2, off=0.022)
     bare_hands(s)
 
@@ -997,7 +1024,7 @@ def leather_rare(s):
 def plate_front(s, p, lo, off, ridge, neck=0.075, thick=0.006, side=1.33):
     hi = lambda a: 1.385 - neck * np.exp(-((a / 26) ** 2)) - (1.385 - side) * np.exp(-(((np.abs(a) - 90) / 34) ** 2)) - 0.025 * np.exp(-(((180 - np.abs(a)) / 40) ** 2))
     bulge = lambda a, t: off + 0.009 * np.exp(-((a / 70) ** 2)) * np.sin(np.clip(t * 1.15, 0, 1) * math.pi) + ridge * np.exp(-((a / 5.0) ** 2)) * np.sin(np.clip(t, 0, 1) * math.pi) ** 0.6
-    g = s.wrap(lo, hi, bulge, p, rows=20, cols=81, thick=thick, lining=s.plain("#4a4d58"))
+    g = s.wrap(lo, hi, bulge, p, rows=20, cols=81, thick=thick, lining=s.plain("#3f454e"))
     return g
 
 
@@ -1017,7 +1044,7 @@ def greaves(s, make, gold, top=0.455, knee=True, off=0.016, ridge=0.006):
     y = np.linspace(top, 0.135, 14)
     aa, yy = np.meshgrid(a, y)
     o = off + ridge * np.exp(-((aa / 9) ** 2)) + 0.004 * smooth(0.2, 0.135, yy)
-    s.part.sheet(boot_point(aa * D, yy, o), 0.004, make(), leg, away=np.stack([leg_x(y), y, y * 0], 1), lining_patch=s.plain("#4a4d58"))
+    s.part.sheet(boot_point(aa * D, yy, o), 0.004, make(), leg, away=np.stack([leg_x(y), y, y * 0], 1), lining_patch=s.plain("#3f454e"))
     if gold:
         for h in (top, 0.135):
             s.part.tube(boot_point(a * D, np.full(27, h), off + 0.001 + (0.004 if h < 0.2 else 0)), 0.0032, gold, leg, sides=6, up=(0, 1, 0))
@@ -1048,7 +1075,7 @@ def tassets(s, make, gold, spans, top=1.0, long=0.17, off=0.026, layers=3):
             half[..., 1] = low
             share = 0.25 + 0.2 * k
             w = lambda q, share=share: {"hips": np.full(len(q), 1 - share), side: np.full(len(q), share)}
-            s.part.sheet(half, 0.004, make(k), w, away=(0, 0.92, 0), lining_patch=s.plain("#4a4d58"))
+            s.part.sheet(half, 0.004, make(k), w, away=(0, 0.92, 0), lining_patch=s.plain("#3f454e"))
             if gold:
                 s.part.tube(half[-1], 0.003, gold, w, sides=6, up=(0, 1, 0))
 
@@ -1066,23 +1093,23 @@ def plate_common(s):
     k = s.patch(860, 240, (MAIN, 180))
     weave(k, 53)
     pleats_paint(k, 12, 360, 0.66)
-    k.rect(0, 0.86, 1, 0.93, (TRIM, 170))
+    k.rect(0, 0.86, 1, 0.91, (TRIM, 170)).rect(0, 0.91, 1, 1, (MAIN, 104))
     s.skirt("skirt", 1.02, 0.27, k, s.plain((MAIN, 100)), off=0.02, flare=0.19, pleats=12, deep=0.008, rows=11, swing=False)
     p = s.patch(760, 330, IRON)
     metal(p, 1.0)
     rng = np.random.default_rng(54)
     for _ in range(14):
         u, v = rng.uniform(0.3, 0.7), rng.uniform(0.15, 0.9)
-        p.line([(u, v), (u + rng.uniform(-0.03, 0.03), v + rng.uniform(-0.04, 0.04))], 0.0022, "#7c828e")
-    p.rect(0, 0, 1, 0.045, "#7d8490").rect(0, 0.93, 1, 1, "#7d8490")
+        p.line([(u, v), (u + rng.uniform(-0.03, 0.03), v + rng.uniform(-0.04, 0.04))], 0.0022, "#4a535e")
+    p.rect(0, 0, 1, 0.045, "#525c68").rect(0, 0.93, 1, 1, "#525c68")
     for u in np.linspace(0.02, 0.98, 25):
-        p.dot(u, 0.965, 0.0045, "#c9ced8")
+        p.dot(u, 0.965, 0.0045, "#8d99a3")
     plate_front(s, p, 1.075, 0.018, 0.004)
 
     def cap(i):
         g = s.patch(420, 90, IRON)
         metal(g)
-        return g.rect(0, 0.86, 1, 1, "#7d8490")
+        return g.rect(0, 0.86, 1, 1, "#525c68")
 
     pauldrons(s, cap, ((0, 62, 0.086), (50, 84, 0.089)))
     belt = s.patch(500, 48, LEATHER_DARK)
@@ -1093,16 +1120,16 @@ def plate_common(s):
     s.pouch(-64, 0.99, 0.034, (0.032, 0.034, 0.018), s.plain(LEATHER), iron)
     for m in (1, -1):  # shoulder straps of the breastplate
         s.strap([(34 * m, 1.352), (52 * m, 1.378), (90 * m, 1.388), (130 * m, 1.372)], 0.03, 0.005, 0.02, s.plain(LEATHER_DARK), n=12)
-    legs(s, WOOL, puff=0.024)
-    boots(s, LEATHER_DARK, top=0.34, straps=((0.2, 0), (0.29, 0)))
+    trousers = legs(s, WOOL, puff=0.024)
+    drawn_folds(trousers, boots(s, BOOT, top=0.34, straps=((0.2, 0), (0.29, 0)), sole=SOLE), 0.34)
 
     def shin():
         g = s.patch(220, 240, IRON)
         metal(g)
-        return g.rect(0, 0, 1, 0.05, "#7d8490").rect(0, 0.95, 1, 1, "#7d8490")
+        return g.rect(0, 0, 1, 0.05, "#525c68").rect(0, 0.95, 1, 1, "#525c68")
 
     greaves(s, shin, None, top=0.42, knee=False, ridge=0.004)
-    bracer(s, IRON, iron, 2, off=0.023, trim="#7d8490")
+    bracer(s, IRON, iron, 2, off=0.023, trim="#525c68")
     gloves(s, LEATHER)
 
 
@@ -1201,7 +1228,7 @@ def plate_rare(s):
     a = np.linspace(-105, 125, 23)
     y = np.linspace(0.76, 0.565, 9)
     aa, yy = np.meshgrid(a, y)
-    s.part.sheet(leg_point(aa * D, yy, 0.015 + 0.005 * np.exp(-((aa / 9) ** 2))), 0.004, cu, "leftUpperLeg", away=np.stack([leg_x(y), y, y * 0], 1), lining_patch=s.plain("#4a4d58"))
+    s.part.sheet(leg_point(aa * D, yy, 0.015 + 0.005 * np.exp(-((aa / 9) ** 2))), 0.004, cu, "leftUpperLeg", away=np.stack([leg_x(y), y, y * 0], 1), lining_patch=s.plain("#3f454e"))
     s.part.mirror(m)
     b = boots(s, STEEL, top=0.3, off=0.009, sole=deep)
     metal(b, 1.0)
