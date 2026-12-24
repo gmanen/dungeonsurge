@@ -277,7 +277,12 @@ void slabs(int seed, bool givenUp) {
   height.w = in_ > 0.5 ? 0.0 : ground;
 }
 
-float big(ivec2 c, int seed) { return pow(hash(c, seed + 3), 2.0) * 0.42; }
+/** How much room a cobble takes from its neighbours: some are large, and those lie in groups. */
+float big(ivec2 c, int seed) {
+  float some = pow(hash(c, seed + 3), 2.0) * 0.42;
+  float group = noise((vec2(c) + 0.5) / vec2(22.0, 26.0), ivec2(5), seed + 4);
+  return hash(c, seed + 11) < 0.08 + 0.4 * smoothstep(0.5, 0.62, group) ? 0.75 + 0.75 * hash(c, seed + 12) : some;
+}
 
 /** Small stones set close, their heads trodden round and smooth; here and there one is gone. */
 void cobbles() {
@@ -294,7 +299,7 @@ void cobbles() {
   float least = 99.0;
   float edge = 99.0;
   for (int pass = 0; pass < 2; pass++)
-    for (int b = -2; b <= 2; b++) for (int a = -2; a <= 2; a++) {
+    for (int b = -3; b <= 3; b++) for (int a = -3; a <= 3; a++) {
       ivec2 c = wrap(i + ivec2(a, b), n);
       vec2 r = vec2(a, b) + 0.5 + vec2((c.y & 1) == 0 ? 0.25 : -0.25, 0.0)
         + (vec2(hash(c, seed), hash(c, seed + 1)) - 0.5) * vec2(0.5, 0.42) - f;
@@ -454,6 +459,8 @@ const vec3 WARM = vec3(0.86, 0.78, 0.7);
 const vec3 SAND = vec3(0.9, 0.8, 0.69);
 const vec3 DUSK = vec3(0.81, 0.75, 0.7);
 const vec3 EARTH = vec3(0.3, 0.255, 0.225);
+/** Where it lies open, and not only in the joints, it must not look like a hole. */
+const vec3 OPEN_EARTH = vec3(0.56, 0.45, 0.37);
 const vec3 MOSS = vec3(0.29, 0.28, 0.2);
 /** Of the drawn lines: a dark brown, never black. */
 const vec3 INK = vec3(0.2, 0.15, 0.14);
@@ -505,12 +512,14 @@ void main() {
     c *= 0.96 + fbm(at, 40, 730, 2) * 0.08;
     // Broken faces are raw: cleaner and a touch warmer.
     c = mix(c, c * vec3(1.05, 0.97, 0.9), w.w);
-    c = mix(c, EARTH * (0.8 + h.w * 0.35) * (kind == 2 ? vec3(1.0, 1.05, 1.1) : vec3(1.0)), 1.0 - w.x);
+    c = mix(c, (kind == 7 ? OPEN_EARTH * 0.8 : kind == 8 ? OPEN_EARTH * 0.98 : EARTH) * (0.8 + h.w * 0.35) * (kind == 2 ? vec3(1.0, 1.05, 1.1) : vec3(1.0)), 1.0 - w.x);
     c = mix(c, INK, h.y * 0.85);
     c = mix(c, MOSS * (0.7 + 0.5 * h.x), h.z * 0.7);
     // Trodden smooth on top, dull below.
     rough = mix(0.95, 0.6 + 0.25 * blot, w.x * ramp(0.55, 0.85, h.x));
   }
+  // What lies lower than the stones is not all in their shade.
+  if (kind >= 7) hollow *= mix(0.4, 1.0, w.x);
   c = mix(c, c * vec3(0.44, 0.38, 0.4), hollow);
   c = mix(c, min(vec3(1.0), c * 1.22 + 0.03), rim * (kind == 4 ? 0.8 : 0.62));
   color = vec4(clamp(c, 0.0, 1.0), h.x);
