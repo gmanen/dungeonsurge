@@ -280,7 +280,7 @@ def past_jaw(h, points, width, **how):
 
 def hair():
     """Parted in the middle of nowhere special and simply left to grow: straight, heavy, to the small of her back."""
-    h = Hair("hair:isolde", 9, ring=0.186, cap=0.78).cap(0.007, line=hairline).drawn(180, 8, lift=30)
+    h = Hair("hair:isolde", 9, ring=0.186, cap=0.78).cap(0.007, line=hairline).drawn(186, 4, lift=16)
     how = dict(root=0.45, belly=0.40, thick=0.26, cup=0.26, fine=2.2, sides=8)
     # Three chains behind, so that it follows her in one sheet, not strand by strand.
     fall = lambda x: np.array([[x * 0.55, CHIN + 0.080, -0.128], [x * 0.85, 1.440, -0.172], [x, 1.330, -0.196], [x * 1.05, 1.200, -0.196], [x * 1.08, 1.080, -0.198], [x * 1.05, 0.965, -0.206]])
@@ -318,8 +318,8 @@ def hair():
     for i, (a, end) in enumerate(((169, 1.010), (-169, 0.985), (148, 1.040), (-148, 1.020), (129, 1.09), (-129, 1.08))):
         long_(a, end, 0.030, (2, 0, 1)[i % 3], off=0.010, n=30)
     # Narrow ones that lie on the sheet, each with an end of its own.
-    for i, (a, end) in enumerate(((174, 0.900), (163, 0.995), (-164, 0.915), (-152, 1.060), (143, 0.960), (-133, 0.970), (125, 1.120), (-126, 1.020))):
-        long_(a, end, 0.0135, (1, 3, 0)[i % 3], off=0.019, n=26)
+    for i, (a, end) in enumerate(((172, 0.915), (-160, 0.940), (146, 0.985), (-134, 1.010))):
+        long_(a, end, 0.0200, (1, 3, 0)[i % 3], off=0.017, n=26)
     # The sides, tucked behind the ears and carried back.
     for m in (-1, 1):
         for a0, a1, end, w, skin in ((62, 122, 1.200, 0.040, 2), (84, 116, 1.260, 0.040, 1), (36, 104, 1.330, 0.036, 1), (56, 110, 1.250, 0.034, 0)):
@@ -337,10 +337,8 @@ def hair():
     # Narrow ones between them.
     for a_, end, wd, bend, skin in ((-46, 0.104, 0.0100, -12, 3), (-24, 0.136, 0.0095, -14, 3), (40, 0.120, 0.0100, 13, 3)):
         h.blade([(8 + (a_ - 8) * 0.40, 0.221, 0.013), (8 + (a_ - 8) * 0.82, 0.207, 0.033), (a_, 0.175, 0.037), (a_ + bend * 0.8, end + 0.018, 0.033), (a_ + bend * 1.8, end, 0.028)], wd, n=20, root=0.35, belly=0.46, thick=0.32, cup=0.25, skin=skin, fine=1.5, sides=6)
-    h.points().loose([
+    h.points(most=0.028).loose([
         ([(-30, 0.200, 0.038), (-62, 0.150, 0.042), (-78, 0.090, 0.040), (-80, 0.030, 0.040)], 0.9),
         ([(40, 0.200, 0.038), (68, 0.146, 0.042), (80, 0.086, 0.040), (84, 0.022, 0.042)], 0.9),
-        ([(-70, 0.226, 0.030), (-104, 0.196, 0.044), (-128, 0.150, 0.050), (-140, 0.100, 0.056)], 0.8),
-        ([(80, 0.226, 0.030), (112, 0.192, 0.044), (134, 0.146, 0.050), (146, 0.096, 0.056)], 0.8),
     ], past="woman")
     return h
