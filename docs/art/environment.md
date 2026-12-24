@@ -75,7 +75,8 @@ It writes `public/props/worn.glb`; a model uses a prop with `b.worn(name)`.
 ## Setting out a room (`packages/content/data/rooms.json`)
 
 A room template with `furniture` is set out by hand; the others get props at
-random. The old archive and the store room show how.
+random. The old archive and the goblin den show how. The pieces that carry a
+room's story are in `scene/models/stories.ts`.
 
 - One story spot, and eight to twelve pieces in all. The archive's is a lectern
   in the daylight; the store room's is a pot over the embers and
@@ -88,9 +89,14 @@ random. The old archive and the store room show how.
   that hangs in the wall there is lost, so none of those may carry the room. The
   tests keep every hex within reach.
 - Give each room its own light, or they all look like one: the archive has a pale
-  shaft and high lamps, the store room a red fire on the floor and nothing else.
-  A flame with `embers` gives that red; `reach` says how far, where its size does not.
+  shaft and high lamps, the store room a red fire on the floor, the goblin den one
+  high fire, the drowned hall pale mushrooms. A flame's `hue` (`embers`, `pale`)
+  gives such a colour; `reach` says how far, where its size does not.
 - Daylight comes with a prop (`daylight` in its model), at most one in a room.
+- Leave a hex free in front of the story spot: people stand there and hide it.
+  Give it its own small light, too.
+- Where monsters live, keep the middle clear, and put the furniture behind them.
+- Look at it alone first: `/look/?scene=<room id>`.
 - Walk into it in a real run with several seeds before calling it done. A room
   alone on the look page has fewer lamps than one with a party in it.
 

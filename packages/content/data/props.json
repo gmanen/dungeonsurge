@@ -436,5 +436,81 @@
     "interests": ["containers"],
     "glyph": "\u25a3",
     "color": "#9b6b3f"
+  },
+  {
+    "id": "chief-seat",
+    "name": "chief's seat",
+    "description": "A crate, some fence, somebody's shield. The chief finds it splendid.",
+    "model": "chief-seat",
+    "blocksMove": true,
+    "blocksSight": false,
+    "interests": ["curios", "shiny"],
+    "glyph": "\u2656",
+    "color": "#8a6a3c"
+  },
+  {
+    "id": "bonfire",
+    "name": "bonfire",
+    "description": "Burning high. Nobody here expects to be told off for it.",
+    "model": "bonfire",
+    "blocksMove": true,
+    "blocksSight": false,
+    "warm": true,
+    "light": {
+      "radius": 4
+    },
+    "interests": ["stones"],
+    "glyph": "\u2668",
+    "color": "#ff9a3c"
+  },
+  {
+    "id": "still-water",
+    "name": "still water",
+    "description": "Black and flat. The footprints that go in do not come out.",
+    "model": "still-water",
+    "blocksMove": false,
+    "blocksSight": false,
+    "interests": ["stones"],
+    "glyph": "\u2248",
+    "color": "#27504f"
+  },
+  {
+    "id": "glowcaps",
+    "name": "pale caps",
+    "description": "Mushrooms that shine a little, for nobody.",
+    "model": "glowcaps",
+    "blocksMove": false,
+    "blocksSight": false,
+    "light": {
+      "radius": 2
+    },
+    "interests": ["curios"],
+    "glyph": "\u2663",
+    "color": "#9fe8d2"
+  },
+  {
+    "id": "left-packs",
+    "name": "packs",
+    "description": "Two packs, one lantern, and a meal for one.",
+    "model": "left-packs",
+    "blocksMove": true,
+    "blocksSight": false,
+    "light": {
+      "radius": 2
+    },
+    "interests": ["containers"],
+    "glyph": "\u25a3",
+    "color": "#8c7a58"
+  },
+  {
+    "id": "tally",
+    "name": "tally",
+    "description": "Somebody counted the days here.",
+    "model": "tally",
+    "blocksMove": true,
+    "blocksSight": false,
+    "interests": [],
+    "glyph": "\u2263",
+    "color": "#c4b8a4"
   }
 ]

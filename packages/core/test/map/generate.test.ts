@@ -296,7 +296,7 @@ describe("what stands in the dungeon", () => {
     for (const seed of SEEDS) {
       const { map } = dungeon(seed);
       for (const room of rooms(map)) {
-        const furniture = index.rooms.get(room.template)!.furniture;
+        const { furniture, camp, chest } = index.rooms.get(room.template)!;
         if (!furniture) continue;
         const spots = furniture.map((f) => ({
           prop: f.prop,
@@ -305,7 +305,9 @@ describe("what stands in the dungeon", () => {
         const there = map.props.filter((p) =>
           spots.some((s) => s.prop === p.prop && hexDistance(s.hex, p.hex) <= 1),
         );
-        const inRoom = map.props.filter((p) => roomAt(map, p.hex)?.id === room.id);
+        const inRoom = map.props.filter(
+          (p) => roomAt(map, p.hex)?.id === room.id && p.prop !== camp && p.prop !== chest?.prop,
+        );
         for (const p of inRoom) expect(there).toContain(p);
         pieces += there.length;
         asked += furniture.length;

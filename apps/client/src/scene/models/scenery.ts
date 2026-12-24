@@ -129,13 +129,15 @@ export class SceneryBuilder {
   }
 }
 
+/** What a light looks like when it is no plain flame: red embers, or pale caps that glow in the dark. */
+export type Hue = "embers" | "pale";
+
 export interface Flame {
   at: readonly [number, number, number];
   size: number;
   /** Behind glass: the model shows it burn, the scene adds only its light. */
   covered?: boolean;
-  /** Burnt down to red embers: little flame, a deep red light. */
-  embers?: boolean;
+  hue?: Hue;
   /** How far its light reaches, in hexes, where its size does not tell. */
   reach?: number;
 }
