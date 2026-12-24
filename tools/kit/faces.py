@@ -387,7 +387,16 @@ FACES = {
 
 
 # How far the skin goes back between the lips, in metres: seen from the side, the outline opens there.
-OPENS = {"oh": 0.0085, "wince": 0.0080, "glad": 0.0060, "set": 0.0025}
+OPENS = {"oh": 0.0085, "wince": 0.0080, "glad": 0.0060, "set": 0.0025, "snarl": 0.0040, "shout": 0.0085}
+# How somebody looks in a fight, where it is not the clenched teeth of `set`: pressed together, bared on one side, a shout.
+EFFORT = {
+    "pressed": ("aldric", "ilse", "isolde", "maren", "orwen", "shade"),
+    "snarl": ("brakk", "veska", "rhosyn", "corvin", "finch"),
+    "shout": ("rurik", "ysolt", "wren", "quill", "tomas"),
+}
+for _mouth, _who in EFFORT.items():
+    for _name in _who:
+        FACES[_name]["effort"] = {"mouth": _mouth, **FACES[_name].get("effort", {})}
 RARE = ("surprised", "worried")  # only faces whose eyes are drawn in depth show these
 
 
@@ -821,10 +830,16 @@ def paint(look, shut=False, mood=None, close=False, apart=False):
         # Closed and not at rest: a line that wavers, its ends down.
         c.lay(c.shape(stroke([(-0.0096, 0.0354), (-0.0050, 0.0374), (0.0006, 0.0369), (0.0052, 0.0377), (0.0098, 0.0358)], [0.0003, 0.0013, 0.0015, 0.0013, 0.0003])), (74, 74, 74), SKIN)
         c.lay(c.shape(stroke([(-0.0036, 0.0312), (0, 0.0316), (0.0036, 0.0312)], [0.0002, 0.0010, 0.0002])), (150, 150, 150), SKIN, 0.6)
-    elif f["mouth"] in ("set", "wince", "glad"):
+    elif f["mouth"] == "pressed":
+        # Lips pressed together: a short hard line, its ends pulled down, and the lower lip pushed up under it.
+        c.lay(c.shape(stroke([(-0.0098, 0.0357), (-0.0060, 0.0374), (0.0004, 0.0378), (0.0064, 0.0375), (0.0104, 0.0360)], [0.0004, 0.0017, 0.0020, 0.0017, 0.0004])), (62, 62, 62), SKIN)
+        c.lay(c.shape(stroke([(-0.0050, 0.0316), (0, 0.0322), (0.0050, 0.0316)], [0.0002, 0.0014, 0.0002])), (128, 128, 128), SKIN, 0.8)
+    elif f["mouth"] in ("set", "wince", "glad", "snarl", "shout"):
         # An open mouth: its upper line bends one way and its lower another; dark inside, teeth above, a tongue below.
         top, low, teeth = {
             "set": ([(-0.0138, 0.0376), (-0.0058, 0.0389), (0.0060, 0.0388), (0.0142, 0.0374)], [(0.0094, 0.0322), (-0.0090, 0.0323)], 1.0),
+            "snarl": ([(-0.0104, 0.0366), (-0.0050, 0.0380), (0.0060, 0.0396), (0.0136, 0.0418)], [(0.0112, 0.0336), (-0.0052, 0.0344)], 0.8),
+            "shout": ([(-0.0112, 0.0378), (-0.0052, 0.0394), (0.0056, 0.0394), (0.0116, 0.0376)], [(0.0086, 0.0270), (-0.0082, 0.0270)], 0.30),
             "wince": ([(-0.0150, 0.0356), (-0.0066, 0.0390), (0.0048, 0.0382), (0.0134, 0.0352)], [(0.0082, 0.0306), (-0.0096, 0.0306)], 0.62),
             "glad": ([(-0.0132, 0.0410), (-0.0054, 0.0381), (0.0058, 0.0381), (0.0140, 0.0416)], [(0.0062, 0.0322), (-0.0050, 0.0322)], 0.34),
         }[f["mouth"]]
@@ -879,7 +894,7 @@ def painted(p):
 
 # What the mouth and the nose look like from the side, over the everyday paint: `side_part`.
 ACROSS = [(-0.0110, 0.0815), (0.0110, 0.0815), (0.0110, 0.0700), (-0.0110, 0.0700)]  # where a scar runs over the nose
-CLOSED = ("soft", "still", "calm", "uneasy")
+CLOSED = ("soft", "still", "calm", "uneasy", "pressed")
 
 
 def seen_from_side(f):
@@ -900,7 +915,7 @@ def seen_from_side(f):
     if closed:
         c.lay(c.shape(disc(0, 0.0313, 0.0062, 0.0018)), skin, SKIN)
         c.lay(c.shape([(-0.0175, 0.0340), (-0.0012, 0.0340), (-0.0012, 0.0440), (-0.0175, 0.0440)]), skin, SKIN)
-    if f["mouth"] == "uneasy":
+    if f["mouth"] in ("uneasy", "pressed"):
         c.lay(c.shape(disc(0, 0.0364, 0.0132, 0.0040)), skin, SKIN)
     if f.get("cut"):
         c.alpha.paste(0, c.shape(ACROSS))
@@ -910,7 +925,7 @@ def seen_from_side(f):
     if not closed:
         return c
     # Where the line of the front ends.
-    tip = {"soft": f.get("smile", 0), "uneasy": -0.0018, "still": 0.0009 + f.get("smirk", 0) / 2, "calm": 0.0013 + f.get("smile", 0)}[f["mouth"]]
+    tip = {"soft": f.get("smile", 0), "uneasy": -0.0018, "pressed": -0.0016, "still": 0.0009 + f.get("smirk", 0) / 2, "calm": 0.0013 + f.get("smile", 0)}[f["mouth"]]
     wide = {"still": 0.0106, "calm": 0.0116}.get(f["mouth"], 0.0112) * f.get("wide", 1)
     # They run on past the middle, or full lips show where they end.
     way = [(-0.0050, 0.0380), (0, 0.0376), (wide * 0.5, 0.0377 + tip * 0.28), (wide * 1.02, 0.0379 + tip * 0.95)]
