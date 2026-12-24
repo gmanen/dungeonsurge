@@ -408,7 +408,8 @@ and at the front: the party starts there, and the floor's edge must be seen.
 
 ## The town (`packages/content/data/town.json`)
 
-Open it with `?town` (`?town=evening` for the other light). It is a fixed plan, not a generated one.
+Open it with "Visit the city" on the start screen, or `?town` (`?town=evening` for the other light).
+It is a fixed plan, not a generated one.
 
 - **The plan.** Every place is `[right, away]` as the camera sees it, from the middle of the
   dungeon's entrance; `turn` is how many degrees a front looks to the right. To move, add or remove a

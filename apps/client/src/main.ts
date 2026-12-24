@@ -142,6 +142,7 @@ async function boot(
         if (model.kind === "run") void startRun();
         else void showFight();
       },
+      onTown: () => void showTown(),
       onWardrobe: () => showWardrobe(),
       onCompanion: introduce,
       onEditor: () => showEditor(),

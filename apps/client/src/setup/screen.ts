@@ -60,6 +60,8 @@ export interface SetupScreenOptions {
   notes: string[];
   onChange(model: SetupModel): void;
   onStart(model: SetupModel): void;
+  /** Opens the city, for the party chosen here. */
+  onTown(): void;
   /** Opens the character test. */
   onWardrobe(): void;
   /** A companion from the data has been picked. */
@@ -682,6 +684,22 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
           },
           autoBox,
           " Auto",
+        ),
+        h(
+          "button",
+          {
+            title:
+              "Walk about the first corner of the city with this party, and down into the dungeon",
+            attrs: { type: "button", id: "town" },
+            on: {
+              click: (e) => {
+                // It takes a moment to come: once is enough.
+                (e.currentTarget as HTMLButtonElement).disabled = true;
+                options.onTown();
+              },
+            },
+          },
+          "Visit the city (first look)",
         ),
         h(
           "button",

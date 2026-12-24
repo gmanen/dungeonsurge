@@ -30,6 +30,8 @@
  *  8. feedback: with the storage that Claude lends the page, a note about
  *     something clicked in a run, which stands still meanwhile, and one in
  *     the data editor. Without that storage there is no trace of it.
+ *  9. city, from the setup screen: back out of it, in again, down the stair on
+ *     the keys, and through the door into a dungeon run.
  *
  * `SMOKE_ONLY=run` (any part of a pass's name) runs only the passes that match.
  * `SMOKE_SHOTS=dir` saves screenshots of a fight and of a run there.
@@ -1344,6 +1346,36 @@ async function feedback(page, origin) {
   step("a note about an item, the list of both, and an answer to the first");
 }
 
+/** Pass 9: the city, from the setup screen to the dungeon's door. */
+async function city(page, origin) {
+  await page.goto(`${origin}/`);
+  await expectSetup(page);
+  const enter = async () => {
+    await page.click("#town");
+    await until(page, () => window.__ds.town !== null, null, "the city did not open");
+  };
+  await enter();
+  await page.click('[data-town="back"]');
+  await expectSetup(page);
+  step("the city opened from the setup screen, and left again");
+  await enter();
+  check(!(await page.isVisible('[data-town="dungeon"]')), "the way in is offered in the square");
+  await shot(page, "city");
+  // From where the party arrives, the stair lies straight away from the camera.
+  await page.keyboard.down("ArrowUp");
+  await page.waitForSelector('[data-town="dungeon"]', { state: "visible", timeout: 3 * TIMEOUT });
+  await page.keyboard.up("ArrowUp");
+  await shot(page, "city-door");
+  step("down the stair to the dungeon's door");
+  await page.click('[data-town="dungeon"]');
+  await until(page, () => window.__ds.screen === "run", null, "the door did not lead to a run");
+  check(
+    (await page.evaluate(() => window.__ds.town)) === null,
+    "the city is still open in the run",
+  );
+  step("a dungeon run through the door");
+}
+
 async function main() {
   check(existsSync(join(DIST, "index.html")), `no build in ${DIST}: run "vite build" first`);
   const server = await serve();
@@ -1365,6 +1397,7 @@ async function main() {
       ["dungeon run", dungeonRun],
       ["data editor", dataEditor],
       ["feedback", feedback],
+      ["city", city],
     ].filter(([name]) => !process.env.SMOKE_ONLY || name.includes(process.env.SMOKE_ONLY));
     for (const [name, pass] of passes) {
       console.log(`smoke: ${name}`);
