@@ -178,7 +178,7 @@ FACES = {
     "shade": dict(x=0.0382, y=0.0945, eyes="hawk", mouth="still", nose="drawn", brows=(30, 8, -14), smirk=-0.0004, wide=1.1, blush=0.0),
     "anselma": dict(x=0.0376, y=0.0935, eyes="mild", mouth="calm", smile=0.0026, wide=1.5, nose="drawn", brows=(-10, 14, 16), blush=0.14, lines="kind"),
     "veska": dict(x=0.0378, y=0.0935, eyes="sure", mouth="still", nose="drawn", brows=(48, 6, -14), smirk=0.0022, wide=1.15, blush=0.0),
-    "ysolt": dict(x=0.0378, y=0.0935, eyes="warm", mouth="smile", nose="drawn", brows=(20, 2, 4), smirk=0.0030, wide=1.2, blush=0.2),
+    "ysolt": dict(x=0.0378, y=0.0935, eyes="warm", mouth="soft", nose="drawn", brows=(16, 4, 4), smile=0.0035, wide=1.22, lid=5, rise=8, blush=0.16),
     "aldric": dict(x=0.0360, y=0.0940, eyes="knight", mouth="still", nose="strong", lines="lean", brows=(26, -6, -2), smirk=0.0, wide=1.55, blush=0.0),
     "tomas": dict(x=0.0384, y=0.0940, eyes="steady", mouth="still", nose="drawn", brows=(22, 2, 4), smirk=0.0010, wide=1.3, blush=0.0),
     "rurik": dict(x=0.0372, y=0.0942, eyes="bold", mouth="calm", smile=0.0036, nose="strong", brows=(30, 16, -4), rise=26, wide=1.55, blush=0.0, cut=True),
@@ -438,7 +438,7 @@ def paint(look, shut=False, mood=None):
         top, low, teeth = {
             "set": ([(-0.0098, 0.0372), (-0.0040, 0.0386), (0.0044, 0.0384), (0.0104, 0.0362)], [(0.0060, 0.0332), (-0.0052, 0.0338)], 1.0),
             "wince": ([(-0.0104, 0.0350), (-0.0046, 0.0384), (0.0034, 0.0376), (0.0096, 0.0354)], [(0.0052, 0.0312), (-0.0062, 0.0310)], 0.42),
-            "glad": ([(-0.0112, 0.0404), (-0.0046, 0.0380), (0.0050, 0.0380), (0.0122, 0.0412)], [(0.0052, 0.0326), (-0.0040, 0.0326)], 0.34),
+            "glad": ([(-0.0132, 0.0410), (-0.0054, 0.0381), (0.0058, 0.0381), (0.0140, 0.0416)], [(0.0062, 0.0322), (-0.0050, 0.0322)], 0.34),
         }[f["mouth"]]
         inside = c.shape(np.vstack([spline(top, 30), spline([top[-1], *low, top[0]], 30)]))
         c.lay(inside, "#6e2a33")
@@ -457,22 +457,29 @@ def paint(look, shut=False, mood=None):
         for m in (-1, 1):
             c.lay(c.shape(stroke([(m * 0.0102 * f.get("wide", 1), end + (f.get("smirk", 0) if m > 0 else 0)), (m * 0.0050 * f.get("wide", 1), 0.0383), (0.0, 0.0376)], [0.0004, 0.0014, 0.0007])), (74, 74, 74), SKIN)
         c.lay(c.shape(stroke([(-0.0042, 0.0312), (0, 0.0308), (0.0042, 0.0312)], [0.0002, 0.0010, 0.0002])), (150, 150, 150), SKIN, 0.6)
+    elif f["mouth"] == "soft":
+        # Closed and at ease: one thin line, nearly level, that rises a little (`smile`) and fades out before its corners could curl.
+        wide, tip = 0.0112 * f.get("wide", 1), f.get("smile", 0)
+        c.lay(c.shape(stroke([(-wide, 0.0379 + tip * 0.8), (-wide * 0.5, 0.0377 + tip * 0.26), (0, 0.0376), (wide * 0.5, 0.0377 + tip * 0.30), (wide, 0.0379 + tip)], [0.0002, 0.0012, 0.0015, 0.0012, 0.0002])), (78, 78, 78), SKIN)
+        c.lay(c.shape(stroke([(-0.0040, 0.0315), (0, 0.0311), (0.0040, 0.0315)], [0.0002, 0.0010, 0.0002])), (150, 150, 150), SKIN, 0.6)
     elif f["mouth"] == "firm":
         c.lay(c.shape(stroke([(-corner * 0.8, 0.0377), (-0.003, 0.0369), (0.006, 0.0374), (corner * 0.86, 0.0403)], [0.0007, 0.0014, 0.0013, 0.0006])), (70, 70, 70), SKIN)
         c.lay(c.shape(stroke([(-0.005, 0.0310), (0, 0.0303), (0.005, 0.0310)], [0.0002, 0.001, 0.0002])), (150, 150, 150), SKIN, 0.7)
     else:
         c.lay(c.shape(stroke([(-corner * 0.66 * f.get("wide", 1), 0.0387 + f.get("smile", 0)), (-0.003, 0.0374), (0.003, 0.0374), (corner * 0.7 * f.get("wide", 1), 0.0392 + f.get("smile", 0))], [0.0003, 0.0012, 0.0012, 0.0003])), line, SKIN)
         c.lay(c.shape(stroke([(-0.005, 0.0317), (0, 0.0311), (0.005, 0.0317)], [0.0002, 0.001, 0.0002])), (155, 155, 155), SKIN, 0.7)
-    if EYES.get(f.get("eyes"), {}).get("fine") and f["mouth"] in ("still", "calm", "smile"):
+    if EYES.get(f.get("eyes"), {}).get("fine") and f["mouth"] in ("still", "soft", "calm", "smile"):
         # From the side only the corner of the mouth is left to see: a short dark line there.
         for m in (-1, 1):
             if f["mouth"] == "still":
                 x, y = 0.0102 * f.get("wide", 1), end + (f.get("smirk", 0) if m > 0 else 0)
+            elif f["mouth"] == "soft":
+                x, y = wide * 0.96, 0.0379 + tip * (0.95 if m > 0 else 0.75)
             elif f["mouth"] == "calm":
                 x, y = corner * 0.68 * f.get("wide", 1), 0.0389 + f.get("smile", 0)
             else:
                 x, y = corner * 0.85, 0.0419
-            c.lay(c.shape(stroke([(m * (x - 0.0036), y + (0.0 if f["mouth"] == "still" else -0.0010)), (m * (x - 0.0006), y), (m * (x + 0.0013), y + (0.0002 if f["mouth"] == "still" else 0.0010))], [0.0003, 0.0015, 0.0004])), (52, 52, 52), SKIN)
+            c.lay(c.shape(stroke([(m * (x - 0.0036), y + (0.0 if f["mouth"] == "still" else -0.0010)), (m * (x - 0.0006), y), (m * (x + 0.0013), y + (0.0002 if f["mouth"] == "still" else 0.0 if f["mouth"] == "soft" else 0.0010))], [0.0003, 0.0007 if f["mouth"] == "soft" else 0.0015, 0.0004])), (52, 52, 52), SKIN)
     small = [i.resize(OUT, Image.Resampling.LANCZOS) for i in (c.rgb, c.mask, c.alpha)]
     return small
 
