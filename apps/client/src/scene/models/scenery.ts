@@ -175,7 +175,7 @@ export const CLOTH = "#a02c34";
 export const chunk = (salt: number, flat = 0.62, detail = 3): BufferGeometry =>
   boulder(salt, flat, detail);
 
-const RUBBLE = [WARM_STONE, STONE, WARM_STONE, "#a0968c"] as const;
+const RUBBLE = ["#7d6f62", "#746b63", "#85766a", "#6c645d"] as const;
 
 export const stones = (
   b: SceneryBuilder,

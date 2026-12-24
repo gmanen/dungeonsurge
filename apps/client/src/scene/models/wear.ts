@@ -5,7 +5,8 @@
  * Things on the floor lie around the origin; things on a wall have its
  * surface at z = 0 and the room towards +z.
  */
-import { ball, box, limb, put, scatter, type Triple } from "../shapes.ts";
+import { box, scatter, type Triple } from "../shapes.ts";
+import { rope } from "./craft.ts";
 import {
   DARK_OAK,
   PALE_WOOD,
@@ -14,6 +15,7 @@ import {
   bone,
   chunk,
   moss,
+  sheet,
   skull,
   stain,
   stones,
@@ -97,24 +99,52 @@ export const WALL_WEAR: readonly PropModel[] = [
     },
   },
   {
-    // Roots that found a way through.
+    // Roots that found a way through, and ivy that followed them down.
     build(b) {
+      const leaf = (at: Triple, size: number, turn: number, color: string): void => {
+        const point = (x: number, y: number, z = 0): Triple => [
+          at[0] + (Math.cos(turn) * x - Math.sin(turn) * y) * size,
+          at[1] + (Math.sin(turn) * x + Math.cos(turn) * y) * size,
+          at[2] + z * size,
+        ];
+        // Three lobes, folded along the middle.
+        const rim = [
+          [-0.14, 0.12],
+          [-0.5, 0.08],
+          [-0.3, -0.24],
+          [0, -0.85],
+          [0.3, -0.24],
+          [0.5, 0.08],
+          [0.14, 0.12],
+        ] as const;
+        const points: Triple[] = [];
+        for (let k = 0; k + 1 < rim.length; k++) {
+          const [a, c] = [rim[k]!, rim[k + 1]!];
+          points.push(point(0, 0, 0.12), point(a[0], a[1]), point(c[0], c[1]));
+        }
+        b.add("plain", sheet(points, [Math.sin(turn) * 0.3, 0.25, 0.92]), color);
+      };
       for (let r = 0; r < 5; r++) {
-        let at: Triple = [(r - 2) * 0.15, 2.4, 0.03];
-        const n = 4 + Math.floor(scatter(r, 461) * 4);
-        for (let i = 0; i < n; i++) {
-          const lean = (scatter(i, r, 462) - 0.5) * 0.9;
-          const l = 0.24;
-          const thick = 0.03 * (1 - i / (n + 1));
-          b.add("plain", limb(thick, thick * 0.8, l, 5), "#5e4a34", { at, turn: [0, 0, lean] });
-          at = [at[0] + Math.sin(lean) * l, at[1] - Math.cos(lean) * l, at[2]];
-          if (scatter(i, r, 463) < 0.45)
-            b.add(
-              "plain",
-              put(ball(0.06, 6), { scale: [1.2, 0.8, 0.4] }),
-              i % 2 ? "#4f5138" : "#5c5c40",
-              { at },
-            );
+        const long = 0.75 + scatter(r, 461) * 1.05;
+        const way = (t: number): Triple => [
+          (r - 2) * 0.13 + Math.sin(t * 5 + r * 1.7) * 0.07 * t + (r - 2) * t * 0.05,
+          2.42 - t * long,
+          0.03 + Math.sin(t * 9 + r) * 0.008,
+        ];
+        const steps = Array.from({ length: 8 }, (_, k) => way(k / 7));
+        b.add("plain", rope(steps, 0.013 + scatter(r, 464) * 0.009), r % 2 ? "#54432f" : "#4a3b2c");
+        // Thick with leaves in one place, bare in another.
+        const thicket = 0.25 + scatter(r, 465) * 0.55;
+        for (let k = 0; k < 13; k++) {
+          const t = Math.min(1, Math.max(0.04, thicket + (scatter(k, r, 466) - 0.5) * 0.55));
+          const [x, y, z] = way(t);
+          const side = k % 2 ? 1 : -1;
+          leaf(
+            [x + side * (0.02 + scatter(k, r, 467) * 0.05), y, z + 0.012 + (k % 4) * 0.007],
+            0.07 + scatter(k, r, 468) * 0.05,
+            side * (0.2 + scatter(k, r, 469) * 0.9),
+            ["#4a4f34", "#555a3b", "#3f4530", "#625f42"][k % 4] as string,
+          );
         }
       }
     },

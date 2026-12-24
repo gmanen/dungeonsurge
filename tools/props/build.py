@@ -742,6 +742,264 @@ def niche(seed=1400):
     return out
 
 
+def burst_barrel(seed=1500):
+    """Its hoops rusted through: the staves lie outwards round the bottom."""
+    r = np.random.default_rng(seed)
+    out = []
+    w, x = widths(r, 0.5, 4, 0.006)
+    for i in range(4):
+        half = 0.25
+        up = [(q, math.sqrt(max(0.0004, half**2 - q * q))) for q in np.linspace(x[i] + w[i] / 2, x[i] - w[i] / 2, 6)]
+        q, f = prism([(u, -v) for u, v in up[::-1]] + up, 0.03)
+        out.append(worn(q, f, seed + i, 0.008, 4, 0.002, 240, r.choice(FRAME)).put(rot=(-math.pi / 2, 0, 0)).put((0, 0.03, 0)))
+    for i in range(12):
+        long = 0.88 * (1 if r.random() < 0.7 else r.uniform(0.45, 0.8))
+        stands = i in (2, 3, 8)
+        q = board(r.uniform(0.1, 0.17), long, 0.026, r.choice(BOARDS), seed + 20 + i, tris=300, splits=2, broken=0.12 if long < 0.8 else 0, bow=0.0, taper=0.03)
+        # Still bent the way the cooper bent it.
+        q = q.warp(lambda p, l=long: p + np.stack([p[:, 0] * 0, p[:, 0] * 0, -0.1 * (p[:, 1] / l * 2) ** 2 + 0.05], 1))
+        tip = r.uniform(0.12, 0.4) if stands else r.uniform(1.36, 1.5)
+        a = i / 12 * 2 * math.pi + r.uniform(-0.16, 0.16)
+        q.put((0, long / 2, 0)).put((0, 0, 0.0), (tip, r.uniform(-0.2, 0.2), r.normal() * 0.05)).put((0, 0.035, 0.2)).put(rot=(0, a, 0))
+        q.p[:, 1] = np.maximum(q.p[:, 1], 0.004)
+        out.append(q)
+    for k, (cx, cz, y, tilt) in enumerate([(0.1, 0.08, 0.17, 0.24), (-0.34, 0.42, 0.05, 0.05)]):
+        ang = np.linspace(0, 2 * math.pi * (0.94 if k else 1.03), 36) + k
+        out.append(strap([(math.sin(q) * 0.33 + cx, y + tilt * math.sin(q + 0.6) * 0.4 + 0.015, math.cos(q) * 0.31 + cz) for q in ang],
+                         [(math.sin(q), 0, math.cos(q)) for q in ang], 0.046, 0.008, IRON, seed + 60 + k, dent=0.006))
+    return out
+
+
+def sarcophagus(seed, broken):
+    """A chest of stone on a step, its lid pushed aside or in two."""
+    r = np.random.default_rng(seed)
+    color = lambda: STONES[int(r.integers(len(STONES)))]
+    k = [0]
+
+    def slab(w, h, d, at, rot=(0, 0, 0), tris=520):
+        k[0] += 1
+        shape = [(-w / 2, 0), (w / 2, 0), (w / 2 - r.uniform(0, 0.012), h), (-w / 2 + r.uniform(0, 0.012), h)]
+        return out.append(block(shape, d, seed * 3 + k[0], color(), tris=tris).put(rot=rot).put(at))
+
+    out = []
+    slab(0.8, 0.13, 1.0, (-0.42, 0, 0), (0, 0.01, 0))
+    slab(0.84, 0.125, 0.98, (0.41, 0, 0.01), (0, -0.015, 0))
+    for z in (-0.36, 0.36):
+        slab(1.36, 0.56, 0.11, (0, 0.125, z), tris=800)
+        slab(1.44, 0.09, 0.17, (0, 0.12, z), tris=600)
+    for x in (-0.62, 0.62):
+        slab(0.74, 0.55, 0.12, (x, 0.125, 0), (0, math.pi / 2, 0))
+    # Panels cut into its front, with an arch each; a sword in the middle one.
+    for i in (-1, 0, 1):
+        for s_ in (-1, 1):
+            slab(0.045, 0.36, 0.05, (i * 0.42 + s_ * 0.155, 0.22, 0.425), tris=160)
+        slab(0.36, 0.05, 0.055, (i * 0.42, 0.575, 0.425), tris=200)
+    slab(0.035, 0.24, 0.035, (0, 0.25, 0.42), tris=120)
+    slab(0.13, 0.03, 0.035, (0, 0.44, 0.42), tris=120)
+    out.append(plane((1.16, 0.02, 0.62), DARK, (0, 0.46, 0)))
+
+    def lid(l, h, cross):
+        """From x = l to x = h, its underside at y = 0."""
+        w = h - l
+        n = 6
+        side = lambda x: 0.45 + 0.012 * math.sin(x * 9)
+        roof = [(-0.46, 0), (0.46, 0), (0.45, 0.075), (0.3, 0.115), (0.06, 0.15), (-0.06, 0.148), (-0.3, 0.118), (-0.452, 0.07)]
+        k[0] += 1
+        body = block(roof, w, seed * 3 + k[0], color(), tris=1100).put(rot=(0, math.pi / 2, 0)).put(((l + h) / 2, 0, 0))
+        parts = [body]
+        return parts
+
+    if broken:
+        def jag(p, side):
+            edge = noise(np.stack([p[:, 2] * 6, p[:, 1] * 8, p[:, 2] * 0], 1), seed) * 0.07
+            near = np.clip(1 - np.abs(p[:, 0] - side) / 0.25, 0, 1)
+            return p + np.stack([edge * near, p[:, 0] * 0, p[:, 0] * 0], 1)
+        a = [q.warp(lambda p: jag(p, 0.0)) for q in lid(0.0, 0.76, False)]
+        b = [q.warp(lambda p: jag(p, 0.0)) for q in lid(-0.74, 0.0, False)]
+        out += group(a, (0.03, 0.69, -0.02), (0.0, 0.06, 0.02))
+        out += group(group(b, (0.37, 0, 0)), (-0.42, 0.42, 0.62), (0.98, 0.16, 0.06))
+    else:
+        out += group(lid(-0.76, 0.76, True), (0.06, 0.695, -0.12), (-0.02, 0.24, 0.0))
+    return out
+
+
+SWORD = "#6b5f58"
+
+
+def sword(seed, long=0.86, wide=0.07):
+    """Point down at the origin, notched and rusted; its hilt is up."""
+    r = np.random.default_rng(seed)
+    n = 14
+    y = np.linspace(0.1, long, n)
+    notch = lambda: np.where(r.random(n) < 0.22, r.uniform(0.006, 0.016, n), 0)
+    a, b = wide / 2 - notch(), wide / 2 - notch()
+    p, f = prism([(0, 0)] + [(float(q), float(v)) for q, v in zip(a, y)] + [(-float(q), float(v)) for q, v in zip(b[::-1], y[::-1])], 0.02)
+    blade = worn(p, f, seed, 0.0055, 2, 0, 420, SWORD, matter="iron", hew=0.0015, pale="#a39a92")
+    # Rust, in blotches.
+    k = np.clip(noise(blade.p * [18, 7, 18], seed) * 1.6, 0, 0.85)[:, None]
+    from shapes import linear
+    blade.color = blade.color * (1 - k) + linear("#7a4a34") * k
+    hilt = [blade,
+            strap([(-0.125, long - 0.012, 0), (-0.05, long + 0.004, 0), (0.05, long, 0), (0.12, long - 0.02, 0)], [(0, 1, 0)] * 4, 0.036, 0.026, IRON, seed + 1),
+            rope([(0, long + 0.02, 0), (0.002, long + 0.09, 0), (0, long + 0.18, 0)], 0.018, "#5a4030", seed + 2),
+            rivet((0, long + 0.185, 0), (0, 1, 0), 0.03, RIVET, seed + 3)]
+    return hilt
+
+
+def shield_(seed):
+    """Boards in an iron rim, its boss towards +z, its middle at the origin."""
+    r = np.random.default_rng(seed + 49)
+    parts = []
+    w, x = widths(r, 0.62, 5, 0.005)
+    for i in range(5):
+        half = 0.31
+        up = [(q, math.sqrt(max(0.0004, half**2 - q * q))) for q in np.linspace(x[i] + w[i] / 2, x[i] - w[i] / 2, 6)]
+        q, f = prism([(u, -v) for u, v in up[::-1]] + up, 0.026)
+        parts.append(worn(q, f, seed + 50 + i, 0.008, 4, 0.003, 260, r.choice(BOARDS)))
+    ang = np.linspace(0, 2 * math.pi * 1.02, 34)
+    parts.append(strap([(math.sin(q) * 0.318, math.cos(q) * 0.318, 0) for q in ang], [(math.sin(q), math.cos(q), 0) for q in ang], 0.05, 0.009, IRON, seed + 60, dent=0.006))
+    parts.append(lathe([(0.1, 0), (0.095, 0.015), (0.07, 0.03), (0.055, 0.055), (0.0, 0.07)], 16, seed + 61, IRON, tris=300).put(rot=(math.pi / 2, 0, 0)).put((0, 0, 0.012)))
+    for q in np.arange(8) * math.pi / 4:
+        parts.append(rivet((math.sin(q) * 0.285, math.cos(q) * 0.285, 0.016), (0, 0, 1), 0.012, RIVET, int(r.integers(1e9))))
+    parts = [q.warp(lambda p: p + np.stack([p[:, 0] * 0, p[:, 0] * 0, 0.05 * (1 - (p[:, 0] ** 2 + p[:, 1] ** 2) / 0.1)], 1)) for q in parts]
+    return parts
+
+
+def trophy(seed=1690):
+    """Two swords crossed behind a shield, on a wall at z = 0."""
+    out = []
+    for s_ in (-1, 1):
+        out += group(group(sword(seed + s_ * 5, 0.95), (0, -0.55, 0)), (0, 0, 0.035 + s_ * 0.012), (0, 0, s_ * 0.8))
+    return out + group(shield_(seed + 10), (0.01, 0, 0.1), (0, 0, 0.35), 0.92)
+
+
+def weapon_rack(seed, shield):
+    """Two uprights and two rails, and what nobody wanted to take."""
+    r = np.random.default_rng(seed)
+    out = []
+    for i, x in enumerate((-0.62, 0.62)):
+        out.append(post((x, -0.3), 1.36 + r.uniform(-0.04, 0.04), 0.095, seed + i, r.choice(FRAME), (0, 0.01 * (i * 2 - 1))))
+        out.append(level(board(0.12, 0.62, 0.075, r.choice(FRAME), seed + 5 + i, tris=320, splits=2), (x, 0.045, -0.1), "z"))
+        out.append(board(0.06, 0.4, 0.045, r.choice(FRAME), seed + 8 + i, tris=200, splits=1).put((x, 0.2, -0.14), (-0.75, 0, 0)))
+    for i, y in enumerate((0.42, 1.1)):
+        rail = board(0.1, 1.46, 0.07, r.choice(BOARDS), seed + 12 + i, tris=520, splits=2, bow=0.012)
+        out.append(level(rail, (0, y, -0.225)).warp(lambda p: p - np.stack([p[:, 0] * 0, 0.02 * (1 - (p[:, 0] / 0.7) ** 2), p[:, 0] * 0], 1)))
+        for x in (-0.62, 0.62):
+            out.append(rivet((x + r.normal() * 0.01, y + 0.01, -0.186), (0, 0, 1), 0.016, RIVET, int(r.integers(1e9))))
+    for x in (-0.5, -0.33, -0.14, 0.04, 0.22, 0.42):
+        out.append(rivet((x, 1.125, -0.17), (0, 0.4, 1), 0.021, "#6d4c33", int(r.integers(1e9))))
+        out[-1].matter = "wood"
+    for i, (x, a) in enumerate(((-0.43, 0.05), (-0.2, -0.07))):
+        out += group(sword(seed + 30 + i, 0.84 - i * 0.07), (x, 0.06, -0.02), (-0.17, 0.1, a))
+    # A spear, its shaft not straight.
+    shaft = rope([(0.24, 0.02, 0.06), (0.29, 0.6, -0.05), (0.32, 1.15, -0.16), (0.37, 1.72, -0.25)], 0.021, "#8d6a48", seed + 40)
+    shaft.matter = "wood"
+    out.append(shaft)
+    q, f = prism([(0, 0), (0.05, 0.075), (0.028, 0.16), (0, 0.28), (-0.03, 0.15), (-0.048, 0.07)], 0.022)
+    out.append(worn(q, f, seed + 41, 0.006, 2, 0, 260, SWORD, matter="iron", hew=0.0015, pale="#a39a92").put((0.372, 1.7, -0.25), (-0.16, 0.3, -0.07)))
+    if shield:
+        out += group(shield_(seed), (0.4, 0.31, 0.18), (-0.38, -0.12, 0.3))
+    else:
+        out += group(group(sword(seed + 45, 0.78), rot=(-math.pi / 2, 0, 0)), (-0.1, 0.028, 0.5), (0, 1.15, 0))
+    return out
+
+
+def well(seed=1700):
+    """A ring of stones round black water, a windlass and a bucket."""
+    r = np.random.default_rng(seed)
+    out = []
+    y = 0.0
+    for row in range(3):
+        high = (0.22, 0.2, 0.17)[row]
+        w = r.uniform(0.75, 1.3, 11 - row)
+        w = w / w.sum() * 2 * math.pi
+        a = np.cumsum(w) + row
+        for i in range(len(w)):
+            if row == 2 and i in (3, 4):
+                continue
+            wide = w[i] * 0.62 - 0.012
+            shape = [(-wide / 2, 0.004), (wide / 2, 0.004), (wide / 2, high - 0.006), (-wide / 2, high - 0.004)]
+            out.append(block(shape, 0.22 + r.uniform(-0.02, 0.03), seed + row * 20 + i, STONES[int(r.integers(len(STONES)))], tris=360)
+                       .put((0, y, 0.585 + r.uniform(-0.012, 0.012))).put(rot=(0, a[i] - w[i] / 2, 0)))
+        y += high
+    out.append(plane((0.9, 0.02, 0.9), "#0d1216", (0, 0.24, 0)))
+    for s_ in (-1, 1):
+        out.append(post((s_ * 0.74, 0), 1.66, 0.11, seed + 80 + s_, FRAME[0], (0, s_ * -0.03)))
+        out.append(board(0.07, 0.56, 0.05, FRAME[1], seed + 85 + s_, tris=240, splits=1).put((s_ * 0.74, 0.28, 0.17), (-0.55, 0, 0)))
+    beam = lathe([(0.058, 0), (0.062, 0.3), (0.056, 0.8), (0.06, 1.3), (0.055, 1.62)], 12, seed + 90, FRAME[1], tris=600, matter="wood")
+    out.append(beam.put((0, -0.81, 0)).put((0, 1.5, 0), (0, 0, math.pi / 2 + 0.015)))
+    # The rope: many turns round the beam, then down to the bucket.
+    turns = [(-0.14 + t * 0.028, 1.5 + math.cos(t * 2 * math.pi) * 0.076, math.sin(t * 2 * math.pi) * 0.076) for t in np.arange(0, 9, 1 / 8)]
+    for i in range(0, len(turns) - 1, 24):
+        out.append(rope(turns[i:i + 25], 0.0145, ROPE, seed + 95 + i))
+    out.append(rope([(0.11, 1.5, 0.076), (0.112, 1.3, 0.08), (0.1, 1.1, 0.075), (0.1, 0.94, 0.075)], 0.0145, ROPE, seed + 99))
+    bucket = []
+    for i in range(9):
+        a = i / 9 * 2 * math.pi
+        bucket.append(board(0.098, 0.27 + r.uniform(-0.008, 0.008), 0.022, r.choice(BOARDS), seed + 110 + i, tris=150, splits=1, bow=0, taper=0.02)
+                      .put((0, 0.135, 0.128), (0, 0, 0)).warp(lambda p: p * np.stack([0.86 + p[:, 1] * 0.55] * 1 + [p[:, 1] * 0 + 1] + [0.86 + p[:, 1] * 0.55], 1)).put(rot=(0, a, 0)))
+    for t in (0.06, 0.21):
+        rad = 0.142 * (0.86 + t * 0.55) + 0.002
+        ang = np.linspace(0, 2 * math.pi * 1.03, 24)
+        bucket.append(strap([(math.sin(q) * rad, t, math.cos(q) * rad) for q in ang], [(math.sin(q), 0, math.cos(q)) for q in ang], 0.026, 0.006, IRON, seed + 130 + int(t * 100)))
+    bucket.append(plane((0.17, 0.02, 0.17), DARK, (0, 0.06, 0)))
+    bucket.append(rope([(-0.145, 0.25, 0), (-0.12, 0.36, 0), (0, 0.44, 0), (0.12, 0.36, 0), (0.145, 0.25, 0)], 0.009, IRON, seed + 140))
+    bucket[-1].matter = "iron"
+    out += group(bucket, (0.1, 0.52, 0.075), (0.09, 0.4, 0.05))
+    return out
+
+
+def pallet(seed=1900):
+    """Boards on two battens, and straw slept flat."""
+    r = np.random.default_rng(seed)
+    out = []
+    w, z = widths(r, 0.86, 5, 0.018)
+    for i in range(5):
+        q = board(w[i], 1.44 + r.uniform(-0.06, 0.05), 0.04, r.choice(FRAME + BOARDS), seed + i, tris=420, splits=2, ragged=0.02)
+        out.append(q.put(rot=(0, 0, math.pi / 2)).put(rot=(-math.pi / 2, 0, 0)).put((r.uniform(-0.03, 0.03), 0.095, z[i]), (0, r.normal() * 0.012, 0)))
+    for x in (-0.52, 0.5):
+        out.append(level(board(0.1, 0.86, 0.07, r.choice(FRAME), seed + 10 + int(x * 10), tris=240, splits=1), (x, 0.036, 0), "z"))
+    p, f = melted([blob((x, 0.13, z_), (a, h, b)) for x, z_, a, h, b in (
+        (-0.4, 0.02, 0.3, 0.085, 0.33), (0.0, -0.03, 0.34, 0.07, 0.34), (0.36, 0.03, 0.32, 0.08, 0.32), (-0.52, 0.0, 0.16, 0.13, 0.26))])
+    p = np.array(p)
+    p = p + np.stack([noise(p * [9, 9, 9], seed + s_) * 0.028 for s_ in (20, 21, 22)], 1)
+    out.append(worn(p, f, seed + 30, 0.014, 2, 0.012, 1800, "#735c38", matter="plain", hew=0.008, pale="#a08a52"))
+    return out
+
+
+def lectern(seed=1800):
+    r = np.random.default_rng(seed)
+    out = [block([(-0.32, 0), (0.32, 0), (0.3, 0.11), (-0.31, 0.12)], 0.54, seed, STONES[1], tris=600)]
+    out.append(post((0, 0), 1.0, 0.16, seed + 1, FRAME[0]))
+    for a in range(3):
+        q = board(0.1, 0.34, 0.06, FRAME[1], seed + 3 + a, tris=240, splits=1).put((0, 0.12, 0.13), (-0.45, 0, 0))
+        out.append(q.put(rot=(0, (a - 1) * math.pi / 2, 0)).put((0, 0.12, 0)))
+    w, z = widths(r, 0.54, 3, 0.005)
+    top = []
+    for i in range(3):
+        q = board(w[i], 0.78 + r.uniform(-0.02, 0.02), 0.04, r.choice(BOARDS), seed + 10 + i, tris=420, splits=2, bow=0.004, taper=0.02)
+        top.append(q.put(rot=(0, 0, math.pi / 2)).put(rot=(-math.pi / 2, 0, 0)).put((0, 0, z[i])))
+    top.append(level(board(0.075, 0.78, 0.035, FRAME[0], seed + 15, tris=320, splits=1), (0, 0.035, 0.275)))
+    for x in (-0.24, 0.24):
+        top.append(level(board(0.07, 0.48, 0.035, FRAME[1], seed + 17 + int(x * 10), tris=200, splits=1), (x, -0.045, 0), "z"))
+    out += group(top, (0, 1.05, 0), (0.45, 0, 0))
+    return out
+
+
+def beams(seed):
+    """What came down with the ceiling: snapped timbers across one another."""
+    r = np.random.default_rng(seed)
+    out = []
+    for i in range(4):
+        long = r.uniform(0.9, 1.5) if i < 3 else 0.6
+        q = board(r.uniform(0.13, 0.18), long, r.uniform(0.1, 0.13), r.choice(FRAME), seed + i, tris=700, splits=2, broken=r.uniform(0.08, 0.16), bow=0.01, rub=4)
+        level(q, (0, 0, 0), "z")
+        a, up = r.uniform(-0.45, 0.45) + (i % 2) * 1.2, (0.09, 0.22, 0.3, 0.07)[i]
+        out.append(q.put((r.uniform(-0.18, 0.18), up, r.uniform(-0.18, 0.18)), ((0.03, 0.2, -0.26, 0)[i], a, r.uniform(-0.25, 0.25))))
+        out[-1].p[:, 1] = np.maximum(out[-1].p[:, 1], 0.005)
+    return out
+
+
 PROPS = {
     "crate-0": crate_0,
     "crate-1": crate_1,
@@ -766,6 +1024,17 @@ PROPS = {
     "urn-0": lambda: urn(1380, "#8c6048", "#5b4338"),
     "urn-1": lambda: urn(1391, "#77706a", "#8a7a5c"),
     "niche": niche,
+    "barrel-burst": burst_barrel,
+    "sarcophagus-0": lambda: sarcophagus(1610, False),
+    "sarcophagus-1": lambda: sarcophagus(1627, True),
+    "weapon-rack-0": lambda: weapon_rack(1650, False),
+    "weapon-rack-1": lambda: weapon_rack(1660, True),
+    "trophy": trophy,
+    "well": well,
+    "lectern": lectern,
+    "pallet": pallet,
+    "beams-0": lambda: beams(1850),
+    "beams-1": lambda: beams(1861),
     **books(),
 }
 
@@ -775,7 +1044,7 @@ def main():
     done = {}
     for name in asked or PROPS:
         began = time.time()
-        done[name] = shade(PROPS[name](), floor=not name.startswith(("book-", "lantern-", "niche")))
+        done[name] = shade(PROPS[name](), floor=not name.startswith(("book-", "lantern-", "niche", "trophy")))
         print(f"{name}: {time.time() - began:.1f} s", flush=True)
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / ("worn-try.glb" if asked else "worn.glb")

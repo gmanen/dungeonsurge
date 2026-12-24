@@ -11,6 +11,7 @@ const VIEWS = {
   archive: "scene=archive&q=1&r=-1.9&zoom=3.4",
   dark: "scene=archive&q=2&r=0&zoom=5",
   close: "scene=archive&q=1.4&r=-3.2&zoom=6",
+  store: "scene=store&q=1&r=-1.6&zoom=3.8",
   party: "scene=archive&q=1&r=-1.9&zoom=3.4&party=1",
   corners: "scene=archive&q=1&r=-2.6&zoom=4.4&party=2",
   niche: "scene=archive&q=3&r=-2.6&zoom=8",

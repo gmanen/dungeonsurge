@@ -3,20 +3,13 @@
  * broken arch that daylight falls through.
  */
 import { box, scatter, tube } from "../shapes.ts";
-import {
-  DARK_STONE,
-  IRON,
-  PALE,
-  STONE,
-  WARM_STONE,
-  chunk,
-  moss,
-  sheet,
-  stain,
-  stones,
-  web,
-  type PropModel,
-} from "./scenery.ts";
+import { IRON, chunk, moss, sheet, stain, stones, web, type PropModel } from "./scenery.ts";
+
+// Darker than elsewhere: daylight falls on it, and the party should stay the brightest thing.
+const PALE = "#7f756a";
+const WARM_STONE = "#776a5e";
+const STONE = "#6f675f";
+const DARK_STONE = "#5a544f";
 
 const STEPS = 7;
 const RISE = 0.17;

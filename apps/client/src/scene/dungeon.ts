@@ -524,6 +524,8 @@ export function buildPlace(
   }
 
   let gone = false;
+  /** Where the props hang: nothing else hangs there. */
+  let hung: Mount[] = [];
   /** What lies and hangs about by itself. */
   function dress(): Group {
     const dressed: Stands = new Map();
@@ -546,6 +548,7 @@ export function buildPlace(
       const at: Stand = { x: mount.x, z: mount.z, turn: Math.PI / 2 - mount.out, scale: 1 };
       if (broken) stand(dressed, "fallen", (b) => FALLEN_BLOCKS.build(b, 0), at);
       if (height < HOLDS) continue;
+      if (hung.some((m) => Math.hypot(m.x - mount.x, m.z - mount.z) < 0.5)) continue;
       const roll = scatter(h.q, h.r, 21);
       if (roll < 0.16) {
         const pick = Math.floor(scatter(h.q, h.r, 22) * WALL_DRESSING.length);
@@ -620,13 +623,15 @@ export function buildPlace(
   }
   let dressing = dress();
   group.add(dressing);
+  const dressAgain = (): void => {
+    for (const child of dressing.children) (child as InstancedMesh).dispose();
+    dressing.removeFromParent();
+    group.add((dressing = dress()));
+  };
   if (!wornLoaded())
     void loadWorn().then(() => {
-      if (gone) return;
       // Again, now with the shaped props that were missing.
-      for (const child of dressing.children) (child as InstancedMesh).dispose();
-      dressing.removeFromParent();
-      group.add((dressing = dress()));
+      if (!gone) dressAgain();
     });
 
   // --- props ---------------------------------------------------------------------
@@ -691,6 +696,16 @@ export function buildPlace(
         again = props;
       }
       clearFurniture();
+      const mounts = props.flatMap(({ model, hex }) =>
+        PROP_MODELS[model]?.hung
+          ? (wallMount(hex, isFloor, (h) => low.get(hexKey(h)) ?? 0) ?? [])
+          : [],
+      );
+      const moved =
+        mounts.length !== hung.length ||
+        mounts.some((m, i) => m.x !== hung[i]?.x || m.z !== hung[i]?.z);
+      hung = mounts;
+      if (moved) dressAgain();
       flames = [];
       holes = [];
       const stands: Stands = new Map();
