@@ -157,6 +157,9 @@ export interface Place {
   dispose(): void;
 }
 
+/** What seats are drawn up to. */
+const TABLES: ReadonlySet<string> = new Set(["table", "writing-desk"]);
+
 export interface PlaceMaterials {
   floor: Record<FloorKind, Material>;
   /** The same where they run out over another floor. */
@@ -948,6 +951,17 @@ export function buildPlace(
     return scatter(h.q, h.r, 31) * Math.PI * 2;
   }
 
+  /** Draws a seat at `p` up to a table next to it. Which way it faces then, if there is one. */
+  function drawnUp(h: Hex, p: Point, tables: ReadonlySet<HexKey>): number | null {
+    const table = hexNeighbors(h).find((n) => tables.has(hexKey(n)));
+    if (!table) return null;
+    const to = hexToPixel(table, 1);
+    const [x, z] = [to.x - p.x, to.y - p.y];
+    p.x += x * 0.32;
+    p.y += z * 0.32;
+    return Math.PI / 2 - Math.atan2(z, x);
+  }
+
   let furniture = new Group();
   group.add(furniture);
   /** What stood here before the shaped props had come is built again once they have. */
@@ -992,6 +1006,8 @@ export function buildPlace(
       const stands: Stands = new Map();
       /** What carries a fire: it would stand in its own light. */
       const burning = new Set<string>();
+      const at = new Map(props.map((p) => [hexKey(p.hex), p.model]));
+      const tables = new Set([...at].filter(([, m]) => TABLES.has(m)).map(([key]) => key));
       for (const prop of props) {
         const named = PROP_MODELS[prop.model] ?? RECESS_MODELS[prop.model] ?? UNKNOWN_PROP;
         const { hex } = prop;
@@ -1026,7 +1042,9 @@ export function buildPlace(
           });
         }
         const variant = Math.floor(scatter(hex.q, hex.r, 32) * (model.variants ?? 1));
-        const turn = mount ? Math.PI / 2 - mount.out : facing(model, hex, p);
+        const turn = mount
+          ? Math.PI / 2 - mount.out
+          : ((model.seat ? drawnUp(hex, p, tables) : null) ?? facing(model, hex, p));
         const used = prop.used && model.used ? model.used : null;
         const key = `${kind}-${used ? "used" : variant}`;
         if (model.flames) burning.add(key);
@@ -1043,10 +1061,36 @@ export function buildPlace(
           turn,
           scale: 1,
         });
+        const { joined } = model;
+        if (joined)
+          for (let i = 0; i < 6; i++) {
+            const next = neighbour(hex, i);
+            const same = at.get(hexKey(next)) === prop.model;
+            // Each pair once.
+            if (same ? i >= 3 : isFloor(next) || (low.get(hexKey(next)) ?? 0) < WALL_HEIGHT)
+              continue;
+            const to = hexToPixel(next, 1);
+            stand(stands, `${kind}-joined`, (b) => joined.build(b, 0), {
+              x: (p.x + to.x) / 2,
+              z: (p.y + to.y) / 2,
+              turn: scatter(hex.q, hex.r, 38 + i) * 6.28,
+              scale: 1,
+            });
+          }
         // What rests on the floor lets little light under it. Rubble and bones lie scattered.
         if (
           !mount &&
-          !["debris", "rubble", "bones", "archway", "papers", "rug", "buttress"].includes(kind) &&
+          ![
+            "debris",
+            "heap",
+            "cave-in",
+            "rubble",
+            "bones",
+            "archway",
+            "papers",
+            "rug",
+            "buttress",
+          ].includes(kind) &&
           !RECESS_MODELS[kind]
         )
           stand(stands, "contact", (b) => CONTACT.build(b, 0), {

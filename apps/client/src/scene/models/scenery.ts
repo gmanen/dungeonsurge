@@ -164,6 +164,10 @@ export interface PropModel {
   hung?: { back: number; standing: PropModel };
   /** What stands in the line of the wall before a recess, facing out of it. */
   front?: PropModel;
+  /** One sits on it: next to a table it is drawn up to it and faces it. */
+  seat?: boolean;
+  /** What fills the gap to another one next to it, and to a wall of full height. */
+  joined?: PropModel;
   /** How many variants it has (1 when they are all alike). */
   variants?: number;
   /** What it looks like once used (an open chest, dead ashes); the same when absent. */

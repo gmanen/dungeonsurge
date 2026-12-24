@@ -22,6 +22,27 @@
     "color": "#6b6359"
   },
   {
+    "id": "heap",
+    "name": "heap of stones",
+    "description": "Part of the ceiling. One can see over it, not get past it.",
+    "model": "heap",
+    "blocksMove": true,
+    "blocksSight": false,
+    "interests": ["stones"],
+    "glyph": "\u25b2",
+    "color": "#6f655b"
+  },
+  {
+    "id": "cave-in",
+    "name": "cave-in",
+    "description": "The ceiling came down here, all of it. Nobody gets through.",
+    "model": "cave-in",
+    "blocksMove": true,
+    "blocksSight": true,
+    "glyph": "\u25b2",
+    "color": "#5f554b"
+  },
+  {
     "id": "table",
     "name": "wooden table",
     "description": "A rough table, its legs gnawed.",
@@ -30,6 +51,48 @@
     "blocksSight": false,
     "interests": ["books", "curios"],
     "glyph": "\u25ac",
+    "color": "#8a5a2b"
+  },
+  {
+    "id": "writing-desk",
+    "name": "writing desk",
+    "description": "Pages in three hands, and a candle nobody put out.",
+    "model": "writing-desk",
+    "blocksMove": true,
+    "blocksSight": false,
+    "light": { "radius": 2 },
+    "interests": ["books"],
+    "glyph": "\u25ac",
+    "color": "#a8693c"
+  },
+  {
+    "id": "stool",
+    "name": "stool",
+    "description": "Three legs, two of them the same length.",
+    "model": "stool",
+    "blocksMove": false,
+    "blocksSight": false,
+    "glyph": "n",
+    "color": "#8a5a2b"
+  },
+  {
+    "id": "chair",
+    "name": "chair",
+    "description": "Made with an axe, by somebody in a hurry.",
+    "model": "chair",
+    "blocksMove": false,
+    "blocksSight": false,
+    "glyph": "h",
+    "color": "#8a5a2b"
+  },
+  {
+    "id": "bench",
+    "name": "bench",
+    "description": "Half a tree, and room for two.",
+    "model": "bench",
+    "blocksMove": true,
+    "blocksSight": false,
+    "glyph": "=",
     "color": "#8a5a2b"
   },
   {

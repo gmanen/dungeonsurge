@@ -15,6 +15,8 @@ all of it, beginning with "What a biome is made of".
 
 - `pnpm dev`, then `/look/?scene=archive`. `&party=1` puts people in it,
   `&party=2` stands them as close to the walls as the rules allow.
+- `/look/?props=table.0.0,chair.1.0&size=4` shows any props together, each with its hex;
+  without `size` in two rooms and the corridor between them (hexes 5 to 10, 0 and -1).
 - `/look/?prop=<model>&q=0.6&r=-1&zoom=6` shows one prop by candles, against a wall
   and in the dark; `/look/?scene=<room id>` a whole room.
 - `node look/shots.mjs <folder> archive party niche close dark corners` takes
@@ -115,6 +117,20 @@ It writes `public/props/worn.glb`; a model uses a prop with `b.worn(name)`.
 - Cloth is a sheet shaped in code (`hanging`): tear its ends, fold a corner,
   put a dim pattern in its colours.
 - A small flame can light a niche: give the model a `covered` flame.
+
+### Stone that came down
+
+- Build a heap from separate stones (`collapse` in `build.py`), a few much bigger than the
+  rest. One surface bent into a mound looks like cloth or earth, whatever is laid on it.
+- `cave-in` is higher than anybody and stops the view: no way through. `heap` can be seen
+  over but not crossed. `rubble` can be walked on, and belongs at the foot of the others.
+- `joined` in a model fills the gap to the next one of its kind and to a wall of full
+  height, so that several cave-ins make one closed heap.
+
+### Seats
+
+A model with `seat` is drawn up to a table or a writing desk on a hex next to it and faces it.
+Set a chair, stool or bench beside the table, and it needs no turn.
 
 ## A new surface
 
@@ -274,8 +290,8 @@ and at the front: the party starts there, and the floor's edge must be seen.
 > both ends, and the builder reports nothing loose. Put one rich spot on it and leave the rest calm. Keep its
 > colours within those of the room, with at most one accent. Use it with
 > `b.worn`, look at it with `/look/?prop=<prop>`, and take pictures next to a
-> lamp, away from one, close up and in the game. Compare it with the chest and the leaning
-> bookcase; it should look made by the same hand. Then run the tests.
+> lamp, away from one, close up and in the game. Compare it with the chest, the leaning
+> bookcase and the chief's seat; it should look made by the same hand. Then run the tests.
 
 ## A prompt for a new room
 
