@@ -393,7 +393,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       hangs: info.hangs ?? 0.03,
       headUp: info.headUp ?? false,
       slung: info.slung ?? 0,
-      sheath: spec.body === "human" ? buildSheath(model, rig.materials) : null,
+      sheath: spec.body === "human" ? buildSheath(model, rig.materials, who) : null,
     });
   }
   const shield = held.some((h) => h.shield);

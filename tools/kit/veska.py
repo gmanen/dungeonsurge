@@ -9,16 +9,20 @@ import math
 import numpy as np
 
 import hale
+import relief
 from body import CHIN, HEAD_Z, on_torso, ring, sleeve, trunk
 from dorn import skins
 from drawn import pen, tone, under, wedge
 from hair import Hair, scalp
+from heads import head
 from mesh import METALS, TAU, curve, smooth, spline, unit
 from outfits import D, Suit, bare_hands, boots, legs, weave
 from ysolt import loop
 
+NECK = True
 BRONZE, BRONZE_LOW, BRONZE_PALE, BRONZE_CUT = "#7c6447", "#64503a", "#a58c66", "#33281f"
-METALS.update((BRONZE, BRONZE_LOW, BRONZE_PALE))
+BRONZE_EDGE = "#8f7856"
+METALS.update((BRONZE_EDGE, "#8a7250", BRONZE, BRONZE_LOW, BRONZE_PALE))
 JADE, JADE_DARK = "#54705f", "#3c5246"
 HIDE, HIDE_DARK, TROUSERS, BOOT = "#523d2f", "#38291f", "#484a50", "#4a372c"
 SHADE, INK = (0.72, 0.76, 0.80), (0.46, 0.52, 0.52)
@@ -38,6 +42,8 @@ def _wide(y):
 
 def build(p, worn=False):
     p = np.asarray(p, float) * 1.0
+    if not worn:
+        p = head(p, "woman")
     y = p[..., 1].copy()
     p *= _wide(y)
     if not worn:
@@ -47,7 +53,7 @@ def build(p, worn=False):
     return p
 
 
-hairline = curve([0, 14, 32, 52, 64, 76, 90, 104, 118, 150, 180], [0.180, 0.179, 0.174, 0.158, 0.142, 0.122, 0.120, 0.080, 0.050, 0.036, 0.030])
+hairline = curve([0, 14, 32, 52, 64, 76, 90, 104, 118, 150, 180], [0.158, 0.158, 0.155, 0.147, 0.136, 0.122, 0.120, 0.080, 0.050, 0.036, 0.030])
 
 
 def bare(entry):
@@ -64,38 +70,28 @@ def bare(entry):
 # --- scales ---------------------------------------------------------------------------------------------------------------
 
 
-def scales(p, across, down, seed=0):
-    """Rows of rounded scales, each row over the one below it: a dark cut round each, a pale worn lip, some a tone lower."""
-    rng = np.random.default_rng(seed)
-    p.rect(0, 0, 1, 1, BRONZE_CUT)
-    w, tall = 1 / across, 1 / down
-    a = np.linspace(0, math.pi, 13)
-
-    def shape(u, v, k, lip=0.0):
-        round_ = [(u + 0.5 * w * k * math.cos(b), v + 0.72 * tall + (0.62 * tall * k - lip) * math.sin(b) ** 0.8) for b in a]
-        return [(u + 0.5 * w * k, v - 0.1 * tall), *round_, (u - 0.5 * w * k, v - 0.1 * tall)]
-
-    for j in range(down - 1, -1, -1):
-        for i in range(-1, across + 1):
-            u, v = (i + 0.5 + 0.5 * (j % 2)) * w, j * tall
-            p.poly(shape(u, v, 1.0), BRONZE_CUT)
-            p.poly(shape(u, v, 0.89), BRONZE_PALE)
-            p.poly(shape(u, v, 0.86, 0.075 * tall), BRONZE_LOW if rng.random() < 0.22 else BRONZE)
-            p.poly([(u - 0.27 * w, v + 0.45 * tall), (u - 0.17 * w, v + 0.45 * tall), (u - 0.13 * w, v + 0.95 * tall), (u - 0.21 * w, v + 0.88 * tall)], BRONZE_PALE)
-    return p
+def bronze_scales(s):
+    """What scales are painted with: their own bronze, some a tone lower or paler, the edge worn. No light in it."""
+    out = []
+    for colour in (BRONZE, BRONZE_LOW, "#8a7250"):
+        p = s.patch(64, 96, colour)
+        p.rect(0, 0, 1, 0.42, BRONZE_EDGE)  # the bevel
+        p.rect(0, 0, 1, 0.20, BRONZE_CUT)  # the cut edge
+        p.emboss(lambda u, v: u * 0)  # so that the shader takes them for beaten metal
+        out.append(p)
+    return out
 
 
 def vest(s):
     q = s.patch(500, 260, JADE)
     weave(q, 3, 0.02)
     s.wrap(1.10, 1.405, 0.006, q, rows=10, cols=41)
-    p = scales(s.patch(1500, 620, BRONZE), 18, 7, 4)
-    tone(p, [wedge(0.30, 0.45, 0.35, 1.0, 0.050), wedge(0.70, 0.45, 0.65, 1.0, 0.050)], SHADE)
     edge = lambda a: 1.372 - 0.030 * np.exp(-((a / 34) ** 2)) - 0.030 * np.exp(-(((np.abs(a) - 90) / 32) ** 2))
-    bow = lambda a, t: 0.021 + 0.016 * np.exp(-((a / 66) ** 2)) * np.exp(-(((t - 0.62) / 0.34) ** 2))
-    g = s.wrap(BELT - 0.01, edge, bow, p, rows=22, cols=73, thick=0.008, lining=s.plain(HIDE_DARK))
+    bow = lambda a, t: 0.015 + 0.016 * np.exp(-((a / 66) ** 2)) * np.exp(-(((t - 0.62) / 0.34) ** 2))
+    g = s.wrap(BELT - 0.01, edge, bow, s.plain(BRONZE_CUT), rows=22, cols=73, thick=0.008, lining=s.plain(HIDE_DARK))
+    relief.scales(s.part, relief.Surface(g), 18, 7, s.bronze, trunk, seed=4, loop=True)
     top = g[0] if g[0, :, 1].mean() > g[-1, :, 1].mean() else g[-1]
-    s.rim(top, 0.0062, s.plain(HIDE), trunk)
+    s.rim(top + unit(top * [1, 0, 1]) * 0.006, 0.0085, s.plain(HIDE), trunk)
 
 
 def collar(s):
@@ -105,10 +101,7 @@ def collar(s):
     pen(c, [[(0.1, 0.45), (0.4, 0.52), (0.6, 0.50)], [(0.5, 0.70), (0.7, 0.74), (0.95, 0.66)]], 5, INK)
     s.collar(c, 1.376, 1.452, 0.084, 0.076, gap=0, thick=0.008, flare=0.004)
     p = s.patch(900, 170, BRONZE)
-    p.rect(0, 0.72, 1, 1, BRONZE_LOW).rect(0, 0, 1, 0.12, BRONZE_PALE)
-    p.line([(0.02, 0.24), (0.98, 0.24)], 0.005, BRONZE_CUT)
-    for u in (0.17, 0.74):
-        p.poly([(u, 0.30), (u + 0.050, 0.30), (u + 0.030, 0.70), (u + 0.002, 0.70)], BRONZE_PALE)
+    relief.engraved(p, [[(0.02, 0.24), (0.98, 0.24)], [(0.02, 0.76), (0.98, 0.76)]], 0.007)
     g = s.collar(p, 1.372, 1.450, 0.108, 0.106, gap=52, thick=0.007, flare=0.020, lining=s.plain(BRONZE_CUT))
     s.rim(g[0], 0.0042, s.plain(BRONZE_PALE, "metal"), trunk, loop=False)
 
@@ -131,14 +124,19 @@ def shoulders(s):
     def bronze(w, h):
         p = s.patch(w, h, BRONZE)
         tall = 0.045 * w / h
-        p.rect(0, 1 - tall * 1.0, 1, 1, BRONZE_PALE)
-        p.line([(0.045, tall), (0.045, 1 - tall * 1.8), (0.955, 1 - tall * 1.8), (0.955, tall)], 5.5 / w, BRONZE_CUT)
+        relief.engraved(p, [[(0.045, tall), (0.045, 1 - tall * 1.6), (0.955, 1 - tall * 1.6), (0.955, tall)]], 6 / w)
+        # Between two cut lines, two strands that wind round each other.
+        top, low = 1 - tall * 5.4, 1 - tall * 2.2
+        x = np.linspace(0.05, 0.95, 320)
+        relief.engraved(p, [[(0.05, top), (0.95, top)]], 6 / w)
+        for m in (1, -1):
+            relief.engraved(p, [list(zip(x, (top + low) / 2 + m * (low - top) * 0.27 * np.sin(x * TAU * 6)))], 10 / w, 1.5, 0.66)
         return p
 
     m = s.part.mark()
     p = bronze(820, 520)
-    p.poly([(0.0, 0.62), (0.5, 0.68), (1.0, 0.62), (1.0, 0.86), (0.0, 0.86)], BRONZE_LOW)
-    p.poly([(0.29, 0.12), (0.36, 0.12), (0.32, 0.46), (0.25, 0.62), (0.22, 0.61), (0.26, 0.42)], BRONZE_PALE)
+    rng = np.random.default_rng(3)
+    relief.dents(p, [(rng.uniform(0.1, 0.9), rng.uniform(0.08, 0.6), rng.uniform(0.020, 0.032)) for _ in range(8)], 1.3)
     points, centre = hale.plate(s, p, 0.132, -24, 82, 68, flare=0.20, point=12, seed=1.0, off=(0.0, -0.014, 0.0), edge=BRONZE_PALE)
     hale.rivets(s, points, centre, ((2, 2), (2, 22)))
     s.part.mirror(m)
@@ -159,17 +157,21 @@ def hang(s, lo, hi, long, off, p, folds=(), deep=0.012, flare=0.135, lining=HIDE
     for f in folds:
         lift = lift - deep * smooth(0.02, 0.8, tt) * np.exp(-(((k - f - 0.04 * tt) / 0.14) ** 2))
     x, z = ring(aa * D, half + lift, ahead + lift, rear + lift, 2.15)
-    s.part.sheet(np.stack([x, BELT + 0.004 - d, z], -1), 0.007, p, s.low, away=np.stack([t * 0, BELT - d.mean(1), t * 0], 1), lining_patch=s.plain(lining))
+    g = np.stack([x, BELT + 0.004 - d, z], -1)
+    s.part.sheet(g, 0.007, p, s.low, away=np.stack([t * 0, BELT - d.mean(1), t * 0], 1), lining_patch=s.plain(lining))
+    return g
 
 
 def skirts(s):
     for m in (1, -1):
         lo, hi = sorted((19 * m, 176 * m))
-        p = scales(s.patch(900, 560, BRONZE), 9, 6, 5 + m)
-        for box in ((0, 0, 0.024, 1), (0.976, 0, 1, 1), (0, 0.955, 1, 1)):
-            p.rect(*box, HIDE)
-        tone(p, [under(0.10, 0.012, 4)], SHADE)
-        hang(s, lo, hi, 0.330, 0.024, p, folds=(-0.35 * m, 0.30 * m), deep=0.008, flare=0.15, cols=53)
+        p = s.patch(300, 200, BRONZE_CUT)
+        g = hang(s, lo, hi, 0.310, 0.020, p, folds=(-0.35 * m, 0.30 * m), deep=0.008, flare=0.15, cols=53)
+        relief.scales(s.part, relief.Surface(g, (0, 0.9, 0)), 9, 6, s.bronze, s.low, seed=5 + m)
+        # A strip of hide down each open edge, as thick as a finger.
+        for k in (0, -1):
+            edge = g[:, k] + unit(g[:, k] * [1, 0, 1]) * 0.010
+            s.part.tube(edge, 0.0085, s.plain(HIDE), s.low, sides=7)
 
 
 def jade(s, w, h, seed, folds):
@@ -201,6 +203,7 @@ def outfit():
     from pack import Entry
 
     s = Suit("outfit:veska")
+    s.bronze = bronze_scales(s)
     s.low = s.drops(BELT, 0.090, (0.74, 0.17), (0.78, -0.18), 0.66, 74)
     legs(s, TROUSERS, puff=0.014, low=0.14)
     p = boots(s, BOOT, top=0.430, wide=0.010, sole="#241b17", rows=22)
@@ -239,6 +242,9 @@ def hair():
     h.blade([(26, 0.200, 0.006), (4, 0.212, 0.036), (-20, 0.192, 0.040), (-42, 0.142, 0.028), (-49, 0.098, 0.027)], 0.0200, skin=1, **how)
     h.blade([(24, 0.196, 0.005), (6, 0.202, 0.030), (-12, 0.180, 0.032), (-28, 0.140, 0.022)], 0.0150, skin=2, **how)
     h.blade([(26, 0.194, 0.005), (14, 0.192, 0.024), (4, 0.172, 0.026), (-5, 0.146, 0.020)], 0.0110, skin=0, **how)
+    # Short hairs along the brow and the cropped temple, so that the hair does not end in a line.
+    h.wisps([(17, 0.034, 0.013), (33, 0.018, 0.009), (52, 0.040, 0.015), (74, 0.024, 0.011)], hairline, lean=-9)
+    h.wisps([(108, 0.018, 0.012), (127, 0.036, 0.018), (150, 0.022, 0.015), (174, 0.040, 0.019), (-158, 0.026, 0.017), (-132, 0.038, 0.018), (-110, 0.018, 0.012)], hairline, lean=5)
     # Tips that stand up along the parting.
     for i, (x, z, dx, dy) in enumerate(((0.040, 0.050, 0.020, 0.030), (0.044, 0.016, 0.026, 0.034), (0.040, -0.022, 0.020, 0.030), (0.030, -0.062, 0.006, 0.020))):
         h.blade([[x + 0.014, CHIN + 0.212, z], [x - 0.004, CHIN + 0.238, z - 0.002], [x - 0.050, CHIN + 0.256, z - 0.008], [x - 0.100 - dx, CHIN + 0.236 + dy, z - 0.022]], 0.026, raw=True, up=[0.5, 1.0, 0], skin=(1, 0, 2, 1)[i], **{**how, "n": 16})

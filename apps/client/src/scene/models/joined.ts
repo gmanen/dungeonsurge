@@ -214,6 +214,8 @@ const NUMBERS = [
 
 export interface Joined {
   map: CanvasTexture;
+  /** How far the surface stands out at each point of the picture, where a part says so. */
+  relief: CanvasTexture | null;
   /** One surface for each way of shading and of being seen from behind, with the part that lends its material. */
   surfaces: Array<{ lender: SkinnedMesh; geometry: BufferGeometry }>;
   /** All of them, for one outline: `ink` says how dark and how wide it is at each point. */
@@ -266,6 +268,29 @@ export function joinParts(
   map.flipY = false;
   map.colorSpace = SRGBColorSpace;
   map.anisotropy = maps[0]!.anisotropy;
+
+  // The relief lies on a smaller sheet, laid out alike.
+  let relief: CanvasTexture | null = null;
+  const reliefs = parts.map(({ mesh }) => (mesh.material as MeshStandardMaterial).normalMap);
+  if (reliefs.some((r) => r !== null)) {
+    const sheet = document.createElement("canvas");
+    const share = 0.8;
+    sheet.width = Math.round(width * share);
+    sheet.height = Math.round(height * share);
+    const chalk = sheet.getContext("2d") as CanvasRenderingContext2D;
+    chalk.fillStyle = "#808080";
+    chalk.fillRect(0, 0, sheet.width, sheet.height);
+    chalk.scale(sheet.width / width, sheet.height / height);
+    reliefs.forEach((r, i) => {
+      if (!r) return;
+      const { x, y } = places[i]!;
+      chalk.drawImage(r.image as ImageBitmap, x, y, images[i]!.width, images[i]!.height);
+      r.dispose();
+    });
+    relief = new CanvasTexture(sheet);
+    relief.flipY = false;
+    relief.anisotropy = map.anisotropy;
+  }
 
   // --- one set of points ----------------------------------------------------------
   const count = parts.reduce((n, { mesh }) => n + mesh.geometry.getAttribute("position").count, 0);
@@ -333,5 +358,5 @@ export function joinParts(
   outline.setAttribute("ink", new BufferAttribute(ink, 4));
   for (const { mesh } of parts) mesh.geometry.dispose();
   for (const old of maps) old.dispose();
-  return { map, surfaces, outline };
+  return { map, relief, surfaces, outline };
 }

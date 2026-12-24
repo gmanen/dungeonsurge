@@ -311,13 +311,15 @@ def skirts(s):
     panel(s, -25, 25, 0.395, 0.030, edged(s, 300, 430, BRICK, BRICK_THREAD, 5, BRICK_DARK, seed=6), red, folds=(-0.42, 0.46))
 
 
-def belt(s):
+def belt(s, face=None):
     """One, level, closed by one buckle; its end goes through a loop and stops there."""
-    b = s.patch(900, 80, HIDE)
+    b = s.patch(1200, 66, HIDE) if face else s.patch(900, 80, HIDE)
+    if face:
+        face(b)
     b.shade(lambda u, v: 1.08 - 0.2 * v).rect(0, 0, 1, 0.09, LEATHER_DARK).rect(0, 0.91, 1, 1, LEATHER_DARK)
     for u in (0.545, 0.565, 0.585):
         b.dot(u, 0.5, 0.0045, "#1d1412")
-    s.belt(BELT, 0.056, 0.010, 0.042, b)
+    s.belt(BELT, 0.056, 0.010, 0.042, b, whole=bool(face))
     iron = s.plain(STEEL_WORN, "metal")
     at, f = on_torso(0, BELT, 0.054)
     s.buckle(at, f, 0.031, 0.034, iron, trunk, 0.0050)
@@ -326,12 +328,16 @@ def belt(s):
     s.part.tube(way, 0.0095, s.plain(STRAP), trunk, sides=6, up=on_torso(-27 * D, BELT)[1][2], flat=0.45)
 
 
-def forearms(s, steel=STEEL, edge=STEEL_WORN):
+def forearms(s, steel=STEEL, edge=STEEL_WORN, face=None):
     """Steel from the wrist to under the elbow, wider above; two straps go round each."""
-    p = bevel(s.patch(420, 330, steel), 0.03)
-    for u in (0.30, 0.62) if steel == STEEL else ():
-        streak(p, u, 0.12, 0.88, 0.035, 0.03)
-    nicks(p, [(0.45, 0.40, 0.04, -0.06), (0.70, 0.70, 0.02, 0.08)])
+    p = s.patch(420, 330, steel)
+    if face:
+        face(p)
+    else:
+        bevel(p, 0.03)
+        for u in (0.30, 0.62) if steel == STEEL else ():
+            streak(p, u, 0.12, 0.88, 0.035, 0.03)
+        nicks(p, [(0.45, 0.40, 0.04, -0.06), (0.70, 0.70, 0.02, 0.08)])
     m = s.part.mark()
     x = np.linspace(0.445, 0.600, 9)
     off = 0.017 + 0.016 * smooth(0.52, 0.445, x)
@@ -351,30 +357,38 @@ def forearms(s, steel=STEEL, edge=STEEL_WORN):
     s.part.mirror(m)
 
 
-def shins(s, steel=STEEL):
-    """Plates from the ankle to the knee, and a cup over the knee that comes to a crease."""
+def shins(s, steel=STEEL, face=None):
+    """Plates from the ankle to the knee, and a cup over the knee that comes to a crease. `face`: what else to put on their patches than paint."""
     m = s.part.mark()
-    p = bevel(s.patch(420, 520, steel), 0.035)
-    p.poly([(0.5, 0.05), (0.96, 0.05), (0.96, 0.94), (0.5, 0.94)], STEEL_LOW)
-    streak(p, 0.36, 0.10, 0.80, 0.045, 0.03)
-    nicks(p, [(0.62, 0.35, 0.03, 0.05), (0.42, 0.72, -0.03, 0.05), (0.56, 0.86, 0.04, -0.02)])
+    p = s.patch(420, 520, steel)
+    if face:
+        face(p)
+    else:
+        bevel(p, 0.035)
+        p.poly([(0.5, 0.05), (0.96, 0.05), (0.96, 0.94), (0.5, 0.94)], STEEL_LOW)
+        streak(p, 0.36, 0.10, 0.80, 0.045, 0.03)
+        nicks(p, [(0.62, 0.35, 0.03, 0.05), (0.42, 0.72, -0.03, 0.05), (0.56, 0.86, 0.04, -0.02)])
     a, y = np.linspace(-124, 124, 29), np.linspace(0.462, 0.125, 15)
     aa, yy = np.meshgrid(a, y)
-    o = 0.019 + 0.010 * np.exp(-np.abs(aa) / 16) + 0.007 * smooth(0.19, 0.125, yy) + 0.006 * smooth(0.40, 0.462, yy)
+    o = 0.019 + (0.013 * np.exp(-np.abs(aa) / 9) if face else 0.010 * np.exp(-np.abs(aa) / 16)) + 0.007 * smooth(0.19, 0.125, yy) + 0.006 * smooth(0.40, 0.462, yy)
     q = boot_point(aa * D, yy + 0.012 * np.exp(-((aa / 40) ** 2)) * smooth(0.40, 0.46, yy), o)
     s.part.sheet(q, 0.006, p, leg, away=np.stack([leg_x(y), y, y * 0], 1), lining_patch=s.plain(INSIDE))
     worn = s.plain(STEEL_WORN, "metal")
     for row in (0, -1):
-        s.rim(q[row], 0.0038, worn, leg, loop=False)
+        s.rim(q[row], 0.0066 if face else 0.0038, worn, leg, loop=False)
     strap = s.plain(STRAP)
     for h in (0.21, 0.37):  # behind, where the plates end
         b = np.linspace(112, 248, 13) * D
         w = boot_point(b, np.full(13, h), 0.012)
         out = unit((w - [leg_x(h), h, 0]) * [1, 0, 1])
         s.band(w + out * 0.004, out, 0.018, 0.004, strap, leg)
-    k = bevel(s.patch(420, 380, steel), 0.05)
-    k.poly([(0.5, 0.10), (0.94, 0.10), (0.94, 0.84), (0.5, 0.88)], STEEL_LOW)
-    streak(k, 0.36, 0.16, 0.62, 0.05, 0.05)
+    k = s.patch(420, 380, steel)
+    if face:
+        face(k)
+    else:
+        bevel(k, 0.05)
+        k.poly([(0.5, 0.10), (0.94, 0.10), (0.94, 0.84), (0.5, 0.88)], STEEL_LOW)
+        streak(k, 0.36, 0.16, 0.62, 0.05, 0.05)
     c = np.array([KNEE[0], KNEE[1] + 0.012, KNEE[2]])
     u, v = np.meshgrid(np.linspace(-1, 1, 21), np.linspace(1, -1, 13))
     v2 = v * 0.064 - 0.024 * (1 - np.abs(u)) * (v < 0) * -v + 0.016 * (1 - np.abs(u)) * (v > 0) * v
