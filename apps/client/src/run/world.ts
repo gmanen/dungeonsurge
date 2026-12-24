@@ -10,6 +10,7 @@ import {
   hexFromKey,
   hexKey,
   idleOf,
+  worldToHex,
   type HexKey,
   type RunState,
   type UnitId,
@@ -20,7 +21,7 @@ import { hexToPixel, type Point } from "../layout.ts";
 import { characterFigure, monsterFigure, type FigureSpec } from "../scene/appearance.ts";
 import { rockAround } from "../scene/dungeon.ts";
 import { activityOf } from "../scene/idles.ts";
-import { toPixels, WORLD_HEX, worldToView } from "../scene/iso.ts";
+import { toPixels, UNIT, WORLD_HEX, worldToView } from "../scene/iso.ts";
 import { createGroundPen } from "../scene/pen.ts";
 import type { PlateItem } from "../scene/hud.ts";
 import { ACTION_GESTURES } from "../scene/pose.ts";
@@ -203,24 +204,38 @@ export function createWorldView(
     }
   }
 
+  /** Where the hero last walked with a torch in hand (scene units), and which way it lies once dropped. */
+  let dropped: { at: [number, number]; angle: number; hex: HexKey } | null = null;
+
+  /** Fighting takes both hands: the hero drops the torch, and it burns on where the fight began. */
+  function dropTorch(frame: WorldFrame): void {
+    const at = frame.members[0];
+    if (at || !dropped) {
+      const from = at ?? toPixels(frame.state.party[0]!.pos);
+      const hex = worldToHex({ x: from.x / UNIT, y: from.y / UNIT });
+      const middle = hexToPixel(hex, WORLD_HEX);
+      const [dx, dy] = [(middle.x - from.x) / WORLD_HEX, (middle.y - from.y) / WORLD_HEX];
+      // Away from the wall, for whoever stands close to one.
+      const angle =
+        Math.hypot(dx, dy) > 0.25 ? Math.atan2(dy, dx) : frame.state.party[0]!.angle + 2;
+      dropped = {
+        at: [
+          from.x / WORLD_HEX + Math.cos(angle) * 0.2,
+          from.y / WORLD_HEX + Math.sin(angle) * 0.2,
+        ],
+        angle,
+        hex: hexKey(hex),
+      };
+    }
+    if (!at && frame.visible.has(dropped.hex)) stage.lay(dropped.at, dropped.angle);
+  }
+
   function drawParty(frame: WorldFrame): void {
     const speech: PlateItem[] = [];
     frame.state.party.forEach((member, i) => {
       const at = frame.members[i];
       const key = memberKey(i);
-      if (!at) {
-        // Fighting, its torch put away: its light stays.
-        const last = stage.last(key);
-        if (last && !member.downed)
-          stage.fire({
-            at: [last.x / WORLD_HEX, 1.2, last.y / WORLD_HEX],
-            size: 0,
-            radius: 3,
-            weight: i === 0 ? 4 : 1,
-            hand: true,
-          });
-        return;
-      }
+      if (!at) return;
       const spec = specOf(key, member.build, () => characterFigure(content, member.build));
       const figure = stage.figure(key, spec, {
         ...at,
@@ -256,6 +271,7 @@ export function createWorldView(
       rings.clear();
       drawMonsters(frame);
       drawParty(frame);
+      dropTorch(frame);
       if (frame.goal) {
         const pulse = 0.6 + 0.4 * Math.sin(frame.now / 200);
         rings.ring(frame.goal, WORLD_HEX * 0.4, 2.5, { color: THEME.move, alpha: pulse });
