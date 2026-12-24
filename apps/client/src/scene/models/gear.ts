@@ -21,6 +21,7 @@ import {
   type Triple,
 } from "../shapes.ts";
 import { greatsword, mace, spear, wand, wingedSpear } from "./forged.ts";
+import { armingSheath, armingSword, boardShield } from "./soldier.ts";
 import { knightSheath, knightSword, leafShield, warHammer } from "./arms.ts";
 import {
   BRIGHT,
@@ -632,62 +633,6 @@ const loop =
     p.add(ball(0.0085, 6), BRIGHT, { at: [0, -r - 0.012, z], line: false });
   };
 
-function shield(p: PropBuilder, wide: number, tall: number, trim: string): void {
-  // Held on the forearm: its face looks along -y... turned outwards by the hand.
-  const high = 0.075;
-  const on = (r: number): number => -high * (1 - r * r);
-  // The boards, dark seams between them, and the back.
-  p.add(dome([0.001, 0.3, 0.6, 0.86], wide, tall, high), WOOD);
-  p.add(put(tube(wide * 0.95, wide * 0.95, 0.012, 28), { at: [0, 0.012, 0] }), DARK_WOOD);
-  for (const x of [-0.56, -0.28, 0.28, 0.56]) {
-    const long = Math.sqrt(0.8 ** 2 - x * x) * tall;
-    const seam = bend(new BoxGeometry(0.007, 0.006, long * 2, 1, 1, 8), (v) => {
-      v.y += on(Math.hypot(v.x / wide + x, v.z / tall)) - 0.001;
-    });
-    p.add(seam, DARK_WOOD, { at: [x * wide, 0, 0], line: false });
-  }
-  // A painted star with four long points and four short ones.
-  const star = Array.from({ length: 16 }, (_, i) => {
-    const a = (i / 16) * Math.PI * 2;
-    const r = i % 2 ? 0.24 : i % 4 ? 0.46 : 0.7;
-    return [Math.sin(a) * r, Math.cos(a) * r] as const;
-  });
-  const lift = (k: number, up: number) =>
-    star.map(([x, z]): Triple => [x * k * wide, on(Math.hypot(x, z) * k) - up, z * k * tall]);
-  p.add(loft([lift(0.02, 0.02), lift(0.5, 0.014), lift(1, 0.006), lift(1, -0.004)], true), trim);
-  // A broad rim of iron, turned over at its edge, with rivets; the boss in a collar of its own.
-  const rim = (r: number, y: number): Triple[] =>
-    Array.from({ length: 28 }, (_, i) => {
-      const a = (i / 28) * Math.PI * 2;
-      return [Math.sin(a) * r * wide, y, Math.cos(a) * r * tall];
-    });
-  p.add(
-    loft(
-      [
-        rim(0.83, on(0.83) + 0.004),
-        rim(0.84, on(0.84) - 0.012),
-        rim(0.95, -0.02),
-        rim(1.02, -0.004),
-        rim(1.02, 0.02),
-        rim(0.94, 0.022),
-        rim(0.83, on(0.83) + 0.004),
-      ],
-      true,
-      false,
-    ),
-    STEEL,
-  );
-  for (let i = 0; i < 8; i++) {
-    const a = ((i + 0.5) / 8) * Math.PI * 2;
-    p.add(ball(0.013, 7), GOLD, {
-      at: [Math.sin(a) * wide * 0.905, -0.029, Math.cos(a) * tall * 0.905],
-      line: false,
-    });
-  }
-  p.add(put(tube(0.075, 0.092, 0.022, 18), { at: [0, on(0) - 0.012, 0] }), STEEL);
-  p.add(ball(0.066, 16), GOLD, { at: [0, on(0) - 0.024, 0], scale: [1, 0.72, 1] });
-}
-
 /** Boards of uneven length, each with its own colour: how high and low each reaches, from the left. */
 const BOARDS = [
   [0.4, -0.46, "#54443a"],
@@ -753,45 +698,10 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
     hand: "right",
     style: "slash",
     stow: "belt",
-    sheath: sheath(0.09, 0.78, 0.049),
+    sheath: armingSheath,
     own: { hale: plainSword, aldric: knightSword },
-    ownSheath: { aldric: knightSheath },
-    build(p, trim) {
-      blade(p, 0.78, 0.098, 0.09);
-      // The guard: arms that sweep towards the point and end in knobs, a stone in the middle.
-      for (const m of [-1, 1]) {
-        const arm = [0, 0.045, 0.09, 0.13].map((x, i): Triple[] => {
-          const z = 0.078 + (x / 0.13) ** 2 * 0.04;
-          const w = [0.026, 0.02, 0.016, 0.019][i] as number;
-          const h = [0.022, 0.016, 0.013, 0.015][i] as number;
-          const ring: Triple[] = [
-            [x * m, h, z],
-            [x * m, 0, z + w],
-            [x * m, -h, z],
-            [x * m, 0, z - w],
-          ];
-          return m > 0 ? ring : ring.reverse();
-        });
-        p.add(loft(arm), GOLD);
-        p.add(ball(0.019, 9), GOLD, { at: [0.137 * m, 0, 0.12] });
-      }
-      p.add(ball(0.03, 10), GOLD, { at: [0, 0, 0.085], scale: [1, 1, 1.25] });
-      for (const m of [-1, 1])
-        p.add(ball(0.015, 9), STONE, {
-          at: [0, 0.023 * m, 0.088],
-          scale: [1, 0.8, 1.3],
-          line: false,
-        });
-      p.add(tube(0.017, 0.02, 0.15, 9), LEATHER, { at: [0, 0, -0.01], turn: FORWARD });
-      for (let i = 0; i < 6; i++)
-        p.add(ring(0.0195, 0.0042, 9), "#6d4a33", {
-          at: [0, 0, 0.042 - i * 0.021],
-          turn: [0, 0.3, 0],
-          line: false,
-        });
-      p.add(put(ball(0.032, 10), { scale: [1, 0.7, 1] }), GOLD, { at: [0, 0, -0.102] });
-      p.add(ball(0.017, 8), trim, { at: [0, 0, -0.128], line: false });
-    },
+    ownSheath: { aldric: knightSheath, hale: sheath(0.09, 0.78, 0.049) },
+    build: armingSword,
   },
   dagger: {
     hand: "right",
@@ -893,7 +803,7 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
   "round-shield": {
     hand: "left",
     stow: "back",
-    build: (p, trim) => shield(p, 0.3, 0.3, trim),
+    build: boardShield,
   },
   "cellar-door": {
     hand: "left",
