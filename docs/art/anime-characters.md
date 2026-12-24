@@ -308,8 +308,17 @@ material: one finished piece, photographed by a lamp and away from it.
   it. A border pattern all round is noise at the game's distance.
 - **A plate is rigid**: it hangs on one bone only.
 
-Not tried yet: plates that slide over each other, and a crouch, a raised shield and
-a full swing in plate.
+When Hale is taken up again, in this order:
+
+1. Test the plates in motion before making more of them: a raised shield, a sword
+   swing, a deep crouch.
+2. The streak looks a little like a sticker. Let it run out to the plate's edge or
+   crease, make its width uneven, and keep it on big plates only.
+3. Make the blue streak away from the lamps a bit weaker.
+4. Bring back two or three small dents and nicks, along the lower edges only: the
+   armour is twenty years old.
+
+Lower plates that lie in shade from one side are fine; their bright rims carry them.
 
 ## Modelling
 
