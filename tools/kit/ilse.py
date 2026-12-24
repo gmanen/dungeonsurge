@@ -11,7 +11,7 @@ import numpy as np
 
 import relief
 from body import CHIN, HEAD_Z, KNEE, hand, on_torso, ring, sleeve, trunk
-from drawn import pen, tone, under, wedge
+from drawn import tone, under, wedge
 from hair import Hair, scalp
 from heads import head
 from mesh import METALS, TAU, curve, smooth, spline, unit
@@ -24,8 +24,7 @@ MAIL = "#7a8088"
 METALS.add(MAIL)
 FEATHERS, FEATHERS_LOW, BEAK = "#e4e0d2", "#a9adb0", "#c08a3c"
 HIDE, HIDE_DARK, GLOVE, TROUSERS, BOOT = "#64452f", "#38281f", "#46332b", "#5b4a3d", "#3d3029"
-COOL, COOL_INK = (0.70, 0.70, 0.78), (0.44, 0.44, 0.54)
-DIM, INK = (0.72, 0.66, 0.70), (0.42, 0.34, 0.36)
+COOL = (0.70, 0.70, 0.78)
 WAIST = 1.030
 # How far the mail and the tunic stand off her: her tail lies on them, not in them (`COLLIDERS` in pack.py).
 PADDING = [
@@ -124,9 +123,9 @@ def tunic(s):
     p = s.patch(1900, 800, SLATE)
     weave(p, 7, 0.006)
     tone(p, [wedge(0.155, 0.45, 0.115, 1.0, 0.040), wedge(0.845, 0.48, 0.885, 1.0, 0.040), wedge(0.285, 0.55, 0.30, 1.0, 0.030), wedge(0.715, 0.55, 0.70, 1.0, 0.030)], COOL)
-    pen(p, [[(0.115, 0.98), (0.12, 0.80), (0.155, 0.60)], [(0.885, 0.98), (0.88, 0.82), (0.845, 0.64)]], 11, COOL_INK)
+    relief.creased(p, [[(0.115, 0.98), (0.12, 0.80), (0.155, 0.60)], [(0.885, 0.98), (0.88, 0.82), (0.845, 0.64)]], 13, 1.1, 0.66)
     relief.sewn(p, lambda q: heron(q, 0.508, 0.46, 0.74))
-    pen(p, [[(0.004, 0), (0.004, 0.5), (0.004, 1)], [(0.996, 0), (0.996, 0.5), (0.996, 1)]], 9, COOL_INK)
+    relief.creased(p, [[(0.004, 0), (0.004, 0.5), (0.004, 1)], [(0.996, 0), (0.996, 0.5), (0.996, 1)]], 11, 1.1, 0.66)
     far = lambda a: np.minimum(np.abs(a), 360 - np.abs(a))
     hi = lambda a: 1.378 - 0.062 * np.exp(-((far(a) / 40) ** 2)) - 0.004 * np.exp(-(((far(a) - 90) / 24) ** 2)) - 0.004 * np.exp(-(((180 - far(a)) / 40) ** 2))
     out = lambda a, t: 0.017 + 0.006 * smooth(0.5, 0.95, t)
@@ -156,7 +155,9 @@ def flap(s, lo, hi, seed, folds):
     weave(p, seed, 0.006)
     f01 = [(f + 1) / 2 for f in folds]
     tone(p, [under(0.11, 0.012, 4)], COOL)
-    pen(p, [[(f, 0.06), (f + 0.005, 0.5), (f + 0.018, 0.96)] for f in f01], 8, COOL_INK)
+    relief.creased(p, [[(f, 0.06), (f + 0.005, 0.5), (f + 0.018, 0.96)] for f in f01], 10, 1.1, 0.66)
+    if lo < 90 < hi:  # a spear went through here once
+        relief.mended(p, [(0.30, 0.42), (0.415, 0.40), (0.43, 0.60), (0.31, 0.62)], SLATE_DARK, PIPING)
     g = np.stack([x, WAIST + 0.006 - d, z], -1)
     # Its edge: a band of the darker cloth, sewn on, corded in the pale of the piping.
     face = relief.Surface(g, (0, 0.8, 0))
@@ -167,11 +168,17 @@ def flap(s, lo, hi, seed, folds):
 def belt(s):
     b = s.patch(900, 80, HIDE)
     relief.tooled(b, "#a08054", stitches=70)
-    s.belt(WAIST + 0.004, 0.050, 0.009, 0.030, b)
+    s.belt(WAIST + 0.004, 0.050, 0.009, 0.035, b)
+    end = s.patch(80, 300, HIDE)
+    relief.creased(end, [[(0.15, 0.24), (0.5, 0.27), (0.85, 0.23)]], 8)
+    relief.engraved(end, [[(0.16, 0.0), (0.16, 0.95)], [(0.84, 0.0), (0.84, 0.95)]], 0.05, 1.3, 0.6)
+    relief.studs(end, [(0.5, v) for v in (0.42, 0.54, 0.66)], 0.06, -1.8, HIDE_DARK)
+    end.rect(0, 0.86, 1, 1, STEEL_WORN)
+    s.belt_end(end, s.plain(HIDE_DARK), WAIST + 0.004, a=(-22, -15), up=0.022, long=0.160, off=0.052, sway=-20)
     iron = s.plain(STEEL_WORN, "metal")
-    at, f = on_torso(0, WAIST + 0.004, 0.041)
-    s.buckle(at, f, 0.026, 0.030, iron, trunk, 0.0042)
-    way = [on_torso(-24 * D, WAIST + 0.004 + y, 0.041)[0] for y in (0.030, 0.0, -0.030)]
+    at, f = on_torso(0, WAIST + 0.004, 0.046)
+    s.buckle(at, f, 0.026, 0.027, iron, trunk, 0.0042)
+    way = [on_torso(-24 * D, WAIST + 0.004 + y, 0.046)[0] for y in (0.030, 0.0, -0.030)]
     s.part.tube(way, 0.0085, s.plain(HIDE_DARK), trunk, sides=6, up=on_torso(-24 * D, WAIST)[1][2], flat=0.45)
 
 

@@ -37,11 +37,12 @@ class Surface:
 SCALE = np.array([(-0.86, 0.0), (-1.0, 0.36), (-0.97, 0.62), (-0.72, 0.85), (-0.34, 0.965), (0.0, 1.0), (0.34, 0.965), (0.72, 0.85), (0.97, 0.62), (1.0, 0.36), (0.86, 0.0)])
 
 
-def scales(part, surface, across, down, patches, weights, seed=0, loop=False, lift=0.009, dome=0.0035, thick=0.0028, keep=None):
+def scales(part, surface, across, down, patches, weights, seed=0, loop=False, lift=0.009, dome=0.0035, thick=0.0028, keep=None, other=()):
     """Rows of separate scales over a surface, each row's tips over the next one's roots.
 
     No two lie quite alike, some are chipped, and each is one flat plane with a bevel round it, so that it takes the
     light as a whole. `patches`: for a plain one, and others for some. `keep(u, v)`: leaves out scales that nobody sees.
+    `other`: (row, place, patch) of scales that were lost and replaced with what there was.
     """
     rng = np.random.default_rng(seed)
     w, tall = 1 / across, 1 / down
@@ -73,7 +74,11 @@ def scales(part, surface, across, down, patches, weights, seed=0, loop=False, li
             q = rings[2]
             face = unit(np.cross(q[5] - q[0], q[9] - q[1]))
             face = face if face @ n[0] > 0 else -face
+            if not loop and min(mid, 1 - mid) < w * 0.25:  # half a scale, at an edge: too narrow to tell which way it looks
+                face = n[0]
             patch = patches[0] if rng.random() < 0.70 else patches[int(rng.integers(1, len(patches)))]
+            for row, place, stuff in other:
+                patch = stuff if (row, place) == (j, i) else patch
             # All of it goes with the bones of its middle: bent, it would take the light in a smear.
             whole = rings[2].mean(0)
             part.grid(rings, patch, lambda q, c=whole: {k: np.full(len(q), w[0]) for k, w in weights(c[None]).items()}, away=rings[0].mean(0) - n[0] * 0.03)
@@ -414,8 +419,9 @@ def studs(p, at, r, high=2.4, colour=None):
     return p.shade(lambda u, v: 1 - 0.45 * np.exp(-(((gap(u, v) - 1.18) / 0.2) ** 2)))
 
 
-def mended(p, corners, stuff, thread, stitch=0.028):
-    """A patch sewn over a worn place: `corners` in (u, v); it lies on the cloth, and its stitches pull its edge down."""
+def mended(p, corners, stuff, thread, size=1.0):
+    """A patch sewn over a worn place: `corners` in (u, v); it lies on the cloth, and its stitches pull its edge down.
+    `size`: smaller on a patch that covers a wide garment."""
     from PIL import ImageDraw as Draw
 
     k = p.h / p.w
@@ -429,11 +435,11 @@ def mended(p, corners, stuff, thread, stitch=0.028):
     mid = q.mean(0)
     for a, b in zip(q, np.roll(q, -1, 0)):
         side = (b - a) * [1, k]
-        n = max(2, round(float(np.hypot(*side)) / stitch))
+        n = max(2, round(float(np.hypot(*side)) / (0.028 * size)))
         for i in range(n):
             c = a + (b - a) * (i + 0.5) / n
             inn = unit((mid - c) * [1, k]) / [1, k]
-            p.line([tuple(c - inn * 0.007), tuple(c + inn * 0.013)], 0.0055, thread)
+            p.line([tuple(c - inn * 0.007 * size), tuple(c + inn * 0.013 * size)], 0.0055 * size, thread)
     return p
 
 

@@ -20,6 +20,7 @@ import {
   turned,
   type Triple,
 } from "../shapes.ts";
+import { greatsword, mace, spear, wand, wingedSpear } from "./forged.ts";
 import { knightSheath, knightSword, leafShield, warHammer } from "./arms.ts";
 import {
   BRIGHT,
@@ -150,108 +151,6 @@ function bar(
       [-w, -h + c, z],
     ]),
   );
-}
-
-/** Leather wound round a shaft from `from` to `to`, each turn a little over the last. */
-function wound(p: PropBuilder, from: number, to: number, radius: number): void {
-  const turns = Math.round((to - from) / 0.034);
-  const long = (to - from) / turns;
-  for (let i = 0; i < turns; i++)
-    p.add(
-      tube(radius + 0.0045, radius + 0.0085, long * 1.08, 8),
-      i % 2 === 0 ? LEATHER : DARK_LEATHER,
-      { at: [0, 0, from + (i + 0.5) * long], turn: [Math.PI / 2 + 0.16, 0, 0] },
-    );
-}
-
-/** Veska's: a leaf-shaped point with a ridge, two short wings under it, and a tassel. */
-function wingedSpear(p: PropBuilder): void {
-  p.add(tube(0.02, 0.023, 1.72, 8), WOOD, { at: [0, 0, 0.18], turn: FORWARD });
-  wound(p, -0.13, 0.16, 0.0215);
-  wound(p, 0.44, 0.61, 0.021);
-  p.add(cone(0.024, 0.12, 8), DARK_STEEL, { at: [0, 0, -0.73], turn: [-Math.PI / 2, 0, 0] });
-  p.add(tube(0.028, 0.028, 0.022, 8), GOLD, { at: [0, 0, -0.665], turn: FORWARD });
-  // The point: thin edges, high along the middle.
-  const leaf = (z: number, w: number, h: number): Triple[] => [
-    [-w, 0, z],
-    [-w * 0.26, h * 0.62, z],
-    [0, h, z],
-    [w * 0.26, h * 0.62, z],
-    [w, 0, z],
-    [w * 0.26, -h * 0.62, z],
-    [0, -h, z],
-    [-w * 0.26, -h * 0.62, z],
-  ];
-  p.add(
-    loft([
-      leaf(1.08, 0.02, 0.017),
-      leaf(1.12, 0.036, 0.018),
-      leaf(1.17, 0.056, 0.018),
-      leaf(1.22, 0.06, 0.017),
-      leaf(1.3, 0.046, 0.014),
-      leaf(1.37, 0.027, 0.01),
-      leaf(1.43, 0.002, 0.002),
-    ]),
-    STEEL,
-  );
-  p.add(tube(0.019, 0.03, 0.2, 8), DARK_STEEL, { at: [0, 0, 1.0], turn: FORWARD });
-  for (const z of [0.905, 1.085])
-    p.add(tube(0.034 - (z > 1 ? 0.01 : 0), 0.034 - (z > 1 ? 0.01 : 0), 0.02, 8), GOLD, {
-      at: [0, 0, z],
-      turn: FORWARD,
-    });
-  for (const side of [-1, 1])
-    p.add(
-      loft([
-        [
-          [side * 0.015, 0.009, 0.96],
-          [side * 0.015, -0.009, 0.96],
-          [side * 0.015, -0.009, 1.02],
-          [side * 0.015, 0.009, 1.02],
-        ],
-        [
-          [side * 0.055, 0.007, 0.985],
-          [side * 0.055, -0.007, 0.985],
-          [side * 0.055, -0.007, 1.03],
-          [side * 0.055, 0.007, 1.03],
-        ],
-        [
-          [side * 0.078, 0.002, 1.03],
-          [side * 0.078, -0.002, 1.03],
-          [side * 0.078, -0.002, 1.05],
-          [side * 0.078, 0.002, 1.05],
-        ],
-      ]),
-      STEEL,
-    );
-  // The tassel: six soft strands of dyed horsehair that lie along the shaft, gathered under a band.
-  p.add(tube(0.031, 0.031, 0.026, 8), DARK_LEATHER, { at: [0, 0, 0.882], turn: FORWARD });
-  for (let i = 0; i < 6; i++) {
-    const long = [0.24, 0.19, 0.26, 0.21, 0.25, 0.18][i] as number;
-    const sway = [0.5, -0.35, 0.3, -0.5, 0.4, -0.3][i] as number;
-    const at = (t: number, out: number, w: number, thick: number): Triple[] => {
-      const a = (i / 6) * Math.PI * 2 + sway * t * t;
-      return Array.from({ length: 6 }, (_, k): Triple => {
-        const b = (k / 6) * Math.PI * 2;
-        const [along, off] = [Math.cos(b) * w, out + Math.sin(b) * thick];
-        return [
-          Math.cos(a) * off - Math.sin(a) * along,
-          Math.sin(a) * off + Math.cos(a) * along,
-          0.885 - long * t,
-        ];
-      });
-    };
-    p.add(
-      loft([
-        at(0, 0.026, 0.012, 0.006),
-        at(0.25, 0.037, 0.018, 0.01),
-        at(0.55, 0.036, 0.017, 0.01),
-        at(0.8, 0.031, 0.01, 0.007),
-        at(1, 0.027, 0.001, 0.001),
-      ]),
-      HORSEHAIR,
-    );
-  }
 }
 
 /** A blade that rust and other blades have eaten into, on both edges. */
@@ -919,46 +818,14 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
     style: "slash",
     stow: "belt",
     sheath: loop(0.13, 0.03),
-    build(p, trim) {
-      p.add(tube(0.02, 0.024, 0.6, 7), WOOD, { at: [0, 0, 0.18], turn: FORWARD });
-      p.add(ball(0.09, 10), DARK_STEEL, { at: [0, 0, 0.5] });
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2;
-        p.add(box(0.022, 0.08, 0.17), STEEL, {
-          at: [Math.cos(a) * 0.09, Math.sin(a) * 0.09, 0.5],
-          turn: [0, 0, a - Math.PI / 2],
-        });
-      }
-      p.add(tube(0.03, 0.03, 0.05, 8), trim, { at: [0, 0, -0.1], turn: FORWARD });
-    },
+    build: mace,
   },
   wand: {
     hand: "right",
     style: "magic",
     stow: "belt",
     sheath: loop(0.06, 0.024),
-    build(p, trim) {
-      // A crooked twig that has closed round a splinter of crystal.
-      const bends: Triple[] = [
-        [0, 0, -0.06],
-        [0.004, 0.002, 0.04],
-        [-0.007, 0.006, 0.1],
-        [0.009, -0.002, 0.16],
-        [0.001, 0.01, 0.21],
-      ];
-      for (let i = 1; i < bends.length; i++) {
-        const [a, b] = [bends[i - 1]!, bends[i]!];
-        const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const;
-        const long = Math.hypot(...d);
-        p.add(tube(0.0135 - i * 0.0016, 0.0155 - i * 0.0016, long + 0.01, 7), WOOD, {
-          at: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2],
-          turn: [Math.PI / 2 - Math.asin(d[1] / long), 0, -Math.atan2(d[0], d[2])],
-        });
-      }
-      p.add(tube(0.0185, 0.0185, 0.07, 8), LEATHER, { turn: FORWARD });
-      p.add(cone(0.007, 0.05, 5), WOOD, { at: [0.018, 0, 0.175], turn: [Math.PI / 2, 0, -0.9] });
-      p.add(gem(0.017), trim, { at: [0, 0.012, 0.225], scale: [0.8, 0.8, 1.5], glow: 0.7 });
-    },
+    build: wand,
   },
   spear: {
     hand: "right",
@@ -966,12 +833,7 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
     style: "thrust",
     stow: "back",
     headUp: true,
-    build(p, trim) {
-      p.add(tube(0.022, 0.022, 1.75, 7), WOOD, { at: [0, 0, 0.2], turn: FORWARD });
-      blade(p, 0.34, 0.1, 1.06);
-      p.add(tube(0.034, 0.03, 0.1, 8), GOLD, { at: [0, 0, 1.05], turn: FORWARD });
-      p.add(cone(0.07, 0.2, 7), trim, { at: [0, 0.02, 0.95], turn: [Math.PI / 2, 0, 0] });
-    },
+    build: spear,
     own: { veska: wingedSpear },
   },
   greatsword: {
@@ -979,12 +841,7 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
     both: true,
     style: "heavy",
     stow: "back",
-    build(p, trim) {
-      blade(p, 1.12, 0.15, 0.14);
-      p.add(box(0.38, 0.05, 0.06), DARK_STEEL, { at: [0, 0, 0.13] });
-      p.add(tube(0.024, 0.026, 0.34, 7), trim, { at: [0, 0, -0.05], turn: FORWARD });
-      p.add(ball(0.045, 8), GOLD, { at: [0, 0, -0.24] });
-    },
+    build: greatsword,
   },
   hammer: {
     hand: "right",

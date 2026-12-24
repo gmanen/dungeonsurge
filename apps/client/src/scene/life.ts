@@ -39,12 +39,13 @@ float dsRings(vec2 at, float fine) {
     vec4 ring = uRings[i];
     if (ring.w <= 0.0) continue;
     float far = distance(at, ring.xy);
-    if (far > 1.25) continue;
-    // Two circles, one after the other, and they slow down as they widen.
+    if (far > 0.55) continue;
+    // Two circles, one after the other, and they slow down as they widen. They stay well under the
+    // size of the ring under a person, which has much the same colour.
     for (float k = 0.0; k < 2.0; k++) {
       float age = ring.z - k * 0.5;
       if (age <= 0.0) continue;
-      float wide = 1.15 * (1.0 - exp(-age * 0.8));
+      float wide = 0.46 * (1.0 - exp(-age * 0.8));
       float line = 1.0 - smoothstep(0.012 + fine * 0.5, 0.022 + fine * 1.5, abs(far - wide));
       all = max(all, line * ring.w * (1.0 - 0.4 * k) * max(0.0, 1.0 - age / ${RING_LIFE.toFixed(1)}));
     }
