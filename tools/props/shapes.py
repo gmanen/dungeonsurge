@@ -573,3 +573,26 @@ def shade(pieces, reach=0.3, rays=40, floor=True):
         k = np.clip(lit, 0.05, 1)[:, None]
         q.color = q.color * k ** np.array([[0.95, 1.12, 1.25]])
     return pieces
+
+
+def seen(pieces, reach=4.0):
+    """Leaves out every face that nobody can see, from the side or from above: a heap is mostly those."""
+    start = np.cumsum([0] + [len(q.p) for q in pieces])
+    tree = BVHTree.FromPolygons([Vector(v) for q in pieces for v in q.p],
+                                np.concatenate([q.tri + s for q, s in zip(pieces, start)]).tolist())
+    ways = np.array([(math.cos(a) * math.cos(up), math.sin(up), math.sin(a) * math.cos(up))
+                     for up in np.radians((8, 30, 52, 74)) for a in np.arange(14) / 14 * 2 * math.pi + up])
+    share = np.array([(1, 1, 1), (8, 1, 1), (1, 8, 1), (1, 1, 8)], dtype=float)
+    share /= share.sum(1, keepdims=True)
+    for q in pieces:
+        p = q.p[q.tri]
+        n = unit(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]))
+        keep = np.zeros(len(p), dtype=bool)
+        for i in range(len(p)):
+            if p[i, :, 1].max() < 0.006:
+                continue
+            open_ = ways[ways @ n[i] > 0.02]
+            keep[i] = any(tree.ray_cast(Vector(o + n[i] * 0.002), Vector(d), reach)[0] is None
+                          for o in share @ p[i] for d in open_)
+        q.tri = q.tri[keep]
+    return [q for q in pieces if len(q.tri)]

@@ -17,7 +17,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import pack  # noqa: E402
-from shapes import board, book, noise, plane, prism, rivet, rope, settle, shade, strap, turn, unheld, worn  # noqa: E402
+from shapes import board, book, noise, plane, prism, rivet, rope, seen, settle, shade, strap, turn, unheld, worn  # noqa: E402
 
 OUT = HERE.parent.parent / "apps/client/public/props"
 
@@ -1284,7 +1284,7 @@ def boulder(size, seed, color, tris):
     return worn(p, f, seed, 0.02, 3, 0, tris, color, matter="stone", hew=0.0035, pale="#cdb89e")
 
 
-def collapse(seed, top, big, timbers, reach=1.06):
+def collapse(seed, top, big, timbers, reach=1.06, tris=290):
     """What came down with a piece of roof and blocks the way: broken stones heaped up on one
     another, the biggest at the foot, and snapped timbers between them. All of it separate stones."""
     r = np.random.default_rng(seed)
@@ -1302,7 +1302,7 @@ def collapse(seed, top, big, timbers, reach=1.06):
             roll = r.random()
             s_ = big * (1.1 - 0.2 * t) * (0.55 if roll < 0.25 else 1.5 if roll > 0.8 else r.uniform(0.85, 1.1))
             q = boulder((s_ * r.uniform(1.0, 1.35), s_ * r.uniform(0.6, 0.85), s_ * r.uniform(0.75, 1.05)), seed + 10 + row * 40 + k,
-                        PALER[int(r.integers(len(PALER)))], 420)
+                        PALER[int(r.integers(len(PALER)))], round(tris * (s_ / big) ** 1.2))
             d = far * r.uniform(0.9, 1.06) * (0.9 if roll > 0.8 else 1)
             # Any way round, tipped outwards as it slid.
             q.put(rot=(r.normal() * 0.22, r.uniform(0, 6.3), r.normal() * 0.22))
@@ -1314,7 +1314,7 @@ def collapse(seed, top, big, timbers, reach=1.06):
             out.append(q)
     for i in range(timbers):
         a = (0.5, 2.7, 4.4)[i] + r.uniform(-0.3, 0.3)
-        q = board(r.uniform(0.15, 0.2), r.uniform(1.0, 1.35), 0.14, r.choice(FRAME), seed + 900 + i, tris=700, splits=2, broken=r.uniform(0.1, 0.18), bow=0.01, rub=4)
+        q = board(r.uniform(0.15, 0.2), r.uniform(1.0, 1.35), 0.14, r.choice(FRAME), seed + 900 + i, tris=220, splits=2, broken=r.uniform(0.1, 0.18), bow=0.01, rub=4)
         lean = r.uniform(0.45, 0.8)
         d = reach * 0.42
         out.append(q.put(rot=(math.sin(a) * lean, 0, -math.cos(a) * lean)).put((math.cos(a) * d, top * 0.62, math.sin(a) * d)))
@@ -1432,12 +1432,12 @@ PROPS = {
     "tumbled-0": lambda: tumbled(2200),
     "tumbled-1": lambda: tumbled(2250),
     "splinters": splinters,
-    "heap-0": lambda: collapse(2910, 0.62, 0.42, 0, reach=0.95),
-    "heap-1": lambda: collapse(2933, 0.74, 0.46, 1, reach=0.95),
+    "heap-0": lambda: collapse(2910, 0.62, 0.42, 0, reach=0.95, tris=260),
+    "heap-1": lambda: collapse(2933, 0.74, 0.46, 1, reach=0.95, tris=260),
     "cave-in-0": lambda: collapse(3000, 2.2, 0.62, 2),
     "cave-in-1": lambda: collapse(3044, 2.4, 0.7, 3),
     "cave-in-2": lambda: collapse(3090, 2.1, 0.58, 2),
-    "cave-in-join": lambda: collapse(3150, 1.8, 0.62, 0, reach=0.9),
+    "cave-in-join": lambda: collapse(3150, 1.8, 0.62, 0, reach=0.9, tris=220),
     "bench": bench,
     "chair": chair,
     "chair-fallen": fallen_chair,
@@ -1462,6 +1462,8 @@ def main():
             print(f"{name}: {s}")
         faults += len(said)
         done[name] = shade(pieces, floor=not name.startswith(("book-", "lantern-", "niche", "trophy")))
+        if name.startswith(("cave-in", "heap")):
+            done[name] = seen(done[name])
         print(f"{name}: {time.time() - began:.1f} s", flush=True)
     if faults and not asked:
         sys.exit(f"{faults} loose parts: nothing written. An end meant to be free has `ends = None`.")
