@@ -190,7 +190,8 @@
         "main": "#4a3d33",
         "trim": "#6b7078"
       },
-      "gear": ["sword", "round-shield", "helm"]
+      "gear": ["chipped-sword", "broken-shield", "helm"],
+      "model": "skeletons:warrior"
     },
     "level": 9,
     "stats": {
@@ -225,7 +226,8 @@
         "main": "#38413a",
         "trim": "#6d5638"
       },
-      "gear": ["longbow"]
+      "gear": ["longbow"],
+      "model": "skeletons:archer"
     },
     "level": 9,
     "stats": {
@@ -260,7 +262,8 @@
         "main": "#33253d",
         "trim": "#4a8f70"
       },
-      "gear": ["staff", "robe"]
+      "gear": ["grave-staff", "robe"],
+      "model": "skeletons:priest"
     },
     "level": 9,
     "stats": {

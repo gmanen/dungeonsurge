@@ -547,7 +547,9 @@ describe("characters made of parts", () => {
         continue;
       }
       expect(shown.filter((name) => name.startsWith("outfit:"))).toEqual([`outfit:${look.wears}`]);
-      expect(shown).toEqual(expect.arrayContaining(["body", "face:goblin", "face:goblin:shut"]));
+      // The dead have eyes without lids; all others blink.
+      const face = look.file === "skeletons" ? "face:lidless" : "face:goblin";
+      expect(shown).toEqual(expect.arrayContaining(["body", face, `${face}:shut`]));
     }
   });
 

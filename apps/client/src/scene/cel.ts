@@ -16,7 +16,7 @@ import {
 import { METAL } from "./models/kit.ts";
 
 /** "gear" is cloth and leather that may have metal on it: what the kit's people wear and hold; "locks" their hair, whose picture says where it shines; "monster" is gear with a cool edge, so that dull bodies show on dark stone. */
-export type CelKind = "face" | "skin" | "hair" | "locks" | "cloth" | "gear" | "monster";
+export type CelKind = "face" | "skin" | "hair" | "locks" | "cloth" | "gear" | "monster" | "glow";
 
 interface CelSettings {
   /** What the paint is multiplied with in the dark tone (linear light). */
@@ -73,6 +73,8 @@ export const CEL: Readonly<Record<CelKind, CelSettings>> = {
   cloth: CLOTH,
   gear: CLOTH,
   monster: CLOTH,
+  /** A light of its own: the eyes of the dead. */
+  glow: { ...CLOTH, rim: 0 },
 };
 
 /** Kinds with metal on them, point by point. */
@@ -213,6 +215,7 @@ export function celShader(shader: WebGLProgramParametersWithUniforms, kind: CelK
       vec3 lamp = ${LEVEL} * mix(vec3(1.0), warm * 0.5 + 0.6, near) * (1.0 + ${kind === "face" || kind === "skin" ? "0.2" : "0.42"} * near);
       vec3 outgoingLight = paint * mix(${kind === "hair" || kind === "locks" ? HAIR_SHADE : metallic(kind) ? CLOTH_SHADE : vec3(s.shade)}, vec3(1.0), lit) * lamp;
       ${metallic(kind) ? METAL_TONES : kind === "locks" ? HAIR_RING : ""}
+      ${kind === "glow" ? "outgoingLight = paint * 1.15;" : ""}
       float edgeOn = 1.0 - saturate(dot(normal, geometryViewDir));
       float rim = smoothstep(0.62, 0.7, edgeOn) * (0.25 + 0.75 * lit);
       outgoingLight += paint * lamp * rim * ${s.rim.toFixed(3)};

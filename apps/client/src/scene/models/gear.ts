@@ -53,7 +53,13 @@ const STONE = "#35a89a";
 /** Along +z: three.js cylinders and cones point up. */
 const FORWARD = [Math.PI / 2, 0, 0] as const;
 
-const METALS: ReadonlySet<Paint> = new Set([STEEL, DARK_STEEL, GOLD, BRIGHT]);
+/** Iron that has lain in a grave. */
+const GRAVE_IRON = "#5c5a58";
+const RUST = "#5e3d2b";
+const DEEP_RUST = "#432a20";
+const OLD_WOOD = "#5b4a38";
+
+const METALS: ReadonlySet<Paint> = new Set([STEEL, DARK_STEEL, GOLD, BRIGHT, GRAVE_IRON]);
 
 /**
  * A double-edged blade along +z: ground from a flat middle to thin edges, a
@@ -111,6 +117,224 @@ function bow(p: PropBuilder, half: number, trim: string): void {
     });
   }
   p.add(tube(0.032, 0.032, 0.14, 8), trim, { turn: FORWARD });
+}
+
+/** A blade that rust and other blades have eaten into, on both edges. */
+function chipped(p: PropBuilder): void {
+  // Along it: how far it reaches to either side.
+  const edge: ReadonlyArray<readonly [z: number, left: number, right: number]> = [
+    [0.09, 0.05, 0.05],
+    [0.2, 0.055, 0.052],
+    [0.225, 0.054, 0.034],
+    [0.255, 0.054, 0.05],
+    [0.36, 0.053, 0.052],
+    [0.385, 0.036, 0.052],
+    [0.4, 0.03, 0.051],
+    [0.43, 0.05, 0.051],
+    [0.52, 0.05, 0.05],
+    [0.54, 0.05, 0.03],
+    [0.575, 0.05, 0.026],
+    [0.6, 0.049, 0.045],
+    [0.7, 0.046, 0.043],
+    [0.715, 0.034, 0.042],
+    [0.74, 0.042, 0.04],
+    [0.82, 0.02, 0.03],
+    // Its point is broken off.
+    [0.845, 0.004, 0.024],
+  ];
+  p.add(
+    loft(
+      edge.map(([z, left, right]) => {
+        const flat = 0.013;
+        return [
+          [-left, 0, z],
+          [-left * 0.45, flat, z],
+          [right * 0.45, flat, z],
+          [right, 0, z],
+          [right * 0.45, -flat, z],
+          [-left * 0.45, -flat, z],
+        ];
+      }),
+    ),
+    GRAVE_IRON,
+  );
+  // Rust, in blots on both its faces.
+  for (const [x, z, r, long] of [
+    [0.01, 0.15, 0.022, 1.7],
+    [-0.012, 0.3, 0.016, 2.2],
+    [0.012, 0.46, 0.017, 1.8],
+    [-0.01, 0.62, 0.019, 1.9],
+    [0.008, 0.76, 0.012, 1.8],
+  ] as const)
+    for (const side of [-1, 1]) {
+      const at = [x * side, 0.0125 * side, z] as const;
+      p.add(ball(r, 9), RUST, { at, scale: [1, 0.09, long], line: false });
+      p.add(ball(r * 0.5, 7), DEEP_RUST, { at, scale: [1, 0.24, long], line: false });
+    }
+}
+
+/** What is left of a round shield: six boards, two of them hacked short, and pieces of the rim. */
+function wreck(p: PropBuilder): void {
+  const r = 0.33;
+  const wide = 0.108;
+  // How far up and down each board still goes, and its colour.
+  const boards = [
+    [1, 1, "#483b2c"],
+    [1, 0.62, "#403425"],
+    [1, 1, "#504033"],
+    [0.74, 1, "#443729"],
+    [0.36, 1, "#4c3d2f"],
+    [0.5, 1, "#3e3226"],
+  ] as const;
+  boards.forEach(([high, low, colour], i) => {
+    const x = (i - 2.5) * wide;
+    const board = bend(new BoxGeometry(wide - 0.007, 0.036, 1, 4, 1, 1), (v) => {
+      const up = v.z > 0;
+      const reach = up ? high : low;
+      const round = Math.sqrt(Math.max(0.001, r * r - (x + v.x) ** 2));
+      const jag = reach < 1 ? Math.sin((x + v.x) * 95 + i) * 0.028 : 0;
+      v.z = (up ? 1 : -1) * Math.min(round, reach * r + jag);
+      v.y -= 0.05 * (1 - ((x + v.x) / r) ** 2) - Math.sin(i * 1.7) * 0.004;
+    });
+    p.add(board, colour, { at: [x, 0, 0] });
+    const y = -0.0195 - 0.05 * (1 - (x / r) ** 2) + Math.sin(i * 1.7) * 0.004;
+    for (const [dx, from, to] of [
+      [-0.026, -0.2, 0.1],
+      [0.02, -0.24, -0.02],
+    ] as const)
+      p.add(new BoxGeometry(0.005, 0.004, to - from), DARK_WOOD, {
+        at: [x + dx * (i % 2 ? 1 : -1), y, (from + to) / 2],
+        line: false,
+      });
+  });
+  // The iron rim, where it still holds. Angles from the top, over its left.
+  for (const [from, to] of [
+    [-3.35, -1.5],
+    [-1.28, -0.2],
+    [1.75, 2.75],
+  ] as const) {
+    const n = Math.max(3, Math.round((to - from) / 0.2));
+    p.add(
+      loft(
+        Array.from({ length: n + 1 }, (_, i): Triple[] => {
+          const a = from + ((to - from) * i) / n;
+          const at = (k: number, y: number): Triple => [Math.sin(a) * k, y, Math.cos(a) * k];
+          return [
+            at(r - 0.034, -0.032),
+            at(r + 0.014, -0.022),
+            at(r + 0.014, 0.022),
+            at(r - 0.034, 0.024),
+          ];
+        }),
+      ),
+      GRAVE_IRON,
+    );
+    for (let a = from + 0.15; a < to; a += 0.42)
+      p.add(ball(0.0125, 7), RUST, {
+        at: [Math.sin(a) * (r - 0.012), -0.03, Math.cos(a) * (r - 0.012)],
+        line: false,
+      });
+  }
+  // A band of iron across, and a dented boss.
+  p.add(
+    bend(new BoxGeometry(0.6, 0.012, 0.05, 10, 1, 1), (v) => {
+      v.y -= 0.022 + 0.05 * (1 - (v.x / r) ** 2);
+    }),
+    RUST,
+    { at: [0, 0, -0.1] },
+  );
+  p.add(ball(0.082, 16), GRAVE_IRON, { at: [0, -0.066, 0], scale: [1, 0.62, 1] });
+  p.add(ball(0.02, 8), RUST, { at: [0.02, -0.116, 0.02], scale: [1.3, 0.3, 1], line: false });
+  p.add(box(0.5, 0.03, 0.05), DARK_WOOD, { at: [0, 0.03, 0] });
+}
+
+/** A branch that grew crooked, on it a cage of ribs, in that a cold flame. */
+function graveStaff(p: PropBuilder): void {
+  const path: ReadonlyArray<readonly [x: number, z: number, r: number]> = [
+    [0.01, -0.76, 0.02],
+    [0.035, -0.55, 0.024],
+    [-0.012, -0.3, 0.023],
+    [0, -0.08, 0.022],
+    [0, 0.08, 0.022],
+    [0.03, 0.3, 0.025],
+    [-0.015, 0.52, 0.024],
+    [0.02, 0.66, 0.032],
+    [0, 0.74, 0.046],
+  ];
+  p.add(
+    loft(
+      path.map(([x, z, r]) =>
+        Array.from({ length: 8 }, (_, i): Triple => {
+          const a = (i / 8) * Math.PI * 2 + z;
+          const k = r * (i % 2 ? 1.08 : 0.94);
+          return [x + Math.cos(a) * k, Math.sin(a) * k, z];
+        }),
+      ),
+      true,
+    ),
+    OLD_WOOD,
+  );
+  p.add(cone(0.016, 0.13, 6), OLD_WOOD, { at: [0.06, 0.01, 0.4], turn: [Math.PI / 2, 0, -0.75] });
+  p.add(cone(0.014, 0.1, 6), OLD_WOOD, { at: [-0.05, -0.01, 0.57], turn: [Math.PI / 2, 0, 0.8] });
+  for (const z of [0.12, 0.15, 0.18]) p.add(ring(0.026, 0.007, 10), LEATHER, { at: [0.004, 0, z] });
+  const bone = "#a89f86";
+  const bar = (points: readonly Triple[], r: number) =>
+    points.slice(1).forEach((to, i) => {
+      const from = new Vector3(...(points[i] as Triple));
+      const way = new Vector3(...to).sub(from);
+      const mid = from.clone().addScaledVector(way, 0.5);
+      p.add(tube(r, r, way.length() * 1.12, 6), bone, {
+        at: [mid.x, mid.y, mid.z],
+        turn: [Math.atan2(way.z, way.y), 0, -Math.asin(way.x / way.length())],
+      });
+    });
+  // Five ribs that close over the flame, one of them snapped.
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 + 0.4;
+    const along: ReadonlyArray<readonly [number, number]> = [
+      [0.03, 0.74],
+      [0.09, 0.79],
+      [0.112, 0.87],
+      [0.092, 0.95],
+      [0.045, 1.01],
+    ];
+    bar(
+      along
+        .slice(0, i === 2 ? 3 : 5)
+        .map(([r, z]): Triple => [Math.cos(a) * r, Math.sin(a) * r, z]),
+      0.0115,
+    );
+  }
+  // The flame: three tongues of it, white in the middle.
+  const tongue = (r: number, long: number) =>
+    turned(
+      [
+        [0.001, -0.3 * long],
+        [0.7 * r, -0.2 * long],
+        [r, 0],
+        [0.82 * r, 0.22 * long],
+        [0.4 * r, 0.5 * long],
+        [0.001, 0.78 * long],
+      ],
+      14,
+    );
+  for (const [x, y, z, r, long, lean] of [
+    [0, 0, 0.86, 0.066, 0.24, 0.06],
+    [0.03, 0.014, 0.9, 0.036, 0.23, -0.2],
+    [-0.03, -0.014, 0.88, 0.034, 0.17, 0.28],
+  ] as const)
+    p.add(tongue(r, long), "#4fd8bd", {
+      at: [x, y, z],
+      turn: [Math.PI / 2, 0, lean],
+      glow: 1,
+      line: false,
+    });
+  p.add(tongue(0.045, 0.15), "#dffff6", {
+    at: [0, -0.03, 0.85],
+    turn: FORWARD,
+    glow: 1,
+    line: false,
+  });
 }
 
 /** What bends in a bow: its string, in two halves, and the arrow on it. */
@@ -477,6 +701,28 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
     stow: "back",
     build: door,
   },
+  "chipped-sword": {
+    hand: "right",
+    style: "slash",
+    stow: "belt",
+    build(p) {
+      chipped(p);
+      // The guard: an iron bar, one end bent by a blow.
+      p.add(
+        bend(new BoxGeometry(0.25, 0.026, 0.034, 6, 1, 1), (v) => {
+          if (v.x > 0.06) v.z += (v.x - 0.06) * 0.7;
+        }),
+        RUST,
+        { at: [0, 0, 0.08] },
+      );
+      p.add(tube(0.016, 0.018, 0.16, 8), LEATHER, { at: [0, 0, -0.01], turn: FORWARD });
+      for (let i = 0; i < 4; i++)
+        p.add(ring(0.0185, 0.005, 9), "#7d745c", { at: [0, 0, 0.04 - i * 0.03], line: false });
+      p.add(ball(0.03, 9), GRAVE_IRON, { at: [0, 0, -0.1], scale: [1, 0.7, 1] });
+    },
+  },
+  "broken-shield": { hand: "left", stow: "back", build: wreck },
+  "grave-staff": { hand: "right", style: "magic", stow: "back", build: graveStaff },
   /** The leg of a table, with what held it on. */
   "nailed-club": {
     hand: "right",

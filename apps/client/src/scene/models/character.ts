@@ -329,7 +329,9 @@ export async function loadCharacter(
     const shown = shut ? "shut" : (known ?? (blinks ? "shut" : null));
     for (const lid of lids) lid.mesh.visible = lid.shows === shown;
   }
-  if (!vrm) return beast(scene, springs, skins, materials, show);
+  /** Eyes without lids never blink. */
+  const lidless = lids.some((l) => l.mesh.name.includes("lidless"));
+  if (!vrm) return beast(scene, springs, skins, materials, lidless, show);
   const { humanoid } = vrm;
 
   // --- the figure's bones, where the model's joints are -----------------------------
@@ -435,7 +437,7 @@ export async function loadCharacter(
       }
       blink -= seconds;
       if (blink < 0) blink = 2 + Math.random() * 4;
-      const closed = shut || blink < 0.12;
+      const closed = shut || (!lidless && blink < 0.12);
       vrm.expressionManager?.setValue("blink", closed ? 1 : 0);
       show(shut, closed, mood);
       vrm.humanoid.update();
@@ -472,15 +474,12 @@ function beast(
   springs: VRMSpringBoneManager | null,
   skins: readonly Material[],
   materials: FigureMaterials,
+  lidless: boolean,
   show: (shut: boolean, blinks: boolean, mood: Mood | null) => void,
 ): Rig {
   const bones = new Map<string, Bone>();
   scene.traverse((o) => {
     if (o instanceof Bone) bones.set(o.name, o);
-  });
-  let lidless = false;
-  scene.traverse((o) => {
-    if (o instanceof Mesh && (o.material as Material).name.includes("lidless")) lidless = true;
   });
   const first = [...bones.values()].find((b) => !(b.parent instanceof Bone));
   if (!first) throw new Error("the beast has no bones");

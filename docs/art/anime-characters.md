@@ -608,3 +608,17 @@ Beasts are made with the same tools as people (`tools/kit/rat.py`, `tools/kit/sp
 - **One mark that tells the animal from far away.** The pale false face on the spider's abdomen, and the rat's bare tail and spines. Put it where the game's camera looks: on top.
 - **Something opens before the bite.** The rat's jaw and the spider's fangs open during the whole warning.
 - **Pale lines between two dyes** came from the colouring code, not the painting: at the seam it coloured one dye's share and left the rest grey. It now colours every share.
+
+### What the skeletons taught
+
+One set of bones (`tools/kit/bones.py`) carries three monsters; what they wear (`bones.py`, `boneclothes.py`) and hold (`models/gear.ts`) tells them apart.
+
+- **Fewer, thicker bones.** Five ribs a side, not twelve, with gaps as wide as the ribs. Thin bones in the right number turn to noise at the game's distance. Every long bone is a knob, a narrow middle and a knob.
+- **Keep some light coming through.** The two bones of the forearm and of the shin stand apart, and the ribs are real tubes round an empty chest.
+- **A hole is painted, not only cut.** Eye sockets and nose are filled with one flat dark paint. The shading of the skull ignores the holes, so its light and shade stay two large shapes.
+- **Eyes are lights.** Two small flat ovals that take no shade (`glow` in `scene/cel.ts`), slanted inwards. They have no lids, so they never blink, and go out when it falls.
+- **One big shape each.** The warrior has a pointed helmet and a broken shield, the archer a cloak and a tall bow, the priest a split headdress and a light on a staff.
+- **Look at every hat from above.** The game's camera sees into anything open at the top: close it from inside.
+- **A helmet flared over the neck looks like a modern army's.** Use a point, ribs and a nose bar.
+- **Cloth that fell over hanging arms is already where the arms are.** Tie it to the arms only a little, or it moves twice.
+- **What lies on a robe takes the robe's own points and bones**, a little further out. Hung on its own, the robe comes through it at the first step.
