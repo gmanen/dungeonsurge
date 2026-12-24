@@ -78,11 +78,12 @@ export function edgePaint(
   line: MeshBasicMaterial,
   { fade, edge }: Pick<FigureMaterials, "fade" | "edge">,
   cel: CelKind,
+  inked = false,
 ): MeshBasicMaterial {
   const { map, alphaTest } = line;
   return ink.fog.patch(
     new MeshBasicMaterial({ map, alphaTest, side: BackSide, toneMapped: false }),
-    { fade, outline: true, edge, cel },
+    { fade, outline: true, edge, cel, inked },
   );
 }
 
@@ -92,6 +93,8 @@ export function addEdge(line: Mesh, paint: MeshBasicMaterial, edges: Mesh[]): vo
   if (line instanceof SkinnedMesh) {
     const skinned = new SkinnedMesh(line.geometry, paint);
     skinned.bind(line.skeleton, line.bindMatrix);
+    // Or three.js would measure it point by point when it first shows.
+    skinned.boundingSphere = line.boundingSphere;
     mesh = skinned;
   } else mesh = new Mesh(line.geometry, paint);
   mesh.frustumCulled = line.frustumCulled;
@@ -194,6 +197,8 @@ export interface Rig {
   open?(right: number, left: number): void;
   /** Follows the bones once they are posed (a model from a file). `shut`: eyes closed; `mood`: what its face shows, if it can. */
   sync?(seconds: number, shut: boolean, mood: Mood | null): void;
+  /** Instead of `sync`, each frame, for one that will not move again until the next `sync`. */
+  keep?(): void;
   dispose(): void;
 }
 

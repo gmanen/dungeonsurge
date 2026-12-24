@@ -32,7 +32,7 @@ import numpy as np
 from PIL import Image, ImageColor, ImageDraw, ImageFilter
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "kit"))
-from squeeze import container, squeeze  # noqa: E402
+from squeeze import container, squeeze, with_far  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 LARGEST = 1024
@@ -318,7 +318,7 @@ def pack(source, target, look):
         new.append(0)
     gltf["bufferViews"], gltf["accessors"] = new_views, new_accessors
     gltf["buffers"] = [{"byteLength": len(new)}]
-    data = squeeze(container(gltf, bytes(new)))
+    data = squeeze(with_far(container(gltf, bytes(new))))
     Path(target).write_bytes(data)
     print(f"{target}: {len(data) / 1e6:.2f} MB")
 
