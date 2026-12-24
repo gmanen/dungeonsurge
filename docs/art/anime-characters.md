@@ -675,6 +675,15 @@ The earlier look is still in the data: take `"who": "hale"` out of `hale` in `co
 - **A beard needs a ground.** A dark shell along the jaw and under the chin, then few
   broad locks that all lead to one point; the moustache goes on last.
 
+### What Finch taught
+
+- **An arm under a cape is thin.** The sleeve there is drawn close to the arm, and
+  the cape goes `cloth_over(75)` of the way with it; a full sleeve comes through.
+- **A cape on one shoulder** is a ring cut short: over the arm it follows the arm,
+  behind it swings on three chains, and a strap under the other arm holds it.
+- **A sash's ends hang from the hips,** not from the thigh, or they fly forward
+  with every stride.
+
 ### Small files
 
 Character files travel squeezed: `tools/kit/squeeze.py` packs them when they are built (`pack.py` and `pack-character.py` call it), and `scene/models/squeezed.ts` unpacks them in the browser before anything reads them. Nine tenths of a file was mesh numbers; written as steps from one point to the next and deflated, all files together went from 40.2 to 9.3 MB. Points move by at most 0.025 mm. No other tool can open a squeezed file: take it apart with `unsqueeze`, or build it with `container(gltf, bytes(out))` alone in `pack.py`.

@@ -21,7 +21,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent.parent / "apps/client/public/characters/people.glb"
-ALONE = ("thessaly", "corvin", "maren", "hale", "rhosyn", "brakk", "dorn")
+ALONE = ("thessaly", "corvin", "maren", "hale", "rhosyn", "brakk", "dorn", "finch")
 MOODY = ALONE  # whose faces show more than one mood
 POINTED = ("rhosyn",)  # whose ears are
 CREATURES = {"goblins": "goblin", "goblin-shieldbearer": "shieldbearer", "goblin-chief": "chief", "giant-rat": "rat", "cave-spider": "spider", "skeletons": "bones"}  # files of monsters, and the module that makes each

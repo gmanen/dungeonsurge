@@ -93,7 +93,14 @@
       "hairColor": "#b58d4e",
       "skin": "#f0c49c",
       "eyes": "#4a8a4a",
-      "model": "finch"
+      "parts": {
+        "who": "finch",
+        "hair": "swept",
+        "face": "calm",
+        "ears": "round",
+        "legs": "#4a4140",
+        "boots": "#74553a"
+      }
     },
     "personality": {
       "interests": ["shiny", "curios"],
