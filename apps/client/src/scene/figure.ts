@@ -25,7 +25,11 @@ import {
 import type { FigureSpec } from "./appearance.ts";
 import {
   ACTIVITIES,
+  bentDown,
   FRAME,
+  LAID,
+  laidDown,
+  LAY_SECONDS,
   tossHeight,
   type Activity,
   type Busy,
@@ -189,16 +193,15 @@ const RUN = 3.4;
 const TURN = 9;
 /** The clothes that hide the legs of bodies built in code. */
 const ROBES = ["robe", "vestments"];
-/** Seconds the torch takes from the hand to the ground, and a trinket to come out. */
+/** Seconds a trinket takes to come out. */
 const PUT_DOWN = 0.45;
 /** Seconds it takes its time to get up again. */
 const GET_UP = 0.5;
-/** The torch stood on the ground at its right side: base down, a little askew. */
-const PLANTED = {
-  at: new Vector3(-0.52, -0.07, 0.12),
-  turn: new Euler(-Math.PI / 2 + 0.1, 0.12, 0),
-};
-const PLANTED_TURN = new Quaternion().setFromEuler(PLANTED.turn);
+/** The torch lies flat on the ground, its head a little up and away from the clothes. */
+const LAID_AT = new Vector3(...LAID);
+const LAID_TURN = new Quaternion().setFromEuler(new Euler(-0.06, -0.75, 0, "YXZ"));
+/** The flame of a torch on the ground is no lower than this, or the floor would hide its light. */
+const LOW_FLAME = 0.12;
 
 /** A person's lengths, as its bones have them. */
 function measure(rig: Rig, rest: number): Frame {
@@ -351,6 +354,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   const orb = held.some((h) => h.floats && h.hand === "L");
   const strike: StrikeStyle = style ?? "claw";
   const torch = spec.body === "human" ? buildTorch(rig.materials) : null;
+  if (torch) torch.name = "torch";
   if (orb) root.add(ground.glow);
   let armed: boolean | null = null;
   let swung = false;
@@ -386,9 +390,11 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     });
   }
 
-  // --- its torch, in hand or stood beside it, and what it busies its hands with -----------
+  // --- its torch, in hand or laid beside it, and what it busies its hands with -----------
   /** 0 in hand, 1 on the ground. */
-  let planted = 0;
+  let grounded = 0;
+  /** Laying it down or picking it up, and how far that is (0 to 1). */
+  let laying: { down: boolean; t: number } | null = null;
   let trinket: { what: Trinket; group: Group; out: number } | null = null;
   const inverse = new Matrix4();
   const local = new Matrix4();
@@ -464,16 +470,29 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       .applyMatrix4(inverse);
   }
 
-  function carryTorch(shown: boolean, down: boolean, seconds: number): void {
+  /** `down`: its hands are needed. `still`: it stands there, and has the time to bend down. */
+  function layTorch(carries: boolean, down: boolean, still: boolean, seconds: number): void {
+    if (!torch || !carries || (!still && !down) || fresh) {
+      grounded = carries && down ? 1 : 0;
+      laying = null;
+      return;
+    }
+    if (laying && laying.down !== down) laying = { down, t: 1 - laying.t };
+    else if (!laying && grounded !== (down ? 1 : 0)) laying = { down, t: 0 };
+    if (!laying) return;
+    laying.t += seconds / LAY_SECONDS;
+    if (laying.t >= 1) laying = null;
+    grounded = laying ? laidDown(laying.t, down) : down ? 1 : 0;
+  }
+
+  function carryTorch(shown: boolean): void {
     const hand = bone("handR");
     if (!torch || !hand) return;
-    planted = Math.min(1, Math.max(0, planted + ((down ? 1 : -1) * seconds) / PUT_DOWN));
     if (!shown) {
-      planted = 0;
       torch.removeFromParent();
       return;
     }
-    if (planted === 0) {
+    if (grounded === 0) {
       if (torch.parent !== hand) hand.add(torch);
       torch.position.set(0, -(rig.grip ?? 0), 0);
       torch.quaternion.identity();
@@ -485,9 +504,8 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     local.copy(inverse).multiply(hand.matrixWorld);
     local.decompose(spot, turn, size);
     handAt("R", spot);
-    const k = planted * planted * (3 - 2 * planted);
-    torch.position.copy(spot).lerp(PLANTED.at, k);
-    torch.quaternion.copy(turn).slerp(PLANTED_TURN, k);
+    torch.position.copy(spot).lerp(LAID_AT, grounded);
+    torch.quaternion.copy(turn).slerp(LAID_TURN, grounded);
     torch.scale.copy(size);
   }
 
@@ -689,7 +707,9 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       }
 
       if (gesture) {
-        gesture.t += seconds / gesture.seconds;
+        // What takes both hands waits until the torch is down.
+        const waits = laying?.down === true && GESTURE_NEEDS[gesture.kind]?.handsFree === true;
+        if (!waits) gesture.t += seconds / gesture.seconds;
         if (gesture.t >= 1 || state.down) gesture = null;
       }
 
@@ -699,11 +719,16 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         if (doing && !state.guard) rising = GET_UP;
         doing = now;
         since = 0;
-      } else since += seconds;
+      } else if (!laying) since += seconds;
       rising = Math.max(0, rising - seconds);
-      const needs: Busy =
+      const wants: Busy =
         (gesture && !state.guard ? GESTURE_NEEDS[gesture.kind] : undefined) ??
         (doing ? ACTIVITIES[doing] : {});
+      const carries = !state.guard && !state.free && !state.down;
+      layTorch(carries, wants.handsFree === true, pace < 0.15, seconds);
+      const stoop = laying !== null && bentDown(laying.t, laying.down);
+      // First the torch, then the rest.
+      const needs: Busy = laying ? { low: stoop } : wants;
       const drawn = needs.drawn === true && held.length > 0;
       arm(state.guard || torch === null || drawn, needs.low === true);
 
@@ -724,19 +749,23 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
               t: state.windup.t,
             }
           : null,
-        gesture: gesture ? { kind: gesture.kind, style: strike, t: gesture.t } : null,
+        gesture:
+          gesture && !(laying && wants.handsFree)
+            ? { kind: gesture.kind, style: strike, t: gesture.t }
+            : null,
         guard: state.guard || torch === null,
         free: state.free ?? false,
         down: state.down,
         asleep: state.asleep ?? false,
         stunned: state.stunned ?? false,
-        doing,
+        doing: laying ? null : doing,
+        stoop,
         since,
         frame,
         hold: { style: strike, both, shield, orb },
       });
 
-      const rate = rising > 0 ? Math.min(pose.rate, 7) : pose.rate;
+      const rate = rising > 0 && !laying ? Math.min(pose.rate, 7) : pose.rate;
       const k = fresh ? 1 : 1 - Math.exp(-rate * seconds);
       for (const [b, was] of posed) b.quaternion.copy(was);
       posed.clear();
@@ -770,7 +799,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       }
       for (const side of ["R", "L"] as const) {
         const full = held.some((h) => armed && h.hand === side && !h.floats);
-        const busy = full || (both && armed) || (torch?.parent && side === "R");
+        const busy = full || (both && armed) || (torch?.parent && grounded < 1 && side === "R");
         const over = armed && side === "L" && orb;
         const want = needs.open ? 1 : needs.holds ? 0 : over ? 0.95 : busy ? 0 : 0.62;
         fingers[side] += (want - fingers[side]) * (fresh ? 1 : Math.min(1, seconds * 6));
@@ -795,7 +824,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
           t > 0.06,
         );
       }
-      carryTorch(!state.guard && !state.free, needs.handsFree === true, fresh ? 10 : seconds);
+      carryTorch(!state.guard && !state.free);
       carryTrinket(state.guard || state.down ? undefined : needs.holds, seconds);
 
       // The eyes of the dead go out.
@@ -848,7 +877,8 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       sinceFlat = Infinity;
       flat.value = 0;
       for (const mesh of edges) mesh.visible = false;
-      stride = pace = aside = turning = since = rising = planted = 0;
+      stride = pace = aside = turning = since = rising = grounded = 0;
+      laying = null;
       dropTrinket();
       fresh = true;
     },
@@ -856,7 +886,9 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     torch(out) {
       if (!torch?.parent) return null;
       torch.updateWorldMatrix(true, false);
-      return out.set(0, 0, 0.46).applyMatrix4(torch.matrixWorld);
+      out.set(0, 0, 0.46).applyMatrix4(torch.matrixWorld);
+      if (grounded > 0) out.y = Math.max(LOW_FLAME, out.y);
+      return out;
     },
 
     magic(out) {
