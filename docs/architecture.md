@@ -54,7 +54,7 @@ The data files, each under the same key in `Content`:
 | `idles.json`       | What companions do at rest while exploring (sit, stretch, warm their hands): `action`, `seconds`, `everyone` or only those with the habit, `warmth` for what is done beside a `warm` prop. Only to be looked at. |
 | `props.json`       | Things standing on a hex: blocks move or sight, `light` radius, `chest` loot table or `camp` (one free rest), `warm` (a fire), `interests`, placeholder glyph.                                                   |
 | `biomes.json`      | The look of a kind of place: floor and wall colours, weighted props, props per room, light props, share of lit rooms, corridor lights, corridor width.                                                           |
-| `rooms.json`       | Room templates: `radius` range, encounter pool, fight loot, `chest` (a prop and a chance), `camp` (a prop), boss flag.                                                                                           |
+| `rooms.json`       | Room templates: `radius` range, encounter pool, fight loot, `chest` (a prop and a chance), `camp` (a prop), `furniture` set out by hand (offsets from the middle; one hex outside hangs in the wall), boss flag. |
 | `territories.json` | How runs are generated: `biome`, main `path` (`legs`, `roomsPerLeg`), side paths (`branches`), entrance, forced rooms (`farthest`, `middle`, `near`, `branch`), filler, `loops`, starting supplies.              |
 | `combat.json`      | How fights feel: ticks, the dodge, turns to strike, answers and openings, how companions think (`minds`), weapon `styles`, `moves`.                                                                              |
 | `sounds.json`      | Which sound plays when: takes, volumes, what each move sounds like.                                                                                                                                              |
@@ -461,7 +461,9 @@ from `run/api.ts`.
    `start` next to it towards the way on. Per room: its template's camp in
    the middle, a light from `biome.lights` near the middle with `litRooms`
    chance, its chest (with its chance) against the edge, and
-   `propsPerRoom` props by weight. No prop on a corridor or a doorway (a room
+   `propsPerRoom` props by weight. A template with `furniture` keeps its whole
+   outline and gets those pieces instead of a random light and props; a piece
+   in a doorway is left out. No prop on a corridor or a doorway (a room
    hex next to a corridor); a blocking prop is placed only if every floor hex
    stays reachable from `start`. Corridors get a light about every
    `corridorLightEvery` hexes: one that blocks movement hangs on a wall hex

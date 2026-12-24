@@ -179,6 +179,23 @@ export const checkRuns: Checker = ({ c, err, ids }) => {
       if (!prop) err(`${where}: unknown camp prop "${room.camp}"`);
       else if (!prop.camp) err(`${where}: camp prop "${room.camp}" is not a place to rest`);
     }
+    if (room.furniture) {
+      if (room.radius.min !== room.radius.max)
+        err(`${where}: has furniture, so its radius.min and radius.max must be the same`);
+      const taken = new Set<string>();
+      for (const { prop: id, at } of room.furniture) {
+        const prop = props.get(id);
+        const spot = `${at.q},${at.r}`;
+        if (!prop) err(`${where}: unknown furniture prop "${id}"`);
+        else if (prop.chest || prop.camp)
+          err(`${where}: furniture prop "${id}" is a chest or a camp; use the room's own field`);
+        if (taken.has(spot)) err(`${where}: two pieces of furniture at ${spot}`);
+        taken.add(spot);
+        const far = Math.max(Math.abs(at.q), Math.abs(at.r), Math.abs(at.q + at.r));
+        if (far > room.radius.max + 1)
+          err(`${where}: furniture "${id}" at ${spot} is outside the room and its walls`);
+      }
+    }
     if (room.boss && !room.encounters) {
       err(`${where}: a boss room needs encounters; the run is completed by winning its fight`);
     }

@@ -35,7 +35,8 @@ import {
 import { chanceLook, FIRST_LOOK } from "../src/wardrobe/looks.ts";
 import { isHeld } from "../src/scene/models/gear.ts";
 import { HAIR_STYLES, WORN_MODELS } from "../src/scene/models/humanoid.ts";
-import { PROP_MODELS } from "../src/scene/models/props.ts";
+import { LITTER } from "../src/scene/models/wear.ts";
+import { PROP_MODELS, WALL_DRESSING } from "../src/scene/models/props.ts";
 import { BOOKS, type PropModel, type SceneryBuilder } from "../src/scene/models/scenery.ts";
 import { readWorn } from "../src/scene/models/worn.ts";
 import { floorSlab } from "../src/scene/textures.ts";
@@ -254,6 +255,7 @@ describe("looks", () => {
       for (let i = 0; i < (model.variants ?? 1); i++) model.build(b, i);
       model.used?.(b);
     }
+    for (const model of [...WALL_DRESSING, ...LITTER]) model.build(b, 0);
     expect([...props.keys()].sort()).toEqual([...asked].sort());
     for (const [name, parts] of props) {
       let triangles = 0;
@@ -264,8 +266,10 @@ describe("looks", () => {
         expect(Math.max(max.x, max.z, -min.x, -min.z), name).toBeLessThan(1.1);
         // Nothing stands taller than a wall.
         expect(max.y, name).toBeLessThan(WALL_HEIGHT);
-        // The arm is hung on a wall by its middle; everything else stands on the floor.
-        expect(min.y, name).toBeGreaterThan(name === "lantern-arm" ? -0.3 : -0.1);
+        // Some are hung on a wall by their middle; everything else stands on the floor.
+        expect(min.y, name).toBeGreaterThan(
+          name === "lantern-arm" ? -0.3 : name === "trophy" ? -0.6 : -0.1,
+        );
       }
       expect(triangles, name).toBeLessThan(80_000);
     }

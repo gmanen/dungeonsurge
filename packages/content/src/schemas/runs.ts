@@ -6,7 +6,7 @@
  * a territory, a room, a material or a supply.
  */
 import { z } from "zod";
-import { Color, Id, NonNegInt, PositiveInt } from "./common.ts";
+import { Color, HexSchema, Id, NonNegInt, PositiveInt } from "./common.ts";
 
 /** A crafting material (D12, D13): found as loot or from disassembled gear. */
 export const MaterialSchema = z.strictObject({
@@ -171,6 +171,16 @@ export const RoomTemplateSchema = z.strictObject({
   chest: z.strictObject({ prop: Id, chance: z.number().min(0).max(1) }).optional(),
   /** A camp prop always placed (a campfire: one free rest). */
   camp: Id.optional(),
+  /**
+   * Furniture placed by hand, in place of the biome's scattered props and
+   * light: each piece at its offset from the room's middle. Such a room keeps
+   * its whole outline. A piece one hex outside the room hangs in its wall. A
+   * piece in a doorway, or one that would block the way, is left out.
+   */
+  furniture: z
+    .array(z.strictObject({ prop: Id, at: HexSchema }))
+    .min(1)
+    .optional(),
   /** Winning this room's fight completes the run (GDD 6.7, M2 proposal). */
   boss: z.boolean().optional(),
 });

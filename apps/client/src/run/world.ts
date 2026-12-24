@@ -85,10 +85,17 @@ export function createWorldView(
   const floor = new Set<HexKey>(map.floor);
   const rock = rockAround(floor);
   const all = [...floor, ...rock].map((key) => ({ key, hex: hexFromKey(key) }));
-  const place = stage.buildPlace(floor, rock, {
-    floorColor: colorNumber(biome?.floorColor, THEME.floor),
-    wallColor: colorNumber(biome?.wallColor, THEME.wall),
-  });
+  // What was put in the rock hangs on it.
+  const hung = map.props.map((p) => hexKey(p.hex)).filter((key) => rock.has(key));
+  const place = stage.buildPlace(
+    floor,
+    rock,
+    {
+      floorColor: colorNumber(biome?.floorColor, THEME.floor),
+      wallColor: colorNumber(biome?.wallColor, THEME.wall),
+    },
+    new Set(hung),
+  );
   let minQ = Infinity;
   let minR = Infinity;
   let maxQ = -Infinity;
@@ -257,7 +264,8 @@ export function createWorldView(
       for (const { hex, at, flame } of place.flames) {
         // A flame out of sight neither shows nor lights anything.
         if (!frame.visible.has(hexKey(hex))) continue;
-        stage.fire({ ...flame, at, radius: 2 + flame.size * 2.4, weight: 1 });
+        // A candle gives up its light before a torch does.
+        stage.fire({ ...flame, at, radius: 2 + flame.size * 2.4, weight: 0.4 + flame.size * 0.65 });
       }
       for (const { hex, at, radius } of place.holes)
         if (frame.visible.has(hexKey(hex))) stage.shaft(at, radius);

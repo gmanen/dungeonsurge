@@ -70,12 +70,91 @@
   },
   {
     "id": "old-library",
-    "name": "Old library",
-    "description": "Rotting shelves and a reading table. The books smell of mould.",
+    "name": "Old archive",
+    "description": "Rotting shelves under a broken roof. One book lies open in the daylight.",
     "radius": {
-      "min": 3,
+      "min": 4,
       "max": 4
-    }
+    },
+    "furniture": [
+      {
+        "prop": "niche",
+        "at": {
+          "q": 5,
+          "r": -5
+        }
+      },
+      {
+        "prop": "wall-torch",
+        "at": {
+          "q": 1,
+          "r": -5
+        }
+      },
+      {
+        "prop": "daylit-lectern",
+        "at": {
+          "q": 2,
+          "r": -2
+        }
+      },
+      {
+        "prop": "buttress",
+        "at": {
+          "q": 4,
+          "r": -3
+        }
+      },
+      {
+        "prop": "bookcase",
+        "at": {
+          "q": 2,
+          "r": -4
+        }
+      },
+      {
+        "prop": "bookcase",
+        "at": {
+          "q": 4,
+          "r": -2
+        }
+      },
+      {
+        "prop": "crate-lantern",
+        "at": {
+          "q": 3,
+          "r": -4
+        }
+      },
+      {
+        "prop": "fallen-bookcase",
+        "at": {
+          "q": 2,
+          "r": 1
+        }
+      },
+      {
+        "prop": "papers",
+        "at": {
+          "q": 3,
+          "r": -2
+        }
+      },
+      {
+        "prop": "papers",
+        "at": {
+          "q": 1,
+          "r": -2
+        }
+      },
+      {
+        "prop": "rug",
+        "at": {
+          "q": 0,
+          "r": -1
+        }
+      }
+    ]
   },
   {
     "id": "quiet-hall",

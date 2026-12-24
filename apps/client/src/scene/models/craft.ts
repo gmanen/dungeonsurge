@@ -238,7 +238,7 @@ export function straw(b: SceneryBuilder, at: Triple, reach: number, n: number, s
     b.add(
       "plain",
       tube(0.004, 0.006, 0.12 + scatter(i, salt, 1) * 0.16, 3),
-      ["#d8b868", "#a5853f", "#c4a050"][i % 3] as string,
+      ["#a68c50", "#7d6635", "#92793f"][i % 3] as string,
       {
         at: [
           at[0] + (scatter(i, salt, 2) - 0.5) * reach * 2,

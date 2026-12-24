@@ -184,6 +184,8 @@ export function placeMaterials(
           transparent: true,
           depthWrite: false,
           side: DoubleSide,
+          // Or three.js draws the back and the front apart, and looks its shader up each time.
+          forceSinglePass: true,
         }),
       ),
       stain: fog.patch(
@@ -335,6 +337,8 @@ export function buildPlace(
   rock: ReadonlySet<HexKey>,
   look: PlaceLook,
   materials: PlaceMaterials,
+  /** Walls that something hangs on: their tops have not come down. */
+  whole: ReadonlySet<HexKey> = new Set(),
 ): Place {
   const group = new Group();
   const isFloor = (h: Hex) => floor.has(hexKey(h));
@@ -343,7 +347,8 @@ export function buildPlace(
     const h = hexFromKey(key);
     // Broken tops: a cut wall is a course higher or lower, and here and there
     // the top of a tall one has come down.
-    const fallen = scatter(h.q, h.r, 5) < 0.13 ? 0.55 + scatter(h.q, h.r, 6) * 0.6 : 0;
+    const fallen =
+      !whole.has(key) && scatter(h.q, h.r, 5) < 0.13 ? 0.55 + scatter(h.q, h.r, 6) * 0.6 : 0;
     low.set(
       key,
       isLowWall(h, isFloor)
@@ -524,6 +529,8 @@ export function buildPlace(
   }
 
   let gone = false;
+  /** Where the props hang: nothing else hangs there. */
+  let hung: Mount[] = [];
   /** What lies and hangs about by itself. */
   function dress(): Group {
     const dressed: Stands = new Map();
@@ -546,6 +553,7 @@ export function buildPlace(
       const at: Stand = { x: mount.x, z: mount.z, turn: Math.PI / 2 - mount.out, scale: 1 };
       if (broken) stand(dressed, "fallen", (b) => FALLEN_BLOCKS.build(b, 0), at);
       if (height < HOLDS) continue;
+      if (hung.some((m) => Math.hypot(m.x - mount.x, m.z - mount.z) < 0.5)) continue;
       const roll = scatter(h.q, h.r, 21);
       if (roll < 0.16) {
         const pick = Math.floor(scatter(h.q, h.r, 22) * WALL_DRESSING.length);
@@ -620,13 +628,15 @@ export function buildPlace(
   }
   let dressing = dress();
   group.add(dressing);
+  const dressAgain = (): void => {
+    for (const child of dressing.children) (child as InstancedMesh).dispose();
+    dressing.removeFromParent();
+    group.add((dressing = dress()));
+  };
   if (!wornLoaded())
     void loadWorn().then(() => {
-      if (gone) return;
       // Again, now with the shaped props that were missing.
-      for (const child of dressing.children) (child as InstancedMesh).dispose();
-      dressing.removeFromParent();
-      group.add((dressing = dress()));
+      if (!gone) dressAgain();
     });
 
   // --- props ---------------------------------------------------------------------
@@ -691,6 +701,16 @@ export function buildPlace(
         again = props;
       }
       clearFurniture();
+      const mounts = props.flatMap(({ model, hex }) =>
+        PROP_MODELS[model]?.hung
+          ? (wallMount(hex, isFloor, (h) => low.get(hexKey(h)) ?? 0) ?? [])
+          : [],
+      );
+      const moved =
+        mounts.length !== hung.length ||
+        mounts.some((m, i) => m.x !== hung[i]?.x || m.z !== hung[i]?.z);
+      hung = mounts;
+      if (moved) dressAgain();
       flames = [];
       holes = [];
       const stands: Stands = new Map();

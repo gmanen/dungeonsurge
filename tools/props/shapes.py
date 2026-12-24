@@ -128,6 +128,10 @@ def through(p, faces, kind, **settings):
     return q.reshape(-1, 3).astype(float), t.reshape(-1, 3).astype(np.int64)
 
 
+# What a piece keeps of the triangles it asks for. Seen from the game's camera, more does not show.
+LEAN = 0.55
+
+
 def worn(p, faces, seed, voxel, rub, grain, tris, color, matter="wood", hew=0.0025, pale="#d9b48a"):
     """Makes a rough shape fine, wears it down and gives it back with few triangles."""
     p, tri = through(p, faces, "REMESH", mode="VOXEL", voxel_size=voxel)
@@ -154,7 +158,7 @@ def worn(p, faces, seed, voxel, rub, grain, tris, color, matter="wood", hew=0.00
     c = c * (1 - 0.6 * deep[:, None])
     rubbed = (edge * np.clip(0.55 + noise(p * 13, seed + 5) * 0.8, 0, 1))[:, None]
     c = c * (1 - rubbed * 0.5) + linear(pale) * rubbed * 0.5
-    low, few = through(p, tri, "DECIMATE", ratio=min(1, tris / len(tri)))
+    low, few = through(p, tri, "DECIMATE", ratio=min(1, max(24, tris * LEAN) / len(tri)))
     tree = KDTree(len(p))
     for i, v in enumerate(p):
         tree.insert(v, i)
@@ -292,10 +296,10 @@ def rivet(at, normal, size, color, seed):
     a /= np.linalg.norm(a)
     b = np.cross(normal, a)
     normal = normal + (a * r.normal() + b * r.normal()) * 0.16
-    k = 8
+    k = 6
     p = []
     off = r.normal(size=2) * 0.16
-    for rad, h in ((1.0, -0.3), (0.95, 0.35), (0.55, 0.72)):
+    for rad, h in ((1.0, -0.1), (0.8, 0.5)):
         for i in range(k):
             w = i / k * 2 * math.pi
             q = size * rad * (1 + r.normal() * 0.09)
@@ -303,14 +307,11 @@ def rivet(at, normal, size, color, seed):
             p.append(a * (math.cos(w) * q + off[0] * s) + b * (math.sin(w) * q + off[1] * s) + normal * h * size)
     p.append(normal * size * 0.76)
     tri = []
-    for ring in range(2):
-        for i in range(k):
-            j = (i + 1) % k
-            q, s = ring * k, (ring + 1) * k
-            tri += [(q + i, q + j, s + j), (q + i, s + j, s + i)]
-    tri += [(2 * k + i, 2 * k + (i + 1) % k, 3 * k) for i in range(k)]
+    for i in range(k):
+        j = (i + 1) % k
+        tri += [(i, j, k + j), (i, k + j, k + i), (k + i, k + j, 2 * k)]
     p = np.array(p)
-    shade = np.array([0.4] * k + [0.85] * k + [1.35] * k + [1.45])[:, None]
+    shade = np.array([0.55] * k + [1.25] * k + [1.45])[:, None]
     return Piece("iron", p + np.array(at), tri, linear(color) * shade * r.uniform(0.75, 1.2))
 
 
@@ -352,8 +353,8 @@ def book(wide, high, deep, color, seed, gilt=True, splay=0.0, fine=True):
     # The cover seen from above: round the spine from one free edge to the other.
     back = -deep / 2
     front = deep / 2 - wide * 0.18
-    flat = np.linspace(0, 1, 6) if fine else np.array([0, 0.12, 0.88, 1])
-    t = np.concatenate([flat, 1 + np.linspace(0.12, 0.88, 7 if fine else 5), 3 - flat[::-1]])
+    flat = np.linspace(0, 1, 6) if fine else np.array([0, 0.9, 1])
+    t = np.concatenate([flat, 1 + np.linspace(0.12, 0.88, 7 if fine else 3), 3 - flat[::-1]])
     bulge = r.uniform(0.35, 0.6)
     fan = np.array([r.uniform(0.0, 0.1), r.uniform(0.0, 0.1)]) * deep + splay * deep
     path = []
@@ -377,6 +378,10 @@ def book(wide, high, deep, color, seed, gilt=True, splay=0.0, fine=True):
     # Rows close together where a band stands out, so that it does stand out.
     v = np.sort(np.concatenate([[0, 0.035, 0.965, 1], np.linspace(0.12, 0.88, 5) if nb < 3 else [0.5],
                                 *[[q - 0.028, q - 0.012, q + 0.012, q + 0.028] for q in bands]]))
+    if not fine:
+        # One band is enough at that size; plain leather above and below it.
+        bands = bands[[int(r.integers(nb))]]
+        v = np.concatenate([[0, 0.04], bands[0] + np.array([-0.03, -0.012, 0.012, 0.03]), [0.96, 1]])
     mu, mv = len(path), len(v)
     spine = np.clip(1 - np.abs(t - 1.5) / 0.62, 0, 1) ** 0.3 * (np.abs(t - 1.5) < 0.62)
     free = np.where(t < 1.5, t, 3 - t).clip(0, 1)
@@ -408,7 +413,8 @@ def book(wide, high, deep, color, seed, gilt=True, splay=0.0, fine=True):
     p = np.concatenate(sheets)
     m = mu * mv
     outer = grid(mu, mv)
-    tri = [outer, outer[:, ::-1] + m]
+    # The inside of a cover does not show on a shelf.
+    tri = [outer, outer[:, ::-1] + m] if fine else [outer]
     rim_ = [i * mv for i in range(mu)] + [(mu - 1) * mv + j for j in range(1, mv)] \
         + [i * mv + mv - 1 for i in range(mu - 2, -1, -1)] + [j for j in range(mv - 2, 0, -1)]
     side = []

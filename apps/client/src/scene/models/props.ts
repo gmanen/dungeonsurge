@@ -21,7 +21,7 @@ import {
   type Placement,
   type Triple,
 } from "../shapes.ts";
-import { boardColor, boundTorch, stave } from "./carpentry.ts";
+import { boundTorch } from "./carpentry.ts";
 import {
   bottle,
   columnBase,
@@ -154,12 +154,13 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
   debris: {
     variants: 3,
     build(b, variant) {
-      stones(b, 17, 0.72, 0.3, 10 + variant);
-      for (let i = 0; i < 3; i++)
-        b.add("wood", box(0.13, 0.11, 1.0 + scatter(i, variant, 9) * 0.4), DARK_OAK, {
-          at: [(i - 1) * 0.3, 0.3 + i * 0.1, (scatter(i, variant, 11) - 0.5) * 0.4],
-          turn: [0.45 - i * 0.35, scatter(i, variant, 10) * 3, 0.2],
-        });
+      b.worn(`tumbled-${variant % 2}`, { at: [0, 0, -0.12], turn: [0, variant * 1.4, 0] });
+      stones(b, 14, 0.8, 0.13, 10 + variant);
+      b.worn(`beams-${variant % 2}`, {
+        at: [0.05, 0.03, 0.3],
+        scale: 0.8,
+        turn: [0, variant * 2.1, 0],
+      });
     },
   },
   rubble: {
@@ -245,20 +246,7 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
           turn: [0, x * 4 + variant, 0],
         });
       if (variant === 2) {
-        // Burst: staves fallen outwards around its bottom and a loose hoop.
-        b.add("wood", tube(0.28, 0.27, 0.07, 14), DARK_OAK, { at: [0, 0.04, 0] });
-        for (let i = 0; i < 9; i++) {
-          const a = (i / 9) * Math.PI * 2;
-          const fallen = i % 3 !== 0;
-          const lying = put(stave(150 + i), {
-            turn: [fallen ? 1.3 + scatter(i, 151) * 0.2 : 0.18, 0, 0],
-          });
-          b.add("wood", lying, boardColor(i, 153), {
-            at: [Math.sin(a) * 0.27, 0.05, Math.cos(a) * 0.27],
-            turn: [0, a, 0],
-          });
-        }
-        b.add("iron", ring(0.35, 0.02, 18), IRON, { at: [0.12, 0.2, 0.1], turn: [1.3, 0.2, 0] });
+        b.worn("barrel-burst");
         return;
       }
       barrel(variant ? -0.2 : 0, variant ? -0.12 : 0, 1);
@@ -434,12 +422,12 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
       { at: [0.2, 0.32, 0.06], size: 0.26 },
     ],
     build(b) {
-      b.add("stone", rock(0.36, 1), STONE, { at: [0, 0.03, 0], scale: [1.1, 0.3, 1] });
+      b.add("stone", rock(0.36, 1), DARK_STONE, { at: [0, 0.03, 0], scale: [1.1, 0.3, 1] });
       candle(b, 0, 0.1, 0, 0.27);
       candle(b, -0.18, 0.08, 0.12, 0.15);
       candle(b, 0.2, 0.08, 0.06, 0.2);
       candle(b, 0.05, 0.08, 0.21, 0.09);
-      b.add("plain", tube(0.1, 0.14, 0.03, 9), "#f0e4c4", { at: [0, 0.12, 0.02] });
+      b.add("plain", tube(0.1, 0.14, 0.03, 9), "#b8a988", { at: [0, 0.12, 0.02] });
     },
   },
   "wall-torch": {
@@ -463,6 +451,8 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
     },
   },
   "crate-lantern": CRATE_LANTERN,
+  // Under a hole in the roof.
+  "daylit-lectern": { ...RELICS["lectern"]!, wall: false, angled: 0.35, daylight: 1.3 },
   archway: {
     wall: true,
     build: (b) => void b.worn("archway", { at: [0, 0, -0.8] }),
@@ -600,13 +590,31 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
           const far = down - 0.155;
           // Corners lift, and one of them has been torn off.
           v.set(x, 0.006 + i * 0.003 + curl * (Math.abs(x + far * 0.6) / 0.2) ** 3, far);
-          const line = Math.abs(x) < 0.085 && down > 0.04 && down < 0.2 + roll(2) * 0.08;
-          return line && Math.sin(down * 165) > 0.45 ? 0.45 : 1;
+          return 0.92 + 0.08 * lumps(x * 9, i, far * 9, 907);
         }))
           b.add("plain", side, roll(3) < 0.4 ? "#94866a" : "#a59879", {
             at: [(roll(4) - 0.5) * 1.2, 0, (roll(5) - 0.5) * 1.1],
             turn: [0, roll(6) * 6.28, 0],
           });
+        // Two or three lines of a hurried hand, none as long as the next.
+        for (let line = 0; line < 2 + (i % 2); line++) {
+          const wide = 0.1 + scatter(line, i, 908) * 0.06;
+          const from = -0.09 + line * 0.052;
+          b.add(
+            "plain",
+            hanging(wide, 0.008, (v, x, down) => {
+              const at = x + wide / 2 - 0.085;
+              const far = from + down + Math.sin(at * 60 + line * 2) * 0.0035;
+              v.set(at, 0.0135 + i * 0.003 + curl * (Math.abs(at + far * 0.6) / 0.2) ** 3, far);
+              return 1;
+            })[0]!,
+            "#4a3a30",
+            {
+              at: [(roll(4) - 0.5) * 1.2, 0, (roll(5) - 0.5) * 1.1],
+              turn: [0, roll(6) * 6.28, 0],
+            },
+          );
+        }
       }
     },
   },
@@ -708,16 +716,7 @@ export const WALL_DRESSING: readonly PropModel[] = [
   {
     // A shield over crossed swords.
     build(b) {
-      for (const s of [-1, 1])
-        b.add("iron", box(0.06, 1.0, 0.025), LIGHT_IRON, {
-          at: [0, 1.4, 0.05],
-          turn: [0, 0, s * 0.75],
-        });
-      b.add("wood", put(tube(0.27, 0.27, 0.06, 16), { turn: [Math.PI / 2, 0, 0] }), OAK, {
-        at: [0, 1.42, 0.09],
-      });
-      b.add("iron", ring(0.27, 0.032, 18), IRON, { at: [0, 1.42, 0.1] });
-      b.add("iron", ball(0.075, 9), IRON, { at: [0, 1.42, 0.13] });
+      b.worn("trophy", { at: [0, 1.42, 0] });
     },
   },
 ];
@@ -729,7 +728,7 @@ export const FLOOR_DRESSING: readonly PropModel[] = [
   {
     build(b) {
       stones(b, 3, 0.5, 0.08, 105);
-      b.add("wood", box(0.09, 0.03, 0.6), DARK_OAK, { at: [0.1, 0.02, 0.1], turn: [0, 0.7, 0] });
+      b.worn("splinters", { scale: 0.8 });
     },
   },
   {
