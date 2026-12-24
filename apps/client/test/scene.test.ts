@@ -793,11 +793,16 @@ describe("characters with a model file", () => {
     };
   };
 
-  it("everybody the data names as a person of their own has a file", () => {
+  it("everybody the data names as a person of their own has a small file with all the bones", () => {
     const people = readyBuilds(content).flatMap((p) => p.appearance?.parts?.who ?? []);
     expect(people.length).toBeGreaterThan(0);
-    for (const who of people)
-      expect(statSync(new URL(`${who}.glb`, folder)).size, who).toBeLessThan(2_000_000);
+    for (const who of people) {
+      const { bytes, json } = read(who);
+      expect(bytes, who).toBeLessThan(2_000_000);
+      for (const image of json.images) expect(image.mimeType, who).toBe("image/webp");
+      const bones = json.extensions.VRMC_vrm.humanoid.humanBones;
+      for (const bone of MODEL_BONES) expect(bones, `${who}: ${bone}`).toHaveProperty(bone);
+    }
   });
 
   // Nobody who comes with the game has a whole model any more; a build may still name one.
