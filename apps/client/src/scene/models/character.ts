@@ -440,7 +440,10 @@ export async function loadCharacter(
   }
   // Things stowed: on the back, at the belt, clear of a coat.
   add("back", "chest", 0, 0.1, -0.2);
-  add("belt", "hips", 0.26, -0.02, 0.02);
+  // Somebody stout says where, with a bone of that name.
+  const side = vrm.scene.getObjectByName("belt")?.getWorldPosition(new Vector3());
+  if (side) side.sub(hipsAt).multiplyScalar(scale);
+  add("belt", "hips", side?.x ?? 0.26, side?.y ?? -0.02, side?.z ?? 0.02);
 
   // The model hangs on the figure's hips, and so leans and falls with them.
   const holder = new Group();
@@ -500,7 +503,7 @@ export async function loadCharacter(
     upper: name.startsWith("arm"),
   }));
   // Plates over a shoulder go only part of the way with the arm, a stiff skirt with the thighs
-  // (`follower` and `hinges` in tools/kit/outfits.py).
+  // (`follower`, `cloth_over` and `hinges` in tools/kit/outfits.py).
   /** `way`: which way about the x axis a thigh pushes that half of a skirt. */
   const plates: Array<{
     plate: Object3D;
@@ -509,24 +512,30 @@ export async function loadCharacter(
     share: number;
     way: number;
     height: number;
+    /** What brings the arm from its rest to hanging down, for cloth made as it lies over a hanging arm. */
+    over: Quaternion | null;
   }> = [];
   vrm.scene.traverse((plate) => {
-    const [, side, skirt, share] = /^(left|right)(Front|Back)?Follow(\d+)$/.exec(plate.name) ?? [];
+    const [, side, skirt, share] =
+      /^(left|right)(Front|Back|Over)?Follow(\d+)$/.exec(plate.name) ?? [];
     if (!side) return;
-    const limb = humanoid.getRawBoneNode(
-      `${side}Upper${skirt ? "Leg" : "Arm"}` as VRMHumanBoneName,
-    );
+    const over = skirt === "Over";
+    const leg = skirt && !over;
+    const limb = humanoid.getRawBoneNode(`${side}Upper${leg ? "Leg" : "Arm"}` as VRMHumanBoneName);
     if (!limb) return;
-    const hangs = skirt ? limb.quaternion.clone() : LOWER[side === "left" ? "L" : "R"];
+    const own = side === "left" ? "L" : "R";
+    const hangs = leg ? limb.quaternion.clone() : over ? new Quaternion() : LOWER[own];
     plates.push({
       plate,
       limb,
       hangs,
       share: +share! / 100,
-      way: skirt === "Front" ? -1 : skirt ? 1 : 0,
+      way: skirt === "Front" ? -1 : leg ? 1 : 0,
       height: plate.position.y,
+      over: over ? RAISE[own] : null,
     });
   });
+  const lifted = new Quaternion();
   const seen = new Vector3();
   const here = new Vector3();
   let settled = false;
@@ -561,8 +570,8 @@ export async function loadCharacter(
         if (each || handsMoved)
           to.quaternion.copy(from.quaternion).multiply(after).premultiply(before);
       handsMoved = false;
-      for (const { plate, limb, hangs, share, way, height } of plates) {
-        const { quaternion: turned } = limb;
+      for (const { plate, limb, hangs, share, way, height, over } of plates) {
+        const turned = over ? lifted.multiplyQuaternions(limb.quaternion, over) : limb.quaternion;
         // The half of a skirt that a thigh moves away from hangs down. The other
         // lies on the thigh of somebody who sits, a little over the hip.
         const away = way * turned.x < 0;

@@ -20,7 +20,7 @@ import {
 import type { FightRenderer } from "../fight/renderer.ts";
 import { hexToPixel, type Point } from "../layout.ts";
 import { characterFigure, monsterFigure, type FigureSpec } from "../scene/appearance.ts";
-import { rockAround } from "../scene/dungeon.ts";
+import { foreground, rockAround } from "../scene/dungeon.ts";
 import { activityOf } from "../scene/idles.ts";
 import {
   groundToScreen,
@@ -124,14 +124,20 @@ export function createWorldView(
     for (const n of hexNeighbors(hex).map(hexKey))
       if (!floor.has(n) && !known.has(n)) seenWith.set(n, front);
   }
-  const all = [...drawn, ...rock].map((key) => ({
-    key: seenWith.get(key) ?? key,
-    hex: hexFromKey(key),
-  }));
+  const beyond = foreground(drawn, rock);
+  const all = [
+    ...[...drawn, ...rock].map((key) => ({ key, hex: hexFromKey(key), left: 1 })),
+    ...[...beyond].map(([key, { from, light }]) => ({
+      key: from,
+      hex: hexFromKey(key),
+      left: light,
+    })),
+  ].map((h) => ({ ...h, key: seenWith.get(h.key) ?? h.key }));
   const place = stage.buildPlace(
     drawn,
-    rock,
+    new Set([...rock, ...beyond.keys()]),
     {
+      beyond: new Set(beyond.keys()),
       biome,
       rooms: Object.values(map.rooms).map((r) => ({
         hexes: [
@@ -189,10 +195,10 @@ export function createWorldView(
     )
       return;
     shown = { visible: frame.visible, lit: frame.lit, explored: frame.explored, sources: key };
-    for (const { key: k, hex } of all) {
+    for (const { key: k, hex, left } of all) {
       const seen = fogOf(k, frame.explored, frame.visible);
       const light = seen === "visible" ? lightLevel(hex, frame.lit.has(k), sources) : 0;
-      fog.set(hex, 1 - darkness(seen, light), seen === "visible" ? 1 : MEMORY_COLOR);
+      fog.set(hex, (1 - darkness(seen, light)) * left, seen === "visible" ? 1 : MEMORY_COLOR);
     }
   }
 

@@ -386,7 +386,9 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       } else {
         // Across the back, handle over the right shoulder.
         group.rotation.set(Math.PI / 2, 0.6, 0, "ZXY");
-        group.position.set(0, 0.05, -0.04 - i * 0.04);
+        // A bow hangs a little lower, its tip clear of a hat's brim.
+        const hung = group === bowstring?.group && skirted ? -0.07 : 0.05;
+        group.position.set(0, hung, -0.04 - i * 0.04);
       }
       at?.add(group);
       if (!sheath) return;

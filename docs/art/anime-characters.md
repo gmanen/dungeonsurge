@@ -82,8 +82,8 @@ and 190 at the closest zoom. A face is 12 to 30 pixels. So:
 
 The colour and light of step 7 in the picture above were accepted by Guillaume
 as a good base on 23 December 2026. The shader in the game follows it, and
-Brakk was rebuilt from our own parts to try it. This Brakk is in the game for
-now (Guillaume, 24 December 2026) and gets a remodel in Thessaly's style.
+Brakk was rebuilt from our own parts to try it. The game now has a later Brakk,
+modelled in Thessaly's style (`tools/kit/brakk.py`).
 
 ![Brakk before and now](images/brakk-before-and-now.jpg)
 
@@ -638,6 +638,60 @@ Hale (`tools/kit/hale.py`) is broad and heavy: steel over a quilted coat, brick 
 - **Hair that stands up** is a row of broad blades from the hairline, up first and then outwards, over a cropped back and sides. Spikes from a single point on the crown look like a tuft of grass.
 
 The earlier look is still in the data: take `"who": "hale"` out of `hale` in `companions.json`.
+
+### What Rhosyn taught
+
+- **A hat is judged from above first.** The camera looks down 40 degrees, so a brim
+  hides the eyes long before it does from the front. Hers sits high on the brow, is
+  short and turned up before the face, and wide and low behind.
+- **Cloth over the arms is made as it lies on hanging arms** and moved only by how far
+  an arm leaves the body's side (`cloth_over`, `Over` bones in `character.ts`). Let the
+  share change slowly round the body: fully at the arm, none at the middle of breast and
+  back. A quick change folds the cloth through itself when the arm swings back.
+- **What is worn under a wide garment takes its colour.** Something will show through in
+  one pose or another; in the same tone nobody sees it.
+- **A woven band is measured on the finished cloth**, from the nearest point of the hem
+  (`metres`, `woven`), not in the picture's own u and v, or it stretches at the points.
+- **A shape that closes at the top must end in one point**, not in a small ring: a hole
+  of two millimetres shows as a black line.
+
+### What Brakk taught
+
+- **Hair's own grey stays under 210.** A lighter grey in a dyed picture goes towards
+  white, so a whole lock turns pale mauve on dark hair. Light belongs in `shine`.
+- **Fur is one mass.** Many narrow locks in rows over a dome, their normals almost
+  the dome's own, hardly a line inside (`chunk[5]` near 0.2) and a full line only on
+  the last row. With a line round each lock it reads as leaves.
+- **What trails must pass under what is carried.** The scarf's tails lie on the back
+  down to the belt, below the shield's rim, and swing only from there.
+
+### What Dorn taught
+
+- **Stout is girth, not size.** Everybody is scaled to one height, so shorter legs
+  make a bigger head and chest; the belly comes from `_wide`, most at the girdle.
+  His file has a bone `belt` that says where a sword hangs, clear of all that.
+- **A coat's sides stay nearly straight** where the hands hang; it flares before and
+  behind. Otherwise he stands with his hands inside it.
+- **A beard needs a ground.** A dark shell along the jaw and under the chin, then few
+  broad locks that all lead to one point; the moustache goes on last.
+
+### What Finch taught
+
+- **An arm under a cape is thin.** The sleeve there is drawn close to the arm, and
+  the cape goes `cloth_over(75)` of the way with it; a full sleeve comes through.
+- **A cape on one shoulder** is a ring cut short: over the arm it follows the arm,
+  behind it swings on three chains, and a strap under the other arm holds it.
+- **A sash's ends hang from the hips,** not from the thigh, or they fly forward
+  with every stride.
+
+### What Odo taught
+
+- **A robe goes with the thigh down to the knee, and with the shin below it.**
+  With the thigh alone, the hem stands up in the air when he sits.
+- **A hood that lies on the shoulders** gets wider towards its edge at the sides
+  than in front, or the shoulders come through it.
+- **A bald head needs strong brows and a beard:** they are the only dark shapes
+  left on it, and the face is read by them from afar.
 
 ### Small files
 

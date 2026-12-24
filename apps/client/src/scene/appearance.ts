@@ -74,9 +74,16 @@ export function jobColors(content: Content, jobs: readonly string[]): FigureColo
   return PLAIN;
 }
 
+/** Drawn anew since: a kept character or run may still name the model they had before. */
+const REDRAWN = new Set(["brakk", "dorn", "finch", "odo"]);
+
 export function characterFigure(content: Content, build: CharacterBuild): PersonSpec {
   const { items, rarities } = indexContent(content);
   const look = build.appearance;
+  const redrawn = look?.model !== undefined && !look.parts && REDRAWN.has(look.model);
+  const parts = redrawn
+    ? { who: look.model, hair: "spiky" as const, face: "calm" as const, ears: "round" as const }
+    : look?.parts;
   const colors = jobColors(content, build.jobs);
   const armor = build.equipment.find((worn) => KIT_ARMOR[items.get(worn.item)?.model ?? ""]);
   return {
@@ -90,14 +97,14 @@ export function characterFigure(content: Content, build: CharacterBuild): Person
       hairColor: look?.hairColor ?? pick(HAIR_COLORS, build.name, 3),
       eyes: look?.eyes ?? pick(EYES, build.name, 4),
     },
-    ...(look?.model ? { model: look.model } : {}),
-    ...(look?.parts
+    ...(look?.model && !redrawn ? { model: look.model } : {}),
+    ...(look && parts
       ? {
           parts: {
-            who: look.parts.who,
-            hair: look.parts.hair,
-            face: look.parts.face,
-            ears: look.parts.ears,
+            who: parts.who,
+            hair: parts.hair,
+            face: parts.face,
+            ears: parts.ears,
             armor: KIT_ARMOR[items.get(armor?.item ?? "")?.model ?? ""] ?? "plain",
             fine: rarities.get(armor?.rarity ?? "")?.fine ?? false,
             colors: {
@@ -106,8 +113,8 @@ export function characterFigure(content: Content, build: CharacterBuild): Person
               eyes: look.eyes,
               main: colors.main,
               trim: colors.trim,
-              legs: look.parts.legs ?? pick(LEGS, build.name, 5),
-              boots: look.parts.boots ?? pick(BOOTS, build.name, 6),
+              legs: parts.legs ?? pick(LEGS, build.name, 5),
+              boots: parts.boots ?? pick(BOOTS, build.name, 6),
             },
           },
         }

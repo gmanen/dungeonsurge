@@ -131,6 +131,8 @@ const FLOORS = ["slabs", "cobbles", "broken"] as const;
 export type FloorKind = (typeof FLOORS)[number];
 
 export interface PlaceLook {
+  /** Which of the rock only fills the dark in front (`foreground`). */
+  beyond?: ReadonlySet<HexKey>;
   biome: Pick<Biome, "floorColor" | "wallColor" | "look">;
   /** The rooms, each with its own floor; what lies between them is paved with the biome's. */
   rooms?: ReadonlyArray<{
@@ -622,6 +624,11 @@ export function buildPlace(
   const low = new Map<HexKey, number>();
   for (const key of rock) {
     const h = hexFromKey(key);
+    if (look.beyond?.has(key)) {
+      // One level all over: steps between them would draw the hexes.
+      low.set(key, LOW_WALL * 0.6);
+      continue;
+    }
     // Broken tops: a cut wall is a course higher or lower, and here and there
     // the top of a tall one has come down.
     const fallen =
@@ -1437,4 +1444,37 @@ export function rockAround(floor: ReadonlySet<HexKey>): Set<HexKey> {
       if (!floor.has(k)) rock.add(k);
     }
   return rock;
+}
+
+/** Rows of rock beyond a place's front, each darker than the last. */
+const FOREGROUND = [0.62, 0.34, 0.14];
+
+/**
+ * More rock in front of a place, where its walls are cut low and only the
+ * dark would lie beyond: the ground breaks off into it row by row. Each hex
+ * comes with the rock it goes on from, to be seen and lit with it, and how
+ * much of that one's light is left.
+ */
+export function foreground(
+  floor: ReadonlySet<HexKey>,
+  rock: ReadonlySet<HexKey>,
+): ReadonlyMap<HexKey, { from: HexKey; light: number }> {
+  const found = new Map<HexKey, { from: HexKey; light: number }>();
+  const isFloor = (h: Hex) => floor.has(hexKey(h));
+  const cut = (h: Hex) => isLowWall(h, isFloor);
+  let edge = [...rock].filter((key) => cut(hexFromKey(key))).map((key) => ({ key, from: key }));
+  for (const light of FOREGROUND) {
+    const next: typeof edge = [];
+    for (const { key, from } of edge)
+      for (const h of hexNeighbors(hexFromKey(key))) {
+        const k = hexKey(h);
+        if (floor.has(k) || rock.has(k) || found.has(k) || !cut(h)) continue;
+        // Not behind the standing wall of the next room.
+        if (hexNeighbors(h).some((n) => rock.has(hexKey(n)) && !cut(n))) continue;
+        found.set(k, { from, light });
+        next.push({ key: k, from });
+      }
+    edge = next;
+  }
+  return found;
 }

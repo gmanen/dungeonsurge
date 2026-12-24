@@ -9,7 +9,14 @@
       "hairColor": "#86694a",
       "skin": "#e4ae84",
       "eyes": "#6a5030",
-      "model": "dorn"
+      "parts": {
+        "who": "dorn",
+        "hair": "short",
+        "face": "calm",
+        "ears": "round",
+        "legs": "#4a4240",
+        "boots": "#46332a"
+      }
     },
     "personality": {
       "interests": ["stones", "containers"],
@@ -86,7 +93,14 @@
       "hairColor": "#b58d4e",
       "skin": "#f0c49c",
       "eyes": "#4a8a4a",
-      "model": "finch"
+      "parts": {
+        "who": "finch",
+        "hair": "swept",
+        "face": "calm",
+        "ears": "round",
+        "legs": "#4a4140",
+        "boots": "#74553a"
+      }
     },
     "personality": {
       "interests": ["shiny", "curios"],
@@ -158,10 +172,17 @@
     "about": "Healer. Stays close to whoever is hurt.",
     "appearance": {
       "hair": "bald",
-      "hairColor": "#3c2c20",
+      "hairColor": "#7d7873",
       "skin": "#7c4c32",
       "eyes": "#5a4030",
-      "model": "odo"
+      "parts": {
+        "who": "odo",
+        "hair": "bald",
+        "face": "calm",
+        "ears": "round",
+        "legs": "#a89878",
+        "boots": "#a89878"
+      }
     },
     "personality": {
       "interests": ["books", "curios"],
@@ -399,6 +420,7 @@
       "skin": "#dca47c",
       "eyes": "#3a9a5a",
       "parts": {
+        "who": "rhosyn",
         "hair": "ponytail",
         "face": "stern",
         "ears": "pointed",

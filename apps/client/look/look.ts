@@ -10,6 +10,7 @@ import {
   createRng,
   generateDungeon,
   hexDistance,
+  hexFromKey,
   hexKey,
   hexToWorld,
   type Hex,
@@ -18,7 +19,12 @@ import {
 import { slide } from "../../../packages/core/src/combat/arena.ts";
 import { hexToPixel } from "../src/layout.ts";
 import { characterFigure, monsterFigure } from "../src/scene/appearance.ts";
-import { rockAround, type FloorKind, type PropPlacement } from "../src/scene/dungeon.ts";
+import {
+  foreground,
+  rockAround,
+  type FloorKind,
+  type PropPlacement,
+} from "../src/scene/dungeon.ts";
 import { placedRecesses } from "../src/scene/recesses.ts";
 import { WORLD_HEX } from "../src/scene/iso.ts";
 import { createStage } from "../src/scene/stage.ts";
@@ -179,7 +185,18 @@ const stage = createStage();
 document.body.append(stage.canvas);
 const opened = placedRecesses(floor, props).map((r) => hexKey(r.hex));
 const drawn = new Set([...floor, ...opened]);
-const place = stage.buildPlace(drawn, rockAround(drawn), {
+const rock = rockAround(drawn);
+const beyond = generated ? foreground(drawn, rock) : new Map<string, { light: number }>();
+if (generated) {
+  // As in a run, with everything in sight.
+  const seen = [...drawn, ...rock, ...beyond.keys()].map(hexFromKey);
+  const [q, r] = [seen.map((h) => h.q), seen.map((h) => h.r)];
+  stage.fog.setBounds(Math.min(...q), Math.min(...r), Math.max(...q), Math.max(...r));
+  for (const h of seen) stage.fog.set(h, beyond.get(hexKey(h))?.light ?? 1, 1);
+  stage.fog.setOn(true);
+}
+const place = stage.buildPlace(drawn, new Set([...rock, ...beyond.keys()]), {
+  beyond: new Set(beyond.keys()),
   recesses: new Set(opened),
   biome,
   pools: props.filter((p) => p.model === "still-water").map((p) => p.hex),

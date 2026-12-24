@@ -283,6 +283,11 @@ room's story are in `scene/models/stories.ts`.
   down to below 0 along the upper wall, `r` from 0 up along the right one. Keep the
   back corner square, since the room's heart stands there, and cut the outline
   elsewhere: a long side, an L, a bay, a missing corner. The mirror image comes free.
+- Bites go into the two back walls, where they make corners that catch the light. The
+  front has nothing standing behind it, so a bite there shows only the dark: the data
+  check refuses one deeper than a hex (`FRONT_BITE`), and worn walls keep to it too.
+- In front of the cut walls the rock goes on for three rows, each darker than the last
+  (`foreground` in `scene/dungeon.ts`), all at one level so that no hexes show.
 - No part of a room is one hex wide: a fight would jam in it.
 - A scene (`scenes.json`) is two to five things that somebody used together: a table
   and its stools, crates with a barrel and sacks, a row of shelves. One thing alone in
