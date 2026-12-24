@@ -4,6 +4,7 @@
     "name": "Rat cellar",
     "description": "A warm-up: a pack of giant rats in an open room.",
     "recommendedLevel": 12,
+    "arena": "cellar",
     "arenaRadius": 5,
     "blocked": [
       {
@@ -76,6 +77,7 @@
     "name": "Goblin camp",
     "description": "A chief, two scouts with bows and a spider behind cover.",
     "recommendedLevel": 12,
+    "arena": "camp",
     "arenaRadius": 5,
     "blocked": [
       {
@@ -145,6 +147,7 @@
     "name": "Spider nest",
     "description": "Cave spiders wait among the pillars and jump whoever strays from the group.",
     "recommendedLevel": 12,
+    "arena": "hollow",
     "arenaRadius": 5,
     "blocked": [
       {
@@ -256,6 +259,7 @@
     "name": "Crypt gate",
     "description": "Skeletons hold a gate in a wall while a priest mends them and archers shoot through. A side door leads around.",
     "recommendedLevel": 12,
+    "arena": "crypt",
     "arenaRadius": 5,
     "blocked": [
       {
@@ -363,6 +367,7 @@
     "name": "Goblin warband",
     "description": "A war chief behind a shield wall, scouts on both wings. Their shields only cover the front.",
     "recommendedLevel": 20,
+    "arena": "camp",
     "arenaRadius": 6,
     "blocked": [
       {
@@ -465,6 +470,7 @@
     "name": "Bone gallery",
     "description": "Skeleton archers shoot from behind a broken barricade. Use the gaps and the cover to reach them.",
     "recommendedLevel": 20,
+    "arena": "crypt",
     "arenaRadius": 5,
     "blocked": [
       {
@@ -587,6 +593,7 @@
     "name": "Ossuary",
     "description": "A hall of the dead: a line of skeleton warriors, two priests mending them and archers at the back.",
     "recommendedLevel": 20,
+    "arena": "crypt",
     "arenaRadius": 6,
     "blocked": [
       {
@@ -688,6 +695,7 @@
     "name": "Gnawer's warren",
     "description": "Rats pour in from every tunnel, driven on by an old survivor's screech. There is no back line here.",
     "recommendedLevel": 20,
+    "arena": "cellar",
     "arenaRadius": 5,
     "blocked": [
       {
@@ -835,6 +843,7 @@
     "name": "Goblin raid",
     "description": "Goblins and rats from every side, then their chief. Enough of them to split the party.",
     "recommendedLevel": 12,
+    "arena": "camp",
     "arenaRadius": 8,
     "blocked": [
       {
@@ -971,6 +980,7 @@
     "name": "The chief's hall",
     "description": "The goblin chief and a few guards. Fewer enemies, one very big attack.",
     "recommendedLevel": 12,
+    "arena": "camp",
     "arenaRadius": 7,
     "blocked": [
       {

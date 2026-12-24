@@ -16,7 +16,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import glb  # noqa: E402
+import pack  # noqa: E402
 from shapes import board, book, noise, plane, prism, rivet, rope, shade, strap, turn, worn  # noqa: E402
 
 OUT = HERE.parent.parent / "apps/client/public/props"
@@ -368,7 +368,7 @@ def bookcase(seed, kept=1.0):
 STONES = ["#a4917f", "#97867a", "#b09a84", "#8f7f74", "#a08c7c"]
 
 
-def block(outline, deep, seed, color, tris=520):
+def block(outline, deep, seed, color, tris=520, pale="#cdb89e"):
     """A stone cut to an outline: its rims worn round, a corner or two knocked off."""
     r = np.random.default_rng(seed)
     p = np.array(outline, dtype=float)
@@ -385,7 +385,7 @@ def block(outline, deep, seed, color, tris=520):
         if np.linalg.norm(d) > 0.25:
             pts.append((b + c) / 2 + (mid - (b + c) / 2) * r.uniform(-0.02, 0.07))
     q, f = prism(pts, deep)
-    return worn(q, f, seed, 0.016, 5, 0, tris, color, matter="stone", hew=0.005, pale="#cdb89e")
+    return worn(q, f, seed, 0.016, 5, 0, tris, color, matter="stone", hew=0.005, pale=pale)
 
 
 def lathe(profile, around, seed, color, voxel=0.006, rub=3, tris=300, matter="iron"):
@@ -508,6 +508,73 @@ def pier(seed=950):
         shape = [(math.cos(q) * s * r.uniform(0.7, 1.1), math.sin(q) * s * r.uniform(0.7, 1.1)) for q in np.arange(5) * 2 * math.pi / 5]
         out.append(block(shape, s * 1.1, seed + 60 + i, STONES[int(r.integers(len(STONES)))], tris=70)
                    .put(rot=(r.uniform(-0.4, 0.4), a, r.uniform(-0.4, 0.4))).put((math.cos(a) * 0.72, s * 0.6, math.sin(a) * 0.72)))
+    return out
+
+
+def broken_stair(seed=2300):
+    """What is left of a winding stair: steps round a post, solid below, then let into it, then snapped off."""
+    r = np.random.default_rng(seed)
+    # Treads that feet have polished, over darker masonry: the steps are what one sees. Daylight falls on them.
+    treads, walls = ["#8f8071", "#877a6e", "#978675"], ["#5d534c", "#564d47", "#645951"]
+    pick = lambda tone=walls: tone[int(r.integers(len(tone)))]
+    lay = (-math.pi / 2, 0, 0)
+    out = []
+    rise, each, first = 0.24, math.radians(37), math.radians(-2)
+    count = 8
+
+    def wedge(a0, a1, inner, outer, high, y, salt, tris, tone, tip=0.0):
+        """A step seen from above, from the post out; `tip`: how much of its outer end has gone."""
+        far = outer * (1 - tip)
+        at = lambda k, a: (k * math.cos(a), -k * math.sin(a))
+        shape = [at(inner, a0), at(far, a0)]
+        if tip:
+            m = (a0 + a1) / 2
+            k = far * r.uniform(0.82, 0.95)
+            shape.append(at(k, m))
+            far *= r.uniform(1.0, 1.12)
+        else:
+            shape.append(at(far * 1.01, (a0 + a1) / 2))
+        shape += [at(far, a1), at(inner, a1)]
+        return block(shape, high, seed + salt, pick(tone), tris=tris, pale="#a39482").put((0, y + high / 2, 0), lay)
+
+    for i in range(count):
+        a0 = first + i * each
+        y = i * rise
+        # The last ones have snapped off, each shorter than the one before.
+        tip = {6: 0.22, 7: 0.5}.get(i, 0.0)
+        # Each tread reaches a little under the next one, and out over what carries it.
+        out.append(wedge(a0 - 0.05, a0 + each + 0.03, 0.15, 1.02 + r.uniform(-0.02, 0.02), 0.13, y + rise - 0.13, i * 7, 460, treads, tip)
+                   .put(rot=(r.normal() * 0.008, 0, r.normal() * 0.008)))
+        if i < 6:
+            # Two or three stones carry it. Higher up the wall has come away from under it.
+            under = y + rise - 0.134
+            courses = max(1, round(under / 0.42))
+            for c in range(courses):
+                if i == 5 and c == courses - 1:
+                    continue
+                high = under / courses
+                out.append(wedge(a0 + 0.012, a0 + each - 0.012, 0.16, 0.92 + r.uniform(-0.03, 0.02), high - 0.008, c * high, 100 + i * 9 + c, 260, walls))
+    # The post: drums, one on the other, the last one split.
+    y = 0.0
+    for i, high in enumerate([0.44, 0.42, 0.46, 0.42, 0.44, 0.3]):
+        n = 12
+        rad = 0.19 + r.uniform(-0.006, 0.006)
+        shape = [(rad * math.cos(q), rad * math.sin(q)) for q in np.arange(n) * 2 * math.pi / n]
+        if i == 5:
+            shape = [(x, min(v, 0.05 + x * 0.4)) for x, v in shape]
+        out.append(block(shape, high - 0.008, seed + 300 + i, pick(treads), tris=300, pale="#a39482")
+                   .put((0, 0, 0), lay).put((r.normal() * 0.006, y + high / 2, r.normal() * 0.006), (0, r.uniform(0, 6), 0)))
+        y += high
+    # Steps that came down: one leans on the stair's foot, one lies in front of the gap.
+    fallen = [(-0.3, -0.13), (0.3, -0.24), (0.34, 0.2), (-0.28, 0.12)]
+    out.append(block(fallen, 0.15, seed + 400, pick(treads), tris=420, pale="#a39482").put(rot=lay).put((0.54, 0.24, -0.5), (0.1, 0.7, 0.72)))
+    out.append(block(fallen, 0.15, seed + 401, pick(treads), tris=420, pale="#a39482").put(rot=lay).put((0.66, 0.09, -0.2), (0.05, 2.5, -0.06)))
+    for i in range(11):
+        a, s = r.uniform(-1.7, 0.5), r.uniform(0.04, 0.12)
+        far = r.uniform(0.6, 0.94)
+        shape = [(math.cos(q) * s * r.uniform(0.7, 1.1), math.sin(q) * s * r.uniform(0.7, 1.1)) for q in np.arange(5) * 2 * math.pi / 5]
+        out.append(block(shape, s * 1.1, seed + 420 + i, pick(), tris=70, pale="#8d8071")
+                   .put(rot=(r.uniform(-0.5, 0.5), a, r.uniform(-0.5, 0.5))).put((math.cos(a) * far, s * 0.55, math.sin(a) * far)))
     return out
 
 
@@ -1142,6 +1209,7 @@ PROPS = {
     "archway": archway,
     "pier": pier,
     "buttress": buttress,
+    "stair": broken_stair,
     "bookcase-fallen": fallen_bookcase,
     "skull": skull,
     "barrel-0": lambda: barrel(1250),
@@ -1183,7 +1251,7 @@ def main():
         print(f"{name}: {time.time() - began:.1f} s", flush=True)
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / ("worn-try.glb" if asked else "worn.glb")
-    for name, triangles in glb.write(path, done).items():
+    for name, triangles in pack.write(path, done).items():
         print(f"{name}: {triangles} triangles")
     print(f"{path.name}: {path.stat().st_size / 1e6:.2f} MB")
 

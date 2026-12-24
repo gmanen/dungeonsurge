@@ -7,6 +7,7 @@ import {
   NonNegInt,
   PositiveInt,
   StatMap,
+  FloorSchema,
 } from "./common.ts";
 
 export const MonsterSchema = z.strictObject({
@@ -58,6 +59,29 @@ const EncounterMonsterSchema = z.strictObject({
   elite: z.strictObject({ name: z.string().min(1), extraSkills: z.array(Id) }).optional(),
 });
 
+/** What the place of a single fight is made of. Each piece is a prop. */
+export const ArenaSchema = z.strictObject({
+  id: Id,
+  floor: FloorSchema,
+  /** Higher walls. */
+  tall: z.boolean().optional(),
+  /** In the back wall on the left, and in the one on the right. */
+  arches: z.strictObject({ left: Id, right: Id }),
+  /** What burns on the blocked hex nearest to the middle. */
+  fire: Id,
+  /** What stands on the other blocked hexes, in turn. */
+  blocks: z.array(Id).min(1),
+  /** In the corners. The party starts at the left, and the camera looks from the front. */
+  corners: z.strictObject({
+    right: Id,
+    frontRight: Id,
+    front: Id,
+    left: Id,
+    backLeft: Id,
+    back: Id,
+  }),
+});
+
 /** One fight: an arena, where the party starts and which monsters stand where. */
 export const EncounterSchema = z.strictObject({
   id: Id,
@@ -65,6 +89,8 @@ export const EncounterSchema = z.strictObject({
   description: z.string().min(1),
   /** Party level this fight is tuned for. Encounters with the same value form a difficulty tier. */
   recommendedLevel: PositiveInt.optional(),
+  /** What its place looks like when it is fought on its own (arenas.json). */
+  arena: Id,
   /** The arena is a hexagon of this radius around (0, 0). */
   arenaRadius: PositiveInt,
   /** Impassable hexes (walls, pillars). They also block line of sight. */
@@ -82,6 +108,7 @@ export const EncounterSchema = z.strictObject({
 });
 
 export type Monster = z.infer<typeof MonsterSchema>;
+export type Arena = z.infer<typeof ArenaSchema>;
 export type Encounter = z.infer<typeof EncounterSchema>;
 export type EncounterMonster = Encounter["monsters"][number];
 export type EliteSpec = NonNullable<EncounterMonster["elite"]>;

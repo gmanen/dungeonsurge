@@ -6,7 +6,7 @@
  */
 import type { Point } from "../layout.ts";
 
-export const HUD_FONT = "system-ui, -apple-system, 'Segoe UI', sans-serif";
+export const HUD_FONT = "'Alegreya Sans', system-ui, sans-serif";
 
 export interface HudInk {
   size: number;

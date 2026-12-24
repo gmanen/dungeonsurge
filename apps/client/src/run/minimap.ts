@@ -7,7 +7,7 @@ import { hexFromKey, worldToHex, type HexKey, type RunState } from "@dungeonsurg
 import { hexToPixel } from "../layout.ts";
 import { groundToScreen } from "../scene/iso.ts";
 
-const SIZE = 168;
+const SIZE = 150;
 
 export interface Minimap {
   element: HTMLElement;
@@ -63,12 +63,12 @@ export function createMinimap(floor: ReadonlySet<HexKey>): Minimap {
       const oy = 6 + (SIZE - 12 - (maxY - minY) * scale) / 2 - minY * scale;
       const dot = Math.max(1.5, scale * 1.05);
       for (const p of points) {
-        ctx.fillStyle = p.on ? "#b7aa92" : "#5a554c";
+        ctx.fillStyle = p.on ? "#c9b48c" : "#5d4c3c";
         ctx.fillRect(p.x * scale + ox - dot / 2, p.y * scale + oy - dot / 2, dot, dot);
       }
       if (at) {
         const p = groundToScreen(hexToPixel(at, 1));
-        ctx.fillStyle = "#58a6ff";
+        ctx.fillStyle = "#e0a050";
         ctx.beginPath();
         ctx.arc(p.x * scale + ox, p.y * scale + oy, Math.max(3, dot), 0, Math.PI * 2);
         ctx.fill();

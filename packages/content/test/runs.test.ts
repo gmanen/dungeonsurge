@@ -151,6 +151,23 @@ describe("room templates", () => {
     fires((d) => (room(d, (r) => r.chest).chest.chance = 0), "never appears");
   });
 
+  it("a chest's own place is in its room", () => {
+    fires(
+      (d) => (room(d, (r) => r.chest?.at).chest.at = { q: 4, r: 0 }),
+      "its chest at 4,0 is outside the room",
+    );
+  });
+
+  it("a room that comes up again gives way to another room, and not to the boss's", () => {
+    const twice = (d: Record<string, any>) => room(d, (r) => r.again);
+    fires(
+      (d) => (twice(d).again = "ballroom"),
+      'unknown room "ballroom" for when it comes up again',
+    );
+    fires((d) => (twice(d).again = twice(d).id), "comes up again as itself");
+    fires((d) => (twice(d).again = room(d, (r) => r.boss).id), "comes up again as the boss room");
+  });
+
   it("fight loot needs a fight", () => {
     fires(
       (d) => (room(d, (r) => !r.encounters).fightLoot = d.loot[0].id),

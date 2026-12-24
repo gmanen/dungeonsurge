@@ -110,6 +110,10 @@ export interface Figure {
   reset(): void;
   /** Where the flame of its torch is, or null when it holds none. */
   torch(out: Vector3): Vector3 | null;
+  /** The middle of its head, in the scene, and which way it looks (as `rotation.y`); null when it has none. */
+  head(): { at: Vector3; turn: number } | null;
+  /** Holds its head up, looking straight ahead, until the function it gives back is called. */
+  holdHeadUp(): () => void;
   /** Where its magic gathers: the orb over its palm, or its raised hand. Null when it has none. */
   magic(out: Vector3): Vector3 | null;
   /** Its height in world pixels, for what is written over it. */
@@ -606,6 +610,29 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     },
     height: body.height * spec.scale * WORLD_HEX,
     style: strike,
+
+    head() {
+      const b = bone("head");
+      if (!b) return null;
+      b.updateWorldMatrix(true, false);
+      const ahead = new Vector3(0, 0, 1).transformDirection(b.matrixWorld);
+      return { at: b.getWorldPosition(new Vector3()), turn: Math.atan2(ahead.x, ahead.z) };
+    },
+
+    holdHeadUp() {
+      const b = bone("head");
+      const facing = this.head();
+      if (!b?.parent || !facing) return () => {};
+      const was = b.quaternion.clone();
+      const neck = b.parent.getWorldQuaternion(new Quaternion()).invert();
+      b.quaternion.setFromEuler(new Euler(0, facing.turn, 0)).premultiply(neck);
+      // A loaded model has bones of its own, which follow these.
+      rig.sync?.(0, false, null);
+      return () => {
+        b.quaternion.copy(was);
+        rig.sync?.(0, false, mood);
+      };
+    },
 
     update(state, seconds) {
       const x = state.x / WORLD_HEX;

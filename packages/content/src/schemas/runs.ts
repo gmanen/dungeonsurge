@@ -6,7 +6,7 @@
  * a territory, a room, a material or a supply.
  */
 import { z } from "zod";
-import { Color, HexSchema, Id, NonNegInt, PositiveInt } from "./common.ts";
+import { Color, FloorSchema, HexSchema, Id, NonNegInt, PositiveInt } from "./common.ts";
 
 /** A crafting material (D12, D13): found as loot or from disassembled gear. */
 export const MaterialSchema = z.strictObject({
@@ -167,8 +167,13 @@ export const RoomTemplateSchema = z.strictObject({
   encounters: z.array(Id).min(1).optional(),
   /** Loot table rolled once the room's fight is won. */
   fightLoot: Id.optional(),
-  /** A chest prop placed with this chance (opened next to it, out of combat). */
-  chest: z.strictObject({ prop: Id, chance: z.number().min(0).max(1) }).optional(),
+  /**
+   * A chest prop placed with this chance (opened next to it, out of combat): somewhere at
+   * the room's edge, or `at` this offset from its middle if it is free there.
+   */
+  chest: z
+    .strictObject({ prop: Id, chance: z.number().min(0).max(1), at: HexSchema.optional() })
+    .optional(),
   /** A camp prop always placed (a campfire: one free rest). */
   camp: Id.optional(),
   /**
@@ -181,6 +186,12 @@ export const RoomTemplateSchema = z.strictObject({
     .array(z.strictObject({ prop: Id, at: HexSchema }))
     .min(1)
     .optional(),
+  /** What the room is paved with: the biome's slabs unless it says otherwise. */
+  floor: FloorSchema.optional(),
+  /** Its walls stand higher than those of other rooms, where they hide nothing. */
+  tall: z.boolean().optional(),
+  /** The room a run gets instead when this one has come up before, so that no two are alike. */
+  again: Id.optional(),
   /** Winning this room's fight completes the run (GDD 6.7, M2 proposal). */
   boss: z.boolean().optional(),
 });

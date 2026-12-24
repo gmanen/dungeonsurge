@@ -2,7 +2,7 @@
  * What scenery is built from: parts collected by the material that draws
  * them, the palette of the dungeon, and the small things many models share.
  */
-import { BufferGeometry, Color, Float32BufferAttribute, Vector3 } from "three";
+import { BufferGeometry, Color, Euler, Float32BufferAttribute, Quaternion, Vector3 } from "three";
 import {
   ball,
   boulder,
@@ -121,6 +121,11 @@ export class SceneryBuilder {
     return this;
   }
 
+  /** Whether nothing was added, not even by a shaped prop: its file may not have come. */
+  get empty(): boolean {
+    return Object.values(this.parts).every((parts) => parts.length === 0);
+  }
+
   build(): Scenery {
     const out: Scenery = {};
     for (const [matter, parts] of Object.entries(this.parts) as Array<[Matter, BufferGeometry[]]>)
@@ -157,6 +162,8 @@ export interface PropModel {
    * there is no such wall next to it, `standing` is what is there instead.
    */
   hung?: { back: number; standing: PropModel };
+  /** What stands in the line of the wall before a recess, facing out of it. */
+  front?: PropModel;
   /** How many variants it has (1 when they are all alike). */
   variants?: number;
   /** What it looks like once used (an open chest, dead ashes); the same when absent. */
@@ -358,4 +365,51 @@ export const web = (b: SceneryBuilder, at: Triple, u: Triple, v: Triple): void =
     ),
     "#a8a29a",
   );
+};
+
+/**
+ * A great web, spun thread by thread: spokes out from a middle, and rounds that
+ * sag between them. It gives off a little of `color`, or one would not see it
+ * in the dark. `u` and `v` reach from its middle to its sides.
+ */
+export const orb = (
+  b: SceneryBuilder,
+  at: Triple,
+  u: Triple,
+  v: Triple,
+  color = "#5a5650",
+  salt = 0,
+): void => {
+  const spokes = 11;
+  const point = (i: number, r: number): Triple => {
+    const n = i % spokes;
+    const a = ((n + (scatter(n, 941 + salt) - 0.5) * 0.5) / spokes) * Math.PI * 2;
+    const k = r * (0.88 + scatter(n, 942 + salt) * 0.24);
+    const [c, s] = [Math.cos(a) * k, Math.sin(a) * k];
+    return [at[0] + u[0] * c + v[0] * s, at[1] + u[1] * c + v[1] * s, at[2] + u[2] * c + v[2] * s];
+  };
+  const thread = (from: Triple, to: Triple, thick: number): void => {
+    const d = new Vector3(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+    const turn = new Euler().setFromQuaternion(
+      new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), d.clone().normalize()),
+    );
+    b.add("glow", tube(thick, thick, d.length(), 3), color, {
+      at: [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2],
+      turn: [turn.x, turn.y, turn.z],
+    });
+  };
+  for (let i = 0; i < spokes; i++) thread(point(i, 0.03), point(i, 1), 0.0065);
+  for (let round = 1; round <= 7; round++)
+    for (let i = 0; i < spokes; i++) {
+      // Torn here and there.
+      if (scatter(i, round, 943 + salt) < 0.1) continue;
+      const [from, to] = [point(i, round / 7.6), point(i + 1, round / 7.6)];
+      const sag: Triple = [
+        (from[0] + to[0]) / 2 + (at[0] - (from[0] + to[0]) / 2) * 0.09,
+        (from[1] + to[1]) / 2 + (at[1] - (from[1] + to[1]) / 2) * 0.09,
+        (from[2] + to[2]) / 2 + (at[2] - (from[2] + to[2]) / 2) * 0.09,
+      ];
+      thread(from, sag, 0.0045);
+      thread(sag, to, 0.0045);
+    }
 };

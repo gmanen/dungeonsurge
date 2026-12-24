@@ -18,6 +18,7 @@ import {
   walkDirection,
   walkKeysLabel,
 } from "../src/fight/input.ts";
+import { symbolOf } from "../src/fight/symbols.ts";
 import { createShouts, late } from "../src/fight/shout.ts";
 import { clockText, doing, durationText } from "../src/fight/words.ts";
 
@@ -31,6 +32,28 @@ const choice = {
 const opening = (): CombatState => createCombat(content, encounterSetup(content, choice));
 const LEADER = "p1";
 const COMPANION = "p2";
+
+describe("the symbol of a skill", () => {
+  const move = { windup: 0.2, recover: 0.2, power: 1 };
+  it("tells a sweep through a crowd from one heavy blow and a stab in the back", () => {
+    const arc = (degrees: number) => ({ type: "arc" as const, reach: 2, degrees });
+    expect(symbolOf({ ...move, shape: arc(240), heavy: true })).toBe("sweep");
+    expect(symbolOf({ ...move, shape: arc(90), heavy: true })).toBe("smash");
+    expect(symbolOf({ ...move, shape: arc(70), heavy: true, behind: 2 })).toBe("thrust");
+  });
+
+  it("shows a heal and a boon for what they are, however they are aimed", () => {
+    const single = { type: "single" as const, range: 5 };
+    expect(symbolOf({ ...move, power: 0, side: "allies", shape: single, heals: 0.3 })).toBe("heal");
+    expect(symbolOf({ ...move, power: 0, side: "allies", shape: single })).toBe("boon");
+  });
+
+  it("tells an arrow from a spell that flies", () => {
+    const single = { type: "single" as const, range: 5 };
+    expect(symbolOf({ ...move, shape: single, shot: "arrow" })).toBe("arrow");
+    expect(symbolOf({ ...move, shape: single, shot: "magic" })).toBe("bolt");
+  });
+});
 
 describe("the keys of a fight", () => {
   it("skills go by the place of the digit keys, with or without Shift, and the number pad", () => {

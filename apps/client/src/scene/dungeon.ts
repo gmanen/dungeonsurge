@@ -23,7 +23,8 @@ import { hexFromKey, hexKey, hexNeighbors, type Hex, type HexKey } from "@dungeo
 import { hexToPixel, pixelToHex, type Point } from "../layout.ts";
 import { AWAY } from "./iso.ts";
 import { FLOOR_DRESSING, PROP_MODELS, UNKNOWN_PROP, WALL_DRESSING } from "./models/props.ts";
-import { GRATE, GRATE_MODEL } from "./models/grate.ts";
+import { GRATE, GRATE_MODEL, LIT_GRATE_MODEL } from "./models/grate.ts";
+import { RECESS_MODELS, TALL_ARCH } from "./models/recesses.ts";
 import {
   SceneryBuilder,
   stain,
@@ -32,7 +33,15 @@ import {
   type PropModel,
   type Scenery,
 } from "./models/scenery.ts";
-import { CORNER_WEBS, FALLEN_BLOCKS, LITTER, WALL_TOPS, WALL_WEAR } from "./models/wear.ts";
+import {
+  CORNER_WEBS,
+  FALLEN_BLOCKS,
+  JAMB_STUMPS,
+  LITTER,
+  SILLS,
+  WALL_TOPS,
+  WALL_WEAR,
+} from "./models/wear.ts";
 import { loadWorn, wornLoaded } from "./models/worn.ts";
 import { layWall, Soup, type FaceEnd } from "./masonry.ts";
 import type { FogField } from "./shade.ts";
@@ -41,13 +50,15 @@ import { lay, loadSurfaces, type SurfaceKind, type Surfaces } from "./surfaces.t
 import { blot, cobweb, contact, FLOOR_TILES, floorSlab } from "./textures.ts";
 
 export const WALL_HEIGHT = 3;
+/** Of a room that asks for it. */
+export const TALL_WALL = 4.8;
 export const LOW_WALL = 0.42;
 
 /** Whether a wall hex must be cut low: a floor lies close behind it, as the camera looks. */
-export function isLowWall(wall: Hex, isFloor: (h: Hex) => boolean): boolean {
+export function isLowWall(wall: Hex, isFloor: (h: Hex) => boolean, far = 5): boolean {
   const p = hexToPixel(wall, 1);
   // What a wall of full height hides behind it, on the ground.
-  for (let d = 1; d <= 5; d += 0.8) {
+  for (let d = 1; d <= far; d += 0.8) {
     if (isFloor(pixelToHex(p.x + AWAY.x * d, p.y + AWAY.y * d, 1))) return true;
   }
   return false;
@@ -117,9 +128,23 @@ export function wallMount(
   return best;
 }
 
+/** What a room can be paved with, the later ones lying over the earlier where they meet. */
+const FLOORS = ["slabs", "cobbles", "broken"] as const;
+export type FloorKind = (typeof FLOORS)[number];
+
 export interface PlaceLook {
   floorColor: number;
   wallColor: number;
+  /** The rooms, each with its own floor; what lies between them is paved with slabs. */
+  rooms?: ReadonlyArray<{
+    hexes: readonly HexKey[];
+    floor?: FloorKind | undefined;
+    tall?: boolean | undefined;
+  }>;
+  /** Floor that is a recess in a wall (recesses.ts): nothing hangs in there by chance. */
+  recesses?: ReadonlySet<HexKey>;
+  /** Where water has come up through the floor. */
+  pools?: readonly Hex[];
 }
 
 export interface PropPlacement {
@@ -140,7 +165,11 @@ export interface Place {
 }
 
 export interface PlaceMaterials {
-  floor: Material;
+  floor: Record<FloorKind, Material>;
+  /** The same where they run out over another floor. */
+  floorOver: Record<FloorKind, Material>;
+  /** The same with water standing in them. */
+  floorWet: Record<FloorKind, Material>;
   wall: Material;
   /** The inside of a wall, seen where it was cut: rubble in mortar. */
   fill: Material;
@@ -156,16 +185,35 @@ export function placeMaterials(
 ): PlaceMaterials {
   const surfaces = loadSurfaces(renderer, simple);
   void loadWorn();
-  const laid = (kind: SurfaceKind, { depth = 0, times = 0 } = {}) =>
+  const laid = (kind: SurfaceKind, { depth = 0, times = 0, over = false, water = false } = {}) =>
     lay(
       fog.patch(new MeshLambertMaterial({ vertexColors: true })),
       surfaces.reliefs[kind],
       surfaces.deep,
-      { depth, ...(times > 0 && !simple && { grain: { relief: surfaces.reliefs.grain, times } }) },
+      {
+        depth,
+        over,
+        water,
+        ...(times > 0 && !simple && { grain: { relief: surfaces.reliefs.grain, times } }),
+      },
     );
   return {
     surfaces,
-    floor: laid("slabs", { depth: 0.085, times: 7 }),
+    floor: {
+      slabs: laid("slabs", { depth: 0.085, times: 7 }),
+      cobbles: laid("cobbles", { depth: 0.085, times: 7 }),
+      broken: laid("broken", { depth: 0.1, times: 7 }),
+    },
+    floorOver: {
+      slabs: laid("slabs", { depth: 0.085, times: 7, over: true }),
+      cobbles: laid("cobbles", { depth: 0.085, times: 7, over: true }),
+      broken: laid("broken", { depth: 0.1, times: 7, over: true }),
+    },
+    floorWet: {
+      slabs: laid("slabs", { depth: 0.085, times: 7, water: true }),
+      cobbles: laid("cobbles", { depth: 0.085, times: 7, water: true }),
+      broken: laid("broken", { depth: 0.1, times: 7, water: true }),
+    },
     // Walls and props look alike, but one material for both would change its shader back and forth.
     wall: laid("rock", { times: 2.3 }),
     fill: laid("rubble", { depth: 0.09, times: 3 }),
@@ -326,11 +374,155 @@ function instances(
   return group;
 }
 
+type Line = [ax: number, az: number, bx: number, bz: number];
+
+/** How far a point is from a line between two others. */
+function away(x: number, z: number, [ax, az, bx, bz]: Line): number {
+  const [ex, ez] = [bx - ax, bz - az];
+  const k = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez)));
+  return Math.hypot(x - ax - ex * k, z - az - ez * k);
+}
+
 /** Into how many parts each side of a floor triangle is cut near walls, for the shade at their feet. */
 const FINE = 5;
 
+/** How far from its middle a pool's last water stands in the joints (scene units). */
+const POOL = 2.9;
+
+/**
+ * How high water stands at a point of a pool, as a share of the floor's
+ * relief. Level over most of it, a little under the tops of the slabs: those
+ * that have sunk are covered, the others stand out, and so the stones make
+ * its edge. Round it only the joints are full.
+ */
+function waterAt(x: number, z: number): number {
+  const a = Math.atan2(z, x);
+  const wander = 1 + Math.sin(a * 2 + 1.2) * 0.12 + Math.sin(a * 3 + 2.5) * 0.08;
+  const far = Math.hypot(x, z / 0.86) / wander / (POOL / 1.2);
+  const between = (from: number, to: number) =>
+    Math.min(1, Math.max(0, (far - from) / (to - from)));
+  return 0.96 - 0.13 * between(0.15, 0.82) - 0.33 * between(0.82, 0.92) - 0.5 * between(0.92, 1);
+}
+
+/** No two drains lie closer than this (scene units): about as far as one sees at once. */
+const DRAINS_APART = 15;
+
 /** Chunks of this many hexes a side: each is drawn only when the camera sees it. */
 const CHUNK = 10;
+
+/** The room each hex belongs to. */
+const roomsByHex = (rooms: PlaceLook["rooms"] = []) =>
+  new Map(rooms.flatMap((room) => room.hexes.map((key) => [key, room] as const)));
+
+/**
+ * Where the floor has a drain: in the middle of an unbroken slab, square with
+ * it. They all look alike, so a room has one at most, and none lies in sight
+ * of another.
+ */
+export function drains(
+  floor: ReadonlySet<HexKey>,
+  rooms?: PlaceLook["rooms"],
+): Array<{ x: number; z: number }> {
+  const roomOf = roomsByHex(rooms);
+  const found: Array<{ x: number; z: number; room: unknown }> = [];
+  for (const key of floor) {
+    const h = hexFromKey(key);
+    const roll = scatter(h.q, h.r, 24);
+    if (roll <= 0.88 || roll > 0.97) continue;
+    const p = hexToPixel(h, 1);
+    const slab = floorSlab(p.x, p.y);
+    if (!slab.whole) continue;
+    if (slab.maxX - slab.minX <= GRATE.x + 0.4 || slab.maxZ - slab.minZ <= GRATE.z + 0.3) continue;
+    const at = { x: (slab.minX + slab.maxX) / 2, z: (slab.minZ + slab.maxZ) / 2 };
+    const room = roomOf.get(key);
+    if (room?.floor && room.floor !== "slabs") continue;
+    const fits = [-1, 1].every((sx) =>
+      [-1, 1].every((sz) => {
+        const under = hexKey(pixelToHex(at.x + (sx * GRATE.x) / 2, at.z + (sz * GRATE.z) / 2, 1));
+        return floor.has(under) && roomOf.get(under) === room;
+      }),
+    );
+    const another = found.some(
+      (d) => (room && d.room === room) || Math.hypot(d.x - at.x, d.z - at.z) < DRAINS_APART,
+    );
+    if (fits && !another) found.push({ ...at, room });
+  }
+  return found.map(({ x, z }) => ({ x, z }));
+}
+
+/** Where a corridor opens into a room. */
+export interface Openings {
+  /** Where the wall ends beside it: the wall, a place just inside it, and how the opening lies. */
+  jambs: Array<{ wall: Hex; x: number; z: number; turn: number }>;
+  /** Places for stones, one after the other across the opening, and how long each is. */
+  sills: Array<{ x: number; z: number; turn: number; long: number }>;
+}
+
+/** How far into the wall the middle of a jamb stands: hardly in the way of who walks by. */
+const INTO_WALL = 0.3;
+/** A pier stands a little higher than a wall: seen from afar, two of them are a gate. */
+const PIER = 1.2;
+
+/** The openings of all rooms. Recesses are neither room nor corridor. */
+export function openings(
+  floor: ReadonlySet<HexKey>,
+  rooms: PlaceLook["rooms"],
+  recesses: ReadonlySet<HexKey> = new Set(),
+): Openings {
+  const roomOf = roomsByHex(rooms);
+  const isFloor = (h: Hex) => floor.has(hexKey(h));
+  type End = { x: number; z: number; wall: Hex };
+  /** Sides of hexes that hang together, by the corners they have; and where walls end at them. */
+  const spans = new Map<string, { corners: Set<string>; ends: Map<string, End> }>();
+  for (const [key, room] of roomOf) {
+    if (!floor.has(key) || recesses.has(key)) continue;
+    const h = hexFromKey(key);
+    for (let i = 0; i < 6; i++) {
+      const out = hexKey(neighbour(h, i));
+      if (!floor.has(out) || roomOf.get(out) === room || recesses.has(out)) continue;
+      const span = { corners: new Set<string>(), ends: new Map<string, End>() };
+      for (const [k, wall] of [
+        [i, neighbour(h, i - 1)],
+        [i + 1, neighbour(h, i + 1)],
+      ] as const) {
+        const [x, z] = bent(h, k, isFloor);
+        const at = `${x.toFixed(2)},${z.toFixed(2)}`;
+        span.corners.add(at);
+        if (!isFloor(wall)) span.ends.set(at, { x, z, wall });
+      }
+      for (const other of new Set([...span.corners].flatMap((c) => spans.get(c) ?? []))) {
+        for (const c of other.corners) span.corners.add(c);
+        for (const [c, end] of other.ends) span.ends.set(c, end);
+      }
+      for (const c of span.corners) spans.set(c, span);
+    }
+  }
+  const found: Openings = { jambs: [], sills: [] };
+  for (const { ends } of new Set(spans.values())) {
+    const [a, b] = [...ends.values()];
+    // One that runs round a whole side of its room is no gate.
+    if (!a || !b || ends.size > 2) continue;
+    const [dx, dz] = [b.x - a.x, b.z - a.z];
+    const wide = Math.hypot(dx, dz);
+    const turn = -Math.atan2(dz, dx);
+    for (const { x, z, wall } of [a, b]) {
+      const p = hexToPixel(wall, 1);
+      const far = Math.hypot(p.x - x, p.y - z);
+      found.jambs.push({
+        wall,
+        x: x + ((p.x - x) / far) * INTO_WALL,
+        z: z + ((p.y - z) / far) * INTO_WALL,
+        turn,
+      });
+    }
+    const count = Math.max(1, Math.round(wide));
+    for (let i = 0; i < count; i++) {
+      const k = (i + 0.5) / count;
+      found.sills.push({ x: a.x + dx * k, z: a.z + dz * k, turn, long: wide / count });
+    }
+  }
+  return found;
+}
 
 export function buildPlace(
   floor: ReadonlySet<HexKey>,
@@ -342,6 +534,10 @@ export function buildPlace(
 ): Place {
   const group = new Group();
   const isFloor = (h: Hex) => floor.has(hexKey(h));
+  const roomOf = roomsByHex(look.rooms);
+  // Higher, it would hide what lies further behind it.
+  const tall = (h: Hex) =>
+    hexNeighbors(h).some((n) => roomOf.get(hexKey(n))?.tall) && !isLowWall(h, isFloor, 7.4);
   const low = new Map<HexKey, number>();
   for (const key of rock) {
     const h = hexFromKey(key);
@@ -353,15 +549,32 @@ export function buildPlace(
       key,
       isLowWall(h, isFloor)
         ? LOW_WALL * (0.6 + Math.floor(scatter(h.q, h.r, 3) * 3) * 0.42)
-        : WALL_HEIGHT - Math.round(fallen / 0.3) * 0.3,
+        : (tall(h) ? TALL_WALL : WALL_HEIGHT) - Math.round(fallen / 0.3) * 0.3,
     );
   }
 
-  const soups = new Map<string, { floor: Soup; wall: Soup; top: Soup }>();
+  const paved = (h: Hex): FloorKind => roomOf.get(hexKey(h))?.floor ?? "slabs";
+
+  const floorSoups = () => ({ slabs: new Soup(), cobbles: new Soup(), broken: new Soup() });
+  type Soups = Record<"floor" | "over" | "wet", Record<FloorKind, Soup>> & {
+    wall: Soup;
+    top: Soup;
+  };
+  const soups = new Map<string, Soups>();
   const soupOf = (h: Hex) => {
     const key = `${Math.floor(h.q / CHUNK)},${Math.floor(h.r / CHUNK)}`;
     let s = soups.get(key);
-    if (!s) soups.set(key, (s = { floor: new Soup(), wall: new Soup(), top: new Soup() }));
+    if (!s)
+      soups.set(
+        key,
+        (s = {
+          floor: floorSoups(),
+          over: floorSoups(),
+          wet: floorSoups(),
+          wall: new Soup(),
+          top: new Soup(),
+        }),
+      );
     return s;
   };
   const floorTone = new Color(look.floorColor);
@@ -394,26 +607,44 @@ export function buildPlace(
     const h = hexFromKey(key);
     const p = hexToPixel(h, 1);
     tone.copy(floorTone).multiplyScalar(0.93 + scatter(h.q, h.r, 1) * 0.12);
-    const soup = soupOf(h).floor;
+    const kind = paved(h);
+    const beside = hexNeighbors(h).filter(isFloor);
+    // Floors that run out over this one: their last stones lie among its own.
+    const running = FLOORS.slice(FLOORS.indexOf(kind) + 1).filter((k) =>
+      beside.some((n) => paved(n) === k),
+    );
     // Where walls stand near: little light gets into the corner under them.
-    const feet = [h, ...hexNeighbors(h).filter(isFloor)].flatMap((n) => {
+    const feet = [h, ...beside].flatMap((n) => {
       return ACROSS.flatMap((_, i) =>
         isFloor(neighbour(n, i)) ? [] : [[...bent(n, i, isFloor), ...bent(n, i + 1, isFloor)]],
       );
-    }) as Array<[number, number, number, number]>;
+    }) as Line[];
+    const pools = (look.pools ?? [])
+      .map((pool) => hexToPixel(pool, 1))
+      .filter((at) => Math.hypot(at.x - p.x, at.y - p.y) < POOL + 1);
+    const soup = soupOf(h)[pools.length > 0 ? "wet" : "floor"][kind];
+    const over = running.map((k) => ({
+      soup: soupOf(h).over[k],
+      from: beside
+        .filter((n) => paved(n) === k)
+        .flatMap((n) =>
+          ACROSS.map((_, i): Line => [...bent(n, i, isFloor), ...bent(n, i + 1, isFloor)]),
+        ),
+    }));
     const spot = (x: number, z: number): void => {
       let open = 1;
       let near = 9;
-      for (const [ax, az, bx, bz] of feet) {
-        const [ex, ez] = [bx - ax, bz - az];
-        const k = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez)));
-        near = Math.min(near, Math.hypot(x - ax - ex * k, z - az - ez * k));
-      }
+      for (const line of feet) near = Math.min(near, away(x, z, line));
       open -= 0.62 * Math.exp(-((near / 0.2) ** 2)) + 0.24 * Math.exp(-near / 0.6);
       worn(dark.copy(tone).multiplyScalar(open), x, z);
-      soup.vertex(x, 0, z, UP, x * FLOOR_TILES, -z * FLOOR_TILES, dark);
+      const water = Math.max(0, ...pools.map((at) => waterAt(x - at.x, z - at.y)));
+      soup.vertex(x, 0, z, UP, x * FLOOR_TILES, -z * FLOOR_TILES, dark, water);
+      for (const { soup, from } of over) {
+        const share = 1 - Math.min(...from.map((line) => away(x, z, line))) / 0.8;
+        soup.vertex(x, 0.003, z, UP, x * FLOOR_TILES, -z * FLOOR_TILES, dark, Math.max(0, share));
+      }
     };
-    const parts = feet.length > 0 ? FINE : 1;
+    const parts = feet.length + over.length + pools.length > 0 ? FINE : 1;
     for (let i = 0; i < 6; i++) {
       const [ax, az] = bent(h, i, isFloor);
       const [bx, bz] = bent(h, i + 1, isFloor);
@@ -487,17 +718,19 @@ export function buildPlace(
   }
 
   for (const s of soups.values()) {
-    for (const [soup, material] of [
-      [s.floor, materials.floor],
-      [s.wall, materials.wall],
-      [s.top, materials.fill],
+    for (const [soup, material, kind] of [
+      ...FLOORS.map((k) => [s.floor[k], materials.floor[k], "floor"] as const),
+      ...FLOORS.map((k) => [s.over[k], materials.floorOver[k], "over"] as const),
+      ...FLOORS.map((k) => [s.wet[k], materials.floorWet[k], "wet"] as const),
+      [s.wall, materials.wall, "wall"],
+      [s.top, materials.fill, "top"],
     ] as const) {
-      const geometry = soup.build();
+      const geometry = soup.build(kind === "over" || kind === "wet");
       if (geometry.getAttribute("position").count === 0) continue;
       geometry.computeBoundingSphere();
       const mesh = new Mesh(geometry, material);
       mesh.receiveShadow = true;
-      mesh.castShadow = soup !== s.floor;
+      mesh.castShadow = kind === "wall" || kind === "top";
       if (soup === s.wall) mesh.layers.enable(BY_FIRE);
       group.add(mesh);
     }
@@ -528,6 +761,22 @@ export function buildPlace(
     return null;
   }
 
+  // In a corridor, somebody below has a fire.
+  const grates = drains(floor, look.rooms).map(({ x, z }) => {
+    const hex = pixelToHex(x, z, 1);
+    return { x, z, hex, lit: look.rooms !== undefined && !roomOf.has(hexKey(hex)) };
+  });
+  const below = grates
+    .filter((g) => g.lit)
+    .flatMap(({ x, z, hex }) =>
+      (LIT_GRATE_MODEL.flames ?? []).map((flame) => ({
+        hex,
+        flame,
+        at: [x + flame.at[0], flame.at[1], z + flame.at[2]] as [number, number, number],
+      })),
+    );
+
+  const open = openings(floor, look.rooms, look.recesses);
   let gone = false;
   /** Where the props hang: nothing else hangs there. */
   let hung: Mount[] = [];
@@ -553,6 +802,7 @@ export function buildPlace(
       const at: Stand = { x: mount.x, z: mount.z, turn: Math.PI / 2 - mount.out, scale: 1 };
       if (broken) stand(dressed, "fallen", (b) => FALLEN_BLOCKS.build(b, 0), at);
       if (height < HOLDS) continue;
+      if (hexNeighbors(h).some((n) => look.recesses?.has(hexKey(n)))) continue;
       if (hung.some((m) => Math.hypot(m.x - mount.x, m.z - mount.z) < 0.5)) continue;
       const roll = scatter(h.q, h.r, 21);
       if (roll < 0.16) {
@@ -563,7 +813,43 @@ export function buildPlace(
         stand(dressed, `wear-${pick}`, (b) => WALL_WEAR[pick]?.build(b, 0), at);
       }
     }
-    const drains = new Set<string>();
+    // A wall ends in a pier beside an opening, or in the stump of one; worn stones lie across it.
+    for (const { wall, x, z, turn } of open.jambs) {
+      const cut = (low.get(hexKey(wall)) ?? 0) < HOLDS;
+      const pick = Math.floor(scatter(wall.q, wall.r, 90) * JAMB_STUMPS.length);
+      if (cut)
+        stand(dressed, `jamb-${pick}`, (b) => JAMB_STUMPS[pick]?.build(b, 0), {
+          x,
+          z,
+          turn,
+          scale: 1,
+        });
+      else
+        stand(dressed, "jamb", (b) => PROP_MODELS["pier"]?.build(b, 0), {
+          x,
+          z,
+          turn,
+          scale: PIER,
+        });
+    }
+    for (const { x, z, turn, long } of open.sills) {
+      const pick = Math.floor(scatter(Math.round(x * 9), Math.round(z * 9), 91) * SILLS.length);
+      stand(dressed, `sill-${pick}`, (b) => SILLS[pick]?.build(b, 0), {
+        x,
+        z,
+        turn,
+        scale: long / 1.08,
+      });
+    }
+    for (const { x, z, lit } of grates) {
+      const model = lit ? LIT_GRATE_MODEL : GRATE_MODEL;
+      stand(dressed, lit ? "grate-lit" : "grate", (b) => model.build(b, 0), {
+        x,
+        z,
+        turn: 0,
+        scale: 1,
+      });
+    }
     for (const key of floor) {
       const h = hexFromKey(key);
       const p = hexToPixel(h, 1);
@@ -582,26 +868,6 @@ export function buildPlace(
       const roll = scatter(h.q, h.r, 24);
       if (roll < 0.14 + Math.min(walls, 3) * 0.1) lay("litter", LITTER, 50, 0.7);
       else if (roll > 0.97) lay("floor", FLOOR_DRESSING, 60, 0.6);
-      else if (roll > 0.88) {
-        // A drain takes the middle of one unbroken slab, square with it.
-        const slab = floorSlab(p.x, p.y);
-        const at = { x: (slab.minX + slab.maxX) / 2, z: (slab.minZ + slab.maxZ) / 2 };
-        const id = `${at.x.toFixed(2)},${at.z.toFixed(2)}`;
-        const fits =
-          slab.whole &&
-          slab.maxX - slab.minX > GRATE.x + 0.4 &&
-          slab.maxZ - slab.minZ > GRATE.z + 0.3 &&
-          !drains.has(id);
-        const inside = [-1, 1].every((sx) =>
-          [-1, 1].every((sz) =>
-            isFloor(pixelToHex(at.x + (sx * GRATE.x) / 2, at.z + (sz * GRATE.z) / 2, 1)),
-          ),
-        );
-        if (fits && inside) {
-          drains.add(id);
-          stand(dressed, "grate", (b) => GRATE_MODEL.build(b, 0), { ...at, turn: 0, scale: 1 });
-        }
-      }
       // Cobwebs, high up where two standing walls meet.
       for (let i = 0; i < 6; i++) {
         const stands = [ACROSS[(i + 5) % 6] as Hex, ACROSS[i] as Hex].every((d) => {
@@ -711,13 +977,13 @@ export function buildPlace(
         mounts.some((m, i) => m.x !== hung[i]?.x || m.z !== hung[i]?.z);
       hung = mounts;
       if (moved) dressAgain();
-      flames = [];
+      flames = [...below];
       holes = [];
       const stands: Stands = new Map();
       /** What carries a fire: it would stand in its own light. */
       const burning = new Set<string>();
       for (const prop of props) {
-        const named = PROP_MODELS[prop.model] ?? UNKNOWN_PROP;
+        const named = PROP_MODELS[prop.model] ?? RECESS_MODELS[prop.model] ?? UNKNOWN_PROP;
         const { hex } = prop;
         const p = hexToPixel(hex, 1);
         let model = named;
@@ -733,13 +999,35 @@ export function buildPlace(
             kind += "-standing";
           }
         }
+        // In the line of its room's wall, whatever corridor passes beside it.
+        const room = roomOf.get(hexKey(hex));
+        const front = model.front ?? (RECESS_MODELS[kind] && room?.tall ? TALL_ARCH : undefined);
+        if (front) {
+          const beside = hexNeighbors(hex).filter(
+            (n) => isFloor(n) && roomOf.get(hexKey(n)) === room,
+          );
+          const x = beside.reduce((sum, n) => sum + hexToPixel(n, 1).x - p.x, 0);
+          const z = beside.reduce((sum, n) => sum + hexToPixel(n, 1).y - p.y, 0);
+          stand(stands, `${kind}-front`, (b) => front.build(b, 0), {
+            x: p.x,
+            z: p.y,
+            turn: Math.PI / 2 - Math.atan2(z, x),
+            scale: 1,
+          });
+        }
         const variant = Math.floor(scatter(hex.q, hex.r, 32) * (model.variants ?? 1));
         const turn = mount ? Math.PI / 2 - mount.out : facing(model, hex, p);
         const used = prop.used && model.used ? model.used : null;
         const key = `${kind}-${used ? "used" : variant}`;
         if (model.flames) burning.add(key);
         if (model.daylight) holes.push({ hex, at: [p.x, p.y], radius: model.daylight });
-        stand(stands, key, used ?? ((b) => model.build(b, variant)), {
+        const build = (b: SceneryBuilder): void => {
+          if (used) used(b);
+          else model.build(b, variant);
+          // What blocks the way is never invisible, whatever could not be loaded.
+          if (b.empty && wornLoaded()) UNKNOWN_PROP.build(b, 0);
+        };
+        stand(stands, key, build, {
           x: p.x,
           z: p.y,
           turn,
@@ -748,7 +1036,8 @@ export function buildPlace(
         // What rests on the floor lets little light under it. Rubble and bones lie scattered.
         if (
           !mount &&
-          !["debris", "rubble", "bones", "archway", "papers", "rug", "buttress"].includes(kind)
+          !["debris", "rubble", "bones", "archway", "papers", "rug", "buttress"].includes(kind) &&
+          !RECESS_MODELS[kind]
         )
           stand(stands, "contact", (b) => CONTACT.build(b, 0), {
             x: p.x,

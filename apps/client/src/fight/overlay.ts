@@ -12,6 +12,8 @@ import type { FightRenderer, Placed, Windup } from "./renderer.ts";
 import { createWarnings } from "./warnings.ts";
 
 const DANGER = 0xff3b30;
+/** What a monster does for its own side: the pale rose of the monsters' own rings. */
+const HELP = 0xffb3a6;
 const BRIGHT = 0xff8a7c;
 const FRIENDLY = 0x7fb8ff;
 const SPELL = 0xffa040;
@@ -109,6 +111,9 @@ export function createFightOverlay(renderer: FightRenderer) {
         const target = f.positions.get(move.target ?? "");
         const spot = move.at ? toPixels(move.at) : (target ?? null);
         const hostile = unit.team === "monsters";
+        // Meant for its own side (a war cry, mending): nobody need step out of it.
+        const help = hostile && rules.side === "allies";
+        const color = help ? HELP : hostile ? DANGER : SPELL;
         const big = rules.power >= f.content.combat.minds.bigBlow;
         if (hostile || rules.long)
           warnings.draw(unit.id, {
@@ -120,25 +125,28 @@ export function createFightOverlay(renderer: FightRenderer) {
             t,
             left: move.hitsAt - time,
             whole,
-            color: hostile ? DANGER : SPELL,
+            color,
             hostile,
+            help,
             big,
           });
 
         // Something long or big has its name and a bar over whoever does it.
-        if (!rules.long && !(hostile && big)) continue;
+        if (!rules.long && !help && !(hostile && big)) continue;
         const head = renderer.headPoint(unit.id);
         if (!head) continue;
         const y = head.y - 9 * k;
         hud.add(2, (pen) => {
-          pen.bar({ x: head.x, y }, 74 * k, 7 * k, t, hostile ? DANGER : SPELL);
+          pen.bar({ x: head.x, y }, 74 * k, 7 * k, t, color);
           // Shouted, it need not be written as well.
           if (f.speech.some((line) => line.loud && line.unit === unit.id)) return;
           pen.plate(
             rules.name,
             { x: head.x, y: y - 3 * k },
             { size: 12 * k, color: 0xffffff },
-            { fill: hostile ? 0x5c1512 : 0x5a3208, edge: hostile ? BRIGHT : SPELL },
+            help
+              ? { fill: 0x5c3f3c, edge: HELP }
+              : { fill: hostile ? 0x5c1512 : 0x5a3208, edge: hostile ? BRIGHT : SPELL },
           );
         });
       }

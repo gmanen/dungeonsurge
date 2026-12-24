@@ -20,9 +20,13 @@ describe("the ground a warning shows", () => {
     let points = 0;
     let wrong = 0;
     let careful = 0;
-    const { map } = dungeon(5);
-    const arena = { floor: map.floor };
-    for (const [n, room] of Object.values(map.rooms).slice(0, 6).entries())
+    // Two dungeons, for more corners: a ray may brush past one wall and end at another.
+    const places = [5, 27].flatMap((seed) => {
+      const { map } = dungeon(seed);
+      const rooms = Object.values(map.rooms).slice(0, 6);
+      return rooms.map((room, n) => ({ arena: { floor: map.floor }, room, n }));
+    });
+    for (const { arena, room, n } of places)
       for (const shape of SHAPES) {
         const move = { ...base, shape };
         const middle = hexToWorld(room.centre);

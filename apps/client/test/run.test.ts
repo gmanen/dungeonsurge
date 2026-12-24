@@ -58,7 +58,14 @@ import {
   spottedText,
 } from "../src/run/log.ts";
 import { createRunSession } from "../src/run/session.ts";
-import { hiddenUnits, hpText, packLocked, propOffers, whereText } from "../src/run/status.ts";
+import {
+  hiddenUnits,
+  hpText,
+  inRoom,
+  packLocked,
+  propOffers,
+  whereText,
+} from "../src/run/status.ts";
 import { clockText, escapeHint, itemLabel, legsPolyline, legsText } from "../src/run/text.ts";
 import { AWAY, screenToGround, toPixels, UNIT } from "../src/scene/iso.ts";
 import { figureKeys, memberPoint } from "../src/run/world.ts";
@@ -503,10 +510,12 @@ describe("the panels' text", () => {
   it("names the room the leader stands in, or a corridor", () => {
     const state = fixture();
     expect(whereText(content, state)).toBe(roomName(content, state, "r0"));
+    expect(inRoom(state)).toBe(true);
     const leader = state.party[0];
     if (!leader) throw new Error("no leader");
     state.party[0] = { ...leader, pos: hexToWorld(hex(5, 0)) };
     expect(whereText(content, state)).toBe("A corridor");
+    expect(inRoom(state)).toBe(false);
   });
 
   it("locks the pack in a fight and once the run is over, with a sentence", () => {

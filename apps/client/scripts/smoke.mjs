@@ -156,7 +156,21 @@ async function expectSetup(view) {
 /** The setup screen opens on a dungeon run: picks a single fight. */
 async function chooseFight(view) {
   await view.click('label[for="kind-fight"]');
-  check(await view.isChecked("#kind-fight"), "the setup screen has no single fight to choose");
+  if (await view.isChecked("#kind-fight")) return;
+  // Say whether the click came at all, where it went and whether it only came late: each is another fault.
+  const look = () => {
+    const box = document.querySelector('label[for="kind-fight"]')?.getBoundingClientRect();
+    const painted = performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? null;
+    const [now, wide, high] = [performance.now(), innerWidth, innerHeight];
+    return { clicks: window.__clicks, label: box, scroll: scrollY, painted, now, wide, high };
+  };
+  const seen = { here: await view.evaluate(look) };
+  // In a frame: what the page around it got.
+  const around = view.parentFrame?.();
+  if (around) seen.around = await around.evaluate(look);
+  await view.waitForTimeout(1000);
+  seen.chosenLater = await view.isChecked("#kind-fight");
+  check(false, `a click on "single fight" did not choose it: ${JSON.stringify(seen)}`);
 }
 
 /** The scene has got ready (shaders, models): time runs from here on. */
@@ -796,6 +810,20 @@ async function editedCompanionFight(page, origin) {
   step(`fight over: ${await playToEnd(page)}`);
 }
 
+/**
+ * Moves the mouse over a frame until the page in it notices. Now and then the browser keeps the mouse
+ * from a frame that has just appeared: a click then never arrives, whatever the game does.
+ */
+async function mouseReaches(page, frame) {
+  const box = await (await frame.frameElement()).boundingBox();
+  const end = Date.now() + TIMEOUT;
+  for (let i = 0; !(await frame.evaluate(() => window.__moved)); i++) {
+    check(Date.now() < end, "the browser never passed the mouse on to the frame");
+    await page.mouse.move(box.x + 20 + (i % 2) * 10, box.y + 20);
+    await page.waitForTimeout(20);
+  }
+}
+
 /** Pass 5: the page inside a sandboxed frame, from the setup screen on. */
 async function sandboxedFrame(page, origin) {
   await page.goto(`${origin}/__frame`);
@@ -803,6 +831,7 @@ async function sandboxedFrame(page, origin) {
   const frame = await handle.contentFrame();
   check(frame !== null, "the sandboxed frame did not load");
   await expectSetup(frame);
+  await mouseReaches(page, frame);
   await chooseFight(frame);
   step("setup screen inside a sandboxed frame");
   // No address bar in there: the fight is started with what the setup screen proposes.
@@ -952,17 +981,34 @@ async function dungeonRun(page, origin) {
       check(at !== null, "the world screen gives no page point for a hex");
       const before = await page.evaluate(() => window.__ds.run.state.party[0].pos);
       await page.mouse.click(at.x, at.y);
-      await page.waitForFunction(
-        (b) => {
-          const run = window.__ds.run;
-          const p = run.state.party[0].pos;
-          return (
-            run.state.fight || run.state.goal !== null || Math.hypot(p.x - b.x, p.y - b.y) > 0.5
-          );
-        },
-        before,
-        { timeout: TIMEOUT },
-      );
+      const went = await page
+        .waitForFunction(
+          (b) => {
+            const run = window.__ds.run;
+            const p = run.state.party[0].pos;
+            return (
+              run.state.fight || run.state.goal !== null || Math.hypot(p.x - b.x, p.y - b.y) > 0.5
+            );
+          },
+          before,
+          { timeout: TIMEOUT },
+        )
+        .catch(() => null);
+      if (!went) {
+        const why = await page.evaluate((h) => {
+          const { run } = window.__ds;
+          return JSON.stringify({
+            notice: run.notice,
+            leader: run.state.party[0].pos,
+            hexNow: run.hexPage(h),
+            clicks: window.__clicks,
+          });
+        }, target.hex);
+        check(
+          false,
+          `the party did not walk to ${JSON.stringify(target.hex)}, clicked at ${JSON.stringify(at)}: ${why}`,
+        );
+      }
       await page.waitForTimeout(1500);
       const notice = await page.evaluate(() => window.__ds.run.notice);
       check(notice === "", `the click on a seen hex was refused: "${notice}"`);
@@ -1162,6 +1208,18 @@ async function main() {
       console.log(`smoke: ${name}`);
       // A fresh profile each time: nothing saved by one pass reaches the next.
       const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+      // What the mouse did last, for a failure to tell.
+      await context.addInitScript(() => {
+        window.__clicks = [];
+        const note = (e) => {
+          const { type, target, clientX: x, clientY: y } = e;
+          window.__clicks.push({ type, on: target.id || target.className || target.tagName, x, y });
+          window.__clicks.splice(0, window.__clicks.length - 6);
+        };
+        for (const type of ["pointerdown", "click"]) window.addEventListener(type, note, true);
+        window.__moved = false;
+        window.addEventListener("pointermove", () => (window.__moved = true), true);
+      });
       const page = await context.newPage();
       watch(page, origin, problems);
       try {

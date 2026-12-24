@@ -39,6 +39,12 @@ importers:
         specifier: 0.188.0
         version: 0.188.0
     devDependencies:
+      '@fontsource/alegreya-sans':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/grenze':
+        specifier: 5.3.1
+        version: 5.3.1
       '@types/three':
         specifier: 0.188.0
         version: 0.188.0
@@ -230,6 +236,12 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@fontsource/alegreya-sans@5.3.1':
+    resolution: {integrity: sha512-EH/iPckWBdlqaMAmm3nnr8JSa/7uFQ+3SzEpSM9ATPz7tHI06Ik4NPkYS/U3c7SpS3GAU3LBR6i4qADLPnChKg==}
+
+  '@fontsource/grenze@5.3.1':
+    resolution: {integrity: sha512-aNJCs+fzZiSLve0jN+mqbVTNSYVIPbYHLeVJ96y+lQutDOC658vwRxyUG/a/tj7OPWASu23UpTCc7parA9GE+g==}
 
   '@jridgewell/resolve-uri@3.1.3':
     resolution: {integrity: sha512-lhTtjtoEArWBjismtfS761S9Hlyn+nIZqOZVYoZ1Xn82PMNMVnk+jj/NhC4fAXGTs7ydONcJiR5vyQBTMDu27g==}
@@ -928,6 +940,10 @@ snapshots:
 
   '@esbuild/win32-x64@0.28.2':
     optional: true
+
+  '@fontsource/alegreya-sans@5.3.1': {}
+
+  '@fontsource/grenze@5.3.1': {}
 
   '@jridgewell/resolve-uri@3.1.3': {}
 

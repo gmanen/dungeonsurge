@@ -1,7 +1,7 @@
 /** The pause panel: the controls, the volumes and Auto. The same in a fight and in the dungeon. */
 import type { Mixer } from "../audio/mixer.ts";
 import { loadSoundSettings, saveSoundSettings } from "../audio/settings.ts";
-import { h } from "../dom.ts";
+import { h, type Child } from "../dom.ts";
 import { browserStorage } from "../setup/library.ts";
 import { ANY_WALK_KEYS, askWalkKeys } from "./input.ts";
 import { controls } from "./words.ts";
@@ -11,6 +11,8 @@ export interface PauseOptions {
   auto: boolean;
   onAuto(auto: boolean): void;
   onResume(): void;
+  /** What else belongs there: in a run, where it is and the way out of it. */
+  more?: Child;
 }
 
 export function createPausePanel(options: PauseOptions): HTMLElement {
@@ -70,6 +72,7 @@ export function createPausePanel(options: PauseOptions): HTMLElement {
         },
         "Resume",
       ),
+      options.more,
     ),
   );
 }
