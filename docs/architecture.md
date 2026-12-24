@@ -463,7 +463,7 @@ from `run/api.ts`.
    chance, its chest (with its chance) against the edge, and
    `propsPerRoom` props by weight. A template with `furniture` keeps its whole
    outline and gets those pieces instead of a random light and props; a piece
-   in a doorway is left out. No prop on a corridor or a doorway (a room
+   in a doorway stands a hex aside. No prop on a corridor or a doorway (a room
    hex next to a corridor); a blocking prop is placed only if every floor hex
    stays reachable from `start`. Corridors get a light about every
    `corridorLightEvery` hexes: one that blocks movement hangs on a wall hex

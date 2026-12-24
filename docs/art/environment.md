@@ -4,7 +4,8 @@ How the lamplit archive was made, so that other rooms and biomes can follow it.
 What things should look like is in `style-guide.md`; this file is about how to
 get there in this code base.
 
-Status: a working draft, written after the fourth round on the archive. Change it when
+Status: a working draft, written after the fourth round on the archive
+and its first real runs. Change it when
 a round teaches something new.
 
 ## See it first
@@ -70,6 +71,27 @@ It writes `public/props/worn.glb`; a model uses a prop with `b.worn(name)`.
 - Cloth is a sheet shaped in code (`hanging`): tear its ends, fold a corner,
   put a dim pattern in its colours.
 - A small flame can light a niche: give the model a `covered` flame.
+
+## Setting out a room (`packages/content/data/rooms.json`)
+
+A room template with `furniture` is set out by hand; the others get props at
+random. The old archive and the store room show how.
+
+- One story spot, and eight to twelve pieces in all. The archive's is a lectern
+  in the daylight; the store room's is a pot over the embers and
+  a bed, behind the crates.
+- Put the story towards the far corner, `(radius, -radius)`: the walls there stand
+  high and face the camera. Those nearest to the camera are cut low.
+- `at` is counted from the room's middle. One hex outside the room hangs the
+  piece in the wall: a torch, a niche.
+- Doorways fall where the dungeon wants them. A piece in one stands a hex aside; one
+  that hangs in the wall there is lost, so none of those may carry the room. The
+  tests keep every hex within reach.
+- Give each room its own light, or they all look like one: the archive has a pale
+  shaft and high lamps, the store room a red fire on the floor and nothing else.
+- Daylight comes with a prop (`daylight` in its model), at most one in a room.
+- Walk into it in a real run with several seeds before calling it done. A room
+  alone on the look page has fewer lamps than one with a party in it.
 
 ## A prompt for a new prop
 

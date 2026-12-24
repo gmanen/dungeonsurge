@@ -62,11 +62,83 @@
   {
     "id": "store-room",
     "name": "Store room",
-    "description": "Crates, barrels and sacks, most of them already broken open.",
+    "description": "Crates and barrels, piled up as a screen. Behind them a pot still hangs over the embers.",
     "radius": {
-      "min": 3,
+      "min": 4,
       "max": 4
-    }
+    },
+    "furniture": [
+      {
+        "prop": "cook-fire",
+        "at": {
+          "q": 2,
+          "r": -2
+        }
+      },
+      {
+        "prop": "pallet",
+        "at": {
+          "q": 3,
+          "r": -3
+        }
+      },
+      {
+        "prop": "crate-stack",
+        "at": {
+          "q": 4,
+          "r": -3
+        }
+      },
+      {
+        "prop": "crate",
+        "at": {
+          "q": 4,
+          "r": -1
+        }
+      },
+      {
+        "prop": "barrel",
+        "at": {
+          "q": 4,
+          "r": -2
+        }
+      },
+      {
+        "prop": "crate-stack",
+        "at": {
+          "q": 2,
+          "r": -4
+        }
+      },
+      {
+        "prop": "barrel",
+        "at": {
+          "q": 1,
+          "r": -4
+        }
+      },
+      {
+        "prop": "sack",
+        "at": {
+          "q": 1,
+          "r": -2
+        }
+      },
+      {
+        "prop": "table",
+        "at": {
+          "q": 0,
+          "r": -1
+        }
+      },
+      {
+        "prop": "urns",
+        "at": {
+          "q": -3,
+          "r": -1
+        }
+      }
+    ]
   },
   {
     "id": "old-library",
