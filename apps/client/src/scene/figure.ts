@@ -71,6 +71,8 @@ export interface Figure {
   torch(out: Vector3): Vector3 | null;
   /** The middle of its head, in the scene, and which way it looks (as `rotation.y`); null when it has none. */
   head(): { at: Vector3; turn: number } | null;
+  /** Holds its head up, looking straight ahead, until the function it gives back is called. */
+  holdHeadUp(): () => void;
   /** Its height in world pixels, for what is written over it. */
   readonly height: number;
   readonly style: StrikeStyle;
@@ -367,6 +369,21 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       b.updateWorldMatrix(true, false);
       const ahead = new Vector3(0, 0, 1).transformDirection(b.matrixWorld);
       return { at: b.getWorldPosition(new Vector3()), turn: Math.atan2(ahead.x, ahead.z) };
+    },
+
+    holdHeadUp() {
+      const b = bone("head");
+      const facing = this.head();
+      if (!b?.parent || !facing) return () => {};
+      const was = b.quaternion.clone();
+      const neck = b.parent.getWorldQuaternion(new Quaternion()).invert();
+      b.quaternion.setFromEuler(new Euler(0, facing.turn, 0)).premultiply(neck);
+      // A loaded model has bones of its own, which follow these.
+      rig.sync?.(0, false);
+      return () => {
+        b.quaternion.copy(was);
+        rig.sync?.(0, false);
+      };
     },
 
     update(state, seconds) {
