@@ -60,6 +60,19 @@ class Suit:
             self.bones[f"{side}Follow{share}"] = (side + "Shoulder", (SHOULDER[0] * m, *SHOULDER[1:]))
         return f"leftFollow{share}"
 
+    def hinges(self, top, half, front, rear, share):
+        """Weights for a stiff skirt that hangs from a belt at the height `top`: it turns there, before and behind each
+        thigh, `share` hundredths of the way with it. Hung on the thighs themselves it swells, for the hips are lower."""
+        for side, m in (("left", 1), ("right", -1)):
+            self.bones[f"{side}FrontFollow{share}"] = ("hips", (half * m, top, front))
+            self.bones[f"{side}BackFollow{share}"] = ("hips", (half * m, top, rear))
+
+        def near(v):
+            left, ahead = smooth(-0.085, 0.085, v[:, 0]), smooth(-0.09, 0.07, v[:, 2])
+            return {f"{a}{b}Follow{share}": i * j for a, i in (("left", left), ("right", 1 - left)) for b, j in (("Front", ahead), ("Back", 1 - ahead))}
+
+        return near
+
     # --- torso ---------------------------------------------------------------------
 
     def wrap(self, lo, hi, off, patch, rows=12, cols=41, span=(-180, 180), thick=None, weights=trunk, lining=None, uv=(0, 0, 1, 1)):

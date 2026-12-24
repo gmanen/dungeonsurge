@@ -544,6 +544,10 @@ body uses them.
   most of all, so pick them duller than they should look and judge them in the archive
   (`&monsters=goblin-scout,giant-rat` on the look page).
 
+- **Plates and stiff cloth need bones of their own.** A plate hung on the upper arm turns over with it when a sword goes up; a skirt hung on the thighs swells, because the hips turn lower than the belt it hangs from. `follower` and `hinges` in `outfits.py` make small bones that go part of the way with a limb, and `scene/models/character.ts` turns them. Look at such a part in the lunge, running, kneeling and sitting cross-legged: each one showed a fault that the others hid.
+- **A boss, a shield, a breastplate: one upright ridge,** so that one half is light and the other dark. A lozenge without one reads as a line drawn on the steel.
+- **A weapon can look its owner's part** without new data: `own` in `gear.ts`, by `who`.
+
 ### What the goblin scout taught
 
 The first monster made like Thessaly: a file for its kind (`goblins.glb`, built by `tools/kit/goblin.py`)

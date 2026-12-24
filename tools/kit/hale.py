@@ -249,7 +249,7 @@ def breastplate(s):
         s.buckle(at, f, 0.017, 0.014, iron, trunk, 0.0030)
 
 
-def panel(s, lo, hi, long, off, p, lining, bow=0.0, top=BELT, thick=0.007, rows=11, flare=0.155):
+def panel(s, lo, hi, long, off, p, lining, bow=0.0, top=BELT, thick=0.007, rows=11, flare=0.155, folds=()):
     """A stiff quilted flap from under the belt, between two angles; it lies on the thighs and goes with them."""
     a = np.linspace(lo, hi, max(9, int((hi - lo) / 6)))
     t = np.linspace(0, 1, rows)
@@ -260,14 +260,13 @@ def panel(s, lo, hi, long, off, p, lining, bow=0.0, top=BELT, thick=0.007, rows=
     front = curve([0, 0.08, 0.16, 0.6], [0.092, 0.106, 0.114, 0.116])(d) + off + flare * d
     rear = curve([0, 0.08, 0.16, 0.6], [0.094, 0.116, 0.124, 0.124])(d) + off + flare * d
     lift = 0.012 * smooth(0.0, 0.7, tt) * (np.abs(u) ** 3) * (hi - lo < 359) + bow * smooth(0, 1, tt) * np.cos(u * math.pi / 2)
+    # Folds sink in, each between two soft edges, deeper towards the hem.
+    for f in folds:
+        lift = lift - 0.016 * smooth(0.05, 0.8, tt) * np.exp(-(((u - f - 0.06 * tt) / 0.13) ** 2))
     x, z = ring(aa * D, half + lift, front + lift, rear + lift, 2.15)
     q = np.stack([x, top - d, z], -1)
 
-    def near(v):
-        k = 0.66 * smooth(top - 0.03, top - 0.30, v[:, 1])
-        left = smooth(-0.085, 0.085, v[:, 0])
-        return {"hips": 1 - k, "leftUpperLeg": k * left, "rightUpperLeg": k * (1 - left)}
-
+    near = s.hinges(BELT, 0.085, 0.10, -0.10, 54)
     s.part.sheet(q, thick, p, near, away=np.stack([t * 0, q[..., 1].mean(1), t * 0], 1), lining_patch=lining)
     return q
 
@@ -305,7 +304,7 @@ def skirts(s):
         panel(s, lo, hi, 0.365, 0.019, edged(s, 360, 420, LINEN, THREAD, 6, seed=2), red)
         lo, hi = sorted((17 * m, 82 * m))
         panel(s, lo, hi, 0.370, 0.024, edged(s, 380, 430, LINEN, THREAD, 6, seed=3 + (m > 0)), red)
-    panel(s, -25, 25, 0.395, 0.030, edged(s, 300, 430, BRICK, BRICK_THREAD, 5, BRICK_DARK, seed=6), red)
+    panel(s, -25, 25, 0.395, 0.030, edged(s, 300, 430, BRICK, BRICK_THREAD, 5, BRICK_DARK, seed=6), red, folds=(-0.42, 0.46))
 
 
 def belt(s):
