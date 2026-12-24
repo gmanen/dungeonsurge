@@ -484,11 +484,12 @@
       "skin": "#efc4a0",
       "eyes": "#3a6ac0",
       "parts": {
+        "who": "aldric",
         "hair": "tousled",
         "face": "stern",
         "ears": "round",
-        "legs": "#3f3d42",
-        "boots": "#46332a"
+        "legs": "#38363b",
+        "boots": "#322b2d"
       }
     },
     "level": 20,
@@ -547,11 +548,12 @@
       "skin": "#f4d0b4",
       "eyes": "#c03a4a",
       "parts": {
+        "who": "ysolt",
         "hair": "flowing",
         "face": "stern",
         "ears": "round",
-        "legs": "#4b3a30",
-        "boots": "#302824"
+        "legs": "#413129",
+        "boots": "#2c2728"
       }
     },
     "level": 20,
@@ -604,11 +606,12 @@
       "skin": "#b87c54",
       "eyes": "#d0a030",
       "parts": {
+        "who": "veska",
         "hair": "spiky",
         "face": "stern",
         "ears": "round",
-        "legs": "#484d55",
-        "boots": "#46332a"
+        "legs": "#484a50",
+        "boots": "#4a372c"
       }
     },
     "level": 20,
@@ -664,11 +667,12 @@
       "skin": "#d8a07c",
       "eyes": "#6a8ac0",
       "parts": {
+        "who": "anselma",
         "hair": "ponytail",
         "face": "calm",
         "ears": "round",
-        "legs": "#4b3a30",
-        "boots": "#46332a"
+        "legs": "#857862",
+        "boots": "#54412f"
       }
     },
     "level": 20,
@@ -785,11 +789,12 @@
       "skin": "#e8c4ac",
       "eyes": "#c02848",
       "parts": {
+        "who": "shade",
         "hair": "bob",
         "face": "stern",
         "ears": "round",
-        "legs": "#484d55",
-        "boots": "#302824"
+        "legs": "#37363e",
+        "boots": "#29262a"
       }
     },
     "level": 20,

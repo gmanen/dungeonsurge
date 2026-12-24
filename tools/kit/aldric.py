@@ -1,0 +1,257 @@
+"""Ser Aldric, knight of the shield wall: armour that is polished every morning, by himself.
+
+Full plate in a light steel, both shoulders alike, round and large with an edge of gold; from under the belt an ivory
+tabard hangs before and behind, on it a golden oak leaf. Golden hair in waves to the ears, clean shaven.
+"""
+
+import math
+
+import numpy as np
+
+import hale
+from body import CHIN, HEAD_Z, SHOULDER, angles, arm_radius, arm_z, hand, on_torso, sleeve, trunk
+from dorn import skins
+from drawn import pen, tone, under, wedge
+from hale import BELT, CUT, GLEAM, INSIDE, STEEL_WORN, bevel, nicks, panel, streak
+from hair import Hair, scalp
+from ilse import collar, shirt
+from mesh import METALS, curve, smooth, unit
+from outfits import D, Suit, boots, legs, weave
+
+STEEL, STEEL_LOW, GOLD, GOLD_LOW = "#7f8b98", "#626d79", "#b98f42", "#80602f"
+METALS.update((STEEL, STEEL_LOW, GOLD))
+IVORY, IVORY_LOW = "#c9bda2", "#a3977f"
+HIDE, STRAP, TROUSERS, GLOVE, UNDER = "#322b2d", "#3d2b23", "#38363b", "#41332d", "#3a3538"
+SHADE, INK = (0.78, 0.73, 0.76), (0.56, 0.48, 0.48)
+LEG, UP = 1.050, 0.95 * 0.050
+
+
+# --- his build: tall, wide in the shoulders, a strong jaw ---------------------------------------------------------------
+
+
+def _wide(y):
+    k = smooth(1.40, 1.455, y)[..., None]
+    chest = 0.05 * smooth(1.08, 1.30, y)[..., None]
+    return (np.array([1.10, 1, 1.12]) + chest * np.array([1, 0, 0.4])) * (1 - k) + np.array([1.0, 1, 1.0]) * k
+
+
+def build(p, worn=False):
+    p = np.asarray(p, float) * 1.0
+    y = p[..., 1].copy()
+    p *= _wide(y)
+    if not worn:
+        ahead = smooth(0.05, 0.075, p[..., 2]) * (y > 1.447)
+        g = lambda h0, sx, sh: np.exp(-((p[..., 0] / sx) ** 2) - ((y - 1.452 - h0) / sh) ** 2)
+        p[..., 0] *= 1 + 0.12 * np.exp(-(((y - 1.468) / 0.014) ** 2)) * smooth(-0.03, 0.04, p[..., 2]) * (y > 1.4465)
+        p[..., 2] += ahead * (0.0032 * g(0.076, 0.007, 0.010) + 0.0014 * g(0.012, 0.022, 0.012))
+        p[..., 0] *= 1 + 0.12 * smooth(1.36, 1.40, y) * smooth(1.462, 1.448, y)
+    p[..., 1] = np.where(y < 0.95, y * LEG, y + UP)
+    return p
+
+
+hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.186, 0.186, 0.182, 0.166, 0.142, 0.118, 0.112, 0.07, 0.035, 0.026])
+
+
+def bare(entry):
+    """Leaves out the skin that hair and clothes always cover."""
+    p, *_, faces, _ = entry.mesh
+    h = p[:, 1] - CHIN
+    a = np.abs(np.degrees(np.arctan2(p[:, 0], p[:, 2] - HEAD_Z)))
+    hidden = (h > hairline(a) + 0.020) | (p[:, 1] < 1.38)
+    mesh = list(entry.mesh)
+    mesh[-2] = faces[~hidden[faces].all(1)]
+    entry.mesh = tuple(mesh)
+
+
+# --- plate ----------------------------------------------------------------------------------------------------------------
+
+
+def breastplate(s):
+    p = s.patch(1100, 460, STEEL)
+    # The plate of the belly comes up to a point over the breast.
+    edge = [(u, 0.44 + 0.30 * abs(math.sin((u - 0.5) / 0.23 * math.pi / 2)) ** 1.3) for u in np.linspace(0.27, 0.73, 41)]
+    p.poly([*edge, (0.73, 1), (0.27, 1)], STEEL_LOW)
+    p.poly([(0.5, 0.52), (0.60, 0.74), (0.585, 0.93), (0.415, 0.93), (0.40, 0.74)], STEEL)
+    p.line(edge, 0.0058, CUT)
+    p.line([(u, v + 0.022) for u, v in edge], 0.0060, STEEL_WORN)
+    streak(p, 0.400, 0.18, 0.50, 0.022, 0.024)
+    streak(p, 0.590, 0.16, 0.42, 0.014, 0.018)
+    streak(p, 0.470, 0.62, 0.88, 0.010, 0.010)
+    p.rect(0, 0, 1, 0.050, GOLD).rect(0, 0.94, 1, 1, STEEL_WORN)
+    for v in (0.070, 0.915):
+        p.line([(0, v), (1, v)], 0.0045, CUT)
+    for u in (0.252, 0.748):  # where the front meets the back, under the arms
+        p.line([(u, 0.05), (u, 0.95)], 0.0055, CUT)
+        for v in (0.40, 0.62, 0.82):
+            p.dot(u + (0.012 if u < 0.5 else -0.012), v, 0.0045, STEEL_WORN)
+    # The back: two shoulder blades of steel, a groove between them.
+    for m in (0, 1):
+        x = lambda u: u if m == 0 else 1 - u
+        p.line([(x(0.006), 0.10), (x(0.020), 0.40), (x(0.010), 0.90)], 0.0050, CUT)
+        p.line([(x(0.200), 0.30), (x(0.120), 0.56), (x(0.026), 0.62)], 0.0050, CUT)
+        streak(p, x(0.110), 0.16, 0.46, 0.016, 0.018)
+    hi = lambda a: 1.374 - 0.034 * np.exp(-((a / 30) ** 2)) - 0.050 * np.exp(-(((np.abs(a) - 90) / 34) ** 2)) - 0.010 * np.exp(-(((180 - np.abs(a)) / 40) ** 2))
+
+    def bulge(a, t):
+        breast = np.exp(-((a / 60) ** 2)) * np.exp(-(((t - 0.50) / 0.30) ** 2))
+        return 0.022 + 0.021 * breast + 0.007 * np.exp(-((a / 7.0) ** 2)) * np.sin(np.clip(t, 0, 1) * math.pi) + 0.005 * smooth(0.10, 0.0, t)
+
+    s.wrap(1.050, hi, bulge, p, rows=24, cols=81, thick=0.007, lining=s.plain(INSIDE))
+    strap, iron = s.plain(STRAP), s.plain(STEEL_WORN, "metal")
+    for m in (1, -1):
+        s.strap([(33 * m, 1.346), (44 * m, 1.374), (90 * m, 1.402), (136 * m, 1.374), (147 * m, 1.346)], 0.030, 0.006, 0.040, strap, n=16)
+        at, f = on_torso(35 * m * D, 1.349, 0.046)
+        s.buckle(at, f, 0.017, 0.014, iron, trunk, 0.0030)
+
+
+def shoulders(s):
+    m = s.part.mark()
+    for r, start, end, side, seed, follow in ((0.110, 100, 136, 60, 2.0, 70), (0.126, 64, 104, 66, 4.0, 50)):
+        p = bevel(s.patch(700, 260, STEEL), low=STEEL_LOW)
+        streak(p, 0.34, 0.10, 0.80, 0.030, 0.03)
+        hale.plate(s, p, r, start, end, side, flare=0.15, seed=seed, follow=follow, point=4)
+    p = s.patch(1000, 620, STEEL)
+    p.rect(0, 0.60, 1, 1, STEEL_LOW)
+    p.poly([(0.0, 0.0), (1, 0), (1, 0.60), (0.5, 0.74), (0, 0.60)], STEEL)
+    p.rect(0, 0.89, 1, 1, GOLD).rect(0, 0, 0.045, 1, GOLD).rect(0.955, 0, 1, 1, GOLD)
+    p.line([(0.052, 0.05), (0.052, 0.875), (0.948, 0.875), (0.948, 0.05)], 0.0055, CUT)
+    for k, w in ((0.24, 0.060), (0.72, 0.035)):
+        streak(p, k, 0.12, 0.66, w)
+    points, centre = hale.plate(s, p, 0.146, -30, 72, 72, point=5, flare=0.13, seed=1.0, off=(0.0, -0.016, 0.0))
+    hale.rivets(s, points, centre, ((8, 3), (8, 21), (2, 3), (2, 21)))
+    s.part.mirror(m)
+
+
+def arms(s):
+    """Steel round the upper arm, a cup with a wing over the elbow, gauntlets with a plate over the hand."""
+    m = s.part.mark()
+    p = bevel(s.patch(420, 260, STEEL), 0.03, STEEL_LOW)
+    streak(p, 0.32, 0.12, 0.86, 0.04, 0.03)
+    streak(p, 0.62, 0.12, 0.86, 0.03, 0.03)
+    x = np.linspace(0.225, 0.345, 7)
+    sleeve(s.part, np.concatenate([[0.226], x, [0.344]]), np.concatenate([[0.012], np.full(7, 0.024), [0.012]]), p, cap=False)
+    # The elbow looks back when the arm hangs: its cup sits there.
+    at = np.array([0.398, SHOULDER[1], float(arm_z(np.array(0.398)))])
+    r = float(arm_radius(np.array(0.398))) + 0.020
+    q = s.patch(300, 300, STEEL)
+    q.rect(0, 0.84, 1, 1, STEEL_WORN)
+    q.poly([(0.30, 0.10), (0.38, 0.10), (0.34, 0.70), (0.24, 0.70)], GLEAM)
+    b, k = np.meshgrid(np.linspace(-100, 100, 21), np.linspace(-1, 1, 11))
+    half = 0.046 * (1 - 0.35 * (np.abs(b) / 100) ** 2)
+    rr = r * (1 - 0.22 * k**2) + 0.014 * np.exp(-((b / 26) ** 2)) * (1 - k**2)
+    around = (b + 180 - 35) * D  # behind and outside
+    g = at + np.stack([k * half, rr * np.cos(around + math.pi / 2), rr * np.sin(around + math.pi / 2)], -1)
+    bend = lambda v: {"leftUpperArm": np.full(len(v), 0.5), "leftLowerArm": np.full(len(v), 0.5)}
+    s.part.sheet(g, 0.006, q, bend, away=at, lining_patch=s.plain(INSIDE))
+    leather = s.patch(180, 180, GLOVE).shade(lambda u, v: 1.05 - 0.2 * np.abs(u - 0.5))
+    hand(s.part, leather, 0.0022)
+    steel = s.plain(STEEL, "metal")
+    z = float(arm_z(np.array(0.62)))
+    for c, a, wide in ((0.640, 0.024, 0.036), (0.668, 0.022, 0.038), (0.694, 0.017, 0.038)):
+        s.part.blob(np.array([c, SHOULDER[1] + 0.014, z]), (a, 0.011, wide), steel, "leftHand", square=(0.5, 0.6), n=7)
+    s.part.mirror(m)
+
+
+# --- the tabard -----------------------------------------------------------------------------------------------------------
+
+
+def leaf(p, u, v, tall, colour, dark):
+    """An oak leaf, its stalk down: two pairs of large round lobes and one at the top."""
+    k = p.h / p.w
+    at = lambda x, y: (u + x * tall * k, v - y * tall)
+    round_ = np.linspace(0, math.tau, 25)
+    for x, y, a, b, turn in ((0, 0.34, 0.15, 0.19, 0), (0.20, 0.10, 0.20, 0.135, 0.45), (-0.20, 0.10, 0.20, 0.135, -0.45), (0.15, -0.18, 0.17, 0.115, 0.40), (-0.15, -0.18, 0.17, 0.115, -0.40), (0, -0.02, 0.12, 0.40, 0)):
+        c, w = math.cos(turn), math.sin(turn)
+        p.poly([at(x + a * math.cos(t) * c - b * math.sin(t) * w, y + a * math.cos(t) * w + b * math.sin(t) * c) for t in round_], colour)
+    p.line([at(0.03, -0.60), at(0, -0.40), at(0, 0.34)], 0.026, dark)
+    for y in (-0.26, -0.02):
+        for m in (-1, 1):
+            p.line([at(0, y), at(m * 0.24, y + 0.15)], 0.018, dark)
+
+
+def cloth(s, seed, sign=True):
+    p = s.patch(420, 520, IVORY)
+    weave(p, seed, 0.016)
+    tone(p, [wedge(0.24, 0.02, 0.18, 1.0, 0.11), wedge(0.80, 0.02, 0.85, 1.0, 0.13), under(0.10, 0.01, 2)], SHADE)
+    pen(p, [[(0.22, 0.05), (0.21, 0.45), (0.17, 0.84)], [(0.81, 0.05), (0.82, 0.5), (0.86, 0.84)]], 6, INK)
+    if sign:
+        leaf(p, 0.5, 0.42, 0.68, GOLD, GOLD_LOW)
+    p.rect(0, 0.875, 1, 1, GOLD).rect(0, 0, 0.055, 1, GOLD).rect(0.945, 0, 1, 1, GOLD)
+    p.line([(0, 0.895), (1, 0.895)], 4 / p.w, GOLD_LOW)
+    p.line([(0, 0.975), (1, 0.975)], 4 / p.w, GOLD_LOW)
+    for u in np.linspace(0.04, 0.96, 12):
+        p.poly([(u - 0.026, 0.935), (u, 0.908), (u + 0.026, 0.935), (u, 0.962)], GOLD_LOW)
+    return p
+
+
+def skirts(s):
+    k = s.patch(900, 330, UNDER)
+    weave(k, 53, 0.02)
+    tone(k, [wedge(c, 0.10, c + 0.01, 1.0, 0.035) for c in np.linspace(0.04, 0.96, 13)], SHADE)
+    panel(s, -180, 180, 0.330, 0.006, k, s.plain("#2a262a"), thick=0.005)
+    # Steel over the hips, two plates at each side that slide over each other.
+    for m in (1, -1):
+        for lo, hi, long, off, seed in ((88, 146, 0.235, 0.018, 1), (34, 96, 0.250, 0.024, 2)):
+            a, b = sorted((lo * m, hi * m))
+            p = bevel(s.patch(360, 330, STEEL), 0.045, STEEL_LOW)
+            p.poly([(0.06, 0.55), (0.94, 0.55), (0.94, 0.88), (0.06, 0.88)], STEEL_LOW)
+            p.line([(0.045, 0.55), (0.955, 0.55)], 5 / p.w, CUT)
+            streak(p, 0.34 if seed == 2 else 0.60, 0.10, 0.52, 0.06, 0.05)
+            panel(s, a, b, long, off, p, s.plain(INSIDE))
+    panel(s, 146, 214, 0.385, 0.026, cloth(s, 61), s.plain(IVORY_LOW), folds=(-0.62, 0.66), thick=0.006)
+    panel(s, -32, 32, 0.400, 0.031, cloth(s, 62), s.plain(IVORY_LOW), folds=(-0.60, 0.64), thick=0.006)
+
+
+def outfit():
+    from pack import Entry
+
+    s = Suit("outfit:aldric")
+    legs(s, TROUSERS, puff=0.008, low=0.14)
+    boots(s, HIDE, top=0.24, wide=0.004, sole="#1f1a1b", rows=16)
+    shirt(s)
+    skirts(s)
+    breastplate(s)
+    hale.belt(s)
+    arms(s)
+    hale.forearms(s, STEEL)
+    hale.shins(s, STEEL)
+    shoulders(s)
+    collar(s)
+    s.bones["belt"] = ("hips", (0.215, 0.935, 0.020))  # where the sword hangs, clear of the steel at his hip
+    return Entry(s.name, s.part, ["main", "trim", "skin"], s.bones, s.springs)
+
+
+# --- hair -----------------------------------------------------------------------------------------------------------------
+
+
+def hair():
+    """Parted at his left, in broad waves to both sides; the ends turn out at the ears and the nape."""
+    h = Hair("hair:aldric", 9, round=0.66, ring=0.196).cap(0.007, line=hairline)
+    skins(h, (212, 218, 204, 196))
+    how = dict(root=0.50, belly=0.45, thick=0.30, cup=0.26, fine=1.4, n=20, sides=8)
+    part = 20
+    # Behind, two rows; the lower one turns up at the collar.
+    for i, a in enumerate(np.linspace(112, 248, 7)):
+        k = (-1) ** i
+        h.blade([(a, 0.150, 0.006), (a + 3 * k, 0.108, 0.018), (a - 3 * k, 0.066, 0.016), (a + 5 * k, 0.034 + 0.008 * (i % 2), 0.028)], 0.032, skin=3, **how)
+    for i, a in enumerate(np.linspace(96, 264, 8)):
+        k = (-1) ** i
+        h.blade([(a, 0.226, 0.005), (a + 4 * k, 0.186, 0.021), (a - 4 * k, 0.134, 0.022), (a + 5 * k, 0.090 + 0.010 * (i % 2), 0.031)], 0.037, skin=(0, 1, 2)[i % 3], **how)
+    # From the parting over to the right side, wave under wave.
+    for i, (a0, a1, high, low) in enumerate(((150, -128, 0.200, 0.112), (110, -104, 0.196, 0.096), (60, -84, 0.190, 0.092), (32, -64, 0.192, 0.112))):
+        h.blade([(part + (a0 - part) * 0.4, 0.236, 0.008), (part - 30 - 6 * i, 0.232, 0.024), (a1 + 18, high, 0.026), (a1 - 2, (high + low) / 2, 0.021), (a1 - 8, low, 0.032)], 0.036 - 0.002 * i, skin=(1, 0, 2, 0)[i], **{**how, "n": 26})
+    # And to the left.
+    for i, (a1, high, low) in enumerate(((128, 0.198, 0.110), (102, 0.192, 0.094), (80, 0.186, 0.092), (60, 0.188, 0.120))):
+        h.blade([(part + 14, 0.236, 0.008), (part + 26, 0.228, 0.020), (a1 - 12, high, 0.023), (a1 + 2, (high + low) / 2, 0.019), (a1 + 9, low, 0.031)], 0.032 - 0.002 * i, skin=(0, 2, 1, 0)[i], **{**how, "n": 24})
+    # Over the brow: one large wave from the parting, up and over, and smaller ones that lie on it.
+    h.blade([(part + 2, 0.222, 0.006), (4, 0.226, 0.034), (-24, 0.202, 0.036), (-44, 0.166, 0.026), (-54, 0.132, 0.030)], 0.029, skin=1, **{**how, "n": 26})
+    h.blade([(part, 0.212, 0.005), (8, 0.212, 0.030), (-10, 0.192, 0.034), (-24, 0.164, 0.024), (-20, 0.146, 0.024)], 0.020, skin=2, **{**how, "n": 24})
+    h.blade([(part + 3, 0.212, 0.005), (27, 0.206, 0.027), (39, 0.180, 0.028), (47, 0.150, 0.022), (56, 0.126, 0.029)], 0.021, skin=0, **{**how, "n": 24})
+    h.blade([(part - 2, 0.206, 0.005), (15, 0.198, 0.027), (9, 0.176, 0.026), (12, 0.158, 0.020)], 0.0105, skin=0, **how)
+    # The crown, where all of them begin.
+    for x, w, skin in ((-0.030, 0.026, 2), (0.030, 0.026, 1), (0.002, 0.027, 0)):
+        h.blade([[x + 0.012, CHIN + 0.236, 0.046], [x + 0.004, CHIN + 0.2465, -0.006], [x, CHIN + 0.236, -0.062], [x * 1.2, CHIN + 0.205, -0.106], [x * 1.4, CHIN + 0.160, -0.122]], w, raw=True, up=[x * 4, 1.0, -0.5], skin=skin, **how)
+    # Before the ears.
+    for m in (-1, 1):
+        h.blade([(m * 60, 0.172, 0.005), (m * 71, 0.136, 0.017), (m * 72, 0.100, 0.014), (m * 80, 0.070, 0.022)], 0.017, skin=3, **how)
+    return h

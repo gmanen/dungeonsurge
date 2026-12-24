@@ -128,7 +128,7 @@ def gate(p, u, v, r=0.085):
 # --- the shoulders ------------------------------------------------------------------------------------------
 
 
-def plate(s, p, r, start, end, side=68, flare=0.10, thick=0.007, point=9, seed=0, off=(0.0, -0.012, 0.0), follow=35):
+def plate(s, p, r, start, end, side=68, flare=0.10, thick=0.007, point=9, seed=0, off=(0.0, -0.012, 0.0), follow=35, edge=STEEL_WORN):
     """One rigid plate on the shoulder, over the arm from `start` to `end` degrees: 0 is straight up, 90 straight out.
 
     Two nearly flat sides meet in a crease along the arm, so that the shade breaks along a line. Beyond 90 degrees
@@ -148,7 +148,7 @@ def plate(s, p, r, start, end, side=68, flare=0.10, thick=0.007, point=9, seed=0
     bone = s.follower(follow)
     centre = s.hang(np.array([[-0.02, -0.03 - r * max(0.0, math.radians((start + end) / 2 - 90)), 0.0]]))[0]
     s.part.sheet(points, thick, p, bone, away=centre, lining_patch=s.plain(LEATHER_DARK))
-    s.rim(points[-1], 0.0048, s.plain(STEEL_WORN, "metal"), bone, loop=False, up=(1, 0.4, 0))
+    s.rim(points[-1], 0.0048, s.plain(edge, "metal"), bone, loop=False, up=(1, 0.4, 0))
     return points, centre
 
 
@@ -326,17 +326,17 @@ def belt(s):
     s.part.tube(way, 0.0095, s.plain(STRAP), trunk, sides=6, up=on_torso(-27 * D, BELT)[1][2], flat=0.45)
 
 
-def forearms(s):
+def forearms(s, steel=STEEL, edge=STEEL_WORN):
     """Steel from the wrist to under the elbow, wider above; two straps go round each."""
-    p = bevel(s.patch(420, 330, STEEL), 0.03)
-    for u in (0.30, 0.62):
+    p = bevel(s.patch(420, 330, steel), 0.03)
+    for u in (0.30, 0.62) if steel == STEEL else ():
         streak(p, u, 0.12, 0.88, 0.035, 0.03)
     nicks(p, [(0.45, 0.40, 0.04, -0.06), (0.70, 0.70, 0.02, 0.08)])
     m = s.part.mark()
     x = np.linspace(0.445, 0.600, 9)
     off = 0.017 + 0.016 * smooth(0.52, 0.445, x)
     g = sleeve(s.part, np.concatenate([[0.446], x, [0.600]]), np.concatenate([[0.012], off, [0.006]]), p, cap=False)
-    worn = s.plain(STEEL_WORN, "metal")
+    worn = s.plain(edge, "metal")
     for row in (1, -2):
         s.rim(g[row], 0.0038, worn, "leftLowerArm", up=(1, 0, 0))
     strap = s.plain(STRAP)
@@ -351,10 +351,10 @@ def forearms(s):
     s.part.mirror(m)
 
 
-def shins(s):
+def shins(s, steel=STEEL):
     """Plates from the ankle to the knee, and a cup over the knee that comes to a crease."""
     m = s.part.mark()
-    p = bevel(s.patch(420, 520, STEEL), 0.035)
+    p = bevel(s.patch(420, 520, steel), 0.035)
     p.poly([(0.5, 0.05), (0.96, 0.05), (0.96, 0.94), (0.5, 0.94)], STEEL_LOW)
     streak(p, 0.36, 0.10, 0.80, 0.045, 0.03)
     nicks(p, [(0.62, 0.35, 0.03, 0.05), (0.42, 0.72, -0.03, 0.05), (0.56, 0.86, 0.04, -0.02)])
@@ -372,7 +372,7 @@ def shins(s):
         w = boot_point(b, np.full(13, h), 0.012)
         out = unit((w - [leg_x(h), h, 0]) * [1, 0, 1])
         s.band(w + out * 0.004, out, 0.018, 0.004, strap, leg)
-    k = bevel(s.patch(420, 380, STEEL), 0.05)
+    k = bevel(s.patch(420, 380, steel), 0.05)
     k.poly([(0.5, 0.10), (0.94, 0.10), (0.94, 0.84), (0.5, 0.88)], STEEL_LOW)
     streak(k, 0.36, 0.16, 0.62, 0.05, 0.05)
     c = np.array([KNEE[0], KNEE[1] + 0.012, KNEE[2]])
