@@ -21,7 +21,8 @@
       "heals": {
         "base": 0.3,
         "perLevel": 0.04
-      }
+      },
+      "look": "holy"
     }
   },
   {
@@ -62,7 +63,8 @@
         "statuses": ["marked"],
         "power": 1.5,
         "consumes": true
-      }
+      },
+      "look": "steel"
     }
   },
   {
@@ -99,7 +101,8 @@
       "payoff": {
         "statuses": ["slow", "root"],
         "readies": true
-      }
+      },
+      "look": "steel"
     }
   },
   {
@@ -149,7 +152,8 @@
           "seconds": 5,
           "potency": 1
         }
-      ]
+      ],
+      "look": "steel"
     }
   },
   {
@@ -185,7 +189,8 @@
       "payoff": {
         "statuses": ["weak", "exposed"],
         "power": 1.7
-      }
+      },
+      "look": "steel"
     }
   },
   {
@@ -235,7 +240,8 @@
         "statuses": ["marked"],
         "power": 1.5,
         "consumes": true
-      }
+      },
+      "look": "steel"
     }
   },
   {
@@ -280,7 +286,8 @@
       },
       "stat": "spi",
       "cooldown": 5,
-      "walk": 0.5
+      "walk": 0.5,
+      "look": "holy"
     }
   },
   {
@@ -311,7 +318,8 @@
         }
       ],
       "cooldown": 14,
-      "walk": 0.5
+      "walk": 0.5,
+      "look": "holy"
     }
   },
   {
@@ -361,7 +369,8 @@
       "payoff": {
         "statuses": ["marked", "exposed"],
         "power": 1.6
-      }
+      },
+      "look": "holy"
     }
   },
   {
@@ -398,7 +407,8 @@
       "payoff": {
         "statuses": ["weak", "slow"],
         "power": 1.7
-      }
+      },
+      "look": "holy"
     }
   },
   {
@@ -456,7 +466,8 @@
           "base": 1,
           "perLevel": 0.3
         }
-      }
+      },
+      "look": "fire"
     }
   },
   {
@@ -510,7 +521,8 @@
             "potency": 1
           }
         ]
-      }
+      },
+      "look": "frost"
     }
   },
   {
@@ -554,7 +566,8 @@
       "payoff": {
         "statuses": ["marked", "exposed"],
         "power": 1.6
-      }
+      },
+      "look": "lightning"
     }
   },
   {
@@ -601,7 +614,8 @@
           },
           "potency": 1
         }
-      ]
+      ],
+      "look": "frost"
     }
   },
   {
@@ -660,7 +674,8 @@
       "payoff": {
         "statuses": ["marked", "slow"],
         "readies": true
-      }
+      },
+      "look": "steel"
     }
   },
   {
@@ -691,7 +706,8 @@
           },
           "potency": 1
         }
-      ]
+      ],
+      "look": "steel"
     }
   },
   {
@@ -728,7 +744,8 @@
           },
           "charges": 5
         }
-      ]
+      ],
+      "look": "poison"
     }
   },
   {
@@ -765,7 +782,8 @@
         "statuses": ["bleed", "poison"],
         "power": 1.8,
         "consumes": true
-      }
+      },
+      "look": "steel"
     }
   },
   {
@@ -807,7 +825,8 @@
           "seconds": 1.5,
           "potency": 1
         }
-      ]
+      ],
+      "look": "poison"
     },
     "use": {
       "when": "attack"
@@ -832,7 +851,8 @@
       "cooldown": 20,
       "stagger": 0.8,
       "push": 1.2,
-      "heavy": true
+      "heavy": true,
+      "look": "stone"
     },
     "use": {
       "when": "attack"
@@ -857,7 +877,8 @@
       "recover": 0.7,
       "cooldown": 12,
       "stagger": 0.3,
-      "heavy": true
+      "heavy": true,
+      "look": "undead"
     },
     "use": {
       "when": "attack"
@@ -887,7 +908,8 @@
           "seconds": 8,
           "potency": 0.2
         }
-      ]
+      ],
+      "look": "steel"
     },
     "use": {
       "when": "fighting"
@@ -911,7 +933,8 @@
       "recover": 0.5,
       "side": "allies",
       "heals": 0.2,
-      "cooldown": 8
+      "cooldown": 8,
+      "look": "undead"
     },
     "use": {
       "when": "hurt",
@@ -943,7 +966,8 @@
           "seconds": 8,
           "potency": 1
         }
-      ]
+      ],
+      "look": "poison"
     },
     "use": {
       "when": "attack"
@@ -973,7 +997,8 @@
           "seconds": 7,
           "potency": 0.3
         }
-      ]
+      ],
+      "look": "undead"
     },
     "use": {
       "when": "fighting"
@@ -1018,7 +1043,8 @@
       "recover": 0.4,
       "stagger": 0.7,
       "push": 0.6,
-      "heavy": true
+      "heavy": true,
+      "look": "steel"
     },
     "use": {
       "when": "answer",
@@ -1071,7 +1097,8 @@
           "base": 0.14,
           "perLevel": -0.02
         }
-      }
+      },
+      "look": "steel"
     },
     "use": {
       "when": "shelter"
@@ -1105,7 +1132,8 @@
           "seconds": 5,
           "potency": 1
         }
-      ]
+      ],
+      "look": "steel"
     },
     "use": {
       "when": "attack",
@@ -1139,7 +1167,8 @@
       "recover": 0.4,
       "heavy": true,
       "stagger": 0.7,
-      "push": 1.2
+      "push": 1.2,
+      "look": "steel"
     },
     "use": {
       "when": "answer",
@@ -1179,7 +1208,8 @@
           }
         }
       ],
-      "heavy": true
+      "heavy": true,
+      "look": "steel"
     },
     "use": {
       "when": "open"
@@ -1217,7 +1247,8 @@
             "perLevel": 0.5
           }
         }
-      ]
+      ],
+      "look": "steel"
     },
     "use": {
       "when": "open"
@@ -1254,7 +1285,8 @@
             "perLevel": 0.05
           }
         }
-      ]
+      ],
+      "look": "steel"
     },
     "use": {
       "when": "attack"
@@ -1291,7 +1323,8 @@
         "base": 1,
         "perLevel": 0.3
       },
-      "cooldown": 10
+      "cooldown": 10,
+      "look": "steel"
     },
     "use": {
       "when": "attack",
@@ -1320,7 +1353,8 @@
       "shot": "arrow",
       "stagger": 0.5,
       "push": 0.5,
-      "heavy": true
+      "heavy": true,
+      "look": "steel"
     },
     "use": {
       "when": "answer",
@@ -1353,7 +1387,8 @@
       "recover": 0.4,
       "shot": "arrow",
       "heavy": true,
-      "stagger": 0.4
+      "stagger": 0.4,
+      "look": "steel"
     },
     "use": {
       "when": "answer",
@@ -1409,7 +1444,8 @@
       "shot": "arrow",
       "heavy": true,
       "stagger": 0.3,
-      "cooldown": 9
+      "cooldown": 9,
+      "look": "steel"
     },
     "use": {
       "when": "attack",
@@ -1439,7 +1475,8 @@
           "seconds": 8,
           "potency": 1
         }
-      ]
+      ],
+      "look": "steel"
     },
     "use": {
       "when": "open"
@@ -1477,7 +1514,8 @@
           },
           "potency": 1
         }
-      ]
+      ],
+      "look": "steel"
     },
     "use": {
       "when": "open"
@@ -1504,7 +1542,8 @@
         "perLevel": 0.03
       },
       "cooldown": 7,
-      "side": "allies"
+      "side": "allies",
+      "look": "holy"
     },
     "use": {
       "when": "hurt",
@@ -1537,7 +1576,8 @@
         "base": 0.18,
         "perLevel": 0.03
       },
-      "cooldown": 14
+      "cooldown": 14,
+      "look": "holy"
     },
     "use": {
       "when": "hurt",
@@ -1566,7 +1606,8 @@
         "perLevel": 0.03
       },
       "cooldown": 10,
-      "cleanses": ["poison", "bleed", "burning", "slow", "root", "stunned", "weak"]
+      "cleanses": ["poison", "bleed", "burning", "slow", "root", "stunned", "weak"],
+      "look": "holy"
     },
     "use": {
       "when": "ailing"
@@ -1604,7 +1645,8 @@
             "perLevel": 0.05
           }
         }
-      ]
+      ],
+      "look": "holy"
     },
     "use": {
       "when": "fighting"
@@ -1630,7 +1672,8 @@
       "windup": 0.5,
       "recover": 0.5,
       "shot": "magic",
-      "stagger": 0.1
+      "stagger": 0.1,
+      "look": "holy"
     },
     "use": {
       "when": "attack"
@@ -1663,7 +1706,8 @@
       "stat": "spi",
       "shot": "magic",
       "heavy": true,
-      "stagger": 0.4
+      "stagger": 0.4,
+      "look": "holy"
     },
     "use": {
       "when": "answer",
@@ -1697,7 +1741,8 @@
             "perLevel": 0.05
           }
         }
-      ]
+      ],
+      "look": "holy"
     },
     "use": {
       "when": "fighting"
@@ -1736,7 +1781,8 @@
             "perLevel": 0.15
           }
         }
-      ]
+      ],
+      "look": "holy"
     },
     "use": {
       "when": "fighting"
@@ -1763,7 +1809,8 @@
       "windup": 0.6,
       "recover": 0.5,
       "shot": "magic",
-      "stagger": 0.1
+      "stagger": 0.1,
+      "look": "arcane"
     },
     "use": {
       "when": "attack"
@@ -1797,7 +1844,8 @@
         "breaksAfter": 5,
         "lockBefore": 1.4,
         "targets": 3
-      }
+      },
+      "look": "fire"
     },
     "use": {
       "when": "crowd"
@@ -1850,7 +1898,8 @@
       "stat": "int",
       "magic": true,
       "heavy": true,
-      "stagger": 0.4
+      "stagger": 0.4,
+      "look": "fire"
     },
     "use": {
       "when": "answer",
@@ -1885,7 +1934,8 @@
       "stat": "int",
       "magic": true,
       "heavy": true,
-      "stagger": 0.4
+      "stagger": 0.4,
+      "look": "frost"
     },
     "use": {
       "when": "answer",
@@ -1919,7 +1969,8 @@
       "stat": "int",
       "shot": "magic",
       "heavy": true,
-      "stagger": 0.5
+      "stagger": 0.5,
+      "look": "lightning"
     },
     "use": {
       "when": "answer",
@@ -1953,7 +2004,8 @@
       "stat": "int",
       "shot": "magic",
       "heavy": true,
-      "stagger": 0.3
+      "stagger": 0.3,
+      "look": "arcane"
     },
     "use": {
       "when": "answer",
@@ -1992,7 +2044,8 @@
             "perLevel": 0.4
           }
         }
-      ]
+      ],
+      "look": "frost"
     },
     "use": {
       "when": "open"
@@ -2027,7 +2080,8 @@
           "seconds": 3,
           "potency": 1
         }
-      ]
+      ],
+      "look": "arcane"
     },
     "use": {
       "when": "open"

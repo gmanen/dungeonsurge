@@ -15,6 +15,7 @@ import { CombatSchema } from "./combat.ts";
 import { CompanionSchema } from "./companions.ts";
 import { AffixSchema, ItemSchema } from "./gear.ts";
 import { JobSchema } from "./jobs.ts";
+import { LookSchema } from "./moves.ts";
 import { EncounterSchema, MonsterSchema } from "./monsters.ts";
 import { RulesSchema } from "./rules.ts";
 import {
@@ -54,6 +55,7 @@ export const ContentSchema = z.strictObject({
   skills: z.array(SkillSchema),
   statuses: z.array(StatusSchema),
   terrains: z.array(TerrainSchema),
+  looks: z.array(LookSchema).min(1),
   affixes: z.array(AffixSchema),
   items: z.array(ItemSchema),
   monsters: z.array(MonsterSchema),

@@ -13,6 +13,7 @@ export interface CheckContext {
     readonly skills: ReadonlySet<string>;
     readonly statuses: ReadonlySet<string>;
     readonly terrains: ReadonlySet<string>;
+    readonly looks: ReadonlySet<string>;
     readonly affixes: ReadonlySet<string>;
     readonly items: ReadonlySet<string>;
     readonly monsters: ReadonlySet<string>;
@@ -47,6 +48,7 @@ export function createContext(c: Content, err: (message: string) => void): Check
     skills: set(c.skills),
     statuses: set(c.statuses),
     terrains: set(c.terrains),
+    looks: set(c.looks),
     affixes: set(c.affixes),
     items: set(c.items),
     monsters: set(c.monsters),

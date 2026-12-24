@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { loadContent } from "../src/index.ts";
 import { issuesFor } from "./helpers.ts";
 
 const fires = (mutate: (combat: any, d: any) => void, text: string) =>
@@ -12,6 +13,26 @@ describe("how fights play, in the data", () => {
       (c) => c.moves.push({ ...c.moves[0], id: "spare" }),
       "combat.moves.spare: nobody uses it",
     );
+  });
+
+  it("every move of the game says what kind of magic or blow it is drawn as, and only known ones", () => {
+    const { skills, combat } = loadContent();
+    const without = [
+      ...skills.flatMap((s) => (s.move ? [{ id: s.id, ...s.move }] : [])),
+      ...combat.moves,
+    ]
+      .filter((m) => m.look === undefined)
+      .map((m) => m.id);
+    expect(without).toEqual([]);
+    fires((c) => (c.moves[0].look = "glitter"), 'unknown look "glitter"');
+  });
+
+  it("no kind is drawn in the red of the enemies' warnings", () => {
+    for (const { id, core, color, edge } of loadContent().looks)
+      for (const hex of [core, color, edge]) {
+        const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
+        expect(r! > 200 && g! < 100 && b! < 100, `${id} ${hex}`).toBe(false);
+      }
   });
 
   it("a weapon style with an unknown move is refused", () => {
