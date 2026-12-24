@@ -595,3 +595,16 @@ grown another way, each in a file of its own. A fight downloads only the ones in
   all lengths now.
 - **A bow is alive** (`strung` in `gear.ts`): the string follows the fingers, the wood gives, the arrow lies on
   it. All archers have this, and it tells a player what is coming before the red line does.
+
+### What the rat and the spider taught
+
+Beasts are made with the same tools as people (`tools/kit/rat.py`, `tools/kit/spider.py`), with these differences.
+
+- **Their own bones.** A beast's file has no human skeleton. Its bones carry the names its movements turn (`poseRat` and `poseSpider` in `scene/pose.ts`), and stand where those movements expect them at rest. A test compares the two.
+- **Give legs the joints the animal has.** The rat's hind leg folds at three places. One stiff leg from hip to floor was most of what made the old one look like a toy.
+- **Fur is a few big locks, not a texture.** They follow the spine, long in the middle and short at the sides, narrow, and no two alike. Equal, wide locks read as a pine cone. Let them stand up enough to break the outline: seen from above, the outline is what shows. The rest of the coat is short pen strokes in groups.
+- **Locks take the normals of the body under them**, so light falls on the whole coat and not on each lock.
+- **Hard legs are drawn in bands.** Pale bands, dark joints and a bulge before each joint keep eight thin legs readable on a dark floor.
+- **One mark that tells the animal from far away.** The pale false face on the spider's abdomen, and the rat's bare tail and spines. Put it where the game's camera looks: on top.
+- **Something opens before the bite.** The rat's jaw and the spider's fangs open during the whole warning.
+- **Pale lines between two dyes** came from the colouring code, not the painting: at the seam it coloured one dye's share and left the rest grey. It now colours every share.

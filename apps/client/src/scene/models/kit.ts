@@ -189,16 +189,17 @@ export function dye(material: MeshStandardMaterial, look: KitLook | CreatureLook
       for (let c = 0; c < 3; c++) data[i + c] = pair[v + c] as number;
       continue;
     }
-    for (let d = 0; d < ramps.length; d++) {
-      const part = (share[i + d] as number) / 255;
-      if (part < 0.02) continue;
-      const ramp = ramps[d] as Uint8ClampedArray;
-      const v = (data[i + 1] as number) * 3;
-      for (let c = 0; c < 3; c++) {
-        const own = data[i + c] as number;
-        data[i + c] = own + ((ramp[v + c] as number) - own) * part;
-      }
-      break;
+    // Where two dyes meet, each colours its share: grey left between them would show as a pale line.
+    let sum = 0;
+    for (let d = 0; d < ramps.length; d++) sum += share[i + d] as number;
+    if (sum < 5) continue;
+    const whole = Math.max(255, sum);
+    const v = (data[i + 1] as number) * 3;
+    for (let c = 0; c < 3; c++) {
+      let mixed = (data[i + c] as number) * (1 - sum / whole);
+      for (let d = 0; d < ramps.length; d++)
+        mixed += (ramps[d]?.[v + c] as number) * ((share[i + d] as number) / whole);
+      data[i + c] = mixed;
     }
   }
   pen.putImageData(image, 0, 0);

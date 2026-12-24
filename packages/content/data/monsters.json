@@ -7,10 +7,11 @@
       "scale": 1,
       "skin": "#8f6660",
       "colors": {
-        "main": "#4f453d",
+        "main": "#594e45",
         "trim": "#2f2823"
       },
-      "gear": []
+      "gear": [],
+      "model": "giant-rat:plain"
     },
     "level": 6,
     "stats": {
@@ -151,10 +152,11 @@
       "scale": 1,
       "skin": "#6b3a3c",
       "colors": {
-        "main": "#332d38",
+        "main": "#3e3745",
         "trim": "#6a5674"
       },
-      "gear": []
+      "gear": [],
+      "model": "cave-spider:plain"
     },
     "level": 8,
     "stats": {

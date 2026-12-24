@@ -20,6 +20,7 @@ import {
   Color,
   Vector3,
   type Blending,
+  type Object3D,
 } from "three";
 import type { FigureSpec } from "./appearance.ts";
 import {
@@ -287,6 +288,8 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   }> = [];
   let bowstring: { group: Group; string: Bowstring } | null = null;
   let pulled = 0;
+  /** How far an archer's arms are lined up with the shot, 0 to 1. */
+  let aimed = 0;
   const taken = new Set<string>();
   let style: StrikeStyle | null = null;
   let both = false;
@@ -358,6 +361,63 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   const spot = new Vector3();
   const turn = new Quaternion();
   const size = new Vector3();
+
+  /** The archer's bones as the pose left them, before they were lined up with the shot. */
+  const posed = new Map<Object3D, Quaternion>();
+  const joint = new Vector3();
+  const goal = new Vector3();
+  const swing = new Quaternion();
+  const parent = new Quaternion();
+  const facing = new Quaternion();
+  /** Turns a bone, in the world, so that what points along `from` points along `to`. */
+  function swingBone(b: Object3D, from: Vector3, to: Vector3, k: number): void {
+    swing.setFromUnitVectors(from.normalize(), to.normalize());
+    if (k < 1) swing.slerp(parent.identity(), 1 - k);
+    b.parent?.getWorldQuaternion(parent);
+    // world = parent * own, so own' = parent⁻¹ * swing * parent * own.
+    b.quaternion.premultiply(parent).premultiply(swing).premultiply(parent.invert());
+    b.updateWorldMatrix(false, true);
+  }
+  /**
+   * Both hands on one level line along the shot. A pose is made of angles, and
+   * where they bring the hands depends on the body: left alone, a long-armed
+   * archer aims at the floor.
+   */
+  function levelShot(group: Group, k: number): void {
+    const [near, far, wrist] = [bone("armR"), bone("armL"), bone("handL")];
+    if (!near || !far || !wrist) return;
+    for (const b of [near, far, wrist]) posed.set(b, b.quaternion.clone());
+    root.updateWorldMatrix(true, true);
+    inverse.copy(root.matrixWorld).invert();
+    root.getWorldQuaternion(facing);
+    const ahead = new Vector3(0, 0, 1).applyQuaternion(facing);
+    const across = new Vector3(1, 0, 0).applyQuaternion(facing);
+    const drawing = handAt("R", new Vector3()).applyMatrix4(root.matrixWorld);
+    const grip = group.getWorldPosition(new Vector3());
+    // The line: as high as between the two hands, as far out as between them.
+    const middle = drawing.clone().add(grip).multiplyScalar(0.5);
+    for (const [shoulder, hand, way] of [
+      [far, grip, 1],
+      [near, drawing, 0],
+    ] as const) {
+      shoulder.getWorldPosition(joint);
+      const arm = hand.clone().sub(joint);
+      const reach = arm.length();
+      goal.copy(middle).sub(joint);
+      const up = goal.y;
+      const out = goal.dot(across);
+      const along = Math.sqrt(Math.max(0.0001, reach * reach - up * up - out * out));
+      const sign = way || arm.dot(ahead) > 0 ? 1 : -1;
+      goal
+        .set(0, up, 0)
+        .addScaledVector(across, out)
+        .addScaledVector(ahead, along * sign);
+      swingBone(shoulder, arm, goal.clone(), k);
+    }
+    // The bow stands square to the arrow: its belly, -y, towards the target.
+    group.getWorldQuaternion(facing);
+    swingBone(wrist, new Vector3(0, -1, 0).applyQuaternion(facing), ahead, k);
+  }
 
   /** Where a hand is, in the figure's own space. */
   function handAt(side: "R" | "L", out: Vector3): Vector3 {
@@ -621,6 +681,8 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
 
       const rate = rising > 0 ? Math.min(pose.rate, 7) : pose.rate;
       const k = fresh ? 1 : 1 - Math.exp(-rate * seconds);
+      for (const [b, was] of posed) b.quaternion.copy(was);
+      posed.clear();
       for (const [name, turn] of Object.entries(pose.turns)) {
         const b = bone(name);
         if (!b) continue;
@@ -644,6 +706,11 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       const lies = fall ? layAcross(fall.how, angle, CAMERA_AWAY) * laid(fall.how, fall.t) : 0;
       roll += (lies - roll) * (fresh || fall ? 1 : Math.min(1, seconds * 8));
       root.rotation.y = Math.PI / 2 - angle - roll;
+      if (bowstring && !state.down) {
+        const drawn = state.windup && armed ? Math.min(1, state.windup.t / 0.35) : 0;
+        aimed += (drawn - aimed) * (fresh ? 1 : Math.min(1, seconds * (drawn > aimed ? 14 : 8)));
+        if (aimed > 0.01) levelShot(bowstring.group, aimed);
+      }
       for (const side of ["R", "L"] as const) {
         const full = held.some((h) => armed && h.hand === side && !h.floats);
         const busy = full || (both && armed) || (torch?.parent && side === "R");

@@ -35,7 +35,7 @@ import {
   type Object3D,
 } from "three";
 import type { GLTFLoaderPlugin, GLTFParser } from "three/addons/loaders/GLTFLoader.js";
-import type { VRM, VRMHumanBoneName } from "@pixiv/three-vrm";
+import type { VRM, VRMHumanBoneName, VRMSpringBoneManager } from "@pixiv/three-vrm";
 import { CEL, seenThrough, hairShadow, type CelKind } from "../cel.ts";
 import { addEdge, edgePaint, type FigureInk, type FigureMaterials, type Rig } from "../rig.ts";
 import {
@@ -142,7 +142,14 @@ function texturesFromMemory(parser: GLTFParser): GLTFLoaderPlugin {
   };
 }
 
-async function load(source: CharacterSource): Promise<VRM> {
+/** What a file holds: a person's body, or a beast's, which has only its own bones. */
+interface Loaded {
+  scene: Object3D;
+  vrm: VRM | null;
+  springs: VRMSpringBoneManager | null;
+}
+
+async function load(source: CharacterSource): Promise<Loaded> {
   const [{ GLTFLoader }, { VRMLoaderPlugin }, file] = await Promise.all([
     import("three/addons/loaders/GLTFLoader.js"),
     import("@pixiv/three-vrm"),
@@ -161,7 +168,11 @@ async function load(source: CharacterSource): Promise<VRM> {
   loader.register((parser) => new VRMLoaderPlugin(parser));
   // Each figure has a body of its own: the file is read anew, not downloaded anew.
   const gltf = await loader.parseAsync(file, "");
-  return gltf.userData.vrm as VRM;
+  return {
+    scene: gltf.scene,
+    vrm: (gltf.userData.vrm as VRM | undefined) ?? null,
+    springs: (gltf.userData.vrmSpringBoneManager as VRMSpringBoneManager | undefined) ?? null,
+  };
 }
 
 /** Painted parts of the face: no outline, laid over the skin. */
@@ -182,7 +193,7 @@ function kindOf(m: MeshStandardMaterial): CelKind {
 
 /** The game's light, fog and outline on the model's own textures. */
 function dress(
-  vrm: VRM,
+  scene: Object3D,
   ink: FigureInk,
   shared: FigureMaterials,
   look: KitLook | CreatureLook | null,
@@ -190,7 +201,7 @@ function dress(
   const made: Material[] = [];
   const { fade, flat } = shared;
   const meshes: SkinnedMesh[] = [];
-  vrm.scene.traverse((o) => {
+  scene.traverse((o) => {
     if (o instanceof SkinnedMesh) meshes.push(o);
   });
   for (const mesh of meshes) {
@@ -299,19 +310,26 @@ export async function loadCharacter(
   ink: FigureInk,
   materials: FigureMaterials,
 ): Promise<Rig> {
-  const vrm = await load(source);
-  const model = vrm.meta.metaVersion === "1" ? vrm.meta.name : "";
+  const { scene, vrm, springs } = await load(source);
+  const model = vrm?.meta.metaVersion === "1" ? vrm.meta.name : "";
   /** The painted faces: the everyday one, the one with closed eyes, and one for each mood it knows. */
   const lids: Array<{ mesh: Object3D; shows: Mood | "shut" | null }> = [];
   if (typeof source !== "string")
-    vrm.scene.traverse((o) => {
+    scene.traverse((o) => {
       if (!(o instanceof SkinnedMesh)) return;
       const { name } = o.material as Material;
       if (!name.startsWith("face:")) return;
       const shows = name.endsWith(SHUT) ? "shut" : MOODS.find((m) => name.endsWith(`:${m}`));
       lids.push({ mesh: o, shows: shows ?? null });
     });
-  const skins = dress(vrm, ink, materials, typeof source === "string" ? null : source);
+  const skins = dress(scene, ink, materials, typeof source === "string" ? null : source);
+  /** One of its faces at a time: closed eyes, or what it feels where it can show that. */
+  function show(shut: boolean, blinks: boolean, mood: Mood | null): void {
+    const known = mood && lids.some((l) => l.shows === mood) ? mood : null;
+    const shown = shut ? "shut" : (known ?? (blinks ? "shut" : null));
+    for (const lid of lids) lid.mesh.visible = lid.shows === shown;
+  }
+  if (!vrm) return beast(scene, springs, skins, materials, show);
   const { humanoid } = vrm;
 
   // --- the figure's bones, where the model's joints are -----------------------------
@@ -419,9 +437,7 @@ export async function loadCharacter(
       if (blink < 0) blink = 2 + Math.random() * 4;
       const closed = shut || blink < 0.12;
       vrm.expressionManager?.setValue("blink", closed ? 1 : 0);
-      const known = mood && lids.some((l) => l.shows === mood) ? mood : null;
-      const shown = shut ? "shut" : (known ?? (closed ? "shut" : null));
-      for (const lid of lids) lid.mesh.visible = lid.shows === shown;
+      show(shut, closed, mood);
       vrm.humanoid.update();
       vrm.expressionManager?.update();
       root.updateWorldMatrix(true, true);
@@ -432,18 +448,61 @@ export async function loadCharacter(
       seen.copy(here);
       if (seconds > 0) vrm.springBoneManager?.update(Math.min(seconds, 0.05));
     },
-    dispose() {
-      for (const skin of skins) {
-        (skin as MeshToonMaterial).map?.dispose();
-        skin.dispose();
-      }
-      materials.body.dispose();
-      materials.line.dispose();
-      materials.rim.dispose();
-      root.traverse((o) => {
-        if (o instanceof SkinnedMesh) o.skeleton.dispose();
-        if (o instanceof Mesh) (o.geometry as BufferGeometry).dispose();
-      });
+    dispose: () => clear(root, skins, materials),
+  };
+}
+
+function clear(root: Object3D, skins: readonly Material[], materials: FigureMaterials): void {
+  for (const skin of skins) {
+    (skin as MeshToonMaterial).map?.dispose();
+    skin.dispose();
+  }
+  materials.body.dispose();
+  materials.line.dispose();
+  materials.rim.dispose();
+  root.traverse((o) => {
+    if (o instanceof SkinnedMesh) o.skeleton.dispose();
+    if (o instanceof Mesh) (o.geometry as BufferGeometry).dispose();
+  });
+}
+
+/** A beast's bones have the names that its poses turn: they are the figure's own. */
+function beast(
+  scene: Object3D,
+  springs: VRMSpringBoneManager | null,
+  skins: readonly Material[],
+  materials: FigureMaterials,
+  show: (shut: boolean, blinks: boolean, mood: Mood | null) => void,
+): Rig {
+  const bones = new Map<string, Bone>();
+  scene.traverse((o) => {
+    if (o instanceof Bone) bones.set(o.name, o);
+  });
+  let lidless = false;
+  scene.traverse((o) => {
+    if (o instanceof Mesh && (o.material as Material).name.includes("lidless")) lidless = true;
+  });
+  const first = [...bones.values()].find((b) => !(b.parent instanceof Bone));
+  if (!first) throw new Error("the beast has no bones");
+  const root = new Group();
+  // The figure looks for the bone that carries the rest in the first place.
+  root.add(first, scene);
+  let blink = 2 + Math.random() * 3;
+  let settled = false;
+  return {
+    root,
+    bones,
+    materials,
+    rest: first.position.y,
+    sync(seconds, shut, mood) {
+      blink -= seconds;
+      if (blink < 0) blink = 3 + Math.random() * 5;
+      show(shut, !lidless && blink < 0.12, mood);
+      root.updateWorldMatrix(true, true);
+      if (!settled) springs?.reset();
+      settled = true;
+      if (seconds > 0) springs?.update(Math.min(seconds, 0.05));
     },
+    dispose: () => clear(root, skins, materials),
   };
 }

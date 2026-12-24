@@ -858,9 +858,13 @@ export function poseRat(m: Motion): Pose {
   }
   const crouch = m.asleep ? 1 : 0;
   for (const [leg, x, z, phase] of RAT_LEGS) {
-    const [dx, dz] = treading(m, phase, RAT_REACH, x, z);
+    const [dx, dz, up] = treading(m, phase, RAT_REACH, x, z);
     const swing = (d: number) => Math.asin(Math.max(-0.85, Math.min(0.85, d / RAT_LEG)));
-    t[leg] = [-swing(dz) - crouch * 1.1, 0, swing(dx)];
+    // Off the ground it folds, and the paw stays level.
+    const [high, low] = [-swing(dz) - crouch * 1.1 - 0.4 * up, 0.85 * up + crouch * 0.9];
+    t[leg] = [high, 0, swing(dx)];
+    t[leg.replace("leg", "shin")] = [low, 0, 0];
+    t[leg.replace("leg", "paw")] = [0.35 * up - high - low, 0, 0];
   }
   p.rate = 14 + 26 * Math.max(walking, m.turning ?? 0);
   p.lift = -crouch * 0.17 + Math.abs(s) * 0.04 * walking + Math.sin(m.time * 2) * 0.006;
@@ -883,7 +887,14 @@ export function poseRat(m: Motion): Pose {
     t.jaw = [0.85 * k, 0, 0];
     t.legFR = [-0.35 * k, 0, 0];
     t.legFL = [0.1 * k, 0, 0];
-    t.legBR = t.legBL = [0.5 * k, 0, 0];
+    t.legBR = t.legBL = [-0.45 * k, 0, 0];
+    // The hind paws stay flat under it, one front paw is ready.
+    t.shinBR = t.shinBL = [0.6 * k, 0, 0];
+    t.pawBR = t.pawBL = [0.19 * k, 0, 0];
+    t.shinFR = [0.5 * k, 0, 0];
+    t.pawFR = [0.5 * k, 0, 0];
+    t.shinFL = [0, 0, 0];
+    t.pawFL = [0.24 * k, 0, 0];
     t.tail1 = [0.4 * k, wag * 0.1, 0];
     p.forward = -0.3 * k;
     p.lift -= 0.02 * k;
@@ -899,7 +910,7 @@ const RAT_LEGS = [
   ["legBR", -0.22, -0.28, 0.5],
   ["legBL", 0.22, -0.28, 0],
 ] as const;
-const RAT_LEG = 0.3;
+const RAT_LEG = 0.36;
 /** How far a beast's foot goes before and behind where it stands at rest. */
 const RAT_REACH = 0.18;
 const SPIDER_REACH = 0.22;
@@ -978,6 +989,10 @@ export function poseSpider(m: Motion): Pose {
   p.rate = 14 + 26 * Math.max(Math.min(1, m.pace * 3), m.turning ?? 0);
   // Rears up on its back legs.
   const rear = m.windup ? drawnBack(m.windup.t) : 0;
+  // Its fangs come apart before it bites.
+  const gape = Math.max(rear, m.gesture?.kind === "strike" && m.gesture.t < 0.35 ? 1 : 0);
+  t.fangL = [-0.75 * gape, 0, 0.4 * gape];
+  t.fangR = [-0.75 * gape, 0, -0.4 * gape];
   t.body = [-0.45 * rear, 0, 0];
   p.lift += 0.1 * rear;
   beastGesture(p, m, "body", null);

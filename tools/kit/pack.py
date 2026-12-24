@@ -46,7 +46,7 @@ class Entry:
 
 def write(path, entries, build=lambda p, worn=False: p, bones=None, human=HUMAN, colliders=COLLIDERS):
     """`build`: moves every point from the shared body to this file's own proportions. `bones`, `human` and
-    `colliders`: of a body that is no person's."""
+    `colliders`: of a body that is no person's; `human` None: it has no such bones at all."""
     out = bytearray()
     views, accessors, nodes, meshes, skins, materials, textures, images = ([] for _ in range(8))
 
@@ -85,7 +85,7 @@ def write(path, entries, build=lambda p, worn=False: p, bones=None, human=HUMAN,
         nodes.append({"name": name, "translation": [round(float(v), 5) for v in np.array(at) - base]})
         if parent:
             nodes[index[parent]].setdefault("children", []).append(index[name])
-    roots = [index["hips"]]
+    roots = [index[next(n for n, (up, _) in bones.items() if not up)]]
 
     signed = lambda n: np.hstack([np.round(n * 127), np.zeros((len(n), 1))]).astype(np.int8)
     # Light on a smooth face shows steps in 8 bits: the normals it falls on get 16.
@@ -163,11 +163,14 @@ def write(path, entries, build=lambda p, worn=False: p, bones=None, human=HUMAN,
             "VRMC_vrm": {
                 "specVersion": "1.0",
                 "meta": {"name": "Dungeon Surge people", "authors": ["Dungeon Surge"], "licenseUrl": "https://vrm.dev/licenses/1.0/"},
-                "humanoid": {"humanBones": {b: {"node": index[b]} for b in human}},
+                "humanoid": {"humanBones": {b: {"node": index[b]} for b in human or ()}},
             },
             "VRMC_springBone": {"specVersion": "1.0", "colliders": shapes, "colliderGroups": [{"name": "body", "colliders": list(range(len(shapes)))}], "springs": springs},
         },
     }
+    if human is None:
+        del gltf["extensions"]["VRMC_vrm"]
+        gltf["extensionsUsed"].remove("VRMC_vrm")
     while len(out) % 4:
         out.append(0)
     gltf["buffers"] = [{"byteLength": len(out)}]

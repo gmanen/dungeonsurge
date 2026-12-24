@@ -414,6 +414,20 @@ describe("what companions do at rest", () => {
     }
   });
 
+  it("the beasts' files have every bone their movements turn", () => {
+    const bite = { ...rest, windup: { style: "claw", t: 0.5 } } as const;
+    for (const [name, pose] of [
+      ["giant-rat", poseRat],
+      ["cave-spider", poseSpider],
+    ] as const) {
+      const file = readFileSync(new URL(`../public/characters/${name}.glb`, import.meta.url));
+      const json = JSON.parse(file.toString("utf8", 20, 20 + file.readUInt32LE(12)));
+      const bones = json.nodes.map((n: { name: string }) => n.name);
+      for (const m of [rest, bite, { ...rest, down: true }])
+        expect(bones, name).toEqual(expect.arrayContaining(Object.keys(pose(m).turns)));
+    }
+  });
+
   it("a fallen companion lies flat, whatever it was doing", () => {
     for (const doing of activities)
       expect(poseHumanoid({ ...rest, doing, down: true }).tip).toBeCloseTo(Math.PI / 2);
@@ -527,6 +541,11 @@ describe("characters made of parts", () => {
     for (const look of looks) {
       const file = readFileSync(new URL(`../public/characters/${look.file}.glb`, import.meta.url));
       const shown = creatureParts(look, partNames(new Uint8Array(file).buffer));
+      if (look.file === "giant-rat" || look.file === "cave-spider") {
+        expect(shown.filter((name) => name.startsWith("face:"))).toHaveLength(2);
+        expect(shown).toContain("body");
+        continue;
+      }
       expect(shown.filter((name) => name.startsWith("outfit:"))).toEqual([`outfit:${look.wears}`]);
       expect(shown).toEqual(expect.arrayContaining(["body", "face:goblin", "face:goblin:shut"]));
     }
