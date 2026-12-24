@@ -755,6 +755,14 @@ The earlier look is still in the data: take `"who": "hale"` out of `hale` in `co
 - **A pattern on many small things has to be calm:** thin light bars on every feather flickered at the size of the game.
   Fewer, bigger feathers in two flat browns, the lighter one at the end, read as rows from any distance.
 
+### What Ilse taught
+
+- **One large picture beats two small ones:** a white bird as tall as the back is still a bird from the camera of the game.
+  Wrap the cloth from 0 to 360 degrees, so that the seam lies in front and the picture is painted in one piece.
+- **Hair makes way for it:** the tail is tied low and comes forward over one shoulder.
+- **Mail is one flat grey with rows of small hanging arcs** in one darker grey; the shade over it is drawn like on cloth.
+  From afar it turns into an even grey and does not flicker.
+
 ### Long cloth on somebody who sits
 
 A skirt that hangs on the thighs stands up like a board when they do, and one that goes with the shins shows them.

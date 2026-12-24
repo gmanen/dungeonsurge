@@ -217,11 +217,12 @@
       "skin": "#f3cdb0",
       "eyes": "#8a4ac0",
       "parts": {
+        "who": "ilse",
         "hair": "ponytail",
         "face": "calm",
         "ears": "round",
-        "legs": "#4b3a30",
-        "boots": "#302824"
+        "legs": "#5b4a3d",
+        "boots": "#3d3029"
       }
     },
     "level": 12,
