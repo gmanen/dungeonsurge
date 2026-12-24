@@ -10,10 +10,10 @@ import numpy as np
 
 import hale
 from body import CHIN, HEAD_Z, SHOULDER, angles, arm_radius, arm_z, hand, on_torso, sleeve, trunk
-from dorn import skins
 from drawn import pen, tone, under, wedge
 from hale import BELT, CUT, GLEAM, INSIDE, STEEL_WORN, bevel, nicks, panel, streak
 from hair import Hair, scalp
+from heads import head
 from ilse import collar, shirt
 from mesh import METALS, curve, smooth, unit
 from outfits import D, Suit, boots, legs, weave
@@ -37,6 +37,8 @@ def _wide(y):
 
 def build(p, worn=False):
     p = np.asarray(p, float) * 1.0
+    if not worn:
+        p = head(p, "lean")
     y = p[..., 1].copy()
     p *= _wide(y)
     if not worn:
@@ -225,33 +227,33 @@ def outfit():
 
 
 def hair():
-    """Parted at his left, in broad waves to both sides; the ends turn out at the ears and the nape."""
-    h = Hair("hair:aldric", 9, round=0.66, ring=0.196).cap(0.007, line=hairline)
-    skins(h, (212, 218, 204, 196))
-    how = dict(root=0.50, belly=0.45, thick=0.30, cup=0.26, fine=1.4, n=20, sides=8)
+    """Parted at his left and brushed over: a few large locks, each with its own point, that lift off the head at the ends."""
+    h = Hair("hair:aldric", 9, round=0.38, ring=0.192).cap(0.007, line=hairline).planes((216, 208, 200, 190))
+    how = dict(root=0.42, belly=0.42, thick=0.34, cup=0.26, fine=1.2, n=24, sides=8)
     part = 20
-    # Behind, two rows; the lower one turns up at the collar.
-    for i, a in enumerate(np.linspace(112, 248, 7)):
+    # The nape: short points that turn up at the collar.
+    for i, a in enumerate((112, 138, 163, 188, 213, 238)):
         k = (-1) ** i
-        h.blade([(a, 0.150, 0.006), (a + 3 * k, 0.108, 0.018), (a - 3 * k, 0.066, 0.016), (a + 5 * k, 0.034 + 0.008 * (i % 2), 0.028)], 0.032, skin=3, **how)
-    for i, a in enumerate(np.linspace(96, 264, 8)):
-        k = (-1) ** i
-        h.blade([(a, 0.226, 0.005), (a + 4 * k, 0.186, 0.021), (a - 4 * k, 0.134, 0.022), (a + 5 * k, 0.090 + 0.010 * (i % 2), 0.031)], 0.037, skin=(0, 1, 2)[i % 3], **how)
-    # From the parting over to the right side, wave under wave.
-    for i, (a0, a1, high, low) in enumerate(((150, -128, 0.200, 0.112), (110, -104, 0.196, 0.096), (60, -84, 0.190, 0.092), (32, -64, 0.192, 0.112))):
-        h.blade([(part + (a0 - part) * 0.4, 0.236, 0.008), (part - 30 - 6 * i, 0.232, 0.024), (a1 + 18, high, 0.026), (a1 - 2, (high + low) / 2, 0.021), (a1 - 8, low, 0.032)], 0.036 - 0.002 * i, skin=(1, 0, 2, 0)[i], **{**how, "n": 26})
+        h.blade([(a, 0.140, 0.006), (a + 2 * k, 0.096, 0.017), (a + 5 * k, 0.056, 0.017), (a + 12 * k, 0.022 + 0.010 * (i % 2), 0.036)], 0.027, skin=(3, 2)[i % 2], **how)
+    # Behind: large locks out of the crown, one over the other, that end at different heights.
+    for i, (a, turn, end, w) in enumerate(((104, 14, 0.094, 0.034), (132, -12, 0.070, 0.036), (160, 14, 0.084, 0.036), (190, -14, 0.066, 0.037), (218, 13, 0.082, 0.036), (250, -12, 0.092, 0.034))):
+        h.blade([(a, 0.228, 0.006), (a - turn * 0.4, 0.192, 0.024), (a - turn * 0.2, 0.140, 0.026), (a + turn, end, 0.042)], w, skin=(2, 3, 0, 2, 3, 2)[i], **how)
+    # From the parting over to the right: three broad ones, the last lifts over the ear.
+    for i, (a1, high, low, w, skin) in enumerate(((-118, 0.200, 0.118, 0.035, 2), (-92, 0.196, 0.092, 0.034, 0), (-68, 0.194, 0.098, 0.030, 3))):
+        h.blade([(part + 6, 0.236, 0.008), (part - 34 - 6 * i, 0.232, 0.028), (a1 + 20, high, 0.031), (a1, (high + low) / 2, 0.024), (a1 - 14, low, 0.044)], w, skin=skin, **{**how, "n": 28})
     # And to the left.
-    for i, (a1, high, low) in enumerate(((128, 0.198, 0.110), (102, 0.192, 0.094), (80, 0.186, 0.092), (60, 0.188, 0.120))):
-        h.blade([(part + 14, 0.236, 0.008), (part + 26, 0.228, 0.020), (a1 - 12, high, 0.023), (a1 + 2, (high + low) / 2, 0.019), (a1 + 9, low, 0.031)], 0.032 - 0.002 * i, skin=(0, 2, 1, 0)[i], **{**how, "n": 24})
-    # Over the brow: one large wave from the parting, up and over, and smaller ones that lie on it.
-    h.blade([(part + 2, 0.222, 0.006), (4, 0.226, 0.034), (-24, 0.202, 0.036), (-44, 0.166, 0.026), (-54, 0.132, 0.030)], 0.029, skin=1, **{**how, "n": 26})
-    h.blade([(part, 0.212, 0.005), (8, 0.212, 0.030), (-10, 0.192, 0.034), (-24, 0.164, 0.024), (-20, 0.146, 0.024)], 0.020, skin=2, **{**how, "n": 24})
-    h.blade([(part + 3, 0.212, 0.005), (27, 0.206, 0.027), (39, 0.180, 0.028), (47, 0.150, 0.022), (56, 0.126, 0.029)], 0.021, skin=0, **{**how, "n": 24})
-    h.blade([(part - 2, 0.206, 0.005), (15, 0.198, 0.027), (9, 0.176, 0.026), (12, 0.158, 0.020)], 0.0105, skin=0, **how)
-    # The crown, where all of them begin.
-    for x, w, skin in ((-0.030, 0.026, 2), (0.030, 0.026, 1), (0.002, 0.027, 0)):
-        h.blade([[x + 0.012, CHIN + 0.236, 0.046], [x + 0.004, CHIN + 0.2465, -0.006], [x, CHIN + 0.236, -0.062], [x * 1.2, CHIN + 0.205, -0.106], [x * 1.4, CHIN + 0.160, -0.122]], w, raw=True, up=[x * 4, 1.0, -0.5], skin=skin, **how)
+    for i, (a1, high, low, w, skin) in enumerate(((104, 0.196, 0.104, 0.032, 1), (80, 0.190, 0.090, 0.029, 2), (60, 0.190, 0.112, 0.023, 0))):
+        h.blade([(part + 12, 0.236, 0.008), (part + 26, 0.228, 0.022), (a1 - 12, high, 0.026), (a1, (high + low) / 2, 0.020), (a1 + 12, low, 0.040)], w, skin=skin, **{**how, "n": 26})
+    # Over the brow: one great lock that rises from the parting and comes down past the temple, one that lies on it and
+    # ends over the right eye, one short one that falls the other way.
+    h.blade([(part + 2, 0.224, 0.006), (4, 0.227, 0.030), (-20, 0.200, 0.040), (-42, 0.158, 0.036), (-50, 0.098, 0.036)], 0.031, skin=1, **{**how, "n": 30})
+    h.blade([(part + 1, 0.216, 0.006), (12, 0.216, 0.032), (-6, 0.190, 0.042), (-21, 0.150, 0.034), (-17, 0.104, 0.028)], 0.0225, skin=0, **{**how, "n": 28})
+    h.blade([(part + 4, 0.214, 0.006), (28, 0.210, 0.031), (38, 0.174, 0.034), (43, 0.136, 0.028), (38, 0.098, 0.030)], 0.0215, skin=2, **{**how, "n": 26})
+    h.blade([(part, 0.210, 0.006), (18, 0.204, 0.033), (6, 0.174, 0.036), (10, 0.126, 0.026)], 0.0130, skin=3, **how)
+    # The crown, where all of them begin; the middle one ends in a tuft that stands off.
+    for x, w, skin, off in ((-0.032, 0.027, 2, 0.0), (0.032, 0.027, 1, 0.0), (0.002, 0.028, 0, 0.012)):
+        h.blade([[x * 0.6 + 0.014, CHIN + 0.236, 0.046], [x + 0.004, CHIN + 0.2475, -0.006], [x, CHIN + 0.238, -0.062], [x * 1.3, CHIN + 0.208, -0.108], [x * 1.6, CHIN + 0.158, -0.126 - off]], w, raw=True, up=[x * 4, 1.0, -0.5], skin=skin, **how)
     # Before the ears.
     for m in (-1, 1):
-        h.blade([(m * 60, 0.172, 0.005), (m * 71, 0.136, 0.017), (m * 72, 0.100, 0.014), (m * 80, 0.070, 0.022)], 0.017, skin=3, **how)
+        h.blade([(m * 60, 0.172, 0.005), (m * 71, 0.132, 0.018), (m * 74, 0.092, 0.014), (m * 68, 0.052, 0.016)], 0.0135, skin=3, **how)
     return h

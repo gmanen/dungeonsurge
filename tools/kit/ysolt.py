@@ -10,9 +10,9 @@ import numpy as np
 
 import hale
 from body import CHIN, HEAD_Z, angles, boot_point, leg, leg_x, on_torso, ring, sleeve, trunk
-from dorn import skins
 from drawn import pen, tone, under, wedge
 from hair import Hair, scalp
+from heads import head
 from ilse import shirt
 from mesh import METALS, TAU, curve, smooth, spline, unit
 from outfits import D, Suit, boots, gloves, legs, stitches, weave
@@ -37,6 +37,8 @@ def _wide(y):
 
 def build(p, worn=False):
     p = np.asarray(p, float) * 1.0
+    if not worn:
+        p = head(p, "woman")
     y = p[..., 1].copy()
     p *= _wide(y)
     if not worn:
@@ -221,14 +223,13 @@ def outfit():
 
 def hair():
     """Heavy waves from a parting on the right, all of them gathered over the left shoulder and down the breast."""
-    h = Hair("hair:ysolt", 9, round=0.62, ring=0.180).cap(0.006, line=hairline)
-    skins(h, (208, 214, 200, 190))
+    h = Hair("hair:ysolt", 9, round=0.36, ring=0.180).cap(0.006, line=hairline).planes((214, 206, 196, 186))
     how = dict(raw=True, root=0.50, belly=0.45, thick=0.30, cup=0.25, fine=1.5, n=24, sides=8)
     on = lambda a, y, off: on_torso(a * D, y, off)[0]
     spine = spline([[0.040, CHIN + 0.075, -0.104], [0.092, CHIN + 0.030, -0.078], [0.122, CHIN - 0.020, -0.016], on(52, CHIN - 0.090, 0.066), on(42, CHIN - 0.170, 0.060), on(36, CHIN - 0.255, 0.056), on(34, CHIN - 0.340, 0.060)], 8)
     w = h.chain("mane", spine, stiff=7.0, gravity=0.3, drag=0.6, radius=0.02)
     fine = spline(spine, 40)
-    whole, h.round = h.round, 0.25
+    whole, h.round = h.round, 0.2
     t0 = unit(np.gradient(fine, axis=0))
     o1 = unit(np.cross(t0, [0.0, 1.0, 0.25]))
     o2 = np.cross(o1, t0)
@@ -247,19 +248,26 @@ def hair():
         a = a - 360 if a > 200 else a
         near = a if a > 0 else 360 + a
         mid = near + (150 - near) * 0.45
-        h.blade([scalp(near, top, 0.006), scalp(near - 4, 0.170 - 0.006 * i, 0.021), scalp(mid, 0.112 - 0.009 * i, 0.024), scalp(152, 0.070 - 0.010 * i, 0.027), into(0.20) + [0.004, -0.006 * i, -0.012]], 0.040, skin=(0, 1, 2, 0, 3)[i], **how)
+        h.blade([scalp(near, top, 0.006), scalp(near - 4, 0.170 - 0.006 * i, 0.021), scalp(mid, 0.112 - 0.009 * i, 0.024), scalp(152, 0.070 - 0.010 * i, 0.027), into(0.20) + [0.004, -0.006 * i, -0.012]], 0.040, skin=(2, 3, 2, 3, 2)[i], **how)
     # The left side: broad waves down over the ear.
     for i, (a1, top, w0) in enumerate(((132, 0.226, 0.040), (104, 0.222, 0.038), (80, 0.214, 0.034))):
         h.blade([scalp(-8 + 6 * i, 0.235 - 0.004 * i, 0.007), scalp(a1 * 0.62, top, 0.026), scalp(a1, 0.156, 0.024), scalp(a1 + 6, 0.092, 0.032), into(0.16 + 0.05 * i) + np.array([0.022, 0, 0.010 * i])], w0, skin=(1, 0, 2)[i], **how)
-    # Before: one great wave over the left brow, that falls past the cheek; the right side goes back behind the ear.
-    h.blade([(-16, 0.214, 0.005), (6, 0.220, 0.034), (32, 0.192, 0.036), (54, 0.140, 0.026), (62, 0.080, 0.030), (70, 0.026, 0.036), (66, -0.026, 0.044)], 0.027, **{**how, "raw": False, "n": 30}, skin=0)
-    h.blade([(-14, 0.208, 0.005), (4, 0.206, 0.030), (22, 0.178, 0.033), (37, 0.134, 0.024), (43, 0.094, 0.026)], 0.0150, **{**how, "raw": False}, skin=2)
-    h.blade([(-18, 0.216, 0.005), (-34, 0.206, 0.027), (-58, 0.170, 0.026), (-88, 0.124, 0.024), (-122, 0.088, 0.024), (-150, 0.064, 0.026)], 0.030, **{**how, "raw": False, "n": 28}, skin=1)
-    h.blade([(-17, 0.228, 0.006), (-48, 0.220, 0.024), (-84, 0.180, 0.025), (-120, 0.128, 0.025), (-160, 0.092, 0.026)], 0.036, **{**how, "raw": False, "n": 28}, skin=0)
-    h.blade([(-22, 0.206, 0.005), (-38, 0.188, 0.024), (-56, 0.140, 0.022), (-61, 0.084, 0.024), (-70, 0.034, 0.030), (-66, -0.010, 0.036)], 0.0125, **{**how, "raw": False}, skin=2)
-    # A fringe, swept to the left out of the same parting, thin enough to show the brow.
-    for a1, low, wd, skin in ((-30, 0.140, 0.0125, 0), (-12, 0.146, 0.0140, 1), (6, 0.144, 0.0150, 0), (22, 0.136, 0.0140, 2)):
-        h.blade([(-17 + 0.25 * (a1 + 17), 0.214, 0.006), (-17 + 0.55 * (a1 + 17), 0.202, 0.026), (a1, 0.172, 0.026), (a1 + 7, low, 0.019)], wd, **{**how, "raw": False, "n": 20}, skin=skin)
+    # Before: one great wave over the left brow that falls past the cheek, a second one inside it that ends in a point
+    # over the temple; the right side goes back behind the ear.
+    flat = {**how, "raw": False, "root": 0.36, "fine": 1.2, "thick": 0.34}
+    h.blade([(-16, 0.216, 0.005), (4, 0.226, 0.030), (30, 0.196, 0.038), (52, 0.142, 0.034), (64, 0.080, 0.032), (72, 0.024, 0.040), (62, -0.034, 0.050)], 0.028, **{**flat, "n": 34}, skin=0)
+    h.blade([(-15, 0.212, 0.005), (2, 0.213, 0.030), (21, 0.182, 0.037), (36, 0.138, 0.032), (40, 0.098, 0.030), (33, 0.062, 0.034)], 0.0205, **{**flat, "n": 28}, skin=2)
+    h.blade([(-16, 0.208, 0.005), (-4, 0.206, 0.029), (8, 0.178, 0.035), (18, 0.140, 0.030), (15, 0.098, 0.026)], 0.0190, **flat, skin=1)
+    h.blade([(-18, 0.206, 0.005), (-16, 0.203, 0.028), (-10, 0.176, 0.034), (-5, 0.142, 0.028), (-11, 0.108, 0.025)], 0.0160, **flat, skin=3)
+    h.blade([(-19, 0.208, 0.005), (-26, 0.203, 0.028), (-33, 0.174, 0.034), (-34, 0.136, 0.029), (-43, 0.096, 0.028)], 0.0180, **{**flat, "n": 26}, skin=2)
+    h.blade([(-18, 0.218, 0.005), (-36, 0.214, 0.032), (-60, 0.176, 0.036), (-86, 0.130, 0.032), (-112, 0.092, 0.032), (-138, 0.050, 0.046)], 0.0290, **{**flat, "n": 30}, skin=0)
+    h.blade([(-17, 0.230, 0.006), (-48, 0.224, 0.028), (-84, 0.184, 0.034), (-118, 0.134, 0.034), (-150, 0.088, 0.044)], 0.0330, **{**flat, "n": 30}, skin=1)
+    h.blade([(-21, 0.208, 0.005), (-36, 0.198, 0.029), (-52, 0.150, 0.028), (-58, 0.092, 0.025), (-66, 0.034, 0.030), (-56, -0.022, 0.036)], 0.0150, **{**flat, "n": 28}, skin=0)
+    # Over them behind the ear, so that the waves lie like tiles and each ends in the open.
+    h.blade([(-60, 0.232, 0.010), (-92, 0.208, 0.034), (-124, 0.164, 0.038), (-142, 0.118, 0.038), (-172, 0.076, 0.050)], 0.0300, **{**flat, "n": 28}, skin=3)
+    # Two ends that will not stay in: behind the right ear, and at the crown.
+    h.blade([(-92, 0.150, 0.014), (-108, 0.104, 0.028), (-112, 0.060, 0.036), (-98, 0.020, 0.050)], 0.0115, **flat, skin=3)
+    h.blade([(118, 0.214, 0.014), (138, 0.170, 0.032), (146, 0.128, 0.050)], 0.0110, **flat, skin=2)
     # The crown.
     h.blade([(-20, 0.234, 0.006), (-70, 0.226, 0.026), (-112, 0.186, 0.027), (-146, 0.130, 0.027)], 0.036, **{**how, "raw": False}, skin=2)
     for x, wd, skin in ((-0.034, 0.028, 1), (0.030, 0.030, 2), (-0.002, 0.030, 0)):

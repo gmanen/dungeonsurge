@@ -88,6 +88,34 @@ EYES = {
         shut=([(-262, -24), (-116, -64), (50, -70), (200, -36), (312, 18)], [8, 24, 28, 22, 3]),
     ),
 }
+# The finer drawing: a flat heavy lid, a tall iris that starts under it and runs out behind the lower one, so that hardly
+# any white shows below. `flicks`: lashes at the outer end.
+EYES["knight"] = {
+    **EYES["steady"],
+    "fine": True,
+    "size": 0.0222,
+    "lash": [(-266, 2), (-206, 58), (-112, 88), (4, 98), (136, 97), (254, 84), (350, 48), (250, 34), (134, 50), (4, 48), (-112, 32), (-204, 8)],
+    "white": [(-236, 0), (-202, -52), (-134, -96), (-36, -114), (80, -110), (170, -74), (226, -12), (236, 38), (110, 62), (-116, 46)],
+    "iris": (0, -34, 130, 148),
+    "side": ([(234, 36), (230, -14), (200, -56), (154, -88)], [24, 14, 7, 2]),
+    "under": ([(-140, -110), (-20, -128), (92, -120)], [2, 9, 2]),
+    "fold": ([(-150, 116), (-50, 134), (80, 136), (226, 116)], [2, 10, 10, 2]),
+    "brow": ([(-300, 130), (-130, 172), (100, 206), (330, 160)], [58, 82, 64, 6]),
+    "flicks": [],
+}
+EYES["warm"] = {
+    **EYES["gentle"],
+    "fine": True,
+    "size": 0.0240,
+    "lash": [(-258, 20), (-202, 82), (-112, 116), (6, 130), (140, 130), (258, 108), (366, 62), (252, 34), (134, 72), (2, 76), (-108, 54), (-198, 24)],
+    "white": [(-228, 20), (-198, -44), (-136, -102), (-44, -130), (74, -130), (166, -90), (222, -24), (232, 44), (110, 86), (-136, 62)],
+    "iris": (0, -30, 146, 164),
+    "side": ([(230, 44), (232, -14), (206, -64), (164, -100)], [22, 14, 8, 2]),
+    "under": ([(-112, -134), (-10, -148), (92, -142)], [2, 9, 2]),
+    "lashes": [],
+    "brow": ([(-262, 214), (-110, 250), (96, 262), (316, 206)], [40, 58, 46, 5]),
+    "flicks": [[(236, 108), (296, 118), (342, 144)]],
+}
 # Round and wide open, thin arched brows high above it: somebody who wants to see everything.
 EYES["wide"] = {
     **EYES["gentle"],
@@ -110,8 +138,8 @@ FACES = {
     "shade": dict(x=0.0382, y=0.0945, eyes="hawk", mouth="still", nose="drawn", brows=(30, 8, -14), smirk=-0.0004, wide=1.1, blush=0.0),
     "anselma": dict(x=0.0386, y=0.0935, eyes="gentle", mouth="calm", smile=0.0026, wide=1.5, nose="drawn", brows=(-10, 14, 16), blush=0.14, lines="kind"),
     "veska": dict(x=0.0382, y=0.0945, eyes="keen", mouth="still", nose="drawn", brows=(48, 6, -14), smirk=0.0022, wide=1.15, blush=0.0),
-    "ysolt": dict(x=0.0384, y=0.0935, eyes="steady", mouth="smile", nose="drawn", brows=(20, 2, 4), smirk=0.0030, wide=1.2, blush=0.2),
-    "aldric": dict(x=0.0384, y=0.0940, eyes="steady", mouth="still", nose="drawn", brows=(22, 2, 6), smirk=0.0, wide=1.2, blush=0.0),
+    "ysolt": dict(x=0.0378, y=0.0935, eyes="warm", mouth="smile", nose="drawn", brows=(20, 2, 4), smirk=0.0030, wide=1.2, blush=0.2),
+    "aldric": dict(x=0.0360, y=0.0940, eyes="knight", mouth="still", nose="strong", lines="lean", brows=(26, -6, -2), smirk=0.0, wide=1.55, blush=0.0),
     "tomas": dict(x=0.0384, y=0.0940, eyes="steady", mouth="still", nose="drawn", brows=(22, 2, 4), smirk=0.0010, wide=1.3, blush=0.0),
     "rurik": dict(x=0.0384, y=0.0945, eyes="keen", mouth="still", nose="drawn", brows=(46, 8, -10), smirk=0.0062, wide=1.8, blush=0.0, cut=True),
     "ilse": dict(x=0.0384, y=0.0945, eyes="keen", mouth="still", nose="drawn", brows=(48, -2, -14), smirk=-0.0004, wide=1.3, blush=0.0),
@@ -215,14 +243,20 @@ def drawn_eye(c, m, x, y, kind, shut, brows=(0, 0, 0), lid=0, rise=0, squeeze=0)
     v = ((LOW + H - (np.arange(SIZE[1]) + 0.5) / PX) - y) / k / e.get("tall", 1)
     t = np.clip((iy + ry - v) / (2 * ry), 0, 1)
     g = np.interp(t, [0, 0.38, 0.44, 0.58, 0.68, 1], [40, 58, 132, 172, 222, 238]).astype(np.uint8)
+    if e.get("fine"):
+        g = np.interp(t, [0, 0.36, 0.44, 0.60, 0.80, 1], [26, 40, 96, 158, 226, 240]).astype(np.uint8)
     c.lay(ball, Image.merge("RGB", (Image.fromarray(g[:, None]),) * 3).resize(SIZE), (255, 0, 0))
     # The light gathers at the foot, in a fan.
     fan = both(oval(0, -ry * 0.62, rx * 0.66, ry * 0.36), ball).filter(ImageFilter.GaussianBlur(2))
     c.lay(fan, (232, 232, 232), (255, 0, 0), 0.8)
     # Rays run in from the rim, uneven as a pen draws them.
-    for j, a in enumerate(np.linspace(math.radians(188), math.radians(352), 13)):
+    for j, a in enumerate(np.linspace(math.radians(188), math.radians(352), 13) if not e.get("fine") else ()):
         r0, r1 = 0.90, (0.60, 0.48, 0.68, 0.54)[j % 4]
         c.lay(both(ball, line([(ix + rx * r * math.cos(a), iy + ry * r * math.sin(a)) for r in (r0, (r0 + r1) / 2, r1)], [13, 8, 1])), (104, 104, 104), (255, 0, 0), 0.75)
+    if e.get("fine"):
+        # A paler ring round the pupil, open above.
+        ring = ImageChops.subtract(oval(0, 0, rx * 0.44, ry * 0.52), oval(0, ry * 0.05, rx * 0.36, ry * 0.45))
+        c.lay(both(ring, ball).filter(ImageFilter.GaussianBlur(2)), (214, 214, 214), (255, 0, 0), 0.55)
     c.lay(oval(0, ry * 0.02, rx * 0.27, ry * 0.36).filter(ImageFilter.GaussianBlur(2)), (34, 34, 34), (255, 0, 0))
     c.lay(both(ImageChops.subtract(ball, oval(0, ry * 0.05, rx * 0.87, ry * 0.93)), ball), (36, 36, 36), (255, 0, 0), 0.95)
     # The lid's shadow on the white and the iris.
@@ -233,6 +267,15 @@ def drawn_eye(c, m, x, y, kind, shut, brows=(0, 0, 0), lid=0, rise=0, squeeze=0)
         c.lay(line(lift(pts), [15, 9, 1]), DARK)
     edge = np.array(down(e["lash"]), float)
     c.lay(c.shape(at(np.vstack([spline(edge[:7], 50), spline(edge[6:], 40)]))), DARK)
+    if e.get("fine"):
+        for pts in e["flicks"]:
+            c.lay(line(down(pts), [26, 14, 1]), DARK)
+        # The lid's lower edge is warmer where the skin shines through.
+        rim = np.array(down(e["lash"]), float)[[11, 10, 9, 8, 7]] + [0, 7]
+        c.lay(both(line(rim, [2, 10, 12, 12, 2]), c.shape(at(np.vstack([spline(edge[:7], 50), spline(edge[6:], 40)])))), "#7a3a34", strength=0.85)
+        c.lay(oval(-m * rx * 0.44, ry * 0.42 - lid * 0.8, 29, 35), "#ffffff")
+        c.lay(oval(m * rx * 0.44, -ry * 0.50 + rise * 0.6, 14, 17), "#ffffff", strength=0.85)
+        return
     # The light falls from the same side in both eyes.
     c.lay(oval(-m * rx * 0.5, ry * 0.5 - lid * 0.8, 21, 25), "#ffffff")
     c.lay(oval(m * rx * 0.46, -ry * 0.56 + rise * 0.6, 10, 12), "#ffffff", strength=0.9)
@@ -304,6 +347,14 @@ def paint(look, shut=False, mood=None):
         # One pen stroke down the far side of the tip, and a wedge of shade beside it.
         c.lay(c.shape([(0.0012, 0.0760), (0.0050, 0.0640), (0.0030, 0.0606), (0.0002, 0.0600), (0.0016, 0.0650)]), (168, 168, 168), SKIN, 0.75)
         c.lay(c.shape(stroke([(-0.0030, 0.0606), (0.0004, 0.0594), (0.0036, 0.0612)], [0.0002, 0.0013, 0.0003])), (84, 84, 84), SKIN)
+    if f.get("nose") == "strong":
+        # A grown man's: the bridge begins under the brow, a broad flat shade beside it, the wing and the tip in line.
+        c.lay(c.shape([(0.0040, 0.0990), (0.0062, 0.0900), (0.0050, 0.0780), (0.0078, 0.0650), (0.0052, 0.0596), (0.0004, 0.0592), (0.0026, 0.0660), (0.0018, 0.0800)]), (172, 172, 172), SKIN, 0.75)
+        c.lay(c.shape(stroke([(-0.0050, 0.0606), (-0.0008, 0.0586), (0.0044, 0.0594), (0.0074, 0.0628)], [0.0002, 0.0017, 0.0014, 0.0003])), (84, 84, 84), SKIN)
+    if f.get("lines") == "lean":
+        # A stroke under each eye.
+        for m in (-1, 1):
+            c.lay(c.shape(stroke([(m * 0.0230, 0.0765), (m * 0.0320, 0.0735), (m * 0.0410, 0.0750)], [0.0002, 0.0008, 0.0002])), (150, 150, 150), SKIN, 0.7)
     if f.get("lines") == "worn":
         # Fifty years: hollow cheeks in flat shade, a stroke from the nose, one under each eye, one on the brow.
         for m in (-1, 1):

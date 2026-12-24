@@ -55,6 +55,32 @@ class Hair:
 
         return p.shine(ring)
 
+    def planes(self, bases):
+        """Quiet pictures for large locks: a shade of its own for each, one dark side, one line into the tip, a clean glint on two."""
+        from drawn import pen, tone
+
+        self.skins = []
+        for k, base in enumerate(bases):
+            p = self.part.atlas.patch(220, 480).fill((0, base))
+            p.shade(lambda u, v: 0.84 + 0.16 * smooth(0.0, 0.35, v))
+            e = 0.20 + 0.04 * (k % 3)
+            tone(p, [[(0, 0), (e * 0.8, 0), (e * 0.6, 0.3), (e * 1.2, 0.62), (e * 2.0, 1), (0, 1)]], (0.70,) * 3)
+            a = 0.50 + 0.06 * (k % 3)
+            pen(p, [[(a + 0.04, 0.42), (a + 0.05, 0.70), (a - 0.02, 0.99)]], 5, (0.58,) * 3)
+
+            def shine(u, v, k=k):
+                if k > 1:
+                    return u * 0
+                x = np.clip((u - 0.36) / 0.44, 0, 1)
+                bow = np.sin(np.pi * x)
+                foot = BAND + 0.02 * bow
+                for at, long in (((0.48, 0.10), (0.64, 0.16)), ((0.44, 0.15), (0.60, 0.08)))[k]:
+                    foot = np.maximum(foot, BAND + long * np.clip(1 - np.abs(u - at) / 0.09, 0, 1) ** 1.6)
+                return 0.7 * smooth(0.004, -0.004, BAND - 0.025 * bow - v) * smooth(0.004, -0.004, v - foot) * ((u > 0.36) & (u < 0.80))
+
+            self.skins.append(p.shine(shine))
+        return self
+
     def cap(self, off=0.005, line=hairline, lift=0.0):
         a = angles(61)
         top = 0.2368
@@ -113,7 +139,7 @@ class Hair:
             fine_pts = spline(pts * [1 / 90, 10, 20], n * 3) / [1 / 90, 10, 20]
             p = spline(scalp(fine_pts[:, 0], fine_pts[:, 1], np.maximum(fine_pts[:, 2], 0.002)), n)
         s = np.linspace(0, 1, n)
-        w = np.where(s < belly, root + (1 - root) * np.sin(s / belly * np.pi / 2) ** 0.8, tip + (1 - tip) * (1 - np.clip((s - belly) / (1 - belly), 0, 1) ** fine))
+        w = np.where(s < belly, root + (1 - root) * np.sin(np.minimum(s / belly, 1) * np.pi / 2) ** 0.8, tip + (1 - tip) * (1 - np.clip((s - belly) / (1 - belly), 0, 1) ** fine))
         w = np.maximum(w, 0.004) * width
         t = unit(np.gradient(p, axis=0))
         if up is None:
