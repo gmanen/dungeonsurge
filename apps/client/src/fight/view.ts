@@ -49,6 +49,10 @@ export interface FightView {
   frame(deltaMs: number): void;
   /** Where the player's character is drawn. */
   leaderPoint(): Point;
+  /** Where the others who still stand are drawn, but for those the party can't see. */
+  otherPoints(): Point[];
+  /** The player is pointing at something or striking: what is under the pointer must stay there. */
+  aiming(): boolean;
   /** How far a heavy blow has shaken the view. */
   jolt(): Point;
   /** Lets go of every key. */
@@ -59,6 +63,8 @@ export interface FightView {
 /** How long a refusal stays on screen, and speech (fight seconds). */
 const NOTICE_MS = 1600;
 const SPEECH_SECONDS = 2.6;
+/** How long after the pointer's last move the player is still taking aim. */
+const AIM_MS = 400;
 /** From the start of a strike to the moment it lands, as a share of the movement. */
 const SWING = 0.28;
 /** Seconds a blow is seen before its numbers rise: a large burst, and any other. */
@@ -91,6 +97,7 @@ export function createFightView(options: FightViewOptions): FightView {
 
   const held = new Set<string>();
   let pointer: { x: number; y: number } | null = null;
+  let pointedAt = -Infinity;
   let attacking = false;
   let speech: Speech[] = [];
   const shouts = createShouts(content);
@@ -178,6 +185,7 @@ export function createFightView(options: FightViewOptions): FightView {
   const onKeyUp = (e: KeyboardEvent): void => void held.delete(e.code);
   const onMove = (e: PointerEvent): void => {
     pointer = { x: e.clientX, y: e.clientY };
+    pointedAt = performance.now();
   };
   const onDown = (e: PointerEvent): void => {
     onMove(e);
@@ -463,6 +471,19 @@ export function createFightView(options: FightViewOptions): FightView {
       updateHud();
     },
     leaderPoint: () => positions.get(leaderId) ?? { x: 0, y: 0 },
+    otherPoints() {
+      const unseen = options.hidden?.();
+      return Object.values(fight.state.units).flatMap((u) => {
+        const at = positions.get(u.id);
+        return at && u.id !== leaderId && !u.downed && !unseen?.has(u.id) ? [at] : [];
+      });
+    },
+    aiming() {
+      if (!pointer) return false;
+      const body = fight.state.bodies[leaderId];
+      const busy = body !== undefined && (body.move !== null || body.buffer !== null);
+      return attacking || busy || performance.now() - pointedAt < AIM_MS;
+    },
     jolt() {
       const now = performance.now();
       const far = shake * shake * 9;

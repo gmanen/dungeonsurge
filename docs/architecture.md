@@ -739,7 +739,10 @@ the client needs to know something about the rules, add a query to `core`.
     unit, so the same figure explores and fights.
   - _Camera_ (`run/camera.ts`, pure). Follows the leader with an exponential
     ease (jumps when very far), mouse-wheel zoom between `ZOOM_MIN` and
-    `ZOOM_MAX`. The renderer's `setCamera` sets the view centre and zoom.
+    `ZOOM_MAX`. In a fight it leans slowly towards those in sight
+    (`leanTowards`): `LEAN` is how much, 0 switches it off, and `LEAN_ROOM`
+    keeps the leader clear of the panels. The lean holds still while the player
+    points or strikes (`FightView.aiming`), so what is aimed at stays put. The renderer's `setCamera` sets the view centre and zoom.
   - _Exploring_ (`run/explore.ts`). Walking keys send `move` and
     `goTo: null`; a left click on an explored floor hex sends `goTo` once
     (`clickRefusal` says why not). Esc or P pauses.
