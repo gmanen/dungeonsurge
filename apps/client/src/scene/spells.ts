@@ -18,8 +18,13 @@ export type Open = (at: Spot) => boolean;
 export interface SpellLight {
   at: Place;
   color: Color;
+  /** The pale middle of what gives it off. */
+  core: Color;
   /** 1 is a spell's burst at its brightest. */
   power: number;
+  /** How strongly it edges the figures round it, and how far off. */
+  glow: number;
+  reach: number;
 }
 
 /** A long spell on its way. */
@@ -41,6 +46,14 @@ export interface Gathering {
   rings: Tones;
 }
 
+/** How a blow is drawn. */
+export interface Blow {
+  tones: Tones;
+  heavy: boolean;
+  /** A companion's: smaller than the player's own. */
+  quiet: boolean;
+}
+
 export interface Spells {
   readonly meshes: readonly Mesh[];
   /** Shows a long spell being cast this frame. */
@@ -49,6 +62,10 @@ export interface Spells {
   setBack(who: string): void;
   /** Fire comes down on a place, cast from `from`. */
   burst(at: Spot, from: Spot, radius: number, tones: Tones, open: Open): void;
+  /** A blade sweeps round `at`, which looks along `angle`; it covers `half` of a turn to each side. */
+  sweep(at: Spot, angle: number, reach: number, half: number, blow: Blow): void;
+  /** A blow lands on somebody. */
+  star(at: Place, blow: Blow): void;
   /** Moves all of it on and draws it. */
   draw(seconds: number): SpellLight | null;
 }
@@ -73,13 +90,22 @@ const RING_LOST = 0.6;
 /** A lump is in sight this long before it lands. */
 const FALL = 0.26;
 /** Each drawing of the crown, a twelfth of a second long: how pale it is, how far torn. */
-const HEAT = [1, 0.8, 0.35, 0.1, 0];
+const HEAT = [1, 0.75, 0.3, 0];
 const TORN = [0, 0, 0.14, 0.36, 0.54, 0.7, 0.84, 0.95];
 /** The light of the burst, drawing by drawing. */
 const LIGHT = [1, 0.62, 0.32, 0.14];
 /** How tall the crown is: one and a half times a person. */
 const CROWN = 3.7;
 const TRACE = 1.1;
+/** The flames that run out to the edge: that fast, and gone after that long. */
+const RUN = 0.1;
+const RUN_GONE = 0.25;
+/** The light on whoever casts, step by step. */
+const LIT = [0.18, 0.42, 0.75, 1.15];
+/** A sweep and a star, drawing by drawing: how far each is worn away. */
+const SWEEP_HEAVY = [0, 0.45, 0.85];
+const SWEEP_LIGHT = [0, 0.7];
+const STAR = [1, 0.62];
 
 const fract = (v: number): number => v - Math.floor(v);
 /** Always the same number for the same seed. */
@@ -102,27 +128,29 @@ export interface Lump {
 
 /**
  * Where the burning lumps of a burst come down: the largest in the middle, at the moment of the
- * hit, the others round it but for the side it was cast from (`way` leads from there). None lands in a wall.
+ * hit, five to seven round it. None lands in a wall, or on whoever cast it `from` nearby.
  */
-export function lumpsOf([x, z]: Spot, way: Spot, radius: number, open: Open): Lump[] {
+export function lumpsOf([x, z]: Spot, from: Spot, radius: number, open: Open): Lump[] {
   const seed = fract(x * 0.371 + z * 0.733);
-  const others = 4;
-  const ahead = Math.atan2(way[1], way[0]);
+  const others = 5 + Math.floor(chance(seed + 3) * 3);
   const lumps: Lump[] = [
     { at: [x, z], late: 0, size: 1 },
     ...Array.from({ length: others }, (_, i): Lump => {
-      const a = ahead + ((i + 0.6 * chance(seed + i) - 0.3) / (others - 1) - 0.5) * Math.PI * 1.45;
-      const away = radius * (0.34 + 0.2 * chance(seed + i + 9));
+      const a = (seed + (i + 0.5 * chance(seed + i)) / others) * Math.PI * 2;
+      const away = radius * (0.58 + 0.17 * chance(seed + i + 9));
       return {
         at: [x + Math.cos(a) * away, z + Math.sin(a) * away],
-        late: 0.03 + 0.11 * chance(seed + i + 20),
-        size: 0.34 + 0.2 * chance(seed + i + 30),
+        late: 0.02 + 0.12 * chance(seed + i + 20),
+        size: 0.58 + 0.14 * chance(seed + i + 30),
       };
     }),
   ];
   // A little farther out there must be floor as well: a fire is wide.
   return lumps.filter(
-    ({ at, late }) => late === 0 || open([x + (at[0] - x) * 1.3, z + (at[1] - z) * 1.3]),
+    ({ at, late }) =>
+      late === 0 ||
+      (open([x + (at[0] - x) * 1.2, z + (at[1] - z) * 1.2]) &&
+        Math.hypot(at[0] - from[0], at[1] - from[1]) > 1.6),
   );
 }
 
@@ -131,6 +159,8 @@ interface Burst {
   /** The way it was cast, one long. */
   way: Spot;
   lumps: readonly Lump[];
+  radius: number;
+  open: Open;
   tones: Tones;
   age: number;
 }
@@ -163,6 +193,8 @@ export function createSpells(time: IUniform<number>): Spells {
   let broken: Array<{ at: Place; ring: number; age: number; tones: Tones }> = [];
   let bursts: Burst[] = [];
   let bits: Bit[] = [];
+  let sweeps: Array<{ cut: Cutout; heavy: boolean; age: number }> = [];
+  let stars: Array<{ cut: Cutout; age: number }> = [];
   let clock = 0;
 
   const wayOf = (from: Spot, to: Spot): Spot => {
@@ -225,17 +257,25 @@ export function createSpells(time: IUniform<number>): Spells {
         to: () => h.spell.at,
         age: 0,
         life: 0.95,
-        size: 0.075 + 0.012 * step,
+        size: 0.11 + 0.02 * step,
         seed: Math.random(),
         tones: spell.tones,
       });
     }
     if (spell.spot) {
       const way = wayOf(spell.feet, spell.spot);
-      for (const lump of lumpsOf(spell.spot, way, spell.radius, spell.open))
+      for (const lump of lumpsOf(spell.spot, spell.feet, spell.radius, spell.open))
         falling(lump, way, spell.left + lump.late, spell.tones, air);
     }
-    return { at: spell.at, color: spell.tones.color, power: 0.15 * step };
+    const lit = LIT[step - 1]!;
+    return {
+      at: spell.at,
+      color: spell.tones.color,
+      core: spell.tones.core,
+      power: 0.55 * lit,
+      glow: 2.8 * lit,
+      reach: 2.6,
+    };
   }
 
   function bursting(b: Burst, air: Cutout[], floor: Scorch[]): SpellLight | null {
@@ -250,7 +290,7 @@ export function createSpells(time: IUniform<number>): Spells {
         air.push({
           kind: "crown",
           at: [lump.at[0], 0, lump.at[1]],
-          wide: 1.2 * lump.size ** 0.8,
+          wide: 1.5 * lump.size ** 0.9,
           high: CROWN * Math.cos(ELEVATION) * lump.size * (1 + 0.03 * drawing),
           turn: lean,
           seed,
@@ -270,9 +310,41 @@ export function createSpells(time: IUniform<number>): Spells {
           tones: b.tones,
         });
     });
+    if (b.age < RUN_GONE) {
+      // Low flames run out to the edge of what it hits, torn as they go.
+      const away = b.radius * (0.4 + 0.56 * Math.min(1, b.age / RUN));
+      const count = Math.round((b.radius * Math.PI * 2) / 1.7);
+      const drawing = Math.floor(b.age * TWOS + 1e-6);
+      for (let i = 0; i < count; i++) {
+        const own = chance(i * 1.7 + b.at[0]);
+        const a = ((i + 0.6 * own) / count) * Math.PI * 2;
+        const far = away * (0.94 + 0.08 * own);
+        const at: Spot = [b.at[0] + Math.cos(a) * far, b.at[1] + Math.sin(a) * far];
+        if (!b.open(at)) continue;
+        air.push({
+          kind: "crown",
+          at: [at[0], 0, at[1]],
+          wide: 0.5 + 0.2 * own,
+          high: 0.5 + 0.45 * chance(i * 3.3 + b.at[1]),
+          // They lie over outwards.
+          turn: onScreen(Math.cos(a), 0, Math.sin(a))[0] * 1.1,
+          seed: own,
+          heat: 0,
+          torn: [0, 0.3, 0.6][drawing] ?? 0.8,
+          tones: b.tones,
+        });
+      }
+    }
     const light = LIGHT[Math.floor(b.age * TWOS + 1e-6)];
     if (light === undefined) return null;
-    return { at: [b.at[0], 1.3, b.at[1]], color: b.tones.color, power: light };
+    return {
+      at: [b.at[0], 1.3, b.at[1]],
+      color: b.tones.color,
+      core: b.tones.core,
+      power: light,
+      glow: light * 4.5,
+      reach: b.radius * 1.4,
+    };
   }
 
   return {
@@ -295,8 +367,8 @@ export function createSpells(time: IUniform<number>): Spells {
 
     burst(at, from, radius, tones, open) {
       const way = wayOf(from, at);
-      const lumps = lumpsOf(at, way, radius, open);
-      bursts.push({ at, way, lumps, tones, age: 0 });
+      const lumps = lumpsOf(at, from, radius, open);
+      bursts.push({ at, way, lumps, radius, open, tones, age: 0 });
       // Scraps torn off the crown, large and uneven, up and away from the caster.
       const scraps = 9;
       for (let i = 0; i < scraps; i++) {
@@ -322,6 +394,43 @@ export function createSpells(time: IUniform<number>): Spells {
           tones,
         });
       }
+    },
+
+    sweep([x, z], angle, reach, half, { tones, heavy, quiet }) {
+      const size = quiet ? 0.7 : 1;
+      sweeps.push({
+        heavy: heavy && !quiet,
+        age: 0,
+        cut: {
+          kind: "sweep",
+          at: [x, 0.95, z],
+          wide: reach * (heavy ? 0.92 : 0.82) * (quiet ? 0.85 : 1),
+          high: 0.28,
+          turn: angle,
+          half: half * 0.92,
+          drawn: (heavy ? 0.36 : 0.24) * size,
+          seed: Math.random(),
+          heat: 1,
+          tones,
+        },
+      });
+    },
+
+    star(at, { tones, heavy, quiet }) {
+      const size = (heavy ? 0.66 : 0.34) * (quiet ? 0.7 : 1);
+      stars.push({
+        age: 0,
+        cut: {
+          kind: "star",
+          at,
+          wide: size * 0.8,
+          high: size,
+          turn: (Math.random() - 0.5) * 0.9,
+          seed: 0,
+          heat: 1,
+          tones,
+        },
+      });
     },
 
     draw(seconds) {
@@ -399,6 +508,28 @@ export function createSpells(time: IUniform<number>): Spells {
           seed: b.seed,
           heat: end ? 1 : Math.max(0, 1 - k * 1.8),
           tones: b.tones,
+        });
+        return true;
+      });
+      sweeps = sweeps.filter((s) => {
+        const drawing = Math.floor(s.age * TWOS + 1e-6);
+        const torn = s.age < 0.2 ? (s.heavy ? SWEEP_HEAVY : SWEEP_LIGHT)[drawing] : undefined;
+        s.age += seconds;
+        if (torn === undefined) return false;
+        air.push({ ...s.cut, torn, heat: drawing === 0 ? 1 : 0 });
+        return true;
+      });
+      stars = stars.filter((s) => {
+        const drawing = Math.floor(s.age * TWOS + 1e-6);
+        const size = STAR[drawing];
+        s.age += seconds;
+        if (size === undefined) return false;
+        const { cut } = s;
+        air.push({
+          ...cut,
+          wide: cut.wide * size,
+          high: cut.high * size,
+          heat: drawing === 0 ? 1 : 0,
         });
         return true;
       });

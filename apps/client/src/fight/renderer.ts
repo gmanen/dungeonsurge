@@ -20,7 +20,15 @@ import { pixelToHex, type Point } from "../layout.ts";
 import { characterFigure, monsterFigure, type FigureSpec } from "../scene/appearance.ts";
 import type { Tones } from "../scene/cutouts.ts";
 import type { Figure } from "../scene/figure.ts";
-import { figureAt, toPixels, UNIT, viewToWorld, WORLD_HEX, worldToView } from "../scene/iso.ts";
+import {
+  AWAY,
+  figureAt,
+  toPixels,
+  UNIT,
+  viewToWorld,
+  WORLD_HEX,
+  worldToView,
+} from "../scene/iso.ts";
 import { createGroundPen, type GroundPen } from "../scene/pen.ts";
 import type { Gesture } from "../scene/pose.ts";
 import { createStage, type Stage } from "../scene/stage.ts";
@@ -71,6 +79,14 @@ export interface Windup {
   };
 }
 
+/** How a blow is drawn. */
+export interface BlowStyle {
+  look: string | undefined;
+  heavy: boolean;
+  /** Not the player's own: smaller. */
+  quiet: boolean;
+}
+
 /** The view is over a point of the world. */
 export interface Camera extends Point {
   zoom: number;
@@ -114,12 +130,17 @@ export interface FightRenderer {
   shoot(from: Point, to: Point, arrow: boolean, look?: string): void;
   /** The ground bursts within `radius` of a point; whoever did it stands at `from`. */
   blast(at: Point, from: Point, radius: number, look?: string): void;
+  /** A blade sweeps round `at`, `reach` (world pixels) far. */
+  sweep(at: Placed, reach: number, degrees: number, style: BlowStyle): void;
+  /** A blow lands on somebody. */
+  star(on: UnitId, style: BlowStyle): void;
   /** Whoever casts a long spell was struck. */
   setBack(id: UnitId): void;
   /** A floating text over a unit. */
   say(id: UnitId, text: string, color: number, scale?: number): void;
   /** Plays back what an event did to somebody: numbers over their head, a flash, a flinch. */
-  animate(event: CombatEvent): void;
+  /** `wait`: how long its number holds back, in seconds. */
+  animate(event: CombatEvent, wait: number): void;
   /** Calls `draw` once per frame, before the frame is drawn. Returns the function that stops it. */
   onFrame(draw: (deltaMs: number) => void): () => void;
 }
@@ -418,19 +439,44 @@ export async function createFightRenderer(content: Content): Promise<FightRender
     tokens.get(id)?.figure?.flash(color, 0.26);
   }
 
-  function animate(event: CombatEvent): void {
+  /** What each one lost in the last moment, shown as one number once the blow itself has been seen. */
+  const tallies = new Map<UnitId, { amount: number; most: number; color: number; down: boolean }>();
+
+  /** Adds to a tally; the first one opens it for `wait` seconds. */
+  function tally(id: UnitId, wait: number) {
+    let sum = tallies.get(id);
+    if (!sum) {
+      const opened = (sum = { amount: 0, most: 0, color: 0, down: false });
+      tallies.set(id, opened);
+      addAnim(wait * 1000, (t) => {
+        if (t < 1) return;
+        tallies.delete(id);
+        if (opened.amount > 0) say(id, `-${formatNumber(opened.amount)}`, opened.color, 1.25);
+        if (opened.down) say(id, "down", THEME.down);
+      });
+    }
+    return sum;
+  }
+
+  function animate(event: CombatEvent, wait: number): void {
     switch (event.type) {
-      case "damaged":
-        say(event.unit, `-${formatNumber(event.amount)}`, damageColor(event.kind), 1.25);
+      case "damaged": {
+        const sum = tally(event.unit, wait);
+        sum.amount += event.amount;
+        if (event.amount > sum.most) {
+          sum.most = event.amount;
+          sum.color = damageColor(event.kind);
+        }
         flash(event.unit, 0xff5040);
         tokens.get(event.unit)?.figure?.play("hit");
         return;
+      }
       case "healed":
         say(event.unit, `+${formatNumber(event.amount)}`, THEME.heal, 1.25);
         flash(event.unit, THEME.heal);
         return;
       case "downed":
-        say(event.unit, "down", THEME.down);
+        tally(event.unit, wait).down = true;
         return;
       case "paidOff": {
         // Shown on whoever carried the setup (D28).
@@ -537,6 +583,8 @@ export async function createFightRenderer(content: Content): Promise<FightRender
       } else {
         tokens.clear();
         stacks.clear();
+        tallies.clear();
+        anims = [];
         shots = [];
         positions = new Map();
         windups = new Map();
@@ -599,6 +647,30 @@ export async function createFightRenderer(content: Content): Promise<FightRender
     },
 
     setBack: (id) => stage.spells.setBack(id),
+
+    sweep(at, reach, degrees, { look, heavy, quiet }) {
+      const tones = tonesOf(model?.content ?? content, look);
+      stage.spells.sweep(
+        [at.x / size, at.y / size],
+        at.angle,
+        reach / size,
+        (degrees * Math.PI) / 360,
+        { tones, heavy, quiet },
+      );
+    },
+    star(on, { look, heavy, quiet }) {
+      const token = tokens.get(on);
+      if (!token?.figure) return;
+      // On the side the camera sees.
+      const { x, y } = token.at;
+      const high = (token.figure.height / size) * 0.58;
+      const tones = tonesOf(model?.content ?? content, look);
+      stage.spells.star([x / size - AWAY.x * 0.45, high, y / size - AWAY.y * 0.45], {
+        tones,
+        heavy,
+        quiet,
+      });
+    },
 
     blast(at, from, radius, look) {
       const content_ = model?.content ?? content;

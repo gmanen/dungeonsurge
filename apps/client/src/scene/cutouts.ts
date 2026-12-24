@@ -26,24 +26,26 @@ export interface Tones {
 }
 
 /** What a cut-out is, as the shaders number them. */
-export const CUT = { crown: 0, lump: 1, scrap: 2, ring: 3 } as const;
+export const CUT = { crown: 0, lump: 1, scrap: 2, ring: 3, sweep: 4, star: 5 } as const;
 
 export interface Cutout {
   kind: keyof typeof CUT;
-  /** Scene units; a crown stands on it, the others are centred there. */
+  /** Scene units; a crown stands on it, a sweep lies level round it, the others are centred there. */
   at: readonly [number, number, number];
   /** Half its width, and its height (a crown) or half of that. */
   wide: number;
   high: number;
-  /** Turned on the screen, in radians. A crown leans by it instead. */
+  /** Turned on the screen, in radians. A crown leans by it; a sweep looks that way in the scene. */
   turn?: number;
   seed: number;
   /** 0 to 1: how much of it is the pale core. */
   heat?: number;
   /** 0 whole, 1 torn away: a crown from its foot up, a ring into pieces. */
   torn?: number;
-  /** A ring: how far it has been drawn round. */
+  /** A ring: how far it has been drawn round. A sweep: how thick it is, in shares of its reach. */
   drawn?: number;
+  /** A sweep: half the angle it covers. */
+  half?: number;
   tones: Tones;
 }
 
@@ -124,6 +126,13 @@ export function createCutouts(time: IUniform<number>): Cutouts {
             vAt = vec2(p.x * 1.6, p.y * 0.62 + 0.5);
             at.xy += vec2(vAt.x * form.x + sin(form.z) * vAt.y * form.y * 0.6, vAt.y * form.y);
             at.z += 0.3;
+          } else if (place.w > 3.5 && place.w < 4.5) {
+            // Level with the blade, one end a little higher.
+            vAt = p * 1.04;
+            float c = cos(form.z), s = sin(form.z);
+            vec3 q = vec3(vAt.x * c - vAt.y * s, 0.0, vAt.x * s + vAt.y * c) * form.x;
+            q.y = vAt.y * form.y;
+            at = viewMatrix * vec4(place.xyz + q, 1.0);
           } else {
             vAt = p * 1.15;
             vec2 q = vAt * form.xy;
@@ -150,19 +159,24 @@ export function createCutouts(time: IUniform<number>): Cutouts {
           float shape, mid, pale;
           if (vKind < 0.5) {
             float outer = 9.0, inner = 9.0, heart = 9.0;
+            // One tall tongue, not in the middle, two middling ones and short ones between.
+            float tall = 2.0 + floor(chance(seed * 5.3) * 3.0);
+            float curl = chance(seed * 3.1) < 0.5 ? -1.0 : 1.0;
             for (int i = 0; i < 7; i++) {
               float n = float(i), side = (n - 3.0) / 3.0;
               float own = chance(n + seed * 13.0);
-              float high = mix(1.0, 0.44, pow(abs(side), 1.2)) * (0.8 + 0.2 * chance(n * 3.1 + seed + t * 0.7));
-              // Tall and short ones by turns.
-              high *= mod(n, 2.0) < 0.5 ? 0.66 : 1.0;
-              float bend = sin(p.y * 5.0 - t * 8.0 + own * 6.28) * 0.11 * p.y + side * p.y * (0.35 + 0.75 * p.y);
+              float off = abs(n - tall);
+              float high = off < 0.5 ? 0.98 : abs(off - 2.0) < 0.5 ? 0.6 + 0.12 * own : 0.28 + 0.14 * own;
+              high *= 0.9 + 0.1 * chance(n * 3.1 + seed + t * 0.7);
+              float bend = sin(p.y * 4.6 - t * 7.0 + own * 6.28) * 0.17 * smoothstep(0.0, 0.5, p.y) + side * p.y * (0.4 + 0.5 * p.y);
+              // Its tip hooks over.
+              bend += curl * (0.12 + 0.2 * own) * pow(clamp(p.y / high, 0.0, 1.0), 2.5) * high;
               // The outer ones stand further forward, as round a hearth.
               vec2 q = vec2(p.x - side * 0.6 - bend, p.y - 0.1 * side * side);
-              float wide = (0.3 + 0.13 * own) * (1.0 - 0.5 * torn);
+              float wide = (0.27 + 0.14 * own) * (0.75 + 0.35 * high) * (1.0 - 0.5 * torn);
               outer = min(outer, tongue(q, high, wide));
               inner = min(inner, tongue(q, high * 0.86, wide * 0.7));
-              heart = min(heart, tongue(q, high * mix(0.36, 0.74, heat), wide * mix(0.3, 0.6, heat)));
+              heart = min(heart, tongue(q, min(high * 0.7, 0.4) * mix(0.5, 1.0, heat), wide * mix(0.25, 0.55, heat)));
             }
             // They share one body at the foot.
             vec2 foot = p - vec2(0.0, 0.13);
@@ -172,7 +186,7 @@ export function createCutouts(time: IUniform<number>): Cutouts {
             foot.y *= foot.y < 0.0 ? mix(0.8, 2.3, lick) : 1.0;
             outer = min(outer, length(foot / vec2(0.84, 0.17)));
             inner = min(inner, length(foot / vec2(0.74, 0.12)));
-            heart = min(heart, length(foot / vec2(0.62, 0.08 * step(0.05, heat) + 0.001)));
+            heart = min(heart, length(foot / vec2(0.6, 0.075 * step(0.05, heat) + 0.001)));
             // It tears open from the middle of its foot.
             float jag = abs(fract(p.x * 2.3 + seed) - 0.5) * 0.3 + abs(fract(p.x * 5.1 + seed * 2.0 + t) - 0.5) * 0.12;
             float cut = torn * 1.35 - abs(p.x) * 0.42 * (1.0 - torn) - jag * min(1.0, torn * 5.0);
@@ -205,6 +219,29 @@ export function createCutouts(time: IUniform<number>): Cutouts {
             shape = inside(d);
             mid = inside(d * 1.5);
             pale = inside(d * mix(9.0, 2.1, heat));
+          } else if (vKind > 4.5) {
+            // A star of four points where a blow lands.
+            vec2 a = abs(p);
+            float d = pow(sqrt(a.x) + sqrt(a.y), 2.0);
+            shape = inside(d);
+            mid = inside(d * 1.45);
+            pale = inside(d * mix(9.0, 2.6, heat));
+          } else if (vKind > 3.5) {
+            // One sweep of a blade: thin where it came from, thickest just behind its head.
+            float half_ = vState.w;
+            float r = length(p);
+            float u = (half_ - atan(p.y, p.x)) / (2.0 * half_);
+            float own = floor(u * 7.0 + seed * 5.0);
+            float thick = drawn * pow(clamp(u, 0.0, 1.0), 1.5) * sqrt(clamp((1.0 - u) * 5.0, 0.0, 1.0));
+            // It wears away from the tail and from the inside, in uneven bites.
+            thick *= 1.0 - torn * (0.45 + 0.5 * chance(own + seed * 9.0));
+            float outer = 1.0 - 0.035 * sin(u * 9.0 + seed * 6.0) * (1.0 - u);
+            float d = u <= torn * 0.55 || u >= 1.0 ? 9.0 : (outer - r) / max(0.0005, thick);
+            float w = clamp(fwidth(r) / max(0.0005, thick), 0.002, 0.5);
+            float on = smoothstep(-w, w, d);
+            shape = d > 8.0 ? 0.0 : on * (1.0 - smoothstep(1.0 - w, 1.0 + w, d));
+            mid = 1.0 - smoothstep(0.66 - w, 0.66 + w, d);
+            pale = (1.0 - smoothstep(0.3 - w, 0.3 + w, d)) * step(0.45, u) * step(0.5, heat);
           } else {
             // A thin ring seen aslant, drawn round once, with a bead that runs along it.
             float flat_ = vState.w;
@@ -215,7 +252,7 @@ export function createCutouts(time: IUniform<number>): Cutouts {
             float whole = step(fract(a + seed), drawn);
             float part = fract(a * 5.0 + seed * 3.0);
             if (torn > 0.0) whole *= step(part, 1.0 - torn) * step(0.12, part);
-            float line = 0.017 / vForm.x;
+            float line = 0.026 / vForm.x;
             vec2 bead = 0.95 * vec2(cos(t * 1.7 + seed * 6.28), sin(t * 1.7 + seed * 6.28) * flat_);
             float dot_ = length(p - bead) / (line * 2.7);
             dot_ = torn > 0.0 || drawn < 1.0 ? 9.0 : dot_;
@@ -230,6 +267,9 @@ export function createCutouts(time: IUniform<number>): Cutouts {
         }`,
       transparent: true,
       depthWrite: false,
+      // A sweep is seen from above.
+      side: DoubleSide,
+      forceSinglePass: true,
     }),
   );
   air.mesh.renderOrder = 21;
@@ -298,7 +338,12 @@ export function createCutouts(time: IUniform<number>): Cutouts {
         cutouts.map((c) => [
           [...c.at, CUT[c.kind]],
           [c.wide, c.high, c.turn ?? 0, c.seed],
-          [c.heat ?? 0, c.torn ?? 0, c.drawn ?? 1, c.kind === "ring" ? c.high / c.wide : 0],
+          [
+            c.heat ?? 0,
+            c.torn ?? 0,
+            c.drawn ?? 1,
+            c.kind === "ring" ? c.high / c.wide : (c.half ?? 0),
+          ],
           ...inks(c.tones),
         ]),
       );

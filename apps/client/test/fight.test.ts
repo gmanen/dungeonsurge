@@ -18,6 +18,7 @@ import {
   walkDirection,
   walkKeysLabel,
 } from "../src/fight/input.ts";
+import { createShouts, late } from "../src/fight/shout.ts";
 import { clockText, doing, durationText } from "../src/fight/words.ts";
 
 const content = loadContent();
@@ -158,5 +159,38 @@ describe("what a fight says", () => {
       sentence: "Every enemy is down after 42 s.",
       note: null,
     });
+  });
+});
+
+describe("the shout of a long spell", () => {
+  it("comes when its place is settled, once, and lasts until it hits", () => {
+    const fight = encounterFight(content, {
+      encounter: "goblin-raid",
+      party: partyBuilds(content, "veteran-strike-team"),
+      seed: 5,
+    });
+    const shouts = createShouts(content);
+    let caster = "";
+    let shouted = -1;
+    let hit = -1;
+    for (let i = 0; i < 3000 && hit < 0; i++) {
+      const events = fight.step(null);
+      const { time } = fight.state;
+      if (events.some(late)) {
+        hit = time;
+        break;
+      }
+      const due = shouts.due(fight.state);
+      for (const said of due) {
+        expect(said.kind).toBe("release");
+        expect(shouted).toBe(-1);
+        caster = said.unit;
+        shouted = time;
+      }
+      if (shouted >= 0) expect(shouts.going(fight.state, caster)).toBe(true);
+    }
+    expect(shouted).toBeGreaterThan(0);
+    expect(hit - shouted).toBeGreaterThanOrEqual(1.3);
+    expect(shouts.going(fight.state, caster)).toBe(false);
   });
 });

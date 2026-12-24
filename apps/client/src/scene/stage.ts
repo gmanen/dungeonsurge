@@ -52,6 +52,7 @@ import { createParticles, type Particles } from "./particles.ts";
 import { createPool, signatureOf } from "./pool.ts";
 import type { FigureInk } from "./rig.ts";
 import { createBeam, createShaft, leanWith, reachOf } from "./lamplight.ts";
+import { createGlow } from "./cel.ts";
 import { createFogField, type FogField } from "./shade.ts";
 import { createSpells, type Spells } from "./spells.ts";
 import { inTurn } from "./turns.ts";
@@ -254,7 +255,8 @@ export function createStage(): Stage {
   /** The light of magic: one for all of it, none on the slowest machines. */
   const spark = new PointLight(FIRE, 0, SPARK_REACH, 1.1);
   scene.add(beam, flames.mesh, ...spells.meshes);
-  const fog = createFogField(shaft);
+  const glow = createGlow();
+  const fog = createFogField(shaft, glow);
   const ink: FigureInk = { fog };
   let surfaces: PlaceMaterials | null = null;
   const particles = createParticles();
@@ -785,7 +787,13 @@ export function createStage(): Stage {
       // A little nearer to the camera, to light the sides it sees.
       spark.position.set(lit.at[0] - AWAY.x * 0.6, lit.at[1] + 0.3, lit.at[2] - AWAY.y * 0.6);
       spark.color.copy(lit.color);
+      const { x, y, z } = at.set(...lit.at).applyMatrix4(camera.matrixWorldInverse);
+      glow.uGlowAt.value.set(x, y, z, lit.reach);
     }
+    // Like the light: none on the slowest machines.
+    if (lit && spark.parent)
+      glow.uGlow.value.copy(lit.color).lerp(lit.core, 0.3).multiplyScalar(lit.glow);
+    else glow.uGlow.value.setRGB(0, 0, 0);
     time.value = clock;
     particles.update(seconds, view.zoom * WORLD_HEX * renderer.getPixelRatio());
     aim();

@@ -23,27 +23,14 @@ export interface Speech {
   until: number;
 }
 
-export interface Slash {
-  at: Point;
-  angle: number;
-  reach: number;
-  degrees: number;
-  /** Real milliseconds. */
-  from: number;
-  heavy: boolean;
-}
-
 export interface Frame {
   content: Content;
   state: CombatState;
   positions: ReadonlyMap<UnitId, Placed>;
   speech: readonly Speech[];
-  slashes: readonly Slash[];
   now: number;
   aim: Point | null;
 }
-
-export const SLASH_MS = 170;
 
 /** A pie slice as triangles' corners, a few degrees each so that it stays convex. */
 function slices(at: Point, angle: number, degrees: number, inner: number, outer: number) {
@@ -166,6 +153,8 @@ export function createFightOverlay(renderer: FightRenderer) {
         const y = head.y - 9 * k;
         hud.add(2, (pen) => {
           pen.bar({ x: head.x, y }, 74 * k, 7 * k, t, hostile ? DANGER : SPELL);
+          // Shouted, it need not be written as well.
+          if (f.speech.some((line) => line.loud && line.unit === unit.id)) return;
           pen.plate(
             rules.name,
             { x: head.x, y: y - 3 * k },
@@ -175,15 +164,6 @@ export function createFightOverlay(renderer: FightRenderer) {
         });
       }
       renderer.setWindups(windups);
-
-      for (const slash of f.slashes) {
-        const t = (f.now - slash.from) / SLASH_MS;
-        if (t < 0 || t >= 1) continue;
-        const reach = slash.reach * UNIT;
-        const inner = reach * (slash.heavy ? 0.35 : 0.55);
-        for (const s of slices(slash.at, slash.angle, slash.degrees * 0.85, inner, reach))
-          over.fill(s, { color: slash.heavy ? 0xffe2a0 : 0xffffff, alpha: 0.5 * (1 - t) });
-      }
 
       // The opening: a bright ring on the enemy, closing as it runs out.
       const { opening } = f.state;
@@ -203,7 +183,8 @@ export function createFightOverlay(renderer: FightRenderer) {
         const unit = f.state.units[line.unit];
         const casting = f.state.bodies[line.unit]?.move;
         if (!head || !unit) return [];
-        const lift = casting && moveOf(f.content, unit, casting.id).long ? 40 * k : 8 * k;
+        const lift =
+          casting && moveOf(f.content, unit, casting.id).long ? (line.loud ? 20 : 40) * k : 8 * k;
         return [
           {
             text: line.text,

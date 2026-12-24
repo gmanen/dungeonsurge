@@ -17,7 +17,7 @@ import {
   type WebGLProgramParametersWithUniforms,
 } from "three";
 import type { Hex } from "@dungeonsurge/core";
-import { celLine, celShader, type CelKind } from "./cel.ts";
+import { celLine, celShader, createGlow, type CelKind, type Glow } from "./cel.ts";
 import { keepDarks, lampShader, type Shaft } from "./lamplight.ts";
 import { FIGURE_TURN } from "./turns.ts";
 
@@ -47,7 +47,7 @@ export interface FigureShade {
 /** Values glide at this rate per second. */
 const GLIDE = 7;
 
-export function createFogField(shaft: Shaft): FogField {
+export function createFogField(shaft: Shaft, glow: Glow = createGlow()): FogField {
   let data = new Uint8Array(4);
   let shown = new Float32Array(2);
   let wanted = new Float32Array(2);
@@ -148,6 +148,7 @@ export function createFogField(shaft: Shaft): FogField {
             }`,
           );
         if (cel && !outline) {
+          Object.assign(shader.uniforms, glow);
           celShader(shader, cel);
           shader.fragmentShader = keepDarks(shader.fragmentShader, 0.6);
         }

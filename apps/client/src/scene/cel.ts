@@ -6,7 +6,10 @@
  * cloth each have their own settings. `shade.ts` adds fog, tint and fading.
  */
 import {
+  Color,
   ShaderChunk,
+  Vector4,
+  type IUniform,
   type MeshBasicMaterial,
   type WebGLProgramParametersWithUniforms,
 } from "three";
@@ -89,7 +92,19 @@ const FACE_KEY = [-0.8, 0.12, 0.59] as const;
 const vec3 = (v: readonly [number, number, number]): string =>
   `vec3(${v.map((x) => x.toFixed(4)).join(", ")})`;
 
+/** The glow of magic on whoever stands near: where it is as the camera sees it and how far it reaches, and its light. */
+export interface Glow {
+  uGlowAt: IUniform<Vector4>;
+  uGlow: IUniform<Color>;
+}
+
+export const createGlow = (): Glow => ({
+  uGlowAt: { value: new Vector4(0, 0, 0, 1) },
+  uGlow: { value: new Color(0, 0, 0) },
+});
+
 const PARS = /* glsl */ `
+uniform vec4 uGlowAt; uniform vec3 uGlow;
 varying vec3 vViewPosition;
 struct ToonMaterial { vec3 diffuseColor; };
 /** What the fires give. */
@@ -200,6 +215,16 @@ export function celShader(shader: WebGLProgramParametersWithUniforms, kind: CelK
       float edgeOn = 1.0 - saturate(dot(normal, geometryViewDir));
       float rim = smoothstep(0.62, 0.7, edgeOn) * (0.25 + 0.75 * lit);
       outgoingLight += paint * lamp * rim * ${s.rim.toFixed(3)};
+      if (uGlow.r + uGlow.g + uGlow.b > 0.0) {
+        // Magic near by: a flat tone on the side towards it, and a bright edge.
+        vec3 toGlow = uGlowAt.xyz + vViewPosition;
+        float by = 1.0 - smoothstep(0.55, 1.0, length(toGlow) / uGlowAt.w);
+        float turned = dot(normal, normalize(toGlow));
+        float w = 0.02 + fwidth(turned) * 0.5;
+        float shone = smoothstep(0.05 - w, 0.05 + w, turned);
+        float edged = smoothstep(0.5, 0.58, edgeOn) * smoothstep(-0.3, -0.2, turned);
+        outgoingLight += uGlow * by * ((paint * 1.1 + 0.035) * shone + 0.75 * edged);
+      }
       ${
         kind === "monster"
           ? `// Dark hides are lifted where they are lit, and edged the more the farther from a fire.
