@@ -107,6 +107,9 @@ MOODS = {
     "pleased": dict(lid=16, rise=52, brows=(8, 46, 38), mouth="glad", blush=0.3),
 }
 FACES = {
+    "rurik": dict(x=0.0384, y=0.0945, eyes="keen", mouth="still", nose="drawn", brows=(46, 8, -10), smirk=0.0062, wide=1.8, blush=0.0, cut=True),
+    "ilse": dict(x=0.0384, y=0.0945, eyes="keen", mouth="still", nose="drawn", brows=(48, -2, -14), smirk=-0.0004, wide=1.3, blush=0.0),
+    "wren": dict(x=0.0390, y=0.0935, eyes="keen", mouth="calm", smile=0.0020, wide=1.5, nose="drawn", brows=(20, 26, 8), blush=0.14, freckles=True),
     "pim": dict(x=0.0394, y=0.0930, eyes="wide", mouth="still", nose="drawn", brows=(28, 26, 6), smirk=0.0050, wide=1.6, blush=0.16),
     "orwen": dict(x=0.0384, y=0.0945, eyes="keen", mouth="still", nose="drawn", brows=(6, 30, 10), smirk=0.0046, wide=1.6, blush=0.0),
     "elin": dict(x=0.0388, y=0.0935, eyes="gentle", mouth="calm", smile=0.0026, wide=1.6, nose="drawn", brows=(10, 16, 12), blush=0.24),
@@ -313,6 +316,10 @@ def paint(look, shut=False, mood=None):
             for _ in range(11):
                 x, y, r = m * rng.uniform(0.012, 0.060), rng.uniform(0.056, 0.071), rng.uniform(0.0008, 0.0014)
                 c.lay(c.shape(disc(x, y, r, r)), (128, 128, 128), SKIN, 0.75)
+    if f.get("cut"):
+        # Across the bridge of the nose, long healed.
+        c.lay(c.shape(stroke([(0.0250, 0.0800), (0.0040, 0.0765), (-0.0205, 0.0685)], [0.0003, 0.0036, 0.0003])), (222, 222, 222), SKIN)
+        c.lay(c.shape(stroke([(0.0255, 0.0788), (0.0040, 0.0750), (-0.0210, 0.0672)], [0.0002, 0.0019, 0.0002])), (92, 92, 92), SKIN)
     if f.get("scar"):
         # An old cut through the left brow, bare of hair, and its end on the cheekbone.
         c.lay(c.shape(stroke([(0.0560, 0.1300), (0.0495, 0.1170), (0.0470, 0.1085)], [0.0008, 0.0042, 0.0018])), (222, 222, 222), SKIN)
