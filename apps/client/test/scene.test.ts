@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { describe, expect, it, vi } from "vitest";
-import { type BufferGeometry, Euler, Vector3 } from "three";
+import { type BufferGeometry, Euler, MeshBasicMaterial, Vector3 } from "three";
 import { readyBuilds, loadContent } from "@dungeonsurge/content";
 import {
   createRng,
@@ -758,6 +758,27 @@ describe("what companions do at rest", () => {
     unpose();
     expect(torch?.visible).toBe(true);
     figure.dispose();
+  });
+
+  it("a portrait is drawn without fog, which is back right after it", () => {
+    const fog = createFogField(createShaft());
+    const uniforms: Record<string, { value: unknown }> = {};
+    const shader = { uniforms, vertexShader: "", fragmentShader: "" };
+    fog.patch(new MeshBasicMaterial()).onBeforeCompile(shader as never, null as never);
+    const on = () => uniforms.uFogOn!.value;
+    fog.setOn(true);
+    let during: unknown;
+    fog.without(() => (during = on()));
+    expect([during, on()]).toEqual([0, 1]);
+    expect(() =>
+      fog.without(() => {
+        throw new Error("lost");
+      }),
+    ).toThrow("lost");
+    expect(on()).toBe(1);
+    fog.setOn(false);
+    fog.without(() => {});
+    expect(on()).toBe(0);
   });
 
   it("what the fallen held lies flat on the floor, however they fell", () => {

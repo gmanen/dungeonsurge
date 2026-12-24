@@ -31,6 +31,8 @@ export interface FogField {
   update(seconds: number): void;
   /** Off: everything is shown (the sandbox's arena). */
   setOn(on: boolean): void;
+  /** Draws something as if there were no fog: a picture of somebody, not of the place they stand in. */
+  without(draw: () => void): void;
   /** Adds the fog to a material's shader, with the figure extras where asked. */
   patch<M extends Material>(material: M, extras?: FigureShade): M;
 }
@@ -121,6 +123,15 @@ export function createFogField(
     },
     setOn(on) {
       uFogOn.value = on ? 1 : 0;
+    },
+    without(draw) {
+      const was = uFogOn.value;
+      uFogOn.value = 0;
+      try {
+        draw();
+      } finally {
+        uFogOn.value = was;
+      }
     },
     patch(material, extras) {
       const outline = extras?.outline ?? false;

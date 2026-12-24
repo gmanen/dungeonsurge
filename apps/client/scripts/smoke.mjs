@@ -920,6 +920,26 @@ async function dungeonRun(page, origin) {
   );
   await shot(page, "run-start");
 
+  // Each portrait is taken once, on an early frame, and kept: a dark one would stay dark.
+  await until(
+    page,
+    () => document.querySelectorAll(".party-cards canvas").length > 0,
+    null,
+    "the party's cards show no portrait",
+  );
+  const faces = await page.evaluate(() =>
+    [...document.querySelectorAll(".party-cards canvas")].map((canvas) => {
+      const { width, height } = canvas;
+      const { data } = canvas.getContext("2d").getImageData(0, 0, width, height);
+      let bright = 0;
+      for (let i = 0; i < data.length; i += 4)
+        if (Math.max(data[i], data[i + 1], data[i + 2]) > 100) bright++;
+      return bright / (width * height);
+    }),
+  );
+  // Only the ground behind them is this empty of light.
+  check(Math.min(...faces) > 0.1, `a portrait is dark: ${faces.map((f) => f.toFixed(2))}`);
+
   // The clock runs: time passes while exploring.
   await page.waitForFunction((t) => window.__ds.run.state.time > t + 0.2, start.time, {
     timeout: TIMEOUT,

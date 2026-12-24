@@ -926,7 +926,8 @@ export function createStage(): Stage {
     renderer.setViewport(0, 0, side, side);
     renderer.setScissor(0, 0, side, side);
     renderer.setScissorTest(true);
-    renderer.render(scene, faceCamera);
+    // The first is drawn before the fog has lifted from where the party stands.
+    fog.without(() => renderer.render(scene, faceCamera));
     unpose();
 
     const picture = document.createElement("canvas");
