@@ -25,6 +25,7 @@ ALONE = ("thessaly", "corvin", "maren", "hale", "rhosyn", "brakk", "dorn", "finc
 MOODY = ALONE  # whose faces show more than one mood
 POINTED = ("rhosyn", "pim")  # whose ears are
 CREATURES = {"goblins": "goblin", "goblin-shieldbearer": "shieldbearer", "goblin-chief": "chief", "giant-rat": "rat", "cave-spider": "spider", "skeletons": "bones"}  # files of monsters, and the module that makes each
+NEAR = OUT.parent.parent / "closeups"  # the heads for close-ups of those who have one
 KEPT = Path(tempfile.gettempdir()) / "dungeonsurge-kit"
 
 
@@ -38,15 +39,22 @@ def make(name):
     if "/" in name:
         file, _, name = name.partition("/")
         return importlib.import_module(CREATURES[file]).make(name)
+    close = hair.CLOSE = name.endswith(":close")  # a part of the head for close-ups
+    name = name.removesuffix(":close")
     kind, _, rest = name.partition(":")
     if kind == "body":
-        return Entry(kind, body.head_part(rest == "drawn"), ["skin"], face=True)
+        return Entry(kind, body.head_part(rest == "drawn"), ["skin"], body.JAW, face=True)
     if kind == "ears":
         shape, _, drawn = rest.partition(":")
         return Entry(f"ears:{shape}", body.ears_part(shape, bool(drawn)), ["skin"], face=True)
+    if kind == "side":
+        look, _, mood = rest.partition(":")
+        return Entry(name, faces.side_part(look, {"open": "hurt"}.get(mood, mood) or None), ["eyes", "hair", "skin"], body.JAW, paint=True, face=True)
+    if kind == "iris":
+        return Entry(name, faces.iris_part(rest), ["eyes", "hair", "skin"], paint=True, face=True)
     if kind == "face":
         look, _, shut = rest.partition(":")
-        return Entry(name, faces.face_part(look, shut == "shut", (45, 33) if look in ALONE else (57, 45), shut if shut in faces.MOODS else None), ["eyes", "hair", "skin"], paint=True, face=True)
+        return Entry(name, faces.face_part(look, {"shut": True, "half": "half"}.get(shut, False), (45, 33) if look in ALONE else (57, 45), shut if shut in faces.MOODS else None, close), ["eyes", "hair", "skin"], body.JAW, paint=True, face=True)
     if rest in ALONE and kind in ("hair", "outfit"):
         one = importlib.import_module(rest)
         if kind == "outfit":
@@ -95,7 +103,17 @@ def main(asked):
     if who:
         asked = asked[1:]
         one = importlib.import_module(who)
-        every = ["body:drawn" if getattr(one, "NECK", False) else "body", f"ears:{'pointed' if who in POINTED else 'round'}{':drawn' if hasattr(one, 'head') else ''}", f"face:{who}", f"face:{who}:shut", *(f"face:{who}:{m}" for m in faces.MOODS if who in MOODY), f"hair:{who}", f"outfit:{who}"]
+        every = ["body:drawn" if getattr(one, "NECK", False) else "body", f"ears:{'pointed' if who in POINTED else 'round'}{':drawn' if hasattr(one, 'head') else ''}", f"face:{who}", f"face:{who}:shut", *([f"face:{who}:half"] if faces.deep(who) else []), *(f"face:{who}:{m}" for m in faces.MOODS if who in MOODY and (faces.deep(who) or m not in faces.RARE)), f"hair:{who}", f"outfit:{who}"]
+        if faces.deep(who):
+            every[-2:-2] = [f"side:{who}", f"side:{who}:open"]
+        if faces.deep(who):
+            # A second file with the head for close-ups, which is fetched only where one is shown. Two moods are only in it.
+            every = [n for n in every if n.rpartition(":")[2] not in faces.RARE]
+            near = built([f"iris:{who}:close", f"face:{who}:close", *(f"face:{who}:{m}:close" for m in faces.MOODS), f"side:{who}:worried", f"hair:{who}:close"], asked)
+            for e in near:
+                e.springs = []  # the file for play has them
+            NEAR.mkdir(exist_ok=True)
+            write(NEAR / f"{who}.glb", near, one.build, human=None, colliders=(), near=True)
         build, out = one.build, OUT.with_name(f"{who}.glb")
     else:
         every, build, out = names(), lambda p, worn=False: p, OUT

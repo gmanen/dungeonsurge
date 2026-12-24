@@ -8,6 +8,7 @@
  */
 import {
   BackSide,
+  Box3,
   Bone,
   BufferAttribute,
   BufferGeometry,
@@ -25,9 +26,11 @@ import {
   MeshToonMaterial,
   Quaternion,
   ReplaceStencilOp,
+  Skeleton,
   SkinnedMesh,
   SrcColorFactor,
   Texture,
+  Vector2,
   Vector3,
   Vector4,
   ZeroFactor,
@@ -36,16 +39,18 @@ import {
   type MeshStandardMaterial,
   Object3D,
 } from "three";
-import type { GLTFLoaderPlugin, GLTFParser } from "three/addons/loaders/GLTFLoader.js";
+import type { GLTF, GLTFLoaderPlugin, GLTFParser } from "three/addons/loaders/GLTFLoader.js";
 import type { VRM, VRMHumanBoneName, VRMSpringBoneManager } from "@pixiv/three-vrm";
-import { CEL, seenThrough, hairShadow, type CelKind } from "../cel.ts";
+import { CEL, hairShadow, laidOn, seenThrough, type CelKind } from "../cel.ts";
 import { addEdge, edgePaint, type FigureInk, type FigureMaterials, type Rig } from "../rig.ts";
 import {
   dye,
+  HALF,
   KIT_FILE,
   creatureParts,
   kitParts,
   MOODS,
+  OPEN,
   moodParts,
   partNames,
   pickParts,
@@ -64,6 +69,7 @@ import {
   thrifty,
   unculled,
 } from "./joined.ts";
+import { seeing, wandering, type Eye, type Sight } from "./gaze.ts";
 import { laps, sleeves, trains } from "./lap.ts";
 import { unsqueeze } from "./squeezed.ts";
 
@@ -118,18 +124,21 @@ export type CharacterSource = string | KitLook | CreatureLook;
 const isCreature = (source: CharacterSource): source is CreatureLook =>
   typeof source !== "string" && "file" in source;
 
+/** The heads for close-ups, a file each, of those who have one. */
+export const closeupUrl = (who: string): string => `./closeups/${who}.glb`;
+
 const files = new Map<string, Promise<ArrayBuffer>>();
 
-function download(model: string): Promise<ArrayBuffer> {
-  let file = files.get(model);
+function download(model: string, url = characterUrl(model)): Promise<ArrayBuffer> {
+  let file = files.get(url);
   if (!file) {
-    file = fetch(characterUrl(model)).then((r) => {
+    file = fetch(url).then((r) => {
       if (!r.ok) throw new Error(`no character "${model}" (${r.status})`);
       return r.arrayBuffer().then(unsqueeze);
     });
-    files.set(model, file);
+    files.set(url, file);
     // A failed download may be tried again by the next figure.
-    file.catch(() => files.delete(model));
+    file.catch(() => files.delete(url));
   }
   return file;
 }
@@ -163,7 +172,55 @@ interface Loaded {
   springs: VRMSpringBoneManager | null;
 }
 
+/** The surfaces' short lists of triangles, which the loader leaves aside. */
+async function shortLists({ scene, parser }: GLTF): Promise<void> {
+  const short: Array<Promise<void>> = [];
+  scene.traverse((o) => {
+    if (!(o instanceof SkinnedMesh)) return;
+    const { userData } = o.geometry as BufferGeometry;
+    if (typeof userData.far !== "number") return;
+    short.push(
+      parser.getDependency("accessor", userData.far).then((far) => void (userData.far = far)),
+    );
+  });
+  await Promise.all(short);
+}
+
+/** The head for close-ups, or null: then the everyday one stays. The lowest quality takes its faces only, not its hair. */
+async function nearHead(who: string): Promise<{ file: ArrayBuffer; names: string[] } | null> {
+  try {
+    const file = await download(who, closeupUrl(who));
+    const names = partNames(file).filter((n) => !(thrift.figures && n.startsWith("hair:")));
+    return { file: pickParts(file, names, []), names };
+  } catch {
+    return null;
+  }
+}
+
+/** Hangs the surfaces of one file on the bones of another, which has bones of the same names in the same places. */
+function hang(from: Object3D, on: Object3D): void {
+  const parts: SkinnedMesh[] = [];
+  from.traverse((o) => {
+    if (o instanceof SkinnedMesh) parts.push(o);
+  });
+  for (const part of parts) {
+    const bones = part.skeleton.bones.map(({ name }) => {
+      const bone = on.getObjectByName(name);
+      if (!(bone instanceof Bone)) throw new Error(`the body has no bone "${name}"`);
+      return bone;
+    });
+    const inverses = part.skeleton.boneInverses;
+    part.skeleton.dispose();
+    on.add(part);
+    part.bind(new Skeleton(bones, inverses), part.bindMatrix);
+  }
+}
+
 async function load(source: CharacterSource): Promise<Loaded> {
+  const kit = typeof source !== "string" && !isCreature(source) ? source : null;
+  // Both at once; whether the body came shows below.
+  if (kit?.close && kit.who) download(kit.who).catch(() => {});
+  const near = kit?.close && kit.who ? await nearHead(kit.who) : null;
   const [{ GLTFLoader }, { VRMLoaderPlugin }, file] = await Promise.all([
     import("three/addons/loaders/GLTFLoader.js"),
     import("@pixiv/three-vrm"),
@@ -174,7 +231,10 @@ async function load(source: CharacterSource): Promise<Loaded> {
         : download(source.who ?? KIT_FILE).then((kit) => {
             const names = partNames(kit);
             const moods = moodParts(source).filter((name) => names.includes(name));
-            return pickParts(kit, [...kitParts(source), ...moods]);
+            const all = [...kitParts(source), ...moods];
+            // What the near head brings itself is left out, but not the bones and the chains of its hair.
+            const other = all.filter((name) => !near?.names.includes(name));
+            return pickParts(kit, other, all);
           }),
   ]);
   const loader = new GLTFLoader();
@@ -182,21 +242,32 @@ async function load(source: CharacterSource): Promise<Loaded> {
   loader.register((parser) => new VRMLoaderPlugin(parser));
   // Each figure has a body of its own: the file is read anew, not downloaded anew.
   const gltf = await loader.parseAsync(file, "");
-  const short: Array<Promise<void>> = [];
-  gltf.scene.traverse((o) => {
-    if (!(o instanceof SkinnedMesh)) return;
-    const { userData } = o.geometry as BufferGeometry;
-    if (typeof userData.far !== "number") return;
-    short.push(
-      gltf.parser.getDependency("accessor", userData.far).then((far) => void (userData.far = far)),
-    );
-  });
-  await Promise.all(short);
+  await shortLists(gltf);
+  if (near) {
+    const plain = new GLTFLoader();
+    plain.register(texturesFromMemory);
+    const head = await plain.parseAsync(near.file, "");
+    await shortLists(head);
+    hang(head.scene, gltf.scene);
+  }
   return {
     scene: gltf.scene,
     vrm: (gltf.userData.vrm as VRM | undefined) ?? null,
     springs: (gltf.userData.vrmSpringBoneManager as VRMSpringBoneManager | undefined) ?? null,
   };
+}
+
+/** How long eyes stay closed when they blink, and how long they are half closed before and after, in seconds. */
+const BLINK = 0.12;
+const HALFWAY = 0.045;
+/** From the first drawing of a blink to its last. */
+const WINK = BLINK + HALFWAY;
+
+/** What the lids do `left` seconds before a blink is over. */
+function lidAt(left: number, halves: boolean): "shut" | "half" | null {
+  if (!halves) return left < BLINK ? "shut" : null;
+  if (left >= BLINK + HALFWAY) return null;
+  return left < HALFWAY || left >= BLINK ? "half" : "shut";
 }
 
 /** Painted parts of the face: no outline, laid over the skin. */
@@ -214,6 +285,81 @@ function kindOf(m: MeshStandardMaterial): CelKind {
   if (/hair/i.test(m.name)) return "hair";
   return /skin|body/i.test(m.name) ? "skin" : "cloth";
 }
+
+/**
+ * Lets paint show only from the side: from the front it is not there, and it comes in as the head turns. The skin it lays over the
+ * far half of a closed mouth follows the turn from the corner inwards, for that corner would come out again behind the lips. The
+ * shade beside the nose is on one side of it: seen from there it goes first, or it is a smudge.
+ */
+function besides(mesh: SkinnedMesh, paint: MeshToonMaterial): void {
+  const [eye, head, ahead, axis] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
+  const bone = mesh.skeleton.bones.find((b) => b.name === "head");
+  if (!bone) return;
+  const { map } = paint;
+  const uv = mesh.geometry.getAttribute("uv");
+  const across = Array.from({ length: uv.count }, (_, i) => uv.getX(i));
+  const middle = Math.min(...across) + Math.max(...across);
+  const box = new Box3().setFromBufferAttribute(
+    mesh.geometry.getAttribute("position") as BufferAttribute,
+  );
+  /** How much of the near marks shows, which side is near, how far out the far half still shows, and up to where the mouth is. */
+  const uSide = { value: new Vector4(0, 1, 1, MathUtils.lerp(box.min.y, box.max.y, 0.42)) };
+  /** How far the shade beside the nose is gone, and between which heights that begins. */
+  const uNose = {
+    value: new Vector3(
+      0,
+      MathUtils.lerp(box.min.y, box.max.y, 0.61),
+      MathUtils.lerp(box.min.y, box.max.y, 0.67),
+    ),
+  };
+  const patched = paint.onBeforeCompile.bind(paint);
+  const key = paint.customProgramCacheKey();
+  paint.customProgramCacheKey = () => `${key}-side`;
+  paint.onBeforeCompile = (shader, renderer) => {
+    patched(shader, renderer);
+    shader.uniforms.uSide = uSide;
+    shader.uniforms.uNose = uNose;
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nuniform vec4 uSide; varying vec2 vSide;")
+      .replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nvSide = vec2(position.x * uSide.y, position.y);",
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        "#include <common>\nuniform vec4 uSide; uniform vec3 uNose; varying vec2 vSide;",
+      )
+      .replace(
+        "#include <map_fragment>",
+        `#include <map_fragment>
+        diffuseColor.a *= vSide.x < -0.0005 && vSide.y < uSide.w
+          ? smoothstep(uSide.z - 0.001, uSide.z + 0.001, -vSide.x)
+          : max(uSide.x, uNose.x * smoothstep(uNose.y, uNose.z, vSide.y));`,
+      );
+  };
+  mesh.onBeforeRender = (_renderer, _scene, camera) => {
+    head.setFromMatrixPosition(bone.matrixWorld);
+    ahead.setFromMatrixColumn(bone.matrixWorld, 2).normalize();
+    // Its height does not count: from above the face is still a front.
+    eye.setFromMatrixPosition(camera.matrixWorld).sub(head);
+    axis.setFromMatrixColumn(bone.matrixWorld, 1).normalize();
+    const turned = -eye.addScaledVector(axis, -eye.dot(axis)).normalize().dot(ahead);
+    // It is painted for one side, and mirrored for the other.
+    const other = eye.dot(axis.setFromMatrixColumn(bone.matrixWorld, 0)) < 0;
+    map?.repeat.setX(other ? -1 : 1);
+    map?.offset.setX(other ? middle : 0);
+    const far = MathUtils.lerp(0.016, -0.002, MathUtils.smoothstep(turned, ...FAR_CORNER));
+    uNose.value.x = other ? 0 : MathUtils.smoothstep(turned, ...NOSE_SHADE);
+    uSide.value.set(MathUtils.smoothstep(turned, ...FROM_SIDE), other ? -1 : 1, far, uSide.value.w);
+  };
+}
+/** The marks for the side begin to show when the head has turned this far (the cosine, negative), and are whole from the second on. */
+const FROM_SIDE = [-0.8, -0.64] as const;
+/** The same for the far corner of the mouth, which goes first. */
+const FAR_CORNER = [-0.97, -0.74] as const;
+/** And for the shade beside the nose. */
+const NOSE_SHADE = [-0.96, -0.87] as const;
 
 /** The game's light, fog and outline on the model's own textures. */
 function dress(
@@ -260,6 +406,18 @@ function dress(
 
   // What is solid about somebody from the kit is drawn as one: a surface for each way of shading, one outline.
   const lined = new Set<SkinnedMesh>();
+  // An iris on its own is not drawn: the faces lay it between their lids.
+  const loose = meshes.findIndex((m) => (m.material as Material).name.startsWith("iris:"));
+  let sight: Sight | null = null;
+  if (look && loose >= 0) {
+    const [mesh] = meshes.splice(loose, 1) as [SkinnedMesh];
+    const paint = mesh.material as MeshStandardMaterial;
+    dye(paint, look);
+    sight = { iris: paint.map as Texture, at: { value: new Vector2() } };
+    mesh.removeFromParent();
+    mesh.geometry.dispose();
+    paint.dispose();
+  }
   let last: (() => void) | null = null;
   let relief: Texture | null = null;
   if (look) {
@@ -345,6 +503,19 @@ function dress(
       cast.bind(mesh.skeleton, mesh.bindMatrix);
       (mesh.parent as Object3D).add(cast);
     }
+    if (from.name.startsWith("side:")) {
+      mesh.renderOrder = 0.5;
+      besides(mesh, body);
+      laidOn(body);
+      continue;
+    }
+    if (paint && cel === "face" && look) laidOn(body);
+    const eyes = from.userData.eyes as Eye[] | undefined;
+    if (sight && eyes && from.aoMap) {
+      seeing(body, eyes, from.aoMap, sight);
+      body.userData.sight = sight;
+      body.userData.lids = from.aoMap;
+    }
     if (paint && cel === "face") {
       const faint = new MeshBasicMaterial({
         map: body.map,
@@ -356,6 +527,7 @@ function dress(
         stencilFunc: EqualStencilFunc,
       });
       seenThrough(faint);
+      if (sight && eyes && from.aoMap) seeing(faint, eyes, from.aoMap, sight);
       made.push(faint);
       const over = new SkinnedMesh(mesh.geometry, faint);
       unculled(over);
@@ -383,14 +555,29 @@ export async function loadCharacter(
   const { scene, vrm, springs } = await load(source);
   const model = vrm?.meta.metaVersion === "1" ? vrm.meta.name : "";
   /** The painted faces: the everyday one, the one with closed eyes, and one for each mood it knows. */
-  const lids: Array<{ mesh: Object3D; shows: Mood | "shut" | null }> = [];
+  const sides: Array<{ mesh: Object3D; shows: string }> = [];
+  const lids: Array<{
+    mesh: Object3D;
+    shows: Mood | "shut" | "half" | null;
+    /** How far the skin goes back between its lips, in metres. */
+    opens: number;
+  }> = [];
+  /** Only somebody whose mouth opens has this bone (`JAW` in tools/kit/body.py). */
+  const mouth = scene.getObjectByName("mouth");
+  const closed = mouth?.position.z ?? 0;
   if (typeof source !== "string")
     scene.traverse((o) => {
       if (!(o instanceof SkinnedMesh)) return;
-      const { name } = o.material as Material;
-      if (!name.startsWith("face:")) return;
-      const shows = name.endsWith(SHUT) ? "shut" : MOODS.find((m) => name.endsWith(`:${m}`));
-      lids.push({ mesh: o, shows: shows ?? null });
+      const { name, userData } = o.material as Material;
+      const [kind, , mood = ""] = name.split(":");
+      if (kind === "side") sides.push({ mesh: o, shows: mood && `:${mood}` });
+      if (kind !== "face") return;
+      const shows = name.endsWith(SHUT)
+        ? "shut"
+        : name.endsWith(HALF)
+          ? "half"
+          : MOODS.find((m) => name.endsWith(`:${m}`));
+      lids.push({ mesh: o, shows: shows ?? null, opens: (userData.opens as number) ?? 0 });
     });
   const skins = dress(scene, ink, materials, typeof source === "string" ? null : source);
   const drawn: SkinnedMesh[] = [];
@@ -410,11 +597,17 @@ export async function loadCharacter(
     }
   };
   const still = stillness(drawn);
-  /** One of its faces at a time: closed eyes, or what it feels where it can show that. */
-  function show(shut: boolean, blinks: boolean, mood: Mood | null): void {
+  const halves = lids.some((l) => l.shows === "half");
+  /** One of its faces at a time: closed eyes, or what it feels where it can show that. `left`: seconds until a blink is over. */
+  function show(shut: boolean, left: number, mood: Mood | null): void {
     const known = mood && lids.some((l) => l.shows === mood) ? mood : null;
-    const shown = shut ? "shut" : (known ?? (blinks ? "shut" : null));
+    const shown = shut ? "shut" : (known ?? lidAt(left, halves));
     for (const lid of lids) lid.mesh.visible = lid.shows === shown;
+    // Which mouth it has from the side: a face without one of its own has the everyday one, or an open one.
+    const opens = lids.find((l) => l.shows === shown)?.opens ?? 0;
+    const side = sides.find((s) => s.shows === `:${shown}`)?.shows ?? (opens ? OPEN : "");
+    for (const s of sides) s.mesh.visible = s.shows === side;
+    if (mouth) mouth.position.z = closed - opens;
   }
   /** Eyes without lids never blink. */
   const lidless = lids.some((l) => l.mesh.name.includes("lidless"));
@@ -567,6 +760,9 @@ export async function loadCharacter(
   const here = new Vector3();
   const train = trains(vrm.scene, hips);
   const poncho = sleeves(vrm.scene);
+  /** Only a head for close-ups moves its eyes. */
+  const sight = skins.find((m) => m.userData.sight)?.userData.sight as Sight | undefined;
+  const wander = sight && wandering(sight.at.value);
   const probe = new Vector3();
   let settled = false;
   let blink = 2 + Math.random() * 3;
@@ -593,10 +789,12 @@ export async function loadCharacter(
         if (!upper) to.quaternion.premultiply(RAISE[arm]);
       }
       blink -= seconds;
-      if (blink < 0) blink = 2 + Math.random() * 4;
-      const closed = shut || (!lidless && blink < 0.12);
+      if (blink < 0) blink = sight && Math.random() < 0.15 ? WINK + 0.1 : 2 + Math.random() * 4;
+      // Eyes that go elsewhere mostly blink on the way.
+      if (sight && wander?.(seconds) && Math.random() < 0.5) blink = Math.min(blink, WINK);
+      const closed = shut || (!lidless && blink < BLINK);
       vrm.expressionManager?.setValue("blink", closed ? 1 : 0);
-      show(shut, closed, mood);
+      show(shut, lidless ? Infinity : blink, mood);
       for (const { from, to, before, after, each } of turns)
         if (each || handsMoved)
           to.quaternion.copy(from.quaternion).multiply(after).premultiply(before);
@@ -694,6 +892,8 @@ function clear(root: Object3D, skins: readonly Material[], materials: FigureMate
   for (const skin of skins) {
     (skin as MeshToonMaterial).map?.dispose();
     (skin.userData.relief as Texture | undefined)?.dispose();
+    (skin.userData.sight as Sight | undefined)?.iris.dispose();
+    (skin.userData.lids as Texture | undefined)?.dispose();
     skin.dispose();
   }
   materials.body.dispose();
@@ -713,7 +913,7 @@ function beast(
   skins: readonly Material[],
   materials: FigureMaterials,
   lidless: boolean,
-  show: (shut: boolean, blinks: boolean, mood: Mood | null) => void,
+  show: (shut: boolean, left: number, mood: Mood | null) => void,
   fitted: () => void,
   still: ReturnType<typeof stillness>,
 ): Rig {
@@ -742,7 +942,7 @@ function beast(
       still.wake();
       blink -= seconds;
       if (blink < 0) blink = 3 + Math.random() * 5;
-      show(shut, !lidless && blink < 0.12, mood);
+      show(shut, lidless ? Infinity : blink, mood);
       root.updateWorldMatrix(true, true);
       if (!settled) springs?.reset();
       settled = true;

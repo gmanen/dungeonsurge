@@ -10,6 +10,7 @@ import {
   ShaderChunk,
   Vector4,
   type IUniform,
+  type Material,
   type MeshBasicMaterial,
   type WebGLProgramParametersWithUniforms,
 } from "three";
@@ -320,12 +321,33 @@ export function celShader(shader: WebGLProgramParametersWithUniforms, kind: CelK
  */
 export function celLine(kind: CelKind | null, times: string): string {
   // Without a kind, the points say it themselves: a figure whose parts are joined (joined.ts).
-  const w = kind ? CEL[kind].width.toFixed(3) : "ink.w";
+  const w = kind ? CEL[kind].width.toFixed(3) : "abs(ink.w)";
   return /* glsl */ `{
     float away = isPerspectiveMatrix(projectionMatrix) ? -(modelViewMatrix * vec4(position, 1.0)).z : 1.0;
     float screen = 2.0 * away / projectionMatrix[1][1];
     transformed += hull * clamp(screen * 0.0013, 0.0016, 0.011) * ${w} * ${times};
   }`;
+}
+
+/**
+ * Paint on skin: it counts as a little nearer than it is, or the skin comes through where the two are not bent at the same
+ * points, as on the nose.
+ */
+export function laidOn(material: Material): void {
+  const before = material.onBeforeCompile.bind(material);
+  const key = material.customProgramCacheKey();
+  material.customProgramCacheKey = () => `${key}-laid`;
+  material.onBeforeCompile = (shader, renderer) => {
+    before(shader, renderer);
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <project_vertex>",
+      `#include <project_vertex>
+      {
+        vec4 nearer = projectionMatrix * vec4(mvPosition.xyz * (1.0 - 0.003 / max(0.1, length(mvPosition.xyz))), 1.0);
+        gl_Position.z = nearer.z / nearer.w * gl_Position.w;
+      }`,
+    );
+  };
 }
 
 /** Eyes and brows drawn once more, faintly, over the hair right in front of them. */
@@ -335,10 +357,22 @@ export function seenThrough(material: MeshBasicMaterial): void {
       "#include <project_vertex>",
       `#include <project_vertex>
       mvPosition.xyz -= normalize(mvPosition.xyz) * 0.07;
-      gl_Position = projectionMatrix * mvPosition;`,
+      gl_Position = projectionMatrix * mvPosition;
+      // Not from the side or from behind: there the hair hides them.
+      #ifdef USE_SKINNING
+        vec3 ahead = normalize(normalMatrix * (skinMatrix * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
+        vSeen = smoothstep(0.12, 0.4, dot(ahead, -normalize(mvPosition.xyz)));
+      #else
+        vSeen = 1.0;
+      #endif`,
     );
+    shader.vertexShader = `varying float vSeen;\n${shader.vertexShader}`;
+    shader.fragmentShader = `varying float vSeen;\n${shader.fragmentShader.replace(
+      "#include <map_fragment>",
+      "#include <map_fragment>\ndiffuseColor.a *= vSeen;",
+    )}`;
   };
-  material.customProgramCacheKey = () => "ds-seen-through";
+  material.customProgramCacheKey = () => "ds-seen-through-2";
 }
 
 /**

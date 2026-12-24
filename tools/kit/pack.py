@@ -9,6 +9,7 @@ import io
 import json
 
 import numpy as np
+from PIL import Image
 
 from body import KNEE, skeleton
 from squeeze import container, squeeze, with_far
@@ -40,15 +41,19 @@ class Entry:
         # Worked out here, so that parts can be made side by side.
         self.mesh, self.pictures = part.finish(), part.atlas.pictures()
         self.relief = part.atlas.relief
+        self.gaze = getattr(part, "gaze", None)  # for eyes that move: where the iris shows, and where it is (faces.py)
+        self.opens = getattr(part, "opens", 0)  # how far a face opens its mouth (faces.py)
         self.bones, self.springs = bones or {}, springs or []
         self.paint, self.both, self.face, self.metal = paint, both, face, metal
         self.kind = kind  # which shader it takes (cel.ts), where its name does not say
 
 
-def write(path, entries, build=lambda p, worn=False: p, bones=None, human=HUMAN, colliders=COLLIDERS):
+def write(path, entries, build=lambda p, worn=False: p, bones=None, human=HUMAN, colliders=COLLIDERS, near=False):
     """`build`: moves every point from the shared body to this file's own proportions. `bones`, `human` and
-    `colliders`: of a body that is no person's; `human` None: it has no such bones at all."""
+    `colliders`: of a body that is no person's; `human` None: it has no such bones at all.
+    `near`: a head for close-ups, whose faces are kept as fine as they are painted."""
     out = bytearray()
+    known = {}
     views, accessors, nodes, meshes, skins, materials, textures, images = ([] for _ in range(8))
 
     def view(chunk, target=None):
@@ -59,6 +64,13 @@ def write(path, entries, build=lambda p, worn=False: p, bones=None, human=HUMAN,
         return len(views) - 1
 
     def accessor(array, kind, code, normalized=False, target=34962, bounds=False):
+        # Somebody's faces are one mesh with other paint: it is stored once.
+        key = (array.tobytes(), kind, code, normalized, target)
+        if key not in known:
+            known[key] = store(array, kind, code, normalized, target, bounds)
+        return known[key]
+
+    def store(array, kind, code, normalized, target, bounds):
         a = {"bufferView": view(array.tobytes(), target), "componentType": code, "count": len(array), "type": kind}
         if normalized:
             a["normalized"] = True
@@ -67,9 +79,12 @@ def write(path, entries, build=lambda p, worn=False: p, bones=None, human=HUMAN,
         accessors.append(a)
         return len(accessors) - 1
 
-    def picture(image, quality):
+    def picture(image, quality, share=1.0, clear=95):
+        """`quality` 0: exactly as it is. `clear`: how exactly it keeps what is see-through."""
         f = io.BytesIO()
-        image.save(f, "WEBP", quality=quality, alpha_quality=95, method=5)
+        if share < 1:
+            image = image.resize([round(n * share) for n in image.size], Image.Resampling.BOX)
+        image.save(f, "WEBP", **({"quality": quality, "alpha_quality": clear, "method": 5} if quality else {"lossless": True, "quality": 100, "method": 6}))
         images.append({"mimeType": "image/webp", "bufferView": view(f.getvalue())})
         textures.append({"source": len(images) - 1})
         return len(textures) - 1
@@ -108,15 +123,25 @@ def write(path, entries, build=lambda p, worn=False: p, bones=None, human=HUMAN,
             attributes["_HULL"] = accessor(signed(hull), "VEC3", 5120, True)
             views[accessors[attributes["_HULL"]]["bufferView"]]["byteStride"] = 4
         colour, mask = e.pictures
+        # A drawn face: which dye goes where is known well enough at half its size, and half shut eyes are seen for a blink.
+        drawn = e.paint and e.name.startswith("face:")
+        fleeting = drawn and e.name.endswith(":half")
+        quality = 90 if not drawn else 80 if near else 84
         material = {
             "name": e.name,
             "pbrMetallicRoughness": {
-                "baseColorTexture": {"index": picture(colour if e.paint else colour.convert("RGB"), 90)},
+                "baseColorTexture": {"index": picture(colour if e.paint else colour.convert("RGB"), quality, 0.6 if fleeting else 1, 78 if drawn else 95)},
                 "metallicFactor": 0,
             },
-            "emissiveTexture": {"index": picture(mask, 80)},
+            "emissiveTexture": {"index": picture(mask, 74, 0.5 if drawn else 1)},
             "extras": {"dyes": e.dyes, **({"face": True} if e.face else {}), **({"kind": e.kind} if e.kind else {})},
         }
+        if e.gaze:
+            lids, eyes = e.gaze
+            material["occlusionTexture"] = {"index": picture(lids, 0)}
+            material["extras"]["eyes"] = eyes
+        if e.opens:
+            material["extras"]["opens"] = e.opens
         if e.relief:
             material["normalTexture"] = {"index": picture(e.relief.convert("RGB"), 92)}
         if e.paint:

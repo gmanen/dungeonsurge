@@ -13,6 +13,7 @@ import {
   SRGBColorSpace,
   Skeleton,
   SkinnedMesh,
+  Vector3,
   type Bone,
   type MeshStandardMaterial,
   type Object3D,
@@ -218,8 +219,26 @@ export interface Joined {
   relief: CanvasTexture | null;
   /** One surface for each way of shading and of being seen from behind, with the part that lends its material. */
   surfaces: Array<{ lender: SkinnedMesh; geometry: BufferGeometry }>;
-  /** All of them, for one outline: `ink` says how dark and how wide it is at each point. */
+  /**
+   * All of them, for one outline: `ink` says how dark and how wide it is at each point. Below 0 it is as wide, and lies farther back
+   * (shade.ts).
+   */
   outline: BufferGeometry;
+}
+
+/**
+ * Which points lie between the nose and the chin. Half turned, the lips and what is under the nose would each draw a piece of line
+ * across the face; the outline there is only to be seen in front of what is behind the head. Null without a mouth that opens.
+ */
+function aroundMouth({ geometry, skeleton }: SkinnedMesh): ((i: number) => boolean) | null {
+  const bone = skeleton.bones.findIndex((b) => b.name === "mouth");
+  if (bone < 0) return null;
+  const at = new Vector3().setFromMatrixPosition(skeleton.boneInverses[bone]!.clone().invert());
+  const p = geometry.getAttribute("position");
+  return (i) =>
+    Math.abs(p.getX(i) - at.x) < 0.03 &&
+    Math.abs(p.getY(i) - at.y) < 0.024 &&
+    p.getZ(i) > at.z - 0.03;
 }
 
 /**
@@ -321,9 +340,10 @@ export function joinParts(
     const { geometry } = mesh;
     const own = geometry.getAttribute("skinIndex");
     const { line, width: wide } = CEL[kind];
+    const lips = kind === "skin" ? aroundMouth(mesh) : null;
     for (let i = 0; i < own.count; i++) {
       for (let k = 0; k < 4; k++) bones[(at + i) * 4 + k] = own.getComponent(i, k);
-      ink.set([...line, wide], (at + i) * 4);
+      ink.set([...line, lips?.(i) ? -wide : wide], (at + i) * 4);
     }
     const alike = `${kind} ${(mesh.material as MeshStandardMaterial).side}`;
     const mine = surface.get(alike)?.index ?? lists();

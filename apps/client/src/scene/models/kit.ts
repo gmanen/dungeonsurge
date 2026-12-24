@@ -17,13 +17,24 @@ export type KitArmor = (typeof KIT_ARMOR)[number];
 
 /** The end of the name of a face with closed eyes. */
 export const SHUT = ":shut";
+/** The same for eyes on their way to being closed: not every file has it. */
+export const HALF = ":half";
+/** What is painted over mouth and nose for eyes that look from the side: "side:<who>" while the mouth is closed, and this for open ones. */
+export const OPEN = ":open";
 /** What a face may show besides its everyday look, where the file has it: the end of its name. */
-export const MOODS = ["effort", "hurt", "pleased"] as const;
+export const MOODS = ["effort", "hurt", "pleased", "surprised", "worried"] as const;
+/** The ones a fight brings out: every character drawn on their own has these. The others come with eyes drawn in depth. */
+export const FIGHT_MOODS = ["effort", "hurt", "pleased"] as const satisfies readonly Mood[];
 export type Mood = (typeof MOODS)[number];
 
 export interface KitLook {
   /** A character drawn on their own: the parts come from the file of this name, whatever they wear. */
   who?: string | undefined;
+  /**
+   * With the head for close-ups, where the character has one: finer hair, larger faces, eyes that move. Its file is fetched only
+   * for this. Whoever shows a dialogue or a portrait asks for it, never the distance.
+   */
+  close?: boolean | undefined;
   hair: string;
   face: string;
   ears: string;
@@ -41,7 +52,12 @@ export interface KitLook {
 
 /** The names of the other faces a character on its own may have (`MOODS`): not every file has them. */
 export const moodParts = (look: KitLook): string[] =>
-  look.who ? MOODS.map((mood) => `face:${look.who}:${mood}`) : [];
+  look.who
+    ? [
+        ...[HALF, ...MOODS.map((mood) => `:${mood}`)].map((end) => `face:${look.who}${end}`),
+        ...["", OPEN, ":worried"].map((end) => `side:${look.who}${end}`),
+      ]
+    : [];
 
 /** A monster from a file of its kind, which holds a body, a face and what each of them wears. */
 export interface CreatureLook {
@@ -94,8 +110,15 @@ function readJson(file: ArrayBuffer): { json: KitJson; end: number } {
   return { json: JSON.parse(text) as KitJson, end: 20 + length };
 }
 
-/** The same file with only these parts in its scene: the loader then reads nothing of the others. */
-export function pickParts(file: ArrayBuffer, wanted: readonly string[]): ArrayBuffer {
+/**
+ * The same file with only these parts in its scene: the loader then reads nothing of the others. `swinging`: the parts whose
+ * chains swing, if not the same.
+ */
+export function pickParts(
+  file: ArrayBuffer,
+  wanted: readonly string[],
+  swinging = wanted,
+): ArrayBuffer {
   const { json, end } = readJson(file);
   const missing = wanted.filter((name) => !json.nodes.some((n) => n.name === name));
   if (missing.length > 0) throw new Error(`no such character parts: ${missing.join(", ")}`);
@@ -105,7 +128,7 @@ export function pickParts(file: ArrayBuffer, wanted: readonly string[]): ArrayBu
       return node?.mesh === undefined || wanted.includes(node.name);
     });
   const swing = json.extensions.VRMC_springBone;
-  swing.springs = swing.springs.filter((s) => wanted.includes(s.name));
+  swing.springs = swing.springs.filter((s) => swinging.includes(s.name));
   const text = new TextEncoder().encode(JSON.stringify(json));
   const length = Math.ceil(text.length / 4) * 4;
   const out = new Uint8Array(20 + length + file.byteLength - end);
