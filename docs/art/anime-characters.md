@@ -12,6 +12,19 @@ ordinary modelling practice we have not sourced or tested here.
 What characters and gear should look like is in the [style guide](style-guide.md);
 this file is about how to get there.
 
+**Hair, after two more rounds.** What made strips look like hair (`blade` in `tools/kit/hair.py`):
+
+- Fewer, larger locks, thin at both ends: narrow at the root, widest at about 40% of the way, then a long taper to
+  nothing. A lock never starts or ends in a straight cut.
+- A cross-section like a leaf: rounded outside, hollow inside, two keen edges. A broad lock then lies round the head.
+- Each lock's outer side is told where to look (`up`). Guessed from the head's middle, the ponytail folded like paper.
+- The ponytail is one heart with a few large locks round it, which part only on the way down and end at different lengths,
+  in one long S. Three thin strays are enough.
+- The shine is slivers pointed at both ends, side by side at one height: a broken ring. Round drops look like water.
+
+**Faces with moods** (`MOODS` in `faces.py`): brows and lids move first, then the mouth. Pain presses one eye shut and
+raises the inner ends of the brows; both eyes shut looks like sleep. The game picks the mood (`feel` in `figure.ts`).
+
 ## The idea in one paragraph
 
 The industry calls the whole field **stylised** or **non-photorealistic

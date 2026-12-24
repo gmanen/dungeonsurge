@@ -17,6 +17,9 @@ export type KitArmor = (typeof KIT_ARMOR)[number];
 
 /** The end of the name of a face with closed eyes. */
 export const SHUT = ":shut";
+/** What a face may show besides its everyday look, where the file has it: the end of its name. */
+export const MOODS = ["effort", "hurt", "pleased"] as const;
+export type Mood = (typeof MOODS)[number];
 
 export interface KitLook {
   /** A character drawn on their own: the parts come from the file of this name, whatever they wear. */
@@ -35,6 +38,10 @@ export interface KitLook {
     }
   >;
 }
+
+/** The names of the other faces a character on its own may have (`MOODS`): not every file has them. */
+export const moodParts = (look: KitLook): string[] =>
+  look.who ? MOODS.map((mood) => `face:${look.who}:${mood}`) : [];
 
 /** The names in the file of the parts a look shows. */
 export function kitParts(look: KitLook): string[] {

@@ -21,6 +21,7 @@ import type { FigureSpec } from "../scene/appearance.ts";
 import { createFigure, type Figure } from "../scene/figure.ts";
 import { ACTIVITIES, activityOf, type Activity } from "../scene/idles.ts";
 import { ELEVATION } from "../scene/iso.ts";
+import type { Mood } from "../scene/models/kit.ts";
 import type { FigureInk } from "../scene/rig.ts";
 import { createShaft } from "../scene/lamplight.ts";
 import { createFogField } from "../scene/shade.ts";
@@ -33,6 +34,8 @@ export interface WardrobeView {
   show(spec: FigureSpec): void;
   shot: Shot;
   act: Act;
+  /** What the face shows, where the character has a face for it. */
+  mood: Mood | null;
   /** Radians, 0 facing the camera. */
   turn: number;
   /** Turns by itself. */
@@ -110,6 +113,7 @@ export function createWardrobeView(): WardrobeView {
     canvas,
     shot: "body",
     act: "stand",
+    mood: null,
     turn: 0.35,
     spin: false,
     show(spec) {
@@ -152,6 +156,7 @@ export function createWardrobeView(): WardrobeView {
         // The torch is there when something is done with it, or beside it.
         free: !activityOf(view.act),
         doing: activityOf(view.act),
+        mood: view.mood,
         down: false,
       },
       seconds,

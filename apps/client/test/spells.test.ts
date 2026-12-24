@@ -1,8 +1,11 @@
+/// <reference types="node" />
+import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { loadContent } from "@dungeonsurge/content";
 import { hexKey, worldToHex } from "@dungeonsurge/core";
 import { createReached } from "../src/fight/reached.ts";
 import { UNIT } from "../src/scene/iso.ts";
+import { MOODS, partNames } from "../src/scene/models/kit.ts";
 import type { GroundPen } from "../src/scene/pen.ts";
 import { erupt, KINDS, roomAt } from "../src/scene/eruptions.ts";
 import { fallFrom, poseHumanoid, poseStooped, type Fall, type Motion } from "../src/scene/pose.ts";
@@ -159,4 +162,10 @@ test("ground on fire or frozen does not show on a wall or behind it", () => {
     far = Math.max(far, Math.hypot(x!, y!) / UNIT);
   }
   expect(far).toBeCloseTo(4);
+});
+
+test("Thessaly's face shows every mood the game knows", () => {
+  const file = readFileSync(new URL("../public/characters/thessaly.glb", import.meta.url));
+  const names = partNames(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
+  for (const mood of MOODS) expect(names).toContain(`face:thessaly:${mood}`);
 });

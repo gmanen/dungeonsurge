@@ -57,12 +57,15 @@ import {
 } from "./pose.ts";
 import type { FigureInk, Rig } from "./rig.ts";
 import { FLAT_APART, struckLook, type Hit } from "./struck.ts";
+import type { Mood } from "./models/kit.ts";
 
 /** What a figure is doing this frame. */
 export interface FigureState {
   /** Ground point, in world pixels. */
   x: number;
   y: number;
+  /** What its face shows when nothing happens to it. */
+  mood?: Mood | null;
   /** Where it faces on the ground, in radians (0 = +x). */
   angle: number;
   windup?: { skill: boolean; t: number } | null;
@@ -142,6 +145,9 @@ const BODIES: Readonly<Record<string, Body>> = {
 };
 
 export const BODY_NAMES: readonly string[] = Object.keys(BODIES);
+
+/** How long a face keeps what it shows once the reason has passed (seconds). */
+const MOOD_SECONDS: Record<Mood, number> = { effort: 0.25, hurt: 0.6, pleased: 1.6 };
 
 const GESTURE_SECONDS: Record<Gesture, number> = {
   strike: 0.55,
@@ -433,6 +439,15 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   let fresh = true;
   let gesture: { kind: Gesture; t: number; seconds: number } | null = null;
   let hurt: { hit: Hit; age: number; flat: boolean } | null = null;
+  let mood: Mood | null = null;
+  let moodLeft = 0;
+  /** Pain shows over everything else, and effort over content. */
+  function feel(now: Mood, seconds: number): void {
+    const rank = (m: Mood | null) => (m === "hurt" ? 2 : m === "effort" ? 1 : 0);
+    if (moodLeft > 0 && rank(mood) > rank(now)) return;
+    mood = now;
+    moodLeft = seconds;
+  }
   let sinceFlat = Infinity;
   const { edge, edges, flat, lit } = rig.materials;
   const edgeColor = new Color();
@@ -611,7 +626,11 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         fingers[side] += (want - fingers[side]) * (fresh ? 1 : Math.min(1, seconds * 6));
       }
       rig.open?.(fingers.R, fingers.L);
-      rig.sync?.(seconds, state.down || (state.asleep ?? false) || needs.shut === true);
+      const striking = gesture?.kind === "strike" || gesture?.kind === "cast";
+      if (state.windup || striking) feel("effort", MOOD_SECONDS.effort);
+      moodLeft -= seconds;
+      if (moodLeft <= 0) mood = state.mood ?? null;
+      rig.sync?.(seconds, state.down || (state.asleep ?? false) || needs.shut === true, mood);
       root.updateWorldMatrix(true, false);
       inverse.copy(root.matrixWorld).invert();
       carryTorch(!state.guard && !state.free, needs.handsFree === true, fresh ? 10 : seconds);
@@ -656,9 +675,12 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       const again = sinceFlat < FLAT_APART;
       if (!again) sinceFlat = 0;
       hurt = { hit, age: 0, flat: !again };
+      const feeling = hit.healed ? "pleased" : "hurt";
+      feel(feeling, MOOD_SECONDS[feeling]);
     },
 
     reset() {
+      mood = null;
       last = angle = doing = gesture = hurt = null;
       blow = fall = undefined;
       sinceFlat = Infinity;

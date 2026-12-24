@@ -25,6 +25,7 @@ import {
 import { CEL, type CelKind } from "./cel.ts";
 import type { FogField } from "./shade.ts";
 import { hullNormals, join, paint, put, type Placement } from "./shapes.ts";
+import type { Mood } from "./models/kit.ts";
 
 /** Colours as "#rrggbb" or a number. */
 export type Paint = string | number;
@@ -191,8 +192,8 @@ export interface Rig {
   grip?: number;
   /** Stretches the fingers of each hand (1) or closes them (0), where it has any. */
   open?(right: number, left: number): void;
-  /** Follows the bones once they are posed (a model from a file). `shut`: eyes closed. */
-  sync?(seconds: number, shut: boolean): void;
+  /** Follows the bones once they are posed (a model from a file). `shut`: eyes closed; `mood`: what its face shows, if it can. */
+  sync?(seconds: number, shut: boolean, mood: Mood | null): void;
   dispose(): void;
 }
 

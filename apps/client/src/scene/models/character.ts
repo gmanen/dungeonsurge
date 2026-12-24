@@ -38,7 +38,18 @@ import type { GLTFLoaderPlugin, GLTFParser } from "three/addons/loaders/GLTFLoad
 import type { VRM, VRMHumanBoneName } from "@pixiv/three-vrm";
 import { CEL, seenThrough, hairShadow, type CelKind } from "../cel.ts";
 import { addEdge, edgePaint, type FigureInk, type FigureMaterials, type Rig } from "../rig.ts";
-import { dye, KIT_FILE, kitParts, pickParts, SHUT, type KitLook } from "./kit.ts";
+import {
+  dye,
+  KIT_FILE,
+  kitParts,
+  MOODS,
+  moodParts,
+  partNames,
+  pickParts,
+  SHUT,
+  type KitLook,
+  type Mood,
+} from "./kit.ts";
 
 /** As tall as the people built in code, in scene units. */
 const TALL = 2;
@@ -132,7 +143,11 @@ async function load(source: CharacterSource): Promise<VRM> {
     import("@pixiv/three-vrm"),
     typeof source === "string"
       ? download(source)
-      : download(source.who ?? KIT_FILE).then((kit) => pickParts(kit, kitParts(source))),
+      : download(source.who ?? KIT_FILE).then((kit) => {
+          const names = partNames(kit);
+          const moods = moodParts(source).filter((name) => names.includes(name));
+          return pickParts(kit, [...kitParts(source), ...moods]);
+        }),
   ]);
   const loader = new GLTFLoader();
   loader.register(texturesFromMemory);
@@ -278,13 +293,15 @@ export async function loadCharacter(
 ): Promise<Rig> {
   const vrm = await load(source);
   const model = vrm.meta.metaVersion === "1" ? vrm.meta.name : "";
-  /** The faces with open and with closed eyes, where they are painted. */
-  const lids: Array<{ mesh: Object3D; shut: boolean }> = [];
+  /** The painted faces: the everyday one, the one with closed eyes, and one for each mood it knows. */
+  const lids: Array<{ mesh: Object3D; shows: Mood | "shut" | null }> = [];
   if (typeof source !== "string")
     vrm.scene.traverse((o) => {
       if (!(o instanceof SkinnedMesh)) return;
       const { name } = o.material as Material;
-      if (name.startsWith("face:")) lids.push({ mesh: o, shut: name.endsWith(SHUT) });
+      if (!name.startsWith("face:")) return;
+      const shows = name.endsWith(SHUT) ? "shut" : MOODS.find((m) => name.endsWith(`:${m}`));
+      lids.push({ mesh: o, shows: shows ?? null });
     });
   const skins = dress(vrm, ink, materials, typeof source === "string" ? null : source);
   const { humanoid } = vrm;
@@ -381,7 +398,7 @@ export async function loadCharacter(
     rest,
     grip: GRIP,
     open,
-    sync(seconds, shut) {
+    sync(seconds, shut, mood) {
       for (const { from, to, arm, upper } of links) {
         to.quaternion.copy(from.quaternion);
         if (!arm) continue;
@@ -392,7 +409,9 @@ export async function loadCharacter(
       if (blink < 0) blink = 2 + Math.random() * 4;
       const closed = shut || blink < 0.12;
       vrm.expressionManager?.setValue("blink", closed ? 1 : 0);
-      for (const lid of lids) lid.mesh.visible = lid.shut === closed;
+      const known = mood && lids.some((l) => l.shows === mood) ? mood : null;
+      const shown = shut ? "shut" : (known ?? (closed ? "shut" : null));
+      for (const lid of lids) lid.mesh.visible = lid.shows === shown;
       vrm.humanoid.update();
       vrm.expressionManager?.update();
       root.updateWorldMatrix(true, true);

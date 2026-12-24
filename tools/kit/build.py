@@ -20,6 +20,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent.parent / "apps/client/public/characters/people.glb"
 ALONE = ("thessaly", "hale")
+MOODY = ("thessaly",)  # whose faces show more than one mood
 KEPT = Path(tempfile.gettempdir()) / "dungeonsurge-kit"
 
 
@@ -37,7 +38,7 @@ def make(name):
         return Entry(name, body.ears_part(rest), ["skin"], face=True)
     if kind == "face":
         look, _, shut = rest.partition(":")
-        return Entry(name, faces.face_part(look, bool(shut), *([(45, 33)] if look in ALONE else [])), ["eyes", "hair", "skin"], paint=True, face=True)
+        return Entry(name, faces.face_part(look, shut == "shut", (45, 33) if look in ALONE else (57, 45), shut if shut in faces.MOODS else None), ["eyes", "hair", "skin"], paint=True, face=True)
     if rest in ALONE and kind in ("hair", "outfit"):
         one = importlib.import_module(rest)
         if kind == "outfit":
@@ -64,13 +65,14 @@ def names():
 
 
 def main(asked):
+    import faces
     from pack import write
 
     KEPT.mkdir(exist_ok=True)
     who = asked[0] if asked and asked[0] in ALONE else None
     if who:
         asked = asked[1:]
-        every = ["body", "ears:round", f"face:{who}", f"face:{who}:shut", f"hair:{who}", f"outfit:{who}"]
+        every = ["body", "ears:round", f"face:{who}", f"face:{who}:shut", *(f"face:{who}:{m}" for m in faces.MOODS if who in MOODY), f"hair:{who}", f"outfit:{who}"]
         build, out = importlib.import_module(who).build, OUT.with_name(f"{who}.glb")
     else:
         every, build, out = names(), lambda p, worn=False: p, OUT

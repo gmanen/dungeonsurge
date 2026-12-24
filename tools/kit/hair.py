@@ -100,6 +100,52 @@ class Hair:
             chunk[1] = unit(chunk[1] * (1 - self.round) + whole * self.round)
         return p
 
+    def blade(self, path, width, root=0.12, belly=0.4, tip=0.0, thick=0.3, cup=0.35, up=None, weights="head", skin=0, n=22, raw=False, straight=None, sides=10, fine=1.5):
+        """
+        One long tapering lock: rounded on its outer side, with two keen edges, and hollow like a leaf, so that a
+        broad one lies round the head. `cup`: how hollow. `straight`: where along its picture it starts and ends;
+        without, its shine lies at the height of the ring. `up`: which way its outer side looks.
+        """
+        pts = np.asarray(path, float)
+        if raw:
+            p = spline(pts, n)
+        else:
+            fine_pts = spline(pts * [1 / 90, 10, 20], n * 3) / [1 / 90, 10, 20]
+            p = spline(scalp(fine_pts[:, 0], fine_pts[:, 1], np.maximum(fine_pts[:, 2], 0.002)), n)
+        s = np.linspace(0, 1, n)
+        w = np.where(s < belly, root + (1 - root) * np.sin(s / belly * np.pi / 2) ** 0.8, tip + (1 - tip) * (1 - np.clip((s - belly) / (1 - belly), 0, 1) ** fine))
+        w = np.maximum(w, 0.004) * width
+        t = unit(np.gradient(p, axis=0))
+        if up is None:
+            axis = np.stack([p[:, 0] * 0, np.minimum(p[:, 1], CHIN + 0.13), p[:, 0] * 0 + HEAD_Z - 0.004], 1)
+            up = p - axis
+        side = unit(np.cross(t, np.broadcast_to(up, p.shape)))
+        top = np.cross(side, t)
+        a = np.linspace(0, math.tau, sides + 1)
+        x = np.cos(a)
+        y = np.where(np.sin(a) >= -1e-9, thick, -0.45 * thick) * (1 - x**2) - cup * x**2
+        g = p[:, None] + (side[:, None] * x[None, :, None] + top[:, None] * y[None, :, None]) * w[:, None, None]
+        middle = p + top * (-0.1 * w)[:, None]
+        g = np.concatenate([np.repeat(p[:1, None], sides + 1, 1), g, np.repeat(p[-1:, None], sides + 1, 1)])
+        middle = np.vstack([p[:1] + t[:1] * 1e-4, middle, p[-1:] - t[-1:] * 1e-4])
+        self.part.grid(g, self.skins[skin], weights, (0, 0.01, 1, 0.99), away=middle)
+        chunk = self.part.chunks[-1]
+        chunk[5] = np.repeat(np.clip(np.concatenate([w[:1], w, w[-1:]]) / 0.012, 0.3, 1), sides + 1)
+        if straight is None:
+            high = p[:, 1] - CHIN
+            down = np.flatnonzero((high[:-1] >= self.ring) & (high[1:] < self.ring))
+            if len(down):
+                knots = ([0, np.clip(s[down[-1]], 0.04, 0.9), 1], [0, BAND, 1])
+            else:
+                knots = ([0, 1], [0.5, 1]) if high[0] < self.ring else ([0, 1], [0, 0.26])
+        else:
+            knots = ([0, 1], list(straight))
+        chunk[2] = (chunk[2][0], np.stack([chunk[2][1][:, 0], np.interp(chunk[2][1][:, 1], *knots)], 1))
+        if self.round:
+            whole = unit((chunk[0] - [0, CHIN + 0.12, HEAD_Z]) / np.array([0.1, 0.125, 0.115]) ** 2)
+            chunk[1] = unit(chunk[1] * (1 - self.round) + whole * self.round)
+        return p
+
     def clump(self, path, width, strands=3, fan=1.0, **how):
         """A lock of several strands that start together, lie side by side and end apart, none as long as the next."""
         path = np.asarray(path, float)

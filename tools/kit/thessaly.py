@@ -441,58 +441,82 @@ def outfit():
 
 
 def hair():
-    """Drawn back to one high ponytail, a little off the middle, that swings to her left; six broad points in front."""
-    h = Hair("hair:thessaly", 5, round=0.75, ring=0.168).cap(0.006)
+    """
+    Drawn back to one high ponytail, a little off the middle, that falls in a long bow to her left. Few large locks,
+    each thin at both ends, one lying over the next.
+    """
+    h = Hair("hair:thessaly", 5, round=0.72, ring=0.168).cap(0.006)
     h.skins = []
-    for k in range(4):
+    for k in range(6):
+        tail = k > 3
         p = h.part.atlas.patch(200, 520).fill(HAIR)
-        p.shade(lambda u, v: 0.90 + 0.12 * smooth(0.0, 0.4, v))
-        side = 0.15 + 0.03 * k
-        tone(p, [[(0, 0), (side, 0), (side * 0.8, 0.5), (side * 1.5, 1), (0, 1)]], (0.76,) * 3)
-        a = 0.36 + 0.09 * k
-        pen(p, [[(a, 0.12), (a + 0.05, 0.5), (a + 0.02, 0.85)], [(a + 0.27, 0.42), (a + 0.24, 0.7), (a + 0.16, 0.97)]], 5, (0.66,) * 3)
+        p.shade(lambda u, v, tail=tail: 0.88 + 0.14 * smooth(0.0, 0.4, v) + (0.10 * smooth(0.55, 1.0, v) if tail else 0))
+        # One dark side that narrows and widens like a brush stroke, and lines that run with the lock into its tip.
+        side = 0.13 + 0.025 * (k % 4)
+        tone(p, [[(0, 0), (side, 0), (side * 0.7, 0.35), (side * 1.25, 0.7), (side * 1.7, 1), (0, 1)]], (0.74,) * 3)
+        a = 0.30 + 0.05 * (k % 3)
+        pen(p, [[(a, 0.10), (a + 0.03, 0.45), (a - 0.01, 0.92)], [(a + 0.12, 0.44), (a + 0.09, 0.75), (a + 0.02, 0.98)]], 5, (0.64,) * 3)
 
         def shine(u, v, k=k):
-            saw = lambda x: 2 * np.abs(x - np.floor(x + 0.5))
-            up, down = 0.008 + 0.022 * saw(u * 5.3 + 0.31 * k), 0.008 + 0.034 * saw(u * 4.1 + 0.23 * k) ** 1.6
-            d = v - (0.36, 0.38, 0.40, 0)[k]
-            if k == 3:  # the band is broken: some locks have none
-                return u * 0
-            return smooth(1.08, 0.94, np.where(d < 0, -d / up, d / down)) * smooth(0.05, 0.07, u) * smooth(0.47, 0.45, u)
+            # Slivers of light, pointed at both ends, that follow the lock; together they make a broken ring.
+            out = u * 0
+            drops = {0: ((0.15, 0.030, 0.07), (0.215, 0.036, 0.16), (0.285, 0.040, 0.10), (0.35, 0.034, 0.19)), 1: ((0.17, 0.036, 0.10), (0.24, 0.040, 0.18), (0.31, 0.034, 0.08)), 2: ((0.20, 0.036, 0.15), (0.27, 0.040, 0.09), (0.335, 0.034, 0.17)), 3: (),
+                     4: ((0.27, 0.05, 0.22), (0.37, 0.03, 0.12)), 5: ((0.22, 0.035, 0.15),)}[k]
+            for at, half, long in drops:
+                mid = 0.36 if k < 4 else 0.30
+                d = (v - mid) / np.where(v < mid, long * 0.35, long)
+                wide = half * np.clip(1 - np.abs(d), 0, 1) ** 0.8
+                out = np.maximum(out, smooth(0.004, -0.004, np.abs(u - at) - wide) * (np.abs(d) < 1))
+            return out
 
         h.skins.append(p.shine(shine))
-    r = h.rng
-    big = dict(thick=0.3, tip=0.012, sides=6, belly=0.42)
     tie = np.array([0.016, CHIN + 0.226, -0.094])
-    # Drawn back to the tie from all round, in broad bands.
+    # Drawn back to the tie: each lock comes to a point at the hairline and lies over the one below.
     for m in (-1, 1):
-        for a, w in ((36, 0.022), (54, 0.024), (74, 0.025), (96, 0.025), (120, 0.026), (146, 0.026), (170, 0.022)):
+        for i, (a, w) in enumerate(((172, 0.026), (146, 0.031), (118, 0.033), (90, 0.033), (64, 0.031), (42, 0.026))):
             low = float(hairline(a))
-            q = [scalp(m * a, low + 0.002, 0.004), scalp(m * (a + (180 - a) * 0.22), low + (0.215 - low) * 0.45, 0.0135), scalp(m * (a + (180 - a) * 0.55), low + (0.215 - low) * 0.82, 0.0145), tie + [m * 0.004, -0.004, 0.012]]
-            h.lock(q, w, raw=True, tip=0.4, root=0.7, thick=0.26, n=12, belly=0.4)
-    for a in (-30, -10, 10, 30):
-        h.lock([(a, 0.187, 0.004), (a * 1.2, 0.228, 0.014), (180 - a * 1.5, 0.232, 0.013), (180 - a * 0.6, 0.216, 0.018)], 0.025, tip=0.5, root=0.6, thick=0.28)
-    # The tail: up out of the ring, over, and away to her left in a long S.
-    spine = spline(tie + np.array([[0, 0, 0], [0.020, 0.052, -0.022], [0.075, 0.052, -0.062], [0.150, -0.040, -0.092], [0.195, -0.180, -0.100], [0.250, -0.310, -0.105], [0.370, -0.400, -0.120]]), 8)
-    w = h.chain("tail", spine, stiff=6.0, gravity=0.12, drag=0.5, radius=0.03)
-    t = unit(np.gradient(spine, axis=0))
-    # Five locks that part on the way down, no two ending together.
-    whole, h.round = h.round, 0.25
-    for i, (x, z, long, wide, flick) in enumerate((
-        (0.2, 0.2, 1.0, 0.038, (0.03, 0.01, 0)), (1.0, 0.3, 0.74, 0.034, (0.13, 0.07, 0.01)), (-0.9, 0.3, 0.88, 0.036, (-0.10, -0.05, 0.01)),
-        (-0.2, -0.9, 0.62, 0.034, (-0.02, -0.02, -0.06)), (-1.5, -0.2, 0.60, 0.022, (-0.17, -0.03, -0.01)),
-    )):
-        u = np.linspace(0, long, 9)
-        at = np.stack([np.interp(u * 7, np.arange(8), spine[:, k]) for k in range(3)], -1)
-        d = np.stack([np.interp(u * 7, np.arange(8), t[:, k]) for k in range(3)], -1)
-        across = unit(np.cross(d, [0, 0, 1.0]) + 1e-6)
-        deep = np.cross(d, across)
-        swell = np.interp(u, [0, 0.12, 0.35, 0.7, 1], [0.012, 0.034, 0.046, 0.036, 0.016])[:, None]
-        h.lock(at + across * x * swell + deep * z * swell * 0.8 + np.array(flick) * (u**2)[:, None], wide, raw=True, weights=w, tip=0.012, root=0.36, belly=0.38, n=20, thick=0.42, sides=6)
-    # One lock comes forward over her left shoulder.
-    fore = spline(tie + np.array([[0, 0, 0], [0.036, 0.036, -0.004], [0.090, -0.010, 0.012], [0.122, -0.120, 0.045], [0.132, -0.210, 0.110], [0.128, -0.300, 0.215], [0.108, -0.400, 0.262], [0.118, -0.480, 0.268]]), 6)
-    h.lock(fore, 0.024, raw=True, weights=h.chain("fore", fore, stiff=9.0, gravity=0.1, drag=0.6, radius=0.02), tip=0.012, root=0.4, belly=0.4, n=20, thick=0.45, sides=6, skin=1)
+            lift = 0.0015 * (i % 2)
+            q = [scalp(m * a, low + 0.001, 0.003), scalp(m * (a + (180 - a) * 0.20), low + (0.215 - low) * 0.42, 0.0125 + lift), scalp(m * (a + (180 - a) * 0.52), low + (0.215 - low) * 0.80, 0.0150 + lift), tie + [m * 0.004, -0.002, 0.010]]
+            h.blade(q, w, raw=True, root=0.25, belly=0.5, tip=0.35, thick=0.22, cup=0.30, skin=(3, 1, 3, 2, 3, 0)[i], fine=2.2, n=16, sides=8)
+    for i, a in enumerate((-32, 32, -11, 11)):
+        h.blade([(a, 0.187, 0.004), (a * 1.2, 0.228, 0.014), (180 - a * 1.5, 0.232, 0.014 + 0.001 * i), (180 - a * 0.6, 0.216, 0.018)], 0.028, root=0.3, belly=0.5, tip=0.4, thick=0.22, cup=0.25, skin=3, n=16, sides=8)
+    # The tail: up out of the ring in a round bow, over, and down to her left, its end turned out.
+    spine = spline(tie + np.array([[0, 0, 0], [0.018, 0.046, -0.018], [0.066, 0.074, -0.046], [0.126, 0.040, -0.074], [0.166, -0.060, -0.094], [0.180, -0.190, -0.104], [0.208, -0.315, -0.110], [0.292, -0.412, -0.120], [0.412, -0.440, -0.130]]), 9)
+    w = h.chain("tail", spine, stiff=4.2, gravity=0.12, drag=0.42, radius=0.03)
+    fine = spline(spine, 60)
+    ft = unit(np.gradient(fine, axis=0))
+    flat = unit(np.cross(ft, [0.25, 0, 1.0]))  # away from the inside of the bow
+    across = np.cross(flat, ft)
+    body = np.interp(np.linspace(0, 1, 60), [0, 0.08, 0.25, 0.5, 0.75, 1], [0.022, 0.031, 0.044, 0.047, 0.040, 0.026])
+    whole, h.round = h.round, 0.0
+
+    def fall(angle, start, end, wide, off=0.62, turn=0.0, flick=(0, 0, 0), skin=4, **how):
+        """A lock of the tail, `angle` round it (0 on its outside), from `start` to `end` of the way down."""
+        u = np.linspace(start, end, 10)
+        b = np.radians(angle + turn * (u - start) / (end - start))
+        pick = lambda q: np.stack([np.interp(u * 59, np.arange(60), q[:, k]) for k in range(3)], -1)
+        round_ = pick(flat) * np.cos(b)[:, None] + pick(across) * np.sin(b)[:, None]
+        r = np.interp(u * 59, np.arange(60), body)
+        s = (u - start) / (end - start)
+        at = pick(fine) + round_ * (r * off)[:, None] + np.array(flick) * (s**2.2)[:, None]
+        n = how.pop("n", 26)
+        h.blade(at, wide, raw=True, weights=w, up=spline(round_, n), n=n, skin=skin, straight=how.pop("straight", (0, 1)), **{"root": 0.28, "belly": 0.36, "thick": 0.5, "cup": 0.45, **how})
+
+    # The heart of it, then five large locks round it that part on the way down, no two ending together.
+    fall(0, 0.0, 0.92, 0.040, off=0.0, skin=5, thick=0.8, cup=0.0, root=0.5, n=32)
+    fall(180, 0.0, 0.66, 0.040, turn=30, flick=(-0.085, -0.055, 0.0), skin=5, root=0.45, n=32)
+    fall(-95, 0.0, 0.80, 0.042, turn=40, flick=(-0.060, -0.075, -0.045), root=0.45, n=30)
+    fall(95, 0.0, 0.88, 0.042, turn=-40, flick=(-0.075, -0.090, 0.045), root=0.45, n=30)
+    fall(-20, 0.0, 1.0, 0.042, turn=-15, flick=(0.02, 0.03, 0.0), root=0.45, n=44)
+    fall(35, 0.02, 0.72, 0.032, off=0.8, turn=25, flick=(0.110, 0.045, 0.02), root=0.4)
+    # Three thin ones that stray.
+    fall(-60, 0.1, 0.62, 0.010, off=1.0, turn=-30, flick=(0.085, 0.0, -0.03), skin=5, n=18, sides=6)
+    fall(150, 0.2, 0.80, 0.010, off=1.0, turn=20, flick=(-0.13, -0.06, 0.02), skin=5, n=18, sides=6)
+    fall(70, 0.4, 0.98, 0.009, off=0.9, turn=0, flick=(-0.02, -0.11, 0.05), skin=5, n=16, sides=6)
     h.round = whole
+    # One lock comes forward over her left shoulder.
+    fore = spline(tie + np.array([[0, 0, 0], [0.036, 0.036, -0.004], [0.090, -0.010, 0.012], [0.122, -0.120, 0.045], [0.132, -0.210, 0.110], [0.128, -0.300, 0.215], [0.108, -0.400, 0.262], [0.122, -0.490, 0.266]]), 6)
+    h.blade(fore, 0.021, raw=True, weights=h.chain("fore", fore, stiff=7.0, gravity=0.1, drag=0.55, radius=0.02), root=0.3, belly=0.45, n=30, thick=0.45, skin=1, straight=(0, 1))
     # The brass ring.
     ringed = h.part.atlas.patch(120, 60).fill(GOLD)
     up = unit(np.array([0.1, 0.75, -0.55]))
@@ -500,25 +524,25 @@ def hair():
     fore = np.cross(side, up)
     a = np.linspace(0, math.tau, 17)[:-1]
     h.part.tube(np.stack([tie + up * 0.010 + side * 0.0245 * math.cos(b) + fore * 0.0245 * math.sin(b) for b in a]), 0.0110, ringed, "head", loop=True, up=up, flat=0.6)
-    # The fringe: six broad points, none as long as the next, from a parting on her left.
-    for a, end, wd, bend, off, skin in ((-60, 0.060, 0.024, -5, 0.018, 1), (-40, 0.108, 0.024, -12, 0.021, 0), (-15, 0.130, 0.019, -7, 0.024, 3), (4, 0.112, 0.025, -7, 0.025, 2), (26, 0.128, 0.018, 9, 0.022, 3), (48, 0.076, 0.036, 8, 0.018, 0)):
-        h.lock([(a * 0.35 + 8, 0.232, 0.006), (a * 0.78 + 3, 0.212, 0.026), (a + bend * 0.3, 0.165, 0.031), (a + bend, end + 0.022, 0.5 * (0.03 + off)), (a + bend * 1.6, end, off)], wd, n=16, root=0.35, skin=skin, **{**big, "belly": 0.5})
-    for a, end, bend in ((-24, 0.126, 6), (18, 0.124, 7)):
-        h.lock([(a * 0.4 + 8, 0.232, 0.008), (a * 0.8, 0.208, 0.030), (a, 0.16, 0.034), (a + bend, end, 0.029)], 0.008, n=12, root=0.4, **big)
-    # Two loose locks at the jaw, one longer; short wisps at the nape.
-    for m, end in ((-1, 0.012), (1, 0.026)):
-        h.lock([(m * 40, 0.224, 0.007), (m * 62, 0.18, 0.026), (m * 69, 0.115, 0.027), (m * 66, 0.045, 0.022), (m * 60, end, 0.020)], 0.019, n=18, root=0.4, **big)
-        h.lock([(m * 52, 0.215, 0.007), (m * 72, 0.17, 0.022), (m * 80, 0.11, 0.024), (m * 82, 0.062, 0.030)], 0.013, n=12, root=0.4, **big)
-        for a, e in ((150, -0.002), (168, 0.008)):
-            h.lock([(m * a, 0.075, 0.006), (m * a, 0.035, 0.010), (m * (a + 4), e, 0.018)], 0.012, n=8, root=0.6, **big)
+    # The fringe, from a parting on her left: large locks that lie over each other and end in a point, each with a
+    # slighter one beside it.
+    for a, end, wd, bend, off, skin in ((-60, 0.052, 0.027, -8, 0.018, 1), (-37, 0.100, 0.029, -13, 0.021, 0), (-12, 0.124, 0.026, -11, 0.024, 2), (11, 0.118, 0.024, -8, 0.026, 1), (30, 0.112, 0.024, 11, 0.022, 2), (50, 0.066, 0.034, 10, 0.018, 0)):
+        h.blade([(a * 0.3 + 8, 0.2335, 0.006), (a * 0.74 + 4, 0.212, 0.027), (a, 0.166, 0.032), (a + bend * 0.8, end + 0.024, 0.5 * (0.031 + off)), (a + bend * 2, end, off)], wd, n=24, root=0.25, belly=0.48, thick=0.24, cup=0.34, skin=skin, fine=1.35)
+    for a, end, wd, bend, off in ((-50, 0.082, 0.010, -4, 0.024), (-24, 0.112, 0.010, 7, 0.029), (1, 0.104, 0.009, 7, 0.029), (22, 0.128, 0.010, 9, 0.029), (40, 0.090, 0.010, 14, 0.026)):
+        h.blade([(a * 0.35 + 8, 0.232, 0.008), (a * 0.8, 0.208, 0.030), (a, 0.164, 0.035), (a + bend, end, off)], wd, n=14, root=0.25, belly=0.45, thick=0.4, skin=3, fine=1.3, sides=6)
+    # A long lock before each ear that bends in at the jaw, a shorter one behind it; soft points at the nape.
+    for m, end in ((-1, -0.006), (1, 0.014)):
+        h.blade([(m * 40, 0.226, 0.007), (m * 62, 0.18, 0.027), (m * 71, 0.115, 0.029), (m * 70, 0.055, 0.026), (m * 66, end + 0.010, 0.024)], 0.0205, n=28, root=0.25, belly=0.42, thick=0.3, cup=0.3, skin=1, fine=1.4)
+        h.blade([(m * 52, 0.215, 0.007), (m * 74, 0.17, 0.023), (m * 84, 0.105, 0.026), (m * 90, 0.050, 0.036)], 0.013, n=20, root=0.25, thick=0.3, skin=3, fine=1.4)
+        for a, e, b in ((140, 0.012, 6), (156, -0.010, 10), (172, 0.000, -8)):
+            h.blade([(m * a, 0.085, 0.004), (m * a, 0.045, 0.010), (m * (a + b), e, 0.020)], 0.013, n=10, root=0.3, thick=0.35, skin=3, sides=8)
     # Loose hair breaks the outline: at the crown, over the ears, under the tie.
     for q, wd in (
-        ([(34, 0.222, 0.006), (54, 0.226, 0.016), (74, 0.206, 0.026), (86, 0.176, 0.036)], 0.0085),
-        ([(-40, 0.220, 0.006), (-62, 0.222, 0.016), (-84, 0.196, 0.028), (-94, 0.160, 0.040)], 0.0095),
-        ([(-70, 0.205, 0.008), (-88, 0.170, 0.020), (-98, 0.120, 0.034), (-104, 0.076, 0.050)], 0.0100),
-        ([(74, 0.200, 0.008), (92, 0.160, 0.022), (100, 0.112, 0.036), (112, 0.080, 0.056)], 0.0090),
-        ([(150, 0.110, 0.006), (156, 0.070, 0.018), (150, 0.030, 0.030), (140, -0.004, 0.046)], 0.0090),
-        ([(-160, 0.100, 0.006), (-158, 0.060, 0.018), (-150, 0.024, 0.030), (-138, 0.000, 0.044)], 0.0085),
+        ([(34, 0.222, 0.006), (54, 0.228, 0.017), (76, 0.206, 0.030), (92, 0.170, 0.046)], 0.0085),
+        ([(-40, 0.220, 0.006), (-62, 0.224, 0.016), (-86, 0.196, 0.030), (-98, 0.152, 0.046)], 0.0095),
+        ([(-72, 0.200, 0.008), (-90, 0.165, 0.021), (-101, 0.112, 0.036), (-104, 0.062, 0.056)], 0.0100),
+        ([(150, 0.110, 0.006), (156, 0.070, 0.018), (150, 0.030, 0.030), (138, -0.012, 0.050)], 0.0090),
+        ([(-160, 0.100, 0.006), (-158, 0.060, 0.018), (-150, 0.024, 0.030), (-136, -0.008, 0.048)], 0.0085),
     ):
-        h.lock(q, wd, n=12, root=0.4, skin=3, **big)
+        h.blade(q, wd, n=14, root=0.25, thick=0.4, skin=3, fine=1.3, sides=6)
     return h
