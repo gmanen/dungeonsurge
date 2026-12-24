@@ -429,15 +429,15 @@ one hex map in axial coordinates. Pure
 geometry; the run rules and the client both read it. Everything is exported
 from `run/api.ts`.
 
-| File          | What                                                                                                          |
-| ------------- | ------------------------------------------------------------------------------------------------------------- |
-| `outline.ts`  | The outlines a template can have, their worn walls, and whether a floor is sturdy (no one-hex pinch).         |
-| `scenes.ts`   | `sceneSpots`: every place in a room where a scene fits.                                                       |
-| `generate.ts` | `generateDungeon(content, territory, rng)`: plan, layout, props, monster groups.                              |
-| `sight.ts`    | `isWalkable`, `seesHex`, `litHexes`, `visibleHexes`, `memberHexes` (standing members' world hexes).           |
-| `query.ts`    | `mapBounds`, `roomAt`, `corridorHexes`, `wallHexes`, `propAt`.                                                |
-| `lookup.ts`   | Per-map caches: a WeakMap keyed by `map.floor` (floor, walls, rooms), props rebuilt when `map.props` changes. |
-| `cells.ts`    | Hexes packed into numbers, and `lineIsClear`: the steps of `hexLine`, without allocating.                     |
+| File          | What                                                                                                                                                            |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `outline.ts`  | The outlines a template can have, their worn walls, and whether a floor is sturdy (no one-hex pinch). Walls never wear deep into a room's front (`FRONT_BITE`). |
+| `scenes.ts`   | `sceneSpots`: every place in a room where a scene fits.                                                                                                         |
+| `generate.ts` | `generateDungeon(content, territory, rng)`: plan, layout, props, monster groups.                                                                                |
+| `sight.ts`    | `isWalkable`, `seesHex`, `litHexes`, `visibleHexes`, `memberHexes` (standing members' world hexes).                                                             |
+| `query.ts`    | `mapBounds`, `roomAt`, `corridorHexes`, `wallHexes`, `propAt`.                                                                                                  |
+| `lookup.ts`   | Per-map caches: a WeakMap keyed by `map.floor` (floor, walls, rooms), props rebuilt when `map.props` changes.                                                   |
+| `cells.ts`    | Hexes packed into numbers, and `lineIsClear`: the steps of `hexLine`, without allocating.                                                                       |
 
 ### Generation
 

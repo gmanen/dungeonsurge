@@ -468,6 +468,15 @@ describe("how a biome lays out its places", () => {
 describe("outlines of rooms", () => {
   it("an outline has some floor, and its blocks run upwards", () => {
     fires((d) => (d.shapes[0].rock = d.shapes[0].floor), "has no floor");
+    // A corner on the camera's side: two arms along the back walls.
+    fires(
+      (d) =>
+        (d.shapes[0].floor = [
+          { q: { from: -9, to: 0 }, r: { from: 0, to: 3 }, s: { from: -9, to: 9 } },
+          { q: { from: -3, to: 0 }, r: { from: 0, to: 9 }, s: { from: -9, to: 9 } },
+        ]),
+      "out of its front",
+    );
     fires((d) => (d.shapes[0].floor[0].q = { from: 3, to: 0 }), "q runs from 3 down to 0");
   });
 

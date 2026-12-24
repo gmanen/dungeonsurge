@@ -1,5 +1,5 @@
 import type { MaterialCount } from "../schemas/index.ts";
-import { holdsFurniture, shapeHexes } from "../outline.ts";
+import { FRONT_BITE, frontBite, holdsFurniture, shapeHexes } from "../outline.ts";
 import type { Checker } from "./context.ts";
 
 /**
@@ -170,7 +170,12 @@ export const checkRuns: Checker = ({ c, err, ids }) => {
           err(`shapes.${s.id}: ${axis} runs from ${part[axis].from} down to ${part[axis].to}`);
       }
     }
-    if (shapeHexes(s, 0).length === 0) err(`shapes.${s.id}: has no floor`);
+    const hexes = shapeHexes(s, 0);
+    if (hexes.length === 0) err(`shapes.${s.id}: has no floor`);
+    else if (frontBite(hexes) > FRONT_BITE)
+      err(
+        `shapes.${s.id}: rock takes a bite ${frontBite(hexes)} hexes deep out of its front, where only the dark would show; put it at the back`,
+      );
   }
 
   // Scenes.
