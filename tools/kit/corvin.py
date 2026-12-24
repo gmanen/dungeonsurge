@@ -9,7 +9,7 @@ import math
 
 import numpy as np
 
-from body import CHIN, HEAD_Z, SHOULDER, WRIST, FINGERS, PALM, arm, arm_radius, arm_z, hand, head_point, on_torso, ring, shell, sleeve, trouser, trunk
+from body import CHIN, HEAD_Z, SHOULDER, WRIST, FINGERS, PALM, arm, arm_radius, arm_z, hand, head_point, on_torso, ring, shell, sleeve, trouser, trunk, with_legs
 from boneclothes import closed, middle_of, swinging
 from drawn import COOL, blur, folds, hung, pen, tone, under, wedge
 from hair import Hair, scalp
@@ -236,12 +236,9 @@ def robe(s):
 
     def low(p_):
         k = smooth(0.94, 0.52, p_[:, 1]) * (0.80 + 0.10 * smooth(-0.08, 0.10, p_[:, 2]))
-        side = smooth(-0.17, 0.17, p_[:, 0])
         # Behind, the hem goes with the shin, or the foot that is lifted would come through.
-        shin = 0.94 * smooth(0.56, 0.36, p_[:, 1]) * smooth(0.06, -0.08, p_[:, 2])
-        k = k * (1 - shin)
-        shin = shin * 0.96
-        return {"hips": np.maximum(1 - k - shin, 0), "leftUpperLeg": k * side, "rightUpperLeg": k * (1 - side), "leftLowerLeg": shin * side, "rightLowerLeg": shin * (1 - side)}
+        shin = 0.94 * smooth(0.72, 0.38, p_[:, 1]) * smooth(0.08, -0.09, p_[:, 2])
+        return with_legs(p_[:, 0], k * (1 - shin), shin * 0.96, 0.22)
 
     first = len(s.part.chunks)
     s.part.sheet(q, 0.007, p, low, away=middle_of(q), lining_patch=s.plain(LINING), closed=True)

@@ -124,6 +124,20 @@ def shell(part, y, off, patch, uv=(0, 0, 1, 1), cols=37, weights=trunk, span=(-m
     return p
 
 
+def with_legs(x, thigh, shin, soft):
+    """Weights for a long skirt: shares that go with the thighs and with the shins, from right to left over `soft`.
+
+    A point follows four bones at most, and hips, two thighs and two shins are five: the weakest would be left out, now
+    one and now another, and the cloth tears where that changes. So where a point goes with the shins, each half
+    follows its own thigh only, and none in the middle.
+    """
+    side = smooth(-soft, soft, x)
+    both = 1 - smooth(0.0, 0.10, shin)
+    left = thigh * (side * both + smooth(0.0, soft, x) * (1 - both))
+    right = thigh * ((1 - side) * both + smooth(0.0, -soft, x) * (1 - both))
+    return {"hips": np.maximum(1 - left - right - shin, 0), "leftUpperLeg": left, "rightUpperLeg": right, "leftLowerLeg": shin * side, "rightLowerLeg": shin * (1 - side)}
+
+
 def on_torso(a, y, off=0.0):
     """A place on the torso, and its frame: side, up, out."""
     p = torso(a, y, off)
