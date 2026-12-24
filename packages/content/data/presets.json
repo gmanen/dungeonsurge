@@ -66,6 +66,7 @@
       "skin": "#f6d3b8",
       "eyes": "#3f78c8",
       "parts": {
+        "who": "elin",
         "hair": "bob",
         "face": "bright",
         "ears": "round",
@@ -371,7 +372,14 @@
       "hairColor": "#a8d4f0",
       "skin": "#f8dcc8",
       "eyes": "#4aa8e0",
-      "model": "isolde"
+      "parts": {
+        "who": "isolde",
+        "hair": "long",
+        "face": "calm",
+        "ears": "round",
+        "legs": "#2f3856",
+        "boots": "#8c98a4"
+      }
     },
     "level": 12,
     "jobs": ["adventurer", "mage"],

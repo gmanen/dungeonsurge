@@ -704,6 +704,26 @@ The earlier look is still in the data: take `"who": "hale"` out of `hale` in `co
 - **Close cloth needs a higher share of the thigh** (0.97 in front) than a wide
   robe (0.84), or the knee comes through it in every stride.
 
+### What Isolde taught
+
+- **Fur is a thick roll under five rows of short pointed locks.** Each row starts a little further round the roll, in
+  three close greys, and only the lowest row has a clear outline.
+- **Pale is a matter of what stands next to it.** By a lamp a white boot glows: fur and boots are painted a middle
+  cool grey, and read as white beside the navy.
+- **An open coat is held by something,** here a chain from one end of the fur to the other.
+- **Long straight hair hangs on three chains side by side** and shares their weights across, so that it moves as one
+  sheet. Locks before the shoulders need more gravity and little stiffness, or they stand off the chest.
+- **Calm is a level brow over a heavy lid.** Brows that come down towards the nose look angry at the game's distance.
+
+### What Elin taught
+
+- **What lies on a skirt is cut from the same function as the skirt** (`skirt_at(a, t, off)`), a finger's breadth
+  further out and with the same weights: an apron then has the skirt's folds and never sinks into it.
+- **One sign, once, and large.** The sun is on the bib and nowhere else on the clothes; the shield has its own.
+- **Undyed is a colour too:** a grey brown linen keeps her apart from Maren's cream, and lets the straw yellow speak.
+- **A headscarf follows the head to the nape,** its folds run to the knot, and it stands off the hair at the sides.
+  The hair under it starts at its edge.
+
 ### Long cloth on somebody who sits
 
 A skirt that hangs on the thighs stands up like a board when they do, and one that goes with the shins shows them.
