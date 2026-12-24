@@ -5,7 +5,8 @@ Surge. Read it before you touch a character's look.
 
 Status: third version, 24 December 2026, from research, a shading test on
 Isolde, the first rebuild of Brakk and eight rounds on Thessaly, the reference.
-Thessaly awaits Guillaume's approval; until then nothing here is final. Where
+Guillaume approved her on 24 December 2026: she is the model for every other
+character. Where
 "What Thessaly taught" differs from an older section, it wins. Lines marked _(practice)_ are
 ordinary modelling practice we have not sourced or tested here.
 
@@ -81,8 +82,8 @@ and 190 at the closest zoom. A face is 12 to 30 pixels. So:
 
 The colour and light of step 7 in the picture above were accepted by Guillaume
 as a good base on 23 December 2026. The shader in the game follows it, and
-Brakk is being rebuilt from our own parts as the reference; he awaits
-Guillaume's verdict.
+Brakk was rebuilt from our own parts to try it. This Brakk is in the game for
+now (Guillaume, 24 December 2026) and gets a remodel in Thessaly's style.
 
 ![Brakk before and now](images/brakk-before-and-now.jpg)
 
