@@ -610,6 +610,19 @@ Magister Corvin (`tools/kit/corvin.py`) is the second person made like Thessaly,
 
 His earlier look is still in the data: take `"who": "corvin"` out of `wizard-storm` in `presets.json` and he wears the shared parts again.
 
+### What Maren taught
+
+Maren (`tools/kit/maren.py`) is short and broad beside the other two: a bell with a round bun on top, cream with a marigold shawl. Outline and main colour were settled before the first drawing, so that no two companions share both.
+
+- **A point follows four bones at most.** A long skirt asks for five: hips, two thighs, two shins. The weakest is dropped, now one and now another, and the cloth tears where that changes. `with_legs()` in `body.py` shares it out safely; use it for every long skirt.
+- **Test a stray mark with a loud colour.** Paint lining, stockings and boots pink, green and blue for one build. It shows at once which part comes through; guessing cost three rounds.
+- **A skirt falls over a petticoat.** `drape_on` puts a bell under it that is not in the game. Blender gives the hang, and a few pleats at chosen places are pressed in afterwards, painted and shaped alike.
+- **Knitting is a ridge and a pen line.** Each cable is a low ridge in the shape and a column of slanting stitches in the paint. Few and big: fine ones turn grey at fight distance.
+- **Evenly spaced ornaments** go by the length of the hem, not by the columns of the net, which lie closer in the folds.
+- **A braid** is three tubes round one ring, each a third of a turn behind the last. Nine turns round a head read as a braid, thirteen as a rope.
+
+The earlier look is still in the data: take `"who": "maren"` out of `maren` in `companions.json`.
+
 ### Small files
 
 Character files travel squeezed: `tools/kit/squeeze.py` packs them when they are built (`pack.py` and `pack-character.py` call it), and `scene/models/squeezed.ts` unpacks them in the browser before anything reads them. Nine tenths of a file was mesh numbers; written as steps from one point to the next and deflated, all files together went from 40.2 to 9.3 MB. Points move by at most 0.025 mm. No other tool can open a squeezed file: take it apart with `unsqueeze`, or build it with `container(gltf, bytes(out))` alone in `pack.py`.
