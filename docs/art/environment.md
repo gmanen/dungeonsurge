@@ -75,6 +75,8 @@ Each step hides the faults of the one after it, so go in this order.
 - What no lamp reaches is a dim brown (`dark.up` and `dark.side` of the look), lit a little
   from above on the left, so that every block still has a shape. About half of a room as
   seen on screen should lie between 10% and 25% brightness; the haze outside stays dark.
+- In the dark, the tones of neighbouring blocks differ more than in the light (`BLOCKS` in
+  `lamplight.ts`), or a wall out of the light is one flat shape.
 - About one slab in five is broken. A crack never crosses a joint.
 - There are three floors, and a room names its own (`floor` in `rooms.json`).
   Slabs: halls and corridors, laid with care. Cobbles: where people worked and

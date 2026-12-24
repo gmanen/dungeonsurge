@@ -1,11 +1,11 @@
 /**
- * The way back up: what is left of a winding stair, under the hole in the roof
+ * The way back up: what is left of a stair, under the hole in the roof
  * that it came down from.
  */
 import { moss, stain, type PropModel } from "./scenery.ts";
 
 export const STAIRS_UP: PropModel = {
-  angled: 0,
+  angled: -0.95,
   daylight: 1.7,
   build(b) {
     b.worn("stair");
