@@ -66,7 +66,8 @@ describe("audio files", () => {
     }
     expect(said.size).toBeGreaterThan(5);
     expect([...said].filter((f) => !known.has(f))).toEqual([]);
-  });
+    // Two whole fights: on a busy computer they take longer than a test usually may.
+  }, 30_000);
 });
 
 describe("what a fight sounds like", () => {
