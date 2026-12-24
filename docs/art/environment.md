@@ -26,6 +26,18 @@ all of it, beginning with "What a biome is made of".
 - Compare numbers, not only impressions. Aimed at, inside the room: 35 to 40%
   of the pixels below 10% brightness, about 5% above 45%, red about twice blue.
 
+## What a frame costs
+
+- A dungeon has far more pieces than are ever in view. `scene/standing.ts` keeps their places and
+  leaves out what is far from the picture before three.js looks at it, so nothing in the place's
+  group may move by itself. What does move (rats, flames) must have `frustumCulled = false` and
+  move the instances inside it.
+- Walls and floors go through `Soup`, which lets triangles share the corners that are the same in
+  every number. A colour or a texture coordinate that differs a little at every triangle for no
+  visible reason undoes that: about one corner in five is left.
+- Compare speed in a full fight at the lowest quality, both versions at the same moment, and show
+  that a change leaves the picture alone by drawing one frozen moment with it and without.
+
 ## Order of work
 
 Each step hides the faults of the one after it, so go in this order.

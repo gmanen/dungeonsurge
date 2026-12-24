@@ -5,6 +5,7 @@
  * wall, and at its corners the blocks reach round in turn, as masons do.
  */
 import {
+  BufferAttribute,
   BufferGeometry,
   Color,
   InterleavedBuffer,
@@ -52,9 +53,55 @@ export class Soup {
     data[i + 11] = share;
   }
 
+  /**
+   * Points that are the same in every number become one that its triangles share: the picture is
+   * the same, and the graphics card works each out once instead of once a triangle.
+   */
+  private shareCorners(): { data: Float32Array<ArrayBuffer>; index: Uint32Array<ArrayBuffer> } {
+    const { SIZE } = Soup;
+    const data = this.data.slice(0, this.points * SIZE);
+    const bits = new Uint32Array(data.buffer);
+    const index = new Uint32Array(this.points);
+    let slots = 16;
+    while (slots < this.points * 2) slots *= 2;
+    /** Which point is in a slot, plus one: 0 is an empty one. */
+    const table = new Uint32Array(slots);
+    let kept = 0;
+    for (let i = 0; i < this.points; i++) {
+      const from = i * SIZE;
+      // Where it is and one way it faces tell nearly all apart.
+      let hash = 0;
+      for (let k = 0; k < 4; k++) {
+        hash = Math.imul(hash ^ bits[from + k]!, 0x9e3779b1);
+        hash ^= hash >>> 15;
+      }
+      let slot = hash & (slots - 1);
+      for (; ; slot = (slot + 1) & (slots - 1)) {
+        const there = table[slot]!;
+        if (there === 0) {
+          // What is kept never lies behind what is still to be read.
+          bits.copyWithin(kept * SIZE, from, from + SIZE);
+          index[i] = kept++;
+          table[slot] = kept;
+          break;
+        }
+        const at = (there - 1) * SIZE;
+        let k = 0;
+        while (k < SIZE && bits[at + k] === bits[from + k]) k++;
+        if (k === SIZE) {
+          index[i] = there - 1;
+          break;
+        }
+      }
+    }
+    return { data: data.slice(0, kept * SIZE), index };
+  }
+
   build(shared = false): BufferGeometry {
     const g = new BufferGeometry();
-    const buffer = new InterleavedBuffer(this.data.slice(0, this.points * Soup.SIZE), Soup.SIZE);
+    const { data, index } = this.shareCorners();
+    g.setIndex(new BufferAttribute(index, 1));
+    const buffer = new InterleavedBuffer(data, Soup.SIZE);
     g.setAttribute("position", new InterleavedBufferAttribute(buffer, 3, 0));
     g.setAttribute("normal", new InterleavedBufferAttribute(buffer, 3, 3));
     g.setAttribute("uv", new InterleavedBufferAttribute(buffer, 2, 6));

@@ -40,6 +40,7 @@ import {
 import { CORNER_WEBS, FALLEN_BLOCKS } from "./models/wear.ts";
 import { loadWorn, wornLoaded } from "./models/worn.ts";
 import { layWall, Soup, type FaceEnd } from "./masonry.ts";
+import { Standing } from "./standing.ts";
 import { tracks } from "./paths.ts";
 import type { FogField } from "./shade.ts";
 import { scatter } from "./shapes.ts";
@@ -167,7 +168,7 @@ export interface PropPlacement {
 }
 
 export interface Place {
-  readonly group: Group;
+  readonly group: Standing;
   /** What plain painted things are drawn with. */
   readonly plain: Material;
   /** Stands these props in place of the ones there. */
@@ -646,7 +647,7 @@ export function buildPlace(
   /** Walls that something hangs on: their tops have not come down. */
   whole: ReadonlySet<HexKey> = new Set(),
 ): Place {
-  const group = new Group();
+  const group = new Standing();
   const { look: style } = look.biome;
   const isFloor = (h: Hex) => floor.has(hexKey(h));
   const roomOf = roomsByHex(look.rooms);
