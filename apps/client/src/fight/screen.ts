@@ -40,7 +40,6 @@ export interface FightScreenOptions {
 const CLOSER = 1.3;
 const FOLLOW = 0.75;
 const CENTRE: Hex = { q: 0, r: 0 };
-const ROOM = { floorColor: 0xa89d94, wallColor: 0xa0958e };
 
 export function openFightScreen(options: FightScreenOptions): FightScreen {
   const { content, root, renderer, mixer, choice } = options;
@@ -52,7 +51,7 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
   const encounter = index.encounters.get(choice.encounter)!;
   const place = index.arenas.get(encounter.arena)!;
   const modelOf = (prop: string) => index.props.get(prop)?.model ?? "";
-  const room = buildSetting(stage, modelOf, encounter, place, ROOM);
+  const room = buildSetting(stage, modelOf, encounter, place, index.biomes.get(place.biome)!);
   const party: readonly CharacterBuild[] = choice.party;
 
   const host = h("div", { class: "arena-host" });

@@ -348,6 +348,21 @@ describe("biomes", () => {
     expect(issuesFor((d) => (d.biomes[0].corridorWidth = 3)).length).toBeGreaterThan(0);
     expect(issuesFor((d) => delete d.biomes[0].corridorWidth).join(" ")).toContain("corridorWidth");
   });
+  it("a biome says what it looks like: its light, its stone, what stands and lies about", () => {
+    const look = (change: (look: any) => void, where: string) =>
+      expect(issuesFor((d) => change(d.biomes[0].look)).join(" ")).toContain(where);
+    expect(issuesFor((d) => delete d.biomes[0].look).join(" ")).toContain("look");
+    look((l) => delete l.light.lamp.blue, "light.lamp");
+    look((l) => (l.dark.up.red = -1), "dark.up");
+    look((l) => delete l.dark.haze, "dark.haze");
+    look((l) => (l.wall.stone = "cheese"), "wall.stone");
+    look((l) => (l.wall.course = 0), "wall.course");
+    look((l) => (l.wall.tints = []), "wall.tints");
+    look((l) => (l.floor = "lava"), "look.floor");
+    look((l) => (l.corridors = []), "corridors");
+    look((l) => (l.dressing.webs = 2), "dressing.webs");
+    look((l) => (l.gate.sills = []), "gate.sills");
+  });
 });
 
 describe("exploring", () => {

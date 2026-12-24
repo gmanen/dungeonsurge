@@ -89,7 +89,7 @@ export function createWorldView(
   const { hud, view, fog } = stage;
   const index = indexContent(content);
   const map = start.map;
-  const biome = index.biomes.get(map.biome);
+  const biome = index.biomes.get(map.biome) ?? content.biomes[0]!;
 
   // --- the place ----------------------------------------------------------------
 
@@ -101,7 +101,7 @@ export function createWorldView(
     floor,
     map.props.map((p) => ({ model: index.props.get(p.prop)?.model ?? "", hex: p.hex })),
   );
-  const found = recesses(floor, inRooms, new Set(hung));
+  const found = recesses(floor, inRooms, new Set(hung), biome.look.corridors);
   const opened = [...placed, ...found];
   const drawn = new Set([...floor, ...opened.map((r) => hexKey(r.hex))]);
   const rock = rockAround(drawn);
@@ -121,8 +121,7 @@ export function createWorldView(
     drawn,
     rock,
     {
-      floorColor: colorNumber(biome?.floorColor, THEME.floor),
-      wallColor: colorNumber(biome?.wallColor, THEME.wall),
+      biome,
       rooms: Object.values(map.rooms).map((r) => ({
         hexes: [
           ...r.hexes,

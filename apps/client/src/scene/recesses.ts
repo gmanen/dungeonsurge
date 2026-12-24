@@ -30,14 +30,6 @@ const APART = 4;
 /** And between two that hold the same. */
 const ALIKE_APART = 16;
 
-/** What a corridor has. The others belong to one room, or need a tall wall. */
-export const CORRIDOR_KINDS = [
-  "candle-recess",
-  "saint-recess",
-  "fallen-recess",
-  "watch-recess",
-] as const satisfies readonly (keyof typeof RECESS_MODELS)[];
-
 /** The next hex straight away from the camera. */
 const behind = (h: Hex): Hex => {
   const p = hexToPixel(h, 1);
@@ -61,12 +53,14 @@ export function placedRecesses(
 
 /**
  * Where a place has recesses. `rooms`: the floor that belongs to rooms, which
- * have none. `taken`: walls something hangs on.
+ * have none. `taken`: walls something hangs on. `kinds`: what stands in them, the
+ * biome's `corridors`.
  */
 export function recesses(
   floor: ReadonlySet<HexKey>,
   rooms: ReadonlySet<HexKey>,
   taken: ReadonlySet<HexKey>,
+  kinds: readonly string[],
 ): Recess[] {
   const isFloor = (h: Hex) => floor.has(hexKey(h));
   const fits: Array<{ hex: Hex; front: HexKey; roll: number }> = [];
@@ -90,8 +84,8 @@ export function recesses(
     const near = new Set(
       found.filter((r) => hexDistance(r.hex, hex) < ALIKE_APART).map((r) => r.model),
     );
-    const fresh = CORRIDOR_KINDS.filter((k) => !near.has(k));
-    const from = fresh.length > 0 ? fresh : CORRIDOR_KINDS;
+    const fresh = kinds.filter((k) => !near.has(k));
+    const from = fresh.length > 0 ? fresh : kinds;
     const model = from[Math.floor(scatter(hex.q, hex.r, 92) * from.length)] as string;
     found.push({ hex, front, model });
   }

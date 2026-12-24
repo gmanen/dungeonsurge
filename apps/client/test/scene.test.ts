@@ -43,13 +43,19 @@ import {
   pickParts,
 } from "../src/scene/models/kit.ts";
 import { RECESS_MODELS } from "../src/scene/models/recesses.ts";
-import { CORRIDOR_KINDS, placedRecesses, recesses } from "../src/scene/recesses.ts";
+import { placedRecesses, recesses } from "../src/scene/recesses.ts";
 import { unsqueeze } from "../src/scene/models/squeezed.ts";
 import { chanceLook, FIRST_LOOK } from "../src/wardrobe/looks.ts";
 import { isHeld } from "../src/scene/models/gear.ts";
 import { HAIR_STYLES, WORN_MODELS } from "../src/scene/models/humanoid.ts";
-import { LITTER } from "../src/scene/models/wear.ts";
-import { PROP_MODELS, UNKNOWN_PROP, WALL_DRESSING } from "../src/scene/models/props.ts";
+import { DRESSING } from "../src/scene/models/dressing.ts";
+import { LITTER, WALL_TOPS, WALL_WEAR } from "../src/scene/models/wear.ts";
+import {
+  FLOOR_DRESSING,
+  PROP_MODELS,
+  UNKNOWN_PROP,
+  WALL_DRESSING,
+} from "../src/scene/models/props.ts";
 import { BOOKS, SceneryBuilder, type PropModel } from "../src/scene/models/scenery.ts";
 import { packedIn, readWorn } from "../src/scene/models/worn.ts";
 import { floorSlab } from "../src/scene/textures.ts";
@@ -267,14 +273,15 @@ describe("recesses in corridors", () => {
   it("open into rock beside a corridor, apart from each other, and lead nowhere", () => {
     const content = loadContent();
     const models = new Set<string>();
+    const kinds = content.biomes[0]!.look.corridors;
     for (let seed = 1; seed <= 12; seed++) {
       const { map } = generateDungeon(content, "upper-warrens", createRng(seed));
       const floor = new Set(map.floor);
       const rooms = new Set(Object.values(map.rooms).flatMap((r) => r.hexes));
       const hung = new Set(map.props.map((p) => hexKey(p.hex)).filter((k) => !floor.has(k)));
-      const found = recesses(floor, rooms, hung);
+      const found = recesses(floor, rooms, hung, kinds);
       expect(found.length).toBeGreaterThan(2);
-      expect(recesses(floor, rooms, hung)).toEqual(found);
+      expect(recesses(floor, rooms, hung, kinds)).toEqual(found);
       for (const [i, { hex, front, model }] of found.entries()) {
         models.add(model);
         expect(floor.has(hexKey(hex)) || hung.has(hexKey(hex))).toBe(false);
@@ -287,7 +294,7 @@ describe("recesses in corridors", () => {
           expect(hexDistance(hex, other.hex)).toBeGreaterThan(3);
       }
     }
-    expect([...models].sort()).toEqual([...CORRIDOR_KINDS].sort());
+    expect([...models].sort()).toEqual([...kinds].sort());
   });
 });
 
@@ -385,6 +392,22 @@ describe("looks", () => {
     expect(b.empty).toBe(false);
   });
 
+  it("everything a biome's look names is there", () => {
+    const has = (known: object, names: readonly string[]) =>
+      expect(names.filter((name) => !(name in known))).toEqual([]);
+    for (const { look } of loadContent().biomes) {
+      const { wall, wear, tops, litter, floor } = look.dressing;
+      has(DRESSING, [...wall, ...wear, ...tops, ...litter, ...floor]);
+      has(DRESSING, [...look.gate.stumps, ...look.gate.sills]);
+      has(PROP_MODELS, [look.gate.pier]);
+      has(RECESS_MODELS, look.corridors);
+    }
+    // Two pieces of the same name would hide each other.
+    const parts = [WALL_DRESSING, WALL_WEAR, WALL_TOPS, LITTER, FLOOR_DRESSING];
+    const names = parts.flatMap((models) => Object.keys(models));
+    expect(new Set(names).size).toBe(names.length);
+  });
+
   it("every shaped prop a model asks for is in the file, and small enough", () => {
     const { buffer } = Uint8Array.from(
       readFileSync(new URL("../public/props/worn.glb", import.meta.url)),
@@ -401,7 +424,7 @@ describe("looks", () => {
       for (let i = 0; i < (model.variants ?? 1); i++) model.build(b, i);
       model.used?.(b);
     }
-    for (const model of [...WALL_DRESSING, ...LITTER]) model.build(b, 0);
+    for (const model of Object.values(DRESSING)) model?.build(b, 0);
     expect([...props.keys()].sort()).toEqual([...asked].sort());
     for (const [name, parts] of props) {
       let triangles = 0;

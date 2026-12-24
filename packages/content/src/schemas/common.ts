@@ -43,6 +43,18 @@ export type FigureColors = z.infer<typeof FigureColorsSchema>;
 export type Scaling = z.infer<typeof ScalingSchema>;
 export type Scaled = z.infer<typeof ScaledSchema>;
 export type Attack = z.infer<typeof AttackSchema>;
+export type Stone = z.infer<typeof StoneSchema>;
+export type Light = z.infer<typeof LightSchema>;
 
 /** What a room is paved with. */
 export const FloorSchema = z.enum(["slabs", "cobbles", "broken"]);
+
+/** What a wall can be made of. */
+export const StoneSchema = z.enum(["rock", "rubble"]);
+
+/** What a painted surface's colour is multiplied with: 1 leaves it as painted. */
+export const LightSchema = z.strictObject({
+  red: z.number().nonnegative(),
+  green: z.number().nonnegative(),
+  blue: z.number().nonnegative(),
+});
