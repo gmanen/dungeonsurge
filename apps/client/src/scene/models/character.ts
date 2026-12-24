@@ -693,6 +693,7 @@ function swinging(): (springs: VRMSpringBoneManager | null | undefined, seconds:
 function clear(root: Object3D, skins: readonly Material[], materials: FigureMaterials): void {
   for (const skin of skins) {
     (skin as MeshToonMaterial).map?.dispose();
+    (skin.userData.relief as Texture | undefined)?.dispose();
     skin.dispose();
   }
   materials.body.dispose();

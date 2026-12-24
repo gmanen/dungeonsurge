@@ -845,7 +845,7 @@ Tried on Dame Ysolt and Veska. Detail that is only painted looks drawn on, becau
   2.5 cm: relief. Only dyes, wear and dirt are paint. Never paint a highlight.
 - Relief is a second, grey picture per figure. `Patch.emboss(fn)` takes heights in millimetres, up to 3 either way;
   `relief.quilted`, `mail`, `dents` and `engraved` are ready to use. The shader (`cel.ts`) turns it into flat steps of light,
-  fades it where it would be finer than a pixel or two, and leaves it out at the lowest quality.
+  fades it where it would be finer than a pixel or two, and leaves it out at the two lowest qualities.
 - A scale is a flat plate with a bevelled edge, tilted a little differently from its neighbours. Dents on something that
   small only look like noise.
 - Quilting needs height more than lines: high cushions, stitches and a thin dark seam. `relief.cushions` gives every cushion
