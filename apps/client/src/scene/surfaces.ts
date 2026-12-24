@@ -154,6 +154,26 @@ export function loadSurfaces(renderer: WebGLRenderer, simple: boolean): Surfaces
   };
 }
 
+/** Still, dark water in a relief: what it covers, the wet stone along it, and the light on it. */
+const WATER = /* glsl */ `
+        // Its edge follows the stones, not every grain on them.
+        float dsUnder = vShare - mix(textureLod(uShape, dsUv, 4.0).a, dsShape.a, 0.3);
+        float dsLine = max(fwidth(dsUnder), 0.002);
+        float dsWet = smoothstep(0.0, dsLine, dsUnder);
+        // Stone just out of the water is dark with it.
+        diffuseColor.rgb *= mix(1.0, 0.6, smoothstep(-0.05, -0.035, dsUnder));
+        // One sees a little way down: first the stone through it, then nothing.
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb * vec3(0.5, 1.0, 1.12) + vec3(0.0, 0.006, 0.009), vec3(0.008, 0.024, 0.031), smoothstep(0.1, 0.125, dsUnder)), dsWet);
+        // Light lies on it in long strokes, level to the eye, and broken by the stones.
+        vec2 dsLie = (viewMatrix * vec4(vGround.x, 0.0, vGround.y, 0.0)).xy;
+        float dsRow = dsLie.y * 5.2 + sin(dsLie.x * 1.3) * 0.12;
+        float dsNth = floor(dsRow);
+        float dsAlong = sin(dsLie.x * 1.9 + dsNth * 2.4) + sin(dsLie.x * 3.1 + dsNth * 5.3) * 0.6;
+        float dsThick = 0.13 * smoothstep(0.75, 1.35, dsAlong);
+        float dsGleam = smoothstep(0.0, 0.05, dsThick - abs(fract(dsRow) - 0.5)) * step(0.001, dsThick) * smoothstep(0.02, 0.04, dsUnder) * (1.0 - smoothstep(0.01, 0.03, dsLine));
+        // And a fine bright line where it meets a stone.
+        dsGleam = max(dsGleam, 0.3 * dsWet * (1.0 - smoothstep(dsLine * 1.4, dsLine * 2.4, dsUnder)) * (1.0 - smoothstep(0.008, 0.02, dsLine)));`;
+
 /**
  * Lays a surface over a material that `FogField.patch` has already been
  * through. With `depth` (in scene units) the relief has real depth: what
@@ -167,15 +187,21 @@ export interface Laying {
   grain?: { relief: Relief; times: number };
   /** Lies over another floor: by the geometry's `share`, its high stones show last and its joints first give way. */
   over?: boolean;
+  /**
+   * Water stands in it, up to the geometry's `share` of the relief's height: it
+   * fills the joints first, then covers what lies low.
+   */
+  water?: boolean;
 }
 
 export function lay<M extends MeshStandardMaterial | MeshLambertMaterial>(
   material: M,
   relief: Relief,
   deep: IUniform<number>,
-  { depth = 0, grain, over = false }: Laying = {},
+  { depth = 0, grain, over = false, water = false }: Laying = {},
 ): M {
   const fog = material.onBeforeCompile;
+  const shared = over || water;
   const key = material.customProgramCacheKey();
   material.onBeforeCompile = (shader, renderer) => {
     fog.call(material, shader, renderer);
@@ -189,18 +215,18 @@ export function lay<M extends MeshStandardMaterial | MeshLambertMaterial>(
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
-        `#include <common>\nvarying vec2 vSurface;${over ? "\nattribute float share;\nvarying float vShare;" : ""}`,
+        `#include <common>\nvarying vec2 vSurface;${shared ? "\nattribute float share;\nvarying float vShare;" : ""}`,
       )
       .replace(
         "#include <begin_vertex>",
-        `#include <begin_vertex>\nvSurface = uv;${over ? "\nvShare = share;" : ""}`,
+        `#include <begin_vertex>\nvSurface = uv;${shared ? "\nvShare = share;" : ""}`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
         `#include <common>
         varying vec2 vSurface;
-        ${over ? "varying float vShare;" : ""}
+        ${shared ? "varying float vShare;" : ""}
         uniform sampler2D uColor;
         uniform sampler2D uShape;
         uniform float uDepth;
@@ -251,7 +277,14 @@ export function lay<M extends MeshStandardMaterial | MeshLambertMaterial>(
             ? `vec4 dsGrain = textureGrad(uGrain, dsUv * uTimes, dsX * uTimes, dsY * uTimes);
         diffuseColor.rgb *= 0.9 + dsGrain.a * 0.2;`
             : ""
-        }`,
+        }
+        ${water ? WATER : ""}`,
+      )
+      .replace(
+        "#include <emissivemap_fragment>",
+        water
+          ? "totalEmissiveRadiance += dsGleam * vec3(0.018, 0.075, 0.072);"
+          : "#include <emissivemap_fragment>",
       )
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = dsShape.b;")
       .replace(
@@ -263,11 +296,12 @@ export function lay<M extends MeshStandardMaterial | MeshLambertMaterial>(
           float k = most > 0.0 ? inversesqrt(most) : 0.0;
           vec2 slope = dsShape.xy * 2.0 - 1.0;
           ${grain ? "slope += (dsGrain.xy * 2.0 - 1.0) * 0.12;" : ""}
+          ${water ? "slope *= 1.0 - dsWet;" : ""}
           normal = normalize(t * k * slope.x + b * k * slope.y + dsN * sqrt(max(0.05, 1.0 - dot(slope, slope))));
         }`,
       );
   };
   material.customProgramCacheKey = () =>
-    `${key}-laid-${depth > 0 ? "deep" : "flat"}${grain ? "-grain" : ""}${over ? "-over" : ""}`;
+    `${key}-laid-${depth > 0 ? "deep" : "flat"}${grain ? "-grain" : ""}${over ? "-over" : ""}${water ? "-water" : ""}`;
   return material;
 }

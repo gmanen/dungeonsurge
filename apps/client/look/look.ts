@@ -134,6 +134,7 @@ document.body.append(stage.canvas);
 const place = stage.buildPlace(floor, rockAround(floor), {
   floorColor: color(biome.floorColor),
   wallColor: color(biome.wallColor),
+  pools: props.filter((p) => p.model === "still-water").map((p) => p.hex),
   // `?floor=cobbles`: any floor for any room.
   rooms: [
     {

@@ -236,30 +236,16 @@ export const STORIES: Readonly<Record<string, PropModel>> = {
         });
     },
   },
-  /** Water come up between the slabs. Footprints go in; none come out. */
+  /** What lies round water that has come up between the slabs (the floor itself holds the water). Footprints go in; none come out. */
   "still-water": {
     angled: 0,
     build(b) {
-      b.add("plain", patch(1.56, 0.007, 1.2), "#2b2a2a");
-      b.add("plain", patch(1.45, 0.012, 1.2), "#17242a");
-      // The caps' light lies on it in long strokes.
-      for (const [x, z, long, turn] of [
-        [-0.5, -0.55, 0.62, 0.12],
-        [-0.2, -0.34, 0.34, 0.05],
-        [0.62, -0.42, 0.5, -0.1],
-        [0.36, 0.2, 0.26, 0.08],
-      ] as const)
-        b.add("glow", patch(1, 0, 3 + x), "#27504f", {
-          at: [x, 0.017, z],
-          scale: [long, 1, 0.035],
-          turn: [0, turn, 0],
-        });
       stones(b, 9, 1.75, 0.12, 311);
       moss(b, 312, [-1.2, 0.012, 0.8], 0.6);
       moss(b, 313, [1.3, 0.012, -0.6], 0.5);
       for (let i = 0; i < 6; i++) {
         const side = i % 2 ? 1 : -1;
-        const far = 1.1 + i * 0.36;
+        const far = 1.75 + i * 0.36;
         for (const [ahead, wide, deep] of [
           [0, 0.062, 0.1],
           [0.15, 0.05, 0.05],

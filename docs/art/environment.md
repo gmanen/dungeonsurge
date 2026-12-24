@@ -63,6 +63,10 @@ Each step hides the faults of the one after it, so go in this order.
 - Where two floors meet, the later one runs out over the other by its own
   height, so its last stones lie among the others and no seam shows.
 - What looks the same each time it is seen, like a grate, comes once in a room.
+- Water is part of the floor, never a sheet laid on it (`WATER` in `surfaces.ts`). It
+  has a level in the floor's own relief: the joints fill first, then the slabs that
+  have sunk, and the stones make its edge. One sees the stones through the shallow
+  part. A few level strokes of light, in the colour of the lamp near it, say "wet".
 - A zigzag of wall hexes is built as one straight wall. The rules still count
   in hexes, so check people at walls and in corners after changing it.
 

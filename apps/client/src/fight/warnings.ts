@@ -13,6 +13,8 @@ import type { Placed } from "./renderer.ts";
 
 /** The edge's width, in world pixels: of a small blow, and of a big one. */
 const EDGE = [3.8, 6] as const;
+/** The width of the ring of a move that harms nobody. */
+const HELP = 2.5;
 const SHADE = 0x1a0806;
 /** The whole inside lights up this long before the blow lands (seconds). */
 const LAST = 0.25;
@@ -31,6 +33,8 @@ export interface Warning {
   whole: number;
   color: number;
   hostile: boolean;
+  /** A monster's move for its own side: no danger to anybody. */
+  help: boolean;
   big: boolean;
 }
 
@@ -79,6 +83,24 @@ function fewer(rays: readonly DangerRay[]): DangerRay[] {
   return kept;
 }
 
+type Pair = readonly [number, number];
+
+/** A straight piece of an edge, with the way inwards; `joined` when it goes on from the one before. */
+interface Piece {
+  a: Pair;
+  b: Pair;
+  long: number;
+  n: Pair;
+  joined: boolean;
+}
+
+/** The way inwards at a corner between two pieces, so long that both keep their width; very sharp ones are cut. */
+function corner(n: Pair, m: Pair): Pair {
+  const [x, y] = [n[0] + m[0], n[1] + m[1]];
+  const k = 1 / Math.max(0.7, (x * x + y * y) / 2);
+  return [x * k, y * k];
+}
+
 export function createWarnings(pen: GroundPen) {
   /** The ground of each blow, worked out again only when it changes: a monster turns with its target for a while. */
   const known = new Map<UnitId, { key: string; danger: Danger | null; used: boolean }>();
@@ -100,6 +122,23 @@ export function createWarnings(pen: GroundPen) {
     }
     entry.used = true;
     return entry.danger;
+  }
+
+  /** What a monster does for its own side strikes nobody: one thin ring that spreads, up to the walls. */
+  function drawHelp(danger: Danger | null, w: Warning): void {
+    const ink = { color: w.color, alpha: 0.85 * Math.min(1, (1 - w.t) * 4) };
+    if (!danger) return pen.ring(w.at, (0.4 + 0.8 * w.t) * UNIT, HELP, ink);
+    const { rays, from } = danger;
+    rays.forEach((a, i) => {
+      const b = rays[(i + 1) % rays.length]!;
+      const [da, db] = [a.limit * w.t, b.limit * w.t];
+      if (da > a.edge || db > b.edge) return;
+      const at = (angle: number, d: number) => ({
+        x: (from.x + Math.cos(angle) * d) * UNIT,
+        y: (from.y + Math.sin(angle) * d) * UNIT,
+      });
+      pen.line(at(a.angle, da), at(b.angle, db), HELP, ink);
+    });
   }
 
   function drawGround(danger: Danger, w: Warning): void {
@@ -159,32 +198,60 @@ export function createWarnings(pen: GroundPen) {
     }
 
     // The edge, its outer side exactly where the danger ends, or at the foot of the wall.
-    run = 0;
+    const pieces: Piece[] = [];
+    let joined = false;
     for (const [i, j] of sides) {
       const [ra, rb] = [rays[i]!, rays[j]!];
       const [a, b] = [p(i, ra.edge), p(j, rb.edge)];
       const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      // A leap from a corner to what lies behind it is cover, drawn below.
       if (long < 0.01) continue;
-      if (Math.abs(rb.angle - ra.angle) < 0.004 && Math.abs(ra.edge - rb.edge) > 0.3) continue;
-      const next = run + long / UNIT;
-      const n: [number, number] = [-(b[1] - a[1]) / long, (b[0] - a[0]) / long];
-      const [wa, wb] = [width * press(run * 1.6, 1), width * press(next * 1.6, 1)];
-      run = next;
-      pen.fill(
-        [...a, ...b, b[0] + n[0] * wb, b[1] + n[1] * wb, a[0] + n[0] * wa, a[1] + n[1] * wa],
-        { color, alpha: 0.95 },
-      );
-      // A dark line along its inner side, to tell it from a floor lit as brightly.
-      const [ia, ib] = [wa + width * 0.4, wb + width * 0.4];
-      pen.fill(
-        [
-          ...[a[0] + n[0] * wa, a[1] + n[1] * wa, b[0] + n[0] * wb, b[1] + n[1] * wb],
-          ...[b[0] + n[0] * ib, b[1] + n[1] * ib, a[0] + n[0] * ia, a[1] + n[1] * ia],
-        ],
-        { color: SHADE, alpha: 0.6 },
-      );
+      // A leap from a corner to what lies behind it is cover, drawn below.
+      if (Math.abs(rb.angle - ra.angle) < 0.004 && Math.abs(ra.edge - rb.edge) > 0.3) {
+        joined = false;
+        continue;
+      }
+      pieces.push({ a, b, long, n: [-(b[1] - a[1]) / long, (b[0] - a[0]) / long], joined });
+      joined = true;
     }
+    if (joined && pieces[0]) pieces[0].joined = true;
+    run = 0;
+    const edge = pieces.map((piece, i) => {
+      const before = piece.joined ? pieces.at(i - 1)! : piece;
+      const after = pieces[(i + 1) % pieces.length]!;
+      const start = run;
+      run += piece.long / UNIT;
+      return {
+        ...piece,
+        // Neighbours share their corners, inside and out.
+        ma: corner(before.n, piece.n),
+        mb: corner(piece.n, after.joined ? after.n : piece.n),
+        wa: width * press(start * 1.6, 1),
+        wb: width * press((i + 1 === pieces.length && after.joined ? 0 : run) * 1.6, 1),
+      };
+    });
+    /** A band along the edge, from `from` to `to` of its width inwards, and as much again as `more`. */
+    const band = (
+      from: number,
+      to: number,
+      more: number,
+      ink: { color: number; alpha: number },
+    ) => {
+      for (const { a, b, ma, mb, wa, wb } of edge) {
+        const [a0, a1] = [wa * from, wa * to + more];
+        const [b0, b1] = [wb * from, wb * to + more];
+        pen.fill(
+          [
+            ...[a[0] + ma[0] * a0, a[1] + ma[1] * a0, b[0] + mb[0] * b0, b[1] + mb[1] * b0],
+            ...[b[0] + mb[0] * b1, b[1] + mb[1] * b1, a[0] + ma[0] * a1, a[1] + ma[1] * a1],
+          ],
+          ink,
+        );
+      }
+    };
+    // A dark line on either side, to tell it from a floor lit as brightly.
+    band(0, 0, -width * 0.3, { color: SHADE, alpha: 0.6 });
+    band(1, 1, width * 0.4, { color: SHADE, alpha: 0.6 });
+    band(0, 1, 0, { color, alpha: 0.95 });
     for (const [a, b] of danger.covers) {
       const [start, end] = [
         { x: a.x * UNIT, y: a.y * UNIT },
@@ -228,7 +295,8 @@ export function createWarnings(pen: GroundPen) {
   return {
     draw(id: UnitId, w: Warning): void {
       const danger = groundOf(id, w);
-      if (danger) drawGround(danger, w);
+      if (w.help) drawHelp(danger, w);
+      else if (danger) drawGround(danger, w);
       // Meant for one, wherever they go: a ring closing on them.
       else if (w.spot)
         pen.ring(w.spot, (0.5 + 0.5 * (1 - w.t)) * UNIT, EDGE[0], { color: w.color, alpha: 0.95 });
