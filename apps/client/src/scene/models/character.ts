@@ -615,7 +615,6 @@ export async function loadCharacter(
       root.getWorldPosition(here);
       carry(here, seconds);
       if (!settled || here.distanceTo(seen) > 2) vrm.springBoneManager?.reset();
-      else carry(here, seconds);
       settled = true;
       seen.copy(here);
       swing(vrm.springBoneManager, seconds);
