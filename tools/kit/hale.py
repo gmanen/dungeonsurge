@@ -128,11 +128,12 @@ def gate(p, u, v, r=0.085):
 # --- the shoulders ------------------------------------------------------------------------------------------
 
 
-def plate(s, p, r, start, end, side=68, flare=0.10, thick=0.007, point=9, seed=0, off=(0.0, -0.012, 0.0)):
+def plate(s, p, r, start, end, side=68, flare=0.10, thick=0.007, point=9, seed=0, off=(0.0, -0.012, 0.0), follow=35):
     """One rigid plate on the shoulder, over the arm from `start` to `end` degrees: 0 is straight up, 90 straight out.
 
     Two nearly flat sides meet in a crease along the arm, so that the shade breaks along a line. Beyond 90 degrees
-    it goes on straight down the arm. The lower edge comes to a point.
+    it goes on straight down the arm. The lower edge comes to a point. `follow`: how much of the arm's turn, in
+    hundredths, it goes along with. The lower a plate, the more, so that they slide under each other.
     """
     u, t = np.meshgrid(np.linspace(-1, 1, 25), np.linspace(0, 1, 11))
     phi = side * D * u * (1 - 0.13 * np.abs(2 * t - 1) ** 5)
@@ -144,27 +145,28 @@ def plate(s, p, r, start, end, side=68, flare=0.10, thick=0.007, point=9, seed=0
     a = np.minimum(a, math.pi / 2)
     x, y, z = q * np.sin(a) * np.cos(phi), q * np.cos(a) * np.cos(phi) - r * over, q * np.sin(phi)
     points = s.hang(np.stack([x, y, z], -1) + np.asarray(off))
+    bone = s.follower(follow)
     centre = s.hang(np.array([[-0.02, -0.03 - r * max(0.0, math.radians((start + end) / 2 - 90)), 0.0]]))[0]
-    s.part.sheet(points, thick, p, "leftUpperArm", away=centre, lining_patch=s.plain(LEATHER_DARK))
-    s.rim(points[-1], 0.0048, s.plain(STEEL_WORN, "metal"), "leftUpperArm", loop=False, up=(1, 0.4, 0))
+    s.part.sheet(points, thick, p, bone, away=centre, lining_patch=s.plain(LEATHER_DARK))
+    s.rim(points[-1], 0.0048, s.plain(STEEL_WORN, "metal"), bone, loop=False, up=(1, 0.4, 0))
     return points, centre
 
 
-def rivets(s, points, centre, at, r=0.0085):
+def rivets(s, points, centre, at, r=0.0085, follow=35):
     for row, col in at:
         q = points[row, col]
         up = unit(q - centre)
         side = unit(np.cross(up, [0, 0, 1.0]))
-        s.knob(q + up * 0.001, np.stack([side, np.cross(up, side), up]), r, s.plain(STEEL_WORN, "metal"), "leftUpperArm")
+        s.knob(q + up * 0.001, np.stack([side, np.cross(up, side), up]), r, s.plain(STEEL_WORN, "metal"), s.follower(follow))
 
 
 def shoulders(s):
     # The sword arm: three plates that lie over each other, the uppermost the largest and the only one engraved.
     m = s.part.mark()
-    for r, start, end, side, seed in ((0.112, 106, 146, 60, 2.0), (0.130, 66, 108, 66, 4.0)):
+    for r, start, end, side, seed, follow in ((0.112, 106, 146, 60, 2.0, 70), (0.130, 66, 108, 66, 4.0, 50)):
         p = bevel(s.patch(700, 260, STEEL))
         nicks(p, [(0.30, 0.90, 0.02, -0.10), (0.72, 0.92, -0.03, -0.12)])
-        plate(s, p, r, start, end, side, flare=0.15, seed=seed)
+        plate(s, p, r, start, end, side, flare=0.15, seed=seed, follow=follow)
     p = bevel(s.patch(1000, 620, STEEL))
     gate(p, 0.5, 0.62, 0.105)
     for k in (0.17, 0.80):
@@ -175,7 +177,7 @@ def shoulders(s):
     only(s, m, right=True)
     # The shield arm: a cap and one plate under it; the shield does the rest.
     p = bevel(s.patch(600, 220, STEEL))
-    plate(s, p, 0.106, 64, 104, 62, flare=0.13, seed=3.0)
+    plate(s, p, 0.106, 64, 104, 62, flare=0.13, seed=3.0, follow=55)
     p = bevel(s.patch(760, 460, STEEL))
     for k in (0.20, 0.76):
         streak(p, k, 0.14, 0.88, 0.040)

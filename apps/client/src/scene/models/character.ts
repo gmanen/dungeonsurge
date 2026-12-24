@@ -489,6 +489,14 @@ export async function loadCharacter(
     arm: /^(arm|fore|hand)/.test(name) ? ((name.endsWith("R") ? "R" : "L") as "R" | "L") : null,
     upper: name.startsWith("arm"),
   }));
+  // Plates over a shoulder go only part of the way with the arm (`follower` in tools/kit/outfits.py).
+  const plates: Array<{ plate: Object3D; arm: Object3D; hangs: Quaternion; share: number }> = [];
+  vrm.scene.traverse((plate) => {
+    const [, side, share] = /^(left|right)Follow(\d+)$/.exec(plate.name) ?? [];
+    const arm = side && humanoid.getRawBoneNode(`${side}UpperArm` as VRMHumanBoneName);
+    if (arm)
+      plates.push({ plate, arm, hangs: LOWER[side === "left" ? "L" : "R"], share: +share! / 100 });
+  });
   const seen = new Vector3();
   const here = new Vector3();
   let settled = false;
@@ -518,6 +526,8 @@ export async function loadCharacter(
         if (each || handsMoved)
           to.quaternion.copy(from.quaternion).multiply(after).premultiply(before);
       handsMoved = false;
+      for (const { plate, arm, hangs, share } of plates)
+        plate.quaternion.slerpQuaternions(hangs, arm.quaternion, share);
       vrm.expressionManager?.update();
       apart.placed();
       // Set down somewhere else at once: the hair does not fly after it.

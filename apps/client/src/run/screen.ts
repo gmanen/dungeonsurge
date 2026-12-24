@@ -351,7 +351,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
         }),
       ),
       figures: () => figureKeys(session.state),
-      hidden: () => hiddenUnits(session.state, session.visible()),
+      hidden: () => hiddenUnits(session.state, session.visible(), session.explored()),
     });
     replace(fightLayer, view.flash, view.opening, view.bar);
     element.classList.add("is-fighting");
