@@ -64,7 +64,7 @@ import {
 const LANTERN = 0.5;
 
 /** What burns in a lantern whose foot is at a point. */
-function lanternLight(b: SceneryBuilder, [x, y, z]: Triple): void {
+export function lanternLight(b: SceneryBuilder, [x, y, z]: Triple): void {
   b.add("glow", put(ball(0.036, 8), { scale: [1, 1.9, 1] }), "#ffd27a", { at: [x, y + 0.115, z] });
   b.add("glow", put(ball(0.02, 7), { scale: [1, 1.9, 1] }), "#fff4cf", {
     at: [x, y + 0.1, z + 0.02],

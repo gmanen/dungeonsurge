@@ -19,6 +19,7 @@ import {
   type Vector3,
   type WebGLProgramParametersWithUniforms,
 } from "three";
+import type { Hue } from "./models/scenery.ts";
 import type { Tones } from "./tones.ts";
 import { BEAM_TURN } from "./turns.ts";
 
@@ -46,7 +47,7 @@ export interface Shaft {
   spot: IUniform<Vector4>;
   /** How far it moves sideways for each unit of height. */
   lean: IUniform<Vector2>;
-  /** Small lamps on walls: for each its place and reach, then the way its wall faces and how bright it is. */
+  /** Small lamps on walls: for each its place and reach, then the way its wall faces (x, z), with 1 as y for a cold light, and how bright it is. */
   lamps: IUniform<Vector4[]>;
   /** 1 where the finest strokes are drawn too; 0 saves their cost at every point. */
   fine: IUniform<number>;
@@ -61,6 +62,7 @@ interface WallLamp {
   at: readonly [number, number, number];
   radius: number;
   onWall?: readonly [number, number];
+  hue?: Hue | undefined;
 }
 
 /** Lights the small lamps nearest to the middle of the view. */
@@ -74,8 +76,19 @@ export function paintLamps(
   most = LAMPS,
 ): void {
   const near = fires
-    .flatMap(({ at, radius, onWall }) =>
-      onWall ? [{ at, radius, onWall, far: Math.hypot(at[0] - x, at[2] - z) }] : [],
+    .flatMap(({ at, radius, onWall, hue }) =>
+      // One that reaches further counts as nearer.
+      onWall
+        ? [
+            {
+              at,
+              radius,
+              onWall,
+              hue,
+              far: Math.hypot(at[0] - x, at[2] - z) / Math.max(1, radius / 4),
+            },
+          ]
+        : [],
     )
     .sort((a, b) => a.far - b.far);
   // The first one left out is dark, and so is whichever is about to change places with it.
@@ -90,7 +103,12 @@ export function paintLamps(
     }
     const flicker = 0.94 + Math.sin(clock * 9 + lamp.at[0] * 5) * 0.03;
     place.set(...lamp.at, lamp.radius);
-    way.set(lamp.onWall[0], 0, lamp.onWall[1], Math.min(1, (edge - lamp.far) / 2) * flicker);
+    way.set(
+      lamp.onWall[0],
+      lamp.hue === "pale" ? 1 : 0,
+      lamp.onWall[1],
+      Math.min(1, (edge - lamp.far) / 2) * flicker,
+    );
   }
 }
 
@@ -208,15 +226,15 @@ const WALL_LAMPS = /* glsl */ `
       vec3 dsTo = dsPlace.xyz - vec3(vGround.x, vHigh, vGround.y);
       float dsSquare = dot(dsTo, dsTo);
       // Without the finest strokes, its faint glow ends sooner too.
-      if (dsSquare > dsPlace.w * dsPlace.w * mix(2.0, 4.4, uFine) || dot(dsTo, dsWay.xyz) > 0.9) continue;
+      if (dsSquare > dsPlace.w * dsPlace.w * mix(2.0, 4.4, uFine) || dot(dsTo.xz, dsWay.xz) > 0.9) continue;
       float dsAway = sqrt(dsSquare);
-      dsCore = max(dsCore, (1.0 - smoothstep(0.3, 1.0, dsAway)) * dsWay.w);
+      dsCore = max(dsCore, (1.0 - smoothstep(0.3, 1.0, dsAway)) * dsWay.w * (1.0 - dsWay.y));
       // Nothing behind its wall is lit.
-      float dsBefore = smoothstep(-0.9, -0.6, -dot(dsTo, dsWay.xyz));
+      float dsBefore = smoothstep(-0.9, -0.6, -dot(dsTo.xz, dsWay.xz));
       float dsEnd = mix(1.0 - smoothstep(1.2, 2.0, dsSquare / (dsPlace.w * dsPlace.w)), 1.0, uFine);
       vec3 dsWorldForm = (vec4(dsForm, 0.0) * viewMatrix).xyz;
       float dsLevel = max(0.0, dsWorldForm.y);
-      dsFire(dsPlace.w, dsAway, dot(dsWorldForm, dsTo / dsAway), dsBefore, dsWay.w * dsEnd, dsLevel, vec2(0.0));
+      dsFire(dsPlace.w, dsAway, dot(dsWorldForm, dsTo / dsAway), dsBefore, dsWay.w * dsEnd, dsLevel, vec2(0.0, dsWay.y));
     }`;
 
 /** Lights a surface of a place (a Lambert material) this way. Needs `vGround` and `vHigh`. */

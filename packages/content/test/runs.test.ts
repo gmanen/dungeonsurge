@@ -490,6 +490,10 @@ describe("outlines of rooms", () => {
     fires((d) => (d.shapes[0].floor[0].q = { from: 3, to: 0 }), "q runs from 3 down to 0");
   });
 
+  it("a landmark is only for rooms with furniture, whose back corner is always there", () => {
+fires((d) => delete room(d, (r) => r.landmark).furniture, "a landmark needs furniture");
+  });
+
   it("a room's outlines exist and leave its own furniture in place", () => {
     const shaped = (d: Record<string, any>) => room(d, (r) => r.shapes);
     fires((d) => shaped(d).shapes.push("star"), 'unknown shape "star"');

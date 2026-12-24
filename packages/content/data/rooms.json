@@ -239,6 +239,7 @@
       { "prop": "pillar", "at": { "q": 3, "r": -1 } },
       { "prop": "urns", "at": { "q": 5, "r": -5 } }
     ],
+    "landmark": "crypt-stair",
     "encounters": ["crypt-gate"],
     "chest": { "prop": "hoard", "chance": 1 },
     "boss": true,

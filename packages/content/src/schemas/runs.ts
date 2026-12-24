@@ -366,6 +366,11 @@ export const RoomTemplateSchema = z.strictObject({
    * furniture counts from, is `radius` hexes from both back walls.
    */
   shapes: z.array(Id).min(1).optional(),
+  /**
+   * Something huge in the rock behind its back corner, where nothing else lies there. Only drawn:
+   * in the rules it is rock. For rooms with furniture, whose corner is always in its place.
+   */
+  landmark: Id.optional(),
   /** Scenes that fill what its own furniture leaves empty (scenes.json). */
   scenes: z.array(Id).min(1).optional(),
   /** What the room is paved with: the biome's slabs unless it says otherwise. */

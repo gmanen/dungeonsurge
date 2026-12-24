@@ -25,6 +25,7 @@ import { hexFromKey, hexKey, hexNeighbors, type Hex, type HexKey } from "@dungeo
 import { hexToPixel, pixelToHex, type Point } from "../layout.ts";
 import { AWAY } from "./iso.ts";
 import { DRESSING } from "./models/dressing.ts";
+import { LANDMARK_MODELS } from "./models/landmarks.ts";
 import { LOW_PROPS, PROP_MODELS, UNKNOWN_PROP } from "./models/props.ts";
 import { GRATE, GRATE_MODEL, LIT_GRATE_MODEL } from "./models/grate.ts";
 import { RECESS_MODELS, TALL_ARCH } from "./models/recesses.ts";
@@ -146,6 +147,8 @@ export interface PlaceLook {
   }>;
   /** Floor that is a recess in a wall (recesses.ts): nothing hangs in there by chance. */
   recesses?: ReadonlySet<HexKey>;
+  /** Floor under a landmark (landmarks.ts), which brings all that is there. */
+  landmarks?: ReadonlySet<HexKey>;
   /** Floor that lies under a collapse: the walls beside it came down with it. */
   fallen?: ReadonlySet<HexKey>;
   /** Where something stands that one walks round. */
@@ -926,7 +929,8 @@ export function buildPlace(
       const wall = hexFromKey(key);
       if (height < HOLDS) return [];
       return ACROSS.flatMap((_, i) => {
-        if (!isFloor(neighbour(wall, i))) return [];
+        const before = neighbour(wall, i);
+        if (!isFloor(before) || look.landmarks?.has(hexKey(before))) return [];
         const { out } = faceOf(wall, i, isFloor);
         if (Math.cos(out) * AWAY.x + Math.sin(out) * AWAY.y > -0.4) return [];
         return [{ wall, out, a: bent(wall, i, isFloor), b: bent(wall, i + 1, isFloor) }];
@@ -1240,6 +1244,7 @@ export function buildPlace(
       });
     }
     for (const key of floor) {
+      if (look.landmarks?.has(key)) continue;
       const h = hexFromKey(key);
       const p = hexToPixel(h, 1);
       // Something lying at a point of this hex, turned any way.
@@ -1434,7 +1439,11 @@ export function buildPlace(
       const at = new Map(props.map((p) => [hexKey(p.hex), p.model]));
       const tables = new Set([...at].filter(([, m]) => TABLES.has(m)).map(([key]) => key));
       for (const prop of props) {
-        const named = PROP_MODELS[prop.model] ?? RECESS_MODELS[prop.model] ?? UNKNOWN_PROP;
+        const named =
+          PROP_MODELS[prop.model] ??
+          RECESS_MODELS[prop.model] ??
+          LANDMARK_MODELS[prop.model] ??
+          UNKNOWN_PROP;
         const { hex } = prop;
         const p = hexToPixel(hex, 1);
         let model = named;
@@ -1554,7 +1563,8 @@ export function buildPlace(
             "rug",
             "buttress",
           ].includes(kind) &&
-          !RECESS_MODELS[kind]
+          !RECESS_MODELS[kind] &&
+          !LANDMARK_MODELS[kind]
         )
           stand(stands, "contact", (b) => CONTACT.build(b, 0), {
             x: p.x,
