@@ -23,6 +23,7 @@ import {
   type IUniform,
 } from "three";
 import { CEL, type CelKind } from "./cel.ts";
+import { GRAIN_DEPTH, grainPicture, lay, type Grain } from "./grain.ts";
 import type { FogField } from "./shade.ts";
 import { hullNormals, join, paint, put, type Placement } from "./shapes.ts";
 import type { Mood } from "./models/kit.ts";
@@ -41,6 +42,8 @@ export interface PartOptions extends Placement {
   /** False: no dark outline (a mouth, an eye). */
   line?: boolean;
   weights?: Weights;
+  /** Held things only: the relief of what it is made of (grain.ts). */
+  grain?: Grain;
 }
 
 const ATTRIBUTES = [
@@ -59,6 +62,8 @@ export interface FigureInk {
 
 export interface FigureMaterials {
   body: MeshToonMaterial;
+  /** The same, for held things: they have a grain. */
+  held: MeshToonMaterial;
   line: MeshBasicMaterial;
   fade: IUniform<number>;
   /** The edge round it when it is struck: its colour, and how thick. */
@@ -114,6 +119,13 @@ export function figureMaterials(ink: FigureInk, cel: CelKind): FigureMaterials {
     lit,
     cel,
   });
+  const carved = new MeshToonMaterial({
+    vertexColors: true,
+    bumpMap: grainPicture(),
+    bumpScale: GRAIN_DEPTH,
+  });
+  carved.defines = { ...carved.defines, USE_GRAIN: "" };
+  const held = ink.fog.patch(carved, { fade, flat, lit, cel });
   const line = ink.fog.patch(
     new MeshBasicMaterial({
       vertexColors: true,
@@ -127,7 +139,7 @@ export function figureMaterials(ink: FigureInk, cel: CelKind): FigureMaterials {
     },
   );
   const rim = edgePaint(ink, line, { fade, edge }, cel);
-  return { body, line, fade, edge, flat, lit, rim, edges: [] };
+  return { body, held, line, fade, edge, flat, lit, rim, edges: [] };
 }
 
 function dress(geometry: BufferGeometry, color: Paint, options: PartOptions): BufferGeometry {
@@ -163,20 +175,24 @@ function outlined(geometry: BufferGeometry): Float32Array {
 /** Collects the parts of one rigid thing (a sword, a shield). */
 export class PropBuilder {
   private readonly parts: BufferGeometry[] = [];
+  /** The grain of what is painted so, unless a part says otherwise. */
+  grains: ReadonlyMap<Paint, Grain> = new Map();
 
   /** `metals`: the colours that are metal wherever they are used. */
   constructor(private readonly metals: ReadonlySet<Paint> = new Set()) {}
 
   add(geometry: BufferGeometry, color: Paint, options: PartOptions = {}): this {
-    this.parts.push(dress(geometry, color, { metal: this.metals.has(color), ...options }));
+    const flat = dress(geometry, color, { metal: this.metals.has(color), ...options });
+    lay(flat, options.grain ?? this.grains.get(color));
+    this.parts.push(flat);
     return this;
   }
 
   build(materials: FigureMaterials): Group {
-    const geometry = join(this.parts, ATTRIBUTES);
+    const geometry = join(this.parts, [...ATTRIBUTES, ["uv", 2], ["grain", 3]]);
     geometry.setAttribute("hull", new BufferAttribute(outlined(geometry), 3));
     const group = new Group();
-    const mesh = new Mesh(geometry, materials.body);
+    const mesh = new Mesh(geometry, materials.held);
     mesh.castShadow = true;
     const line = new Mesh(geometry, materials.line);
     addEdge(line, materials.rim, materials.edges);
@@ -288,6 +304,7 @@ export class RigBuilder {
       dispose() {
         skeleton.dispose();
         materials.body.dispose();
+        materials.held.dispose();
         materials.line.dispose();
         materials.rim.dispose();
         root.traverse((o: Object3D) => {

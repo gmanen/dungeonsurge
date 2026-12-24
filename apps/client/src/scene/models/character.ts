@@ -697,6 +697,7 @@ function clear(root: Object3D, skins: readonly Material[], materials: FigureMate
     skin.dispose();
   }
   materials.body.dispose();
+  materials.held.dispose();
   materials.line.dispose();
   materials.rim.dispose();
   root.traverse((o) => {

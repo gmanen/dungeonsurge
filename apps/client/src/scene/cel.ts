@@ -13,6 +13,7 @@ import {
   type MeshBasicMaterial,
   type WebGLProgramParametersWithUniforms,
 } from "three";
+import { grainShown } from "./grain.ts";
 import { METAL } from "./models/kit.ts";
 
 /** "gear" is cloth and leather that may have metal on it: what the kit's people wear and hold; "locks" their hair, whose picture says where it shines; "monster" is gear with a cool edge, so that dull bodies show on dark stone. */
@@ -148,6 +149,12 @@ const RELIEF = ShaderChunk.bumpmap_pars_fragment
 		float step_ = max( length( dSTdx * size ), length( dSTdy * size ) );
 		return vec2( dBx, dBy ) * ( 1.0 - smoothstep( 2.0, 4.0, step_ ) );`,
   );
+/** Held things have three reliefs in one picture, and say point by point which is theirs (grain.ts). */
+const GRAIN = RELIEF.replaceAll(
+  /texture2D\( bumpMap, ([^;]+?) \)\.x/g,
+  "dot(texture2D( bumpMap, $1 ).rgb, vGrain)",
+);
+if (!GRAIN.includes("vGrain")) throw new Error("three.js changed its relief: see cel.ts");
 if (!RELIEF.includes("= dFdy( surf_pos") || !RELIEF.includes("step_"))
   throw new Error("three.js changed its relief: see cel.ts");
 
@@ -182,7 +189,7 @@ const METAL_TONES = /* glsl */ `
         float w = 0.012 + fwidth(facing) * 0.5;
         float tone = max(uFlat, smoothstep(0.2 - w, 0.2 + w, facing));
         vec3 steel = paint * mix(vec3(0.24, 0.22, 0.26), vec3(1.25 - 0.4 * min(1.0, paint.g * 2.0)), tone);
-        #if defined( USE_MAP ) && defined( USE_BUMPMAP )
+        #ifdef USE_BUMPMAP
           // Beaten and scaled metal gives the lamp back piece by piece.
           float glint = dot(normal, normalize(normalize(mix(${vec3(KEY)}, toLamp, near)) + geometryViewDir));
           float g = 0.008 + fwidth(glint) * 0.5;
@@ -221,7 +228,11 @@ const RELIEF_TONES = /* glsl */ `
         float fw = 0.015 + fwidth(faced) * 0.5;
         carved *= mix(1.0, mix(0.76, 1.2, smoothstep(0.42 - fw, 0.42 + fw, faced)), near);
         // Cloth stays at one light and one dark side, or its folds break into scraps.
-        carved = mix(1.0, carved, smoothstep(0.6, 0.85, (1.0 - diffuseColor.a) / ${METAL.toFixed(3)}));
+        #ifdef USE_GRAIN
+          carved = mix(1.0, carved, min(1.0, vGrain.r + vGrain.g + vGrain.b));
+        #else
+          carved = mix(1.0, carved, smoothstep(0.6, 0.85, (1.0 - diffuseColor.a) / ${METAL.toFixed(3)}));
+        #endif
         outgoingLight *= carved;
       #endif`;
 
@@ -229,19 +240,26 @@ const RELIEF_TONES = /* glsl */ `
 export function celShader(shader: WebGLProgramParametersWithUniforms, kind: CelKind): void {
   const s = CEL[kind];
   if (metallic(kind)) {
+    shader.uniforms.uGrain = grainShown;
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
-        "#include <common>\nattribute float metal; varying float vMetal;",
+        "#include <common>\nattribute float metal; varying float vMetal;\n#ifdef USE_GRAIN\nattribute vec3 grain; varying vec3 vGrain; uniform float uGrain;\n#endif",
       )
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvMetal = metal;");
+      .replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nvMetal = metal;\n#ifdef USE_GRAIN\nvGrain = grain * uGrain;\n#endif",
+      );
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <common>",
-      "#include <common>\nvarying float vMetal;",
+      "#include <common>\nvarying float vMetal;\n#ifdef USE_GRAIN\nvarying vec3 vGrain;\n#endif",
     );
   }
   shader.fragmentShader = shader.fragmentShader
-    .replace("#include <bumpmap_pars_fragment>", RELIEF)
+    .replace(
+      "#include <bumpmap_pars_fragment>",
+      `#ifdef USE_GRAIN\n${GRAIN}\n#else\n${RELIEF}\n#endif`,
+    )
     .replace("#include <lights_toon_pars_fragment>", PARS)
     .replace("#include <lights_fragment_begin>", LIGHTS)
     .replace(

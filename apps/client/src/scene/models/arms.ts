@@ -4,7 +4,8 @@
  * dented, shafts a little bent, and every band sits on rivets.
  */
 import { BufferAttribute, Vector3, type BufferGeometry } from "three";
-import type { PropBuilder } from "../rig.ts";
+import type { Grain } from "../grain.ts";
+import type { Paint, PropBuilder } from "../rig.ts";
 import { ball, bend, box, loft, lumps, put, ring, tube, type Triple } from "../shapes.ts";
 import {
   BRIGHT,
@@ -18,6 +19,16 @@ import {
   STEEL,
   WOOD,
 } from "./paints.ts";
+
+/** What things of these colours are made of. */
+const MADE: ReadonlyMap<Paint, Grain> = new Map<Paint, Grain>([
+  [DARK_STEEL, "beaten"],
+  [GRAVE_IRON, "beaten"],
+  [WOOD, "wood"],
+  [DARK_WOOD, "wood"],
+  [LEATHER, "hide"],
+  [DARK_LEATHER, "hide"],
+]);
 
 const FORWARD = [Math.PI / 2, 0, 0] as const;
 const between = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -34,18 +45,45 @@ function dented(geometry: BufferGeometry, f: (v: Vector3) => void): BufferGeomet
   return geometry;
 }
 
+/** The head of a nail that looks along y: six cut sides. */
+const rivet = (r: number): BufferGeometry =>
+  loft(
+    [
+      [-0.8, 0.5],
+      [0, 1],
+      [0.8, 0.5],
+    ].map(([y, wide]): Triple[] =>
+      Array.from({ length: 6 }, (_, i): Triple => {
+        const a = (i / 6) * Math.PI * 2;
+        return [
+          Math.sin(a) * r * (wide as number),
+          r * (y as number),
+          Math.cos(a) * r * (wide as number),
+        ];
+      }),
+    ),
+  );
+
 /** One cut through a forged block: where along it, half as wide and high as this, its edges cut off by so much. */
 type Cut = readonly [z: number, wide: number, high: number, cut: number];
 
-/**
- * A block forged along +z. Its four long edges are worn unevenly, and `chips`
- * are gone from it: how far along, at which edge (0 to 3), how long, how deep.
- */
+/** How a forged block is less than even. */
+interface Wear {
+  /** Pieces gone from its long edges: how far along, at which edge (0 to 3), how long, how deep. */
+  chips?: ReadonlyArray<readonly [z: number, edge: number, long: number, deep: number]>;
+  /** How far its sides swell and dip under the hammer. */
+  rough?: number;
+  /** A groove down the middle of the two sides that look along y: from where to where, how deep. */
+  groove?: readonly [from: number, to: number, deep: number];
+  /** The longest step along it. */
+  fine?: number;
+}
+
+/** A block forged along +z, its four long edges worn unevenly. */
 function forged(
   cuts: readonly Cut[],
   salt: number,
-  chips: ReadonlyArray<readonly [z: number, edge: number, long: number, deep: number]> = [],
-  fine = 0.02,
+  { chips = [], rough = 0, groove, fine = 0.02 }: Wear = {},
 ): BufferGeometry {
   const steps: Cut[] = [];
   cuts.forEach((c, i) => {
@@ -63,7 +101,7 @@ function forged(
           if (which === edge) k += deep * Math.max(0, 1 - Math.abs(z - at) / long);
         return Math.min(k, w * 0.9, h * 0.9);
       }) as [number, number, number, number];
-      return [
+      const corners: Triple[] = [
         [-w, h - worn[0], z],
         [-w + worn[0], h, z],
         [w - worn[1], h, z],
@@ -72,6 +110,32 @@ function forged(
         [w - worn[2], -h, z],
         [-w + worn[3], -h, z],
         [-w, -h + worn[3], z],
+      ];
+      if (!rough) return corners;
+      const swell = (x: number, y: number): number =>
+        rough * (0.5 + lumps(z * 38, x * 34 + 7, y * 34 + 3, salt));
+      let deep = 0;
+      if (groove && z > groove[0] && z < groove[1])
+        deep = groove[2] * Math.min(1, (z - groove[0]) / 0.012, (groove[1] - z) / 0.012);
+      const side = (y: number): Triple[] =>
+        [-0.46, -0.2, 0.2, 0.46].map((k): Triple => {
+          const x = k * w * Math.sign(y);
+          return [x, y + Math.sign(y) * (swell(x, y) - (Math.abs(k) < 0.3 ? deep : 0)), z];
+        });
+      const end = (x: number): Triple[] =>
+        [0.33, -0.33].map((k): Triple => {
+          const y = k * h * Math.sign(x);
+          return [x + Math.sign(x) * swell(x, y), y, z];
+        });
+      return [
+        ...corners.slice(0, 2),
+        ...side(h),
+        ...corners.slice(2, 4),
+        ...end(w),
+        ...corners.slice(4, 6),
+        ...side(-h),
+        ...corners.slice(6),
+        ...end(-w),
       ];
     }),
   );
@@ -107,7 +171,11 @@ function grip(p: PropBuilder, from: number, to: number, radius: number, swell = 
   }
   for (const z of [from, to])
     for (const d of [-0.006, 0.004])
-      p.add(ring(radius + 0.006, 0.0042, 10), DARK_LEATHER, { at: [0, 0, z + d], line: false });
+      p.add(tube(radius + 0.0105, radius + 0.0105, 0.0085, 10), DARK_LEATHER, {
+        at: [0, 0, z + d],
+        turn: FORWARD,
+        line: false,
+      });
 }
 
 /**
@@ -116,6 +184,7 @@ function grip(p: PropBuilder, from: number, to: number, radius: number, swell = 
  * ash that was never quite straight.
  */
 export function warHammer(p: PropBuilder, trim: string): void {
+  p.grains = MADE;
   const HEAD = 0.86;
   const across = { at: [0, 0, HEAD], turn: [0, Math.PI / 2, 0] } as const;
   const crook = (z: number): number =>
@@ -195,7 +264,7 @@ export function warHammer(p: PropBuilder, trim: string): void {
         [0.15, 0.108, 0.1, 0.026],
       ],
       11,
-      [[0.118, 1, 0.02, 0.012]],
+      { chips: [[0.118, 1, 0.02, 0.012]], rough: 0.0024, groove: [-0.142, 0.14, 0.009] },
     ),
     DARK_STEEL,
     across,
@@ -221,15 +290,18 @@ export function warHammer(p: PropBuilder, trim: string): void {
         [0.23, 0.118, 0.108, 0.034],
       ],
       13,
-      [
-        [0.216, 1, 0.022, 0.034],
-        [0.196, 3, 0.016, 0.022],
-        [0.222, 0, 0.014, 0.016],
-      ],
-      0.012,
+      {
+        chips: [
+          [0.216, 1, 0.022, 0.034],
+          [0.196, 3, 0.016, 0.022],
+          [0.222, 0, 0.014, 0.016],
+        ],
+        rough: 0.0027,
+        fine: 0.02,
+      },
     ),
     STEEL,
-    across,
+    { ...across, grain: "beaten" },
   );
   p.add(
     forged(
@@ -239,6 +311,7 @@ export function warHammer(p: PropBuilder, trim: string): void {
         [0.244, 0.05, 0.044, 0.018],
       ],
       14,
+      { rough: 0.0018 },
     ),
     DARK_STEEL,
     across,
@@ -266,8 +339,7 @@ export function warHammer(p: PropBuilder, trim: string): void {
           [-0.164, 0.094, 0.084, 0.022],
         ],
         16,
-        [[-0.25, 0, 0.018, 0.012]],
-        0.016,
+        { chips: [[-0.25, 0, 0.018, 0.012]], rough: 0.0024, fine: 0.026 },
       ),
       (v) => {
         const out = Math.max(0, -v.z - 0.17) / 0.09;
@@ -277,25 +349,10 @@ export function warHammer(p: PropBuilder, trim: string): void {
       },
     ),
     STEEL,
-    across,
+    { ...across, grain: "beaten" },
   );
 
   for (const side of [-1, 1]) {
-    // On each cheek a raised lozenge, cut to a ridge.
-    for (const [at, k, on] of [
-      [0.105, 1, 0.0785],
-      [-0.108, 0.8, 0.067],
-    ] as const) {
-      const lozenge = (size: number, up: number): Triple[] => [
-        [at - 0.026 * size * k, (on + up) * side, 0],
-        [at, (on + up) * side, 0.05 * size * k],
-        [at + 0.026 * size * k, (on + up) * side, 0],
-        [at, (on + up) * side, -0.05 * size * k],
-      ];
-      p.add(loft([lozenge(1, -0.004), lozenge(1, 0.004), lozenge(0.12, 0.013)]), STEEL, {
-        at: [0, 0, HEAD],
-      });
-    }
     // Copper round the middle on both sides of the shaft, each with a raised lip and nails.
     p.add(
       forged(
@@ -310,15 +367,14 @@ export function warHammer(p: PropBuilder, trim: string): void {
           [0.069 * side, 0.08, 0.076, 0.024],
         ],
         17,
-        [],
-        0.03,
+        { fine: 0.03 },
       ),
       trim,
-      across,
+      { ...across, grain: "beaten" },
     );
     for (const face of [-1, 1])
       for (const z of [-0.036, 0.036])
-        p.add(ball(0.0085, 7), BRIGHT, {
+        p.add(rivet(0.0085), BRIGHT, {
           at: [0.05 * side, 0.081 * face, HEAD + z],
           scale: [1, 0.7, 1],
           line: false,
@@ -341,7 +397,36 @@ export function warHammer(p: PropBuilder, trim: string): void {
       STEEL,
     );
     for (const z of [0.288, 0.2, 0.105])
-      p.add(ball(0.0085, 7), trim, { at: [0, side * 0.0355, HEAD - z], scale: [1, 0.6, 1] });
+      p.add(rivet(0.0085), trim, { at: [0, side * 0.0355, HEAD - z], scale: [1, 0.6, 1] });
+  }
+  // The block once cracked beside the band: two iron staples hold it, on one side only.
+  p.add(
+    strip(
+      [
+        [0.082, -0.0755, HEAD - 0.044, 0.0008],
+        [0.09, -0.0765, HEAD - 0.02, 0.003],
+        [0.085, -0.0765, HEAD + 0.006, 0.0026],
+        [0.094, -0.0765, HEAD + 0.03, 0.0022],
+        [0.09, -0.0755, HEAD + 0.05, 0.0006],
+      ],
+      0.0055,
+    ),
+    "#17161c",
+    { line: false },
+  );
+  for (const [z, tilt] of [
+    [-0.024, 0.16],
+    [0.02, -0.1],
+  ] as const) {
+    p.add(box(0.046, 0.007, 0.011), STEEL, {
+      at: [0.089, -0.0835, HEAD + z],
+      turn: [0, tilt, 0],
+    });
+    for (const m of [-1, 1])
+      p.add(rivet(0.007), BRIGHT, {
+        at: [0.089 + m * 0.018, -0.0865, HEAD + z - m * 0.018 * tilt],
+        line: false,
+      });
   }
   // The shaft comes through the eye, split by an iron wedge.
   p.add(
@@ -368,6 +453,7 @@ const NICKS: ReadonlyArray<readonly [number, number, number]> = [
 
 /** Ser Aldric's sword: an old blade in a good hilt. */
 export function knightSword(p: PropBuilder, trim: string): void {
+  p.grains = MADE;
   const [from, long, w] = [0.09, 0.78, 0.049];
   /** The flat of the blade with its groove, out to where the edge begins. */
   const BEVEL = 0.62;
@@ -429,8 +515,7 @@ export function knightSword(p: PropBuilder, trim: string): void {
           [0.136, 0.013, 0.011, 0.005],
         ],
         21,
-        [[0.12, 1, 0.01, 0.008]],
-        0.03,
+        { chips: [[0.12, 1, 0.01, 0.008]], fine: 0.03 },
       ),
       (v) => void (v.x -= 0.03 * (v.z / 0.13) ** 2),
     ),
@@ -490,6 +575,7 @@ export function knightSword(p: PropBuilder, trim: string): void {
 
 /** What Ser Aldric's sword goes into: leather on wood, with a seam, three bands and a shod point. */
 export function knightSheath(p: PropBuilder): void {
+  p.grains = MADE;
   const [from, long, w] = [0.09, 0.78, 0.049];
   const at = (t: number, k: number, more = 0, dip = 0): Triple[] => {
     const [x, y, z] = [w * 1.16 * k + more, w * 0.47 * k + more, from + long * t];
@@ -515,11 +601,11 @@ export function knightSheath(p: PropBuilder): void {
   p.add(loft([at(0.03, 1.02, 0.008), at(0.046, 1.02, 0.008)]), STEEL);
   p.add(loft([at(0.044, 1.02, 0.0045), at(0.115, 1, 0.0045, 0.045)]), STEEL);
   p.add(loft([at(0.85, 0.84, 0.0045, -0.05), at(0.99, 0.78, 0.004), at(1.05, 0.42, 0.004)]), STEEL);
-  p.add(ball(0.0145, 8), GOLD, { at: [0, 0, from + long * 1.065] });
+  p.add(rivet(0.0145), GOLD, { at: [0, 0, from + long * 1.065] });
   for (const t of [0.5, 0.66]) {
     p.add(loft([at(t, size(t), 0.005), at(t + 0.028, size(t), 0.005)]), DARK_STEEL);
     for (const m of [-1, 1])
-      p.add(ball(0.0065, 6), BRIGHT, {
+      p.add(rivet(0.0065), BRIGHT, {
         at: [0, (w * 0.55 * size(t) + 0.005) * m, from + long * (t + 0.014)],
         line: false,
       });
@@ -533,7 +619,7 @@ export function knightSheath(p: PropBuilder): void {
   for (const t of [0.2, 0.3])
     for (const x of [-0.6, 0.6])
       for (const m of [-1, 1])
-        p.add(ball(0.0085, 6), BRIGHT, {
+        p.add(rivet(0.0085), BRIGHT, {
           at: [w * x, (w * 0.5 + 0.008) * m, from + long * t],
           line: false,
         });
@@ -541,6 +627,7 @@ export function knightSheath(p: PropBuilder): void {
 
 /** Ser Aldric's shield: painted leather over boards, bound in steel that has been struck and hammered out again. */
 export function leafShield(p: PropBuilder): void {
+  p.grains = MADE;
   const ahead = 0.085;
   const bow = (x: number): number => (x / 0.29) ** 2 * 0.075 - ahead;
   // Its corners, and how far the edge after each swells beyond a straight line.
@@ -554,11 +641,11 @@ export function leafShield(p: PropBuilder): void {
   ];
   /** Notches cut into the rim: at which edge, how far along it, how deep. */
   const hits = [
-    [1, 0.36, 0.022],
+    [1, 0.4, 0.022],
     [2, 0.6, 0.016],
-    [5, 0.55, 0.018],
+    [5, 0.5, 0.018],
   ] as const;
-  const STEPS = 12;
+  const STEPS = 10;
   const outline = corners.flatMap(([x, z, swell], i) => {
     const [x2, z2] = corners[(i + 1) % corners.length] as (typeof corners)[number];
     const length = Math.hypot(x2 - x, z2 - z);
@@ -603,7 +690,26 @@ export function leafShield(p: PropBuilder): void {
       true,
     ),
     "#d8ccb0",
+    // The boards beneath show through the leather.
+    { grain: "wood" },
   );
+  // Where it is set down and carried the paint has gone: bare leather with a torn edge.
+  for (const [x, z, wide, tall, salt] of [
+    [0.075, -0.33, 0.05, 0.062, 3],
+    [-0.185, 0.305, 0.036, 0.052, 8],
+    [-0.03, -0.395, 0.026, 0.03, 5],
+  ] as const) {
+    const torn = (k: number, up: number): Triple[] =>
+      Array.from({ length: 14 }, (_, i): Triple => {
+        const a = (i / 14) * Math.PI * 2;
+        const r = k * (0.78 + 0.42 * lumps(Math.cos(a) * 2.6, Math.sin(a) * 2.6, salt, salt));
+        const [px, pz] = [x + Math.sin(a) * wide * r, z + Math.cos(a) * tall * r];
+        return [px, face(px, pz) - up, pz];
+      });
+    p.add(loft([torn(1, 0.0125), torn(0.94, 0.0142), torn(0.05, 0.0142)], true), LEATHER, {
+      line: false,
+    });
+  }
   // A second, narrow line of leather sewn on inside the rim.
   p.add(
     loft([at(0.785, 0.01), at(0.79, 0.0165), at(0.812, 0.0165), at(0.817, 0.01)], true, false),
@@ -651,12 +757,12 @@ export function leafShield(p: PropBuilder): void {
     };
     p.add(loft(Array.from({ length: reach * 2 + 1 }, (_, i) => cut(i - reach))), DARK_STEEL);
     for (const i of [-1.0, 1.0])
-      p.add(ball(0.011, 7), BRIGHT, {
+      p.add(rivet(0.011), BRIGHT, {
         at: on(c * STEPS + i, 0.94, 0.032),
         scale: [1, 0.7, 1],
         line: false,
       });
-    p.add(ball(0.011, 7), BRIGHT, {
+    p.add(rivet(0.011), BRIGHT, {
       at: on(c * STEPS + STEPS / 2 + (c === 5 || c === 2 ? -2 : 1), 0.925, 0.024),
       scale: [1, 0.7, 1],
       line: false,
@@ -702,7 +808,7 @@ function oakLeaf(p: PropBuilder, face: (x: number, z: number) => number): void {
     0.152 *
       Math.sin(Math.PI * Math.min(1, t ** 0.8)) ** 0.55 *
       (0.4 + 0.6 * Math.abs(Math.sin(t * 3.5 * Math.PI + 0.6)) ** 0.6);
-  const rows = Array.from({ length: 57 }, (_, i) => i / 56);
+  const rows = Array.from({ length: 43 }, (_, i) => i / 42);
   // Each half slopes from the middle to a rounded edge, so that the lobes catch the light one by one.
   p.add(
     loft(
@@ -759,7 +865,7 @@ function oakLeaf(p: PropBuilder, face: (x: number, z: number) => number): void {
     [-0.075, 0.47],
     [0, 1.2],
   ] as const)
-    p.add(ball(0.0085, 7), GOLD, {
+    p.add(rivet(0.0085), GOLD, {
       at: [x, face(x, z(t)) - 0.036, z(t)],
       scale: [1, 0.7, 1],
       line: false,
@@ -778,7 +884,7 @@ function arm(p: PropBuilder, bow: (x: number) => number, ahead: number): void {
       { at: [0, 0.024, z] },
     );
     for (const x of [-0.205, 0.205])
-      p.add(put(ball(0.011, 7), { scale: [1, 0.7, 1] }), BRIGHT, {
+      p.add(put(rivet(0.011), { scale: [1, 0.7, 1] }), BRIGHT, {
         at: [x, bow(x) + 0.032, z],
         line: false,
       });
@@ -793,6 +899,6 @@ function arm(p: PropBuilder, bow: (x: number) => number, ahead: number): void {
     });
     p.add(loft(strap), LEATHER);
     for (const m of [-1, 1])
-      p.add(ball(0.012, 7), BRIGHT, { at: [m * half * 0.93, 0.052 - ahead, z], line: false });
+      p.add(rivet(0.012), BRIGHT, { at: [m * half * 0.93, 0.052 - ahead, z], line: false });
   }
 }

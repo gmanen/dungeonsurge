@@ -100,14 +100,11 @@ def breastplate(s):
     # Grooves fan out over the belly from the waist, longest in the middle.
     fan = [[(0.5 + 0.030 * k, 0.905), (0.5 + 0.044 * k, 0.79), (0.5 + 0.062 * k, 0.715 - 0.022 * abs(k) + 0.012 * k * k)] for k in (-3, -2, -1, 1, 2, 3)]
     relief.engraved(p, fan, 7 / p.w, 1.6, 0.60)
-    # Below the gold a narrow border is cut, leaves on a stem.
-    for m in (-1, 1):
-        stem = [(0.5 + m * x, 0.118 + 0.012 * math.sin(x * 190)) for x in np.linspace(0.012, 0.140, 40)]
-        relief.engraved(p, [stem], 4 / p.w, 1.3, 0.62)
-        for i, x in enumerate(np.linspace(0.025, 0.132, 9)):
-            d = 0.024 * (-1) ** i
-            relief.engraved(p, [[(0.5 + m * x, 0.118), (0.5 + m * (x + 0.007), 0.118 + d), (0.5 + m * (x + 0.012), 0.118 + d * 0.5)]], 5 / p.w, 1.4, 0.62)
-    relief.engraved(p, [[(0.352, 0.160), (0.648, 0.160)]], 5 / p.w, 1.3, 0.62)
+    # Beaten out by hand: marks in clusters under the collar and at the flanks, and scratches on the side he turns to a blow.
+    rng = np.random.default_rng(12)
+    marks = [(0.5 + m * x + rng.normal(0, 0.022), y + rng.normal(0, 0.035), rng.uniform(0.012, 0.020)) for m, x, y, n in ((-1, 0.10, 0.20, 9), (1, 0.12, 0.27, 7), (-1, 0.16, 0.50, 6), (1, 0.17, 0.62, 8)) for _ in range(n)]
+    relief.dents(p, marks, 0.7)
+    relief.engraved(p, [[(0.548, 0.36), (0.592, 0.42)], [(0.560, 0.35), (0.588, 0.385)], [(0.575, 0.41), (0.606, 0.46)]], 2.5 / p.w, 1.3, 0.62)
     relief.dents(p, [(0.33, 0.62, 0.011), (0.66, 0.35, 0.010), (0.35, 0.28, 0.008), (0.62, 0.80, 0.010), (0.09, 0.34, 0.012), (0.90, 0.72, 0.012)], 0.9)
     hi = lambda a: 1.374 - 0.034 * np.exp(-((a / 30) ** 2)) - 0.050 * np.exp(-(((np.abs(a) - 90) / 34) ** 2)) - 0.010 * np.exp(-(((180 - np.abs(a)) / 40) ** 2))
 
