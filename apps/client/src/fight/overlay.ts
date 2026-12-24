@@ -140,7 +140,9 @@ export function createFightOverlay(renderer: FightRenderer) {
             rules.name,
             { x: head.x, y: y - 3 * k },
             { size: 12 * k, color: 0xffffff },
-            { fill: hostile ? 0x5c1512 : 0x5a3208, edge: hostile ? BRIGHT : SPELL },
+            help
+              ? { fill: 0x5c3f3c, edge: HELP }
+              : { fill: hostile ? 0x5c1512 : 0x5a3208, edge: hostile ? BRIGHT : SPELL },
           );
         });
       }
