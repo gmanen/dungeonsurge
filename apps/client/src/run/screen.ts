@@ -4,8 +4,9 @@
  * same screen and the same renderer. Exploring, the walking keys or a click
  * step the run; when monsters spot the party, the fight's display
  * (`createFightView`) comes up over the view and steps it with the player's
- * input. Side panels hold the party, the supplies, the pack, the run log and
- * the auto-map.
+ * input. While exploring there is little on screen: the party's cards and the
+ * auto-map. The gear, the supplies and the pack open over the standing game;
+ * the last line of the log shows for a moment, the rest behind a button.
  *
  * It holds no rules: every change goes through the session (`stepRun`,
  * `applyRunCommand`), and a refusal shows as the core's sentence.
@@ -13,6 +14,7 @@
 import { indexContent, type Content } from "@dungeonsurge/content";
 import {
   type Hex,
+  memberMaxHp,
   type RunCommand,
   type RunEvent,
   type RunInput,
@@ -23,6 +25,7 @@ import type { Mixer } from "../audio/mixer.ts";
 import { h, replace } from "../dom.ts";
 import { runFight, startFight, type Fight } from "../fight/fight.ts";
 import { ANY_WALK_KEYS, askWalkKeys, isPauseKey, isWalkKey } from "../fight/input.ts";
+import { createCard, partyOf } from "../fight/cards.ts";
 import { createPausePanel } from "../fight/pause.ts";
 import type { FightRenderer } from "../fight/renderer.ts";
 import { createFightView, type FightView } from "../fight/view.ts";
@@ -35,9 +38,9 @@ import { spottedText } from "./log.ts";
 import { createMinimap } from "./minimap.ts";
 import { createRunPanels } from "./panels.ts";
 import type { RunSession } from "./session.ts";
-import { hiddenUnits, packLocked, propOffers, whereText } from "./status.ts";
+import { hiddenUnits, inRoom, packLocked, propOffers, whereText } from "./status.ts";
 import { clockText, escapeHint } from "./text.ts";
-import { createWorldView, figureKeys, memberPoint, type WorldBubble } from "./world.ts";
+import { createWorldView, figureKeys, memberKey, memberPoint, type WorldBubble } from "./world.ts";
 
 export interface WorldScreenOptions {
   content: Content;
@@ -73,6 +76,11 @@ const REPLY_DELAY_MS = 1400;
 /** How long a banner ("Spotted by the Goblin den!") stays. */
 const BANNER_MS = 2800;
 const NOTICE_MS = 3200;
+/** How long the name of a room stays, and the last line of the log. */
+const ROOM_SECONDS = 3;
+const LINE_MS = 4000;
+/** The walking keys stay on screen until the party has walked this many seconds. */
+const LEARNING = 6;
 /** A page that was away does not have to catch up. */
 const LONGEST = 0.1;
 
@@ -102,6 +110,14 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   let notice: { text: string; until: number } | null = null;
   let panelsDirty = true;
   let walkKeys = ANY_WALK_KEYS;
+  /** The party's things are open: the dungeon waits. */
+  let browsing = false;
+  let walked = 0;
+  let fights = 0;
+  let room = "";
+  /** Seconds its name still stays. */
+  let roomLeft = 0;
+  let line: { text: string; until: number } | null = null;
 
   // --- elements -------------------------------------------------------------------
 
@@ -120,7 +136,6 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   const leaveButton = h(
     "button",
     {
-      class: "primary",
       attrs: { type: "button", "data-run": "extract" },
       on: { click: () => send({ type: "extract" }) },
     },
@@ -132,42 +147,70 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   const logList = h("div", { class: "log-lines", attrs: { role: "log" } });
   const logPanel = h(
     "section",
-    { class: "panel run-log", attrs: { "data-run-log": "" } },
-    h("h3", null, "Run log"),
+    { class: "panel run-log", attrs: { "data-run-log": "", hidden: true } },
     logList,
   );
   let shownLog = 0;
-
-  function side(name: "left" | "right", label: string, title: string, ...body: HTMLElement[]) {
-    const toggle = h(
-      "button",
-      {
-        class: "world-toggle",
-        attrs: {
-          type: "button",
-          "aria-expanded": "true",
-          "data-run": `toggle-${name}`,
-          tabindex: -1,
-        },
-        title,
-        on: {
-          click: () => {
-            const closed = element.classList.toggle("is-closed");
-            toggle.setAttribute("aria-expanded", String(!closed));
-            toggle.blur();
-          },
+  const logButton = h(
+    "button",
+    {
+      attrs: { type: "button", "data-run": "log", tabindex: -1, "aria-expanded": "false" },
+      title: "What happened in this run",
+      on: {
+        click: () => {
+          logPanel.hidden = !logPanel.hidden;
+          logButton.setAttribute("aria-expanded", String(!logPanel.hidden));
+          logList.scrollTop = logList.scrollHeight;
+          logButton.blur();
         },
       },
-      label,
-    );
-    const element = h(
-      "aside",
-      { class: `world-side world-${name}` },
-      toggle,
-      h("div", { class: "world-side-body" }, body),
-    );
-    return element;
-  }
+    },
+    "Log",
+  );
+  const lastLine = h("div", { class: "run-line", attrs: { "data-run-line": "" } });
+
+  const cards = session.state.party.map((m, i) => createCard(m.build.name, i === 0));
+  const party = partyOf(cards);
+  party.addEventListener("click", () => browse(true));
+  const thingsButton = h(
+    "button",
+    {
+      class: "things-button",
+      attrs: { type: "button", "data-run": "things", tabindex: -1 },
+      title: "Gear, supplies and what the party has found. The dungeon waits meanwhile.",
+      on: { click: () => browse(true) },
+    },
+    "Party and pack",
+  );
+  const things = h(
+    "div",
+    { class: "things", attrs: { hidden: true, "data-things": "" } },
+    h(
+      "div",
+      { class: "panel things-sheet" },
+      h(
+        "header",
+        null,
+        h("h2", null, "Party and pack"),
+        h(
+          "button",
+          {
+            class: "primary",
+            attrs: { type: "button", "data-run": "close-things" },
+            on: { click: () => browse(false) },
+          },
+          "Back to the dungeon",
+        ),
+      ),
+      h(
+        "div",
+        { class: "things-columns" },
+        panels.party,
+        h("div", null, panels.supplies, panels.pack),
+      ),
+    ),
+  );
+  const roomTitle = h("div", { class: "room-title", attrs: { "aria-hidden": "true" } });
 
   const banner = h("div", { class: "world-banner", attrs: { "data-run-banner": "" } });
   const pausePanel = createPausePanel({
@@ -179,6 +222,24 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       options.onAuto(on);
     },
     onResume: () => setPaused(false),
+    more: h(
+      "div",
+      { class: "pause-run" },
+      h(
+        "span",
+        { class: "muted" },
+        `${territory?.name ?? session.state.territory} · seed ${session.state.seed}`,
+      ),
+      h(
+        "button",
+        {
+          attrs: { type: "button", "data-run": "abandon" },
+          title: "Back to the setup screen. The run is abandoned: nothing is banked.",
+          on: { click: options.onAbandon },
+        },
+        "Abandon run",
+      ),
+    ),
   });
   /** What a fight puts on screen; empty while exploring. */
   const fightLayer = h("div", { class: "world-fight" });
@@ -191,44 +252,22 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
 
   const element = h(
     "div",
-    { class: "world-screen" },
-    h(
-      "header",
-      { class: "top-bar world-top" },
-      h(
-        "button",
-        {
-          class: "back",
-          attrs: { type: "button", "data-run": "abandon" },
-          title: "Back to the setup screen. The run is abandoned: nothing is banked.",
-          on: { click: options.onAbandon },
-        },
-        "← Abandon run",
-      ),
-      h(
-        "div",
-        { class: "fight-title" },
-        h("b", null, territory?.name ?? session.state.territory),
-        h("span", { class: "muted" }, `seed ${session.state.seed}`),
-      ),
-      where,
-      clockLine,
-      pauseButton,
-      leaveButton,
-    ),
+    { class: "play world-screen" },
     host,
     fightLayer,
-    banner,
-    side(
-      "left",
-      "Party ◂",
-      "Show or hide the party, the supplies and the pack",
-      panels.party,
-      panels.supplies,
-      panels.pack,
+    h("div", { class: "world-left" }, party, thingsButton),
+    h(
+      "div",
+      { class: "world-right" },
+      minimap.element,
+      h("div", { class: "run-place" }, where, clockLine),
+      h("div", { class: "world-buttons" }, logButton, pauseButton, leaveButton),
+      logPanel,
     ),
-    side("right", "▸ Log", "Show or hide the map and the log", minimap.element, logPanel),
-    h("div", { class: "world-bottom" }, noticeLine, offers, hint),
+    roomTitle,
+    banner,
+    h("div", { class: "world-bottom" }, lastLine, noticeLine, offers, hint),
+    things,
     pausePanel,
   );
   replace(options.root, element);
@@ -270,6 +309,16 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     pauseButton.blur();
   }
 
+  /** Opens or closes the party's things. */
+  function browse(on: boolean): void {
+    if (on && (view || paused)) return;
+    browsing = on;
+    things.hidden = !on;
+    carry = 0;
+    held.clear();
+    thingsButton.blur();
+  }
+
   function showBanner(text: string): void {
     banner.textContent = text;
     banner.classList.remove("is-on");
@@ -283,6 +332,9 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   // --- the fight in place -------------------------------------------------------------
 
   function beginFight(): void {
+    browse(false);
+    fights++;
+    const inFight = Object.entries(session.state.fight?.units ?? {});
     const fight = startFight(content, runFight(session), auto);
     fight.paused = paused;
     view = createFightView({
@@ -292,10 +344,16 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       host,
       fight,
       party: session.state.party.map((m) => m.build),
+      cards: new Map(
+        inFight.flatMap(([id, who]) => {
+          const card = "member" in who ? cards[who.member] : undefined;
+          return card ? [[id, card]] : [];
+        }),
+      ),
       figures: () => figureKeys(session.state),
       hidden: () => hiddenUnits(session.state, session.visible()),
     });
-    replace(fightLayer, view.flash, view.party, view.opening, view.bar);
+    replace(fightLayer, view.flash, view.opening, view.bar);
     element.classList.add("is-fighting");
     held.clear();
     click = undefined;
@@ -365,13 +423,39 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     noticeLine.classList.toggle("is-on", text !== "");
   }
 
+  /** Only while it is new: the first steps, the first fight. The pause panel has all the keys. */
   function renderHint(): void {
-    setText(
-      hint,
-      view
+    const text = view
+      ? fights === 1
         ? escapeHint(content)
-        : `${walkKeys} to walk · click a place you have seen to walk there · mouse wheel to zoom · Esc to pause`,
-    );
+        : ""
+      : walked < LEARNING
+        ? `${walkKeys} to walk · click a place you have seen to walk there · mouse wheel to zoom · Esc to pause`
+        : "";
+    setText(hint, text);
+  }
+
+  /** The name of a room comes up as the party walks in. */
+  function renderRoom(state: RunState): void {
+    const text = whereText(content, state);
+    setText(where, text);
+    if (text === room) return;
+    room = text;
+    if (view || !inRoom(state)) return;
+    roomTitle.textContent = text;
+    roomLeft = ROOM_SECONDS;
+  }
+
+  function renderCards(state: RunState): void {
+    state.party.forEach((m, i) => {
+      if (!view)
+        cards[i]?.update({
+          hp: m.hp,
+          maxHp: memberMaxHp(content, m.build),
+          down: m.downed,
+          doing: m.injuries.length > 0 ? "Injured" : "",
+        });
+    });
   }
 
   let shownOffers = "";
@@ -401,9 +485,12 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     const { log } = session;
     const newest = log[log.length - 1]?.id ?? 0;
     if (newest === shownLog) return;
-    for (const line of log) {
-      if (line.id <= shownLog) continue;
-      logList.appendChild(h("div", { class: `log-line run-${line.type}` }, line.text));
+    for (const said of log) {
+      if (said.id <= shownLog) continue;
+      logList.appendChild(h("div", { class: `log-line run-${said.type}` }, said.text));
+      // A room has its title, and a fight its banner.
+      if (!["roomEntered", "fightStarted", "ambient"].includes(said.type))
+        line = { text: said.text, until: performance.now() + LINE_MS };
     }
     shownLog = newest;
     while (logList.childElementCount > log.length) logList.firstElementChild?.remove();
@@ -412,14 +499,15 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
 
   function renderPanels(state: RunState): void {
     panels.update(state);
+    renderCards(state);
     renderLog();
     renderOffers(state);
     const locked = packLocked(state);
     leaveButton.disabled = locked !== null;
     leaveButton.title =
       locked ?? "Extract now: the pack is banked and the run ends. No penalty out of combat.";
-    setText(clockLine, `Dungeon time ${clockText(state.minutes)}`);
-    clockLine.title = `${count(Math.round(state.minutes), "minute")} in the dungeon.`;
+    setText(clockLine, clockText(state.minutes));
+    clockLine.title = `${count(Math.round(state.minutes), "minute")} in the dungeon, by its own clock.`;
   }
 
   // --- input ------------------------------------------------------------------------------
@@ -427,8 +515,10 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   function onKeyDown(e: KeyboardEvent): void {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (isPauseKey(e.code)) {
-      if (!e.repeat) setPaused(!paused);
-    } else if (!view && !paused && isWalkKey(e.code)) {
+      if (e.repeat) return;
+      if (browsing) browse(false);
+      else setPaused(!paused);
+    } else if (!view && !paused && !browsing && isWalkKey(e.code)) {
       held.add(e.code);
       click = undefined;
     } else return;
@@ -437,7 +527,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   const onKeyUp = (e: KeyboardEvent): void => void held.delete(e.code);
   const onBlur = (): void => held.clear();
   function onPointerDown(e: PointerEvent): void {
-    if (view || paused || e.button !== 0) return;
+    if (view || paused || browsing || e.button !== 0) return;
     const at = renderer.groundAt(e.clientX, e.clientY);
     const hex = pixelToHex(at.x, at.y, WORLD_HEX);
     const { map } = session.state;
@@ -471,7 +561,13 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     last = { before: session.state.party.map((m) => m.pos), ticks };
     const input: RunInput = exploreInput(held, click);
     click = undefined;
+    const from = session.state.party[0]?.pos;
     session.step(input, { ticks });
+    const to = session.state.party[0]?.pos;
+    if (walked < LEARNING && from && to && (from.x !== to.x || from.y !== to.y)) {
+      walked += ticks * tickSeconds;
+      renderHint();
+    }
   }
 
   /** Puts the fight on screen or takes it off as the run says; true when the run has ended. */
@@ -499,7 +595,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     camera = followCamera(camera, at, seconds);
     const jolt = view?.jolt() ?? { x: 0, y: 0 };
     renderer.setCamera({ x: camera.x + jolt.x, y: camera.y + jolt.y, zoom: camera.zoom });
-    if (!view) renderer.setTimeScale(paused ? 0 : 1);
+    if (!view) renderer.setTimeScale(paused || browsing ? 0 : 1);
 
     const fighting = new Set(
       Object.values(state.fight?.units ?? {}).flatMap((who) =>
@@ -524,19 +620,26 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       now,
     });
     minimap.draw(state, session.explored(), visible);
-    setText(where, whereText(content, state));
+    renderRoom(state);
     if (panelsDirty) {
       panelsDirty = false;
       renderPanels(state);
     }
+    roomTitle.classList.toggle("is-on", !view && roomLeft > 0);
+    roomLeft -= seconds;
     renderNotice();
+    const said = line && performance.now() < line.until && logPanel.hidden ? line.text : "";
+    setText(lastLine, said);
+    state.party.forEach((m, i) =>
+      cards[i]?.face(renderer.stage, memberKey(i), JSON.stringify(m.build.equipment)),
+    );
   }
 
   const stopFrames = renderer.onFrame((deltaMs) => {
     try {
       if (follow()) return;
       if (view) view.frame(deltaMs);
-      else if (!paused) explore(deltaMs / 1000);
+      else if (!paused && !browsing) explore(deltaMs / 1000);
       if (follow()) return;
       draw(Math.min(deltaMs, 250) / 1000);
     } catch (error) {

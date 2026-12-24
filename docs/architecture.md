@@ -648,14 +648,21 @@ the client needs to know something about the rules, add a query to `core`.
   - `input.ts` (pure): the keys, by physical place (`KeyboardEvent.code`), so
     Z Q S D on AZERTY walk; hold the left button to attack, 1 to 5 for
     skills, Space dodges, Esc or P pauses.
-  - `view.ts`: what each event looks and sounds like, the bar with health and
-    skills, companions' cards. `renderer.ts` draws figures and ground,
+  - `view.ts`: what each event looks and sounds like, the skills. Each has a
+    symbol chosen from its move's data (`symbols.ts`), so a new skill has one. `renderer.ts` draws figures and ground,
     `overlay.ts` where enemy blows will land and how soon, long spells,
     raised shields, openings and speech. `words.ts` (pure) puts things in
     words.
   - `screen.ts` is a single fight in a room of its own, `end.ts` its end
     (D25: it says why the fight was lost), `pause.ts` the pause panel with the
     controls and the volumes, shared with runs.
+- **Look of the interface**. `play.css` dresses everything on screen while
+  playing (`.play`): leather for what holds things, paper for what is to be
+  read or pressed now. Its uneven frames are drawn by `tools/ui/build.py`
+  into `src/ui`. Titles are in Grenze, the rest in Alegreya Sans (both SIL
+  Open Font License, from `@fontsource`). All sizes follow `--u`: a phone held
+  sideways has the same interface, smaller. The setup screen and the editors
+  keep the plain look of `style.css`.
 - **Dungeon run or single fight (M2)** (`setup/model.ts`). `SetupModel.kind`
   is `"run"` (the default: a territory from `territories.json`, the same party
   slots and seed, "Start the run") or `"fight"` (one encounter). A link with an `encounter` is a single fight. `setupProblems` asks a
@@ -693,14 +700,24 @@ the client needs to know something about the rules, add a query to `core`.
     source: the run stays the truth. Monsters where the party cannot see are
     hidden (`hiddenUnits`). `fightStarted` and `fightJoined` say who has
     spotted the party. When the fight ends the view is taken down.
-  - _Panels_ (`run/panels.ts`, `run/status.ts`, collapsible sides). Party
+  - _What is on screen_. Exploring: the party's cards (`fight/cards.ts`, the
+    same in a fight: portrait, name, health, what a companion is doing), the
+    auto-map with the room and the dungeon clock, the name of a room for three
+    seconds when the party walks in, the last line of the log for four. A
+    fight: the cards, the skills, what must be read now. The hints on keys show
+    until the party has walked a little, and in the first fight; the pause
+    panel always has them. Portraits are taken of the figures themselves
+    (`stage.portrait`), again when the gear changes.
+  - _The party's things_ (`run/panels.ts`, `run/status.ts`), behind "Party and
+    pack" or a click on a card: they open over the dungeon, which stands still
+    until Esc or P closes them. Party
     (HP from `memberMaxHp`, downed, injuries, XP, a heal per member, gear
     with "Take off"), supplies (a heal asks who; rest; "Survey this room")
     and pack (items by `itemLabel`, "Equip on...", "Disassemble",
     materials, survey data); during a fight they are off with a sentence
-    (`packLocked`). The top bar: the room where the leader stands
-    (`whereText`, "A corridor" between rooms), the dungeon clock,
-    pause, and "Leave the dungeon" (off in a fight).
+    (`packLocked`). Under the map: where the leader stands
+    (`whereText`, "A corridor" between rooms), the log, pause, and "Leave the
+    dungeon". "Abandon run" and the seed are in the pause panel.
     Props next to the leader offer a button (`propOffers`: "Open the
     chest", "Rest at the old campfire") that sends `useProp`. The auto-map
     (`run/minimap.ts`) draws explored floor, brighter where seen.

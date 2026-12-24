@@ -102,6 +102,12 @@ export interface Stage {
   find(key: string): Figure | undefined;
   /** What a figure was doing when last shown. */
   last(key: string): FigureState | undefined;
+  /**
+   * A small picture of a figure's face, as it stands there, in a light of its
+   * own; null as long as the figure is not ready. To be asked for in `onFrame`:
+   * the frame is drawn over it.
+   */
+  portrait(key: string, size: number): HTMLCanvasElement | null;
   /** Lights a fire this frame. */
   fire(fire: Fire): void;
   /**
@@ -166,6 +172,8 @@ const MOON_LIGHT = 1.35;
 const FIRE = 0xffa35c;
 /** Other lights. `lamplight.ts` tells them by how much green and blue they have for their red. */
 const HUES: Readonly<Record<Hue, number>> = { embers: 0xff6430, pale: 0xa8d8d0 };
+/** Half of what a portrait shows, in scene units: a head with its hair and collar. */
+const FACE = 0.3;
 /** Seconds a dropped torch takes to the floor. */
 const FALL = 0.45;
 /** A lamp that goes from one fire to another dims and lights up again at this rate per second. */
@@ -757,6 +765,82 @@ export function createStage(): Stage {
     }
   }
 
+  // --- faces -----------------------------------------------------------------------
+
+  const faceCamera = new OrthographicCamera(-FACE, FACE, FACE, -FACE, 0.1, 6);
+  const faceGround = new Color("#33261f");
+
+  /**
+   * Drawn by the same renderer in a corner of the canvas, with every light still
+   * there but dark: another number of lights would mean new shaders.
+   */
+  function portrait(key: string, size: number): HTMLCanvasElement | null {
+    const entry = figures.get(key);
+    if (phase !== "play" || !entry?.last || !entry.figure.loaded || !entry.figure.root.visible)
+      return null;
+    const { figure: f } = entry;
+    const head = f.head();
+    if (!head) return null;
+    const middle = head.at;
+    middle.y += FACE * 0.42;
+
+    // From the front, a little to the side and from above.
+    const turn = head.turn + 0.45;
+    const ahead = new Vector3(Math.sin(turn), 0.12, Math.cos(turn));
+    faceCamera.position.copy(middle).addScaledVector(ahead, 3);
+    faceCamera.lookAt(middle);
+
+    const hidden = scene.children.filter((o) => {
+      const light = o === sky || o === moon || o === moon.target || o instanceof PointLight;
+      return o.visible && !light && o !== f.root;
+    });
+    const dark = lamps.map(({ light }) => light.intensity);
+    const before = {
+      background: scene.background,
+      sky: sky.intensity,
+      moon: moon.intensity,
+      from: moon.position.clone(),
+      to: moon.target.position.clone(),
+      shade: moon.shadow.intensity,
+      ratio: renderer.getPixelRatio(),
+    };
+    for (const o of hidden) o.visible = false;
+    for (const { light } of lamps) light.intensity = 0;
+    scene.background = faceGround;
+    sky.intensity = 2;
+    moon.intensity = 3;
+    moon.shadow.intensity = 0;
+    moon.target.position.copy(middle);
+    moon.position
+      .copy(middle)
+      .add(new Vector3(Math.sin(turn - 0.8) * 3, 2.2, Math.cos(turn - 0.8) * 3));
+    renderer.shadowMap.autoUpdate = false;
+    const side = size / before.ratio;
+    renderer.setViewport(0, 0, side, side);
+    renderer.setScissor(0, 0, side, side);
+    renderer.setScissorTest(true);
+    renderer.render(scene, faceCamera);
+
+    const picture = document.createElement("canvas");
+    picture.width = picture.height = size;
+    picture
+      .getContext("2d")
+      ?.drawImage(canvas, 0, canvas.height - size, size, size, 0, 0, size, size);
+
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, view.width, view.height);
+    renderer.shadowMap.autoUpdate = true;
+    scene.background = before.background;
+    sky.intensity = before.sky;
+    moon.intensity = before.moon;
+    moon.shadow.intensity = before.shade;
+    moon.position.copy(before.from);
+    moon.target.position.copy(before.to);
+    lamps.forEach(({ light }, i) => (light.intensity = dark[i] as number));
+    for (const o of hidden) o.visible = true;
+    return picture;
+  }
+
   const stage: Stage = {
     canvas,
     hud,
@@ -788,6 +872,7 @@ export function createStage(): Stage {
     figure,
     find: (key) => figures.get(key)?.figure,
     last: (key) => figures.get(key)?.last,
+    portrait,
     fire: (f) => void fires.push(f),
     lay(at, angle, seen) {
       lying = { at, angle, seen };

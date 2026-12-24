@@ -69,6 +69,8 @@ export interface Figure {
   reset(): void;
   /** Where the flame of its torch is, or null when it holds none. */
   torch(out: Vector3): Vector3 | null;
+  /** The middle of its head, in the scene, and which way it looks (as `rotation.y`); null when it has none. */
+  head(): { at: Vector3; turn: number } | null;
   /** Its height in world pixels, for what is written over it. */
   readonly height: number;
   readonly style: StrikeStyle;
@@ -358,6 +360,14 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     },
     height: body.height * spec.scale * WORLD_HEX,
     style: strike,
+
+    head() {
+      const b = bone("head");
+      if (!b) return null;
+      b.updateWorldMatrix(true, false);
+      const ahead = new Vector3(0, 0, 1).transformDirection(b.matrixWorld);
+      return { at: b.getWorldPosition(new Vector3()), turn: Math.atan2(ahead.x, ahead.z) };
+    },
 
     update(state, seconds) {
       const x = state.x / WORLD_HEX;

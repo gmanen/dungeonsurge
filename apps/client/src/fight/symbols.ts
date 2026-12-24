@@ -1,0 +1,101 @@
+/**
+ * The drawn symbol of a move, for its slot. It says what kind of move it is
+ * (a sweep, a rush, a bolt), read from the move itself: a new skill has its
+ * symbol without anybody drawing one.
+ */
+import type { MoveData } from "@dungeonsurge/content";
+
+export type MoveSymbol =
+  | "shield"
+  | "heal"
+  | "boon"
+  | "rush"
+  | "arrow"
+  | "bolt"
+  | "sweep"
+  | "smash"
+  | "ring"
+  | "fall"
+  | "thrust"
+  | "mark"
+  | "dodge";
+
+/** An arc this many degrees wide is for a crowd. */
+const WIDE = 150;
+
+export function symbolOf(move: MoveData): MoveSymbol {
+  if (move.brace) return "shield";
+  if (move.heals !== undefined) return "heal";
+  if (move.side === "allies") return "boon";
+  if (move.shape.type === "spot") return "fall";
+  if (move.shot) return move.shot === "arrow" ? "arrow" : "bolt";
+  switch (move.shape.type) {
+    case "dash":
+      return "rush";
+    case "arc":
+      if (move.behind) return "thrust";
+      return move.heavy && move.shape.degrees < WIDE ? "smash" : "sweep";
+    case "circle":
+      return "ring";
+    case "line":
+      return "thrust";
+    case "single":
+      return "mark";
+  }
+}
+
+/** Filled shapes with pointed ends, on a square of 48. */
+const DRAWINGS: Record<MoveSymbol, readonly string[]> = {
+  shield: ["M24 5L40 10C41 25 36 36 24 43C12 36 7 25 8 10ZM24 10L13 13.5C13 24 16.5 31.5 24 37Z"],
+  heal: [
+    "M24 7C31 17 36 23 36 30C36 37 31 41 24 41C17 41 12 37 12 30C12 23 17 17 24 7ZM22 21V27H16V31H22V37H26V31H32V27H26V21Z",
+  ],
+  boon: [
+    "M24 4C25.5 14 28 17 37 19C28 21 25.5 24 24 34C22.5 24 20 21 11 19C20 17 22.5 14 24 4Z",
+    "M8 31C14 39 34 39 40 31C36 44 12 44 8 31Z",
+  ],
+  rush: ["M20 9L43 24L20 39L27 24Z", "M4 16L19 17.5L4 19ZM8 23L22 24L8 25ZM4 29L19 30.5L4 32Z"],
+  arrow: ["M42 6L38 21L34.5 17L14 37.5L10.5 34L31 13.5L27 10Z", "M12 31L4 33L7 36L6 44L14 37.5Z"],
+  bolt: [
+    "M35 4C44 5 45 14 39 19C33 24 28 20 28 15C28 9 30 5 35 4Z",
+    "M27 18C22 25 13 32 3 38C10 28 17 20 25 14ZM32 23C28 31 21 38 12 44C18 36 24 29 29 22Z",
+  ],
+  sweep: ["M5 30C10 13 27 4 44 10C32 11 23 17 19 26C16 33 18 39 22 44C12 42 5 38 5 30Z"],
+  smash: [
+    "M29 3L35 6L29 28L24 37L21 27Z",
+    "M24 37L36 32L43 34L34 38L45 44L30 42L24 46L19 42L4 44L14 38L6 33L15 33Z",
+  ],
+  ring: [
+    "M24 9C37 9 45 16 45 24C45 33 36 39 24 39C12 39 3 33 3 24C3 16 11 9 24 9ZM24 14C15 14 8 18 8 24C8 30 15 35 25 35C34 35 41 30 41 24C41 18 34 14 24 14Z",
+    "M24 18L26.5 22.5L32 24L26.5 25.5L24 30L21.5 25.5L16 24L21.5 22.5Z",
+  ],
+  fall: [
+    "M38 3C33 12 31 17 30 23C28 30 22 33 17 31C12 29 11 23 15 19C20 14 29 10 38 3Z",
+    "M4 38C14 32 34 32 44 38C34 45 14 45 4 38ZM11 38C18 41 30 41 37 38C30 35 18 35 11 38Z",
+  ],
+  thrust: ["M44 4L30 25L25.5 22.5L23 18Z", "M22 20L28 26L17 34L14 31ZM13 32L16 35L8 43L5 40Z"],
+  mark: [
+    "M24 13C33 13 40 18 45 24C40 30 33 35 24 35C15 35 8 30 3 24C8 18 15 13 24 13ZM24 17C17 17 12 20 8.5 24C12 28 17 31 24 31C31 31 36 28 39.5 24C36 20 31 17 24 17Z",
+    "M24 18.5A5.5 5.5 0 1 0 24 29.5A5.5 5.5 0 1 0 24 18.5Z",
+  ],
+  dodge: [
+    "M6 34C9 18 22 10 34 14L32 6L45 17L32 28L33.5 20C23 17 13 23 6 34Z",
+    "M12 40C18 35 25 33 33 34C26 36 20 38 12 40Z",
+  ],
+};
+
+const SVG = "http://www.w3.org/2000/svg";
+
+export function drawSymbol(symbol: MoveSymbol): SVGSVGElement {
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("viewBox", "0 0 48 48");
+  svg.setAttribute("class", "move-symbol");
+  svg.setAttribute("aria-hidden", "true");
+  for (const d of DRAWINGS[symbol]) {
+    const shape = document.createElementNS(SVG, "path");
+    shape.setAttribute("d", d);
+    shape.setAttribute("fill-rule", "evenodd");
+    svg.append(shape);
+  }
+  return svg;
+}
