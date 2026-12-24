@@ -91,6 +91,9 @@
 }
 
 .play button.primary:hover:not(:disabled) {
+  /* Still paper: its ink could not be read on the dark board. */
+  border-image-source: url("./ui/paper.svg");
+  background: none;
   filter: brightness(1.12);
 }
 

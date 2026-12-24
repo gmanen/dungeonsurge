@@ -158,7 +158,6 @@ export function clear(town: Town, built: ReadonlySet<string>, at: Spot): Spot {
       [x, y] = [middle[0] + (dx / (off || 1)) * round, middle[1] + (dy / (off || 1)) * round];
   }
   return [x, y];
-  return [Math.max(-EDGE.side, Math.min(EDGE.side, x)), Math.max(EDGE.near, y)];
 }
 
 /** Whether somebody stands at the dungeon's door. */
