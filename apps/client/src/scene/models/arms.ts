@@ -71,8 +71,6 @@ type Cut = readonly [z: number, wide: number, high: number, cut: number];
 interface Wear {
   /** Pieces gone from its long edges: how far along, at which edge (0 to 3), how long, how deep. */
   chips?: ReadonlyArray<readonly [z: number, edge: number, long: number, deep: number]>;
-  /** How far its sides swell and dip under the hammer. */
-  rough?: number;
   /** A groove down the middle of the two sides that look along y: from where to where, how deep. */
   groove?: readonly [from: number, to: number, deep: number];
   /** The longest step along it. */
@@ -83,7 +81,7 @@ interface Wear {
 function forged(
   cuts: readonly Cut[],
   salt: number,
-  { chips = [], rough = 0, groove, fine = 0.02 }: Wear = {},
+  { chips = [], groove, fine = 0.02 }: Wear = {},
 ): BufferGeometry {
   const steps: Cut[] = [];
   cuts.forEach((c, i) => {
@@ -111,31 +109,21 @@ function forged(
         [-w + worn[3], -h, z],
         [-w, -h + worn[3], z],
       ];
-      if (!rough) return corners;
-      const swell = (x: number, y: number): number =>
-        rough * (0.5 + lumps(z * 38, x * 34 + 7, y * 34 + 3, salt));
+      if (!groove) return corners;
       let deep = 0;
-      if (groove && z > groove[0] && z < groove[1])
+      if (z > groove[0] && z < groove[1])
         deep = groove[2] * Math.min(1, (z - groove[0]) / 0.012, (groove[1] - z) / 0.012);
       const side = (y: number): Triple[] =>
         [-0.46, -0.2, 0.2, 0.46].map((k): Triple => {
           const x = k * w * Math.sign(y);
-          return [x, y + Math.sign(y) * (swell(x, y) - (Math.abs(k) < 0.3 ? deep : 0)), z];
-        });
-      const end = (x: number): Triple[] =>
-        [0.33, -0.33].map((k): Triple => {
-          const y = k * h * Math.sign(x);
-          return [x + Math.sign(x) * swell(x, y), y, z];
+          return [x, y - (Math.abs(k) < 0.3 ? Math.sign(y) * deep : 0), z];
         });
       return [
         ...corners.slice(0, 2),
         ...side(h),
-        ...corners.slice(2, 4),
-        ...end(w),
-        ...corners.slice(4, 6),
+        ...corners.slice(2, 6),
         ...side(-h),
         ...corners.slice(6),
-        ...end(-w),
       ];
     }),
   );
@@ -264,7 +252,7 @@ export function warHammer(p: PropBuilder, trim: string): void {
         [0.15, 0.108, 0.1, 0.026],
       ],
       11,
-      { chips: [[0.118, 1, 0.02, 0.012]], rough: 0.0024, groove: [-0.142, 0.14, 0.009] },
+      { chips: [[0.118, 1, 0.02, 0.012]], groove: [-0.142, 0.14, 0.009] },
     ),
     DARK_STEEL,
     across,
@@ -296,7 +284,7 @@ export function warHammer(p: PropBuilder, trim: string): void {
           [0.196, 3, 0.016, 0.022],
           [0.222, 0, 0.014, 0.016],
         ],
-        rough: 0.0027,
+
         fine: 0.02,
       },
     ),
@@ -311,7 +299,6 @@ export function warHammer(p: PropBuilder, trim: string): void {
         [0.244, 0.05, 0.044, 0.018],
       ],
       14,
-      { rough: 0.0018 },
     ),
     DARK_STEEL,
     across,
@@ -339,7 +326,7 @@ export function warHammer(p: PropBuilder, trim: string): void {
           [-0.164, 0.094, 0.084, 0.022],
         ],
         16,
-        { chips: [[-0.25, 0, 0.018, 0.012]], rough: 0.0024, fine: 0.026 },
+        { chips: [[-0.25, 0, 0.018, 0.012]], fine: 0.026 },
       ),
       (v) => {
         const out = Math.max(0, -v.z - 0.17) / 0.09;

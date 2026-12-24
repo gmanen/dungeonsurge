@@ -199,13 +199,9 @@ def shoulder(s):
     relief.studs(under, [(u, 0.70) for u in (0.12, 0.25, 0.38, 0.62, 0.75, 0.88)], 0.013, 2.4, COPPER_PALE)
     hale.plate(s, under, 0.122, 66, 108, 64, flare=0.14, seed=3.0, follow=55, edge=COPPER_PALE)
     p = beaten(s.patch(900, 560, COPPER))
-    # A ridge hammered up on each side of its crease, and points cut along the border.
+    # A ridge hammered up on each side of its crease, and one line cut along the edge.
     relief.fluted(p, [[(0.39, 0.80), (0.42, 0.28)], [(0.61, 0.80), (0.58, 0.28)]], 0.022, 3.0)
-    relief.engraved(p, [[(0.07, 0.745), (0.35, 0.745)], [(0.65, 0.745), (0.93, 0.745)]], 6 / p.w, 1.4, 0.6)
-    for lo, hi in ((0.075, 0.35), (0.65, 0.925)):
-        for u in np.linspace(lo, hi, 9)[:-1]:
-            step = (hi - lo) / 8
-            relief.engraved(p, [[(u, 0.865), (u + step / 2, 0.775), (u + step, 0.865)]], 5 / p.w, 1.5, 0.6)
+    relief.engraved(p, [[(0.075, 0.79), (0.925, 0.79)]], 6 / p.w, 1.5, 0.6)
     points, centre = hale.plate(s, p, 0.146, -26, 72, 70, point=9, seed=5.0, off=(0.0, -0.014, 0.0), edge=COPPER_PALE)
     hale.rivets(s, points, centre, ((2, 2), (2, 22), (8, 2), (8, 22)))
     hale.only(s, m, right=True)

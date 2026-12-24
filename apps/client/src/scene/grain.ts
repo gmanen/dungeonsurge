@@ -40,7 +40,7 @@ export function grainHeights(size = SIZE): Record<Grain, Float32Array> {
   const beaten = new Float32Array(size * size);
   const wood = new Float32Array(size * size);
   const hide = new Float32Array(size * size);
-  // A hammer leaves shallow flats that meet in low ridges, in rows that are not quite rows.
+  // A hammer leaves shallow marks, in rows that are not quite rows.
   const marks: Array<[number, number, number]> = [];
   for (let i = 0; i < 64; i++)
     marks.push([
@@ -63,8 +63,9 @@ export function grainHeights(size = SIZE): Record<Grain, Float32Array> {
         near = Math.min(near, Math.hypot(round(u - a), round(v - b)) / (0.085 * wide));
       // They lie in clusters, with calm metal between.
       const busy = 0.5 + 0.5 * Math.sin(turn * (u + v) + 0.8) * Math.sin(turn * (v - u) + 2.1);
-      beaten[i] =
-        0.5 * Math.min(1, near * near * 0.75) * Math.min(1, Math.max(0, busy * 2.6 - 0.8));
+      // Each mark is a shallow bowl of its own with a soft rim; between them the metal is flat and takes one tone.
+      const bowl = 1 - Math.min(1, near) ** 2;
+      beaten[i] = 0.5 - 0.22 * bowl * bowl * Math.min(1, Math.max(0, busy * 3 - 1.3));
       // The grain runs along v, in lines that wander and part round a knot.
       const knot = Math.hypot(round(u - 0.3) * 5, round(v - 0.4) * 1.6);
       const bent =
