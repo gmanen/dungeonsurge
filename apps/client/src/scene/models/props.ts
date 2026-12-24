@@ -154,8 +154,13 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
   debris: {
     variants: 3,
     build(b, variant) {
-      stones(b, 17, 0.72, 0.3, 10 + variant);
-      b.worn(`beams-${variant % 2}`, { at: [0, 0.04, 0], turn: [0, variant * 2.1, 0] });
+      b.worn(`tumbled-${variant % 2}`, { at: [0, 0, -0.12], turn: [0, variant * 1.4, 0] });
+      stones(b, 14, 0.8, 0.13, 10 + variant);
+      b.worn(`beams-${variant % 2}`, {
+        at: [0.05, 0.03, 0.3],
+        scale: 0.8,
+        turn: [0, variant * 2.1, 0],
+      });
     },
   },
   rubble: {
@@ -446,6 +451,8 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
     },
   },
   "crate-lantern": CRATE_LANTERN,
+  // Under a hole in the roof.
+  "daylit-lectern": { ...RELICS["lectern"]!, wall: false, angled: 0.35, daylight: 1.3 },
   archway: {
     wall: true,
     build: (b) => void b.worn("archway", { at: [0, 0, -0.8] }),
@@ -721,7 +728,7 @@ export const FLOOR_DRESSING: readonly PropModel[] = [
   {
     build(b) {
       stones(b, 3, 0.5, 0.08, 105);
-      b.add("wood", box(0.09, 0.03, 0.6), DARK_OAK, { at: [0.1, 0.02, 0.1], turn: [0, 0.7, 0] });
+      b.worn("splinters", { scale: 0.8 });
     },
   },
   {

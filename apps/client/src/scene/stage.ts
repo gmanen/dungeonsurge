@@ -82,7 +82,13 @@ export interface Stage {
   resize(width: number, height: number): void;
   look(at: Point, zoom: number): void;
   add(object: Object3D): void;
-  buildPlace(floor: ReadonlySet<HexKey>, rock: ReadonlySet<HexKey>, look: PlaceLook): Place;
+  buildPlace(
+    floor: ReadonlySet<HexKey>,
+    rock: ReadonlySet<HexKey>,
+    look: PlaceLook,
+    /** Walls that something hangs on: they stand at full height. */
+    whole?: ReadonlySet<HexKey>,
+  ): Place;
   /** Shows a figure this frame. The same key is the same figure from frame to frame. */
   figure(key: string, spec: FigureSpec, state: FigureState): Figure;
   /** The figure with this key, if it was shown lately. */
@@ -122,8 +128,8 @@ interface Quality {
   deep: boolean;
 }
 const QUALITIES: readonly Quality[] = [
-  { ratio: 2, shadows: 2048, lights: 6, casting: 4, deep: true },
-  { ratio: 1.25, shadows: 1024, lights: 5, casting: 2, deep: true },
+  { ratio: 2, shadows: 2048, lights: 8, casting: 4, deep: true },
+  { ratio: 1.25, shadows: 1024, lights: 6, casting: 2, deep: true },
   { ratio: 1, shadows: 0, lights: 3, casting: 0, deep: false },
   { ratio: 0.55, shadows: 0, lights: 2, casting: 0, deep: false },
 ];
@@ -703,12 +709,12 @@ export function createStage(): Stage {
       view.zoom = zoom;
     },
     add: (object) => void scene.add(object),
-    buildPlace(floor, rock, look) {
+    buildPlace(floor, rock, look, whole) {
       if (!surfaces) {
         surfaces = placeMaterials(fog, renderer, software);
         surfaces.surfaces.deep.value = quality().deep ? 1 : 0;
       }
-      const place = buildPlace(floor, rock, look, surfaces);
+      const place = buildPlace(floor, rock, look, surfaces, whole);
       scene.add(place.group);
       return place;
     },

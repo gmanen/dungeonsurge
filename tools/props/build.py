@@ -1000,6 +1000,67 @@ def beams(seed):
     return out
 
 
+def round_(half, seed, around=14, flat=0.02):
+    """The outline of a drum of stone, chipped here and there."""
+    r = np.random.default_rng(seed)
+    return [(math.cos(a) * half * (1 - max(0, r.normal()) * flat), math.sin(a) * half * (1 - max(0, r.normal()) * flat)) for a in np.arange(around) * 2 * math.pi / around]
+
+
+def fallen_pillar(seed):
+    """Drums of a column that came apart as it fell, and its carved top; it lies along x."""
+    r = np.random.default_rng(seed)
+    out = []
+    at = -0.86
+    for i, long in enumerate((0.46, 0.4, 0.44)):
+        drum = [block(round_(0.27, seed + i, flat=0.035), long, seed + 5 + i, STONES[int(r.integers(len(STONES)))], tris=900)]
+        # A raised band at each end, where one drum sat on the next.
+        for s_ in (-1, 1):
+            drum += group([block(round_(0.292, seed + 20 + i * 2 + s_), 0.05, seed + 30 + i * 2 + s_, STONES[i % len(STONES)], tris=420)], (0, 0, s_ * (long / 2 - 0.03)))
+        roll, slip = r.uniform(0, 6), (0.0, 0.03, -0.05)[i]
+        group(drum, rot=(0, 0, roll))
+        out += group(group(drum, rot=(0, math.pi / 2, 0)), (at + long / 2, 0.285, slip), (0, (0.05, -0.07, 0.16)[i], 0))
+        at += long + (0.03, 0.075, 0)[i]
+    # The top: a ring, a swelling, and a square slab with a stepped edge.
+    top = [block(round_(0.3, seed + 50), 0.06, seed + 51, STONES[0], tris=420)]
+    top += group([block(round_(0.35, seed + 52), 0.1, seed + 53, STONES[1 % len(STONES)], tris=500)], (0, 0, 0.09))
+    for half, deep, z in ((0.36, 0.06, 0.175), (0.41, 0.12, 0.27)):
+        top += group([block([(-half, -half), (half, -half), (half, half * 0.62), (half * 0.7, half), (-half, half)], deep, seed + 54 + int(z * 100), STONES[2 % len(STONES)], tris=600)], (0, 0, z))
+    out += group(group(top, rot=(0, math.pi / 2, 0)), (0.68, 0.4, 0.1), (0.06, -0.28, -0.12))
+    for q in out:
+        q.p[:, 1] = np.maximum(q.p[:, 1], 0.004)
+    return out
+
+
+def tumbled(seed):
+    """Three big stones that came down together, one on the others."""
+    r = np.random.default_rng(seed)
+    out = []
+    for i, (x, y, z, wide, high, deep) in enumerate([(-0.3, 0.17, -0.08, 0.5, 0.34, 0.42), (0.27, 0.14, 0.1, 0.42, 0.28, 0.4), (0.0, 0.39, -0.06, 0.4, 0.24, 0.34)]):
+        a, b = wide / 2, high / 2
+        # A cut block with a corner or two gone.
+        shape = [(-a, -b), (a * r.uniform(0.8, 1), -b), (a, b * r.uniform(-0.1, 0.4)), (a * r.uniform(0.3, 0.6), b), (-a * r.uniform(0.7, 1), b * r.uniform(0.8, 1))]
+        out.append(block(shape, deep, seed + i * 3, STONES[int(r.integers(len(STONES)))], tris=700)
+                   .put(rot=((0, 0.06, 0.2)[i], r.uniform(-0.6, 0.6), (0.05, -0.1, 0.24)[i])).put((x, y, z)))
+        out[-1].p[:, 1] = np.maximum(out[-1].p[:, 1], 0.004)
+    return out
+
+
+def splinters(seed=2300):
+    """Boards broken up small, none of them straight any more."""
+    r = np.random.default_rng(seed)
+    out = []
+    for i in range(5):
+        long = r.uniform(0.32, 0.66)
+        q = board(r.uniform(0.06, 0.1), long, 0.026, r.choice(BOARDS), seed + i, tris=280, splits=1, broken=r.uniform(0.05, 0.1), bow=0.012, taper=0.12)
+        bend = r.choice((-1, 1)) * r.uniform(0.006, 0.02)
+        q = q.warp(lambda p, l=long, k=bend: p + np.stack([k * (p[:, 1] / l * 2) ** 2, p[:, 0] * 0, 0.02 * (p[:, 1] / l * 2) ** 2], 1))
+        level(q, (0, 0, 0), "z")
+        q.put((r.uniform(-0.36, 0.36), 0.02 + i * 0.008, r.uniform(-0.32, 0.32)), (0, r.uniform(0, 6), r.normal() * 0.05))
+        q.p[:, 1] = np.maximum(q.p[:, 1], 0.003)
+        out.append(q)
+    return out
+
+
 PROPS = {
     "crate-0": crate_0,
     "crate-1": crate_1,
@@ -1032,6 +1093,11 @@ PROPS = {
     "trophy": trophy,
     "well": well,
     "lectern": lectern,
+    "pillar-fallen-0": lambda: group(fallen_pillar(2000), scale=0.95),
+    "pillar-fallen-1": lambda: group(fallen_pillar(2100), scale=0.95),
+    "tumbled-0": lambda: tumbled(2200),
+    "tumbled-1": lambda: tumbled(2250),
+    "splinters": splinters,
     "pallet": pallet,
     "beams-0": lambda: beams(1850),
     "beams-1": lambda: beams(1861),

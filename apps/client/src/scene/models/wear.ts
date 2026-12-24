@@ -8,8 +8,6 @@
 import { box, scatter, type Triple } from "../shapes.ts";
 import { rope } from "./craft.ts";
 import {
-  DARK_OAK,
-  PALE_WOOD,
   STONE,
   WARM_STONE,
   bone,
@@ -30,11 +28,7 @@ export const LITTER: readonly PropModel[] = [
   {
     // Splintered boards.
     build(b) {
-      for (let i = 0; i < 5; i++)
-        b.add("wood", box(0.08, 0.03, 0.34 + scatter(i, 343) * 0.3), i % 2 ? PALE_WOOD : DARK_OAK, {
-          at: [(scatter(i, 344) - 0.5) * 0.8, 0.02 + i * 0.008, (scatter(i, 345) - 0.5) * 0.7],
-          turn: [0, scatter(i, 346) * 6, 0],
-        });
+      b.worn("splinters");
     },
   },
   {

@@ -12,7 +12,8 @@
  *    main-path room at a right angle. A layout that does not fit starts over
  *    (same plan, new jitter). Then a few loops between close rooms.
  * 3. Furnish: the entrance's camp (the party starts next to it), then per
- *    room its camp, maybe a light, maybe a chest, and the biome's props;
+ *    room its camp, maybe a light, maybe a chest, and the biome's props (or
+ *    the furniture its template sets out by hand);
  *    lights along corridors. No prop on a corridor or a doorway, and no
  *    blocking prop that would cut a floor hex off from the start.
  * 4. Monsters: one encounter per room that has some, its layout kept around
@@ -261,7 +262,7 @@ function layOut(
   layout.addRoom(0, {
     centre: { q: 0, r: 0 },
     radius: entrance.radius,
-    cells: blob(rng, { q: 0, r: 0 }, entrance.radius),
+    cells: blob(rng, { q: 0, r: 0 }, entrance.radius, !!entrance.template.furniture),
   });
 
   let i = 1;
@@ -334,7 +335,7 @@ function placeNext(
     };
     const reach = prev.radius + slot.radius + ROOM_GAP + rng.int(CORRIDOR_MIN, CORRIDOR_MAX);
     const centre = worldToHex({ x: p.x + dir.x * reach, y: p.y + dir.y * reach });
-    const cells = blob(rng, centre, slot.radius);
+    const cells = blob(rng, centre, slot.radius, !!slot.template.furniture);
     if (!roomFits(layout, centre, slot.radius, cells)) continue;
     layout.addRoom(index, { centre, radius: slot.radius, cells });
     const corridor = buildCorridor(rng, layout, from, index);
@@ -348,12 +349,12 @@ function placeNext(
   return false;
 }
 
-/** A disc of `radius` hexes with its outer ring partly worn away. */
-function blob(rng: Rng, centre: Hex, radius: number): Cell[] {
+/** A disc of `radius` hexes, its outer ring partly worn away unless it is kept `whole`. */
+function blob(rng: Rng, centre: Hex, radius: number, whole: boolean): Cell[] {
   const c = cellOfHex(centre);
   return hexesWithin(centre, radius)
     .map(cellOfHex)
-    .filter((cell) => cellDistance(cell, c) < radius || rng.chance(OUTER_RING_KEPT));
+    .filter((cell) => whole || cellDistance(cell, c) < radius || rng.chance(OUTER_RING_KEPT));
 }
 
 function roomFits(layout: Layout, centre: Hex, radius: number, cells: readonly Cell[]): boolean {
@@ -581,7 +582,13 @@ function furnish(
     if (i > 0 && slot.template.camp) {
       if (!put(slot.template.camp, centre)) putSomewhere(slot.template.camp, inner, inner.length);
     }
-    if (rng.chance(biome.litRooms)) {
+    const furniture = slot.template.furniture;
+    for (const { prop, at } of furniture ?? []) {
+      const cell = cellOfHex({ q: room.centre.q + at.q, r: room.centre.r + at.r });
+      // Hung in the wall, or standing clear of the doorways.
+      if (!floor.has(cell) || (roomCells.has(cell) && !mouth.has(cell))) put(prop, cell);
+    }
+    if (!furniture && rng.chance(biome.litRooms)) {
       const light = rng.pick(biome.lights);
       const near = inner.filter(
         (c) => c !== centre && cellDistance(c, centre) <= Math.floor(room.radius / 2),
@@ -594,6 +601,7 @@ function furnish(
       if (!putSomewhere(chest.prop, edge, edge.length))
         putSomewhere(chest.prop, inner, inner.length);
     }
+    if (furniture) return;
     const count = rng.int(biome.propsPerRoom.min, biome.propsPerRoom.max);
     for (let k = 0; k < count; k++) {
       const prop = pickWeighted(rng, biome.props, (e) => e.weight).prop;

@@ -2,16 +2,13 @@
  * What the people who used this place left behind, long ago: the racks, tombs
  * and cages that make a room worth poking around in.
  */
-import { ball, bend, box, limb, put, ring, scatter, tube, turned } from "../shapes.ts";
+import { ball, bend, box, limb, ring, scatter, tube, turned } from "../shapes.ts";
 import {
   BONE,
   CLOTH,
-  DARK_STONE,
   GOLD,
   IRON,
   LIGHT_IRON,
-  PALE,
-  STONE,
   bone,
   book,
   candle,
@@ -170,26 +167,9 @@ export const RELICS: Readonly<Record<string, PropModel>> = {
   "fallen-pillar": {
     variants: 2,
     build(b, variant) {
-      b.add("stone", box(0.5, 0.3, 0.5), DARK_STONE, {
-        at: [-0.58, 0.15, -0.1],
-        turn: [0, 0.2, 0],
-      });
-      for (let i = 0; i < 3; i++)
-        b.add(
-          "stone",
-          put(tube(0.29, 0.29, 0.44, 10), { turn: [0, 0, Math.PI / 2] }),
-          i % 2 ? STONE : PALE,
-          {
-            at: [-0.32 + i * 0.5, 0.29 - i * 0.015, (scatter(i, 231 + variant) - 0.5) * 0.2],
-            turn: [0, (scatter(i, 233 + variant) - 0.5) * 0.5, i ? -0.05 : 0.3],
-          },
-        );
-      b.add("stone", box(0.2, 0.62, 0.62), STONE, {
-        at: [0.96, 0.28, 0.12],
-        turn: [0.3, 0.3, 0.25],
-      });
-      stones(b, 11, 0.85, 0.14, 235 + variant);
-      moss(b, 237, [0.12, 0.585, 0.02], 0.3);
+      b.worn(`pillar-fallen-${variant}`);
+      stones(b, 9, 0.85, 0.1, 235 + variant);
+      moss(b, 237, [0.12, 0.012, 0.42], 0.4);
     },
   },
   mushrooms: {

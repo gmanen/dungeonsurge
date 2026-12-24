@@ -35,6 +35,7 @@ import {
 import { chanceLook, FIRST_LOOK } from "../src/wardrobe/looks.ts";
 import { isHeld } from "../src/scene/models/gear.ts";
 import { HAIR_STYLES, WORN_MODELS } from "../src/scene/models/humanoid.ts";
+import { LITTER } from "../src/scene/models/wear.ts";
 import { PROP_MODELS, WALL_DRESSING } from "../src/scene/models/props.ts";
 import { BOOKS, type PropModel, type SceneryBuilder } from "../src/scene/models/scenery.ts";
 import { readWorn } from "../src/scene/models/worn.ts";
@@ -253,7 +254,7 @@ describe("looks", () => {
       for (let i = 0; i < (model.variants ?? 1); i++) model.build(b, i);
       model.used?.(b);
     }
-    for (const model of WALL_DRESSING) model.build(b, 0);
+    for (const model of [...WALL_DRESSING, ...LITTER]) model.build(b, 0);
     expect([...props.keys()].sort()).toEqual([...asked].sort());
     for (const [name, parts] of props) {
       let triangles = 0;

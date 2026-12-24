@@ -135,6 +135,18 @@ describe("room templates", () => {
     );
   });
 
+  it("furniture set out by hand is of known props, each on its own hex, in the room or its wall", () => {
+    const set = (d: Record<string, any>) => room(d, (r) => r.furniture);
+    fires((d) => (set(d).furniture[0].prop = "sofa"), 'unknown furniture prop "sofa"');
+    fires((d) => (set(d).furniture[0].prop = "chest"), "is a chest or a camp");
+    fires((d) => (set(d).furniture[0].at = { q: 6, r: 0 }), "outside the room and its walls");
+    fires(
+      (d) => (set(d).furniture[0].at = { ...set(d).furniture[1].at }),
+      "two pieces of furniture at",
+    );
+    fires((d) => (set(d).radius.min = 3), "radius.min and radius.max must be the same");
+  });
+
   it("a chest that can never appear is refused", () => {
     fires((d) => (room(d, (r) => r.chest).chest.chance = 0), "never appears");
   });

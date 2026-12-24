@@ -327,5 +327,88 @@
     },
     "glyph": "\u21d1",
     "color": "#c9c3b5"
+  },
+  {
+    "id": "daylit-lectern",
+    "name": "lectern in the light",
+    "description": "The one book the damp has spared: the roof fell in above it, and the sun dries its pages.",
+    "model": "daylit-lectern",
+    "blocksMove": true,
+    "blocksSight": false,
+    "light": {
+      "radius": 2
+    },
+    "interests": ["books"],
+    "glyph": "\u0393",
+    "color": "#e6dcc0"
+  },
+  {
+    "id": "fallen-bookcase",
+    "name": "fallen bookcase",
+    "description": "It came down one shelf at a time, and took its books along.",
+    "model": "fallen-bookcase",
+    "blocksMove": true,
+    "blocksSight": false,
+    "interests": ["books"],
+    "glyph": "\u25a7",
+    "color": "#6e4320"
+  },
+  {
+    "id": "papers",
+    "name": "loose papers",
+    "description": "Pages from many books, in no order.",
+    "model": "papers",
+    "blocksMove": false,
+    "blocksSight": false,
+    "interests": ["books"],
+    "glyph": "\u2261",
+    "color": "#b8a988"
+  },
+  {
+    "id": "rug",
+    "name": "worn rug",
+    "description": "Its pattern is trodden away down the middle.",
+    "model": "rug",
+    "blocksMove": false,
+    "blocksSight": false,
+    "glyph": "\u2592",
+    "color": "#7a2f2a"
+  },
+  {
+    "id": "buttress",
+    "name": "buttress",
+    "description": "Added when the wall began to lean.",
+    "model": "buttress",
+    "blocksMove": true,
+    "blocksSight": true,
+    "glyph": "\u25c6",
+    "color": "#8d8d8d"
+  },
+  {
+    "id": "niche",
+    "name": "skull in a niche",
+    "description": "Somebody still lights the candles.",
+    "model": "niche",
+    "blocksMove": true,
+    "blocksSight": false,
+    "light": {
+      "radius": 1
+    },
+    "interests": ["curios"],
+    "glyph": "\u2229",
+    "color": "#c4b8b4"
+  },
+  {
+    "id": "crate-lantern",
+    "name": "lantern on a crate",
+    "description": "Lit, and not long ago.",
+    "model": "crate-lantern",
+    "blocksMove": true,
+    "blocksSight": false,
+    "light": {
+      "radius": 3
+    },
+    "glyph": "\u25a1",
+    "color": "#ffd27a"
   }
 ]

@@ -335,6 +335,8 @@ export function buildPlace(
   rock: ReadonlySet<HexKey>,
   look: PlaceLook,
   materials: PlaceMaterials,
+  /** Walls that something hangs on: their tops have not come down. */
+  whole: ReadonlySet<HexKey> = new Set(),
 ): Place {
   const group = new Group();
   const isFloor = (h: Hex) => floor.has(hexKey(h));
@@ -343,7 +345,8 @@ export function buildPlace(
     const h = hexFromKey(key);
     // Broken tops: a cut wall is a course higher or lower, and here and there
     // the top of a tall one has come down.
-    const fallen = scatter(h.q, h.r, 5) < 0.13 ? 0.55 + scatter(h.q, h.r, 6) * 0.6 : 0;
+    const fallen =
+      !whole.has(key) && scatter(h.q, h.r, 5) < 0.13 ? 0.55 + scatter(h.q, h.r, 6) * 0.6 : 0;
     low.set(
       key,
       isLowWall(h, isFloor)
