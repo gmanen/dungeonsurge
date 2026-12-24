@@ -356,7 +356,7 @@ function boards(p: PropBuilder, trim: string, kind: Boards): void {
       ASH,
       { grain: "wood" },
     );
-    for (let i = 0; i < 11; i++) {
+    for (let i = 0; i < 11; i += brief ? 2 : 1) {
       const a = ((i + 0.35 + 0.16 * (i % 3)) / 11) * Math.PI * 2;
       for (const m of brief ? [0] : [-1, 1])
         p.add(
