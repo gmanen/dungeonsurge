@@ -232,7 +232,12 @@ export function placeMaterials(
       broken: laid("broken", { depth: 0.1, times: 7, water: true }),
     },
     // Walls and props look alike, but one material for both would change its shader back and forth.
-    wall: once((stone) => laid(stone, { times: 2.3 })),
+    wall: once((stone) => {
+      const material = laid(stone, { times: 2.3 });
+      // In the dark, its blocks differ more (lamplight.ts).
+      material.defines = { ...material.defines, BLOCKS: "" };
+      return material;
+    }),
     fill: once((stone) => laid(stone, { depth: 0.09, times: 3 })),
     matter: {
       stone: laid("rock", { times: 2.3 }),

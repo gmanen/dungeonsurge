@@ -520,69 +520,46 @@ def pier(seed=950):
 
 
 def broken_stair(seed=2300):
-    """What is left of a winding stair: steps round a post, solid below, then let into it, then snapped off."""
+    """What is left of a stair: three whole steps, a fourth that has snapped, and what came down behind.
+
+    Low: the party starts all round it, and it must not hide anybody's legs.
+    """
     r = np.random.default_rng(seed)
     # Treads that feet have polished, over darker masonry: the steps are what one sees. Daylight falls on them.
-    treads, walls = ["#8f8071", "#877a6e", "#978675"], ["#5d534c", "#564d47", "#645951"]
-    pick = lambda tone=walls: tone[int(r.integers(len(tone)))]
+    treads, walls = ["#968778", "#8d7f72", "#9b8b7a"], ["#5d534c", "#564d47", "#645951"]
     lay = (-math.pi / 2, 0, 0)
     out = []
-    rise, each, first = 0.24, math.radians(37), math.radians(-2)
-    count = 8
+    rise, going, half = 0.2, 0.44, 0.62
+    foot = 0.98
 
-    def wedge(a0, a1, inner, outer, high, y, salt, tris, tone, tip=0.0):
-        """A step seen from above, from the post out; `tip`: how much of its outer end has gone."""
-        far = outer * (1 - tip)
-        at = lambda k, a: (k * math.cos(a), -k * math.sin(a))
-        shape = [at(inner, a0), at(far, a0)]
-        if tip:
-            m = (a0 + a1) / 2
-            k = far * r.uniform(0.82, 0.95)
-            shape.append(at(k, m))
-            far *= r.uniform(1.0, 1.12)
-        else:
-            shape.append(at(far * 1.01, (a0 + a1) / 2))
-        shape += [at(far, a1), at(inner, a1)]
-        return block(shape, high, seed + salt, pick(tone), tris=tris, pale="#a39482").put((0, y + high / 2, 0), lay)
+    def slab(x0, x1, z0, z1, y, high, salt, color, tris, cut=0.0, pale="#a39482"):
+        """A flat stone from `y` up; `cut`: how much of its far end has gone, unevenly."""
+        shape = [(x1, -z1), (x1, -z0), (x0 + cut * 0.4, -z0), (x0 + cut, -(z0 + z1) / 2 - 0.1), (x0 + cut * 0.55, -(z0 + z1) / 2), (x0, -z1)] if cut \
+            else [(x1, -z1), (x1, -z0), (x0, -z0), (x0, -z1)]
+        return block(shape, high, seed + salt, color, tris=tris, pale=pale).put((0, y + high / 2, 0), lay)
 
-    for i in range(count):
-        a0 = first + i * each
-        y = i * rise
-        # The last ones have snapped off, each shorter than the one before.
-        tip = {6: 0.22, 7: 0.5}.get(i, 0.0)
-        # Each tread reaches a little under the next one, and out over what carries it.
-        out.append(wedge(a0 - 0.05, a0 + each + 0.03, 0.15, 1.02 + r.uniform(-0.02, 0.02), 0.13, y + rise - 0.13, i * 7, 460, treads, tip)
-                   .put(rot=(r.normal() * 0.008, 0, r.normal() * 0.008)))
-        if i < 6:
-            # Two or three stones carry it. Higher up the wall has come away from under it.
-            under = y + rise - 0.134
-            courses = max(1, round(under / 0.42))
-            for c in range(courses):
-                if i == 5 and c == courses - 1:
-                    continue
-                high = under / courses
-                out.append(wedge(a0 + 0.012, a0 + each - 0.012, 0.16, 0.92 + r.uniform(-0.03, 0.02), high - 0.008, c * high, 100 + i * 9 + c, 260, walls))
-    # The post: drums, one on the other, the last one split.
-    y = 0.0
-    for i, high in enumerate([0.44, 0.42, 0.46, 0.42, 0.44, 0.3]):
-        n = 12
-        rad = 0.19 + r.uniform(-0.006, 0.006)
-        shape = [(rad * math.cos(q), rad * math.sin(q)) for q in np.arange(n) * 2 * math.pi / n]
-        if i == 5:
-            shape = [(x, min(v, 0.05 + x * 0.4)) for x, v in shape]
-        out.append(block(shape, high - 0.008, seed + 300 + i, pick(treads), tris=300, pale="#a39482")
-                   .put((0, 0, 0), lay).put((r.normal() * 0.006, y + high / 2, r.normal() * 0.006), (0, r.uniform(0, 6), 0)))
-        y += high
-    # Steps that came down: one leans on the stair's foot, one lies in front of the gap.
-    fallen = [(-0.3, -0.13), (0.3, -0.24), (0.34, 0.2), (-0.28, 0.12)]
-    out.append(block(fallen, 0.15, seed + 400, pick(treads), tris=420, pale="#a39482").put(rot=lay).put((0.54, 0.24, -0.5), (0.1, 0.7, 0.72)))
-    out.append(block(fallen, 0.15, seed + 401, pick(treads), tris=420, pale="#a39482").put(rot=lay).put((0.66, 0.09, -0.2), (0.05, 2.5, -0.06)))
-    for i in range(11):
-        a, s = r.uniform(-1.7, 0.5), r.uniform(0.04, 0.12)
-        far = r.uniform(0.6, 0.94)
+    for i in range(4):
+        front = foot - i * going
+        back = front - going - 0.06
+        top = (i + 1) * rise
+        gone = 0.24 if i == 3 else 0.0
+        # The tread, one stone from side to side, its front edge out over what carries it.
+        out.append(slab(back + gone * 0.3, front + 0.045, -half, half - gone, top - 0.085, 0.085, i * 7, treads[i % 3], 420, gone))
+        # Two stones carry it, down to the floor.
+        seam = r.uniform(-0.18, 0.18)
+        for k, (z0, z1) in enumerate([(-half + 0.045, seam), (seam + 0.012, half - 0.045 - gone)]):
+            out.append(slab(back + 0.02, front, z0, z1, 0.003, top - 0.092, 100 + i * 9 + k, walls[int(r.integers(3))], 220))
+    # What came down lies at the broken end: a piece of the next tread leaning on it, and rubble.
+    piece = [(-0.27, -0.2), (0.24, -0.25), (0.3, 0.17), (-0.05, 0.27), (-0.25, 0.13)]
+    out.append(block(piece, 0.09, seed + 400, treads[1], tris=300, pale="#a39482").put(rot=lay).put((-0.86, 0.2, 0.36), (0.1, 0.5, 0.75)))
+    for i in range(13):
+        s = r.uniform(0.05, 0.13)
+        x, z = r.uniform(-1.0, -0.6), r.uniform(-0.62, 0.72)
+        if i > 9:
+            x, z = r.uniform(-0.5, 0.9), half + r.uniform(0.08, 0.2)
         shape = [(math.cos(q) * s * r.uniform(0.7, 1.1), math.sin(q) * s * r.uniform(0.7, 1.1)) for q in np.arange(5) * 2 * math.pi / 5]
-        out.append(block(shape, s * 1.1, seed + 420 + i, pick(), tris=70, pale="#8d8071")
-                   .put(rot=(r.uniform(-0.5, 0.5), a, r.uniform(-0.5, 0.5))).put((math.cos(a) * far, s * 0.55, math.sin(a) * far)))
+        out.append(block(shape, s * 1.1, seed + 420 + i, walls[int(r.integers(3))], tris=70, pale="#8d8071")
+                   .put(rot=(r.uniform(-0.5, 0.5), r.uniform(0, 6), r.uniform(-0.5, 0.5))).put((x, s * 0.55, z)))
     return out
 
 

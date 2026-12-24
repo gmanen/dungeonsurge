@@ -49,16 +49,8 @@
         }
       },
       "dark": {
-        "up": {
-          "red": 0.062,
-          "green": 0.074,
-          "blue": 0.104
-        },
-        "side": {
-          "red": 0.0513,
-          "green": 0.0607,
-          "blue": 0.0864
-        },
+        "up": { "red": 0.112, "green": 0.101, "blue": 0.104 },
+        "side": { "red": 0.13, "green": 0.114, "blue": 0.111 },
         "haze": {
           "red": 0.005,
           "green": 0.0062,
@@ -73,7 +65,7 @@
       "wall": {
         "stone": "rock",
         "inside": "rubble",
-        "course": 0.48,
+        "course": 0.68,
         "tints": ["#ece0d4", "#e6dcd2", "#d8d0ca", "#e0d0c2", "#d0cac8"],
         "moss": "#5d5a40"
       },
