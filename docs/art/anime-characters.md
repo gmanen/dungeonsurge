@@ -724,6 +724,30 @@ The earlier look is still in the data: take `"who": "hale"` out of `hale` in `co
 - **A headscarf follows the head to the nape,** its folds run to the knot, and it stands off the hair at the sides.
   The hair under it starts at its edge.
 
+### What Orwen taught
+
+- **Burnt cloth is cut, then painted.** `torn(u, seed, n, deep)` shortens the cloth along its edge in notches of all
+  sizes, steep on one side; `burnt` paints two layers of tongues above it, brown and then black. Either alone looks like
+  a saw or like dirt.
+- **A bright lining needs openings:** three separate tails, the front turned back into lapels, the collar open. The
+  outside stays charcoal, and he can still be told from afar by the orange.
+- **A hairline under swept-back hair sits lower** (0.178 instead of 0.194), and a few locks fall over the brow; without
+  them the forehead is half of the face.
+- **A moustache drawn as locks makes a young face look stern.** A thin edge along the jaw and a small beard are enough.
+- **Staves and spears are carried head up** (`headUp` in `gear.ts`), and lie flatter on the back of somebody who sits.
+
+### What Pim taught
+
+- **A hood is a dome round the face, not a cap on the head:** `dome(phi, psi)`, `phi` round the face and `psi` from the
+  edge to the back. Its edge lies over the brow, runs back past the cheeks and ends behind the neck, under a loose roll
+  that also hides where the cape begins.
+- **Its point is a tube that starts deep inside the dome,** and leaves it at a slant; started at the surface it looks
+  put on. It swings on three joints.
+- **Ears come through slits that are only painted:** a dark almond along the ear, a sewn edge round it, and the ear
+  pushed through the cloth. The ears have to be longer than usual, or nothing of them is left outside.
+- **Stripes at the ankle, one patch on the back:** small things that are seen when somebody walks away from the camera,
+  which is most of the time.
+
 ### Long cloth on somebody who sits
 
 A skirt that hangs on the thighs stands up like a board when they do, and one that goes with the shins shows them.

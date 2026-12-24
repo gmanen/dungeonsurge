@@ -352,6 +352,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     floats: boolean;
     sheath: Group | null;
     hangs: number;
+    headUp: boolean;
   }> = [];
   let bowstring: { group: Group; string: Bowstring } | null = null;
   /** How far what it held has come down with it, 0 to 1. */
@@ -386,6 +387,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       shield: info.style === undefined && hand === "L" && !info.floats,
       floats: info.floats ?? false,
       hangs: info.hangs ?? 0.03,
+      headUp: info.headUp ?? false,
       sheath: spec.body === "human" ? buildSheath(model, rig.materials) : null,
     });
   }
@@ -407,7 +409,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     armed = on;
     swung = low;
     held.forEach((thing, i) => {
-      const { group, hand, stow, shield: isShield, floats, sheath, hangs } = thing;
+      const { group, hand, stow, shield: isShield, floats, sheath, hangs, headUp } = thing;
       thing.home = null;
       const at = bone(on ? `hand${hand}` : stow);
       group.position.set(0, 0, 0);
@@ -419,6 +421,10 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         // Upright, its face to the back.
         group.rotation.set(Math.PI / 2, Math.PI, 0);
         group.position.set(0, low ? 0.08 : hangs, -0.03 - i * 0.04);
+      } else if (headUp) {
+        // Across the back, its head over the right shoulder; flatter behind somebody who sits.
+        group.rotation.set(-Math.PI / 2, low ? -0.95 : -0.5, 0, "ZXY");
+        group.position.set(0, low ? 0.1 : 0.02, -0.04 - i * 0.04);
       } else {
         // Across the back, handle over the right shoulder.
         // A bow hangs a little lower, its tip clear of a hat's brim; of somebody who sits it lies flatter, off the floor.
