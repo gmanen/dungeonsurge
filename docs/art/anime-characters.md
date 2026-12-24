@@ -781,6 +781,22 @@ The earlier look is still in the data: take `"who": "hale"` out of `hale` in `co
   `tomas.py`).
 - **A strap that crosses a sash climbs over it:** let its distance from the body follow what lies under it.
 
+### What Aldric taught
+
+- **Two in steel are told apart by the edge, not the grey:** Hale's plates are worn and unlike each other, Aldric's are
+  polished, alike on both sides and edged in gold. The cloth between the plates carries the colour.
+- **A sign on cloth is a few round shapes** as wide as half the cloth. The first leaf had many small lobes, and read as a
+  fir tree from the game's height.
+- **Look at the crown from above:** locks that start in a ring round it leave a hole that nobody sees from in front.
+
+### What Ysolt taught
+
+- **A heavy head goes up, and rests on something:** the hammer hangs in a loop under its head (`slung` in
+  `scene/models/gear.ts`), and turns in that loop when she sits, so the handle stays off the floor.
+- **Quilting large enough to count:** five lozenges over the breast. Twenty, as under Hale's armour, flicker at the
+  game's size when they cover a whole coat.
+- **Long loose hair goes to the side where no gear is.** Behind, it would run through the hammer.
+
 ### Long cloth on somebody who sits
 
 A skirt that hangs on the thighs stands up like a board when they do, and one that goes with the shins shows them.
