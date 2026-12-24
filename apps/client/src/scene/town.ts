@@ -205,6 +205,10 @@ export function buildTown(
     tile: laid("grain", 0, 0.8),
     plain: lit(),
     leaf: lit(0, { side: DoubleSide }),
+    // Of a tree only the leaves open: its bed and trunk hide next to nothing.
+    "tree stone": laid("rock", 0, 1, false),
+    "tree wood": laid("timber", 0, 1, false),
+    "tree plain": lit(1, {}, false),
     glow: opened(new MeshBasicMaterial({ vertexColors: true, toneMapped: false }), sight),
   };
   // A wall lets no sun through from either side.
@@ -229,7 +233,10 @@ export function buildTown(
     whole.position.copy(at);
     whole.rotation.y = angle;
     for (const [matter, geometry] of parts) {
-      const mesh = new Mesh(geometry, materials[matter] ?? materials.plain);
+      const mesh = new Mesh(
+        geometry,
+        materials[`${id} ${matter}`] ?? materials[matter] ?? materials.plain,
+      );
       mesh.receiveShadow = matter !== "glow";
       mesh.castShadow = matter !== "glow";
       whole.add(mesh);

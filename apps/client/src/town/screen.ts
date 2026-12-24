@@ -12,6 +12,7 @@ import { memberKey } from "../run/keys.ts";
 import { characterFigure } from "../scene/appearance.ts";
 import { WORLD_HEX } from "../scene/iso.ts";
 import { sceneToTown, townToScene, type TownModels, type TownPlace } from "../scene/town.ts";
+import { folkFigure, gatherFolk, moveFolk, peopled } from "./folk.ts";
 import { atDoor, before, clear, heightAt, seenAt, walk, type Spot, type Walker } from "./walk.ts";
 
 export interface TownScreen {
@@ -58,6 +59,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
       facing: [0, 1],
     }));
   let party = gather(town.start);
+  let folk = gatherFolk(town);
   const point = (at: Spot): { x: number; y: number } => {
     const [x, z] = townToScene(at);
     return { x: x * WORLD_HEX, y: z * WORLD_HEX };
@@ -115,7 +117,11 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     lightButton.blur();
   }
   setLight(light);
-  void renderer.prepare(options.party, []);
+  const dwellers = town.folk.map(folkFigure);
+  void stage.prepare([
+    ...options.party.map((build) => characterFigure(content, build)),
+    ...dwellers,
+  ]);
   void askWalkKeys().then((keys) => {
     hint.textContent = `${keys || ANY_WALK_KEYS} or a click to walk · mouse wheel to zoom`;
   });
@@ -148,7 +154,15 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     const seconds = Math.min(deltaMs / 1000, LONGEST);
     const pressed = walkDirection(held);
     // On screen y goes down; in the plan it goes away.
-    party = walk(town, built, party, pressed && [pressed.x, -pressed.y], goal, seconds);
+    folk = moveFolk(town, folk, party, seconds);
+    party = walk(
+      peopled(town, folk),
+      built,
+      party,
+      pressed && [pressed.x, -pressed.y],
+      goal,
+      seconds,
+    );
     const first = party[0];
     if (first) {
       if (goal && Math.hypot(goal[0] - first.at[0], goal[1] - first.at[1]) < 0.1) goal = null;
@@ -167,6 +181,23 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
         guard: false,
         free: true,
         down: false,
+      });
+    });
+    const view = host.getBoundingClientRect();
+    // Whoever is well out of view costs nothing. Shadows are long.
+    const room = 4 * WORLD_HEX * camera.zoom;
+    folk.forEach((who, i) => {
+      const { x: px, y: py } = renderer.pagePoint(point(who.at));
+      if (px < view.left - room || px > view.right + room) return;
+      if (py < view.top - room || py > view.bottom + room) return;
+      const [x, z] = townToScene(who.facing);
+      stage.figure(`folk:${who.id}`, dwellers[i]!, {
+        ...point(who.at),
+        angle: Math.atan2(z, x),
+        guard: false,
+        free: true,
+        down: false,
+        doing: town.folk[i]?.doing ?? null,
       });
     });
     place?.show(
