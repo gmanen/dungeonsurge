@@ -15,6 +15,7 @@ export interface ContentIndex {
   readonly affixes: ById<Content["affixes"][number]>;
   readonly items: ById<Content["items"][number]>;
   readonly monsters: ById<Content["monsters"][number]>;
+  readonly arenas: ById<Content["arenas"][number]>;
   readonly encounters: ById<Content["encounters"][number]>;
   readonly companions: ById<Content["companions"][number]>;
   /** Every ready-made build: the presets of the player's character and the companions. */
@@ -52,6 +53,7 @@ export function indexContent(content: Content): ContentIndex {
       affixes: byId(content.affixes),
       items: byId(content.items),
       monsters: byId(content.monsters),
+      arenas: byId(content.arenas),
       encounters: byId(content.encounters),
       companions: byId(content.companions),
       builds: byId(readyBuilds(content)),

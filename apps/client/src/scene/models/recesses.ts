@@ -76,7 +76,7 @@ const SPRING = 1.75;
 const FACE = 0.7;
 
 /** A tall wall carried over a recess by an arch, dark between and behind its stones. */
-const TALL_ARCH: PropModel = {
+export const TALL_ARCH: PropModel = {
   build(b) {
     const wide = 1.12;
     const dark = "#1a1315";

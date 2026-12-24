@@ -2,7 +2,7 @@
  * One fight on its own: an encounter in a room of its own, with its clock,
  * pause and end. It holds no rules.
  */
-import type { CharacterBuild, Content } from "@dungeonsurge/content";
+import { indexContent, type CharacterBuild, type Content } from "@dungeonsurge/content";
 import { hexDistance, hexFromKey, type Hex } from "@dungeonsurge/core";
 import type { Mixer } from "../audio/mixer.ts";
 import { h, replace } from "../dom.ts";
@@ -47,8 +47,11 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
   const fight = startFight(content, encounterFight(content, choice), options.auto);
   const { arena, reserve, units } = fight.state;
   const radius = Math.max(...arena.floor.map((key) => hexDistance(CENTRE, hexFromKey(key))));
-  const encounter = content.encounters.find((e) => e.id === choice.encounter)!;
-  const room = buildSetting(stage, encounter, ROOM);
+  const index = indexContent(content);
+  const encounter = index.encounters.get(choice.encounter)!;
+  const place = index.arenas.get(encounter.arena)!;
+  const modelOf = (prop: string) => index.props.get(prop)?.model ?? "";
+  const room = buildSetting(stage, modelOf, encounter, place, ROOM);
   const party: readonly CharacterBuild[] = choice.party;
 
   const host = h("div", { class: "arena-host" });
