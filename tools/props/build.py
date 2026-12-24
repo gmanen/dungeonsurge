@@ -693,6 +693,83 @@ def great_arch(blocked, seed=3700):
     return out
 
 
+def crypt_stair(seed=3900):
+    """Two broad steps up to a platform, and at its back an arch three times as high as a man.
+
+    The rock beside and behind it holds its ends. Its origin is on the floor, the first step at z = 1.24.
+    """
+    r = np.random.default_rng(seed)
+    out = []
+    salt = iter(range(seed, seed + 9999, 5))
+    color = lambda: STONES[int(r.integers(len(STONES)))]
+    wide, floor, face = 2.6, 0.66, -0.4
+    half, spring, top = 1.45, 2.4, 4.86
+
+    def stone(x0, x1, y0, y1, near, far, tris=260):
+        lean = lambda: r.uniform(-0.012, 0.012)
+        shape = [(x0 + 0.004, y0), (x1 - 0.004, y0), (x1 - 0.004 + lean(), y1 + lean()), (x0 + 0.004 + lean(), y1 + lean())]
+        out.append(block(shape, near - far, next(salt), color(), tris=tris).put((0, 0, (near + far) / 2)))
+
+    def row(x0, x1, n, y0, y1, near, far, tris=260):
+        cuts = np.linspace(x0, x1, n + 1) + np.concatenate([[0], r.uniform(-0.2, 0.2, n - 1), [0]])
+        for a, b in zip(cuts, cuts[1:]):
+            stone(a, b, y0, y1 + r.uniform(-0.012, 0.012), near + r.uniform(-0.03, 0.03), far, tris)
+
+    # The steps, each wider than a man is long, and what one stands on above them.
+    row(-wide, wide, 4, 0, 0.2, 1.24, 0.6, 420)
+    row(-wide, wide, 3, 0, 0.41, 0.76, 0.2, 420)
+    row(-wide, wide, 4, 0, floor, 0.28, -0.35, 400)
+    row(-wide, wide, 3, 0, floor, -0.34, -1.05, 300)
+    row(-wide, wide, 4, 0, floor, -1.04, -1.8, 240)
+
+    for side in (-1, 1):
+        across = lambda a, b: sorted((side * a, side * b))
+        back = face - 0.55
+        # The pier: a foot, three great stones, and the ledge that the arch stands on.
+        stone(*across(half - 0.1, half + 1.0), floor - 0.02, floor + 0.34, face + 0.42, back, 460)
+        cuts = np.linspace(floor + 0.34, spring - 0.24, 4) + np.array([0, r.uniform(-0.1, 0.1), r.uniform(-0.1, 0.1), 0])
+        for a, b in zip(cuts, cuts[1:]):
+            stone(*across(half, half + 0.88 + r.uniform(-0.03, 0.03)), a, b, face + 0.28 + r.uniform(-0.02, 0.02), back, 420)
+        stone(*across(half - 0.12, half + 1.0), spring - 0.24, spring, face + 0.42, back, 420)
+        # The second order, further back.
+        cuts = np.linspace(floor, spring, 5) + np.concatenate([[0], r.uniform(-0.08, 0.08, 3), [0]])
+        for a, b in zip(cuts, cuts[1:]):
+            stone(*across(half - 0.3, half + 0.02), a, b, face, back - 0.25, 220)
+        # The wall that it is let into.
+        y = floor
+        while y < top - 0.3:
+            high = min(r.uniform(0.42, 0.6), top - 0.26 - y)
+            if top - 0.26 - y - high < 0.25:
+                high = top - 0.26 - y
+            within = half + 0.84 if y < spring - 0.1 else math.sqrt(max(0, (half + 0.42) ** 2 - (y + high * 0.35 - spring) ** 2))
+            if within < wide + 0.1:
+                spans = [(max(within, 0.02), wide + 0.15)] if wide - within < 1.1 else [(max(within, 0.02), (within + wide) / 2 + r.uniform(-0.2, 0.2)), (0, wide + 0.15)]
+                if len(spans) == 2:
+                    spans[1] = (spans[0][1], wide + 0.15)
+                for a, b in spans:
+                    stone(*across(a, b), y, y + high, face + r.uniform(0.0, 0.05), back, 240)
+            y += high
+
+    def ring(near, far, front, back, n, key, tris):
+        cuts = np.linspace(0, math.pi, n + 1) + np.concatenate([[0], r.uniform(-0.03, 0.03, n - 1), [0]])
+        at = lambda ang, rad: (math.cos(ang) * rad, spring + math.sin(ang) * rad)
+        for i in range(n):
+            a, b = cuts[i] - 0.002, cuts[i + 1] + 0.002
+            mid = i == n // 2
+            reach = far + (key if mid else r.uniform(-0.04, 0.03))
+            close = front + (0.1 if mid and key else r.uniform(-0.02, 0.02))
+            out.append(block([at(a, near), at(a, reach), at((a + b) / 2, reach + 0.02), at(b, reach), at(b, near), at((a + b) / 2, near)],
+                             close - back, next(salt), color(), tris=tris).put((0, 0, (close + back) / 2)))
+
+    ring(half - 0.3, half + 0.02, face, face - 0.8, 13, 0, 200)
+    ring(half, half + 0.5, face + 0.24, face - 0.55, 11, 0.12, 340)
+    # What lies across it all; one end came down long ago.
+    for x0, x1 in [(-wide - 0.1, -1.45), (-1.44, 0.2), (0.21, 1.6)]:
+        stone(x0, x1, top - 0.28, top, face + 0.4, face - 0.55, 460)
+    stone(-0.9, 0.55, top - 0.02, top + 0.36, face + 0.22, face - 0.5, 420)
+    return out
+
+
 def fallen_bookcase():
     """A bookcase that fell back on a crate and lost most of its books; its foot is towards +z."""
     a = 0.85
@@ -1610,6 +1687,7 @@ PROPS = {
     "blind-arch": blind_arch,
     "great-arch": lambda: great_arch(False),
     "great-door": lambda: great_arch(True),
+    "crypt-stair": crypt_stair,
     "stair": broken_stair,
     "bookcase-fallen": fallen_bookcase,
     "skull": skull,
@@ -1672,7 +1750,7 @@ def main():
             print(f"{name}: {s}")
         faults += len(said)
         done[name] = shade(pieces, floor=not name.startswith(("book-", "lantern-", "niche", "trophy")))
-        if name.startswith(("cave-in", "heap")):
+        if name.startswith(("cave-in", "heap", "crypt-stair")):
             done[name] = seen(done[name])
         print(f"{name}: {time.time() - began:.1f} s", flush=True)
     if faults and not asked:

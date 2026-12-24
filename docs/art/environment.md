@@ -141,6 +141,15 @@ It writes `public/props/worn.glb`; a model uses a prop with `b.worn(name)`.
   halls with high arches have none. It needs a lamp of its own: in the dark, nobody sees it.
 - The stone right behind a small lamp is hotter than its pool (`dsCore`), and the edges of
   stones near it are lit (`dsRim`), where away from lamps they are drawn dark.
+- One room of a dungeon is remembered: its landmark. A room names one (`landmark` in
+  `rooms.json`), and it is let into the rock behind the back corner, the one place that faces
+  the camera squarely (`scene/landmarks.ts`, `models/landmarks.ts`). It is only drawn: in the
+  rules it stays rock. Where a corridor or another room lies there or right behind it, the
+  corner stays plain, about one dungeon in five.
+  - Put the arch at the back of its platform and no more than two units behind the corner. In
+    front it would hide the steps; further back it is above the top of the picture.
+  - One strong light in a colour of its own, against the warm ones around it. Give the flame
+    `onWall`: painted lamps burn at every quality, where of the real ones only two or three do.
 - Light on a wall counts for more than light on the floor. A room gets its lamps where it is
   darkest, on a pillar where there is one, with dark between them.
 - These lamps are painted (`onWall` in a flame, `paintLamps` in `scene/lamplight.ts`): they cast

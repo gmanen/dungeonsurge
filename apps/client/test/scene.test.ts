@@ -57,6 +57,7 @@ import {
   partNames,
   pickParts,
 } from "../src/scene/models/kit.ts";
+import { LANDMARK_MODELS } from "../src/scene/models/landmarks.ts";
 import { RECESS_MODELS } from "../src/scene/models/recesses.ts";
 import { placedRecesses, recesses } from "../src/scene/recesses.ts";
 import { unsqueeze } from "../src/scene/models/squeezed.ts";
@@ -519,7 +520,8 @@ describe("looks", () => {
       add: () => b,
       worn: (name: string) => (asked.add(name), b),
     } as unknown as SceneryBuilder;
-    for (const model of Object.values<PropModel>({ ...PROP_MODELS, ...RECESS_MODELS })) {
+    const all = { ...PROP_MODELS, ...RECESS_MODELS, ...LANDMARK_MODELS };
+    for (const model of Object.values<PropModel>(all)) {
       for (let i = 0; i < (model.variants ?? 1); i++) model.build(b, i);
       model.used?.(b);
       model.joined?.build(b, 0);
@@ -557,12 +559,19 @@ describe("looks", () => {
         const { min, max } = g.boundingBox!;
         // Only the heaviest thing on a wall is wider than a hex, along the wall.
         const wide = name.startsWith("great-") ? 1.95 : 1.1;
-        expect(Math.max(max.x, -min.x), name).toBeLessThan(wide);
-        expect(Math.max(max.z, -min.z), name).toBeLessThan(1.1);
+        // A landmark has a hollow of its own (landmarks.ts): no more than that, or the floor before it shows it.
+        const landmark = name in LANDMARK_MODELS;
+        expect(Math.max(max.x, -min.x), name).toBeLessThan(landmark ? 2.9 : wide);
+        expect(max.z, name).toBeLessThan(landmark ? 1.35 : 1.1);
+        expect(-min.z, name).toBeLessThan(landmark ? 2 : 1.1);
         // The fight draws its warnings on the floor 0.03 up: a higher stone would hide them.
         if (name.startsWith("inlay-")) expect(max.y * MIDDLE, name).toBeLessThan(0.026);
         // Nothing stands taller than a wall, or than the walls it is made for.
-        const wall = { "pilaster-high": HIGH_WALL, "pilaster-tall": TALL_WALL }[name];
+        const wall = {
+          "pilaster-high": HIGH_WALL,
+          "pilaster-tall": TALL_WALL,
+          "crypt-stair": TALL_WALL + 0.5,
+        }[name];
         expect(max.y, name).toBeLessThan(wall ?? WALL_HEIGHT);
         // Some are hung on a wall by their middle; everything else stands on the floor.
         expect(min.y, name).toBeGreaterThan(

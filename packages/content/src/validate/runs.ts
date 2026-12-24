@@ -265,6 +265,8 @@ export const checkRuns: Checker = ({ c, err, ids }) => {
           err(`${where}: furniture "${id}" at ${spot} is outside the room and its walls`);
       }
     }
+    if (room.landmark && !room.furniture)
+      err(`${where}: a landmark needs furniture, or its back corner is not always there`);
     for (const id of room.scenes ?? [])
       if (!ids.scenes.has(id)) err(`${where}: unknown scene "${id}"`);
     for (const id of room.shapes ?? []) {

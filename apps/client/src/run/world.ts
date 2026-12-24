@@ -33,6 +33,7 @@ import {
 import { createGroundPen } from "../scene/pen.ts";
 import type { PlateItem } from "../scene/hud.ts";
 import { ACTION_GESTURES } from "../scene/pose.ts";
+import { landmarkAt } from "../scene/landmarks.ts";
 import { placedRecesses, recesses } from "../scene/recesses.ts";
 import { scatter } from "../scene/shapes.ts";
 import { colorNumber } from "../text.ts";
@@ -112,8 +113,20 @@ export function createWorldView(
     floor,
     map.props.map((p) => ({ model: index.props.get(p.prop)?.model ?? "", hex: p.hex })),
   );
-  const found = recesses(floor, inRooms, new Set(hung), biome.look.corridors);
-  const opened = [...placed, ...found];
+  const landmarks = Object.values(map.rooms).flatMap((r) => {
+    const { landmark, radius } = index.rooms.get(r.template) ?? {};
+    if (!landmark || !radius) return [];
+    const corner = { q: r.centre.q + radius.max, r: r.centre.r - radius.max };
+    return landmarkAt(floor, new Set(hung), new Set(r.hexes), landmark, corner) ?? [];
+  });
+  const deep = landmarks.flatMap(({ hexes, front }) => hexes.map((hex) => ({ hex, front })));
+  const found = recesses(
+    floor,
+    inRooms,
+    new Set([...hung, ...deep.map((d) => hexKey(d.hex))]),
+    biome.look.corridors,
+  );
+  const opened = [...placed, ...deep, ...found];
   const drawn = new Set([...floor, ...opened.map((r) => hexKey(r.hex))]);
   const rock = rockAround(drawn);
   /** Hexes only a recess has: they are seen, lit and remembered with the floor in front of it. */
@@ -142,12 +155,15 @@ export function createWorldView(
       rooms: Object.values(map.rooms).map((r) => ({
         hexes: [
           ...r.hexes,
-          ...placed.filter((p) => r.hexes.includes(p.front)).map((p) => hexKey(p.hex)),
+          ...[...placed, ...deep]
+            .filter((p) => r.hexes.includes(p.front))
+            .map((p) => hexKey(p.hex)),
         ],
         floor: index.rooms.get(r.template)?.floor,
         tall: index.rooms.get(r.template)?.tall,
       })),
       recesses: new Set(opened.map((r) => hexKey(r.hex))),
+      landmarks: new Set(deep.map((d) => hexKey(d.hex))),
       fallen: new Set(
         map.props.filter((p) => p.prop === biome.layout.collapse.prop).map((p) => hexKey(p.hex)),
       ),
@@ -181,6 +197,7 @@ export function createWorldView(
         faces: placed.faces,
       })),
       ...found.map(({ hex, model }) => ({ model, hex })),
+      ...landmarks.flatMap((l) => l.props),
     ]);
   }
 
