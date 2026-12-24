@@ -87,6 +87,7 @@ const REDRAWN = new Set([
   "wren",
   "ilse",
   "rurik",
+  "tomas",
 ]);
 
 export function characterFigure(content: Content, build: CharacterBuild): PersonSpec {

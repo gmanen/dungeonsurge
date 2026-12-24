@@ -773,6 +773,14 @@ The earlier look is still in the data: take `"who": "hale"` out of `hale` in `co
 - **A big weapon on the back needs a holder on the body:** a sleeve on the shoulder strap, modelled where the blade hangs
   when it is put away. It stays when the sword is drawn.
 
+### What Tomas taught
+
+- **Trousers under a long habit take its dark tone.** A knee that comes through the cloth when somebody sits then reads
+  as a shadow, where another colour is a hole.
+- **A thing at the belt needs a tab to the belt:** clear of a wide skirt the mace's loop hung in the air (`loop` in
+  `tomas.py`).
+- **A strap that crosses a sash climbs over it:** let its distance from the body follow what lies under it.
+
 ### Long cloth on somebody who sits
 
 A skirt that hangs on the thighs stands up like a board when they do, and one that goes with the shins shows them.

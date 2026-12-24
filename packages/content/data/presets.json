@@ -322,11 +322,12 @@
       "skin": "#8c5a3c",
       "eyes": "#4a7a50",
       "parts": {
+        "who": "tomas",
         "hair": "spiky",
         "face": "calm",
         "ears": "round",
-        "legs": "#4f4e38",
-        "boots": "#46332a"
+        "legs": "#4b3a34",
+        "boots": "#5a4334"
       }
     },
     "level": 12,
