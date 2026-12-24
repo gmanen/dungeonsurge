@@ -8,10 +8,7 @@
 import type { Vector3 } from "three";
 import {
   ball,
-  bend,
-  boulder,
   box,
-  cone,
   limb,
   lumps,
   put,
@@ -24,7 +21,7 @@ import {
   type Placement,
   type Triple,
 } from "../shapes.ts";
-import { boardColor, boardedTop, boundTorch, stave, stavedBarrel } from "./carpentry.ts";
+import { boardColor, boundTorch, stave } from "./carpentry.ts";
 import {
   bottle,
   columnBase,
@@ -50,12 +47,10 @@ import {
   LIGHT_IRON,
   OAK,
   PALE,
-  PALE_WOOD,
   STONE,
   bone,
   book,
   candle,
-  grained,
   skull,
   stones,
   web,
@@ -174,19 +169,7 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
   table: {
     variants: 2,
     build(b, variant) {
-      boardedTop(b, 1.34, 0.74, 0.69, 260 + variant);
-      // Turned legs with square blocks where the rails go in.
-      for (const x of [-0.54, 0.54]) {
-        for (const z of [-0.26, 0.26]) {
-          b.add("wood", grained(turned(LEG, 18)), DARK_OAK, { at: [x, 0, z] });
-          for (const y of [0.16, 0.6])
-            b.add("wood", box(0.1, 0.13, 0.1), DARK_OAK, { at: [x, y, z] });
-        }
-        b.add("wood", box(0.05, 0.07, 0.46), OAK, { at: [x, 0.16, 0] });
-        b.add("wood", box(0.04, 0.1, 0.46), OAK, { at: [x, 0.6, 0] });
-      }
-      b.add("wood", box(1.14, 0.07, 0.05), OAK, { at: [0, 0.17, 0] });
-      for (const z of [-0.26, 0.26]) b.add("wood", box(1.0, 0.1, 0.035), OAK, { at: [0, 0.6, z] });
+      b.worn("table");
       if (variant === 0) {
         candle(b, 0.42, 0.72, -0.12, 0.13);
         // A letter that will not lie flat.
@@ -220,23 +203,8 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
         }))
           b.add("cloth", side, CLOTH, { at: [0.42, 0, 0] });
       }
-      // A stool pulled out.
-      b.add(
-        "wood",
-        bend(tube(0.18, 0.165, 0.055, 26), (v) => {
-          // Sat hollow.
-          if (v.y > 0) v.y -= Math.max(0, 1 - Math.hypot(v.x, v.z) / 0.17) * 0.012;
-        }),
-        OAK,
-        { at: [0.2, 0.41, 0.66] },
-      );
-      for (let i = 0; i < 3; i++) {
-        const a = (i / 3) * Math.PI * 2;
-        b.add("wood", grained(put(turned(LEG, 12), { scale: [0.55, 0.62, 0.55] })), DARK_OAK, {
-          at: [0.2 + Math.cos(a) * 0.15, 0, 0.66 + Math.sin(a) * 0.15],
-          turn: [-Math.sin(a) * 0.14, 0, Math.cos(a) * 0.14],
-        });
-      }
+      // Pulled out by whoever sat here last.
+      b.worn("stool", { at: [0.2, 0, 0.68], turn: [0, 0.7, 0] });
     },
   },
   bookcase: {
@@ -270,7 +238,12 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
   barrel: {
     variants: 3,
     build(b, variant) {
-      const barrel = (x: number, z: number, s: number) => stavedBarrel(b, x, z, s, variant);
+      const barrel = (x: number, z: number, s: number) =>
+        b.worn(`barrel-${s < 1 ? 1 : 0}`, {
+          at: [x, 0, z],
+          scale: s,
+          turn: [0, x * 4 + variant, 0],
+        });
       if (variant === 2) {
         // Burst: staves fallen outwards around its bottom and a loose hoop.
         b.add("wood", tube(0.28, 0.27, 0.07, 14), DARK_OAK, { at: [0, 0.04, 0] });
@@ -555,36 +528,66 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
     angled: 0.9,
     build(b) {
       b.worn("bookcase-fallen");
-      // What slid off its shelves.
-      for (let i = 0; i < 9; i++)
+      // What slid off its shelves: a heap at its foot, then a trail.
+      for (let i = 0; i < 16; i++) {
+        const far = (i / 16) ** 1.5;
+        const open = i % 5 === 3;
         book(b, i % 6, {
           at: [
-            (scatter(i, 921) - 0.5) * 1.5,
-            i % 4 === 0 ? 0.09 : 0.034,
-            1.12 + scatter(i, 922) * 0.45,
+            (scatter(i, 921) - 0.5) * (1.3 - far * 0.5) + far * 0.3,
+            i < 6 && i % 2 ? 0.095 : 0.034,
+            0.82 + far * 1.05 + scatter(i, 922) * 0.16,
           ],
-          turn: [0, scatter(i, 923) * 6.28, Math.PI / 2],
+          turn: open
+            ? [0.5, scatter(i, 923) * 6.28, 0]
+            : [0, scatter(i, 923) * 6.28, Math.PI / 2 + (scatter(i, 924) - 0.5) * 0.16],
         });
+      }
     },
   },
   rug: {
     angled: 0.55,
     build(b) {
-      // Trodden thin, one end frayed and turned over.
+      // Trodden thin, its ends torn, one corner turned over.
       for (const side of hanging(1.5, 2.3, (v, x, down) => {
-        const z = down - 1.15;
+        let z = down - 1.15;
+        const pattern = Math.max(Math.abs(x) / 0.75, Math.abs(z) / 1.15);
+        // Torn ends, and a bite out of one side.
+        const end = Math.max(0, Math.abs(z) - 0.85) / 0.3;
+        const torn =
+          lumps(x * 5, 0, Math.sign(z), 931) * 0.5 + scatter(Math.round(x * 30), 932) * 0.18;
+        z -= Math.sign(z) * end * Math.max(0, torn) * 0.2;
+        const bite = Math.exp(-(((z - 0.35) / 0.17) ** 2)) * Math.max(0, -x - 0.52) * 0.8;
+        const flat = x + bite + Math.sin(z * 2.2) * 0.04;
         const ruck = Math.exp(-(((z + x * 0.4 - 0.35) / 0.09) ** 2));
-        const lift = Math.max(0, x * 0.7 + z - 1.35);
-        const torn = (scatter(Math.round(x * 24), 931) - 0.4) * 0.07 * Math.max(0, Math.abs(z) - 1);
-        v.set(x + Math.sin(z * 2.2) * 0.03, 0.008 + ruck * 0.035 + lift * lift * 1.1, z + torn);
-        const rim = Math.max(Math.abs(x) / 0.75, Math.abs(z) / 1.15);
-        const band = rim > 0.78 && rim < 0.86;
-        const worn = 0.75 + 0.25 * lumps(x * 3, 0, z * 3, 933);
-        const middle = Math.abs(x) * 1.5 + Math.abs(z) < 0.62;
-        return worn * (band ? 0.45 : middle ? 0.7 : 1) * (1 - ruck * 0.15);
+        const ruck2 = Math.exp(-(((z - x * 0.3 + 0.5) / 0.07) ** 2)) * Math.max(0, x + 0.2);
+        // The corner rolls back over itself.
+        const past = Math.max(0, (x * 0.72 + z * 0.69 - 0.93) / 0.12);
+        const roll = Math.min(past, 3.6);
+        const back = past > 0 ? 0.12 * (past - Math.sin(roll)) : 0;
+        v.set(
+          flat - back * 0.72,
+          0.008 + ruck * 0.045 + ruck2 * 0.04 + 0.1 * (1 - Math.cos(roll)),
+          z - back * 0.69,
+        );
+        // Two bands round it with a row of lozenges between, one large lozenge in the middle.
+        const band = (pattern > 0.7 && pattern < 0.74) || (pattern > 0.88 && pattern < 0.92);
+        const along = Math.abs(x) / 0.75 > Math.abs(z) / 1.15 ? z : x;
+        const row =
+          Math.abs(pattern - 0.81) / 0.055 + Math.abs(((along * 5.2 + 20) % 1) - 0.5) * 2.2 < 0.9;
+        const ring = Math.abs(x) * 1.5 + Math.abs(z);
+        const middle = (ring > 0.5 && ring < 0.62) || ring < 0.24;
+        const thin = 0.72 + 0.4 * lumps(x * 3, 0, z * 3, 933);
+        const ink = band ? 0.3 : row || middle ? 2.1 : 1;
+        return thin * ink * (1 - ruck * 0.2) * (past > 2 ? 0.7 : 1);
       }))
-        b.add("cloth", side, "#94574a");
+        b.add("cloth", side, "#8f5648");
     },
+  },
+  niche: {
+    hung: { back: 0, standing: { build: () => {} } },
+    flames: [{ at: [0.05, 1.12, 0.3], size: 0.25, covered: true }],
+    build: (b) => void shrine(b),
   },
   papers: {
     variants: 2,
@@ -617,6 +620,15 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
 export const UNKNOWN_PROP: PropModel = {
   build: (b) => void b.add("wood", box(0.7, 0.7, 0.7), OAK, { at: [0, 0.35, 0] }),
 };
+
+/** A niche somebody kept: a skull, and candles burnt out in front of it. */
+function shrine(b: SceneryBuilder): void {
+  b.worn("niche");
+  skull(b, -0.04, 1.03, 0.13, 0.25);
+  candle(b, 0.17, 0.92, 0.19, 0.12);
+  candle(b, 0.24, 0.92, 0.15, 0.06);
+  candle(b, -0.22, 0.92, 0.17, 0.08);
+}
 
 /** Dressing on a wall's face: the wall's surface is at z = 0, the room towards +z. */
 export const WALL_DRESSING: readonly PropModel[] = [
@@ -681,30 +693,7 @@ export const WALL_DRESSING: readonly PropModel[] = [
       }
     },
   },
-  {
-    // An arched niche, a cold window or a shrine.
-    build(b) {
-      b.add("plain", box(0.44, 0.8, 0.02), "#1b1716", { at: [0, 1.15, 0.015] });
-      b.add("plain", tube(0.22, 0.22, 0.02, 14), "#1b1716", {
-        at: [0, 1.55, 0.015],
-        turn: [Math.PI / 2, 0, 0],
-      });
-      for (const x of [-0.27, 0.27])
-        for (let i = 0; i < 3; i++)
-          b.add("stone", box(0.14, 0.25, 0.12), i % 2 ? STONE : PALE, {
-            at: [x, 0.88 + i * 0.265, 0.04],
-          });
-      for (let i = 0; i < 5; i++) {
-        const a = (Math.PI * (i + 0.5)) / 5;
-        b.add("stone", box(0.17, 0.14, 0.12), i % 2 ? PALE : STONE, {
-          at: [Math.cos(a) * 0.29, 1.55 + Math.sin(a) * 0.29, 0.04],
-          turn: [0, 0, a - Math.PI / 2],
-        });
-      }
-      b.add("stone", box(0.78, 0.11, 0.22), PALE, { at: [0, 0.71, 0.08] });
-      b.add("plain", tube(0.03, 0.035, 0.13, 7), "#f0e4c4", { at: [0.08, 0.83, 0.09] });
-    },
-  },
+  { build: (b) => void shrine(b) },
   {
     // A grate over a dark duct.
     build(b) {

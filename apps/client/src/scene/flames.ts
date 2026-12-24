@@ -53,8 +53,17 @@ export function createFlames(time: IUniform<number>): Flames {
         vec2 p = vAt;
         p.x += (sin(p.y * 5.0 - t * 9.0 + vSeed) * 0.22 + sin(p.y * 9.0 - t * 14.0 + vSeed * 2.0) * 0.08) * p.y;
         float high = 0.86 + 0.12 * sin(t * 7.0 + vSeed * 3.0);
-        float outer = min(tongue(p, high, 0.62), tongue(p - vec2(0.3, 0.04), high * 0.62, 0.34));
-        float inner = tongue(p - vec2(0.0, 0.05), high * 0.6, 0.36);
+        // Three tongues, each with its own life; now and then a scrap tears off the tallest.
+        float left = 0.5 + 0.14 * sin(t * 8.3 + vSeed * 5.0);
+        float right = 0.62 + 0.13 * sin(t * 6.1 + vSeed);
+        vec2 l = p - vec2(-0.3 - p.y * 0.22, 0.03);
+        vec2 r = p - vec2(0.27 + p.y * 0.2, 0.05);
+        float outer = min(tongue(p, high, 0.46), min(tongue(l, left, 0.27), tongue(r, right, 0.26)));
+        // They share one body at the foot.
+        outer = min(outer, length((p - vec2(0.0, 0.2)) / vec2(0.5, 0.19)));
+        float torn = fract(t * 0.9 + vSeed);
+        outer = min(outer, length((p - vec2(0.16 + torn * 0.1, 0.66 + torn * 0.24)) / vec2(0.1, 0.055) / (1.05 - torn)));
+        float inner = min(tongue(p - vec2(0.02, 0.06), high * 0.58, 0.28), tongue(r - vec2(-0.04, 0.03), right * 0.5, 0.13));
         float w = fwidth(p.x) * 2.5;
         float shape = 1.0 - smoothstep(1.0 - w, 1.0 + w, outer);
         if (shape < 0.01) discard;

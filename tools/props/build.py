@@ -291,7 +291,7 @@ def books(names=6):
                                           [0.17, 0.185, 0.16, 0.2, 0.175, 0.18][i], COVERS[i], 500 + i, splay=0.03) for i in range(names)}
 
 
-def bookcase(seed):
+def bookcase(seed, kept=1.0):
     """Shelves sagging under what is left of a library."""
     r = np.random.default_rng(seed)
     out = []
@@ -310,6 +310,8 @@ def bookcase(seed):
     def one(thick, high, deep):
         nonlocal count
         count += 1
+        if r.random() > kept:
+            return []
         return book(thick, high, deep, colors[int(r.integers(len(colors)))], seed * 1000 + count, gilt=r.random() < 0.6, fine=False)
 
     for shelf in range(5):
@@ -431,7 +433,7 @@ def archway(seed=900):
     """A door of heavy boards in an arch of worked stone; its back at z = 0."""
     r = np.random.default_rng(seed)
     out = []
-    half, spring, thick = 0.56, 1.28, 0.3
+    half, spring, thick = 0.58, 1.6, 0.3
     color = lambda: STONES[int(r.integers(len(STONES)))]
     for side in (-1, 1):
         y, i = 0.0, 0
@@ -527,9 +529,217 @@ def buttress(seed=980):
 
 
 def fallen_bookcase():
-    """A bookcase on its back, half its books shaken out of place."""
-    pieces = bookcase(63)
-    return [p.put((0, -1.0, 0)).put(rot=(-math.pi / 2, 0, 0)).put((0, 0.235, 0), (0.01, 0, -0.02)) for p in pieces]
+    """A bookcase that fell back on a crate and lost most of its books; its foot is towards +z."""
+    a = 0.85
+    case = bookcase(63, kept=0.3)
+    # Tipped back about the foot of its back, and a little askew.
+    group(group(case, (0, 0, 0.22)), rot=(-a, 0, 0))
+    group(group(case, (0, 0.02, 0.62)), rot=(0, 0.1, 0.03))
+    under = crate(0.66, 41, lying=True)
+    group(under, (0.1, 0, -0.5), (0, -0.25, 0))
+    snapped = [level(board(0.2, 0.8, 0.045, FRAME[0], 1501, tris=420, splits=2, broken=0.12), (-0.72, 0.03, 0.42), "z").put(rot=(0, 0.2, 0))]
+    return case + under + snapped
+
+
+def blob(at, size, around=20, up=12):
+    """An egg: points and faces, to be melted into others by `worn`."""
+    p, f = [], []
+    for j in range(up + 1):
+        b = j / up * math.pi
+        for i in range(around):
+            a = i / around * 2 * math.pi
+            p.append((at[0] + math.cos(a) * math.sin(b) * size[0], at[1] - math.cos(b) * size[1], at[2] - math.sin(a) * math.sin(b) * size[2]))
+    for j in range(up):
+        for i in range(around):
+            k = (i + 1) % around
+            f.append([j * around + i, j * around + k, (j + 1) * around + k, (j + 1) * around + i])
+    return p, f
+
+
+def melted(parts):
+    p, f = [], []
+    for q, g in parts:
+        f += [[i + len(p) for i in face] for face in g]
+        p += q
+    return p, f
+
+
+def skull(seed=1200):
+    """Without its jaw, resting on its teeth; it looks along +z, its foot at the origin."""
+    p, f = melted([
+        blob((0, 0.125, -0.03), (0.104, 0.098, 0.135)),
+        blob((0, 0.128, 0.03), (0.09, 0.076, 0.092)),
+        blob((0, 0.066, 0.075), (0.056, 0.056, 0.05)),
+        blob((0, 0.026, 0.078), (0.045, 0.036, 0.045)),
+        blob((-0.066, 0.075, 0.055), (0.026, 0.02, 0.045)),
+        blob((0.066, 0.075, 0.055), (0.026, 0.02, 0.045)),
+    ])
+    out = worn(p, f, seed, 0.006, 4, 0, 1500, "#a89a7e", matter="plain", hew=0.002, pale="#cdbf9f")
+    dark = np.zeros(len(out.p))
+    # Sockets, the hole of the nose, the temples.
+    for (x, y, z), wide, deep, how in [((-0.04, 0.105, 0.115), 0.034, 0.05, 1), ((0.04, 0.103, 0.115), 0.035, 0.05, 1), ((0, 0.066, 0.128), 0.016, 0.03, 1),
+                                       ((-0.1, 0.11, 0.045), 0.035, 0.0, 0.25), ((0.1, 0.11, 0.045), 0.035, 0.0, 0.25)]:
+        k = np.clip(1.25 - np.linalg.norm((out.p - [x, y, z]) * [1, 1.08, 0.6], axis=1) / wide, 0, 1)
+        k = k * k * (3 - 2 * k)
+        out.p[:, 2] -= k * deep
+        dark = np.maximum(dark, np.clip(k * 1.7, 0, 1) * how)
+    # Teeth: dark between them, one or two gone.
+    front = (out.p[:, 1] < 0.03) & (out.p[:, 2] > 0.07)
+    tooth = np.abs(np.sin(out.p[:, 0] * 175)) ** 6
+    dark = np.maximum(dark, front * tooth * 0.75)
+    dark = np.maximum(dark, front * (np.abs(out.p[:, 0] - 0.021) < 0.007) * 0.9)
+    # A crack over the crown.
+    along = out.p[:, 0] - 0.03 - noise(out.p * 26, seed + 9) * 0.012
+    dark = np.maximum(dark, (np.abs(along) < 0.0035) * (out.p[:, 1] > 0.17) * 0.6)
+    out.color = out.color * (1 - 0.93 * dark[:, None])
+    return [out]
+
+
+def barrel(seed, high=0.9):
+    """Staves of unequal width, hoops beaten round them, a sunken lid."""
+    r = np.random.default_rng(seed)
+    out = []
+    belly = lambda t: 0.265 + 0.098 * np.sin(math.pi * np.clip(t, 0, 1)) ** 0.85
+    w = r.uniform(0.7, 1.35, 13)
+    w = w / w.sum() * 2 * math.pi
+    a = np.cumsum(w) - w / 2
+    for i in range(13):
+        q = board(w[i] * 0.33, high + r.uniform(-0.02, 0.02), 0.042, r.choice(BOARDS), seed * 31 + i, tris=420, splits=1, bow=0.0, taper=0.02, ragged=0.012)
+        out_ = r.uniform(-0.007, 0.007)
+
+        def round_(p, i=i, out_=out_):
+            t = p[:, 1] / high + 0.5
+            ang = a[i] + p[:, 0] / 0.33 * 0.985
+            rad = belly(t) + p[:, 2] + out_
+            return np.stack([np.sin(ang) * rad, p[:, 1] + high / 2, np.cos(ang) * rad], 1)
+
+        out.append(q.warp(round_))
+    for t, wide in ((0.09, 0.056), (0.28, 0.046), (0.72, 0.046), (0.91, 0.056)):
+        t += r.uniform(-0.012, 0.012)
+        slope, spin = r.uniform(-0.012, 0.012), r.uniform(0, 6)
+        ang = np.linspace(0, 2 * math.pi * 1.03, 40) + spin
+        rad = float(belly(np.array(t))) + 0.027
+        out.append(strap([(math.sin(q) * rad, t * high + slope * math.sin(q), math.cos(q) * rad) for q in ang],
+                         [(math.sin(q), 0, math.cos(q)) for q in ang], wide, 0.009, IRON, seed * 7 + int(t * 100), dent=0.004))
+        for d in (0.05, 0.16):
+            q = ang[-1] - d
+            out.append(rivet((math.sin(q) * (rad + 0.012), t * high, math.cos(q) * (rad + 0.012)), (math.sin(q), 0, math.cos(q)), 0.0135, RIVET, int(r.integers(1e9))))
+    # The lid, let in below the rim.
+    w, x = widths(r, 0.5, 4, 0.005)
+    for i in range(4):
+        half = 0.262
+        l, h = x[i] - w[i] / 2, x[i] + w[i] / 2
+        up = [(q, math.sqrt(max(0.0004, half**2 - q * q))) for q in np.linspace(h, l, 6)]
+        q, f = prism([(u, -v) for u, v in up[::-1]] + up, 0.03)
+        piece = worn(q, f, seed * 17 + i, 0.008, 4, 0.002, 260, r.choice(BOARDS))
+        out.append(piece.put(rot=(-math.pi / 2, 0, 0)).put((0, high - 0.06 + r.uniform(-0.004, 0.004), 0)))
+    out.append(rivet((0.09, high - 0.042, 0.05), (0, 1, 0), 0.028, "#6d4c33", seed))
+    out[-1].matter = "wood"
+    out.append(plane((0.36, high * 0.8, 0.36), DARK, (0, high * 0.45, 0)))
+    lean = r.uniform(-0.02, 0.02, 2)
+    return [p.warp(lambda q: q + np.stack([q[:, 1] * lean[0], q[:, 0] * 0, q[:, 1] * lean[1]], 1)) for p in out]
+
+
+def post(at, high, wide, seed, color, lean=(0, 0)):
+    return board(wide, high, wide * 0.92, color, seed, tris=320, splits=1, bow=0.004, taper=0.05, ragged=0.006).put((at[0], high / 2, at[1]), (lean[0], 0, lean[1]))
+
+
+def level(piece, at, along="x"):
+    """A board laid on its flat, or standing on its edge along x or z."""
+    piece.put(rot=(0, 0, math.pi / 2))
+    if along == "z":
+        piece.put(rot=(0, math.pi / 2, 0))
+    return piece.put(at)
+
+
+def table(seed=1300):
+    """Heavy boards on square legs, worn hollow where people sat; its top at 0.718."""
+    r = np.random.default_rng(seed)
+    out = []
+    w, z = widths(r, 0.76, 4, 0.006)
+    for i in range(4):
+        q = board(w[i], 1.36 + r.uniform(-0.04, 0.04), 0.055, r.choice(BOARDS[:3] + BOARDS[4:5]), seed + i, tris=700, splits=2, bow=0.004, taper=0.03, ragged=0.016)
+        out.append(q.put(rot=(0, 0, math.pi / 2)).put(rot=(-math.pi / 2, 0, 0)).put((r.uniform(-0.01, 0.01), 0.69 + r.uniform(-0.004, 0.004), z[i])))
+    for i, x in enumerate((-0.54, 0.54)):
+        for j, d in enumerate((-0.27, 0.27)):
+            out.append(post((x, d), 0.665, 0.098, seed + 20 + i * 2 + j, r.choice(FRAME), (-0.05 * np.sign(d), 0.035 * np.sign(x))))
+        out.append(level(board(0.085, 0.6, 0.04, r.choice(FRAME), seed + 30 + i, tris=240, splits=1), (x, 0.6, 0), "z"))
+        out.append(level(board(0.075, 0.56, 0.045, r.choice(FRAME), seed + 40 + i, tris=240, splits=1), (x * 1.02, 0.17, 0), "z"))
+        for q in z:
+            out.append(rivet((x + r.normal() * 0.01, 0.722, q + r.normal() * 0.01), (0, 1, 0), 0.013, RIVET, int(r.integers(1e9))))
+    out.append(level(board(0.085, 1.16, 0.045, r.choice(FRAME), seed + 50, tris=320, splits=2), (0, 0.18, 0)))
+    for d in (-0.28, 0.28):
+        out.append(level(board(0.1, 1.06, 0.035, r.choice(FRAME), seed + 52 + int(d * 10), tris=320, splits=1), (0, 0.6, d)))
+    return out
+
+
+def stool(seed=1350):
+    r = np.random.default_rng(seed)
+    n = 14
+    rim = [(math.cos(a) * 0.185 * r.uniform(0.96, 1.03), math.sin(a) * 0.185 * r.uniform(0.96, 1.03)) for a in np.arange(n) * 2 * math.pi / n]
+    q, f = prism(rim, 0.055)
+    seat = worn(q, f, seed, 0.008, 5, 0.003, 700, BOARDS[1]).put(rot=(-math.pi / 2, 0, 0))
+    seat = seat.warp(lambda p: p - np.stack([p[:, 0] * 0, np.clip(1 - np.hypot(p[:, 0], p[:, 2]) / 0.17, 0, 1) * (p[:, 1] > 0) * 0.012, p[:, 0] * 0], 1))
+    out = [seat.put((0, 0.42, 0), (0.02, 0, -0.015))]
+    for i in range(3):
+        a = i / 3 * 2 * math.pi + 0.3
+        out.append(post((math.cos(a) * 0.15, math.sin(a) * 0.15), 0.41, 0.05, seed + 5 + i, r.choice(FRAME), (math.sin(a) * -0.17, math.cos(a) * 0.17)))
+    return out
+
+
+def urn(seed, color, band):
+    """Thrown by hand, not quite round, glazed once along its shoulder."""
+    r = np.random.default_rng(seed)
+    p = [(0.115, 0), (0.13, 0.015), (0.125, 0.035), (0.185, 0.12), (0.245, 0.23), (0.262, 0.34), (0.225, 0.45), (0.14, 0.53), (0.112, 0.575), (0.118, 0.61), (0.165, 0.645),
+         (0.16, 0.662), (0.125, 0.655), (0.095, 0.6), (0.09, 0.54)]
+    body = lathe(p, 22, seed, color, voxel=0.011, rub=3, tris=1500, matter="plain")
+    y = body.p[:, 1] + noise(body.p * 6, seed) * 0.006
+    rad = np.hypot(body.p[:, 0], body.p[:, 2])
+    from shapes import linear
+    painted = ((y > 0.36) & (y < 0.425)) | ((y > 0.445) & (y < 0.455))
+    keep = np.clip(0.8 + noise(body.p * 14, seed + 1), 0, 1) * painted
+    body.color = body.color * (1 - keep[:, None]) + linear(band) * keep[:, None]
+    body.color *= np.where((rad < 0.122) & (y > 0.53) & (body.n[:, 1] * 0 + 1 > 0) & (rad < 0.1), 0.12, 1)[:, None]
+    # Rings the fingers left.
+    body.color *= (1 + 0.07 * np.sin(y * 170))[:, None]
+    out = [body]
+    for s in (-1, 1):
+        h = rope([(s * 0.12, 0.6, 0), (s * 0.2, 0.615, 0), (s * 0.255, 0.55, 0), (s * 0.235, 0.45, 0), (s * 0.215, 0.42, 0)], 0.018, color, seed + s)
+        h.matter = "plain"
+        out.append(h)
+    lean = r.uniform(-0.03, 0.03, 2)
+    return [q.warp(lambda v: v + np.stack([v[:, 1] * lean[0] + v[:, 0] * 0.03, v[:, 0] * 0, v[:, 1] * lean[1]], 1)) for q in out]
+
+
+def niche(seed=1400):
+    """An arched hollow in a wall, framed in worked stone; the wall's face is at z = 0."""
+    r = np.random.default_rng(seed)
+    out = []
+    half, foot, spring = 0.3, 0.92, 1.52
+    color = lambda: STONES[int(r.integers(len(STONES)))]
+    for side in (-1, 1):
+        y = foot
+        for i in range(2):
+            high = (spring - foot) / 2
+            x0, x1 = side * half, side * (half + r.uniform(0.17, 0.25))
+            shape = [(min(x0, x1), y + 0.004), (max(x0, x1), y + 0.004), (max(x0, x1), y + high - 0.006), (min(x0, x1), y + high - 0.006)]
+            out.append(block(shape, 0.24 + r.uniform(-0.02, 0.02), seed + i * 5 + side, color(), tris=420).put((0, 0, 0.09)))
+            y += high
+    cuts = np.linspace(0, math.pi, 6) + np.concatenate([[0], r.uniform(-0.05, 0.05, 4), [0]])
+    for i in range(5):
+        a, b = cuts[i] + 0.015, cuts[i + 1] - 0.015
+        r1 = half + (0.27 if i == 2 else r.uniform(0.18, 0.23))
+        at = lambda ang, rad: (math.cos(ang) * rad, spring + math.sin(ang) * rad)
+        out.append(block([at(a, half), at(a, r1), at((a + b) / 2, r1 + 0.015), at(b, r1), at(b, half), at((a + b) / 2, half)],
+                         0.25 + (0.05 if i == 2 else 0), seed + 40 + i, color(), tris=420).put((0, 0, 0.095)))
+    out.append(block([(-0.47, foot - 0.13), (0.46, foot - 0.13), (0.48, foot), (-0.48, foot - 0.006)], 0.36, seed + 60, color(), tris=600).put((0, 0, 0.13)))
+    # The hollow: darker the deeper, like a painted backdrop.
+    top = [(math.cos(a) * (half + 0.02), spring + math.sin(a) * (half + 0.02)) for a in np.linspace(0, math.pi, 12)]
+    q, f = prism([(-half - 0.02, foot - 0.02), (half + 0.02, foot - 0.02)] + top, 0.02)
+    back = worn(q, f, seed + 70, 0.02, 1, 0, 200, "#3a322d", matter="stone", hew=0.002, pale="#3a322d")
+    out.append(back.put((0, 0, 0.008)))
+    back.color = back.color * np.clip(1.15 - (back.p[:, 1:2] - foot) * 0.9, 0.25, 1)
+    return out
 
 
 PROPS = {
@@ -548,6 +758,14 @@ PROPS = {
     "pier": pier,
     "buttress": buttress,
     "bookcase-fallen": fallen_bookcase,
+    "skull": skull,
+    "barrel-0": lambda: barrel(1250),
+    "barrel-1": lambda: barrel(1263),
+    "table": table,
+    "stool": stool,
+    "urn-0": lambda: urn(1380, "#8c6048", "#5b4338"),
+    "urn-1": lambda: urn(1391, "#77706a", "#8a7a5c"),
+    "niche": niche,
     **books(),
 }
 
@@ -557,7 +775,7 @@ def main():
     done = {}
     for name in asked or PROPS:
         began = time.time()
-        done[name] = shade(PROPS[name](), floor=not name.startswith(("book-", "lantern-")))
+        done[name] = shade(PROPS[name](), floor=not name.startswith(("book-", "lantern-", "niche")))
         print(f"{name}: {time.time() - began:.1f} s", flush=True)
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / ("worn-try.glb" if asked else "worn.glb")

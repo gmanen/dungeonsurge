@@ -601,8 +601,9 @@ the client needs to know something about the rules, add a query to `core`.
     To change a part: edit `tools/kit/{body,faces,hair,outfits}.py`, run
     `python3 tools/kit/build.py <part>` and look at it in the character test
     (`wardrobe/`, a button on the setup screen).
-  - `models/worn.ts`: props shaped in Blender (crates, chest,
-    books, bookcase, arched door, lanterns), because what is put together from boxes in code
+  - `models/worn.ts`: props shaped in Blender (crates, barrels, chest, table,
+    books, bookcases, arched door, niche, pier, urns, skull, lanterns; how is in
+    `docs/art/environment.md`), because what is put together from boxes in code
     looks too straight. `tools/props/build.py` runs inside Blender 5.3
     without its window and writes `public/props/worn.glb`: boards are cut
     with uneven outlines and split ends, made fine, worn down at their edges
