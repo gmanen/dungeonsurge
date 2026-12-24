@@ -21,6 +21,7 @@ import {
 } from "../shapes.ts";
 import { hanging, rope, straw, supper, tankard } from "./craft.ts";
 import { cocoon } from "./relics.ts";
+import { REMAINS } from "./remains.ts";
 import {
   DARK_STONE,
   GOLD,
@@ -456,55 +457,24 @@ export const STORIES: Readonly<Record<string, PropModel>> = {
       web(b, [0.1, 1.1, -0.1], [0.7, 0.5, -0.4], [-0.6, 0.6, -0.4]);
     },
   },
-  /** Sat down against a stone, and stayed. */
+  /** Crawled towards the chest, and did not get there. */
   "last-owner": {
-    angled: 0.35,
-    flames: [{ at: [-0.42, 0.3, 0.3], size: 0.4, covered: true, reach: 3.2 }],
+    angled: -0.5,
+    flames: [{ at: [0.5, 0.35, 0.1], size: 0.45, covered: true, reach: 3.6 }],
     build(b) {
-      b.add("stone", chunk(1051), STONE, { at: [-0.05, 0.22, -0.52], scale: [0.95, 0.95, 0.6] });
-      b.add("stone", chunk(1052), DARK_STONE, { at: [-0.62, 0.08, -0.4], scale: 0.5 });
-      // Leaning back: spine, ribs under a rotten coat, the head on one shoulder.
-      b.add(
-        "cloth",
-        bend(ball(0.25, 24), (v) => {
-          const up = v.y / 0.25;
-          v.y *= 1.45;
-          v.x *= 1.05 + Math.max(0, -up) * 0.25;
-          v.z = v.z * 0.62 + up * -0.06;
-          v.x += Math.sin(v.y * 17) * 0.012;
-        }),
-        "#7c4a3c",
-        { at: [0, 0.38, -0.08], turn: [-0.3, 0, 0.08] },
-      );
-      skull(b, 0.06, 0.86, -0.12, 0.6);
-      for (const [length, at, turn] of [
-        [0.46, [-0.14, 0.11, 0.34], [Math.PI / 2 - 0.1, 0, -0.18]],
-        [0.44, [-0.2, 0.05, 0.78], [Math.PI / 2, 0, 0.05]],
-        [0.42, [0.2, 0.24, 0.26], [0.95, 0, 0.2]],
-        [0.42, [0.24, 0.23, 0.56], [2.2, 0, 0.1]],
-        // The arm that reaches for the chest.
-        [0.34, [0.36, 0.52, 0], [0.2, 0, 1.15]],
-        [0.32, [0.62, 0.36, 0.12], [0.5, 0, 0.9]],
-      ] as const)
-        bone(b, length, { at, turn }, 0.024);
-      for (let i = 0; i < 4; i++)
-        bone(
-          b,
-          0.1,
-          { at: [0.78 + i * 0.012, 0.23, 0.12 + i * 0.035], turn: [0.3, 0, 1.25] },
-          0.008,
-        );
-      for (let i = 0; i < 7; i++)
-        b.add("plain", tube(0.045, 0.045, 0.014, 8), GOLD, {
+      REMAINS.build(b, 1);
+      pack(b, 0.72, -0.62, 0.8, 0.5, "#7c5a3c");
+      candle(b, 0.52, 0, -0.02, 0.13);
+      candle(b, 0.63, 0, 0.06, 0.05);
+      for (let i = 0; i < 9; i++)
+        b.add("plain", tube(0.045, 0.045, 0.014, 8), i % 4 ? GOLD : "#f6dc8a", {
           at: [
-            0.82 + scatter(i, 1053) * 0.25,
-            0.012 + (i % 2) * 0.012,
-            0.12 + (scatter(i, 1054) - 0.5) * 0.3,
+            -0.42 + (scatter(i, 1053) - 0.5) * 0.4,
+            0.014 + (i % 2) * 0.012,
+            -0.95 + (scatter(i, 1054) - 0.5) * 0.3,
           ],
           turn: [(scatter(i, 1055) - 0.5) * 0.4, 0, 0],
         });
-      candle(b, -0.45, 0, 0.3, 0.12);
-      candle(b, -0.54, 0, 0.42, 0.05);
       stones(b, 5, 0.8, 0.07, 1056);
     },
   },
@@ -632,9 +602,9 @@ export const STORIES: Readonly<Record<string, PropModel>> = {
         }))
           b.add("cloth", side, color);
       };
-      washing(-0.32, 0.62, 0.98, "#4f6170", 1);
-      washing(0.22, 0.2, 0.52, "#9a8a6c", 2);
-      washing(0.48, 0.2, 0.46, "#9a8a6c", 3);
+      washing(-0.32, 0.62, 0.98, "#8496aa", 1);
+      washing(0.22, 0.2, 0.52, "#c8b894", 2);
+      washing(0.48, 0.2, 0.46, "#c8b894", 3);
     },
   },
   /** A bench of a chapel, facing what stands at its far end. */

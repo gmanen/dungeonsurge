@@ -512,14 +512,14 @@
     "floor": "cobbles",
     "radius": { "min": 3, "max": 3 },
     "furniture": [
-      { "prop": "bunk-recess", "at": { "q": 2, "r": -4 } },
+      { "prop": "bunk-recess", "at": { "q": 4, "r": -2 } },
+      { "prop": "tally", "at": { "q": 2, "r": -4 } },
+      { "prop": "drying-line", "at": { "q": 1, "r": -3 } },
+      { "prop": "wood-pile", "at": { "q": 3, "r": -3 } },
+      { "prop": "barrel", "at": { "q": 0, "r": -3 } },
       { "prop": "log-seat", "at": { "q": 1, "r": -2 } },
       { "prop": "log-seat", "at": { "q": 2, "r": -1 } },
-      { "prop": "wood-pile", "at": { "q": 3, "r": -3 } },
-      { "prop": "drying-line", "at": { "q": 3, "r": -1 } },
-      { "prop": "barrel", "at": { "q": 3, "r": -2 } },
-      { "prop": "tally", "at": { "q": 4, "r": -2 } },
-      { "prop": "sack", "at": { "q": 0, "r": -3 } }
+      { "prop": "sack", "at": { "q": 3, "r": 0 } }
     ],
     "camp": "campfire"
   },

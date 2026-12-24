@@ -140,7 +140,13 @@ room's story are in `scene/models/stories.ts`.
   piece in the wall: a torch, a niche.
 - Doorways fall where the dungeon wants them. A piece in one stands a hex aside; one
   that hangs in the wall there is lost, so none of those may carry the room. The
-  tests keep every hex within reach.
+  tests keep every hex within reach. Count over many seeds which wall keeps its
+  piece most often: the alcove's bunk moved to the right-hand wall for that.
+- A chest stands where the room is set out for it with `at`, if no corridor starts there.
+- A room without monsters is remembered best, so it needs a second version when it can
+  come up twice: another room template, named by `again`. Same size and mood, another
+  story (the quiet hall has a shaft of daylight, the quiet chapel a saint and benches).
+- Whatever tells what one room is stays out of the corridors: `CORRIDOR_KINDS`.
 - Give each room its own light, or they all look like one: the archive has a pale
   shaft and high lamps, the store room a red fire on the floor, the goblin den one
   high fire, the drowned hall pale mushrooms. A flame's `hue` (`embers`, `pale`)

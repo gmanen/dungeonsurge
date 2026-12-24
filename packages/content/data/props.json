@@ -543,7 +543,7 @@
   {
     "id": "last-owner",
     "name": "last owner of the chest",
-    "description": "Sat down for a moment, one hand towards the chest.",
+    "description": "Crawled this far, one hand towards the chest.",
     "model": "last-owner",
     "blocksMove": true,
     "blocksSight": false,
