@@ -55,15 +55,16 @@ const TO_VIEW = [-AWAY.x, -AWAY.y] as const;
 const LANTERNS = [-1.9, 1.9];
 
 export const LANDMARK_MODELS: Record<string, PropModel> = {
-  /** Steps, a platform, and an arch more than twice as high as a man, with an iron gate ajar. */
+  /** Steps, a platform, and an arch more than twice as high as a man, behind an iron gate. It is locked: an open one would
+   *  promise a way that is not there. */
   "crypt-stair": {
     angled: 0,
     build(b) {
       b.worn("crypt-stair");
       wing(b, 1, 0, 1);
-      wing(b, -1, 0.95, 2);
-      b.add("iron", box(0.16, 0.24, 0.1), IRON, { at: [-0.08, FLOOR + 0.92, GATE + 0.06] });
-      b.add("iron", ring(0.05, 0.016, 12), LIGHT_IRON, { at: [-0.08, FLOOR + 0.9, GATE + 0.12] });
+      wing(b, -1, 0, 2);
+      b.add("iron", box(0.16, 0.24, 0.1), IRON, { at: [0, FLOOR + 0.92, GATE + 0.06] });
+      b.add("iron", ring(0.05, 0.016, 12), LIGHT_IRON, { at: [0, FLOOR + 0.9, GATE + 0.12] });
       // Nothing behind it but rock, and the one who was buried here.
       b.add("stone", box(3.4, 4.2, 0.1), DARK_STONE, { at: [0, 2.1, -1.95] });
       for (const side of [-1, 1])
