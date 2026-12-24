@@ -29,13 +29,14 @@ LEG, UP = 1.030, 0.95 * 0.030
 
 
 # How far her coat stands off her: her hair lies on it, not in it (`COLLIDERS` in pack.py).
+NECK = True  # drawn, because the collar is open
 PADDING = [
     *(("chest", (0.08 * m, 0.20, 0.035), (0.07 * m, 0.02, 0.045), 0.095) for m in (1, -1)),
     *(("chest", (0.06 * m, 0.20, -0.060), (0.055 * m, 0.0, -0.045), 0.084) for m in (1, -1)),
     *(("chest", (0.120 * m, 0.19, 0.022), (0.110 * m, 0.04, 0.022), 0.088) for m in (1, -1)),
     ("chest", (0.125, 0.195, -0.012), (-0.125, 0.195, -0.012), 0.086),
-    ("leftUpperArm", (0, 0, 0), (0.20, 0, 0), 0.060),
-    ("rightUpperArm", (0, 0, 0), (-0.20, 0, 0), 0.060),
+    ("leftUpperArm", (0.01, 0, 0), (0.20, 0, 0), 0.080),
+    ("rightUpperArm", (-0.01, 0, 0), (-0.20, 0, 0), 0.080),
 ]
 
 

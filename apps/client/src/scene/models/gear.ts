@@ -131,6 +131,202 @@ function bow(p: PropBuilder, half: number, trim: string): void {
   p.add(tube(0.032, 0.032, 0.14, 8), trim, { turn: FORWARD });
 }
 
+/** A bar along +z with its four edges cut off: at each `z` half as wide and as high as given. */
+function bar(
+  steps: ReadonlyArray<readonly [z: number, wide: number, high: number, cut: number]>,
+): ReturnType<typeof loft> {
+  return loft(
+    steps.map(([z, w, h, c]): Triple[] => [
+      [-w, h - c, z],
+      [-w + c, h, z],
+      [w - c, h, z],
+      [w, h - c, z],
+      [w, -h + c, z],
+      [w - c, -h, z],
+      [-w + c, -h, z],
+      [-w, -h + c, z],
+    ]),
+  );
+}
+
+/** Leather wound round a shaft from `from` to `to`, each turn a little over the last. */
+function wound(p: PropBuilder, from: number, to: number, radius: number): void {
+  const turns = Math.round((to - from) / 0.034);
+  const long = (to - from) / turns;
+  for (let i = 0; i < turns; i++)
+    p.add(
+      tube(radius + 0.0045, radius + 0.0085, long * 1.08, 8),
+      i % 2 === 0 ? LEATHER : DARK_LEATHER,
+      { at: [0, 0, from + (i + 0.5) * long], turn: [Math.PI / 2 + 0.16, 0, 0] },
+    );
+}
+
+/** Dame Ysolt's: a forged head that widens towards two bevelled faces, held on the shaft by two iron straps. */
+function warHammer(p: PropBuilder, trim: string): void {
+  const HEAD = 0.86;
+  const across = { at: [0, 0, HEAD], turn: [0, Math.PI / 2, 0] } as const;
+  p.add(tube(0.025, 0.029, 1.13, 8), WOOD, { at: [0, 0, 0.3], turn: FORWARD });
+  wound(p, -0.2, 0.16, 0.027);
+  p.add(tube(0.034, 0.034, 0.018, 10), trim, { at: [0, 0, 0.17], turn: FORWARD });
+  p.add(tube(0.036, 0.028, 0.05, 8), STEEL, { at: [0, 0, -0.262], turn: FORWARD });
+  // The block, narrow in the middle.
+  p.add(
+    bar([
+      [-0.17, 0.106, 0.096, 0.026],
+      [-0.09, 0.084, 0.076, 0.022],
+      [0.09, 0.084, 0.076, 0.022],
+      [0.17, 0.106, 0.096, 0.026],
+    ]),
+    DARK_STEEL,
+    across,
+  );
+  for (const side of [-1, 1]) {
+    // A groove, then the face with its worn edge.
+    const face = (steps: ReadonlyArray<readonly [number, number, number, number]>) =>
+      bar(steps.map(([z, w, h, c]) => [z * side, w, h, c] as const));
+    p.add(
+      face([
+        [0.165, 0.112, 0.102, 0.028],
+        [0.18, 0.112, 0.102, 0.028],
+      ]),
+      GRAVE_IRON,
+      across,
+    );
+    p.add(
+      face([
+        [0.18, 0.122, 0.112, 0.03],
+        [0.192, 0.13, 0.12, 0.032],
+        [0.226, 0.13, 0.12, 0.032],
+        [0.242, 0.112, 0.102, 0.028],
+      ]),
+      STEEL,
+      across,
+    );
+    p.add(
+      face([
+        [0.24, 0.092, 0.082, 0.022],
+        [0.25, 0.084, 0.074, 0.02],
+      ]),
+      DARK_STEEL,
+      across,
+    );
+    // Copper round the middle, on both sides of the shaft.
+    p.add(
+      face([
+        [0.034, 0.09, 0.082, 0.024],
+        [0.04, 0.095, 0.087, 0.025],
+        [0.056, 0.095, 0.087, 0.025],
+        [0.062, 0.09, 0.082, 0.024],
+      ]),
+      trim,
+      across,
+    );
+    // The straps go down the shaft, each with two rivets.
+    p.add(box(0.034, 0.012, 0.3), STEEL, { at: [0, side * 0.031, HEAD - 0.2] });
+    for (const z of [HEAD - 0.31, HEAD - 0.16])
+      p.add(ball(0.0095, 6), trim, { at: [0, side * 0.038, z], scale: [1, 0.6, 1] });
+  }
+  // The shaft comes through, with a wedge in it.
+  p.add(
+    bar([
+      [HEAD + 0.07, 0.045, 0.04, 0.012],
+      [HEAD + 0.108, 0.038, 0.034, 0.012],
+    ]),
+    STEEL,
+  );
+  p.add(tube(0.02, 0.022, 0.026, 8), WOOD, { at: [0, 0, HEAD + 0.118], turn: FORWARD });
+}
+
+/** Veska's: a leaf-shaped point with a ridge, two short wings under it, and a tassel. */
+function wingedSpear(p: PropBuilder, trim: string): void {
+  p.add(tube(0.02, 0.023, 1.72, 8), WOOD, { at: [0, 0, 0.18], turn: FORWARD });
+  wound(p, -0.13, 0.16, 0.0215);
+  wound(p, 0.44, 0.61, 0.021);
+  p.add(cone(0.024, 0.12, 8), DARK_STEEL, { at: [0, 0, -0.73], turn: [-Math.PI / 2, 0, 0] });
+  p.add(tube(0.028, 0.028, 0.022, 8), GOLD, { at: [0, 0, -0.665], turn: FORWARD });
+  // The point: thin edges, high along the middle.
+  const leaf = (z: number, w: number, h: number): Triple[] => [
+    [-w, 0, z],
+    [-w * 0.26, h * 0.62, z],
+    [0, h, z],
+    [w * 0.26, h * 0.62, z],
+    [w, 0, z],
+    [w * 0.26, -h * 0.62, z],
+    [0, -h, z],
+    [-w * 0.26, -h * 0.62, z],
+  ];
+  p.add(
+    loft([
+      leaf(1.08, 0.02, 0.017),
+      leaf(1.12, 0.036, 0.018),
+      leaf(1.17, 0.056, 0.018),
+      leaf(1.22, 0.06, 0.017),
+      leaf(1.3, 0.046, 0.014),
+      leaf(1.37, 0.027, 0.01),
+      leaf(1.43, 0.002, 0.002),
+    ]),
+    STEEL,
+  );
+  p.add(tube(0.019, 0.03, 0.2, 8), DARK_STEEL, { at: [0, 0, 1.0], turn: FORWARD });
+  for (const z of [0.905, 1.085])
+    p.add(tube(0.034 - (z > 1 ? 0.01 : 0), 0.034 - (z > 1 ? 0.01 : 0), 0.02, 8), GOLD, {
+      at: [0, 0, z],
+      turn: FORWARD,
+    });
+  for (const side of [-1, 1])
+    p.add(
+      loft([
+        [
+          [side * 0.015, 0.009, 0.96],
+          [side * 0.015, -0.009, 0.96],
+          [side * 0.015, -0.009, 1.02],
+          [side * 0.015, 0.009, 1.02],
+        ],
+        [
+          [side * 0.055, 0.007, 0.985],
+          [side * 0.055, -0.007, 0.985],
+          [side * 0.055, -0.007, 1.03],
+          [side * 0.055, 0.007, 1.03],
+        ],
+        [
+          [side * 0.078, 0.002, 1.03],
+          [side * 0.078, -0.002, 1.03],
+          [side * 0.078, -0.002, 1.05],
+          [side * 0.078, 0.002, 1.05],
+        ],
+      ]),
+      STEEL,
+    );
+  // The tassel: strips of uneven length round the shaft, gathered under a band.
+  p.add(tube(0.031, 0.031, 0.026, 8), DARK_LEATHER, { at: [0, 0, 0.882], turn: FORWARD });
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2;
+    const long = [0.17, 0.13, 0.19, 0.15, 0.12, 0.18, 0.14, 0.2, 0.13][i] as number;
+    const at = (out: number, z: number, w: number): Triple[] =>
+      [
+        [-w, 0.004],
+        [w, 0.004],
+        [w, -0.004],
+        [-w, -0.004],
+      ].map(([x, y]): Triple => {
+        const [along, off] = [x as number, out + (y as number)];
+        return [
+          Math.cos(a) * off - Math.sin(a) * along,
+          Math.sin(a) * off + Math.cos(a) * along,
+          z,
+        ];
+      });
+    p.add(
+      loft([
+        at(0.029, 0.88, 0.009),
+        at(0.047, 0.88 - long * 0.45, 0.013),
+        at(0.05, 0.88 - long, 0.003),
+      ]),
+      trim,
+    );
+  }
+}
+
 /** A blade that rust and other blades have eaten into, on both edges. */
 function chipped(p: PropBuilder): void {
   // Along it: how far it reaches to either side.
@@ -879,6 +1075,7 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
       p.add(tube(0.034, 0.03, 0.1, 8), GOLD, { at: [0, 0, 1.05], turn: FORWARD });
       p.add(cone(0.07, 0.2, 7), trim, { at: [0, 0.02, 0.95], turn: [Math.PI / 2, 0, 0] });
     },
+    own: { veska: wingedSpear },
   },
   greatsword: {
     hand: "right",
@@ -906,6 +1103,7 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
       p.add(box(0.05, 0.24, 0.26), STEEL, { at: [0.22, 0, 0.86] });
       p.add(box(0.05, 0.24, 0.26), STEEL, { at: [-0.22, 0, 0.86] });
     },
+    own: { ysolt: warHammer },
   },
   shortbow: {
     hand: "left",

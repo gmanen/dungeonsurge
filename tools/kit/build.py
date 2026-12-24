@@ -39,8 +39,8 @@ def make(name):
         file, _, name = name.partition("/")
         return importlib.import_module(CREATURES[file]).make(name)
     kind, _, rest = name.partition(":")
-    if name == "body":
-        return Entry(name, body.head_part(), ["skin"], face=True)
+    if kind == "body":
+        return Entry(kind, body.head_part(rest == "drawn"), ["skin"], face=True)
     if kind == "ears":
         shape, _, drawn = rest.partition(":")
         return Entry(f"ears:{shape}", body.ears_part(shape, bool(drawn)), ["skin"], face=True)
@@ -95,7 +95,7 @@ def main(asked):
     if who:
         asked = asked[1:]
         one = importlib.import_module(who)
-        every = ["body", f"ears:{'pointed' if who in POINTED else 'round'}{':drawn' if hasattr(one, 'head') else ''}", f"face:{who}", f"face:{who}:shut", *(f"face:{who}:{m}" for m in faces.MOODS if who in MOODY), f"hair:{who}", f"outfit:{who}"]
+        every = ["body:drawn" if getattr(one, "NECK", False) else "body", f"ears:{'pointed' if who in POINTED else 'round'}{':drawn' if hasattr(one, 'head') else ''}", f"face:{who}", f"face:{who}:shut", *(f"face:{who}:{m}" for m in faces.MOODS if who in MOODY), f"hair:{who}", f"outfit:{who}"]
         build, out = one.build, OUT.with_name(f"{who}.glb")
     else:
         every, build, out = names(), lambda p, worn=False: p, OUT

@@ -19,6 +19,7 @@ from mesh import METALS, TAU, curve, smooth, spline, unit
 from outfits import D, Suit, bare_hands, boots, legs, weave
 from ysolt import loop
 
+NECK = True
 BRONZE, BRONZE_LOW, BRONZE_PALE, BRONZE_CUT = "#7c6447", "#64503a", "#a58c66", "#33281f"
 BRONZE_EDGE = "#8f7856"
 METALS.update((BRONZE_EDGE, "#8a7250", BRONZE, BRONZE_LOW, BRONZE_PALE))

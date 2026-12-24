@@ -74,7 +74,9 @@ def scales(part, surface, across, down, patches, weights, seed=0, loop=False, li
             face = unit(np.cross(q[5] - q[0], q[9] - q[1]))
             face = face if face @ n[0] > 0 else -face
             patch = patches[0] if rng.random() < 0.70 else patches[int(rng.integers(1, len(patches)))]
-            part.grid(rings, patch, weights, away=rings[0].mean(0) - n[0] * 0.03)
+            # All of it goes with the bones of its middle: bent, it would take the light in a smear.
+            whole = rings[2].mean(0)
+            part.grid(rings, patch, lambda q, c=whole: {k: np.full(len(q), w[0]) for k, w in weights(c[None]).items()}, away=rings[0].mean(0) - n[0] * 0.03)
             c = part.chunks[-1]
             m = rings.shape[1]
             rim = unit(rings[1] - rings[1].mean(0))

@@ -426,7 +426,8 @@ def round_face(p, n):
     return n * (1 - front) + egg * front
 
 
-def head_part():
+def head_part(drawn=False):
+    """The head and its neck. `drawn`: the neck is a little slimmer in the middle and shows two faint muscles."""
     part = Part(Atlas(1024, 512))
     skin = part.atlas.patch(1000, 600).fill((0, 200))
     # Warm on the cheeks, the tip of the nose lit, shadow under the jaw.
@@ -440,6 +441,16 @@ def head_part():
     neck.shade(lambda u, v: 1 - 0.24 * smooth(0.02, -0.02, v - 0.5 - 0.1 * np.cos((u - 0.5) * TAU)))
     y = np.linspace(1.53, 1.37, 9)
     r = np.interp(y, [1.37, 1.4, 1.44, 1.53], [0.062, 0.047, 0.0395, 0.038])
+    if drawn:
+        # From behind the ears to the pit of the throat, thinner at both ends.
+        def muscles(u, v):
+            t = np.clip((v - 0.40) / 0.44, 0, 1)
+            gap = np.abs(np.abs(u - 0.5) - (0.150 - 0.118 * t**0.8))
+            wide = 0.0085 * np.sin(np.pi * np.clip(t, 0.02, 0.98)) ** 0.6
+            return 1 - 0.17 * smooth(1.0, 0.55, gap / wide) * (v > 0.40) * (v < 0.84)
+
+        neck.shade(muscles)
+        r = np.interp(y, [1.37, 1.4, 1.43, 1.47, 1.53], [0.062, 0.0480, 0.0405, 0.0365, 0.0375])
     a = angles(21)
     g = np.stack([np.stack([ri * np.sin(a), np.full(21, yi), ri * 1.05 * np.cos(a) - 0.016 - 0.012 * (1.5 - yi)], -1) for yi, ri in zip(y, r)])
     part.grid(g, neck, lambda q: {"chest": 1 - smooth(1.39, 1.42, q[:, 1]), "neck": smooth(1.39, 1.42, q[:, 1]) * (1 - smooth(1.44, 1.49, q[:, 1])), "head": smooth(1.44, 1.49, q[:, 1])}, away=np.stack([y * 0, y, y * 0 - 0.017], 1))
