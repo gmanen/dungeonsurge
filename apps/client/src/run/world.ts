@@ -21,7 +21,14 @@ import { hexToPixel, type Point } from "../layout.ts";
 import { characterFigure, monsterFigure, type FigureSpec } from "../scene/appearance.ts";
 import { rockAround } from "../scene/dungeon.ts";
 import { activityOf } from "../scene/idles.ts";
-import { toPixels, UNIT, WORLD_HEX, worldToView } from "../scene/iso.ts";
+import {
+  groundToScreen,
+  screenToGround,
+  toPixels,
+  UNIT,
+  WORLD_HEX,
+  worldToView,
+} from "../scene/iso.ts";
 import { createGroundPen } from "../scene/pen.ts";
 import type { PlateItem } from "../scene/hud.ts";
 import { ACTION_GESTURES } from "../scene/pose.ts";
@@ -214,16 +221,20 @@ export function createWorldView(
       const from = at ?? toPixels(frame.state.party[0]!.pos);
       const hex = worldToHex({ x: from.x / UNIT, y: from.y / UNIT });
       const middle = hexToPixel(hex, WORLD_HEX);
+      // Away from the wall, for whoever stands close to one, and across the view:
+      // pointing at the camera it would seem to stand on its flame.
       const [dx, dy] = [(middle.x - from.x) / WORLD_HEX, (middle.y - from.y) / WORLD_HEX];
-      // Away from the wall, for whoever stands close to one.
-      const angle =
-        Math.hypot(dx, dy) > 0.25 ? Math.atan2(dy, dx) : frame.state.party[0]!.angle + 2;
+      const seen = groundToScreen({ x: dx, y: dy });
+      const across = screenToGround({
+        x: seen.x < 0 ? -1 : 1,
+        y: Math.max(-0.3, Math.min(0.3, seen.y)),
+      });
       dropped = {
         at: [
-          from.x / WORLD_HEX + Math.cos(angle) * 0.2,
-          from.y / WORLD_HEX + Math.sin(angle) * 0.2,
+          from.x / WORLD_HEX + dx * 0.4 + across.x * 0.1,
+          from.y / WORLD_HEX + dy * 0.4 + across.y * 0.1,
         ],
-        angle,
+        angle: Math.atan2(across.y, across.x),
         hex: hexKey(hex),
       };
     }

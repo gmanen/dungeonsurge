@@ -1019,6 +1019,35 @@ def hearth(seed=2400):
     return out
 
 
+def chief_seat(seed=2500):
+    """A chief's seat: a crate on a step of old boards, a tall back of whatever was at hand, a shield over it."""
+    r = np.random.default_rng(seed)
+    out = []
+    for i, x in enumerate((-0.6, 0.0, 0.6)):
+        out.append(level(board(0.17, 1.2, 0.15, r.choice(FRAME), seed + i, tris=320, splits=2), (x, 0.085, 0.05), "z"))
+    w, z = widths(r, 1.3, 5, 0.012)
+    for i in range(5):
+        q = board(w[i], 1.7 + r.uniform(-0.12, 0.1), 0.05, r.choice(BOARDS), seed + 5 + i, tris=620, splits=2, bow=0.008, ragged=0.03)
+        out.append(q.put(rot=(0, 0, math.pi / 2)).put(rot=(-math.pi / 2, 0, 0)).put((r.uniform(-0.05, 0.05), 0.2 + r.uniform(-0.005, 0.008), 0.05 + z[i]), (0, r.normal() * 0.02, 0)))
+    out += group(crate(0.56, seed + 20, lying=True), (0, 0.22, 0.02), (0, 0.03, 0))
+    # The back: a fan of boards, none as tall as the next.
+    for i, (x, high) in enumerate(((-0.36, 1.18), (-0.19, 1.62), (0.0, 1.95), (0.2, 1.74), (0.37, 1.3))):
+        q = board(0.19 + r.uniform(-0.025, 0.03), high, 0.05, r.choice(BOARDS + FRAME), seed + 30 + i, tris=560, splits=2, ragged=0.05, bow=0.015)
+        out.append(q.put((0, high / 2, 0)).put((x * 0.85, 0.2, -0.38 + r.uniform(-0.012, 0.012)), (-0.1, 0, -x * 0.42)))
+    for i, y in enumerate((0.95, 1.42)):
+        out.append(level(board(0.11, 0.94 + i * 0.06, 0.05, r.choice(FRAME), seed + 40 + i, tris=360, splits=2), (0, y, -0.4 - i * 0.05)).put(rot=(0, 0, 0.03 - i * 0.07)))
+        for x in (-0.32, -0.04, 0.3):
+            out.append(rivet((x, y + 0.01, -0.33 - i * 0.05), (0, 0, 1), 0.018, RIVET, int(r.integers(1e9))))
+    for s_ in (-1, 1):
+        out.append(post((s_ * 0.46, 0.24), 0.92, 0.085, seed + 50 + s_, r.choice(FRAME), (0, s_ * -0.03)))
+        out.append(level(board(0.06, 0.72, 0.13, r.choice(BOARDS), seed + 55 + s_, tris=360, splits=2), (s_ * 0.47, 0.94, -0.04), "z"))
+    # Blades fanned out behind a shield.
+    for i, a in enumerate((-0.62, 0.55)):
+        out += group(group(sword(seed + 60 + i, 0.9), (0, -0.2, 0)), (0, 1.62, -0.43), (0, 0, a + math.pi))
+    out += group(shield_(seed + 70), (0.01, 1.66, -0.44), (-0.12, 0.05, 0.4), 0.78)
+    return out
+
+
 def cook_pot(seed=2450):
     """Three crooked sticks tied at the top, and a black pot on a chain between them."""
     r = np.random.default_rng(seed)
@@ -1135,6 +1164,7 @@ PROPS = {
     "tumbled-0": lambda: tumbled(2200),
     "tumbled-1": lambda: tumbled(2250),
     "splinters": splinters,
+    "chief-seat": chief_seat,
     "hearth": hearth,
     "cook-pot": cook_pot,
     "pallet": pallet,

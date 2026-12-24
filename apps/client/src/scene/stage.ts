@@ -42,6 +42,7 @@ import {
 import { createFigure, type Figure, type FigureState } from "./figure.ts";
 import { coverPage } from "./cover.ts";
 import { createFlames } from "./flames.ts";
+import type { Hue } from "./models/scenery.ts";
 import { buildTorch } from "./models/gear.ts";
 import { figureMaterials } from "./rig.ts";
 import { createFrameList } from "./frames.ts";
@@ -74,8 +75,8 @@ export interface Fire {
   covered?: boolean;
   /** Held up by somebody: its light hangs higher, so as not to bleach who holds it. */
   hand?: boolean;
-  /** Burnt down: its light is a deep red. */
-  embers?: boolean;
+  /** No plain flame: its light has another colour. */
+  hue?: Hue;
   /** Dropped: its light stays the same one while it falls. */
   lying?: boolean;
 }
@@ -166,8 +167,8 @@ const SKY_LIGHT = 0.9;
 const MOON = 0xc6cdf6;
 const MOON_LIGHT = 1.35;
 const FIRE = 0xffa35c;
-/** What is left of a fire. `lamplight.ts` tells it by how little green it has. */
-const EMBERS = 0xff6430;
+/** Other lights. `lamplight.ts` tells them by how much green and blue they have for their red. */
+const HUES: Readonly<Record<Hue, number>> = { embers: 0xff6430, pale: 0xa8d8d0 };
 /** Seconds a dropped torch takes to the floor. */
 const FALL = 0.45;
 /** A lamp that goes from one fire to another dims and lights up again at this rate per second. */
@@ -565,7 +566,7 @@ export function createStage(): Stage {
         1 + Math.sin(clock * 11 + x * 3) * 0.05 + Math.sin(clock * 17.3 + z * 5) * 0.05;
       // One in hand hangs a little nearer to the camera, to light the sides of the figures it sees.
       const lead = f.hand ? 1.1 : 0;
-      light.color.setHex(f.embers ? EMBERS : FIRE);
+      light.color.setHex(f.hue ? HUES[f.hue] : FIRE);
       // Right on the floor it would graze the slabs and light hardly any: a little above.
       light.position.set(
         x - AWAY.x * lead,
@@ -581,7 +582,7 @@ export function createStage(): Stage {
       const sprite = (halos[i] ??= halo(FIRE));
       sprite.visible = f.size > 0;
       if (f.size <= 0) return;
-      sprite.material.color.setHex(f.embers ? EMBERS : FIRE);
+      sprite.material.color.setHex(f.hue ? HUES[f.hue] : FIRE);
       sprite.position.set(x, y + 0.12 * f.size, z);
       sprite.scale.setScalar(f.size * (2.1 + Math.sin(clock * 13 + i * 2) * 0.12));
       sprite.material.opacity = f.hand ? 0.2 : 0.3;

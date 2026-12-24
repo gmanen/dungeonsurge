@@ -230,7 +230,10 @@ export const RELICS: Readonly<Record<string, PropModel>> = {
         v.set(x + z * 0.12, 0.285 + fold * 0.022 - over * 1.35, z * 0.92 - torn);
         return 0.72 + fold * 0.3;
       }))
-        b.add("cloth", side, variant ? "#57506a" : CLOTH, { at: [0.26, 0, 0], turn: [0, 0.14, 0] });
+        b.add("cloth", side, variant ? "#57506a" : "#6f6a45", {
+          at: [0.26, 0, 0],
+          turn: [0, 0.14, 0],
+        });
       b.add("cloth", ball(0.16, 18), "#7d6b54", { at: [-0.5, 0.25, 0], scale: [0.8, 0.45, 1.3] });
       b.add(
         "plain",

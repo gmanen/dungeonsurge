@@ -1,0 +1,342 @@
+/**
+ * The pieces a room's story is told with: the goblin chief's seat and fire,
+ * still water with pale mushrooms round it, what an expedition left behind.
+ */
+import type { Vector3 } from "three";
+import {
+  ball,
+  bend,
+  box,
+  limb,
+  lumps,
+  ring,
+  rock,
+  scatter,
+  sculpt,
+  tube,
+  turned,
+  type Placement,
+  type Triple,
+} from "../shapes.ts";
+import { hanging, rope, straw, supper, tankard } from "./craft.ts";
+import {
+  GOLD,
+  LIGHT_IRON,
+  bone,
+  candle,
+  moss,
+  skull,
+  stones,
+  type PropModel,
+  type SceneryBuilder,
+} from "./scenery.ts";
+
+const HIDE = "#7d6034";
+const CANVAS = "#6f6048";
+const STRAP = "#5a4030";
+
+/** A flat patch on the floor, its rim wandering: `wide` from its middle, `high` over the slabs. */
+const patch = (wide: number, high: number, salt: number) =>
+  bend(
+    turned(
+      [
+        [wide, 0],
+        [wide * 0.5, 0],
+        [0.001, 0],
+      ].map(([r, y]) => [r, y] as [number, number]),
+      64,
+    ),
+    (v) => {
+      const a = Math.atan2(v.z, v.x);
+      const k =
+        1 +
+        Math.sin(a * 2 + salt) * 0.12 +
+        Math.sin(a * 3 + salt * 2.1) * 0.08 +
+        Math.sin(a * 7 + salt) * 0.025;
+      v.set(v.x * k, high, v.z * k * 0.86);
+    },
+  );
+
+/** A round shape pressed square, like something packed: `half` its reach each way. */
+const packed = (
+  half: readonly [number, number, number],
+  salt: number,
+  shape?: (v: Vector3) => void,
+) =>
+  sculpt(ball(1, 36), (v) => {
+    const square = (n: number) => Math.sign(n) * Math.abs(n) ** 0.5;
+    const load = 1 + lumps(v.x * 2, v.y * 2, v.z * 2, salt) * 0.1;
+    const up = v.y;
+    // Heavier below, drawn in at the top.
+    const slump = 1.04 - up * 0.12;
+    v.set(
+      square(v.x) * half[0] * load * slump,
+      square(v.y) * half[1],
+      square(v.z) * half[2] * load * slump,
+    );
+    shape?.(v);
+    return 0.8 + 0.2 * up;
+  });
+
+/** A pack leaning back, its flap strapped down, a blanket rolled on top of it. */
+function pack(b: SceneryBuilder, x: number, z: number, s: number, turn: number, roll: string) {
+  const lean = -0.2;
+  /** Where a point of the pack comes to lie. */
+  const at = (px: number, py: number, pz: number): Triple => {
+    const y = py * Math.cos(lean) - pz * Math.sin(lean);
+    const d = py * Math.sin(lean) + pz * Math.cos(lean);
+    return [
+      x + (px * Math.cos(turn) + d * Math.sin(turn)) * s,
+      y * s,
+      z + (d * Math.cos(turn) - px * Math.sin(turn)) * s,
+    ];
+  };
+  const place = (px: number, py: number, pz: number): Placement => ({
+    at: at(px, py, pz),
+    scale: s,
+    turn: [lean, turn, 0],
+  });
+  const salt = Math.round(x * 40);
+  b.add("cloth", packed([0.23, 0.31, 0.15], salt), CANVAS, place(0, 0.31, 0));
+  b.add("cloth", packed([0.15, 0.11, 0.06], salt + 1), CANVAS, place(0, 0.17, 0.16));
+  // The flap comes over the top and hangs down in front.
+  b.add(
+    "leather",
+    packed([0.245, 0.13, 0.17], salt + 2, (v) => {
+      if (v.y < 0) v.y *= v.z > 0 ? 1.2 : 0.2;
+    }),
+    "#6b4c30",
+    place(0, 0.53, 0.012),
+  );
+  for (const side of [-0.11, 0.11]) {
+    b.add("leather", box(0.032, 0.3, 0.012), STRAP, place(side, 0.42, 0.196));
+    b.add("iron", ring(0.024, 0.007, 10), LIGHT_IRON, place(side, 0.34, 0.206));
+  }
+  b.add(
+    "cloth",
+    sculpt(tube(0.105, 0.1, 0.62, 22), (v) => {
+      const a = Math.atan2(v.z, v.x);
+      // Rolled up: the last layer ends in a step; two cords pull it in.
+      const wind = 1 + ((a + Math.PI) / (2 * Math.PI)) * 0.12;
+      const tied = 1 - 0.18 * Math.exp(-(((Math.abs(v.y) - 0.17) / 0.03) ** 2));
+      v.x *= wind * tied;
+      v.z *= wind * tied;
+      return tied < 0.9 ? 0.45 : 0.8 + 0.2 * Math.sin(a * 3 + 1);
+    }),
+    roll,
+    { at: at(0, 0.75, -0.02), scale: s, turn: [0, turn, Math.PI / 2 + 0.05] },
+  );
+}
+
+/** Pale caps on long stems, bent towards each other; the light comes from under them. */
+function glowcaps(b: SceneryBuilder, n: number, reach: number, tall: number, salt: number): void {
+  for (let i = 0; i < n; i++) {
+    const a = i * 2.4 + scatter(i, salt) * 0.9;
+    const d = Math.sqrt(i / n) * reach;
+    const s = tall * (i === 0 ? 1 : 0.3 + scatter(i, salt + 1) * 0.5);
+    const [x, z] = [Math.cos(a) * d, Math.sin(a) * d];
+    const lean = (scatter(i, salt + 2) - 0.5) * 0.3;
+    const wide = 0.06 + s * 0.17;
+    b.add("plain", limb(0.018 + s * 0.02, 0.03 + s * 0.03, s, 8), "#8f9a8c", {
+      at: [x, s, z],
+      turn: [lean * 0.5, 0, lean],
+    });
+    b.add(
+      "plain",
+      turned(
+        [
+          [0.94, -0.36],
+          [1, -0.28],
+          [0.88, 0.12],
+          [0.6, 0.56],
+          [0.3, 0.84],
+          [0.001, 0.95],
+        ],
+        14,
+      ),
+      i % 3 ? "#6f948f" : "#8aa89c",
+      { at: [x, s, z], scale: wide, turn: [lean, a, lean * 0.6] },
+    );
+    // Under the cap it glows.
+    b.add(
+      "glow",
+      turned(
+        [
+          [0.12, -0.2],
+          [0.6, -0.26],
+          [1.03, -0.36],
+          [1.02, -0.27],
+        ],
+        14,
+      ),
+      "#9fe8d2",
+      { at: [x, s, z], scale: wide, turn: [lean, a, lean * 0.6] },
+    );
+  }
+}
+
+export const STORIES: Readonly<Record<string, PropModel>> = {
+  /** Knocked together from what the goblins carried off. */
+  "chief-seat": {
+    angled: 0.32,
+    build(b) {
+      b.worn("chief-seat");
+      // A hide thrown over it, its edge trailing down to the boards.
+      for (const side of hanging(0.5, 1.5, (v, x, down) => {
+        const fold = Math.sin(x * 23) * 0.5 + Math.sin(x * 11 + down * 4) * 0.5;
+        const hem = 1 - Math.max(0, down - 1.1) * (0.5 + 0.6 * Math.abs(Math.sin(x * 14)));
+        const [back, seat] = [0.55, 1.02];
+        if (down < back) v.set(x, 1.32 - down, -0.24 + fold * 0.012);
+        else if (down < seat) v.set(x * 1.06, 0.79 + fold * 0.008, -0.24 + (down - back) * 1.12);
+        else v.set(x * 1.1, 0.79 - (down - seat) * hem, 0.31 + fold * 0.03);
+        return 0.74 + fold * 0.26;
+      }))
+        b.add("cloth", side, HIDE);
+      skull(b, 0.46, 1.09, 0.2, 0.3);
+      skull(b, -0.62, 0.35, 0.52, 0.9);
+      // The best of the plunder lies where the chief can see it.
+      b.worn("urn-0", { at: [0.62, 0.24, 0.42], scale: 0.62, turn: [0, 0.4, 1.3] });
+      for (let i = 0; i < 16; i++)
+        b.add("iron", tube(0.03, 0.03, 0.008, 9), GOLD, {
+          at: [0.3 + scatter(i, 81) * 0.42, 0.25 + (i % 3) * 0.01, 0.4 + scatter(i, 82) * 0.36],
+          turn: [scatter(i, 83) * 0.5, 0, scatter(i, 84) * 0.5],
+        });
+      tankard(b, [-0.46, 0.96, 0.18], 0.8);
+      bone(b, 0.24, { at: [-0.3, 0.27, 0.6], turn: [Math.PI / 2, 0, 0.7] });
+    },
+  },
+  /** High: whoever built it does not care who sees the smoke. */
+  bonfire: {
+    angled: 0.2,
+    flames: [{ at: [0, 0.42, 0], size: 2.3, reach: 7.6 }],
+    build(b) {
+      b.worn("hearth", { scale: 1.45 });
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * Math.PI * 2 + scatter(i, 91) * 0.5;
+        const tip = 0.72 + scatter(i, 92) * 0.16;
+        b.add(
+          "wood",
+          box(0.09 + scatter(i, 93) * 0.04, 0.78, 0.09),
+          i % 2 ? "#3b2a22" : "#4c3527",
+          {
+            at: [Math.cos(a) * 0.3, 0.3, Math.sin(a) * 0.3],
+            turn: [-Math.sin(a) * tip, a, Math.cos(a) * tip],
+          },
+        );
+      }
+      for (let i = 0; i < 20; i++)
+        b.add("glow", rock(0.05 + scatter(i, 94) * 0.03), i % 3 ? "#e0641c" : "#ffa63a", {
+          at: [(scatter(i, 95) - 0.5) * 0.7, 0.04, (scatter(i, 96) - 0.5) * 0.7],
+        });
+      // What was eaten round it.
+      for (let i = 0; i < 4; i++)
+        bone(b, 0.16 + scatter(i, 97) * 0.1, {
+          at: [0.78 - i * 0.12, 0.03, 0.62 + scatter(i, 98) * 0.3],
+          turn: [Math.PI / 2, 0, i * 1.9],
+        });
+    },
+  },
+  /** Water come up between the slabs. Footprints go in; none come out. */
+  "still-water": {
+    angled: 0,
+    build(b) {
+      b.add("plain", patch(1.56, 0.007, 1.2), "#2b2a2a");
+      b.add("plain", patch(1.45, 0.012, 1.2), "#17242a");
+      // The caps' light lies on it in long strokes.
+      for (const [x, z, long, turn] of [
+        [-0.5, -0.55, 0.62, 0.12],
+        [-0.2, -0.34, 0.34, 0.05],
+        [0.62, -0.42, 0.5, -0.1],
+        [0.36, 0.2, 0.26, 0.08],
+      ] as const)
+        b.add("glow", patch(1, 0, 3 + x), "#27504f", {
+          at: [x, 0.017, z],
+          scale: [long, 1, 0.035],
+          turn: [0, turn, 0],
+        });
+      stones(b, 9, 1.75, 0.12, 311);
+      moss(b, 312, [-1.2, 0.012, 0.8], 0.6);
+      moss(b, 313, [1.3, 0.012, -0.6], 0.5);
+      for (let i = 0; i < 6; i++) {
+        const side = i % 2 ? 1 : -1;
+        const far = 1.1 + i * 0.36;
+        for (const [ahead, wide, deep] of [
+          [0, 0.062, 0.1],
+          [0.15, 0.05, 0.05],
+        ] as const)
+          b.add("plain", patch(1, 0, i), "#23221f", {
+            at: [side * 0.13 + 0.1 * Math.sin(far), 0.014, far + ahead],
+            scale: [wide, 1, deep],
+          });
+      }
+    },
+  },
+  glowcaps: {
+    variants: 2,
+    flames: [{ at: [0, 0.62, 0.1], size: 0.75, covered: true, hue: "pale", reach: 4.6 }],
+    build(b, variant) {
+      glowcaps(b, variant ? 8 : 10, 0.58, variant ? 0.72 : 0.95, 321 + variant * 10);
+      moss(b, 322, [0, 0.012, 0], 0.6);
+      stones(b, 4, 0.6, 0.11, 323);
+    },
+  },
+  /** Somebody waited here for the others, until the light burnt down. */
+  "left-packs": {
+    angled: 0.25,
+    flames: [{ at: [0.5, 0.17, 0.42], size: 0.5, covered: true, reach: 4 }],
+    build(b) {
+      pack(b, -0.28, -0.3, 1.2, 0.2, "#4f6170");
+      pack(b, 0.34, -0.34, 1, -0.35, "#8a5a3c");
+      // A coil of rope with its end trailing off.
+      for (let i = 0; i < 4; i++)
+        b.add("cloth", ring(0.2 - (i % 2) * 0.03, 0.022, 26), "#a08a62", {
+          at: [-0.72 + i * 0.01, 0.03 + i * 0.036, 0.2],
+          turn: [Math.PI / 2 + (i % 2 ? 0.07 : -0.05), 0, 0],
+        });
+      b.add(
+        "cloth",
+        rope(
+          [
+            [-0.55, 0.03, 0.28],
+            [-0.4, 0.025, 0.55],
+            [-0.6, 0.025, 0.8],
+            [-0.42, 0.025, 1],
+          ],
+          0.02,
+        ),
+        "#a08a62",
+      );
+      b.worn("lantern", { at: [0.5, 0, 0.42] });
+      b.add("glow", ball(0.034, 8), "#ffd27a", { at: [0.5, 0.115, 0.42], scale: [1, 1.9, 1] });
+      supper(b, [0.02, 0.005, 0.5]);
+      candle(b, 0.76, 0, 0.2, 0.05);
+      straw(b, [0, 0.012, 0.1], 0.5, 30, 341);
+      b.add("iron", tube(0.05, 0.045, 0.1, 10), LIGHT_IRON, {
+        at: [0.22, 0.05, 0.66],
+        turn: [0, 0, 1.5],
+      });
+    },
+  },
+  /** Days, scratched into the wall. The last bundle is not full. */
+  tally: {
+    hung: { back: 0, standing: { build: () => {} } },
+    build(b) {
+      for (let row = 0; row < 3; row++)
+        for (let n = 0; n < (row === 2 ? 2 : 4); n++) {
+          const strokes = row === 2 && n === 1 ? 3 : 5;
+          for (let i = 0; i < strokes; i++) {
+            const r = (salt: number) => scatter(row * 20 + n * 5 + i, salt) - 0.5;
+            const across = i === 4;
+            b.add("plain", box(0.017, across ? 0.32 : 0.19 + r(1) * 0.05, 0.006), "#c4b8a4", {
+              at: [
+                -0.62 + n * 0.34 + (across ? 0.09 : i * 0.058) + r(2) * 0.012,
+                1.68 - row * 0.3 + r(3) * 0.03,
+                0.012,
+              ],
+              turn: [0, 0, across ? 1.15 + r(4) * 0.2 : r(5) * 0.16],
+            });
+          }
+        }
+    },
+  },
+};
