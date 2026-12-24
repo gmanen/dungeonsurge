@@ -31,7 +31,7 @@ import {
 } from "@dungeonsurge/content";
 import { hexToWorld, worldToHex } from "../space.ts";
 import type { Vec } from "../space.ts";
-import { hexesWithin, hexLine, type Hex } from "../hex.ts";
+import { hexDistance, hexesWithin, hexLine, type Hex } from "../hex.ts";
 import type { Rng } from "../rng.ts";
 import type {
   DungeonMap,
@@ -601,15 +601,18 @@ function closePairs(
   reach: number,
 ): Array<[number, number]> {
   const pairs: Array<[number, number]> = [];
+  // Two rooms are nearest to each other at their edges.
+  const edges = layout.rooms.map((room) => {
+    const own = new Set(room.cells);
+    return room.cells.filter((c) => cellNeighbors(c).some((n) => !own.has(n))).map(hexOfCell);
+  });
   for (let a = 0; a < slots.length; a++) {
     for (let b = a + 1; b < slots.length; b++) {
       if ((slots[a] as Slot).forced && a !== 0) continue;
       if ((slots[b] as Slot).forced || layout.linked(a, b)) continue;
-      const B = (layout.rooms[b] as PlacedRoom).cells;
-      const near = (layout.rooms[a] as PlacedRoom).cells.some((c) =>
-        B.some((d) => cellDistance(c, d) <= reach),
-      );
-      if (near) pairs.push([a, b]);
+      const B = edges[b] as Hex[];
+      if ((edges[a] as Hex[]).some((c) => B.some((d) => hexDistance(c, d) <= reach)))
+        pairs.push([a, b]);
     }
   }
   return pairs;
@@ -806,6 +809,21 @@ function furnish(
     return seen.size === floor.size - blockingFloor;
   };
   /**
+   * Whether the open hexes around `solid`, just blocked, still reach each
+   * other close by: then nothing was cut off, and the map need not be walked.
+   */
+  const joinedAround = (solid: readonly Cell[]): boolean => {
+    const beside = new Set(solid.flatMap(cellNeighbors).filter(open));
+    const near = new Set([...beside].flatMap(cellNeighbors).filter(open));
+    const [first] = beside;
+    if (first === undefined) return false;
+    const seen = new Set<Cell>([first]);
+    for (const c of seen)
+      for (const n of cellNeighbors(c)) if (near.has(n) || beside.has(n)) seen.add(n);
+    for (const c of beside) if (!seen.has(c)) return false;
+    return true;
+  };
+  /**
    * Whether blocking `cell` keeps every floor hex reachable. When the open
    * hexes around it form one unbroken arc, they stay joined around it, so
    * nothing can be cut off; otherwise walk the whole map to be sure.
@@ -886,23 +904,27 @@ function furnish(
       if (count <= 0) break;
       const scene = index.scenes.get(id);
       if (!scene) throw new Error(`There is no scene called "${id}".`);
+      // Clear of the way in, of other props, and of the middle, where monsters wait and the party gathers.
+      const free = new Set(
+        [...own].filter(
+          (c) =>
+            !mouth.has(c) &&
+            c !== start &&
+            cellDistance(c, centre) > 1 &&
+            !propAt.has(c) &&
+            !cellNeighbors(c).some((n) => propAt.has(n) || mouth.has(n)),
+        ),
+      );
       const spots = sceneSpots(scene, room.cells, {
         rock: (c) => !floor.has(c),
-        // Clear of the way in, of other props, and of the middle, where monsters wait and the party gathers.
-        free: (c) =>
-          own.has(c) &&
-          !mouth.has(c) &&
-          c !== start &&
-          cellDistance(c, centre) > 1 &&
-          !propAt.has(c) &&
-          !cellNeighbors(c).some((n) => propAt.has(n) || mouth.has(n)),
+        free: (c) => free.has(c),
       });
       const placed = rng.shuffle(spots).find((spot) => {
         // All of it or nothing.
         const solid = spot.filter((p) => propDef(p.prop).blocksMove).map((p) => p.cell);
         for (const c of solid) blocking.add(c);
         blockingFloor += solid.length;
-        const ok = solid.length === 0 || reachesAll();
+        const ok = solid.length === 0 || joinedAround(solid) || reachesAll();
         for (const c of solid) blocking.delete(c);
         blockingFloor -= solid.length;
         return ok;
