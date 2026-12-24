@@ -529,6 +529,108 @@
     "color": "#ffb45a"
   },
   {
+    "id": "dug-way",
+    "name": "dug passage",
+    "description": "Somebody dug their way in here, prop by prop. The lantern is theirs.",
+    "model": "dug-way",
+    "blocksMove": true,
+    "blocksSight": false,
+    "light": { "radius": 2 },
+    "interests": ["curios", "stones"],
+    "glyph": "\u2229",
+    "color": "#ffd27a"
+  },
+  {
+    "id": "last-owner",
+    "name": "last owner of the chest",
+    "description": "Crawled this far, one hand towards the chest.",
+    "model": "last-owner",
+    "blocksMove": true,
+    "blocksSight": false,
+    "interests": ["curios", "shiny"],
+    "glyph": "\u2620",
+    "color": "#d8d0bc"
+  },
+  {
+    "id": "spilled-coins",
+    "name": "spilled coins",
+    "description": "A trail of coins. Somebody was in a hurry, and had a hole in their bag.",
+    "model": "spilled-coins",
+    "blocksMove": false,
+    "blocksSight": false,
+    "interests": ["shiny"],
+    "glyph": "\u00b7",
+    "color": "#ffcc33"
+  },
+  {
+    "id": "bunk-recess",
+    "name": "bunk in the wall",
+    "description": "Furs, a pillow of rolled canvas, a candle. Others have slept here before you.",
+    "model": "bunk-recess",
+    "blocksMove": true,
+    "blocksSight": false,
+    "light": { "radius": 2 },
+    "interests": ["curios"],
+    "glyph": "\u2229",
+    "color": "#ffb45a"
+  },
+  {
+    "id": "log-seat",
+    "name": "log to sit on",
+    "description": "Worn smooth by everyone who sat here with cold feet.",
+    "model": "log-seat",
+    "blocksMove": true,
+    "blocksSight": false,
+    "interests": ["curios"],
+    "glyph": "=",
+    "color": "#a8693c"
+  },
+  {
+    "id": "wood-pile",
+    "name": "pile of firewood",
+    "description": "Split and stacked. Whoever used it last left some for the next.",
+    "model": "wood-pile",
+    "blocksMove": true,
+    "blocksSight": false,
+    "interests": ["curios"],
+    "glyph": "\u2261",
+    "color": "#a8693c"
+  },
+  {
+    "id": "drying-line",
+    "name": "drying line",
+    "description": "A cloak and a pair of stockings, long dry.",
+    "model": "drying-line",
+    "blocksMove": true,
+    "blocksSight": false,
+    "interests": ["curios"],
+    "glyph": "~",
+    "color": "#7a8a9a"
+  },
+  {
+    "id": "saint-recess",
+    "name": "saint in an arch",
+    "description": "Nobody remembers the name. Somebody still brings candles.",
+    "model": "saint-recess",
+    "blocksMove": true,
+    "blocksSight": false,
+    "light": { "radius": 2 },
+    "interests": ["curios"],
+    "glyph": "\u2229",
+    "color": "#ffd27a"
+  },
+  {
+    "id": "pew",
+    "name": "old bench",
+    "description": "Turned towards the saint. One end has rotted through.",
+    "model": "pew",
+    "blocksMove": true,
+    "blocksSight": false,
+    "interests": ["curios"],
+    "glyph": "=",
+    "color": "#6e4428"
+  },
+  {
     "id": "crate-lantern",
     "name": "lantern on a crate",
     "description": "Lit, and not long ago.",

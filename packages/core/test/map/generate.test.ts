@@ -318,18 +318,53 @@ describe("what stands in the dungeon", () => {
     expect(pieces / asked).toBeGreaterThan(0.9);
   });
 
+  it("gives a room that comes up again its other version", () => {
+    let twice = 0;
+    for (const seed of SEEDS) {
+      const count = new Map<string, number>();
+      for (const room of rooms(dungeon(seed).map))
+        count.set(room.template, (count.get(room.template) ?? 0) + 1);
+      for (const { id, again } of content.rooms) {
+        if (!again) continue;
+        const [first, second] = [count.get(id) ?? 0, count.get(again) ?? 0];
+        expect(first - second, `seed ${seed}: ${id}`).toBeGreaterThanOrEqual(0);
+        expect(first - second, `seed ${seed}: ${id}`).toBeLessThanOrEqual(1);
+        if (second > 0) twice++;
+      }
+    }
+    expect(twice).toBeGreaterThan(5);
+  });
+
+  it("puts a chest where its room was set out for it, if it is free", () => {
+    let own = 0;
+    let all = 0;
+    for (const seed of SEEDS) {
+      const { map } = dungeon(seed);
+      for (const room of rooms(map)) {
+        const chest = index.rooms.get(room.template)!.chest;
+        if (!chest?.at) continue;
+        all++;
+        const [q, r] = [room.centre.q + chest.at.q, room.centre.r + chest.at.r];
+        if (map.props.some((p) => p.prop === chest.prop && p.hex.q === q && p.hex.r === r)) own++;
+      }
+    }
+    expect(all).toBeGreaterThan(0);
+    expect(own / all).toBeGreaterThan(0.7);
+  });
+
   it("lights about the biome's share of rooms, and hangs lights along corridors", () => {
     const biome = index.biomes.get(territory.biome)!;
     let lit = 0;
     let total = 0;
     let corridorLights = 0;
     let corridorLength = 0;
+    // Rooms set out by hand bring their own lights: here none is.
+    const bare = { ...content, rooms: content.rooms.map((r) => ({ ...r, furniture: undefined })) };
     for (const seed of SEEDS) {
-      const { map } = dungeon(seed);
+      const { map } = generateDungeon(bare, TERRITORY, createRng(seed));
       const corridor = new Set(corridorHexes(map));
       corridorLength += corridor.size;
       for (const room of rooms(map)) {
-        if (index.rooms.get(room.template)!.furniture) continue;
         total++;
         const hexes = new Set(room.hexes);
         if (map.props.some((p) => biome.lights.includes(p.prop) && hexes.has(hexKey(p.hex)))) lit++;

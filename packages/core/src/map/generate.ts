@@ -231,9 +231,16 @@ function plan(
     if (at !== undefined) chosen[at] = { template: template(f.room), forced: true };
   }
 
+  // A room that has come up before gives way to its other version, turn by turn.
+  const times = new Map<string, number>();
+  const inTurn = (t: RoomTemplate): RoomTemplate => {
+    const n = times.get(t.id) ?? 0;
+    times.set(t.id, n + 1);
+    return t.again !== undefined && n % 2 === 1 ? template(t.again) : t;
+  };
   const slots: Slot[] = paths.map((path, i) => {
     const pick = chosen[i] ?? {
-      template: template(pickWeighted(rng, territory.filler, (e) => e.weight).room),
+      template: inTurn(template(pickWeighted(rng, territory.filler, (e) => e.weight).room)),
       forced: false,
     };
     return {
@@ -604,7 +611,11 @@ function furnish(
     const chest = slot.template.chest;
     if (chest && rng.chance(chest.chance)) {
       const edge = inner.filter((c) => cellDistance(c, centre) >= room.radius - 1);
-      if (!putSomewhere(chest.prop, edge, edge.length))
+      const own =
+        chest.at && cellOfHex({ q: room.centre.q + chest.at.q, r: room.centre.r + chest.at.r });
+      if (own !== undefined && inner.includes(own) && put(chest.prop, own)) {
+        // It stands where the room was set out for it.
+      } else if (!putSomewhere(chest.prop, edge, edge.length))
         putSomewhere(chest.prop, inner, inner.length);
     }
     if (furniture) return;

@@ -20,7 +20,7 @@ describe("the ground a warning shows", () => {
     let points = 0;
     let wrong = 0;
     let careful = 0;
-    // In 27 a ray brushes past one wall and ends at another, far behind it.
+    // Two dungeons, for more corners: a ray may brush past one wall and end at another.
     const places = [5, 27].flatMap((seed) => {
       const { map } = dungeon(seed);
       const rooms = Object.values(map.rooms).slice(0, 6);

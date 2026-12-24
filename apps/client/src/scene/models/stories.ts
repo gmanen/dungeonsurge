@@ -21,6 +21,7 @@ import {
 } from "../shapes.ts";
 import { hanging, rope, straw, supper, tankard } from "./craft.ts";
 import { cocoon } from "./relics.ts";
+import { REMAINS } from "./remains.ts";
 import {
   DARK_STONE,
   GOLD,
@@ -28,6 +29,7 @@ import {
   PALE,
   STONE,
   bone,
+  book,
   candle,
   chunk,
   moss,
@@ -453,6 +455,183 @@ export const STORIES: Readonly<Record<string, PropModel>> = {
       web(b, [0, 0.03, 0], [0.95, 0, 0.1], [-0.1, 0, 0.85]);
       web(b, [0, 0.03, 0], [-0.1, 0, 0.85], [-0.95, 0, -0.1]);
       web(b, [0.1, 1.1, -0.1], [0.7, 0.5, -0.4], [-0.6, 0.6, -0.4]);
+    },
+  },
+  /** Crawled towards the chest, and did not get there. */
+  "last-owner": {
+    angled: -0.5,
+    flames: [{ at: [0.5, 0.35, 0.1], size: 0.45, covered: true, reach: 3.6 }],
+    build(b) {
+      REMAINS.build(b, 1);
+      pack(b, 0.72, -0.62, 0.8, 0.5, "#7c5a3c");
+      candle(b, 0.52, 0, -0.02, 0.13);
+      candle(b, 0.63, 0, 0.06, 0.05);
+      for (let i = 0; i < 9; i++)
+        b.add("plain", tube(0.045, 0.045, 0.014, 8), i % 4 ? GOLD : "#f6dc8a", {
+          at: [
+            -0.42 + (scatter(i, 1053) - 0.5) * 0.4,
+            0.014 + (i % 2) * 0.012,
+            -0.95 + (scatter(i, 1054) - 0.5) * 0.3,
+          ],
+          turn: [(scatter(i, 1055) - 0.5) * 0.4, 0, 0],
+        });
+      stones(b, 5, 0.8, 0.07, 1056);
+    },
+  },
+  "spilled-coins": {
+    angled: 0.6,
+    build(b) {
+      for (let i = 0; i < 30; i++) {
+        const t = scatter(i, 1061);
+        b.add("plain", tube(0.045, 0.045, 0.014, 8), i % 4 ? GOLD : "#f6dc8a", {
+          at: [
+            (t - 0.5) * 1.5 + (scatter(i, 1062) - 0.5) * 0.2,
+            0.012 + (i % 3) * 0.008,
+            Math.sin(t * 5) * 0.2 + (scatter(i, 1063) - 0.5) * (0.2 + t * 0.35),
+          ],
+          turn: [(scatter(i, 1064) - 0.5) * 0.5, 0, (scatter(i, 1065) - 0.5) * 0.5],
+        });
+      }
+    },
+  },
+  "log-seat": {
+    angled: 0.5,
+    build(b) {
+      for (const x of [-0.42, 0.42])
+        b.add("wood", box(0.16, 0.2, 0.42), "#5a412e", { at: [x, 0.1, 0], turn: [0, x * 0.3, 0] });
+      b.add(
+        "wood",
+        bend(put(tube(0.19, 0.21, 1.35, 18), { turn: [0, 0, Math.PI / 2] }), (v) => {
+          // Split along its middle, the round side down.
+          v.y = v.y > 0.07 ? 0.07 + lumps(v.x * 5, 0, v.z * 5, 1071) * 0.012 : v.y;
+        }),
+        "#79583c",
+        { at: [0, 0.34, 0] },
+      );
+      // A blanket, folded over it.
+      b.add("cloth", box(0.5, 0.024, 0.42), "#7a3a36", {
+        at: [-0.22, 0.43, 0],
+        turn: [0, 0.06, 0],
+      });
+      for (const side of [-1, 1])
+        b.add("cloth", box(0.5, 0.22, 0.02), "#6c322f", {
+          at: [-0.22 + side * 0.012, 0.33, side * 0.212],
+          turn: [side * -0.12, 0.06, 0],
+        });
+    },
+  },
+  "wood-pile": {
+    wall: true,
+    build(b) {
+      let n = 0;
+      for (let row = 0; row < 5; row++)
+        for (let i = 0; i < 6 - row; i++) {
+          if (row === 4 && i) continue;
+          n++;
+          b.add(
+            "wood",
+            put(tube(0.085, 0.09, 0.62 + scatter(n, 1072) * 0.12, 7), {
+              turn: [Math.PI / 2, 0, 0],
+            }),
+            ["#79583c", "#5a412e", "#94714e"][n % 3]!,
+            {
+              at: [
+                -0.46 + i * 0.185 + row * 0.092,
+                0.09 + row * 0.155,
+                -0.18 + (scatter(n, 1073) - 0.5) * 0.08,
+              ],
+              turn: [0, (scatter(n, 1074) - 0.5) * 0.12, scatter(n, 1075) * 3],
+            },
+          );
+        }
+      b.add("wood", tube(0.24, 0.27, 0.34, 14), "#5a412e", { at: [0.42, 0.17, 0.52] });
+      b.add("wood", box(0.04, 0.55, 0.045), "#94714e", {
+        at: [0.3, 0.6, 0.52],
+        turn: [0, 0.4, 0.5],
+      });
+      b.add(
+        "iron",
+        bend(box(0.2, 0.15, 0.045), (v) => {
+          if (v.x > 0.05) v.y *= 1.4;
+        }),
+        LIGHT_IRON,
+        { at: [0.45, 0.37, 0.5], turn: [0, 0.4, -1.1] },
+      );
+      for (let i = 0; i < 9; i++)
+        b.add("plain", box(0.12, 0.014, 0.04), "#94714e", {
+          at: [0.4 + (scatter(i, 1076) - 0.5) * 0.8, 0.012, 0.6 + (scatter(i, 1077) - 0.5) * 0.5],
+          turn: [0, scatter(i, 1078) * 3, 0],
+        });
+    },
+  },
+  "drying-line": {
+    wall: true,
+    build(b) {
+      for (const x of [-0.78, 0.78])
+        b.add("wood", tube(0.04, 0.055, 1.75, 7), "#5a412e", {
+          at: [x, 0.87, -0.3],
+          turn: [0, 0, x * -0.06],
+        });
+      b.add(
+        "cloth",
+        rope(
+          [
+            [-0.76, 1.66, -0.3],
+            [-0.3, 1.54, -0.3],
+            [0.3, 1.53, -0.3],
+            [0.76, 1.66, -0.3],
+          ],
+          0.014,
+        ),
+        "#a08a62",
+      );
+      const washing = (
+        x: number,
+        wide: number,
+        long: number,
+        color: string,
+        salt: number,
+      ): void => {
+        for (const side of hanging(wide, long, (v, across, down) => {
+          v.set(
+            x + across * (1 + Math.sin(down * 3 + salt) * 0.04),
+            1.54 - down,
+            -0.3 + Math.sin(across * 15 + salt) * 0.035 * Math.min(1, down * 2.5),
+          );
+          return 0.78 + Math.sin(across * 15 + salt) * 0.22;
+        }))
+          b.add("cloth", side, color);
+      };
+      washing(-0.32, 0.62, 0.98, "#8496aa", 1);
+      washing(0.22, 0.2, 0.52, "#c8b894", 2);
+      washing(0.48, 0.2, 0.46, "#c8b894", 3);
+    },
+  },
+  /** A bench of a chapel, facing what stands at its far end. */
+  pew: {
+    angled: 0.3,
+    variants: 2,
+    build(b, variant) {
+      const down = variant ? 0.07 : 0;
+      const [light, dark] = ["#79583c", "#5a412e"];
+      b.add("wood", box(1.5, 0.07, 0.42), light, { at: [0, 0.44, 0], turn: [0, 0, down] });
+      b.add("wood", box(1.46, 0.2, 0.05), dark, { at: [0, 0.3, 0.16], turn: [0, 0, down] });
+      for (const [y, color] of [
+        [0.62, dark],
+        [0.79, light],
+      ] as const)
+        b.add("wood", box(1.5, 0.155, 0.05), color, {
+          at: [0, y, 0.22 + (y - 0.62) * 0.12],
+          turn: [0.1, 0, down],
+        });
+      b.add("wood", box(1.6, 0.06, 0.1), light, { at: [0, 0.9, 0.26], turn: [0.1, 0, down] });
+      for (const x of [-0.74, 0.74]) {
+        const low = variant && x < 0;
+        b.add("wood", box(0.1, low ? 0.46 : 0.6, 0.52), dark, { at: [x, low ? 0.21 : 0.3, 0.02] });
+        b.add("wood", box(0.1, low ? 0.5 : 0.42, 0.13), dark, { at: [x, 0.72, 0.24] });
+      }
+      if (variant) stones(b, 5, 0.7, 0.06, 1081);
+      else book(b, 3, { at: [0.3, 0.51, -0.04], turn: [0, 0.5, Math.PI / 2] });
     },
   },
 };

@@ -30,8 +30,13 @@ const APART = 4;
 /** And between two that hold the same. */
 const ALIKE_APART = 16;
 
-/** What a corridor has: not the arches, which need a tall wall. */
-const KINDS = Object.keys(RECESS_MODELS).filter((k) => !RECESS_MODELS[k]?.front);
+/** What a corridor has. The others belong to one room, or need a tall wall. */
+export const CORRIDOR_KINDS = [
+  "candle-recess",
+  "saint-recess",
+  "fallen-recess",
+  "watch-recess",
+] as const satisfies readonly (keyof typeof RECESS_MODELS)[];
 
 /** The next hex straight away from the camera. */
 const behind = (h: Hex): Hex => {
@@ -85,8 +90,8 @@ export function recesses(
     const near = new Set(
       found.filter((r) => hexDistance(r.hex, hex) < ALIKE_APART).map((r) => r.model),
     );
-    const fresh = KINDS.filter((k) => !near.has(k));
-    const from = fresh.length > 0 ? fresh : KINDS;
+    const fresh = CORRIDOR_KINDS.filter((k) => !near.has(k));
+    const from = fresh.length > 0 ? fresh : CORRIDOR_KINDS;
     const model = from[Math.floor(scatter(hex.q, hex.r, 92) * from.length)] as string;
     found.push({ hex, front, model });
   }

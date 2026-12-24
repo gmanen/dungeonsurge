@@ -40,7 +40,7 @@ import {
   pickParts,
 } from "../src/scene/models/kit.ts";
 import { RECESS_MODELS } from "../src/scene/models/recesses.ts";
-import { placedRecesses, recesses } from "../src/scene/recesses.ts";
+import { CORRIDOR_KINDS, placedRecesses, recesses } from "../src/scene/recesses.ts";
 import { chanceLook, FIRST_LOOK } from "../src/wardrobe/looks.ts";
 import { isHeld } from "../src/scene/models/gear.ts";
 import { HAIR_STYLES, WORN_MODELS } from "../src/scene/models/humanoid.ts";
@@ -239,11 +239,7 @@ describe("recesses in corridors", () => {
           expect(hexDistance(hex, other.hex)).toBeGreaterThan(3);
       }
     }
-    expect([...models].sort()).toEqual(
-      Object.keys(RECESS_MODELS)
-        .filter((model) => !RECESS_MODELS[model]?.front)
-        .sort(),
-    );
+    expect([...models].sort()).toEqual([...CORRIDOR_KINDS].sort());
   });
 });
 
