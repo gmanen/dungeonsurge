@@ -562,6 +562,12 @@ the client needs to know something about the rules, add a query to `core`.
     `BY_FIRE` (walls, furniture, figures) throws them, no farther than
     `SHADOW_REACH`, and `cull.ts` leaves out figures a lamp does not see.
     `flames.ts` draws the flames as flat shapes.
+  - **Magic** is drawn like the flames: `cutouts.ts` knows the flat shapes (one draw call in the
+    air, one on the floor), `spells.ts` what they add up to over time: a long spell gathering in
+    four steps, fire coming down. A move's `look` gives the shape and colours; no skill is named
+    there. All of it gives one light, none at the lowest quality. The rules say when it hits.
+    Marks on the floor lie under the warnings. So far only fire has its own drawing; the other
+    kinds show sparks in their colour.
     The tone mapping would take the blue out of dark stone, so the shader adds
     it back first. `turns.ts`: the place is drawn, then the dust in the shaft,
     then the figures, so that the dust never washes them out.

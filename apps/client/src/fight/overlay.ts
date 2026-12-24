@@ -136,7 +136,22 @@ export function createFightOverlay(renderer: FightRenderer) {
         const whole = move.hitsAt - move.startedAt;
         const t = whole <= 0 ? 1 : Math.max(0, Math.min(1, (time - move.startedAt) / whole));
         if (unit.role !== "leader")
-          windups.set(unit.id, { skill: rules.magic === true || rules.shot === "magic", t });
+          windups.set(unit.id, {
+            skill: rules.magic === true || rules.shot === "magic",
+            t,
+            ...(rules.long &&
+              rules.shape.type === "spot" && {
+                long: {
+                  left: move.hitsAt - time,
+                  spot:
+                    move.at && move.hitsAt - time < rules.long.lockBefore
+                      ? toPixels(move.at)
+                      : null,
+                  radius: rules.shape.radius * UNIT,
+                  look: rules.look,
+                },
+              }),
+          });
         const target = f.positions.get(move.target ?? "");
         const spot = move.at ? toPixels(move.at) : (target ?? null);
         const hostile = unit.team === "monsters";

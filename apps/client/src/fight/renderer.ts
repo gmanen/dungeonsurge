@@ -7,15 +7,18 @@
 import { indexContent, type CharacterBuild, type Content } from "@dungeonsurge/content";
 import {
   hasStatusFlag,
+  hexKey,
   type CombatEvent,
   type CombatState,
   type Unit,
   type UnitId,
 } from "@dungeonsurge/core";
+import { Color, Vector3 } from "three";
 import { statusName } from "../describe.ts";
 import { unitLabels, unitPart, type UnitLabel } from "../labels.ts";
-import type { Point } from "../layout.ts";
+import { pixelToHex, type Point } from "../layout.ts";
 import { characterFigure, monsterFigure, type FigureSpec } from "../scene/appearance.ts";
+import type { Tones } from "../scene/cutouts.ts";
 import type { Figure } from "../scene/figure.ts";
 import { figureAt, toPixels, UNIT, viewToWorld, WORLD_HEX, worldToView } from "../scene/iso.ts";
 import { createGroundPen, type GroundPen } from "../scene/pen.ts";
@@ -56,6 +59,16 @@ export interface Windup {
   skill: boolean;
   /** 0 to 1: how far along. */
   t: number;
+  /** A long spell: shown as it gathers. */
+  long?: {
+    /** Seconds until it hits. */
+    left: number;
+    /** Where it will fall, once that no longer changes, and how far round (world pixels). */
+    spot: Point | null;
+    radius: number;
+    /** The kind of magic (looks.json). */
+    look: string | undefined;
+  };
 }
 
 /** The view is over a point of the world. */
@@ -98,9 +111,11 @@ export interface FightRenderer {
   /** A unit's figure makes a movement once, in its own time or in `seconds`. */
   gesture(id: UnitId, gesture: Gesture, seconds?: number): void;
   /** An arrow or a bolt of light flies between two points. */
-  shoot(from: Point, to: Point, arrow: boolean): void;
-  /** The ground bursts within `radius` of a point. */
-  blast(at: Point, radius: number, color: number): void;
+  shoot(from: Point, to: Point, arrow: boolean, look?: string): void;
+  /** The ground bursts within `radius` of a point; whoever did it stands at `from`. */
+  blast(at: Point, from: Point, radius: number, look?: string): void;
+  /** Whoever casts a long spell was struck. */
+  setBack(id: UnitId): void;
   /** A floating text over a unit. */
   say(id: UnitId, text: string, color: number, scale?: number): void;
   /** Plays back what an event did to somebody: numbers over their head, a flash, a flinch. */
@@ -206,6 +221,37 @@ export async function createFightRenderer(content: Content): Promise<FightRender
     return tokens.get(figureAt(view, at, standing) ?? "");
   }
 
+  // --- kinds of magic --------------------------------------------------------
+
+  const hand = new Vector3();
+  const inks = new Map<string, Tones>();
+  const lookOf = (content: Content, id: string | undefined) => {
+    const { looks } = indexContent(content);
+    return looks.get(id ?? "") ?? looks.get("steel") ?? content.looks[0]!;
+  };
+  function tonesOf(content: Content, id: string | undefined): Tones {
+    const { core, color, edge } = lookOf(content, id);
+    const key = core + color + edge;
+    let tones = inks.get(key);
+    if (!tones)
+      inks.set(
+        key,
+        (tones = { core: new Color(core), color: new Color(color), edge: new Color(edge) }),
+      );
+    return tones;
+  }
+  /** Where there is floor in a fight. */
+  let floor: { of: readonly string[]; keys: Set<string> } | null = null;
+  const openIn = (m: FightModel | null) => {
+    const of = m?.combat.arena.floor;
+    if (of && floor?.of !== of) floor = { of, keys: new Set(of) };
+    return ([x, z]: readonly [number, number]): boolean =>
+      !of || floor!.keys.has(hexKey(pixelToHex(x * size, z * size, size)));
+  };
+  /** The rings of a long spell are arcane, whatever it calls down. */
+  const ringsOf = (content: Content): string | undefined =>
+    content.looks.find((l) => l.shape === "crescents")?.id;
+
   // --- figures ---------------------------------------------------------------
 
   function look(m: FightModel, unit: Unit): FigureSpec {
@@ -237,6 +283,22 @@ export async function createFightRenderer(content: Content): Promise<FightRender
       fade: hasStatusFlag(unit, "hidden") && !unit.downed ? HIDDEN_FADE : 1,
     });
     if (unit.downed) return;
+    const long = windups.get(unit.id)?.long;
+    const palm = long && token.figure.magic(hand);
+    if (long && palm) {
+      const tones = tonesOf(m.content, long.look);
+      stage.spells.gather(unit.id, {
+        at: [palm.x, palm.y, palm.z],
+        feet: [placed.x / size, placed.y / size],
+        t: windups.get(unit.id)!.t,
+        left: long.left,
+        spot: long.spot && [long.spot.x / size, long.spot.y / size],
+        radius: long.radius / size,
+        open: openIn(m),
+        tones,
+        rings: tonesOf(m.content, ringsOf(m.content)),
+      });
+    }
 
     // Whose side it is on: a ring under its feet, with a beak where it looks.
     const part = unitPart(unit);
@@ -521,13 +583,39 @@ export async function createFightRenderer(content: Content): Promise<FightRender
     stage,
     gesture: (id, gesture, seconds) => tokens.get(id)?.figure?.play(gesture, seconds),
 
-    shoot(from, to, arrow) {
+    shoot(from, to, arrow, look) {
       const far = Math.hypot(to.x - from.x, to.y - from.y) / size;
       const life = Math.max(0.08, far / SHOT_SPEED);
-      shots.push({ from, to, age: 0, life, color: arrow ? 0xfff0c8 : 0x9fc4ff, arrow });
+      shots.push({
+        from,
+        to,
+        age: 0,
+        life,
+        color: arrow
+          ? 0xfff0c8
+          : colorNumber(look && model ? lookOf(model.content, look).color : undefined, 0x9fc4ff),
+        arrow,
+      });
     },
 
-    blast(at, radius, color) {
+    setBack: (id) => stage.spells.setBack(id),
+
+    blast(at, from, radius, look) {
+      const content_ = model?.content ?? content;
+      const kind = lookOf(content_, look);
+      if (kind.shape === "tongues") {
+        const spot = (p: Point): [number, number] => [p.x / size, p.y / size];
+        stage.spells.burst(
+          spot(at),
+          spot(from),
+          radius / size,
+          tonesOf(content_, look),
+          openIn(model),
+        );
+        return;
+      }
+      // The other kinds are yet to be drawn: sparks in their colour.
+      const color = colorNumber(kind.color, 0xffffff);
       const sparks = 60;
       for (let i = 0; i < sparks; i++) {
         const angle = (i / sparks) * Math.PI * 2 * 7;

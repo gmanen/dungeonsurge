@@ -251,12 +251,12 @@ export function createFightView(options: FightViewOptions): FightView {
               y: body.pos.y + Math.sin(body.angle) * shape.length,
             }
           : null);
-      if (end) renderer.shoot(from, toPixels(end), move.shot === "arrow");
+      if (end) renderer.shoot(from, toPixels(end), move.shot === "arrow", move.look);
     }
     const big = move.power >= content.combat.minds.bigBlow;
     if (big && (shape.type === "spot" || shape.type === "circle")) {
       const at = shape.type === "spot" && e.at ? toPixels(e.at) : from;
-      renderer.blast(at, shape.radius * UNIT, friendly ? 0xff8a30 : 0xd9a066);
+      renderer.blast(at, from, shape.radius * UNIT, move.look);
       shake = 1;
     } else if (move.heavy && e.hit.length > 0 && e.unit === leaderId) shake = Math.max(shake, 0.35);
     if (move.heavy && e.hit.includes(leaderId)) shake = Math.max(shake, 0.6);
@@ -282,6 +282,7 @@ export function createFightView(options: FightViewOptions): FightView {
           break;
         case "setBack":
           renderer.say(e.unit, "Set back", THEME.miss, 0.9);
+          renderer.setBack(e.unit);
           break;
         case "said":
           speech = speech.filter((x) => x.unit !== e.unit);

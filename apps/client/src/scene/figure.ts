@@ -86,6 +86,8 @@ export interface Figure {
   reset(): void;
   /** Where the flame of its torch is, or null when it holds none. */
   torch(out: Vector3): Vector3 | null;
+  /** Where its magic gathers: the orb over its palm, or its raised hand. Null when it has none. */
+  magic(out: Vector3): Vector3 | null;
   /** Its height in world pixels, for what is written over it. */
   readonly height: number;
   readonly style: StrikeStyle;
@@ -590,6 +592,13 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       if (!torch?.parent) return null;
       torch.updateWorldMatrix(true, false);
       return out.set(0, 0, 0.46).applyMatrix4(torch.matrixWorld);
+    },
+
+    magic(out) {
+      const at = held.find((h) => h.floats)?.group ?? bone("handL");
+      if (!at?.parent) return null;
+      at.updateWorldMatrix(true, false);
+      return out.setFromMatrixPosition(at.matrixWorld);
     },
 
     dispose() {

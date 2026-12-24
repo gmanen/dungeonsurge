@@ -53,6 +53,7 @@ import { createPool, signatureOf } from "./pool.ts";
 import type { FigureInk } from "./rig.ts";
 import { createBeam, createShaft, leanWith, reachOf } from "./lamplight.ts";
 import { createFogField, type FogField } from "./shade.ts";
+import { createSpells, type Spells } from "./spells.ts";
 import { inTurn } from "./turns.ts";
 import type { HexKey } from "@dungeonsurge/core";
 
@@ -100,6 +101,8 @@ export interface Stage {
   shaft(at: readonly [number, number], radius: number): void;
   /** Passing light, in the scene (a spell): it fades over `seconds`. */
   glow(at: readonly [number, number, number], color: number, size: number, seconds: number): void;
+  /** Magic as it is drawn; it lights up what is around it. */
+  readonly spells: Omit<Spells, "meshes" | "draw">;
   /** How fast the figures and sparks move: 0 while the game is paused. */
   timeScale: number;
   /** Before the frame is put together. */
@@ -152,6 +155,9 @@ const MOON_LIGHT = 1.35;
 const FIRE = 0xffa35c;
 /** A lamp that goes from one fire to another dims and lights up again at this rate per second. */
 const KINDLE = 5;
+/** How far the light of a spell reaches, and how strong it is at its brightest. */
+const SPARK_REACH = 15;
+const SPARK_LIGHT = 26;
 /** How far from a fire things throw shadows, in scene units. */
 const SHADOW_REACH = 8;
 const NIGHT = 0x000000;
@@ -244,7 +250,10 @@ export function createStage(): Stage {
   const beam = createBeam(shaft, time);
   beam.visible = false;
   const flames = createFlames(time);
-  scene.add(beam, flames.mesh);
+  const spells = createSpells(time);
+  /** The light of magic: one for all of it, none on the slowest machines. */
+  const spark = new PointLight(FIRE, 0, SPARK_REACH, 1.1);
+  scene.add(beam, flames.mesh, ...spells.meshes);
   const fog = createFogField(shaft);
   const ink: FigureInk = { fog };
   let surfaces: PlaceMaterials | null = null;
@@ -282,6 +291,8 @@ export function createStage(): Stage {
     }
     if (surfaces) surfaces.surfaces.deep.value = q.deep ? 1 : 0;
     // The shaders are made for a number of lights: it changes only here.
+    if (level < QUALITIES.length - 1) scene.add(spark);
+    else spark.removeFromParent();
     for (const { light } of lamps) {
       light.removeFromParent();
       light.dispose();
@@ -700,6 +711,7 @@ export function createStage(): Stage {
     fog,
     particles,
     view,
+    spells,
     timeScale: 1,
     resize(width, height) {
       view.width = width;
@@ -767,6 +779,13 @@ export function createStage(): Stage {
     }
     burn(seconds);
     shine(seconds);
+    const lit = spells.draw(seconds);
+    spark.intensity = (lit?.power ?? 0) * SPARK_LIGHT;
+    if (lit) {
+      // A little nearer to the camera, to light the sides it sees.
+      spark.position.set(lit.at[0] - AWAY.x * 0.6, lit.at[1] + 0.3, lit.at[2] - AWAY.y * 0.6);
+      spark.color.copy(lit.color);
+    }
     time.value = clock;
     particles.update(seconds, view.zoom * WORLD_HEX * renderer.getPixelRatio());
     aim();
