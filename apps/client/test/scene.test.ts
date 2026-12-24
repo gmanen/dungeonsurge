@@ -402,6 +402,8 @@ describe("looks", () => {
       has(DRESSING, [...wall, ...wear, ...tops, ...litter, ...floor]);
       has(DRESSING, [...look.gate.stumps, ...look.gate.sills]);
       has(PROP_MODELS, [look.gate.pier]);
+      const { pillar, tallPillar, arch, lamp } = look.bays;
+      has(DRESSING, [pillar, tallPillar, arch, lamp]);
       has(RECESS_MODELS, look.corridors);
     }
     // Two pieces of the same name would hide each other.

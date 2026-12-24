@@ -601,6 +601,55 @@ def buttress(seed=980):
     return out
 
 
+def pilaster(high, seed=3300):
+    """A flat pillar let into a wall, its face at z = 0: foot, shaft of big stones, and a head that carries the coping."""
+    r = np.random.default_rng(seed)
+    out = []
+    foot = [(0.24, 0.74, 0.34), (0.12, 0.62, 0.26)]
+    head = [(0.1, 0.6, 0.25), (0.2, 0.72, 0.33)]
+    left = high - sum(c[0] for c in foot + head)
+    n = round(left / 0.46)
+    cuts = r.uniform(0.85, 1.15, n)
+    shaft = [(left * c / cuts.sum(), 0.5 + r.uniform(-0.015, 0.02), 0.2 + r.uniform(-0.01, 0.012)) for c in cuts]
+    y = 0.0
+    for i, (tall, wide, deep) in enumerate(foot + shaft + head):
+        h = wide / 2
+        shape = [(-h, 0.003), (h, 0.003), (h + r.uniform(-0.01, 0.01), tall + 0.004), (-h + r.uniform(-0.01, 0.01), tall + 0.004)]
+        out.append(block(shape, deep + 0.08, seed + i * 3, STONES[int(r.integers(len(STONES)))], tris=330)
+                   .put((r.normal() * 0.005, y, (deep - 0.08) / 2)))
+        y += tall
+    return out
+
+
+def blind_arch(seed=3400):
+    """An arch of worked stone on a wall that was never opened, the wall's face at z = 0."""
+    r = np.random.default_rng(seed)
+    out = []
+    half, spring = 0.84, 1.46
+    color = lambda: STONES[int(r.integers(len(STONES)))]
+    for side in (-1, 1):
+        y, i = 0.0, 0
+        cuts = r.uniform(0.85, 1.15, 4)
+        for c in cuts:
+            tall = spring * c / cuts.sum()
+            wide = 0.27 + (0.05 if i == 0 else 0) + r.uniform(-0.015, 0.02)
+            x0, x1 = sorted((side * half, side * (half + wide)))
+            shape = [(x0, y + 0.003), (x1, y + 0.003), (x1, y + tall + 0.004), (x0, y + tall + 0.004)]
+            out.append(block(shape, 0.22 + r.uniform(-0.015, 0.02), seed + i * 5 + side, color(), tris=240).put((0, 0, 0.06)))
+            y += tall
+            i += 1
+    n = 9
+    cuts = np.linspace(0, math.pi, n + 1) + np.concatenate([[0], r.uniform(-0.03, 0.03, n - 1), [0]])
+    for i in range(n):
+        a, b = cuts[i] - 0.002, cuts[i + 1] + 0.002
+        key = i == n // 2
+        r1 = half + (0.4 if key else 0.27 + r.uniform(-0.015, 0.03))
+        at = lambda ang, rad: (math.cos(ang) * rad, spring + math.sin(ang) * rad)
+        out.append(block([at(a, half), at(a, r1), at((a + b) / 2, r1 + 0.012), at(b, r1), at(b, half), at((a + b) / 2, half)],
+                         0.22 + (0.07 if key else 0) + r.uniform(-0.015, 0.02), seed + 40 + i, color(), tris=220).put((0, 0, 0.06)))
+    return out
+
+
 def fallen_bookcase():
     """A bookcase that fell back on a crate and lost most of its books; its foot is towards +z."""
     a = 0.85
@@ -1407,6 +1456,9 @@ PROPS = {
     "archway": archway,
     "pier": pier,
     "buttress": buttress,
+    "pilaster": lambda: pilaster(2.86),
+    "pilaster-tall": lambda: pilaster(4.66, 3350),
+    "blind-arch": blind_arch,
     "stair": broken_stair,
     "bookcase-fallen": fallen_bookcase,
     "skull": skull,

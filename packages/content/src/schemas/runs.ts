@@ -274,6 +274,19 @@ export const BiomeLookSchema = z.strictObject({
     /** The chance of a cobweb in a corner. */
     webs: z.number().min(0).max(1),
   }),
+  /** How long walls are set out, so that none is bare for long. */
+  bays: z.strictObject({
+    /** Flat pillars along them: on walls of ordinary height, and on tall ones. */
+    pillar: Id,
+    tallPillar: Id,
+    /** About how far apart, in scene units. */
+    apart: z.number().min(2.4).max(12),
+    /** Built into the wall between two pillars, and the share of walls that have it. */
+    arch: Id,
+    arched: z.number().min(0).max(1),
+    /** On every other pillar, where nothing else burns near it. */
+    lamp: Id,
+  }),
   /** Where a corridor opens into a room. */
   gate: z.strictObject({
     pier: Id,

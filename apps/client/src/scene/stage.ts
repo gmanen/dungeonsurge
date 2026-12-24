@@ -55,7 +55,7 @@ import { AWAY, ELEVATION, WORLD_HEX, YAW, type IsoView } from "./iso.ts";
 import { createParticles, type Particles } from "./particles.ts";
 import { createPool, signatureOf } from "./pool.ts";
 import type { FigureInk } from "./rig.ts";
-import { createBeam, createShaft, leanWith, reachOf } from "./lamplight.ts";
+import { createBeam, createShaft, leanWith, paintLamps, reachOf } from "./lamplight.ts";
 import { createBackdrop, createMurk } from "./murk.ts";
 import { createGlow } from "./cel.ts";
 import { createFogField, type FogField } from "./shade.ts";
@@ -82,6 +82,8 @@ export interface Fire {
   hue?: Hue;
   /** Dropped: its light stays the same one while it falls. */
   lying?: boolean;
+  /** A small lamp on a wall that faces this way: painted light, not one of the few real ones. */
+  onWall?: readonly [number, number];
 }
 
 export interface Stage {
@@ -541,7 +543,9 @@ export function createStage(): Stage {
     const cz = view.y / WORLD_HEX;
     // Torches carried side by side light the place as one, or the party would bleach.
     const hands: Fire[] = [];
+    paintLamps(shaft.lamps.value, fires, cx, cz, clock);
     const lighting = fires.filter((f) => {
+      if (f.onWall) return false;
       if (!f.hand && f.size > 0) return true;
       if (hands.some((h) => Math.hypot(h.at[0] - f.at[0], h.at[2] - f.at[2]) < 4.5)) return false;
       hands.push(f);
