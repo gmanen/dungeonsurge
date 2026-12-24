@@ -13,6 +13,8 @@ Guillaume owns design decisions, playtesting and taste.
   includes and, as important, what it excludes.
 - `docs/architecture.md`: how the code is organised and the contracts between
   its parts (combat state, input, events).
+- `docs/art/style-guide.md`: what the game looks like (animated film, dark in the
+  dungeon, light in the city). Read it before making anything visible.
 - `docs/art/anime-characters.md`: how characters and equipment are modelled,
   painted and shaded. Read it before changing how they look.
 
