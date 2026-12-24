@@ -684,6 +684,15 @@ The earlier look is still in the data: take `"who": "hale"` out of `hale` in `co
 - **A sash's ends hang from the hips,** not from the thigh, or they fly forward
   with every stride.
 
+### What Odo taught
+
+- **A robe goes with the thigh down to the knee, and with the shin below it.**
+  With the thigh alone, the hem stands up in the air when he sits.
+- **A hood that lies on the shoulders** gets wider towards its edge at the sides
+  than in front, or the shoulders come through it.
+- **A bald head needs strong brows and a beard:** they are the only dark shapes
+  left on it, and the face is read by them from afar.
+
 ### Small files
 
 Character files travel squeezed: `tools/kit/squeeze.py` packs them when they are built (`pack.py` and `pack-character.py` call it), and `scene/models/squeezed.ts` unpacks them in the browser before anything reads them. Nine tenths of a file was mesh numbers; written as steps from one point to the next and deflated, all files together went from 40.2 to 9.3 MB. Points move by at most 0.025 mm. No other tool can open a squeezed file: take it apart with `unsqueeze`, or build it with `container(gltf, bytes(out))` alone in `pack.py`.

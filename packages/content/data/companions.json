@@ -172,10 +172,17 @@
     "about": "Healer. Stays close to whoever is hurt.",
     "appearance": {
       "hair": "bald",
-      "hairColor": "#3c2c20",
+      "hairColor": "#7d7873",
       "skin": "#7c4c32",
       "eyes": "#5a4030",
-      "model": "odo"
+      "parts": {
+        "who": "odo",
+        "hair": "bald",
+        "face": "calm",
+        "ears": "round",
+        "legs": "#a89878",
+        "boots": "#a89878"
+      }
     },
     "personality": {
       "interests": ["books", "curios"],
