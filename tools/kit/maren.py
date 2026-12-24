@@ -16,12 +16,13 @@ from hair import Hair, scalp
 from mesh import curve, smooth, spline, unit
 from outfits import D, GOLD, LEATHER_DARK, Suit, boots, ease, legs, weave
 
-CREAM, MADDER, SUN, SHAWL, SHAWL_DARK = "#efe3cb", "#8f2f38", "#f2b94a", "#e0a440", "#b57a2c"
+CREAM, MADDER, SUN, SHAWL, SHAWL_DARK = "#c4b398", "#772e2c", "#c8944a", "#9c6a34", "#744d26"
 APRON, BELT, WOOL, STOCKING, BOOT, SILVER = "#7b5238", "#5a3a2a", "#8d9098", "#6d6660", "#5d4030", "#c6ced8"
 WARM, INK = (0.84, 0.74, 0.70), (0.50, 0.38, 0.36)  # shade and pen lines on her warm cloth
 LINEN_SHADE, LINEN_INK = (0.80, 0.74, 0.76), (0.58, 0.47, 0.46)
 WAIST = 1.055
-PLEATS = [(0.045, 0.014), (0.13, 0.011), (0.215, 0.016), (0.31, 0.012), (0.375, 0.015), (0.62, 0.014), (0.69, 0.011), (0.775, 0.016), (0.87, 0.012), (0.95, 0.014)]
+PLEATS = [(0.045, 0.012), (0.205, 0.012), (0.375, 0.012), (0.735, 0.011), (0.945, 0.013)]
+DEEP = [(0.118, 0.026, 0.060), (0.318, 0.022, 0.050), (0.648, 0.030, 0.066), (0.838, 0.020, 0.044)]  # where round her, how wide, how deep
 LEG, DOWN = 0.955, 0.04275
 
 
@@ -38,13 +39,14 @@ def build(p, worn=False):
     y = p[..., 1].copy()
     p *= _wide(y)
     if not worn:
-        # Full cheeks over a small round chin, a short nose.
+        # Full cheeks, a round chin a little lower than the shared one: she is no girl.
         low = np.clip(1 - (y - 1.452) / 0.060, 0, 1)
-        p[..., 0] *= 1 - 0.42 * low**1.7 * smooth(-0.035, 0.045, p[..., 2]) * (y > 1.4465) * (np.abs(p[..., 0]) < 0.088)
+        p[..., 0] *= 1 - 0.47 * low**1.5 * smooth(-0.035, 0.045, p[..., 2]) * (y > 1.4465) * (np.abs(p[..., 0]) < 0.088)
         g = lambda h0, sx, sh: np.exp(-((p[..., 0] / sx) ** 2) - ((y - 1.452 - h0) / sh) ** 2)
         ahead = smooth(0.05, 0.075, p[..., 2]) * (y > 1.447)
         p[..., 2] -= ahead * (0.0056 * g(0.0655, 0.007, 0.008) + 0.0032 * g(0.038, 0.020, 0.010) + 0.0016 * g(0.012, 0.016, 0.012))
         p[..., 2] -= 0.006 * np.clip(1 - (y - 1.452) / 0.034, 0, 1) * smooth(0.02, 0.07, p[..., 2]) * (y > 1.4465)
+        y = y - 0.0075 * smooth(1.508, 1.456, y) * smooth(1.440, 1.450, y) * smooth(-0.02, 0.05, p[..., 2])
     p[..., 1] = np.where(y < 0.95, y * LEG, y - DOWN)
     return p
 
@@ -138,6 +140,17 @@ def sun(p, u, v, r, tall, colour=SUN, turn=0.0, rays=10):
         p.poly([at(b - w, 0.60), at(b, 0.84 if k % 2 else 1.0), at(b + w, 0.60)], colour)
 
 
+def fading(p, paint, share):
+    """Paints with `paint`, as strongly as `share(u, v)` says."""
+    from PIL import Image
+
+    before = np.asarray(p.rgb, np.float32)
+    paint(p)
+    k = share(*p.grid())[..., None]
+    p.rgb = Image.fromarray(np.clip(before * (1 - k) + np.asarray(p.rgb, np.float32) * k, 0, 255).astype(np.uint8))
+    p._draw()
+
+
 def knit(p, n, down, first=0.0, tint=(0.80, 0.68, 0.58)):
     """Broad cables: `n` columns of plaited stitches side by side, `down` of them one below the other; v runs along them."""
     shapes, lines = [], []
@@ -180,12 +193,20 @@ def dress(s):
     t, u = np.linspace(0, 1, len(q))[:, None], np.linspace(0, 1, q.shape[1])[None]
     dip = sum(np.exp(-(((u - c + 0.006 * np.sin(5 * t + 9 * c)) / w) ** 2)) for c, w in PLEATS) * smooth(0.05, 0.75, t)
     q = q - unit((q - middle_of(q).reshape(-1, 1, 3)) * [1, 0, 1]) * (0.024 * dip)[..., None]
+    out = unit((q - middle_of(q).reshape(-1, 1, 3)) * [1, 0, 1])
+    for c, w, d in DEEP:
+        x = (u - c - 0.012 * np.sin(3 * t + 20 * c)) / w
+        q = q - out * (d * (np.exp(-(x**2)) - 0.42 * np.exp(-(((np.abs(x) - 1.7) / 0.8) ** 2))) * smooth(0.02, 0.9, t))[..., None]
+    # The hem hangs lower on her left.
+    q[..., 1] -= t**2 * (0.050 * np.exp(-(((u - 0.72) / 0.13) ** 2)) - 0.022 * np.exp(-(((u - 0.27) / 0.12) ** 2)))
     # Room behind for a heel that comes up.
     q[..., 2] -= 0.050 * smooth(0.62, 0.30, q[..., 1]) * smooth(-0.02, -0.25, q[..., 2])
     p = s.patch(1500, 700, CREAM)
     weave(p, 5, 0.010)
     tone(p, [wedge(c + 0.004, 0.99, c + 0.002, 0.10 + 0.9 * w, 1.5 * w) for c, w in PLEATS], LINEN_SHADE)
     pen(p, [[(c - 0.4 * w, 0.99), (c - 0.2 * w, 0.6), (c, 0.16 + 2 * w)] for c, w in PLEATS], 6, LINEN_INK)
+    tone(p, [[(c + 0.3 * w, 0.06), (c + 1.25 * w, 0.99), (c - 0.55 * w, 0.99), (c - 0.1 * w, 0.55)] for c, w, _ in DEEP], (0.66, 0.60, 0.64))
+    pen(p, [[(c - 0.55 * w, 0.99), (c - 0.12 * w, 0.55), (c + 0.3 * w, 0.06)] for c, w, _ in DEEP], 9, (0.42, 0.33, 0.34))
     folds(p, q, LINEN_SHADE, LINEN_INK, wide=6, depth=0.005, ink_at=0.009, pen_width=8, least=8, top=0.0)
     tone(p, [under(0.06, 0.01, 5)], LINEN_SHADE)
     # The hem: a band of madder, its edge like flames, and suns that sit on it, evenly round.
@@ -193,20 +214,20 @@ def dress(s):
     along = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(row, axis=0), axis=1))])
     round_, drop = along[-1], np.linalg.norm(q[-1] - q[0], axis=-1).mean()
     n = round(round_ / 0.165)
-    shade = np.asarray(p.rgb, float) / np.array([0xEF, 0xE3, 0xCB])
+    shade = np.asarray(p.rgb, float) / np.array([int(CREAM[k : k + 2], 16) for k in (1, 3, 5)])
     edge = [(u, 0.800 + 0.012 * math.sin(u * math.tau * n + math.pi / 2)) for u in np.linspace(0, 1, 40 * n)]
     p.poly([*edge, (1, 1), (0, 1)], MADDER)
     for k in range(n):
         u = float(np.interp((k + 0.5) / n * round_, along, np.linspace(0, 1, len(row))))
         sun(p, u, 0.885, 0.055 / round_, p.w / p.h * round_ / drop * (p.h / p.w), turn=0.15 * k)
-    p.rect(0, 0.975, 1, 1, "#6f222c")
+    p.rect(0, 0.975, 1, 1, "#5c2220")
     # The folds run on over the band.
     v = np.linspace(0, 1, p.h)[:, None, None]
     p.shade(np.where(v > 0.785, np.clip(shade, 0.55, 1.05), 1).mean(-1) if shade.ndim == 3 else 1)
     first = len(s.part.chunks)
-    s.part.sheet(q, 0.007, p, low, away=middle_of(q), lining_patch=s.plain("#d8c8ad"), closed=True)
+    s.part.sheet(q, 0.007, p, low, away=middle_of(q), lining_patch=s.plain("#b5a488"), closed=True)
     ease(s, first, 0.45)
-    return q
+    return q, p
 
 
 def apron(s, q):
@@ -269,13 +290,15 @@ def wrapped(s):
     """The shawl: what lies over the shoulders, and its two broad ends, crossed over the chest and knotted behind."""
     q = rounded(unbuild(closed(hung("maren-shawl", (15, 97)))), 1.4)
     n = unit((q - np.stack([q[..., 0] * 0, q[..., 1] * 0 + q[:, :, 1].mean(1)[:, None] - 0.05, q[..., 2] * 0], -1)))
-    # Each cable is a ridge.
+    # Each cable is a ridge, over the lower edge only: all over, the knitting reads as bark.
+    plain = q * 1.0
     cables = 16
-    ridge = np.abs(np.sin(np.linspace(0, 1, 97) * math.pi * cables))[None, :, None] ** 0.6
+    ridge = np.abs(np.sin(np.linspace(0, 1, 97) * math.pi * cables))[None, :, None] ** 0.6 * smooth(0.45, 0.70, np.linspace(0, 1, 15))[:, None, None]
     q = q + n * (0.012 * ridge)
     p = s.patch(1500, 340, SHAWL)
-    knit(p, cables, 5)
-    p.rect(0, 0.93, 1, 1, SHAWL_DARK)
+    folds(p, plain, (0.80, 0.70, 0.64), (0.58, 0.44, 0.38), wide=5, depth=0.003, ink_at=0.007, pen_width=7, least=5)
+    fading(p, lambda p: knit(p, cables, 5), lambda u, v: smooth(0.50, 0.66, v))
+    p.rect(0, 0.94, 1, 1, SHAWL_DARK)
 
     def hold(p_):
         k = 0.30 * smooth(0.15, 0.25, np.abs(p_[:, 0])) * smooth(1.39, 1.24, p_[:, 1])
@@ -297,7 +320,7 @@ def wrapped(s):
         s_ = np.linspace(0, 1, 40)
         w = half * np.interp(s_, [0, 0.15, 0.45, 0.8, 1], [0.86, 0.95, 1.0, 0.72, 0.52])
         c = s.patch(150, 1100, SHAWL)
-        knit(c, 2, 15)
+        fading(c, lambda c: knit(c, 2, 15), lambda u, v: smooth(0.26, 0.40, v))
         tone(c, [[(0, 0), (0.13, 0), (0.13, 1), (0, 1)]], (0.80, 0.68, 0.58))
         t = unit(np.gradient(path, axis=0))
         side = unit(np.cross(t, out))
@@ -338,7 +361,7 @@ def wrapped(s):
         s.part.sheet(g, 0.008, e, near, away=(0, 0.9, 0), lining_patch=s.plain(SHAWL_DARK))
 
 
-def keepsakes(s, q):
+def keepsakes(s, q, cloth):
     """A belt, and what hangs from it: a prayer book, two bells, a shell, a stone with a hole."""
     b = s.patch(700, 80, BELT)
     b.shade(lambda u, v: 1.08 - 0.2 * v).rect(0, 0, 1, 0.09, LEATHER_DARK).rect(0, 0.91, 1, 1, LEATHER_DARK)
@@ -349,37 +372,44 @@ def keepsakes(s, q):
     cord = s.plain(LEATHER_DARK)
     rows, cols = q.shape[:2]
 
-    def hang(a, long, off=0.020):
-        """A cord from the belt down over the skirt: its two ends, and which way is out."""
+    soft = blur(q, 1.5, 1)
+    n = unit(np.cross(np.gradient(soft, axis=0), np.gradient(soft, axis=1)))
+    n = n * np.sign((n * (soft - middle_of(q).reshape(-1, 1, 3)) * [1, 0, 1]).sum(-1, keepdims=True))
+
+    def hang(a, long, off, shade):
+        """A cord from the belt that lies on the skirt, and what it carries `off` the cloth, with a shadow (half as wide, as long as `shade`)."""
         c = int(round((a + 180) / 360 * (cols - 1)))
-        top = on_torso(a * D, 1.030, 0.046)[0]
-        r = int(np.argmin(np.abs(q[:, c, 1] - (top[1] - long))))
-        out = unit(q[r, c] * [1, 0, 1])
-        end = q[r, c] + out * off
-        s.part.tube([top, (top + end) / 2 + out * 0.004, end], 0.0030, cord, low, sides=5)
-        side = unit(np.cross([0, 1.0, 0], out))
-        up = unit(top - end)
+        length = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(q[:, c], axis=0), axis=1))])
+        on = lambda x, away: np.array([np.interp(x, length, (q[:, c] + n[:, c] * away)[:, k]) for k in range(3)])
+        end = on(long, off)
+        s.part.tube([on(0.012, 0.006), on(long * 0.5, 0.006), on(long * 0.8, 0.5 * (0.006 + off)), end], 0.0030, cord, low, sides=5)
+        up = unit(on(long, off) - on(long + 0.08, off))
+        side = unit(np.cross(up, n[int(np.searchsorted(length, long)), c]))
+        w, down = shade
+        round_ = np.linalg.norm(np.diff(q[int(np.searchsorted(length, long)) + 1], axis=0), axis=1).sum()
+        u, v = c / (cols - 1), lambda x: float(np.interp(x, length, np.linspace(0, 1, rows)))
+        tone(cloth, [[(u - w * 0.6 / round_, v(long)), (u + w * 1.7 / round_, v(long + 0.012)), (u + w * 1.7 / round_, v(long + down + 0.022)), (u - w * 0.4 / round_, v(long + down + 0.022))]], (0.70, 0.62, 0.62))
         return end, np.stack([side, up, np.cross(side, up)])
 
-    for a, long in ((24, 0.085), (37, 0.115)):
-        at, f = hang(a, long)
+    for a, long in ((24, 0.095), (37, 0.130)):
+        at, f = hang(a, long, 0.024, (0.020, 0.040))
         prof = [(0.004, 0.006), (0.011, 0.001), (0.014, -0.012), (0.017, -0.024), (0.024, -0.034), (0.0235, -0.037), (0.012, -0.037)]
         c = np.linspace(0, math.tau, 13)
         g = np.stack([at + f[1] * y + (np.cos(c)[:, None] * f[0] + np.sin(c)[:, None] * f[2]) * r for r, y in prof])
         s.part.grid(g, brass, low, away=at - f[1] * 0.015)
         s.part.blob(at - f[1] * 0.041, (0.006, 0.006, 0.006), s.plain(BELT), low, n=5)
     # The shell, ribbed like a fan.
-    at, f = hang(52, 0.095)
+    at, f = hang(52, 0.120, 0.012, (0.028, 0.036))
     p = s.patch(120, 100, "#e9c7b4")
     pen(p, [[(0.5, 0.0), ((u + 0.5) / 2, 0.5), (u, 1.0)] for u in np.linspace(0.05, 0.95, 7)], 5, (0.72, 0.52, 0.50))
     fan = np.linspace(-1.05, 1.05, 11)
     g = np.stack([at - f[1] * (r * np.cos(fan))[:, None] + f[0] * (r * np.sin(fan))[:, None] + f[2] * (0.010 * math.sin(k * 2.6) * np.ones(11))[:, None] for k, r in zip(np.linspace(0, 1, 5), (0.003, 0.014, 0.025, 0.034, 0.040))])
     s.part.sheet(g, 0.004, p, low, away=at - f[2] * 0.1)
-    at, f = hang(-50, 0.130)
+    at, f = hang(-50, 0.150, 0.010, (0.018, 0.028))
     c = np.linspace(0, math.tau, 13)[:-1]
     s.part.tube([at - f[1] * 0.013 + f[0] * 0.013 * math.cos(b_) + f[1] * 0.014 * math.sin(b_) for b_ in c], 0.0062, s.plain("#7fa79a"), low, sides=6, up=f[2], loop=True)
     # The prayer book hangs by a strap at her right.
-    at, f = hang(-68, 0.110, 0.028)
+    at, f = hang(-70, 0.115, 0.024, (0.040, 0.085))
     box = lambda c_, size, stuff: s.part.blob(c_, size, stuff, low, axes=f, square=(0.12, 0.12), n=5)
     mid = at - f[1] * 0.036
     box(mid, (0.036, 0.046, 0.013), s.plain("#efe7da"))
@@ -409,10 +439,10 @@ def outfit():
     s.part.mirror(m)
     p = boots(s, BOOT, top=0.215, cols=21, rows=14, laces=True, cuff="#a88f76", cuff_drop=0.035)
     pen(p, [[(0.25, 0.54), (0.5, 0.60), (0.75, 0.53)], [(0.28, 0.63), (0.5, 0.68), (0.72, 0.62)]], 6, INK)
-    q = dress(s)
+    q, cloth = dress(s)
     apron(s, q)
     sleeves(s)
-    keepsakes(s, q)
+    keepsakes(s, q, cloth)
     wrapped(s)
     return Entry(s.name, s.part, ["main", "trim", "skin"], s.bones, s.springs)
 
