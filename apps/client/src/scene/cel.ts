@@ -335,10 +335,22 @@ export function seenThrough(material: MeshBasicMaterial): void {
       "#include <project_vertex>",
       `#include <project_vertex>
       mvPosition.xyz -= normalize(mvPosition.xyz) * 0.07;
-      gl_Position = projectionMatrix * mvPosition;`,
+      gl_Position = projectionMatrix * mvPosition;
+      // Not from the side or from behind: there the hair hides them.
+      #ifdef USE_SKINNING
+        vec3 ahead = normalize(normalMatrix * (skinMatrix * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
+        vSeen = smoothstep(0.12, 0.4, dot(ahead, -normalize(mvPosition.xyz)));
+      #else
+        vSeen = 1.0;
+      #endif`,
     );
+    shader.vertexShader = `varying float vSeen;\n${shader.vertexShader}`;
+    shader.fragmentShader = `varying float vSeen;\n${shader.fragmentShader.replace(
+      "#include <map_fragment>",
+      "#include <map_fragment>\ndiffuseColor.a *= vSeen;",
+    )}`;
   };
-  material.customProgramCacheKey = () => "ds-seen-through";
+  material.customProgramCacheKey = () => "ds-seen-through-2";
 }
 
 /**

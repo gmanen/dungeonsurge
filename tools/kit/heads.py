@@ -26,6 +26,15 @@ LINES = {
     "firm": [64, 75, 81.6, 84.4, 85.2, 85.8, 86.9, 87.3, 87.0, 88.0, 93.4, 101.4, 99.8, 97.0, 94.4, 92.2, 91.4, 92.0, 93.4, 94.4, 94.4, 93.6],
 }
 
+# The lips, over that line: how far forward, by the height, both in millimetres. The upper one stands out most, the lower
+# one a little less, with a crease where they meet and a dip above and below. Only the profile shows it: nothing moves sideways.
+LIPS = [14, 17, 20, 23, 25.5, 28, 30.5, 33, 35.6, 37.6, 39.6, 41.8, 44.4, 47.5, 52]
+FULL = {
+    "soft": [0, -0.8, -1.4, 0.4, 3.2, 5.4, 6.1, 5.0, 1.6, 2.5, 3.1, 2.3, 0.4, -0.5, 0],
+    "aged": [0, -0.6, -1.2, 0.3, 2.8, 4.9, 5.6, 4.3, 1.1, 1.8, 2.2, 1.5, 0.2, -0.3, 0],
+    "firm": [0, -0.8, -1.4, 0.0, 1.9, 3.3, 3.8, 3.0, 0.9, 1.7, 2.2, 1.6, 0.2, -0.3, 0],
+}
+
 EDGE = np.arange(0, 0.049, 0.004)  # from the middle outwards
 # What each kind's chin still lacks to be round, in millimetres down: the same bow for all, that runs out into the jaw.
 ROUND = {
@@ -67,6 +76,9 @@ def head(p, kind):
     # The nose is narrow; the lips, the chin and the brow move with the cheeks beside them.
     wide = np.interp(h, [0, 0.050, 0.058, 0.084, 0.100], [0.020, 0.020, 0.0085, 0.0085, 0.030])
     z = p[..., 2] + ahead * np.interp(h, *_bend(f["line"]), right=0) * np.exp(-((x / wide) ** 2))
+    z = z + ahead * np.interp(h * 1000, LIPS, FULL[f["line"]], left=0, right=0) / 1000 * np.exp(-((np.abs(x) / 0.0125) ** 2.4))
+    # The corners of the mouth lie further back, or from the side the mouth would be no more than a dot.
+    z = z - ahead * 0.0022 * smooth(0.004, 0.015, np.abs(x)) * smooth(0.040, 0.020, np.abs(x)) * np.exp(-(((h - 0.035) / 0.011) ** 2))
     # The chin is small: it ends a third nearer to the mouth.
     ahead = smooth(-0.02, 0.05, p[..., 2])
     # Not the hair beside it: only what lies on the face.
@@ -98,6 +110,14 @@ def head(p, kind):
     p[..., 0] = np.sign(x) * (out - slim) * size * neck
     p[..., 2] = HEAD_Z + (z - HEAD_Z) * size * neck
     p[..., 1] = CHIN + np.where(h > 0, (h + rise) * f["size"], h)
+    return p
+
+
+def unbent(aim, kind):
+    """Where points have to be for `head` to put them at `aim`: for what hangs past the narrow jaw in one line."""
+    p = aim * 1.0
+    for _ in range(80):
+        p = p + 0.6 * (aim - head(p, kind))
     return p
 
 

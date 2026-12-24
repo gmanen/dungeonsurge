@@ -384,6 +384,8 @@ _head = curve(
     ],
 )
 HEAD_Z = 0.008
+# The rows of points at the mouth, by the height over the chin: close together, for the lips (heads.py) stand out there.
+MOUTH = [0.0170, 0.0200, 0.0230, 0.0255, 0.0280, 0.0305, 0.0330, 0.0356, 0.0376, 0.0396, 0.0418, 0.0444, 0.0475]
 
 
 def head_point(a, h, off=0.0):
@@ -433,15 +435,23 @@ def head_part(drawn=False):
     part = Part(Atlas(1024, 512))
     skin = part.atlas.patch(1000, 600).fill((0, 200))
     # Warm on the cheeks, the tip of the nose lit, shadow under the jaw.
-    h = np.concatenate([[0, 0.003, 0.008, 0.014, 0.021], np.linspace(0.028, 0.203, 30), [0.213, 0.222, 0.229, 0.234, 0.237]])
+    h = np.concatenate([[0, 0.003, 0.008, 0.0135], MOUTH, np.linspace(0.0525, 0.203, 26), [0.213, 0.222, 0.229, 0.234, 0.237]])
     aa, hh = np.meshgrid(angles(65), h)
     p = head_point(aa, hh)
+    # A head's shape lifts the jaw up to the ear and leaves what lies behind it (`head` in heads.py), hair as well: the
+    # skull's lower edge would hang there like a flap. So the skin alone goes on in that line to the nape.
+    gone = 1 - smooth(-0.045, -0.020, p[..., 2])
+    p[..., 1] += 0.036 * gone * smooth(-0.135, -0.075, p[..., 2]) * smooth(0.085, 0.020, hh)
     # Closed under the chin, where the first ring would leave a small dark hole.
     h = np.concatenate([[0], h])
     p = np.concatenate([np.broadcast_to(p[0].mean(0), (1, 65, 3)), p])
     centre = np.stack([h * 0, h + CHIN, np.interp(h, [0, 0.03, 0.05], [0.055, 0.03, 0.0])], 1)
     part.grid(p, skin, "head", (0, 1, 1, 0), away=centre, normals=round_face)
-    part.chunks[-1][5] = np.repeat(np.concatenate([[0, 0.4], h[2:] * 0 + 1]), 65)
+    thin = np.repeat(np.concatenate([[0, 0.4], h[2:] * 0 + 1])[:, None], 65, 1)
+    # A thinner line round the lips, or it would fill the crease between them.
+    q = p.reshape(-1, 65, 3)
+    thin = thin * (1 - 0.5 * smooth(0.030, 0.012, np.abs(q[..., 0])) * (q[..., 2] > 0.05) * smooth(0.012, 0.020, h)[:, None] * smooth(0.054, 0.046, h)[:, None])
+    part.chunks[-1][5] = thin.reshape(-1)
     neck = part.atlas.patch(300, 200).fill((0, 200))
     # The head's shadow on the neck, with an edge, as it would be drawn: lower in front.
     neck.shade(lambda u, v: 1 - 0.24 * smooth(0.02, -0.02, v - 0.5 - 0.1 * np.cos((u - 0.5) * TAU)))
@@ -491,7 +501,10 @@ def ears_part(kind, drawn=False):
     rows = []
     for grow, deep in ((0.02, 0.002), (0.55, -0.003), (0.82, 0.0035), (1.0, 0.0035), (1.0, -0.0035), (0.6, -0.008), (0.02, -0.01)):
         q = mid + (outline - mid) * grow
-        rows.append(np.stack([np.full(25, deep), q[:, 1], q[:, 0]], -1) @ back.T + base)
+        row = np.stack([np.full(25, deep), q[:, 1], q[:, 0]], -1) @ back.T + base
+        # Its front edge lies in the cheek, or a splinter of it would stand off the face at the lobe.
+        row[:, 0] -= 0.010 * smooth(-0.012, 0.003, q[:, 0]) * smooth(-0.010, -0.022, q[:, 1])
+        rows.append(row)
     c = base + back @ np.array([-0.001, mid[1], mid[0]])
     part.grid(np.stack(rows), skin, "head", away=c)
     part.mirror(start)

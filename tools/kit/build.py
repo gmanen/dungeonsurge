@@ -13,6 +13,7 @@ while working on one.
 """
 
 import importlib
+import os
 import pickle
 import sys
 import tempfile
@@ -38,6 +39,8 @@ def make(name):
     if "/" in name:
         file, _, name = name.partition("/")
         return importlib.import_module(CREATURES[file]).make(name)
+    hair.CLOSE = name.endswith(":close")  # a part of the head for close-ups
+    name = name.removesuffix(":close")
     kind, _, rest = name.partition(":")
     if kind == "body":
         return Entry(kind, body.head_part(rest == "drawn"), ["skin"], face=True)
@@ -96,6 +99,8 @@ def main(asked):
         asked = asked[1:]
         one = importlib.import_module(who)
         every = ["body:drawn" if getattr(one, "NECK", False) else "body", f"ears:{'pointed' if who in POINTED else 'round'}{':drawn' if hasattr(one, 'head') else ''}", f"face:{who}", f"face:{who}:shut", *([f"face:{who}:half"] if faces.deep(who) else []), *(f"face:{who}:{m}" for m in faces.MOODS if who in MOODY and (faces.deep(who) or m not in faces.RARE)), f"hair:{who}", f"outfit:{who}"]
+        if os.environ.get("CLOSE"):  # to look at while working: the head for close-ups in the file for play
+            every = [f"{n}:close" if n.startswith("hair:") else n for n in every]
         build, out = one.build, OUT.with_name(f"{who}.glb")
     else:
         every, build, out = names(), lambda p, worn=False: p, OUT

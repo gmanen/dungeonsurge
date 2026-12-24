@@ -5,9 +5,11 @@ import math
 import numpy as np
 
 from body import CHIN, HEAD_Z, angles, head_point
+from heads import head, unbent
 from mesh import Atlas, Part, curve, smooth, spline, unit
 
 DEG = math.pi / 180
+CLOSE = False  # whether the hair of a head for close-ups is being made: more points, more lines, loose hairs
 BAND = 0.36  # where down a lock's picture its shine is painted
 
 # How far down the hair grows, by the angle from the face, in degrees.
@@ -23,6 +25,8 @@ def scalp(a, h, out):
 
 
 class Hair:
+    fine, made = False, ()  # also for fur, which makes its locks without the rest (`fur` in brakk.py)
+
     def __init__(self, name, seed=1, round=0.55, ring=0.2, cap=0.62):
         # `ring`: how high over the chin the shine runs round the head. `cap`: how light the scalp under the locks is.
         self.name, self.round, self.ring = name, round, ring
@@ -31,7 +35,7 @@ class Hair:
         self.skins = [self._skin(k) for k in range(4)]
         self.cap_skin = self._skin(0, plain=cap)
         self.bones, self.springs = {}, []
-        self.fine, self.made = False, []  # `threads`: the locks are drawn thread by thread, and remembered for `strands`
+        self.fine, self.made = False, []  # `drawn`: for near; the locks made so far, for `points`
 
     def _skin(self, k, plain=None):
         """Strands from root to tip: dark at the root, a lighter tip, and a band that the shader lets shine."""
@@ -82,72 +86,98 @@ class Hair:
             self.skins.append(p.shine(shine))
         return self
 
-    def threads(self, bases):
+    def drawn(self, base=205, step=3):
         """
-        Pictures for hair that is seen from near, one a shade: fine dark and light lines from root to tip, that run
-        together at the end, and a band of light broken up by them. Nearly all of a picture is the outer side of its lock.
+        Pictures for hair that may be seen from near. Light and shade belong to the whole head (`_light`), so the four differ by
+        a breath only. A few dark lines gather at the root and in the tip and leave the middle calm; two of the pictures
+        have a piece of the band of light. Nearly all of a picture is the outer side of its lock.
         """
         from drawn import pen, tone
 
-        self.part.atlas.final, self.fine = 1024, True
+        self.fine, self.round = True, 1.0
+        if CLOSE:
+            self.part.atlas.final = 1024
+        for chunk in self.part.chunks:
+            self._light(chunk)
         self.skins = []
-        for k, base in enumerate(bases):
+        for k in range(4):
             rng = np.random.default_rng(70 + k)
-            p = self.part.atlas.patch(248, 620).fill((0, base))
-            p.shade(lambda u, v: 0.80 + 0.20 * smooth(0.0, 0.35, v) + 0.07 * smooth(0.6, 1.0, v))
-            e = 0.13 + 0.03 * (k % 3)
-            tone(p, [[(0, 0), (e * 0.8, 0), (e * 0.6, 0.3), (e * 1.2, 0.62), (e * 1.9, 1), (0, 1)]], (0.72,) * 3)
+            p = self.part.atlas.patch(248, 620).fill((0, base - step * k))
+            p.shade(lambda u, v: 0.86 + 0.14 * smooth(0.0, 0.22, v))
+            tone(p, [[(0, 0), (0.05, 0), (0.05, 0.5), (0.10, 0.8), (0.20, 1), (0, 1)]], (0.80,) * 3)
+            into = lambda u, v: 0.42 + (u - 0.42) * (1 - 0.35 * v)
+            lines = []
+            for j, u in enumerate((0.16, 0.32, 0.50, 0.64)[: 4 if CLOSE else 1 + k % 2]):
+                u += rng.uniform(-0.03, 0.03)
+                if (j + k) % 2:  # from the root
+                    v0, v1 = 0.0, rng.uniform(0.20, 0.36)
+                else:  # into the tip
+                    v0, v1 = rng.uniform(0.52, 0.66), 1.0
+                lines.append(([(u, v0), (into(u, (v0 + v1) / 2) + rng.uniform(-0.01, 0.01), (v0 + v1) / 2), (into(u, v1), v1)], rng.uniform(4.0, 6.5)))
+            if CLOSE and k in (0, 2):  # one that runs nearly all the way
+                lines.append(([(0.24 + 0.3 * (k > 0), 0.10), (0.27 + 0.27 * (k > 0), 0.5), (0.34 + 0.12 * (k > 0), 0.96)], 3.5))
+            for way, wide in lines:
+                pen(p, [way], wide if CLOSE else wide * 1.5, (0.66,) * 3)
 
-            def thread(u, v0, v1):
-                way = 0.012 * math.sin(u * 40 + k)
-                return [(u, v0), (u + way, (v0 + v1) / 2), (0.42 + (u - 0.42) * (1 - 0.25 * v1), v1)]
-
-            for u in np.linspace(0.08, 0.76, 9) + rng.uniform(-0.03, 0.03, 9):
-                v0 = rng.uniform(0.0, 0.45)
-                pen(p, [thread(u, v0, min(1.0, v0 + rng.uniform(0.35, 0.75)))], rng.uniform(2.5, 5.5), (rng.uniform(0.58, 0.74),) * 3)
-            for u in np.linspace(0.16, 0.72, 6) + rng.uniform(-0.03, 0.03, 6):
-                v0 = rng.uniform(0.05, 0.6)
-                pen(p, [thread(u, v0, min(1.0, v0 + rng.uniform(0.25, 0.5)))], rng.uniform(2.5, 5.0), (rng.uniform(1.12, 1.24),) * 3)
-            teeth = [(at, BAND + rng.uniform(-0.016, 0.016), rng.uniform(0.02, 0.10), rng.uniform(0.014, 0.030)) for at in np.linspace(0.16, 0.72, 15) + rng.uniform(-0.012, 0.012, 15) if rng.random() > 0.12]
-
-            def shine(u, v, k=k, teeth=teeth):
+            def shine(u, v, k=k):
                 out = u * 0
-                for at, mid, long, wide in teeth:
-                    long = long * (0.45 + 0.55 * math.sin(math.pi * np.clip((at - 0.10) / 0.68, 0, 1)))
-                    # Pointed above and below, longer below.
-                    far = np.abs(v - mid) / np.where(v > mid, long, long * 0.55)
-                    out = np.maximum(out, smooth(1.0, 0.8, far + np.abs(u - at) / wide))
-                return (0.72, 0.62, 0.46, 0.30)[k] * out
+                for at, mid, long, wide in (((0.22, 0.004, 0.050, 0.020), (0.29, 0.0, 0.085, 0.030), (0.37, -0.004, 0.070, 0.026), (0.45, 0.002, 0.040, 0.018)), ((0.38, 0.0, 0.060, 0.024), (0.46, -0.004, 0.090, 0.030), (0.55, 0.004, 0.050, 0.020)), (), ((0.26, 0.006, 0.045, 0.020), (0.33, 0.0, 0.030, 0.016)))[k]:
+                    y = v - BAND - mid
+                    # A slender leaf along the lock: blunt above, drawn out below.
+                    far = np.abs(u - at) / wide + (np.abs(y) / np.where(y > 0, long, long * 0.45)) ** 1.7
+                    out = np.maximum(out, smooth(1.0, 0.85, far))
+                return 0.55 * out
 
             self.skins.append(p.shine(shine))
         return self
 
-    def strands(self, each=2, least=0.014, width=0.0011, apart=0.010, seed=5):
-        """Single strands over the large locks, `each` to a lock at least `least` wide: they follow it and leave it near its end."""
+    def _light(self, chunk):
+        """Light falls on drawn hair as on one large shape: an egg, and under it, where hair hangs, a round pillar."""
+        p = chunk[0]
+        low = np.minimum(p[:, 1] - CHIN - 0.10, 0.14)
+        egg = np.stack([p[:, 0] / 0.1**2, np.maximum(low, 0) / 0.135**2, (p[:, 2] - HEAD_Z + 0.004) / 0.115**2], 1)
+        # A little of each lock is left, so that the edge of the shade goes from lock to lock instead of straight across.
+        chunk[1] = unit(unit(egg) + chunk[1] * 0.55)
+
+    def points(self, least=0.013, most=0.060, seed=4):
+        """Locks end in two or three uneven points: smaller ones that leave each lock near its end."""
         rng = np.random.default_rng(seed)
-        for p, side, top, w, thick, cup, weights in [m for m in self.made if m[3].max() >= least]:
+        for p, side, top, w, thick, cup, weights, skin, past in list(self.made):
+            wide = w.max()
+            if not least <= wide <= most:
+                continue
             t = np.linspace(0, 1, len(p))
-            for j in range(each):
-                k = rng.uniform(0.25, 0.92) * (-1) ** (j + int(rng.integers(2)))
-                a, b = rng.uniform(0.0, 0.38), rng.uniform(0.86, 1.0)
-                n = max(8, min(20, round(len(p) * 0.6)))
-                s = np.linspace(a, b, n)
+            first = 1 if rng.random() < 0.5 else -1
+            for way in (first, -first)[: 2 if CLOSE and wide > 0.018 else 1]:
+                a, b = rng.uniform(0.36, 0.48), rng.uniform(0.80, 0.97)
+                s = np.linspace(a, b, 11 if CLOSE else 8)
                 pick = lambda x: np.stack([np.interp(s, t, x[:, i]) for i in range(3)], 1)
-                q, sd, up, wd = pick(p), pick(side), pick(top), np.interp(s, t, w)
-                x = np.linspace(0, 1, n)
-                leaves = np.clip((x - 0.55) / 0.45, 0, 1) ** 1.7
-                loose = 0.0022 + (0.006 * rng.random() if j % 3 == 2 else 0) * np.sin(np.pi * x)
-                q = q + sd * (k * wd + np.sign(k) * rng.uniform(0.35, 1.0) * apart * leaves)[:, None]
-                q = q + up * ((thick * (1 - k * k) - cup * k * k) * wd + loose * np.minimum(1, x * 5) + 0.004 * rng.uniform(-0.4, 1) * leaves)[:, None]
-                half = width * rng.uniform(0.7, 1.5) * np.minimum(1, 0.35 + x * 4) * (1 - x**3)
-                g = np.stack([q - sd * half[:, None], q + up * half[:, None] * 0.7, q + sd * half[:, None]], 1)
-                u0 = rng.uniform(0.1, 0.6)
-                self.part.grid(g, self.skins[int(rng.integers(3))], weights, (u0, 0.42, u0 + 0.1, 0.99), away=q - up * 0.01)
-                self.part.chunks[-1][5] = 0.22
-                if self.round:
-                    chunk = self.part.chunks[-1]
-                    whole = unit((chunk[0] - [0, CHIN + 0.12, HEAD_Z]) / np.array([0.1, 0.125, 0.115]) ** 2)
-                    chunk[1] = unit(chunk[1] * (1 - self.round) + whole * self.round)
+                x = np.linspace(0, 1, len(s))
+                out = np.interp(s, t, w) * 0.50 + wide * rng.uniform(0.22, 0.52) * x**2
+                q = pick(p) + pick(side) * (way * out)[:, None] + pick(top) * (0.05 * wide)
+                self.blade(q, wide * rng.uniform(0.34, 0.46), raw=True, up=pick(top), weights=weights, skin=skin, n=len(s), root=0.25, belly=0.35, fine=1.5, thick=thick, cup=cup, sides=6 if CLOSE else 5, straight=(np.interp(a, [0, 1], [0.5, 0.8]), 0.99), past=past)
+                self.made.pop()
+        return self
+
+    def front(self, part_at, line, lo=-66, hi=66, step=8, seed=6):
+        """Short hair along the forehead, under the fringe: it grows from further back and leaves the parting to both sides, so that no bare cap shows."""
+        rng = np.random.default_rng(seed)
+        for i, a in enumerate(np.arange(lo, hi + 1, step)):
+            way = 1 if a > part_at else -1
+            low = float(line(abs(a)))
+            end = low - rng.uniform(0.002, 0.016)
+            begin = part_at + (a - part_at) * 0.55
+            self.blade([(begin, 0.226, 0.004), (part_at + (a - part_at) * 0.85, 0.206, 0.013), (a, low + 0.006, 0.016), (a + way * rng.uniform(2, 7), end, 0.010)], rng.uniform(0.0125, 0.0165), root=0.6, belly=0.5, thick=0.3, cup=0.2, n=12, sides=5, skin=3 if i % 2 else 1)
+            self.made.pop()
+        return self
+
+    def loose(self, ways, width=0.0014, **how):
+        """Single hairs, objects of their own, 2 to 4 mm wide: [(path, width), ...]. Only hair seen from near has them."""
+        if CLOSE:
+            for way, k in ways:
+                self.blade(way, width * k, **{**dict(root=0.5, belly=0.3, fine=2.2, thick=0.7, cup=0.0, n=20, sides=4, skin=2), **how})
+                self.made.pop()
+                self.part.chunks[-1][5] = 0.0  # no outline: on a face it would be a scratch
         return self
 
     def cap(self, off=0.005, line=hairline, lift=0.0):
@@ -195,11 +225,12 @@ class Hair:
             chunk[1] = unit(chunk[1] * (1 - self.round) + whole * self.round)
         return p
 
-    def blade(self, path, width, root=0.12, belly=0.4, tip=0.0, thick=0.3, cup=0.35, up=None, weights="head", skin=0, n=22, raw=False, straight=None, sides=10, fine=1.5):
+    def blade(self, path, width, root=0.12, belly=0.4, tip=0.0, thick=0.3, cup=0.35, up=None, weights="head", skin=0, n=22, raw=False, straight=None, sides=10, fine=1.5, past=None):
         """
         One long tapering lock: rounded on its outer side, with two keen edges, and hollow like a leaf, so that a
         broad one lies round the head. `cup`: how hollow. `straight`: where along its picture it starts and ends;
-        without, its shine lies at the height of the ring. `up`: which way its outer side looks.
+        without, its shine lies at the height of the ring. `up`: which way its outer side looks. `past`: the kind of head (heads.py)
+        whose jaw it hangs past in one smooth line, whatever that head does to its surroundings.
         """
         pts = np.asarray(path, float)
         if raw:
@@ -207,6 +238,9 @@ class Hair:
         else:
             fine_pts = spline(pts * [1 / 90, 10, 20], n * 3) / [1 / 90, 10, 20]
             p = spline(scalp(fine_pts[:, 0], fine_pts[:, 1], np.maximum(fine_pts[:, 2], 0.002)), n)
+        if past and not raw:
+            # Its line as that head would bend it, drawn smooth again through a few of its points.
+            p = spline(head(p, past)[np.round(np.linspace(0, n - 1, 7)).astype(int)], n)
         s = np.linspace(0, 1, n)
         w = np.where(s < belly, root + (1 - root) * np.sin(np.minimum(s / belly, 1) * np.pi / 2) ** 0.8, tip + (1 - tip) * (1 - np.clip((s - belly) / (1 - belly), 0, 1) ** fine))
         w = np.maximum(w, 0.004) * width
@@ -226,7 +260,7 @@ class Hair:
         self.part.grid(g, self.skins[skin], weights, (0, 0.01, 1, 0.99), away=middle)
         chunk = self.part.chunks[-1]
         if self.fine:
-            self.made.append((p, side, top, w, thick, cup, weights))
+            self.made.append((p, side, top, w, thick, cup, weights, skin, past))
             u = chunk[2][1][:, 0]
             chunk[2][1][:, 0] = np.where(u <= 0.5, u * 1.6, 0.8 + (u - 0.5) * 0.4)
         chunk[5] = np.repeat(np.clip(np.concatenate([w[:1], w, w[-1:]]) / 0.012, 0.3, 1), sides + 1)
@@ -240,9 +274,13 @@ class Hair:
         else:
             knots = ([0, 1], list(straight))
         chunk[2] = (chunk[2][0], np.stack([chunk[2][1][:, 0], np.interp(chunk[2][1][:, 1], *knots)], 1))
-        if self.round:
+        if self.fine:
+            self._light(chunk)
+        elif self.round:
             whole = unit((chunk[0] - [0, CHIN + 0.12, HEAD_Z]) / np.array([0.1, 0.125, 0.115]) ** 2)
             chunk[1] = unit(chunk[1] * (1 - self.round) + whole * self.round)
+        if past:
+            chunk[0] = unbent(chunk[0], past)
         return p
 
     def clump(self, path, width, strands=3, fan=1.0, **how):
