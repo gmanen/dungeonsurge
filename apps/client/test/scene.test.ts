@@ -675,6 +675,22 @@ describe("what companions do at rest", () => {
     }
   });
 
+  it("a portrait shows nobody's torch, which is back in hand right after it", () => {
+    const pen = { createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} };
+    vi.stubGlobal("document", { createElement: () => ({ getContext: () => pen }) });
+    const ink = { fog: createFogField(createShaft()) };
+    const colors = { main: "#456", trim: "#ccc" };
+    const figure = createFigure({ body: "human", scale: 1, skin: "#caa", colors, gear: [] }, ink);
+    figure.update({ x: 0, y: 0, angle: 0, guard: false, down: false }, 1 / 60);
+    const torch = figure.root.getObjectByName("torch");
+    expect(torch?.visible).toBe(true);
+    const unpose = figure.poseForPortrait();
+    expect(torch?.visible).toBe(false);
+    unpose();
+    expect(torch?.visible).toBe(true);
+    figure.dispose();
+  });
+
   it("what the fallen held lies flat on the floor, however they fell", () => {
     const pen = { createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} };
     vi.stubGlobal("document", { createElement: () => ({ getContext: () => pen }) });
