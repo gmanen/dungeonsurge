@@ -173,6 +173,23 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
       });
     },
   },
+  // Higher than anybody: seen from afar, there is no way through.
+  "cave-in": {
+    variants: 6,
+    build(b, variant) {
+      b.worn(`cave-in-${variant % 3}`, { turn: [0, variant * 1.05, 0] });
+      stones(b, 8, 1, 0.08, 330 + variant);
+    },
+    joined: { build: (b) => void b.worn("cave-in-join") },
+  },
+  // Waist high: in the way, but one sees over it.
+  heap: {
+    variants: 4,
+    build(b, variant) {
+      b.worn(`heap-${variant % 2}`, { turn: [0, variant * 1.6, 0] });
+      stones(b, 10, 1, 0.09, 350 + variant);
+    },
+  },
   rubble: {
     variants: 3,
     build: (b, variant) => stones(b, 9, 0.62, 0.15, 30 + variant),
@@ -214,10 +231,41 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
         }))
           b.add("cloth", side, CLOTH, { at: [0.42, 0, 0] });
       }
-      // Pulled out by whoever sat here last.
-      b.worn("stool", { at: [0.2, 0, 0.68], turn: [0, 0.7, 0] });
+    },
+    // Pulled out by whoever sat here last.
+    alone: { build: (b) => void b.worn("stool", { at: [0.2, 0, 0.68], turn: [0, 0.7, 0] }) },
+  },
+  "writing-desk": {
+    wall: true,
+    flames: [{ at: [0.46, 0.945, -0.16], size: 0.5 }],
+    build(b) {
+      b.worn("table");
+      candle(b, 0.46, 0.72, -0.16, 0.16);
+      // Two books put by, one still open under the reader's hand.
+      book(b, 2, { at: [-0.42, 0.75, -0.12], turn: [0, 0.25, Math.PI / 2] });
+      book(b, 5, { at: [-0.4, 0.81, -0.1], turn: [0, -0.35, Math.PI / 2] });
+      for (const [x, z, turn] of [
+        [0.02, 0.02, 0.12],
+        [-0.16, 0.14, -0.5],
+        [0.22, 0.1, 0.7],
+      ] as const)
+        b.add("plain", box(0.21, 0.006, 0.28), "#e0d2aa", {
+          at: [x, 0.727 + turn * 0.003, z],
+          turn: [0, turn, 0],
+        });
+      bottle(b, "#2c2a3a", { at: [0.28, 0.722, -0.14], scale: 0.55 });
     },
   },
+  chair: {
+    seat: true,
+    variants: 3,
+    build(b, variant) {
+      if (variant === 2) b.worn("chair-fallen", { turn: [0, 0.5, 0] });
+      else b.worn("chair", { turn: [0, variant ? 0.22 : -0.12, 0] });
+    },
+  },
+  stool: { seat: true, build: (b) => void b.worn("stool") },
+  bench: { seat: true, build: (b) => void b.worn("bench") },
   bookcase: {
     wall: true,
     variants: 2,

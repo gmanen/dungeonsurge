@@ -425,6 +425,8 @@ describe("looks", () => {
     for (const model of Object.values<PropModel>({ ...PROP_MODELS, ...RECESS_MODELS })) {
       for (let i = 0; i < (model.variants ?? 1); i++) model.build(b, i);
       model.used?.(b);
+      model.joined?.build(b, 0);
+      model.alone?.build(b, 0);
     }
     for (const model of Object.values(DRESSING)) model?.build(b, 0);
     expect([...props.keys()].sort()).toEqual([...asked].sort());

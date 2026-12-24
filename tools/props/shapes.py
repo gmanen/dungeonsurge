@@ -342,7 +342,11 @@ def rope(points, thick, color, seed, twist=0.2, matter="cloth", steps=34, around
         for t_ in ((x * k + y, x * k + (y + 1) % k, (x + 1) * k + (y + 1) % k),
                    (x * k + y, (x + 1) * k + (y + 1) % k, (x + 1) * k + y))
     ])
-    shade = (0.75 + 2 * twist * wound).reshape(-1, 1)
+    shade = 0.75 + 2 * twist * wound
+    if matter == "iron":
+        # Hands and sleeves keep the sides of a bar bright: it is seen where its own colour is not.
+        shade = shade + np.cos(w - 0.6)[None] ** 4 * (0.9 + line(s * 9, seed + 1)[:, None] * 0.5)
+    shade = shade.reshape(-1, 1)
     out = Piece(matter, p.reshape(-1, 3), tri, linear(color) * shade)
     out.ends = (range(k), range(len(q) * k - k, len(q) * k))
     return out
@@ -569,3 +573,26 @@ def shade(pieces, reach=0.3, rays=40, floor=True):
         k = np.clip(lit, 0.05, 1)[:, None]
         q.color = q.color * k ** np.array([[0.95, 1.12, 1.25]])
     return pieces
+
+
+def seen(pieces, reach=4.0):
+    """Leaves out every face that nobody can see, from the side or from above: a heap is mostly those."""
+    start = np.cumsum([0] + [len(q.p) for q in pieces])
+    tree = BVHTree.FromPolygons([Vector(v) for q in pieces for v in q.p],
+                                np.concatenate([q.tri + s for q, s in zip(pieces, start)]).tolist())
+    ways = np.array([(math.cos(a) * math.cos(up), math.sin(up), math.sin(a) * math.cos(up))
+                     for up in np.radians((8, 30, 52, 74)) for a in np.arange(14) / 14 * 2 * math.pi + up])
+    share = np.array([(1, 1, 1), (8, 1, 1), (1, 8, 1), (1, 1, 8)], dtype=float)
+    share /= share.sum(1, keepdims=True)
+    for q in pieces:
+        p = q.p[q.tri]
+        n = unit(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]))
+        keep = np.zeros(len(p), dtype=bool)
+        for i in range(len(p)):
+            if p[i, :, 1].max() < 0.006:
+                continue
+            open_ = ways[ways @ n[i] > 0.02]
+            keep[i] = any(tree.ray_cast(Vector(o + n[i] * 0.002), Vector(d), reach)[0] is None
+                          for o in share @ p[i] for d in open_)
+        q.tri = q.tri[keep]
+    return [q for q in pieces if len(q.tri)]

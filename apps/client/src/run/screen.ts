@@ -152,7 +152,11 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   );
 
   const panels = createRunPanels(content, (command) => send(command));
-  const minimap = createMinimap(new Set(session.state.map.floor));
+  // A collapse is left out of the map, like the rock it has become.
+  const { map } = session.state;
+  const collapse = content.biomes.find((b) => b.id === map.biome)?.layout.collapse.prop;
+  const fallen = new Set(map.props.filter((p) => p.prop === collapse).map((p) => hexKey(p.hex)));
+  const minimap = createMinimap(new Set(map.floor.filter((key) => !fallen.has(key))));
   const logList = h("div", { class: "log-lines", attrs: { role: "log" } });
   const logPanel = h(
     "section",

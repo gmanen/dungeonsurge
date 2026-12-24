@@ -5,7 +5,7 @@
  * Line of sight: nothing solid strictly between two hexes. Solid here: rock, and props that block sight (a
  * bookcase, a pillar; not a crate).
  */
-import type { Content } from "@dungeonsurge/content";
+import { indexContent, type Content } from "@dungeonsurge/content";
 import { worldToHex } from "../space.ts";
 import type { Hex } from "../hex.ts";
 import type { HexKey } from "../grid.ts";
@@ -63,7 +63,9 @@ export function litHexes(content: Content, state: RunState): Set<HexKey> {
  * What the party sees now (the player sees nothing else, Guillaume): hexes in
  * a standing member's line of sight within `explore.sightRange` that are lit,
  * plus every hex next to a member. Walls (rock next to a visible floor hex)
- * count as seen.
+ * count as seen. A collapse is seen whole or not at all: it is one heap higher
+ * than a person, and with only its foot in sight it would look like the dark,
+ * where there may be a way on.
  */
 export function visibleHexes(content: Content, state: RunState): Set<HexKey> {
   const map = state.map;
@@ -84,6 +86,14 @@ export function visibleHexes(content: Content, state: RunState): Set<HexKey> {
         if (seen.has(c) || !floor.floor.has(c) || !lit.has(c)) continue;
         if (lineIsClear(solid, m.q, m.r, m.q + dq, m.r + dr)) seen.add(c);
       }
+    }
+  }
+  const collapse = indexContent(content).biomes.get(map.biome)?.layout.collapse.prop;
+  // Like a wall, a collapse is seen with the floor at its foot. A Set also goes
+  // over what is added on the way, so this follows the heap to its end.
+  if (collapse) {
+    for (const c of seen) {
+      for (const n of cellNeighbors(c)) if (props.propAt.get(n)?.prop === collapse) seen.add(n);
     }
   }
   const out = new Set<HexKey>();

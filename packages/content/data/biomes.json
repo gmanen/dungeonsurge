@@ -186,6 +186,23 @@
     "lights": ["brazier", "candles", "wall-torch"],
     "litRooms": 0.5,
     "corridorLightEvery": 14,
-    "corridorWidth": 2
+    "corridorWidth": 2,
+    "layout": {
+      "corridorLength": { "min": 2, "max": 7 },
+      "wear": { "min": 0, "max": 2 },
+      "wearBroken": { "min": 3, "max": 5 },
+      "hexesPerScene": 15,
+      "collapse": {
+        "prop": "cave-in",
+        "rooms": 0.3,
+        "ways": { "min": 1, "max": 2 },
+        "deadEnds": { "min": 0, "max": 1 },
+        "around": [
+          { "prop": "rubble", "weight": 4 },
+          { "prop": "bones", "weight": 1 }
+        ],
+        "light": "lost-lantern"
+      }
+    }
   }
 ]

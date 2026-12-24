@@ -24,6 +24,8 @@ export const checkBasics: Checker = ({ c, err }) => {
     interests: c.interests,
     idles: c.idles,
     props: c.props,
+    shapes: c.shapes,
+    scenes: c.scenes,
     biomes: c.biomes,
     rooms: c.rooms,
     territories: c.territories,

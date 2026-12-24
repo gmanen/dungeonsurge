@@ -144,6 +144,81 @@ export const PropSchema = z.strictObject({
   color: Color,
 });
 
+const Span = z.strictObject({ from: z.number().int(), to: z.number().int() });
+
+/**
+ * A block of hexes with straight walls: every hex with `q`, `r` and `s` (q + r)
+ * in these spans, ends included. `q` 0 is the room's right back wall, `r` 0 its
+ * other one, and they meet in the back corner at 0,0: the corner farthest from
+ * the camera, where a room's own furniture stands. So `q` runs from below 0 up
+ * to 0 and `r` from 0 up.
+ */
+export const ShapePartSchema = z.strictObject({ q: Span, r: Span, s: Span });
+
+/** An outline a room can have: blocks of floor, less blocks of rock. Its mirror image is used too. */
+export const ShapeSchema = z.strictObject({
+  id: Id,
+  name: z.string().min(1),
+  floor: z.array(ShapePartSchema).min(1),
+  rock: z.array(ShapePartSchema).min(1).optional(),
+});
+
+/**
+ * A few props that belong together (a table and its seats, a row of shelves).
+ * Offsets are drawn for a scene against the upper wall: `r` 0 is the row along
+ * the wall, `r` 1 the next one into the room. The generator turns it in steps
+ * of 60 degrees until it fits.
+ */
+export const SceneSchema = z.strictObject({
+  id: Id,
+  name: z.string().min(1),
+  /** Along a wall, in a corner (0,0 is the corner's own hex), or out in the room with a way round it. */
+  place: z.enum(["wall", "corner", "open"]),
+  /** Turns allowed (0 to 5, clockwise). Tall things belong on the back walls: 0, 1, 2 and 5. All when absent. */
+  turns: z.array(z.number().int().min(0).max(5)).min(1).optional(),
+  pieces: z
+    .array(
+      z.strictObject({
+        prop: Id,
+        at: HexSchema,
+        /** It stands with its back to the wall. */
+        wall: z.boolean().optional(),
+        /** The neighbour it faces: 0 is east, then clockwise in steps of 60 degrees. */
+        faces: z.number().int().min(0).max(5).optional(),
+      }),
+    )
+    .min(1),
+});
+
+const Count = z.strictObject({ min: NonNegInt, max: NonNegInt });
+
+/** How a biome's places are laid out: another biome has other rules, not only other props. */
+export const LayoutSchema = z.strictObject({
+  /** Hexes of corridor between one room of a path and the next. */
+  corridorLength: Count,
+  /** Places where a room's wall has crumbled in or out. */
+  wear: Count,
+  /** The same in rooms with a `broken` floor. */
+  wearBroken: Count,
+  /** A room gets one of its scenes for every so many hexes its own furniture leaves empty. */
+  hexesPerScene: PositiveInt,
+  /** Where the ceiling came down. */
+  collapse: z.strictObject({
+    /** The prop that fills a collapse: it must block the way and the view, so that nobody looks for a way through. */
+    prop: Id,
+    /** Share of rooms (never a forced one) that lost a part to it. */
+    rooms: z.number().min(0).max(1),
+    /** Corridors between two rooms that would have been another way, now blocked. */
+    ways: Count,
+    /** Corridors that lead nowhere any more. */
+    deadEnds: Count,
+    /** What lies at its foot. */
+    around: z.array(z.strictObject({ prop: Id, weight: z.number().positive() })).min(1),
+    /** A light left in a blocked corridor, so that the collapse is seen from the room. */
+    light: Id,
+  }),
+});
+
 /** What makes a biome look like itself, wherever one is in it. The names are models of the client. */
 export const BiomeLookSchema = z.strictObject({
   light: z.strictObject({
@@ -228,6 +303,7 @@ export const BiomeSchema = z.strictObject({
   corridorLightEvery: NonNegInt,
   /** Corridors between rooms are this many hexes wide (2 lets a party walk past each other). */
   corridorWidth: z.union([z.literal(1), z.literal(2)]),
+  layout: LayoutSchema,
 });
 
 /** What a room of a run can hold. A generated room is one of these. */
@@ -261,6 +337,14 @@ export const RoomTemplateSchema = z.strictObject({
     .array(z.strictObject({ prop: Id, at: HexSchema }))
     .min(1)
     .optional(),
+  /**
+   * Outlines the room can have (shapes.json), in place of a disc: one that
+   * leaves all of its furniture where it is. The room's middle, which the
+   * furniture counts from, is `radius` hexes from both back walls.
+   */
+  shapes: z.array(Id).min(1).optional(),
+  /** Scenes that fill what its own furniture leaves empty (scenes.json). */
+  scenes: z.array(Id).min(1).optional(),
   /** What the room is paved with: the biome's slabs unless it says otherwise. */
   floor: FloorSchema.optional(),
   /** Its walls stand higher than those of other rooms, where they hide nothing. */
@@ -314,6 +398,10 @@ export const TerritorySchema = z.strictObject({
 
 export type Interest = z.infer<typeof InterestSchema>;
 export type Prop = z.infer<typeof PropSchema>;
+export type RoomShape = z.infer<typeof ShapeSchema>;
+export type ShapePart = z.infer<typeof ShapePartSchema>;
+export type Scene = z.infer<typeof SceneSchema>;
+export type BiomeLayout = z.infer<typeof LayoutSchema>;
 export type Biome = z.infer<typeof BiomeSchema>;
 export type Material = z.infer<typeof MaterialSchema>;
 export type MaterialCount = z.infer<typeof MaterialCountSchema>;

@@ -168,6 +168,7 @@ export function createWorldView(
         model: index.props.get(placed.prop)?.model ?? "",
         hex: placed.hex,
         used: placed.used === true,
+        faces: placed.faces,
       })),
       ...found.map(({ hex, model }) => ({ model, hex })),
     ]);

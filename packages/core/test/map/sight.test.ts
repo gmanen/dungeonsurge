@@ -49,6 +49,19 @@ describe("line of sight in the dungeon", () => {
     expect(seesHex(content, shelf, { q: 0, r: 0 }, { q: 3, r: 0 })).toBe(true);
   });
 
+  it("shows a collapse whole, and still nothing behind it", () => {
+    const collapse = content.biomes.find((b) => b.id === "dungeon")!.layout.collapse.prop;
+    const heap = [2, 3, 4].flatMap((q) => [0, 1].map((r) => ({ q, r })));
+    const map = handMap(
+      [...line(8), ...line(8, 1)],
+      heap.map((hex) => ({ prop: collapse, hex })),
+    );
+    const visible = visibleHexes(content, exploring(map, [{ q: 0, r: 0 }]));
+    for (const hex of heap) expect(visible.has(hexKey(hex)), hexKey(hex)).toBe(true);
+    expect(visible.has("5,0")).toBe(false);
+    expect(visible.has("6,1")).toBe(false);
+  });
+
   it("follows the combat rule: nothing solid strictly between the two hexes", () => {
     const { map } = dungeon(3);
     const floor = new Set(map.floor);
