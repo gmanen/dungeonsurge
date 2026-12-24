@@ -23,16 +23,16 @@ import {
 } from "./scenery.ts";
 
 /** What lies about, low enough to walk over. */
-export const LITTER: readonly PropModel[] = [
-  { build: (b) => stones(b, 9, 0.62, 0.095, 341) },
-  { build: (b) => stones(b, 13, 0.8, 0.06, 342) },
-  {
+export const LITTER: Readonly<Record<string, PropModel>> = {
+  pebbles: { build: (b) => stones(b, 9, 0.62, 0.095, 341) },
+  grit: { build: (b) => stones(b, 13, 0.8, 0.06, 342) },
+  splinters: {
     // Splintered boards.
     build(b) {
       b.worn("splinters");
     },
   },
-  {
+  potsherds: {
     // Shards of a pot.
     build(b) {
       for (let i = 0; i < 9; i++)
@@ -42,20 +42,20 @@ export const LITTER: readonly PropModel[] = [
         });
     },
   },
-  {
+  skull: {
     build(b) {
       skull(b, 0, 0.11, 0, 0.7);
       bone(b, 0.3, { at: [0.28, 0.035, 0.12], turn: [Math.PI / 2, 0.4, 0] });
       bone(b, 0.24, { at: [-0.2, 0.035, 0.26], turn: [Math.PI / 2, 1.7, 0] });
     },
   },
-  { build: (b) => stones(b, 7, 0.55, 0.08, 344) },
-  { build: (b) => stones(b, 16, 0.75, 0.045, 345) },
-];
+  stones: { build: (b) => stones(b, 7, 0.55, 0.08, 344) },
+  "fine-grit": { build: (b) => stones(b, 16, 0.75, 0.045, 345) },
+};
 
 /** Wear on the face of a wall of full height. */
-export const WALL_WEAR: readonly PropModel[] = [
-  {
+export const WALL_WEAR: Readonly<Record<string, PropModel>> = {
+  fragments: {
     // Fragments of the wall's blocks at its foot.
     build(b) {
       for (const [i, x, z, size] of [
@@ -71,14 +71,14 @@ export const WALL_WEAR: readonly PropModel[] = [
       stones(b, 8, 0.45, 0.06, 434);
     },
   },
-  {
+  moss: {
     // Moss climbing from the foot.
     build(b) {
       moss(b, 441, [0, 0.14, 0.012], 0.4, "wall");
       moss(b, 447, [0.3, 0.1, 0.02], 0.26, "wall");
     },
   },
-  {
+  damp: {
     // Damp running down from the top.
     build(b) {
       for (let i = 0; i < 4; i++)
@@ -93,7 +93,7 @@ export const WALL_WEAR: readonly PropModel[] = [
       moss(b, 455, [0, 0.12, 0.018], 0.3, "wall");
     },
   },
-  {
+  roots: {
     // Roots that found a way through, and ivy that followed them down.
     build(b) {
       const leaf = (at: Triple, size: number, turn: number, color: string): void => {
@@ -144,12 +144,12 @@ export const WALL_WEAR: readonly PropModel[] = [
       }
     },
   },
-];
+};
 
 /** Loose fragments and grit on top of a wall that was cut or broken. */
-export const WALL_TOPS: readonly PropModel[] = [
-  { build: (b) => stones(b, 9, 0.7, 0.17, 471) },
-  {
+export const WALL_TOPS: Readonly<Record<string, PropModel>> = {
+  "loose-stones": { build: (b) => stones(b, 9, 0.7, 0.17, 471) },
+  "loose-blocks": {
     build(b) {
       b.add("stone", chunk(472, 0.6), WARM_STONE, { at: [-0.2, 0.14, 0.1], scale: 0.58 });
       b.add("stone", chunk(474, 0.6), STONE, {
@@ -160,12 +160,12 @@ export const WALL_TOPS: readonly PropModel[] = [
       stones(b, 7, 0.75, 0.1, 473);
     },
   },
-  {
+  "loose-grit": {
     build(b) {
       stones(b, 5, 0.6, 0.13, 475);
     },
   },
-];
+};
 
 /** The top of a stump lies flat under every torch: darker than the stones around it, or it is the brightest of them. */
 const WORN_STONE = "#5f564e";

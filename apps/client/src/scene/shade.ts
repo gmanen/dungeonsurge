@@ -6,7 +6,6 @@
  * ground, so walls, furniture and figures darken with the floor they stand on.
  */
 import {
-  Color,
   DataTexture,
   LinearFilter,
   MeshLambertMaterial,
@@ -20,6 +19,7 @@ import type { Hex } from "@dungeonsurge/core";
 import { celLine, celShader, createGlow, type CelKind, type Glow } from "./cel.ts";
 import { keepDarks, lampShader, type Shaft } from "./lamplight.ts";
 import { createMurk, MURK, type Murk } from "./murk.ts";
+import { createTones, type Tones } from "./tones.ts";
 import { FIGURE_TURN } from "./turns.ts";
 
 export interface FogField {
@@ -57,6 +57,7 @@ export function createFogField(
   shaft: Shaft,
   murk: Murk = createMurk(),
   glow: Glow = createGlow(),
+  tones: Tones = createTones(),
 ): FogField {
   let data = new Uint8Array(4);
   let shown = new Float32Array(2);
@@ -74,7 +75,6 @@ export function createFogField(
   const uFog: IUniform<DataTexture> = { value: texture() };
   const uFogOn: IUniform<number> = { value: 0 };
   const uFogGrid: IUniform<Vector4> = { value: new Vector4(0, 0, 1, 1) };
-  const uMemory: IUniform<Color> = { value: new Color(0.55, 0.68, 1) };
 
   return {
     setBounds(minQ, minR, maxQ, maxR) {
@@ -126,10 +126,11 @@ export function createFogField(
       const cel = extras?.cel;
       if (extras) material.userData.turn = FIGURE_TURN;
       material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
-        Object.assign(shader.uniforms, { uFog, uFogOn, uFogGrid, uMemory });
+        Object.assign(shader.uniforms, { uFog, uFogOn, uFogGrid });
         Object.assign(shader.uniforms, { uMurkView: murk.view, uMurkMiddle: murk.middle });
+        Object.assign(shader.uniforms, { uHaze: tones.uHaze, uMemory: tones.uMemory });
         const place = !extras && material instanceof MeshLambertMaterial;
-        if (place) lampShader(shader, shaft);
+        if (place) lampShader(shader, shaft, tones);
         if (extras) Object.assign(shader.uniforms, { uFade: extras.fade });
         if (extras) {
           shader.uniforms.uFlat = extras.flat ?? { value: 0 };

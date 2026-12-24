@@ -1,6 +1,7 @@
 [
   {
     "id": "cellar",
+    "biome": "dungeon",
     "floor": "cobbles",
     "arches": {
       "left": "rat-hole",
@@ -19,6 +20,7 @@
   },
   {
     "id": "camp",
+    "biome": "dungeon",
     "floor": "broken",
     "arches": {
       "left": "candle-recess",
@@ -37,6 +39,7 @@
   },
   {
     "id": "hollow",
+    "biome": "dungeon",
     "floor": "broken",
     "tall": true,
     "arches": {
@@ -56,6 +59,7 @@
   },
   {
     "id": "crypt",
+    "biome": "dungeon",
     "floor": "slabs",
     "tall": true,
     "arches": {

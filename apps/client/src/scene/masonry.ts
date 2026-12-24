@@ -68,18 +68,15 @@ export class Soup {
 export const ROCK_TILES = 0.42;
 /** How deep the mortar lies behind the face of the wall. */
 export const MORTAR = 0.075;
-/** The height of a course of blocks, and how much courses differ. */
-const COURSE = 0.48;
 /** How wide the worn rim of a block is. */
 const RIM = 0.05;
 
-/** The colours of the blocks, multiplied into the biome's wall colour (sRGB). */
-const TINTS = ["#ece0d4", "#e6dcd2", "#d8d0ca", "#e0d0c2", "#d0cac8"].map((c) => new Color(c));
-export const tintOf = (roll: number): Color => TINTS[Math.floor(roll * TINTS.length)] as Color;
+const tintOf = (tints: readonly Color[], roll: number): Color =>
+  tints[Math.floor(roll * tints.length)] as Color;
 
-/** The height at which course `i` begins. */
-const courseAt = (i: number): number =>
-  i <= 0 ? 0 : i * COURSE + (scatter(i, 3, 601) - 0.5) * 0.12;
+/** The height at which course `i` begins; no two are quite the same. */
+const courseAt = (i: number, high: number): number =>
+  i <= 0 ? 0 : i * high + (scatter(i, 3, 601) - 0.5) * high * 0.25;
 
 /** One end of a wall's face: the corner, and the way the next face looks from there. */
 export interface FaceEnd {
@@ -102,6 +99,10 @@ export interface WallFace {
   grounded: boolean;
   /** The colour of the wall here, at a height. */
   tone(y: number, into: Color): Color;
+  /** The height of a course of blocks. */
+  course: number;
+  /** The colours of the blocks, multiplied into its own. */
+  tints: readonly Color[];
   salt: readonly [number, number];
 }
 
@@ -286,8 +287,8 @@ export function layWall(soup: Soup, face: WallFace): void {
   const coping = Math.min(0.17, (to - from) * 0.4);
   const top = to - coping;
   for (let course = 0; ; course++) {
-    const y0 = Math.max(from, courseAt(course));
-    let y1 = Math.min(top, courseAt(course + 1));
+    const y0 = Math.max(from, courseAt(course, face.course));
+    let y1 = Math.min(top, courseAt(course + 1, face.course));
     if (y0 >= top - 0.02) break;
     if (top - y1 < 0.12) y1 = top;
     if (y1 <= from + 0.02) continue;
@@ -317,7 +318,7 @@ export function layWall(soup: Soup, face: WallFace): void {
       const roll = (salt: number) => scatter(piece.id[0], piece.id[1], salt + course * 17);
       const whole = !piece.l && !piece.r;
       const fate = roll(700);
-      const tint = tintOf(roll(701));
+      const tint = tintOf(face.tints, roll(701));
       const light = 0.8 + roll(702) * 0.28;
       // Now and then a block has come out and left its hole.
       const lost = whole && !footing && fate < 0.045;
@@ -345,7 +346,7 @@ export function layWall(soup: Soup, face: WallFace): void {
   const cut = 0.35 + scatter(k0, k1, 690) * 0.3;
   for (const [i, s] of [[0, cut] as const, [cut, 1] as const].entries()) {
     const roll = (salt: number) => scatter(k0 + i * 0.5, k1, salt);
-    const tint = tintOf(roll(711));
+    const tint = tintOf(face.tints, roll(711));
     const light = 0.9 + roll(712) * 0.25;
     const proud = 0.05 + roll(713) * 0.03;
     const color = (): Color => face.tone(to, tone).multiply(tint).multiplyScalar(light);

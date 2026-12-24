@@ -59,6 +59,7 @@ import { createBeam, createShaft, leanWith, reachOf } from "./lamplight.ts";
 import { createBackdrop, createMurk } from "./murk.ts";
 import { createGlow } from "./cel.ts";
 import { createFogField, type FogField } from "./shade.ts";
+import { createTones, setTones } from "./tones.ts";
 import { createSpells, type Spells } from "./spells.ts";
 import { inTurn } from "./turns.ts";
 import type { HexKey } from "@dungeonsurge/core";
@@ -283,8 +284,9 @@ export function createStage(): Stage {
   let casting = 0;
 
   const shaft = createShaft();
+  const tones = createTones();
   const time = { value: 0 };
-  const beam = createBeam(shaft, time);
+  const beam = createBeam(shaft, time, tones);
   beam.visible = false;
   const flames = createFlames(time);
   const spells = createSpells(time);
@@ -292,9 +294,9 @@ export function createStage(): Stage {
   const spark = new PointLight(FIRE, 0, SPARK_REACH, 1.1);
   scene.add(beam, flames.mesh, ...spells.meshes);
   const murk = createMurk();
-  scene.add(createBackdrop(murk));
+  scene.add(createBackdrop(murk, tones));
   const glow = createGlow();
-  const fog = createFogField(shaft, murk, glow);
+  const fog = createFogField(shaft, murk, glow, tones);
   const ink: FigureInk = { fog };
   let surfaces: PlaceMaterials | null = null;
   const particles = createParticles();
@@ -931,6 +933,7 @@ export function createStage(): Stage {
         surfaces = placeMaterials(fog, renderer, software);
         surfaces.surfaces.deep.value = quality().deep ? 1 : 0;
       }
+      setTones(tones, look.biome.look);
       const place = buildPlace(floor, rock, look, surfaces, whole);
       scene.add(place.group);
       ground = place.group;

@@ -6,7 +6,16 @@
  * a territory, a room, a material or a supply.
  */
 import { z } from "zod";
-import { Color, FloorSchema, HexSchema, Id, NonNegInt, PositiveInt } from "./common.ts";
+import {
+  Color,
+  FloorSchema,
+  HexSchema,
+  Id,
+  LightSchema,
+  NonNegInt,
+  PositiveInt,
+  StoneSchema,
+} from "./common.ts";
 
 /** A crafting material (D12, D13): found as loot or from disassembled gear. */
 export const MaterialSchema = z.strictObject({
@@ -135,6 +144,71 @@ export const PropSchema = z.strictObject({
   color: Color,
 });
 
+/** What makes a biome look like itself, wherever one is in it. The names are models of the client. */
+export const BiomeLookSchema = z.strictObject({
+  light: z.strictObject({
+    /** The two tones of a lamp's pool: next to the flame, and further out. */
+    hot: LightSchema,
+    lamp: LightSchema,
+    /** Beyond the pool. */
+    faint: LightSchema,
+    /** What embers and pale caps make of these three. */
+    embers: LightSchema,
+    caps: LightSchema,
+    /** Daylight through a hole in the roof, what its floor throws back, and the dust in it. */
+    shaft: LightSchema,
+    bounce: LightSchema,
+    dust: LightSchema,
+  }),
+  dark: z.strictObject({
+    /** Where no lamp reaches: what faces the sky, and what does not. */
+    up: LightSchema,
+    side: LightSchema,
+    /** What hides all that is not seen, as a colour of its own. */
+    haze: LightSchema,
+    /** The tint of a place seen before. */
+    memory: LightSchema,
+  }),
+  wall: z.strictObject({
+    stone: StoneSchema,
+    /** Its inside, where it was cut. */
+    inside: StoneSchema,
+    /** The height of a course of blocks (a wall is 3 high). */
+    course: z.number().min(0.2).max(1.5),
+    /** The colours of its blocks, multiplied into `wallColor`. */
+    tints: z.array(Color).min(1),
+    /** What grows where it is damp, on floors too. */
+    moss: Color,
+  }),
+  /** What corridors are paved with, and rooms that do not say. */
+  floor: FloorSchema,
+  /** What stands in the recesses of corridors. */
+  corridors: z.array(Id).min(1),
+  /** What the client adds by itself; an empty list adds nothing. */
+  dressing: z.strictObject({
+    /** Hung on walls. */
+    wall: z.array(Id),
+    /** Wear on their faces. */
+    wear: z.array(Id),
+    /** On top of walls that have come down. */
+    tops: z.array(Id),
+    /** Along walls and in corners. */
+    litter: z.array(Id),
+    /** Out on the floor. */
+    floor: z.array(Id),
+    /** The chance of a cobweb in a corner. */
+    webs: z.number().min(0).max(1),
+  }),
+  /** Where a corridor opens into a room. */
+  gate: z.strictObject({
+    pier: Id,
+    /** Of a pier, where the wall is cut low. */
+    stumps: z.array(Id).min(1),
+    /** Stones across the opening. */
+    sills: z.array(Id).min(1),
+  }),
+});
+
 /** The look and the furniture of a kind of place (the "dungeon" biome: old stone, wood, debris). */
 export const BiomeSchema = z.strictObject({
   id: Id,
@@ -142,6 +216,7 @@ export const BiomeSchema = z.strictObject({
   description: z.string().min(1),
   floorColor: Color,
   wallColor: Color,
+  look: BiomeLookSchema,
   /** Props scattered in rooms, by weight. */
   props: z.array(z.strictObject({ prop: Id, weight: z.number().positive() })).min(1),
   /** Props per room, before chests and lights. */

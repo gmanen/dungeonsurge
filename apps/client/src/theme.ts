@@ -3,8 +3,6 @@
  * (statuses, terrain, rarities) come from the data, not from here.
  */
 export const THEME = {
-  floor: 0x262d3a,
-  wall: 0x5b6474,
   /** Token fill and edge per team; `other` covers a team this client does not know. */
   teams: {
     players: { fill: 0x2f7fd0, edge: 0x9fd0ff },
