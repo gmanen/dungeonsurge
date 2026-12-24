@@ -1,0 +1,202 @@
+/// <reference types="node" />
+import { readFileSync } from "node:fs";
+import { expect, test } from "vitest";
+import { loadContent } from "@dungeonsurge/content";
+import { hexKey, worldToHex } from "@dungeonsurge/core";
+import { createReached } from "../src/fight/reached.ts";
+import { UNIT } from "../src/scene/iso.ts";
+import { MOODS, partNames } from "../src/scene/models/kit.ts";
+import { unsqueeze } from "../src/scene/models/squeezed.ts";
+import type { GroundPen } from "../src/scene/pen.ts";
+import { erupt, KINDS, roomAt } from "../src/scene/eruptions.ts";
+import {
+  fallFrom,
+  layAcross,
+  poseHumanoid,
+  poseCrouched,
+  poseStooped,
+  type Fall,
+  type Motion,
+} from "../src/scene/pose.ts";
+import { lumpsOf, STEPS, stepOf } from "../src/scene/spells.ts";
+
+const everywhere = () => true;
+
+test("a long spell gathers in even steps, the last of them before it hits", () => {
+  expect([0, 0.24, 0.25, 0.5, 0.75, 0.99, 1].map(stepOf)).toEqual([
+    1,
+    1,
+    2,
+    3,
+    STEPS,
+    STEPS,
+    STEPS,
+  ]);
+});
+
+test("the largest fire comes down at the moment of the hit, the others right after it", () => {
+  for (let i = 0; i < 40; i++) {
+    const at = [i * 1.7, i * -0.9] as const;
+    const [first, ...others] = lumpsOf(at, [at[0] + 9, at[1]], 5.5, everywhere);
+    expect(first).toEqual({ at, late: 0, size: 1 });
+    expect(others.length).toBeGreaterThanOrEqual(5);
+    expect(others.length).toBeLessThanOrEqual(7);
+    for (const lump of others) {
+      expect(lump.late).toBeGreaterThan(0);
+      expect(lump.late).toBeLessThan(0.15);
+      expect(lump.size).toBeLessThan(0.75);
+      expect(Math.hypot(lump.at[0] - at[0], lump.at[1] - at[1])).toBeLessThan(5.5);
+    }
+  }
+});
+
+test("no fire lands in a wall, and the one in the middle always lands", () => {
+  const left = ([x]: readonly [number, number]) => x < 0;
+  const lumps = lumpsOf([0, 0], [9, 0], 5.5, left);
+  expect(lumps[0]!.at).toEqual([0, 0]);
+  for (const lump of lumps.slice(1)) expect(lump.at[0]).toBeLessThan(0);
+});
+
+test("every kind of burst draws something, but nothing where there is no floor", () => {
+  for (const kind of Object.keys(KINDS)) {
+    expect(erupt(kind, [3, 4], [9, 4], 3, false, everywhere).stands.length).toBeGreaterThan(3);
+    expect(erupt(kind, [3, 4], [3, 4], 3, false, () => false).stands).toEqual([]);
+  }
+});
+
+test("a burst cast round oneself leaves the middle free, an ally's has fewer pieces", () => {
+  for (const kind of Object.keys(KINDS)) {
+    const own = erupt(kind, [3, 4], [3, 4], 6, false, everywhere).stands;
+    for (const { foot } of own) expect(Math.hypot(foot[0] - 3, foot[1] - 4)).toBeGreaterThan(0.7);
+    const ally = erupt(kind, [3, 4], [3, 4], 6, true, everywhere).stands;
+    expect(ally.length).toBeLessThan(own.length);
+  }
+});
+
+const motion = (more: Partial<Motion>): Motion => ({
+  time: 0,
+  stride: 0,
+  pace: 0,
+  windup: null,
+  gesture: null,
+  guard: true,
+  down: false,
+  asleep: false,
+  stunned: false,
+  hold: { style: "slash", both: false, shield: false },
+  ...more,
+});
+
+test("a monster on guard does not stand like a statue", () => {
+  const chests = [0, 0.4, 0.8, 1.2].map((time) => poseStooped(motion({ time })).turns.chest![0]);
+  expect(Math.max(...chests) - Math.min(...chests)).toBeGreaterThan(0.03);
+});
+
+test("a step aside moves the feet across instead of ahead", () => {
+  const reach = (aside: number, axis: 0 | 2) => {
+    const at = Array.from({ length: 16 }, (_, i) => {
+      const stride = (i / 16) * Math.PI * 2;
+      return poseHumanoid(motion({ stride, pace: 0.5, aside })).turns.thighL![axis];
+    });
+    return Math.max(...at) - Math.min(...at);
+  };
+  expect(reach(1, 2)).toBeGreaterThan(0.3);
+  expect(reach(0, 2)).toBeLessThan(0.01);
+  expect(reach(1, 0)).toBeLessThan(reach(0, 0));
+});
+
+test("falls differ, and follow the blow", () => {
+  expect(fallFrom(-1, 0, 0.1)).toBe("front");
+  expect(fallFrom(0, 1, 0.1)).toBe("side");
+  expect(new Set([0.1, 0.6, 0.9].map((c) => fallFrom(1, 0, c))).size).toBe(3);
+  const end = (how: Fall) =>
+    JSON.stringify(poseStooped(motion({ down: true, fall: { how, side: 1, t: 5 } })));
+  expect(new Set((["back", "front", "side"] as const).map(end)).size).toBe(3);
+});
+
+test("a body on its side lies across the view, whichever way it faced", () => {
+  const away = -Math.PI / 3;
+  for (let angle = -3; angle <= 3; angle += 0.25) {
+    // It lies square to where it faces.
+    const lies = angle + layAcross("side", angle, away) + Math.PI / 2;
+    expect(Math.abs(Math.cos(lies - away))).toBeLessThan(0.45);
+    expect(layAcross("front", angle, away)).toBe(0);
+  }
+  expect(layAcross("knees-side", away, away)).toBeCloseTo(0);
+});
+
+test("a blow from the left does not look like one from the right", () => {
+  const chest = (left: number) =>
+    poseStooped(
+      motion({
+        gesture: { kind: "hit", style: "slash", t: 0.2 },
+        blow: { ahead: 0, left, hard: 1 },
+      }),
+    ).turns.chest;
+  expect(chest(1)).not.toEqual(chest(-1));
+});
+
+test("a robe down to the ground keeps the steps short", () => {
+  const widest = (robed: boolean) =>
+    Math.max(
+      ...Array.from({ length: 16 }, (_, i) =>
+        Math.abs(
+          poseStooped(motion({ guard: false, stride: (i / 16) * Math.PI * 2, pace: 0.5, robed }))
+            .turns.thighL![0],
+        ),
+      ),
+    );
+  expect(widest(true)).toBeLessThan(widest(false));
+});
+
+test("a mark on the floor ends where the floor does", () => {
+  const room = roomAt([0, 0], 2, ([x]) => x < 1);
+  // Eight ways round, the first towards the wall and the fifth away from it.
+  expect(room[0]).toBeLessThanOrEqual(1);
+  expect(room[0]).toBeGreaterThan(0.6);
+  expect(room[4]).toBeGreaterThan(2);
+});
+
+test("ground on fire or frozen does not show on a wall or behind it", () => {
+  const floor: string[] = [];
+  for (let q = -9; q <= 9; q++)
+    for (let r = -9; r <= 9; r++)
+      // One row of wall, and another room behind it.
+      if (r !== 2) floor.push(hexKey({ q, r }));
+  const room = new Set(floor);
+  const corners: number[][] = [];
+  const pen = {
+    fill: (c: readonly number[]) => {
+      for (let i = 0; i < c.length; i += 2) corners.push([c[i]!, c[i + 1]!]);
+    },
+    line: () => {},
+  } as unknown as GroundPen;
+  const reached = createReached();
+  reached.draw(pen, loadContent(), { floor }, { x: 0, y: 0 }, 4 * UNIT, 0xffffff);
+  let far = 0;
+  for (const [x, y] of corners) {
+    // A hair back towards the middle: its edge lies on the wall's foot.
+    const at = worldToHex({ x: (x! / UNIT) * 0.96, y: (y! / UNIT) * 0.96 });
+    expect(room.has(hexKey(at))).toBe(true);
+    expect(at.r).toBeLessThan(2);
+    far = Math.max(far, Math.hypot(x!, y!) / UNIT);
+  }
+  expect(far).toBeCloseTo(4);
+});
+
+test.each(["thessaly", "corvin", "maren"])(
+  "the face of %s shows every mood the game knows",
+  async (who) => {
+    const file = readFileSync(new URL(`../public/characters/${who}.glb`, import.meta.url));
+    const names = partNames(await unsqueeze(new Uint8Array(file).buffer));
+    for (const mood of MOODS) expect(names).toContain(`face:${who}:${mood}`);
+  },
+);
+
+test("a goblin sinks over its bow, where others straighten", () => {
+  const drawn = motion({ guard: true, windup: { style: "shoot", t: 0.95 } });
+  const [low, tall] = [poseCrouched(drawn), poseStooped(drawn)];
+  expect(low.lift).toBeLessThan(tall.lift - 0.1);
+  expect(low.turns.chest![0]).toBeGreaterThan(tall.turns.chest![0] + 0.2);
+  expect(low.turns.thighL![2] - low.turns.thighR![2]).toBeGreaterThan(0.5);
+});

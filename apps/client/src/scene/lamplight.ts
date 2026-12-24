@@ -34,16 +34,19 @@ const NIGHT_SIDE = "vec3(0.038, 0.045, 0.064)";
 
 /**
  * The tone mapping takes the darks' weakest colour away, so that dark stone
- * turns orange. What it will take is added first (GLSL, before it).
+ * turns orange and dark cloth garish. What it will take, or a `share` of it, is
+ * added first (GLSL, before it).
  */
-export const TRUE_DARKS = /* glsl */ `
+const trueDarks = (share: number): string => /* glsl */ `
     #ifdef TONE_MAPPING
     {
       float dsLeast = max(0.0, min(gl_FragColor.r, min(gl_FragColor.g, gl_FragColor.b)) * toneMappingExposure);
       float dsBack = dsLeast < 0.04 ? sqrt(dsLeast / 6.25) - dsLeast : 0.04;
-      gl_FragColor.rgb += dsBack / toneMappingExposure;
+      gl_FragColor.rgb += dsBack * ${share.toFixed(2)} / toneMappingExposure;
     }
     #endif`;
+
+export const TRUE_DARKS = trueDarks(1);
 
 /** How a lamp's reach (in scene units) is written into its light's `distance`, which figures are lit by too. */
 export const reachOf = (radius: number): number => radius * 3 + 4;
@@ -201,10 +204,15 @@ export function lampShader(shader: WebGLProgramParametersWithUniforms, shaft: Sh
     dsInk *= 1.0 - 0.35 * smoothstep(0.5, 0.9, dsV);
     vec3 outgoingLight = diffuseColor.rgb * dsLight * mix(vec3(1.0), vec3(0.2, 0.13, 0.13), dsInk) + totalEmissiveRadiance;`,
   );
-  shader.fragmentShader = swap(
-    shader.fragmentShader,
+  shader.fragmentShader = keepDarks(shader.fragmentShader);
+}
+
+/** Adds the true darks, or a `share` of them, to a shader that is tone mapped. */
+export function keepDarks(fragment: string, share = 1): string {
+  return swap(
+    fragment,
     "#include <tonemapping_fragment>",
-    `${TRUE_DARKS}
+    `${trueDarks(share)}
     #include <tonemapping_fragment>`,
   );
 }

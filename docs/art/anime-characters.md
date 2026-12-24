@@ -3,13 +3,28 @@
 How to model, paint and shade a character or a piece of equipment for Dungeon
 Surge. Read it before you touch a character's look.
 
-Status: first version, 23 December 2026, from research and a shading test on
-Isolde. It becomes the standard once one character made with it has Guillaume's
-approval; correct it from what that work teaches. Lines marked _(practice)_ are
+Status: third version, 24 December 2026, from research, a shading test on
+Isolde, the first rebuild of Brakk and eight rounds on Thessaly, the reference.
+Guillaume approved her on 24 December 2026: she is the model for every other
+character. Where
+"What Thessaly taught" differs from an older section, it wins. Lines marked _(practice)_ are
 ordinary modelling practice we have not sourced or tested here.
 
 What characters and gear should look like is in the [style guide](style-guide.md);
 this file is about how to get there.
+
+**Hair, after two more rounds.** What made strips look like hair (`blade` in `tools/kit/hair.py`):
+
+- Fewer, larger locks, thin at both ends: narrow at the root, widest at about 40% of the way, then a long taper to
+  nothing. A lock never starts or ends in a straight cut.
+- A cross-section like a leaf: rounded outside, hollow inside, two keen edges. A broad lock then lies round the head.
+- Each lock's outer side is told where to look (`up`). Guessed from the head's middle, the ponytail folded like paper.
+- The ponytail is one heart with a few large locks round it, which part only on the way down and end at different lengths,
+  in one long S. Three thin strays are enough.
+- The shine is slivers pointed at both ends, side by side at one height: a broken ring. Round drops look like water.
+
+**Faces with moods** (`MOODS` in `faces.py`): brows and lids move first, then the mouth. Pain presses one eye shut and
+raises the inner ends of the brows; both eyes shut looks like sleep. The game picks the mood (`feel` in `figure.ts`).
 
 ## The idea in one paragraph
 
@@ -63,19 +78,167 @@ and 190 at the closest zoom. A face is 12 to 30 pixels. So:
 5. **Fine gold filigree turns into speckle** at fight size. Use one wide trim
    where three thin ones would go.
 
-## What is wrong today
+## What is built
 
-Checked in the code and in the `.vrm` files:
+The colour and light of step 7 in the picture above were accepted by Guillaume
+as a good base on 23 December 2026. The shader in the game follows it, and
+Brakk was rebuilt from our own parts to try it. This Brakk is in the game for
+now (Guillaume, 24 December 2026) and gets a remodel in Thessaly's style.
 
-- `tools/pack-character.py` drops VRoid's own toon materials (MToon). They hold
-  a shade colour per material, a shift that keeps the face almost fully lit, a
-  matcap and thin dark brown outlines.
-- `models/character.ts` replaces them with `MeshToonMaterial`: grey steps, for
-  every light at once, so several lights overlap in patches. A strong `emissive`
-  then flattens the shade.
-- The outline is near-black, one width everywhere, on hair as well. Close up it
-  is far too thick.
-- The kit's faces (`tools/kit`) show facets when lit.
+![Brakk before and now](images/brakk-before-and-now.jpg)
+
+- `scene/cel.ts` shades every character with painted textures (VRoid and kit)
+  and what they hold: one key light fixed to the camera, two tones, a shade
+  colour per kind of surface (`CEL`), rim light, outlines that follow the zoom.
+  Hair takes a warm or a cool shade by its own hue. Fires only tint.
+- **Metal** is two flat tones and one narrow light, computed in the shader (see
+  "Metal" below); there is no matcap.
+  In the kit, the paints in `METALS` (`tools/kit/outfits.py`) are metal
+  wherever they are used, down to a painted trim. For held things it is the
+  colours in `METALS` of `models/gear.ts`.
+- The kit's lighting normals are 16-bit (`tools/kit/pack.py`). In 8 bits, light
+  on a smooth face shows steps: those were the facets on the kit's faces.
+- **Leather** has a dull highlight: the paints in `LEATHERS` mark it.
+- **Hair shines in a ring** (`ring` in `tools/kit/hair.py`, a height over the
+  chin): every lock's picture is slid until its shine lies at that height. The
+  shader makes it bright in the light and faint in the shade.
+- **The hair casts a shadow on the face**: the hair is drawn once more, shifted
+  down and to the right as the camera sees it, and darkens only pixels that show
+  the face (`hairShadow` in `cel.ts`, a stencil). The game and the character
+  test each make a renderer: both need `stencil: true`.
+- **Outlines thin out** towards tips and on small parts: the length of `_HULL`
+  is the line's width at that point (`tools/kit/mesh.py`).
+- Not built: a face shadow map (rounded normals do) and a painted shade texture.
+
+Guillaume's verdict on the first rebuild (23 December 2026): slightly better, but
+use every technique here, and bring the model itself closer to the anime style,
+of which Isolde is a good example.
+
+What the work on Brakk taught:
+
+- Put the new head next to Isolde's from the front, three quarters and the side,
+  same light, same size. What was wrong showed at once: a narrow face, a long
+  chin, small eyes set high, a thick neck.
+- An anime face: cheeks widest just under the eyes, a small chin, eyes a third
+  of the way up and nearly as tall as wide, nose and mouth low and close
+  together, a slim neck.
+- Hair: lay clumps over the scalp in rings from one whorl, and make each clump of
+  two or three flat strands that start together and end apart, none as long as
+  the next. One fat leaf a clump looks like an artichoke; more than three
+  strands, or rim light on each, looks scratched. Mix about 70% of a smooth cap
+  into the normals. Draw the inside of the hair too, in its shade colour.
+- Ornament makes gear look costly: a gold edge with a dark line beside it, and
+  tendrils (`scrolls` in `outfits.py`) on lapels, hems and guards. Keep them to
+  borders and leave the large areas plain.
+- Give the chest something to look at: collar, neckcloth, fastenings.
+- A drawn shadow of the head on the neck, with a hard edge, does much for a face.
+- Look at the ears from the side and from behind: ours were turned into the head
+  and nobody had noticed.
+- The face needs its key light nearly level, and its shade edge late (-0.3).
+- Edges that turn over (lapels, cuffs, boot tops) give more depth than any
+  amount of painted stitching. Remove scratches and other small noise.
+- A cape needs room: stand it off the coat and make its springs stiff, or the
+  back shows through when the character strikes.
+
+## What Thessaly taught
+
+![Thessaly: on the test stand, in the archive room, and close up](images/thessaly.jpg)
+
+Thessaly, the evoker, is the first character drawn on their own instead of put
+together from shared parts. Everything about her is in `tools/kit/thessaly.py`,
+her face in `faces.py`. She has the kit's skeleton, dyes and shader and a file of
+her own (`thessaly.glb`), about 47,000 triangles.
+
+**The order that worked**
+
+1. **Settle the design in flat pictures first**: front, side, back, a few faces.
+   An image model on our own computer draws many quickly. Describe shapes and
+   colours in the prompt, never an artist, a title or a character. Pick one
+   sentence that sums her up and one sign she wears everywhere (a broken ring).
+2. **Grey model, no paint.** Proportions, stance and the big shapes, compared
+   with the design from the same angles. Stay here until the black shape is right.
+3. **Drape the cloth.** Coat halves, mantle and the like fall in Blender on a
+   smooth copy of the standing body (`tools/kit/drape.py`, its settings in
+   `GARMENTS`). Start them wide, like an open umbrella, with as many folds as you
+   want to keep (`gather`), a little wind, and gravity tilted towards the hip that
+   carries the weight. Cloth shaped by formula always looked stiff.
+4. **Paint**: flat colour, tinted shade in shapes with a hard edge, then pen lines
+   along the folds that are really there (`folds` in `drawn.py` finds them).
+5. **Face**, then hair, then ornament. Most of the rounds went into the face.
+6. **Stand her in a real room**, by a lamp and in the dark, on guard, walking and
+   casting, before calling a round done.
+
+**Stance.** Weight on one leg, hips and shoulders tilted against each other, head a
+little to one side, the two hands doing different things. This removed more of
+the stiffness than any detail did.
+
+**Face**
+
+- A chin that comes to a soft point: narrow the face from the cheeks down, much
+  more than seems right (over half at the chin), and set the chin behind the lips.
+- Eyes taller than a first drawing has them, the iris cut by the upper lid and
+  nearly filling the height. Dark top third, light foot, fine rays from the rim,
+  one large highlight on the same side in both eyes. The upper lash is the
+  heaviest line in the face, thickest outside; two or three short lashes below.
+- Draw eyes from outlines (`EYES`), so that one kind can serve many characters.
+- An even face looks blank. Sink the inner ends of the brows, set one brow higher
+  and lift one corner of the mouth.
+- Nose and mouth: one short pen stroke and a wedge of shade; no modelled lips.
+- The game looks down at her. Keep the middle of the fringe short and the head
+  level, or hair hides the face; bowing the head even 9 degrees was too much.
+
+**Hair**
+
+- Fringe locks of very different widths and lengths, some crossing a brow.
+- A ponytail is four or five locks that part on the way down, no two ending
+  together, and one that falls over the shoulder. As one mass it is a flat sheet.
+- The shine is a thin, broken band in a lighter tone of the hair. Grey patches look
+  like stickers. Leave it out on some locks.
+- Hair is easily the most saturated thing in a scene. Make it greyer and darker
+  than looks right on its own, and keep pure blue out of its shade.
+
+**Clothes and ornament**
+
+- Three clear colour blocks next to each other: grey mantle, wine sash, plum coat.
+  When hair, mantle and sash were all teal, she read as one lump.
+- A coat of unequal length, split behind, with a bright lining that shows.
+- One sign, used large and seldom. On a hem: whole rings on flat cloth, sitting on
+  one clean line. Many small rings, or two crossing threads, became scribbles.
+- Put the largest ornament where the hair leaves it visible.
+- Boots, belts and books earn their detail from edges, straps, corners and folds.
+
+**Light.** One foot shadow under each figure ties it to the floor. Away from fires
+characters are a little darker than their paint. Pale skin is held back next to a
+lamp, or it burns out (`cel.ts`). The renderer's tone mapping makes dark
+colours garish; `keepDarks` (`lamplight.ts`) gives part of that back, so check a
+costume's colours in the room and not only in the paint.
+
+**An image model as a critic.** Give it a picture of our own model and ask for the
+same pose as a finished animated drawing. What it changes is a list of what is
+missing: here rays in the iris, a pen stroke for the nose, a narrower chin. Redraw
+those by hand; do not put its picture into the game.
+
+**Triangles.** Coarser nets on sleeves, trousers, boots and locks, and leaving out
+the scalp and chest nobody sees, took her from 66,000 to 47,000 with hardly a visible
+change. The shapes that make the outline (hems, cuffs, boot folds) stayed.
+
+**Work in rounds.** Take the same pictures every time, set them next to the last
+round, list at most ten faults with the worst first, fix those, repeat. Have
+someone other than the maker write the list.
+
+### How to run it
+
+```sh
+export BLENDER=/path/to/blender          # only for draping
+python tools/kit/drape.py thessaly       # after a change to GARMENTS or the body
+python tools/kit/build.py thessaly       # all of her, or name parts: hair, outfit, face
+pnpm dev                                 # then /look/?scene=archive&who=thessaly&fq=1&fr=-2&q=1&r=-3&zoom=9
+```
+
+Add `&cast=1` for the casting pose. The character test in the game's menu shows any
+view close up. For a new character, copy the shape of `thessaly.py`, add the name to
+`ALONE` in `build.py`, a face to `FACES`, and `"who"` to the build's look in
+`companions.json`.
 
 ## Shading
 
@@ -90,9 +253,8 @@ picture above.
 2. **Two tones**, edge just soft enough not to be jagged. A third, darker tone
    only for painted creases.
 3. **Tinted shade.** Multiply the base texture by a shade colour per material.
-   Starting points (linear RGB): skin 0.80 0.48 0.54, face 0.86 0.56 0.60, hair
-   0.50 0.52 0.78, cloth 0.52 0.47 0.72. These were chosen for Isolde; warm
-   hair needs a warmer shade. Later, a painted shade texture gives more control.
+   The values in use are in `CEL` (`scene/cel.ts`); change them there, for
+   everybody. Later, a painted shade texture gives more control.
 4. **The face has its own rules.** Flatten the light's height before shading it,
    or a high light puts half the face in shade (visible in the picture below).
    Then either:
@@ -114,17 +276,16 @@ picture above.
 6. **Rim light** on the lit side, narrow and with a hard edge, on hair and cloth,
    not on the face.
 7. **Materials differ.** Hair: a painted angel ring that shows mostly in the
-   light. Metal: a matcap with two or three hard bands. Leather: a small dull
+   light. Metal: two hard tones and one narrow light. Leather: a small dull
    highlight. Cloth: none. This difference is how gear tiers will read.
 
 ![Today, and all steps, from the game's camera](images/game-camera.jpg)
 
 ![Outline widths on a figure about 140 pixels tall, a little larger than in a fight, enlarged four times](images/lines-at-fight-size.jpg)
 
-In code: extend the existing patch in `scene/shade.ts` or write one shader for
-all characters, VRoid and kit. It must keep the fog of war, `uTint`, `uFade`,
-`vGlow` and shadows received, and be in the scene during `Stage.prepare`, or the
-first fight stutters. `MToonMaterial` (three-vrm) is a good reference for the
+In code this is `scene/cel.ts`, put into the materials by `scene/shade.ts`, which
+adds the fog of war, `uTint`, `uFade` and `vGlow`. Figures do not receive cast
+shadows. `MToonMaterial` (three-vrm) is a good reference for the
 formula, but it lets every light draw its own edge and does not know our fog.
 The heart of the shader, as tried in the test:
 
@@ -135,6 +296,43 @@ vec3 color = base * mix(uShade, vec3(1.0), lit);
 float edge = pow(1.0 - max(dot(n, toCamera), 0.0), 3.0);
 color += base * smoothstep(0.32, 0.42, edge) * (0.25 + 0.75 * lit) * 0.55; // rim
 ```
+
+## Metal
+
+Tried on one shoulder before any armour was built (`shoulder_plates` in
+`tools/kit/hale.py`, `METAL_TONES` in `scene/cel.ts`). Do the same for every new
+material: one finished piece, photographed by a lamp and away from it.
+
+- **Two flat tones, far apart.** The steel's own colour, a little lifted, and a
+  quarter of it, blue brown. Too little contrast reads as grey stone, a third tone
+  and a round glint as plastic, a violet shade as a toy.
+- **One hard light**: a slanted streak with sharp ends across the upper third,
+  painted in white (`GLEAM`) on each side of the crease. The shader finds it by its
+  paleness and gives it its colour. Things without a picture get a bow along the
+  upper edge instead.
+- **Only that light and the lit edge follow the lamps**: warm orange by a lamp, dim
+  cool blue away from one. The two tones hardly change, so the figure stays readable.
+- **Paint it darker than you think** (`#66727f`): the light adds the rest.
+- **The shape makes it armour.** One dome reads as a ball or a shell. Three plates
+  that lie over each other, each of two nearly flat sides that meet in a crease, so
+  that the shade breaks along a line; four corners, a lower edge that comes to a
+  point and wavers a little, a rolled rim. No dents in the lit side: they break the
+  shade into blobs.
+- **Engraving is one sign** in a few bold lines: a dark cut with a bright lip under
+  it. A border pattern all round is noise at the game's distance.
+- **A plate is rigid**: it hangs on one bone only.
+
+When Hale is taken up again, in this order:
+
+1. Test the plates in motion before making more of them: a raised shield, a sword
+   swing, a deep crouch.
+2. The streak looks a little like a sticker. Let it run out to the plate's edge or
+   crease, make its width uneven, and keep it on big plates only.
+3. Make the blue streak away from the lamps a bit weaker.
+4. Bring back two or three small dents and nicks, along the lower edges only: the
+   armour is twenty years old.
+
+Lower plates that lie in shade from one side are fine; their bright rims carry them.
 
 ## Modelling
 
@@ -192,7 +390,8 @@ ones, then trim and folds.
 
 **Size.** Guilty Gear Xrd uses about 40,000 triangles a character, our VRoid
 people 25,000 to 45,000, a kit person up to about 80,000. More polygons will not
-make them look better; stay at or under 40,000 for a dressed character.
+make them look better; aim for 40,000 for a dressed character. Thessaly has about
+47,000.
 
 ## Texturing
 
@@ -234,13 +433,17 @@ make them look better; stay at or under 40,000 for a dressed character.
 
 ## Prompt for a new character or piece of equipment
 
-> Read docs/art/anime-characters.md. Make <what> for Dungeon Surge. Shape:
-> <silhouette in one sentence>. Colours: <main, second, accent>. Materials:
-> <cloth, leather, metal>. Tier: <common or rare>. Start from <base mesh or
-> existing part>, use the shared skeleton and character shader, and work from
-> large shapes to small. Render at 105 pixels from the game's camera after each
-> stage and fix what does not read before adding detail. Finish with the
-> checklist and show the pictures it asks for.
+> Read docs/art/style-guide.md and docs/art/anime-characters.md, above all "What
+> Thessaly taught". Make <who or what> for Dungeon Surge. In one sentence: <who
+> they are>. Silhouette: <one sentence>. Colours: <main, second, accent>, all
+> different from their neighbours. Sign: <one simple shape>. Materials: <cloth,
+> leather, metal>. Tier: <common or rare>. First draw the design from the front,
+> the side and the back and choose one. Then use the shared skeleton and shader and
+> follow the order of the guide: grey shapes and stance, draped cloth, flat paint
+> with hard-edged shade and pen lines, face, hair, ornament. After every round take
+> the same pictures (test stand, face from three sides, by a lamp and in the dark
+> from the game's camera), list the ten worst faults and fix them from the top.
+> Finish with the checklist. Never copy a reference; take only techniques from it.
 
 ## Sources
 
@@ -255,3 +458,203 @@ make them look better; stay at or under 40,000 for a dressed character.
 - Dota 2's character art guide, as summarised in [this thesis](https://www.theseus.fi/bitstream/handle/10024/904059/Olgskaia-Mustonen_Kristina.pdf?sequence=2&isAllowed=y) (the guide itself could not be opened).
 - [Clothing swap workflow](https://forums.unrealengine.com/t/best-workflow-for-a-clothing-swap-system-in-ue5-blender-auto-rig-pro/2763194).
 - [Blender's CC0 base meshes](https://www.cgchannel.com/2023/06/download-blender-studios-free-human-base-meshes), [Hunyuan3D 2.1 licence](https://gitserver.onethingai.com/ai-models/Hunyuan3D-2.1/raw/branch/main/LICENSE) (a mirror).
+
+## The rest of the cast
+
+People made of the shared parts, and the four from VRoid Studio, follow the
+same colour rules without new models:
+
+- **Clothes** about a third less saturated and a little darker than feels right
+  on a white page: the lamps add colour. Whites are warm linen (`#cfc1a6`). One
+  accent a person stays bright, usually the job's `trim`.
+- **Hair** keeps its family, darker and less saturated, and no two people of a
+  party share a tone. Its shine is one thin broken band, never a broad pale one.
+  VRoid's own band is taken out by `"hair"` in `tools/characters.json`.
+- **Steel** is a dark blue grey, for shields and blades as for armour; only a
+  ground edge or a rivet is lighter.
+- **Boots and trousers**: a cuff with a line under its fold, one strap, a dark
+  sole, and two or three folds at knee and ankle, long, slanting, tapered and
+  faint, others on the right leg than on the left. Short level ones read as
+  bandages. `legs` and `boots` in `appearance.parts` dye them for each person, or a party looks like it wears a uniform.
+- **Pale hair** is a warm ash grey: any grey with as much blue as red turns
+  violet in the shade.
+- **Hems**: a thin accent line with a darker border under it.
+- **The top of the head** is what the game's camera sees most. Look at every
+  hairstyle from above, from four sides, before calling it done.
+
+Colours that changed when this was done, should anyone want one back:
+
+| Where             | Whose           | What      | Old       | New       |
+| ----------------- | --------------- | --------- | --------- | --------- |
+| `jobs.json`       | Warrior         | main      | `#9c2f2f` | `#7c3630` |
+| `jobs.json`       | Acolyte         | main      | `#e8e2d0` | `#cbc2ac` |
+| `jobs.json`       | Acolyte         | trim      | `#4f7fc0` | `#465a70` |
+| `jobs.json`       | Mage            | main      | `#3f3f92` | `#3b3e55` |
+| `jobs.json`       | Thief           | main      | `#4a3f5c` | `#4a4253` |
+| `jobs.json`       | Knight          | main      | `#27508f` | `#36455a` |
+| `jobs.json`       | Knight          | trim      | `#e6c25a` | `#c0a25e` |
+| `jobs.json`       | Knight          | cape      | `#8f2430` | `#7a2d35` |
+| `jobs.json`       | Master at Arms  | main      | `#7a2f1f` | `#69372a` |
+| `jobs.json`       | Master at Arms  | trim      | `#c0c4cc` | `#a3a7ae` |
+| `jobs.json`       | Priest          | main      | `#f3eede` | `#cfc1a6` |
+| `jobs.json`       | Priest          | cape      | `#f3eede` | `#cfc1a6` |
+| `jobs.json`       | Monk            | main      | `#d07a2a` | `#a5683a` |
+| `jobs.json`       | Monk            | trim      | `#5c2f1a` | `#5c3a26` |
+| `jobs.json`       | Wizard          | main      | `#4b2a86` | `#413a50` |
+| `jobs.json`       | Wizard          | trim      | `#5fd0e0` | `#6fabb5` |
+| `jobs.json`       | Wizard          | cape      | `#2f1d5c` | `#2f2547` |
+| `jobs.json`       | Sage            | main      | `#2f6f6a` | `#3a625e` |
+| `jobs.json`       | Sage            | trim      | `#e0d8a0` | `#c6bd94` |
+| `jobs.json`       | Sage            | cape      | `#24504c` | `#2a4a46` |
+| `jobs.json`       | Assassin        | main      | `#26242e` | `#2b2932` |
+| `jobs.json`       | Assassin        | cape      | `#1b1a22` | `#1f1e26` |
+| `jobs.json`       | Shieldbearer    | main      | `#4d6478` | `#465a70` |
+| `jobs.json`       | Shieldbearer    | trim      | `#d8dde4` | `#cfc1a6` |
+| `jobs.json`       | Marksman        | main      | `#3d6b45` | `#46573a` |
+| `jobs.json`       | Marksman        | cape      | `#2c4a33` | `#2f4434` |
+| `jobs.json`       | Chaplain        | main      | `#d9cfb4` | `#cfc1a6` |
+| `jobs.json`       | Evoker          | main      | `#a8452c` | `#7d3b2a` |
+| `companions.json` | Dorn            | hairColor | `#a85a2c` | `#86694a` |
+| `companions.json` | Finch           | hairColor | `#d8a040` | `#b58d4e` |
+| `companions.json` | Quill           | hairColor | `#e06a2c` | `#a05c36` |
+| `companions.json` | Hale            | hairColor | `#8a8c94` | `#7a7264` |
+| `companions.json` | Rhosyn          | hairColor | `#8c3a24` | `#5c2c24` |
+| `presets.json`    | Brakk           | hairColor | `#7a3b1e` | `#5e2f22` |
+| `presets.json`    | Sister Elin     | hairColor | `#f0d48a` | `#d9bd80` |
+| `presets.json`    | Orwen           | hairColor | `#d0482a` | `#7c3d2a` |
+| `presets.json`    | Pim             | hairColor | `#4c8a78` | `#4a6158` |
+| `presets.json`    | Ilse            | hairColor | `#e8e4ee` | `#b3a68e` |
+| `presets.json`    | Brother Tomas   | hairColor | `#5c4028` | `#4a3426` |
+| `presets.json`    | Wren            | hairColor | `#a8642c` | `#8f5a30` |
+| `presets.json`    | Dame Ysolt      | hairColor | `#8c1f34` | `#5e2a32` |
+| `presets.json`    | Veska           | hairColor | `#3a4a7c` | `#343b4c` |
+| `presets.json`    | Mother Anselma  | hairColor | `#c8c4c0` | `#a0957f` |
+| `presets.json`    | Magister Corvin | hairColor | `#5a3a9c` | `#4b4459` |
+| `presets.json`    | Shade           | hairColor | `#1f1d28` | `#26242e` |
+
+In the VRoid models (`tools/characters.json`): Dorn's coat was `#50708f` and
+`#3f5b7a`, his trousers `#57504a`; Finch's greens `#3f6b3c`, `#345a34` and
+`#6f7f3c`; Odo's cape `#b98d3e` and robe `#e6dac0`. Steel in
+`models/gear.ts` was `#b4bdcc`, `#7d8696` and `#e9edf4`.
+
+## Monsters
+
+Figures built in code (`rig.ts`: every monster, and whoever has no model file) are drawn with the
+same cel shader as the cast: same two tones, steel, thin tinted line and colour correction. People
+are `gear`; monsters are `monster`, which adds a cool edge so that dull bodies show on dark stone. In `models/humanoid.ts` the steel, dark steel and chain colours are metal wherever a
+body uses them.
+
+- **Stance:** goblins and skeletons stand stooped (`poseStooped` in `pose.ts`). A blow being wound up
+  straightens them, so the warning changes the outline.
+- **Heads** are about a third smaller than those first built, eyes are small with a faint glow: dull
+  red for the rat, pale violet for the spider, yellow-green for goblins, cold blue-green for the dead.
+- **Colours** are in `monsters.json`. What stands near a lamp shows stronger than its value, greens
+  most of all, so pick them duller than they should look and judge them in the archive
+  (`&monsters=goblin-scout,giant-rat` on the look page).
+
+### What the goblin scout taught
+
+The first monster made like Thessaly: a file for its kind (`goblins.glb`, built by `tools/kit/goblin.py`)
+with one body, its faces and what each goblin wears. In `monsters.json`, `"model": "goblins:scout"`
+picks it; until it has loaded, or if it cannot, the body built in code stands in.
+
+- **Living shapes are melted, not stacked** (`solid.py`): a few balls and bars run into each other, and a
+  net is cast over them. Brow, muzzle, knuckles and calves then grow out of one skin.
+- **The deep places paint themselves** (`hollows`): flat shade wherever the solid closes in on itself. Pen
+  strokes by hand only where skin folds: knuckles, knees, elbows, between the brows.
+- **The face is painted from the front onto the head's own net**, so nothing shows through. Its light falls
+  as on a simpler head (`calm`), or brow and sockets break the shade into splinters.
+- **No outline in hollows** (`thin`): it would come out through the other side.
+- **Clothes that do not fit** are what make it a thief: cloth fallen in Blender (`GARMENTS`), torn hems
+  (`ragged`), a rope for a belt, a boot for a quiver, a buckle from a hero. Few trinkets, and large.
+- **Three stuffs, three colours:** rust hood, brown jerkin, pale rope and wraps. All brown, it is one lump.
+- **Ears tell a goblin from above:** out sideways first, drooping only from the middle, one torn.
+- **It shoots low** (`poseCrouched`): legs wide, back bent, so the warning is a wider and lower shape.
+
+A new goblin: add what it wears as a function in `WEARS` and its name to `PARTS`, then run
+`python3 tools/kit/drape.py goblin` for new cloth and `python3 tools/kit/build.py goblins`. Judge it with
+`/look/?scene=archive&party=1&monsters=goblin-scout` and `&aim=0.95` or `&down=1`.
+
+### What the rest of the band taught
+
+The shieldbearer (`tools/kit/shieldbearer.py`) and the chief (`tools/kit/chief.py`) are the same goblin,
+grown another way, each in a file of its own. A fight downloads only the ones in it.
+
+- **Change the body before the gear** (`goblin.grown` with a `FORM`): each bone is stretched, and all that
+  hangs on it follows, face and hands included. Black in, the scout is a hook, the shieldbearer a box, the
+  chief a tent with a flag. If two outlines look alike, a third belt will not help.
+- **One joke or story each, and large:** a cooking pot with its feet in the air, a cellar door with its ring,
+  a hero's shoulder plate that sits on a goblin like a bowl.
+- **One tall shape for the leader.** The pennant shows over a crowd, also when the chief stands behind others.
+- **Mail is drawn, not modelled** (`links`): rows of small arcs, darker toward the folds.
+- **Metal needs few, hard steps:** one light plane, one dark, a thin bright edge, some dents and rust.
+- **Thin lines keep their own colour.** Dyed with the cloth, gold trim on red fades to white.
+- **Both ears droop.** An upright one reads as a feather from the side.
+- **Cloth away from the lamps goes brown.** What must stay red starts out lighter than looks right up close.
+- **Look at it running, in a real fight.** The shieldbearer was fine in every still, and vanished on its first
+  steps: its legs were too short for a stride made for people (`strideOf`). `scene.test.ts` runs legs of
+  all lengths now.
+- **A bow is alive** (`strung` in `gear.ts`): the string follows the fingers, the wood gives, the arrow lies on
+  it. All archers have this, and it tells a player what is coming before the red line does.
+
+### What Corvin taught
+
+Magister Corvin (`tools/kit/corvin.py`) is the second person made like Thessaly, and differs from her in every large shape: wide where she is slim, grey and slate blue where she is plum and ochre, closed and symmetrical where she is slit and slanted, his hair and cape blown back.
+
+- **Feathers are tiles.** `feathers()` lays rows of large single feathers over a cloth that fell in Blender. The cloth is smoothed first, or feathers sink into its folds, and ends above their tips, or it shows between them. Four rows, each a step darker than the one above, about 70 in all. Short and broad ones read as stone chips, very narrow ones as fur: about four times as long as wide is right. Beside an opening they sweep back from it, or the edge looks like a plain lapel.
+- **Two round studs on a chest are a pair of eyes.** Fasten a cape with lozenges, or with something on one side only.
+- **Hair swept back** runs from the hairline over the head at a height that sinks towards the sides. Led over the crown, the side locks pile up into a crest.
+- **Under a closed robe there are no thighs.** A stride pushes them through. Leave out what nobody sees; the robe's back goes with the shin, its front with the thigh.
+- **A lining is always in shade.** Paint it two steps lighter than it should look; dark cloth turns black there.
+- **Hair in the wind is one mass.** Four broad locks lie edge over edge as far as the points, and only then do they part. Loose locks alone look like spikes from the front.
+- **Age** is a few strokes: a hollow under the cheekbone, a line from nose to mouth, one under each eye, heavy brows. Dark brows with grey hair keep the look readable from afar. A beard is a thin raised band along the jaw with a longer tuft on the chin: painted on the face it looked like a shadow.
+
+His earlier look is still in the data: take `"who": "corvin"` out of `wizard-storm` in `presets.json` and he wears the shared parts again.
+
+### What Maren taught
+
+Maren (`tools/kit/maren.py`) is short and broad beside the other two: a bell with a round bun on top, grey linen with an amber-brown shawl. Outline and main colour were settled before the first drawing, so that no two companions share both.
+
+- **A point follows four bones at most.** A long skirt asks for five: hips, two thighs, two shins. The weakest is dropped, now one and now another, and the cloth tears where that changes. `with_legs()` in `body.py` shares it out safely; use it for every long skirt.
+- **Test a stray mark with a loud colour.** Paint lining, stockings and boots pink, green and blue for one build. It shows at once which part comes through; guessing cost three rounds.
+- **A skirt falls over a petticoat.** `drape_on` puts a bell under it that is not in the game. Blender gives the hang, and a few pleats at chosen places are pressed in afterwards, painted and shaped alike.
+- **Knitting is a ridge and a pen line**, along an edge and on one band only. All over a shawl it reads as bark. Each cable is a low ridge in the shape and a column of slanting stitches in the paint.
+- **Paint light and warm cloth darker than the colour you want.** The lamps of the dungeon add a good step of yellow and light. Linen painted cream was the brightest thing in the room; nobody but the player's own figure should pull the eye.
+- **A bell is not a cone.** Four deep folds, no two alike, with the cloth swelling on either side of each, and a hem that hangs lower on one side.
+- **What hangs from a belt lies on the skirt** (`hang()` follows the cloth) and has a painted shadow beside it. Without both it floats.
+- **Age is in the lash line.** A flat upper lash, a longer chin, less blush: ten years older than round eyes on a round face.
+- **Evenly spaced ornaments** go by the length of the hem, not by the columns of the net, which lie closer in the folds.
+- **A braid** is three tubes round one ring, each a third of a turn behind the last. Nine turns round a head read as a braid, thirteen as a rope.
+
+The earlier look is still in the data: take `"who": "maren"` out of `maren` in `companions.json`.
+
+### Small files
+
+Character files travel squeezed: `tools/kit/squeeze.py` packs them when they are built (`pack.py` and `pack-character.py` call it), and `scene/models/squeezed.ts` unpacks them in the browser before anything reads them. Nine tenths of a file was mesh numbers; written as steps from one point to the next and deflated, all files together went from 40.2 to 9.3 MB. Points move by at most 0.025 mm. No other tool can open a squeezed file: take it apart with `unsqueeze`, or build it with `container(gltf, bytes(out))` alone in `pack.py`.
+
+### What the rat and the spider taught
+
+Beasts are made with the same tools as people (`tools/kit/rat.py`, `tools/kit/spider.py`), with these differences.
+
+- **Their own bones.** A beast's file has no human skeleton. Its bones carry the names its movements turn (`poseRat` and `poseSpider` in `scene/pose.ts`), and stand where those movements expect them at rest. A test compares the two.
+- **Give legs the joints the animal has.** The rat's hind leg folds at three places. One stiff leg from hip to floor was most of what made the old one look like a toy.
+- **Fur is a few big locks, not a texture.** They follow the spine, long in the middle and short at the sides, narrow, and no two alike. Equal, wide locks read as a pine cone. Let them stand up enough to break the outline: seen from above, the outline is what shows. The rest of the coat is short pen strokes in groups.
+- **Locks take the normals of the body under them**, so light falls on the whole coat and not on each lock.
+- **Hard legs are drawn in bands.** Pale bands, dark joints and a bulge before each joint keep eight thin legs readable on a dark floor.
+- **One mark that tells the animal from far away.** The pale false face on the spider's abdomen, and the rat's bare tail and spines. Put it where the game's camera looks: on top.
+- **Something opens before the bite.** The rat's jaw and the spider's fangs open during the whole warning.
+- **Pale lines between two dyes** came from the colouring code, not the painting: at the seam it coloured one dye's share and left the rest grey. It now colours every share.
+
+### What the skeletons taught
+
+One set of bones (`tools/kit/bones.py`) carries three monsters; what they wear (`bones.py`, `boneclothes.py`) and hold (`models/gear.ts`) tells them apart.
+
+- **Fewer, thicker bones.** Five ribs a side, not twelve, with gaps as wide as the ribs. Thin bones in the right number turn to noise at the game's distance. Every long bone is a knob, a narrow middle and a knob.
+- **Keep some light coming through.** The two bones of the forearm and of the shin stand apart, and the ribs are real tubes round an empty chest.
+- **A hole is painted, not only cut.** Eye sockets and nose are filled with one flat dark paint. The shading of the skull ignores the holes, so its light and shade stay two large shapes.
+- **Eyes are lights.** Two small flat ovals that take no shade (`glow` in `scene/cel.ts`), slanted inwards. They have no lids, so they never blink, and go out when it falls.
+- **One big shape each.** The warrior has a pointed helmet and a broken shield, the archer a cloak and a tall bow, the priest a split headdress and a light on a staff.
+- **Look at every hat from above.** The game's camera sees into anything open at the top: close it from inside.
+- **A helmet flared over the neck looks like a modern army's.** Use a point, ribs and a nose bar.
+- **Cloth that fell over hanging arms is already where the arms are.** Tie it to the arms only a little, or it moves twice.
+- **What lies on a robe takes the robe's own points and bones**, a little further out. Hung on its own, the robe comes through it at the first step.

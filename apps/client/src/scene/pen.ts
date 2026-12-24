@@ -52,6 +52,8 @@ export function createGroundPen(height: number, order: number): GroundPen {
     transparent: true,
     depthWrite: false,
     side: DoubleSide,
+    // All flat: one pass will do.
+    forceSinglePass: true,
     toneMapped: false,
   });
   const mesh = new Mesh(geometry, material);

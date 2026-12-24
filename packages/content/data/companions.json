@@ -6,7 +6,7 @@
     "about": "Shield. Takes enemies on by himself, guards spellcasters, and shelters the party from big blows.",
     "appearance": {
       "hair": "short",
-      "hairColor": "#a85a2c",
+      "hairColor": "#86694a",
       "skin": "#e4ae84",
       "eyes": "#6a5030",
       "model": "dorn"
@@ -83,7 +83,7 @@
     "about": "Bow. Supports whoever has too many enemies on them.",
     "appearance": {
       "hair": "swept",
-      "hairColor": "#d8a040",
+      "hairColor": "#b58d4e",
       "skin": "#f0c49c",
       "eyes": "#4a8a4a",
       "model": "finch"
@@ -227,13 +227,15 @@
     "about": "Mage. Now and then attempts a huge, slow spell, and needs time to finish it.",
     "appearance": {
       "hair": "spiky",
-      "hairColor": "#e06a2c",
+      "hairColor": "#a05c36",
       "skin": "#f4cca8",
       "eyes": "#d08a20",
       "parts": {
         "hair": "bob",
         "face": "bright",
-        "ears": "round"
+        "ears": "round",
+        "legs": "#4f4e38",
+        "boots": "#46332a"
       }
     },
     "personality": {
@@ -315,13 +317,15 @@
     "about": "Shield and plate. Holds a front alone and shelters the party from big blows.",
     "appearance": {
       "hair": "spiky",
-      "hairColor": "#8a8c94",
+      "hairColor": "#7a7264",
       "skin": "#a8704c",
       "eyes": "#3a6a8a",
       "parts": {
         "hair": "bob",
         "face": "calm",
-        "ears": "round"
+        "ears": "round",
+        "legs": "#3f3d42",
+        "boots": "#302824"
       }
     },
     "personality": {
@@ -390,13 +394,15 @@
     "about": "Longbow. Covers whoever is in trouble and finishes the wounded.",
     "appearance": {
       "hair": "long",
-      "hairColor": "#8c3a24",
+      "hairColor": "#5c2c24",
       "skin": "#dca47c",
       "eyes": "#3a9a5a",
       "parts": {
         "hair": "ponytail",
         "face": "stern",
-        "ears": "pointed"
+        "ears": "pointed",
+        "legs": "#4b3a30",
+        "boots": "#302824"
       }
     },
     "personality": {
@@ -472,9 +478,12 @@
       "skin": "#f4d2b8",
       "eyes": "#5a7ac0",
       "parts": {
+        "who": "maren",
         "hair": "flowing",
         "face": "bright",
-        "ears": "round"
+        "ears": "round",
+        "legs": "#484d55",
+        "boots": "#46332a"
       }
     },
     "personality": {
@@ -544,13 +553,14 @@
     "about": "Mage. Punishes what you leave on enemies, and attempts one huge, slow spell now and then.",
     "appearance": {
       "hair": "ponytail",
-      "hairColor": "#2a5a6c",
-      "skin": "#b67c58",
+      "hairColor": "#2c4853",
+      "skin": "#b18264",
       "eyes": "#e0903a",
       "parts": {
         "hair": "ponytail",
         "face": "calm",
-        "ears": "round"
+        "ears": "round",
+        "who": "thessaly"
       }
     },
     "personality": {

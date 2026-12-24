@@ -5,7 +5,23 @@
  * worked out here. A character with a model file shows the body built in code
  * until its own has loaded, then changes places behind the same `Figure`.
  */
-import { Euler, Group, Matrix4, Quaternion, SkinnedMesh, Vector3 } from "three";
+import {
+  AdditiveBlending,
+  CanvasTexture,
+  Euler,
+  Group,
+  Matrix4,
+  Mesh,
+  MeshBasicMaterial,
+  NormalBlending,
+  PlaneGeometry,
+  Quaternion,
+  SkinnedMesh,
+  Color,
+  Vector3,
+  type Blending,
+  type Object3D,
+} from "three";
 import type { FigureSpec } from "./appearance.ts";
 import {
   ACTIVITIES,
@@ -16,28 +32,52 @@ import {
   type Frame,
   type Trinket,
 } from "./idles.ts";
-import { WORLD_HEX } from "./iso.ts";
+import { AWAY, WORLD_HEX } from "./iso.ts";
 import { buildRat, buildSpider } from "./models/beasts.ts";
-import { buildHeld, buildTorch, buildTrinket, HELD, type StrikeStyle } from "./models/gear.ts";
+import {
+  buildHeld,
+  buildTorch,
+  buildTrinket,
+  HELD,
+  type Bowstring,
+  type StrikeStyle,
+} from "./models/gear.ts";
 import { loadCharacter } from "./models/character.ts";
 import { buildHumanoid, HIP_HEIGHT } from "./models/humanoid.ts";
 import {
+  fallFrom,
   GESTURE_NEEDS,
+  laid,
+  layAcross,
+  LEAP,
   poseHumanoid,
   poseRat,
   poseSpider,
+  poseCrouched,
+  poseStooped,
+  RAT_STEP,
+  ROBE_STEP,
   running,
+  SIDLE,
+  SPIDER_STEP,
+  STEP,
+  strideOf,
+  TREADS,
   type Gesture,
   type Motion,
   type Pose,
 } from "./pose.ts";
 import type { FigureInk, Rig } from "./rig.ts";
+import { FLAT_APART, struckLook, type Hit } from "./struck.ts";
+import type { Mood } from "./models/kit.ts";
 
 /** What a figure is doing this frame. */
 export interface FigureState {
   /** Ground point, in world pixels. */
   x: number;
   y: number;
+  /** What its face shows when nothing happens to it. */
+  mood?: Mood | null;
   /** Where it faces on the ground, in radians (0 = +x). */
   angle: number;
   windup?: { skill: boolean; t: number } | null;
@@ -63,12 +103,18 @@ export interface Figure {
   update(state: FigureState, seconds: number): void;
   /** Plays a movement once. */
   play(gesture: Gesture, seconds?: number): void;
-  /** Lays a colour over it for a moment. */
-  flash(color: number, seconds: number): void;
+  /** Shows that it was just struck. */
+  struck(hit: Hit): void;
   /** Forgets what it was doing: next it stands for somebody else, or in another fight. */
   reset(): void;
   /** Where the flame of its torch is, or null when it holds none. */
   torch(out: Vector3): Vector3 | null;
+  /** The middle of its head, in the scene, and which way it looks (as `rotation.y`); null when it has none. */
+  head(): { at: Vector3; turn: number } | null;
+  /** Holds its head up, looking straight ahead, until the function it gives back is called. */
+  holdHeadUp(): () => void;
+  /** Where its magic gathers: the orb over its palm, or its raised hand. Null when it has none. */
+  magic(out: Vector3): Vector3 | null;
   /** Its height in world pixels, for what is written over it. */
   readonly height: number;
   readonly style: StrikeStyle;
@@ -84,6 +130,8 @@ interface Body {
   /** How far one step cycle carries it, and at a full run where that is farther. */
   step: number;
   leap?: number;
+  /** On many legs: how far its steps get as it turns by one radian on the spot. */
+  treads?: number;
 }
 
 const PERSON: Body = {
@@ -91,19 +139,34 @@ const PERSON: Body = {
   pose: poseHumanoid,
   rest: HIP_HEIGHT,
   height: 1.95,
-  step: 1.75,
-  leap: 3,
+  step: STEP,
+  leap: LEAP,
 };
+
+/** Where the camera looks, as the figures count their angles. */
+const CAMERA_AWAY = Math.atan2(AWAY.y, AWAY.x);
+
+const STOOPED: Body = { ...PERSON, pose: poseStooped };
 
 const BODIES: Readonly<Record<string, Body>> = {
   human: PERSON,
-  goblin: PERSON,
-  skeleton: PERSON,
-  rat: { build: buildRat, pose: poseRat, rest: 0.36, height: 0.95, step: 1.9 },
-  spider: { build: buildSpider, pose: poseSpider, rest: 0.42, height: 1.1, step: 1.5 },
+  goblin: { ...STOOPED, pose: poseCrouched },
+  skeleton: STOOPED,
+  rat: { build: buildRat, pose: poseRat, rest: 0.36, height: 0.95, step: RAT_STEP, treads: TREADS },
+  spider: {
+    build: buildSpider,
+    pose: poseSpider,
+    rest: 0.42,
+    height: 1.1,
+    step: SPIDER_STEP,
+    treads: TREADS,
+  },
 };
 
 export const BODY_NAMES: readonly string[] = Object.keys(BODIES);
+
+/** How long a face keeps what it shows once the reason has passed (seconds). */
+const MOOD_SECONDS: Record<Mood, number> = { effort: 0.25, hurt: 0.6, pleased: 1.6 };
 
 const GESTURE_SECONDS: Record<Gesture, number> = {
   strike: 0.55,
@@ -121,6 +184,10 @@ const GESTURE_SECONDS: Record<Gesture, number> = {
 
 /** Full running speed, scene units per second. */
 const RUN = 3.4;
+/** A monster turns round no faster than this, in radians a second: it takes steps. */
+const TURN = 9;
+/** The clothes that hide the legs of bodies built in code. */
+const ROBES = ["robe", "vestments"];
 /** Seconds the torch takes from the hand to the ground, and a trinket to come out. */
 const PUT_DOWN = 0.45;
 /** Seconds it takes its time to get up again. */
@@ -152,16 +219,81 @@ function measure(rig: Rig, rest: number): Frame {
   };
 }
 
+/** A round patch on the floor, darkest or brightest in the middle, in two steps as the rest is drawn. */
+let patch: CanvasTexture | null = null;
+function spotTexture(): CanvasTexture {
+  if (patch) return patch;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 128;
+  const pen = canvas.getContext("2d") as CanvasRenderingContext2D;
+  const fill = pen.createRadialGradient(64, 64, 0, 64, 64, 62);
+  fill.addColorStop(0, "rgba(255,255,255,1)");
+  fill.addColorStop(0.5, "rgba(255,255,255,0.9)");
+  fill.addColorStop(0.62, "rgba(255,255,255,0.5)");
+  fill.addColorStop(0.9, "rgba(255,255,255,0.12)");
+  fill.addColorStop(1, "rgba(255,255,255,0)");
+  pen.fillStyle = fill;
+  pen.fillRect(0, 0, 128, 128);
+  return (patch = new CanvasTexture(canvas));
+}
+
+/** Where it stands, even far from any lamp: a dark patch at its feet, and the light of an orb on the floor. */
+function underfoot(scale: number): { shadow: Mesh; glow: Mesh; dispose(): void } {
+  const flat = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  const make = (color: number, size: number, blending: Blending, order: number): Mesh => {
+    const mesh = new Mesh(
+      flat,
+      new MeshBasicMaterial({
+        map: spotTexture(),
+        color,
+        transparent: true,
+        depthWrite: false,
+        // It lies on uneven stones.
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -60,
+        blending,
+      }),
+    );
+    mesh.scale.set(size * scale, 1, size * scale * 0.8);
+    mesh.position.y = 0.014;
+    mesh.renderOrder = order;
+    return mesh;
+  };
+  const shadow = make(0x0a0610, 0.95, NormalBlending, -2);
+  const glow = make(0x7fb4c4, 2.6, AdditiveBlending, -1);
+  return {
+    shadow,
+    glow,
+    dispose() {
+      flat.dispose();
+      for (const m of [shadow, glow]) (m.material as MeshBasicMaterial).dispose();
+    },
+  };
+}
+
 export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   const body = BODIES[spec.body] ?? PERSON;
   let rig = body.build(spec, ink);
   rig.root.scale.setScalar(spec.scale);
   const root = new Group();
   root.add(rig.root);
+  const ground = underfoot(spec.scale);
+  root.add(ground.shadow);
   const bone = (name: string) => rig.bones.get(name);
 
   // --- what it holds: a second one-handed weapon goes to the other hand -------------
-  const held: Array<{ group: Group; hand: "R" | "L"; stow: "belt" | "back"; shield: boolean }> = [];
+  const held: Array<{
+    group: Group;
+    hand: "R" | "L";
+    stow: "belt" | "back";
+    shield: boolean;
+    floats: boolean;
+  }> = [];
+  let bowstring: { group: Group; string: Bowstring } | null = null;
+  let pulled = 0;
+  /** How far an archer's arms are lined up with the shot, 0 to 1. */
+  let aimed = 0;
   const taken = new Set<string>();
   let style: StrikeStyle | null = null;
   let both = false;
@@ -171,18 +303,28 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     let hand: "R" | "L" = info.hand === "right" ? "R" : "L";
     if (taken.has(hand)) hand = hand === "R" ? "L" : "R";
     if (taken.has(hand)) continue;
-    const group = buildHeld(model, spec.colors.trim, rig.materials);
-    if (!group) continue;
+    const built = buildHeld(model, spec.colors.trim, rig.materials);
+    if (!built) continue;
+    const { group } = built;
+    bowstring ??= built.string && { ...built, string: built.string };
     taken.add(hand);
     if (info.style && style === null) {
       style = info.style;
       both = info.both ?? false;
     }
-    held.push({ group, hand, stow: info.stow, shield: info.style === undefined && hand === "L" });
+    held.push({
+      group,
+      hand,
+      stow: info.stow,
+      shield: info.style === undefined && hand === "L" && !info.floats,
+      floats: info.floats ?? false,
+    });
   }
   const shield = held.some((h) => h.shield);
+  const orb = held.some((h) => h.floats && h.hand === "L");
   const strike: StrikeStyle = style ?? "claw";
   const torch = spec.body === "human" ? buildTorch(rig.materials) : null;
+  if (orb) root.add(ground.glow);
   let armed: boolean | null = null;
   let swung = false;
   let gone = false;
@@ -192,11 +334,12 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     if (armed === on && swung === low) return;
     armed = on;
     swung = low;
-    held.forEach(({ group, hand, stow, shield: isShield }, i) => {
+    held.forEach(({ group, hand, stow, shield: isShield, floats }, i) => {
       const at = bone(on ? `hand${hand}` : stow);
       group.position.set(0, 0, 0);
       group.rotation.set(0, 0, 0);
-      if (on) group.position.y = (isShield ? 0.02 : -0.02) - (rig.grip ?? 0);
+      if (on && floats) group.position.set(hand === "L" ? -0.15 : 0.15, -0.06 - (rig.grip ?? 0), 0);
+      else if (on) group.position.y = (isShield ? 0.02 : -0.02) - (rig.grip ?? 0);
       else if (stow === "belt") {
         // Point down and back at the hip; straight back when it sits.
         group.rotation.set(low ? 3 : 2.1, 0, 0);
@@ -222,6 +365,63 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   const spot = new Vector3();
   const turn = new Quaternion();
   const size = new Vector3();
+
+  /** The archer's bones as the pose left them, before they were lined up with the shot. */
+  const posed = new Map<Object3D, Quaternion>();
+  const joint = new Vector3();
+  const goal = new Vector3();
+  const swing = new Quaternion();
+  const parent = new Quaternion();
+  const facing = new Quaternion();
+  /** Turns a bone, in the world, so that what points along `from` points along `to`. */
+  function swingBone(b: Object3D, from: Vector3, to: Vector3, k: number): void {
+    swing.setFromUnitVectors(from.normalize(), to.normalize());
+    if (k < 1) swing.slerp(parent.identity(), 1 - k);
+    b.parent?.getWorldQuaternion(parent);
+    // world = parent * own, so own' = parent⁻¹ * swing * parent * own.
+    b.quaternion.premultiply(parent).premultiply(swing).premultiply(parent.invert());
+    b.updateWorldMatrix(false, true);
+  }
+  /**
+   * Both hands on one level line along the shot. A pose is made of angles, and
+   * where they bring the hands depends on the body: left alone, a long-armed
+   * archer aims at the floor.
+   */
+  function levelShot(group: Group, k: number): void {
+    const [near, far, wrist] = [bone("armR"), bone("armL"), bone("handL")];
+    if (!near || !far || !wrist) return;
+    for (const b of [near, far, wrist]) posed.set(b, b.quaternion.clone());
+    root.updateWorldMatrix(true, true);
+    inverse.copy(root.matrixWorld).invert();
+    root.getWorldQuaternion(facing);
+    const ahead = new Vector3(0, 0, 1).applyQuaternion(facing);
+    const across = new Vector3(1, 0, 0).applyQuaternion(facing);
+    const drawing = handAt("R", new Vector3()).applyMatrix4(root.matrixWorld);
+    const grip = group.getWorldPosition(new Vector3());
+    // The line: as high as between the two hands, as far out as between them.
+    const middle = drawing.clone().add(grip).multiplyScalar(0.5);
+    for (const [shoulder, hand, way] of [
+      [far, grip, 1],
+      [near, drawing, 0],
+    ] as const) {
+      shoulder.getWorldPosition(joint);
+      const arm = hand.clone().sub(joint);
+      const reach = arm.length();
+      goal.copy(middle).sub(joint);
+      const up = goal.y;
+      const out = goal.dot(across);
+      const along = Math.sqrt(Math.max(0.0001, reach * reach - up * up - out * out));
+      const sign = way || arm.dot(ahead) > 0 ? 1 : -1;
+      goal
+        .set(0, up, 0)
+        .addScaledVector(across, out)
+        .addScaledVector(ahead, along * sign);
+      swingBone(shoulder, arm, goal.clone(), k);
+    }
+    // The bow stands square to the arrow: its belly, -y, towards the target.
+    group.getWorldQuaternion(facing);
+    swingBone(wrist, new Vector3(0, -1, 0).applyQuaternion(facing), ahead, k);
+  }
 
   /** Where a hand is, in the figure's own space. */
   function handAt(side: "R" | "L", out: Vector3): Vector3 {
@@ -298,12 +498,22 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   let time = Math.random() * 10;
   let stride = 0;
   let pace = 0;
+  let aside = 0;
+  let turning = 0;
+  const monster = spec.body !== "human";
+  const robed = monster && spec.gear.some((g) => ROBES.includes(g));
+  /** Where the last blow came from, and how it fell. */
+  let blow: Motion["blow"];
+  let fall: Motion["fall"];
+  /** How far it has turned to lie across the view. */
+  let roll = 0;
   let last: { x: number; y: number } | null = null;
   let doing: Activity | null = null;
   let since = 0;
   /** Seconds left of getting up from what it did. */
   let rising = 0;
-  let fingers = 0;
+  /** How far each hand is open. */
+  const fingers = { R: 0, L: 0 };
   let frame = measure(rig, body.rest);
   let angle: number | null = null;
   let lift = 0;
@@ -312,8 +522,19 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   /** Its first frame: it is already in its pose, not on its way to it. */
   let fresh = true;
   let gesture: { kind: Gesture; t: number; seconds: number } | null = null;
-  let flash: { left: number; seconds: number } | null = null;
-  const tint = rig.materials.tint.value;
+  let hurt: { hit: Hit; age: number; flat: boolean } | null = null;
+  let mood: Mood | null = null;
+  let moodLeft = 0;
+  /** Pain shows over everything else, and effort over content. */
+  function feel(now: Mood, seconds: number): void {
+    const rank = (m: Mood | null) => (m === "hurt" ? 2 : m === "effort" ? 1 : 0);
+    if (moodLeft > 0 && rank(mood) > rank(now)) return;
+    mood = now;
+    moodLeft = seconds;
+  }
+  let sinceFlat = Infinity;
+  const { edge, edges, flat, lit } = rig.materials;
+  const edgeColor = new Color();
   const fade = rig.materials.fade;
 
   let waiting = false;
@@ -359,6 +580,29 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     height: body.height * spec.scale * WORLD_HEX,
     style: strike,
 
+    head() {
+      const b = bone("head");
+      if (!b) return null;
+      b.updateWorldMatrix(true, false);
+      const ahead = new Vector3(0, 0, 1).transformDirection(b.matrixWorld);
+      return { at: b.getWorldPosition(new Vector3()), turn: Math.atan2(ahead.x, ahead.z) };
+    },
+
+    holdHeadUp() {
+      const b = bone("head");
+      const facing = this.head();
+      if (!b?.parent || !facing) return () => {};
+      const was = b.quaternion.clone();
+      const neck = b.parent.getWorldQuaternion(new Quaternion()).invert();
+      b.quaternion.setFromEuler(new Euler(0, facing.turn, 0)).premultiply(neck);
+      // A loaded model has bones of its own, which follow these.
+      rig.sync?.(0, false, null);
+      return () => {
+        b.quaternion.copy(was);
+        rig.sync?.(0, false, mood);
+      };
+    },
+
     update(state, seconds) {
       const x = state.x / WORLD_HEX;
       const z = state.y / WORLD_HEX;
@@ -372,14 +616,47 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         if (pace < 0.01) pace = 0;
         // Longer steps, not only quicker ones, as it breaks into a run.
         const step = body.step + ((body.leap ?? body.step) - body.step) * running(pace);
-        if (!jumped) stride += (moved / (step * spec.scale)) * Math.PI * 2;
+        // Backing off from what it faces, it steps backwards.
+        const ahead =
+          last && angle !== null
+            ? (x - last.x) * Math.cos(angle) + (z - last.y) * Math.sin(angle)
+            : 0;
+        const way = ahead < -0.4 * moved ? -1 : 1;
+        // The share of its way that leads to its left.
+        const left =
+          last && angle !== null && moved > 1e-4
+            ? ((x - last.x) * Math.sin(angle) - (z - last.y) * Math.cos(angle)) / moved
+            : 0;
+        aside += (left * way - aside) * Math.min(1, seconds * 10);
+        const short =
+          (body.treads ? 1 : 1 - (1 - SIDLE) * Math.abs(aside)) *
+          (robed ? ROBE_STEP : 1) *
+          (body.leap ? strideOf(frame) : 1);
+        if (!jumped) stride += ((way * moved) / (step * short * spec.scale)) * Math.PI * 2;
         last = { x, y: z };
       }
 
       // Turn the short way round.
       if (angle === null) angle = state.angle;
       const gap = Math.atan2(Math.sin(state.angle - angle), Math.cos(state.angle - angle));
-      angle += gap * Math.min(1, seconds * 12);
+      const most = monster ? TURN * seconds : Infinity;
+      const by = Math.max(-most, Math.min(most, gap * Math.min(1, seconds * 12)));
+      angle += by;
+      if (seconds > 0) {
+        // On the spot it takes steps to turn, a quarter round each.
+        const quick = state.down ? 0 : Math.min(1, Math.max(0, Math.abs(by) / seconds - 0.8) / 2);
+        turning += (quick - turning) * Math.min(1, seconds * (quick > turning ? 20 : 7));
+        if (turning < 0.01) turning = 0;
+        stride += Math.abs(by) * (body.treads ?? 2) * (1 - Math.min(1, pace * 3));
+      }
+      if (!state.down) fall = undefined;
+      else if (fall) fall.t += seconds;
+      else {
+        const { ahead, left } = blow ?? { ahead: 1, left: 0 };
+        // From its left it falls to its right.
+        const side = (Math.abs(left) > 0.3 ? left > 0 : Math.random() < 0.5) ? 1 : -1;
+        fall = { how: fallFrom(ahead, left, Math.random()), side, t: fresh ? 9 : 0 };
+      }
 
       if (gesture) {
         gesture.t += seconds / gesture.seconds;
@@ -404,6 +681,12 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         time,
         stride,
         pace,
+        aside: Math.max(-1, Math.min(1, aside)),
+        turning,
+        turn: -gap,
+        robed,
+        blow,
+        fall,
         windup: state.windup
           ? {
               style:
@@ -420,11 +703,13 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         doing,
         since,
         frame,
-        hold: { style: strike, both, shield },
+        hold: { style: strike, both, shield, orb },
       });
 
       const rate = rising > 0 ? Math.min(pose.rate, 7) : pose.rate;
       const k = fresh ? 1 : 1 - Math.exp(-rate * seconds);
+      for (const [b, was] of posed) b.quaternion.copy(was);
+      posed.clear();
       for (const [name, turn] of Object.entries(pose.turns)) {
         const b = bone(name);
         if (!b) continue;
@@ -437,26 +722,71 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       tip += (pose.tip - tip) * k;
       const first = rig.root.children[0];
       if (first) {
-        first.position.y = (rig.rest ?? body.rest) + lift;
+        // Poses sink as far as long legs need: shorter ones less.
+        const rest = rig.rest ?? body.rest;
+        first.position.y = rest + lift * (monster ? rest / body.rest : 1);
         first.position.z = forward;
-        first.rotation.x = (pose.turns[first.name]?.[0] ?? 0) * (tip > 0.05 ? 0 : 1) - tip;
+        first.rotation.x =
+          (pose.turns[first.name]?.[0] ?? 0) * (Math.abs(tip) > 0.05 ? 0 : 1) - tip;
       }
       root.position.set(x, 0, z);
-      root.rotation.y = Math.PI / 2 - angle;
-      fingers += ((needs.open ? 1 : 0) - fingers) * Math.min(1, seconds * 6);
-      rig.open?.(fingers);
-      rig.sync?.(seconds, state.down || (state.asleep ?? false) || needs.shut === true);
+      const lies = fall ? layAcross(fall.how, angle, CAMERA_AWAY) * laid(fall.how, fall.t) : 0;
+      roll += (lies - roll) * (fresh || fall ? 1 : Math.min(1, seconds * 8));
+      root.rotation.y = Math.PI / 2 - angle - roll;
+      if (bowstring && !state.down) {
+        const drawn = state.windup && armed ? Math.min(1, state.windup.t / 0.35) : 0;
+        aimed += (drawn - aimed) * (fresh ? 1 : Math.min(1, seconds * (drawn > aimed ? 14 : 8)));
+        if (aimed > 0.01) levelShot(bowstring.group, aimed);
+      }
+      for (const side of ["R", "L"] as const) {
+        const full = held.some((h) => armed && h.hand === side && !h.floats);
+        const busy = full || (both && armed) || (torch?.parent && side === "R");
+        const over = armed && side === "L" && orb;
+        const want = needs.open ? 1 : needs.holds ? 0 : over ? 0.95 : busy ? 0 : 0.62;
+        fingers[side] += (want - fingers[side]) * (fresh ? 1 : Math.min(1, seconds * 6));
+      }
+      rig.open?.(fingers.R, fingers.L);
+      const striking = gesture?.kind === "strike" || gesture?.kind === "cast";
+      if (state.windup || striking) feel("effort", MOOD_SECONDS.effort);
+      moodLeft -= seconds;
+      if (moodLeft <= 0) mood = state.mood ?? null;
+      rig.sync?.(seconds, state.down || (state.asleep ?? false) || needs.shut === true, mood);
       root.updateWorldMatrix(true, false);
       inverse.copy(root.matrixWorld).invert();
+      if (bowstring) {
+        // The fingers reach for it, draw, and let go all at once.
+        const t = state.windup && armed ? state.windup.t : 0;
+        const want = Math.min(1, Math.max(0, (t - 0.12) / 0.25));
+        pulled = want === 0 ? 0 : fresh ? want : pulled + (want - pulled) * k;
+        bowstring.group.updateWorldMatrix(true, false);
+        bowstring.string.draw(
+          bowstring.group.worldToLocal(handAt("R", spot).applyMatrix4(root.matrixWorld)),
+          pulled,
+          t > 0.06,
+        );
+      }
       carryTorch(!state.guard && !state.free, needs.handsFree === true, fresh ? 10 : seconds);
       carryTrinket(state.guard || state.down ? undefined : needs.holds, seconds);
 
-      if (flash) {
-        flash.left -= seconds;
-        tint.w = Math.max(0, flash.left / flash.seconds) * 0.75;
-        if (flash.left <= 0) flash = null;
+      // The eyes of the dead go out.
+      const dead = monster && state.down;
+      lit.value += ((dead ? 0 : 1) - lit.value) * (fresh ? 1 : Math.min(1, seconds * 5));
+
+      sinceFlat += seconds;
+      if (hurt) {
+        const look = struckLook(hurt.age, hurt.hit);
+        hurt.age += seconds;
+        flat.value = look?.flat && hurt.flat ? 1 : 0;
+        edge.value.w = look?.edge ?? 0;
+        for (const mesh of edges) mesh.visible = look !== null;
+        if (!look) hurt = null;
       }
       fade.value += ((state.fade ?? 1) - fade.value) * (fresh ? 1 : Math.min(1, seconds * 7));
+      (ground.shadow.material as MeshBasicMaterial).opacity =
+        0.62 * fade.value * (state.down ? 0 : 1);
+      ground.glow.visible = armed === true && !state.down;
+      (ground.glow.material as MeshBasicMaterial).opacity =
+        (0.1 + 0.012 * Math.sin(time * 2.3)) * fade.value;
       fresh = false;
     },
 
@@ -466,15 +796,29 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       gesture = { kind, t: 0, seconds: seconds ?? GESTURE_SECONDS[kind] };
     },
 
-    flash(color, seconds) {
-      tint.set(((color >> 16) & 255) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255, 0.75);
-      flash = { left: seconds, seconds };
+    struck(hit) {
+      if (!hit.healed) {
+        const from = hit.from === undefined || angle === null ? 0 : hit.from - angle;
+        blow = { ahead: Math.cos(from), left: -Math.sin(from), hard: hit.heavy ? 1.3 : 1 };
+      }
+      edgeColor.set(hit.color);
+      edge.value.set(edgeColor.r, edgeColor.g, edgeColor.b, 0);
+      // Struck again and again, it does not flicker: only the edge starts anew.
+      const again = sinceFlat < FLAT_APART;
+      if (!again) sinceFlat = 0;
+      hurt = { hit, age: 0, flat: !again };
+      const feeling = hit.healed ? "pleased" : "hurt";
+      feel(feeling, MOOD_SECONDS[feeling]);
     },
 
     reset() {
-      last = angle = doing = gesture = flash = null;
-      stride = pace = since = rising = planted = 0;
-      tint.w = 0;
+      mood = null;
+      last = angle = doing = gesture = hurt = null;
+      blow = fall = undefined;
+      sinceFlat = Infinity;
+      flat.value = 0;
+      for (const mesh of edges) mesh.visible = false;
+      stride = pace = aside = turning = since = rising = planted = 0;
       dropTrinket();
       fresh = true;
     },
@@ -485,8 +829,16 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       return out.set(0, 0, 0.46).applyMatrix4(torch.matrixWorld);
     },
 
+    magic(out) {
+      const at = held.find((h) => h.floats)?.group ?? bone("handL");
+      if (!at?.parent) return null;
+      at.updateWorldMatrix(true, false);
+      return out.setFromMatrixPosition(at.matrixWorld);
+    },
+
     dispose() {
       gone = true;
+      ground.dispose();
       dropTrinket();
       root.removeFromParent();
       torch?.traverse((o) => {

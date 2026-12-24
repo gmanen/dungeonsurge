@@ -21,10 +21,10 @@ import type { FigureSpec } from "../scene/appearance.ts";
 import { createFigure, type Figure } from "../scene/figure.ts";
 import { ACTIVITIES, activityOf, type Activity } from "../scene/idles.ts";
 import { ELEVATION } from "../scene/iso.ts";
+import type { Mood } from "../scene/models/kit.ts";
 import type { FigureInk } from "../scene/rig.ts";
 import { createShaft } from "../scene/lamplight.ts";
 import { createFogField } from "../scene/shade.ts";
-import { toonSteps } from "../scene/textures.ts";
 
 export type Shot = "face" | "body" | "game";
 export type Act = "stand" | "guard" | "walk" | "run" | Activity;
@@ -34,6 +34,8 @@ export interface WardrobeView {
   show(spec: FigureSpec): void;
   shot: Shot;
   act: Act;
+  /** What the face shows, where the character has a face for it. */
+  mood: Mood | null;
   /** Radians, 0 facing the camera. */
   turn: number;
   /** Turns by itself. */
@@ -65,7 +67,11 @@ const SHOTS: Record<Shot, { at: number; far: number; pitch: number }> = {
 };
 
 export function createWardrobeView(): WardrobeView {
-  const renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  const renderer = new WebGLRenderer({
+    stencil: true,
+    antialias: true,
+    preserveDrawingBuffer: true,
+  });
   renderer.toneMapping = NeutralToneMapping;
   renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true;
@@ -95,7 +101,7 @@ export function createWardrobeView(): WardrobeView {
   stone.receiveShadow = true;
   scene.add(stone);
 
-  const ink: FigureInk = { steps: toonSteps(), fog: createFogField(createShaft()) };
+  const ink: FigureInk = { fog: createFogField(createShaft()) };
   let figure: Figure | null = null;
   /** The next one, not shown before all its parts are there. */
   let next: Figure | null = null;
@@ -107,6 +113,7 @@ export function createWardrobeView(): WardrobeView {
     canvas,
     shot: "body",
     act: "stand",
+    mood: null,
     turn: 0.35,
     spin: false,
     show(spec) {
@@ -149,6 +156,7 @@ export function createWardrobeView(): WardrobeView {
         // The torch is there when something is done with it, or beside it.
         free: !activityOf(view.act),
         doing: activityOf(view.act),
+        mood: view.mood,
         down: false,
       },
       seconds,

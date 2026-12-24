@@ -1,4 +1,5 @@
 /** Four legs and more: the rat and the spider. Built facing +z, like the rest. */
+import { BufferAttribute, MathUtils, type BufferGeometry } from "three";
 import type { FigureSpec } from "../appearance.ts";
 import { RigBuilder, type FigureInk, type Rig } from "../rig.ts";
 import { ball, bend, box, cone, limb, scatter } from "../shapes.ts";
@@ -22,10 +23,12 @@ export function buildRat(spec: FigureSpec, ink: FigureInk): Rig {
 
   b.add(
     "body",
-    bend(ball(0.3, 16), (v) => {
+    bend(ball(0.3, 24), (v) => {
+      // Heavier behind, without a step on the way: the shade runs along it in one curve.
+      const back = Math.min(1, Math.max(0, 0.5 - v.z / 0.5));
+      v.x *= 1 + 0.1 * back;
+      v.y *= 1 + 0.08 * back;
       v.z *= 1.65;
-      if (v.z < 0) v.x *= 1.1;
-      if (v.z < 0) v.y *= 1.08;
     }),
     main,
   );
@@ -56,7 +59,7 @@ export function buildRat(spec: FigureSpec, ink: FigureInk): Rig {
       scale: [0.9, 1, 0.3],
       turn: [0, x * 0.5, 0],
     });
-    b.add("head", ball(0.032, 8), "#ff4030", { at: [x * 0.105, 0.05, 0.17], glow: 0.9 });
+    b.add("head", ball(0.026, 8), "#b03a2e", { at: [x * 0.105, 0.05, 0.17], glow: 0.5 });
     b.add("head", box(0.018, 0.07, 0.012), "#f4ecd0", { at: [x * 0.014, -0.11, 0.31] });
     for (let i = 0; i < 2; i++)
       b.add("head", box(0.2, 0.006, 0.006), "#2a2220", {
@@ -86,11 +89,23 @@ export function buildRat(spec: FigureSpec, ink: FigureInk): Rig {
         turn: [Math.PI / 2, 0, 0],
       });
   }
-  return b.build(ink);
+  return b.build(ink, "monster");
 }
 
 /** Leg pairs of the spider, front to back: how each splays. */
 export const SPIDER_SPLAY = [0.95, 0.35, -0.3, -0.9] as const;
+
+/** The spider's eyes. */
+const VIOLET = "#9a8cc0";
+
+/** A dark back whose edge, as seen from above, is lighter: in a pack each one keeps its outline. */
+function pale(back: BufferGeometry, r: number): BufferGeometry {
+  const p = back.getAttribute("position");
+  const shade = new Float32Array(p.count);
+  for (let i = 0; i < p.count; i++)
+    shade[i] = 1 + 1.3 * MathUtils.smoothstep(0.42 - p.getY(i) / r, 0, 0.16);
+  return back.setAttribute("shade", new BufferAttribute(shade, 1));
+}
 
 export function buildSpider(spec: FigureSpec, ink: FigureInk): Rig {
   const b = new RigBuilder();
@@ -106,8 +121,11 @@ export function buildSpider(spec: FigureSpec, ink: FigureInk): Rig {
       b.bone(`hip${s}${i}`, "body", x * 0.14, 0, 0.13 - i * 0.09);
       b.bone(`knee${s}${i}`, `hip${s}${i}`, x * 0.42, 0, 0);
     }
-  b.add("body", ball(0.2, 12), main, { scale: [1, 0.72, 1.1] });
-  b.add("abdomen", ball(0.34, 16), main, { at: [0, 0.08, -0.32], scale: [0.95, 0.85, 1.15] });
+  b.add("body", pale(ball(0.2, 24), 0.2), main, { scale: [1, 0.72, 1.1] });
+  b.add("abdomen", pale(ball(0.34, 34), 0.34), main, {
+    at: [0, 0.08, -0.32],
+    scale: [0.95, 0.85, 1.15],
+  });
   for (let i = 0; i < 3; i++)
     b.add("abdomen", ball(0.1, 8), trim, {
       at: [0, 0.345 - i * 0.03, -0.18 - i * 0.16],
@@ -129,10 +147,10 @@ export function buildSpider(spec: FigureSpec, ink: FigureInk): Rig {
   }
   b.add("head", ball(0.14, 12), main, { at: [0, 0, 0.06], scale: [1.1, 0.85, 1] });
   for (const x of [-1, 1]) {
-    b.add("head", ball(0.034, 8), spec.skin, { at: [x * 0.05, 0.055, 0.175], glow: 1 });
-    b.add("head", ball(0.022, 7), spec.skin, { at: [x * 0.1, 0.075, 0.13], glow: 1 });
-    b.add("head", ball(0.018, 7), spec.skin, { at: [x * 0.03, 0.1, 0.14], glow: 1 });
-    b.add("head", limb(0.04, 0.03, 0.08, 7), trim, { at: [x * 0.05, -0.05, 0.16] });
+    b.add("head", ball(0.03, 8), VIOLET, { at: [x * 0.05, 0.055, 0.175], glow: 0.55 });
+    b.add("head", ball(0.02, 7), VIOLET, { at: [x * 0.1, 0.075, 0.13], glow: 0.55 });
+    b.add("head", ball(0.016, 7), VIOLET, { at: [x * 0.03, 0.1, 0.14], glow: 0.55 });
+    b.add("head", limb(0.04, 0.03, 0.08, 7), spec.skin, { at: [x * 0.05, -0.05, 0.16] });
     b.add("head", cone(0.022, 0.12, 5), "#e8d8c0", {
       at: [x * 0.045, -0.17, 0.17],
       turn: [Math.PI, 0, 0],
@@ -147,5 +165,5 @@ export function buildSpider(spec: FigureSpec, ink: FigureInk): Rig {
       b.add(`knee${s}${i}`, ball(0.038, 6), trim);
       b.add(`knee${s}${i}`, limb(0.03, 0.007, 0.74, 6), main);
     }
-  return b.build(ink);
+  return b.build(ink, "monster");
 }

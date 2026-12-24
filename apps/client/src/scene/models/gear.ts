@@ -3,10 +3,23 @@
  * the data uses (`items[].model`, `monsters[].figure.gear`). Each is built
  * with its grip at the origin and pointing along +z, its flat facing up.
  */
-import type { Group } from "three";
+import { BoxGeometry, Vector3, type Group } from "three";
 import type { Trinket } from "../idles.ts";
-import { PropBuilder, type FigureMaterials } from "../rig.ts";
-import { ball, bend, box, cone, limb, put, ring, tube, turned } from "../shapes.ts";
+import { PropBuilder, type FigureMaterials, type Paint } from "../rig.ts";
+import {
+  ball,
+  bend,
+  box,
+  cone,
+  gem,
+  limb,
+  loft,
+  put,
+  ring,
+  tube,
+  turned,
+  type Triple,
+} from "../shapes.ts";
 
 /** How a weapon is used: which strike the figure makes with it. */
 export type StrikeStyle = "slash" | "thrust" | "heavy" | "shoot" | "magic" | "claw";
@@ -17,30 +30,73 @@ export interface HeldModel {
   both?: boolean;
   /** Weapons: how it strikes. Shields and orbs have none. */
   style?: StrikeStyle;
+  /** It hangs in the air over the open hand. */
+  floats?: boolean;
   /** Where it goes while exploring. */
   stow: "belt" | "back";
   build(p: PropBuilder, trim: string): void;
+  /** Bows: how far each end is from the grip. */
+  strung?: number;
 }
 
-const STEEL = "#c3cad6";
-const DARK_STEEL = "#7d8696";
+const STEEL = "#6a7078";
+const DARK_STEEL = "#545a62";
+/** The ground edge of a blade. */
+const BRIGHT = "#8d99a3";
 const WOOD = "#7a5230";
+const DARK_WOOD = "#3d2618";
 const LEATHER = "#4a3020";
 const GOLD = "#d9a63c";
+/** Stones set in weapons, as in the outfits (tools/kit/outfits.py). */
+const STONE = "#35a89a";
 
 /** Along +z: three.js cylinders and cones point up. */
 const FORWARD = [Math.PI / 2, 0, 0] as const;
 
+/** Iron that has lain in a grave. */
+const GRAVE_IRON = "#5c5a58";
+const RUST = "#5e3d2b";
+const DEEP_RUST = "#432a20";
+const OLD_WOOD = "#5b4a38";
+
+const METALS: ReadonlySet<Paint> = new Set([STEEL, DARK_STEEL, GOLD, BRIGHT, GRAVE_IRON]);
+
+/**
+ * A double-edged blade along +z: ground from a flat middle to thin edges, a
+ * groove down its first two thirds, widest above the guard, a long point.
+ * The groove is shallow: the outline of a wall turned from the camera shows
+ * through its edge as a row of dots.
+ */
 function blade(p: PropBuilder, length: number, width: number, from: number): void {
-  const shape = bend(box(width, 0.022, length), (v) => {
-    // Tapers to a point, thin at the edges.
-    const t = v.z / length + 0.5;
-    if (t > 0.5) v.x *= 0.12;
-  });
-  p.add(shape, STEEL, { at: [0, 0, from + length / 2] });
-  p.add(box(width * 0.24, 0.034, length * 0.72), "#e9edf4", {
-    at: [0, 0, from + length * 0.36],
-  });
+  const w = width / 2;
+  const deep = Math.min(0.015, width * 0.17);
+  const at = (t: number, k: number, groove: number): Triple[] => {
+    const z = from + length * t;
+    const x = [-w, -w * 0.5, -w * 0.18, w * 0.18, w * 0.5, w].map((v) => v * k);
+    const d = deep * (0.35 + 0.65 * k);
+    const y = [0, d, d * groove, d * groove, d, 0];
+    const top = x.map((v, i): Triple => [v, y[i] as number, z]);
+    return [
+      ...top,
+      ...top
+        .slice(1, -1)
+        .reverse()
+        .map(([a, b, c]): Triple => [a, -b, c]),
+    ];
+  };
+  p.add(
+    loft([
+      at(0, 0.82, 0.8),
+      at(0.05, 1, 0.8),
+      at(0.4, 0.9, 0.8),
+      at(0.7, 0.81, 0.8),
+      at(0.74, 0.79, 1),
+      at(0.82, 0.74, 1),
+      at(0.92, 0.45, 1),
+      at(1, 0.02, 1),
+    ]),
+    STEEL,
+  );
 }
 
 function bow(p: PropBuilder, half: number, trim: string): void {
@@ -61,28 +117,444 @@ function bow(p: PropBuilder, half: number, trim: string): void {
     });
   }
   p.add(tube(0.032, 0.032, 0.14, 8), trim, { turn: FORWARD });
-  p.add(tube(0.005, 0.005, half * 2, 4), "#efe8d8", { at: [0, depth, 0], turn: FORWARD });
+}
+
+/** A blade that rust and other blades have eaten into, on both edges. */
+function chipped(p: PropBuilder): void {
+  // Along it: how far it reaches to either side.
+  const edge: ReadonlyArray<readonly [z: number, left: number, right: number]> = [
+    [0.09, 0.05, 0.05],
+    [0.2, 0.055, 0.052],
+    [0.225, 0.054, 0.034],
+    [0.255, 0.054, 0.05],
+    [0.36, 0.053, 0.052],
+    [0.385, 0.036, 0.052],
+    [0.4, 0.03, 0.051],
+    [0.43, 0.05, 0.051],
+    [0.52, 0.05, 0.05],
+    [0.54, 0.05, 0.03],
+    [0.575, 0.05, 0.026],
+    [0.6, 0.049, 0.045],
+    [0.7, 0.046, 0.043],
+    [0.715, 0.034, 0.042],
+    [0.74, 0.042, 0.04],
+    [0.82, 0.02, 0.03],
+    // Its point is broken off.
+    [0.845, 0.004, 0.024],
+  ];
+  p.add(
+    loft(
+      edge.map(([z, left, right]) => {
+        const flat = 0.013;
+        return [
+          [-left, 0, z],
+          [-left * 0.45, flat, z],
+          [right * 0.45, flat, z],
+          [right, 0, z],
+          [right * 0.45, -flat, z],
+          [-left * 0.45, -flat, z],
+        ];
+      }),
+    ),
+    GRAVE_IRON,
+  );
+  // Both edges are worn bright, so that the blade shows against a dark floor when the arm goes up.
+  for (const side of [-1, 1])
+    p.add(
+      loft(
+        edge.map(([z, left, right]) => {
+          const reach = side < 0 ? left : right;
+          const inner = reach * 0.74;
+          return [
+            [side * (reach + 0.002), 0, z],
+            [side * inner, 0.0085, z],
+            [side * inner, -0.0085, z],
+          ];
+        }),
+      ),
+      "#bcc2c6",
+      { line: false },
+    );
+  // Rust has run along it in uneven streaks, from the guard and from the notches.
+  for (const [x, z, half, long] of [
+    [-0.012, 0.095, 0.011, 0.2],
+    [0.013, 0.1, 0.008, 0.12],
+    [0.012, 0.25, 0.007, 0.15],
+    [-0.008, 0.39, 0.009, 0.17],
+    [0.009, 0.55, 0.01, 0.16],
+    [-0.004, 0.7, 0.006, 0.09],
+  ] as const) {
+    const streak = (k: number, high: number, share: number) =>
+      loft(
+        [0, 0.12, 0.35, 0.6, 0.82, 1].map((t, i) => {
+          const w = half * k * ([0.7, 1, 0.6, 0.72, 0.3, 0.02][i] as number);
+          const at = x + Math.sin(z * 40 + i * 1.9) * half * 0.3;
+          const along = z + long * share * t;
+          return [
+            [at - w, high, along],
+            [at + w, high, along],
+            [at + w, -high, along],
+            [at - w, -high, along],
+          ];
+        }),
+      );
+    p.add(streak(1, 0.0138, 1), RUST, { line: false });
+    p.add(streak(0.45, 0.0146, 0.6), DEEP_RUST, { line: false });
+  }
+}
+
+/** What is left of a round shield: six boards, two of them hacked short, and pieces of the rim. */
+function wreck(p: PropBuilder): void {
+  const r = 0.33;
+  const wide = 0.108;
+  // How far up and down each board still goes, and its colour.
+  const boards = [
+    [1, 1, "#483b2c"],
+    [1, 0.62, "#403425"],
+    [1, 1, "#504033"],
+    [0.74, 1, "#443729"],
+    [0.36, 1, "#4c3d2f"],
+    [0.5, 1, "#3e3226"],
+  ] as const;
+  boards.forEach(([high, low, colour], i) => {
+    const x = (i - 2.5) * wide;
+    const board = bend(new BoxGeometry(wide - 0.007, 0.036, 1, 4, 1, 1), (v) => {
+      const up = v.z > 0;
+      const reach = up ? high : low;
+      const round = Math.sqrt(Math.max(0.001, r * r - (x + v.x) ** 2));
+      const jag = reach < 1 ? Math.sin((x + v.x) * 95 + i) * 0.028 : 0;
+      v.z = (up ? 1 : -1) * Math.min(round, reach * r + jag);
+      v.y -= 0.05 * (1 - ((x + v.x) / r) ** 2) - Math.sin(i * 1.7) * 0.004;
+    });
+    p.add(board, colour, { at: [x, 0, 0] });
+    const y = -0.0195 - 0.05 * (1 - (x / r) ** 2) + Math.sin(i * 1.7) * 0.004;
+    for (const [dx, from, to] of [
+      [-0.026, -0.2, 0.1],
+      [0.02, -0.24, -0.02],
+    ] as const)
+      p.add(new BoxGeometry(0.005, 0.004, to - from), DARK_WOOD, {
+        at: [x + dx * (i % 2 ? 1 : -1), y, (from + to) / 2],
+        line: false,
+      });
+  });
+  // The iron rim, where it still holds. Angles from the top, over its left.
+  for (const [from, to] of [
+    [-3.35, -1.5],
+    [-1.28, -0.2],
+    [1.75, 2.75],
+  ] as const) {
+    const n = Math.max(3, Math.round((to - from) / 0.2));
+    p.add(
+      loft(
+        Array.from({ length: n + 1 }, (_, i): Triple[] => {
+          const a = from + ((to - from) * i) / n;
+          const at = (k: number, y: number): Triple => [Math.sin(a) * k, y, Math.cos(a) * k];
+          return [
+            at(r - 0.034, -0.032),
+            at(r + 0.014, -0.022),
+            at(r + 0.014, 0.022),
+            at(r - 0.034, 0.024),
+          ];
+        }),
+      ),
+      GRAVE_IRON,
+    );
+    for (let a = from + 0.15; a < to; a += 0.42)
+      p.add(ball(0.0125, 7), RUST, {
+        at: [Math.sin(a) * (r - 0.012), -0.03, Math.cos(a) * (r - 0.012)],
+        line: false,
+      });
+  }
+  // A band of iron across, and a dented boss.
+  p.add(
+    bend(new BoxGeometry(0.6, 0.012, 0.05, 10, 1, 1), (v) => {
+      v.y -= 0.022 + 0.05 * (1 - (v.x / r) ** 2);
+    }),
+    RUST,
+    { at: [0, 0, -0.1] },
+  );
+  p.add(ball(0.082, 16), GRAVE_IRON, { at: [0, -0.066, 0], scale: [1, 0.62, 1] });
+  p.add(box(0.5, 0.03, 0.05), DARK_WOOD, { at: [0, 0.03, 0] });
+}
+
+/** A branch that grew crooked, on it a cage of ribs, in that a cold flame. */
+function graveStaff(p: PropBuilder): void {
+  const path: ReadonlyArray<readonly [x: number, z: number, r: number]> = [
+    [0.01, -0.76, 0.02],
+    [0.035, -0.55, 0.024],
+    [-0.012, -0.3, 0.023],
+    [0, -0.08, 0.022],
+    [0, 0.08, 0.022],
+    [0.03, 0.3, 0.025],
+    [-0.015, 0.52, 0.024],
+    [0.02, 0.66, 0.032],
+    [0, 0.74, 0.046],
+  ];
+  p.add(
+    loft(
+      path.map(([x, z, r]) =>
+        Array.from({ length: 8 }, (_, i): Triple => {
+          const a = (i / 8) * Math.PI * 2 + z;
+          const k = r * (i % 2 ? 1.08 : 0.94);
+          return [x + Math.cos(a) * k, Math.sin(a) * k, z];
+        }),
+      ),
+      true,
+    ),
+    OLD_WOOD,
+  );
+  p.add(cone(0.016, 0.13, 6), OLD_WOOD, { at: [0.06, 0.01, 0.4], turn: [Math.PI / 2, 0, -0.75] });
+  p.add(cone(0.014, 0.1, 6), OLD_WOOD, { at: [-0.05, -0.01, 0.57], turn: [Math.PI / 2, 0, 0.8] });
+  for (const z of [0.12, 0.15, 0.18]) p.add(ring(0.026, 0.007, 10), LEATHER, { at: [0.004, 0, z] });
+  const bone = "#a89f86";
+  const bar = (points: readonly Triple[], r: number) =>
+    points.slice(1).forEach((to, i) => {
+      const from = new Vector3(...(points[i] as Triple));
+      const way = new Vector3(...to).sub(from);
+      const mid = from.clone().addScaledVector(way, 0.5);
+      p.add(tube(r, r, way.length() * 1.12, 6), bone, {
+        at: [mid.x, mid.y, mid.z],
+        turn: [Math.atan2(way.z, way.y), 0, -Math.asin(way.x / way.length())],
+      });
+    });
+  // Five ribs that close over the flame, one of them snapped.
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 + 0.4;
+    const along: ReadonlyArray<readonly [number, number]> = [
+      [0.03, 0.74],
+      [0.09, 0.79],
+      [0.112, 0.87],
+      [0.092, 0.95],
+      [0.045, 1.01],
+    ];
+    bar(
+      along
+        .slice(0, i === 2 ? 3 : 5)
+        .map(([r, z]): Triple => [Math.cos(a) * r, Math.sin(a) * r, z]),
+      0.0115,
+    );
+  }
+  // The flame: three tongues of it, white in the middle.
+  const tongue = (r: number, long: number) =>
+    turned(
+      [
+        [0.001, -0.3 * long],
+        [0.7 * r, -0.2 * long],
+        [r, 0],
+        [0.82 * r, 0.22 * long],
+        [0.4 * r, 0.5 * long],
+        [0.001, 0.78 * long],
+      ],
+      14,
+    );
+  for (const [x, y, z, r, long, lean] of [
+    [0, 0, 0.86, 0.066, 0.24, 0.06],
+    [0.03, 0.014, 0.9, 0.036, 0.23, -0.2],
+    [-0.03, -0.014, 0.88, 0.034, 0.17, 0.28],
+  ] as const)
+    p.add(tongue(r, long), "#4fd8bd", {
+      at: [x, y, z],
+      turn: [Math.PI / 2, 0, lean],
+      glow: 1,
+      line: false,
+    });
+  p.add(tongue(0.045, 0.15), "#dffff6", {
+    at: [0, -0.03, 0.85],
+    turn: FORWARD,
+    glow: 1,
+    line: false,
+  });
+}
+
+/** What bends in a bow: its string, in two halves, and the arrow on it. */
+export interface Bowstring {
+  /** `hand`: where the fingers are, in the bow's own space. `held`: how firmly they have the string, 0 to 1. `arrow`: one is on it. */
+  draw(hand: Vector3, held: number, arrow: boolean): void;
+}
+
+function strung(group: Group, half: number, materials: FigureMaterials): Bowstring {
+  const wood = group.children.slice();
+  const depth = half * 0.42;
+  const thread = () => {
+    const p = new PropBuilder();
+    // One long, to be stretched.
+    p.add(tube(0.005, 0.005, 1, 4), "#efe8d8", { at: [0, 0, 0.5], turn: FORWARD });
+    return p.build(materials);
+  };
+  const strings = [thread(), thread()] as const;
+  const p = new PropBuilder(METALS);
+  // From the string, along +z.
+  p.add(tube(0.008, 0.008, 0.88, 6), WOOD, { at: [0, 0, 0.44], turn: FORWARD });
+  p.add(cone(0.026, 0.09, 5), STEEL, { at: [0, 0, 0.91], turn: FORWARD });
+  for (const turn of [0, Math.PI / 2])
+    p.add(box(0.062, 0.005, 0.12), "#b9b094", { at: [0, 0, 0.09], turn: [0, 0, turn] });
+  const arrow = p.build(materials);
+  group.add(...strings, arrow);
+  const nock = new Vector3();
+  const tip = new Vector3();
+  const way = new Vector3();
+  const ahead = new Vector3(0, 0, 1);
+  const string: Bowstring = {
+    draw(hand, held, nocked) {
+      nock.set(0, depth, 0).lerp(hand, held);
+      // The wood gives: its ends come back and closer together.
+      const bend = Math.min(1, Math.max(0, nock.y - depth) / half) * 0.45;
+      for (const mesh of wood) mesh.scale.set(1, 1 + bend, 1 - bend * 0.2);
+      strings.forEach((part, i) => {
+        tip.set(0, depth * (1 + bend), half * (1 - bend * 0.2) * (i ? -1 : 1));
+        way.copy(tip).sub(nock);
+        part.position.copy(nock);
+        part.scale.set(1, 1, way.length());
+        part.quaternion.setFromUnitVectors(ahead, way.normalize());
+      });
+      arrow.visible = nocked;
+      arrow.position.copy(nock);
+      // Past the grip, beside the hand that holds it.
+      arrow.quaternion.setFromUnitVectors(ahead, way.set(0, 0, 0.03).sub(nock).normalize());
+    },
+  };
+  string.draw(nock, 0, false);
+  return string;
+}
+
+/** Points round a disc that bulges to -y, `r` out from its middle. */
+function dome(radii: readonly number[], wide: number, tall: number, high: number, sides = 28) {
+  return loft(
+    radii.map((r) =>
+      Array.from({ length: sides }, (_, i): Triple => {
+        const a = (i / sides) * Math.PI * 2;
+        return [Math.sin(a) * r * wide, -high * (1 - r * r), Math.cos(a) * r * tall];
+      }),
+    ),
+    true,
+  );
 }
 
 function shield(p: PropBuilder, wide: number, tall: number, square: boolean, trim: string): void {
   // Held on the forearm: its face looks along -y... turned outwards by the hand.
-  const face = square
-    ? bend(box(wide * 2, 0.05, tall * 2), (v) => {
-        v.y += (v.x / wide) ** 2 * 0.07;
-        if (v.z < 0) v.x *= 0.62;
-      })
-    : bend(put(ball(1, 18), { scale: [wide, 0.1, tall] }), (v) => {
-        if (v.y > 0) v.y *= 0.2;
-      });
-  p.add(face, square ? DARK_STEEL : WOOD);
   if (square) {
+    const face = bend(box(wide * 2, 0.05, tall * 2), (v) => {
+      v.y += (v.x / wide) ** 2 * 0.07;
+      if (v.z < 0) v.x *= 0.62;
+    });
+    p.add(face, DARK_STEEL);
     p.add(box(wide * 0.3, 0.06, tall * 1.7), trim, { at: [0, -0.025, 0] });
     p.add(box(wide * 1.5, 0.06, tall * 0.26), trim, { at: [0, -0.01, tall * 0.35] });
-  } else {
-    p.add(ring(wide, 0.03, 20), DARK_STEEL, { turn: FORWARD });
-    p.add(ring(wide * 0.55, 0.018, 18), trim, { at: [0, -0.085, 0], turn: FORWARD });
+    p.add(ball(0.08, 10), GOLD, { at: [0, -0.05, 0], scale: [1, 0.7, 1] });
+    return;
   }
-  p.add(ball(0.08, 10), GOLD, { at: [0, square ? -0.05 : -0.1, 0], scale: [1, 0.7, 1] });
+  const high = 0.075;
+  const on = (r: number): number => -high * (1 - r * r);
+  // The boards, dark seams between them, and the back.
+  p.add(dome([0.001, 0.3, 0.6, 0.86], wide, tall, high), WOOD);
+  p.add(put(tube(wide * 0.95, wide * 0.95, 0.012, 28), { at: [0, 0.012, 0] }), DARK_WOOD);
+  for (const x of [-0.56, -0.28, 0.28, 0.56]) {
+    const long = Math.sqrt(0.8 ** 2 - x * x) * tall;
+    const seam = bend(new BoxGeometry(0.007, 0.006, long * 2, 1, 1, 8), (v) => {
+      v.y += on(Math.hypot(v.x / wide + x, v.z / tall)) - 0.001;
+    });
+    p.add(seam, DARK_WOOD, { at: [x * wide, 0, 0], line: false });
+  }
+  // A painted star with four long points and four short ones.
+  const star = Array.from({ length: 16 }, (_, i) => {
+    const a = (i / 16) * Math.PI * 2;
+    const r = i % 2 ? 0.24 : i % 4 ? 0.46 : 0.7;
+    return [Math.sin(a) * r, Math.cos(a) * r] as const;
+  });
+  const lift = (k: number, up: number) =>
+    star.map(([x, z]): Triple => [x * k * wide, on(Math.hypot(x, z) * k) - up, z * k * tall]);
+  p.add(loft([lift(0.02, 0.02), lift(0.5, 0.014), lift(1, 0.006), lift(1, -0.004)], true), trim);
+  // A broad rim of iron, turned over at its edge, with rivets; the boss in a collar of its own.
+  const rim = (r: number, y: number): Triple[] =>
+    Array.from({ length: 28 }, (_, i) => {
+      const a = (i / 28) * Math.PI * 2;
+      return [Math.sin(a) * r * wide, y, Math.cos(a) * r * tall];
+    });
+  p.add(
+    loft(
+      [
+        rim(0.83, on(0.83) + 0.004),
+        rim(0.84, on(0.84) - 0.012),
+        rim(0.95, -0.02),
+        rim(1.02, -0.004),
+        rim(1.02, 0.02),
+        rim(0.94, 0.022),
+        rim(0.83, on(0.83) + 0.004),
+      ],
+      true,
+      false,
+    ),
+    STEEL,
+  );
+  for (let i = 0; i < 8; i++) {
+    const a = ((i + 0.5) / 8) * Math.PI * 2;
+    p.add(ball(0.013, 7), GOLD, {
+      at: [Math.sin(a) * wide * 0.905, -0.029, Math.cos(a) * tall * 0.905],
+      line: false,
+    });
+  }
+  p.add(put(tube(0.075, 0.092, 0.022, 18), { at: [0, on(0) - 0.012, 0] }), STEEL);
+  p.add(ball(0.066, 16), GOLD, { at: [0, on(0) - 0.024, 0], scale: [1, 0.72, 1] });
+}
+
+/** Boards of uneven length, each with its own colour: how high and low each reaches, from the left. */
+const BOARDS = [
+  [0.4, -0.46, "#54443a"],
+  [0.45, -0.43, "#5f4d40"],
+  [0.42, -0.48, "#4b3c33"],
+  [0.46, -0.36, "#5a4a3c"],
+  [0.33, -0.44, "#504037"],
+] as const;
+
+/** How far before the fist the boards are. */
+const OUT = -0.1;
+
+/** A cellar door off its hinges: boards, two straps of iron, and the ring it was lifted by. */
+function door(p: PropBuilder, trim: string): void {
+  const wide = 0.136;
+  BOARDS.forEach(([high, low, colour], i) => {
+    const x = (i - 2) * wide;
+    const board = bend(box(wide - 0.008, 0.05, high - low), (v) => {
+      // Split and worn ends, and none of them quite flat.
+      if (Math.abs(v.z) > 0.1) v.z += Math.sin(v.x * 37 + i * 2.1) * 0.022;
+      v.y += Math.sin(i * 1.7) * 0.007;
+    });
+    p.add(board, colour, {
+      at: [x, OUT, (high + low) / 2],
+      turn: [0, Math.sin(i * 2.3) * 0.012, 0],
+    });
+    // Its grain, and a knot.
+    for (const [dx, from, to] of [
+      [-0.035, -0.26, 0.28],
+      [0.028, -0.33, 0.05],
+      [0.036, 0.12, 0.3],
+    ] as const)
+      p.add(new BoxGeometry(0.006, 0.004, to - from), DARK_WOOD, {
+        at: [x + dx * (i % 2 ? 1 : -1), OUT - 0.0265 + Math.sin(i * 1.7) * 0.007, (from + to) / 2],
+        line: false,
+      });
+  });
+  for (const z of [-0.25, 0.25]) {
+    const strap = bend(box(0.7, 0.022, 0.085), (v) => {
+      // A hinge's long tongue: broad at one side, pointed at the other.
+      if (v.x > 0) v.z *= 0.42;
+    });
+    p.add(strap, DARK_STEEL, { at: [0.005, OUT - 0.034, z], turn: [0, z * 0.12, 0] });
+    p.add(tube(0.034, 0.034, 0.13, 10), DARK_STEEL, { at: [-0.35, OUT - 0.02, z], turn: FORWARD });
+    for (const x of [-0.27, -0.13, 0.01, 0.15, 0.28])
+      p.add(ball(0.017, 7), trim, { at: [x, OUT - 0.047, z + x * -z * 0.12], line: false });
+  }
+  // Behind it, a bar for the arm.
+  p.add(box(0.62, 0.04, 0.07), DARK_WOOD, { at: [0, OUT + 0.045, 0] });
+  p.add(box(0.13, 0.02, 0.13), DARK_STEEL, {
+    at: [0.02, OUT - 0.034, 0],
+    turn: [0, Math.PI / 4, 0],
+  });
+  p.add(ball(0.026, 8), DARK_STEEL, { at: [0.02, OUT - 0.05, 0.035] });
+  p.add(ring(0.078, 0.014, 18), STEEL, {
+    at: [0.02, OUT - 0.062, -0.045],
+    turn: [Math.PI / 2, 0, 0],
+  });
 }
 
 export const HELD: Readonly<Record<string, HeldModel>> = {
@@ -91,10 +563,40 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
     style: "slash",
     stow: "belt",
     build(p, trim) {
-      blade(p, 0.72, 0.085, 0.09);
-      p.add(box(0.24, 0.04, 0.045), GOLD, { at: [0, 0, 0.08] });
-      p.add(tube(0.02, 0.022, 0.17, 7), LEATHER, { at: [0, 0, -0.01], turn: FORWARD });
-      p.add(ball(0.033, 8), trim, { at: [0, 0, -0.11] });
+      blade(p, 0.78, 0.098, 0.09);
+      // The guard: arms that sweep towards the point and end in knobs, a stone in the middle.
+      for (const m of [-1, 1]) {
+        const arm = [0, 0.045, 0.09, 0.13].map((x, i): Triple[] => {
+          const z = 0.078 + (x / 0.13) ** 2 * 0.04;
+          const w = [0.026, 0.02, 0.016, 0.019][i] as number;
+          const h = [0.022, 0.016, 0.013, 0.015][i] as number;
+          const ring: Triple[] = [
+            [x * m, h, z],
+            [x * m, 0, z + w],
+            [x * m, -h, z],
+            [x * m, 0, z - w],
+          ];
+          return m > 0 ? ring : ring.reverse();
+        });
+        p.add(loft(arm), GOLD);
+        p.add(ball(0.019, 9), GOLD, { at: [0.137 * m, 0, 0.12] });
+      }
+      p.add(ball(0.03, 10), GOLD, { at: [0, 0, 0.085], scale: [1, 1, 1.25] });
+      for (const m of [-1, 1])
+        p.add(ball(0.015, 9), STONE, {
+          at: [0, 0.023 * m, 0.088],
+          scale: [1, 0.8, 1.3],
+          line: false,
+        });
+      p.add(tube(0.017, 0.02, 0.15, 9), LEATHER, { at: [0, 0, -0.01], turn: FORWARD });
+      for (let i = 0; i < 6; i++)
+        p.add(ring(0.0195, 0.0042, 9), "#6d4a33", {
+          at: [0, 0, 0.042 - i * 0.021],
+          turn: [0, 0.3, 0],
+          line: false,
+        });
+      p.add(put(ball(0.032, 10), { scale: [1, 0.7, 1] }), GOLD, { at: [0, 0, -0.102] });
+      p.add(ball(0.017, 8), trim, { at: [0, 0, -0.128], line: false });
     },
   },
   dagger: {
@@ -129,9 +631,26 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
     style: "magic",
     stow: "belt",
     build(p, trim) {
-      p.add(tube(0.013, 0.022, 0.42, 6), WOOD, { at: [0, 0, 0.14], turn: FORWARD });
-      p.add(ball(0.05, 8), trim, { at: [0, 0, 0.38], glow: 0.9 });
-      p.add(ring(0.04, 0.012, 10), GOLD, { at: [0, 0, 0.33] });
+      // A crooked twig that has closed round a splinter of crystal.
+      const bends: Triple[] = [
+        [0, 0, -0.06],
+        [0.004, 0.002, 0.04],
+        [-0.007, 0.006, 0.1],
+        [0.009, -0.002, 0.16],
+        [0.001, 0.01, 0.21],
+      ];
+      for (let i = 1; i < bends.length; i++) {
+        const [a, b] = [bends[i - 1]!, bends[i]!];
+        const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const;
+        const long = Math.hypot(...d);
+        p.add(tube(0.0135 - i * 0.0016, 0.0155 - i * 0.0016, long + 0.01, 7), WOOD, {
+          at: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2],
+          turn: [Math.PI / 2 - Math.asin(d[1] / long), 0, -Math.atan2(d[0], d[2])],
+        });
+      }
+      p.add(tube(0.0185, 0.0185, 0.07, 8), LEATHER, { turn: FORWARD });
+      p.add(cone(0.007, 0.05, 5), WOOD, { at: [0.018, 0, 0.175], turn: [Math.PI / 2, 0, -0.9] });
+      p.add(gem(0.017), trim, { at: [0, 0.012, 0.225], scale: [0.8, 0.8, 1.5], glow: 0.7 });
     },
   },
   spear: {
@@ -177,6 +696,7 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
     style: "shoot",
     stow: "back",
     build: (p, trim) => bow(p, 0.48, trim),
+    strung: 0.48,
   },
   longbow: {
     hand: "left",
@@ -184,6 +704,7 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
     style: "shoot",
     stow: "back",
     build: (p, trim) => bow(p, 0.68, trim),
+    strung: 0.68,
   },
   staff: {
     hand: "right",
@@ -204,6 +725,72 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
     stow: "back",
     build: (p, trim) => shield(p, 0.3, 0.3, false, trim),
   },
+  "cellar-door": {
+    hand: "left",
+    stow: "back",
+    build: door,
+  },
+  "chipped-sword": {
+    hand: "right",
+    style: "slash",
+    stow: "belt",
+    build(p) {
+      chipped(p);
+      // The guard: an iron bar, one end bent by a blow.
+      p.add(
+        bend(new BoxGeometry(0.25, 0.026, 0.034, 6, 1, 1), (v) => {
+          if (v.x > 0.06) v.z += (v.x - 0.06) * 0.7;
+        }),
+        RUST,
+        { at: [0, 0, 0.08] },
+      );
+      p.add(tube(0.016, 0.018, 0.16, 8), LEATHER, { at: [0, 0, -0.01], turn: FORWARD });
+      for (let i = 0; i < 4; i++)
+        p.add(ring(0.0185, 0.005, 9), "#7d745c", { at: [0, 0, 0.04 - i * 0.03], line: false });
+      p.add(ball(0.03, 9), GRAVE_IRON, { at: [0, 0, -0.1], scale: [1, 0.7, 1] });
+    },
+  },
+  "broken-shield": { hand: "left", stow: "back", build: wreck },
+  "grave-staff": { hand: "right", style: "magic", stow: "back", build: graveStaff },
+  /** The leg of a table, with what held it on. */
+  "nailed-club": {
+    hand: "right",
+    style: "slash",
+    stow: "belt",
+    build(p) {
+      p.add(
+        turned(
+          [
+            [0.024, -0.14],
+            [0.03, -0.12],
+            [0.021, -0.07],
+            [0.021, 0.08],
+            [0.036, 0.13],
+            [0.026, 0.16],
+            [0.034, 0.24],
+            [0.056, 0.36],
+            [0.062, 0.44],
+            [0.045, 0.5],
+            [0.066, 0.53],
+            [0.068, 0.6],
+            [0.04, 0.63],
+          ],
+          12,
+        ),
+        "#5a4432",
+        { turn: FORWARD },
+      );
+      for (const z of [0.4, 0.46])
+        p.add(tube(0.066, 0.066, 0.022, 12), DARK_STEEL, { at: [0, 0, z], turn: FORWARD });
+      for (let i = 0; i < 7; i++) {
+        const a = i * 2.4;
+        p.add(cone(0.013, 0.12, 5), STEEL, {
+          at: [Math.sin(a) * 0.095, Math.cos(a) * 0.095, 0.37 + (i % 4) * 0.066],
+          turn: [0, 0, -a],
+        });
+      }
+    },
+  },
   "tower-shield": {
     hand: "left",
     stow: "back",
@@ -211,27 +798,39 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
   },
   orb: {
     hand: "left",
+    floats: true,
     stow: "belt",
     build(p, trim) {
-      p.add(ball(0.1, 12), trim, { at: [0, 0, 0.1], glow: 0.9 });
-      p.add(ring(0.115, 0.014, 14), GOLD, { at: [0, 0, 0.1], turn: [0.5, 0.4, 0] });
+      p.add(ball(0.05, 22), "#8fbccd", { glow: 0.4 });
+      // Light gathers in its middle.
+      p.add(ball(0.0512, 22), "#e2f6fa", {
+        at: [-0.006, 0.004, 0],
+        scale: [0.9, 0.66, 0.9],
+        glow: 0.95,
+        line: false,
+      });
     },
   },
 };
 
 export const isHeld = (model: string): boolean => model in HELD;
 
-export function buildHeld(model: string, trim: string, materials: FigureMaterials): Group | null {
+export function buildHeld(
+  model: string,
+  trim: string,
+  materials: FigureMaterials,
+): { group: Group; string: Bowstring | null } | null {
   const held = HELD[model];
   if (!held) return null;
-  const p = new PropBuilder();
+  const p = new PropBuilder(METALS);
   held.build(p, trim);
-  return p.build(materials);
+  const group = p.build(materials);
+  return { group, string: held.strung ? strung(group, held.strung, materials) : null };
 }
 
 /** The torch every explorer carries: light is how the party sees. */
 export function buildTorch(materials: FigureMaterials): Group {
-  const p = new PropBuilder();
+  const p = new PropBuilder(METALS);
   p.add(limb(0.032, 0.02, 0.5, 7), WOOD, { at: [0, 0, 0.34], turn: [Math.PI / 2, 0, 0] });
   p.add(
     turned(
@@ -255,7 +854,7 @@ export function buildTorch(materials: FigureMaterials): Group {
 
 /** Small things companions have in their hands at rest. A book lies open, its pages up, its top towards +z. */
 export function buildTrinket(what: Trinket, materials: FigureMaterials): Group {
-  const p = new PropBuilder();
+  const p = new PropBuilder(METALS);
   if (what === "pebble") p.add(ball(0.045, 7), "#a9a3ad", { scale: [1, 0.8, 1.15] });
   else if (what === "curio") {
     p.add(ball(0.05, 9), "#5fb8c4", { at: [0, 0.05, 0], glow: 0.35 });

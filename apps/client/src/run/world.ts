@@ -65,7 +65,8 @@ export interface WorldView {
   close(): void;
 }
 
-const memberKey = (member: number): string => `member:${member}`;
+/** The stage's name for a party member's figure. */
+export const memberKey = (member: number): string => `member:${member}`;
 const monsterKey = (group: string, monster: number): string => `monster:${group}:${monster}`;
 
 /** The figures a fight's units already have in the dungeon. */

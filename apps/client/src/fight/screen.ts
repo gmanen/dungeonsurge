@@ -8,6 +8,7 @@ import type { Mixer } from "../audio/mixer.ts";
 import { h, replace } from "../dom.ts";
 import { arenaZoom } from "../scene/iso.ts";
 import type { FightChoice } from "../setup/model.ts";
+import { createCard, partyOf } from "./cards.ts";
 import { endScreen } from "./end.ts";
 import { encounterFight, startFight, type Fight } from "./fight.ts";
 import { isPauseKey } from "./input.ts";
@@ -55,7 +56,12 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
   const party: readonly CharacterBuild[] = choice.party;
 
   const host = h("div", { class: "arena-host" });
-  const view = createFightView({ content, renderer, mixer, host, fight, party });
+  const cards = new Map(
+    Object.values(units)
+      .filter((u) => u.team === "players")
+      .map((u) => [u.id, createCard(u.name, u.role === "leader")]),
+  );
+  const view = createFightView({ content, renderer, mixer, host, fight, party, cards });
   const clock = h("span", { class: "fight-clock" }, "0:00");
   const pause = createPausePanel({
     mixer,
@@ -70,10 +76,10 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
     h("button", { attrs: { type: "button", tabindex: -1, "data-fight": id }, on: { click } }, text);
   const element = h(
     "div",
-    { class: "fight-screen" },
+    { class: "play fight-screen" },
     host,
     view.flash,
-    view.party,
+    partyOf(cards.values()),
     h(
       "div",
       { class: "fight-top" },
@@ -102,6 +108,7 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
   let ended = false;
   const stopFrames = renderer.onFrame((deltaMs) => {
     view.frame(deltaMs);
+    for (const [id, card] of cards) card.face(stage, `unit:${id}`, id);
     const at = view.leaderPoint();
     const ease = 1 - Math.exp(-deltaMs / 160);
     eye.x += (at.x * FOLLOW - eye.x) * ease;

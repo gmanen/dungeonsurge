@@ -20,6 +20,11 @@ export const MonsterSchema = z.strictObject({
     skin: Color,
     colors: FigureColorsSchema,
     gear: z.array(Id),
+    /** A file of models and which of them it is, "goblins:scout": shown in place of the body built from the rest. */
+    model: z
+      .string()
+      .regex(/^[a-z-]+:[a-z-]+$/)
+      .optional(),
   }),
   level: PositiveInt,
   /** Must list every stat in stats.json. */

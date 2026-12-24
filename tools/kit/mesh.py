@@ -87,18 +87,26 @@ def turn(axis, angle):
 
 
 class Ink:
-    """A colour of its own ("#rrggbb"), or a dye the game fills in: 0, 1 or 2 with a shade.
+    """A colour of its own ("#rrggbb"), or a dye the game fills in: 0, 1 or 2 with a shade,
+    or 3 (trousers) or 4 (boots), which the mask says with two of its colours at once (see `kit.ts`).
 
     A dye's shade 200 is the dye itself; darker is shadow, lighter goes to white.
+    How see-through the mask is says what stuff it is: not at all cloth, half
+    the colours in `LEATHERS`, wholly those in `METALS`.
     """
 
     def __init__(self, what, shade=200):
         if isinstance(what, str):
             self.rgb = tuple(int(what[i : i + 2], 16) for i in (1, 3, 5))
-            self.mask = (0, 0, 0)
+            self.mask = (0, 0, 0, 0 if what in METALS else 128 if what in LEATHERS else 255)
         else:
             self.rgb = (shade,) * 3
-            self.mask = tuple(255 if k == what else 0 for k in range(3))
+            on = {3: (0, 1), 4: (1, 2)}.get(what, (what,))
+            self.mask = (*(255 if k in on else 0 for k in range(3)), 255)
+
+
+# Paints that the game's shader treats as metal and as leather.
+METALS, LEATHERS = set(), set()
 
 
 def ink(x):
@@ -114,7 +122,7 @@ class Patch:
         self.x = self.y = 0
         self.w, self.h = w, h
         self.rgb = Image.new("RGB", (w, h), (200, 200, 200))
-        self.mask = Image.new("RGB", (w, h))
+        self.mask = Image.new("RGBA", (w, h), (0, 0, 0, 255))
         self.alpha = None
         self._draw()
 
@@ -175,6 +183,12 @@ class Patch:
         self._draw()
         return self
 
+    def shine(self, amount):
+        """Where the hair shines, 0 to 1, by a function of (u, v): it goes into the mask's see-through part."""
+        self.mask.putalpha(Image.fromarray((255 - 165 * np.clip(amount(*self.grid()), 0, 1)).astype(np.uint8)))
+        self._draw()
+        return self
+
     def soften(self, pixels):
         self.rgb = self.rgb.filter(ImageFilter.GaussianBlur(pixels))
         self._draw()
@@ -196,8 +210,8 @@ class Patch:
 class Atlas:
     """One picture for one part, and the masks that say which dye goes where."""
 
-    def __init__(self, size=2048, final=1024):
-        self.size, self.final = size, final
+    def __init__(self, size=2048, final=1024, gap=8):
+        self.size, self.final, self.gap = size, final, gap  # `gap`: pixels between two patches
         self.patches = []
 
     def patch(self, w, h):
@@ -206,7 +220,7 @@ class Atlas:
 
     def pack(self):
         """Finds every patch its place: tallest first, in rows, on a picture as large as it takes."""
-        gap = 8
+        gap = self.gap
         while True:
             x = y = row = 0
             for p in sorted(self.patches, key=lambda p: (-p.h, -p.w)):
@@ -220,16 +234,19 @@ class Atlas:
             self.size += 128
 
     def pictures(self):
-        rgb = Image.new("RGBA", (self.size, self.size), (128, 128, 128, 255))
-        mask = Image.new("RGB", (self.size, self.size))
+        # Round see-through paint the ground is clear too, or its edge would show as a line.
+        ground = 0 if any(p.alpha is not None for p in self.patches) else 255
+        rgb = Image.new("RGBA", (self.size, self.size), (128, 128, 128, ground))
+        mask = Image.new("RGBA", (self.size, self.size), (0, 0, 0, 255))
         for p in self.patches:
             colour = p.rgb.convert("RGBA")
             if p.alpha is not None:
                 colour.putalpha(p.alpha)
             # Paint runs over the edge, so that no seam shows the ground colour.
             for to, what in ((rgb, colour), (mask, p.mask)):
-                big = what.resize((p.w + 8, p.h + 8), Image.Resampling.NEAREST)
-                to.paste(big, (p.x - 4, p.y - 4))
+                e = self.gap // 2
+                big = what.resize((p.w + 2 * e, p.h + 2 * e), Image.Resampling.NEAREST)
+                to.paste(big, (p.x - e, p.y - e))
                 to.paste(what, (p.x, p.y))
         size = (self.final, self.final)
         return rgb.resize(size, Image.Resampling.LANCZOS), mask.resize(size, Image.Resampling.BOX)
@@ -277,11 +294,12 @@ class Part:
             n = unit(normals(flat, n))
         # Where on the patch; `finish` finds the patch its place.
         st = (patch, np.stack([uu, vv], -1).reshape(-1, 2))
-        self.chunks.append([flat, n, st, faces, weights])
+        # The last: how thick its outline is, 0 to 1, for all or for each point.
+        self.chunks.append([flat, n, st, faces, weights, 1.0])
         return self
 
-    def sheet(self, outer, thick, patch, weights, uv=(0, 0, 1, 1), lining=(0, 0, 1, 1), lining_patch=None, away=None, edge=None):
-        """Cloth with two sides and a rim: `outer` is a grid of points, open all round."""
+    def sheet(self, outer, thick, patch, weights, uv=(0, 0, 1, 1), lining=(0, 0, 1, 1), lining_patch=None, away=None, edge=None, closed=False):
+        """Cloth with two sides and a rim: `outer` is a grid of points, open all round, or only above and below (`closed`)."""
         p = np.asarray(outer, float)
         rows, cols, _ = p.shape
         i = np.arange(rows * cols).reshape(rows, cols)
@@ -306,6 +324,10 @@ class Part:
         rim_i = np.concatenate([inner[0, :-1], inner[:-1, -1], inner[-1, :0:-1], inner[:0:-1, 0], inner[:1, 0]])
         centre = p.reshape(-1, 3).mean(0)
         e = edge or (0.001, 0.001, 0.02, 0.02)
+        if closed:
+            for r in (0, -1):
+                self.grid(np.stack([p[r], inner[r]]), patch, weights, e, away=p[len(p) // 2].mean(0))
+            return self
         self.grid(np.stack([rim_o, rim_i]), patch, weights, e, away=centre)
         return self
 
@@ -330,7 +352,11 @@ class Part:
             ends = [np.repeat(p[k][None, None], sides + 1, 1) for k in (0, -1)]
             g = np.concatenate([ends[0], g, ends[1]])
             centres = np.vstack([p[:1] + t[:1] * 1e-4, p, p[-1:] - t[-1:] * 1e-4])
-        return self.grid(g, patch, weights, uv, away=centres)
+        self.grid(g, patch, weights, uv, away=centres)
+        # Thin things and tips get a thin line.
+        thin = np.clip(np.concatenate([r[:1], r, r[-1:]]) if caps and not loop else r, 0, None) / 0.012
+        self.chunks[-1][5] = np.repeat(np.clip(thin, 0.35, 1), sides + 1)
+        return self
 
     def blob(self, centre, size, patch, weights, uv=(0, 0, 1, 1), square=(1.0, 1.0), axes=None, n=10, half=False):
         """A ball, squashed and squared (1 round, 0.2 a box). `axes`: its x, y and z as rows."""
@@ -344,13 +370,15 @@ class Part:
         z = f(np.cos(a), e1) * f(np.cos(b), e2)
         local = np.stack([x * size[0], -y * size[1], z * size[2]], -1)
         frame = np.eye(3) if axes is None else np.asarray(axes, float)
-        return self.grid(local @ frame + np.asarray(centre), patch, weights, uv, away=np.asarray(centre))
+        self.grid(local @ frame + np.asarray(centre), patch, weights, uv, away=np.asarray(centre))
+        self.chunks[-1][5] = float(np.clip(np.median(size) / 0.016, 0.35, 1))
+        return self
 
     def mirror(self, start):
         """The right-hand twin of every surface since `start` (a length of `chunks`)."""
-        for flat, n, st, faces, weights in list(self.chunks[start:]):
+        for flat, n, st, faces, weights, line in list(self.chunks[start:]):
             m = np.array([-1, 1, 1])
-            self.chunks.append([flat * m, n * m, st, faces[:, ::-1], mirrored(weights)])
+            self.chunks.append([flat * m, n * m, st, faces[:, ::-1], mirrored(weights), line])
         return self
 
     def mark(self):
@@ -364,14 +392,15 @@ class Part:
         uv = np.vstack([(st * [p.w, p.h] + [p.x, p.y]) / self.atlas.size for p, st in (c[2] for c in self.chunks)])
         faces, base = [], 0
         names, joints, weights = [], [], []
-        for flat, _, _, f, w in self.chunks:
+        for flat, _, _, f, w, _ in self.chunks:
             faces.append(f + base)
             base += len(flat)
             j, k = resolve(w, flat, names)
             joints.append(j)
             weights.append(k)
         faces = np.vstack(faces)
-        return points, normals, weld_normals(points, faces), uv, np.vstack(joints), np.vstack(weights), faces, names
+        line = np.concatenate([np.broadcast_to(c[5], (len(c[0]),)) for c in self.chunks])
+        return points, normals, weld_normals(points, faces) * line[:, None], uv, np.vstack(joints), np.vstack(weights), faces, names
 
 
 def weld_normals(p, faces):

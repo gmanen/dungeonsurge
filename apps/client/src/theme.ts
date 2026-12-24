@@ -46,6 +46,8 @@ export const tokenColors = (
 export const damageColor = (kind: string): number =>
   THEME.damage[kind] ?? (THEME.damage.other as number);
 
-export function hpColor(ratio: number): number {
+/** Monsters' bars are the red of their rings, whatever is left; the party's say how it fares. */
+export function hpColor(ratio: number, team: string): number {
+  if (team === "monsters") return teamColors(team).fill;
   return ratio > 0.5 ? THEME.hpHigh : ratio > 0.25 ? THEME.hpMid : THEME.hpLow;
 }

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Id, PositiveInt, ScaledSchema } from "./common.ts";
+import { Color, Id, PositiveInt, ScaledSchema } from "./common.ts";
 
 /**
  * A move: what a blow, a shot or a spell does in a fight. Skills hold theirs
@@ -34,6 +34,33 @@ export const MoveShapeSchema = z.discriminatedUnion("type", [
   /** A rush forwards that strikes everyone it runs into. */
   z.strictObject({ type: z.literal("dash"), length: Distance, width: Distance }),
 ]);
+
+/** A kind of magic or of blow, as it is drawn: moves name theirs in `look`. */
+export const LookSchema = z.strictObject({
+  id: Id,
+  name: z.string().min(1),
+  /** What it looks like, for whoever picks one. */
+  about: z.string().min(1),
+  /** What its effects are cut out as. Kinds are told apart by shape first, then by colour. */
+  shape: z.enum([
+    "tongues",
+    "splinters",
+    "fork",
+    "crescents",
+    "blades",
+    "drops",
+    "wisps",
+    "sweep",
+    "bite",
+    "lumps",
+  ]),
+  /** The pale middle of its effects. */
+  core: Color,
+  /** The colour of its effects. Red is for the enemies' warnings alone. */
+  color: Color,
+  /** The dark rim of its effects: a dark version of the colour, never black. */
+  edge: Color,
+});
 
 /** A status a move leaves. */
 export const AppliedStatusSchema = z.strictObject({
@@ -124,6 +151,8 @@ export const MoveSchema = z.strictObject({
   heals: ScaledSchema.optional(),
   shot: z.enum(["arrow", "magic"]).optional(),
   magic: z.boolean().optional(),
+  /** The kind of magic or blow it is drawn as (looks.json). It changes no rule. Absent: steel, for a plain blow. */
+  look: Id.optional(),
   /** Felt: a freeze and a shake on screen. */
   heavy: z.boolean().optional(),
 });
@@ -131,6 +160,7 @@ export const MoveSchema = z.strictObject({
 /** A plain attack: a move of its own, not a skill's. */
 export const AttackMoveSchema = MoveSchema.extend({ id: Id, name: z.string().min(1) });
 
+export type Look = z.infer<typeof LookSchema>;
 export type MoveShape = z.infer<typeof MoveShapeSchema>;
 export type MoveData = z.infer<typeof MoveSchema>;
 export type AttackMove = z.infer<typeof AttackMoveSchema>;

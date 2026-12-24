@@ -40,6 +40,7 @@ The data files, each under the same key in `Content`:
 | `skills.json`      | Every skill: active (`move`, and for companions and monsters `use`: when they use it) or `passive`.                                                                                                                                                                                                                                                                                        |
 | `statuses.json`    | Temporary conditions on a unit: `polarity`, yes-or-no `flags` (root, stun, taunt, hidden), `rules`, and the `callouts` companions say when they lay one or follow up on it.                                                                                                                                                                                                                |
 | `terrains.json`    | Ground set on fire, frozen or charged: what it does to who stands on it, how two of them react.                                                                                                                                                                                                                                                                                            |
+| `looks.json`       | The kinds of magic and blows as they are drawn: the shape their effects are cut out as and three colours. Every move names one in `look`.                                                                                                                                                                                                                                                  |
 | `affixes.json`     | Item affixes.                                                                                                                                                                                                                                                                                                                                                                              |
 | `items.json`       | Item bases, with the `salvage` materials each gives when disassembled.                                                                                                                                                                                                                                                                                                                     |
 | `monsters.json`    | Monster kinds: stats, attack, skills, how they fight, their look.                                                                                                                                                                                                                                                                                                                          |
@@ -566,9 +567,33 @@ the client needs to know something about the rules, add a query to `core`.
     The tone mapping would take the blue out of dark stone, so the shader adds
     it back first. `turns.ts`: the place is drawn, then the dust in the shaft,
     then the figures, so that the dust never washes them out.
+  - **Magic and blows** are drawn like the flames: `cutouts.ts` knows the flat shapes (one draw
+    call in the air, one on the floor), `spells.ts` what they add up to over time: a long spell
+    gathering in four steps, fire coming down, a blade's sweep and a star where it lands. A move's
+    `look` gives the shape and colours; no skill is named there. All of it gives one light, which
+    also edges the figures near it (`Glow` in `cel.ts`), none at the lowest quality. The rules say
+    when it hits. Marks on the floor lie under the warnings. Bolts, arrows, bites, heals and
+    wards are one recipe each, made of the pieces of their kind (`PIECES`). `eruptions.ts` (pure)
+    says what stands up from the floor where any burst but fire lands: a new kind is an entry in
+    `KINDS`. Bursts and marks end at walls (`roomAt`; `fight/reached.ts`, which also draws
+    ground on fire or frozen, as far as the room goes). A shot has struck by the rules before it is seen to arrive: until then the renderer
+    keeps the old health (`arriving`), and the sound of the blow waits too (`wait` of a cue).
+  - **Words over a figure** come one at a time, "down" in place of any other; a number stands on
+    the side away from the nearest figure, or above the health bar when both sides are taken.
+  - **Monsters on guard** are never still (`alert` in `pose.ts`), and whoever steps aside moves
+    the feet across (`aside`), so that they do not slide. Whoever turns on the spot steps round
+    (`turning`). The feet of rats and spiders stay where they are set down (`treading`).
+    How a two-legged monster falls depends on where the blow came from (`fallFrom`), and so does
+    the way it flinches; the eyes of the dead go dark (`lit` in `rig.ts`).
+  - **Struck figures** (`struck.ts`) keep their colours: for a moment they lose their shade and
+    get a pale edge (healed ones the edge alone), a second hull behind the outline's (`addEdge` in `rig.ts`) that is hidden the
+    rest of the time. Thicker and longer on the player's own character.
   - `look/` (development only): one room with every surface and the reference
     props at `/look/`; `node look/shots.mjs <folder>` takes pictures of it.
   - `shade.ts` puts the fog of war in every material.
+  - `cel.ts`: the cel shading of characters with painted textures and of what
+    they hold: settings for each kind of surface (`CEL`), metal, outlines. How
+    to use it: [the character guide](art/anime-characters.md).
   - `appearance.ts` (pure): what somebody looks like, from the data (`figure`
     of a monster; `appearance`, job `colors` and item `model` of a
     character). `models/humanoid.ts`, `models/beasts.ts` and `models/gear.ts`
@@ -599,7 +624,7 @@ the client needs to know something about the rules, add a query to `core`.
     characters. A build with `appearance.parts` shows a few parts of it:
     `kitParts` names them, `pickParts` leaves the others out before the file
     is read, and `dye` fills in the character's colours (skin, hair, eyes and
-    the two job colours). The outfit follows the armour worn
+    the two job colours) and marks what is metal. The outfit follows the armour worn
     (`KIT_ARMOR` in `appearance.ts`: cloth, leather or plate, else plain
     clothes) and its rarity (`fine` in rarities.json).
     To change a part: edit `tools/kit/{body,faces,hair,outfits}.py`, run
@@ -650,16 +675,24 @@ the client needs to know something about the rules, add a query to `core`.
   - `input.ts` (pure): the keys, by physical place (`KeyboardEvent.code`), so
     Z Q S D on AZERTY walk; hold the left button to attack, 1 to 5 for
     skills, Space dodges, Esc or P pauses.
-  - `view.ts`: what each event looks and sounds like, the bar with health and
-    skills, companions' cards. `renderer.ts` draws figures and ground,
-    `warnings.ts` where enemy blows will land and how soon, on ground that
-    `dangerOf` in core works out from the rules' own tests (reach, walls,
-    cover), so that feet inside the edge are always in danger. `overlay.ts`
-    draws long spells, raised shields, openings and speech. `words.ts` (pure) puts things in
+  - `view.ts`: what each event looks and sounds like, the skills. Each has a
+    symbol chosen from its move's data (`symbols.ts`), so a new skill has one.
+    `renderer.ts` draws figures and ground, `warnings.ts` where enemy blows
+    will land and how soon, on ground that `dangerOf` in core works out from
+    the rules' own tests (reach, walls, cover), so that feet inside the edge
+    are always in danger. `overlay.ts` draws long spells, raised shields,
+    openings and speech. `words.ts` (pure) puts things in
     words.
   - `screen.ts` is a single fight in a room of its own, `end.ts` its end
     (D25: it says why the fight was lost), `pause.ts` the pause panel with the
     controls and the volumes, shared with runs.
+- **Look of the interface**. `play.css` dresses everything on screen while
+  playing (`.play`): leather for what holds things, paper for what is to be
+  read or pressed now. Its uneven frames are drawn by `tools/ui/build.py`
+  into `src/ui`. Titles are in Grenze, the rest in Alegreya Sans (both SIL
+  Open Font License, from `@fontsource`). All sizes follow `--u`: a phone held
+  sideways has the same interface, smaller. The setup screen and the editors
+  keep the plain look of `style.css`.
 - **Dungeon run or single fight (M2)** (`setup/model.ts`). `SetupModel.kind`
   is `"run"` (the default: a territory from `territories.json`, the same party
   slots and seed, "Start the run") or `"fight"` (one encounter). A link with an `encounter` is a single fight. `setupProblems` asks a
@@ -697,14 +730,24 @@ the client needs to know something about the rules, add a query to `core`.
     source: the run stays the truth. Monsters where the party cannot see are
     hidden (`hiddenUnits`). `fightStarted` and `fightJoined` say who has
     spotted the party. When the fight ends the view is taken down.
-  - _Panels_ (`run/panels.ts`, `run/status.ts`, collapsible sides). Party
+  - _What is on screen_. Exploring: the party's cards (`fight/cards.ts`, the
+    same in a fight: portrait, name, health, what a companion is doing), the
+    auto-map with the room and the dungeon clock, the name of a room for three
+    seconds when the party walks in, the last line of the log for four. A
+    fight: the cards, the skills, what must be read now. The hints on keys show
+    until the party has walked a little, and in the first fight; the pause
+    panel always has them. Portraits are taken of the figures themselves
+    (`stage.portrait`), again when the gear changes.
+  - _The party's things_ (`run/panels.ts`, `run/status.ts`), behind "Party and
+    pack" or a click on a card: they open over the dungeon, which stands still
+    until Esc or P closes them. Party
     (HP from `memberMaxHp`, downed, injuries, XP, a heal per member, gear
     with "Take off"), supplies (a heal asks who; rest; "Survey this room")
     and pack (items by `itemLabel`, "Equip on...", "Disassemble",
     materials, survey data); during a fight they are off with a sentence
-    (`packLocked`). The top bar: the room where the leader stands
-    (`whereText`, "A corridor" between rooms), the dungeon clock,
-    pause, and "Leave the dungeon" (off in a fight).
+    (`packLocked`). Under the map: where the leader stands
+    (`whereText`, "A corridor" between rooms), the log, pause, and "Leave the
+    dungeon". "Abandon run" and the seed are in the pause panel.
     Props next to the leader offer a button (`propOffers`: "Open the
     chest", "Rest at the old campfire") that sends `useProp`. The auto-map
     (`run/minimap.ts`) draws explored floor, brighter where seen.

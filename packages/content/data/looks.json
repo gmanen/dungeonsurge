@@ -1,0 +1,101 @@
+[
+  {
+    "id": "fire",
+    "name": "Fire",
+    "about": "Licking tongues and torn scraps that rise.",
+    "shape": "tongues",
+    "core": "#fff0b8",
+    "color": "#f59a2e",
+    "edge": "#8a3d16"
+  },
+  {
+    "id": "frost",
+    "name": "Frost",
+    "about": "Straight-edged splinters that stand up from the floor.",
+    "shape": "splinters",
+    "core": "#f4fbff",
+    "color": "#a5d3ee",
+    "edge": "#3c6a8c"
+  },
+  {
+    "id": "lightning",
+    "name": "Lightning",
+    "about": "One thick forked line with kinks and no curves.",
+    "shape": "fork",
+    "core": "#fbf4ff",
+    "color": "#b98ae0",
+    "edge": "#54357c"
+  },
+  {
+    "id": "arcane",
+    "name": "Arcane",
+    "about": "Crescents and thin rings.",
+    "shape": "crescents",
+    "core": "#f0fffc",
+    "color": "#7fd6cf",
+    "edge": "#2b6268"
+  },
+  {
+    "id": "holy",
+    "name": "Holy and healing",
+    "about": "Tall upright blades of light and falling petals of gold.",
+    "shape": "blades",
+    "core": "#fffbe6",
+    "color": "#f0d27a",
+    "edge": "#8c6a2c"
+  },
+  {
+    "id": "poison",
+    "name": "Poison",
+    "about": "Heavy drops and slow bubbles that sink.",
+    "shape": "drops",
+    "core": "#e4f2a8",
+    "color": "#7fa83c",
+    "edge": "#38501e"
+  },
+  {
+    "id": "undead",
+    "name": "Undead magic",
+    "about": "Ragged wisps that curl inwards.",
+    "shape": "wisps",
+    "core": "#d8f5e2",
+    "color": "#4fae86",
+    "edge": "#1d4a3c"
+  },
+  {
+    "id": "steel",
+    "name": "Steel and fists",
+    "about": "One tapering sweep along the blade, and a short four-pointed star where it lands.",
+    "shape": "sweep",
+    "core": "#ffffff",
+    "color": "#e2d6c2",
+    "edge": "#6b5a4c"
+  },
+  {
+    "id": "worn-steel",
+    "name": "Worn steel and bone",
+    "about": "What monsters strike with: the same sweep, shorter and rougher.",
+    "shape": "sweep",
+    "core": "#e6dcc4",
+    "color": "#9b9a98",
+    "edge": "#443e3a"
+  },
+  {
+    "id": "fangs",
+    "name": "Fangs",
+    "about": "Two short curves that close on each other.",
+    "shape": "bite",
+    "core": "#f0e7d0",
+    "color": "#c0b294",
+    "edge": "#4a4036"
+  },
+  {
+    "id": "stone",
+    "name": "Stone and weight",
+    "about": "Dust in two or three rounded lumps, and chips of slab.",
+    "shape": "lumps",
+    "core": "#8d7455",
+    "color": "#69543d",
+    "edge": "#33291f"
+  }
+]

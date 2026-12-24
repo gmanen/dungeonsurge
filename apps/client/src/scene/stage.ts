@@ -56,9 +56,10 @@ import { createPool, signatureOf } from "./pool.ts";
 import type { FigureInk } from "./rig.ts";
 import { createBeam, createShaft, leanWith, reachOf } from "./lamplight.ts";
 import { createBackdrop, createMurk } from "./murk.ts";
+import { createGlow } from "./cel.ts";
 import { createFogField, type FogField } from "./shade.ts";
+import { createSpells, type Spells } from "./spells.ts";
 import { inTurn } from "./turns.ts";
-import { toonSteps } from "./textures.ts";
 import type { HexKey } from "@dungeonsurge/core";
 
 /** Something burning: it lights what is around it. */
@@ -103,6 +104,12 @@ export interface Stage {
   find(key: string): Figure | undefined;
   /** What a figure was doing when last shown. */
   last(key: string): FigureState | undefined;
+  /**
+   * A small picture of a figure's face, as it stands there, in a light of its
+   * own; null as long as the figure is not ready. To be asked for in `onFrame`:
+   * the frame is drawn over it.
+   */
+  portrait(key: string, size: number): HTMLCanvasElement | null;
   /** Lights a fire this frame. */
   fire(fire: Fire): void;
   /**
@@ -115,6 +122,8 @@ export interface Stage {
   shaft(at: readonly [number, number], radius: number): void;
   /** Passing light, in the scene (a spell): it fades over `seconds`. */
   glow(at: readonly [number, number, number], color: number, size: number, seconds: number): void;
+  /** Magic as it is drawn; it lights up what is around it. */
+  readonly spells: Omit<Spells, "meshes" | "draw">;
   /** How fast the figures and sparks move: 0 while the game is paused. */
   timeScale: number;
   /** Before the frame is put together. */
@@ -172,10 +181,15 @@ const MOON_LIGHT = 1.35;
 const FIRE = 0xffa35c;
 /** Other lights. `lamplight.ts` tells them by how much green and blue they have for their red. */
 const HUES: Readonly<Record<Hue, number>> = { embers: 0xff6430, pale: 0xa8d8d0 };
+/** Half of what a portrait shows, in scene units: a head with its hair and collar. */
+const FACE = 0.3;
 /** Seconds a dropped torch takes to the floor. */
 const FALL = 0.45;
 /** A lamp that goes from one fire to another dims and lights up again at this rate per second. */
 const KINDLE = 5;
+/** How far the light of a spell reaches, and how strong it is at its brightest. */
+const SPARK_REACH = 15;
+const SPARK_LIGHT = 26;
 /** How far from a fire things throw shadows, in scene units. */
 const SHADOW_REACH = 8;
 const NIGHT = 0x000000;
@@ -224,7 +238,12 @@ function softDisc(): CanvasTexture {
 }
 
 export function createStage(): Stage {
-  const renderer = new WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+  const renderer = new WebGLRenderer({
+    antialias: true,
+    // The hair's shadow falls on the face only (models/character.ts).
+    stencil: true,
+    powerPreference: "high-performance",
+  });
   const software = drawnInSoftware(renderer);
   let level = ASKED !== undefined ? Number(ASKED) : software ? QUALITIES.length - 1 : 0;
   const quality = (): Quality => QUALITIES[level] as Quality;
@@ -263,11 +282,15 @@ export function createStage(): Stage {
   const beam = createBeam(shaft, time);
   beam.visible = false;
   const flames = createFlames(time);
-  scene.add(beam, flames.mesh);
+  const spells = createSpells(time);
+  /** The light of magic: one for all of it, none on the slowest machines. */
+  const spark = new PointLight(FIRE, 0, SPARK_REACH, 1.1);
+  scene.add(beam, flames.mesh, ...spells.meshes);
   const murk = createMurk();
   scene.add(createBackdrop(murk));
-  const fog = createFogField(shaft, murk);
-  const ink: FigureInk = { steps: toonSteps(), fog };
+  const glow = createGlow();
+  const fog = createFogField(shaft, murk, glow);
+  const ink: FigureInk = { fog };
   let surfaces: PlaceMaterials | null = null;
   const particles = createParticles();
   scene.add(particles.points);
@@ -286,7 +309,7 @@ export function createStage(): Stage {
       return;
     }
     if (!torch) {
-      torch = buildTorch(figureMaterials(ink));
+      torch = buildTorch(figureMaterials(ink, "gear"));
       // It would stand in its own light.
       torch.traverse((o) => (o.castShadow = false));
       scene.add(torch);
@@ -347,6 +370,8 @@ export function createStage(): Stage {
     }
     if (surfaces) surfaces.surfaces.deep.value = q.deep ? 1 : 0;
     // The shaders are made for a number of lights: it changes only here.
+    if (level < QUALITIES.length - 1) scene.add(spark);
+    else spark.removeFromParent();
     for (const { light } of lamps) {
       light.removeFromParent();
       light.dispose();
@@ -777,12 +802,92 @@ export function createStage(): Stage {
     }
   }
 
+  // --- faces -----------------------------------------------------------------------
+
+  const faceCamera = new OrthographicCamera(-FACE, FACE, FACE, -FACE, 0.1, 6);
+  const faceGround = new Color("#33261f");
+
+  /**
+   * Drawn by the same renderer in a corner of the canvas, with every light still
+   * there but dark: another number of lights would mean new shaders.
+   */
+  function portrait(key: string, size: number): HTMLCanvasElement | null {
+    const entry = figures.get(key);
+    if (phase !== "play" || !entry?.last || !entry.figure.loaded || !entry.figure.root.visible)
+      return null;
+    const { figure: f } = entry;
+    const head = f.head();
+    if (!head) return null;
+    const middle = head.at;
+    middle.y += FACE * 0.42;
+
+    // From the front, a little to the side and from above.
+    const turn = head.turn + 0.45;
+    const ahead = new Vector3(Math.sin(turn), 0.12, Math.cos(turn));
+    faceCamera.position.copy(middle).addScaledVector(ahead, 3);
+    faceCamera.lookAt(middle);
+
+    const hidden = scene.children.filter((o) => {
+      const light = o === sky || o === moon || o === moon.target || o instanceof PointLight;
+      return o.visible && !light && o !== f.root;
+    });
+    const dark = lamps.map(({ light }) => light.intensity);
+    const before = {
+      background: scene.background,
+      sky: sky.intensity,
+      moon: moon.intensity,
+      from: moon.position.clone(),
+      to: moon.target.position.clone(),
+      shade: moon.shadow.intensity,
+      ratio: renderer.getPixelRatio(),
+    };
+    // Whoever reads or sits by the fire just now still shows their face.
+    const lower = f.holdHeadUp();
+    for (const o of hidden) o.visible = false;
+    for (const { light } of lamps) light.intensity = 0;
+    scene.background = faceGround;
+    sky.intensity = 2;
+    moon.intensity = 3;
+    moon.shadow.intensity = 0;
+    moon.target.position.copy(middle);
+    moon.position
+      .copy(middle)
+      .add(new Vector3(Math.sin(turn - 0.8) * 3, 2.2, Math.cos(turn - 0.8) * 3));
+    renderer.shadowMap.autoUpdate = false;
+    const side = size / before.ratio;
+    renderer.setViewport(0, 0, side, side);
+    renderer.setScissor(0, 0, side, side);
+    renderer.setScissorTest(true);
+    renderer.render(scene, faceCamera);
+    lower();
+
+    const picture = document.createElement("canvas");
+    picture.width = picture.height = size;
+    picture
+      .getContext("2d")
+      ?.drawImage(canvas, 0, canvas.height - size, size, size, 0, 0, size, size);
+
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, view.width, view.height);
+    renderer.shadowMap.autoUpdate = true;
+    scene.background = before.background;
+    sky.intensity = before.sky;
+    moon.intensity = before.moon;
+    moon.shadow.intensity = before.shade;
+    moon.position.copy(before.from);
+    moon.target.position.copy(before.to);
+    lamps.forEach(({ light }, i) => (light.intensity = dark[i] as number));
+    for (const o of hidden) o.visible = true;
+    return picture;
+  }
+
   const stage: Stage = {
     canvas,
     hud,
     fog,
     particles,
     view,
+    spells,
     timeScale: 1,
     resize(width, height) {
       view.width = width;
@@ -809,6 +914,7 @@ export function createStage(): Stage {
     figure,
     find: (key) => figures.get(key)?.figure,
     last: (key) => figures.get(key)?.last,
+    portrait,
     fire: (f) => void fires.push(f),
     lay(at, angle, seen) {
       lying = { at, angle, seen };
@@ -816,6 +922,8 @@ export function createStage(): Stage {
     shaft: (at_, radius) => void shafts.push({ x: at_[0], z: at_[1], radius }),
     glow(p, color, size, seconds) {
       const sprite = halo(color);
+      // Light in the air: the floor must not cut it off along a line.
+      sprite.material.depthTest = false;
       sprite.position.set(p[0], p[1], p[2]);
       glows.push({ sprite, left: seconds, seconds, size });
     },
@@ -853,6 +961,19 @@ export function createStage(): Stage {
     layTorch(seconds);
     burn(seconds);
     shine(seconds);
+    const lit = spells.draw(seconds);
+    spark.intensity = (lit?.power ?? 0) * SPARK_LIGHT;
+    if (lit) {
+      // A little nearer to the camera, to light the sides it sees.
+      spark.position.set(lit.at[0] - AWAY.x * 0.6, lit.at[1] + 0.3, lit.at[2] - AWAY.y * 0.6);
+      spark.color.copy(lit.color);
+      const { x, y, z } = at.set(...lit.at).applyMatrix4(camera.matrixWorldInverse);
+      glow.uGlowAt.value.set(x, y, z, lit.reach);
+    }
+    // Like the light: none on the slowest machines.
+    if (lit && spark.parent)
+      glow.uGlow.value.copy(lit.color).lerp(lit.core, 0.3).multiplyScalar(lit.glow);
+    else glow.uGlow.value.setRGB(0, 0, 0);
     time.value = clock;
     particles.update(seconds, view.zoom * WORLD_HEX * renderer.getPixelRatio());
     aim();

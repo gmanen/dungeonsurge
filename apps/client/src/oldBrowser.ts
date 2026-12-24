@@ -18,7 +18,10 @@ async function readsAvif(): Promise<boolean> {
 export async function oldBrowser(): Promise<string[]> {
   const missing = [
     ...(typeof DecompressionStream === "undefined"
-      ? ["some furniture is missing, and plain boxes stand where it blocks the way"]
+      ? [
+          "the new characters and monsters are replaced by simpler ones",
+          "some furniture is missing, and plain boxes stand where it blocks the way",
+        ]
       : []),
     ...((await readsAvif()) ? [] : ["stone and wood have no detail"]),
   ];

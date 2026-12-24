@@ -9,7 +9,7 @@ import {
   type Content,
   type FigureColors,
 } from "@dungeonsurge/content";
-import type { KitArmor, KitLook } from "./models/kit.ts";
+import type { CreatureLook, KitArmor, KitLook } from "./models/kit.ts";
 
 export interface FigureSpec {
   /** Which body is built: "human", or the data's (`monsters[].figure.body`). */
@@ -24,6 +24,11 @@ export interface FigureSpec {
   /** A model file of its own (`public/characters`), clothes and all. */
   model?: string;
   /** Put together from the parts all swappable characters share. */
+  parts?: KitLook | CreatureLook;
+}
+
+/** Somebody of the party: never a creature. */
+export interface PersonSpec extends FigureSpec {
   parts?: KitLook;
 }
 
@@ -51,6 +56,10 @@ function pick<T>(list: readonly T[], name: string, salt: number): T {
   return list[(h >>> 7) % list.length] as T;
 }
 
+/** Trousers and boots of characters whose build names none. */
+const LEGS = ["#4b3a30", "#3f3d42", "#4f4e38", "#484d55"];
+const BOOTS = ["#46332a", "#302824"];
+
 /** The colours of the job taken last, or of the nearest job above it that has some. */
 export function jobColors(content: Content, jobs: readonly string[]): FigureColors {
   const index = indexContent(content);
@@ -65,7 +74,7 @@ export function jobColors(content: Content, jobs: readonly string[]): FigureColo
   return PLAIN;
 }
 
-export function characterFigure(content: Content, build: CharacterBuild): FigureSpec {
+export function characterFigure(content: Content, build: CharacterBuild): PersonSpec {
   const { items, rarities } = indexContent(content);
   const look = build.appearance;
   const colors = jobColors(content, build.jobs);
@@ -85,7 +94,10 @@ export function characterFigure(content: Content, build: CharacterBuild): Figure
     ...(look?.parts
       ? {
           parts: {
-            ...look.parts,
+            who: look.parts.who,
+            hair: look.parts.hair,
+            face: look.parts.face,
+            ears: look.parts.ears,
             armor: KIT_ARMOR[items.get(armor?.item ?? "")?.model ?? ""] ?? "plain",
             fine: rarities.get(armor?.rarity ?? "")?.fine ?? false,
             colors: {
@@ -94,6 +106,8 @@ export function characterFigure(content: Content, build: CharacterBuild): Figure
               eyes: look.eyes,
               main: colors.main,
               trim: colors.trim,
+              legs: look.parts.legs ?? pick(LEGS, build.name, 5),
+              boots: look.parts.boots ?? pick(BOOTS, build.name, 6),
             },
           },
         }
@@ -107,5 +121,19 @@ const ELITE_SCALE = 1.18;
 export function monsterFigure(content: Content, id: string, elite: boolean): FigureSpec {
   const figure = indexContent(content).monsters.get(id)?.figure;
   if (!figure) return { body: "human", scale: 1, skin: "#c98e64", colors: PLAIN, gear: [] };
-  return elite ? { ...figure, scale: figure.scale * ELITE_SCALE } : figure;
+  const { model, ...rest } = figure;
+  const [file, wears] = model?.split(":") ?? [];
+  return {
+    ...rest,
+    scale: figure.scale * (elite ? ELITE_SCALE : 1),
+    ...(file && wears
+      ? {
+          parts: {
+            file,
+            wears,
+            colors: { ...figure.colors, skin: figure.skin, hair: figure.skin, eyes: figure.skin },
+          },
+        }
+      : {}),
+  };
 }
