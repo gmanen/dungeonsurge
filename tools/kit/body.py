@@ -449,11 +449,16 @@ def head_part():
     return part
 
 
-def ears_part(kind):
+def ears_part(kind, drawn=False):
     part = Part(Atlas(512, 256))
     skin = part.atlas.patch(480, 240).fill((0, 200))
     # From its middle (v 0) to the rim and round behind: the hollow is one flat dark shape, with an edge.
     skin.shade(lambda u, v: 1 - 0.3 * smooth(0.27, 0.23, v) - 0.12 * smooth(0.7, 0.8, v))
+    if drawn:
+        # The fold inside the rim, and a short one in the hollow.
+        from drawn import pen
+
+        pen(skin, [[(0.20, 0.40), (0.45, 0.42), (0.68, 0.41), (0.86, 0.38)], [(0.34, 0.30), (0.50, 0.22), (0.62, 0.30)]], 9, (0.62,) * 3)
     start = part.mark()
     # An outline in the ear's own plane, thickened: height along y, depth along z.
     if kind == "round":
