@@ -795,12 +795,13 @@ The earlier look is still in the data: take `"who": "hale"` out of `hale` in `co
   `scene/models/gear.ts`), and turns in that loop when she sits, so the handle stays off the floor.
 - **Quilting large enough to count:** five lozenges over the breast. Twenty, as under Hale's armour, flicker at the
   game's size when they cover a whole coat.
-- **Long loose hair goes to the side where no gear is.** Behind, it would run through the hammer.
+- **Long loose hair falls down the back, with two or three locks over the shoulder where no gear is.** All of it swept
+  round one shoulder looked unnatural. See "Long hair".
 
 ### What Veska taught
 
-- **Scales are drawn, each as large as a palm:** seven rows on the chest (`veska.scales`), a dark cut round each, a pale
-  worn lip, one in five a tone lower. The chest under them is one smooth shape; waist, hips and face do the rest.
+- **Scales are modelled, each as large as a palm:** seven rows on the chest (`veska.bronze_scales`). Painted ones, with a
+  cut and a pale lip, looked drawn on. See "Detail that answers the light".
 - **A loop on the back must be where the weapon is:** the game hangs back gear at the chest plus (0, 0.12, -0.29) in its
   own size, which is (0, 1.223, -0.240) in the kit for somebody of Veska's build. Check it from the side, not from behind.
 - **Sweep hair by angles that never jump past 180:** write -210, not 150, when a blade goes round the back.
@@ -835,6 +836,36 @@ On trial with Ser Aldric and Dame Ysolt.
   large locks that overlap and end apart; let two or three fall over the brow to eye height and lift the ends at the nape
   and the ears off the head, so that the outline has gaps. Keep `round` near 0.4: higher, and one half of the hair goes dark
   in one piece. The two skins with a glint go on locks that lie on top; under others the glint breaks into scraps.
+
+### Detail that answers the light
+
+Tried on Dame Ysolt and Veska. Detail that is only painted looks drawn on, because it stays the same when a lamp moves.
+
+- Larger than about 2.5 cm: a real shape (`relief.scales`, the cushions of `relief.folded_along_seams`). Between 0.3 and
+  2.5 cm: relief. Only dyes, wear and dirt are paint. Never paint a highlight.
+- Relief is a second, grey picture per figure. `Patch.emboss(fn)` takes heights in millimetres, up to 3 either way;
+  `relief.quilted`, `mail`, `dents` and `engraved` are ready to use. The shader (`cel.ts`) turns it into flat steps of light,
+  fades it where it would be finer than a pixel or two, and leaves it out at the lowest quality.
+- A scale is a flat plate with a bevelled edge, tilted a little differently from its neighbours. Dents on something that
+  small only look like noise.
+- Quilting needs height more than lines: high cushions, a wide groove, stitches and small puckers, a thin dark seam.
+- At most 85,000 triangles a person. Leave out linings nobody sees first.
+- Check: photograph the figure with a lamp on the left, in front, on the right and behind. The armour must differ each time.
+
+### Long hair
+
+- Separate locks, each a chain of bones, softer toward the tips, of uneven length. Most go down the back.
+- Colliders on shoulder, breast, back and upper arm (`PADDING` in a person's module) keep locks on top of thick clothes.
+  Look at the lock while the head turns, not only in the first moment.
+- `Hair.wisps` sets short hairs along brow, temple and nape. Vary length and width, or they look like a comb.
+
+### A small chin
+
+- From the side one shallow curve runs from the lips to the throat, and the tip of the chin lies a little behind the lips.
+  From the front the cheeks narrow smoothly to a small rounded point. Older men get a wider jaw, not a larger chin.
+- Hairline about a fifth of the face lower than on a real head, larger irises, the lash line darkest, thin tapered brows.
+- When a head is bent (`heads.py`), only what lies on the face may move with it, or the locks beside it get a kink.
+- Check the side view in all four expressions.
 
 ### Hair and cloth in a fast turn
 
