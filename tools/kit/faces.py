@@ -107,6 +107,9 @@ MOODS = {
     "pleased": dict(lid=16, rise=52, brows=(8, 46, 38), mouth="glad", blush=0.3),
 }
 FACES = {
+    "shade": dict(x=0.0382, y=0.0945, eyes="hawk", mouth="still", nose="drawn", brows=(30, 8, -14), smirk=-0.0004, wide=1.1, blush=0.0),
+    "anselma": dict(x=0.0386, y=0.0935, eyes="gentle", mouth="calm", smile=0.0026, wide=1.5, nose="drawn", brows=(-10, 14, 16), blush=0.14, lines="kind"),
+    "veska": dict(x=0.0382, y=0.0945, eyes="keen", mouth="still", nose="drawn", brows=(48, 6, -14), smirk=0.0022, wide=1.15, blush=0.0),
     "ysolt": dict(x=0.0384, y=0.0935, eyes="steady", mouth="smile", nose="drawn", brows=(20, 2, 4), smirk=0.0030, wide=1.2, blush=0.2),
     "aldric": dict(x=0.0384, y=0.0940, eyes="steady", mouth="still", nose="drawn", brows=(22, 2, 6), smirk=0.0, wide=1.2, blush=0.0),
     "tomas": dict(x=0.0384, y=0.0940, eyes="steady", mouth="still", nose="drawn", brows=(22, 2, 4), smirk=0.0010, wide=1.3, blush=0.0),
@@ -308,6 +311,11 @@ def paint(look, shut=False, mood=None):
             c.lay(c.shape(stroke([(m * 0.0125, 0.0600), (m * 0.0190, 0.0530), (m * 0.0205, 0.0440)], [0.0002, 0.0011, 0.0002])), (112, 112, 112), SKIN, 0.9)
             c.lay(c.shape(stroke([(m * 0.0230, 0.0770), (m * 0.0340, 0.0735), (m * 0.0450, 0.0760)], [0.0002, 0.0009, 0.0002])), (128, 128, 128), SKIN, 0.8)
         c.lay(c.shape(stroke([(0.0060, 0.1130), (0.0052, 0.1200), (0.0068, 0.1270)], [0.0002, 0.0011, 0.0002])), (112, 112, 112), SKIN, 0.8)
+    if f.get("lines") == "kind":
+        # Seventy years of smiling: a stroke beside the mouth, one at the outer corner of each eye. No more.
+        for m in (-1, 1):
+            c.lay(c.shape(stroke([(m * 0.0155, 0.0585), (m * 0.0212, 0.0525), (m * 0.0230, 0.0465)], [0.0002, 0.0011, 0.0002])), (132, 132, 132), SKIN, 0.85)
+            c.lay(c.shape(stroke([(m * 0.0600, 0.0875), (m * 0.0650, 0.0850), (m * 0.0690, 0.0810)], [0.0002, 0.0010, 0.0002])), (112, 112, 112), SKIN, 0.85)
     if f.get("hard"):
         # Deeper beside the mouth, two creases where the brows meet, one under the lip's corner.
         for m in (-1, 1):

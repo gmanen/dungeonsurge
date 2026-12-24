@@ -797,6 +797,31 @@ The earlier look is still in the data: take `"who": "hale"` out of `hale` in `co
   game's size when they cover a whole coat.
 - **Long loose hair goes to the side where no gear is.** Behind, it would run through the hammer.
 
+### What Veska taught
+
+- **Scales are drawn, each as large as a palm:** seven rows on the chest (`veska.scales`), a dark cut round each, a pale
+  worn lip, one in five a tone lower. The chest under them is one smooth shape; waist, hips and face do the rest.
+- **A loop on the back must be where the weapon is:** the game hangs back gear at the chest plus (0, 0.12, -0.29) in its
+  own size, which is (0, 1.223, -0.240) in the kit for somebody of Veska's build. Check it from the side, not from behind.
+- **Sweep hair by angles that never jump past 180:** write -210, not 150, when a blade goes round the back.
+
+### What Anselma taught
+
+- **Age in three strokes:** one beside the mouth, one at the outer corner of each eye (`lines="kind"`), short and pale.
+  Longer or darker, the strokes beside the mouth read as a muzzle.
+- **A short cape needs room above and below:** thin sleeves and no fullness on the shoulders under it, and nothing at the
+  belt that reaches up into its hem. The mace hangs a hand lower for that reason (`tomas.loop(s, low)`).
+- **An orb gets a ring of its own:** a bone named `orb` in the outfit says where it rests out of a fight.
+
+### What Shade taught
+
+- **Somebody in grey needs one pale thing:** the ash scarf is what the eye finds in a dark room; its thin violet edge is
+  all the colour there is. Red stays with the eyes, because red on the ground and in the air means danger.
+- **Wrapped, not buttoned:** a second layer from the throat to the hip with a dark bound edge (`shade.tunic`) says old
+  cloth at once; seams, pockets and yokes say today.
+- **A weapon may follow its owner:** `own` in `scene/models/gear.ts` gives one person's dagger a dark grip, whatever the
+  item's own colour is.
+
 ### Long cloth on somebody who sits
 
 A skirt that hangs on the thighs stands up like a board when they do, and one that goes with the shins shows them.

@@ -326,17 +326,17 @@ def belt(s):
     s.part.tube(way, 0.0095, s.plain(STRAP), trunk, sides=6, up=on_torso(-27 * D, BELT)[1][2], flat=0.45)
 
 
-def forearms(s, steel=STEEL):
+def forearms(s, steel=STEEL, edge=STEEL_WORN):
     """Steel from the wrist to under the elbow, wider above; two straps go round each."""
     p = bevel(s.patch(420, 330, steel), 0.03)
-    for u in (0.30, 0.62):
+    for u in (0.30, 0.62) if steel == STEEL else ():
         streak(p, u, 0.12, 0.88, 0.035, 0.03)
     nicks(p, [(0.45, 0.40, 0.04, -0.06), (0.70, 0.70, 0.02, 0.08)])
     m = s.part.mark()
     x = np.linspace(0.445, 0.600, 9)
     off = 0.017 + 0.016 * smooth(0.52, 0.445, x)
     g = sleeve(s.part, np.concatenate([[0.446], x, [0.600]]), np.concatenate([[0.012], off, [0.006]]), p, cap=False)
-    worn = s.plain(STEEL_WORN, "metal")
+    worn = s.plain(edge, "metal")
     for row in (1, -2):
         s.rim(g[row], 0.0038, worn, "leftLowerArm", up=(1, 0, 0))
     strap = s.plain(STRAP)
