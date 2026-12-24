@@ -54,7 +54,6 @@ const EncounterMonsterSchema = z.strictObject({
   elite: z.strictObject({ name: z.string().min(1), extraSkills: z.array(Id) }).optional(),
 });
 
-/** One fight: an arena, where the party starts and which monsters stand where. */
 /** What the place of a single fight is made of. Each piece is a prop. */
 export const ArenaSchema = z.strictObject({
   id: Id,
@@ -78,6 +77,7 @@ export const ArenaSchema = z.strictObject({
   }),
 });
 
+/** One fight: an arena, where the party starts and which monsters stand where. */
 export const EncounterSchema = z.strictObject({
   id: Id,
   name: z.string().min(1),
