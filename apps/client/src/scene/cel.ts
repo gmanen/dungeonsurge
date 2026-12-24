@@ -193,8 +193,13 @@ const METAL_TONES = /* glsl */ `
           // Beaten and scaled metal gives the lamp back piece by piece.
           float glint = dot(normal, normalize(normalize(mix(${vec3(KEY)}, toLamp, near)) + geometryViewDir));
           float g = 0.008 + fwidth(glint) * 0.5;
+          #ifdef USE_GRAIN
+            float beaten = vGrain.r; // what is polished flat has its one hard light only
+          #else
+            float beaten = 1.0;
+          #endif
           steel *= carved;
-          steel += (paint * vec3(1.0, 1.25, 1.2) + vec3(0.07, 0.075, 0.04)) * smoothstep(0.972 - g, 0.972 + g, glint);
+          steel += (paint * vec3(1.0, 1.25, 1.2) + vec3(0.07, 0.075, 0.04)) * beaten * smoothstep(0.972 - g, 0.972 + g, glint);
         #endif
         // One hard light: the streak painted near white, or a bow along the upper edge where there is no picture.
         #ifdef USE_MAP
