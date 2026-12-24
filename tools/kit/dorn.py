@@ -305,7 +305,7 @@ def hair():
     return h
 
 
-def beard(h):
+def beard(h, long=1.0):
     """Full and square, as wide as the jaw: broad locks in two rows over a solid ground, and a moustache over them."""
     at = lambda a, y, out: head_point(np.asarray(a, float) * D, y, out)
     a = np.linspace(-92, 92, 47)
@@ -323,18 +323,18 @@ def beard(h):
     a = np.linspace(-80, 80, 21)
     v = np.linspace(0, 1, 5)
     aa, vv = np.meshgrid(a * D, v)
-    q = np.stack([(0.066 - 0.022 * vv) * np.sin(aa), CHIN + 0.010 - 0.050 * vv * np.cos(aa * 0.8), 0.004 + (0.080 - 0.022 * vv) * np.cos(aa)], -1)
+    q = np.stack([(0.066 - 0.022 * vv) * np.sin(aa), CHIN + 0.010 - (0.018 + 0.032 * long) * vv * np.cos(aa * 0.8), 0.004 + (0.080 - 0.022 * vv) * np.cos(aa)], -1)
     h.part.grid(q, ground, "head", away=(0, CHIN - 0.01, 0.0))
     h.part.chunks[-1][5] = 0.3
     # From the cheeks down along the jaw, all of them towards the point under the chin.
     for i, b in enumerate((-84, 84, -66, 66, -48, 48, -31, 31)):
         s_, c_ = math.sin(b * D), math.cos(b * D)
         y0 = float(np.interp(abs(b), far[23:], top[23:])) - 0.003
-        long = 0.012 + 0.036 * c_
-        h.blade([at(b, y0, 0.002), at(b * 1.02, y0 * 0.55, 0.012), at(b * 0.97, 0.003, 0.012), [0.062 * s_, CHIN - long, 0.012 + 0.082 * c_]], 0.0200, skin=i // 2 % 4, **how)
+        down = 0.012 + 0.036 * c_ * long
+        h.blade([at(b, y0, 0.002), at(b * 1.02, y0 * 0.55, 0.012), at(b * 0.97, 0.003, 0.012), [0.062 * s_, CHIN - down, 0.012 + 0.082 * c_]], 0.0200, skin=i // 2 % 4, **how)
     for m, skin in ((-1, 1), (1, 0)):
-        h.blade([at(m * 15, 0.030, 0.003), at(m * 14, 0.012, 0.014), [m * 0.018, CHIN - 0.014, 0.100], [m * 0.013, CHIN - 0.047, 0.092]], 0.0190, skin=skin, **how)
-    h.blade([at(0, 0.0265, 0.002), at(0, 0.012, 0.015), [0.000, CHIN - 0.016, 0.106], [-0.002, CHIN - 0.056, 0.096]], 0.0180, skin=2, **how)
+        h.blade([at(m * 15, 0.030, 0.003), at(m * 14, 0.012, 0.014), [m * 0.018, CHIN - 0.014, 0.100], [m * 0.013, CHIN - 0.014 - 0.033 * long, 0.092]], 0.0190, skin=skin, **how)
+    h.blade([at(0, 0.0265, 0.002), at(0, 0.012, 0.015), [0.000, CHIN - 0.016, 0.106], [-0.002, CHIN - 0.016 - 0.040 * long, 0.096]], 0.0180, skin=2, **how)
     # The moustache: two halves from under the nose, out and down over the corners of the mouth.
     for m in (-1, 1):
         h.blade([at(m * 1, 0.0520, 0.002), at(m * 10, 0.0485, 0.0065), at(m * 20, 0.0395, 0.0070), at(m * 30, 0.0200, 0.0120)], 0.0100, skin=2, raw=True, n=14, root=0.55, belly=0.40, thick=0.42, cup=0.0, sides=7, straight=(0.05, 0.6), fine=1.6)

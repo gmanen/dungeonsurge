@@ -368,7 +368,7 @@ def feather(s):
 # --- what she carries ----------------------------------------------------------------------------------------------------
 
 
-def quiver(s):
+def quiver(s, hide=HIDE, strapping=STRAP, plumes=CREAM, tip=RUST):
     """At her right hip, a little behind, hung from the belt by two straps; seven arrows."""
     at, f = on_torso(-108 * D, 0.915, 0.098)
     way = unit(np.array([-0.16, 1.0, 0.30]))
@@ -381,22 +381,22 @@ def quiver(s):
     r = curve([0, 0.05, 0.5, 0.95, 1], [0.026, 0.034, 0.040, 0.047, 0.049])(t)
     a = np.linspace(0, TAU, 19)
     circle = top * np.cos(a)[:, None] + side * np.sin(a)[:, None]
-    p = s.patch(300, 380, HIDE)
+    p = s.patch(300, 380, hide)
     weave(p, 6, 0.03)
     tone(p, [wedge(0.3, 0.1, 0.26, 0.95, 0.14), wedge(0.75, 0.2, 0.7, 0.9, 0.12)], WARM)
-    p.rect(0, 0, 1, 0.10, STRAP).rect(0, 0.93, 1, 1, STRAP)
+    p.rect(0, 0, 1, 0.10, STRAP).rect(0, 0.93, 1, 1, strapping)
     s.part.sheet(line[:, None] + circle[None] * r[:, None, None], 0.006, p, near, away=line, lining_patch=s.plain("#241815"), closed=True)
-    s.part.blob(low, (0.026, 0.026, 0.012), s.plain(STRAP), near, axes=np.array([side, top, way]), n=6)
-    strap = s.plain(STRAP)
+    s.part.blob(low, (0.026, 0.026, 0.012), s.plain(strapping), near, axes=np.array([side, top, way]), n=6)
+    strap = s.plain(strapping)
     for lift, dz in ((0.030, 0.045), (-0.075, -0.050)):
         ringed = at + way * lift + circle[:-1] * 0.049
         s.band(ringed, circle[:-1], 0.016, 0.004, strap, near, loop=True)
         hook = on_torso(-108 * D - dz * 5, 1.000, 0.040)[0]
         foot = at + way * lift + unit(hook - at - way * lift) * 0.047
         s.part.tube([foot, (foot + hook) / 2 + f[2] * 0.004, hook], 0.0075, strap, near, sides=6, up=f[2], flat=0.45)
-    shaft, plume = s.plain("#8d7250"), s.patch(60, 120, CREAM)
+    shaft, plume = s.plain("#8d7250"), s.patch(60, 120, plumes)
     pen(plume, [[(0.1, k), (0.5, k + 0.08), (0.9, k)] for k in (0.15, 0.4, 0.65)], 5, LINEN_INK)
-    plume.rect(0, 0.80, 1, 1, RUST)
+    plume.rect(0, 0.80, 1, 1, tip)
     rng = np.random.default_rng(3)
     for k in range(7):
         b = k * TAU / 6
