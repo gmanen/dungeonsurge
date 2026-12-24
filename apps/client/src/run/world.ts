@@ -33,7 +33,7 @@ import {
 import { createGroundPen } from "../scene/pen.ts";
 import type { PlateItem } from "../scene/hud.ts";
 import { ACTION_GESTURES } from "../scene/pose.ts";
-import { recesses } from "../scene/recesses.ts";
+import { placedRecesses, recesses } from "../scene/recesses.ts";
 import { scatter } from "../scene/shapes.ts";
 import { colorNumber } from "../text.ts";
 import { THEME } from "../theme.ts";
@@ -96,7 +96,12 @@ export function createWorldView(
   // What was put in the rock hangs on it.
   const hung = map.props.map((p) => hexKey(p.hex)).filter((key) => !floor.has(key));
   const inRooms = new Set(Object.values(map.rooms).flatMap((r) => r.hexes));
-  const opened = recesses(floor, inRooms, new Set(hung));
+  const placed = placedRecesses(
+    floor,
+    map.props.map((p) => ({ model: index.props.get(p.prop)?.model ?? "", hex: p.hex })),
+  );
+  const found = recesses(floor, inRooms, new Set(hung));
+  const opened = [...placed, ...found];
   const drawn = new Set([...floor, ...opened.map((r) => hexKey(r.hex))]);
   const rock = rockAround(drawn);
   /** Hexes only a recess has: they are seen, lit and remembered with the floor in front of it. */
@@ -118,8 +123,12 @@ export function createWorldView(
       floorColor: colorNumber(biome?.floorColor, THEME.floor),
       wallColor: colorNumber(biome?.wallColor, THEME.wall),
       rooms: Object.values(map.rooms).map((r) => ({
-        hexes: r.hexes,
+        hexes: [
+          ...r.hexes,
+          ...placed.filter((p) => r.hexes.includes(p.front)).map((p) => hexKey(p.hex)),
+        ],
         floor: index.rooms.get(r.template)?.floor,
+        tall: index.rooms.get(r.template)?.tall,
       })),
       recesses: new Set(opened.map((r) => hexKey(r.hex))),
       pools: map.props.filter((p) => p.prop === "still-water").map((p) => p.hex),
@@ -149,7 +158,7 @@ export function createWorldView(
         hex: placed.hex,
         used: placed.used === true,
       })),
-      ...opened.map(({ hex, model }) => ({ model, hex })),
+      ...found.map(({ hex, model }) => ({ model, hex })),
     ]);
   }
 

@@ -5,6 +5,7 @@
 import { ball, box, put, scatter, tube } from "../shapes.ts";
 import { PROP_MODELS } from "./props.ts";
 import {
+  book,
   candle,
   chunk,
   DARK_STONE,
@@ -12,10 +13,12 @@ import {
   LIGHT_IRON,
   moss,
   PALE,
+  sheet,
   skull,
   STONE,
   stain,
   stones,
+  WARM_STONE,
   web,
   type PropModel,
   type SceneryBuilder,
@@ -60,6 +63,105 @@ function blindArch(b: SceneryBuilder, wide: number, spring: number, salt: number
     );
   }
 }
+
+/** As high as the walls of a tall room (dungeon.ts). */
+const TALL = 4.8;
+/** The arch in a tall wall: half its width, where it springs from, and how far out the wall's face is. */
+const HALF = 0.8;
+const SPRING = 1.75;
+const FACE = 0.7;
+
+/** A tall wall carried over a recess by an arch, dark between and behind its stones. */
+const TALL_ARCH: PropModel = {
+  build(b) {
+    const wide = 1.12;
+    const dark = "#1a1315";
+    // The mortar: from the arch's edge up to the wall's.
+    const n = 16;
+    const rim = (i: number): [number, number] => {
+      const a = (i / n) * Math.PI;
+      return [Math.cos(a) * (HALF + 0.1), SPRING + Math.sin(a) * (HALF + 0.1)];
+    };
+    const z = FACE - 0.05;
+    const deep = z - 0.4;
+    for (let i = 0; i < n; i++) {
+      const [ax, ay] = rim(i);
+      const [bx, by] = rim(i + 1);
+      const face = [
+        [ax, ay, z],
+        [bx, by, z],
+        [bx, TALL, z],
+        [ax, ay, z],
+        [bx, TALL, z],
+        [ax, TALL, z],
+      ] as const;
+      b.add("plain", sheet(face, [0, 0, 1]), dark);
+      // Its underside, back into the wall.
+      const under = [
+        [ax, ay, z],
+        [bx, by, z],
+        [bx, by, deep],
+        [ax, ay, z],
+        [bx, by, deep],
+        [ax, ay, deep],
+      ] as const;
+      b.add("plain", sheet(under, [0, -1, 0]), "#4a3c36");
+    }
+    const block = (x0: number, x1: number, y0: number, y1: number, salt: number): void => {
+      if (x1 - x0 < 0.07 || y1 - y0 < 0.05) return;
+      const tone = [WARM_STONE, STONE, WARM_STONE, PALE][
+        Math.floor(scatter(salt, 971) * 4)
+      ] as string;
+      b.add("stone", box(x1 - x0 - 0.016, y1 - y0 - 0.016, 0.3), tone, {
+        at: [(x0 + x1) / 2, (y0 + y1) / 2, FACE - 0.14 + scatter(salt, 972) * 0.035],
+      });
+    };
+    const course = 0.4;
+    for (let row = 0; row * course < TALL - 0.17; row++) {
+      const y0 = row * course;
+      const y1 = Math.min(TALL - 0.17, y0 + course);
+      // They run in under the ring of the arch, but not into its opening.
+      const across = (r: number, y: number) =>
+        Math.sqrt(Math.max(0, r * r - Math.max(0, y - SPRING) ** 2));
+      const inside =
+        y1 < SPRING + 0.3
+          ? HALF - 0.02
+          : Math.max(across(HALF + 0.06, y0), across(HALF + 0.22, y1));
+      if (inside > 0) {
+        block(-wide, -inside, y0, y1, row * 3);
+        block(inside, wide, y0, y1, row * 3 + 1);
+        continue;
+      }
+      const cut = -0.35 + scatter(row, 973) * 0.7;
+      const from = row % 2 ? -wide : -wide + 0.3;
+      block(-wide, from, y0, y1, row * 3 + 2);
+      block(from, cut, y0, y1, row * 3);
+      block(cut, wide, y0, y1, row * 3 + 1);
+    }
+    for (let i = 0; i < 11; i++) {
+      const a = ((i + 0.5) / 11) * Math.PI;
+      const key = i === 5;
+      const r = HALF + 0.17 - (i === 7 ? 0.035 : 0);
+      const wedge = box(
+        ((HALF + 0.17) * Math.PI) / 11 - 0.015,
+        key ? 0.44 : 0.34,
+        key ? 0.5 : 0.42,
+      );
+      b.add("stone", wedge, i % 2 ? STONE : PALE, {
+        at: [Math.cos(a) * r, SPRING + Math.sin(a) * r, FACE - 0.02],
+        turn: [0, 0, a - Math.PI / 2],
+      });
+    }
+    for (const [x, w] of [
+      [-0.74, 0.74],
+      [0.02, 0.76],
+      [0.76, 0.7],
+    ] as const)
+      b.add("stone", box(w, 0.17, 0.44), PALE, { at: [x, TALL - 0.085, FACE - 0.12] });
+    // Over the recess lies the rock.
+    b.add("plain", box(wide * 2, 0.04, 1.7), "#0c090b", { at: [0, TALL - 0.12, FACE - 1.1] });
+  },
+};
 
 export const RECESS_MODELS: Record<string, PropModel> = {
   /** Candles on two worn steps, for whoever is remembered here. */
@@ -146,6 +248,27 @@ export const RECESS_MODELS: Record<string, PropModel> = {
       });
       web(b, [-0.62, 1.9, -0.78], [0.6, 0.1, 0], [0, -0.55, 0.2]);
       stones(b, 5, 0.6, 0.05, 964);
+    },
+  },
+  /** A reading place behind an arch: shelves to the back, a lantern on a pile of books. */
+  "book-arch": {
+    wall: true,
+    front: TALL_ARCH,
+    flames: [{ at: [0.2, 0.62, 0.15], size: 0.6, covered: true, reach: 5 }],
+    build(b) {
+      b.worn("bookcase-1", { at: [0, 0, -0.45] });
+      for (let i = 0; i < 4; i++)
+        book(b, i + 1, {
+          at: [0.36 + (i % 2) * 0.03, 0.035 + i * 0.07, 0.08],
+          turn: [0, i * 0.4 - 0.6, Math.PI / 2],
+        });
+      b.worn("lantern", { at: [0.36, 0.32, 0.1] });
+      b.add("glow", put(ball(0.036, 8), { scale: [1, 1.9, 1] }), "#ffd27a", {
+        at: [0.36, 0.435, 0.1],
+      });
+      candle(b, -0.35, 0, 0.3, 0.14);
+      candle(b, -0.25, 0, 0.38, 0.07);
+      wax(b, -0.3, 0.004, 0.34, 0.11);
     },
   },
 };

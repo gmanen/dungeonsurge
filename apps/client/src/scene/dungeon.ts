@@ -42,13 +42,15 @@ import { lay, loadSurfaces, type SurfaceKind, type Surfaces } from "./surfaces.t
 import { blot, cobweb, contact, FLOOR_TILES, floorSlab } from "./textures.ts";
 
 export const WALL_HEIGHT = 3;
+/** Of a room that asks for it. */
+export const TALL_WALL = 4.8;
 export const LOW_WALL = 0.42;
 
 /** Whether a wall hex must be cut low: a floor lies close behind it, as the camera looks. */
-export function isLowWall(wall: Hex, isFloor: (h: Hex) => boolean): boolean {
+export function isLowWall(wall: Hex, isFloor: (h: Hex) => boolean, far = 5): boolean {
   const p = hexToPixel(wall, 1);
   // What a wall of full height hides behind it, on the ground.
-  for (let d = 1; d <= 5; d += 0.8) {
+  for (let d = 1; d <= far; d += 0.8) {
     if (isFloor(pixelToHex(p.x + AWAY.x * d, p.y + AWAY.y * d, 1))) return true;
   }
   return false;
@@ -126,7 +128,11 @@ export interface PlaceLook {
   floorColor: number;
   wallColor: number;
   /** The rooms, each with its own floor; what lies between them is paved with slabs. */
-  rooms?: ReadonlyArray<{ hexes: readonly HexKey[]; floor?: FloorKind | undefined }>;
+  rooms?: ReadonlyArray<{
+    hexes: readonly HexKey[];
+    floor?: FloorKind | undefined;
+    tall?: boolean | undefined;
+  }>;
   /** Floor that is a recess in a wall (recesses.ts): nothing hangs in there by chance. */
   recesses?: ReadonlySet<HexKey>;
   /** Where water has come up through the floor. */
@@ -446,6 +452,10 @@ export function buildPlace(
 ): Place {
   const group = new Group();
   const isFloor = (h: Hex) => floor.has(hexKey(h));
+  const roomOf = roomsByHex(look.rooms);
+  // Higher, it would hide what lies further behind it.
+  const tall = (h: Hex) =>
+    hexNeighbors(h).some((n) => roomOf.get(hexKey(n))?.tall) && !isLowWall(h, isFloor, 7.4);
   const low = new Map<HexKey, number>();
   for (const key of rock) {
     const h = hexFromKey(key);
@@ -457,11 +467,10 @@ export function buildPlace(
       key,
       isLowWall(h, isFloor)
         ? LOW_WALL * (0.6 + Math.floor(scatter(h.q, h.r, 3) * 3) * 0.42)
-        : WALL_HEIGHT - Math.round(fallen / 0.3) * 0.3,
+        : (tall(h) ? TALL_WALL : WALL_HEIGHT) - Math.round(fallen / 0.3) * 0.3,
     );
   }
 
-  const roomOf = roomsByHex(look.rooms);
   const paved = (h: Hex): FloorKind => roomOf.get(hexKey(h))?.floor ?? "slabs";
 
   const floorSoups = () => ({ slabs: new Soup(), cobbles: new Soup(), broken: new Soup() });
@@ -878,6 +887,19 @@ export function buildPlace(
             model = named.hung.standing;
             kind += "-standing";
           }
+        }
+        if (model.front) {
+          // In the line of the wall: out of it lies the floor it touches.
+          const beside = hexNeighbors(hex).filter(isFloor);
+          const x = beside.reduce((sum, n) => sum + hexToPixel(n, 1).x - p.x, 0);
+          const z = beside.reduce((sum, n) => sum + hexToPixel(n, 1).y - p.y, 0);
+          const front = model.front;
+          stand(stands, `${kind}-front`, (b) => front.build(b, 0), {
+            x: p.x,
+            z: p.y,
+            turn: Math.PI / 2 - Math.atan2(z, x),
+            scale: 1,
+          });
         }
         const variant = Math.floor(scatter(hex.q, hex.r, 32) * (model.variants ?? 1));
         const turn = mount ? Math.PI / 2 - mount.out : facing(model, hex, p);

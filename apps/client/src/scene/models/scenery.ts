@@ -157,6 +157,8 @@ export interface PropModel {
    * there is no such wall next to it, `standing` is what is there instead.
    */
   hung?: { back: number; standing: PropModel };
+  /** What stands in the line of the wall before a recess, facing out of it. */
+  front?: PropModel;
   /** How many variants it has (1 when they are all alike). */
   variants?: number;
   /** What it looks like once used (an open chest, dead ashes); the same when absent. */

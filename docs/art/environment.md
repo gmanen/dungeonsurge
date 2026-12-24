@@ -109,6 +109,14 @@ It writes `public/props/worn.glb`; a model uses a prop with `b.worn(name)`.
 
 ## Setting out a room (`packages/content/data/rooms.json`)
 
+- `"tall": true` raises the back walls from 3 to 4.8, wherever nothing lies behind
+  them that they would hide. It is for halls: next to it, a store room must feel low.
+- An arch (`book-arch`, one hex outside the room) opens the tall wall. The wall goes on
+  above it, the camera looks in under it, and a light deep inside makes it deep. Keep
+  the two hexes before it free. What stands in it shows up to about 1.3 high.
+- Three to five small lights, in groups along the walls, make a hall larger than one
+  strong one does. Each room has its own mix: a torch, a lantern, candles, daylight.
+
 A room template with `furniture` is set out by hand; the others get props at
 random. The old archive and the goblin den show how. The pieces that carry a
 room's story are in `scene/models/stories.ts`.

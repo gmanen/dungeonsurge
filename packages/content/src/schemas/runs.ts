@@ -183,6 +183,8 @@ export const RoomTemplateSchema = z.strictObject({
     .optional(),
   /** What the room is paved with: the biome's slabs unless it says otherwise. */
   floor: z.enum(["slabs", "cobbles", "broken"]).optional(),
+  /** Its walls stand higher than those of other rooms, where they hide nothing. */
+  tall: z.boolean().optional(),
   /** Winning this room's fight completes the run (GDD 6.7, M2 proposal). */
   boss: z.boolean().optional(),
 });
