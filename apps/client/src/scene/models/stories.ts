@@ -101,10 +101,10 @@ function pack(b: SceneryBuilder, x: number, z: number, s: number, turn: number, 
       z + (d * Math.cos(turn) - px * Math.sin(turn)) * s,
     ];
   };
-  const place = (px: number, py: number, pz: number): Placement => ({
+  const place = (px: number, py: number, pz: number, tilt = 0): Placement => ({
     at: at(px, py, pz),
     scale: s,
-    turn: [lean, turn, 0],
+    turn: [lean + tilt, turn, 0],
   });
   const salt = Math.round(x * 40);
   b.add("cloth", packed([0.23, 0.31, 0.15], salt), CANVAS, place(0, 0.31, 0));
@@ -119,8 +119,10 @@ function pack(b: SceneryBuilder, x: number, z: number, s: number, turn: number, 
     place(0, 0.53, 0.012),
   );
   for (const side of [-0.11, 0.11]) {
-    b.add("leather", box(0.032, 0.3, 0.012), STRAP, place(side, 0.42, 0.196));
-    b.add("iron", ring(0.024, 0.007, 10), LIGHT_IRON, place(side, 0.34, 0.206));
+    // Sewn to the flap, through a buckle at its edge, and down behind the pouch to the pack.
+    b.add("leather", box(0.032, 0.2, 0.012), STRAP, place(side, 0.47, 0.184));
+    b.add("leather", box(0.03, 0.19, 0.012), STRAP, place(side, 0.3, 0.157, 0.32));
+    b.add("iron", ring(0.024, 0.007, 10), LIGHT_IRON, place(side, 0.375, 0.194));
   }
   b.add(
     "cloth",

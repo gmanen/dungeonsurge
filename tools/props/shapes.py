@@ -69,6 +69,8 @@ class Piece:
         self.n = smooth_normals(self.p, self.tri) if normal is None else normal
         self.rest = self.p.copy() if rest is None else rest
         self.uv = uv
+        # The points at either end of what is long and thin: something has to hold them.
+        self.ends = None
 
     def put(self, at=(0, 0, 0), rot=(0, 0, 0), scale=1.0):
         m = turn(*rot)
@@ -285,7 +287,9 @@ def strap(path, normals, wide, thick, color, seed, matter="iron", dent=0.003, en
     base = linear(color) * (0.85 + noise(p * 16, seed + 2)[:, None] * 0.35)
     col = base * (1 + h[:, None] * 0.7)
     uv = np.stack([np.tile([q[0] for q in ring], m) * wide / 2, np.repeat(s, k)], 1) * UV_SCALE["iron"]
-    return Piece(matter, p, tri, col, uv=uv + r.random(2))
+    out = Piece(matter, p, tri, col, uv=uv + r.random(2))
+    out.ends = (range(k), range(len(p) - k, len(p)))
+    return out
 
 
 def rivet(at, normal, size, color, seed):
@@ -315,10 +319,10 @@ def rivet(at, normal, size, color, seed):
     return Piece("iron", p + np.array(at), tri, linear(color) * shade * r.uniform(0.75, 1.2))
 
 
-def rope(points, thick, color, seed):
-    """Three strands wound round each other along a soft curve."""
+def rope(points, thick, color, seed, twist=0.2, matter="cloth", steps=34, around=9):
+    """Three strands wound round each other along a soft curve; a smith's rod with little or no `twist`."""
     pts = np.array(points, dtype=float)
-    u = np.linspace(0, len(pts) - 1, 34)
+    u = np.linspace(0, len(pts) - 1, steps)
     i = np.clip(u.astype(int), 0, len(pts) - 2)
     f = (u - i)[:, None]
     g = lambda j: pts[np.clip(j, 0, len(pts) - 1)]
@@ -328,18 +332,20 @@ def rope(points, thick, color, seed):
     n = unit(np.cross(t, [[0.3, 1, 0.2]]))
     o = np.cross(t, n)
     s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))])
-    k = 9
+    k = around
     w = np.arange(k) / k * 2 * math.pi
-    twist = np.cos(3 * w[None] - (s / thick * 1.25)[:, None])
-    r = thick * (1 + twist * 0.2) * (1 + line(s * 30, seed)[:, None] * 0.12)
+    wound = np.cos(3 * w[None] - (s / thick * 1.25)[:, None])
+    r = thick * (1 + wound * twist) * (1 + line(s * 30, seed)[:, None] * 0.12)
     p = q[:, None] + n[:, None] * (np.cos(w)[None] * r)[..., None] + o[:, None] * (np.sin(w)[None] * r)[..., None]
     tri = np.array([
         t_ for x in range(len(q) - 1) for y in range(k)
         for t_ in ((x * k + y, x * k + (y + 1) % k, (x + 1) * k + (y + 1) % k),
                    (x * k + y, (x + 1) * k + (y + 1) % k, (x + 1) * k + y))
     ])
-    shade = (0.75 + 0.4 * twist).reshape(-1, 1)
-    return Piece("cloth", p.reshape(-1, 3), tri, linear(color) * shade)
+    shade = (0.75 + 2 * twist * wound).reshape(-1, 1)
+    out = Piece(matter, p.reshape(-1, 3), tri, linear(color) * shade)
+    out.ends = (range(k), range(len(q) * k - k, len(q) * k))
+    return out
 
 
 def book(wide, high, deep, color, seed, gilt=True, splay=0.0, fine=True):
@@ -482,6 +488,54 @@ def plane(size, color, at, rot=(0, 0, 0)):
     q = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
     tri = np.array([t for a, b, c, d in q for t in ((a, b, c), (a, c, d))])
     return Piece("plain", p[tri].reshape(-1, 3), np.arange(36).reshape(-1, 3), linear(color)).put(at, rot)
+
+
+def settle(piece, under):
+    """Lets it sink until it lies on the floor or on one of the pieces `under` it."""
+    tree = BVHTree.FromPolygons([Vector(v) for q in under for v in q.p],
+                                np.concatenate([q.tri + n for q, n in zip(under, np.cumsum([0] + [len(q.p) for q in under]))]).tolist())
+    fall = piece.p[:, 1].min() - 0.003
+    for v in piece.p:
+        far = tree.ray_cast(Vector(v), Vector((0, -1, 0)), 5)[3]
+        fall = min(fall, far if far is not None else fall)
+    return piece.put((0, -fall, 0))
+
+
+def unheld(pieces, near=0.014, floor=True):
+    """What holds nothing or hangs on nothing: parts that touch no other, and ends of straps and ropes in the air."""
+    trees = [BVHTree.FromPolygons([Vector(v) for v in q.p], q.tri.tolist()) for q in pieces]
+    low = np.array([q.p.min(0) for q in pieces])
+    high = np.array([q.p.max(0) for q in pieces])
+    close = lambda points, tree, far: any(tree.find_nearest(Vector(v), far)[0] is not None for v in points)
+    n = len(pieces)
+    group = list(range(n))
+
+    def root(i):
+        while group[i] != i:
+            i = group[i]
+        return i
+
+    for i in range(n):
+        for j in range(i):
+            if root(i) == root(j) or np.any(low[i] > high[j] + near) or np.any(low[j] > high[i] + near):
+                continue
+            if close(pieces[i].p, trees[j], near) or close(pieces[j].p, trees[i], near):
+                group[root(i)] = root(j)
+    held = {root(i) for i in range(n) if floor and low[i][1] < 0.03}
+    sizes = {k: sum(len(pieces[i].p) for i in range(n) if root(i) == k) for k in {root(i) for i in range(n)}}
+    held.add(max(sizes, key=sizes.get))
+    said = []
+    where = lambda v: "(" + ", ".join(f"{x:.2f}" for x in v) + ")"
+    for i, q in enumerate(pieces):
+        if root(i) not in held:
+            said.append(f"part {i} ({q.matter}) at {where(q.p.mean(0))} touches nothing")
+        for end, other in ((0, 1), (1, 0)) if q.ends else ():
+            at, far = q.p[list(q.ends[end])].mean(0), q.p[list(q.ends[other])].mean(0)
+            if (floor and at[1] < 0.04) or np.linalg.norm(at - far) < 0.05:
+                continue
+            if not any(close([at], trees[j], 0.035) for j in range(n) if j != i):
+                said.append(f"part {i} ({q.matter}) ends in the air at {where(at)}")
+    return said
 
 
 def shade(pieces, reach=0.3, rays=40, floor=True):

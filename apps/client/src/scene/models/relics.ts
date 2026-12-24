@@ -49,23 +49,10 @@ export const RELICS: Readonly<Record<string, PropModel>> = {
   },
   cage: {
     variants: 2,
+    angled: 0.35,
     build(b, variant) {
-      b.add("iron", tube(0.5, 0.52, 0.07, 14), IRON, { at: [0, 0.05, 0] });
-      for (const y of [0.75, 1.45])
-        b.add("iron", ring(0.48, 0.025, 20), IRON, { at: [0, y, 0], turn: [Math.PI / 2, 0, 0] });
-      for (let i = 0; i < 12; i++) {
-        // Some bars are gone from the open side.
-        if (variant && (i === 2 || i === 3)) continue;
-        const a = (i / 12) * Math.PI * 2;
-        b.add("iron", tube(0.02, 0.02, 1.4, 5), i % 4 ? IRON : RUST, {
-          at: [Math.cos(a) * 0.48, 0.75, Math.sin(a) * 0.48],
-        });
-        b.add("iron", tube(0.018, 0.018, 0.58, 5), IRON, {
-          at: [Math.cos(a) * 0.24, 1.62, Math.sin(a) * 0.24],
-          turn: [-Math.sin(a) * 0.95, 0, Math.cos(a) * 0.95],
-        });
-      }
-      b.add("iron", ring(0.1, 0.028, 12), IRON, { at: [0, 1.88, 0] });
+      // 0 locked, 1 burst open from inside.
+      b.worn(`cage-${variant}`);
       // Whoever was in there still is.
       skull(b, 0.05, 0.52, 0.02, 0.6);
       for (let i = 0; i < 5; i++)
