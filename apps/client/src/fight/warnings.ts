@@ -49,46 +49,46 @@ const STRAY = 0.004;
 
 /** Leaves out the rays whose ends lie on a line between those kept: the shape stays, with far fewer corners. */
 function fewer(rays: readonly DangerRay[]): DangerRay[] {
-  const end = (r: DangerRay, d: number) => [Math.cos(r.angle) * d, Math.sin(r.angle) * d] as const;
-  const straight = (first: DangerRay, last: DangerRay, r: DangerRay, of: "edge" | "limit") => {
-    const [ax, ay] = end(first, first[of]);
-    const [bx, by] = end(last, last[of]);
-    const [x, y] = end(r, r[of]);
-    const long = Math.hypot(bx - ax, by - ay);
-    if (long < 1e-6) return Math.hypot(x - ax, y - ay) < STRAY;
-    return Math.abs((x - ax) * (by - ay) - (y - ay) * (bx - ax)) / long < STRAY;
+  const ends = rays.map((r) => {
+    const [c, s] = [Math.cos(r.angle), Math.sin(r.angle)];
+    return [c * r.edge, s * r.edge, c * r.limit, s * r.limit] as const;
+  });
+  /** Whether ray `r` ends on the lines from the ends of `a` to those of `b`: its edge's (0) or its limit's (2). */
+  const straight = (a: number, b: number, r: number, k: 0 | 2): boolean => {
+    const [first, last, mid] = [ends[a]!, ends[b]!, ends[r]!];
+    const [dx, dy] = [last[k] - first[k], last[k + 1]! - first[k + 1]!];
+    const [x, y] = [mid[k] - first[k], mid[k + 1]! - first[k + 1]!];
+    const long = Math.hypot(dx, dy);
+    if (long < 1e-6) return Math.hypot(x, y) < STRAY;
+    return Math.abs(x * dy - y * dx) < STRAY * long;
+  };
+  const passes = (a: number, b: number): boolean => {
+    if (rays[b]!.angle - rays[a]!.angle >= 0.5) return false;
+    // The last ones first: where a line begins to bend, they stray most.
+    for (let r = b - 1; r > a; r--)
+      if (!straight(a, b, r, 0) || !straight(a, b, r, 2)) return false;
+    return true;
   };
   const kept: DangerRay[] = [];
-  let i = 0;
-  while (i < rays.length) {
-    const first = rays[i]!;
-    kept.push(first);
+  for (let i = 0; i < rays.length;) {
+    kept.push(rays[i]!);
     let j = i + 1;
-    // A step at one angle, in front of and behind a corner, is always kept.
-    while (
-      j + 1 < rays.length &&
-      rays[j + 1]!.angle - first.angle < 0.5 &&
-      rays
-        .slice(i + 1, j + 1)
-        .every(
-          (r) =>
-            straight(first, rays[j + 1]!, r, "edge") && straight(first, rays[j + 1]!, r, "limit"),
-        )
-    )
-      j++;
+    while (j + 1 < rays.length && passes(i, j + 1)) j++;
     i = j;
   }
   return kept;
 }
 
 export function createWarnings(pen: GroundPen) {
-  /** The ground of each blow, worked out once: whoever winds up stands still. */
+  /** The ground of each blow, worked out again only when it changes: a monster turns with its target for a while. */
   const known = new Map<UnitId, { key: string; danger: Danger | null; used: boolean }>();
 
   function groundOf(id: UnitId, w: Warning): Danger | null {
     const world = (p: Point) => ({ x: p.x / UNIT, y: p.y / UNIT });
     const falls = w.move.shape.type === "spot" ? w.spot : null;
-    const key = [w.move.id, w.at.x, w.at.y, w.at.angle, falls?.x, falls?.y]
+    // One that strikes all round, or falls on a spot, is the same however its user turns.
+    const round = w.move.shape.type === "circle" || w.move.shape.type === "spot";
+    const key = [w.move.id, w.at.x, w.at.y, round ? 0 : w.at.angle, falls?.x, falls?.y]
       .map((v) => (typeof v === "number" ? v.toFixed(2) : v))
       .join();
     let entry = known.get(id);

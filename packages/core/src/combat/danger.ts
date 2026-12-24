@@ -173,7 +173,10 @@ export function dangerOf(
   const most = (shape.type === "spot" ? shape.radius : reachOf(struck)) + bodyRadius;
   const half = bodyRadius / 2;
 
-  const angles = Array.from({ length: 96 }, (_, i) => body.angle + (i / 96) * FULL);
+  // The back of a narrow blow is a small round end: a few rays do.
+  const narrow = shape.type === "line" || shape.type === "dash";
+  const all = narrow ? 32 : 96;
+  const angles = Array.from({ length: all }, (_, i) => body.angle + (i / all) * FULL);
   if (shape.type === "arc" || shape.type === "line" || shape.type === "dash") {
     // Its two sides, closely.
     const side = shape.type === "arc" ? (shape.degrees * Math.PI) / 360 : 0;
@@ -191,7 +194,17 @@ export function dangerOf(
         body.angle - turn * Math.atan2(wide, most),
       );
   }
-  const walls = wallsWithin(arena, from, most);
+  // A narrow blow meets only the walls beside its way.
+  const way = fromAngle(body.angle);
+  const reached =
+    struck.shape.type === "line" || struck.shape.type === "dash"
+      ? struck.shape.width / 2 + half
+      : Infinity;
+  const beside = reached + 0.8;
+  const walls = wallsWithin(arena, from, most).filter((w) => {
+    const [x, y] = [w.x - from.x, w.y - from.y];
+    return Math.abs(x * way.y - y * way.x) < beside && x * way.x + y * way.y > -beside;
+  });
   for (const w of walls)
     for (let k = 0; k < 6; k++) {
       const [x, y] = [
@@ -200,6 +213,8 @@ export function dangerOf(
       ];
       const d = Math.hypot(x, y);
       if (d > most || d < 0.05) continue;
+      // Corners the blow does not come near shape nothing.
+      if (Math.abs(x * way.y - y * way.x) > reached + 0.15) continue;
       // Just beside the corner, and where a line through it is long enough to count.
       const a = Math.atan2(y, x);
       for (const off of [0, 0.06, 0.12]) angles.push(a - off / d - TINY, a + off / d + TINY);
@@ -216,6 +231,8 @@ export function dangerOf(
     }
     return near;
   };
+  // The same all round for a circle, wherever it falls.
+  const round = shape.type === "circle" || shape.type === "spot" ? limitAt(0) : null;
   const near = bySector(walls, from, 0.6, (w) => [w]);
   // Its middle too: two circles this wide cover all of a line between neighbours.
   const lines = bySector(wallLines(arena, walls), from, 0.75, ([a, b]) => [a, b]);
@@ -224,7 +241,7 @@ export function dangerOf(
     .sort((a, b) => a - b)
     .filter((a, i, all) => i === 0 || a - (all[i - 1] as number) > 4e-4)
     .map((angle) => {
-      const limit = limitAt(angle);
+      const limit = round ?? limitAt(angle);
       const sector = Math.min(SECTORS - 1, Math.floor((angle / FULL) * SECTORS));
       const reach = Math.min(limit, wallAhead(near[sector]!, from, angle, limit));
       const dir = fromAngle(angle);
