@@ -116,10 +116,11 @@
       "skin": "#f0c8a4",
       "eyes": "#c87a20",
       "parts": {
+        "who": "orwen",
         "hair": "tousled",
         "face": "calm",
         "ears": "round",
-        "legs": "#3f3d42",
+        "legs": "#37353c",
         "boots": "#46332a"
       }
     },
