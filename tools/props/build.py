@@ -520,15 +520,18 @@ def pier(seed=950):
 
 
 def broken_stair(seed=2300):
-    """What is left of a winding stair: steps round a post, solid below, then let into it, then snapped off."""
+    """What is left of a winding stair: steps round a post, the first few, then snapped off.
+
+    Low: the party starts all round it, and it must not hide anybody's legs.
+    """
     r = np.random.default_rng(seed)
     # Treads that feet have polished, over darker masonry: the steps are what one sees. Daylight falls on them.
     treads, walls = ["#8f8071", "#877a6e", "#978675"], ["#5d534c", "#564d47", "#645951"]
     pick = lambda tone=walls: tone[int(r.integers(len(tone)))]
     lay = (-math.pi / 2, 0, 0)
     out = []
-    rise, each, first = 0.24, math.radians(37), math.radians(-2)
-    count = 8
+    rise, each, first = 0.2, math.radians(37), math.radians(-2)
+    count = 4
 
     def wedge(a0, a1, inner, outer, high, y, salt, tris, tone, tip=0.0):
         """A step seen from above, from the post out; `tip`: how much of its outer end has gone."""
@@ -549,26 +552,26 @@ def broken_stair(seed=2300):
         a0 = first + i * each
         y = i * rise
         # The last ones have snapped off, each shorter than the one before.
-        tip = {6: 0.22, 7: 0.5}.get(i, 0.0)
+        tip = {3: 0.3}.get(i, 0.0)
         # Each tread reaches a little under the next one, and out over what carries it.
         out.append(wedge(a0 - 0.05, a0 + each + 0.03, 0.15, 1.02 + r.uniform(-0.02, 0.02), 0.13, y + rise - 0.13, i * 7, 460, treads, tip)
                    .put(rot=(r.normal() * 0.008, 0, r.normal() * 0.008)))
-        if i < 6:
-            # Two or three stones carry it. Higher up the wall has come away from under it.
+        if i < 4:
+            # One or two stones carry it. Under the last one, part of the wall has come away.
             under = y + rise - 0.134
             courses = max(1, round(under / 0.42))
             for c in range(courses):
-                if i == 5 and c == courses - 1:
+                if i == 3 and c == courses - 1:
                     continue
                 high = under / courses
                 out.append(wedge(a0 + 0.012, a0 + each - 0.012, 0.16, 0.92 + r.uniform(-0.03, 0.02), high - 0.008, c * high, 100 + i * 9 + c, 260, walls))
     # The post: drums, one on the other, the last one split.
     y = 0.0
-    for i, high in enumerate([0.44, 0.42, 0.46, 0.42, 0.44, 0.3]):
+    for i, high in enumerate([0.44, 0.34, 0.24]):
         n = 12
         rad = 0.19 + r.uniform(-0.006, 0.006)
         shape = [(rad * math.cos(q), rad * math.sin(q)) for q in np.arange(n) * 2 * math.pi / n]
-        if i == 5:
+        if i == 2:
             shape = [(x, min(v, 0.05 + x * 0.4)) for x, v in shape]
         out.append(block(shape, high - 0.008, seed + 300 + i, pick(treads), tris=300, pale="#a39482")
                    .put((0, 0, 0), lay).put((r.normal() * 0.006, y + high / 2, r.normal() * 0.006), (0, r.uniform(0, 6), 0)))
