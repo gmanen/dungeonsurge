@@ -115,6 +115,9 @@ def ink(x):
     return Ink(*x) if isinstance(x, tuple) else Ink(x)
 
 
+HIGHEST = 3.0  # millimetres; `RELIEF` in scene/models/kit.ts is twice this
+
+
 class Patch:
     """The piece of the picture one surface is painted on. (0, 0) is its top left, (1, 1) its bottom right."""
 
@@ -124,7 +127,13 @@ class Patch:
         self.rgb = Image.new("RGB", (w, h), (200, 200, 200))
         self.mask = Image.new("RGBA", (w, h), (0, 0, 0, 255))
         self.alpha = None
+        self.high = None
         self._draw()
+
+    def emboss(self, height):
+        """What stands out of the surface or is cut into it, in millimetres, by a function of (u, v). The light falls on it in the game."""
+        self.high = (0 if self.high is None else self.high) + np.asarray(height(*self.grid()), np.float32)
+        return self
 
     def _draw(self):
         self.pens = (ImageDraw.Draw(self.rgb), ImageDraw.Draw(self.mask))
@@ -249,6 +258,15 @@ class Atlas:
                 to.paste(big, (p.x - e, p.y - e))
                 to.paste(what, (p.x, p.y))
         size = (self.final, self.final)
+        # The relief, where there is any: a grey that is as high as the surface, up to `HIGHEST` over and under it.
+        relief = None
+        if any(p.high is not None for p in self.patches):
+            relief = Image.new("L", (self.size, self.size), 128)
+            for p in self.patches:
+                if p.high is not None:
+                    relief.paste(Image.fromarray(np.clip(128 + p.high / HIGHEST * 127, 0, 255).astype(np.uint8)), (p.x, p.y))
+            relief = relief.resize((self.final * 4 // 5,) * 2, Image.Resampling.LANCZOS)
+        self.relief = relief
         return rgb.resize(size, Image.Resampling.LANCZOS), mask.resize(size, Image.Resampling.BOX)
 
 

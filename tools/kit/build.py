@@ -83,7 +83,7 @@ def built(every, asked):
 
 def main(asked):
     import faces
-    from pack import write
+    from pack import COLLIDERS, write
 
     KEPT.mkdir(exist_ok=True)
     if asked and asked[0] in CREATURES:
@@ -102,7 +102,7 @@ def main(asked):
     entries = built(every, asked)
     if who:
         one.bare(entries[0])
-    write(out, entries, build)
+    write(out, entries, build, colliders=[*COLLIDERS, *getattr(one, "PADDING", ())] if who else COLLIDERS)
 
 
 if __name__ == "__main__":

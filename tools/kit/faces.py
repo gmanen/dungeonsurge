@@ -116,8 +116,23 @@ EYES["warm"] = {
     "under": ([(-116, -146), (-10, -162), (92, -156)], [2, 9, 2]),
     "lashes": [],
     "fold": ([(-160, 172), (-50, 200), (90, 202), (236, 168)], [3, 11, 11, 3]),
-    "brow": ([(-246, 222), (-104, 258), (90, 268), (296, 212)], [40, 58, 46, 5]),
+    "brow": ([(-240, 214), (-104, 246), (90, 256), (300, 208)], [20, 36, 28, 3]),
     "flicks": [[(240, 122), (304, 132), (352, 160)]],
+}
+# Direct and sure of herself: a level lid that ends in a point.
+EYES["sure"] = {
+    **EYES["keen"],
+    "fine": True,
+    "size": 0.0256,
+    "tall": 1.16,
+    "lash": [(-268, 8), (-206, 80), (-112, 124), (6, 142), (142, 146), (264, 126), (386, 88), (256, 40), (134, 66), (4, 70), (-112, 50), (-202, 18)],
+    "white": [(-234, 8), (-202, -54), (-138, -110), (-46, -140), (76, -140), (172, -96), (230, -20), (238, 48), (110, 80), (-116, 60)],
+    "iris": (0, -32, 160, 170),
+    "side": ([(236, 48), (234, -14), (206, -68), (162, -108)], [22, 14, 8, 2]),
+    "under": ([(-126, -142), (-12, -160), (92, -152)], [2, 9, 2]),
+    "fold": ([(-160, 160), (-52, 186), (86, 190), (240, 164)], [3, 11, 11, 2]),
+    "brow": ([(-286, 184), (-118, 220), (104, 244), (330, 196)], [24, 42, 34, 3]),
+    "flicks": [[(262, 116), (318, 122), (366, 146)]],
 }
 # Round and wide open, thin arched brows high above it: somebody who wants to see everything.
 EYES["wide"] = {
@@ -140,7 +155,7 @@ MOODS = {
 FACES = {
     "shade": dict(x=0.0382, y=0.0945, eyes="hawk", mouth="still", nose="drawn", brows=(30, 8, -14), smirk=-0.0004, wide=1.1, blush=0.0),
     "anselma": dict(x=0.0386, y=0.0935, eyes="gentle", mouth="calm", smile=0.0026, wide=1.5, nose="drawn", brows=(-10, 14, 16), blush=0.14, lines="kind"),
-    "veska": dict(x=0.0382, y=0.0945, eyes="keen", mouth="still", nose="drawn", brows=(48, 6, -14), smirk=0.0022, wide=1.15, blush=0.0),
+    "veska": dict(x=0.0378, y=0.0935, eyes="sure", mouth="still", nose="drawn", brows=(48, 6, -14), smirk=0.0022, wide=1.15, blush=0.0),
     "ysolt": dict(x=0.0378, y=0.0935, eyes="warm", mouth="smile", nose="drawn", brows=(20, 2, 4), smirk=0.0030, wide=1.2, blush=0.2),
     "aldric": dict(x=0.0360, y=0.0940, eyes="knight", mouth="still", nose="strong", lines="lean", brows=(26, -6, -2), smirk=0.0, wide=1.55, blush=0.0),
     "tomas": dict(x=0.0384, y=0.0940, eyes="steady", mouth="still", nose="drawn", brows=(22, 2, 4), smirk=0.0010, wide=1.3, blush=0.0),

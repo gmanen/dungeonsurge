@@ -10,18 +10,18 @@ from mesh import smooth
 # `size`: of the whole head. `eyes`: how far the eyes go up, which makes the face below them longer. `cheek`, `jaw`, `chin`:
 # how wide the face is there. `line`: which profile. `neck`: how wide it is.
 HEADS = {
-    "young": dict(size=0.98, eyes=-0.002, cheek=0.96, jaw=0.94, chin=0.90, line="soft", neck=0.97),
-    "woman": dict(size=0.955, eyes=0.0065, cheek=0.955, jaw=1.00, chin=0.96, line="soft", neck=1.0),
-    "lean": dict(size=0.93, eyes=0.0185, cheek=0.885, jaw=0.985, chin=1.16, line="firm", neck=1.12),
-    "broad": dict(size=0.965, eyes=0.0130, cheek=0.99, jaw=1.12, chin=1.30, line="firm", neck=1.18),
-    "old": dict(size=0.945, eyes=0.0090, cheek=0.94, jaw=0.98, chin=1.02, line="soft", neck=0.98),
+    "young": dict(size=0.98, eyes=-0.002, cheek=0.96, jaw=0.92, chin=0.78, line="soft", neck=0.97),
+    "woman": dict(size=0.955, eyes=0.0065, cheek=0.945, jaw=0.91, chin=0.72, line="soft", neck=1.0),
+    "lean": dict(size=0.93, eyes=0.0185, cheek=0.885, jaw=0.985, chin=0.90, line="firm", neck=1.12),
+    "broad": dict(size=0.965, eyes=0.0130, cheek=0.99, jaw=1.12, chin=1.00, line="firm", neck=1.18),
+    "old": dict(size=0.945, eyes=0.0090, cheek=0.94, jaw=0.99, chin=0.86, line="soft", neck=0.98),
 }
 # The middle of the face from the chin up, as one drawn line: how far forward it lies, by the height over the chin, in
-# millimetres. A short nose, lips that hardly stand out, a chin a little before them.
+# millimetres. A short nose, lips that hardly stand out, and from them one shallow curve back to the throat: the chin lies behind the lips.
 HIGH = [0, 6, 12, 18, 24, 30, 36, 42, 48, 54, 60, 66, 72, 78, 84, 90, 96, 102, 108, 114, 120, 130]
 LINES = {
-    "soft": [69, 80, 85.8, 86.6, 85.8, 85.4, 86.2, 86.6, 86.4, 87.4, 92.0, 98.6, 96.4, 93.2, 90.9, 89.5, 89.2, 89.9, 91.0, 92.0, 92.6, 93.2],
-    "firm": [70, 82, 88.4, 89.2, 88.0, 86.8, 87.0, 87.3, 87.0, 88.0, 93.4, 101.4, 99.8, 97.0, 94.4, 92.2, 91.4, 92.0, 93.4, 94.4, 94.4, 93.6],
+    "soft": [62, 73, 79.6, 82.2, 83.2, 84.2, 86.0, 86.6, 86.4, 87.4, 92.0, 98.6, 96.4, 93.2, 90.9, 89.5, 89.2, 89.9, 91.0, 92.0, 92.6, 93.2],
+    "firm": [64, 75, 81.6, 84.4, 85.2, 85.8, 86.9, 87.3, 87.0, 88.0, 93.4, 101.4, 99.8, 97.0, 94.4, 92.2, 91.4, 92.0, 93.4, 94.4, 94.4, 93.6],
 }
 
 
@@ -47,6 +47,13 @@ def head(p, kind):
     # The nose is narrow; the lips, the chin and the brow move with the cheeks beside them.
     wide = np.interp(h, [0, 0.050, 0.058, 0.084, 0.100], [0.020, 0.020, 0.0085, 0.0085, 0.030])
     z = p[..., 2] + ahead * np.interp(h, *_bend(f["line"]), right=0) * np.exp(-((x / wide) ** 2))
+    # The chin is small: it ends a third nearer to the mouth.
+    ahead = smooth(-0.02, 0.05, p[..., 2])
+    # Not the hair beside it: only what lies on the face.
+    ahead = ahead * smooth(0.085, 0.068, np.abs(p[..., 0])) * smooth(0.022, 0.010, p[..., 2] - front_of_face(h * 0, np.maximum(h, 0)))
+    h = h + ahead * np.interp(h, [-0.040, -0.012, 0.0, 0.012, 0.038], [0, 0.0085, 0.0125, 0.0100, 0])
+    # And it is a point: the jaw rises on both sides of it.
+    h = h + ahead * 0.0085 * smooth(0.010, 0.050, np.abs(p[..., 0])) * bump(0.010, 0.020)
     size = 1 + (f["size"] - 1) * on
     neck = 1 + (f["neck"] - 1) * smooth(-0.060, -0.035, h) * (1 - smooth(-0.012, 0.010, h)) * smooth(0.062, 0.052, np.hypot(x, p[..., 2] + 0.02))
     rise = f["eyes"] * np.interp(h, [0, 0.0945, 0.125, 0.237], [0, 1, 1, 0])

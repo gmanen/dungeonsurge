@@ -186,6 +186,13 @@ class Hair:
             q[:, 2] += (0.004 * (1 - abs(k)) + self.rng.uniform(-0.002, 0.003)) * np.minimum(1, t * 3)
             self.lock(q, width * (0.7 if k else 0.85), **how)
 
+    def wisps(self, at, line, lean=0, width=0.0055):
+        """Short thin hairs that grow over the edge of the cap: (angle, how long), each leaning `lean` degrees."""
+        for i, (a, long) in enumerate(at):
+            low = float(line(abs(a)))
+            a, long = a + self.rng.uniform(-2.5, 2.5), long * self.rng.uniform(0.45, 1.35)
+            self.blade([(a - lean * 0.6, low + 0.022, 0.003), (a, low + 0.004, 0.009), (a + lean, low - long, 0.006)], width * self.rng.uniform(0.7, 1.6), root=0.4, thick=0.3, cup=0.1, n=9, sides=5, skin=i % 3)
+
     def chain(self, name, points, **spring):
         """Bones along points, that swing. Returns weights for what hangs on them."""
         names = [f"{self.name}:{name}{i}" for i in range(len(points))]

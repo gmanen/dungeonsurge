@@ -39,6 +39,7 @@ class Entry:
         self.name, self.dyes = name, dyes
         # Worked out here, so that parts can be made side by side.
         self.mesh, self.pictures = part.finish(), part.atlas.pictures()
+        self.relief = part.atlas.relief
         self.bones, self.springs = bones or {}, springs or []
         self.paint, self.both, self.face, self.metal = paint, both, face, metal
         self.kind = kind  # which shader it takes (cel.ts), where its name does not say
@@ -116,6 +117,8 @@ def write(path, entries, build=lambda p, worn=False: p, bones=None, human=HUMAN,
             "emissiveTexture": {"index": picture(mask, 80)},
             "extras": {"dyes": e.dyes, **({"face": True} if e.face else {}), **({"kind": e.kind} if e.kind else {})},
         }
+        if e.relief:
+            material["normalTexture"] = {"index": picture(e.relief.convert("RGB"), 92)}
         if e.paint:
             material["alphaMode"] = "BLEND"
         if e.both:
