@@ -3,12 +3,13 @@
  * will land and how soon, long spells and raised shields, the opening a
  * companion made, and who says what.
  */
-import type { Content, Move } from "@dungeonsurge/content";
+import type { Content } from "@dungeonsurge/content";
 import { moveOf, type CombatState, type UnitId } from "@dungeonsurge/core";
 import type { Point } from "../layout.ts";
 import { toPixels, UNIT } from "../scene/iso.ts";
 import { THEME } from "../theme.ts";
 import type { FightRenderer, Placed, Windup } from "./renderer.ts";
+import { createWarnings } from "./warnings.ts";
 
 const DANGER = 0xff3b30;
 const BRIGHT = 0xff8a7c;
@@ -47,41 +48,7 @@ function slices(at: Point, angle: number, degrees: number, inner: number, outer:
 export function createFightOverlay(renderer: FightRenderer) {
   const { under, over } = renderer.pens;
   const { hud, view } = renderer.stage;
-
-  /** Where a blow will land, filling up as it comes due. */
-  function footprint(
-    move: Move,
-    at: Point,
-    angle: number,
-    spot: Point | null,
-    t: number,
-    color: number,
-    strength: number,
-  ): void {
-    const { shape } = move;
-    const fill = { color, alpha: 0.16 * strength };
-    const due = { color, alpha: 0.34 * strength };
-    const line = { color, alpha: Math.min(1, 0.85 * strength) };
-    const px = (d: number) => d * UNIT;
-    if (shape.type === "arc") {
-      for (const s of slices(at, angle, shape.degrees, 0, px(shape.reach))) under.fill(s, fill);
-      for (const s of slices(at, angle, shape.degrees, 0, px(shape.reach) * t)) under.fill(s, due);
-      const half = (shape.degrees * Math.PI) / 360;
-      under.ring(at, px(shape.reach), 2.5, line, angle - half, angle + half);
-    } else if (shape.type === "single") {
-      // Meant for one, wherever they go: a ring closing on them.
-      if (spot) under.ring(spot, px(0.5 + 0.5 * (1 - t)), 2.5, line);
-    } else if (shape.type === "circle" || shape.type === "spot") {
-      const middle = shape.type === "spot" ? (spot ?? at) : at;
-      under.disc(middle, px(shape.radius), fill);
-      under.disc(middle, px(shape.radius) * t, due);
-      under.ring(middle, px(shape.radius), 4, line);
-    } else {
-      const end = (d: number) => ({ x: at.x + Math.cos(angle) * d, y: at.y + Math.sin(angle) * d });
-      under.line(at, end(px(shape.length)), px(shape.width), fill);
-      under.line(at, end(px(shape.length) * t), px(shape.width), due);
-    }
-  }
+  const warnings = createWarnings(under);
 
   return {
     draw(f: Frame): void {
@@ -143,8 +110,20 @@ export function createFightOverlay(renderer: FightRenderer) {
         const spot = move.at ? toPixels(move.at) : (target ?? null);
         const hostile = unit.team === "monsters";
         const big = rules.power >= f.content.combat.minds.bigBlow;
-        if (hostile) footprint(rules, at, at.angle, spot, t, DANGER, big ? 1.4 : 0.75);
-        else if (rules.long) footprint(rules, at, at.angle, spot, t, SPELL, 0.55);
+        if (hostile || rules.long)
+          warnings.draw(unit.id, {
+            content: f.content,
+            arena: f.state.arena,
+            move: rules,
+            at,
+            spot,
+            t,
+            left: move.hitsAt - time,
+            whole,
+            color: hostile ? DANGER : SPELL,
+            hostile,
+            big,
+          });
 
         // Something long or big has its name and a bar over whoever does it.
         if (!rules.long && !(hostile && big)) continue;
@@ -163,6 +142,7 @@ export function createFightOverlay(renderer: FightRenderer) {
           );
         });
       }
+      warnings.sweep();
       renderer.setWindups(windups);
 
       // The opening: a bright ring on the enemy, closing as it runs out.
