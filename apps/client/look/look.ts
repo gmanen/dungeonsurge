@@ -134,7 +134,7 @@ stage.onFrame(() => {
   stage.resize(innerWidth, innerHeight);
   stage.look(at, asked("zoom", 2));
   for (const { at, flame } of place.flames)
-    stage.fire({ ...flame, at, radius: 2 + flame.size * 2.4, weight: 1 });
+    stage.fire({ ...flame, at, radius: flame.reach ?? 2 + flame.size * 2.4, weight: 1 });
 });
 if (archive) {
   const chest = hexToPixel({ q: 2, r: -2 }, 1);

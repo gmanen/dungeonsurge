@@ -203,7 +203,7 @@
     "model": "pallet",
     "blocksMove": false,
     "blocksSight": false,
-    "interests": ["containers"],
+    "interests": ["curios"],
     "glyph": "\u2592",
     "color": "#b99a54"
   },
@@ -422,7 +422,7 @@
     "light": {
       "radius": 3
     },
-    "interests": ["containers"],
+    "interests": ["curios"],
     "glyph": "\u2668",
     "color": "#d9581c"
   },

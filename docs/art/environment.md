@@ -89,6 +89,7 @@ random. The old archive and the store room show how.
   tests keep every hex within reach.
 - Give each room its own light, or they all look like one: the archive has a pale
   shaft and high lamps, the store room a red fire on the floor and nothing else.
+  A flame with `embers` gives that red; `reach` says how far, where its size does not.
 - Daylight comes with a prop (`daylight` in its model), at most one in a room.
 - Walk into it in a real run with several seeds before calling it done. A room
   alone on the look page has fewer lamps than one with a party in it.

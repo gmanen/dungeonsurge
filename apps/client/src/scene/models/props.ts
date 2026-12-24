@@ -506,7 +506,7 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
   // Low, and nearly out: somebody left in a hurry.
   "cook-fire": {
     angled: 0.3,
-    flames: [{ at: [0, 0.2, 0], size: 0.8 }],
+    flames: [{ at: [0, 0.2, 0], size: 0.62, embers: true, reach: 5.4 }],
     build(b) {
       hearth(b);
       b.worn("cook-pot");
