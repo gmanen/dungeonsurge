@@ -82,8 +82,8 @@ and 190 at the closest zoom. A face is 12 to 30 pixels. So:
 
 The colour and light of step 7 in the picture above were accepted by Guillaume
 as a good base on 23 December 2026. The shader in the game follows it, and
-Brakk was rebuilt from our own parts to try it. This Brakk is in the game for
-now (Guillaume, 24 December 2026) and gets a remodel in Thessaly's style.
+Brakk was rebuilt from our own parts to try it. The game now has a later Brakk,
+modelled in Thessaly's style (`tools/kit/brakk.py`).
 
 ![Brakk before and now](images/brakk-before-and-now.jpg)
 
@@ -654,6 +654,16 @@ The earlier look is still in the data: take `"who": "hale"` out of `hale` in `co
   (`metres`, `woven`), not in the picture's own u and v, or it stretches at the points.
 - **A shape that closes at the top must end in one point**, not in a small ring: a hole
   of two millimetres shows as a black line.
+
+### What Brakk taught
+
+- **Hair's own grey stays under 210.** A lighter grey in a dyed picture goes towards
+  white, so a whole lock turns pale mauve on dark hair. Light belongs in `shine`.
+- **Fur is one mass.** Many narrow locks in rows over a dome, their normals almost
+  the dome's own, hardly a line inside (`chunk[5]` near 0.2) and a full line only on
+  the last row. With a line round each lock it reads as leaves.
+- **What trails must pass under what is carried.** The scarf's tails lie on the back
+  down to the belt, below the shield's rim, and swing only from there.
 
 ### Small files
 

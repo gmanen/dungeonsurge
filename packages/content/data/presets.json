@@ -8,7 +8,14 @@
       "hairColor": "#5e2f22",
       "skin": "#e8b48c",
       "eyes": "#3f7a4a",
-      "model": "brakk"
+      "parts": {
+        "who": "brakk",
+        "hair": "spiky",
+        "face": "calm",
+        "ears": "round",
+        "legs": "#484d55",
+        "boots": "#46332a"
+      }
     },
     "level": 12,
     "jobs": ["adventurer", "warrior"],

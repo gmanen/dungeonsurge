@@ -664,6 +664,14 @@ describe("characters with a model file", () => {
     for (const preset of readyBuilds(content))
       expect(characterFigure(content, preset).model).toBe(preset.appearance?.model);
   });
+
+  it("somebody kept with a model that has been drawn anew gets the new one", () => {
+    const brakk = readyBuilds(content).find((b) => b.appearance?.parts?.who === "brakk")!;
+    const { parts: _, ...look } = brakk.appearance!;
+    const kept = characterFigure(content, { ...brakk, appearance: { ...look, model: "brakk" } });
+    expect(kept.model).toBeUndefined();
+    expect(kept.parts).toMatchObject({ who: "brakk", armor: "leather" });
+  });
 });
 
 describe("companions busy with props", () => {
