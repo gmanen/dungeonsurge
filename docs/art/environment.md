@@ -132,8 +132,14 @@ It writes `public/props/worn.glb`; a model uses a prop with `b.worn(name)`.
 
 ### Stone that came down
 
-- Build a heap from separate stones (`collapse` in `build.py`), a few much bigger than the
-  rest. One surface bent into a mound looks like cloth or earth, whatever is laid on it.
+- Build a heap from separate stones (`collapse` in `build.py`), from big to small: two or three
+  whole blocks a unit long, then a few broken ones half as long, then a handful of small ones.
+  Many stones of one size look like noise. One surface bent into a mound looks like cloth or
+  earth, whatever is laid on it.
+- Lay the blocks nearly flat, one on another, with dust on top: the upper faces are what the
+  light catches. Tipped as steep as the slope, they look like shards.
+- Beside open floor a collapse runs down towards it (`downhill` in a model), and the walls next
+  to it have lost their tops (`fallen` in `PlaceLook`), so that one sees where it came from.
 - Most faces of a heap are never seen. `seen` (`shapes.py`) takes them out after shading:
   a cave-in went from about 9,000 triangles to 2,000 and looks the same.
 - `cave-in` is higher than anybody and stops the view: no way through. `heap` can be seen

@@ -13,6 +13,8 @@ import time
 from pathlib import Path
 
 import numpy as np
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -1319,13 +1321,13 @@ def tumbled(seed):
     return out
 
 
-def boulder(size, seed, color, tris):
-    """A broken stone: a box with its corners knocked off at every angle, some faces still flat from the mason."""
+def boulder(size, seed, color, tris, whole=False):
+    """A broken stone: a box with its corners knocked off at every angle, some faces still flat from
+    the mason. A `whole` one fell in one piece: only a corner is gone."""
     r = np.random.default_rng(seed)
     a, b, c = np.array(size) / 2
-    p, q = [], r.uniform(0.8, 1.0, (8, 3))
-    # One corner is gone.
-    q[int(r.integers(8))] *= r.uniform(0.45, 0.75)
+    p, q = [], r.uniform(0.93 if whole else 0.8, 1.0, (8, 3))
+    q[int(r.integers(8))] *= r.uniform(0.6, 0.8) if whole else r.uniform(0.45, 0.75)
     for k in range(8):
         sx, sy, sz = (1, -1)[k & 1], (1, -1)[k >> 1 & 1], (1, -1)[k >> 2 & 1]
         p.append((sx * a * q[k, 0], sy * b * q[k, 1], sz * c * q[k, 2]))
@@ -1333,45 +1335,103 @@ def boulder(size, seed, color, tris):
     return worn(p, f, seed, 0.02, 3, 0, tris, color, matter="stone", hew=0.0035, pale="#cdb89e")
 
 
-def collapse(seed, top, big, timbers, reach=1.06, tris=290):
-    """What came down with a piece of roof and blocks the way: broken stones heaped up on one
-    another, the biggest at the foot, and snapped timbers between them. All of it separate stones."""
+def near_to(q, other, far=0.008):
+    tree = BVHTree.FromPolygons([Vector(v) for v in other.p], other.tri.tolist())
+    return any(tree.find_nearest(Vector(v), far)[0] is not None for v in q.p)
+
+
+def collapse(seed, top, blocks, mids, smalls, timbers=0, slope=False, reach=1.06):
+    """What came down with a piece of roof and blocks the way, built from big to small: some whole
+    blocks out of the wall, broken stones between them, few small ones. A `slope` runs down
+    towards +z, from its full height at -z; the others are highest in the middle."""
     r = np.random.default_rng(seed)
-    side = math.hypot(reach, top)
-    # Seen in the gaps only.
-    core = [(0.74 * reach, 0.0), (0.6 * reach, top * 0.3), (0.34 * reach, top * 0.62), (0.05, top * 0.86)]
-    out = [lathe(core, 14, seed, "#4b423d", voxel=0.03, tris=260, matter="stone")]
-    rows = max(3, round(side / (big * 0.62)))
-    for row in range(rows):
-        t = (row + 0.4) / rows
-        far = (reach - big * 0.5) * (1 - t) ** 0.8
-        n = max(1, round(2 * math.pi * far / (big * (0.86 - 0.2 * t))))
-        for k in range(n):
-            a = (k + (row % 2) * 0.5 + r.uniform(-0.22, 0.22)) / n * 2 * math.pi
-            roll = r.random()
-            s_ = big * (1.1 - 0.2 * t) * (0.55 if roll < 0.25 else 1.5 if roll > 0.8 else r.uniform(0.85, 1.1))
-            q = boulder((s_ * r.uniform(1.0, 1.35), s_ * r.uniform(0.6, 0.85), s_ * r.uniform(0.75, 1.05)), seed + 10 + row * 40 + k,
-                        PALER[int(r.integers(len(PALER)))], round(tris * (s_ / big) ** 1.2))
-            d = far * r.uniform(0.9, 1.06) * (0.9 if roll > 0.8 else 1)
-            # Any way round, tipped outwards as it slid.
-            q.put(rot=(r.normal() * 0.22, r.uniform(0, 6.3), r.normal() * 0.22))
-            lean = r.uniform(0.0, 0.55)
-            q.put(rot=(math.sin(a) * lean, 0, -math.cos(a) * lean))
-            q.put((math.cos(a) * d, t * top * 0.93 + r.uniform(-0.06, 0.06), math.sin(a) * d))
-            low = q.p[:, 1].min()
-            q.put((0, -low if row == 0 or low < 0 else 0, 0))
-            out.append(q)
-    for i in range(timbers):
-        a = (0.5, 2.7, 4.4)[i] + r.uniform(-0.3, 0.3)
-        q = board(r.uniform(0.15, 0.2), r.uniform(1.0, 1.35), 0.14, r.choice(FRAME), seed + 900 + i, tris=220, splits=2, broken=r.uniform(0.1, 0.18), bow=0.01, rub=4)
-        lean = r.uniform(0.45, 0.8)
-        d = reach * 0.42
-        out.append(q.put(rot=(math.sin(a) * lean, 0, -math.cos(a) * lean)).put((math.cos(a) * d, top * 0.62, math.sin(a) * d)))
-    for q in out:
+
+    def high(x, z):
+        if slope:
+            t = np.clip((z + 0.75) / 1.75, 0, 1)
+            # Its back falls too: now and then nothing stands behind it.
+            back = 1 - 0.75 * np.clip((-z - 0.45) / 0.6, 0, 1) ** 1.5
+            return top * (1 - t) ** 0.85 * back * (1 - np.clip(np.abs(x) / (reach * 1.12), 0, 1) ** 3)
+        return top * (1 - np.clip(np.hypot(x, z) / reach, 0, 1) ** 1.6)
+
+    def out_of(x, z):
+        """The way that is straight out of the slope here."""
+        e = 0.12
+        n = np.array([high(x - e, z) - high(x + e, z), 2 * e, high(x, z - e) - high(x, z + e)])
+        return n / np.linalg.norm(n)
+
+    # Earth and grit, seen in the gaps.
+    cone = lathe([(reach * 0.93, 0.0), (reach * 0.92, 0.06), (reach * 0.6, 0.5), (reach * 0.3, 0.8), (0.04, 1.0)], 16, seed, "#5a4e46",
+                 voxel=0.04, tris=360, matter="stone")
+
+    def fill(p):
+        d = np.hypot(p[:, 0], p[:, 2])
+        own = np.interp(d, [0, reach * 0.3, reach * 0.6, reach * 0.92], [1, 0.8, 0.5, 0.06])
+        lumps = 1 + 0.1 * noise(p * 5, seed + 1)
+        y = p[:, 1] / np.maximum(own, 0.06) * np.maximum(high(p[:, 0], p[:, 2]) * 0.9 - 0.07, 0.02) * lumps
+        return np.stack([p[:, 0], np.maximum(y, 0), p[:, 2]], 1)
+
+    def inside(q):
+        """Not past its hex, where a wall may stand."""
         far = np.hypot(q.p[:, 0], q.p[:, 2]).max()
         if far > 1.085:
             m = q.p.mean(0)
             q.put((-m[0] / math.hypot(m[0], m[2]) * (far - 1.085), 0, -m[2] / math.hypot(m[0], m[2]) * (far - 1.085)))
+        return q
+
+    out = [cone.warp(fill)]
+    laid = []
+
+    def lay(size, x, z, salt, tris, whole, sunk, tilt):
+        q = boulder(size, seed + salt, PALER[int(r.integers(len(PALER)))], tris, whole)
+        q.put(rot=(0, r.uniform(0, 6.3), 0))
+        # It slid down flat on the others: its upper face looks out of the slope, and is lit.
+        n = out_of(x, z) * tilt + np.array([0, 1 - tilt, 0]) + r.normal(0, 0.1, 3)
+        n /= np.linalg.norm(n)
+        q.put(rot=(math.atan2(n[2], n[1]), 0, 0)).put(rot=(0, 0, -math.asin(np.clip(n[0], -1, 1))))
+        q.put((x, float(high(x, z)) + size[1] * (0.5 - sunk), z))
+        q.put((0, max(0.0, -0.02 - q.p[:, 1].min()), 0))
+        # Down until it rests on something.
+        inside(q)
+        while q.p[:, 1].min() > 0 and not any(near_to(q, o) for o in out):
+            q.put((0, -0.03, 0))
+        out.append(q)
+        laid.append((x, float(high(x, z)), z, size[0]))
+
+    turned = r.uniform(0, 6.3)
+    for i in range(blocks):
+        if slope:
+            # One at the foot, one half way up, one near the top.
+            x, z = ((0.36, 0.62), (-0.42, 0.12), (0.3, -0.42))[i % 3]
+            x = x * (1, -1)[seed % 2] + r.uniform(-0.08, 0.08)
+        else:
+            a, d = turned + i / blocks * 2 * math.pi, (0.5, 0.62, 0.3)[i % 3] * reach
+            x, z = math.cos(a) * d, math.sin(a) * d
+        long = r.uniform(1.05, 1.25) * (1, 0.9, 0.76)[i % 3]
+        lay((long, long * r.uniform(0.4, 0.48), long * r.uniform(0.6, 0.72)), x, z, 10 + i, 360, True, 0.3, 0.32)
+    for count, least, most, tris, apart, salt in ((mids, 0.36, 0.54, 200, 0.86, 100), (smalls, 0.16, 0.24, 80, 0.8, 400)):
+        done = 0
+        for k in range(count * 60):
+            if done == count:
+                break
+            a, d = r.uniform(0, 6.3), reach * 0.95 * math.sqrt(r.random())
+            x, z, s_ = math.cos(a) * d, math.sin(a) * d, r.uniform(least, most)
+            y = float(high(x, z))
+            if any(math.dist((x, y, z), o[:3]) < (s_ + o[3]) / 2 * apart for o in laid):
+                continue
+            lay((s_, s_ * r.uniform(0.55, 0.8), s_ * r.uniform(0.7, 0.95)), x, z, salt + k, tris, False, 0.4, 0.42)
+            done += 1
+    for i in range(timbers):
+        a = (0.9, 2.6)[i] + r.uniform(-0.2, 0.2) if slope else turned + 0.9 + i * 2.4
+        q = board(r.uniform(0.17, 0.21), r.uniform(1.25, 1.5), 0.16, r.choice(FRAME), seed + 900 + i, tris=260, splits=2, broken=r.uniform(0.1, 0.18), bow=0.01, rub=4)
+        lean, d = r.uniform(0.75, 0.95), reach * 0.36
+        x, z = math.cos(a) * d, math.sin(a) * d
+        q.put(rot=(math.sin(a) * lean, 0, -math.cos(a) * lean))
+        out.append(q.put((x, float(high(x, z)) + 0.16, z)))
+    for q in out:
+        inside(q)
+        # Dust lies on what looks up.
+        q.color *= (0.76 + 0.44 * np.clip(q.n[:, 1], 0, 1))[:, None]
     return out
 
 
@@ -1485,12 +1545,15 @@ PROPS = {
     "tumbled-0": lambda: tumbled(2200),
     "tumbled-1": lambda: tumbled(2250),
     "splinters": splinters,
-    "heap-0": lambda: collapse(2910, 0.62, 0.42, 0, reach=0.95, tris=260),
-    "heap-1": lambda: collapse(2933, 0.74, 0.46, 1, reach=0.95, tris=260),
-    "cave-in-0": lambda: collapse(3000, 2.2, 0.62, 2),
-    "cave-in-1": lambda: collapse(3044, 2.4, 0.7, 3),
-    "cave-in-2": lambda: collapse(3090, 2.1, 0.58, 2),
-    "cave-in-join": lambda: collapse(3150, 1.8, 0.62, 0, reach=0.9, tris=220),
+    "heap-0": lambda: collapse(2910, 0.55, 1, 5, 5, reach=0.95),
+    "heap-1": lambda: collapse(2933, 0.66, 1, 6, 6, 1, reach=0.95),
+    "cave-in-0": lambda: collapse(3000, 2.2, 3, 6, 5, 1),
+    "cave-in-1": lambda: collapse(3044, 2.4, 3, 6, 5),
+    "cave-in-2": lambda: collapse(3090, 2.1, 3, 7, 4, 1),
+    "cave-in-slope-0": lambda: collapse(3200, 1.7, 3, 5, 6, slope=True),
+    "cave-in-slope-1": lambda: collapse(3233, 1.55, 2, 6, 6, 1, slope=True),
+    "cave-in-slope-2": lambda: collapse(3270, 1.8, 3, 5, 7, 1, slope=True),
+    "cave-in-join": lambda: collapse(3150, 1.75, 1, 4, 2, reach=0.9),
     "bench": bench,
     "chair": chair,
     "chair-fallen": fallen_chair,

@@ -148,6 +148,9 @@ export function createWorldView(
         tall: index.rooms.get(r.template)?.tall,
       })),
       recesses: new Set(opened.map((r) => hexKey(r.hex))),
+      fallen: new Set(
+        map.props.filter((p) => p.prop === biome.layout.collapse.prop).map((p) => hexKey(p.hex)),
+      ),
       pools: map.props.filter((p) => p.prop === "still-water").map((p) => p.hex),
     },
     new Set(hung),

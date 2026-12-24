@@ -175,6 +175,8 @@ export interface PropModel {
   alone?: PropModel;
   /** What fills the gap to another one next to it, and to a wall of full height. */
   joined?: PropModel;
+  /** What it is instead where open floor lies beside it: it runs down that way, to +z. */
+  downhill?: PropModel;
   /** How many variants it has (1 when they are all alike). */
   variants?: number;
   /** What it looks like once used (an open chest, dead ashes); the same when absent. */

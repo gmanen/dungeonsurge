@@ -182,6 +182,13 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
       stones(b, 8, 1, 0.08, 330 + variant);
     },
     joined: { build: (b) => void b.worn("cave-in-join") },
+    downhill: {
+      variants: 3,
+      build(b, variant) {
+        b.worn(`cave-in-slope-${variant}`);
+        stones(b, 8, 1, 0.08, 340 + variant);
+      },
+    },
   },
   // Waist high: in the way, but one sees over it.
   heap: {

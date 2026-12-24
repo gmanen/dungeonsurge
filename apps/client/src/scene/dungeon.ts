@@ -64,6 +64,8 @@ export function isLowWall(wall: Hex, isFloor: (h: Hex) => boolean, far = 5): boo
 
 /** Below this height a wall can hold neither a torch nor a banner. */
 const HOLDS = 2;
+/** No wall that came down beside a collapse is lower. */
+const RUINED = 1.8;
 
 /** From the centre of a hex to its edges. */
 const REACH = Math.sqrt(3) / 2;
@@ -142,6 +144,8 @@ export interface PlaceLook {
   }>;
   /** Floor that is a recess in a wall (recesses.ts): nothing hangs in there by chance. */
   recesses?: ReadonlySet<HexKey>;
+  /** Floor that lies under a collapse: the walls beside it came down with it. */
+  fallen?: ReadonlySet<HexKey>;
   /** Where water has come up through the floor. */
   pools?: readonly Hex[];
 }
@@ -631,13 +635,17 @@ export function buildPlace(
     }
     // Broken tops: a cut wall is a course higher or lower, and here and there
     // the top of a tall one has come down.
-    const fallen =
-      !whole.has(key) && scatter(h.q, h.r, 5) < 0.13 ? 0.55 + scatter(h.q, h.r, 6) * 0.6 : 0;
+    const ruined = hexNeighbors(h).some((n) => look.fallen?.has(hexKey(n)));
+    const fallen = ruined
+      ? 0.6 + scatter(h.q, h.r, 7) * 0.6
+      : !whole.has(key) && scatter(h.q, h.r, 5) < 0.13
+        ? 0.55 + scatter(h.q, h.r, 6) * 0.6
+        : 0;
     low.set(
       key,
       isLowWall(h, isFloor)
         ? LOW_WALL * (0.6 + Math.floor(scatter(h.q, h.r, 3) * 3) * 0.42)
-        : (tall(h) ? TALL_WALL : higher(h) ? HIGH_WALL : WALL_HEIGHT) -
+        : (ruined ? WALL_HEIGHT : tall(h) ? TALL_WALL : higher(h) ? HIGH_WALL : WALL_HEIGHT) -
             Math.round(fallen / 0.3) * 0.3,
     );
   }
@@ -1212,10 +1220,28 @@ export function buildPlace(
 
   /** A wall of full height at `next`, seen from the front, or from along or behind: there it has no back. */
   function wallBeside(h: Hex, next: Hex): "faced" | "behind" | null {
-    if (isFloor(next) || (low.get(hexKey(next)) ?? 0) < WALL_HEIGHT) return null;
+    if (isFloor(next) || (low.get(hexKey(next)) ?? 0) < RUINED) return null;
     const [from, to] = [hexToPixel(h, 1), hexToPixel(next, 1)];
     const away = (to.x - from.x) * AWAY.x + (to.y - from.y) * AWAY.y;
     return away > 0.6 ? "faced" : "behind";
+  }
+
+  /** The turn that faces the open floor beside a prop, if there is any that has no such prop. */
+  function wayDown(h: Hex, same: string, at: ReadonlyMap<HexKey, string>): number | undefined {
+    const open = hexNeighbors(h).filter((n) => isFloor(n) && at.get(hexKey(n)) !== same);
+    const first = open[0];
+    if (!first) return undefined;
+    const own = hexToPixel(h, 1);
+    let [x, z] = [0, 0];
+    for (const n of open) {
+      const to = hexToPixel(n, 1);
+      x += to.x - own.x;
+      z += to.y - own.y;
+    }
+    // Open on both sides: either will do.
+    if (Math.hypot(x, z) < 0.5)
+      [x, z] = [hexToPixel(first, 1).x - own.x, hexToPixel(first, 1).y - own.y];
+    return Math.PI / 2 - Math.atan2(z, x);
   }
 
   /** Draws a seat at `p` up to a table next to it. Which way it faces then, if there is one. */
@@ -1320,8 +1346,14 @@ export function buildPlace(
             hex,
           });
         }
+        const { joined, downhill } = model;
+        const down = downhill && wayDown(hex, prop.model, at);
+        if (downhill && down !== undefined) {
+          model = downhill;
+          kind += "-downhill";
+        }
         // Clear of walls that it would show through.
-        if (model.joined)
+        if (joined)
           for (const next of hexNeighbors(hex)) {
             if (wallBeside(hex, next) !== "behind") continue;
             const to = hexToPixel(next, 1);
@@ -1335,7 +1367,7 @@ export function buildPlace(
           : ((model.seat ? drawnUp(hex, p, tables) : null) ??
             (prop.faces !== undefined
               ? Math.PI / 2 - (prop.faces * Math.PI) / 3
-              : facing(model, hex, p)));
+              : (down ?? facing(model, hex, p))));
         const used = prop.used && model.used ? model.used : null;
         const key = `${kind}-${used ? "used" : variant}`;
         if (model.flames) burning.add(key);
@@ -1353,7 +1385,7 @@ export function buildPlace(
           scale: 1,
           hex,
         });
-        const { joined, alone } = model;
+        const { alone } = model;
         if (alone && !hexNeighbors(hex).some((n) => PROP_MODELS[at.get(hexKey(n)) ?? ""]?.seat))
           stand(stands, `${kind}-alone`, (b) => alone.build(b, 0), {
             x: p.x,
@@ -1375,7 +1407,11 @@ export function buildPlace(
               [i + 1, i + 5].some((k) => wallBeside(hex, neighbour(hex, k)) === "behind")
             )
               continue;
-            stand(stands, `${kind}-joined`, (b) => joined.build(b, 0), {
+            // Low where the ground falls away on either side.
+            const falls =
+              down !== undefined || (same && wayDown(next, prop.model, at) !== undefined);
+            stand(stands, `${prop.model}-joined`, (b) => joined.build(b, 0), {
+              y: falls ? -0.75 : 0,
               x: (p.x + to.x) / 2,
               z: (p.y + to.y) / 2,
               turn: scatter(hex.q, hex.r, 38 + i) * 6.28,

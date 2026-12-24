@@ -494,6 +494,8 @@ describe("looks", () => {
       model.used?.(b);
       model.joined?.build(b, 0);
       model.alone?.build(b, 0);
+      const { downhill } = model;
+      for (let i = 0; i < (downhill?.variants ?? 1); i++) downhill?.build(b, i);
     }
     for (const model of Object.values(DRESSING)) model?.build(b, 0);
     expect([...props.keys()].sort()).toEqual([...asked].sort());
