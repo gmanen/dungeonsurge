@@ -1,4 +1,4 @@
-import { indexContent } from "@dungeonsurge/content";
+import { FRONT_BITE, frontBite, indexContent } from "@dungeonsurge/content";
 import { describe, expect, it } from "vitest";
 import {
   corridorHexes,
@@ -73,6 +73,14 @@ describe("the dungeon's shape", () => {
       expect(mainRooms(map)).toHaveLength(legRooms);
       expect(map.rooms[map.entrance]!.template).toBe(territory.entrance);
     }
+  });
+
+  it("leaves no deep hole in the front of a room, where the player would look into the dark", () => {
+    for (const seed of SEEDS)
+      for (const room of rooms(dungeon(seed).map))
+        expect(frontBite(room.hexes.map(hexFromKey)), `${seed} ${room.id}`).toBeLessThanOrEqual(
+          FRONT_BITE,
+        );
   });
 
   it("never turns straight back, nor keeps going the same way, from one leg to the next", () => {

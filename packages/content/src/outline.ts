@@ -32,6 +32,29 @@ export function shapeHexes(shape: RoomShape, radius: number, mirrored = false): 
   return [...found.values()];
 }
 
+/** How deep a bite out of an outline's front may be, in hexes. */
+export const FRONT_BITE = 1;
+
+/**
+ * How deep the deepest bite is that rock takes out of the front of an outline,
+ * in hexes. The camera looks at a room's back corner, so the walls in front are
+ * low and nothing stands beyond them: a deep bite there is a hole in the
+ * picture. Bites belong at the back, where they make corners that catch light.
+ */
+export function frontBite(outline: readonly At[]): number {
+  // Down the screen is away from the back corner: r - q. Across it: q + r.
+  const front = new Map<number, number>();
+  for (const { q, r } of outline) front.set(q + r, Math.max(front.get(q + r) ?? -Infinity, r - q));
+  const across = [...front].sort(([a], [b]) => a - b).map(([, down]) => down);
+  let deepest = 0;
+  across.forEach((down, i) => {
+    const left = Math.max(...across.slice(0, i + 1));
+    const right = Math.max(...across.slice(i));
+    deepest = Math.max(deepest, (Math.min(left, right) - down) / 2);
+  });
+  return deepest;
+}
+
 /** Whether an outline leaves a room's middle, its chest and all its own furniture in place: on its floor, or in a wall beside it. */
 export function holdsFurniture(outline: readonly At[], room: RoomTemplate): boolean {
   const floor = new Set(outline.map((h) => `${h.q},${h.r}`));

@@ -4,13 +4,15 @@
  * hexes count from the room's middle.
  */
 import {
+  FRONT_BITE,
+  frontBite,
   holdsFurniture,
   shapeHexes,
   type ContentIndex,
   type RoomTemplate,
 } from "@dungeonsurge/content";
 import type { Rng } from "../rng.ts";
-import { cellDistance, cellNeighbors, cellOf, cellOfHex, type Cell } from "./cells.ts";
+import { cellDistance, cellNeighbors, cellOf, cellOfHex, hexOfCell, type Cell } from "./cells.ts";
 
 /** Hexes left alone around a room's middle and its furniture when its walls crumble. */
 const KEPT_CLEAR = 3;
@@ -88,7 +90,7 @@ export function sturdy(floor: ReadonlySet<Cell>): boolean {
   return true;
 }
 
-/** An outline with `bites` places where its wall has crumbled in or out. */
+/** An outline with `bites` places where its wall has crumbled in or out, but never far into its front. */
 export function crumble(
   rng: Rng,
   cells: readonly Cell[],
@@ -113,6 +115,7 @@ export function crumble(
     } else for (const n of cellNeighbors(at)) next.add(n);
     // A wall that something hangs in stays a wall.
     if (furniture.some((f) => next.has(f) !== floor.has(f)) || !sturdy(next)) continue;
+    if (frontBite([...next].map(hexOfCell)) > FRONT_BITE) continue;
     floor = next;
     left--;
   }

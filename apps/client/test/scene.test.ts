@@ -15,7 +15,15 @@ import {
 } from "@dungeonsurge/core";
 import { hexToPixel, pixelToHex } from "../src/layout.ts";
 import { characterFigure, jobColors, monsterFigure } from "../src/scene/appearance.ts";
-import { drains, isLowWall, openings, WALL_HEIGHT, wallMount } from "../src/scene/dungeon.ts";
+import {
+  drains,
+  foreground,
+  isLowWall,
+  openings,
+  rockAround,
+  WALL_HEIGHT,
+  wallMount,
+} from "../src/scene/dungeon.ts";
 import { PALE, struckLook } from "../src/scene/struck.ts";
 import { createShaft } from "../src/scene/lamplight.ts";
 import { createFogField } from "../src/scene/shade.ts";
@@ -190,6 +198,22 @@ describe("walls", () => {
     // The view is turned so that a hex direction goes straight up the screen.
     expect(isLowWall({ q: -1, r: 1 }, isFloor)).toBe(true);
     expect(isLowWall({ q: 1, r: -1 }, isFloor)).toBe(false);
+  });
+
+  it("goes on with ever darker rock in front of a room, and leaves its back alone", () => {
+    const floor = new Set<string>();
+    for (let q = -3; q <= 3; q++)
+      for (let r = -3; r <= 3; r++) if (Math.abs(q + r) <= 3) floor.add(hexKey({ q, r }));
+    const rock = rockAround(floor);
+    const beyond = foreground(floor, rock);
+    expect(beyond.size).toBeGreaterThan(0);
+    for (const [key, { from, light }] of beyond) {
+      expect(floor.has(key) || rock.has(key), key).toBe(false);
+      expect(rock.has(from), key).toBe(true);
+      expect(light).toBeLessThan(1);
+    }
+    expect(beyond.has(hexKey({ q: -5, r: 5 }))).toBe(true);
+    expect(beyond.has(hexKey({ q: 5, r: -5 }))).toBe(false);
   });
 });
 
