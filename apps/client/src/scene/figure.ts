@@ -31,7 +31,7 @@ import {
   type Frame,
   type Trinket,
 } from "./idles.ts";
-import { WORLD_HEX } from "./iso.ts";
+import { AWAY, WORLD_HEX } from "./iso.ts";
 import { buildRat, buildSpider } from "./models/beasts.ts";
 import { buildHeld, buildTorch, buildTrinket, HELD, type StrikeStyle } from "./models/gear.ts";
 import { loadCharacter } from "./models/character.ts";
@@ -39,6 +39,8 @@ import { buildHumanoid, HIP_HEIGHT } from "./models/humanoid.ts";
 import {
   fallFrom,
   GESTURE_NEEDS,
+  laid,
+  layAcross,
   LEAP,
   poseHumanoid,
   poseRat,
@@ -126,6 +128,9 @@ const PERSON: Body = {
   step: STEP,
   leap: LEAP,
 };
+
+/** Where the camera looks, as the figures count their angles. */
+const CAMERA_AWAY = Math.atan2(AWAY.y, AWAY.x);
 
 const STOOPED: Body = { ...PERSON, pose: poseStooped };
 
@@ -423,6 +428,8 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   /** Where the last blow came from, and how it fell. */
   let blow: Motion["blow"];
   let fall: Motion["fall"];
+  /** How far it has turned to lie across the view. */
+  let roll = 0;
   let last: { x: number; y: number } | null = null;
   let doing: Activity | null = null;
   let since = 0;
@@ -617,7 +624,9 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
           (pose.turns[first.name]?.[0] ?? 0) * (Math.abs(tip) > 0.05 ? 0 : 1) - tip;
       }
       root.position.set(x, 0, z);
-      root.rotation.y = Math.PI / 2 - angle;
+      const lies = fall ? layAcross(fall.how, angle, CAMERA_AWAY) * laid(fall.how, fall.t) : 0;
+      roll += (lies - roll) * (fresh || fall ? 1 : Math.min(1, seconds * 8));
+      root.rotation.y = Math.PI / 2 - angle - roll;
       for (const side of ["R", "L"] as const) {
         const full = held.some((h) => armed && h.hand === side && !h.floats);
         const busy = full || (both && armed) || (torch?.parent && side === "R");

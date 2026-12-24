@@ -1,4 +1,5 @@
 /** Four legs and more: the rat and the spider. Built facing +z, like the rest. */
+import { BufferAttribute, MathUtils, type BufferGeometry } from "three";
 import type { FigureSpec } from "../appearance.ts";
 import { RigBuilder, type FigureInk, type Rig } from "../rig.ts";
 import { ball, bend, box, cone, limb, scatter } from "../shapes.ts";
@@ -97,6 +98,15 @@ export const SPIDER_SPLAY = [0.95, 0.35, -0.3, -0.9] as const;
 /** The spider's eyes. */
 const VIOLET = "#9a8cc0";
 
+/** A dark back whose edge, as seen from above, is lighter: in a pack each one keeps its outline. */
+function pale(back: BufferGeometry, r: number): BufferGeometry {
+  const p = back.getAttribute("position");
+  const shade = new Float32Array(p.count);
+  for (let i = 0; i < p.count; i++)
+    shade[i] = 1 + 1.3 * MathUtils.smoothstep(0.42 - p.getY(i) / r, 0, 0.16);
+  return back.setAttribute("shade", new BufferAttribute(shade, 1));
+}
+
 export function buildSpider(spec: FigureSpec, ink: FigureInk): Rig {
   const b = new RigBuilder();
   const { main, trim } = spec.colors;
@@ -111,8 +121,11 @@ export function buildSpider(spec: FigureSpec, ink: FigureInk): Rig {
       b.bone(`hip${s}${i}`, "body", x * 0.14, 0, 0.13 - i * 0.09);
       b.bone(`knee${s}${i}`, `hip${s}${i}`, x * 0.42, 0, 0);
     }
-  b.add("body", ball(0.2, 12), main, { scale: [1, 0.72, 1.1] });
-  b.add("abdomen", ball(0.34, 16), main, { at: [0, 0.08, -0.32], scale: [0.95, 0.85, 1.15] });
+  b.add("body", pale(ball(0.2, 24), 0.2), main, { scale: [1, 0.72, 1.1] });
+  b.add("abdomen", pale(ball(0.34, 34), 0.34), main, {
+    at: [0, 0.08, -0.32],
+    scale: [0.95, 0.85, 1.15],
+  });
   for (let i = 0; i < 3; i++)
     b.add("abdomen", ball(0.1, 8), trim, {
       at: [0, 0.345 - i * 0.03, -0.18 - i * 0.16],

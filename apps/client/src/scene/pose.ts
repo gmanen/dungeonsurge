@@ -104,6 +104,24 @@ export function fallFrom(ahead: number, left: number, chance: number): Fall {
   return chance < 0.45 ? "back" : chance < 0.75 ? "knees-front" : "knees-side";
 }
 
+/** A body on its side may lie at most this far from straight across the view. */
+const ASLANT = Math.PI / 7;
+
+/**
+ * How far somebody facing `angle` turns while they fall on their side. Seen from above and
+ * behind, a body that lies away from the camera looks half upright: across the view it lies.
+ */
+export function layAcross(how: Fall, angle: number, away: number): number {
+  if (how !== "side" && how !== "knees-side") return 0;
+  // On its side it lies square to where it faces: it has to face to or from the camera.
+  const off = Math.atan(Math.tan(angle - away));
+  return -Math.sign(off) * Math.max(0, Math.abs(off) - ASLANT);
+}
+
+/** How much of that turn is done, `t` seconds after it was struck down. */
+export const laid = (how: Fall, t: number): number =>
+  ease(Math.min(1, Math.max(0, (how === "knees-side" ? t - ON_KNEES : t) / 0.4)));
+
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const ease = (t: number): number => t * t * (3 - 2 * t);
 /** How far a blow is drawn back, `t` of the way to it: most of it early, then ever a little more. */

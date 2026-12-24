@@ -8,7 +8,14 @@ import { UNIT } from "../src/scene/iso.ts";
 import { MOODS, partNames } from "../src/scene/models/kit.ts";
 import type { GroundPen } from "../src/scene/pen.ts";
 import { erupt, KINDS, roomAt } from "../src/scene/eruptions.ts";
-import { fallFrom, poseHumanoid, poseStooped, type Fall, type Motion } from "../src/scene/pose.ts";
+import {
+  fallFrom,
+  layAcross,
+  poseHumanoid,
+  poseStooped,
+  type Fall,
+  type Motion,
+} from "../src/scene/pose.ts";
 import { lumpsOf, STEPS, stepOf } from "../src/scene/spells.ts";
 
 const everywhere = () => true;
@@ -103,6 +110,17 @@ test("falls differ, and follow the blow", () => {
   const end = (how: Fall) =>
     JSON.stringify(poseStooped(motion({ down: true, fall: { how, side: 1, t: 5 } })));
   expect(new Set((["back", "front", "side"] as const).map(end)).size).toBe(3);
+});
+
+test("a body on its side lies across the view, whichever way it faced", () => {
+  const away = -Math.PI / 3;
+  for (let angle = -3; angle <= 3; angle += 0.25) {
+    // It lies square to where it faces.
+    const lies = angle + layAcross("side", angle, away) + Math.PI / 2;
+    expect(Math.abs(Math.cos(lies - away))).toBeLessThan(0.45);
+    expect(layAcross("front", angle, away)).toBe(0);
+  }
+  expect(layAcross("knees-side", away, away)).toBeCloseTo(0);
 });
 
 test("a blow from the left does not look like one from the right", () => {
