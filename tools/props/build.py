@@ -762,6 +762,8 @@ def crypt_stair(seed=3900):
                              close - back, next(salt), color(), tris=tris).put((0, 0, (close + back) / 2)))
 
     ring(half - 0.3, half + 0.02, face, face - 0.8, 13, 0, 200)
+    # Behind the corners between the arch and the straight courses, or light comes through there.
+    ring(half + 0.25, half + 0.95, face - 0.12, face - 0.5, 9, 0, 160)
     ring(half, half + 0.5, face + 0.24, face - 0.55, 11, 0.12, 340)
     # What lies across it all; one end came down long ago.
     for x0, x1 in [(-wide - 0.1, -1.45), (-1.44, 0.2), (0.21, 1.6)]:

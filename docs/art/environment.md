@@ -150,6 +150,14 @@ It writes `public/props/worn.glb`; a model uses a prop with `b.worn(name)`.
     front it would hide the steps; further back it is above the top of the picture.
   - One strong light in a colour of its own, against the warm ones around it. Give the flame
     `onWall`: painted lamps burn at every quality, where of the real ones only two or three do.
+- A room where nothing happens still lives a little (`scene/life.ts`, `scene/rats.ts`): drops
+  and their rings in still water, dust in daylight, cloth and webs in a draught, a rat that
+  hides from the torch. Few, slow and never red, so that nothing is taken for a warning, and
+  off at the lowest quality.
+  - Rings belong in the water's own shader: the stones that stand out of it cut them off.
+  - Hanging cloth is of the matter "hung": it moves more the further it is below its pole.
+  - The rat runs from one thing to another over free floor, and lives only in rooms without
+    monsters. It is drawn half as large again as life, or nobody would see it.
 - Light on a wall counts for more than light on the floor. A room gets its lamps where it is
   darkest, on a pillar where there is one, with dark between them.
 - These lamps are painted (`onWall` in a flame, `paintLamps` in `scene/lamplight.ts`): they cast

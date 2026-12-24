@@ -34,6 +34,7 @@ import { createGroundPen } from "../scene/pen.ts";
 import type { PlateItem } from "../scene/hud.ts";
 import { ACTION_GESTURES } from "../scene/pose.ts";
 import { landmarkAt } from "../scene/landmarks.ts";
+import { createRats, ratRuns } from "../scene/rats.ts";
 import { placedRecesses, recesses } from "../scene/recesses.ts";
 import { scatter } from "../scene/shapes.ts";
 import { colorNumber } from "../text.ts";
@@ -146,6 +147,7 @@ export function createWorldView(
       left: light,
     })),
   ].map((h) => ({ ...h, key: seenWith.get(h.key) ?? h.key }));
+  const pools = map.props.filter((p) => p.prop === "still-water").map((p) => p.hex);
   const place = stage.buildPlace(
     drawn,
     new Set([...rock, ...beyond.keys()]),
@@ -168,10 +170,22 @@ export function createWorldView(
         map.props.filter((p) => p.prop === biome.layout.collapse.prop).map((p) => hexKey(p.hex)),
       ),
       stands: new Set(map.props.map((p) => hexKey(p.hex))),
-      pools: map.props.filter((p) => p.prop === "still-water").map((p) => p.hex),
+      pools,
     },
     new Set(hung),
   );
+  // Rats live where no monster does.
+  const homes = new Set(start.groups.flatMap((g) => g.monsters.map((m) => hexKey(m.home))));
+  const rats = createRats(
+    ratRuns(
+      Object.values(map.rooms)
+        .filter((r) => !r.hexes.some((key) => homes.has(key)))
+        .map((r) => new Set(r.hexes)),
+      map.props.map((p) => ({ model: index.props.get(p.prop)?.model ?? "", hex: p.hex })),
+    ),
+    place.plain,
+  );
+  place.group.add(rats.mesh);
   let minQ = Infinity;
   let minR = Infinity;
   let maxQ = -Infinity;
@@ -313,6 +327,24 @@ export function createWorldView(
     if (!at) stage.lay(dropped.at, dropped.angle, frame.visible.has(dropped.hex));
   }
 
+  let before = 0;
+  function stirRats(frame: WorldFrame): void {
+    const seconds = before ? Math.min(0.1, (frame.now - before) / 1000) * stage.timeScale : 0;
+    before = frame.now;
+    rats.mesh.visible = stage.lively;
+    if (!stage.lively) return;
+    const { state, visible } = frame;
+    rats.update(seconds, {
+      visible,
+      people: frame.members.flatMap((at) =>
+        at ? [{ x: at.x / WORLD_HEX, y: at.y / WORLD_HEX }] : [],
+      ),
+      danger:
+        state.fight !== null ||
+        state.groups.some((g) => g.monsters.some((m) => !m.down && visible.has(hexKey(m.home)))),
+    });
+  }
+
   function drawParty(frame: WorldFrame): void {
     const speech: PlateItem[] = [];
     frame.state.party.forEach((member, i) => {
@@ -373,6 +405,12 @@ export function createWorldView(
       }
       for (const { hex, at, radius } of place.holes)
         if (frame.visible.has(hexKey(hex))) stage.shaft(at, radius);
+      // No drops in a fight: their rings must not be taken for those under people.
+      for (const hex of frame.state.fight ? [] : pools) {
+        const { x, y } = hexToPixel(hex, 1);
+        if (frame.visible.has(hexKey(hex))) stage.pool([x, y]);
+      }
+      stirRats(frame);
     },
     interact: (member, action, seconds) =>
       stage.find(memberKey(member))?.play(ACTION_GESTURES[action] ?? "reach", seconds),
