@@ -52,6 +52,7 @@ import {
   type KitLook,
   type Mood,
 } from "./kit.ts";
+import { bonesApart, joinParts, shareSkeleton, unculled } from "./joined.ts";
 import { unsqueeze } from "./squeezed.ts";
 
 /** As tall as the people built in code, in scene units. */
@@ -205,6 +206,63 @@ function dress(
   scene.traverse((o) => {
     if (o instanceof SkinnedMesh) meshes.push(o);
   });
+  shareSkeleton(scene);
+  /** Draws the outline of a surface, and the edge round it when it is struck. */
+  function contour(
+    mesh: SkinnedMesh,
+    geometry: BufferGeometry,
+    map: Texture | null,
+    cel: CelKind,
+  ): void {
+    const inked = geometry.hasAttribute("ink");
+    const line = ink.fog.patch(
+      new MeshBasicMaterial({
+        map,
+        color: inked ? 0xffffff : new Color(...CEL[cel].line),
+        side: BackSide,
+        alphaTest: 0.5,
+      }),
+      { fade, outline: true, cel, inked },
+    );
+    made.push(line);
+    const { _hull: own, normal } = geometry.attributes;
+    geometry.setAttribute("hull", (own ?? normal) as BufferAttribute);
+    const hull = new SkinnedMesh(geometry, line);
+    unculled(hull);
+    hull.bind(mesh.skeleton, mesh.bindMatrix);
+    (mesh.parent as Object3D).add(hull);
+    const rim = edgePaint(ink, line, shared, cel, inked);
+    made.push(rim);
+    addEdge(hull, rim, shared.edges);
+  }
+
+  // What is solid about somebody from the kit is drawn as one: a surface for each way of shading, one outline.
+  const lined = new Set<SkinnedMesh>();
+  let last: (() => void) | null = null;
+  if (look) {
+    const parts = meshes.flatMap((mesh) => {
+      const from = mesh.material as MeshStandardMaterial;
+      if (isPaint(from) || from.name.startsWith("face:")) return [];
+      dye(from, look);
+      return [{ mesh, kind: kindOf(from) }];
+    });
+    const joined = joinParts(parts);
+    if (joined) {
+      for (const { lender: mesh, geometry } of joined.surfaces) {
+        mesh.geometry = geometry;
+        (mesh.material as MeshStandardMaterial).map = joined.map;
+        lined.add(mesh);
+      }
+      for (const { mesh } of parts) {
+        if (lined.has(mesh)) continue;
+        mesh.removeFromParent();
+        (mesh.material as Material).dispose();
+        meshes.splice(meshes.indexOf(mesh), 1);
+      }
+      const { mesh, kind } = parts[0]!;
+      last = () => contour(mesh, joined.outline, joined.map, kind);
+    }
+  }
   for (const mesh of meshes) {
     const from = mesh.material as MeshStandardMaterial;
     const paint = isPaint(from);
@@ -225,7 +283,7 @@ function dress(
     );
     mesh.material = body;
     mesh.castShadow = !paint;
-    mesh.frustumCulled = false;
+    unculled(mesh);
     made.push(body);
     from.dispose();
     // The stencil marks where the face shows; hair in front of it wipes the mark.
@@ -254,7 +312,7 @@ function dress(
       hairShadow(shade);
       made.push(shade);
       const cast = new SkinnedMesh(mesh.geometry, shade);
-      cast.frustumCulled = false;
+      unculled(cast);
       cast.renderOrder = 1;
       cast.bind(mesh.skeleton, mesh.bindMatrix);
       (mesh.parent as Object3D).add(cast);
@@ -272,33 +330,16 @@ function dress(
       seenThrough(faint);
       made.push(faint);
       const over = new SkinnedMesh(mesh.geometry, faint);
-      over.frustumCulled = false;
+      unculled(over);
       over.renderOrder = 2;
       over.bind(mesh.skeleton, mesh.bindMatrix);
       mesh.add(over);
     }
     // A head from the kit has its eyes on a skin of their own: its contour can be drawn.
     if (paint || (isFace(from) && !look)) continue;
-    const line = ink.fog.patch(
-      new MeshBasicMaterial({
-        map: body.map,
-        color: new Color(...CEL[cel].line),
-        side: BackSide,
-        alphaTest: cut,
-      }),
-      { fade, outline: true, cel },
-    );
-    made.push(line);
-    const { _hull: own, normal } = mesh.geometry.attributes;
-    mesh.geometry.setAttribute("hull", (own ?? normal) as BufferAttribute);
-    const hull = new SkinnedMesh(mesh.geometry, line);
-    hull.frustumCulled = false;
-    hull.bind(mesh.skeleton, mesh.bindMatrix);
-    (mesh.parent as Object3D).add(hull);
-    const rim = edgePaint(ink, line, shared, cel);
-    made.push(rim);
-    addEdge(hull, rim, shared.edges);
+    if (!lined.has(mesh)) contour(mesh, mesh.geometry, body.map, cel);
   }
+  last?.();
   return made;
 }
 
@@ -382,6 +423,9 @@ export async function loadCharacter(
   holder.position.copy(hipsAt).multiplyScalar(-scale);
   holder.add(vrm.scene);
   hips.add(holder);
+  // Only the turns of these are read, never where they are.
+  humanoid.normalizedHumanBonesRoot.updateMatrixWorld = () => {};
+  const apart = bonesApart(holder);
   const root = new Group();
   root.add(hips);
 
@@ -443,7 +487,7 @@ export async function loadCharacter(
       show(shut, closed, mood);
       vrm.humanoid.update();
       vrm.expressionManager?.update();
-      root.updateWorldMatrix(true, true);
+      apart.placed();
       // Set down somewhere else at once: the hair does not fly after it.
       root.getWorldPosition(here);
       if (!settled || here.distanceTo(seen) > 2) vrm.springBoneManager?.reset();

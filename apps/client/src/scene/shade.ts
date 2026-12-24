@@ -45,6 +45,8 @@ export interface FigureShade {
   flat?: IUniform<number>;
   /** 0: what shines by itself (eyes) has gone out. */
   lit?: IUniform<number>;
+  /** The points carry how dark and how wide their outline is: one outline for all of a figure (joined.ts). */
+  inked?: boolean;
   /** Cel shading for this kind of painted surface (cel.ts), or its outline. */
   cel: CelKind;
 }
@@ -119,6 +121,7 @@ export function createFogField(shaft: Shaft, glow: Glow = createGlow()): FogFiel
       const outline = extras?.outline ?? false;
       const edge = extras?.edge;
       const cel = extras?.cel;
+      const inked = extras?.inked ?? false;
       if (extras) material.userData.turn = FIGURE_TURN;
       material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
         Object.assign(shader.uniforms, { uFog, uFogOn, uFogGrid, uMemory });
@@ -138,13 +141,15 @@ export function createFogField(shaft: Shaft, glow: Glow = createGlow()): FogFiel
             varying float vHigh;
             ${extras ? "attribute float glow; varying float vGlow;" : ""}
             ${outline ? "attribute vec3 hull;" : ""}
+            ${inked ? "attribute vec4 ink; varying vec3 vInk;" : ""}
             ${edge ? "uniform vec4 uEdge;" : ""}`,
           )
           .replace(
             "#include <begin_vertex>",
             `#include <begin_vertex>
             ${extras ? "vGlow = glow;" : ""}
-            ${outline && cel ? celLine(cel, edge ? "(1.0 + uEdge.w)" : "1.0") : ""}`,
+            ${inked ? "vInk = ink.rgb;" : ""}
+            ${outline && cel ? celLine(inked ? null : cel, edge ? "(1.0 + uEdge.w)" : "1.0") : ""}`,
           )
           .replace(
             "#include <project_vertex>",
@@ -182,6 +187,7 @@ export function createFogField(shaft: Shaft, glow: Glow = createGlow()): FogFiel
             uniform vec4 uFogGrid;
             uniform vec3 uMemory;
             ${extras ? "uniform float uFade; varying float vGlow; uniform float uFlat; uniform float uLit;" : ""}
+            ${inked ? "varying vec3 vInk;" : ""}
             ${edge ? "uniform vec4 uEdge;" : ""}`,
           )
           .replace(
@@ -200,7 +206,8 @@ export function createFogField(shaft: Shaft, glow: Glow = createGlow()): FogFiel
           )
           .replace(
             "#include <opaque_fragment>",
-            `${extras && !outline ? "outgoingLight *= mix(1.0, mix(0.07, 1.0, uLit), min(1.0, vGlow * 2.0)); outgoingLight += diffuseColor.rgb * vGlow * 2.2 * uLit;" : ""}
+            `${inked ? "outgoingLight *= vInk;" : ""}
+            ${extras && !outline ? "outgoingLight *= mix(1.0, mix(0.07, 1.0, uLit), min(1.0, vGlow * 2.0)); outgoingLight += diffuseColor.rgb * vGlow * 2.2 * uLit;" : ""}
             ${edge ? "outgoingLight = uEdge.rgb;" : ""}
             if (uFogOn > 0.5) {
               float r = vGround.y / 1.5;
@@ -212,7 +219,7 @@ export function createFogField(shaft: Shaft, glow: Glow = createGlow()): FogFiel
             #include <opaque_fragment>`,
           );
       };
-      const key = `ds-${extras ? "figure" : "place"}-${edge ? "edge" : outline ? "line" : "surface"}-${cel ?? ""}`;
+      const key = `ds-${extras ? "figure" : "place"}-${edge ? "edge" : outline ? "line" : "surface"}-${inked ? "inked" : (cel ?? "")}`;
       material.customProgramCacheKey = () => key;
       return material;
     },
