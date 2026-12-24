@@ -3,8 +3,8 @@
     "id": "dungeon",
     "name": "Dungeon",
     "description": "Old stone corridors and rooms, wooden furniture and piles of debris.",
-    "floorColor": "#b09a88",
-    "wallColor": "#a3958f",
+    "floorColor": "#a89d94",
+    "wallColor": "#a0958e",
     "props": [
       {
         "prop": "debris",

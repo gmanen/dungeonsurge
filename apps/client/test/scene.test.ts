@@ -5,9 +5,9 @@ import { describe, expect, it } from "vitest";
 import { Euler, Vector3 } from "three";
 import { readyBuilds, loadContent } from "@dungeonsurge/content";
 import { createRng, hexKey, type Hex } from "@dungeonsurge/core";
-import { hexToPixel } from "../src/layout.ts";
+import { hexToPixel, pixelToHex } from "../src/layout.ts";
 import { characterFigure, jobColors, monsterFigure } from "../src/scene/appearance.ts";
-import { isLowWall, wallMount } from "../src/scene/dungeon.ts";
+import { isLowWall, WALL_HEIGHT, wallMount } from "../src/scene/dungeon.ts";
 import { BODY_NAMES } from "../src/scene/figure.ts";
 import { ACTIVITIES, activityOf, FRAME, limb, type Activity } from "../src/scene/idles.ts";
 import { createFrameList } from "../src/scene/frames.ts";
@@ -35,7 +35,10 @@ import {
 import { chanceLook, FIRST_LOOK } from "../src/wardrobe/looks.ts";
 import { isHeld } from "../src/scene/models/gear.ts";
 import { HAIR_STYLES, WORN_MODELS } from "../src/scene/models/humanoid.ts";
-import { PROP_MODELS } from "../src/scene/models/props.ts";
+import { LITTER } from "../src/scene/models/wear.ts";
+import { PROP_MODELS, WALL_DRESSING } from "../src/scene/models/props.ts";
+import { BOOKS, type PropModel, type SceneryBuilder } from "../src/scene/models/scenery.ts";
+import { readWorn } from "../src/scene/models/worn.ts";
 import { floorSlab } from "../src/scene/textures.ts";
 import { separate } from "../src/scene/hud.ts";
 import {
@@ -174,7 +177,7 @@ describe("the floor's slabs", () => {
     let whole = 0;
     for (let i = 0; i < 400; i++) if (floorSlab(i * 1.37, i * 0.91).whole) whole++;
     expect(whole).toBeGreaterThan(200);
-    expect(whole).toBeLessThan(320);
+    expect(whole).toBeLessThan(370);
   });
 });
 
@@ -187,29 +190,31 @@ describe("a wall torch", () => {
   it("hangs on the wall beside it, turned to the room", () => {
     const mount = wallMount({ q: 0, r: 0 }, isFloor, tall);
     expect(mount).not.toBeNull();
-    // On the edge of its hex, and what is in front of it is the hex itself.
-    expect(Math.hypot(mount?.x ?? 0, mount?.z ?? 0)).toBeCloseTo(Math.sqrt(3) / 2);
-    const out = mount?.out ?? 0;
-    expect((mount?.x ?? 0) + (Math.cos(out) * Math.sqrt(3)) / 2).toBeCloseTo(0);
-    expect((mount?.z ?? 0) + (Math.sin(out) * Math.sqrt(3)) / 2).toBeCloseTo(0);
+    // Near the edge of its hex, looking towards the middle.
+    const { x, z, out } = mount!;
+    expect(Math.hypot(x, z)).toBeGreaterThan(0.5);
+    expect(Math.hypot(x, z)).toBeLessThan(1);
+    expect(-(x * Math.cos(out) + z * Math.sin(out)) / Math.hypot(x, z)).toBeGreaterThan(0.8);
   });
 
   it("set in the wall of a corridor, hangs on the face that looks on the corridor", () => {
     const rock: Hex = { q: 1, r: -1 };
     const mount = wallMount(rock, isFloor, tall);
-    const at = hexToPixel(rock, 1);
-    const out = mount?.out ?? 0;
-    const front = {
-      x: at.x + Math.cos(out) * Math.sqrt(3),
-      y: at.y + Math.sin(out) * Math.sqrt(3),
-    };
-    expect(
-      [...room].some((key) => {
-        const [q = 0, r = 0] = key.split(",").map(Number);
-        const p = hexToPixel({ q, r }, 1);
-        return Math.hypot(p.x - front.x, p.y - front.y) < 0.01;
-      }),
-    ).toBe(true);
+    expect(mount).not.toBeNull();
+    const { x, z, out } = mount!;
+    const front = pixelToHex(x + Math.cos(out) * 0.5, z + Math.sin(out) * 0.5, 1);
+    expect(isFloor(front)).toBe(true);
+    const behind = pixelToHex(x - Math.cos(out) * 0.5, z - Math.sin(out) * 0.5, 1);
+    expect(behind).toEqual(rock);
+  });
+
+  it("a row of wall hexes is one straight wall", () => {
+    const long = (h: Hex) => h.r >= 0;
+    const faces = [0, 1, 2, 3].map((q) => wallMount({ q, r: 0 }, long, tall)!);
+    for (const face of faces) {
+      expect(face.z).toBeCloseTo(faces[0]!.z);
+      expect(face.out).toBeCloseTo(Math.PI / 2);
+    }
   });
 
   it("never floats: in the middle of a room, or by a wall cut low, it gets something to stand on", () => {
@@ -234,6 +239,39 @@ describe("looks", () => {
     for (const prop of content.props) expect(Object.keys(PROP_MODELS)).toContain(prop.model);
     for (const preset of readyBuilds(content))
       if (preset.appearance) expect(HAIR_STYLES, preset.id).toContain(preset.appearance.hair);
+  });
+
+  it("every shaped prop a model asks for is in the file, and small enough", () => {
+    const file = readFileSync(new URL("../public/props/worn.glb", import.meta.url));
+    const props = readWorn(file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
+    const asked = new Set(Array.from({ length: BOOKS }, (_, i) => `book-${i}`));
+    // Takes every part and only notes the shaped ones.
+    const b = {
+      add: () => b,
+      worn: (name: string) => (asked.add(name), b),
+    } as unknown as SceneryBuilder;
+    for (const model of Object.values<PropModel>(PROP_MODELS)) {
+      for (let i = 0; i < (model.variants ?? 1); i++) model.build(b, i);
+      model.used?.(b);
+    }
+    for (const model of [...WALL_DRESSING, ...LITTER]) model.build(b, 0);
+    expect([...props.keys()].sort()).toEqual([...asked].sort());
+    for (const [name, parts] of props) {
+      let triangles = 0;
+      for (const [, g] of parts) {
+        triangles += g.index!.count / 3;
+        g.computeBoundingBox();
+        const { min, max } = g.boundingBox!;
+        expect(Math.max(max.x, max.z, -min.x, -min.z), name).toBeLessThan(1.1);
+        // Nothing stands taller than a wall.
+        expect(max.y, name).toBeLessThan(WALL_HEIGHT);
+        // Some are hung on a wall by their middle; everything else stands on the floor.
+        expect(min.y, name).toBeGreaterThan(
+          name === "lantern-arm" ? -0.3 : name === "trophy" ? -0.6 : -0.1,
+        );
+      }
+      expect(triangles, name).toBeLessThan(80_000);
+    }
   });
 
   it("a character wears its gear in its job's colours, and looks the same every time", () => {

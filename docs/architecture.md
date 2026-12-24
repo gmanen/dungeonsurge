@@ -54,7 +54,7 @@ The data files, each under the same key in `Content`:
 | `idles.json`       | What companions do at rest while exploring (sit, stretch, warm their hands): `action`, `seconds`, `everyone` or only those with the habit, `warmth` for what is done beside a `warm` prop. Only to be looked at. |
 | `props.json`       | Things standing on a hex: blocks move or sight, `light` radius, `chest` loot table or `camp` (one free rest), `warm` (a fire), `interests`, placeholder glyph.                                                   |
 | `biomes.json`      | The look of a kind of place: floor and wall colours, weighted props, props per room, light props, share of lit rooms, corridor lights, corridor width.                                                           |
-| `rooms.json`       | Room templates: `radius` range, encounter pool, fight loot, `chest` (a prop and a chance), `camp` (a prop), boss flag.                                                                                           |
+| `rooms.json`       | Room templates: `radius` range, encounter pool, fight loot, `chest` (a prop and a chance), `camp` (a prop), `furniture` set out by hand (offsets from the middle; one hex outside hangs in the wall), boss flag. |
 | `territories.json` | How runs are generated: `biome`, main `path` (`legs`, `roomsPerLeg`), side paths (`branches`), entrance, forced rooms (`farthest`, `middle`, `near`, `branch`), filler, `loops`, starting supplies.              |
 | `combat.json`      | How fights feel: ticks, the dodge, turns to strike, answers and openings, how companions think (`minds`), weapon `styles`, `moves`.                                                                              |
 | `sounds.json`      | Which sound plays when: takes, volumes, what each move sounds like.                                                                                                                                              |
@@ -461,7 +461,9 @@ from `run/api.ts`.
    `start` next to it towards the way on. Per room: its template's camp in
    the middle, a light from `biome.lights` near the middle with `litRooms`
    chance, its chest (with its chance) against the edge, and
-   `propsPerRoom` props by weight. No prop on a corridor or a doorway (a room
+   `propsPerRoom` props by weight. A template with `furniture` keeps its whole
+   outline and gets those pieces instead of a random light and props; a piece
+   in a doorway is left out. No prop on a corridor or a doorway (a room
    hex next to a corridor); a blocking prop is placed only if every floor hex
    stays reachable from `start`. Corridors get a light about every
    `corridorLightEvery` hexes: one that blocks movement hangs on a wall hex
@@ -535,10 +537,36 @@ the client needs to know something about the rules, add a query to `core`.
     holds the building blocks, `models/relics.ts` the furniture left behind
     and `models/wear.ts` the age of the place (fallen fragments, moss, damp,
     cobwebs), which `buildPlace` scatters from the hexes' coordinates: the
-    same dungeon always looks the same. Cracks and missing pieces are not laid
-    on top: `textures.ts` paints them stone by stone, so that a break ends at
-    its stone's edges and keeps its colour. `floorSlab` tells where the slabs
-    are, for what is let into one (`models/grate.ts`). `shade.ts` puts the fog of war in every material.
+    same dungeon always looks the same. `floorSlab` (`textures.ts`) tells
+    where the slabs are, for what is let into one (`models/grate.ts`).
+  - `surfaces.ts`, `masonry.ts`, `models/carpentry.ts`: the detail of a place.
+    Stone, wood and iron have surfaces with a colour and a relief (normal,
+    roughness, height), loaded from `public/surfaces`. They are made in code
+    ahead of time: `look/carve.ts` carves the height first and paints from it,
+    so cracks are grooves in their stone. After a change there, run
+    `node look/bake.mjs` while `pnpm dev` runs. The floor's joints have real
+    depth in the shader (`lay`). Walls are laid block by block
+    (`layWall`), and every `box` given to `SceneryBuilder` as stone or wood
+    becomes a hewn block or a board.
+    Where floor meets rock the hexes' zigzag is drawn halfway in (`bent` in
+    `dungeon.ts`), so a row of hexes has one straight wall; the rules still
+    count in hexes. The floor's slabs come in all sizes (`FLOOR_SLABS`).
+  - The light of a place (`lamplight.ts`, by `docs/art/style-guide.md`): not
+    three.js's own shading. A lamp gives a small pool in two tones, hot and
+    amber, with an edge between them; elsewhere it is nearly black. Where the
+    roof has a hole (`daylight` of a model, `stage.shaft`) one pale shaft
+    falls in. Lines are drawn where a shape turns sharply. The point lights
+    and the moon are still there for the figures and for their shadows: the
+    nearest fires' are drawn six times over each, so only what is in the layer
+    `BY_FIRE` (walls, furniture, figures) throws them, no farther than
+    `SHADOW_REACH`, and `cull.ts` leaves out figures a lamp does not see.
+    `flames.ts` draws the flames as flat shapes.
+    The tone mapping would take the blue out of dark stone, so the shader adds
+    it back first. `turns.ts`: the place is drawn, then the dust in the shaft,
+    then the figures, so that the dust never washes them out.
+  - `look/` (development only): one room with every surface and the reference
+    props at `/look/`; `node look/shots.mjs <folder>` takes pictures of it.
+  - `shade.ts` puts the fog of war in every material.
   - `appearance.ts` (pure): what somebody looks like, from the data (`figure`
     of a monster; `appearance`, job `colors` and item `model` of a
     character). `models/humanoid.ts`, `models/beasts.ts` and `models/gear.ts`
@@ -575,8 +603,18 @@ the client needs to know something about the rules, add a query to `core`.
     To change a part: edit `tools/kit/{body,faces,hair,outfits}.py`, run
     `python3 tools/kit/build.py <part>` and look at it in the character test
     (`wardrobe/`, a button on the setup screen).
+  - `models/worn.ts`: props shaped in Blender (crates, barrels, chest, table,
+    books, bookcases, arched door, niche, pier, urns, skull, lanterns; how is in
+    `docs/art/environment.md`), because what is put together from boxes in code
+    looks too straight. `tools/props/build.py` runs inside Blender 5.3
+    without its window and writes `public/props/worn.glb`: boards are cut
+    with uneven outlines and split ends, made fine, worn down at their edges
+    and brought back to few triangles, and the shade in the corners is
+    counted into their colours. A model puts one in with `b.worn(name)`; the
+    materials are the scene's own. The file loads with the surfaces, and
+    `setProps` builds again what was asked for before it came.
   - `pen.ts` draws marks on the ground, `hud.ts` what is written over the
-    scene (bars, names, speech), `particles.ts` sparks and flames.
+    scene (bars, names, speech), `particles.ts` sparks.
   - `fight/renderer.ts` shows a fight on that stage.
 - **Setup screen** (`setup/`). The party is `slots[0]`, the player's
   character, then `rules.party.size - 1` companion slots (`model.ts`). Each

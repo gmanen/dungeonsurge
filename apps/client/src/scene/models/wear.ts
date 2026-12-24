@@ -5,17 +5,15 @@
  * Things on the floor lie around the origin; things on a wall have its
  * surface at z = 0 and the room towards +z.
  */
-import { ball, box, limb, put, scatter, type Triple } from "../shapes.ts";
+import { box, scatter, type Triple } from "../shapes.ts";
+import { rope } from "./craft.ts";
 import {
-  BONE,
-  DARK_OAK,
-  IRON,
-  PALE_WOOD,
   STONE,
   WARM_STONE,
   bone,
   chunk,
   moss,
+  sheet,
   skull,
   stain,
   stones,
@@ -30,18 +28,14 @@ export const LITTER: readonly PropModel[] = [
   {
     // Splintered boards.
     build(b) {
-      for (let i = 0; i < 5; i++)
-        b.add("wood", box(0.08, 0.03, 0.34 + scatter(i, 343) * 0.3), i % 2 ? PALE_WOOD : DARK_OAK, {
-          at: [(scatter(i, 344) - 0.5) * 0.8, 0.02 + i * 0.008, (scatter(i, 345) - 0.5) * 0.7],
-          turn: [0, scatter(i, 346) * 6, 0],
-        });
+      b.worn("splinters");
     },
   },
   {
     // Shards of a pot.
     build(b) {
       for (let i = 0; i < 9; i++)
-        b.add("plain", box(0.11, 0.014, 0.08), i % 3 ? "#b06a44" : "#7d4830", {
+        b.add("plain", box(0.11, 0.014, 0.08), i % 3 ? "#8c6048" : "#6b4a3a", {
           at: [(scatter(i, 347) - 0.5) * 0.6, 0.025, (scatter(i, 348) - 0.5) * 0.6],
           turn: [scatter(i, 349) * 0.5, scatter(i, 350) * 6, scatter(i, 351) * 0.5],
         });
@@ -54,25 +48,8 @@ export const LITTER: readonly PropModel[] = [
       bone(b, 0.24, { at: [-0.2, 0.035, 0.26], turn: [Math.PI / 2, 1.7, 0] });
     },
   },
-  { build: (b) => moss(b, 352, [0, 0.012, 0], 0.62) },
-  { build: (b) => moss(b, 361, [0, 0.012, 0], 0.8) },
-  {
-    // Water that dripped for years.
-    build(b) {
-      stain(b, [0, 0.01, 0], [0.8, 0, 0.1], [-0.1, 0, 0.62], "#8c766e");
-      stain(b, [0.05, 0.013, 0], [0.5, 0, -0.1], [0.05, 0, 0.36], "#75635f");
-    },
-  },
-  {
-    // A broken blade.
-    build(b) {
-      b.add("plain", box(0.06, 0.02, 0.5), "#8a5238", {
-        at: [-0.18, 0.02, 0.1],
-        turn: [0, 0.6, 0],
-      });
-      b.add("plain", box(0.2, 0.03, 0.045), IRON, { at: [-0.32, 0.025, -0.1], turn: [0, 0.6, 0] });
-    },
-  },
+  { build: (b) => stones(b, 7, 0.55, 0.08, 344) },
+  { build: (b) => stones(b, 16, 0.75, 0.045, 345) },
 ];
 
 /** Wear on the face of a wall of full height. */
@@ -96,8 +73,8 @@ export const WALL_WEAR: readonly PropModel[] = [
   {
     // Moss climbing from the foot.
     build(b) {
-      moss(b, 441, [0, 0.35, 0.012], 0.7, "wall");
-      moss(b, 447, [0.1, 0.8, 0.02], 0.4, "wall");
+      moss(b, 441, [0, 0.14, 0.012], 0.4, "wall");
+      moss(b, 447, [0.3, 0.1, 0.02], 0.26, "wall");
     },
   },
   {
@@ -109,31 +86,59 @@ export const WALL_WEAR: readonly PropModel[] = [
           [(i - 1.5) * 0.18, 1.7 - scatter(i, 452) * 0.3, 0.008 + i * 0.002],
           [0.13, 0, 0],
           [0, 0.85, 0],
-          "#4c3b40",
+          "#4a4038",
           [0, 0, 1],
         );
-      moss(b, 455, [0, 0.3, 0.018], 0.45, "wall");
+      moss(b, 455, [0, 0.12, 0.018], 0.3, "wall");
     },
   },
   {
-    // Roots that found a way through.
+    // Roots that found a way through, and ivy that followed them down.
     build(b) {
+      const leaf = (at: Triple, size: number, turn: number, color: string): void => {
+        const point = (x: number, y: number, z = 0): Triple => [
+          at[0] + (Math.cos(turn) * x - Math.sin(turn) * y) * size,
+          at[1] + (Math.sin(turn) * x + Math.cos(turn) * y) * size,
+          at[2] + z * size,
+        ];
+        // Three lobes, folded along the middle.
+        const rim = [
+          [-0.14, 0.12],
+          [-0.5, 0.08],
+          [-0.3, -0.24],
+          [0, -0.85],
+          [0.3, -0.24],
+          [0.5, 0.08],
+          [0.14, 0.12],
+        ] as const;
+        const points: Triple[] = [];
+        for (let k = 0; k + 1 < rim.length; k++) {
+          const [a, c] = [rim[k]!, rim[k + 1]!];
+          points.push(point(0, 0, 0.12), point(a[0], a[1]), point(c[0], c[1]));
+        }
+        b.add("plain", sheet(points, [Math.sin(turn) * 0.3, 0.25, 0.92]), color);
+      };
       for (let r = 0; r < 5; r++) {
-        let at: Triple = [(r - 2) * 0.15, 2.4, 0.03];
-        const n = 4 + Math.floor(scatter(r, 461) * 4);
-        for (let i = 0; i < n; i++) {
-          const lean = (scatter(i, r, 462) - 0.5) * 0.9;
-          const l = 0.24;
-          const thick = 0.03 * (1 - i / (n + 1));
-          b.add("plain", limb(thick, thick * 0.8, l, 5), "#5e4a34", { at, turn: [0, 0, lean] });
-          at = [at[0] + Math.sin(lean) * l, at[1] - Math.cos(lean) * l, at[2]];
-          if (scatter(i, r, 463) < 0.45)
-            b.add(
-              "plain",
-              put(ball(0.06, 6), { scale: [1.2, 0.8, 0.4] }),
-              i % 2 ? "#5f6d3e" : "#73804a",
-              { at },
-            );
+        const long = 0.75 + scatter(r, 461) * 1.05;
+        const way = (t: number): Triple => [
+          (r - 2) * 0.13 + Math.sin(t * 5 + r * 1.7) * 0.07 * t + (r - 2) * t * 0.05,
+          2.42 - t * long,
+          0.03 + Math.sin(t * 9 + r) * 0.008,
+        ];
+        const steps = Array.from({ length: 8 }, (_, k) => way(k / 7));
+        b.add("plain", rope(steps, 0.013 + scatter(r, 464) * 0.009), r % 2 ? "#54432f" : "#4a3b2c");
+        // Thick with leaves in one place, bare in another.
+        const thicket = 0.25 + scatter(r, 465) * 0.55;
+        for (let k = 0; k < 13; k++) {
+          const t = Math.min(1, Math.max(0.04, thicket + (scatter(k, r, 466) - 0.5) * 0.55));
+          const [x, y, z] = way(t);
+          const side = k % 2 ? 1 : -1;
+          leaf(
+            [x + side * (0.02 + scatter(k, r, 467) * 0.05), y, z + 0.012 + (k % 4) * 0.007],
+            0.07 + scatter(k, r, 468) * 0.05,
+            side * (0.2 + scatter(k, r, 469) * 0.9),
+            ["#4a4f34", "#555a3b", "#3f4530", "#625f42"][k % 4] as string,
+          );
         }
       }
     },
@@ -157,7 +162,6 @@ export const WALL_TOPS: readonly PropModel[] = [
   {
     build(b) {
       stones(b, 5, 0.6, 0.13, 475);
-      moss(b, 476, [0, 0.03, 0], 0.7);
     },
   },
 ];
@@ -194,7 +198,5 @@ export const CORNER_WEBS: readonly PropModel[] = [
     // One on each wall, a little off it, and one slung between them.
     for (const s of [-1, 1]) web(b, [0, y, 0.05], along(s, size, 0.02), [0, -size, 0.03]);
     web(b, [0, y - size * 0.45, 0.02], along(-1, size, size * 0.3), along(1, size, size * 0.22));
-    // Dust hanging by a thread.
-    b.add("plain", box(0.008, 0.5, 0.008), BONE, { at: [0.05, y - size * 0.75, size * 0.4] });
   },
 }));

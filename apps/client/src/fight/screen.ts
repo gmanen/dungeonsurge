@@ -47,7 +47,7 @@ export interface FightScreenOptions {
 const CLOSER = 1.3;
 const FOLLOW = 0.75;
 const CENTRE: Hex = { q: 0, r: 0 };
-const ROOM = { floorColor: 0xb09a88, wallColor: 0xa3958f };
+const ROOM = { floorColor: 0xa89d94, wallColor: 0xa0958e };
 
 /** The arena as a room: walls round its floor, and a brazier in an alcove at each corner. */
 function buildRoom(stage: Stage, arena: readonly HexKey[], radius: number) {
@@ -138,7 +138,8 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
       zoom: arenaZoom(width, height, radius) * CLOSER,
     });
     for (const { at: flameAt, flame } of room.flames)
-      stage.fire({ at: flameAt, size: flame.size, radius: 5, weight: 1 });
+      stage.fire({ ...flame, at: flameAt, radius: 5, weight: 1 });
+    for (const { at: holeAt, radius: wide } of room.holes) stage.shaft(holeAt, wide);
     const time = clockText(fight.state.time);
     if (clock.textContent !== time) clock.textContent = time;
     if (fight.over && !ended) {
