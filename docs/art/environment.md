@@ -166,6 +166,13 @@ room's story are in `scene/models/stories.ts`.
 - Walk into it in a real run with several seeds before calling it done. A room
   alone on the look page has fewer lamps than one with a party in it.
 
+## The first room
+
+What a player sees first (`warren-entrance`): a broken winding stair (`stair` in
+`tools/props/build.py`) under the hole in the roof, rainwater at its foot, and the
+things of somebody who waited there. A thing in the middle of a room has to make
+sense from every side: a doorway standing alone there did not.
+
 ## Where a corridor opens into a room
 
 `openings` (`scene/dungeon.ts`) finds the gates. Each gets a pier at both ends of the
