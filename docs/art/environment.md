@@ -150,6 +150,18 @@ It writes `public/props/worn.glb`; a model uses a prop with `b.worn(name)`.
     front it would hide the steps; further back it is above the top of the picture.
   - One strong light in a colour of its own, against the warm ones around it. Give the flame
     `onWall`: painted lamps burn at every quality, where of the real ones only two or three do.
+  - One of a kind in a dungeon, in the first room where it fits (`landmarksIn`): what stands in
+    every second room is nothing to remember a place by.
+  - Each has a character of its own: the crypt's is built, shut and cold; the goblins' is tied
+    together from what they found, open and warm. One large shape, known at a glance, and small
+    things round it that are plainly worth nothing, so that nobody goes looking for loot.
+  - What hangs over its fire needs light from the front, or its face lies in the dark: draw the
+    flame with `reach: 0`, and give its light a place further out. A short `onWall` lets that light
+    reach back into the hollow.
+  - Holes, such as the sockets of a skull, are filled with a black shape. Dark paint alone goes
+    pale beside a flame.
+- A step between two heights of rock is nearly as dark as the top of the rock. Lit like a wall, its
+  stones seemed to hang in the air.
 - Light on a wall counts for more than light on the floor. A room gets its lamps where it is
   darkest, on a pillar where there is one, with dark between them.
 - These lamps are painted (`onWall` in a flame, `paintLamps` in `scene/lamplight.ts`): they cast

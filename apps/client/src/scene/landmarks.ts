@@ -32,6 +32,17 @@ const KINDS: Record<
     ],
     models: ["crypt-stair", "crypt-light"],
   },
+  "den-totem": {
+    opens: [
+      [0, -1],
+      [1, -1],
+      [1, 0],
+      [1, -2],
+      [2, -2],
+      [2, -1],
+    ],
+    models: ["den-totem"],
+  },
 };
 export const LANDMARKS: readonly string[] = Object.keys(KINDS);
 
@@ -64,4 +75,22 @@ export function landmarkAt(
   }
   const hex = { q: corner.q + 1, r: corner.r - 1 };
   return { hexes, props: models.map((model) => ({ model, hex })), front: hexKey(corner) };
+}
+
+/**
+ * The landmarks of a place. There is one of a kind at most, in the first room where it fits: what
+ * stands in every second room is nothing to remember a place by.
+ */
+export function landmarksIn(
+  floor: ReadonlySet<HexKey>,
+  taken: ReadonlySet<HexKey>,
+  rooms: ReadonlyArray<{ hexes: readonly HexKey[]; landmark: string; corner: Hex }>,
+): Landmark[] {
+  const found = new Map<string, Landmark>();
+  for (const { hexes, landmark, corner } of rooms) {
+    if (found.has(landmark)) continue;
+    const made = landmarkAt(floor, taken, new Set(hexes), landmark, corner);
+    if (made) found.set(landmark, made);
+  }
+  return [...found.values()];
 }

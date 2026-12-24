@@ -143,7 +143,7 @@ export interface Flame {
   /** Behind glass: the model shows it burn, the scene adds only its light. */
   covered?: boolean;
   hue?: Hue;
-  /** How far its light reaches, in hexes, where its size does not tell. */
+  /** How far its light reaches, in hexes, where its size does not tell; 0 on a wall: a flame that lights nothing. */
   reach?: number;
   /**
    * A small lamp on a wall that faces this way (x, z, in the scene): it lights stone and things

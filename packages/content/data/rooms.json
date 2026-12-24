@@ -44,6 +44,7 @@
     "description": "A high fire, crude bedrolls and a chief on a seat of plunder who does not like visitors.",
     "floor": "broken",
     "radius": { "min": 5, "max": 5 },
+    "landmark": "den-totem",
     "encounters": ["goblin-camp"],
     "fightLoot": "goblin-spoils",
     "chest": { "prop": "chest", "chance": 0.5 },
