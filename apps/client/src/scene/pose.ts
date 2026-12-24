@@ -63,6 +63,8 @@ export interface Motion {
   /** Where it is in its step, in radians, and how fast it goes: 0 standing, 1 a full run. */
   stride: number;
   pace: number;
+  /** How much of its way leads to its left (1) or right (-1) while the stride runs forwards. */
+  aside?: number;
   /** The blow being wound up: how, and how far (0 to 1). */
   windup: { style: StrikeStyle | "cast"; t: number } | null;
   /** The gesture playing, and how far. */
@@ -85,6 +87,8 @@ export interface Motion {
 
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const ease = (t: number): number => t * t * (3 - 2 * t);
+/** How far a blow is drawn back, `t` of the way to it: most of it early, then ever a little more. */
+const drawnBack = (t: number): number => 0.9 * ease(Math.min(1, t * 1.6)) + 0.16 * t * t;
 /** 0 at the ends, 1 in the middle. */
 const arc = (t: number): number => Math.sin(Math.PI * Math.min(1, Math.max(0, t)));
 
@@ -111,13 +115,18 @@ export const STEP = 1.65;
 export const LEAP = 3;
 export const stepLength = (pace: number): number => STEP + (LEAP - STEP) * running(pace);
 
+/** A step aside is this much shorter than one ahead. */
+export const SIDLE = 0.65;
+/** Thigh, shin and foot, and how far the leg swings out to the left. */
+type Leg = [thigh: number, shin: number, foot: number, out: number];
+
 /**
  * The legs of a person on the move: thigh, shin and foot of each, and how far
  * the hips rise. A foot on the ground stays where it is while the body passes
  * over it, then swings to the front in an arc; at a run both are off the
  * ground for a moment.
  */
-function stepping(m: Motion, run: number): { L: Turn; R: Turn; lift: number } {
+function stepping(m: Motion, run: number): { L: Leg; R: Leg; lift: number } {
   const { thigh, shin } = m.frame ?? FRAME;
   const long = thigh + shin;
   /** The share of the time a foot is down, and how far the body gets meanwhile. */
@@ -126,17 +135,21 @@ function stepping(m: Motion, run: number): { L: Turn; R: Turn; lift: number } {
   const [front, back] = [0.44 * reach, -0.56 * reach];
   // Low enough for the front leg to touch the ground, higher as the body passes over the foot.
   const drop = long - Math.sqrt((long * 0.985) ** 2 - front ** 2);
+  // Stepping aside, the feet go across instead of ahead, but do not get past each other.
+  const aside = m.aside ?? 0;
+  const onward = Math.sqrt(Math.max(0, 1 - aside * aside));
   const turn = m.stride / (Math.PI * 2) - 0.25;
   const half = (((turn * 2) % 1) + 1) % 1;
   const on = Math.min(1, half / (down * 2));
   const off = Math.max(0, (half - down * 2) / Math.max(0.001, 1 - down * 2));
   const lift =
     -drop * (1 - 0.4 * Math.sin(Math.PI * on) ** 2) + 0.09 * run * Math.sin(Math.PI * off);
-  const leg = (at: number): Turn => {
+  const leg = (at: number): Leg => {
     const phase = ((at % 1) + 1) % 1;
     const stands = phase < down;
     const u = stands ? phase / down : (phase - down) / (1 - down);
-    const ahead = stands ? lerp(front, back, u) : lerp(back, front, ease(u));
+    const swung = stands ? lerp(front, back, u) : lerp(back, front, ease(u));
+    const ahead = swung * onward;
     // The heel comes up before the toes leave the ground.
     const heel = 0.07 * (stands ? Math.max(0, (u - 0.65) / 0.35) ** 2 : 1 - u);
     const up = heel + (stands ? 0 : lerp(0.1, 0.34, run) * Math.sin(Math.PI * u ** 0.8));
@@ -147,7 +160,7 @@ function stepping(m: Motion, run: number): { L: Turn; R: Turn; lift: number } {
       -Math.atan2(ahead, deep) -
       Math.acos(Math.min(1, (thigh ** 2 + far ** 2 - shin ** 2) / (2 * thigh * far)));
     const tilt = stands ? heel * 6 - 0.2 * Math.max(0, 1 - u * 6) : lerp(0.42, -0.2, u);
-    return [hip, knee, tilt - hip - knee];
+    return [hip, knee, tilt - hip - knee, Math.atan2(swung * aside * SIDLE, deep)];
   };
   return { L: leg(turn), R: leg(turn + 0.5), lift };
 }
@@ -186,6 +199,11 @@ export function poseHumanoid(m: Motion): Pose {
       shinL: [0.3, 0, 0],
       cape: [0, 0, 0],
     } satisfies Record<string, Turn>);
+    // What it held lies flat beside it; a shield lies face up.
+    aimHand(p, "R", -1.5);
+    aimHand(p, "L", hold.shield ? Math.PI / 2 : -1.5);
+    // A bow lies on its flat side.
+    if (hold.style === "shoot") (t.handL as Turn)[2] = Math.PI / 2;
     p.tip = Math.PI / 2;
     p.lift = -0.74;
     p.rate = 7;
@@ -222,8 +240,16 @@ export function poseHumanoid(m: Motion): Pose {
   const walking = Math.min(1, m.pace * 3);
   const wide = m.guard ? 0.16 : 0.05;
   const legs = stepping(m, run);
-  t.thighL = [lerp(m.guard ? -0.32 : 0, legs.L[0], walking), 0, wide * (1 - walking * 0.7)];
-  t.thighR = [lerp(m.guard ? 0.16 : 0, legs.R[0], walking), 0, -wide * (1 - walking * 0.7)];
+  t.thighL = [
+    lerp(m.guard ? -0.32 : 0, legs.L[0], walking),
+    0,
+    wide * (1 - walking * 0.7) + legs.L[3] * walking,
+  ];
+  t.thighR = [
+    lerp(m.guard ? 0.16 : 0, legs.R[0], walking),
+    0,
+    -wide * (1 - walking * 0.7) + legs.R[3] * walking,
+  ];
   t.shinL = [lerp(m.guard ? 0.36 : 0.02, legs.L[1], walking), 0, 0];
   t.shinR = [lerp(m.guard ? 0.3 : 0.02, legs.R[1], walking), 0, 0];
   t.footL = [lerp(m.guard ? -0.04 : 0, legs.L[2], walking), 0, 0];
@@ -282,11 +308,12 @@ export function poseHumanoid(m: Motion): Pose {
     aimHand(p, "R", 1.25);
   } else {
     guardArms(p, m, breath);
+    if (hold.style !== "magic") alert(p, m, 0.6 * (1 - walking));
   }
 
   // --- blows -----------------------------------------------------------------------
   if (m.windup) {
-    windUp(p, m.windup.style, ease(Math.min(1, m.windup.t * 1.6)), m);
+    windUp(p, m.windup.style, drawnBack(m.windup.t), m);
     p.rate = 12;
   }
   if (m.doing) idlePose(p, m);
@@ -321,7 +348,9 @@ export function poseStooped(m: Motion): Pose {
   const p = poseHumanoid(m);
   if (m.down || m.asleep) return p;
   const t = p.turns;
-  const rise = m.windup ? ease(Math.min(1, m.windup.t * 1.6)) : 0;
+  const rise = m.windup ? Math.min(1, drawnBack(m.windup.t)) : 0;
+  if (m.guard && !m.windup && !m.gesture && !m.stunned)
+    alert(p, m, 0.9 * (1 - Math.min(1, m.pace * 3)));
   const lean = 0.34 * (1 - rise);
   const bend = 0.26 * (1 - 0.6 * Math.min(1, m.pace * 3));
   const add = (bone: string, x: number, z = 0) => {
@@ -342,6 +371,36 @@ export function poseStooped(m: Motion): Pose {
   add("head", -lean * 0.75, -0.06 * (1 - rise));
   add("cape", -lean * 0.35);
   return p;
+}
+
+/**
+ * On guard but waiting, nobody is a statue: the knees give and straighten, the shoulders turn to
+ * and fro, the weapon weighs, the eyes go from one foe to the next. The feet stay where they are.
+ */
+function alert(p: Pose, m: Motion, k: number): void {
+  if (k <= 0) return;
+  const add = (bone: string, x: number, y = 0, z = 0) => {
+    const [a, b, c] = p.turns[bone] ?? [0, 0, 0];
+    p.turns[bone] = [a + x * k, b + y * k, c + z * k];
+  };
+  const leg = (side: "L" | "R") =>
+    reach(p.turns[`thigh${side}`]?.[0] ?? 0, p.turns[`shin${side}`]?.[0] ?? 0);
+  const slow = Math.sin(m.time * 1.05);
+  const give = 0.5 - 0.5 * Math.cos(m.time * 2.6 + slow);
+  const before = Math.max(leg("L"), leg("R"));
+  for (const side of ["L", "R"] as const) {
+    add(`thigh${side}`, -0.1 * give);
+    add(`shin${side}`, 0.2 * give);
+    add(`foot${side}`, -0.1 * give);
+  }
+  p.lift += Math.max(leg("L"), leg("R")) - before;
+  add("chest", 0.07 * give, 0.13 * slow, 0.05 * Math.sin(m.time * 1.05 + 0.7));
+  const glance = Math.tanh(Math.sin(m.time * 0.9 + 2) * Math.sin(m.time * 0.53) * 4);
+  add("head", -0.05 * give, 0.3 * glance - 0.1 * slow);
+  add("armR", -0.09 * give, 0, -0.05 * slow);
+  add("foreR", 0.1 * Math.sin(m.time * 2.6 + 0.9));
+  add("handR", 0.12 * Math.sin(m.time * 2.6 + 0.4));
+  add("armL", -0.06 * give);
 }
 
 function guardArms(p: Pose, m: Motion, breath: number): void {
@@ -621,7 +680,8 @@ export function poseRat(m: Motion): Pose {
   const walking = Math.min(1, m.pace * 3);
   const wag = Math.sin(m.time * 2.4);
   if (m.down) {
-    t.body = [0, 0, 0];
+    // Over on its side, the legs out.
+    t.body = [0, 0, 1.45];
     for (const [leg, x] of [
       ["legFR", -0.5],
       ["legFL", 0.4],
@@ -631,9 +691,8 @@ export function poseRat(m: Motion): Pose {
       t[leg] = [x, 0, 0];
     t.head = [0.2, 0.3, 0];
     t.tail1 = [0, 0.3, 0];
-    p.tip = Math.PI / 2;
-    p.lift = 0.05;
-    p.rate = 8;
+    p.lift = -0.1;
+    p.rate = 9;
     return p;
   }
   const crouch = m.asleep ? 1 : 0;
@@ -643,19 +702,28 @@ export function poseRat(m: Motion): Pose {
   t.legBL = [s * 0.7 * walking - crouch * 1.1, 0, 0];
   p.lift = -crouch * 0.17 + Math.abs(s) * 0.04 * walking + Math.sin(m.time * 2) * 0.006;
   t.body = [Math.sin(m.stride * 1.6) * 0.06 * walking, 0, 0];
-  t.head = [crouch * 0.25 + Math.sin(m.time * 3.1) * 0.04, Math.sin(m.time * 0.8) * 0.18, 0];
+  // It sniffs in short bursts, and looks about.
+  const sniff = Math.max(0, Math.sin(m.time * 0.9)) * Math.sin(m.time * 17) * 0.05 * (1 - crouch);
+  const look = Math.tanh(Math.sin(m.time * 0.8) * 2.5) * 0.3 * (1 - 0.6 * walking);
+  t.head = [crouch * 0.25 + Math.sin(m.time * 3.1) * 0.05 + sniff, look, 0];
   t.jaw = [0.05, 0, 0];
   const curl = crouch * 0.9;
   t.tail1 = [0.12, wag * 0.2 + curl, 0];
   t.tail2 = [-0.06, wag * 0.3 + curl, 0];
   t.tail3 = [-0.12, wag * 0.4 + curl, 0];
   if (m.windup) {
-    const k = ease(Math.min(1, m.windup.t * 1.6));
-    t.body = [0.12 * k, 0, 0];
-    t.head = [-0.5 * k, 0, 0];
-    t.jaw = [0.7 * k, 0, 0];
-    p.forward = -0.2 * k;
-    p.lift -= 0.05 * k;
+    // Back on its haunches, head up and jaws open, the tail stiff behind it.
+    const k = drawnBack(m.windup.t);
+    const tremble = Math.sin(m.time * 34) * 0.02 * k;
+    t.body = [-0.34 * k + tremble, 0, 0];
+    t.head = [-0.3 * k, 0, 0];
+    t.jaw = [0.85 * k, 0, 0];
+    t.legFR = [-0.35 * k, 0, 0];
+    t.legFL = [0.1 * k, 0, 0];
+    t.legBR = t.legBL = [0.5 * k, 0, 0];
+    t.tail1 = [0.4 * k, wag * 0.1, 0];
+    p.forward = -0.3 * k;
+    p.lift -= 0.02 * k;
   }
   beastGesture(p, m, "head", "jaw");
   return p;
@@ -673,8 +741,8 @@ export function poseSpider(m: Motion): Pose {
   ] as const)
     for (let i = 0; i < 4; i++) {
       const phase = m.stride * 1.7 + (i % 2) * Math.PI + (x > 0 ? Math.PI : 0);
-      const step = Math.sin(phase) * 0.3 * walking;
-      const raise = Math.max(0, Math.cos(phase)) * 0.35 * walking;
+      const step = Math.sin(phase) * 0.46 * walking;
+      const raise = Math.max(0, Math.cos(phase)) * 0.5 * walking;
       const splay = (SPIDER_SPLAY[i] as number) * x;
       const twitch = Math.sin(m.time * 2.2 + i * 1.3 + x) * 0.02;
       t[`hip${side}${i}`] = [
@@ -696,7 +764,7 @@ export function poseSpider(m: Motion): Pose {
   }
   if (m.windup) {
     // Rears up on its back legs.
-    const k = ease(Math.min(1, m.windup.t * 1.6));
+    const k = drawnBack(m.windup.t);
     t.body = [-0.45 * k, 0, 0];
     p.lift += 0.1 * k;
     for (const [side, x] of [
@@ -717,7 +785,8 @@ function beastGesture(p: Pose, m: Motion, head: string, jaw: string | null): voi
   const t = p.turns;
   if (g.kind === "strike" || g.kind === "cast") {
     p.rate = 32;
-    p.forward = 0.5 * arc(Math.min(1, g.t * 1.6));
+    // It is on its prey at once, and backs off again.
+    p.forward = 0.7 * arc(Math.min(1, 0.25 + g.t * 1.2));
     t[head] = [0.3 * k, 0, 0];
     if (jaw) t[jaw] = [g.t < 0.3 ? 0.8 : 0, 0, 0];
   } else if (g.kind === "hit" || g.kind === "block") {

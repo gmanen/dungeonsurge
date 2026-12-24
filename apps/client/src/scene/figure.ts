@@ -44,6 +44,7 @@ import {
   poseSpider,
   poseStooped,
   running,
+  SIDLE,
   STEP,
   type Gesture,
   type Motion,
@@ -391,6 +392,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   let time = Math.random() * 10;
   let stride = 0;
   let pace = 0;
+  let aside = 0;
   let last: { x: number; y: number } | null = null;
   let doing: Activity | null = null;
   let since = 0;
@@ -474,7 +476,14 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
             ? (x - last.x) * Math.cos(angle) + (z - last.y) * Math.sin(angle)
             : 0;
         const way = ahead < -0.4 * moved ? -1 : 1;
-        if (!jumped) stride += ((way * moved) / (step * spec.scale)) * Math.PI * 2;
+        // The share of its way that leads to its left.
+        const left =
+          last && angle !== null && moved > 1e-4
+            ? ((x - last.x) * Math.sin(angle) - (z - last.y) * Math.cos(angle)) / moved
+            : 0;
+        aside += (left * way - aside) * Math.min(1, seconds * 10);
+        const short = 1 - (1 - SIDLE) * Math.abs(aside);
+        if (!jumped) stride += ((way * moved) / (step * short * spec.scale)) * Math.PI * 2;
         last = { x, y: z };
       }
 
@@ -506,6 +515,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         time,
         stride,
         pace,
+        aside: Math.max(-1, Math.min(1, aside)),
         windup: state.windup
           ? {
               style:
@@ -597,7 +607,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       sinceFlat = Infinity;
       flat.value = 0;
       for (const mesh of edges) mesh.visible = false;
-      stride = pace = since = rising = planted = 0;
+      stride = pace = aside = since = rising = planted = 0;
       dropTrinket();
       fresh = true;
     },

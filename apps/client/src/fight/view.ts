@@ -263,8 +263,10 @@ export function createFightView(options: FightViewOptions): FightView {
         for (const id of e.hit) renderer.aid(id, move.look, quiet, guards);
     }
     let flight = 0;
-    if (move.shot && shape.type !== "spot") {
-      const hit = e.hit[0];
+    // Magic along a line that nothing carries is there at once.
+    const beam = !move.shot && move.magic === true && shape.type === "line" && move.power > 0;
+    if ((move.shot || beam) && shape.type !== "spot") {
+      const hit = beam ? undefined : e.hit[0];
       const target = fight.state.bodies[hit ?? ""]?.pos;
       const end =
         target ??
@@ -282,6 +284,7 @@ export function createFightView(options: FightViewOptions): FightView {
           arrow: move.shot === "arrow",
           size,
           hit,
+          through: beam ? e.hit : undefined,
         });
     }
     const magic = move.magic || move.shot === "magic" ? move.look : undefined;
@@ -293,10 +296,11 @@ export function createFightView(options: FightViewOptions): FightView {
     };
     blows.set(e.unit, blow);
     const big = move.power >= content.combat.minds.bigBlow;
-    if (big && (shape.type === "spot" || shape.type === "circle")) {
+    const area = shape.type === "spot" || shape.type === "circle";
+    if (area && move.power > 0 && (big || move.heavy)) {
       const at = shape.type === "spot" && e.at ? toPixels(e.at) : from;
-      renderer.blast(at, from, shape.radius * UNIT, move.look);
-      shake = 1;
+      renderer.blast(at, from, shape.radius * UNIT, move.look, friendly && quiet);
+      shake = Math.max(shake, big ? 1 : 0.35);
       blow.wait = AREA_WAIT;
     } else if (move.heavy && e.hit.length > 0 && e.unit === leaderId) shake = Math.max(shake, 0.35);
     if (move.heavy && e.hit.includes(leaderId)) shake = Math.max(shake, 0.6);
@@ -365,7 +369,8 @@ export function createFightView(options: FightViewOptions): FightView {
         default:
       }
     }
-    mixer.play(cuesFor(content, fight.state, events), (id) => {
+    const flight = (id: UnitId) => blows.get(id)?.flight ?? 0;
+    mixer.play(cuesFor(content, fight.state, events, flight), (id) => {
       const box = host.getBoundingClientRect();
       const at = positions.get(id);
       return at ? ((renderer.pagePoint(at).x - box.left) / box.width) * 2 - 1 : 0;

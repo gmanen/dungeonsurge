@@ -41,6 +41,11 @@ export const CUT = {
   wisp: 10,
   blade: 11,
   arrow: 12,
+  // Stone: a rounded lump of dust, a chip of slab.
+  dust: 13,
+  slab: 14,
+  // Lightning along a whole line, from its lower end to its upper one.
+  strike: 15,
 } as const;
 
 export interface Cutout {
@@ -55,9 +60,9 @@ export interface Cutout {
   seed: number;
   /** 0 to 1: how much of it is the pale core. */
   heat?: number;
-  /** 0 whole, 1 torn away: a crown from its foot up, a ring into pieces. */
+  /** 0 whole, 1 torn away: from its foot up, a ring and a strike into pieces. */
   torn?: number;
-  /** A ring: how far it has been drawn round. A sweep: how thick it is, in shares of its reach. */
+  /** A ring: how far it has been drawn round. A sweep: how thick it is, in shares of its reach. A wisp: 2 or -2, the side it curls to. */
   drawn?: number;
   /** A sweep: half the angle it covers. */
   half?: number;
@@ -82,8 +87,8 @@ export interface Cutouts {
   show(air: readonly Cutout[], floor: readonly Scorch[]): void;
 }
 
-const MOST_AIR = 160;
-const MOST_FLOOR = 24;
+const MOST_AIR = 200;
+const MOST_FLOOR = 48;
 
 const NOISE = /* glsl */ `
   float chance(float n) { return fract(sin(n * 91.345 + 4.17) * 47453.545); }
@@ -234,6 +239,39 @@ export function createCutouts(time: IUniform<number>): Cutouts {
             shape = inside(d);
             mid = inside(d * 1.5);
             pale = inside(d * mix(9.0, 2.1, heat));
+          } else if (vKind > 14.5) {
+            // Lightning along a line: a kink every little way, short arms, and nothing round.
+            float u = (p.y + 1.0) * vForm.y / vForm.x / 1.5, i = floor(u), f = u - i;
+            float a = (chance(i + seed * 31.0 + t) - 0.5) * 1.15;
+            float b = (chance(i + 1.0 + seed * 31.0 + t) - 0.5) * 1.15;
+            float slant = 1.0 / sqrt(1.0 + (b - a) * (b - a) / 2.25);
+            float ends = 1.0 - 0.75 * smoothstep(0.55, 1.0, p.y);
+            float line = abs(p.y) > 1.0 ? 9.0 : abs(p.x - mix(a, b, f)) * slant / (0.23 * ends * (1.0 - 0.55 * torn));
+            float way = a > 0.0 ? 1.0 : -1.0;
+            float arm = chance(i * 1.9 + seed * 17.0 + t) < 0.5 || abs(p.y) > 0.96 ? 9.0
+              : abs(p.x - a - way * f * 0.62) * 0.9 / (0.15 * (1.0 - f) + 0.001);
+            if (chance(i * 2.3 + seed * 5.0) < torn) line = arm = 9.0;
+            shape = inside(min(line, arm));
+            mid = inside(min(line * 1.45, arm * 1.7));
+            pale = inside(line * mix(9.0, 2.1, heat));
+          } else if (vKind > 13.5) {
+            // A chip of slab: four uneven sides, its upper face in the light.
+            float own = chance(seed * 5.1) - 0.5;
+            float d = max(max(p.x + p.y * (0.3 + 0.3 * own), -p.x * 0.95 + p.y * 0.25), max(p.y * 1.35 - p.x * 0.3 * own, -p.y * 1.25 + p.x * 0.3)) / 0.78;
+            shape = inside(d);
+            mid = inside(d * 1.28);
+            pale = mid * step(0.12, p.y - 0.35 * p.x);
+          } else if (vKind > 12.5) {
+            // A lump of dust: three rounds on a level foot, lit from the upper left.
+            float own = chance(seed * 3.7) - 0.5;
+            vec2 l = vec2(-0.46, -0.22), r = vec2(0.45, -0.28), m = vec2(0.3 * own, 0.18);
+            float d = min(min(length(p - l) / 0.5, length(p - r) / 0.46), length(p - m) / 0.64);
+            vec2 q = p - vec2(-0.09, 0.11);
+            float e = min(min(length(q - l) / 0.42, length(q - r) / 0.38), length(q - m) / 0.54);
+            float foot = step(-0.6 - 0.06 * sin(p.x * 7.0 + seed * 9.0), p.y);
+            shape = inside(d) * foot;
+            mid = inside(e) * shape;
+            pale = inside(length(q - m - vec2(-0.1, 0.14)) / 0.3) * step(0.5, heat);
           } else if (vKind > 11.5) {
             // An arrow in the upper half, the streak behind it in the lower.
             float x = abs(p.x), y = p.y;
@@ -253,7 +291,7 @@ export function createCutouts(time: IUniform<number>): Cutouts {
             pale = inside(d * mix(9.0, 2.5, heat));
           } else if (vKind > 9.5) {
             // A ragged wisp: a head, and a tail that curls in.
-            float side = chance(seed * 7.7) < 0.5 ? -1.0 : 1.0;
+            float side = abs(drawn) > 1.5 ? sign(drawn) : chance(seed * 7.7) < 0.5 ? -1.0 : 1.0;
             float u = clamp((0.45 - p.y) / 1.45, 0.0, 1.0);
             float rag = 0.75 + 0.5 * abs(fract(u * 3.0 - t * 3.0 + seed) - 0.5);
             float x = p.x - side * (0.75 * u * u - 0.35 * u) - side * 0.08;
@@ -337,6 +375,13 @@ export function createCutouts(time: IUniform<number>): Cutouts {
             shape = max(inside(d / (line * 1.75)) * whole, inside(dot_));
             mid = max(inside(d / line) * whole, inside(dot_ * 1.45));
             pale = max(inside(d / (line * 0.5)) * whole * step(q.y, 0.0), inside(dot_ * 2.4));
+          }
+          if (torn > 0.0 && vKind > 5.5 && vKind < 14.5) {
+            // It goes from its foot up, so that the floor shows first.
+            float jag = abs(fract(p.x * 1.7 + seed) - 0.5) * 0.5 + abs(fract(p.x * 4.3 + seed * 2.0) - 0.5) * 0.2;
+            float over = (p.y + 1.1 - torn * 2.1 + jag * (1.0 - torn)) / 0.07;
+            shape *= clamp(over, 0.0, 1.0);
+            mid *= step(1.0, over);
           }
           if (shape < 0.01) discard;
           vec3 tint = mix(mix(vEdge, vTone, mid), vCore, pale * step(0.001, mid));

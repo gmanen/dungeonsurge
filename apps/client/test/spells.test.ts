@@ -1,4 +1,6 @@
 import { expect, test } from "vitest";
+import { erupt, KINDS } from "../src/scene/eruptions.ts";
+import { poseHumanoid, poseStooped, type Motion } from "../src/scene/pose.ts";
 import { lumpsOf, STEPS, stepOf } from "../src/scene/spells.ts";
 
 const everywhere = () => true;
@@ -36,4 +38,52 @@ test("no fire lands in a wall, and the one in the middle always lands", () => {
   const lumps = lumpsOf([0, 0], [9, 0], 5.5, left);
   expect(lumps[0]!.at).toEqual([0, 0]);
   for (const lump of lumps.slice(1)) expect(lump.at[0]).toBeLessThan(0);
+});
+
+test("every kind of burst draws something, but nothing where there is no floor", () => {
+  for (const kind of Object.keys(KINDS)) {
+    expect(erupt(kind, [3, 4], [9, 4], 3, false, everywhere).stands.length).toBeGreaterThan(3);
+    expect(erupt(kind, [3, 4], [3, 4], 3, false, () => false).stands).toEqual([]);
+  }
+});
+
+test("a burst cast round oneself leaves the middle free, an ally's has fewer pieces", () => {
+  for (const kind of Object.keys(KINDS)) {
+    const own = erupt(kind, [3, 4], [3, 4], 6, false, everywhere).stands;
+    for (const { foot } of own) expect(Math.hypot(foot[0] - 3, foot[1] - 4)).toBeGreaterThan(0.7);
+    const ally = erupt(kind, [3, 4], [3, 4], 6, true, everywhere).stands;
+    expect(ally.length).toBeLessThan(own.length);
+  }
+});
+
+const motion = (more: Partial<Motion>): Motion => ({
+  time: 0,
+  stride: 0,
+  pace: 0,
+  windup: null,
+  gesture: null,
+  guard: true,
+  down: false,
+  asleep: false,
+  stunned: false,
+  hold: { style: "slash", both: false, shield: false },
+  ...more,
+});
+
+test("a monster on guard does not stand like a statue", () => {
+  const chests = [0, 0.4, 0.8, 1.2].map((time) => poseStooped(motion({ time })).turns.chest![0]);
+  expect(Math.max(...chests) - Math.min(...chests)).toBeGreaterThan(0.03);
+});
+
+test("a step aside moves the feet across instead of ahead", () => {
+  const reach = (aside: number, axis: 0 | 2) => {
+    const at = Array.from({ length: 16 }, (_, i) => {
+      const stride = (i / 16) * Math.PI * 2;
+      return poseHumanoid(motion({ stride, pace: 0.5, aside })).turns.thighL![axis];
+    });
+    return Math.max(...at) - Math.min(...at);
+  };
+  expect(reach(1, 2)).toBeGreaterThan(0.3);
+  expect(reach(0, 2)).toBeLessThan(0.01);
+  expect(reach(1, 0)).toBeLessThan(reach(0, 0));
 });
