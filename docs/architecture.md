@@ -650,8 +650,10 @@ the client needs to know something about the rules, add a query to `core`.
     skills, Space dodges, Esc or P pauses.
   - `view.ts`: what each event looks and sounds like, the bar with health and
     skills, companions' cards. `renderer.ts` draws figures and ground,
-    `overlay.ts` where enemy blows will land and how soon, long spells,
-    raised shields, openings and speech. `words.ts` (pure) puts things in
+    `warnings.ts` where enemy blows will land and how soon, on ground that
+    `dangerOf` in core works out from the rules' own tests (reach, walls,
+    cover), so that feet inside the edge are always in danger. `overlay.ts`
+    draws long spells, raised shields, openings and speech. `words.ts` (pure) puts things in
     words.
   - `screen.ts` is a single fight in a room of its own, `end.ts` its end
     (D25: it says why the fight was lost), `pause.ts` the pause panel with the
