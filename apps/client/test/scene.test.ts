@@ -555,7 +555,10 @@ describe("looks", () => {
         triangles += g.index!.count / 3;
         g.computeBoundingBox();
         const { min, max } = g.boundingBox!;
-        expect(Math.max(max.x, max.z, -min.x, -min.z), name).toBeLessThan(1.1);
+        // Only the heaviest thing on a wall is wider than a hex, along the wall.
+        const wide = name.startsWith("great-") ? 1.95 : 1.1;
+        expect(Math.max(max.x, -min.x), name).toBeLessThan(wide);
+        expect(Math.max(max.z, -min.z), name).toBeLessThan(1.1);
         // The fight draws its warnings on the floor 0.03 up: a higher stone would hide them.
         if (name.startsWith("inlay-")) expect(max.y * MIDDLE, name).toBeLessThan(0.026);
         // Nothing stands taller than a wall, or than the walls it is made for.

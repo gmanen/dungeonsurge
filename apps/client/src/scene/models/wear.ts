@@ -61,7 +61,7 @@ export const WALL_FOOT: Readonly<Record<string, PropModel>> = {
     build(b) {
       for (let i = 0; i < 15; i++) {
         const size = 0.03 + scatter(i, 361) ** 2 * 0.1;
-        b.add("stone", chunk(362 + i, 0.75), i % 3 ? WARM_STONE : STONE, {
+        b.add("stone", chunk(362 + i, 0.75, 1), i % 3 ? WARM_STONE : STONE, {
           at: [(scatter(i, 363) - 0.5) * 1.05, size * 0.3, 0.05 + scatter(i, 364) ** 1.6 * 0.42],
           turn: [scatter(i, 365) * 3, scatter(i, 366) * 6, 0],
           scale: size,
