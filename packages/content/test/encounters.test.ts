@@ -50,6 +50,21 @@ describe("waves", () => {
   });
 });
 
+describe("arenas", () => {
+  const fires = (mutate: (d: any) => void, message: string) =>
+    expect(issuesFor(mutate)).toContainEqual(expect.stringContaining(message));
+
+  it("a fight takes place in a known arena, made of known props", () => {
+    fires((d) => (d.encounters[0].arena = "beach"), 'unknown arena "beach"');
+    fires((d) => (d.arenas[0].corners.front = "sofa"), 'unknown prop "sofa"');
+  });
+
+  it("what blocks the way looks like it, and its fire gives light", () => {
+    fires((d) => (d.arenas[0].blocks[0] = "rug"), "one can walk through that prop");
+    fires((d) => (d.arenas[0].fire = "crate"), "gives no light");
+  });
+});
+
 describe("encounter maps", () => {
   it("rejects a wall listed twice", () => {
     expect(

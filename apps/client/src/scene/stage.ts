@@ -55,6 +55,7 @@ import { createParticles, type Particles } from "./particles.ts";
 import { createPool, signatureOf } from "./pool.ts";
 import type { FigureInk } from "./rig.ts";
 import { createBeam, createShaft, leanWith, reachOf } from "./lamplight.ts";
+import { createBackdrop, createMurk } from "./murk.ts";
 import { createFogField, type FogField } from "./shade.ts";
 import { inTurn } from "./turns.ts";
 import { toonSteps } from "./textures.ts";
@@ -266,7 +267,9 @@ export function createStage(): Stage {
   beam.visible = false;
   const flames = createFlames(time);
   scene.add(beam, flames.mesh);
-  const fog = createFogField(shaft);
+  const murk = createMurk();
+  scene.add(createBackdrop(murk));
+  const fog = createFogField(shaft, murk);
   const ink: FigureInk = { steps: toonSteps(), fog };
   let surfaces: PlaceMaterials | null = null;
   const particles = createParticles();
@@ -388,6 +391,11 @@ export function createStage(): Stage {
     camera.position.set(x - AWAY.x * cos * far, sin * far, z - AWAY.y * cos * far);
     camera.lookAt(x, 0, z);
     camera.updateMatrixWorld();
+    // Where the view is on the picture plane: across, and up.
+    const e = camera.matrixWorld.elements;
+    const ratio = renderer.getPixelRatio();
+    murk.view.value.set(e[0]! * x + e[2]! * z, e[4]! * x + e[6]! * z, 1 / (k * ratio), 0);
+    murk.middle.value.set((view.width * ratio) / 2, (view.height * ratio) / 2, 0, 0);
 
     // The moon shines over the player's left shoulder; its shadows cover the view.
     const reach = Math.min(34, Math.hypot(view.width, view.height / sin) / 2 / k + 3);

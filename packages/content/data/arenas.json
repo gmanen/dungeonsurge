@@ -1,0 +1,76 @@
+[
+  {
+    "id": "cellar",
+    "floor": "cobbles",
+    "arches": {
+      "left": "rat-hole",
+      "right": "dug-way"
+    },
+    "fire": "crate-lantern",
+    "blocks": ["barrel", "crate-stack", "rat-heap", "crate"],
+    "corners": {
+      "right": "brazier",
+      "frontRight": "urns",
+      "front": "brazier",
+      "left": "brazier",
+      "backLeft": "crate-stack",
+      "back": "wood-pile"
+    }
+  },
+  {
+    "id": "camp",
+    "floor": "broken",
+    "arches": {
+      "left": "candle-recess",
+      "right": "bunk-recess"
+    },
+    "fire": "bonfire",
+    "blocks": ["fallen-beams", "crate-stack", "cage", "barrel"],
+    "corners": {
+      "right": "brazier",
+      "frontRight": "weapon-rack",
+      "front": "brazier",
+      "left": "brazier",
+      "backLeft": "cage",
+      "back": "chief-seat"
+    }
+  },
+  {
+    "id": "hollow",
+    "floor": "broken",
+    "tall": true,
+    "arches": {
+      "left": "webbed-arch",
+      "right": "candle-recess"
+    },
+    "fire": "lit-cocoon",
+    "blocks": ["pillar", "web-curtain", "fallen-pillar"],
+    "corners": {
+      "right": "glowcaps",
+      "frontRight": "cocoons",
+      "front": "brazier",
+      "left": "glowcaps",
+      "backLeft": "cocoons",
+      "back": "glowcaps"
+    }
+  },
+  {
+    "id": "crypt",
+    "floor": "slabs",
+    "tall": true,
+    "arches": {
+      "left": "barred-tomb",
+      "right": "burial-arch"
+    },
+    "fire": "brazier",
+    "blocks": ["sarcophagus", "pillar", "urns", "statue", "fallen-pillar"],
+    "corners": {
+      "right": "brazier",
+      "frontRight": "urns",
+      "front": "brazier",
+      "left": "brazier",
+      "backLeft": "candles",
+      "back": "statue"
+    }
+  }
+]

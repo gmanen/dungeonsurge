@@ -4,7 +4,14 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Euler, Vector3 } from "three";
 import { readyBuilds, loadContent } from "@dungeonsurge/content";
-import { createRng, generateDungeon, hexKey, type Hex } from "@dungeonsurge/core";
+import {
+  createRng,
+  generateDungeon,
+  hexDistance,
+  hexKey,
+  hexNeighbors,
+  type Hex,
+} from "@dungeonsurge/core";
 import { hexToPixel, pixelToHex } from "../src/layout.ts";
 import { characterFigure, jobColors, monsterFigure } from "../src/scene/appearance.ts";
 import { drains, isLowWall, WALL_HEIGHT, wallMount } from "../src/scene/dungeon.ts";
@@ -32,6 +39,8 @@ import {
   partNames,
   pickParts,
 } from "../src/scene/models/kit.ts";
+import { RECESS_MODELS } from "../src/scene/models/recesses.ts";
+import { CORRIDOR_KINDS, placedRecesses, recesses } from "../src/scene/recesses.ts";
 import { chanceLook, FIRST_LOOK } from "../src/wardrobe/looks.ts";
 import { isHeld } from "../src/scene/models/gear.ts";
 import { HAIR_STYLES, WORN_MODELS } from "../src/scene/models/humanoid.ts";
@@ -206,6 +215,50 @@ describe("drains in the floor", () => {
   });
 });
 
+describe("recesses in corridors", () => {
+  it("open into rock beside a corridor, apart from each other, and lead nowhere", () => {
+    const content = loadContent();
+    const models = new Set<string>();
+    for (let seed = 1; seed <= 12; seed++) {
+      const { map } = generateDungeon(content, "upper-warrens", createRng(seed));
+      const floor = new Set(map.floor);
+      const rooms = new Set(Object.values(map.rooms).flatMap((r) => r.hexes));
+      const hung = new Set(map.props.map((p) => hexKey(p.hex)).filter((k) => !floor.has(k)));
+      const found = recesses(floor, rooms, hung);
+      expect(found.length).toBeGreaterThan(2);
+      expect(recesses(floor, rooms, hung)).toEqual(found);
+      for (const [i, { hex, front, model }] of found.entries()) {
+        models.add(model);
+        expect(floor.has(hexKey(hex)) || hung.has(hexKey(hex))).toBe(false);
+        expect(floor.has(front) && !rooms.has(front)).toBe(true);
+        // Every floor it touches is the corridor's.
+        const beside = hexNeighbors(hex).map(hexKey);
+        expect(beside).toContain(front);
+        expect(beside.some((key) => rooms.has(key))).toBe(false);
+        for (const other of found.slice(i + 1))
+          expect(hexDistance(hex, other.hex)).toBeGreaterThan(3);
+      }
+    }
+    expect([...models].sort()).toEqual([...CORRIDOR_KINDS].sort());
+  });
+});
+
+describe("an arch in the wall of a room", () => {
+  it("opens the wall it is put in, and only what is put in a wall", () => {
+    const floor = new Set(["0,0", "1,0", "0,1", "1,1"]);
+    const arch = { model: "book-arch", hex: { q: 1, r: -1 } };
+    const [found, ...more] = placedRecesses(floor, [
+      arch,
+      { model: "book-arch", hex: { q: 0, r: 0 } },
+      { model: "wall-torch", hex: { q: 0, r: -1 } },
+    ]);
+    expect(more).toEqual([]);
+    expect(found).toMatchObject(arch);
+    expect(floor.has(found!.front)).toBe(true);
+    expect(hexNeighbors(arch.hex).map(hexKey)).toContain(found!.front);
+  });
+});
+
 describe("a wall torch", () => {
   const room = new Set(["0,0", "1,0", "0,1", "1,1", "-1,1"]);
   const isFloor = (h: Hex) => room.has(hexKey(h));
@@ -261,7 +314,8 @@ describe("looks", () => {
       expect(BODY_NAMES, id).toContain(figure.body);
       for (const model of figure.gear) expect(wearable(model), `${id}: ${model}`).toBe(true);
     }
-    for (const prop of content.props) expect(Object.keys(PROP_MODELS)).toContain(prop.model);
+    for (const prop of content.props)
+      expect(Object.keys({ ...PROP_MODELS, ...RECESS_MODELS })).toContain(prop.model);
     for (const preset of readyBuilds(content))
       if (preset.appearance) expect(HAIR_STYLES, preset.id).toContain(preset.appearance.hair);
   });
@@ -275,7 +329,7 @@ describe("looks", () => {
       add: () => b,
       worn: (name: string) => (asked.add(name), b),
     } as unknown as SceneryBuilder;
-    for (const model of Object.values<PropModel>(PROP_MODELS)) {
+    for (const model of Object.values<PropModel>({ ...PROP_MODELS, ...RECESS_MODELS })) {
       for (let i = 0; i < (model.variants ?? 1); i++) model.build(b, i);
       model.used?.(b);
     }

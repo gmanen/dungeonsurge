@@ -43,3 +43,6 @@ export type FigureColors = z.infer<typeof FigureColorsSchema>;
 export type Scaling = z.infer<typeof ScalingSchema>;
 export type Scaled = z.infer<typeof ScaledSchema>;
 export type Attack = z.infer<typeof AttackSchema>;
+
+/** What a room is paved with. */
+export const FloorSchema = z.enum(["slabs", "cobbles", "broken"]);

@@ -47,6 +47,13 @@ Each step hides the faults of the one after it, so go in this order.
   orange. The shader puts it back first. Look here before changing stone colours.
 - Figures have their own light. Do not change it from here.
 
+- The dark has a colour and a shape. Stone out of reach of every lamp is a cold slate
+  (`NIGHT_UP`, `NIGHT_SIDE`), in large soft patches of darker and lighter, or the
+  floor between two lamps is one even brown.
+- Nothing ends in black. What is hidden or not yet seen fades into a blue-grey haze
+  in slow banks (`scene/murk.ts`), the same behind the place and over it, so that
+  no unseen wall shows against it. It gives depth for almost nothing.
+
 ## Stone (`look/carve.ts`, `scene/masonry.ts`, `scene/dungeon.ts`)
 
 - Carve the height first and paint from it, then bake: `node look/bake.mjs slabs`.
@@ -63,6 +70,14 @@ Each step hides the faults of the one after it, so go in this order.
 - Where two floors meet, the later one runs out over the other by its own
   height, so its last stones lie among the others and no seam shows.
 - What looks the same each time it is seen, like a grate, comes once in a room.
+- Earth lying open is a dark brown, a little under the stone's own tone. As dark as
+  the joints, it looks like a hole wherever no lamp reaches.
+- Stones of one size look like scales. Let some be two or three times as large, and
+  let those lie in groups.
+- Water is part of the floor, never a sheet laid on it (`WATER` in `surfaces.ts`). It
+  has a level in the floor's own relief: the joints fill first, then the slabs that
+  have sunk, and the stones make its edge. One sees the stones through the shallow
+  part. A few level strokes of light, in the colour of the lamp near it, say "wet".
 - A zigzag of wall hexes is built as one straight wall. The rules still count
   in hexes, so check people at walls and in corners after changing it.
 
@@ -83,7 +98,41 @@ It writes `public/props/worn.glb`; a model uses a prop with `b.worn(name)`.
   put a dim pattern in its colours.
 - A small flame can light a niche: give the model a `covered` flame.
 
+## Corridors (`scene/recesses.ts`, `scene/models/recesses.ts`)
+
+- The long wall that faces the camera is what one sees of a corridor. One hex of its
+  rock is opened up, about once a corridor, and something small stands in it with a
+  light of its own: it gives depth where a thing on the wall only gives detail.
+- A recess is only drawn. In the game it stays rock, so it changes no map, no path and
+  no fight. It is seen when the floor in front of it is.
+- What stands in it is low, under a metre and a half, and leaves the wall behind it in
+  view. An arch belongs on that back wall, with a dark filling: standing in front, it
+  hides what it should frame.
+- To add one, write a model in `RECESS_MODELS`: opening towards +z, wall at the back
+  near z = -0.85, about 1.3 wide. Nothing else needs to know of it.
+- A light belongs to something: candles, a lantern, pale caps, a fire below a grate.
+  It reaches about four hexes. Only the eight strongest lights in view are drawn, so
+  one more costs little, but it can take the place of a weaker one.
+
 ## Setting out a room (`packages/content/data/rooms.json`)
+
+- `"tall": true` raises the back walls from 3 to 4.8, wherever nothing lies behind
+  them that they would hide. It is for halls: next to it, a store room must feel low.
+- An arch (`book-arch`, one hex outside the room) opens the tall wall. The wall goes on
+  above it, the camera looks in under it, and a light deep inside makes it deep. Keep
+  the two hexes before it free. What stands in it shows up to about 1.3 high.
+- Whatever lies behind iron bars reads at once when it is lit from within: the bars
+  stand dark against it. A cold light there, and warm ones everywhere else, tells
+  where the danger is before anybody has moved.
+- Thin things, like a web, vanish at the game's distance when they are a picture on a
+  sheet. Build them from threads (`orb` in `scenery.ts`), with a little light of their
+  own, and hang them before something lit.
+- Show who lives in a room before they come: eyes in a hole, a bed of stolen rags, a
+  lantern that still burns inside a cocoon.
+- Pillars stand free of the walls and never on the line from the camera to what a
+  room is about. Look for the candles, the niche or the chest they would cover.
+- Three to five small lights, in groups along the walls, make a hall larger than one
+  strong one does. Each room has its own mix: a torch, a lantern, candles, daylight.
 
 A room template with `furniture` is set out by hand; the others get props at
 random. The old archive and the goblin den show how. The pieces that carry a
@@ -98,7 +147,13 @@ room's story are in `scene/models/stories.ts`.
   piece in the wall: a torch, a niche.
 - Doorways fall where the dungeon wants them. A piece in one stands a hex aside; one
   that hangs in the wall there is lost, so none of those may carry the room. The
-  tests keep every hex within reach.
+  tests keep every hex within reach. Count over many seeds which wall keeps its
+  piece most often: the alcove's bunk moved to the right-hand wall for that.
+- A chest stands where the room is set out for it with `at`, if no corridor starts there.
+- A room without monsters is remembered best, so it needs a second version when it can
+  come up twice: another room template, named by `again`. Same size and mood, another
+  story (the quiet hall has a shaft of daylight, the quiet chapel a saint and benches).
+- Whatever tells what one room is stays out of the corridors: `CORRIDOR_KINDS`.
 - Give each room its own light, or they all look like one: the archive has a pale
   shaft and high lamps, the store room a red fire on the floor, the goblin den one
   high fire, the drowned hall pale mushrooms. A flame's `hue` (`embers`, `pale`)
@@ -110,6 +165,13 @@ room's story are in `scene/models/stories.ts`.
 - Look at it alone first: `/look/?scene=<room id>`.
 - Walk into it in a real run with several seeds before calling it done. A room
   alone on the look page has fewer lamps than one with a party in it.
+
+## The place of a single fight (`packages/content/data/arenas.json`)
+
+The floor and the blocked hexes are the encounter's. The arena says what they look
+like: two arches in the back walls, a fire on the blocked hex nearest to the middle,
+furniture on the others, something in each corner alcove. Keep a brazier at the left
+and at the front: the party starts there, and the floor's edge must be seen.
 
 ## A prompt for a new prop
 

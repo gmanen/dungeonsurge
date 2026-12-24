@@ -462,6 +462,7 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
   },
   "crate-lantern": CRATE_LANTERN,
   // Under a hole in the roof.
+  "daylit-well": { ...RELICS["well"]!, daylight: 1.5 },
   "daylit-lectern": { ...RELICS["lectern"]!, wall: false, angled: 0.35, daylight: 1.3 },
   archway: {
     wall: true,

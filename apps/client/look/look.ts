@@ -9,6 +9,7 @@ import { slide } from "../../../packages/core/src/combat/arena.ts";
 import { hexToPixel } from "../src/layout.ts";
 import { characterFigure } from "../src/scene/appearance.ts";
 import { rockAround, type FloorKind, type PropPlacement } from "../src/scene/dungeon.ts";
+import { placedRecesses } from "../src/scene/recesses.ts";
 import { WORLD_HEX } from "../src/scene/iso.ts";
 import { createStage } from "../src/scene/stage.ts";
 
@@ -131,13 +132,18 @@ const color = (hex: string): number => Number.parseInt(hex.slice(1), 16);
 const began = performance.now();
 const stage = createStage();
 document.body.append(stage.canvas);
-const place = stage.buildPlace(floor, rockAround(floor), {
+const opened = placedRecesses(floor, props).map((r) => hexKey(r.hex));
+const drawn = new Set([...floor, ...opened]);
+const place = stage.buildPlace(drawn, rockAround(drawn), {
+  recesses: new Set(opened),
   floorColor: color(biome.floorColor),
   wallColor: color(biome.wallColor),
+  pools: props.filter((p) => p.model === "still-water").map((p) => p.hex),
   // `?floor=cobbles`: any floor for any room.
   rooms: [
     {
-      hexes: [...floor],
+      hexes: [...drawn],
+      tall: template?.tall,
       floor: (query.get("floor") as FloorKind | null) ?? template?.floor,
     },
   ],
