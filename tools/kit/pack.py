@@ -7,11 +7,11 @@ green and blue of its mask, which sits in the emissive picture's place.
 
 import io
 import json
-import struct
 
 import numpy as np
 
 from body import KNEE, skeleton
+from squeeze import container, squeeze
 
 HUMAN = [
     "hips", "spine", "chest", "neck", "head",
@@ -175,10 +175,7 @@ def write(path, entries, build=lambda p, worn=False: p, bones=None, human=HUMAN,
         out.append(0)
     gltf["buffers"] = [{"byteLength": len(out)}]
     gltf["extensionsUsed"].remove("EXT_texture_webp")
-    head = json.dumps(gltf, separators=(",", ":")).encode()
-    head += b" " * (-len(head) % 4)
+    data = squeeze(container(gltf, bytes(out)))
     with open(path, "wb") as f:
-        f.write(struct.pack("<4sII", b"glTF", 2, 28 + len(head) + len(out)))
-        f.write(struct.pack("<I4s", len(head), b"JSON") + head)
-        f.write(struct.pack("<I4s", len(out), b"BIN\0") + bytes(out))
-    print(f"{path}: {(28 + len(head) + len(out)) / 1e6:.1f} MB")
+        f.write(data)
+    print(f"{path}: {len(data) / 1e6:.2f} MB")

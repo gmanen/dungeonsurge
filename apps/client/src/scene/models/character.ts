@@ -52,6 +52,7 @@ import {
   type KitLook,
   type Mood,
 } from "./kit.ts";
+import { unsqueeze } from "./squeezed.ts";
 
 /** As tall as the people built in code, in scene units. */
 const TALL = 2;
@@ -111,7 +112,7 @@ function download(model: string): Promise<ArrayBuffer> {
   if (!file) {
     file = fetch(characterUrl(model)).then((r) => {
       if (!r.ok) throw new Error(`no character "${model}" (${r.status})`);
-      return r.arrayBuffer();
+      return r.arrayBuffer().then(unsqueeze);
     });
     files.set(model, file);
     // A failed download may be tried again by the next figure.

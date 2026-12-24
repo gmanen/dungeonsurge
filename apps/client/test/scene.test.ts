@@ -1,6 +1,6 @@
 /// <reference types="node" />
 /** The 3D view: its maths, and that every look named in the data has a model. */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Euler, Vector3 } from "three";
 import { readyBuilds, loadContent } from "@dungeonsurge/content";
@@ -34,6 +34,7 @@ import {
   partNames,
   pickParts,
 } from "../src/scene/models/kit.ts";
+import { unsqueeze } from "../src/scene/models/squeezed.ts";
 import { chanceLook, FIRST_LOOK } from "../src/wardrobe/looks.ts";
 import { isHeld } from "../src/scene/models/gear.ts";
 import { HAIR_STYLES, WORN_MODELS } from "../src/scene/models/humanoid.ts";
@@ -54,6 +55,23 @@ import {
 } from "../src/scene/pose.ts";
 
 const content = loadContent();
+const folder = new URL("../public/characters/", import.meta.url);
+/** Every character file, unpacked as the game does it. */
+const files = new Map<string, ArrayBuffer>();
+for (const name of readdirSync(folder)) {
+  const bytes = new Uint8Array(readFileSync(new URL(name, folder)));
+  files.set(name.replace(".glb", ""), await unsqueeze(bytes.buffer));
+}
+function character(name: string): ArrayBuffer {
+  const file = files.get(name);
+  if (!file) throw new Error(`no character file "${name}"`);
+  return file;
+}
+/** What a character file says about itself (the JSON part of a binary glTF). */
+const jsonOf = (file: ArrayBuffer) =>
+  JSON.parse(
+    new TextDecoder().decode(new Uint8Array(file, 20, new DataView(file).getUint32(12, true))),
+  );
 const view: IsoView = { x: 120, y: -40, zoom: 1.5, width: 800, height: 600 };
 
 describe("the isometric view", () => {
@@ -420,8 +438,7 @@ describe("what companions do at rest", () => {
       ["giant-rat", poseRat],
       ["cave-spider", poseSpider],
     ] as const) {
-      const file = readFileSync(new URL(`../public/characters/${name}.glb`, import.meta.url));
-      const json = JSON.parse(file.toString("utf8", 20, 20 + file.readUInt32LE(12)));
+      const json = jsonOf(character(name));
       const bones = json.nodes.map((n: { name: string }) => n.name);
       for (const m of [rest, bite, { ...rest, down: true }])
         expect(bones, name).toEqual(expect.arrayContaining(Object.keys(pose(m).turns)));
@@ -434,14 +451,48 @@ describe("what companions do at rest", () => {
   });
 });
 
+describe("character files", () => {
+  it("travel squeezed, and unpack to whole meshes", () => {
+    for (const [name, file] of files) {
+      const packed = statSync(new URL(`${name}.glb`, folder)).size;
+      expect(packed, name).toBeLessThan(file.byteLength / 2);
+      const json = jsonOf(file);
+      const start = 28 + new DataView(file).getUint32(12, true);
+      const viewOf = (a: { bufferView: number }) => json.bufferViews[a.bufferView];
+      for (const { primitives } of json.meshes)
+        for (const { indices, attributes } of primitives) {
+          const points = json.accessors[attributes.POSITION];
+          const corners = json.accessors[indices];
+          const Kind = corners.componentType === 5125 ? Uint32Array : Uint16Array;
+          const at: Iterable<number> = new Kind(
+            file,
+            start + viewOf(corners).byteOffset,
+            corners.count,
+          );
+          let last = 0;
+          for (const i of at) last = Math.max(last, i);
+          expect(last, name).toBeLessThan(points.count);
+          const xyz = new Float32Array(file, start + viewOf(points).byteOffset, points.count * 3);
+          for (const k of [0, 1, 2]) {
+            const own = xyz.filter((_, i) => i % 3 === k);
+            const [low, high] = [
+              own.reduce((a, b) => Math.min(a, b)),
+              own.reduce((a, b) => Math.max(a, b)),
+            ];
+            expect(low, name).toBeCloseTo(points.min[k], 5);
+            expect(high, name).toBeCloseTo(points.max[k], 5);
+          }
+        }
+    }
+  });
+});
+
 describe("characters with a model file", () => {
   const models = readyBuilds(content).flatMap((p) => p.appearance?.model ?? []);
-  /** What a packed character says about itself (the JSON part of a binary glTF). */
   const read = (model: string) => {
-    const file = readFileSync(new URL(`../public/characters/${model}.glb`, import.meta.url));
     return {
-      bytes: file.length,
-      json: JSON.parse(file.toString("utf8", 20, 20 + file.readUInt32LE(12))),
+      bytes: statSync(new URL(`${model}.glb`, folder)).size,
+      json: jsonOf(character(model)),
     };
   };
 
@@ -502,8 +553,7 @@ describe("speech bubbles", () => {
 });
 
 describe("characters made of parts", () => {
-  const bytes = readFileSync(new URL("../public/characters/people.glb", import.meta.url));
-  const kit = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+  const kit = character("people");
   const made = readyBuilds(content).filter((b) => b.appearance?.parts);
   const [somebody] = made;
   if (!somebody) throw new Error("no preset is made of parts");
@@ -524,10 +574,7 @@ describe("characters made of parts", () => {
     for (const build of made) {
       const { parts } = characterFigure(content, build);
       if (!parts) throw new Error(`${build.name} shows no parts`);
-      const own =
-        parts.who &&
-        readFileSync(new URL(`../public/characters/${parts.who}.glb`, import.meta.url));
-      const names = partNames(own ? new Uint8Array(own).buffer : kit);
+      const names = partNames(character(parts.who || "people"));
       expect(names).toEqual(expect.arrayContaining(kitParts(parts)));
     }
   });
@@ -539,8 +586,7 @@ describe("characters made of parts", () => {
     });
     expect(looks.length).toBeGreaterThan(0);
     for (const look of looks) {
-      const file = readFileSync(new URL(`../public/characters/${look.file}.glb`, import.meta.url));
-      const shown = creatureParts(look, partNames(new Uint8Array(file).buffer));
+      const shown = creatureParts(look, partNames(character(look.file)));
       if (look.file === "giant-rat" || look.file === "cave-spider") {
         expect(shown.filter((name) => name.startsWith("face:"))).toHaveLength(2);
         expect(shown).toContain("body");

@@ -6,6 +6,7 @@ import { hexKey, worldToHex } from "@dungeonsurge/core";
 import { createReached } from "../src/fight/reached.ts";
 import { UNIT } from "../src/scene/iso.ts";
 import { MOODS, partNames } from "../src/scene/models/kit.ts";
+import { unsqueeze } from "../src/scene/models/squeezed.ts";
 import type { GroundPen } from "../src/scene/pen.ts";
 import { erupt, KINDS, roomAt } from "../src/scene/eruptions.ts";
 import {
@@ -183,9 +184,9 @@ test("ground on fire or frozen does not show on a wall or behind it", () => {
   expect(far).toBeCloseTo(4);
 });
 
-test("Thessaly's face shows every mood the game knows", () => {
+test("Thessaly's face shows every mood the game knows", async () => {
   const file = readFileSync(new URL("../public/characters/thessaly.glb", import.meta.url));
-  const names = partNames(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
+  const names = partNames(await unsqueeze(new Uint8Array(file).buffer));
   for (const mood of MOODS) expect(names).toContain(`face:thessaly:${mood}`);
 });
 

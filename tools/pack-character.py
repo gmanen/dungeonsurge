@@ -31,6 +31,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageColor, ImageDraw, ImageFilter
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / "kit"))
+from squeeze import container, squeeze  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 LARGEST = 1024
 KEPT_FACES = ("blink", "happy", "angry", "surprised", "aa")
@@ -315,14 +318,9 @@ def pack(source, target, look):
         new.append(0)
     gltf["bufferViews"], gltf["accessors"] = new_views, new_accessors
     gltf["buffers"] = [{"byteLength": len(new)}]
-    head = json.dumps(gltf, separators=(",", ":"), ensure_ascii=False).encode()
-    head += b" " * (-len(head) % 4)
-    total = 12 + 8 + len(head) + 8 + len(new)
-    with open(target, "wb") as out:
-        out.write(struct.pack("<4sII", b"glTF", 2, total))
-        out.write(struct.pack("<I4s", len(head), b"JSON") + head)
-        out.write(struct.pack("<I4s", len(new), b"BIN\0") + bytes(new))
-    print(f"{target}: {total / 1e6:.1f} MB")
+    data = squeeze(container(gltf, bytes(new)))
+    Path(target).write_bytes(data)
+    print(f"{target}: {len(data) / 1e6:.2f} MB")
 
 
 if __name__ == "__main__":
