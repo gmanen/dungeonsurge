@@ -367,7 +367,7 @@ def outfit():
 
 def hair():
     """Combed back from the brow with both hands; the ends turn up at the nape, and two strands fall forward again."""
-    h = Hair("hair:rurik", 9, ring=0.196, cap=0.78).cap(0.007, line=hairline).drawn(196, 5, lift=11)
+    h = Hair("hair:rurik", 9, ring=0.196, cap=0.78).cap(0.007, line=hairline).drawn(194, 6, lift=15)
     how = dict(root=0.42, belly=0.42, thick=0.36, cup=0.26, fine=1.35, n=18, sides=8)
     # Nape: ends that turn out.
     for i, a in enumerate(np.linspace(114, 246, 9)):

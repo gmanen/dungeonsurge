@@ -61,7 +61,7 @@ def bare(entry):
     p, *_, faces, _ = entry.mesh
     h = p[:, 1] - CHIN
     a = np.abs(np.degrees(np.arctan2(p[:, 0], p[:, 2] - HEAD_Z)))
-    hidden = (h > hairline(a) + 0.020) | (p[:, 1] < 1.38)
+    hidden = (h > hairline(a) + 0.020) | (p[:, 1] < 1.38) | ((p[:, 1] < 1.445) & (np.abs(p[:, 0]) > 0.052))
     mesh = list(entry.mesh)
     mesh[-2] = faces[~hidden[faces].all(1)]
     entry.mesh = tuple(mesh)
