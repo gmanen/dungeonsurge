@@ -195,7 +195,9 @@ export function createFogField(shaft: Shaft, murk: Murk = createMurk()): FogFiel
               float q = vGround.x / 1.7320508 - r * 0.5;
               vec4 fog = texture2D(uFog, (vec2(q, r) - uFogGrid.xy + 0.5) / uFogGrid.zw);
               vec3 memory = uMemory * dot(outgoingLight, vec3(0.3, 0.59, 0.11));
-              outgoingLight = mix(dsMurk(), mix(memory, outgoingLight, fog.g), fog.r);
+              outgoingLight = mix(memory, outgoingLight, fog.g);
+              // Most of the picture is in full sight: the haze is worked out only where it shows.
+              if (fog.r < 0.999) outgoingLight = mix(dsMurk(), outgoingLight, fog.r);
             }
             #include <opaque_fragment>`,
           );
