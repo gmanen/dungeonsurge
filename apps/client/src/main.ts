@@ -60,7 +60,7 @@ function contentWith(store: DraftStore): { content: Content; notes: string[] } {
   return { content: loadContent(), notes };
 }
 
-async function boot(root: HTMLElement, drafts: DraftStore): Promise<void> {
+async function boot(root: HTMLElement, drafts: DraftStore, missing: string[]): Promise<void> {
   let content: Content;
   let draftNotes: string[];
   try {
@@ -69,8 +69,6 @@ async function boot(root: HTMLElement, drafts: DraftStore): Promise<void> {
     replace(root, h("pre", { class: "fatal" }, message(error)));
     return;
   }
-
-  const missing = await oldBrowser();
 
   let renderer: FightRenderer | null = null;
   let screen: { close(): void } | null = null;
@@ -147,7 +145,7 @@ async function boot(root: HTMLElement, drafts: DraftStore): Promise<void> {
         if (sameData(before, drafts.list())) return showSetup();
         screen?.close();
         stopWatching();
-        void boot(root, drafts);
+        void boot(root, drafts, missing);
       },
     });
     kind = "editor";
@@ -158,7 +156,7 @@ async function boot(root: HTMLElement, drafts: DraftStore): Promise<void> {
     if (!outside || kind !== "setup") return;
     screen?.close();
     stopWatching();
-    void boot(root, drafts);
+    void boot(root, drafts, missing);
   });
 
   /** The character test: hair, faces and armour to try on. */
@@ -366,6 +364,9 @@ async function boot(root: HTMLElement, drafts: DraftStore): Promise<void> {
 const root = document.getElementById("app");
 if (root) {
   const drafts = createDraftStore(browserStorage());
-  void boot(root, drafts);
-  void pageDrafts().then((store) => store && drafts.connect(store));
+  // Known before the game starts: starting again after an edit then waits for nothing.
+  void oldBrowser().then((missing) => {
+    void boot(root, drafts, missing);
+    void pageDrafts().then((store) => store && drafts.connect(store));
+  });
 }
