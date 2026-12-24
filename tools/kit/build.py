@@ -21,8 +21,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent.parent / "apps/client/public/characters/people.glb"
-ALONE = ("thessaly", "corvin", "maren", "hale")
-MOODY = ("thessaly", "corvin", "maren", "hale")  # whose faces show more than one mood
+ALONE = ("thessaly", "corvin", "maren", "hale", "rhosyn")
+MOODY = ALONE  # whose faces show more than one mood
+POINTED = ("rhosyn",)  # whose ears are
 CREATURES = {"goblins": "goblin", "goblin-shieldbearer": "shieldbearer", "goblin-chief": "chief", "giant-rat": "rat", "cave-spider": "spider", "skeletons": "bones"}  # files of monsters, and the module that makes each
 KEPT = Path(tempfile.gettempdir()) / "dungeonsurge-kit"
 
@@ -92,7 +93,7 @@ def main(asked):
     who = asked[0] if asked and asked[0] in ALONE else None
     if who:
         asked = asked[1:]
-        every = ["body", "ears:round", f"face:{who}", f"face:{who}:shut", *(f"face:{who}:{m}" for m in faces.MOODS if who in MOODY), f"hair:{who}", f"outfit:{who}"]
+        every = ["body", f"ears:{'pointed' if who in POINTED else 'round'}", f"face:{who}", f"face:{who}:shut", *(f"face:{who}:{m}" for m in faces.MOODS if who in MOODY), f"hair:{who}", f"outfit:{who}"]
         build, out = importlib.import_module(who).build, OUT.with_name(f"{who}.glb")
     else:
         every, build, out = names(), lambda p, worn=False: p, OUT

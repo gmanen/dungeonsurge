@@ -639,6 +639,22 @@ Hale (`tools/kit/hale.py`) is broad and heavy: steel over a quilted coat, brick 
 
 The earlier look is still in the data: take `"who": "hale"` out of `hale` in `companions.json`.
 
+### What Rhosyn taught
+
+- **A hat is judged from above first.** The camera looks down 40 degrees, so a brim
+  hides the eyes long before it does from the front. Hers sits high on the brow, is
+  short and turned up before the face, and wide and low behind.
+- **Cloth over the arms is made as it lies on hanging arms** and moved only by how far
+  an arm leaves the body's side (`cloth_over`, `Over` bones in `character.ts`). Let the
+  share change slowly round the body: fully at the arm, none at the middle of breast and
+  back. A quick change folds the cloth through itself when the arm swings back.
+- **What is worn under a wide garment takes its colour.** Something will show through in
+  one pose or another; in the same tone nobody sees it.
+- **A woven band is measured on the finished cloth**, from the nearest point of the hem
+  (`metres`, `woven`), not in the picture's own u and v, or it stretches at the points.
+- **A shape that closes at the top must end in one point**, not in a small ring: a hole
+  of two millimetres shows as a black line.
+
 ### Small files
 
 Character files travel squeezed: `tools/kit/squeeze.py` packs them when they are built (`pack.py` and `pack-character.py` call it), and `scene/models/squeezed.ts` unpacks them in the browser before anything reads them. Nine tenths of a file was mesh numbers; written as steps from one point to the next and deflated, all files together went from 40.2 to 9.3 MB. Points move by at most 0.025 mm. No other tool can open a squeezed file: take it apart with `unsqueeze`, or build it with `container(gltf, bytes(out))` alone in `pack.py`.
