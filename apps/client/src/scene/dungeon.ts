@@ -24,7 +24,7 @@ import { hexToPixel, pixelToHex, type Point } from "../layout.ts";
 import { AWAY } from "./iso.ts";
 import { FLOOR_DRESSING, PROP_MODELS, UNKNOWN_PROP, WALL_DRESSING } from "./models/props.ts";
 import { GRATE, GRATE_MODEL, LIT_GRATE_MODEL } from "./models/grate.ts";
-import { RECESS_MODELS } from "./models/recesses.ts";
+import { RECESS_MODELS, TALL_ARCH } from "./models/recesses.ts";
 import {
   SceneryBuilder,
   stain,
@@ -888,15 +888,15 @@ export function buildPlace(
             kind += "-standing";
           }
         }
-        if (model.front) {
-          // In the line of its room's wall, whatever corridor passes beside it.
-          const room = roomOf.get(hexKey(hex));
+        // In the line of its room's wall, whatever corridor passes beside it.
+        const room = roomOf.get(hexKey(hex));
+        const front = model.front ?? (RECESS_MODELS[kind] && room?.tall ? TALL_ARCH : undefined);
+        if (front) {
           const beside = hexNeighbors(hex).filter(
             (n) => isFloor(n) && roomOf.get(hexKey(n)) === room,
           );
           const x = beside.reduce((sum, n) => sum + hexToPixel(n, 1).x - p.x, 0);
           const z = beside.reduce((sum, n) => sum + hexToPixel(n, 1).y - p.y, 0);
-          const front = model.front;
           stand(stands, `${kind}-front`, (b) => front.build(b, 0), {
             x: p.x,
             z: p.y,

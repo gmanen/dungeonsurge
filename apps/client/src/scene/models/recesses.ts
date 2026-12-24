@@ -76,7 +76,7 @@ const SPRING = 1.75;
 const FACE = 0.7;
 
 /** A tall wall carried over a recess by an arch, dark between and behind its stones. */
-const TALL_ARCH: PropModel = {
+export const TALL_ARCH: PropModel = {
   build(b) {
     const wide = 1.12;
     const dark = "#1a1315";
@@ -164,6 +164,16 @@ const TALL_ARCH: PropModel = {
       b.add("stone", box(w, 0.17, 0.44), PALE, { at: [x, TALL - 0.085, FACE - 0.12] });
     // Over the recess lies the rock.
     b.add("plain", box(wide * 2, 0.04, 1.7), "#0c090b", { at: [0, TALL - 0.12, FACE - 1.1] });
+    for (let i = 0; i < 26; i++)
+      b.add("stone", chunk(980 + i), i % 3 ? "#2b2526" : "#393130", {
+        at: [
+          (((i * 5) % 13) / 12 - 0.5) * wide * 1.8 + (scatter(i, 981) - 0.5) * 0.15,
+          TALL - 0.13,
+          FACE - 0.42 - scatter(i, 982) * 1.35,
+        ],
+        turn: [scatter(i, 983) * 3, scatter(i, 984) * 6, 0],
+        scale: 0.5 + scatter(i, 985) * 0.35,
+      });
   },
 };
 

@@ -471,6 +471,7 @@
     "name": "Quiet hall",
     "description": "Dripping water and old footprints. Nothing here, for now.",
     "again": "quiet-chapel",
+    "tall": true,
     "radius": { "min": 4, "max": 4 },
     "furniture": [
       { "prop": "daylit-well", "at": { "q": 1, "r": -1 } },
@@ -489,6 +490,7 @@
     "id": "quiet-chapel",
     "name": "Quiet chapel",
     "description": "Benches before a saint with no name. Nothing here, for now.",
+    "tall": true,
     "radius": { "min": 4, "max": 4 },
     "furniture": [
       { "prop": "saint-recess", "at": { "q": 3, "r": -5 } },
