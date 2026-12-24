@@ -52,7 +52,15 @@ import {
   type KitLook,
   type Mood,
 } from "./kit.ts";
-import { bonesApart, joinParts, shareSkeleton, thrift, thrifty, unculled } from "./joined.ts";
+import {
+  bonesApart,
+  joinParts,
+  shareSkeleton,
+  stillness,
+  thrift,
+  thrifty,
+  unculled,
+} from "./joined.ts";
 import { unsqueeze } from "./squeezed.ts";
 
 /** As tall as the people built in code, in scene units. */
@@ -380,6 +388,7 @@ export async function loadCharacter(
     if (o instanceof SkinnedMesh) drawn.push(o);
   });
   const fitted = thrifty(drawn);
+  const still = stillness(drawn);
   /** One of its faces at a time: closed eyes, or what it feels where it can show that. */
   function show(shut: boolean, blinks: boolean, mood: Mood | null): void {
     const known = mood && lids.some((l) => l.shows === mood) ? mood : null;
@@ -388,7 +397,7 @@ export async function loadCharacter(
   }
   /** Eyes without lids never blink. */
   const lidless = lids.some((l) => l.mesh.name.includes("lidless"));
-  if (!vrm) return beast(scene, springs, skins, materials, lidless, show, fitted);
+  if (!vrm) return beast(scene, springs, skins, materials, lidless, show, fitted, still);
   const { humanoid } = vrm;
 
   // --- the figure's bones, where the model's joints are -----------------------------
@@ -510,7 +519,12 @@ export async function loadCharacter(
     rest,
     grip: GRIP,
     open,
+    keep() {
+      still.keep();
+      fitted();
+    },
     sync(seconds, shut, mood) {
+      still.wake();
       for (const { from, to, arm, upper } of links) {
         to.quaternion.copy(from.quaternion);
         if (!arm) continue;
@@ -579,6 +593,7 @@ function beast(
   lidless: boolean,
   show: (shut: boolean, blinks: boolean, mood: Mood | null) => void,
   fitted: () => void,
+  still: ReturnType<typeof stillness>,
 ): Rig {
   const bones = new Map<string, Bone>();
   scene.traverse((o) => {
@@ -597,7 +612,12 @@ function beast(
     bones,
     materials,
     rest: first.position.y,
+    keep() {
+      still.keep();
+      fitted();
+    },
     sync(seconds, shut, mood) {
+      still.wake();
       blink -= seconds;
       if (blink < 0) blink = 3 + Math.random() * 5;
       show(shut, !lidless && blink < 0.12, mood);

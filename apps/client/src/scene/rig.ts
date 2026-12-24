@@ -197,6 +197,8 @@ export interface Rig {
   open?(right: number, left: number): void;
   /** Follows the bones once they are posed (a model from a file). `shut`: eyes closed; `mood`: what its face shows, if it can. */
   sync?(seconds: number, shut: boolean, mood: Mood | null): void;
+  /** Instead of `sync`, each frame, for one that will not move again until the next `sync`. */
+  keep?(): void;
   dispose(): void;
 }
 

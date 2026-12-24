@@ -20,7 +20,7 @@ import {
   Color,
   Vector3,
   type Blending,
-  type Object3D,
+  Object3D,
 } from "three";
 import type { FigureSpec } from "./appearance.ts";
 import {
@@ -191,6 +191,9 @@ const TURN = 9;
 const ROBES = ["robe", "vestments"];
 /** Seconds the torch takes from the hand to the ground, and a trinket to come out. */
 const PUT_DOWN = 0.45;
+/** Seconds a dead monster lies before it is taken for still: its hair and cloth have settled by then. */
+const COMES_TO_REST = 4;
+
 /** Seconds it takes its time to get up again. */
 const GET_UP = 0.5;
 /** The torch stood on the ground at its right side: base down, a little askew. */
@@ -567,6 +570,9 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   const edgeColor = new Color();
   const fade = rig.materials.fade;
 
+  /** For how long it has been lying as it does, dead, and which way it was turned. */
+  let resting = 0;
+  let lain: number | null = null;
   let waiting = false;
   const source = spec.parts ?? spec.model;
   if (source) {
@@ -636,6 +642,26 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     update(state, seconds) {
       const x = state.x / WORLD_HEX;
       const z = state.y / WORLD_HEX;
+
+      // A monster that fell and came to rest costs no more than something on the floor.
+      const dead = monster && state.down;
+      const stays =
+        dead &&
+        !waiting &&
+        !fresh &&
+        !hurt &&
+        x === last?.x &&
+        z === last.y &&
+        state.angle === lain &&
+        Math.abs((state.fade ?? 1) - fade.value) < 0.004;
+      lain = state.angle;
+      resting = stays ? resting + seconds : 0;
+      if (resting > COMES_TO_REST) {
+        rig.keep?.();
+        root.updateMatrixWorld = () => {};
+        return;
+      }
+      root.updateMatrixWorld = Object3D.prototype.updateMatrixWorld;
 
       time += seconds;
       if (seconds > 0) {
@@ -799,7 +825,6 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       carryTrinket(state.guard || state.down ? undefined : needs.holds, seconds);
 
       // The eyes of the dead go out.
-      const dead = monster && state.down;
       lit.value += ((dead ? 0 : 1) - lit.value) * (fresh ? 1 : Math.min(1, seconds * 5));
 
       sinceFlat += seconds;

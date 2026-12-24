@@ -47,6 +47,30 @@ export function thrifty(meshes: readonly SkinnedMesh[]): () => void {
   };
 }
 
+/**
+ * For a figure that lies still: its bones are worked out and sent to the
+ * graphics chip once more, then never again until `wake`.
+ */
+export function stillness(meshes: readonly SkinnedMesh[]): { keep(): void; wake(): void } {
+  const skeletons = new Set(meshes.map((mesh) => mesh.skeleton));
+  let still = false;
+  return {
+    keep() {
+      if (still) return;
+      still = true;
+      for (const skeleton of skeletons) {
+        skeleton.update();
+        skeleton.update = () => {};
+      }
+    },
+    wake() {
+      if (!still) return;
+      still = false;
+      for (const skeleton of skeletons) skeleton.update = Skeleton.prototype.update;
+    },
+  };
+}
+
 const near = (a: Matrix4, b: Matrix4): boolean =>
   a.elements.every((v, i) => Math.abs(v - (b.elements[i] as number)) < 1e-4);
 
