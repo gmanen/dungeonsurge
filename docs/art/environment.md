@@ -162,6 +162,22 @@ It writes `public/props/worn.glb`; a model uses a prop with `b.worn(name)`.
     front it would hide the steps; further back it is above the top of the picture.
   - One strong light in a colour of its own, against the warm ones around it. Give the flame
     `onWall`: painted lamps burn at every quality, where of the real ones only two or three do.
+  - One of a kind in a dungeon, in the first room where it fits (`landmarksIn`): what stands in
+    every second room is nothing to remember a place by.
+  - Each has a character of its own: the crypt's is built, shut and cold; the goblins' is tied
+    together from what they found, open and warm. One large shape, known at a glance, and small
+    things round it that are plainly worth nothing, so that nobody goes looking for loot.
+  - What hangs over its fire needs light from the front, or its face lies in the dark: draw the
+    flame with `reach: 0`, and give its light a place further out. A short `onWall` lets that light
+    reach back into the hollow.
+  - A flame shows its tips. One that is cut off by what hangs over it looks like a tube: draw a few
+    small ones that end below it.
+  - Cracks and seams are thin dark strips laid on the shape (`crack` in `build.py`). Its own colours
+    are too coarse for a line.
+  - Holes, such as the sockets of a skull, are filled with a black shape. Dark paint alone goes
+    pale beside a flame.
+- A step between two heights of rock is nearly as dark as the top of the rock. Lit like a wall, its
+  stones seemed to hang in the air.
 - A room where nothing happens still lives a little (`scene/life.ts`, `scene/rats.ts`): drops
   and their rings in still water, dust in daylight, cloth and webs in a draught, a rat that
   hides from the torch. Few, slow and never red, so that nothing is taken for a warning, and
