@@ -667,11 +667,12 @@
       "skin": "#d8a07c",
       "eyes": "#6a8ac0",
       "parts": {
+        "who": "anselma",
         "hair": "ponytail",
         "face": "calm",
         "ears": "round",
-        "legs": "#4b3a30",
-        "boots": "#46332a"
+        "legs": "#857862",
+        "boots": "#54412f"
       }
     },
     "level": 20,

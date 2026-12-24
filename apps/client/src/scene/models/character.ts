@@ -445,6 +445,12 @@ export async function loadCharacter(
   const side = vrm.scene.getObjectByName("belt")?.getWorldPosition(new Vector3());
   if (side) side.sub(hipsAt).multiplyScalar(scale);
   add("belt", "hips", side?.x ?? 0.26, side?.y ?? -0.02, side?.z ?? 0.02);
+  // A ring on the belt for a crystal orb, where somebody has one.
+  const ring = vrm.scene.getObjectByName("orb")?.getWorldPosition(new Vector3());
+  if (ring) {
+    ring.sub(hipsAt).multiplyScalar(scale);
+    add("orb", "hips", ring.x, ring.y, ring.z);
+  }
 
   // The model hangs on the figure's hips, and so leans and falls with them.
   const holder = new Group();

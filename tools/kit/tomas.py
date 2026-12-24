@@ -204,12 +204,12 @@ def shoulder(s):
     s.buckle(at, f, 0.017, 0.020, s.plain(hale.STEEL_WORN, "metal"), trunk, 0.0034)
 
 
-def loop(s):
+def loop(s, low=0.0):
     """A leather tab over the rope at his left, out to the loop that the mace hangs in (scene/models/gear.ts)."""
     p = s.plain(STRAP)
     foot, f = on_torso(66 * D, BELT - 0.018, 0.046)
     top, _ = on_torso(66 * D, BELT + 0.004, 0.060)
-    way = spline(np.array([foot, top, [0.222, 1.066, 0.066], [0.240, 1.072, 0.065]]), 10)
+    way = spline(np.array([foot, top, [0.222, 1.066 - low, 0.066], [0.240, 1.072 - low, 0.065]]), 10)
     s.part.tube(way, 0.016, p, "hips", sides=6, flat=0.28, up=(0, 0.5, 0.9))
     s.part.blob(top + f[2] * 0.006 - f[1] * 0.004, (0.0065, 0.0065, 0.004), s.plain(hale.STEEL_WORN, "metal"), "hips", axes=f, n=5)
 

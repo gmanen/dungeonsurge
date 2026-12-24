@@ -416,13 +416,15 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     held.forEach((thing, i) => {
       const { group, hand, stow, shield: isShield, floats, sheath, hangs, headUp, slung } = thing;
       thing.home = null;
-      const at = bone(on ? `hand${hand}` : stow);
+      const ring = !on && floats ? bone("orb") : undefined;
+      const at = ring ?? bone(on ? `hand${hand}` : stow);
       group.position.set(0, 0, 0);
       group.rotation.set(0, 0, 0);
       if (on && floats) group.position.set(hand === "L" ? -0.15 : 0.15, -0.06 - (rig.grip ?? 0), 0);
       else if (on) group.position.y = (isShield ? 0.02 : -0.02) - (rig.grip ?? 0);
-      else if (stow === "belt") hangAtHip(group, low, i, skirted);
-      else if (isShield) {
+      else if (stow === "belt") {
+        if (!ring) hangAtHip(group, low, i, skirted);
+      } else if (isShield) {
         // Upright, its face to the back.
         group.rotation.set(Math.PI / 2, Math.PI, 0);
         group.position.set(0, low ? 0.08 : hangs, -0.03 - i * 0.04);

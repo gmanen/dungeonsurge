@@ -805,6 +805,14 @@ The earlier look is still in the data: take `"who": "hale"` out of `hale` in `co
   own size, which is (0, 1.223, -0.240) in the kit for somebody of Veska's build. Check it from the side, not from behind.
 - **Sweep hair by angles that never jump past 180:** write -210, not 150, when a blade goes round the back.
 
+### What Anselma taught
+
+- **Age in three strokes:** one beside the mouth, one at the outer corner of each eye (`lines="kind"`), short and pale.
+  Longer or darker, the strokes beside the mouth read as a muzzle.
+- **A short cape needs room above and below:** thin sleeves and no fullness on the shoulders under it, and nothing at the
+  belt that reaches up into its hem. The mace hangs a hand lower for that reason (`tomas.loop(s, low)`).
+- **An orb gets a ring of its own:** a bone named `orb` in the outfit says where it rests out of a fight.
+
 ### Long cloth on somebody who sits
 
 A skirt that hangs on the thighs stands up like a board when they do, and one that goes with the shins shows them.
