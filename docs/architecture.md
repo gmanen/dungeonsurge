@@ -517,7 +517,8 @@ the client needs to know something about the rules, add a query to `core`.
     Screens describe each frame anew (`figure(key, spec, state)`,
     `fire(...)`). It has four levels of quality: it starts at the simplest
     without a graphics card and steps down when frames lag. `?quality=0`
-    (best) to `3` in the address fixes the level.
+    (best) to `3` in the address fixes the level. A phone's small screen gets
+    at least so many pixels (`least`), or the simple levels would be a blur there.
   - Getting ready (`Stage.prepare`, called by every screen through
     `ArenaRenderer.prepare` once its canvas is in place): shaders, textures and
     character models take seconds the first time, so they are made behind a
