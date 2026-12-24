@@ -156,7 +156,13 @@ async function expectSetup(view) {
 /** The setup screen opens on a dungeon run: picks a single fight. */
 async function chooseFight(view) {
   await view.click('label[for="kind-fight"]');
-  check(await view.isChecked("#kind-fight"), "the setup screen has no single fight to choose");
+  if (await view.isChecked("#kind-fight")) return;
+  // Say whether the click came at all, and where: a lost click and a deaf button are two faults.
+  const seen = await view.evaluate(() => {
+    const box = document.querySelector('label[for="kind-fight"]')?.getBoundingClientRect();
+    return JSON.stringify({ clicks: window.__clicks, label: box });
+  });
+  check(false, `a click on "single fight" did not choose it: ${seen}`);
 }
 
 /** The scene has got ready (shaders, models): time runs from here on. */
@@ -952,17 +958,34 @@ async function dungeonRun(page, origin) {
       check(at !== null, "the world screen gives no page point for a hex");
       const before = await page.evaluate(() => window.__ds.run.state.party[0].pos);
       await page.mouse.click(at.x, at.y);
-      await page.waitForFunction(
-        (b) => {
-          const run = window.__ds.run;
-          const p = run.state.party[0].pos;
-          return (
-            run.state.fight || run.state.goal !== null || Math.hypot(p.x - b.x, p.y - b.y) > 0.5
-          );
-        },
-        before,
-        { timeout: TIMEOUT },
-      );
+      const went = await page
+        .waitForFunction(
+          (b) => {
+            const run = window.__ds.run;
+            const p = run.state.party[0].pos;
+            return (
+              run.state.fight || run.state.goal !== null || Math.hypot(p.x - b.x, p.y - b.y) > 0.5
+            );
+          },
+          before,
+          { timeout: TIMEOUT },
+        )
+        .catch(() => null);
+      if (!went) {
+        const why = await page.evaluate((h) => {
+          const { run } = window.__ds;
+          return JSON.stringify({
+            notice: run.notice,
+            leader: run.state.party[0].pos,
+            hexNow: run.hexPage(h),
+            clicks: window.__clicks,
+          });
+        }, target.hex);
+        check(
+          false,
+          `the party did not walk to ${JSON.stringify(target.hex)}, clicked at ${JSON.stringify(at)}: ${why}`,
+        );
+      }
       await page.waitForTimeout(1500);
       const notice = await page.evaluate(() => window.__ds.run.notice);
       check(notice === "", `the click on a seen hex was refused: "${notice}"`);
@@ -1162,6 +1185,16 @@ async function main() {
       console.log(`smoke: ${name}`);
       // A fresh profile each time: nothing saved by one pass reaches the next.
       const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+      // What the mouse did last, for a failure to tell.
+      await context.addInitScript(() => {
+        window.__clicks = [];
+        const note = (e) => {
+          const { type, target, clientX: x, clientY: y } = e;
+          window.__clicks.push({ type, on: target.id || target.className || target.tagName, x, y });
+          window.__clicks.splice(0, window.__clicks.length - 6);
+        };
+        for (const type of ["pointerdown", "click"]) window.addEventListener(type, note, true);
+      });
       const page = await context.newPage();
       watch(page, origin, problems);
       try {
