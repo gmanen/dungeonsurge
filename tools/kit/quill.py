@@ -13,7 +13,7 @@ from dorn import skins
 from drawn import pen, tone, under, wedge
 from hair import Hair, scalp
 from mesh import TAU, curve, smooth, unit
-from outfits import D, LEATHER_DARK, Suit, boots, legs, stitches, weave
+from outfits import D, LEATHER_DARK, Suit, boots, legs, lined, stitches, weave
 
 LILAC, LILAC_DARK, CREAM, CREAM_DARK = "#84727f", "#544753", "#c4b698", "#94866c"
 BURNT, SINGED, SASH, HIDE, BRASS, PAGE = "#2c211e", "#4d3630", "#574a34", "#6a4733", "#b98f45", "#cbbfa4"
@@ -123,7 +123,7 @@ def robe(s):
                 if u.max() > 0 and u.min() < 1:
                     k.poly([(float(u[0]), 1.01), *[(float(ui), 1 - float(h)) for ui, h in zip(u, high)], (float(u[-1]), 1.01)], colour)
     k.rect(0, 0.985, 1, 1, SINGED)
-    s.part.sheet(q, 0.007, k, s.low, away=np.stack([t * 0, q[..., 1].mean(1), t * 0], 1), lining_patch=s.plain(LILAC_DARK), closed=True)
+    s.part.sheet(q, 0.007, k, s.low, away=np.stack([t * 0, q[..., 1].mean(1), t * 0], 1), lining_patch=lined(s, LILAC_DARK, LILAC, (BELT - 0.505) / (BELT - HEM)), closed=True)
 
 
 def girdle(s):
