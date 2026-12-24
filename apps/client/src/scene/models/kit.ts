@@ -30,6 +30,11 @@ export type Mood = (typeof MOODS)[number];
 export interface KitLook {
   /** A character drawn on their own: the parts come from the file of this name, whatever they wear. */
   who?: string | undefined;
+  /**
+   * With the head for close-ups, where the character has one: finer hair, larger faces, eyes that move. Its file is fetched only
+   * for this. Whoever shows a dialogue or a portrait asks for it, never the distance.
+   */
+  close?: boolean | undefined;
   hair: string;
   face: string;
   ears: string;
@@ -105,8 +110,15 @@ function readJson(file: ArrayBuffer): { json: KitJson; end: number } {
   return { json: JSON.parse(text) as KitJson, end: 20 + length };
 }
 
-/** The same file with only these parts in its scene: the loader then reads nothing of the others. */
-export function pickParts(file: ArrayBuffer, wanted: readonly string[]): ArrayBuffer {
+/**
+ * The same file with only these parts in its scene: the loader then reads nothing of the others. `swinging`: the parts whose
+ * chains swing, if not the same.
+ */
+export function pickParts(
+  file: ArrayBuffer,
+  wanted: readonly string[],
+  swinging = wanted,
+): ArrayBuffer {
   const { json, end } = readJson(file);
   const missing = wanted.filter((name) => !json.nodes.some((n) => n.name === name));
   if (missing.length > 0) throw new Error(`no such character parts: ${missing.join(", ")}`);
@@ -116,7 +128,7 @@ export function pickParts(file: ArrayBuffer, wanted: readonly string[]): ArrayBu
       return node?.mesh === undefined || wanted.includes(node.name);
     });
   const swing = json.extensions.VRMC_springBone;
-  swing.springs = swing.springs.filter((s) => wanted.includes(s.name));
+  swing.springs = swing.springs.filter((s) => swinging.includes(s.name));
   const text = new TextEncoder().encode(JSON.stringify(json));
   const length = Math.ceil(text.length / 4) * 4;
   const out = new Uint8Array(20 + length + file.byteLength - end);

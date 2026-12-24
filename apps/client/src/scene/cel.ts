@@ -10,6 +10,7 @@ import {
   ShaderChunk,
   Vector4,
   type IUniform,
+  type Material,
   type MeshBasicMaterial,
   type WebGLProgramParametersWithUniforms,
 } from "three";
@@ -326,6 +327,27 @@ export function celLine(kind: CelKind | null, times: string): string {
     float screen = 2.0 * away / projectionMatrix[1][1];
     transformed += hull * clamp(screen * 0.0013, 0.0016, 0.011) * ${w} * ${times};
   }`;
+}
+
+/**
+ * Paint on skin: it counts as a little nearer than it is, or the skin comes through where the two are not bent at the same
+ * points, as on the nose.
+ */
+export function laidOn(material: Material): void {
+  const before = material.onBeforeCompile.bind(material);
+  const key = material.customProgramCacheKey();
+  material.customProgramCacheKey = () => `${key}-laid`;
+  material.onBeforeCompile = (shader, renderer) => {
+    before(shader, renderer);
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <project_vertex>",
+      `#include <project_vertex>
+      {
+        vec4 nearer = projectionMatrix * vec4(mvPosition.xyz * (1.0 - 0.003 / max(0.1, length(mvPosition.xyz))), 1.0);
+        gl_Position.z = nearer.z / nearer.w * gl_Position.w;
+      }`,
+    );
+  };
 }
 
 /** Eyes and brows drawn once more, faintly, over the hair right in front of them. */

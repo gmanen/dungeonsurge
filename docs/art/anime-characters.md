@@ -970,3 +970,11 @@ One set of bones (`tools/kit/bones.py`) carries three monsters; what they wear (
 - **No outline across the face.** Lips and nose would each draw a jagged piece of it at three quarters. Between nose and chin the outline lies 9 cm back, so it only shows in front of what is behind the head.
 - **Paint over skin takes the skin's light:** the same shader settings and the same smoothed normals, or it shows as a patch as soon as the shade reaches it.
 - Look at it held still, near, at eight steps from the front to the side and from both sides, calm, worried and with an open mouth.
+
+## Eyes that move, for close-ups
+
+- **The iris is a picture of its own,** 256 pixels wide, laid between the lids by the shader (`models/gaze.ts`). The face's picture keeps what stays: the white, the lashes, where the opening is, the lid's shadow. So the iris slides under the lids and is shaded by them.
+- **The lights follow the iris about two thirds of the way.** Left where they are, they end on the white and bite into the iris's rim.
+- **Eyes jump, they never glide.** They stay for one to four seconds, go back to the middle often, and half of the longer jumps go with a blink.
+- **Paint on skin counts as 3 mm nearer than it is** (`laidOn` in `scene/cel.ts`). Skin and paint do not bend at the same points, and on the nose the skin came through in steps.
+- **Two heads, one source.** `tools/kit/build.py <who>` writes both. At the game's distance neither sparkles more than the head before; what the near one adds only shows from near.

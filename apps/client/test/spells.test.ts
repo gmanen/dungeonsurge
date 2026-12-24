@@ -1,10 +1,12 @@
 /// <reference types="node" />
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { Vector2 } from "three";
 import { expect, test } from "vitest";
 import { loadContent } from "@dungeonsurge/content";
 import { hexKey, worldToHex } from "@dungeonsurge/core";
 import { createReached } from "../src/fight/reached.ts";
 import { UNIT } from "../src/scene/iso.ts";
+import { wandering } from "../src/scene/models/gaze.ts";
 import { FIGHT_MOODS, HALF, MOODS, partNames } from "../src/scene/models/kit.ts";
 import { unsqueeze } from "../src/scene/models/squeezed.ts";
 import type { GroundPen } from "../src/scene/pen.ts";
@@ -223,6 +225,54 @@ test.each([
     for (const mood of MOODS) expect(near).toContain(`face:${who}:${mood}`);
   },
 );
+
+test.each(readdirSync(new URL("../public/closeups/", import.meta.url)))(
+  "the head for close-ups in %s fits on its body, and is not too much for a phone",
+  async (name) => {
+    const read = async (folder: string) => {
+      const file = readFileSync(new URL(`../public/${folder}/${name}`, import.meta.url));
+      const whole = await unsqueeze(new Uint8Array(file).buffer);
+      const length = new DataView(whole).getUint32(12, true);
+      const json = JSON.parse(new TextDecoder().decode(new Uint8Array(whole, 20, length))) as {
+        nodes: Array<{ name: string; mesh?: number }>;
+        skins: Array<{ joints: number[] }>;
+        meshes: Array<{ name: string; primitives: Array<{ indices: number }> }>;
+        accessors: Array<{ count: number }>;
+      };
+      return { json, size: file.byteLength };
+    };
+    const [near, body] = await Promise.all([read("closeups"), read("characters")]);
+    expect(near.size).toBeLessThan(800_000);
+    const bones = new Set(body.json.nodes.flatMap((n) => (n.mesh === undefined ? [n.name] : [])));
+    for (const { joints } of near.json.skins)
+      for (const joint of joints) expect(bones).toContain(near.json.nodes[joint]?.name);
+    for (const { name: part, primitives } of near.json.meshes) {
+      const triangles = near.json.accessors[primitives[0]!.indices]!.count / 3;
+      expect(triangles).toBeLessThanOrEqual(part.startsWith("hair:") ? 45_000 : 8_000);
+    }
+    expect(near.json.meshes.some((m) => m.name.startsWith("iris:"))).toBe(true);
+  },
+);
+
+test("eyes with nothing to look at stay a while, then are elsewhere at once, and never leave the lids", () => {
+  const at = new Vector2();
+  // Any numbers will do, the same each time.
+  let seed = 5;
+  const look = wandering(at, () => (seed = (seed * 16807) % 2147483647) / 2147483647);
+  let jumps = 0;
+  let still = 0;
+  for (let i = 0; i < 60 * 60; i++) {
+    const before = at.clone();
+    look(1 / 60);
+    if (at.equals(before)) still++;
+    else jumps++;
+    expect(Math.abs(at.x)).toBeLessThanOrEqual(0.36);
+    expect(Math.abs(at.y)).toBeLessThanOrEqual(0.16);
+  }
+  expect(jumps).toBeGreaterThan(10);
+  expect(jumps).toBeLessThan(60);
+  expect(still).toBeGreaterThan(3500);
+});
 
 test("a goblin sinks over its bow, where others straighten", () => {
   const drawn = motion({ guard: true, windup: { style: "shoot", t: 0.95 } });
