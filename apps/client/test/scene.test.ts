@@ -45,6 +45,7 @@ import { floorSlab } from "../src/scene/textures.ts";
 import { separate } from "../src/scene/hud.ts";
 import {
   ACTION_GESTURES,
+  poseCrouched,
   poseHumanoid,
   poseStooped,
   poseRat,
@@ -332,6 +333,20 @@ describe("poses", () => {
             for (const turn of Object.values(p.turns))
               for (const angle of turn) expect(Number.isFinite(angle)).toBe(true);
           }
+  });
+
+  it("legs of any length run without coming out of their joints", () => {
+    for (const legs of [0.15, 0.2, 0.3, FRAME.thigh, 0.6])
+      for (const robed of [false, true])
+        for (const pose of [poseHumanoid, poseStooped, poseCrouched])
+          for (const pace of [0.1, 0.5, 1, 1.5])
+            for (let stride = 0; stride < Math.PI * 2; stride += 0.2) {
+              const frame = { ...FRAME, thigh: legs, shin: legs };
+              const p = pose({ ...rest, pace, stride, robed, frame });
+              expect(Number.isFinite(p.lift)).toBe(true);
+              for (const turn of Object.values(p.turns))
+                for (const angle of turn) expect(Number.isFinite(angle)).toBe(true);
+            }
   });
 
   it("a walk swings the legs in turn, and a fallen figure lies flat", () => {

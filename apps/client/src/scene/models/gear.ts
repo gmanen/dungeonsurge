@@ -3,7 +3,7 @@
  * the data uses (`items[].model`, `monsters[].figure.gear`). Each is built
  * with its grip at the origin and pointing along +z, its flat facing up.
  */
-import { BoxGeometry, type Group } from "three";
+import { BoxGeometry, Vector3, type Group } from "three";
 import type { Trinket } from "../idles.ts";
 import { PropBuilder, type FigureMaterials, type Paint } from "../rig.ts";
 import {
@@ -35,6 +35,8 @@ export interface HeldModel {
   /** Where it goes while exploring. */
   stow: "belt" | "back";
   build(p: PropBuilder, trim: string): void;
+  /** Bows: how far each end is from the grip. */
+  strung?: number;
 }
 
 const STEEL = "#6a7078";
@@ -109,7 +111,57 @@ function bow(p: PropBuilder, half: number, trim: string): void {
     });
   }
   p.add(tube(0.032, 0.032, 0.14, 8), trim, { turn: FORWARD });
-  p.add(tube(0.005, 0.005, half * 2, 4), "#efe8d8", { at: [0, depth, 0], turn: FORWARD });
+}
+
+/** What bends in a bow: its string, in two halves, and the arrow on it. */
+export interface Bowstring {
+  /** `hand`: where the fingers are, in the bow's own space. `held`: how firmly they have the string, 0 to 1. `arrow`: one is on it. */
+  draw(hand: Vector3, held: number, arrow: boolean): void;
+}
+
+function strung(group: Group, half: number, materials: FigureMaterials): Bowstring {
+  const wood = group.children.slice();
+  const depth = half * 0.42;
+  const thread = () => {
+    const p = new PropBuilder();
+    // One long, to be stretched.
+    p.add(tube(0.005, 0.005, 1, 4), "#efe8d8", { at: [0, 0, 0.5], turn: FORWARD });
+    return p.build(materials);
+  };
+  const strings = [thread(), thread()] as const;
+  const p = new PropBuilder(METALS);
+  // From the string, along +z.
+  p.add(tube(0.008, 0.008, 0.88, 6), WOOD, { at: [0, 0, 0.44], turn: FORWARD });
+  p.add(cone(0.026, 0.09, 5), STEEL, { at: [0, 0, 0.91], turn: FORWARD });
+  for (const turn of [0, Math.PI / 2])
+    p.add(box(0.062, 0.005, 0.12), "#b9b094", { at: [0, 0, 0.09], turn: [0, 0, turn] });
+  const arrow = p.build(materials);
+  group.add(...strings, arrow);
+  const nock = new Vector3();
+  const tip = new Vector3();
+  const way = new Vector3();
+  const ahead = new Vector3(0, 0, 1);
+  const string: Bowstring = {
+    draw(hand, held, nocked) {
+      nock.set(0, depth, 0).lerp(hand, held);
+      // The wood gives: its ends come back and closer together.
+      const bend = Math.min(1, Math.max(0, nock.y - depth) / half) * 0.45;
+      for (const mesh of wood) mesh.scale.set(1, 1 + bend, 1 - bend * 0.2);
+      strings.forEach((part, i) => {
+        tip.set(0, depth * (1 + bend), half * (1 - bend * 0.2) * (i ? -1 : 1));
+        way.copy(tip).sub(nock);
+        part.position.copy(nock);
+        part.scale.set(1, 1, way.length());
+        part.quaternion.setFromUnitVectors(ahead, way.normalize());
+      });
+      arrow.visible = nocked;
+      arrow.position.copy(nock);
+      // Past the grip, beside the hand that holds it.
+      arrow.quaternion.setFromUnitVectors(ahead, way.set(0, 0, 0.03).sub(nock).normalize());
+    },
+  };
+  string.draw(nock, 0, false);
+  return string;
 }
 
 /** Points round a disc that bulges to -y, `r` out from its middle. */
@@ -190,6 +242,66 @@ function shield(p: PropBuilder, wide: number, tall: number, square: boolean, tri
   }
   p.add(put(tube(0.075, 0.092, 0.022, 18), { at: [0, on(0) - 0.012, 0] }), STEEL);
   p.add(ball(0.066, 16), GOLD, { at: [0, on(0) - 0.024, 0], scale: [1, 0.72, 1] });
+}
+
+/** Boards of uneven length, each with its own colour: how high and low each reaches, from the left. */
+const BOARDS = [
+  [0.4, -0.46, "#54443a"],
+  [0.45, -0.43, "#5f4d40"],
+  [0.42, -0.48, "#4b3c33"],
+  [0.46, -0.36, "#5a4a3c"],
+  [0.33, -0.44, "#504037"],
+] as const;
+
+/** How far before the fist the boards are. */
+const OUT = -0.1;
+
+/** A cellar door off its hinges: boards, two straps of iron, and the ring it was lifted by. */
+function door(p: PropBuilder, trim: string): void {
+  const wide = 0.136;
+  BOARDS.forEach(([high, low, colour], i) => {
+    const x = (i - 2) * wide;
+    const board = bend(box(wide - 0.008, 0.05, high - low), (v) => {
+      // Split and worn ends, and none of them quite flat.
+      if (Math.abs(v.z) > 0.1) v.z += Math.sin(v.x * 37 + i * 2.1) * 0.022;
+      v.y += Math.sin(i * 1.7) * 0.007;
+    });
+    p.add(board, colour, {
+      at: [x, OUT, (high + low) / 2],
+      turn: [0, Math.sin(i * 2.3) * 0.012, 0],
+    });
+    // Its grain, and a knot.
+    for (const [dx, from, to] of [
+      [-0.035, -0.26, 0.28],
+      [0.028, -0.33, 0.05],
+      [0.036, 0.12, 0.3],
+    ] as const)
+      p.add(new BoxGeometry(0.006, 0.004, to - from), DARK_WOOD, {
+        at: [x + dx * (i % 2 ? 1 : -1), OUT - 0.0265 + Math.sin(i * 1.7) * 0.007, (from + to) / 2],
+        line: false,
+      });
+  });
+  for (const z of [-0.25, 0.25]) {
+    const strap = bend(box(0.7, 0.022, 0.085), (v) => {
+      // A hinge's long tongue: broad at one side, pointed at the other.
+      if (v.x > 0) v.z *= 0.42;
+    });
+    p.add(strap, DARK_STEEL, { at: [0.005, OUT - 0.034, z], turn: [0, z * 0.12, 0] });
+    p.add(tube(0.034, 0.034, 0.13, 10), DARK_STEEL, { at: [-0.35, OUT - 0.02, z], turn: FORWARD });
+    for (const x of [-0.27, -0.13, 0.01, 0.15, 0.28])
+      p.add(ball(0.017, 7), trim, { at: [x, OUT - 0.047, z + x * -z * 0.12], line: false });
+  }
+  // Behind it, a bar for the arm.
+  p.add(box(0.62, 0.04, 0.07), DARK_WOOD, { at: [0, OUT + 0.045, 0] });
+  p.add(box(0.13, 0.02, 0.13), DARK_STEEL, {
+    at: [0.02, OUT - 0.034, 0],
+    turn: [0, Math.PI / 4, 0],
+  });
+  p.add(ball(0.026, 8), DARK_STEEL, { at: [0.02, OUT - 0.05, 0.035] });
+  p.add(ring(0.078, 0.014, 18), STEEL, {
+    at: [0.02, OUT - 0.062, -0.045],
+    turn: [Math.PI / 2, 0, 0],
+  });
 }
 
 export const HELD: Readonly<Record<string, HeldModel>> = {
@@ -331,6 +443,7 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
     style: "shoot",
     stow: "back",
     build: (p, trim) => bow(p, 0.48, trim),
+    strung: 0.48,
   },
   longbow: {
     hand: "left",
@@ -338,6 +451,7 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
     style: "shoot",
     stow: "back",
     build: (p, trim) => bow(p, 0.68, trim),
+    strung: 0.68,
   },
   staff: {
     hand: "right",
@@ -357,6 +471,50 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
     hand: "left",
     stow: "back",
     build: (p, trim) => shield(p, 0.3, 0.3, false, trim),
+  },
+  "cellar-door": {
+    hand: "left",
+    stow: "back",
+    build: door,
+  },
+  /** The leg of a table, with what held it on. */
+  "nailed-club": {
+    hand: "right",
+    style: "slash",
+    stow: "belt",
+    build(p) {
+      p.add(
+        turned(
+          [
+            [0.024, -0.14],
+            [0.03, -0.12],
+            [0.021, -0.07],
+            [0.021, 0.08],
+            [0.036, 0.13],
+            [0.026, 0.16],
+            [0.034, 0.24],
+            [0.056, 0.36],
+            [0.062, 0.44],
+            [0.045, 0.5],
+            [0.066, 0.53],
+            [0.068, 0.6],
+            [0.04, 0.63],
+          ],
+          12,
+        ),
+        "#5a4432",
+        { turn: FORWARD },
+      );
+      for (const z of [0.4, 0.46])
+        p.add(tube(0.066, 0.066, 0.022, 12), DARK_STEEL, { at: [0, 0, z], turn: FORWARD });
+      for (let i = 0; i < 7; i++) {
+        const a = i * 2.4;
+        p.add(cone(0.013, 0.12, 5), STEEL, {
+          at: [Math.sin(a) * 0.095, Math.cos(a) * 0.095, 0.37 + (i % 4) * 0.066],
+          turn: [0, 0, -a],
+        });
+      }
+    },
   },
   "tower-shield": {
     hand: "left",
@@ -382,12 +540,17 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
 
 export const isHeld = (model: string): boolean => model in HELD;
 
-export function buildHeld(model: string, trim: string, materials: FigureMaterials): Group | null {
+export function buildHeld(
+  model: string,
+  trim: string,
+  materials: FigureMaterials,
+): { group: Group; string: Bowstring | null } | null {
   const held = HELD[model];
   if (!held) return null;
   const p = new PropBuilder(METALS);
   held.build(p, trim);
-  return p.build(materials);
+  const group = p.build(materials);
+  return { group, string: held.strung ? strung(group, held.strung, materials) : null };
 }
 
 /** The torch every explorer carries: light is how the party sees. */

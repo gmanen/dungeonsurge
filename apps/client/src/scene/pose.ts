@@ -152,6 +152,12 @@ export const STEP = 1.65;
 export const LEAP = 3;
 export const stepLength = (pace: number): number => STEP + (LEAP - STEP) * running(pace);
 
+/** Legs shorter than this cannot take a whole step. */
+const SHORT_LEGS = 0.6;
+/** The share of a whole step that these legs can take. */
+export const strideOf = (frame: Frame): number =>
+  Math.min(1, (frame.thigh + frame.shin) / SHORT_LEGS);
+
 /** In a long robe steps are this much shorter. */
 export const ROBE_STEP = 0.5;
 /** A step aside is this much shorter than one ahead. */
@@ -173,7 +179,7 @@ function stepping(m: Motion, run: number): { L: Leg; R: Leg; lift: number } {
   // On the spot the feet go up and down only.
   const going = Math.min(1, m.pace * 3);
   const share = going > 0 ? going / Math.max(going, m.turning ?? 0) : 0;
-  const short = m.robed ? ROBE_STEP : 1;
+  const short = (m.robed ? ROBE_STEP : 1) * strideOf(m.frame ?? FRAME);
   const reach = down * stepLength(m.pace) * short * share;
   const [front, back] = [0.44 * reach, -0.56 * reach];
   // Low enough for the front leg to touch the ground, higher as the body passes over the foot.

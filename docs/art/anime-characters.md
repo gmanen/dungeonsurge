@@ -573,3 +573,25 @@ picks it; until it has loaded, or if it cannot, the body built in code stands in
 A new goblin: add what it wears as a function in `WEARS` and its name to `PARTS`, then run
 `python3 tools/kit/drape.py goblin` for new cloth and `python3 tools/kit/build.py goblins`. Judge it with
 `/look/?scene=archive&party=1&monsters=goblin-scout` and `&aim=0.95` or `&down=1`.
+
+### What the rest of the band taught
+
+The shieldbearer (`tools/kit/shieldbearer.py`) and the chief (`tools/kit/chief.py`) are the same goblin,
+grown another way, each in a file of its own. A fight downloads only the ones in it.
+
+- **Change the body before the gear** (`goblin.grown` with a `FORM`): each bone is stretched, and all that
+  hangs on it follows, face and hands included. Black in, the scout is a hook, the shieldbearer a box, the
+  chief a tent with a flag. If two outlines look alike, a third belt will not help.
+- **One joke or story each, and large:** a cooking pot with its feet in the air, a cellar door with its ring,
+  a hero's shoulder plate that sits on a goblin like a bowl.
+- **One tall shape for the leader.** The pennant shows over a crowd, also when the chief stands behind others.
+- **Mail is drawn, not modelled** (`links`): rows of small arcs, darker toward the folds.
+- **Metal needs few, hard steps:** one light plane, one dark, a thin bright edge, some dents and rust.
+- **Thin lines keep their own colour.** Dyed with the cloth, gold trim on red fades to white.
+- **Both ears droop.** An upright one reads as a feather from the side.
+- **Cloth away from the lamps goes brown.** What must stay red starts out lighter than looks right up close.
+- **Look at it running, in a real fight.** The shieldbearer was fine in every still, and vanished on its first
+  steps: its legs were too short for a stride made for people (`strideOf`). `scene.test.ts` runs legs of
+  all lengths now.
+- **A bow is alive** (`strung` in `gear.ts`): the string follows the fingers, the wood gives, the arrow lies on
+  it. All archers have this, and it tells a player what is coming before the red line does.

@@ -42,7 +42,7 @@
       "skin": "#707a4e",
       "colors": {
         "main": "#54402e",
-        "trim": "#6a3d2e"
+        "trim": "#714536"
       },
       "gear": ["shortbow", "light-leather"],
       "model": "goblins:scout"
@@ -80,7 +80,8 @@
         "main": "#4c463f",
         "trim": "#7d6536"
       },
-      "gear": ["mace", "round-shield", "chain", "cap"]
+      "gear": ["nailed-club", "cellar-door", "chain", "cap"],
+      "model": "goblin-shieldbearer:shieldbearer"
     },
     "level": 13,
     "stats": {
@@ -116,7 +117,8 @@
         "trim": "#94743a",
         "cape": "#451c1c"
       },
-      "gear": ["greatsword", "plate"]
+      "gear": ["greatsword", "plate"],
+      "model": "goblin-chief:chief"
     },
     "level": 11,
     "stats": {

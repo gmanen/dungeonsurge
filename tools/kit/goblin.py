@@ -1,4 +1,4 @@
-"""Goblins: one body and face for all of them, and what each wears (now the scout).
+"""Goblins: one body and face for all of them, and what the scout wears (the others: `shieldbearer.py`, `chief.py`).
 
 Made in the game's own units (a person is 1.95 tall), arms out to the sides, back and legs straight:
 the stoop comes from the pose (`poseStooped`). Long arms to the knees, big hands and feet with claws, a
@@ -52,6 +52,34 @@ def skeleton():
     return b
 
 
+def grown(entries, bones, form):
+    """The same goblin with other proportions. `form`: how much each bone's flesh is stretched along x, y and z, and
+    what else moves its joint (`(sx, sy, sz)` or `((sx, sy, sz), (dx, dy, dz))`); what is not named grows as its parent
+    does. Everything on the bones follows, clothes too, and the feet stay on the ground."""
+    every = dict(bones)
+    for e in entries:
+        every.update(e.bones)
+    size, at = {}, {}
+    for name, (up, joint) in every.items():
+        how = form.get(name, form.get(name.replace("right", "left")))
+        how, move = how if how and isinstance(how[0], tuple) else (how, (0, 0, 0))
+        side = np.array([-1 if name.startswith("right") else 1, 1, 1])
+        size[name] = np.array(how, float) if how else size[up] if up else np.ones(3)
+        joint = np.array(joint, float)
+        at[name] = (at[up] + size[up] * (joint - every[up][1]) if up else joint) + side * move
+    ground = at["leftFoot"][1] - size["leftFoot"][1] * every["leftFoot"][1][1]
+    at = {n: p - [0, ground, 0] for n, p in at.items()}
+    for e in entries:
+        p, n, hull, uv, joints, weights, faces, names = e.mesh
+        old, new, much = (np.array(x) for x in ([every[b][1] for b in names], [at[b] for b in names], [size[b] for b in names]))
+        q = np.einsum("ij,ijk->ik", weights, (p[:, None] - old[joints]) * much[joints] + new[joints])
+        lean = 1 / np.einsum("ij,ijk->ik", weights, much[joints])
+        line = np.linalg.norm(hull, axis=1, keepdims=True)
+        e.mesh = (q, unit(n * lean), unit(hull * lean) * line, uv, joints, weights, faces, names)
+        e.bones = {b: (up, tuple(at[b])) for b, (up, _) in e.bones.items()}
+    return {b: (up, tuple(at[b])) for b, (up, _) in bones.items()}
+
+
 def finger_line(finger):
     z, long, fan = FINGERS[finger]
     way = np.array([math.cos(fan), 0, -math.sin(fan)])
@@ -60,8 +88,8 @@ def finger_line(finger):
 
 # From the head: out through the hood, then drooping from the middle, the right one lower.
 EARS = {
-    "left": [(0.095, 0.165, -0.035), (0.250, 0.240, -0.060), (0.410, 0.205, -0.085), (0.515, 0.080, -0.090)],
-    "right": [(-0.095, 0.160, -0.035), (-0.245, 0.205, -0.060), (-0.390, 0.120, -0.080), (-0.470, -0.030, -0.080)],
+    "left": [(0.095, 0.165, -0.035), (0.235, 0.205, -0.055), (0.365, 0.110, -0.065), (0.415, -0.045, -0.055)],
+    "right": [(-0.095, 0.160, -0.035), (-0.230, 0.175, -0.055), (-0.340, 0.045, -0.060), (-0.375, -0.125, -0.045)],
 }
 HUMAN = [n for n in ("hips", "spine", "chest", "neck", "head")] + [
     s + b for s in ("left", "right") for b in ("UpperArm", "LowerArm", "Hand", "UpperLeg", "LowerLeg", "Foot", *(f + j for f in FINGERS for j in ("Proximal", "Intermediate", "Distal")))
@@ -128,10 +156,10 @@ def thin(part, solid, reach=0.012):
     c[5] = smooth(0.55, 0.9, solid(c[0] + c[1] * reach) / reach)
 
 
-def neck(part, p):
+def neck(part, p, low=0.085, high=0.060):
     line = bent([(0, 1.05, -0.02), (0, 1.17, 0.045), (0, 1.27, 0.10), (0, 1.33, 0.13)], 9)
     near = lambda q: {"chest": 1 - smooth(1.14, 1.24, q[:, 1]), "head": smooth(1.14, 1.24, q[:, 1])}
-    part.tube(line, np.linspace(0.085, 0.060, 9), p, near, sides=16)
+    part.tube(line, np.linspace(low, high, 9), p, near, sides=16)
 
 
 limb_arm = melt(
@@ -729,8 +757,8 @@ def wound(w, line, r, n, weights, colour, seed, slant=0.10):
     w.part.grid(q, p, weights, away=at)
 
 
-def straps(w):
-    # The rope round the waist, its knot, and its ends.
+def girdle(w):
+    """The rope round the waist, its knot, and its ends."""
     a = np.linspace(0, math.tau, 40, endpoint=False)
     for y, tilt, seed in ((0.822, 0.010, 0), (0.800, -0.012, 1)):
         rope(w, trunk(a, y, 0.024) + np.stack([0 * a, tilt * np.sin(a + seed), 0 * a], -1), 0.0125, "hips", loop=True)
@@ -743,7 +771,10 @@ def straps(w):
         near = w.swing(f"end{k}", "hips", [path[0], path[4], path[-1]], stiff=0.6, gravity=0.6, drag=0.4, radius=0.02)
         rope(w, path, 0.0095, near)
         w.part.tube(path[-1] + np.array([[0, 0, 0], [0, -0.018, 0], [0.002, -0.042, 0.002]]), [0.010, 0.017, 0.012], kn, near, sides=7)
-    # The belt for the quiver, over his right shoulder, a hero's buckle on the breast.
+
+
+def baldric(w):
+    """The belt for the quiver, over his right shoulder, a hero's buckle on the breast."""
     t = np.linspace(0, 1, 40)
     b = np.interp(t, [0, 0.5, 1], [-0.42, 0.65, 1.45])
     y = np.interp(t, [0, 1], [1.08, 0.84])
@@ -854,7 +885,8 @@ def scout():
     sleeves(w)
     cowl(w)
     hood(w)
-    straps(w)
+    girdle(w)
+    baldric(w)
     quiver(w)
     loot(w)
     m = w.part.mark()

@@ -33,7 +33,14 @@ import {
 } from "./idles.ts";
 import { AWAY, WORLD_HEX } from "./iso.ts";
 import { buildRat, buildSpider } from "./models/beasts.ts";
-import { buildHeld, buildTorch, buildTrinket, HELD, type StrikeStyle } from "./models/gear.ts";
+import {
+  buildHeld,
+  buildTorch,
+  buildTrinket,
+  HELD,
+  type Bowstring,
+  type StrikeStyle,
+} from "./models/gear.ts";
 import { loadCharacter } from "./models/character.ts";
 import { buildHumanoid, HIP_HEIGHT } from "./models/humanoid.ts";
 import {
@@ -53,6 +60,7 @@ import {
   SIDLE,
   SPIDER_STEP,
   STEP,
+  strideOf,
   TREADS,
   type Gesture,
   type Motion,
@@ -277,6 +285,8 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     shield: boolean;
     floats: boolean;
   }> = [];
+  let bowstring: { group: Group; string: Bowstring } | null = null;
+  let pulled = 0;
   const taken = new Set<string>();
   let style: StrikeStyle | null = null;
   let both = false;
@@ -286,8 +296,10 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     let hand: "R" | "L" = info.hand === "right" ? "R" : "L";
     if (taken.has(hand)) hand = hand === "R" ? "L" : "R";
     if (taken.has(hand)) continue;
-    const group = buildHeld(model, spec.colors.trim, rig.materials);
-    if (!group) continue;
+    const built = buildHeld(model, spec.colors.trim, rig.materials);
+    if (!built) continue;
+    const { group } = built;
+    bowstring ??= built.string && { ...built, string: built.string };
     taken.add(hand);
     if (info.style && style === null) {
       style = info.style;
@@ -530,7 +542,9 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
             : 0;
         aside += (left * way - aside) * Math.min(1, seconds * 10);
         const short =
-          (body.treads ? 1 : 1 - (1 - SIDLE) * Math.abs(aside)) * (robed ? ROBE_STEP : 1);
+          (body.treads ? 1 : 1 - (1 - SIDLE) * Math.abs(aside)) *
+          (robed ? ROBE_STEP : 1) *
+          (body.leap ? strideOf(frame) : 1);
         if (!jumped) stride += ((way * moved) / (step * short * spec.scale)) * Math.PI * 2;
         last = { x, y: z };
       }
@@ -645,6 +659,18 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       rig.sync?.(seconds, state.down || (state.asleep ?? false) || needs.shut === true, mood);
       root.updateWorldMatrix(true, false);
       inverse.copy(root.matrixWorld).invert();
+      if (bowstring) {
+        // The fingers reach for it, draw, and let go all at once.
+        const t = state.windup && armed ? state.windup.t : 0;
+        const want = Math.min(1, Math.max(0, (t - 0.12) / 0.25));
+        pulled = want === 0 ? 0 : fresh ? want : pulled + (want - pulled) * k;
+        bowstring.group.updateWorldMatrix(true, false);
+        bowstring.string.draw(
+          bowstring.group.worldToLocal(handAt("R", spot).applyMatrix4(root.matrixWorld)),
+          pulled,
+          t > 0.06,
+        );
+      }
       carryTorch(!state.guard && !state.free, needs.handsFree === true, fresh ? 10 : seconds);
       carryTrinket(state.guard || state.down ? undefined : needs.holds, seconds);
 

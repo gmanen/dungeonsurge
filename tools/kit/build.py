@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the game's swappable people (apps/client/public/characters/people.glb) and the characters
 drawn on their own, each a file with the same bones (`thessaly.glb`; ALONE), and monsters, a file for
-each kind (`goblins.glb`; CREATURES).
+each (`goblins.glb`, `goblin-chief.glb`; CREATURES).
 
     python3 tools/kit/build.py [part ...]
     python3 tools/kit/build.py thessaly [part ...]
@@ -23,7 +23,7 @@ HERE = Path(__file__).resolve().parent
 OUT = HERE.parent.parent / "apps/client/public/characters/people.glb"
 ALONE = ("thessaly", "hale")
 MOODY = ("thessaly",)  # whose faces show more than one mood
-CREATURES = {"goblins": "goblin"}  # files of monsters, and the module that makes each
+CREATURES = {"goblins": "goblin", "goblin-shieldbearer": "shieldbearer", "goblin-chief": "chief"}  # files of monsters, and the module that makes each
 KEPT = Path(tempfile.gettempdir()) / "dungeonsurge-kit"
 
 
@@ -87,7 +87,8 @@ def main(asked):
     if asked and asked[0] in CREATURES:
         one = importlib.import_module(CREATURES[asked[0]])
         entries = built([f"{asked[0]}/{n}" for n in one.PARTS], [f"{asked[0]}/{a}" for a in asked[1:]])
-        return write(OUT.with_name(f"{asked[0]}.glb"), entries, bones=one.skeleton(), human=one.HUMAN, colliders=one.COLLIDERS)
+        bones = one.grown(entries, one.skeleton(), one.FORM) if hasattr(one, "FORM") else one.skeleton()
+        return write(OUT.with_name(f"{asked[0]}.glb"), entries, bones=bones, human=one.HUMAN, colliders=one.COLLIDERS)
     who = asked[0] if asked and asked[0] in ALONE else None
     if who:
         asked = asked[1:]
