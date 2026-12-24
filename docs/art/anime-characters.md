@@ -822,6 +822,20 @@ The earlier look is still in the data: take `"who": "hale"` out of `hale` in `co
 - **A weapon may follow its owner:** `own` in `scene/models/gear.ts` gives one person's dagger a dark grip, whatever the
   item's own colour is.
 
+### A head, eyes and locks of their own
+
+On trial with Ser Aldric and Dame Ysolt.
+
+- `tools/kit/heads.py` bends the one head into five: young, woman, lean man, broad man, old. Call `head(p, kind)` first in a
+  person's `build()`, for everything that is not worn, so that hair and painted face follow. A grown man has a longer face
+  below the eyes, narrower cheeks, a squarer chin, a nose that starts at the brow and smaller eyes.
+- Eyes with `fine` in `faces.py`: a flat heavy lid, the iris taller than the opening and dark above, so that it starts under
+  the lid and runs out behind the lower one. Almost no white shows below.
+- Hair: `Hair(...).planes(bases)` gives each lock a shade of its own, one dark side and one line into the tip. Use 5 to 8
+  large locks that overlap and end apart; let two or three fall over the brow to eye height and lift the ends at the nape
+  and the ears off the head, so that the outline has gaps. Keep `round` near 0.4: higher, and one half of the hair goes dark
+  in one piece. The two skins with a glint go on locks that lie on top; under others the glint breaks into scraps.
+
 ### Hair and cloth in a fast turn
 
 Somebody who turns round at once would leave hair and cape in front of the body, and they would come back through it. So
