@@ -114,6 +114,11 @@ It writes `public/props/worn.glb`; a model uses a prop with `b.worn(name)`.
 - An arch (`book-arch`, one hex outside the room) opens the tall wall. The wall goes on
   above it, the camera looks in under it, and a light deep inside makes it deep. Keep
   the two hexes before it free. What stands in it shows up to about 1.3 high.
+- Whatever lies behind iron bars reads at once when it is lit from within: the bars
+  stand dark against it. A cold light there, and warm ones everywhere else, tells
+  where the danger is before anybody has moved.
+- Pillars stand free of the walls and never on the line from the camera to what a
+  room is about. Look for the candles, the niche or the chest they would cover.
 - Three to five small lights, in groups along the walls, make a hall larger than one
   strong one does. Each room has its own mix: a torch, a lantern, candles, daylight.
 

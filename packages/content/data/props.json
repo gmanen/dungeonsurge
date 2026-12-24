@@ -413,6 +413,53 @@
     "color": "#ffd27a"
   },
   {
+    "id": "barred-tomb",
+    "name": "barred tomb",
+    "description": "Iron bars, and a cold light behind them. The bars were closed from outside.",
+    "model": "barred-tomb",
+    "blocksMove": true,
+    "blocksSight": false,
+    "light": { "radius": 2 },
+    "interests": ["curios"],
+    "glyph": "\u2229",
+    "color": "#a8d8d0"
+  },
+  {
+    "id": "burial-arch",
+    "name": "burial arch",
+    "description": "Shelves of the dead, one above the other. Somebody has lit candles for them.",
+    "model": "burial-arch",
+    "blocksMove": true,
+    "blocksSight": false,
+    "light": { "radius": 2 },
+    "interests": ["curios"],
+    "glyph": "\u2229",
+    "color": "#ffd27a"
+  },
+  {
+    "id": "candle-recess",
+    "name": "candle recess",
+    "description": "Candles on worn steps, for whoever is remembered here.",
+    "model": "candle-recess",
+    "blocksMove": true,
+    "blocksSight": false,
+    "light": { "radius": 2 },
+    "interests": ["curios"],
+    "glyph": "\u2229",
+    "color": "#ffd27a"
+  },
+  {
+    "id": "daylit-well",
+    "name": "old well",
+    "description": "Daylight falls straight down it. The water is a long way down, and very still.",
+    "model": "daylit-well",
+    "blocksMove": true,
+    "blocksSight": false,
+    "interests": ["shiny", "stones"],
+    "glyph": "\u25ef",
+    "color": "#4a7090"
+  },
+  {
     "id": "crate-lantern",
     "name": "lantern on a crate",
     "description": "Lit, and not long ago.",
