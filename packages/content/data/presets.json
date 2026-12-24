@@ -548,11 +548,12 @@
       "skin": "#f4d0b4",
       "eyes": "#c03a4a",
       "parts": {
+        "who": "ysolt",
         "hair": "flowing",
         "face": "stern",
         "ears": "round",
-        "legs": "#4b3a30",
-        "boots": "#302824"
+        "legs": "#413129",
+        "boots": "#2c2728"
       }
     },
     "level": 20,

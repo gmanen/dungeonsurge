@@ -789,6 +789,14 @@ The earlier look is still in the data: take `"who": "hale"` out of `hale` in `co
   fir tree from the game's height.
 - **Look at the crown from above:** locks that start in a ring round it leave a hole that nobody sees from in front.
 
+### What Ysolt taught
+
+- **A heavy head goes up, and rests on something:** the hammer hangs in a loop under its head (`slung` in
+  `scene/models/gear.ts`), and turns in that loop when she sits, so the handle stays off the floor.
+- **Quilting large enough to count:** five lozenges over the breast. Twenty, as under Hale's armour, flicker at the
+  game's size when they cover a whole coat.
+- **Long loose hair goes to the side where no gear is.** Behind, it would run through the hammer.
+
 ### Long cloth on somebody who sits
 
 A skirt that hangs on the thighs stands up like a board when they do, and one that goes with the shins shows them.

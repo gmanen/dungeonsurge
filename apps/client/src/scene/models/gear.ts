@@ -43,6 +43,8 @@ export interface HeldModel {
   hangs?: number;
   /** On the back its head is above the shoulder, not its handle: nobody drags a spear's point behind them. */
   headUp?: boolean;
+  /** With its head up: how far along it the loop is that holds it on the back, just under a heavy head. */
+  slung?: number;
   /** Bows: how far each end is from the grip. */
   strung?: number;
 }
@@ -850,6 +852,8 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
     both: true,
     style: "heavy",
     stow: "back",
+    headUp: true,
+    slung: 0.7,
     build(p, trim) {
       p.add(tube(0.027, 0.03, 1.15, 7), WOOD, { at: [0, 0, 0.3], turn: FORWARD });
       p.add(box(0.44, 0.2, 0.22), DARK_STEEL, { at: [0, 0, 0.86] });

@@ -128,7 +128,7 @@ def gate(p, u, v, r=0.085):
 # --- the shoulders ------------------------------------------------------------------------------------------
 
 
-def plate(s, p, r, start, end, side=68, flare=0.10, thick=0.007, point=9, seed=0, off=(0.0, -0.012, 0.0), follow=35):
+def plate(s, p, r, start, end, side=68, flare=0.10, thick=0.007, point=9, seed=0, off=(0.0, -0.012, 0.0), follow=35, edge=STEEL_WORN):
     """One rigid plate on the shoulder, over the arm from `start` to `end` degrees: 0 is straight up, 90 straight out.
 
     Two nearly flat sides meet in a crease along the arm, so that the shade breaks along a line. Beyond 90 degrees
@@ -148,7 +148,7 @@ def plate(s, p, r, start, end, side=68, flare=0.10, thick=0.007, point=9, seed=0
     bone = s.follower(follow)
     centre = s.hang(np.array([[-0.02, -0.03 - r * max(0.0, math.radians((start + end) / 2 - 90)), 0.0]]))[0]
     s.part.sheet(points, thick, p, bone, away=centre, lining_patch=s.plain(LEATHER_DARK))
-    s.rim(points[-1], 0.0048, s.plain(STEEL_WORN, "metal"), bone, loop=False, up=(1, 0.4, 0))
+    s.rim(points[-1], 0.0048, s.plain(edge, "metal"), bone, loop=False, up=(1, 0.4, 0))
     return points, centre
 
 
