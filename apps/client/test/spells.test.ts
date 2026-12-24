@@ -203,6 +203,7 @@ test.each([
   "ilse",
   "rurik",
   "tomas",
+  "aldric",
 ])("the face of %s shows every mood the game knows", async (who) => {
   const file = readFileSync(new URL(`../public/characters/${who}.glb`, import.meta.url));
   const names = partNames(await unsqueeze(new Uint8Array(file).buffer));

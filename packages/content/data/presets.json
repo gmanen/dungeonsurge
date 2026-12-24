@@ -484,11 +484,12 @@
       "skin": "#efc4a0",
       "eyes": "#3a6ac0",
       "parts": {
+        "who": "aldric",
         "hair": "tousled",
         "face": "stern",
         "ears": "round",
-        "legs": "#3f3d42",
-        "boots": "#46332a"
+        "legs": "#38363b",
+        "boots": "#322b2d"
       }
     },
     "level": 20,
