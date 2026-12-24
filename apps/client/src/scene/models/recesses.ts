@@ -217,8 +217,8 @@ const BARRED_ARCH: PropModel = {
 const WEBBED_ARCH: PropModel = {
   build(b) {
     TALL_ARCH.build(b, 0);
-    orb(b, [0.06, 1.5, FACE - 0.02], [0.8, 0.05, 0], [-0.04, 0.98, 0], "#7fa39e", 1);
-    orb(b, [-0.18, 1.1, FACE - 0.3], [0.62, -0.1, 0], [0.1, 0.7, 0], "#4f6b68", 2);
+    orb(b, [0.06, 1.5, FACE - 0.02], [0.8, 0.05, 0], [-0.04, 0.98, 0], "#435a57", 1);
+    orb(b, [-0.18, 1.1, FACE - 0.3], [0.62, -0.1, 0], [0.1, 0.7, 0], "#2c3d3b", 2);
     web(b, [-HALF, 0.02, FACE], [0, 1.1, 0], [0.7, 0, 0.05]);
     web(b, [HALF, 0.02, FACE - 0.05], [0, 0.9, 0], [-0.6, 0, 0.05]);
     // Over the stones too, up to where nobody dusts.

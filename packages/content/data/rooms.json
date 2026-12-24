@@ -46,6 +46,27 @@
         }
       },
       {
+        "prop": "still-water",
+        "at": {
+          "q": 0,
+          "r": 1
+        }
+      },
+      {
+        "prop": "pallet",
+        "at": {
+          "q": 2,
+          "r": 1
+        }
+      },
+      {
+        "prop": "candles",
+        "at": {
+          "q": 1,
+          "r": 2
+        }
+      },
+      {
         "prop": "debris",
         "at": {
           "q": -3,
