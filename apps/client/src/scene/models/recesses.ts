@@ -2,7 +2,7 @@
  * What is found in the recesses of corridors (recesses.ts). The opening is
  * towards +z, the wall at its back near z = -0.85, and it is about 1.3 wide.
  */
-import { ball, box, limb, put, ring, scatter, tube } from "../shapes.ts";
+import { ball, bend, box, limb, lumps, put, ring, scatter, tube } from "../shapes.ts";
 import { PROP_MODELS } from "./props.ts";
 import { cocoon } from "./relics.ts";
 import {
@@ -439,6 +439,91 @@ export const RECESS_MODELS: Record<string, PropModel> = {
         });
       stones(b, 13, 0.85, 0.13, 1002);
       stain(b, [0, 0.006, 0.15], [0.8, 0, 0], [0, 0, 0.75], "#3c342c");
+    },
+  },
+  /** Dug by somebody who knew what lay on this side: props, a lintel, the earth still heaped. */
+  "dug-way": {
+    wall: true,
+    flames: [{ at: [0.1, 1.15, -0.1], size: 0.75, covered: true, reach: 5.4 }],
+    build(b) {
+      b.add("plain", box(1.3, 1.46, 0.02), "#0a0708", { at: [0, 0.73, -0.78] });
+      for (const [x, lean] of [
+        [-0.56, 0.05],
+        [0.55, -0.07],
+      ] as const)
+        b.add("wood", box(0.15, 1.62, 0.15), x < 0 ? "#79583c" : "#5a412e", {
+          at: [x, 0.8, -0.2],
+          turn: [0, 0.2, lean],
+        });
+      b.add("wood", box(1.5, 0.17, 0.17), "#79583c", {
+        at: [0.02, 1.66, -0.2],
+        turn: [0, 0.03, 0.035],
+      });
+      b.add("wood", box(1.3, 0.05, 0.2), "#5a412e", {
+        at: [0, 1.79, -0.36],
+        turn: [0.1, 0, -0.03],
+      });
+      // The lantern on its nail.
+      b.add("iron", limb(0.01, 0.01, 0.26, 5), IRON, { at: [0.12, 1.46, -0.06] });
+      b.worn("lantern", { at: [0.12, 1.06, -0.06] });
+      b.add("glow", put(ball(0.036, 8), { scale: [1, 1.9, 1] }), "#ffd27a", {
+        at: [0.12, 1.175, -0.06],
+      });
+      for (let i = 0; i < 12; i++)
+        b.add("stone", chunk(1031 + i), i % 3 ? DARK_STONE : STONE, {
+          at: [
+            (scatter(i, 1032) - 0.5) * 1.25,
+            0.06 + scatter(i, 1033) * 0.16,
+            -0.62 + scatter(i, 1034) * 0.35,
+          ],
+          turn: [scatter(i, 1035) * 3, scatter(i, 1036) * 6, 0],
+          scale: 0.26 + scatter(i, 1037) * 0.3,
+        });
+      // A pick, left leaning.
+      b.add("wood", box(0.045, 0.92, 0.045), "#94714e", {
+        at: [-0.36, 0.46, 0.02],
+        turn: [-0.24, 0, 0.16],
+      });
+      b.add("iron", limb(0.034, 0.008, 0.32, 6), LIGHT_IRON, {
+        at: [-0.58, 0.87, -0.1],
+        turn: [0, 0, 1.36],
+      });
+      b.add("iron", limb(0.034, 0.012, 0.28, 6), LIGHT_IRON, {
+        at: [-0.3, 0.9, -0.1],
+        turn: [0, 0, -1.3],
+      });
+      stones(b, 13, 0.8, 0.1, 1038);
+      stain(b, [0, 0.006, 0.1], [0.85, 0, 0], [0, 0, 0.8], "#3c342c");
+    },
+  },
+  /** A bed in the wall, dry and out of the draught. */
+  "bunk-recess": {
+    wall: true,
+    flames: [{ at: [0.42, 0.95, 0.05], size: 0.6, covered: true, reach: 4.6 }],
+    build(b) {
+      blindArch(b, 0.5, 1.4, 5);
+      b.add("stone", box(1.42, 0.42, 0.78), WARM_STONE, { at: [0, 0.21, -0.42] });
+      const fur = (wide: number, deep: number, salt: number) =>
+        bend(box(wide, 0.06, deep), (v) => {
+          v.y += lumps(v.x * 6, 0, v.z * 6, salt) * 0.05;
+          v.x *= 1 + lumps(0, 0, v.z * 9, salt) * 0.08;
+        });
+      b.add("cloth", fur(1.24, 0.72, 1041), "#6a4a30", { at: [-0.04, 0.45, -0.4] });
+      b.add("cloth", fur(0.8, 0.76, 1042), "#8a5648", {
+        at: [0.18, 0.5, -0.38],
+        turn: [0, 0.08, 0],
+      });
+      b.add("cloth", put(ball(0.15, 16), { scale: [1, 0.6, 1.9] }), "#b8a888", {
+        at: [-0.5, 0.56, -0.42],
+        turn: [0, 0.1, 0],
+      });
+      candle(b, 0.56, 0.42, -0.1, 0.13);
+      wax(b, 0.56, 0.424, -0.1, 0.09);
+      // A shelf over it, with what one wants at night.
+      b.add("wood", box(0.85, 0.045, 0.2), "#79583c", { at: [0.05, 1.22, -0.68] });
+      book(b, 2, { at: [-0.2, 1.27, -0.66], turn: [0, 0.3, Math.PI / 2] });
+      b.add("iron", tube(0.06, 0.05, 0.11, 10), GOLD, { at: [0.22, 1.3, -0.66] });
+      stones(b, 4, 0.6, 0.05, 1043);
     },
   },
 };

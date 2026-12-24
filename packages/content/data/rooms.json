@@ -201,13 +201,21 @@
     "name": "Forgotten nook",
     "description": "A dead end, and an old chest nobody came back for.",
     "floor": "broken",
-    "radius": {
-      "min": 2,
-      "max": 3
-    },
+    "radius": { "min": 3, "max": 3 },
+    "furniture": [
+      { "prop": "dug-way", "at": { "q": 2, "r": -4 } },
+      { "prop": "last-owner", "at": { "q": 1, "r": -2 } },
+      { "prop": "spilled-coins", "at": { "q": 2, "r": -2 } },
+      { "prop": "rubble", "at": { "q": 3, "r": -1 } },
+      { "prop": "urns", "at": { "q": 3, "r": -2 } },
+      { "prop": "fallen-beams", "at": { "q": -2, "r": 0 } },
+      { "prop": "sack", "at": { "q": 0, "r": -3 } },
+      { "prop": "debris", "at": { "q": -1, "r": 3 } }
+    ],
     "chest": {
       "prop": "chest",
-      "chance": 1
+      "chance": 1,
+      "at": { "q": 3, "r": -3 }
     }
   },
   {
@@ -462,6 +470,7 @@
     "id": "quiet-hall",
     "name": "Quiet hall",
     "description": "Dripping water and old footprints. Nothing here, for now.",
+    "again": "quiet-chapel",
     "radius": { "min": 4, "max": 4 },
     "furniture": [
       { "prop": "daylit-well", "at": { "q": 1, "r": -1 } },
@@ -477,14 +486,41 @@
     ]
   },
   {
+    "id": "quiet-chapel",
+    "name": "Quiet chapel",
+    "description": "Benches before a saint with no name. Nothing here, for now.",
+    "radius": { "min": 4, "max": 4 },
+    "furniture": [
+      { "prop": "saint-recess", "at": { "q": 3, "r": -5 } },
+      { "prop": "candles", "at": { "q": 4, "r": -4 } },
+      { "prop": "candles", "at": { "q": 1, "r": -4 } },
+      { "prop": "pew", "at": { "q": 2, "r": -2 } },
+      { "prop": "pew", "at": { "q": 0, "r": -2 } },
+      { "prop": "pew", "at": { "q": 1, "r": 0 } },
+      { "prop": "pew", "at": { "q": -1, "r": 0 } },
+      { "prop": "lectern", "at": { "q": 4, "r": -3 } },
+      { "prop": "buttress", "at": { "q": 4, "r": -2 } },
+      { "prop": "fallen-pillar", "at": { "q": 3, "r": 0 } },
+      { "prop": "bones", "at": { "q": -2, "r": 2 } },
+      { "prop": "debris", "at": { "q": -3, "r": 1 } }
+    ]
+  },
+  {
     "id": "dry-alcove",
     "name": "Dry alcove",
     "description": "A sheltered corner where a party can catch its breath.",
     "floor": "cobbles",
-    "radius": {
-      "min": 2,
-      "max": 3
-    },
+    "radius": { "min": 3, "max": 3 },
+    "furniture": [
+      { "prop": "bunk-recess", "at": { "q": 2, "r": -4 } },
+      { "prop": "log-seat", "at": { "q": 1, "r": -2 } },
+      { "prop": "log-seat", "at": { "q": 2, "r": -1 } },
+      { "prop": "wood-pile", "at": { "q": 3, "r": -3 } },
+      { "prop": "drying-line", "at": { "q": 3, "r": -1 } },
+      { "prop": "barrel", "at": { "q": 3, "r": -2 } },
+      { "prop": "tally", "at": { "q": 4, "r": -2 } },
+      { "prop": "sack", "at": { "q": 0, "r": -3 } }
+    ],
     "camp": "campfire"
   },
   {
