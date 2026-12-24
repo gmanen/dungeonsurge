@@ -609,7 +609,7 @@ the client needs to know something about the rules, add a query to `core`.
     books, bookcases, arched door, niche, pier, urns, skull, lanterns; how is in
     `docs/art/environment.md`), because what is put together from boxes in code
     looks too straight. `tools/props/build.py` runs inside Blender 5.3
-    without its window and writes `public/props/worn.bin`: boards are cut
+    without its window and writes `public/props/worn.glb`: boards are cut
     with uneven outlines and split ends, made fine, worn down at their edges
     and brought back to few triangles, and the shade in the corners is
     counted into their colours. A model puts one in with `b.worn(name)`; the

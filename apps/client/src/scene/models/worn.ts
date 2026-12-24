@@ -68,16 +68,26 @@ export function readWorn(file: ArrayBuffer): Map<string, WornParts> {
   return props;
 }
 
+/** The packed data in the file: the one buffer of a glTF file without anything else in it. */
+export function packedIn(file: ArrayBuffer): Uint8Array<ArrayBuffer> {
+  const length = new DataView(file).getUint32(12, true);
+  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 20, length))) as {
+    buffers: [{ byteLength: number }];
+  };
+  return new Uint8Array(file, 28 + length, head.buffers[0].byteLength);
+}
+
 let props: Map<string, WornParts> | null = null;
 let settled = false;
 let coming: Promise<void> | null = null;
 
 /** Fetches the props once for the whole page. Resolves when they are there, or known not to come. */
 export function loadWorn(): Promise<void> {
-  return (coming ??= fetch("./props/worn.bin")
+  return (coming ??= fetch("./props/worn.glb")
     .then(async (answer) => {
-      if (!answer.ok || !answer.body) throw new Error("no shaped props");
-      const plain = answer.body.pipeThrough(new DecompressionStream("deflate"));
+      if (!answer.ok) throw new Error("no shaped props");
+      const packed = new Blob([packedIn(await answer.arrayBuffer())]);
+      const plain = packed.stream().pipeThrough(new DecompressionStream("deflate"));
       props = readWorn(await new Response(plain).arrayBuffer());
     })
     .catch((error: unknown) => console.warn("Some props stay away:", error))

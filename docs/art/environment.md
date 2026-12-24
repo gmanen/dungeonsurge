@@ -84,7 +84,7 @@ Each step hides the faults of the one after it, so go in this order.
 ## Props (`tools/props/`)
 
 Run `blender --background --factory-startup --python build.py` in `tools/props`.
-It writes `public/props/worn.bin`; a model uses a prop with `b.worn(name)`.
+It writes `public/props/worn.glb`; a model uses a prop with `b.worn(name)`.
 
 - Build a thing the way its maker would: boards, staves, hoops, nails, stones.
   Every part has its own width, lean and colour.

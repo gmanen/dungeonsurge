@@ -46,9 +46,9 @@ import { chanceLook, FIRST_LOOK } from "../src/wardrobe/looks.ts";
 import { isHeld } from "../src/scene/models/gear.ts";
 import { HAIR_STYLES, WORN_MODELS } from "../src/scene/models/humanoid.ts";
 import { LITTER } from "../src/scene/models/wear.ts";
-import { PROP_MODELS, WALL_DRESSING } from "../src/scene/models/props.ts";
-import { BOOKS, type PropModel, type SceneryBuilder } from "../src/scene/models/scenery.ts";
-import { readWorn } from "../src/scene/models/worn.ts";
+import { PROP_MODELS, UNKNOWN_PROP, WALL_DRESSING } from "../src/scene/models/props.ts";
+import { BOOKS, SceneryBuilder, type PropModel } from "../src/scene/models/scenery.ts";
+import { packedIn, readWorn } from "../src/scene/models/worn.ts";
 import { floorSlab } from "../src/scene/textures.ts";
 import { separate } from "../src/scene/hud.ts";
 import {
@@ -321,8 +321,28 @@ describe("looks", () => {
       if (preset.appearance) expect(HAIR_STYLES, preset.id).toContain(preset.appearance.hair);
   });
 
+  it("the shaped props travel in a file any host knows: glTF, whose lengths are right", () => {
+    const file = readFileSync(new URL("../public/props/worn.glb", import.meta.url));
+    expect(file.toString("latin1", 0, 4)).toBe("glTF");
+    expect(file.readUInt32LE(8)).toBe(file.length);
+    const text = file.readUInt32LE(12);
+    expect(28 + text + file.readUInt32LE(20 + text)).toBe(file.length);
+    expect(JSON.parse(file.toString("utf8", 20, 20 + text)).asset.version).toBe("2.0");
+  });
+
+  it("a prop whose shapes did not come is known to be empty: a box stands in for it", () => {
+    const b = new SceneryBuilder();
+    PROP_MODELS["crate-stack"]!.build(b, 0);
+    expect(b.empty).toBe(true);
+    UNKNOWN_PROP.build(b, 0);
+    expect(b.empty).toBe(false);
+  });
+
   it("every shaped prop a model asks for is in the file, and small enough", () => {
-    const file = inflateSync(readFileSync(new URL("../public/props/worn.bin", import.meta.url)));
+    const { buffer } = Uint8Array.from(
+      readFileSync(new URL("../public/props/worn.glb", import.meta.url)),
+    );
+    const file = inflateSync(packedIn(buffer));
     const props = readWorn(file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
     const asked = new Set(Array.from({ length: BOOKS }, (_, i) => `book-${i}`));
     // Takes every part and only notes the shaped ones.

@@ -39,6 +39,7 @@ import {
 } from "./setup/model.ts";
 import { openSetupScreen } from "./setup/screen.ts";
 import { toPixels } from "./scene/iso.ts";
+import { oldBrowser } from "./oldBrowser.ts";
 import { createDraftStore, pageDrafts, type DraftStore } from "./editor/drafts.ts";
 import { openEditor } from "./editor/screen.ts";
 import { openWardrobe, type WardrobeScreen } from "./wardrobe/screen.ts";
@@ -68,6 +69,8 @@ async function boot(root: HTMLElement, drafts: DraftStore): Promise<void> {
     replace(root, h("pre", { class: "fatal" }, message(error)));
     return;
   }
+
+  const missing = await oldBrowser();
 
   let renderer: FightRenderer | null = null;
   let screen: { close(): void } | null = null;
@@ -116,7 +119,7 @@ async function boot(root: HTMLElement, drafts: DraftStore): Promise<void> {
       root,
       model,
       library,
-      notes: [...draftNotes, ...notes],
+      notes: [...missing, ...draftNotes, ...notes],
       edits: drafts.list().length,
       onChange: (next) => {
         model = next;

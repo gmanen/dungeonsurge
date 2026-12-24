@@ -121,6 +121,11 @@ export class SceneryBuilder {
     return this;
   }
 
+  /** Whether nothing was added, not even by a shaped prop: its file may not have come. */
+  get empty(): boolean {
+    return Object.values(this.parts).every((parts) => parts.length === 0);
+  }
+
   build(): Scenery {
     const out: Scenery = {};
     for (const [matter, parts] of Object.entries(this.parts) as Array<[Matter, BufferGeometry[]]>)

@@ -43,6 +43,16 @@ def steps(numbers):
     return np.where(d < 0, -2 * d - 1, 2 * d)
 
 
+def container(data):
+    """The data as the one buffer of a valid, empty glTF file: hosts that only offer unknown types for download serve it."""
+    text = json.dumps({"asset": {"version": "2.0", "generator": "dungeonsurge tools/props"},
+                       "buffers": [{"byteLength": len(data)}]}, separators=(",", ":")).encode()
+    text += b" " * (-len(text) % 4)
+    data += b"\0" * (-len(data) % 4)
+    return (struct.pack("<4sII", b"glTF", 2, 28 + len(text) + len(data)) + struct.pack("<I4s", len(text), b"JSON") + text
+            + struct.pack("<I4s", len(data), b"BIN\0") + data)
+
+
 def pack(meshes):
     """The file for `(name, corners, index)`: a corner is a row of position, normal, uv, colour (0 to 1).
 
@@ -67,7 +77,7 @@ def pack(meshes):
         head.append({"name": name, "corners": len(whole), "index": len(index), "low": np.round(low, 5).tolist()})
         body += [rows(new - index)] + [rows(steps(whole[:, k])) for k in range(whole.shape[1])]
     text = json.dumps({"steps": STEPS.tolist(), "meshes": head}, separators=(",", ":")).encode()
-    return zlib.compress(struct.pack("<I", len(text)) + text + b"".join(body), 9)
+    return container(zlib.compress(struct.pack("<I", len(text)) + text + b"".join(body), 9))
 
 
 def write(path, props):
