@@ -37,11 +37,13 @@ import { loadCharacter } from "./models/character.ts";
 import { buildHumanoid, HIP_HEIGHT } from "./models/humanoid.ts";
 import {
   GESTURE_NEEDS,
+  LEAP,
   poseHumanoid,
   poseRat,
   poseSpider,
   poseStooped,
   running,
+  STEP,
   type Gesture,
   type Motion,
   type Pose,
@@ -106,8 +108,8 @@ const PERSON: Body = {
   pose: poseHumanoid,
   rest: HIP_HEIGHT,
   height: 1.95,
-  step: 1.75,
-  leap: 3,
+  step: STEP,
+  leap: LEAP,
 };
 
 const STOOPED: Body = { ...PERSON, pose: poseStooped };
@@ -460,7 +462,13 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         if (pace < 0.01) pace = 0;
         // Longer steps, not only quicker ones, as it breaks into a run.
         const step = body.step + ((body.leap ?? body.step) - body.step) * running(pace);
-        if (!jumped) stride += (moved / (step * spec.scale)) * Math.PI * 2;
+        // Backing off from what it faces, it steps backwards.
+        const ahead =
+          last && angle !== null
+            ? (x - last.x) * Math.cos(angle) + (z - last.y) * Math.sin(angle)
+            : 0;
+        const way = ahead < -0.4 * moved ? -1 : 1;
+        if (!jumped) stride += ((way * moved) / (step * spec.scale)) * Math.PI * 2;
         last = { x, y: z };
       }
 

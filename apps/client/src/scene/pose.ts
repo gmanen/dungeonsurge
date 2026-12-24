@@ -9,7 +9,7 @@
  * outwards, for the left a positive one.
  */
 import type { StrikeStyle } from "./models/gear.ts";
-import { idlePose, practice, type Activity, type Busy, type Frame } from "./idles.ts";
+import { FRAME, idlePose, practice, type Activity, type Busy, type Frame } from "./idles.ts";
 import { SPIDER_SPLAY } from "./models/beasts.ts";
 
 export type Turn = [x: number, y: number, z: number];
@@ -106,6 +106,51 @@ const RUN_FROM = 0.6;
 export const running = (pace: number): number =>
   ease(Math.min(1, Math.max(0, (pace - RUN_FROM) / 0.6)));
 
+/** How far a person gets in two steps, at a walk and at a full run, in its own lengths. */
+export const STEP = 1.65;
+export const LEAP = 3;
+export const stepLength = (pace: number): number => STEP + (LEAP - STEP) * running(pace);
+
+/**
+ * The legs of a person on the move: thigh, shin and foot of each, and how far
+ * the hips rise. A foot on the ground stays where it is while the body passes
+ * over it, then swings to the front in an arc; at a run both are off the
+ * ground for a moment.
+ */
+function stepping(m: Motion, run: number): { L: Turn; R: Turn; lift: number } {
+  const { thigh, shin } = m.frame ?? FRAME;
+  const long = thigh + shin;
+  /** The share of the time a foot is down, and how far the body gets meanwhile. */
+  const down = lerp(0.5, 0.33, run);
+  const reach = down * stepLength(m.pace);
+  const [front, back] = [0.44 * reach, -0.56 * reach];
+  // Low enough for the front leg to touch the ground, higher as the body passes over the foot.
+  const drop = long - Math.sqrt((long * 0.985) ** 2 - front ** 2);
+  const turn = m.stride / (Math.PI * 2) - 0.25;
+  const half = (((turn * 2) % 1) + 1) % 1;
+  const on = Math.min(1, half / (down * 2));
+  const off = Math.max(0, (half - down * 2) / Math.max(0.001, 1 - down * 2));
+  const lift = -drop * (1 - 0.4 * Math.sin(Math.PI * on) ** 2) + 0.09 * run * Math.sin(Math.PI * off);
+  const leg = (at: number): Turn => {
+    const phase = ((at % 1) + 1) % 1;
+    const stands = phase < down;
+    const u = stands ? phase / down : (phase - down) / (1 - down);
+    const ahead = stands ? lerp(front, back, u) : lerp(back, front, ease(u));
+    // The heel comes up before the toes leave the ground.
+    const heel = 0.07 * (stands ? Math.max(0, (u - 0.65) / 0.35) ** 2 : 1 - u);
+    const up = heel + (stands ? 0 : lerp(0.1, 0.34, run) * Math.sin(Math.PI * u ** 0.8));
+    const deep = long + lift - up;
+    const far = Math.min(long * 0.999, Math.hypot(ahead, deep));
+    const knee = Math.PI - Math.acos((thigh ** 2 + shin ** 2 - far ** 2) / (2 * thigh * shin));
+    const hip =
+      -Math.atan2(ahead, deep) -
+      Math.acos(Math.min(1, (thigh ** 2 + far ** 2 - shin ** 2) / (2 * thigh * far)));
+    const tilt = stands ? heel * 6 - 0.2 * Math.max(0, 1 - u * 6) : lerp(0.42, -0.2, u);
+    return [hip, knee, tilt - hip - knee];
+  };
+  return { L: leg(turn), R: leg(turn + 0.5), lift };
+}
+
 export function poseHumanoid(m: Motion): Pose {
   if (m.doing === "practise" && !m.down) {
     // Blows in the air, the same as in a fight.
@@ -171,38 +216,20 @@ export function poseHumanoid(m: Motion): Pose {
 
   // --- legs: the step, or a stance ---------------------------------------------
   const s = Math.sin(m.stride);
-  const c = Math.cos(m.stride);
   const run = running(m.pace);
   const swing = 0.35 + 0.4 * Math.min(1.2, m.pace);
   const walking = Math.min(1, m.pace * 3);
   const wide = m.guard ? 0.16 : 0.05;
-  t.thighL = [lerp(m.guard ? -0.32 : 0, -s * swing - 0.12, walking), 0, wide * (1 - walking * 0.7)];
-  t.thighR = [lerp(m.guard ? 0.16 : 0, s * swing - 0.12, walking), 0, -wide * (1 - walking * 0.7)];
-  t.shinL = [
-    lerp(
-      m.guard ? 0.36 : 0.02,
-      0.15 + 0.1 * run + Math.max(0, c) * (1.84 + 0.5 * run) * swing,
-      walking,
-    ),
-    0,
-    0,
-  ];
-  t.shinR = [
-    lerp(
-      m.guard ? 0.3 : 0.02,
-      0.15 + 0.1 * run + Math.max(0, -c) * (1.84 + 0.5 * run) * swing,
-      walking,
-    ),
-    0,
-    0,
-  ];
-  t.footL = [lerp(m.guard ? -0.04 : 0, s * 0.25, walking), 0, 0];
-  t.footR = [lerp(m.guard ? -0.42 : 0, -s * 0.25, walking), 0, 0];
-  p.lift =
-    lerp(m.guard ? -0.035 : 0, Math.abs(c) * (0.045 * m.pace + 0.05 * run) - 0.02, walking) +
-    breath * 0.004;
+  const legs = stepping(m, run);
+  t.thighL = [lerp(m.guard ? -0.32 : 0, legs.L[0], walking), 0, wide * (1 - walking * 0.7)];
+  t.thighR = [lerp(m.guard ? 0.16 : 0, legs.R[0], walking), 0, -wide * (1 - walking * 0.7)];
+  t.shinL = [lerp(m.guard ? 0.36 : 0.02, legs.L[1], walking), 0, 0];
+  t.shinR = [lerp(m.guard ? 0.3 : 0.02, legs.R[1], walking), 0, 0];
+  t.footL = [lerp(m.guard ? -0.04 : 0, legs.L[2], walking), 0, 0];
+  t.footR = [lerp(m.guard ? -0.42 : 0, legs.R[2], walking), 0, 0];
+  p.lift = lerp(m.guard ? -0.035 : 0, legs.lift, walking) + breath * 0.004;
   // Quick steps are followed closely, or the legs would lag behind and shuffle.
-  p.rate = 14 + 16 * Math.min(1, m.pace);
+  p.rate = 14 + 26 * Math.min(1, m.pace * 1.5);
   t.hips = [0, s * 0.14 * walking, 0];
   t.chest = [
     0.02 + breath * 0.018 + 0.16 * m.pace * walking,

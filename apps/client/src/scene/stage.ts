@@ -723,6 +723,8 @@ export function createStage(): Stage {
     shaft: (at_, radius) => void shafts.push({ x: at_[0], z: at_[1], radius }),
     glow(p, color, size, seconds) {
       const sprite = halo(color);
+      // Light in the air: the floor must not cut it off along a line.
+      sprite.material.depthTest = false;
       sprite.position.set(p[0], p[1], p[2]);
       glows.push({ sprite, left: seconds, seconds, size });
     },
