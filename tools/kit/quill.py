@@ -8,7 +8,7 @@ import math
 
 import numpy as np
 
-from body import CHIN, HEAD_Z, angles, hand, on_torso, ring, sleeve, trunk, with_legs
+from body import CHIN, HEAD_Z, angles, hand, on_torso, ring, sleeve, trunk
 from dorn import skins
 from drawn import pen, tone, under, wedge
 from hair import Hair, scalp
@@ -80,16 +80,6 @@ def length(a):
     return out
 
 
-def low(p_):
-    """As Odo's, but the cloth is close to the legs, so in front it goes the whole way with them."""
-    ahead = smooth(-0.10, 0.06, p_[:, 2])
-    k = smooth(1.00, 0.76, p_[:, 1]) * (0.72 + 0.25 * ahead)
-    behind = 0.86 * smooth(0.74, 0.40, p_[:, 1]) * smooth(0.08, -0.16, p_[:, 2])
-    before = 0.88 * smooth(0.58, 0.42, p_[:, 1]) * ahead
-    shin = np.maximum(behind, before)
-    return with_legs(p_[:, 0], k * (1 - shin), shin * 0.95, 0.13)
-
-
 def robe(s):
     p = s.patch(1100, 420, LILAC)
     weave(p, 7, 0.018)
@@ -133,7 +123,7 @@ def robe(s):
                 if u.max() > 0 and u.min() < 1:
                     k.poly([(float(u[0]), 1.01), *[(float(ui), 1 - float(h)) for ui, h in zip(u, high)], (float(u[-1]), 1.01)], colour)
     k.rect(0, 0.985, 1, 1, SINGED)
-    s.part.sheet(q, 0.007, k, low, away=np.stack([t * 0, q[..., 1].mean(1), t * 0], 1), lining_patch=s.plain(LILAC_DARK), closed=True)
+    s.part.sheet(q, 0.007, k, s.low, away=np.stack([t * 0, q[..., 1].mean(1), t * 0], 1), lining_patch=s.plain(LILAC_DARK), closed=True)
 
 
 def girdle(s):
@@ -262,6 +252,7 @@ def outfit():
     from pack import Entry
 
     s = Suit("outfit:quill")
+    s.low = s.drops(BELT, 0.090, (0.505, 0.18), (0.505, -0.18), HEM, 80, shins=(80, 88))
     lower(s)
     robe(s)
     girdle(s)

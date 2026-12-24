@@ -118,6 +118,10 @@ def coat(s):
         s.part.tube([at + f[1] * 0.022 + f[2] * 0.007 - f[0] * 0.012, at + f[2] * 0.012 - f[0] * 0.010, at - f[1] * 0.022 + f[2] * 0.007 - f[0] * 0.006], np.array([0.0045, 0.0085, 0.0045]), horn, trunk, sides=7)
 
 
+def coat_weights(s):
+    return s.drops(BELT, 0.085, (0.68, 0.17), (0.83, -0.16), BELT - 0.46, 54)
+
+
 def flap(s, lo, hi, long, off, seed, folds=()):
     """The coat below the girdle: it stands away from the thighs and goes with them."""
     a = np.linspace(lo, hi, max(9, int((hi - lo) / 6)))
@@ -144,7 +148,7 @@ def flap(s, lo, hi, long, off, seed, folds=()):
     pen(p, [[(0, 0.775), (0.5, 0.775), (1, 0.775)], [(0, 0.905), (0.5, 0.905), (1, 0.905)]], 5, INK)
     edge = 0.010 * k
     pen(p, [[(edge, 0.03), (edge, 0.5), (edge, 0.99)], [(1 - edge, 0.03), (1 - edge, 0.5), (1 - edge, 0.99)]], 5, INK)
-    s.part.sheet(q, 0.010, p, s.hinges(BELT, 0.085, 0.10, -0.10, 54), away=np.stack([t * 0, q[..., 1].mean(1), t * 0], 1), lining_patch=s.plain(FELT_DARK))
+    s.part.sheet(q, 0.010, p, coat_weights(s), away=np.stack([t * 0, q[..., 1].mean(1), t * 0], 1), lining_patch=s.plain(FELT_DARK))
 
 
 def skirts(s):

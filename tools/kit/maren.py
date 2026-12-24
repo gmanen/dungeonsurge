@@ -9,7 +9,7 @@ import math
 
 import numpy as np
 
-from body import CHIN, FINGERS, HEAD_Z, PALM, SHOULDER, WRIST, arm, arm_radius, arm_z, hand, on_torso, ring, shell, sleeve, trouser, trunk, with_legs
+from body import CHIN, FINGERS, HEAD_Z, PALM, SHOULDER, WRIST, arm, arm_radius, arm_z, hand, on_torso, ring, shell, sleeve, trouser, trunk
 from boneclothes import closed, middle_of
 from drawn import blur, folds, hung, pen, tone, under, wedge
 from hair import Hair, scalp
@@ -171,13 +171,6 @@ def knit(p, n, down, first=0.0, tint=(0.80, 0.68, 0.58)):
 # --- clothes ------------------------------------------------------------------------------------------------
 
 
-def low(p_):
-    """The skirt rides on the thighs in front, on the shins behind, and is wide enough to need little of either."""
-    k = 0.62 * smooth(0.96, 0.50, p_[:, 1])
-    shin = 0.84 * smooth(0.78, 0.26, p_[:, 1]) * smooth(0.10, -0.24, p_[:, 2])
-    return with_legs(p_[:, 0], k * (1 - shin), shin * 0.85, 0.26)
-
-
 def dress(s):
     p = s.patch(620, 460, CREAM)
     weave(p, 3, 0.010)
@@ -225,7 +218,7 @@ def dress(s):
     v = np.linspace(0, 1, p.h)[:, None, None]
     p.shade(np.where(v > 0.785, np.clip(shade, 0.55, 1.05), 1).mean(-1) if shade.ndim == 3 else 1)
     first = len(s.part.chunks)
-    s.part.sheet(q, 0.007, p, low, away=middle_of(q), lining_patch=s.plain("#b5a488"), closed=True)
+    s.part.sheet(q, 0.007, p, s.low, away=middle_of(q), lining_patch=s.plain("#b5a488"), closed=True)
     ease(s, first, 0.45)
     return q, p
 
@@ -252,7 +245,7 @@ def apron(s, q):
     pen(p, [[(0.60, 0.06), (0.63, 0.5), (0.64, 0.95)], [(0.28, 0.1), (0.25, 0.35), (0.24, 0.55)]], 6, INK)
     hem = [(0.06, 0.02), (0.06, 0.92), (0.5, 0.945), (0.94, 0.92), (0.94, 0.02)]
     p.line(hem, 0.010, "#a87b4f")
-    s.part.sheet(g, 0.006, p, low, away=(0, 0.8, -0.2), lining_patch=s.plain(BELT))
+    s.part.sheet(g, 0.006, p, s.low, away=(0, 0.8, -0.2), lining_patch=s.plain(BELT))
 
 
 def sleeves(s):
@@ -382,7 +375,7 @@ def keepsakes(s, q, cloth):
         length = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(q[:, c], axis=0), axis=1))])
         on = lambda x, away: np.array([np.interp(x, length, (q[:, c] + n[:, c] * away)[:, k]) for k in range(3)])
         end = on(long, off)
-        s.part.tube([on(0.012, 0.006), on(long * 0.5, 0.006), on(long * 0.8, 0.5 * (0.006 + off)), end], 0.0030, cord, low, sides=5)
+        s.part.tube([on(0.012, 0.006), on(long * 0.5, 0.006), on(long * 0.8, 0.5 * (0.006 + off)), end], 0.0030, cord, s.low, sides=5)
         up = unit(on(long, off) - on(long + 0.08, off))
         side = unit(np.cross(up, n[int(np.searchsorted(length, long)), c]))
         w, down = shade
@@ -396,28 +389,28 @@ def keepsakes(s, q, cloth):
         prof = [(0.004, 0.006), (0.011, 0.001), (0.014, -0.012), (0.017, -0.024), (0.024, -0.034), (0.0235, -0.037), (0.012, -0.037)]
         c = np.linspace(0, math.tau, 13)
         g = np.stack([at + f[1] * y + (np.cos(c)[:, None] * f[0] + np.sin(c)[:, None] * f[2]) * r for r, y in prof])
-        s.part.grid(g, brass, low, away=at - f[1] * 0.015)
-        s.part.blob(at - f[1] * 0.041, (0.006, 0.006, 0.006), s.plain(BELT), low, n=5)
+        s.part.grid(g, brass, s.low, away=at - f[1] * 0.015)
+        s.part.blob(at - f[1] * 0.041, (0.006, 0.006, 0.006), s.plain(BELT), s.low, n=5)
     # The shell, ribbed like a fan.
     at, f = hang(52, 0.120, 0.012, (0.028, 0.036))
     p = s.patch(120, 100, "#e9c7b4")
     pen(p, [[(0.5, 0.0), ((u + 0.5) / 2, 0.5), (u, 1.0)] for u in np.linspace(0.05, 0.95, 7)], 5, (0.72, 0.52, 0.50))
     fan = np.linspace(-1.05, 1.05, 11)
     g = np.stack([at - f[1] * (r * np.cos(fan))[:, None] + f[0] * (r * np.sin(fan))[:, None] + f[2] * (0.010 * math.sin(k * 2.6) * np.ones(11))[:, None] for k, r in zip(np.linspace(0, 1, 5), (0.003, 0.014, 0.025, 0.034, 0.040))])
-    s.part.sheet(g, 0.004, p, low, away=at - f[2] * 0.1)
+    s.part.sheet(g, 0.004, p, s.low, away=at - f[2] * 0.1)
     at, f = hang(-50, 0.150, 0.010, (0.018, 0.028))
     c = np.linspace(0, math.tau, 13)[:-1]
-    s.part.tube([at - f[1] * 0.013 + f[0] * 0.013 * math.cos(b_) + f[1] * 0.014 * math.sin(b_) for b_ in c], 0.0062, s.plain("#7fa79a"), low, sides=6, up=f[2], loop=True)
+    s.part.tube([at - f[1] * 0.013 + f[0] * 0.013 * math.cos(b_) + f[1] * 0.014 * math.sin(b_) for b_ in c], 0.0062, s.plain("#7fa79a"), s.low, sides=6, up=f[2], loop=True)
     # The prayer book hangs by a strap at her right.
     at, f = hang(-70, 0.115, 0.024, (0.040, 0.085))
-    box = lambda c_, size, stuff: s.part.blob(c_, size, stuff, low, axes=f, square=(0.12, 0.12), n=5)
+    box = lambda c_, size, stuff: s.part.blob(c_, size, stuff, s.low, axes=f, square=(0.12, 0.12), n=5)
     mid = at - f[1] * 0.036
     box(mid, (0.036, 0.046, 0.013), s.plain("#efe7da"))
     for z in (-0.015, 0.015):
         box(mid + f[2] * z, (0.040, 0.050, 0.0042), s.plain(MADDER))
     box(mid - f[0] * 0.038, (0.0042, 0.050, 0.017), s.plain(MADDER))
     box(mid + f[0] * 0.012, (0.006, 0.053, 0.020), cord)
-    s.part.blob(mid + f[2] * 0.021 - f[0] * 0.012, (0.011, 0.011, 0.003), brass, low, axes=f, n=6)
+    s.part.blob(mid + f[2] * 0.021 - f[0] * 0.012, (0.011, 0.011, 0.003), brass, s.low, axes=f, n=6)
 
 
 def amulet(s):
@@ -433,6 +426,7 @@ def outfit():
     from pack import Entry
 
     s = Suit("outfit:maren")
+    s.low = s.drops(1.01, 0.090, (0.505, 0.24), (0.505, -0.24), 0.243, 60, shins=(40, 80))
     # Stockings to under the knee: nobody sees more of her legs.
     m = s.part.mark()
     trouser(s.part, np.linspace(0.50, 0.12, 8), 0.004, s.plain(STOCKING), cols=13)

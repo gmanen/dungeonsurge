@@ -1,0 +1,256 @@
+/**
+ * Long cloth on somebody who sits, kneels or has the legs crossed. Below the
+ * belt it has a joint at the hip and one at the knee, before and behind each
+ * leg (`hinges` and `drops` in tools/kit/outfits.py). In front it lies on the
+ * thigh and falls from the knee; behind it hangs from the belt; and what is
+ * too long for that lies on the floor. While somebody stands or walks, the
+ * lower part goes where it always did: with the coat above it, or the shin.
+ */
+import { MathUtils, Matrix4, Quaternion, Vector3, type Object3D } from "three";
+
+/** One quarter of a skirt. */
+interface Quarter {
+  front: boolean;
+  /** Turns at the belt. */
+  above: Object3D;
+  drop: Object3D;
+  /** From the belt's joint to the one at the knee, and from there to the hem. */
+  long: Vector3;
+  /** How much of a bent knee the lower part goes along with. */
+  share: number;
+  hem: number;
+  thigh: Object3D;
+  shin: Object3D;
+}
+
+/** How far over the knee's joint the cloth lies on it, and over the floor. */
+const OVER_KNEE = 0.085;
+const OVER_FLOOR = 0.018;
+/** A swinging coat has deeper folds. */
+const OVER_FLOOR_FOLDS = 0.045;
+/** Lying cloth is gathered a little. */
+const GATHERED = 0.8;
+const HEAPED = 0.6;
+
+const DOWN = new Vector3(0, -1, 0);
+
+export function laps(
+  scene: Object3D,
+  hips: Object3D,
+  limb: (name: string) => Object3D | null,
+): ((low: number, floor: number, scale: number) => void) | null {
+  const quarters: Quarter[] = [];
+  scene.traverse((drop) => {
+    const [, side, half, share] = /^(left|right)(Front|Back)Drop(\d+)$/.exec(drop.name) ?? [];
+    const hem = side && drop.children.find((o) => o.name === `${side}${half}Hem`);
+    const thigh = side && limb(`${side}UpperLeg`);
+    const shin = side && limb(`${side}LowerLeg`);
+    if (!hem || !thigh || !shin) return;
+    let above: Object3D | null = null;
+    const name = new RegExp(`^${side}${half}Follow\\d+$`);
+    scene.traverse((o) => {
+      if (name.test(o.name)) above = o;
+    });
+    if (!above) return;
+    quarters.push({
+      front: half === "Front",
+      above,
+      drop,
+      long: drop.position.clone().sub((above as Object3D).position),
+      share: Number(share) / 100,
+      hem: hem.position.length(),
+      thigh,
+      shin,
+    });
+  });
+  if (!quarters.length) return null;
+
+  const turn = new Quaternion();
+  const over = new Quaternion();
+  const ahead = new Vector3();
+  const out = new Vector3();
+  const pivot = new Vector3();
+  const knee = new Vector3();
+  const end = new Vector3();
+  const way = new Vector3();
+  const size = new Vector3();
+  const place = new Matrix4();
+  const back = new Matrix4();
+  const probe = new Vector3();
+  const under = new Vector3();
+  const spot = new Vector3();
+  const facing = new Quaternion();
+  const one = new Vector3(1, 1, 1);
+
+  /** Down from `from`, no steeper than it hangs, as far as the floor lets it, and along the floor for the rest of `long`. */
+  function hang(from: Vector3, long: number, floor: number, steep = 1): Vector3 {
+    const down = MathUtils.clamp((from.y - floor) / long, -0.2, steep);
+    return way
+      .copy(out)
+      .multiplyScalar(Math.sqrt(1 - down * down))
+      .addScaledVector(DOWN, down);
+  }
+  /** Moves a bone `low` of the way to a place in the world. */
+  function lay(bone: Object3D, to: Vector3, turned: Quaternion, long: number, low: number): void {
+    const parent = bone.parent as Object3D;
+    back.copy(parent.matrixWorld).invert();
+    place.compose(to, turned, parent.getWorldScale(size)).premultiply(back);
+    place.decompose(spot, facing, size);
+    bone.position.lerp(spot, low);
+    bone.quaternion.slerp(facing, low);
+    bone.scale.set(1, MathUtils.lerp(1, long, low), 1);
+  }
+
+  return (low, floor, scale) => {
+    // The coat's lower part goes on from its upper one.
+    for (const { above, drop, shin, long, share } of quarters) {
+      above.scale.copy(one);
+      drop.scale.copy(one);
+      drop.quaternion.copy(above.quaternion);
+      if (share > 0) drop.quaternion.multiply(turn.identity().slerp(shin.quaternion, share));
+      drop.position.copy(long).applyQuaternion(above.quaternion).add(above.position);
+    }
+    if (low <= 0) return;
+    hips.getWorldQuaternion(over);
+    ahead.set(0, 0, 1).applyQuaternion(over).setY(0).normalize();
+    const ground = floor + OVER_FLOOR * scale;
+    for (const { front, above, drop, long, hem, thigh, shin } of quarters) {
+      let short = false;
+      thigh.getWorldQuaternion(turn);
+      above.updateWorldMatrix(true, false);
+      pivot.setFromMatrixPosition(above.matrixWorld);
+      const whole = long.length() * scale;
+      // How far the thigh has come up. Cloth that ends near the knee lies over a high one only in
+      // part, or its lining would show all the way up; longer cloth goes over it and still covers.
+      const covers = MathUtils.smoothstep((hem * scale) / whole, 0.25, 0.45);
+      const raised = probe.copy(DOWN).applyQuaternion(turn).dot(ahead);
+      const up = MathUtils.smoothstep(raised, 0.25 - 0.2 * covers, 0.7 - 0.3 * covers);
+      if (!front && up > 0) under.copy(probe).setY(0).normalize();
+      const seated = MathUtils.smoothstep(1 - (pivot.y - ground) / whole, 0, 0.4);
+      out.copy(ahead).multiplyScalar(front ? 1 : -1);
+      // Under a raised thigh the cloth goes along below it, and closes the side.
+      if (!front && up > 0) out.lerp(under, 0.8 * up * Math.max(seated, covers)).normalize();
+      // Close to the floor it is gathered where somebody sits on it.
+      const least = MathUtils.clamp((pivot.y - ground) * 1.25, whole * HEAPED, whole);
+      end
+        .copy(hang(pivot, least, ground, -long.y / long.length()))
+        .multiplyScalar(least)
+        .add(pivot);
+      // Over a lowered thigh the front hangs as well.
+      if (front && up > 0) {
+        shin.updateWorldMatrix(true, false);
+        knee.setFromMatrixPosition(shin.matrixWorld);
+        knee.y += OVER_KNEE * scale;
+        // A coat that ends before the knee lies along the thigh.
+        short = up > 0.5 && knee.distanceTo(pivot) > whole * 1.15;
+        knee.sub(pivot).clampLength(0, whole).add(pivot);
+        end.lerp(knee, up);
+      }
+      way.copy(end).sub(pivot);
+      const reach = way.length() / whole;
+      way.normalize();
+      // The cloth's own slant stays: what turns is the line down it.
+      spot.copy(long).normalize().applyQuaternion(over);
+      turn.setFromUnitVectors(spot, way).multiply(over);
+      lay(above, pivot, turn, reach, low);
+      if (!front && up > 0)
+        out
+          .copy(ahead)
+          .negate()
+          .lerp(under, 0.8 * up)
+          .normalize();
+      const upper = short ? probe.copy(end).sub(pivot).normalize() : null;
+      const lies = upper ? way.copy(upper) : hang(end, hem * scale, ground);
+      const flat = upper ? 0 : 1 - Math.max(0, -lies.y);
+      turn.setFromUnitVectors(DOWN, lies).multiply(over);
+      lay(drop, end, turn, MathUtils.lerp(1, GATHERED, flat), low);
+    }
+  };
+}
+
+/** A line of joints down a swinging coat. */
+interface Line {
+  joints: Object3D[];
+  /** From each joint to the next, as it is made. */
+  steps: Vector3[];
+  /** Which way it goes on where it reaches the floor, before the body turns. */
+  out: Vector3;
+  /** Where it starts: on the bone it hangs from, which may be a thigh, and from the hips. */
+  own: Vector3;
+  belt: Vector3;
+}
+
+/**
+ * The same for a coat that swings (the lines called `long...` of `chains` in
+ * tools/kit/outfits.py): when somebody sits, each of its lines falls to the
+ * floor and lies there, away from the body. To be called after they swung.
+ */
+export function trains(
+  scene: Object3D,
+  hips: Object3D,
+): ((low: number, floor: number, scale: number) => void) | null {
+  const lines: Line[] = [];
+  scene.updateMatrixWorld(true);
+  scene.traverse((o) => {
+    const [, name] = /(long-.*\D\d+)-0$/.exec(o.name) ?? [];
+    if (!name) return;
+    const joints = [o];
+    const steps: Vector3[] = [];
+    for (let next: Object3D | undefined = o; ;) {
+      next = next.children.find((c) => c.name.includes(name));
+      if (!next) break;
+      joints.push(next);
+      steps.push(next.position.clone());
+    }
+    const belt = hips.worldToLocal(o.getWorldPosition(new Vector3()));
+    const out = belt.clone();
+    // What hangs in front falls beside the thigh.
+    out.set(out.x, 0, Math.min(out.z, 0)).normalize();
+    lines.push({ joints, steps, out, own: o.position.clone(), belt });
+  });
+  if (!lines.length) return null;
+  let laid = false;
+  const over = new Quaternion();
+  const parent = new Quaternion();
+  const turn = new Quaternion();
+  const from = new Vector3();
+  const rest = new Vector3();
+  const out = new Vector3();
+  const way = new Vector3();
+  return (low, floor, scale) => {
+    if (low <= 0) {
+      if (laid) for (const { joints, own } of lines) joints[0]!.position.copy(own);
+      laid = false;
+      return;
+    }
+    laid = true;
+    hips.getWorldQuaternion(over);
+    const ground = floor + OVER_FLOOR_FOLDS * scale;
+    for (const line of lines) {
+      // It hangs from the belt, wherever the thigh went.
+      const first = line.joints[0] as Object3D;
+      (first.parent as Object3D).worldToLocal(hips.localToWorld(from.copy(line.belt)));
+      first.position.copy(line.own).lerp(from, low);
+      first.updateMatrix();
+      out.copy(line.out).applyQuaternion(over).setY(0).normalize();
+      line.steps.forEach((step, i) => {
+        const joint = line.joints[i] as Object3D;
+        joint.updateWorldMatrix(i === 0, false);
+        from.setFromMatrixPosition(joint.matrixWorld);
+        (joint.parent as Object3D).getWorldQuaternion(parent);
+        const long = step.length() * scale;
+        const down = MathUtils.clamp((from.y - ground) / long, -0.2, 0.97);
+        way
+          .copy(out)
+          .multiplyScalar(Math.sqrt(1 - down * down))
+          .addScaledVector(DOWN, down);
+        rest.copy(step).normalize().applyQuaternion(over);
+        turn.setFromUnitVectors(rest, way).multiply(over).premultiply(parent.invert());
+        joint.quaternion.slerp(turn, low);
+        // The library works these out by hand, and only where it turns them.
+        joint.updateMatrix();
+        joint.updateMatrixWorld(true);
+      });
+    }
+  };
+}
