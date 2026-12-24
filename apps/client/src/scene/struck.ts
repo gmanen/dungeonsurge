@@ -10,10 +10,15 @@ export interface Hit {
   heavy: boolean;
   /** The player's own character. */
   own: boolean;
+  /** Not struck but healed: an edge alone. */
+  healed?: boolean;
 }
 
 /** The edge of a plain blow; magic edges in its own pale colour. */
 export const PALE = 0xfff1d0;
+
+/** The edge of somebody who is healed. */
+export const MENDED = 0xe4f0ae;
 
 const DRAWING = 0.08;
 const HELD = 0.17;
@@ -22,6 +27,7 @@ export const FLAT_APART = 0.34;
 
 /** `age` seconds after the hit: is it all in its light tone, and how thick is the edge (1: as the outline)? Null once it is over. */
 export function struckLook(age: number, hit: Hit): { flat: boolean; edge: number } | null {
+  if (hit.healed) return age < 0.42 ? { flat: false, edge: age < HELD + DRAWING ? 2 : 1 } : null;
   const first = hit.heavy ? HELD : DRAWING;
   const end = hit.own || hit.heavy ? HELD + DRAWING : 2 * DRAWING;
   if (age >= end) return null;

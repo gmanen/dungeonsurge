@@ -51,6 +51,7 @@ export const LookSchema = z.strictObject({
     "drops",
     "wisps",
     "sweep",
+    "bite",
     "lumps",
   ]),
   /** The pale middle of its effects. */

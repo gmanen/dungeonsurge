@@ -3,7 +3,7 @@
  * the whole figure and always at the player's left, splits a surface into two flat tones. The dark
  * one is the paint times a warm or violet tint, never grey. Fires do not
  * shade: they tint, and light the edge that faces them. Skin, face, hair and
- * cloth each have their own settings. `shade.ts` adds fog, tint and fading.
+ * cloth each have their own settings. `shade.ts` adds fog and fading.
  */
 import {
   Color,

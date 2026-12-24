@@ -34,9 +34,8 @@ export interface FogField {
   patch<M extends Material>(material: M, extras?: FigureShade): M;
 }
 
-/** Per-figure uniforms: a colour laid over it (a hit) and how see-through it is; and what is painted. */
+/** Per figure: how see-through it is, and what is painted. */
 export interface FigureShade {
-  tint: IUniform<Vector4>;
   fade: IUniform<number>;
   /** Pushes the surface out along its normals: the dark hull that outlines a figure. */
   outline?: boolean;
@@ -123,7 +122,7 @@ export function createFogField(shaft: Shaft, glow: Glow = createGlow()): FogFiel
         Object.assign(shader.uniforms, { uFog, uFogOn, uFogGrid, uMemory });
         const place = !extras && material instanceof MeshLambertMaterial;
         if (place) lampShader(shader, shaft);
-        if (extras) Object.assign(shader.uniforms, { uTint: extras.tint, uFade: extras.fade });
+        if (extras) Object.assign(shader.uniforms, { uFade: extras.fade });
         if (extras) shader.uniforms.uFlat = extras.flat ?? { value: 0 };
         if (edge) shader.uniforms.uEdge = edge;
         shader.vertexShader = shader.vertexShader
@@ -177,7 +176,7 @@ export function createFogField(shaft: Shaft, glow: Glow = createGlow()): FogFiel
             uniform float uFogOn;
             uniform vec4 uFogGrid;
             uniform vec3 uMemory;
-            ${extras ? "uniform vec4 uTint; uniform float uFade; varying float vGlow; uniform float uFlat;" : ""}
+            ${extras ? "uniform float uFade; varying float vGlow; uniform float uFlat;" : ""}
             ${edge ? "uniform vec4 uEdge;" : ""}`,
           )
           .replace(
@@ -197,7 +196,6 @@ export function createFogField(shaft: Shaft, glow: Glow = createGlow()): FogFiel
           .replace(
             "#include <opaque_fragment>",
             `${extras && !outline ? "outgoingLight += diffuseColor.rgb * vGlow * 2.2;" : ""}
-            ${extras ? "outgoingLight = mix(outgoingLight, uTint.rgb, uTint.a);" : ""}
             ${edge ? "outgoingLight = uEdge.rgb;" : ""}
             if (uFogOn > 0.5) {
               float r = vGround.y / 1.5;

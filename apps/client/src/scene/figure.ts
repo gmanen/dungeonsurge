@@ -82,8 +82,6 @@ export interface Figure {
   update(state: FigureState, seconds: number): void;
   /** Plays a movement once. */
   play(gesture: Gesture, seconds?: number): void;
-  /** Lays a colour over it for a moment. */
-  flash(color: number, seconds: number): void;
   /** Shows that it was just struck. */
   struck(hit: Hit): void;
   /** Forgets what it was doing: next it stands for somebody else, or in another fight. */
@@ -408,12 +406,10 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   /** Its first frame: it is already in its pose, not on its way to it. */
   let fresh = true;
   let gesture: { kind: Gesture; t: number; seconds: number } | null = null;
-  let flash: { left: number; seconds: number } | null = null;
   let hurt: { hit: Hit; age: number; flat: boolean } | null = null;
   let sinceFlat = Infinity;
   const { edge, edges, flat } = rig.materials;
   const edgeColor = new Color();
-  const tint = rig.materials.tint.value;
   const fade = rig.materials.fade;
 
   let waiting = false;
@@ -563,11 +559,6 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       carryTorch(!state.guard && !state.free, needs.handsFree === true, fresh ? 10 : seconds);
       carryTrinket(state.guard || state.down ? undefined : needs.holds, seconds);
 
-      if (flash) {
-        flash.left -= seconds;
-        tint.w = Math.max(0, flash.left / flash.seconds) * 0.75;
-        if (flash.left <= 0) flash = null;
-      }
       sinceFlat += seconds;
       if (hurt) {
         const look = struckLook(hurt.age, hurt.hit);
@@ -592,11 +583,6 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       gesture = { kind, t: 0, seconds: seconds ?? GESTURE_SECONDS[kind] };
     },
 
-    flash(color, seconds) {
-      tint.set(((color >> 16) & 255) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255, 0.75);
-      flash = { left: seconds, seconds };
-    },
-
     struck(hit) {
       edgeColor.set(hit.color);
       edge.value.set(edgeColor.r, edgeColor.g, edgeColor.b, 0);
@@ -607,12 +593,11 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     },
 
     reset() {
-      last = angle = doing = gesture = flash = hurt = null;
+      last = angle = doing = gesture = hurt = null;
       sinceFlat = Infinity;
       flat.value = 0;
       for (const mesh of edges) mesh.visible = false;
       stride = pace = since = rising = planted = 0;
-      tint.w = 0;
       dropTrinket();
       fresh = true;
     },

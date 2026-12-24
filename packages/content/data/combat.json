@@ -654,7 +654,7 @@
       "recover": 0.7,
       "stagger": 0.15,
       "push": 0.25,
-      "look": "steel"
+      "look": "worn-steel"
     },
     {
       "id": "goblin-arrow",
@@ -669,7 +669,7 @@
       "recover": 0.6,
       "shot": "arrow",
       "stagger": 0.1,
-      "look": "steel"
+      "look": "worn-steel"
     },
     {
       "id": "rat-bite",
@@ -683,7 +683,7 @@
       "windup": 0.7,
       "recover": 0.6,
       "stagger": 0.05,
-      "look": "steel"
+      "look": "fangs"
     },
     {
       "id": "chief-cleave",
@@ -699,7 +699,7 @@
       "stagger": 0.25,
       "push": 0.4,
       "heavy": true,
-      "look": "steel"
+      "look": "worn-steel"
     },
     {
       "id": "spider-bite",
@@ -714,7 +714,7 @@
       "recover": 0.6,
       "lunge": 0.4,
       "stagger": 0.08,
-      "look": "poison"
+      "look": "fangs"
     },
     {
       "id": "bone-sword",
@@ -729,7 +729,7 @@
       "recover": 0.7,
       "stagger": 0.15,
       "push": 0.2,
-      "look": "steel"
+      "look": "worn-steel"
     },
     {
       "id": "bone-arrow",
@@ -744,7 +744,7 @@
       "recover": 0.6,
       "shot": "arrow",
       "stagger": 0.1,
-      "look": "steel"
+      "look": "worn-steel"
     },
     {
       "id": "grave-bolt",

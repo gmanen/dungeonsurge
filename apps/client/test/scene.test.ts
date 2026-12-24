@@ -556,3 +556,13 @@ describe("how somebody just struck looks", () => {
     }
   });
 });
+
+describe("how somebody healed looks", () => {
+  it("is a pale edge alone: nothing turns flat", () => {
+    const mended = (age: number) =>
+      struckLook(age, { color: PALE, heavy: false, own: false, healed: true });
+    expect(mended(0)).toEqual({ flat: false, edge: 2 });
+    expect(mended(0.3)).toEqual({ flat: false, edge: 1 });
+    expect(mended(0.42)).toBeNull();
+  });
+});

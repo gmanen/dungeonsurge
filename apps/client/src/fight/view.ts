@@ -64,7 +64,7 @@ const BLOW_WAIT = 0.12;
 
 export function createFightView(options: FightViewOptions): FightView {
   const { content, renderer, mixer, host, fight } = options;
-  const { skills } = indexContent(content);
+  const { skills, looks, statuses } = indexContent(content);
   const overlay = createFightOverlay(renderer);
   const units = Object.values(fight.state.units);
   const me = units.find((u) => u.role === "leader");
@@ -228,6 +228,14 @@ export function createFightView(options: FightViewOptions): FightView {
     else if (move.brace) renderer.gesture(e.unit, "block");
   }
 
+  const shapeOf = (look: string | undefined) => looks.get(look ?? "")?.shape;
+  /** Whoever has this status takes less damage. */
+  const isGuard = (id: string): boolean =>
+    statuses.get(id)?.rules?.some((r) => r.type === "damageTaken" && r.perPotency < 0) ?? false;
+  /** Did `from` strike `on` in this very step? */
+  const hitNow = (events: readonly CombatEvent[], from: UnitId | undefined, on: UnitId) =>
+    events.some((e) => e.type === "moveStruck" && e.unit === from && e.hit.includes(on));
+
   function struck(e: Extract<CombatEvent, { type: "moveStruck" }>): void {
     const unit = fight.state.units[e.unit];
     const body = fight.state.bodies[e.unit];
@@ -238,16 +246,26 @@ export function createFightView(options: FightViewOptions): FightView {
     const from = toPixels(body.pos);
     if (e.unit !== leaderId && !move.brace)
       renderer.gesture(e.unit, move.shot === "magic" || move.power === 0 ? "cast" : "strike");
-    if (friendly) {
-      const style = { look: move.look, heavy: move.heavy === true, quiet: e.unit !== leaderId };
-      if (shape.type === "arc")
+    const quiet = e.unit !== leaderId;
+    const style = { look: move.look, heavy: move.heavy === true, quiet, rough: !friendly };
+    // Blows alone: magic has its own way of landing.
+    const blunt = !move.shot && !move.magic && move.power > 0;
+    if (shapeOf(move.look) === "bite") for (const id of e.hit) renderer.bite(id, style);
+    else {
+      if (shape.type === "arc" && (friendly || blunt))
         renderer.sweep({ ...from, angle: body.angle }, shape.reach * UNIT, shape.degrees, style);
-      // Blows alone: magic has its own way of landing.
-      if (!move.shot && !move.magic && move.power > 0)
-        for (const id of e.hit) renderer.star(id, style);
+      if (blunt) for (const id of e.hit) renderer.star(id, style);
     }
+    if (move.side === "allies") {
+      // What steadies the arm rather than the body (a war cry) has no light of its own.
+      const guards = move.applies?.some((a) => isGuard(a.status)) ?? false;
+      if (shapeOf(move.look) !== "sweep")
+        for (const id of e.hit) renderer.aid(id, move.look, quiet, guards);
+    }
+    let flight = 0;
     if (move.shot && shape.type !== "spot") {
-      const target = fight.state.bodies[e.hit[0] ?? ""]?.pos;
+      const hit = e.hit[0];
+      const target = fight.state.bodies[hit ?? ""]?.pos;
       const end =
         target ??
         (shape.type === "line"
@@ -256,10 +274,23 @@ export function createFightView(options: FightViewOptions): FightView {
               y: body.pos.y + Math.sin(body.angle) * shape.length,
             }
           : null);
-      if (end) renderer.shoot(from, toPixels(end), move.shot === "arrow", move.look);
+      const plain = !skills.has(e.move);
+      const size = (move.heavy ? 1.2 : plain ? 0.72 : 1) * (quiet ? 0.85 : 1);
+      if (end)
+        flight = renderer.shoot(e.unit, toPixels(end), {
+          look: move.look,
+          arrow: move.shot === "arrow",
+          size,
+          hit,
+        });
     }
     const magic = move.magic || move.shot === "magic" ? move.look : undefined;
-    const blow = { wait: BLOW_WAIT, heavy: move.heavy === true, ...(magic ? { magic } : {}) };
+    const blow = {
+      wait: flight + BLOW_WAIT,
+      heavy: move.heavy === true,
+      flight,
+      ...(magic ? { magic } : {}),
+    };
     blows.set(e.unit, blow);
     const big = move.power >= content.combat.minds.bigBlow;
     if (big && (shape.type === "spot" || shape.type === "circle")) {
@@ -293,7 +324,7 @@ export function createFightView(options: FightViewOptions): FightView {
           renderer.say(e.unit, "Shielded", THEME.reaction, 0.95);
           break;
         case "setBack":
-          renderer.say(e.unit, "Set back", THEME.miss, 0.9);
+          renderer.say(e.unit, "Set back", THEME.miss, 0.9, 1);
           renderer.setBack(e.unit);
           break;
         case "said":
@@ -319,9 +350,12 @@ export function createFightView(options: FightViewOptions): FightView {
           break;
         case "damaged": {
           const blow = blows.get(e.source ?? "");
-          wait = blow?.wait ?? BLOW_WAIT;
+          // A burn hurts long after the blow that lit it.
+          const lasting = e.kind === "magic" && !hitNow(events, e.source, e.unit);
+          wait = (!lasting && blow?.wait) || BLOW_WAIT;
           // Bleeding shows on the health bar; a number each time would bury the blows.
-          if (e.kind !== "pure") renderer.animate(e, wait, blow);
+          if (e.kind !== "pure")
+            renderer.animate(e, wait, lasting ? { heavy: false, lasting } : blow);
           break;
         }
         case "healed":

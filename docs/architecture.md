@@ -570,10 +570,12 @@ the client needs to know something about the rules, add a query to `core`.
     gathering in four steps, fire coming down, a blade's sweep and a star where it lands. A move's
     `look` gives the shape and colours; no skill is named there. All of it gives one light, which
     also edges the figures near it (`Glow` in `cel.ts`), none at the lowest quality. The rules say
-    when it hits. Marks on the floor lie under the warnings. Fire and blows have their own
-    drawing; the other kinds show sparks in their colour.
+    when it hits. Marks on the floor lie under the warnings. Bolts, arrows, bites, heals and
+    wards are one recipe each, made of the pieces of their kind (`PIECES`); of the bursts only
+    fire has its own drawing, the other kinds show sparks. A shot has struck by the rules before
+    it is seen to arrive: until then the renderer keeps the old health (`arriving`).
   - **Struck figures** (`struck.ts`) keep their colours: for a moment they lose their shade and
-    get a pale edge, a second hull behind the outline's (`addEdge` in `rig.ts`) that is hidden the
+    get a pale edge (healed ones the edge alone), a second hull behind the outline's (`addEdge` in `rig.ts`) that is hidden the
     rest of the time. Thicker and longer on the player's own character.
   - `look/` (development only): one room with every surface and the reference
     props at `/look/`; `node look/shots.mjs <folder>` takes pictures of it.

@@ -292,7 +292,7 @@ export function createStage(): Stage {
       return;
     }
     if (!torch) {
-      torch = buildTorch(figureMaterials(ink));
+      torch = buildTorch(figureMaterials(ink, "gear"));
       // It would stand in its own light.
       torch.traverse((o) => (o.castShadow = false));
       scene.add(torch);

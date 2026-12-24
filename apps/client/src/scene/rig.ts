@@ -59,7 +59,6 @@ export interface FigureInk {
 export interface FigureMaterials {
   body: MeshToonMaterial;
   line: MeshBasicMaterial;
-  tint: IUniform<Vector4>;
   fade: IUniform<number>;
   /** The edge round it when it is struck: its colour, and how thick. */
   edge: IUniform<Vector4>;
@@ -80,7 +79,7 @@ export function edgePaint(
   const { map, alphaTest } = line;
   return ink.fog.patch(
     new MeshBasicMaterial({ map, alphaTest, side: BackSide, toneMapped: false }),
-    { tint: { value: new Vector4(0, 0, 0, 0) }, fade, outline: true, edge, cel },
+    { fade, outline: true, edge, cel },
   );
 }
 
@@ -99,12 +98,10 @@ export function addEdge(line: Mesh, paint: MeshBasicMaterial, edges: Mesh[]): vo
 }
 
 export function figureMaterials(ink: FigureInk, cel: CelKind): FigureMaterials {
-  const tint = { value: new Vector4(1, 1, 1, 0) };
   const fade = { value: 1 };
   const edge = { value: new Vector4(1, 1, 1, 0) };
   const flat = { value: 0 };
   const body = ink.fog.patch(new MeshToonMaterial({ vertexColors: true }), {
-    tint,
     fade,
     flat,
     cel,
@@ -116,14 +113,13 @@ export function figureMaterials(ink: FigureInk, cel: CelKind): FigureMaterials {
       side: BackSide,
     }),
     {
-      tint: { value: new Vector4(0, 0, 0, 0) },
       fade,
       outline: true,
       cel,
     },
   );
   const rim = edgePaint(ink, line, { fade, edge }, cel);
-  return { body, line, tint, fade, edge, flat, rim, edges: [] };
+  return { body, line, fade, edge, flat, rim, edges: [] };
 }
 
 function dress(geometry: BufferGeometry, color: Paint, options: PartOptions): BufferGeometry {

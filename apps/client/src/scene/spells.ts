@@ -5,11 +5,11 @@
  * units, times in seconds.
  */
 import type { Color, IUniform, Mesh } from "three";
-import { createCutouts, TWOS, type Cutout, type Scorch, type Tones } from "./cutouts.ts";
+import { type CUT, createCutouts, TWOS, type Cutout, type Scorch, type Tones } from "./cutouts.ts";
 import { ELEVATION, YAW } from "./iso.ts";
 
 type Spot = readonly [x: number, z: number];
-type Place = readonly [x: number, y: number, z: number];
+export type Place = readonly [x: number, y: number, z: number];
 
 /** Whether there is floor at a place, for something to land on. */
 export type Open = (at: Spot) => boolean;
@@ -46,12 +46,54 @@ export interface Gathering {
   rings: Tones;
 }
 
+/** The cut-outs each kind of magic is made of (`shape` in looks.json): what leads a bolt, and what flies off. */
+const PIECES: Readonly<Record<string, readonly [head: Piece, bit: Piece]>> = {
+  tongues: ["lump", "scrap"],
+  splinters: ["splinter", "splinter"],
+  fork: ["fork", "fork"],
+  crescents: ["crescent", "crescent"],
+  blades: ["blade", "blade"],
+  drops: ["drop", "drop"],
+  wisps: ["wisp", "wisp"],
+};
+type Piece = keyof typeof CUT;
+const piecesOf = (shape: string) => PIECES[shape] ?? (["scrap", "scrap"] as const);
+
+/** Something shot from one place to another. */
+export interface Flight {
+  from: Place;
+  to: Place;
+  /** How long it takes, in seconds. */
+  life: number;
+  tones: Tones;
+  /** The kind of magic, or an arrow. */
+  shape: string | "arrow";
+  /** 1: an ordinary spell; a plain shot is smaller, a heavy one larger. */
+  size: number;
+  /** Somebody is struck at the end of it. */
+  hits: boolean;
+}
+
+/** Help for somebody: light round whoever stands at `feet`. */
+export interface Aid {
+  /** Where they are now. */
+  feet: () => Spot;
+  height: number;
+  shape: string;
+  tones: Tones;
+  quiet: boolean;
+  /** It guards them: the pieces close round them instead of rising. */
+  closes: boolean;
+}
+
 /** How a blow is drawn. */
 export interface Blow {
   tones: Tones;
   heavy: boolean;
   /** A companion's: smaller than the player's own. */
   quiet: boolean;
+  /** A monster's: shorter and rougher. */
+  rough?: boolean;
 }
 
 export interface Spells {
@@ -66,6 +108,10 @@ export interface Spells {
   sweep(at: Spot, angle: number, reach: number, half: number, blow: Blow): void;
   /** A blow lands on somebody. */
   star(at: Place, blow: Blow): void;
+  /** Jaws close on a place. */
+  bite(at: Place, blow: Blow): void;
+  shoot(flight: Flight): void;
+  aid(aid: Aid): void;
   /** Moves all of it on and draws it. */
   draw(seconds: number): SpellLight | null;
 }
@@ -105,7 +151,25 @@ const LIT = [0.18, 0.42, 0.75, 1.15];
 /** A sweep and a star, drawing by drawing: how far each is worn away. */
 const SWEEP_HEAVY = [0, 0.45, 0.85];
 const SWEEP_LIGHT = [0, 0.7];
+const SWEEP_ROUGH = [0.14, 0.7];
 const STAR = [1, 0.62];
+/** The jaws of a bite, drawing by drawing: how far apart. */
+const JAWS = [0.42, 0.14, 0.1];
+/** Half the length of an ordinary bolt's head, in scene units. */
+const BOLT = 0.36;
+/** An arrow is this long; so is the streak behind it. */
+const ARROW = 0.95;
+/** Help, drawing by drawing: how tall and how wide its pieces are. */
+const RISE = [
+  [0.65, 1],
+  [1, 1],
+  [1.05, 0.7],
+  [1.1, 0.4],
+  [1.1, 0.18],
+] as const;
+
+const sheet = (s: { heavy: boolean; rough: boolean }): readonly number[] =>
+  s.rough ? SWEEP_ROUGH : s.heavy ? SWEEP_HEAVY : SWEEP_LIGHT;
 
 const fract = (v: number): number => v - Math.floor(v);
 /** Always the same number for the same seed. */
@@ -176,6 +240,7 @@ interface Bit {
   size: number;
   seed: number;
   tones: Tones;
+  piece?: Piece;
 }
 
 interface Held {
@@ -193,8 +258,12 @@ export function createSpells(time: IUniform<number>): Spells {
   let broken: Array<{ at: Place; ring: number; age: number; tones: Tones }> = [];
   let bursts: Burst[] = [];
   let bits: Bit[] = [];
-  let sweeps: Array<{ cut: Cutout; heavy: boolean; age: number }> = [];
+  let sweeps: Array<{ cut: Cutout; heavy: boolean; rough: boolean; age: number }> = [];
   let stars: Array<{ cut: Cutout; age: number }> = [];
+  let bites: Array<{ at: Place; size: number; turn: number; tones: Tones; age: number }> = [];
+  let flights: Array<Flight & { age: number }> = [];
+  let flares: Array<{ at: Place; size: number; tones: Tones; age: number }> = [];
+  let aids: Array<Aid & { age: number; seed: number }> = [];
   let clock = 0;
 
   const wayOf = (from: Spot, to: Spot): Spot => {
@@ -218,6 +287,132 @@ export function createSpells(time: IUniform<number>): Spells {
       seed: fract(lump.late * 31 + lump.size),
       tones,
     });
+  }
+
+  function flying(f: Flight & { age: number }, air: Cutout[]): void {
+    const way: Place = [f.to[0] - f.from[0], f.to[1] - f.from[1], f.to[2] - f.from[2]];
+    const far = Math.hypot(...way) || 1;
+    const [right, up] = onScreen(...way);
+    const turn = Math.atan2(-right, up);
+    const k = Math.min(1, f.age / f.life);
+    /** A place `behind` its tip, and off to the side. */
+    const along = (behind: number, off = 0): Place => {
+      const s = Math.max(0, k - behind / far);
+      return [
+        f.from[0] + way[0] * s - (way[2] / far) * off,
+        f.from[1] + way[1] * s,
+        f.from[2] + way[2] * s + (way[0] / far) * off,
+      ];
+    };
+    if (f.shape === "arrow") {
+      const long = ARROW * Math.hypot(right, up) * (1 / far);
+      air.push({
+        kind: "arrow",
+        at: along(ARROW),
+        wide: 0.085 * f.size,
+        high: Math.max(0.3, long),
+        turn,
+        seed: 0,
+        heat: 1,
+        tones: f.tones,
+      });
+      return;
+    }
+    const [head, bit] = piecesOf(f.shape);
+    const size = BOLT * f.size;
+    const beat = Math.floor(clock * TWOS);
+    for (let i = 3; i >= 1; i--) {
+      const behind = size * (0.7 + i * 1.15);
+      if (k * far < behind) continue;
+      const own = chance(i + beat * 0.37);
+      const small = size * (0.82 - 0.17 * i);
+      air.push({
+        kind: bit,
+        at: along(behind, (i % 2 ? 1 : -1) * size * (0.12 + 0.3 * own)),
+        wide: small * 0.62,
+        high: small,
+        turn: turn + (own - 0.5) * 0.9,
+        seed: fract(i * 0.37 + 0.11),
+        heat: 0,
+        tones: f.tones,
+      });
+    }
+    air.push({
+      kind: head,
+      at: along(0),
+      wide: size * (head === "blade" ? 0.36 : 0.74),
+      high: size * (head === "blade" ? 1.35 : 1),
+      // A burning lump falls head down.
+      turn: head === "lump" ? turn + Math.PI : turn,
+      seed: 0.4,
+      heat: 1,
+      tones: f.tones,
+    });
+  }
+
+  /** A bolt lands: a pale star for a moment, and a few pieces thrown on past it. */
+  function landing(f: Flight): void {
+    if (f.shape === "arrow") {
+      if (f.hits) flares.push({ at: f.to, size: 0.34 * f.size, tones: f.tones, age: 0 });
+      return;
+    }
+    const [, bit] = piecesOf(f.shape);
+    const far = Math.hypot(f.to[0] - f.from[0], f.to[2] - f.from[2]) || 1;
+    const way = [(f.to[0] - f.from[0]) / far, (f.to[2] - f.from[2]) / far] as const;
+    const size = f.size * (f.hits ? 1 : 0.6);
+    flares.push({ at: f.to, size: 0.5 * size, tones: f.tones, age: 0 });
+    if (f.shape === "crescents") broken.push({ at: f.to, ring: 1, age: 0, tones: f.tones });
+    const count = f.size < 1 ? 4 : 6;
+    for (let i = 0; i < count; i++) {
+      const side = (i / (count - 1)) * 2 - 1;
+      const out = side * (2.6 + Math.random() * 1.4);
+      bits.push({
+        from: f.to,
+        speed: [
+          RIGHT[0] * out + way[0] * 1.8,
+          (1 - Math.abs(side)) * 3.4 + Math.random() * 1.6 - 0.4,
+          RIGHT[1] * out + way[1] * 1.8,
+        ],
+        to: null,
+        age: 0,
+        life: 0.22 + Math.random() * 0.14,
+        size: (0.13 + 0.13 * Math.random()) * size,
+        seed: Math.random(),
+        tones: f.tones,
+        piece: bit,
+      });
+    }
+  }
+
+  function aiding(a: Aid & { age: number; seed: number }, air: Cutout[]): void {
+    const drawing = RISE[Math.floor(a.age * TWOS + 1e-6)];
+    if (!drawing) return;
+    const [tall, wide] = drawing;
+    const [, piece] = piecesOf(a.shape);
+    const feet = a.feet();
+    const count = a.closes ? 4 : 3;
+    for (let i = 0; i < count; i++) {
+      const own = chance(a.seed + i);
+      const side = (i / (count - 1)) * 2 - 1;
+      // Behind whoever is helped, so that they stay in sight; a guard closes in from the sides.
+      const near = a.closes ? 1.15 - 0.55 * Math.min(1, a.age / 0.17) : 0.62;
+      const back = a.closes ? 0.25 * (1 - Math.abs(side)) : 0.55;
+      const high = a.height * (a.closes ? 0.34 : i === 1 ? 0.62 : 0.36 + 0.12 * own) * tall;
+      air.push({
+        kind: piece,
+        at: [
+          feet[0] + RIGHT[0] * (side * near + 0.1 * (own - 0.5)) + RIGHT[1] * back,
+          a.closes ? a.height * 0.5 : high * 0.9,
+          feet[1] + RIGHT[1] * (side * near + 0.1 * (own - 0.5)) - RIGHT[0] * back,
+        ],
+        wide: 0.17 * wide * (a.quiet ? 0.8 : 1) * (0.8 + 0.4 * own),
+        high,
+        turn: a.closes ? side * 0.16 : 0,
+        seed: own,
+        heat: a.age < 0.17 ? 1 : 0,
+        tones: a.tones,
+      });
+    }
   }
 
   function gathering(h: Held, seconds: number, air: Cutout[]): SpellLight {
@@ -396,18 +591,19 @@ export function createSpells(time: IUniform<number>): Spells {
       }
     },
 
-    sweep([x, z], angle, reach, half, { tones, heavy, quiet }) {
-      const size = quiet ? 0.7 : 1;
+    sweep([x, z], angle, reach, half, { tones, heavy, quiet, rough = false }) {
+      const size = rough ? 1.05 : quiet ? 0.7 : 1;
       sweeps.push({
         heavy: heavy && !quiet,
+        rough,
         age: 0,
         cut: {
           kind: "sweep",
           at: [x, 0.95, z],
-          wide: reach * (heavy ? 0.92 : 0.82) * (quiet ? 0.85 : 1),
+          wide: reach * (heavy ? 0.92 : 0.82) * (rough ? 0.8 : quiet ? 0.85 : 1),
           high: 0.28,
           turn: angle,
-          half: half * 0.92,
+          half: half * (rough ? 0.75 : 0.92),
           drawn: (heavy ? 0.36 : 0.24) * size,
           seed: Math.random(),
           heat: 1,
@@ -431,6 +627,39 @@ export function createSpells(time: IUniform<number>): Spells {
           tones,
         },
       });
+    },
+
+    bite(at, { tones, heavy, quiet }) {
+      const size = (heavy ? 0.5 : 0.4) * (quiet ? 0.8 : 1);
+      bites.push({ at, size, turn: (Math.random() - 0.5) * 0.7, tones, age: 0 });
+    },
+
+    shoot(flight) {
+      flights.push({ ...flight, age: 0 });
+    },
+
+    aid(aid) {
+      aids.push({ ...aid, age: 0, seed: Math.random() });
+      const { height } = aid;
+      const feet = aid.feet();
+      for (let i = aid.closes ? 0 : aid.quiet ? 4 : 6; i > 0; i--) {
+        const side = Math.random() * 1.5 - 0.75;
+        bits.push({
+          from: [
+            feet[0] + RIGHT[0] * side + RIGHT[1] * 0.4,
+            height * (0.75 + 0.35 * Math.random()),
+            feet[1] + RIGHT[1] * side - RIGHT[0] * 0.4,
+          ],
+          // Petals sink.
+          speed: [RIGHT[0] * side * 0.5, -1.3 - Math.random() * 0.6, RIGHT[1] * side * 0.5],
+          to: null,
+          age: -0.08 - Math.random() * 0.15,
+          life: 0.5 + Math.random() * 0.2,
+          size: 0.1 + 0.05 * Math.random(),
+          seed: Math.random(),
+          tones: aid.tones,
+        });
+      }
     },
 
     draw(seconds) {
@@ -471,6 +700,65 @@ export function createSpells(time: IUniform<number>): Spells {
         });
         return b.age < RING_BREAKS;
       });
+      flights = flights.filter((f) => {
+        f.age += seconds;
+        if (f.age < f.life) {
+          flying(f, air);
+          return true;
+        }
+        landing(f);
+        return false;
+      });
+      flares = flares.filter((f) => {
+        const size = STAR[Math.floor(f.age * TWOS + 1e-6)];
+        f.age += seconds;
+        if (size === undefined) return false;
+        const { at, tones } = f;
+        const heat = size === 1 ? 1 : 0;
+        air.push({
+          kind: "star",
+          at,
+          wide: f.size * size,
+          high: f.size * size,
+          turn: 0.3,
+          seed: 0,
+          heat,
+          tones,
+        });
+        const power = 0.24 * size * f.size;
+        shine({ at, color: tones.color, core: tones.core, power, glow: 0, reach: 1 });
+        return true;
+      });
+      bites = bites.filter((b) => {
+        const apart = JAWS[Math.floor(b.age * TWOS + 1e-6)];
+        b.age += seconds;
+        if (apart === undefined) return false;
+        for (const side of [1, -1]) {
+          const off = side * apart;
+          const turn = b.turn + (side < 0 ? Math.PI : 0);
+          const small = b.size * (apart === JAWS[2] ? 0.7 : 1);
+          air.push({
+            kind: "crescent",
+            at: [
+              b.at[0] - RIGHT[0] * Math.sin(b.turn) * off,
+              b.at[1] + (Math.cos(b.turn) * off) / Math.cos(ELEVATION),
+              b.at[2] - RIGHT[1] * Math.sin(b.turn) * off,
+            ],
+            wide: small,
+            high: small * 0.7,
+            turn,
+            seed: 0,
+            heat: apart === JAWS[2] ? 0 : 1,
+            tones: b.tones,
+          });
+        }
+        return true;
+      });
+      aids = aids.filter((a) => {
+        aiding(a, air);
+        a.age += seconds;
+        return a.age < RISE.length / TWOS;
+      });
       bursts = bursts.filter((b) => {
         shine(bursting(b, air, floor));
         b.age += seconds;
@@ -499,7 +787,7 @@ export function createSpells(time: IUniform<number>): Spells {
           : onScreen(...speed);
         const size = b.size * (end ? 1 - 0.5 * k : 1 - k * k);
         air.push({
-          kind: "scrap",
+          kind: b.piece ?? "scrap",
           at,
           wide: size * 0.75,
           high: size * 1.25,
@@ -513,7 +801,7 @@ export function createSpells(time: IUniform<number>): Spells {
       });
       sweeps = sweeps.filter((s) => {
         const drawing = Math.floor(s.age * TWOS + 1e-6);
-        const torn = s.age < 0.2 ? (s.heavy ? SWEEP_HEAVY : SWEEP_LIGHT)[drawing] : undefined;
+        const torn = s.age < 0.2 ? sheet(s)[drawing] : undefined;
         s.age += seconds;
         if (torn === undefined) return false;
         air.push({ ...s.cut, torn, heat: drawing === 0 ? 1 : 0 });

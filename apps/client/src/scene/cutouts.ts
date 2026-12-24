@@ -26,7 +26,22 @@ export interface Tones {
 }
 
 /** What a cut-out is, as the shaders number them. */
-export const CUT = { crown: 0, lump: 1, scrap: 2, ring: 3, sweep: 4, star: 5 } as const;
+export const CUT = {
+  crown: 0,
+  lump: 1,
+  scrap: 2,
+  ring: 3,
+  sweep: 4,
+  star: 5,
+  // What bolts are made of: each points up where it is not turned.
+  crescent: 6,
+  splinter: 7,
+  fork: 8,
+  drop: 9,
+  wisp: 10,
+  blade: 11,
+  arrow: 12,
+} as const;
 
 export interface Cutout {
   kind: keyof typeof CUT;
@@ -219,6 +234,69 @@ export function createCutouts(time: IUniform<number>): Cutouts {
             shape = inside(d);
             mid = inside(d * 1.5);
             pale = inside(d * mix(9.0, 2.1, heat));
+          } else if (vKind > 11.5) {
+            // An arrow in the upper half, the streak behind it in the lower.
+            float x = abs(p.x), y = p.y;
+            float shaft = y < 0.0 || y > 0.8 ? 9.0 : x / 0.2;
+            float tip = y < 0.7 || y > 1.0 ? 9.0 : x / (0.75 * (1.0 - y) / 0.3 + 0.001);
+            float vane = y < 0.02 || y > 0.24 ? 9.0 : x / (0.7 * (1.0 - 0.6 * (y - 0.02) / 0.22));
+            float streak = y > 0.0 || y < -1.0 ? 9.0 : x / (0.34 * (1.0 + y) + 0.001);
+            shape = inside(min(min(shaft, tip), min(vane, streak)));
+            mid = inside(min(min(tip * 1.3, vane * 1.35), streak));
+            pale = inside(min(tip * 1.9, streak * mix(9.0, 1.0, heat)));
+          } else if (vKind > 10.5) {
+            // An upright blade of light.
+            float y = clamp(abs(p.y), 0.0, 1.0);
+            float d = abs(p.y) > 1.0 ? 9.0 : abs(p.x) / (0.95 * pow(1.0 - y, 0.8) + 0.001);
+            shape = inside(d);
+            mid = inside(d * 1.45);
+            pale = inside(d * mix(9.0, 2.5, heat));
+          } else if (vKind > 9.5) {
+            // A ragged wisp: a head, and a tail that curls in.
+            float side = chance(seed * 7.7) < 0.5 ? -1.0 : 1.0;
+            float u = clamp((0.45 - p.y) / 1.45, 0.0, 1.0);
+            float rag = 0.75 + 0.5 * abs(fract(u * 3.0 - t * 3.0 + seed) - 0.5);
+            float x = p.x - side * (0.75 * u * u - 0.35 * u) - side * 0.08;
+            float tail = p.y > 0.45 || p.y < -1.0 ? 9.0 : abs(x) / (0.44 * pow(1.0 - u, 0.8) * rag + 0.001);
+            float head = length(p - vec2(side * 0.08, 0.45)) / 0.46;
+            shape = inside(min(head, tail));
+            mid = inside(min(head * 1.35, tail * 1.8));
+            pale = inside(head * mix(9.0, 2.2, heat));
+          } else if (vKind > 8.5) {
+            // A heavy drop, its tail behind it.
+            vec2 q = p - vec2(0.0, 0.42);
+            float tail = p.y > 0.42 || p.y < -1.0 ? 9.0 : abs(p.x) / (0.5 * pow((p.y + 1.0) / 1.42, 1.3) + 0.001);
+            float d = min(length(q) / 0.5, tail);
+            shape = inside(d);
+            mid = inside(min(length(q) / 0.5 * 1.35, tail * 1.9));
+            pale = inside(length(q - vec2(-0.12, 0.12)) / 0.5 * mix(9.0, 2.6, heat));
+          } else if (vKind > 7.5) {
+            // One thick forked line: straight pieces, kinks, no curves. Another at every drawing.
+            float own = floor(chance(seed + t) * 4.0) * 0.25;
+            float zig = (abs(fract(p.y * 0.95 + own) - 0.5) * 4.0 - 1.0) * 0.36;
+            float y = abs(p.y);
+            float line = y > 1.0 ? 9.0 : abs(p.x - zig * (1.0 - y * 0.6)) / (0.24 * (1.0 - y * 0.75));
+            float v = 0.2 - p.y;
+            float arm = v < 0.0 || v > 0.75 ? 9.0 : abs(p.x - (own < 0.5 ? 1.0 : -1.0) * v * 1.1) / (0.17 * (1.0 - v / 0.75) + 0.001);
+            float d = min(line, arm);
+            shape = inside(d);
+            mid = inside(d * 1.5);
+            pale = inside(line * mix(9.0, 2.4, heat));
+          } else if (vKind > 6.5) {
+            // A splinter: straight edges, and one of its two faces in the light.
+            float y = p.y;
+            float wide = y > 0.3 ? (1.0 - y) / 0.7 : (y + 1.0) / 1.3;
+            float x = p.x - 0.14 * (chance(seed * 3.3) - 0.5) * (1.0 - y);
+            float d = abs(y) > 1.0 ? 9.0 : abs(x) / (0.72 * wide + 0.001);
+            shape = inside(d);
+            mid = inside(d * 1.4);
+            pale = inside(d * 1.4) * step(x, 0.0) * step(0.5, heat);
+          } else if (vKind > 5.5) {
+            // A crescent, its back to the front.
+            float back = length(p) / 0.98, hollow = length(p + vec2(0.0, 0.52)) / 0.92;
+            shape = inside(back) * (1.0 - inside(hollow));
+            mid = inside(back * 1.09) * (1.0 - inside(hollow / 1.1));
+            pale = inside(back * 1.2) * (1.0 - inside(hollow / 1.24)) * step(0.5, heat);
           } else if (vKind > 4.5) {
             // A star of four points where a blow lands.
             vec2 a = abs(p);

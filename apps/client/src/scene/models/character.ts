@@ -165,7 +165,7 @@ function dress(
   look: KitLook | null,
 ): Material[] {
   const made: Material[] = [];
-  const { tint, fade, flat } = shared;
+  const { fade, flat } = shared;
   const meshes: SkinnedMesh[] = [];
   vrm.scene.traverse((o) => {
     if (o instanceof SkinnedMesh) meshes.push(o);
@@ -186,7 +186,7 @@ function dress(
         // Eyes and brows are flat: drawn twice, their shader would be looked up again each time.
         forceSinglePass: true,
       }),
-      { tint, fade, flat, cel },
+      { fade, flat, cel },
     );
     mesh.material = body;
     mesh.castShadow = !paint;
@@ -251,7 +251,7 @@ function dress(
         side: BackSide,
         alphaTest: cut,
       }),
-      { tint: { value: new Vector4(0, 0, 0, 0) }, fade, outline: true, cel },
+      { fade, outline: true, cel },
     );
     made.push(line);
     const { _hull: own, normal } = mesh.geometry.attributes;

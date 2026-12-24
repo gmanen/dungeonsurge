@@ -72,6 +72,24 @@
     "edge": "#6b5a4c"
   },
   {
+    "id": "worn-steel",
+    "name": "Worn steel and bone",
+    "about": "What monsters strike with: the same sweep, shorter and rougher.",
+    "shape": "sweep",
+    "core": "#e6dcc4",
+    "color": "#9b9a98",
+    "edge": "#443e3a"
+  },
+  {
+    "id": "fangs",
+    "name": "Fangs",
+    "about": "Two short curves that close on each other.",
+    "shape": "bite",
+    "core": "#f0e7d0",
+    "color": "#c0b294",
+    "edge": "#4a4036"
+  },
+  {
     "id": "stone",
     "name": "Stone and weight",
     "about": "Dust in two or three rounded lumps, and chips of slab.",
