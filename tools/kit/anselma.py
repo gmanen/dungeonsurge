@@ -1,7 +1,7 @@
 """Mother Anselma, healer: she has closed more wounds than most knights have made.
 
-An ivory robe to the ankles with wide sleeves, a band of old rose down its front; over it a short cape in the same rose
-that a silver brooch really closes. A plain silver circlet, grey hair in a bun. Her orb rests in a ring at the belt.
+A robe of stone grey to the ankles with wide sleeves, a band of old rose down its front; over it a cape in the same rose, long
+behind, that a silver brooch really closes. A plain silver circlet, grey hair in a bun. Her orb rests in a ring at the belt.
 """
 
 import math
@@ -17,7 +17,7 @@ from odo import BELT, FOLDS, HEM, skirt_at
 from outfits import D, Suit, boots, legs, weave
 from tomas import loop
 
-IVORY, IVORY_DARK = "#b9ae99", "#8a7e69"
+IVORY, IVORY_DARK = "#a09b96", "#736e6b"
 ROSE, ROSE_DARK = "#78585a", "#543b3f"
 GOLD, GOLD_DARK = "#97804f", "#5f4b30"
 SILVER, SILVER_LOW, STONE = "#a3a9ae", "#6f767d", "#c3ccd4"
@@ -170,16 +170,16 @@ def cape(s):
     lo = 2.5 + 23 * tt**1.25
     aa = lo + uu * (360 - 2 * lo)
     far = np.minimum(aa, 360 - aa)
-    long = curve([0, 25, 50, 90, 130, 180], [0.215, 0.235, 0.262, 0.285, 0.290, 0.292])(far)
+    long = curve([0, 25, 50, 90, 130, 180], [0.215, 0.240, 0.272, 0.310, 0.440, 0.560])(far)
     d = tt * long
     shape = curve(
-        [0, 0.015, 0.035, 0.065, 0.11, 0.17, 0.25, 0.34],
-        [[0.092, 0.088, 0.090], [0.124, 0.104, 0.108], [0.174, 0.132, 0.126], [0.220, 0.156, 0.143], [0.246, 0.171, 0.156], [0.261, 0.178, 0.167], [0.274, 0.184, 0.178], [0.283, 0.188, 0.188]],
+        [0, 0.015, 0.035, 0.065, 0.11, 0.17, 0.25, 0.34, 0.45, 0.57],
+        [[0.092, 0.088, 0.090], [0.124, 0.104, 0.108], [0.174, 0.132, 0.126], [0.220, 0.156, 0.143], [0.246, 0.171, 0.156], [0.261, 0.178, 0.167], [0.274, 0.184, 0.178], [0.283, 0.188, 0.188], [0.292, 0.195, 0.205], [0.300, 0.200, 0.228]],
     )(d)
     f = 0.010 * smooth(0.15, 0.95, tt) * (np.cos(aa * D * 8 + 0.8 * tt) + 0.35 * np.cos(aa * D * 13 + 1))
     x, z = ring(aa * D, shape[..., 0] + f, shape[..., 1] + f, shape[..., 2] + f, 2.25)
     q = np.stack([x, 1.418 - d, z - 0.010], -1)
-    p = s.patch(1500, 470, ROSE)
+    p = s.patch(1500, 700, ROSE)
     weave(p, 13, 0.018)
     valleys = [((180 * (2 * k + 1) - 0.4 / D) / 8 % 360 - 20) / 320 for k in range(8)]
     valleys = [v for v in valleys if 0.05 < v < 0.95]
@@ -193,7 +193,8 @@ def cape(s):
         b = np.abs(np.degrees(np.arctan2(v[:, 0], v[:, 2] + 0.010)))
         w = smooth(0.10, 0.20, np.abs(v[:, 0])) * smooth(1.40, 1.30, v[:, 1]) * smooth(155, 112, b) * smooth(20, 52, b)
         left = v[:, 0] > 0
-        return {share: w * left, share.replace("left", "right"): w * ~left, "chest": 1 - w}
+        low = 0.5 * smooth(1.15, 0.95, v[:, 1]) * (1 - w)  # the long back part goes half with the hips
+        return {share: w * left, share.replace("left", "right"): w * ~left, "chest": 1 - w - low, "hips": low}
 
     s.part.sheet(q, 0.007, p, near, away=np.stack([t * 0, q[..., 1].mean(1), t * 0 - 0.02], 1), lining_patch=s.plain(ROSE_DARK))
     # Its collar stands, and falls outwards.
