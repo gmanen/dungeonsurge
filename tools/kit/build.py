@@ -19,6 +19,8 @@ import tempfile
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
+import numpy as np
+
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent.parent / "apps/client/public/characters/people.glb"
 ALONE = ("thessaly", "corvin", "maren", "hale", "rhosyn", "brakk", "dorn", "finch", "odo", "quill", "isolde", "elin", "orwen", "pim", "wren", "ilse", "rurik", "tomas", "aldric", "ysolt", "veska", "anselma", "shade")
@@ -89,6 +91,18 @@ def built(every, asked):
     return [pickle.loads(file(n).read_bytes()) for n in every]
 
 
+def chest(entry, build):
+    """The profile of a face goes on below its chin, for the beard; the skin of the breast stays where the clothes expect it."""
+    import body
+
+    p = np.array(entry.mesh[0], float)
+    aim = build(p, worn=True)[:, 2]
+    below = body.smooth(-0.025, -0.050, p[:, 1] - body.CHIN)
+    for _ in range(20):
+        p[:, 2] += 0.6 * below * (aim - build(p)[:, 2])
+    entry.mesh = (p.astype(entry.mesh[0].dtype), *entry.mesh[1:])
+
+
 def main(asked):
     import faces
     from pack import COLLIDERS, write
@@ -120,6 +134,8 @@ def main(asked):
     entries = built(every, asked)
     if who:
         one.bare(entries[0])
+        if faces.beheld(who):
+            chest(entries[0], one.build)
     write(out, entries, build, colliders=[*COLLIDERS, *getattr(one, "PADDING", ())] if who else COLLIDERS)
 
 

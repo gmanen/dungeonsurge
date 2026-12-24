@@ -978,3 +978,14 @@ One set of bones (`tools/kit/bones.py`) carries three monsters; what they wear (
 - **Eyes jump, they never glide.** They stay for one to four seconds, go back to the middle often, and half of the longer jumps go with a blink.
 - **Paint on skin counts as 3 mm nearer than it is** (`laidOn` in `scene/cel.ts`). Skin and paint do not bend at the same points, and on the nose the skin came through in steps.
 - **Two heads, one source.** `tools/kit/build.py <who>` writes both. At the game's distance neither sparkles more than the head before; what the near one adds only shows from near.
+
+## Eyes, moods and hair for everybody
+
+- **Every pair of eyes is its own drawing** (`EYES` with `"deep"` in `tools/kit/faces.py`): the line of the upper lid says who somebody is. Rising outwards is proud or cool, hanging outwards tired or kind, level sworn to something. The upper lid covers a fifth to a quarter of the iris, the lower one touches it, white shows on both sides.
+- **Nobody is angry in the same way.** Clenched teeth, lips pressed together, teeth bared on one side, a shout: `EFFORT` gives each person one of the four. The same strip of teeth on every face looks like a stamp.
+- **Hair is light on some locks and dark on others, not on each lock.** `Hair.drawn(base, step, lift)`: a base of 180 to 186, 8 less a step and 24 to 30 more for the light locks. Over about 210 a dye turns pale. Black hair takes far less, 194, 6 and 15, or it goes grey; so does very long pale hair, 186, 4 and 16, or it flickers while walking.
+- **A few narrow locks over the joins** break the row of broad ones: three or four in a fringe, five behind. Short hair at a shaved side is many thin wisps in the dark tones; wide ones look like leaves.
+- **`Hair.front()` is for heads with a fringe.** On an open forehead it makes bangs, and it turns a spiky fringe into a comb.
+- **A full beard is two rows of tapering locks** over a ground that follows the jaw's own edge to the throat. A flat strip under the jaw shows from the side. The upper row is light, the lower one dark: mixed, the tones look like tiles. No shine on it.
+- **What changes a head must end at the neck.** The profile once pushed the breast forward too, and skin came through three collars (`chest` in `tools/kit/build.py`). Look at every throat from four sides after a change to `heads.py`.
+- **Measure flicker, do not guess it:** sixty frames of walking at the game's camera, and count the pixels that jump and come straight back, before and after.

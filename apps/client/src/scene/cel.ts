@@ -393,6 +393,11 @@ export function hairShadow(material: MeshBasicMaterial): void {
       "#include <map_fragment>",
       "diffuseColor.a *= texture2D(map, vMapUv).a;",
     );
+    // Where hair shines its picture is thinner, and that would go into the canvas as a pale dash.
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <alphatest_fragment>",
+      "#include <alphatest_fragment>\ndiffuseColor.a = 1.0;",
+    );
   };
-  material.customProgramCacheKey = () => "ds-hair-shadow";
+  material.customProgramCacheKey = () => "ds-hair-shadow-2";
 }

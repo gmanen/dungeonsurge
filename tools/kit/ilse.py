@@ -288,7 +288,7 @@ def outfit():
 
 def hair():
     """Parted in the middle, combed close to the head and tied low; the long tail lies over her right shoulder."""
-    h = Hair("hair:ilse", 7, round=0.34, ring=0.176).cap(0.005, line=hairline).planes((214, 205, 192, 178))
+    h = Hair("hair:ilse", 7, ring=0.176, cap=0.78).cap(0.005, line=hairline).drawn(184, 7, lift=24)
     tie = np.array([-0.020, CHIN + 0.036, -0.104])
     how = dict(raw=True, root=0.50, belly=0.45, tip=0.40, thick=0.30, cup=0.28, fine=1.9, n=18, sides=8)
     for m in (-1, 1):
@@ -337,5 +337,15 @@ def hair():
         h.blade([(m * 66, 0.130, 0.012), (m * 78, 0.090, 0.022), (m * 80, 0.040, 0.026), (m * 78, end + 0.002, 0.026)], 0.0075, n=18, skin=1, **{**front, "sides": 5})
     h.blade([(1, 0.212, 0.005), (4, 0.200, 0.027), (12, 0.168, 0.032), (13, 0.128, 0.026)], 0.0115, n=20, skin=1, **front)
     h.blade([(-1, 0.210, 0.005), (-5, 0.198, 0.027), (-9, 0.172, 0.031), (-15, 0.142, 0.026)], 0.0085, n=18, skin=2, **front)
+    # Short ones past the edge of the scalp, which would show as a band beside the parting.
+    for a_, long, wd, bend, skin in ((-25, 0.022, 0.0110, -9, 1), (-15, 0.014, 0.0110, -7, 2), (-7, 0.024, 0.0120, -6, 0), (2, 0.013, 0.0100, -5, 1), (20, 0.016, 0.0100, 7, 0), (27, 0.022, 0.0100, 8, 2)):
+        low = float(hairline(abs(a_)))
+        h.blade([(a_ * 0.25, 0.214, 0.006), (a_ * 0.65, 0.203, 0.016), (a_, low + 0.010, 0.018), (a_ + bend, low - long, 0.010)], wd, n=16, root=0.60, belly=0.50, thick=0.30, cup=0.22, skin=skin, fine=1.3, sides=6)
     h.wisps([(-52, 0.024), (-34, 0.022), (34, 0.022), (52, 0.026)], hairline, lean=6)
+    h.points(most=0.022).loose([
+        ([(-8, 0.206, 0.028), (-24, 0.186, 0.036), (-38, 0.140, 0.036), (-44, 0.100, 0.034)], 0.8),
+        ([(56, 0.176, 0.032), (72, 0.112, 0.034), (76, 0.056, 0.036), (70, 0.004, 0.040)], 0.8),
+        ([(-60, 0.174, 0.032), (-74, 0.110, 0.034), (-78, 0.054, 0.036), (-72, 0.000, 0.040)], 0.8),
+        ([(150, 0.060, 0.012), (146, 0.028, 0.022), (134, -0.004, 0.036)], 0.8),
+    ], past="woman")
     return h
