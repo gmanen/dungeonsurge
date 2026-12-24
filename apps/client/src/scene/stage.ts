@@ -200,8 +200,8 @@ const QUALITIES: readonly Quality[] = [
     figures: "short",
   },
   {
-    ratio: 0.55,
-    least: 0.45e6,
+    ratio: 0.52,
+    least: 0.4e6,
     shadows: 0,
     lights: 2,
     casting: 0,
@@ -421,6 +421,7 @@ export function createStage(): Stage {
     thrift.figures = q.figures === "short";
     thrift.shadows = q.figures !== "whole";
     if (surfaces) surfaces.surfaces.deep.value = q.deep ? 1 : 0;
+    shaft.fine.value = q.deep ? 1 : 0;
     // The shaders are made for a number of lights: it changes only here.
     if (level < QUALITIES.length - 1) scene.add(spark);
     else spark.removeFromParent();
@@ -896,7 +897,7 @@ export function createStage(): Stage {
       ratio: renderer.getPixelRatio(),
     };
     // Whoever reads or sits by the fire just now still shows their face.
-    const lower = f.holdHeadUp();
+    const unpose = f.poseForPortrait();
     for (const o of hidden) o.visible = false;
     for (const { light } of lamps) light.intensity = 0;
     scene.background = faceGround;
@@ -913,7 +914,7 @@ export function createStage(): Stage {
     renderer.setScissor(0, 0, side, side);
     renderer.setScissorTest(true);
     renderer.render(scene, faceCamera);
-    lower();
+    unpose();
 
     const picture = document.createElement("canvas");
     picture.width = picture.height = size;

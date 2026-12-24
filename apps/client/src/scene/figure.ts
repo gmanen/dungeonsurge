@@ -117,8 +117,11 @@ export interface Figure {
   torch(out: Vector3): Vector3 | null;
   /** The middle of its head, in the scene, and which way it looks (as `rotation.y`); null when it has none. */
   head(): { at: Vector3; turn: number } | null;
-  /** Holds its head up, looking straight ahead, until the function it gives back is called. */
-  holdHeadUp(): () => void;
+  /**
+   * Holds its head up, looking straight ahead, with its torch out of sight (its
+   * flame is drawn elsewhere), until the function it gives back is called.
+   */
+  poseForPortrait(): () => void;
   /** Where its magic gathers: the orb over its palm, or its raised hand. Null when it has none. */
   magic(out: Vector3): Vector3 | null;
   /** Its height in world pixels, for what is written over it. */
@@ -697,7 +700,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       return { at: b.getWorldPosition(new Vector3()), turn: Math.atan2(ahead.x, ahead.z) };
     },
 
-    holdHeadUp() {
+    poseForPortrait() {
       const b = bone("head");
       const facing = this.head();
       if (!b?.parent || !facing) return () => {};
@@ -706,7 +709,9 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       b.quaternion.setFromEuler(new Euler(0, facing.turn, 0)).premultiply(neck);
       // A loaded model has bones of its own, which follow these.
       rig.sync?.(0, false, null);
+      if (torch) torch.visible = false;
       return () => {
+        if (torch) torch.visible = true;
         b.quaternion.copy(was);
         rig.sync?.(0, false, mood);
       };
