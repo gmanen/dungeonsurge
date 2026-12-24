@@ -16,10 +16,11 @@ from hair import Hair, scalp
 from mesh import curve, smooth, spline, unit
 from outfits import D, Suit, boots, ease, legs, weave
 
-ROBE, ROBE_DARK, NIGHT, SASH, SILVER = "#5b677e", "#3c4660", "#27304f", "#93cfc9", "#c6ced8"
-FEATHER = ("#9a9997", "#858584", "#6f7072")  # the higher rows are lighter
-UNDER, BOOT, COPPER = "#363848", "#2e2a33", "#b5683f"
+ROBE, ROBE_DARK, NIGHT, SASH, SILVER = "#69717d", "#454c59", "#2b3142", "#93cfc9", "#c6ced8"
+FEATHER = ("#aaa9a5", "#8b8b8b", "#6f7075", "#56585f")  # four rows, each a step darker than the one above
+UNDER, BOOT, COPPER = "#3b3d46", "#2e2a33", "#c9622f"
 INK = (0.46, 0.44, 0.54)
+LINING = "#6c7484"  # always in shade: painted dark slate it would look black
 WAIST = 1.055
 TALL, UP = 1.11, 0.1045
 FACE = 1.447
@@ -117,22 +118,32 @@ def body(s):
 
 
 def plume(s, colour, seed):
-    """One feather's picture: a quill, one half in shade, a dark tip with a ragged edge, a few slits."""
+    """One feather's picture: a quill, one half in shade, a tip that darkens in one clean slant, two or three barbs."""
     rng = np.random.default_rng(seed)
-    p = s.patch(150, 420, colour)
-    p.shade(lambda u, v: 1.10 - 0.16 * v)
-    tone(p, [[(0, 0), (0.49, 0), (0.52, 1), (0, 1)]], (0.80, 0.80, 0.84))
-    edge = [(u, 0.66 + 0.08 * (k % 2) + rng.uniform(-0.02, 0.02) + 0.10 * abs(u - 0.5)) for k, u in enumerate(np.linspace(0, 1, 9))]
-    tone(p, [[*edge, (1, 1), (0, 1)]], (0.58, 0.60, 0.70))
+    p = s.patch(120, 520, colour)
+    p.shade(lambda u, v: 1.06 - 0.10 * v)
+    tone(p, [[(0, 0), (0.48, 0), (0.52, 1), (0, 1)]], (0.80, 0.80, 0.85))
+    tone(p, [[(0, 0.70), (0.5, 0.80), (1, 0.68), (1, 1), (0, 1)]], (0.74, 0.75, 0.82))
     lines = []
-    for k in range(6):
-        v = 0.16 + 0.13 * k + rng.uniform(-0.03, 0.03)
-        m = 1 if rng.random() < 0.55 else -1
-        lines.append([(0.5 + m * 0.04, v), (0.5 + m * 0.24, v + 0.045), (0.5 + m * 0.5, v + 0.13)])
-    pen(p, lines, 7, INK)
-    p.line([(0.5, 0), (0.505, 0.5), (0.52, 0.95)], 0.045, "#8f94a6")
-    pen(p, [[(0.545, 0.02), (0.55, 0.5), (0.55, 0.92)]], 5, INK)
+    for k in range(3):
+        v, m = 0.34 + 0.17 * k + rng.uniform(-0.04, 0.04), 1 if (k + seed) % 2 else -1
+        lines.append([(0.5 + m * 0.06, v), (0.5 + m * 0.26, v + 0.07), (0.5 + m * 0.5, v + 0.17)])
+    pen(p, lines, 4, (0.62, 0.61, 0.68))
+    pen(p, [[(0.5, 0.0), (0.505, 0.5), (0.52, 0.97)]], 6, INK)
     return p
+
+
+def narrowed(q, low, back):
+    """The cloth under the feathers: it ends above their tips and draws back from the opening, so that it never shows."""
+    rows, cols = q.shape[:2]
+    out = []
+    for t in np.linspace(0, 1, rows):
+        r = min(t * low * (rows - 1), rows - 1.001)
+        i = int(r)
+        row = q[i] * (1 - r + i) + q[i + 1] * (r - i)
+        e = back * smooth(0.0, 0.5, t)
+        out.append(np.stack([np.interp(np.linspace(e, 1 - e, cols), np.linspace(0, 1, cols), row[:, k]) for k in range(3)], -1))
+    return np.stack(out)
 
 
 def feathers(s, q, weights, rows, dark):
@@ -156,16 +167,17 @@ def feathers(s, q, weights, rows, dark):
 
     # Where a feather is wide, and where its edge is torn: once on either side.
     t = np.array([0, 0.10, 0.25, 0.42, 0.58, 0.62, 0.74, 0.82, 0.86, 0.94, 1.0])
-    left = np.array([0.55, 0.80, 0.97, 1.0, 0.90, 0.68, 0.56, 0.42, 0.30, 0.13, 0.0])
-    right = np.array([0.55, 0.80, 0.97, 1.0, 0.86, 0.80, 0.62, 0.50, 0.28, 0.12, 0.0])
+    left = np.array([0.55, 0.78, 0.94, 1.0, 0.94, 0.80, 0.68, 0.50, 0.40, 0.17, 0.0])
+    right = np.array([0.55, 0.78, 0.94, 1.0, 0.95, 0.92, 0.72, 0.55, 0.42, 0.18, 0.0])
     across = np.array([-1, -0.5, 0, 0.5, 1.0])
     rng = np.random.default_rng(len(rows) * 7 + c_)
     for k, (v0, length, half, count, off, lift, looks) in enumerate(rows):
         for i, u0 in enumerate(np.linspace(0.02, 0.98, count) if k % 2 == 0 else np.linspace(0.055, 0.945, count)):
             size = rng.uniform(0.90, 1.10)
-            # The outer ones lean outwards, none quite like its neighbour.
-            lean = (rng.uniform(-0.018, 0.018) + 0.012 * (u0 - 0.5)) * length / 0.3
-            u, v = u0 + lean * t, v0 + rng.uniform(-0.012, 0.012) + length * size * t / long
+            # Beside the opening they sweep back from it, none quite like its neighbour.
+            back = 0.105 * (math.exp(-((u0 / 0.10) ** 2)) - math.exp(-(((1 - u0) / 0.10) ** 2)))
+            lean = (rng.uniform(-0.016, 0.016) + back) * length / 0.3
+            u, v = u0 + lean * t**1.4, v0 + rng.uniform(-0.012, 0.012) + length * size * t / long
             mid = look(soft, u, v)
             over = np.maximum(v - 1, 0)[:, None] * long
             end = look(soft, u, v * 0 + 1) - look(soft, u, v * 0 + 0.86)
@@ -181,7 +193,9 @@ def feathers(s, q, weights, rows, dark):
             g = mid[:, None] + side[:, None] * w[..., None] + out[:, None] * rise[..., None]
             first = len(s.part.chunks)
             s.part.sheet(g, 0.004, looks[int(rng.integers(len(looks)))], weights, away=mid - out * 0.2, lining_patch=dark)
-            ease(s, first, 0.35)
+            ease(s, first, 0.5)
+            for chunk in s.part.chunks[first:]:
+                chunk[5] = 0.7
 
 
 # --- clothes ------------------------------------------------------------------------------------------------
@@ -200,9 +214,19 @@ def robe(s):
     s.wrap(1.0, 1.412, lambda a, t: 0.014 + 0.012 * np.exp(-(((t - 0.80) / 0.10) ** 2)), p, rows=16, cols=49)
     # The skirt, wide at the hem.
     q = unbuild(closed(hung("corvin-skirt", (24, 97))))
+    # Two deep folds run from the sash to the hem, over his left thigh and beside the crossing.
+    middle = middle_of(q)[:, None] if np.ndim(middle_of(q)) == 2 else np.stack([q[..., 0] * 0, q[..., 1], q[..., 2] * 0], -1)
+    out = unit((q - middle) * [1, 0, 1])
+    u_, v_ = np.meshgrid(np.linspace(0, 1, q.shape[1]), np.linspace(0, 1, len(q)))
+    for u0, u1, deep in DEEP:
+        d = (u_ - (u0 + (u1 - u0) * v_)) / 0.020
+        q = q - out * (deep * np.exp(-d * d) * smooth(0.0, 0.35, v_))[..., None]
     p = s.patch(1500, 760, ROBE)
     weave(p, 5, 0.012)
     folds(p, q, COOL, INK, wide=6, depth=0.006, ink_at=0.010, pen_width=8, least=8, top=0.12)
+    for u0, u1, _ in DEEP:
+        tone(p, [[(u0, 0.03), (u0 + (u1 - u0) * 0.5 + 0.012, 0.5), (u1 + 0.030, 1), (u1 - 0.006, 1), (u0 + (u1 - u0) * 0.5 - 0.002, 0.5)]], (0.62, 0.62, 0.72))
+        pen(p, [[(u0, 0.03), (u0 + (u1 - u0) * 0.5, 0.5), (u1 - 0.004, 1)]], 10, INK)
     tone(p, [under(0.07, 0.01, 4)], COOL)
     # Where it is crossed: one long edge down his right side.
     tone(p, [[(0.405, 0), (0.425, 0), (0.415, 1), (0.38, 1)]], COOL)
@@ -212,7 +236,7 @@ def robe(s):
 
     def low(p_):
         k = smooth(0.94, 0.52, p_[:, 1]) * (0.80 + 0.10 * smooth(-0.08, 0.10, p_[:, 2]))
-        side = smooth(-0.10, 0.10, p_[:, 0])
+        side = smooth(-0.17, 0.17, p_[:, 0])
         # Behind, the hem goes with the shin, or the foot that is lifted would come through.
         shin = 0.94 * smooth(0.56, 0.36, p_[:, 1]) * smooth(0.06, -0.08, p_[:, 2])
         k = k * (1 - shin)
@@ -220,27 +244,24 @@ def robe(s):
         return {"hips": np.maximum(1 - k - shin, 0), "leftUpperLeg": k * side, "rightUpperLeg": k * (1 - side), "leftLowerLeg": shin * side, "rightLowerLeg": shin * (1 - side)}
 
     first = len(s.part.chunks)
-    s.part.sheet(q, 0.007, p, low, away=middle_of(q), lining_patch=s.plain(NIGHT), closed=True)
+    s.part.sheet(q, 0.007, p, low, away=middle_of(q), lining_patch=s.plain(LINING), closed=True)
     ease(s, first, 0.4)
 
 
-def lightning(p, q, v=0.885, seed=4):
-    """One line of lightning round the hem: no two teeth alike, a side branch here and there."""
-    rng = np.random.default_rng(seed)
+DEEP = ((0.565, 0.595, 0.026), (0.455, 0.462, 0.022), (0.80, 0.815, 0.020), (0.17, 0.16, 0.020))  # where a fold starts and ends round him, and how deep
+
+
+def lightning(p, q, v=0.905):
+    """A row of chevrons round the hem, all alike, all pointing one way: lightning, as a tailor would sew it."""
     row = q[int(v * (len(q) - 1))]
     round_ = np.linalg.norm(np.diff(row, axis=0), axis=1).sum()
     drop = np.linalg.norm(q[-1] - q[0], axis=-1).mean()
-    n = int(round_ / 0.050) // 2 * 2
-    u = np.linspace(0, 1, n + 1) + np.r_[0, rng.uniform(-0.22, 0.22, n - 1), 0] / n
-    high = np.where(np.arange(n + 1) % 2, -1, 1) * rng.uniform(0.022, 0.048, n + 1)
-    high[-1] = high[0]
-    line = [(a, v + h / drop) for a, h in zip(u, high)]
-    p.line(line, 0.0115 / round_, SILVER)
-    for k in range(2, n - 1, 5):
-        a, b = line[k], line[k + 1]
-        m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-        sign = 1 if k % 2 else -1
-        p.line([m, (m[0] + 0.022 / round_, m[1] + sign * 0.012 / drop), (m[0] + 0.030 / round_, m[1] + sign * 0.048 / drop)], 0.006 / round_, SILVER)
+    n = round(round_ / 0.070)
+    along = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(row, axis=0), axis=1))]) / round_
+    for k in range(n):
+        at = lambda x: float(np.interp((k + 0.5) / n + x / round_, along, np.linspace(0, 1, len(row))))
+        h = 0.030 / drop
+        p.poly([(at(0.013), v - h), (at(-0.013), v), (at(0.013), v + h), (at(0.019), v + h), (at(0.0), v), (at(0.019), v - h)], SILVER)
 
 
 def sleeves(s):
@@ -266,13 +287,13 @@ def sleeves(s):
     s.part.sheet(q, 0.005, p, arm, away=np.stack([xs, xs * 0 + SHOULDER[1], arm_z(xs)], 1), lining_patch=s.plain(NIGHT), closed=True)
     s.part.tube(q[-1][:-1] + [0, 0.001, 0], 0.0042, s.plain(SILVER), arm, sides=5, up=(1, 0, 0), loop=True)
     sleeve(s.part, np.array([0.150, 0.156]), 0.013, p, (0.3, 0.06, 0.34, 0.1))
-    s.part.mirror(m)
-    # Copper rings on his left hand.
-    for name, u in (("Index", 0.22), ("Ring", 0.20)):
+    # Copper rings on both hands.
+    for name, u in (("Index", 0.22), ("Middle", 0.24), ("Ring", 0.20)):
         z, long, y = FINGERS[name]
         c = np.array([WRIST[0] + PALM + long * u, WRIST[1] + y, WRIST[2] + z * 1.02])
         b = np.linspace(0, math.tau, 11)[:-1]
-        s.part.tube(np.stack([c[0] + 0 * b, c[1] + 0.0104 * np.cos(b), c[2] + 0.0104 * np.sin(b)], 1), 0.0034, s.plain(COPPER), f"left{name}Proximal", sides=5, up=(1, 0, 0), loop=True)
+        s.part.tube(np.stack([c[0] + 0 * b, c[1] + 0.0104 * np.cos(b), c[2] + 0.0104 * np.sin(b)], 1), 0.0044, s.plain(COPPER), f"left{name}Proximal", sides=5, up=(1, 0, 0), loop=True)
+    s.part.mirror(m)
 
 
 def sash(s):
@@ -331,11 +352,10 @@ def mantle(s):
     lin = s.patch(900, 700, NIGHT)
     folds(lin, q, COOL, INK, wide=6, depth=0.005, ink_at=0.009, pen_width=7, least=7)
     near = swinging(Swing(s), "cape", q, "chest", (4, 9, 15, 21), 5, stiff=2.0, gravity=0.7, drag=0.5, radius=0.05)
-    s.part.sheet(q, 0.007, p, near, away=middle_of(q, 0.05), lining_patch=lin)
+    s.part.sheet(narrowed(q, 0.80, 0.045), 0.007, p, near, away=middle_of(q, 0.05), lining_patch=lin)
     feathers(s, q, near, [
-        (0.66, 0.50, 0.092, 13, 0.004, 0.040, grey[2]),
-        (0.40, 0.46, 0.088, 12, 0.012, 0.050, grey[2] + grey[1]),
-        (0.14, 0.42, 0.082, 13, 0.020, 0.055, grey[1]),
+        (0.50, 0.56, 0.078, 14, 0.004, 0.050, grey[3]),
+        (0.16, 0.52, 0.074, 15, 0.016, 0.075, grey[2]),
     ], dark)
     q = blur(unbuild(hung("corvin-shoulders", (14, 61))), 1.2, 1)
 
@@ -345,11 +365,10 @@ def mantle(s):
         left = p_[:, 0] > 0
         return {"chest": 1 - k, "leftUpperArm": k * left, "rightUpperArm": k * ~left}
 
-    s.part.sheet(q, 0.007, p, hold, away=middle_of(q), lining_patch=s.plain(NIGHT))
+    s.part.sheet(narrowed(q, 0.62, 0.055), 0.007, p, hold, away=middle_of(q), lining_patch=s.plain(NIGHT))
     feathers(s, q, hold, [
-        (0.42, 0.27, 0.068, 17, 0.006, 0.055, grey[1] + grey[0]),
-        (0.17, 0.24, 0.064, 16, 0.014, 0.060, grey[0]),
-        (0.00, 0.17, 0.050, 15, 0.020, 0.040, grey[0]),
+        (0.40, 0.32, 0.056, 19, 0.008, 0.085, grey[1]),
+        (0.00, 0.27, 0.050, 20, 0.020, 0.080, grey[0]),
     ], dark)
     # Two silver lozenges hold it to the robe, a chain between them.
     ends = []
@@ -432,9 +451,9 @@ def hair():
     # Three chains stream from the back of the head: up and left, straight back, low.
     nape = np.array([0.0, CHIN + 0.10, -0.118])
     ends = {
-        "high": [[0.012, 0.055, 0.0], [0.050, 0.062, -0.075], [0.105, 0.040, -0.150], [0.175, 0.030, -0.225], [0.250, 0.065, -0.300]],
-        "mid": [[0.0, 0.015, -0.004], [0.030, -0.010, -0.085], [0.070, -0.055, -0.165], [0.125, -0.085, -0.250], [0.200, -0.075, -0.345]],
-        "low": [[-0.008, -0.030, 0.006], [0.006, -0.085, -0.055], [0.030, -0.155, -0.120], [0.070, -0.215, -0.195], [0.130, -0.245, -0.285]],
+        "high": [[0.012, 0.050, 0.0], [0.070, 0.046, -0.060], [0.150, 0.018, -0.115], [0.240, -0.002, -0.160], [0.350, 0.022, -0.200]],
+        "mid": [[0.0, 0.015, -0.004], [0.055, -0.006, -0.080], [0.125, -0.040, -0.145], [0.215, -0.072, -0.195], [0.330, -0.070, -0.240]],
+        "low": [[-0.008, -0.020, 0.006], [0.042, -0.042, -0.080], [0.105, -0.095, -0.150], [0.180, -0.145, -0.195], [0.270, -0.180, -0.230]],
     }
     spine = {n: nape + np.array(e) for n, e in ends.items()}
     w = {n: h.chain(n, spine[n], stiff=4.4, gravity=0.06, drag=0.45, radius=0.02) for n in spine}
@@ -461,6 +480,11 @@ def hair():
         fine = spline(spine[chain], 40)
         free = [np.array([np.interp(f * 39, np.arange(40), fine[:, k]) for k in range(3)]) + np.array(at) * (0.6 + 0.8 * f) for f in np.linspace(0.12, long, 4)]
         h.blade([scalp(a, low + 0.05, 0.006), scalp(a + (180 * m - a) * 0.35, low + 0.045, 0.016), *free], 0.036, raw=True, weights=w[chain], skin=4, root=0.4, belly=0.5, thick=0.3, cup=0.25, n=26, sides=8)
+    # The mass of it: four broad ones that lie edge over edge as far as the points.
+    for a, chain, at, long, half, skin in ((168, "low", (0.000, 0.020, 0.0), 1.0, 0.072, 0), (176, "mid", (0.004, -0.030, 0.006), 0.94, 0.074, 1), (184, "mid", (0.0, 0.030, 0.002), 0.97, 0.072, 0), (192, "high", (0.004, -0.004, 0.004), 1.0, 0.060, 2)):
+        fine = spline(spine[chain], 40)
+        free = [np.array([np.interp(f * 39, np.arange(40), fine[:, k]) for k in range(3)]) + np.array(at) * f for f in np.linspace(0.12, long, 5)]
+        h.blade([scalp(a, 0.215, 0.004), scalp(a, 0.170, 0.014), *free], half, raw=True, weights=w[chain], up=(-0.45, 0.35, -1.0), skin=skin, root=0.45, belly=0.58, thick=0.26, cup=0.18, n=34, sides=10, fine=2.2)
     # The sides, drawn back over the ears.
     for m in (-1, 1):
         back(m * 80, 0.040, "low", (m * 0.045, 0.030, 0.0), 0.86 + 0.1 * m, 1, out=0.012)
@@ -469,11 +493,12 @@ def hair():
         back(m * 35, 0.038, "high", (m * 0.036, 0.0, 0.0), 0.86 + 0.1 * m, 1, out=0.0125)
         back(m * 20, 0.036, "high", (m * 0.020, 0.020, 0.0), 0.92 - 0.08 * m, 0, out=0.013)
     # The white streak, over his left brow, the longest of all.
-    back(8, 0.036, "high", (0.012, 0.034, 0.0), 1.0, 3, out=0.0165, tip=(0.02, 0.05, 0))
+    back(8, 0.042, "high", (0.006, 0.026, -0.012), 1.0, 3, out=0.0165, tip=(0.02, 0.03, 0))
+    back(16, 0.030, "mid", (0.004, 0.034, -0.030), 0.92, 3, out=0.0150)
     back(-6, 0.034, "high", (-0.010, 0.028, 0.0), 0.86, 2, out=0.014)
     back(1, 0.030, "high", (0.0, 0.010, 0.0), 0.7, 0, out=0.010)
     # Thin ones that the wind has got hold of.
-    for a, chain, at, tip, long, skin in ((44, "high", (0.055, 0.030, 0), (0.09, 0.05, 0.04), 0.9, 2), (-40, "high", (-0.050, 0.030, 0), (-0.05, 0.07, 0.02), 0.7, 0), (70, "mid", (0.066, 0.0, 0), (0.10, 0.0, 0.05), 0.8, 1), (-70, "low", (-0.060, 0.0, 0), (-0.09, -0.02, 0.02), 0.8, 0)):
+    for a, chain, at, tip, long, skin in ((44, "high", (0.020, 0.040, 0), (0.04, 0.05, 0.02), 0.9, 2), (-70, "low", (0.0, -0.030, 0), (0.0, -0.05, 0.0), 0.8, 0)):
         back(a, 0.0105, chain, at, long, skin, out=0.022, tip=tip, thick=0.45, sides=6, n=26)
     # One strand has come loose before each ear.
     for m, end in ((-1, 0.020), (1, -0.010)):
@@ -497,7 +522,7 @@ def beard(h):
     h.part.chunks[-1][5] = 0.3
     whole, h.round = h.round, 0.0
     for m in (-1, 1):
-        h.blade([at(m * 40, 0.022, 0.000), at(m * 32, 0.010, 0.005), [m * 0.018, CHIN - 0.014, 0.090], [m * 0.007, CHIN - 0.026, 0.096]], 0.0130, raw=True, n=14, root=0.3, belly=0.4, thick=0.4, cup=0.05, skin=2, sides=6, straight=(0.05, 0.3))
-        h.blade([at(m * 17, 0.022, 0.001), at(m * 14, 0.010, 0.008), [m * 0.009, CHIN - 0.014, 0.100], [m * 0.002, CHIN - 0.036, 0.103]], 0.0140, raw=True, n=14, root=0.4, belly=0.4, thick=0.45, cup=0.05, skin=2, sides=6, straight=(0.05, 0.3))
-    h.blade([at(0, 0.024, 0.001), at(0, 0.011, 0.009), [0.001, CHIN - 0.018, 0.104], [0.004, CHIN - 0.050, 0.107]], 0.0125, raw=True, n=16, root=0.35, belly=0.35, thick=0.5, cup=0.15, skin=3, sides=8, straight=(0.05, 0.3))
+        h.blade([at(m * 40, 0.022, 0.000), at(m * 32, 0.010, 0.005), [m * 0.016, CHIN - 0.010, 0.082], [m * 0.007, CHIN - 0.020, 0.079]], 0.0130, raw=True, n=14, root=0.3, belly=0.4, thick=0.4, cup=0.05, skin=2, sides=6, straight=(0.05, 0.3))
+        h.blade([at(m * 17, 0.022, 0.001), at(m * 14, 0.010, 0.008), [m * 0.009, CHIN - 0.010, 0.090], [m * 0.003, CHIN - 0.027, 0.084]], 0.0140, raw=True, n=14, root=0.4, belly=0.4, thick=0.45, cup=0.05, skin=2, sides=6, straight=(0.05, 0.3))
+    h.blade([at(0, 0.024, 0.001), at(0, 0.011, 0.009), [0.001, CHIN - 0.012, 0.093], [0.002, CHIN - 0.034, 0.085]], 0.0125, raw=True, n=16, root=0.35, belly=0.35, thick=0.5, cup=0.15, skin=3, sides=8, straight=(0.05, 0.3))
     h.round = whole

@@ -600,10 +600,12 @@ grown another way, each in a file of its own. A fight downloads only the ones in
 
 Magister Corvin (`tools/kit/corvin.py`) is the second person made like Thessaly, and differs from her in every large shape: wide where she is slim, grey and slate blue where she is plum and ochre, closed and symmetrical where she is slit and slanted, his hair and cape blown back.
 
-- **Feathers are tiles.** `feathers()` lays rows of large single feathers over a cloth that fell in Blender. The cloth is smoothed first, or feathers sink into its folds. Few and large: about 85 in six rows read as feathers at the game's distance, and small ones would only shimmer. Each comes to a long point, with one torn step in each edge; blunt ones look like leaves.
+- **Feathers are tiles.** `feathers()` lays rows of large single feathers over a cloth that fell in Blender. The cloth is smoothed first, or feathers sink into its folds, and ends above their tips, or it shows between them. Four rows, each a step darker than the one above, about 70 in all. Short and broad ones read as stone chips, very narrow ones as fur: about four times as long as wide is right. Beside an opening they sweep back from it, or the edge looks like a plain lapel.
 - **Two round studs on a chest are a pair of eyes.** Fasten a cape with lozenges, or with something on one side only.
 - **Hair swept back** runs from the hairline over the head at a height that sinks towards the sides. Led over the crown, the side locks pile up into a crest.
 - **Under a closed robe there are no thighs.** A stride pushes them through. Leave out what nobody sees; the robe's back goes with the shin, its front with the thigh.
+- **A lining is always in shade.** Paint it two steps lighter than it should look; dark cloth turns black there.
+- **Hair in the wind is one mass.** Four broad locks lie edge over edge as far as the points, and only then do they part. Loose locks alone look like spikes from the front.
 - **Age** is a few strokes: a hollow under the cheekbone, a line from nose to mouth, one under each eye, heavy brows. Dark brows with grey hair keep the look readable from afar. A beard is a thin raised band along the jaw with a longer tuft on the chin: painted on the face it looked like a shadow.
 
 His earlier look is still in the data: take `"who": "corvin"` out of `wizard-storm` in `presets.json` and he wears the shared parts again.
