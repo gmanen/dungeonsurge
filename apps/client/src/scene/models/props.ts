@@ -38,6 +38,7 @@ import {
 import { RELICS } from "./relics.ts";
 import { REMAINS } from "./remains.ts";
 import { STAIRS_UP } from "./stairs.ts";
+import { STORIES } from "./stories.ts";
 import {
   CLOTH,
   DARK_OAK,
@@ -506,7 +507,7 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
   // Low, and nearly out: somebody left in a hurry.
   "cook-fire": {
     angled: 0.3,
-    flames: [{ at: [0, 0.2, 0], size: 0.62, embers: true, reach: 5.4 }],
+    flames: [{ at: [0, 0.2, 0], size: 0.62, hue: "embers", reach: 5.8 }],
     build(b) {
       hearth(b);
       b.worn("cook-pot");
@@ -514,6 +515,7 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
     },
   },
   "crate-stack": { wall: true, build: (b) => void b.worn("crate-1") },
+  ...STORIES,
   "stairs-up": STAIRS_UP,
   pier: { angled: 0.5, build: (b) => void b.worn("pier") },
   buttress: { wall: true, build: (b) => void b.worn("buttress", { at: [0, 0, -0.866] }) },

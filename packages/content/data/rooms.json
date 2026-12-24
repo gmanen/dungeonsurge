@@ -2,12 +2,56 @@
   {
     "id": "warren-entrance",
     "name": "Collapsed stair",
-    "description": "The way you came in. Daylight still reaches the bottom steps.",
+    "description": "The way you came in. Somebody waited here before you, and counted the days.",
     "radius": {
       "min": 3,
       "max": 3
     },
-    "camp": "stairs-up"
+    "camp": "stairs-up",
+    "furniture": [
+      {
+        "prop": "left-packs",
+        "at": {
+          "q": 2,
+          "r": -3
+        }
+      },
+      {
+        "prop": "tally",
+        "at": {
+          "q": 3,
+          "r": -4
+        }
+      },
+      {
+        "prop": "crate",
+        "at": {
+          "q": 3,
+          "r": -1
+        }
+      },
+      {
+        "prop": "barrel",
+        "at": {
+          "q": 3,
+          "r": -2
+        }
+      },
+      {
+        "prop": "rubble",
+        "at": {
+          "q": -2,
+          "r": 3
+        }
+      },
+      {
+        "prop": "debris",
+        "at": {
+          "q": -3,
+          "r": 1
+        }
+      }
+    ]
   },
   {
     "id": "rat-nest",
@@ -23,9 +67,9 @@
   {
     "id": "goblin-den",
     "name": "Goblin den",
-    "description": "A smoky fire, crude bedrolls and a chief who does not like visitors.",
+    "description": "A high fire, crude bedrolls and a chief on a seat of plunder who does not like visitors.",
     "radius": {
-      "min": 4,
+      "min": 5,
       "max": 5
     },
     "encounters": ["goblin-camp"],
@@ -33,7 +77,86 @@
     "chest": {
       "prop": "chest",
       "chance": 0.5
-    }
+    },
+    "furniture": [
+      {
+        "prop": "chief-seat",
+        "at": {
+          "q": 4,
+          "r": -4
+        }
+      },
+      {
+        "prop": "bonfire",
+        "at": {
+          "q": 2,
+          "r": -3
+        }
+      },
+      {
+        "prop": "cage",
+        "at": {
+          "q": 5,
+          "r": -3
+        }
+      },
+      {
+        "prop": "pallet",
+        "at": {
+          "q": 1,
+          "r": -5
+        }
+      },
+      {
+        "prop": "pallet",
+        "at": {
+          "q": 5,
+          "r": -1
+        }
+      },
+      {
+        "prop": "crate-stack",
+        "at": {
+          "q": 3,
+          "r": -5
+        }
+      },
+      {
+        "prop": "barrel",
+        "at": {
+          "q": 0,
+          "r": -4
+        }
+      },
+      {
+        "prop": "sack",
+        "at": {
+          "q": 5,
+          "r": -4
+        }
+      },
+      {
+        "prop": "weapon-rack",
+        "at": {
+          "q": -2,
+          "r": -3
+        }
+      },
+      {
+        "prop": "bones",
+        "at": {
+          "q": 1,
+          "r": -1
+        }
+      },
+      {
+        "prop": "fallen-beams",
+        "at": {
+          "q": -4,
+          "r": 3
+        }
+      }
+    ]
   },
   {
     "id": "spider-hollow",
@@ -127,7 +250,7 @@
       {
         "prop": "table",
         "at": {
-          "q": 0,
+          "q": -1,
           "r": -1
         }
       },
@@ -136,6 +259,13 @@
         "at": {
           "q": -3,
           "r": -1
+        }
+      },
+      {
+        "prop": "candles",
+        "at": {
+          "q": 4,
+          "r": -4
         }
       }
     ]
@@ -224,6 +354,80 @@
         "at": {
           "q": 0,
           "r": -1
+        }
+      }
+    ]
+  },
+  {
+    "id": "still-hall",
+    "name": "Drowned hall",
+    "description": "Black water between the slabs, and pale caps that shine on it.",
+    "radius": {
+      "min": 4,
+      "max": 4
+    },
+    "furniture": [
+      {
+        "prop": "still-water",
+        "at": {
+          "q": 2,
+          "r": -2
+        }
+      },
+      {
+        "prop": "glowcaps",
+        "at": {
+          "q": 3,
+          "r": -4
+        }
+      },
+      {
+        "prop": "statue",
+        "at": {
+          "q": 4,
+          "r": -4
+        }
+      },
+      {
+        "prop": "glowcaps",
+        "at": {
+          "q": 4,
+          "r": -2
+        }
+      },
+      {
+        "prop": "glowcaps",
+        "at": {
+          "q": 0,
+          "r": -3
+        }
+      },
+      {
+        "prop": "fallen-pillar",
+        "at": {
+          "q": -2,
+          "r": -1
+        }
+      },
+      {
+        "prop": "rubble",
+        "at": {
+          "q": -3,
+          "r": 3
+        }
+      },
+      {
+        "prop": "debris",
+        "at": {
+          "q": 3,
+          "r": 1
+        }
+      },
+      {
+        "prop": "urns",
+        "at": {
+          "q": -1,
+          "r": -3
         }
       }
     ]

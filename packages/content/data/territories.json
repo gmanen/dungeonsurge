@@ -62,8 +62,12 @@
         "weight": 1
       },
       {
+        "room": "still-hall",
+        "weight": 2
+      },
+      {
         "room": "quiet-hall",
-        "weight": 3
+        "weight": 1
       }
     ],
     "loops": 0.15,
