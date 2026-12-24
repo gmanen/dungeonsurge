@@ -12,20 +12,21 @@ import hale
 import relief
 from body import CHIN, HEAD_Z, on_torso, ring, sleeve, trunk
 from dorn import skins
-from drawn import pen, tone, under, wedge
-from hair import Hair, scalp
+from drawn import tone, wedge
+from hair import Hair
 from heads import head
-from mesh import METALS, TAU, curve, smooth, spline, unit
+from mesh import METALS, TAU, curve, smooth, unit
 from outfits import D, Suit, bare_hands, boots, legs, weave
 from ysolt import loop
 
 NECK = True
 BRONZE, BRONZE_LOW, BRONZE_PALE, BRONZE_CUT = "#7c6447", "#64503a", "#a58c66", "#33281f"
 BRONZE_EDGE = "#8f7856"
-METALS.update((BRONZE_EDGE, "#8a7250", BRONZE, BRONZE_LOW, BRONZE_PALE))
+IRON = "#5c6066"
+METALS.update((IRON, BRONZE_EDGE, "#8a7250", BRONZE, BRONZE_LOW, BRONZE_PALE))
 JADE, JADE_DARK = "#54705f", "#3c5246"
 HIDE, HIDE_DARK, TROUSERS, BOOT = "#523d2f", "#38291f", "#484a50", "#4a372c"
-SHADE, INK = (0.72, 0.76, 0.80), (0.46, 0.52, 0.52)
+SHADE = (0.72, 0.76, 0.80)
 BELT = 1.040
 LEG, UP = 1.030, 0.95 * 0.030
 
@@ -89,7 +90,7 @@ def vest(s):
     edge = lambda a: 1.372 - 0.030 * np.exp(-((a / 34) ** 2)) - 0.030 * np.exp(-(((np.abs(a) - 90) / 32) ** 2))
     bow = lambda a, t: 0.015 + 0.016 * np.exp(-((a / 66) ** 2)) * np.exp(-(((t - 0.62) / 0.34) ** 2))
     g = s.wrap(BELT - 0.01, edge, bow, s.plain(BRONZE_CUT), rows=22, cols=73, thick=0.008, lining=s.plain(HIDE_DARK))
-    relief.scales(s.part, relief.Surface(g), 18, 7, s.bronze, trunk, seed=4, loop=True)
+    relief.scales(s.part, relief.Surface(g), 18, 7, s.bronze, trunk, seed=4, loop=True, other=[(2, 10, s.iron), (3, 10, s.iron), (4, 6, s.iron)])
     top = g[0] if g[0, :, 1].mean() > g[-1, :, 1].mean() else g[-1]
     s.rim(top + unit(top * [1, 0, 1]) * 0.006, 0.0085, s.plain(HIDE), trunk)
 
@@ -98,7 +99,7 @@ def collar(s):
     """The jade shirt's collar, close to the throat; outside it one of bronze that stands open in front."""
     c = s.patch(420, 130, JADE)
     weave(c, 5, 0.02)
-    pen(c, [[(0.1, 0.45), (0.4, 0.52), (0.6, 0.50)], [(0.5, 0.70), (0.7, 0.74), (0.95, 0.66)]], 5, INK)
+    relief.creased(c, [[(0.1, 0.45), (0.4, 0.52), (0.6, 0.50)], [(0.5, 0.70), (0.7, 0.74), (0.95, 0.66)]], 7, 1.1, 0.66)
     s.collar(c, 1.376, 1.452, 0.084, 0.076, gap=0, thick=0.008, flare=0.004)
     p = s.patch(900, 170, BRONZE)
     relief.engraved(p, [[(0.02, 0.24), (0.98, 0.24)], [(0.02, 0.76), (0.98, 0.76)]], 0.007)
@@ -111,7 +112,7 @@ def arms(s):
     p = s.patch(460, 520, JADE)
     weave(p, 7, 0.02)
     tone(p, [wedge(0.33, 0.12, 0.27, 0.60, 0.13), wedge(0.68, 0.25, 0.74, 0.72, 0.12), [(0.14, 0.62), (0.5, 0.69), (0.86, 0.61), (0.5, 0.77)]], SHADE)
-    pen(p, [[(0.24, 0.63), (0.46, 0.68), (0.72, 0.63)], [(0.30, 0.54), (0.46, 0.575), (0.62, 0.55)], [(0.30, 0.16), (0.27, 0.34), (0.29, 0.48)]], 6, INK)
+    relief.creased(p, [[(0.24, 0.63), (0.46, 0.68), (0.72, 0.63)], [(0.30, 0.54), (0.46, 0.575), (0.62, 0.55)], [(0.30, 0.16), (0.27, 0.34), (0.29, 0.48)]], 8, 1.1, 0.66)
     x = np.linspace(0.142, 0.500, 24)
     off = np.interp(x, [0.142, 0.20, 0.27, 0.36, 0.42, 0.46, 0.50], [0.002, 0.010, 0.016, 0.018, 0.026, 0.024, 0.008])
     sleeve(s.part, x, off, p, push=lambda a, xx: 0.004 * np.sin(xx * 105 + 1.8 * np.cos(a)) * smooth(0.30, 0.37, xx), drop=0.008 * smooth(0.3, 0.44, x))
@@ -178,23 +179,25 @@ def jade(s, w, h, seed, folds):
     p = s.patch(w, h, JADE)
     weave(p, seed, 0.02)
     tone(p, [wedge(f + 0.02, 0.0, f + 0.05, 1.0, 0.13) for f in folds], SHADE)
-    pen(p, [[(f, 0.03), (f + 0.01, 0.5), (f + 0.03, 0.95)] for f in folds], 6, INK)
+    relief.creased(p, [[(f, 0.03), (f + 0.01, 0.5), (f + 0.03, 0.95)] for f in folds], 8, 1.1, 0.66)
+    if seed == 11:
+        relief.mended(p, [(0.62, 0.66), (0.80, 0.68), (0.78, 0.86), (0.60, 0.83)], JADE_DARK, BRONZE_PALE)
     p.rect(0, 0.965, 1, 1, JADE_DARK)
     return p
 
 
 def sash(s):
-    hang(s, -27, 25, 0.400, 0.036, jade(s, 420, 560, 11, (0.22, 0.52, 0.78)), folds=(-0.55, 0.05, 0.58), deep=0.014, flare=0.14, lining=JADE_DARK, slant=0.06)
+    hang(s, -27, 25, 0.400, 0.045, jade(s, 420, 560, 11, (0.34, 0.52, 0.70)), folds=(-0.32, 0.05, 0.40), deep=0.014, flare=0.14, lining=JADE_DARK, slant=0.06)
     b = s.patch(1100, 130, JADE)
     weave(b, 12, 0.02)
     tone(b, [[(0, 0.78), (0.5, 0.72), (1, 0.80), (1, 1), (0, 1)], [(0.30, 0.30), (0.42, 0.42), (0.60, 0.38), (0.44, 0.52)]], SHADE)
-    pen(b, [[(0.02, 0.35), (0.25, 0.30), (0.44, 0.55)], [(0.10, 0.70), (0.30, 0.62), (0.45, 0.60)], [(0.47, 0.50), (0.65, 0.34), (0.98, 0.40)], [(0.48, 0.62), (0.72, 0.72), (0.95, 0.66)]], 6, INK)
-    s.belt(BELT + 0.012, 0.092, 0.016, 0.036, b)
+    relief.creased(b, [[(0.02, 0.35), (0.25, 0.30), (0.44, 0.55)], [(0.10, 0.70), (0.30, 0.62), (0.45, 0.60)], [(0.47, 0.50), (0.65, 0.34), (0.98, 0.40)], [(0.48, 0.62), (0.72, 0.72), (0.95, 0.66)]], 8, 1.1, 0.66)
+    s.belt(BELT + 0.012, 0.092, 0.016, 0.043, b)
     # The knot on her right hip, two ends below it.
     q = s.plain(JADE)
-    hang(s, -47, -27, 0.300, 0.046, jade(s, 160, 420, 14, (0.45,)), folds=(0.0,), deep=0.010, flare=0.17, lining=JADE_DARK, slant=-0.10, cut=0.04)
-    hang(s, -37, -18, 0.440, 0.054, jade(s, 160, 560, 13, (0.50,)), folds=(0.1,), deep=0.010, flare=0.15, lining=JADE_DARK, slant=0.10, cut=0.05)
-    at, f = on_torso(-33 * D, BELT + 0.006, 0.062)
+    hang(s, -47, -27, 0.300, 0.054, jade(s, 160, 420, 14, (0.45,)), folds=(0.0,), deep=0.010, flare=0.17, lining=JADE_DARK, slant=-0.10, cut=0.04)
+    hang(s, -37, -18, 0.440, 0.062, jade(s, 160, 560, 13, (0.50,)), folds=(0.1,), deep=0.010, flare=0.15, lining=JADE_DARK, slant=0.10, cut=0.05)
+    at, f = on_torso(-33 * D, BELT + 0.006, 0.069)
     s.part.blob(at, (0.027, 0.032, 0.018), q, trunk, axes=f, n=10)
     s.part.blob(at + f[0] * 0.024 - f[1] * 0.004, (0.018, 0.026, 0.014), s.plain(JADE_DARK), trunk, axes=f, n=8)
 
@@ -204,6 +207,9 @@ def outfit():
 
     s = Suit("outfit:veska")
     s.bronze = bronze_scales(s)
+    s.iron = s.patch(64, 96, IRON)  # what a smith on the road had instead
+    s.iron.rect(0, 0, 1, 0.42, "#777c82").rect(0, 0, 1, 0.20, BRONZE_CUT)
+    s.iron.emboss(lambda u, v: u * 0)
     s.low = s.drops(BELT, 0.090, (0.74, 0.17), (0.78, -0.18), 0.66, 74)
     legs(s, TROUSERS, puff=0.014, low=0.14)
     p = boots(s, BOOT, top=0.430, wide=0.010, sole="#241b17", rows=22)
@@ -214,7 +220,7 @@ def outfit():
         lace += [[(0.445, v), (0.555, v + 0.052)], [(0.555, v), (0.445, v + 0.052)]]
     for q in lace:
         p.line(q, 0.013, HIDE_DARK)
-    pen(p, [[(0.25, 0.56), (0.5, 0.61), (0.75, 0.55)]], 6, INK)
+    relief.creased(p, [[(0.25, 0.56), (0.5, 0.61), (0.75, 0.55)]], 8, 1.1, 0.66)
     vest(s)
     collar(s)
     arms(s)

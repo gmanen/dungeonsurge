@@ -825,8 +825,6 @@ The earlier look is still in the data: take `"who": "hale"` out of `hale` in `co
 
 ### A head, eyes and locks of their own
 
-On trial with Ser Aldric and Dame Ysolt.
-
 - `tools/kit/heads.py` bends the one head into five: young, woman, lean man, broad man, old. Call `head(p, kind)` first in a
   person's `build()`, for everything that is not worn, so that hair and painted face follow. A grown man has a longer face
   below the eyes, narrower cheeks, a squarer chin, a nose that starts at the brow and smaller eyes.
@@ -855,6 +853,27 @@ Tried on Dame Ysolt and Veska. Detail that is only painted looks drawn on, becau
   that the glint crosses some and not others. On a plate, a few small dents are better than many wide ones.
 - At most 85,000 triangles a person. Leave out linings nobody sees first.
 - Check: photograph the figure with a lamp on the left, in front, on the right and behind. The armour must differ each time.
+
+### A calm smile
+
+- `mouth="soft"` in `faces.py`: the line stays nearly level and only its ends lift, thinner toward the tips, without dark
+  hooks at the corners. `smile` near 0.002 to 0.0035 is enough; the lower lids rise a touch with it (`rise`).
+- No two people share a calm face, and "pleased" must be clearly more than calm. Under a full beard the smile shows in the
+  cheeks, the lower lids and the ends of the moustache.
+
+### Plain gear that is not empty
+
+Simple gear for the start of the game still needs four things: no straight line longer than a hand, no empty face larger
+than a palm, two materials with a join that would really hold, and one trace of its owner that is not mirrored.
+
+- Clothes: `relief.creased` for pressed folds, `relief.mended` for a patch with stitches (`size` below 1 on a wide garment),
+  `belt_end` for the loose end of a belt and `orb_ring` for the ring an orb hangs in. Keep a patch close to the cloth's
+  colour: a dark one reads as a hole.
+- Weapons: `scene/models/smith.ts` has the parts (`shaft`, `bound`, `ground`, `grip`, `forged`, `nail`), `forged.ts` and
+  `arms.ts` the weapons. `inTwo` builds each twice, whole and short, for near and far.
+- A grip thicker than the closed hand comes out through the fingers. Bind it above and below the hand instead.
+- Cloth over cloth needs about 2 cm of room at the knee, or the lower layer shows through in a stride.
+- Look at every new piece in the fighting stance, walking and sitting, not only standing.
 
 ### Long hair
 

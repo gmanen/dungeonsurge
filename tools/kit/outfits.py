@@ -169,6 +169,31 @@ class Suit:
         out = (p - c) * [1, 0, 1]
         return self.band(p, out, width, thick, patch, weights, loop=True)
 
+    def belt_end(self, patch, lining, y, a=(13.5, 21.5), up=0.030, long=0.150, off=0.057, sway=25):
+        """The end of a belt that is too long: it goes over the belt between the angles `a` and hangs down from it."""
+        aa, yy = np.meshgrid(np.linspace(*a, 4), np.linspace(y + up, y - long, 10))
+        drop = np.clip(y - 0.03 - yy, 0, 1)
+        g = np.array([[on_torso((b + sway * d) * D, max(h, y - 0.034), off)[0] + np.array([0, min(0, h - y + 0.034), 0.34 * d]) for b, h, d in zip(*row)] for row in zip(aa, yy, drop)])
+        self.part.sheet(g, 0.005, patch, self.low, away=g.mean(1) - [0, 0, 0.1], lining_patch=lining)
+
+    def orb_ring(self, angle, y, metal, hide):
+        """A tab of leather on the belt, a ring in it, and three claws under the ring that carry an orb."""
+        top, f = on_torso(angle * D, y, 0.060)
+        out = unit(f[2] * [1, 0, 1])
+        side = np.cross([0, 1.0, 0], out)
+        mid = top + out * 0.040 - np.array([0, 0.088, 0])
+        self.part.tube(spline(np.array([top + [0, 0.026, 0], top + out * 0.012 + [0, 0.004, 0], top + out * 0.030 - [0, 0.032, 0], mid + [0, 0.056, 0] - out * 0.004]), 9), 0.014, hide, "hips", sides=6, flat=0.32, up=out)
+        self.part.blob(top + out * 0.014 + [0, 0.004, 0], (0.0075, 0.0075, 0.005), metal, "hips", axes=np.stack([side, [0, 1.0, 0], out]), n=6)
+        c = np.linspace(0, TAU, 25)[:-1]
+        self.part.tube(mid + np.cos(c)[:, None] * side * 0.046 + np.sin(c)[:, None] * out * 0.046, 0.0048, metal, "hips", loop=True, up=(0, 1, 0), sides=6)
+        for k in (0.5, 0.5 + TAU / 3, 0.5 + 2 * TAU / 3):
+            way = side * math.cos(k) + out * math.sin(k)
+            e = np.linspace(0, 1.25, 7)
+            self.part.tube(mid + way * (0.046 * np.cos(e))[:, None] - np.array([0, 1.0, 0]) * (0.047 * np.sin(e))[:, None], np.linspace(0.0050, 0.0030, 7), metal, "hips", sides=5)
+        e = np.linspace(0, math.pi, 11)
+        self.part.tube(mid + side * (0.046 * np.cos(e))[:, None] + np.array([0, 1.0, 0]) * (0.054 * np.sin(e))[:, None], 0.0042, metal, "hips", sides=5)
+        self.bones["orb"] = ("hips", tuple(float(v) for v in mid))
+
     def buckle(self, at, frame, w, h, patch, weights, r=0.0032):
         side, up, out = frame
         c = np.asarray(at) + out * r

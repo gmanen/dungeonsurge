@@ -3,9 +3,7 @@
  * Nothing on them is quite straight or quite flat: edges are chipped, faces
  * dented, shafts a little bent, and every band sits on rivets.
  */
-import { BufferAttribute, Vector3, type BufferGeometry } from "three";
-import type { Grain } from "../grain.ts";
-import type { Paint, PropBuilder } from "../rig.ts";
+import type { PropBuilder } from "../rig.ts";
 import { ball, bend, box, loft, lumps, put, ring, tube, type Triple } from "../shapes.ts";
 import {
   BRIGHT,
@@ -19,185 +17,19 @@ import {
   STEEL,
   WOOD,
 } from "./paints.ts";
-
-/** What things of these colours are made of. */
-const MADE: ReadonlyMap<Paint, Grain> = new Map<Paint, Grain>([
-  [DARK_STEEL, "beaten"],
-  [GRAVE_IRON, "beaten"],
-  [WOOD, "wood"],
-  [DARK_WOOD, "wood"],
-  [LEATHER, "hide"],
-  [DARK_LEATHER, "hide"],
-]);
-
-/**
- * Whether the short list is being made: the same thing without what a phone
- * cannot show. An arm is made in one go, so nothing else ever sees it set.
- */
-let brief = false;
-
-type Make = (p: PropBuilder, trim: string) => void;
-
-/** An arm with both its lists of triangles, the whole one first. */
-const inTwo =
-  (make: Make): Make =>
-  (p, trim) => {
-    p.grains = MADE;
-    make(p, trim);
-    p.short();
-    brief = true;
-    try {
-      make(p, trim);
-    } finally {
-      brief = false;
-    }
-  };
-
-const FORWARD = [Math.PI / 2, 0, 0] as const;
-const between = (a: number, b: number, t: number): number => a + (b - a) * t;
-
-/** Moves the corners of a thing with flat faces, which stay flat. */
-function dented(geometry: BufferGeometry, f: (v: Vector3) => void): BufferGeometry {
-  const at = geometry.getAttribute("position") as BufferAttribute;
-  const v = new Vector3();
-  for (let i = 0; i < at.count; i++) {
-    f(v.fromBufferAttribute(at, i));
-    at.setXYZ(i, v.x, v.y, v.z);
-  }
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
-/** The head of a nail that looks along y: six cut sides. */
-const rivet = (r: number): BufferGeometry =>
-  loft(
-    [
-      [-0.8, 0.5],
-      [0, 1],
-      [0.8, 0.5],
-    ].map(([y, wide]): Triple[] =>
-      Array.from({ length: 6 }, (_, i): Triple => {
-        const a = (i / 6) * Math.PI * 2;
-        return [
-          Math.sin(a) * r * (wide as number),
-          r * (y as number),
-          Math.cos(a) * r * (wide as number),
-        ];
-      }),
-    ),
-  );
-
-/** One cut through a forged block: where along it, half as wide and high as this, its edges cut off by so much. */
-type Cut = readonly [z: number, wide: number, high: number, cut: number];
-
-/** How a forged block is less than even. */
-interface Wear {
-  /** Pieces gone from its long edges: how far along, at which edge (0 to 3), how long, how deep. */
-  chips?: ReadonlyArray<readonly [z: number, edge: number, long: number, deep: number]>;
-  /** A groove down the middle of the two sides that look along y: from where to where, how deep. */
-  groove?: readonly [from: number, to: number, deep: number];
-  /** The longest step along it. */
-  fine?: number;
-}
-
-/** A block forged along +z, its four long edges worn unevenly. */
-function forged(
-  cuts: readonly Cut[],
-  salt: number,
-  { chips = [], groove, fine = 0.02 }: Wear = {},
-): BufferGeometry {
-  const steps: Cut[] = [];
-  cuts.forEach((c, i) => {
-    const next = cuts[i + 1];
-    if (!next) return void steps.push(c);
-    const n = brief ? 1 : Math.max(1, Math.round(Math.abs(next[0] - c[0]) / fine));
-    for (let k = 0; k < n; k++)
-      steps.push(c.map((v, j) => between(v, next[j] as number, k / n)) as unknown as Cut);
-  });
-  return loft(
-    steps.map(([z, w, h, c]): Triple[] => {
-      const worn = [0, 1, 2, 3].map((edge) => {
-        let k = c * (1 + 0.35 * lumps(z * 26, edge * 3.1, salt, salt));
-        for (const [at, which, long, deep] of chips)
-          if (which === edge) k += deep * Math.max(0, 1 - Math.abs(z - at) / long);
-        return Math.min(k, w * 0.9, h * 0.9);
-      }) as [number, number, number, number];
-      const corners: Triple[] = [
-        [-w, h - worn[0], z],
-        [-w + worn[0], h, z],
-        [w - worn[1], h, z],
-        [w, h - worn[1], z],
-        [w, -h + worn[2], z],
-        [w - worn[2], -h, z],
-        [-w + worn[3], -h, z],
-        [-w, -h + worn[3], z],
-      ];
-      if (!groove) return corners;
-      let deep = 0;
-      if (z > groove[0] && z < groove[1])
-        deep = groove[2] * Math.min(1, (z - groove[0]) / 0.012, (groove[1] - z) / 0.012);
-      const side = (y: number): Triple[] =>
-        [-0.46, -0.2, 0.2, 0.46].map((k): Triple => {
-          const x = k * w * Math.sign(y);
-          return [x, y - (Math.abs(k) < 0.3 ? Math.sign(y) * deep : 0), z];
-        });
-      return [
-        ...corners.slice(0, 2),
-        ...side(h),
-        ...corners.slice(2, 6),
-        ...side(-h),
-        ...corners.slice(6),
-      ];
-    }),
-  );
-}
-
-/** A strip bent along these points, `wide` across and `thick` high, with its edges ground off. */
-function strip(
-  points: ReadonlyArray<readonly [x: number, y: number, z: number, wide: number]>,
-  thick: number,
-): BufferGeometry {
-  return loft(
-    points.map(([x, y, z, w]): Triple[] => [
-      [x - w, y, z],
-      [x - w * 0.72, y + thick, z],
-      [x + w * 0.72, y + thick, z],
-      [x + w, y, z],
-      [x + w * 0.72, y - thick, z],
-      [x - w * 0.72, y - thick, z],
-    ]),
-  );
-}
-
-/** Something too small for the short list: a rivet, a scratch. */
-const nail: (p: PropBuilder, ...part: Parameters<PropBuilder["add"]>) => void = (p, ...part) => {
-  if (!brief) p.add(...part);
-};
-
-/** Leather wound round a grip that swells in the middle, bound off with cord at both ends. */
-function grip(p: PropBuilder, from: number, to: number, radius: number, swell = 0): void {
-  if (brief) {
-    const [r, middle] = [radius + 0.0065 + swell / 2, (from + to) / 2];
-    p.add(tube(r, r, to - from, 8), LEATHER, { at: [0, 0, middle], turn: FORWARD });
-    return;
-  }
-  const turns = Math.round((to - from) / 0.026);
-  const long = (to - from) / turns;
-  for (let i = 0; i < turns; i++) {
-    const r = radius + swell * Math.sin((Math.PI * (i + 0.5)) / turns);
-    p.add(tube(r + 0.003, r + 0.0075, long * 1.1, 12), i % 3 === 1 ? DARK_LEATHER : LEATHER, {
-      at: [0, 0, from + (i + 0.5) * long],
-      turn: [Math.PI / 2 + 0.13, 0, 0],
-    });
-  }
-  for (const z of [from, to])
-    for (const d of [-0.006, 0.004])
-      p.add(tube(radius + 0.0105, radius + 0.0105, 0.0085, 10), DARK_LEATHER, {
-        at: [0, 0, z + d],
-        turn: FORWARD,
-        line: false,
-      });
-}
+import {
+  between,
+  brief,
+  dented,
+  forged,
+  FORWARD,
+  grip,
+  inTwo,
+  nail,
+  rivet,
+  strip,
+  type Cut,
+} from "./smith.ts";
 
 /**
  * Dame Ysolt's hammer: a broad striking face on one side, a blunt wedge on

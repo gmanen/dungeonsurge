@@ -10,7 +10,7 @@ import numpy as np
 
 import relief
 from body import CHIN, HEAD_Z, hand, on_torso, ring, sleeve, trunk
-from drawn import pen, tone, under, wedge
+from drawn import tone, under, wedge
 from hair import Hair, scalp
 from heads import fit, head
 from mesh import METALS, TAU, curve, smooth, spline, unit
@@ -25,8 +25,8 @@ THREAD, GROUND = "#b0925a", "#5e4238"  # the border: raised thread on its own da
 SILVER, SILVER_LOW, STONE = "#a3a9ae", "#6f767d", "#c3ccd4"
 METALS.update((SILVER, SILVER_LOW, THREAD))
 HIDE, BOOT = "#4a372c", "#54412f"
-SHADE, INK = (0.79, 0.74, 0.76), (0.56, 0.48, 0.48)
-ROSE_SHADE, ROSE_INK = (0.70, 0.66, 0.74), (0.44, 0.38, 0.44)
+SHADE = (0.79, 0.74, 0.76)
+ROSE_SHADE = (0.70, 0.66, 0.74)
 LEG, UP = 0.985, -0.95 * 0.015
 
 
@@ -81,7 +81,7 @@ def robe(s):
     p = s.patch(1100, 420, IVORY)
     weave(p, 7, 0.006)
     tone(p, [wedge(0.31, 0.42, 0.36, 1.0, 0.05), wedge(0.70, 0.46, 0.65, 1.0, 0.055), wedge(0.13, 0.4, 0.09, 1.0, 0.05), wedge(0.86, 0.45, 0.90, 1.0, 0.05)], SHADE)
-    pen(p, [[(0.31, 0.52), (0.35, 0.75), (0.365, 0.98)], [(0.70, 0.56), (0.665, 0.78), (0.65, 0.98)]], 7, INK)
+    relief.creased(p, [[(0.31, 0.52), (0.35, 0.75), (0.365, 0.98)], [(0.70, 0.56), (0.665, 0.78), (0.65, 0.98)]], 9, 1.1, 0.66)
     s.wrap(BELT - 0.02, lambda a: 1.402 - 0.030 * np.exp(-(((np.abs(a) - 90) / 36) ** 2)), over, p, rows=20, cols=57)
     c = s.patch(400, 110, IVORY)
     weave(c, 9, 0.014)
@@ -99,7 +99,9 @@ def robe(s):
             shade.append(wedge(u0 + turn, 0.05, u1 + turn + 0.004, 1.0, 0.052))
             ink.append([(u0 + turn, 0.05), ((u0 + u1) / 2 + turn, 0.5), (u1 + turn, 0.97)])
     tone(k, [*shade, under(0.07, 0.01, 4)], SHADE)
-    pen(k, ink, 9, INK)
+    relief.creased(k, ink, 11, 1.1, 0.66)
+    # Knelt through beside many beds, and mended with a piece of the cape.
+    relief.mended(k, [(0.545, 0.60), (0.592, 0.585), (0.598, 0.70), (0.55, 0.715)], ROSE, IVORY_DARK, 0.34)
     k.rect(0, 0.950, 1, 1, IVORY_DARK)
     k.emboss(lambda u, v: 1.6 * smooth(0.946, 0.950, v) - 1.5 * np.exp(-(((v - 0.962) / 0.0035) ** 2)) * smooth(-0.2, 0.3, np.cos(u * TAU * 150)))
     s.part.sheet(q, 0.008, k, s.low, away=np.stack([t * 0, q[..., 1].mean(1), t * 0], 1), lining_patch=s.plain(IVORY_DARK), closed=True)
@@ -119,16 +121,16 @@ def band(s):
             t = (1.410 - yy) / (1.410 - BELT + 0.02)
             rows.append(np.array([on_torso(b * D, v, float(over(b, k)) + 0.009 - 0.004 * float(smooth(1.08, BELT, v)))[0] for b, v, k in zip(a, yy, t)]))
         else:
-            rows.append(skirt_at(a, yy, 0.013))
+            rows.append(skirt_at(a, yy, 0.018))
     q = np.stack(rows)
     # Two soft folds under the belt.
     n = relief.Surface(q, (0, 0.9, -0.1)).n
     low = smooth(BELT - 0.03, BELT - 0.25, ys)[:, None]
-    q = q - n * (low * 0.012 * (np.exp(-(((w - 0.30) / 0.16) ** 2)) + np.exp(-(((w + 0.36) / 0.16) ** 2))))[..., None]
+    q = q - n * (low * 0.008 * (np.exp(-(((w - 0.30) / 0.16) ** 2)) + np.exp(-(((w + 0.36) / 0.16) ** 2))))[..., None]
     p = s.patch(300, 1100, ROSE)
     weave(p, 41, 0.007)
     tone(p, [[(0, 0.355), (1, 0.355), (1, 0.385), (0, 0.385)]], ROSE_SHADE)
-    pen(p, [[(0.40, 0.03), (0.42, 0.2), (0.45, 0.34)], [(0.655, 0.44), (0.65, 0.7), (0.645, 0.92)], [(0.32, 0.44), (0.32, 0.66), (0.315, 0.86)]], 6, ROSE_INK)
+    relief.creased(p, [[(0.40, 0.03), (0.42, 0.2), (0.45, 0.34)], [(0.655, 0.44), (0.65, 0.7), (0.645, 0.92)], [(0.32, 0.44), (0.32, 0.66), (0.315, 0.86)]], 8, 1.1, 0.66)
     near = lambda v: (lambda k, a_, b_: {n: a_.get(n, 0) * (1 - k) + b_.get(n, 0) * k for n in set(a_) | set(b_)})(smooth(BELT + 0.01, BELT - 0.01, v[:, 1]), trunk(v), s.low(v))
     s.part.sheet(q, 0.006, p, near, away=np.stack([ys * 0, q[..., 1].mean(1), ys * 0], 1), lining_patch=s.plain(ROSE_DARK))
     border(s, q, (0, 0.9, -0.1), near, 0.019)
@@ -149,7 +151,7 @@ def arms(s):
     p = s.patch(520, 560, IVORY)
     weave(p, 24, 0.014)
     tone(p, [wedge(0.32, 0.30, 0.24, 1.0, 0.14), wedge(0.66, 0.34, 0.74, 1.0, 0.16), [(0.15, 0.44), (0.5, 0.50), (0.85, 0.43), (0.5, 0.56)]], SHADE)
-    pen(p, [[(0.32, 0.32), (0.28, 0.62), (0.24, 0.92)], [(0.66, 0.36), (0.70, 0.64), (0.74, 0.92)], [(0.24, 0.45), (0.46, 0.50), (0.70, 0.46)]], 7, INK)
+    relief.creased(p, [[(0.32, 0.32), (0.28, 0.62), (0.24, 0.92)], [(0.66, 0.36), (0.70, 0.64), (0.74, 0.92)], [(0.24, 0.45), (0.46, 0.50), (0.70, 0.46)]], 9, 1.1, 0.66)
     p.rect(0, 0.93, 1, 1, IVORY_DARK)
     x = np.concatenate([np.linspace(0.148, 0.34, 9), np.linspace(0.36, 0.560, 11)])
     off = np.interp(x, [0.148, 0.24, 0.36, 0.45, 0.560], [0.004, 0.008, 0.022, 0.044, 0.072])
@@ -186,7 +188,7 @@ def cape(s):
     valleys = [((180 * (2 * k + 1) - 0.4 / D) / 8 % 360 - 20) / 320 for k in range(8)]
     valleys = [v for v in valleys if 0.05 < v < 0.95]
     tone(p, [under(0.09, 0.01, 4)], ROSE_SHADE)
-    pen(p, [[(v, 0.24), (v + 0.001, 0.55), (v - 0.004, 0.80)] for v in valleys], 7, ROSE_INK)
+    relief.creased(p, [[(v, 0.24), (v + 0.001, 0.55), (v - 0.004, 0.80)] for v in valleys], 9, 1.1, 0.66)
     share = s.cloth_over(85)
 
     def near(v):
@@ -233,27 +235,19 @@ def belt(s):
     b = s.patch(900, 90, ROSE)
     weave(b, 15, 0.007)
     b.rect(0, 0, 1, 0.13, ROSE_DARK).rect(0, 0.87, 1, 1, ROSE_DARK)
-    pen(b, [[(0.10, 0.45), (0.25, 0.55), (0.42, 0.50)], [(0.56, 0.52), (0.75, 0.42), (0.92, 0.52)]], 5, ROSE_INK)
+    relief.creased(b, [[(0.10, 0.45), (0.25, 0.55), (0.42, 0.50)], [(0.56, 0.52), (0.75, 0.42), (0.92, 0.52)]], 7, 1.1, 0.66)
     a = np.linspace(0, TAU, 65)[:-1]
     spots = [on_torso(q, BELT, 0.034 + 0.018 * math.exp(-((((q + math.pi) % TAU - math.pi) / 1.2) ** 2))) for q in a]
     s.band([q for q, _ in spots], [f[2] for _, f in spots], 0.062, 0.010, b, trunk, loop=True)
     # A tab of leather, a silver ring, and three claws under it that carry the orb.
     silver, hide = s.plain(SILVER, "metal"), s.plain(HIDE)
-    top, f = on_torso(ORB * D, BELT + 0.002, 0.060)
-    out = unit(f[2] * [1, 0, 1])
-    side = np.cross([0, 1.0, 0], out)
-    mid = top + out * 0.040 - np.array([0, 0.088, 0])
-    s.part.tube(spline(np.array([top + [0, 0.026, 0], top + out * 0.012 + [0, 0.004, 0], top + out * 0.030 - [0, 0.032, 0], mid + [0, 0.056, 0] - out * 0.004]), 9), 0.014, hide, "hips", sides=6, flat=0.32, up=out)
-    s.part.blob(top + out * 0.014 + [0, 0.004, 0], (0.0075, 0.0075, 0.005), silver, "hips", axes=np.stack([side, [0, 1.0, 0], out]), n=6)
-    c = np.linspace(0, TAU, 25)[:-1]
-    s.part.tube(mid + np.cos(c)[:, None] * side * 0.046 + np.sin(c)[:, None] * out * 0.046, 0.0048, silver, "hips", loop=True, up=(0, 1, 0), sides=6)
-    for k in (0.5, 0.5 + TAU / 3, 0.5 + 2 * TAU / 3):
-        way = side * math.cos(k) + out * math.sin(k)
-        e = np.linspace(0, 1.25, 7)
-        s.part.tube(mid + way * (0.046 * np.cos(e))[:, None] - np.array([0, 1.0, 0]) * (0.047 * np.sin(e))[:, None], np.linspace(0.0050, 0.0030, 7), silver, "hips", sides=5)
-    e = np.linspace(0, math.pi, 11)
-    s.part.tube(mid + side * (0.046 * np.cos(e))[:, None] + np.array([0, 1.0, 0]) * (0.054 * np.sin(e))[:, None], 0.0042, silver, "hips", sides=5)
-    s.bones["orb"] = ("hips", tuple(float(v) for v in mid))
+    s.orb_ring(ORB, BELT + 0.002, silver, hide)
+    # The band of the belt is tied, not buckled: its end comes out from under it.
+    end = s.patch(110, 380, ROSE)
+    weave(end, 16, 0.012)
+    relief.creased(end, [[(0.35, 0.05), (0.42, 0.40), (0.38, 0.85)], [(0.68, 0.12), (0.62, 0.45), (0.66, 0.75)]], 7, 1.0)
+    end.rect(0, 0.93, 1, 1, ROSE_DARK)
+    s.belt_end(end, s.plain(ROSE_DARK), BELT, a=(25, 36), up=0.026, long=0.235, off=0.050)
 
 
 def circlet(s):
@@ -276,7 +270,7 @@ def outfit():
     s.low = s.drops(BELT, 0.090, (0.505, 0.20), (0.505, -0.22), HEM, 84, shins=(70, 86))
     legs(s, IVORY_DARK, puff=0.0, low=0.14)
     p = boots(s, BOOT, top=0.330, wide=0.008, sole="#2a1f1a", rows=16)
-    pen(p, [[(0.25, 0.50), (0.5, 0.56), (0.75, 0.49)], [(0.28, 0.62), (0.5, 0.67), (0.72, 0.61)]], 6, ROSE_INK)
+    relief.creased(p, [[(0.25, 0.50), (0.5, 0.56), (0.75, 0.49)], [(0.28, 0.62), (0.5, 0.67), (0.72, 0.61)]], 8, 1.1, 0.66)
     robe(s)
     band(s)
     arms(s)
