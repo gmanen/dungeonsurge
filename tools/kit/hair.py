@@ -302,14 +302,14 @@ class Hair:
             q[:, 2] += (0.004 * (1 - abs(k)) + self.rng.uniform(-0.002, 0.003)) * np.minimum(1, t * 3)
             self.lock(q, width * (0.7 if k else 0.85), **how)
 
-    def wisps(self, at, line, lean=0, width=0.0055):
+    def wisps(self, at, line, lean=0, width=0.0055, skins=(0, 1, 2)):
         """Short thin hairs that grow over the edge of the cap: (angle, how long, and how wide if it is a lock of its own), each leaning `lean` degrees."""
         for i, (a, long, *wide) in enumerate(at):
             low = float(line(abs(a)))
             if not wide:
                 a, long = a + self.rng.uniform(-2.5, 2.5), long * self.rng.uniform(0.45, 1.35)
             wd = wide[0] if wide else width * self.rng.uniform(0.7, 1.6)
-            self.blade([(a - lean * 0.6, low + 0.022, 0.003), (a, low + 0.004, 0.009), (a + lean, low - long, 0.006)], wd, root=0.4, thick=0.3, cup=0.1, n=9, sides=5, skin=i % 3)
+            self.blade([(a - lean * 0.6, low + 0.022, 0.003), (a, low + 0.004, 0.009), (a + lean, low - long, 0.006)], wd, root=0.4, thick=0.3, cup=0.1, n=9, sides=5, skin=skins[i % 3])
 
     def chain(self, name, points, rest=0, **spring):
         """Bones along points, that swing. Returns weights for what hangs on them.

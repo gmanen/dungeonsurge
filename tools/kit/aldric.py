@@ -292,7 +292,7 @@ def outfit():
 
 def hair():
     """Parted at his left and brushed over: a few large locks, each with its own point, that lift off the head at the ends."""
-    h = Hair("hair:aldric", 9, round=0.38, ring=0.192).cap(0.007, line=hairline).planes((216, 208, 200, 190))
+    h = Hair("hair:aldric", 9, ring=0.192, cap=0.78).cap(0.007, line=hairline).drawn(182, 8, lift=26)
     how = dict(root=0.42, belly=0.42, thick=0.34, cup=0.26, fine=1.2, n=18, sides=8)
     part = 20
     # The nape: short points that turn up at the collar.
@@ -321,4 +321,13 @@ def hair():
     # Before the ears.
     for m in (-1, 1):
         h.blade([(m * 60, 0.172, 0.005), (m * 71, 0.132, 0.018), (m * 74, 0.092, 0.014), (m * 68, 0.052, 0.016)], 0.0135, skin=3, **how)
+    # Narrower ones that lie over the joins behind.
+    for i, (a, turn, end) in enumerate(((118, 12, 0.084), (147, -10, 0.062), (176, 12, 0.078), (204, -12, 0.058), (234, 11, 0.080))):
+        h.blade([(a, 0.204, 0.028), (a - turn * 0.4, 0.166, 0.034), (a - turn * 0.1, 0.122, 0.035), (a + turn, end, 0.050)], 0.0130, skin=(1, 3, 0)[i % 3], **{**how, "sides": 6})
+    h.points().loose([
+        ([(16, 0.214, 0.036), (0, 0.202, 0.046), (-14, 0.166, 0.046), (-10, 0.122, 0.038)], 0.8),
+        ([(122, 0.140, 0.036), (130, 0.096, 0.044), (142, 0.058, 0.058)], 0.8),
+        ([(-118, 0.140, 0.036), (-128, 0.092, 0.046), (-140, 0.052, 0.058)], 0.8),
+        ([(176, 0.070, 0.024), (180, 0.034, 0.034), (170, 0.004, 0.050)], 0.8),
+    ])
     return h

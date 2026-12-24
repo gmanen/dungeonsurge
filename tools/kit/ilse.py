@@ -288,7 +288,7 @@ def outfit():
 
 def hair():
     """Parted in the middle, combed close to the head and tied low; the long tail lies over her right shoulder."""
-    h = Hair("hair:ilse", 7, round=0.34, ring=0.176).cap(0.005, line=hairline).planes((214, 205, 192, 178))
+    h = Hair("hair:ilse", 7, ring=0.176, cap=0.78).cap(0.005, line=hairline).drawn(184, 7, lift=24)
     tie = np.array([-0.020, CHIN + 0.036, -0.104])
     how = dict(raw=True, root=0.50, belly=0.45, tip=0.40, thick=0.30, cup=0.28, fine=1.9, n=18, sides=8)
     for m in (-1, 1):
@@ -338,4 +338,10 @@ def hair():
     h.blade([(1, 0.212, 0.005), (4, 0.200, 0.027), (12, 0.168, 0.032), (13, 0.128, 0.026)], 0.0115, n=20, skin=1, **front)
     h.blade([(-1, 0.210, 0.005), (-5, 0.198, 0.027), (-9, 0.172, 0.031), (-15, 0.142, 0.026)], 0.0085, n=18, skin=2, **front)
     h.wisps([(-52, 0.024), (-34, 0.022), (34, 0.022), (52, 0.026)], hairline, lean=6)
+    h.points(most=0.022).loose([
+        ([(-8, 0.206, 0.028), (-24, 0.186, 0.036), (-38, 0.140, 0.036), (-44, 0.100, 0.034)], 0.8),
+        ([(56, 0.176, 0.032), (72, 0.112, 0.034), (76, 0.056, 0.036), (70, 0.004, 0.040)], 0.8),
+        ([(-60, 0.174, 0.032), (-74, 0.110, 0.034), (-78, 0.054, 0.036), (-72, 0.000, 0.040)], 0.8),
+        ([(150, 0.060, 0.012), (146, 0.028, 0.022), (134, -0.004, 0.036)], 0.8),
+    ], past="woman")
     return h

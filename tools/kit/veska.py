@@ -11,7 +11,6 @@ import numpy as np
 import hale
 import relief
 from body import CHIN, HEAD_Z, on_torso, ring, sleeve, trunk
-from dorn import skins
 from drawn import tone, wedge
 from hair import Hair
 from heads import head
@@ -237,8 +236,7 @@ def outfit():
 
 def hair():
     """Cropped on the left and behind; from the crown it is thrown over to the right in broad, sharp blades."""
-    h = Hair("hair:veska", 9, round=0.60, ring=0.180).cap(0.005, line=hairline)
-    skins(h, (206, 212, 198, 188))
+    h = Hair("hair:veska", 9, ring=0.180, cap=0.78).cap(0.005, line=hairline).drawn(186, 8, lift=26)
     how = dict(root=0.55, belly=0.40, thick=0.34, cup=0.25, fine=1.2, n=24, sides=8)
     # The mane, from a parting high on the left: the hindmost first, then forward.
     for i, (a0, a1, low, w) in enumerate(((-210, -160, 0.112, 0.034), (-232, -138, 0.104, 0.036), (100, -112, 0.098, 0.036), (74, -90, 0.100, 0.034), (52, -70, 0.090, 0.030))):
@@ -249,12 +247,21 @@ def hair():
     h.blade([(24, 0.196, 0.005), (6, 0.202, 0.030), (-12, 0.180, 0.032), (-28, 0.140, 0.022)], 0.0150, skin=2, **how)
     h.blade([(26, 0.194, 0.005), (14, 0.192, 0.024), (4, 0.172, 0.026), (-5, 0.146, 0.020)], 0.0110, skin=0, **how)
     # Short hairs along the brow and the cropped temple, so that the hair does not end in a line.
-    h.wisps([(17, 0.034, 0.013), (33, 0.018, 0.009), (52, 0.040, 0.015), (74, 0.024, 0.011)], hairline, lean=-9)
-    h.wisps([(108, 0.018, 0.012), (127, 0.036, 0.018), (150, 0.022, 0.015), (174, 0.040, 0.019), (-158, 0.026, 0.017), (-132, 0.038, 0.018), (-110, 0.018, 0.012)], hairline, lean=5)
+    short = dict(skins=(2, 3, 1))
+    h.wisps([(12, 0.030, 0.0085), (21, 0.020, 0.0075), (30, 0.030, 0.0085), (40, 0.018, 0.0070), (50, 0.034, 0.0085), (60, 0.020, 0.0070), (70, 0.028, 0.0075), (80, 0.018, 0.0065)], hairline, lean=-9, **short)
+    h.wisps([(a, 0.020 + 0.016 * (i % 2), 0.0085 + 0.0015 * (i % 3)) for i, a in enumerate((104, 115, 126, 137, 149, 161, 173, -175, -163, -151, -139, -127, -116, -105))], hairline, lean=5, **short)
     # Tips that stand up along the parting.
     for i, (x, z, dx, dy) in enumerate(((0.040, 0.050, 0.020, 0.030), (0.044, 0.016, 0.026, 0.034), (0.040, -0.022, 0.020, 0.030), (0.030, -0.062, 0.006, 0.020))):
         h.blade([[x + 0.014, CHIN + 0.212, z], [x - 0.004, CHIN + 0.238, z - 0.002], [x - 0.050, CHIN + 0.256, z - 0.008], [x - 0.100 - dx, CHIN + 0.236 + dy, z - 0.022]], 0.026, raw=True, up=[0.5, 1.0, 0], skin=(1, 0, 2, 1)[i], **{**how, "n": 16})
     # Behind, down to the nape.
     for i, (a, end) in enumerate(((-172, 0.052), (-150, 0.060), (-192, 0.076))):
         h.blade([(a, 0.226, 0.010), (a, 0.170, 0.026), (a + 3, 0.112, 0.024), (a + 5, end, 0.020)], 0.030, skin=(2, 0, 1)[i], **{**how, "n": 18})
+    # Narrower ones over the joins of the mane.
+    for a, turn, low, w, skin in ((-150, 8, 0.110, 0.0120, 3), (-126, 8, 0.090, 0.0125, 1), (-101, 6, 0.106, 0.0120, 3), (-80, 5, 0.082, 0.0115, 2)):
+        h.blade([(a * 0.62, 0.222, 0.036), (a * 0.86, 0.196, 0.044), (a, 0.150, 0.039), (a + turn, low, 0.050)], w, skin=skin, **{**how, "n": 18, "sides": 6})
+    h.points().loose([
+        ([(6, 0.214, 0.044), (-22, 0.198, 0.050), (-46, 0.150, 0.042), (-56, 0.100, 0.038)], 0.8),
+        ([(-74, 0.170, 0.040), (-88, 0.124, 0.042), (-92, 0.072, 0.052)], 0.8),
+        ([(-140, 0.150, 0.040), (-148, 0.106, 0.044), (-156, 0.066, 0.056)], 0.8),
+    ], past="woman")
     return h

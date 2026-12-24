@@ -287,7 +287,7 @@ def outfit():
 
 def hair():
     """Combed back from a parting in the middle into a full bun behind; two thin strands got away."""
-    h = Hair("hair:anselma", 9, round=0.34, ring=0.172).cap(0.006, line=hairline).planes((212, 204, 194, 182))
+    h = Hair("hair:anselma", 9, ring=0.172, cap=0.78).cap(0.006, line=hairline).drawn(184, 7, lift=24)
     tie = np.array([0.0, CHIN + 0.108, -0.128])
     how = dict(raw=True, root=0.55, belly=0.45, tip=0.45, thick=0.24, cup=0.28, fine=2.0, n=18, sides=8)
     for m in (-1, 1):
@@ -323,4 +323,9 @@ def hair():
         c = mid + (side[None] * np.cos(b)[:, None] + back[None] * np.sin(b)[:, None]) * (r * 0.061)[:, None] + up[None] * (high * 0.050)[:, None]
         h.blade(c, 0.0250, raw=True, up=spline(c - mid, 20), n=20, root=0.45, belly=0.45, tip=0.25, thick=0.42, cup=0.25, skin=k % 3, straight=(0.1, 0.75), sides=8, fine=1.8)
     h.round = whole
+    h.points(most=0.012).loose([
+        ([(-46, 0.158, 0.018), (-66, 0.120, 0.034), (-74, 0.068, 0.036), (-68, 0.018, 0.042)], 0.8),
+        ([(48, 0.158, 0.018), (68, 0.118, 0.034), (76, 0.064, 0.036), (70, 0.030, 0.042)], 0.8),
+        ([(172, 0.050, 0.012), (168, 0.018, 0.024), (156, -0.010, 0.036)], 0.8),
+    ], past="woman")
     return h
