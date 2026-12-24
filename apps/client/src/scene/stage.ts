@@ -60,6 +60,7 @@ import type { FigureInk } from "./rig.ts";
 import { createDrips, createLife, driftDust } from "./life.ts";
 import { createBeam, createShaft, leanWith, paintLamps, reachOf } from "./lamplight.ts";
 import { createBackdrop, createMurk } from "./murk.ts";
+import type { Standing } from "./standing.ts";
 import { createGlow } from "./cel.ts";
 import { createFogField, type FogField } from "./shade.ts";
 import { createTones, setTones } from "./tones.ts";
@@ -509,6 +510,20 @@ export function createStage(): Stage {
     leanWith(shaft, moon.position, moon.target.position);
   }
 
+  /** Leaves out what is not near the view. While all is got ready, everything is drawn once. */
+  function sift(): void {
+    if (!ground?.parent) return;
+    if (phase !== "play") return ground.showAll();
+    const shadows = quality().shadows > 0;
+    const rounds = lamps.flatMap(({ light }) =>
+      light.castShadow && light.intensity > 0
+        ? [{ x: light.position.x, z: light.position.z, radius: light.distance }]
+        : [],
+    );
+    // The moon throws the shadow of what is just out of the picture into it.
+    ground.showNear(camera, shadows ? 5 : 0.5, rounds);
+  }
+
   // --- figures ---------------------------------------------------------------------
 
   const figures = new Map<
@@ -926,7 +941,8 @@ export function createStage(): Stage {
     renderer.setViewport(0, 0, side, side);
     renderer.setScissor(0, 0, side, side);
     renderer.setScissorTest(true);
-    renderer.render(scene, faceCamera);
+    // The first is drawn before the fog has lifted from where the party stands.
+    fog.without(() => renderer.render(scene, faceCamera));
     unpose();
 
     const picture = document.createElement("canvas");
@@ -950,7 +966,7 @@ export function createStage(): Stage {
   }
 
   /** The place built last: what a click may be on. */
-  let ground: Group | null = null;
+  let ground: Standing | null = null;
   const pictures: Array<() => void> = [];
 
   function picture(widest: number): Promise<HTMLCanvasElement> {
@@ -1081,6 +1097,7 @@ export function createStage(): Stage {
     time.value = clock;
     particles.update(seconds, view.zoom * WORLD_HEX * renderer.getPixelRatio());
     aim();
+    sift();
     if (phase !== "place") renderer.render(scene, camera);
     hud.render();
     // While the canvas still has this frame.

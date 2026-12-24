@@ -33,7 +33,7 @@ import {
 import { createGroundPen } from "../scene/pen.ts";
 import type { PlateItem } from "../scene/hud.ts";
 import { ACTION_GESTURES } from "../scene/pose.ts";
-import { landmarkAt } from "../scene/landmarks.ts";
+import { landmarksIn } from "../scene/landmarks.ts";
 import { createRats, ratRuns } from "../scene/rats.ts";
 import { placedRecesses, recesses } from "../scene/recesses.ts";
 import { scatter } from "../scene/shapes.ts";
@@ -114,12 +114,16 @@ export function createWorldView(
     floor,
     map.props.map((p) => ({ model: index.props.get(p.prop)?.model ?? "", hex: p.hex })),
   );
-  const landmarks = Object.values(map.rooms).flatMap((r) => {
-    const { landmark, radius } = index.rooms.get(r.template) ?? {};
-    if (!landmark || !radius) return [];
-    const corner = { q: r.centre.q + radius.max, r: r.centre.r - radius.max };
-    return landmarkAt(floor, new Set(hung), new Set(r.hexes), landmark, corner) ?? [];
-  });
+  const landmarks = landmarksIn(
+    floor,
+    new Set(hung),
+    Object.values(map.rooms).flatMap((r) => {
+      const { landmark, radius } = index.rooms.get(r.template) ?? {};
+      if (!landmark || !radius) return [];
+      const corner = { q: r.centre.q + radius.max, r: r.centre.r - radius.max };
+      return [{ hexes: r.hexes, landmark, corner }];
+    }),
+  );
   const deep = landmarks.flatMap(({ hexes, front }) => hexes.map((hex) => ({ hex, front })));
   const found = recesses(
     floor,

@@ -40,6 +40,7 @@ import {
 import { CORNER_WEBS, FALLEN_BLOCKS } from "./models/wear.ts";
 import { loadWorn, wornLoaded } from "./models/worn.ts";
 import { layWall, Soup, type FaceEnd } from "./masonry.ts";
+import { Standing } from "./standing.ts";
 import { tracks } from "./paths.ts";
 import type { FogField } from "./shade.ts";
 import { scatter } from "./shapes.ts";
@@ -167,7 +168,7 @@ export interface PropPlacement {
 }
 
 export interface Place {
-  readonly group: Group;
+  readonly group: Standing;
   /** What plain painted things are drawn with. */
   readonly plain: Material;
   /** Stands these props in place of the ones there. */
@@ -646,7 +647,7 @@ export function buildPlace(
   /** Walls that something hangs on: their tops have not come down. */
   whole: ReadonlySet<HexKey> = new Set(),
 ): Place {
-  const group = new Group();
+  const group = new Standing();
   const { look: style } = look.biome;
   const isFloor = (h: Hex) => floor.has(hexKey(h));
   const roomOf = roomsByHex(look.rooms);
@@ -842,6 +843,8 @@ export function buildPlace(
       // Damp and soot gather at the foot, and it is dark there.
       const stain = worn(dark.copy(tone), x, z, 1.6).clone();
       const dry = tone.clone();
+      // A step on top of the rock is nearly as dark as the rock, or it would seem to hang there.
+      const lit = grounded ? 1 : 0.3;
       layWall(wall, {
         a: end(i, -1),
         b: end(i + 1, 1),
@@ -854,7 +857,7 @@ export function buildPlace(
           return into
             .copy(stain)
             .lerp(dry, up)
-            .multiplyScalar(0.4 + 0.6 * Math.min(1, up * 2.4));
+            .multiplyScalar((0.4 + 0.6 * Math.min(1, up * 2.4)) * lit);
         },
         course: style.wall.course,
         tints,

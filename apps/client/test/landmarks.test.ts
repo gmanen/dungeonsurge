@@ -1,13 +1,19 @@
 import { indexContent, loadContent, readyBuilds } from "@dungeonsurge/content";
-import { createRun, hexesWithin, hexKey, hexNeighbors, type HexKey } from "@dungeonsurge/core";
+import {
+  createRun,
+  hexesWithin,
+  hexFromKey,
+  hexKey,
+  hexNeighbors,
+  type HexKey,
+} from "@dungeonsurge/core";
 import { describe, expect, it } from "vitest";
-import { landmarkAt, LANDMARKS } from "../src/scene/landmarks.ts";
+import { landmarkAt, LANDMARKS, landmarksIn } from "../src/scene/landmarks.ts";
 import { LANDMARK_MODELS } from "../src/scene/models/landmarks.ts";
 
 const content = loadContent();
-const kind = "crypt-stair";
 
-describe("landmarks", () => {
+describe.each(LANDMARKS)("the landmark %s", (kind) => {
   // The back corner at 0,0 of a room with straight walls.
   const room = new Set(
     hexesWithin({ q: -4, r: 4 }, 4)
@@ -44,24 +50,49 @@ describe("landmarks", () => {
     expect(landmarkAt(room, none, room, "none", corner)).toBeNull();
   });
 
-  it("the ones that rooms ask for exist, and most dungeons have theirs", () => {
+  it("stands in one room only, the first where it fits", () => {
+    // The same room again, far away, and one whose corner has a corridor behind it.
+    const moved = (by: number) =>
+      [...room].map((k) => hexFromKey(k)).map((h) => ({ q: h.q + by, r: h.r }));
+    const rooms = [0, 40, 80].map((by) => ({
+      hexes: moved(by).map(hexKey),
+      landmark: kind,
+      corner: { q: by, r: 0 },
+    }));
+    const floor = new Set([...rooms.flatMap((r) => r.hexes), "1,-1"]);
+    expect(landmarksIn(floor, none, rooms).map((l) => l.front)).toEqual(["40,0"]);
+  });
+});
+
+describe("landmarks", () => {
+  it("the ones that rooms ask for exist, and most dungeons with such a room have theirs", () => {
     const index = indexContent(content);
     for (const { id, landmark } of content.rooms)
       if (landmark) expect(LANDMARKS, id).toContain(landmark);
     const party = readyBuilds(content).slice(0, 1);
-    let there = 0;
-    const seeds = 30;
+    const there = new Map<string, number>();
+    const rooms = new Map<string, number>();
+    const seeds = 40;
     for (let seed = 1; seed <= seeds; seed++) {
       const { map } = createRun(content, { seed, territory: content.territories[0]!.id, party });
       const floor = new Set(map.floor);
       const taken = new Set(map.props.map((p) => hexKey(p.hex)).filter((k) => !floor.has(k)));
-      const found = Object.values(map.rooms).some((r) => {
-        const { landmark, radius } = index.rooms.get(r.template)!;
-        const back = { q: r.centre.q + radius.max, r: r.centre.r - radius.max };
-        return landmark && landmarkAt(floor, taken, new Set(r.hexes), landmark, back);
-      });
-      if (found) there++;
+      for (const kind of LANDMARKS) {
+        const theirs = Object.values(map.rooms).filter(
+          (r) => index.rooms.get(r.template)!.landmark === kind,
+        );
+        if (theirs.length > 0) rooms.set(kind, (rooms.get(kind) ?? 0) + 1);
+        const found = theirs.some((r) => {
+          const { landmark, radius } = index.rooms.get(r.template)!;
+          const back = { q: r.centre.q + radius.max, r: r.centre.r - radius.max };
+          return landmarkAt(floor, taken, new Set(r.hexes), landmark!, back) !== null;
+        });
+        if (found) there.set(kind, (there.get(kind) ?? 0) + 1);
+      }
     }
-    expect(there / seeds).toBeGreaterThan(0.6);
+    for (const kind of LANDMARKS) {
+      const share = (there.get(kind) ?? 0) / (rooms.get(kind) ?? 0);
+      expect(share, kind).toBeGreaterThan(0.55);
+    }
   });
 });
