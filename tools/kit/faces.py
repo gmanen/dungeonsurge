@@ -61,6 +61,19 @@ EYES = {
         lashes=[[(270, 58), (310, 66), (346, 92)], [(222, 104), (258, 122), (290, 152)]],
         shut=([(-240, 0), (-110, -56), (40, -72), (190, -46), (290, 14)], [6, 24, 30, 26, 4]),
     ),
+    # Open and direct, a straight heavy brow close above it: somebody who has already decided.
+    "keen": dict(
+        size=0.0246,
+        tall=1.14,
+        lash=[(-262, 4), (-206, 72), (-112, 114), (6, 130), (138, 132), (254, 112), (356, 72), (252, 54), (132, 78), (4, 78), (-112, 60), (-202, 26)],
+        white=[(-232, 4), (-200, -58), (-136, -112), (-40, -138), (78, -134), (172, -92), (230, -16), (240, 54), (110, 80), (-116, 62)],
+        iris=(0, -26, 138, 154),
+        side=([(238, 50), (234, -10), (204, -64), (158, -106)], [29, 18, 10, 2]),
+        under=([(-130, -140), (-14, -158), (92, -150)], [2, 10, 2]),
+        fold=([(-168, 148), (-56, 176), (82, 180), (238, 156)], [3, 12, 12, 2]),
+        brow=([(-300, 190), (-120, 226), (104, 252), (326, 206)], [46, 74, 60, 6]),
+        shut=([(-258, -16), (-114, -62), (48, -72), (198, -40), (308, 18)], [8, 25, 29, 23, 3]),
+    ),
     # Level and rather narrow under a heavy straight brow: tired, and not to be moved.
     "steady": dict(
         size=0.0234,
@@ -83,6 +96,7 @@ MOODS = {
     "pleased": dict(lid=16, rise=52, brows=(8, 46, 38), mouth="glad", blush=0.3),
 }
 FACES = {
+    "brakk": dict(x=0.0384, y=0.0945, eyes="keen", mouth="still", nose="drawn", brows=(40, -14, -6), smirk=0.0010, wide=1.35, blush=0.0),
     "hale": dict(x=0.0380, y=0.0945, eyes="steady", mouth="still", nose="drawn", brows=(72, -18, -24), smirk=-0.0006, wide=1.45, blush=0.0, lines="worn", hard=True, scar=True),
     "rhosyn": dict(x=0.0382, y=0.0945, eyes="steady", mouth="still", nose="drawn", brows=(36, -4, -14), smirk=-0.0004, wide=1.2, blush=0.0),
     "thessaly": dict(x=0.0385, y=0.0945, eyes="sleepy", mouth="still", nose="drawn", brows=(34, 26, -6), smirk=0.0022, blush=0.1),

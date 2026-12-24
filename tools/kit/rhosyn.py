@@ -444,7 +444,7 @@ def hair():
     """Tied low behind, the tail brought forward over her left shoulder; a long lock before each ear, a short fringe under the hat."""
     h = Hair("hair:rhosyn", 7, round=0.60, ring=0.150).cap(0.005, line=hairline)
     h.skins = []
-    for k, base in enumerate((206, 214, 198, 190)):
+    for k, base in enumerate((200, 204, 196, 190)):
         p = h.part.atlas.patch(200, 460).fill((0, base))
         p.shade(lambda u, v: 0.90 + 0.10 * smooth(0.0, 0.3, v))
         side = 0.15 + 0.03 * (k % 3)
