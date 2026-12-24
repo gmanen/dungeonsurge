@@ -49,6 +49,7 @@ import {
   OAK,
   PALE,
   STONE,
+  stain,
   bone,
   book,
   candle,
@@ -693,6 +694,28 @@ function shrine(b: SceneryBuilder): void {
 }
 
 /** Dressing on a wall's face: the wall's surface is at z = 0, the room towards +z. */
+/** What sets out a long wall, its face at z = 0. */
+export const BAYS: Readonly<Record<string, PropModel>> = {
+  pilaster: { build: (b) => void b.worn("pilaster") },
+  "pilaster-high": { build: (b) => void b.worn("pilaster-high") },
+  "pilaster-tall": { build: (b) => void b.worn("pilaster-tall") },
+  "blind-arch": {
+    build(b) {
+      b.worn("blind-arch");
+      // The wall within it lies in its shade.
+      stain(b, [0, 1.25, 0.075], [1, 0, 0], [0, 1.45, 0], "#ffffff", [0, 0, 1], "shade");
+    },
+  },
+  // On the front of a flat pillar.
+  "pillar-lantern": {
+    flames: [{ at: [0, 1.62, 0.57], size: 0.5, covered: true, reach: 3.3 }],
+    build(b) {
+      b.worn("lantern-arm", { at: [0, 1.75, 0.225] });
+      lanternLight(b, [0, 1.5, 0.57]);
+    },
+  },
+};
+
 export const WALL_DRESSING: Readonly<Record<string, PropModel>> = {
   "torn-banner": {
     // A torn banner.

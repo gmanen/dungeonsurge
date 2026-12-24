@@ -145,6 +145,11 @@ export interface Flame {
   hue?: Hue;
   /** How far its light reaches, in hexes, where its size does not tell. */
   reach?: number;
+  /**
+   * A small lamp on a wall that faces this way (x, z, in the scene): it lights stone and things
+   * before it, but no figures, and throws no shadows. There can be many at hardly any cost.
+   */
+  onWall?: readonly [number, number];
 }
 
 export interface PropModel {

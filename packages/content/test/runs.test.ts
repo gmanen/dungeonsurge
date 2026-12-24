@@ -362,6 +362,11 @@ describe("biomes", () => {
     look((l) => (l.corridors = []), "corridors");
     look((l) => (l.dressing.webs = 2), "dressing.webs");
     look((l) => (l.gate.sills = []), "gate.sills");
+    look((l) => (l.bays.apart = 0), "bays.apart");
+    look((l) => (l.bays.arched = 2), "bays.arched");
+    look((l) => delete l.bays.lamp, "bays.lamp");
+    look((l) => (l.bays.lamps = -1), "bays.lamps");
+    look((l) => delete l.bays.pillars.tall, "bays.pillars");
   });
 });
 

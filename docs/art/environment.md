@@ -118,6 +118,18 @@ It writes `public/props/worn.glb`; a model uses a prop with `b.worn(name)`.
   put a dim pattern in its colours.
 - A small flame can light a niche: give the model a `covered` flame.
 
+### Walls
+
+- A long bare wall is the first thing that looks unlike the references. `setOut`
+  (`scene/dungeon.ts`) finds the straight stretches the camera sees and gives them flat
+  pillars, arches that were never opened, and lamps. `look.bays` in the biome says which
+  models, how far apart, and how many lamps a room has by its walls.
+- Light on a wall counts for more than light on the floor. A room gets its lamps where it is
+  darkest, on a pillar where there is one, with dark between them.
+- These lamps are painted (`onWall` in a flame, `paintLamps` in `scene/lamplight.ts`): they cast
+  no shadows, light no figures, and take none of the few real lights. Six are lit at once.
+- Whole pieces of wall are higher than the rest (`higher`), so that the top is not one level line.
+
 ### Stone that came down
 
 - Build a heap from separate stones (`collapse` in `build.py`), a few much bigger than the

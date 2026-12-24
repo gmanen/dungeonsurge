@@ -231,7 +231,7 @@ const burning = () =>
   shown
     ? [...place.flames]
         .sort((a, b) => hexDistance(a.hex, lookedAt) - hexDistance(b.hex, lookedAt))
-        .slice(0, 8)
+        .filter(({ flame }, i) => flame.onWall || i < 12)
     : place.flames;
 stage.onFrame(() => {
   if (figure)
