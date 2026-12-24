@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { unsqueeze } from "../src/scene/models/squeezed.ts";
 import { expect, test } from "vitest";
 import {
   Bone,
@@ -109,4 +111,22 @@ test("pictures on a sheet lie inside it and clear of each other", () => {
   // No more room than half again what is on it.
   const used = sizes.reduce((n, s) => n + s.width * s.height, 0);
   expect(width * height).toBeLessThan(used * 1.5);
+});
+
+test("every character file has a short list of triangles for its large parts", async () => {
+  const folder = new URL("../public/characters/", import.meta.url);
+  for (const name of readdirSync(folder).filter((n) => n.endsWith(".glb"))) {
+    const file = await unsqueeze(new Uint8Array(readFileSync(new URL(name, folder))).buffer);
+    const length = new DataView(file).getUint32(12, true);
+    const { accessors, meshes } = JSON.parse(
+      new TextDecoder().decode(new Uint8Array(file, 20, length)),
+    ) as {
+      accessors: Array<{ count: number }>;
+      meshes: Array<{ primitives: Array<{ indices: number; extras?: { far?: number } }> }>;
+    };
+    const short = meshes.flatMap((m) => m.primitives).filter((p) => p.extras?.far !== undefined);
+    expect(short.length, name).toBeGreaterThan(0);
+    for (const { indices, extras } of short)
+      expect(accessors[extras!.far!]!.count, name).toBeLessThan(accessors[indices]!.count);
+  }
 });

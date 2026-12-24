@@ -52,7 +52,7 @@ import {
   type KitLook,
   type Mood,
 } from "./kit.ts";
-import { bonesApart, joinParts, shareSkeleton, thrifty, unculled } from "./joined.ts";
+import { bonesApart, joinParts, shareSkeleton, thrift, thrifty, unculled } from "./joined.ts";
 import { unsqueeze } from "./squeezed.ts";
 
 /** As tall as the people built in code, in scene units. */
@@ -455,6 +455,18 @@ export async function loadCharacter(
       }),
     ),
   );
+  // The library turns every bone of the hand each frame, whether it moved or not.
+  const turned = new Set<VRMHumanBoneName>(BONES.map(([, own]) => own));
+  const turns = Object.keys(humanoid.humanBones).flatMap((key) => {
+    const name = key as VRMHumanBoneName;
+    const from = humanoid.getNormalizedBoneNode(name);
+    const to = humanoid.getRawBoneNode(name);
+    if (!from || !to || name === "hips") return [];
+    const over = to.parent!.getWorldQuaternion(new Quaternion());
+    const before = over.clone().invert();
+    return [{ from, to, before, after: over.multiply(to.quaternion), each: turned.has(name) }];
+  });
+  let handsMoved = true;
   const stretched = { right: -1, left: -1 };
   /** The hands are closed around what they hold, or stretched with a slight curl. */
   function open(right: number, left: number): void {
@@ -463,6 +475,7 @@ export async function loadCharacter(
       const k = wanted[hand];
       if (Math.abs(k - stretched[hand]) < 0.01) continue;
       stretched[hand] = k;
+      handsMoved = true;
       for (const { node, closed, side, lag } of fingers)
         if (side === hand) node.rotation.z = closed * (1 - 0.88 * k * lag);
     }
@@ -480,6 +493,7 @@ export async function loadCharacter(
   const here = new Vector3();
   let settled = false;
   let blink = 2 + Math.random() * 3;
+  const swing = swinging();
 
   return {
     root,
@@ -500,7 +514,10 @@ export async function loadCharacter(
       const closed = shut || (!lidless && blink < 0.12);
       vrm.expressionManager?.setValue("blink", closed ? 1 : 0);
       show(shut, closed, mood);
-      vrm.humanoid.update();
+      for (const { from, to, before, after, each } of turns)
+        if (each || handsMoved)
+          to.quaternion.copy(from.quaternion).multiply(after).premultiply(before);
+      handsMoved = false;
       vrm.expressionManager?.update();
       apart.placed();
       // Set down somewhere else at once: the hair does not fly after it.
@@ -508,10 +525,24 @@ export async function loadCharacter(
       if (!settled || here.distanceTo(seen) > 2) vrm.springBoneManager?.reset();
       settled = true;
       seen.copy(here);
-      if (seconds > 0) vrm.springBoneManager?.update(Math.min(seconds, 0.05));
+      swing(vrm.springBoneManager, seconds);
       fitted();
     },
     dispose: () => clear(root, skins, materials),
+  };
+}
+
+/** Moves hair and cloth on: each frame, or every other frame where figures are drawn thriftily. */
+function swinging(): (springs: VRMSpringBoneManager | null | undefined, seconds: number) => void {
+  let waited = 0;
+  let turn = Math.random() < 0.5;
+  return (springs, seconds) => {
+    if (!springs || seconds <= 0) return;
+    waited += seconds;
+    turn = !turn;
+    if (thrift.figures && turn && waited < 0.04) return;
+    springs.update(Math.min(waited, 0.05));
+    waited = 0;
   };
 }
 
@@ -550,6 +581,7 @@ function beast(
   root.add(first, scene);
   let blink = 2 + Math.random() * 3;
   let settled = false;
+  const swing = swinging();
   return {
     root,
     bones,
@@ -562,7 +594,7 @@ function beast(
       root.updateWorldMatrix(true, true);
       if (!settled) springs?.reset();
       settled = true;
-      if (seconds > 0) springs?.update(Math.min(seconds, 0.05));
+      swing(springs, seconds);
       fitted();
     },
     dispose: () => clear(root, skins, materials),
