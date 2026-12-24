@@ -131,7 +131,7 @@ uniform vec4 uShaft;
 uniform vec2 uLean;
 uniform float uFine;
 uniform vec4 uLamps[${LAMPS * 2}];
-uniform vec3 uHot, uLamp, uFaint, uEmbers, uCaps, uPale, uBounce, uNightUp, uNightSide;
+uniform vec3 uHot, uLamp, uFaint, uEmbers, uCaps, uPale, uBounce, uNightUp, uNightSide, uBlocks;
 ${HOLE}
 /** The brightest lamp counts, not the sum: pools stay pools where they meet. */
 float dsLamp = 0.0;
@@ -263,10 +263,9 @@ export function lampShader(
     dsLight *= mix(clamp(1.0 + 1.1 * dsOver, 0.5, 1.7), 1.0, dsSky);
     #ifdef BLOCKS
       // Light tells the blocks of a wall apart; out of it, their own tones must, so those count for more
-      // there. The foot of a wall is darker (dungeon.ts), which is not the blocks' doing. 0.2 is how light
-      // the dungeon's blocks are on average: a biome with paler or darker walls needs its own.
+      // there. The foot of a wall is darker (dungeon.ts), which is not the blocks' doing.
       float dsOwn = dot(vColor.rgb, vec3(0.3, 0.59, 0.11)) / (0.4 + 0.6 * clamp(vHigh * 2.7, 0.0, 1.0));
-      dsLight *= mix(clamp(pow(dsOwn / 0.20, 1.3), 0.55, 1.6), 1.0, dsSky);
+      dsLight *= mix(clamp(pow(dsOwn / dot(uBlocks, vec3(0.3, 0.59, 0.11)), 1.3), 0.55, 1.6), 1.0, dsSky);
     #endif
     dsLight += uNightUp * 2.2 * dsEdge;
     dsLight = mix(dsLight, uLamp * dsTint * (0.62 + 0.75 * dsV), smoothstep(0.2 - dsW, 0.2 + dsW, dsV));

@@ -367,6 +367,7 @@ describe("biomes", () => {
     look((l) => (l.bays.apart = 0), "bays.apart");
     look((l) => (l.bays.arched = 2), "bays.arched");
     look((l) => delete l.bays.lamp, "bays.lamp");
+    look((l) => delete l.bays.great, "bays.great");
     look((l) => (l.bays.lamps = -1), "bays.lamps");
     look((l) => delete l.bays.pillars.tall, "bays.pillars");
   });

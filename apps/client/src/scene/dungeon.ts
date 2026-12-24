@@ -603,6 +603,8 @@ type Pair = [number, number];
 const PILLAR_ROOM = 0.95;
 /** The same for a built-in arch: half as wide as it is. */
 const ARCH_ROOM = 1.15;
+/** And for the heaviest thing on a wall. */
+const GREAT_ROOM = 1.95;
 /** Half as wide as a pillar is at its foot. */
 const PILLAR_HALF = 0.37;
 /** No small lamp hangs this near to another fire. */
@@ -614,6 +616,8 @@ const mean = (of: readonly number[]): number => of.reduce((a, b) => a + b, 0) / 
 const LAMP_EACH = 4.6;
 /** A room of fewer hexes than this is small. */
 const SMALL_ROOM = 38;
+/** And one of more than this is large. */
+const LARGE_ROOM = 55;
 
 export function buildPlace(
   floor: ReadonlySet<HexKey>,
@@ -921,6 +925,8 @@ export function buildPlace(
     clear(t: number, room: number): boolean;
     /** The wall's height, when it has not come down or changed within `half` of here. */
     whole(t: number, half: number): number | null;
+    /** Nowhere within `half` of here is it lower than walls usually are. */
+    stands(t: number, half: number): boolean;
   }
   const runOf = (stretch: Stretch): Run => {
     const { out, off } = stretch;
@@ -948,11 +954,14 @@ export function buildPlace(
         const even = [-half, half].every((aside) => heightAt(t + aside) === height);
         return even && HEIGHTS.includes(height) ? height : null;
       },
+      stands: (t, half) =>
+        [-1, -0.5, 0, 0.5, 1].every((part) => heightAt(t + part * half) > WALL_HEIGHT - 0.01),
     };
   };
 
   /**
-   * Sets out the walls that the camera sees well: flat pillars along the long ones, arches between
+   * Sets out the walls that the camera sees well: something heavy in each large room, flat pillars
+   * along the long ones, arches between
    * them, and lamps, so that each room has a few and it is dark in between. Returns where nothing
    * else can hang now.
    */
@@ -971,6 +980,34 @@ export function buildPlace(
       const at: Stand = { x, z, turn: Math.PI / 2 - run.out, scale: 1 };
       stand(dressed, `dressing-${name}`, (b) => DRESSING[name]?.build(b, 0), at);
     };
+    const far = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y);
+    const great: Array<{ run: Run; t: number; kind: string }> = [];
+    for (const room of look.rooms ?? []) {
+      if (room.tall || room.hexes.length < LARGE_ROOM || !bays.great.length) continue;
+      const spots = runs.flatMap((run) => {
+        const steps = Math.floor((run.to - run.from - GREAT_ROOM * 2) / 0.3);
+        const middle = (run.from + run.to) / 2;
+        return Array.from({ length: Math.max(0, steps + 1) }, (_, i) => {
+          const t = run.from + GREAT_ROOM + i * 0.3;
+          const p = run.pointAt(t);
+          return { run, t, far: p.x * AWAY.x + p.y * AWAY.y - Math.abs(t - middle) * 0.5 };
+        }).filter(
+          ({ t }) =>
+            roomAt(run, t) === room && run.clear(t, GREAT_ROOM) && run.stands(t, GREAT_ROOM - 0.1),
+        );
+      });
+      // As far from the camera as it can stand, which is the middle of what one sees of the walls.
+      const best = spots.sort((a, b) => b.far - a.far)[0];
+      if (!best) continue;
+      const first = hexFromKey(room.hexes[0] as HexKey);
+      const kind = bays.great[Math.floor(scatter(first.q, first.r, 96) * bays.great.length)];
+      great.push({ ...best, kind: kind as string });
+      taken.push({ ...best.run.pointAt(best.t), room: GREAT_ROOM });
+    }
+    /** Whether this much wall is free: of what stands and hangs, and of what is heavy. */
+    const heavy = [...taken];
+    const free = (run: Run, t: number, room: number): boolean =>
+      run.clear(t, room) && heavy.every((o) => far(o, run.pointAt(t)) > o.room + room * 0.6);
     const pillars: Array<{ run: Run; t: number }> = [];
     const addPillar = (run: Run, t: number, height: number): void => {
       const { usual, higher, tall } = bays.pillars;
@@ -984,26 +1021,24 @@ export function buildPlace(
         // A little aside where something stands in its place.
         const t = [0, 0.45, -0.45, 0.9, -0.9]
           .map((aside) => run.from + (i * (run.to - run.from)) / count + aside)
-          .find((place) => run.clear(place, PILLAR_ROOM));
+          .find((place) => free(run, place, PILLAR_ROOM));
         const height = t === undefined ? null : run.whole(t, PILLAR_HALF);
         if (t !== undefined && height !== null) addPillar(run, t, height);
       }
     }
 
     lamps = [];
-    const far = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y);
     const fires: Point[] = [
       ...stood.filter((p) => p.burns),
       ...below.map(({ at }) => ({ x: at[0], y: at[2] })),
     ];
     const nearest = (p: Point) => Math.min(...fires.map((f) => far(f, p)));
-    const lamp = DRESSING[bays.lamp];
-    const addLamp = (run: Run, t: number): void => {
+    const addLamp = (run: Run, t: number, kind: string = bays.lamp): void => {
       const p = run.pointAt(t);
       const [nx, nz] = [Math.cos(run.out), Math.sin(run.out)];
       fires.push(p);
-      add(bays.lamp, run, t);
-      for (const flame of lamp?.flames ?? []) {
+      add(kind, run, t);
+      for (const flame of DRESSING[kind]?.flames ?? []) {
         const [x, y, z] = flame.at;
         lamps.push({
           hex: pixelToHex(p.x + nx * 0.5, p.y + nz * 0.5, 1),
@@ -1012,12 +1047,13 @@ export function buildPlace(
         });
       }
     };
+    for (const { run, t, kind } of great) addLamp(run, t, kind);
     /** Where one could hang by itself, on a pillar of its own. */
     const places = runs.flatMap((run) => {
       const steps = Math.floor((run.to - run.from - PILLAR_HALF * 2) / 0.4);
       return Array.from({ length: Math.max(0, steps + 1) }, (_, i) => {
         return { run, t: run.from + PILLAR_HALF + i * 0.4 };
-      }).filter(({ t }) => run.whole(t, PILLAR_HALF) !== null && run.clear(t, PILLAR_ROOM));
+      }).filter(({ t }) => run.whole(t, PILLAR_HALF) !== null && free(run, t, PILLAR_ROOM));
     });
     for (const room of look.rooms ?? []) {
       const here = ({ run, t }: { run: Run; t: number }) => roomAt(run, t) === room;
@@ -1069,6 +1105,7 @@ export function buildPlace(
         // It needs its own stretch of wall, all of it standing.
         if (!run.clear(t, ARCH_ROOM) || run.whole(t, 0.9) === null) continue;
         if (taken.some((o) => far(o, p) < ARCH_ROOM + PILLAR_HALF)) continue;
+        if (!free(run, t, ARCH_ROOM)) continue;
         taken.push({ ...p, room: ARCH_ROOM });
         add(bays.arch, run, t);
       }

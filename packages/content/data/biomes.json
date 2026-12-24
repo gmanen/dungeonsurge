@@ -90,6 +90,7 @@
         "apart": 3.6,
         "arch": "blind-arch",
         "arched": 0.65,
+        "great": ["great-arch", "great-door"],
         "lamp": "pillar-lantern",
         "lamps": 3
       },

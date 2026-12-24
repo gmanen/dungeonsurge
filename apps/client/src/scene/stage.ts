@@ -981,7 +981,7 @@ export function createStage(): Stage {
         surfaces = placeMaterials(fog, renderer, software);
         surfaces.surfaces.deep.value = quality().deep ? 1 : 0;
       }
-      setTones(tones, look.biome.look);
+      setTones(tones, look.biome);
       const place = buildPlace(floor, rock, look, surfaces, whole);
       scene.add(place.group);
       ground = place.group;

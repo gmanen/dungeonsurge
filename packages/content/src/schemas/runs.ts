@@ -286,6 +286,8 @@ export const BiomeLookSchema = z.strictObject({
     /** Built into the wall between two pillars, and the share of walls that have it. */
     arch: Id,
     arched: z.number().min(0).max(1),
+    /** The heaviest thing on a wall: a large room has one of them. An empty list has none. */
+    great: z.array(Id),
     /** On pillars, where nothing else burns near them. */
     lamp: Id,
     /** So many fires stand or hang by the walls of a large room at least; a small one has one less. */

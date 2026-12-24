@@ -629,6 +629,70 @@ def blind_arch(seed=3400):
     return out
 
 
+def great_arch(blocked, seed=3700):
+    """The heaviest thing on a wall, its face at z = 0: two thick piers, and an arch between them set back twice.
+
+    What it led to is walled up, or, `blocked`, shut with a door that somebody nailed boards across.
+    """
+    r = np.random.default_rng(seed + (50 if blocked else 0))
+    out = []
+    salt = iter(range(seed + (400 if blocked else 0), seed + 9999, 5))
+    color = lambda: STONES[int(r.integers(len(STONES)))]
+    half, spring, top = 0.92, 1.4, 2.86
+
+    def stone(x0, x1, y0, y1, deep, tris=300):
+        """From the wall out to `deep`; a little of it lies in the wall."""
+        lean = lambda: r.uniform(-0.01, 0.01)
+        shape = [(x0, y0 + 0.003), (x1, y0 + 0.003), (x1 + lean(), y1 - 0.004), (x0 + lean(), y1 - 0.004)]
+        out.append(block(shape, deep + 0.05, next(salt), color(), tris=tris).put((0, 0, (deep - 0.05) / 2)))
+
+    for side in (-1, 1):
+        across = lambda a, b: sorted((side * a, side * b))
+        # The pier: a foot, two big stones or three, a ledge that the arch stands on, then a thinner one up to the top.
+        stone(*across(half - 0.07, half + 0.86), 0, 0.28, 0.62, 420)
+        cut = 0.28 + (spring - 0.46) * r.uniform(0.42, 0.6)
+        stone(*across(half, half + 0.76), 0.28, cut, 0.5 + r.uniform(-0.015, 0.02), 420)
+        stone(*across(half + 0.01, half + 0.75), cut, spring - 0.18, 0.49 + r.uniform(-0.015, 0.02), 420)
+        stone(*across(half - 0.09, half + 0.85), spring - 0.18, spring, 0.6, 360)
+        cut = spring + (top - 0.26 - spring) * r.uniform(0.4, 0.6)
+        stone(*across(half + 0.4, half + 0.78), spring, cut, 0.36)
+        stone(*across(half + 0.41, half + 0.77), cut, top - 0.26, 0.35)
+        # The second order, further back.
+        cut = spring * r.uniform(0.45, 0.6)
+        stone(*across(half - 0.24, half + 0.02), 0, cut, 0.24, 220)
+        stone(*across(half - 0.23, half + 0.02), cut, spring, 0.24, 220)
+
+    def ring(near, far, deep, n, key, tris):
+        cuts = np.linspace(0, math.pi, n + 1) + np.concatenate([[0], r.uniform(-0.035, 0.035, n - 1), [0]])
+        at = lambda ang, rad: (math.cos(ang) * rad, spring + math.sin(ang) * rad)
+        for i in range(n):
+            a, b = cuts[i] - 0.002, cuts[i + 1] + 0.002
+            mid = i == n // 2
+            reach = far + (key if mid else r.uniform(-0.03, 0.02))
+            out.append(block([at(a, near), at(a, reach), at((a + b) / 2, reach + 0.014), at(b, reach), at(b, near), at((a + b) / 2, near)],
+                             deep + (0.08 if mid and key else 0) + 0.05, next(salt), color(), tris=tris).put((0, 0, (deep - 0.05) / 2)))
+
+    ring(half - 0.24, half + 0.02, 0.24, 11, 0, 170)
+    ring(half, half + 0.36, 0.42, 9, 0.06, 300)
+    # What lies across it all.
+    for x0, x1 in [(-1.86, -0.66), (-0.65, 0.58), (0.59, 1.86)]:
+        stone(x0, x1, top - 0.26, top, 0.5, 420)
+    if not blocked:
+        return out
+    # Two steps up to it, and the door.
+    inner = half - 0.25
+    stone(-half + 0.02, half - 0.02, 0, 0.15, 0.68, 380)
+    stone(-half + 0.1, half - 0.1, 0.15, 0.3, 0.44, 320)
+    for i in range(5):
+        x = (i + 0.5) / 5 * 2 - 1
+        long = spring - 0.3 + math.sqrt(max(0, 1 - x * x)) * inner + 0.04
+        out.append(board(inner * 2 / 5 - 0.012, long, 0.05, FRAME[i % 3], seed + 700 + i, tris=200).put((x * inner, 0.3 + long / 2, 0.06)))
+    for i, (x, y, long, tilt) in enumerate([(0.02, 1.0, 1.5, 0.2), (-0.03, 1.5, 1.42, -0.14), (0.05, 0.62, 1.34, -0.33)]):
+        plank = board(0.17, long, 0.05, ["#93704c", "#7d5f43", "#8a6a4a"][i], seed + 720 + i, tris=260, splits=2, broken=0.06 if i == 2 else 0)
+        out.append(plank.put(rot=(0, 0, math.pi / 2 + tilt)).put((x, y, 0.2 + i * 0.035)))
+    return out
+
+
 def fallen_bookcase():
     """A bookcase that fell back on a crate and lost most of its books; its foot is towards +z."""
     a = 0.85
@@ -1522,6 +1586,8 @@ PROPS = {
     "pilaster-high": lambda: pilaster(3.76, 3320),
     "pilaster-tall": lambda: pilaster(4.66, 3350),
     "blind-arch": blind_arch,
+    "great-arch": lambda: great_arch(False),
+    "great-door": lambda: great_arch(True),
     "stair": broken_stair,
     "bookcase-fallen": fallen_bookcase,
     "skull": skull,
