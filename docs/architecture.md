@@ -544,7 +544,7 @@ the client needs to know something about the rules, add a query to `core`.
     roughness, height), loaded from `public/surfaces`. They are made in code
     ahead of time: `look/carve.ts` carves the height first and paints from it,
     so cracks are grooves in their stone. After a change there, run
-    `node look/bake.mjs` while `pnpm dev` runs. The floor's joints have real
+    `node look/bake.mjs` while `pnpm dev` runs, then `python3 tools/surfaces.py`. The floor's joints have real
     depth in the shader (`lay`). Walls are laid block by block
     (`layWall`), and every `box` given to `SceneryBuilder` as stone or wood
     becomes a hewn block or a board.
@@ -607,7 +607,7 @@ the client needs to know something about the rules, add a query to `core`.
     books, bookcases, arched door, niche, pier, urns, skull, lanterns; how is in
     `docs/art/environment.md`), because what is put together from boxes in code
     looks too straight. `tools/props/build.py` runs inside Blender 5.3
-    without its window and writes `public/props/worn.glb`: boards are cut
+    without its window and writes `public/props/worn.bin`: boards are cut
     with uneven outlines and split ends, made fine, worn down at their edges
     and brought back to few triangles, and the shade in the corners is
     counted into their colours. A model puts one in with `b.worn(name)`; the

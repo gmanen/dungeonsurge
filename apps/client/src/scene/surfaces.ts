@@ -69,7 +69,7 @@ const repeat = <T extends Texture>(t: T, anisotropy: number): T => {
 };
 
 async function picture(name: string, size: number): Promise<Texture> {
-  const answer = await fetch(`./surfaces/${name}.webp`);
+  const answer = await fetch(`./surfaces/${name}.avif`);
   if (!answer.ok) throw new Error(`no surface ${name}`);
   const image = await createImageBitmap(await answer.blob(), {
     imageOrientation: "flipY",

@@ -1,9 +1,9 @@
-"""Builds the props shaped in Blender: apps/client/public/props/worn.glb.
+"""Builds the props shaped in Blender: apps/client/public/props/worn.bin.
 
     blender --background --factory-startup --python tools/props/build.py
 
 Blender 5.3 was used. Everything follows from the seeds: the same script gives
-the same props. With names after `--` only those are built, into `worn-try.glb`
+the same props. With names after `--` only those are built, into `worn-try.bin`
 next to it, for a quick look.
 """
 
@@ -16,7 +16,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import glb  # noqa: E402
+import pack  # noqa: E402
 from shapes import board, book, noise, plane, prism, rivet, rope, shade, strap, turn, worn  # noqa: E402
 
 OUT = HERE.parent.parent / "apps/client/public/props"
@@ -1182,8 +1182,8 @@ def main():
         done[name] = shade(PROPS[name](), floor=not name.startswith(("book-", "lantern-", "niche", "trophy")))
         print(f"{name}: {time.time() - began:.1f} s", flush=True)
     OUT.mkdir(parents=True, exist_ok=True)
-    path = OUT / ("worn-try.glb" if asked else "worn.glb")
-    for name, triangles in glb.write(path, done).items():
+    path = OUT / ("worn-try.bin" if asked else "worn.bin")
+    for name, triangles in pack.write(path, done).items():
         print(f"{name}: {triangles} triangles")
     print(f"{path.name}: {path.stat().st_size / 1e6:.2f} MB")
 

@@ -628,6 +628,5 @@ function carve(kind: SurfaceKind): { color: HTMLCanvasElement; relief: HTMLCanva
 }
 
 const kind = new URLSearchParams(location.search).get("kind") as SurfaceKind;
-const url = (c: HTMLCanvasElement, quality: number) => c.toDataURL("image/webp", quality);
 const { color, relief } = carve(kind);
-Object.assign(globalThis, { baked: { color: url(color, 0.88), relief: url(relief, 0.88) } });
+Object.assign(globalThis, { baked: { color: color.toDataURL(), relief: relief.toDataURL() } });

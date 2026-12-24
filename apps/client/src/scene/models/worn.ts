@@ -10,65 +10,57 @@ import type { Matter } from "./scenery.ts";
 
 export type WornParts = ReadonlyArray<readonly [Matter, BufferGeometry]>;
 
-interface Json {
-  meshes: Array<{
-    name: string;
-    primitives: Array<{ attributes: Record<string, number>; indices: number }>;
-  }>;
-  accessors: Array<{ bufferView: number; componentType: number; count: number; type: string }>;
-  bufferViews: Array<{ byteOffset: number; byteStride?: number }>;
+interface Head {
+  /** How many steps a unit has, for each of a corner's numbers: position, normal, uv, root of the colour. */
+  steps: number[];
+  meshes: Array<{ name: string; corners: number; index: number; low: number[] }>;
 }
 
-/** How each kind of number is read, and what it is divided by when it stands for a share. */
-const NUMBERS: Record<number, [size: number, read: keyof DataView, whole: number]> = {
-  5120: [1, "getInt8", 127],
-  5123: [2, "getUint16", 65535],
-  5125: [4, "getUint32", 1],
-  5126: [4, "getFloat32", 1],
-};
+const PARTS = [
+  ["position", 3],
+  ["normal", 3],
+  ["uv", 2],
+  ["color", 3],
+] as const;
 
-const WIDE: Record<string, number> = { SCALAR: 1, VEC2: 2, VEC3: 3 };
-
-/** The props in a file, by name. */
+/** The props in an unpacked file, by name. `tools/props/pack.py` tells how it is written. */
 export function readWorn(file: ArrayBuffer): Map<string, WornParts> {
-  const view = new DataView(file);
-  const length = view.getUint32(12, true);
-  const json = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 20, length))) as Json;
-  const start = 20 + length + 8;
-  const numbers = (index: number, share: boolean): Float32Array | Uint32Array => {
-    const accessor = json.accessors[index]!;
-    const { byteOffset, byteStride } = json.bufferViews[accessor.bufferView]!;
-    const [size, read, whole] = NUMBERS[accessor.componentType]!;
-    // Colours carry a fourth number that nothing uses.
-    const wide = WIDE[accessor.type] ?? 3;
-    const step = byteStride ?? wide * size;
-    const out = share
-      ? new Float32Array(accessor.count * wide)
-      : new Uint32Array(accessor.count * wide);
-    const get = (view[read] as (at: number, little: boolean) => number).bind(view);
-    for (let i = 0; i < accessor.count; i++)
-      for (let k = 0; k < wide; k++) {
-        const n = get(start + byteOffset + i * step + k * size, true);
-        out[i * wide + k] = share ? n / whole : n;
-      }
-    return out;
-  };
+  const bytes = new Uint8Array(file);
+  const length = new DataView(file).getUint32(0, true);
+  const { steps, meshes } = JSON.parse(
+    new TextDecoder().decode(bytes.subarray(4, 4 + length)),
+  ) as Head;
+  let at = 4 + length;
   const props = new Map<string, Array<[Matter, BufferGeometry]>>();
-  for (const { name, primitives } of json.meshes) {
+  for (const { name, corners, index, low } of meshes) {
     const [prop, matter] = name.split(":") as [string, Matter];
-    const { attributes, indices } = primitives[0]!;
     const geometry = new BufferGeometry();
-    for (const [attribute, from, wide] of [
-      ["position", "POSITION", 3],
-      ["normal", "NORMAL", 3],
-      ["uv", "TEXCOORD_0", 2],
-      ["color", "COLOR_0", 3],
-    ] as const)
-      geometry.setAttribute(
-        attribute,
-        new BufferAttribute(numbers(attributes[from]!, true) as Float32Array, wide),
-      );
-    geometry.setIndex(new BufferAttribute(numbers(indices, false) as Uint32Array, 1));
+    const triangles = new Uint32Array(index);
+    let next = 0;
+    for (let i = 0; i < index; i++) {
+      const corner = next - (bytes[at + i]! | (bytes[at + index + i]! << 8));
+      if (corner === next) next++;
+      triangles[i] = corner;
+    }
+    at += 2 * index;
+    let column = 0;
+    for (const [part, wide] of PARTS) {
+      const out = new Float32Array(corners * wide);
+      for (let k = 0; k < wide; k++, column++) {
+        const from = low[column]!;
+        const step = 1 / steps[column]!;
+        let whole = 0;
+        for (let i = 0; i < corners; i++) {
+          const v = bytes[at + i]! | (bytes[at + corners + i]! << 8);
+          whole += v & 1 ? -(v + 1) / 2 : v / 2;
+          const n = from + whole * step;
+          out[i * wide + k] = part === "color" ? n * n : n;
+        }
+        at += 2 * corners;
+      }
+      geometry.setAttribute(part, new BufferAttribute(out, wide));
+    }
+    geometry.setIndex(new BufferAttribute(triangles, 1));
     const parts = props.get(prop);
     if (parts) parts.push([matter, geometry]);
     else props.set(prop, [[matter, geometry]]);
@@ -82,10 +74,11 @@ let coming: Promise<void> | null = null;
 
 /** Fetches the props once for the whole page. Resolves when they are there, or known not to come. */
 export function loadWorn(): Promise<void> {
-  return (coming ??= fetch("./props/worn.glb")
+  return (coming ??= fetch("./props/worn.bin")
     .then(async (answer) => {
-      if (!answer.ok) throw new Error("no shaped props");
-      props = readWorn(await answer.arrayBuffer());
+      if (!answer.ok || !answer.body) throw new Error("no shaped props");
+      const plain = answer.body.pipeThrough(new DecompressionStream("deflate"));
+      props = readWorn(await new Response(plain).arrayBuffer());
     })
     .catch((error: unknown) => console.warn("Some props stay away:", error))
     .finally(() => (settled = true)));

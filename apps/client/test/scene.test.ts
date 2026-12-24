@@ -1,6 +1,7 @@
 /// <reference types="node" />
 /** The 3D view: its maths, and that every look named in the data has a model. */
 import { readFileSync } from "node:fs";
+import { inflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { Euler, Vector3 } from "three";
 import { readyBuilds, loadContent } from "@dungeonsurge/content";
@@ -321,7 +322,7 @@ describe("looks", () => {
   });
 
   it("every shaped prop a model asks for is in the file, and small enough", () => {
-    const file = readFileSync(new URL("../public/props/worn.glb", import.meta.url));
+    const file = inflateSync(readFileSync(new URL("../public/props/worn.bin", import.meta.url)));
     const props = readWorn(file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
     const asked = new Set(Array.from({ length: BOOKS }, (_, i) => `book-${i}`));
     // Takes every part and only notes the shaped ones.
