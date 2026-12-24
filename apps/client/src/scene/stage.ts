@@ -42,6 +42,8 @@ import {
 import { createFigure, type Figure, type FigureState } from "./figure.ts";
 import { coverPage } from "./cover.ts";
 import { createFlames } from "./flames.ts";
+import { buildTorch } from "./models/gear.ts";
+import { figureMaterials } from "./rig.ts";
 import { createFrameList } from "./frames.ts";
 import { createHud, type Hud } from "./hud.ts";
 import { boundByBones } from "./cull.ts";
@@ -73,6 +75,8 @@ export interface Fire {
   hand?: boolean;
   /** Burnt down: its light is a deep red. */
   embers?: boolean;
+  /** Dropped: its light stays the same one while it falls. */
+  lying?: boolean;
 }
 
 export interface Stage {
@@ -99,6 +103,12 @@ export interface Stage {
   last(key: string): FigureState | undefined;
   /** Lights a fire this frame. */
   fire(fire: Fire): void;
+  /**
+   * This frame a torch lies burning at this place of the floor (x, z), its
+   * flame that way. When none lay there before, it falls out of a hand.
+   * Out of sight it neither shows nor lights anything, but it stays there.
+   */
+  lay(at: readonly [number, number], angle: number, seen: boolean): void;
   /** This frame, daylight or moonlight falls through a hole in the roof onto a point of the floor. Only one does. */
   shaft(at: readonly [number, number], radius: number): void;
   /** Passing light, in the scene (a spell): it fades over `seconds`. */
@@ -155,6 +165,8 @@ const MOON_LIGHT = 1.35;
 const FIRE = 0xffa35c;
 /** What is left of a fire. `lamplight.ts` tells it by how little green it has. */
 const EMBERS = 0xff6430;
+/** Seconds a dropped torch takes to the floor. */
+const FALL = 0.45;
 /** A lamp that goes from one fire to another dims and lights up again at this rate per second. */
 const KINDLE = 5;
 /** How far from a fire things throw shadows, in scene units. */
@@ -228,7 +240,7 @@ export function createStage(): Stage {
   scene.add(sky, moon, moon.target);
   interface Lamp {
     light: PointLight;
-    /** The fire it stands at, by its place; a torch in hand is always the same one. */
+    /** The fire it stands at, by its place; torches in hand by their order, the leader's first. */
     fire: string | null;
     /** 0 to 1: how far it has lit up. */
     lit: number;
@@ -251,6 +263,43 @@ export function createStage(): Stage {
   const particles = createParticles();
   scene.add(particles.points);
   const hud = createHud();
+
+  /** The torch on the floor: made when one first falls. */
+  let torch: Group | null = null;
+  let lying: { at: readonly [number, number]; angle: number; seen: boolean } | null = null;
+  /** 0 as it leaves the hand, 1 on the floor. */
+  let fallen = 0;
+
+  function layTorch(seconds: number): void {
+    if (torch) torch.visible = lying?.seen ?? false;
+    if (!lying) {
+      fallen = 0;
+      return;
+    }
+    if (!torch) {
+      torch = buildTorch(figureMaterials(ink));
+      // It would stand in its own light.
+      torch.traverse((o) => (o.castShadow = false));
+      scene.add(torch);
+    }
+    const { at, angle, seen } = lying;
+    lying = null;
+    fallen = Math.min(1, fallen + seconds / FALL);
+    if (!seen) return;
+    // It drops as things drop, and turns over once on the way.
+    const high = 1 - fallen * fallen;
+    torch.position.set(at[0], 0.07 + high * 1.1, at[1]);
+    torch.rotation.set(-high * 5, Math.PI / 2 - angle, 0, "YXZ");
+    torch.updateMatrixWorld(true);
+    const flame = new Vector3(0, 0, 0.46).applyMatrix4(torch.matrixWorld);
+    fires.push({
+      at: [flame.x, Math.max(0.12, flame.y), flame.z],
+      size: 0.62,
+      radius: 4.6,
+      weight: 4,
+      lying: true,
+    });
+  }
 
   const disc = softDisc();
   const halos: Sprite[] = [];
@@ -450,7 +499,12 @@ export function createStage(): Stage {
       .sort((a, b) => a.d - b.d);
     // A lamp stays with its fire as long as that is among the nearest, so that light and
     // shadows do not jump as the camera glides.
-    const nameOf = (f: Fire) => (f.hand ? "hand" : f.at.map((v) => v.toFixed(1)).join());
+    const nameOf = (f: Fire) =>
+      f.hand
+        ? `hand ${hands.indexOf(f)}`
+        : f.lying
+          ? "lying"
+          : f.at.map((v) => v.toFixed(1)).join();
     const wanted = new Map(lit.slice(0, lamps.length).map(({ f }) => [nameOf(f), f]));
     const free = [...wanted.keys()].filter((name) => !lamps.some((l) => l.fire === name));
     casting = (casting + 1) % Math.max(1, quality().casting);
@@ -477,6 +531,7 @@ export function createStage(): Stage {
         // Shadows stand still unless the fire or somebody near it moves.
         const watched =
           f.hand ||
+          (f.lying && fallen < 1) ||
           [...figures.values()].some(
             ({ last: s }) =>
               s && Math.hypot(s.x / WORLD_HEX - x, s.y / WORLD_HEX - z) < f.radius * 2 + 2,
@@ -494,7 +549,12 @@ export function createStage(): Stage {
       // One in hand hangs a little nearer to the camera, to light the sides of the figures it sees.
       const lead = f.hand ? 1.1 : 0;
       light.color.setHex(f.embers ? EMBERS : FIRE);
-      light.position.set(x - AWAY.x * lead, y + (f.hand ? 1.7 : 0.35), z - AWAY.y * lead);
+      // Right on the floor it would graze the slabs and light hardly any: a little above.
+      light.position.set(
+        x - AWAY.x * lead,
+        y + (f.hand ? 1.7 : f.lying ? 1.1 : 0.35),
+        z - AWAY.y * lead,
+      );
       // One held up has the floor further below it.
       light.distance = reachOf(f.hand ? 5 : f.radius);
       light.intensity = (9 + f.radius * 3) * (f.hand ? 1.35 : 1) * flicker * lamp.lit;
@@ -728,6 +788,9 @@ export function createStage(): Stage {
     find: (key) => figures.get(key)?.figure,
     last: (key) => figures.get(key)?.last,
     fire: (f) => void fires.push(f),
+    lay(at, angle, seen) {
+      lying = { at, angle, seen };
+    },
     shaft: (at_, radius) => void shafts.push({ x: at_[0], z: at_[1], radius }),
     glow(p, color, size, seconds) {
       const sprite = halo(color);
@@ -765,6 +828,7 @@ export function createStage(): Stage {
       if (!f.root.visible || !f.torch(at)) continue;
       fires.push({ at: [at.x, at.y, at.z], size: 0.62, radius: 3, weight: 3, hand: true });
     }
+    layTorch(seconds);
     burn(seconds);
     shine(seconds);
     time.value = clock;
