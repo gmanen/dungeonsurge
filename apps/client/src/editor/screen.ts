@@ -21,14 +21,17 @@ import { linksOf, type Links } from "./links.ts";
 import { findProblems, problemsOf, type Problem } from "./problems.ts";
 import { layoutTree } from "./tree.ts";
 import { showVoices } from "./voices.ts";
+import { createNoteList, createWriter, type NoteList } from "../feedback/cards.ts";
+import { about, isOpen, noteId, type Notes, type Subject } from "../feedback/notes.ts";
 import "./editor.css";
 
 type Entry = Record<string, unknown>;
-type View = "tree" | "edits" | (string & {});
+type View = "tree" | "edits" | "feedback" | (string & {});
 
 export interface EditorOptions {
   root: HTMLElement;
   store: DraftStore;
+  notes: Notes;
   onBack(): void;
   /** Plays a voice recording. */
   hear(file: string): void;
@@ -54,7 +57,7 @@ const SAVED: Record<SaveState, string> = {
 const nameOf = (entry: Entry, key: string | undefined, id: string): string =>
   typeof entry.name === "string" && entry.name !== "" ? entry.name : key === "id" ? id : label(id);
 
-export function openEditor({ root, store, onBack, hear }: EditorOptions): EditorScreen {
+export function openEditor({ root, store, notes, onBack, hear }: EditorOptions): EditorScreen {
   const all = collections();
   const byId = new Map(all.map((c) => [c.id, c]));
   const jobs = byId.get("jobs")!;
@@ -136,6 +139,73 @@ export function openEditor({ root, store, onBack, hear }: EditorOptions): Editor
     side.scrollTop = 0;
   }
 
+  // --- feedback for Claude ------------------------------------------------------
+
+  const writerFor = (subject: Subject, id: string, placeholder: string) =>
+    createWriter(id, placeholder, async (text) => {
+      await notes.add(noteId(), { text, about: subject, where: { screen: "editor" } });
+      return "Saved for Claude.";
+    });
+
+  /** What is written about each entry, kept while the editor is open: a half-written note survives a look elsewhere. */
+  const blocks = new Map<string, { element: HTMLElement; list: NoteList; update(): void }>();
+  function feedbackOn(c: Collection, entry: string, name: string): HTMLElement {
+    const key = `${c.id} ${entry}`;
+    let block = blocks.get(key);
+    if (!block) {
+      const subject = { kind: c.id, id: entry, name };
+      const list = createNoteList(notes, (all) => about(all, subject));
+      const title = h("summary", { attrs: { id: "ed-feedback" } });
+      const element = h(
+        "details",
+        { class: "fb-entry" },
+        title,
+        writerFor(subject, "ed-feedback-text", "What should change, or what do you like?").element,
+        list.element,
+      );
+      const update = () => {
+        element.hidden = !notes.available;
+        const count = about(notes.list(), subject).filter(isOpen).length;
+        title.textContent = count > 0 ? `Feedback for Claude (${count})` : "Feedback for Claude";
+        list.update();
+      };
+      blocks.set(key, (block = { element, list, update }));
+    }
+    block.update();
+    return block.element;
+  }
+
+  const openNotes = (kind: string, id?: string): number =>
+    notes
+      .list()
+      .filter((n) => isOpen(n) && n.about.kind === kind && (id === undefined || n.about.id === id))
+      .length;
+
+  const canOpen = ({ kind, id }: Subject): boolean => {
+    const c = byId.get(kind);
+    return c !== undefined && entriesOf(raw, c).has(id);
+  };
+  const openSubject = (subject: Subject) =>
+    canOpen(subject) ? () => go(subject.kind, subject.id) : null;
+  const waiting = createNoteList(notes, (all) => all.filter(isOpen), openSubject);
+  const done = createNoteList(notes, (all) => all.filter((n) => !isOpen(n)), openSubject);
+  const general = writerFor(
+    { kind: "other", id: "", name: "The game as a whole" },
+    "ed-feedback-general",
+    "Something about the game as a whole. For one thing, open it and write there, or press Feedback while playing.",
+  );
+  const feedbackView = (): Child =>
+    h(
+      "section",
+      { class: "ed-edits" },
+      h("h2", null, "My feedback"),
+      general.element,
+      h("h2", null, "Waiting for Claude"),
+      waiting.element,
+      !notes.list().some(isOpen) && h("p", { class: "muted" }, "Nothing is waiting."),
+      notes.list().some((n) => !isOpen(n)) && [h("h2", null, "Done"), done.element],
+    );
+
   function show(next: View): void {
     view = next;
     search = "";
@@ -189,6 +259,7 @@ export function openEditor({ root, store, onBack, hear }: EditorOptions): Editor
     replace(
       nav,
       item("edits", "My edits", drafts.length, problems.length > 0),
+      notes.available && item("feedback", "My feedback", notes.list().filter(isOpen).length, false),
       item("tree", "Jobs and skills", edits(tree), bad(tree)),
       OFTEN.flatMap((id) => byId.get(id) ?? []).map(section),
       h("h3", null, "Everything else"),
@@ -472,6 +543,8 @@ export function openEditor({ root, store, onBack, hear }: EditorOptions): Editor
             },
             h("strong", null, nameOf(e, c.key, id)),
             h("span", null, line(e)),
+            openNotes(c.id, id) > 0 &&
+              h("span", { class: "ed-count" }, `Feedback: ${openNotes(c.id, id)}`),
           ),
         ),
         entries.length === 0 && h("p", { class: "muted" }, "Nothing here."),
@@ -645,14 +718,16 @@ export function openEditor({ root, store, onBack, hear }: EditorOptions): Editor
         ? treeView()
         : view === "edits"
           ? editsView()
-          : c && c.key !== undefined
-            ? listView(c)
-            : h(
-                "section",
-                null,
-                h("h2", null, `${label(view)} settings`),
-                h("p", { class: "muted" }, "One set of values for the whole game."),
-              ),
+          : view === "feedback"
+            ? feedbackView()
+            : c && c.key !== undefined
+              ? listView(c)
+              : h(
+                  "section",
+                  null,
+                  h("h2", null, `${label(view)} settings`),
+                  h("p", { class: "muted" }, "One set of values for the whole game."),
+                ),
     );
   }
 
@@ -768,6 +843,7 @@ export function openEditor({ root, store, onBack, hear }: EditorOptions): Editor
                 "Remove",
               )),
       ),
+      feedbackOn(c, entry, entry === "" ? `${label(c.id)} settings` : nameOf(value, c.key, entry)),
       leftOver,
       form,
     );
@@ -834,6 +910,13 @@ export function openEditor({ root, store, onBack, hear }: EditorOptions): Editor
     }, 200);
   });
 
+  const unsubscribeNotes = notes.subscribe(() => {
+    for (const block of blocks.values()) block.update();
+    waiting.update();
+    done.update();
+    draw(false);
+  });
+
   const keys = (event: KeyboardEvent) => {
     if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.key.toLowerCase() !== "z")
       return;
@@ -848,6 +931,7 @@ export function openEditor({ root, store, onBack, hear }: EditorOptions): Editor
     close() {
       clearTimeout(checking);
       unsubscribe();
+      unsubscribeNotes();
       document.removeEventListener("keydown", keys);
       page.remove();
     },

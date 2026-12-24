@@ -38,6 +38,7 @@ import { scatter } from "../scene/shapes.ts";
 import { colorNumber } from "../text.ts";
 import { THEME } from "../theme.ts";
 import { darkness, fogOf, lightLevel, lightSources, sourcesKey } from "./fog.ts";
+import { memberKey, monsterKey } from "./keys.ts";
 
 /** A sentence over a character's head (ambient lines, a word or two). */
 export interface WorldBubble {
@@ -64,10 +65,6 @@ export interface WorldView {
   interact(member: number, action: string, seconds: number): void;
   close(): void;
 }
-
-/** The stage's name for a party member's figure. */
-export const memberKey = (member: number): string => `member:${member}`;
-const monsterKey = (group: string, monster: number): string => `monster:${group}:${monster}`;
 
 /** The figures a fight's units already have in the dungeon. */
 export function figureKeys(state: RunState): Map<UnitId, string> {

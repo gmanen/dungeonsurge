@@ -26,7 +26,10 @@
  *     into the setup;
  *  7. data editor: a skill renamed in the tree and an item with a value that
  *     is not allowed, which is explained and undone; the game is then played
- *     with the new name, after a reload too, until it is taken back.
+ *     with the new name, after a reload too, until it is taken back;
+ *  8. feedback: with the storage that Claude lends the page, a note about
+ *     something clicked in a run, which stands still meanwhile, and one in
+ *     the data editor. Without that storage there is no trace of it.
  *
  * `SMOKE_ONLY=run` (any part of a pass's name) runs only the passes that match.
  * `SMOKE_SHOTS=dir` saves screenshots of a fight and of a run there.
@@ -1183,6 +1186,122 @@ async function dataEditor(page, origin) {
   step("played with, kept over a reload, and taken back");
 }
 
+/** Stands in for the storage a page has when Claude shows it. Its documents are in `window.__docs`. */
+function lendStorage() {
+  const docs = (window.__docs = new Map());
+  const listeners = [];
+  const tell = () => {
+    const all = [...docs].map(([id, data]) => ({ id, data: () => data }));
+    for (const next of listeners) next({ docs: all, metadata: { fromCache: false } });
+  };
+  const doc = (id) => ({
+    set: async (data) => (docs.set(id, structuredClone(data)), tell()),
+    update: async (data) => (docs.set(id, { ...docs.get(id), ...data }), tell()),
+    delete: async () => (docs.delete(id), tell()),
+  });
+  const feedback = { doc, onSnapshot: (next) => (listeners.push(next), tell()) };
+  const nothing = {
+    doc,
+    onSnapshot: (next) => next({ docs: [], metadata: { fromCache: false } }),
+  };
+  const lent = {
+    db: { collection: (name) => (name === "feedback" ? feedback : nothing) },
+    assets: {
+      upload: async (blob) => {
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        window.__picture = btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(""));
+        return { id: "smoke" };
+      },
+      delete: async () => ({ deleted: true }),
+    },
+  };
+  window.claude = { use: async (name) => lent[name] ?? null };
+}
+
+/** Pass 8: feedback on something in a run and on an entry of the data. */
+async function feedback(page, origin) {
+  await page.goto(`${origin}/`);
+  await page.click("#editor");
+  check(
+    (await page.locator("#ed-nav-feedback").count()) === 0,
+    "feedback is offered outside Claude",
+  );
+
+  await page.addInitScript(lendStorage);
+  await page.route("**/_blob/smoke", async (route) =>
+    route.fulfill({
+      contentType: "image/jpeg",
+      body: Buffer.from(await page.evaluate(() => window.__picture), "base64"),
+    }),
+  );
+  await page.goto(`${origin}/`);
+  await expectSetup(page);
+  await page.click("#start");
+  await page.waitForFunction(() => window.__ds?.screen === "run", null, { timeout: TIMEOUT });
+  await uncovered(page);
+  await page.click("[data-feedback-open]");
+  const time = await page.evaluate(() => window.__ds.run.state.time);
+  // The player's character: there is always one.
+  const at = await page.evaluate(() => {
+    const { run } = window.__ds;
+    return window.__ds.pagePoint(run.state.party[0].pos);
+  });
+  await page.mouse.click(at.x, at.y);
+  await page.waitForSelector("#fb-text", { timeout: TIMEOUT });
+  // Letters that walk, pause or open something in the game.
+  await page.fill("#fb-text", "");
+  await page.locator("#fb-text").pressSequentially("a zpqsd p");
+  await shot(page, "feedback-run");
+  const after = await page.evaluate(() => window.__ds.run.state.time);
+  check(after === time, "the dungeon does not stand still while feedback is written");
+  await page.click("#fb-text-save");
+  await until(page, () => window.__docs.size === 1, null, "the note was not saved");
+  const [id, note] = await page.evaluate(() => [...window.__docs][0]);
+  const leader = await page.evaluate(() => window.__ds.run.state.party[0].build.id);
+  check(note.text === "a zpqsd p", `the note says "${note.text}"`);
+  check(note.about.id === leader, `the note is about ${JSON.stringify(note.about)}, not ${leader}`);
+  check(note.picture === "smoke" && note.where.seed !== undefined, "the note lacks its context");
+  await page.keyboard.press("Escape");
+  await page.waitForFunction((t) => window.__ds.run.state.time > t, time, { timeout: TIMEOUT });
+  step(`a note about ${note.about.name}, and the dungeon goes on after it`);
+
+  await page.evaluate(() => window.__ds.setup());
+  await page.click("#editor");
+  await page.click("#ed-nav-items");
+  const item = await page.getAttribute(".ed-entry", "data-entry");
+  await page.click(".ed-entry");
+  await page.click("#ed-feedback");
+  await page.fill("#ed-feedback-text", "Heavier.");
+  await page.click("#ed-feedback-text-save");
+  await until(page, () => window.__docs.size === 2, null, "the item's note was not saved");
+  const second = await page.evaluate(() => [...window.__docs][1][1]);
+  check(second.about.kind === "items" && second.about.id === item, "the note is not on the item");
+  await page.click("#ed-nav-feedback");
+  check((await page.locator("[data-note]").count()) === 2, "the list of notes is not right");
+  await until(
+    page,
+    () => document.querySelector(".fb-picture")?.naturalWidth > 0,
+    null,
+    "the note's picture does not show",
+  );
+  await shot(page, "feedback-list");
+  // Claude answers.
+  await page.evaluate(
+    (key) =>
+      window.claude
+        .use("db")
+        .then((db) =>
+          db
+            .collection("feedback")
+            .doc(key)
+            .update({ status: "done", answer: "Done in the next build." }),
+        ),
+    id,
+  );
+  await page.waitForSelector(`[data-note="${id}"].is-done .fb-answer`, { timeout: TIMEOUT });
+  step("a note about an item, the list of both, and an answer to the first");
+}
+
 async function main() {
   check(existsSync(join(DIST, "index.html")), `no build in ${DIST}: run "vite build" first`);
   const server = await serve();
@@ -1203,6 +1322,7 @@ async function main() {
       ["sandboxed frame", sandboxedFrame],
       ["dungeon run", dungeonRun],
       ["data editor", dataEditor],
+      ["feedback", feedback],
     ].filter(([name]) => !process.env.SMOKE_ONLY || name.includes(process.env.SMOKE_ONLY));
     for (const [name, pass] of passes) {
       console.log(`smoke: ${name}`);

@@ -41,6 +41,8 @@ import { openSetupScreen } from "./setup/screen.ts";
 import { toPixels } from "./scene/iso.ts";
 import { oldBrowser } from "./oldBrowser.ts";
 import { createDraftStore, pageDrafts, type DraftStore } from "./editor/drafts.ts";
+import { BUILD } from "./feedback/build.ts";
+import { createNotes, pageNotes, type Notes } from "./feedback/notes.ts";
 import { openEditor } from "./editor/screen.ts";
 import { openWardrobe, type WardrobeScreen } from "./wardrobe/screen.ts";
 import "./style.css";
@@ -62,7 +64,12 @@ function contentWith(store: DraftStore): { content: Content; notes: string[] } {
   return { content: loadContent(), notes };
 }
 
-async function boot(root: HTMLElement, drafts: DraftStore, missing: string[]): Promise<void> {
+async function boot(
+  root: HTMLElement,
+  drafts: DraftStore,
+  notes: Notes,
+  missing: string[],
+): Promise<void> {
   let content: Content;
   let draftNotes: string[];
   try {
@@ -106,7 +113,7 @@ async function boot(root: HTMLElement, drafts: DraftStore, missing: string[]): P
     }
   }
 
-  function showSetup(notes: string[] = []): void {
+  function showSetup(said: string[] = []): void {
     screen?.close();
     fightScreen = null;
     runScreen = null;
@@ -119,7 +126,7 @@ async function boot(root: HTMLElement, drafts: DraftStore, missing: string[]): P
       root,
       model,
       library,
-      notes: [...missing, ...draftNotes, ...notes],
+      notes: [...missing, ...draftNotes, ...said],
       edits: drafts.list().length,
       onChange: (next) => {
         model = next;
@@ -142,12 +149,13 @@ async function boot(root: HTMLElement, drafts: DraftStore, missing: string[]): P
     screen = openEditor({
       root,
       store: drafts,
+      notes,
       hear: (file) => mixer.preview(file),
       onBack: () => {
         if (sameData(before, drafts.list())) return showSetup();
         screen?.close();
         stopWatching();
-        void boot(root, drafts, missing);
+        void boot(root, drafts, notes, missing);
       },
     });
     kind = "editor";
@@ -158,7 +166,7 @@ async function boot(root: HTMLElement, drafts: DraftStore, missing: string[]): P
     if (!outside || kind !== "setup") return;
     screen?.close();
     stopWatching();
-    void boot(root, drafts, missing);
+    void boot(root, drafts, notes, missing);
   });
 
   /** The character test: hair, faces and armour to try on. */
@@ -218,6 +226,7 @@ async function boot(root: HTMLElement, drafts: DraftStore, missing: string[]): P
         renderer: view,
         mixer,
         session: run,
+        notes,
         auto: model.auto,
         onAuto: (auto) => {
           model = { ...model, auto };
@@ -291,6 +300,7 @@ async function boot(root: HTMLElement, drafts: DraftStore, missing: string[]): P
         renderer,
         mixer,
         choice,
+        notes,
         auto: model.auto,
         onAuto: (auto) => {
           model = { ...model, auto };
@@ -366,9 +376,14 @@ async function boot(root: HTMLElement, drafts: DraftStore, missing: string[]): P
 const root = document.getElementById("app");
 if (root) {
   const drafts = createDraftStore(browserStorage());
+  const notes = createNotes(() => ({
+    build: BUILD,
+    edits: drafts.list().map((d) => `${d.collection} ${d.entry}`.trim()),
+  }));
   // Known before the game starts: starting again after an edit then waits for nothing.
   void oldBrowser().then((missing) => {
-    void boot(root, drafts, missing);
+    void boot(root, drafts, notes, missing);
     void pageDrafts().then((store) => store && drafts.connect(store));
+    void pageNotes().then((store) => store && notes.connect(store));
   });
 }
