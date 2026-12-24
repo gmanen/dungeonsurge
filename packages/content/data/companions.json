@@ -478,6 +478,7 @@
       "skin": "#f4d2b8",
       "eyes": "#5a7ac0",
       "parts": {
+        "who": "maren",
         "hair": "flowing",
         "face": "bright",
         "ears": "round",

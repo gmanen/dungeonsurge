@@ -184,11 +184,14 @@ test("ground on fire or frozen does not show on a wall or behind it", () => {
   expect(far).toBeCloseTo(4);
 });
 
-test.each(["thessaly", "corvin"])("the face of %s shows every mood the game knows", async (who) => {
-  const file = readFileSync(new URL(`../public/characters/${who}.glb`, import.meta.url));
-  const names = partNames(await unsqueeze(new Uint8Array(file).buffer));
-  for (const mood of MOODS) expect(names).toContain(`face:${who}:${mood}`);
-});
+test.each(["thessaly", "corvin", "maren"])(
+  "the face of %s shows every mood the game knows",
+  async (who) => {
+    const file = readFileSync(new URL(`../public/characters/${who}.glb`, import.meta.url));
+    const names = partNames(await unsqueeze(new Uint8Array(file).buffer));
+    for (const mood of MOODS) expect(names).toContain(`face:${who}:${mood}`);
+  },
+);
 
 test("a goblin sinks over its bow, where others straighten", () => {
   const drawn = motion({ guard: true, windup: { style: "shoot", t: 0.95 } });

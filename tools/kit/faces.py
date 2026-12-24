@@ -47,6 +47,20 @@ EYES = {
         brow=([(-300, 96), (-120, 190), (110, 262), (356, 214)], [58, 88, 66, 5]),
         shut=([(-280, -48), (-120, -72), (60, -64), (210, -26), (330, 26)], [8, 22, 26, 20, 3]),
     ),
+    # Under a flat calm lid, its outer corner a little lower: a kind look, and not a child's.
+    "gentle": dict(
+        size=0.0240,
+        tall=1.12,
+        lash=[(-246, 20), (-194, 88), (-110, 124), (0, 138), (130, 138), (240, 106), (346, 36), (246, 40), (126, 76), (0, 78), (-110, 64), (-188, 36)],
+        white=[(-220, 18), (-192, -54), (-134, -112), (-44, -144), (70, -142), (162, -100), (216, -28), (228, 42), (110, 72), (-120, 60)],
+        iris=(-2, -28, 150, 160),
+        side=([(224, 38), (228, -22), (204, -72), (160, -114)], [28, 18, 10, 3]),
+        under=([(-112, -152), (-10, -170), (92, -162)], [3, 10, 3]),
+        fold=([(-160, 162), (-50, 186), (90, 186), (232, 148)], [3, 11, 11, 3]),
+        brow=([(-226, 252), (-88, 292), (90, 294), (286, 232)], [22, 34, 30, 5]),
+        lashes=[[(270, 58), (310, 66), (346, 92)], [(222, 104), (258, 122), (290, 152)]],
+        shut=([(-240, 0), (-110, -56), (40, -72), (190, -46), (290, 14)], [6, 24, 30, 26, 4]),
+    ),
 }
 # What a face can show besides its everyday look. `lid`: how far the upper lid comes down, `rise` the lower one up;
 # `brows` as in FACES; `squeeze`: which eye is pressed shut, 1 her left, -1 her right.
@@ -59,6 +73,7 @@ FACES = {
     "hale": dict(x=0.0380, y=0.0940, w=0.0370, up=0.0126, low=0.0106, tilt=0.0016, iris=0.0122, lash=0.0040, brow=(0.1180, 0.0040, 0.0050), mouth="firm"),
     "thessaly": dict(x=0.0385, y=0.0945, eyes="sleepy", mouth="still", nose="drawn", brows=(34, 26, -6), smirk=0.0022, blush=0.1),
     "corvin": dict(x=0.0375, y=0.0945, eyes="hawk", mouth="still", nose="drawn", brows=(0, 26, -4), smirk=0.0040, wide=1.45, blush=0.0, lines="worn"),
+    "maren": dict(x=0.0385, y=0.0935, eyes="gentle", mouth="calm", smile=0.0013, wide=1.3, nose="drawn", brows=(6, 0, 0), blush=0.20),
     # eye: centre x, height above the chin, width, opening above and below its middle, tilt of the outer corner
     "calm": dict(x=0.0385, y=0.0945, w=0.0375, up=0.0142, low=0.0125, tilt=0.0014, iris=0.0132, lash=0.0036, brow=(0.1235, 0.0030, 0.0032), mouth="calm"),
     "bright": dict(x=0.0390, y=0.0940, w=0.0400, up=0.0172, low=0.0140, tilt=0.0004, iris=0.0148, lash=0.0042, brow=(0.1290, 0.0010, 0.0024), mouth="smile", blush=0.32),
@@ -273,7 +288,7 @@ def paint(look, shut=False, mood=None):
         c.lay(c.shape(stroke([(-corner * 0.8, 0.0377), (-0.003, 0.0369), (0.006, 0.0374), (corner * 0.86, 0.0403)], [0.0007, 0.0014, 0.0013, 0.0006])), (70, 70, 70), SKIN)
         c.lay(c.shape(stroke([(-0.005, 0.0310), (0, 0.0303), (0.005, 0.0310)], [0.0002, 0.001, 0.0002])), (150, 150, 150), SKIN, 0.7)
     else:
-        c.lay(c.shape(stroke([(-corner * 0.66, 0.0387), (-0.003, 0.0374), (0.003, 0.0374), (corner * 0.7, 0.0392)], [0.0003, 0.0012, 0.0012, 0.0003])), line, SKIN)
+        c.lay(c.shape(stroke([(-corner * 0.66 * f.get("wide", 1), 0.0387 + f.get("smile", 0)), (-0.003, 0.0374), (0.003, 0.0374), (corner * 0.7 * f.get("wide", 1), 0.0392 + f.get("smile", 0))], [0.0003, 0.0012, 0.0012, 0.0003])), line, SKIN)
         c.lay(c.shape(stroke([(-0.005, 0.0317), (0, 0.0311), (0.005, 0.0317)], [0.0002, 0.001, 0.0002])), (155, 155, 155), SKIN, 0.7)
     small = [i.resize(OUT, Image.Resampling.LANCZOS) for i in (c.rgb, c.mask, c.alpha)]
     return small
