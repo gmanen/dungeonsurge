@@ -602,7 +602,8 @@ the client needs to know something about the rules, add a query to `core`.
     `action` in idles.json). A pose says where the hands and feet go and
     `limb` finds the angles, from the lengths of the person's own bones, so
     one movement fits every person, coded, VRoid or made of parts. It also
-    says what the hands need: `handsFree` stands the torch on the ground,
+    says what the hands need: `handsFree` has the torch laid on the ground first (`stoop`), and
+    picked up again after,
     `holds` puts a book or a pebble in them. To add one: an entry in
     idles.json, one in `ACTIVITIES`, a case in `idlePose`; look at it in the
     character test (Movement).
