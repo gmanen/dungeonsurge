@@ -166,11 +166,12 @@
       "skin": "#e9bd98",
       "eyes": "#b05ac0",
       "parts": {
+        "who": "pim",
         "hair": "spiky",
         "face": "bright",
         "ears": "pointed",
-        "legs": "#4f4e38",
-        "boots": "#302824"
+        "legs": "#45403f",
+        "boots": "#2f2927"
       }
     },
     "level": 12,
