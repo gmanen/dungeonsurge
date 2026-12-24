@@ -2,25 +2,17 @@
  * One fight on its own: an encounter in a room of its own, with its clock,
  * pause and end. It holds no rules.
  */
-import type { CharacterBuild, Content } from "@dungeonsurge/content";
-import {
-  hexDistance,
-  hexesWithin,
-  hexFromKey,
-  hexKey,
-  type Hex,
-  type HexKey,
-} from "@dungeonsurge/core";
+import { indexContent, type CharacterBuild, type Content } from "@dungeonsurge/content";
+import { hexDistance, hexFromKey, type Hex } from "@dungeonsurge/core";
 import type { Mixer } from "../audio/mixer.ts";
 import { h, replace } from "../dom.ts";
-import { rockAround } from "../scene/dungeon.ts";
 import { arenaZoom } from "../scene/iso.ts";
-import type { Stage } from "../scene/stage.ts";
 import type { FightChoice } from "../setup/model.ts";
 import { endScreen } from "./end.ts";
 import { encounterFight, startFight, type Fight } from "./fight.ts";
 import { isPauseKey } from "./input.ts";
 import { createPausePanel } from "./pause.ts";
+import { buildSetting } from "./place.ts";
 import { monsterLooks, type FightRenderer } from "./renderer.ts";
 import { createFightView } from "./view.ts";
 import { clockText } from "./words.ts";
@@ -49,33 +41,17 @@ const FOLLOW = 0.75;
 const CENTRE: Hex = { q: 0, r: 0 };
 const ROOM = { floorColor: 0xa89d94, wallColor: 0xa0958e };
 
-/** The arena as a room: walls round its floor, and a brazier in an alcove at each corner. */
-function buildRoom(stage: Stage, arena: readonly HexKey[], radius: number) {
-  const r = radius + 1;
-  const corners: Hex[] = [
-    { q: r, r: 0 },
-    { q: 0, r },
-    { q: -r, r },
-    { q: -r, r: 0 },
-    { q: 0, r: -r },
-    { q: r, r: -r },
-  ];
-  const floor = new Set([...arena, ...corners.map(hexKey)]);
-  const rock = rockAround(floor);
-  for (const at of hexesWithin(CENTRE, radius)) if (!floor.has(hexKey(at))) rock.add(hexKey(at));
-  const place = stage.buildPlace(floor, rock, ROOM);
-  place.setProps(corners.map((hex) => ({ model: "brazier", hex })));
-  stage.fog.setOn(false);
-  return place;
-}
-
 export function openFightScreen(options: FightScreenOptions): FightScreen {
   const { content, root, renderer, mixer, choice } = options;
   const { stage } = renderer;
   const fight = startFight(content, encounterFight(content, choice), options.auto);
   const { arena, reserve, units } = fight.state;
   const radius = Math.max(...arena.floor.map((key) => hexDistance(CENTRE, hexFromKey(key))));
-  const room = buildRoom(stage, arena.floor, radius);
+  const index = indexContent(content);
+  const encounter = index.encounters.get(choice.encounter)!;
+  const place = index.arenas.get(encounter.arena)!;
+  const modelOf = (prop: string) => index.props.get(prop)?.model ?? "";
+  const room = buildSetting(stage, modelOf, encounter, place, ROOM);
   const party: readonly CharacterBuild[] = choice.party;
 
   const host = h("div", { class: "arena-host" });
@@ -138,7 +114,12 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
       zoom: arenaZoom(width, height, radius) * CLOSER,
     });
     for (const { at: flameAt, flame } of room.flames)
-      stage.fire({ ...flame, at: flameAt, radius: 5, weight: 1 });
+      stage.fire({
+        ...flame,
+        at: flameAt,
+        radius: flame.reach ?? 2 + flame.size * 2.4,
+        weight: 0.4 + flame.size * 0.65,
+      });
     for (const { at: holeAt, radius: wide } of room.holes) stage.shaft(holeAt, wide);
     const time = clockText(fight.state.time);
     if (clock.textContent !== time) clock.textContent = time;

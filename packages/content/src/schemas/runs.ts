@@ -6,7 +6,7 @@
  * a territory, a room, a material or a supply.
  */
 import { z } from "zod";
-import { Color, HexSchema, Id, NonNegInt, PositiveInt } from "./common.ts";
+import { Color, FloorSchema, HexSchema, Id, NonNegInt, PositiveInt } from "./common.ts";
 
 /** A crafting material (D12, D13): found as loot or from disassembled gear. */
 export const MaterialSchema = z.strictObject({
@@ -187,7 +187,7 @@ export const RoomTemplateSchema = z.strictObject({
     .min(1)
     .optional(),
   /** What the room is paved with: the biome's slabs unless it says otherwise. */
-  floor: z.enum(["slabs", "cobbles", "broken"]).optional(),
+  floor: FloorSchema.optional(),
   /** Its walls stand higher than those of other rooms, where they hide nothing. */
   tall: z.boolean().optional(),
   /** The room a run gets instead when this one has come up before, so that no two are alike. */

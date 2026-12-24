@@ -47,6 +47,13 @@ Each step hides the faults of the one after it, so go in this order.
   orange. The shader puts it back first. Look here before changing stone colours.
 - Figures have their own light. Do not change it from here.
 
+- The dark has a colour and a shape. Stone out of reach of every lamp is a cold slate
+  (`NIGHT_UP`, `NIGHT_SIDE`), in large soft patches of darker and lighter, or the
+  floor between two lamps is one even brown.
+- Nothing ends in black. What is hidden or not yet seen fades into a blue-grey haze
+  in slow banks (`scene/murk.ts`), the same behind the place and over it, so that
+  no unseen wall shows against it. It gives depth for almost nothing.
+
 ## Stone (`look/carve.ts`, `scene/masonry.ts`, `scene/dungeon.ts`)
 
 - Carve the height first and paint from it, then bake: `node look/bake.mjs slabs`.
@@ -158,6 +165,13 @@ room's story are in `scene/models/stories.ts`.
 - Look at it alone first: `/look/?scene=<room id>`.
 - Walk into it in a real run with several seeds before calling it done. A room
   alone on the look page has fewer lamps than one with a party in it.
+
+## The place of a single fight (`packages/content/data/arenas.json`)
+
+The floor and the blocked hexes are the encounter's. The arena says what they look
+like: two arches in the back walls, a fire on the blocked hex nearest to the middle,
+furniture on the others, something in each corner alcove. Keep a brazier at the left
+and at the front: the party starts there, and the floor's edge must be seen.
 
 ## A prompt for a new prop
 
