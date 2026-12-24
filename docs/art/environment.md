@@ -148,6 +148,8 @@ new stone, floor, prop or piece of dressing; the data then calls it by its name.
 | Which biome a territory has, its rooms and path                         | `territories.json`                                                         |
 | Rooms set out by hand, their floor, high walls, monsters                | `rooms.json`                                                               |
 | The place of a single fight                                             | `arenas.json`, which names its `biome`                                     |
+| Outlines of rooms, small groups of props                                | `shapes.json`, `scenes.json`; each room names its own in `rooms.json`      |
+| Collapses, worn walls, length of corridors, how full rooms are          | `layout` in `biomes.json`                                                  |
 | What a prop does in the rules, its model                                | `props.json`, and `PROP_MODELS` in `models/props.ts`                       |
 | A new floor or stone                                                    | "A new surface" above                                                      |
 
@@ -212,7 +214,8 @@ Decide on paper before any of it:
 - Three to five small lights, in groups along the walls, make a hall larger than one
   strong one does. Each room has its own mix: a torch, a lantern, candles, daylight.
 
-A room template with `furniture` is set out by hand; the others get props at
+A room template with `furniture` is set out by hand: that is its heart, around the
+back corner. Its `scenes` fill what is left; a room without furniture gets props at
 random. The old archive and the goblin den show how. The pieces that carry a
 room's story are in `scene/models/stories.ts`.
 
@@ -243,6 +246,23 @@ room's story are in `scene/models/stories.ts`.
 - Look at it alone first: `/look/?scene=<room id>`.
 - Walk into it in a real run with several seeds before calling it done. A room
   alone on the look page has fewer lamps than one with a party in it.
+
+## Shapes, scenes and collapses
+
+- A shape (`shapes.json`) is drawn from the back corner, (0, 0): `q` runs from there
+  down to below 0 along the upper wall, `r` from 0 up along the right one. Keep the
+  back corner square, since the room's heart stands there, and cut the outline
+  elsewhere: a long side, an L, a bay, a missing corner. The mirror image comes free.
+- No part of a room is one hex wide: a fight would jam in it.
+- A scene (`scenes.json`) is two to five things that somebody used together: a table
+  and its stools, crates with a barrel and sacks, a row of shelves. One thing alone in
+  the open looks lost. Give each piece the way it `faces` and mark what has its back to
+  the wall.
+- Tall things go against the back walls only (`turns` 0, 1, 2 and 5); near the camera
+  they would hide the room.
+- A collapse must read as closed at first sight: higher than a person, no gap between
+  the heaps, loose stones at its foot, and a light so that it is seen from the room.
+- See them in a real dungeon with `/look/?dungeon=<seed>&at=<room>`.
 
 ## The first room
 
