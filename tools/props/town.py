@@ -32,7 +32,7 @@ OLD = ["#9a9cae", "#a9a8b6", "#8c90a5", "#b0acb4", "#959aa8"]
 TIMBER = ["#8a5a3a", "#7b4e33", "#956543"]
 PLANK = ["#b07f50", "#a07046", "#bd8f60", "#94673f"]
 PLASTER = "#f1e3c6"
-SLATE = ["#5f7ba6", "#6c8ab5", "#54709a", "#7796bd", "#647da0", "#5b80a8"]
+SLATE = ["#71839c", "#7e91aa", "#677a94", "#8a9db3", "#75869c", "#6d859e"]
 BRICK = ["#b05c44", "#9c4e3c", "#bd6b50", "#a65640"]
 IRON = "#5a5560"
 STEEL = "#b9bfcc"
@@ -354,12 +354,13 @@ def entrance(seed=100):
             break
         for a, b in zip(xs, xs[1:]):
             q = hewn(b - a - 0.012, run + 0.16, 0.42, pick(r, PALE), seed * 43 + len(out), n=2, cut=0.035, rough=0.012)
+            q.color = np.tile(linear("#cfc9c4"), (len(q.p), 1)) * r.uniform(0.92, 1.06)
             q.put(((a + b) / 2, y - 0.21, z - 0.04))
             worn_ = np.exp(-((q.p[:, 0]) / 1.0) ** 2) * (q.p[:, 1] > y - 0.1) * 0.045
             q.p[:, 1] -= worn_
             q.color *= (1 + 0.2 * np.exp(-((q.p[:, 0]) / 1.1) ** 2))[:, None]
             # Its edge is worn bright: that is what one counts the steps by.
-            q.color *= (0.72 + 0.42 * (q.p[:, 2] > z + run / 2 - 0.05))[:, None]
+            q.color *= (0.62 + 0.62 * np.clip((z + run / 2 - q.p[:, 2]) / run, 0, 1) ** 1.5)[:, None]
             out.append(q)
     # Walls on either side of it, falling with the steps in three blocks.
     for s in (-1, 1):
@@ -397,10 +398,26 @@ def entrance(seed=100):
         out.append(q)
     for a, b in zip(*(lambda c: (c, c[1:]))(cuts(r, -wide - 0.15, wide + 0.15, 0.95))):
         out.append(hewn(b - a - 0.012, 1.3, 0.5, pick(r, OLD), seed * 67 + len(out), cut=0.05, rough=0.02).put(((a + b) / 2, 1.2, zf - 0.6)))
-    # The dark behind it, and steps that go on down into it.
-    out.append(flat([(-wide - 0.1, -DEEP, zf - 1.25), (wide + 0.1, -DEEP, zf - 1.25), (wide + 0.1, spring + wide + 0.2, zf - 1.25), (-wide - 0.1, spring + wide + 0.2, zf - 1.25)], "#07060e", "plain", facing=(0, 0, 1), wash=0))
-    for i in range(2):
-        out.append(hewn(2 * wide, 0.42, 0.3, OLD[i * 2], seed + 70 + i, cut=0.03).put((0, -DEEP - 0.1 - i * 0.2, zf - 0.2 - i * 0.42)))
+    # Behind it a passage goes on, its flags cold with a light from below, until it is dark.
+    end = zf - 2.7
+    fade = lambda q, c: setattr(q, "color", linear(c) * np.clip((q.p[:, 2:3] - end) / (zf - end), 0, 1) ** 1.4 + linear("#0a0c1c"))
+    for i in range(5):
+        xs = cuts(r, -wide - 0.05, wide + 0.05, 1.05)
+        z = zf - 0.32 - i * 0.75
+        for a, b in zip(xs, xs[1:]):
+            q = hewn(b - a - 0.014, 0.735, 0.2, OLD[0], seed * 71 + len(out), "plain", n=4, cut=0.03).put(((a + b) / 2, -DEEP - 0.1 + r.uniform(-0.006, 0.01), z))
+            fade(q, "#6f9ad0")
+            out.append(q)
+    for s in (-1, 1):
+        for i in range(4):
+            for y0, y1 in ((-DEEP, -DEEP + 0.9), (-DEEP + 0.9, spring + 0.2)):
+                q = hewn(0.3, 0.86, y1 - y0 - 0.014, OLD[1], seed * 73 + len(out), "plain", n=2, cut=0.04).put((s * (wide + 0.15), (y0 + y1) / 2, zf - 0.75 - i * 0.87))
+                fade(q, "#5c7fb8")
+                out.append(q)
+    out.append(flat([(-wide - 0.3, -DEEP - 0.1, end), (wide + 0.3, -DEEP - 0.1, end), (wide + 0.3, spring + wide - 0.9, end), (-wide - 0.3, spring + wide - 0.9, end)], "#0a0c1c", "plain", facing=(0, 0, 1), wash=0))
+    # The threshold, wall to wall.
+    for a, b in zip(*(lambda c: (c, c[1:]))(cuts(r, -2.9, 2.9, 1.2))):
+        out.append(hewn(b - a - 0.012, 0.75, 0.3, pick(r, OLD), seed * 79 + len(out), cut=0.03).put(((a + b) / 2, -DEEP - 0.14, zf + 0.45)))
     # Blue moss-light in the joints of the arch: the dungeon breathes here.
     for i, a in enumerate((0.55, 1.1, 2.05, 2.62)):
         out += boxed((0.09, 0.15, 0.04), "#8fd8ff", (math.cos(a) * (wide + 0.27), spring + math.sin(a) * (wide + 0.27), zf + 0.22), "glow", (0, 0, a - math.pi / 2))
@@ -412,6 +429,165 @@ def entrance(seed=100):
     # Ivy where the sun gets to it.
     for i, (a, y, s) in enumerate(((3.6, 0.32, 0.34), (3.9, 0.1, 0.42), (4.05, -0.45, 0.36), (5.75, 0.34, 0.36), (5.95, 0.0, 0.42), (5.8, -0.6, 0.3), (0.35, 0.36, 0.3))):
         out.append(leaves((math.cos(a) * 5.35, y, math.sin(a) * 5.35), s, 60, GREENS, seed + 200 + i))
+    return out
+
+
+def gatehouse(seed=700):
+    """The same way down, but under a roof: an old shrine, its whole front one arch towards the camera, so high
+    that one sees past it down the stair to the door. The oldest thing in the town."""
+    r = np.random.default_rng(seed)
+    out = []
+    ZF, ZB, HALF, WALL = 2.2, -4.7, 2.1, 3.95
+    SPRING, R = 3.3, HALF + 0.1
+    EAVE, RIDGE = 4.9, 8.3
+    top_z, low_z = 3.35, -2.3
+    span = lambda c: list(zip(c, c[1:]))
+    # Old flags all round, up to a kerb no higher than the paving; the stair cuts through.
+    z = -5.75
+    while z < 5.45:
+        z1 = min(5.6, z + r.uniform(0.85, 1.15))
+        x = math.sqrt(max(0.1, 5.6**2 - ((z + z1) / 2) ** 2))
+        parts = [(-x, x)] if z >= top_z - 0.02 or z1 < ZB else [(-x, -HALF - 0.05), (HALF + 0.05, x)]
+        if z < top_z < z1:
+            z1 = top_z
+        for a0, b0 in parts:
+            for a, b in span(cuts(r, a0, b0, 1.2)):
+                out.append(hewn(b - a - 0.014, z1 - z - 0.014, 0.24, pick(r, OLD), seed * 3 + len(out), cut=0.03, rough=0.012).put(((a + b) / 2, -0.09 + r.uniform(-0.008, 0.012), (z + z1) / 2)))
+        z = z1
+    for a, b in span(cuts(r, 0, 2 * math.pi, 1.15 / 5.8)):
+        out.append(round_block(5.45, 6.0, a, b, -0.3, 0.07 + r.uniform(-0.01, 0.015), pick(r, OLD), seed * 5 + len(out)))
+    # The stair, broad and hollow with use, then the floor before the door.
+    steps = 10
+    run = (top_z - low_z) / steps
+    for i in range(steps - 1):
+        y, z = -(i + 1) * DEEP / steps, top_z - (i + 0.5) * run
+        for a, b in span(cuts(r, -HALF, HALF, 1.4)):
+            q = hewn(b - a - 0.012, run + 0.14, 0.42, "#d2ccc6", seed * 7 + len(out), cut=0.035)
+            q.color = np.tile(linear("#d2ccc6"), (len(q.p), 1)) * r.uniform(0.92, 1.06)
+            q.put(((a + b) / 2, y - 0.21, z - 0.04))
+            q.p[:, 1] -= np.exp(-((q.p[:, 0]) / 1.0) ** 2) * (q.p[:, 1] > y - 0.1) * 0.045
+            q.color *= (1 + 0.2 * np.exp(-((q.p[:, 0]) / 1.1) ** 2))[:, None]
+            q.color *= (0.6 + 0.62 * np.clip((z + run / 2 - q.p[:, 2]) / run, 0, 1) ** 1.5)[:, None]
+            out.append(q)
+    for z0, z1 in span(np.linspace(-4.4, low_z + 0.7, 4)):
+        for a, b in span(cuts(r, -HALF, HALF, 1.1)):
+            out.append(hewn(b - a - 0.012, z1 - z0 - 0.012, 0.2, pick(r, OLD), seed * 11 + len(out), cut=0.03).put(((a + b) / 2, -DEEP - 0.1, (z0 + z1) / 2)))
+    # Walls beside it, from the bottom up to the roof.
+    for s in (-1, 1):
+        for q in courses(*((-4.5, top_z) if s > 0 else (-top_z, 4.5)), -DEEP - 0.1, 0.0, 0.5, OLD, seed + 20 + s, 1.0, 0.5):
+            out.append(q.put(rot=(0, -s * math.pi / 2, 0)).put((s * HALF, 0, 0)))
+        for q in courses(*((-4.5, ZF - 0.5) if s > 0 else (-ZF + 0.5, 4.5)), 0.0, EAVE, 0.4, OLD, seed + 24 + s, 1.1, 0.55):
+            out.append(q.put(rot=(0, -s * math.pi / 2, 0)).put((s * HALF, 0, 0)))
+        # Outside: heavy stone, leaning in a little, with two buttresses.
+        for q in courses(*((-ZF, -ZB) if s > 0 else (ZB, ZF)), 0.0, EAVE + 0.1, 0.5, OLD, seed + 28 + s, 0.95, 0.55, rough=0.025):
+            q.p[:, 2] += 0.22 * (1 - q.p[:, 1] / EAVE)
+            out.append(q.put(rot=(0, s * math.pi / 2, 0)).put((s * WALL, 0, 0)))
+        for z in (-0.4, -3.4):
+            for i, (h0, h1, d) in enumerate(((0, 1.3, 0.95), (1.3, 2.5, 0.7), (2.5, 3.5, 0.45))):
+                out.append(hewn(d, 0.85, h1 - h0 - 0.012, pick(r, OLD), seed * 13 + len(out), cut=0.06, rough=0.025).put((s * (WALL + 0.1 + d / 2), (h0 + h1) / 2, z)))
+        # Before it stand two columns, each with a bowl of light on it.
+        cx, cz = s * (HALF + 1.0), ZF + 0.62
+        out.append(hewn(1.15, 1.0, 0.45, OLD[1], seed + 40 + s, cut=0.06, rough=0.02).put((cx, 0.24, cz)))
+        out.append(lathe([(0.46, 0.45), (0.46, 0.56), (0.37, 0.66), (0.34, 1.9), (0.32, 3.1), (0.4, 3.22), (0.47, 3.36), (0.47, 3.5), (0, 3.5)], OLD[3], "stone", seed + 44 + s, 12, 0.025).put((cx, 0, cz)))
+        out.append(hewn(1.12, 0.96, 0.3, OLD[4], seed + 48 + s, cut=0.06, rough=0.02).put((cx, 3.65, cz)))
+        # In it cold shards, that glow as the door does.
+        out.append(lathe([(0.18, 3.8), (0.24, 3.86), (0.42, 4.06), (0.47, 4.2), (0.4, 4.2), (0.3, 4.1), (0, 4.08)], "#8f95a6", "stone", seed + 52 + s, 12, 0.012).put((cx, 0, cz)))
+        for i, (x, z, h, lean) in enumerate(((0, 0, 0.62, 0.05), (0.15, 0.08, 0.42, -0.35), (-0.14, 0.1, 0.36, 0.4), (0.02, -0.14, 0.44, 0.1))):
+            out.append(lathe([(0.075, 0), (0.09, h * 0.6), (0, h)], ["#8fd8ff", "#6bbcf0", "#7cc9f6"][i % 3], "glow", 1, 5).put((cx + x, 4.05, cz + z), (0.1 * i, 0, lean)))
+        # Lanterns inside, where the stair begins to be dark, and two beside the door.
+        for x, y, z in ((s * (HALF - 0.32), 0.55, 0.4), (s * (HALF - 0.34), -1.35, -3.75)):
+            out.append(log((s * HALF, y + 0.98, z), (x, y + 0.98, z), 0.06, 0.06, IRON, seed + 60, "iron", rough=0.003))
+            out += lantern((x, y, z), seed + 62, 1.15)
+    # The front: piers, an arch of long wedges, and what it carries up to the gable.
+    inner = R + 0.62
+    edge = lambda y: WALL if y < EAVE else WALL * max(0.0, (RIDGE - y) / (RIDGE - EAVE))
+    ys = np.concatenate([cuts(r, 0, SPRING, 0.52), cuts(r, SPRING, RIDGE - 0.35, 0.46)[1:]])
+    for y0, y1 in span(ys):
+        y = (y0 + y1) / 2
+        x0 = HALF if y1 <= SPRING + 0.01 else math.sqrt(max(0, inner**2 - (y0 - SPRING) ** 2)) - 0.06
+        x1 = edge(y1)
+        if x1 - x0 < 0.12:
+            continue
+        for s in (-1, 1):
+            for a, b in span(cuts(r, x0, x1, 0.8)):
+                out.append(hewn(b - a - 0.012, 0.62, y1 - y0 - 0.012, pick(r, OLD), seed * 17 + len(out), cut=0.04, rough=0.02).put((s * (a + b) / 2, y, ZF - 0.31 + r.uniform(-0.02, 0.02))))
+    n = 13
+    up = lambda v: np.stack([v[:, 0], v[:, 2], -v[:, 1]], 1)
+    for i in range(n):
+        key = i == n // 2
+        q = round_block(R - 0.1, R + (0.92 if key else 0.6), math.pi * i / n, math.pi * (i + 1) / n, -0.42, 0.42 + 0.1 * key, ["#b9b8c2", "#a9a8b6", "#c4c0c6"][i % 3], seed * 19 + i)
+        q.p, q.n = up(q.p) + [0, SPRING, ZF - 0.28], up(q.n)
+        q.tri = right_way(q.p, q.tri, q.n)
+        out.append(q)
+        if i % 2 == 0 and not key:
+            a = math.pi * (i + 0.5) / n
+            out += boxed((0.1, 0.2, 0.05), "#8fd8ff", (math.cos(a) * (R + 0.25), SPRING + math.sin(a) * (R + 0.25), ZF + 0.15), "glow", (0, 0, a - math.pi / 2))
+    # An eye of stone above it, with a cold light in it.
+    q = [round_block(0.27, 0.52, 2 * math.pi * i / 8, 2 * math.pi * (i + 1) / 8, -0.12, 0.12, "#b9b8c2", seed + 90 + i) for i in range(8)]
+    for w in q:
+        w.p, w.n = up(w.p) + [0, 6.95, ZF + 0.12], up(w.n)
+        w.tri = right_way(w.p, w.tri, w.n)
+    out += q
+    out.append(lathe([(0.28, 0), (0, 0.02)], "#8fd8ff", "glow", 1, 12).put(rot=(math.pi / 2, 0, 0)).put((0, 6.95, ZF + 0.06)))
+    # The gable's edge: coping stones, some gone; a stump where something stood on top.
+    for s in (-1, 1):
+        a, b = np.array([s * (WALL + 0.42), EAVE - 0.28]), np.array([0, RIDGE + 0.18])
+        c = cuts(r, 0, 1, 0.16)
+        for i, (u, v) in enumerate(span(c)):
+            if s > 0 and i == 2:
+                continue
+            p, q_ = a + (b - a) * u, a + (b - a) * (v - 0.004)
+            out.append(log((*p, ZF - 0.2), (*q_, ZF - 0.2), 0.3, 0.74, pick(r, ["#b9b8c2", "#a9a8b6"]), seed * 23 + i + s, "stone", rough=0.02, cut=0.05))
+    out.append(hewn(0.6, 0.7, 0.75, "#b9b8c2", seed + 95, cut=0.08, taper=0.3, rough=0.05).put((0, RIDGE + 0.5, ZF - 0.2)))
+    # The roof: slabs of the same stone, green where it stays damp. Its ridge runs away from the camera.
+    slabs = ["#7d8494", "#8a8f9c", "#737c8c", "#7f8f80", "#8b9883", "#6f7a84"]
+    slope = (RIDGE - EAVE) / WALL
+    for s in (-1, 1):
+        for q in roof(ZB - 0.35, ZF - 0.5, (s * (WALL + 0.5), EAVE - 0.5 * slope + 0.1), (0, RIDGE + 0.08), slabs, seed + 100 + s, 0.22, 0.6, 0.72):
+            # Its length lies along x: turned so that it runs along z.
+            q.p, q.n = (np.stack([v[:, 2], v[:, 1], v[:, 0]], 1) for v in (q.p, q.n))
+            q.tri = right_way(q.p, q.tri, q.n)
+            out.append(q)
+    for q in ridge_caps(ZB - 0.3, ZF - 0.5, RIDGE + 0.1, 0, slabs[:3], seed + 104, 0.22):
+        q.p, q.n = (np.stack([v[:, 2], v[:, 1], v[:, 0]], 1) for v in (q.p, q.n))
+        q.tri = right_way(q.p, q.tri, q.n)
+        out.append(q)
+    out.append(flat([(-WALL, 0, ZB), (WALL, 0, ZB), (WALL, EAVE, ZB), (-WALL, EAVE, ZB)], OLD[0], "stone", 6, 4, 0, seed, (0, 0, -1)))
+    out.append(flat([(-WALL, EAVE, ZB), (WALL, EAVE, ZB), (0, RIDGE, ZB), (0, RIDGE, ZB)], OLD[0], "stone", 4, 3, 0, seed, (0, 0, -1)))
+    # The wall at the bottom and the door in it: two leaves of old oak and iron, one a little open.
+    zd, w, h = -4.2, 1.12, 1.75
+    for q in courses(-HALF, -w - 0.3, -DEEP, 0.4, 0.4, OLD, seed + 110, 0.6, 0.45) + courses(w + 0.3, HALF, -DEEP, 0.4, 0.4, OLD, seed + 111, 0.6, 0.45) + courses(-HALF, HALF, 0.35, 2.6, 0.4, OLD, seed + 112, 0.9, 0.5):
+        out.append(q.put((0, 0, zd)))
+    n = 9
+    for i in range(n):
+        q = round_block(w, w + 0.42, math.pi * i / n, math.pi * (i + 1) / n, -0.3, 0.3, ["#b9b8c2", "#c4c0c6"][i % 2], seed * 29 + i)
+        q.p, q.n = up(q.p) + [0, -DEEP + h, zd + 0.02], up(q.n)
+        q.tri = right_way(q.p, q.tri, q.n)
+        out.append(q)
+    for s in (-1, 1):
+        for y0, y1 in span(np.linspace(-DEEP, -DEEP + h, 5)):
+            out.append(hewn(0.42, 0.6, y1 - y0 - 0.012, ["#b9b8c2", "#c4c0c6"][int(y0 * 3) % 2], seed * 31 + len(out), cut=0.04).put((s * (w + 0.21), (y0 + y1) / 2, zd + 0.02)))
+    out.append(flat([(-w, -DEEP, zd - 0.42), (w, -DEEP, zd - 0.42), (w, -DEEP + h + w, zd - 0.42), (-w, -DEEP + h + w, zd - 0.42)], "#6fc4ff", "glow", facing=(0, 0, 1), wash=0))
+    for s in (-1, 1):
+        leaf = []
+        for a, b in span(np.linspace(0, w - 0.02, 5)):
+            m = w - (a + b) / 2
+            high = h + math.sqrt(max(0, w * w - m * m)) - 0.03
+            leaf.append(hewn(b - a - 0.01, 0.1, high, ["#7a5138", "#6b452f", "#855a3f", "#744b34"][int(a * 9) % 4], seed * 37 + len(leaf), "wood", rough=0.006, cut=0.012).put(((a + b) / 2, high / 2, 0)))
+        for y in (0.45, 1.25, 2.05):
+            leaf.append(hewn(w * 0.86, 0.03, 0.13, IRON, seed + 3, "iron", rough=0.004, cut=0.01).put((w * 0.45, y, 0.065)))
+            leaf += [lathe([(0.045, 0), (0.03, 0.035), (0, 0.045)], STEEL, "iron", 1, 6).put(rot=(math.pi / 2, 0, 0)).put((x, y, 0.075)) for x in (0.15, 0.45, 0.75)]
+        a = np.linspace(0, 2 * math.pi, 13)
+        leaf.append(rope([(w - 0.22 + math.cos(t) * 0.12, 1.55 + math.sin(t) * 0.12, 0.12) for t in a], 0.022, BRASS, 5, 0, "iron", 14, 5))
+        turn_ = 0.0 if s < 0 else 0.42
+        for q in leaf:
+            if s > 0:
+                q.p[:, 0], q.n[:, 0] = -q.p[:, 0], -q.n[:, 0]
+                q.tri = q.tri[:, ::-1].copy()
+            out.append(q.put((s * w, -DEEP + 0.02, zd + 0.02), (0, turn_, 0)))
+    # Ivy holds one side of it together.
+    for i, (x, y, z, k) in enumerate(((-3.7, 0.3, 2.35, 0.42), (-3.75, 0.95, 2.35, 0.38), (-3.55, 1.6, 2.35, 0.36), (-3.8, 2.3, 2.3, 0.4), (-3.6, 3.0, 2.32, 0.36), (-3.9, 3.7, 2.2, 0.42), (-3.5, 4.4, 2.3, 0.36), (-4.2, 4.6, 1.5, 0.5), (-4.2, 1.2, 1.4, 0.5), (-4.2, 0.4, 0.9, 0.5), (3.75, 0.25, 2.4, 0.36), (4.1, 0.3, 1.7, 0.42), (-2.7, 5.6, 2.3, 0.34), (3.3, 5.3, 2.25, 0.3))):
+        out.append(leaves((x, y, z), k, 60, GREENS, seed + 300 + i))
     return out
 
 
@@ -532,7 +708,7 @@ def smithy(seed=1000):
             if (i == 0 and s < 0) or (i == 2 and s > 0):
                 continue
             out.append(log((x + s * 0.1, 2.25, Z - 0.05), (x + s * 0.85, EAVE - 0.12, Z - 0.05), 0.19, 0.18, TIMBER[(i + 1) % 3], seed + 70 + i * 2 + s, rough=0.02, n=4, bow=-0.05 * s))
-    out.append(log((-X - 0.25, EAVE - 0.02, Z - 0.02), (X + 0.25, EAVE - 0.02, Z - 0.02), 0.34, 0.32, TIMBER[1], seed + 80, rough=0.05, n=9, cut=0.05))
+    out.append(log((-X - 0.25, EAVE - 0.24, Z - 0.04), (X + 0.25, EAVE - 0.24, Z - 0.04), 0.34, 0.32, TIMBER[1], seed + 80, rough=0.05, n=9, cut=0.05))
     # Rafters show their ends under the slates.
     for i, x in enumerate(np.linspace(-X, X, 13)):
         out.append(log((x, EAVE + 0.2, Z - 0.4), (x + r.normal() * 0.02, EAVE - 0.47, Z + 0.36), 0.13, 0.15, TIMBER[i % 3], seed + 90 + i, rough=0.01))
@@ -648,9 +824,9 @@ def smithy(seed=1000):
 
 # --- the town behind the square ---------------------------------------------------------
 
-RED = ["#b9604c", "#c56f56", "#aa5444", "#cc7d62"]
-OCHRE = ["#b98a52", "#c79a60", "#a97b48", "#d0a66c"]
-MOSS = ["#6f8f78", "#7c9d84", "#62826c", "#89a88c"]
+RED = ["#b57563", "#c0826e", "#a86a5a", "#c88f79"]
+OCHRE = ["#b69a76", "#c2a783", "#a88c69", "#ccb28e"]
+MOSS = ["#7f9486", "#8ba092", "#74887b", "#97ab9b"]
 
 
 def house(X, Z, EAVE, RIDGE, tiles, plaster, seed, floors=1, lit=(0,)):
@@ -689,7 +865,7 @@ def house(X, Z, EAVE, RIDGE, tiles, plaster, seed, floors=1, lit=(0,)):
                 for q in (-1, 1):
                     out += boxed((0.3, 0.86, 0.07), ["#5b86a0", "#7d9a6b", "#a8604c"][seed % 3], (x + q * 0.52, y + 0.4, s * (Z + 0.05)), "wood")
     out += ridge_caps(-X - over, X + over, RIDGE + 0.1, 0, tiles[:3], seed, 0.12)
-    out += boxed((0.8, 2.6, 0.8), BRICK[seed % 4], (X * 0.5, RIDGE - 0.1, -Z * 0.3), "stone") + boxed((1.0, 0.2, 1.0), PALE[0], (X * 0.5, RIDGE + 1.2, -Z * 0.3), "stone")
+    out += boxed((0.8, 2.6, 0.8), ["#b08476", "#a37a6c", "#b98f80", "#a88172"][seed % 4], (X * 0.5, RIDGE - 0.1, -Z * 0.3), "stone") + boxed((1.0, 0.2, 1.0), PALE[0], (X * 0.5, RIDGE + 1.2, -Z * 0.3), "stone")
     return out
 
 
@@ -726,6 +902,7 @@ def rampart(seed=5200):
 
 THINGS = {
     "entrance": entrance,
+    "gatehouse": gatehouse,
     "smithy": smithy,
     "house-red": lambda: house(3.6, 2.6, 4.9, 7.4, RED, "#f3e4c8", 3000, 2, (1, 5)),
     "house-slate": lambda: house(2.8, 2.7, 5.4, 8.4, SLATE, "#e9d9c4", 3101, 2, (2, 3)),

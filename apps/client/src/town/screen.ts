@@ -12,11 +12,13 @@ import { memberKey } from "../run/keys.ts";
 import { characterFigure } from "../scene/appearance.ts";
 import { WORLD_HEX } from "../scene/iso.ts";
 import { sceneToTown, townToScene, type TownModels, type TownPlace } from "../scene/town.ts";
-import { atStair, before, clear, walk, type Spot, type Walker } from "./walk.ts";
+import { atDoor, before, clear, heightAt, seenAt, walk, type Spot, type Walker } from "./walk.ts";
 
 export interface TownScreen {
   /** Which of the town's lights it is seen in. */
   light: string;
+  /** Which way down is built (town.json), to compare them. */
+  entrance: Town["entrance"]["model"];
   /** Puts the party's first somewhere, for scripted pictures; the others gather behind. */
   stand(at: Spot): void;
   zoom(zoom: number): void;
@@ -36,9 +38,12 @@ export interface TownScreenOptions {
 }
 
 const LONGEST = 0.1;
+/** The view is a little ahead of the party: houses show their fronts to it. */
+const ahead = ([right, away]: Spot): Spot => [right, away + 2.4];
 
 export function openTownScreen(options: TownScreenOptions): TownScreen {
-  const { content, renderer, town, models } = options;
+  const { content, renderer, models } = options;
+  let { town } = options;
   const { stage } = renderer;
   const built = new Set(models.keys());
   const names = Object.keys(town.lights);
@@ -57,7 +62,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     const [x, z] = townToScene(at);
     return { x: x * WORLD_HEX, y: z * WORLD_HEX };
   };
-  let camera: Camera = { ...point(town.start), zoom: ZOOM_START };
+  let camera: Camera = { ...point(ahead(town.start)), zoom: ZOOM_START };
   let goal: Spot | null = null;
   const held = new Set<string>();
 
@@ -72,7 +77,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
       attrs: { type: "button", "data-town": "dungeon", hidden: true },
       on: { click: options.onDungeon },
     },
-    "Go down into the dungeon",
+    "Enter the dungeon",
   );
   const lightButton = h("button", {
     attrs: { type: "button", "data-town": "light", tabindex: -1 },
@@ -126,7 +131,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
   function onPointerDown(e: PointerEvent): void {
     if (e.button !== 0) return;
     const at = renderer.groundAt(e.clientX, e.clientY);
-    goal = clear(town, built, sceneToTown(at.x / WORLD_HEX, at.y / WORLD_HEX));
+    goal = clear(town, built, seenAt(town, sceneToTown(at.x / WORLD_HEX, at.y / WORLD_HEX)));
   }
   function onWheel(e: WheelEvent): void {
     e.preventDefault();
@@ -147,9 +152,9 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     const first = party[0];
     if (first) {
       if (goal && Math.hypot(goal[0] - first.at[0], goal[1] - first.at[1]) < 0.1) goal = null;
-      camera = followCamera(camera, point(first.at), deltaMs / 1000);
+      camera = followCamera(camera, point(ahead(first.at)), deltaMs / 1000);
       near.textContent = before(town, built, first.at)?.name ?? "";
-      down.hidden = !atStair(town, first.at);
+      down.hidden = !atDoor(town, first.at);
     }
     renderer.setCamera(camera);
     renderer.setTimeScale(1);
@@ -157,6 +162,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
       const [x, z] = townToScene(walker.facing);
       stage.figure(memberKey(i), specs[i]!, {
         ...point(walker.at),
+        high: heightAt(town, walker.at) * WORLD_HEX,
         angle: Math.atan2(z, x),
         guard: false,
         free: true,
@@ -181,10 +187,17 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     set light(next) {
       setLight(next);
     },
+    get entrance() {
+      return town.entrance.model;
+    },
+    set entrance(model) {
+      town = { ...town, entrance: { ...town.entrance, model } };
+      setLight(light);
+    },
     stand(at) {
       party = gather(at);
       goal = null;
-      camera = { ...camera, ...point(at) };
+      camera = { ...camera, ...point(ahead(at)) };
     },
     zoom(zoom) {
       camera = { ...camera, zoom };

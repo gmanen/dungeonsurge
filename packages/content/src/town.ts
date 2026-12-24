@@ -38,7 +38,12 @@ export const TownSchema = z
   .strictObject({
     id: z.string(),
     name: z.string(),
-    entrance: z.strictObject({ at: Place, radius: z.number().positive() }),
+    /** The way down. `model`: the open court ("entrance") or the shrine over the stair ("gatehouse"). */
+    entrance: z.strictObject({
+      model: z.enum(["entrance", "gatehouse"]),
+      at: Place,
+      radius: z.number().positive(),
+    }),
     /** Where the party arrives. */
     start: Place,
     buildings: z.array(z.strictObject({ ...Standing, craft: z.string().optional() })).min(1),

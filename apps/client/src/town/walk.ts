@@ -14,11 +14,61 @@ const SIZES: Readonly<Record<string, readonly [number, number]>> = {
 
 /** How wide somebody is. */
 const BODY = 0.42;
-/** Outside the kerb, except where the stair goes down. */
-const KERB = 0.85;
-const STAIR = 2.1;
-/** The lip of the stair: here one can go down. */
-const LIP: Spot = [0, -6.1];
+/** How a way down is built: where its stair runs (away from the camera, straight), and what stands round it. */
+interface WayDown {
+  /** Half the stair's width; where it begins, where it ends, and how deep that is. */
+  half: number;
+  from: number;
+  to: number;
+  deep: number;
+  /** Beyond the stair's end one gets this far: to the door. */
+  door: number;
+  /** A round floor at the bottom, if there is one. */
+  floor?: number;
+  /** Nobody walks here but on the stair: a circle, or a box (half its width, its near and far side). */
+  shut: { round: number } | { wide: number; near: number; far: number };
+}
+const WAYS: Readonly<Record<Town["entrance"]["model"], WayDown>> = {
+  entrance: {
+    half: 2.05,
+    from: -5.45,
+    to: 0.35,
+    deep: 3,
+    door: 3.6,
+    floor: 3.2,
+    shut: { round: 6.05 },
+  },
+  gatehouse: {
+    half: 2.05,
+    from: -3.35,
+    to: 2.3,
+    deep: 3,
+    door: 3.9,
+    shut: { wide: 4.3, near: -3.4, far: 4.8 },
+  },
+};
+
+/** How high the ground is here: below 0 on the stair and at its foot. */
+export function heightAt(town: Town, at: Spot): number {
+  const way = WAYS[town.entrance.model];
+  const [x, y] = [at[0] - town.entrance.at[0], at[1] - town.entrance.at[1]];
+  if (y > way.door + BODY) return 0;
+  const foot = way.floor !== undefined && Math.hypot(x, y) < way.floor + BODY;
+  if (Math.abs(x) > way.half && !foot) return 0;
+  const down = (y - way.from) / (way.to - way.from);
+  return -way.deep * Math.min(1, Math.max(0, down));
+}
+
+/** The spot one sees under a point of flat ground: on the stair it lies nearer than the ground would. */
+export function seenAt(town: Town, ground: Spot): Spot {
+  // Straight down is `1.19` of straight away, as steeply as the camera looks.
+  for (let nearer = 4; nearer > 0; nearer -= 0.1) {
+    const at: Spot = [ground[0], ground[1] + nearer];
+    if (Math.abs(nearer + 1.19 * heightAt(town, at)) < 0.12 && heightAt(town, at) < 0) return at;
+  }
+  return ground;
+}
+
 /** Beyond this from the middle there is nothing to see yet. */
 const EDGE = 24;
 
@@ -41,24 +91,54 @@ export function clear(town: Town, built: ReadonlySet<string>, at: Spot): Spot {
     y = middle[1] + p * Math.sin(a) + q * Math.cos(a);
   }
   const [ex, ey] = town.entrance.at;
-  const far = Math.hypot(x - ex, y - ey);
-  const kerb = town.entrance.radius + KERB + BODY;
-  if (far < kerb) {
-    const onStair = Math.abs(x - ex) < STAIR && y - ey < 0;
-    if (onStair) y = Math.min(y, ey + LIP[1] + 0.3);
-    else {
-      const k = kerb / Math.max(far, 1e-3);
-      x = ex + (far < 1e-3 ? 0 : (x - ex) * k);
-      y = ey + (far < 1e-3 ? -kerb : (y - ey) * k);
+  [x, y] = [x - ex, y - ey];
+  const way = WAYS[town.entrance.model];
+  const { shut } = way;
+  const inside =
+    "round" in shut
+      ? Math.hypot(x, y) < shut.round + BODY
+      : Math.abs(x) < shut.wide + BODY && y > shut.near - BODY && y < shut.far + BODY;
+  if (inside) {
+    const onStair = way.half - BODY;
+    // Out to the nearest side, or, from between the stair's walls, back between them.
+    if (Math.abs(x) < way.half + 0.1 && y < way.door + BODY) {
+      const free = way.floor !== undefined && y > way.to - 1 ? way.floor - BODY : onStair;
+      x = Math.max(-free, Math.min(free, x));
+      y = Math.min(y, way.door - BODY);
+    } else if (way.floor !== undefined && Math.hypot(x, y) < way.floor + BODY && y > way.to - 1.6) {
+      const k = Math.min(1, (way.floor - BODY) / Math.hypot(x, y));
+      [x, y] = [x * k, y * k];
+    } else if ("round" in shut) {
+      const k = (shut.round + BODY) / Math.max(Math.hypot(x, y), 1e-3);
+      [x, y] = [x * k, y * k];
+    } else {
+      const aside = shut.wide + BODY - Math.abs(x);
+      const [near, far] = [y - shut.near + BODY, shut.far + BODY - y];
+      if (aside <= near && aside <= far) x = Math.sign(x || 1) * (shut.wide + BODY);
+      else y = near < far ? shut.near - BODY : shut.far + BODY;
     }
   }
+  [x, y] = [x + ex, y + ey];
   const out = Math.hypot(x, y);
   return out > EDGE ? [(x * EDGE) / out, (y * EDGE) / out] : [x, y];
 }
 
-/** Whether somebody stands where the stair goes down. */
-export const atStair = (town: Town, at: Spot): boolean =>
-  Math.hypot(at[0] - town.entrance.at[0] - LIP[0], at[1] - town.entrance.at[1] - LIP[1]) < 1.9;
+/** Whether somebody stands at the dungeon's door. */
+export const atDoor = (town: Town, at: Spot): boolean =>
+  at[1] - town.entrance.at[1] > WAYS[town.entrance.model].door - 2 && heightAt(town, at) < -2.5;
+
+/** Where to walk first on the way to `goal`: whoever goes down, or comes up, passes the top of the stair. */
+export function towards(town: Town, from: Spot, goal: Spot): Spot {
+  const [below, down] = [heightAt(town, from) < -0.05, heightAt(town, goal) < -0.05];
+  if (below === down) return goal;
+  const [ex, ey] = town.entrance.at;
+  const top: Spot = [ex, ey + WAYS[town.entrance.model].from - 0.8];
+  if (below) return top;
+  return Math.hypot(from[0] - top[0], from[1] - top[1]) < 0.9 ||
+    (Math.abs(from[0] - ex) < 1.5 && from[1] > top[1] - 0.9 && from[1] < ey)
+    ? goal
+    : top;
+}
 
 /** The building whose front somebody stands before, if any. */
 export function before(
@@ -107,7 +187,7 @@ export function walk(
   const out: Walker[] = [];
   party.forEach((walker, i) => {
     const [x, y] = walker.at;
-    const target = i === 0 ? goal : out[i - 1]!.at;
+    const target = i > 0 ? out[i - 1]!.at : goal && towards(town, walker.at, goal);
     const [dx, dy] = target ? [target[0] - x, target[1] - y] : [0, 0];
     const left = Math.hypot(dx, dy) - (i === 0 ? 0 : BEHIND);
     const wish: Spot | null = i === 0 && way ? way : left > 0.05 ? unit([dx, dy]) : null;

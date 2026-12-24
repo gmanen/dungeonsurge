@@ -81,6 +81,12 @@ const FLAMES: Readonly<
       ] as const
     ).map(([x, z]) => ({ at: [x, 2.55, z] as const, size: 0, reach: 4.2 })),
   ],
+  gatehouse: [
+    { at: [-1.78, 0.85, 0.4], size: 0, reach: 4.2 },
+    { at: [1.78, 0.85, 0.4], size: 0, reach: 4.2 },
+    { at: [-1.76, -1.05, -3.7], size: 0, reach: 3.6 },
+    { at: [1.76, -1.05, -3.7], size: 0, reach: 3.6 },
+  ],
   smithy: [
     { at: [-2.95, 1.35, 0.75], size: 1.15, reach: 5.2 },
     { at: [-2.55, 1.3, 0.85], size: 0.75, reach: 0 },
@@ -199,7 +205,7 @@ export function buildTown(
       flames.push({ ...flame, at: [x, p.y, z] });
     }
   };
-  put("entrance", town.entrance.at);
+  put(town.entrance.model, town.entrance.at);
   for (const { id, at, turn } of [...town.buildings, ...town.stalls]) put(id, at, turn);
 
   // Many houses, few models: each kind is drawn in one go.

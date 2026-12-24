@@ -56,7 +56,7 @@ float dsCastOn(sampler2DShadow map, vec2 size, float bias, vec3 at) {
 /** Only whether the sun gets here: what is made of it stands below. */
 const LIGHTS = /* glsl */ `
   // The tones follow the shape; its fine relief only roughens their edges.
-  vec3 dsForm = normalize(mix(normalize(vNormal), normal, 0.35));
+  vec3 dsForm = normalize(mix(normalize(vNormal), normal, 0.2));
   float dsLit = dot(dsForm, directionalLights[0].direction);
   float dsReached = 1.0;
   #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
