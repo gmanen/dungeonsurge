@@ -704,6 +704,17 @@ The earlier look is still in the data: take `"who": "hale"` out of `hale` in `co
 - **Close cloth needs a higher share of the thigh** (0.97 in front) than a wide
   robe (0.84), or the knee comes through it in every stride.
 
+### What Isolde taught
+
+- **Fur is a thick roll under five rows of short pointed locks.** Each row starts a little further round the roll, in
+  three close greys, and only the lowest row has a clear outline.
+- **Pale is a matter of what stands next to it.** By a lamp a white boot glows: fur and boots are painted a middle
+  cool grey, and read as white beside the navy.
+- **An open coat is held by something,** here a chain from one end of the fur to the other.
+- **Long straight hair hangs on three chains side by side** and shares their weights across, so that it moves as one
+  sheet. Locks before the shoulders need more gravity and little stiffness, or they stand off the chest.
+- **Calm is a level brow over a heavy lid.** Brows that come down towards the nose look angry at the game's distance.
+
 ### Long cloth on somebody who sits
 
 A skirt that hangs on the thighs stands up like a board when they do, and one that goes with the shins shows them.

@@ -107,6 +107,7 @@ MOODS = {
     "pleased": dict(lid=16, rise=52, brows=(8, 46, 38), mouth="glad", blush=0.3),
 }
 FACES = {
+    "isolde": dict(x=0.0382, y=0.0945, eyes="sleepy", mouth="still", nose="drawn", brows=(16, 24, 2), smirk=0.0006, wide=1.1, blush=0.06),
     "quill": dict(x=0.0400, y=0.0925, eyes="wide", mouth="calm", smile=0.0022, wide=1.5, nose="drawn", brows=(26, 34, 26), blush=0.30, freckles=True),
     "odo": dict(x=0.0384, y=0.0940, eyes="steady", mouth="calm", smile=0.0014, wide=1.5, nose="drawn", brows=(-24, 14, 18), blush=0.0, lines="worn"),
     "finch": dict(x=0.0386, y=0.0945, eyes="keen", mouth="still", nose="drawn", brows=(-6, 26, 14), smirk=0.0036, wide=1.4, blush=0.12),
