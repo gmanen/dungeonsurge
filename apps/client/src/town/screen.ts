@@ -169,6 +169,13 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
         down: false,
       });
     });
+    place?.show(
+      party.map(({ at }) => {
+        const [x, z] = townToScene(at);
+        return [x, heightAt(town, at), z] as const;
+      }),
+      seconds,
+    );
     for (const flame of place?.flames ?? [])
       stage.fire({
         at: flame.at,

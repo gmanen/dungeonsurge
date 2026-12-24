@@ -13,9 +13,14 @@ const SIZES: Readonly<Record<string, readonly [number, number]>> = {
   leatherworker: [4.3, 3],
   tailor: [4.3, 3.1],
   inn: [5.3, 3.3],
-  "map-house": [3.2, 3],
+  "map-house": [6.1, 3],
   alchemist: [4.4, 2.8],
   jeweler: [3.6, 2.8],
+  // The houses all round.
+  "house-red": [3.6, 2.6],
+  "house-slate": [2.8, 2.7],
+  "house-ochre": [4.4, 2.7],
+  "house-moss": [2.5, 2.4],
   greens: [1.9, 1.5],
   supplies: [1.9, 1.5],
   potions: [1.9, 1.5],
@@ -90,13 +95,18 @@ const ROUND: Readonly<Record<string, number>> = {
   tree: 1.65,
 };
 
-/** The square's far corners: here the lanes begin. */
-const EDGE = { side: 22.5, far: 19, near: -19.8 };
+/** How far one gets. The far side ends at the fronts of the houses there: behind them one would be lost to sight. */
+const EDGE = { side: 22.5, far: 14.2, near: -19.8 };
 
 /** The nearest place to `at` where one can stand. `built`: what is there of the plan. */
 export function clear(town: Town, built: ReadonlySet<string>, at: Spot): Spot {
   let [x, y] = at;
-  for (const { id, at: middle, turn } of [...town.buildings, ...town.stalls]) {
+  // Its far corners are round, as the houses stand.
+  const out = y > 0 ? ((x / EDGE.side) ** 4 + (y / EDGE.far) ** 4) ** 0.25 : 0;
+  if (out > 1) [x, y] = [x / out, y / out];
+  [x, y] = [Math.max(-EDGE.side, Math.min(EDGE.side, x)), Math.max(EDGE.near, y)];
+  const houses = town.background.map(({ model, ...place }) => ({ id: model, ...place }));
+  for (const { id, at: middle, turn } of [...town.buildings, ...town.stalls, ...houses]) {
     const size = SIZES[id];
     if (!size || !built.has(id)) continue;
     const a = (turn * Math.PI) / 180;
@@ -147,7 +157,8 @@ export function clear(town: Town, built: ReadonlySet<string>, at: Spot): Spot {
     if (off < round)
       [x, y] = [middle[0] + (dx / (off || 1)) * round, middle[1] + (dy / (off || 1)) * round];
   }
-  return [Math.max(-EDGE.side, Math.min(EDGE.side, x)), Math.max(EDGE.near, Math.min(EDGE.far, y))];
+  return [x, y];
+  return [Math.max(-EDGE.side, Math.min(EDGE.side, x)), Math.max(EDGE.near, y)];
 }
 
 /** Whether somebody stands at the dungeon's door. */
