@@ -74,11 +74,12 @@ def only(s, mark):
 # --- jerkin, shirt, belt ------------------------------------------------------------------------------------
 
 
-def shirt(s):
+def shirt(s, high=1.41):
+    """Linen, its sleeves rolled up to the elbow."""
     q = s.patch(300, 200, LINEN)
     weave(q, 3, 0.02)
     tone(q, [[(0.40, 0), (0.60, 0), (0.60, 0.22), (0.40, 0.22)]], LINEN_SHADE)
-    s.wrap(1.10, 1.41, 0.006, q, rows=10, cols=37, span=(-70, 70))
+    s.wrap(1.10, high, 0.006, q, rows=10, cols=37, span=(-70, 70))
     m = s.part.mark()
     skin = s.patch(200, 200, (2, 200)).shade(lambda u, v: 1.02 - 0.1 * v)
     hand(s.part, skin)

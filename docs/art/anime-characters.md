@@ -763,6 +763,14 @@ The earlier look is still in the data: take `"who": "hale"` out of `hale` in `co
 - **Mail is one flat grey with rows of small hanging arcs** in one darker grey; the shade over it is drawn like on cloth.
   From afar it turns into an even grey and does not flicker.
 
+### What Rurik taught
+
+- **Fur is pointed tufts in clumps of three**, the middle one longest, over a plain ground of the darkest tone; each tuft
+  bends and takes the light as the ground under it does (`tuft` in `rurik.py`). Broad at the root and with hardly a line
+  between them. Narrow at the root they looked like feathers.
+- **A big weapon on the back needs a holder on the body:** a sleeve on the shoulder strap, modelled where the blade hangs
+  when it is put away. It stays when the sword is drawn.
+
 ### Long cloth on somebody who sits
 
 A skirt that hangs on the thighs stands up like a board when they do, and one that goes with the shins shows them.

@@ -272,11 +272,12 @@
       "skin": "#c98e64",
       "eyes": "#b03a30",
       "parts": {
+        "who": "rurik",
         "hair": "tousled",
         "face": "calm",
         "ears": "round",
-        "legs": "#3f3d42",
-        "boots": "#46332a"
+        "legs": "#4a484f",
+        "boots": "#5a4031"
       }
     },
     "level": 12,
