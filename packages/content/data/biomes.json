@@ -5,6 +5,94 @@
     "description": "Old stone corridors and rooms, wooden furniture and piles of debris.",
     "floorColor": "#a89d94",
     "wallColor": "#a0958e",
+    "look": {
+      "light": {
+        "hot": {
+          "red": 2.7,
+          "green": 1.86,
+          "blue": 1.24
+        },
+        "lamp": {
+          "red": 0.95,
+          "green": 0.62,
+          "blue": 0.43
+        },
+        "faint": {
+          "red": 0.115,
+          "green": 0.094,
+          "blue": 0.088
+        },
+        "embers": {
+          "red": 0.98,
+          "green": 0.6,
+          "blue": 0.42
+        },
+        "caps": {
+          "red": 0.34,
+          "green": 1.1,
+          "blue": 2.4
+        },
+        "shaft": {
+          "red": 1.5,
+          "green": 1.6,
+          "blue": 1.58
+        },
+        "bounce": {
+          "red": 0.02,
+          "green": 0.022,
+          "blue": 0.024
+        },
+        "dust": {
+          "red": 0.62,
+          "green": 0.72,
+          "blue": 0.86
+        }
+      },
+      "dark": {
+        "up": {
+          "red": 0.062,
+          "green": 0.074,
+          "blue": 0.104
+        },
+        "side": {
+          "red": 0.038,
+          "green": 0.045,
+          "blue": 0.064
+        },
+        "haze": {
+          "red": 0.005,
+          "green": 0.0062,
+          "blue": 0.0088
+        },
+        "memory": {
+          "red": 0.55,
+          "green": 0.68,
+          "blue": 1
+        }
+      },
+      "wall": {
+        "stone": "rock",
+        "inside": "rubble",
+        "course": 0.48,
+        "tints": ["#ece0d4", "#e6dcd2", "#d8d0ca", "#e0d0c2", "#d0cac8"],
+        "moss": "#5d5a40"
+      },
+      "floor": "slabs",
+      "corridors": ["candle-recess", "saint-recess", "fallen-recess", "watch-recess"],
+      "dressing": {
+        "wall": ["torn-banner", "wall-chains", "shrine", "wall-duct", "trophy"],
+        "wear": ["fragments", "moss", "damp", "roots"],
+        "tops": ["loose-stones", "loose-blocks", "loose-grit"],
+        "litter": ["pebbles", "grit", "splinters", "potsherds", "skull", "stones", "fine-grit"],
+        "floor": ["few-stones", "small-stones", "broken-boards", "dropped-bones"],
+        "webs": 0.3
+      },
+      "gate": {
+        "pier": "pier",
+        "stumps": ["stump-high", "stump-low"],
+        "sills": ["sill-left", "sill-right", "sill-middle"]
+      }
+    },
     "props": [
       {
         "prop": "debris",

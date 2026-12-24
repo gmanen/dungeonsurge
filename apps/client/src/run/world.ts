@@ -38,6 +38,7 @@ import { scatter } from "../scene/shapes.ts";
 import { colorNumber } from "../text.ts";
 import { THEME } from "../theme.ts";
 import { darkness, fogOf, lightLevel, lightSources, sourcesKey } from "./fog.ts";
+import { memberKey, monsterKey } from "./keys.ts";
 
 /** A sentence over a character's head (ambient lines, a word or two). */
 export interface WorldBubble {
@@ -65,16 +66,26 @@ export interface WorldView {
   close(): void;
 }
 
-/** The stage's name for a party member's figure. */
-export const memberKey = (member: number): string => `member:${member}`;
-const monsterKey = (group: string, monster: number): string => `monster:${group}:${monster}`;
-
 /** The figures a fight's units already have in the dungeon. */
 export function figureKeys(state: RunState): Map<UnitId, string> {
   const keys = new Map<UnitId, string>();
   for (const [id, who] of Object.entries(state.fight?.units ?? {}))
     keys.set(id, "member" in who ? memberKey(who.member) : monsterKey(who.group, who.monster));
   return keys;
+}
+
+/**
+ * Whether a monster out of any fight is drawn, by the place it is at (world
+ * pixels), which for a fallen one is not its home. One asleep shows while in
+ * sight; the fallen stay, like the furniture, wherever the party has been.
+ */
+export function monsterShown(
+  down: boolean,
+  at: Point,
+  known: { visible: ReadonlySet<HexKey>; explored: ReadonlySet<HexKey> },
+): boolean {
+  const key = hexKey(worldToHex({ x: at.x / UNIT, y: at.y / UNIT }));
+  return known.visible.has(key) || (down && known.explored.has(key));
 }
 
 /** The colour a remembered place keeps: a little, the rest is grey. */
@@ -89,7 +100,7 @@ export function createWorldView(
   const { hud, view, fog } = stage;
   const index = indexContent(content);
   const map = start.map;
-  const biome = index.biomes.get(map.biome);
+  const biome = index.biomes.get(map.biome) ?? content.biomes[0]!;
 
   // --- the place ----------------------------------------------------------------
 
@@ -101,7 +112,7 @@ export function createWorldView(
     floor,
     map.props.map((p) => ({ model: index.props.get(p.prop)?.model ?? "", hex: p.hex })),
   );
-  const found = recesses(floor, inRooms, new Set(hung));
+  const found = recesses(floor, inRooms, new Set(hung), biome.look.corridors);
   const opened = [...placed, ...found];
   const drawn = new Set([...floor, ...opened.map((r) => hexKey(r.hex))]);
   const rock = rockAround(drawn);
@@ -121,8 +132,7 @@ export function createWorldView(
     drawn,
     rock,
     {
-      floorColor: colorNumber(biome?.floorColor, THEME.floor),
-      wallColor: colorNumber(biome?.wallColor, THEME.wall),
+      biome,
       rooms: Object.values(map.rooms).map((r) => ({
         hexes: [
           ...r.hexes,
@@ -209,9 +219,10 @@ export function createWorldView(
     for (const group of state.groups) {
       group.monsters.forEach((monster, i) => {
         const key = monsterKey(group.id, i);
-        if (fighting.has(key) || !frame.visible.has(hexKey(monster.home))) return;
+        if (fighting.has(key)) return;
         const home = hexToPixel(monster.home, WORLD_HEX);
         const at = monster.down ? (fell.get(key) ?? { ...home, angle: 0 }) : home;
+        if (!monsterShown(monster.down, at, frame)) return;
         const angle =
           monster.down && "angle" in at
             ? (at.angle as number)

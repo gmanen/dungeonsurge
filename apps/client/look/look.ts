@@ -172,8 +172,7 @@ const opened = placedRecesses(floor, props).map((r) => hexKey(r.hex));
 const drawn = new Set([...floor, ...opened]);
 const place = stage.buildPlace(drawn, rockAround(drawn), {
   recesses: new Set(opened),
-  floorColor: color(biome.floorColor),
-  wallColor: color(biome.wallColor),
+  biome,
   pools: props.filter((p) => p.model === "still-water").map((p) => p.hex),
   // `?floor=cobbles`: any floor for any room.
   rooms: generated

@@ -653,7 +653,7 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
   },
   banner: {
     hung: { back: 0.01, standing: { build: () => {} } },
-    build: (b) => WALL_DRESSING[0]!.build(b, 0),
+    build: (b) => WALL_DRESSING["torn-banner"]!.build(b, 0),
   },
 };
 
@@ -672,8 +672,8 @@ function shrine(b: SceneryBuilder): void {
 }
 
 /** Dressing on a wall's face: the wall's surface is at z = 0, the room towards +z. */
-export const WALL_DRESSING: readonly PropModel[] = [
-  {
+export const WALL_DRESSING: Readonly<Record<string, PropModel>> = {
+  "torn-banner": {
     // A torn banner.
     build(b) {
       b.add("wood", tube(0.025, 0.025, 0.74, 6), DARK_OAK, {
@@ -722,7 +722,7 @@ export const WALL_DRESSING: readonly PropModel[] = [
         });
     },
   },
-  {
+  "wall-chains": {
     // Chains and a shackle.
     build(b) {
       for (const [x, n] of [
@@ -749,8 +749,8 @@ export const WALL_DRESSING: readonly PropModel[] = [
       }
     },
   },
-  { build: (b) => void shrine(b) },
-  {
+  shrine: { build: (b) => void shrine(b) },
+  "wall-duct": {
     // A grate over a dark duct.
     build(b) {
       b.add("plain", box(0.6, 0.62, 0.02), "#1b1716", { at: [0, 0.62, 0.012] });
@@ -761,25 +761,25 @@ export const WALL_DRESSING: readonly PropModel[] = [
       b.add("stone", box(0.8, 0.12, 0.12), PALE, { at: [0, 0.27, 0.03] });
     },
   },
-  {
+  trophy: {
     // A shield over crossed swords.
     build(b) {
       b.worn("trophy", { at: [0, 1.42, 0] });
     },
   },
-];
+};
 
 /** Dressing lying on the floor, underfoot: nothing that looks like it blocks the way. */
-export const FLOOR_DRESSING: readonly PropModel[] = [
-  { build: (b) => stones(b, 6, 0.6, 0.065, 101) },
-  { build: (b) => stones(b, 8, 0.7, 0.05, 103) },
-  {
+export const FLOOR_DRESSING: Readonly<Record<string, PropModel>> = {
+  "few-stones": { build: (b) => stones(b, 6, 0.6, 0.065, 101) },
+  "small-stones": { build: (b) => stones(b, 8, 0.7, 0.05, 103) },
+  "broken-boards": {
     build(b) {
       stones(b, 3, 0.5, 0.08, 105);
       b.worn("splinters", { scale: 0.8 });
     },
   },
-  {
+  "dropped-bones": {
     // A few bones, dropped.
     build(b) {
       bone(b, 0.3, { at: [0, 0.03, 0], turn: [Math.PI / 2, 0, 0.5] }, 0.017);
@@ -787,4 +787,4 @@ export const FLOOR_DRESSING: readonly PropModel[] = [
       bone(b, 0.13, { at: [-0.16, 0.025, 0.2], turn: [Math.PI / 2, 0, -0.6] }, 0.012);
     },
   },
-];
+};

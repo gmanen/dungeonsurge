@@ -70,6 +70,7 @@ export const checkMonsters: Checker = ({ c, err, ids, checkStatMap }) => {
   const props = new Map(c.props.map((p) => [p.id, p]));
   for (const a of c.arenas) {
     const where = `arenas.${a.id}`;
+    if (!ids.biomes.has(a.biome)) err(`${where}: unknown biome "${a.biome}"`);
     for (const id of [...Object.values(a.arches), a.fire, ...a.blocks, ...Object.values(a.corners)])
       if (!props.has(id)) err(`${where}: unknown prop "${id}"`);
     // Nobody walks there in the rules, so it must look like it.

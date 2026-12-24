@@ -88,13 +88,23 @@ export function propOffers(content: Content, state: RunState): PropOffer[] {
     });
 }
 
-/** The monsters of the fight on a hex out of the party's sight. Its own are always drawn. */
-export function hiddenUnits(state: RunState, visible: ReadonlySet<HexKey>): Set<UnitId> {
+/**
+ * The monsters of the fight on a hex out of the party's sight. Its own are
+ * always drawn, and the fallen stay wherever the party has been.
+ */
+export function hiddenUnits(
+  state: RunState,
+  visible: ReadonlySet<HexKey>,
+  explored: ReadonlySet<HexKey>,
+): Set<UnitId> {
   const { fight } = state;
   return new Set(
     Object.entries(fight?.units ?? {}).flatMap(([id, who]) => {
       const pos = fight?.combat.bodies[id]?.pos;
-      return "member" in who || !pos || visible.has(hexKey(worldToHex(pos))) ? [] : [id];
+      if ("member" in who || !pos) return [];
+      const key = hexKey(worldToHex(pos));
+      const down = fight?.combat.units[id]?.downed === true;
+      return visible.has(key) || (down && explored.has(key)) ? [] : [id];
     }),
   );
 }

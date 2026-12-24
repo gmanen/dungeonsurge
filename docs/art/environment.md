@@ -53,7 +53,7 @@ Each step hides the faults of the one after it, so go in this order.
 - Figures have their own light. Do not change it from here.
 
 - The dark has a colour and a shape. Stone out of reach of every lamp is a cold slate
-  (`NIGHT_UP`, `NIGHT_SIDE`), in large soft patches of darker and lighter, or the
+  (`look.dark` in `biomes.json`), in large soft patches of darker and lighter, or the
   floor between two lamps is one even brown.
 - Nothing ends in black. What is hidden or not yet seen fades into a blue-grey haze
   in slow banks (`scene/murk.ts`), the same behind the place and over it, so that
@@ -124,36 +124,47 @@ It writes `public/props/worn.glb`; a model uses a prop with `b.worn(name)`.
    `python tools/surfaces.py <name>` from the repository's root. The first writes raw
    pictures to `look/baked`, which git ignores: never commit them. The second
    packs them into `public/surfaces`.
-4. A floor also needs its name in `FloorSchema` (`packages/content/src/schemas/common.ts`)
-   and a line each in `floor`, `floorOver` and `floorWet` in `createMaterials`
-   (`scene/dungeon.ts`). Then any room can name it.
+4. The stone of a wall also needs its name in `StoneSchema`; `look.wall` can then use it.
+   A floor needs its name in `FloorSchema` (`packages/content/src/schemas/common.ts`)
+   and in `FLOORS` and `floorSoups`, and a line each in `floor`, `floorOver` and
+   `floorWet` in `placeMaterials` (all in `scene/dungeon.ts`). Then any room can name it.
 5. Look at it in a lit room and an unlit one with `&floor=<name>`, with people on it.
 
 ## What a biome is made of
 
-Much of a biome is data. The rest was made for one biome and is shared by all: a second
-one needs it split first, and that is work in code, to be planned as such.
+A biome is data: an entry in `biomes.json`. What needs code is what does not exist yet, a
+new stone, floor, prop or piece of dressing; the data then calls it by its name.
 
-| What                                                                  | Where                                                                                | For a second biome                                                 |
-| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
-| Name, tint of floor and wall, scattered props, lights, corridor width | `biomes.json`                                                                        | data: a new entry                                                  |
-| Which biome a territory has, its rooms and path                       | `territories.json`                                                                   | data                                                               |
-| Rooms set out by hand, their floor, high walls, monsters              | `rooms.json`                                                                         | data                                                               |
-| What a prop does in the rules, its model                              | `props.json`, `PROP_MODELS` in `scene/models/props.ts`                               | data and a model                                                   |
-| The look of a single fight's place                                    | `arenas.json`                                                                        | data, but its stone colours are fixed: `ROOM` in `fight/screen.ts` |
-| Floors                                                                | `FloorSchema`, `SURFACES`, `createMaterials`                                         | add as above; `slabs` is what a room gets that names none          |
-| Wall and rubble behind it                                             | `wall` and `fill` in `createMaterials`                                               | fixed: always `rock` and `rubble`                                  |
-| Size and colour of the wall's blocks                                  | `scene/masonry.ts`                                                                   | fixed                                                              |
-| Colour of lamplight and of the dark                                   | `AMBER`, `FAINT`, `EMBERS`, `GLOW`, `NIGHT_UP`, `NIGHT_SIDE` in `scene/lamplight.ts` | fixed                                                              |
-| Colour of the haze                                                    | `scene/murk.ts`                                                                      | fixed                                                              |
-| What stands in corridors                                              | `CORRIDOR_KINDS` in `scene/recesses.ts`                                              | fixed: one list                                                    |
-| Dressing on walls, litter on floors                                   | `WALL_DRESSING` in `models/props.ts`, `LITTER` in `models/wear.ts`                   | fixed: one list each                                               |
-| Gates between rooms                                                   | `openings` in `scene/dungeon.ts`, `JAMB_STUMPS` and `SILLS` in `models/wear.ts`      | fixed                                                              |
+| What                                                                    | Where                                                                      |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Tint of floor and wall, scattered props, lights, corridor width         | `biomes.json`                                                              |
+| Colour of lamplight, embers, pale caps and daylight                     | `look.light` in `biomes.json`                                              |
+| Colour of the dark, of the haze and of places seen before               | `look.dark`                                                                |
+| The wall: its stone, its inside, height and colours of its blocks, moss | `look.wall`                                                                |
+| The floor of corridors, and of rooms that name none                     | `look.floor`                                                               |
+| What stands in the recesses of corridors                                | `look.corridors`: names in `RECESS_MODELS`                                 |
+| What hangs on walls, wears them, lies about; cobwebs                    | `look.dressing`: names in `models/dressing.ts`; an empty list adds nothing |
+| Gates between rooms                                                     | `look.gate`                                                                |
+| Which biome a territory has, its rooms and path                         | `territories.json`                                                         |
+| Rooms set out by hand, their floor, high walls, monsters                | `rooms.json`                                                               |
+| The place of a single fight                                             | `arenas.json`, which names its `biome`                                     |
+| What a prop does in the rules, its model                                | `props.json`, and `PROP_MODELS` in `models/props.ts`                       |
+| A new floor or stone                                                    | "A new surface" above                                                      |
 
-Take the fixed ones in this order: colours of light, dark and haze; the wall; then the
-lists. The first two should do most of it (not tried yet). Give the biome a `look`
-in the data that names them, with today's values for the dungeon, and check with
-pictures that the dungeon has not changed before adding anything new.
+The colours in `look.light` and `look.dark` are what a surface's painted colour is multiplied
+with, in linear light: 1 leaves it as painted. `scene/tones.ts` hands them to the shaders.
+
+Still the same in every biome: the height of walls, drains in slab floors, blocks fallen from
+broken walls, how far a lamp reaches, the soft patches in the dark, and the stone colours that
+props and dressing are made with (`STONE` and its like in `models/scenery.ts`). Split those
+when a biome needs it.
+
+An invented bright look, tried on the archive and on a fight, worked from data alone. Two things to
+know from it: a lighter dark shows the cut tops of the walls and the edge of the place, and moss
+shows far more on a light floor.
+
+When you change how a look is read, the dungeon must stay as it is. Take the same views before
+and after with the clock and `Math.random` frozen, and compare them pixel by pixel.
 
 Decide on paper before any of it:
 
@@ -220,7 +231,7 @@ room's story are in `scene/models/stories.ts`.
 - A room without monsters is remembered best, so it needs a second version when it can
   come up twice: another room template, named by `again`. Same size and mood, another
   story (the quiet hall has a shaft of daylight, the quiet chapel a saint and benches).
-- Whatever tells what one room is stays out of the corridors: `CORRIDOR_KINDS`.
+- Whatever tells what one room is stays out of the corridors: `look.corridors`.
 - Give each room its own light, or they all look like one: the archive has a pale
   shaft and high lamps, the store room a red fire on the floor, the goblin den one
   high fire, the drowned hall pale mushrooms. A flame's `hue` (`embers`, `pale`)
@@ -280,12 +291,12 @@ and at the front: the party starts there, and the floor's edge must be seen.
 > Make a `<biome>` for Dungeon Surge from the archive. Read
 > `docs/art/style-guide.md` and `docs/art/environment.md`. Keep the line, the
 > flat tones, the wear and the darkness. First answer the questions in "What a biome is
-> made of" on one page. Then split what is still fixed to the dungeon, in the order
-> given there, and show that the dungeon looks the same as before. Only then change
+> made of" on one page. Then add an entry to `biomes.json`, beginning as a copy of the
+> dungeon, with a territory of its own; the dungeon itself does not change. Change
 > the stone or ground, one accent colour, the kind of lamp, and what the one story in
-> each room is. Finish one room before starting a second. Follow the order of work: light, big shapes, surfaces, props, story, taking away. Send
-> pictures after each round, and measure brightness and frame rate before and
-> after.
+> each room is. Finish one room before starting a second. Follow the order of work:
+> light, big shapes, surfaces, props, story, taking away. Send pictures after each
+> round, and measure brightness and frame rate before and after.
 
 ## Check before sending pictures
 

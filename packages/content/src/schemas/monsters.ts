@@ -62,6 +62,8 @@ const EncounterMonsterSchema = z.strictObject({
 /** What the place of a single fight is made of. Each piece is a prop. */
 export const ArenaSchema = z.strictObject({
   id: Id,
+  /** Whose stone and light it has. */
+  biome: Id,
   floor: FloorSchema,
   /** Higher walls. */
   tall: z.boolean().optional(),

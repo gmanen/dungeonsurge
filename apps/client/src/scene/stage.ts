@@ -50,6 +50,7 @@ import { createHud, type Hud } from "./hud.ts";
 import { boundByBones } from "./cull.ts";
 import type { Matter } from "./models/scenery.ts";
 import { wornLoaded } from "./models/worn.ts";
+import { pickFigure, pickPlace, type Spot } from "./pick.ts";
 import { AWAY, ELEVATION, WORLD_HEX, YAW, type IsoView } from "./iso.ts";
 import { createParticles, type Particles } from "./particles.ts";
 import { createPool, signatureOf } from "./pool.ts";
@@ -58,6 +59,7 @@ import { createBeam, createShaft, leanWith, reachOf } from "./lamplight.ts";
 import { createBackdrop, createMurk } from "./murk.ts";
 import { createGlow } from "./cel.ts";
 import { createFogField, type FogField } from "./shade.ts";
+import { createTones, setTones } from "./tones.ts";
 import { createSpells, type Spells } from "./spells.ts";
 import { inTurn } from "./turns.ts";
 import type { HexKey } from "@dungeonsurge/core";
@@ -110,6 +112,10 @@ export interface Stage {
    * the frame is drawn over it.
    */
   portrait(key: string, size: number): HTMLCanvasElement | null;
+  /** What a point of the view (CSS pixels from its top left) is on. */
+  pick(at: Point): Spot;
+  /** The next frame as a picture, with what is written over it, at most `widest` pixels wide. */
+  picture(widest: number): Promise<HTMLCanvasElement>;
   /** Lights a fire this frame. */
   fire(fire: Fire): void;
   /**
@@ -278,8 +284,9 @@ export function createStage(): Stage {
   let casting = 0;
 
   const shaft = createShaft();
+  const tones = createTones();
   const time = { value: 0 };
-  const beam = createBeam(shaft, time);
+  const beam = createBeam(shaft, time, tones);
   beam.visible = false;
   const flames = createFlames(time);
   const spells = createSpells(time);
@@ -287,9 +294,9 @@ export function createStage(): Stage {
   const spark = new PointLight(FIRE, 0, SPARK_REACH, 1.1);
   scene.add(beam, flames.mesh, ...spells.meshes);
   const murk = createMurk();
-  scene.add(createBackdrop(murk));
+  scene.add(createBackdrop(murk, tones));
   const glow = createGlow();
-  const fog = createFogField(shaft, murk, glow);
+  const fog = createFogField(shaft, murk, glow, tones);
   const ink: FigureInk = { fog };
   let surfaces: PlaceMaterials | null = null;
   const particles = createParticles();
@@ -881,6 +888,25 @@ export function createStage(): Stage {
     return picture;
   }
 
+  /** The place built last: what a click may be on. */
+  let ground: Group | null = null;
+  const pictures: Array<() => void> = [];
+
+  function picture(widest: number): Promise<HTMLCanvasElement> {
+    return new Promise((done) =>
+      pictures.push(() => {
+        const share = Math.min(1, widest / canvas.width);
+        const out = document.createElement("canvas");
+        out.width = Math.round(canvas.width * share);
+        out.height = Math.round(canvas.height * share);
+        const ctx = out.getContext("2d");
+        for (const layer of [canvas, hud.canvas])
+          ctx?.drawImage(layer, 0, 0, out.width, out.height);
+        done(out);
+      }),
+    );
+  }
+
   const stage: Stage = {
     canvas,
     hud,
@@ -907,14 +933,21 @@ export function createStage(): Stage {
         surfaces = placeMaterials(fog, renderer, software);
         surfaces.surfaces.deep.value = quality().deep ? 1 : 0;
       }
+      setTones(tones, look.biome.look);
       const place = buildPlace(floor, rock, look, surfaces, whole);
       scene.add(place.group);
+      ground = place.group;
       return place;
     },
     figure,
     find: (key) => figures.get(key)?.figure,
     last: (key) => figures.get(key)?.last,
     portrait,
+    pick: (p) => ({
+      figure: pickFigure(view, p, figures),
+      ...(ground?.parent ? pickPlace(ground, camera, view, p) : null),
+    }),
+    picture,
     fire: (f) => void fires.push(f),
     lay(at, angle, seen) {
       lying = { at, angle, seen };
@@ -979,6 +1012,8 @@ export function createStage(): Stage {
     aim();
     if (phase !== "place") renderer.render(scene, camera);
     hud.render();
+    // While the canvas still has this frame.
+    if (phase === "play") for (const take of pictures.splice(0)) take();
 
     // A machine that cannot keep up gets a simpler picture (not one that just came back to the tab).
     slow = delta > LAG_MS && delta < 400 ? slow + 1 : Math.max(0, slow - 2);

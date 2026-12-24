@@ -19,10 +19,12 @@ import {
   type Material,
   type WebGLRenderer,
 } from "three";
+import type { Biome, Stone } from "@dungeonsurge/content";
 import { hexFromKey, hexKey, hexNeighbors, type Hex, type HexKey } from "@dungeonsurge/core";
 import { hexToPixel, pixelToHex, type Point } from "../layout.ts";
 import { AWAY } from "./iso.ts";
-import { FLOOR_DRESSING, PROP_MODELS, UNKNOWN_PROP, WALL_DRESSING } from "./models/props.ts";
+import { DRESSING } from "./models/dressing.ts";
+import { PROP_MODELS, UNKNOWN_PROP } from "./models/props.ts";
 import { GRATE, GRATE_MODEL, LIT_GRATE_MODEL } from "./models/grate.ts";
 import { RECESS_MODELS, TALL_ARCH } from "./models/recesses.ts";
 import {
@@ -33,15 +35,7 @@ import {
   type PropModel,
   type Scenery,
 } from "./models/scenery.ts";
-import {
-  CORNER_WEBS,
-  FALLEN_BLOCKS,
-  JAMB_STUMPS,
-  LITTER,
-  SILLS,
-  WALL_TOPS,
-  WALL_WEAR,
-} from "./models/wear.ts";
+import { CORNER_WEBS, FALLEN_BLOCKS } from "./models/wear.ts";
 import { loadWorn, wornLoaded } from "./models/worn.ts";
 import { layWall, Soup, type FaceEnd } from "./masonry.ts";
 import type { FogField } from "./shade.ts";
@@ -133,9 +127,8 @@ const FLOORS = ["slabs", "cobbles", "broken"] as const;
 export type FloorKind = (typeof FLOORS)[number];
 
 export interface PlaceLook {
-  floorColor: number;
-  wallColor: number;
-  /** The rooms, each with its own floor; what lies between them is paved with slabs. */
+  biome: Pick<Biome, "floorColor" | "wallColor" | "look">;
+  /** The rooms, each with its own floor; what lies between them is paved with the biome's. */
   rooms?: ReadonlyArray<{
     hexes: readonly HexKey[];
     floor?: FloorKind | undefined;
@@ -172,9 +165,9 @@ export interface PlaceMaterials {
   floorOver: Record<FloorKind, Material>;
   /** The same with water standing in them. */
   floorWet: Record<FloorKind, Material>;
-  wall: Material;
-  /** The inside of a wall, seen where it was cut: rubble in mortar. */
-  fill: Material;
+  wall(stone: Stone): Material;
+  /** The inside of a wall, seen where it was cut. */
+  fill(stone: Stone): Material;
   matter: Record<Matter, Material>;
   surfaces: Surfaces;
 }
@@ -199,6 +192,15 @@ export function placeMaterials(
         ...(times > 0 && !simple && { grain: { relief: surfaces.reliefs.grain, times } }),
       },
     );
+  // Made when a biome first asks for it.
+  const once = (make: (stone: Stone) => Material) => {
+    const made = new Map<Stone, Material>();
+    return (stone: Stone): Material => {
+      const material = made.get(stone) ?? make(stone);
+      made.set(stone, material);
+      return material;
+    };
+  };
   return {
     surfaces,
     floor: {
@@ -217,8 +219,8 @@ export function placeMaterials(
       broken: laid("broken", { depth: 0.1, times: 7, water: true }),
     },
     // Walls and props look alike, but one material for both would change its shader back and forth.
-    wall: laid("rock", { times: 2.3 }),
-    fill: laid("rubble", { depth: 0.09, times: 3 }),
+    wall: once((stone) => laid(stone, { times: 2.3 })),
+    fill: once((stone) => laid(stone, { depth: 0.09, times: 3 })),
     matter: {
       stone: laid("rock", { times: 2.3 }),
       iron: laid("iron"),
@@ -320,6 +322,16 @@ interface Stand {
   z: number;
   turn: number;
   scale: number;
+  /** The hex of the prop it is. */
+  hex?: Hex;
+}
+
+/** What a mesh of a place is, to tell what a click is on (pick.ts). Kept as its `userData`. */
+export interface PlacePart {
+  part: "floor" | "wall" | "thing";
+  /** A thing: what it was made from, and where each instance belongs when it is a prop. */
+  key?: string;
+  hexes?: ReadonlyArray<Hex | undefined>;
 }
 
 /** The dark under a piece of furniture. */
@@ -370,6 +382,8 @@ function instances(
       if (casts.fire(key)) mesh.layers.enable(BY_FIRE);
       mesh.receiveShadow = !UNSHADED.has(matter) || matter === "stain";
       mesh.computeBoundingSphere();
+      if (!UNSHADED.has(matter))
+        mesh.userData = { part: "thing", key, hexes: at.map((s) => s.hex) } satisfies PlacePart;
       group.add(mesh);
     }
   }
@@ -424,6 +438,8 @@ const roomsByHex = (rooms: PlaceLook["rooms"] = []) =>
 export function drains(
   floor: ReadonlySet<HexKey>,
   rooms?: PlaceLook["rooms"],
+  /** What the floor is where no room says. */
+  paving: FloorKind = "slabs",
 ): Array<{ x: number; z: number }> {
   const roomOf = roomsByHex(rooms);
   const found: Array<{ x: number; z: number; room: unknown }> = [];
@@ -437,7 +453,7 @@ export function drains(
     if (slab.maxX - slab.minX <= GRATE.x + 0.4 || slab.maxZ - slab.minZ <= GRATE.z + 0.3) continue;
     const at = { x: (slab.minX + slab.maxX) / 2, z: (slab.minZ + slab.maxZ) / 2 };
     const room = roomOf.get(key);
-    if (room?.floor && room.floor !== "slabs") continue;
+    if ((room?.floor ?? paving) !== "slabs") continue;
     const fits = [-1, 1].every((sx) =>
       [-1, 1].every((sz) => {
         const under = hexKey(pixelToHex(at.x + (sx * GRATE.x) / 2, at.z + (sz * GRATE.z) / 2, 1));
@@ -535,6 +551,7 @@ export function buildPlace(
   whole: ReadonlySet<HexKey> = new Set(),
 ): Place {
   const group = new Group();
+  const { look: style } = look.biome;
   const isFloor = (h: Hex) => floor.has(hexKey(h));
   const roomOf = roomsByHex(look.rooms);
   // Higher, it would hide what lies further behind it.
@@ -555,7 +572,7 @@ export function buildPlace(
     );
   }
 
-  const paved = (h: Hex): FloorKind => roomOf.get(hexKey(h))?.floor ?? "slabs";
+  const paved = (h: Hex): FloorKind => roomOf.get(hexKey(h))?.floor ?? style.floor;
 
   const floorSoups = () => ({ slabs: new Soup(), cobbles: new Soup(), broken: new Soup() });
   type Soups = Record<"floor" | "over" | "wet", Record<FloorKind, Soup>> & {
@@ -579,11 +596,12 @@ export function buildPlace(
       );
     return s;
   };
-  const floorTone = new Color(look.floorColor);
-  const wallTone = new Color(look.wallColor);
+  const floorTone = new Color(look.biome.floorColor);
+  const wallTone = new Color(look.biome.wallColor);
   const tone = new Color();
   const dark = new Color();
-  const mossTone = new Color(0x5d5a40);
+  const mossTone = new Color(style.wall.moss);
+  const tints = style.wall.tints.map((c) => new Color(c));
   /** The colour of a stone at a point: `c` under the damp and the moss of the place. */
   const worn = (c: Color, x: number, z: number, damp = 1): Color => {
     c.multiplyScalar(1 - 0.34 * damp * Math.max(0, blotch(x * 0.45, z * 0.45, 7) * 2 - 0.9));
@@ -711,6 +729,8 @@ export function buildPlace(
             .lerp(dry, up)
             .multiplyScalar(0.4 + 0.6 * Math.min(1, up * 2.4));
         },
+        course: style.wall.course,
+        tints,
         salt: [h.q + i * 0.13, h.r],
       });
     }
@@ -724,8 +744,8 @@ export function buildPlace(
       ...FLOORS.map((k) => [s.floor[k], materials.floor[k], "floor"] as const),
       ...FLOORS.map((k) => [s.over[k], materials.floorOver[k], "over"] as const),
       ...FLOORS.map((k) => [s.wet[k], materials.floorWet[k], "wet"] as const),
-      [s.wall, materials.wall, "wall"],
-      [s.top, materials.fill, "top"],
+      [s.wall, materials.wall(style.wall.stone), "wall"],
+      [s.top, materials.fill(style.wall.inside), "top"],
     ] as const) {
       const geometry = soup.build(kind === "over" || kind === "wet");
       if (geometry.getAttribute("position").count === 0) continue;
@@ -733,6 +753,7 @@ export function buildPlace(
       const mesh = new Mesh(geometry, material);
       mesh.receiveShadow = true;
       mesh.castShadow = kind === "wall" || kind === "top";
+      mesh.userData = { part: mesh.castShadow ? "wall" : "floor" } satisfies PlacePart;
       if (soup === s.wall) mesh.layers.enable(BY_FIRE);
       group.add(mesh);
     }
@@ -751,6 +772,11 @@ export function buildPlace(
     if (!s) stands.set(key, (s = { scenery: sceneryOf(key, build), at: [] }));
     s.at.push(at);
   };
+  /** One of these pieces of dressing: `roll`, 0 to 1, says which. */
+  const put = (stands: Stands, names: readonly string[], roll: number, at: Stand): void => {
+    const name = names[Math.floor(roll * names.length)];
+    if (name) stand(stands, `dressing-${name}`, (b) => DRESSING[name]?.build(b, 0), at);
+  };
 
   /** The face of a wall that looks on a floor, if the camera sees it well: for things hung there. */
   function faceSeen(h: Hex): Mount | null {
@@ -764,7 +790,7 @@ export function buildPlace(
   }
 
   // In a corridor, somebody below has a fire.
-  const grates = drains(floor, look.rooms).map(({ x, z }) => {
+  const grates = drains(floor, look.rooms, style.floor).map(({ x, z }) => {
     const hex = pixelToHex(x, z, 1);
     return { x, z, hex, lit: look.rooms !== undefined && !roomOf.has(hexKey(hex)) };
   });
@@ -790,8 +816,7 @@ export function buildPlace(
       const p = hexToPixel(h, 1);
       const broken = height < WALL_HEIGHT - 0.4;
       if (scatter(h.q, h.r, 33) < (broken ? 0.7 : 0)) {
-        const pick = Math.floor(scatter(h.q, h.r, 34) * WALL_TOPS.length);
-        stand(dressed, `top-${pick}`, (b) => WALL_TOPS[pick]?.build(b, 0), {
+        put(dressed, style.dressing.tops, scatter(h.q, h.r, 34), {
           x: p.x,
           y: height - 0.02,
           z: p.y,
@@ -807,36 +832,35 @@ export function buildPlace(
       if (hexNeighbors(h).some((n) => look.recesses?.has(hexKey(n)))) continue;
       if (hung.some((m) => Math.hypot(m.x - mount.x, m.z - mount.z) < 0.5)) continue;
       const roll = scatter(h.q, h.r, 21);
-      if (roll < 0.16) {
-        const pick = Math.floor(scatter(h.q, h.r, 22) * WALL_DRESSING.length);
-        stand(dressed, `wall-${pick}`, (b) => WALL_DRESSING[pick]?.build(b, 0), at);
-      } else if (roll < 0.66 && !broken) {
-        const pick = Math.floor(scatter(h.q, h.r, 22) * WALL_WEAR.length);
-        stand(dressed, `wear-${pick}`, (b) => WALL_WEAR[pick]?.build(b, 0), at);
-      }
+      const pick = scatter(h.q, h.r, 22);
+      if (roll < 0.16) put(dressed, style.dressing.wall, pick, at);
+      else if (roll < 0.66 && !broken) put(dressed, style.dressing.wear, pick, at);
     }
     // A wall ends in a pier beside an opening, or in the stump of one; worn stones lie across it.
     for (const { wall, x, z, turn } of open.jambs) {
       const cut = (low.get(hexKey(wall)) ?? 0) < HOLDS;
-      const pick = Math.floor(scatter(wall.q, wall.r, 90) * JAMB_STUMPS.length);
       if (cut)
-        stand(dressed, `jamb-${pick}`, (b) => JAMB_STUMPS[pick]?.build(b, 0), {
+        put(dressed, style.gate.stumps, scatter(wall.q, wall.r, 90), {
           x,
           z,
           turn,
           scale: 1,
         });
       else
-        stand(dressed, "jamb", (b) => PROP_MODELS["pier"]?.build(b, 0), {
-          x,
-          z,
-          turn,
-          scale: PIER,
-        });
+        stand(
+          dressed,
+          `gate-${style.gate.pier}`,
+          (b) => PROP_MODELS[style.gate.pier]?.build(b, 0),
+          {
+            x,
+            z,
+            turn,
+            scale: PIER,
+          },
+        );
     }
     for (const { x, z, turn, long } of open.sills) {
-      const pick = Math.floor(scatter(Math.round(x * 9), Math.round(z * 9), 91) * SILLS.length);
-      stand(dressed, `sill-${pick}`, (b) => SILLS[pick]?.build(b, 0), {
+      put(dressed, style.gate.sills, scatter(Math.round(x * 9), Math.round(z * 9), 91), {
         x,
         z,
         turn,
@@ -856,9 +880,8 @@ export function buildPlace(
       const h = hexFromKey(key);
       const p = hexToPixel(h, 1);
       // Something lying at a point of this hex, turned any way.
-      const lay = (kind: string, models: readonly PropModel[], salt: number, spread: number) => {
-        const pick = Math.floor(scatter(h.q, h.r, salt) * models.length);
-        stand(dressed, `${kind}-${pick}`, (b) => models[pick]?.build(b, 0), {
+      const lay = (names: readonly string[], salt: number, spread: number) => {
+        put(dressed, names, scatter(h.q, h.r, salt), {
           x: p.x + (scatter(h.q, h.r, salt + 1) - 0.5) * spread,
           z: p.y + (scatter(h.q, h.r, salt + 2) - 0.5) * spread,
           turn: scatter(h.q, h.r, salt + 3) * 6.28,
@@ -868,14 +891,14 @@ export function buildPlace(
       // Dirt gathers along walls and in corners.
       const walls = ACROSS.filter((d) => !isFloor({ q: h.q + d.q, r: h.r + d.r })).length;
       const roll = scatter(h.q, h.r, 24);
-      if (roll < 0.14 + Math.min(walls, 3) * 0.1) lay("litter", LITTER, 50, 0.7);
-      else if (roll > 0.97) lay("floor", FLOOR_DRESSING, 60, 0.6);
+      if (roll < 0.14 + Math.min(walls, 3) * 0.1) lay(style.dressing.litter, 50, 0.7);
+      else if (roll > 0.97) lay(style.dressing.floor, 60, 0.6);
       // Cobwebs, high up where two standing walls meet.
       for (let i = 0; i < 6; i++) {
         const stands = [ACROSS[(i + 5) % 6] as Hex, ACROSS[i] as Hex].every((d) => {
           return (low.get(hexKey({ q: h.q + d.q, r: h.r + d.r })) ?? 0) > 2.3;
         });
-        if (!stands || scatter(h.q, h.r, 70 + i) > 0.3) continue;
+        if (!stands || scatter(h.q, h.r, 70 + i) > style.dressing.webs) continue;
         const sides = [i - 1, i].map((k) => faceOf(neighbour(h, k), k + 3, isFloor).out) as [
           number,
           number,
@@ -1015,6 +1038,7 @@ export function buildPlace(
             z: p.y,
             turn: Math.PI / 2 - Math.atan2(z, x),
             scale: 1,
+            hex,
           });
         }
         const variant = Math.floor(scatter(hex.q, hex.r, 32) * (model.variants ?? 1));
@@ -1038,6 +1062,7 @@ export function buildPlace(
           z: p.y,
           turn,
           scale: 1,
+          hex,
         });
         // What rests on the floor lets little light under it. Rubble and bones lie scattered.
         if (

@@ -6,6 +6,7 @@
  */
 import { Mesh, PlaneGeometry, ShaderMaterial, Vector4, type IUniform } from "three";
 import { TRUE_DARKS } from "./lamplight.ts";
+import type { Tones } from "./tones.ts";
 
 /** The middle of the view on the picture plane (scene units, x and y), how many units a pixel is; one more is free. */
 export interface Murk {
@@ -23,6 +24,7 @@ export const createMurk = (): Murk => ({
 export const MURK = /* glsl */ `
 uniform vec4 uMurkView;
 uniform vec4 uMurkMiddle;
+uniform vec3 uHaze;
 float dsBank(vec2 p) {
   p += 0.9 * vec2(sin(p.y * 0.31 + 1.3), sin(p.x * 0.27 + 0.4));
   float n = sin(p.x * 0.34 + sin(p.y * 0.23) * 1.7) * sin(p.y * 0.42 + sin(p.x * 0.19 + 2.0) * 1.4);
@@ -36,14 +38,14 @@ vec3 dsMurk() {
   float near = exp(-dot(off, off) / 190.0);
   // A grain finer than the steps of a dark colour, or those would show as rings.
   float grain = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
-  return vec3(0.0050, 0.0062, 0.0088) * (0.22 + 0.95 * bank * (0.25 + 0.75 * near)) * (1.0 + grain * 0.22);
+  return uHaze * (0.22 + 0.95 * bank * (0.25 + 0.75 * near)) * (1.0 + grain * 0.22);
 }
 `;
 
 /** The haze itself, behind everything. */
-export function createBackdrop(murk: Murk): Mesh {
+export function createBackdrop(murk: Murk, tones: Tones): Mesh {
   const material = new ShaderMaterial({
-    uniforms: { uMurkView: murk.view, uMurkMiddle: murk.middle },
+    uniforms: { uMurkView: murk.view, uMurkMiddle: murk.middle, uHaze: tones.uHaze },
     vertexShader: "void main() { gl_Position = vec4(position.xy * 2.0, 1.0, 1.0); }",
     fragmentShader: /* glsl */ `
       ${MURK}

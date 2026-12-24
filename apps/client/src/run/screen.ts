@@ -14,12 +14,14 @@
 import { indexContent, type Content } from "@dungeonsurge/content";
 import {
   type Hex,
+  hexKey,
   memberMaxHp,
   type RunCommand,
   type RunEvent,
   type RunInput,
   type RunState,
   type Vec,
+  worldToHex,
 } from "@dungeonsurge/core";
 import type { Mixer } from "../audio/mixer.ts";
 import { h, replace } from "../dom.ts";
@@ -28,6 +30,9 @@ import { ANY_WALK_KEYS, askWalkKeys, isPauseKey, isWalkKey } from "../fight/inpu
 import { createCard, partyOf } from "../fight/cards.ts";
 import { createPausePanel } from "../fight/pause.ts";
 import type { FightRenderer } from "../fight/renderer.ts";
+import { createFeedbackMode } from "../feedback/mode.ts";
+import type { Notes } from "../feedback/notes.ts";
+import { roomNear, runSubjects } from "../feedback/subjects.ts";
 import { createFightView, type FightView } from "../fight/view.ts";
 import { hexToPixel, pixelToHex, type Point } from "../layout.ts";
 import { toPixels, WORLD_HEX } from "../scene/iso.ts";
@@ -40,7 +45,8 @@ import { createRunPanels } from "./panels.ts";
 import type { RunSession } from "./session.ts";
 import { hiddenUnits, inRoom, packLocked, propOffers, whereText } from "./status.ts";
 import { clockText, escapeHint } from "./text.ts";
-import { createWorldView, figureKeys, memberKey, memberPoint, type WorldBubble } from "./world.ts";
+import { memberKey } from "./keys.ts";
+import { createWorldView, figureKeys, memberPoint, type WorldBubble } from "./world.ts";
 
 export interface WorldScreenOptions {
   content: Content;
@@ -48,6 +54,7 @@ export interface WorldScreenOptions {
   renderer: FightRenderer;
   mixer: Mixer;
   session: RunSession;
+  notes: Notes;
   /** The game plays the player's character in fights. */
   auto: boolean;
   onAuto(auto: boolean): void;
@@ -112,6 +119,8 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   let walkKeys = ANY_WALK_KEYS;
   /** The party's things are open: the dungeon waits. */
   let browsing = false;
+  /** Feedback is being written: everything waits. */
+  let noting = false;
   let walked = 0;
   let fights = 0;
   let room = "";
@@ -241,6 +250,37 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       ),
     ),
   });
+  const feedback = createFeedbackMode({
+    notes: options.notes,
+    renderer,
+    host,
+    freeze(on) {
+      if (on) {
+        browse(false);
+        if (paused) setPaused(false);
+      }
+      noting = on;
+      freeze(on);
+    },
+    subjects: (spot) => runSubjects(content, session.state, session.explored(), spot),
+    where({ hex }) {
+      const { state } = session;
+      const room = hex && roomNear(state, hex);
+      const { width, height, zoom } = renderer.stage.view;
+      return {
+        screen: "run",
+        territory: state.territory,
+        seed: state.seed,
+        ...(hex && { hex: hexKey(hex) }),
+        room: room ? `${room} ${state.map.rooms[room]?.template}` : null,
+        ...(state.party[0] && { leader: hexKey(worldToHex(state.party[0].pos)) }),
+        time: Math.round(state.time),
+        fighting: view !== null,
+        party: state.party.map((m) => m.build.id),
+        view: { width, height, zoom },
+      };
+    },
+  });
   /** What a fight puts on screen; empty while exploring. */
   const fightLayer = h("div", { class: "world-fight" });
   const offers = h("div", { class: "world-offers", attrs: { "data-run-offers": "" } });
@@ -261,7 +301,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       { class: "world-right" },
       minimap.element,
       h("div", { class: "run-place" }, where, clockLine),
-      h("div", { class: "world-buttons" }, logButton, pauseButton, leaveButton),
+      h("div", { class: "world-buttons" }, logButton, feedback.button, pauseButton, leaveButton),
       logPanel,
     ),
     roomTitle,
@@ -269,6 +309,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     h("div", { class: "world-bottom" }, lastLine, noticeLine, offers, hint),
     things,
     pausePanel,
+    feedback.element,
   );
   replace(options.root, element);
   renderer.mount(host);
@@ -298,13 +339,18 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     if (!result.ok) say(result.error);
   }
 
-  function setPaused(on: boolean): void {
-    paused = on;
+  /** Time stands still, for whatever reason. */
+  function freeze(on: boolean): void {
     carry = 0;
     held.clear();
     view?.release();
     if (view) view.fight.paused = on;
     mixer.setPaused(on);
+  }
+
+  function setPaused(on: boolean): void {
+    paused = on;
+    freeze(on);
     pausePanel.hidden = !on;
     pauseButton.blur();
   }
@@ -351,7 +397,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
         }),
       ),
       figures: () => figureKeys(session.state),
-      hidden: () => hiddenUnits(session.state, session.visible()),
+      hidden: () => hiddenUnits(session.state, session.visible(), session.explored()),
     });
     replace(fightLayer, view.flash, view.opening, view.bar);
     element.classList.add("is-fighting");
@@ -527,7 +573,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   const onKeyUp = (e: KeyboardEvent): void => void held.delete(e.code);
   const onBlur = (): void => held.clear();
   function onPointerDown(e: PointerEvent): void {
-    if (view || paused || browsing || e.button !== 0) return;
+    if (view || paused || browsing || noting || e.button !== 0) return;
     const at = renderer.groundAt(e.clientX, e.clientY);
     const hex = pixelToHex(at.x, at.y, WORLD_HEX);
     const { map } = session.state;
@@ -595,7 +641,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     camera = followCamera(camera, at, seconds);
     const jolt = view?.jolt() ?? { x: 0, y: 0 };
     renderer.setCamera({ x: camera.x + jolt.x, y: camera.y + jolt.y, zoom: camera.zoom });
-    if (!view) renderer.setTimeScale(paused || browsing ? 0 : 1);
+    if (!view) renderer.setTimeScale(paused || browsing || noting ? 0 : 1);
 
     const fighting = new Set(
       Object.values(state.fight?.units ?? {}).flatMap((who) =>
@@ -639,7 +685,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     try {
       if (follow()) return;
       if (view) view.frame(deltaMs);
-      else if (!paused && !browsing) explore(deltaMs / 1000);
+      else if (!paused && !browsing && !noting) explore(deltaMs / 1000);
       if (follow()) return;
       draw(Math.min(deltaMs, 250) / 1000);
     } catch (error) {
@@ -664,6 +710,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     hexPage: (hex) => renderer.pagePoint(hexToPixel(hex, WORLD_HEX)),
     close() {
       stopFrames();
+      feedback.close();
       unsubscribe();
       view?.close();
       mixer.stop();

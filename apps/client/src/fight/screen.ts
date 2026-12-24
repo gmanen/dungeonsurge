@@ -3,9 +3,12 @@
  * pause and end. It holds no rules.
  */
 import { indexContent, type CharacterBuild, type Content } from "@dungeonsurge/content";
-import { hexDistance, hexFromKey, type Hex } from "@dungeonsurge/core";
+import { hexDistance, hexFromKey, hexKey, worldToHex, type Hex } from "@dungeonsurge/core";
 import type { Mixer } from "../audio/mixer.ts";
 import { h, replace } from "../dom.ts";
+import { createFeedbackMode } from "../feedback/mode.ts";
+import type { Notes } from "../feedback/notes.ts";
+import { fightSubjects } from "../feedback/subjects.ts";
 import { arenaZoom } from "../scene/iso.ts";
 import type { FightChoice } from "../setup/model.ts";
 import { createCard, partyOf } from "./cards.ts";
@@ -13,7 +16,7 @@ import { endScreen } from "./end.ts";
 import { encounterFight, startFight, type Fight } from "./fight.ts";
 import { isPauseKey } from "./input.ts";
 import { createPausePanel } from "./pause.ts";
-import { buildSetting } from "./place.ts";
+import { buildSetting, settingOf } from "./place.ts";
 import { monsterLooks, type FightRenderer } from "./renderer.ts";
 import { createFightView } from "./view.ts";
 import { clockText } from "./words.ts";
@@ -29,6 +32,7 @@ export interface FightScreenOptions {
   renderer: FightRenderer;
   mixer: Mixer;
   choice: FightChoice;
+  notes: Notes;
   auto: boolean;
   onAuto(auto: boolean): void;
   onRetry(): void;
@@ -40,7 +44,6 @@ export interface FightScreenOptions {
 const CLOSER = 1.3;
 const FOLLOW = 0.75;
 const CENTRE: Hex = { q: 0, r: 0 };
-const ROOM = { floorColor: 0xa89d94, wallColor: 0xa0958e };
 
 export function openFightScreen(options: FightScreenOptions): FightScreen {
   const { content, root, renderer, mixer, choice } = options;
@@ -52,7 +55,7 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
   const encounter = index.encounters.get(choice.encounter)!;
   const place = index.arenas.get(encounter.arena)!;
   const modelOf = (prop: string) => index.props.get(prop)?.model ?? "";
-  const room = buildSetting(stage, modelOf, encounter, place, ROOM);
+  const room = buildSetting(stage, modelOf, encounter, place, index.biomes.get(place.biome)!);
   const party: readonly CharacterBuild[] = choice.party;
 
   const host = h("div", { class: "arena-host" });
@@ -72,6 +75,33 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
     },
     onResume: togglePause,
   });
+  const { props } = settingOf(encounter, place);
+  const feedback = createFeedbackMode({
+    notes: options.notes,
+    renderer,
+    host,
+    freeze(on) {
+      if (on && !pause.hidden) togglePause();
+      freeze(on);
+    },
+    subjects: (spot) => fightSubjects(content, fight.state, party, props, choice.encounter, spot),
+    where({ hex }) {
+      const { width, height, zoom } = stage.view;
+      const leader = Object.values(fight.state.units).find((u) => u.role === "leader");
+      const at = leader && fight.state.bodies[leader.id]?.pos;
+      return {
+        screen: "fight",
+        encounter: choice.encounter,
+        seed: choice.seed,
+        ...(hex && { hex: hexKey(hex) }),
+        ...(at && { leader: hexKey(worldToHex(at)) }),
+        time: Math.round(fight.state.time),
+        fighting: !fight.over,
+        party: party.map((b) => b.id),
+        view: { width, height, zoom },
+      };
+    },
+  });
   const button = (id: string, text: string, click: () => void) =>
     h("button", { attrs: { type: "button", tabindex: -1, "data-fight": id }, on: { click } }, text);
   const element = h(
@@ -84,20 +114,25 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
       "div",
       { class: "fight-top" },
       clock,
+      feedback.button,
       button("pause", "Pause", togglePause),
       button("leave", "Leave", options.onBack),
     ),
     view.opening,
     view.bar,
     pause,
+    feedback.element,
   );
 
+  function freeze(on: boolean): void {
+    fight.paused = on;
+    view.release();
+    mixer.setPaused(on);
+  }
   function togglePause(): void {
     if (fight.over) return;
-    fight.paused = !fight.paused;
-    view.release();
+    freeze(!fight.paused);
     pause.hidden = !fight.paused;
-    mixer.setPaused(fight.paused);
   }
   const onKeyDown = (e: KeyboardEvent): void => {
     if (isPauseKey(e.code) && !e.repeat) togglePause();
@@ -153,6 +188,7 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
     fight,
     close() {
       stopFrames();
+      feedback.close();
       mixer.stop();
       window.removeEventListener("keydown", onKeyDown);
       view.close();
