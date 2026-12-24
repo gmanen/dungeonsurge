@@ -84,6 +84,7 @@ MOODS = {
 }
 FACES = {
     "hale": dict(x=0.0380, y=0.0945, eyes="steady", mouth="still", nose="drawn", brows=(72, -18, -24), smirk=-0.0006, wide=1.45, blush=0.0, lines="worn", hard=True, scar=True),
+    "rhosyn": dict(x=0.0382, y=0.0945, eyes="steady", mouth="still", nose="drawn", brows=(36, -4, -14), smirk=-0.0004, wide=1.2, blush=0.0),
     "thessaly": dict(x=0.0385, y=0.0945, eyes="sleepy", mouth="still", nose="drawn", brows=(34, 26, -6), smirk=0.0022, blush=0.1),
     "corvin": dict(x=0.0375, y=0.0945, eyes="hawk", mouth="still", nose="drawn", brows=(0, 26, -4), smirk=0.0040, wide=1.45, blush=0.0, lines="worn"),
     "maren": dict(x=0.0385, y=0.0935, eyes="gentle", mouth="calm", smile=0.0013, wide=1.3, nose="drawn", brows=(6, 0, 0), blush=0.20),

@@ -399,6 +399,7 @@
       "skin": "#dca47c",
       "eyes": "#3a9a5a",
       "parts": {
+        "who": "rhosyn",
         "hair": "ponytail",
         "face": "stern",
         "ears": "pointed",
