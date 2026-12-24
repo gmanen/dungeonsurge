@@ -317,10 +317,11 @@
     "about": "Shield and plate. Holds a front alone and shelters the party from big blows.",
     "appearance": {
       "hair": "spiky",
-      "hairColor": "#7a7264",
-      "skin": "#a8704c",
-      "eyes": "#3a6a8a",
+      "hairColor": "#8f919c",
+      "skin": "#9d6b4c",
+      "eyes": "#4a7ab0",
       "parts": {
+        "who": "hale",
         "hair": "bob",
         "face": "calm",
         "ears": "round",

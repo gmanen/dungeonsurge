@@ -35,6 +35,7 @@ import {
 import { AWAY, WORLD_HEX } from "./iso.ts";
 import { buildRat, buildSpider } from "./models/beasts.ts";
 import {
+  buildSheath,
   buildHeld,
   buildTorch,
   buildTrinket,
@@ -268,6 +269,24 @@ function underfoot(scale: number): { shadow: Mesh; glow: Mesh; dispose(): void }
   };
 }
 
+const POINT = new Vector3();
+const FLAT = new Vector3();
+const EDGE = new Vector3();
+const HANGS = new Matrix4();
+
+/**
+ * At the left hip, its mouth and the sword's guard over the belt, its point
+ * down, back and clear of the coat; level behind somebody who sits. The flat of
+ * the blade lies along the hip.
+ */
+function hangSheath(sheath: Group, low: boolean): void {
+  POINT.set(low ? 0.2 : 0.3, low ? -0.25 : -0.84, low ? -0.95 : -0.42).normalize();
+  FLAT.set(1, 0, 0).addScaledVector(POINT, -POINT.x).normalize();
+  EDGE.crossVectors(FLAT, POINT);
+  sheath.quaternion.setFromRotationMatrix(HANGS.makeBasis(EDGE, FLAT, POINT));
+  sheath.position.set(-0.01, 0.25, 0.1);
+}
+
 export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   const body = BODIES[spec.body] ?? PERSON;
   let rig = body.build(spec, ink);
@@ -285,6 +304,8 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     stow: "belt" | "back";
     shield: boolean;
     floats: boolean;
+    sheath: Group | null;
+    hangs: number;
   }> = [];
   let bowstring: { group: Group; string: Bowstring } | null = null;
   let pulled = 0;
@@ -314,6 +335,9 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       stow: info.stow,
       shield: info.style === undefined && hand === "L" && !info.floats,
       floats: info.floats ?? false,
+      hangs: info.hangs ?? 0.03,
+      // Only clothes drawn for one person have room for it at the belt.
+      sheath: spec.parts && "who" in spec.parts ? buildSheath(model, rig.materials) : null,
     });
   }
   const shield = held.some((h) => h.shield);
@@ -330,7 +354,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     if (armed === on && swung === low) return;
     armed = on;
     swung = low;
-    held.forEach(({ group, hand, stow, shield: isShield, floats }, i) => {
+    held.forEach(({ group, hand, stow, shield: isShield, floats, sheath, hangs }, i) => {
       const at = bone(on ? `hand${hand}` : stow);
       group.position.set(0, 0, 0);
       group.rotation.set(0, 0, 0);
@@ -341,14 +365,21 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         group.rotation.set(low ? 3 : 2.1, 0, 0);
         group.position.set(0.02, 0.06, 0.02 + i * 0.03);
       } else if (isShield) {
-        group.rotation.set(Math.PI / 2, 0, 0);
-        group.position.set(0, 0.03, -0.05 - i * 0.04);
+        // Upright, its face to the back.
+        group.rotation.set(Math.PI / 2, Math.PI, 0);
+        group.position.set(0, low ? 0.08 : hangs, -0.03 - i * 0.04);
       } else {
         // Across the back, handle over the right shoulder.
         group.rotation.set(Math.PI / 2, 0.6, 0, "ZXY");
         group.position.set(0, 0.05, -0.04 - i * 0.04);
       }
       at?.add(group);
+      if (!sheath) return;
+      hangSheath(sheath, low);
+      bone("belt")?.add(sheath);
+      if (on) return;
+      group.position.copy(sheath.position);
+      group.quaternion.copy(sheath.quaternion);
     });
   }
 
