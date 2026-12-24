@@ -69,14 +69,58 @@ export const ROCK_TILES = 0.42;
 /** How deep the mortar lies behind the face of the wall. */
 export const MORTAR = 0.075;
 /** How wide the worn rim of a block is. */
-const RIM = 0.05;
+const RIM = 0.085;
 
 const tintOf = (tints: readonly Color[], roll: number): Color =>
   tints[Math.floor(roll * tints.length)] as Color;
 
 /** The height at which course `i` begins; no two are quite the same. */
 const courseAt = (i: number, high: number): number =>
-  i <= 0 ? 0 : i * high + (scatter(i, 3, 601) - 0.5) * high * 0.25;
+  i <= 0 ? 0 : i * high + (scatter(i, 3, 601) - 0.5) * high * 0.42;
+
+/** How long a block is, in heights of a course, and how much of that the joints move about. */
+const LENGTH = 1.95;
+const SHIFT = 0.5;
+/** No block is shorter than this. */
+const SHORT = 0.32;
+
+interface Run {
+  from: number;
+  to: number;
+  /** One block as high as two courses. */
+  tall: boolean;
+}
+
+/**
+ * The blocks of a course on a straight line of wall, from before `a` to past
+ * `b`. The line alone decides: all faces along it find the same ones, and a
+ * block runs on from one to the next. Now and then one takes up two courses.
+ */
+export function blocks(line: number, course: number, high: number, a: number, b: number): Run[] {
+  const each = high * LENGTH;
+  const joints = (c: number): number[] => {
+    const out: number[] = [];
+    const shift = (c % 2) * 0.5 + scatter(line, c, 591) * 0.3;
+    for (let i = Math.floor(a / each) - 4; i <= Math.ceil(b / each) + 3; i++)
+      out.push((i + shift + (scatter(i, line + c * 7.7, 592) - 0.5) * SHIFT) * each);
+    return out;
+  };
+  const runs = (at: readonly number[]) =>
+    at.slice(1).map((to, i) => ({ from: at[i] as number, to, tall: false }));
+  const lower = course - (course % 2);
+  const own = runs(joints(lower)).map((r) => ({
+    ...r,
+    tall: r.to - r.from < each * 0.95 && scatter(Math.round(r.from * 20), line, 593) < 0.3,
+  }));
+  if (course === lower) return own;
+  // Beside a tall one from below, joints that would leave a sliver are gone.
+  const tall = own.filter((r) => r.tall);
+  const at = joints(course).filter((j) =>
+    tall.every((r) => j < r.from - SHORT || j > r.to + SHORT),
+  );
+  for (const r of tall) at.push(r.from, r.to);
+  return runs(at.sort((p, q) => p - q)).filter((r) => !tall.some((t) => t.from === r.from));
+}
 
 /** One end of a wall's face: the corner, and the way the next face looks from there. */
 export interface FaceEnd {
@@ -122,8 +166,9 @@ interface Patch {
   salt: readonly [number, number, number];
   /** A piece has broken off its face. */
   broken?: boolean;
-  /** It runs on past the high end of `s`: its texture is measured from there. */
-  onward?: boolean;
+  /** Where along its block it begins, when the block began on another face, and how long that is. */
+  start: number;
+  whole: number;
 }
 
 const round = (e: number): number => {
@@ -153,7 +198,7 @@ function lay(soup: Soup, p: Patch): void {
   const [k0, k1, k2] = p.salt;
   const roll = (i: number) => scatter(k0 * 3.1 + i, k1 * 1.7 + k2 * 7.3, 611);
   // Corners knocked off, each by its own measure; one side of the face may be gone.
-  const chips = [0, 1, 2, 3].map((i) => (roll(i) < 0.35 ? 0.06 + roll(i + 4) * 0.13 : 0));
+  const chips = [0, 1, 2, 3].map((i) => (roll(i) < 0.5 ? 0.09 + roll(i + 4) * 0.2 : 0));
   const breakAt = 0.25 + roll(9) * 0.5;
   const breakLeft = roll(10) < 0.5;
 
@@ -167,10 +212,10 @@ function lay(soup: Soup, p: Patch): void {
       const below = p.rims[2] ? y : 9;
       const above = p.rims[3] ? height - y : 9;
       const edge = Math.min(left, right, below, above);
-      let d = p.proud - round(edge) * 0.045;
+      let d = p.proud - round(edge) * 0.06;
       // Uneven, but still where a block round the corner meets it.
       const free = Math.min(1, Math.min(x, width - x) / 0.12);
-      d += (scatter(k0 + i * 1.3, k1 + j * 2.1, k2 + 621) - 0.5) * 0.022 * free;
+      d += (scatter(k0 + i * 1.3, k1 + j * 2.1, k2 + 621) - 0.5) * 0.034 * free;
       const corner = [left + below, right + below, left + above, right + above];
       corner.forEach((c, n) => {
         const cut = chips[n] as number;
@@ -179,11 +224,11 @@ function lay(soup: Soup, p: Patch): void {
       let raw = 0;
       if (p.broken) {
         const line =
-          breakAt * width + (scatter(j, k0, k1 + 631) - 0.5) * 0.14 + (y - height / 2) * 0.5;
-        const past = breakLeft ? line - x : x - line;
-        if (past > 0 && free >= 1) {
+          breakAt * p.whole + (scatter(j, k0, k1 + 631) - 0.5) * 0.14 + (y - height / 2) * 0.5;
+        const past = breakLeft ? line - x - p.start : x + p.start - line;
+        if (past > 0) {
           raw = Math.min(1, past / 0.05);
-          d -= raw * (0.05 + scatter(i, j, k0 + 641) * 0.04);
+          d -= raw * (0.055 + scatter(i, j, k0 + 641) * 0.04 * free);
         }
       }
       const outer = (p.rims[0] && i === 0) || (p.rims[1] && i === nx - 1);
@@ -229,7 +274,7 @@ function lay(soup: Soup, p: Patch): void {
         at.y,
         at.z,
         facings[k]!,
-        ((across[k % nx] as number) - (p.onward ? width : 0)) * ROCK_TILES + shiftU,
+        ((across[k % nx] as number) + p.start) * ROCK_TILES + shiftU,
         (up[Math.floor(k / nx)] as number) * ROCK_TILES + shiftV,
         colors[k]!,
       );
@@ -262,6 +307,15 @@ export function layWall(soup: Soup, face: WallFace): void {
   const n3 = [normal[0], 0, normal[1]];
   const tone = new Color();
 
+  // Where it lies on its line of wall, and whether the wall goes straight on past an end.
+  const [tx, tz] = [(b.x - a.x) / long, (b.z - a.z) / long];
+  const begins = a.x * tx + a.z * tz;
+  const off = a.x * normal[0] + a.z * normal[1];
+  const line =
+    Math.round(off * 8) + Math.round(normal[0] * 20) * 37 + Math.round(normal[1] * 20) * 91;
+  const key = (end: FaceEnd) => [Math.round(end.x * 20), Math.round(end.z * 20)] as const;
+  const straight = (end: FaceEnd) => end.next[0] * normal[0] + end.next[1] * normal[1] > 0.999;
+
   // The mortar behind it all.
   const q: Array<[number, number]> = [
     [0, from],
@@ -293,84 +347,111 @@ export function layWall(soup: Soup, face: WallFace): void {
     if (top - y1 < 0.12) y1 = top;
     if (y1 <= from + 0.02) continue;
     const footing = face.grounded && course === 0;
+    // The next course's height, for a block that takes up both.
+    const y2 = Math.min(top, courseAt(course + 2, face.course));
+    const higher = top - y2 < 0.12 ? top : y2;
     // Which blocks reach round the corners: both faces there find the same answer.
-    const key = (end: FaceEnd) => [Math.round(end.x * 20), Math.round(end.z * 20)] as const;
-    const wraps = (end: FaceEnd) => {
+    const reaches = (end: FaceEnd, y: number) => {
       const [x, z] = key(end);
-      return end.wraps >= y1 - 0.01 && scatter(x, z, 660 + course) < 0.7;
+      return end.wraps >= y - 0.01 && (straight(end) || scatter(x, z, 660 + course) < 0.7);
     };
-    const wa = wraps(a);
-    const wb = wraps(b);
-    const cut = 0.32 + scatter(k0, k1, 670 + course) * 0.36;
-    const split = (wa && wb) || scatter(k0, k1, 680 + course) < 0.42;
-    const pieces: Array<{
-      s: [number, number];
-      id: readonly [number, number];
-      l: boolean;
-      r: boolean;
-    }> = split
-      ? [
-          { s: [0, cut], id: wa ? key(a) : [k0 + 0.31, k1], l: wa, r: false },
-          { s: [cut, 1], id: wb ? key(b) : [k0 + 0.67, k1], l: false, r: wb },
-        ]
-      : [{ s: [0, 1], id: wa ? key(a) : wb ? key(b) : [k0, k1], l: wa, r: wb }];
-    for (const piece of pieces) {
-      const roll = (salt: number) => scatter(piece.id[0], piece.id[1], salt + course * 17);
-      const whole = !piece.l && !piece.r;
+    for (const run of blocks(line, course, face.course, begins, begins + long)) {
+      let [s0, s1] = [run.from - begins, run.to - begins];
+      // At a corner of the wall no sliver is left over.
+      if (!straight(a)) {
+        if (s1 < SHORT) continue;
+        if (s0 < SHORT) s0 = 0;
+      }
+      if (!straight(b)) {
+        if (s0 > long - SHORT) continue;
+        if (s1 > long - SHORT) s1 = long;
+      }
+      if (s1 <= 0.001 || s0 >= long - 0.001) continue;
+      const high = run.tall ? higher : y1;
+      const l = s0 <= 0.001 && reaches(a, high);
+      const r = s1 >= long - 0.001 && reaches(b, high);
+      // It belongs to the line, or to the corner that it reaches round.
+      const id =
+        l && !straight(a)
+          ? key(a)
+          : r && !straight(b)
+            ? key(b)
+            : ([Math.round(run.from * 20) + 0.31, line] as const);
+      const roll = (salt: number) => scatter(id[0], id[1], salt + course * 17);
+      const bends = (l && !straight(a)) || (r && !straight(b));
       const fate = roll(700);
       const tint = tintOf(face.tints, roll(701));
-      const light = 0.8 + roll(702) * 0.28;
+      const light = 0.68 + roll(702) * 0.46;
       // Now and then a block has come out and left its hole.
-      const lost = whole && !footing && fate < 0.045;
+      const lost = !bends && !footing && !run.tall && s1 - s0 < 1.2 && fate < 0.05;
+      const out = roll(704) < 0.12 ? 0.065 : (roll(703) - 0.42) * 0.085;
+      const [begin, end_] = [Math.max(0, s0), Math.min(long, s1)];
       lay(soup, {
         frame: upright,
-        s: piece.s,
-        t: [y0, y1],
+        s: [begin / long, end_ / long],
+        t: [y0, high],
         long,
-        proud: lost ? -MORTAR + 0.012 : (footing ? 0.05 : 0) + (roll(703) - 0.4) * 0.05,
-        rims: [!piece.l, !piece.r, true, true],
+        proud: lost ? -MORTAR + 0.012 : (footing ? 0.05 : 0) + out,
+        rims: [!l, !r, true, true],
         color: (y) =>
           face
             .tone(y, tone)
             .multiply(tint)
             .multiplyScalar(lost ? 0.38 : light),
-        salt: [piece.id[0], piece.id[1], course],
-        broken: whole && fate > 0.88,
-        onward: piece.r,
+        salt: [id[0], id[1], course],
+        broken: !bends && fate > 0.8,
+        start: r && !straight(b) ? begin - long : l && !straight(a) ? 0 : begin - s0,
+        whole: s1 - s0,
       });
     }
     if (y1 >= top) break;
   }
 
   // The coping: flat stones laid along the edge, a little over it.
-  const cut = 0.35 + scatter(k0, k1, 690) * 0.3;
-  for (const [i, s] of [[0, cut] as const, [cut, 1] as const].entries()) {
-    const roll = (salt: number) => scatter(k0 + i * 0.5, k1, salt);
+  for (const run of blocks(line, 40, 0.62, begins, begins + long)) {
+    let [s0, s1] = [run.from - begins, run.to - begins];
+    if (!straight(a) && s1 < SHORT) continue;
+    if (!straight(b) && s0 > long - SHORT) continue;
+    if (!straight(a) && s0 < SHORT) s0 = 0;
+    if (!straight(b) && s1 > long - SHORT) s1 = long;
+    if (s1 <= 0.001 || s0 >= long - 0.001) continue;
+    const on = (end: FaceEnd) => straight(end) && end.wraps >= top - 0.001;
+    const l = s0 <= 0.001 && on(a);
+    const r = s1 >= long - 0.001 && on(b);
+    const id = [Math.round(run.from * 20) + 0.57, line] as const;
+    const roll = (salt: number) => scatter(id[0], id[1], salt);
     const tint = tintOf(face.tints, roll(711));
     const light = 0.9 + roll(712) * 0.25;
     const proud = 0.05 + roll(713) * 0.03;
     const color = (): Color => face.tone(to, tone).multiply(tint).multiplyScalar(light);
-    const lift = (roll(714) - 0.5) * 0.03;
-    const shared = { s, long, color, broken: false } as const;
+    const lift = (roll(714) - 0.5) * 0.05;
+    const [begin, end_] = [Math.max(0, s0), Math.min(long, s1)];
+    const shared = {
+      s: [begin / long, end_ / long],
+      long,
+      color,
+      start: begin - s0,
+      whole: s1 - s0,
+    } as const;
     lay(soup, {
       ...shared,
       frame: upright,
       t: [top + 0.004, to + lift],
       proud,
-      rims: [true, true, true, false],
-      salt: [k0, k1, 40 + i],
+      rims: [!l, !r, true, false],
+      salt: [id[0], id[1], 40],
     });
     // Its upper side runs back over the wall.
     lay(soup, {
       ...shared,
       frame: (along, t, d, into) => {
         const [x, z] = ground(along, proud - t);
-        return into.set(x, to + lift + d - proud * 0, z);
+        return into.set(x, to + lift + d, z);
       },
       t: [0, 0.27],
       proud: 0,
-      rims: [true, true, false, true],
-      salt: [k0, k1, 50 + i],
+      rims: [!l, !r, false, true],
+      salt: [id[0], id[1], 50],
     });
   }
 }

@@ -257,7 +257,10 @@ export function lampShader(
     vec2 dsAt = vGround + vec2(vHigh * 0.7, vHigh * 0.4);
     float dsPart = sin(dsAt.x * 0.78 + sin(dsAt.y * 0.61) * 1.5) + sin(dsAt.y * 0.92 + sin(dsAt.x * 0.53 + 1.7) * 1.4) + dsBrush * 5.0;
     if (uFine > 0.5) dsPart += 0.5 * sin(dsAt.x * 1.9 + dsAt.y * 0.7 + sin(dsAt.y * 2.3));
-    dsLight *= mix(0.45, 1.12, smoothstep(-0.7, 0.4, dsPart));
+    dsLight *= mix(0.6, 1.12, smoothstep(-0.7, 0.4, dsPart));
+    // A little more falls from above on the left: without it, every stone out of the light is flat.
+    float dsOver = dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)) - normal.x * 0.3;
+    dsLight *= mix(clamp(1.0 + 1.1 * dsOver, 0.5, 1.7), 1.0, dsSky);
     dsLight += uNightUp * 2.2 * dsEdge;
     dsLight = mix(dsLight, uLamp * dsTint * (0.62 + 0.75 * dsV), smoothstep(0.2 - dsW, 0.2 + dsW, dsV));
     dsLight = mix(dsLight, uHot * dsTint * (0.7 + 0.45 * dsV) * (1.0 - 0.45 * dsGlare), smoothstep(0.5 - dsW, 0.5 + dsW, dsV));
