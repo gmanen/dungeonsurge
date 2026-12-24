@@ -94,10 +94,10 @@
     "afternoon": {
       "sun": "#ffdfa8",
       "sunLight": 1.62,
-      "shade": "#a294cf",
-      "sky": "#b5b4e6",
+      "shade": "#a798c4",
+      "sky": "#bab2d0",
       "shadeLight": 1.0,
-      "deep": "#7484c4",
+      "deep": "#8d88b4",
       "lamp": "#ffb060",
       "lampLight": 0.9,
       "figures": {

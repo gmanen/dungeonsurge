@@ -540,7 +540,7 @@ def gatehouse(seed=700):
             out.append(log((*p, ZF - 0.2), (*q_, ZF - 0.2), 0.3, 0.74, pick(r, ["#b9b8c2", "#a9a8b6"]), seed * 23 + i + s, "stone", rough=0.02, cut=0.05))
     out.append(hewn(0.6, 0.7, 0.75, "#b9b8c2", seed + 95, cut=0.08, taper=0.3, rough=0.05).put((0, RIDGE + 0.5, ZF - 0.2)))
     # The roof: slabs of the same stone, green where it stays damp. Its ridge runs away from the camera.
-    slabs = ["#7d8494", "#8a8f9c", "#737c8c", "#7f8f80", "#8b9883", "#6f7a84"]
+    slabs = ["#8f8a85", "#9a958c", "#858079", "#8c8d7c", "#93947f", "#7f7b78"]
     slope = (RIDGE - EAVE) / WALL
     for s in (-1, 1):
         for q in roof(ZB - 0.35, ZF - 0.5, (s * (WALL + 0.5), EAVE - 0.5 * slope + 0.1), (0, RIDGE + 0.08), slabs, seed + 100 + s, 0.22, 0.6, 0.72):
@@ -567,10 +567,14 @@ def gatehouse(seed=700):
     for s in (-1, 1):
         for y0, y1 in span(np.linspace(-DEEP, -DEEP + h, 5)):
             out.append(hewn(0.42, 0.6, y1 - y0 - 0.012, ["#b9b8c2", "#c4c0c6"][int(y0 * 3) % 2], seed * 31 + len(out), cut=0.04).put((s * (w + 0.21), (y0 + y1) / 2, zd + 0.02)))
-    out.append(flat([(-w, -DEEP, zd - 0.42), (w, -DEEP, zd - 0.42), (w, -DEEP + h + w, zd - 0.42), (-w, -DEEP + h + w, zd - 0.42)], "#6fc4ff", "glow", facing=(0, 0, 1), wash=0))
+    out.append(flat([(-w, -DEEP, zd - 0.3), (w, -DEEP, zd - 0.3), (w, -DEEP + h + w, zd - 0.3), (-w, -DEEP + h + w, zd - 0.3)], "#1d2030", "plain", facing=(0, 0, 1), wash=0))
+    # Shut, but not quite: a line of cold light between them, brightest in the middle.
+    seam = flat([(-0.05, -DEEP, zd - 0.05), (0.05, -DEEP, zd - 0.05), (0.05, -DEEP + h + w - 0.1, zd - 0.05), (-0.05, -DEEP + h + w - 0.1, zd - 0.05)], "#8fd8ff", "glow", 1, 8, facing=(0, 0, 1), wash=0)
+    seam.color *= (0.35 + 0.65 * np.sin(np.clip((seam.p[:, 1] + DEEP) / (h + w), 0, 1) * math.pi))[:, None]
+    out.append(seam)
     for s in (-1, 1):
         leaf = []
-        for a, b in span(np.linspace(0, w - 0.02, 5)):
+        for a, b in span(np.linspace(0, w - 0.018, 5)):
             m = w - (a + b) / 2
             high = h + math.sqrt(max(0, w * w - m * m)) - 0.03
             leaf.append(hewn(b - a - 0.01, 0.1, high, ["#7a5138", "#6b452f", "#855a3f", "#744b34"][int(a * 9) % 4], seed * 37 + len(leaf), "wood", rough=0.006, cut=0.012).put(((a + b) / 2, high / 2, 0)))
@@ -579,7 +583,7 @@ def gatehouse(seed=700):
             leaf += [lathe([(0.045, 0), (0.03, 0.035), (0, 0.045)], STEEL, "iron", 1, 6).put(rot=(math.pi / 2, 0, 0)).put((x, y, 0.075)) for x in (0.15, 0.45, 0.75)]
         a = np.linspace(0, 2 * math.pi, 13)
         leaf.append(rope([(w - 0.22 + math.cos(t) * 0.12, 1.55 + math.sin(t) * 0.12, 0.12) for t in a], 0.022, BRASS, 5, 0, "iron", 14, 5))
-        turn_ = 0.0 if s < 0 else 0.42
+        turn_ = 0.0
         for q in leaf:
             if s > 0:
                 q.p[:, 0], q.n[:, 0] = -q.p[:, 0], -q.n[:, 0]
@@ -1299,11 +1303,11 @@ def jeweler(seed=16000):
     for s in (-1, 1):
         out.append(lathe([(0.12, 0), (0.06, 0.2), (0.05, 0.6), (0.12, 0.7), (0, 0.85)], BRASS, "iron", seed, 9).put((s * (X + 0.35), RIDGE + 0.15, 0)))
     y = RIDGE - 0.05
-    out.append(lathe([(0.3, 0), (0.18, 0.18), (0.14, 0.5), (0.3, 0.62)], BRASS, "iron", seed, 12).put((0, y, 0)))
-    out.append(gem(0, y + 1.25, 0, GEMS[1], 0.72, seed + 15))
+    top = [lathe([(0.3, 0), (0.18, 0.18), (0.14, 0.5), (0.3, 0.62)], BRASS, "iron", seed, 12).put((0, 0.25, 0)), gem(0, 1.5, 0, "#3f8fb8", 0.72, seed + 15)]
     for i in range(4):
         a = i * math.pi / 2 + 0.6
-        out.append(rope([(math.cos(a) * 0.2, y + 0.58, math.sin(a) * 0.2), (math.cos(a) * 0.5, y + 0.9, math.sin(a) * 0.5), (math.cos(a) * 0.46, y + 1.35, math.sin(a) * 0.46)], 0.045, BRASS, seed, 0, "iron", 10, 6))
+        top.append(rope([(math.cos(a) * 0.2, 0.83, math.sin(a) * 0.2), (math.cos(a) * 0.5, 1.15, math.sin(a) * 0.5), (math.cos(a) * 0.46, 1.6, math.sin(a) * 0.46)], 0.06, BRASS, seed, 0, "iron", 10, 6))
+    out += [q.put((0, y, 0), scale=0.5) for q in top]
     ring = [rope([(math.cos(t) * 0.22, -0.1 + math.sin(t) * 0.22, 0.03) for t in np.linspace(0, 2 * math.pi, 13)], 0.035, BRASS, seed, 0, "iron", 24, 6), gem(0, 0.22, 0.08, GEMS[0], 0.15, seed)]
     out += sign(3.05, 2.95, Z, "#f1e6d2", ring, seed + 20)
     out += planter_at(3.55, Z + 0.75, seed + 30)

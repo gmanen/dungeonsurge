@@ -80,6 +80,37 @@ describe("walking in the town", () => {
     expect(before(plan, built, front)?.id).toBe("smithy");
     expect(before(plan, built, plan.start)).toBeNull();
   });
+  it("wherever one is sent, one stands in the square and not in a house", () => {
+    const all = new Set([
+      ...[...plan.buildings, ...plan.stalls].map((b) => b.id),
+      ...plan.background.map((b) => b.model),
+      "gatehouse",
+    ]);
+    for (let x = -30; x <= 30; x += 1.5)
+      for (let y = -30; y <= 30; y += 1.5) {
+        // Walking on from there leads nowhere else: it is a place to stand.
+        let at = clear(plan, all, [x, y]);
+        for (let i = 0; i < 12; i++) at = clear(plan, all, at);
+        const again = clear(plan, all, at);
+        expect(Math.hypot(again[0] - at[0], again[1] - at[1]), `${x}, ${y}`).toBeLessThan(0.05);
+      }
+    // The far corners, where the party once was lost to sight.
+    for (const side of [-1, 1]) {
+      const [x, y] = clear(plan, all, [side * 22, 18]);
+      expect(Math.abs(x)).toBeLessThan(18);
+      expect(y).toBeLessThan(14.5);
+    }
+  });
+  it("one gets to the front of every house and stall", () => {
+    const places = [...plan.buildings, ...plan.stalls];
+    const all = new Set(places.map((b) => b.id));
+    for (const { id, at, turn } of places) {
+      const a = (turn * Math.PI) / 180;
+      const off = plan.stalls.some((s) => s.id === id) ? 2.6 : 4;
+      const front = clear(plan, all, [at[0] + Math.sin(a) * off, at[1] - Math.cos(a) * off]);
+      expect(before(plan, all, front)?.id).toBe(id);
+    }
+  });
   it("those who follow neither stand in each other nor stay behind", () => {
     const now = go(plan, party([10, -14]), [-1, 0], null, 3);
     now.forEach((w, i) =>
