@@ -311,13 +311,15 @@ def skirts(s):
     panel(s, -25, 25, 0.395, 0.030, edged(s, 300, 430, BRICK, BRICK_THREAD, 5, BRICK_DARK, seed=6), red, folds=(-0.42, 0.46))
 
 
-def belt(s):
+def belt(s, face=None):
     """One, level, closed by one buckle; its end goes through a loop and stops there."""
-    b = s.patch(900, 80, HIDE)
+    b = s.patch(1200, 66, HIDE) if face else s.patch(900, 80, HIDE)
+    if face:
+        face(b)
     b.shade(lambda u, v: 1.08 - 0.2 * v).rect(0, 0, 1, 0.09, LEATHER_DARK).rect(0, 0.91, 1, 1, LEATHER_DARK)
     for u in (0.545, 0.565, 0.585):
         b.dot(u, 0.5, 0.0045, "#1d1412")
-    s.belt(BELT, 0.056, 0.010, 0.042, b)
+    s.belt(BELT, 0.056, 0.010, 0.042, b, whole=bool(face))
     iron = s.plain(STEEL_WORN, "metal")
     at, f = on_torso(0, BELT, 0.054)
     s.buckle(at, f, 0.031, 0.034, iron, trunk, 0.0050)

@@ -124,8 +124,9 @@ class Suit:
             self.part.grid(p, patch, weights, uv, away=away)
         return p
 
-    def band(self, points, outs, width, thick, patch, weights, loop=False, uv=(0, 0, 1, 1)):
-        """A flat strap along points; `outs` say which way its face looks. u goes along it."""
+    def band(self, points, outs, width, thick, patch, weights, loop=False, uv=(0, 0, 1, 1), whole=False):
+        """A flat strap along points; `outs` say which way its face looks. u goes along it. `whole`: its face shows the whole
+        height of the patch, its edges next to nothing (without it, only the middle fifth)."""
         p, o = np.asarray(points, float), unit(outs)
         if loop:
             t = unit(np.roll(p, -1, 0) - np.roll(p, 1, 0))
@@ -137,6 +138,10 @@ class Suit:
         section = [(-w, 0), (-w, h * 0.7), (-w * 0.8, h), (w * 0.8, h), (w, h * 0.7), (w, 0)]
         g = np.stack([p + s * x + o * y for x, y in section])
         self.part.grid(g, patch, weights, uv, away=p.mean(0) if loop else None, flip=False)
+        if whole:
+            st = self.part.chunks[-1][2][1]
+            across = uv[1] + (uv[3] - uv[1]) * np.array([0, 0.02, 0.06, 0.94, 0.98, 1.0])
+            st[:, 1] = np.repeat(across, len(p))
         if not loop:
             # Face outwards, whichever way the strap was drawn.
             chunk = self.part.chunks[-1]
@@ -146,16 +151,16 @@ class Suit:
                 chunk[3] = chunk[3][:, ::-1]
         return self
 
-    def strap(self, path, width, thick, off, patch, weights=trunk, n=22):
+    def strap(self, path, width, thick, off, patch, weights=trunk, n=22, whole=False):
         """A strap over the torso through (angle, height) points."""
         fine = spline(np.asarray(path, float) * [1 / 60, 8], n) / [1 / 60, 8]
         spots = [on_torso(a * D, y, off) for a, y in fine]
-        return self.band([s[0] for s in spots], [s[1][2] for s in spots], width, thick, patch, weights)
+        return self.band([s[0] for s in spots], [s[1][2] for s in spots], width, thick, patch, weights, whole=whole)
 
-    def belt(self, y, width, thick, off, patch, tilt=0.0, weights=trunk, uv=(0, 0, 1, 1)):
+    def belt(self, y, width, thick, off, patch, tilt=0.0, weights=trunk, uv=(0, 0, 1, 1), whole=False):
         a = angles(49)[:-1]
         spots = [on_torso(b, y + tilt * math.sin(b), off) for b in a]
-        return self.band([s[0] for s in spots], [s[1][2] for s in spots], width, thick, patch, weights, loop=True, uv=uv)
+        return self.band([s[0] for s in spots], [s[1][2] for s in spots], width, thick, patch, weights, loop=True, uv=uv, whole=whole)
 
     def leg_belt(self, y, width, thick, off, patch, tilt=0.0, weights=leg, point=leg_point):
         a = angles(29)[:-1]

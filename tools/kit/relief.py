@@ -386,6 +386,57 @@ def mail(p, across, down, dark):
     return p.shade(lambda u, v: dark + (1 - dark) * smooth(-0.75, 0.0, high(u, v)))
 
 
+def fluted(p, lines, wide=0.012, high=2.0):
+    """Ridges hammered up from behind, as on fine armour: each stands highest in its middle and runs out at both ends."""
+    def raised(u, v):
+        out = u * 0
+        for q in lines:
+            q = np.asarray(q, float)
+            t = np.linspace(0, 1, 60)
+            x, y = (np.interp(t, np.linspace(0, 1, len(q)), q[:, k]) for k in (0, 1))
+            for a, b, s in zip(x, y, t):
+                d = np.hypot(u - a, (v - b) * p.h / p.w) / (wide * (0.35 + 0.65 * np.sin(np.pi * s) ** 0.6))
+                out = np.maximum(out, high * np.sin(np.pi * np.clip(s, 0.03, 0.97)) ** 0.5 * np.clip(1 - d, 0, 1))
+        return out
+
+    p.emboss(raised)
+    return p
+
+
+def studs(p, at, r, high=2.4, colour=None):
+    """Heads of nails: (u, v) each, `r` in shares of the width, a dark ring round every one."""
+    k = p.h / p.w
+    if colour:
+        for x, y in at:
+            p.dot(x, y, r, colour)
+    gap = lambda u, v: np.min([np.hypot(u - x, (v - y) * k) for x, y in at], axis=0) / r
+    p.emboss(lambda u, v: high * np.sqrt(np.clip(1 - gap(u, v) ** 2, 0, 1)))
+    return p.shade(lambda u, v: 1 - 0.45 * np.exp(-(((gap(u, v) - 1.18) / 0.2) ** 2)))
+
+
+def mended(p, corners, stuff, thread, stitch=0.028):
+    """A patch sewn over a worn place: `corners` in (u, v); it lies on the cloth, and its stitches pull its edge down."""
+    from PIL import ImageDraw as Draw
+
+    k = p.h / p.w
+    q = np.array(corners, float)
+    on = Image.new("L", (p.w, p.h), 0)
+    Draw.Draw(on).polygon([(u * p.w, v * p.h) for u, v in q], fill=255)
+    inside = np.asarray(on.filter(ImageFilter.GaussianBlur(2.0)), np.float32) / 255
+    p.poly([tuple(c) for c in q], stuff)
+    p.emboss(lambda u, v: 2.6 * inside)
+    p.shade(lambda u, v: 1 - 0.40 * np.clip(1 - np.abs(inside - 0.4) / 0.4, 0, 1))
+    mid = q.mean(0)
+    for a, b in zip(q, np.roll(q, -1, 0)):
+        side = (b - a) * [1, k]
+        n = max(2, round(float(np.hypot(*side)) / stitch))
+        for i in range(n):
+            c = a + (b - a) * (i + 0.5) / n
+            inn = unit((mid - c) * [1, k]) / [1, k]
+            p.line([tuple(c - inn * 0.007), tuple(c + inn * 0.013)], 0.0055, thread)
+    return p
+
+
 def dents(p, at, deep=1.6):
     """Marks of the hammer: (u, v, radius in shares of the width)."""
     def high(u, v):

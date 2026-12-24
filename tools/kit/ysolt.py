@@ -10,7 +10,7 @@ import numpy as np
 
 import hale
 import relief
-from body import CHIN, HEAD_Z, angles, boot_point, leg, leg_x, on_torso, ring, sleeve, trunk
+from body import CHIN, HEAD_Z, angles, boot_point, leg, leg_point, leg_x, on_torso, ring, sleeve, trunk
 from drawn import pen, tone, under, wedge
 from hair import Hair, scalp
 from heads import head
@@ -21,6 +21,7 @@ STONE, STONE_DARK, SEAM = "#918b82", "#68625c", "#5f5952"
 COPPER, COPPER_LOW, COPPER_PALE = "#8d5b44", "#7c4e3a", "#b08468"
 METALS.update((COPPER, COPPER_LOW, COPPER_PALE))
 HIDE, HIDE_DARK, TROUSERS, BOOT, CUFF = "#57402f", "#3b2a21", "#413129", "#2c2728", "#383133"
+THREAD = "#8f7a5c"
 HEM, MAIL = "#5a544f", "#7d8186"
 METALS.add(MAIL)
 SHADE, INK = (0.76, 0.73, 0.78), (0.50, 0.46, 0.50)
@@ -167,6 +168,8 @@ def flap(s, lo, hi, seed, folds):
     p = cloth(s, 800, 480, seed, 5, 3)
     tone(p, [under(0.11, 0.012, 4)], SHADE)
     g = np.stack([x, BELT + 0.004 - d, z], -1)
+    if seed == 11:  # torn once on a gate, and mended with what there was
+        relief.mended(p, [(0.07, 0.56), (0.235, 0.53), (0.25, 0.79), (0.085, 0.82)], HIDE, THREAD)
     s.part.sheet(g, 0.010, p, s.low, away=np.stack([t * 0, BELT - d.mean(1), t * 0], 1), lining_patch=s.plain(STONE_DARK))
     relief.cushions(s.part.chunks[-3], 5, 3)
     # Bound in a darker cord down both edges and along the hem.
@@ -192,8 +195,17 @@ def beaten(p):
 
 def shoulder(s):
     m = s.part.mark()
-    hale.plate(s, beaten(s.patch(600, 240, COPPER)), 0.122, 66, 108, 64, flare=0.14, seed=3.0, follow=55, edge=COPPER_PALE)
+    under = beaten(s.patch(600, 240, COPPER))
+    relief.studs(under, [(u, 0.70) for u in (0.12, 0.25, 0.38, 0.62, 0.75, 0.88)], 0.013, 2.4, COPPER_PALE)
+    hale.plate(s, under, 0.122, 66, 108, 64, flare=0.14, seed=3.0, follow=55, edge=COPPER_PALE)
     p = beaten(s.patch(900, 560, COPPER))
+    # A ridge hammered up on each side of its crease, and points cut along the border.
+    relief.fluted(p, [[(0.39, 0.80), (0.42, 0.28)], [(0.61, 0.80), (0.58, 0.28)]], 0.022, 3.0)
+    relief.engraved(p, [[(0.07, 0.745), (0.35, 0.745)], [(0.65, 0.745), (0.93, 0.745)]], 6 / p.w, 1.4, 0.6)
+    for lo, hi in ((0.075, 0.35), (0.65, 0.925)):
+        for u in np.linspace(lo, hi, 9)[:-1]:
+            step = (hi - lo) / 8
+            relief.engraved(p, [[(u, 0.865), (u + step / 2, 0.775), (u + step, 0.865)]], 5 / p.w, 1.5, 0.6)
     points, centre = hale.plate(s, p, 0.146, -26, 72, 70, point=9, seed=5.0, off=(0.0, -0.014, 0.0), edge=COPPER_PALE)
     hale.rivets(s, points, centre, ((2, 2), (2, 22), (8, 2), (8, 22)))
     hale.only(s, m, right=True)
@@ -201,10 +213,11 @@ def shoulder(s):
 
 def strap(s):
     """From under the plate over the breast to the left hip, up again behind; there a loop, and on it the hammer's head."""
-    p = s.patch(700, 60, HIDE)
-    p.rect(0, 0, 1, 0.14, HIDE_DARK).rect(0, 0.86, 1, 1, HIDE_DARK)
-    s.strap([(-52, 1.378), (-32, 1.290), (0, 1.190), (32, 1.100), (48, 1.055)], 0.042, 0.007, 0.043, p, n=22)
-    s.strap([(-128, 1.378), (-150, 1.290), (-184, 1.190), (-222, 1.100), (-238, 1.055)], 0.042, 0.007, 0.031, p, n=22)
+    p = s.patch(700, 58, HIDE)
+    relief.tooled(p.rect(0, 0, 1, 0.14, HIDE_DARK).rect(0, 0.86, 1, 1, HIDE_DARK), THREAD, 0.14, 44)
+    relief.studs(p, [(u, 0.5) for u in (0.10, 0.17, 0.24, 0.66, 0.74, 0.82, 0.90)], 0.0095, 2.4, COPPER_PALE)
+    s.strap([(-52, 1.378), (-32, 1.290), (0, 1.190), (32, 1.100), (48, 1.055)], 0.042, 0.007, 0.043, p, n=22, whole=True)
+    s.strap([(-128, 1.378), (-150, 1.290), (-184, 1.190), (-222, 1.100), (-238, 1.055)], 0.042, 0.007, 0.031, p, n=22, whole=True)
     at, f = on_torso(-12 * D, 1.226, 0.053)
     along = unit(on_torso(-2 * D, 1.196)[0] - on_torso(-22 * D, 1.258)[0])
     s.buckle(at, (unit(np.cross(along, f[2])), along, f[2]), 0.027, 0.021, s.plain(COPPER_PALE, "metal"), trunk, 0.0042)
@@ -230,27 +243,65 @@ def loop(s, c, tilt, r, foot, hide=HIDE, dark=HIDE_DARK):
 
 
 def belt(s):
-    b = s.patch(900, 90, HIDE)
-    b.shade(lambda u, v: 1.08 - 0.2 * v).rect(0, 0, 1, 0.10, HIDE_DARK).rect(0, 0.90, 1, 1, HIDE_DARK)
+    b = s.patch(1200, 72, HIDE)
+    relief.tooled(b.rect(0, 0, 1, 0.10, HIDE_DARK).rect(0, 0.90, 1, 1, HIDE_DARK), None, 0.12)
+    # Cut into it all round: lozenges in a row, a nail in every other one.
+    ends = np.linspace(0, 1, 33)
+    for i, (a, c) in enumerate(zip(ends[:-1], ends[1:])):
+        if 14 <= i <= 19:  # the holes and the buckle
+            continue
+        relief.engraved(b, [[(a, 0.5), ((a + c) / 2, 0.27), (c, 0.5), ((a + c) / 2, 0.73), (a, 0.5)]], 3.5 / b.w, 1.3, 0.62)
+    relief.studs(b, [((ends[i] + ends[i + 1]) / 2, 0.5) for i in range(32) if i % 2 and not 14 <= i <= 19], 0.0065, 2.2, COPPER_PALE)
     for u in (0.55, 0.57, 0.59):
         b.dot(u, 0.5, 0.0045, "#1d1412")
-    s.belt(BELT, 0.064, 0.010, 0.042, b)
+    s.belt(BELT, 0.064, 0.010, 0.042, b, whole=True)
     iron = s.plain(COPPER_PALE, "metal")
     at, f = on_torso(0, BELT, 0.054)
     s.buckle(at, f, 0.034, 0.036, iron, trunk, 0.0056)
     s.part.tube([at - f[0] * 0.034 + f[2] * 0.004, at + f[2] * 0.006, at + f[0] * 0.032 + f[2] * 0.004], 0.0040, iron, trunk, sides=6, up=f[1])
+    # Its end is long: it goes over the belt and hangs down, shod with copper.
+    end = s.patch(90, 330, HIDE)
+    relief.engraved(end, [[(0.16, 0.0), (0.16, 0.95)], [(0.84, 0.0), (0.84, 0.95)]], 0.05, 1.3, 0.6)
+    end.rect(0, 0.82, 1, 1, COPPER_PALE)
+    relief.studs(end, [(0.5, v) for v in (0.18, 0.34, 0.50, 0.66)], 0.07, 2.0, HIDE_DARK)
+    a, y = np.meshgrid(np.linspace(13.5, 21.5, 4), np.linspace(BELT + 0.030, BELT - 0.150, 10))
+    drop = np.clip(BELT - 0.03 - y, 0, 1)
+    g = np.array([[on_torso((aa + 25 * d) * D, max(yy, BELT - 0.034), 0.057)[0] + np.array([0, min(0, yy - BELT + 0.034), 0.34 * d]) for aa, yy, d in zip(ra, ry, rd)] for ra, ry, rd in zip(a, y, drop)])
+    s.part.sheet(g, 0.005, end, s.low, away=g.mean(1) - [0, 0, 0.1], lining_patch=s.plain(HIDE_DARK))
+    # A pouch for a whetstone and a wedge, on her left.
+    s.pouch(74, BELT - 0.052, 0.052, (0.040, 0.046, 0.022), s.plain(HIDE), s.plain(COPPER_PALE, "metal"), 0.06)
 
 
 def feet(s):
-    p = boots(s, BOOT, top=0.360, wide=0.010, sole="#1d191a", rows=18, cuff=CUFF, cuff_drop=0.060)
+    p = boots(s, BOOT, top=0.360, wide=0.010, sole="#1d191a", rows=18, cuff=CUFF, cuff_drop=0.060, straps=((0.215, 0.006),), clasp=s.plain(COPPER_PALE, "metal"))
+    # Sewn from three pieces; the seams stand up, with a stitch line beside each.
+    for m in (-1, 1):
+        way = [(0.5 + m * 0.24, 0.02), (0.5 + m * 0.23, 0.5), (0.5 + m * 0.10, 0.72), (0.5, 0.74)]
+        relief.engraved(p, [way], 5 / p.w, -1.6)
+        relief.engraved(p, [[(u - m * 0.028, v - 0.012) for u, v in way]], 3 / p.w, 1.4, 0.55)
     pen(p, [[(0.25, 0.50), (0.5, 0.56), (0.75, 0.49)], [(0.28, 0.62), (0.5, 0.67), (0.72, 0.61)]], 6, INK)
     m = s.part.mark()
     a, y = np.linspace(-62, 62, 21), np.array([0.010, 0.026, 0.042, 0.056, 0.068, 0.076])
     aa, yy = np.meshgrid(a, y)
     c = s.patch(240, 120, COPPER)
     c.rect(0, 0.80, 1, 1, COPPER_PALE)
-    q = boot_point(aa * D, yy, 0.0075)
+    q = boot_point(aa * D, yy, 0.0080 + 0.0035 * np.exp(-((aa / 30) ** 2)))
     s.part.sheet(q[::-1], 0.004, c, leg, away=np.array([leg_x(np.array(0.04)), 0.02, 0.05]), lining_patch=s.plain(COPPER_LOW))
+    s.part.mirror(m)
+
+
+def knees(s):
+    """Boiled leather over the knees, a crease down the middle, tied behind; whoever swings a hammer kneels on stone."""
+    m = s.part.mark()
+    a, t = np.meshgrid(np.linspace(-66, 66, 11), np.linspace(-1, 1, 9))
+    y = 0.500 - 0.068 * t * (1 - 0.30 * (np.abs(a) / 66) ** 2)
+    p = s.patch(300, 260, HIDE)
+    relief.plated(p, 0.07, seed=5, dent=2, foot=False)
+    relief.fluted(p, [[(0.5, 0.10), (0.5, 0.90)]], 0.05, 2.4)
+    relief.studs(p, [(0.10, 0.5), (0.90, 0.5)], 0.032, 2.2, COPPER_PALE)
+    g = leg_point(a * D, y, 0.028 + 0.014 * np.exp(-((a / 16) ** 2)) * (1 - 0.5 * t**2))
+    s.part.sheet(g, 0.006, p, leg, away=np.stack([leg_x(y[:, 0]), y[:, 0], y[:, 0] * 0 - 0.02], 1), lining_patch=s.plain(HIDE_DARK))
+    s.leg_belt(0.500, 0.020, 0.004, 0.0175, s.plain(HIDE_DARK))
     s.part.mirror(m)
 
 
@@ -261,6 +312,7 @@ def outfit():
     s.low = s.drops(BELT, 0.090, (0.74, 0.17), (0.78, -0.18), 0.66, 74)
     legs(s, TROUSERS, puff=0.016, low=0.14)
     feet(s)
+    knees(s)
     shirt(s)
     coat(s)
     flap(s, 6, 177, 11, (-0.40, 0.15, 0.60))

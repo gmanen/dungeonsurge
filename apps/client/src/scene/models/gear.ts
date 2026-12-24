@@ -20,6 +20,20 @@ import {
   turned,
   type Triple,
 } from "../shapes.ts";
+import { knightSheath, knightSword, leafShield, warHammer } from "./arms.ts";
+import {
+  BRIGHT,
+  DARK_GOLD,
+  DARK_LEATHER,
+  DARK_STEEL,
+  DARK_WOOD,
+  GOLD,
+  GRAVE_IRON,
+  HORSEHAIR,
+  LEATHER,
+  STEEL,
+  WOOD,
+} from "./paints.ts";
 
 /** How a weapon is used: which strike the figure makes with it. */
 export type StrikeStyle = "slash" | "thrust" | "heavy" | "shoot" | "magic" | "claw";
@@ -39,6 +53,7 @@ export interface HeldModel {
   own?: Readonly<Record<string, HeldModel["build"]>>;
   /** What holds it at the belt when it is put away, and stays there when it is drawn. */
   sheath?(p: PropBuilder): void;
+  ownSheath?: Readonly<Record<string, NonNullable<HeldModel["sheath"]>>>;
   /** On the back: how high its middle is, from the chest. */
   hangs?: number;
   /** On the back its head is above the shoulder, not its handle: nobody drags a spear's point behind them. */
@@ -49,25 +64,12 @@ export interface HeldModel {
   strung?: number;
 }
 
-const STEEL = "#6a7078";
-const DARK_STEEL = "#545a62";
-/** The ground edge of a blade. */
-const BRIGHT = "#8d99a3";
-const WOOD = "#7a5230";
-const DARK_WOOD = "#3d2618";
-const LEATHER = "#4a3020";
-const DARK_LEATHER = "#2f2421";
-const HORSEHAIR = "#6b3029";
-const GOLD = "#d9a63c";
-const DARK_GOLD = "#8a5a1c";
 /** Stones set in weapons, as in the outfits (tools/kit/outfits.py). */
 const STONE = "#35a89a";
 
 /** Along +z: three.js cylinders and cones point up. */
 const FORWARD = [Math.PI / 2, 0, 0] as const;
 
-/** Iron that has lain in a grave. */
-const GRAVE_IRON = "#5c5a58";
 const RUST = "#5e3d2b";
 const DEEP_RUST = "#432a20";
 const OLD_WOOD = "#5b4a38";
@@ -160,82 +162,6 @@ function wound(p: PropBuilder, from: number, to: number, radius: number): void {
       i % 2 === 0 ? LEATHER : DARK_LEATHER,
       { at: [0, 0, from + (i + 0.5) * long], turn: [Math.PI / 2 + 0.16, 0, 0] },
     );
-}
-
-/** Dame Ysolt's: a forged head that widens towards two bevelled faces, held on the shaft by two iron straps. */
-function warHammer(p: PropBuilder, trim: string): void {
-  const HEAD = 0.86;
-  const across = { at: [0, 0, HEAD], turn: [0, Math.PI / 2, 0] } as const;
-  p.add(tube(0.025, 0.029, 1.13, 8), WOOD, { at: [0, 0, 0.3], turn: FORWARD });
-  wound(p, -0.2, 0.16, 0.027);
-  p.add(tube(0.034, 0.034, 0.018, 10), trim, { at: [0, 0, 0.17], turn: FORWARD });
-  p.add(tube(0.036, 0.028, 0.05, 8), STEEL, { at: [0, 0, -0.262], turn: FORWARD });
-  // The block, narrow in the middle.
-  p.add(
-    bar([
-      [-0.17, 0.106, 0.096, 0.026],
-      [-0.09, 0.084, 0.076, 0.022],
-      [0.09, 0.084, 0.076, 0.022],
-      [0.17, 0.106, 0.096, 0.026],
-    ]),
-    DARK_STEEL,
-    across,
-  );
-  for (const side of [-1, 1]) {
-    // A groove, then the face with its worn edge.
-    const face = (steps: ReadonlyArray<readonly [number, number, number, number]>) =>
-      bar(steps.map(([z, w, h, c]) => [z * side, w, h, c] as const));
-    p.add(
-      face([
-        [0.165, 0.112, 0.102, 0.028],
-        [0.18, 0.112, 0.102, 0.028],
-      ]),
-      GRAVE_IRON,
-      across,
-    );
-    p.add(
-      face([
-        [0.18, 0.122, 0.112, 0.03],
-        [0.192, 0.13, 0.12, 0.032],
-        [0.226, 0.13, 0.12, 0.032],
-        [0.242, 0.112, 0.102, 0.028],
-      ]),
-      STEEL,
-      across,
-    );
-    p.add(
-      face([
-        [0.24, 0.092, 0.082, 0.022],
-        [0.25, 0.084, 0.074, 0.02],
-      ]),
-      DARK_STEEL,
-      across,
-    );
-    // Copper round the middle, on both sides of the shaft.
-    p.add(
-      face([
-        [0.034, 0.09, 0.082, 0.024],
-        [0.04, 0.095, 0.087, 0.025],
-        [0.056, 0.095, 0.087, 0.025],
-        [0.062, 0.09, 0.082, 0.024],
-      ]),
-      trim,
-      across,
-    );
-    // The straps go down the shaft, each with two rivets.
-    p.add(box(0.034, 0.012, 0.3), STEEL, { at: [0, side * 0.031, HEAD - 0.2] });
-    for (const z of [HEAD - 0.31, HEAD - 0.16])
-      p.add(ball(0.0095, 6), trim, { at: [0, side * 0.038, z], scale: [1, 0.6, 1] });
-  }
-  // The shaft comes through, with a wedge in it.
-  p.add(
-    bar([
-      [HEAD + 0.07, 0.045, 0.04, 0.012],
-      [HEAD + 0.108, 0.038, 0.034, 0.012],
-    ]),
-    STEEL,
-  );
-  p.add(tube(0.02, 0.022, 0.026, 8), WOOD, { at: [0, 0, HEAD + 0.118], turn: FORWARD });
 }
 
 /** Veska's: a leaf-shaped point with a ridge, two short wings under it, and a tassel. */
@@ -640,7 +566,7 @@ function dome(radii: readonly number[], wide: number, tall: number, high: number
 }
 
 /** Five corners, the lowest a point, bowed round the arm: bare steel in front, boards behind. Its face looks along -y. */
-function towerShield(p: PropBuilder, _trim = "", field = STEEL, leaf = false): void {
+function towerShield(p: PropBuilder): void {
   /** How far before the fist its middle is: the hand holds the narrow loop behind it. */
   const ahead = 0.085;
   const bow = (x: number): number => (x / 0.29) ** 2 * 0.075 - ahead;
@@ -671,7 +597,7 @@ function towerShield(p: PropBuilder, _trim = "", field = STEEL, leaf = false): v
       [0.02, 0.3, 0.6, 0.82, 0.87].map((k) => face(k, 0.012)),
       true,
     ),
-    field,
+    STEEL,
   );
   // The rim, turned over the edge.
   p.add(
@@ -700,8 +626,7 @@ function towerShield(p: PropBuilder, _trim = "", field = STEEL, leaf = false): v
       p.add(ball(0.0135, 7), BRIGHT, { at: [a, y, (z + (z2 - z) * t) * 0.925], line: false });
     }
   });
-  if (leaf) oakLeaf(p, (x) => bow(x) - 0.045 * (1 - Math.abs(x) / 0.29));
-  else boss(p, ahead);
+  boss(p, ahead);
   // Behind: two iron bands, on each a loop of leather, a wide one for the forearm and a narrow one for the hand.
   for (const [z, half, wide] of [
     [0.2, 0.1, 0.09],
@@ -740,36 +665,6 @@ function boss(p: PropBuilder, ahead: number): void {
   ];
   p.add(loft([lozenge(1, -0.05 - ahead), lozenge(0.96, -0.068 - ahead)], false, false), STEEL);
   p.add(loft([lozenge(0.96, -0.068 - ahead), lozenge(0.03, -0.118 - ahead, 3.2)], true), BRIGHT);
-}
-
-/** A golden oak leaf laid on a shield, whose face lies at `face(x)`: its lobes, the rib down its middle, the stalk. */
-function oakLeaf(p: PropBuilder, face: (x: number) => number): void {
-  const long = 0.27;
-  const strip = (wide: (t: number) => number, up: number, from: number, to: number): Triple[][] =>
-    Array.from({ length: 57 }, (_, i): Triple[] => {
-      const t = from + ((to - from) * i) / 56;
-      const [w, z] = [wide(t), 0.29 - t * long * 1.62];
-      return [
-        [-w, face(w) - up, z],
-        [0, face(0) - up - 0.004, z],
-        [w, face(w) - up, z],
-        [0, face(0) - 0.01, z],
-      ];
-    });
-  const lobes = (t: number): number =>
-    0.004 +
-    0.15 *
-      Math.sin(Math.PI * Math.min(1, t ** 0.8)) ** 0.55 *
-      (0.45 + 0.55 * Math.abs(Math.sin(t * 3.5 * Math.PI + 0.6)) ** 0.6);
-  p.add(loft(strip(lobes, 0.024, 0, 1)), GOLD);
-  p.add(
-    loft(
-      strip((t) => 0.004 + 0.006 * t, 0.031, 0.1, 1.24),
-      true,
-    ),
-    DARK_GOLD,
-    { line: false },
-  );
 }
 
 /** A soldier's sword: a straight guard, a disc at the end, nothing on it that shines. */
@@ -960,7 +855,8 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
     style: "slash",
     stow: "belt",
     sheath: sheath(0.09, 0.78, 0.049),
-    own: { hale: plainSword },
+    own: { hale: plainSword, aldric: knightSword },
+    ownSheath: { aldric: knightSheath },
     build(p, trim) {
       blade(p, 0.78, 0.098, 0.09);
       // The guard: arms that sweep towards the point and end in knobs, a stone in the middle.
@@ -1213,8 +1109,8 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
     stow: "back",
     hangs: -0.15,
     // Ser Aldric carries the leaf of his house on ivory, so that nobody takes him for Hale from behind.
-    own: { aldric: (p, trim) => towerShield(p, trim, "#d8ccb0", true) },
-    build: (p, trim) => towerShield(p, trim),
+    own: { aldric: leafShield },
+    build: towerShield,
   },
   orb: {
     hand: "left",
@@ -1250,11 +1146,11 @@ export function buildHeld(
 }
 
 /** What a weapon goes into, drawn where the weapon is when it is put away. */
-export function buildSheath(model: string, materials: FigureMaterials): Group | null {
+export function buildSheath(model: string, materials: FigureMaterials, who?: string): Group | null {
   const held = HELD[model];
   if (!held?.sheath) return null;
   const p = new PropBuilder(METALS);
-  held.sheath(p);
+  ((who && held.ownSheath?.[who]) || held.sheath)(p);
   return p.build(materials);
 }
 
