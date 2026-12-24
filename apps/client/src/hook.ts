@@ -5,6 +5,7 @@ import type { Fight } from "./fight/fight.ts";
 import type { Point } from "./layout.ts";
 import type { LinkParams } from "./params.ts";
 import type { RunSession } from "./run/session.ts";
+import type { TownScreen } from "./town/screen.ts";
 import type { WardrobeScreen } from "./wardrobe/screen.ts";
 
 /** `window.__ds.run`: the dungeon run in progress or just ended. */
@@ -24,7 +25,8 @@ export interface RunHook {
 }
 
 export interface TestHook {
-  readonly screen: "loading" | "setup" | "fight" | "run" | "runEnd" | "wardrobe" | "editor";
+  readonly screen:
+    "loading" | "setup" | "fight" | "run" | "runEnd" | "wardrobe" | "editor" | "town";
   readonly content: Content;
   /** The fight on screen, on its own or in a run; null when there is none. */
   readonly fight: Fight | null;
@@ -32,6 +34,8 @@ export interface TestHook {
   readonly run: RunHook | null;
   /** The character test, while it is open. */
   readonly wardrobe: WardrobeScreen | null;
+  /** The town, while the party is there. */
+  readonly town: TownScreen | null;
   /** The sounds and voices played so far, newest last. */
   readonly played: readonly string[];
   /** Page coordinates of a place in the rules' units, for scripted mouse moves; null before the first fight. */

@@ -1,0 +1,533 @@
+{
+  "id": "town",
+  "name": "The town",
+  "entrance": {
+    "at": [0, 0],
+    "radius": 5.2
+  },
+  "start": [0, -8.2],
+  "buildings": [
+    {
+      "id": "smithy",
+      "name": "Smithy",
+      "craft": "blacksmith",
+      "at": [-15.5, 2.5],
+      "turn": 32
+    },
+    {
+      "id": "inn",
+      "name": "Inn",
+      "at": [-8.5, 14],
+      "turn": 12
+    },
+    {
+      "id": "map-house",
+      "name": "Map house",
+      "craft": "cartographer",
+      "at": [2, 14.5],
+      "turn": 0
+    },
+    {
+      "id": "alchemist",
+      "name": "Alchemist",
+      "craft": "alchemist",
+      "at": [11.5, 11],
+      "turn": -20
+    },
+    {
+      "id": "tailor",
+      "name": "Tailor",
+      "craft": "tailor",
+      "at": [18.5, -2],
+      "turn": -35
+    },
+    {
+      "id": "jeweler",
+      "name": "Jeweler",
+      "craft": "jeweler",
+      "at": [-20, -11.5],
+      "turn": 45
+    }
+  ],
+  "stalls": [
+    {
+      "id": "greens",
+      "name": "Food",
+      "at": [-7, -11.5],
+      "turn": 25
+    },
+    {
+      "id": "supplies",
+      "name": "Supplies",
+      "at": [-3.2, -14],
+      "turn": 160
+    },
+    {
+      "id": "potions",
+      "name": "Remedies",
+      "at": [7, -11],
+      "turn": -25
+    },
+    {
+      "id": "cloth",
+      "name": "Cloth and leather",
+      "at": [10.5, -9],
+      "turn": -40
+    },
+    {
+      "id": "bank",
+      "name": "Bank",
+      "at": [4, -14.5],
+      "turn": 200
+    }
+  ],
+  "light": "afternoon",
+  "lights": {
+    "afternoon": {
+      "sun": "#fff0d6",
+      "sunLight": 1.42,
+      "shade": "#a5a3d6",
+      "sky": "#bcc6ee",
+      "shadeLight": 1.0,
+      "deep": "#7484c4",
+      "lamp": "#ffb060",
+      "lampLight": 0.4,
+      "figures": {
+        "sky": "#cfd4f4",
+        "ground": "#a08c8c",
+        "skyLight": 2.1,
+        "sun": "#ffe9c6",
+        "sunLight": 3.0
+      }
+    },
+    "evening": {
+      "sun": "#8f92d8",
+      "sunLight": 0.8,
+      "shade": "#6a66a6",
+      "sky": "#7b7ec0",
+      "shadeLight": 0.78,
+      "deep": "#46509a",
+      "lamp": "#ffab58",
+      "lampLight": 1.7,
+      "figures": {
+        "sky": "#8d92d2",
+        "ground": "#5c4a66",
+        "skyLight": 1.25,
+        "sun": "#c3c4f4",
+        "sunLight": 1.5
+      }
+    }
+  },
+  "background": [
+    {
+      "model": "house-slate",
+      "at": [-0.2, 23.3],
+      "turn": -5
+    },
+    {
+      "model": "house-red",
+      "at": [9.9, 21.6],
+      "turn": -28
+    },
+    {
+      "model": "house-slate",
+      "at": [18.6, 16.2],
+      "turn": -52
+    },
+    {
+      "model": "house-ochre",
+      "at": [24.2, 9.2],
+      "turn": -65
+    },
+    {
+      "model": "house-moss",
+      "at": [26.6, 2.0],
+      "turn": -79
+    },
+    {
+      "model": "house-slate",
+      "at": [25.3, -8.5],
+      "turn": -106
+    },
+    {
+      "model": "house-red",
+      "at": [20.4, -17.1],
+      "turn": -124
+    },
+    {
+      "model": "house-slate",
+      "at": [13.5, -23.2],
+      "turn": -144
+    },
+    {
+      "model": "house-moss",
+      "at": [4.4, -26.2],
+      "turn": -175
+    },
+    {
+      "model": "house-red",
+      "at": [-6.1, -26.4],
+      "turn": 164
+    },
+    {
+      "model": "house-moss",
+      "at": [-16.3, -22.8],
+      "turn": 151
+    },
+    {
+      "model": "house-red",
+      "at": [-21.9, -15.1],
+      "turn": 132
+    },
+    {
+      "model": "house-moss",
+      "at": [-26.2, -7.5],
+      "turn": 105
+    },
+    {
+      "model": "house-ochre",
+      "at": [-27.0, 2.6],
+      "turn": 85
+    },
+    {
+      "model": "house-red",
+      "at": [-23.9, 11.2],
+      "turn": 62
+    },
+    {
+      "model": "house-slate",
+      "at": [-16.7, 17.4],
+      "turn": 41
+    },
+    {
+      "model": "house-ochre",
+      "at": [-9.9, 21.3],
+      "turn": 28
+    },
+    {
+      "model": "house-red",
+      "at": [0.1, 30.7],
+      "turn": 4
+    },
+    {
+      "model": "house-slate",
+      "at": [10.4, 30.0],
+      "turn": -22
+    },
+    {
+      "model": "house-ochre",
+      "at": [18.3, 25.8],
+      "turn": -34
+    },
+    {
+      "model": "house-slate",
+      "at": [26.1, 20.5],
+      "turn": -56
+    },
+    {
+      "model": "house-red",
+      "at": [31.8, 12.1],
+      "turn": -70
+    },
+    {
+      "model": "house-slate",
+      "at": [35.2, 4.3],
+      "turn": -89
+    },
+    {
+      "model": "house-red",
+      "at": [35.0, -4.8],
+      "turn": -97
+    },
+    {
+      "model": "house-moss",
+      "at": [31.5, -15.2],
+      "turn": -119
+    },
+    {
+      "model": "house-red",
+      "at": [26.0, -23.8],
+      "turn": -136
+    },
+    {
+      "model": "house-slate",
+      "at": [18.3, -29.1],
+      "turn": -146
+    },
+    {
+      "model": "house-red",
+      "at": [9.5, -33.6],
+      "turn": -168
+    },
+    {
+      "model": "house-ochre",
+      "at": [0.0, -34.9],
+      "turn": -185
+    },
+    {
+      "model": "house-moss",
+      "at": [-8.3, -33.2],
+      "turn": 165
+    },
+    {
+      "model": "house-ochre",
+      "at": [-19.3, -28.1],
+      "turn": 139
+    },
+    {
+      "model": "house-moss",
+      "at": [-26.4, -22.1],
+      "turn": 135
+    },
+    {
+      "model": "house-ochre",
+      "at": [-32.4, -13.3],
+      "turn": 110
+    },
+    {
+      "model": "house-slate",
+      "at": [-35.1, -4.6],
+      "turn": 95
+    },
+    {
+      "model": "house-ochre",
+      "at": [-34.7, 4.8],
+      "turn": 89
+    },
+    {
+      "model": "house-red",
+      "at": [-32.4, 13.8],
+      "turn": 71
+    },
+    {
+      "model": "house-moss",
+      "at": [-26.2, 20.6],
+      "turn": 54
+    },
+    {
+      "model": "house-red",
+      "at": [-18.4, 26.8],
+      "turn": 39
+    },
+    {
+      "model": "house-ochre",
+      "at": [-11.0, 29.8],
+      "turn": 15
+    },
+    {
+      "model": "house-moss",
+      "at": [2.3, 39.6],
+      "turn": -10
+    },
+    {
+      "model": "house-ochre",
+      "at": [11.4, 37.6],
+      "turn": -13
+    },
+    {
+      "model": "house-red",
+      "at": [20.4, 33.6],
+      "turn": -28
+    },
+    {
+      "model": "house-slate",
+      "at": [28.1, 29.2],
+      "turn": -50
+    },
+    {
+      "model": "house-ochre",
+      "at": [35.3, 23.7],
+      "turn": -51
+    },
+    {
+      "model": "house-slate",
+      "at": [39.5, 14.0],
+      "turn": -75
+    },
+    {
+      "model": "house-ochre",
+      "at": [42.5, 5.3],
+      "turn": -89
+    },
+    {
+      "model": "house-moss",
+      "at": [43.1, -2.2],
+      "turn": -86
+    },
+    {
+      "model": "house-ochre",
+      "at": [41.2, -13.1],
+      "turn": -102
+    },
+    {
+      "model": "house-slate",
+      "at": [36.6, -21.0],
+      "turn": -125
+    },
+    {
+      "model": "house-moss",
+      "at": [30.2, -30.3],
+      "turn": -140
+    },
+    {
+      "model": "house-red",
+      "at": [22.4, -35.6],
+      "turn": -145
+    },
+    {
+      "model": "house-ochre",
+      "at": [14.2, -39.5],
+      "turn": -156
+    },
+    {
+      "model": "house-slate",
+      "at": [3.6, -41.8],
+      "turn": -170
+    },
+    {
+      "model": "house-moss",
+      "at": [-5.5, -40.8],
+      "turn": 165
+    },
+    {
+      "model": "house-slate",
+      "at": [-14.3, -39.3],
+      "turn": 164
+    },
+    {
+      "model": "house-ochre",
+      "at": [-24.0, -34.3],
+      "turn": 147
+    },
+    {
+      "model": "house-slate",
+      "at": [-32.6, -27.6],
+      "turn": 137
+    },
+    {
+      "model": "house-moss",
+      "at": [-37.8, -20.1],
+      "turn": 122
+    },
+    {
+      "model": "house-ochre",
+      "at": [-40.7, -11.7],
+      "turn": 110
+    },
+    {
+      "model": "house-moss",
+      "at": [-42.4, -1.6],
+      "turn": 98
+    },
+    {
+      "model": "house-slate",
+      "at": [-42.0, 7.0],
+      "turn": 86
+    },
+    {
+      "model": "house-red",
+      "at": [-38.9, 17.0],
+      "turn": 71
+    },
+    {
+      "model": "house-moss",
+      "at": [-32.7, 24.0],
+      "turn": 60
+    },
+    {
+      "model": "house-red",
+      "at": [-25.7, 30.1],
+      "turn": 36
+    },
+    {
+      "model": "house-moss",
+      "at": [-17.6, 34.9],
+      "turn": 24
+    },
+    {
+      "model": "house-slate",
+      "at": [-8.1, 38.5],
+      "turn": 15
+    },
+    {
+      "model": "rampart",
+      "at": [-48, 47],
+      "turn": 0
+    },
+    {
+      "model": "rampart",
+      "at": [-40, 47],
+      "turn": 0
+    },
+    {
+      "model": "rampart",
+      "at": [-32, 47],
+      "turn": 0
+    },
+    {
+      "model": "rampart",
+      "at": [-24, 47],
+      "turn": 0
+    },
+    {
+      "model": "rampart",
+      "at": [-16, 47],
+      "turn": 0
+    },
+    {
+      "model": "rampart",
+      "at": [-8, 47],
+      "turn": 0
+    },
+    {
+      "model": "rampart",
+      "at": [0, 47],
+      "turn": 0
+    },
+    {
+      "model": "rampart",
+      "at": [8, 47],
+      "turn": 0
+    },
+    {
+      "model": "rampart",
+      "at": [16, 47],
+      "turn": 0
+    },
+    {
+      "model": "rampart",
+      "at": [24, 47],
+      "turn": 0
+    },
+    {
+      "model": "rampart",
+      "at": [32, 47],
+      "turn": 0
+    },
+    {
+      "model": "rampart",
+      "at": [40, 47],
+      "turn": 0
+    },
+    {
+      "model": "rampart",
+      "at": [48, 47],
+      "turn": 0
+    },
+    {
+      "model": "tower",
+      "at": [-28, 47.5],
+      "turn": 0
+    },
+    {
+      "model": "tower",
+      "at": [4, 47.5],
+      "turn": 0
+    },
+    {
+      "model": "tower",
+      "at": [36, 47.5],
+      "turn": 0
+    }
+  ]
+}

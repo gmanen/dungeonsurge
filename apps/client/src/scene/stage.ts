@@ -10,6 +10,7 @@ import {
   BufferGeometry,
   CanvasTexture,
   Color,
+  type ColorRepresentation,
   DirectionalLight,
   Group,
   HemisphereLight,
@@ -61,11 +62,13 @@ import { createDrips, createLife, driftDust } from "./life.ts";
 import { createBeam, createShaft, leanWith, paintLamps, reachOf } from "./lamplight.ts";
 import { createBackdrop, createMurk } from "./murk.ts";
 import type { Standing } from "./standing.ts";
+import { buildTown, type TownModels, type TownPlace } from "./town.ts";
 import { createGlow } from "./cel.ts";
 import { createFogField, type FogField } from "./shade.ts";
 import { createTones, setTones } from "./tones.ts";
 import { createSpells, type Spells } from "./spells.ts";
 import { inTurn } from "./turns.ts";
+import type { Town, TownLight } from "@dungeonsurge/content";
 import type { HexKey } from "@dungeonsurge/core";
 
 /** Something burning: it lights what is around it. */
@@ -106,6 +109,8 @@ export interface Stage {
     /** Walls that something hangs on: they stand at full height. */
     whole?: ReadonlySet<HexKey>,
   ): Place;
+  /** The town, under the open sky, in one of its lights. */
+  buildTown(town: Town, light: TownLight, models: TownModels): TownPlace;
   /** Shows a figure this frame. The same key is the same figure from frame to frame. */
   figure(key: string, spec: FigureSpec, state: FigureState): Figure;
   /** The figure with this key, if it was shown lately. */
@@ -521,7 +526,7 @@ export function createStage(): Stage {
         : [],
     );
     // The moon throws the shadow of what is just out of the picture into it.
-    ground.showNear(camera, shadows ? 5 : 0.5, rounds);
+    ground.showNear(camera, shadows ? (outside ? 12 : 5) : 0.5, rounds);
   }
 
   // --- figures ---------------------------------------------------------------------
@@ -967,6 +972,8 @@ export function createStage(): Stage {
 
   /** The place built last: what a click may be on. */
   let ground: Standing | null = null;
+  /** Under the open sky: houses out of the picture throw long shadows into it. */
+  let outside = false;
   const pictures: Array<() => void> = [];
 
   function picture(widest: number): Promise<HTMLCanvasElement> {
@@ -1015,6 +1022,38 @@ export function createStage(): Stage {
       scene.add(place.group);
       ground = place.group;
       return place;
+    },
+    buildTown(town, light, models) {
+      surfaces ??= placeMaterials(fog, renderer, software, life);
+      const { figures: lit } = light;
+      const night = [sky.color.getHex(), sky.groundColor.getHex(), sky.intensity] as const;
+      const before = [moon.color.getHex(), moon.intensity] as const;
+      const set = (
+        up: ColorRepresentation,
+        down: ColorRepresentation,
+        strong: number,
+        sun: ColorRepresentation,
+        bright: number,
+      ) => {
+        sky.color.set(up);
+        sky.groundColor.set(down);
+        sky.intensity = strong;
+        moon.color.set(sun);
+        moon.intensity = bright;
+      };
+      set(lit.sky, lit.ground, lit.skyLight, lit.sun, lit.sunLight);
+      const place = buildTown(town, light, models, surfaces.surfaces, shaft.lamps);
+      scene.add(place.group);
+      ground = place.group;
+      outside = true;
+      return {
+        ...place,
+        dispose() {
+          place.dispose();
+          outside = false;
+          set(...night, ...before);
+        },
+      };
     },
     figure,
     find: (key) => figures.get(key)?.figure,
