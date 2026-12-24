@@ -114,6 +114,24 @@ describe("what a fight sounds like", () => {
     });
     expect(cuesFor(content, struck, [hit("m1"), hit("m2"), hit("m3")])).toHaveLength(1);
   });
+  it("a blow is heard when the shot is seen to arrive", () => {
+    const hit: CombatEvent = {
+      type: "damaged",
+      unit: "m1",
+      amount: 3,
+      hpAfter: 5,
+      kind: "physical",
+      source: LEADER,
+    };
+    const struck = structuredClone(state);
+    const body = struck.bodies[LEADER];
+    if (body) body.move = { id: "swipe", startedAt: 0, hitsAt: 0, endsAt: 1, struck: true };
+    const shot: CombatEvent = { type: "moveStruck", unit: LEADER, move: "swipe", hit: ["m1"] };
+    const cue = cuesFor(content, struck, [shot, hit], () => 0.3).find(
+      (c) => "at" in c && c.at === "m1",
+    );
+    expect(cue).toMatchObject({ type: "sound", wait: 0.3 });
+  });
   it("bleeding is silent", () => {
     expect(
       cues({ type: "damaged", unit: "m1", amount: 1, hpAfter: 5, kind: "pure", source: LEADER }),

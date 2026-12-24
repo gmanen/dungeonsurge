@@ -3,16 +3,20 @@
  * `FigureSpec`. The proportions are those of anime heroes, near an adult's (a
  * slightly large head, long legs, large eyes), about 1.9 scene units tall; the figure faces +z, its right hand at -x.
  */
+import { BoxGeometry } from "three";
 import type { FigureSpec } from "../appearance.ts";
 import { RigBuilder, type FigureInk, type Rig, type Weights } from "../rig.ts";
-import { ball, bend, box, cone, limb, put, ring, tube, turned } from "../shapes.ts";
+import { ball, bend, box, cone, limb, put, ring, scatter, tube, turned } from "../shapes.ts";
 
 const LEATHER = "#5a3b25";
 const DARK_LEATHER = "#3a271a";
-const STEEL = "#b4bcc9";
-const DARK_STEEL = "#6d7686";
-const CHAIN = "#8b939f";
-const LINEN = "#cfc4ab";
+const STEEL = "#6a7078";
+const DARK_STEEL = "#545a62";
+const CHAIN = "#60666e";
+const METALS = new Set([STEEL, DARK_STEEL, CHAIN]);
+/** The cold light in an empty eye socket. */
+const DEAD_EYES = "#4fa892";
+const LINEN = "#cfc1a6";
 const TROUSERS = "#4a4038";
 
 /** Where the joints are, in scene units. */
@@ -52,13 +56,13 @@ const SIDES = [
   ["L", 1],
 ] as const;
 
-/** A skirt or a robe: the hem goes with the legs. */
+/** A skirt or a robe: the hem goes with the legs, a long one nearly all the way. */
 const hem =
   (length: number): Weights =>
   (v) => {
     const down = Math.min(1, Math.max(0, -v.y / length));
     const left = 0.5 + Math.max(-0.5, Math.min(0.5, v.x * 3));
-    const legs = down * 0.62;
+    const legs = down * (length > 0.6 ? 0.85 : 0.62);
     return [
       ["hips", 1 - legs],
       ["thighL", legs * left],
@@ -81,13 +85,15 @@ function skirt(
     profile.push([wide * (0.62 + 0.38 * t ** 0.8) + (i % 2 ? 0.006 : 0), -t * length + 0.05]);
   }
   profile.reverse();
-  b.add("hips", turned(profile, 16, open), color, { scale: [1, 1, 0.82], weights: hem(length) });
+  // A wide closed one is deep enough for the knees.
+  const deep = wide > 0.3 && open === 0 ? 0.96 : 0.82;
+  b.add("hips", turned(profile, 16, open), color, { scale: [1, 1, deep], weights: hem(length) });
   const border = [
     [wide * 1.0, -length + 0.05],
     [wide * 0.99, -length + 0.1],
   ] as const;
   b.add("hips", turned(border, 16, open), trim, {
-    scale: [1.03, 1, 0.85],
+    scale: [1.03, 1, deep + 0.03],
     weights: hem(length),
   });
   if (open === 0) return;
@@ -154,7 +160,7 @@ function limbs(
 function boots(b: RigBuilder, color: string): void {
   for (const [s] of SIDES) {
     b.add(`shin${s}`, limb(0.086, 0.064, 0.34, 10), color, { at: [0, -0.04, 0] });
-    b.add(`shin${s}`, tube(0.105, 0.088, 0.08, 10), "#8a6240", { at: [0, -0.05, 0] });
+    b.add(`shin${s}`, tube(0.105, 0.088, 0.08, 10), "#6e5038", { at: [0, -0.05, 0] });
     b.add(`shin${s}`, ring(0.074, 0.013, 12), DARK_LEATHER, {
       at: [0, -0.27, 0.004],
       turn: [Math.PI / 2, 0, 0],
@@ -362,15 +368,15 @@ function goblinHead(b: RigBuilder, spec: FigureSpec): void {
       turn: [-0.15, 0, x * -1.25],
       scale: [1, 1, 0.45],
     });
-    b.add("head", ball(1, 9), "#f6d83a", {
+    b.add("head", ball(1, 9), "#d2d653", {
       at: [x * 0.105, 0.22, 0.212],
-      scale: [0.058, 0.048, 0.018],
+      scale: [0.062, 0.043, 0.02],
       turn: [0, x * 0.4, x * 0.25],
       glow: 0.5,
     });
     b.add("head", ball(1, 6), "#1c1408", {
       at: [x * 0.1, 0.218, 0.23],
-      scale: [0.014, 0.036, 0.008],
+      scale: [0.016, 0.04, 0.008],
     });
     b.add("head", box(0.13, 0.034, 0.05), spec.skin, {
       at: [x * 0.1, 0.272, 0.21],
@@ -399,7 +405,7 @@ function boneHead(b: RigBuilder, spec: FigureSpec): void {
       scale: [0.064, 0.066, 0.034],
       turn: [0, x * 0.3, 0],
     });
-    b.add("head", ball(0.024, 7), spec.colors.trim, { at: [x * 0.09, 0.22, 0.232], glow: 1 });
+    b.add("head", ball(0.024, 7), DEAD_EYES, { at: [x * 0.09, 0.22, 0.232], glow: 0.7 });
   }
   b.add("head", cone(0.03, 0.06, 4), "#17110f", { at: [0, 0.15, 0.215] });
   for (let i = 0; i < 5; i++)
@@ -623,9 +629,10 @@ const OUTFITS: Readonly<Record<string, (b: RigBuilder, spec: FigureSpec) => void
     belt(b, colors.trim, 1.1);
     shoulders(b, STEEL, colors.trim, 0.128);
   },
-  robe(b, { colors }) {
+  robe(b, { colors, body }) {
     torso(b, colors.main, 1.04);
-    skirt(b, colors.main, colors.trim, 0.72, 0.31, 0.42);
+    // Bare bones have nothing to show underneath: theirs is closed.
+    skirt(b, colors.main, colors.trim, 0.72, 0.31, body === "human" ? 0.42 : 0);
     mantle(b, colors.main, colors.trim, 0.24, true);
     b.add("chest", box(0.05, 0.42, 0.014), colors.trim, {
       at: [0, 0.06, 0.143],
@@ -692,14 +699,20 @@ export const OUTFIT_MODELS: readonly string[] = Object.keys(OUTFITS);
 
 const HEADGEAR: Readonly<Record<string, (b: RigBuilder, spec: FigureSpec) => void>> = {
   /** A leather headband with a steel plate, tied behind: the hair stays in sight. */
-  cap(b, { colors }) {
-    b.add("head", tube(0.292, 0.296, 0.075, 20), LEATHER, {
+  cap(b, spec) {
+    const { colors } = spec;
+    // A goblin's skull is lower: up there it is narrower.
+    const wide = spec.body === "goblin" ? 0.86 : 1;
+    b.add("head", tube(0.292 * wide, 0.296 * wide, 0.075, 20), LEATHER, {
       at: [0, 0.335, -0.02],
       turn: [-0.12, 0, 0],
     });
-    b.add("head", box(0.17, 0.085, 0.03), STEEL, { at: [0, 0.36, 0.27], turn: [-0.15, 0, 0] });
+    b.add("head", box(0.17, 0.085, 0.03), STEEL, {
+      at: [0, 0.36, 0.27 * wide],
+      turn: [-0.15, 0, 0],
+    });
     b.add("head", box(0.05, 0.05, 0.034), colors.trim, {
-      at: [0, 0.36, 0.274],
+      at: [0, 0.36, 0.274 * wide],
       turn: [-0.15, 0, Math.PI / 4],
     });
     for (const [, x] of SIDES)
@@ -745,26 +758,34 @@ const HEADGEAR: Readonly<Record<string, (b: RigBuilder, spec: FigureSpec) => voi
 
 export const WORN_MODELS: readonly string[] = [...OUTFIT_MODELS, ...Object.keys(HEADGEAR)];
 
-function cape(b: RigBuilder, color: string, trim: string): void {
-  const cloth = (top: number, bottom: number, wide: number, low: number) =>
-    bend(box(1, 1, 0.022), (v) => {
+/** `off`: how much farther from the back it hangs, over armour. */
+function cape(b: RigBuilder, color: string, trim: string, off: number): void {
+  // Two folds that deepen on the way down, and a hem worn ragged: both from `from` to `to`.
+  const cloth = (
+    [top, bottom]: readonly [number, number],
+    [wide, low]: readonly [number, number],
+    [from, to]: readonly [number, number],
+  ) =>
+    bend(new BoxGeometry(1, 1, 0.022, 14, 3), (v) => {
       const t = 0.5 - v.y;
       const w = wide + (low - wide) * t;
       const x = v.x * 2;
+      const down = from + (to - from) * t;
       v.x = x * w;
-      v.y = top + (bottom - top) * t;
-      v.z += -0.05 * (1 - x * x) - 0.02;
+      v.y =
+        top + (bottom - top) * t + scatter(Math.round(x * 7), 3) * 0.09 * Math.max(0, down * 2 - 1);
+      v.z += -0.05 * (1 - x * x) - 0.02 - off - 0.035 * down * Math.cos(x * Math.PI * 2.5);
     });
-  b.add("cape", cloth(0.05, -0.42, 0.17, 0.24), color);
-  b.add("capeLow", cloth(0, -0.36, 0.24, 0.3), color);
-  b.add("capeLow", cloth(-0.33, -0.38, 0.297, 0.305), trim, { at: [0, 0, 0.002] });
+  b.add("cape", cloth([0.05, -0.42], [0.17, 0.24], [0, 0.5]), color);
+  b.add("capeLow", cloth([0, -0.36], [0.24, 0.3], [0.5, 1]), color);
+  b.add("capeLow", cloth([-0.33, -0.38], [0.297, 0.305], [1, 1]), trim, { at: [0, 0, 0.002] });
   for (const [, x] of SIDES) b.add("cape", ball(0.035, 7), trim, { at: [x * 0.15, 0.03, 0.09] });
 }
 
 /** Builds a humanoid from its spec: its body, its clothes, its head. */
 export function buildHumanoid(spec: FigureSpec, ink: FigureInk): Rig {
-  const b = new RigBuilder();
-  skeleton(b, spec.body === "goblin" ? 0.95 : spec.body === "skeleton" ? 0.82 : 0.78);
+  const b = new RigBuilder(METALS);
+  skeleton(b, spec.body === "goblin" ? 0.68 : spec.body === "skeleton" ? 0.6 : 0.78);
   const worn = spec.gear.filter((model) => WORN_MODELS.includes(model));
   const outfit = worn.find((model) => OUTFITS[model]);
   const covered = worn.includes("helm");
@@ -799,6 +820,6 @@ export function buildHumanoid(spec: FigureSpec, ink: FigureInk): Rig {
     else personHead(b, spec, covered);
   }
   for (const model of worn) HEADGEAR[model]?.(b, spec);
-  if (colors.cape) cape(b, colors.cape, colors.trim);
-  return b.build(ink);
+  if (colors.cape) cape(b, colors.cape, colors.trim, outfit === "plate" ? 0.07 : 0);
+  return b.build(ink, spec.body === "human" ? "gear" : "monster");
 }

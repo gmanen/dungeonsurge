@@ -12,6 +12,7 @@ import rules from "../data/rules.json" with { type: "json" };
 import statuses from "../data/statuses.json" with { type: "json" };
 import terrains from "../data/terrains.json" with { type: "json" };
 import arenas from "../data/arenas.json" with { type: "json" };
+import looks from "../data/looks.json" with { type: "json" };
 import encounters from "../data/encounters.json" with { type: "json" };
 import presets from "../data/presets.json" with { type: "json" };
 import companions from "../data/companions.json" with { type: "json" };
@@ -49,6 +50,7 @@ export const rawContent = {
   skills,
   statuses,
   terrains,
+  looks,
   affixes,
   items,
   monsters,

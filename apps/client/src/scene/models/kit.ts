@@ -9,7 +9,7 @@ import { CanvasTexture, SRGBColorSpace, type MeshStandardMaterial } from "three"
 
 export const KIT_FILE = "people";
 
-export const KIT_HAIR = ["tousled", "ponytail", "flowing", "bob"] as const;
+export const KIT_HAIR = ["tousled", "spiky", "ponytail", "flowing", "bob"] as const;
 export const KIT_FACES = ["calm", "bright", "stern"] as const;
 export const KIT_EARS = ["round", "pointed"] as const;
 export const KIT_ARMOR = ["plain", "cloth", "leather", "plate"] as const;
@@ -17,8 +17,13 @@ export type KitArmor = (typeof KIT_ARMOR)[number];
 
 /** The end of the name of a face with closed eyes. */
 export const SHUT = ":shut";
+/** What a face may show besides its everyday look, where the file has it: the end of its name. */
+export const MOODS = ["effort", "hurt", "pleased"] as const;
+export type Mood = (typeof MOODS)[number];
 
 export interface KitLook {
+  /** A character drawn on their own: the parts come from the file of this name, whatever they wear. */
+  who?: string | undefined;
   hair: string;
   face: string;
   ears: string;
@@ -26,11 +31,40 @@ export interface KitLook {
   /** The fine version of the armour, worn from the rarities the data marks. */
   fine: boolean;
   /** What the dyes of the parts stand for. */
-  colors: Readonly<Record<"skin" | "hair" | "eyes" | "main" | "trim", string>>;
+  colors: Readonly<
+    Record<"skin" | "hair" | "eyes" | "main" | "trim", string> & {
+      legs?: string | undefined;
+      boots?: string | undefined;
+    }
+  >;
 }
+
+/** The names of the other faces a character on its own may have (`MOODS`): not every file has them. */
+export const moodParts = (look: KitLook): string[] =>
+  look.who ? MOODS.map((mood) => `face:${look.who}:${mood}`) : [];
+
+/** A monster from a file of its kind, which holds a body, a face and what each of them wears. */
+export interface CreatureLook {
+  file: string;
+  wears: string;
+  colors: KitLook["colors"];
+}
+
+/** The parts of a creature; `named`: all its file has. */
+export const creatureParts = (look: CreatureLook, named: readonly string[]): string[] =>
+  named.filter((n) => !n.startsWith("outfit:") || n === `outfit:${look.wears}`);
 
 /** The names in the file of the parts a look shows. */
 export function kitParts(look: KitLook): string[] {
+  if (look.who)
+    return [
+      "body",
+      `ears:${look.ears}`,
+      `face:${look.who}`,
+      `face:${look.who}${SHUT}`,
+      `hair:${look.who}`,
+      `outfit:${look.who}`,
+    ];
   const outfit =
     look.armor === "plain" ? "plain" : `${look.armor}:${look.fine ? "rare" : "common"}`;
   return [
@@ -92,15 +126,24 @@ const rgb = (color: string): Rgb =>
 
 /** This shade of grey in a part's picture is the dye itself; darker is shadow, lighter goes to white. */
 const FULL = 200;
+/** How much of the alpha says "metal": more would cut holes. */
+export const METAL = 0.4;
+/** Trousers and boots, for looks that name no colour for theirs. */
+const LEGS = "#5a5049";
+const BOOTS = "#46332a";
+/** Outfits have two dyes more than a mask has colours: they are where two of its colours meet, both at least this much. */
+const PAIR = 160;
 /** Shadows lean to violet, as the scene's do. */
 const LEAN: Rgb = [1.05, 1.22, 0.92];
+/** Those on skin stay red, as the shader's do (cel.ts). */
+const SKIN_LEAN: Rgb = [0.3, 1.05, 1];
 
 /**
  * Fills in a part's dyes: its mask (in the place of the emissive picture)
  * says how much of which dye each point takes, `userData.dyes` which colour
  * of the character each dye is.
  */
-export function dye(material: MeshStandardMaterial, look: KitLook): void {
+export function dye(material: MeshStandardMaterial, look: KitLook | CreatureLook): void {
   const { map, emissiveMap: mask } = material;
   const dyes = material.userData.dyes as Array<keyof KitLook["colors"]> | undefined;
   if (!map || !mask || !dyes) return;
@@ -118,30 +161,45 @@ export function dye(material: MeshStandardMaterial, look: KitLook): void {
   const { data } = image;
 
   // Every shade of every dye, worked out once.
-  const ramps = dyes.map((name) => {
-    const color = rgb(look.colors[name]);
+  const rampOf = (name: keyof KitLook["colors"]): Uint8ClampedArray => {
+    const color = rgb(look.colors[name] ?? (name === "legs" ? LEGS : BOOTS));
+    const lean = name === "skin" && !("file" in look) ? SKIN_LEAN : LEAN;
     const ramp = new Uint8ClampedArray(256 * 3);
     for (let v = 0; v < 256; v++)
       for (let c = 0; c < 3; c++) {
         const full = color[c] as number;
         ramp[v * 3 + c] =
           v <= FULL
-            ? full * (v / FULL) ** (LEAN[c] as number)
+            ? full * (v / FULL) ** (lean[c] as number)
             : full + (255 - full) * ((v - FULL) / (255 - FULL)) * 0.8;
       }
     return ramp;
-  });
+  };
+  const ramps = dyes.map(rampOf);
+  const legs = dyes.includes("main") ? rampOf("legs") : null;
+  const boots = dyes.includes("main") ? rampOf("boots") : null;
   for (let i = 0; i < data.length; i += 4) {
-    for (let d = 0; d < ramps.length; d++) {
-      const part = (share[i + d] as number) / 255;
-      if (part < 0.02) continue;
-      const ramp = ramps[d] as Uint8ClampedArray;
+    // Where the mask is see-through the paint is metal: the shader (cel.ts) reads it from the picture's alpha.
+    const metal = 1 - (share[i + 3] as number) / 255;
+    if (metal > 0) data[i + 3] = (data[i + 3] as number) * (1 - metal * METAL);
+    const [r, g, b] = [share[i] as number, share[i + 1] as number, share[i + 2] as number];
+    const pair = g > PAIR ? (r > PAIR ? legs : b > PAIR ? boots : null) : null;
+    if (pair) {
       const v = (data[i + 1] as number) * 3;
-      for (let c = 0; c < 3; c++) {
-        const own = data[i + c] as number;
-        data[i + c] = own + ((ramp[v + c] as number) - own) * part;
-      }
-      break;
+      for (let c = 0; c < 3; c++) data[i + c] = pair[v + c] as number;
+      continue;
+    }
+    // Where two dyes meet, each colours its share: grey left between them would show as a pale line.
+    let sum = 0;
+    for (let d = 0; d < ramps.length; d++) sum += share[i + d] as number;
+    if (sum < 5) continue;
+    const whole = Math.max(255, sum);
+    const v = (data[i + 1] as number) * 3;
+    for (let c = 0; c < 3; c++) {
+      let mixed = (data[i + c] as number) * (1 - sum / whole);
+      for (let d = 0; d < ramps.length; d++)
+        mixed += (ramps[d]?.[v + c] as number) * ((share[i + d] as number) / whole);
+      data[i + c] = mixed;
     }
   }
   pen.putImageData(image, 0, 0);

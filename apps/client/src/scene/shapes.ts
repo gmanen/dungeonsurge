@@ -55,6 +55,12 @@ export const tube = (top: number, bottom: number, h: number, sides = 10): Buffer
   new CylinderGeometry(top, bottom, h, sides);
 export const ring = (r: number, thick: number, sides = 16, arc = Math.PI * 2): BufferGeometry =>
   new TorusGeometry(r, thick, 6, sides, arc);
+/** A cut stone: flat faces, no smoothing over their edges. */
+export const gem = (r: number): BufferGeometry => {
+  const cut = new IcosahedronGeometry(r, 1);
+  cut.computeVertexNormals();
+  return cut;
+};
 export const rock = (r: number, detail = 0): BufferGeometry => new IcosahedronGeometry(r, detail);
 
 /** A profile of [radius, height] points turned around the y axis. */
@@ -83,6 +89,48 @@ export function limb(r1: number, r2: number, length: number, sides = 9): BufferG
     points.push([r1 * Math.cos(a), r1 * Math.sin(a)]);
   }
   return turned(points, sides);
+}
+
+/**
+ * A skin over rings of as many points each, facing away from its middle. Its
+ * faces are flat, for things with edges, unless `soft`. Both ends are closed,
+ * unless `caps` is off (a hoop, whose last ring is its first).
+ */
+export function loft(
+  rings: ReadonlyArray<readonly Triple[]>,
+  soft = false,
+  caps = true,
+): BufferGeometry {
+  const n = rings[0]?.length ?? 0;
+  const points = rings.flat();
+  const index: number[] = [];
+  for (let r = 0; r + 1 < rings.length; r++)
+    for (let i = 0; i < n; i++) {
+      const [a, b] = [r * n + i, r * n + ((i + 1) % n)];
+      index.push(a, b, b + n, a, b + n, a + n);
+    }
+  for (const [end, turn] of [
+    [0, 1],
+    [(rings.length - 1) * n, -1],
+  ] as const)
+    for (let i = 1; caps && i + 1 < n; i++)
+      index.push(end, ...(turn > 0 ? [end + i + 1, end + i] : [end + i, end + i + 1]));
+  // Which way round the rings run is up to the caller: the volume tells inside from out.
+  let volume = 0;
+  const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
+  for (let i = 0; i < index.length; i += 3) {
+    a.set(...(points[index[i] as number] as Triple));
+    b.set(...(points[index[i + 1] as number] as Triple));
+    c.set(...(points[index[i + 2] as number] as Triple));
+    volume += a.dot(b.cross(c));
+  }
+  if (volume < 0) index.reverse();
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new BufferAttribute(new Float32Array(points.flat()), 3));
+  geometry.setIndex(index);
+  const out = soft ? geometry : geometry.toNonIndexed();
+  out.computeVertexNormals();
+  return out;
 }
 
 /** Changes every vertex with `f`, then smooths the normals again. */

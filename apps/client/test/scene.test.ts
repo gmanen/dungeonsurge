@@ -1,6 +1,6 @@
 /// <reference types="node" />
 /** The 3D view: its maths, and that every look named in the data has a model. */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { Euler, Vector3 } from "three";
@@ -16,6 +16,7 @@ import {
 import { hexToPixel, pixelToHex } from "../src/layout.ts";
 import { characterFigure, jobColors, monsterFigure } from "../src/scene/appearance.ts";
 import { drains, isLowWall, WALL_HEIGHT, wallMount } from "../src/scene/dungeon.ts";
+import { PALE, struckLook } from "../src/scene/struck.ts";
 import { BODY_NAMES } from "../src/scene/figure.ts";
 import { ACTIVITIES, activityOf, FRAME, limb, type Activity } from "../src/scene/idles.ts";
 import { createFrameList } from "../src/scene/frames.ts";
@@ -36,12 +37,14 @@ import {
   KIT_EARS,
   KIT_FACES,
   KIT_HAIR,
+  creatureParts,
   kitParts,
   partNames,
   pickParts,
 } from "../src/scene/models/kit.ts";
 import { RECESS_MODELS } from "../src/scene/models/recesses.ts";
 import { CORRIDOR_KINDS, placedRecesses, recesses } from "../src/scene/recesses.ts";
+import { unsqueeze } from "../src/scene/models/squeezed.ts";
 import { chanceLook, FIRST_LOOK } from "../src/wardrobe/looks.ts";
 import { isHeld } from "../src/scene/models/gear.ts";
 import { HAIR_STYLES, WORN_MODELS } from "../src/scene/models/humanoid.ts";
@@ -53,13 +56,32 @@ import { floorSlab } from "../src/scene/textures.ts";
 import { separate } from "../src/scene/hud.ts";
 import {
   ACTION_GESTURES,
+  poseCrouched,
   poseHumanoid,
+  poseStooped,
   poseRat,
   poseSpider,
   type Motion,
 } from "../src/scene/pose.ts";
 
 const content = loadContent();
+const folder = new URL("../public/characters/", import.meta.url);
+/** Every character file, unpacked as the game does it. */
+const files = new Map<string, ArrayBuffer>();
+for (const name of readdirSync(folder)) {
+  const bytes = new Uint8Array(readFileSync(new URL(name, folder)));
+  files.set(name.replace(".glb", ""), await unsqueeze(bytes.buffer));
+}
+function character(name: string): ArrayBuffer {
+  const file = files.get(name);
+  if (!file) throw new Error(`no character file "${name}"`);
+  return file;
+}
+/** What a character file says about itself (the JSON part of a binary glTF). */
+const jsonOf = (file: ArrayBuffer) =>
+  JSON.parse(
+    new TextDecoder().decode(new Uint8Array(file, 20, new DataView(file).getUint32(12, true))),
+  );
 const view: IsoView = { x: 120, y: -40, zoom: 1.5, width: 800, height: 600 };
 
 describe("the isometric view", () => {
@@ -421,7 +443,7 @@ describe("poses", () => {
       "kick",
       "inspect",
     ] as const;
-    for (const pose of [poseHumanoid, poseRat, poseSpider])
+    for (const pose of [poseHumanoid, poseStooped, poseRat, poseSpider])
       for (const style of styles)
         for (const kind of kinds)
           for (const t of [0, 0.3, 0.7, 1]) {
@@ -429,6 +451,20 @@ describe("poses", () => {
             for (const turn of Object.values(p.turns))
               for (const angle of turn) expect(Number.isFinite(angle)).toBe(true);
           }
+  });
+
+  it("legs of any length run without coming out of their joints", () => {
+    for (const legs of [0.15, 0.2, 0.3, FRAME.thigh, 0.6])
+      for (const robed of [false, true])
+        for (const pose of [poseHumanoid, poseStooped, poseCrouched])
+          for (const pace of [0.1, 0.5, 1, 1.5])
+            for (let stride = 0; stride < Math.PI * 2; stride += 0.2) {
+              const frame = { ...FRAME, thigh: legs, shin: legs };
+              const p = pose({ ...rest, pace, stride, robed, frame });
+              expect(Number.isFinite(p.lift)).toBe(true);
+              for (const turn of Object.values(p.turns))
+                for (const angle of turn) expect(Number.isFinite(angle)).toBe(true);
+            }
   });
 
   it("a walk swings the legs in turn, and a fallen figure lies flat", () => {
@@ -496,20 +532,67 @@ describe("what companions do at rest", () => {
     }
   });
 
+  it("the beasts' files have every bone their movements turn", () => {
+    const bite = { ...rest, windup: { style: "claw", t: 0.5 } } as const;
+    for (const [name, pose] of [
+      ["giant-rat", poseRat],
+      ["cave-spider", poseSpider],
+    ] as const) {
+      const json = jsonOf(character(name));
+      const bones = json.nodes.map((n: { name: string }) => n.name);
+      for (const m of [rest, bite, { ...rest, down: true }])
+        expect(bones, name).toEqual(expect.arrayContaining(Object.keys(pose(m).turns)));
+    }
+  });
+
   it("a fallen companion lies flat, whatever it was doing", () => {
     for (const doing of activities)
       expect(poseHumanoid({ ...rest, doing, down: true }).tip).toBeCloseTo(Math.PI / 2);
   });
 });
 
+describe("character files", () => {
+  it("travel squeezed, and unpack to whole meshes", () => {
+    for (const [name, file] of files) {
+      const packed = statSync(new URL(`${name}.glb`, folder)).size;
+      expect(packed, name).toBeLessThan(file.byteLength / 2);
+      const json = jsonOf(file);
+      const start = 28 + new DataView(file).getUint32(12, true);
+      const viewOf = (a: { bufferView: number }) => json.bufferViews[a.bufferView];
+      for (const { primitives } of json.meshes)
+        for (const { indices, attributes } of primitives) {
+          const points = json.accessors[attributes.POSITION];
+          const corners = json.accessors[indices];
+          const Kind = corners.componentType === 5125 ? Uint32Array : Uint16Array;
+          const at: Iterable<number> = new Kind(
+            file,
+            start + viewOf(corners).byteOffset,
+            corners.count,
+          );
+          let last = 0;
+          for (const i of at) last = Math.max(last, i);
+          expect(last, name).toBeLessThan(points.count);
+          const xyz = new Float32Array(file, start + viewOf(points).byteOffset, points.count * 3);
+          for (const k of [0, 1, 2]) {
+            const own = xyz.filter((_, i) => i % 3 === k);
+            const [low, high] = [
+              own.reduce((a, b) => Math.min(a, b)),
+              own.reduce((a, b) => Math.max(a, b)),
+            ];
+            expect(low, name).toBeCloseTo(points.min[k], 5);
+            expect(high, name).toBeCloseTo(points.max[k], 5);
+          }
+        }
+    }
+  });
+});
+
 describe("characters with a model file", () => {
   const models = readyBuilds(content).flatMap((p) => p.appearance?.model ?? []);
-  /** What a packed character says about itself (the JSON part of a binary glTF). */
   const read = (model: string) => {
-    const file = readFileSync(new URL(`../public/characters/${model}.glb`, import.meta.url));
     return {
-      bytes: file.length,
-      json: JSON.parse(file.toString("utf8", 20, 20 + file.readUInt32LE(12))),
+      bytes: statSync(new URL(`${model}.glb`, folder)).size,
+      json: jsonOf(character(model)),
     };
   };
 
@@ -570,8 +653,7 @@ describe("speech bubbles", () => {
 });
 
 describe("characters made of parts", () => {
-  const bytes = readFileSync(new URL("../public/characters/people.glb", import.meta.url));
-  const kit = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+  const kit = character("people");
   const made = readyBuilds(content).filter((b) => b.appearance?.parts);
   const [somebody] = made;
   if (!somebody) throw new Error("no preset is made of parts");
@@ -589,11 +671,31 @@ describe("characters made of parts", () => {
   });
 
   it("the preset characters made of parts name parts that exist", () => {
-    const names = partNames(kit);
     for (const build of made) {
       const { parts } = characterFigure(content, build);
       if (!parts) throw new Error(`${build.name} shows no parts`);
+      const names = partNames(character(parts.who || "people"));
       expect(names).toEqual(expect.arrayContaining(kitParts(parts)));
+    }
+  });
+
+  it("monsters with a model file name one that is there, and show only what they wear", () => {
+    const looks = content.monsters.flatMap((m) => {
+      const { parts } = monsterFigure(content, m.id, false);
+      return parts && "file" in parts ? [parts] : [];
+    });
+    expect(looks.length).toBeGreaterThan(0);
+    for (const look of looks) {
+      const shown = creatureParts(look, partNames(character(look.file)));
+      if (look.file === "giant-rat" || look.file === "cave-spider") {
+        expect(shown.filter((name) => name.startsWith("face:"))).toHaveLength(2);
+        expect(shown).toContain("body");
+        continue;
+      }
+      expect(shown.filter((name) => name.startsWith("outfit:"))).toEqual([`outfit:${look.wears}`]);
+      // The dead have eyes without lids; all others blink.
+      const face = look.file === "skeletons" ? "face:lidless" : "face:goblin";
+      expect(shown).toEqual(expect.arrayContaining(["body", face, `${face}:shut`]));
     }
   });
 
@@ -628,5 +730,36 @@ describe("characters made of parts", () => {
   it("the same dice give the same stranger", () => {
     expect(chanceLook(createRng(7))).toEqual(chanceLook(createRng(7)));
     expect(chanceLook(createRng(7))).not.toEqual(chanceLook(createRng(8)));
+  });
+});
+
+describe("how somebody just struck looks", () => {
+  const at = (age: number, heavy = false, own = false) =>
+    struckLook(age, { color: PALE, heavy, own });
+
+  it("is two short drawings, the first held longer after a heavy blow", () => {
+    expect(at(0)).toEqual({ flat: true, edge: 2 });
+    expect(at(0.1)).toEqual({ flat: false, edge: 1 });
+    expect(at(0.16)).toBeNull();
+    expect(at(0.1, true)?.flat).toBe(true);
+    expect(at(0.24, true)).toEqual({ flat: false, edge: 1 });
+    expect(at(0.25, true)).toBeNull();
+  });
+
+  it("is thicker on the player's own character and always lasts a quarter of a second", () => {
+    for (const heavy of [false, true]) {
+      expect(at(0.24, heavy, true)?.edge).toBe(4);
+      expect(at(0.25, heavy, true)).toBeNull();
+    }
+  });
+});
+
+describe("how somebody healed looks", () => {
+  it("is a pale edge alone: nothing turns flat", () => {
+    const mended = (age: number) =>
+      struckLook(age, { color: PALE, heavy: false, own: false, healed: true });
+    expect(mended(0)).toEqual({ flat: false, edge: 2 });
+    expect(mended(0.3)).toEqual({ flat: false, edge: 1 });
+    expect(mended(0.42)).toBeNull();
   });
 });

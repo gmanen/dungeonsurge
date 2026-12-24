@@ -16,9 +16,10 @@ import { skillTooltip } from "../skillText.ts";
 import { THEME } from "../theme.ts";
 import type { Fight } from "./fight.ts";
 import { DODGE_CODE, isWalkKey, skillSlotOf, walkDirection } from "./input.ts";
-import { createFightOverlay, SLASH_MS, type Slash, type Speech } from "./overlay.ts";
+import { createFightOverlay, type Speech } from "./overlay.ts";
+import { createShouts, late } from "./shout.ts";
 import type { MemberCard } from "./cards.ts";
-import type { FightRenderer, Placed } from "./renderer.ts";
+import type { FightRenderer, Placed, StruckWith } from "./renderer.ts";
 import { drawSymbol, symbolOf } from "./symbols.ts";
 import { doing } from "./words.ts";
 
@@ -60,10 +61,13 @@ const NOTICE_MS = 1600;
 const SPEECH_SECONDS = 2.6;
 /** From the start of a strike to the moment it lands, as a share of the movement. */
 const SWING = 0.28;
+/** Seconds a blow is seen before its numbers rise: a large burst, and any other. */
+const AREA_WAIT = 0.25;
+const BLOW_WAIT = 0.12;
 
 export function createFightView(options: FightViewOptions): FightView {
   const { content, renderer, mixer, host, fight } = options;
-  const { skills } = indexContent(content);
+  const { skills, looks, statuses } = indexContent(content);
   const overlay = createFightOverlay(renderer);
   const units = Object.values(fight.state.units);
   const me = units.find((u) => u.role === "leader");
@@ -89,7 +93,9 @@ export function createFightView(options: FightViewOptions): FightView {
   let pointer: { x: number; y: number } | null = null;
   let attacking = false;
   let speech: Speech[] = [];
-  let slashes: Slash[] = [];
+  const shouts = createShouts(content);
+  /** Each one's last blow: how long its numbers wait, and what it was. */
+  const blows = new Map<UnitId, StruckWith & { wait: number }>();
   let notice = { text: "", until: 0 };
   let shake = 0;
   let positions = new Map<UnitId, Placed>();
@@ -214,6 +220,14 @@ export function createFightView(options: FightViewOptions): FightView {
     else if (move.brace) renderer.gesture(e.unit, "block");
   }
 
+  const shapeOf = (look: string | undefined) => looks.get(look ?? "")?.shape;
+  /** Whoever has this status takes less damage. */
+  const isGuard = (id: string): boolean =>
+    statuses.get(id)?.rules?.some((r) => r.type === "damageTaken" && r.perPotency < 0) ?? false;
+  /** Did `from` strike `on` in this very step? */
+  const hitNow = (events: readonly CombatEvent[], from: UnitId | undefined, on: UnitId) =>
+    events.some((e) => e.type === "moveStruck" && e.unit === from && e.hit.includes(on));
+
   function struck(e: Extract<CombatEvent, { type: "moveStruck" }>): void {
     const unit = fight.state.units[e.unit];
     const body = fight.state.bodies[e.unit];
@@ -224,17 +238,28 @@ export function createFightView(options: FightViewOptions): FightView {
     const from = toPixels(body.pos);
     if (e.unit !== leaderId && !move.brace)
       renderer.gesture(e.unit, move.shot === "magic" || move.power === 0 ? "cast" : "strike");
-    if (shape.type === "arc" && friendly)
-      slashes.push({
-        at: from,
-        angle: body.angle,
-        reach: shape.reach,
-        degrees: shape.degrees,
-        from: performance.now(),
-        heavy: move.heavy === true,
-      });
-    if (move.shot && shape.type !== "spot") {
-      const target = fight.state.bodies[e.hit[0] ?? ""]?.pos;
+    const quiet = e.unit !== leaderId;
+    const style = { look: move.look, heavy: move.heavy === true, quiet, rough: !friendly };
+    // Blows alone: magic has its own way of landing.
+    const blunt = !move.shot && !move.magic && move.power > 0;
+    if (shapeOf(move.look) === "bite") for (const id of e.hit) renderer.bite(id, style);
+    else {
+      if (shape.type === "arc" && (friendly || blunt))
+        renderer.sweep({ ...from, angle: body.angle }, shape.reach * UNIT, shape.degrees, style);
+      if (blunt) for (const id of e.hit) renderer.star(id, style);
+    }
+    if (move.side === "allies") {
+      // What steadies the arm rather than the body (a war cry) has no light of its own.
+      const guards = move.applies?.some((a) => isGuard(a.status)) ?? false;
+      if (shapeOf(move.look) !== "sweep")
+        for (const id of e.hit) renderer.aid(id, move.look, quiet, guards);
+    }
+    let flight = 0;
+    // Magic along a line that nothing carries is there at once.
+    const beam = !move.shot && move.magic === true && shape.type === "line" && move.power > 0;
+    if ((move.shot || beam) && shape.type !== "spot") {
+      const hit = beam ? undefined : e.hit[0];
+      const target = fight.state.bodies[hit ?? ""]?.pos;
       const end =
         target ??
         (shape.type === "line"
@@ -243,18 +268,40 @@ export function createFightView(options: FightViewOptions): FightView {
               y: body.pos.y + Math.sin(body.angle) * shape.length,
             }
           : null);
-      if (end) renderer.shoot(from, toPixels(end), move.shot === "arrow");
+      const plain = !skills.has(e.move);
+      const size = (move.heavy ? 1.2 : plain ? 0.72 : 1) * (quiet ? 0.85 : 1);
+      if (end)
+        flight = renderer.shoot(e.unit, toPixels(end), {
+          look: move.look,
+          arrow: move.shot === "arrow",
+          size,
+          hit,
+          through: beam ? e.hit : undefined,
+        });
     }
+    const magic = move.magic || move.shot === "magic" ? move.look : undefined;
+    const blow = {
+      wait: flight + BLOW_WAIT,
+      heavy: move.heavy === true,
+      flight,
+      ...(magic ? { magic } : {}),
+    };
+    blows.set(e.unit, blow);
     const big = move.power >= content.combat.minds.bigBlow;
-    if (big && (shape.type === "spot" || shape.type === "circle")) {
+    const area = shape.type === "spot" || shape.type === "circle";
+    if (area && move.power > 0 && (big || move.heavy)) {
       const at = shape.type === "spot" && e.at ? toPixels(e.at) : from;
-      renderer.blast(at, shape.radius * UNIT, friendly ? 0xff8a30 : 0xd9a066);
-      shake = 1;
+      renderer.blast(at, from, shape.radius * UNIT, move.look, friendly && quiet);
+      shake = Math.max(shake, big ? 1 : 0.35);
+      blow.wait = AREA_WAIT;
     } else if (move.heavy && e.hit.length > 0 && e.unit === leaderId) shake = Math.max(shake, 0.35);
     if (move.heavy && e.hit.includes(leaderId)) shake = Math.max(shake, 0.6);
   }
 
-  function show(events: readonly CombatEvent[]): void {
+  function show(happened: readonly CombatEvent[]): void {
+    const events = [...happened.filter((e) => !late(e)), ...shouts.due(fight.state)];
+    let wait = BLOW_WAIT;
+    if (events.length === 0) return;
     for (const e of events) {
       switch (e.type) {
         case "moveStarted":
@@ -273,7 +320,8 @@ export function createFightView(options: FightViewOptions): FightView {
           renderer.say(e.unit, "Shielded", THEME.reaction, 0.95);
           break;
         case "setBack":
-          renderer.say(e.unit, "Set back", THEME.miss, 0.9);
+          renderer.say(e.unit, "Set back", THEME.miss, 0.9, 1);
+          renderer.setBack(e.unit);
           break;
         case "said":
           speech = speech.filter((x) => x.unit !== e.unit);
@@ -294,20 +342,27 @@ export function createFightView(options: FightViewOptions): FightView {
           flash.classList.remove("is-on");
           void flash.offsetWidth;
           flash.classList.add("is-on");
-          renderer.animate(e);
+          renderer.animate(e, 0);
           break;
-        case "damaged":
+        case "damaged": {
+          const blow = blows.get(e.source ?? "");
+          // A burn hurts long after the blow that lit it.
+          const lasting = e.kind === "magic" && !hitNow(events, e.source, e.unit);
+          wait = (!lasting && blow?.wait) || BLOW_WAIT;
           // Bleeding shows on the health bar; a number each time would bury the blows.
-          if (e.kind !== "pure") renderer.animate(e);
+          if (e.kind !== "pure")
+            renderer.animate(e, wait, lasting ? { heavy: false, lasting } : blow);
           break;
+        }
         case "healed":
         case "downed":
-          renderer.animate(e);
+          renderer.animate(e, wait);
           break;
         default:
       }
     }
-    mixer.play(cuesFor(content, fight.state, events), (id) => {
+    const flight = (id: UnitId) => blows.get(id)?.flight ?? 0;
+    mixer.play(cuesFor(content, fight.state, events, flight), (id) => {
       const box = host.getBoundingClientRect();
       const at = positions.get(id);
       return at ? ((renderer.pagePoint(at).x - box.left) / box.width) * 2 - 1 : 0;
@@ -390,18 +445,18 @@ export function createFightView(options: FightViewOptions): FightView {
       }
       place();
       renderer.setPositions(positions);
-      if (events.length > 0) show(events);
+      show(events);
       renderer.setTimeScale(fight.paused ? 0 : 1);
       const now = performance.now();
-      slashes = slashes.filter((s) => now - s.from < SLASH_MS);
-      speech = speech.filter((s) => s.until > fight.state.time);
+      speech = speech.filter((s) =>
+        s.loud ? shouts.going(fight.state, s.unit) : s.until > fight.state.time,
+      );
       shake = Math.max(0, shake - deltaMs / 260);
       overlay.draw({
         content,
         state: fight.state,
         positions,
         speech,
-        slashes,
         now,
         aim: at && toPixels(at),
       });

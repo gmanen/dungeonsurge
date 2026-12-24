@@ -217,13 +217,3 @@ export function contact(): DataTexture {
     }
   return painted(data, size);
 }
-
-/** The steps of cel shading: a dark side, a mid tone, the light. */
-export function toonSteps(): DataTexture {
-  const data = new Uint8Array([96, 96, 150, 205, 255, 255]);
-  const t = new DataTexture(data, data.length, 1, RedFormat);
-  t.minFilter = NearestFilter;
-  t.magFilter = NearestFilter;
-  t.needsUpdate = true;
-  return t;
-}

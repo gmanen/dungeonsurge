@@ -5,12 +5,13 @@
     "figure": {
       "body": "rat",
       "scale": 1,
-      "skin": "#c98a86",
+      "skin": "#8f6660",
       "colors": {
-        "main": "#6b5a4c",
-        "trim": "#3d322a"
+        "main": "#594e45",
+        "trim": "#2f2823"
       },
-      "gear": []
+      "gear": [],
+      "model": "giant-rat:plain"
     },
     "level": 6,
     "stats": {
@@ -39,12 +40,13 @@
     "figure": {
       "body": "goblin",
       "scale": 0.82,
-      "skin": "#7f9d3f",
+      "skin": "#707a4e",
       "colors": {
-        "main": "#6b4a2c",
-        "trim": "#a8402c"
+        "main": "#54402e",
+        "trim": "#714536"
       },
-      "gear": ["shortbow", "light-leather"]
+      "gear": ["shortbow", "light-leather"],
+      "model": "goblins:scout"
     },
     "level": 8,
     "stats": {
@@ -74,12 +76,13 @@
     "figure": {
       "body": "goblin",
       "scale": 0.92,
-      "skin": "#6d8c3a",
+      "skin": "#565e40",
       "colors": {
-        "main": "#5c5348",
-        "trim": "#b08a3c"
+        "main": "#4c463f",
+        "trim": "#7d6536"
       },
-      "gear": ["mace", "round-shield", "chain", "cap"]
+      "gear": ["nailed-club", "cellar-door", "chain", "cap"],
+      "model": "goblin-shieldbearer:shieldbearer"
     },
     "level": 13,
     "stats": {
@@ -109,13 +112,14 @@
     "figure": {
       "body": "goblin",
       "scale": 1.15,
-      "skin": "#8aa03a",
+      "skin": "#6a7247",
       "colors": {
-        "main": "#7a2424",
-        "trim": "#d9a83c",
-        "cape": "#5c1a1a"
+        "main": "#5a2626",
+        "trim": "#94743a",
+        "cape": "#451c1c"
       },
-      "gear": ["greatsword", "plate"]
+      "gear": ["greatsword", "plate"],
+      "model": "goblin-chief:chief"
     },
     "level": 11,
     "stats": {
@@ -146,12 +150,13 @@
     "figure": {
       "body": "spider",
       "scale": 1,
-      "skin": "#b03a2e",
+      "skin": "#6b3a3c",
       "colors": {
-        "main": "#3a3340",
-        "trim": "#8c6a9c"
+        "main": "#3e3745",
+        "trim": "#6a5674"
       },
-      "gear": []
+      "gear": [],
+      "model": "cave-spider:plain"
     },
     "level": 8,
     "stats": {
@@ -180,12 +185,13 @@
     "figure": {
       "body": "skeleton",
       "scale": 1,
-      "skin": "#ddd5bd",
+      "skin": "#b3a98f",
       "colors": {
-        "main": "#5c4a3c",
-        "trim": "#8a8f98"
+        "main": "#4a3d33",
+        "trim": "#6b7078"
       },
-      "gear": ["sword", "round-shield", "helm"]
+      "gear": ["chipped-sword", "broken-shield", "helm"],
+      "model": "skeletons:warrior"
     },
     "level": 9,
     "stats": {
@@ -215,12 +221,13 @@
     "figure": {
       "body": "skeleton",
       "scale": 0.97,
-      "skin": "#d6cdb2",
+      "skin": "#a89f86",
       "colors": {
-        "main": "#3f4a3c",
-        "trim": "#8a6a3c"
+        "main": "#38413a",
+        "trim": "#6d5638"
       },
-      "gear": ["longbow"]
+      "gear": ["longbow"],
+      "model": "skeletons:archer"
     },
     "level": 9,
     "stats": {
@@ -250,12 +257,13 @@
     "figure": {
       "body": "skeleton",
       "scale": 1.04,
-      "skin": "#e2dac4",
+      "skin": "#b8af98",
       "colors": {
-        "main": "#3a2548",
-        "trim": "#58c48c"
+        "main": "#33253d",
+        "trim": "#4a8f70"
       },
-      "gear": ["staff", "robe"]
+      "gear": ["grave-staff", "robe"],
+      "model": "skeletons:priest"
     },
     "level": 9,
     "stats": {

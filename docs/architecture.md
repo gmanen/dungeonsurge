@@ -40,6 +40,7 @@ The data files, each under the same key in `Content`:
 | `skills.json`      | Every skill: active (`move`, and for companions and monsters `use`: when they use it) or `passive`.                                                                                                                                                                                                                                                                                        |
 | `statuses.json`    | Temporary conditions on a unit: `polarity`, yes-or-no `flags` (root, stun, taunt, hidden), `rules`, and the `callouts` companions say when they lay one or follow up on it.                                                                                                                                                                                                                |
 | `terrains.json`    | Ground set on fire, frozen or charged: what it does to who stands on it, how two of them react.                                                                                                                                                                                                                                                                                            |
+| `looks.json`       | The kinds of magic and blows as they are drawn: the shape their effects are cut out as and three colours. Every move names one in `look`.                                                                                                                                                                                                                                                  |
 | `affixes.json`     | Item affixes.                                                                                                                                                                                                                                                                                                                                                                              |
 | `items.json`       | Item bases, with the `salvage` materials each gives when disassembled.                                                                                                                                                                                                                                                                                                                     |
 | `monsters.json`    | Monster kinds: stats, attack, skills, how they fight, their look.                                                                                                                                                                                                                                                                                                                          |
@@ -566,9 +567,33 @@ the client needs to know something about the rules, add a query to `core`.
     The tone mapping would take the blue out of dark stone, so the shader adds
     it back first. `turns.ts`: the place is drawn, then the dust in the shaft,
     then the figures, so that the dust never washes them out.
+  - **Magic and blows** are drawn like the flames: `cutouts.ts` knows the flat shapes (one draw
+    call in the air, one on the floor), `spells.ts` what they add up to over time: a long spell
+    gathering in four steps, fire coming down, a blade's sweep and a star where it lands. A move's
+    `look` gives the shape and colours; no skill is named there. All of it gives one light, which
+    also edges the figures near it (`Glow` in `cel.ts`), none at the lowest quality. The rules say
+    when it hits. Marks on the floor lie under the warnings. Bolts, arrows, bites, heals and
+    wards are one recipe each, made of the pieces of their kind (`PIECES`). `eruptions.ts` (pure)
+    says what stands up from the floor where any burst but fire lands: a new kind is an entry in
+    `KINDS`. Bursts and marks end at walls (`roomAt`; `fight/reached.ts`, which also draws
+    ground on fire or frozen, as far as the room goes). A shot has struck by the rules before it is seen to arrive: until then the renderer
+    keeps the old health (`arriving`), and the sound of the blow waits too (`wait` of a cue).
+  - **Words over a figure** come one at a time, "down" in place of any other; a number stands on
+    the side away from the nearest figure, or above the health bar when both sides are taken.
+  - **Monsters on guard** are never still (`alert` in `pose.ts`), and whoever steps aside moves
+    the feet across (`aside`), so that they do not slide. Whoever turns on the spot steps round
+    (`turning`). The feet of rats and spiders stay where they are set down (`treading`).
+    How a two-legged monster falls depends on where the blow came from (`fallFrom`), and so does
+    the way it flinches; the eyes of the dead go dark (`lit` in `rig.ts`).
+  - **Struck figures** (`struck.ts`) keep their colours: for a moment they lose their shade and
+    get a pale edge (healed ones the edge alone), a second hull behind the outline's (`addEdge` in `rig.ts`) that is hidden the
+    rest of the time. Thicker and longer on the player's own character.
   - `look/` (development only): one room with every surface and the reference
     props at `/look/`; `node look/shots.mjs <folder>` takes pictures of it.
   - `shade.ts` puts the fog of war in every material.
+  - `cel.ts`: the cel shading of characters with painted textures and of what
+    they hold: settings for each kind of surface (`CEL`), metal, outlines. How
+    to use it: [the character guide](art/anime-characters.md).
   - `appearance.ts` (pure): what somebody looks like, from the data (`figure`
     of a monster; `appearance`, job `colors` and item `model` of a
     character). `models/humanoid.ts`, `models/beasts.ts` and `models/gear.ts`
@@ -599,7 +624,7 @@ the client needs to know something about the rules, add a query to `core`.
     characters. A build with `appearance.parts` shows a few parts of it:
     `kitParts` names them, `pickParts` leaves the others out before the file
     is read, and `dye` fills in the character's colours (skin, hair, eyes and
-    the two job colours). The outfit follows the armour worn
+    the two job colours) and marks what is metal. The outfit follows the armour worn
     (`KIT_ARMOR` in `appearance.ts`: cloth, leather or plate, else plain
     clothes) and its rarity (`fine` in rarities.json).
     To change a part: edit `tools/kit/{body,faces,hair,outfits}.py`, run

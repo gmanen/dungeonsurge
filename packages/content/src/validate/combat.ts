@@ -20,6 +20,8 @@ export function checkMove({ err, ids }: CheckContext, where: string, move: MoveD
     err(`${where}: unknown stat "${move.stat}"`);
   if (move.leaves && !ids.terrains.has(move.leaves.ground))
     err(`${where}: leaves unknown ground "${move.leaves.ground}"`);
+  if (move.look !== undefined && !ids.looks.has(move.look))
+    err(`${where}: unknown look "${move.look}" (looks.json)`);
   if (move.long && move.shape.type !== "spot")
     err(`${where}: a long spell falls on a spot, so its shape must be "spot"`);
   if (move.side === "allies" && !["single", "circle"].includes(move.shape.type))

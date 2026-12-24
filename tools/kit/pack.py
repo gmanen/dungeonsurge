@@ -7,11 +7,11 @@ green and blue of its mask, which sits in the emissive picture's place.
 
 import io
 import json
-import struct
 
 import numpy as np
 
 from body import KNEE, skeleton
+from squeeze import container, squeeze
 
 HUMAN = [
     "hips", "spine", "chest", "neck", "head",
@@ -35,15 +35,18 @@ COLLIDERS = [
 class Entry:
     """A finished part: its mesh, dyes, own bones and swinging chains."""
 
-    def __init__(self, name, part, dyes, bones=None, springs=None, paint=False, both=False, face=False, metal=False):
+    def __init__(self, name, part, dyes, bones=None, springs=None, paint=False, both=False, face=False, metal=False, kind=None):
         self.name, self.dyes = name, dyes
         # Worked out here, so that parts can be made side by side.
         self.mesh, self.pictures = part.finish(), part.atlas.pictures()
         self.bones, self.springs = bones or {}, springs or []
         self.paint, self.both, self.face, self.metal = paint, both, face, metal
+        self.kind = kind  # which shader it takes (cel.ts), where its name does not say
 
 
-def write(path, entries):
+def write(path, entries, build=lambda p, worn=False: p, bones=None, human=HUMAN, colliders=COLLIDERS):
+    """`build`: moves every point from the shared body to this file's own proportions. `bones`, `human` and
+    `colliders`: of a body that is no person's; `human` None: it has no such bones at all."""
     out = bytearray()
     views, accessors, nodes, meshes, skins, materials, textures, images = ([] for _ in range(8))
 
@@ -71,9 +74,10 @@ def write(path, entries):
         return len(textures) - 1
 
     # Bones, the shared ones first.
-    bones = dict(skeleton())
+    bones = dict(bones or skeleton())
     for e in entries:
         bones.update(e.bones)
+    bones = {n: (up, build(np.array(at, float))) for n, (up, at) in bones.items()}
     index = {}
     for name, (parent, at) in bones.items():
         base = np.array(bones[parent][1]) if parent else np.zeros(3)
@@ -81,23 +85,25 @@ def write(path, entries):
         nodes.append({"name": name, "translation": [round(float(v), 5) for v in np.array(at) - base]})
         if parent:
             nodes[index[parent]].setdefault("children", []).append(index[name])
-    roots = [index["hips"]]
+    roots = [index[next(n for n, (up, _) in bones.items() if not up)]]
 
     signed = lambda n: np.hstack([np.round(n * 127), np.zeros((len(n), 1))]).astype(np.int8)
+    # Light on a smooth face shows steps in 8 bits: the normals it falls on get 16.
+    fine = lambda n: np.hstack([np.round(n * 32767), np.zeros((len(n), 1))]).astype("<i2")
     for e in entries:
         p, n, hull, uv, joints, weights, faces, names = e.mesh
+        p = build(p, worn=e.name.startswith("outfit"))
         k = np.round(weights * 255).astype(int)
         k[:, 0] += 255 - k.sum(1)
         attributes = {
             "POSITION": accessor(p.astype("<f4"), "VEC3", 5126, bounds=True),
-            "NORMAL": accessor(signed(n), "VEC3", 5120, True),
+            "NORMAL": accessor(fine(n), "VEC3", 5122, True),
             "TEXCOORD_0": accessor(np.round(np.clip(uv, 0, 1) * 65535).astype("<u2"), "VEC2", 5123, True),
             "JOINTS_0": accessor(joints.astype(np.uint8), "VEC4", 5121),
             "WEIGHTS_0": accessor(k.astype(np.uint8), "VEC4", 5121, True),
         }
-        for a in ("NORMAL",):
-            views[accessors[attributes[a]]["bufferView"]]["byteStride"] = 4
-        if not e.paint and not e.face:
+        views[accessors[attributes["NORMAL"]]["bufferView"]]["byteStride"] = 8
+        if not e.paint:
             attributes["_HULL"] = accessor(signed(hull), "VEC3", 5120, True)
             views[accessors[attributes["_HULL"]]["bufferView"]]["byteStride"] = 4
         colour, mask = e.pictures
@@ -108,7 +114,7 @@ def write(path, entries):
                 "metallicFactor": 0,
             },
             "emissiveTexture": {"index": picture(mask, 80)},
-            "extras": {"dyes": e.dyes, **({"face": True} if e.face else {})},
+            "extras": {"dyes": e.dyes, **({"face": True} if e.face else {}), **({"kind": e.kind} if e.kind else {})},
         }
         if e.paint:
             material["alphaMode"] = "BLEND"
@@ -128,10 +134,10 @@ def write(path, entries):
         roots.append(len(nodes) - 1)
         print(f"  {e.name}: {len(p)} points, {len(faces)} triangles")
 
-    colliders = []
-    for bone, a, b, r in COLLIDERS:
+    shapes = []
+    for bone, a, b, r in colliders:
         shape = {"capsule": {"offset": a, "tail": b, "radius": r}} if b else {"sphere": {"offset": a, "radius": r}}
-        colliders.append({"node": index[bone], "shape": shape})
+        shapes.append({"node": index[bone], "shape": shape})
     springs = []
     for e in entries:
         for s in e.springs:
@@ -157,19 +163,19 @@ def write(path, entries):
             "VRMC_vrm": {
                 "specVersion": "1.0",
                 "meta": {"name": "Dungeon Surge people", "authors": ["Dungeon Surge"], "licenseUrl": "https://vrm.dev/licenses/1.0/"},
-                "humanoid": {"humanBones": {b: {"node": index[b]} for b in HUMAN}},
+                "humanoid": {"humanBones": {b: {"node": index[b]} for b in human or ()}},
             },
-            "VRMC_springBone": {"specVersion": "1.0", "colliders": colliders, "colliderGroups": [{"name": "body", "colliders": list(range(len(colliders)))}], "springs": springs},
+            "VRMC_springBone": {"specVersion": "1.0", "colliders": shapes, "colliderGroups": [{"name": "body", "colliders": list(range(len(shapes)))}], "springs": springs},
         },
     }
+    if human is None:
+        del gltf["extensions"]["VRMC_vrm"]
+        gltf["extensionsUsed"].remove("VRMC_vrm")
     while len(out) % 4:
         out.append(0)
     gltf["buffers"] = [{"byteLength": len(out)}]
     gltf["extensionsUsed"].remove("EXT_texture_webp")
-    head = json.dumps(gltf, separators=(",", ":")).encode()
-    head += b" " * (-len(head) % 4)
+    data = squeeze(container(gltf, bytes(out)))
     with open(path, "wb") as f:
-        f.write(struct.pack("<4sII", b"glTF", 2, 28 + len(head) + len(out)))
-        f.write(struct.pack("<I4s", len(head), b"JSON") + head)
-        f.write(struct.pack("<I4s", len(out), b"BIN\0") + bytes(out))
-    print(f"{path}: {(28 + len(head) + len(out)) / 1e6:.1f} MB")
+        f.write(data)
+    print(f"{path}: {len(data) / 1e6:.2f} MB")

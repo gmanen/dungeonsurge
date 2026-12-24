@@ -19,7 +19,7 @@
     "id": "warrior",
     "name": "Warrior",
     "colors": {
-      "main": "#9c2f2f",
+      "main": "#7c3630",
       "trim": "#d9a441"
     },
     "tier": 1,
@@ -55,8 +55,8 @@
     "id": "acolyte",
     "name": "Acolyte",
     "colors": {
-      "main": "#e8e2d0",
-      "trim": "#4f7fc0"
+      "main": "#cbc2ac",
+      "trim": "#465a70"
     },
     "tier": 1,
     "parents": ["adventurer"],
@@ -92,7 +92,7 @@
     "id": "mage",
     "name": "Mage",
     "colors": {
-      "main": "#3f3f92",
+      "main": "#3b3e55",
       "trim": "#d0b050"
     },
     "tier": 1,
@@ -128,7 +128,7 @@
     "id": "thief",
     "name": "Thief",
     "colors": {
-      "main": "#4a3f5c",
+      "main": "#4a4253",
       "trim": "#b04a5a"
     },
     "tier": 1,
@@ -165,9 +165,9 @@
     "id": "knight",
     "name": "Knight",
     "colors": {
-      "main": "#27508f",
-      "trim": "#e6c25a",
-      "cape": "#8f2430"
+      "main": "#36455a",
+      "trim": "#c0a25e",
+      "cape": "#7a2d35"
     },
     "tier": 2,
     "parents": ["warrior"],
@@ -203,8 +203,8 @@
     "id": "master-at-arms",
     "name": "Master at Arms",
     "colors": {
-      "main": "#7a2f1f",
-      "trim": "#c0c4cc",
+      "main": "#69372a",
+      "trim": "#a3a7ae",
       "cape": "#2f2f38"
     },
     "tier": 2,
@@ -241,9 +241,9 @@
     "id": "priest",
     "name": "Priest",
     "colors": {
-      "main": "#f3eede",
+      "main": "#cfc1a6",
       "trim": "#e0b040",
-      "cape": "#f3eede"
+      "cape": "#cfc1a6"
     },
     "tier": 2,
     "parents": ["acolyte"],
@@ -279,8 +279,8 @@
     "id": "monk",
     "name": "Monk",
     "colors": {
-      "main": "#d07a2a",
-      "trim": "#5c2f1a"
+      "main": "#a5683a",
+      "trim": "#5c3a26"
     },
     "tier": 2,
     "parents": ["acolyte"],
@@ -317,9 +317,9 @@
     "id": "wizard",
     "name": "Wizard",
     "colors": {
-      "main": "#4b2a86",
-      "trim": "#5fd0e0",
-      "cape": "#2f1d5c"
+      "main": "#413a50",
+      "trim": "#6fabb5",
+      "cape": "#2f2547"
     },
     "tier": 2,
     "parents": ["mage"],
@@ -354,9 +354,9 @@
     "id": "sage",
     "name": "Sage",
     "colors": {
-      "main": "#2f6f6a",
-      "trim": "#e0d8a0",
-      "cape": "#24504c"
+      "main": "#3a625e",
+      "trim": "#c6bd94",
+      "cape": "#2a4a46"
     },
     "tier": 2,
     "parents": ["mage"],
@@ -393,9 +393,9 @@
     "id": "assassin",
     "name": "Assassin",
     "colors": {
-      "main": "#26242e",
+      "main": "#2b2932",
       "trim": "#a02338",
-      "cape": "#1b1a22"
+      "cape": "#1f1e26"
     },
     "tier": 2,
     "parents": ["thief"],
@@ -468,8 +468,8 @@
     "id": "shieldbearer",
     "name": "Shieldbearer",
     "colors": {
-      "main": "#4d6478",
-      "trim": "#d8dde4"
+      "main": "#465a70",
+      "trim": "#cfc1a6"
     },
     "tier": 0,
     "parents": [],
@@ -506,9 +506,9 @@
     "id": "marksman",
     "name": "Marksman",
     "colors": {
-      "main": "#3d6b45",
+      "main": "#46573a",
       "trim": "#d2a05a",
-      "cape": "#2c4a33"
+      "cape": "#2f4434"
     },
     "tier": 0,
     "parents": [],
@@ -545,7 +545,7 @@
     "id": "chaplain",
     "name": "Chaplain",
     "colors": {
-      "main": "#d9cfb4",
+      "main": "#cfc1a6",
       "trim": "#a83a3a"
     },
     "tier": 0,
@@ -583,7 +583,7 @@
     "id": "evoker",
     "name": "Evoker",
     "colors": {
-      "main": "#a8452c",
+      "main": "#7d3b2a",
       "trim": "#f0c060"
     },
     "tier": 0,

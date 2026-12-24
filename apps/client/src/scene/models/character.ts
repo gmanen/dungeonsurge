@@ -11,25 +11,48 @@ import {
   Bone,
   BufferAttribute,
   BufferGeometry,
+  Color,
+  CustomBlending,
   DoubleSide,
+  EqualStencilFunc,
   FrontSide,
   Group,
+  IncrementStencilOp,
   Mesh,
   MeshBasicMaterial,
   MeshToonMaterial,
   Quaternion,
+  ReplaceStencilOp,
   SkinnedMesh,
+  SrcColorFactor,
   Texture,
   Vector3,
   Vector4,
+  ZeroFactor,
+  ZeroStencilOp,
   type Material,
   type MeshStandardMaterial,
   type Object3D,
 } from "three";
 import type { GLTFLoaderPlugin, GLTFParser } from "three/addons/loaders/GLTFLoader.js";
-import type { VRM, VRMHumanBoneName } from "@pixiv/three-vrm";
-import type { FigureInk, FigureMaterials, Rig } from "../rig.ts";
-import { dye, KIT_FILE, kitParts, pickParts, SHUT, type KitLook } from "./kit.ts";
+import type { VRM, VRMHumanBoneName, VRMSpringBoneManager } from "@pixiv/three-vrm";
+import { CEL, seenThrough, hairShadow, type CelKind } from "../cel.ts";
+import { addEdge, edgePaint, type FigureInk, type FigureMaterials, type Rig } from "../rig.ts";
+import {
+  dye,
+  KIT_FILE,
+  creatureParts,
+  kitParts,
+  MOODS,
+  moodParts,
+  partNames,
+  pickParts,
+  SHUT,
+  type CreatureLook,
+  type KitLook,
+  type Mood,
+} from "./kit.ts";
+import { unsqueeze } from "./squeezed.ts";
 
 /** As tall as the people built in code, in scene units. */
 const TALL = 2;
@@ -37,11 +60,8 @@ const TALL = 2;
 const CROWN = 1.16;
 /** Drawn a little larger than life: from the game's camera, faces are small. */
 const HEAD = 1.2;
-/** Light of its own, so that skin, hair and pale cloth keep their colours by night. */
-const OWN_LIGHT = 0x7a7c88;
-const FACE_LIGHT = 0x9a9498;
-/** How far the outline stands off the surface, as a share of the coded figures' outline. */
-const LINE = 0.4;
+/** For characters drawn on their own, whose heads are nearly in life's proportion. */
+const OWN_HEAD = 1.08;
 /** From the wrist to the middle of the closed hand. */
 const GRIP = 0.075;
 
@@ -80,7 +100,10 @@ const RAISE = { R: LOWER.R.clone().invert(), L: LOWER.L.clone().invert() };
 export const characterUrl = (model: string): string => `./characters/${model}.glb`;
 
 /** Where a character comes from: a file of its own, or parts of the shared one. */
-export type CharacterSource = string | KitLook;
+export type CharacterSource = string | KitLook | CreatureLook;
+
+const isCreature = (source: CharacterSource): source is CreatureLook =>
+  typeof source !== "string" && "file" in source;
 
 const files = new Map<string, Promise<ArrayBuffer>>();
 
@@ -89,7 +112,7 @@ function download(model: string): Promise<ArrayBuffer> {
   if (!file) {
     file = fetch(characterUrl(model)).then((r) => {
       if (!r.ok) throw new Error(`no character "${model}" (${r.status})`);
-      return r.arrayBuffer();
+      return r.arrayBuffer().then(unsqueeze);
     });
     files.set(model, file);
     // A failed download may be tried again by the next figure.
@@ -120,20 +143,37 @@ function texturesFromMemory(parser: GLTFParser): GLTFLoaderPlugin {
   };
 }
 
-async function load(source: CharacterSource): Promise<VRM> {
+/** What a file holds: a person's body, or a beast's, which has only its own bones. */
+interface Loaded {
+  scene: Object3D;
+  vrm: VRM | null;
+  springs: VRMSpringBoneManager | null;
+}
+
+async function load(source: CharacterSource): Promise<Loaded> {
   const [{ GLTFLoader }, { VRMLoaderPlugin }, file] = await Promise.all([
     import("three/addons/loaders/GLTFLoader.js"),
     import("@pixiv/three-vrm"),
     typeof source === "string"
       ? download(source)
-      : download(KIT_FILE).then((kit) => pickParts(kit, kitParts(source))),
+      : isCreature(source)
+        ? download(source.file).then((kit) => pickParts(kit, creatureParts(source, partNames(kit))))
+        : download(source.who ?? KIT_FILE).then((kit) => {
+            const names = partNames(kit);
+            const moods = moodParts(source).filter((name) => names.includes(name));
+            return pickParts(kit, [...kitParts(source), ...moods]);
+          }),
   ]);
   const loader = new GLTFLoader();
   loader.register(texturesFromMemory);
   loader.register((parser) => new VRMLoaderPlugin(parser));
   // Each figure has a body of its own: the file is read anew, not downloaded anew.
   const gltf = await loader.parseAsync(file, "");
-  return gltf.userData.vrm as VRM;
+  return {
+    scene: gltf.scene,
+    vrm: (gltf.userData.vrm as VRM | undefined) ?? null,
+    springs: (gltf.userData.vrmSpringBoneManager as VRMSpringBoneManager | undefined) ?? null,
+  };
 }
 
 /** Painted parts of the face: no outline, laid over the skin. */
@@ -142,52 +182,111 @@ const isPaint = (m: MeshStandardMaterial): boolean => m.transparent;
 const isFace = (m: MeshStandardMaterial): boolean =>
   /Face|Eye/.test(m.name) || m.userData.face === true;
 
+/** Which settings of the cel shader a material takes. */
+function kindOf(m: MeshStandardMaterial): CelKind {
+  if (m.userData.kind) return m.userData.kind as CelKind;
+  if (m.name.startsWith("outfit:")) return "gear";
+  if (m.name.startsWith("hair:")) return "locks";
+  if (isFace(m)) return "face";
+  if (/hair/i.test(m.name)) return "hair";
+  return /skin|body/i.test(m.name) ? "skin" : "cloth";
+}
+
 /** The game's light, fog and outline on the model's own textures. */
 function dress(
-  vrm: VRM,
+  scene: Object3D,
   ink: FigureInk,
   shared: FigureMaterials,
-  look: KitLook | null,
+  look: KitLook | CreatureLook | null,
 ): Material[] {
   const made: Material[] = [];
-  const { tint, fade } = shared;
+  const { fade, flat } = shared;
   const meshes: SkinnedMesh[] = [];
-  vrm.scene.traverse((o) => {
+  scene.traverse((o) => {
     if (o instanceof SkinnedMesh) meshes.push(o);
   });
   for (const mesh of meshes) {
     const from = mesh.material as MeshStandardMaterial;
     const paint = isPaint(from);
     const cut = paint ? 0.02 : 0.5;
+    const cel = kindOf(from);
     if (look) dye(from, look);
     const body = ink.fog.patch(
       new MeshToonMaterial({
         map: from.map,
-        gradientMap: ink.steps,
-        color: 0xa8a6b0,
-        emissive: isFace(from) ? FACE_LIGHT : OWN_LIGHT,
-        emissiveMap: from.map,
         side: from.side === DoubleSide ? DoubleSide : FrontSide,
         alphaTest: cut,
         transparent: paint,
         depthWrite: !paint,
+        // Eyes and brows are flat: drawn twice, their shader would be looked up again each time.
+        forceSinglePass: true,
       }),
-      { tint, fade },
+      { fade, flat, cel },
     );
     mesh.material = body;
     mesh.castShadow = !paint;
     mesh.frustumCulled = false;
     made.push(body);
     from.dispose();
-    if (paint || isFace(from)) continue;
+    // The stencil marks where the face shows; hair in front of it wipes the mark.
+    const hair = cel === "hair" || cel === "locks";
+    // So does cloth, or the hair would cast its shadow on a collar before the chin.
+    body.stencilWrite = !paint || cel === "face";
+    body.stencilRef = 1;
+    body.stencilZPass = cel === "face" ? ReplaceStencilOp : ZeroStencilOp;
+    if (hair) {
+      const shade = new MeshBasicMaterial({
+        map: body.map,
+        color: new Color(...CEL.face.shade),
+        alphaTest: cut,
+        transparent: true,
+        depthWrite: false,
+        toneMapped: false,
+        blending: CustomBlending,
+        blendSrc: ZeroFactor,
+        blendDst: SrcColorFactor,
+        stencilWrite: true,
+        stencilRef: 1,
+        stencilFunc: EqualStencilFunc,
+        // Once a pixel, however many locks lie over it.
+        stencilZPass: IncrementStencilOp,
+      });
+      hairShadow(shade);
+      made.push(shade);
+      const cast = new SkinnedMesh(mesh.geometry, shade);
+      cast.frustumCulled = false;
+      cast.renderOrder = 1;
+      cast.bind(mesh.skeleton, mesh.bindMatrix);
+      (mesh.parent as Object3D).add(cast);
+    }
+    if (paint && cel === "face") {
+      const faint = new MeshBasicMaterial({
+        map: body.map,
+        transparent: true,
+        opacity: 0.6,
+        depthWrite: false,
+        stencilWrite: true,
+        stencilRef: 0,
+        stencilFunc: EqualStencilFunc,
+      });
+      seenThrough(faint);
+      made.push(faint);
+      const over = new SkinnedMesh(mesh.geometry, faint);
+      over.frustumCulled = false;
+      over.renderOrder = 2;
+      over.bind(mesh.skeleton, mesh.bindMatrix);
+      mesh.add(over);
+    }
+    // A head from the kit has its eyes on a skin of their own: its contour can be drawn.
+    if (paint || (isFace(from) && !look)) continue;
     const line = ink.fog.patch(
       new MeshBasicMaterial({
         map: body.map,
-        color: 0x120d12,
+        color: new Color(...CEL[cel].line),
         side: BackSide,
         alphaTest: cut,
       }),
-      { tint: { value: new Vector4(0, 0, 0, 0) }, fade, outline: 0.016 * LINE },
+      { fade, outline: true, cel },
     );
     made.push(line);
     const { _hull: own, normal } = mesh.geometry.attributes;
@@ -196,6 +295,9 @@ function dress(
     hull.frustumCulled = false;
     hull.bind(mesh.skeleton, mesh.bindMatrix);
     (mesh.parent as Object3D).add(hull);
+    const rim = edgePaint(ink, line, shared, cel);
+    made.push(rim);
+    addEdge(hull, rim, shared.edges);
   }
   return made;
 }
@@ -209,17 +311,28 @@ export async function loadCharacter(
   ink: FigureInk,
   materials: FigureMaterials,
 ): Promise<Rig> {
-  const vrm = await load(source);
-  const model = vrm.meta.metaVersion === "1" ? vrm.meta.name : "";
-  /** The faces with open and with closed eyes, where they are painted. */
-  const lids: Array<{ mesh: Object3D; shut: boolean }> = [];
+  const { scene, vrm, springs } = await load(source);
+  const model = vrm?.meta.metaVersion === "1" ? vrm.meta.name : "";
+  /** The painted faces: the everyday one, the one with closed eyes, and one for each mood it knows. */
+  const lids: Array<{ mesh: Object3D; shows: Mood | "shut" | null }> = [];
   if (typeof source !== "string")
-    vrm.scene.traverse((o) => {
+    scene.traverse((o) => {
       if (!(o instanceof SkinnedMesh)) return;
       const { name } = o.material as Material;
-      if (name.startsWith("face:")) lids.push({ mesh: o, shut: name.endsWith(SHUT) });
+      if (!name.startsWith("face:")) return;
+      const shows = name.endsWith(SHUT) ? "shut" : MOODS.find((m) => name.endsWith(`:${m}`));
+      lids.push({ mesh: o, shows: shows ?? null });
     });
-  const skins = dress(vrm, ink, materials, typeof source === "string" ? null : source);
+  const skins = dress(scene, ink, materials, typeof source === "string" ? null : source);
+  /** One of its faces at a time: closed eyes, or what it feels where it can show that. */
+  function show(shut: boolean, blinks: boolean, mood: Mood | null): void {
+    const known = mood && lids.some((l) => l.shows === mood) ? mood : null;
+    const shown = shut ? "shut" : (known ?? (blinks ? "shut" : null));
+    for (const lid of lids) lid.mesh.visible = lid.shows === shown;
+  }
+  /** Eyes without lids never blink. */
+  const lidless = lids.some((l) => l.mesh.name.includes("lidless"));
+  if (!vrm) return beast(scene, springs, skins, materials, lidless, show);
   const { humanoid } = vrm;
 
   // --- the figure's bones, where the model's joints are -----------------------------
@@ -229,7 +342,9 @@ export async function loadCharacter(
     if (!node) throw new Error(`the character "${model}" has no ${name}`);
     return node.getWorldPosition(new Vector3());
   };
-  const scale = TALL / (joint("head").y * CROWN);
+  // Creatures are made as large as they are; people all as tall as each other.
+  const creature = isCreature(source);
+  const scale = creature ? 1 : TALL / (joint("head").y * CROWN);
   const bones = new Map<string, Bone>();
   const add = (name: string, parent: string | null, x: number, y: number, z: number): Bone => {
     const bone = new Bone();
@@ -239,7 +354,9 @@ export async function loadCharacter(
     if (parent) bones.get(parent)?.add(bone);
     return bone;
   };
-  humanoid.getRawBoneNode("head")?.scale.setScalar(HEAD);
+  humanoid
+    .getRawBoneNode("head")
+    ?.scale.setScalar(creature ? 1 : typeof source !== "string" && source.who ? OWN_HEAD : HEAD);
   const hipsAt = joint("hips");
   const rest = hipsAt.y * scale;
   const hips = add("hips", null, 0, rest, 0);
@@ -273,18 +390,25 @@ export async function loadCharacter(
       JOINTS.flatMap((j) => {
         const node = humanoid.getNormalizedBoneNode(`${side}${finger}${j}`);
         const closed = (side === "right" ? 1 : -1) * (j === "Distal" ? 0.6 : 1.1);
-        return node ? [{ node, closed }] : [];
+        // No two fingers bend alike: the hand opens from the first to the last.
+        const lag = 1 - FINGERS.indexOf(finger) * 0.09;
+        return node ? [{ node, closed, side, lag }] : [];
       }),
     ),
   );
-  let stretched = -1;
+  const stretched = { right: -1, left: -1 };
   /** The hands are closed around what they hold, or stretched with a slight curl. */
-  function open(k: number): void {
-    if (Math.abs(k - stretched) < 0.01) return;
-    stretched = k;
-    for (const { node, closed } of fingers) node.rotation.z = closed * (1 - 0.88 * k);
+  function open(right: number, left: number): void {
+    const wanted = { right, left };
+    for (const hand of ["right", "left"] as const) {
+      const k = wanted[hand];
+      if (Math.abs(k - stretched[hand]) < 0.01) continue;
+      stretched[hand] = k;
+      for (const { node, closed, side, lag } of fingers)
+        if (side === hand) node.rotation.z = closed * (1 - 0.88 * k * lag);
+    }
   }
-  open(0);
+  open(0, 0);
 
   // --- each frame ----------------------------------------------------------------------
   const links = BONES.map(([name, own]) => ({
@@ -305,7 +429,7 @@ export async function loadCharacter(
     rest,
     grip: GRIP,
     open,
-    sync(seconds, shut) {
+    sync(seconds, shut, mood) {
       for (const { from, to, arm, upper } of links) {
         to.quaternion.copy(from.quaternion);
         if (!arm) continue;
@@ -314,9 +438,9 @@ export async function loadCharacter(
       }
       blink -= seconds;
       if (blink < 0) blink = 2 + Math.random() * 4;
-      const closed = shut || blink < 0.12;
+      const closed = shut || (!lidless && blink < 0.12);
       vrm.expressionManager?.setValue("blink", closed ? 1 : 0);
-      for (const lid of lids) lid.mesh.visible = lid.shut === closed;
+      show(shut, closed, mood);
       vrm.humanoid.update();
       vrm.expressionManager?.update();
       root.updateWorldMatrix(true, true);
@@ -327,17 +451,58 @@ export async function loadCharacter(
       seen.copy(here);
       if (seconds > 0) vrm.springBoneManager?.update(Math.min(seconds, 0.05));
     },
-    dispose() {
-      for (const skin of skins) {
-        (skin as MeshToonMaterial).map?.dispose();
-        skin.dispose();
-      }
-      materials.body.dispose();
-      materials.line.dispose();
-      root.traverse((o) => {
-        if (o instanceof SkinnedMesh) o.skeleton.dispose();
-        if (o instanceof Mesh) (o.geometry as BufferGeometry).dispose();
-      });
+    dispose: () => clear(root, skins, materials),
+  };
+}
+
+function clear(root: Object3D, skins: readonly Material[], materials: FigureMaterials): void {
+  for (const skin of skins) {
+    (skin as MeshToonMaterial).map?.dispose();
+    skin.dispose();
+  }
+  materials.body.dispose();
+  materials.line.dispose();
+  materials.rim.dispose();
+  root.traverse((o) => {
+    if (o instanceof SkinnedMesh) o.skeleton.dispose();
+    if (o instanceof Mesh) (o.geometry as BufferGeometry).dispose();
+  });
+}
+
+/** A beast's bones have the names that its poses turn: they are the figure's own. */
+function beast(
+  scene: Object3D,
+  springs: VRMSpringBoneManager | null,
+  skins: readonly Material[],
+  materials: FigureMaterials,
+  lidless: boolean,
+  show: (shut: boolean, blinks: boolean, mood: Mood | null) => void,
+): Rig {
+  const bones = new Map<string, Bone>();
+  scene.traverse((o) => {
+    if (o instanceof Bone) bones.set(o.name, o);
+  });
+  const first = [...bones.values()].find((b) => !(b.parent instanceof Bone));
+  if (!first) throw new Error("the beast has no bones");
+  const root = new Group();
+  // The figure looks for the bone that carries the rest in the first place.
+  root.add(first, scene);
+  let blink = 2 + Math.random() * 3;
+  let settled = false;
+  return {
+    root,
+    bones,
+    materials,
+    rest: first.position.y,
+    sync(seconds, shut, mood) {
+      blink -= seconds;
+      if (blink < 0) blink = 3 + Math.random() * 5;
+      show(shut, !lidless && blink < 0.12, mood);
+      root.updateWorldMatrix(true, true);
+      if (!settled) springs?.reset();
+      settled = true;
+      if (seconds > 0) springs?.update(Math.min(seconds, 0.05));
     },
+    dispose: () => clear(root, skins, materials),
   };
 }

@@ -17,7 +17,8 @@ import {
   type WebGLProgramParametersWithUniforms,
 } from "three";
 import type { Hex } from "@dungeonsurge/core";
-import { lampShader, type Shaft } from "./lamplight.ts";
+import { celLine, celShader, createGlow, type CelKind, type Glow } from "./cel.ts";
+import { keepDarks, lampShader, type Shaft } from "./lamplight.ts";
 import { createMurk, MURK, type Murk } from "./murk.ts";
 import { FIGURE_TURN } from "./turns.ts";
 
@@ -34,21 +35,29 @@ export interface FogField {
   patch<M extends Material>(material: M, extras?: FigureShade): M;
 }
 
-/** Per-figure uniforms: a colour laid over it (a hit), how see-through it is, its outline's width. */
+/** Per figure: how see-through it is, and what is painted. */
 export interface FigureShade {
-  tint: IUniform<Vector4>;
   fade: IUniform<number>;
   /** Pushes the surface out along its normals: the dark hull that outlines a figure. */
-  outline?: number;
+  outline?: boolean;
+  /** A second hull behind the first, for the edge round somebody struck: its colour, and how thick it is. */
+  edge?: IUniform<Vector4>;
+  /** 1: all of it is in its light tone. */
+  flat?: IUniform<number>;
+  /** 0: what shines by itself (eyes) has gone out. */
+  lit?: IUniform<number>;
+  /** Cel shading for this kind of painted surface (cel.ts), or its outline. */
+  cel: CelKind;
 }
 
 /** Values glide at this rate per second. */
 const GLIDE = 7;
 
-/** From this much light on, times its own colour, a figure hardly gets any brighter (GLSL). */
-const BRIGHTEST = "1.5";
-
-export function createFogField(shaft: Shaft, murk: Murk = createMurk()): FogField {
+export function createFogField(
+  shaft: Shaft,
+  murk: Murk = createMurk(),
+  glow: Glow = createGlow(),
+): FogField {
   let data = new Uint8Array(4);
   let shown = new Float32Array(2);
   let wanted = new Float32Array(2);
@@ -112,14 +121,21 @@ export function createFogField(shaft: Shaft, murk: Murk = createMurk()): FogFiel
       uFogOn.value = on ? 1 : 0;
     },
     patch(material, extras) {
-      const outline = extras?.outline;
+      const outline = extras?.outline ?? false;
+      const edge = extras?.edge;
+      const cel = extras?.cel;
       if (extras) material.userData.turn = FIGURE_TURN;
       material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
         Object.assign(shader.uniforms, { uFog, uFogOn, uFogGrid, uMemory });
         Object.assign(shader.uniforms, { uMurkView: murk.view, uMurkMiddle: murk.middle });
         const place = !extras && material instanceof MeshLambertMaterial;
         if (place) lampShader(shader, shaft);
-        if (extras) Object.assign(shader.uniforms, { uTint: extras.tint, uFade: extras.fade });
+        if (extras) Object.assign(shader.uniforms, { uFade: extras.fade });
+        if (extras) {
+          shader.uniforms.uFlat = extras.flat ?? { value: 0 };
+          shader.uniforms.uLit = extras.lit ?? { value: 1 };
+        }
+        if (edge) shader.uniforms.uEdge = edge;
         shader.vertexShader = shader.vertexShader
           .replace(
             "#include <common>",
@@ -127,13 +143,14 @@ export function createFogField(shaft: Shaft, murk: Murk = createMurk()): FogFiel
             varying vec2 vGround;
             varying float vHigh;
             ${extras ? "attribute float glow; varying float vGlow;" : ""}
-            ${outline !== undefined ? "attribute vec3 hull;" : ""}`,
+            ${outline ? "attribute vec3 hull;" : ""}
+            ${edge ? "uniform vec4 uEdge;" : ""}`,
           )
           .replace(
             "#include <begin_vertex>",
             `#include <begin_vertex>
             ${extras ? "vGlow = glow;" : ""}
-            ${outline !== undefined ? `transformed += hull * ${outline.toFixed(4)};` : ""}`,
+            ${outline && cel ? celLine(cel, edge ? "(1.0 + uEdge.w)" : "1.0") : ""}`,
           )
           .replace(
             "#include <project_vertex>",
@@ -146,8 +163,20 @@ export function createFogField(shaft: Shaft, murk: Murk = createMurk()): FogFiel
               ground = modelMatrix * ground;
               vGround = ground.xz;
               vHigh = ground.y;
+              ${
+                edge
+                  ? `// Set back, so that only what sticks out all round shows; not into the floor.
+              vec4 back = projectionMatrix * vec4(mvPosition.xyz - vec3(0.0, 0.0, min(0.3, max(0.0, vHigh))), 1.0);
+              gl_Position.z = back.z / back.w * gl_Position.w;`
+                  : ""
+              }
             }`,
           );
+        if (cel && !outline) {
+          Object.assign(shader.uniforms, glow);
+          celShader(shader, cel);
+          shader.fragmentShader = keepDarks(shader.fragmentShader, 0.6);
+        }
         shader.fragmentShader = shader.fragmentShader
           .replace(
             "#include <common>",
@@ -159,7 +188,8 @@ export function createFogField(shaft: Shaft, murk: Murk = createMurk()): FogFiel
             uniform vec4 uFogGrid;
             uniform vec3 uMemory;
             ${MURK}
-            ${extras ? "uniform vec4 uTint; uniform float uFade; varying float vGlow;" : ""}`,
+            ${extras ? "uniform float uFade; varying float vGlow; uniform float uFlat; uniform float uLit;" : ""}
+            ${edge ? "uniform vec4 uEdge;" : ""}`,
           )
           .replace(
             "#include <clipping_planes_fragment>",
@@ -177,19 +207,8 @@ export function createFogField(shaft: Shaft, murk: Murk = createMurk()): FogFiel
           )
           .replace(
             "#include <opaque_fragment>",
-            `${
-              extras && outline === undefined
-                ? `{
-              // Next to a fire the light is held back, or pale clothes and skin would bleach.
-              vec3 lit = outgoingLight / max(diffuseColor.rgb, vec3(0.06));
-              float most = max(lit.r, max(lit.g, lit.b));
-              if (most > ${BRIGHTEST}) outgoingLight *= (${BRIGHTEST} + (most - ${BRIGHTEST}) * 0.12) / most;
-            }
-            outgoingLight += diffuseColor.rgb * vGlow * 2.2;
-            outgoingLight += diffuseColor.rgb * pow(1.0 - clamp(normal.z, 0.0, 1.0), 3.0) * 0.35;`
-                : ""
-            }
-            ${extras ? "outgoingLight = mix(outgoingLight, uTint.rgb, uTint.a);" : ""}
+            `${extras && !outline ? "outgoingLight *= mix(1.0, mix(0.07, 1.0, uLit), min(1.0, vGlow * 2.0)); outgoingLight += diffuseColor.rgb * vGlow * 2.2 * uLit;" : ""}
+            ${edge ? "outgoingLight = uEdge.rgb;" : ""}
             if (uFogOn > 0.5) {
               float r = vGround.y / 1.5;
               float q = vGround.x / 1.7320508 - r * 0.5;
@@ -202,7 +221,7 @@ export function createFogField(shaft: Shaft, murk: Murk = createMurk()): FogFiel
             #include <opaque_fragment>`,
           );
       };
-      const key = `ds-${extras ? "figure" : "place"}-${outline ?? "surface"}`;
+      const key = `ds-${extras ? "figure" : "place"}-${edge ? "edge" : outline ? "line" : "surface"}-${cel ?? ""}`;
       material.customProgramCacheKey = () => key;
       return material;
     },

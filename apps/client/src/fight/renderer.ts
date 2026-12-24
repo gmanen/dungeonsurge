@@ -7,22 +7,36 @@
 import { indexContent, type CharacterBuild, type Content } from "@dungeonsurge/content";
 import {
   hasStatusFlag,
+  hexKey,
   type CombatEvent,
   type CombatState,
   type Unit,
   type UnitId,
 } from "@dungeonsurge/core";
+import { Color, Vector3 } from "three";
 import { statusName } from "../describe.ts";
 import { unitLabels, unitPart, type UnitLabel } from "../labels.ts";
-import type { Point } from "../layout.ts";
+import { pixelToHex, type Point } from "../layout.ts";
 import { characterFigure, monsterFigure, type FigureSpec } from "../scene/appearance.ts";
+import type { Tones } from "../scene/cutouts.ts";
 import type { Figure } from "../scene/figure.ts";
-import { figureAt, toPixels, UNIT, viewToWorld, WORLD_HEX, worldToView } from "../scene/iso.ts";
+import {
+  AWAY,
+  figureAt,
+  toPixels,
+  UNIT,
+  viewToWorld,
+  WORLD_HEX,
+  worldToView,
+} from "../scene/iso.ts";
 import { createGroundPen, type GroundPen } from "../scene/pen.ts";
 import type { Gesture } from "../scene/pose.ts";
+import type { Place } from "../scene/spells.ts";
 import { createStage, type Stage } from "../scene/stage.ts";
+import { MENDED, PALE } from "../scene/struck.ts";
 import { colorNumber, formatNumber } from "../text.ts";
 import { damageColor, hpColor, THEME, tokenColors } from "../theme.ts";
+import { createReached } from "./reached.ts";
 
 export interface FightModel {
   content: Content;
@@ -56,6 +70,49 @@ export interface Windup {
   skill: boolean;
   /** 0 to 1: how far along. */
   t: number;
+  /** A long spell: shown as it gathers. */
+  long?: {
+    /** Seconds until it hits. */
+    left: number;
+    /** Where it will fall, once that no longer changes, and how far round (world pixels). */
+    spot: Point | null;
+    radius: number;
+    /** The kind of magic (looks.json). */
+    look: string | undefined;
+  };
+}
+
+/** What somebody was struck with. */
+export interface StruckWith {
+  heavy: boolean;
+  /** The kind of magic, if it was magic. */
+  magic?: string;
+  /** Seconds until what was shot at them arrives: until then nothing shows. */
+  flight?: number;
+  /** Not a blow: a status that hurts. Only its number shows. */
+  lasting?: boolean;
+}
+
+/** How a blow is drawn. */
+export interface BlowStyle {
+  look: string | undefined;
+  heavy: boolean;
+  /** Not the player's own: smaller. */
+  quiet: boolean;
+  /** A monster's. */
+  rough?: boolean;
+}
+
+/** How something shot is drawn. */
+export interface ShotStyle {
+  look: string | undefined;
+  arrow: boolean;
+  /** Next to an ordinary spell (1). */
+  size: number;
+  /** Whom it strikes. */
+  hit: UnitId | undefined;
+  /** It does not fly: it is there at once, all the way, and strikes all of these. */
+  through?: readonly UnitId[] | undefined;
 }
 
 /** The view is over a point of the world. */
@@ -98,13 +155,26 @@ export interface FightRenderer {
   /** A unit's figure makes a movement once, in its own time or in `seconds`. */
   gesture(id: UnitId, gesture: Gesture, seconds?: number): void;
   /** An arrow or a bolt of light flies between two points. */
-  shoot(from: Point, to: Point, arrow: boolean): void;
-  /** The ground bursts within `radius` of a point. */
-  blast(at: Point, radius: number, color: number): void;
-  /** A floating text over a unit. */
-  say(id: UnitId, text: string, color: number, scale?: number): void;
-  /** Plays back what an event did to somebody: numbers over their head, a flash, a flinch. */
-  animate(event: CombatEvent): void;
+  shoot(from: UnitId, to: Point, shot: ShotStyle): number;
+  /** Jaws close on somebody. */
+  bite(on: UnitId, style: BlowStyle): void;
+  /** Somebody is healed, blessed or, with `closes`, guarded. */
+  aid(on: UnitId, look: string | undefined, quiet: boolean, closes: boolean): void;
+  /** The ground bursts within `radius` of a point; whoever did it stands at `from`. */
+  blast(at: Point, from: Point, radius: number, look: string | undefined, quiet: boolean): void;
+  /** A blade sweeps round `at`, `reach` (world pixels) far. */
+  sweep(at: Placed, reach: number, degrees: number, style: BlowStyle): void;
+  /** A blow lands on somebody. */
+  star(on: UnitId, style: BlowStyle): void;
+  /** Whoever casts a long spell was struck. */
+  setBack(id: UnitId): void;
+  /** A floating text over a unit, or `beside` its head (1: to the right). */
+  say(id: UnitId, text: string, color: number, scale?: number, beside?: 1 | -1 | 0): void;
+  /**
+   * Plays back what an event did to somebody: numbers over their head, a flash, a flinch.
+   * `wait`: how long its number holds back, in seconds. `blow`: what they were struck with.
+   */
+  animate(event: CombatEvent, wait: number, blow?: StruckWith): void;
   /** Calls `draw` once per frame, before the frame is drawn. Returns the function that stops it. */
   onFrame(draw: (deltaMs: number) => void): () => void;
 }
@@ -124,27 +194,21 @@ interface Token {
   head: number;
 }
 
-/** Something in the air between two units. */
-interface Shot {
-  from: Point;
-  to: Point;
-  /** Seconds. */
-  age: number;
-  life: number;
-  color: number;
-  arrow: boolean;
-}
-
 const HIDDEN_FADE = 0.42;
 const size = WORLD_HEX;
 /** HUD levels: bars, then what the screens add, then numbers on top. */
 const LEVEL = { bars: 1, floaters: 6 } as const;
 /** A shot leaves and lands at this height. */
 const CHEST = size * 1.15;
-/** Scene units a second. */
-const SHOT_SPEED = 13;
+/** Hits on one figure within this many seconds show as one number. */
+const TOGETHER = 0.2;
 /** How long a number rises over a head, in milliseconds. */
 const FLOATER_MS = 1100;
+/** A word rises this far, in pixels at normal size, and is out of the next one's way after so long. */
+const WORD_RISE = 34;
+const WORD_CLEARS = 300;
+/** The one word that takes the place of all others. */
+const DOWN = "down";
 /** Motes a burning or frozen place gives off in a second. */
 const MOTES = 9;
 /** Text over the scene keeps to these sizes whatever the zoom. */
@@ -156,6 +220,7 @@ export async function createFightRenderer(content: Content): Promise<FightRender
 
   /** On the ground, from the floor up. */
   const grounds = createGroundPen(0.03, 1);
+  const reached = createReached();
   const under = createGroundPen(0.04, 2);
   const flashes = createGroundPen(0.045, 3);
   const rings = createGroundPen(0.05, 4);
@@ -170,9 +235,10 @@ export async function createFightRenderer(content: Content): Promise<FightRender
   let labels = new Map<UnitId, UnitLabel>();
   const tokens = new Map<UnitId, Token>();
   let anims: Anim[] = [];
-  let shots: Shot[] = [];
-  /** Recent floating texts per unit, so that they stack instead of overlapping. */
-  const stacks = new Map<UnitId, { time: number; count: number }>();
+  /** Floating texts over each unit, so that they stack instead of overlapping: by how many places each has to move up, and has. */
+  const stacks = new Map<string, Array<{ up: number; shown: number; start: number }>>();
+  /** The words drawn over heads this frame. */
+  let words: Array<{ x: number; y: number; wide: number }> = [];
   let observer: ResizeObserver | null = null;
 
   // --- places ---------------------------------------------------------------
@@ -206,6 +272,37 @@ export async function createFightRenderer(content: Content): Promise<FightRender
     return tokens.get(figureAt(view, at, standing) ?? "");
   }
 
+  // --- kinds of magic --------------------------------------------------------
+
+  const hand = new Vector3();
+  const inks = new Map<string, Tones>();
+  const lookOf = (content: Content, id: string | undefined) => {
+    const { looks } = indexContent(content);
+    return looks.get(id ?? "") ?? looks.get("steel") ?? content.looks[0]!;
+  };
+  function tonesOf(content: Content, id: string | undefined): Tones {
+    const { core, color, edge } = lookOf(content, id);
+    const key = core + color + edge;
+    let tones = inks.get(key);
+    if (!tones)
+      inks.set(
+        key,
+        (tones = { core: new Color(core), color: new Color(color), edge: new Color(edge) }),
+      );
+    return tones;
+  }
+  /** Where there is floor in a fight. */
+  let floor: { of: readonly string[]; keys: Set<string> } | null = null;
+  const openIn = (m: FightModel | null) => {
+    const of = m?.combat.arena.floor;
+    if (of && floor?.of !== of) floor = { of, keys: new Set(of) };
+    return ([x, z]: readonly [number, number]): boolean =>
+      !of || floor!.keys.has(hexKey(pixelToHex(x * size, z * size, size)));
+  };
+  /** The rings of a long spell are arcane, whatever it calls down. */
+  const ringsOf = (content: Content): string | undefined =>
+    content.looks.find((l) => l.shape === "crescents")?.id;
+
   // --- figures ---------------------------------------------------------------
 
   function look(m: FightModel, unit: Unit): FigureSpec {
@@ -228,15 +325,32 @@ export async function createFightRenderer(content: Content): Promise<FightRender
       token.figure = null;
       return;
     }
+    const down = unit.downed && !arriving.has(unit.id);
     token.figure = stage.figure(m.figures?.get(unit.id) ?? `unit:${unit.id}`, token.spec, {
       ...placed,
       windup: windups.get(unit.id) ?? null,
       guard: true,
-      down: unit.downed,
+      down,
       stunned: hasStatusFlag(unit, "stun"),
       fade: hasStatusFlag(unit, "hidden") && !unit.downed ? HIDDEN_FADE : 1,
     });
-    if (unit.downed) return;
+    if (down) return;
+    const long = windups.get(unit.id)?.long;
+    const palm = long && token.figure.magic(hand);
+    if (long && palm) {
+      const tones = tonesOf(m.content, long.look);
+      stage.spells.gather(unit.id, {
+        at: [palm.x, palm.y, palm.z],
+        feet: [placed.x / size, placed.y / size],
+        t: windups.get(unit.id)!.t,
+        left: long.left,
+        spot: long.spot && [long.spot.x / size, long.spot.y / size],
+        radius: long.radius / size,
+        open: openIn(m),
+        tones,
+        rings: tonesOf(m.content, ringsOf(m.content)),
+      });
+    }
 
     // Whose side it is on: a ring under its feet, with a beak where it looks.
     const part = unitPart(unit);
@@ -276,14 +390,14 @@ export async function createFightRenderer(content: Content): Promise<FightRender
     const width = 34 * k;
     const height = Math.max(4, 4.5 * k);
     const y = head.y - 8 * k;
-    const ratio = unit.hp / unit.maxHp;
+    const ratio = Math.min(1, (unit.hp + (arriving.get(unit.id) ?? 0)) / unit.maxHp);
     const tag = labels.get(unit.id)?.tag ?? "";
     const statuses = indexContent(m.content).statuses;
     const shown = unit.statuses.slice(0, 6);
     const dot = 6 * k;
     token.head = 10 * k + (shown.length > 0 ? dot * 2 + 3 : 0);
     hud.add(LEVEL.bars, (pen) => {
-      pen.bar({ x: head.x, y }, width, height, ratio, hpColor(ratio));
+      pen.bar({ x: head.x, y }, width, height, ratio, hpColor(ratio, unit.team));
       const middle = y + height / 2;
       if (unit.tags.includes("elite"))
         pen.star({ x: head.x - width / 2 - 8 * k, y: middle }, 6 * k, THEME.elite);
@@ -310,8 +424,7 @@ export async function createFightRenderer(content: Content): Promise<FightRender
       const color = colorNumber(terrains.get(ground.ground)?.color, 0x999999);
       const at = toPixels(ground.at);
       const radius = ground.radius * UNIT;
-      grounds.disc(at, radius, { color, alpha: 0.32 });
-      grounds.ring(at, radius, 2.5, { color, alpha: 0.85 });
+      reached.draw(grounds, m.content, m.combat.arena, at, radius, color);
       if (Math.random() > seconds * MOTES * stage.timeScale) continue;
       const angle = Math.random() * Math.PI * 2;
       const away = radius * Math.sqrt(Math.random());
@@ -332,43 +445,160 @@ export async function createFightRenderer(content: Content): Promise<FightRender
     anims.push({ start: performance.now(), duration, update });
   }
 
-  /** Text that rises over a unit and fades. Texts on the same unit stack upwards, a few at most. */
-  function say(id: UnitId, text: string, color: number, scale = 1): void {
+  /**
+   * Text that rises over a unit and fades: words above its head, numbers `beside` it (1: to the
+   * right), so that its face stays free, or in a crowd over its health bar (0). Numbers stack
+   * upwards; words come one at a time, each once the one before has risen out of its way.
+   */
+  function say(id: UnitId, text: string, color: number, scale = 1, beside?: 1 | -1 | 0): void {
     const token = tokens.get(id);
     if (!token?.figure) return;
-    const time = performance.now();
-    const stack = stacks.get(id);
-    const slot = stack && time - stack.time < FLOATER_MS * 0.6 ? (stack.count + 1) % 5 : 0;
-    stacks.set(id, { time, count: slot });
+    const word = beside === undefined;
+    const pile = stacks.get(`${id}${beside}`) ?? [];
+    stacks.set(`${id}${beside}`, pile);
+    const now = performance.now();
+    const own = { up: 0, shown: 0, start: now };
+    if (!word) {
+      // The newest is the lowest; those before it move up to make room.
+      for (const text of pile) text.up += 1;
+    } else if (text === DOWN) pile.length = 0;
+    else own.start = Math.max(now, (pile.at(-1)?.start ?? -Infinity) + WORD_CLEARS);
+    pile.push(own);
     const { height } = token.figure;
-    addAnim(FLOATER_MS, (t) => {
+    addAnim(own.start - now + FLOATER_MS, () => {
+      const t = Math.min(1, (performance.now() - own.start) / FLOATER_MS);
+      // Not yet its turn, or "down" took its place.
+      if (t < 0 || !pile.includes(own)) return;
       const k = textScale(view.zoom);
-      const p = worldToView(view, token.at, height * 0.8);
-      const y = p.y - slot * 16 * k - 24 * k * (1 - (1 - t) * (1 - t));
+      const p = worldToView(view, token.at, height * (beside ? 0.78 : 1));
+      const x = p.x + (beside ?? 0) * (31 + 4.5 * scale * text.length) * k;
+      const above = beside ? 0 : token.head + 16 * k;
+      own.shown += (own.up - own.shown) * 0.35;
+      if (t >= 1) pile.splice(pile.indexOf(own), 1);
+      const rise = (word ? WORD_RISE : 14) * (1 - (1 - t) * (1 - t));
+      let y = p.y - above - (own.shown * 19 + rise) * k;
+      if (!beside) {
+        // Over somebody who stands close by there may be another one: this one goes above it.
+        const wide = 4.6 * scale * k * text.length;
+        for (const w of [...words].sort((a, b) => b.y - a.y))
+          if (Math.abs(w.x - x) < w.wide + wide && Math.abs(w.y - y) < 17 * k) y = w.y - 17 * k;
+        words.push({ x, y, wide });
+      }
       const alpha = t < 0.65 ? 1 : 1 - (t - 0.65) / 0.35;
       hud.add(LEVEL.floaters, (pen) =>
-        pen.text(text, { x: p.x, y }, { size: 15 * scale * k, color, weight: 800, halo: 4, alpha }),
+        pen.text(text, { x, y }, { size: 15 * scale * k, color, weight: 800, halo: 4, alpha }),
       );
     });
   }
 
-  function flash(id: UnitId, color: number): void {
-    tokens.get(id)?.figure?.flash(color, 0.26);
+  /**
+   * Where a number about somebody goes: beside them, away from whoever stands nearest on the
+   * screen, or over them (0) when there is somebody on both sides.
+   */
+  function sideOf(id: UnitId): 1 | -1 | 0 {
+    const at = tokens.get(id)?.at;
+    if (!at) return 1;
+    const here = worldToView(view, at, 0);
+    const k = textScale(view.zoom);
+    let nearest = Infinity;
+    let side: 1 | -1 = 1;
+    const taken = new Set<number>();
+    for (const [other, token] of tokens) {
+      if (other === id || !token.figure) continue;
+      const p = worldToView(view, token.at, 0);
+      const [dx, dy] = [p.x - here.x, p.y - here.y];
+      const far = Math.hypot(dx, dy);
+      const toward = dx > 0 ? 1 : -1;
+      if (far < nearest) {
+        nearest = far;
+        side = toward > 0 ? -1 : 1;
+      }
+      if (Math.abs(dx) > 14 * k && Math.abs(dx) < 68 * k && Math.abs(dy) < 42 * k)
+        taken.add(toward);
+    }
+    if (!taken.has(side)) return side;
+    return taken.has(-side) ? 0 : (-side as 1 | -1);
   }
 
-  function animate(event: CombatEvent): void {
+  /** Before somebody's chest, on the side the camera sees. */
+  function chestOf(id: UnitId): Place | null {
+    const token = tokens.get(id);
+    if (!token?.figure) return null;
+    const { x, y } = token.at;
+    const high = (token.figure.height / size) * 0.58;
+    return [x / size - AWAY.x * 0.45, high, y / size - AWAY.y * 0.45];
+  }
+
+  /** What was shot at somebody and has not arrived: they still have that health. */
+  const arriving = new Map<UnitId, number>();
+
+  /** What each one lost in the last moment, shown as one number once the blow itself has been seen. */
+  const tallies = new Map<UnitId, { amount: number; most: number; color: number; down: boolean }>();
+
+  /** Adds to a tally; the first one opens it for `wait` seconds, or long enough for quick blows to add up. */
+  function tally(id: UnitId, wait: number) {
+    let sum = tallies.get(id);
+    if (!sum) {
+      const opened = (sum = {
+        amount: 0,
+        most: 0,
+        color: 0,
+        down: false,
+      });
+      tallies.set(id, opened);
+      addAnim(Math.max(wait, TOGETHER) * 1000, (t) => {
+        if (t < 1) return;
+        tallies.delete(id);
+        const { amount, color } = opened;
+        if (amount > 0) say(id, `-${formatNumber(amount)}`, color, 1.25, sideOf(id));
+        if (opened.down) say(id, DOWN, THEME.down);
+      });
+    }
+    return sum;
+  }
+
+  function animate(event: CombatEvent, wait: number, blow?: StruckWith): void {
     switch (event.type) {
-      case "damaged":
-        say(event.unit, `-${formatNumber(event.amount)}`, damageColor(event.kind), 1.25);
-        flash(event.unit, 0xff5040);
-        tokens.get(event.unit)?.figure?.play("hit");
+      case "damaged": {
+        const sum = tally(event.unit, wait);
+        sum.amount += event.amount;
+        if (event.amount > sum.most) {
+          sum.most = event.amount;
+          sum.color = damageColor(event.kind);
+        }
+        const { magic, heavy = false, flight = 0, lasting } = blow ?? {};
+        if (lasting) return;
+        const { unit, amount, source } = event;
+        const land = () => {
+          const [on, by] = [positions.get(unit), source && positions.get(source)];
+          const figure = tokens.get(unit)?.figure;
+          figure?.struck({
+            color: magic ? colorNumber(lookOf(model?.content ?? content, magic).core, PALE) : PALE,
+            heavy,
+            from: on && by && source !== unit ? Math.atan2(by.y - on.y, by.x - on.x) : undefined,
+            own: model?.combat.units[unit]?.role === "leader",
+          });
+          figure?.play("hit");
+        };
+        if (flight <= 0) return land();
+        arriving.set(unit, (arriving.get(unit) ?? 0) + amount);
+        addAnim(flight * 1000, (t) => {
+          if (t < 1) return;
+          const left = (arriving.get(unit) ?? 0) - amount;
+          if (left > 0) arriving.set(unit, left);
+          else arriving.delete(unit);
+          land();
+        });
         return;
+      }
       case "healed":
-        say(event.unit, `+${formatNumber(event.amount)}`, THEME.heal, 1.25);
-        flash(event.unit, THEME.heal);
+        say(event.unit, `+${formatNumber(event.amount)}`, THEME.heal, 1.25, sideOf(event.unit));
+        tokens
+          .get(event.unit)
+          ?.figure?.struck({ color: MENDED, heavy: false, own: false, healed: true });
         return;
       case "downed":
-        say(event.unit, "down", THEME.down);
+        tally(event.unit, wait).down = true;
         return;
       case "paidOff": {
         // Shown on whoever carried the setup (D28).
@@ -394,40 +624,6 @@ export async function createFightRenderer(content: Content): Promise<FightRender
     }
   }
 
-  function moveShots(seconds: number): void {
-    const flying = shots;
-    shots = [];
-    for (const shot of flying) {
-      const before = shot.age / shot.life;
-      shot.age += seconds;
-      const after = Math.min(1, shot.age / shot.life);
-      const point = (t: number) =>
-        toScene(
-          {
-            x: shot.from.x + (shot.to.x - shot.from.x) * t,
-            y: shot.from.y + (shot.to.y - shot.from.y) * t,
-          },
-          CHEST,
-        );
-      const steps = 7;
-      for (let i = 1; i <= steps; i++)
-        stage.particles.add({
-          ...point(before + ((after - before) * i) / steps),
-          life: shot.arrow ? 0.12 : 0.3,
-          size: shot.arrow ? 0.12 : 0.42,
-          end: 0.1,
-          color: shot.color,
-          alpha: 0.9,
-        });
-      if (after < 1) shots.push(shot);
-      else if (!shot.arrow) {
-        const end = point(1);
-        stage.particles.burst(end, 14, { speed: 1.6, life: 0.4, size: 0.28, color: shot.color });
-        stage.glow([end.x, end.y, end.z], shot.color, 2.2, 0.35);
-      }
-    }
-  }
-
   // --- frame ----------------------------------------------------------------
 
   stage.lastly((deltaMs) => {
@@ -442,13 +638,13 @@ export async function createFightRenderer(content: Content): Promise<FightRender
     }
     const time = performance.now();
     const running = anims;
+    words = [];
     anims = [];
     for (const anim of running) {
       const t = Math.min(1, (time - anim.start) / anim.duration);
       anim.update(t);
       if (t < 1) anims.push(anim);
     }
-    moveShots(seconds * stage.timeScale);
     for (const pen of pens) pen.flush();
   });
 
@@ -475,7 +671,9 @@ export async function createFightRenderer(content: Content): Promise<FightRender
       } else {
         tokens.clear();
         stacks.clear();
-        shots = [];
+        tallies.clear();
+        anims = [];
+        arriving.clear();
         positions = new Map();
         windups = new Map();
         under.clear();
@@ -521,36 +719,88 @@ export async function createFightRenderer(content: Content): Promise<FightRender
     stage,
     gesture: (id, gesture, seconds) => tokens.get(id)?.figure?.play(gesture, seconds),
 
-    shoot(from, to, arrow) {
-      const far = Math.hypot(to.x - from.x, to.y - from.y) / size;
-      const life = Math.max(0.08, far / SHOT_SPEED);
-      shots.push({ from, to, age: 0, life, color: arrow ? 0xfff0c8 : 0x9fc4ff, arrow });
+    shoot(from, to, { look, arrow, size: bulk, hit, through }) {
+      const token = tokens.get(from);
+      if (!token?.figure) return 0;
+      const content_ = model?.content ?? content;
+      const { x, y } = token.at;
+      const angle = Math.atan2(to.y - y, to.x - x);
+      const far = Math.hypot(to.x - x, to.y - y) / size;
+      // It leaves in front of whoever shoots, and lands on the near side.
+      const start = Math.min(0.75, far * 0.3);
+      const stop = Math.max(start + 0.1, far - (hit ? 0.3 : 0));
+      const at = (d: number): Place => [
+        x / size + Math.cos(angle) * d,
+        CHEST / size,
+        y / size + Math.sin(angle) * d,
+      ];
+      if (through) {
+        const tones = tonesOf(content_, look);
+        stage.spells.strike(at(start), at(far), tones, bulk < 1);
+        for (const id of through) {
+          const chest = chestOf(id);
+          if (chest) stage.spells.star(chest, { tones, heavy: true, quiet: bulk < 1 });
+        }
+        return 0;
+      }
+      const [speed, longest] = arrow ? [42, 0.2] : [26, 0.3];
+      const life = Math.max(0.07, Math.min(longest, (stop - start) / speed));
+      const kind = lookOf(content_, look);
+      stage.spells.shoot({
+        from: at(start),
+        to: at(stop),
+        life,
+        tones: tonesOf(content_, look),
+        shape: arrow ? "arrow" : kind.shape,
+        size: bulk,
+        hits: hit !== undefined,
+      });
+      return life;
     },
 
-    blast(at, radius, color) {
-      const sparks = 60;
-      for (let i = 0; i < sparks; i++) {
-        const angle = (i / sparks) * Math.PI * 2 * 7;
-        const away = radius * Math.sqrt((i + 0.5) / sparks);
-        const from = { x: at.x + Math.cos(angle) * away, y: at.y + Math.sin(angle) * away };
-        stage.particles.burst(toScene(from, 4), 3, {
-          speed: 0.9,
-          up: 4.5,
-          spread: 0.8,
-          life: 0.9,
-          size: 0.5,
-          color,
-          gravity: 3,
-          alpha: 0.9,
-        });
-      }
-      const middle = toScene(at, 30);
-      stage.glow([middle.x, middle.y, middle.z], color, 9, 0.8);
-      addAnim(420, (t) => {
-        const r = radius * Math.min(1, 0.4 + t * 1.8);
-        flashes.disc(at, r, { color, alpha: 0.6 * (1 - t) });
-        flashes.ring(at, r, 6, { color: 0xffffff, alpha: 0.8 * (1 - t) });
+    bite(on, { look, heavy, quiet }) {
+      const at = chestOf(on);
+      const tones = tonesOf(model?.content ?? content, look);
+      if (at) stage.spells.bite(at, { tones, heavy, quiet });
+    },
+
+    aid(on, look, quiet, closes) {
+      const token = tokens.get(on);
+      if (!token?.figure) return;
+      const content_ = model?.content ?? content;
+      stage.spells.aid({
+        feet: () => [token.at.x / size, token.at.y / size],
+        height: token.figure.height / size,
+        shape: lookOf(content_, look).shape,
+        tones: tonesOf(content_, look),
+        quiet,
+        closes,
       });
+    },
+
+    setBack: (id) => stage.spells.setBack(id),
+
+    sweep(at, reach, degrees, { look, ...style }) {
+      const tones = tonesOf(model?.content ?? content, look);
+      const spot = [at.x / size, at.y / size] as const;
+      const half = (degrees * Math.PI) / 360;
+      stage.spells.sweep(spot, at.angle, reach / size, half, { tones, ...style });
+    },
+    star(on, { look, ...style }) {
+      const at = chestOf(on);
+      const tones = tonesOf(model?.content ?? content, look);
+      if (at) stage.spells.star(at, { tones, ...style });
+    },
+
+    blast(at, from, radius, look, quiet) {
+      const content_ = model?.content ?? content;
+      const spot = (p: Point): [number, number] => [p.x / size, p.y / size];
+      const kind = { shape: lookOf(content_, look).shape, tones: tonesOf(content_, look) };
+      const floored = openIn(model);
+      const seen = model && reached.from(content_, model.combat.arena, at, radius);
+      const open = (p: readonly [number, number]) =>
+        floored(p) && (!seen || seen({ x: p[0] * size, y: p[1] * size }));
+      stage.spells.burst(spot(at), spot(from), radius / size, kind, quiet, open);
     },
 
     say,

@@ -20,11 +20,12 @@ import {
   Uint16BufferAttribute,
   Vector3,
   Vector4,
-  type DataTexture,
   type IUniform,
 } from "three";
+import { CEL, type CelKind } from "./cel.ts";
 import type { FogField } from "./shade.ts";
 import { hullNormals, join, paint, put, type Placement } from "./shapes.ts";
+import type { Mood } from "./models/kit.ts";
 
 /** Colours as "#rrggbb" or a number. */
 export type Paint = string | number;
@@ -35,6 +36,8 @@ export type Weights = (v: Vector3) => ReadonlyArray<readonly [string, number]>;
 export interface PartOptions extends Placement {
   /** Shines by itself, 0 to 1 (eyes, crystals, embers). */
   glow?: number;
+  /** Drawn as metal where the figure is cel shaded (cel.ts). */
+  metal?: boolean;
   /** False: no dark outline (a mouth, an eye). */
   line?: boolean;
   weights?: Weights;
@@ -46,37 +49,82 @@ const ATTRIBUTES = [
   ["color", 3],
   ["glow", 1],
   ["line", 1],
+  ["metal", 1],
 ] as const;
 
-/** Shared by every figure: the cel shading steps and the fog. */
+/** Shared by every figure: the fog. */
 export interface FigureInk {
-  steps: DataTexture;
   fog: FogField;
 }
 
 export interface FigureMaterials {
   body: MeshToonMaterial;
   line: MeshBasicMaterial;
-  tint: IUniform<Vector4>;
   fade: IUniform<number>;
+  /** The edge round it when it is struck: its colour, and how thick. */
+  edge: IUniform<Vector4>;
+  /** 1: all of it is in its light tone. */
+  flat: IUniform<number>;
+  /** 1 while its eyes shine, 0 when it is dead. */
+  lit: IUniform<number>;
+  rim: MeshBasicMaterial;
+  /** What draws that edge, hidden until then. */
+  edges: Mesh[];
 }
 
-const OUTLINE = 0.016;
-
-export function figureMaterials(ink: FigureInk): FigureMaterials {
-  const tint = { value: new Vector4(1, 1, 1, 0) };
-  const fade = { value: 1 };
-  const body = ink.fog.patch(
-    // A little under white, so that torchlight does not bleach pale cloth and skin.
-    new MeshToonMaterial({ vertexColors: true, gradientMap: ink.steps, color: 0xd8d4dc }),
-    { tint, fade },
+/** The paint of that edge, for a mesh whose outline is painted with `line`. */
+export function edgePaint(
+  ink: FigureInk,
+  line: MeshBasicMaterial,
+  { fade, edge }: Pick<FigureMaterials, "fade" | "edge">,
+  cel: CelKind,
+): MeshBasicMaterial {
+  const { map, alphaTest } = line;
+  return ink.fog.patch(
+    new MeshBasicMaterial({ map, alphaTest, side: BackSide, toneMapped: false }),
+    { fade, outline: true, edge, cel },
   );
-  const line = ink.fog.patch(new MeshBasicMaterial({ color: 0x120d12, side: BackSide }), {
-    tint: { value: new Vector4(0, 0, 0, 0) },
+}
+
+/** Hangs that edge, hidden, on the mesh that draws the outline. */
+export function addEdge(line: Mesh, paint: MeshBasicMaterial, edges: Mesh[]): void {
+  let mesh: Mesh;
+  if (line instanceof SkinnedMesh) {
+    const skinned = new SkinnedMesh(line.geometry, paint);
+    skinned.bind(line.skeleton, line.bindMatrix);
+    mesh = skinned;
+  } else mesh = new Mesh(line.geometry, paint);
+  mesh.frustumCulled = line.frustumCulled;
+  mesh.visible = false;
+  line.add(mesh);
+  edges.push(mesh);
+}
+
+export function figureMaterials(ink: FigureInk, cel: CelKind): FigureMaterials {
+  const fade = { value: 1 };
+  const edge = { value: new Vector4(1, 1, 1, 0) };
+  const flat = { value: 0 };
+  const lit = { value: 1 };
+  const body = ink.fog.patch(new MeshToonMaterial({ vertexColors: true }), {
     fade,
-    outline: OUTLINE,
+    flat,
+    lit,
+    cel,
   });
-  return { body, line, tint, fade };
+  const line = ink.fog.patch(
+    new MeshBasicMaterial({
+      vertexColors: true,
+      color: new Color(...CEL[cel].line),
+      side: BackSide,
+    }),
+    {
+      fade,
+      outline: true,
+      cel,
+    },
+  );
+  const rim = edgePaint(ink, line, { fade, edge }, cel);
+  return { body, line, fade, edge, flat, lit, rim, edges: [] };
 }
 
 function dress(geometry: BufferGeometry, color: Paint, options: PartOptions): BufferGeometry {
@@ -91,6 +139,10 @@ function dress(geometry: BufferGeometry, color: Paint, options: PartOptions): Bu
   flat.setAttribute(
     "line",
     new BufferAttribute(new Float32Array(count).fill(options.line === false ? 0 : 1), 1),
+  );
+  flat.setAttribute(
+    "metal",
+    new BufferAttribute(new Float32Array(count).fill(options.metal ? 1 : 0), 1),
   );
   return flat;
 }
@@ -109,8 +161,11 @@ function outlined(geometry: BufferGeometry): Float32Array {
 export class PropBuilder {
   private readonly parts: BufferGeometry[] = [];
 
+  /** `metals`: the colours that are metal wherever they are used. */
+  constructor(private readonly metals: ReadonlySet<Paint> = new Set()) {}
+
   add(geometry: BufferGeometry, color: Paint, options: PartOptions = {}): this {
-    this.parts.push(dress(geometry, color, options));
+    this.parts.push(dress(geometry, color, { metal: this.metals.has(color), ...options }));
     return this;
   }
 
@@ -120,7 +175,9 @@ export class PropBuilder {
     const group = new Group();
     const mesh = new Mesh(geometry, materials.body);
     mesh.castShadow = true;
-    group.add(mesh, new Mesh(geometry, materials.line));
+    const line = new Mesh(geometry, materials.line);
+    addEdge(line, materials.rim, materials.edges);
+    group.add(mesh, line);
     return group;
   }
 }
@@ -133,10 +190,10 @@ export interface Rig {
   rest?: number;
   /** How far down the hand held things sit. */
   grip?: number;
-  /** Stretches the fingers (1) or closes them (0), where it has any. */
-  open?(k: number): void;
-  /** Follows the bones once they are posed (a model from a file). `shut`: eyes closed. */
-  sync?(seconds: number, shut: boolean): void;
+  /** Stretches the fingers of each hand (1) or closes them (0), where it has any. */
+  open?(right: number, left: number): void;
+  /** Follows the bones once they are posed (a model from a file). `shut`: eyes closed; `mood`: what its face shows, if it can. */
+  sync?(seconds: number, shut: boolean, mood: Mood | null): void;
   dispose(): void;
 }
 
@@ -146,6 +203,9 @@ export class RigBuilder {
   private readonly rest = new Map<string, Vector3>();
   private readonly parts: BufferGeometry[] = [];
   private readonly sizes = new Map<string, number>();
+
+  /** `metals`: the colours that are metal wherever they are used. */
+  constructor(private readonly metals: ReadonlySet<Paint> = new Set()) {}
 
   /** Everything added on this bone from now on is drawn at `scale` (a head's size). */
   size(bone: string, scale: number): this {
@@ -168,7 +228,7 @@ export class RigBuilder {
 
   /** A part on a bone, placed in the bone's own space. */
   add(bone: string, geometry: BufferGeometry, color: Paint, options: PartOptions = {}): this {
-    const flat = dress(geometry, color, options);
+    const flat = dress(geometry, color, { metal: this.metals.has(color), ...options });
     const scale = this.sizes.get(bone);
     if (scale !== undefined) flat.scale(scale, scale, scale);
     const position = flat.getAttribute("position");
@@ -196,12 +256,12 @@ export class RigBuilder {
     return this;
   }
 
-  build(ink: FigureInk): Rig {
+  build(ink: FigureInk, cel: CelKind): Rig {
     const joined = join(this.parts, [...ATTRIBUTES, ["skinIndex", 4], ["skinWeight", 4]]);
     const index = joined.getAttribute("skinIndex");
     joined.setAttribute("skinIndex", new Uint16BufferAttribute(Uint16Array.from(index.array), 4));
     joined.setAttribute("hull", new BufferAttribute(outlined(joined), 3));
-    const materials = figureMaterials(ink);
+    const materials = figureMaterials(ink, cel);
     const bones = this.order.map((name) => this.bones.get(name) as Bone);
     const root = new Group();
     root.add(bones[0] as Bone);
@@ -215,6 +275,7 @@ export class RigBuilder {
       mesh.frustumCulled = false;
       root.add(mesh);
     }
+    addEdge(line, materials.rim, materials.edges);
     return {
       root,
       bones: this.bones,
@@ -223,6 +284,7 @@ export class RigBuilder {
         skeleton.dispose();
         materials.body.dispose();
         materials.line.dispose();
+        materials.rim.dispose();
         root.traverse((o: Object3D) => {
           if (o instanceof Mesh) (o.geometry as BufferGeometry).dispose();
         });

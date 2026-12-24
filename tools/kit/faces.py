@@ -14,13 +14,55 @@ PX = 1400 / W  # drawn large, then made smaller
 SIZE = (1400, round(H * PX))
 OUT = (840, round(840 * H / W))
 
-LASH = "#2a1a22"
+LASH = "#33191c"
+DARK = "#1f1420"  # the lashes of drawn eyes
 SKIN = (0, 0, 255)  # drawn as a darker shade of the skin, whatever that is
+# Drawn eyes, in units of 1/280 of half their width, measured from the middle of the iris; x grows outwards.
+# One entry is one kind of eye; any kind goes with any brow and mouth. `lash`: seven points along its
+# upper edge from the nose outwards, then back along its lower edge.
+EYES = {
+    "sleepy": dict(
+        size=0.0264,
+        tall=1.2,
+        lash=[(-262, 46), (-200, 112), (-110, 150), (10, 168), (146, 172), (268, 142), (384, 66), (252, 30), (130, 62), (-70, 70), (-180, 56), (-240, 34)],
+        white=[(-228, 44), (-196, -30), (-140, -104), (-60, -146), (70, -150), (168, -104), (224, -20), (232, 60), (110, 80), (-180, 70)],
+        iris=(-4, -36, 166, 172),
+        side=([(226, 52), (234, -12), (208, -62), (172, -102)], [32, 21, 11, 3]),
+        under=([(-110, -152), (-10, -163), (90, -152)], [3, 11, 3]),
+        fold=([(-190, 182), (-90, 212), (40, 224), (190, 212)], [3, 13, 13, 3]),
+        brow=([(-265, 238), (-120, 272), (70, 290), (310, 250)], [20, 46, 40, 6]),
+        lashes=[[(196, -74), (226, -100), (248, -112)], [(150, -112), (174, -140), (194, -154)], [(236, 92), (286, 108), (330, 142)]],
+        shut=([(-250, -30), (-110, -66), (60, -68), (200, -38), (300, 0)], [8, 28, 32, 26, 4]),
+    ),
+    # Narrow and sharp, its outer corner high, under a heavy brow.
+    "hawk": dict(
+        size=0.0228,
+        tall=1.12,
+        lash=[(-292, -52), (-214, 18), (-104, 66), (20, 88), (150, 98), (262, 96), (372, 92), (258, 52), (140, 50), (10, 42), (-104, 20), (-214, -26)],
+        white=[(-250, -46), (-206, -72), (-130, -100), (-30, -114), (90, -104), (178, -62), (236, 8), (246, 60), (110, 62), (-110, 30)],
+        iris=(6, -14, 112, 126),
+        side=([(246, 60), (238, 14), (200, -36), (150, -74)], [26, 16, 9, 2]),
+        under=([(-170, -98), (-40, -126), (90, -116)], [2, 9, 2]),
+        fold=([(-170, 86), (-60, 128), (70, 146), (240, 138)], [3, 11, 11, 2]),
+        brow=([(-300, 96), (-120, 190), (110, 262), (356, 214)], [58, 88, 66, 5]),
+        shut=([(-280, -48), (-120, -72), (60, -64), (210, -26), (330, 26)], [8, 22, 26, 20, 3]),
+    ),
+}
+# What a face can show besides its everyday look. `lid`: how far the upper lid comes down, `rise` the lower one up;
+# `brows` as in FACES; `squeeze`: which eye is pressed shut, 1 her left, -1 her right.
+MOODS = {
+    "effort": dict(lid=34, rise=22, brows=(92, -22, -34), mouth="set"),
+    "hurt": dict(squeeze=-1, lid=58, rise=34, brows=(-84, -30, -44), mouth="wince"),
+    "pleased": dict(lid=16, rise=52, brows=(8, 46, 38), mouth="glad", blush=0.3),
+}
 FACES = {
+    "hale": dict(x=0.0380, y=0.0940, w=0.0370, up=0.0126, low=0.0106, tilt=0.0016, iris=0.0122, lash=0.0040, brow=(0.1180, 0.0040, 0.0050), mouth="firm"),
+    "thessaly": dict(x=0.0385, y=0.0945, eyes="sleepy", mouth="still", nose="drawn", brows=(34, 26, -6), smirk=0.0022, blush=0.1),
+    "corvin": dict(x=0.0375, y=0.0945, eyes="hawk", mouth="still", nose="drawn", brows=(0, 26, -4), smirk=0.0040, wide=1.45, blush=0.0, lines="worn"),
     # eye: centre x, height above the chin, width, opening above and below its middle, tilt of the outer corner
-    "calm": dict(x=0.0345, y=0.0985, w=0.036, up=0.0115, low=0.0105, tilt=0.002, iris=0.0108, lash=0.0036, brow=(0.128, 0.0035, 0.0036), mouth="calm"),
-    "bright": dict(x=0.0345, y=0.0975, w=0.038, up=0.0155, low=0.0125, tilt=0.0005, iris=0.0128, lash=0.0042, brow=(0.1335, 0.001, 0.0026), mouth="smile"),
-    "stern": dict(x=0.034, y=0.099, w=0.0385, up=0.0085, low=0.0085, tilt=0.0052, iris=0.0098, lash=0.0046, brow=(0.1215, 0.0085, 0.0046), mouth="firm"),
+    "calm": dict(x=0.0385, y=0.0945, w=0.0375, up=0.0142, low=0.0125, tilt=0.0014, iris=0.0132, lash=0.0036, brow=(0.1235, 0.0030, 0.0032), mouth="calm"),
+    "bright": dict(x=0.0390, y=0.0940, w=0.0400, up=0.0172, low=0.0140, tilt=0.0004, iris=0.0148, lash=0.0042, brow=(0.1290, 0.0010, 0.0024), mouth="smile", blush=0.32),
+    "stern": dict(x=0.0380, y=0.0940, w=0.0400, up=0.0146, low=0.0124, tilt=0.0026, iris=0.0142, lash=0.0044, brow=(0.1180, 0.0064, 0.0042), mouth="firm"),
 }
 
 
@@ -66,17 +108,79 @@ def disc(x, y, rx, ry, n=48):
     return np.stack([x + np.cos(a) * rx, y + np.sin(a) * ry], 1)
 
 
-def paint(look, shut=False):
+def drawn_eye(c, m, x, y, kind, shut, brows=(0, 0, 0), lid=0, rise=0, squeeze=0):
+    """An eye drawn after its outline in EYES: a level lid, a tall oval iris that the lid cuts, a thin line round it."""
+    e = EYES[kind]
+    k = e["size"] / 280
+    at = lambda pts: [(m * (x + a * k), y + b * k * e.get("tall", 1)) for a, b in pts]
+    line = lambda pts, widths: c.shape(at(stroke(pts, widths)))
+    # `brows`: how far their inner ends sink, and how much higher her left and right one sit.
+    curve, widths = e["brow"]
+    up = brows[1] if m > 0 else brows[2]
+    c.lay(line([(a, b + up - brows[0] * max(0, -a) / 265) for a, b in curve], widths), (58, 58, 58), (0, 255, 0))
+    # The lid moves most over the middle of the eye, hardly at its corners.
+    mid = lambda a: 0.3 + 0.7 * math.cos(min(1, abs(a - 20) / 300) * math.pi / 2)
+    down = lambda pts: [(a, b - lid * mid(a)) if b > 0 else (a, b) for a, b in pts]
+    lift = lambda pts: [(a, b + rise * mid(a)) if b < 0 else (a, b) for a, b in pts]
+    c.lay(line([(a, b - lid * 0.7 * mid(a)) for a, b in e["fold"][0]], e["fold"][1]), (120, 120, 120), SKIN, 0.85)
+    if squeeze == m:
+        # Pressed shut: the lid's line rises outwards, the cheek pushes up under it, creases at the nose.
+        c.lay(line([(-262, -46), (-140, -34), (20, -6), (170, 30), (306, 84)], [8, 30, 42, 34, 5]), DARK)
+        for pts in ([(-240, -62), (-120, -92), (20, -92), (120, -70)], [(-262, -20), (-292, 20), (-300, 66)], [(-268, -74), (-300, -104), (-308, -140)], [(250, 26), (300, 28), (344, 46)]):
+            c.lay(line(pts, [3, 12, 2]), (92, 92, 92), SKIN)
+        return
+    if shut:
+        c.lay(line(*e["shut"]), DARK)
+        return
+    whites = lift(down(e["white"]))
+    loop = np.array([*whites, whites[0]], float)
+    white = c.shape(at(spline(loop, 90)))
+    c.lay(white, "#fbf8f8")
+    ix, iy, rx, ry = e["iris"]
+    oval = lambda dx, dy, a, b: c.shape(at(disc(ix + dx, iy + dy, a, b, 72)))
+    both = ImageChops.multiply
+    ball = both(white, oval(0, 0, rx, ry))
+    # Darkest under the lid, clear at the foot, in flat steps with soft edges.
+    v = ((LOW + H - (np.arange(SIZE[1]) + 0.5) / PX) - y) / k / e.get("tall", 1)
+    t = np.clip((iy + ry - v) / (2 * ry), 0, 1)
+    g = np.interp(t, [0, 0.38, 0.44, 0.58, 0.68, 1], [40, 58, 132, 172, 222, 238]).astype(np.uint8)
+    c.lay(ball, Image.merge("RGB", (Image.fromarray(g[:, None]),) * 3).resize(SIZE), (255, 0, 0))
+    # The light gathers at the foot, in a fan.
+    fan = both(oval(0, -ry * 0.62, rx * 0.66, ry * 0.36), ball).filter(ImageFilter.GaussianBlur(2))
+    c.lay(fan, (232, 232, 232), (255, 0, 0), 0.8)
+    # Rays run in from the rim, uneven as a pen draws them.
+    for j, a in enumerate(np.linspace(math.radians(188), math.radians(352), 13)):
+        r0, r1 = 0.90, (0.60, 0.48, 0.68, 0.54)[j % 4]
+        c.lay(both(ball, line([(ix + rx * r * math.cos(a), iy + ry * r * math.sin(a)) for r in (r0, (r0 + r1) / 2, r1)], [13, 8, 1])), (104, 104, 104), (255, 0, 0), 0.75)
+    c.lay(oval(0, ry * 0.02, rx * 0.27, ry * 0.36).filter(ImageFilter.GaussianBlur(2)), (34, 34, 34), (255, 0, 0))
+    c.lay(both(ImageChops.subtract(ball, oval(0, ry * 0.05, rx * 0.87, ry * 0.93)), ball), (36, 36, 36), (255, 0, 0), 0.95)
+    # The lid's shadow on the white and the iris.
+    c.lay(both(both(white, ImageChops.invert(ball)), c.shape(at([(-300, 200), (300, 200), (300, 78), (110, 92), (-90, 92), (-300, 70)]))), "#b9b2cc", strength=0.8)
+    c.lay(line(lift(e["side"][0]), e["side"][1]), DARK)
+    c.lay(line(lift(e["under"][0]), e["under"][1]), DARK, strength=0.85)
+    for pts in e.get("lashes", ()):
+        c.lay(line(lift(pts), [15, 9, 1]), DARK)
+    edge = np.array(down(e["lash"]), float)
+    c.lay(c.shape(at(np.vstack([spline(edge[:7], 50), spline(edge[6:], 40)]))), DARK)
+    # The light falls from the same side in both eyes.
+    c.lay(oval(-m * rx * 0.5, ry * 0.5 - lid * 0.8, 21, 25), "#ffffff")
+    c.lay(oval(m * rx * 0.46, -ry * 0.56 + rise * 0.6, 10, 12), "#ffffff", strength=0.9)
+
+
+def paint(look, shut=False, mood=None):
     c = Canvas()
-    f = dict(FACES[look])
-    for k in ("w", "up", "low", "iris"):
+    f = {**FACES[look], **(MOODS[mood] if mood else {})}
+    for k in {"w", "up", "low", "iris"} & f.keys():
         f[k] *= 1.12
     f["y"] -= 0.003
     # A breath of red on the cheeks.
     for m in (-1, 1):
-        blush = c.shape(disc(m * 0.044, 0.071, 0.013, 0.006)).filter(ImageFilter.GaussianBlur(34))
-        c.lay(blush, "#e0705c", strength=0.2 if look != "bright" else 0.32)
+        blush = c.shape(disc(m * 0.050, 0.064, 0.013, 0.005)).filter(ImageFilter.GaussianBlur(34))
+        c.lay(blush, "#e0705c", strength=f.get("blush", 0.2))
     for m in (-1, 1):
+        if "eyes" in f:
+            drawn_eye(c, m, f["x"], f["y"], f["eyes"], shut, f.get("brows", (0, 0, 0)), f.get("lid", 0), f.get("rise", 0), f.get("squeeze", 0))
+            continue
         at = lambda pts: [(m * (f["x"] + x), f["y"] + y) for x, y in pts]
         w, up, low, tilt = f["w"] / 2, f["up"], f["low"], f["tilt"]
         inner, outer = (-w, -tilt * 0.9), (w, tilt)
@@ -94,19 +198,19 @@ def paint(look, shut=False):
             # The iris: dark above, light below, in the eyes' own colour.
             r = f["iris"]
             ix, iy = -0.0012, 0.0004
-            ball = ImageChops.multiply(opening, c.shape(at(disc(ix, iy, r * 0.86, r * 1.12))))
+            ball = ImageChops.multiply(opening, c.shape(at(disc(ix, iy, r * 0.88, r * 1.1))))
             grad = Image.new("L", (1, SIZE[1]))
             top = (LOW + H - (f["y"] + r * 1.1)) * PX
             deep = 2.2 * r * PX
             for j in range(SIZE[1]):
                 t = min(1, max(0, (j - top) / deep))
-                grad.putpixel((0, j), int(62 + 165 * t**1.25))
+                grad.putpixel((0, j), int(96 + 156 * t**0.95))
             c.lay(ball, Image.merge("RGB", (grad,) * 3).resize(SIZE), (255, 0, 0))
-            edge = ImageChops.subtract(ball, c.shape(at(disc(ix, iy, r * 0.74, r * 1.0))))
+            edge = ImageChops.subtract(ball, c.shape(at(disc(ix, iy, r * 0.79, r * 1.0))))
             c.lay(edge.filter(ImageFilter.GaussianBlur(2)), (58, 58, 58), (255, 0, 0), 0.85)
-            pupil = ImageChops.multiply(opening, c.shape(at(disc(ix, iy + r * 0.08, r * 0.36, r * 0.52))))
+            pupil = ImageChops.multiply(opening, c.shape(at(disc(ix, iy + r * 0.06, r * 0.30, r * 0.46))))
             c.lay(pupil.filter(ImageFilter.GaussianBlur(2)), (26, 26, 26), (255, 0, 0))
-            glint = c.shape(at(disc(ix, iy - r * 0.66, r * 0.46, r * 0.24))).filter(ImageFilter.GaussianBlur(5))
+            glint = c.shape(at(disc(ix, iy - r * 0.66, r * 0.56, r * 0.34))).filter(ImageFilter.GaussianBlur(5))
             c.lay(ImageChops.multiply(glint, ball), (244, 244, 244), (255, 0, 0), 0.8)
             # The light falls from the same side in both eyes.
             sx = -m
@@ -123,32 +227,65 @@ def paint(look, shut=False):
         by, slope, thick = f["brow"]
         b = [(-w * 0.92, by - f["y"] - slope * 0.55), (-w * 0.2, by - f["y"] + slope * 0.2 + 0.0008), (w * 0.62, by - f["y"] + slope * 0.62 + 0.0006), (w * 1.18, by - f["y"] + slope * 0.42 - 0.0016)]
         c.lay(c.shape(at(stroke(b, [thick * 0.7, thick, thick * 0.8, thick * 0.12]))), (112, 112, 112), (0, 255, 0))
-    # The nose: a touch of shade under its tip.
-    c.lay(c.shape(stroke([(-0.0032, 0.0655), (0.0002, 0.0642), (0.0034, 0.0655)], [0.0003, 0.0013, 0.0003])), (125, 125, 125), SKIN, 0.8)
+    # The nose: a touch of shade under its tip, no more.
+    c.lay(c.shape([(-0.0010, 0.0632), (0.0036, 0.0608), (0.0002, 0.0592)]), (150, 150, 150), SKIN, 0.9)
+    if f.get("nose") == "drawn":
+        # One pen stroke down the far side of the tip, and a wedge of shade beside it.
+        c.lay(c.shape([(0.0012, 0.0760), (0.0050, 0.0640), (0.0030, 0.0606), (0.0002, 0.0600), (0.0016, 0.0650)]), (168, 168, 168), SKIN, 0.75)
+        c.lay(c.shape(stroke([(-0.0030, 0.0606), (0.0004, 0.0594), (0.0036, 0.0612)], [0.0002, 0.0013, 0.0003])), (84, 84, 84), SKIN)
+    if f.get("lines") == "worn":
+        # Fifty years: hollow cheeks in flat shade, a stroke from the nose, one under each eye, one on the brow.
+        for m in (-1, 1):
+            c.lay(c.shape([(m * 0.0740, 0.0760), (m * 0.0600, 0.0640), (m * 0.0490, 0.0480), (m * 0.0620, 0.0590)]), (168, 168, 168), SKIN, 0.55)
+            c.lay(c.shape(stroke([(m * 0.0125, 0.0600), (m * 0.0190, 0.0530), (m * 0.0205, 0.0440)], [0.0002, 0.0011, 0.0002])), (112, 112, 112), SKIN, 0.9)
+            c.lay(c.shape(stroke([(m * 0.0230, 0.0770), (m * 0.0340, 0.0735), (m * 0.0450, 0.0760)], [0.0002, 0.0009, 0.0002])), (128, 128, 128), SKIN, 0.8)
+        c.lay(c.shape(stroke([(0.0060, 0.1130), (0.0052, 0.1200), (0.0068, 0.1270)], [0.0002, 0.0011, 0.0002])), (112, 112, 112), SKIN, 0.8)
     line, corner = (84, 84, 84), 0.0165
     if f["mouth"] == "smile":
-        m = [(-corner * 0.72, 0.0482), (-corner * 0.35, 0.0452), (corner * 0.35, 0.0452), (corner * 0.72, 0.0482)]
-        opened = np.vstack([spline(m, 30), spline([m[-1], (0.004, 0.0408), (-0.004, 0.0408), m[0]], 30)])
+        m = [(-corner * 0.72, 0.0407), (-corner * 0.35, 0.0377), (corner * 0.35, 0.0377), (corner * 0.72, 0.0407)]
+        opened = np.vstack([spline(m, 30), spline([m[-1], (0.004, 0.0333), (-0.004, 0.0333), m[0]], 30)])
         c.lay(c.shape(opened), "#a8444a")
-        c.lay(ImageChops.multiply(c.shape(opened), c.shape(disc(0, 0.0408, 0.006, 0.0022))), "#e08a84")
-        c.lay(c.shape(stroke([(-corner * 0.85, 0.0494), *m[1:3], (corner * 0.85, 0.0494)], [0.0004, 0.0013, 0.0013, 0.0004])), line, SKIN)
+        c.lay(ImageChops.multiply(c.shape(opened), c.shape(disc(0, 0.0333, 0.006, 0.0022))), "#e08a84")
+        c.lay(c.shape(stroke([(-corner * 0.85, 0.0419), *m[1:3], (corner * 0.85, 0.0419)], [0.0004, 0.0013, 0.0013, 0.0004])), line, SKIN)
+    elif f["mouth"] in ("set", "wince", "glad"):
+        # An open mouth: its upper line bends one way and its lower another; dark inside, teeth above, a tongue below.
+        top, low, teeth = {
+            "set": ([(-0.0098, 0.0372), (-0.0040, 0.0386), (0.0044, 0.0384), (0.0104, 0.0362)], [(0.0060, 0.0332), (-0.0052, 0.0338)], 1.0),
+            "wince": ([(-0.0104, 0.0350), (-0.0046, 0.0384), (0.0034, 0.0376), (0.0096, 0.0354)], [(0.0052, 0.0312), (-0.0062, 0.0310)], 0.42),
+            "glad": ([(-0.0112, 0.0404), (-0.0046, 0.0380), (0.0050, 0.0380), (0.0122, 0.0412)], [(0.0052, 0.0326), (-0.0040, 0.0326)], 0.34),
+        }[f["mouth"]]
+        inside = c.shape(np.vstack([spline(top, 30), spline([top[-1], *low, top[0]], 30)]))
+        c.lay(inside, "#6e2a33")
+        if teeth < 1:
+            c.lay(ImageChops.multiply(inside, c.shape(disc(0.0004, low[0][1] - 0.0002, 0.0052, 0.0022))), "#c9686a")
+        white = np.array(top) - [0, 0.0009]
+        c.lay(ImageChops.multiply(inside, c.shape(np.vstack([spline(np.array(top) + [0, 0.001], 30), spline(white - [0, 0.0052 * teeth], 30)[::-1]]))), "#f4ecea")
+        if teeth == 1:  # clenched: the two rows meet in a line
+            c.lay(ImageChops.multiply(inside, c.shape(stroke(np.array(top) - [0, 0.0027], [0.0004, 0.0007, 0.0004]))), "#7d4a50")
+        c.lay(c.shape(stroke(top, [0.0005, 0.0015, 0.0015, 0.0005])), (60, 60, 60), SKIN)
+        c.lay(c.shape(stroke([(low[0][0] - 0.001, low[0][1] - 0.0002), (0, low[0][1] - 0.0008), (low[1][0] + 0.001, low[1][1] - 0.0002)], [0.0003, 0.0011, 0.0003])), (88, 88, 88), SKIN)
+    elif f["mouth"] == "still":
+        # Two short strokes that hardly bend and barely touch, and the shade under the lower lip.
+        for m in (-1, 1):
+            c.lay(c.shape(stroke([(m * 0.0102 * f.get("wide", 1), 0.0374 + (f.get("smirk", 0) if m > 0 else 0)), (m * 0.0050 * f.get("wide", 1), 0.0383), (0.0, 0.0376)], [0.0004, 0.0014, 0.0007])), (74, 74, 74), SKIN)
+        c.lay(c.shape(stroke([(-0.0042, 0.0312), (0, 0.0308), (0.0042, 0.0312)], [0.0002, 0.0010, 0.0002])), (150, 150, 150), SKIN, 0.6)
     elif f["mouth"] == "firm":
-        c.lay(c.shape(stroke([(-corner * 0.72, 0.0446), (0, 0.0458), (corner * 0.72, 0.0446)], [0.0004, 0.0014, 0.0004])), line, SKIN)
-        c.lay(c.shape(stroke([(-0.005, 0.0385), (0, 0.0378), (0.005, 0.0385)], [0.0002, 0.001, 0.0002])), (150, 150, 150), SKIN, 0.7)
+        c.lay(c.shape(stroke([(-corner * 0.8, 0.0377), (-0.003, 0.0369), (0.006, 0.0374), (corner * 0.86, 0.0403)], [0.0007, 0.0014, 0.0013, 0.0006])), (70, 70, 70), SKIN)
+        c.lay(c.shape(stroke([(-0.005, 0.0310), (0, 0.0303), (0.005, 0.0310)], [0.0002, 0.001, 0.0002])), (150, 150, 150), SKIN, 0.7)
     else:
-        c.lay(c.shape(stroke([(-corner * 0.66, 0.0462), (-0.003, 0.0449), (0.003, 0.0449), (corner * 0.7, 0.0467)], [0.0003, 0.0012, 0.0012, 0.0003])), line, SKIN)
-        c.lay(c.shape(stroke([(-0.005, 0.0392), (0, 0.0386), (0.005, 0.0392)], [0.0002, 0.001, 0.0002])), (155, 155, 155), SKIN, 0.7)
+        c.lay(c.shape(stroke([(-corner * 0.66, 0.0387), (-0.003, 0.0374), (0.003, 0.0374), (corner * 0.7, 0.0392)], [0.0003, 0.0012, 0.0012, 0.0003])), line, SKIN)
+        c.lay(c.shape(stroke([(-0.005, 0.0317), (0, 0.0311), (0.005, 0.0317)], [0.0002, 0.001, 0.0002])), (155, 155, 155), SKIN, 0.7)
     small = [i.resize(OUT, Image.Resampling.LANCZOS) for i in (c.rgb, c.mask, c.alpha)]
     return small
 
 
-def face_part(look, shut=False):
+def face_part(look, shut=False, net=(57, 45), mood=None):
     part = Part(Atlas(1024, 1024))
     patch = part.atlas.patch(*OUT)
-    patch.rgb, patch.mask, patch.alpha = paint(look, shut)
+    patch.rgb, patch.mask, patch.alpha = paint(look, shut, mood)
     # The colour runs on under the clear parts, so the edges stay clean.
-    x = np.linspace(-W / 2, W / 2, 57)
-    h = np.linspace(LOW + H, LOW, 45)
+    x = np.linspace(-W / 2, W / 2, net[0])
+    h = np.linspace(LOW + H, LOW, net[1])
     xx, hh = np.meshgrid(x, h)
     z = front_of_face(xx, hh)
     p = np.stack([xx, hh + CHIN, z + 0.0009], -1)

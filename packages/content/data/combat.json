@@ -118,7 +118,8 @@
       "walk": 0.55,
       "stagger": 0.18,
       "push": 0.1,
-      "lunge": 0.2
+      "lunge": 0.2,
+      "look": "steel"
     },
     {
       "id": "blade-2",
@@ -134,7 +135,8 @@
       "walk": 0.55,
       "stagger": 0.18,
       "push": 0.1,
-      "lunge": 0.2
+      "lunge": 0.2,
+      "look": "steel"
     },
     {
       "id": "blade-3",
@@ -151,7 +153,8 @@
       "stagger": 0.35,
       "push": 0.7,
       "lunge": 0.35,
-      "heavy": true
+      "heavy": true,
+      "look": "steel"
     },
     {
       "id": "sword-strike",
@@ -164,7 +167,8 @@
       "power": 0.6,
       "windup": 0.35,
       "recover": 0.45,
-      "stagger": 0.15
+      "stagger": 0.15,
+      "look": "steel"
     },
     {
       "id": "dagger-1",
@@ -179,7 +183,8 @@
       "recover": 0.13,
       "walk": 0.7,
       "stagger": 0.12,
-      "lunge": 0.2
+      "lunge": 0.2,
+      "look": "steel"
     },
     {
       "id": "dagger-2",
@@ -194,7 +199,8 @@
       "recover": 0.13,
       "walk": 0.7,
       "stagger": 0.12,
-      "lunge": 0.2
+      "lunge": 0.2,
+      "look": "steel"
     },
     {
       "id": "dagger-3",
@@ -211,7 +217,8 @@
       "stagger": 0.3,
       "push": 0.3,
       "lunge": 0.35,
-      "heavy": true
+      "heavy": true,
+      "look": "steel"
     },
     {
       "id": "dagger-strike",
@@ -224,7 +231,8 @@
       "power": 0.6,
       "windup": 0.3,
       "recover": 0.35,
-      "stagger": 0.12
+      "stagger": 0.12,
+      "look": "steel"
     },
     {
       "id": "heavy-1",
@@ -241,7 +249,8 @@
       "stagger": 0.35,
       "push": 0.4,
       "lunge": 0.25,
-      "heavy": true
+      "heavy": true,
+      "look": "steel"
     },
     {
       "id": "heavy-2",
@@ -258,7 +267,8 @@
       "stagger": 0.55,
       "push": 0.9,
       "lunge": 0.35,
-      "heavy": true
+      "heavy": true,
+      "look": "steel"
     },
     {
       "id": "heavy-strike",
@@ -272,7 +282,8 @@
       "windup": 0.5,
       "recover": 0.55,
       "stagger": 0.3,
-      "heavy": true
+      "heavy": true,
+      "look": "steel"
     },
     {
       "id": "spear-1",
@@ -288,7 +299,8 @@
       "walk": 0.5,
       "stagger": 0.18,
       "push": 0.15,
-      "lunge": 0.15
+      "lunge": 0.15,
+      "look": "steel"
     },
     {
       "id": "spear-2",
@@ -304,7 +316,8 @@
       "walk": 0.5,
       "stagger": 0.18,
       "push": 0.15,
-      "lunge": 0.15
+      "lunge": 0.15,
+      "look": "steel"
     },
     {
       "id": "spear-3",
@@ -321,7 +334,8 @@
       "stagger": 0.35,
       "push": 0.7,
       "lunge": 0.2,
-      "heavy": true
+      "heavy": true,
+      "look": "steel"
     },
     {
       "id": "spear-strike",
@@ -334,7 +348,8 @@
       "power": 0.6,
       "windup": 0.38,
       "recover": 0.45,
-      "stagger": 0.15
+      "stagger": 0.15,
+      "look": "steel"
     },
     {
       "id": "mace-1",
@@ -350,7 +365,8 @@
       "walk": 0.5,
       "stagger": 0.2,
       "push": 0.15,
-      "lunge": 0.2
+      "lunge": 0.2,
+      "look": "steel"
     },
     {
       "id": "mace-2",
@@ -366,7 +382,8 @@
       "walk": 0.5,
       "stagger": 0.2,
       "push": 0.15,
-      "lunge": 0.2
+      "lunge": 0.2,
+      "look": "steel"
     },
     {
       "id": "mace-3",
@@ -383,7 +400,8 @@
       "stagger": 0.45,
       "push": 0.8,
       "lunge": 0.3,
-      "heavy": true
+      "heavy": true,
+      "look": "steel"
     },
     {
       "id": "mace-strike",
@@ -396,7 +414,8 @@
       "power": 0.6,
       "windup": 0.4,
       "recover": 0.45,
-      "stagger": 0.18
+      "stagger": 0.18,
+      "look": "steel"
     },
     {
       "id": "staff-1",
@@ -411,7 +430,8 @@
       "recover": 0.22,
       "walk": 0.55,
       "stagger": 0.1,
-      "shot": "magic"
+      "shot": "magic",
+      "look": "arcane"
     },
     {
       "id": "staff-2",
@@ -426,7 +446,8 @@
       "recover": 0.22,
       "walk": 0.55,
       "stagger": 0.1,
-      "shot": "magic"
+      "shot": "magic",
+      "look": "arcane"
     },
     {
       "id": "staff-3",
@@ -443,7 +464,8 @@
       "stagger": 0.3,
       "push": 0.4,
       "shot": "magic",
-      "heavy": true
+      "heavy": true,
+      "look": "arcane"
     },
     {
       "id": "staff-strike",
@@ -456,7 +478,8 @@
       "windup": 0.55,
       "recover": 0.45,
       "shot": "magic",
-      "stagger": 0.1
+      "stagger": 0.1,
+      "look": "arcane"
     },
     {
       "id": "wand-1",
@@ -471,7 +494,8 @@
       "recover": 0.18,
       "walk": 0.65,
       "stagger": 0.08,
-      "shot": "magic"
+      "shot": "magic",
+      "look": "arcane"
     },
     {
       "id": "wand-2",
@@ -486,7 +510,8 @@
       "recover": 0.18,
       "walk": 0.65,
       "stagger": 0.08,
-      "shot": "magic"
+      "shot": "magic",
+      "look": "arcane"
     },
     {
       "id": "wand-3",
@@ -503,7 +528,8 @@
       "stagger": 0.25,
       "push": 0.3,
       "shot": "magic",
-      "heavy": true
+      "heavy": true,
+      "look": "arcane"
     },
     {
       "id": "wand-strike",
@@ -516,7 +542,8 @@
       "windup": 0.5,
       "recover": 0.45,
       "shot": "magic",
-      "stagger": 0.1
+      "stagger": 0.1,
+      "look": "arcane"
     },
     {
       "id": "bow-1",
@@ -531,7 +558,8 @@
       "recover": 0.18,
       "walk": 0.6,
       "stagger": 0.12,
-      "shot": "arrow"
+      "shot": "arrow",
+      "look": "steel"
     },
     {
       "id": "bow-2",
@@ -546,7 +574,8 @@
       "recover": 0.18,
       "walk": 0.6,
       "stagger": 0.12,
-      "shot": "arrow"
+      "shot": "arrow",
+      "look": "steel"
     },
     {
       "id": "bow-3",
@@ -563,7 +592,8 @@
       "stagger": 0.4,
       "push": 0.5,
       "shot": "arrow",
-      "heavy": true
+      "heavy": true,
+      "look": "steel"
     },
     {
       "id": "bow-strike",
@@ -576,7 +606,8 @@
       "windup": 0.5,
       "recover": 0.4,
       "shot": "arrow",
-      "stagger": 0.12
+      "stagger": 0.12,
+      "look": "steel"
     },
     {
       "id": "fists-1",
@@ -591,7 +622,8 @@
       "recover": 0.14,
       "walk": 0.65,
       "stagger": 0.12,
-      "lunge": 0.2
+      "lunge": 0.2,
+      "look": "steel"
     },
     {
       "id": "fists-2",
@@ -606,7 +638,8 @@
       "recover": 0.14,
       "walk": 0.65,
       "stagger": 0.12,
-      "lunge": 0.2
+      "lunge": 0.2,
+      "look": "steel"
     },
     {
       "id": "goblin-club",
@@ -620,7 +653,8 @@
       "windup": 0.95,
       "recover": 0.7,
       "stagger": 0.15,
-      "push": 0.25
+      "push": 0.25,
+      "look": "worn-steel"
     },
     {
       "id": "goblin-arrow",
@@ -634,7 +668,8 @@
       "windup": 1.15,
       "recover": 0.6,
       "shot": "arrow",
-      "stagger": 0.1
+      "stagger": 0.1,
+      "look": "worn-steel"
     },
     {
       "id": "rat-bite",
@@ -647,7 +682,8 @@
       "power": 0.9,
       "windup": 0.7,
       "recover": 0.6,
-      "stagger": 0.05
+      "stagger": 0.05,
+      "look": "fangs"
     },
     {
       "id": "chief-cleave",
@@ -662,7 +698,8 @@
       "recover": 0.8,
       "stagger": 0.25,
       "push": 0.4,
-      "heavy": true
+      "heavy": true,
+      "look": "worn-steel"
     },
     {
       "id": "spider-bite",
@@ -676,7 +713,8 @@
       "windup": 0.65,
       "recover": 0.6,
       "lunge": 0.4,
-      "stagger": 0.08
+      "stagger": 0.08,
+      "look": "fangs"
     },
     {
       "id": "bone-sword",
@@ -690,7 +728,8 @@
       "windup": 0.9,
       "recover": 0.7,
       "stagger": 0.15,
-      "push": 0.2
+      "push": 0.2,
+      "look": "worn-steel"
     },
     {
       "id": "bone-arrow",
@@ -704,7 +743,8 @@
       "windup": 1.2,
       "recover": 0.6,
       "shot": "arrow",
-      "stagger": 0.1
+      "stagger": 0.1,
+      "look": "worn-steel"
     },
     {
       "id": "grave-bolt",
@@ -718,7 +758,8 @@
       "windup": 1.2,
       "recover": 0.6,
       "shot": "magic",
-      "stagger": 0.1
+      "stagger": 0.1,
+      "look": "undead"
     }
   ]
 }

@@ -127,7 +127,7 @@ export function createMixer(content: Content, settings: SoundSettings): Mixer {
     return { source, gain };
   }
 
-  function playSound(id: string, volume: number, pan: number, seconds?: number) {
+  function playSound(id: string, volume: number, pan: number, seconds?: number, wait = 0) {
     const sound = byId.get(id);
     if (!sound || !audio) return null;
     const file = effectFile(id, 1 + Math.floor(Math.random() * sound.takes));
@@ -145,7 +145,7 @@ export function createMixer(content: Content, settings: SoundSettings): Mixer {
     }
     others.add(source);
     source.onended = () => others.delete(source);
-    source.start();
+    source.start(audio.context.currentTime + wait);
     played.push(file);
     return node;
   }
@@ -220,7 +220,7 @@ export function createMixer(content: Content, settings: SoundSettings): Mixer {
       if (!audio) return;
       for (const cue of cues) {
         const side = "at" in cue && cue.at ? pan(cue.at) : 0;
-        if (cue.type === "sound") playSound(cue.sound, cue.volume, side);
+        if (cue.type === "sound") playSound(cue.sound, cue.volume, side, undefined, cue.wait);
         else if (cue.type === "voice") speak(cue.at, cue.file, cue.kind, side);
         else {
           stopSwell(cue.at);

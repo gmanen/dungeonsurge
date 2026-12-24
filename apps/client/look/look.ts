@@ -1,13 +1,14 @@
 /**
  * The biome look test (`pnpm dev`, then /look/): one room with every surface
  * and the reference props, under the game's own light. Only served in
- * development; it is not part of the build. `?x=&y=&zoom=` aims the camera.
+ * development; it is not part of the build. `?q=&r=&zoom=` aims the camera;
+ * `?who=<ready-made build>&fq=&fr=&angle=` puts one on that hex, on guard, or `&cast=0..1` that far into a spell.
  */
 import { loadContent, readyBuilds } from "@dungeonsurge/content";
 import { hexKey, hexToWorld, type Hex, type HexKey } from "@dungeonsurge/core";
 import { slide } from "../../../packages/core/src/combat/arena.ts";
 import { hexToPixel } from "../src/layout.ts";
-import { characterFigure } from "../src/scene/appearance.ts";
+import { characterFigure, monsterFigure } from "../src/scene/appearance.ts";
 import { rockAround, type FloorKind, type PropPlacement } from "../src/scene/dungeon.ts";
 import { placedRecesses } from "../src/scene/recesses.ts";
 import { WORLD_HEX } from "../src/scene/iso.ts";
@@ -154,7 +155,19 @@ console.info(
   `place ${Math.round(built - began)} ms, props ${Math.round(performance.now() - built)} ms`,
 );
 const at = hexToPixel({ q: asked("q", 0), r: asked("r", -1) }, WORLD_HEX);
+const content = loadContent();
+const build = readyBuilds(content).find((b) => b.id === query.get("who"));
+const figure = build && characterFigure(content, build);
+const stand = hexToPixel({ q: asked("fq", 0), r: asked("fr", 0) }, WORLD_HEX);
 stage.onFrame(() => {
+  if (figure)
+    stage.figure("who", figure, {
+      ...stand,
+      angle: asked("angle", 1.2),
+      guard: true,
+      down: false,
+      windup: query.has("cast") ? { skill: true, t: asked("cast", 1) } : null,
+    });
   for (const { at, radius } of place.holes) stage.shaft(at, radius);
   stage.resize(innerWidth, innerHeight);
   stage.look(at, asked("zoom", 2));
@@ -165,7 +178,7 @@ if (archive) {
   const chest = hexToPixel({ q: 2, r: -2 }, 1);
   stage.onFrame(() => stage.shaft([chest.x, chest.y], asked("hole", 1.25)));
 }
-// `?party=1`: people in the archive; `?party=2`: as close to the walls and corners as the rules let them.
+// `?party=1`: people in the archive, by `&names=<ready-made build>,...` or the first four, or `&monsters=<id>,...`; `?party=2`: as close to the walls and corners as the rules let them.
 const PEOPLE: Record<
   string,
   ReadonlyArray<readonly [q: number, r: number, x: number, y: number, angle: number]>
@@ -183,26 +196,37 @@ const PEOPLE: Record<
     [-1, -3, -2, 0, 0.6],
   ],
 };
-const content = loadContent();
 const arena = { floor: [...floor] };
+const names = query.get("names")?.split(",");
+const monsters = query.get("monsters")?.split(",") ?? [];
+const builds = names
+  ? names.flatMap((name) => readyBuilds(content).filter((b) => b.id === name))
+  : readyBuilds(content);
 const people = (archive ? (PEOPLE[query.get("party") ?? ""] ?? []) : []).map(
   ([q, r, x, y, angle], i) => {
     // Walked there, from the middle of the hex.
     let p = hexToWorld({ q, r });
     for (let step = 0; step < 40; step++)
       p = slide(arena, p, { x: p.x + x / 40, y: p.y + y / 40 }, content.combat.bodyRadius);
-    return { spec: characterFigure(content, readyBuilds(content)[i]!), p, angle };
+    const monster = monsters[i];
+    const spec = monster
+      ? monsterFigure(content, monster, false)
+      : characterFigure(content, builds[i]!);
+    return { spec, p, angle };
   },
 );
+// `&aim=0..1`: the monsters that far into a blow; `&down=1`: struck down.
+const aims = query.get("aim");
 stage.onFrame(() =>
   people.forEach(({ spec, p, angle }, i) => {
     stage.figure(`person ${i}`, spec, {
       x: p.x * Math.sqrt(3) * WORLD_HEX,
       y: p.y * Math.sqrt(3) * WORLD_HEX,
       angle,
-      guard: false,
+      guard: aims !== null && !!monsters[i],
+      windup: aims !== null && monsters[i] ? { skill: false, t: Number(aims) } : null,
       free: i > 0,
-      down: false,
+      down: query.has("down") && !!monsters[i],
     });
   }),
 );
