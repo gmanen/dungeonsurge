@@ -362,6 +362,11 @@ describe("biomes", () => {
     look((l) => (l.corridors = []), "corridors");
     look((l) => (l.dressing.webs = 2), "dressing.webs");
     look((l) => (l.gate.sills = []), "gate.sills");
+    look((l) => (l.bays.apart = 0), "bays.apart");
+    look((l) => (l.bays.arched = 2), "bays.arched");
+    look((l) => delete l.bays.lamp, "bays.lamp");
+    look((l) => (l.bays.lamps = -1), "bays.lamps");
+    look((l) => delete l.bays.pillars.tall, "bays.pillars");
   });
 });
 
@@ -434,5 +439,78 @@ describe("data coverage", () => {
         i.id,
       ).toBe(true);
     }
+  });
+});
+
+describe("how a biome lays out its places", () => {
+  const layout = (d: Record<string, any>) => d.biomes[0].layout;
+
+  it("a collapse blocks the way and the view, so that nobody looks for a way through", () => {
+    fires((d) => (layout(d).collapse.prop = "avalanche"), 'unknown collapse prop "avalanche"');
+    fires((d) => (layout(d).collapse.prop = "crate"), "must block both the way and the view");
+  });
+
+  it("what lies before a collapse gives light or leaves the way free", () => {
+    fires((d) => (layout(d).collapse.light = "sack"), "must give light and leave the way free");
+    fires(
+      (d) => layout(d).collapse.around.push({ prop: "barrel", weight: 1 }),
+      '"barrel" around a collapse must leave the way free',
+    );
+    fires(
+      (d) => layout(d).collapse.around.push({ prop: "lava", weight: 1 }),
+      'unknown prop "lava" around a collapse',
+    );
+  });
+
+  it("a range cannot have a minimum above its maximum", () => {
+    fires(
+      (d) => (layout(d).corridorLength = { min: 9, max: 2 }),
+      "layout.corridorLength.min 9 is above its max 2",
+    );
+  });
+});
+
+describe("outlines of rooms", () => {
+  it("an outline has some floor, and its blocks run upwards", () => {
+    fires((d) => (d.shapes[0].rock = d.shapes[0].floor), "has no floor");
+    // A corner on the camera's side: two arms along the back walls.
+    fires(
+      (d) =>
+        (d.shapes[0].floor = [
+          { q: { from: -9, to: 0 }, r: { from: 0, to: 3 }, s: { from: -9, to: 9 } },
+          { q: { from: -3, to: 0 }, r: { from: 0, to: 9 }, s: { from: -9, to: 9 } },
+        ]),
+      "out of its front",
+    );
+    fires((d) => (d.shapes[0].floor[0].q = { from: 3, to: 0 }), "q runs from 3 down to 0");
+  });
+
+  it("a room's outlines exist and leave its own furniture in place", () => {
+    const shaped = (d: Record<string, any>) => room(d, (r) => r.shapes);
+    fires((d) => shaped(d).shapes.push("star"), 'unknown shape "star"');
+    fires(
+      (d) => room(d, (r) => r.boss).shapes.push("small-hall"),
+      'shape "small-hall" has no place for all of its own furniture',
+    );
+  });
+});
+
+describe("scenes", () => {
+  const scene = (d: Record<string, any>, place: string) =>
+    d.scenes.find((s: Record<string, any>) => s.place === place);
+
+  it("a scene is made of known props, each on its own hex", () => {
+    fires((d) => (d.scenes[0].pieces[0].prop = "sofa"), 'unknown prop "sofa"');
+    fires((d) => (d.scenes[0].pieces[0].prop = "chest"), "is a chest or a camp");
+    fires((d) => (d.scenes[0].pieces[0].at = { ...d.scenes[0].pieces[1].at }), "two pieces at");
+  });
+
+  it("only what stands along a wall can need one", () => {
+    fires((d) => (scene(d, "open").pieces[0].wall = true), "but the scene stands in the open");
+    fires((d) => (scene(d, "wall").pieces[0].at.r = 2), "must be in the row along it");
+  });
+
+  it("a room's scenes exist", () => {
+    fires((d) => room(d, (r) => r.scenes).scenes.push("ballet"), 'unknown scene "ballet"');
   });
 });

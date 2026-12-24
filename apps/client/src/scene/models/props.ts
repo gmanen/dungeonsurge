@@ -49,6 +49,7 @@ import {
   OAK,
   PALE,
   STONE,
+  stain,
   bone,
   book,
   candle,
@@ -173,6 +174,23 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
       });
     },
   },
+  // Higher than anybody: seen from afar, there is no way through.
+  "cave-in": {
+    variants: 6,
+    build(b, variant) {
+      b.worn(`cave-in-${variant % 3}`, { turn: [0, variant * 1.05, 0] });
+      stones(b, 8, 1, 0.08, 330 + variant);
+    },
+    joined: { build: (b) => void b.worn("cave-in-join") },
+  },
+  // Waist high: in the way, but one sees over it.
+  heap: {
+    variants: 4,
+    build(b, variant) {
+      b.worn(`heap-${variant % 2}`, { turn: [0, variant * 1.6, 0] });
+      stones(b, 10, 1, 0.09, 350 + variant);
+    },
+  },
   rubble: {
     variants: 3,
     build: (b, variant) => stones(b, 9, 0.62, 0.15, 30 + variant),
@@ -214,10 +232,41 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
         }))
           b.add("cloth", side, CLOTH, { at: [0.42, 0, 0] });
       }
-      // Pulled out by whoever sat here last.
-      b.worn("stool", { at: [0.2, 0, 0.68], turn: [0, 0.7, 0] });
+    },
+    // Pulled out by whoever sat here last.
+    alone: { build: (b) => void b.worn("stool", { at: [0.2, 0, 0.68], turn: [0, 0.7, 0] }) },
+  },
+  "writing-desk": {
+    wall: true,
+    flames: [{ at: [0.46, 0.945, -0.16], size: 0.5 }],
+    build(b) {
+      b.worn("table");
+      candle(b, 0.46, 0.72, -0.16, 0.16);
+      // Two books put by, one still open under the reader's hand.
+      book(b, 2, { at: [-0.42, 0.75, -0.12], turn: [0, 0.25, Math.PI / 2] });
+      book(b, 5, { at: [-0.4, 0.81, -0.1], turn: [0, -0.35, Math.PI / 2] });
+      for (const [x, z, turn] of [
+        [0.02, 0.02, 0.12],
+        [-0.16, 0.14, -0.5],
+        [0.22, 0.1, 0.7],
+      ] as const)
+        b.add("plain", box(0.21, 0.006, 0.28), "#e0d2aa", {
+          at: [x, 0.727 + turn * 0.003, z],
+          turn: [0, turn, 0],
+        });
+      bottle(b, "#2c2a3a", { at: [0.28, 0.722, -0.14], scale: 0.55 });
     },
   },
+  chair: {
+    seat: true,
+    variants: 3,
+    build(b, variant) {
+      if (variant === 2) b.worn("chair-fallen", { turn: [0, 0.5, 0] });
+      else b.worn("chair", { turn: [0, variant ? 0.22 : -0.12, 0] });
+    },
+  },
+  stool: { seat: true, build: (b) => void b.worn("stool") },
+  bench: { seat: true, build: (b) => void b.worn("bench") },
   bookcase: {
     wall: true,
     variants: 2,
@@ -645,6 +694,28 @@ function shrine(b: SceneryBuilder): void {
 }
 
 /** Dressing on a wall's face: the wall's surface is at z = 0, the room towards +z. */
+/** What sets out a long wall, its face at z = 0. */
+export const BAYS: Readonly<Record<string, PropModel>> = {
+  pilaster: { build: (b) => void b.worn("pilaster") },
+  "pilaster-high": { build: (b) => void b.worn("pilaster-high") },
+  "pilaster-tall": { build: (b) => void b.worn("pilaster-tall") },
+  "blind-arch": {
+    build(b) {
+      b.worn("blind-arch");
+      // The wall within it lies in its shade.
+      stain(b, [0, 1.25, 0.075], [1, 0, 0], [0, 1.45, 0], "#ffffff", [0, 0, 1], "shade");
+    },
+  },
+  // On the front of a flat pillar.
+  "pillar-lantern": {
+    flames: [{ at: [0, 1.62, 0.57], size: 0.5, covered: true, reach: 3.3 }],
+    build(b) {
+      b.worn("lantern-arm", { at: [0, 1.75, 0.225] });
+      lanternLight(b, [0, 1.5, 0.57]);
+    },
+  },
+};
+
 export const WALL_DRESSING: Readonly<Record<string, PropModel>> = {
   "torn-banner": {
     // A torn banner.

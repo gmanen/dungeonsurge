@@ -1,0 +1,526 @@
+[
+  {
+    "id": "small-chamber",
+    "name": "Small chamber",
+    "floor": [
+      {
+        "q": {
+          "from": -6,
+          "to": 0
+        },
+        "r": {
+          "from": 0,
+          "to": 6
+        },
+        "s": {
+          "from": -3,
+          "to": 3
+        }
+      }
+    ]
+  },
+  {
+    "id": "small-hall",
+    "name": "Small hall",
+    "floor": [
+      {
+        "q": {
+          "from": -9,
+          "to": 0
+        },
+        "r": {
+          "from": 0,
+          "to": 4
+        },
+        "s": {
+          "from": -6,
+          "to": 2
+        }
+      }
+    ]
+  },
+  {
+    "id": "small-skew",
+    "name": "Leaning room",
+    "floor": [
+      {
+        "q": {
+          "from": -9,
+          "to": 0
+        },
+        "r": {
+          "from": 0,
+          "to": 5
+        },
+        "s": {
+          "from": -4,
+          "to": 1
+        }
+      }
+    ]
+  },
+  {
+    "id": "small-kite",
+    "name": "Kite",
+    "floor": [
+      {
+        "q": {
+          "from": -5,
+          "to": 0
+        },
+        "r": {
+          "from": 0,
+          "to": 5
+        },
+        "s": {
+          "from": -4,
+          "to": 4
+        }
+      }
+    ]
+  },
+  {
+    "id": "small-alcove",
+    "name": "Chamber with an alcove",
+    "floor": [
+      {
+        "q": {
+          "from": -5,
+          "to": 0
+        },
+        "r": {
+          "from": 0,
+          "to": 5
+        },
+        "s": {
+          "from": -3,
+          "to": 3
+        }
+      },
+      {
+        "q": {
+          "from": -9,
+          "to": -4
+        },
+        "r": {
+          "from": 2,
+          "to": 4
+        },
+        "s": {
+          "from": -6,
+          "to": -1
+        }
+      }
+    ]
+  },
+  {
+    "id": "chamber",
+    "name": "Chamber",
+    "floor": [
+      {
+        "q": {
+          "from": -8,
+          "to": 0
+        },
+        "r": {
+          "from": 0,
+          "to": 8
+        },
+        "s": {
+          "from": -4,
+          "to": 4
+        }
+      }
+    ]
+  },
+  {
+    "id": "hall",
+    "name": "Long hall",
+    "floor": [
+      {
+        "q": {
+          "from": -12,
+          "to": 0
+        },
+        "r": {
+          "from": 0,
+          "to": 5
+        },
+        "s": {
+          "from": -9,
+          "to": 3
+        }
+      }
+    ]
+  },
+  {
+    "id": "fan",
+    "name": "Widening hall",
+    "floor": [
+      {
+        "q": {
+          "from": -12,
+          "to": 0
+        },
+        "r": {
+          "from": 0,
+          "to": 6
+        },
+        "s": {
+          "from": -6,
+          "to": 4
+        }
+      }
+    ]
+  },
+  {
+    "id": "slant",
+    "name": "Slanting hall",
+    "floor": [
+      {
+        "q": {
+          "from": -10,
+          "to": 0
+        },
+        "r": {
+          "from": 0,
+          "to": 6
+        },
+        "s": {
+          "from": -10,
+          "to": 4
+        }
+      }
+    ]
+  },
+  {
+    "id": "corner",
+    "name": "Hall round a corner",
+    "floor": [
+      {
+        "q": {
+          "from": -4,
+          "to": 0
+        },
+        "r": {
+          "from": 0,
+          "to": 9
+        },
+        "s": {
+          "from": -4,
+          "to": 7
+        }
+      },
+      {
+        "q": {
+          "from": -9,
+          "to": -3
+        },
+        "r": {
+          "from": 5,
+          "to": 8
+        },
+        "s": {
+          "from": -4,
+          "to": 3
+        }
+      }
+    ]
+  },
+  {
+    "id": "tee",
+    "name": "Hall with a side arm",
+    "floor": [
+      {
+        "q": {
+          "from": -5,
+          "to": 0
+        },
+        "r": {
+          "from": 0,
+          "to": 8
+        },
+        "s": {
+          "from": -4,
+          "to": 6
+        }
+      },
+      {
+        "q": {
+          "from": -12,
+          "to": -5
+        },
+        "r": {
+          "from": 3,
+          "to": 6
+        },
+        "s": {
+          "from": -8,
+          "to": 1
+        }
+      }
+    ]
+  },
+  {
+    "id": "annex",
+    "name": "Chamber with a back room",
+    "floor": [
+      {
+        "q": {
+          "from": -7,
+          "to": 0
+        },
+        "r": {
+          "from": 0,
+          "to": 7
+        },
+        "s": {
+          "from": -4,
+          "to": 3
+        }
+      },
+      {
+        "q": {
+          "from": -10,
+          "to": -6
+        },
+        "r": {
+          "from": 4,
+          "to": 6
+        },
+        "s": {
+          "from": -5,
+          "to": 0
+        }
+      },
+      {
+        "q": {
+          "from": -14,
+          "to": -9
+        },
+        "r": {
+          "from": 3,
+          "to": 7
+        },
+        "s": {
+          "from": -9,
+          "to": -4
+        }
+      }
+    ]
+  },
+  {
+    "id": "notched",
+    "name": "Chamber with a corner walled off",
+    "floor": [
+      {
+        "q": {
+          "from": -9,
+          "to": 0
+        },
+        "r": {
+          "from": 0,
+          "to": 7
+        },
+        "s": {
+          "from": -6,
+          "to": 4
+        }
+      }
+    ],
+    "rock": [
+      {
+        "q": {
+          "from": -9,
+          "to": -5
+        },
+        "r": {
+          "from": 0,
+          "to": 2
+        },
+        "s": {
+          "from": -9,
+          "to": 0
+        }
+      }
+    ]
+  },
+  {
+    "id": "great-chamber",
+    "name": "Great chamber",
+    "floor": [
+      {
+        "q": {
+          "from": -10,
+          "to": 0
+        },
+        "r": {
+          "from": 0,
+          "to": 10
+        },
+        "s": {
+          "from": -5,
+          "to": 5
+        }
+      }
+    ]
+  },
+  {
+    "id": "nave",
+    "name": "Nave",
+    "floor": [
+      {
+        "q": {
+          "from": -15,
+          "to": 0
+        },
+        "r": {
+          "from": 0,
+          "to": 7
+        },
+        "s": {
+          "from": -11,
+          "to": 4
+        }
+      }
+    ]
+  },
+  {
+    "id": "great-corner",
+    "name": "Great hall round a corner",
+    "floor": [
+      {
+        "q": {
+          "from": -5,
+          "to": 0
+        },
+        "r": {
+          "from": 0,
+          "to": 12
+        },
+        "s": {
+          "from": -5,
+          "to": 9
+        }
+      },
+      {
+        "q": {
+          "from": -12,
+          "to": -4
+        },
+        "r": {
+          "from": 6,
+          "to": 10
+        },
+        "s": {
+          "from": -6,
+          "to": 4
+        }
+      }
+    ]
+  },
+  {
+    "id": "great-fan",
+    "name": "Widening great hall",
+    "floor": [
+      {
+        "q": {
+          "from": -14,
+          "to": 0
+        },
+        "r": {
+          "from": 0,
+          "to": 8
+        },
+        "s": {
+          "from": -7,
+          "to": 5
+        }
+      }
+    ]
+  },
+  {
+    "id": "piered-hall",
+    "name": "Hall round a great pier",
+    "floor": [
+      {
+        "q": {
+          "from": -14,
+          "to": 0
+        },
+        "r": {
+          "from": 0,
+          "to": 9
+        },
+        "s": {
+          "from": -9,
+          "to": 4
+        }
+      }
+    ],
+    "rock": [
+      {
+        "q": {
+          "from": -10,
+          "to": -9
+        },
+        "r": {
+          "from": 4,
+          "to": 5
+        },
+        "s": {
+          "from": -6,
+          "to": -4
+        }
+      }
+    ]
+  },
+  {
+    "id": "great-annex",
+    "name": "Great chamber with a back room",
+    "floor": [
+      {
+        "q": {
+          "from": -9,
+          "to": 0
+        },
+        "r": {
+          "from": 0,
+          "to": 9
+        },
+        "s": {
+          "from": -5,
+          "to": 4
+        }
+      },
+      {
+        "q": {
+          "from": -12,
+          "to": -8
+        },
+        "r": {
+          "from": 5,
+          "to": 7
+        },
+        "s": {
+          "from": -6,
+          "to": 0
+        }
+      },
+      {
+        "q": {
+          "from": -17,
+          "to": -11
+        },
+        "r": {
+          "from": 4,
+          "to": 9
+        },
+        "s": {
+          "from": -11,
+          "to": -5
+        }
+      }
+    ]
+  }
+]

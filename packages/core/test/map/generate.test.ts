@@ -1,4 +1,4 @@
-import { indexContent } from "@dungeonsurge/content";
+import { FRONT_BITE, frontBite, indexContent } from "@dungeonsurge/content";
 import { describe, expect, it } from "vitest";
 import {
   corridorHexes,
@@ -15,11 +15,14 @@ import {
   type Heading,
   type Room,
 } from "../../src/index.ts";
+import { cellOfHex } from "../../src/map/cells.ts";
+import { sturdy } from "../../src/map/outline.ts";
 import { content, dungeon, SEEDS, TERRITORY, now } from "./helpers.ts";
 
 const index = indexContent(content);
 const territory = index.territories.get(TERRITORY)!;
 const props = index.props;
+const fallen = index.biomes.get(territory.biome)!.layout.collapse;
 const OPPOSITE: Record<Heading, Heading> = {
   north: "south",
   south: "north",
@@ -70,6 +73,14 @@ describe("the dungeon's shape", () => {
       expect(mainRooms(map)).toHaveLength(legRooms);
       expect(map.rooms[map.entrance]!.template).toBe(territory.entrance);
     }
+  });
+
+  it("leaves no deep hole in the front of a room, where the player would look into the dark", () => {
+    for (const seed of SEEDS)
+      for (const room of rooms(dungeon(seed).map))
+        expect(frontBite(room.hexes.map(hexFromKey)), `${seed} ${room.id}`).toBeLessThanOrEqual(
+          FRONT_BITE,
+        );
   });
 
   it("never turns straight back, nor keeps going the same way, from one leg to the next", () => {
@@ -167,15 +178,33 @@ describe("the dungeon's shape", () => {
     }
   });
 
-  it("keeps rooms about their template's size", () => {
-    for (const seed of SEEDS.slice(0, 30)) {
+  it("gives rooms many outlines, and hardly ever two alike in one dungeon", () => {
+    const outline = (room: Room) =>
+      room.hexes
+        .map(hexFromKey)
+        .map((h) => hexKey({ q: h.q - room.centre.q, r: h.r - room.centre.r }))
+        .sort()
+        .join(" ");
+    let alike = 0;
+    let all = 0;
+    for (const seed of SEEDS) {
       const { map } = dungeon(seed);
-      for (const room of rooms(map)) {
-        const t = index.rooms.get(room.template)!;
-        const far = Math.max(...room.hexes.map((k) => hexDistance(hexFromKey(k), room.centre)));
-        expect(far).toBeLessThanOrEqual(t.radius.max);
-        expect(room.hexes).toContain(hexKey(room.centre));
-      }
+      const outlines = rooms(map).map(outline);
+      all += outlines.length;
+      alike += outlines.length - new Set(outlines).size;
+      for (const room of rooms(map)) expect(room.hexes).toContain(hexKey(room.centre));
+    }
+    expect(alike / all).toBeLessThan(0.05);
+  });
+
+  it("never narrows a room to a single hex: whoever stands there can be walked round", () => {
+    for (const seed of SEEDS.slice(0, 40)) {
+      const { map } = dungeon(seed);
+      for (const room of rooms(map))
+        expect(
+          sturdy(new Set(room.hexes.map((k) => cellOfHex(hexFromKey(k))))),
+          `seed ${seed}, ${room.id}`,
+        ).toBe(true);
     }
   });
 
@@ -230,7 +259,7 @@ describe("walking the dungeon", () => {
             .filter((n) => walkable.has(n)),
         ]),
       );
-      for (const stand of corridorHexes(map)) {
+      for (const stand of corridorHexes(map).filter((k) => walkable.has(k))) {
         // Everybody else can still reach every other walkable hex.
         const from = [...links.get(stand)!][0]!;
         const seen = new Set([from, stand]);
@@ -253,13 +282,60 @@ describe("walking the dungeon", () => {
       const corridor = new Set(corridorHexes(map));
       const floor = new Set(map.floor);
       for (const p of map.props) {
-        if (!props.get(p.prop)!.blocksMove) continue;
+        if (!props.get(p.prop)!.blocksMove || p.prop === fallen.prop) continue;
         const key = hexKey(p.hex);
         if (!floor.has(key)) continue; // hung in a wall
         expect(corridor.has(key)).toBe(false);
         expect(hexNeighbors(p.hex).some((n) => corridor.has(hexKey(n)))).toBe(false);
       }
     }
+  });
+});
+
+describe("collapses", () => {
+  const heapsOf = (map: DungeonMap) =>
+    new Set(map.props.filter((p) => p.prop === fallen.prop).map((p) => hexKey(p.hex)));
+
+  it("close the way and the view, so that nobody looks for a way through", () => {
+    expect(props.get(fallen.prop)!.blocksMove).toBe(true);
+    expect(props.get(fallen.prop)!.blocksSight).toBe(true);
+  });
+
+  it("block some corridors, each with a heap across its whole width and a light before it", () => {
+    let blocked = 0;
+    for (const seed of SEEDS) {
+      const { map } = dungeon(seed);
+      const heaps = heapsOf(map);
+      const inCorridor = new Set(corridorHexes(map));
+      const stones = [...heaps].filter((k) => inCorridor.has(k));
+      if (stones.length === 0) continue;
+      blocked++;
+      const lights = map.props.filter((p) => p.prop === fallen.light).map((p) => p.hex);
+      for (const k of stones)
+        expect(
+          lights.some((l) => hexDistance(l, hexFromKey(k)) <= 4),
+          `seed ${seed}, ${k}`,
+        ).toBe(true);
+    }
+    expect(blocked / SEEDS.length).toBeGreaterThan(0.8);
+  });
+
+  it("take part of some rooms, never of a forced one, and leave most of the floor", () => {
+    let hit = 0;
+    let all = 0;
+    for (const seed of SEEDS) {
+      const { map } = dungeon(seed);
+      const heaps = heapsOf(map);
+      for (const room of rooms(map)) {
+        const under = room.hexes.filter((k) => heaps.has(k)).length;
+        if (room.forced) expect(under).toBe(0);
+        else all++;
+        if (under > 0) hit++;
+        expect(under / room.hexes.length).toBeLessThanOrEqual(0.3);
+      }
+    }
+    expect(hit / all).toBeGreaterThan(fallen.rooms * 0.5);
+    expect(hit / all).toBeLessThan(fallen.rooms * 1.2);
   });
 });
 
@@ -290,13 +366,13 @@ describe("what stands in the dungeon", () => {
     }
   });
 
-  it("sets out a room's own furniture where its template says or a hex aside, and nothing else", () => {
+  it("sets out a room's own furniture where its template says or a hex aside", () => {
     let pieces = 0;
     let asked = 0;
     for (const seed of SEEDS) {
       const { map } = dungeon(seed);
       for (const room of rooms(map)) {
-        const { furniture, camp, chest } = index.rooms.get(room.template)!;
+        const { furniture } = index.rooms.get(room.template)!;
         if (!furniture) continue;
         const spots = furniture.map((f) => ({
           prop: f.prop,
@@ -305,10 +381,6 @@ describe("what stands in the dungeon", () => {
         const there = map.props.filter((p) =>
           spots.some((s) => s.prop === p.prop && hexDistance(s.hex, p.hex) <= 1),
         );
-        const inRoom = map.props.filter(
-          (p) => roomAt(map, p.hex)?.id === room.id && p.prop !== camp && p.prop !== chest?.prop,
-        );
-        for (const p of inRoom) expect(there).toContain(p);
         pieces += there.length;
         asked += furniture.length;
       }
@@ -316,6 +388,29 @@ describe("what stands in the dungeon", () => {
     expect(asked).toBeGreaterThan(0);
     // Doorways cost a few.
     expect(pieces / asked).toBeGreaterThan(0.9);
+  });
+
+  it("puts what stands along a wall against one, and seats at their table", () => {
+    const table = index.scenes.get("meal-table")!;
+    const near = table.pieces.filter((p) => p.prop === "stool").length;
+    let tables = 0;
+    for (const seed of SEEDS) {
+      const { map } = dungeon(seed);
+      const floor = new Set(map.floor);
+      for (const p of map.props.filter((x) => x.prop === "bookcase"))
+        expect(
+          hexNeighbors(p.hex).some((n) => !floor.has(hexKey(n))),
+          `seed ${seed}, ${hexKey(p.hex)}`,
+        ).toBe(true);
+      for (const t of map.props.filter((x) => x.prop === "table")) {
+        tables++;
+        const seats = map.props.filter(
+          (p) => p.prop === "stool" && hexDistance(p.hex, t.hex) === 1,
+        );
+        expect(seats.length).toBeGreaterThanOrEqual(near);
+      }
+    }
+    expect(tables).toBeGreaterThan(0);
   });
 
   it("gives a room that comes up again its other version", () => {
@@ -358,8 +453,16 @@ describe("what stands in the dungeon", () => {
     let total = 0;
     let corridorLights = 0;
     let corridorLength = 0;
-    // Rooms set out by hand bring their own lights: here none is.
-    const bare = { ...content, rooms: content.rooms.map((r) => ({ ...r, furniture: undefined })) };
+    // Rooms set out by hand, their scenes and collapses bring their own lights: here are none.
+    const none = { min: 0, max: 0 };
+    const bare = {
+      ...content,
+      rooms: content.rooms.map(({ furniture: _, scenes: __, shapes: ___, ...r }) => r),
+      biomes: content.biomes.map((b) => ({
+        ...b,
+        layout: { ...b.layout, collapse: { ...fallen, rooms: 0, ways: none, deadEnds: none } },
+      })),
+    };
     for (const seed of SEEDS) {
       const { map } = generateDungeon(bare, TERRITORY, createRng(seed));
       const corridor = new Set(corridorHexes(map));

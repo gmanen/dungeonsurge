@@ -35,6 +35,9 @@ const HEAPED = 0.6;
 /** From the elbow to the hem of a poncho. */
 const REACH = 0.32;
 
+/** How much closer together the folds of a swinging coat lie on the floor. */
+const DRAWN_IN = 0.75;
+
 const DOWN = new Vector3(0, -1, 0);
 
 export function laps(
@@ -226,7 +229,12 @@ export function trains(
   const way = new Vector3();
   return (low, floor, scale) => {
     if (low <= 0) {
-      if (laid) for (const { joints, own } of lines) joints[0]!.position.copy(own);
+      if (laid)
+        for (const { joints, steps, own } of lines)
+          joints.forEach((joint, i) => {
+            joint.position.copy(i ? (steps[i - 1] as Vector3) : own);
+            joint.updateMatrix();
+          });
       laid = false;
       return;
     }
@@ -254,7 +262,11 @@ export function trains(
         rest.copy(step).normalize().applyQuaternion(over);
         turn.setFromUnitVectors(rest, way).multiply(over).premultiply(parent.invert());
         joint.quaternion.slerp(turn, low);
+        // The more it lies, the more it is gathered.
+        const next = line.joints[i + 1] as Object3D;
+        next.position.copy(step).multiplyScalar(1 - DRAWN_IN * low * (1 - Math.max(0, down)));
         // The library works these out by hand, and only where it turns them.
+        next.updateMatrix();
         joint.updateMatrix();
         joint.updateMatrixWorld(true);
       });

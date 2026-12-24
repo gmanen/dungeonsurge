@@ -46,11 +46,56 @@ export interface Shaft {
   spot: IUniform<Vector4>;
   /** How far it moves sideways for each unit of height. */
   lean: IUniform<Vector2>;
+  /** Small lamps on walls: for each its place and reach, then the way its wall faces and how bright it is. */
+  lamps: IUniform<Vector4[]>;
+}
+
+/** So many small lamps are lit at once. */
+const LAMPS = 6;
+/** They are out of the picture this far from its middle (scene units), and dim on the way there. */
+const LAMPS_FAR = 15;
+
+interface WallLamp {
+  at: readonly [number, number, number];
+  radius: number;
+  onWall?: readonly [number, number];
+}
+
+/** Lights the small lamps nearest to the middle of the view. */
+export function paintLamps(
+  lamps: readonly Vector4[],
+  fires: readonly WallLamp[],
+  x: number,
+  z: number,
+  clock: number,
+  /** No more than this many: each costs a little at every point of the picture. */
+  most = LAMPS,
+): void {
+  const near = fires
+    .flatMap(({ at, radius, onWall }) =>
+      onWall ? [{ at, radius, onWall, far: Math.hypot(at[0] - x, at[2] - z) }] : [],
+    )
+    .sort((a, b) => a.far - b.far);
+  // The first one left out is dark, and so is whichever is about to change places with it.
+  const edge = Math.min(LAMPS_FAR, near[most]?.far ?? LAMPS_FAR);
+  for (let i = 0; i < LAMPS; i++) {
+    const place = lamps[i * 2] as Vector4;
+    const way = lamps[i * 2 + 1] as Vector4;
+    const lamp = i < most ? near[i] : undefined;
+    if (!lamp || lamp.far >= edge) {
+      way.w = 0;
+      continue;
+    }
+    const flicker = 0.94 + Math.sin(clock * 9 + lamp.at[0] * 5) * 0.03;
+    place.set(...lamp.at, lamp.radius);
+    way.set(lamp.onWall[0], 0, lamp.onWall[1], Math.min(1, (edge - lamp.far) / 2) * flicker);
+  }
 }
 
 export const createShaft = (): Shaft => ({
   spot: { value: new Vector4(0, 0, 1, 0) },
   lean: { value: new Vector2() },
+  lamps: { value: Array.from({ length: LAMPS * 2 }, () => new Vector4(0, 0, 0, 0)) },
 });
 
 /**
@@ -81,6 +126,7 @@ varying vec3 vViewPosition;
 struct LambertMaterial { vec3 diffuseColor; float specularStrength; };
 uniform vec4 uShaft;
 uniform vec2 uLean;
+uniform vec4 uLamps[${LAMPS * 2}];
 uniform vec3 uHot, uLamp, uFaint, uEmbers, uCaps, uPale, uBounce, uNightUp, uNightSide;
 ${HOLE}
 /** The brightest lamp counts, not the sum: pools stay pools where they meet. */
@@ -146,17 +192,39 @@ const LIGHTS =
       "dsMoon = directLight.color.r * smoothstep(0.02, 0.12, dot(geometryNormal, directLight.direction));",
     );
 
+/** The small lamps, after the real ones: no shadows, only the wall that each hangs on. */
+const WALL_LAMPS = /* glsl */ `
+    for (int i = 0; i < ${LAMPS}; i++) {
+      vec4 dsPlace = uLamps[i * 2];
+      vec4 dsWay = uLamps[i * 2 + 1];
+      // The lit ones come first.
+      if (dsWay.w <= 0.0) break;
+      vec3 dsTo = dsPlace.xyz - vec3(vGround.x, vHigh, vGround.y);
+      float dsSquare = dot(dsTo, dsTo);
+      if (dsSquare > dsPlace.w * dsPlace.w * 4.4 || dot(dsTo, dsWay.xyz) > 0.9) continue;
+      float dsAway = sqrt(dsSquare);
+      // Nothing behind its wall is lit.
+      float dsBefore = smoothstep(-0.9, -0.6, -dot(dsTo, dsWay.xyz));
+      vec3 dsWorldForm = (vec4(dsForm, 0.0) * viewMatrix).xyz;
+      float dsLevel = max(0.0, dsWorldForm.y);
+      dsFire(dsPlace.w, dsAway, dot(dsWorldForm, dsTo / dsAway), dsBefore, dsWay.w, dsLevel, vec2(0.0));
+    }`;
+
 /** Lights a surface of a place (a Lambert material) this way. Needs `vGround` and `vHigh`. */
 export function lampShader(
   shader: WebGLProgramParametersWithUniforms,
   shaft: Shaft,
   tones: Tones,
 ): void {
-  Object.assign(shader.uniforms, tones, { uShaft: shaft.spot, uLean: shaft.lean });
+  Object.assign(shader.uniforms, tones, {
+    uShaft: shaft.spot,
+    uLean: shaft.lean,
+    uLamps: shaft.lamps,
+  });
   shader.fragmentShader = swap(
     swap(shader.fragmentShader, "#include <lights_lambert_pars_fragment>", PARS),
     "#include <lights_fragment_begin>",
-    LIGHTS,
+    LIGHTS + WALL_LAMPS,
   );
   shader.fragmentShader = swap(
     shader.fragmentShader,

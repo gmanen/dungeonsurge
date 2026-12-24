@@ -24,6 +24,8 @@ import idles from "../data/idles.json" with { type: "json" };
 import interests from "../data/interests.json" with { type: "json" };
 import props from "../data/props.json" with { type: "json" };
 import biomes from "../data/biomes.json" with { type: "json" };
+import scenes from "../data/scenes.json" with { type: "json" };
+import shapes from "../data/shapes.json" with { type: "json" };
 import rooms from "../data/rooms.json" with { type: "json" };
 import territories from "../data/territories.json" with { type: "json" };
 import type { Content } from "./schemas/index.ts";
@@ -40,6 +42,7 @@ export * from "./combos.ts";
 export * from "./voices.ts";
 export * from "./shape.ts";
 export * from "./drafts.ts";
+export * from "./outline.ts";
 
 /** The raw data files, unvalidated. One key per file in data/. */
 export const rawContent = {
@@ -65,6 +68,8 @@ export const rawContent = {
   interests,
   idles,
   props,
+  shapes,
+  scenes,
   biomes,
   rooms,
   territories,

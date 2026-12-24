@@ -2,7 +2,7 @@
 /** The 3D view: its maths, and that every look named in the data has a model. */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { inflateSync } from "node:zlib";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Euler, Vector3 } from "three";
 import { readyBuilds, loadContent } from "@dungeonsurge/content";
 import {
@@ -15,10 +15,23 @@ import {
 } from "@dungeonsurge/core";
 import { hexToPixel, pixelToHex } from "../src/layout.ts";
 import { characterFigure, jobColors, monsterFigure } from "../src/scene/appearance.ts";
-import { drains, isLowWall, openings, WALL_HEIGHT, wallMount } from "../src/scene/dungeon.ts";
+import { createShaft, paintLamps } from "../src/scene/lamplight.ts";
+import {
+  drains,
+  foreground,
+  HIGH_WALL,
+  isLowWall,
+  openings,
+  rockAround,
+  stretches,
+  TALL_WALL,
+  WALL_HEIGHT,
+  wallMount,
+} from "../src/scene/dungeon.ts";
 import { PALE, struckLook } from "../src/scene/struck.ts";
-import { BODY_NAMES } from "../src/scene/figure.ts";
-import { ACTIVITIES, activityOf, FRAME, limb, type Activity } from "../src/scene/idles.ts";
+import { createFogField } from "../src/scene/shade.ts";
+import { BODY_NAMES, createFigure } from "../src/scene/figure.ts";
+import { ACTIVITIES, activityOf, FRAME, LAID, limb, type Activity } from "../src/scene/idles.ts";
 import { createFrameList } from "../src/scene/frames.ts";
 import {
   arenaZoom,
@@ -189,6 +202,22 @@ describe("walls", () => {
     expect(isLowWall({ q: -1, r: 1 }, isFloor)).toBe(true);
     expect(isLowWall({ q: 1, r: -1 }, isFloor)).toBe(false);
   });
+
+  it("goes on with ever darker rock in front of a room, and leaves its back alone", () => {
+    const floor = new Set<string>();
+    for (let q = -3; q <= 3; q++)
+      for (let r = -3; r <= 3; r++) if (Math.abs(q + r) <= 3) floor.add(hexKey({ q, r }));
+    const rock = rockAround(floor);
+    const beyond = foreground(floor, rock);
+    expect(beyond.size).toBeGreaterThan(0);
+    for (const [key, { from, light }] of beyond) {
+      expect(floor.has(key) || rock.has(key), key).toBe(false);
+      expect(rock.has(from), key).toBe(true);
+      expect(light).toBeLessThan(1);
+    }
+    expect(beyond.has(hexKey({ q: -5, r: 5 }))).toBe(true);
+    expect(beyond.has(hexKey({ q: 5, r: -5 }))).toBe(false);
+  });
 });
 
 describe("the floor's slabs", () => {
@@ -241,6 +270,44 @@ describe("drains in the floor", () => {
           expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(14);
     }
     expect(all).toBeGreaterThan(12);
+  });
+});
+
+describe("stretches of wall", () => {
+  const side = (from: number, to: number, x = 0.75) => ({
+    wall: { q: Math.round(from), r: 0 },
+    out: 0,
+    a: [x, from] as [number, number],
+    b: [x, to] as [number, number],
+  });
+  it("join sides that lie in one line and touch, whatever their order", () => {
+    // Off by a hair, as sums of roots are: still one line.
+    const found = stretches([side(1, 2, 0.7500001), side(0, 1, 0.7499999), side(2, 3)]);
+    expect(found.map(({ from, to, walls }) => [from, to, walls.length])).toEqual([[0, 3, 3]]);
+  });
+  it("end at a gap and at a step in the wall", () => {
+    expect(stretches([side(0, 1), side(2, 3)])).toHaveLength(2);
+    expect(stretches([side(0, 1), side(1, 2, 1.5)])).toHaveLength(2);
+  });
+});
+
+describe("small lamps on walls", () => {
+  const lamp = (x: number, onWall?: readonly [number, number]) => ({
+    at: [x, 1.6, 0] as const,
+    radius: 3,
+    ...(onWall && { onWall }),
+  });
+  const lit = (fires: Parameters<typeof paintLamps>[1], most?: number) => {
+    const { value } = createShaft().lamps;
+    paintLamps(value, fires, 0, 0, 0, most);
+    return value.filter((v, i) => i % 2 === 1 && v.w > 0).length;
+  };
+  it("leave other fires to the real lights, and are dark far away", () => {
+    expect(lit([lamp(1), lamp(2, [0, 1]), lamp(40, [0, 1])])).toBe(1);
+  });
+  it("are only so many at once, the nearest ones", () => {
+    expect(lit(Array.from({ length: 12 }, (_, i) => lamp(i, [0, 1])))).toBe(6);
+    expect(lit([lamp(1, [0, 1]), lamp(2, [0, 1]), lamp(5, [0, 1])], 2)).toBe(2);
   });
 });
 
@@ -400,6 +467,8 @@ describe("looks", () => {
       has(DRESSING, [...wall, ...wear, ...tops, ...litter, ...floor]);
       has(DRESSING, [...look.gate.stumps, ...look.gate.sills]);
       has(PROP_MODELS, [look.gate.pier]);
+      const { pillars, arch, lamp } = look.bays;
+      has(DRESSING, [...Object.values(pillars), arch, lamp]);
       has(RECESS_MODELS, look.corridors);
     }
     // Two pieces of the same name would hide each other.
@@ -423,6 +492,8 @@ describe("looks", () => {
     for (const model of Object.values<PropModel>({ ...PROP_MODELS, ...RECESS_MODELS })) {
       for (let i = 0; i < (model.variants ?? 1); i++) model.build(b, i);
       model.used?.(b);
+      model.joined?.build(b, 0);
+      model.alone?.build(b, 0);
     }
     for (const model of Object.values(DRESSING)) model?.build(b, 0);
     expect([...props.keys()].sort()).toEqual([...asked].sort());
@@ -433,8 +504,9 @@ describe("looks", () => {
         g.computeBoundingBox();
         const { min, max } = g.boundingBox!;
         expect(Math.max(max.x, max.z, -min.x, -min.z), name).toBeLessThan(1.1);
-        // Nothing stands taller than a wall.
-        expect(max.y, name).toBeLessThan(WALL_HEIGHT);
+        // Nothing stands taller than a wall, or than the walls it is made for.
+        const wall = { "pilaster-high": HIGH_WALL, "pilaster-tall": TALL_WALL }[name];
+        expect(max.y, name).toBeLessThan(wall ?? WALL_HEIGHT);
         // Some are hung on a wall by their middle; everything else stands on the floor.
         expect(min.y, name).toBeGreaterThan(
           name === "lantern-arm" ? -0.3 : name === "trophy" ? -0.6 : -0.1,
@@ -563,6 +635,81 @@ describe("what companions do at rest", () => {
         const { lift } = poseHumanoid({ ...rest, since: 3, doing, frame });
         expect(frame.hip + lift).toBeCloseTo(0.17);
       }
+  });
+
+  it("a torch is laid flat on the ground for what takes both hands, and never hangs in the air", () => {
+    // The shadow under its feet is painted: any pen will do.
+    const pen = { createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} };
+    vi.stubGlobal("document", { createElement: () => ({ getContext: () => pen }) });
+    const ink = { fog: createFogField(createShaft()) };
+    const spec = { body: "human", scale: 1, skin: "#caa", colors: { main: "#456", trim: "#ccc" } };
+    for (const doing of activities.filter((a) => ACTIVITIES[a].handsFree)) {
+      const figure = createFigure({ ...spec, gear: ["sword"] }, ink);
+      const flame = new Vector3();
+      const step = (what: Activity | null, seconds: number, x = 0) => {
+        const state = { x, y: 0, angle: 0, guard: false, down: false, doing: what };
+        for (let t = 0; t < seconds; t += 1 / 60) {
+          figure.update(state, 1 / 60);
+          expect(figure.torch(flame), doing).not.toBeNull();
+          const torch = figure.root.getObjectByName("torch");
+          if (!torch || torch.parent !== figure.root) continue;
+          // Out of the hand, or on its way: near the ground, the whole time.
+          expect(torch.position.y, `${doing}: height of the torch`).toBeLessThan(0.35);
+          expect(torch.position.distanceTo(new Vector3(...LAID)), doing).toBeLessThan(0.35);
+        }
+      };
+      step(null, 1);
+      const held = figure.torch(new Vector3())?.y ?? 0;
+      expect(held).toBeGreaterThan(1);
+      step(doing, 3);
+      expect(flame.y, `${doing}: the flame`).toBeLessThan(0.3);
+      step(null, 3);
+      expect(flame.y, `${doing}: picked up again`).toBeGreaterThan(1);
+      // Called away, it has the torch in hand from the first steps on.
+      step(doing, 3);
+      step(null, 0.2, 60);
+      expect(figure.root.getObjectByName("torch")?.parent).not.toBe(figure.root);
+      figure.dispose();
+    }
+  });
+
+  it("what the fallen held lies flat on the floor, however they fell", () => {
+    const pen = { createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} };
+    vi.stubGlobal("document", { createElement: () => ({ getContext: () => pen }) });
+    const ink = { fog: createFogField(createShaft()) };
+    const spec = {
+      body: "goblin",
+      scale: 1.15,
+      skin: "#674",
+      colors: { main: "#456", trim: "#ccc" },
+    };
+    const state = { x: 0, y: 0, angle: 0, guard: true, down: false };
+    const chance = vi.spyOn(Math, "random");
+    for (const [gear, thin] of [
+      ["greatsword", new Vector3(0, 1, 0)],
+      ["shortbow", new Vector3(1, 0, 0)],
+    ] as const)
+      for (const how of [0.1, 0.4, 0.6, 0.9]) {
+        chance.mockReturnValue(how);
+        const figure = createFigure({ ...spec, gear: [gear] }, ink);
+        const hands = ["handR", "handL"].map((name) => figure.root.getObjectByName(name)!);
+        const empty = hands.map((hand) => hand.children.length);
+        for (let t = 0; t < 1; t += 1 / 60) figure.update(state, 1 / 60);
+        const held = hands.flatMap((hand, i) => hand.children.slice(empty[i]));
+        expect(held, gear).toHaveLength(1);
+        const [thing] = held;
+        const home = thing!.position.clone();
+        for (let t = 0; t < 2; t += 1 / 60) figure.update({ ...state, down: true }, 1 / 60);
+        figure.root.updateMatrixWorld(true);
+        const up = thin.clone().transformDirection(thing!.matrixWorld);
+        expect(Math.abs(up.y), `${gear}, ${how}`).toBeGreaterThan(0.99);
+        expect(thing!.getWorldPosition(new Vector3()).y, `${gear}, ${how}`).toBeLessThan(0.1);
+        // Back on its feet, it has it in hand as before.
+        for (let t = 0; t < 2; t += 1 / 60) figure.update(state, 1 / 60);
+        expect(thing!.position.distanceTo(home), `${gear}, ${how}`).toBeLessThan(1e-6);
+        figure.dispose();
+      }
+    chance.mockRestore();
   });
 
   it("a limb reaches the point it is sent to", () => {

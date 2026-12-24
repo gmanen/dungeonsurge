@@ -17,14 +17,16 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import pack  # noqa: E402
-from shapes import board, book, noise, plane, prism, rivet, rope, settle, shade, strap, turn, unheld, worn  # noqa: E402
+from shapes import board, book, noise, plane, prism, rivet, rope, seen, settle, shade, strap, turn, unheld, worn  # noqa: E402
 
 OUT = HERE.parent.parent / "apps/client/public/props"
 
 BOARDS = ["#8f6a4a", "#a88058", "#785636", "#93826f", "#684a32", "#b09a7e", "#7f6a58"]
 FRAME = ["#7d583a", "#86623f", "#6d4c33"]
-IRON = "#545052"
-RIVET = "#85807e"
+IRON = "#6a6463"
+RIVET = "#96908d"
+# Of thin bars, which show little but their edges.
+BARE = "#a59c9a"
 ROPE = "#a08558"
 DARK = "#140e10"
 COVERS = ["#6e3230", "#3b4a50", "#434f3e", "#75603a", "#4a3a3a", "#80503a", "#5a4632", "#3a3436"]
@@ -367,6 +369,8 @@ def bookcase(seed, kept=1.0):
 
 
 STONES = ["#a4917f", "#97867a", "#b09a84", "#8f7f74", "#a08c7c"]
+# Where the stones shade one another.
+PALER = ["#cbb9a6", "#bdaca0", "#d6c2ac", "#b3a398"]
 
 
 def block(outline, deep, seed, color, tris=520, pale="#cdb89e"):
@@ -594,6 +598,55 @@ def buttress(seed=980):
         out.append(block(shape, h * 2 + r.uniform(-0.03, 0.03), seed + i * 3, STONES[int(r.integers(len(STONES)))], tris=700)
                    .put(rot=(0, -math.pi / 2, 0)).put((r.normal() * 0.008, y, 0), (0, r.normal() * 0.01, 0)))
         y += high
+    return out
+
+
+def pilaster(high, seed=3300):
+    """A flat pillar let into a wall, its face at z = 0: foot, shaft of big stones, and a head that carries the coping."""
+    r = np.random.default_rng(seed)
+    out = []
+    foot = [(0.24, 0.74, 0.34), (0.12, 0.62, 0.26)]
+    head = [(0.1, 0.6, 0.25), (0.2, 0.72, 0.33)]
+    left = high - sum(c[0] for c in foot + head)
+    n = round(left / 0.46)
+    cuts = r.uniform(0.85, 1.15, n)
+    shaft = [(left * c / cuts.sum(), 0.5 + r.uniform(-0.015, 0.02), 0.2 + r.uniform(-0.01, 0.012)) for c in cuts]
+    y = 0.0
+    for i, (tall, wide, deep) in enumerate(foot + shaft + head):
+        h = wide / 2
+        shape = [(-h, 0.003), (h, 0.003), (h + r.uniform(-0.01, 0.01), tall + 0.004), (-h + r.uniform(-0.01, 0.01), tall + 0.004)]
+        out.append(block(shape, deep + 0.08, seed + i * 3, STONES[int(r.integers(len(STONES)))], tris=330)
+                   .put((r.normal() * 0.005, y, (deep - 0.08) / 2)))
+        y += tall
+    return out
+
+
+def blind_arch(seed=3400):
+    """An arch of worked stone on a wall that was never opened, the wall's face at z = 0."""
+    r = np.random.default_rng(seed)
+    out = []
+    half, spring = 0.75, 1.5
+    color = lambda: STONES[int(r.integers(len(STONES)))]
+    for side in (-1, 1):
+        y, i = 0.0, 0
+        cuts = r.uniform(0.85, 1.15, 4)
+        for c in cuts:
+            tall = spring * c / cuts.sum()
+            wide = 0.27 + (0.05 if i == 0 else 0) + r.uniform(-0.015, 0.02)
+            x0, x1 = sorted((side * half, side * (half + wide)))
+            shape = [(x0, y + 0.003), (x1, y + 0.003), (x1, y + tall + 0.004), (x0, y + tall + 0.004)]
+            out.append(block(shape, 0.22 + r.uniform(-0.015, 0.02), seed + i * 5 + side, color(), tris=240).put((0, 0, 0.06)))
+            y += tall
+            i += 1
+    n = 9
+    cuts = np.linspace(0, math.pi, n + 1) + np.concatenate([[0], r.uniform(-0.03, 0.03, n - 1), [0]])
+    for i in range(n):
+        a, b = cuts[i] - 0.002, cuts[i + 1] + 0.002
+        key = i == n // 2
+        r1 = half + (0.4 if key else 0.27 + r.uniform(-0.015, 0.03))
+        at = lambda ang, rad: (math.cos(ang) * rad, spring + math.sin(ang) * rad)
+        out.append(block([at(a, half), at(a, r1), at((a + b) / 2, r1 + 0.012), at(b, r1), at(b, half), at((a + b) / 2, half)],
+                         0.22 + (0.07 if key else 0) + r.uniform(-0.015, 0.02), seed + 40 + i, color(), tris=220).put((0, 0, 0.06)))
     return out
 
 
@@ -893,7 +946,7 @@ def sarcophagus(seed, broken):
     return out
 
 
-SWORD = "#6b5f58"
+SWORD = "#b3a69c"
 
 
 def sword(seed, long=0.86, wide=0.07):
@@ -958,11 +1011,11 @@ def cage(open_, seed=2700):
     at = lambda a, y, rad=wide: np.array([math.cos(a) * rad, y, math.sin(a) * rad])
     flat = lambda a: (math.cos(a), 0, math.sin(a))
     # Plain iron needs few sides: there are some fifty of these.
-    rod = lambda points, thick, salt, color="#8b8386", steps=12: rope(points, thick, color, seed + salt, twist=0.0, matter="iron", steps=steps, around=5)
+    rod = lambda points, thick, salt, color="#d6cccb", steps=12: rope(points, thick, color, seed + salt, twist=0.0, matter="iron", steps=steps, around=5)
 
     def hoop(a, b, y, high, salt, rad=wide + 0.02):
         t = np.linspace(a, b, max(6, int(abs(b - a) * 6)))
-        return strap([at(q, y + math.sin(q * 2 + salt) * 0.006, rad) for q in t], [flat(q) for q in t], high, 0.012, IRON, seed + salt, dent=0.005)
+        return strap([at(q, y + math.sin(q * 2 + salt) * 0.006, rad) for q in t], [flat(q) for q in t], high, 0.012, BARE, seed + salt, dent=0.005)
 
     out = []
     # A floor of boards cut round, on the lowest hoop.
@@ -980,12 +1033,12 @@ def cage(open_, seed=2700):
         door = first < i < last
         bow = r.uniform(-0.012, 0.02)
         points = [at(t, 0.04), at(t + bow, 0.7, wide + bow * 0.4), at(t, 1.36), at(t, 1.62, 0.36), at(t, 1.78, 0.14), at(t, 1.8, 0.05)]
-        out.append(rod([points[2] - [0, 0.03, 0]] + points[3:] if door else points, 0.019, 20 + i, "#93614a" if i % 5 == 1 else "#8b8386"))
+        out.append(rod([points[2] - [0, 0.03, 0]] + points[3:] if door else points, 0.019, 20 + i, "#c98d6e" if i % 5 == 1 else "#d6cccb"))
         for y in (0.05, 1.36) + (() if door or i in (first, last) else (0.74,)):
             if not (door and y < 1):
                 out.append(rivet(at(t, y, wide + 0.034), flat(t), 0.015, RIVET, int(r.integers(1e9))))
     # The crown, a ring in it, and the chain: over the shoulder, down the back, its end on the floor.
-    out.append(lathe([(0.02, 0), (0.085, 0.01), (0.08, 0.04), (0.03, 0.06), (0.025, 0.075)], 12, seed + 40, IRON, tris=200).put((0, 1.775, 0)))
+    out.append(lathe([(0.02, 0), (0.085, 0.01), (0.08, 0.04), (0.03, 0.06), (0.025, 0.075)], 12, seed + 40, BARE, tris=200).put((0, 1.775, 0)))
     out.append(rod([(math.sin(q) * 0.062, 1.9 - math.cos(q) * 0.062, 0) for q in np.linspace(0, 2 * math.pi, 13)], 0.014, 41))
     back = math.radians(-128)
     path = np.array([(0, 1.965, 0), at(back, 1.9, 0.12), at(back, 1.72, 0.36), at(back, 1.42, 0.56), at(back, 0.9, 0.57), at(back, 0.4, 0.58), at(back, 0.09, 0.62), at(back + 0.15, 0.028, 0.76), at(back + 0.42, 0.028, 0.86), at(back + 0.62, 0.028, 0.8)])
@@ -1011,7 +1064,7 @@ def cage(open_, seed=2700):
     post_ = at(a, 0)
     for y in (0.17, 1.24):
         leaf.append(rod([post_ + (math.cos(t) * 0.027, y, math.sin(t) * 0.027) for t in np.linspace(0, 2 * math.pi, 9)], 0.011, 100 + int(y * 10)))
-        leaf.append(strap([at(a, y, wide + 0.03), at(a + gap, y, wide + 0.02), at(a + gap + 0.2, y, wide + 0.018)], [flat(a), flat(a + gap), flat(a + 0.3)], 0.036, 0.011, IRON, seed + 110 + int(y * 10)))
+        leaf.append(strap([at(a, y, wide + 0.03), at(a + gap, y, wide + 0.02), at(a + gap + 0.2, y, wide + 0.018)], [flat(a), flat(a + gap), flat(a + 0.3)], 0.036, 0.011, BARE, seed + 110 + int(y * 10)))
     hasp = strap([at(b - gap - 0.12, 0.72, wide + 0.02), at(b - gap, 0.72, wide + 0.026), at(b + 0.02, 0.72, wide + 0.04)], [flat(b - 0.2), flat(b - gap), flat(b)], 0.05, 0.012, "#8a642c", seed + 120)
     leaf.append(hasp)
     if open_:
@@ -1266,6 +1319,112 @@ def tumbled(seed):
     return out
 
 
+def boulder(size, seed, color, tris):
+    """A broken stone: a box with its corners knocked off at every angle, some faces still flat from the mason."""
+    r = np.random.default_rng(seed)
+    a, b, c = np.array(size) / 2
+    p, q = [], r.uniform(0.8, 1.0, (8, 3))
+    # One corner is gone.
+    q[int(r.integers(8))] *= r.uniform(0.45, 0.75)
+    for k in range(8):
+        sx, sy, sz = (1, -1)[k & 1], (1, -1)[k >> 1 & 1], (1, -1)[k >> 2 & 1]
+        p.append((sx * a * q[k, 0], sy * b * q[k, 1], sz * c * q[k, 2]))
+    f = [(0, 2, 6, 4), (1, 5, 7, 3), (0, 4, 5, 1), (2, 3, 7, 6), (0, 1, 3, 2), (4, 6, 7, 5)]
+    return worn(p, f, seed, 0.02, 3, 0, tris, color, matter="stone", hew=0.0035, pale="#cdb89e")
+
+
+def collapse(seed, top, big, timbers, reach=1.06, tris=290):
+    """What came down with a piece of roof and blocks the way: broken stones heaped up on one
+    another, the biggest at the foot, and snapped timbers between them. All of it separate stones."""
+    r = np.random.default_rng(seed)
+    side = math.hypot(reach, top)
+    # Seen in the gaps only.
+    core = [(0.74 * reach, 0.0), (0.6 * reach, top * 0.3), (0.34 * reach, top * 0.62), (0.05, top * 0.86)]
+    out = [lathe(core, 14, seed, "#4b423d", voxel=0.03, tris=260, matter="stone")]
+    rows = max(3, round(side / (big * 0.62)))
+    for row in range(rows):
+        t = (row + 0.4) / rows
+        far = (reach - big * 0.5) * (1 - t) ** 0.8
+        n = max(1, round(2 * math.pi * far / (big * (0.86 - 0.2 * t))))
+        for k in range(n):
+            a = (k + (row % 2) * 0.5 + r.uniform(-0.22, 0.22)) / n * 2 * math.pi
+            roll = r.random()
+            s_ = big * (1.1 - 0.2 * t) * (0.55 if roll < 0.25 else 1.5 if roll > 0.8 else r.uniform(0.85, 1.1))
+            q = boulder((s_ * r.uniform(1.0, 1.35), s_ * r.uniform(0.6, 0.85), s_ * r.uniform(0.75, 1.05)), seed + 10 + row * 40 + k,
+                        PALER[int(r.integers(len(PALER)))], round(tris * (s_ / big) ** 1.2))
+            d = far * r.uniform(0.9, 1.06) * (0.9 if roll > 0.8 else 1)
+            # Any way round, tipped outwards as it slid.
+            q.put(rot=(r.normal() * 0.22, r.uniform(0, 6.3), r.normal() * 0.22))
+            lean = r.uniform(0.0, 0.55)
+            q.put(rot=(math.sin(a) * lean, 0, -math.cos(a) * lean))
+            q.put((math.cos(a) * d, t * top * 0.93 + r.uniform(-0.06, 0.06), math.sin(a) * d))
+            low = q.p[:, 1].min()
+            q.put((0, -low if row == 0 or low < 0 else 0, 0))
+            out.append(q)
+    for i in range(timbers):
+        a = (0.5, 2.7, 4.4)[i] + r.uniform(-0.3, 0.3)
+        q = board(r.uniform(0.15, 0.2), r.uniform(1.0, 1.35), 0.14, r.choice(FRAME), seed + 900 + i, tris=220, splits=2, broken=r.uniform(0.1, 0.18), bow=0.01, rub=4)
+        lean = r.uniform(0.45, 0.8)
+        d = reach * 0.42
+        out.append(q.put(rot=(math.sin(a) * lean, 0, -math.cos(a) * lean)).put((math.cos(a) * d, top * 0.62, math.sin(a) * d)))
+    for q in out:
+        far = np.hypot(q.p[:, 0], q.p[:, 2]).max()
+        if far > 1.085:
+            m = q.p.mean(0)
+            q.put((-m[0] / math.hypot(m[0], m[2]) * (far - 1.085), 0, -m[2] / math.hypot(m[0], m[2]) * (far - 1.085)))
+    return out
+
+
+def bench(seed=2900):
+    """A split log flattened on top, on two pairs of legs; one end is worn lower."""
+    r = np.random.default_rng(seed)
+    out = []
+    for i, z in enumerate((-0.09, 0.09)):
+        q = board(0.17, 1.4 + r.uniform(-0.04, 0.04), 0.065, r.choice(BOARDS[:3]), seed + i, tris=700, splits=2, bow=0.006, ragged=0.02)
+        out.append(q.put(rot=(0, 0, math.pi / 2)).put(rot=(-math.pi / 2, 0, 0)).put((r.uniform(-0.015, 0.015), 0.43, z)))
+    for i, x in enumerate((-0.52, 0.52)):
+        out.append(level(board(0.075, 0.32, 0.05, r.choice(FRAME), seed + 5 + i, tris=240, splits=1), (x, 0.365, 0), "z"))
+        for d in (-1, 1):
+            out.append(post((x, d * 0.12), 0.39, 0.075, seed + 10 + i * 2 + d, r.choice(FRAME), (-0.16 * d, (0.06, -0.06)[i])))
+        for z in (-0.09, 0.09):
+            out.append(rivet((x + r.normal() * 0.01, 0.464, z), (0, 1, 0), 0.013, RIVET, int(r.integers(1e9))))
+    out.append(level(board(0.07, 1.0, 0.045, r.choice(FRAME), seed + 20, tris=320, splits=2), (0, 0.18, 0)))
+    for i, x in enumerate((-0.5, 0.5)):
+        out.append(level(board(0.06, 0.3, 0.04, r.choice(FRAME), seed + 25 + i, tris=200, splits=1), (x, 0.18, 0), "z"))
+    return out
+
+
+def chair(seed=2800):
+    """A plain chair somebody made with an axe: its back is towards -z, one slat is cracked."""
+    r = np.random.default_rng(seed)
+    out = []
+    for s_ in (-1, 1):
+        out.append(post((s_ * 0.19, 0.17), 0.45, 0.06, seed + s_, FRAME[0], (-0.03, s_ * 0.03)))
+        out.append(post((s_ * 0.19, -0.2), 1.02, 0.062, seed + 4 + s_, r.choice(FRAME), (-0.09, s_ * 0.015)))
+        out.append(level(board(0.05, 0.36, 0.035, r.choice(FRAME), seed + 8 + s_, tris=200, splits=1), (s_ * 0.195, 0.2, -0.0), "z"))
+        out.append(level(board(0.065, 0.36, 0.035, r.choice(FRAME), seed + 11 + s_, tris=200, splits=1), (s_ * 0.19, 0.4, -0.01), "z"))
+    out.append(level(board(0.05, 0.38, 0.035, FRAME[1], seed + 14, tris=200, splits=1), (0, 0.27, 0.17)))
+    w, z = widths(r, 0.43, 3, 0.005)
+    for i in range(3):
+        q = board(w[i], 0.48 + r.uniform(-0.015, 0.015), 0.035, r.choice(BOARDS), seed + 20 + i, tris=420, splits=2, bow=0.004, taper=0.03)
+        out.append(q.put(rot=(0, 0, math.pi / 2)).put(rot=(-math.pi / 2, 0, 0)).put((0, 0.45, z[i])))
+    for i, y in enumerate((0.68, 0.9)):
+        q = board(0.1 + i * 0.025, 0.46, 0.028, r.choice(BOARDS), seed + 30 + i, tris=360, splits=2, bow=0.008, ragged=0.016)
+        back = -0.2 - (y - 0.51) * 0.09
+        out.append(level(q, (0, y, back + 0.032)).put(rot=(0, 0, 0.0)))
+        for s_ in (-1, 1):
+            out.append(rivet((s_ * 0.19, y, back + 0.048), (0, 0, 1), 0.012, RIVET, int(r.integers(1e9))))
+    return out
+
+
+def fallen_chair():
+    """The same, on its side."""
+    out = group(chair(2850), rot=(0, 0, math.pi / 2 - 0.06))
+    low = min(q.p[:, 1].min() for q in out)
+    mid = np.concatenate([q.p for q in out]).mean(0)
+    return group(out, (-mid[0], -low, 0))
+
+
 def splinters(seed=2300):
     """Boards broken up small, none of them straight any more."""
     r = np.random.default_rng(seed)
@@ -1297,6 +1456,10 @@ PROPS = {
     "archway": archway,
     "pier": pier,
     "buttress": buttress,
+    "pilaster": lambda: pilaster(2.86),
+    "pilaster-high": lambda: pilaster(3.76, 3320),
+    "pilaster-tall": lambda: pilaster(4.66, 3350),
+    "blind-arch": blind_arch,
     "stair": broken_stair,
     "bookcase-fallen": fallen_bookcase,
     "skull": skull,
@@ -1322,6 +1485,15 @@ PROPS = {
     "tumbled-0": lambda: tumbled(2200),
     "tumbled-1": lambda: tumbled(2250),
     "splinters": splinters,
+    "heap-0": lambda: collapse(2910, 0.62, 0.42, 0, reach=0.95, tris=260),
+    "heap-1": lambda: collapse(2933, 0.74, 0.46, 1, reach=0.95, tris=260),
+    "cave-in-0": lambda: collapse(3000, 2.2, 0.62, 2),
+    "cave-in-1": lambda: collapse(3044, 2.4, 0.7, 3),
+    "cave-in-2": lambda: collapse(3090, 2.1, 0.58, 2),
+    "cave-in-join": lambda: collapse(3150, 1.8, 0.62, 0, reach=0.9, tris=220),
+    "bench": bench,
+    "chair": chair,
+    "chair-fallen": fallen_chair,
     "chief-seat": chief_seat,
     "hearth": hearth,
     "cook-pot": cook_pot,
@@ -1343,6 +1515,8 @@ def main():
             print(f"{name}: {s}")
         faults += len(said)
         done[name] = shade(pieces, floor=not name.startswith(("book-", "lantern-", "niche", "trophy")))
+        if name.startswith(("cave-in", "heap")):
+            done[name] = seen(done[name])
         print(f"{name}: {time.time() - began:.1f} s", flush=True)
     if faults and not asked:
         sys.exit(f"{faults} loose parts: nothing written. An end meant to be free has `ends = None`.")

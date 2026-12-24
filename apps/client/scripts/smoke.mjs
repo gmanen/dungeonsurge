@@ -1102,11 +1102,33 @@ async function dungeonRun(page, origin) {
     });
     check(hits > 0, "holding the button did not strike in a run's fight");
     const fought = await finishRunFights(page);
+    check(!fought.fighting || fought.outcome !== null, "a run's fight did not end by itself");
     step(`a fight in place, ${time.toFixed(1)} s by hand, then ${fought.outcome ?? "over"}`);
   }
   await page.waitForTimeout(300);
   if ((await page.evaluate(() => window.__ds.screen)) === "run") {
-    await page.waitForSelector(".world-screen:not(.is-fighting)", { timeout: TIMEOUT });
+    const closed = await page
+      .waitForSelector(".world-screen:not(.is-fighting)", { timeout: TIMEOUT })
+      .catch(() => null);
+    if (!closed) {
+      // Another fight, or a screen that no longer draws? They look the same from outside.
+      const why = await page.evaluate(async () => {
+        const { state } = window.__ds.run;
+        const began = performance.now();
+        await new Promise((drawn) => {
+          requestAnimationFrame(drawn);
+          setTimeout(drawn, 5000);
+        });
+        return JSON.stringify({
+          fighting: state.fight !== null,
+          groups: state.groups.filter((g) => g.state !== "asleep").map((g) => [g.id, g.state]),
+          time: state.time,
+          frameMs: Math.round(performance.now() - began),
+          screen: document.querySelector(".world-screen")?.className,
+        });
+      });
+      check(false, `the screen still shows a fight after it ended: ${why}`);
+    }
     const log = await page.evaluate(() => window.__ds.run.log);
     check(log.length > 0, "the run log is empty after exploring");
     await page.click('[data-run="extract"]');

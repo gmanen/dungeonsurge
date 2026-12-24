@@ -25,12 +25,13 @@ import {
   indexContent,
   type Biome,
   type Content,
+  type ContentIndex,
   type RoomTemplate,
   type Territory,
 } from "@dungeonsurge/content";
 import { hexToWorld, worldToHex } from "../space.ts";
 import type { Vec } from "../space.ts";
-import { hexesWithin, hexLine, type Hex } from "../hex.ts";
+import { hexDistance, hexesWithin, hexLine, type Hex } from "../hex.ts";
 import type { Rng } from "../rng.ts";
 import type {
   DungeonMap,
@@ -43,6 +44,8 @@ import type {
   RoomId,
 } from "../run/types.ts";
 import { pickWeighted } from "../run/weighted.ts";
+import { crumble, furnitureCells, outlinesOf, shifted, sturdy, type Outline } from "./outline.ts";
+import { sceneSpots } from "./scenes.ts";
 import { cellDistance, cellKey, cellNeighbors, cellOfHex, hexOfCell, type Cell } from "./cells.ts";
 
 /** The pixel direction of each heading: north is up the screen. */
@@ -61,15 +64,28 @@ const turnsFrom = (h: Heading): Heading[] => {
 };
 
 // Layout tuning: geometry, not game rules.
-/** Rock hexes at least between two rooms' discs. */
+/** Rock hexes at least between two rooms. */
 const ROOM_GAP = 2;
-/** Corridor length between two consecutive rooms of a path, in hexes. */
-const CORRIDOR_MIN = 2;
-const CORRIDOR_MAX = 5;
-/** Share of a room's outer ring kept (the rest is eroded so rooms are blobs, not hexagons). */
+/** Two rooms no farther apart than this may get a second way between them, open or blocked. */
+const LOOP_REACH = 9;
+const BLOCKED_REACH = 13;
+/** Share of a disc's outer ring kept, for rooms that name no shape. */
 const OUTER_RING_KEPT = 0.6;
 const LAYOUT_ATTEMPTS = 60;
 const ROOM_TRIES = 30;
+/** Ways tried for a corridor, of which the best is dug. */
+const CORRIDOR_TRIES = 10;
+/** A corridor may be this much longer than the biome's longest, where it has to go round something. */
+const DETOUR = 4;
+/** Hexes of a room that one corridor may open on, at most. */
+const WIDEST_MOUTH = 4;
+const THROUGH_FURNITURE = 30;
+/** Rows of heaped stone that close a blocked corridor. */
+const HEAP_DEPTH = 2;
+/** How far one can walk into a blocked corridor: the heap is seen from the room. */
+const STUB = { min: 2, max: 3 };
+/** A room keeps at least this share of its floor when part of it collapses. */
+const COLLAPSE_LEAVES = 0.7;
 
 interface Slot {
   template: RoomTemplate;
@@ -80,8 +96,10 @@ interface Slot {
 
 interface PlacedRoom {
   centre: Hex;
-  radius: number;
   cells: Cell[];
+  /** Hexes that corridors should leave alone: its furniture, and the walls it hangs in. */
+  kept: ReadonlySet<Cell>;
+  shape: string | null;
 }
 
 interface Corridor {
@@ -93,14 +111,19 @@ interface Corridor {
 
 /** The rooms and corridors laid out so far. Cheap to copy (a side path is tried on a copy). */
 class Layout {
-  /** Corridor width in hexes (the biome's `corridorWidth`). */
-  constructor(readonly corridorWidth: 1 | 2) {}
+  constructor(readonly biome: Biome) {}
   owner = new Map<Cell, number>();
   rooms: PlacedRoom[] = [];
   corridors: Corridor[] = [];
+  /** Corridors that were ways once: only what is left of them at each end. */
+  blocked: Cell[][] = [];
+  /** Floor that lies under a collapse, in rooms and in blocked corridors. */
+  heaps = new Set<Cell>();
+  /** Hexes at the foot of a blocked corridor's heap, one list for each end. */
+  ends: Cell[][] = [];
 
   clone(): Layout {
-    const copy = new Layout(this.corridorWidth);
+    const copy = new Layout(this.biome);
     copy.owner = new Map(this.owner);
     copy.rooms = [...this.rooms];
     copy.corridors = [...this.corridors];
@@ -147,10 +170,12 @@ export function generateDungeon(
 
   let layout: Layout | null = null;
   for (let attempt = 0; attempt < LAYOUT_ATTEMPTS && !layout; attempt++) {
-    layout = layOut(rng, slots, legs, branchSizes, mainCount, biome.corridorWidth);
+    layout = layOut(rng, slots, legs, branchSizes, mainCount, index, biome);
   }
   if (!layout) throw new Error(`The dungeon of "${territoryId}" could not be laid out.`);
   addLoops(rng, layout, slots, territory.loops);
+  blockDeadEnds(rng, layout, slots, blockWays(rng, layout, slots));
+  collapseRooms(rng, layout, slots);
 
   return furnish(content, biome, rng, layout, slots, legs, mainCount);
 }
@@ -262,21 +287,18 @@ function layOut(
   legs: readonly Leg[],
   branchSizes: readonly number[],
   mainCount: number,
-  corridorWidth: 1 | 2,
+  index: ContentIndex,
+  biome: Biome,
 ): Layout | null {
-  const layout = new Layout(corridorWidth);
-  const entrance = slots[0] as Slot;
-  layout.addRoom(0, {
-    centre: { q: 0, r: 0 },
-    radius: entrance.radius,
-    cells: blob(rng, { q: 0, r: 0 }, entrance.radius, !!entrance.template.furniture),
-  });
+  const layout = new Layout(biome);
+  layout.addRoom(0, roomAt(rng, index, layout, slots[0] as Slot).at({ q: 0, r: 0 }));
 
   let i = 1;
   for (const leg of legs) {
     const axis = hexToWorld((layout.rooms[i - 1] as PlacedRoom).centre);
     for (let k = 0; k < leg.rooms; k++, i++) {
-      if (!placeNext(rng, layout, i - 1, i, slots[i] as Slot, leg.heading, axis)) return null;
+      if (!placeNext(rng, index, layout, i - 1, i, slots[i] as Slot, leg.heading, axis))
+        return null;
     }
   }
 
@@ -300,7 +322,7 @@ function layOut(
         let ok = true;
         for (let k = 0; k < size && ok; k++) {
           const from = k === 0 ? origin : next + k - 1;
-          ok = placeNext(rng, trial, from, next + k, slots[next + k] as Slot, heading, axis);
+          ok = placeNext(rng, index, trial, from, next + k, slots[next + k] as Slot, heading, axis);
         }
         if (ok) {
           placed = trial;
@@ -320,6 +342,7 @@ function layOut(
 /** Puts room `index` a corridor away from room `from`, heading `heading` around the axis through `axis`. */
 function placeNext(
   rng: Rng,
+  content: ContentIndex,
   layout: Layout,
   from: number,
   index: number,
@@ -340,11 +363,17 @@ function placeNext(
       x: h.x * Math.cos(angle) + side.x * Math.sin(angle),
       y: h.y * Math.cos(angle) + side.y * Math.sin(angle),
     };
-    const reach = prev.radius + slot.radius + ROOM_GAP + rng.int(CORRIDOR_MIN, CORRIDOR_MAX);
+    const next = roomAt(rng, content, layout, slot);
+    const { min, max } = layout.biome.layout.corridorLength;
+    const reach =
+      extent(prev, dir) +
+      extent(next.at({ q: 0, r: 0 }), { x: -dir.x, y: -dir.y }) +
+      Math.max(ROOM_GAP, rng.int(min, max)) +
+      1;
     const centre = worldToHex({ x: p.x + dir.x * reach, y: p.y + dir.y * reach });
-    const cells = blob(rng, centre, slot.radius, !!slot.template.furniture);
-    if (!roomFits(layout, centre, slot.radius, cells)) continue;
-    layout.addRoom(index, { centre, radius: slot.radius, cells });
+    const room = next.at(centre);
+    if (!roomFits(layout, room.cells)) continue;
+    layout.addRoom(index, room);
     const corridor = buildCorridor(rng, layout, from, index);
     if (!corridor) {
       layout.removeRoom(index);
@@ -356,96 +385,156 @@ function placeNext(
   return false;
 }
 
+/**
+ * A room for this slot, ready to be set down anywhere: one of its template's
+ * outlines, those the dungeon has least of first, with crumbled walls. A
+ * template without shapes gets a disc.
+ */
+function roomAt(
+  rng: Rng,
+  index: ContentIndex,
+  layout: Layout,
+  slot: Slot,
+): { at(centre: Hex): PlacedRoom } {
+  const { template } = slot;
+  const furniture = furnitureCells(template);
+  const outlines = outlinesOf(index, template);
+  let shape: string | null = null;
+  let cells: Cell[];
+  if (outlines.length === 0) cells = blob(rng, slot.radius, !!template.furniture);
+  else {
+    const times = (o: Outline) => layout.rooms.filter((r) => r.shape === o.shape).length;
+    const least = Math.min(...outlines.map(times));
+    const outline = rng.pick(outlines.filter((o) => times(o) === least));
+    const { wear, wearBroken } = layout.biome.layout;
+    const bites = template.floor === "broken" ? wearBroken : wear;
+    shape = outline.shape;
+    cells = crumble(rng, outline.cells, furniture, rng.int(bites.min, bites.max));
+  }
+  return {
+    at: (centre) => {
+      const by = cellOfHex(centre);
+      return {
+        centre,
+        cells: cells.map((c) => shifted(c, by)),
+        kept: new Set([by, ...furniture.map((c) => shifted(c, by))]),
+        shape,
+      };
+    },
+  };
+}
+
 /** A disc of `radius` hexes, its outer ring partly worn away unless it is kept `whole`. */
-function blob(rng: Rng, centre: Hex, radius: number, whole: boolean): Cell[] {
-  const c = cellOfHex(centre);
-  return hexesWithin(centre, radius)
+function blob(rng: Rng, radius: number, whole: boolean): Cell[] {
+  const middle = { q: 0, r: 0 };
+  const c = cellOfHex(middle);
+  return hexesWithin(middle, radius)
     .map(cellOfHex)
     .filter((cell) => whole || cellDistance(cell, c) < radius || rng.chance(OUTER_RING_KEPT));
 }
 
-function roomFits(layout: Layout, centre: Hex, radius: number, cells: readonly Cell[]): boolean {
-  const c = cellOfHex(centre);
-  for (const other of layout.rooms) {
-    if (!other) continue;
-    if (cellDistance(c, cellOfHex(other.centre)) < radius + other.radius + ROOM_GAP + 1)
-      return false;
-  }
-  for (const cell of cells) {
-    if (layout.owner.has(cell)) return false;
-    for (const n of cellNeighbors(cell)) if (layout.owner.has(n)) return false;
-  }
+/** How far a room reaches from its middle in a direction. */
+function extent(room: PlacedRoom, dir: Vec): number {
+  const m = hexToWorld(room.centre);
+  return Math.max(
+    ...room.cells.map((c) => {
+      const p = hexToWorld(hexOfCell(c));
+      return (p.x - m.x) * dir.x + (p.y - m.y) * dir.y;
+    }),
+  );
+}
+
+/** A room fits where at least `ROOM_GAP` hexes of rock are left around it. */
+function roomFits(layout: Layout, cells: readonly Cell[]): boolean {
+  let near = new Set(cells);
+  for (let ring = 0; ring < ROOM_GAP; ring++)
+    near = new Set([...near].flatMap((c) => [c, ...cellNeighbors(c)]));
+  for (const c of near) if (layout.owner.has(c)) return false;
   return true;
 }
 
-/**
- * A corridor between rooms a and b: a line from middle to middle, maybe bent
- * once, as wide as the biome says (1 or 2 hexes); its hexes are the ones outside both rooms.
- * Null when it would touch another room, or another corridor away from its
- * own doorways.
- */
-function buildCorridor(rng: Rng, layout: Layout, a: number, b: number): Corridor | null {
-  const A = layout.rooms[a] as PlacedRoom;
-  const B = layout.rooms[b] as PlacedRoom;
-  const pa = hexToWorld(A.centre);
-  const pb = hexToWorld(B.centre);
-  const len = Math.hypot(pb.x - pa.x, pb.y - pa.y) || 1;
-  const side = { x: -(pb.y - pa.y) / len, y: (pb.x - pa.x) / len };
-  const bend = rng.int(-2, 2);
-  const mid = worldToHex({
-    x: (pa.x + pb.x) / 2 + side.x * bend,
-    y: (pa.y + pb.y) / 2 + side.y * bend,
+/** The neighbour that lies most to the left of the way from one hex to another. */
+function leftOf(from: Hex, to: Hex): number {
+  const f = hexToWorld(from);
+  const t = hexToWorld(to);
+  const l = Math.hypot(t.x - f.x, t.y - f.y) || 1;
+  const sx = -(t.y - f.y) / l;
+  const sy = (t.x - f.x) / l;
+  let best = 0;
+  let bestDot = -Infinity;
+  cellNeighbors(cellOfHex({ q: 0, r: 0 })).forEach((n, i) => {
+    const v = hexToWorld(hexOfCell(n));
+    const dot = v.x * sx + v.y * sy;
+    if (dot > bestDot) {
+      bestDot = dot;
+      best = i;
+    }
   });
-  const wide = layout.corridorWidth === 2;
+  return best;
+}
+
+/**
+ * The hexes dug for a corridor from hex `start` in room a to hex `end` in
+ * room b, or in the rock when b is null: a line, maybe bent once, as wide as
+ * the biome says (1 or 2 hexes), from where it leaves a for the last time to
+ * where it first enters b. Null when it would touch another room or another
+ * corridor.
+ */
+function dig(
+  layout: Layout,
+  a: number,
+  b: number | null,
+  start: Hex,
+  end: Hex,
+  bend: number,
+): Cell[] | null {
+  const pa = hexToWorld(start);
+  const pb = hexToWorld(end);
+  const len = Math.hypot(pb.x - pa.x, pb.y - pa.y) || 1;
+  const mid = worldToHex({
+    x: (pa.x + pb.x) / 2 - ((pb.y - pa.y) / len) * bend,
+    y: (pa.y + pb.y) / 2 + ((pb.x - pa.x) / len) * bend,
+  });
+  const wide = layout.biome.corridorWidth === 2;
   // Each half of the corridor is widened on its own left, so the two lanes
   // stay side by side through the bend (the bend hex gets both).
-  const leftOf = (from: Hex, to: Hex): number => {
-    const f = hexToWorld(from);
-    const t = hexToWorld(to);
-    const l = Math.hypot(t.x - f.x, t.y - f.y) || 1;
-    const sx = -(t.y - f.y) / l;
-    const sy = (t.x - f.x) / l;
-    let best = 0;
-    let bestDot = -Infinity;
-    cellNeighbors(cellOfHex({ q: 0, r: 0 })).forEach((n, i) => {
-      const v = hexToWorld(hexOfCell(n));
-      const dot = v.x * sx + v.y * sy;
-      if (dot > bestDot) {
-        bestDot = dot;
-        best = i;
-      }
-    });
-    return best;
-  };
-  const first = hexLine(A.centre, mid);
-  const second = hexLine(mid, B.centre).slice(1);
-  const widenFirst = leftOf(A.centre, mid);
-  const widenSecond = leftOf(mid, B.centre);
-  const steps: Array<{ cell: Cell; widen: number[] }> = [
+  const first = hexLine(start, mid);
+  const widenFirst = leftOf(start, mid);
+  const widenSecond = leftOf(mid, end);
+  let steps: Array<{ cell: Cell; widen: number[] }> = [
     ...first.map((h, i) => ({
       cell: cellOfHex(h),
       widen: i === first.length - 1 ? [widenFirst, widenSecond] : [widenFirst],
     })),
-    ...second.map((h) => ({ cell: cellOfHex(h), widen: [widenSecond] })),
+    ...hexLine(mid, end)
+      .slice(1)
+      .map((h) => ({ cell: cellOfHex(h), widen: [widenSecond] })),
   ];
+  const enters = b === null ? -1 : steps.findIndex((s) => layout.owner.get(s.cell) === b);
+  if (enters >= 0) steps = steps.slice(0, enters + 1);
+  steps = steps.slice(
+    Math.max(
+      0,
+      steps.findLastIndex((s) => layout.owner.get(s.cell) === a),
+    ),
+  );
 
-  const ca = cellOfHex(A.centre);
-  const cb = cellOfHex(B.centre);
-  const nearEnds = (c: Cell) =>
-    cellDistance(c, ca) <= A.radius + 2 || cellDistance(c, cb) <= B.radius + 2;
+  const own = (o: number | undefined) => o === a || (b !== null && o === b);
   const cells: Cell[] = [];
   const seen = new Set<Cell>();
   const add = (c: Cell): boolean => {
     if (seen.has(c)) return true;
     seen.add(c);
     const owner = layout.owner.get(c);
-    if (owner === a || owner === b) return true;
+    if (own(owner)) return true;
     if (owner !== undefined) return false;
-    for (const n of cellNeighbors(c)) {
-      const o = layout.owner.get(n);
-      if (o === undefined || o === a || o === b) continue;
-      if (o >= 0 || !nearEnds(c)) return false;
-    }
+    if (
+      cellNeighbors(c).some((n) => {
+        const o = layout.owner.get(n);
+        return o !== undefined && !own(o);
+      })
+    )
+      return false;
     cells.push(c);
     return true;
   };
@@ -454,34 +543,221 @@ function buildCorridor(rng: Rng, layout: Layout, a: number, b: number): Corridor
     if (!wide) continue;
     for (const w of widen) if (!add(cellNeighbors(cell)[w] as Cell)) return null;
   }
-  return { a, b, cells };
+  return cells;
 }
 
-/** Extra corridors between close rooms (not forced ones: a boss room or a nook keeps its one way in). */
+/**
+ * How bad a way for a corridor is: through furniture first, then along walls,
+ * then long. Infinite when it takes away so much of a room's wall that no
+ * gate could stand there.
+ */
+function cost(layout: Layout, rooms: readonly number[], cells: readonly Cell[]): number {
+  let furniture = 0;
+  let along = 0;
+  for (const i of rooms) {
+    const { kept } = layout.rooms[i] as PlacedRoom;
+    const mouth = new Set(cells.flatMap(cellNeighbors).filter((n) => layout.owner.get(n) === i));
+    if (mouth.size > WIDEST_MOUTH) return Infinity;
+    along += Math.max(0, mouth.size - 3);
+    for (const c of [...cells, ...mouth]) if (kept.has(c)) furniture++;
+  }
+  return furniture * THROUGH_FURNITURE + along * 3 + cells.length;
+}
+
+/** Hexes of a room with only floor around them: a corridor starts from one, so that it opens squarely. */
+function deep(room: PlacedRoom): Cell[] {
+  const own = new Set(room.cells);
+  return room.cells.filter((c) => cellNeighbors(c).every((n) => own.has(n)));
+}
+
+/** The best of several corridors between rooms a and b, or null when none fits. */
+function buildCorridor(rng: Rng, layout: Layout, a: number, b: number): Corridor | null {
+  const A = layout.rooms[a] as PlacedRoom;
+  const B = layout.rooms[b] as PlacedRoom;
+  const [fromA, fromB] = [deep(A), deep(B)];
+  const { corridorWidth, layout: rules } = layout.biome;
+  const longest = (rules.corridorLength.max + DETOUR) * corridorWidth;
+  let best: Corridor | null = null;
+  let least = Infinity;
+  for (let t = 0; t < CORRIDOR_TRIES; t++) {
+    const start = t === 0 ? A.centre : hexOfCell(rng.pick(fromA));
+    const end = t === 0 ? B.centre : hexOfCell(rng.pick(fromB));
+    const cells = dig(layout, a, b, start, end, rng.int(-2, 2));
+    if (!cells || cells.length === 0 || cells.length > longest) continue;
+    const c = cost(layout, [a, b], cells);
+    // As wide where it enters a room as anywhere: nobody standing in it blocks the way.
+    if (c >= least || (corridorWidth > 1 && !sturdy(new Set([...A.cells, ...B.cells, ...cells]))))
+      continue;
+    least = c;
+    best = { a, b, cells };
+  }
+  return best;
+}
+
+/** Pairs of rooms that lie close and have no corridor yet (no forced ones: a boss room or a nook keeps its one way in). */
+function closePairs(
+  layout: Layout,
+  slots: readonly Slot[],
+  reach: number,
+): Array<[number, number]> {
+  const pairs: Array<[number, number]> = [];
+  // Two rooms are nearest to each other at their edges.
+  const edges = layout.rooms.map((room) => {
+    const own = new Set(room.cells);
+    return room.cells.filter((c) => cellNeighbors(c).some((n) => !own.has(n))).map(hexOfCell);
+  });
+  for (let a = 0; a < slots.length; a++) {
+    for (let b = a + 1; b < slots.length; b++) {
+      if ((slots[a] as Slot).forced && a !== 0) continue;
+      if ((slots[b] as Slot).forced || layout.linked(a, b)) continue;
+      const B = edges[b] as Hex[];
+      if ((edges[a] as Hex[]).some((c) => B.some((d) => hexDistance(c, d) <= reach)))
+        pairs.push([a, b]);
+    }
+  }
+  return pairs;
+}
+
+/** Extra corridors between close rooms. */
 function addLoops(rng: Rng, layout: Layout, slots: readonly Slot[], share: number): void {
   const wanted = share * slots.length;
   let count = Math.floor(wanted) + (rng.chance(wanted - Math.floor(wanted)) ? 1 : 0);
   if (count === 0) return;
-  const pairs: Array<[number, number]> = [];
-  for (let a = 0; a < slots.length; a++) {
-    for (let b = a + 1; b < slots.length; b++) {
-      if ((slots[a] as Slot).forced && a !== 0) continue;
-      if ((slots[b] as Slot).forced) continue;
-      const A = layout.rooms[a] as PlacedRoom;
-      const B = layout.rooms[b] as PlacedRoom;
-      const d = cellDistance(cellOfHex(A.centre), cellOfHex(B.centre));
-      if (d > A.radius + B.radius + ROOM_GAP + CORRIDOR_MAX + 2) continue;
-      if (layout.linked(a, b)) continue;
-      pairs.push([a, b]);
-    }
-  }
-  for (const [a, b] of rng.shuffle(pairs)) {
+  for (const [a, b] of rng.shuffle(closePairs(layout, slots, LOOP_REACH))) {
     if (count === 0) break;
     const corridor = buildCorridor(rng, layout, a, b);
     if (!corridor) continue;
     layout.addCorridor(corridor);
     count--;
   }
+}
+
+/** Steps from a room to each hex of a corridor, along the corridor. */
+function stepsFrom(layout: Layout, room: number, cells: readonly Cell[]): Map<Cell, number> {
+  const dug = new Set(cells);
+  const steps = new Map<Cell, number>();
+  let row = cells.filter((c) => cellNeighbors(c).some((n) => layout.owner.get(n) === room));
+  for (let k = 1; row.length > 0; k++) {
+    for (const c of row) steps.set(c, k);
+    row = [...new Set(row.flatMap(cellNeighbors))].filter((n) => dug.has(n) && !steps.has(n));
+  }
+  return steps;
+}
+
+/** Leaves of a corridor what can be walked from its rooms, and a heap of stone at each end. */
+function block(
+  layout: Layout,
+  ends: ReadonlyArray<{ steps: ReadonlyMap<Cell, number>; open: number }>,
+): void {
+  const open = new Set<Cell>();
+  const heap = new Set<Cell>();
+  for (const { steps, open: far } of ends) {
+    const foot: Cell[] = [];
+    for (const [c, k] of steps) {
+      if (k <= far) open.add(c);
+      else if (k <= far + HEAP_DEPTH) heap.add(c);
+      if (k === far) foot.push(c);
+    }
+    layout.ends.push(foot);
+  }
+  const left = [...open, ...[...heap].filter((c) => !open.has(c))];
+  layout.blocked.push(left);
+  for (const c of left) {
+    layout.owner.set(c, -1);
+    if (!open.has(c)) layout.heaps.add(c);
+  }
+}
+
+/**
+ * Corridors that would have been another way between two rooms, had the
+ * ceiling held. Returns how many of those wanted found no two rooms to join.
+ */
+function blockWays(rng: Rng, layout: Layout, slots: readonly Slot[]): number {
+  const { ways } = layout.biome.layout.collapse;
+  let count = rng.int(ways.min, ways.max);
+  for (const [a, b] of rng.shuffle(closePairs(layout, slots, BLOCKED_REACH))) {
+    if (count === 0) break;
+    const corridor = buildCorridor(rng, layout, a, b);
+    if (!corridor) continue;
+    const fromA = stepsFrom(layout, a, corridor.cells);
+    const fromB = stepsFrom(layout, b, corridor.cells);
+    // The two ends must not meet: whoever walks in from one side cannot see the other.
+    const long = Math.min(
+      ...[...fromA].map(([c, k]) => k + (fromB.get(c) ?? Number.POSITIVE_INFINITY)),
+    );
+    const most = Math.floor((long - 1 - HEAP_DEPTH) / 2);
+    if (most < STUB.min) continue;
+    const far = () => Math.min(most, rng.int(STUB.min, STUB.max));
+    block(layout, [
+      { steps: fromA, open: far() },
+      { steps: fromB, open: far() },
+    ]);
+    count--;
+  }
+  return count;
+}
+
+/** Corridors that led somewhere once: a few steps, then stone. `more` than the biome asks for. */
+function blockDeadEnds(rng: Rng, layout: Layout, slots: readonly Slot[], more: number): void {
+  const { deadEnds } = layout.biome.layout.collapse;
+  let count = rng.int(deadEnds.min, deadEnds.max) + more;
+  const rooms = slots.flatMap((slot, i) => (slot.forced ? [] : [i]));
+  for (const i of rng.shuffle(rooms)) {
+    if (count === 0) break;
+    const room = layout.rooms[i] as PlacedRoom;
+    const starts = deep(room);
+    const own = new Set(room.cells);
+    for (let t = 0; t < CORRIDOR_TRIES; t++) {
+      const start = rng.pick(starts);
+      const way = rng.int(0, 5);
+      let end = start;
+      // Out of the room, and far enough for the heap.
+      const step = () => (end = cellNeighbors(end)[way] as Cell);
+      while (own.has(end)) step();
+      const open = rng.int(STUB.min, STUB.max);
+      for (let k = 1; k < open + HEAP_DEPTH; k++) step();
+      const cells = dig(layout, i, null, hexOfCell(start), hexOfCell(end), 0);
+      if (!cells) continue;
+      const steps = stepsFrom(layout, i, cells);
+      if (Math.max(...steps.values()) < open + HEAP_DEPTH) continue;
+      if (cost(layout, [i], cells) >= THROUGH_FURNITURE) continue;
+      block(layout, [{ steps, open }]);
+      count--;
+      break;
+    }
+  }
+}
+
+/** Room hexes next to a corridor, open or blocked. */
+function doorways(layout: Layout): Set<Cell> {
+  const found = new Set<Cell>();
+  for (const c of [...layout.corridors.map((d) => d.cells), ...layout.blocked].flat())
+    for (const n of cellNeighbors(c)) if ((layout.owner.get(n) ?? -1) >= 0) found.add(n);
+  return found;
+}
+
+/** In some rooms part of the ceiling came down, away from the furniture and the doorways. */
+function collapseRooms(rng: Rng, layout: Layout, slots: readonly Slot[]): void {
+  const doors = [...doorways(layout)];
+  slots.forEach((slot, i) => {
+    if (slot.forced || !rng.chance(layout.biome.layout.collapse.rooms)) return;
+    const room = layout.rooms[i] as PlacedRoom;
+    const clear = [...room.kept, ...doors.filter((c) => layout.owner.get(c) === i)];
+    const own = new Set(room.cells);
+    const edge = room.cells.filter((c) => cellNeighbors(c).filter((n) => !own.has(n)).length >= 2);
+    for (const at of rng.shuffle(edge)) {
+      for (const radius of [3, 2]) {
+        const fallen = room.cells.filter((c) => cellDistance(c, at) <= radius);
+        if (fallen.length < 5 || fallen.length > room.cells.length * (1 - COLLAPSE_LEAVES))
+          continue;
+        if (fallen.some((c) => clear.some((k) => cellDistance(c, k) < 2))) continue;
+        const left = new Set(room.cells.filter((c) => !fallen.includes(c)));
+        if (!sturdy(left)) continue;
+        for (const c of fallen) layout.heaps.add(c);
+        return;
+      }
+    }
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -507,12 +783,9 @@ function furnish(
   for (const room of layout.rooms) for (const c of room.cells) roomCells.add(c);
   const corridorCells = new Set<Cell>();
   for (const cor of layout.corridors) for (const c of cor.cells) corridorCells.add(c);
+  for (const cells of layout.blocked) for (const c of cells) corridorCells.add(c);
   const floor = new Set<Cell>([...roomCells, ...corridorCells]);
-  // Doorways: room hexes next to a corridor.
-  const mouth = new Set<Cell>();
-  for (const c of roomCells) {
-    if (cellNeighbors(c).some((n) => corridorCells.has(n))) mouth.add(c);
-  }
+  const mouth = doorways(layout);
 
   const props: PlacedProp[] = [];
   const propAt = new Map<Cell, PlacedProp>();
@@ -536,6 +809,21 @@ function furnish(
     return seen.size === floor.size - blockingFloor;
   };
   /**
+   * Whether the open hexes around `solid`, just blocked, still reach each
+   * other close by: then nothing was cut off, and the map need not be walked.
+   */
+  const joinedAround = (solid: readonly Cell[]): boolean => {
+    const beside = new Set(solid.flatMap(cellNeighbors).filter(open));
+    const near = new Set([...beside].flatMap(cellNeighbors).filter(open));
+    const [first] = beside;
+    if (first === undefined) return false;
+    const seen = new Set<Cell>([first]);
+    for (const c of seen)
+      for (const n of cellNeighbors(c)) if (near.has(n) || beside.has(n)) seen.add(n);
+    for (const c of beside) if (!seen.has(c)) return false;
+    return true;
+  };
+  /**
    * Whether blocking `cell` keeps every floor hex reachable. When the open
    * hexes around it form one unbroken arc, they stay joined around it, so
    * nothing can be cut off; otherwise walk the whole map to be sure.
@@ -553,7 +841,7 @@ function furnish(
     return ok;
   };
   /** Places a prop if the hex is free and, for a blocking one, nothing gets cut off. */
-  const put = (prop: string, cell: Cell, check = true): boolean => {
+  const put = (prop: string, cell: Cell, check = true, faces?: number): boolean => {
     if (propAt.has(cell) || cell === start) return false;
     if (propDef(prop).blocksMove) {
       if (check && floor.has(cell) && !canBlock(cell)) return false;
@@ -561,6 +849,7 @@ function furnish(
       if (floor.has(cell)) blockingFloor++;
     }
     const placed: PlacedProp = { id: `p${props.length}`, prop, hex: hexOfCell(cell) };
+    if (faces !== undefined) placed.faces = faces;
     props.push(placed);
     propAt.set(cell, placed);
     return true;
@@ -582,35 +871,114 @@ function furnish(
       .sort((x, y) => cellDistance(x, onward) - cellDistance(y, onward) || x - y)[0] as Cell;
   } else start = entranceCentre;
 
+  // Collapses: a heap on every hex of theirs, some loose stones at the foot.
+  const { collapse, hexesPerScene } = biome.layout;
+  for (const c of layout.heaps) put(collapse.prop, c, false);
+  for (const foot of layout.ends) {
+    const spots = rng.shuffle(foot);
+    spots.forEach((c, k) => {
+      if (k === 0) put(collapse.light, c);
+      else put(pickWeighted(rng, collapse.around, (e) => e.weight).prop, c);
+    });
+  }
+  const atFoot = [...roomCells].filter(
+    (c) => !layout.heaps.has(c) && cellNeighbors(c).some((n) => layout.heaps.has(n)),
+  );
+  for (const c of atFoot)
+    if (!mouth.has(c) && rng.chance(0.6))
+      put(pickWeighted(rng, collapse.around, (e) => e.weight).prop, c);
+
+  /** How often each scene stands in the dungeon already. */
+  const staged = new Map<string, number>();
+  const dress = (slot: Slot, room: PlacedRoom): void => {
+    const own = new Set(room.cells.filter((c) => !layout.heaps.has(c)));
+    const centre = cellOfHex(room.centre);
+    const spare = room.cells.filter(
+      (c) => own.has(c) && !propAt.has(c) && !cellNeighbors(c).some((n) => propAt.has(n)),
+    );
+    let count = Math.round(spare.length / hexesPerScene);
+    const pool = rng
+      .shuffle(slot.template.scenes ?? [])
+      .sort((a, b) => (staged.get(a) ?? 0) - (staged.get(b) ?? 0));
+    for (const id of pool) {
+      if (count <= 0) break;
+      const scene = index.scenes.get(id);
+      if (!scene) throw new Error(`There is no scene called "${id}".`);
+      // Clear of the way in, of other props, and of the middle, where monsters wait and the party gathers.
+      const free = new Set(
+        [...own].filter(
+          (c) =>
+            !mouth.has(c) &&
+            c !== start &&
+            cellDistance(c, centre) > 1 &&
+            !propAt.has(c) &&
+            !cellNeighbors(c).some((n) => propAt.has(n) || mouth.has(n)),
+        ),
+      );
+      const spots = sceneSpots(scene, room.cells, {
+        rock: (c) => !floor.has(c),
+        free: (c) => free.has(c),
+      });
+      const placed = rng.shuffle(spots).find((spot) => {
+        // All of it or nothing.
+        const solid = spot.filter((p) => propDef(p.prop).blocksMove).map((p) => p.cell);
+        for (const c of solid) blocking.add(c);
+        blockingFloor += solid.length;
+        const ok = solid.length === 0 || joinedAround(solid) || reachesAll();
+        for (const c of solid) blocking.delete(c);
+        blockingFloor -= solid.length;
+        return ok;
+      });
+      if (!placed) continue;
+      for (const p of placed) put(p.prop, p.cell, false, p.faces);
+      staged.set(id, (staged.get(id) ?? 0) + 1);
+      count--;
+    }
+    // A far end that none of its lights reaches gets one, as rooms of the biome do.
+    const lamps = [...propAt].filter(([, p]) => propDef(p.prop).light).map(([c]) => c);
+    const dark = [...own].filter(
+      (c) =>
+        !mouth.has(c) &&
+        !propAt.has(c) &&
+        cellNeighbors(c).some((n) => !floor.has(n)) &&
+        lamps.every((l) => cellDistance(c, l) > 6),
+    );
+    if (dark.length > 0) putSomewhere(rng.pick(biome.lights), dark, 8);
+  };
+
   slots.forEach((slot, i) => {
     const room = layout.rooms[i] as PlacedRoom;
     const centre = cellOfHex(room.centre);
-    const inner = room.cells.filter((c) => !mouth.has(c));
+    const inner = room.cells.filter((c) => !mouth.has(c) && !layout.heaps.has(c));
     if (i > 0 && slot.template.camp) {
       if (!put(slot.template.camp, centre)) putSomewhere(slot.template.camp, inner, inner.length);
     }
     const furniture = slot.template.furniture;
+    const own = new Set(room.cells);
     for (const { prop, at } of furniture ?? []) {
       const cell = cellOfHex({ q: room.centre.q + at.q, r: room.centre.r + at.r });
-      if (cellDistance(cell, centre) > room.radius) {
+      if (cellDistance(cell, centre) > slot.radius) {
         // It hangs in the wall, unless a corridor starts there.
         if (!floor.has(cell)) put(prop, cell);
         continue;
       }
       // Clear of the doorways: a step aside when one is in its place.
       const near = [cell, ...cellNeighbors(cell)];
-      near.some((c) => roomCells.has(c) && !mouth.has(c) && put(prop, c));
+      const walled = (c: Cell) => cellNeighbors(c).some((n) => !floor.has(n));
+      // What stands along the room's own wall stays along a wall.
+      const along = cellNeighbors(cell).some((n) => !own.has(n));
+      near.some((c) => roomCells.has(c) && !mouth.has(c) && (walled(c) || !along) && put(prop, c));
     }
     if (!furniture && rng.chance(biome.litRooms)) {
       const light = rng.pick(biome.lights);
       const near = inner.filter(
-        (c) => c !== centre && cellDistance(c, centre) <= Math.floor(room.radius / 2),
+        (c) => c !== centre && cellDistance(c, centre) <= Math.floor(slot.radius / 2),
       );
       if (!putSomewhere(light, near, near.length)) putSomewhere(light, inner, 8);
     }
     const chest = slot.template.chest;
     if (chest && rng.chance(chest.chance)) {
-      const edge = inner.filter((c) => cellDistance(c, centre) >= room.radius - 1);
+      const edge = inner.filter((c) => cellDistance(c, centre) >= slot.radius - 1);
       const own =
         chest.at && cellOfHex({ q: room.centre.q + chest.at.q, r: room.centre.r + chest.at.r });
       if (own !== undefined && inner.includes(own) && put(chest.prop, own)) {
@@ -618,6 +986,7 @@ function furnish(
       } else if (!putSomewhere(chest.prop, edge, edge.length))
         putSomewhere(chest.prop, inner, inner.length);
     }
+    if (slot.template.scenes) dress(slot, room);
     if (furniture) return;
     const count = rng.int(biome.propsPerRoom.min, biome.propsPerRoom.max);
     for (let k = 0; k < count; k++) {

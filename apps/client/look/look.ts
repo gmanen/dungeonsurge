@@ -3,13 +3,28 @@
  * and the reference props, under the game's own light. Only served in
  * development; it is not part of the build. `?q=&r=&zoom=` aims the camera;
  * `?who=<ready-made build>&fq=&fr=&angle=` puts one on that hex, on guard, or `&cast=0..1` that far into a spell.
+ * `?dungeon=<seed>&at=<room id or template>` shows a room of a generated dungeon, all of it in view.
  */
 import { loadContent, readyBuilds } from "@dungeonsurge/content";
-import { hexKey, hexToWorld, type Hex, type HexKey } from "@dungeonsurge/core";
+import {
+  createRng,
+  generateDungeon,
+  hexDistance,
+  hexFromKey,
+  hexKey,
+  hexToWorld,
+  type Hex,
+  type HexKey,
+} from "@dungeonsurge/core";
 import { slide } from "../../../packages/core/src/combat/arena.ts";
 import { hexToPixel } from "../src/layout.ts";
 import { characterFigure, monsterFigure } from "../src/scene/appearance.ts";
-import { rockAround, type FloorKind, type PropPlacement } from "../src/scene/dungeon.ts";
+import {
+  foreground,
+  rockAround,
+  type FloorKind,
+  type PropPlacement,
+} from "../src/scene/dungeon.ts";
 import { placedRecesses } from "../src/scene/recesses.ts";
 import { WORLD_HEX } from "../src/scene/iso.ts";
 import { createStage } from "../src/scene/stage.ts";
@@ -28,9 +43,28 @@ const store = query.get("scene") === "store";
 const archive = store || query.get("scene") === "archive";
 /** One prop: by a lamp, against the wall, and in the dark: `?prop=cage`. */
 const single = query.get("prop");
+/** Any props: `?props=table.0.0,chair.1.0&size=4` in a plain room, without `size` in two rooms and a corridor. */
+const listed = query
+  .get("props")
+  ?.split(",")
+  .map((p) => p.split("."))
+  .map(([model, q, r]): [string, number, number] => [model!, Number(q), Number(r)]);
 /** A room set out by hand, as in the game: `?scene=still-hall`. */
 const template = loadContent().rooms.find((r) => r.id === query.get("scene"));
-if (template) room({ q: 0, r: 0 }, template.radius.max);
+/** A whole dungeon, as a run would have it: `?dungeon=71&at=still-hall`. */
+const generated = query.has("dungeon")
+  ? generateDungeon(loadContent(), loadContent().territories[0]!.id, createRng(asked("dungeon", 1)))
+      .map
+  : null;
+const shown =
+  generated &&
+  (Object.values(generated.rooms).find(
+    (r) => r.id === query.get("at") || r.template === query.get("at"),
+  ) ??
+    generated.rooms[generated.entrance]!);
+if (generated) for (const key of generated.floor) floor.add(key);
+else if (template) room({ q: 0, r: 0 }, template.radius.max);
+else if (listed && query.has("size")) room({ q: 0, r: 0 }, asked("size", 4));
 else if (single) room({ q: 0, r: 0 }, 3);
 else if (archive) {
   // One corner of a small room.
@@ -86,57 +120,61 @@ const STORE: typeof ARCHIVE = [
   ["cocoons", 2, 0],
 ];
 
-const props: PropPlacement[] = (
-  template
-    ? [
-        ...(template.furniture ?? []).map((f): [string, number, number] => [
-          f.prop,
-          f.at.q,
-          f.at.r,
-        ]),
-        ...(template.camp ? [[template.camp, 0, 0] as [string, number, number]] : []),
-      ]
-    : single
-      ? ([
-          ["wall-torch", 1, -3],
-          ["candles", 0, 0],
-          [single, 0, -1],
-          [single, 1, -1],
-          [single, 3, -2],
-          [single, -2, 2],
-        ] as Array<[string, number, number]>)
-      : store
-        ? STORE
-        : archive
-          ? ARCHIVE
-          : ([
-              ["wall-torch", 0, -5],
-              ["wall-torch", 5, -5],
-              ["wall-torch", -2, 1],
-              ["wall-torch", 2, 2],
-              ["wall-torch", 13, -4],
-              ["pillar", -2, -1],
-              ["pillar", 2, -3],
-              ["pillar", 1, 1],
-              ["barrel", 4, -5],
-              ["barrel", 4, -3],
-              ["barrel", -1, -3],
-              ["crate", 3, -5],
-              ["crate", 0, -1],
-              ["crate", 3, -1],
-              ["rubble", -3, 1],
-              ["debris", -4, 1],
-              ["chest", 1, -5],
-              ["table", -1, 3],
-              ["barrel", -3, -1],
-              ["sack", -4, 0],
-              ["bookcase", 2, -5],
-              ["bones", 1, 3],
-              ["sarcophagus", 13, -2],
-              ["weapon-rack", 11, 0],
-              ["urns", 15, -4],
+const model = (id: string) => loadContent().props.find((p) => p.id === id)?.model ?? "";
+const props: PropPlacement[] = generated
+  ? generated.props.map((p) => ({ model: model(p.prop), hex: p.hex, faces: p.faces }))
+  : (template
+      ? [
+          ...(template.furniture ?? []).map((f): [string, number, number] => [
+            f.prop,
+            f.at.q,
+            f.at.r,
+          ]),
+          ...(template.camp ? [[template.camp, 0, 0] as [string, number, number]] : []),
+        ]
+      : listed
+        ? listed
+        : single
+          ? ([
+              ["wall-torch", 1, -3],
+              ["candles", 0, 0],
+              [single, 0, -1],
+              [single, 1, -1],
+              [single, 3, -2],
+              [single, -2, 2],
             ] as Array<[string, number, number]>)
-).map(([model, q, r]) => ({ model, hex: { q, r } }));
+          : store
+            ? STORE
+            : archive
+              ? ARCHIVE
+              : ([
+                  ["wall-torch", 0, -5],
+                  ["wall-torch", 5, -5],
+                  ["wall-torch", -2, 1],
+                  ["wall-torch", 2, 2],
+                  ["wall-torch", 13, -4],
+                  ["pillar", -2, -1],
+                  ["pillar", 2, -3],
+                  ["pillar", 1, 1],
+                  ["barrel", 4, -5],
+                  ["barrel", 4, -3],
+                  ["barrel", -1, -3],
+                  ["crate", 3, -5],
+                  ["crate", 0, -1],
+                  ["crate", 3, -1],
+                  ["rubble", -3, 1],
+                  ["debris", -4, 1],
+                  ["chest", 1, -5],
+                  ["table", -1, 3],
+                  ["barrel", -3, -1],
+                  ["sack", -4, 0],
+                  ["bookcase", 2, -5],
+                  ["bones", 1, 3],
+                  ["sarcophagus", 13, -2],
+                  ["weapon-rack", 11, 0],
+                  ["urns", 15, -4],
+                ] as Array<[string, number, number]>)
+    ).map(([model, q, r]) => ({ model, hex: { q, r } }));
 
 const biome = loadContent().biomes.find((b) => b.id === (query.get("biome") ?? "dungeon"));
 if (!biome) throw new Error("no such biome");
@@ -147,29 +185,54 @@ const stage = createStage();
 document.body.append(stage.canvas);
 const opened = placedRecesses(floor, props).map((r) => hexKey(r.hex));
 const drawn = new Set([...floor, ...opened]);
-const place = stage.buildPlace(drawn, rockAround(drawn), {
+const rock = rockAround(drawn);
+const beyond = generated ? foreground(drawn, rock) : new Map<string, { light: number }>();
+if (generated) {
+  // As in a run, with everything in sight.
+  const seen = [...drawn, ...rock, ...beyond.keys()].map(hexFromKey);
+  const [q, r] = [seen.map((h) => h.q), seen.map((h) => h.r)];
+  stage.fog.setBounds(Math.min(...q), Math.min(...r), Math.max(...q), Math.max(...r));
+  for (const h of seen) stage.fog.set(h, beyond.get(hexKey(h))?.light ?? 1, 1);
+  stage.fog.setOn(true);
+}
+const place = stage.buildPlace(drawn, new Set([...rock, ...beyond.keys()]), {
+  beyond: new Set(beyond.keys()),
   recesses: new Set(opened),
   biome,
   pools: props.filter((p) => p.model === "still-water").map((p) => p.hex),
   // `?floor=cobbles`: any floor for any room.
-  rooms: [
-    {
-      hexes: [...drawn],
-      tall: template?.tall,
-      floor: (query.get("floor") as FloorKind | null) ?? template?.floor,
-    },
-  ],
+  rooms: generated
+    ? Object.values(generated.rooms).map((r) => {
+        const t = loadContent().rooms.find((x) => x.id === r.template);
+        return { hexes: r.hexes, floor: t?.floor, tall: t?.tall };
+      })
+    : [
+        {
+          hexes: [...drawn],
+          tall: template?.tall,
+          floor: (query.get("floor") as FloorKind | null) ?? template?.floor,
+        },
+      ],
 });
 const built = performance.now();
 place.setProps(props);
 console.info(
   `place ${Math.round(built - began)} ms, props ${Math.round(performance.now() - built)} ms`,
 );
-const at = hexToPixel({ q: asked("q", 0), r: asked("r", -1) }, WORLD_HEX);
+const middle = shown?.centre ?? { q: 0, r: 0 };
+const lookedAt = { q: middle.q + asked("q", 0), r: middle.r + asked("r", shown ? 0 : -1) };
+const at = hexToPixel(lookedAt, WORLD_HEX);
 const content = loadContent();
 const build = readyBuilds(content).find((b) => b.id === query.get("who"));
 const figure = build && characterFigure(content, build);
 const stand = hexToPixel({ q: asked("fq", 0), r: asked("fr", 0) }, WORLD_HEX);
+/** Only the strongest few flames are drawn: in a whole dungeon, take those nearest to what is looked at. */
+const burning = () =>
+  shown
+    ? [...place.flames]
+        .sort((a, b) => hexDistance(a.hex, lookedAt) - hexDistance(b.hex, lookedAt))
+        .filter(({ flame }, i) => flame.onWall || i < 12)
+    : place.flames;
 stage.onFrame(() => {
   if (figure)
     stage.figure("who", figure, {
@@ -182,7 +245,7 @@ stage.onFrame(() => {
   for (const { at, radius } of place.holes) stage.shaft(at, radius);
   stage.resize(innerWidth, innerHeight);
   stage.look(at, asked("zoom", 2));
-  for (const { at, flame } of place.flames)
+  for (const { at, flame } of burning())
     stage.fire({ ...flame, at, radius: flame.reach ?? 2 + flame.size * 2.4, weight: 1 });
 });
 if (archive) {

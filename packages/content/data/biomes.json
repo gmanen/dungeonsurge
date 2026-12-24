@@ -18,9 +18,9 @@
           "blue": 0.43
         },
         "faint": {
-          "red": 0.115,
-          "green": 0.094,
-          "blue": 0.088
+          "red": 0.2,
+          "green": 0.145,
+          "blue": 0.115
         },
         "embers": {
           "red": 0.98,
@@ -55,9 +55,9 @@
           "blue": 0.104
         },
         "side": {
-          "red": 0.038,
-          "green": 0.045,
-          "blue": 0.064
+          "red": 0.0513,
+          "green": 0.0607,
+          "blue": 0.0864
         },
         "haze": {
           "red": 0.005,
@@ -86,6 +86,18 @@
         "litter": ["pebbles", "grit", "splinters", "potsherds", "skull", "stones", "fine-grit"],
         "floor": ["few-stones", "small-stones", "broken-boards", "dropped-bones"],
         "webs": 0.3
+      },
+      "bays": {
+        "pillars": {
+          "usual": "pilaster",
+          "higher": "pilaster-high",
+          "tall": "pilaster-tall"
+        },
+        "apart": 3.6,
+        "arch": "blind-arch",
+        "arched": 0.65,
+        "lamp": "pillar-lantern",
+        "lamps": 3
       },
       "gate": {
         "pier": "pier",
@@ -186,6 +198,23 @@
     "lights": ["brazier", "candles", "wall-torch"],
     "litRooms": 0.5,
     "corridorLightEvery": 14,
-    "corridorWidth": 2
+    "corridorWidth": 2,
+    "layout": {
+      "corridorLength": { "min": 2, "max": 7 },
+      "wear": { "min": 0, "max": 2 },
+      "wearBroken": { "min": 3, "max": 5 },
+      "hexesPerScene": 15,
+      "collapse": {
+        "prop": "cave-in",
+        "rooms": 0.3,
+        "ways": { "min": 1, "max": 2 },
+        "deadEnds": { "min": 0, "max": 1 },
+        "around": [
+          { "prop": "rubble", "weight": 4 },
+          { "prop": "bones", "weight": 1 }
+        ],
+        "light": "lost-lantern"
+      }
+    }
   }
 ]

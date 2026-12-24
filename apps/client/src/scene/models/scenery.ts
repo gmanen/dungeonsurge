@@ -145,6 +145,11 @@ export interface Flame {
   hue?: Hue;
   /** How far its light reaches, in hexes, where its size does not tell. */
   reach?: number;
+  /**
+   * A small lamp on a wall that faces this way (x, z, in the scene): it lights stone and things
+   * before it, but no figures, and throws no shadows. There can be many at hardly any cost.
+   */
+  onWall?: readonly [number, number];
 }
 
 export interface PropModel {
@@ -164,6 +169,12 @@ export interface PropModel {
   hung?: { back: number; standing: PropModel };
   /** What stands in the line of the wall before a recess, facing out of it. */
   front?: PropModel;
+  /** One sits on it: next to a table it is drawn up to it and faces it. */
+  seat?: boolean;
+  /** What it has besides where no seat stands on a hex next to it. */
+  alone?: PropModel;
+  /** What fills the gap to another one next to it, and to a wall of full height. */
+  joined?: PropModel;
   /** How many variants it has (1 when they are all alike). */
   variants?: number;
   /** What it looks like once used (an open chest, dead ashes); the same when absent. */

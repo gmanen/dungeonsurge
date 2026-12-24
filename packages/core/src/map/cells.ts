@@ -24,17 +24,18 @@ export const cellOfKey = (key: string): Cell => {
 };
 
 /** The six neighbours, in HEX_DIRECTIONS order (clockwise from east). */
-const STEPS: readonly Cell[] = [
+const STEPS = [
   cellOf(1, 0) - cellOf(0, 0),
   cellOf(1, -1) - cellOf(0, 0),
   cellOf(0, -1) - cellOf(0, 0),
   cellOf(-1, 0) - cellOf(0, 0),
   cellOf(-1, 1) - cellOf(0, 0),
   cellOf(0, 1) - cellOf(0, 0),
-];
+] as const;
+const [E, NE, NW, W, SW, SE] = STEPS;
 
 export function cellNeighbors(c: Cell): Cell[] {
-  return STEPS.map((s) => c + s);
+  return [c + E, c + NE, c + NW, c + W, c + SW, c + SE];
 }
 
 export const cellDistance = (a: Cell, b: Cell): number => {
