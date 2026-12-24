@@ -810,6 +810,20 @@ async function editedCompanionFight(page, origin) {
   step(`fight over: ${await playToEnd(page)}`);
 }
 
+/**
+ * Moves the mouse over a frame until the page in it notices. Now and then the browser keeps the mouse
+ * from a frame that has just appeared: a click then never arrives, whatever the game does.
+ */
+async function mouseReaches(page, frame) {
+  const box = await (await frame.frameElement()).boundingBox();
+  const end = Date.now() + TIMEOUT;
+  for (let i = 0; !(await frame.evaluate(() => window.__moved)); i++) {
+    check(Date.now() < end, "the browser never passed the mouse on to the frame");
+    await page.mouse.move(box.x + 20 + (i % 2) * 10, box.y + 20);
+    await page.waitForTimeout(20);
+  }
+}
+
 /** Pass 5: the page inside a sandboxed frame, from the setup screen on. */
 async function sandboxedFrame(page, origin) {
   await page.goto(`${origin}/__frame`);
@@ -817,6 +831,7 @@ async function sandboxedFrame(page, origin) {
   const frame = await handle.contentFrame();
   check(frame !== null, "the sandboxed frame did not load");
   await expectSetup(frame);
+  await mouseReaches(page, frame);
   await chooseFight(frame);
   step("setup screen inside a sandboxed frame");
   // No address bar in there: the fight is started with what the setup screen proposes.
@@ -1202,6 +1217,8 @@ async function main() {
           window.__clicks.splice(0, window.__clicks.length - 6);
         };
         for (const type of ["pointerdown", "click"]) window.addEventListener(type, note, true);
+        window.__moved = false;
+        window.addEventListener("pointermove", () => (window.__moved = true), true);
       });
       const page = await context.newPage();
       watch(page, origin, problems);
