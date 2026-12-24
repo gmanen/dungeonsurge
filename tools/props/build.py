@@ -1492,8 +1492,11 @@ def inlay(seed, gone):
 
     def piece(points, color, tris):
         q = block(points, 0.05, seed + len(out) * 7, color, tris=tris)
-        # Trodden down here and there, never quite level.
-        out.append(q.put(rot=(-math.pi / 2, 0, 0)).put((0, r.uniform(-0.012, 0.002), 0), (r.normal() * 0.012, 0, r.normal() * 0.012)))
+        q.put(rot=(-math.pi / 2, 0, 0))
+        # Trodden flat, and never as high as the fight's drawings on the floor lie.
+        under = q.p[:, 1].max() - q.p[:, 1]
+        q.p[:, 1] = r.uniform(0.011, 0.0145) - np.minimum(under, 0.016) * 0.3 - np.maximum(under - 0.016, 0)
+        out.append(q)
 
     spot = lambda rad, a: (rad * math.cos(a), rad * math.sin(a))
     piece([spot(0.25, a) for a in np.arange(8) / 8 * 2 * math.pi], "#b7a48f", 130)

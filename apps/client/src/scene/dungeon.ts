@@ -603,7 +603,7 @@ const PILLAR_HALF = 0.37;
 /** No small lamp hangs this near to another fire. */
 const LAMP_APART = 3.5;
 /** How far what is let into the middle of a floor reaches. */
-const MIDDLE = 1.7;
+export const MIDDLE = 1.7;
 const mean = (of: readonly number[]): number => of.reduce((a, b) => a + b, 0) / of.length;
 /** So much wall in sight of the camera has at least one of them. */
 const LAMP_EACH = 4.6;

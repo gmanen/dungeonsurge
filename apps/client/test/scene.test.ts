@@ -21,6 +21,7 @@ import {
   foreground,
   HIGH_WALL,
   isLowWall,
+  MIDDLE,
   openings,
   rockAround,
   stretches,
@@ -527,6 +528,8 @@ describe("looks", () => {
         g.computeBoundingBox();
         const { min, max } = g.boundingBox!;
         expect(Math.max(max.x, max.z, -min.x, -min.z), name).toBeLessThan(1.1);
+        // The fight draws its warnings on the floor 0.03 up: a higher stone would hide them.
+        if (name.startsWith("inlay-")) expect(max.y * MIDDLE, name).toBeLessThan(0.026);
         // Nothing stands taller than a wall, or than the walls it is made for.
         const wall = { "pilaster-high": HIGH_WALL, "pilaster-tall": TALL_WALL }[name];
         expect(max.y, name).toBeLessThan(wall ?? WALL_HEIGHT);

@@ -138,8 +138,9 @@ It writes `public/props/worn.glb`; a model uses a prop with `b.worn(name)`.
 ### Floors
 
 - A room with nothing in its middle looks empty. `look.dressing.middle` names round patterns of
-  cut stones let into the floor there, where nothing stands on them. They lie level with the
-  slabs, so that the rings under people stay in sight.
+  cut stones let into the floor there, where nothing stands on them. Nothing let into
+  a floor may stand higher than 0.025 in the scene: enemy warnings are drawn at 0.03 (`createGroundPen`
+  in `fight/renderer.ts`), and a higher stone hides parts of them.
 
 ### Stone that came down
 
