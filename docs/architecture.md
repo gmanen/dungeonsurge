@@ -718,7 +718,8 @@ the client needs to know something about the rules, add a query to `core`.
     in hand (in a fight the leader's lies burning where the fight began,
     `stage.lay`: only the picture, the rules' light stays with the members);
     monsters asleep are at their homes when their hex is visible,
-    fallen ones where they fell. `figureKeys` names the figure of each fight
+    fallen ones where they fell, on any explored hex (`monsterShown`: the
+    place of the body counts, not its home). `figureKeys` names the figure of each fight
     unit, so the same figure explores and fights.
   - _Camera_ (`run/camera.ts`, pure). Follows the leader with an exponential
     ease (jumps when very far), mouse-wheel zoom between `ZOOM_MIN` and
