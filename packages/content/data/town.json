@@ -6,96 +6,96 @@
     "at": [0, 0],
     "radius": 5.2
   },
-  "start": [0, -8.2],
+  "start": [0, -9.5],
   "buildings": [
     {
       "id": "smithy",
       "name": "Smithy",
       "craft": "blacksmith",
-      "at": [-15.5, 2.5],
+      "at": [-14.5, 2.5],
       "turn": 22
     },
     {
       "id": "inn",
       "name": "Inn",
-      "at": [-8.5, 14],
+      "at": [-9.8, 16],
       "turn": 12
     },
     {
       "id": "map-house",
       "name": "Map house",
       "craft": "cartographer",
-      "at": [2, 14.5],
+      "at": [2.3, 16.6],
       "turn": 0
     },
     {
       "id": "alchemist",
       "name": "Alchemist",
       "craft": "alchemist",
-      "at": [11.5, 11],
-      "turn": -20
+      "at": [11.2, 15.6],
+      "turn": -18
     },
     {
       "id": "tailor",
       "name": "Tailor",
       "craft": "tailor",
-      "at": [18.5, -2],
-      "turn": -35
+      "at": [17.8, 1],
+      "turn": -22
     },
     {
       "id": "leatherworker",
       "name": "Leatherworker",
       "craft": "leatherworker",
-      "at": [20, -12],
-      "turn": -45
+      "at": [17, -10.8],
+      "turn": -24
     },
     {
       "id": "jeweler",
       "name": "Jeweler",
       "craft": "jeweler",
-      "at": [-20, -11.5],
-      "turn": 45
+      "at": [-17.5, -11.5],
+      "turn": 27
     }
   ],
   "stalls": [
     {
       "id": "greens",
       "name": "Food",
-      "at": [-7, -11.5],
-      "turn": 25
+      "at": [-7.5, -10.5],
+      "turn": 20
     },
     {
       "id": "supplies",
       "name": "Supplies",
-      "at": [-3.2, -14],
-      "turn": 160
+      "at": [-8, -15.5],
+      "turn": 14
     },
     {
       "id": "potions",
       "name": "Remedies",
-      "at": [7, -11],
-      "turn": -25
+      "at": [7.2, -10.2],
+      "turn": -20
     },
     {
       "id": "cloth",
       "name": "Cloth and leather",
-      "at": [10.5, -9],
-      "turn": -40
+      "at": [8.6, -15.8],
+      "turn": -14
     },
     {
       "id": "bank",
       "name": "Bank",
-      "at": [4, -14.5],
-      "turn": 200
+      "at": [3.6, -16.6],
+      "turn": -4
     }
   ],
   "light": "afternoon",
   "lights": {
     "afternoon": {
-      "sun": "#fff0d6",
-      "sunLight": 1.42,
-      "shade": "#a5a3d6",
-      "sky": "#bcc6ee",
+      "sun": "#ffdfa8",
+      "sunLight": 1.62,
+      "shade": "#a294cf",
+      "sky": "#b5b4e6",
       "shadeLight": 1.0,
       "deep": "#7484c4",
       "lamp": "#ffb060",
@@ -104,9 +104,12 @@
         "sky": "#cfd4f4",
         "ground": "#a08c8c",
         "skyLight": 2.1,
-        "sun": "#ffe9c6",
-        "sunLight": 3.0
-      }
+        "sun": "#ffdca6",
+        "sunLight": 3.3
+      },
+      "sunFrom": -42,
+      "sunHigh": 36,
+      "edge": "#ff9a55"
     },
     "evening": {
       "sun": "#a5a4d4",
@@ -123,339 +126,342 @@
         "skyLight": 1.25,
         "sun": "#c3c4f4",
         "sunLight": 1.5
-      }
+      },
+      "sunFrom": -42,
+      "sunHigh": 48,
+      "edge": "#7f78d8"
     }
   },
   "background": [
     {
+      "model": "house-moss",
+      "at": [1.0, 23.7],
+      "turn": -3
+    },
+    {
       "model": "house-slate",
-      "at": [-0.2, 23.3],
-      "turn": -5
+      "at": [10.6, 21.4],
+      "turn": -21
     },
     {
       "model": "house-red",
-      "at": [9.9, 21.6],
-      "turn": -29
-    },
-    {
-      "model": "house-slate",
-      "at": [18.6, 16.2],
-      "turn": -50
+      "at": [18.3, 15.7],
+      "turn": -44
     },
     {
       "model": "house-ochre",
-      "at": [24.2, 9.2],
-      "turn": -65
+      "at": [24.7, 9.0],
+      "turn": -63
+    },
+    {
+      "model": "house-red",
+      "at": [26.7, 0.5],
+      "turn": -84
     },
     {
       "model": "house-moss",
-      "at": [26.6, 2.0],
-      "turn": -79
+      "at": [24.7, -7.3],
+      "turn": -111
     },
     {
-      "model": "house-slate",
-      "at": [25.3, -8.5],
-      "turn": -105
-    },
-    {
-      "model": "house-red",
-      "at": [20.4, -17.1],
-      "turn": -124
-    },
-    {
-      "model": "house-slate",
-      "at": [13.5, -26.2],
-      "turn": -140
+      "model": "house-ochre",
+      "at": [22.9, -31.4],
+      "turn": -148
     },
     {
       "model": "house-moss",
-      "at": [4.4, -29.2],
-      "turn": -175
+      "at": [13.0, -31.2],
+      "turn": -158
     },
     {
-      "model": "house-red",
-      "at": [-6.1, -29.4],
-      "turn": 165
+      "model": "house-ochre",
+      "at": [3.8, -31.8],
+      "turn": -176
     },
     {
       "model": "house-moss",
-      "at": [-16.3, -25.8],
-      "turn": 151
+      "at": [-6.3, -31.4],
+      "turn": 171
     },
     {
       "model": "house-red",
-      "at": [-21.9, -15.1],
-      "turn": 132
-    },
-    {
-      "model": "house-moss",
-      "at": [-26.2, -7.5],
-      "turn": 105
+      "at": [-14.8, -32.0],
+      "turn": 159
     },
     {
       "model": "house-ochre",
-      "at": [-27.0, 2.6],
-      "turn": 85
+      "at": [-24.4, -31.5],
+      "turn": 138
     },
     {
       "model": "house-red",
-      "at": [-23.9, 11.2],
-      "turn": 61
-    },
-    {
-      "model": "house-slate",
-      "at": [-16.7, 17.4],
-      "turn": 41
+      "at": [-26.0, -6.2],
+      "turn": 107
     },
     {
       "model": "house-ochre",
-      "at": [-9.9, 21.3],
-      "turn": 26
-    },
-    {
-      "model": "house-red",
-      "at": [0.1, 30.7],
-      "turn": 4
-    },
-    {
-      "model": "house-slate",
-      "at": [10.4, 30.0],
-      "turn": -15
-    },
-    {
-      "model": "house-ochre",
-      "at": [18.3, 25.8],
-      "turn": -34
-    },
-    {
-      "model": "house-slate",
-      "at": [26.1, 20.5],
-      "turn": -50
-    },
-    {
-      "model": "house-red",
-      "at": [31.8, 12.1],
-      "turn": -70
-    },
-    {
-      "model": "house-slate",
-      "at": [35.2, 4.3],
-      "turn": -89
-    },
-    {
-      "model": "house-red",
-      "at": [35.0, -4.8],
-      "turn": -97
-    },
-    {
-      "model": "house-moss",
-      "at": [31.5, -15.2],
-      "turn": -119
-    },
-    {
-      "model": "house-red",
-      "at": [26.0, -26.8],
-      "turn": -136
-    },
-    {
-      "model": "house-slate",
-      "at": [18.3, -32.1],
-      "turn": -140
-    },
-    {
-      "model": "house-red",
-      "at": [9.5, -36.6],
-      "turn": -168
-    },
-    {
-      "model": "house-ochre",
-      "at": [0.0, -37.9],
-      "turn": -185
-    },
-    {
-      "model": "house-moss",
-      "at": [-8.3, -36.2],
-      "turn": 165
-    },
-    {
-      "model": "house-ochre",
-      "at": [-19.3, -31.1],
-      "turn": 139
-    },
-    {
-      "model": "house-moss",
-      "at": [-26.4, -25.1],
-      "turn": 135
-    },
-    {
-      "model": "house-ochre",
-      "at": [-32.4, -13.3],
-      "turn": 110
-    },
-    {
-      "model": "house-slate",
-      "at": [-35.1, -4.6],
-      "turn": 95
-    },
-    {
-      "model": "house-ochre",
-      "at": [-34.7, 4.8],
+      "at": [-27.0, 2.3],
       "turn": 89
     },
     {
       "model": "house-red",
-      "at": [-32.4, 13.8],
-      "turn": 75
+      "at": [-24.0, 9.8],
+      "turn": 69
     },
     {
       "model": "house-moss",
-      "at": [-26.2, 20.6],
-      "turn": 54
+      "at": [-16.8, 17.0],
+      "turn": 46
     },
     {
       "model": "house-red",
-      "at": [-18.4, 26.8],
-      "turn": 40
-    },
-    {
-      "model": "house-ochre",
-      "at": [-11.0, 29.8],
-      "turn": 15
+      "at": [-8.8, 22.1],
+      "turn": 20
     },
     {
       "model": "house-moss",
-      "at": [2.3, 39.6],
-      "turn": -10
+      "at": [0.2, 31.1],
+      "turn": -3
     },
     {
       "model": "house-ochre",
-      "at": [11.4, 37.6],
-      "turn": -13
+      "at": [9.8, 28.9],
+      "turn": -17
+    },
+    {
+      "model": "house-slate",
+      "at": [18.5, 25.6],
+      "turn": -43
     },
     {
       "model": "house-red",
-      "at": [20.4, 33.6],
-      "turn": -29
-    },
-    {
-      "model": "house-slate",
-      "at": [28.1, 29.2],
-      "turn": -50
+      "at": [26.4, 19.6],
+      "turn": -59
     },
     {
       "model": "house-ochre",
-      "at": [35.3, 23.7],
-      "turn": -50
-    },
-    {
-      "model": "house-slate",
-      "at": [39.5, 14.0],
-      "turn": -75
-    },
-    {
-      "model": "house-ochre",
-      "at": [42.5, 5.3],
-      "turn": -89
-    },
-    {
-      "model": "house-moss",
-      "at": [43.1, -2.2],
-      "turn": -86
-    },
-    {
-      "model": "house-ochre",
-      "at": [41.2, -13.1],
-      "turn": -102
-    },
-    {
-      "model": "house-slate",
-      "at": [36.6, -21.0],
-      "turn": -125
-    },
-    {
-      "model": "house-moss",
-      "at": [30.2, -33.3],
-      "turn": -140
+      "at": [30.6, 12.7],
+      "turn": -66
     },
     {
       "model": "house-red",
-      "at": [22.4, -38.6],
-      "turn": -140
-    },
-    {
-      "model": "house-ochre",
-      "at": [14.2, -42.5],
-      "turn": -156
-    },
-    {
-      "model": "house-slate",
-      "at": [3.6, -44.8],
-      "turn": -170
+      "at": [33.7, 5.5],
+      "turn": -76
     },
     {
       "model": "house-moss",
-      "at": [-5.5, -43.8],
-      "turn": 165
+      "at": [33.2, -3.8],
+      "turn": -100
+    },
+    {
+      "model": "house-red",
+      "at": [31.6, -13.7],
+      "turn": -111
     },
     {
       "model": "house-slate",
-      "at": [-14.3, -42.3],
-      "turn": 165
-    },
-    {
-      "model": "house-ochre",
-      "at": [-24.0, -37.3],
-      "turn": 147
-    },
-    {
-      "model": "house-slate",
-      "at": [-32.6, -30.6],
-      "turn": 137
+      "at": [25.8, -27.1],
+      "turn": -134
     },
     {
       "model": "house-moss",
-      "at": [-37.8, -20.1],
+      "at": [19.9, -33.2],
+      "turn": -148
+    },
+    {
+      "model": "house-ochre",
+      "at": [10.4, -37.5],
+      "turn": -168
+    },
+    {
+      "model": "house-moss",
+      "at": [-1.1, -39.4],
+      "turn": 180
+    },
+    {
+      "model": "house-red",
+      "at": [-10.5, -37.9],
+      "turn": 167
+    },
+    {
+      "model": "house-slate",
+      "at": [-17.8, -34.2],
+      "turn": 145
+    },
+    {
+      "model": "house-ochre",
+      "at": [-25.4, -27.4],
+      "turn": 136
+    },
+    {
+      "model": "house-moss",
+      "at": [-31.2, -14.7],
       "turn": 116
     },
     {
-      "model": "house-ochre",
-      "at": [-40.7, -11.7],
-      "turn": 110
+      "model": "house-slate",
+      "at": [-34.3, -6.6],
+      "turn": 104
     },
     {
-      "model": "house-moss",
-      "at": [-42.4, -1.6],
-      "turn": 98
+      "model": "house-ochre",
+      "at": [-34.3, 5.4],
+      "turn": 75
     },
     {
       "model": "house-slate",
-      "at": [-42.0, 7.0],
+      "at": [-31.7, 11.7],
+      "turn": 70
+    },
+    {
+      "model": "house-moss",
+      "at": [-24.8, 20.7],
+      "turn": 46
+    },
+    {
+      "model": "house-slate",
+      "at": [-17.9, 25.4],
+      "turn": 46
+    },
+    {
+      "model": "house-ochre",
+      "at": [-9.0, 29.9],
+      "turn": 18
+    },
+    {
+      "model": "house-moss",
+      "at": [1.2, 38.6],
+      "turn": -8
+    },
+    {
+      "model": "house-slate",
+      "at": [9.4, 37.0],
+      "turn": -11
+    },
+    {
+      "model": "house-ochre",
+      "at": [20.1, 34.1],
+      "turn": -35
+    },
+    {
+      "model": "house-slate",
+      "at": [28.0, 28.8],
+      "turn": -43
+    },
+    {
+      "model": "house-ochre",
+      "at": [33.9, 22.5],
+      "turn": -58
+    },
+    {
+      "model": "house-slate",
+      "at": [39.1, 14.6],
+      "turn": -72
+    },
+    {
+      "model": "house-ochre",
+      "at": [41.1, 4.8],
+      "turn": -81
+    },
+    {
+      "model": "house-moss",
+      "at": [42.5, -3.9],
+      "turn": -99
+    },
+    {
+      "model": "house-red",
+      "at": [40.3, -13.5],
+      "turn": -103
+    },
+    {
+      "model": "house-slate",
+      "at": [36.0, -25.9],
+      "turn": -128
+    },
+    {
+      "model": "house-red",
+      "at": [30.6, -34.2],
+      "turn": -129
+    },
+    {
+      "model": "house-ochre",
+      "at": [21.9, -39.8],
+      "turn": -148
+    },
+    {
+      "model": "house-moss",
+      "at": [12.5, -44.5],
+      "turn": -166
+    },
+    {
+      "model": "house-red",
+      "at": [3.8, -46.5],
+      "turn": -170
+    },
+    {
+      "model": "house-ochre",
+      "at": [-5.4, -45.8],
+      "turn": 174
+    },
+    {
+      "model": "house-red",
+      "at": [-14.6, -44.4],
+      "turn": 159
+    },
+    {
+      "model": "house-slate",
+      "at": [-23.1, -39.4],
+      "turn": 145
+    },
+    {
+      "model": "house-moss",
+      "at": [-32.6, -31.8],
+      "turn": 136
+    },
+    {
+      "model": "house-red",
+      "at": [-36.5, -22.8],
+      "turn": 122
+    },
+    {
+      "model": "house-moss",
+      "at": [-40.1, -11.4],
+      "turn": 109
+    },
+    {
+      "model": "house-ochre",
+      "at": [-42.3, -2.2],
+      "turn": 99
+    },
+    {
+      "model": "house-moss",
+      "at": [-40.3, 7.2],
       "turn": 86
     },
     {
       "model": "house-red",
-      "at": [-38.9, 17.0],
-      "turn": 75
+      "at": [-37.7, 15.9],
+      "turn": 69
     },
     {
       "model": "house-moss",
-      "at": [-32.7, 24.0],
-      "turn": 60
-    },
-    {
-      "model": "house-red",
-      "at": [-25.7, 30.1],
-      "turn": 40
-    },
-    {
-      "model": "house-moss",
-      "at": [-17.6, 34.9],
-      "turn": 24
+      "at": [-32.7, 22.6],
+      "turn": 55
     },
     {
       "model": "house-slate",
-      "at": [-8.1, 38.5],
-      "turn": 15
+      "at": [-25.0, 31.3],
+      "turn": 32
+    },
+    {
+      "model": "house-moss",
+      "at": [-17.6, 35.8],
+      "turn": 32
+    },
+    {
+      "model": "house-red",
+      "at": [-9.7, 37.4],
+      "turn": 21
     },
     {
       "model": "rampart",
@@ -536,6 +542,93 @@
       "model": "tower",
       "at": [36, 47.5],
       "turn": 0
+    }
+  ],
+  "props": [
+    {
+      "model": "well",
+      "at": [-3.6, -13.6],
+      "turn": 10
+    },
+    {
+      "model": "cart",
+      "at": [-10.5, -4.6],
+      "turn": 60
+    },
+    {
+      "model": "stack",
+      "at": [-21.6, -1.6],
+      "turn": 15
+    },
+    {
+      "model": "stack",
+      "at": [10.6, -3.4],
+      "turn": -20
+    },
+    {
+      "model": "bench",
+      "at": [8.3, 2.2],
+      "turn": -70
+    },
+    {
+      "model": "bench",
+      "at": [-7.8, 4.6],
+      "turn": 60
+    },
+    {
+      "model": "planter",
+      "at": [8.6, 5],
+      "turn": -50
+    },
+    {
+      "model": "planter",
+      "at": [-6.4, 6.6],
+      "turn": 30
+    },
+    {
+      "model": "planter",
+      "at": [9.2, -1.0],
+      "turn": 80
+    },
+    {
+      "model": "tree",
+      "at": [8.7, 8.2],
+      "turn": 0
+    },
+    {
+      "model": "tree",
+      "at": [-21.6, -15.6],
+      "turn": 40
+    },
+    {
+      "model": "tree",
+      "at": [-16.6, 9.6],
+      "turn": 90
+    },
+    {
+      "model": "cart",
+      "at": [-14.8, -17.8],
+      "turn": -35
+    },
+    {
+      "model": "laundry",
+      "at": [-22, 6],
+      "turn": 35
+    },
+    {
+      "model": "laundry",
+      "at": [23.4, -3.6],
+      "turn": -60
+    },
+    {
+      "model": "laundry",
+      "at": [7, 21.5],
+      "turn": 0
+    },
+    {
+      "model": "laundry",
+      "at": [-17, 18.5],
+      "turn": 20
     }
   ]
 }

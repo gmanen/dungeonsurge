@@ -728,13 +728,7 @@ def smithy(seed=1000):
     for x, w in ((X - 0.05, 0.3), (split + 0.35, 0.2)):
         out.append(log((x, G, Z - 0.06), (x, EAVE, Z - 0.06), w, 0.26, TIMBER[1], seed + 120 + int(x * 9), rough=0.03, n=4))
     hx, hw = 3.1, 1.75
-    out.append(f(flat([(hx - hw / 2, 1.1, 0.05), (hx + hw / 2, 1.1, 0.05), (hx + hw / 2, 2.35, 0.05), (hx - hw / 2, 2.35, 0.05)], "#4c3038", "plain", 4, 3, 0, seed, (0, 0, 1))))
-    out.append(f(flat([(hx - 0.55, 1.35, 0.06), (hx + 0.35, 1.35, 0.06), (hx + 0.35, 2.05, 0.06), (hx - 0.55, 2.05, 0.06)], "#d98a45", "glow", facing=(0, 0, 1))))
-    out += [f(q) for q in (log((hx - hw / 2 - 0.05, 1.0, 0.06), (hx - hw / 2 - 0.05, 2.5, 0.06), 0.16, 0.2, TIMBER[0], seed + 130), log((hx + hw / 2 + 0.05, 1.0, 0.06), (hx + hw / 2 + 0.05, 2.5, 0.06), 0.16, 0.2, TIMBER[2], seed + 131),
-                           log((hx - hw / 2 - 0.2, 2.48, 0.08), (hx + hw / 2 + 0.2, 2.48, 0.08), 0.2, 0.24, TIMBER[1], seed + 132))]
-    out.append(hewn(hw + 0.5, 0.62, 0.11, PLANK[2], seed + 133, "wood", n=2, rough=0.012, cut=0.025).put((hx, 1.06, Z + 0.17)))
-    for s in (-1, 1):
-        out.append(log((hx + s * 0.85, 1.02, Z + 0.36), (hx + s * 0.85, 0.5, Z - 0.05), 0.12, 0.12, TIMBER[1], seed + 136 + s))
+    out += hatch(hx, hw, Z, seed)
     # On the counter: horseshoes, a helmet, a dagger to look at.
     out.append(lathe([(0.17, 0), (0.17, 0.1), (0.13, 0.22), (0.0, 0.28)], STEEL, "iron", seed, 12).put((hx + 0.72, 1.115, Z + 0.17)))
     out.append(lathe([(0.185, 0.02), (0.19, 0.06), (0.17, 0.08)], BRASS, "iron", seed, 12).put((hx + 0.72, 1.115, Z + 0.17)))
@@ -822,6 +816,505 @@ def smithy(seed=1000):
     return out
 
 
+def hatch(hx, hw, Z, seed, shelf=PLANK[2]):
+    """Where one is served: an opening in a front wall at `Z`, light behind it, and a counter that stands out."""
+    f = lambda q: q.put((0, 0, Z - 0.12))
+    out = [f(flat([(hx - hw / 2, 1.1, 0.05), (hx + hw / 2, 1.1, 0.05), (hx + hw / 2, 2.35, 0.05), (hx - hw / 2, 2.35, 0.05)], "#4c3038", "plain", 4, 3, 0, seed, (0, 0, 1))),
+           f(flat([(hx - 0.55, 1.35, 0.06), (hx + 0.35, 1.35, 0.06), (hx + 0.35, 2.05, 0.06), (hx - 0.55, 2.05, 0.06)], "#d98a45", "glow", facing=(0, 0, 1)))]
+    out += [f(q) for q in (log((hx - hw / 2 - 0.05, 1.0, 0.06), (hx - hw / 2 - 0.05, 2.5, 0.06), 0.16, 0.2, TIMBER[0], seed + 130), log((hx + hw / 2 + 0.05, 1.0, 0.06), (hx + hw / 2 + 0.05, 2.5, 0.06), 0.16, 0.2, TIMBER[2], seed + 131),
+                           log((hx - hw / 2 - 0.2, 2.48, 0.08), (hx + hw / 2 + 0.2, 2.48, 0.08), 0.2, 0.24, TIMBER[1], seed + 132))]
+    out.append(hewn(hw + 0.5, 0.62, 0.11, shelf, seed + 133, "wood", n=2, rough=0.012, cut=0.025).put((hx, 1.06, Z + 0.17)))
+    for s in (-1, 1):
+        out.append(log((hx + s * 0.85, 1.02, Z + 0.36), (hx + s * 0.85, 0.5, Z - 0.05), 0.12, 0.12, TIMBER[1], seed + 136 + s))
+    return out
+
+
+def door(x, Z, color, seed, high=2.15, wide=1.05):
+    """Boards on two iron bands, in a heavy frame, over a worn step."""
+    out = [q.put((x, 0, Z + 0.03)) for q in boards(-wide / 2, wide / 2, 0.16, high, color, seed, 0.07, 0.2)]
+    for y in (0.55, 1.65):
+        out.append(log((x - wide / 2 + 0.03, y, Z + 0.08), (x + wide / 2 - 0.2, y, Z + 0.08), 0.09, 0.03, IRON, seed + 3, "iron", rough=0.004))
+    out.append(lathe([(0.05, 0), (0.04, 0.05), (0, 0.07)], BRASS, "iron", seed, 8).put(rot=(math.pi / 2, 0, 0)).put((x + wide / 2 - 0.14, 1.1, Z + 0.07)))
+    for s in (-1, 1):
+        out.append(log((x + s * (wide / 2 + 0.08), 0.1, Z + 0.03), (x + s * (wide / 2 + 0.08), high + 0.1, Z + 0.03), 0.17, 0.2, TIMBER[s], seed + 5 + s, rough=0.015))
+    out.append(log((x - wide / 2 - 0.24, high + 0.12, Z + 0.05), (x + wide / 2 + 0.24, high + 0.12, Z + 0.05), 0.2, 0.24, TIMBER[2], seed + 8, rough=0.015))
+    out.append(hewn(wide + 0.5, 0.6, 0.18, PALE[seed % 5], seed + 9, cut=0.04).put((x, 0.07, Z + 0.3)))
+    return out
+
+
+def shell(X, Z, EAVE, RIDGE, tiles, plaster, seed, base=0.95, over=0.5, sag=0.18, gap=()):
+    """A closed house: stone to the hip, plaster between crooked timbers, a sagging roof with its ridge along x.
+    `gap`: the timbers of the front that make room for a door or a counter, by their x."""
+    r = np.random.default_rng(seed)
+    out = []
+    slope = (RIDGE - EAVE) / Z
+    for a, b in zip(*(lambda c: (c, c[1:]))(cuts(r, -X - 0.2, X + 0.2, 1.1))):
+        out.append(hewn(b - a - 0.014, 0.8, 0.26, pick(r, PALE), seed * 3 + len(out), cut=0.03).put(((a + b) / 2, 0.0, Z + 0.1)))
+    face = {0: (X, Z), 1: (Z, X), 2: (X, Z), 3: (Z, X)}
+    for i in range(4):
+        half, off_ = face[i]
+        turned = lambda q, i=i, o=off_: q.put((0, 0, o)).put(rot=(0, i * math.pi / 2, 0))
+        out += [turned(q) for q in courses(-half, half, 0.05, base, 0.3, PALE, seed + 11 + i, 0.6, 0.32)]
+        out.append(turned(flat([(-half, base, -0.12), (half, base, -0.12), (half, EAVE, -0.12), (-half, EAVE, -0.12)], plaster, "plaster", 9, 4, 0.025, seed + i, (0, 0, 1))))
+        w = lambda a, b, k, t=0.2: turned(log((*a, -0.05), (*b, -0.05), t, 0.18, TIMBER[k % 3], seed * 5 + int(a[0] * 77 + a[1] * 131 + b[0] * 17) + i, rough=0.025, n=4))
+        out += [w((-half - 0.05, base + 0.05), (half + 0.05, base + 0.05), 1, 0.22), w((-half - 0.05, EAVE - 0.05), (half + 0.05, EAVE - 0.05), 2, 0.24)]
+        for k, x in enumerate(np.linspace(-half + 0.1, half - 0.1, 5 if i % 2 == 0 else 4)):
+            if i == 0 and any(abs(x - g) < 0.75 for g in gap):
+                continue
+            out.append(w((x, base), (x + r.normal() * 0.03, EAVE), k))
+        if i % 2:
+            for k in range(6):
+                y0, y1 = EAVE + (RIDGE - EAVE) * k / 6, EAVE + (RIDGE - EAVE) * (k + 1) / 6
+                w0, w1 = Z * (1 - k / 6), Z * (1 - (k + 1) / 6)
+                out.append(turned(flat([(-w0, y0, -0.12), (w0, y0, -0.12), (w1, y1, -0.12), (-w1, y1, -0.12)], plaster, "plaster", 6, 1, 0.02, seed, (0, 0, 1))))
+            m = EAVE + (RIDGE - EAVE) * 0.45
+            out += [w((0, EAVE), (0, RIDGE - 0.15), 1), w((-Z * 0.55, m), (Z * 0.55, m), 0, 0.17), w((-Z * 0.5, EAVE + 0.1), (-0.1, m - 0.05), 2, 0.16), w((Z * 0.5, EAVE + 0.1), (0.1, m - 0.05), 0, 0.16)]
+    ends = X + 0.42
+    for s in (-1, 1):
+        out += roof(-ends, ends, (s * (Z + over), EAVE - over * slope + 0.12), (0, RIDGE + 0.12), tiles, seed + 5 + s, sag, 0.36 if s > 0 else 0.7, 0.36 if s > 0 else 0.7)
+        for q in (-1, 1):
+            out.append(log((q * (ends + 0.03), EAVE - over * slope, s * (Z + over)), (q * (ends + 0.03), RIDGE + 0.02, 0), 0.2, 0.12, TIMBER[2], seed + 110 + s + q * 3, rough=0.03, n=5))
+    out += ridge_caps(-ends, ends, RIDGE + 0.12, 0, tiles[:3], seed + 7, sag)
+    for i, x in enumerate(np.linspace(-X, X, 11)):
+        out.append(log((x, EAVE + 0.2, Z - 0.4), (x + r.normal() * 0.02, EAVE - 0.42 * slope - 0.08, Z + 0.36), 0.13, 0.14, TIMBER[i % 3], seed + 90 + i, rough=0.01))
+    return out
+
+
+def sheet(at, color, nu, nv, matter="cloth", paint=None):
+    """Something thin that hangs, seen from both sides: `at(u, v)` is where its points are."""
+    u, v = np.meshgrid(np.linspace(0, 1, nu + 1), np.linspace(0, 1, nv + 1), indexing="ij")
+    p = np.array([[at(a, b) for b in np.linspace(0, 1, nv + 1)] for a in np.linspace(0, 1, nu + 1)], dtype=float)
+    n = unit(np.cross(np.gradient(p, axis=0).reshape(-1, 3), np.gradient(p, axis=1).reshape(-1, 3)))
+    p = p.reshape(-1, 3)
+    tri = np.array([t for i in range(nu) for j in range(nv) for k in [i * (nv + 1) + j] for t in ((k, k + nv + 1, k + nv + 2), (k, k + nv + 2, k + 1))])
+    c = np.tile(linear(color), (len(p), 1)) if paint is None else paint(u.ravel(), v.ravel())
+    return [Piece(matter, p + n * 0.006 * s, right_way(p, tri, n * s), c.copy(), normal=n * s) for s in (1, -1)]
+
+
+def skin(x, y, z, wide, high, colors, seed, rot=(0, 0, 0)):
+    """A hide in a frame of poles, laced to it all round. Its middle at the origin, its face towards +z."""
+    r = np.random.default_rng(seed)
+    out = []
+    W, H = wide / 2 + 0.22, high / 2 + 0.22
+    for s in (-1, 1):
+        out.append(log((s * W, -H - 0.75, 0), (s * W + r.normal() * 0.03, H + 0.28, 0), 0.11, 0.11, TIMBER[s], seed + s, rough=0.02, n=4))
+        out.append(log((-W - 0.22, s * H, 0.03), (W + 0.22, s * H + r.normal() * 0.03, 0.03), 0.1, 0.1, TIMBER[2], seed + 4 + s, rough=0.02, n=4))
+    # Neck above, four legs, a narrower waist: nobody takes it for cloth.
+    def rim(a):
+        c_, s_ = math.cos(a), math.sin(a)
+        legs = 0.27 * max(0, math.cos(4 * (a - math.pi / 4))) ** 3
+        neck = 0.16 * max(0, math.cos(a - math.pi / 2)) ** 14
+        k = 0.86 + legs + neck - 0.1 * abs(c_) ** 6 + 0.02 * math.sin(a * 9 + seed)
+        return c_ * k * wide / 2, s_ * k * high / 2
+    base_, dark = linear(colors[0]), linear(colors[1])
+    def paint(u, v):
+        blot = np.clip(noise(np.stack([np.cos(v * 2 * np.pi) * u * 1.7, np.sin(v * 2 * np.pi) * u * 1.7, u * 0 + seed], 1) * 1.3, seed) * 3, 0, 1) if len(colors) > 2 else 0 * u
+        k = np.clip((u - 0.72) / 0.28, 0, 1) * 0.55
+        spine = 0.35 * np.exp(-((np.cos(v * 2 * np.pi) * u) / 0.16) ** 2)
+        c = base_ * (1 - k[:, None]) + dark * k[:, None]
+        c = c * (1 - spine[:, None]) + dark * spine[:, None]
+        return c if len(colors) < 3 else c * (1 - blot[:, None]) + linear(colors[2]) * blot[:, None]
+    out += sheet(lambda u, v: (*(np.array(rim(v * 2 * math.pi)) * (0.004 + 0.996 * u)), 0.03 - 0.07 * (1 - u * u)), colors[0], 6, 44, "cloth", paint)
+    # Drawn tight: it catches the light as one.
+    for q in out[-2:]:
+        q.n = unit(q.n * 0.25 + [0, 0, 1.0 if q.n[:, 2].mean() > 0 else -1.0])
+    for i in range(16):
+        a = (i + 0.5) / 16 * 2 * math.pi
+        px, py = rim(a)
+        k = min(W / max(abs(px), 1e-3), H / max(abs(py), 1e-3))
+        out.append(rope([(px * 0.96, py * 0.96, 0.04), (px * (1 + k) / 2, py * (1 + k) / 2, 0.05), (px * k, py * k, 0.06)], 0.012, "#e3d2ac", seed + i, 0, "wood", 4, 4))
+    return [q.put((x, y, z), rot) for q in out]
+
+
+def vat(x, z, rad, high, liquid, seed):
+    """A tub of staves with hoops, full of something one would rather not fall into."""
+    n = 14
+    out = []
+    for i in range(n):
+        a = i / n * 2 * math.pi
+        out.append(hewn(2 * math.pi * rad / n - 0.01, 0.08, high + 0.03 * (i % 3), PLANK[i % 4], seed + i, "wood", rough=0.008, cut=0.012).put((0, high / 2, rad)).put(rot=(0, a, 0)))
+    for y in (high * 0.22, high * 0.75):
+        out.append(rope([(math.cos(t) * (rad + 0.05), y, math.sin(t) * (rad + 0.05)) for t in np.linspace(0, 2 * math.pi, 15)], 0.032, IRON, seed, 0, "iron", 28, 5))
+    out.append(lathe([(rad - 0.02, 0), (0, 0.001)], liquid, "plain", seed, 16).put((0, high - 0.16, 0)))
+    return [q.put((x, 0, z)) for q in out]
+
+
+def leatherworker(seed=8000):
+    """Low and broad under brown shingles, half its work out of doors: hides laced into frames, tubs, belts on a rail."""
+    X, Z, EAVE, RIDGE = 4.0, 2.7, 3.55, 5.9
+    shingle = ["#8a6e58", "#967a62", "#7c6250", "#a0846b", "#86705e"]
+    out = shell(X, Z, EAVE, RIDGE, shingle, "#e8d3b0", seed, gap=(-2.0, 0.0, 1.95))
+    out += hatch(1.9, 1.75, Z + 0.06, seed + 1)
+    out += door(-0.35, Z, ["#8a5a45", "#7c4f3c", "#96654d"], seed + 2)
+    out += [q.put((0, 0, Z)) for q in window(-2.6, 1.55, 0.8, 0.95, seed + 3)]
+    # Antlers over the door.
+    for s in (-1, 1):
+        out.append(rope([(-0.35 + s * 0.05, 2.62, Z + 0.14), (-0.35 + s * 0.3, 2.78, Z + 0.24), (-0.35 + s * 0.48, 3.05, Z + 0.26), (-0.35 + s * 0.44, 3.32, Z + 0.24)], 0.04, "#efe2c4", seed, 0, "plain", 10, 6))
+        for x, y, u, v in ((0.32, 2.8, 0.2, 3.05), (0.46, 3.0, 0.68, 3.16)):
+            out.append(rope([(-0.35 + s * x, y, Z + 0.24), (-0.35 + s * u, v, Z + 0.27)], 0.028, "#efe2c4", seed + 1, 0, "plain", 4, 5))
+    # On the counter: boots, a satchel, a roll of leather.
+    for k, x in enumerate((1.25, 1.52)):
+        out.append(lathe([(0.1, 0), (0.09, 0.16), (0.11, 0.42), (0.09, 0.42), (0, 0.4)], "#7a4630", "leather", seed + k, 9).put((x, 1.115, Z + 0.18)))
+        out.append(hewn(0.17, 0.3, 0.11, "#6a3b28", seed + k, "leather", cut=0.035).put((x, 1.17, Z + 0.3)))
+    out.append(hewn(0.46, 0.2, 0.34, "#a8663a", seed + 12, "leather", cut=0.05).put((2.05, 1.29, Z + 0.2), (-0.12, 0.15, 0)))
+    out.append(hewn(0.48, 0.05, 0.2, "#8a4f2c", seed + 13, "leather", cut=0.02).put((2.05, 1.37, Z + 0.31), (-0.12, 0.15, 0)))
+    out += boxed((0.07, 0.07, 0.03), BRASS, (2.06, 1.29, Z + 0.35), "iron")
+    for k, c in enumerate(("#c98d55", "#8f5236")):
+        out.append(lathe([(0, 0), (0.1, 0), (0.1, 0.62), (0, 0.62)], c, "leather", seed + 14 + k, 10).put(rot=(math.pi / 2, 0, 0)).put((2.52 + k * 0.17, 1.215 + 0.14 * k, Z - 0.1)))
+    # The yard. Frames stand where the camera looks at their faces; tubs behind the passers-by's way.
+    for x, z, w, h, c, turn_ in ((-3.6, Z + 1.2, 2.0, 2.2, ("#dcae7e", "#93603e"), 0.3), (-5.6, Z - 0.6, 1.9, 2.1, ("#f3e6cd", "#bd9f7c", "#80513a"), 0.42), (5.35, 1.9, 2.0, 2.2, ("#b97544", "#74432b"), 0.35), (5.8, -0.6, 1.9, 2.1, ("#f0d9b4", "#ad8259"), 0.45)):
+        out += skin(x, h / 2 + 0.92, z, w, h, c, seed + int(x * 10), (-0.2, turn_, 0))
+        for s in (-1, 1):
+            foot = np.array([s * (w / 2 + 0.2), 0, -0.95])
+            top = np.array([s * (w / 2 + 0.2), h + 0.9, -0.12 - (h / 2) * 0.2])
+            m = np.array([[math.cos(turn_), 0, math.sin(turn_)], [0, 1, 0], [-math.sin(turn_), 0, math.cos(turn_)]])
+            out.append(log(m @ foot + [x, 0, z], m @ top + [x, 0, z], 0.09, 0.09, TIMBER[1], seed + 30 + s, rough=0.015))
+    out += vat(3.55, Z + 1.55, 0.72, 0.85, "#8c3f2a", seed + 40) + vat(5.0, Z + 1.25, 0.6, 0.75, "#c08a3e", seed + 60)
+    out.append(log((3.2, 0.5, Z + 1.75), (4.05, 1.75, Z + 1.1), 0.07, 0.07, PLANK[2], seed + 80, rough=0.01))
+    # A hide drips over the rim of the tub.
+    out += sheet(lambda u, v: (3.0 + u * 0.75, 0.9 - max(0, abs(v - 0.3) - 0.12) * 0.75 + 0.02 * math.sin(u * 7), Z + 1.55 + 0.62 + (v - 0.3) * 0.35), "#c9905e", 6, 8)
+    # Belts and straps on a rail under the eave.
+    out.append(log((0.5, 2.98, Z + 0.3), (3.5, 2.98, Z + 0.3), 0.06, 0.06, TIMBER[0], seed + 90, rough=0.006))
+    for x in (0.55, 3.45):
+        out.append(log((x, 2.98, Z - 0.1), (x, 2.98, Z + 0.32), 0.06, 0.06, IRON, seed + 91, "iron", rough=0.003))
+    for i, x in enumerate((0.75, 0.92, 1.12, 2.95, 3.12, 3.3)):
+        d = 0.42 + 0.16 * (i * 5 % 3)
+        out.append(hewn(0.075, 0.025, d, ["#8a4a2c", "#c07f48", "#5f3526"][i % 3], seed + 92 + i, "leather", rough=0.004, cut=0.006).put((x, 2.96 - d / 2, Z + 0.34)))
+        out += boxed((0.1, 0.07, 0.03), BRASS, (x, 2.96 - d, Z + 0.35), "iron")
+    out.append(leaves((-4.0, 0.25, Z + 0.35), 0.36, 60, GREENS, seed + 99))
+    return out
+
+
+DYES = ["#c8475c", "#e8b23e", "#3f87b5", "#7a5bab", "#4f9d79", "#e07a4a"]
+
+
+def tailor(seed=9000):
+    """Tall and neat, ochre above cream. Whole lengths of dyed cloth hang before it to dry, from poles higher than the eave."""
+    X, Z, EAVE, RIDGE = 4.0, 2.8, 4.5, 7.5
+    out = shell(X, Z, EAVE, RIDGE, ["#c69a5c", "#d2a868", "#b98c50", "#dab578", "#c39458"], "#f6ead2", seed, gap=(-2.0, 0.0, 1.95))
+    out += hatch(1.75, 1.75, Z + 0.06, seed + 1)
+    out += door(-0.55, Z, ["#5f8f9e", "#548290", "#6b9cab"], seed + 2)
+    out += [q.put((0, 0, Z)) for q in window(-2.6, 1.5, 0.95, 1.15, seed + 3, shutters=False)]
+    for i, x in enumerate((-2.6, 0.0, 2.6)):
+        out += [q.put((x, 0, Z)) for q in window(0, 3.05, 0.6, 0.7, seed + 4 + i, i != 1, False)]
+    # A striped awning over the counter, scalloped, on two iron stays.
+    n = 8
+    for i in range(n):
+        x0, x1 = 0.45 + 2.6 * i / n, 0.45 + 2.6 * (i + 1) / n
+        c = "#c8475c" if i % 2 else "#fbf1dc"
+        out += sheet(lambda u, v, x0=x0, x1=x1: (x0 + (x1 - x0) * u, (2.92 - 0.62 * v / 0.82 - 0.05 * math.sin(v * 3.8)) if v < 0.82 else 2.35 - (v - 0.82) * 1.25 * (0.55 + 0.45 * math.sin(u * math.pi)), Z + 0.05 + 1.1 * min(v / 0.82, 1) + 0.03 * max(0, v - 0.82)), c, 4, 10)
+    for x in (0.5, 3.0):
+        out.append(log((x, 2.05, Z), (x, 2.36, Z + 1.1), 0.045, 0.045, IRON, seed + 12, "iron", rough=0.003))
+    # Bolts of cloth on the counter, one unrolled over its edge.
+    for i, (x, y) in enumerate(((1.0, 1.23), (1.25, 1.23), (1.5, 1.23), (1.12, 1.43), (1.37, 1.43))):
+        out.append(lathe([(0, 0), (0.115, 0), (0.115, 0.56), (0, 0.56)], DYES[(i * 2 + 1) % 6], "cloth", seed + 20 + i, 11).put(rot=(math.pi / 2, 0, 0)).put((x, y, Z - 0.08)))
+    out += sheet(lambda u, v: (2.0 + u * 0.55, 1.13 - max(0, v - 0.5) * 1.1, Z - 0.05 + min(v, 0.5) * 1.12 + 0.015 * math.sin(u * 9)), DYES[2], 6, 8)
+    # Two racks for drying: posts, a beam, and lengths of cloth over it that stir a little.
+    def rack(x0, x1, z, high, colors, k, long=2.5, turn_=0.0):
+        got = []
+        for x in (x0, x1):
+            got.append(log((x, 0, 0), (x, high + 0.35, 0), 0.15, 0.15, TIMBER[k % 3], seed + 40 + k + int(x), rough=0.025, n=5))
+            got.append(hewn(0.5, 0.5, 0.2, PALE[k % 5], seed + 44 + k, cut=0.05).put((x, 0.08, 0)))
+            got.append(lathe([(0.0, 0), (0.1, 0.02), (0.11, 0.1), (0, 0.2)], BRASS, "iron", seed, 8).put((x, high + 0.35, 0)))
+        got.append(log((x0 - 0.3, high, 0.06), (x1 + 0.3, high, 0.06), 0.1, 0.1, TIMBER[2], seed + 46 + k, rough=0.015, n=5))
+        w = (x1 - x0 - 0.35) / len(colors)
+        for i, c in enumerate(colors):
+            a = x0 + 0.2 + w * i
+            d = long * (0.84 + 0.16 * math.sin(i * 2.4 + k))
+            def at(u, v, a=a, d=d, i=i):
+                s = v * (d + 0.75) - 0.75
+                fall = abs(s)
+                wave = 0.09 * math.sin(u * 8 + i * 2 + fall * 1.6) * min(1, fall / 0.9)
+                return a + 0.03 + (w - 0.06) * u, high + 0.09 - fall + 0.05 * math.exp(-fall * 14), 0.06 + (0.09 if s > 0 else -0.09) * min(1, fall * 9) + wave + 0.05 * fall
+            deep = linear(c)
+            got += sheet(at, c, 9, 14, "cloth", lambda u, v, deep=deep: deep * (0.9 + 0.22 * np.sin(u * 8 + i * 2)[:, None] * 0.5) * np.where(np.abs(v - 0.93) < 0.018, 1.7, 1.0)[:, None])
+        return [q.put((0, 0, z), (0, turn_, 0)) for q in got]
+    out += rack(-4.7, -1.45, Z + 1.35, 3.35, DYES[:4], 0)
+    out += [q.put((5.3, 0, 0.4), (0, 0.62, 0)) for q in rack(-1.7, 1.7, 0, 3.7, [DYES[4], DYES[1], DYES[5], DYES[3]], 3, 2.8)]
+    # A dummy in a half-made gown beside the door, and a basket of thread.
+    out.append(lathe([(0.24, 0.12), (0.05, 0.2), (0.045, 0.75)], TIMBER[1], "wood", seed, 9).put((0.62 - 0.35, 0, Z + 0.95)))
+    out.append(lathe([(0.36, 0.5), (0.3, 0.8), (0.155, 1.12), (0.2, 1.36), (0.185, 1.5), (0.06, 1.56), (0.05, 1.62), (0, 1.64)], "#f3e7d0", "cloth", seed + 60, 14, 0.02, (1, 0.8)).put((0.27, 0, Z + 0.95)))
+    out.append(lathe([(0.4, 0.46), (0.33, 0.8), (0.18, 1.08), (0.18, 1.14), (0.17, 1.15)], DYES[4], "cloth", seed + 61, 14, 0.012, (1, 0.86)).put((0.27, 0, Z + 0.95)))
+    out.append(lathe([(0.2, 0.0), (0.27, 0.3), (0.24, 0.3), (0, 0.24)], PLANK[2], "wood", seed + 62, 12, 0.01).put((3.55, 0.1, Z + 0.55)))
+    for i in range(6):
+        a = i * 1.05
+        out.append(lathe([(0, -0.075), (0.06, -0.045), (0.075, 0), (0.06, 0.045), (0, 0.075)], DYES[i], "cloth", seed + i, 8).put((3.55 + math.cos(a) * 0.12, 0.42, Z + 0.55 + math.sin(a) * 0.12)))
+    out += flower_box(-2.6, 1.25, Z + 0.22, 1.1, seed + 70)
+    out.append(leaves((3.95, 0.3, Z + 0.45), 0.34, 60, GREENS, seed + 71, FLOWERS[:2]))
+    return out
+
+
+def cone(rad, y0, y1, colors, seed, bend=0.0, row=0.34):
+    """A pointed roof of slates laid in rings. `bend` lets its tip wander to the right."""
+    r = np.random.default_rng(seed)
+    high = y1 - y0
+    lean, long = math.atan2(rad, high), math.hypot(rad, high)
+    out = [lathe([(rad - 0.05, y0 - 0.02)] + [((rad - 0.06) * (1 - k / 8), y0 + high * k / 8) for k in range(1, 9)], "#4b3a40", "plain", seed, 24)]
+    for i in range(int(long / row)):
+        k = i * row / long
+        at = rad * (1 - k)
+        n = max(5, int(2 * math.pi * at / 0.38))
+        for j in range(n):
+            wide = 2 * math.pi * at / n
+            q = hewn(wide * 1.02, 0.05, row * 1.35, pick(r, colors), seed + i * 40 + j, "tile", n=1, rough=0.006, cut=0.012)
+            out.append(q.put((0, row * 0.5, 0.04)).put(rot=(-lean, 0, 0)).put((0, y0 + high * k + r.normal() * 0.012, at)).put(rot=(0, (j + 0.5 * (i % 2)) / n * 2 * math.pi, 0)))
+    out.append(lathe([(0.13, high - 0.3), (0.05, high + 0.1), (0.04, high + 0.55), (0.11, high + 0.65), (0, high + 0.8)], BRASS, "iron", seed, 9).put((0, y0, 0)))
+    for q in out:
+        q.p[:, 0] += bend * np.clip((q.p[:, 1] - y0) / high, 0, 2) ** 2
+    return out
+
+
+def turret(rad, high, plaster, seed, base=0.95):
+    """A round tower: stone to the hip, plaster between posts."""
+    r = np.random.default_rng(seed)
+    out = []
+    for i in range(3):
+        for a, b in zip(*(lambda c: (c, c[1:]))(cuts(r, i * 0.17, i * 0.17 + 2 * math.pi, 0.55 / rad))):
+            out.append(round_block(rad - 0.25, rad + 0.05, a, b, base * i / 3, base * (i + 1) / 3, pick(r, PALE), seed + len(out)))
+    n = 10
+    out.append(lathe([(rad - 0.08, base + (high - base) * k / n) for k in range(n + 1)], plaster, "plaster", seed, 32))
+    for y in (base + 0.05, (base + high) / 2 + 0.2, high - 0.08):
+        out.append(rope([(math.cos(t) * (rad - 0.03), y, math.sin(t) * (rad - 0.03)) for t in np.linspace(0, 2 * math.pi, 17)], 0.1, TIMBER[int(y) % 3], seed, 0.01, "wood", 32, 6))
+    for i in range(8):
+        a = (i + 0.5) / 8 * 2 * math.pi
+        x, z = math.sin(a) * (rad - 0.05), math.cos(a) * (rad - 0.05)
+        out.append(log((x, base, z), (x, high, z), 0.17, 0.17, TIMBER[i % 3], seed + 20 + i, rough=0.02, n=4))
+    return out
+
+
+def sign(x, y, Z, color, icon, seed):
+    """A board on an iron arm, its face to the square; `icon` is laid on it."""
+    out = [log((x, y + 0.62, Z), (x, y + 0.62, Z + 0.95), 0.06, 0.06, IRON, seed, "iron", rough=0.003), log((x, y + 0.2, Z), (x, y + 0.6, Z + 0.6), 0.045, 0.045, IRON, seed + 1, "iron", rough=0.003)]
+    out.append(hewn(1.06, 0.08, 0.96, TIMBER[1], seed + 2, "wood", cut=0.1, rough=0.01).put((x, y, Z + 0.84)))
+    out.append(hewn(0.92, 0.06, 0.82, color, seed + 3, "wood", cut=0.1, rough=0.006).put((x, y, Z + 0.88)))
+    for s in (-1, 1):
+        out.append(log((x + s * 0.36, y + 0.45, Z + 0.84), (x + s * 0.06, y + 0.63, Z + 0.84), 0.035, 0.035, IRON, seed + 4, "iron", rough=0.002))
+    return out + [q.put((x, y, Z + 0.93)) for q in icon]
+
+
+def wall_lamp(x, y, Z, seed):
+    return [log((x, y + 0.72, Z - 0.05), (x, y + 0.72, Z + 0.34), 0.05, 0.05, IRON, seed, "iron", rough=0.002)] + lantern((x, y, Z + 0.3), seed, 0.95)
+
+
+def tankard(x, y, z, seed, s=1.0):
+    return [lathe([(0, 0), (0.1 * s, 0), (0.085 * s, 0.2 * s), (0.07 * s, 0.2 * s), (0, 0.17 * s)], PLANK[seed % 4], "wood", seed, 9).put((x, y, z)),
+            lathe([(0.085 * s, 0.19 * s), (0.08 * s, 0.24 * s), (0, 0.26 * s)], "#fdf5e2", "plain", seed, 8).put((x, y, z)),
+            rope([(x + 0.09 * s, y + 0.16 * s, z), (x + 0.17 * s, y + 0.13 * s, z), (x + 0.16 * s, y + 0.06 * s, z), (x + 0.09 * s, y + 0.04 * s, z)], 0.016 * s, IRON, seed, 0, "iron", 8, 5)]
+
+
+def inn(seed=13000):
+    """The largest house: two floors under red tiles, every window lit, tables outside."""
+    X, Z, EAVE, RIDGE = 5.0, 3.0, 5.3, 8.6
+    out = shell(X, Z, EAVE, RIDGE, ["#bd6a50", "#c8775b", "#ab5c46", "#d08a6c"], "#f8e6c4", seed, gap=(-2.5, 0.0, 2.5))
+    f = lambda q: q.put((0, 0, Z))
+    out.append(f(log((-X - 0.1, 2.98, 0.02), (X + 0.1, 2.98, 0.02), 0.26, 0.24, TIMBER[1], seed + 1, rough=0.02, n=6)))
+    out += door(0, Z, ["#7a8f4e", "#6d8245", "#879c5b"], seed + 2, 2.3, 1.35)
+    out += hatch(2.75, 1.9, Z + 0.06, seed + 3)
+    out += [f(q) for q in window(-2.7, 1.45, 1.5, 1.1, seed + 4, True, False)]
+    for i, x in enumerate((-3.7, -1.3, 1.3, 3.7)):
+        out += [f(q) for q in window(x, 3.55, 0.85, 1.0, seed + 5 + i)]
+        out += flower_box(x, 3.35, Z + 0.22, 1.05, seed + 10 + i)
+    out += wall_lamp(-1.15, 1.75, Z, seed + 14) + wall_lamp(1.15, 1.75, Z, seed + 15)
+    out += sign(-4.55, 2.35, Z, "#3f6b52", [q.put((0, -0.3, 0.02)) for q in tankard(-0.05, 0, 0, seed + 16, 2.3)], seed + 17)
+    # Two dormers.
+    slope = (RIDGE - EAVE) / Z
+    for x in (-2.2, 2.2):
+        z0, y0 = 1.75, EAVE + (Z - 1.75) * slope
+        out.append(flat([(x - 0.62, y0 - 0.1, z0 + 0.12), (x + 0.62, y0 - 0.1, z0 + 0.12), (x + 0.62, y0 + 0.95, z0 + 0.12), (x - 0.62, y0 + 0.95, z0 + 0.12)], "#f8e6c4", "plaster", 5, 4, 0.01, seed, (0, 0, 1)))
+        out.append(flat([(x - 0.62, y0 + 0.95, z0 + 0.12), (x + 0.62, y0 + 0.95, z0 + 0.12), (x + 0.02, y0 + 1.6, z0 + 0.12), (x - 0.02, y0 + 1.6, z0 + 0.12)], "#f8e6c4", "plaster", 5, 4, 0.01, seed, (0, 0, 1)))
+        for s in (-1, 1):
+            out.append(flat([(x + s * 0.62, y0 - 0.9, z0 + 0.12), (x + s * 0.62, y0 + 0.95, z0 + 0.12), (x + s * 0.62, y0 + 0.95, z0 - 1.0), (x + s * 0.62, y0 + 0.2, z0 - 1.0)], "#f8e6c4", "plaster", 4, 4, 0.01, seed, (s, 0, 0)))
+            out.append(log((x + s * 0.6, y0 - 0.15, z0 + 0.15), (x + s * 0.6, y0 + 1.0, z0 + 0.15), 0.13, 0.13, TIMBER[1], seed + 20, rough=0.01))
+            # Its own little roof, ridge towards the camera.
+            out += [q.put(rot=(0, math.pi / 2, 0)).put((x, y0, z0 - 0.45)) for q in roof(-0.95, 0.95, (s * 0.88, 0.76), (0, 1.75), RED, seed + 21 + s, 0.0, 0.3, 0.32)]
+        out += [q.put((0, 0, z0 + 0.12)) for q in window(x, y0 + 0.08, 0.62, 0.72, seed + 24, True, False)]
+    # A chimney broad enough for a kitchen.
+    out += [q.put((3.6, 0, -0.9)) for q in courses(-0.55, 0.55, RIDGE - 1.6, RIDGE + 1.0, 0.9, PALE, seed + 30, 0.5, 0.3)]
+    out.append(hewn(1.35, 1.15, 0.2, PALE[1], seed + 31, cut=0.05).put((3.6, RIDGE + 1.08, -0.9)))
+    # Tables, benches, what was drunk.
+    for k, (x, z, a) in enumerate(((-3.1, Z + 2.3, 0.12), (3.3, Z + 2.6, -0.2))):
+        t = [hewn(0.3, 0.09, 2.0, PLANK[i], seed + 40 + i, "wood", n=4, rough=0.01, cut=0.02).put(rot=(0, 0, math.pi / 2)).put((0, 0.85, (i - 1) * 0.31)) for i in range(3)]
+        for x_ in (-0.7, 0.7):
+            t += [log((x_, 0, -0.4), (x_, 0.82, 0.3), 0.11, 0.11, TIMBER[0], seed + 44), log((x_, 0, 0.4), (x_, 0.82, -0.3), 0.11, 0.11, TIMBER[2], seed + 45)]
+            for s in (-1, 1):
+                t.append(log((x_, 0, s * 0.95), (x_, 0.46, s * 0.95), 0.12, 0.2, TIMBER[1], seed + 46))
+        for s in (-1, 1):
+            t.append(hewn(0.32, 0.08, 1.9, PLANK[(k + s) % 4], seed + 48 + s, "wood", n=4, rough=0.01, cut=0.02).put(rot=(0, 0, math.pi / 2)).put((0, 0.5, s * 0.95)))
+        t += tankard(-0.5, 0.9, 0.15, seed + 50) + tankard(0.35, 0.9, -0.2, seed + 51) + [lathe([(0, 0), (0.14, 0.01), (0.24, 0.06), (0, 0.03)], PLANK[2], "wood", seed, 11).put((0.0, 0.9, 0.1)), ball(0.0, 0.99, 0.1, 0.1, "#d99a54", seed + 52)]
+        out += [q.put((x, 0, z), (0, a, 0)) for q in t]
+    out += barrel(4.75, Z + 0.85, seed + 60) + barrel(-5.45, Z - 0.2, seed + 61) + barrel(-5.4, Z + 0.7, seed + 62, 0.85)
+    for i in range(7):
+        out.append(leaves((X - 0.15 - 0.16 * (i % 3), 0.4 + i * 0.62, Z + 0.1), 0.42, 40, GREENS, seed + 70 + i, FLOWERS[:1] if i > 3 else ()))
+    return out
+
+
+def rolled(x, y, z, long, seed, rot=(math.pi / 2, 0, 0), rad=0.06):
+    return [lathe([(0, 0), (rad, 0), (rad, long), (0, long)], ["#f6ead0", "#efdfbd"][seed % 2], "cloth", seed, 9).put(rot=rot).put((x, y, z)),
+            lathe([(rad + 0.008, long * 0.45), (rad + 0.008, long * 0.55)], DYES[seed % 6], "cloth", seed, 9).put(rot=rot).put((x, y, z))]
+
+
+def map_house(seed=14000):
+    """Slate and blue; beside it a round tower with a dome of green copper, and a telescope that looks out of it."""
+    X, Z, EAVE, RIDGE = 2.9, 2.7, 3.9, 6.9
+    out = shell(X, Z, EAVE, RIDGE, SLATE, "#eee7da", seed, gap=(-1.4, 0.0, 1.45))
+    out += door(-1.15, Z, ["#46689a", "#3d5d8b", "#5276a8"], seed + 2)
+    out += hatch(1.35, 1.75, Z + 0.06, seed + 1)
+    out += wall_lamp(-0.2, 1.9, Z, seed + 3)
+    # Rolled maps in a pot and on the counter, one lying open, a globe.
+    for i in range(4):
+        out += rolled(0.75 + i * 0.14, 1.18 + 0.02 * (i % 2), Z - 0.1, 0.52, seed + i)
+    out.append(flat([(1.35, 1.13, Z + 0.42), (2.05, 1.13, Z + 0.42), (2.05, 1.13, Z - 0.05), (1.35, 1.13, Z - 0.05)], "#f6ead0", "plain", 3, 3, 0, seed, (0, 1, 0)))
+    out.append(rope([(1.45, 1.145, Z + 0.3), (1.6, 1.145, Z + 0.12), (1.78, 1.145, Z + 0.26), (1.95, 1.145, Z + 0.04)], 0.012, "#c8475c", seed, 0, "plain", 10, 4))
+    out.append(lathe([(0.17, 0), (0.24, 0.4), (0.2, 0.62), (0.17, 0.62), (0, 0.5)], "#4f7f9d", "plain", seed + 9, 12).put((0.25, 0, Z + 0.62)))
+    for i in range(5):
+        a = i * 1.26
+        out += rolled(0.25 + math.cos(a) * 0.07, 0.35, Z + 0.62 + math.sin(a) * 0.07, 0.75 + 0.08 * (i % 3), seed + 10 + i, (0.2 * math.sin(a), 0, -0.2 * math.cos(a)), 0.05)
+    # The great globe before the door, in a ring of brass.
+    gx, gz = 3.35, Z + 1.15
+    out += [q.put((gx, 0, gz)) for q in [hewn(0.9, 0.9, 0.3, PALE[1], seed + 20, cut=0.05).put((0, 0.15, 0)), lathe([(0.3, 0.3), (0.1, 0.42), (0.08, 0.62), (0.16, 0.72)], BRASS, "iron", seed, 12)]]
+    ball_ = lathe([(math.sin(k / 10 * math.pi) * 0.62, -math.cos(k / 10 * math.pi) * 0.62) for k in range(11)], "#5b9cc4", "plain", seed, 24)
+    land = noise(ball_.p * 2.6 + 3.1, seed) > 0.12
+    ball_.color[land] = linear("#a9b866")
+    out.append(ball_.put(rot=(0, 0, 0.4)).put((gx, 1.4, gz)))
+    out.append(rope([(gx + math.cos(t) * 0.74, 1.4 + math.sin(t) * 0.74, gz) for t in np.linspace(0, 2 * math.pi, 17)], 0.04, BRASS, seed, 0, "iron", 28, 6))
+    # The tower.
+    tx, tz, R, H = -4.15, -0.3, 1.95, 7.2
+    t = turret(R, H, "#eee7da", seed + 30)
+    for a, y in ((0.15, 1.7), (-0.75, 3.3), (0.35, 5.0), (1.2, 3.2)):
+        t += [q.put((0, 0, R - 0.02)).put(rot=(0, a, 0)) for q in window(0, y, 0.6, 1.0, seed + 31, True, False)]
+    for a, b in zip(*(lambda c: (c, c[1:]))(cuts(np.random.default_rng(seed), 0, 2 * math.pi, 0.4))):
+        t.append(round_block(R - 0.2, R + 0.28, a, b, H - 0.05, H + 0.22, PALE[len(t) % 5], seed + len(t)))
+    dome = R + 0.1
+    t.append(lathe([(math.cos(k / 10 * math.pi / 2) * dome, H + 0.2 + math.sin(k / 10 * math.pi / 2) * dome * 0.95) for k in range(11)], "#6fb09c", "iron", seed + 40, 32))
+    for i in range(12):
+        a = i / 12 * 2 * math.pi
+        t.append(rope([(math.sin(a) * math.cos(u) * (dome + 0.02), H + 0.2 + math.sin(u) * dome * 0.955, math.cos(a) * math.cos(u) * (dome + 0.02)) for u in np.linspace(0, math.pi / 2, 7)], 0.045, "#4f8d7c", seed, 0, "iron", 12, 5))
+    t.append(lathe([(0.2, 0), (0.12, 0.12), (0.05, 0.5), (0, 0.52)], BRASS, "iron", seed, 9).put((0, H + 0.2 + dome * 0.94, 0)))
+    # The slit, and brass in it.
+    slit = []
+    for s in (-1, 1):
+        slit.append(rope([(s * 0.36, H + 0.2 + math.sin(u) * (dome + 0.06) * 0.95, math.cos(u) * (dome + 0.06)) for u in np.linspace(0.12, 1.25, 7)], 0.07, BRASS, seed, 0, "iron", 14, 6))
+    u = np.linspace(0.12, 1.25, 9)
+    for a, b in zip(u, u[1:]):
+        p = lambda s, v: (s * 0.35, H + 0.2 + math.sin(v) * (dome + 0.05) * 0.95, math.cos(v) * (dome + 0.05))
+        slit.append(flat([p(-1, a), p(1, a), p(1, b), p(-1, b)], "#2c3350", "plain", 2, 1, 0, seed, (0, 0.6, 1)))
+    slit.append(lathe([(0.17, 0.6), (0.17, 2.3), (0.21, 2.3), (0.21, 2.75), (0.26, 2.75), (0.26, 3.05), (0.2, 3.05), (0, 2.98)], BRASS, "iron", seed, 14).put(rot=(0.95, 0, 0)).put((0, H + 0.35, 0)))
+    slit.append(lathe([(0.19, 3.04), (0, 3.045)], "#bfe6f5", "glow", seed, 12).put(rot=(0.95, 0, 0)).put((0, H + 0.35, 0)))
+    t += [q.put(rot=(0, 0.35, 0)) for q in slit]
+    out += [q.put((tx, 0, tz)) for q in t]
+    # A compass rose for a sign.
+    star = [lathe([(0.3, 0), (0.3, 0.02), (0.24, 0.02)], BRASS, "iron", seed, 18).put(rot=(math.pi / 2, 0, 0))]
+    for i in range(8):
+        a, l, w = i * math.pi / 4, 0.36 if i % 2 == 0 else 0.2, 0.07
+        d, e = np.array([math.sin(a), math.cos(a), 0]), np.array([math.cos(a), -math.sin(a), 0])
+        star.append(flat([(0, 0, 0.05), tuple(e * w + d * w + [0, 0, 0.03]), tuple(d * l + [0, 0, 0.03]), tuple(-e * w + d * w + [0, 0, 0.03])], "#fbf1dc" if i else "#e8566a", "plain", facing=(0, 0, 1), wash=0))
+    out += sign(2.6, 2.85, Z, "#2f4f8a", star, seed + 60)
+    out.append(leaves((-2.0, 0.3, Z + 0.4), 0.36, 60, GREENS, seed + 61, FLOWERS[1:3]))
+    return out
+
+
+def alchemist(seed=15000):
+    """A crooked round tower under a violet hat, a low room beside it, a still of copper that steams."""
+    X, Z, EAVE, RIDGE = 2.7, 2.5, 3.5, 5.7
+    violet = ["#7d6ba6", "#8b79b4", "#6f5e97", "#9987c0"]
+    out = [q.put((1.2, 0, 0)) for q in shell(X, Z, EAVE, RIDGE, violet, "#e9e2d0", seed, gap=(-1.35, 0.0, 1.35))]
+    out += hatch(2.05, 1.75, Z + 0.06, seed + 1)
+    out += door(0.0, Z, ["#5b8a6a", "#4f7c5d", "#689778"], seed + 2)
+    for i in range(5):
+        out += flask(1.35 + i * 0.29, 1.115, Z + 0.22 - 0.12 * (i % 2), BREWS[i], seed + i, 1.0 + 0.45 * (i % 2))
+    out += [leaves((x, 2.62, Z + 0.5), 0.17, 26, [["#b58ad0", "#9f74c0"], GREENS, ["#e6c75a", "#d4b24a"]][i % 3], seed + 5 + i) for i, x in enumerate((1.3, 1.62, 1.94, 2.26, 2.58))]
+    out.append(log((1.05, 2.8, Z + 0.45), (2.85, 2.8, Z + 0.45), 0.045, 0.045, TIMBER[1], seed + 9, rough=0.004))
+    for x in (1.1, 2.8):
+        out.append(log((x, 2.8, Z - 0.05), (x, 2.8, Z + 0.47), 0.045, 0.045, IRON, seed + 9, "iron", rough=0.002))
+    # The tower and its hat.
+    R, H = 2.15, 6.1
+    t = turret(R, H, "#e9e2d0", seed + 20)
+    for a, y, w, c in ((-0.1, 1.55, 0.85, 1), (0.5, 3.75, 0.7, 0), (-0.75, 3.95, 0.7, 1), (1.3, 4.2, 0.6, 1)):
+        t += [q.put((0, 0, R - 0.02)).put(rot=(0, a, 0)) for q in window(0, y, w, 1.05, seed + 21, True, False)]
+    t += cone(R + 0.62, H - 0.25, H + 5.2, violet, seed + 30, 0.75)
+    # A pipe that has been mended often.
+    pipe = [(1.2, H + 0.9, 0.9), (1.75, H + 1.15, 1.1), (1.95, H + 1.6, 1.15), (1.85, H + 2.2, 1.15), (2.0, H + 2.9, 1.15)]
+    t.append(rope(pipe, 0.17, "#b8734a", seed, 0.012, "iron", 18, 10))
+    t.append(lathe([(0.2, 0), (0.22, 0.05), (0.2, 0.1)], BRASS, "iron", seed, 10).put(pipe[2]))
+    t.append(lathe([(0.34, 0.3), (0.1, 0.52), (0, 0.54)], "#a5633f", "iron", seed, 10).put(pipe[-1]))
+    for a in (0.3, 2.4, 4.4):
+        t.append(log((pipe[-1][0] + math.cos(a) * 0.16, pipe[-1][1] - 0.05, pipe[-1][2] + math.sin(a) * 0.16), (pipe[-1][0] + math.cos(a) * 0.26, pipe[-1][1] + 0.34, pipe[-1][2] + math.sin(a) * 0.26), 0.03, 0.03, IRON, seed, "iron", rough=0))
+    out += [q.put((-2.65, 0, 0.1)) for q in t]
+    # The still, on its little fire.
+    c, s_ = "#cf7f4f", (4.55, Z + 0.9)
+    st = [round_block(0.42, 0.72, i / 7 * 6.283, (i + 1) / 7 * 6.283, 0, 0.42, BRICK[i % 4], seed + i) for i in range(7)]
+    st.append(lathe([(0.4, 0.2), (0, 0.24)], "#ff9a3c", "glow", seed, 12))
+    st.append(lathe([(0.42, 0.42), (0.62, 0.62), (0.66, 0.9), (0.5, 1.2), (0.24, 1.36), (0.22, 1.5), (0.34, 1.66), (0.26, 1.85), (0, 1.92)], c, "iron", seed + 40, 18, 0.012))
+    st += [lathe([(0.67, 0.86), (0.69, 0.9), (0.67, 0.94)], BRASS, "iron", seed, 18), lathe([(0.24, 1.4), (0.27, 1.44), (0.24, 1.48)], BRASS, "iron", seed, 14)]
+    st.append(rope([(0.15, 1.8, 0.05), (0.6, 2.0, 0.2), (1.0, 1.7, 0.4), (1.1, 1.05, 0.5), (1.1, 0.72, 0.5)], 0.06, c, seed, 0.004, "iron", 20, 8))
+    st += [q.put((1.1, 0, 0.5)) for q in barrel(0, 0, seed + 41, 0.55, "#6fd06a")] + flask(1.1, 0.56, 0.5, BREWS[2], seed + 42, 1.0)
+    out += [q.put((s_[0], 0, s_[1])) for q in st]
+    flaskic = [q.put((0, -0.3, 0.03)) for q in flask(0, 0, 0, BREWS[2], seed + 43, 1.75)]
+    out += sign(0.95, 2.95, Z + 0.02, "#4b3d73", flaskic, seed + 50)
+    for i, x in enumerate((-4.2, -3.5, -1.3)):
+        out.append(leaves((x, 0.28, Z + 0.15 - 0.6 * (i == 0)), 0.36, 60, [GREENS, ["#8a78b8", "#6d9a4a"], GREENS][i], seed + 60 + i, FLOWERS[3:]))
+    return out
+
+
+GEMS = ["#e8485f", "#4fb4ee", "#5ed08c", "#f6c648", "#b97cf0"]
+
+
+def gem(x, y, z, color, s, seed, tip=0.0):
+    return lathe([(0, -0.9 * s), (0.62 * s, 0), (0.4 * s, 0.32 * s), (0, 0.33 * s)], color, "glow", seed, 6).put(rot=(0, seed % 3, tip)).put((x, y, z))
+
+
+def jeweler(seed=16000):
+    """Small and rich: pale cut stone, a steep teal roof edged with brass, and a bay of glass full of stones that glitter."""
+    X, Z, EAVE, RIDGE = 3.3, 2.5, 3.9, 7.4
+    out = shell(X, Z, EAVE, RIDGE, ["#6a93a0", "#769fab", "#5e8794", "#86acb5"], "#f4eee4", seed, base=1.25, gap=(-1.65, 0.0, 1.65))
+    out += door(-0.25, Z, ["#8c4257", "#7e394c", "#9a4d63"], seed + 1)
+    out += hatch(1.95, 1.7, Z + 0.06, seed + 2)
+    # On velvet: rings, stones, a crown.
+    out.append(hewn(1.5, 0.42, 0.05, "#6a2f55", seed + 3, "cloth", cut=0.02).put((1.95, 1.14, Z + 0.2)))
+    for i in range(6):
+        out.append(gem(1.3 + i * 0.15, 1.27, Z + 0.3 - 0.13 * (i % 2), GEMS[i % 5], 0.1, seed + i))
+    out.append(lathe([(0.15, 0), (0.16, 0.12), (0.14, 0.12), (0.13, 0)], BRASS, "iron", seed, 14).put((2.45, 1.17, Z + 0.18)))
+    for i in range(6):
+        a = i / 6 * 6.283
+        out.append(lathe([(0.035, 0), (0, 0.13)], BRASS, "iron", seed, 5).put((2.45 + math.cos(a) * 0.145, 1.28, Z + 0.18 + math.sin(a) * 0.145)))
+    # The bay: five panes round a shelf, under a hat of its own.
+    b = []
+    c = [math.pi / 6 * k for k in range(7)]
+    pts = [(-math.cos(a) * 0.95, math.sin(a) * 0.85) for a in c]
+    b.append(lathe([(0, 0.2), (0.55, 0.3), (1.02, 0.95), (1.05, 1.08), (0, 1.09)], PALE[1], "stone", seed + 10, 24, 0, (1, 0.9)))
+    for (x0, z0), (x1, z1) in zip(pts, pts[1:]):
+        m = np.array([(x0 + x1) / 2, 0, (z0 + z1) / 2])
+        b.append(flat([(x0 * 0.82, 1.1, z0 * 0.72), (x1 * 0.82, 1.1, z1 * 0.72), (x1 * 0.82, 2.35, z1 * 0.72), (x0 * 0.82, 2.35, z0 * 0.72)], "#ffe1a0", "glow", facing=m))
+        for y in (1.14, 1.75, 2.36):
+            b.append(log((x0, y, z0), (x1, y, z1), 0.07, 0.07, BRASS, seed + 11, "iron", rough=0.002))
+    for x, z in pts:
+        b.append(log((x, 1.08, z), (x, 2.4, z), 0.08, 0.08, BRASS, seed + 12, "iron", rough=0.002))
+    for i in range(5):
+        a = math.pi * (i + 0.9) / 5.8
+        b += [gem(-math.cos(a) * 0.86, 1.4, math.sin(a) * 0.77, GEMS[i], 0.17, seed + i), gem(-math.cos(a) * 0.86, 2.0, math.sin(a) * 0.77, GEMS[(i + 2) % 5], 0.13, seed + i + 1)]
+    b += cone(1.15, 2.42, 3.3, ["#6a93a0", "#769fab", "#5e8794"], seed + 13, 0, 0.26)
+    out += [q.put((-2.15, 0, Z)) for q in b]
+    out += wall_lamp(0.62, 1.95, Z, seed + 14)
+    # Brass along the ridge, and the great stone in a claw above the gable.
+    for s in (-1, 1):
+        out.append(lathe([(0.12, 0), (0.06, 0.2), (0.05, 0.6), (0.12, 0.7), (0, 0.85)], BRASS, "iron", seed, 9).put((s * (X + 0.35), RIDGE + 0.15, 0)))
+    y = RIDGE - 0.05
+    out.append(lathe([(0.3, 0), (0.18, 0.18), (0.14, 0.5), (0.3, 0.62)], BRASS, "iron", seed, 12).put((0, y, 0)))
+    out.append(gem(0, y + 1.25, 0, GEMS[1], 0.72, seed + 15))
+    for i in range(4):
+        a = i * math.pi / 2 + 0.6
+        out.append(rope([(math.cos(a) * 0.2, y + 0.58, math.sin(a) * 0.2), (math.cos(a) * 0.5, y + 0.9, math.sin(a) * 0.5), (math.cos(a) * 0.46, y + 1.35, math.sin(a) * 0.46)], 0.045, BRASS, seed, 0, "iron", 10, 6))
+    ring = [rope([(math.cos(t) * 0.22, -0.1 + math.sin(t) * 0.22, 0.03) for t in np.linspace(0, 2 * math.pi, 13)], 0.035, BRASS, seed, 0, "iron", 24, 6), gem(0, 0.22, 0.08, GEMS[0], 0.15, seed)]
+    out += sign(3.05, 2.95, Z, "#f1e6d2", ring, seed + 20)
+    out += planter_at(3.55, Z + 0.75, seed + 30)
+    return out
+
+
+def planter_at(x, z, seed):
+    """A clipped bush in a pot."""
+    return [lathe([(0.2, 0), (0.3, 0.45), (0.34, 0.5), (0.28, 0.5), (0, 0.42)], "#c98a63", "plain", seed, 13, 0.006).put((x, 0, z)), leaves((x, 0.75, z), 0.4, 110, GREENS, seed + 1, (), 1.0), leaves((x, 1.3, z), 0.27, 70, GREENS, seed + 2, (), 1.0)]
+
+
 # --- the town behind the square ---------------------------------------------------------
 
 RED = ["#b57563", "#c0826e", "#a86a5a", "#c88f79"]
@@ -836,8 +1329,8 @@ def house(X, Z, EAVE, RIDGE, tiles, plaster, seed, floors=1, lit=(0,)):
     slope = (RIDGE - EAVE) / Z
     over = 0.4
     for s in (-1, 1):
-        out.append(flat([(-X, 0, s * Z), (X, 0, s * Z), (X, EAVE, s * Z), (-X, EAVE, s * Z)], plaster, "plaster", 5, 4, 0, seed, (0, 0, s), 0.1))
-        out.append(flat([(s * X, 0, -Z), (s * X, 0, Z), (s * X, EAVE, Z), (s * X, EAVE, -Z)], plaster, "plaster", 4, 4, 0, seed, (s, 0, 0), 0.1))
+        out.append(flat([(-X, 0, s * Z), (X, 0, s * Z), (X, EAVE, s * Z), (-X, EAVE, s * Z)], plaster, "plaster", 12, 10, 0, seed, (0, 0, s), 0.1))
+        out.append(flat([(s * X, 0, -Z), (s * X, 0, Z), (s * X, EAVE, Z), (s * X, EAVE, -Z)], plaster, "plaster", 9, 10, 0, seed, (s, 0, 0), 0.1))
         out.append(flat([(s * X, EAVE, -Z), (s * X, EAVE, Z), (s * X, RIDGE, 0), (s * X, RIDGE, 0)], plaster, "plaster", 2, 2, 0, seed, (s, 0, 0), 0.1))
         out += boxed((2 * X + 0.16, 0.8, 0.12), PALE[s], (0, 0.4, s * Z), "stone")
         out += boxed((0.12, 0.8, 2 * Z + 0.16), PALE[s], (s * X, 0.4, 0), "stone")
@@ -848,6 +1341,24 @@ def house(X, Z, EAVE, RIDGE, tiles, plaster, seed, floors=1, lit=(0,)):
             out += boxed((0.2, EAVE, 0.16), pick(r, TIMBER), (x, EAVE / 2, s * Z), "wood")
         out.append(log((s * (X + 0.02), EAVE, -Z * 0.5), (s * (X + 0.02), EAVE + Z * 0.5 * slope, 0), 0.14, 0.12, TIMBER[0], seed))
         out += boxed((0.14, RIDGE - EAVE, 0.18), TIMBER[1], (s * X, (RIDGE + EAVE) / 2, 0), "wood")
+        # The end walls: posts, braces and a window or two of their own.
+        for z in (-Z * 0.33, Z * 0.33):
+            out += boxed((0.14, EAVE, 0.18), pick(r, TIMBER), (s * X, EAVE / 2, z), "wood")
+        for k in range(floors):
+            y0, y1 = EAVE * k / floors + 0.1, EAVE * (k + 1) / floors - 0.1
+            for q in (-1, 1):
+                a, b = (Z * 0.36, Z * 0.94) if (k + seed) % 2 else (Z * 0.94, Z * 0.36)
+                out.append(log((s * (X + 0.02), y0, q * a), (s * (X + 0.02), y1, q * b), 0.15, 0.12, pick(r, TIMBER), seed + k + q, rough=0.015))
+            y = (y0 + y1) / 2 + 0.1
+            glows = (k + seed) % 3 == 0
+            out += boxed((0.1, 1.0, 0.76), TIMBER[1], (s * (X + 0.03), y, 0), "wood")
+            out += boxed((0.1, 0.8, 0.56), "#ffce7a" if glows else "#5a6788", (s * (X + 0.05), y, 0), "glow" if glows else "plain")
+            out += boxed((0.12, 0.8, 0.05), TIMBER[1], (s * (X + 0.06), y, 0), "wood")
+            if k > 0 or floors == 1:
+                out += boxed((0.3, 0.22, 0.9), PLANK[seed % 4], (s * (X + 0.17), y - 0.6, 0), "wood")
+                out += [leaves((s * (X + 0.2), y - 0.42, z), 0.2, 16, GREENS, seed + k, FLOWERS[k % 3 :: 2]) for z in (-0.25, 0.22)]
+        for i in range(4 + seed % 3):
+            out.append(leaves((s * (X + 0.05), 0.3 + i * 0.55, -Z * 0.8 + 0.18 * (i * 7 % 3)), 0.42, 26, GREENS, seed + i))
         out += roof(-X - over, X + over, (s * (Z + over), EAVE - over * slope), (0, RIDGE + 0.08), tiles, seed + s, 0.12, 0.62, 0.62)
         for q in (-1, 1):
             out.append(log((q * (X + over + 0.02), EAVE - over * slope - 0.05, s * (Z + over)), (q * (X + over + 0.02), RIDGE, 0), 0.18, 0.1, TIMBER[2], seed + s + q))
@@ -900,10 +1411,333 @@ def rampart(seed=5200):
     return out
 
 
+# --- the market and the square ------------------------------------------------------------
+
+
+def ball(x, y, z, rad, color, seed, matter="plain", squash=0.9):
+    return lathe([(0, -rad * squash), (rad * 0.7, -rad * 0.68 * squash), (rad, 0), (rad * 0.72, rad * 0.66 * squash), (0, rad * 0.86 * squash)], color, matter, seed, 8, rad * 0.05).put((x, y, z))
+
+
+def tray(x, y, z, w, d, seed, tilt=0.32):
+    """A shallow box of thin boards, tipped towards who buys."""
+    out = [hewn(w, d, 0.04, PLANK[seed % 4], seed, "wood", rough=0.004, cut=0.008)]
+    for s in (-1, 1):
+        out.append(hewn(w, 0.035, 0.17, PLANK[(seed + 1) % 4], seed + s, "wood", rough=0.004, cut=0.008).put((0, 0.07, s * d / 2)))
+        out.append(hewn(0.035, d, 0.17, PLANK[(seed + 2) % 4], seed + s, "wood", rough=0.004, cut=0.008).put((s * w / 2, 0.07, 0)))
+    return [q.put(rot=(tilt, 0, 0)).put((x, y, z)) for q in out]
+
+
+def filled(x, y, z, w, d, rad, colors, seed, tilt=0.32):
+    r = np.random.default_rng(seed)
+    got = tray(0, 0, 0, w, d, seed, 0)
+    nx, nz = max(1, int(w / rad / 2)), max(1, int(d / rad / 2))
+    for i in range(nx):
+        for j in range(nz):
+            got.append(ball((i + 0.5) / nx * (w - 0.06) - w / 2 + 0.03, 0.06 + rad * 0.8 + r.uniform(0, 0.03), (j + 0.5) / nz * (d - 0.06) - d / 2 + 0.03, rad * r.uniform(0.9, 1.08), pick(r, colors), seed + i * 9 + j))
+    return [q.put(rot=(tilt, 0, 0)).put((x, y, z)) for q in got]
+
+
+def barrel(x, z, seed, s=1.0, top="#7a5238"):
+    n, out = 12, []
+    for i in range(n):
+        a = i / n * 2 * math.pi
+        q = hewn(0.215 * s, 0.06, 1.05 * s, PLANK[(i * 3 + seed) % 4], seed + i, "wood", n=5, rough=0.006, cut=0.01)
+        q.p[:, 2] += 0.33 * s + 0.09 * s * (1 - (q.p[:, 1] / (0.525 * s)) ** 2)
+        out.append(q.put((0, 0.53 * s, 0)).put(rot=(0, a, 0)))
+    for y, rad in ((0.14, 0.385), (0.34, 0.43), (0.72, 0.43), (0.92, 0.385)):
+        out.append(rope([(math.cos(t) * rad * s, y * s, math.sin(t) * rad * s) for t in np.linspace(0, 2 * math.pi, 13)], 0.024, IRON, seed, 0, "iron", 24, 5))
+    out.append(lathe([(0.34 * s, 0), (0, 0.004)], top, "wood", seed, 12).put((0, 0.98 * s, 0)))
+    return [q.put((x, 0, z)) for q in out]
+
+
+def box_(x, y, z, s, seed, turn_=0.0):
+    """A crate: boards in a frame, a cross on its front."""
+    h, out = s / 2, []
+    # Sides of boards, each with points enough that the shade in the corners stays there.
+    w = s * 0.225
+    for k in range(4):
+        y = s * 0.05 + w * (k + 0.5)
+        for i in range(4):
+            out.append(flat([(-h * 0.9, y - w * 0.46, h * 0.9), (h * 0.9, y - w * 0.46, h * 0.9), (h * 0.9, y + w * 0.46, h * 0.9), (-h * 0.9, y + w * 0.46, h * 0.9)], PLANK[(k + i + seed) % 4], "wood", 6, 2, 0, seed + k, (0, 0, 1)).put(rot=(0, i * math.pi / 2, 0)))
+        z = y - h
+        out.append(flat([(-h * 0.9, s * 0.95, z - w * 0.46), (h * 0.9, s * 0.95, z - w * 0.46), (h * 0.9, s * 0.95, z + w * 0.46), (-h * 0.9, s * 0.95, z + w * 0.46)], PLANK[(k + seed) % 4], "wood", 6, 2, 0, seed + k, (0, 1, 0)))
+    for a in (-1, 1):
+        for b in (-1, 1):
+            out.append(log((a * h * 0.92, 0, b * h * 0.92), (a * h * 0.92, s, b * h * 0.92), s * 0.14, s * 0.14, PLANK[(a + b) % 4], seed + a, rough=0.008))
+            for y in (0.07, 0.93):
+                out.append(log((-h, y * s, a * h * 0.93), (h, y * s, a * h * 0.93), s * 0.13, s * 0.13, PLANK[(a + 2) % 4], seed + b, rough=0.008))
+                out.append(log((a * h * 0.93, y * s, -h), (a * h * 0.93, y * s, h), s * 0.13, s * 0.13, PLANK[(b + 2) % 4], seed + b, rough=0.008))
+        out.append(log((-h * 0.8, 0.12 * s, a * h * 0.94), (h * 0.8, 0.88 * s, a * h * 0.94), s * 0.1, s * 0.06, PLANK[2], seed + 5, rough=0.006))
+        out.append(log((a * h * 0.94, 0.12 * s, -h * 0.8), (a * h * 0.94, 0.88 * s, h * 0.8), s * 0.1, s * 0.06, PLANK[2], seed + 6, rough=0.006))
+    return [q.put((x, y, z), (0, turn_, 0)) for q in out]
+
+
+def sack(x, z, seed, s=1.0, color="#cfb58a"):
+    out = [lathe([(0.0, 0), (0.3 * s, 0.02), (0.36 * s, 0.2 * s), (0.31 * s, 0.46 * s), (0.12 * s, 0.6 * s), (0.17 * s, 0.7 * s), (0, 0.66 * s)], color, "cloth", seed, 11, 0.045 * s, (1, 0.85)),
+           rope([(math.cos(t) * 0.13 * s, 0.6 * s, math.sin(t) * 0.11 * s) for t in np.linspace(0, 2 * math.pi, 9)], 0.02 * s, "#8a6a44", seed, 0, "wood", 12, 5)]
+    return [q.put((x, 0, z), (0, seed % 6, 0)) for q in out]
+
+
+def stall(colors, goods, seed, W=1.75, D=1.05):
+    """Four posts, a striped cloth hung over them, a table. `goods(y)` puts what is sold on the table at that height."""
+    r = np.random.default_rng(seed)
+    out = []
+    for s in (-1, 1):
+        out.append(log((s * W, 0, D), (s * W + r.normal() * 0.03, 2.45, D), 0.12, 0.12, TIMBER[s], seed + s, rough=0.015, n=4))
+        out.append(log((s * W, 0, -D), (s * W + r.normal() * 0.03, 3.15, -D), 0.12, 0.12, TIMBER[s], seed + 3 + s, rough=0.015, n=4))
+        out.append(log((s * W, 2.42, D + 0.1), (s * W, 3.12, -D - 0.1), 0.09, 0.1, TIMBER[2], seed + 6 + s, rough=0.01))
+        out.append(log((s * W, 1.85, D), (s * (W - 0.5), 2.4, D), 0.08, 0.08, TIMBER[1], seed + 8 + s, rough=0.01))
+    for z, y in ((D, 2.42), (-D, 3.12)):
+        out.append(log((-W - 0.15, y, z), (W + 0.15, y, z), 0.1, 0.1, TIMBER[0], seed + 12, rough=0.012, n=4))
+    n, half = 10, W + 0.3
+    for i in range(n):
+        x0, x1 = -half + 2 * half * i / n, -half + 2 * half * (i + 1) / n
+        def at(u, v, x0=x0, x1=x1):
+            x = x0 + (x1 - x0) * u
+            if v < 0.85:
+                k = v / 0.85
+                return x, 3.4 - 0.8 * k - 0.07 * math.sin(k * math.pi) * (0.6 + 0.4 * abs(math.sin(x * 1.8))), -D - 0.25 + (2 * D + 0.6) * k
+            return x, 2.6 - (v - 0.85) * 2.2 * (0.5 + 0.5 * math.sin(u * math.pi)), D + 0.35 + 0.05 * (v - 0.85)
+        out += sheet(at, colors[i % len(colors)], 4, 12)
+    # The table, boarded in front.
+    for a, b in zip(*(lambda c: (c, c[1:]))(cuts(r, D - 0.95, D + 0.12, 0.34))):
+        out.append(hewn(2 * W - 0.16, b - a - 0.012, 0.07, pick(r, PLANK), seed + 20 + int(a * 50), "wood", rough=0.008, cut=0.015).put((0, 0.93, (a + b) / 2)))
+    out += [q.put((0, 0, D - 0.02)) for q in boards(-W + 0.12, W - 0.12, 0.05, 0.88, PLANK, seed + 30, 0.045, 0.3)]
+    return out + goods(0.97, D)
+
+
+APPLE, CABBAGE, PUMPKIN = ["#d84a3a", "#e2653f", "#c93d3c"], ["#8fbf5a", "#a4cc6c", "#7daf4e"], ["#ee9440", "#e38233"]
+
+
+def greens(seed=11000):
+    def goods(y, D):
+        out = filled(-1.25, y + 0.16, D - 0.35, 0.72, 0.78, 0.105, APPLE, seed) + filled(-0.45, y + 0.16, D - 0.35, 0.72, 0.78, 0.15, CABBAGE, seed + 1)
+        out += filled(0.35, y + 0.16, D - 0.35, 0.72, 0.78, 0.09, ["#f0c14c", "#f4d06a"], seed + 2) + filled(1.17, y + 0.16, D - 0.35, 0.76, 0.78, 0.18, PUMPKIN, seed + 3)
+        out += box_(-1.2, 0, D + 0.65, 0.62, seed + 5, 0.2) + filled(-0.35, 0.3, D + 0.6, 0.75, 0.55, 0.13, CABBAGE, seed + 6, 0.45)
+        for i, (x, z, s) in enumerate(((0.75, 0.6, 0.3), (1.3, 0.72, 0.24), (1.02, 1.0, 0.2))):
+            out.append(ball(x, s * 0.8, D + z, s, PUMPKIN[i % 2], seed + 8 + i))
+            out.append(hewn(0.05, 0.05, 0.12, "#6d8a4a", seed, "wood", rough=0.003).put((x, s * 1.55, D + z), (0.3, 0, 0.2)))
+        # Strings of onions and herbs hang in front.
+        for i, x in enumerate((-1.45, 1.42)):
+            out += [ball(x + 0.05 * (k % 2), 2.12 - 0.13 * k, D + 0.16, 0.075, ["#e9c98c", "#c9728a"][i], seed + 20 + k) for k in range(5)]
+        return out + [leaves((x, 2.2, D + 0.12), 0.14, 26, GREENS, seed + 30 + i) for i, x in enumerate((-0.7, -0.4, 0.75))]
+    return stall(["#4f9d6b", "#fbf1dc"], goods, seed)
+
+
+def supplies(seed=11200):
+    def goods(y, D):
+        out = []
+        for k in range(3):
+            out += [rope([(-1.3 + math.cos(t) * (0.24 - 0.02 * k), y + 0.05 + k * 0.07, D - 0.35 + math.sin(t) * (0.24 - 0.02 * k)) for t in np.linspace(0, 2 * math.pi, 13)], 0.045, "#d4b47c", seed + k, 0.004, "wood", 24, 6)]
+        out += lantern((-0.62, y, D - 0.5), seed + 4, 0.9) + lantern((-0.3, y, D - 0.2), seed + 5, 0.75)
+        for i in range(7):
+            x = 0.2 + (i % 4) * 0.1 + (0.05 if i > 3 else 0)
+            out.append(log((x, y + 0.05 + 0.09 * (i > 3), D - 0.7), (x, y + 0.05 + 0.09 * (i > 3), D + 0.0), 0.06, 0.06, PLANK[i % 4], seed + 10 + i, rough=0.004))
+            out.append(lathe([(0, 0), (0.055, 0.01), (0.06, 0.16), (0, 0.18)], "#4a3a34", "cloth", seed, 7).put(rot=(math.pi / 2, 0, 0)).put((x, y + 0.05 + 0.09 * (i > 3), D - 0.02)))
+        out += box_(1.15, y, D - 0.4, 0.5, seed + 20, 0.25)
+        out += barrel(-1.35, D + 0.75, seed + 30, 0.85) + sack(1.1, D + 0.7, seed + 41) + sack(0.45, D + 0.62, seed + 42, 0.85, "#d9c199")
+        # Pots and a bedroll hang under the cloth.
+        for i, x in enumerate((-1.1, -0.65)):
+            out.append(lathe([(0, 0), (0.13, 0.02), (0.17, 0.14), (0.16, 0.26), (0.14, 0.26), (0, 0.2)], ["#b8683c", IRON][i], "iron", seed + 50, 11).put((x, 1.85, D + 0.12)))
+            out.append(hewn(0.018, 0.018, 0.3, IRON, seed, "iron", rough=0).put((x, 2.25, D + 0.12)))
+        out.append(lathe([(0, 0), (0.15, 0), (0.15, 0.75), (0, 0.75)], "#7d8fb0", "cloth", seed + 52, 11).put(rot=(0, 0, math.pi / 2)).put((1.35, 2.12, D + 0.14)))
+        return out + [hewn(0.05, 0.33, 0.33, "#8a4f2c", seed + 53, "leather", cut=0.05).put((x, 2.12, D + 0.14)) for x in (0.78, 1.17)]
+    return stall(["#c98a3c", "#fbf1dc"], goods, seed)
+
+
+def flask(x, y, z, color, seed, s=1.0):
+    return [lathe([(0, 0), (0.09 * s, 0.01), (0.115 * s, 0.09 * s), (0.09 * s, 0.17 * s), (0.035 * s, 0.22 * s), (0.035 * s, 0.31 * s), (0.05 * s, 0.32 * s)], color, "glow", seed, 9).put((x, y, z)),
+            lathe([(0.034 * s, 0.3 * s), (0.04 * s, 0.38 * s), (0, 0.385 * s)], PLANK[0], "wood", seed, 7).put((x, y, z))]
+
+
+BREWS = ["#e8566a", "#58b7e6", "#7fd06a", "#c58be8", "#f3b84a"]
+
+
+def potions(seed=11400):
+    def goods(y, D):
+        out = []
+        for k, (h, z) in enumerate(((0.0, D - 0.12), (0.2, D - 0.42), (0.4, D - 0.72))):
+            if h:
+                out.append(hewn(2.5, 0.28, h, PLANK[k], seed + k, "wood", rough=0.006, cut=0.02).put((-0.15, y + h / 2, z)))
+            for i in range(7 - k % 2):
+                out += flask(-1.3 + i * 0.36 + 0.18 * (k % 2), y + h, z, BREWS[(i + k * 2) % 5], seed + i, 0.9 + 0.35 * ((i * 3 + k) % 3 == 0))
+        out.append(lathe([(0, 0), (0.16, 0.02), (0.22, 0.12), (0.19, 0.13), (0, 0.08)], "#d8d2c8", "stone", seed, 12).put((1.35, y, D - 0.3)))
+        out.append(log((1.35, y + 0.08, D - 0.3), (1.5, y + 0.36, D - 0.36), 0.05, 0.05, "#c9c2b8", seed + 9, "stone", rough=0.003))
+        out += [leaves((x, 2.16, D + 0.12), 0.17, 30, [["#b58ad0", "#9f74c0"], GREENS, ["#e6c75a", "#d4b24a"]][i % 3], seed + 20 + i) for i, x in enumerate((-1.3, -0.95, -0.6, 0.7, 1.05, 1.4))]
+        out += barrel(1.25, D + 0.65, seed + 30, 0.75, "#58806a") + filled(-1.0, 0.3, D + 0.55, 0.8, 0.5, 0.07, ["#d86a5a", "#e9d9b8"], seed + 40, 0.45)
+        return out
+    return stall(["#7a6bb8", "#fbf1dc"], goods, seed)
+
+
+def cloth(seed=11600):
+    def goods(y, D):
+        out = []
+        for i in range(11):
+            row, k = divmod(i, 6) if i < 6 else (1, i - 6)
+            out.append(lathe([(0, 0), (0.125, 0), (0.125, 0.75), (0, 0.75)], DYES[(i * 5 + row) % 6], "cloth", seed + i, 11).put(rot=(math.pi / 2, 0, 0)).put((-1.3 + k * 0.265 + 0.13 * row, y + 0.125 + 0.21 * row, D - 0.8)))
+        out += sheet(lambda u, v: (0.5 + 0.62 * u, y + 0.03 - max(0, v - 0.45) * 1.15, D - 0.62 + min(v, 0.45) * 1.75 + 0.02 * math.sin(u * 9)), "#7a5bab", 6, 9)
+        out += sheet(lambda u, v: (1.1 + 0.5 * u, y + 0.05 - max(0, v - 0.45) * 0.9, D - 0.62 + min(v, 0.45) * 1.8 + 0.02 * math.sin(u * 8 + 1)), "#e8b23e", 6, 9)
+        for i, x in enumerate((-1.35, -0.95, 1.3)):
+            out += sheet(lambda u, v, x=x, i=i: (x - 0.17 + 0.34 * u, 2.4 - 0.72 * v, D + 0.12 + 0.035 * math.sin(u * 7 + i + v * 2)), DYES[(i * 2) % 6], 6, 7)
+        out += filled(-1.0, 0.3, D + 0.55, 0.8, 0.5, 0.085, DYES, seed + 40, 0.45) + box_(1.1, 0, D + 0.62, 0.6, seed + 50, -0.2)
+        return out
+    return stall(["#3f87b5", "#fbf1dc"], goods, seed)
+
+
+def bank(seed=11800):
+    """Trade goods are weighed and paid for here: a heavier table, a chest, scales, and a guild's colours."""
+    def goods(y, D):
+        gold = ["#f0c24e", "#e6b23c", "#f7d36c"]
+        out = [lathe([(0.17, 0), (0.17, 0.04), (0.03, 0.07), (0.025, 0.62), (0.05, 0.66), (0, 0.7)], BRASS, "iron", seed, 11).put((-0.55, y, D - 0.4)), log((-0.92, y + 0.6, D - 0.4), (-0.18, y + 0.54, D - 0.4), 0.035, 0.035, BRASS, seed + 1, "iron", rough=0.001)]
+        for s, h in ((-1, 0.6), (1, 0.54)):
+            x = -0.55 + s * 0.36
+            out.append(lathe([(0, 0), (0.12, 0.025), (0.14, 0.05), (0, 0.03)], BRASS, "iron", seed, 11).put((x, y + h - 0.36, D - 0.4)))
+            out += [log((x + q * 0.12, y + h - 0.32, D - 0.4), (x, y + h, D - 0.4), 0.01, 0.01, BRASS, seed + 2, "iron", rough=0) for q in (-1, 1)]
+        for i in range(9):
+            out.append(lathe([(0.065, 0), (0.065, 0.035 + 0.035 * (i * 7 % 4)), (0, 0.036 + 0.035 * (i * 7 % 4))], gold[i % 3], "iron", seed + i, 9).put((0.05 + (i % 3) * 0.16, y, D - 0.15 - (i // 3) * 0.16)))
+        # A ledger, open, and a pen.
+        for s in (-1, 1):
+            out.append(hewn(0.3, 0.42, 0.045, "#f6ecd4", seed + 20 + s, "plain", rough=0.003, cut=0.01).put((-1.3 + s * 0.155, y + 0.04, D - 0.25), (0, 0, s * 0.08)))
+        out.append(log((-1.12, y + 0.08, D - 0.3), (-0.96, y + 0.36, D - 0.42), 0.02, 0.05, "#f8f4ea", seed + 22, "plain", rough=0.001))
+        # The chest, open.
+        c = [hewn(0.8, 0.52, 0.4, "#8a4a3a", seed + 30, "wood", cut=0.02).put((0, 0.2, 0)), log((-0.4, 0.62, -0.3), (0.4, 0.62, -0.3), 0.12, 0.46, "#8a4a3a", seed + 31, cut=0.02)]
+        for x in (-0.3, 0, 0.3):
+            c += boxed((0.07, 0.42, 0.55), BRASS, (x, 0.2, 0), "iron")
+        rr = np.random.default_rng(seed)
+        c += [lathe([(0.06, 0), (0.06, 0.02), (0, 0.021)], pick(rr, gold), "iron", seed, 8).put((rr.uniform(-0.32, 0.32), 0.4 + rr.uniform(0, 0.05), rr.uniform(-0.2, 0.2)), (rr.uniform(-0.4, 0.4), 0, rr.uniform(-0.4, 0.4))) for _ in range(26)]
+        out += [q.put((1.1, y, D - 0.42), (0, -0.2, 0)) for q in c]
+        # Ingots, hides and bones: what comes up out of the dungeon.
+        for i, (x, h) in enumerate(((-1.35, 0), (-1.05, 0), (-1.2, 0.17))):
+            out.append(hewn(0.26, 0.55, 0.16, [STEEL, "#c98052", BRASS][i], seed + 40 + i, "iron", cut=0.035, rough=0.004).put((x, 0.08 + h, D + 0.62)))
+        out += box_(1.15, 0, D + 0.65, 0.65, seed + 50, 0.15) + sack(0.4, D + 0.6, seed + 51, 0.9)
+        # The guild's mark over the front: a coin on blue.
+        out += sheet(lambda u, v: (-0.36 + 0.72 * u, 2.42 - (0.72 + 0.2 * (1 - abs(2 * u - 1))) * v, D + 0.44 + 0.02 * math.sin(u * 6)), "#2f4f8a", 8, 6)
+        out.append(lathe([(0.19, 0), (0.19, 0.03), (0.13, 0.035), (0.13, 0.02), (0, 0.025)], BRASS, "iron", seed, 16).put(rot=(math.pi / 2, 0, 0)).put((0, 2.06, D + 0.48)))
+        return out
+    return stall(["#2f4f8a", "#e8c566"], goods, seed)
+
+
+def well(seed=12000):
+    r = np.random.default_rng(seed)
+    out = []
+    for row in range(3):
+        for a, b in zip(*(lambda c: (c, c[1:]))(cuts(r, row * 0.2, row * 0.2 + 2 * math.pi, 0.5))):
+            out.append(round_block(0.82, 1.16, a, b, 0.3 * row, 0.3 * (row + 1), pick(r, PALE), seed + len(out)))
+    for a, b in zip(*(lambda c: (c, c[1:]))(cuts(r, 0, 2 * math.pi, 0.75))):
+        out.append(round_block(0.76, 1.26, a, b, 0.9, 1.05, pick(r, PALE), seed + len(out)))
+    out.append(lathe([(0.85, 0.45), (0, 0.451)], "#4f8fae", "plain", seed, 16))
+    for s in (-1, 1):
+        out.append(log((s * 1.02, 1.0, 0), (s * 1.02, 2.75, 0), 0.17, 0.17, TIMBER[s], seed + s, rough=0.02, n=4))
+        out.append(log((s * 1.02, 2.2, 0), (s * 1.02, 2.65, 0.5), 0.1, 0.1, TIMBER[1], seed + 3 + s))
+    out.append(lathe([(0, 0), (0.1, 0), (0.1, 1.9), (0, 1.9)], TIMBER[0], "wood", seed, 9).put(rot=(0, 0, math.pi / 2)).put((0.95, 2.05, 0)))
+    out += [rope([(math.cos(t) * 0.12 + 0, 2.05 + math.sin(t) * 0.12, 0) for t in np.linspace(0, 6.28, 9)], 0.03, "#d4b47c", seed + k, 0, "wood", 12, 5).put(rot=(0, math.pi / 2, 0)).put((-0.15 + k * 0.06, 0, 0)) for k in range(5)]
+    out.append(rope([(0.02, 2.0, 0.12), (0.02, 1.7, 0.13), (0.02, 1.42, 0.12)], 0.022, "#d4b47c", seed, 0, "wood", 6, 5))
+    out.append(lathe([(0.15, 0), (0.2, 0.32), (0.17, 0.32), (0, 0.25)], PLANK[1], "wood", seed, 10).put((0.02, 1.08, 0.12)))
+    out.append(log((1.1, 2.05, 0), (1.32, 2.05, 0), 0.05, 0.05, IRON, seed, "iron", rough=0))
+    out.append(log((1.3, 2.07, 0), (1.3, 1.75, 0.1), 0.05, 0.05, IRON, seed, "iron", rough=0))
+    for s in (-1, 1):
+        out += roof(-1.45, 1.45, (s * 0.95, 2.55), (0, 3.35), RED, seed + 20 + s, 0.05, 0.3, 0.3)
+    out += ridge_caps(-1.4, 1.4, 3.35, 0, RED[:3], seed + 23, 0.05)
+    out.append(lathe([(0.15, 0), (0.2, 0.32), (0.17, 0.32), (0, 0.25)], PLANK[2], "wood", seed + 1, 10).put((1.45, 0, 0.75)))
+    return out
+
+
+def cart(seed=12100):
+    """Two wheels, two shafts on the ground, hay and a barrel on it."""
+    out = [q.put(rot=(-math.pi / 2, 0, 0)).put((0, 0.95, 0)) for q in boards(-0.75, 0.75, -1.2, 1.2, PLANK, seed, 0.07, 0.3)]
+    for s in (-1, 1):
+        for k in range(2):
+            out.append(log((s * 0.8, 1.14 + 0.22 * k, -1.2), (s * 0.8, 1.14 + 0.22 * k, 1.2), 0.05, 0.18, PLANK[k + 1], seed + s + k, rough=0.01))
+        for z in (-1.1, 0, 1.1):
+            out.append(log((s * 0.74, 0.9, z), (s * 0.74, 1.5, z), 0.08, 0.08, TIMBER[1], seed + 5, rough=0.008))
+        out.append(log((s * 0.6, 0.86, 1.1), (s * 0.52, 0.12, 3.0), 0.1, 0.1, TIMBER[0], seed + 7 + s, rough=0.02, n=4))
+        wheel = []
+        for i in range(10):
+            q = round_block(0.62, 0.76, i / 10 * 6.2832, (i + 1) / 10 * 6.2832, -0.06, 0.06, TIMBER[i % 3], seed + i, "wood", 0.004, 0.004)
+            wheel.append(q)
+        wheel += [log((0, 0, 0), (math.cos(i * 0.7854) * 0.66, 0, math.sin(i * 0.7854) * 0.66), 0.07, 0.07, PLANK[i % 4], seed + i, rough=0.004) for i in range(8)]
+        wheel.append(lathe([(0, -0.13), (0.13, -0.13), (0.13, 0.13), (0.06, 0.17), (0, 0.17)], TIMBER[1], "wood", seed, 10))
+        out += [q.put(rot=(0, 0, -s * math.pi / 2)).put((s * 0.98, 0.76, 0)) for q in wheel]
+    out.append(log((-1.0, 0.76, 0), (1.0, 0.76, 0), 0.1, 0.1, TIMBER[2], seed + 9))
+    hay = leaves((0, 1.25, -0.35), 0.72, 260, ["#e6c869", "#d8b554", "#f0d98a"], seed + 20, (), 0.7)
+    out.append(hay)
+    return out + [q.put((0.0, 1.0, 0.72)) for q in barrel(0.25, 0, seed + 30, 0.72)] + [q.put((0, 1.0, 0)) for q in sack(-0.4, 0.75, seed + 31, 0.85)]
+
+
+def stack(seed=12200):
+    """What has just been delivered."""
+    return box_(0, 0, 0, 0.95, seed, 0.12) + box_(1.02, 0, 0.12, 0.8, seed + 1, -0.2) + box_(0.4, 0.95, 0.0, 0.7, seed + 2, 0.4) + barrel(-0.98, 0.15, seed + 3) + barrel(-0.55, 0.95, seed + 4, 0.85) + sack(0.45, 0.95, seed + 5) + sack(1.15, 0.9, seed + 6, 0.85, "#d9c199")
+
+
+def bench(seed=12300):
+    out = [log((-1.1, 0.52, z), (1.1, 0.52, z), 0.2, 0.08, PLANK[k], seed + k, rough=0.012, n=4, turn_=0).put((0, 0, 0)) for k, z in enumerate((-0.12, 0.12))]
+    out = [hewn(0.22, 0.09, 2.2, PLANK[k], seed + k, "wood", rough=0.01, n=4, cut=0.02).put(rot=(0, 0, math.pi / 2)).put(rot=(math.pi / 2, 0, 0)).put((0, 0.52, z)) for k, z in enumerate((-0.12, 0.12))]
+    for x in (-0.8, 0.8):
+        out.append(hewn(0.22, 0.42, 0.48, PALE[int(x > 0)], seed + 5, cut=0.04, rough=0.015).put((x, 0.24, 0)))
+    return out
+
+
+def planter(seed=12400):
+    out = [hewn(1.7, 0.75, 0.55, PALE[1], seed, cut=0.06, rough=0.02, n=3).put((0, 0.28, 0)), hewn(1.84, 0.88, 0.12, PALE[3], seed + 1, cut=0.03).put((0, 0.58, 0))]
+    return out + [leaves((x, 0.78, z), 0.36, 90, GREENS, seed + i, FLOWERS[i % 2 :: 2]) for i, (x, z) in enumerate(((-0.55, 0.05), (0.02, -0.05), (0.56, 0.06)))]
+
+
+def tree(seed=12500):
+    """Alone in a ring of stone one can sit on."""
+    r = np.random.default_rng(seed)
+    out = []
+    for a, b in zip(*(lambda c: (c, c[1:]))(cuts(r, 0, 2 * math.pi, 0.55))):
+        out.append(round_block(1.25, 1.65, a, b, 0, 0.5, pick(r, PALE), seed + len(out), rough=0.02))
+    out.append(lathe([(1.28, 0.36), (0, 0.42)], "#7a5a44", "plain", seed, 16))
+    out += [leaves((math.cos(a) * 0.9, 0.45, math.sin(a) * 0.9), 0.28, 34, GREENS, seed + i, FLOWERS[1:3]) for i, a in enumerate(np.arange(0, 6.2, 0.78))]
+    out.append(rope([(0, 0.3, 0), (0.08, 1.2, 0.03), (-0.05, 2.3, 0), (0.08, 3.4, 0.05)], 0.24, "#8a6248", seed, 0.03, "wood", 16, 9))
+    for a, y in ((0.4, 2.0), (2.6, 2.3), (4.6, 1.9)):
+        out.append(rope([(0, y, 0), (math.cos(a) * 0.6, y + 0.5, math.sin(a) * 0.6), (math.cos(a) * 1.15, y + 1.2, math.sin(a) * 1.15)], 0.11, "#8a6248", seed, 0.02, "wood", 8, 7))
+    crown = ["#7fae4c", "#93bf5a", "#6d9d44", "#a9cc6a"]
+    for i, (x, y, z, s) in enumerate(((0, 4.5, 0, 1.35), (1.1, 3.9, 0.4, 1.0), (-1.1, 4.0, 0.2, 1.05), (0.2, 3.8, 1.1, 1.0), (-0.2, 4.0, -1.1, 1.0), (0.6, 5.1, 0.3, 0.8), (-0.7, 4.9, 0.4, 0.8))):
+        out.append(leaves((x, y, z), s, int(190 * s), crown, seed + 20 + i))
+    return out
+
+
+def laundry(seed=12600):
+    """A line between two houses."""
+    out = []
+    line = lambda t: (-3 + 6 * t, 4.6 - 1.5 * t * (1 - t), 0.0)
+    out.append(rope([line(t) for t in np.linspace(0, 1, 7)], 0.022, "#e6dcc6", seed, 0, "wood", 20, 4))
+    r = np.random.default_rng(seed)
+    t = 0.12
+    for i in range(6):
+        w, d = r.uniform(0.09, 0.13), r.uniform(0.7, 1.25)
+        x0, y0, _ = line(t)
+        x1, y1, _ = line(t + w)
+        c = ["#fbf4e4", DYES[2], "#fbf4e4", DYES[0], "#f3dfae", "#cfe0ea"][i]
+        out += sheet(lambda u, v: (x0 + (x1 - x0) * u, y0 + (y1 - y0) * u - d * v, 0.05 * math.sin(u * 7 + i) * v + 0.12 * v * v), c, 6, 6)
+        t += w + 0.02
+    return out
+
+
 THINGS = {
+    "greens": greens,
+    "supplies": supplies,
+    "potions": potions,
+    "cloth": cloth,
+    "bank": bank,
+    "well": well,
+    "cart": cart,
+    "stack": stack,
+    "bench": bench,
+    "planter": planter,
+    "tree": tree,
+    "laundry": laundry,
     "entrance": entrance,
     "gatehouse": gatehouse,
     "smithy": smithy,
+    "leatherworker": leatherworker,
+    "tailor": tailor,
+    "inn": inn,
+    "map-house": map_house,
+    "alchemist": alchemist,
+    "jeweler": jeweler,
     "house-red": lambda: house(3.6, 2.6, 4.9, 7.4, RED, "#f3e4c8", 3000, 2, (1, 5)),
     "house-slate": lambda: house(2.8, 2.7, 5.4, 8.4, SLATE, "#e9d9c4", 3101, 2, (2, 3)),
     "house-ochre": lambda: house(4.4, 2.7, 3.3, 5.9, OCHRE, "#efdcb8", 3202, 1, (2,)),

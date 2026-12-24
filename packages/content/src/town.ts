@@ -14,6 +14,11 @@ const TownLightSchema = z.strictObject({
   /** What the sun falls on, and what it does not; `sky`: what lies in the shade but looks up. */
   sun: Color,
   sunLight: z.number().positive(),
+  /** Where it stands: degrees to the right of the camera, and above the ground. */
+  sunFrom: z.number(),
+  sunHigh: z.number().min(15).max(80),
+  /** The thin edge where light turns to shade. */
+  edge: Color,
   shade: Color,
   sky: Color,
   shadeLight: z.number().positive(),
@@ -48,6 +53,8 @@ export const TownSchema = z
     start: Place,
     buildings: z.array(z.strictObject({ ...Standing, craft: z.string().optional() })).min(1),
     stalls: z.array(z.strictObject(Standing)),
+    /** What stands about: a well, carts, trees. */
+    props: z.array(z.strictObject({ model: z.string(), at: Place, turn: z.number() })),
     /** Houses, walls and towers behind the square: nobody goes there. */
     background: z.array(z.strictObject({ model: z.string(), at: Place, turn: z.number() })),
     /** Which of `lights` it is seen in. */
