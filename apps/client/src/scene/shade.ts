@@ -18,7 +18,7 @@ import {
 } from "three";
 import type { Hex } from "@dungeonsurge/core";
 import { lampShader, type Shaft } from "./lamplight.ts";
-import { MURK, type Murk } from "./murk.ts";
+import { createMurk, MURK, type Murk } from "./murk.ts";
 import { FIGURE_TURN } from "./turns.ts";
 
 export interface FogField {
@@ -48,7 +48,7 @@ const GLIDE = 7;
 /** From this much light on, times its own colour, a figure hardly gets any brighter (GLSL). */
 const BRIGHTEST = "1.5";
 
-export function createFogField(shaft: Shaft, murk: Murk): FogField {
+export function createFogField(shaft: Shaft, murk: Murk = createMurk()): FogField {
   let data = new Uint8Array(4);
   let shown = new Float32Array(2);
   let wanted = new Float32Array(2);

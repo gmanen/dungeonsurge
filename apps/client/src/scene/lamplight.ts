@@ -23,14 +23,14 @@ import { BEAM_TURN } from "./turns.ts";
 /** What a surface's colour is multiplied with (linear light). */
 const HOT = "vec3(2.7, 1.86, 1.24)";
 const AMBER = "vec3(0.95, 0.62, 0.43)";
-const FAINT = "vec3(0.16, 0.11, 0.09)";
+const FAINT = "vec3(0.115, 0.094, 0.088)";
 /** What embers and pale caps make of all three. */
 const EMBERS = "vec3(0.98, 0.6, 0.42)";
 const GLOW = "vec3(0.34, 1.1, 2.4)";
 const PALE = "vec3(1.5, 1.6, 1.58)";
 /** In the dark: what faces the sky, and what does not. */
-const NIGHT_UP = "vec3(0.058, 0.066, 0.092)";
-const NIGHT_SIDE = "vec3(0.036, 0.041, 0.058)";
+const NIGHT_UP = "vec3(0.062, 0.074, 0.104)";
+const NIGHT_SIDE = "vec3(0.038, 0.045, 0.064)";
 
 /**
  * The tone mapping takes the darks' weakest colour away, so that dark stone
@@ -177,8 +177,8 @@ export function lampShader(shader: WebGLProgramParametersWithUniforms, shaft: Sh
     dsLight += ${FAINT} * dsTint * dsFar * 2.0;
     // The dark is not even: large shapes of it lie over the floor and climb the walls.
     vec2 dsAt = vGround + vec2(vHigh * 0.7, vHigh * 0.4);
-    float dsPart = sin(dsAt.x * 0.78 + sin(dsAt.y * 0.61) * 1.5) + sin(dsAt.y * 0.92 + sin(dsAt.x * 0.53 + 1.7) * 1.4) + dsBrush * 5.0;
-    dsLight *= mix(0.42, 1.12, smoothstep(-0.32, 0.18, dsPart));
+    float dsPart = sin(dsAt.x * 0.78 + sin(dsAt.y * 0.61) * 1.5) + sin(dsAt.y * 0.92 + sin(dsAt.x * 0.53 + 1.7) * 1.4) + 0.5 * sin(dsAt.x * 1.9 + dsAt.y * 0.7 + sin(dsAt.y * 2.3)) + dsBrush * 5.0;
+    dsLight *= mix(0.45, 1.12, smoothstep(-0.7, 0.4, dsPart));
     dsLight = mix(dsLight, ${AMBER} * dsTint * (0.62 + 0.75 * dsV), smoothstep(0.2 - dsW, 0.2 + dsW, dsV));
     dsLight = mix(dsLight, ${HOT} * dsTint * (0.7 + 0.45 * dsV) * (1.0 - 0.45 * dsGlare), smoothstep(0.5 - dsW, 0.5 + dsW, dsV));
     if (uShaft.w > 0.0) {

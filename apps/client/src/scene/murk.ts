@@ -36,7 +36,7 @@ vec3 dsMurk() {
   float near = exp(-dot(off, off) / 190.0);
   // A grain finer than the steps of a dark colour, or those would show as rings.
   float grain = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
-  return vec3(0.0036, 0.0049, 0.0088) * (0.22 + 0.95 * bank * (0.25 + 0.75 * near)) * (1.0 + grain * 0.22);
+  return vec3(0.0050, 0.0062, 0.0088) * (0.22 + 0.95 * bank * (0.25 + 0.75 * near)) * (1.0 + grain * 0.22);
 }
 `;
 
