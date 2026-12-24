@@ -288,7 +288,8 @@ function kindOf(m: MeshStandardMaterial): CelKind {
 
 /**
  * Lets paint show only from the side: from the front it is not there, and it comes in as the head turns. The skin it lays over the
- * far half of a closed mouth follows the turn from the corner inwards, for that corner would come out again behind the lips.
+ * far half of a closed mouth follows the turn from the corner inwards, for that corner would come out again behind the lips. The
+ * shade beside the nose is on one side of it: seen from there it goes first, or it is a smudge.
  */
 function besides(mesh: SkinnedMesh, paint: MeshToonMaterial): void {
   const [eye, head, ahead, axis] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
@@ -302,13 +303,22 @@ function besides(mesh: SkinnedMesh, paint: MeshToonMaterial): void {
     mesh.geometry.getAttribute("position") as BufferAttribute,
   );
   /** How much of the near marks shows, which side is near, how far out the far half still shows, and up to where the mouth is. */
-  const uSide = { value: new Vector4(0, 1, 1, MathUtils.lerp(box.min.y, box.max.y, 0.6)) };
+  const uSide = { value: new Vector4(0, 1, 1, MathUtils.lerp(box.min.y, box.max.y, 0.42)) };
+  /** How far the shade beside the nose is gone, and between which heights that begins. */
+  const uNose = {
+    value: new Vector3(
+      0,
+      MathUtils.lerp(box.min.y, box.max.y, 0.61),
+      MathUtils.lerp(box.min.y, box.max.y, 0.67),
+    ),
+  };
   const patched = paint.onBeforeCompile.bind(paint);
   const key = paint.customProgramCacheKey();
   paint.customProgramCacheKey = () => `${key}-side`;
   paint.onBeforeCompile = (shader, renderer) => {
     patched(shader, renderer);
     shader.uniforms.uSide = uSide;
+    shader.uniforms.uNose = uNose;
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nuniform vec4 uSide; varying vec2 vSide;")
       .replace(
@@ -316,13 +326,16 @@ function besides(mesh: SkinnedMesh, paint: MeshToonMaterial): void {
         "#include <begin_vertex>\nvSide = vec2(position.x * uSide.y, position.y);",
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform vec4 uSide; varying vec2 vSide;")
+      .replace(
+        "#include <common>",
+        "#include <common>\nuniform vec4 uSide; uniform vec3 uNose; varying vec2 vSide;",
+      )
       .replace(
         "#include <map_fragment>",
         `#include <map_fragment>
         diffuseColor.a *= vSide.x < -0.0005 && vSide.y < uSide.w
           ? smoothstep(uSide.z - 0.001, uSide.z + 0.001, -vSide.x)
-          : uSide.x;`,
+          : max(uSide.x, uNose.x * smoothstep(uNose.y, uNose.z, vSide.y));`,
       );
   };
   mesh.onBeforeRender = (_renderer, _scene, camera) => {
@@ -337,6 +350,7 @@ function besides(mesh: SkinnedMesh, paint: MeshToonMaterial): void {
     map?.repeat.setX(other ? -1 : 1);
     map?.offset.setX(other ? middle : 0);
     const far = MathUtils.lerp(0.016, -0.002, MathUtils.smoothstep(turned, ...FAR_CORNER));
+    uNose.value.x = other ? 0 : MathUtils.smoothstep(turned, ...NOSE_SHADE);
     uSide.value.set(MathUtils.smoothstep(turned, ...FROM_SIDE), other ? -1 : 1, far, uSide.value.w);
   };
 }
@@ -344,6 +358,8 @@ function besides(mesh: SkinnedMesh, paint: MeshToonMaterial): void {
 const FROM_SIDE = [-0.8, -0.64] as const;
 /** The same for the far corner of the mouth, which goes first. */
 const FAR_CORNER = [-0.97, -0.74] as const;
+/** And for the shade beside the nose. */
+const NOSE_SHADE = [-0.96, -0.87] as const;
 
 /** The game's light, fog and outline on the model's own textures. */
 function dress(

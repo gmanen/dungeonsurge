@@ -751,6 +751,8 @@ def seen_from_side(f):
     c.mask.paste(SKIN, (0, 0, *SIZE))
     closed = f["mouth"] in CLOSED
     c.lay(c.shape(disc(0, 0.0600, 0.0056, 0.0026)), skin, SKIN)
+    # The shade beside the nose is on one side of it, and a broad smudge from there.
+    c.lay(c.shape([(0.0004, 0.0775), (0.0024, 0.0775), (0.0068, 0.0645), (0.0062, 0.0590), (0.0004, 0.0590)]), skin, SKIN)
     if closed:
         c.lay(c.shape(disc(0, 0.0313, 0.0062, 0.0018)), skin, SKIN)
         c.lay(c.shape([(-0.0175, 0.0340), (-0.0012, 0.0340), (-0.0012, 0.0440), (-0.0175, 0.0440)]), skin, SKIN)
@@ -776,7 +778,7 @@ def side_part(look, mood=None):
     patch = part.atlas.patch(256, 256)
     f = {**FACES[look], **(MOODS[mood] if mood else {}), **FACES[look].get(mood, {})}
     c = seen_from_side(f)
-    across, low, high = 0.018, 0.0270, 0.0645
+    across, low, high = 0.018, 0.0270, 0.0795
     box = [round(v) for v in (*c.px([(-across, high)])[0], *c.px([(across, low)])[0])]
     patch.rgb, patch.mask, patch.alpha = (i.crop(box).resize((256, 256), Image.Resampling.LANCZOS) for i in (c.rgb, c.mask, c.alpha))
     rows = np.array([high, *[h for h in MOUTH if low < h < high][::-1], low])
