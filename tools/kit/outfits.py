@@ -53,6 +53,13 @@ class Suit:
             self.swatches[key] = p
         return self.swatches[key]
 
+    def follower(self, share):
+        """A bone at the left shoulder that goes `share` hundredths of the way with the arm (scene/models/character.ts);
+        the right one has its twin. For plates that have to stay on top of the shoulder when the arm goes up."""
+        for side, m in (("left", 1), ("right", -1)):
+            self.bones[f"{side}Follow{share}"] = (side + "Shoulder", (SHOULDER[0] * m, *SHOULDER[1:]))
+        return f"leftFollow{share}"
+
     # --- torso ---------------------------------------------------------------------
 
     def wrap(self, lo, hi, off, patch, rows=12, cols=41, span=(-180, 180), thick=None, weights=trunk, lining=None, uv=(0, 0, 1, 1)):
@@ -1040,12 +1047,12 @@ def plate_front(s, p, lo, off, ridge, neck=0.075, thick=0.006, side=1.33):
 
 
 def pauldrons(s, make, layers, gold=None, ridge=0.0, thick=0.005, grow=1.0, r_rim=0.0034):
-    m = s.part.mark()
+    m, bone = s.part.mark(), s.follower(45)
     for i, (inner, deg, r) in enumerate(layers):
         r = r * grow
-        q = s.dome((r, r, r * 1.06), deg, make(i), thick, inner=inner, ridge=ridge, lip=0.05, centre=(0.002, -0.008, 0))
+        q = s.dome((r, r, r * 1.06), deg, make(i), thick, inner=inner, ridge=ridge, lip=0.05, centre=(0.002, -0.008, 0), weights=bone)
         if gold:
-            s.rim(s.hang(q[-1]), r_rim, gold, "leftUpperArm", up=(1, 0.4, 0))
+            s.rim(s.hang(q[-1]), r_rim, gold, bone, up=(1, 0.4, 0))
     s.part.mirror(m)
 
 

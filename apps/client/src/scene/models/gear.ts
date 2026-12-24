@@ -35,7 +35,7 @@ export interface HeldModel {
   /** Where it goes while exploring. */
   stow: "belt" | "back";
   build(p: PropBuilder, trim: string): void;
-  /** What it goes into at the belt of people whose clothes have room for it. */
+  /** What holds it at the belt when it is put away, and stays there when it is drawn. */
   sheath?(p: PropBuilder): void;
   /** On the back: how high its middle is, from the chest. */
   hangs?: number;
@@ -530,29 +530,46 @@ function towerShield(p: PropBuilder): void {
 }
 
 /**
- * What a sword goes into, drawn where the sword is when it is put away: the
+ * What a blade goes into, drawn where the blade is when it is put away: the
  * mouth under the guard, the point at its foot, and a loop of leather that
- * goes round the belt.
+ * goes round the belt. The blade starts at `from`, is `long` and half `w` wide.
  */
-function sheath(p: PropBuilder): void {
-  const at = (z: number, w: number, h: number): Triple[] => [
-    [-w, 0, z],
-    [-w * 0.5, h, z],
-    [w * 0.5, h, z],
-    [w, 0, z],
-    [w * 0.5, -h, z],
-    [-w * 0.5, -h, z],
-  ];
-  p.add(loft([at(0.13, 0.058, 0.024), at(0.5, 0.054, 0.022), at(0.8, 0.046, 0.019)]), DARK_LEATHER);
-  p.add(loft([at(0.118, 0.063, 0.029), at(0.175, 0.061, 0.028)]), STEEL);
-  p.add(loft([at(0.76, 0.05, 0.024), at(0.86, 0.042, 0.02), at(0.93, 0.008, 0.006)]), STEEL);
-  // The frog, riveted round the sheath.
-  p.add(loft([at(0.21, 0.064, 0.031), at(0.36, 0.061, 0.029)]), LEATHER);
-  for (const z of [0.235, 0.335])
-    for (const x of [-0.03, 0.03])
-      for (const m of [-1, 1])
-        p.add(ball(0.0085, 6), BRIGHT, { at: [x, 0.03 * m, z], line: false });
-}
+const sheath =
+  (from: number, long: number, w: number) =>
+  (p: PropBuilder): void => {
+    const at = (t: number, k: number, more = 0): Triple[] => {
+      const [x, y, z] = [w * 1.16 * k + more, w * 0.47 * k + more, from + long * t];
+      return [
+        [-x, 0, z],
+        [-x * 0.5, y, z],
+        [x * 0.5, y, z],
+        [x, 0, z],
+        [x * 0.5, -y, z],
+        [-x * 0.5, -y, z],
+      ];
+    };
+    p.add(loft([at(0.05, 1.02), at(0.52, 0.95), at(0.91, 0.82)]), DARK_LEATHER);
+    p.add(loft([at(0.036, 1.02, 0.005), at(0.11, 1, 0.005)]), STEEL);
+    p.add(loft([at(0.86, 0.83, 0.004), at(0.985, 0.74, 0.003), at(1.075, 0.15)]), STEEL);
+    // The frog, riveted round the sheath.
+    p.add(loft([at(0.154, 1, 0.007), at(0.346, 0.97, 0.007)]), LEATHER);
+    for (const t of [0.186, 0.314])
+      for (const x of [-0.6, 0.6])
+        for (const m of [-1, 1])
+          p.add(ball(0.0085, 6), BRIGHT, {
+            at: [w * x, (w * 0.47 + 0.007) * m, from + long * t],
+            line: false,
+          });
+  };
+
+/** A loop of leather on the belt, for what has a shaft: at `z` of it, `r` wide. */
+const loop =
+  (z: number, r: number) =>
+  (p: PropBuilder): void => {
+    p.add(tube(r, r * 1.08, 0.055, 9), LEATHER, { at: [0, 0, z], turn: FORWARD });
+    p.add(box(0.035, 0.012, 0.13), LEATHER, { at: [0, -r - 0.004, z - 0.03] });
+    p.add(ball(0.0085, 6), BRIGHT, { at: [0, -r - 0.012, z], line: false });
+  };
 
 function shield(p: PropBuilder, wide: number, tall: number, trim: string): void {
   // Held on the forearm: its face looks along -y... turned outwards by the hand.
@@ -675,7 +692,7 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
     hand: "right",
     style: "slash",
     stow: "belt",
-    sheath,
+    sheath: sheath(0.09, 0.78, 0.049),
     build(p, trim) {
       blade(p, 0.78, 0.098, 0.09);
       // The guard: arms that sweep towards the point and end in knobs, a stone in the middle.
@@ -717,6 +734,7 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
     hand: "right",
     style: "slash",
     stow: "belt",
+    sheath: sheath(0.06, 0.34, 0.03),
     build(p, trim) {
       blade(p, 0.34, 0.06, 0.06);
       p.add(box(0.13, 0.032, 0.03), DARK_STEEL, { at: [0, 0, 0.055] });
@@ -727,6 +745,7 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
     hand: "right",
     style: "slash",
     stow: "belt",
+    sheath: loop(0.13, 0.03),
     build(p, trim) {
       p.add(tube(0.02, 0.024, 0.6, 7), WOOD, { at: [0, 0, 0.18], turn: FORWARD });
       p.add(ball(0.09, 10), DARK_STEEL, { at: [0, 0, 0.5] });
@@ -744,6 +763,7 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
     hand: "right",
     style: "magic",
     stow: "belt",
+    sheath: loop(0.06, 0.024),
     build(p, trim) {
       // A crooked twig that has closed round a splinter of crystal.
       const bends: Triple[] = [

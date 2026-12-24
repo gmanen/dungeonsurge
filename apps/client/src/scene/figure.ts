@@ -279,16 +279,20 @@ const EDGE = new Vector3();
 const HANGS = new Matrix4();
 
 /**
- * At the left hip, its mouth and the sword's guard over the belt, its point
- * down, back and clear of the coat; level behind somebody who sits. The flat of
- * the blade lies along the hip.
+ * At the left hip, a sword's guard over the belt, its point down, back and clear
+ * of the coat; level behind somebody who sits. The flat of a blade lies along
+ * the hip. The `i`th thing somebody carries hangs a little further forward.
  */
-function hangSheath(sheath: Group, low: boolean): void {
-  POINT.set(low ? 0.2 : 0.3, low ? -0.25 : -0.84, low ? -0.95 : -0.42).normalize();
+function hangAtHip(worn: Group, low: boolean, i: number, skirted: boolean): void {
+  POINT.set(
+    skirted ? (low ? 0.2 : 0.3) : 0.12,
+    low ? -0.25 : -0.84,
+    low ? -0.95 : -0.42,
+  ).normalize();
   FLAT.set(1, 0, 0).addScaledVector(POINT, -POINT.x).normalize();
   EDGE.crossVectors(FLAT, POINT);
-  sheath.quaternion.setFromRotationMatrix(HANGS.makeBasis(EDGE, FLAT, POINT));
-  sheath.position.set(-0.01, 0.25, 0.1);
+  worn.quaternion.setFromRotationMatrix(HANGS.makeBasis(EDGE, FLAT, POINT));
+  worn.position.set(-0.01, 0.25, 0.1 + i * 0.03);
 }
 
 export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
@@ -340,8 +344,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       shield: info.style === undefined && hand === "L" && !info.floats,
       floats: info.floats ?? false,
       hangs: info.hangs ?? 0.03,
-      // Only clothes drawn for one person have room for it at the belt.
-      sheath: spec.parts && "who" in spec.parts ? buildSheath(model, rig.materials) : null,
+      sheath: spec.body === "human" ? buildSheath(model, rig.materials) : null,
     });
   }
   const shield = held.some((h) => h.shield);
@@ -354,6 +357,8 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   let gone = false;
 
   /** Weapons in hand, or at the belt and on the back. */
+  /** Those drawn on their own wear coats and skirts that stand out from the leg. */
+  const skirted = !!spec.parts && "who" in spec.parts && !!spec.parts.who;
   function arm(on: boolean, low: boolean): void {
     if (armed === on && swung === low) return;
     armed = on;
@@ -364,11 +369,8 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       group.rotation.set(0, 0, 0);
       if (on && floats) group.position.set(hand === "L" ? -0.15 : 0.15, -0.06 - (rig.grip ?? 0), 0);
       else if (on) group.position.y = (isShield ? 0.02 : -0.02) - (rig.grip ?? 0);
-      else if (stow === "belt") {
-        // Point down and back at the hip; straight back when it sits.
-        group.rotation.set(low ? 3 : 2.1, 0, 0);
-        group.position.set(0.02, 0.06, 0.02 + i * 0.03);
-      } else if (isShield) {
+      else if (stow === "belt") hangAtHip(group, low, i, skirted);
+      else if (isShield) {
         // Upright, its face to the back.
         group.rotation.set(Math.PI / 2, Math.PI, 0);
         group.position.set(0, low ? 0.08 : hangs, -0.03 - i * 0.04);
@@ -379,11 +381,8 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       }
       at?.add(group);
       if (!sheath) return;
-      hangSheath(sheath, low);
+      hangAtHip(sheath, low, i, skirted);
       bone("belt")?.add(sheath);
-      if (on) return;
-      group.position.copy(sheath.position);
-      group.quaternion.copy(sheath.quaternion);
     });
   }
 
