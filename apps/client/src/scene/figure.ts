@@ -437,8 +437,8 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         );
       } else if (headUp) {
         // Across the back, its head over the right shoulder; flatter behind somebody who sits.
-        group.rotation.set(-Math.PI / 2, low ? -0.95 : -0.5, 0, "ZXY");
-        group.position.set(0, low ? 0.1 : 0.02, -0.04 - i * 0.04);
+        group.rotation.set(-Math.PI / 2, low ? -1.1 : -0.5, 0, "ZXY");
+        group.position.set(0, 0.02, -0.04 - i * 0.04);
       } else {
         // Across the back, handle over the right shoulder.
         // A bow hangs a little lower, its tip clear of a hat's brim. Of somebody who sits they lie flatter, off the

@@ -797,6 +797,14 @@ The earlier look is still in the data: take `"who": "hale"` out of `hale` in `co
   game's size when they cover a whole coat.
 - **Long loose hair goes to the side where no gear is.** Behind, it would run through the hammer.
 
+### What Veska taught
+
+- **Scales are drawn, each as large as a palm:** seven rows on the chest (`veska.scales`), a dark cut round each, a pale
+  worn lip, one in five a tone lower. The chest under them is one smooth shape; waist, hips and face do the rest.
+- **A loop on the back must be where the weapon is:** the game hangs back gear at the chest plus (0, 0.12, -0.29) in its
+  own size, which is (0, 1.223, -0.240) in the kit for somebody of Veska's build. Check it from the side, not from behind.
+- **Sweep hair by angles that never jump past 180:** write -210, not 150, when a blade goes round the back.
+
 ### Long cloth on somebody who sits
 
 A skirt that hangs on the thighs stands up like a board when they do, and one that goes with the shins shows them.

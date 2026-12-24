@@ -606,11 +606,12 @@
       "skin": "#b87c54",
       "eyes": "#d0a030",
       "parts": {
+        "who": "veska",
         "hair": "spiky",
         "face": "stern",
         "ears": "round",
-        "legs": "#484d55",
-        "boots": "#46332a"
+        "legs": "#484a50",
+        "boots": "#4a372c"
       }
     },
     "level": 20,

@@ -151,19 +151,23 @@ def strap(s):
     at, f = on_torso(-12 * D, 1.226, 0.053)
     along = unit(on_torso(-2 * D, 1.196)[0] - on_torso(-22 * D, 1.258)[0])
     s.buckle(at, (unit(np.cross(along, f[2])), along, f[2]), 0.027, 0.021, s.plain(COPPER_PALE, "metal"), trunk, 0.0042)
-    # The loop: where the handle passes when the hammer is on her back (scene/figure.ts).
-    c = np.array([-0.060, 1.260, -0.275])
-    along, across, out = np.array([-0.565, 0.825, 0]), np.array([0.825, 0.565, 0]), np.array([0, 0, -1.0])
+    loop(s, (-0.046, 1.214, -0.228), 0.6, 0.038, (-0.056, 1.214, -0.110))
+
+
+def loop(s, c, tilt, r, foot, hide=HIDE, dark=HIDE_DARK):
+    """A leather loop that stands off the back on a riveted patch; what hangs there goes through it (scene/figure.ts)."""
+    c = np.array(c, float)
+    along, across, out = np.array([-math.sin(tilt), math.cos(tilt), 0]), np.array([math.cos(tilt), math.sin(tilt), 0]), np.array([0, 0, -1.0])
     hold = lambda v: {"chest": np.ones(len(v))}
     b = np.linspace(0, TAU, 21)
     rows = np.linspace(-0.034, 0.034, 4)
-    q = np.array([[c + along * d + (across * math.cos(x) + out * math.sin(x)) * 0.038 for x in b] for d in rows])
-    k = s.patch(200, 90, HIDE)
-    k.rect(0, 0, 1, 0.16, HIDE_DARK).rect(0, 0.84, 1, 1, HIDE_DARK)
-    s.part.sheet(q, 0.007, k, hold, away=c + along * rows[:, None], lining_patch=s.plain(HIDE_DARK), closed=True)
-    foot, g = on_torso(math.atan2(-0.070, -0.110), 1.262, 0.036)
-    s.part.blob(foot, (0.040, 0.046, 0.007), s.plain(HIDE), hold, axes=g, square=(0.35, 0.35), n=7)
-    s.part.tube([foot, c - out * 0.034], 0.026, s.plain(HIDE_DARK), hold, sides=6, up=along, flat=0.45)
+    q = np.array([[c + along * d + (across * math.cos(x) + out * math.sin(x)) * r for x in b] for d in rows])
+    k = s.patch(200, 90, hide)
+    k.rect(0, 0, 1, 0.16, dark).rect(0, 0.84, 1, 1, dark)
+    s.part.sheet(q, 0.007, k, hold, away=c + along * rows[:, None], lining_patch=s.plain(dark), closed=True)
+    foot, g = on_torso(math.atan2(foot[0], foot[2]), foot[1], 0.036)
+    s.part.blob(foot, (0.040, 0.046, 0.007), s.plain(hide), hold, axes=g, square=(0.35, 0.35), n=7)
+    s.part.tube([foot, c - out * (r - 0.004)], 0.026, s.plain(dark), hold, sides=6, up=along, flat=0.45)
     for dx, dy in ((-0.026, 0.030), (0.026, 0.030), (-0.026, -0.030), (0.026, -0.030)):
         s.knob(foot + g[0] * dx + g[1] * dy + g[2] * 0.006, g, 0.0065, s.plain(COPPER_PALE, "metal"), hold)
 
