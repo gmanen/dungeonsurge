@@ -34,6 +34,8 @@ export const SURFACES = {
   iron: 512,
   grain: 512,
   cloth: 512,
+  cobbles: 1536,
+  broken: 1536,
 } as const;
 export type SurfaceKind = keyof typeof SURFACES;
 
@@ -163,13 +165,15 @@ export interface Laying {
   depth?: number;
   /** Stone's fine grain over it, this many times as small as the surface itself. */
   grain?: { relief: Relief; times: number };
+  /** Lies over another floor: by the geometry's `share`, its high stones show last and its joints first give way. */
+  over?: boolean;
 }
 
 export function lay<M extends MeshStandardMaterial | MeshLambertMaterial>(
   material: M,
   relief: Relief,
   deep: IUniform<number>,
-  { depth = 0, grain }: Laying = {},
+  { depth = 0, grain, over = false }: Laying = {},
 ): M {
   const fog = material.onBeforeCompile;
   const key = material.customProgramCacheKey();
@@ -183,13 +187,20 @@ export function lay<M extends MeshStandardMaterial | MeshLambertMaterial>(
       ...(grain && { uGrain: grain.relief.shape, uTimes: { value: grain.times } }),
     });
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec2 vSurface;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSurface = uv;");
+      .replace(
+        "#include <common>",
+        `#include <common>\nvarying vec2 vSurface;${over ? "\nattribute float share;\nvarying float vShare;" : ""}`,
+      )
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>\nvSurface = uv;${over ? "\nvShare = share;" : ""}`,
+      );
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
         `#include <common>
         varying vec2 vSurface;
+        ${over ? "varying float vShare;" : ""}
         uniform sampler2D uColor;
         uniform sampler2D uShape;
         uniform float uDepth;
@@ -233,6 +244,7 @@ export function lay<M extends MeshStandardMaterial | MeshLambertMaterial>(
         }
         vec4 dsColor = textureGrad(uColor, dsUv, dsX, dsY);
         vec4 dsShape = textureGrad(uShape, dsUv, dsX, dsY);
+        ${over ? "if (vShare + (dsShape.a - 0.5) * 0.9 < 0.5) discard;" : ""}
         diffuseColor.rgb *= dsColor.rgb;
         ${
           grain
@@ -256,6 +268,6 @@ export function lay<M extends MeshStandardMaterial | MeshLambertMaterial>(
       );
   };
   material.customProgramCacheKey = () =>
-    `${key}-laid-${depth > 0 ? "deep" : "flat"}${grain ? "-grain" : ""}`;
+    `${key}-laid-${depth > 0 ? "deep" : "flat"}${grain ? "-grain" : ""}${over ? "-over" : ""}`;
   return material;
 }

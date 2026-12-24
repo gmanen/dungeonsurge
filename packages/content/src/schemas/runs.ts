@@ -181,6 +181,8 @@ export const RoomTemplateSchema = z.strictObject({
     .array(z.strictObject({ prop: Id, at: HexSchema }))
     .min(1)
     .optional(),
+  /** What the room is paved with: the biome's slabs unless it says otherwise. */
+  floor: z.enum(["slabs", "cobbles", "broken"]).optional(),
   /** Winning this room's fight completes the run (GDD 6.7, M2 proposal). */
   boss: z.boolean().optional(),
 });
