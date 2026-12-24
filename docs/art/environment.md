@@ -117,6 +117,11 @@ It writes `public/props/worn.glb`; a model uses a prop with `b.worn(name)`.
 - Whatever lies behind iron bars reads at once when it is lit from within: the bars
   stand dark against it. A cold light there, and warm ones everywhere else, tells
   where the danger is before anybody has moved.
+- Thin things, like a web, vanish at the game's distance when they are a picture on a
+  sheet. Build them from threads (`orb` in `scenery.ts`), with a little light of their
+  own, and hang them before something lit.
+- Show who lives in a room before they come: eyes in a hole, a bed of stolen rags, a
+  lantern that still burns inside a cocoon.
 - Pillars stand free of the walls and never on the line from the camera to what a
   room is about. Look for the candles, the niche or the chest they would cover.
 - Three to five small lights, in groups along the walls, make a hall larger than one

@@ -460,6 +460,75 @@
     "color": "#4a7090"
   },
   {
+    "id": "rat-hole",
+    "name": "gnawed hole",
+    "description": "The wall has been gnawed open. Small eyes shine in there.",
+    "model": "rat-hole",
+    "blocksMove": true,
+    "blocksSight": false,
+    "interests": ["curios"],
+    "glyph": "\u2229",
+    "color": "#8a4a3a"
+  },
+  {
+    "id": "rat-heap",
+    "name": "heap of rags and straw",
+    "description": "Something has made its bed here, out of everybody else's.",
+    "model": "rat-heap",
+    "blocksMove": true,
+    "blocksSight": false,
+    "interests": ["curios", "containers"],
+    "glyph": "\u2248",
+    "color": "#a08858"
+  },
+  {
+    "id": "lost-lantern",
+    "name": "lost lantern",
+    "description": "It fell over and went on burning. Whoever dropped it did not come back.",
+    "model": "lost-lantern",
+    "blocksMove": false,
+    "blocksSight": false,
+    "light": { "radius": 2 },
+    "interests": ["curios", "containers"],
+    "glyph": "\u00a1",
+    "color": "#ffd27a"
+  },
+  {
+    "id": "webbed-arch",
+    "name": "arch full of webs",
+    "description": "Webs upon webs, and a cold light behind them. Something hangs in there.",
+    "model": "webbed-arch",
+    "blocksMove": true,
+    "blocksSight": false,
+    "light": { "radius": 2 },
+    "interests": ["curios"],
+    "glyph": "\u2229",
+    "color": "#a8d8d0"
+  },
+  {
+    "id": "web-curtain",
+    "name": "curtain of webs",
+    "description": "A web as wide as a door, hung between two broken posts.",
+    "model": "web-curtain",
+    "blocksMove": true,
+    "blocksSight": false,
+    "interests": ["curios"],
+    "glyph": "#",
+    "color": "#b8b4ac"
+  },
+  {
+    "id": "lit-cocoon",
+    "name": "glowing cocoon",
+    "description": "A lantern is still burning inside. So is the question of who carried it.",
+    "model": "lit-cocoon",
+    "blocksMove": true,
+    "blocksSight": false,
+    "light": { "radius": 2 },
+    "interests": ["curios"],
+    "glyph": "0",
+    "color": "#ffb45a"
+  },
+  {
     "id": "crate-lantern",
     "name": "lantern on a crate",
     "description": "Lit, and not long ago.",

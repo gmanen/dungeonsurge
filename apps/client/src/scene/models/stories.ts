@@ -9,6 +9,7 @@ import {
   box,
   limb,
   lumps,
+  put,
   ring,
   rock,
   scatter,
@@ -19,14 +20,21 @@ import {
   type Triple,
 } from "../shapes.ts";
 import { hanging, rope, straw, supper, tankard } from "./craft.ts";
+import { cocoon } from "./relics.ts";
 import {
+  DARK_STONE,
   GOLD,
   LIGHT_IRON,
+  PALE,
+  STONE,
   bone,
   candle,
+  chunk,
   moss,
+  orb,
   skull,
   stones,
+  web,
   type PropModel,
   type SceneryBuilder,
 } from "./scenery.ts";
@@ -323,6 +331,128 @@ export const STORIES: Readonly<Record<string, PropModel>> = {
             });
           }
         }
+    },
+  },
+  /** A bed of straw, rags and stolen things, trodden into a bowl. */
+  "rat-heap": {
+    wall: true,
+    build(b) {
+      b.add(
+        "cloth",
+        sculpt(ball(0.62, 30), (v) => {
+          const d = Math.hypot(v.x, v.z) / 0.62;
+          v.y = Math.max(0, v.y) * 0.42 * (d < 0.55 ? 0.55 + d * 0.8 : 1);
+          return 0.6 + d * 0.3;
+        }),
+        "#6e5a3a",
+      );
+      for (let i = 0; i < 90; i++) {
+        const a = scatter(i, 1011) * Math.PI * 2;
+        const d = 0.34 + scatter(i, 1012) * 0.42;
+        b.add(
+          "plain",
+          box(0.26 + scatter(i, 1013) * 0.2, 0.012, 0.014),
+          i % 4 ? "#a88c50" : "#7c6438",
+          {
+            at: [
+              Math.cos(a) * d,
+              0.27 - Math.max(0, d - 0.45) * 0.72 + scatter(i, 1014) * 0.04,
+              Math.sin(a) * d,
+            ],
+            turn: [
+              (scatter(i, 1015) - 0.5) * 0.7,
+              -a + Math.PI / 2 + (scatter(i, 1016) - 0.5) * 0.9,
+              (scatter(i, 1017) - 0.5) * 0.7,
+            ],
+          },
+        );
+      }
+      for (const [x, z, turn, color] of [
+        [-0.38, 0.32, 0.4, "#7a2a30"],
+        [0.42, 0.22, -0.7, "#4a5670"],
+        [0.1, -0.42, 1.2, "#6b5a48"],
+      ] as const)
+        b.add(
+          "cloth",
+          bend(box(0.42, 0.02, 0.3), (v) => {
+            v.y += Math.sin(v.x * 14 + v.z * 7) * 0.02 - Math.hypot(v.x, v.z) * 0.25;
+          }),
+          color,
+          { at: [x, 0.3, z], turn: [0.1, turn, 0.12] },
+        );
+      skull(b, 0.1, 0.3, 0.2, 0.7);
+      for (let i = 0; i < 4; i++)
+        bone(b, 0.3, {
+          at: [(scatter(i, 1018) - 0.5) * 0.9, 0.28, (scatter(i, 1019) - 0.5) * 0.7],
+          turn: [Math.PI / 2, 0.2, i * 1.3],
+        });
+      b.worn("stool", { at: [-0.62, 0.12, -0.25], turn: [1.4, 0.6, 0.3], scale: 0.9 });
+    },
+  },
+  /** Fell over, went on burning; the pack beside it has been gnawed open. */
+  "lost-lantern": {
+    angled: 0.3,
+    flames: [{ at: [0.05, 0.3, 0.1], size: 1, covered: true, reach: 6.2 }],
+    build(b) {
+      b.worn("lantern", { at: [0.14, 0.12, 0.1], turn: [0, 0.4, 1.45], scale: 1.4 });
+      b.add("glow", put(ball(0.034, 8), { scale: [2, 1.4, 1.4] }), "#ffd27a", {
+        at: [0, 0.13, 0.1],
+      });
+      for (let i = 0; i < 6; i++)
+        b.add("plain", patch(1, 0, i), "#2a1512", {
+          at: [0.45 + i * 0.27, 0.012 + i * 0.0004, 0.1 + Math.sin(i * 0.9) * 0.1],
+          turn: [0, i, 0],
+          scale: 0.13 - i * 0.014,
+        });
+      stones(b, 4, 0.5, 0.06, 1021);
+    },
+  },
+  /** A web as wide as a door, between two broken posts of stone. */
+  "web-curtain": {
+    angled: 0.2,
+    build(b) {
+      for (const [x, h] of [
+        [-0.72, 2.1],
+        [0.74, 1.65],
+      ] as const) {
+        for (let i = 0; i * 0.36 < h; i++)
+          b.add("stone", box(0.3 + (i % 2) * 0.05, 0.345, 0.3), i % 2 ? STONE : PALE, {
+            at: [x + (scatter(i, 1022) - 0.5) * 0.03, 0.18 + i * 0.36, 0],
+            turn: [0, (scatter(i, 1023) - 0.5) * 0.16, 0],
+          });
+        b.add("stone", chunk(1024 + Math.round(h * 10)), DARK_STONE, {
+          at: [x, 0.04, 0.12],
+          scale: 0.7,
+        });
+      }
+      orb(b, [0.04, 1.02, 0.02], [0.62, -0.04, 0], [-0.03, 0.74, 0]);
+      web(b, [-0.6, 0.02, 0.05], [0, 1, 0], [0.8, 0, 0.1]);
+      web(b, [-0.56, 1.95, 0.04], [0, -0.7, 0], [0.7, -0.35, 0]);
+      b.add("cloth", ball(0.09, 12), "#8a8074", { at: [0.24, 0.8, 0.03], scale: [0.8, 1.4, 0.8] });
+      stones(b, 5, 0.8, 0.09, 1025);
+    },
+  },
+  /** Somebody was wound up with their lantern still lit. */
+  "lit-cocoon": {
+    wall: true,
+    flames: [{ at: [0, 0.6, 0.4], size: 0.7, covered: true, reach: 5 }],
+    build(b) {
+      b.add("cloth", cocoon(), "#8d7a62", { at: [0, 0.52, 0], turn: [0, 0.4, 0.1], scale: 1.2 });
+      b.add("glow", put(ball(0.1, 12), { scale: [0.9, 1.3, 0.35] }), "#ffb45a", {
+        at: [0.03, 0.5, 0.3],
+      });
+      for (const [x, y, w] of [
+        [0, 0.58, 0.3],
+        [0.02, 0.46, 0.28],
+        [0.03, 0.39, 0.24],
+      ] as const)
+        b.add("plain", box(w, 0.022, 0.012), "#6d5a44", {
+          at: [x, y, 0.345],
+          turn: [0, 0, x * 6 - 0.08],
+        });
+      web(b, [0, 0.03, 0], [0.95, 0, 0.1], [-0.1, 0, 0.85]);
+      web(b, [0, 0.03, 0], [-0.1, 0, 0.85], [-0.95, 0, -0.1]);
+      web(b, [0.1, 1.1, -0.1], [0.7, 0.5, -0.4], [-0.6, 0.6, -0.4]);
     },
   },
 };

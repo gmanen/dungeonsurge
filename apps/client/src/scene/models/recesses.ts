@@ -4,6 +4,7 @@
  */
 import { ball, box, limb, put, ring, scatter, tube } from "../shapes.ts";
 import { PROP_MODELS } from "./props.ts";
+import { cocoon } from "./relics.ts";
 import {
   bone,
   book,
@@ -14,6 +15,7 @@ import {
   IRON,
   LIGHT_IRON,
   moss,
+  orb,
   PALE,
   sheet,
   skull,
@@ -201,6 +203,20 @@ const BARRED_ARCH: PropModel = {
   },
 };
 
+/** The same arch, spun shut, with a way in below that is just too small. */
+const WEBBED_ARCH: PropModel = {
+  build(b) {
+    TALL_ARCH.build(b, 0);
+    orb(b, [0.06, 1.5, FACE - 0.02], [0.8, 0.05, 0], [-0.04, 0.98, 0], "#7fa39e", 1);
+    orb(b, [-0.18, 1.1, FACE - 0.3], [0.62, -0.1, 0], [0.1, 0.7, 0], "#4f6b68", 2);
+    web(b, [-HALF, 0.02, FACE], [0, 1.1, 0], [0.7, 0, 0.05]);
+    web(b, [HALF, 0.02, FACE - 0.05], [0, 0.9, 0], [-0.6, 0, 0.05]);
+    // Over the stones too, up to where nobody dusts.
+    web(b, [-1.1, 3.6, FACE + 0.06], [0.05, -1.2, 0.02], [1.1, -0.1, 0.02]);
+    web(b, [1.1, 3.2, FACE + 0.06], [-0.05, -1, 0.02], [-0.9, 0.1, 0.02]);
+  },
+};
+
 export const RECESS_MODELS: Record<string, PropModel> = {
   /** Candles on two worn steps, for whoever is remembered here. */
   "candle-recess": {
@@ -370,6 +386,59 @@ export const RECESS_MODELS: Record<string, PropModel> = {
       candle(b, 0.34, 0, 0.16, 0.12);
       wax(b, -0.32, 0.004, 0.16, 0.14);
       stones(b, 5, 0.6, 0.06, 988);
+    },
+  },
+  /** Webs before a cold light, and somebody hanging head down in between. */
+  "webbed-arch": {
+    wall: true,
+    front: WEBBED_ARCH,
+    flames: [{ at: [0, 0.9, -0.35], size: 1.1, covered: true, hue: "pale", reach: 6 }],
+    build(b) {
+      blindArch(b, 0.55, 1.45, 3);
+      b.add("cloth", cocoon(), "#75695c", {
+        at: [0.12, 1.25, -0.1],
+        turn: [0, 0.6, 0.06],
+        scale: 1.05,
+      });
+      b.add("plain", limb(0.012, 0.007, 1, 5), "#857b70", { at: [0.1, 2.2, -0.1] });
+      b.add("cloth", cocoon(), "#6d6156", {
+        at: [-0.42, 0.28, -0.2],
+        turn: [0, 2, 0.9],
+        scale: 0.62,
+      });
+      orb(b, [0, 1.1, -0.6], [0.6, 0, 0], [0, 0.8, 0], "#3c5452", 3);
+      PROP_MODELS["glowcaps"]?.build(b, 1);
+    },
+  },
+  /** Gnawed right through the wall, and somebody is at home. */
+  "rat-hole": {
+    wall: true,
+    build(b) {
+      b.add("plain", box(1.4, 0.86, 0.02), "#080607", { at: [0, 0.43, -0.62] });
+      // What still stands of the wall round the hole.
+      for (let i = 0; i < 13; i++) {
+        const a = (i / 12) * Math.PI;
+        const r = 0.8 + scatter(i, 991) * 0.1;
+        b.add("stone", chunk(992 + i), i % 3 ? STONE : PALE, {
+          at: [Math.cos(a) * r, 0.1 + Math.sin(a) * r * 1.05, -0.42 + scatter(i, 993) * 0.16],
+          turn: [scatter(i, 994) * 3, scatter(i, 995) * 6, scatter(i, 996) * 3],
+          scale: 0.34 + scatter(i, 997) * 0.16,
+        });
+      }
+      for (const [x, y, wide] of [
+        [-0.22, 0.2, 0.05],
+        [0.12, 0.34, 0.045],
+        [0.3, 0.14, 0.04],
+      ] as const)
+        for (const side of [-1, 1])
+          b.add("glow", ball(0.017, 8), "#ff6a3a", { at: [x + side * wide, y + 0.12, -0.56] });
+      for (let i = 0; i < 5; i++)
+        bone(b, 0.24 + scatter(i, 998) * 0.2, {
+          at: [(scatter(i, 999) - 0.5) * 1.1, 0.03, 0.05 + scatter(i, 1000) * 0.6],
+          turn: [Math.PI / 2, 0, scatter(i, 1001) * 3],
+        });
+      stones(b, 13, 0.85, 0.13, 1002);
+      stain(b, [0, 0.006, 0.15], [0.8, 0, 0], [0, 0, 0.75], "#3c342c");
     },
   },
 };
