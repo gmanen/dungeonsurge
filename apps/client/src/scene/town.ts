@@ -1,0 +1,260 @@
+/**
+ * The town as a place: a paved square round the dungeon's entrance, and the
+ * buildings its plan (town.json) names, shaped in Blender
+ * (`tools/props/town.py`). All is built in the camera's own directions, x to
+ * the right and z towards it, and turned as one.
+ */
+import {
+  BufferAttribute,
+  BufferGeometry,
+  DoubleSide,
+  Group,
+  InstancedMesh,
+  Matrix4,
+  Mesh,
+  MeshBasicMaterial,
+  MeshLambertMaterial,
+  Quaternion,
+  Vector3,
+  type IUniform,
+  type Material,
+  type Vector4,
+} from "three";
+import type { Town, TownLight } from "@dungeonsurge/content";
+import { daylight, paved, sunlit } from "./daylight.ts";
+import { YAW } from "./iso.ts";
+import { fetchWorn, type WornParts } from "./models/worn.ts";
+import { scatter } from "./shapes.ts";
+import { Standing } from "./standing.ts";
+import { lay, type SurfaceKind, type Surfaces } from "./surfaces.ts";
+import { FLOOR_TILES } from "./textures.ts";
+
+export type TownModels = ReadonlyMap<string, WornParts>;
+
+let coming: Promise<TownModels> | null = null;
+/** Fetches the buildings once for the whole page; asked again after it failed, it tries again. */
+export function loadTownModels(): Promise<TownModels> {
+  coming ??= fetchWorn("./props/town.glb").catch((error: unknown) => {
+    coming = null;
+    throw error;
+  });
+  return coming;
+}
+
+/** From the plan's directions, right and away, to the ground of the scene (x, z). */
+export function townToScene([right, away]: readonly [number, number]): [number, number] {
+  return [
+    right * Math.cos(YAW) + away * Math.sin(YAW),
+    right * Math.sin(YAW) - away * Math.cos(YAW),
+  ];
+}
+export const sceneToTown = (x: number, z: number): [number, number] => [
+  x * Math.cos(YAW) + z * Math.sin(YAW),
+  x * Math.sin(YAW) - z * Math.cos(YAW),
+];
+
+/** The way to the sun, in the scene's directions. */
+export function sunOf(light: TownLight): Vector3 {
+  const [from, high] = [light.sunFrom, light.sunHigh].map((d) => (d * Math.PI) / 180) as [
+    number,
+    number,
+  ];
+  // It stands on the camera's side, so that what one sees is lit.
+  const [x, z] = townToScene([Math.sin(from), -Math.cos(from)]);
+  return new Vector3(x * Math.cos(high), Math.sin(high), z * Math.cos(high));
+}
+
+/** Something that burns or shines in the town. */
+export interface TownFlame {
+  at: [number, number, number];
+  /** 0: a light behind glass, no flame. */
+  size: number;
+  reach: number;
+}
+
+export interface TownPlace {
+  readonly group: Standing;
+  readonly flames: readonly TownFlame[];
+  dispose(): void;
+}
+
+/** Where things burn, in a model's own directions. */
+const FLAMES: Readonly<
+  Record<string, ReadonlyArray<Omit<TownFlame, "at"> & { at: readonly [number, number, number] }>>
+> = {
+  entrance: [
+    ...(
+      [
+        [-2.85, 5.45],
+        [2.85, 5.45],
+        [-5.35, -1.9],
+        [5.35, -1.9],
+      ] as const
+    ).map(([x, z]) => ({ at: [x, 2.55, z] as const, size: 0, reach: 4.2 })),
+  ],
+  gatehouse: [
+    { at: [-1.78, 0.85, 0.4], size: 0, reach: 4.2 },
+    { at: [1.78, 0.85, 0.4], size: 0, reach: 4.2 },
+    { at: [-1.76, -1.05, -3.7], size: 0, reach: 3.6 },
+    { at: [1.76, -1.05, -3.7], size: 0, reach: 3.6 },
+  ],
+  smithy: [
+    { at: [-2.95, 1.35, 0.75], size: 1.15, reach: 5.2 },
+    { at: [-2.55, 1.3, 0.85], size: 0.75, reach: 0 },
+  ],
+  inn: [
+    { at: [-1.15, 2, 3.4], size: 0, reach: 3.6 },
+    { at: [1.15, 2, 3.4], size: 0, reach: 3.6 },
+  ],
+  "map-house": [{ at: [-0.2, 2.1, 3.1], size: 0, reach: 3.2 }],
+  alchemist: [{ at: [4.55, 0.35, 3.5], size: 0.45, reach: 2.6 }],
+  jeweler: [{ at: [0.62, 2.2, 2.9], size: 0, reach: 3 }],
+};
+
+const UP = new Vector3(0, 1, 0);
+const ONE = new Vector3(1, 1, 1);
+
+/** The hole in the paving, a little under the kerb. */
+const HOLE = 5.7;
+/** How far the ground goes on beyond the last house. */
+const FAR = 60;
+
+/** The square: flat rings of ground round the hole, paved, its colours in slow patches. */
+function paving(): BufferGeometry {
+  const around = 120;
+  const radii = [HOLE];
+  while (radii[radii.length - 1]! < FAR) radii.push(radii[radii.length - 1]! * 1.06 + 0.1);
+  const [position, normal, uv, color, index] = [[], [], [], [], []] as number[][] as [
+    number[],
+    number[],
+    number[],
+    number[],
+    number[],
+  ];
+  radii.forEach((r, i) => {
+    for (let j = 0; j < around; j++) {
+      const a = (j / around) * Math.PI * 2;
+      const [x, z] = [Math.cos(a) * r, Math.sin(a) * r];
+      position.push(x, 0, z);
+      normal.push(0, 1, 0);
+      uv.push(x / FLOOR_TILES, z / FLOOR_TILES);
+      const patch =
+        0.5 +
+        0.25 * Math.sin(x * 0.55 + Math.sin(z * 0.43) * 1.6) +
+        0.25 * Math.sin(z * 0.61 + Math.sin(x * 0.37 + 2) * 1.5);
+      const k = 0.92 + 0.16 * patch + (scatter(i, j, 5) - 0.5) * 0.05;
+      // Trodden pale round the entrance.
+      const trodden = 1 + 0.08 * Math.max(0, 1 - (r - HOLE) / 7);
+      color.push(0.6 * k * trodden, 0.52 * k * trodden, 0.46 * k * (1.02 - 0.06 * patch));
+      if (i === 0) continue;
+      const next = (j + 1) % around;
+      const [p, q, s, t] = [
+        (i - 1) * around + j,
+        i * around + j,
+        i * around + next,
+        (i - 1) * around + next,
+      ];
+      index.push(p, s, q, p, t, s);
+    }
+  });
+  const g = new BufferGeometry();
+  g.setAttribute("position", new BufferAttribute(new Float32Array(position), 3));
+  g.setAttribute("normal", new BufferAttribute(new Float32Array(normal), 3));
+  g.setAttribute("uv", new BufferAttribute(new Float32Array(uv), 2));
+  g.setAttribute("color", new BufferAttribute(new Float32Array(color), 3));
+  g.setIndex(index);
+  return g;
+}
+
+export function buildTown(
+  town: Town,
+  light: TownLight,
+  models: TownModels,
+  surfaces: Surfaces,
+  lamps: IUniform<Vector4[]>,
+): TownPlace {
+  const day = daylight(light);
+  const lit = (ink = 1, more = {}) =>
+    sunlit(new MeshLambertMaterial({ vertexColors: true, ...more }), day, lamps, ink);
+  const laid = (kind: SurfaceKind, depth = 0, ink = 1) =>
+    lay(lit(ink), surfaces.reliefs[kind], surfaces.deep, { depth });
+  const materials: Record<string, Material> = {
+    stone: laid("rock"),
+    wood: laid("timber"),
+    iron: laid("iron"),
+    cloth: laid("grain", 0, 0.6),
+    leather: laid("grain"),
+    plaster: laid("grain"),
+    tile: laid("grain", 0, 0.8),
+    plain: lit(),
+    leaf: lit(0, { side: DoubleSide }),
+    glow: new MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
+  };
+  // A wall lets no sun through from either side.
+  for (const material of Object.values(materials)) material.shadowSide = DoubleSide;
+  const floor = paved(laid("grain"), HOLE);
+  const group = new Standing();
+  group.rotation.y = -YAW;
+  const flames: TownFlame[] = [];
+
+  const ground = new Mesh(paving(), floor);
+  ground.receiveShadow = true;
+  group.add(ground);
+
+  const put = (id: string, [right, away]: readonly [number, number], turn = 0): void => {
+    const parts = models.get(id);
+    // Planned, but not built yet.
+    if (!parts) return;
+    const at = new Vector3(right, 0, -away);
+    const angle = (turn * Math.PI) / 180;
+    const whole = new Group();
+    whole.position.copy(at);
+    whole.rotation.y = angle;
+    for (const [matter, geometry] of parts) {
+      const mesh = new Mesh(geometry, materials[matter] ?? materials.plain);
+      mesh.receiveShadow = matter !== "glow";
+      mesh.castShadow = matter !== "glow";
+      whole.add(mesh);
+    }
+    group.add(whole);
+    const turned = new Quaternion().setFromAxisAngle(UP, angle);
+    for (const flame of FLAMES[id] ?? []) {
+      const p = new Vector3(...flame.at).applyQuaternion(turned).add(at);
+      const [x, z] = townToScene([p.x, -p.z]);
+      flames.push({ ...flame, at: [x, p.y, z] });
+    }
+  };
+  put(town.entrance.model, town.entrance.at);
+  for (const { id, at, turn } of [...town.buildings, ...town.stalls]) put(id, at, turn);
+
+  for (const { model, at, turn } of town.props) put(model, at, turn);
+
+  // Many houses, few models: each kind is drawn in one go.
+  const kinds = new Map<string, Matrix4[]>();
+  for (const { model, at, turn } of town.background) {
+    const angle = new Quaternion().setFromAxisAngle(UP, (turn * Math.PI) / 180);
+    const place = new Matrix4().compose(new Vector3(at[0], 0, -at[1]), angle, ONE);
+    kinds.set(model, [...(kinds.get(model) ?? []), place]);
+  }
+  const rows: InstancedMesh[] = [];
+  for (const [model, places] of kinds)
+    for (const [matter, geometry] of models.get(model) ?? []) {
+      const mesh = new InstancedMesh(geometry, materials[matter] ?? materials.plain, places.length);
+      places.forEach((place, i) => mesh.setMatrixAt(i, place));
+      mesh.receiveShadow = mesh.castShadow = matter !== "glow";
+      rows.push(mesh);
+      group.add(mesh);
+    }
+
+  return {
+    group,
+    flames,
+    dispose() {
+      group.removeFromParent();
+      // The models are kept for the next visit.
+      ground.geometry.dispose();
+      for (const mesh of rows) mesh.dispose();
+      for (const material of [floor, ...Object.values(materials)]) material.dispose();
+    },
+  };
+}

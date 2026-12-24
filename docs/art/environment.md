@@ -406,6 +406,34 @@ like: two arches in the back walls, a fire on the blocked hex nearest to the mid
 furniture on the others, something in each corner alcove. Keep a brazier at the left
 and at the front: the party starts there, and the floor's edge must be seen.
 
+## The town (`packages/content/data/town.json`)
+
+Open it with "Visit the city" on the start screen, or `?town` (`?town=evening` for the other light).
+It is a fixed plan, not a generated one.
+
+- **The plan.** Every place is `[right, away]` as the camera sees it, from the middle of the
+  dungeon's entrance; `turn` is how many degrees a front looks to the right. To move, add or remove a
+  building, change its line in `buildings`. One without a model yet is left out of the picture. A new
+  workshop also needs its size in `SIZES` (`apps/client/src/town/walk.ts`), so that nobody walks through it.
+- **The light.** All colours of a time of day stand under `lights`; `light` picks one. The shader
+  (`scene/daylight.ts`) makes two flat tones of them: sun, and a shade that is a colour and never black.
+- **The models** come from `tools/props/town.py` into their own file, so the dungeon does not load
+  them. `-- smithy` builds one alone, into `town-try.glb`.
+- **A new house** begins with `shell` (stone, plaster, timbers, roof), `door`, `hatch` (the counter where
+  one is served), `sign` and `wall_lamp`, and then gets one thing no other house has, large enough to tell
+  it by from above: hides on frames, a dome, a crooked hat, a stone in a claw. What it sells lies on the counter.
+- **Points where the shade is.** Shade is baked into points. A large plain face needs some in its middle,
+  or the dark from its buried corners spreads over all of it.
+- **What stands about** (`props`) goes where people would have left it, never before a door or a counter.
+- **What the camera sees.** Something of height `h` hides `1.19 h` of ground behind it. A roof hides
+  what lies deep in a workshop: put the fire, the counter and the goods within the front third, and the
+  eave at 3.8 or higher.
+- **A wall the sun only grazes looks spotted.** That is a `turn` of about 33 or 68 degrees: stay 7 away.
+- **Paving is drawn, not built** (`paved` in `scene/daylight.ts`).
+- **Houses behind the square** (`background`) are few models drawn many times. Nobody reaches them.
+- **The way down.** `entrance.model` is `gatehouse` or `entrance` (an open court). Both have a real
+  stair: `heightAt` in `walk.ts` says how deep one stands.
+
 ## A prompt for a new prop
 
 > Add a `<prop>` to Dungeon Surge. Read `docs/art/style-guide.md` and

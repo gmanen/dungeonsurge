@@ -9,7 +9,7 @@ export function coverPage(): () => void {
   const element = h(
     "div",
     { class: "scene-cover", attrs: { role: "status" } },
-    h("p", null, "Preparing the dungeon…"),
+    h("p", null, "Getting ready…"),
     h("div", { class: "scene-cover-bar" }, h("i")),
   );
   document.body.append(element);

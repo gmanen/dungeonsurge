@@ -1,0 +1,214 @@
+/**
+ * The town screen: the party walks about the square, seen as in the dungeon.
+ * For now it is a place to look at: no trade and no crafts yet, only the names
+ * of the houses one stands before, and the way down.
+ */
+import type { CharacterBuild, Content, Town } from "@dungeonsurge/content";
+import { h, replace } from "../dom.ts";
+import { ANY_WALK_KEYS, askWalkKeys, isWalkKey, walkDirection } from "../fight/input.ts";
+import type { FightRenderer } from "../fight/renderer.ts";
+import { followCamera, ZOOM_START, zoomCamera, type Camera } from "../run/camera.ts";
+import { memberKey } from "../run/keys.ts";
+import { characterFigure } from "../scene/appearance.ts";
+import { WORLD_HEX } from "../scene/iso.ts";
+import { sceneToTown, townToScene, type TownModels, type TownPlace } from "../scene/town.ts";
+import { atDoor, before, clear, heightAt, seenAt, walk, type Spot, type Walker } from "./walk.ts";
+
+export interface TownScreen {
+  /** Which of the town's lights it is seen in. */
+  light: string;
+  /** Which way down is built (town.json), to compare them. */
+  entrance: Town["entrance"]["model"];
+  /** Puts the party's first somewhere, for scripted pictures; the others gather behind. */
+  stand(at: Spot): void;
+  zoom(zoom: number): void;
+  close(): void;
+}
+
+export interface TownScreenOptions {
+  content: Content;
+  root: HTMLElement;
+  renderer: FightRenderer;
+  town: Town;
+  models: TownModels;
+  party: readonly CharacterBuild[];
+  light?: string;
+  onDungeon(): void;
+  onBack(): void;
+}
+
+const LONGEST = 0.1;
+/** The view is a little ahead of the party: houses show their fronts to it. */
+const ahead = ([right, away]: Spot): Spot => [right, away + 2.4];
+
+export function openTownScreen(options: TownScreenOptions): TownScreen {
+  const { content, renderer, models } = options;
+  let { town } = options;
+  const { stage } = renderer;
+  const built = new Set(models.keys());
+  const names = Object.keys(town.lights);
+  let light = options.light && town.lights[options.light] ? options.light : town.light;
+
+  const gather = (at: Spot): Walker[] =>
+    options.party.map((_, i) => ({
+      at: clear(town, built, [
+        at[0] + [0, -1.5, 1.6, 0.2][i % 4]!,
+        at[1] - [0, 1.1, 1.3, 2.4][i % 4]!,
+      ]),
+      facing: [0, 1],
+    }));
+  let party = gather(town.start);
+  const point = (at: Spot): { x: number; y: number } => {
+    const [x, z] = townToScene(at);
+    return { x: x * WORLD_HEX, y: z * WORLD_HEX };
+  };
+  let camera: Camera = { ...point(ahead(town.start)), zoom: ZOOM_START };
+  let goal: Spot | null = null;
+  const held = new Set<string>();
+
+  const host = h("div", { class: "world-host arena-host" });
+  const where = h("span", { class: "run-where" }, town.name);
+  const hint = h("p", { class: "world-hint muted small" });
+  const near = h("div", { class: "run-line" });
+  const down = h(
+    "button",
+    {
+      class: "primary",
+      attrs: { type: "button", "data-town": "dungeon", hidden: true },
+      on: { click: options.onDungeon },
+    },
+    "Enter the dungeon",
+  );
+  const lightButton = h("button", {
+    attrs: { type: "button", "data-town": "light", tabindex: -1 },
+    title: "See the town at another hour",
+    on: { click: () => setLight(names[(names.indexOf(light) + 1) % names.length]!) },
+  });
+  const back = h(
+    "button",
+    { attrs: { type: "button", "data-town": "back" }, on: { click: options.onBack } },
+    "Back",
+  );
+  const element = h(
+    "div",
+    { class: "play world-screen" },
+    host,
+    h(
+      "div",
+      { class: "world-right" },
+      h("div", { class: "run-place" }, where),
+      h("div", { class: "world-buttons" }, lightButton, back),
+    ),
+    h("div", { class: "world-bottom" }, near, h("div", { class: "world-offers" }, down), hint),
+  );
+  replace(options.root, element);
+  renderer.mount(host);
+
+  let place: TownPlace | null = null;
+  function setLight(next: string): void {
+    const chosen = town.lights[next];
+    if (!chosen) return;
+    light = next;
+    place?.dispose();
+    place = stage.buildTown(town, chosen, models);
+    lightButton.textContent = next[0]!.toUpperCase() + next.slice(1);
+    lightButton.blur();
+  }
+  setLight(light);
+  void renderer.prepare(options.party, []);
+  void askWalkKeys().then((keys) => {
+    hint.textContent = `${keys || ANY_WALK_KEYS} or a click to walk · mouse wheel to zoom`;
+  });
+
+  function onKeyDown(e: KeyboardEvent): void {
+    if (e.ctrlKey || e.metaKey || e.altKey || !isWalkKey(e.code)) return;
+    held.add(e.code);
+    goal = null;
+    e.preventDefault();
+  }
+  const onKeyUp = (e: KeyboardEvent): void => void held.delete(e.code);
+  const onBlur = (): void => held.clear();
+  function onPointerDown(e: PointerEvent): void {
+    if (e.button !== 0) return;
+    const at = renderer.groundAt(e.clientX, e.clientY);
+    goal = clear(town, built, seenAt(town, sceneToTown(at.x / WORLD_HEX, at.y / WORLD_HEX)));
+  }
+  function onWheel(e: WheelEvent): void {
+    e.preventDefault();
+    camera = zoomCamera(camera, e.deltaY);
+  }
+  window.addEventListener("keydown", onKeyDown);
+  window.addEventListener("keyup", onKeyUp);
+  window.addEventListener("blur", onBlur);
+  host.addEventListener("pointerdown", onPointerDown);
+  host.addEventListener("wheel", onWheel, { passive: false });
+
+  const specs = options.party.map((build) => characterFigure(content, build));
+  const stopFrames = renderer.onFrame((deltaMs) => {
+    const seconds = Math.min(deltaMs / 1000, LONGEST);
+    const pressed = walkDirection(held);
+    // On screen y goes down; in the plan it goes away.
+    party = walk(town, built, party, pressed && [pressed.x, -pressed.y], goal, seconds);
+    const first = party[0];
+    if (first) {
+      if (goal && Math.hypot(goal[0] - first.at[0], goal[1] - first.at[1]) < 0.1) goal = null;
+      camera = followCamera(camera, point(ahead(first.at)), deltaMs / 1000);
+      near.textContent = before(town, built, first.at)?.name ?? "";
+      down.hidden = !atDoor(town, first.at);
+    }
+    renderer.setCamera(camera);
+    renderer.setTimeScale(1);
+    party.forEach((walker, i) => {
+      const [x, z] = townToScene(walker.facing);
+      stage.figure(memberKey(i), specs[i]!, {
+        ...point(walker.at),
+        high: heightAt(town, walker.at) * WORLD_HEX,
+        angle: Math.atan2(z, x),
+        guard: false,
+        free: true,
+        down: false,
+      });
+    });
+    for (const flame of place?.flames ?? [])
+      stage.fire({
+        at: flame.at,
+        size: flame.size,
+        radius: flame.reach,
+        weight: 1,
+        // Painted light: the town knows no other lamps.
+        onWall: [0, 0],
+      });
+  });
+
+  return {
+    get light() {
+      return light;
+    },
+    set light(next) {
+      setLight(next);
+    },
+    get entrance() {
+      return town.entrance.model;
+    },
+    set entrance(model) {
+      town = { ...town, entrance: { ...town.entrance, model } };
+      setLight(light);
+    },
+    stand(at) {
+      party = gather(at);
+      goal = null;
+      camera = { ...camera, ...point(ahead(at)) };
+    },
+    zoom(zoom) {
+      camera = { ...camera, zoom };
+    },
+    close() {
+      stopFrames();
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
+      place?.dispose();
+      element.remove();
+    },
+  };
+}

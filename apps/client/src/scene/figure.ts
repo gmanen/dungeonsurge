@@ -82,6 +82,8 @@ export interface FigureState {
   /** Ground point, in world pixels. */
   x: number;
   y: number;
+  /** How high above the ground it stands, or below it, on a stair (world pixels). */
+  high?: number;
   /** What its face shows when nothing happens to it. */
   mood?: Mood | null;
   /** Where it faces on the ground, in radians (0 = +x). */
@@ -899,7 +901,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         first.rotation.x =
           (pose.turns[first.name]?.[0] ?? 0) * (Math.abs(tip) > 0.05 ? 0 : 1) - tip;
       }
-      root.position.set(x, 0, z);
+      root.position.set(x, (state.high ?? 0) / WORLD_HEX, z);
       const lies = fall ? layAcross(fall.how, angle, CAMERA_AWAY) * laid(fall.how, fall.t) : 0;
       roll += (lies - roll) * (fresh || fall ? 1 : Math.min(1, seconds * 8));
       root.rotation.y = Math.PI / 2 - angle - roll;

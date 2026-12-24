@@ -7,6 +7,7 @@
  *                             leader), the others its companions; "-" leaves a place empty
  *   &seed=<n>                 the dice
  *   &auto=1                   the AI plays your character too
+ *   ?town                     the town instead; ?town=evening: in that light
  */
 export interface LinkParams {
   /** Encounter id. When present and valid, the page opens on the fight. */
@@ -21,6 +22,8 @@ export interface LinkParams {
   seed?: number;
   /** The AI also plays the player's character. */
   auto?: boolean;
+  /** The town, in this light ("": the one it is usually seen in). */
+  town?: string;
 }
 
 export function parseParams(search: string): LinkParams {
@@ -47,6 +50,9 @@ export function parseParams(search: string): LinkParams {
   const auto = query.get("auto");
   if (auto !== null) out.auto = !["0", "false", "off", "no"].includes(auto.toLowerCase());
 
+  const town = query.get("town")?.trim();
+  if (town !== undefined) out.town = town;
+
   return out;
 }
 
@@ -54,6 +60,8 @@ export function parseParams(search: string): LinkParams {
 export function formatParams(params: LinkParams): string {
   const parts: string[] = [];
   const add = (key: string, value: string) => parts.push(`${key}=${encodeURIComponent(value)}`);
+  if (params.town !== undefined)
+    parts.push(params.town ? `town=${encodeURIComponent(params.town)}` : "town");
   if (params.encounter) add("encounter", params.encounter);
   if (params.builds) parts.push(`builds=${params.builds.map(encodeURIComponent).join(",")}`);
   else if (params.party) add("party", params.party);

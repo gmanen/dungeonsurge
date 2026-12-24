@@ -71,6 +71,13 @@ describe("deep link parameters", () => {
     expect(parseParams("?seed=12.9").seed).toBe(12);
   });
 
+  it("reads and writes a link to the town, with or without its light", () => {
+    expect(parseParams("?town")).toEqual({ town: "" });
+    expect(parseParams("?town=evening")).toEqual({ town: "evening" });
+    expect(formatParams({ town: "" })).toBe("?town");
+    expect(formatParams({ town: "evening" })).toBe("?town=evening");
+  });
+
   it("treats auto=0 as off and a bare auto as on", () => {
     expect(parseParams("?auto=0").auto).toBe(false);
     expect(parseParams("?auto=false").auto).toBe(false);

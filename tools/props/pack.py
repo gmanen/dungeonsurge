@@ -53,7 +53,7 @@ def container(data):
             + struct.pack("<I4s", len(data), b"BIN\0") + data)
 
 
-def pack(meshes):
+def pack(meshes, sizes=STEPS):
     """The file for `(name, corners, index)`: a corner is a row of position, normal, uv, colour (0 to 1).
 
     Everything is rounded to what the eye cannot tell (`STEPS`), and corners that are then the same become one.
@@ -65,7 +65,7 @@ def pack(meshes):
     for name, c, index in meshes:
         c = np.concatenate([c[:, :8], np.sqrt(np.clip(c[:, 8:11], 0, 1))], 1)
         low = np.concatenate([c[:, :3].min(0), [-1, -1, -1], c[:, 6:8].min(0), [0, 0, 0]])
-        whole = np.round((c - low) * STEPS).astype(np.int64)
+        whole = np.round((c - low) * sizes).astype(np.int64)
         whole, same = np.unique(whole, axis=0, return_inverse=True)
         index = same.ravel()[index]
         _, first = np.unique(index, return_index=True)
@@ -76,16 +76,16 @@ def pack(meshes):
         new = np.maximum.accumulate(np.concatenate([[-1], index[:-1]])) + 1
         head.append({"name": name, "corners": len(whole), "index": len(index), "low": np.round(low, 5).tolist()})
         body += [rows(new - index)] + [rows(steps(whole[:, k])) for k in range(whole.shape[1])]
-    text = json.dumps({"steps": STEPS.tolist(), "meshes": head}, separators=(",", ":")).encode()
+    text = json.dumps({"steps": np.asarray(sizes).tolist(), "meshes": head}, separators=(",", ":")).encode()
     return container(zlib.compress(struct.pack("<I", len(text)) + text + b"".join(body), 9))
 
 
-def write(path, props):
+def write(path, props, sizes=STEPS):
     meshes, total = [], {}
     for name, pieces in props.items():
         for matter in dict.fromkeys(p.matter for p in pieces):
             c = np.concatenate([corners(p, i) for i, p in enumerate(pieces) if p.matter == matter])
             meshes.append((f"{name}:{matter}", c, np.arange(len(c))))
             total[name] = total.get(name, 0) + len(c) // 3
-    path.write_bytes(pack(meshes))
+    path.write_bytes(pack(meshes, sizes))
     return total

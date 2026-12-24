@@ -1,0 +1,239 @@
+/**
+ * How the town is lit: by a low sun, in two flat tones with a crisp edge
+ * between them. What the sun does not reach is no darkness but a colour of its
+ * own, cooler. Round fires and lanterns the shade turns warm. All its colours
+ * are the town's (town.json), so that another hour of the day is other numbers.
+ */
+import {
+  Color,
+  type IUniform,
+  type MeshLambertMaterial,
+  type Vector4,
+  type WebGLProgramParametersWithUniforms,
+} from "three";
+import type { TownLight } from "@dungeonsurge/content";
+
+type Tone = "uEdge" | "uSun" | "uShade" | "uSky" | "uBelow" | "uGlow";
+export type Daylight = Readonly<Record<Tone, IUniform<Color>>>;
+
+export function daylight(light: TownLight): Daylight {
+  const of = (color: string, strong: number) => ({
+    value: new Color(color).multiplyScalar(strong),
+  });
+  return {
+    uSun: of(light.sun, light.sunLight),
+    uEdge: of(light.edge, 1),
+    uShade: of(light.shade, light.shadeLight),
+    uSky: of(light.sky, light.shadeLight),
+    uBelow: of(light.deep, light.shadeLight),
+    uGlow: of(light.lamp, light.lampLight),
+  };
+}
+
+const LAMPS = 6;
+
+const PARS = /* glsl */ `
+varying vec3 vViewPosition;
+struct LambertMaterial { vec3 diffuseColor; float specularStrength; };
+uniform vec3 uEdge, uSun, uShade, uSky, uBelow, uGlow;
+uniform vec4 uLamps[${LAMPS * 2}];
+varying vec3 vWorld;
+`;
+
+/** Nine even samples: three.js scatters its own, and the hard edge here would show the grain of that. */
+const CAST = /* glsl */ `
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+float dsCastOn(sampler2DShadow map, vec2 size, float bias, vec3 at) {
+  at.z += bias;
+  if (any(lessThan(at.xy, vec2(0.0))) || any(greaterThan(at, vec3(1.0)))) return 1.0;
+  // A drawn edge is not a ruled one.
+  at.xy += (vec2(sin(vWorld.x * 3.1 + sin(vWorld.z * 2.3) * 1.4), sin(vWorld.z * 3.7 + sin(vWorld.x * 2.9) * 1.3)) * 1.6 + vec2(sin(vWorld.z * 11.0), sin(vWorld.x * 12.0)) * 0.5) / size;
+  float sum = 0.0;
+  for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++)
+    sum += textureLod(map, vec3(at.xy + vec2(x, y) * 1.6 / size, at.z), 0.0);
+  return sum / 9.0;
+}
+#endif
+`;
+
+/** Only whether the sun gets here: what is made of it stands below. */
+const LIGHTS = /* glsl */ `
+  // The tones follow the shape; its fine relief only roughens their edges.
+  vec3 dsForm = normalize(mix(normalize(vNormal), normal, 0.2));
+  float dsLit = dot(dsForm, directionalLights[0].direction);
+  float dsReached = 1.0;
+  #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+    DirectionalLightShadow dsCast = directionalLightShadows[0];
+    if (receiveShadow && dsLit > 0.0) dsReached = dsCastOn(directionalShadowMap[0], dsCast.shadowMapSize, dsCast.shadowBias, vDirectionalShadowCoord[0].xyz);
+  #endif
+`;
+
+const TONES = /* glsl */ `
+  float dsBrush = (sin(vWorld.x * 5.1 + sin(vWorld.z * 3.7 + vWorld.y * 4.0)) + sin(vWorld.z * 6.3 + vWorld.y * 5.0 + sin(vWorld.x * 4.3))) * 0.02;
+  float dsTold = dsLit + dsBrush;
+  float dsSoft = fwidth(dsTold) * 0.7 + 0.015;
+  float dsSunny = smoothstep(0.16 - dsSoft, 0.16 + dsSoft, dsTold) * smoothstep(0.38, 0.62, dsReached);
+  vec3 dsUpward = viewMatrix[1].xyz;
+  float dsUp = dot(dsForm, dsUpward);
+  vec3 dsLight = mix(uShade, uSky, smoothstep(0.35, 0.6, dsUp));
+  // The bright ground throws a little back at what stands on it.
+  dsLight += uSun * 0.09 * (1.0 - smoothstep(0.0, 2.6, vWorld.y)) * (1.0 - max(0.0, dsUp));
+  // A face that looks straight at the sun is a little brighter than one it grazes.
+  dsLight = mix(dsLight, uSun * (0.86 + 0.16 * smoothstep(0.45, 0.75, dsTold)), dsSunny);
+  // Light that turns to shade glows for a moment in a colour of its own.
+  float dsTurned = dsReached * (1.0 - dsReached) * 4.0 * step(0.16, dsTold);
+  dsLight += uEdge * 0.4 * smoothstep(0.25, 0.9, dsTurned) * (1.0 - 0.6 * dsSunny);
+  // Below the ground it gets cold, step by step.
+  float dsDown = smoothstep(0.1, -2.9, vWorld.y + dsBrush * 4.0);
+  dsLight = mix(dsLight, uBelow * (1.1 - 0.62 * dsDown), dsDown * mix(1.0, 0.45, dsSunny));
+  for (int i = 0; i < ${LAMPS}; i++) {
+    vec4 dsAt = uLamps[i * 2];
+    vec4 dsWay = uLamps[i * 2 + 1];
+    if (dsWay.w <= 0.0) break;
+    vec3 dsTo = dsAt.xyz - vWorld;
+    float dsAway = length(dsTo);
+    float dsNear = max(0.0, 1.0 - dsAway / dsAt.w) * (0.45 + 0.55 * smoothstep(-0.2, 0.5, dot(dsForm, normalize((viewMatrix * vec4(dsTo, 0.0)).xyz)))) + dsBrush * 0.35;
+    float dsEdge = 0.02;
+    dsLight += uGlow * dsWay.w * (1.0 - 0.7 * dsSunny) * (0.3 * smoothstep(0.02, 0.5, dsNear) + 0.4 * smoothstep(0.26 - dsEdge, 0.26 + dsEdge, dsNear) + 0.5 * smoothstep(0.56 - dsEdge, 0.56 + dsEdge, dsNear));
+  }
+  // Where it turns sharply runs a drawn line, and where it turns away from the eye: its own colour, darker.
+  vec3 dsSide = normalize(vNormal);
+  float dsTurn = length(fwidth(dsSide)) / max(length(fwidth(vViewPosition)), 1e-5);
+  float dsInk = smoothstep(9.0, 26.0, dsTurn);
+  dsInk = max(dsInk, smoothstep(0.88, 0.95, 1.0 - abs(dsSide.z)));
+  dsLight *= mix(vec3(1.0), mix(vec3(0.42, 0.3, 0.38), vec3(0.62, 0.45, 0.42), dsSunny), dsInk * uInk);
+  vec3 outgoingLight = diffuseColor.rgb * dsLight + totalEmissiveRadiance;`;
+
+const swap = (text: string, from: string, to: string): string => {
+  if (!text.includes(from)) throw new Error(`three.js changed its shaders: see daylight.ts`);
+  return text.replace(from, to);
+};
+
+/** Lights a surface this way. `ink`: how strong its drawn lines are. To be done before `lay` (surfaces.ts). */
+export function sunlit(
+  material: MeshLambertMaterial,
+  light: Daylight,
+  lamps: IUniform<Vector4[]>,
+  ink = 1,
+): MeshLambertMaterial {
+  material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
+    Object.assign(shader.uniforms, light, { uLamps: lamps, uInk: { value: ink } });
+    shader.vertexShader = swap(
+      swap(shader.vertexShader, "#include <common>", "#include <common>\nvarying vec3 vWorld;"),
+      "#include <project_vertex>",
+      /* glsl */ `#include <project_vertex>
+      {
+        vec4 dsPlaced = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          dsPlaced = instanceMatrix * dsPlaced;
+        #endif
+        vWorld = (modelMatrix * dsPlaced).xyz;
+
+      }`,
+    );
+    shader.fragmentShader = swap(
+      swap(
+        swap(
+          shader.fragmentShader,
+          "#include <lights_lambert_pars_fragment>",
+          `${PARS}\nuniform float uInk;\n${CAST}`,
+        ),
+        "#include <lights_fragment_begin>",
+        LIGHTS,
+      ),
+      "vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;",
+      TONES,
+    );
+  };
+  material.customProgramCacheKey = () => "ds-town";
+  return material;
+}
+
+/**
+ * Paving, drawn and not built: rings of long stones round the entrance, rows of
+ * setts beyond a band of slabs. Each stone has its own tone, a light edge
+ * towards the sun and a dark one away from it; grass grows in some joints.
+ * To be done after `sunlit` and `lay`.
+ */
+export function paved(material: MeshLambertMaterial, radius: number): MeshLambertMaterial {
+  const { onBeforeCompile } = material;
+  const key = material.customProgramCacheKey;
+  material.onBeforeCompile = (shader, renderer) => {
+    onBeforeCompile.call(material, shader, renderer);
+    shader.uniforms.uRound = { value: radius };
+    shader.fragmentShader = swap(
+      swap(shader.fragmentShader, "void main() {", `${STONES}\nvoid main() {`),
+      "#include <color_fragment>",
+      "#include <color_fragment>\n  diffuseColor.rgb *= dsPaving(vWorld.xz);",
+    );
+  };
+  material.customProgramCacheKey = () => `${key.call(material)} paved`;
+  return material;
+}
+
+const STONES = /* glsl */ `
+uniform float uRound;
+float dsHash(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+float dsWave(vec2 p) { return sin(p.x + sin(p.y * 1.3) * 1.2) * sin(p.y * 0.9 + sin(p.x * 0.7 + 1.0)); }
+/** One stone of a row: how far its edges are, along and across, which side they are on, and its number. */
+vec4 dsStone(vec2 at, vec2 size, out vec2 cell) {
+  float row = floor(at.y / size.y);
+  float along = at.x / size.x + dsHash(vec2(row, 3.7)) * 7.0;
+  float i = floor(along);
+  float a = i + 0.5 * dsHash(vec2(i, row)) - 0.25;
+  float b = i + 1.0 + 0.5 * dsHash(vec2(i + 1.0, row)) - 0.25;
+  if (along < a) { b = a; i -= 1.0; a = i + 0.5 * dsHash(vec2(i, row)) - 0.25; }
+  else if (along > b) { a = b; i += 1.0; b = i + 1.0 + 0.5 * dsHash(vec2(i + 1.0, row)) - 0.25; }
+  cell = vec2(i, row);
+  float up = fract(at.y / size.y) * size.y;
+  return vec4((along - a) * size.x, (b - along) * size.x, up, size.y - up);
+}
+vec3 dsPaving(vec2 p) {
+  vec2 q = p + 0.05 * vec2(dsWave(p.yx * 2.1), dsWave(p * 1.9 + 4.0)) + 0.018 * vec2(dsWave(p * 8.0), dsWave(p.yx * 7.0));
+  float far = length(q);
+  float around = atan(q.y, q.x);
+  float band = uRound + 3.3;
+  vec2 cell;
+  vec4 e;
+  vec3 tone = vec3(1.0);
+  if (far < band) {
+    float row = floor((far - uRound) / 0.66);
+    float mid = uRound + (row + 0.5) * 0.66;
+    // A whole number of stones goes round.
+    float n = floor(mid * 6.2832 / 1.15);
+    e = dsStone(vec2(around / 6.2832 * n * 1.15, far - uRound), vec2(1.15, 0.66), cell);
+  } else if (far < band + 0.8) {
+    e = dsStone(vec2(around * (band + 0.4), far - band), vec2(1.75, 0.8), cell);
+    cell += 50.0;
+    tone = vec3(1.1, 1.08, 1.06);
+  } else {
+    e = dsStone(q, vec2(0.92, 0.6), cell);
+    cell += 90.0;
+    e = min(e, vec4(9.0, 9.0, far - band - 0.8, 9.0));
+  }
+  float h = dsHash(cell + 0.5);
+  float k = dsHash(cell + 7.3);
+  // Round corners: near two edges at once counts as nearer.
+  vec2 near = min(e.xz, e.yw);
+  vec2 corner = max(vec2(0.0), 0.15 - near);
+  float d = min(min(near.x, near.y), 0.15 - length(corner));
+  float soft = fwidth(p.x) + fwidth(p.y);
+  tone *= 0.88 + 0.2 * h;
+  tone *= mix(vec3(1.0), k < 0.5 ? vec3(1.04, 1.0, 0.94) : vec3(0.94, 0.98, 1.06), 0.8);
+  // Some are worn, with a darker patch.
+  tone *= 1.0 - 0.07 * smoothstep(0.1, 0.25, dsWave(p * 2.7 + h * 20.0) * step(0.55, k));
+  float rim = 1.0 - smoothstep(0.075 - soft, 0.075 + soft, d);
+  float lit = step(e.x, e.y) * step(near.x, near.y) + step(e.w, e.z) * step(near.y, near.x);
+  tone *= mix(1.0, lit > 0.5 ? 1.1 : 0.84, rim);
+  float grown = smoothstep(0.25, 0.7, dsWave(p * 0.33 + 1.7)) * step(0.35, dsHash(floor(p * 3.0)));
+  vec3 joint = mix(vec3(0.4, 0.33, 0.36), vec3(0.3, 0.42, 0.16), grown);
+  float gap = 0.026 + 0.03 * grown * dsHash(floor(p * 7.0));
+  // From afar the joints would only flicker.
+  float seen = 1.0 - smoothstep(0.05, 0.16, soft);
+  return mix(tone, joint, (1.0 - smoothstep(gap - soft * 0.6, gap + soft * 0.6, d)) * mix(0.35, 1.0, seen));
+}
+`;
