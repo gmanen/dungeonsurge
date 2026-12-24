@@ -17,7 +17,7 @@ from mesh import TAU, curve, smooth, spline, unit
 from outfits import D, LEATHER_DARK, Suit, boots, legs, stitches, weave
 from rhosyn import quiver
 
-GREEN, GREEN_DARK, MUSTARD, MUSTARD_DARK = "#4e663c", "#34462f", "#b58a3c", "#80602e"
+GREEN, GREEN_DARK, MUSTARD, MUSTARD_DARK = "#4c5a3c", "#333f2e", "#b58a3c", "#80602e"
 VEST, VEST_DARK, CORD, SHIRT = "#8a6544", "#5a4030", "#4a3026", "#cbbfa4"
 HIDE, STRAP, TROUSERS, BOOT, CUFF, BRASS = "#6a4733", "#452f26", "#4a4140", "#74553a", "#8a6846", "#c99f45"
 SHADE, INK = (0.70, 0.74, 0.76), (0.42, 0.48, 0.48)
@@ -237,6 +237,9 @@ def cape(s):
     s.part.tube(spline([spots[0], m, spots[1]], 11), 0.0032, brass, "chest", sides=5)
     # What keeps it on: a strap from the right clasp under the right arm to the shoulder blade.
     s.strap([(-22, 1.372), (-55, 1.300), (-90, 1.245), (-122, 1.285), (-140, 1.340)], 0.020, 0.004, 0.026, s.plain(STRAP), weights="chest", n=22)
+    # The quiver's one strap, from his right hip over the breast to the left shoulder and down the back again.
+    s.strap([(44, 1.375), (28, 1.300), (4, 1.205), (-32, 1.110), (-66, 1.055), (-92, 1.030)], 0.026, 0.005, 0.030, s.plain(HIDE), n=26)
+    s.strap([(136, 1.360), (160, 1.290), (196, 1.190), (232, 1.095), (256, 1.040)], 0.026, 0.005, 0.026, s.plain(HIDE), n=20)
 
 
 # --- legs, small things ------------------------------------------------------------------------------------------
