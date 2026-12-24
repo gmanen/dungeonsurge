@@ -113,4 +113,26 @@ export const LANDMARK_MODELS: Record<string, PropModel> = {
         });
     },
   },
+  /** A beast's skull over a heap of plunder that is worth nothing any more, and the fire that lights it from below. */
+  "den-totem": {
+    angled: 0,
+    flames: [
+      // Three tongues that all end below the nose: one large one would be cut off by it, like a tube.
+      { at: [0.02, 1.1, 0.6], size: 1.25, reach: 0, onWall: TO_VIEW },
+      { at: [-0.21, 1.08, 0.66], size: 0.95, reach: 0, onWall: TO_VIEW },
+      { at: [0.23, 1.08, 0.68], size: 0.82, reach: 0, onWall: TO_VIEW },
+      // Its light hangs further out than the fire, or the skull's face would lie in the dark; the
+      // short arrow lets it reach back to the end of the hollow, and no further.
+      {
+        at: [0, 2.35, 1.9],
+        size: 1.7,
+        covered: true,
+        reach: 9.5,
+        onWall: [TO_VIEW[0] * 0.25, TO_VIEW[1] * 0.25],
+      },
+    ],
+    build(b) {
+      b.worn("den-totem");
+    },
+  },
 };

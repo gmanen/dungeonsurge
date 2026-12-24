@@ -78,7 +78,7 @@ export function paintLamps(
   const near = fires
     .flatMap(({ at, radius, onWall, hue }) =>
       // One that reaches further counts as nearer.
-      onWall
+      onWall && radius > 0
         ? [
             {
               at,

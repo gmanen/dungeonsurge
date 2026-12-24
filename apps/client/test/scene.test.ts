@@ -336,6 +336,10 @@ describe("small lamps on walls", () => {
   it("leave other fires to the real lights, and are dark far away", () => {
     expect(lit([lamp(1), lamp(2, [0, 1]), lamp(40, [0, 1])])).toBe(1);
   });
+  it("a flame that reaches nowhere is only drawn", () => {
+    expect(lit([{ ...lamp(1, [0, 1]), radius: 0 }, lamp(2, [0, 1])], 1)).toBe(1);
+    expect(lit([{ ...lamp(1, [0, 1]), radius: 0 }])).toBe(0);
+  });
   it("are only so many at once, the nearest ones", () => {
     expect(lit(Array.from({ length: 12 }, (_, i) => lamp(i, [0, 1])))).toBe(6);
     expect(lit([lamp(1, [0, 1]), lamp(2, [0, 1]), lamp(5, [0, 1])], 2)).toBe(2);
@@ -571,6 +575,7 @@ describe("looks", () => {
           "pilaster-high": HIGH_WALL,
           "pilaster-tall": TALL_WALL,
           "crypt-stair": TALL_WALL + 0.5,
+          "den-totem": TALL_WALL + 0.5,
         }[name];
         expect(max.y, name).toBeLessThan(wall ?? WALL_HEIGHT);
         // Some are hung on a wall by their middle; everything else stands on the floor.
