@@ -31,7 +31,11 @@ import { runFight, startFight } from "../src/fight/fight.ts";
 import { WALK_KEYS } from "../src/fight/input.ts";
 import {
   clampZoom,
+  easeLean,
   followCamera,
+  LEAN_REACH,
+  LEAN_ROOM,
+  leanTowards,
   SNAP_DISTANCE,
   zoomCamera,
   ZOOM_MAX,
@@ -67,7 +71,7 @@ import {
   whereText,
 } from "../src/run/status.ts";
 import { clockText, escapeHint, itemLabel, legsPolyline, legsText } from "../src/run/text.ts";
-import { AWAY, screenToGround, toPixels, UNIT } from "../src/scene/iso.ts";
+import { AWAY, screenToGround, toPixels, UNIT, worldToView } from "../src/scene/iso.ts";
 import { figureKeys, memberPoint, monsterShown } from "../src/run/world.ts";
 import { createLibrary } from "../src/setup/library.ts";
 
@@ -261,6 +265,54 @@ describe("the camera", () => {
   it("jumps rather than slides across the whole dungeon", () => {
     const c = followCamera({ x: 0, y: 0, zoom: 1 }, { x: SNAP_DISTANCE * 2, y: 0 }, 1 / 60);
     expect(c.x).toBe(SNAP_DISTANCE * 2);
+  });
+
+  describe("leaning towards a fight", () => {
+    const view = { ...screen, zoom: 1.8 };
+    const leader = { x: 300, y: 200 };
+    const beside = (x: number, y: number) => ({ x: leader.x + x, y: leader.y + y });
+    /** Where the leader ends up on screen, from the middle, as shares of the view. */
+    const leaderIn = (lean: { x: number; y: number }) => {
+      const at = worldToView({ ...view, x: leader.x + lean.x, y: leader.y + lean.y }, leader);
+      return { across: at.x / view.width - 0.5, up: at.y / view.height - 0.5 };
+    };
+
+    it("looks past the leader to where the others are, and nowhere when there is nobody", () => {
+      const lean = leanTowards(leader, [beside(60, 0), beside(60, 10)], view);
+      expect(lean.x).toBeGreaterThan(0);
+      expect(lean.x).toBeLessThan(60);
+      const none = leanTowards(leader, [], view);
+      expect(Math.hypot(none.x, none.y)).toBeCloseTo(0);
+      const off = leanTowards(leader, [beside(60, 0)], view, 0);
+      expect(Math.hypot(off.x, off.y)).toBeCloseTo(0);
+    });
+
+    it("keeps the leader near the middle, however far the fight", () => {
+      for (let turn = 0; turn < 12; turn++) {
+        const a = (turn * Math.PI) / 6;
+        const crowd = [4, 6, 8].map((far) =>
+          beside(Math.cos(a) * far * 52, Math.sin(a) * far * 52),
+        );
+        const { across, up } = leaderIn(leanTowards(leader, crowd, view));
+        expect(Math.abs(across)).toBeLessThanOrEqual(LEAN_ROOM.across + 1e-9);
+        expect(Math.abs(up)).toBeLessThanOrEqual(LEAN_ROOM.up + 1e-9);
+      }
+    });
+
+    it("does not jump when somebody comes into reach", () => {
+      const out = leanTowards(leader, [beside(LEAN_REACH + 1, 0)], view);
+      const just = leanTowards(leader, [beside(LEAN_REACH - 1, 0)], view);
+      expect(Math.hypot(out.x - just.x, out.y - just.y)).toBeLessThan(2);
+    });
+
+    it("goes there slowly, and arrives", () => {
+      let lean = { x: 0, y: 0 };
+      const first = easeLean(lean, { x: 200, y: 0 }, 1 / 60);
+      expect(first.x).toBeGreaterThan(0);
+      expect(first.x).toBeLessThan(2);
+      for (let i = 0; i < 600; i++) lean = easeLean(lean, { x: 200, y: 0 }, 1 / 60);
+      expect(lean.x).toBeCloseTo(200, 0);
+    });
   });
 
   it("zooms in on a wheel turn up, out on a turn down, within its limits", () => {
