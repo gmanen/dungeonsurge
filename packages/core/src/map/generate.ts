@@ -585,8 +585,14 @@ function furnish(
     const furniture = slot.template.furniture;
     for (const { prop, at } of furniture ?? []) {
       const cell = cellOfHex({ q: room.centre.q + at.q, r: room.centre.r + at.r });
-      // Hung in the wall, or standing clear of the doorways.
-      if (!floor.has(cell) || (roomCells.has(cell) && !mouth.has(cell))) put(prop, cell);
+      if (cellDistance(cell, centre) > room.radius) {
+        // It hangs in the wall, unless a corridor starts there.
+        if (!floor.has(cell)) put(prop, cell);
+        continue;
+      }
+      // Clear of the doorways: a step aside when one is in its place.
+      const near = [cell, ...cellNeighbors(cell)];
+      near.some((c) => roomCells.has(c) && !mouth.has(c) && put(prop, c));
     }
     if (!furniture && rng.chance(biome.litRooms)) {
       const light = rng.pick(biome.lights);

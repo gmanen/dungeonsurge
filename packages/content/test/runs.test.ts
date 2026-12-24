@@ -144,7 +144,7 @@ describe("room templates", () => {
       (d) => (set(d).furniture[0].at = { ...set(d).furniture[1].at }),
       "two pieces of furniture at",
     );
-    fires((d) => (set(d).radius.min = 3), "radius.min and radius.max must be the same");
+    fires((d) => (set(d).radius.min = 1), "radius.min and radius.max must be the same");
   });
 
   it("a chest that can never appear is refused", () => {

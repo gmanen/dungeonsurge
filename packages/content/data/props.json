@@ -203,7 +203,7 @@
     "model": "pallet",
     "blocksMove": false,
     "blocksSight": false,
-    "interests": ["containers"],
+    "interests": ["curios"],
     "glyph": "\u2592",
     "color": "#b99a54"
   },
@@ -410,5 +410,31 @@
     },
     "glyph": "\u25a1",
     "color": "#ffd27a"
+  },
+  {
+    "id": "cook-fire",
+    "name": "cooking fire",
+    "description": "The pot is still warm. Whoever stirred it heard you coming.",
+    "model": "cook-fire",
+    "blocksMove": true,
+    "blocksSight": false,
+    "warm": true,
+    "light": {
+      "radius": 3
+    },
+    "interests": ["curios"],
+    "glyph": "\u2668",
+    "color": "#d9581c"
+  },
+  {
+    "id": "crate-stack",
+    "name": "stacked crates",
+    "description": "Piled up as a screen against prying eyes.",
+    "model": "crate-stack",
+    "blocksMove": true,
+    "blocksSight": false,
+    "interests": ["containers"],
+    "glyph": "\u25a3",
+    "color": "#9b6b3f"
   }
 ]

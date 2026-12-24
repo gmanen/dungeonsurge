@@ -24,6 +24,8 @@ import { BEAM_TURN } from "./turns.ts";
 const HOT = "vec3(2.7, 1.86, 1.24)";
 const AMBER = "vec3(0.95, 0.62, 0.43)";
 const FAINT = "vec3(0.16, 0.11, 0.09)";
+/** What embers make of all three. */
+const EMBERS = "vec3(0.98, 0.6, 0.42)";
 const PALE = "vec3(1.5, 1.6, 1.58)";
 /** In the dark: what faces the sky, and what does not. */
 const NIGHT_UP = "vec3(0.066, 0.059, 0.066)";
@@ -76,16 +78,24 @@ ${HOLE}
 /** The brightest lamp counts, not the sum: pools stay pools where they meet. */
 float dsLamp = 0.0;
 float dsFar = 0.0;
+/** How much of the light comes from embers. */
+float dsRed = 0.0;
 float dsMoon = 0.0;
 // There are lights to go through.
 #define RE_Direct
-void dsFire(const in float reach, const in float away, const in float facing, const in float shadow, const in float strength, const in float level) {
+void dsFire(const in float reach, const in float away, const in float facing, const in float shadow, const in float strength, const in float level, const in float red) {
   // A small pool on the floor, and on a wall no more than two or three blocks round the lamp.
   float near = max(0.0, 1.0 - away / (reach * mix(0.66, 0.74, level))) * (1.0 - 0.16 * level);
   float turned = smoothstep(-0.15, 0.75, facing);
-  dsLamp = max(dsLamp, near * (0.25 + 0.75 * turned) * shadow * strength);
+  float lamp = near * (0.25 + 0.75 * turned) * shadow * strength;
   float far = max(0.0, 1.0 - away / (reach * 2.1));
-  dsFar = max(dsFar, far * far * (0.35 + 0.65 * turned) * (0.45 + 0.55 * shadow) * strength);
+  float glow = far * far * (0.35 + 0.65 * turned) * (0.45 + 0.55 * shadow) * strength;
+  // The colour of whichever lamp is the brighter here, without a seam between them.
+  float ours = lamp + glow * 0.3 + 1e-4;
+  float theirs = dsLamp + dsFar * 0.3 + 1e-4;
+  dsRed = mix(dsRed, red, ours * ours / (ours * ours + theirs * theirs));
+  dsLamp = max(dsLamp, lamp);
+  dsFar = max(dsFar, glow);
 }
 `;
 
@@ -116,7 +126,7 @@ const LIGHTS =
       vec3 dsAloft = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
       float dsLevel = max(0.0, dot(dsForm, dsAloft));
       dsTo -= dsAloft * dot(dsTo, dsAloft) * 0.6 * dsLevel;
-      dsFire(dsReach, length(dsTo), dot(dsForm, directLight.direction), directLight.color.r, dsBurn, dsLevel);
+      dsFire(dsReach, length(dsTo), dot(dsForm, directLight.direction), directLight.color.r, dsBurn, dsLevel, 1.0 - smoothstep(0.17, 0.33, pointLight.color.g / max(pointLight.color.r, 1e-4)));
     }` +
   REST.join(CALL)
     .replace(
@@ -148,10 +158,11 @@ export function lampShader(shader: WebGLProgramParametersWithUniforms, shaft: Sh
     float dsSky = smoothstep(0.3, 0.5, dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)));
     // Pale things, bone and paper, would glare next to a flame or in the shaft.
     float dsGlare = smoothstep(0.14, 0.5, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)));
+    vec3 dsTint = mix(vec3(1.0), ${EMBERS}, dsRed);
     vec3 dsLight = mix(${NIGHT_SIDE}, ${NIGHT_UP}, dsSky);
-    dsLight += ${FAINT} * dsFar * 2.0;
-    dsLight = mix(dsLight, ${AMBER} * (0.62 + 0.75 * dsV), smoothstep(0.2 - dsW, 0.2 + dsW, dsV));
-    dsLight = mix(dsLight, ${HOT} * (0.7 + 0.45 * dsV) * (1.0 - 0.45 * dsGlare), smoothstep(0.5 - dsW, 0.5 + dsW, dsV));
+    dsLight += ${FAINT} * dsTint * dsFar * 2.0;
+    dsLight = mix(dsLight, ${AMBER} * dsTint * (0.62 + 0.75 * dsV), smoothstep(0.2 - dsW, 0.2 + dsW, dsV));
+    dsLight = mix(dsLight, ${HOT} * dsTint * (0.7 + 0.45 * dsV) * (1.0 - 0.45 * dsGlare), smoothstep(0.5 - dsW, 0.5 + dsW, dsV));
     if (uShaft.w > 0.0) {
       float dsIn = dsHole(vGround - uLean * vHigh - uShaft.xy);
       float dsPale = (1.0 - smoothstep(0.985, 1.015, dsIn)) * dsMoon;

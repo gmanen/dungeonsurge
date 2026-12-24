@@ -175,7 +175,7 @@ export const RoomTemplateSchema = z.strictObject({
    * Furniture placed by hand, in place of the biome's scattered props and
    * light: each piece at its offset from the room's middle. Such a room keeps
    * its whole outline. A piece one hex outside the room hangs in its wall. A
-   * piece in a doorway, or one that would block the way, is left out.
+   * piece in a doorway, or one that would block the way, stands a hex aside.
    */
   furniture: z
     .array(z.strictObject({ prop: Id, at: HexSchema }))

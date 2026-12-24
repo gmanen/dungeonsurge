@@ -134,6 +134,10 @@ export interface Flame {
   size: number;
   /** Behind glass: the model shows it burn, the scene adds only its light. */
   covered?: boolean;
+  /** Burnt down to red embers: little flame, a deep red light. */
+  embers?: boolean;
+  /** How far its light reaches, in hexes, where its size does not tell. */
+  reach?: number;
 }
 
 export interface PropModel {
