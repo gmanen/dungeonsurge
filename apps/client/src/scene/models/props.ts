@@ -700,7 +700,39 @@ function shrine(b: SceneryBuilder): void {
   candle(b, -0.22, 0.92, 0.17, 0.08);
 }
 
-/** Dressing on a wall's face: the wall's surface is at z = 0, the room towards +z. */
+/** Props so low that a lamp on the wall behind them hangs clear of them. */
+export const LOW_PROPS: ReadonlySet<string> = new Set([
+  "barrel",
+  "bench",
+  "bones",
+  "candles",
+  "chair",
+  "chest",
+  "crate",
+  "crate-stack",
+  "debris",
+  "fallen-beams",
+  "fallen-pillar",
+  "hoard",
+  "last-owner",
+  "left-packs",
+  "log-seat",
+  "mushrooms",
+  "pallet",
+  "papers",
+  "pew",
+  "rat-heap",
+  "rubble",
+  "rug",
+  "sack",
+  "spilled-coins",
+  "stool",
+  "table",
+  "urns",
+  "wood-pile",
+  "writing-desk",
+]);
+
 /** What sets out a long wall, its face at z = 0. */
 export const BAYS: Readonly<Record<string, PropModel>> = {
   pilaster: { build: (b) => void b.worn("pilaster") },
@@ -723,6 +755,7 @@ export const BAYS: Readonly<Record<string, PropModel>> = {
   },
 };
 
+/** Dressing on a wall's face: the wall's surface is at z = 0, the room towards +z. */
 export const WALL_DRESSING: Readonly<Record<string, PropModel>> = {
   "torn-banner": {
     // A torn banner.

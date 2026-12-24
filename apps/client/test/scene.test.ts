@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { describe, expect, it, vi } from "vitest";
-import { Euler, Vector3 } from "three";
+import { type BufferGeometry, Euler, Vector3 } from "three";
 import { readyBuilds, loadContent } from "@dungeonsurge/content";
 import {
   createRng,
@@ -65,6 +65,7 @@ import { DRESSING } from "../src/scene/models/dressing.ts";
 import { LITTER, WALL_TOPS, WALL_WEAR } from "../src/scene/models/wear.ts";
 import {
   FLOOR_DRESSING,
+  LOW_PROPS,
   PROP_MODELS,
   UNKNOWN_PROP,
   WALL_DRESSING,
@@ -499,6 +500,26 @@ describe("looks", () => {
     }
     for (const model of Object.values(DRESSING)) model?.build(b, 0);
     expect([...props.keys()].sort()).toEqual([...asked].sort());
+    // What a lamp hangs above does not reach up to it.
+    for (const name of LOW_PROPS) {
+      let top = 0;
+      const reach = (g: BufferGeometry, how?: { at?: readonly number[]; scale?: unknown }) => {
+        g.computeBoundingBox();
+        const scale = typeof how?.scale === "number" ? how.scale : 1;
+        top = Math.max(top, g.boundingBox!.max.y * scale + (how?.at?.[1] ?? 0));
+      };
+      const tape = {
+        add: (_: string, g: BufferGeometry, __: string, how?: object) => (reach(g, how), tape),
+        worn(part: string, how?: object) {
+          for (const [, g] of props.get(part) ?? []) reach(g, how);
+          return tape;
+        },
+      } as unknown as SceneryBuilder;
+      const model = PROP_MODELS[name];
+      expect(model, name).toBeDefined();
+      for (let i = 0; i < (model!.variants ?? 1); i++) model!.build(tape, i);
+      expect(top, name).toBeLessThan(1.4);
+    }
     for (const [name, parts] of props) {
       let triangles = 0;
       for (const [, g] of parts) {
