@@ -21,8 +21,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent.parent / "apps/client/public/characters/people.glb"
-ALONE = ("thessaly", "hale")
-MOODY = ("thessaly",)  # whose faces show more than one mood
+ALONE = ("thessaly", "corvin", "hale")
+MOODY = ("thessaly", "corvin")  # whose faces show more than one mood
 CREATURES = {"goblins": "goblin", "goblin-shieldbearer": "shieldbearer", "goblin-chief": "chief", "giant-rat": "rat", "cave-spider": "spider", "skeletons": "bones"}  # files of monsters, and the module that makes each
 KEPT = Path(tempfile.gettempdir()) / "dungeonsurge-kit"
 

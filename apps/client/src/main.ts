@@ -59,6 +59,14 @@ function contentWith(store: DraftStore): { content: Content; notes: string[] } {
   return { content: loadContent(), notes };
 }
 
+/** Character files are unpacked by the browser: one that can't do it shows simpler figures instead. */
+const oldBrowser = (): string[] =>
+  typeof DecompressionStream === "undefined"
+    ? [
+        "This browser is too old to show the new characters: you will see simpler ones. Update it (on an iPhone, iOS 16.4 or later) to see them.",
+      ]
+    : [];
+
 async function boot(root: HTMLElement, drafts: DraftStore): Promise<void> {
   let content: Content;
   let draftNotes: string[];
@@ -116,7 +124,7 @@ async function boot(root: HTMLElement, drafts: DraftStore): Promise<void> {
       root,
       model,
       library,
-      notes: [...draftNotes, ...notes],
+      notes: [...oldBrowser(), ...draftNotes, ...notes],
       edits: drafts.list().length,
       onChange: (next) => {
         model = next;

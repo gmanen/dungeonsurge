@@ -703,6 +703,7 @@
       "skin": "#ecc6a8",
       "eyes": "#50d0e0",
       "parts": {
+        "who": "corvin",
         "hair": "flowing",
         "face": "calm",
         "ears": "round",

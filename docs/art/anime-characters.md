@@ -596,6 +596,18 @@ grown another way, each in a file of its own. A fight downloads only the ones in
 - **A bow is alive** (`strung` in `gear.ts`): the string follows the fingers, the wood gives, the arrow lies on
   it. All archers have this, and it tells a player what is coming before the red line does.
 
+### What Corvin taught
+
+Magister Corvin (`tools/kit/corvin.py`) is the second person made like Thessaly, and differs from her in every large shape: wide where she is slim, grey and slate blue where she is plum and ochre, closed and symmetrical where she is slit and slanted, his hair and cape blown back.
+
+- **Feathers are tiles.** `feathers()` lays rows of large single feathers over a cloth that fell in Blender. The cloth is smoothed first, or feathers sink into its folds. Few and large: about 85 in six rows read as feathers at the game's distance, and small ones would only shimmer. Each comes to a long point, with one torn step in each edge; blunt ones look like leaves.
+- **Two round studs on a chest are a pair of eyes.** Fasten a cape with lozenges, or with something on one side only.
+- **Hair swept back** runs from the hairline over the head at a height that sinks towards the sides. Led over the crown, the side locks pile up into a crest.
+- **Under a closed robe there are no thighs.** A stride pushes them through. Leave out what nobody sees; the robe's back goes with the shin, its front with the thigh.
+- **Age** is a few strokes: a hollow under the cheekbone, a line from nose to mouth, one under each eye, heavy brows. Dark brows with grey hair keep the look readable from afar. A beard is a thin raised band along the jaw with a longer tuft on the chin: painted on the face it looked like a shadow.
+
+His earlier look is still in the data: take `"who": "corvin"` out of `wizard-storm` in `presets.json` and he wears the shared parts again.
+
 ### Small files
 
 Character files travel squeezed: `tools/kit/squeeze.py` packs them when they are built (`pack.py` and `pack-character.py` call it), and `scene/models/squeezed.ts` unpacks them in the browser before anything reads them. Nine tenths of a file was mesh numbers; written as steps from one point to the next and deflated, all files together went from 40.2 to 9.3 MB. Points move by at most 0.025 mm. No other tool can open a squeezed file: take it apart with `unsqueeze`, or build it with `container(gltf, bytes(out))` alone in `pack.py`.

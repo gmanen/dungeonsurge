@@ -34,6 +34,19 @@ EYES = {
         lashes=[[(196, -74), (226, -100), (248, -112)], [(150, -112), (174, -140), (194, -154)], [(236, 92), (286, 108), (330, 142)]],
         shut=([(-250, -30), (-110, -66), (60, -68), (200, -38), (300, 0)], [8, 28, 32, 26, 4]),
     ),
+    # Narrow and sharp, its outer corner high, under a heavy brow.
+    "hawk": dict(
+        size=0.0228,
+        tall=1.12,
+        lash=[(-292, -52), (-214, 18), (-104, 66), (20, 88), (150, 98), (262, 96), (372, 92), (258, 52), (140, 50), (10, 42), (-104, 20), (-214, -26)],
+        white=[(-250, -46), (-206, -72), (-130, -100), (-30, -114), (90, -104), (178, -62), (236, 8), (246, 60), (110, 62), (-110, 30)],
+        iris=(6, -14, 112, 126),
+        side=([(246, 60), (238, 14), (200, -36), (150, -74)], [26, 16, 9, 2]),
+        under=([(-170, -98), (-40, -126), (90, -116)], [2, 9, 2]),
+        fold=([(-170, 86), (-60, 128), (70, 146), (240, 138)], [3, 11, 11, 2]),
+        brow=([(-300, 96), (-120, 190), (110, 262), (356, 214)], [58, 88, 66, 5]),
+        shut=([(-280, -48), (-120, -72), (60, -64), (210, -26), (330, 26)], [8, 22, 26, 20, 3]),
+    ),
 }
 # What a face can show besides its everyday look. `lid`: how far the upper lid comes down, `rise` the lower one up;
 # `brows` as in FACES; `squeeze`: which eye is pressed shut, 1 her left, -1 her right.
@@ -45,6 +58,7 @@ MOODS = {
 FACES = {
     "hale": dict(x=0.0380, y=0.0940, w=0.0370, up=0.0126, low=0.0106, tilt=0.0016, iris=0.0122, lash=0.0040, brow=(0.1180, 0.0040, 0.0050), mouth="firm"),
     "thessaly": dict(x=0.0385, y=0.0945, eyes="sleepy", mouth="still", nose="drawn", brows=(34, 26, -6), smirk=0.0022, blush=0.1),
+    "corvin": dict(x=0.0375, y=0.0945, eyes="hawk", mouth="still", nose="drawn", brows=(0, 26, -4), smirk=0.0040, wide=1.45, blush=0.0, lines="worn"),
     # eye: centre x, height above the chin, width, opening above and below its middle, tilt of the outer corner
     "calm": dict(x=0.0385, y=0.0945, w=0.0375, up=0.0142, low=0.0125, tilt=0.0014, iris=0.0132, lash=0.0036, brow=(0.1235, 0.0030, 0.0032), mouth="calm"),
     "bright": dict(x=0.0390, y=0.0940, w=0.0400, up=0.0172, low=0.0140, tilt=0.0004, iris=0.0148, lash=0.0042, brow=(0.1290, 0.0010, 0.0024), mouth="smile", blush=0.32),
@@ -219,6 +233,13 @@ def paint(look, shut=False, mood=None):
         # One pen stroke down the far side of the tip, and a wedge of shade beside it.
         c.lay(c.shape([(0.0012, 0.0760), (0.0050, 0.0640), (0.0030, 0.0606), (0.0002, 0.0600), (0.0016, 0.0650)]), (168, 168, 168), SKIN, 0.75)
         c.lay(c.shape(stroke([(-0.0030, 0.0606), (0.0004, 0.0594), (0.0036, 0.0612)], [0.0002, 0.0013, 0.0003])), (84, 84, 84), SKIN)
+    if f.get("lines") == "worn":
+        # Fifty years: hollow cheeks in flat shade, a stroke from the nose, one under each eye, one on the brow.
+        for m in (-1, 1):
+            c.lay(c.shape([(m * 0.0740, 0.0760), (m * 0.0600, 0.0640), (m * 0.0490, 0.0480), (m * 0.0620, 0.0590)]), (168, 168, 168), SKIN, 0.55)
+            c.lay(c.shape(stroke([(m * 0.0125, 0.0600), (m * 0.0190, 0.0530), (m * 0.0205, 0.0440)], [0.0002, 0.0011, 0.0002])), (112, 112, 112), SKIN, 0.9)
+            c.lay(c.shape(stroke([(m * 0.0230, 0.0770), (m * 0.0340, 0.0735), (m * 0.0450, 0.0760)], [0.0002, 0.0009, 0.0002])), (128, 128, 128), SKIN, 0.8)
+        c.lay(c.shape(stroke([(0.0060, 0.1130), (0.0052, 0.1200), (0.0068, 0.1270)], [0.0002, 0.0011, 0.0002])), (112, 112, 112), SKIN, 0.8)
     line, corner = (84, 84, 84), 0.0165
     if f["mouth"] == "smile":
         m = [(-corner * 0.72, 0.0407), (-corner * 0.35, 0.0377), (corner * 0.35, 0.0377), (corner * 0.72, 0.0407)]
@@ -246,7 +267,7 @@ def paint(look, shut=False, mood=None):
     elif f["mouth"] == "still":
         # Two short strokes that hardly bend and barely touch, and the shade under the lower lip.
         for m in (-1, 1):
-            c.lay(c.shape(stroke([(m * 0.0102, 0.0374 + (f.get("smirk", 0) if m > 0 else 0)), (m * 0.0050, 0.0383), (0.0, 0.0376)], [0.0004, 0.0014, 0.0007])), (74, 74, 74), SKIN)
+            c.lay(c.shape(stroke([(m * 0.0102 * f.get("wide", 1), 0.0374 + (f.get("smirk", 0) if m > 0 else 0)), (m * 0.0050 * f.get("wide", 1), 0.0383), (0.0, 0.0376)], [0.0004, 0.0014, 0.0007])), (74, 74, 74), SKIN)
         c.lay(c.shape(stroke([(-0.0042, 0.0312), (0, 0.0308), (0.0042, 0.0312)], [0.0002, 0.0010, 0.0002])), (150, 150, 150), SKIN, 0.6)
     elif f["mouth"] == "firm":
         c.lay(c.shape(stroke([(-corner * 0.8, 0.0377), (-0.003, 0.0369), (0.006, 0.0374), (corner * 0.86, 0.0403)], [0.0007, 0.0014, 0.0013, 0.0006])), (70, 70, 70), SKIN)
