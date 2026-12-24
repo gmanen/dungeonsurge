@@ -50,8 +50,19 @@ Each step hides the faults of the one after it, so go in this order.
 ## Stone (`look/carve.ts`, `scene/masonry.ts`, `scene/dungeon.ts`)
 
 - Carve the height first and paint from it, then bake: `node look/bake.mjs slabs`.
+  Look at any floor in any room with `/look/?scene=<room id>&floor=cobbles`.
 - Stone colours are nearly neutral; the lamp makes them gold.
 - About one slab in five is broken. A crack never crosses a joint.
+- There are three floors, and a room names its own (`floor` in `rooms.json`).
+  Slabs: halls and corridors, laid with care. Cobbles: where people worked and
+  walked. Broken slabs with earth: where monsters moved in or nobody came back.
+- A floor must stay quieter than who stands on it. Keep joints narrow and the earth
+  in them close to the stone's tone: wide dark joints turn small stones into a net.
+- Earth covers stone along one clean, wandering line. Decide it from the slow
+  shape of the ground, never from the fine grain, or it speckles like mould.
+- Where two floors meet, the later one runs out over the other by its own
+  height, so its last stones lie among the others and no seam shows.
+- What looks the same each time it is seen, like a grate, comes once in a room.
 - A zigzag of wall hexes is built as one straight wall. The rules still count
   in hexes, so check people at walls and in corners after changing it.
 

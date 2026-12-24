@@ -30,7 +30,17 @@ import {
   WebGLRenderTarget,
 } from "three";
 import { SURFACES, type SurfaceKind } from "../src/scene/surfaces.ts";
-import { FLOOR_CELLS, FLOOR_RUIN, FLOOR_SEED, FLOOR_SLABS } from "../src/scene/textures.ts";
+import {
+  BROKEN_RUIN,
+  BROKEN_SEED,
+  FLOOR_CELLS,
+  FLOOR_RUIN,
+  FLOOR_SEED,
+  FLOOR_SLABS,
+  laySlabs,
+} from "../src/scene/textures.ts";
+
+const BROKEN_SLABS = laySlabs(BROKEN_SEED);
 
 /** How steep the relief is drawn. */
 const STEEP: Record<SurfaceKind, number> = {
@@ -41,6 +51,8 @@ const STEEP: Record<SurfaceKind, number> = {
   iron: 0.007,
   grain: 0.011,
   cloth: 0.01,
+  cobbles: 0.016,
+  broken: 0.018,
 };
 
 const VERTEX = /* glsl */ `
@@ -114,7 +126,7 @@ float ramp(float a, float b, float x) { return clamp((x - a) / (b - a), 0.0, 1.0
 const CARVE = /* glsl */ `
 layout(location = 0) out vec4 height;
 layout(location = 1) out vec4 what;
-uniform vec4 laid[${FLOOR_SLABS.length}]; // every slab: x, y, wide, deep, in cells
+uniform vec4 laid[LAID]; // every slab: x, y, wide, deep, in cells
 uniform vec3 ruin; // shares: whole, split, in three
 
 /** The skin of split and weathered stone: swells, scars, pits, grit. */
@@ -135,8 +147,8 @@ float skin(vec2 uv, int n, int seed) {
   return 0.06 + swell * 0.42 + flake * 0.46 + grit * 0.04 - pits * 0.05 - pores * 0.02 - scratch * 0.04;
 }
 
-void slabs() {
-  int seed = ${FLOOR_SEED};
+/** Laid slabs; or, given up, ones that have sunk and broken, with earth washed in over them. */
+void slabs(int seed, bool givenUp) {
   float n = ${FLOOR_CELLS}.0;
   vec2 w = at + (vec2(fbm(at, 16, seed + 40, 3), fbm(at, 16, seed + 50, 3)) - 0.5) * 0.012;
   // No edge is straight for long, and none runs quite like the next.
@@ -144,7 +156,7 @@ void slabs() {
   int slab = 0;
   vec2 p = vec2(0.0);
   vec2 size = vec2(1.0);
-  for (int i = 0; i < ${FLOOR_SLABS.length}; i++) {
+  for (int i = 0; i < LAID; i++) {
     vec2 d = mod(w * n - laid[i].xy, n);
     if (d.x < laid[i].z && d.y < laid[i].w) { slab = i; p = d / n; size = laid[i].zw / n; }
   }
@@ -237,13 +249,96 @@ void slabs() {
   float moss = ramp(0.68, 0.76, damp + (fbm(at, 70, seed + 131, 3) - 0.5) * 0.34) * (1.0 - smoothstep(0.0, 0.008, inside + (worn - 0.6) * 0.012));
   earth += moss * (0.2 + 0.3 * noise(at, ivec2(420), seed + 132));
   float in_ = smoothstep(-0.0004, 0.0012, inside);
+  float ground = gravel.z;
+  if (givenUp) {
+    // Some slabs were taken away, others have gone down; earth lies in drifts.
+    if (hash(me, seed + 160) < 0.13) top = 0.0;
+    top -= 0.16 * hash(me, seed + 161);
+    float drift = ramp(0.46, 0.68, fbm(at, 4, seed + 150, 4));
+    float soil = 0.22 + drift * 0.46 + (fbm(at, 13, seed + 155, 5) - 0.4) * 0.3;
+    earth = soil + (gravel.z > 0.8 ? smoothstep(0.0, 0.35, gravel.x) * 0.07 : 0.0) + fbm(at, 60, seed + 121, 3) * 0.06;
+    // Small stones broken off, lying about in it.
+    vec3 chip = cells(at + (vec2(worn) - 0.4) * 0.006, ivec2(52), seed + 170);
+    float lies = step(0.8, chip.z) * smoothstep(0.06, 0.2, chip.x);
+    earth += lies * (0.1 + 0.1 * hash(ivec2(int(chip.z * 9999.0), 1), seed));
+    float laidAt = mix(0.36, top - (face - 0.5) * 0.12, shoulder);
+    float over = smoothstep(-0.015, 0.03, laidAt - soil);
+    in_ *= over;
+    crack *= over;
+    inside = mix(-0.01, inside, over);
+    ground = 0.25 + 0.75 * fbm(at, 9, seed + 180, 4) + lies * 0.7;
+  }
   height = vec4(mix(earth, max(earth, mix(0.36, top, shoulder)), in_), 0.0, 0.0, 1.0);
   what = vec4(in_ * (1.0 - moss), hue, mix(tone, shade, 0.3), raw * 0.5 + crack * 0.0);
   // Each slab is drawn round with a line that swells and thins.
   float pen = 0.0007 + 0.001 * noise(at, ivec2(24), seed + 140);
   height.y = max(crack, 1.0 - smoothstep(pen * 0.6, pen * 1.4, abs(inside - 0.0008)));
   height.z = moss;
-  height.w = in_ > 0.5 ? 0.0 : gravel.z;
+  height.w = in_ > 0.5 ? 0.0 : ground;
+}
+
+float big(ivec2 c, int seed) { return pow(hash(c, seed + 3), 2.0) * 0.42; }
+
+/** Small stones set close, their heads trodden round and smooth; here and there one is gone. */
+void cobbles() {
+  int seed = 1300;
+  ivec2 n = ivec2(22, 26);
+  vec2 w = at + (vec2(fbm(at, 12, seed + 40, 3), fbm(at, 12, seed + 50, 3)) - 0.5) * 0.02;
+  vec2 x = w * vec2(n);
+  ivec2 i = ivec2(floor(x));
+  vec2 f = fract(x);
+  // Set in rows, every other one half a stone along, none of them quite in line.
+  vec2 to = vec2(0.0);
+  ivec2 mine = ivec2(0);
+  float near = 99.0;
+  float least = 99.0;
+  float edge = 99.0;
+  for (int pass = 0; pass < 2; pass++)
+    for (int b = -2; b <= 2; b++) for (int a = -2; a <= 2; a++) {
+      ivec2 c = wrap(i + ivec2(a, b), n);
+      vec2 r = vec2(a, b) + 0.5 + vec2((c.y & 1) == 0 ? 0.25 : -0.25, 0.0)
+        + (vec2(hash(c, seed), hash(c, seed + 1)) - 0.5) * vec2(0.5, 0.42) - f;
+      if (pass == 0) {
+        // Large ones take room from their neighbours.
+        float d = dot(r, r) - big(c, seed);
+        if (d < least) { least = d; near = dot(r, r); to = r; mine = c; }
+      } else {
+        vec2 away = r - to;
+        float far = length(away);
+        if (far > 0.01) edge = min(edge, dot(to, away / far) + (far * far + big(mine, seed) - big(c, seed)) / (2.0 * far));
+      }
+    }
+  float tone = hash(mine, seed + 5);
+  float worn = fbm(at, 56, seed + 10, 3);
+  // Corners rounded off: no stone reaches far from its middle.
+  float reach = 0.56 + 0.1 * hash(mine, seed + 6) + big(mine, seed) * 0.6;
+  float inside = (min(edge, (reach - sqrt(near)) * 0.8) - 0.012) / 26.0 - max(0.0, worn - 0.45) * 0.002;
+  float face = skin(at + vec2(hash(mine, seed + 7), hash(mine, seed + 8)), 6, seed + 100);
+  vec2 tip = vec2(hash(mine, seed + 21), hash(mine, seed + 22)) - 0.5;
+  float round_ = clamp(inside / 0.009, 0.0, 1.0);
+  float shoulder = sqrt(round_ * (2.0 - round_));
+  // Feet have worn a lower way through the middle of it.
+  float trodden = fbm(at, 3, seed + 25, 3);
+  float top = 0.7 + tone * 0.18 + dot(to, tip) * 0.16 + (face - 0.5) * 0.16 - ramp(0.45, 0.7, trodden) * 0.12;
+  if (hash(mine, seed + 26) < 0.035) top = 0.1;
+  vec3 gravel = cells(at, ivec2(150), seed + 120);
+  float earth = 0.16 + fbm(at, 60, seed + 121, 3) * 0.16 + (gravel.z > 0.62 ? smoothstep(0.0, 0.35, gravel.x) * 0.15 : 0.0);
+  // In places mud has filled the joints to the brim.
+  float soil = 0.42 + ramp(0.42, 0.68, fbm(at, 5, seed + 28, 4)) * 0.26 + (fbm(at, 16, seed + 29, 4) - 0.5) * 0.2;
+  earth = max(earth * 0.8, soil);
+  float damp = fbm(at, 5, seed + 130, 4);
+  float moss = ramp(0.6, 0.7, damp + (fbm(at, 70, seed + 131, 3) - 0.5) * 0.34) * (1.0 - smoothstep(0.0, 0.005, inside));
+  earth += moss * (0.12 + 0.25 * noise(at, ivec2(420), seed + 132));
+  float stone = mix(0.42, top, shoulder);
+  float in_ = smoothstep(-0.0004, 0.001, inside) * smoothstep(-0.01, 0.03, mix(0.42, top - (face - 0.5) * 0.12, shoulder) - soil);
+  height = vec4(mix(earth, max(earth, stone), in_), 0.0, 0.0, 1.0);
+  // Neighbours were cut from one block, more often than not.
+  float hue = noise(at, ivec2(7), seed + 9) * 0.75 + hash(mine, seed + 9) * 0.25;
+  what = vec4(in_ * (1.0 - moss), hue, tone * 0.8, 0.0);
+  float pen = 0.0006 + 0.0008 * noise(at, ivec2(24), seed + 140);
+  height.y = (1.0 - smoothstep(pen * 0.6, pen * 1.4, abs(inside - 0.0007))) * in_ * (0.25 + 0.6 * noise(at, ivec2(9), seed + 141));
+  height.z = moss;
+  height.w = in_ > 0.5 ? 0.0 : 1.2 + 0.8 * fbm(at, 9, seed + 180, 4);
 }
 
 void rock() {
@@ -337,7 +432,9 @@ void cloth() {
 }
 
 void main() {
-  if (kind == 0) slabs();
+  if (kind == 0) slabs(${FLOOR_SEED}, false);
+  else if (kind == 7) cobbles();
+  else if (kind == 8) slabs(${BROKEN_SEED}, true);
   else if (kind == 1) rock();
   else if (kind == 2) rubble();
   else if (kind == 3) timber();
@@ -456,6 +553,7 @@ function carve(kind: SurfaceKind): { color: HTMLCanvasElement; relief: HTMLCanva
     renderer.setRenderTarget(target);
     renderer.render(scene, camera);
   };
+  const [laid, ruin] = kind === "broken" ? [BROKEN_SLABS, BROKEN_RUIN] : [FLOOR_SLABS, FLOOR_RUIN];
   const carved = new WebGLRenderTarget(size, size, {
     count: 2,
     type: FloatType,
@@ -466,9 +564,9 @@ function carve(kind: SurfaceKind): { color: HTMLCanvasElement; relief: HTMLCanva
     minFilter: LinearMipmapLinearFilter,
     generateMipmaps: true,
   });
-  draw(carved, CARVE, {
-    laid: FLOOR_SLABS.map((s) => new Vector4(...s)),
-    ruin: new Vector3(FLOOR_RUIN.whole, FLOOR_RUIN.split, FLOOR_RUIN.three),
+  draw(carved, `#define LAID ${laid.length}\n${CARVE}`, {
+    laid: laid.map((s) => new Vector4(...s)),
+    ruin: new Vector3(ruin.whole, ruin.split, ruin.three),
   });
   const done = new WebGLRenderTarget(size, size, { count: 2, depthBuffer: false });
   draw(done, PAINT, {

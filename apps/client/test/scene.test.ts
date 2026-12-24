@@ -4,10 +4,10 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Euler, Vector3 } from "three";
 import { readyBuilds, loadContent } from "@dungeonsurge/content";
-import { createRng, hexKey, type Hex } from "@dungeonsurge/core";
+import { createRng, generateDungeon, hexKey, type Hex } from "@dungeonsurge/core";
 import { hexToPixel, pixelToHex } from "../src/layout.ts";
 import { characterFigure, jobColors, monsterFigure } from "../src/scene/appearance.ts";
-import { isLowWall, WALL_HEIGHT, wallMount } from "../src/scene/dungeon.ts";
+import { drains, isLowWall, WALL_HEIGHT, wallMount } from "../src/scene/dungeon.ts";
 import { BODY_NAMES } from "../src/scene/figure.ts";
 import { ACTIVITIES, activityOf, FRAME, limb, type Activity } from "../src/scene/idles.ts";
 import { createFrameList } from "../src/scene/frames.ts";
@@ -178,6 +178,31 @@ describe("the floor's slabs", () => {
     for (let i = 0; i < 400; i++) if (floorSlab(i * 1.37, i * 0.91).whole) whole++;
     expect(whole).toBeGreaterThan(200);
     expect(whole).toBeLessThan(370);
+  });
+});
+
+describe("drains in the floor", () => {
+  it("are one to a room at most, on slabs, and never two in sight", () => {
+    const content = loadContent();
+    let all = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const { map } = generateDungeon(content, "upper-warrens", createRng(seed));
+      const rooms = Object.values(map.rooms).map((r) => ({
+        hexes: r.hexes,
+        floor: content.rooms.find((t) => t.id === r.template)?.floor,
+      }));
+      const found = drains(new Set(map.floor), rooms);
+      all += found.length;
+      const lies = found.map((d) => hexKey(pixelToHex(d.x, d.z, 1)));
+      for (const room of rooms) {
+        const here = lies.filter((key) => room.hexes.includes(key)).length;
+        expect(here).toBeLessThanOrEqual(room.floor && room.floor !== "slabs" ? 0 : 1);
+      }
+      for (const [i, a] of found.entries())
+        for (const b of found.slice(i + 1))
+          expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(14);
+    }
+    expect(all).toBeGreaterThan(12);
   });
 });
 

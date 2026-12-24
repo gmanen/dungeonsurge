@@ -8,7 +8,7 @@ import { hexKey, hexToWorld, type Hex, type HexKey } from "@dungeonsurge/core";
 import { slide } from "../../../packages/core/src/combat/arena.ts";
 import { hexToPixel } from "../src/layout.ts";
 import { characterFigure } from "../src/scene/appearance.ts";
-import { rockAround, type PropPlacement } from "../src/scene/dungeon.ts";
+import { rockAround, type FloorKind, type PropPlacement } from "../src/scene/dungeon.ts";
 import { WORLD_HEX } from "../src/scene/iso.ts";
 import { createStage } from "../src/scene/stage.ts";
 
@@ -134,6 +134,13 @@ document.body.append(stage.canvas);
 const place = stage.buildPlace(floor, rockAround(floor), {
   floorColor: color(biome.floorColor),
   wallColor: color(biome.wallColor),
+  // `?floor=cobbles`: any floor for any room.
+  rooms: [
+    {
+      hexes: [...floor],
+      floor: (query.get("floor") as FloorKind | null) ?? template?.floor,
+    },
+  ],
 });
 const built = performance.now();
 place.setProps(props);

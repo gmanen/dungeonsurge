@@ -102,6 +102,10 @@ export function createWorldView(
     {
       floorColor: colorNumber(biome?.floorColor, THEME.floor),
       wallColor: colorNumber(biome?.wallColor, THEME.wall),
+      rooms: Object.values(map.rooms).map((r) => ({
+        hexes: r.hexes,
+        floor: index.rooms.get(r.template)?.floor,
+      })),
     },
     new Set(hung),
   );
