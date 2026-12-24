@@ -8,7 +8,7 @@ import { loadContent, readyBuilds } from "@dungeonsurge/content";
 import { hexKey, hexToWorld, type Hex, type HexKey } from "@dungeonsurge/core";
 import { slide } from "../../../packages/core/src/combat/arena.ts";
 import { hexToPixel } from "../src/layout.ts";
-import { characterFigure } from "../src/scene/appearance.ts";
+import { characterFigure, monsterFigure } from "../src/scene/appearance.ts";
 import { rockAround, type PropPlacement } from "../src/scene/dungeon.ts";
 import { WORLD_HEX } from "../src/scene/iso.ts";
 import { createStage } from "../src/scene/stage.ts";
@@ -127,7 +127,7 @@ if (archive) {
   const chest = hexToPixel({ q: 2, r: -2 }, 1);
   stage.onFrame(() => stage.shaft([chest.x, chest.y], asked("hole", 1.25)));
 }
-// `?party=1`: people in the archive, by `&names=<ready-made build>,...` or the first four; `?party=2`: as close to the walls and corners as the rules let them.
+// `?party=1`: people in the archive, by `&names=<ready-made build>,...` or the first four, or `&monsters=<id>,...`; `?party=2`: as close to the walls and corners as the rules let them.
 const PEOPLE: Record<
   string,
   ReadonlyArray<readonly [q: number, r: number, x: number, y: number, angle: number]>
@@ -147,6 +147,7 @@ const PEOPLE: Record<
 };
 const arena = { floor: [...floor] };
 const names = query.get("names")?.split(",");
+const monsters = query.get("monsters")?.split(",") ?? [];
 const builds = names
   ? names.flatMap((name) => readyBuilds(content).filter((b) => b.id === name))
   : readyBuilds(content);
@@ -156,7 +157,11 @@ const people = (archive ? (PEOPLE[query.get("party") ?? ""] ?? []) : []).map(
     let p = hexToWorld({ q, r });
     for (let step = 0; step < 40; step++)
       p = slide(arena, p, { x: p.x + x / 40, y: p.y + y / 40 }, content.combat.bodyRadius);
-    return { spec: characterFigure(content, builds[i]!), p, angle };
+    const monster = monsters[i];
+    const spec = monster
+      ? monsterFigure(content, monster, false)
+      : characterFigure(content, builds[i]!);
+    return { spec, p, angle };
   },
 );
 stage.onFrame(() =>

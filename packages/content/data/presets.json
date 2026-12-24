@@ -58,7 +58,13 @@
       "hairColor": "#d9bd80",
       "skin": "#f6d3b8",
       "eyes": "#3f78c8",
-      "parts": { "hair": "bob", "face": "bright", "ears": "round" }
+      "parts": {
+        "hair": "bob",
+        "face": "bright",
+        "ears": "round",
+        "legs": "#484d55",
+        "boots": "#46332a"
+      }
     },
     "level": 12,
     "jobs": ["adventurer", "acolyte"],
@@ -101,7 +107,13 @@
       "hairColor": "#7c3d2a",
       "skin": "#f0c8a4",
       "eyes": "#c87a20",
-      "parts": { "hair": "tousled", "face": "calm", "ears": "round" }
+      "parts": {
+        "hair": "tousled",
+        "face": "calm",
+        "ears": "round",
+        "legs": "#3f3d42",
+        "boots": "#46332a"
+      }
     },
     "level": 12,
     "jobs": ["adventurer", "mage"],
@@ -144,7 +156,13 @@
       "hairColor": "#4a6158",
       "skin": "#e9bd98",
       "eyes": "#b05ac0",
-      "parts": { "hair": "spiky", "face": "bright", "ears": "pointed" }
+      "parts": {
+        "hair": "spiky",
+        "face": "bright",
+        "ears": "pointed",
+        "legs": "#4f4e38",
+        "boots": "#302824"
+      }
     },
     "level": 12,
     "jobs": ["adventurer", "thief"],
@@ -185,10 +203,16 @@
     "description": "Spear reach: strikes over an ally's shoulder and shoves enemies back.",
     "appearance": {
       "hair": "ponytail",
-      "hairColor": "#cdc6ba",
+      "hairColor": "#b3a68e",
       "skin": "#f3cdb0",
       "eyes": "#8a4ac0",
-      "parts": { "hair": "ponytail", "face": "calm", "ears": "round" }
+      "parts": {
+        "hair": "ponytail",
+        "face": "calm",
+        "ears": "round",
+        "legs": "#4b3a30",
+        "boots": "#302824"
+      }
     },
     "level": 12,
     "jobs": ["adventurer", "warrior"],
@@ -239,7 +263,9 @@
       "parts": {
         "hair": "tousled",
         "face": "calm",
-        "ears": "round"
+        "ears": "round",
+        "legs": "#3f3d42",
+        "boots": "#46332a"
       }
     },
     "level": 12,
@@ -283,7 +309,13 @@
       "hairColor": "#4a3426",
       "skin": "#8c5a3c",
       "eyes": "#4a7a50",
-      "parts": { "hair": "spiky", "face": "calm", "ears": "round" }
+      "parts": {
+        "hair": "spiky",
+        "face": "calm",
+        "ears": "round",
+        "legs": "#4f4e38",
+        "boots": "#46332a"
+      }
     },
     "level": 12,
     "jobs": ["adventurer", "acolyte"],
@@ -381,7 +413,13 @@
       "hairColor": "#8f5a30",
       "skin": "#e2ac80",
       "eyes": "#5a9a3c",
-      "parts": { "hair": "tousled", "face": "bright", "ears": "round" }
+      "parts": {
+        "hair": "tousled",
+        "face": "bright",
+        "ears": "round",
+        "legs": "#4b3a30",
+        "boots": "#302824"
+      }
     },
     "level": 12,
     "jobs": ["adventurer", "thief"],
@@ -427,7 +465,9 @@
       "parts": {
         "hair": "tousled",
         "face": "stern",
-        "ears": "round"
+        "ears": "round",
+        "legs": "#3f3d42",
+        "boots": "#46332a"
       }
     },
     "level": 20,
@@ -485,7 +525,13 @@
       "hairColor": "#5e2a32",
       "skin": "#f4d0b4",
       "eyes": "#c03a4a",
-      "parts": { "hair": "flowing", "face": "stern", "ears": "round" }
+      "parts": {
+        "hair": "flowing",
+        "face": "stern",
+        "ears": "round",
+        "legs": "#4b3a30",
+        "boots": "#302824"
+      }
     },
     "level": 20,
     "jobs": ["adventurer", "warrior", "knight"],
@@ -536,7 +582,13 @@
       "hairColor": "#343b4c",
       "skin": "#b87c54",
       "eyes": "#d0a030",
-      "parts": { "hair": "spiky", "face": "stern", "ears": "round" }
+      "parts": {
+        "hair": "spiky",
+        "face": "stern",
+        "ears": "round",
+        "legs": "#484d55",
+        "boots": "#46332a"
+      }
     },
     "level": 20,
     "jobs": ["adventurer", "warrior", "master-at-arms"],
@@ -587,10 +639,16 @@
     "description": "Healer: the strongest heals and blessings, with spirit on every piece of gear.",
     "appearance": {
       "hair": "bun",
-      "hairColor": "#b5ad9f",
+      "hairColor": "#a0957f",
       "skin": "#d8a07c",
       "eyes": "#6a8ac0",
-      "parts": { "hair": "ponytail", "face": "calm", "ears": "round" }
+      "parts": {
+        "hair": "ponytail",
+        "face": "calm",
+        "ears": "round",
+        "legs": "#4b3a30",
+        "boots": "#46332a"
+      }
     },
     "level": 20,
     "jobs": ["adventurer", "acolyte", "priest"],
@@ -644,7 +702,13 @@
       "hairColor": "#4b4459",
       "skin": "#ecc6a8",
       "eyes": "#50d0e0",
-      "parts": { "hair": "flowing", "face": "calm", "ears": "pointed" }
+      "parts": {
+        "hair": "flowing",
+        "face": "calm",
+        "ears": "round",
+        "legs": "#3f3d42",
+        "boots": "#302824"
+      }
     },
     "level": 20,
     "jobs": ["adventurer", "mage", "wizard"],
@@ -698,7 +762,13 @@
       "hairColor": "#26242e",
       "skin": "#e8c4ac",
       "eyes": "#c02848",
-      "parts": { "hair": "bob", "face": "stern", "ears": "pointed" }
+      "parts": {
+        "hair": "bob",
+        "face": "stern",
+        "ears": "round",
+        "legs": "#484d55",
+        "boots": "#302824"
+      }
     },
     "level": 20,
     "jobs": ["adventurer", "thief", "assassin"],

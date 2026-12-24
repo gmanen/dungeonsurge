@@ -28,7 +28,12 @@ export interface KitLook {
   /** The fine version of the armour, worn from the rarities the data marks. */
   fine: boolean;
   /** What the dyes of the parts stand for. */
-  colors: Readonly<Record<"skin" | "hair" | "eyes" | "main" | "trim", string>>;
+  colors: Readonly<
+    Record<"skin" | "hair" | "eyes" | "main" | "trim", string> & {
+      legs?: string | undefined;
+      boots?: string | undefined;
+    }
+  >;
 }
 
 /** The names in the file of the parts a look shows. */
@@ -105,6 +110,11 @@ const rgb = (color: string): Rgb =>
 const FULL = 200;
 /** How much of the alpha says "metal": more would cut holes. */
 export const METAL = 0.4;
+/** Trousers and boots, for looks that name no colour for theirs. */
+const LEGS = "#5a5049";
+const BOOTS = "#46332a";
+/** Outfits have two dyes more than a mask has colours: they are where two of its colours meet, both at least this much. */
+const PAIR = 160;
 /** Shadows lean to violet, as the scene's do. */
 const LEAN: Rgb = [1.05, 1.22, 0.92];
 /** Those on skin stay red, as the shader's do (cel.ts). */
@@ -133,8 +143,8 @@ export function dye(material: MeshStandardMaterial, look: KitLook): void {
   const { data } = image;
 
   // Every shade of every dye, worked out once.
-  const ramps = dyes.map((name) => {
-    const color = rgb(look.colors[name]);
+  const rampOf = (name: keyof KitLook["colors"]): Uint8ClampedArray => {
+    const color = rgb(look.colors[name] ?? (name === "legs" ? LEGS : BOOTS));
     const lean = name === "skin" ? SKIN_LEAN : LEAN;
     const ramp = new Uint8ClampedArray(256 * 3);
     for (let v = 0; v < 256; v++)
@@ -146,11 +156,21 @@ export function dye(material: MeshStandardMaterial, look: KitLook): void {
             : full + (255 - full) * ((v - FULL) / (255 - FULL)) * 0.8;
       }
     return ramp;
-  });
+  };
+  const ramps = dyes.map(rampOf);
+  const legs = dyes.includes("main") ? rampOf("legs") : null;
+  const boots = dyes.includes("main") ? rampOf("boots") : null;
   for (let i = 0; i < data.length; i += 4) {
     // Where the mask is see-through the paint is metal: the shader (cel.ts) reads it from the picture's alpha.
     const metal = 1 - (share[i + 3] as number) / 255;
     if (metal > 0) data[i + 3] = (data[i + 3] as number) * (1 - metal * METAL);
+    const [r, g, b] = [share[i] as number, share[i + 1] as number, share[i + 2] as number];
+    const pair = g > PAIR ? (r > PAIR ? legs : b > PAIR ? boots : null) : null;
+    if (pair) {
+      const v = (data[i + 1] as number) * 3;
+      for (let c = 0; c < 3; c++) data[i + c] = pair[v + c] as number;
+      continue;
+    }
     for (let d = 0; d < ramps.length; d++) {
       const part = (share[i + d] as number) / 255;
       if (part < 0.02) continue;

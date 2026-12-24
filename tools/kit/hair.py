@@ -146,6 +146,14 @@ class Hair:
         return weights
 
 
+def above(x, z, off):
+    """A place on top of the head, `off` over the scalp."""
+    aa, hh = np.meshgrid(np.linspace(-180, 180, 181), np.linspace(0.17, 0.2365, 60))
+    skull = scalp(aa, hh, np.zeros_like(aa)).reshape(-1, 3)
+    k = np.argmin((skull[:, 0] - x) ** 2 + (skull[:, 2] - z) ** 2)
+    return np.array([x, skull[k, 1] + off, z])
+
+
 def jitter(rng, *spread):
     return [rng.uniform(-s, s) for s in spread]
 
@@ -233,13 +241,6 @@ def ponytail():
         mid2 = scalp(a + (180 * m - a) * 0.68, low + (0.2 - low) * 0.8, 0.0135)
         h.lock([start, mid1, mid2, tie + [m * 0.004, 0, 0.012]], 0.0185, raw=True, tip=0.45, root=0.5, thick=0.3, skin=None)
     # Straight back over the top, side by side, so that no scalp shows between them.
-    aa, hh = np.meshgrid(np.linspace(-180, 180, 181), np.linspace(0.17, 0.2365, 60))
-    skull = scalp(aa, hh, np.zeros_like(aa)).reshape(-1, 3)
-
-    def above(x, z, off):
-        k = np.argmin((skull[:, 0] - x) ** 2 + (skull[:, 2] - z) ** 2)
-        return np.array([x, skull[k, 1] + off, z])
-
     for x in np.linspace(-0.062, 0.062, 7):
         over = [above(x, 0.052, 0.006), above(x, 0.012, 0.011), above(x * 0.95, -0.035, 0.012), above(x * 0.7, -0.078, 0.012)]
         h.lock([*over, tie + [x * 0.08, 0.004, 0.012]], 0.0185, raw=True, tip=0.45, root=0.6, thick=0.3, n=14)
@@ -308,7 +309,7 @@ def flowing():
 
 def bob():
     """Cut at the jaw, its ends turned in, the fringe straight."""
-    h = Hair("hair:bob", 13).cap(0.007)
+    h = Hair("hair:bob", 13, cap=0.86).cap(0.007)
     r = h.rng
     for layer, (n, start, end, o) in enumerate(((13, 0.17, 0.0, 0.012), (13, 0.2355, 0.012, 0.022))):
         for a in np.linspace(62, 298, n):
@@ -320,6 +321,10 @@ def bob():
             )
     for a, end, wd in ((-50, 0.1, 0.018), (-37, 0.113, 0.018), (-24, 0.119, 0.0175), (-11, 0.122, 0.017), (2, 0.123, 0.017), (15, 0.12, 0.0175), (28, 0.117, 0.0175), (40, 0.11, 0.018), (52, 0.099, 0.018)):
         h.lock([(a * 0.4, 0.23, 0.009), (a * 0.85, 0.207, 0.023), (a, 0.168, 0.025), (a + 2, end + 0.004, 0.013)], wd * 1.05, tip=0.22, belly=0.55)
+    # Over the crown from the fringe to the back, or the whorl would show as a mark.
+    for x in np.linspace(-0.054, 0.054, 8):
+        low = 0.03 * (x / 0.054) ** 2  # the outer ones are shorter, and all their ends lie under the other locks
+        h.lock([above(x * 0.8, 0.066 - low, 0.007), above(x, 0.034 - low / 2, 0.0165), above(x, -0.012, 0.0185), above(x, -0.056 + low / 2, 0.0165), above(x * 0.95, -0.09 + low, 0.006)], 0.0135, raw=True, tip=0.7, root=0.7, belly=0.5, thick=0.3, n=14)
     return h
 
 

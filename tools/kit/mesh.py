@@ -87,7 +87,8 @@ def turn(axis, angle):
 
 
 class Ink:
-    """A colour of its own ("#rrggbb"), or a dye the game fills in: 0, 1 or 2 with a shade.
+    """A colour of its own ("#rrggbb"), or a dye the game fills in: 0, 1 or 2 with a shade,
+    or 3 (trousers) or 4 (boots), which the mask says with two of its colours at once (see `kit.ts`).
 
     A dye's shade 200 is the dye itself; darker is shadow, lighter goes to white.
     How see-through the mask is says what stuff it is: not at all cloth, half
@@ -100,7 +101,8 @@ class Ink:
             self.mask = (0, 0, 0, 0 if what in METALS else 128 if what in LEATHERS else 255)
         else:
             self.rgb = (shade,) * 3
-            self.mask = (*(255 if k == what else 0 for k in range(3)), 255)
+            on = {3: (0, 1), 4: (1, 2)}.get(what, (what,))
+            self.mask = (*(255 if k in on else 0 for k in range(3)), 255)
 
 
 # Paints that the game's shader treats as metal and as leather.

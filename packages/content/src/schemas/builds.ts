@@ -18,6 +18,9 @@ export const AppearanceSchema = z.strictObject({
       hair: Id,
       face: Id,
       ears: Id,
+      /** The colours of trousers and boots; without them, some that suit are picked. */
+      legs: Color.optional(),
+      boots: Color.optional(),
       /** Drawn on their own: face, hair and clothes come from the file of this name instead. */
       who: Id.optional(),
     })

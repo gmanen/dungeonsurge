@@ -51,6 +51,10 @@ function pick<T>(list: readonly T[], name: string, salt: number): T {
   return list[(h >>> 7) % list.length] as T;
 }
 
+/** Trousers and boots of characters whose build names none. */
+const LEGS = ["#4b3a30", "#3f3d42", "#4f4e38", "#484d55"];
+const BOOTS = ["#46332a", "#302824"];
+
 /** The colours of the job taken last, or of the nearest job above it that has some. */
 export function jobColors(content: Content, jobs: readonly string[]): FigureColors {
   const index = indexContent(content);
@@ -85,7 +89,10 @@ export function characterFigure(content: Content, build: CharacterBuild): Figure
     ...(look?.parts
       ? {
           parts: {
-            ...look.parts,
+            who: look.parts.who,
+            hair: look.parts.hair,
+            face: look.parts.face,
+            ears: look.parts.ears,
             armor: KIT_ARMOR[items.get(armor?.item ?? "")?.model ?? ""] ?? "plain",
             fine: rarities.get(armor?.rarity ?? "")?.fine ?? false,
             colors: {
@@ -94,6 +101,8 @@ export function characterFigure(content: Content, build: CharacterBuild): Figure
               eyes: look.eyes,
               main: colors.main,
               trim: colors.trim,
+              legs: look.parts.legs ?? pick(LEGS, build.name, 5),
+              boots: look.parts.boots ?? pick(BOOTS, build.name, 6),
             },
           },
         }

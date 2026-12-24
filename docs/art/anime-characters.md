@@ -459,8 +459,11 @@ same colour rules without new models:
 - **Steel** is a dark blue grey, for shields and blades as for armour; only a
   ground edge or a rivet is lighter.
 - **Boots and trousers**: a cuff with a line under its fold, one strap, a dark
-  sole, and two or three hard folds at knee and ankle, each thick where the
-  cloth is pinched and running out to a point.
+  sole, and two or three folds at knee and ankle, long, slanting, tapered and
+  faint, others on the right leg than on the left. Short level ones read as
+  bandages. `legs` and `boots` in `appearance.parts` dye them for each person, or a party looks like it wears a uniform.
+- **Pale hair** is a warm ash grey: any grey with as much blue as red turns
+  violet in the shade.
 - **Hems**: a thin accent line with a darker border under it.
 - **The top of the head** is what the game's camera sees most. Look at every
   hairstyle from above, from four sides, before calling it done.
@@ -471,7 +474,7 @@ Colours that changed when this was done, should anyone want one back:
 | ----------------- | --------------- | --------- | --------- | --------- |
 | `jobs.json`       | Warrior         | main      | `#9c2f2f` | `#7c3630` |
 | `jobs.json`       | Acolyte         | main      | `#e8e2d0` | `#cbc2ac` |
-| `jobs.json`       | Acolyte         | trim      | `#4f7fc0` | `#4a6f9c` |
+| `jobs.json`       | Acolyte         | trim      | `#4f7fc0` | `#465a70` |
 | `jobs.json`       | Mage            | main      | `#3f3f92` | `#3b3e55` |
 | `jobs.json`       | Thief           | main      | `#4a3f5c` | `#4a4253` |
 | `jobs.json`       | Knight          | main      | `#27508f` | `#36455a` |
@@ -500,17 +503,18 @@ Colours that changed when this was done, should anyone want one back:
 | `companions.json` | Dorn            | hairColor | `#a85a2c` | `#86694a` |
 | `companions.json` | Finch           | hairColor | `#d8a040` | `#b58d4e` |
 | `companions.json` | Quill           | hairColor | `#e06a2c` | `#a05c36` |
+| `companions.json` | Hale            | hairColor | `#8a8c94` | `#7a7264` |
 | `companions.json` | Rhosyn          | hairColor | `#8c3a24` | `#5c2c24` |
 | `presets.json`    | Brakk           | hairColor | `#7a3b1e` | `#5e2f22` |
 | `presets.json`    | Sister Elin     | hairColor | `#f0d48a` | `#d9bd80` |
 | `presets.json`    | Orwen           | hairColor | `#d0482a` | `#7c3d2a` |
 | `presets.json`    | Pim             | hairColor | `#4c8a78` | `#4a6158` |
-| `presets.json`    | Ilse            | hairColor | `#e8e4ee` | `#cdc6ba` |
+| `presets.json`    | Ilse            | hairColor | `#e8e4ee` | `#b3a68e` |
 | `presets.json`    | Brother Tomas   | hairColor | `#5c4028` | `#4a3426` |
 | `presets.json`    | Wren            | hairColor | `#a8642c` | `#8f5a30` |
 | `presets.json`    | Dame Ysolt      | hairColor | `#8c1f34` | `#5e2a32` |
 | `presets.json`    | Veska           | hairColor | `#3a4a7c` | `#343b4c` |
-| `presets.json`    | Mother Anselma  | hairColor | `#c8c4c0` | `#b5ad9f` |
+| `presets.json`    | Mother Anselma  | hairColor | `#c8c4c0` | `#a0957f` |
 | `presets.json`    | Magister Corvin | hairColor | `#5a3a9c` | `#4b4459` |
 | `presets.json`    | Shade           | hairColor | `#1f1d28` | `#26242e` |
 

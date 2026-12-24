@@ -56,7 +56,7 @@
     "name": "Acolyte",
     "colors": {
       "main": "#cbc2ac",
-      "trim": "#4a6f9c"
+      "trim": "#465a70"
     },
     "tier": 1,
     "parents": ["adventurer"],

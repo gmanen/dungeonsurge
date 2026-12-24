@@ -15,18 +15,17 @@ from mesh import LEATHERS, METALS, TAU, Atlas, Part, curve, smooth, spline, turn
 
 MAIN, TRIM, SKIN = 0, 1, 2
 LINEN = "#cfc1a6"
-WOOL = "#6a5f58"
 DARK = "#3b3336"
 LEATHER = "#7a5135"
 LEATHER_DARK = "#4a3026"
 LEATHER_PALE = "#a87b4f"
-BOOT, BOOT_CUFF, SOLE = "#543a2c", "#75563c", "#2a1d18"
+WOOL, BOOT, BOOT_CUFF, SOLE = (3, 186), (4, 178), (4, 196), "#2a1d18"  # trousers and boots are dyed for each person
 IRON = "#66727f"
 STEEL = "#7b8792"
 GOLD = "#e3b552"
 STONE = "#35a89a"  # gems and phials: the one accent colour
 METALS.update((IRON, STEEL, GOLD, "#525c68", "#4a535e", "#8d99a3"))
-LEATHERS.update((BOOT, BOOT_CUFF, LEATHER, LEATHER_DARK, LEATHER_PALE, "#553625", "#74492e", "#93613a", "#412a20"))
+LEATHERS.update((LEATHER, LEATHER_DARK, LEATHER_PALE, "#553625", "#74492e", "#93613a", "#412a20"))
 D = math.pi / 180
 
 
@@ -536,15 +535,27 @@ def fold(u0, v0, u1, v1, thick):
     return [*zip(u, v), *zip(u[::-1], (v + h)[::-1])]
 
 
-def drawn_folds(leg_p, boot_p, top):
-    """Draws the few folds an animator would: at the knee, over the boot, at the ankle. `top` is the boot's height."""
+def drawn_folds(s, leg_p, boot_p, top):
+    """Draws the few folds an animator would: long, slanting and tapered, at the knee, over the boot and at the ankle,
+    others on the right leg than on the left. `top` is the boot's height."""
     knee, tuck = 0.53, 0.5 + 0.5 * (0.53 - top) / 0.43
-    at = [(0.72, knee - 0.035, 0.42, knee + 0.012, 0.030), (0.30, knee + 0.035, 0.56, knee + 0.055, 0.026), (0.96, knee, 0.80, knee + 0.03, 0.026)]
-    at += [(0.74, tuck - 0.07, 0.44, tuck - 0.035, 0.026), (0.28, tuck - 0.045, 0.52, tuck - 0.02, 0.022)]
-    tone(leg_p, [fold(*q) for q in at], (0.62, 0.55, 0.6))
-    pen(leg_p, [[(a, b), ((a + c) / 2, (b + d) / 2 + 0.006), (c, d)] for a, b, c, d, _ in at], 3.5)
-    ankle = [(0.80, 0.50, 0.52, 0.545, 0.034), (0.20, 0.555, 0.46, 0.585, 0.030)]
-    tone(boot_p, [fold(*q) for q in ankle], (0.6, 0.55, 0.6))
+    sides = (
+        [(0.80, knee - 0.075, 0.36, knee + 0.035, 0.030), (0.34, knee + 0.02, 0.60, knee + 0.105, 0.024), (0.70, tuck - 0.10, 0.40, tuck - 0.01, 0.026)],
+        [(0.28, knee - 0.06, 0.66, knee + 0.06, 0.028), (0.82, knee + 0.03, 0.52, knee + 0.10, 0.022), (0.32, tuck - 0.12, 0.56, tuck - 0.02, 0.022)],
+    )
+    right = s.patch(leg_p.w, leg_p.h, WOOL)
+    right.rgb, right.mask = leg_p.rgb.copy(), leg_p.mask.copy()
+    right._draw()
+    for p, at in zip((leg_p, right), sides):
+        tone(p, [fold(*q) for q in at], (0.80, 0.80, 0.80))
+    other = False
+    for c in s.part.chunks:
+        if c[2][0] is leg_p:
+            if other:  # the mirrored twin
+                c[2] = (right, c[2][1])
+            other = not other
+    ankle = [(0.82, 0.47, 0.48, 0.555, 0.034), (0.20, 0.555, 0.50, 0.61, 0.026)]
+    tone(boot_p, [fold(*q) for q in ankle], (0.76, 0.76, 0.76))
     boot_p.rect(0, 0.93, 1, 1, SOLE)
 
 
@@ -589,7 +600,7 @@ def boots(s, colour, top=0.36, off=0.006, sole=LEATHER_DARK, cuff=None, cuff_dro
         else:
             if drawn:
                 c.rect(0, 0.9, 1, 1, SOLE)
-                pen(c, [[(0, 0.16), (0.5, 0.2), (1, 0.16)]], 5)
+                pen(c, [[(0, 0.16), (0.5, 0.2), (1, 0.16)]], 5, (0.45, 0.45, 0.45))
             stitches(c, [(0, 0.78 if drawn else 0.85), (0.5, 0.78 if drawn else 0.85), (1, 0.78 if drawn else 0.85)], LEATHER_PALE, 0.005, 36)
         ys = np.array([top - 0.004, top + 0.008, top + 0.004, top - cuff_drop * 0.5, top - cuff_drop])
         aa, yy = np.meshgrid(angles(25), ys)
@@ -656,7 +667,7 @@ def plain_clothes(s):
     s.belt(1.005, 0.03, 0.004, 0.009, belt)
     at, f = on_torso(0, 1.005, 0.014)
     s.buckle(at, f, 0.013, 0.015, s.plain(IRON, "metal"), trunk)
-    drawn_folds(trousers, boots(s, BOOT, top=0.2, laces=True, sole=SOLE), 0.2)
+    drawn_folds(s, trousers, boots(s, BOOT, top=0.2, laces=True, sole=SOLE), 0.2)
     bare_hands(s)
 
 
@@ -684,7 +695,7 @@ def cloth_common(s):
     s.hood(hoodc, s.plain((MAIN, 100)), 0.9)
     trousers = legs(s, WOOL, puff=0.01)
     b = boots(s, BOOT, top=0.27, cuff=BOOT_CUFF, cuff_drop=0.045, straps=((0.15, 0),), clasp=s.plain(IRON, "metal"), sole=SOLE, drawn=True)
-    drawn_folds(trousers, b, 0.27)
+    drawn_folds(s, trousers, b, 0.27)
     bare_hands(s)
 
 
@@ -824,7 +835,7 @@ def leather_common(s):
     s.pouch(-62, 0.985, 0.028, (0.034, 0.036, 0.018), s.plain(LEATHER), iron)
     trousers = legs(s, WOOL, puff=0.014)
     b = boots(s, BOOT, top=0.36, cuff=BOOT_CUFF, cuff_drop=0.06, straps=((0.16, 0),), clasp=iron, sole=SOLE, drawn=True)
-    drawn_folds(trousers, b, 0.36)
+    drawn_folds(s, trousers, b, 0.36)
     bracer(s, LEATHER, iron, 2, off=0.022)
     bare_hands(s)
 
@@ -1121,7 +1132,7 @@ def plate_common(s):
     for m in (1, -1):  # shoulder straps of the breastplate
         s.strap([(34 * m, 1.352), (52 * m, 1.378), (90 * m, 1.388), (130 * m, 1.372)], 0.03, 0.005, 0.02, s.plain(LEATHER_DARK), n=12)
     trousers = legs(s, WOOL, puff=0.024)
-    drawn_folds(trousers, boots(s, BOOT, top=0.34, straps=((0.2, 0), (0.29, 0)), sole=SOLE), 0.34)
+    drawn_folds(s, trousers, boots(s, BOOT, top=0.34, straps=((0.2, 0), (0.29, 0)), sole=SOLE), 0.34)
 
     def shin():
         g = s.patch(220, 240, IRON)

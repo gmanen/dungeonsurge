@@ -233,7 +233,9 @@
       "parts": {
         "hair": "bob",
         "face": "bright",
-        "ears": "round"
+        "ears": "round",
+        "legs": "#4f4e38",
+        "boots": "#46332a"
       }
     },
     "personality": {
@@ -315,13 +317,15 @@
     "about": "Shield and plate. Holds a front alone and shelters the party from big blows.",
     "appearance": {
       "hair": "spiky",
-      "hairColor": "#8a8c94",
+      "hairColor": "#7a7264",
       "skin": "#a8704c",
       "eyes": "#3a6a8a",
       "parts": {
         "hair": "bob",
         "face": "calm",
-        "ears": "round"
+        "ears": "round",
+        "legs": "#3f3d42",
+        "boots": "#302824"
       }
     },
     "personality": {
@@ -396,7 +400,9 @@
       "parts": {
         "hair": "ponytail",
         "face": "stern",
-        "ears": "pointed"
+        "ears": "pointed",
+        "legs": "#4b3a30",
+        "boots": "#302824"
       }
     },
     "personality": {
@@ -474,7 +480,9 @@
       "parts": {
         "hair": "flowing",
         "face": "bright",
-        "ears": "round"
+        "ears": "round",
+        "legs": "#484d55",
+        "boots": "#46332a"
       }
     },
     "personality": {
