@@ -677,7 +677,9 @@ the client needs to know something about the rules, add a query to `core`.
     (`lightLevel`: torches of standing members at `explore.torchRadius`,
     light props at their radius, a soft falloff; lit by `litHexes`). The
     party stands at `RunMember.pos` (drawn between the last two steps), torch
-    in hand; monsters asleep are at their homes when their hex is visible,
+    in hand (in a fight the leader's lies burning where the fight began,
+    `stage.lay`: only the picture, the rules' light stays with the members);
+    monsters asleep are at their homes when their hex is visible,
     fallen ones where they fell. `figureKeys` names the figure of each fight
     unit, so the same figure explores and fights.
   - _Camera_ (`run/camera.ts`, pure). Follows the leader with an exponential
