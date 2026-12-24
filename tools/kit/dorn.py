@@ -353,5 +353,5 @@ def beard(h, long=1.0):
     h.blade([at(0, 0.0265, 0.002), at(0, 0.012, 0.015), [0.000, CHIN - 0.016, 0.106], [-0.002, CHIN - 0.016 - 0.040 * long, 0.096]], 0.0180, skin=2, **how)
     # The moustache: two halves from under the nose, out and down over the corners of the mouth.
     for m in (-1, 1):
-        h.blade([at(m * 1, 0.0520, 0.002), at(m * 10, 0.0485, 0.0065), at(m * 20, 0.0395, 0.0070), at(m * 30, 0.0200, 0.0120)], 0.0100, skin=2, raw=True, n=14, root=0.55, belly=0.40, thick=0.42, cup=0.0, sides=7, straight=(0.05, 0.6), fine=1.6)
+        h.blade([at(m * -1, 0.0520, 0.001), at(m * 10, 0.0485, 0.0065), at(m * 20, 0.0395, 0.0070), at(m * 30, 0.0200, 0.0120)], 0.0100, skin=2, raw=True, n=14, root=0.55, belly=0.40, thick=0.42, cup=0.0, sides=7, straight=(0.05, 0.6), fine=1.6)
     h.round = whole

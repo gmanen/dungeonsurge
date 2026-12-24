@@ -303,13 +303,13 @@ function besides(mesh: SkinnedMesh, paint: MeshToonMaterial): void {
     mesh.geometry.getAttribute("position") as BufferAttribute,
   );
   /** How much of the near marks shows, which side is near, how far out the far half still shows, and up to where the mouth is. */
-  const uSide = { value: new Vector4(0, 1, 1, MathUtils.lerp(box.min.y, box.max.y, 0.42)) };
+  const uSide = { value: new Vector4(0, 1, 1, MathUtils.lerp(box.min.y, box.max.y, 0.31)) };
   /** How far the shade beside the nose is gone, and between which heights that begins. */
   const uNose = {
     value: new Vector3(
       0,
-      MathUtils.lerp(box.min.y, box.max.y, 0.61),
-      MathUtils.lerp(box.min.y, box.max.y, 0.67),
+      MathUtils.lerp(box.min.y, box.max.y, 0.51),
+      MathUtils.lerp(box.min.y, box.max.y, 0.55),
     ),
   };
   const patched = paint.onBeforeCompile.bind(paint);

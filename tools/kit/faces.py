@@ -260,6 +260,11 @@ OPENS = {"oh": 0.0085, "wince": 0.0080, "glad": 0.0060, "set": 0.0025}
 RARE = ("surprised", "worried")  # only faces whose eyes are drawn in depth show these
 
 
+def beheld(look):
+    """Whether somebody's mouth is made for the side too (`side_part`). Two are left as they were."""
+    return look not in ("thessaly", "hale")
+
+
 def deep(look):
     """Whether somebody's eyes are drawn in depth (`deep_eye`)."""
     return EYES.get(FACES[look].get("eyes"), {}).get("deep", False)
@@ -269,8 +274,9 @@ class Canvas:
     """Colour, dye mask and cover, drawn together in metres from the middle of the face."""
 
     def __init__(self):
-        self.rgb = Image.new("RGB", SIZE, "#b07060")
-        self.mask = Image.new("RGB", SIZE)
+        # Bare skin underneath, whichever colour it has: no edge is darker or paler than what it borders on.
+        self.rgb = Image.new("RGB", SIZE, (200, 200, 200))
+        self.mask = Image.new("RGB", SIZE, SKIN)
         self.alpha = Image.new("L", SIZE)
         self.gaze = None  # a `Gaze`, where the iris is a picture of its own
 
@@ -557,6 +563,9 @@ def paint(look, shut=False, mood=None, close=False, apart=False):
     # A breath of red on the cheeks.
     for m in (-1, 1):
         blush = c.shape(disc(m * 0.050, 0.064, 0.013, 0.005)).filter(ImageFilter.GaussianBlur(34 * SOFT))
+        under = c.shape(disc(m * 0.050, 0.064, 0.026, 0.016))
+        c.rgb.paste("#e0705c", (0, 0, *SIZE), under)
+        c.mask.paste((0, 0, 0), (0, 0, *SIZE), under)
         c.lay(blush, "#e0705c", strength=f.get("blush", 0.2))
     for m in (-1, 1):
         if "eyes" in f and EYES[f["eyes"]].get("deep"):
@@ -619,8 +628,12 @@ def paint(look, shut=False, mood=None, close=False, apart=False):
         c.lay(c.shape(stroke([(-0.0030, 0.0606), (0.0004, 0.0594), (0.0036, 0.0612)], [0.0002, 0.0013, 0.0003])), (84, 84, 84), SKIN)
     if f.get("nose") == "strong":
         # A grown man's: the bridge begins under the brow, a broad flat shade beside it, the wing and the tip in line.
-        c.lay(c.shape([(0.0040, 0.0960), (0.0058, 0.0890), (0.0050, 0.0780), (0.0022, 0.0780)]), (172, 172, 172), SKIN, 0.36)
-        c.lay(c.shape([(0.0050, 0.0780), (0.0078, 0.0650), (0.0052, 0.0596), (0.0004, 0.0592), (0.0026, 0.0660), (0.0022, 0.0780)]), (172, 172, 172), SKIN, 0.75)
+        # Under a scar across the bridge the shade stays low: from the side it goes, and the scar stays (`ACROSS`).
+        if f.get("cut"):
+            c.lay(c.shape([(0.0040, 0.0700), (0.0078, 0.0645), (0.0052, 0.0596), (0.0004, 0.0592), (0.0032, 0.0645)]), (172, 172, 172), SKIN, 0.75)
+        else:
+            c.lay(c.shape([(0.0040, 0.0960), (0.0058, 0.0890), (0.0050, 0.0780), (0.0022, 0.0780)]), (172, 172, 172), SKIN, 0.36)
+            c.lay(c.shape([(0.0050, 0.0780), (0.0078, 0.0650), (0.0052, 0.0596), (0.0004, 0.0592), (0.0026, 0.0660), (0.0022, 0.0780)]), (172, 172, 172), SKIN, 0.75)
         c.lay(c.shape(stroke([(-0.0050, 0.0606), (-0.0008, 0.0586), (0.0044, 0.0594), (0.0074, 0.0628)], [0.0002, 0.0017, 0.0014, 0.0003])), (84, 84, 84), SKIN)
     if f.get("lines") == "lean":
         # A stroke under each eye.
@@ -734,7 +747,8 @@ def painted(p):
 
 
 # What the mouth and the nose look like from the side, over the everyday paint: `side_part`.
-CLOSED = ("soft", "still", "uneasy")
+ACROSS = [(-0.0110, 0.0815), (0.0110, 0.0815), (0.0110, 0.0700), (-0.0110, 0.0700)]  # where a scar runs over the nose
+CLOSED = ("soft", "still", "calm", "uneasy")
 
 
 def seen_from_side(f):
@@ -746,29 +760,32 @@ def seen_from_side(f):
     head turns (`besides` in character.ts).
     """
     c, skin = Canvas(), (200, 200, 200)
-    # Bare skin underneath, so that no edge is darker than what it borders on.
-    c.rgb.paste(skin, (0, 0, *SIZE))
-    c.mask.paste(SKIN, (0, 0, *SIZE))
     closed = f["mouth"] in CLOSED
-    c.lay(c.shape(disc(0, 0.0600, 0.0056, 0.0026)), skin, SKIN)
+    strong = f.get("nose") == "strong"
+    c.lay(c.shape(disc(0.0006 if strong else 0, 0.0602 if strong else 0.0600, 0.0086 if strong else 0.0056, 0.0036 if strong else 0.0026)), skin, SKIN)
     # The shade beside the nose is on one side of it, and a broad smudge from there.
-    c.lay(c.shape([(0.0004, 0.0775), (0.0024, 0.0775), (0.0068, 0.0645), (0.0062, 0.0590), (0.0004, 0.0590)]), skin, SKIN)
+    beside = [(0.0008, 0.0965), (0.0056, 0.0965), (0.0076, 0.0890), (0.0074, 0.0780), (0.0096, 0.0650), (0.0070, 0.0580), (0, 0.0580)]
+    c.lay(c.shape(beside if strong else [(0.0004, 0.0775), (0.0024, 0.0775), (0.0068, 0.0645), (0.0062, 0.0590), (0.0004, 0.0590)]), skin, SKIN)
     if closed:
         c.lay(c.shape(disc(0, 0.0313, 0.0062, 0.0018)), skin, SKIN)
         c.lay(c.shape([(-0.0175, 0.0340), (-0.0012, 0.0340), (-0.0012, 0.0440), (-0.0175, 0.0440)]), skin, SKIN)
     if f["mouth"] == "uneasy":
         c.lay(c.shape(disc(0, 0.0364, 0.0132, 0.0040)), skin, SKIN)
+    if f.get("cut"):
+        c.alpha.paste(0, c.shape(ACROSS))
     c.alpha = c.alpha.filter(ImageFilter.GaussianBlur(9))
     # The wing of the nose.
     c.lay(c.shape(stroke([(0.0034, 0.0603), (0.0056, 0.0607), (0.0066, 0.0624)], [0.0002, 0.0009, 0.0002])), (104, 104, 104), SKIN)
     if not closed:
         return c
-    tip = f.get("smile", 0) if f["mouth"] == "soft" else -0.0018 if f["mouth"] == "uneasy" else 0.0008
-    wide = 0.0112 * f.get("wide", 1)
-    way = [(0, 0.0376), (wide * 0.5, 0.0377 + tip * 0.28), (wide * 1.02, 0.0379 + tip * 0.95)]
-    c.lay(c.shape(np.vstack([spline(way, 30), spline([(wide * 0.86, 0.0386 + tip * 0.8), (wide * 0.45, 0.0412), (0, 0.0436)], 30)])), (166, 166, 166), SKIN, 0.85)
-    c.lay(c.shape(spline([(0, 0.0326), (0.0050, 0.0325), (0.0088, 0.0322), (0.0052, 0.0300), (0, 0.0292)], 40)), (166, 166, 166), SKIN, 0.85)
-    c.lay(c.shape(stroke(way, [0.0022, 0.0013, 0.0003])), "#6a2322")
+    # Where the line of the front ends.
+    tip = {"soft": f.get("smile", 0), "uneasy": -0.0018, "still": 0.0009 + f.get("smirk", 0) / 2, "calm": 0.0013 + f.get("smile", 0)}[f["mouth"]]
+    wide = {"still": 0.0106, "calm": 0.0116}.get(f["mouth"], 0.0112) * f.get("wide", 1)
+    # They run on past the middle, or full lips show where they end.
+    way = [(-0.0050, 0.0380), (0, 0.0376), (wide * 0.5, 0.0377 + tip * 0.28), (wide * 1.02, 0.0379 + tip * 0.95)]
+    c.lay(c.shape(np.vstack([spline(way, 30), spline([(wide * 0.86, 0.0386 + tip * 0.8), (wide * 0.45, 0.0412), (0, 0.0436), (-0.0050, 0.0382)], 30)])), (166, 166, 166), SKIN, 0.85)
+    c.lay(c.shape(spline([(-0.0046, 0.0311), (0, 0.0326), (0.0050, 0.0325), (0.0088, 0.0322), (0.0052, 0.0300), (0, 0.0292)], 40)), (166, 166, 166), SKIN, 0.85)
+    c.lay(c.shape(stroke(way, [0.0003, 0.0022, 0.0013, 0.0003])), "#6a2322")
     return c
 
 
@@ -778,13 +795,13 @@ def side_part(look, mood=None):
     patch = part.atlas.patch(256, 256)
     f = {**FACES[look], **(MOODS[mood] if mood else {}), **FACES[look].get(mood, {})}
     c = seen_from_side(f)
-    across, low, high = 0.018, 0.0270, 0.0795
+    across, low, high = 0.018, 0.0270, 0.0975
     box = [round(v) for v in (*c.px([(-across, high)])[0], *c.px([(across, low)])[0])]
-    patch.rgb, patch.mask, patch.alpha = (i.crop(box).resize((256, 256), Image.Resampling.LANCZOS) for i in (c.rgb, c.mask, c.alpha))
+    patch.rgb, patch.mask, patch.alpha = (i.crop(box).resize((256, 256), Image.Resampling.BOX) for i in (c.rgb, c.mask, c.alpha))
     rows = np.array([high, *[h for h in MOUTH if low < h < high][::-1], low])
     xx, hh = np.meshgrid(np.linspace(-across, across, 25), rows)
-    # In the middle it lies on the skin, or it would stand out beyond the outline.
-    p = np.stack([xx, hh + CHIN, front_of_face(xx, hh) + 0.0003 + 0.0009 * smooth(0.001, 0.007, np.abs(xx))], -1)
+    # A little under the skin, or it would stand out beyond the outline; the game draws it as if it were nearer (`laidOn`).
+    p = np.stack([xx, hh + CHIN, front_of_face(xx, hh) - 0.0005], -1)
     part.grid(p, patch, painted, away=(0, CHIN + 0.09, -0.2), vs=(high - rows) / (high - low), normals=round_face)
     return part
 
@@ -863,7 +880,7 @@ def face_part(look, shut=False, net=(57, 45), mood=None, close=False):
     rows = np.sort(np.concatenate([h[(h < MOUTH[0] - 0.0015) | (h > MOUTH[-1] + 0.0015)], MOUTH]))[::-1]
     xx, hh = np.meshgrid(x, rows)
     z = front_of_face(xx, hh)
-    p = np.stack([xx, hh + CHIN, z + 0.0009], -1)
+    p = np.stack([xx, hh + CHIN, z + 0.0001], -1)
     f = {**FACES[look], **(MOODS[mood] if mood else {}), **FACES[look].get(mood, {})}
     part.opens = OPENS.get(f["mouth"], 0)
     part.grid(p, patch, painted, away=(0, CHIN + 0.09, -0.2), vs=np.interp(-rows, -h, np.linspace(0, 1, len(h))))
