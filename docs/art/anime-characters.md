@@ -748,6 +748,13 @@ The earlier look is still in the data: take `"who": "hale"` out of `hale` in `co
 - **Stripes at the ankle, one patch on the back:** small things that are seen when somebody walks away from the camera,
   which is most of the time.
 
+### What Wren taught
+
+- **Feathers are one cloth and many tiles:** `corvin.feathers` lays rows of them over any grid of points; the cloth under
+  them ends sooner and draws back from the opening (`narrowed`), or its corners look out in front.
+- **A pattern on many small things has to be calm:** thin light bars on every feather flickered at the size of the game.
+  Fewer, bigger feathers in two flat browns, the lighter one at the end, read as rows from any distance.
+
 ### Long cloth on somebody who sits
 
 A skirt that hangs on the thighs stands up like a board when they do, and one that goes with the shins shows them.

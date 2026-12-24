@@ -431,11 +431,12 @@
       "skin": "#e2ac80",
       "eyes": "#5a9a3c",
       "parts": {
+        "who": "wren",
         "hair": "tousled",
         "face": "bright",
         "ears": "round",
-        "legs": "#4b3a30",
-        "boots": "#302824"
+        "legs": "#463731",
+        "boots": "#6b5a4d"
       }
     },
     "level": 12,
