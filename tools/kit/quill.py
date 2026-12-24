@@ -9,18 +9,18 @@ import math
 import numpy as np
 
 import relief
-from body import CHIN, HEAD_Z, angles, hand, on_torso, ring, sleeve, trunk
-from drawn import pen, tone, under, wedge
+from body import CHIN, HEAD_Z, hand, on_torso, ring, sleeve, trunk
+from drawn import tone, under
 from hair import Hair, scalp
 from heads import fit, head
-from mesh import TAU, curve, smooth, unit
-from outfits import D, LEATHER_DARK, Suit, boots, legs, lined, stitches, weave
+from mesh import TAU, curve, smooth
+from outfits import D, LEATHER_DARK, Suit, boots, legs, lined, weave
 
 LILAC, LILAC_DARK, CREAM, CREAM_DARK = "#84727f", "#544753", "#c4b698", "#94866c"
 PATCH, THREAD = "#5f6b72", "#d8cba8"
 BURNT, SINGED, SASH, HIDE, BRASS, PAGE = "#2c211e", "#4d3630", "#574a34", "#6a4733", "#b98f45", "#cbbfa4"
 LEGGING, BOOT, COVER = "#46434a", "#65452f", "#5c3428"
-SHADE, INK = (0.72, 0.70, 0.80), (0.46, 0.42, 0.54)
+SHADE = (0.72, 0.70, 0.80)
 WOOL_SHADE, WOOL_INK = (0.78, 0.72, 0.74), (0.55, 0.45, 0.45)
 BELT, HEM = 1.035, 0.385
 LEG = 0.900
@@ -81,7 +81,7 @@ def length(a):
 def robe(s):
     p = s.patch(1100, 420, LILAC)
     weave(p, 7, 0.007)
-    pen(p, [[(0.365, 0.98), (0.35, 0.75), (0.31, 0.52)], [(0.65, 0.98), (0.665, 0.78), (0.70, 0.56)], [(0.50, 0.98), (0.505, 0.8), (0.51, 0.62)], [(0.10, 0.96), (0.11, 0.7), (0.13, 0.5)], [(0.895, 0.96), (0.885, 0.7), (0.86, 0.52)]], 7, INK)
+    relief.creased(p, [[(0.365, 0.98), (0.35, 0.75), (0.31, 0.52)], [(0.65, 0.98), (0.665, 0.78), (0.70, 0.56)], [(0.50, 0.98), (0.505, 0.8), (0.51, 0.62)], [(0.10, 0.96), (0.11, 0.7), (0.13, 0.5)], [(0.895, 0.96), (0.885, 0.7), (0.86, 0.52)]], 9, 1.1, 0.66)
     # It is too big, and falls a little over the sash.
     s.wrap(BELT + 0.012, 1.410, lambda a, t: 0.018 + 0.026 * np.exp(-(((t - 0.80) / 0.12) ** 2)) + 0.008 * np.sin(a * D * 7) * smooth(0.35, 0.85, t), p, rows=20, cols=57)
 
@@ -107,7 +107,7 @@ def robe(s):
         u0, u1 = (c + 180) / 360, (c + 6 * (-1) ** i + 180) / 360
         ink.append([(u0, 0.05), ((u0 + u1) / 2, 0.5), (u1, 0.97)])
     tone(k, [under(0.09, 0.01, 4)], SHADE)
-    pen(k, ink, 9, INK)
+    relief.creased(k, ink, 9, 1.1, 0.74)
     # Scorched above every tear: brown at its edge, brown-black inside, in tongues.
     for colour, reach, seed in ((SINGED, 1.0, 3), (BURNT, 0.70, 4)):
         rng = np.random.default_rng(seed)
@@ -138,7 +138,7 @@ def scorched(k):
 def patches(s, q):
     """Where a spell went wrong before: pieces of other cloth, sewn on with large stitches."""
     face = relief.Surface(q, (0, 0.7, 0))
-    for (u, v), wide, high, lean, colour, seed in (((0.610, 0.60), 0.034, 0.040, 0.16, CREAM, 2), ((0.150, 0.52), 0.038, 0.034, -0.20, SASH, 3), ((0.360, 0.34), 0.028, 0.030, -0.10, PATCH, 4)):
+    for (u, v), wide, high, lean, colour, seed in (((0.580, 0.56), 0.034, 0.040, 0.16, CREAM, 2), ((0.150, 0.52), 0.038, 0.034, -0.20, SASH, 3), ((0.360, 0.34), 0.028, 0.030, -0.10, PATCH, 4)):
         p = s.patch(150, 150, colour)
         weave(p, seed, 0.02)
         p.emboss(lambda a, b: 0.45 * np.sin(a * 150 * 0.9) * np.sin(b * 150 * 0.9) + 1.0 * smooth(0.05, 0.12, np.minimum(np.minimum(a, 1 - a), np.minimum(b, 1 - b))) - 0.5)
@@ -159,11 +159,12 @@ def girdle(s):
     weave(p, 11, 0.012)
     relief.creased(p, [[(0.02 + 0.2 * k, 0.30 + 0.05 * (k % 2)), (0.11 + 0.2 * k, 0.40), (0.20 + 0.2 * k, 0.33)] for k in range(5)] + [[(0.08 + 0.2 * k, 0.66), (0.17 + 0.2 * k, 0.60 + 0.06 * (k % 2)), (0.25 + 0.2 * k, 0.70)] for k in range(4)], 9)
     s.belt(BELT + 0.006, 0.066, 0.008, 0.034, p)
-    s.belt(BELT - 0.026, 0.024, 0.006, 0.046, s.plain(HIDE), tilt=0.004)
-    at, f = on_torso(10 * D, BELT - 0.025, 0.056)
+    s.belt(BELT - 0.026, 0.024, 0.006, 0.062, s.plain(HIDE), tilt=0.004)
+    at, f = on_torso(10 * D, BELT - 0.025, 0.072)
     s.buckle(at, f, 0.018, 0.020, s.plain(BRASS, "metal"), trunk, 0.0040)
+    s.orb_ring(-36, BELT - 0.018, s.plain(BRASS, "metal"), s.plain(HIDE))
     # Two scrolls in a loop at the right hip.
-    paper, near = s.plain(PAGE), {}
+    paper = s.plain(PAGE)
     near = lambda v: {"hips": np.full(len(v), 0.85), "rightUpperLeg": np.full(len(v), 0.15)}
     for a, lean, long in ((-66, 0.10, 0.092), (-80, -0.06, 0.080)):
         at, f = on_torso(a * D, BELT - 0.050, 0.070)
@@ -201,7 +202,7 @@ def collar(s):
     # The shirt that shows between.
     v = s.patch(200, 120, PAGE)
     tone(v, [under(0.3, 0.02, 3)], WOOL_SHADE)
-    s.wrap(1.318, 1.418, lambda a, t: 0.021, v, rows=5, cols=11, span=(-17, 17))
+    s.wrap(1.318, 1.418, lambda a, t: 0.021, v, rows=5, cols=19, span=(-36, 36))
 
 
 def arms(s):
@@ -211,7 +212,7 @@ def arms(s):
     sleeve(s.part, np.linspace(0.47, 0.626, 9), 0.0, skin, cap=False)
     p = s.patch(520, 560, LILAC)
     weave(p, 24, 0.007)
-    pen(p, [[(0.32, 0.32), (0.28, 0.62), (0.24, 0.92)], [(0.66, 0.36), (0.70, 0.64), (0.74, 0.92)], [(0.24, 0.57), (0.46, 0.62), (0.70, 0.58)]], 7, INK)
+    relief.creased(p, [[(0.32, 0.32), (0.28, 0.62), (0.24, 0.92)], [(0.66, 0.36), (0.70, 0.64), (0.74, 0.92)], [(0.24, 0.57), (0.46, 0.62), (0.70, 0.58)]], 9, 1.1, 0.66)
     x = np.concatenate([np.linspace(0.148, 0.34, 9), np.linspace(0.36, 0.515, 9)])
     fall = lambda x: 0.026 * smooth(0.36, 0.55, x)
     push = lambda a, xx: 0.0085 * np.cos(4 * a + 0.6) * smooth(0.36, 0.46, xx) * smooth(0.515, 0.49, xx)

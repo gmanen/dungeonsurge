@@ -436,8 +436,12 @@ def head_part(drawn=False):
     h = np.concatenate([[0, 0.003, 0.008, 0.014, 0.021], np.linspace(0.028, 0.203, 30), [0.213, 0.222, 0.229, 0.234, 0.237]])
     aa, hh = np.meshgrid(angles(65), h)
     p = head_point(aa, hh)
+    # Closed under the chin, where the first ring would leave a small dark hole.
+    h = np.concatenate([[0], h])
+    p = np.concatenate([np.broadcast_to(p[0].mean(0), (1, 65, 3)), p])
     centre = np.stack([h * 0, h + CHIN, np.interp(h, [0, 0.03, 0.05], [0.055, 0.03, 0.0])], 1)
     part.grid(p, skin, "head", (0, 1, 1, 0), away=centre, normals=round_face)
+    part.chunks[-1][5] = np.repeat(np.concatenate([[0, 0.4], h[2:] * 0 + 1]), 65)
     neck = part.atlas.patch(300, 200).fill((0, 200))
     # The head's shadow on the neck, with an edge, as it would be drawn: lower in front.
     neck.shade(lambda u, v: 1 - 0.24 * smooth(0.02, -0.02, v - 0.5 - 0.1 * np.cos((u - 0.5) * TAU)))

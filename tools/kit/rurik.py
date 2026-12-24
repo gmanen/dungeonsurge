@@ -12,7 +12,7 @@ import numpy as np
 import brakk
 import relief
 from body import CHIN, HEAD_Z, boot_point, head_point, leg, leg_x, on_torso, ring, sleeve, trunk
-from drawn import pen, tone, under, wedge
+from drawn import tone, under
 from hair import Hair, scalp
 from heads import head
 from mesh import TAU, curve, smooth, spline, unit
@@ -119,6 +119,8 @@ def flap(s, lo, hi, seed, folds, front):
     stitched(p, [(0.040, 0), (0.040, 0.45), (0.040, 0.90)], 22)
     stitched(p, [(0.960, 0), (0.960, 0.45), (0.960, 0.90)], 22)
     stitched(p, [(0.045, 0.925), (0.5, 0.925), (0.955, 0.925)], 40)
+    if front < 0:  # where a claw went through, a piece of older leather
+        relief.mended(p, [(0.22, 0.40), (0.35, 0.36), (0.38, 0.62), (0.25, 0.68)], HIDE, THREAD)
     g = np.stack([x, BELT + 0.004 - d, z], -1)
     s.part.sheet(g, 0.008, p, s.low, away=np.stack([t * 0, BELT - d.mean(1), t * 0], 1), lining_patch=s.plain(COAT_DARK))
     # Its cut edge is bound all round.
@@ -149,6 +151,11 @@ def belt(s):
     iron = s.plain(IRON, "metal")
     at, f = on_torso(0, BELT + 0.002, 0.044)
     s.buckle(at, f, 0.033, 0.040, iron, trunk, 0.0055)
+    end = s.patch(110, 330, HIDE)
+    relief.tooled(end, None, 0.14)
+    relief.creased(end, [[(0.1, 0.22), (0.5, 0.26), (0.9, 0.21)], [(0.1, 0.55), (0.5, 0.58), (0.9, 0.54)]], 8)
+    end.rect(0, 0.95, 1, 1, HIDE_DARK)
+    s.belt_end(end, s.plain(HIDE_DARK), BELT + 0.002, a=(14, 23), up=0.034, long=0.150, off=0.062)
     way = [on_torso(-27 * D, BELT + 0.002 + y, 0.044)[0] for y in (0.041, 0.0, -0.041)]
     s.part.tube(way, 0.0095, s.plain(HIDE_DARK), trunk, sides=6, up=on_torso(-27 * D, BELT)[1][2], flat=0.45)
 
@@ -282,9 +289,10 @@ def mantle(s):
         s.part.blob(c + o * 0.030, (0.018, 0.018, 0.009), horn, "chest", axes=np.array([side, np.cross(o, side), o]), n=8)
         ends.append(c + o * 0.034)
     a_, b_ = ends
-    mid = (a_ + b_) / 2 + [0, -0.012, 0.016]
-    for dy in (0.006, -0.006):
-        s.part.tube([a_ + [0, dy, 0.004], mid + [0, dy, 0], b_ + [0, dy, 0.004]], 0.0042, cord, "chest", sides=6)
+    # It hangs in a bow, the lower strand a little more than the upper one.
+    for dy, sag in ((0.006, 0.016), (-0.006, 0.026)):
+        way = [a_ + (b_ - a_) * t + np.array([0, dy, 0.004]) + np.array([0, -sag, 0.013]) * 4 * t * (1 - t) for t in np.linspace(0, 1, 11)]
+        s.part.tube(way, 0.0042, cord, "chest", sides=6)
 
 
 # --- arms and legs --------------------------------------------------------------------------------------------------------
@@ -404,18 +412,24 @@ def beard(h):
     a = np.linspace(-90, 90, 47)
     far = np.abs(a)
     top = np.interp(far, [0, 8, 16, 24, 36, 54, 72, 90], [0.0230, 0.0250, 0.0330, 0.0400, 0.0400, 0.0480, 0.0720, 0.1080])
-    low = np.interp(far, [0, 40, 66, 80, 90], [-0.002, -0.001, 0.006, 0.030, 0.080])
+    low = np.interp(far, [0, 40, 58, 72, 82, 90], [-0.002, -0.004, -0.006, -0.002, 0.018, 0.060])
     aa, t = np.meshgrid(a, np.linspace(0, 1, 7))
     edge = np.minimum(t, 1 - t) * 2
     ground = h.part.atlas.patch(260, 80).fill((0, 180))
     h.part.grid(at(aa, top[None] * (1 - t) + low[None] * t, 0.0010 + 0.0036 * np.minimum(edge * 2, 1)), ground, "head", away=(0, CHIN + 0.05, 0))
     h.part.chunks[-1][5] = 0.5
+    # And on under the jaw, towards the throat: from below no skin shows behind it.
+    edge = at(a, low, 0.0030)
+    k = np.linspace(0, 1, 4)[:, None, None]
+    under = edge * (1 - k) + (edge * [0.55, 1, 0.70] + [0, 0.002, 0]) * k
+    h.part.grid(under, ground, "head", away=(0, CHIN + 0.05, 0))
+    h.part.chunks[-1][5] = 0.5
     whole, h.round = h.round, 0.0
     how = dict(raw=True, n=12, root=0.6, belly=0.42, thick=0.34, cup=0.12, sides=7, straight=(0.05, 0.6), fine=1.8)
     # Along the jaw short locks that point to the chin, on the chin a tuft of three.
-    for i, b in enumerate((-70, 70, -50, 50, -32, 32)):
+    for i, b in enumerate((-84, 84, -70, 70, -50, 50, -32, 32)):
         s_, c_ = math.sin(b * D), math.cos(b * D)
-        h.blade([at(b * 1.06, 0.034, 0.002), at(b, 0.012, 0.0075), [0.060 * s_, CHIN - 0.004 - 0.010 * c_, 0.012 + 0.078 * c_]], 0.0150, skin=i // 2, **how)
+        h.blade([at(b * 1.06, 0.034 + 0.026 * (abs(b) > 80), 0.002), at(b, 0.012 + 0.014 * (abs(b) > 80), 0.0075), [0.060 * s_, CHIN - 0.004 - 0.010 * c_, 0.012 + 0.078 * c_]], 0.0150, skin=i // 2 % 3, **how)
     for x, long, skin in ((-0.012, 0.014, 1), (0.013, 0.013, 0), (0.0, 0.022, 2)):
         h.blade([at(x * 900, 0.0225, 0.002), at(x * 800, 0.008, 0.0095), [x * 0.7, CHIN - long, 0.092]], 0.0125, skin=skin, **how)
     # Short thin ones over the joins: from the cheeks and under the lip.
@@ -423,5 +437,5 @@ def beard(h):
         h.blade([at(b, y0, 0.004), at(b * 0.98, y0 - long * 0.5, 0.0115), at(b * 0.90, max(y0 - long, 0.001), 0.0135)], 0.0062, skin=1 + (abs(b) // 10) % 2, **{**how, "sides": 5, "n": 9})
     # A thin moustache; its ends rise a little with the corners of the mouth.
     for m in (-1, 1):
-        h.blade([at(m * 0.3, 0.0472, 0.0026), at(m * 10, 0.0474, 0.0036), at(m * 19, 0.0440, 0.0044), at(m * 26, 0.0416, 0.0050), at(m * 32, 0.0424, 0.0062)], 0.0050, skin=4, raw=True, n=14, root=0.75, belly=0.40, thick=0.34, cup=0.0, sides=7, straight=(0.05, 0.6), fine=1.6)
+        h.blade([at(m * 0.3, 0.0472, 0.0026), at(m * 10, 0.0474, 0.0036), at(m * 19, 0.0452, 0.0044), at(m * 26, 0.0438, 0.0050), at(m * 32, 0.0458, 0.0062)], 0.0050, skin=4, raw=True, n=14, root=0.75, belly=0.40, thick=0.34, cup=0.0, sides=7, straight=(0.05, 0.6), fine=1.6)
     h.round = whole

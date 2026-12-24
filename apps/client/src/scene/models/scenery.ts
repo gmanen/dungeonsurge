@@ -25,8 +25,19 @@ import { ROCK_TILES } from "../masonry.ts";
 import { wornParts } from "./worn.ts";
 
 /** What a part is made of: which material draws it. */
+/** "hung" is cloth on a pole at a banner's height, which stirs (life.ts). */
 export type Matter =
-  "stone" | "wood" | "iron" | "cloth" | "leather" | "plain" | "glow" | "web" | "stain" | "shade";
+  | "stone"
+  | "wood"
+  | "iron"
+  | "cloth"
+  | "hung"
+  | "leather"
+  | "plain"
+  | "glow"
+  | "web"
+  | "stain"
+  | "shade";
 
 export type Scenery = Partial<Record<Matter, BufferGeometry>>;
 
@@ -43,6 +54,7 @@ const UV_SCALE: Record<Matter, number> = {
   wood: 0.8,
   iron: 0.9,
   cloth: 1.5,
+  hung: 1.5,
   leather: 4.4,
   plain: 1,
   glow: 1,
@@ -52,7 +64,7 @@ const UV_SCALE: Record<Matter, number> = {
 };
 
 /** What is drawn with a surface of its own (surfaces.ts). */
-const WORKED: ReadonlySet<Matter> = new Set(["stone", "wood", "iron", "cloth"]);
+const WORKED: ReadonlySet<Matter> = new Set(["stone", "wood", "iron", "cloth", "hung"]);
 
 /** Dirt and shadow gather at the foot of whatever stands on the floor. */
 function grime(part: BufferGeometry): void {
