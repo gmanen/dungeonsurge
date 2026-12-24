@@ -37,7 +37,14 @@ import { createFightView, type FightView } from "../fight/view.ts";
 import { hexToPixel, pixelToHex, type Point } from "../layout.ts";
 import { toPixels, WORLD_HEX } from "../scene/iso.ts";
 import { count } from "../text.ts";
-import { followCamera, ZOOM_START, zoomCamera, type Camera } from "./camera.ts";
+import {
+  easeLean,
+  followCamera,
+  leanTowards,
+  ZOOM_START,
+  zoomCamera,
+  type Camera,
+} from "./camera.ts";
 import { clickRefusal, exploreInput } from "./explore.ts";
 import { spottedText } from "./log.ts";
 import { createMinimap } from "./minimap.ts";
@@ -111,6 +118,8 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   };
   const start = toPixels(session.state.party[0]?.pos ?? { x: 0, y: 0 });
   let camera: Camera = { ...start, zoom: ZOOM_START };
+  /** How far the camera looks past the leader, towards a fight. */
+  let lean = { x: 0, y: 0 };
   let view: FightView | null = null;
   let ended = false;
   let bubbles: Array<{ member: number; text: string; from: number; until: number }> = [];
@@ -642,7 +651,14 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     const leader = state.party[0];
     const at =
       view?.leaderPoint() ?? (leader ? memberPoint(last.before[0], leader.pos, t) : { x: 0, y: 0 });
-    camera = followCamera(camera, at, seconds);
+    if (!view?.aiming() && !paused && !noting) {
+      const { width, height } = renderer.screenSize();
+      const towards = view
+        ? leanTowards(at, view.otherPoints(), { width, height, zoom: camera.zoom })
+        : { x: 0, y: 0 };
+      lean = easeLean(lean, towards, seconds);
+    }
+    camera = followCamera(camera, { x: at.x + lean.x, y: at.y + lean.y }, seconds);
     const jolt = view?.jolt() ?? { x: 0, y: 0 };
     renderer.setCamera({ x: camera.x + jolt.x, y: camera.y + jolt.y, zoom: camera.zoom });
     if (!view) renderer.setTimeScale(paused || browsing || noting ? 0 : 1);
