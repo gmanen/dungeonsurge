@@ -88,6 +88,17 @@ EYES = {
         shut=([(-262, -24), (-116, -64), (50, -70), (200, -36), (312, 18)], [8, 24, 28, 22, 3]),
     ),
 }
+# Round and wide open, thin arched brows high above it: somebody who wants to see everything.
+EYES["wide"] = {
+    **EYES["gentle"],
+    "size": 0.0236,
+    "tall": 1.30,
+    "lash": [(-232, 16), (-184, 100), (-104, 150), (0, 168), (124, 160), (224, 112), (318, 30), (234, 42), (122, 104), (0, 114), (-104, 96), (-178, 36)],
+    "white": [(-208, 16), (-184, -62), (-128, -122), (-40, -152), (70, -150), (158, -106), (208, -30), (218, 46), (106, 100), (-112, 90)],
+    "iris": (0, -18, 146, 158),
+    "fold": ([(-150, 188), (-44, 212), (88, 208), (220, 164)], [3, 9, 9, 3]),
+    "brow": ([(-200, 268), (-76, 312), (86, 312), (262, 250)], [16, 26, 22, 4]),
+}
 # What a face can show besides its everyday look. `lid`: how far the upper lid comes down, `rise` the lower one up;
 # `brows` as in FACES; `squeeze`: which eye is pressed shut, 1 her left, -1 her right.
 MOODS = {
@@ -96,6 +107,7 @@ MOODS = {
     "pleased": dict(lid=16, rise=52, brows=(8, 46, 38), mouth="glad", blush=0.3),
 }
 FACES = {
+    "quill": dict(x=0.0400, y=0.0925, eyes="wide", mouth="calm", smile=0.0022, wide=1.5, nose="drawn", brows=(26, 34, 26), blush=0.30, freckles=True),
     "odo": dict(x=0.0384, y=0.0940, eyes="steady", mouth="calm", smile=0.0014, wide=1.5, nose="drawn", brows=(-24, 14, 18), blush=0.0, lines="worn"),
     "finch": dict(x=0.0386, y=0.0945, eyes="keen", mouth="still", nose="drawn", brows=(-6, 26, 14), smirk=0.0036, wide=1.4, blush=0.12),
     "dorn": dict(x=0.0384, y=0.0945, eyes="steady", mouth="still", nose="drawn", brows=(30, 4, -6), smirk=0.0, wide=1.0, blush=0.0, lines="worn"),
@@ -291,6 +303,12 @@ def paint(look, shut=False, mood=None):
         for m in (-1, 1):
             c.lay(c.shape(stroke([(m * 0.0135, 0.0605), (m * 0.0205, 0.0530), (m * 0.0228, 0.0430), (m * 0.0215, 0.0365)], [0.0003, 0.0019, 0.0016, 0.0002])), (88, 88, 88), SKIN, 0.95)
             c.lay(c.shape(stroke([(m * 0.0046, 0.1010), (m * 0.0058, 0.1075), (m * 0.0050, 0.1130)], [0.0002, 0.0015, 0.0002])), (92, 92, 92), SKIN, 0.9)
+    if f.get("freckles"):
+        rng = np.random.default_rng(5)
+        for m in (-1, 1):
+            for _ in range(11):
+                x, y, r = m * rng.uniform(0.012, 0.060), rng.uniform(0.056, 0.071), rng.uniform(0.0008, 0.0014)
+                c.lay(c.shape(disc(x, y, r, r)), (128, 128, 128), SKIN, 0.75)
     if f.get("scar"):
         # An old cut through the left brow, bare of hair, and its end on the cheekbone.
         c.lay(c.shape(stroke([(0.0560, 0.1300), (0.0495, 0.1170), (0.0470, 0.1085)], [0.0008, 0.0042, 0.0018])), (222, 222, 222), SKIN)

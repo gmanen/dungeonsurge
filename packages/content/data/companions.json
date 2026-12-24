@@ -252,11 +252,12 @@
       "skin": "#f4cca8",
       "eyes": "#d08a20",
       "parts": {
+        "who": "quill",
         "hair": "bob",
         "face": "bright",
         "ears": "round",
-        "legs": "#4f4e38",
-        "boots": "#46332a"
+        "legs": "#46434a",
+        "boots": "#65452f"
       }
     },
     "personality": {
