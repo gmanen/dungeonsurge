@@ -75,7 +75,7 @@ const STORE: typeof ARCHIVE = [
   ["pallet", -2, -1],
   ["barrel", -3, 0],
   ["fallen-beams", 1, 2],
-  ["debris", 2, 0],
+  ["cocoons", 2, 0],
 ];
 
 const props: PropPlacement[] = (

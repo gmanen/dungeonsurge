@@ -184,6 +184,8 @@ export function placeMaterials(
           transparent: true,
           depthWrite: false,
           side: DoubleSide,
+          // Or three.js draws the back and the front apart, and looks its shader up each time.
+          forceSinglePass: true,
         }),
       ),
       stain: fog.patch(

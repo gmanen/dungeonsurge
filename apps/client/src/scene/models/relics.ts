@@ -132,30 +132,33 @@ export const RELICS: Readonly<Record<string, PropModel>> = {
   cocoons: {
     variants: 2,
     build(b, variant) {
-      const silk = "#d8d6dc";
-      for (const [x, z, s, lean] of [
-        [-0.1, -0.05, 1, 0.12],
-        [0.38, 0.2, 0.62, -0.3],
-        [-0.42, 0.3, 0.45, 0.35],
+      for (const [x, z, s, lean, color] of [
+        [-0.1, -0.05, 1, 0.12, "#7b6d5e"],
+        [0.38, 0.2, 0.62, -0.3, "#6d6156"],
+        [-0.42, 0.3, 0.45, 0.35, "#75695c"],
       ] as const) {
         if (variant && s === 0.62) continue;
         b.add(
-          "plain",
-          bend(ball(0.3, 11), (v) => {
-            v.y *= 1.75;
-            const pinch = 1 + Math.sin(v.y * 14) * 0.07;
-            v.x *= pinch;
-            v.z *= pinch;
+          "cloth",
+          bend(ball(0.3, 26), (v) => {
+            // Something with shoulders is in it, wound round and round, never quite level.
+            const up = v.y / 0.3;
+            const wide = 1 + Math.max(0, up) * 0.14 - Math.max(0, -up) * 0.2;
+            const wound = Math.sin(up * 17 + Math.atan2(v.z, v.x) + Math.sin(v.x * 9) * 0.8);
+            const r = wide * (1 + Math.max(-0.3, wound) * 0.07);
+            v.set(v.x * r, v.y * 1.75, v.z * r * 0.9);
           }),
-          silk,
-          { at: [x, 0.42 * s, z], scale: s, turn: [0, 0, lean] },
+          color,
+          { at: [x, 0.42 * s, z], scale: s, turn: [0, s * 4, lean] },
         );
-        for (let i = 0; i < 5; i++)
-          b.add("plain", ring(0.27, 0.012, 12), "#f2f0f6", {
-            at: [x - lean * (i - 2) * 0.12 * s, (0.2 + i * 0.12) * s, z],
-            turn: [Math.PI / 2 + (i % 2 ? 0.3 : -0.25), lean, 0],
-            scale: s,
+        // Threads that hold it down.
+        for (let i = 0; i < 4; i++) {
+          const a = i * 1.7 + s * 5;
+          b.add("plain", limb(0.007, 0.004, 0.55 * s, 4), "#857b70", {
+            at: [x + Math.cos(a) * 0.2 * s, 0.4 * s, z + Math.sin(a) * 0.2 * s],
+            turn: [-Math.sin(a) * 0.75, 0, Math.cos(a) * 0.75],
           });
+        }
       }
       // A hand of bones that did not make it out.
       if (variant) bone(b, 0.26, { at: [0.2, 0.3, 0.2], turn: [0.9, 0.6, 0.4] });
