@@ -9,6 +9,7 @@ import {
   applyDrafts,
   indexContent,
   loadContent,
+  loadTown,
   rawContent,
   sameData,
   validateContent,
@@ -30,6 +31,7 @@ import { formatParams, parseParams, type LinkParams } from "./params.ts";
 import { browserStorage, createLibrary } from "./setup/library.ts";
 import {
   fightChoice,
+  partyOf,
   modelFromParams,
   paramsFromModel,
   randomSeed,
@@ -44,6 +46,8 @@ import { createDraftStore, pageDrafts, type DraftStore } from "./editor/drafts.t
 import { BUILD } from "./feedback/build.ts";
 import { createNotes, pageNotes, type Notes } from "./feedback/notes.ts";
 import { openEditor } from "./editor/screen.ts";
+import { loadTownModels } from "./scene/town.ts";
+import { openTownScreen, type TownScreen } from "./town/screen.ts";
 import { openWardrobe, type WardrobeScreen } from "./wardrobe/screen.ts";
 import "./style.css";
 import "./play.css";
@@ -87,6 +91,7 @@ async function boot(
   let session: RunSession | null = null;
   let kind: TestHook["screen"] = "loading";
   let wardrobe: WardrobeScreen | null = null;
+  let townScreen: TownScreen | null = null;
 
   // Without a query string the page opens on the setup screen; a link with an
   // encounter jumps straight into the fight.
@@ -118,6 +123,7 @@ async function boot(
     fightScreen = null;
     runScreen = null;
     wardrobe = null;
+    townScreen = null;
     session = null;
     kind = "setup";
     setUrl(null);
@@ -136,6 +142,7 @@ async function boot(
         if (model.kind === "run") void startRun();
         else void showFight();
       },
+      onTown: () => void showTown(),
       onWardrobe: () => showWardrobe(),
       onCompanion: introduce,
       onEditor: () => showEditor(),
@@ -175,6 +182,36 @@ async function boot(
     wardrobe = openWardrobe(root, () => showSetup());
     screen = wardrobe;
     kind = "wardrobe";
+  }
+
+  /** The town, for the party of the setup. */
+  async function showTown(light = ""): Promise<void> {
+    try {
+      const models = await loadTownModels();
+      rendererReady ??= createFightRenderer(content);
+      renderer = await rendererReady;
+      screen?.close();
+      townScreen = openTownScreen({
+        content,
+        root,
+        renderer,
+        town: loadTown(),
+        models,
+        party: partyOf(content, model),
+        light,
+        onDungeon: () => {
+          townScreen = null;
+          void startRun();
+        },
+        onBack: () => showSetup(),
+      });
+      screen = townScreen;
+      kind = "town";
+      setUrl({ town: light });
+    } catch (error) {
+      console.error(error);
+      showSetup([`The town could not be shown: ${message(error)}`]);
+    }
   }
 
   // --- a dungeon run (M2) -------------------------------------------------------
@@ -356,6 +393,9 @@ async function boot(
     get wardrobe() {
       return wardrobe;
     },
+    get town() {
+      return townScreen;
+    },
     played: mixer.played,
     pagePoint: (at) => renderer?.pagePoint(toPixels(at)) ?? null,
     start(params) {
@@ -369,7 +409,9 @@ async function boot(
   };
   window.__ds = hook;
 
-  if (link.start) await showFight();
+  const { town } = parseParams(window.location.search);
+  if (town !== undefined) await showTown(town);
+  else if (link.start) await showFight();
   else showSetup(link.notes);
 }
 

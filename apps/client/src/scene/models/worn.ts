@@ -81,15 +81,19 @@ let props: Map<string, WornParts> | null = null;
 let settled = false;
 let coming: Promise<void> | null = null;
 
+/** Every prop of one of these files. */
+export async function fetchWorn(url: string): Promise<Map<string, WornParts>> {
+  const answer = await fetch(url);
+  if (!answer.ok) throw new Error(`no shaped props at ${url}`);
+  const packed = new Blob([packedIn(await answer.arrayBuffer())]);
+  const plain = packed.stream().pipeThrough(new DecompressionStream("deflate"));
+  return readWorn(await new Response(plain).arrayBuffer());
+}
+
 /** Fetches the props once for the whole page. Resolves when they are there, or known not to come. */
 export function loadWorn(): Promise<void> {
-  return (coming ??= fetch("./props/worn.glb")
-    .then(async (answer) => {
-      if (!answer.ok) throw new Error("no shaped props");
-      const packed = new Blob([packedIn(await answer.arrayBuffer())]);
-      const plain = packed.stream().pipeThrough(new DecompressionStream("deflate"));
-      props = readWorn(await new Response(plain).arrayBuffer());
-    })
+  return (coming ??= fetchWorn("./props/worn.glb")
+    .then((all) => void (props = all))
     .catch((error: unknown) => console.warn("Some props stay away:", error))
     .finally(() => (settled = true)));
 }

@@ -1,0 +1,31 @@
+import { describe, expect, it } from "vitest";
+import data from "../data/town.json" with { type: "json" };
+import { loadTown, TownSchema } from "../src/index.ts";
+
+const changed = (change: (town: ReturnType<typeof loadTown>) => void) => {
+  const town = structuredClone(data) as unknown as ReturnType<typeof loadTown>;
+  change(town);
+  return TownSchema.safeParse(town);
+};
+
+describe("the town's plan", () => {
+  it("is valid and has a house for every craft and the market", () => {
+    const town = loadTown();
+    expect(town.buildings.flatMap((b) => b.craft ?? []).sort()).toEqual([
+      "alchemist",
+      "blacksmith",
+      "cartographer",
+      "jeweler",
+      "leatherworker",
+      "tailor",
+    ]);
+    expect(town.stalls.map((s) => s.id)).toContain("bank");
+  });
+  it("refuses a light that is not there", () => {
+    expect(changed((t) => (t.light = "midnight")).success).toBe(false);
+  });
+  it("refuses the same building twice, also as a stall", () => {
+    expect(changed((t) => t.buildings.push(t.buildings[0]!)).success).toBe(false);
+    expect(changed((t) => (t.stalls[0]!.id = t.buildings[0]!.id)).success).toBe(false);
+  });
+});
