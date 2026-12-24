@@ -8,18 +8,19 @@ import math
 
 import numpy as np
 
+import relief
 from body import CHIN, HEAD_Z, hand, on_torso, ring, sleeve, trunk
-from dorn import skins
-from drawn import pen, tone, under, wedge
+from drawn import tone, under, wedge
+from heads import head
 from hair import Hair, scalp
 from maren import sun
-from mesh import curve, smooth, spline, unit
+from mesh import curve, smooth, spline
 from outfits import D, LEATHER_DARK, Suit, boots, legs, lined, stitches, weave
 
 LINEN, LINEN_DARK, STRAW, STRAW_DARK, SUN = "#938773", "#6d6252", "#ad9650", "#7d6a38", "#eadcae"
 SCARF, HIDE, BOOT, HOSE, BRASS = "#a3967f", "#664532", "#4e382b", "#57504a", "#b98f45"
-SHADE, INK = (0.76, 0.72, 0.76), (0.50, 0.44, 0.46)
-WARM, WARM_INK = (0.78, 0.74, 0.72), (0.50, 0.42, 0.38)
+SHADE = (0.76, 0.72, 0.76)
+WARM = (0.78, 0.74, 0.72)
 WAIST, HEM = 1.045, 0.345
 LEG = 0.965
 UP = 0.95 * (LEG - 1)
@@ -36,17 +37,15 @@ def _wide(y):
 
 def build(p, worn=False):
     p = np.asarray(p, float) * 1.0
+    if not worn:
+        p = head(p, "woman")
     y = p[..., 1].copy()
     p *= _wide(y)
-    if not worn:
-        # A square jaw and full cheeks.
-        ahead = smooth(-0.03, 0.04, p[..., 2]) * (y > 1.4465)
-        p[..., 0] *= 1 + 0.050 * np.exp(-(((y - 1.484) / 0.020) ** 2)) * ahead + 0.020 * np.exp(-(((y - 1.510) / 0.020) ** 2)) * ahead
     p[..., 1] = np.where(y < 0.95, y * LEG, y + UP)
     return p
 
 
-hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.194, 0.194, 0.190, 0.170, 0.142, 0.118, 0.110, 0.07, 0.035, 0.028])
+hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.172, 0.172, 0.166, 0.152, 0.134, 0.116, 0.108, 0.07, 0.035, 0.028])
 
 
 def bare(entry):
@@ -85,7 +84,7 @@ def dress(s):
     p = s.patch(1000, 420, LINEN)
     weave(p, 7, 0.020)
     tone(p, [wedge(0.30, 0.98, 0.26, 0.42, 0.05), wedge(0.71, 0.98, 0.75, 0.46, 0.05), wedge(0.09, 0.98, 0.13, 0.4, 0.05), wedge(0.90, 0.95, 0.86, 0.45, 0.05), under(0.92, 0.01, 6)], SHADE)
-    pen(p, [[(0.30, 0.98), (0.285, 0.75), (0.26, 0.52)], [(0.71, 0.98), (0.725, 0.78), (0.75, 0.56)], [(0.10, 0.96), (0.11, 0.7), (0.13, 0.5)], [(0.895, 0.96), (0.885, 0.7), (0.86, 0.52)]], 7, INK)
+    relief.creased(p, [[(0.30, 0.98), (0.285, 0.75), (0.26, 0.52)], [(0.71, 0.98), (0.725, 0.78), (0.75, 0.56)], [(0.10, 0.96), (0.11, 0.7), (0.13, 0.5)], [(0.895, 0.96), (0.885, 0.7), (0.86, 0.52)]], 9, 1.1, 0.66)
     s.wrap(WAIST + 0.004, 1.408, lambda a, t: 0.016 + 0.016 * np.exp(-(((t - 0.82) / 0.10) ** 2)), p, rows=18, cols=53)
     c = s.patch(300, 80, LINEN)
     c.rect(0, 0, 1, 0.24, LINEN_DARK)
@@ -103,7 +102,7 @@ def dress(s):
         shade.append(wedge(u0, 0.05, u1 + 0.004, 1.0, 2.2 * deep))
         ink.append([(u0, 0.06), ((u0 + u1) / 2, 0.5), (u1, 0.97)])
     tone(k, [*shade, under(0.09, 0.01, 4)], SHADE)
-    pen(k, ink, 8, INK)
+    relief.creased(k, ink, 10, 1.1, 0.66)
     k.rect(0, 0.945, 1, 1, LINEN_DARK)
     s.part.sheet(q, 0.007, k, s.low, away=np.stack([t * 0, q[..., 1].mean(1), t * 0], 1), lining_patch=lined(s, LINEN_DARK, LINEN, (WAIST - 0.505) / (WAIST - HEM)), closed=True)
 
@@ -117,8 +116,9 @@ def apron(s):
     p = s.patch(620, 640, STRAW)
     weave(p, 15, 0.024)
     tone(p, [wedge(0.29, 0.05, 0.27, 1.0, 0.07), wedge(0.74, 0.05, 0.77, 1.0, 0.08), under(0.06, 0.01, 3)], WARM)
-    pen(p, [[(0.30, 0.05), (0.285, 0.5), (0.27, 0.92)], [(0.74, 0.05), (0.755, 0.5), (0.77, 0.92)]], 7, WARM_INK)
+    relief.creased(p, [[(0.30, 0.05), (0.285, 0.5), (0.27, 0.92)], [(0.74, 0.05), (0.755, 0.5), (0.77, 0.92)]], 9, 1.1, 0.66)
     p.line([(0.035, 0.0), (0.035, 0.90), (0.10, 0.955), (0.5, 0.965), (0.90, 0.955), (0.965, 0.90), (0.965, 0.0)], 0.012, edge)
+    relief.mended(p, [(0.60, 0.50), (0.715, 0.485), (0.725, 0.61), (0.61, 0.63)], "#a3967f", STRAW_DARK, 0.75)
     s.part.sheet(q, 0.006, p, s.low, away=np.stack([t[:, 0] * 0, q[..., 1].mean(1), t[:, 0] * 0], 1), lining_patch=s.plain(STRAW_DARK))
     # The bib, narrower at the top, and its one sun.
     rows, cols = 15, 27
@@ -131,9 +131,9 @@ def apron(s):
     b = s.patch(520, 520, STRAW)
     weave(b, 16, 0.024)
     tone(b, [wedge(0.20, 1.0, 0.15, 0.45, 0.10), wedge(0.80, 1.0, 0.85, 0.48, 0.10), under(0.93, 0.01, 4)], WARM)
-    pen(b, [[(0.20, 0.98), (0.18, 0.75), (0.15, 0.58)], [(0.80, 0.98), (0.82, 0.78), (0.85, 0.60)]], 7, WARM_INK)
+    relief.creased(b, [[(0.20, 0.98), (0.18, 0.75), (0.15, 0.58)], [(0.80, 0.98), (0.82, 0.78), (0.85, 0.60)]], 9, 1.1, 0.66)
     b.rect(0, 0, 1, 0.045, edge)
-    sun(b, 0.5, 0.42, 0.225, 1.34, SUN, turn=-math.pi / 2, rays=12)
+    relief.sewn(b, lambda q: sun(q, 0.5, 0.42, 0.200, 1.34, SUN, turn=-math.pi / 2, rays=12), 1.6, 0.4)
     s.part.sheet(q, 0.006, b, trunk, away=np.stack([y[:, 0] * 0, y.mean(1), y[:, 0] * 0], 1), lining_patch=s.plain(STRAW_DARK))
     # Straps from the bib over the shoulders, crossed behind; the bands meet there in a bow.
     st = s.plain(STRAW)
@@ -183,13 +183,13 @@ def arms(s):
     p = s.patch(460, 460, LINEN)
     weave(p, 24, 0.020)
     tone(p, [wedge(0.32, 0.95, 0.24, 0.35, 0.13), wedge(0.68, 0.95, 0.75, 0.4, 0.13), [(0.2, 0.66), (0.5, 0.72), (0.8, 0.65), (0.5, 0.80)]], SHADE)
-    pen(p, [[(0.31, 0.95), (0.28, 0.72), (0.24, 0.50)], [(0.69, 0.95), (0.72, 0.74), (0.75, 0.52)], [(0.51, 0.97), (0.515, 0.82), (0.50, 0.70)]], 7, INK)
+    relief.creased(p, [[(0.31, 0.95), (0.28, 0.72), (0.24, 0.50)], [(0.69, 0.95), (0.72, 0.74), (0.75, 0.52)], [(0.51, 0.97), (0.515, 0.82), (0.50, 0.70)]], 9, 1.1, 0.66)
     x = np.linspace(0.148, 0.372, 14)
     sleeve(s.part, x, np.interp(x, [0.148, 0.22, 0.30, 0.350, 0.372], [0.020, 0.026, 0.030, 0.026, 0.012]), p, push=lambda a, xx: 0.004 * np.cos(6 * a + 0.6) * smooth(0.27, 0.34, xx))
     c = s.patch(360, 120, "#a89c88")
     weave(c, 26, 0.02)
     tone(c, [[(0, 0.55), (1, 0.62), (1, 0.75), (0, 0.70)]], SHADE)
-    pen(c, [[(0, 0.35), (0.4, 0.42), (0.7, 0.33), (1, 0.35)], [(0, 0.68), (0.5, 0.74), (1, 0.68)]], 6, INK)
+    relief.creased(c, [[(0, 0.35), (0.4, 0.42), (0.7, 0.33), (1, 0.35)], [(0, 0.68), (0.5, 0.74), (1, 0.68)]], 8, 1.1, 0.66)
     sleeve(s.part, np.array([0.358, 0.352, 0.360, 0.380, 0.398, 0.406, 0.400, 0.39]), [0.010, 0.022, 0.029, 0.031, 0.029, 0.021, 0.012, 0.002], c, push=lambda a, xx: 0.002 * np.cos(3 * a), cap=False)
     g = s.patch(300, 260, HIDE)
     weave(g, 32, 0.04)
@@ -219,7 +219,7 @@ def scarf(s):
     p = s.patch(900, 380, SCARF)
     weave(p, 51, 0.022)
     tone(p, [wedge(0.10, 0.98, 0.24, 0.35, 0.04), wedge(0.90, 0.98, 0.76, 0.35, 0.04), wedge(0.05, 0.98, 0.13, 0.4, 0.03), wedge(0.95, 0.98, 0.87, 0.4, 0.03)], SHADE)
-    pen(p, [[(0.10, 0.96), (0.17, 0.7), (0.25, 0.45)], [(0.90, 0.96), (0.83, 0.7), (0.75, 0.45)], [(0.04, 0.96), (0.08, 0.7), (0.14, 0.5)], [(0.96, 0.96), (0.92, 0.7), (0.86, 0.5)]], 6, INK)
+    relief.creased(p, [[(0.10, 0.96), (0.17, 0.7), (0.25, 0.45)], [(0.90, 0.96), (0.83, 0.7), (0.75, 0.45)], [(0.04, 0.96), (0.08, 0.7), (0.14, 0.5)], [(0.96, 0.96), (0.92, 0.7), (0.86, 0.5)]], 8, 1.1, 0.66)
     p.rect(0, 0.835, 1, 0.925, STRAW)
     s.part.sheet(q, 0.006, p, "head", away=(0, CHIN + 0.12, HEAD_Z), lining_patch=s.plain(LINEN_DARK), closed=True)
     knot = scalp(180, 0.092, 0.050)
@@ -251,18 +251,17 @@ def outfit():
 
 def hair():
     """A blunt bob to the jaw under the scarf, and a short fringe that will not stay under it."""
-    h = Hair("hair:elin", 21, round=0.62, ring=0.150).cap(0.005, line=hairline)
-    skins(h, (208, 212, 202, 194))
+    h = Hair("hair:elin", 21, round=0.36, ring=0.150).cap(0.005, line=hairline).planes((216, 207, 196, 182))
     how = dict(root=0.60, belly=0.50, thick=0.28, cup=0.30, fine=2.4, n=18, sides=8)
     for i, a in enumerate(np.linspace(96, 264, 7)):
         h.blade([(a, 0.120, 0.006), (a, 0.080, 0.016), (a, 0.040, 0.018), (a, 0.012 + 0.006 * (i % 2), 0.014)], 0.036, skin=3, **how)
     ends = (0.020, 0.010, 0.016, 0.008, 0.014, 0.010, 0.016, 0.008, 0.018)
-    for i, a in enumerate(np.linspace(68, 292, 9)):
+    for i, a in enumerate(np.linspace(80, 280, 9)):
         turn = 1 if a < 180 else -1
         h.blade([(a, 0.200, 0.012), (a, 0.140, 0.025), (a, 0.090, 0.031), (a + turn, 0.045, 0.030), (a - 3 * turn, ends[i], 0.016)], 0.046, skin=(0, 1, 2)[i % 3], **how)
     for a, end in ((84, 0.022), (138, 0.018), (222, 0.022), (276, 0.016)):
         h.blade([(a, 0.170, 0.024), (a + 1, 0.100, 0.036), (a + 4, end, 0.026)], 0.014, skin=2, **{**how, "n": 14, "thick": 0.4, "sides": 6})
     # The fringe, swept to her right.
-    for a_, end, wd, bend, skin in ((-56, 0.108, 0.026, -7, 1), (-34, 0.134, 0.027, -9, 0), (-10, 0.148, 0.026, -10, 2), (16, 0.152, 0.025, -9, 0), (40, 0.136, 0.025, 6, 1), (58, 0.104, 0.024, 6, 2)):
+    for a_, end, wd, bend, skin in ((-60, 0.030, 0.0165, -5, 1), (-44, 0.096, 0.0190, -7, 0), (-24, 0.126, 0.0200, -9, 2), (-4, 0.134, 0.0190, -9, 0), (15, 0.138, 0.0190, -8, 1), (34, 0.122, 0.0200, 7, 0), (50, 0.088, 0.0185, 7, 2), (63, 0.022, 0.0160, 4, 1)):
         h.blade([(a_ - bend * 0.8, 0.210, 0.010), (a_ - bend * 0.2, 0.190, 0.026), (a_ + bend * 0.6, (end + 0.186) / 2, 0.029), (a_ + bend * 1.6, end, 0.023)], wd, n=18, root=0.55, belly=0.45, thick=0.26, cup=0.32, skin=skin, fine=1.6)
     return h
