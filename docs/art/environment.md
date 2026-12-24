@@ -122,6 +122,8 @@ It writes `public/props/worn.glb`; a model uses a prop with `b.worn(name)`.
 
 - Build a heap from separate stones (`collapse` in `build.py`), a few much bigger than the
   rest. One surface bent into a mound looks like cloth or earth, whatever is laid on it.
+- Most faces of a heap are never seen. `seen` (`shapes.py`) takes them out after shading:
+  a cave-in went from about 9,000 triangles to 2,000 and looks the same.
 - `cave-in` is higher than anybody and stops the view: no way through. `heap` can be seen
   over but not crossed. `rubble` can be walked on, and belongs at the foot of the others.
 - `joined` in a model fills the gap to the next one of its kind and to a wall of full
