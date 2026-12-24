@@ -572,6 +572,9 @@ the client needs to know something about the rules, add a query to `core`.
     also edges the figures near it (`Glow` in `cel.ts`), none at the lowest quality. The rules say
     when it hits. Marks on the floor lie under the warnings. Fire and blows have their own
     drawing; the other kinds show sparks in their colour.
+  - **Struck figures** (`struck.ts`) keep their colours: for a moment they lose their shade and
+    get a pale edge, a second hull behind the outline's (`addEdge` in `rig.ts`) that is hidden the
+    rest of the time. Thicker and longer on the player's own character.
   - `look/` (development only): one room with every surface and the reference
     props at `/look/`; `node look/shots.mjs <folder>` takes pictures of it.
   - `shade.ts` puts the fog of war in every material.

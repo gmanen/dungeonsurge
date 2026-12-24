@@ -32,6 +32,7 @@ import {
 import { createGroundPen, type GroundPen } from "../scene/pen.ts";
 import type { Gesture } from "../scene/pose.ts";
 import { createStage, type Stage } from "../scene/stage.ts";
+import { PALE } from "../scene/struck.ts";
 import { colorNumber, formatNumber } from "../text.ts";
 import { damageColor, hpColor, THEME, tokenColors } from "../theme.ts";
 
@@ -77,6 +78,13 @@ export interface Windup {
     /** The kind of magic (looks.json). */
     look: string | undefined;
   };
+}
+
+/** What somebody was struck with. */
+export interface StruckWith {
+  heavy: boolean;
+  /** The kind of magic, if it was magic. */
+  magic?: string;
 }
 
 /** How a blow is drawn. */
@@ -138,9 +146,11 @@ export interface FightRenderer {
   setBack(id: UnitId): void;
   /** A floating text over a unit. */
   say(id: UnitId, text: string, color: number, scale?: number): void;
-  /** Plays back what an event did to somebody: numbers over their head, a flash, a flinch. */
-  /** `wait`: how long its number holds back, in seconds. */
-  animate(event: CombatEvent, wait: number): void;
+  /**
+   * Plays back what an event did to somebody: numbers over their head, a flash, a flinch.
+   * `wait`: how long its number holds back, in seconds. `blow`: what they were struck with.
+   */
+  animate(event: CombatEvent, wait: number, blow?: StruckWith): void;
   /** Calls `draw` once per frame, before the frame is drawn. Returns the function that stops it. */
   onFrame(draw: (deltaMs: number) => void): () => void;
 }
@@ -458,7 +468,7 @@ export async function createFightRenderer(content: Content): Promise<FightRender
     return sum;
   }
 
-  function animate(event: CombatEvent, wait: number): void {
+  function animate(event: CombatEvent, wait: number, blow?: StruckWith): void {
     switch (event.type) {
       case "damaged": {
         const sum = tally(event.unit, wait);
@@ -467,8 +477,14 @@ export async function createFightRenderer(content: Content): Promise<FightRender
           sum.most = event.amount;
           sum.color = damageColor(event.kind);
         }
-        flash(event.unit, 0xff5040);
-        tokens.get(event.unit)?.figure?.play("hit");
+        const figure = tokens.get(event.unit)?.figure;
+        const { magic } = blow ?? {};
+        figure?.struck({
+          color: magic ? colorNumber(lookOf(model?.content ?? content, magic).core, PALE) : PALE,
+          heavy: blow?.heavy === true,
+          own: model?.combat.units[event.unit]?.role === "leader",
+        });
+        figure?.play("hit");
         return;
       }
       case "healed":

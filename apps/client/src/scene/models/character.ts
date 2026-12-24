@@ -37,7 +37,7 @@ import {
 import type { GLTFLoaderPlugin, GLTFParser } from "three/addons/loaders/GLTFLoader.js";
 import type { VRM, VRMHumanBoneName } from "@pixiv/three-vrm";
 import { CEL, seenThrough, hairShadow, type CelKind } from "../cel.ts";
-import type { FigureInk, FigureMaterials, Rig } from "../rig.ts";
+import { addEdge, edgePaint, type FigureInk, type FigureMaterials, type Rig } from "../rig.ts";
 import { dye, KIT_FILE, kitParts, pickParts, SHUT, type KitLook } from "./kit.ts";
 
 /** As tall as the people built in code, in scene units. */
@@ -165,7 +165,7 @@ function dress(
   look: KitLook | null,
 ): Material[] {
   const made: Material[] = [];
-  const { tint, fade } = shared;
+  const { tint, fade, flat } = shared;
   const meshes: SkinnedMesh[] = [];
   vrm.scene.traverse((o) => {
     if (o instanceof SkinnedMesh) meshes.push(o);
@@ -186,7 +186,7 @@ function dress(
         // Eyes and brows are flat: drawn twice, their shader would be looked up again each time.
         forceSinglePass: true,
       }),
-      { tint, fade, cel },
+      { tint, fade, flat, cel },
     );
     mesh.material = body;
     mesh.castShadow = !paint;
@@ -260,6 +260,9 @@ function dress(
     hull.frustumCulled = false;
     hull.bind(mesh.skeleton, mesh.bindMatrix);
     (mesh.parent as Object3D).add(hull);
+    const rim = edgePaint(ink, line, shared, cel);
+    made.push(rim);
+    addEdge(hull, rim, shared.edges);
   }
   return made;
 }
@@ -407,6 +410,7 @@ export async function loadCharacter(
       }
       materials.body.dispose();
       materials.line.dispose();
+      materials.rim.dispose();
       root.traverse((o) => {
         if (o instanceof SkinnedMesh) o.skeleton.dispose();
         if (o instanceof Mesh) (o.geometry as BufferGeometry).dispose();

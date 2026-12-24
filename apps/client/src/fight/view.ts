@@ -18,7 +18,7 @@ import type { Fight } from "./fight.ts";
 import { DODGE_CODE, isWalkKey, skillSlotOf, walkDirection } from "./input.ts";
 import { createFightOverlay, type Speech } from "./overlay.ts";
 import { createShouts, late } from "./shout.ts";
-import type { FightRenderer, Placed } from "./renderer.ts";
+import type { FightRenderer, Placed, StruckWith } from "./renderer.ts";
 import { doing } from "./words.ts";
 
 export interface FightViewOptions {
@@ -91,8 +91,8 @@ export function createFightView(options: FightViewOptions): FightView {
   let attacking = false;
   let speech: Speech[] = [];
   const shouts = createShouts(content);
-  /** How long the numbers of each one's last blow wait. */
-  const waits = new Map<UnitId, number>();
+  /** Each one's last blow: how long its numbers wait, and what it was. */
+  const blows = new Map<UnitId, StruckWith & { wait: number }>();
   let notice = { text: "", until: 0 };
   let shake = 0;
   let positions = new Map<UnitId, Placed>();
@@ -258,20 +258,21 @@ export function createFightView(options: FightViewOptions): FightView {
           : null);
       if (end) renderer.shoot(from, toPixels(end), move.shot === "arrow", move.look);
     }
-    waits.set(e.unit, BLOW_WAIT);
+    const magic = move.magic || move.shot === "magic" ? move.look : undefined;
+    const blow = { wait: BLOW_WAIT, heavy: move.heavy === true, ...(magic ? { magic } : {}) };
+    blows.set(e.unit, blow);
     const big = move.power >= content.combat.minds.bigBlow;
     if (big && (shape.type === "spot" || shape.type === "circle")) {
       const at = shape.type === "spot" && e.at ? toPixels(e.at) : from;
       renderer.blast(at, from, shape.radius * UNIT, move.look);
       shake = 1;
-      waits.set(e.unit, AREA_WAIT);
+      blow.wait = AREA_WAIT;
     } else if (move.heavy && e.hit.length > 0 && e.unit === leaderId) shake = Math.max(shake, 0.35);
     if (move.heavy && e.hit.includes(leaderId)) shake = Math.max(shake, 0.6);
   }
 
   function show(happened: readonly CombatEvent[]): void {
     const events = [...happened.filter((e) => !late(e)), ...shouts.due(fight.state)];
-    const waitOf = (source: UnitId | null | undefined) => waits.get(source ?? "") ?? BLOW_WAIT;
     let wait = BLOW_WAIT;
     if (events.length === 0) return;
     for (const e of events) {
@@ -316,11 +317,13 @@ export function createFightView(options: FightViewOptions): FightView {
           flash.classList.add("is-on");
           renderer.animate(e, 0);
           break;
-        case "damaged":
-          wait = waitOf(e.source);
+        case "damaged": {
+          const blow = blows.get(e.source ?? "");
+          wait = blow?.wait ?? BLOW_WAIT;
           // Bleeding shows on the health bar; a number each time would bury the blows.
-          if (e.kind !== "pure") renderer.animate(e, wait);
+          if (e.kind !== "pure") renderer.animate(e, wait, blow);
           break;
+        }
         case "healed":
         case "downed":
           renderer.animate(e, wait);

@@ -159,7 +159,7 @@ const METAL_TONES = /* glsl */ `
       metal = smoothstep(0.6, 0.85, metal);
       if (metal > 0.01) {
         float w = 0.012 + fwidth(facing) * 0.5;
-        float tone = smoothstep(0.2 - w, 0.2 + w, facing);
+        float tone = max(uFlat, smoothstep(0.2 - w, 0.2 + w, facing));
         vec3 steel = paint * mix(vec3(0.24, 0.22, 0.26), vec3(1.25 - 0.4 * min(1.0, paint.g * 2.0)), tone);
         // One hard light: the streak painted near white, or a bow along the upper edge where there is no picture.
         #ifdef USE_MAP
@@ -205,6 +205,7 @@ export function celShader(shader: WebGLProgramParametersWithUniforms, kind: CelK
       float half_ = ${s.soft.toFixed(4)} + fwidth(facing) * 0.5;
       float lit = smoothstep(${s.edge.toFixed(4)} - half_, ${s.edge.toFixed(4)} + half_, facing);
       ${kind === "locks" ? "if (!gl_FrontFacing) lit = 0.0; // the inside of the hair" : ""}
+      lit = max(lit, uFlat);
       // Fires warm the colour more than they brighten it, however near.
       float fire = max(celFire.r, max(celFire.g, celFire.b));
       vec3 warm = fire > 0.0 ? celFire / fire : vec3(1.0);
@@ -223,7 +224,10 @@ export function celShader(shader: WebGLProgramParametersWithUniforms, kind: CelK
         float w = 0.02 + fwidth(turned) * 0.5;
         float shone = smoothstep(0.05 - w, 0.05 + w, turned);
         float edged = smoothstep(0.5, 0.58, edgeOn) * smoothstep(-0.3, -0.2, turned);
-        outgoingLight += uGlow * by * ((paint * 1.1 + 0.035) * shone + 0.75 * edged);
+        // However near, it never burns the paint out.
+        vec3 glow = uGlow * by;
+        glow /= 1.0 + max(glow.r, max(glow.g, glow.b)) * 0.8;
+        outgoingLight += glow * ((paint * 1.1 + 0.035) * shone + 0.75 * edged);
       }
       ${
         kind === "monster"
@@ -240,14 +244,14 @@ export function celShader(shader: WebGLProgramParametersWithUniforms, kind: CelK
 /**
  * The outline's vertices: about as thick on the screen from any distance, a
  * little thicker close up, never a slab. `common` is in shares of the
- * screen's height.
+ * screen's height; `times` makes it thicker.
  */
-export function celLine(kind: CelKind): string {
+export function celLine(kind: CelKind, times: string): string {
   const w = CEL[kind].width;
   return /* glsl */ `{
     float away = isPerspectiveMatrix(projectionMatrix) ? -(modelViewMatrix * vec4(position, 1.0)).z : 1.0;
     float screen = 2.0 * away / projectionMatrix[1][1];
-    transformed += hull * clamp(screen * 0.0013, 0.0016, 0.011) * ${w.toFixed(3)};
+    transformed += hull * clamp(screen * 0.0013, 0.0016, 0.011) * ${w.toFixed(3)} * ${times};
   }`;
 }
 

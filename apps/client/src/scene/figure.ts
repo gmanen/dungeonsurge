@@ -17,6 +17,7 @@ import {
   PlaneGeometry,
   Quaternion,
   SkinnedMesh,
+  Color,
   Vector3,
   type Blending,
 } from "three";
@@ -49,6 +50,7 @@ import {
   type Pose,
 } from "./pose.ts";
 import type { FigureInk, Rig } from "./rig.ts";
+import { FLAT_APART, struckLook, type Hit } from "./struck.ts";
 
 /** What a figure is doing this frame. */
 export interface FigureState {
@@ -82,6 +84,8 @@ export interface Figure {
   play(gesture: Gesture, seconds?: number): void;
   /** Lays a colour over it for a moment. */
   flash(color: number, seconds: number): void;
+  /** Shows that it was just struck. */
+  struck(hit: Hit): void;
   /** Forgets what it was doing: next it stands for somebody else, or in another fight. */
   reset(): void;
   /** Where the flame of its torch is, or null when it holds none. */
@@ -405,6 +409,10 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   let fresh = true;
   let gesture: { kind: Gesture; t: number; seconds: number } | null = null;
   let flash: { left: number; seconds: number } | null = null;
+  let hurt: { hit: Hit; age: number; flat: boolean } | null = null;
+  let sinceFlat = Infinity;
+  const { edge, edges, flat } = rig.materials;
+  const edgeColor = new Color();
   const tint = rig.materials.tint.value;
   const fade = rig.materials.fade;
 
@@ -560,6 +568,15 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         tint.w = Math.max(0, flash.left / flash.seconds) * 0.75;
         if (flash.left <= 0) flash = null;
       }
+      sinceFlat += seconds;
+      if (hurt) {
+        const look = struckLook(hurt.age, hurt.hit);
+        hurt.age += seconds;
+        flat.value = look?.flat && hurt.flat ? 1 : 0;
+        edge.value.w = look?.edge ?? 0;
+        for (const mesh of edges) mesh.visible = look !== null;
+        if (!look) hurt = null;
+      }
       fade.value += ((state.fade ?? 1) - fade.value) * (fresh ? 1 : Math.min(1, seconds * 7));
       (ground.shadow.material as MeshBasicMaterial).opacity =
         0.62 * fade.value * (state.down ? 0 : 1);
@@ -580,8 +597,20 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       flash = { left: seconds, seconds };
     },
 
+    struck(hit) {
+      edgeColor.set(hit.color);
+      edge.value.set(edgeColor.r, edgeColor.g, edgeColor.b, 0);
+      // Struck again and again, it does not flicker: only the edge starts anew.
+      const again = sinceFlat < FLAT_APART;
+      if (!again) sinceFlat = 0;
+      hurt = { hit, age: 0, flat: !again };
+    },
+
     reset() {
-      last = angle = doing = gesture = flash = null;
+      last = angle = doing = gesture = flash = hurt = null;
+      sinceFlat = Infinity;
+      flat.value = 0;
+      for (const mesh of edges) mesh.visible = false;
       stride = pace = since = rising = planted = 0;
       tint.w = 0;
       dropTrinket();

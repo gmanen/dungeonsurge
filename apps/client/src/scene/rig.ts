@@ -61,14 +61,52 @@ export interface FigureMaterials {
   line: MeshBasicMaterial;
   tint: IUniform<Vector4>;
   fade: IUniform<number>;
+  /** The edge round it when it is struck: its colour, and how thick. */
+  edge: IUniform<Vector4>;
+  /** 1: all of it is in its light tone. */
+  flat: IUniform<number>;
+  rim: MeshBasicMaterial;
+  /** What draws that edge, hidden until then. */
+  edges: Mesh[];
+}
+
+/** The paint of that edge, for a mesh whose outline is painted with `line`. */
+export function edgePaint(
+  ink: FigureInk,
+  line: MeshBasicMaterial,
+  { fade, edge }: Pick<FigureMaterials, "fade" | "edge">,
+  cel: CelKind,
+): MeshBasicMaterial {
+  const { map, alphaTest } = line;
+  return ink.fog.patch(
+    new MeshBasicMaterial({ map, alphaTest, side: BackSide, toneMapped: false }),
+    { tint: { value: new Vector4(0, 0, 0, 0) }, fade, outline: true, edge, cel },
+  );
+}
+
+/** Hangs that edge, hidden, on the mesh that draws the outline. */
+export function addEdge(line: Mesh, paint: MeshBasicMaterial, edges: Mesh[]): void {
+  let mesh: Mesh;
+  if (line instanceof SkinnedMesh) {
+    const skinned = new SkinnedMesh(line.geometry, paint);
+    skinned.bind(line.skeleton, line.bindMatrix);
+    mesh = skinned;
+  } else mesh = new Mesh(line.geometry, paint);
+  mesh.frustumCulled = line.frustumCulled;
+  mesh.visible = false;
+  line.add(mesh);
+  edges.push(mesh);
 }
 
 export function figureMaterials(ink: FigureInk, cel: CelKind): FigureMaterials {
   const tint = { value: new Vector4(1, 1, 1, 0) };
   const fade = { value: 1 };
+  const edge = { value: new Vector4(1, 1, 1, 0) };
+  const flat = { value: 0 };
   const body = ink.fog.patch(new MeshToonMaterial({ vertexColors: true }), {
     tint,
     fade,
+    flat,
     cel,
   });
   const line = ink.fog.patch(
@@ -84,7 +122,8 @@ export function figureMaterials(ink: FigureInk, cel: CelKind): FigureMaterials {
       cel,
     },
   );
-  return { body, line, tint, fade };
+  const rim = edgePaint(ink, line, { fade, edge }, cel);
+  return { body, line, tint, fade, edge, flat, rim, edges: [] };
 }
 
 function dress(geometry: BufferGeometry, color: Paint, options: PartOptions): BufferGeometry {
@@ -135,7 +174,9 @@ export class PropBuilder {
     const group = new Group();
     const mesh = new Mesh(geometry, materials.body);
     mesh.castShadow = true;
-    group.add(mesh, new Mesh(geometry, materials.line));
+    const line = new Mesh(geometry, materials.line);
+    addEdge(line, materials.rim, materials.edges);
+    group.add(mesh, line);
     return group;
   }
 }
@@ -233,6 +274,7 @@ export class RigBuilder {
       mesh.frustumCulled = false;
       root.add(mesh);
     }
+    addEdge(line, materials.rim, materials.edges);
     return {
       root,
       bones: this.bones,
@@ -241,6 +283,7 @@ export class RigBuilder {
         skeleton.dispose();
         materials.body.dispose();
         materials.line.dispose();
+        materials.rim.dispose();
         root.traverse((o: Object3D) => {
           if (o instanceof Mesh) (o.geometry as BufferGeometry).dispose();
         });

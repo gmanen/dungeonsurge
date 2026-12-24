@@ -7,6 +7,7 @@ import { readyBuilds, loadContent } from "@dungeonsurge/content";
 import { createRng, hexKey, type Hex } from "@dungeonsurge/core";
 import { hexToPixel, pixelToHex } from "../src/layout.ts";
 import { characterFigure, jobColors, monsterFigure } from "../src/scene/appearance.ts";
+import { PALE, struckLook } from "../src/scene/struck.ts";
 import { isLowWall, WALL_HEIGHT, wallMount } from "../src/scene/dungeon.ts";
 import { BODY_NAMES } from "../src/scene/figure.ts";
 import { ACTIVITIES, activityOf, FRAME, limb, type Activity } from "../src/scene/idles.ts";
@@ -532,5 +533,26 @@ describe("characters made of parts", () => {
   it("the same dice give the same stranger", () => {
     expect(chanceLook(createRng(7))).toEqual(chanceLook(createRng(7)));
     expect(chanceLook(createRng(7))).not.toEqual(chanceLook(createRng(8)));
+  });
+});
+
+describe("how somebody just struck looks", () => {
+  const at = (age: number, heavy = false, own = false) =>
+    struckLook(age, { color: PALE, heavy, own });
+
+  it("is two short drawings, the first held longer after a heavy blow", () => {
+    expect(at(0)).toEqual({ flat: true, edge: 2 });
+    expect(at(0.1)).toEqual({ flat: false, edge: 1 });
+    expect(at(0.16)).toBeNull();
+    expect(at(0.1, true)?.flat).toBe(true);
+    expect(at(0.24, true)).toEqual({ flat: false, edge: 1 });
+    expect(at(0.25, true)).toBeNull();
+  });
+
+  it("is thicker on the player's own character and always lasts a quarter of a second", () => {
+    for (const heavy of [false, true]) {
+      expect(at(0.24, heavy, true)?.edge).toBe(4);
+      expect(at(0.25, heavy, true)).toBeNull();
+    }
   });
 });
