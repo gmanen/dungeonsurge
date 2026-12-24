@@ -68,6 +68,8 @@ export function paintLamps(
   x: number,
   z: number,
   clock: number,
+  /** No more than this many: each costs a little at every point of the picture. */
+  most = LAMPS,
 ): void {
   const near = fires
     .flatMap(({ at, radius, onWall }) =>
@@ -75,11 +77,11 @@ export function paintLamps(
     )
     .sort((a, b) => a.far - b.far);
   // The first one left out is dark, and so is whichever is about to change places with it.
-  const edge = Math.min(LAMPS_FAR, near[LAMPS]?.far ?? LAMPS_FAR);
+  const edge = Math.min(LAMPS_FAR, near[most]?.far ?? LAMPS_FAR);
   for (let i = 0; i < LAMPS; i++) {
     const place = lamps[i * 2] as Vector4;
     const way = lamps[i * 2 + 1] as Vector4;
-    const lamp = near[i];
+    const lamp = i < most ? near[i] : undefined;
     if (!lamp || lamp.far >= edge) {
       way.w = 0;
       continue;
@@ -195,10 +197,12 @@ const WALL_LAMPS = /* glsl */ `
     for (int i = 0; i < ${LAMPS}; i++) {
       vec4 dsPlace = uLamps[i * 2];
       vec4 dsWay = uLamps[i * 2 + 1];
-      if (dsWay.w <= 0.0) continue;
+      // The lit ones come first.
+      if (dsWay.w <= 0.0) break;
       vec3 dsTo = dsPlace.xyz - vec3(vGround.x, vHigh, vGround.y);
-      float dsAway = length(dsTo);
-      if (dsAway > dsPlace.w * 2.1) continue;
+      float dsSquare = dot(dsTo, dsTo);
+      if (dsSquare > dsPlace.w * dsPlace.w * 4.4 || dot(dsTo, dsWay.xyz) > 0.9) continue;
+      float dsAway = sqrt(dsSquare);
       // Nothing behind its wall is lit.
       float dsBefore = smoothstep(-0.9, -0.6, -dot(dsTo, dsWay.xyz));
       vec3 dsWorldForm = (vec4(dsForm, 0.0) * viewMatrix).xyz;

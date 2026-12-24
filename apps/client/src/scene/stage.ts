@@ -156,6 +156,8 @@ interface Quality {
   lights: number;
   /** How many of the fires throw shadows. */
   casting: number;
+  /** How many small lamps on walls are lit. */
+  lamps: number;
   /**
    * A small screen with fine pixels is drawn finer than that, up to this many pixels in all: a
    * phone's few points, each a good deal larger than one pixel, would be a blur.
@@ -167,18 +169,46 @@ interface Quality {
   figures: "whole" | "short shadows" | "short";
 }
 const QUALITIES: readonly Quality[] = [
-  { ratio: 2, least: 0, shadows: 2048, lights: 8, casting: 4, deep: true, figures: "whole" },
+  {
+    ratio: 2,
+    least: 0,
+    shadows: 2048,
+    lights: 8,
+    casting: 4,
+    lamps: 6,
+    deep: true,
+    figures: "whole",
+  },
   {
     ratio: 1.25,
     least: 1.05e6,
     shadows: 1024,
     lights: 6,
     casting: 2,
+    lamps: 6,
     deep: true,
     figures: "short shadows",
   },
-  { ratio: 1, least: 0.75e6, shadows: 0, lights: 3, casting: 0, deep: false, figures: "short" },
-  { ratio: 0.55, least: 0.45e6, shadows: 0, lights: 2, casting: 0, deep: false, figures: "short" },
+  {
+    ratio: 1,
+    least: 0.75e6,
+    shadows: 0,
+    lights: 3,
+    casting: 0,
+    lamps: 3,
+    deep: false,
+    figures: "short",
+  },
+  {
+    ratio: 0.55,
+    least: 0.45e6,
+    shadows: 0,
+    lights: 2,
+    casting: 0,
+    lamps: 2,
+    deep: false,
+    figures: "short",
+  },
 ];
 /** `?quality=0` (best) to `3` in the address fixes it, for screenshots and for comparing. */
 const ASKED = /[?&]quality=([0-3])/.exec(globalThis.location?.search ?? "")?.[1];
@@ -556,7 +586,7 @@ export function createStage(): Stage {
     const cz = view.y / WORLD_HEX;
     // Torches carried side by side light the place as one, or the party would bleach.
     const hands: Fire[] = [];
-    paintLamps(shaft.lamps.value, fires, cx, cz, clock);
+    paintLamps(shaft.lamps.value, fires, cx, cz, clock, quality().lamps);
     const lighting = fires.filter((f) => {
       if (f.onWall) return false;
       if (!f.hand && f.size > 0) return true;

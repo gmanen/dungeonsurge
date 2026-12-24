@@ -18,9 +18,11 @@ import { characterFigure, jobColors, monsterFigure } from "../src/scene/appearan
 import { createShaft, paintLamps } from "../src/scene/lamplight.ts";
 import {
   drains,
+  HIGH_WALL,
   isLowWall,
   openings,
   stretches,
+  TALL_WALL,
   WALL_HEIGHT,
   wallMount,
 } from "../src/scene/dungeon.ts";
@@ -277,9 +279,9 @@ describe("small lamps on walls", () => {
     radius: 3,
     ...(onWall && { onWall }),
   });
-  const lit = (fires: Parameters<typeof paintLamps>[1]) => {
+  const lit = (fires: Parameters<typeof paintLamps>[1], most?: number) => {
     const { value } = createShaft().lamps;
-    paintLamps(value, fires, 0, 0, 0);
+    paintLamps(value, fires, 0, 0, 0, most);
     return value.filter((v, i) => i % 2 === 1 && v.w > 0).length;
   };
   it("leave other fires to the real lights, and are dark far away", () => {
@@ -287,6 +289,7 @@ describe("small lamps on walls", () => {
   });
   it("are only so many at once, the nearest ones", () => {
     expect(lit(Array.from({ length: 12 }, (_, i) => lamp(i, [0, 1])))).toBe(6);
+    expect(lit([lamp(1, [0, 1]), lamp(2, [0, 1]), lamp(5, [0, 1])], 2)).toBe(2);
   });
 });
 
@@ -483,8 +486,9 @@ describe("looks", () => {
         g.computeBoundingBox();
         const { min, max } = g.boundingBox!;
         expect(Math.max(max.x, max.z, -min.x, -min.z), name).toBeLessThan(1.1);
-        // Nothing stands taller than a wall.
-        expect(max.y, name).toBeLessThan(WALL_HEIGHT);
+        // Nothing stands taller than a wall, or than the walls it is made for.
+        const wall = { "pilaster-high": HIGH_WALL, "pilaster-tall": TALL_WALL }[name];
+        expect(max.y, name).toBeLessThan(wall ?? WALL_HEIGHT);
         // Some are hung on a wall by their middle; everything else stands on the floor.
         expect(min.y, name).toBeGreaterThan(
           name === "lantern-arm" ? -0.3 : name === "trophy" ? -0.6 : -0.1,

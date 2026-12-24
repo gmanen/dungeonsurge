@@ -1262,7 +1262,10 @@ export function buildPlace(
       hung = mounts;
       const now = props.map(({ model, hex }) => ({
         ...hexToPixel(hex, 1),
-        burns: (PROP_MODELS[model] ?? RECESS_MODELS[model])?.flames !== undefined,
+        // Pale caps glow, but warm no wall.
+        burns:
+          (PROP_MODELS[model] ?? RECESS_MODELS[model])?.flames?.some((f) => f.hue !== "pale") ??
+          false,
       }));
       const other =
         now.length !== stood.length ||

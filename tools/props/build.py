@@ -625,7 +625,7 @@ def blind_arch(seed=3400):
     """An arch of worked stone on a wall that was never opened, the wall's face at z = 0."""
     r = np.random.default_rng(seed)
     out = []
-    half, spring = 0.84, 1.46
+    half, spring = 0.75, 1.5
     color = lambda: STONES[int(r.integers(len(STONES)))]
     for side in (-1, 1):
         y, i = 0.0, 0
