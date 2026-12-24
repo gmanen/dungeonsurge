@@ -7,7 +7,6 @@
  */
 import { ball, box, limb, put, scatter, type Triple } from "../shapes.ts";
 import {
-  BONE,
   DARK_OAK,
   PALE_WOOD,
   STONE,
@@ -40,7 +39,7 @@ export const LITTER: readonly PropModel[] = [
     // Shards of a pot.
     build(b) {
       for (let i = 0; i < 9; i++)
-        b.add("plain", box(0.11, 0.014, 0.08), i % 3 ? "#b06a44" : "#7d4830", {
+        b.add("plain", box(0.11, 0.014, 0.08), i % 3 ? "#8c6048" : "#6b4a3a", {
           at: [(scatter(i, 347) - 0.5) * 0.6, 0.025, (scatter(i, 348) - 0.5) * 0.6],
           turn: [scatter(i, 349) * 0.5, scatter(i, 350) * 6, scatter(i, 351) * 0.5],
         });

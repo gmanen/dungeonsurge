@@ -30,32 +30,8 @@ import {
 const RUST = "#8a5238";
 const CLAY = "#b06a44";
 
-const urn = (b: SceneryBuilder, x: number, z: number, s: number, color: string): void => {
-  b.add(
-    "plain",
-    turned(
-      [
-        [0.001, 0],
-        [0.13, 0],
-        [0.25, 0.2],
-        [0.26, 0.34],
-        [0.13, 0.52],
-        [0.12, 0.58],
-        [0.17, 0.64],
-        [0.13, 0.64],
-        [0.09, 0.56],
-      ],
-      12,
-    ),
-    color,
-    { at: [x, 0, z], scale: s },
-  );
-  b.add("plain", ring(0.262, 0.014, 14), "#e0b080", {
-    at: [x, 0.3 * s, z],
-    turn: [Math.PI / 2, 0, 0],
-    scale: s,
-  });
-};
+const urn = (b: SceneryBuilder, x: number, z: number, s: number, kind: 0 | 1): void =>
+  void b.worn(`urn-${kind}`, { at: [x, 0, z], scale: s, turn: [0, x * 5 + z, 0] });
 
 export const RELICS: Readonly<Record<string, PropModel>> = {
   "weapon-rack": {
@@ -202,12 +178,12 @@ export const RELICS: Readonly<Record<string, PropModel>> = {
   urns: {
     variants: 2,
     build(b, variant) {
-      urn(b, -0.24, -0.16, 1.15, CLAY);
-      urn(b, 0.3, -0.05, 0.85, "#8d7a86");
-      if (variant) urn(b, -0.05, 0.36, 0.6, "#c08a50");
+      urn(b, -0.24, -0.16, 1.15, 0);
+      urn(b, 0.3, -0.05, 0.85, 1);
+      if (variant) urn(b, -0.05, 0.36, 0.6, 0);
       // One that broke, and its shards.
       for (let i = 0; i < 8; i++)
-        b.add("plain", box(0.13, 0.014, 0.1), i % 3 ? CLAY : "#8d5638", {
+        b.add("plain", box(0.13, 0.014, 0.1), i % 3 ? "#8c6048" : "#6b4a3a", {
           at: [0.12 + scatter(i, 221) * 0.5, 0.03, 0.12 + scatter(i, 222) * 0.4],
           turn: [scatter(i, 223) * 0.7, scatter(i, 224) * 6, scatter(i, 225) * 0.7],
         });
