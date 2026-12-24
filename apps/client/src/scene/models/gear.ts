@@ -58,6 +58,7 @@ const DARK_WOOD = "#3d2618";
 const LEATHER = "#4a3020";
 const DARK_LEATHER = "#2f2421";
 const GOLD = "#d9a63c";
+const DARK_GOLD = "#8a5a1c";
 /** Stones set in weapons, as in the outfits (tools/kit/outfits.py). */
 const STONE = "#35a89a";
 
@@ -442,7 +443,7 @@ function dome(radii: readonly number[], wide: number, tall: number, high: number
 }
 
 /** Five corners, the lowest a point, bowed round the arm: bare steel in front, boards behind. Its face looks along -y. */
-function towerShield(p: PropBuilder): void {
+function towerShield(p: PropBuilder, _trim = "", field = STEEL, leaf = false): void {
   /** How far before the fist its middle is: the hand holds the narrow loop behind it. */
   const ahead = 0.085;
   const bow = (x: number): number => (x / 0.29) ** 2 * 0.075 - ahead;
@@ -473,7 +474,7 @@ function towerShield(p: PropBuilder): void {
       [0.02, 0.3, 0.6, 0.82, 0.87].map((k) => face(k, 0.012)),
       true,
     ),
-    STEEL,
+    field,
   );
   // The rim, turned over the edge.
   p.add(
@@ -502,15 +503,8 @@ function towerShield(p: PropBuilder): void {
       p.add(ball(0.0135, 7), BRIGHT, { at: [a, y, (z + (z2 - z) * t) * 0.925], line: false });
     }
   });
-  // The boss: a lozenge, its ridge upright, so that one half is light and the other dark.
-  const lozenge = (k: number, y: number, long = 0.15): Triple[] => [
-    [0, y, 0.03 + long * k],
-    [0.088 * k, y + 0.012, 0.03],
-    [0, y, 0.03 - long * k],
-    [-0.088 * k, y + 0.012, 0.03],
-  ];
-  p.add(loft([lozenge(1, -0.05 - ahead), lozenge(0.96, -0.068 - ahead)], false, false), STEEL);
-  p.add(loft([lozenge(0.96, -0.068 - ahead), lozenge(0.03, -0.118 - ahead, 3.2)], true), BRIGHT);
+  if (leaf) oakLeaf(p, (x) => bow(x) - 0.045 * (1 - Math.abs(x) / 0.29));
+  else boss(p, ahead);
   // Behind: two iron bands, on each a loop of leather, a wide one for the forearm and a narrow one for the hand.
   for (const [z, half, wide] of [
     [0.2, 0.1, 0.09],
@@ -537,6 +531,48 @@ function towerShield(p: PropBuilder): void {
     for (const m of [-1, 1])
       p.add(ball(0.012, 7), BRIGHT, { at: [m * half * 0.93, 0.052 - ahead, z], line: false });
   }
+}
+
+/** A lozenge, its ridge upright, so that one half is light and the other dark. */
+function boss(p: PropBuilder, ahead: number): void {
+  const lozenge = (k: number, y: number, long = 0.15): Triple[] => [
+    [0, y, 0.03 + long * k],
+    [0.088 * k, y + 0.012, 0.03],
+    [0, y, 0.03 - long * k],
+    [-0.088 * k, y + 0.012, 0.03],
+  ];
+  p.add(loft([lozenge(1, -0.05 - ahead), lozenge(0.96, -0.068 - ahead)], false, false), STEEL);
+  p.add(loft([lozenge(0.96, -0.068 - ahead), lozenge(0.03, -0.118 - ahead, 3.2)], true), BRIGHT);
+}
+
+/** A golden oak leaf laid on a shield, whose face lies at `face(x)`: its lobes, the rib down its middle, the stalk. */
+function oakLeaf(p: PropBuilder, face: (x: number) => number): void {
+  const long = 0.27;
+  const strip = (wide: (t: number) => number, up: number, from: number, to: number): Triple[][] =>
+    Array.from({ length: 57 }, (_, i): Triple[] => {
+      const t = from + ((to - from) * i) / 56;
+      const [w, z] = [wide(t), 0.29 - t * long * 1.62];
+      return [
+        [-w, face(w) - up, z],
+        [0, face(0) - up - 0.004, z],
+        [w, face(w) - up, z],
+        [0, face(0) - 0.01, z],
+      ];
+    });
+  const lobes = (t: number): number =>
+    0.004 +
+    0.15 *
+      Math.sin(Math.PI * Math.min(1, t ** 0.8)) ** 0.55 *
+      (0.45 + 0.55 * Math.abs(Math.sin(t * 3.5 * Math.PI + 0.6)) ** 0.6);
+  p.add(loft(strip(lobes, 0.024, 0, 1)), GOLD);
+  p.add(
+    loft(
+      strip((t) => 0.004 + 0.006 * t, 0.031, 0.1, 1.24),
+      true,
+    ),
+    DARK_GOLD,
+    { line: false },
+  );
 }
 
 /** A soldier's sword: a straight guard, a disc at the end, nothing on it that shines. */
@@ -977,7 +1013,9 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
     hand: "left",
     stow: "back",
     hangs: -0.15,
-    build: towerShield,
+    // Ser Aldric carries the leaf of his house on ivory, so that nobody takes him for Hale from behind.
+    own: { aldric: (p, trim) => towerShield(p, trim, "#d8ccb0", true) },
+    build: (p, trim) => towerShield(p, trim),
   },
   orb: {
     hand: "left",
