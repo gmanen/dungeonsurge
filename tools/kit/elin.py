@@ -14,7 +14,7 @@ from drawn import pen, tone, under, wedge
 from hair import Hair, scalp
 from maren import sun
 from mesh import curve, smooth, spline, unit
-from outfits import D, LEATHER_DARK, Suit, boots, legs, stitches, weave
+from outfits import D, LEATHER_DARK, Suit, boots, legs, lined, stitches, weave
 
 LINEN, LINEN_DARK, STRAW, STRAW_DARK, SUN = "#938773", "#6d6252", "#ad9650", "#7d6a38", "#eadcae"
 SCARF, HIDE, BOOT, HOSE, BRASS = "#a3967f", "#664532", "#4e382b", "#57504a", "#b98f45"
@@ -105,7 +105,7 @@ def dress(s):
     tone(k, [*shade, under(0.09, 0.01, 4)], SHADE)
     pen(k, ink, 8, INK)
     k.rect(0, 0.945, 1, 1, LINEN_DARK)
-    s.part.sheet(q, 0.007, k, s.low, away=np.stack([t * 0, q[..., 1].mean(1), t * 0], 1), lining_patch=s.plain(LINEN_DARK), closed=True)
+    s.part.sheet(q, 0.007, k, s.low, away=np.stack([t * 0, q[..., 1].mean(1), t * 0], 1), lining_patch=lined(s, LINEN_DARK, LINEN, (WAIST - 0.505) / (WAIST - HEM)), closed=True)
 
 
 def apron(s):
