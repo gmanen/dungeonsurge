@@ -5,7 +5,6 @@
 import { BufferGeometry, Color, Float32BufferAttribute, Vector3 } from "three";
 import {
   ball,
-  bend,
   boulder,
   box,
   boxUv,
@@ -312,62 +311,9 @@ export const bone = (b: SceneryBuilder, length: number, place: Placement, thick 
       );
 };
 
-/** Hollows pressed into a skull: where, how wide, how deep. The face looks to +z. */
-const HOLLOWS: ReadonlyArray<readonly [number, number, number, number, number]> = [
-  [-0.05, 0.004, 0.13, 0.04, 0.05],
-  [0.05, 0.004, 0.13, 0.04, 0.05],
-  [0, -0.045, 0.145, 0.021, 0.03],
-  [-0.115, -0.015, 0.05, 0.04, 0.022],
-  [0.115, -0.015, 0.05, 0.04, 0.022],
-];
-
-/** A skull looking along `turn` around the y axis (0: towards +z). */
-export const skull = (b: SceneryBuilder, x: number, y: number, z: number, turn: number): void => {
-  const place: Placement = { at: [x, y, z], turn: [0.1, turn, 0] };
-  const at = new Vector3();
-  b.add(
-    "plain",
-    sculpt(ball(0.14, 44), (v) => {
-      // Long at the back, flat at the temples, the face drawn down to the teeth.
-      if (v.z < 0) v.z *= 1.16;
-      v.x *= 0.86 + 0.07 * (v.z < 0 ? 1 : 0);
-      const face = Math.max(0, Math.min(1, (v.z - 0.02) / 0.08));
-      if (v.y < -0.02) {
-        v.x *= 1 - face * 0.28 - (1 - face) * 0.12;
-        v.y = -0.02 + (v.y + 0.02) * (0.62 + face * 0.32);
-        v.z += face * 0.012;
-      }
-      // The brow stands out over the eyes, the cheekbones under them.
-      v.z += 0.016 * face * Math.exp(-(((v.y - 0.045) / 0.016) ** 2));
-      const cheek =
-        Math.exp(-(((v.y + 0.03) / 0.014) ** 2)) * face * Math.min(1, Math.abs(v.x) / 0.06);
-      v.x += Math.sign(v.x) * cheek * 0.014;
-      let light = 0.8 + lumps(v.x * 22, v.y * 22, v.z * 22, 3) * 0.2;
-      for (const [hx, hy, hz, wide, deep] of HOLLOWS) {
-        const k = Math.max(0, 1 - at.set(hx, hy, hz).distanceTo(v) / wide);
-        const press = Math.min(1, k * 2.4);
-        v.z -= press * deep;
-        light *= 1 - Math.min(1, k * 3) * 0.9 * (deep / 0.05);
-      }
-      return Math.max(0.04, light);
-    }),
-    BONE,
-    place,
-  );
-  // Teeth above, a few gone.
-  for (let i = -3; i <= 3; i++) {
-    if (scatter(i, Math.round(x * 50), 861) < 0.2) continue;
-    b.add(
-      "plain",
-      put(box(0.0125, 0.024, 0.012), {
-        at: [i * 0.0145, -0.108, 0.108 - i * i * 0.0025],
-        turn: [0, i * 0.13, 0],
-      }),
-      "#d9cca4",
-      place,
-    );
-  }
-};
+/** A skull looking along `turn` around the y axis (0: towards +z); `y` is where its middle is. */
+export const skull = (b: SceneryBuilder, x: number, y: number, z: number, turn: number): void =>
+  void b.worn("skull", { at: [x, y - 0.11, z], turn: [0.06, turn, 0.05] });
 
 /** Flat triangles, three points each, facing `normal`. */
 export function sheet(points: readonly Triple[], normal: Triple, uv?: readonly number[]) {

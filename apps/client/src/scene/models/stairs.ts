@@ -2,7 +2,7 @@
  * The way back up: a worn flight of steps between two walls, climbing to a
  * broken arch that daylight falls through.
  */
-import { box, scatter, tube, type Triple } from "../shapes.ts";
+import { box, scatter, tube } from "../shapes.ts";
 import {
   DARK_STONE,
   IRON,

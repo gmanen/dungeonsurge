@@ -1,0 +1,102 @@
+# Rooms, stone and props
+
+How the lamplit archive was made, so that other rooms and biomes can follow it.
+What things should look like is in `style-guide.md`; this file is about how to
+get there in this code base.
+
+Status: a working draft, written after the fourth round on the archive. Change it when
+a round teaches something new.
+
+## See it first
+
+- `pnpm dev`, then `/look/?scene=archive`. `&party=1` puts people in it,
+  `&party=2` stands them as close to the walls as the rules allow.
+- `node look/shots.mjs <folder> archive party niche close dark corners` takes
+  the pictures, on the real graphics card.
+- Judge a change in three pictures: next to a lamp, away from one, close up.
+  Then look at it in the game, where the camera is farther off.
+- Compare numbers, not only impressions. Aimed at, inside the room: 35 to 40%
+  of the pixels below 10% brightness, about 5% above 45%, red about twice blue.
+
+## Order of work
+
+Each step hides the faults of the one after it, so go in this order.
+
+1. **Light.** Until the dark is dark, every texture looks washed out.
+2. **Big shapes.** Straight high walls, slabs of all sizes, a pier, a buttress,
+   a niche. A flat room stays flat whatever is on its walls.
+3. **Surfaces.** Quiet stone with few cracks.
+4. **Props**, shaped in Blender.
+5. **One story.** A shelf that fell, books in a trail. One for each room.
+6. **Taking away.** Half the cobwebs, moss, cracks and pale stones went.
+
+## Light (`scene/lamplight.ts`)
+
+- A lamp has two flat tones, hot and amber, with a drawn edge between them, then
+  a faint brown. The brightest lamp counts; lamps are not added up.
+- It ends two or three blocks away on a wall, and sooner on the floor. If a
+  whole wall has one tone, the reach is too long.
+- The top of a wall is nearly black. The foot of a wall and the floor along it are
+  dark too: this strip gives more depth than any texture.
+- One pale shaft at most, through a ragged hole with a beam across it, on the thing
+  to find. Its edge is crisp. Its dust is drawn before the figures (`turns.ts`).
+- Pale things (bone, paper, light stone) are held back near a flame and in the
+  shaft, or they glare.
+- The renderer's tone mapping takes blue out of dark colours and turns stone
+  orange. The shader puts it back first. Look here before changing stone colours.
+- Figures have their own light. Do not change it from here.
+
+## Stone (`look/carve.ts`, `scene/masonry.ts`, `scene/dungeon.ts`)
+
+- Carve the height first and paint from it, then bake: `node look/bake.mjs slabs`.
+- Stone colours are nearly neutral; the lamp makes them gold.
+- About one slab in five is broken. A crack never crosses a joint.
+- A zigzag of wall hexes is built as one straight wall. The rules still count
+  in hexes, so check people at walls and in corners after changing it.
+
+## Props (`tools/props/`)
+
+Run `blender --background --factory-startup --python build.py` in `tools/props`.
+It writes `public/props/worn.glb`; a model uses a prop with `b.worn(name)`.
+
+- Build a thing the way its maker would: boards, staves, hoops, nails, stones.
+  Every part has its own width, lean and colour.
+- `board`, `block`, `strap`, `rivet`, `rope` and `book` in `shapes.py` are never
+  straight. `worn` rubs edges pale, darkens hollows and brings the triangles down.
+- Melt round shapes together from eggs (`melted`), then press the hollows in, as
+  the skull does. A plain ball reads as glass.
+- Bend the finished thing a little as a whole. Nothing old stands square.
+- Fit it to people, who are 1.95 high: the first door was too low for them.
+- Cloth is a sheet shaped in code (`hanging`): tear its ends, fold a corner,
+  put a dim pattern in its colours.
+- A small flame can light a niche: give the model a `covered` flame.
+
+## A prompt for a new prop
+
+> Add a `<prop>` to Dungeon Surge. Read `docs/art/style-guide.md` and
+> `docs/art/environment.md`. Shape it in `tools/props/build.py` out of the parts
+> it would really be made of, each a little different, with wear where hands,
+> feet and water reach. Put one rich spot on it and leave the rest calm. Keep its
+> colours within those of the room, with at most one accent. Use it with
+> `b.worn`, place it in the look room, and take pictures next to a lamp, away
+> from one, close up and in the game. Compare it with the chest and the leaning
+> bookcase; it should look made by the same hand. Then run the tests.
+
+## A prompt for a new biome
+
+> Make a `<biome>` for Dungeon Surge from the archive. Read
+> `docs/art/style-guide.md` and `docs/art/environment.md`. Keep the line, the
+> flat tones, the wear and the darkness. Change the stone or ground, one accent
+> colour, the kind of lamp, and what the one story in the room is. Follow the
+> order of work: light, big shapes, surfaces, props, story, taking away. Send
+> pictures after each round, and measure brightness and frame rate before and
+> after.
+
+## Check before sending pictures
+
+- [ ] No wall has one even tone, and the dark parts are not orange.
+- [ ] The eye goes to one place first, and it is the right one.
+- [ ] No two neighbours are the same; nothing is ruler-straight or a plain ball.
+- [ ] People fit through doors and stand well at walls and in corners.
+- [ ] No haze over a figure, no white glare, no light without a source.
+- [ ] Tests, smoke run and build pass; frame rate measured on the same machine.

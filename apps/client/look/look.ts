@@ -5,7 +5,8 @@
  * `?who=<ready-made build>&fq=&fr=&angle=` puts one on that hex, on guard, or `&cast=0..1` that far into a spell.
  */
 import { loadContent, readyBuilds } from "@dungeonsurge/content";
-import { hexKey, type Hex, type HexKey } from "@dungeonsurge/core";
+import { hexKey, hexToWorld, type Hex, type HexKey } from "@dungeonsurge/core";
+import { slide } from "../../../packages/core/src/combat/arena.ts";
 import { hexToPixel } from "../src/layout.ts";
 import { characterFigure } from "../src/scene/appearance.ts";
 import { rockAround, type PropPlacement } from "../src/scene/dungeon.ts";
@@ -39,19 +40,19 @@ const ARCHIVE: Array<[string, number, number]> = [
   ["bookcase", 1, -3],
   ["crate-lantern", 2, -3],
   ["chest", 2, -2],
-  ["banner", 3, -2],
+  ["buttress", 3, -2],
   ["bookcase", 3, -1],
   ["papers", 2, -1],
-  ["crate", 3, 1],
+  ["barrel", 0, 2],
   ["pier", 3, 0],
   ["wall-lantern", 2, 2],
-  ["wall-lantern", 3, -3],
-  ["wall-lantern", 3, 0],
-  ["crate", -3, -1],
+  ["niche", 3, -3],
+  ["barrel", -3, -1],
   ["papers", 0, -2],
-  ["rug", -2, 0],
+  ["rug", -1, -1],
   ["fallen-bookcase", 2, 1],
-  ["buttress", -2, -2],
+  ["banner", 3, 1],
+  ["wall-lantern", 3, 0],
 ];
 
 const props: PropPlacement[] = (
@@ -76,7 +77,7 @@ const props: PropPlacement[] = (
         ["debris", -4, 1],
         ["chest", 1, -5],
         ["table", -1, 3],
-        ["crate", -3, -1],
+        ["barrel", -3, -1],
         ["sack", -4, 0],
         ["bookcase", 2, -5],
         ["bones", 1, 3],
@@ -126,6 +127,50 @@ if (archive) {
   const chest = hexToPixel({ q: 2, r: -2 }, 1);
   stage.onFrame(() => stage.shaft([chest.x, chest.y], asked("hole", 1.25)));
 }
+// `?party=1`: people in the archive, by `&names=<ready-made build>,...` or the first four; `?party=2`: as close to the walls and corners as the rules let them.
+const PEOPLE: Record<
+  string,
+  ReadonlyArray<readonly [q: number, r: number, x: number, y: number, angle: number]>
+> = {
+  "1": [
+    [0, -1, 0, 0, 0.5],
+    [1, -1, 0.3, 0, -0.6],
+    [1, 0, 0, 0.2, 3.6],
+    [-1, -2, 0.2, 0.2, 1],
+  ],
+  "2": [
+    [3, -3, 1.5, -1.5, 2.4],
+    [0, -3, 0.4, -2, 1.5],
+    [3, -2, 2, 1, 3],
+    [-1, -3, -2, 0, 0.6],
+  ],
+};
+const arena = { floor: [...floor] };
+const names = query.get("names")?.split(",");
+const builds = names
+  ? names.flatMap((name) => readyBuilds(content).filter((b) => b.id === name))
+  : readyBuilds(content);
+const people = (archive ? (PEOPLE[query.get("party") ?? ""] ?? []) : []).map(
+  ([q, r, x, y, angle], i) => {
+    // Walked there, from the middle of the hex.
+    let p = hexToWorld({ q, r });
+    for (let step = 0; step < 40; step++)
+      p = slide(arena, p, { x: p.x + x / 40, y: p.y + y / 40 }, content.combat.bodyRadius);
+    return { spec: characterFigure(content, builds[i]!), p, angle };
+  },
+);
+stage.onFrame(() =>
+  people.forEach(({ spec, p, angle }, i) => {
+    stage.figure(`person ${i}`, spec, {
+      x: p.x * Math.sqrt(3) * WORLD_HEX,
+      y: p.y * Math.sqrt(3) * WORLD_HEX,
+      angle,
+      guard: false,
+      free: i > 0,
+      down: false,
+    });
+  }),
+);
 await stage.prepare([]);
 console.info(`ready ${Math.round(performance.now() - began)} ms`);
 Object.assign(globalThis, { lookReady: true });

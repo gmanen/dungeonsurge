@@ -404,7 +404,7 @@ export function buildPlace(
         const k = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez)));
         near = Math.min(near, Math.hypot(x - ax - ex * k, z - az - ez * k));
       }
-      open -= 0.5 * Math.exp(-near / 0.13) + 0.22 * Math.exp(-near / 0.6);
+      open -= 0.62 * Math.exp(-((near / 0.2) ** 2)) + 0.24 * Math.exp(-near / 0.6);
       worn(dark.copy(tone).multiplyScalar(open), x, z);
       soup.vertex(x, 0, z, UP, x * FLOOR_TILES, -z * FLOOR_TILES, dark);
     };
@@ -471,7 +471,7 @@ export function buildPlace(
           return into
             .copy(stain)
             .lerp(dry, up)
-            .multiplyScalar(0.62 + 0.38 * Math.min(1, up * 1.8));
+            .multiplyScalar(0.4 + 0.6 * Math.min(1, up * 2.4));
         },
         salt: [h.q + i * 0.13, h.r],
       });
@@ -523,97 +523,111 @@ export function buildPlace(
     return null;
   }
 
-  const dressed: Stands = new Map();
-  for (const [key, height] of low) {
-    const h = hexFromKey(key);
-    const p = hexToPixel(h, 1);
-    const broken = height < WALL_HEIGHT - 0.4;
-    if (scatter(h.q, h.r, 33) < (broken ? 0.7 : 0)) {
-      const pick = Math.floor(scatter(h.q, h.r, 34) * WALL_TOPS.length);
-      stand(dressed, `top-${pick}`, (b) => WALL_TOPS[pick]?.build(b, 0), {
-        x: p.x,
-        y: height - 0.02,
-        z: p.y,
-        turn: scatter(h.q, h.r, 35) * 6.28,
-        scale: 0.85 + scatter(h.q, h.r, 36) * 0.25,
-      });
-    }
-    const mount = isLowWall(h, isFloor) ? null : faceSeen(h);
-    if (!mount) continue;
-    const at: Stand = { x: mount.x, z: mount.z, turn: Math.PI / 2 - mount.out, scale: 1 };
-    if (broken) stand(dressed, "fallen", (b) => FALLEN_BLOCKS.build(b, 0), at);
-    if (height < HOLDS) continue;
-    const roll = scatter(h.q, h.r, 21);
-    if (roll < 0.16) {
-      const pick = Math.floor(scatter(h.q, h.r, 22) * WALL_DRESSING.length);
-      stand(dressed, `wall-${pick}`, (b) => WALL_DRESSING[pick]?.build(b, 0), at);
-    } else if (roll < 0.66 && !broken) {
-      const pick = Math.floor(scatter(h.q, h.r, 22) * WALL_WEAR.length);
-      stand(dressed, `wear-${pick}`, (b) => WALL_WEAR[pick]?.build(b, 0), at);
-    }
-  }
-  const drains = new Set<string>();
-  for (const key of floor) {
-    const h = hexFromKey(key);
-    const p = hexToPixel(h, 1);
-    // Something lying at a point of this hex, turned any way.
-    const lay = (kind: string, models: readonly PropModel[], salt: number, spread: number) => {
-      const pick = Math.floor(scatter(h.q, h.r, salt) * models.length);
-      stand(dressed, `${kind}-${pick}`, (b) => models[pick]?.build(b, 0), {
-        x: p.x + (scatter(h.q, h.r, salt + 1) - 0.5) * spread,
-        z: p.y + (scatter(h.q, h.r, salt + 2) - 0.5) * spread,
-        turn: scatter(h.q, h.r, salt + 3) * 6.28,
-        scale: 0.85 + scatter(h.q, h.r, salt + 4) * 0.35,
-      });
-    };
-    // Dirt gathers along walls and in corners.
-    const walls = ACROSS.filter((d) => !isFloor({ q: h.q + d.q, r: h.r + d.r })).length;
-    const roll = scatter(h.q, h.r, 24);
-    if (roll < 0.14 + Math.min(walls, 3) * 0.1) lay("litter", LITTER, 50, 0.7);
-    else if (roll > 0.97) lay("floor", FLOOR_DRESSING, 60, 0.6);
-    else if (roll > 0.88) {
-      // A drain takes the middle of one unbroken slab, square with it.
-      const slab = floorSlab(p.x, p.y);
-      const at = { x: (slab.minX + slab.maxX) / 2, z: (slab.minZ + slab.maxZ) / 2 };
-      const id = `${at.x.toFixed(2)},${at.z.toFixed(2)}`;
-      const fits =
-        slab.whole &&
-        slab.maxX - slab.minX > GRATE.x + 0.4 &&
-        slab.maxZ - slab.minZ > GRATE.z + 0.3 &&
-        !drains.has(id);
-      const inside = [-1, 1].every((sx) =>
-        [-1, 1].every((sz) =>
-          isFloor(pixelToHex(at.x + (sx * GRATE.x) / 2, at.z + (sz * GRATE.z) / 2, 1)),
-        ),
-      );
-      if (fits && inside) {
-        drains.add(id);
-        stand(dressed, "grate", (b) => GRATE_MODEL.build(b, 0), { ...at, turn: 0, scale: 1 });
+  let gone = false;
+  /** What lies and hangs about by itself. */
+  function dress(): Group {
+    const dressed: Stands = new Map();
+    for (const [key, height] of low) {
+      const h = hexFromKey(key);
+      const p = hexToPixel(h, 1);
+      const broken = height < WALL_HEIGHT - 0.4;
+      if (scatter(h.q, h.r, 33) < (broken ? 0.7 : 0)) {
+        const pick = Math.floor(scatter(h.q, h.r, 34) * WALL_TOPS.length);
+        stand(dressed, `top-${pick}`, (b) => WALL_TOPS[pick]?.build(b, 0), {
+          x: p.x,
+          y: height - 0.02,
+          z: p.y,
+          turn: scatter(h.q, h.r, 35) * 6.28,
+          scale: 0.85 + scatter(h.q, h.r, 36) * 0.25,
+        });
+      }
+      const mount = isLowWall(h, isFloor) ? null : faceSeen(h);
+      if (!mount) continue;
+      const at: Stand = { x: mount.x, z: mount.z, turn: Math.PI / 2 - mount.out, scale: 1 };
+      if (broken) stand(dressed, "fallen", (b) => FALLEN_BLOCKS.build(b, 0), at);
+      if (height < HOLDS) continue;
+      const roll = scatter(h.q, h.r, 21);
+      if (roll < 0.16) {
+        const pick = Math.floor(scatter(h.q, h.r, 22) * WALL_DRESSING.length);
+        stand(dressed, `wall-${pick}`, (b) => WALL_DRESSING[pick]?.build(b, 0), at);
+      } else if (roll < 0.66 && !broken) {
+        const pick = Math.floor(scatter(h.q, h.r, 22) * WALL_WEAR.length);
+        stand(dressed, `wear-${pick}`, (b) => WALL_WEAR[pick]?.build(b, 0), at);
       }
     }
-    // Cobwebs, high up where two standing walls meet.
-    for (let i = 0; i < 6; i++) {
-      const stands = [ACROSS[(i + 5) % 6] as Hex, ACROSS[i] as Hex].every((d) => {
-        return (low.get(hexKey({ q: h.q + d.q, r: h.r + d.r })) ?? 0) > 2.3;
-      });
-      if (!stands || scatter(h.q, h.r, 70 + i) > 0.3) continue;
-      const sides = [i - 1, i].map((k) => faceOf(neighbour(h, k), k + 3, isFloor).out) as [
-        number,
-        number,
-      ];
-      // A straight wall has no corner to spin a web in.
-      if (Math.cos(sides[0] - sides[1]) > 0.93) continue;
-      const [x, z] = bent(h, i, isFloor);
-      const pick = scatter(h.q, h.r, 80 + i) < 0.6 ? 0 : 1;
-      stand(dressed, `web-${pick}`, (b) => CORNER_WEBS[pick]?.build(b, 0), {
-        x,
-        z,
-        turn: Math.atan2(p.x - x, p.y - z),
-        scale: 1,
-      });
+    const drains = new Set<string>();
+    for (const key of floor) {
+      const h = hexFromKey(key);
+      const p = hexToPixel(h, 1);
+      // Something lying at a point of this hex, turned any way.
+      const lay = (kind: string, models: readonly PropModel[], salt: number, spread: number) => {
+        const pick = Math.floor(scatter(h.q, h.r, salt) * models.length);
+        stand(dressed, `${kind}-${pick}`, (b) => models[pick]?.build(b, 0), {
+          x: p.x + (scatter(h.q, h.r, salt + 1) - 0.5) * spread,
+          z: p.y + (scatter(h.q, h.r, salt + 2) - 0.5) * spread,
+          turn: scatter(h.q, h.r, salt + 3) * 6.28,
+          scale: 0.85 + scatter(h.q, h.r, salt + 4) * 0.35,
+        });
+      };
+      // Dirt gathers along walls and in corners.
+      const walls = ACROSS.filter((d) => !isFloor({ q: h.q + d.q, r: h.r + d.r })).length;
+      const roll = scatter(h.q, h.r, 24);
+      if (roll < 0.14 + Math.min(walls, 3) * 0.1) lay("litter", LITTER, 50, 0.7);
+      else if (roll > 0.97) lay("floor", FLOOR_DRESSING, 60, 0.6);
+      else if (roll > 0.88) {
+        // A drain takes the middle of one unbroken slab, square with it.
+        const slab = floorSlab(p.x, p.y);
+        const at = { x: (slab.minX + slab.maxX) / 2, z: (slab.minZ + slab.maxZ) / 2 };
+        const id = `${at.x.toFixed(2)},${at.z.toFixed(2)}`;
+        const fits =
+          slab.whole &&
+          slab.maxX - slab.minX > GRATE.x + 0.4 &&
+          slab.maxZ - slab.minZ > GRATE.z + 0.3 &&
+          !drains.has(id);
+        const inside = [-1, 1].every((sx) =>
+          [-1, 1].every((sz) =>
+            isFloor(pixelToHex(at.x + (sx * GRATE.x) / 2, at.z + (sz * GRATE.z) / 2, 1)),
+          ),
+        );
+        if (fits && inside) {
+          drains.add(id);
+          stand(dressed, "grate", (b) => GRATE_MODEL.build(b, 0), { ...at, turn: 0, scale: 1 });
+        }
+      }
+      // Cobwebs, high up where two standing walls meet.
+      for (let i = 0; i < 6; i++) {
+        const stands = [ACROSS[(i + 5) % 6] as Hex, ACROSS[i] as Hex].every((d) => {
+          return (low.get(hexKey({ q: h.q + d.q, r: h.r + d.r })) ?? 0) > 2.3;
+        });
+        if (!stands || scatter(h.q, h.r, 70 + i) > 0.3) continue;
+        const sides = [i - 1, i].map((k) => faceOf(neighbour(h, k), k + 3, isFloor).out) as [
+          number,
+          number,
+        ];
+        // A straight wall has no corner to spin a web in.
+        if (Math.cos(sides[0] - sides[1]) > 0.93) continue;
+        const [x, z] = bent(h, i, isFloor);
+        const pick = scatter(h.q, h.r, 80 + i) < 0.6 ? 0 : 1;
+        stand(dressed, `web-${pick}`, (b) => CORNER_WEBS[pick]?.build(b, 0), {
+          x,
+          z,
+          turn: Math.atan2(p.x - x, p.y - z),
+          scale: 1,
+        });
+      }
     }
+    return instances(dressed, materials, { moon: false, fire: () => false });
   }
-  group.add(instances(dressed, materials, { moon: false, fire: () => false }));
+  let dressing = dress();
+  group.add(dressing);
+  if (!wornLoaded())
+    void loadWorn().then(() => {
+      if (gone) return;
+      // Again, now with the shaped props that were missing.
+      for (const child of dressing.children) (child as InstancedMesh).dispose();
+      dressing.removeFromParent();
+      group.add((dressing = dress()));
+    });
 
   // --- props ---------------------------------------------------------------------
 
@@ -650,7 +664,6 @@ export function buildPlace(
 
   let furniture = new Group();
   group.add(furniture);
-  let gone = false;
   /** What stood here before the shaped props had come is built again once they have. */
   let again: readonly PropPlacement[] | null = null;
   let holes: Array<{ hex: Hex; at: [number, number]; radius: number }> = [];

@@ -21,7 +21,7 @@ import {
 import { BEAM_TURN } from "./turns.ts";
 
 /** What a surface's colour is multiplied with (linear light). */
-const HOT = "vec3(2.35, 1.6, 1.05)";
+const HOT = "vec3(2.7, 1.86, 1.24)";
 const AMBER = "vec3(0.95, 0.62, 0.43)";
 const FAINT = "vec3(0.16, 0.11, 0.09)";
 const PALE = "vec3(1.5, 1.6, 1.58)";
@@ -80,8 +80,8 @@ float dsMoon = 0.0;
 // There are lights to go through.
 #define RE_Direct
 void dsFire(const in float reach, const in float away, const in float facing, const in float shadow, const in float strength, const in float level) {
-  // Walls drink the light in; the floor gets less of it.
-  float near = max(0.0, 1.0 - away / (reach * (1.0 - 0.26 * level))) * (1.0 - 0.16 * level);
+  // A small pool on the floor, and on a wall no more than two or three blocks round the lamp.
+  float near = max(0.0, 1.0 - away / (reach * mix(0.66, 0.74, level))) * (1.0 - 0.16 * level);
   float turned = smoothstep(-0.15, 0.75, facing);
   dsLamp = max(dsLamp, near * (0.25 + 0.75 * turned) * shadow * strength);
   float far = max(0.0, 1.0 - away / (reach * 2.1));
@@ -114,8 +114,9 @@ const LIGHTS =
       float dsBurn = clamp(pointLight.color.r / (9.0 + dsReach * 3.0), 0.0, 1.15);
       // How high it hangs counts for less than how far off it is: a torch held up still lights the floor.
       vec3 dsAloft = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
-      dsTo -= dsAloft * dot(dsTo, dsAloft) * 0.6;
-      dsFire(dsReach, length(dsTo), dot(dsForm, directLight.direction), directLight.color.r, dsBurn, max(0.0, dot(dsForm, dsAloft)));
+      float dsLevel = max(0.0, dot(dsForm, dsAloft));
+      dsTo -= dsAloft * dot(dsTo, dsAloft) * 0.6 * dsLevel;
+      dsFire(dsReach, length(dsTo), dot(dsForm, directLight.direction), directLight.color.r, dsBurn, dsLevel);
     }` +
   REST.join(CALL)
     .replace(
@@ -145,17 +146,21 @@ export function lampShader(shader: WebGLProgramParametersWithUniforms, shaft: Sh
     float dsV = dsLamp + dsBrush * step(0.02, dsLamp);
     float dsW = fwidth(dsV) * 0.6 + 0.012;
     float dsSky = smoothstep(0.3, 0.5, dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)));
+    // Pale things, bone and paper, would glare next to a flame or in the shaft.
+    float dsGlare = smoothstep(0.14, 0.5, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)));
     vec3 dsLight = mix(${NIGHT_SIDE}, ${NIGHT_UP}, dsSky);
     dsLight += ${FAINT} * dsFar * 2.0;
     dsLight = mix(dsLight, ${AMBER} * (0.62 + 0.75 * dsV), smoothstep(0.2 - dsW, 0.2 + dsW, dsV));
-    dsLight = mix(dsLight, ${HOT} * (0.7 + 0.45 * dsV), smoothstep(0.56 - dsW, 0.56 + dsW, dsV));
+    dsLight = mix(dsLight, ${HOT} * (0.7 + 0.45 * dsV) * (1.0 - 0.45 * dsGlare), smoothstep(0.5 - dsW, 0.5 + dsW, dsV));
     if (uShaft.w > 0.0) {
       float dsIn = dsHole(vGround - uLean * vHigh - uShaft.xy);
-      // An edge, and a thin half-light outside it.
-      float dsPale = (1.0 - smoothstep(0.965, 0.995, dsIn) * 0.6 - smoothstep(1.02, 1.1, dsIn) * 0.4) * dsMoon;
-      dsLight = mix(dsLight, max(dsLight, ${PALE}), dsPale * uShaft.w);
-      // What it lights up throws some of it back.
-      dsLight += vec3(0.05, 0.06, 0.072) * uShaft.w * (1.0 - smoothstep(0.8, 2.6, dsIn)) * (1.0 - dsPale);
+      float dsPale = (1.0 - smoothstep(0.985, 1.015, dsIn)) * dsMoon;
+      // Where a lamp is brighter, the shaft takes its strength but keeps its own colour.
+      vec3 dsDay = ${PALE} * (1.0 - 0.68 * dsGlare) * mix(0.42, 1.0, dsSky);
+      dsDay *= max(1.0, dot(dsLight, vec3(0.3, 0.59, 0.11)) / dot(dsDay, vec3(0.3, 0.59, 0.11)));
+      dsLight = mix(dsLight, dsDay, dsPale * uShaft.w);
+      // What it lights up throws a little of it back.
+      dsLight += vec3(0.02, 0.022, 0.024) * uShaft.w * (1.0 - smoothstep(0.8, 2.6, dsIn)) * (1.0 - dsPale);
     }
     // Where a shape turns sharply, a board's edge or a stone's, runs a drawn
     // line: the colour of the thing itself, darkened.
@@ -215,7 +220,7 @@ export function createBeam(shaft: Shaft, time: IUniform<number>): Mesh {
         // Streaks, where the hole's rim lets more or less through.
         float streaks = 0.72 + 0.16 * sin(x * 9.0 + 1.0) + 0.12 * sin(x * 21.0 + sin(uTime * 0.13) * 1.5);
         float ends = smoothstep(0.0, 0.22, vAt.y) * (1.0 - smoothstep(0.35, 1.0, vAt.y));
-        gl_FragColor = vec4(vec3(0.62, 0.72, 0.86) * sides * streaks * ends * 0.1 * uShaft.w, 1.0);
+        gl_FragColor = vec4(vec3(0.62, 0.72, 0.86) * sides * streaks * ends * 0.055 * uShaft.w, 1.0);
         #include <colorspace_fragment>
       }`,
     blending: AdditiveBlending,
