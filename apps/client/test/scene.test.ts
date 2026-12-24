@@ -40,7 +40,7 @@ import {
   pickParts,
 } from "../src/scene/models/kit.ts";
 import { RECESS_MODELS } from "../src/scene/models/recesses.ts";
-import { recesses } from "../src/scene/recesses.ts";
+import { placedRecesses, recesses } from "../src/scene/recesses.ts";
 import { chanceLook, FIRST_LOOK } from "../src/wardrobe/looks.ts";
 import { isHeld } from "../src/scene/models/gear.ts";
 import { HAIR_STYLES, WORN_MODELS } from "../src/scene/models/humanoid.ts";
@@ -239,7 +239,27 @@ describe("recesses in corridors", () => {
           expect(hexDistance(hex, other.hex)).toBeGreaterThan(3);
       }
     }
-    expect([...models].sort()).toEqual(Object.keys(RECESS_MODELS).sort());
+    expect([...models].sort()).toEqual(
+      Object.keys(RECESS_MODELS)
+        .filter((model) => !RECESS_MODELS[model]?.front)
+        .sort(),
+    );
+  });
+});
+
+describe("an arch in the wall of a room", () => {
+  it("opens the wall it is put in, and only what is put in a wall", () => {
+    const floor = new Set(["0,0", "1,0", "0,1", "1,1"]);
+    const arch = { model: "book-arch", hex: { q: 1, r: -1 } };
+    const [found, ...more] = placedRecesses(floor, [
+      arch,
+      { model: "book-arch", hex: { q: 0, r: 0 } },
+      { model: "wall-torch", hex: { q: 0, r: -1 } },
+    ]);
+    expect(more).toEqual([]);
+    expect(found).toMatchObject(arch);
+    expect(floor.has(found!.front)).toBe(true);
+    expect(hexNeighbors(arch.hex).map(hexKey)).toContain(found!.front);
   });
 });
 
@@ -298,7 +318,8 @@ describe("looks", () => {
       expect(BODY_NAMES, id).toContain(figure.body);
       for (const model of figure.gear) expect(wearable(model), `${id}: ${model}`).toBe(true);
     }
-    for (const prop of content.props) expect(Object.keys(PROP_MODELS)).toContain(prop.model);
+    for (const prop of content.props)
+      expect(Object.keys({ ...PROP_MODELS, ...RECESS_MODELS })).toContain(prop.model);
     for (const preset of readyBuilds(content))
       if (preset.appearance) expect(HAIR_STYLES, preset.id).toContain(preset.appearance.hair);
   });
@@ -312,7 +333,7 @@ describe("looks", () => {
       add: () => b,
       worn: (name: string) => (asked.add(name), b),
     } as unknown as SceneryBuilder;
-    for (const model of Object.values<PropModel>(PROP_MODELS)) {
+    for (const model of Object.values<PropModel>({ ...PROP_MODELS, ...RECESS_MODELS })) {
       for (let i = 0; i < (model.variants ?? 1); i++) model.build(b, i);
       model.used?.(b);
     }

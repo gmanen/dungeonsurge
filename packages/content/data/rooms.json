@@ -284,7 +284,10 @@
       "min": 4,
       "max": 4
     },
+    "tall": true,
     "furniture": [
+      { "prop": "book-arch", "at": { "q": 3, "r": -5 } },
+      { "prop": "book-arch", "at": { "q": 5, "r": -2 } },
       {
         "prop": "niche",
         "at": {
@@ -295,7 +298,7 @@
       {
         "prop": "wall-torch",
         "at": {
-          "q": 1,
+          "q": 0,
           "r": -5
         }
       },
@@ -316,7 +319,7 @@
       {
         "prop": "bookcase",
         "at": {
-          "q": 2,
+          "q": 1,
           "r": -4
         }
       },
@@ -324,16 +327,10 @@
         "prop": "bookcase",
         "at": {
           "q": 4,
-          "r": -2
+          "r": 0
         }
       },
-      {
-        "prop": "crate-lantern",
-        "at": {
-          "q": 3,
-          "r": -4
-        }
-      },
+      { "prop": "candles", "at": { "q": 4, "r": -4 } },
       {
         "prop": "fallen-bookcase",
         "at": {

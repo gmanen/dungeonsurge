@@ -30,7 +30,8 @@ const APART = 4;
 /** And between two that hold the same. */
 const ALIKE_APART = 16;
 
-const KINDS = Object.keys(RECESS_MODELS);
+/** What a corridor has: not the arches, which need a tall wall. */
+const KINDS = Object.keys(RECESS_MODELS).filter((k) => !RECESS_MODELS[k]?.front);
 
 /** The next hex straight away from the camera. */
 const behind = (h: Hex): Hex => {
@@ -38,6 +39,20 @@ const behind = (h: Hex): Hex => {
   const step = Math.sqrt(3);
   return pixelToHex(p.x + AWAY.x * step, p.y + AWAY.y * step, 1);
 };
+
+/** The recesses that a room's furniture asks for: they are put in its wall, like what hangs there. */
+export function placedRecesses(
+  floor: ReadonlySet<HexKey>,
+  props: ReadonlyArray<{ model: string; hex: Hex }>,
+): Recess[] {
+  return props
+    .filter(({ model, hex }) => RECESS_MODELS[model] && !floor.has(hexKey(hex)))
+    .flatMap(({ model, hex }) => {
+      const beside = hexNeighbors(hex).filter((n) => floor.has(hexKey(n)));
+      const front = beside.find((n) => hexKey(behind(n)) === hexKey(hex)) ?? beside[0];
+      return front ? [{ model, hex, front: hexKey(front) }] : [];
+    });
+}
 
 /**
  * Where a place has recesses. `rooms`: the floor that belongs to rooms, which

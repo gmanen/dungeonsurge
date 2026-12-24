@@ -399,6 +399,20 @@
     "color": "#c4b8b4"
   },
   {
+    "id": "book-arch",
+    "name": "arch of books",
+    "description": "A reading place let into the wall. The lantern is still warm.",
+    "model": "book-arch",
+    "blocksMove": true,
+    "blocksSight": false,
+    "light": {
+      "radius": 2
+    },
+    "interests": ["curios"],
+    "glyph": "\u2229",
+    "color": "#ffd27a"
+  },
+  {
     "id": "crate-lantern",
     "name": "lantern on a crate",
     "description": "Lit, and not long ago.",
