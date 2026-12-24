@@ -291,7 +291,7 @@ def skins(h, bases):
 
 def hair():
     """Cropped close at the sides, a little longer on top and combed back; the beard is the larger half of it."""
-    h = Hair("hair:dorn", 9, round=0.34, ring=0.192).cap(0.007, line=hairline).planes((214, 205, 194, 182))
+    h = Hair("hair:dorn", 9, ring=0.192, cap=0.78).cap(0.007, line=hairline).drawn(182, 9, lift=28)
     how = dict(root=0.55, belly=0.42, thick=0.26, cup=0.28, fine=1.5, n=14, sides=8)
     for i, a in enumerate(np.linspace(108, 252, 9)):
         h.blade([(a, 0.130, 0.005), (a, 0.100, 0.010), (a, 0.066, 0.009), (a, 0.034 + 0.008 * (i % 2), 0.010)], 0.026, skin=3, **how)
@@ -317,7 +317,21 @@ def hair():
     h.blade([(24, 0.214, 0.014), (18, 0.206, 0.034), (22, 0.176, 0.034), (33, 0.142, 0.026)], 0.0150, skin=1, **loose)
     h.blade([(-6, 0.216, 0.014), (2, 0.206, 0.036), (7, 0.180, 0.034), (4, 0.152, 0.027)], 0.0105, skin=2, **loose)
     h.wisps([(-48, 0.022), (-32, 0.018), (-16, 0.016), (44, 0.020)], hairline, lean=5)
+    # Narrow ones over the joins at the sides and behind, where the comb left its rows.
+    for i, (a, end) in enumerate(((84, 0.140), (108, 0.112), (134, 0.098), (160, 0.110), (186, 0.096), (212, 0.108), (236, 0.100), (256, 0.114), (276, 0.142))):
+        k = (-1) ** i
+        h.blade([(a, 0.206, 0.018), (a + k, 0.172, 0.022), (a + 3 * k, 0.140, 0.022), (a + 7 * k, end, 0.022)], 0.0125, skin=(1, 0, 2)[i % 3], **{**how, "sides": 6})
     beard(h)
+    # In the beard too: thin ones between the broad.
+    for b, y0, down, skin in ((-57, 0.044, 0.026, 1), (57, 0.044, 0.030, 0), (-39, 0.040, 0.044, 3), (39, 0.040, 0.040, 2), (-22, 0.030, 0.052, 0), (22, 0.030, 0.056, 3), (-7, 0.018, 0.064, 1), (8, 0.018, 0.060, 0)):
+        s_, c_ = math.sin(b * D), math.cos(b * D)
+        h.blade([head_point(b * D, y0, 0.010), head_point(b * D, y0 * 0.45, 0.019), [0.066 * s_, CHIN - down * 0.45, 0.018 + 0.086 * c_], [0.052 * s_, CHIN - down, 0.012 + 0.084 * c_]], 0.0080, raw=True, n=13, root=0.4, belly=0.42, thick=0.42, cup=0.1, sides=6, straight=(0.05, 0.6), fine=1.6, skin=skin)
+    h.points().loose([
+        ([(-24, 0.224, 0.034), (-34, 0.238, 0.040), (-60, 0.236, 0.046)], 0.9),
+        ([(20, 0.226, 0.036), (40, 0.236, 0.042), (70, 0.226, 0.044)], 0.8),
+        ([(120, 0.196, 0.030), (128, 0.160, 0.034), (138, 0.126, 0.040)], 0.8),
+        ([(214, 0.190, 0.030), (222, 0.150, 0.034), (230, 0.118, 0.040)], 0.8),
+    ])
     return h
 
 
