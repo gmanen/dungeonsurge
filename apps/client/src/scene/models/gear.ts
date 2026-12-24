@@ -56,6 +56,8 @@ const METALS: ReadonlySet<Paint> = new Set([STEEL, DARK_STEEL, GOLD, BRIGHT]);
 /**
  * A double-edged blade along +z: ground from a flat middle to thin edges, a
  * groove down its first two thirds, widest above the guard, a long point.
+ * The groove is shallow: the outline of a wall turned from the camera shows
+ * through its edge as a row of dots.
  */
 function blade(p: PropBuilder, length: number, width: number, from: number): void {
   const w = width / 2;
@@ -76,10 +78,10 @@ function blade(p: PropBuilder, length: number, width: number, from: number): voi
   };
   p.add(
     loft([
-      at(0, 0.82, 0.45),
-      at(0.05, 1, 0.45),
-      at(0.4, 0.9, 0.45),
-      at(0.7, 0.81, 0.45),
+      at(0, 0.82, 0.8),
+      at(0.05, 1, 0.8),
+      at(0.4, 0.9, 0.8),
+      at(0.7, 0.81, 0.8),
       at(0.74, 0.79, 1),
       at(0.82, 0.74, 1),
       at(0.92, 0.45, 1),
