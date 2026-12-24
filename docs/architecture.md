@@ -518,7 +518,8 @@ the client needs to know something about the rules, add a query to `core`.
     Screens describe each frame anew (`figure(key, spec, state)`,
     `fire(...)`). It has four levels of quality: it starts at the simplest
     without a graphics card and steps down when frames lag. `?quality=0`
-    (best) to `3` in the address fixes the level.
+    (best) to `3` in the address fixes the level. A phone's small screen gets
+    at least so many pixels (`least`), or the simple levels would be a blur there.
   - Getting ready (`Stage.prepare`, called by every screen through
     `ArenaRenderer.prepare` once its canvas is in place): shaders, textures and
     character models take seconds the first time, so they are made behind a
@@ -545,7 +546,7 @@ the client needs to know something about the rules, add a query to `core`.
     roughness, height), loaded from `public/surfaces`. They are made in code
     ahead of time: `look/carve.ts` carves the height first and paints from it,
     so cracks are grooves in their stone. After a change there, run
-    `node look/bake.mjs` while `pnpm dev` runs. The floor's joints have real
+    `node look/bake.mjs` while `pnpm dev` runs, then `python3 tools/surfaces.py`. The floor's joints have real
     depth in the shader (`lay`). Walls are laid block by block
     (`layWall`), and every `box` given to `SceneryBuilder` as stone or wood
     becomes a hewn block or a board.

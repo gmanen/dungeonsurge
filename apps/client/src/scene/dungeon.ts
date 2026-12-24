@@ -910,7 +910,13 @@ export function buildPlace(
         const key = `${kind}-${used ? "used" : variant}`;
         if (model.flames) burning.add(key);
         if (model.daylight) holes.push({ hex, at: [p.x, p.y], radius: model.daylight });
-        stand(stands, key, used ?? ((b) => model.build(b, variant)), {
+        const build = (b: SceneryBuilder): void => {
+          if (used) used(b);
+          else model.build(b, variant);
+          // What blocks the way is never invisible, whatever could not be loaded.
+          if (b.empty && wornLoaded()) UNKNOWN_PROP.build(b, 0);
+        };
+        stand(stands, key, build, {
           x: p.x,
           z: p.y,
           turn,

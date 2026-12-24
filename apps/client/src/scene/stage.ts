@@ -138,14 +138,19 @@ interface Quality {
   lights: number;
   /** How many of the fires throw shadows. */
   casting: number;
+  /**
+   * A small screen with fine pixels is drawn finer than that, up to this many pixels in all: a
+   * phone's few points, each a good deal larger than one pixel, would be a blur.
+   */
+  least: number;
   /** Whether what is low in a relief hides behind what stands out. */
   deep: boolean;
 }
 const QUALITIES: readonly Quality[] = [
-  { ratio: 2, shadows: 2048, lights: 8, casting: 4, deep: true },
-  { ratio: 1.25, shadows: 1024, lights: 6, casting: 2, deep: true },
-  { ratio: 1, shadows: 0, lights: 3, casting: 0, deep: false },
-  { ratio: 0.55, shadows: 0, lights: 2, casting: 0, deep: false },
+  { ratio: 2, least: 0, shadows: 2048, lights: 8, casting: 4, deep: true },
+  { ratio: 1.25, least: 1.05e6, shadows: 1024, lights: 6, casting: 2, deep: true },
+  { ratio: 1, least: 0.75e6, shadows: 0, lights: 3, casting: 0, deep: false },
+  { ratio: 0.55, least: 0.45e6, shadows: 0, lights: 2, casting: 0, deep: false },
 ];
 /** `?quality=0` (best) to `3` in the address fixes it, for screenshots and for comparing. */
 const ASKED = /[?&]quality=([0-3])/.exec(globalThis.location?.search ?? "")?.[1];
@@ -323,9 +328,16 @@ export function createStage(): Stage {
     return s;
   };
 
+  function setRatio(): void {
+    const { ratio, least } = quality();
+    const most = window.devicePixelRatio || 1;
+    const fine = most > 1 ? Math.sqrt(least / Math.max(1, view.width * view.height)) : 0;
+    renderer.setPixelRatio(Math.min(most, Math.max(ratio, fine)));
+  }
+
   function applyQuality(): void {
     const q = quality();
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.ratio));
+    setRatio();
     renderer.shadowMap.enabled = q.shadows > 0;
     moon.castShadow = q.shadows > 0;
     if (q.shadows > 0) {
@@ -775,6 +787,7 @@ export function createStage(): Stage {
     resize(width, height) {
       view.width = width;
       view.height = height;
+      setRatio();
       renderer.setSize(width, height);
       hud.resize(width, height);
     },
