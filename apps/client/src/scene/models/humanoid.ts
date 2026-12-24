@@ -3,9 +3,10 @@
  * `FigureSpec`. The proportions are those of anime heroes, near an adult's (a
  * slightly large head, long legs, large eyes), about 1.9 scene units tall; the figure faces +z, its right hand at -x.
  */
+import { BoxGeometry } from "three";
 import type { FigureSpec } from "../appearance.ts";
 import { RigBuilder, type FigureInk, type Rig, type Weights } from "../rig.ts";
-import { ball, bend, box, cone, limb, put, ring, tube, turned } from "../shapes.ts";
+import { ball, bend, box, cone, limb, put, ring, scatter, tube, turned } from "../shapes.ts";
 
 const LEATHER = "#5a3b25";
 const DARK_LEATHER = "#3a271a";
@@ -365,15 +366,15 @@ function goblinHead(b: RigBuilder, spec: FigureSpec): void {
       turn: [-0.15, 0, x * -1.25],
       scale: [1, 1, 0.45],
     });
-    b.add("head", ball(1, 9), "#c3c74a", {
+    b.add("head", ball(1, 9), "#d2d653", {
       at: [x * 0.105, 0.22, 0.212],
-      scale: [0.05, 0.034, 0.018],
+      scale: [0.062, 0.043, 0.02],
       turn: [0, x * 0.4, x * 0.25],
       glow: 0.5,
     });
     b.add("head", ball(1, 6), "#1c1408", {
       at: [x * 0.1, 0.218, 0.23],
-      scale: [0.014, 0.036, 0.008],
+      scale: [0.016, 0.04, 0.008],
     });
     b.add("head", box(0.13, 0.034, 0.05), spec.skin, {
       at: [x * 0.1, 0.272, 0.21],
@@ -756,18 +757,25 @@ export const WORN_MODELS: readonly string[] = [...OUTFIT_MODELS, ...Object.keys(
 
 /** `off`: how much farther from the back it hangs, over armour. */
 function cape(b: RigBuilder, color: string, trim: string, off: number): void {
-  const cloth = (top: number, bottom: number, wide: number, low: number) =>
-    bend(box(1, 1, 0.022), (v) => {
+  // Two folds that deepen on the way down, and a hem worn ragged: both from `from` to `to`.
+  const cloth = (
+    [top, bottom]: readonly [number, number],
+    [wide, low]: readonly [number, number],
+    [from, to]: readonly [number, number],
+  ) =>
+    bend(new BoxGeometry(1, 1, 0.022, 14, 3), (v) => {
       const t = 0.5 - v.y;
       const w = wide + (low - wide) * t;
       const x = v.x * 2;
+      const down = from + (to - from) * t;
       v.x = x * w;
-      v.y = top + (bottom - top) * t;
-      v.z += -0.05 * (1 - x * x) - 0.02 - off;
+      v.y =
+        top + (bottom - top) * t + scatter(Math.round(x * 7), 3) * 0.09 * Math.max(0, down * 2 - 1);
+      v.z += -0.05 * (1 - x * x) - 0.02 - off - 0.035 * down * Math.cos(x * Math.PI * 2.5);
     });
-  b.add("cape", cloth(0.05, -0.42, 0.17, 0.24), color);
-  b.add("capeLow", cloth(0, -0.36, 0.24, 0.3), color);
-  b.add("capeLow", cloth(-0.33, -0.38, 0.297, 0.305), trim, { at: [0, 0, 0.002] });
+  b.add("cape", cloth([0.05, -0.42], [0.17, 0.24], [0, 0.5]), color);
+  b.add("capeLow", cloth([0, -0.36], [0.24, 0.3], [0.5, 1]), color);
+  b.add("capeLow", cloth([-0.33, -0.38], [0.297, 0.305], [1, 1]), trim, { at: [0, 0, 0.002] });
   for (const [, x] of SIDES) b.add("cape", ball(0.035, 7), trim, { at: [x * 0.15, 0.03, 0.09] });
 }
 

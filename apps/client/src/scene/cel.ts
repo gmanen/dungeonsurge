@@ -200,7 +200,14 @@ export function celShader(shader: WebGLProgramParametersWithUniforms, kind: CelK
       float edgeOn = 1.0 - saturate(dot(normal, geometryViewDir));
       float rim = smoothstep(0.62, 0.7, edgeOn) * (0.25 + 0.75 * lit);
       outgoingLight += paint * lamp * rim * ${s.rim.toFixed(3)};
-      ${kind === "monster" ? `outgoingLight += ${vec3(COOL_EDGE)} * rim;` : ""}
+      ${
+        kind === "monster"
+          ? `// Dark hides are lifted where they are lit, and edged the more the farther from a fire.
+      float dull = 1.0 - smoothstep(0.12, 0.3, dot(paint, vec3(0.3, 0.59, 0.11)));
+      outgoingLight *= 1.0 + 0.2 * dull * lit * (1.0 - vMetal);
+      outgoingLight += ${vec3(COOL_EDGE)} * rim * mix(1.5, 1.0, smoothstep(0.1, 0.5, near));`
+          : ""
+      }
       ${kind === "face" || kind === "skin" ? "outgoingLight *= min(1.0, 0.72 / max(outgoingLight.g, 0.001)); // pale skin keeps its colour by a lamp" : ""}`,
     );
 }

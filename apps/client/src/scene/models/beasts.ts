@@ -22,10 +22,12 @@ export function buildRat(spec: FigureSpec, ink: FigureInk): Rig {
 
   b.add(
     "body",
-    bend(ball(0.3, 16), (v) => {
+    bend(ball(0.3, 24), (v) => {
+      // Heavier behind, without a step on the way: the shade runs along it in one curve.
+      const back = Math.min(1, Math.max(0, 0.5 - v.z / 0.5));
+      v.x *= 1 + 0.1 * back;
+      v.y *= 1 + 0.08 * back;
       v.z *= 1.65;
-      if (v.z < 0) v.x *= 1.1;
-      if (v.z < 0) v.y *= 1.08;
     }),
     main,
   );
