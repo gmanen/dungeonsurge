@@ -127,7 +127,7 @@ if (archive) {
   const chest = hexToPixel({ q: 2, r: -2 }, 1);
   stage.onFrame(() => stage.shaft([chest.x, chest.y], asked("hole", 1.25)));
 }
-// `?party=1`: people in the archive; `?party=2`: as close to the walls and corners as the rules let them.
+// `?party=1`: people in the archive, by `&names=<ready-made build>,...` or the first four; `?party=2`: as close to the walls and corners as the rules let them.
 const PEOPLE: Record<
   string,
   ReadonlyArray<readonly [q: number, r: number, x: number, y: number, angle: number]>
@@ -145,15 +145,18 @@ const PEOPLE: Record<
     [-1, -3, -2, 0, 0.6],
   ],
 };
-const content = loadContent();
 const arena = { floor: [...floor] };
+const names = query.get("names")?.split(",");
+const builds = names
+  ? names.flatMap((name) => readyBuilds(content).filter((b) => b.id === name))
+  : readyBuilds(content);
 const people = (archive ? (PEOPLE[query.get("party") ?? ""] ?? []) : []).map(
   ([q, r, x, y, angle], i) => {
     // Walked there, from the middle of the hex.
     let p = hexToWorld({ q, r });
     for (let step = 0; step < 40; step++)
       p = slide(arena, p, { x: p.x + x / 40, y: p.y + y / 40 }, content.combat.bodyRadius);
-    return { spec: characterFigure(content, readyBuilds(content)[i]!), p, angle };
+    return { spec: characterFigure(content, builds[i]!), p, angle };
   },
 );
 stage.onFrame(() =>
