@@ -465,15 +465,28 @@ def belt(w, y=0.985, tall=0.046, off=0.022, buckle=True):
         w.part.tube(ring, 0.0085, w.patch(30, 30, RUST), "hips", sides=6, loop=True)
 
 
-def rusty(p, seed, n=22, big=0.022):
-    """Rust eats iron from its edges, in blots with darker middles."""
+def rusty(p, seed, starts, long=0.3, wide=0.02, down=1, edge=0.06):
+    """Rust runs down from rivets and edges in uneven streaks, never in round spots.
+
+    `starts`: the (u, v) it runs from; `down`: which way v goes there; `edge`: how far it has eaten in from the lower rim.
+    """
     rng = np.random.default_rng(seed)
-    for _ in range(n):
-        u, v = rng.uniform(0, 1), rng.choice([rng.uniform(0, 0.16), rng.uniform(0.82, 1), rng.uniform(0.2, 0.8)])
-        r, squash = rng.uniform(big * 0.3, big), rng.uniform(0.4, 0.8) * p.w / p.h
-        p.dot(u, v, r, RUST, squash=squash)
-        if r > big * 0.6:
-            p.dot(u + 0.2 * r, v, r * 0.45, "#432a20", squash=squash)
+    if edge:
+        u = np.linspace(0, 1, 60)
+        deep = edge * (0.35 + 0.65 * np.abs(np.sin(u * 17 + seed) * np.sin(u * 7.3 + seed * 2))) + rng.uniform(0, edge * 0.35, 60)
+        rim = 1.0 if down > 0 else 0.0
+        p.poly([(0, rim), *zip(u, rim - down * deep), (1, rim)], RUST)
+    for u0, v0 in starts:
+        n = 9
+        t = np.linspace(0, 1, n)
+        reach, half = long * rng.uniform(0.45, 1.0), wide * rng.uniform(0.6, 1.1)
+        lean = np.cumsum(rng.uniform(-0.12, 0.12, n)) * wide
+        body = np.interp(t, [0, 0.12, 0.45, 0.8, 1], [0.7, 1.0, 0.55, 0.30, 0.02])
+        left, right = half * body * rng.uniform(0.6, 1.15, n), half * body * rng.uniform(0.6, 1.15, n)
+        v = v0 + down * reach * t
+        p.poly([*zip(u0 + lean - left, v), *zip((u0 + lean + right)[::-1], v[::-1])], RUST)
+        m = 6  # the darker run in it, to one side
+        p.poly([*zip((u0 + lean - left * 0.35)[:m], v[:m]), *zip((u0 + lean + right * np.linspace(0.3, 0, n))[:m][::-1], v[:m][::-1])], "#432a20")
     return p
 
 
@@ -494,12 +507,12 @@ def helmet(w):
     q[..., 2] -= 0.10 * np.clip(y, 0, 1) ** 1.5 * 2.2  # its point leans back
     q[:, -1] = q[:, 0]
     p = w.patch(1000, 460, IRON)
-    rusty(p, 5, 80, 0.040)
+    ribs = [(u + d, v) for u, v in ((0.0, 0.62), (0.25, 0.70), (0.5, 0.58), (0.75, 0.74), (1.0, 0.62)) for d in (-0.022, 0.020)]
+    rusty(p, 5, [*ribs, (0.14, 0.45), (0.34, 0.52), (0.41, 0.40), (0.64, 0.50), (0.69, 0.42), (0.86, 0.48), (0.93, 0.38), (0.60, 0.72)], 0.40, 0.017, -1, 0)
     tone(p, [[(0, 0.20), *((u, 0.265 + 0.012 * math.sin(u * 40)) for u in np.linspace(0, 1, 40)), (1, 0.20)]], (0.60, 0.58, 0.62))
     tone(p, [[(0.02, 0.2), (0.24, 0.2), (0.24, 1), (0.02, 1)], [(0.77, 0.2), (0.86, 0.2), (0.80, 0.9), (0.77, 0.9)]], (0.72, 0.70, 0.74))
     p.rect(0, 0, 1, 0.185, "#41454a")
-    for u, long in ((0.10, 0.05), (0.31, 0.08), (0.47, 0.04), (0.70, 0.07), (0.90, 0.05)):
-        p.poly([(u, 0), (u + long, 0), (u + long * 0.8, 0.15), (u + long * 0.4, 0.24), (u + long * 0.1, 0.12)], RUST)
+    rusty(p, 6, [(u, 0.125) for u in np.arange(0.03, 1, 0.085)], 0.13, 0.012, -1, 0.05)
     p.line([(0, 0.03), (1, 0.03)], 0.006, BRIGHT)
     for u in (0, 0.25, 0.5, 0.75, 1):
         pen(p, [[(u - 0.016, 0.2), (u - 0.014, 0.5), (u - 0.010, 0.85)], [(u + 0.016, 0.2), (u + 0.014, 0.5), (u + 0.010, 0.85)]], 6, (0.5, 0.48, 0.52))
@@ -516,7 +529,7 @@ def helmet(w):
     t, u = np.linspace(0, 1, 8)[:, None], np.linspace(-1, 1, 7)[None]
     wide = curve([0, 0.5, 0.9, 1], [0.020, 0.0125, 0.0155, 0.008])(t[:, 0])[:, None]
     q = _h(0, 0, 0) + np.stack([u * wide, 0.166 - 0.088 * t + 0 * u, 0.151 + 0.010 * t - 0.007 * u**2], -1)
-    p = rusty(w.patch(80, 200, IRON), 11, 5, 0.2)
+    p = rusty(w.patch(80, 200, IRON), 11, [(0.25, 0.05), (0.8, 0.30)], 0.5, 0.16)
     p.line([(0.5, 0), (0.5, 1)], 0.10, BRIGHT)
     w.part.sheet(q, 0.009, p, "head", away=_h(0, 0.12, 0.02), lining_patch=w.patch(30, 30, SOOT))
     # The cheek plate on its left.
@@ -524,7 +537,7 @@ def helmet(w):
     wide = curve([0, 0.5, 0.85, 1], [0.046, 0.046, 0.032, 0.012])(t[:, 0])[:, None]
     z = 0.004 + u * wide + 0.034 * t
     q = _h(0, 0, 0) + np.stack([0.124 - 0.014 * t - 4.5 * (z - 0.01) ** 2, 0.140 - 0.140 * t + 0 * u, z], -1)
-    p = rusty(w.patch(160, 260, IRON), 9, 9, 0.12)
+    p = rusty(w.patch(160, 260, IRON), 9, [(0.25, 0.04), (0.50, 0.10), (0.78, 0.04), (0.60, 0.45)], 0.55, 0.09)
     p.line([(0.06, 0), (0.06, 0.95), (0.94, 0.95), (0.94, 0)], 0.05, BRIGHT)
     tone(p, [[(0, 0), (0.42, 0), (0.30, 1), (0, 1)]], (0.70, 0.68, 0.72))
     w.part.sheet(q, 0.008, p, "head", away=_h(0, 0.08, 0.02), lining_patch=w.patch(30, 30, SOOT))
@@ -544,7 +557,7 @@ def shoulder_plate(w):
         if k == 0:
             x = x + t**2 * ragged(25, 3, 0.050, 5)[None]
         q = np.stack([-x, SHOULDER[1] + r * dome_ * np.cos(s) + 0 * t, SHOULDER[2] + 1.10 * r * dome_ * np.sin(s)], -1)
-        p = rusty(w.patch(420, 170, IRON), 20 + k, 13, 0.05)
+        p = rusty(w.patch(420, 170, IRON), 20 + k, [(0.12, 0.30), (0.25, 0.14), (0.37, 0.16), (0.50, 0.34), (0.66, 0.14), (0.78, 0.16), (0.88, 0.30)], 0.62, 0.022, 1, 0.16)
         p.line([(0, 0.93), (1, 0.93)], 0.016, BRIGHT)
         tone(p, [[(0, 0), (1, 0), (1, 0.16), (0, 0.16)], [(0, 0), (0.24, 0), (0.26, 1), (0, 1)]], (0.64, 0.62, 0.66))
         if k == 2:
