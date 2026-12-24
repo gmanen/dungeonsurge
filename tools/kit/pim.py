@@ -17,7 +17,7 @@ from mesh import TAU, curve, smooth, spline, unit
 from orwen import torn
 from outfits import D, Suit, boots, hip_weights, legs, stitches, weave
 
-PLUM, PLUM_DARK, INSIDE = "#5a3d58", "#3f2b3f", "#33243a"
+PLUM, PLUM_DARK, INSIDE = "#564552", "#3d313c", "#322935"
 OLIVE, OLIVE_DARK, SLEEVE = "#66643f", "#45432c", "#4a464c"
 BREECHES, STOCKING, STRIPE, SHOE = "#45403f", "#8b8781", "#46444a", "#2f2927"
 GLOVE, HIDE, HIDE_DARK, ROPE, STEEL = "#37333a", "#664532", "#3f2b22", "#a08a62", "#a3a5ab"

@@ -217,11 +217,12 @@
       "skin": "#f3cdb0",
       "eyes": "#8a4ac0",
       "parts": {
+        "who": "ilse",
         "hair": "ponytail",
         "face": "calm",
         "ears": "round",
-        "legs": "#4b3a30",
-        "boots": "#302824"
+        "legs": "#5b4a3d",
+        "boots": "#3d3029"
       }
     },
     "level": 12,
@@ -271,11 +272,12 @@
       "skin": "#c98e64",
       "eyes": "#b03a30",
       "parts": {
+        "who": "rurik",
         "hair": "tousled",
         "face": "calm",
         "ears": "round",
-        "legs": "#3f3d42",
-        "boots": "#46332a"
+        "legs": "#4a484f",
+        "boots": "#5a4031"
       }
     },
     "level": 12,
@@ -320,11 +322,12 @@
       "skin": "#8c5a3c",
       "eyes": "#4a7a50",
       "parts": {
+        "who": "tomas",
         "hair": "spiky",
         "face": "calm",
         "ears": "round",
-        "legs": "#4f4e38",
-        "boots": "#46332a"
+        "legs": "#4b3a34",
+        "boots": "#5a4334"
       }
     },
     "level": 12,
@@ -431,11 +434,12 @@
       "skin": "#e2ac80",
       "eyes": "#5a9a3c",
       "parts": {
+        "who": "wren",
         "hair": "tousled",
         "face": "bright",
         "ears": "round",
-        "legs": "#4b3a30",
-        "boots": "#302824"
+        "legs": "#463731",
+        "boots": "#6b5a4d"
       }
     },
     "level": 12,
