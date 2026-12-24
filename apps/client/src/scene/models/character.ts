@@ -62,7 +62,7 @@ import {
   thrifty,
   unculled,
 } from "./joined.ts";
-import { laps, trains } from "./lap.ts";
+import { laps, sleeves, trains } from "./lap.ts";
 import { unsqueeze } from "./squeezed.ts";
 
 /** As tall as the people built in code, in scene units. */
@@ -440,7 +440,7 @@ export async function loadCharacter(
     add(name, parent, gap.x, gap.y, gap.z);
   }
   // Things stowed: on the back, at the belt, clear of a coat.
-  add("back", "chest", 0, 0.1, -0.2);
+  add("back", "chest", 0, 0.1, vrm.scene.getObjectByName("cloaked") ? -0.25 : -0.2);
   // Somebody stout says where, with a bone of that name.
   const side = vrm.scene.getObjectByName("belt")?.getWorldPosition(new Vector3());
   if (side) side.sub(hipsAt).multiplyScalar(scale);
@@ -541,6 +541,7 @@ export async function loadCharacter(
   const seen = new Vector3();
   const here = new Vector3();
   const train = trains(vrm.scene, hips);
+  const poncho = sleeves(vrm.scene);
   const probe = new Vector3();
   let settled = false;
   let blink = 2 + Math.random() * 3;
@@ -588,7 +589,7 @@ export async function loadCharacter(
         plate.position.y = height + 0.02 * sat;
       }
       let seated: Parameters<NonNullable<typeof lap>> | null = null;
-      if (lap || train) {
+      if (lap || train || poncho) {
         // Sitting or on a knee, and not lying down.
         root.updateWorldMatrix(true, false);
         const up = probe.set(0, 1, 0).applyQuaternion(hips.quaternion).y;
@@ -598,6 +599,7 @@ export async function loadCharacter(
         const floor = root.getWorldPosition(probe).y;
         seated = [low, floor, scale * root.getWorldScale(probe).y];
         lap?.(...seated);
+        poncho?.(hips, floor, seated[2]);
       }
       vrm.expressionManager?.update();
       apart.placed();

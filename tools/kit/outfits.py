@@ -60,11 +60,13 @@ class Suit:
             self.bones[f"{side}Follow{share}"] = (side + "Shoulder", (SHOULDER[0] * m, *SHOULDER[1:]))
         return f"leftFollow{share}"
 
-    def cloth_over(self, share):
+    def cloth_over(self, share, fold=None):
         """Like `follower`, for cloth that lies over a hanging arm: made as it lies there, and moved `share` hundredths
         of the way that the arm leaves its side."""
         for side, m in (("left", 1), ("right", -1)):
             self.bones[f"{side}OverFollow{share}"] = (side + "Shoulder", (SHOULDER[0] * m, *SHOULDER[1:]))
+            if fold:  # below this height it hangs down from a raised arm
+                self.bones[f"{side}OverDrop{share}"] = (side + "Shoulder", (SHOULDER[0] * m, fold, SHOULDER[2]))
         return f"leftOverFollow{share}"
 
     def hinges(self, top, half, front, rear, share):

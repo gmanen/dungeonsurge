@@ -704,6 +704,24 @@ The earlier look is still in the data: take `"who": "hale"` out of `hale` in `co
 - **Close cloth needs a higher share of the thigh** (0.97 in front) than a wide
   robe (0.84), or the knee comes through it in every stride.
 
+### Long cloth on somebody who sits
+
+A skirt that hangs on the thighs stands up like a board when they do, and one that goes with the shins shows them.
+So long cloth has bones of its own, and the game places them (`scene/models/lap.ts`):
+
+- `s.drops(...)` gives a coat or a robe eight joints: at the belt and at the knee, before and behind each leg. While
+  somebody walks, the upper ones go part of the way with the thigh and the lower ones with a bent knee (`shins`).
+- When the hips are low, the front lies on the thigh as far as the knee and falls from there; behind, the cloth hangs
+  from the belt. Whatever is longer than the way to the floor lies on it. Under a raised thigh the back goes forward
+  and closes the side.
+- A coat that swings on `chains` whose name begins with `long` keeps swinging, and each of its lines is laid down on the
+  floor when somebody sits.
+- A poncho (`cloth_over(share, fold)`) follows the arm down to the height `fold`; below that it hangs. Without it, a
+  raised arm blows it up like a balloon.
+- What lies over a robe (a cord, an apron, a pouch) takes the same weights as the robe (`s.low`), or it stays behind.
+- Look at `sit`, `trace` (a knee on the floor) and `meditate` in the wardrobe from the side and from behind, then at
+  `walk` and `run`.
+
 ### Small files
 
 Character files travel squeezed: `tools/kit/squeeze.py` packs them when they are built (`pack.py` and `pack-character.py` call it), and `scene/models/squeezed.ts` unpacks them in the browser before anything reads them. Nine tenths of a file was mesh numbers; written as steps from one point to the next and deflated, all files together went from 40.2 to 9.3 MB. Points move by at most 0.025 mm. No other tool can open a squeezed file: take it apart with `unsqueeze`, or build it with `container(gltf, bytes(out))` alone in `pack.py`.

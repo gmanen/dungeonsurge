@@ -32,6 +32,9 @@ const OVER_FLOOR_FOLDS = 0.045;
 const GATHERED = 0.8;
 const HEAPED = 0.6;
 
+/** From the elbow to the hem of a poncho. */
+const REACH = 0.32;
+
 const DOWN = new Vector3(0, -1, 0);
 
 export function laps(
@@ -122,14 +125,18 @@ export function laps(
       const whole = long.length() * scale;
       // How far the thigh has come up. Cloth that ends near the knee lies over a high one only in
       // part, or its lining would show all the way up; longer cloth goes over it and still covers.
-      const covers = MathUtils.smoothstep((hem * scale) / whole, 0.25, 0.45);
+      const length = (long.length() + hem) / shin.position.length();
+      const covers = MathUtils.smoothstep(length, 1.6, 1.85);
       const raised = probe.copy(DOWN).applyQuaternion(turn).dot(ahead);
       const up = MathUtils.smoothstep(raised, 0.25 - 0.2 * covers, 0.7 - 0.3 * covers);
       if (!front && up > 0) under.copy(probe).setY(0).normalize();
       const seated = MathUtils.smoothstep(1 - (pivot.y - ground) / whole, 0, 0.4);
       out.copy(ahead).multiplyScalar(front ? 1 : -1);
       // Under a raised thigh the cloth goes along below it, and closes the side.
-      if (!front && up > 0) out.lerp(under, 0.8 * up * Math.max(seated, covers)).normalize();
+      if (!front && up > 0)
+        out
+          .lerp(under, 0.8 * up * Math.max(seated, MathUtils.smoothstep(length, 1.2, 1.5)))
+          .normalize();
       // Close to the floor it is gathered where somebody sits on it.
       const least = MathUtils.clamp((pivot.y - ground) * 1.25, whole * HEAPED, whole);
       end
@@ -251,6 +258,53 @@ export function trains(
         joint.updateMatrix();
         joint.updateMatrixWorld(true);
       });
+    }
+  };
+}
+
+/**
+ * Cloth over the arms (`cloth_over` in tools/kit/outfits.py): from the elbow on
+ * it does not stand out with a raised arm but hangs, down to the floor at most.
+ * To be called once the upper parts have been turned.
+ */
+export function sleeves(
+  scene: Object3D,
+): ((hips: Object3D, floor: number, scale: number) => void) | null {
+  const parts: Array<{ above: Object3D; drop: Object3D; long: Vector3; side: number }> = [];
+  scene.traverse((drop) => {
+    const [, side, share] = /^(left|right)OverDrop(\d+)$/.exec(drop.name) ?? [];
+    const above = drop.parent?.children.find((o) => o.name === `${side}OverFollow${share}`);
+    if (!above) return;
+    const long = drop.position.clone().sub(above.position);
+    parts.push({ above, drop, long, side: side === "left" ? 1 : -1 });
+  });
+  if (!parts.length) return null;
+  const parent = new Quaternion();
+  const turned = new Quaternion();
+  const level = new Quaternion();
+  const way = new Vector3();
+  const from = new Vector3();
+  const out = new Vector3();
+  return (hips, floor, scale) => {
+    hips.getWorldQuaternion(level);
+    for (const { above, drop, long, side } of parts) {
+      drop.position.copy(long).applyQuaternion(above.quaternion).add(above.position);
+      (drop.parent as Object3D).getWorldQuaternion(parent);
+      turned.copy(parent).multiply(above.quaternion);
+      way.copy(DOWN).applyQuaternion(turned);
+      // Nearly down: cloth keeps a little of the arm's slant.
+      way.lerp(DOWN, 0.75).normalize();
+      (drop.parent as Object3D).localToWorld(from.copy(drop.position));
+      const down = MathUtils.clamp((from.y - floor) / (REACH * scale), 0, 1);
+      if (-way.y > down) {
+        out.set(side, 0, -0.4).applyQuaternion(level).setY(0).normalize();
+        way
+          .copy(out)
+          .multiplyScalar(Math.sqrt(1 - down * down))
+          .addScaledVector(DOWN, down);
+      }
+      from.copy(DOWN).applyQuaternion(turned);
+      drop.quaternion.setFromUnitVectors(from, way).multiply(turned).premultiply(parent.invert());
     }
   };
 }
