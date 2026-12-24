@@ -85,6 +85,196 @@ def scales(part, surface, across, down, patches, weights, seed=0, loop=False, li
             c[5] = 0.55
 
 
+# --- borders ----------------------------------------------------------------------------------------------------------------
+
+
+def hemmed(surface, wide, inset=0.002, sides="lbr", n=14):
+    """Where a border runs along a garment's edges, `wide` metres broad: its outer and its inner line in (u, v), mitred at the corners."""
+    e = 1e-3
+    size = lambda u, v, du, dv: np.linalg.norm(surface.at(np.clip(u + du, 0, 1), np.clip(v + dv, 0, 1)) - surface.at(np.clip(u - du, 0, 1), np.clip(v - dv, 0, 1)), axis=-1) / (np.clip(u + du, 0, 1) - np.clip(u - du, 0, 1) + np.clip(v + dv, 0, 1) - np.clip(v - dv, 0, 1))
+    side, foot = np.linspace(0, 1, n), np.linspace(0, 1, 3 * n)
+
+    def at(gap):
+        du = lambda u, v: gap / size(u, v, e, 0)
+        dv = lambda u, v: gap / size(u, v, 0, e)
+        out = []
+        for m, edge in (("l", 0.0), ("r", 1.0)):
+            u = np.full(n, edge)
+            v = side * (1 - (dv(u[-1:], np.ones(1))[0] if "b" in sides else 0))
+            out.append(np.stack([edge + (1 - 2 * edge) * du(u, side), v], 1) if m in sides else np.empty((0, 2)))
+        left, right = out
+        if "b" not in sides:
+            return left if len(left) else right
+        a = left[-1, 0] if len(left) else 0.0
+        b = right[-1, 0] if len(right) else 1.0
+        low = np.stack([a + (b - a) * foot, 1 - dv(foot, np.ones(3 * n))], 1)
+        return np.vstack([left[:-1], low, right[:-1][::-1]])
+
+    return at(inset), at(inset + wide)
+
+
+def braid(part, surface, lines, patch, weights, cord, tile=0.05, lift=0.003, r=0.0026, step=0.012):
+    """A border sewn on: a strip as thick as it is, between two cords. `patch` shows `tile` metres of its pattern and repeats."""
+    outer, inner = (np.asarray(x, float) for x in lines)
+    mid = surface.at(*((outer + inner) / 2).T)
+    along = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(mid, axis=0), axis=1))])
+    count = max(1, round(along[-1] / tile))
+    ends = np.linspace(0, along[-1], count + 1)
+    # A corner needs a row of points of its own.
+    d = unit(np.diff((outer + inner) / 2 / np.ptp(outer, axis=0).clip(1e-6), axis=0))
+    corners = along[1:-1][np.einsum("ij,ij->i", d[:-1], d[1:]) < 0.8]
+    pick = lambda line, s: np.stack([np.interp(s, along, line[:, k]) for k in (0, 1)], -1)
+    edges = ([], [])
+    for a, b in zip(ends, ends[1:]):
+        s = np.unique(np.concatenate([np.linspace(a, b, max(2, math.ceil((b - a) / step) + 1)), corners[(corners > a + 1e-4) & (corners < b - 1e-4)]]))
+        rows = [pick(outer, s), pick(outer, s) * 0.5 + pick(inner, s) * 0.5, pick(inner, s)]
+        n = np.stack([surface.normal(*q.T) for q in rows])
+        g = np.stack([surface.at(*q.T) for q in rows]) + n * lift
+        part.grid(g, patch, weights, away=g.reshape(-1, 3).mean(0) - n.reshape(-1, 3).mean(0))
+        c = part.chunks[-1]
+        c[1] = n.reshape(-1, 3)
+        c[2] = (patch, np.stack([np.tile((s - a) / (b - a), 3), np.repeat([0, 0.5, 1.0], len(s))], 1))
+        c[5] = 0.3
+        for line, way in zip(edges, (rows[0], rows[2])):
+            line.append((way if not line else way[1:]))
+    for line in edges:
+        q = np.vstack(line).T
+        n = surface.normal(*q)
+        part.tube(surface.at(*q) + n * lift * 0.6, r, cord, weights, sides=5, up=n)
+
+
+def vine(p, ground, thread):
+    """A stem that winds along a border, a leaf in each bend: raised thread on its own dark ground."""
+    def high(u, v):
+        y = (v - 0.5) * p.h / p.w
+        stem = np.exp(-(((y - 0.050 * np.sin(2 * np.pi * u)) / 0.021) ** 2))
+        out = stem
+        for c, m in ((0.27, -1), (0.77, 1)):
+            for lean in (-1, 1):
+                x, z = u - c - lean * 0.092, (y - m * 0.052) * 1.0
+                a = x * 0.80 + z * 0.60 * lean * m
+                b = -x * 0.60 * lean * m + z * 0.80
+                out = np.maximum(out, smooth(1.15, 0.75, (a / 0.105) ** 2 + (b / 0.044) ** 2) - 0.5 * np.exp(-((b / 0.008) ** 2)))
+        return out
+
+    k = high(*p.grid())
+    p.fill(ground)
+    from PIL import Image
+
+    from mesh import ink
+
+    m = Image.fromarray((np.clip((k - 0.25) / 0.2, 0, 1) * 255).astype(np.uint8))
+    c = ink(thread)
+    p.rgb.paste(c.rgb, (0, 0), m)
+    p.mask.paste(c.mask, (0, 0), m)
+    p._draw()
+    return p.emboss(lambda u, v: 2.6 * np.clip(k, 0, 1) - 1.3)
+
+
+def lozenges_row(p, ground, thread):
+    """Diamonds in a row along a border, a stud between every two: raised thread on its own dark ground."""
+    from mesh import ink
+
+    def high(u, v):
+        x, y = np.abs(u * 2 - np.round(u * 2 - 0.5) - 0.5) / 2 * p.w / p.h, np.abs(v - 0.5)
+        d = x / 1.15 + y / 0.40 * 0.78
+        out = smooth(0.86, 0.74, d) - 0.9 * smooth(0.46, 0.34, d) + 0.9 * smooth(0.22, 0.12, d)
+        w = np.abs(u * 2 - np.round(u * 2)) / 2 * p.w / p.h
+        return np.maximum(out, smooth(1.2, 0.8, np.hypot(w, y) / 0.10))
+
+    k = high(*p.grid())
+    p.fill(ground)
+    m = Image.fromarray((np.clip((k - 0.25) / 0.2, 0, 1) * 255).astype(np.uint8))
+    c = ink(thread)
+    p.rgb.paste(c.rgb, (0, 0), m)
+    p.mask.paste(c.mask, (0, 0), m)
+    p._draw()
+    return p.emboss(lambda u, v: 2.6 * np.clip(k, 0, 1) - 1.3)
+
+
+def seam_band(p, cloth, thread, stitches=8):
+    """A plain band sewn on with one row of stitches, for `braid`."""
+    p.fill(cloth)
+    on = lambda u, v: np.exp(-(((v - 0.5) / 0.085) ** 2)) * smooth(-0.25, 0.25, np.cos(u * 2 * np.pi * stitches))
+    p.shade(lambda u, v: 1 - 0.30 * smooth(0.25, 0.10, np.abs(v - 0.5)))
+    dots = [((k + 0.0) / stitches, 0.5) for k in range(stitches + 1)]
+    for u, v in dots:
+        p.line([(u - 0.24 / stitches, v), (u + 0.24 / stitches, v)], 0.13 * p.h / p.w, thread)
+    return p.emboss(lambda u, v: 1.4 * on(u, v) - 1.0 * smooth(0.22, 0.08, np.abs(v - 0.5)))
+
+
+# --- cloth, leather and plate ---------------------------------------------------------------------------------------------------
+
+
+def sewn(p, draw, high=1.5, thread=0.35):
+    """What `draw(p)` paints is embroidery: it stands off the cloth, and its threads lie side by side."""
+    from PIL import ImageChops
+
+    was, dyed = p.rgb.copy(), p.mask.copy()
+    draw(p)
+    new = np.asarray(ImageChops.difference(was, p.rgb).convert("L"), np.float32) + np.asarray(ImageChops.difference(dyed.convert("RGB"), p.mask.convert("RGB")).convert("L"), np.float32)
+    k = Image.fromarray(((new > 6) * 255).astype(np.uint8)).filter(ImageFilter.MedianFilter(3))
+    soft = np.asarray(k.filter(ImageFilter.GaussianBlur(2.0)), np.float32) / 255
+    # Lines drawn in it are the gaps between its feathers and leaves.
+    grey = np.asarray(p.rgb.convert("L"), np.float32)
+    deep = np.clip((np.asarray(p.rgb.convert("L").filter(ImageFilter.GaussianBlur(9)), np.float32) - grey) / 40, 0, 1) * soft
+    return p.emboss(lambda u, v: high * (soft - 0.8 * deep) + thread * soft * np.sin((u * p.w + v * p.h) * 2 * np.pi / 9))
+
+
+def creased(p, lines, width=6, deep=1.2, dark=0.70):
+    """Folds pressed into leather or thick cloth: strokes that taper, `width` pixels at their widest, each with a soft lip."""
+    from drawn import taper
+
+    cut_ = Image.new("L", (p.w, p.h), 0)
+    pen = ImageDraw.Draw(cut_)
+    for q in lines:
+        pen.polygon([(u * p.w, v * p.h) for u, v in taper(p, q, width)], fill=255)
+    sharp = np.asarray(cut_.filter(ImageFilter.GaussianBlur(0.8)), np.float32) / 255
+    soft = np.asarray(cut_.filter(ImageFilter.GaussianBlur(width * 0.55)), np.float32) / 255
+    wide = np.asarray(cut_.filter(ImageFilter.GaussianBlur(width * 1.6)), np.float32) / 255
+    p.emboss(lambda u, v: deep * (1.3 * wide - 2.2 * soft))
+    return p.shade(1 - (1 - dark) * sharp)
+
+
+def tooled(p, thread=None, edge=0.16, stitches=60):
+    """A belt or strap: its edges turned in, a groove beside each, and a row of stitches."""
+    line = lambda v: np.minimum(np.abs(v - edge), np.abs(v - 1 + edge))
+    row = lambda v: np.minimum(np.abs(v - edge * 1.9), np.abs(v - 1 + edge * 1.9))
+    if thread:
+        for v in (edge * 1.9, 1 - edge * 1.9):
+            for k in range(stitches):
+                p.line([((k + 0.22) / stitches, v), ((k + 0.78) / stitches, v)], max(2.0, 0.045 * p.h) / p.w, thread)
+    p.emboss(lambda u, v: 0.9 * smooth(edge, edge * 0.7, np.minimum(v, 1 - v)) - 1.4 * np.exp(-((line(v) / 0.035) ** 2)) + (0.9 * np.exp(-((row(v) / 0.04) ** 2)) * smooth(-0.3, 0.2, np.cos((u * stitches - 0.5) * 2 * np.pi)) if thread else 0))
+    return p.shade(lambda u, v: 1 - 0.32 * smooth(0.045, 0.02, line(v)))
+
+
+def ribbed(p, count, deep=1.8, down=0):
+    """Knitted ribs that run from one long edge to the other, `down` stitches along each."""
+    def high(u, v):
+        x = u * count
+        rib = np.abs(np.sin(np.pi * x)) ** 0.7
+        purl = 0.75 + 0.25 * np.cos(2 * np.pi * (v * down + 0.35 * np.abs(2 * (x - np.floor(x)) - 1))) if down else 1
+        return deep * (rib * purl - 0.6)
+
+    p.emboss(high)
+    return p.shade(lambda u, v: 1 - 0.26 * smooth(0.16, 0.05, np.abs(u * count - np.round(u * count))))
+
+
+def plated(p, edge=0.05, seed=0, dent=5, foot=True):
+    """Polished plate: a line cut inside its edge, the edge itself beaten up a little, a few shallow dents. No light is painted."""
+    tall = edge * p.w / p.h
+    rng = np.random.default_rng(seed + p.w)
+    if dent:
+        dents(p, [(rng.uniform(0.12, 0.88), rng.uniform(0.15, 0.78), rng.uniform(0.014, 0.026)) for _ in range(dent)], 0.9)
+
+    def gap(u, v):
+        side = np.minimum(u, 1 - u) / edge
+        return np.minimum(side, (1 - v) / tall if foot else np.minimum(v, 1 - v) / tall)
+
+    p.emboss(lambda u, v: 0.9 * smooth(1.0, 0.85, gap(u, v)) - 1.5 * np.exp(-(((gap(u, v) - 1.12) / 0.10) ** 2)))
+    return p.shade(lambda u, v: 1 - 0.42 * smooth(0.13, 0.05, np.abs(gap(u, v) - 1.12)))
+
+
 # --- padding ----------------------------------------------------------------------------------------------------------------
 
 
@@ -214,7 +404,7 @@ def engraved(p, lines, width, deep=1.4, dark=0.62):
     pen = ImageDraw.Draw(cut)
     for points in lines:
         pen.line([(u * p.w, v * p.h) for u, v in points], fill=255, width=max(2, round(width * p.w)), joint="curve")
-    sharp = np.asarray(cut, np.float32) / 255
+    inked = np.asarray(cut.filter(ImageFilter.GaussianBlur(1.2)), np.float32) / 255  # no steps along its edges
     soft = np.asarray(cut.filter(ImageFilter.GaussianBlur(max(1.0, width * p.w * 0.35))), np.float32) / 255
     p.emboss(lambda u, v: -deep * soft)
-    return p.shade(1 - (1 - dark) * sharp) if deep > 0 else p
+    return p.shade(1 - (1 - dark) * inked) if deep > 0 else p

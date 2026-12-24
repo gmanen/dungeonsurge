@@ -14,13 +14,14 @@ HEADS = {
     "woman": dict(size=0.955, eyes=0.0065, cheek=0.93, jaw=0.85, chin=0.74, line="soft", neck=1.0),
     "lean": dict(size=0.93, eyes=0.0185, cheek=0.885, jaw=0.985, chin=0.90, line="firm", neck=1.12),
     "broad": dict(size=0.965, eyes=0.0130, cheek=0.99, jaw=1.12, chin=1.00, line="firm", neck=1.18),
-    "old": dict(size=0.945, eyes=0.0090, cheek=0.94, jaw=0.99, chin=0.86, line="soft", neck=0.98),
+    "old": dict(size=0.945, eyes=0.0090, cheek=0.94, jaw=0.99, chin=0.86, line="aged", neck=0.98),
 }
 # The middle of the face from the chin up, as one drawn line: how far forward it lies, by the height over the chin, in
 # millimetres. A short nose, lips that hardly stand out, and from them one shallow curve back to the throat: the chin lies behind the lips.
 HIGH = [0, 6, 12, 18, 24, 30, 36, 42, 48, 54, 60, 66, 72, 78, 84, 90, 96, 102, 108, 114, 120, 130]
 LINES = {
     "soft": [58, 69, 75.0, 77.2, 78.2, 79.6, 82.6, 83.6, 83.2, 85.4, 92.4, 101.6, 98.0, 93.6, 90.9, 89.5, 89.2, 89.9, 91.0, 92.0, 92.6, 93.2],
+    "aged": [54, 65, 71.4, 73.8, 75.4, 77.8, 81.6, 83.2, 83.0, 85.4, 92.6, 102.0, 98.4, 93.8, 91.0, 89.5, 89.2, 89.9, 91.0, 92.0, 92.6, 93.2],
     "firm": [64, 75, 81.6, 84.4, 85.2, 85.8, 86.9, 87.3, 87.0, 88.0, 93.4, 101.4, 99.8, 97.0, 94.4, 92.2, 91.4, 92.0, 93.4, 94.4, 94.4, 93.6],
 }
 
@@ -74,3 +75,9 @@ def head(p, kind):
     p[..., 2] = HEAD_Z + (z - HEAD_Z) * size * neck
     p[..., 1] = CHIN + np.where(h > 0, (h + rise) * f["size"], h)
     return p
+
+
+def fit(part, start, kind):
+    """What is worn on the head goes with its shape: every surface of `part` since `start` (a length of `chunks`)."""
+    for chunk in part.chunks[start:]:
+        chunk[0] = head(chunk[0], kind)

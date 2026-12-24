@@ -166,8 +166,10 @@ def arm(p):
     return {"leftUpperArm": 1 - fore, "leftLowerArm": fore * (1 - hand), "leftHand": hand}
 
 
-def sleeve(part, x, off, patch, uv=(0, 0, 1, 1), cols=21, weights=arm, push=None, drop=None, cap=True):
-    """A tube round the left arm. u 0.5 is the outer side once the arm hangs; v runs to the hand."""
+def sleeve(part, x, off, patch, uv=(0, 0, 1, 1), cols=21, weights=arm, push=None, drop=None, cap=True, run=0.0):
+    """A tube round the left arm. u 0.5 is the outer side once the arm hangs; v runs to the hand.
+
+    `run`: how much of v the cap over the joint gets, for a pattern that goes on over the shoulder."""
     x = np.asarray(x, float)
     r = arm_radius(x) + np.broadcast_to(np.asarray(off, float), x.shape)
     a = angles(cols)
@@ -181,7 +183,7 @@ def sleeve(part, x, off, patch, uv=(0, 0, 1, 1), cols=21, weights=arm, push=None
     z = arm_z(x)[:, None] + rr * np.sin(aa)
     p = np.stack([xx, y, z], -1)
     centre = np.stack([x, x * 0 + SHOULDER[1], arm_z(x)], 1)
-    v = uv[1] + (x - x[0]) / (x[-1] - x[0]) * (uv[3] - uv[1])
+    v = uv[1] + (run + (1 - run) * (x - x[0]) / (x[-1] - x[0])) * (uv[3] - uv[1])
     if cap:
         # Round over the joint, like a doll's shoulder: it turns inside the torso.
         rows = []
@@ -192,7 +194,7 @@ def sleeve(part, x, off, patch, uv=(0, 0, 1, 1), cols=21, weights=arm, push=None
             ringed[:, 0] = c[0] - r[0] * math.cos(t * math.pi / 2) * 0.92
             rows.append(ringed)
         p = np.concatenate([np.stack(rows), p])
-        v = np.concatenate([np.full(6, uv[1]), v])
+        v = np.concatenate([uv[1] + run * (uv[3] - uv[1]) * np.array([0.02, 0.2, 0.42, 0.63, 0.82, 0.94]), v])
         centre = np.vstack([np.repeat(centre[:1], 6, 0), centre])
     part.grid(p, patch, weights, uv, away=centre, vs=v)
     return p

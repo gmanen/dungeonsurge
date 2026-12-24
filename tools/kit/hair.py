@@ -195,12 +195,15 @@ class Hair:
             wd = wide[0] if wide else width * self.rng.uniform(0.7, 1.6)
             self.blade([(a - lean * 0.6, low + 0.022, 0.003), (a, low + 0.004, 0.009), (a + lean, low - long, 0.006)], wd, root=0.4, thick=0.3, cup=0.1, n=9, sides=5, skin=i % 3)
 
-    def chain(self, name, points, **spring):
-        """Bones along points, that swing. Returns weights for what hangs on them."""
+    def chain(self, name, points, rest=0, **spring):
+        """Bones along points, that swing. Returns weights for what hangs on them.
+
+        `rest`: the point that lies on a shoulder. It goes with the chest, and only what hangs below it swings;
+        what lies before it follows the head."""
         names = [f"{self.name}:{name}{i}" for i in range(len(points))]
         for i, (n, at) in enumerate(zip(names, points)):
-            self.bones[n] = ("head" if i == 0 else names[i - 1], tuple(map(float, at)))
-        self.springs.append({"joints": names, **spring})
+            self.bones[n] = ("head" if i == 0 else "chest" if i == rest else names[i - 1], tuple(map(float, at)))
+        self.springs.append({"joints": names[rest:], **spring})
         pts = np.asarray(points, float)
         seg = np.diff(pts, axis=0)
         length = np.linalg.norm(seg, axis=1)
