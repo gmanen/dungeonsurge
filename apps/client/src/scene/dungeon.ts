@@ -318,6 +318,16 @@ interface Stand {
   z: number;
   turn: number;
   scale: number;
+  /** The hex of the prop it is. */
+  hex?: Hex;
+}
+
+/** What a mesh of a place is, to tell what a click is on (pick.ts). Kept as its `userData`. */
+export interface PlacePart {
+  part: "floor" | "wall" | "thing";
+  /** A thing: what it was made from, and where each instance belongs when it is a prop. */
+  key?: string;
+  hexes?: ReadonlyArray<Hex | undefined>;
 }
 
 /** The dark under a piece of furniture. */
@@ -368,6 +378,8 @@ function instances(
       if (casts.fire(key)) mesh.layers.enable(BY_FIRE);
       mesh.receiveShadow = !UNSHADED.has(matter) || matter === "stain";
       mesh.computeBoundingSphere();
+      if (!UNSHADED.has(matter))
+        mesh.userData = { part: "thing", key, hexes: at.map((s) => s.hex) } satisfies PlacePart;
       group.add(mesh);
     }
   }
@@ -731,6 +743,7 @@ export function buildPlace(
       const mesh = new Mesh(geometry, material);
       mesh.receiveShadow = true;
       mesh.castShadow = kind === "wall" || kind === "top";
+      mesh.userData = { part: mesh.castShadow ? "wall" : "floor" } satisfies PlacePart;
       if (soup === s.wall) mesh.layers.enable(BY_FIRE);
       group.add(mesh);
     }
@@ -1013,6 +1026,7 @@ export function buildPlace(
             z: p.y,
             turn: Math.PI / 2 - Math.atan2(z, x),
             scale: 1,
+            hex,
           });
         }
         const variant = Math.floor(scatter(hex.q, hex.r, 32) * (model.variants ?? 1));
@@ -1032,6 +1046,7 @@ export function buildPlace(
           z: p.y,
           turn,
           scale: 1,
+          hex,
         });
         // What rests on the floor lets little light under it. Rubble and bones lie scattered.
         if (
