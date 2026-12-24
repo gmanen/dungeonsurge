@@ -41,6 +41,8 @@ export interface HeldModel {
   sheath?(p: PropBuilder): void;
   /** On the back: how high its middle is, from the chest. */
   hangs?: number;
+  /** On the back its head is above the shoulder, not its handle: nobody drags a spear's point behind them. */
+  headUp?: boolean;
   /** Bows: how far each end is from the grip. */
   strung?: number;
 }
@@ -823,6 +825,7 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
     both: true,
     style: "thrust",
     stow: "back",
+    headUp: true,
     build(p, trim) {
       p.add(tube(0.022, 0.022, 1.75, 7), WOOD, { at: [0, 0, 0.2], turn: FORWARD });
       blade(p, 0.34, 0.1, 1.06);
@@ -875,6 +878,7 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
     hand: "right",
     style: "magic",
     stow: "back",
+    headUp: true,
     build(p, trim) {
       p.add(tube(0.024, 0.028, 1.55, 7), WOOD, { at: [0, 0, 0.02], turn: FORWARD });
       p.add(ring(0.11, 0.024, 12, Math.PI * 1.5), WOOD, {
