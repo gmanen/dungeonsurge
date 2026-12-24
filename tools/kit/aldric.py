@@ -104,7 +104,9 @@ def breastplate(s):
         breast = np.exp(-((a / 60) ** 2)) * np.exp(-(((t - 0.50) / 0.30) ** 2))
         return 0.022 + 0.021 * breast + 0.007 * np.exp(-((a / 7.0) ** 2)) * np.sin(np.clip(t, 0, 1) * math.pi) + 0.005 * smooth(0.10, 0.0, t)
 
+    m = s.part.mark()
     s.wrap(1.050, hi, bulge, p, rows=24, cols=81, thick=0.007, lining=s.plain(INSIDE))
+    polished(s.part.chunks[m], 24, 81)
     strap, iron = s.plain(STRAP), s.plain(STEEL_WORN, "metal")
     for m in (1, -1):
         s.strap([(33 * m, 1.346), (44 * m, 1.374), (90 * m, 1.402), (136 * m, 1.374), (147 * m, 1.346)], 0.030, 0.006, 0.040, strap, n=16)
@@ -205,6 +207,24 @@ def skirts(s):
     tabard(s, -32, 32, 0.400, 0.031, 62, (-0.60, 0.64))
 
 
+def ridged(p):
+    """A ridge down the middle of a plate, a groove on each side of it."""
+    p.emboss(lambda u, v: 2.2 * np.clip(1 - np.abs(u - 0.5) / 0.030, 0, 1) - 0.6)
+    return relief.engraved(p, [[(0.5 + m * 0.040, 0.06), (0.5 + m * 0.040, 0.90)] for m in (-1, 1)], 6 / p.w, 1.3, 0.62)
+
+
+def polished(chunk, rows, cols):
+    """Polished steel gathers the lamp in one narrow band across the chest, not in a round spot: its normals turn faster from top to foot than the
+    plate does, and slower from side to side. Only in front; the light itself still comes from the lamps."""
+    n = chunk[1].reshape(rows, cols, 3)
+    a, t = np.meshgrid(np.linspace(-180, 180, cols), np.linspace(0, 1, rows))
+    on = smooth(66, 48, np.abs(a)) * smooth(0.60, 0.46, t)
+    turn = 26 * D * np.tanh((0.25 + 0.0010 * np.abs(a) - t) / 0.10) * on
+    round_, up = np.arctan2(n[..., 0], n[..., 2]), np.arcsin(np.clip(n[..., 1], -1, 1))
+    round_, up = round_ * (1 - 0.45 * on), up * (1 - 0.6 * on) + turn
+    chunk[1] = np.stack([np.sin(round_) * np.cos(up), np.sin(up), np.cos(round_) * np.cos(up)], -1).reshape(-1, 3)
+
+
 def outfit():
     from pack import Entry
 
@@ -218,7 +238,7 @@ def outfit():
     arms(s)
     steel = lambda p: relief.plated(p, 0.035, seed=p.h, dent=3)
     hale.forearms(s, STEEL, face=steel)
-    hale.shins(s, STEEL, face=steel)
+    hale.shins(s, STEEL, face=lambda p: ridged(steel(p)))
     shoulders(s)
     collar(s)
     s.bones["belt"] = ("hips", (0.215, 0.935, 0.020))  # where the sword hangs, clear of the steel at his hip

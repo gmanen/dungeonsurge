@@ -26,6 +26,14 @@ LINES = {
 }
 
 EDGE = np.arange(0, 0.049, 0.004)  # from the middle outwards
+# What each kind's chin still lacks to be round, in millimetres down: the same bow for all, that runs out into the jaw.
+ROUND = {
+    "woman": [0.3, 0.0, -0.1, -0.1, 0.8, 0.9, 0.3],
+    "young": [0.2, -0.3, -0.7, -0.8, 0.0, 0.4, 0.3],
+    "broad": [0.2, 0.4, -0.2, -0.4, -0.7, -0.4, 0.0],
+    "old": [0.7, 0.0, -0.8, -0.8, -0.4, 0.4, 0.3],
+    "lean": [1.1, 0.4, -0.7, -0.6, -0.7, 0.5, 0.4],
+}
 
 
 @lru_cache
@@ -67,6 +75,7 @@ def head(p, kind):
     out = np.abs(x * side)
     edge = np.interp(out, EDGE, [15, 16, 18.5, 21.5, 25, 28, 30.5, 33, 35.5, 38, 41, 44, 47]) / 1000
     tip = np.interp(out, EDGE, [0, 1.0, 2.9, 4.5, 5.3, 5.3, 4.8, 4.1, 3.4, 2.5, 1.6, 0.7, 0]) / 1000
+    tip = tip + np.interp(out, EDGE[:8], [*ROUND[kind], 0]) / 1000
     h = h - tip * smooth(-0.015, 0.010, p[..., 2]) * smooth(0.024, 0.004, h - edge) * smooth(-0.020, 0.004, h)
     size = 1 + (f["size"] - 1) * on
     neck = 1 + (f["neck"] - 1) * smooth(-0.060, -0.035, h) * (1 - smooth(-0.012, 0.010, h)) * smooth(0.062, 0.052, np.hypot(x, p[..., 2] + 0.02))

@@ -368,12 +368,12 @@ def shins(s, steel=STEEL, face=None):
         nicks(p, [(0.62, 0.35, 0.03, 0.05), (0.42, 0.72, -0.03, 0.05), (0.56, 0.86, 0.04, -0.02)])
     a, y = np.linspace(-124, 124, 29), np.linspace(0.462, 0.125, 15)
     aa, yy = np.meshgrid(a, y)
-    o = 0.019 + 0.010 * np.exp(-np.abs(aa) / 16) + 0.007 * smooth(0.19, 0.125, yy) + 0.006 * smooth(0.40, 0.462, yy)
+    o = 0.019 + (0.013 * np.exp(-np.abs(aa) / 9) if face else 0.010 * np.exp(-np.abs(aa) / 16)) + 0.007 * smooth(0.19, 0.125, yy) + 0.006 * smooth(0.40, 0.462, yy)
     q = boot_point(aa * D, yy + 0.012 * np.exp(-((aa / 40) ** 2)) * smooth(0.40, 0.46, yy), o)
     s.part.sheet(q, 0.006, p, leg, away=np.stack([leg_x(y), y, y * 0], 1), lining_patch=s.plain(INSIDE))
     worn = s.plain(STEEL_WORN, "metal")
     for row in (0, -1):
-        s.rim(q[row], 0.0038, worn, leg, loop=False)
+        s.rim(q[row], 0.0066 if face else 0.0038, worn, leg, loop=False)
     strap = s.plain(STRAP)
     for h in (0.21, 0.37):  # behind, where the plates end
         b = np.linspace(112, 248, 13) * D

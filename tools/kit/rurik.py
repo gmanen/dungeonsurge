@@ -359,7 +359,7 @@ def outfit():
 
 def hair():
     """Combed back from the brow with both hands; the ends turn up at the nape, and two strands fall forward again."""
-    h = Hair("hair:rurik", 9, round=0.30, ring=0.196).cap(0.007, line=hairline).planes((221, 206, 187, 168))
+    h = Hair("hair:rurik", 9, round=0.30, ring=0.196).cap(0.007, line=hairline).planes((221, 206, 232, 214, 184))
     how = dict(root=0.42, belly=0.42, thick=0.36, cup=0.26, fine=1.35, n=18, sides=8)
     # Nape: ends that turn out.
     for i, a in enumerate(np.linspace(114, 246, 9)):
@@ -370,19 +370,21 @@ def hair():
         h.blade([(m * 52, 0.174, 0.004), (m * 74, 0.180, 0.018), (m * 104, 0.156, 0.023), (m * 136, 0.108, 0.032)], 0.030, skin=0, **how)
         h.blade([(m * 40, 0.192, 0.004), (m * 64, 0.212, 0.023), (m * 102, 0.196, 0.028), (m * 142, 0.140, 0.036)], 0.034, skin=1, **how)
         h.blade([(m * 62, 0.176, 0.005), (m * 72, 0.140, 0.010), (m * 75, 0.100, 0.009), (m * 74, 0.058, 0.008)], 0.0175, skin=3, **how)
-    # The top: from the brow up and back, the ends lifted off the crown.
-    for x, w, rise, skin in ((-0.052, 0.030, 0.024, 2), (0.054, 0.030, 0.022, 0), (-0.032, 0.031, 0.032, 0), (0.035, 0.031, 0.030, 1), (-0.011, 0.031, 0.038, 1), (0.013, 0.030, 0.036, 2)):
+    # Their shade follows the head, so that each stays one calm piece.
+    whole, h.round = h.round, 0.72
+    # The top: five broad locks from the brow up and back. Each lies on its outer neighbour like a tile, so that none cuts into another.
+    for x, w, rise, skin in ((-0.056, 0.036, 0.018, 3), (0.057, 0.036, 0.016, 2), (-0.031, 0.036, 0.029, 2), (0.034, 0.036, 0.027, 3), (0.001, 0.036, 0.040, 2)):
         a = math.degrees(math.asin(np.clip(x / 0.082, -1, 1)))
         foot = scalp(a, float(hairline(abs(a))) + 0.001, 0.003)
-        h.blade([foot, [x * 1.02, CHIN + 0.222 + rise * 0.55, foot[2] + 0.004], [x * 1.05, CHIN + 0.230 + rise * 0.62, 0.030], [x * 1.05, CHIN + 0.230 + rise * 0.35, -0.040], [x * 1.15, CHIN + 0.196 + rise * 0.3, -0.112]], w, raw=True, up=[x * 6, 1.0, 0.2], skin=skin, **{**how, "belly": 0.45, "n": 22})
-    for a, end, off, w, skin in ((-168, 0.108, 0.040, 0.034, 0), (-142, 0.120, 0.042, 0.033, 2), (142, 0.116, 0.042, 0.033, 1), (168, 0.100, 0.042, 0.034, 2)):
-        h.blade([(a * 0.8, 0.2366, 0.010), (a * 0.95, 0.222, 0.026), (a, 0.176, 0.032), (a, end, off)], w, skin=skin, **how)
+        h.blade([foot, [x * 1.02, CHIN + 0.214 + rise * 0.50, foot[2] + 0.002], [x * 1.05, CHIN + 0.232 + rise * 0.66, 0.036], [x * 1.05, CHIN + 0.230 + rise * 0.35, -0.040], [x * 1.15, CHIN + 0.196 + rise * 0.3, -0.112]], w, raw=True, up=[x * 6, 1.0, 0.2], skin=skin, **{**how, "belly": 0.45, "n": 24})
+    for a, end, off, w, skin in ((-166, 0.106, 0.036, 0.038, 3), (-138, 0.120, 0.034, 0.034, 2), (138, 0.116, 0.034, 0.034, 3), (166, 0.100, 0.032, 0.038, 2)):
+        h.blade([(a * 0.95, 0.222, 0.010), (a * 0.98, 0.206, 0.022), (a, 0.170, 0.028), (a, end, off)], w, skin=skin, **how)
+    h.round = whole
     # Thinner ones that lie on them, and ends that stand off behind the ears.
     for m in (-1, 1):
         for way, wd, skin in (
             ([(m * 44, 0.184, 0.008), (m * 70, 0.198, 0.029), (m * 104, 0.180, 0.034), (m * 138, 0.128, 0.044)], 0.0130, 0),
             ([(m * 54, 0.166, 0.006), (m * 78, 0.166, 0.022), (m * 108, 0.140, 0.030), (m * 134, 0.092, 0.042)], 0.0110, 2),
-            ([(m * 30, 0.206, 0.008), (m * 56, 0.224, 0.030), (m * 100, 0.212, 0.036), (m * 150, 0.156, 0.046)], 0.0120, 3),
             ([(m * 118, 0.098, 0.012), (m * 128, 0.060, 0.026), (m * 122, 0.022, 0.036), (m * 108, -0.004, 0.050)], 0.0100, 1),
         ):
             h.blade(way, wd, skin=skin, **{**how, "n": 16, "sides": 6})
@@ -419,7 +421,7 @@ def beard(h):
     # Short thin ones over the joins: from the cheeks and under the lip.
     for b, y0, long in ((-78, 0.060, 0.030), (78, 0.058, 0.030), (-60, 0.044, 0.026), (60, 0.045, 0.026), (-41, 0.036, 0.026), (41, 0.036, 0.026), (-23, 0.028, 0.024), (23, 0.028, 0.024)):
         h.blade([at(b, y0, 0.004), at(b * 0.98, y0 - long * 0.5, 0.0115), at(b * 0.90, max(y0 - long, 0.001), 0.0135)], 0.0062, skin=1 + (abs(b) // 10) % 2, **{**how, "sides": 5, "n": 9})
-    # A thin moustache; its ends turn up with the corners of the mouth.
+    # A thin moustache; its ends rise a little with the corners of the mouth.
     for m in (-1, 1):
-        h.blade([at(m * 0.3, 0.0472, 0.0026), at(m * 10, 0.0474, 0.0036), at(m * 19, 0.0440, 0.0044), at(m * 27, 0.0425, 0.0050), at(m * 33, 0.0485, 0.0068)], 0.0049, skin=2, raw=True, n=14, root=0.75, belly=0.40, thick=0.34, cup=0.0, sides=7, straight=(0.05, 0.6), fine=1.6)
+        h.blade([at(m * 0.3, 0.0472, 0.0026), at(m * 10, 0.0474, 0.0036), at(m * 19, 0.0440, 0.0044), at(m * 26, 0.0416, 0.0050), at(m * 32, 0.0424, 0.0062)], 0.0050, skin=4, raw=True, n=14, root=0.75, belly=0.40, thick=0.34, cup=0.0, sides=7, straight=(0.05, 0.6), fine=1.6)
     h.round = whole
