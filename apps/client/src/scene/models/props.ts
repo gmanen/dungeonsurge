@@ -802,13 +802,13 @@ export const WALL_DRESSING: Readonly<Record<string, PropModel>> = {
         const tails = 0.16 * Math.abs(Math.sin(x * 15.2)) + scatter(Math.round(x * 33), 5) * 0.1;
         return lay(v, x, down > 0.9 ? 0.9 + (down - 0.9) * (1 - tails * 3) : down, 0);
       }))
-        b.add("cloth", side, CLOTH);
+        b.add("hung", side, CLOTH);
       for (const at of [0.06, 0.82])
-        b.add("cloth", hanging(0.6, 0.045, (v, x, down) => lay(v, x, at + down, 0.007))[0]!, GOLD);
+        b.add("hung", hanging(0.6, 0.045, (v, x, down) => lay(v, x, at + down, 0.007))[0]!, GOLD);
       // A sword under a crescent, sewn on.
       const sewn = (wide: number, high: number, at: number, bow = 0) =>
         b.add(
-          "cloth",
+          "hung",
           hanging(wide, high, (v, x, down) =>
             lay(v, x, at + down + (bow ? Math.cos((x / wide) * 3.1) * bow : 0), 0.009),
           )[0]!,

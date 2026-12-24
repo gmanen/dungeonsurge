@@ -57,6 +57,7 @@ import { AWAY, ELEVATION, WORLD_HEX, YAW, type IsoView } from "./iso.ts";
 import { createParticles, type Particles } from "./particles.ts";
 import { createPool, signatureOf } from "./pool.ts";
 import type { FigureInk } from "./rig.ts";
+import { createDrips, createLife, driftDust } from "./life.ts";
 import { createBeam, createShaft, leanWith, paintLamps, reachOf } from "./lamplight.ts";
 import { createBackdrop, createMurk } from "./murk.ts";
 import { createGlow } from "./cel.ts";
@@ -130,6 +131,10 @@ export interface Stage {
   lay(at: readonly [number, number], angle: number, seen: boolean): void;
   /** This frame, daylight or moonlight falls through a hole in the roof onto a point of the floor. Only one does. */
   shaft(at: readonly [number, number], radius: number): void;
+  /** This frame, still water is in sight here: drops fall into it. */
+  pool(at: readonly [number, number]): void;
+  /** Whether small things may move that nobody needs: not on the weakest machines. */
+  readonly lively: boolean;
   /** Passing light, in the scene (a spell): it fades over `seconds`. */
   glow(at: readonly [number, number, number], color: number, size: number, seconds: number): void;
   /** Magic as it is drawn; it lights up what is around it. */
@@ -330,6 +335,7 @@ export function createStage(): Stage {
   const shaft = createShaft();
   const tones = createTones();
   const time = { value: 0 };
+  const life = createLife(time);
   const beam = createBeam(shaft, time, tones);
   beam.visible = false;
   const flames = createFlames(time);
@@ -344,6 +350,9 @@ export function createStage(): Stage {
   const ink: FigureInk = { fog };
   let surfaces: PlaceMaterials | null = null;
   const particles = createParticles();
+  const drips = createDrips(life, particles);
+  /** The water in sight nearest to the middle of the view. */
+  let water: readonly [number, number] | null = null;
   scene.add(particles.points);
   const hud = createHud();
 
@@ -424,6 +433,7 @@ export function createStage(): Stage {
     grainShown.value = thrift.figures ? 0 : 1;
     if (surfaces) surfaces.surfaces.deep.value = q.deep ? 1 : 0;
     shaft.fine.value = q.deep ? 1 : 0;
+    life.stir.value = level < QUALITIES.length - 1 ? 1 : 0;
     // The shaders are made for a number of lights: it changes only here.
     if (level < QUALITIES.length - 1) scene.add(spark);
     else spark.removeFromParent();
@@ -582,6 +592,7 @@ export function createStage(): Stage {
     const step = seconds > 0 ? KINDLE * 0.4 * seconds : 1;
     spot.w = Math.min(1, Math.max(0, spot.w + (same || spot.w === 0 ? (best ? step : 0) : -step)));
     beam.visible = spot.w > 0;
+    if (beam.visible && life.stir.value > 0) driftDust(particles, seconds, spot, shaft.lean.value);
   }
   const at = new Vector3();
   function burn(seconds: number): void {
@@ -980,7 +991,7 @@ export function createStage(): Stage {
     add: (object) => void scene.add(object),
     buildPlace(floor, rock, look, whole) {
       if (!surfaces) {
-        surfaces = placeMaterials(fog, renderer, software);
+        surfaces = placeMaterials(fog, renderer, software, life);
         surfaces.surfaces.deep.value = quality().deep ? 1 : 0;
       }
       setTones(tones, look.biome);
@@ -1003,6 +1014,14 @@ export function createStage(): Stage {
       lying = { at, angle, seen };
     },
     shaft: (at_, radius) => void shafts.push({ x: at_[0], z: at_[1], radius }),
+    pool(at_) {
+      const far = (p: readonly [number, number]) =>
+        Math.hypot(p[0] - view.x / WORLD_HEX, p[1] - view.y / WORLD_HEX);
+      if (!water || far(at_) < far(water)) water = at_;
+    },
+    get lively() {
+      return life.stir.value > 0;
+    },
     glow(p, color, size, seconds) {
       const sprite = halo(color);
       // Light in the air: the floor must not cut it off along a line.
@@ -1044,6 +1063,8 @@ export function createStage(): Stage {
     layTorch(seconds);
     burn(seconds);
     shine(seconds);
+    drips.update(seconds, water);
+    water = null;
     const lit = spells.draw(seconds);
     spark.intensity = (lit?.power ?? 0) * SPARK_LIGHT;
     if (lit) {

@@ -44,6 +44,7 @@ import { tracks } from "./paths.ts";
 import type { FogField } from "./shade.ts";
 import { scatter } from "./shapes.ts";
 import { lay, loadSurfaces, type SurfaceKind, type Surfaces } from "./surfaces.ts";
+import { stirred, type Life } from "./life.ts";
 import { blot, cobweb, contact, FLOOR_TILES, floorSlab } from "./textures.ts";
 
 export const WALL_HEIGHT = 3;
@@ -167,6 +168,8 @@ export interface PropPlacement {
 
 export interface Place {
   readonly group: Group;
+  /** What plain painted things are drawn with. */
+  readonly plain: Material;
   /** Stands these props in place of the ones there. */
   setProps(props: readonly PropPlacement[]): void;
   /** Where the props' flames burn, with the hex each prop stands on. */
@@ -197,6 +200,7 @@ export function placeMaterials(
   fog: FogField,
   renderer: WebGLRenderer,
   simple: boolean,
+  life: Life,
 ): PlaceMaterials {
   const surfaces = loadSurfaces(renderer, simple);
   void loadWorn();
@@ -208,7 +212,7 @@ export function placeMaterials(
       {
         depth,
         over,
-        water,
+        ...(water && { water: life }),
         ...(times > 0 && !simple && { grain: { relief: surfaces.reliefs.grain, times } }),
       },
     );
@@ -251,19 +255,24 @@ export function placeMaterials(
       iron: laid("iron"),
       wood: laid("timber"),
       cloth: laid("cloth"),
+      hung: stirred(laid("cloth"), life, "cloth"),
       // Seen this small, the grain of a hide is that of a stone.
       leather: laid("grain"),
       plain: fog.patch(new MeshLambertMaterial({ vertexColors: true })),
-      web: fog.patch(
-        new MeshLambertMaterial({
-          vertexColors: true,
-          map: cobweb(),
-          transparent: true,
-          depthWrite: false,
-          side: DoubleSide,
-          // Or three.js draws the back and the front apart, and looks its shader up each time.
-          forceSinglePass: true,
-        }),
+      web: stirred(
+        fog.patch(
+          new MeshLambertMaterial({
+            vertexColors: true,
+            map: cobweb(),
+            transparent: true,
+            depthWrite: false,
+            side: DoubleSide,
+            // Or three.js draws the back and the front apart, and looks its shader up each time.
+            forceSinglePass: true,
+          }),
+        ),
+        life,
+        "web",
       ),
       stain: fog.patch(
         new MeshLambertMaterial({
@@ -1394,6 +1403,7 @@ export function buildPlace(
 
   const place: Place = {
     group,
+    plain: materials.matter.plain,
     get flames() {
       return flames;
     },

@@ -24,6 +24,7 @@ import {
   type IUniform,
   type WebGLRenderer,
 } from "three";
+import { WATER_RINGS, type Life } from "./life.ts";
 
 /** Texels a side of each surface. */
 export const SURFACES = {
@@ -172,7 +173,9 @@ const WATER = /* glsl */ `
         float dsThick = 0.13 * smoothstep(0.75, 1.35, dsAlong);
         float dsGleam = smoothstep(0.0, 0.05, dsThick - abs(fract(dsRow) - 0.5)) * step(0.001, dsThick) * smoothstep(0.02, 0.04, dsUnder) * (1.0 - smoothstep(0.01, 0.03, dsLine));
         // And a fine bright line where it meets a stone.
-        dsGleam = max(dsGleam, 0.3 * dsWet * (1.0 - smoothstep(dsLine * 1.4, dsLine * 2.4, dsUnder)) * (1.0 - smoothstep(0.008, 0.02, dsLine)));`;
+        dsGleam = max(dsGleam, 0.3 * dsWet * (1.0 - smoothstep(dsLine * 1.4, dsLine * 2.4, dsUnder)) * (1.0 - smoothstep(0.008, 0.02, dsLine)));
+        float dsFine = max(fwidth(vGround.x), fwidth(vGround.y));
+        if (dsWet > 0.0) dsGleam = max(dsGleam, 0.8 * dsWet * dsRings(vGround, dsFine));`;
 
 /**
  * Lays a surface over a material that `FogField.patch` has already been
@@ -191,17 +194,17 @@ export interface Laying {
    * Water stands in it, up to the geometry's `share` of the relief's height: it
    * fills the joints first, then covers what lies low.
    */
-  water?: boolean;
+  water?: Life;
 }
 
 export function lay<M extends MeshStandardMaterial | MeshLambertMaterial>(
   material: M,
   relief: Relief,
   deep: IUniform<number>,
-  { depth = 0, grain, over = false, water = false }: Laying = {},
+  { depth = 0, grain, over = false, water }: Laying = {},
 ): M {
   const fog = material.onBeforeCompile;
-  const shared = over || water;
+  const shared = over || water !== undefined;
   const key = material.customProgramCacheKey();
   material.onBeforeCompile = (shader, renderer) => {
     fog.call(material, shader, renderer);
@@ -210,6 +213,7 @@ export function lay<M extends MeshStandardMaterial | MeshLambertMaterial>(
       uShape: relief.shape,
       uDepth: { value: depth },
       uDeep: deep,
+      ...(water && { uRings: water.rings }),
       ...(grain && { uGrain: grain.relief.shape, uTimes: { value: grain.times } }),
     });
     shader.vertexShader = shader.vertexShader
@@ -231,6 +235,7 @@ export function lay<M extends MeshStandardMaterial | MeshLambertMaterial>(
         uniform sampler2D uShape;
         uniform float uDepth;
         uniform float uDeep;
+        ${water ? WATER_RINGS : ""}
         ${grain ? "uniform sampler2D uGrain; uniform float uTimes;" : ""}`,
       )
       .replace(
