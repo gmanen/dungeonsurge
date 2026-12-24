@@ -25,7 +25,7 @@ export type Activity =
 export type Trinket = "book" | "pebble" | "curio";
 
 export interface Busy {
-  /** Both hands are needed: the torch is stood on the ground. */
+  /** Both hands are needed: the torch is laid on the ground first. */
   handsFree?: boolean;
   /** Both hands hold it between them, or the hand named does. */
   holds?: { what: Trinket; in: "both" | "R" | "L" };
@@ -135,9 +135,23 @@ const spell = (time: number, every: number, from: number, length: number): numbe
 const SIDE = { R: -1, L: 1 } as const;
 type Side = keyof typeof SIDE;
 
-/** Changes the standing pose `p` into somebody busy with `m.doing`. */
+/** Seconds it takes to lay the torch on the ground or to pick it up again. */
+export const LAY_SECONDS = 0.8;
+/**
+ * How much of the torch's way from the hand to the ground is done, `t` (0 to 1)
+ * into laying it down or picking it up. It leaves the hand, and comes back to
+ * it, only while the figure is bent down to it: never through the air.
+ */
+export const laidDown = (t: number, down: boolean): number =>
+  down ? smooth((t - 0.65) / 0.3) : 1 - smooth((t - 0.45) / 0.3);
+/** Whether it is bent down to it, `t` into it. */
+export const bentDown = (t: number, down: boolean): boolean => down || t < 0.78;
+/** Where the end of the torch that was in the hand lies: at its right side, clear of its legs. */
+export const LAID: Point = [-0.42, 0.05, 0.26];
+
+/** Changes the standing pose `p` into somebody busy with `m.doing`, or bent down to its torch. */
 export function idlePose(p: Pose, m: Motion): void {
-  const { doing } = m;
+  const doing = m.stoop ? "stoop" : m.doing;
   if (!doing) return;
   const f = m.frame ?? FRAME;
   const t = p.turns;
@@ -312,6 +326,20 @@ export function idlePose(p: Pose, m: Motion): void {
         [1, 0.2, 0],
         0.3,
       );
+      break;
+    }
+    case "stoop": {
+      // Down on one knee, the right hand on the ground beside it.
+      p.rate = 12;
+      p.lift = f.thigh * 0.98 + 0.06 - f.hip;
+      foot("L", [0.13, 0, 0.3], [0.2, 0, 1]);
+      t.thighR = [0.12, 0, -0.1];
+      t.shinR = [1.45, 0, 0];
+      t.footR = [0.55, 0, 0];
+      t.chest = [0.95, -0.15, 0.4];
+      t.head = [-0.15, -0.3, -0.15];
+      handAt("R", [LAID[0], LAID[1] + 0.05 - (f.hip + p.lift), LAID[2]], [-1, 0.2, -0.3]);
+      hand("L", [f.wide + 0.02, -0.02, 0.24], [1, -0.4, -0.4]);
       break;
     }
     case "practise":

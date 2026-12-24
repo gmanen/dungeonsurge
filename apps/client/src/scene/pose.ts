@@ -87,6 +87,8 @@ export interface Motion {
   stunned: boolean;
   /** What it is doing at rest, and for how many seconds now. */
   doing?: Activity | null;
+  /** Bent down to lay its torch on the ground, or to pick it up. */
+  stoop?: boolean;
   since?: number;
   /** Its lengths, where they are not those of the people built in code. */
   frame?: Frame;
@@ -367,7 +369,7 @@ export function poseHumanoid(m: Motion): Pose {
     windUp(p, m.windup.style, drawnBack(m.windup.t), m);
     p.rate = 12;
   }
-  if (m.doing) idlePose(p, m);
+  if (m.doing || m.stoop) idlePose(p, m);
   if (m.gesture) play(p, m);
 
   if (m.stunned) {

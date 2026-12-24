@@ -2,7 +2,7 @@
 /** The 3D view: its maths, and that every look named in the data has a model. */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { inflateSync } from "node:zlib";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Euler, Vector3 } from "three";
 import { readyBuilds, loadContent } from "@dungeonsurge/content";
 import {
@@ -17,8 +17,10 @@ import { hexToPixel, pixelToHex } from "../src/layout.ts";
 import { characterFigure, jobColors, monsterFigure } from "../src/scene/appearance.ts";
 import { drains, isLowWall, openings, WALL_HEIGHT, wallMount } from "../src/scene/dungeon.ts";
 import { PALE, struckLook } from "../src/scene/struck.ts";
-import { BODY_NAMES } from "../src/scene/figure.ts";
-import { ACTIVITIES, activityOf, FRAME, limb, type Activity } from "../src/scene/idles.ts";
+import { createShaft } from "../src/scene/lamplight.ts";
+import { createFogField } from "../src/scene/shade.ts";
+import { BODY_NAMES, createFigure } from "../src/scene/figure.ts";
+import { ACTIVITIES, activityOf, FRAME, LAID, limb, type Activity } from "../src/scene/idles.ts";
 import { createFrameList } from "../src/scene/frames.ts";
 import {
   arenaZoom,
@@ -565,6 +567,42 @@ describe("what companions do at rest", () => {
         const { lift } = poseHumanoid({ ...rest, since: 3, doing, frame });
         expect(frame.hip + lift).toBeCloseTo(0.17);
       }
+  });
+
+  it("a torch is laid flat on the ground for what takes both hands, and never hangs in the air", () => {
+    // The shadow under its feet is painted: any pen will do.
+    const pen = { createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} };
+    vi.stubGlobal("document", { createElement: () => ({ getContext: () => pen }) });
+    const ink = { fog: createFogField(createShaft()) };
+    const spec = { body: "human", scale: 1, skin: "#caa", colors: { main: "#456", trim: "#ccc" } };
+    for (const doing of activities.filter((a) => ACTIVITIES[a].handsFree)) {
+      const figure = createFigure({ ...spec, gear: ["sword"] }, ink);
+      const flame = new Vector3();
+      const step = (what: Activity | null, seconds: number, x = 0) => {
+        const state = { x, y: 0, angle: 0, guard: false, down: false, doing: what };
+        for (let t = 0; t < seconds; t += 1 / 60) {
+          figure.update(state, 1 / 60);
+          expect(figure.torch(flame), doing).not.toBeNull();
+          const torch = figure.root.getObjectByName("torch");
+          if (!torch || torch.parent !== figure.root) continue;
+          // Out of the hand, or on its way: near the ground, the whole time.
+          expect(torch.position.y, `${doing}: height of the torch`).toBeLessThan(0.35);
+          expect(torch.position.distanceTo(new Vector3(...LAID)), doing).toBeLessThan(0.35);
+        }
+      };
+      step(null, 1);
+      const held = figure.torch(new Vector3())?.y ?? 0;
+      expect(held).toBeGreaterThan(1);
+      step(doing, 3);
+      expect(flame.y, `${doing}: the flame`).toBeLessThan(0.3);
+      step(null, 3);
+      expect(flame.y, `${doing}: picked up again`).toBeGreaterThan(1);
+      // Called away, it has the torch in hand from the first steps on.
+      step(doing, 3);
+      step(null, 0.2, 60);
+      expect(figure.root.getObjectByName("torch")?.parent).not.toBe(figure.root);
+      figure.dispose();
+    }
   });
 
   it("a limb reaches the point it is sent to", () => {
