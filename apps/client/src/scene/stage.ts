@@ -200,8 +200,8 @@ const QUALITIES: readonly Quality[] = [
     figures: "short",
   },
   {
-    ratio: 0.55,
-    least: 0.45e6,
+    ratio: 0.52,
+    least: 0.4e6,
     shadows: 0,
     lights: 2,
     casting: 0,
@@ -421,6 +421,7 @@ export function createStage(): Stage {
     thrift.figures = q.figures === "short";
     thrift.shadows = q.figures !== "whole";
     if (surfaces) surfaces.surfaces.deep.value = q.deep ? 1 : 0;
+    shaft.fine.value = q.deep ? 1 : 0;
     // The shaders are made for a number of lights: it changes only here.
     if (level < QUALITIES.length - 1) scene.add(spark);
     else spark.removeFromParent();

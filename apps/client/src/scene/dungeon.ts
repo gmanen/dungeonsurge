@@ -24,7 +24,7 @@ import { hexFromKey, hexKey, hexNeighbors, type Hex, type HexKey } from "@dungeo
 import { hexToPixel, pixelToHex, type Point } from "../layout.ts";
 import { AWAY } from "./iso.ts";
 import { DRESSING } from "./models/dressing.ts";
-import { PROP_MODELS, UNKNOWN_PROP } from "./models/props.ts";
+import { LOW_PROPS, PROP_MODELS, UNKNOWN_PROP } from "./models/props.ts";
 import { GRATE, GRATE_MODEL, LIT_GRATE_MODEL } from "./models/grate.ts";
 import { RECESS_MODELS, TALL_ARCH } from "./models/recesses.ts";
 import {
@@ -602,6 +602,11 @@ const ARCH_ROOM = 1.15;
 const PILLAR_HALF = 0.37;
 /** No small lamp hangs this near to another fire. */
 const LAMP_APART = 3.5;
+/** How far what is let into the middle of a floor reaches. */
+export const MIDDLE = 1.7;
+const mean = (of: readonly number[]): number => of.reduce((a, b) => a + b, 0) / of.length;
+/** So much wall in sight of the camera has at least one of them. */
+const LAMP_EACH = 4.6;
 /** A room of fewer hexes than this is small. */
 const SMALL_ROOM = 38;
 
@@ -900,8 +905,8 @@ export function buildPlace(
   let gone = false;
   /** Where the props hang: nothing else hangs there. */
   let hung: Mount[] = [];
-  /** Where props stand, and which of them burn. */
-  let stood: Array<Point & { burns: boolean }> = [];
+  /** Where props stand, which of them burn, and which are lower than a lamp on the wall. */
+  let stood: Array<Point & { burns: boolean; low: boolean }> = [];
   /** The small lamps on pillars. */
   let lamps: Array<{ hex: Hex; flame: Flame; at: [number, number, number] }> = [];
 
@@ -927,7 +932,7 @@ export function buildPlace(
         const by = (p: Point, deep: number) =>
           Math.abs(p.y * nx - p.x * nz - t) < room && Math.abs(p.x * nx + p.y * nz - off) < deep;
         return !(
-          stood.some((p) => by(p, 1.3)) ||
+          stood.some((p) => !p.low && by(p, 1.3)) ||
           hung.some((m) => by({ x: m.x, y: m.z }, 0.3)) ||
           open.jambs.some((j) => by({ x: j.x, y: j.z }, 0.6)) ||
           inWalls.some((p) => by(p, 1.6))
@@ -1019,7 +1024,12 @@ export function buildPlace(
           const before = p.x * Math.cos(out) + p.y * Math.sin(out) - off;
           return before < 1.7 && before > -0.5 && along > from - 0.5 && along < to + 0.5;
         });
-      const wanted = bays.lamps - (room.hexes.length < SMALL_ROOM ? 1 : 0);
+      // One sees only so far: along a very long wall there is one for each part of it.
+      const length = walls.reduce((sum, { from, to }) => sum + to - from, 0);
+      const wanted = Math.max(
+        bays.lamps - (room.hexes.length < SMALL_ROOM ? 1 : 0),
+        Math.round(length / LAMP_EACH),
+      );
       for (let lit = fires.filter(byWall).length; lit < wanted; lit++) {
         const spots = [
           ...pillars.filter(here),
@@ -1129,6 +1139,40 @@ export function buildPlace(
         z,
         turn: 0,
         scale: 1,
+      });
+    }
+    // In the middle of a room, or as near to it as nothing stands.
+    for (const room of look.rooms ?? []) {
+      const first = hexFromKey(room.hexes[0] as HexKey);
+      if ((room.floor ?? style.floor) !== "slabs") continue;
+      if (scatter(first.q, first.r, 90) >= style.dressing.middles) continue;
+      const spots = room.hexes.map((key) => hexToPixel(hexFromKey(key), 1));
+      const [mx, my] = [mean(spots.map((p) => p.x)), mean(spots.map((p) => p.y))];
+      const inTheWay = [
+        ...stood,
+        ...(look.pools ?? []).map((h) => hexToPixel(h, 1)),
+        ...grates.map(({ x, z }) => ({ x, y: z })),
+      ];
+      const free = spots
+        .map((p) => ({ ...p, off: Math.hypot(p.x - mx, p.y - my) }))
+        .filter(
+          (p) =>
+            p.off < 3.2 &&
+            inTheWay.every((o) => Math.hypot(o.x - p.x, o.y - p.y) > MIDDLE + 0.4) &&
+            // All of it on this room's floor.
+            ACROSS.every((_, i) => {
+              const a = (i * Math.PI) / 3;
+              const at = pixelToHex(p.x + Math.cos(a) * MIDDLE, p.y + Math.sin(a) * MIDDLE, 1);
+              return roomOf.get(hexKey(at)) === room;
+            }),
+        )
+        .sort((a, b) => a.off - b.off)[0];
+      if (!free) continue;
+      put(dressed, style.dressing.middle, scatter(first.q, first.r, 91), {
+        x: free.x,
+        z: free.y,
+        turn: scatter(first.q, first.r, 92) * 6.28,
+        scale: MIDDLE,
       });
     }
     for (const key of floor) {
@@ -1295,6 +1339,7 @@ export function buildPlace(
       hung = mounts;
       const now = props.map(({ model, hex }) => ({
         ...hexToPixel(hex, 1),
+        low: LOW_PROPS.has(model),
         // Pale caps glow, but warm no wall.
         burns:
           (PROP_MODELS[model] ?? RECESS_MODELS[model])?.flames?.some((f) => f.hue !== "pale") ??

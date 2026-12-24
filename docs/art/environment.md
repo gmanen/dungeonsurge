@@ -130,6 +130,18 @@ It writes `public/props/worn.glb`; a model uses a prop with `b.worn(name)`.
   no shadows, light no figures, and take none of the few real lights. Six are lit at once.
 - Whole pieces of wall are higher than the rest (`higher`), so that the top is not one level line.
 
+- A prop that a lamp can hang above belongs in `LOW_PROPS`; every other one keeps the wall
+  behind it dark.
+- What is round has a thin pale edge on its left in the dark (`dsEdge` in `lamplight.ts`):
+  without it, a pillar away from the lamps is a black hole.
+
+### Floors
+
+- A room with nothing in its middle looks empty. `look.dressing.middle` names round patterns of
+  cut stones let into the floor there, where nothing stands on them. Nothing let into
+  a floor may stand higher than 0.025 in the scene: enemy warnings are drawn at 0.03 (`createGroundPen`
+  in `fight/renderer.ts`), and a higher stone hides parts of them.
+
 ### Stone that came down
 
 - Build a heap from separate stones (`collapse` in `build.py`), from big to small: two or three

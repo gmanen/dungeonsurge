@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { describe, expect, it, vi } from "vitest";
-import { Euler, Vector3 } from "three";
+import { type BufferGeometry, Euler, Vector3 } from "three";
 import { readyBuilds, loadContent } from "@dungeonsurge/content";
 import {
   createRng,
@@ -21,6 +21,7 @@ import {
   foreground,
   HIGH_WALL,
   isLowWall,
+  MIDDLE,
   openings,
   rockAround,
   stretches,
@@ -65,6 +66,7 @@ import { DRESSING } from "../src/scene/models/dressing.ts";
 import { LITTER, WALL_TOPS, WALL_WEAR } from "../src/scene/models/wear.ts";
 import {
   FLOOR_DRESSING,
+  LOW_PROPS,
   PROP_MODELS,
   UNKNOWN_PROP,
   WALL_DRESSING,
@@ -463,8 +465,8 @@ describe("looks", () => {
     const has = (known: object, names: readonly string[]) =>
       expect(names.filter((name) => !(name in known))).toEqual([]);
     for (const { look } of loadContent().biomes) {
-      const { wall, wear, tops, litter, floor } = look.dressing;
-      has(DRESSING, [...wall, ...wear, ...tops, ...litter, ...floor]);
+      const { wall, wear, tops, litter, floor, middle } = look.dressing;
+      has(DRESSING, [...wall, ...wear, ...tops, ...litter, ...floor, ...middle]);
       has(DRESSING, [...look.gate.stumps, ...look.gate.sills]);
       has(PROP_MODELS, [look.gate.pier]);
       const { pillars, arch, lamp } = look.bays;
@@ -499,6 +501,26 @@ describe("looks", () => {
     }
     for (const model of Object.values(DRESSING)) model?.build(b, 0);
     expect([...props.keys()].sort()).toEqual([...asked].sort());
+    // What a lamp hangs above does not reach up to it.
+    for (const name of LOW_PROPS) {
+      let top = 0;
+      const reach = (g: BufferGeometry, how?: { at?: readonly number[]; scale?: unknown }) => {
+        g.computeBoundingBox();
+        const scale = typeof how?.scale === "number" ? how.scale : 1;
+        top = Math.max(top, g.boundingBox!.max.y * scale + (how?.at?.[1] ?? 0));
+      };
+      const tape = {
+        add: (_: string, g: BufferGeometry, __: string, how?: object) => (reach(g, how), tape),
+        worn(part: string, how?: object) {
+          for (const [, g] of props.get(part) ?? []) reach(g, how);
+          return tape;
+        },
+      } as unknown as SceneryBuilder;
+      const model = PROP_MODELS[name];
+      expect(model, name).toBeDefined();
+      for (let i = 0; i < (model!.variants ?? 1); i++) model!.build(tape, i);
+      expect(top, name).toBeLessThan(1.4);
+    }
     for (const [name, parts] of props) {
       let triangles = 0;
       for (const [, g] of parts) {
@@ -506,6 +528,8 @@ describe("looks", () => {
         g.computeBoundingBox();
         const { min, max } = g.boundingBox!;
         expect(Math.max(max.x, max.z, -min.x, -min.z), name).toBeLessThan(1.1);
+        // The fight draws its warnings on the floor 0.03 up: a higher stone would hide them.
+        if (name.startsWith("inlay-")) expect(max.y * MIDDLE, name).toBeLessThan(0.026);
         // Nothing stands taller than a wall, or than the walls it is made for.
         const wall = { "pilaster-high": HIGH_WALL, "pilaster-tall": TALL_WALL }[name];
         expect(max.y, name).toBeLessThan(wall ?? WALL_HEIGHT);
