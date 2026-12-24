@@ -1,0 +1,244 @@
+/**
+ * Where a blow will land, drawn on the floor before it does. The edge says
+ * where the danger ends: whoever has their feet inside it is struck. A second
+ * line grows out to meet it; when they meet, the blow lands.
+ */
+import type { Content, Move } from "@dungeonsurge/content";
+import { dangerOf, type Arena, type Danger, type DangerRay, type UnitId } from "@dungeonsurge/core";
+import type { Point } from "../layout.ts";
+import { UNIT } from "../scene/iso.ts";
+import type { GroundPen } from "../scene/pen.ts";
+import { scatter } from "../scene/shapes.ts";
+import type { Placed } from "./renderer.ts";
+
+/** The edge's width, in world pixels: of a small blow, and of a big one. */
+const EDGE = [3.8, 6] as const;
+const SHADE = 0x1a0806;
+/** The whole inside lights up this long before the blow lands (seconds). */
+const LAST = 0.25;
+
+export interface Warning {
+  content: Content;
+  arena: Arena;
+  move: Move;
+  at: Placed;
+  /** Where or on whom it falls, if not around whoever does it. */
+  spot: Point | null;
+  /** 0 to 1: how soon it lands. */
+  t: number;
+  /** Seconds until it does, and from start to end. */
+  left: number;
+  whole: number;
+  color: number;
+  hostile: boolean;
+  big: boolean;
+}
+
+/** Between 0.75 and 1.25, changing slowly along `d` (world units), as a hand presses more or less. */
+function press(d: number, salt: number): number {
+  const i = Math.floor(d);
+  const f = d - i;
+  const k = f * f * (3 - 2 * f);
+  return 0.75 + (scatter(i, salt, 71) * (1 - k) + scatter(i + 1, salt, 71) * k) * 0.5;
+}
+
+/** A dash of the growing line and the gap after it (hexes). */
+const DASH = 0.5;
+/** How far a drawn edge may stray from the real one (hexes): a fifth of a pixel or so. */
+const STRAY = 0.004;
+
+/** Leaves out the rays whose ends lie on a line between those kept: the shape stays, with far fewer corners. */
+function fewer(rays: readonly DangerRay[]): DangerRay[] {
+  const end = (r: DangerRay, d: number) => [Math.cos(r.angle) * d, Math.sin(r.angle) * d] as const;
+  const straight = (first: DangerRay, last: DangerRay, r: DangerRay, of: "edge" | "limit") => {
+    const [ax, ay] = end(first, first[of]);
+    const [bx, by] = end(last, last[of]);
+    const [x, y] = end(r, r[of]);
+    const long = Math.hypot(bx - ax, by - ay);
+    if (long < 1e-6) return Math.hypot(x - ax, y - ay) < STRAY;
+    return Math.abs((x - ax) * (by - ay) - (y - ay) * (bx - ax)) / long < STRAY;
+  };
+  const kept: DangerRay[] = [];
+  let i = 0;
+  while (i < rays.length) {
+    const first = rays[i]!;
+    kept.push(first);
+    let j = i + 1;
+    // A step at one angle, in front of and behind a corner, is always kept.
+    while (
+      j + 1 < rays.length &&
+      rays[j + 1]!.angle - first.angle < 0.5 &&
+      rays
+        .slice(i + 1, j + 1)
+        .every(
+          (r) =>
+            straight(first, rays[j + 1]!, r, "edge") && straight(first, rays[j + 1]!, r, "limit"),
+        )
+    )
+      j++;
+    i = j;
+  }
+  return kept;
+}
+
+export function createWarnings(pen: GroundPen) {
+  /** The ground of each blow, worked out once: whoever winds up stands still. */
+  const known = new Map<UnitId, { key: string; danger: Danger | null; used: boolean }>();
+
+  function groundOf(id: UnitId, w: Warning): Danger | null {
+    const world = (p: Point) => ({ x: p.x / UNIT, y: p.y / UNIT });
+    const falls = w.move.shape.type === "spot" ? w.spot : null;
+    const key = [w.move.id, w.at.x, w.at.y, w.at.angle, falls?.x, falls?.y]
+      .map((v) => (typeof v === "number" ? v.toFixed(2) : v))
+      .join();
+    let entry = known.get(id);
+    if (entry?.key !== key) {
+      const body = { pos: world(w.at), angle: w.at.angle };
+      const found = dangerOf(w.content, w.arena, w.move, body, falls ? world(falls) : undefined);
+      const danger = found && { ...found, rays: fewer(found.rays) };
+      known.set(id, (entry = { key, danger, used: true }));
+    }
+    entry.used = true;
+    return entry.danger;
+  }
+
+  function drawGround(danger: Danger, w: Warning): void {
+    const { rays } = danger;
+    const { color } = w;
+    const from = { x: danger.from.x * UNIT, y: danger.from.y * UNIT };
+    const dirs = rays.map((r) => [Math.cos(r.angle), Math.sin(r.angle)] as const);
+    const p = (i: number, d: number): [number, number] => {
+      const [x, y] = dirs[i]!;
+      return [from.x + x * d * UNIT, from.y + y * d * UNIT];
+    };
+    const sides = rays.map((r, i) => [i, (i + 1) % rays.length] as const);
+    const width = EDGE[w.big ? 1 : 0] * (w.hostile ? 1 : 0.5);
+
+    if (w.hostile) {
+      const last = Math.min(LAST, w.whole * 0.3);
+      const alpha = w.left < last ? 0.4 : w.big ? 0.12 : 0.09;
+      for (const [i, j] of sides)
+        pen.fill([from.x, from.y, ...p(i, rays[i]!.edge), ...p(j, rays[j]!.edge)], {
+          color,
+          alpha,
+        });
+      strokes(danger, w);
+    }
+
+    // The line that grows: the shape itself, small at first. Broken and thin, so that nobody
+    // takes it for the edge; what it has passed is a little redder.
+    const thin = (width * 0.55) / UNIT;
+    let run = 0;
+    for (const [i, j] of sides) {
+      const [a, b] = [rays[i]!, rays[j]!];
+      const [da, db] = [a.limit * w.t, b.limit * w.t];
+      if (w.hostile)
+        pen.fill([from.x, from.y, ...p(i, Math.min(da, a.edge)), ...p(j, Math.min(db, b.edge))], {
+          color,
+          alpha: 0.07,
+        });
+      const [pa, pb] = [p(i, da), p(j, db)];
+      const long = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]) / UNIT;
+      const start = run;
+      run += long;
+      if (da > a.edge || db > b.edge || long < 1e-4) continue;
+      const [ia, ib] = [p(i, Math.max(0, da - thin)), p(j, Math.max(0, db - thin))];
+      const mix = (u: [number, number], v: [number, number], k: number) => [
+        u[0] + (v[0] - u[0]) * k,
+        u[1] + (v[1] - u[1]) * k,
+      ];
+      for (let d = Math.floor(start / DASH) * DASH; d < run; d += DASH) {
+        const k0 = Math.max(0, (d - start) / long);
+        const k1 = Math.min(1, (d + DASH * 0.6 - start) / long);
+        if (k1 <= k0) continue;
+        pen.fill([...mix(pa, pb, k0), ...mix(pa, pb, k1), ...mix(ia, ib, k1), ...mix(ia, ib, k0)], {
+          color,
+          alpha: 0.7,
+        });
+      }
+    }
+
+    // The edge, its outer side exactly where the danger ends, or at the foot of the wall.
+    run = 0;
+    for (const [i, j] of sides) {
+      const [ra, rb] = [rays[i]!, rays[j]!];
+      const [a, b] = [p(i, ra.edge), p(j, rb.edge)];
+      const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      // A leap from a corner to what lies behind it is cover, drawn below.
+      if (long < 0.01) continue;
+      if (Math.abs(rb.angle - ra.angle) < 0.004 && Math.abs(ra.edge - rb.edge) > 0.3) continue;
+      const next = run + long / UNIT;
+      const n: [number, number] = [-(b[1] - a[1]) / long, (b[0] - a[0]) / long];
+      const [wa, wb] = [width * press(run * 1.6, 1), width * press(next * 1.6, 1)];
+      run = next;
+      pen.fill(
+        [...a, ...b, b[0] + n[0] * wb, b[1] + n[1] * wb, a[0] + n[0] * wa, a[1] + n[1] * wa],
+        { color, alpha: 0.95 },
+      );
+      // A dark line along its inner side, to tell it from a floor lit as brightly.
+      const [ia, ib] = [wa + width * 0.4, wb + width * 0.4];
+      pen.fill(
+        [
+          ...[a[0] + n[0] * wa, a[1] + n[1] * wa, b[0] + n[0] * wb, b[1] + n[1] * wb],
+          ...[b[0] + n[0] * ib, b[1] + n[1] * ib, a[0] + n[0] * ia, a[1] + n[1] * ia],
+        ],
+        { color: SHADE, alpha: 0.6 },
+      );
+    }
+    for (const [a, b] of danger.covers) {
+      const [start, end] = [
+        { x: a.x * UNIT, y: a.y * UNIT },
+        { x: b.x * UNIT, y: b.y * UNIT },
+      ];
+      pen.line(start, end, width * 1.4, { color: SHADE, alpha: 0.6 });
+      pen.line(start, end, width * 0.7, { color, alpha: 0.95 });
+    }
+  }
+
+  /** A few broad strokes away from whoever strikes: which way the blow goes. */
+  function strokes(danger: Danger, w: Warning): void {
+    const { rays, from } = danger;
+    const far = Math.max(...rays.map((r) => r.limit));
+    if (far < 1.2) return;
+    const narrow = w.move.shape.type === "line" || w.move.shape.type === "dash";
+    const count = narrow ? 1 : Math.round(far * 1.6);
+    for (let n = 0; n < count; n++) {
+      const angle = narrow ? w.at.angle : ((n + 0.2 + scatter(n, 72) * 0.6) / count) * Math.PI * 2;
+      const turn = ((angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      const ray = rays.find((r) => r.angle >= turn) ?? rays[0]!;
+      if (ray.limit < far * 0.8) continue;
+      const start = far * (0.3 + scatter(n, 73) * 0.2);
+      const end = Math.min(far * (0.72 + scatter(n, 74) * 0.16), ray.edge - 0.15);
+      if (end - start < 0.4) continue;
+      const [c, s] = [Math.cos(angle), Math.sin(angle)];
+      const wide = (0.09 + scatter(n, 75) * 0.07) * Math.min(1.4, far / 3);
+      const at = (d: number, side: number) => [
+        (from.x + c * d - s * side) * UNIT,
+        (from.y + s * d + c * side) * UNIT,
+      ];
+      // Thin where it starts, broad, and lifted off to a point.
+      const belly = start + (end - start) * 0.7;
+      pen.fill([...at(start, 0), ...at(belly, wide), ...at(end, wide * 0.4), ...at(belly, -wide)], {
+        color: w.color,
+        alpha: 0.13,
+      });
+    }
+  }
+
+  return {
+    draw(id: UnitId, w: Warning): void {
+      const danger = groundOf(id, w);
+      if (danger) drawGround(danger, w);
+      // Meant for one, wherever they go: a ring closing on them.
+      else if (w.spot)
+        pen.ring(w.spot, (0.5 + 0.5 * (1 - w.t)) * UNIT, EDGE[0], { color: w.color, alpha: 0.95 });
+    },
+    /** Call once all of a frame's warnings are drawn: forgets those that are over. */
+    sweep(): void {
+      for (const [id, entry] of known) {
+        if (!entry.used) known.delete(id);
+        entry.used = false;
+      }
+    },
+  };
+}
