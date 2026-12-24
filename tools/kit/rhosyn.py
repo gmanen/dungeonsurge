@@ -175,6 +175,7 @@ def shirt(s):
 
 
 SHARES = (0, 35, 70, 100)
+FOLD = 1.13  # at the elbow the poncho hangs down from a raised arm
 
 
 def covers(p):
@@ -222,11 +223,14 @@ def cape(s):
     grown[:4] = r_[:4]
     q = q + unit(q * [1, 0, 1] + [0, 0, 0.01]) * np.maximum(grown - r_, 0)[..., None]
     fell, q = q, at_rest(q)
+    # On her left it is thrown up over the arm that holds the bow.
+    k = covers(q.reshape(-1, 3)).reshape(q.shape[:2]) * smooth(0.05, 0.2, q[..., 0])
+    q[..., 1] += 0.34 * k * np.maximum(1.16 - q[..., 1], 0)
     p = s.patch(1536, 700, RUST)
     weave(p, 5, 0.016)
     folds(p, fell, WARM, INK, wide=6, depth=0.005, ink_at=0.010, pen_width=7, least=7, top=0.10)
     woven(p, fell)
-    names = [s.cloth_over(n) for n in SHARES[1:]]
+    names = [s.cloth_over(n, FOLD) for n in SHARES[1:]]
     lie = s.hinges(1.0, 0.085, 0.12, -0.14, 54)
     # The point behind swings.
     c = q.shape[1] // 2
@@ -254,8 +258,10 @@ def cape(s):
             add(bone, w * free * front * down)
         for i, name in enumerate(names, 1):
             w = np.interp(side, SHARES, [float(k == i) for k in range(len(SHARES))])
-            add(name, w * left)
-            add("right" + name[4:], w * ~left)
+            hangs = smooth(FOLD + 0.05, FOLD - 0.05, v[:, 1])
+            for bone, k in ((name, 1 - hangs), (name.replace("Follow", "Drop"), hangs)):
+                add(bone, w * k * left)
+                add("right" + bone[4:], w * k * ~left)
         total = sum(out.values())
         return {b: w / total for b, w in out.items()}
 
@@ -415,6 +421,7 @@ def outfit():
     from pack import Entry
 
     s = Suit("outfit:rhosyn")
+    s.bones["cloaked"] = ("chest", (0, 1.25, -0.2))  # what is on her back hangs clear of the poncho
     legs(s, TROUSERS, puff=0.012, low=0.14)
     boots(s, BOOT, top=0.40, wide=0.006, sole="#2c1f1c", rows=18, cuff=HIDE, cuff_drop=0.075)
     shirt(s)

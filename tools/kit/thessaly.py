@@ -249,7 +249,7 @@ def coat(s):
         lin = s.patch(500, 420, OCHRE)
         tone(lin, [under(0.30, 0.03, 3), wedge(0.3, 0.2, 0.26, 1, 0.09), wedge(0.68, 0.25, 0.72, 1, 0.1)], (0.78, 0.6, 0.5))
         pen(lin, [[(0.3, 0.3), (0.28, 0.7), (0.25, 1)], [(0.7, 0.35), (0.72, 0.7), (0.73, 1)]], 5, (0.62, 0.42, 0.36))
-        falling(s, name, start, p, lin, swing(s, name, unbuild(q), k))
+        falling(s, name, start, p, lin, swing(s, name.replace("coat", "long"), unbuild(q), k))
     sleeves(s)
 
 

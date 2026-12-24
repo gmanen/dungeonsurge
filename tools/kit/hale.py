@@ -249,6 +249,10 @@ def breastplate(s):
         s.buckle(at, f, 0.017, 0.014, iron, trunk, 0.0030)
 
 
+def coat_weights(s):
+    return s.drops(BELT, 0.085, (0.68, 0.17), (0.83, -0.16), BELT - 0.39, 54)
+
+
 def panel(s, lo, hi, long, off, p, lining, bow=0.0, top=BELT, thick=0.007, rows=11, flare=0.155, folds=()):
     """A stiff quilted flap from under the belt, between two angles; it lies on the thighs and goes with them."""
     a = np.linspace(lo, hi, max(9, int((hi - lo) / 6)))
@@ -266,7 +270,7 @@ def panel(s, lo, hi, long, off, p, lining, bow=0.0, top=BELT, thick=0.007, rows=
     x, z = ring(aa * D, half + lift, front + lift, rear + lift, 2.15)
     q = np.stack([x, top - d, z], -1)
 
-    near = s.hinges(BELT, 0.085, 0.10, -0.10, 54)
+    near = coat_weights(s)
     s.part.sheet(q, thick, p, near, away=np.stack([t * 0, q[..., 1].mean(1), t * 0], 1), lining_patch=lining)
     return q
 

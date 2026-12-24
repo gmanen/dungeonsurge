@@ -60,11 +60,13 @@ class Suit:
             self.bones[f"{side}Follow{share}"] = (side + "Shoulder", (SHOULDER[0] * m, *SHOULDER[1:]))
         return f"leftFollow{share}"
 
-    def cloth_over(self, share):
+    def cloth_over(self, share, fold=None):
         """Like `follower`, for cloth that lies over a hanging arm: made as it lies there, and moved `share` hundredths
         of the way that the arm leaves its side."""
         for side, m in (("left", 1), ("right", -1)):
             self.bones[f"{side}OverFollow{share}"] = (side + "Shoulder", (SHOULDER[0] * m, *SHOULDER[1:]))
+            if fold:  # below this height it hangs down from a raised arm
+                self.bones[f"{side}OverDrop{share}"] = (side + "Shoulder", (SHOULDER[0] * m, fold, SHOULDER[2]))
         return f"leftOverFollow{share}"
 
     def hinges(self, top, half, front, rear, share):
@@ -77,6 +79,27 @@ class Suit:
         def near(v):
             left, ahead = smooth(-0.085, 0.085, v[:, 0]), smooth(-0.09, 0.07, v[:, 2])
             return {f"{a}{b}Follow{share}": i * j for a, i in (("left", left), ("right", 1 - left)) for b, j in (("Front", ahead), ("Back", 1 - ahead))}
+
+        return near
+
+    def drops(self, top, half, front, rear, hem, share, soft=0.05, shins=(0, 0)):
+        """`hinges` for long cloth, with a second joint where it folds over a knee or on the floor when somebody sits or
+        kneels (scene/models/lap.ts). `front` and `rear`: its height and depth in each half, `hem`: how low the cloth
+        ends. `shins`: how many hundredths of the way the lower part goes with a bent knee while somebody walks."""
+        self.hinges(top, half, front[1] * 0.6, rear[1] * 0.6, share)
+        for side, m in (("left", 1), ("right", -1)):
+            for name, (y, z), shin in (("Front", front, shins[0]), ("Back", rear, shins[1])):
+                self.bones[f"{side}{name}Drop{shin}"] = ("hips", (half * m, y, z))
+                self.bones[f"{side}{name}Hem"] = (f"{side}{name}Drop{shin}", (half * m, hem, z))
+
+        def near(v):
+            left, ahead = smooth(-0.085, 0.085, v[:, 0]), smooth(-0.09, 0.07, v[:, 2])
+            out = {}
+            for a, i in (("left", left), ("right", 1 - left)):
+                for b, j, (y, _), shin in (("Front", ahead, front, shins[0]), ("Back", 1 - ahead, rear, shins[1])):
+                    low = smooth(y + soft, y - soft, v[:, 1])
+                    out[f"{a}{b}Follow{share}"], out[f"{a}{b}Drop{shin}"] = i * j * (1 - low), i * j * low
+            return out
 
         return near
 

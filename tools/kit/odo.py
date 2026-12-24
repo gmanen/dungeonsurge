@@ -15,7 +15,7 @@ from hair import Hair
 from maren import sun
 from mesh import TAU, curve, smooth, spline, unit
 from outfits import D, LEATHER_DARK, Suit, boots, weave
-from body import boot_point, leg, leg_x, with_legs
+from body import boot_point, leg, leg_x
 
 TEAL, TEAL_DARK, BONE, BONE_DARK = "#33524f", "#223a3a", "#b8ac94", "#8f836d"
 COPPER, COPPER_DARK, ROPE, HIDE, WRAP, SOLE = "#a85f38", "#7a4128", "#a08a62", "#6a4733", "#a89878", "#3a2820"
@@ -65,16 +65,6 @@ HEM = 0.250
 FOLDS = ((-150, 0.028), (-112, 0.022), (-62, 0.026), (-8, 0.020), (48, 0.026), (88, 0.022), (128, 0.028), (176, 0.022))
 
 
-def low(p_):
-    """Down to the knee the robe goes with the thigh, below it with the shin, so that it falls over a raised knee."""
-    ahead = smooth(-0.10, 0.10, p_[:, 2])
-    k = smooth(0.98, 0.62, p_[:, 1]) * (0.70 + 0.14 * ahead)
-    behind = 0.86 * smooth(0.74, 0.34, p_[:, 1]) * smooth(0.08, -0.16, p_[:, 2])
-    before = 0.80 * smooth(0.60, 0.40, p_[:, 1]) * ahead
-    shin = np.maximum(behind, before)
-    return with_legs(p_[:, 0], k * (1 - shin), shin * 0.90, 0.22)
-
-
 def skirt_at(a, y, out=0.0):
     """The robe below the rope, at the angle `a` (degrees) and the height `y`."""
     a, y = np.broadcast_arrays(np.asarray(a, float), np.asarray(y, float))
@@ -113,7 +103,7 @@ def robe(s):
     tone(k, [*shade, under(0.07, 0.01, 4)], SHADE)
     pen(k, ink, 9, INK)
     k.rect(0, 0.955, 1, 1, TEAL_DARK)
-    s.part.sheet(q, 0.008, k, low, away=np.stack([t * 0, q[..., 1].mean(1), t * 0], 1), lining_patch=s.plain(TEAL_DARK), closed=True)
+    s.part.sheet(q, 0.008, k, s.low, away=np.stack([t * 0, q[..., 1].mean(1), t * 0], 1), lining_patch=s.plain(TEAL_DARK), closed=True)
 
 
 def stole(s):
@@ -146,7 +136,7 @@ def stole(s):
         down = np.linalg.norm(q[1:, 4] - q[:-1, 4], axis=1).sum()
         sun(p, 0.5, 0.880, 0.45, across / down, COPPER, turn=0.1, rays=12)
         p.rect(0, 0.962, 1, 0.976, COPPER)
-        near = lambda v: (lambda k, a_, b_: {n: a_.get(n, 0) * (1 - k) + b_.get(n, 0) * k for n in set(a_) | set(b_)})(smooth(BELT + 0.01, BELT - 0.01, v[:, 1]), trunk(v), low(v))
+        near = lambda v: (lambda k, a_, b_: {n: a_.get(n, 0) * (1 - k) + b_.get(n, 0) * k for n in set(a_) | set(b_)})(smooth(BELT + 0.01, BELT - 0.01, v[:, 1]), trunk(v), s.low(v))
         s.part.sheet(q, 0.006, p, near, away=np.stack([ys * 0, q[..., 1].mean(1), ys * 0], 1), lining_patch=s.plain(BONE_DARK))
 
 
@@ -266,6 +256,7 @@ def outfit():
     from pack import Entry
 
     s = Suit("outfit:odo")
+    s.low = s.drops(BELT, 0.090, (0.505, 0.20), (0.505, -0.22), HEM, 84, shins=(70, 86))
     feet(s)
     robe(s)
     stole(s)
