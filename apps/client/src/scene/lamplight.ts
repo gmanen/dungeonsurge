@@ -131,10 +131,12 @@ uniform vec4 uShaft;
 uniform vec2 uLean;
 uniform float uFine;
 uniform vec4 uLamps[${LAMPS * 2}];
-uniform vec3 uHot, uLamp, uFaint, uEmbers, uCaps, uPale, uBounce, uNightUp, uNightSide;
+uniform vec3 uHot, uLamp, uFaint, uEmbers, uCaps, uPale, uBounce, uNightUp, uNightSide, uBlocks;
 ${HOLE}
 /** The brightest lamp counts, not the sum: pools stay pools where they meet. */
 float dsLamp = 0.0;
+/** How near the flame of a small lamp is: 1 beside it, 0 from about a block away. */
+float dsCore = 0.0;
 float dsFar = 0.0;
 /** How much of the light comes from embers, and from pale caps. */
 vec2 dsHue = vec2(0.0);
@@ -208,6 +210,7 @@ const WALL_LAMPS = /* glsl */ `
       // Without the finest strokes, its faint glow ends sooner too.
       if (dsSquare > dsPlace.w * dsPlace.w * mix(2.0, 4.4, uFine) || dot(dsTo, dsWay.xyz) > 0.9) continue;
       float dsAway = sqrt(dsSquare);
+      dsCore = max(dsCore, (1.0 - smoothstep(0.3, 1.0, dsAway)) * dsWay.w);
       // Nothing behind its wall is lit.
       float dsBefore = smoothstep(-0.9, -0.6, -dot(dsTo, dsWay.xyz));
       float dsEnd = mix(1.0 - smoothstep(1.2, 2.0, dsSquare / (dsPlace.w * dsPlace.w)), 1.0, uFine);
@@ -263,14 +266,20 @@ export function lampShader(
     dsLight *= mix(clamp(1.0 + 1.1 * dsOver, 0.5, 1.7), 1.0, dsSky);
     #ifdef BLOCKS
       // Light tells the blocks of a wall apart; out of it, their own tones must, so those count for more
-      // there. The foot of a wall is darker (dungeon.ts), which is not the blocks' doing. 0.2 is how light
-      // the dungeon's blocks are on average: a biome with paler or darker walls needs its own.
+      // there. The foot of a wall is darker (dungeon.ts), which is not the blocks' doing.
       float dsOwn = dot(vColor.rgb, vec3(0.3, 0.59, 0.11)) / (0.4 + 0.6 * clamp(vHigh * 2.7, 0.0, 1.0));
-      dsLight *= mix(clamp(pow(dsOwn / 0.20, 1.3), 0.55, 1.6), 1.0, dsSky);
+      dsLight *= mix(clamp(pow(dsOwn / dot(uBlocks, vec3(0.3, 0.59, 0.11)), 1.3), 0.55, 1.6), 1.0, dsSky);
     #endif
     dsLight += uNightUp * 2.2 * dsEdge;
     dsLight = mix(dsLight, uLamp * dsTint * (0.62 + 0.75 * dsV), smoothstep(0.2 - dsW, 0.2 + dsW, dsV));
     dsLight = mix(dsLight, uHot * dsTint * (0.7 + 0.45 * dsV) * (1.0 - 0.45 * dsGlare), smoothstep(0.5 - dsW, 0.5 + dsW, dsV));
+    // The stone right behind a small lamp is hotter still, and the edges near it catch the flame.
+    float dsRim = 0.0;
+    if (uFine > 0.5 && dsV > 0.02) {
+      dsLight += uHot * dsTint * (0.75 * smoothstep(0.3 - dsW, 0.3 + dsW, dsCore + dsBrush * 2.0) + 0.3 * dsCore);
+      dsRim = smoothstep(4.0, 9.0, dsTurn) * smoothstep(0.3, 0.55, dsV);
+      dsLight += uHot * dsTint * 0.8 * dsRim;
+    }
     if (uShaft.w > 0.0) {
       float dsIn = dsHole(vGround - uLean * vHigh - uShaft.xy);
       float dsPale = (1.0 - smoothstep(0.985, 1.015, dsIn)) * dsMoon;
@@ -286,7 +295,7 @@ export function lampShader(
     float dsInk = smoothstep(9.0, 22.0, dsTurn);
     // And where it turns away from the eye.
     dsInk = max(dsInk, smoothstep(0.86, 0.94, 1.0 - abs(dsSide.z)));
-    dsInk *= 1.0 - 0.35 * smoothstep(0.5, 0.9, dsV);
+    dsInk *= (1.0 - 0.35 * smoothstep(0.5, 0.9, dsV)) * (1.0 - 0.75 * dsRim);
     vec3 outgoingLight = diffuseColor.rgb * dsLight * mix(vec3(1.0), vec3(0.2, 0.13, 0.13), dsInk) + totalEmissiveRadiance;`,
   );
   shader.fragmentShader = keepDarks(shader.fragmentShader);

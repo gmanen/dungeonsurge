@@ -53,6 +53,24 @@ export const LITTER: Readonly<Record<string, PropModel>> = {
   "fine-grit": { build: (b) => stones(b, 16, 0.75, 0.045, 345) },
 };
 
+/** What has gathered at the foot of a wall. */
+export const WALL_FOOT: Readonly<Record<string, PropModel>> = {
+  shards: { build: (b) => void b.worn("shards-0") },
+  "more-shards": { build: (b) => void b.worn("shards-1") },
+  "swept-grit": {
+    build(b) {
+      for (let i = 0; i < 15; i++) {
+        const size = 0.03 + scatter(i, 361) ** 2 * 0.1;
+        b.add("stone", chunk(362 + i, 0.75, 1), i % 3 ? WARM_STONE : STONE, {
+          at: [(scatter(i, 363) - 0.5) * 1.05, size * 0.3, 0.05 + scatter(i, 364) ** 1.6 * 0.42],
+          turn: [scatter(i, 365) * 3, scatter(i, 366) * 6, 0],
+          scale: size,
+        });
+      }
+    },
+  },
+};
+
 /** Wear on the face of a wall of full height. */
 export const WALL_WEAR: Readonly<Record<string, PropModel>> = {
   fragments: {

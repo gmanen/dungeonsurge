@@ -10,6 +10,7 @@ import {
   DoubleSide,
   Group,
   InstancedMesh,
+  MathUtils,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
@@ -38,6 +39,7 @@ import {
 import { CORNER_WEBS, FALLEN_BLOCKS } from "./models/wear.ts";
 import { loadWorn, wornLoaded } from "./models/worn.ts";
 import { layWall, Soup, type FaceEnd } from "./masonry.ts";
+import { tracks } from "./paths.ts";
 import type { FogField } from "./shade.ts";
 import { scatter } from "./shapes.ts";
 import { lay, loadSurfaces, type SurfaceKind, type Surfaces } from "./surfaces.ts";
@@ -146,6 +148,8 @@ export interface PlaceLook {
   recesses?: ReadonlySet<HexKey>;
   /** Floor that lies under a collapse: the walls beside it came down with it. */
   fallen?: ReadonlySet<HexKey>;
+  /** Where something stands that one walks round. */
+  stands?: ReadonlySet<HexKey>;
   /** Where water has come up through the floor. */
   pools?: readonly Hex[];
 }
@@ -492,6 +496,8 @@ export interface Openings {
   jambs: Array<{ wall: Hex; x: number; z: number; turn: number }>;
   /** Places for stones, one after the other across the opening, and how long each is. */
   sills: Array<{ x: number; z: number; turn: number; long: number }>;
+  /** The middle of each. */
+  gates: Point[];
 }
 
 /** How far into the wall the middle of a jamb stands: hardly in the way of who walks by. */
@@ -533,13 +539,14 @@ export function openings(
       for (const c of span.corners) spans.set(c, span);
     }
   }
-  const found: Openings = { jambs: [], sills: [] };
+  const found: Openings = { jambs: [], sills: [], gates: [] };
   for (const { ends } of new Set(spans.values())) {
     const [a, b] = [...ends.values()];
     // One that runs round a whole side of its room is no gate.
     if (!a || !b || ends.size > 2) continue;
     const [dx, dz] = [b.x - a.x, b.z - a.z];
     const wide = Math.hypot(dx, dz);
+    found.gates.push({ x: a.x + dx / 2, y: a.z + dz / 2 });
     const turn = -Math.atan2(dz, dx);
     for (const { x, z, wall } of [a, b]) {
       const p = hexToPixel(wall, 1);
@@ -603,6 +610,8 @@ type Pair = [number, number];
 const PILLAR_ROOM = 0.95;
 /** The same for a built-in arch: half as wide as it is. */
 const ARCH_ROOM = 1.15;
+/** And for the heaviest thing on a wall. */
+const GREAT_ROOM = 1.95;
 /** Half as wide as a pillar is at its foot. */
 const PILLAR_HALF = 0.37;
 /** No small lamp hangs this near to another fire. */
@@ -614,6 +623,8 @@ const mean = (of: readonly number[]): number => of.reduce((a, b) => a + b, 0) / 
 const LAMP_EACH = 4.6;
 /** A room of fewer hexes than this is small. */
 const SMALL_ROOM = 38;
+/** And one of more than this is large. */
+const LARGE_ROOM = 55;
 
 export function buildPlace(
   floor: ReadonlySet<HexKey>,
@@ -689,6 +700,7 @@ export function buildPlace(
   const tone = new Color();
   const dark = new Color();
   const mossTone = new Color(style.wall.moss);
+  const dustTone = new Color(style.dust);
   const tints = style.wall.tints.map((c) => new Color(c));
   /** The colour of a stone at a point: `c` under the damp and the moss of the place. */
   const worn = (c: Color, x: number, z: number, damp = 1): Color => {
@@ -709,6 +721,15 @@ export function buildPlace(
       ] as const)
         soup.vertex(x, y, z, UP, x * uv, -z * uv, c);
     }
+  };
+
+  const open = openings(floor, look.rooms, look.recesses);
+  const walked = (look.rooms ?? []).flatMap((room) => tracks(room.hexes, open.gates, look.stands));
+  /** How worn the floor is by feet, 0 to 1. */
+  const trodden = (x: number, z: number, lines: readonly Line[] = walked): number => {
+    const near = Math.min(9, ...lines.map((line) => away(x, z, line)));
+    // Nobody walks on a line: its edge wanders.
+    return 1 - MathUtils.smoothstep(near + (blotch(x * 1.3, z * 1.3, 9) - 0.5) * 0.7, 0.35, 1.15);
   };
 
   for (const key of floor) {
@@ -739,12 +760,18 @@ export function buildPlace(
           ACROSS.map((_, i): Line => [...bent(n, i, isFloor), ...bent(n, i + 1, isFloor)]),
         ),
     }));
+    const steps = walked.filter((line) => away(p.x, p.y, line) < 2.6);
     const spot = (x: number, z: number): void => {
       let open = 1;
       let near = 9;
       for (const line of feet) near = Math.min(near, away(x, z, line));
       open -= 0.62 * Math.exp(-((near / 0.2) ** 2)) + 0.24 * Math.exp(-near / 0.6);
-      worn(dark.copy(tone).multiplyScalar(open), x, z);
+      const feetOn = steps.length > 0 ? trodden(x, z, steps) : 0;
+      worn(dark.copy(tone).multiplyScalar(open), x, z, 1 - feetOn * 0.8);
+      // Feet polish the stone pale; dust and earth stay where nobody walks, by the walls.
+      const dust = Math.max(0, 1 - Math.abs(near - 0.35) / 0.75) * blotch(x * 0.9, z * 0.9, 10);
+      dark.lerp(dustTone, dust * 0.6 * (1 - feetOn));
+      if (roomOf.has(key)) dark.multiplyScalar(0.8 + feetOn * 1.2);
       const water = Math.max(0, ...pools.map((at) => waterAt(x - at.x, z - at.y)));
       soup.vertex(x, 0, z, UP, x * FLOOR_TILES, -z * FLOOR_TILES, dark, water);
       for (const { soup, from } of over) {
@@ -752,7 +779,7 @@ export function buildPlace(
         soup.vertex(x, 0.003, z, UP, x * FLOOR_TILES, -z * FLOOR_TILES, dark, Math.max(0, share));
       }
     };
-    const parts = feet.length + over.length + pools.length > 0 ? FINE : 1;
+    const parts = feet.length + over.length + pools.length + steps.length > 0 ? FINE : 1;
     for (let i = 0; i < 6; i++) {
       const [ax, az] = bent(h, i, isFloor);
       const [bx, bz] = bent(h, i + 1, isFloor);
@@ -892,7 +919,6 @@ export function buildPlace(
       })),
     );
 
-  const open = openings(floor, look.rooms, look.recesses);
   const inWalls = [...(look.recesses ?? [])].map((key) => hexToPixel(hexFromKey(key), 1));
   /** The straight stretches of wall that the camera sees well. Their tops may differ. */
   const long = stretches(
@@ -921,6 +947,8 @@ export function buildPlace(
     clear(t: number, room: number): boolean;
     /** The wall's height, when it has not come down or changed within `half` of here. */
     whole(t: number, half: number): number | null;
+    /** Nowhere within `half` of here is it lower than walls usually are. */
+    stands(t: number, half: number): boolean;
   }
   const runOf = (stretch: Stretch): Run => {
     const { out, off } = stretch;
@@ -948,11 +976,14 @@ export function buildPlace(
         const even = [-half, half].every((aside) => heightAt(t + aside) === height);
         return even && HEIGHTS.includes(height) ? height : null;
       },
+      stands: (t, half) =>
+        [-1, -0.5, 0, 0.5, 1].every((part) => heightAt(t + part * half) > WALL_HEIGHT - 0.01),
     };
   };
 
   /**
-   * Sets out the walls that the camera sees well: flat pillars along the long ones, arches between
+   * Sets out the walls that the camera sees well: something heavy in each large room, flat pillars
+   * along the long ones, arches between
    * them, and lamps, so that each room has a few and it is dark in between. Returns where nothing
    * else can hang now.
    */
@@ -971,6 +1002,34 @@ export function buildPlace(
       const at: Stand = { x, z, turn: Math.PI / 2 - run.out, scale: 1 };
       stand(dressed, `dressing-${name}`, (b) => DRESSING[name]?.build(b, 0), at);
     };
+    const far = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y);
+    const great: Array<{ run: Run; t: number; kind: string }> = [];
+    for (const room of look.rooms ?? []) {
+      if (room.tall || room.hexes.length < LARGE_ROOM || !bays.great.length) continue;
+      const spots = runs.flatMap((run) => {
+        const steps = Math.floor((run.to - run.from - GREAT_ROOM * 2) / 0.3);
+        const middle = (run.from + run.to) / 2;
+        return Array.from({ length: Math.max(0, steps + 1) }, (_, i) => {
+          const t = run.from + GREAT_ROOM + i * 0.3;
+          const p = run.pointAt(t);
+          return { run, t, far: p.x * AWAY.x + p.y * AWAY.y - Math.abs(t - middle) * 0.5 };
+        }).filter(
+          ({ t }) =>
+            roomAt(run, t) === room && run.clear(t, GREAT_ROOM) && run.stands(t, GREAT_ROOM - 0.1),
+        );
+      });
+      // As far from the camera as it can stand, which is the middle of what one sees of the walls.
+      const best = spots.sort((a, b) => b.far - a.far)[0];
+      if (!best) continue;
+      const first = hexFromKey(room.hexes[0] as HexKey);
+      const kind = bays.great[Math.floor(scatter(first.q, first.r, 96) * bays.great.length)];
+      great.push({ ...best, kind: kind as string });
+      taken.push({ ...best.run.pointAt(best.t), room: GREAT_ROOM });
+    }
+    /** Whether this much wall is free: of what stands and hangs, and of what is heavy. */
+    const heavy = [...taken];
+    const free = (run: Run, t: number, room: number): boolean =>
+      run.clear(t, room) && heavy.every((o) => far(o, run.pointAt(t)) > o.room + room * 0.6);
     const pillars: Array<{ run: Run; t: number }> = [];
     const addPillar = (run: Run, t: number, height: number): void => {
       const { usual, higher, tall } = bays.pillars;
@@ -984,26 +1043,24 @@ export function buildPlace(
         // A little aside where something stands in its place.
         const t = [0, 0.45, -0.45, 0.9, -0.9]
           .map((aside) => run.from + (i * (run.to - run.from)) / count + aside)
-          .find((place) => run.clear(place, PILLAR_ROOM));
+          .find((place) => free(run, place, PILLAR_ROOM));
         const height = t === undefined ? null : run.whole(t, PILLAR_HALF);
         if (t !== undefined && height !== null) addPillar(run, t, height);
       }
     }
 
     lamps = [];
-    const far = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y);
     const fires: Point[] = [
       ...stood.filter((p) => p.burns),
       ...below.map(({ at }) => ({ x: at[0], y: at[2] })),
     ];
     const nearest = (p: Point) => Math.min(...fires.map((f) => far(f, p)));
-    const lamp = DRESSING[bays.lamp];
-    const addLamp = (run: Run, t: number): void => {
+    const addLamp = (run: Run, t: number, kind: string = bays.lamp): void => {
       const p = run.pointAt(t);
       const [nx, nz] = [Math.cos(run.out), Math.sin(run.out)];
       fires.push(p);
-      add(bays.lamp, run, t);
-      for (const flame of lamp?.flames ?? []) {
+      add(kind, run, t);
+      for (const flame of DRESSING[kind]?.flames ?? []) {
         const [x, y, z] = flame.at;
         lamps.push({
           hex: pixelToHex(p.x + nx * 0.5, p.y + nz * 0.5, 1),
@@ -1012,12 +1069,13 @@ export function buildPlace(
         });
       }
     };
+    for (const { run, t, kind } of great) addLamp(run, t, kind);
     /** Where one could hang by itself, on a pillar of its own. */
     const places = runs.flatMap((run) => {
       const steps = Math.floor((run.to - run.from - PILLAR_HALF * 2) / 0.4);
       return Array.from({ length: Math.max(0, steps + 1) }, (_, i) => {
         return { run, t: run.from + PILLAR_HALF + i * 0.4 };
-      }).filter(({ t }) => run.whole(t, PILLAR_HALF) !== null && run.clear(t, PILLAR_ROOM));
+      }).filter(({ t }) => run.whole(t, PILLAR_HALF) !== null && free(run, t, PILLAR_ROOM));
     });
     for (const room of look.rooms ?? []) {
       const here = ({ run, t }: { run: Run; t: number }) => roomAt(run, t) === room;
@@ -1069,6 +1127,7 @@ export function buildPlace(
         // It needs its own stretch of wall, all of it standing.
         if (!run.clear(t, ARCH_ROOM) || run.whole(t, 0.9) === null) continue;
         if (taken.some((o) => far(o, p) < ARCH_ROOM + PILLAR_HALF)) continue;
+        if (!free(run, t, ARCH_ROOM)) continue;
         taken.push({ ...p, room: ARCH_ROOM });
         add(bays.arch, run, t);
       }
@@ -1195,7 +1254,19 @@ export function buildPlace(
       // Dirt gathers along walls and in corners.
       const walls = ACROSS.filter((d) => !isFloor({ q: h.q + d.q, r: h.r + d.r })).length;
       const roll = scatter(h.q, h.r, 24);
-      if (roll < 0.14 + Math.min(walls, 3) * 0.1) lay(style.dressing.litter, 50, 0.7);
+      const feetOn = trodden(p.x, p.y);
+      if (feetOn > 0.5) {
+        // Kicked aside long ago.
+      } else if (walls > 0 && scatter(h.q, h.r, 28) < 0.42) {
+        const i = [0, 1, 2, 3, 4, 5].find((k) => !isFloor(neighbour(h, k))) as number;
+        const face = faceOf(neighbour(h, i), i + 3, isFloor);
+        put(dressed, style.dressing.foot, scatter(h.q, h.r, 29), {
+          x: face.x,
+          z: face.z,
+          turn: Math.PI / 2 - face.out,
+          scale: 0.85 + scatter(h.q, h.r, 30) * 0.3,
+        });
+      } else if (roll < 0.09 + Math.min(walls, 3) * 0.12) lay(style.dressing.litter, 50, 0.7);
       else if (roll > 0.97) lay(style.dressing.floor, 60, 0.6);
       // Cobwebs, high up where two standing walls meet.
       for (let i = 0; i < 6; i++) {

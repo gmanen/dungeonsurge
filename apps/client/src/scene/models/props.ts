@@ -745,6 +745,25 @@ export const BAYS: Readonly<Record<string, PropModel>> = {
       stain(b, [0, 1.25, 0.075], [1, 0, 0], [0, 1.45, 0], "#ffffff", [0, 0, 1], "shade");
     },
   },
+  // Each has a light of its own, or nobody would see how deep it is.
+  "great-arch": {
+    flames: [{ at: [0, 1.62, 0.42], size: 0.5, covered: true, reach: 3.3 }],
+    build(b) {
+      b.worn("great-arch");
+      b.add("iron", limb(0.012, 0.012, 0.6, 5), IRON, { at: [0, 1.96, 0.36] });
+      b.worn("lantern", { at: [0, 1.5, 0.36] });
+      lanternLight(b, [0, 1.5, 0.36]);
+      stain(b, [0, 1.15, 0.075], [0.95, 0, 0], [0, 1.4, 0], "#ffffff", [0, 0, 1], "shade");
+    },
+  },
+  "great-door": {
+    flames: [{ at: [-1.5, 1.92, 0.72], size: 0.5, covered: true, reach: 3.3 }],
+    build(b) {
+      b.worn("great-door");
+      b.worn("lantern-arm", { at: [-1.5, 2.05, 0.34] });
+      lanternLight(b, [-1.5, 1.8, 0.69]);
+    },
+  },
   // On the front of a flat pillar.
   "pillar-lantern": {
     flames: [{ at: [0, 1.62, 0.57], size: 0.5, covered: true, reach: 3.3 }],

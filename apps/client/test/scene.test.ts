@@ -64,7 +64,7 @@ import { chanceLook, FIRST_LOOK } from "../src/wardrobe/looks.ts";
 import { isHeld } from "../src/scene/models/gear.ts";
 import { HAIR_STYLES, WORN_MODELS } from "../src/scene/models/humanoid.ts";
 import { DRESSING } from "../src/scene/models/dressing.ts";
-import { LITTER, WALL_TOPS, WALL_WEAR } from "../src/scene/models/wear.ts";
+import { LITTER, WALL_FOOT, WALL_TOPS, WALL_WEAR } from "../src/scene/models/wear.ts";
 import {
   FLOOR_DRESSING,
   LOW_PROPS,
@@ -493,16 +493,16 @@ describe("looks", () => {
     const has = (known: object, names: readonly string[]) =>
       expect(names.filter((name) => !(name in known))).toEqual([]);
     for (const { look } of loadContent().biomes) {
-      const { wall, wear, tops, litter, floor, middle } = look.dressing;
-      has(DRESSING, [...wall, ...wear, ...tops, ...litter, ...floor, ...middle]);
+      const { wall, wear, tops, litter, foot, floor, middle } = look.dressing;
+      has(DRESSING, [...wall, ...wear, ...tops, ...litter, ...foot, ...floor, ...middle]);
       has(DRESSING, [...look.gate.stumps, ...look.gate.sills]);
       has(PROP_MODELS, [look.gate.pier]);
-      const { pillars, arch, lamp } = look.bays;
-      has(DRESSING, [...Object.values(pillars), arch, lamp]);
+      const { pillars, arch, great, lamp } = look.bays;
+      has(DRESSING, [...Object.values(pillars), arch, ...great, lamp]);
       has(RECESS_MODELS, look.corridors);
     }
     // Two pieces of the same name would hide each other.
-    const parts = [WALL_DRESSING, WALL_WEAR, WALL_TOPS, LITTER, FLOOR_DRESSING];
+    const parts = [WALL_DRESSING, WALL_WEAR, WALL_TOPS, LITTER, WALL_FOOT, FLOOR_DRESSING];
     const names = parts.flatMap((models) => Object.keys(models));
     expect(new Set(names).size).toBe(names.length);
   });
@@ -555,7 +555,10 @@ describe("looks", () => {
         triangles += g.index!.count / 3;
         g.computeBoundingBox();
         const { min, max } = g.boundingBox!;
-        expect(Math.max(max.x, max.z, -min.x, -min.z), name).toBeLessThan(1.1);
+        // Only the heaviest thing on a wall is wider than a hex, along the wall.
+        const wide = name.startsWith("great-") ? 1.95 : 1.1;
+        expect(Math.max(max.x, -min.x), name).toBeLessThan(wide);
+        expect(Math.max(max.z, -min.z), name).toBeLessThan(1.1);
         // The fight draws its warnings on the floor 0.03 up: a higher stone would hide them.
         if (name.startsWith("inlay-")) expect(max.y * MIDDLE, name).toBeLessThan(0.026);
         // Nothing stands taller than a wall, or than the walls it is made for.

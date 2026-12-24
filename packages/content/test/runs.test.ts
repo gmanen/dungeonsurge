@@ -363,10 +363,13 @@ describe("biomes", () => {
     look((l) => (l.dressing.webs = 2), "dressing.webs");
     look((l) => (l.dressing.middles = 2), "dressing.middles");
     look((l) => delete l.dressing.middle, "dressing.middle");
+    look((l) => delete l.dressing.foot, "dressing.foot");
+    look((l) => (l.dust = "brown"), "look.dust");
     look((l) => (l.gate.sills = []), "gate.sills");
     look((l) => (l.bays.apart = 0), "bays.apart");
     look((l) => (l.bays.arched = 2), "bays.arched");
     look((l) => delete l.bays.lamp, "bays.lamp");
+    look((l) => delete l.bays.great, "bays.great");
     look((l) => (l.bays.lamps = -1), "bays.lamps");
     look((l) => delete l.bays.pillars.tall, "bays.pillars");
   });

@@ -70,12 +70,14 @@
         "moss": "#5d5a40"
       },
       "floor": "slabs",
+      "dust": "#6a5138",
       "corridors": ["candle-recess", "saint-recess", "fallen-recess", "watch-recess"],
       "dressing": {
         "wall": ["torn-banner", "wall-chains", "shrine", "wall-duct", "trophy"],
         "wear": ["fragments", "moss", "damp", "roots"],
         "tops": ["loose-stones", "loose-blocks", "loose-grit"],
         "litter": ["pebbles", "grit", "splinters", "potsherds", "skull", "stones", "fine-grit"],
+        "foot": ["shards", "more-shards", "swept-grit"],
         "floor": ["few-stones", "small-stones", "broken-boards", "dropped-bones"],
         "middle": ["inlay", "broken-inlay"],
         "middles": 0.7,
@@ -90,6 +92,7 @@
         "apart": 3.6,
         "arch": "blind-arch",
         "arched": 0.65,
+        "great": ["great-arch", "great-door"],
         "lamp": "pillar-lantern",
         "lamps": 3
       },

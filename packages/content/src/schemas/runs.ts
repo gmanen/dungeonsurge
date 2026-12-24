@@ -257,6 +257,8 @@ export const BiomeLookSchema = z.strictObject({
   }),
   /** What corridors are paved with, and rooms that do not say. */
   floor: FloorSchema,
+  /** The colour of what gathers on it along the walls, where nobody walks. */
+  dust: Color,
   /** What stands in the recesses of corridors. */
   corridors: z.array(Id).min(1),
   /** What the client adds by itself; an empty list adds nothing. */
@@ -269,6 +271,8 @@ export const BiomeLookSchema = z.strictObject({
     tops: z.array(Id),
     /** Along walls and in corners. */
     litter: z.array(Id),
+    /** Gathered at the foot of a wall. */
+    foot: z.array(Id),
     /** Out on the floor. */
     floor: z.array(Id),
     /** Let into the floor in the middle of a room that is bare there, and the share of such rooms. */
@@ -286,6 +290,8 @@ export const BiomeLookSchema = z.strictObject({
     /** Built into the wall between two pillars, and the share of walls that have it. */
     arch: Id,
     arched: z.number().min(0).max(1),
+    /** The heaviest thing on a wall: a large room has one of them. An empty list has none. */
+    great: z.array(Id),
     /** On pillars, where nothing else burns near them. */
     lamp: Id,
     /** So many fires stand or hang by the walls of a large room at least; a small one has one less. */

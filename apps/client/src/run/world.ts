@@ -151,6 +151,7 @@ export function createWorldView(
       fallen: new Set(
         map.props.filter((p) => p.prop === biome.layout.collapse.prop).map((p) => hexKey(p.hex)),
       ),
+      stands: new Set(map.props.map((p) => hexKey(p.hex))),
       pools: map.props.filter((p) => p.prop === "still-water").map((p) => p.hex),
     },
     new Set(hung),
