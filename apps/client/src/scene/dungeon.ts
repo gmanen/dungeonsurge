@@ -117,9 +117,15 @@ export function wallMount(
   return best;
 }
 
+/** What a room can be paved with, the later ones lying over the earlier where they meet. */
+const FLOORS = ["slabs", "cobbles", "broken"] as const;
+export type FloorKind = (typeof FLOORS)[number];
+
 export interface PlaceLook {
   floorColor: number;
   wallColor: number;
+  /** The rooms, each with its own floor; what lies between them is paved with slabs. */
+  rooms?: ReadonlyArray<{ hexes: readonly HexKey[]; floor?: FloorKind | undefined }>;
 }
 
 export interface PropPlacement {
@@ -140,7 +146,9 @@ export interface Place {
 }
 
 export interface PlaceMaterials {
-  floor: Material;
+  floor: Record<FloorKind, Material>;
+  /** The same where they run out over another floor. */
+  floorOver: Record<FloorKind, Material>;
   wall: Material;
   /** The inside of a wall, seen where it was cut: rubble in mortar. */
   fill: Material;
@@ -156,16 +164,29 @@ export function placeMaterials(
 ): PlaceMaterials {
   const surfaces = loadSurfaces(renderer, simple);
   void loadWorn();
-  const laid = (kind: SurfaceKind, { depth = 0, times = 0 } = {}) =>
+  const laid = (kind: SurfaceKind, { depth = 0, times = 0, over = false } = {}) =>
     lay(
       fog.patch(new MeshLambertMaterial({ vertexColors: true })),
       surfaces.reliefs[kind],
       surfaces.deep,
-      { depth, ...(times > 0 && !simple && { grain: { relief: surfaces.reliefs.grain, times } }) },
+      {
+        depth,
+        over,
+        ...(times > 0 && !simple && { grain: { relief: surfaces.reliefs.grain, times } }),
+      },
     );
   return {
     surfaces,
-    floor: laid("slabs", { depth: 0.085, times: 7 }),
+    floor: {
+      slabs: laid("slabs", { depth: 0.085, times: 7 }),
+      cobbles: laid("cobbles", { depth: 0.085, times: 7 }),
+      broken: laid("broken", { depth: 0.1, times: 7 }),
+    },
+    floorOver: {
+      slabs: laid("slabs", { depth: 0.085, times: 7, over: true }),
+      cobbles: laid("cobbles", { depth: 0.085, times: 7, over: true }),
+      broken: laid("broken", { depth: 0.1, times: 7, over: true }),
+    },
     // Walls and props look alike, but one material for both would change its shader back and forth.
     wall: laid("rock", { times: 2.3 }),
     fill: laid("rubble", { depth: 0.09, times: 3 }),
@@ -326,11 +347,63 @@ function instances(
   return group;
 }
 
+type Line = [ax: number, az: number, bx: number, bz: number];
+
+/** How far a point is from a line between two others. */
+function away(x: number, z: number, [ax, az, bx, bz]: Line): number {
+  const [ex, ez] = [bx - ax, bz - az];
+  const k = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez)));
+  return Math.hypot(x - ax - ex * k, z - az - ez * k);
+}
+
 /** Into how many parts each side of a floor triangle is cut near walls, for the shade at their feet. */
 const FINE = 5;
 
+/** No two drains lie closer than this (scene units): about as far as one sees at once. */
+const DRAINS_APART = 15;
+
 /** Chunks of this many hexes a side: each is drawn only when the camera sees it. */
 const CHUNK = 10;
+
+/** The room each hex belongs to. */
+const roomsByHex = (rooms: PlaceLook["rooms"] = []) =>
+  new Map(rooms.flatMap((room) => room.hexes.map((key) => [key, room] as const)));
+
+/**
+ * Where the floor has a drain: in the middle of an unbroken slab, square with
+ * it. They all look alike, so a room has one at most, and none lies in sight
+ * of another.
+ */
+export function drains(
+  floor: ReadonlySet<HexKey>,
+  rooms?: PlaceLook["rooms"],
+): Array<{ x: number; z: number }> {
+  const roomOf = roomsByHex(rooms);
+  const found: Array<{ x: number; z: number; room: unknown }> = [];
+  for (const key of floor) {
+    const h = hexFromKey(key);
+    const roll = scatter(h.q, h.r, 24);
+    if (roll <= 0.88 || roll > 0.97) continue;
+    const p = hexToPixel(h, 1);
+    const slab = floorSlab(p.x, p.y);
+    if (!slab.whole) continue;
+    if (slab.maxX - slab.minX <= GRATE.x + 0.4 || slab.maxZ - slab.minZ <= GRATE.z + 0.3) continue;
+    const at = { x: (slab.minX + slab.maxX) / 2, z: (slab.minZ + slab.maxZ) / 2 };
+    const room = roomOf.get(key);
+    if (room?.floor && room.floor !== "slabs") continue;
+    const fits = [-1, 1].every((sx) =>
+      [-1, 1].every((sz) => {
+        const under = hexKey(pixelToHex(at.x + (sx * GRATE.x) / 2, at.z + (sz * GRATE.z) / 2, 1));
+        return floor.has(under) && roomOf.get(under) === room;
+      }),
+    );
+    const another = found.some(
+      (d) => (room && d.room === room) || Math.hypot(d.x - at.x, d.z - at.z) < DRAINS_APART,
+    );
+    if (fits && !another) found.push({ ...at, room });
+  }
+  return found.map(({ x, z }) => ({ x, z }));
+}
 
 export function buildPlace(
   floor: ReadonlySet<HexKey>,
@@ -357,11 +430,20 @@ export function buildPlace(
     );
   }
 
-  const soups = new Map<string, { floor: Soup; wall: Soup; top: Soup }>();
+  const roomOf = roomsByHex(look.rooms);
+  const paved = (h: Hex): FloorKind => roomOf.get(hexKey(h))?.floor ?? "slabs";
+
+  const floorSoups = () => ({ slabs: new Soup(), cobbles: new Soup(), broken: new Soup() });
+  type Soups = Record<"floor" | "over", Record<FloorKind, Soup>> & { wall: Soup; top: Soup };
+  const soups = new Map<string, Soups>();
   const soupOf = (h: Hex) => {
     const key = `${Math.floor(h.q / CHUNK)},${Math.floor(h.r / CHUNK)}`;
     let s = soups.get(key);
-    if (!s) soups.set(key, (s = { floor: new Soup(), wall: new Soup(), top: new Soup() }));
+    if (!s)
+      soups.set(
+        key,
+        (s = { floor: floorSoups(), over: floorSoups(), wall: new Soup(), top: new Soup() }),
+      );
     return s;
   };
   const floorTone = new Color(look.floorColor);
@@ -394,26 +476,40 @@ export function buildPlace(
     const h = hexFromKey(key);
     const p = hexToPixel(h, 1);
     tone.copy(floorTone).multiplyScalar(0.93 + scatter(h.q, h.r, 1) * 0.12);
-    const soup = soupOf(h).floor;
+    const kind = paved(h);
+    const beside = hexNeighbors(h).filter(isFloor);
+    // Floors that run out over this one: their last stones lie among its own.
+    const running = FLOORS.slice(FLOORS.indexOf(kind) + 1).filter((k) =>
+      beside.some((n) => paved(n) === k),
+    );
     // Where walls stand near: little light gets into the corner under them.
-    const feet = [h, ...hexNeighbors(h).filter(isFloor)].flatMap((n) => {
+    const feet = [h, ...beside].flatMap((n) => {
       return ACROSS.flatMap((_, i) =>
         isFloor(neighbour(n, i)) ? [] : [[...bent(n, i, isFloor), ...bent(n, i + 1, isFloor)]],
       );
-    }) as Array<[number, number, number, number]>;
+    }) as Line[];
+    const soup = soupOf(h).floor[kind];
+    const over = running.map((k) => ({
+      soup: soupOf(h).over[k],
+      from: beside
+        .filter((n) => paved(n) === k)
+        .flatMap((n) =>
+          ACROSS.map((_, i): Line => [...bent(n, i, isFloor), ...bent(n, i + 1, isFloor)]),
+        ),
+    }));
     const spot = (x: number, z: number): void => {
       let open = 1;
       let near = 9;
-      for (const [ax, az, bx, bz] of feet) {
-        const [ex, ez] = [bx - ax, bz - az];
-        const k = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez)));
-        near = Math.min(near, Math.hypot(x - ax - ex * k, z - az - ez * k));
-      }
+      for (const line of feet) near = Math.min(near, away(x, z, line));
       open -= 0.62 * Math.exp(-((near / 0.2) ** 2)) + 0.24 * Math.exp(-near / 0.6);
       worn(dark.copy(tone).multiplyScalar(open), x, z);
       soup.vertex(x, 0, z, UP, x * FLOOR_TILES, -z * FLOOR_TILES, dark);
+      for (const { soup, from } of over) {
+        const share = 1 - Math.min(...from.map((line) => away(x, z, line))) / 0.8;
+        soup.vertex(x, 0.003, z, UP, x * FLOOR_TILES, -z * FLOOR_TILES, dark, Math.max(0, share));
+      }
     };
-    const parts = feet.length > 0 ? FINE : 1;
+    const parts = feet.length + over.length > 0 ? FINE : 1;
     for (let i = 0; i < 6; i++) {
       const [ax, az] = bent(h, i, isFloor);
       const [bx, bz] = bent(h, i + 1, isFloor);
@@ -487,17 +583,18 @@ export function buildPlace(
   }
 
   for (const s of soups.values()) {
-    for (const [soup, material] of [
-      [s.floor, materials.floor],
-      [s.wall, materials.wall],
-      [s.top, materials.fill],
+    for (const [soup, material, kind] of [
+      ...FLOORS.map((k) => [s.floor[k], materials.floor[k], "floor"] as const),
+      ...FLOORS.map((k) => [s.over[k], materials.floorOver[k], "over"] as const),
+      [s.wall, materials.wall, "wall"],
+      [s.top, materials.fill, "top"],
     ] as const) {
-      const geometry = soup.build();
+      const geometry = soup.build(kind === "over");
       if (geometry.getAttribute("position").count === 0) continue;
       geometry.computeBoundingSphere();
       const mesh = new Mesh(geometry, material);
       mesh.receiveShadow = true;
-      mesh.castShadow = soup !== s.floor;
+      mesh.castShadow = kind === "wall" || kind === "top";
       if (soup === s.wall) mesh.layers.enable(BY_FIRE);
       group.add(mesh);
     }
@@ -563,7 +660,8 @@ export function buildPlace(
         stand(dressed, `wear-${pick}`, (b) => WALL_WEAR[pick]?.build(b, 0), at);
       }
     }
-    const drains = new Set<string>();
+    for (const at of drains(floor, look.rooms))
+      stand(dressed, "grate", (b) => GRATE_MODEL.build(b, 0), { ...at, turn: 0, scale: 1 });
     for (const key of floor) {
       const h = hexFromKey(key);
       const p = hexToPixel(h, 1);
@@ -582,26 +680,6 @@ export function buildPlace(
       const roll = scatter(h.q, h.r, 24);
       if (roll < 0.14 + Math.min(walls, 3) * 0.1) lay("litter", LITTER, 50, 0.7);
       else if (roll > 0.97) lay("floor", FLOOR_DRESSING, 60, 0.6);
-      else if (roll > 0.88) {
-        // A drain takes the middle of one unbroken slab, square with it.
-        const slab = floorSlab(p.x, p.y);
-        const at = { x: (slab.minX + slab.maxX) / 2, z: (slab.minZ + slab.maxZ) / 2 };
-        const id = `${at.x.toFixed(2)},${at.z.toFixed(2)}`;
-        const fits =
-          slab.whole &&
-          slab.maxX - slab.minX > GRATE.x + 0.4 &&
-          slab.maxZ - slab.minZ > GRATE.z + 0.3 &&
-          !drains.has(id);
-        const inside = [-1, 1].every((sx) =>
-          [-1, 1].every((sz) =>
-            isFloor(pixelToHex(at.x + (sx * GRATE.x) / 2, at.z + (sz * GRATE.z) / 2, 1)),
-          ),
-        );
-        if (fits && inside) {
-          drains.add(id);
-          stand(dressed, "grate", (b) => GRATE_MODEL.build(b, 0), { ...at, turn: 0, scale: 1 });
-        }
-      }
       // Cobwebs, high up where two standing walls meet.
       for (let i = 0; i < 6; i++) {
         const stands = [ACROSS[(i + 5) % 6] as Hex, ACROSS[i] as Hex].every((d) => {

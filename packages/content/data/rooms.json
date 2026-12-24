@@ -3,6 +3,7 @@
     "id": "warren-entrance",
     "name": "Collapsed stair",
     "description": "The way you came in. Somebody waited here before you, and counted the days.",
+    "floor": "cobbles",
     "radius": {
       "min": 3,
       "max": 3
@@ -57,6 +58,7 @@
     "id": "rat-nest",
     "name": "Rat nest",
     "description": "Gnawed bones and a smell of wet fur. Something squeaks in the dark.",
+    "floor": "broken",
     "radius": {
       "min": 3,
       "max": 4
@@ -68,6 +70,7 @@
     "id": "goblin-den",
     "name": "Goblin den",
     "description": "A high fire, crude bedrolls and a chief on a seat of plunder who does not like visitors.",
+    "floor": "broken",
     "radius": {
       "min": 5,
       "max": 5
@@ -162,6 +165,7 @@
     "id": "spider-hollow",
     "name": "Spider hollow",
     "description": "Webs from wall to wall, and pillars to hide behind.",
+    "floor": "broken",
     "radius": {
       "min": 4,
       "max": 5
@@ -173,6 +177,7 @@
     "id": "treasure-nook",
     "name": "Forgotten nook",
     "description": "A dead end, and an old chest nobody came back for.",
+    "floor": "broken",
     "radius": {
       "min": 2,
       "max": 3
@@ -186,6 +191,7 @@
     "id": "store-room",
     "name": "Store room",
     "description": "Crates and barrels, piled up as a screen. Behind them a pot still hangs over the embers.",
+    "floor": "cobbles",
     "radius": {
       "min": 4,
       "max": 4
@@ -445,6 +451,7 @@
     "id": "dry-alcove",
     "name": "Dry alcove",
     "description": "A sheltered corner where a party can catch its breath.",
+    "floor": "cobbles",
     "radius": {
       "min": 2,
       "max": 3
