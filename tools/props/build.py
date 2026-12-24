@@ -1000,6 +1000,43 @@ def beams(seed):
     return out
 
 
+def hearth(seed=2400):
+    """Stones somebody gathered in a ring, and what is left of the logs."""
+    r = np.random.default_rng(seed)
+    out = []
+    for i in range(9):
+        a = i / 9 * 2 * math.pi + r.uniform(-0.1, 0.1)
+        s_ = r.uniform(0.085, 0.13)
+        shape = [(math.cos(q) * s_ * r.uniform(0.85, 1.15), math.sin(q) * s_ * r.uniform(0.6, 0.85)) for q in np.arange(6) * math.pi / 3]
+        out.append(block(shape, s_ * 1.5, seed + i, STONES[int(r.integers(len(STONES)))], tris=150)
+                   .put(rot=(r.uniform(-0.15, 0.15), -a + r.uniform(-0.4, 0.4), 0)).put((math.cos(a) * 0.43, 0.065, math.sin(a) * 0.43)))
+        out[-1].p[:, 1] = np.maximum(out[-1].p[:, 1], 0.003)
+    for i in range(5):
+        a = i / 5 * 2 * math.pi + r.uniform(-0.25, 0.25)
+        log = board(r.uniform(0.07, 0.1), r.uniform(0.36, 0.5), 0.08, "#3d2f28", seed + 20 + i, tris=220, splits=1, broken=0.12, rub=3)
+        out.append(log.put(rot=(1.15, 0, 0)).put((0, 0.13, 0.17)).put(rot=(0, a, 0)))
+        out[-1].p[:, 1] = np.maximum(out[-1].p[:, 1], 0.004)
+    return out
+
+
+def cook_pot(seed=2450):
+    """Three crooked sticks tied at the top, and a black pot on a chain between them."""
+    r = np.random.default_rng(seed)
+    out = []
+    for i in range(3):
+        a = i / 3 * 2 * math.pi + 0.5
+        q = board(0.045, 1.34, 0.042, r.choice(FRAME), seed + i, tris=240, splits=1, bow=0.035, taper=0.2)
+        out.append(q.put((0, 0.67, 0)).put((0, 0, 0), (-0.42, 0, 0)).put((0, 0, 0.52)).put(rot=(0, a, 0)))
+        out[-1].p[:, 1] = np.maximum(out[-1].p[:, 1], 0.003)
+    out.append(rope([(math.sin(t) * 0.045, 1.14 + t * 0.005, math.cos(t) * 0.045) for t in np.linspace(0, 6 * math.pi, 16)], 0.011, ROPE, seed + 10))
+    pot = [lathe([(0.03, 0.0), (0.12, 0.015), (0.175, 0.08), (0.18, 0.14), (0.15, 0.2), (0.165, 0.225), (0.145, 0.225), (0.13, 0.2), (0.13, 0.17)], 18, seed + 11, "#3f3b3d", tris=700)]
+    pot.append(rope([(-0.16, 0.2, 0), (-0.12, 0.33, 0), (0, 0.4, 0), (0.12, 0.33, 0), (0.16, 0.2, 0)], 0.008, IRON, seed + 12))
+    pot.append(rope([(0, 0.39, 0), (0.006, 0.55, 0), (0, 0.72, 0)], 0.008, IRON, seed + 13))
+    for q in pot[1:]:
+        q.matter = "iron"
+    return out + group(pot, (0, 0.42, 0), (0.04, 0.4, 0.03))
+
+
 def round_(half, seed, around=14, flat=0.02):
     """The outline of a drum of stone, chipped here and there."""
     r = np.random.default_rng(seed)
@@ -1098,6 +1135,8 @@ PROPS = {
     "tumbled-0": lambda: tumbled(2200),
     "tumbled-1": lambda: tumbled(2250),
     "splinters": splinters,
+    "hearth": hearth,
+    "cook-pot": cook_pot,
     "pallet": pallet,
     "beams-0": lambda: beams(1850),
     "beams-1": lambda: beams(1861),

@@ -79,6 +79,15 @@ const CRATE_LANTERN: PropModel = {
   },
 };
 
+/** A ring of stones with embers under the logs. */
+function hearth(b: SceneryBuilder): void {
+  b.worn("hearth");
+  for (let i = 0; i < 11; i++)
+    b.add("glow", rock(0.045 + scatter(i, 84) * 0.02), i % 3 ? "#d9581c" : "#ff8a2a", {
+      at: [(scatter(i, 82) - 0.5) * 0.46, 0.03, (scatter(i, 83) - 0.5) * 0.46],
+    });
+}
+
 /** Where no wall can hold a torch: the stump of a column with an iron bowl set in its top. */
 const TORCH_POST: PropModel = {
   flames: [{ at: [0, 1.8, 0], size: 0.95 }],
@@ -491,26 +500,20 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
   campfire: {
     flames: [{ at: [0, 0.22, 0], size: 1.3 }],
     build(b) {
-      for (let i = 0; i < 10; i++) {
-        const a = (i / 10) * Math.PI * 2;
-        b.add("stone", box(0.24, 0.17, 0.18), i % 2 ? STONE : PALE, {
-          at: [Math.cos(a) * 0.5, 0.07, Math.sin(a) * 0.5],
-          turn: [0, -a + Math.PI / 2 + (scatter(i, 81) - 0.5) * 0.4, 0],
-        });
-      }
-      for (let i = 0; i < 4; i++) {
-        const a = (i / 4) * Math.PI * 2 + 0.3;
-        b.add("wood", tube(0.055, 0.06, 0.6, 7), DARK_OAK, {
-          at: [Math.cos(a) * 0.14, 0.16, Math.sin(a) * 0.14],
-          turn: [Math.sin(a) * -1.0, 0, Math.cos(a) * 1.0],
-        });
-      }
-      for (let i = 0; i < 7; i++)
-        b.add("glow", rock(0.06), "#ff8a2a", {
-          at: [(scatter(i, 82) - 0.5) * 0.4, 0.05, (scatter(i, 83) - 0.5) * 0.4],
-        });
+      hearth(b);
     },
   },
+  // Low, and nearly out: somebody left in a hurry.
+  "cook-fire": {
+    angled: 0.3,
+    flames: [{ at: [0, 0.2, 0], size: 0.62, embers: true, reach: 5.4 }],
+    build(b) {
+      hearth(b);
+      b.worn("cook-pot");
+      tankard(b, [0.62, 0, 0.3], 0.9);
+    },
+  },
+  "crate-stack": { wall: true, build: (b) => void b.worn("crate-1") },
   "stairs-up": STAIRS_UP,
   pier: { angled: 0.5, build: (b) => void b.worn("pier") },
   buttress: { wall: true, build: (b) => void b.worn("buttress", { at: [0, 0, -0.866] }) },

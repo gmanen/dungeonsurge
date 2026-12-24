@@ -265,7 +265,12 @@ export function createWorldView(
         // A flame out of sight neither shows nor lights anything.
         if (!frame.visible.has(hexKey(hex))) continue;
         // A candle gives up its light before a torch does.
-        stage.fire({ ...flame, at, radius: 2 + flame.size * 2.4, weight: 0.4 + flame.size * 0.65 });
+        stage.fire({
+          ...flame,
+          at,
+          radius: flame.reach ?? 2 + flame.size * 2.4,
+          weight: 0.4 + flame.size * 0.65,
+        });
       }
       for (const { hex, at, radius } of place.holes)
         if (frame.visible.has(hexKey(hex))) stage.shaft(at, radius);

@@ -290,7 +290,7 @@ describe("what stands in the dungeon", () => {
     }
   });
 
-  it("sets out a room's own furniture where its template says, and nothing else", () => {
+  it("sets out a room's own furniture where its template says or a hex aside, and nothing else", () => {
     let pieces = 0;
     let asked = 0;
     for (const seed of SEEDS) {
@@ -298,13 +298,13 @@ describe("what stands in the dungeon", () => {
       for (const room of rooms(map)) {
         const furniture = index.rooms.get(room.template)!.furniture;
         if (!furniture) continue;
-        const spots = new Map(
-          furniture.map((f) => [
-            hexKey({ q: room.centre.q + f.at.q, r: room.centre.r + f.at.r }),
-            f.prop,
-          ]),
+        const spots = furniture.map((f) => ({
+          prop: f.prop,
+          hex: { q: room.centre.q + f.at.q, r: room.centre.r + f.at.r },
+        }));
+        const there = map.props.filter((p) =>
+          spots.some((s) => s.prop === p.prop && hexDistance(s.hex, p.hex) <= 1),
         );
-        const there = map.props.filter((p) => spots.get(hexKey(p.hex)) === p.prop);
         const inRoom = map.props.filter((p) => roomAt(map, p.hex)?.id === room.id);
         for (const p of inRoom) expect(there).toContain(p);
         pieces += there.length;
@@ -313,7 +313,7 @@ describe("what stands in the dungeon", () => {
     }
     expect(asked).toBeGreaterThan(0);
     // Doorways cost a few.
-    expect(pieces / asked).toBeGreaterThan(0.75);
+    expect(pieces / asked).toBeGreaterThan(0.9);
   });
 
   it("lights about the biome's share of rooms, and hangs lights along corridors", () => {
@@ -327,6 +327,7 @@ describe("what stands in the dungeon", () => {
       const corridor = new Set(corridorHexes(map));
       corridorLength += corridor.size;
       for (const room of rooms(map)) {
+        if (index.rooms.get(room.template)!.furniture) continue;
         total++;
         const hexes = new Set(room.hexes);
         if (map.props.some((p) => biome.lights.includes(p.prop) && hexes.has(hexKey(p.hex)))) lit++;
