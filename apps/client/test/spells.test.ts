@@ -211,10 +211,16 @@ test.each([
 ])(
   "the face of %s shows every mood of a fight, and the rarer ones where its eyes close in steps",
   async (who) => {
-    const file = readFileSync(new URL(`../public/characters/${who}.glb`, import.meta.url));
-    const names = partNames(await unsqueeze(new Uint8Array(file).buffer));
-    const moods = names.includes(`face:${who}${HALF}`) ? MOODS : FIGHT_MOODS;
-    for (const mood of moods) expect(names).toContain(`face:${who}:${mood}`);
+    const namesIn = async (folder: string): Promise<string[]> => {
+      const file = readFileSync(new URL(`../public/${folder}/${who}.glb`, import.meta.url));
+      return partNames(await unsqueeze(new Uint8Array(file).buffer));
+    };
+    const names = await namesIn("characters");
+    for (const mood of FIGHT_MOODS) expect(names).toContain(`face:${who}:${mood}`);
+    if (!names.includes(`face:${who}${HALF}`)) return;
+    // Two moods too fine for the distance of a fight: they are in the file for close-ups, with all the others.
+    const near = await namesIn("closeups");
+    for (const mood of MOODS) expect(near).toContain(`face:${who}:${mood}`);
   },
 );
 

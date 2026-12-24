@@ -8,6 +8,7 @@
  */
 import {
   BackSide,
+  Box3,
   Bone,
   BufferAttribute,
   BufferGeometry,
@@ -47,6 +48,7 @@ import {
   creatureParts,
   kitParts,
   MOODS,
+  OPEN,
   moodParts,
   partNames,
   pickParts,
@@ -227,6 +229,65 @@ function kindOf(m: MeshStandardMaterial): CelKind {
   return /skin|body/i.test(m.name) ? "skin" : "cloth";
 }
 
+/**
+ * Lets paint show only from the side: from the front it is not there, and it comes in as the head turns. The skin it lays over the
+ * far half of a closed mouth follows the turn from the corner inwards, for that corner would come out again behind the lips.
+ */
+function besides(mesh: SkinnedMesh, paint: MeshToonMaterial): void {
+  const [eye, head, ahead, axis] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
+  const bone = mesh.skeleton.bones.find((b) => b.name === "head");
+  if (!bone) return;
+  const { map } = paint;
+  const uv = mesh.geometry.getAttribute("uv");
+  const across = Array.from({ length: uv.count }, (_, i) => uv.getX(i));
+  const middle = Math.min(...across) + Math.max(...across);
+  const box = new Box3().setFromBufferAttribute(
+    mesh.geometry.getAttribute("position") as BufferAttribute,
+  );
+  /** How much of the near marks shows, which side is near, how far out the far half still shows, and up to where the mouth is. */
+  const uSide = { value: new Vector4(0, 1, 1, MathUtils.lerp(box.min.y, box.max.y, 0.6)) };
+  const patched = paint.onBeforeCompile.bind(paint);
+  const key = paint.customProgramCacheKey();
+  paint.customProgramCacheKey = () => `${key}-side`;
+  paint.onBeforeCompile = (shader, renderer) => {
+    patched(shader, renderer);
+    shader.uniforms.uSide = uSide;
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nuniform vec4 uSide; varying vec2 vSide;")
+      .replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nvSide = vec2(position.x * uSide.y, position.y);",
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform vec4 uSide; varying vec2 vSide;")
+      .replace(
+        "#include <map_fragment>",
+        `#include <map_fragment>
+        diffuseColor.a *= vSide.x < -0.0005 && vSide.y < uSide.w
+          ? smoothstep(uSide.z - 0.001, uSide.z + 0.001, -vSide.x)
+          : uSide.x;`,
+      );
+  };
+  mesh.onBeforeRender = (_renderer, _scene, camera) => {
+    head.setFromMatrixPosition(bone.matrixWorld);
+    ahead.setFromMatrixColumn(bone.matrixWorld, 2).normalize();
+    // Its height does not count: from above the face is still a front.
+    eye.setFromMatrixPosition(camera.matrixWorld).sub(head);
+    axis.setFromMatrixColumn(bone.matrixWorld, 1).normalize();
+    const turned = -eye.addScaledVector(axis, -eye.dot(axis)).normalize().dot(ahead);
+    // It is painted for one side, and mirrored for the other.
+    const other = eye.dot(axis.setFromMatrixColumn(bone.matrixWorld, 0)) < 0;
+    map?.repeat.setX(other ? -1 : 1);
+    map?.offset.setX(other ? middle : 0);
+    const far = MathUtils.lerp(0.016, -0.002, MathUtils.smoothstep(turned, ...FAR_CORNER));
+    uSide.value.set(MathUtils.smoothstep(turned, ...FROM_SIDE), other ? -1 : 1, far, uSide.value.w);
+  };
+}
+/** The marks for the side begin to show when the head has turned this far (the cosine, negative), and are whole from the second on. */
+const FROM_SIDE = [-0.8, -0.64] as const;
+/** The same for the far corner of the mouth, which goes first. */
+const FAR_CORNER = [-0.97, -0.74] as const;
+
 /** The game's light, fog and outline on the model's own textures. */
 function dress(
   scene: Object3D,
@@ -357,6 +418,15 @@ function dress(
       cast.bind(mesh.skeleton, mesh.bindMatrix);
       (mesh.parent as Object3D).add(cast);
     }
+    if (from.name.startsWith("side:")) {
+      mesh.renderOrder = 0.5;
+      // It lies right on the skin.
+      body.polygonOffset = true;
+      body.polygonOffsetFactor = -1;
+      body.polygonOffsetUnits = -8;
+      besides(mesh, body);
+      continue;
+    }
     if (paint && cel === "face") {
       const faint = new MeshBasicMaterial({
         map: body.map,
@@ -395,18 +465,29 @@ export async function loadCharacter(
   const { scene, vrm, springs } = await load(source);
   const model = vrm?.meta.metaVersion === "1" ? vrm.meta.name : "";
   /** The painted faces: the everyday one, the one with closed eyes, and one for each mood it knows. */
-  const lids: Array<{ mesh: Object3D; shows: Mood | "shut" | "half" | null }> = [];
+  const sides: Array<{ mesh: Object3D; shows: string }> = [];
+  const lids: Array<{
+    mesh: Object3D;
+    shows: Mood | "shut" | "half" | null;
+    /** How far the skin goes back between its lips, in metres. */
+    opens: number;
+  }> = [];
+  /** Only somebody whose mouth opens has this bone (`JAW` in tools/kit/body.py). */
+  const mouth = scene.getObjectByName("mouth");
+  const closed = mouth?.position.z ?? 0;
   if (typeof source !== "string")
     scene.traverse((o) => {
       if (!(o instanceof SkinnedMesh)) return;
-      const { name } = o.material as Material;
-      if (!name.startsWith("face:")) return;
+      const { name, userData } = o.material as Material;
+      const [kind, , mood = ""] = name.split(":");
+      if (kind === "side") sides.push({ mesh: o, shows: mood && `:${mood}` });
+      if (kind !== "face") return;
       const shows = name.endsWith(SHUT)
         ? "shut"
         : name.endsWith(HALF)
           ? "half"
           : MOODS.find((m) => name.endsWith(`:${m}`));
-      lids.push({ mesh: o, shows: shows ?? null });
+      lids.push({ mesh: o, shows: shows ?? null, opens: (userData.opens as number) ?? 0 });
     });
   const skins = dress(scene, ink, materials, typeof source === "string" ? null : source);
   const drawn: SkinnedMesh[] = [];
@@ -432,6 +513,11 @@ export async function loadCharacter(
     const known = mood && lids.some((l) => l.shows === mood) ? mood : null;
     const shown = shut ? "shut" : (known ?? lidAt(left, halves));
     for (const lid of lids) lid.mesh.visible = lid.shows === shown;
+    // Which mouth it has from the side: a face without one of its own has the everyday one, or an open one.
+    const opens = lids.find((l) => l.shows === shown)?.opens ?? 0;
+    const side = sides.find((s) => s.shows === `:${shown}`)?.shows ?? (opens ? OPEN : "");
+    for (const s of sides) s.mesh.visible = s.shows === side;
+    if (mouth) mouth.position.z = closed - opens;
   }
   /** Eyes without lids never blink. */
   const lidless = lids.some((l) => l.mesh.name.includes("lidless"));

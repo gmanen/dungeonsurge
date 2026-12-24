@@ -960,3 +960,13 @@ One set of bones (`tools/kit/bones.py`) carries three monsters; what they wear (
 - **A helmet flared over the neck looks like a modern army's.** Use a point, ribs and a nose bar.
 - **Cloth that fell over hanging arms is already where the arms are.** Tie it to the arms only a little, or it moves twice.
 - **What lies on a robe takes the robe's own points and bones**, a little further out. Hung on its own, the robe comes through it at the first step.
+
+## The mouth and the nose from the side
+
+- **From nose to chin it is one slant,** in shares of the way from the nose's tip to the chin's lowest point. The upper lip comes forward a little, the line turns in where the mouth is, a soft lower lip stays behind the upper one, and a small chin ends about a quarter of that way behind the nose (`LINES` in `tools/kit/heads.py`).
+- **The mouth line starts in the dip between the lips,** dark and thick there and thin at its corner. Drawn on a flat stretch of the outline it hangs in the air, however good it looks from the front.
+- **What a mouth needs from the side is a second drawing.** A thin shade on the underside of the upper lip, a small one under the lower, the wing of the nose, and skin over the marks made for the front. It fades in between 37 and 50 degrees, so the front never changes.
+- **The far corner of the mouth goes first.** Half turned, it comes out again behind the lip as a loose dot. The skin over it follows the turn from the corner inwards.
+- **No outline across the face.** Lips and nose would each draw a jagged piece of it at three quarters. Between nose and chin the outline lies 9 cm back, so it only shows in front of what is behind the head.
+- **Paint over skin takes the skin's light:** the same shader settings and the same smoothed normals, or it shows as a patch as soon as the shade reaches it.
+- Look at it held still, near, at eight steps from the front to the side and from both sides, calm, worried and with an open mouth.

@@ -384,8 +384,19 @@ _head = curve(
     ],
 )
 HEAD_Z = 0.008
-# The rows of points at the mouth, by the height over the chin: close together, for the lips (heads.py) stand out there.
-MOUTH = [0.0170, 0.0200, 0.0230, 0.0255, 0.0280, 0.0305, 0.0330, 0.0356, 0.0376, 0.0396, 0.0418, 0.0444, 0.0475]
+# The rows of points from the lower lip to the bridge of the nose, by the height over the chin: close together where the mouth opens and
+# at the tip of the nose, which is a point only if a row runs through it.
+MOUTH = [0.0170, 0.0200, 0.0230, 0.0255, 0.0280, 0.0305, 0.0330, 0.0356, 0.0376, 0.0396, 0.0418, 0.0444, 0.0475, 0.0520, 0.0565, 0.0610, 0.0645, 0.0670, 0.0705, 0.0760]
+
+
+JAW = {"mouth": ("head", (0, CHIN + 0.035, 0.075))}  # a bone that draws the skin back between the lips where a mood opens them
+
+
+def mouth(p):
+    """What lies on the head, and goes back with the opening of the mouth: most in its middle, nothing at its corners."""
+    h = p[:, 1] - CHIN
+    k = smooth(0.0135, 0.0030, np.abs(p[:, 0])) * smooth(0.0285, 0.0320, h) * smooth(0.0400, 0.0366, h) * (p[:, 2] > 0.04)
+    return {"head": 1 - k, "mouth": k}
 
 
 def head_point(a, h, off=0.0):
@@ -435,7 +446,7 @@ def head_part(drawn=False):
     part = Part(Atlas(1024, 512))
     skin = part.atlas.patch(1000, 600).fill((0, 200))
     # Warm on the cheeks, the tip of the nose lit, shadow under the jaw.
-    h = np.concatenate([[0, 0.003, 0.008, 0.0135], MOUTH, np.linspace(0.0525, 0.203, 26), [0.213, 0.222, 0.229, 0.234, 0.237]])
+    h = np.concatenate([[0, 0.003, 0.008, 0.0135], MOUTH, np.linspace(0.0820, 0.203, 21), [0.213, 0.222, 0.229, 0.234, 0.237]])
     aa, hh = np.meshgrid(angles(65), h)
     p = head_point(aa, hh)
     # A head's shape lifts the jaw up to the ear and leaves what lies behind it (`head` in heads.py), hair as well: the
@@ -446,7 +457,7 @@ def head_part(drawn=False):
     h = np.concatenate([[0], h])
     p = np.concatenate([np.broadcast_to(p[0].mean(0), (1, 65, 3)), p])
     centre = np.stack([h * 0, h + CHIN, np.interp(h, [0, 0.03, 0.05], [0.055, 0.03, 0.0])], 1)
-    part.grid(p, skin, "head", (0, 1, 1, 0), away=centre, normals=round_face)
+    part.grid(p, skin, mouth, (0, 1, 1, 0), away=centre, normals=round_face)
     thin = np.repeat(np.concatenate([[0, 0.4], h[2:] * 0 + 1])[:, None], 65, 1)
     # A thinner line round the lips, or it would fill the crease between them.
     q = p.reshape(-1, 65, 3)

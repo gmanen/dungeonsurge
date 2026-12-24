@@ -86,11 +86,11 @@ class Hair:
             self.skins.append(p.shine(shine))
         return self
 
-    def drawn(self, base=205, step=3):
+    def drawn(self, base=205, step=3, lift=0):
         """
         Pictures for hair that may be seen from near. Light and shade belong to the whole head (`_light`), so the four differ by
-        a breath only. A few dark lines gather at the root and in the tip and leave the middle calm; two of the pictures
-        have a piece of the band of light. Nearly all of a picture is the outer side of its lock.
+        a breath only, and by one step where `lift` makes the first two lighter (over 200 a dye turns pale). A few dark lines gather at the root and in
+        the tip and leave the middle calm; each has its piece of the one band of light that runs round the head. Nearly all of a picture is the outer side of its lock.
         """
         from drawn import pen, tone
 
@@ -102,7 +102,7 @@ class Hair:
         self.skins = []
         for k in range(4):
             rng = np.random.default_rng(70 + k)
-            p = self.part.atlas.patch(248, 620).fill((0, base - step * k))
+            p = self.part.atlas.patch(248, 620).fill((0, base - step * k + (lift if k < 2 else 0)))
             p.shade(lambda u, v: 0.86 + 0.14 * smooth(0.0, 0.22, v))
             tone(p, [[(0, 0), (0.05, 0), (0.05, 0.5), (0.10, 0.8), (0.20, 1), (0, 1)]], (0.80,) * 3)
             into = lambda u, v: 0.42 + (u - 0.42) * (1 - 0.35 * v)
@@ -121,11 +121,12 @@ class Hair:
 
             def shine(u, v, k=k):
                 out = u * 0
-                for at, mid, long, wide in (((0.22, 0.004, 0.050, 0.020), (0.29, 0.0, 0.085, 0.030), (0.37, -0.004, 0.070, 0.026), (0.45, 0.002, 0.040, 0.018)), ((0.38, 0.0, 0.060, 0.024), (0.46, -0.004, 0.090, 0.030), (0.55, 0.004, 0.050, 0.020)), (), ((0.26, 0.006, 0.045, 0.020), (0.33, 0.0, 0.030, 0.016)))[k]:
-                    y = v - BAND - mid
-                    # A slender leaf along the lock: blunt above, drawn out below.
-                    far = np.abs(u - at) / wide + (np.abs(y) / np.where(y > 0, long, long * 0.45)) ** 1.7
-                    out = np.maximum(out, smooth(1.0, 0.85, far))
+                for lo, hi in (((0.10, 0.44), (0.50, 0.70)), ((0.16, 0.66),), ((0.30, 0.56),), ((0.08, 0.30), (0.36, 0.62)))[k]:
+                    x = np.clip((u - lo) / (hi - lo), 0, 1)
+                    bow = np.maximum(np.sin(np.pi * x), 0) ** 0.6
+                    comb = np.abs(np.sin((u * 19 + k + 0.5 * np.sin(u * 23 + k)) * np.pi / 2)) ** 0.8 * (0.65 + 0.35 * np.sin(u * 31 + 2 * k))  # drawn out below into teeth, along the hair
+                    y = v - BAND
+                    out = np.maximum(out, smooth(-0.003, 0.003, y + 0.022 * bow) * smooth(1, 0.8, y / np.maximum((0.012 + 0.040 * comb) * bow, 1e-4)) * ((u > lo) & (u < hi)))
                 return 0.55 * out
 
             self.skins.append(p.shine(shine))
@@ -159,15 +160,15 @@ class Hair:
                 self.made.pop()
         return self
 
-    def front(self, part_at, line, lo=-66, hi=66, step=8, seed=6):
+    def front(self, part_at, line, lo=-66, hi=66, step=7, seed=6):
         """Short hair along the forehead, under the fringe: it grows from further back and leaves the parting to both sides, so that no bare cap shows."""
         rng = np.random.default_rng(seed)
         for i, a in enumerate(np.arange(lo, hi + 1, step)):
             way = 1 if a > part_at else -1
             low = float(line(abs(a)))
-            end = low - rng.uniform(0.002, 0.016)
+            end = low - (0.024 if i % 2 else 0.013) - rng.uniform(0, 0.010)  # still broad where the cap ends
             begin = part_at + (a - part_at) * 0.55
-            self.blade([(begin, 0.226, 0.004), (part_at + (a - part_at) * 0.85, 0.206, 0.013), (a, low + 0.006, 0.016), (a + way * rng.uniform(2, 7), end, 0.010)], rng.uniform(0.0125, 0.0165), root=0.6, belly=0.5, thick=0.3, cup=0.2, n=12, sides=5, skin=3 if i % 2 else 1)
+            self.blade([(begin, 0.226, 0.004), (part_at + (a - part_at) * 0.85, 0.206, 0.013), (a, low + 0.006, 0.016), (a + way * rng.uniform(4, 10), end, 0.010)], rng.uniform(0.0125, 0.0165), root=0.6, belly=0.6, fine=1.3, thick=0.3, cup=0.2, n=12, sides=5, skin=3 if i % 2 else 1)
             self.made.pop()
         return self
 
@@ -232,6 +233,10 @@ class Hair:
         without, its shine lies at the height of the ring. `up`: which way its outer side looks. `past`: the kind of head (heads.py)
         whose jaw it hangs past in one smooth line, whatever that head does to its surroundings.
         """
+        if self.fine and not CLOSE:
+            n = max(6, round(n * 0.80))  # from the game's camera a bend needs no more
+        if np.ndim(up) == 2 and len(up) != n:
+            up = np.stack([np.interp(np.linspace(0, 1, n), np.linspace(0, 1, len(up)), c) for c in np.transpose(up)], 1)
         pts = np.asarray(path, float)
         if raw:
             p = spline(pts, n)

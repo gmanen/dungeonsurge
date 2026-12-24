@@ -643,6 +643,11 @@ the client needs to know something about the rules, add a query to `core`.
     the two job colours) and marks what is metal. The outfit follows the armour worn
     (`KIT_ARMOR` in `appearance.ts`: cloth, leather or plate, else plain
     clothes) and its rarity (`fine` in rarities.json).
+    Somebody whose eyes are drawn in depth (`deep` in `faces.py`) has a
+    second file, `public/closeups/<who>.glb`: the same head with finer hair,
+    larger face pictures, an iris of its own and two more moods. Nothing in
+    the game loads it yet. The parts called `side:` are paint for the mouth
+    and the nose that only shows from the side (`besides` in character.ts).
     To change a part: edit `tools/kit/{body,faces,hair,outfits}.py`, run
     `python3 tools/kit/build.py <part>` and look at it in the character test
     (`wardrobe/`, a button on the setup screen).

@@ -320,7 +320,7 @@ export function celShader(shader: WebGLProgramParametersWithUniforms, kind: CelK
  */
 export function celLine(kind: CelKind | null, times: string): string {
   // Without a kind, the points say it themselves: a figure whose parts are joined (joined.ts).
-  const w = kind ? CEL[kind].width.toFixed(3) : "ink.w";
+  const w = kind ? CEL[kind].width.toFixed(3) : "abs(ink.w)";
   return /* glsl */ `{
     float away = isPerspectiveMatrix(projectionMatrix) ? -(modelViewMatrix * vec4(position, 1.0)).z : 1.0;
     float screen = 2.0 * away / projectionMatrix[1][1];

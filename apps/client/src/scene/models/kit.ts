@@ -19,6 +19,8 @@ export type KitArmor = (typeof KIT_ARMOR)[number];
 export const SHUT = ":shut";
 /** The same for eyes on their way to being closed: not every file has it. */
 export const HALF = ":half";
+/** What is painted over mouth and nose for eyes that look from the side: "side:<who>" while the mouth is closed, and this for open ones. */
+export const OPEN = ":open";
 /** What a face may show besides its everyday look, where the file has it: the end of its name. */
 export const MOODS = ["effort", "hurt", "pleased", "surprised", "worried"] as const;
 /** The ones a fight brings out: every character drawn on their own has these. The others come with eyes drawn in depth. */
@@ -45,7 +47,12 @@ export interface KitLook {
 
 /** The names of the other faces a character on its own may have (`MOODS`): not every file has them. */
 export const moodParts = (look: KitLook): string[] =>
-  look.who ? [HALF, ...MOODS.map((mood) => `:${mood}`)].map((end) => `face:${look.who}${end}`) : [];
+  look.who
+    ? [
+        ...[HALF, ...MOODS.map((mood) => `:${mood}`)].map((end) => `face:${look.who}${end}`),
+        ...["", OPEN, ":worried"].map((end) => `side:${look.who}${end}`),
+      ]
+    : [];
 
 /** A monster from a file of its kind, which holds a body, a face and what each of them wears. */
 export interface CreatureLook {

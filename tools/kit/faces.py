@@ -5,7 +5,7 @@ import math
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
-from body import CHIN, MOUTH, front_of_face
+from body import CHIN, MOUTH, front_of_face, mouth, round_face, smooth
 from mesh import Atlas, Part, spline
 
 W, H = 0.152, 0.13  # what the picture covers, in metres
@@ -255,6 +255,8 @@ FACES = {
 }
 
 
+# How far the skin goes back between the lips, in metres: seen from the side, the outline opens there.
+OPENS = {"oh": 0.0085, "wince": 0.0080, "glad": 0.0060, "set": 0.0025}
 RARE = ("surprised", "worried")  # only faces whose eyes are drawn in depth show these
 
 
@@ -270,6 +272,7 @@ class Canvas:
         self.rgb = Image.new("RGB", SIZE, "#b07060")
         self.mask = Image.new("RGB", SIZE)
         self.alpha = Image.new("L", SIZE)
+        self.gaze = None  # a `Gaze`, where the iris is a picture of its own
 
     def px(self, pts):
         return [((x + W / 2) * PX, (LOW + H - y) * PX) for x, y in pts]
@@ -288,6 +291,25 @@ class Canvas:
             self.rgb.paste(colour, (0, 0, *SIZE), stencil)
         self.mask.paste(dye, (0, 0, *SIZE), stencil)
         self.alpha = ImageChops.lighter(self.alpha, stencil)
+
+
+class Gaze:
+    """
+    What a face for close-ups keeps apart, so that its eyes can move: where the iris shows between the lids, where the lid's
+    shadow falls on it, and the lights, which stay where the lamp puts them. `eyes`: the iris's place on each side, in metres,
+    how large it is, how wide its pupil, and 1 or -1 for her left or right.
+    """
+
+    def __init__(self):
+        self.open, self.cast, self.lights = (Image.new("L", SIZE) for _ in range(3))
+        self.eyes = []
+
+    def cover(self, stencil, strength=1.0):
+        """Something is drawn over the eye here."""
+        self.open = ImageChops.multiply(self.open, stencil.point(lambda v: 255 - int(v * strength)))
+
+    def light(self, stencil, strength=1.0):
+        self.lights = ImageChops.lighter(self.lights, stencil.point(lambda v: int(v * strength)))
 
 
 def stroke(points, widths):
@@ -377,6 +399,39 @@ def drawn_eye(c, m, x, y, kind, shut, brows=(0, 0, 0), lid=0, rise=0, squeeze=0)
     c.lay(oval(m * rx * 0.46, -ry * 0.56 + rise * 0.6, 10, 12), "#ffffff", strength=0.9)
 
 
+def iris(c, e, shape, ball, oval, at, r, pupil, m, close):
+    """
+    Three flat steps: dark and cool above, its own colour, light and of another hue below; a rim, a pupil. `at` and `r`: its
+    middle and its two radii.
+    """
+    both, soft = ImageChops.multiply, lambda s, r: s.filter(ImageFilter.GaussianBlur(r * SOFT))
+    EYE = (255, 0, 0)
+    (ix, iy), (rx, ry) = at, r
+    # Their edges bend like the ball.
+    second = np.array([int(e["second"][i : i + 2], 16) for i in (1, 3, 5)])
+    tone = lambda f: tuple(int(v) for v in np.clip(second * f, 0, 255))
+    c.lay(ball, (176, 176, 176), EYE)
+    # Two steps to the light at its foot, each a crescent that follows the ball.
+    crescent = lambda k, up: both(oval(0, 0, rx * k, ry * k), ImageChops.invert(oval(0, ry * up, rx * 1.02, ry)))
+    c.lay(both(ball, soft(crescent(1, 0.62), 1.5)), tone(0.92), strength=0.55)
+    c.lay(both(ball, soft(crescent(0.90, 0.36), 1.5)), tone(1.10), strength=0.85)
+    c.lay(both(ball, soft(ImageChops.subtract(ball, oval(0, -ry * 0.80, rx * 1.3, ry * 1.12)), 2)), (84, 84, 92), EYE, 0.92)
+    if close:
+        # Short uneven strokes round the pupil, a step lighter or darker than what they lie on.
+        for j, a in enumerate(np.radians([12, 38, 62, 118, 146, 172, 198, 224, 250, 278, 306, 336])):
+            r0, r1 = 0.42 + 0.03 * (j % 3), (0.70, 0.60, 0.76, 0.64)[j % 4]
+            ray = lambda r: (ix + rx * r * math.cos(a), iy + ry * r * math.sin(a))
+            mark = both(ball, shape(stroke([ray(r0), ray((r0 + r1) / 2), ray(r1)], [3, 10, 1])))
+            c.lay(mark, *((tone(1.2), (0, 0, 0)) if j % 2 else ((70, 70, 70), EYE)), strength=0.55)
+    # The rim: thick above, almost gone at the foot, in the iris's own hue.
+    rim = ImageChops.subtract(ball, soft(oval(0, -ry * 0.055, rx * 0.89, ry * 0.94), 1.5))
+    c.lay(rim, (52, 52, 58), EYE, 0.95)
+    p = 0.34 * pupil
+    c.lay(both(soft(oval(0, 0, rx * p, ry * p), 0.7), ball), (34, 34, 38), EYE)
+    if close:
+        c.lay(both(oval(m * rx * 0.50, ry * 0.30, rx * 0.10, ry * 0.15), ball), tone(1.25), strength=0.55)
+
+
 def deep_eye(c, m, x, y, e, shut, brows, mood, squeeze, close=False):
     """
     An eye in the layers a painter of films gives it: the white with the lid's shadow; an iris in three flat steps that
@@ -410,7 +465,9 @@ def deep_eye(c, m, x, y, e, shut, brows, mood, squeeze, close=False):
             a, b = spline(brow, 40)[round(u * 39)]
             c.lay(line([(a - 14, b + 6), (a + 26, b + 24), (a + 66, b + 30)], [w, w * 0.7, 1]), (66, 66, 66), HAIR)
     # The lashes' colour: a dark tone of the hair.
-    lash = lambda s, k=1.0: (c.lay(s, "#2a1518", strength=k), c.lay(s, (74, 74, 74), HAIR, 0.45 * k))
+    gaze = c.gaze
+    over = lambda s, k=1.0: gaze and gaze.cover(s, k)
+    lash = lambda s, k=1.0: (c.lay(s, "#2a1518", strength=k), c.lay(s, (74, 74, 74), HAIR, 0.45 * k), over(s, k))
     if squeeze == m or shut:
         if squeeze == m:
             # Pressed shut: the line is thick and bent, and the skin creases at both ends.
@@ -442,37 +499,25 @@ def deep_eye(c, m, x, y, e, shut, brows, mood, squeeze, close=False):
     rx, ry = rx * mood.get("iris", 1), ry * mood.get("iris", 1)
     oval = lambda dx, dy, a, b: shape(disc(ix + dx, iy + dy, a, b, 90))
     ball = both(white, oval(0, 0, rx, ry))
-    # Three flat steps: dark and cool above, its own colour, light and of another hue below. Their edges bend like the ball.
-    second = np.array([int(e["second"][i : i + 2], 16) for i in (1, 3, 5)])
-    tone = lambda f: tuple(int(v) for v in np.clip(second * f, 0, 255))
-    c.lay(ball, (176, 176, 176), EYE)
-    # Two steps to the light at its foot, each a crescent that follows the ball.
-    crescent = lambda k, up: both(oval(0, 0, rx * k, ry * k), ImageChops.invert(oval(0, ry * up, rx * 1.02, ry)))
-    c.lay(both(ball, soft(crescent(1, 0.62), 1.5)), tone(0.92), strength=0.55)
-    c.lay(both(ball, soft(crescent(0.90, 0.36), 1.5)), tone(1.10), strength=0.85)
-    c.lay(both(ball, soft(ImageChops.subtract(ball, oval(0, -ry * 0.80, rx * 1.3, ry * 1.12)), 2)), (84, 84, 92), EYE, 0.92)
-    if close:
-        # Short uneven strokes round the pupil, a step lighter or darker than what they lie on.
-        for j, a in enumerate(np.radians([12, 38, 62, 118, 146, 172, 198, 224, 250, 278, 306, 336])):
-            r0, r1 = 0.42 + 0.03 * (j % 3), (0.70, 0.60, 0.76, 0.64)[j % 4]
-            ray = lambda r: (ix + rx * r * math.cos(a), iy + ry * r * math.sin(a))
-            mark = both(ball, line([ray(r0), ray((r0 + r1) / 2), ray(r1)], [3, 10, 1]))
-            c.lay(mark, *((tone(1.2), (0, 0, 0)) if j % 2 else ((70, 70, 70), EYE)), strength=0.55)
-    # The rim: thick above, almost gone at the foot, in the iris's own hue.
-    rim = ImageChops.subtract(ball, soft(oval(0, -ry * 0.055, rx * 0.89, ry * 0.94), 1.5))
-    c.lay(rim, (52, 52, 58), EYE, 0.95)
-    p = 0.34 * mood.get("pupil", 1)
-    c.lay(both(soft(oval(0, 0, rx * p, ry * p), 0.7), ball), (34, 34, 38), EYE)
+    if gaze:
+        gaze.open = ImageChops.lighter(gaze.open, white)
+        gaze.eyes.append((*at([(ix, iy)])[0], rx * k, ry * k * e["tall"], mood.get("pupil", 1), m))
+        ball = Image.new("L", SIZE)
+    else:
+        iris(c, e, shape, ball, oval, (ix, iy), (rx, ry), mood.get("pupil", 1), m, close)
     # The lid throws one flat cool shadow on all of it.
     cast = both(white, soft(shape(np.vstack([edge + [0, 60], (edge - [0, 40 + 0.12 * lid])[::-1]])), 1.2))
     c.lay(both(cast, ImageChops.invert(ball)), "#b9adc6", strength=0.92)
     c.lay(both(cast, ball), (44, 44, 54), EYE, 0.55)
+    if gaze:
+        gaze.cast = ImageChops.lighter(gaze.cast, cast)
     if close:
         c.lay(both(soft(shape(disc(e["lid"][0][0] + 20, 0, 22, 22)), 3), white), "#dd9a90", strength=0.75)
     # The lower lid: broken off under the middle, thickest outside.
     under = foot[:34]
     lash(line(under[::4], [18, 13, 9, 6, 1]), 0.9)
     c.lay(line(foot[36:58:4], [1, 7, 1]), (140, 118, 118), SKIN, 0.7)
+    over(line(foot[36:58:4], [1, 7, 1]), 0.7)
     for t, (da, db), w in e.get("ticks", ()):
         a, b = foot[round(t * 59)]
         lash(line([(a - 3, b + 4), (a + da * 0.6, b + db * 0.45), (a + da, b + db)], [w, w * 0.65, 1]))
@@ -493,16 +538,18 @@ def deep_eye(c, m, x, y, e, shut, brows, mood, squeeze, close=False):
     # The lights: a large one on the lamp's side, over the edge of the pupil, and a small one across from it.
     s = mood.get("glint", 1) ** 0.5
     below = shape([*edge[::-1], (-420, 0), (-420, -420), (420, -420), (420, 0)])
-    c.lay(both(oval(-m * rx * 0.40, ry * 0.34 - lid * 0.5 - flat * 0.2, rx * 0.25 * s, ry * 0.27 * s), below), "#ffffff")
-    c.lay(both(oval(m * rx * 0.42, -ry * 0.46 + rise * 0.45, rx * 0.12 * s, ry * 0.12 * s), white), "#ffffff", strength=0.95)
+    light = gaze.light if gaze else lambda s, k=1.0: c.lay(s, "#ffffff", strength=k)
+    light(both(oval(-m * rx * 0.40, ry * 0.34 - lid * 0.5 - flat * 0.2, rx * 0.25 * s, ry * 0.27 * s), below))
+    light(both(oval(m * rx * 0.42, -ry * 0.46 + rise * 0.45, rx * 0.12 * s, ry * 0.12 * s), white), 0.95)
     if close:
-        c.lay(both(oval(m * rx * 0.50, ry * 0.30 - lid * 0.5, rx * 0.10, ry * 0.15), white), tone(1.25), strength=0.55)
         wet = lower(e["foot"])[1:6] + [0, 9]
-        c.lay(both(line(wet, [1, 7, 7, 1]), white), "#ffffff", strength=mood.get("wet", 0.55))
+        light(both(line(wet, [1, 7, 7, 1]), white), mood.get("wet", 0.55))
 
 
-def paint(look, shut=False, mood=None, close=False):
+def paint(look, shut=False, mood=None, close=False, apart=False):
+    """`apart`: with the iris left out, as a picture of its own (`Gaze`)."""
     c = Canvas()
+    c.gaze = Gaze() if apart else None
     f = {**FACES[look], **(MOODS[mood] if mood else {}), **FACES[look].get(mood, {})}
     for k in {"w", "up", "low", "iris"} & f.keys():
         f[k] *= 1.12
@@ -633,7 +680,7 @@ def paint(look, shut=False, mood=None, close=False):
     elif f["mouth"] in ("set", "wince", "glad"):
         # An open mouth: its upper line bends one way and its lower another; dark inside, teeth above, a tongue below.
         top, low, teeth = {
-            "set": ([(-0.0098, 0.0372), (-0.0040, 0.0386), (0.0044, 0.0384), (0.0104, 0.0362)], [(0.0060, 0.0332), (-0.0052, 0.0338)], 1.0),
+            "set": ([(-0.0138, 0.0376), (-0.0058, 0.0389), (0.0060, 0.0388), (0.0142, 0.0374)], [(0.0094, 0.0322), (-0.0090, 0.0323)], 1.0),
             "wince": ([(-0.0150, 0.0356), (-0.0066, 0.0390), (0.0048, 0.0382), (0.0134, 0.0352)], [(0.0082, 0.0306), (-0.0096, 0.0306)], 0.62),
             "glad": ([(-0.0132, 0.0410), (-0.0054, 0.0381), (0.0058, 0.0381), (0.0140, 0.0416)], [(0.0062, 0.0322), (-0.0050, 0.0322)], 0.34),
         }[f["mouth"]]
@@ -644,7 +691,7 @@ def paint(look, shut=False, mood=None, close=False):
         white = np.array(top) - [0, 0.0009]
         c.lay(ImageChops.multiply(inside, c.shape(np.vstack([spline(np.array(top) + [0, 0.001], 30), spline(white - [0, 0.0052 * teeth], 30)[::-1]]))), "#f4ecea")
         if teeth == 1:  # clenched: the two rows meet in a line
-            c.lay(ImageChops.multiply(inside, c.shape(stroke(np.array(top) - [0, 0.0027], [0.0004, 0.0007, 0.0004]))), "#7d4a50")
+            c.lay(ImageChops.multiply(inside, c.shape(stroke(np.array(top) - [0, 0.0032], [0.0005, 0.0009, 0.0005]))), "#7d4a50")
         c.lay(c.shape(stroke(top, [0.0005, 0.0015, 0.0015, 0.0005])), (60, 60, 60), SKIN)
         c.lay(c.shape(stroke([(low[0][0] - 0.001, low[0][1] - 0.0002), (0, low[0][1] - 0.0008), (low[1][0] + 0.001, low[1][1] - 0.0002)], [0.0003, 0.0011, 0.0003])), (88, 88, 88), SKIN)
     elif f["mouth"] == "still":
@@ -677,7 +724,67 @@ def paint(look, shut=False, mood=None, close=False):
             else:
                 x, y = corner * 0.85, 0.0419
             c.lay(c.shape(stroke([(m * (x - 0.0036), y + (0.0 if f["mouth"] == "still" else -0.0010)), (m * (x - 0.0006), y), (m * (x + 0.0013), y + (0.0002 if f["mouth"] == "still" else 0.0 if f["mouth"] == "soft" else 0.0010))], [0.0003, 0.0007 if f["mouth"] == "soft" else 0.0015, 0.0004])), (52, 52, 52), SKIN)
-    return c.rgb, c.mask, c.alpha
+    return c
+
+
+def painted(p):
+    """The paint does not go quite as far back with an opening mouth as the skin does, which would come through it."""
+    k = mouth(p)["mouth"] * 0.86
+    return {"head": 1 - k, "mouth": k}
+
+
+# What the mouth and the nose look like from the side, over the everyday paint: `side_part`.
+CLOSED = ("soft", "still", "uneasy")
+
+
+def seen_from_side(f):
+    """
+    Lips and nose for eyes that look from the side, where the line of the mouth alone would hang in the air: dark and thick in the
+    dip of the outline and thin at its corner, a shade on the underside of the upper lip and one under the lower. The marks that
+    are made for the front are covered with skin, and so is all of the mouth beyond the dip, which would show in bits past the lips.
+    Drawn for somebody who stands on the side where x is above 0; the game mirrors it for the other, and fades all this in as the
+    head turns (`besides` in character.ts).
+    """
+    c, skin = Canvas(), (200, 200, 200)
+    # Bare skin underneath, so that no edge is darker than what it borders on.
+    c.rgb.paste(skin, (0, 0, *SIZE))
+    c.mask.paste(SKIN, (0, 0, *SIZE))
+    closed = f["mouth"] in CLOSED
+    c.lay(c.shape(disc(0, 0.0600, 0.0056, 0.0026)), skin, SKIN)
+    if closed:
+        c.lay(c.shape(disc(0, 0.0313, 0.0062, 0.0018)), skin, SKIN)
+        c.lay(c.shape([(-0.0175, 0.0340), (-0.0012, 0.0340), (-0.0012, 0.0440), (-0.0175, 0.0440)]), skin, SKIN)
+    if f["mouth"] == "uneasy":
+        c.lay(c.shape(disc(0, 0.0364, 0.0132, 0.0040)), skin, SKIN)
+    c.alpha = c.alpha.filter(ImageFilter.GaussianBlur(9))
+    # The wing of the nose.
+    c.lay(c.shape(stroke([(0.0034, 0.0603), (0.0056, 0.0607), (0.0066, 0.0624)], [0.0002, 0.0009, 0.0002])), (104, 104, 104), SKIN)
+    if not closed:
+        return c
+    tip = f.get("smile", 0) if f["mouth"] == "soft" else -0.0018 if f["mouth"] == "uneasy" else 0.0008
+    wide = 0.0112 * f.get("wide", 1)
+    way = [(0, 0.0376), (wide * 0.5, 0.0377 + tip * 0.28), (wide * 1.02, 0.0379 + tip * 0.95)]
+    c.lay(c.shape(np.vstack([spline(way, 30), spline([(wide * 0.86, 0.0386 + tip * 0.8), (wide * 0.45, 0.0412), (0, 0.0436)], 30)])), (166, 166, 166), SKIN, 0.85)
+    c.lay(c.shape(spline([(0, 0.0326), (0.0050, 0.0325), (0.0088, 0.0322), (0.0052, 0.0300), (0, 0.0292)], 40)), (166, 166, 166), SKIN, 0.85)
+    c.lay(c.shape(stroke(way, [0.0022, 0.0013, 0.0003])), "#6a2322")
+    return c
+
+
+def side_part(look, mood=None):
+    """The paint over somebody's mouth and nose that only shows from the side."""
+    part = Part(Atlas(264, 264))
+    patch = part.atlas.patch(256, 256)
+    f = {**FACES[look], **(MOODS[mood] if mood else {}), **FACES[look].get(mood, {})}
+    c = seen_from_side(f)
+    across, low, high = 0.018, 0.0270, 0.0645
+    box = [round(v) for v in (*c.px([(-across, high)])[0], *c.px([(across, low)])[0])]
+    patch.rgb, patch.mask, patch.alpha = (i.crop(box).resize((256, 256), Image.Resampling.LANCZOS) for i in (c.rgb, c.mask, c.alpha))
+    rows = np.array([high, *[h for h in MOUTH if low < h < high][::-1], low])
+    xx, hh = np.meshgrid(np.linspace(-across, across, 25), rows)
+    # In the middle it lies on the skin, or it would stand out beyond the outline.
+    p = np.stack([xx, hh + CHIN, front_of_face(xx, hh) + 0.0003 + 0.0009 * smooth(0.001, 0.007, np.abs(xx))], -1)
+    part.grid(p, patch, painted, away=(0, CHIN + 0.09, -0.2), vs=(high - rows) / (high - low), normals=round_face)
+    return part
 
 
 def spread(n, low, high, dense):
@@ -687,11 +794,11 @@ def spread(n, low, high, dense):
     return np.interp(np.linspace(0, share[-1], n), share, x)
 
 
-def squeezed(image, across, down):
+def squeezed(image, across, down, out=OUT):
     """The large picture on the small one, whose columns and rows are not equally wide: the average of what falls on each pixel."""
     a = np.asarray(image, np.float64)
     a = a.reshape(*a.shape[:2], -1)
-    for axis, nodes, n in ((1, across, OUT[0]), (0, down, OUT[1])):
+    for axis, nodes, n in ((1, across, out[0]), (0, down, out[1])):
         edges = np.interp(np.linspace(0, len(nodes) - 1, n + 1), np.arange(len(nodes)), nodes)
         total = np.concatenate([np.zeros_like(a.take([0], axis)), np.cumsum(a, axis)], axis)
         i = np.clip(np.floor(edges).astype(int), 0, a.shape[axis] - 1)
@@ -703,20 +810,60 @@ def squeezed(image, across, down):
     return Image.fromarray(out[..., 0] if out.shape[-1] == 1 else out)
 
 
-def face_part(look, shut=False, net=(57, 45), mood=None):
-    part = Part(Atlas(1024, 1024))
-    patch = part.atlas.patch(*OUT)
+NEAR = (1400, 1197)  # the picture of a face for close-ups
+
+
+def iris_part(look):
+    """The iris of somebody whose eyes move, as large as its picture; the faces of the same file draw it (`gaze` in cel.ts)."""
+    e = EYES[FACES[look]["eyes"]]
+    c, r = Canvas(), 0.052
+    _, _, rx, ry = e["iris"]
+    # Drawn as if it were the iris of her left eye, large, in the middle of the picture.
+    k, tall = r / rx, r / ry
+    shape = lambda pts: c.shape([(a * k, LOW + H / 2 + b * tall) for a, b in pts])
+    oval = lambda dx, dy, a, b: shape(disc(dx, dy, a, b, 90))
+    iris(c, e, shape, oval(0, 0, rx, ry), oval, (0, 0), (rx, ry), 1, 1, True)
+    half = r * IRIS * PX
+    box = [round(v) for v in (SIZE[0] / 2 - half, SIZE[1] / 2 - half, SIZE[0] / 2 + half, SIZE[1] / 2 + half)]
+    part = Part(Atlas(264, 264))
+    patch = part.atlas.patch(256, 256)
+    patch.rgb, patch.mask, patch.alpha = (i.crop(box).resize((256, 256), Image.Resampling.LANCZOS) for i in (c.rgb, c.mask, c.alpha))
+    at = np.array([[[0.01 * i, CHIN + 0.09 + 0.01 * j, 0.0] for i in range(2)] for j in range(2)])
+    part.grid(at, patch, "head", away=(0, CHIN + 0.09, -0.2))
+    return part
+
+
+IRIS = 1.06  # how much of its picture the iris leaves free round itself (`gaze` in cel.ts)
+
+
+def face_part(look, shut=False, net=(57, 45), mood=None, close=False):
+    size = NEAR if close else OUT
+    part = Part(Atlas(1408, 1408) if close else Atlas(1024, 1024))
+    patch = part.atlas.patch(*size)
     # The eyes and the mouth get more of the picture than the cheeks and the brow.
     near = lambda v, a, b, soft: 1 / (1 + np.exp(-(v - a) / soft)) / (1 + np.exp((v - b) / soft))
     x = spread(net[0], -W / 2, W / 2, lambda v: 0.6 + near(np.abs(v), 0.011, 0.068, 0.002))
     h = spread(net[1], LOW, LOW + H, lambda v: 0.5 + 1.2 * near(v, 0.070, 0.121, 0.002) + 0.5 * near(v, 0.028, 0.044, 0.002))[::-1]
-    patch.rgb, patch.mask, patch.alpha = (squeezed(i, (x + W / 2) * PX, (LOW + H - h) * PX) for i in paint(look, shut, mood))
+    c = paint(look, shut, mood, close, close and deep(look))
+    small = lambda i: squeezed(i, (x + W / 2) * PX, (LOW + H - h) * PX, size)
+    patch.rgb, patch.mask, patch.alpha = small(c.rgb), small(c.mask), small(c.alpha)
+    if c.gaze:
+        # The same places in the picture: from its left and its top, as shares of the whole.
+        edge, whole = part.atlas.gap // 2, part.atlas.size
+        across = lambda v: (edge + np.interp(v, x, np.linspace(0, 1, len(x))) * size[0]) / whole
+        down = lambda v: (edge + (1 - np.interp(v, h[::-1], np.linspace(0, 1, len(h)))) * size[1]) / whole
+        eyes = [[across(a), down(b), (across(a + p) - across(a - p)) / 2, (down(b - q) - down(b + q)) / 2, pupil, m] for a, b, p, q, pupil, m in c.gaze.eyes]
+        lids = Image.new("RGB", (whole, whole))
+        lids.paste(small(Image.merge("RGB", (c.gaze.open, c.gaze.cast, c.gaze.lights))), (edge, edge))
+        part.gaze = (lids.resize((whole // 2,) * 2, Image.Resampling.BOX), [[round(float(v), 5) for v in eye] for eye in eyes])
     # The colour runs on under the clear parts, so the edges stay clean.
     # At the mouth it has the same rows as the skin under it, so that the drawn lips lie on the shaped ones.
     rows = np.sort(np.concatenate([h[(h < MOUTH[0] - 0.0015) | (h > MOUTH[-1] + 0.0015)], MOUTH]))[::-1]
     xx, hh = np.meshgrid(x, rows)
     z = front_of_face(xx, hh)
     p = np.stack([xx, hh + CHIN, z + 0.0009], -1)
-    part.grid(p, patch, "head", away=(0, CHIN + 0.09, -0.2), vs=np.interp(-rows, -h, np.linspace(0, 1, len(h))))
+    f = {**FACES[look], **(MOODS[mood] if mood else {}), **FACES[look].get(mood, {})}
+    part.opens = OPENS.get(f["mouth"], 0)
+    part.grid(p, patch, painted, away=(0, CHIN + 0.09, -0.2), vs=np.interp(-rows, -h, np.linspace(0, 1, len(h))))
     # Past the side of the head there is nothing to paint on.
     return part
