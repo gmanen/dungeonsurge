@@ -7,19 +7,21 @@ right with horn toggles; fat knitted cuffs, a girdle as wide as a hand, iron on 
 import math
 
 import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
 
-from body import CHIN, HEAD_Z, angles, boot_point, head_point, on_torso, ring, sleeve, trunk, leg
+import relief
+from body import CHIN, HEAD_Z, boot_point, head_point, on_torso, ring, sleeve, trunk, leg
 from drawn import pen, tone, under, wedge
+from heads import head
 from hair import Hair, scalp
-from mesh import TAU, curve, smooth, unit
-from outfits import D, LEATHER_DARK, Suit, boots, gloves, legs, stitches, weave
+from mesh import curve, smooth
+from outfits import D, Suit, boots, gloves, legs, stitches, weave
 
 FELT, FELT_DARK, THREAD, BAND = "#3c4a6e", "#28314f", "#28314f", "#c2b292"
 KNIT, KNIT_DARK, HIDE, EDGE = "#7f838c", "#565a66", "#6b4834", "#432e25"
 GLOVE, TROUSERS, BOOT, IRON, HORN = "#54402f", "#453c39", "#57402f", "#8d99a3", "#cdbb95"
-SHADE, INK = (0.68, 0.66, 0.80), (0.42, 0.40, 0.54)
-KNIT_SHADE, KNIT_INK = (0.76, 0.74, 0.82), (0.50, 0.48, 0.56)
-BAND_SHADE = (0.76, 0.70, 0.74)
+SHADE = (0.68, 0.66, 0.80)
+KNIT_SHADE = (0.76, 0.74, 0.82)
 BELT = 1.030
 LEG, UP = 0.945, -0.95 * 0.055
 
@@ -36,20 +38,17 @@ def _wide(y):
 
 def build(p, worn=False):
     p = np.asarray(p, float) * 1.0
+    if not worn:
+        p = head(p, "broad")
     y = p[..., 1].copy()
     p *= _wide(y)
     if not worn:
-        low = np.clip(1 - (y - 1.452) / 0.070, 0, 1)
-        ahead = smooth(0.05, 0.075, p[..., 2]) * (y > 1.447)
-        g = lambda h0, sx, sh: np.exp(-((p[..., 0] / sx) ** 2) - ((y - 1.452 - h0) / sh) ** 2)
-        p[..., 0] *= 1 + (0.16 * np.exp(-(((y - 1.470) / 0.016) ** 2)) - 0.06 * low * smooth(0.10, 0.02, np.abs(y - 1.50))) * smooth(-0.03, 0.04, p[..., 2]) * (y > 1.4465)
-        p[..., 2] += ahead * (0.0030 * g(0.066, 0.010, 0.010) + 0.0016 * g(0.078, 0.008, 0.010))
         p[..., 0] *= 1 + 0.22 * smooth(1.36, 1.40, y) * smooth(1.462, 1.448, y)
     p[..., 1] = np.where(y < 0.95, y * LEG, y + UP)
     return p
 
 
-hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.196, 0.196, 0.192, 0.168, 0.140, 0.112, 0.108, 0.07, 0.035, 0.026])
+hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.170, 0.176, 0.176, 0.160, 0.138, 0.112, 0.108, 0.07, 0.035, 0.026])
 
 
 def bare(entry):
@@ -83,6 +82,18 @@ def quilt(p, across, down, box=(0, 0, 1, 1), width=3.0):
     return p
 
 
+def sleeve_quilt(p):
+    """The same quilting round the top of a sleeve only."""
+    q = Image.new("L", (p.w, p.h), 0)
+    pen_ = ImageDraw.Draw(q)
+    for i in range(-5, 20):
+        for lean in (1, -1):
+            pen_.line([(i / 14 * p.w, 0.05 * p.h), ((i + lean * 5) / 14 * p.w, 0.27 * p.h)], fill=255, width=3)
+    k = np.asarray(q.filter(ImageFilter.GaussianBlur(1.4)), np.float32) / 255
+    p.emboss(lambda u, v: -1.8 * k)
+    p.shade(1 - 0.40 * np.clip(k * 1.2, 0, 1))
+
+
 FRONT = -19  # where the coat closes, towards his right
 
 
@@ -95,10 +106,10 @@ def coat(s):
     p = s.patch(1100, 460, FELT)
     weave(p, 7, 0.022)
     tone(p, [wedge(0.37, 0.98, 0.31, 0.44, 0.05), wedge(0.66, 0.98, 0.72, 0.48, 0.055), wedge(0.09, 0.98, 0.13, 0.45, 0.05), wedge(0.90, 0.98, 0.86, 0.5, 0.045), [(0, 0.36), (1, 0.36), (1, 0.42), (0, 0.42)]], SHADE)
-    pen(p, [[(0.375, 0.98), (0.36, 0.78), (0.315, 0.55)], [(0.66, 0.98), (0.675, 0.8), (0.715, 0.6)], [(0.5 + 0.02, 0.98), (0.53, 0.86), (0.56, 0.76)]], 7, INK)
+    relief.creased(p, [[(0.375, 0.98), (0.36, 0.78), (0.315, 0.55)], [(0.66, 0.98), (0.675, 0.8), (0.715, 0.6)], [(0.5 + 0.02, 0.98), (0.53, 0.86), (0.56, 0.76)]], 9, 1.1, 0.66)
     u = 0.5 + FRONT / 360
     p.rect(u, 0.3, 1, 0.3, FELT)
-    pen(p, [[(u, 0.0), (u + 0.002, 0.5), (u, 1.0)]], 10, INK)
+    relief.creased(p, [[(u, 0.0), (u + 0.002, 0.5), (u, 1.0)]], 12, 1.1, 0.66)
     stitches(p, [(u + 0.016, 0.38), (u + 0.018, 0.7), (u + 0.016, 0.99)], THREAD, 0.0030, 14)
     hi = lambda a: 1.402 - 0.012 * np.exp(-((a / 30) ** 2))
     s.wrap(BELT - 0.02, hi, bulge, p, rows=20, cols=61)
@@ -106,7 +117,7 @@ def coat(s):
     y = s.patch(1200, 200, FELT)
     weave(y, 9, 0.02)
     tone(y, [[(0, 0.72), (0.25, 0.80), (0.5, 0.70), (0.75, 0.80), (1, 0.72), (1, 1), (0, 1)]], SHADE)
-    quilt(y, 44, 5)
+    relief.quilted(y, 44, 5, 0.52)
     y.rect(0, 0.90, 1, 1, FELT_DARK)
     low = lambda a: 1.272 + 0.026 * smooth(60, 100, np.abs(a)) - 0.016 * smooth(120, 180, np.abs(a))
     s.wrap(low, lambda a: 1.408 - 0.010 * np.exp(-((a / 30) ** 2)), lambda a, t: bulge(a, t * 0.36) + 0.010 + 0.004 * np.sin(np.pi * t), y, rows=9, cols=61, span=(FRONT, FRONT + 360), thick=0.008, lining=s.plain(FELT_DARK), uv=(0, 0, 1, 1))
@@ -141,13 +152,16 @@ def flap(s, lo, hi, long, off, seed, folds=()):
     p = s.patch(w, 400, FELT)
     weave(p, seed, 0.022)
     p.rect(0, 0.775, 1, 0.905, BAND)
+    p.emboss(lambda u, v: 1.7 * smooth(0.770, 0.780, v) * smooth(0.910, 0.900, v))
+    if lo > -100:  # where the hammer hangs against the coat it wore through
+        relief.mended(p, [(0.60, 0.36), (0.695, 0.34), (0.70, 0.60), (0.61, 0.61)], FELT_DARK, BAND, 0.85)
     f01 = [(f + 1) / 2 for f in folds]
     k = 360 / (hi - lo)
     tone(p, [wedge(f + 0.006 * k, 0.03, f + 0.012 * k, 1.0, 0.030 * k) for f in f01] + [under(0.13, 0.012, 3)], SHADE)
-    pen(p, [[(f, 0.04), (f + 0.002 * k, 0.5), (f, 0.97)] for f in f01], 8, INK)
-    pen(p, [[(0, 0.775), (0.5, 0.775), (1, 0.775)], [(0, 0.905), (0.5, 0.905), (1, 0.905)]], 5, INK)
+    relief.creased(p, [[(f, 0.04), (f + 0.002 * k, 0.5), (f, 0.97)] for f in f01], 10, 1.1, 0.66)
+    relief.creased(p, [[(0, 0.775), (0.5, 0.775), (1, 0.775)], [(0, 0.905), (0.5, 0.905), (1, 0.905)]], 7, 1.1, 0.66)
     edge = 0.010 * k
-    pen(p, [[(edge, 0.03), (edge, 0.5), (edge, 0.99)], [(1 - edge, 0.03), (1 - edge, 0.5), (1 - edge, 0.99)]], 5, INK)
+    relief.creased(p, [[(edge, 0.03), (edge, 0.5), (edge, 0.99)], [(1 - edge, 0.03), (1 - edge, 0.5), (1 - edge, 0.99)]], 7, 1.1, 0.66)
     s.part.sheet(q, 0.010, p, coat_weights(s), away=np.stack([t * 0, q[..., 1].mean(1), t * 0], 1), lining_patch=s.plain(FELT_DARK))
 
 
@@ -159,10 +173,7 @@ def skirts(s):
 
 def ribs(p, n, k=1.0):
     """Knitted in ribs."""
-    for i in range(n):
-        u = (i + 0.5) / n
-        tone(p, [[(u + 0.16 / n, 0), (u + 0.5 / n, 0), (u + 0.5 / n, 1), (u + 0.16 / n, 1)]], KNIT_SHADE)
-        pen(p, [[(u + 0.5 / n, 0.0), (u + 0.5 / n, 0.5), (u + 0.5 / n, 1.0)]], 5, KNIT_INK)
+    relief.ribbed(p, n, down=9)
     return p
 
 
@@ -170,10 +181,10 @@ def arms(s):
     m = s.part.mark()
     p = s.patch(460, 520, FELT)
     weave(p, 24, 0.018)
-    quilt(p, 14, 5, (0, 0.05, 1, 0.27))
+    sleeve_quilt(p)
     p.rect(0, 0.262, 1, 0.292, FELT_DARK)
     tone(p, [wedge(0.32, 0.99, 0.26, 0.62, 0.12), wedge(0.68, 0.99, 0.74, 0.66, 0.13), [(0, 0.292), (1, 0.292), (1, 0.33), (0, 0.33)]], SHADE)
-    pen(p, [[(0.30, 0.99), (0.28, 0.82), (0.24, 0.66)], [(0.70, 0.98), (0.72, 0.84), (0.77, 0.70)], [(0.28, 0.58), (0.48, 0.63), (0.70, 0.57)], [(0.34, 0.68), (0.50, 0.72), (0.66, 0.67)]], 7, INK)
+    relief.creased(p, [[(0.30, 0.99), (0.28, 0.82), (0.24, 0.66)], [(0.70, 0.98), (0.72, 0.84), (0.77, 0.70)], [(0.28, 0.58), (0.48, 0.63), (0.70, 0.57)], [(0.34, 0.68), (0.50, 0.72), (0.66, 0.67)]], 9, 1.1, 0.66)
     x = np.concatenate([np.linspace(0.146, 0.345, 9), np.linspace(0.365, 0.555, 9)])
     off = np.interp(x, [0.146, 0.19, 0.24, 0.30, 0.45, 0.52, 0.555], [0.018, 0.027, 0.032, 0.034, 0.038, 0.034, 0.024])
     sleeve(s.part, x, off, p, push=lambda a, xx: 0.0045 * np.cos(5 * a + 1) * smooth(0.34, 0.46, xx), drop=0.010 * smooth(0.30, 0.45, x))
@@ -189,7 +200,7 @@ def collar(s):
     """Stands up to the beard, open before, quilted outside."""
     p = s.patch(900, 150, FELT)
     weave(p, 31, 0.02)
-    quilt(p, 34, 5)
+    relief.quilted(p, 34, 5, 0.52)
     p.rect(0, 0, 1, 0.10, FELT_DARK)
     tone(p, [[(0, 0.74), (0.5, 0.66), (1, 0.74), (1, 1), (0, 1)]], SHADE)
     s.collar(p, lo=1.372, hi=1.462, r0=0.098, r1=0.092, gap=24, thick=0.010, flare=0.020, point=-0.020, lining=s.plain(FELT_DARK))
@@ -204,10 +215,8 @@ def collar(s):
 def girdle(s):
     b = s.patch(1100, 130, HIDE)
     b.shade(lambda u, v: 1.08 - 0.2 * v)
-    for v in (0.0, 0.92):
-        b.rect(0, v, 1, v + 0.08, EDGE)
-    for v in (0.17, 0.83):
-        stitches(b, [(0, v), (0.5, v), (1, v)], HORN, 0.0028, 90)
+    relief.tooled(b, HORN, 0.09, 90)
+    relief.creased(b, [[(0.30, 0.30), (0.32, 0.55), (0.31, 0.78)], [(0.70, 0.26), (0.68, 0.5), (0.69, 0.74)]], 8, 1.2, 0.7)
     s.belt(BELT + 0.004, 0.098, 0.012, 0.050, b)
     iron = s.plain(IRON, "metal")
     # Two straps with two buckles close it, a little to his left.
@@ -231,9 +240,8 @@ def lower(s):
     boots(s, BOOT, top=0.36, wide=0.012, sole="#2c1f1c", rows=18, cuff=HIDE, cuff_drop=0.055)
     m = s.part.mark()
     iron = s.patch(260, 120, IRON)
-    iron.shade(lambda u, v: 1.10 - 0.34 * v)
+    relief.dents(iron, [(0.30, 0.40, 0.05), (0.62, 0.62, 0.06), (0.80, 0.30, 0.04)], 1.2)
     tone(iron, [[(0, 0.6), (0.5, 0.72), (1, 0.6), (1, 1), (0, 1)]], (0.70, 0.70, 0.80))
-    iron.poly([(0.55, 0.20), (0.70, 0.24), (0.68, 0.36), (0.56, 0.32)], "#ffffff")
     a = np.linspace(-62, 62, 17) * D
     y = np.array([0.078, 0.070, 0.056, 0.040, 0.024, 0.012])
     aa, yy = np.meshgrid(a, y)
@@ -283,8 +291,7 @@ def skins(h, bases):
 
 def hair():
     """Cropped close at the sides, a little longer on top and combed back; the beard is the larger half of it."""
-    h = Hair("hair:dorn", 9, round=0.62, ring=0.200).cap(0.007, line=hairline)
-    skins(h, (204, 208, 198, 190))
+    h = Hair("hair:dorn", 9, round=0.34, ring=0.192).cap(0.007, line=hairline).planes((214, 205, 194, 182))
     how = dict(root=0.55, belly=0.42, thick=0.26, cup=0.28, fine=1.5, n=14, sides=8)
     for i, a in enumerate(np.linspace(108, 252, 9)):
         h.blade([(a, 0.130, 0.005), (a, 0.100, 0.010), (a, 0.066, 0.009), (a, 0.034 + 0.008 * (i % 2), 0.010)], 0.026, skin=3, **how)
@@ -305,6 +312,11 @@ def hair():
         h.blade([foot, up, mid, end], w, raw=True, up=[side * 0.6, 1.0, 0.25], skin=skin, **{**how, "belly": 0.40, "n": 18})
     for a, w, skin in ((-150, 0.036, 0), (150, 0.036, 1), (180, 0.038, 2), (-112, 0.036, 1), (112, 0.036, 0)):
         h.blade([(a * 0.75, 0.2366, 0.006), (a, 0.226, 0.018), (a, 0.198, 0.020), (a, 0.158, 0.017)], w, skin=skin, **how)
+    # Two locks that the comb does not hold, over the brow.
+    loose = {**how, "n": 18, "thick": 0.34, "root": 0.4}
+    h.blade([(24, 0.214, 0.014), (18, 0.206, 0.034), (22, 0.176, 0.034), (33, 0.142, 0.026)], 0.0150, skin=1, **loose)
+    h.blade([(-6, 0.216, 0.014), (2, 0.206, 0.036), (7, 0.180, 0.034), (4, 0.152, 0.027)], 0.0105, skin=2, **loose)
+    h.wisps([(-48, 0.022), (-32, 0.018), (-16, 0.016), (44, 0.020)], hairline, lean=5)
     beard(h)
     return h
 

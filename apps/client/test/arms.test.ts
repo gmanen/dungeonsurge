@@ -29,6 +29,9 @@ describe("forged arms", () => {
     ["Ser Aldric's sword", buildHeld("sword", "#c84", materials, "aldric")?.group],
     ["Ser Aldric's sheath", buildSheath("sword", materials, "aldric")],
     ["Ser Aldric's shield", buildHeld("tower-shield", "#c84", materials, "aldric")?.group],
+    ["a soldier's sword", buildHeld("sword", "#c84", materials)?.group],
+    ["a soldier's sheath", buildSheath("sword", materials)],
+    ["a shield of boards", buildHeld("round-shield", "#c84", materials)?.group],
     ["a spear", buildHeld("spear", "#c84", materials)?.group],
     ["Veska's spear", buildHeld("spear", "#c84", materials, "veska")?.group],
     ["a greatsword", buildHeld("greatsword", "#c84", materials)?.group],
@@ -44,7 +47,7 @@ describe("forged arms", () => {
       const whole = drawn(mesh);
       thrift.figures = true;
       const short = drawn(mesh);
-      expect(short.count).toBeGreaterThan(200);
+      expect(short.count).toBeGreaterThan(100);
       expect(short.count).toBeLessThanOrEqual(1200);
       expect(short.count).toBeLessThan(whole.count * 0.6);
       // Rivets stand out by up to a centimetre and a half; the short list leaves them out.

@@ -167,6 +167,14 @@ EYES["round"] = {
     "brow": ([(-200, 250), (-78, 288), (86, 290), (268, 232)], [16, 28, 22, 3]),
     "flicks": [[(232, 118), (288, 128), (326, 154)]],
 }
+# A man who squints a little into the wind: the lid low and straight, the brow close over it.
+EYES["fierce"] = {**EYES["bold"], "size": 0.0240, "tall": 1.08, "brow": ([(-296, 176), (-130, 198), (100, 232), (336, 196)], [40, 74, 60, 5]), "fold": ([(-150, 134), (-50, 152), (80, 156), (228, 134)], [2, 9, 9, 2])}
+# Tired and patient, under heavy brows that hang at the ends.
+EYES["weary"] = {**EYES["knight"], "size": 0.0236, "tall": 1.06, "brow": ([(-280, 190), (-120, 222), (96, 224), (306, 158)], [54, 84, 66, 8])}
+# Open and bright: she looks at people.
+EYES["sunny"] = {**EYES["warm"], "size": 0.0262, "tall": 1.22, "brow": ([(-232, 236), (-96, 272), (92, 276), (296, 222)], [22, 36, 28, 3])}
+# The lid half down, long lashes: awake, but in no hurry to show it.
+EYES["drowsy"] = {**EYES["cool"], "size": 0.0262, "tall": 1.12, "lash": [(-268, 0), (-206, 66), (-112, 108), (6, 124), (142, 126), (264, 106), (392, 58), (256, 26), (134, 50), (4, 52), (-112, 34), (-202, 8)], "brow": ([(-252, 208), (-108, 236), (94, 244), (300, 196)], [18, 30, 23, 3]), "flicks": [[(262, 92), (320, 90), (368, 106)], [(236, 70), (300, 62), (340, 70)]]}
 # What a face can show besides its everyday look. `lid`: how far the upper lid comes down, `rise` the lower one up;
 # `brows` as in FACES; `squeeze`: which eye is pressed shut, 1 her left, -1 her right.
 MOODS = {
@@ -186,13 +194,13 @@ FACES = {
     "wren": dict(x=0.0390, y=0.0935, eyes="keen", mouth="calm", smile=0.0020, wide=1.5, nose="drawn", brows=(20, 26, 8), blush=0.14, freckles=True),
     "pim": dict(x=0.0394, y=0.0930, eyes="wide", mouth="still", nose="drawn", brows=(28, 26, 6), smirk=0.0050, wide=1.6, blush=0.16),
     "orwen": dict(x=0.0384, y=0.0945, eyes="keen", mouth="still", nose="drawn", brows=(6, 30, 10), smirk=0.0046, wide=1.6, blush=0.0),
-    "elin": dict(x=0.0388, y=0.0935, eyes="gentle", mouth="calm", smile=0.0026, wide=1.6, nose="drawn", brows=(10, 16, 12), blush=0.24),
-    "isolde": dict(x=0.0382, y=0.0945, eyes="sleepy", mouth="still", nose="drawn", brows=(16, 24, 2), smirk=0.0006, wide=1.1, blush=0.06),
+    "elin": dict(x=0.0382, y=0.0935, eyes="sunny", mouth="soft", smile=0.0040, wide=1.28, rise=9, nose="drawn", brows=(6, 14, 14), blush=0.22),
+    "isolde": dict(x=0.0378, y=0.0935, eyes="drowsy", mouth="still", nose="drawn", brows=(10, 14, 2), smirk=0.0004, wide=1.05, blush=0.05),
     "quill": dict(x=0.0388, y=0.0925, eyes="round", mouth="soft", smile=0.0034, wide=1.15, rise=8, nose="drawn", brows=(26, 34, 26), blush=0.30, freckles=True),
     "odo": dict(x=0.0384, y=0.0940, eyes="steady", mouth="calm", smile=0.0014, wide=1.5, nose="drawn", brows=(-24, 14, 18), blush=0.0, lines="worn"),
     "finch": dict(x=0.0386, y=0.0945, eyes="keen", mouth="still", nose="drawn", brows=(-6, 26, 14), smirk=0.0036, wide=1.4, blush=0.12),
-    "dorn": dict(x=0.0384, y=0.0945, eyes="steady", mouth="still", nose="drawn", brows=(30, 4, -6), smirk=0.0, wide=1.0, blush=0.0, lines="worn"),
-    "brakk": dict(x=0.0384, y=0.0945, eyes="keen", mouth="still", nose="drawn", brows=(40, -14, -6), smirk=0.0010, wide=1.35, blush=0.0),
+    "dorn": dict(x=0.0376, y=0.0942, eyes="weary", mouth="still", nose="strong", brows=(24, 2, -4), smirk=0.0, wide=1.0, blush=0.0, lines="worn"),
+    "brakk": dict(x=0.0362, y=0.0942, eyes="fierce", mouth="soft", smile=0.0012, wide=1.25, nose="strong", brows=(40, -8, -8), blush=0.0),
     "hale": dict(x=0.0380, y=0.0945, eyes="steady", mouth="still", nose="drawn", brows=(72, -18, -24), smirk=-0.0006, wide=1.45, blush=0.0, lines="worn", hard=True, scar=True),
     "rhosyn": dict(x=0.0382, y=0.0945, eyes="steady", mouth="still", nose="drawn", brows=(36, -4, -14), smirk=-0.0004, wide=1.2, blush=0.0),
     "thessaly": dict(x=0.0385, y=0.0945, eyes="sleepy", mouth="still", nose="drawn", brows=(34, 26, -6), smirk=0.0022, blush=0.1),

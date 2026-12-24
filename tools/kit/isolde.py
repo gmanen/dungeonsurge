@@ -8,19 +8,21 @@ import math
 
 import numpy as np
 
-from body import CHIN, HEAD_Z, angles, hand, on_torso, ring, sleeve, trunk
+import relief
+from body import CHIN, HEAD_Z, boot_point, hand, leg, leg_x, on_torso, ring, sleeve, trunk
 from dorn import skins
-from drawn import pen, tone, under, wedge
+from drawn import tone, under, wedge
+from heads import head
 from hair import Hair, scalp
 from mesh import TAU, curve, smooth, spline, unit
 from outfits import D, Suit, boots, legs, weave
 
 ICE, ICE_DARK, LINING = "#6d889c", "#48607a", "#55648a"
-NAVY, NAVY_DARK, SILVER = "#2f3856", "#20263c", "#a9b2ba"
+NAVY, SILVER = "#2f3856", "#a9b2ba"
 FUR = ("#c4cace", "#b6bec4", "#9ca6ae")
 CRYSTAL, SNOW, SNOW_DARK = "#a6d6e8", "#8c98a4", "#667280"
-SHADE, INK = (0.74, 0.78, 0.86), (0.48, 0.55, 0.66)
-DEEP, NAVY_INK = (0.66, 0.66, 0.74), (0.45, 0.45, 0.56)
+SHADE = (0.74, 0.78, 0.86)
+DEEP = (0.66, 0.66, 0.74)
 WAIST = 1.035
 LEG = 1.050
 UP = 0.95 * (LEG - 1)
@@ -36,19 +38,17 @@ def _wide(y):
 
 def build(p, worn=False):
     p = np.asarray(p, float) * 1.0
+    if not worn:
+        p = head(p, "woman")
     y = p[..., 1].copy()
     p *= _wide(y)
     if not worn:
-        # Narrow below the cheekbones, a small chin a little longer than the others'.
-        low = np.clip(1 - (y - 1.452) / 0.064, 0, 1)
-        p[..., 0] *= 1 - 0.09 * low * smooth(0.10, 0.02, np.abs(y - 1.495)) * smooth(-0.03, 0.04, p[..., 2]) * (y > 1.4465)
         p[..., 0] *= 1 - 0.06 * smooth(1.36, 1.40, y) * smooth(1.462, 1.448, y)
-        y = y - 0.0045 * smooth(1.512, 1.456, y) * smooth(1.440, 1.450, y) * smooth(-0.02, 0.05, p[..., 2])
     p[..., 1] = np.where(y < 0.95, y * LEG, y + UP)
     return p
 
 
-hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.196, 0.196, 0.190, 0.168, 0.142, 0.118, 0.110, 0.07, 0.035, 0.028])
+hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.170, 0.170, 0.165, 0.150, 0.133, 0.116, 0.108, 0.07, 0.035, 0.028])
 
 
 def bare(entry):
@@ -56,7 +56,7 @@ def bare(entry):
     p, *_, faces, _ = entry.mesh
     a = np.degrees(np.abs(np.arctan2(p[:, 0], p[:, 2] - HEAD_Z)))
     h = p[:, 1] - CHIN
-    hidden = (h > hairline(a) + 0.020) | (p[:, 1] < 1.38)
+    hidden = (h > hairline(a) + 0.020) | (p[:, 1] < 1.425)
     mesh = list(entry.mesh)
     mesh[-2] = faces[~hidden[faces].all(1)]
     entry.mesh = tuple(mesh)
@@ -69,12 +69,13 @@ def tunic(s):
     p = s.patch(800, 460, NAVY)
     weave(p, 7, 0.022)
     tone(p, [wedge(0.42, 0.95, 0.40, 0.45, 0.05), wedge(0.58, 0.95, 0.60, 0.45, 0.05), wedge(0.5, 0.78, 0.5, 0.50, 0.03)], DEEP)
-    pen(p, [[(0.42, 0.95), (0.415, 0.75), (0.40, 0.55)], [(0.58, 0.95), (0.585, 0.75), (0.60, 0.55)], [(0.5, 0.02), (0.502, 0.4), (0.5, 0.74)]], 6, NAVY_INK)
+    relief.creased(p, [[(0.42, 0.95), (0.415, 0.75), (0.40, 0.55)], [(0.58, 0.95), (0.585, 0.75), (0.60, 0.55)], [(0.5, 0.02), (0.502, 0.4), (0.5, 0.74)]], 8, 1.1, 0.66)
     p.line([(0.5 + 0.012, 0.0), (0.514, 0.4), (0.512, 0.76)], 0.005, SILVER)
+    relief.engraved(p, [[(0.488, 0.0), (0.489, 0.4), (0.488, 0.76)], [(0.536, 0.0), (0.537, 0.4), (0.536, 0.76)]], 0.004, 1.2, 0.75)
     s.wrap(0.915, 1.412, lambda a, t: 0.008 + 0.010 * smooth(0.80, 1, t), p, rows=20, cols=49)
     c = s.patch(300, 90, NAVY)
     c.rect(0, 0, 1, 0.10, SILVER)
-    s.collar(c, 1.385, 1.448, 0.056, 0.058, gap=0, thick=0.005)
+    s.collar(c, 1.370, 1.448, 0.060, 0.058, gap=0, thick=0.005)
     s.belt(WAIST, 0.030, 0.006, 0.014, s.plain(SILVER, "metal"))
     at, f = on_torso(0, WAIST, 0.026)
     s.buckle(at, f, 0.018, 0.019, s.plain(SNOW, "metal"), trunk, 0.0036)
@@ -88,7 +89,7 @@ def coat(s):
     p = s.patch(900, 460, ICE)
     weave(p, 21, 0.016)
     tone(p, [wedge(0.24, 0.45, 0.20, 1.0, 0.05), wedge(0.76, 0.45, 0.80, 1.0, 0.05), wedge(0.5, 0.35, 0.5, 1.0, 0.05, 0.02)], SHADE)
-    pen(p, [[(0.23, 0.55), (0.21, 0.8), (0.215, 1)], [(0.77, 0.55), (0.79, 0.8), (0.785, 1)], [(0.5, 0.05), (0.503, 0.5), (0.5, 1)]], 6, INK)
+    relief.creased(p, [[(0.23, 0.55), (0.21, 0.8), (0.215, 1)], [(0.77, 0.55), (0.79, 0.8), (0.785, 1)], [(0.5, 0.05), (0.503, 0.5), (0.5, 1)]], 8, 1.1, 0.66)
     p.rect(0, 0, 0.022, 1, ICE_DARK).rect(0.978, 0, 1, 1, ICE_DARK)
     s.wrap(WAIST - 0.03, 1.402, lambda a, t: 0.022 + 0.006 * smooth(0.6, 1, t), p, rows=13, cols=45, span=(30, 330), thick=0.007, lining=inside)
     for lo, hi, seed, folds in ((-181, -32, 5, (-0.55, 0.0, 0.50)), (32, 181, 6, (-0.45, 0.08, 0.58))):
@@ -117,12 +118,15 @@ def tail(s, lo, hi, long, seed, folds, inside):
     weave(p, seed, 0.016)
     f01 = [(f + 1) / 2 for f in folds]
     tone(p, [wedge(f + 0.015, 0.03, f + 0.035, 1.0, 0.085) for f in f01] + [under(0.07, 0.010, 3)], SHADE)
-    pen(p, [[(f, 0.04), (f + 0.005, 0.5), (f + 0.02, 0.97)] for f in f01], 8, INK)
+    relief.creased(p, [[(f, 0.04), (f + 0.005, 0.5), (f + 0.02, 0.97)] for f in f01], 10, 1.1, 0.66)
     e = 1 if lo < 0 else 0
     p.poly([(e, 0), (abs(e - 0.035), 0), (abs(e - 0.05), 1), (e, 1)], ICE_DARK)
     p.rect(0, 0.965, 1, 1, ICE_DARK)
+    p.emboss(lambda u, v: 1.5 * smooth(0.960, 0.968, v))
+    if lo > 0:  # torn once, on ice, and drawn together with silver thread
+        relief.mended(p, [(0.50, 0.70), (0.565, 0.69), (0.575, 0.80), (0.51, 0.81)], ICE_DARK, SNOW, 0.6)
     for v, w in ((0.935, 0.0045),):
-        p.line([(0, v), (0.5, v), (1, v)], w, SNOW)
+        relief.sewn(p, lambda q, v=v, w=w: [q.line([((i + 0.15) / 46, v), ((i + 0.85) / 46, v - 0.012)], w, SNOW) for i in range(46)], 1.6, 0.0)
     s.part.sheet(q, 0.008, p, s.low, away=np.stack([t * 0, q[..., 1].mean(1), t * 0], 1), lining_patch=inside)
 
 
@@ -136,7 +140,7 @@ def arms(s):
     p = s.patch(480, 520, ICE)
     weave(p, 24, 0.016)
     tone(p, [wedge(0.32, 0.30, 0.25, 0.70, 0.12), [(0.15, 0.62), (0.5, 0.68), (0.85, 0.61), (0.5, 0.75)], wedge(0.70, 0.55, 0.74, 0.95, 0.10)], SHADE)
-    pen(p, [[(0.22, 0.63), (0.45, 0.68), (0.70, 0.64)], [(0.30, 0.55), (0.42, 0.60), (0.56, 0.60)], [(0.70, 0.6), (0.73, 0.75), (0.75, 0.92)]], 7, INK)
+    relief.creased(p, [[(0.22, 0.63), (0.45, 0.68), (0.70, 0.64)], [(0.30, 0.55), (0.42, 0.60), (0.56, 0.60)], [(0.70, 0.6), (0.73, 0.75), (0.75, 0.92)]], 9, 1.1, 0.66)
     x = np.concatenate([np.linspace(0.148, 0.33, 9), np.linspace(0.35, 0.475, 9)])
     sleeve(s.part, x, np.interp(x, [0.148, 0.24, 0.35, 0.42, 0.475], [0.018, 0.020, 0.018, 0.024, 0.028]), p, push=lambda a, xx: 0.0035 * np.sin(xx * 70 + 2 * np.cos(a)) * smooth(0.26, 0.34, xx) * smooth(0.46, 0.42, xx))
     c = s.patch(420, 130, SNOW)
@@ -209,6 +213,13 @@ def fox(s):
 def lower(s):
     legs(s, NAVY, puff=0.004, low=0.16)
     boots(s, SNOW, top=0.470, wide=0.002, sole="#4a5260", rows=20, cuff=SNOW_DARK, cuff_drop=0.030)
+    # A strap over each ankle, buckled outside.
+    m = s.part.mark()
+    b = np.linspace(-math.pi, math.pi, 33)
+    y = 0.165 + 0.016 * np.cos(b)
+    q = np.array([boot_point(a, h, 0.0085) for a, h in zip(b, y)])
+    s.band(q, np.stack([q[:, 0] - leg_x(y), y * 0, q[:, 2]], 1), 0.013, 0.004, s.plain(NAVY), leg)
+    s.part.mirror(m)
 
 
 def outfit():
@@ -224,10 +235,22 @@ def outfit():
     return Entry(s.name, s.part, ["main", "trim", "skin"], s.bones, s.springs)
 
 
+def past_jaw(h, points, width, **how):
+    """A lock that hangs past the cheek and the jaw in one line. Its points are put where they have to be before her
+    head is given its shape, so that the narrow jaw does not pull a kink into it."""
+    h.blade(head(np.array(points), "woman"), width, raw=True, **how)
+    chunk = h.part.chunks[-1]
+    aim = chunk[0]
+    p = aim * 1.0
+    for _ in range(60):
+        p = p + 0.6 * (aim - head(p, "woman"))
+    assert np.abs(head(p, "woman") - aim).max() < 0.002
+    chunk[0] = p
+
+
 def hair():
     """Parted in the middle of nowhere special and simply left to grow: straight, heavy, to the small of her back."""
-    h = Hair("hair:isolde", 9, round=0.62, ring=0.198).cap(0.007, line=hairline)
-    skins(h, (204, 208, 198, 188))
+    h = Hair("hair:isolde", 9, round=0.36, ring=0.186).cap(0.007, line=hairline).planes((212, 204, 194, 180))
     how = dict(root=0.45, belly=0.40, thick=0.26, cup=0.26, fine=2.2, sides=8)
     # Three chains behind, so that it follows her in one sheet, not strand by strand.
     fall = lambda x: np.array([[x * 0.55, CHIN + 0.080, -0.128], [x * 0.85, 1.440, -0.172], [x, 1.330, -0.196], [x * 1.05, 1.200, -0.196], [x * 1.08, 1.080, -0.198], [x * 1.05, 0.965, -0.206]])
@@ -271,10 +294,10 @@ def hair():
             h.blade(pts, w, raw=True, weights=weights, skin=skin, n=30, **how)
     # Two long locks before the ears, down over the fur; the one on her right is the longer.
     for m, end, w in ((-1, 1.130, 0.021), (1, 1.215, 0.019)):
-        way = np.array([[m * 0.094, CHIN + 0.060, 0.040], [m * 0.100, 1.440, 0.062], [m * 0.108, 1.360, 0.098], [m * 0.106, 1.270, 0.112], [m * 0.102, end, 0.106]])
+        way = np.array([[m * 0.094, CHIN + 0.050, 0.048], [m * 0.099, 1.440, 0.068], [m * 0.104, 1.360, 0.092], [m * 0.106, 1.270, 0.108], [m * 0.102, end, 0.106]])
         near = h.chain("fore" + ("L" if m > 0 else "R"), way, stiff=3.0, gravity=1.1, drag=0.6, radius=0.02)
-        h.blade([scalp(m * 30, 0.226, 0.006), scalp(m * 56, 0.180, 0.026), scalp(m * 66, 0.120, 0.028), *way], w, raw=True, weights=near, skin=1 if m > 0 else 0, n=34, **{**how, "thick": 0.36})
-        h.blade([scalp(m * 40, 0.220, 0.006), scalp(m * 64, 0.170, 0.024), scalp(m * 72, 0.110, 0.030), *(way[:-1] + [m * 0.014, 0, -0.004]), way[-1] + [m * 0.020, 0.050, -0.006]], w * 0.6, raw=True, weights=near, skin=2, n=30, **{**how, "thick": 0.36})
+        past_jaw(h, [scalp(m * 30, 0.226, 0.006), scalp(m * 56, 0.180, 0.026), scalp(m * 66, 0.120, 0.028), *way], w, weights=near, skin=1 if m > 0 else 0, n=34, **{**how, "thick": 0.36})
+        past_jaw(h, [scalp(m * 40, 0.220, 0.006), scalp(m * 64, 0.170, 0.024), scalp(m * 72, 0.110, 0.030), *(way[:-1] + [m * 0.014, 0, -0.004]), way[-1] + [m * 0.020, 0.050, -0.006]], w * 0.6, weights=near, skin=2, n=30, **{**how, "thick": 0.36})
     # Parted a little to her left; it falls to both sides of the brow like a curtain.
     for a_, end, wd, bend, off, skin in ((-56, 0.090, 0.025, -8, 0.022, 1), (-36, 0.118, 0.026, -14, 0.025, 0), (-13, 0.142, 0.022, -14, 0.027, 2), (30, 0.132, 0.023, 14, 0.026, 1), (50, 0.098, 0.026, 10, 0.022, 0)):
         h.blade([(8 + (a_ - 8) * 0.35, 0.222, 0.008), (8 + (a_ - 8) * 0.80, 0.208, 0.026), (a_, 0.176, 0.030), (a_ + bend * 0.8, end + 0.018, 0.027), (a_ + bend * 1.9, end, off)], wd, n=24, root=0.38, belly=0.46, thick=0.24, cup=0.32, skin=skin, fine=1.6)
