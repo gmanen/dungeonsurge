@@ -45,6 +45,7 @@ import { openEditor } from "./editor/screen.ts";
 import { openWardrobe, type WardrobeScreen } from "./wardrobe/screen.ts";
 import "./style.css";
 import "./play.css";
+import "./setup.css";
 
 const message = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
