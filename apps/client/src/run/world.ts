@@ -405,7 +405,8 @@ export function createWorldView(
       }
       for (const { hex, at, radius } of place.holes)
         if (frame.visible.has(hexKey(hex))) stage.shaft(at, radius);
-      for (const hex of pools) {
+      // No drops in a fight: their rings must not be taken for those under people.
+      for (const hex of frame.state.fight ? [] : pools) {
         const { x, y } = hexToPixel(hex, 1);
         if (frame.visible.has(hexKey(hex))) stage.pool([x, y]);
       }
