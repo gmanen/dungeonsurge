@@ -174,7 +174,11 @@ export function createFogField(
                   ? `// Set back, so that only what sticks out all round shows; not into the floor.
               vec4 back = projectionMatrix * vec4(mvPosition.xyz - vec3(0.0, 0.0, min(0.3, max(0.0, vHigh))), 1.0);
               gl_Position.z = back.z / back.w * gl_Position.w;`
-                  : ""
+                  : outline && cel
+                    ? `// A little behind the surface it goes round: between locks of hair that touch it would show as specks.
+              vec4 back = projectionMatrix * vec4(mvPosition.xyz - vec3(0.0, 0.0, min(0.02, max(0.0, vHigh))), 1.0);
+              gl_Position.z = back.z / back.w * gl_Position.w;`
+                    : ""
               }
             }`,
           );

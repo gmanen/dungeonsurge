@@ -897,7 +897,7 @@ export function createStage(): Stage {
       ratio: renderer.getPixelRatio(),
     };
     // Whoever reads or sits by the fire just now still shows their face.
-    const lower = f.holdHeadUp();
+    const unpose = f.poseForPortrait();
     for (const o of hidden) o.visible = false;
     for (const { light } of lamps) light.intensity = 0;
     scene.background = faceGround;
@@ -914,7 +914,7 @@ export function createStage(): Stage {
     renderer.setScissor(0, 0, side, side);
     renderer.setScissorTest(true);
     renderer.render(scene, faceCamera);
-    lower();
+    unpose();
 
     const picture = document.createElement("canvas");
     picture.width = picture.height = size;

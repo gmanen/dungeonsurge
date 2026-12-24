@@ -106,6 +106,8 @@ modelled in Thessaly's style (`tools/kit/brakk.py`).
   down and to the right as the camera sees it, and darkens only pixels that show
   the face (`hairShadow` in `cel.ts`, a stencil). The game and the character
   test each make a renderer: both need `stencil: true`.
+- **The outline lies two hundredths behind the surface** (`shade.ts`). At the same depth it came through between locks
+  that touch, as dark specks from the camera of the game.
 - **Outlines thin out** towards tips and on small parts: the length of `_HULL`
   is the line's width at that point (`tools/kit/mesh.py`).
 - Not built: a face shadow map (rounded normals do) and a painted shade texture.
