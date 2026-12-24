@@ -183,6 +183,8 @@ function dress(
         alphaTest: cut,
         transparent: paint,
         depthWrite: !paint,
+        // Eyes and brows are flat: drawn twice, their shader would be looked up again each time.
+        forceSinglePass: true,
       }),
       { tint, fade, cel },
     );
