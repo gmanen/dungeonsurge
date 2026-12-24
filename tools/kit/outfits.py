@@ -60,6 +60,13 @@ class Suit:
             self.bones[f"{side}Follow{share}"] = (side + "Shoulder", (SHOULDER[0] * m, *SHOULDER[1:]))
         return f"leftFollow{share}"
 
+    def cloth_over(self, share):
+        """Like `follower`, for cloth that lies over a hanging arm: made as it lies there, and moved `share` hundredths
+        of the way that the arm leaves its side."""
+        for side, m in (("left", 1), ("right", -1)):
+            self.bones[f"{side}OverFollow{share}"] = (side + "Shoulder", (SHOULDER[0] * m, *SHOULDER[1:]))
+        return f"leftOverFollow{share}"
+
     def hinges(self, top, half, front, rear, share):
         """Weights for a stiff skirt that hangs from a belt at the height `top`: it turns there, before and behind each
         thigh, `share` hundredths of the way with it. Hung on the thighs themselves it swells, for the hips are lower."""
