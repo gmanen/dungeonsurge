@@ -17,7 +17,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import pack  # noqa: E402
-from shapes import board, book, noise, plane, prism, rivet, rope, shade, strap, turn, worn  # noqa: E402
+from shapes import board, book, noise, plane, prism, rivet, rope, settle, shade, strap, turn, unheld, worn  # noqa: E402
 
 OUT = HERE.parent.parent / "apps/client/public/props"
 
@@ -174,9 +174,10 @@ def crate_3():
     r = np.random.default_rng(9)
     for i in range(7):
         out.append(loose(r.uniform(0.09, 0.17), r.uniform(0.4, 0.66), 0.032, 100 + i,
-                         (0.08 + r.uniform(-0.1, 0.42), 0.1 + i * 0.028, r.uniform(-0.15, 0.5)),
+                         (0.08 + r.uniform(-0.1, 0.42), 0.3 + i * 0.028, r.uniform(-0.15, 0.5)),
                          (math.pi / 2 + r.uniform(-0.22, 0.12), r.uniform(-0.12, 0.12), r.uniform(0, 3)),
                          broken=r.choice([0.0, 0.25, 0.4])))
+        settle(out[-1], out[:-1])
     for i in range(12):
         out.append(rivet((r.uniform(-0.3, 0.6), 0.012, r.uniform(0.2, 0.7)), (r.normal() * 0.4, 1, r.normal() * 0.4), 0.012, RIVET, i))
     return out
@@ -424,6 +425,7 @@ def bracket():
         strap([(0, 0.13, 0.02), (0, 0.15, 0.2), (0, 0.135, 0.34), (0, 0.165, 0.38)], [(0, 1, 0)] * 4, 0.032, 0.02, IRON, 802, dent=0.004),
         strap([(0, -0.13, 0.02), (0, -0.05, 0.12), (0, 0.09, 0.2), (0, 0.13, 0.26)], [(0, 1, -0.8)] * 4, 0.026, 0.014, IRON, 803, dent=0.004),
     ]
+    out[1].ends = None  # Its tip turns up: a hook.
     for y in (0.17, -0.165):
         out.append(rivet((0.008, y, 0.026), (0, 0, 1), 0.018, RIVET, 804 + int(y * 100)))
     return out + group(lantern(810), (0, -0.245, 0.345), (0.05, 0.4, 0))
@@ -483,9 +485,9 @@ def archway(seed=900):
         for q in np.linspace(-half + 0.08, 0.36, 6):
             if r.random() < 0.9:
                 out.append(rivet((q + r.uniform(-0.01, 0.01), y + r.uniform(-0.01, 0.014), 0.186), (0, 0, 1), 0.0175, RIVET, int(r.integers(1e9))))
-    ring = rope([(0.36 + math.sin(a) * 0.062, 0.78 + math.cos(a) * 0.068, 0.186 + 0.014 * (1 - math.cos(a)) / 2) for a in np.linspace(0, 2 * math.pi, 15)], 0.0115, "#8a642c", seed)
+    ring = rope([(0.36 + math.sin(a) * 0.062, 0.78 + math.cos(a) * 0.068, 0.17 + 0.014 * (1 - math.cos(a)) / 2) for a in np.linspace(0, 2 * math.pi, 15)], 0.0115, "#8a642c", seed)
     ring.matter = "iron"
-    out += [ring, rivet((0.36, 0.85, 0.178), (0, 0, 1), 0.032, "#8a642c", 5)]
+    out += [ring, rivet((0.36, 0.85, 0.164), (0, 0, 1), 0.032, "#8a642c", 5)]
     lean = 0.008
     return [p.warp(lambda q: q + np.stack([q[:, 1] * lean, q[:, 0] * 0, noise(q * 1.3, seed) * 0.008], 1)) for p in out]
 
@@ -834,6 +836,7 @@ def burst_barrel(seed=1500):
         ang = np.linspace(0, 2 * math.pi * (0.94 if k else 1.03), 36) + k
         out.append(strap([(math.sin(q) * 0.33 + cx, y + tilt * math.sin(q + 0.6) * 0.4 + 0.015, math.cos(q) * 0.31 + cz) for q in ang],
                          [(math.sin(q), 0, math.cos(q)) for q in ang], 0.046, 0.008, IRON, seed + 60 + k, dent=0.006))
+        out[-1].ends = None  # Sprung open.
     return out
 
 
@@ -910,6 +913,7 @@ def sword(seed, long=0.86, wide=0.07):
             strap([(-0.125, long - 0.012, 0), (-0.05, long + 0.004, 0), (0.05, long, 0), (0.12, long - 0.02, 0)], [(0, 1, 0)] * 4, 0.036, 0.026, IRON, seed + 1),
             rope([(0, long + 0.02, 0), (0.002, long + 0.09, 0), (0, long + 0.18, 0)], 0.018, "#5a4030", seed + 2),
             rivet((0, long + 0.185, 0), (0, 1, 0), 0.03, RIVET, seed + 3)]
+    hilt[1].ends = None
     return hilt
 
 
@@ -932,12 +936,94 @@ def shield_(seed):
     return parts
 
 
+def peg(at, long, seed, up=0.12):
+    """A wooden peg out of a board or a wall, towards +z and a little up."""
+    return lathe([(0.017, 0), (0.016, long * 0.8), (0.02, long * 0.9), (0.013, long)], 9, seed, "#6d4c33", tris=90, matter="wood").put(at, (math.pi / 2 - up, 0, 0))
+
+
 def trophy(seed=1690):
     """Two swords crossed behind a shield, on a wall at z = 0."""
-    out = []
+    # A board nailed to the wall carries them all, and a peg through the crossing holds the shield.
+    out = [board(0.2, 0.5, 0.04, FRAME[0], seed + 30, tris=240, splits=1).put((0, 0, 0.018), (0, 0, 0.3)), peg((0, 0.02, 0.03), 0.11, seed + 31)]
     for s_ in (-1, 1):
-        out += group(group(sword(seed + s_ * 5, 0.95), (0, -0.55, 0)), (0, 0, 0.035 + s_ * 0.012), (0, 0, s_ * 0.8))
-    return out + group(shield_(seed + 10), (0.01, 0, 0.1), (0, 0, 0.35), 0.92)
+        out += group(group(sword(seed + s_ * 5, 0.95), (0, -0.55, 0)), (0, 0, 0.052 + s_ * 0.01), (0, 0, s_ * 0.8))
+    return out + group(shield_(seed + 10), (0.01, 0, 0.09), (0, 0, 0.35), 0.92)
+
+
+def cage(open_, seed=2700):
+    """A cage that hung from a chain and came down with it: bars bent by hand, a door on two hinges, a hasp."""
+    r = np.random.default_rng(seed)
+    wide, bars, first, last = 0.5, 12, 3, 6
+    ang = lambda i: i / bars * 2 * math.pi - math.radians(47)
+    at = lambda a, y, rad=wide: np.array([math.cos(a) * rad, y, math.sin(a) * rad])
+    flat = lambda a: (math.cos(a), 0, math.sin(a))
+    # Plain iron needs few sides: there are some fifty of these.
+    rod = lambda points, thick, salt, color="#8b8386", steps=12: rope(points, thick, color, seed + salt, twist=0.0, matter="iron", steps=steps, around=5)
+
+    def hoop(a, b, y, high, salt, rad=wide + 0.02):
+        t = np.linspace(a, b, max(6, int(abs(b - a) * 6)))
+        return strap([at(q, y + math.sin(q * 2 + salt) * 0.006, rad) for q in t], [flat(q) for q in t], high, 0.012, IRON, seed + salt, dent=0.005)
+
+    out = []
+    # A floor of boards cut round, on the lowest hoop.
+    w, x = widths(r, wide * 2 - 0.02, 6, 0.008)
+    for i in range(6):
+        half = wide - 0.01
+        up = [(q, math.sqrt(max(0.0004, half**2 - q * q))) for q in np.linspace(x[i] + w[i] / 2, x[i] - w[i] / 2, 6)]
+        q, f = prism([(u, -v) for u, v in up[::-1]] + up, 0.04)
+        out.append(worn(q, f, seed + i, 0.011, 4, 0.002, 200, r.choice(BOARDS)).put(rot=(-math.pi / 2, 0, 0)).put((0, 0.05, 0)))
+    a, b = ang(first), ang(last)
+    out += [hoop(0, 2 * math.pi * 1.01, 0.05, 0.085, 10), hoop(0, 2 * math.pi * 1.01, 1.36, 0.05, 11), hoop(b, a + 2 * math.pi, 0.74, 0.045, 12)]
+    # Each bar runs from the floor over the shoulder to the crown. Over the door they start at the hoop.
+    for i in range(bars):
+        t = ang(i) + r.normal() * 0.012
+        door = first < i < last
+        bow = r.uniform(-0.012, 0.02)
+        points = [at(t, 0.04), at(t + bow, 0.7, wide + bow * 0.4), at(t, 1.36), at(t, 1.62, 0.36), at(t, 1.78, 0.14), at(t, 1.8, 0.05)]
+        out.append(rod([points[2] - [0, 0.03, 0]] + points[3:] if door else points, 0.019, 20 + i, "#93614a" if i % 5 == 1 else "#8b8386"))
+        for y in (0.05, 1.36) + (() if door or i in (first, last) else (0.74,)):
+            if not (door and y < 1):
+                out.append(rivet(at(t, y, wide + 0.034), flat(t), 0.015, RIVET, int(r.integers(1e9))))
+    # The crown, a ring in it, and the chain: over the shoulder, down the back, its end on the floor.
+    out.append(lathe([(0.02, 0), (0.085, 0.01), (0.08, 0.04), (0.03, 0.06), (0.025, 0.075)], 12, seed + 40, IRON, tris=200).put((0, 1.775, 0)))
+    out.append(rod([(math.sin(q) * 0.062, 1.9 - math.cos(q) * 0.062, 0) for q in np.linspace(0, 2 * math.pi, 13)], 0.014, 41))
+    back = math.radians(-128)
+    path = np.array([(0, 1.965, 0), at(back, 1.9, 0.12), at(back, 1.72, 0.36), at(back, 1.42, 0.56), at(back, 0.9, 0.57), at(back, 0.4, 0.58), at(back, 0.09, 0.62), at(back + 0.15, 0.028, 0.76), at(back + 0.42, 0.028, 0.86), at(back + 0.62, 0.028, 0.8)])
+    gone = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))])
+    n = int(gone[-1] / 0.088)
+    mid = np.stack([np.interp(np.linspace(0, gone[-1], n + 1), gone, path[:, k]) for k in range(3)], 1)
+    for i in range(n):
+        p, q = mid[i], mid[i + 1]
+        d = (q - p) / np.linalg.norm(q - p)
+        u = np.cross(d, flat(back) if abs(d[1]) > 0.5 else (0, 1, 0))
+        u /= np.linalg.norm(u)
+        side = u if i % 2 else np.cross(d, u) * 0.8 + u * 0.6
+        out.append(rod([(p + q) / 2 + d * math.cos(t) * 0.06 + side * math.sin(t) * 0.031 for t in np.linspace(0, 2 * math.pi, 9)], 0.0105, 50 + i, "#8a7a72", 9))
+    # The door: a frame of its own, hung on the first post, closed or left as somebody burst out of it.
+    gap = 0.075
+    leaf = [hoop(a + gap, b - gap, y, 0.045, 80 + int(y * 10), wide + 0.004) for y in (0.17, 0.74, 1.24)]
+    for i, t in enumerate(np.linspace(a + gap + 0.01, b - gap - 0.01, 4)):
+        # The one that was kicked.
+        bent = 0.07 if open_ and i == 2 else 0.0
+        leaf.append(rod([at(t, 0.15), at(t, 0.48, wide + bent * 0.6), at(t, 0.74), at(t, 1.0, wide - 0.004), at(t, 1.26)], 0.016, 90 + i))
+        for y in (0.17, 0.74, 1.24):
+            leaf.append(rivet(at(t, y, wide + 0.018), flat(t), 0.012, RIVET, int(r.integers(1e9))))
+    post_ = at(a, 0)
+    for y in (0.17, 1.24):
+        leaf.append(rod([post_ + (math.cos(t) * 0.027, y, math.sin(t) * 0.027) for t in np.linspace(0, 2 * math.pi, 9)], 0.011, 100 + int(y * 10)))
+        leaf.append(strap([at(a, y, wide + 0.03), at(a + gap, y, wide + 0.02), at(a + gap + 0.2, y, wide + 0.018)], [flat(a), flat(a + gap), flat(a + 0.3)], 0.036, 0.011, IRON, seed + 110 + int(y * 10)))
+    hasp = strap([at(b - gap - 0.12, 0.72, wide + 0.02), at(b - gap, 0.72, wide + 0.026), at(b + 0.02, 0.72, wide + 0.04)], [flat(b - 0.2), flat(b - gap), flat(b)], 0.05, 0.012, "#8a642c", seed + 120)
+    leaf.append(hasp)
+    if open_:
+        hasp.ends = None  # Torn off its staple.
+        leaf = [q.put(-post_).put(post_, (0, -1.15, 0)) for q in leaf]
+    else:
+        # A lock through the staple.
+        out.append(rod([at(b, 0.72, wide + 0.02 + 0.045 * math.sin(t)) + [0, math.cos(t) * 0.03, 0] for t in np.linspace(0, math.pi, 7)], 0.009, 121))
+        lock, f = prism([(-0.045, -0.06), (0.045, -0.055), (0.05, 0.02), (0.0, 0.045), (-0.05, 0.022)], 0.034)
+        out.append(worn(lock, f, seed + 122, 0.006, 3, 0, 160, "#8a642c", matter="iron", hew=0.002, pale="#c8a86a").put(at(b, 0.655, wide + 0.06), (0, math.pi / 2 - b, 0.05)))
+    # It came down on one side.
+    return group(out + leaf, rot=(0.0, 0, 0.012))
 
 
 def weapon_rack(seed, shield):
@@ -953,11 +1039,13 @@ def weapon_rack(seed, shield):
         out.append(level(rail, (0, y, -0.225)).warp(lambda p: p - np.stack([p[:, 0] * 0, 0.02 * (1 - (p[:, 0] / 0.7) ** 2), p[:, 0] * 0], 1)))
         for x in (-0.62, 0.62):
             out.append(rivet((x + r.normal() * 0.01, y + 0.01, -0.186), (0, 0, 1), 0.016, RIVET, int(r.integers(1e9))))
-    for x in (-0.5, -0.33, -0.14, 0.04, 0.22, 0.42):
-        out.append(rivet((x, 1.125, -0.17), (0, 0.4, 1), 0.021, "#6d4c33", int(r.integers(1e9))))
-        out[-1].matter = "wood"
-    for i, (x, a) in enumerate(((-0.43, 0.05), (-0.2, -0.07))):
-        out += group(sword(seed + 30 + i, 0.84 - i * 0.07), (x, 0.06, -0.02), (-0.17, 0.1, a))
+    # Pegs in pairs: a sword hangs between two of them by its guard. One pair is empty.
+    for i, x in enumerate((-0.44, -0.18, 0.08)):
+        for s_ in (-1, 1):
+            out.append(peg((x + s_ * 0.062, 1.085, -0.21), 0.13, seed + 20 + i * 2 + s_))
+        if i < 2:
+            long = 0.84 - i * 0.07
+            out += group(group(sword(seed + 30 + i, long), (0, -long, 0)), (x, 1.132, -0.12), (0.02, 0.06 - i * 0.1, 0.02 - i * 0.05))
     # A spear, its shaft not straight.
     shaft = rope([(0.24, 0.02, 0.06), (0.29, 0.6, -0.05), (0.32, 1.15, -0.16), (0.37, 1.72, -0.25)], 0.021, "#8d6a48", seed + 40)
     shaft.matter = "wood"
@@ -1104,7 +1192,7 @@ def chief_seat(seed=2500):
     for i, y in enumerate((0.95, 1.42)):
         out.append(level(board(0.11, 0.94 + i * 0.06, 0.05, r.choice(FRAME), seed + 40 + i, tris=360, splits=2), (0, y, -0.4 - i * 0.05)).put(rot=(0, 0, 0.03 - i * 0.07)))
         for x in (-0.32, -0.04, 0.3):
-            out.append(rivet((x, y + 0.01, -0.33 - i * 0.05), (0, 0, 1), 0.018, RIVET, int(r.integers(1e9))))
+            out.append(rivet((x, y + 0.01, -0.372 - i * 0.05), (0, 0, 1), 0.018, RIVET, int(r.integers(1e9))))
     for s_ in (-1, 1):
         out.append(post((s_ * 0.46, 0.24), 0.92, 0.085, seed + 50 + s_, r.choice(FRAME), (0, s_ * -0.03)))
         out.append(level(board(0.06, 0.72, 0.13, r.choice(BOARDS), seed + 55 + s_, tris=360, splits=2), (s_ * 0.47, 0.94, -0.04), "z"))
@@ -1225,6 +1313,8 @@ PROPS = {
     "weapon-rack-0": lambda: weapon_rack(1650, False),
     "weapon-rack-1": lambda: weapon_rack(1660, True),
     "trophy": trophy,
+    "cage-0": lambda: cage(False),
+    "cage-1": lambda: cage(True),
     "well": well,
     "lectern": lectern,
     "pillar-fallen-0": lambda: group(fallen_pillar(2000), scale=0.95),
@@ -1244,11 +1334,18 @@ PROPS = {
 
 def main():
     asked = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
-    done = {}
+    done, faults = {}, 0
     for name in asked or PROPS:
         began = time.time()
-        done[name] = shade(PROPS[name](), floor=not name.startswith(("book-", "lantern-", "niche", "trophy")))
+        pieces = PROPS[name]()
+        said = unheld(pieces, floor=not name.startswith(("lantern-", "niche", "trophy")))
+        for s in said:
+            print(f"{name}: {s}")
+        faults += len(said)
+        done[name] = shade(pieces, floor=not name.startswith(("book-", "lantern-", "niche", "trophy")))
         print(f"{name}: {time.time() - began:.1f} s", flush=True)
+    if faults and not asked:
+        sys.exit(f"{faults} loose parts: nothing written. An end meant to be free has `ends = None`.")
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / ("worn-try.glb" if asked else "worn.glb")
     for name, triangles in pack.write(path, done).items():

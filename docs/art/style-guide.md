@@ -5,10 +5,10 @@ before you make or change anything visible. How to build and shade a character
 is in [anime-characters.md](anime-characters.md); where the two differ on looks,
 this file wins.
 
-Status: second version, 24 December 2026. Guillaume chose the direction (D37);
-the detailed rules are proposals until he approves the first scene built with
-them: Thessaly in a lamplit archive. The dungeon and metal numbers were corrected
-from that scene in the game's own renderer. The two pictures below are painted
+Status: third version, 24 December 2026. Guillaume chose the direction (D37) and
+has approved the look of the dungeon and of Thessaly, the scene these rules were
+tried on. The city is still a proposal. The dungeon and metal numbers were
+corrected from that scene in the game's own renderer. The two pictures below are painted
 stills, not the running game.
 
 ## The direction: animated film, dark below ground
@@ -41,7 +41,12 @@ pale shaft from above. **The city is light**, clear and warm.
    rubbed corner) where hands, feet and water reach. Nothing is stuck on top.
 7. **Grain is quiet.** Stone and wood carry a faint second colour in soft-edged
    patches and a few thin lines. If grain reads before the shape, it is too strong.
-8. **Original designs only.** References show a quality to reach. Do not copy
+8. **Every part holds something.** A strap runs from one thing to another and is
+   fastened at both ends; a buckle sits on its strap, the way it would be pulled; a
+   hinge joins a door to a post; a chain hangs from a ring; a sword hangs by its
+   guard, above the belt. If you cannot say what a part is for, leave it out. This is
+   the first thing Guillaume sees, on gear as on furniture.
+9. **Original designs only.** References show a quality to reach. Do not copy
    an outfit, emblem, hairstyle or face from them, and never commit them.
 
 ## Characters
@@ -177,4 +182,5 @@ less room, so:
 - [ ] Shade has a colour; no pure black line.
 - [ ] Shown in the real dungeon light, next to a lamp and away from one.
 - [ ] Character and room in one picture look drawn by the same hand.
+- [ ] Every strap, buckle, hinge, chain and bracket: what does each end hold?
 - [ ] Nothing copied from a reference.

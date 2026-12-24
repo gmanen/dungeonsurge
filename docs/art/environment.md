@@ -4,14 +4,19 @@ How the lamplit archive was made, so that other rooms and biomes can follow it.
 What things should look like is in `style-guide.md`; this file is about how to
 get there in this code base.
 
-Status: a working draft, written after the fourth round on the archive
-and its first real runs. Change it when
-a round teaches something new.
+Status: finished for the first biome, the stone dungeon, whose look Guillaume
+approved on 24 December 2026. Change it when new work teaches something.
+
+Where to start: for a prop, read "Props" and use its prompt. For a floor or a wall,
+"Stone" and "A new surface". For a room, "Setting out a room". For a second biome,
+all of it, beginning with "What a biome is made of".
 
 ## See it first
 
 - `pnpm dev`, then `/look/?scene=archive`. `&party=1` puts people in it,
   `&party=2` stands them as close to the walls as the rules allow.
+- `/look/?prop=<model>&q=0.6&r=-1&zoom=6` shows one prop by candles, against a wall
+  and in the dark; `/look/?scene=<room id>` a whole room.
 - `node look/shots.mjs <folder> archive party niche close dark corners` takes
   the pictures, on the real graphics card.
 - Judge a change in three pictures: next to a lamp, away from one, close up.
@@ -86,6 +91,19 @@ Each step hides the faults of the one after it, so go in this order.
 Run `blender --background --factory-startup --python build.py` in `tools/props`.
 It writes `public/props/worn.glb`; a model uses a prop with `b.worn(name)`.
 
+- Every part holds something. The builder checks it: each part must touch another, all
+  of them must hang together with one that stands on the floor or the wall, and both
+  ends of each strap and rope must be fastened. It names what is loose and then writes
+  nothing. An end that is meant to be free (a hook, a sprung hoop) says
+  `piece.ends = None`. On its first run it found nails behind the chief's seat, and
+  swords on a wall with nothing to carry them.
+- The check cannot tell whether a part makes sense, nor see models written in
+  TypeScript. Look at each strap, hinge, chain and bracket and name what it holds.
+- To hang things, make what they hang from first: two pegs for a sword's guard, a board
+  nailed to the wall for a trophy. `settle` lets a loose board drop onto the others.
+- Thin iron goes black before a dark floor. Give bars and chains a lighter colour
+  (`#8b8386`) than a plate, one bar in five rust, and few sides: the first cage had
+  36,000 triangles, a third as many look the same.
 - Build a thing the way its maker would: boards, staves, hoops, nails, stones.
   Every part has its own width, lean and colour.
 - `board`, `block`, `strap`, `rivet`, `rope` and `book` in `shapes.py` are never
@@ -97,6 +115,55 @@ It writes `public/props/worn.glb`; a model uses a prop with `b.worn(name)`.
 - Cloth is a sheet shaped in code (`hanging`): tear its ends, fold a corner,
   put a dim pattern in its colours.
 - A small flame can light a niche: give the model a `covered` flame.
+
+## A new surface
+
+1. Carve its height and paint from it in `look/carve.ts`, next to `slabs` or `cobbles`.
+2. Name it in `SURFACES` (`scene/surfaces.ts`).
+3. With the dev server running: `node look/bake.mjs <name>`, then
+   `python tools/surfaces.py <name>` from the repository's root. The first writes raw
+   pictures to `look/baked`, which git ignores: never commit them. The second
+   packs them into `public/surfaces`.
+4. A floor also needs its name in `FloorSchema` (`packages/content/src/schemas/common.ts`)
+   and a line each in `floor`, `floorOver` and `floorWet` in `createMaterials`
+   (`scene/dungeon.ts`). Then any room can name it.
+5. Look at it in a lit room and an unlit one with `&floor=<name>`, with people on it.
+
+## What a biome is made of
+
+Much of a biome is data. The rest was made for one biome and is shared by all: a second
+one needs it split first, and that is work in code, to be planned as such.
+
+| What                                                                  | Where                                                                                | For a second biome                                                 |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| Name, tint of floor and wall, scattered props, lights, corridor width | `biomes.json`                                                                        | data: a new entry                                                  |
+| Which biome a territory has, its rooms and path                       | `territories.json`                                                                   | data                                                               |
+| Rooms set out by hand, their floor, high walls, monsters              | `rooms.json`                                                                         | data                                                               |
+| What a prop does in the rules, its model                              | `props.json`, `PROP_MODELS` in `scene/models/props.ts`                               | data and a model                                                   |
+| The look of a single fight's place                                    | `arenas.json`                                                                        | data, but its stone colours are fixed: `ROOM` in `fight/screen.ts` |
+| Floors                                                                | `FloorSchema`, `SURFACES`, `createMaterials`                                         | add as above; `slabs` is what a room gets that names none          |
+| Wall and rubble behind it                                             | `wall` and `fill` in `createMaterials`                                               | fixed: always `rock` and `rubble`                                  |
+| Size and colour of the wall's blocks                                  | `scene/masonry.ts`                                                                   | fixed                                                              |
+| Colour of lamplight and of the dark                                   | `AMBER`, `FAINT`, `EMBERS`, `GLOW`, `NIGHT_UP`, `NIGHT_SIDE` in `scene/lamplight.ts` | fixed                                                              |
+| Colour of the haze                                                    | `scene/murk.ts`                                                                      | fixed                                                              |
+| What stands in corridors                                              | `CORRIDOR_KINDS` in `scene/recesses.ts`                                              | fixed: one list                                                    |
+| Dressing on walls, litter on floors                                   | `WALL_DRESSING` in `models/props.ts`, `LITTER` in `models/wear.ts`                   | fixed: one list each                                               |
+| Gates between rooms                                                   | `openings` in `scene/dungeon.ts`, `JAMB_STUMPS` and `SILLS` in `models/wear.ts`      | fixed                                                              |
+
+Take the fixed ones in this order: colours of light, dark and haze; the wall; then the
+lists. The first two should do most of it (not tried yet). Give the biome a `look`
+in the data that names them, with today's values for the dungeon, and check with
+pictures that the dungeon has not changed before adding anything new.
+
+Decide on paper before any of it:
+
+- **Who built it, and what happened since?** It decides the wall, the wear and the litter.
+- **One stone or ground, one accent colour, one kind of lamp.** Not two of any.
+- **What colour is its dark?** The dungeon's is cold slate against amber lamps. Choose
+  the lamp first and the dark opposite it.
+- **Three floors:** laid with care, worked on, given up.
+- **Six rooms** with one story each, and what lives there.
+- **Eight props that exist nowhere else.** Barrels and crates can be shared.
 
 ## Corridors (`scene/recesses.ts`, `scene/models/recesses.ts`)
 
@@ -192,19 +259,31 @@ and at the front: the party starts there, and the floor's edge must be seen.
 > Add a `<prop>` to Dungeon Surge. Read `docs/art/style-guide.md` and
 > `docs/art/environment.md`. Shape it in `tools/props/build.py` out of the parts
 > it would really be made of, each a little different, with wear where hands,
-> feet and water reach. Put one rich spot on it and leave the rest calm. Keep its
+> feet and water reach. Every strap, hinge, chain and bracket holds something at
+> both ends, and the builder reports nothing loose. Put one rich spot on it and leave the rest calm. Keep its
 > colours within those of the room, with at most one accent. Use it with
-> `b.worn`, place it in the look room, and take pictures next to a lamp, away
-> from one, close up and in the game. Compare it with the chest and the leaning
+> `b.worn`, look at it with `/look/?prop=<prop>`, and take pictures next to a
+> lamp, away from one, close up and in the game. Compare it with the chest and the leaning
 > bookcase; it should look made by the same hand. Then run the tests.
+
+## A prompt for a new room
+
+> Set out a `<room>` for Dungeon Surge. Read `docs/art/style-guide.md` and "Setting
+> out a room" in `docs/art/environment.md`. Say in one sentence what happened here,
+> and show it in one spot towards the far corner, with a light of its own. Use eight
+> to twelve pieces, three to five small lights, one floor, and nothing in the middle if
+> there is a fight. Look at it with `/look/?scene=<room>`, then walk into it in a
+> run with three seeds. Then run the tests.
 
 ## A prompt for a new biome
 
 > Make a `<biome>` for Dungeon Surge from the archive. Read
 > `docs/art/style-guide.md` and `docs/art/environment.md`. Keep the line, the
-> flat tones, the wear and the darkness. Change the stone or ground, one accent
-> colour, the kind of lamp, and what the one story in the room is. Follow the
-> order of work: light, big shapes, surfaces, props, story, taking away. Send
+> flat tones, the wear and the darkness. First answer the questions in "What a biome is
+> made of" on one page. Then split what is still fixed to the dungeon, in the order
+> given there, and show that the dungeon looks the same as before. Only then change
+> the stone or ground, one accent colour, the kind of lamp, and what the one story in
+> each room is. Finish one room before starting a second. Follow the order of work: light, big shapes, surfaces, props, story, taking away. Send
 > pictures after each round, and measure brightness and frame rate before and
 > after.
 
@@ -213,6 +292,7 @@ and at the front: the party starts there, and the floor's edge must be seen.
 - [ ] No wall has one even tone, and the dark parts are not orange.
 - [ ] The eye goes to one place first, and it is the right one.
 - [ ] No two neighbours are the same; nothing is ruler-straight or a plain ball.
+- [ ] Every strap, hinge, chain and bracket holds something at both ends.
 - [ ] People fit through doors and stand well at walls and in corners.
 - [ ] No haze over a figure, no white glare, no light without a source.
 - [ ] Tests, smoke run and build pass; frame rate measured on the same machine.
