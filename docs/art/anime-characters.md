@@ -693,6 +693,17 @@ The earlier look is still in the data: take `"who": "hale"` out of `hale` in `co
 - **A bald head needs strong brows and a beard:** they are the only dark shapes
   left on it, and the face is read by them from afar.
 
+### What Quill taught
+
+- **A torn hem is cut into the cloth's length:** a few big tears, one side steep,
+  the scorch painted in tongues above each. Many small ones read as noise.
+- **Glasses are thin rims before the face, with nothing in them.** The fringe
+  parts wide enough to leave both rims free.
+- **What lies on the back has a strap that is seen from the front,** with its
+  buckle, and bands that hold it to that strap.
+- **Close cloth needs a higher share of the thigh** (0.97 in front) than a wide
+  robe (0.84), or the knee comes through it in every stride.
+
 ### Small files
 
 Character files travel squeezed: `tools/kit/squeeze.py` packs them when they are built (`pack.py` and `pack-character.py` call it), and `scene/models/squeezed.ts` unpacks them in the browser before anything reads them. Nine tenths of a file was mesh numbers; written as steps from one point to the next and deflated, all files together went from 40.2 to 9.3 MB. Points move by at most 0.025 mm. No other tool can open a squeezed file: take it apart with `unsqueeze`, or build it with `container(gltf, bytes(out))` alone in `pack.py`.
