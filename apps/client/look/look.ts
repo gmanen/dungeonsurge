@@ -37,6 +37,12 @@ const store = query.get("scene") === "store";
 const archive = store || query.get("scene") === "archive";
 /** One prop: by a lamp, against the wall, and in the dark: `?prop=cage`. */
 const single = query.get("prop");
+/** Any props: `?props=table.0.0,chair.1.0&size=4` in a plain room, without `size` in two rooms and a corridor. */
+const listed = query
+  .get("props")
+  ?.split(",")
+  .map((p) => p.split("."))
+  .map(([model, q, r]): [string, number, number] => [model!, Number(q), Number(r)]);
 /** A room set out by hand, as in the game: `?scene=still-hall`. */
 const template = loadContent().rooms.find((r) => r.id === query.get("scene"));
 /** A whole dungeon, as a run would have it: `?dungeon=71&at=still-hall`. */
@@ -52,6 +58,7 @@ const shown =
     generated.rooms[generated.entrance]!);
 if (generated) for (const key of generated.floor) floor.add(key);
 else if (template) room({ q: 0, r: 0 }, template.radius.max);
+else if (listed && query.has("size")) room({ q: 0, r: 0 }, asked("size", 4));
 else if (single) room({ q: 0, r: 0 }, 3);
 else if (archive) {
   // One corner of a small room.
@@ -119,46 +126,48 @@ const props: PropPlacement[] = generated
           ]),
           ...(template.camp ? [[template.camp, 0, 0] as [string, number, number]] : []),
         ]
-      : single
-        ? ([
-            ["wall-torch", 1, -3],
-            ["candles", 0, 0],
-            [single, 0, -1],
-            [single, 1, -1],
-            [single, 3, -2],
-            [single, -2, 2],
-          ] as Array<[string, number, number]>)
-        : store
-          ? STORE
-          : archive
-            ? ARCHIVE
-            : ([
-                ["wall-torch", 0, -5],
-                ["wall-torch", 5, -5],
-                ["wall-torch", -2, 1],
-                ["wall-torch", 2, 2],
-                ["wall-torch", 13, -4],
-                ["pillar", -2, -1],
-                ["pillar", 2, -3],
-                ["pillar", 1, 1],
-                ["barrel", 4, -5],
-                ["barrel", 4, -3],
-                ["barrel", -1, -3],
-                ["crate", 3, -5],
-                ["crate", 0, -1],
-                ["crate", 3, -1],
-                ["rubble", -3, 1],
-                ["debris", -4, 1],
-                ["chest", 1, -5],
-                ["table", -1, 3],
-                ["barrel", -3, -1],
-                ["sack", -4, 0],
-                ["bookcase", 2, -5],
-                ["bones", 1, 3],
-                ["sarcophagus", 13, -2],
-                ["weapon-rack", 11, 0],
-                ["urns", 15, -4],
-              ] as Array<[string, number, number]>)
+      : listed
+        ? listed
+        : single
+          ? ([
+              ["wall-torch", 1, -3],
+              ["candles", 0, 0],
+              [single, 0, -1],
+              [single, 1, -1],
+              [single, 3, -2],
+              [single, -2, 2],
+            ] as Array<[string, number, number]>)
+          : store
+            ? STORE
+            : archive
+              ? ARCHIVE
+              : ([
+                  ["wall-torch", 0, -5],
+                  ["wall-torch", 5, -5],
+                  ["wall-torch", -2, 1],
+                  ["wall-torch", 2, 2],
+                  ["wall-torch", 13, -4],
+                  ["pillar", -2, -1],
+                  ["pillar", 2, -3],
+                  ["pillar", 1, 1],
+                  ["barrel", 4, -5],
+                  ["barrel", 4, -3],
+                  ["barrel", -1, -3],
+                  ["crate", 3, -5],
+                  ["crate", 0, -1],
+                  ["crate", 3, -1],
+                  ["rubble", -3, 1],
+                  ["debris", -4, 1],
+                  ["chest", 1, -5],
+                  ["table", -1, 3],
+                  ["barrel", -3, -1],
+                  ["sack", -4, 0],
+                  ["bookcase", 2, -5],
+                  ["bones", 1, 3],
+                  ["sarcophagus", 13, -2],
+                  ["weapon-rack", 11, 0],
+                  ["urns", 15, -4],
+                ] as Array<[string, number, number]>)
     ).map(([model, q, r]) => ({ model, hex: { q, r } }));
 
 const biome = loadContent().biomes.find((b) => b.id === (query.get("biome") ?? "dungeon"));

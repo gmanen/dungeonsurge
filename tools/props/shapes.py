@@ -342,7 +342,11 @@ def rope(points, thick, color, seed, twist=0.2, matter="cloth", steps=34, around
         for t_ in ((x * k + y, x * k + (y + 1) % k, (x + 1) * k + (y + 1) % k),
                    (x * k + y, (x + 1) * k + (y + 1) % k, (x + 1) * k + y))
     ])
-    shade = (0.75 + 2 * twist * wound).reshape(-1, 1)
+    shade = 0.75 + 2 * twist * wound
+    if matter == "iron":
+        # Hands and sleeves keep the sides of a bar bright: it is seen where its own colour is not.
+        shade = shade + np.cos(w - 0.6)[None] ** 4 * (0.9 + line(s * 9, seed + 1)[:, None] * 0.5)
+    shade = shade.reshape(-1, 1)
     out = Piece(matter, p.reshape(-1, 3), tri, linear(color) * shade)
     out.ends = (range(k), range(len(q) * k - k, len(q) * k))
     return out

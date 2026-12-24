@@ -120,7 +120,7 @@
       { "prop": "candles", "at": { "q": 4, "r": -4 } }
     ],
     "shapes": ["chamber", "hall", "fan", "slant", "corner", "annex", "notched"],
-    "scenes": ["storage-corner", "barrel-row", "meal-table", "urn-row"]
+    "scenes": ["storage-corner", "broken-stores", "barrel-row", "meal-table", "urn-row"]
   },
   {
     "id": "old-library",
@@ -144,7 +144,7 @@
       { "prop": "rug", "at": { "q": 0, "r": -1 } }
     ],
     "shapes": ["chamber", "fan", "slant", "corner", "notched"],
-    "scenes": ["shelf-row", "reading-table", "shelf-and-candles"]
+    "scenes": ["shelf-row", "study", "reading-table", "shelf-and-candles"]
   },
   {
     "id": "still-hall",
