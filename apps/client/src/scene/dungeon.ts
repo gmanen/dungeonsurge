@@ -602,6 +602,9 @@ const ARCH_ROOM = 1.15;
 const PILLAR_HALF = 0.37;
 /** No small lamp hangs this near to another fire. */
 const LAMP_APART = 3.5;
+/** How far what is let into the middle of a floor reaches. */
+const MIDDLE = 1.7;
+const mean = (of: readonly number[]): number => of.reduce((a, b) => a + b, 0) / of.length;
 /** So much wall in sight of the camera has at least one of them. */
 const LAMP_EACH = 4.6;
 /** A room of fewer hexes than this is small. */
@@ -1136,6 +1139,40 @@ export function buildPlace(
         z,
         turn: 0,
         scale: 1,
+      });
+    }
+    // In the middle of a room, or as near to it as nothing stands.
+    for (const room of look.rooms ?? []) {
+      const first = hexFromKey(room.hexes[0] as HexKey);
+      if ((room.floor ?? style.floor) !== "slabs") continue;
+      if (scatter(first.q, first.r, 90) >= style.dressing.middles) continue;
+      const spots = room.hexes.map((key) => hexToPixel(hexFromKey(key), 1));
+      const [mx, my] = [mean(spots.map((p) => p.x)), mean(spots.map((p) => p.y))];
+      const inTheWay = [
+        ...stood,
+        ...(look.pools ?? []).map((h) => hexToPixel(h, 1)),
+        ...grates.map(({ x, z }) => ({ x, y: z })),
+      ];
+      const free = spots
+        .map((p) => ({ ...p, off: Math.hypot(p.x - mx, p.y - my) }))
+        .filter(
+          (p) =>
+            p.off < 3.2 &&
+            inTheWay.every((o) => Math.hypot(o.x - p.x, o.y - p.y) > MIDDLE + 0.4) &&
+            // All of it on this room's floor.
+            ACROSS.every((_, i) => {
+              const a = (i * Math.PI) / 3;
+              const at = pixelToHex(p.x + Math.cos(a) * MIDDLE, p.y + Math.sin(a) * MIDDLE, 1);
+              return roomOf.get(hexKey(at)) === room;
+            }),
+        )
+        .sort((a, b) => a.off - b.off)[0];
+      if (!free) continue;
+      put(dressed, style.dressing.middle, scatter(first.q, first.r, 91), {
+        x: free.x,
+        z: free.y,
+        turn: scatter(first.q, first.r, 92) * 6.28,
+        scale: MIDDLE,
       });
     }
     for (const key of floor) {

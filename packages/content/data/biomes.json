@@ -85,6 +85,8 @@
         "tops": ["loose-stones", "loose-blocks", "loose-grit"],
         "litter": ["pebbles", "grit", "splinters", "potsherds", "skull", "stones", "fine-grit"],
         "floor": ["few-stones", "small-stones", "broken-boards", "dropped-bones"],
+        "middle": ["inlay", "broken-inlay"],
+        "middles": 0.7,
         "webs": 0.3
       },
       "bays": {

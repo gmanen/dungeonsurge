@@ -1485,6 +1485,28 @@ def fallen_chair():
     return group(out, (-mid[0], -low, 0))
 
 
+def inlay(seed, gone):
+    """A round pattern of cut stones let into a floor, worn by feet; `gone`: the share that is missing."""
+    r = np.random.default_rng(seed)
+    out = []
+
+    def piece(points, color, tris):
+        q = block(points, 0.05, seed + len(out) * 7, color, tris=tris)
+        # Trodden down here and there, never quite level.
+        out.append(q.put(rot=(-math.pi / 2, 0, 0)).put((0, r.uniform(-0.012, 0.002), 0), (r.normal() * 0.012, 0, r.normal() * 0.012)))
+
+    spot = lambda rad, a: (rad * math.cos(a), rad * math.sin(a))
+    piece([spot(0.25, a) for a in np.arange(8) / 8 * 2 * math.pi], "#b7a48f", 130)
+    for count, inner, outer, tones, tris in ((8, 0.28, 0.62, ("#7d6455", "#8a6e5c", "#745c50"), 120), (15, 0.655, 0.94, ("#b3a18d", "#a89684", "#bfac96"), 100)):
+        for i in range(count):
+            if r.random() < gone:
+                continue
+            a0, a1 = (i + 0.035) / count * 2 * math.pi, (i + 0.965) / count * 2 * math.pi
+            mid = (a0 + a1) / 2
+            piece([spot(inner, a0), spot(outer, a0), spot(outer * 1.01, mid), spot(outer, a1), spot(inner, a1)], tones[int(r.integers(3))], tris)
+    return out
+
+
 def splinters(seed=2300):
     """Boards broken up small, none of them straight any more."""
     r = np.random.default_rng(seed)
@@ -1545,6 +1567,8 @@ PROPS = {
     "tumbled-0": lambda: tumbled(2200),
     "tumbled-1": lambda: tumbled(2250),
     "splinters": splinters,
+    "inlay-0": lambda: inlay(3500, 0.08),
+    "inlay-1": lambda: inlay(3560, 0.3),
     "heap-0": lambda: collapse(2910, 0.55, 1, 5, 5, reach=0.95),
     "heap-1": lambda: collapse(2933, 0.66, 1, 6, 6, 1, reach=0.95),
     "cave-in-0": lambda: collapse(3000, 2.2, 3, 6, 5, 1),

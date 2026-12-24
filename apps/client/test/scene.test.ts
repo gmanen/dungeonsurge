@@ -464,8 +464,8 @@ describe("looks", () => {
     const has = (known: object, names: readonly string[]) =>
       expect(names.filter((name) => !(name in known))).toEqual([]);
     for (const { look } of loadContent().biomes) {
-      const { wall, wear, tops, litter, floor } = look.dressing;
-      has(DRESSING, [...wall, ...wear, ...tops, ...litter, ...floor]);
+      const { wall, wear, tops, litter, floor, middle } = look.dressing;
+      has(DRESSING, [...wall, ...wear, ...tops, ...litter, ...floor, ...middle]);
       has(DRESSING, [...look.gate.stumps, ...look.gate.sills]);
       has(PROP_MODELS, [look.gate.pier]);
       const { pillars, arch, lamp } = look.bays;

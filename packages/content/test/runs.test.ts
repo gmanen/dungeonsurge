@@ -361,6 +361,8 @@ describe("biomes", () => {
     look((l) => (l.floor = "lava"), "look.floor");
     look((l) => (l.corridors = []), "corridors");
     look((l) => (l.dressing.webs = 2), "dressing.webs");
+    look((l) => (l.dressing.middles = 2), "dressing.middles");
+    look((l) => delete l.dressing.middle, "dressing.middle");
     look((l) => (l.gate.sills = []), "gate.sills");
     look((l) => (l.bays.apart = 0), "bays.apart");
     look((l) => (l.bays.arched = 2), "bays.arched");

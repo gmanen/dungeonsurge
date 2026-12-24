@@ -271,6 +271,9 @@ export const BiomeLookSchema = z.strictObject({
     litter: z.array(Id),
     /** Out on the floor. */
     floor: z.array(Id),
+    /** Let into the floor in the middle of a room that is bare there, and the share of such rooms. */
+    middle: z.array(Id),
+    middles: z.number().min(0).max(1),
     /** The chance of a cobweb in a corner. */
     webs: z.number().min(0).max(1),
   }),

@@ -853,6 +853,17 @@ export const WALL_DRESSING: Readonly<Record<string, PropModel>> = {
   },
 };
 
+/** Let into the floor in the middle of a room, about a unit across to either side. */
+export const FLOOR_MIDDLES: Readonly<Record<string, PropModel>> = {
+  inlay: { build: (b) => void b.worn("inlay-0") },
+  "broken-inlay": {
+    build(b) {
+      b.worn("inlay-1");
+      stones(b, 7, 0.8, 0.05, 107);
+    },
+  },
+};
+
 /** Dressing lying on the floor, underfoot: nothing that looks like it blocks the way. */
 export const FLOOR_DRESSING: Readonly<Record<string, PropModel>> = {
   "few-stones": { build: (b) => stones(b, 6, 0.6, 0.065, 101) },
