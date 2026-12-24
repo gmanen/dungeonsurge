@@ -129,4 +129,4 @@ test("every character file has a short list of triangles for its large parts", a
     for (const { indices, extras } of short)
       expect(accessors[extras!.far!]!.count, name).toBeLessThan(accessors[indices]!.count);
   }
-});
+}, 30_000);

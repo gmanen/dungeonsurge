@@ -750,6 +750,37 @@ The earlier look is still in the data: take `"who": "hale"` out of `hale` in `co
 - **Stripes at the ankle, one patch on the back:** small things that are seen when somebody walks away from the camera,
   which is most of the time.
 
+### What Wren taught
+
+- **Feathers are one cloth and many tiles:** `corvin.feathers` lays rows of them over any grid of points; the cloth under
+  them ends sooner and draws back from the opening (`narrowed`), or its corners look out in front.
+- **A pattern on many small things has to be calm:** thin light bars on every feather flickered at the size of the game.
+  Fewer, bigger feathers in two flat browns, the lighter one at the end, read as rows from any distance.
+
+### What Ilse taught
+
+- **One large picture beats two small ones:** a white bird as tall as the back is still a bird from the camera of the game.
+  Wrap the cloth from 0 to 360 degrees, so that the seam lies in front and the picture is painted in one piece.
+- **Hair makes way for it:** the tail is tied low and comes forward over one shoulder.
+- **Mail is one flat grey with rows of small hanging arcs** in one darker grey; the shade over it is drawn like on cloth.
+  From afar it turns into an even grey and does not flicker.
+
+### What Rurik taught
+
+- **Fur is pointed tufts in clumps of three**, the middle one longest, over a plain ground of the darkest tone; each tuft
+  bends and takes the light as the ground under it does (`tuft` in `rurik.py`). Broad at the root and with hardly a line
+  between them. Narrow at the root they looked like feathers.
+- **A big weapon on the back needs a holder on the body:** a sleeve on the shoulder strap, modelled where the blade hangs
+  when it is put away. It stays when the sword is drawn.
+
+### What Tomas taught
+
+- **Trousers under a long habit take its dark tone.** A knee that comes through the cloth when somebody sits then reads
+  as a shadow, where another colour is a hole.
+- **A thing at the belt needs a tab to the belt:** clear of a wide skirt the mace's loop hung in the air (`loop` in
+  `tomas.py`).
+- **A strap that crosses a sash climbs over it:** let its distance from the body follow what lies under it.
+
 ### Long cloth on somebody who sits
 
 A skirt that hangs on the thighs stands up like a board when they do, and one that goes with the shins shows them.
