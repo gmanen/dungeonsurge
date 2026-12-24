@@ -19,6 +19,7 @@ import {
   Group,
   IncrementStencilOp,
   MathUtils,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshToonMaterial,
@@ -33,7 +34,7 @@ import {
   ZeroStencilOp,
   type Material,
   type MeshStandardMaterial,
-  type Object3D,
+  Object3D,
 } from "three";
 import type { GLTFLoaderPlugin, GLTFParser } from "three/addons/loaders/GLTFLoader.js";
 import type { VRM, VRMHumanBoneName, VRMSpringBoneManager } from "@pixiv/three-vrm";
@@ -552,6 +553,7 @@ export async function loadCharacter(
   let settled = false;
   let blink = 2 + Math.random() * 3;
   const swing = swinging();
+  const carry = carried(vrm.springBoneManager, root);
 
   return {
     root,
@@ -611,7 +613,9 @@ export async function loadCharacter(
       apart.placed();
       // Set down somewhere else at once: the hair does not fly after it.
       root.getWorldPosition(here);
+      carry(here, seconds);
       if (!settled || here.distanceTo(seen) > 2) vrm.springBoneManager?.reset();
+      else carry(here, seconds);
       settled = true;
       seen.copy(here);
       swing(vrm.springBoneManager, seconds);
@@ -619,6 +623,36 @@ export async function loadCharacter(
       fitted();
     },
     dispose: () => clear(root, skins, materials),
+  };
+}
+
+/** How fast a turn hair and cloth trail behind, in radians a second. */
+const TRAILS = 5;
+
+/**
+ * Who turns round at once takes hair and cloth along: left behind, they would pass through the
+ * body to get to its back again. They trail as in a turn of `TRAILS`, the rest carries them.
+ */
+function carried(
+  springs: VRMSpringBoneManager | null | undefined,
+  root: Object3D,
+): (here: Vector3, seconds: number) => void {
+  // What the springs count their places from. It stays put, except for that rest.
+  const ground = new Object3D();
+  for (const joint of springs?.joints ?? []) joint.center ??= ground;
+  const step = new Matrix4();
+  let was: number | null = null;
+  return (here, seconds) => {
+    const e = root.matrixWorld.elements;
+    const faces = Math.atan2(e[8] as number, e[10] as number);
+    const by = was === null ? 0 : Math.atan2(Math.sin(faces - was), Math.cos(faces - was));
+    was = faces;
+    const rest = Math.abs(by) - TRAILS * seconds;
+    if (rest <= 0) return;
+    ground.matrixWorld
+      .premultiply(step.makeTranslation(-here.x, -here.y, -here.z))
+      .premultiply(step.makeRotationY(Math.sign(by) * rest))
+      .premultiply(step.makeTranslation(here.x, here.y, here.z));
   };
 }
 
