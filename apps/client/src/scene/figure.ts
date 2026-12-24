@@ -32,6 +32,7 @@ import {
   type Frame,
   type Trinket,
 } from "./idles.ts";
+import { joinStill } from "./still.ts";
 import { AWAY, WORLD_HEX } from "./iso.ts";
 import { buildRat, buildSpider } from "./models/beasts.ts";
 import {
@@ -570,6 +571,15 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   const edgeColor = new Color();
   const fade = rig.materials.fade;
 
+  /** While it lies still, its things are joined: this undoes it. */
+  let apart: (() => void) | null = null;
+  function takeApart(): void {
+    if (!apart) return;
+    apart();
+    apart = null;
+    ground.shadow.visible = true;
+    root.updateMatrixWorld = Object3D.prototype.updateMatrixWorld;
+  }
   /** For how long it has been lying as it does, dead, and which way it was turned. */
   let resting = 0;
   let lain: number | null = null;
@@ -658,10 +668,13 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       resting = stays ? resting + seconds : 0;
       if (resting > COMES_TO_REST) {
         rig.keep?.();
+        if (apart) return;
+        ground.shadow.visible = false;
+        apart = joinStill(root);
         root.updateMatrixWorld = () => {};
         return;
       }
-      root.updateMatrixWorld = Object3D.prototype.updateMatrixWorld;
+      takeApart();
 
       time += seconds;
       if (seconds > 0) {
@@ -893,6 +906,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
 
     dispose() {
       gone = true;
+      takeApart();
       ground.dispose();
       dropTrinket();
       root.removeFromParent();
