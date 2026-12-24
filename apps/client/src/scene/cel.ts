@@ -87,9 +87,13 @@ varying vec3 vViewPosition;
 struct ToonMaterial { vec3 diffuseColor; };
 /** What the fires give. */
 vec3 celFire = vec3(0.0);
+/** The same, whichever way the surface faces. */
+vec3 celRound = vec3(0.0);
 bool celPlace = false;
 void RE_Direct_Cel(const in IncidentLight light, const in vec3 p, const in vec3 n, const in vec3 v, const in vec3 cc, const in ToonMaterial m, inout ReflectedLight r) {
-  if (!celPlace) celFire += light.color * (0.45 + 0.55 * smoothstep(-0.05, 0.05, dot(n, light.direction)));
+  if (celPlace) return;
+  celRound += light.color;
+  celFire += light.color * (0.45 + 0.55 * smoothstep(-0.05, 0.05, dot(n, light.direction)));
 }
 void RE_IndirectDiffuse_Cel(const in vec3 irradiance, const in vec3 p, const in vec3 n, const in vec3 v, const in vec3 cc, const in ToonMaterial m, inout ReflectedLight r) {}
 #define RE_Direct RE_Direct_Cel
@@ -134,13 +138,23 @@ const METAL_TONES = /* glsl */ `
       if (metal > 0.01) {
         float w = 0.012 + fwidth(facing) * 0.5;
         float tone = smoothstep(0.2 - w, 0.2 + w, facing);
-        // The light's shape is a narrow bow along the upper edge, not a round spot.
-        float top = dot(normal, normalize(vec3(-0.42, 0.9, 0.12)));
-        float v = 0.012 + fwidth(top) * 0.5;
-        float bow = smoothstep(0.83 - v, 0.83 + v, top) * (1.0 - smoothstep(0.9 - v, 0.9 + v, top));
-        vec3 steel = paint * mix(vec3(0.36, 0.33, 0.37), vec3(1.0), tone) + (paint * 0.9 + 0.34) * bow;
-        // It shows what is round it: away from the fires it dulls sooner than cloth.
-        outgoingLight = mix(outgoingLight, steel * lamp * mix(0.62, 1.15, smoothstep(2.5, 11.0, fire)), metal);
+        vec3 steel = paint * mix(vec3(0.24, 0.22, 0.26), vec3(1.25 - 0.4 * min(1.0, paint.g * 2.0)), tone);
+        // One hard light: the streak painted near white, or a bow along the upper edge where there is no picture.
+        #ifdef USE_MAP
+          float streak = smoothstep(0.72, 0.8, min(paint.r, min(paint.g, paint.b)));
+          steel = mix(steel, vec3(0.0), streak);
+          float edge = smoothstep(0.55, 0.62, 1.0 - saturate(dot(normal, geometryViewDir))) * tone;
+        #else
+          float top = dot(normal, normalize(vec3(-0.42, 0.9, 0.12)));
+          float v = 0.012 + fwidth(top) * 0.5;
+          float streak = smoothstep(0.83 - v, 0.83 + v, top) * (1.0 - smoothstep(0.9 - v, 0.9 + v, top));
+          float edge = 0.0; // a flat blade or shield would light up whole
+        #endif
+        // That light shows what is round it: warm by a lamp, cool and weaker away from one. The tones hardly change.
+        float hot = smoothstep(9.0, 13.0, max(celRound.r, max(celRound.g, celRound.b)));
+        vec3 gleam = mix(vec3(0.3, 0.41, 0.56), vec3(1.2, 0.72, 0.36), hot);
+        steel = steel * lamp * mix(0.88, 1.0, hot) + gleam * (streak + 0.3 * edge);
+        outgoingLight = mix(outgoingLight, steel, metal);
       }`;
 
 /** Turns a toon material's shader into the cel shader of one kind of surface. */

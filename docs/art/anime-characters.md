@@ -285,29 +285,31 @@ color += base * smoothstep(0.32, 0.42, edge) * (0.25 + 0.75 * lit) * 0.55; // ri
 
 ## Metal
 
-Tried on one shoulder plate before any armour was built (`shoulder_plate` in
+Tried on one shoulder before any armour was built (`shoulder_plates` in
 `tools/kit/hale.py`, `METAL_TONES` in `scene/cel.ts`). Do the same for every new
 material: one finished piece, photographed by a lamp and away from it.
 
-- **Two flat tones.** The steel's own colour, and that colour times a dark blue
-  brown. A third tone and a round glint made it look like plastic; a violet shade
-  made it look like a toy.
-- **One light**, a narrow bow along the upper edge, never a spot in the middle.
-- **It follows the lamps a little more than cloth does**, so that it goes dull away
-  from them. Both must stay readable in the dark.
-- **Paint it darker than you think** (`#66727f`): the light adds the rest. Paler
-  steel turned white in the archive.
-- **The shape makes it a plate.** A part of a ball reads as a ball. Four worn
-  corners, longer down the arm, a crease where light meets shade, a flared edge
-  with a thick rolled rim, an outline that wavers a little, dents in the shape.
-- **Engraving is two lines**: a dark cut, and a bright one just under it. Few and
-  large signs; at the game's distance only the border and the rim are seen.
-- **Wear where it is used**: scratches on the rim, all one way, and one rivet newer
-  than the others. No spots all over.
+- **Two flat tones, far apart.** The steel's own colour, a little lifted, and a
+  quarter of it, blue brown. Too little contrast reads as grey stone, a third tone
+  and a round glint as plastic, a violet shade as a toy.
+- **One hard light**: a slanted streak with sharp ends across the upper third,
+  painted in white (`GLEAM`) on each side of the crease. The shader finds it by its
+  paleness and gives it its colour. Things without a picture get a bow along the
+  upper edge instead.
+- **Only that light and the lit edge follow the lamps**: warm orange by a lamp, dim
+  cool blue away from one. The two tones hardly change, so the figure stays readable.
+- **Paint it darker than you think** (`#66727f`): the light adds the rest.
+- **The shape makes it armour.** One dome reads as a ball or a shell. Three plates
+  that lie over each other, each of two nearly flat sides that meet in a crease, so
+  that the shade breaks along a line; four corners, a lower edge that comes to a
+  point and wavers a little, a rolled rim. No dents in the lit side: they break the
+  shade into blobs.
+- **Engraving is one sign** in a few bold lines: a dark cut with a bright lip under
+  it. A border pattern all round is noise at the game's distance.
 - **A plate is rigid**: it hangs on one bone only.
 
-Not tried yet: several plates sliding over each other, and a crouch, a raised
-shield and a full swing in plate.
+Not tried yet: plates that slide over each other, and a crouch, a raised shield and
+a full swing in plate.
 
 ## Modelling
 

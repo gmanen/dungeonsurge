@@ -1,6 +1,6 @@
 """Hale, shieldbearer: a gate-warden whose armour has been mended for twenty years.
 
-So far a test of metal: one finished shoulder plate over a quilted coat. The rest is a stand-in.
+So far a test of metal: the finished shoulder plates over a quilted coat. The rest is a stand-in.
 """
 
 import math
@@ -13,7 +13,8 @@ from outfits import D, LEATHER_DARK, SHOULDER, Suit, boots, legs, seam, sleeves,
 STEEL, STEEL_LOW, STEEL_WORN, CUT = "#66727f", "#525c68", "#8d99a3", "#30353d"
 METALS.update((STEEL, STEEL_LOW, STEEL_WORN, CUT))
 LINEN, HIDE = "#8e8069", "#4e382c"
-DENTS = ((2.45, 0.70, 0.30, 0.011), (0.35, 1.15, 0.22, 0.008), (4.3, 1.28, 0.20, 0.007))  # round, down, size, depth
+GLEAM = "#ffffff"  # the shader draws metal this pale as the one hard light
+METALS.add(GLEAM)
 
 
 def build(p, worn=False):
@@ -24,73 +25,67 @@ def bare(entry):
     pass
 
 
-def shoulder_plate(s, r=0.112, deg=80, thick=0.0075):
-    """One rigid plate: an uneven outline, a rolled edge, and dents in its shape as well as its paint."""
-    k = unit(np.array([0.70, 0.70, 0.0]))
-    i = unit(np.cross((0, 0, 1), k))
-    j = np.cross(k, i)
-    b, c = np.meshgrid(np.linspace(0, TAU, 49), np.linspace(0.002, 1, 15))
-    # Four-cornered with the corners worn round, longest down the arm, cut short at the neck; the edge wavers.
-    corner = (np.abs(np.cos(b)) ** 5 + np.abs(np.sin(b)) ** 5) ** (-1 / 5)
-    end = deg * D * (0.93 - 0.24 * np.cos(b) - 0.05 * np.sin(b) ** 2) * corner
-    end = end * (1 + 0.022 * np.sin(5 * b + 1) + 0.016 * np.sin(8 * b))
-    down = c * end
-    # A crease down the arm: one side takes the light, the other the shade.
-    out = 1 + 0.11 * np.exp(-np.abs(np.sin(b) * np.sin(down)) / 0.16) * smooth(0.0, 0.5, down) * smooth(0.5, -0.5, np.cos(b))
-    out = out + 0.09 * smooth(0.84, 1.0, c)  # the edge flares
-    for at, low, size, deep in DENTS:
-        away = np.hypot(np.arctan2(np.sin(b - at), np.cos(b - at)) * np.sin(down), down - low)
-        out = out - deep / r * smooth(size, size * 0.35, away)
-    q = (k * np.cos(down)[..., None] + i * (np.sin(down) * np.cos(b))[..., None] + j * (np.sin(down) * np.sin(b))[..., None]) * out[..., None] * [r, r, r * 1.1]
-    q = q + [0.004, -0.006, 0]
+def plate(s, p, r, start, end, side=68, flare=0.10, thick=0.007, point=9, seed=0, off=(0.0, -0.012, 0.0)):
+    """One rigid plate on the shoulder, over the arm from `start` to `end` degrees: 0 is straight up, 90 straight out.
 
-    p = s.patch(1400, 560, STEEL)
-    rng = np.random.default_rng(5)
-    # Cut into it: a border, and over the arm the gate that Hale keeps. Dark cut, bright lower lip.
-    for dv, colour in ((0.012, STEEL_WORN), (0.0, CUT)):
-        for v in (0.665, 0.86):
-            p.line([(u, v + dv) for u in np.linspace(0, 1, 60)], 0.005, colour)
-        n = 14
-        for m in range(n):
-            u = (m + 0.5) / n
-            p.line([(u + 0.026 * t, 0.835 + dv - 0.125 * math.sqrt(max(0, 1 - t * t))) for t in np.linspace(-1, 1, 13)], 0.0055, colour)
-            p.line([(u, 0.835 + dv), (u, 0.765 + dv)], 0.0045, colour)
-        for u in (0.0, 0.5, 1.0):
-            gate(p, u, 0.36 + dv, colour)
-    # The edge is bare and bright where the shield rubs; a few scratches, all one way.
-    p.rect(0, 0.905, 1, 1, STEEL_WORN).rect(0, 0.893, 1, 0.91, CUT)
-    for u in (0.03, 0.1, 0.31, 0.36, 0.44, 0.58, 0.66, 0.83, 0.9):
-        p.line([(u, 0.93), (u + rng.uniform(0.012, 0.03), 0.935)], 0.007, STEEL_LOW)
-    for u, v, w in ((0.27, 0.36, 0.05), (0.295, 0.37, 0.03), (0.72, 0.5, 0.045), (0.12, 0.55, 0.03)):
-        p.line([(u, v), (u + w, v + 1.5 * w)], 0.0034, STEEL_WORN)
-    m = s.part.mark()
-    centre = s.hang(np.array([[0.004, -0.006, 0.0]]))[0]
-    # The two sides by hand and not with `sheet`: that would close the seam with a wall, which draws a dark line.
-    top = s.hang(q)
-    under = centre + (top - centre) * (1 - thick / r)
-    s.part.grid(top, p, "leftUpperArm", away=centre)
-    s.part.grid(under, s.plain(LEATHER_DARK), "leftUpperArm", away=centre, flip=True)
-    s.part.grid(np.stack([top[-1], under[-1]]), s.plain(STEEL_WORN, "metal"), "leftUpperArm", away=centre)
-    s.rim(s.hang(q[-1]), 0.0058, s.plain(STEEL_WORN, "metal"), "leftUpperArm", up=(1, 0.4, 0))
-    # Rivets that hold the strap below, one of them a newer replacement.
-    for n_, a in enumerate((0.55, 1.35, 1.95, 4.4, 5.0, 5.75)):
-        g = int(round(a / TAU * 48))
-        at = s.hang(q[11, g][None])[0]
+    Two nearly flat sides meet in a crease along the arm, so that the shade breaks along a line. Beyond 90 degrees
+    it goes on straight down the arm. The lower edge comes to a point.
+    """
+    u, t = np.meshgrid(np.linspace(-1, 1, 25), np.linspace(0, 1, 11))
+    phi = side * D * u * (1 - 0.13 * np.abs(2 * t - 1) ** 5)
+    low = end + point * (1 - np.abs(u)) + 1.6 * np.sin(5 * u + seed) + 1.0 * np.sin(11 * u + 2 * seed)
+    a = (start + (low - start) * t) * D
+    roof = math.cos(0.5) / np.cos(np.abs(phi) - 0.5)
+    q = r * (0.35 + 0.65 * roof) * (1 + flare * smooth(0.6, 1.0, t))
+    over = np.maximum(a - math.pi / 2, 0)
+    a = np.minimum(a, math.pi / 2)
+    x, y, z = q * np.sin(a) * np.cos(phi), q * np.cos(a) * np.cos(phi) - r * over, q * np.sin(phi)
+    points = s.hang(np.stack([x, y, z], -1) + np.asarray(off))
+    centre = s.hang(np.array([[-0.02, -0.03 - r * max(0.0, math.radians((start + end) / 2 - 90)), 0.0]]))[0]
+    s.part.sheet(points, thick, p, "leftUpperArm", away=centre, lining_patch=s.plain(LEATHER_DARK))
+    s.rim(points[-1], 0.0048, s.plain(STEEL_WORN, "metal"), "leftUpperArm", loop=False, up=(1, 0.4, 0))
+    return points, centre
+
+
+def shoulder_plates(s):
+    """Three plates that lie over each other, the uppermost the largest and the only one engraved."""
+    for r, start, end, side, seed in ((0.112, 112, 150, 60, 2.0), (0.122, 74, 112, 66, 4.0)):
+        p = s.patch(800, 300, STEEL)
+        border(p)
+        plate(s, p, r, start, end, side, flare=0.17, seed=seed)
+    p = s.patch(1000, 620, STEEL)
+    border(p)
+    gate(p, 0.5, 0.60)
+    # The streak: once on either side of the crease, of which one shows; slanted, with sharp ends.
+    for m in (0, 1):
+        p.poly([(abs(m - x), y) for x, y in ((0.10, 0.70), (0.17, 0.52), (0.345, 0.20), (0.40, 0.14), (0.33, 0.34), (0.19, 0.60))], GLEAM)
+    points, centre = plate(s, p, 0.134, -22, 74, 70, point=12, seed=1.0)
+    for row, col in ((2, 2), (2, 22), (8, 2), (8, 22)):
+        at = points[row, col]
         up = unit(at - centre)
         side = unit(np.cross(up, [0, 0, 1.0]))
-        s.knob(at + up * 0.001, np.stack([side, np.cross(up, side), up]), 0.0075 if n_ != 2 else 0.0095, s.plain(STEEL_WORN if n_ == 2 else STEEL_LOW, "metal"), "leftUpperArm")
-    return m
+        s.knob(at + up * 0.001, np.stack([side, np.cross(up, side), up]), 0.0085, s.plain(STEEL_WORN, "metal"), "leftUpperArm")
 
 
-def gate(p, u, v, colour, r=0.085):
-    """The sign of the wardens: a gate's arch with three bars and a keystone."""
-    tall = 2.6
-    foot = v + r * 2.6
-    arch = [(u + r * math.cos(t), v - r * tall * math.sin(t)) for t in np.linspace(0, math.pi, 21)]
-    p.line([(u + r, foot), *arch, (u - r, foot)], 0.009, colour)
-    p.line([(u - r * 1.3, foot), (u + r * 1.3, foot)], 0.009, colour)
-    for x in (-0.45, 0, 0.45):
-        p.line([(u + r * x, foot), (u + r * x, v - r * tall * math.sqrt(1 - x * x) * 0.8)], 0.0065, colour)
+def border(p):
+    """A bare edge and one cut line inside it."""
+    wide = 0.045
+    tall = wide * p.w / p.h
+    p.rect(0, 1 - tall * 0.8, 1, 1, STEEL_WORN)
+    line = [(wide, tall), (wide, 1 - tall), (1 - wide, 1 - tall), (1 - wide, tall)]
+    p.line(line, 0.007, CUT)
+
+
+def gate(p, u, v, r=0.085):
+    """The sign of the wardens: a gate's arch with two bars. A dark cut, and a bright lip under it."""
+    tall = r * p.w / p.h * 1.25
+    for dv, colour in ((0.014, STEEL_WORN), (0.0, CUT)):
+        foot = v + tall * 0.95 + dv
+        arch = [(u + r * math.cos(t), v + dv - tall * math.sin(t)) for t in np.linspace(0, math.pi, 21)]
+        p.line([(u + r, foot), *arch, (u - r, foot)], 0.016, colour)
+        p.line([(u - r * 1.35, foot), (u + r * 1.35, foot)], 0.016, colour)
+        for x in (-0.36, 0.36):
+            p.line([(u + r * x, foot), (u + r * x, v + dv - tall * 0.9)], 0.012, colour)
 
 
 def outfit():
@@ -112,7 +107,7 @@ def outfit():
         seam(k, [(u, 0), (u, 1)], 0.6, 0.005)
     s.skirt("skirt", 1.02, 0.30, k, s.plain(HIDE), off=0.02, flare=0.17, pleats=9, deep=0.006, rows=11, swing=False)
     s.belt(1.02, 0.05, 0.009, 0.026, s.plain(HIDE), tilt=0.012)
-    shoulder_plate(s)
+    shoulder_plates(s)
     return Entry(s.name, s.part, ["main", "trim", "skin"], s.bones, s.springs)
 
 
