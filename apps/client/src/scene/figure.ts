@@ -175,7 +175,13 @@ const BODIES: Readonly<Record<string, Body>> = {
 export const BODY_NAMES: readonly string[] = Object.keys(BODIES);
 
 /** How long a face keeps what it shows once the reason has passed (seconds). */
-const MOOD_SECONDS: Record<Mood, number> = { effort: 0.25, hurt: 0.6, pleased: 1.6 };
+const MOOD_SECONDS: Record<Mood, number> = {
+  effort: 0.25,
+  hurt: 0.6,
+  pleased: 1.6,
+  surprised: 0.8,
+  worried: 1.6,
+};
 
 const GESTURE_SECONDS: Record<Gesture, number> = {
   strike: 0.55,

@@ -5,7 +5,7 @@ import { loadContent } from "@dungeonsurge/content";
 import { hexKey, worldToHex } from "@dungeonsurge/core";
 import { createReached } from "../src/fight/reached.ts";
 import { UNIT } from "../src/scene/iso.ts";
-import { MOODS, partNames } from "../src/scene/models/kit.ts";
+import { FIGHT_MOODS, HALF, MOODS, partNames } from "../src/scene/models/kit.ts";
 import { unsqueeze } from "../src/scene/models/squeezed.ts";
 import type { GroundPen } from "../src/scene/pen.ts";
 import { erupt, KINDS, roomAt } from "../src/scene/eruptions.ts";
@@ -208,11 +208,15 @@ test.each([
   "veska",
   "anselma",
   "shade",
-])("the face of %s shows every mood the game knows", async (who) => {
-  const file = readFileSync(new URL(`../public/characters/${who}.glb`, import.meta.url));
-  const names = partNames(await unsqueeze(new Uint8Array(file).buffer));
-  for (const mood of MOODS) expect(names).toContain(`face:${who}:${mood}`);
-});
+])(
+  "the face of %s shows every mood of a fight, and the rarer ones where its eyes close in steps",
+  async (who) => {
+    const file = readFileSync(new URL(`../public/characters/${who}.glb`, import.meta.url));
+    const names = partNames(await unsqueeze(new Uint8Array(file).buffer));
+    const moods = names.includes(`face:${who}${HALF}`) ? MOODS : FIGHT_MOODS;
+    for (const mood of moods) expect(names).toContain(`face:${who}:${mood}`);
+  },
+);
 
 test("a goblin sinks over its bow, where others straighten", () => {
   const drawn = motion({ guard: true, windup: { style: "shoot", t: 0.95 } });

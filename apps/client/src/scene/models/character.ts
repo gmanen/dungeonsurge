@@ -42,6 +42,7 @@ import { CEL, seenThrough, hairShadow, type CelKind } from "../cel.ts";
 import { addEdge, edgePaint, type FigureInk, type FigureMaterials, type Rig } from "../rig.ts";
 import {
   dye,
+  HALF,
   KIT_FILE,
   creatureParts,
   kitParts,
@@ -197,6 +198,17 @@ async function load(source: CharacterSource): Promise<Loaded> {
     vrm: (gltf.userData.vrm as VRM | undefined) ?? null,
     springs: (gltf.userData.vrmSpringBoneManager as VRMSpringBoneManager | undefined) ?? null,
   };
+}
+
+/** How long eyes stay closed when they blink, and how long they are half closed before and after, in seconds. */
+const BLINK = 0.12;
+const HALFWAY = 0.045;
+
+/** What the lids do `left` seconds before a blink is over. */
+function lidAt(left: number, halves: boolean): "shut" | "half" | null {
+  if (!halves) return left < BLINK ? "shut" : null;
+  if (left >= BLINK + HALFWAY) return null;
+  return left < HALFWAY || left >= BLINK ? "half" : "shut";
 }
 
 /** Painted parts of the face: no outline, laid over the skin. */
@@ -383,13 +395,17 @@ export async function loadCharacter(
   const { scene, vrm, springs } = await load(source);
   const model = vrm?.meta.metaVersion === "1" ? vrm.meta.name : "";
   /** The painted faces: the everyday one, the one with closed eyes, and one for each mood it knows. */
-  const lids: Array<{ mesh: Object3D; shows: Mood | "shut" | null }> = [];
+  const lids: Array<{ mesh: Object3D; shows: Mood | "shut" | "half" | null }> = [];
   if (typeof source !== "string")
     scene.traverse((o) => {
       if (!(o instanceof SkinnedMesh)) return;
       const { name } = o.material as Material;
       if (!name.startsWith("face:")) return;
-      const shows = name.endsWith(SHUT) ? "shut" : MOODS.find((m) => name.endsWith(`:${m}`));
+      const shows = name.endsWith(SHUT)
+        ? "shut"
+        : name.endsWith(HALF)
+          ? "half"
+          : MOODS.find((m) => name.endsWith(`:${m}`));
       lids.push({ mesh: o, shows: shows ?? null });
     });
   const skins = dress(scene, ink, materials, typeof source === "string" ? null : source);
@@ -410,10 +426,11 @@ export async function loadCharacter(
     }
   };
   const still = stillness(drawn);
-  /** One of its faces at a time: closed eyes, or what it feels where it can show that. */
-  function show(shut: boolean, blinks: boolean, mood: Mood | null): void {
+  const halves = lids.some((l) => l.shows === "half");
+  /** One of its faces at a time: closed eyes, or what it feels where it can show that. `left`: seconds until a blink is over. */
+  function show(shut: boolean, left: number, mood: Mood | null): void {
     const known = mood && lids.some((l) => l.shows === mood) ? mood : null;
-    const shown = shut ? "shut" : (known ?? (blinks ? "shut" : null));
+    const shown = shut ? "shut" : (known ?? lidAt(left, halves));
     for (const lid of lids) lid.mesh.visible = lid.shows === shown;
   }
   /** Eyes without lids never blink. */
@@ -594,9 +611,9 @@ export async function loadCharacter(
       }
       blink -= seconds;
       if (blink < 0) blink = 2 + Math.random() * 4;
-      const closed = shut || (!lidless && blink < 0.12);
+      const closed = shut || (!lidless && blink < BLINK);
       vrm.expressionManager?.setValue("blink", closed ? 1 : 0);
-      show(shut, closed, mood);
+      show(shut, lidless ? Infinity : blink, mood);
       for (const { from, to, before, after, each } of turns)
         if (each || handsMoved)
           to.quaternion.copy(from.quaternion).multiply(after).premultiply(before);
@@ -713,7 +730,7 @@ function beast(
   skins: readonly Material[],
   materials: FigureMaterials,
   lidless: boolean,
-  show: (shut: boolean, blinks: boolean, mood: Mood | null) => void,
+  show: (shut: boolean, left: number, mood: Mood | null) => void,
   fitted: () => void,
   still: ReturnType<typeof stillness>,
 ): Rig {
@@ -742,7 +759,7 @@ function beast(
       still.wake();
       blink -= seconds;
       if (blink < 0) blink = 3 + Math.random() * 5;
-      show(shut, !lidless && blink < 0.12, mood);
+      show(shut, lidless ? Infinity : blink, mood);
       root.updateWorldMatrix(true, true);
       if (!settled) springs?.reset();
       settled = true;

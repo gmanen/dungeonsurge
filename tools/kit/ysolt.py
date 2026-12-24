@@ -323,7 +323,7 @@ def outfit():
 
 def hair():
     """Heavy waves from a parting on the right: most of them down her back, a few over the left shoulder."""
-    h = Hair("hair:ysolt", 9, round=0.36, ring=0.180).cap(0.006, line=hairline).planes((212, 203, 190, 177))
+    h = Hair("hair:ysolt", 9, round=0.36, ring=0.180).cap(0.006, line=hairline).threads((212, 203, 190, 177))
     on = lambda a, y, off: on_torso(a * D, y, off)[0]
     # Five chains. Three hang down the back, under the hammer; two come forward and lie over the top of the left shoulder.
     soft = dict(gravity=0.85, drag=0.55, radius=0.024)
@@ -409,4 +409,4 @@ def hair():
     h.blade([(-20, 0.234, 0.006), (-70, 0.226, 0.026), (-112, 0.186, 0.027), (-146, 0.130, 0.027)], 0.036, **{**how, "raw": False}, skin=2)
     for x, wd, skin in ((-0.034, 0.028, 1), (0.030, 0.030, 2), (-0.002, 0.030, 0)):
         h.blade([[x - 0.010, CHIN + 0.234, 0.046], [x, CHIN + 0.2455, -0.006], [x + 0.006, CHIN + 0.236, -0.062], [x * 1.1 + 0.012, CHIN + 0.195, -0.110], [x + 0.022, CHIN + 0.140, -0.126]], wd, up=[x * 4, 1.0, -0.5], skin=skin, **how)
-    return h
+    return h.strands()

@@ -298,7 +298,7 @@ def outfit():
 
 def hair():
     """A bob, cut at the jaw and singed there; no two ends turn the same way."""
-    h = Hair("hair:quill", 14, round=0.34, ring=0.192).cap(0.007, line=hairline).planes((214, 204, 192, 178))
+    h = Hair("hair:quill", 14, round=0.34, ring=0.192).cap(0.007, line=hairline).threads((214, 204, 192, 178))
     how = dict(root=0.40, belly=0.48, thick=0.36, cup=0.28, fine=1.6, n=22, sides=8)
     # Under layer, close to the neck.
     for i, a in enumerate(np.linspace(84, 276, 9)):
@@ -325,4 +325,4 @@ def hair():
     # What never stays down.
     for way, wd, skin in (([(-150, 0.228, 0.014), (-136, 0.226, 0.030), (-112, 0.206, 0.052), (-100, 0.190, 0.070)], 0.011, 1), ([(170, 0.230, 0.012), (150, 0.226, 0.030), (128, 0.206, 0.056)], 0.011, 0), ([(60, 0.230, 0.012), (72, 0.230, 0.030), (92, 0.214, 0.054)], 0.008, 2)):
         h.blade(way, wd, skin=skin, n=14, root=0.4, thick=0.4, cup=0.2, sides=6)
-    return h
+    return h.strands()
