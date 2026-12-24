@@ -10,12 +10,12 @@ import numpy as np
 
 import hale
 import relief
-from body import CHIN, HEAD_Z, angles, boot_point, leg, leg_point, leg_x, on_torso, ring, sleeve, trunk
-from drawn import pen, tone, under, wedge
+from body import CHIN, HEAD_Z, boot_point, leg, leg_point, leg_x, on_torso, ring, sleeve, trunk
+from drawn import pen, tone, under
 from hair import Hair, scalp
 from heads import head
 from mesh import METALS, TAU, curve, smooth, spline, unit
-from outfits import D, Suit, boots, gloves, legs, stitches, weave
+from outfits import D, Suit, boots, gloves, legs, weave
 
 STONE, STONE_DARK, SEAM = "#918b82", "#68625c", "#5f5952"
 COPPER, COPPER_LOW, COPPER_PALE = "#8d5b44", "#7c4e3a", "#b08468"
@@ -260,10 +260,7 @@ def belt(s):
     relief.engraved(end, [[(0.16, 0.0), (0.16, 0.95)], [(0.84, 0.0), (0.84, 0.95)]], 0.05, 1.3, 0.6)
     end.rect(0, 0.82, 1, 1, COPPER_PALE)
     relief.studs(end, [(0.5, v) for v in (0.18, 0.34, 0.50, 0.66)], 0.07, 2.0, HIDE_DARK)
-    a, y = np.meshgrid(np.linspace(13.5, 21.5, 4), np.linspace(BELT + 0.030, BELT - 0.150, 10))
-    drop = np.clip(BELT - 0.03 - y, 0, 1)
-    g = np.array([[on_torso((aa + 25 * d) * D, max(yy, BELT - 0.034), 0.057)[0] + np.array([0, min(0, yy - BELT + 0.034), 0.34 * d]) for aa, yy, d in zip(ra, ry, rd)] for ra, ry, rd in zip(a, y, drop)])
-    s.part.sheet(g, 0.005, end, s.low, away=g.mean(1) - [0, 0, 0.1], lining_patch=s.plain(HIDE_DARK))
+    s.belt_end(end, s.plain(HIDE_DARK), BELT)
     # A pouch for a whetstone and a wedge, on her left.
     s.pouch(74, BELT - 0.052, 0.052, (0.040, 0.046, 0.022), s.plain(HIDE), s.plain(COPPER_PALE, "metal"), 0.06)
 

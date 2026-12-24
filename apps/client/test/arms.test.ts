@@ -21,7 +21,7 @@ const drawn = (mesh: Mesh): { count: number; room: Box3 } => {
   return { count: drawRange.count / 3, room: new Box3().setFromArray(some) };
 };
 
-describe("the arms of single companions", () => {
+describe("forged arms", () => {
   afterEach(() => void (thrift.figures = false));
 
   const made: ReadonlyArray<readonly [string, Group | null | undefined]> = [
@@ -29,6 +29,11 @@ describe("the arms of single companions", () => {
     ["Ser Aldric's sword", buildHeld("sword", "#c84", materials, "aldric")?.group],
     ["Ser Aldric's sheath", buildSheath("sword", materials, "aldric")],
     ["Ser Aldric's shield", buildHeld("tower-shield", "#c84", materials, "aldric")?.group],
+    ["a spear", buildHeld("spear", "#c84", materials)?.group],
+    ["Veska's spear", buildHeld("spear", "#c84", materials, "veska")?.group],
+    ["a greatsword", buildHeld("greatsword", "#c84", materials)?.group],
+    ["a mace", buildHeld("mace", "#c84", materials)?.group],
+    ["a wand", buildHeld("wand", "#c84", materials)?.group],
   ];
 
   it.each(made)("%s has a short list that takes the same room", (_, group) => {
