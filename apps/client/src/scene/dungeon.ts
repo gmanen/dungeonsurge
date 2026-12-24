@@ -889,8 +889,11 @@ export function buildPlace(
           }
         }
         if (model.front) {
-          // In the line of the wall: out of it lies the floor it touches.
-          const beside = hexNeighbors(hex).filter(isFloor);
+          // In the line of its room's wall, whatever corridor passes beside it.
+          const room = roomOf.get(hexKey(hex));
+          const beside = hexNeighbors(hex).filter(
+            (n) => isFloor(n) && roomOf.get(hexKey(n)) === room,
+          );
           const x = beside.reduce((sum, n) => sum + hexToPixel(n, 1).x - p.x, 0);
           const z = beside.reduce((sum, n) => sum + hexToPixel(n, 1).y - p.y, 0);
           const front = model.front;
