@@ -18,6 +18,7 @@ import {
   FrontSide,
   Group,
   IncrementStencilOp,
+  MathUtils,
   Mesh,
   MeshBasicMaterial,
   MeshToonMaterial,
@@ -52,6 +53,15 @@ import {
   type KitLook,
   type Mood,
 } from "./kit.ts";
+import {
+  bonesApart,
+  joinParts,
+  shareSkeleton,
+  stillness,
+  thrift,
+  thrifty,
+  unculled,
+} from "./joined.ts";
 import { unsqueeze } from "./squeezed.ts";
 
 /** As tall as the people built in code, in scene units. */
@@ -169,6 +179,16 @@ async function load(source: CharacterSource): Promise<Loaded> {
   loader.register((parser) => new VRMLoaderPlugin(parser));
   // Each figure has a body of its own: the file is read anew, not downloaded anew.
   const gltf = await loader.parseAsync(file, "");
+  const short: Array<Promise<void>> = [];
+  gltf.scene.traverse((o) => {
+    if (!(o instanceof SkinnedMesh)) return;
+    const { userData } = o.geometry as BufferGeometry;
+    if (typeof userData.far !== "number") return;
+    short.push(
+      gltf.parser.getDependency("accessor", userData.far).then((far) => void (userData.far = far)),
+    );
+  });
+  await Promise.all(short);
   return {
     scene: gltf.scene,
     vrm: (gltf.userData.vrm as VRM | undefined) ?? null,
@@ -205,6 +225,63 @@ function dress(
   scene.traverse((o) => {
     if (o instanceof SkinnedMesh) meshes.push(o);
   });
+  shareSkeleton(scene);
+  /** Draws the outline of a surface, and the edge round it when it is struck. */
+  function contour(
+    mesh: SkinnedMesh,
+    geometry: BufferGeometry,
+    map: Texture | null,
+    cel: CelKind,
+  ): void {
+    const inked = geometry.hasAttribute("ink");
+    const line = ink.fog.patch(
+      new MeshBasicMaterial({
+        map,
+        color: inked ? 0xffffff : new Color(...CEL[cel].line),
+        side: BackSide,
+        alphaTest: 0.5,
+      }),
+      { fade, outline: true, cel, inked },
+    );
+    made.push(line);
+    const { _hull: own, normal } = geometry.attributes;
+    geometry.setAttribute("hull", (own ?? normal) as BufferAttribute);
+    const hull = new SkinnedMesh(geometry, line);
+    unculled(hull);
+    hull.bind(mesh.skeleton, mesh.bindMatrix);
+    (mesh.parent as Object3D).add(hull);
+    const rim = edgePaint(ink, line, shared, cel, inked);
+    made.push(rim);
+    addEdge(hull, rim, shared.edges);
+  }
+
+  // What is solid about somebody from the kit is drawn as one: a surface for each way of shading, one outline.
+  const lined = new Set<SkinnedMesh>();
+  let last: (() => void) | null = null;
+  if (look) {
+    const parts = meshes.flatMap((mesh) => {
+      const from = mesh.material as MeshStandardMaterial;
+      if (isPaint(from) || from.name.startsWith("face:")) return [];
+      dye(from, look);
+      return [{ mesh, kind: kindOf(from) }];
+    });
+    const joined = joinParts(parts);
+    if (joined) {
+      for (const { lender: mesh, geometry } of joined.surfaces) {
+        mesh.geometry = geometry;
+        (mesh.material as MeshStandardMaterial).map = joined.map;
+        lined.add(mesh);
+      }
+      for (const { mesh } of parts) {
+        if (lined.has(mesh)) continue;
+        mesh.removeFromParent();
+        (mesh.material as Material).dispose();
+        meshes.splice(meshes.indexOf(mesh), 1);
+      }
+      const { mesh, kind } = parts[0]!;
+      last = () => contour(mesh, joined.outline, joined.map, kind);
+    }
+  }
   for (const mesh of meshes) {
     const from = mesh.material as MeshStandardMaterial;
     const paint = isPaint(from);
@@ -225,7 +302,7 @@ function dress(
     );
     mesh.material = body;
     mesh.castShadow = !paint;
-    mesh.frustumCulled = false;
+    unculled(mesh);
     made.push(body);
     from.dispose();
     // The stencil marks where the face shows; hair in front of it wipes the mark.
@@ -254,7 +331,7 @@ function dress(
       hairShadow(shade);
       made.push(shade);
       const cast = new SkinnedMesh(mesh.geometry, shade);
-      cast.frustumCulled = false;
+      unculled(cast);
       cast.renderOrder = 1;
       cast.bind(mesh.skeleton, mesh.bindMatrix);
       (mesh.parent as Object3D).add(cast);
@@ -272,33 +349,16 @@ function dress(
       seenThrough(faint);
       made.push(faint);
       const over = new SkinnedMesh(mesh.geometry, faint);
-      over.frustumCulled = false;
+      unculled(over);
       over.renderOrder = 2;
       over.bind(mesh.skeleton, mesh.bindMatrix);
       mesh.add(over);
     }
     // A head from the kit has its eyes on a skin of their own: its contour can be drawn.
     if (paint || (isFace(from) && !look)) continue;
-    const line = ink.fog.patch(
-      new MeshBasicMaterial({
-        map: body.map,
-        color: new Color(...CEL[cel].line),
-        side: BackSide,
-        alphaTest: cut,
-      }),
-      { fade, outline: true, cel },
-    );
-    made.push(line);
-    const { _hull: own, normal } = mesh.geometry.attributes;
-    mesh.geometry.setAttribute("hull", (own ?? normal) as BufferAttribute);
-    const hull = new SkinnedMesh(mesh.geometry, line);
-    hull.frustumCulled = false;
-    hull.bind(mesh.skeleton, mesh.bindMatrix);
-    (mesh.parent as Object3D).add(hull);
-    const rim = edgePaint(ink, line, shared, cel);
-    made.push(rim);
-    addEdge(hull, rim, shared.edges);
+    if (!lined.has(mesh)) contour(mesh, mesh.geometry, body.map, cel);
   }
+  last?.();
   return made;
 }
 
@@ -324,6 +384,12 @@ export async function loadCharacter(
       lids.push({ mesh: o, shows: shows ?? null });
     });
   const skins = dress(scene, ink, materials, typeof source === "string" ? null : source);
+  const drawn: SkinnedMesh[] = [];
+  scene.traverse((o) => {
+    if (o instanceof SkinnedMesh) drawn.push(o);
+  });
+  const fitted = thrifty(drawn);
+  const still = stillness(drawn);
   /** One of its faces at a time: closed eyes, or what it feels where it can show that. */
   function show(shut: boolean, blinks: boolean, mood: Mood | null): void {
     const known = mood && lids.some((l) => l.shows === mood) ? mood : null;
@@ -332,7 +398,7 @@ export async function loadCharacter(
   }
   /** Eyes without lids never blink. */
   const lidless = lids.some((l) => l.mesh.name.includes("lidless"));
-  if (!vrm) return beast(scene, springs, skins, materials, lidless, show);
+  if (!vrm) return beast(scene, springs, skins, materials, lidless, show, fitted, still);
   const { humanoid } = vrm;
 
   // --- the figure's bones, where the model's joints are -----------------------------
@@ -382,6 +448,9 @@ export async function loadCharacter(
   holder.position.copy(hipsAt).multiplyScalar(-scale);
   holder.add(vrm.scene);
   hips.add(holder);
+  // Only the turns of these are read, never where they are.
+  humanoid.normalizedHumanBonesRoot.updateMatrixWorld = () => {};
+  const apart = bonesApart(holder);
   const root = new Group();
   root.add(hips);
 
@@ -396,6 +465,18 @@ export async function loadCharacter(
       }),
     ),
   );
+  // The library turns every bone of the hand each frame, whether it moved or not.
+  const turned = new Set<VRMHumanBoneName>(BONES.map(([, own]) => own));
+  const turns = Object.keys(humanoid.humanBones).flatMap((key) => {
+    const name = key as VRMHumanBoneName;
+    const from = humanoid.getNormalizedBoneNode(name);
+    const to = humanoid.getRawBoneNode(name);
+    if (!from || !to || name === "hips") return [];
+    const over = to.parent!.getWorldQuaternion(new Quaternion());
+    const before = over.clone().invert();
+    return [{ from, to, before, after: over.multiply(to.quaternion), each: turned.has(name) }];
+  });
+  let handsMoved = true;
   const stretched = { right: -1, left: -1 };
   /** The hands are closed around what they hold, or stretched with a slight curl. */
   function open(right: number, left: number): void {
@@ -404,6 +485,7 @@ export async function loadCharacter(
       const k = wanted[hand];
       if (Math.abs(k - stretched[hand]) < 0.01) continue;
       stretched[hand] = k;
+      handsMoved = true;
       for (const { node, closed, side, lag } of fingers)
         if (side === hand) node.rotation.z = closed * (1 - 0.88 * k * lag);
     }
@@ -417,18 +499,39 @@ export async function loadCharacter(
     arm: /^(arm|fore|hand)/.test(name) ? ((name.endsWith("R") ? "R" : "L") as "R" | "L") : null,
     upper: name.startsWith("arm"),
   }));
-  // Plates over a shoulder go only part of the way with the arm (`follower` in tools/kit/outfits.py).
-  const plates: Array<{ plate: Object3D; arm: Object3D; hangs: Quaternion; share: number }> = [];
+  // Plates over a shoulder go only part of the way with the arm, a stiff skirt with the thighs
+  // (`follower` and `hinges` in tools/kit/outfits.py).
+  /** `way`: which way about the x axis a thigh pushes that half of a skirt. */
+  const plates: Array<{
+    plate: Object3D;
+    limb: Object3D;
+    hangs: Quaternion;
+    share: number;
+    way: number;
+    height: number;
+  }> = [];
   vrm.scene.traverse((plate) => {
-    const [, side, share] = /^(left|right)Follow(\d+)$/.exec(plate.name) ?? [];
-    const arm = side && humanoid.getRawBoneNode(`${side}UpperArm` as VRMHumanBoneName);
-    if (arm)
-      plates.push({ plate, arm, hangs: LOWER[side === "left" ? "L" : "R"], share: +share! / 100 });
+    const [, side, skirt, share] = /^(left|right)(Front|Back)?Follow(\d+)$/.exec(plate.name) ?? [];
+    if (!side) return;
+    const limb = humanoid.getRawBoneNode(
+      `${side}Upper${skirt ? "Leg" : "Arm"}` as VRMHumanBoneName,
+    );
+    if (!limb) return;
+    const hangs = skirt ? limb.quaternion.clone() : LOWER[side === "left" ? "L" : "R"];
+    plates.push({
+      plate,
+      limb,
+      hangs,
+      share: +share! / 100,
+      way: skirt === "Front" ? -1 : skirt ? 1 : 0,
+      height: plate.position.y,
+    });
   });
   const seen = new Vector3();
   const here = new Vector3();
   let settled = false;
   let blink = 2 + Math.random() * 3;
+  const swing = swinging();
 
   return {
     root,
@@ -437,7 +540,12 @@ export async function loadCharacter(
     rest,
     grip: GRIP,
     open,
+    keep() {
+      still.keep();
+      fitted();
+    },
     sync(seconds, shut, mood) {
+      still.wake();
       for (const { from, to, arm, upper } of links) {
         to.quaternion.copy(from.quaternion);
         if (!arm) continue;
@@ -449,19 +557,51 @@ export async function loadCharacter(
       const closed = shut || (!lidless && blink < 0.12);
       vrm.expressionManager?.setValue("blink", closed ? 1 : 0);
       show(shut, closed, mood);
-      vrm.humanoid.update();
-      for (const { plate, arm, hangs, share } of plates)
-        plate.quaternion.slerpQuaternions(hangs, arm.quaternion, share);
+      for (const { from, to, before, after, each } of turns)
+        if (each || handsMoved)
+          to.quaternion.copy(from.quaternion).multiply(after).premultiply(before);
+      handsMoved = false;
+      for (const { plate, limb, hangs, share, way, height } of plates) {
+        const { quaternion: turned } = limb;
+        // The half of a skirt that a thigh moves away from hangs down. The other
+        // lies on the thigh of somebody who sits, a little over the hip.
+        const away = way * turned.x < 0;
+        const sat = way && !away ? MathUtils.smoothstep(turned.angleTo(hangs), 0.9, 1.5) : 0;
+        plate.quaternion.slerpQuaternions(
+          hangs,
+          turned,
+          away ? share * 0.25 : share + (LAID - share) * sat,
+        );
+        plate.position.y = height + 0.02 * sat;
+      }
       vrm.expressionManager?.update();
-      root.updateWorldMatrix(true, true);
+      apart.placed();
       // Set down somewhere else at once: the hair does not fly after it.
       root.getWorldPosition(here);
       if (!settled || here.distanceTo(seen) > 2) vrm.springBoneManager?.reset();
       settled = true;
       seen.copy(here);
-      if (seconds > 0) vrm.springBoneManager?.update(Math.min(seconds, 0.05));
+      swing(vrm.springBoneManager, seconds);
+      fitted();
     },
     dispose: () => clear(root, skins, materials),
+  };
+}
+
+/** How far a stiff skirt turns with the thighs of somebody who sits: it starts higher than they do, and slants. */
+const LAID = 0.78;
+
+/** Moves hair and cloth on: each frame, or every other frame where figures are drawn thriftily. */
+function swinging(): (springs: VRMSpringBoneManager | null | undefined, seconds: number) => void {
+  let waited = 0;
+  let turn = Math.random() < 0.5;
+  return (springs, seconds) => {
+    if (!springs || seconds <= 0) return;
+    waited += seconds;
+    turn = !turn;
+    if (thrift.figures && turn && waited < 0.04) return;
+    springs.update(Math.min(waited, 0.05));
+    waited = 0;
   };
 }
 
@@ -487,6 +627,8 @@ function beast(
   materials: FigureMaterials,
   lidless: boolean,
   show: (shut: boolean, blinks: boolean, mood: Mood | null) => void,
+  fitted: () => void,
+  still: ReturnType<typeof stillness>,
 ): Rig {
   const bones = new Map<string, Bone>();
   scene.traverse((o) => {
@@ -499,19 +641,26 @@ function beast(
   root.add(first, scene);
   let blink = 2 + Math.random() * 3;
   let settled = false;
+  const swing = swinging();
   return {
     root,
     bones,
     materials,
     rest: first.position.y,
+    keep() {
+      still.keep();
+      fitted();
+    },
     sync(seconds, shut, mood) {
+      still.wake();
       blink -= seconds;
       if (blink < 0) blink = 3 + Math.random() * 5;
       show(shut, !lidless && blink < 0.12, mood);
       root.updateWorldMatrix(true, true);
       if (!settled) springs?.reset();
       settled = true;
-      if (seconds > 0) springs?.update(Math.min(seconds, 0.05));
+      swing(springs, seconds);
+      fitted();
     },
     dispose: () => clear(root, skins, materials),
   };

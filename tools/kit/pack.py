@@ -11,7 +11,7 @@ import json
 import numpy as np
 
 from body import KNEE, skeleton
-from squeeze import container, squeeze
+from squeeze import container, squeeze, with_far
 
 HUMAN = [
     "hips", "spine", "chest", "neck", "head",
@@ -175,7 +175,7 @@ def write(path, entries, build=lambda p, worn=False: p, bones=None, human=HUMAN,
         out.append(0)
     gltf["buffers"] = [{"byteLength": len(out)}]
     gltf["extensionsUsed"].remove("EXT_texture_webp")
-    data = squeeze(container(gltf, bytes(out)))
+    data = squeeze(with_far(container(gltf, bytes(out))))
     with open(path, "wb") as f:
         f.write(data)
     print(f"{path}: {len(data) / 1e6:.2f} MB")

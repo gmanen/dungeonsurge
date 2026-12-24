@@ -35,6 +35,8 @@ export interface HeldModel {
   /** Where it goes while exploring. */
   stow: "belt" | "back";
   build(p: PropBuilder, trim: string): void;
+  /** Theirs looks different: by who holds it (`who` in the parts of an appearance). */
+  own?: Readonly<Record<string, HeldModel["build"]>>;
   /** What holds it at the belt when it is put away, and stays there when it is drawn. */
   sheath?(p: PropBuilder): void;
   /** On the back: how high its middle is, from the chest. */
@@ -496,11 +498,15 @@ function towerShield(p: PropBuilder): void {
       p.add(ball(0.0135, 7), BRIGHT, { at: [a, y, (z + (z2 - z) * t) * 0.925], line: false });
     }
   });
-  // The boss: a lozenge with a ridge.
-  p.add(
-    put(tube(0.02, 0.098, 0.05, 4), { at: [0, -0.078 - ahead, 0.03], scale: [0.85, 1, 1.35] }),
-    STEEL,
-  );
+  // The boss: a lozenge, its ridge upright, so that one half is light and the other dark.
+  const lozenge = (k: number, y: number, long = 0.15): Triple[] => [
+    [0, y, 0.03 + long * k],
+    [0.088 * k, y + 0.012, 0.03],
+    [0, y, 0.03 - long * k],
+    [-0.088 * k, y + 0.012, 0.03],
+  ];
+  p.add(loft([lozenge(1, -0.05 - ahead), lozenge(0.96, -0.068 - ahead)], false, false), STEEL);
+  p.add(loft([lozenge(0.96, -0.068 - ahead), lozenge(0.03, -0.118 - ahead, 3.2)], true), BRIGHT);
   // Behind: two iron bands, on each a loop of leather, a wide one for the forearm and a narrow one for the hand.
   for (const [z, half, wide] of [
     [0.2, 0.1, 0.09],
@@ -527,6 +533,30 @@ function towerShield(p: PropBuilder): void {
     for (const m of [-1, 1])
       p.add(ball(0.012, 7), BRIGHT, { at: [m * half * 0.93, 0.052 - ahead, z], line: false });
   }
+}
+
+/** A soldier's sword: a straight guard, a disc at the end, nothing on it that shines. */
+function plainSword(p: PropBuilder): void {
+  blade(p, 0.78, 0.098, 0.09);
+  p.add(
+    bend(box(0.25, 0.03, 0.034), (v) => {
+      // Thicker towards the ends, and turned a little towards the point.
+      const out = Math.abs(v.x) / 0.125;
+      v.y *= 0.85 + 0.35 * out;
+      v.z = v.z * (0.85 + 0.35 * out) + 0.014 * out * out;
+    }),
+    STEEL,
+    { at: [0, 0, 0.08] },
+  );
+  p.add(box(0.046, 0.044, 0.05), DARK_STEEL, { at: [0, 0, 0.082] });
+  p.add(tube(0.016, 0.02, 0.15, 9), DARK_LEATHER, { at: [0, 0, -0.01], turn: FORWARD });
+  for (let i = 0; i < 6; i++)
+    p.add(ring(0.0195, 0.0036, 9), LEATHER, {
+      at: [0, 0, 0.042 - i * 0.021],
+      turn: [0, 0.3, 0],
+      line: false,
+    });
+  p.add(put(ball(0.034, 10), { scale: [1, 0.55, 1] }), STEEL, { at: [0, 0, -0.106] });
 }
 
 /**
@@ -693,6 +723,7 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
     style: "slash",
     stow: "belt",
     sheath: sheath(0.09, 0.78, 0.049),
+    own: { hale: plainSword },
     build(p, trim) {
       blade(p, 0.78, 0.098, 0.09);
       // The guard: arms that sweep towards the point and end in knobs, a stone in the middle.
@@ -954,11 +985,12 @@ export function buildHeld(
   model: string,
   trim: string,
   materials: FigureMaterials,
+  who?: string,
 ): { group: Group; string: Bowstring | null } | null {
   const held = HELD[model];
   if (!held) return null;
   const p = new PropBuilder(METALS);
-  held.build(p, trim);
+  ((who && held.own?.[who]) || held.build)(p, trim);
   const group = p.build(materials);
   return { group, string: held.strung ? strung(group, held.strung, materials) : null };
 }

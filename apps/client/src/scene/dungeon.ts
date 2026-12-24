@@ -47,6 +47,10 @@ export const WALL_HEIGHT = 3;
 /** Of a room that asks for it. */
 export const TALL_WALL = 4.8;
 export const LOW_WALL = 0.42;
+/** Where a wall was built higher than the rest, and nothing lies behind it. */
+export const HIGH_WALL = 3.9;
+/** The heights of walls that have not come down. */
+const HEIGHTS: readonly number[] = [WALL_HEIGHT, HIGH_WALL, TALL_WALL];
 
 /** Whether a wall hex must be cut low: a floor lies close behind it, as the camera looks. */
 export function isLowWall(wall: Hex, isFloor: (h: Hex) => boolean, far = 5): boolean {
@@ -592,6 +596,8 @@ const ARCH_ROOM = 1.15;
 const PILLAR_HALF = 0.37;
 /** No small lamp hangs this near to another fire. */
 const LAMP_APART = 3.5;
+/** A room of fewer hexes than this is small. */
+const SMALL_ROOM = 38;
 
 export function buildPlace(
   floor: ReadonlySet<HexKey>,
@@ -608,6 +614,11 @@ export function buildPlace(
   // Higher, it would hide what lies further behind it.
   const tall = (h: Hex) =>
     hexNeighbors(h).some((n) => roomOf.get(hexKey(n))?.tall) && !isLowWall(h, isFloor, 7.4);
+  /** Whole pieces of wall, some rooms long: the skyline of a place is not one level line. */
+  const higher = (h: Hex): boolean => {
+    const p = hexToPixel(h, 1);
+    return blotch(p.x * 0.17, p.y * 0.17, 9) > 0.52 && !isLowWall(h, isFloor, 6.2);
+  };
   const low = new Map<HexKey, number>();
   for (const key of rock) {
     const h = hexFromKey(key);
@@ -619,7 +630,8 @@ export function buildPlace(
       key,
       isLowWall(h, isFloor)
         ? LOW_WALL * (0.6 + Math.floor(scatter(h.q, h.r, 3) * 3) * 0.42)
-        : (tall(h) ? TALL_WALL : WALL_HEIGHT) - Math.round(fallen / 0.3) * 0.3,
+        : (tall(h) ? TALL_WALL : higher(h) ? HIGH_WALL : WALL_HEIGHT) -
+            Math.round(fallen / 0.3) * 0.3,
     );
   }
 
@@ -856,20 +868,19 @@ export function buildPlace(
     );
 
   const open = openings(floor, look.rooms, look.recesses);
-  /** Long walls that the camera sees well. Their tops may have come down here and there. */
-  const long = [false, true].flatMap((high) =>
-    stretches(
-      [...low].flatMap(([key, height]) => {
-        const wall = hexFromKey(key);
-        if (height < HOLDS || tall(wall) !== high) return [];
-        return ACROSS.flatMap((_, i) => {
-          if (!isFloor(neighbour(wall, i))) return [];
-          const { out } = faceOf(wall, i, isFloor);
-          if (Math.cos(out) * AWAY.x + Math.sin(out) * AWAY.y > -0.4) return [];
-          return [{ wall, out, a: bent(wall, i, isFloor), b: bent(wall, i + 1, isFloor) }];
-        });
-      }),
-    ).map((stretch) => ({ ...stretch, height: high ? TALL_WALL : WALL_HEIGHT })),
+  const inWalls = [...(look.recesses ?? [])].map((key) => hexToPixel(hexFromKey(key), 1));
+  /** The straight stretches of wall that the camera sees well. Their tops may differ. */
+  const long = stretches(
+    [...low].flatMap(([key, height]) => {
+      const wall = hexFromKey(key);
+      if (height < HOLDS) return [];
+      return ACROSS.flatMap((_, i) => {
+        if (!isFloor(neighbour(wall, i))) return [];
+        const { out } = faceOf(wall, i, isFloor);
+        if (Math.cos(out) * AWAY.x + Math.sin(out) * AWAY.y > -0.4) return [];
+        return [{ wall, out, a: bent(wall, i, isFloor), b: bent(wall, i + 1, isFloor) }];
+      });
+    }),
   );
   let gone = false;
   /** Where the props hang: nothing else hangs there. */
@@ -879,80 +890,157 @@ export function buildPlace(
   /** The small lamps on pillars. */
   let lamps: Array<{ hex: Hex; flame: Flame; at: [number, number, number] }> = [];
 
-  /** Sets out the long walls with flat pillars, lamps and arches. Where nothing else can hang now. */
-  function setOut(dressed: Stands): Array<Point & { room: number }> {
-    const { bays } = style;
-    const taken: Array<Point & { room: number }> = [];
-    lamps = [];
-    const fires: Point[] = [
-      ...stood.filter((p) => p.burns),
-      ...below.map(({ at }) => ({ x: at[0], y: at[2] })),
-    ];
-    for (const { out, off, from, to, walls, height } of long) {
-      const count = Math.round((to - from) / bays.apart);
-      if (count < 2) continue;
-      const each = (to - from) / count;
-      const [nx, nz] = [Math.cos(out), Math.sin(out)];
-      const pointAt = (t: number): Point => ({ x: nx * off - nz * t, y: nz * off + nx * t });
-      const along = (p: Point): number => p.y * nx - p.x * nz;
-      const clear = (t: number, room: number): boolean => {
+  interface Run extends Stretch {
+    pointAt(t: number): Point;
+    /** Nothing stands or hangs this near, along the wall. */
+    clear(t: number, room: number): boolean;
+    /** The wall's height, when it has not come down or changed within `half` of here. */
+    whole(t: number, half: number): number | null;
+  }
+  const runOf = (stretch: Stretch): Run => {
+    const { out, off } = stretch;
+    const [nx, nz] = [Math.cos(out), Math.sin(out)];
+    const pointAt = (t: number): Point => ({ x: nx * off - nz * t, y: nz * off + nx * t });
+    const heightAt = (t: number): number => {
+      const q = pointAt(t);
+      return low.get(hexKey(pixelToHex(q.x - nx * 0.5, q.y - nz * 0.5, 1))) ?? 0;
+    };
+    return {
+      ...stretch,
+      pointAt,
+      clear(t, room) {
         const by = (p: Point, deep: number) =>
-          Math.abs(along(p) - t) < room && Math.abs(p.x * nx + p.y * nz - off) < deep;
+          Math.abs(p.y * nx - p.x * nz - t) < room && Math.abs(p.x * nx + p.y * nz - off) < deep;
         return !(
           stood.some((p) => by(p, 1.3)) ||
           hung.some((m) => by({ x: m.x, y: m.z }, 0.3)) ||
           open.jambs.some((j) => by({ x: j.x, y: j.z }, 0.6)) ||
-          [...(look.recesses ?? [])].some((key) => by(hexToPixel(hexFromKey(key), 1), 1.6))
+          inWalls.some((p) => by(p, 1.6))
         );
-      };
-      /** Whether the wall has its full height here. */
-      const stands = (t: number): boolean => {
-        const q = pointAt(t);
-        return (low.get(hexKey(pixelToHex(q.x - nx * 0.5, q.y - nz * 0.5, 1))) ?? 0) >= height;
-      };
-      const first = walls[0] as Hex;
-      const arched = scatter(first.q, first.r, 95) < bays.arched;
-      const turn = Math.PI / 2 - out;
+      },
+      whole(t, half) {
+        const height = heightAt(t);
+        const even = [-half, half].every((aside) => heightAt(t + aside) === height);
+        return even && HEIGHTS.includes(height) ? height : null;
+      },
+    };
+  };
+
+  /**
+   * Sets out the walls that the camera sees well: flat pillars along the long ones, arches between
+   * them, and lamps, so that each room has a few and it is dark in between. Returns where nothing
+   * else can hang now.
+   */
+  function setOut(dressed: Stands): Array<Point & { room: number }> {
+    const { bays } = style;
+    const taken: Array<Point & { room: number }> = [];
+    const runs = long.map(runOf);
+    const roomAt = (run: Run, t: number) => {
+      const p = run.pointAt(t);
+      return roomOf.get(
+        hexKey(pixelToHex(p.x + Math.cos(run.out) * 0.5, p.y + Math.sin(run.out) * 0.5, 1)),
+      );
+    };
+    const add = (name: string, run: Run, t: number): void => {
+      const { x, y: z } = run.pointAt(t);
+      const at: Stand = { x, z, turn: Math.PI / 2 - run.out, scale: 1 };
+      stand(dressed, `dressing-${name}`, (b) => DRESSING[name]?.build(b, 0), at);
+    };
+    const pillars: Array<{ run: Run; t: number }> = [];
+    const addPillar = (run: Run, t: number, height: number): void => {
+      const { usual, higher, tall } = bays.pillars;
+      add(height === TALL_WALL ? tall : height === HIGH_WALL ? higher : usual, run, t);
+      taken.push({ ...run.pointAt(t), room: PILLAR_ROOM });
+      pillars.push({ run, t });
+    };
+    for (const run of runs) {
+      const count = Math.round((run.to - run.from) / bays.apart);
       for (let i = 1; i < count; i++) {
         // A little aside where something stands in its place.
         const t = [0, 0.45, -0.45, 0.9, -0.9]
-          .map((aside) => from + i * each + aside)
-          .find((place) => clear(place, PILLAR_ROOM));
-        if (t === undefined) continue;
-        const p = pointAt(t);
-        if (![-0.35, 0.35].every((aside) => stands(t + aside))) continue;
-        taken.push({ ...p, room: PILLAR_ROOM });
-        const at: Stand = { x: p.x, z: p.y, turn, scale: 1 };
-        const name = height === TALL_WALL ? bays.tallPillar : bays.pillar;
-        stand(dressed, `dressing-${name}`, (b) => DRESSING[name]?.build(b, 0), at);
-        if (fires.some((f) => Math.hypot(f.x - p.x, f.y - p.y) < LAMP_APART)) continue;
-        fires.push(p);
-        const lamp = DRESSING[bays.lamp];
-        stand(dressed, `dressing-${bays.lamp}`, (b) => lamp?.build(b, 0), at);
-        const hex = pixelToHex(p.x + nx * 0.5, p.y + nz * 0.5, 1);
-        for (const flame of lamp?.flames ?? []) {
-          const [x, y, z] = flame.at;
-          lamps.push({
-            hex,
-            flame: { ...flame, onWall: [nx, nz] },
-            at: [p.x + x * nz + z * nx, y, p.y - x * nx + z * nz],
-          });
-        }
+          .map((aside) => run.from + (i * (run.to - run.from)) / count + aside)
+          .find((place) => run.clear(place, PILLAR_ROOM));
+        const height = t === undefined ? null : run.whole(t, PILLAR_HALF);
+        if (t !== undefined && height !== null) addPillar(run, t, height);
       }
-      if (!arched) continue;
-      for (let i = 0; i < count; i++) {
-        const t = from + (i + 0.5) * each;
-        const p = pointAt(t);
-        // It needs its own stretch of wall, all of it standing.
-        if (!clear(t, ARCH_ROOM) || ![-0.9, 0, 0.9].every((aside) => stands(t + aside))) continue;
-        if (taken.some((o) => Math.hypot(o.x - p.x, o.y - p.y) < ARCH_ROOM + PILLAR_HALF)) continue;
-        taken.push({ ...p, room: ARCH_ROOM });
-        stand(dressed, `dressing-${bays.arch}`, (b) => DRESSING[bays.arch]?.build(b, 0), {
-          x: p.x,
-          z: p.y,
-          turn,
-          scale: 1,
+    }
+
+    lamps = [];
+    const far = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y);
+    const fires: Point[] = [
+      ...stood.filter((p) => p.burns),
+      ...below.map(({ at }) => ({ x: at[0], y: at[2] })),
+    ];
+    const nearest = (p: Point) => Math.min(...fires.map((f) => far(f, p)));
+    const lamp = DRESSING[bays.lamp];
+    const addLamp = (run: Run, t: number): void => {
+      const p = run.pointAt(t);
+      const [nx, nz] = [Math.cos(run.out), Math.sin(run.out)];
+      fires.push(p);
+      add(bays.lamp, run, t);
+      for (const flame of lamp?.flames ?? []) {
+        const [x, y, z] = flame.at;
+        lamps.push({
+          hex: pixelToHex(p.x + nx * 0.5, p.y + nz * 0.5, 1),
+          flame: { ...flame, onWall: [nx, nz] },
+          at: [p.x + x * nz + z * nx, y, p.y - x * nx + z * nz],
         });
+      }
+    };
+    /** Where one could hang by itself, on a pillar of its own. */
+    const places = runs.flatMap((run) => {
+      const steps = Math.floor((run.to - run.from - PILLAR_HALF * 2) / 0.4);
+      return Array.from({ length: Math.max(0, steps + 1) }, (_, i) => {
+        return { run, t: run.from + PILLAR_HALF + i * 0.4 };
+      }).filter(({ t }) => run.whole(t, PILLAR_HALF) !== null && run.clear(t, PILLAR_ROOM));
+    });
+    for (const room of look.rooms ?? []) {
+      const here = ({ run, t }: { run: Run; t: number }) => roomAt(run, t) === room;
+      const walls = runs.filter((run) => here({ run, t: (run.from + run.to) / 2 }));
+      const byWall = (p: Point): boolean =>
+        roomOf.get(hexKey(pixelToHex(p.x, p.y, 1))) === room &&
+        walls.some(({ out, off, from, to }) => {
+          const along = p.y * Math.cos(out) - p.x * Math.sin(out);
+          const before = p.x * Math.cos(out) + p.y * Math.sin(out) - off;
+          return before < 1.7 && before > -0.5 && along > from - 0.5 && along < to + 0.5;
+        });
+      const wanted = bays.lamps - (room.hexes.length < SMALL_ROOM ? 1 : 0);
+      for (let lit = fires.filter(byWall).length; lit < wanted; lit++) {
+        const spots = [
+          ...pillars.filter(here),
+          ...places
+            .filter(here)
+            .filter(({ run, t }) =>
+              pillars.every((o) => far(o.run.pointAt(o.t), run.pointAt(t)) > PILLAR_ROOM * 2),
+            ),
+        ].map((spot) => ({ ...spot, apart: nearest(spot.run.pointAt(spot.t)) }));
+        // The darkest place, and rather a pillar that is there already.
+        const best = spots.sort((a, b) => b.apart - a.apart)[0];
+        if (!best || best.apart < LAMP_APART) break;
+        const old = spots.find(
+          (s) => pillars.some((o) => o.run === s.run && o.t === s.t) && s.apart > best.apart * 0.75,
+        );
+        const { run, t } = old ?? best;
+        if (!old) addPillar(run, t, run.whole(t, PILLAR_HALF) ?? WALL_HEIGHT);
+        addLamp(run, t);
+      }
+    }
+    // Corridors have fewer.
+    for (const { run, t } of pillars)
+      if (!roomAt(run, t) && nearest(run.pointAt(t)) > LAMP_APART * 2) addLamp(run, t);
+
+    for (const run of runs) {
+      const count = Math.round((run.to - run.from) / bays.apart);
+      const first = run.walls[0] as Hex;
+      if (count < 2 || scatter(first.q, first.r, 95) >= bays.arched) continue;
+      for (let i = 0; i < count; i++) {
+        const t = run.from + ((i + 0.5) * (run.to - run.from)) / count;
+        const p = run.pointAt(t);
+        // It needs its own stretch of wall, all of it standing.
+        if (!run.clear(t, ARCH_ROOM) || run.whole(t, 0.9) === null) continue;
+        if (taken.some((o) => far(o, p) < ARCH_ROOM + PILLAR_HALF)) continue;
+        taken.push({ ...p, room: ARCH_ROOM });
+        add(bays.arch, run, t);
       }
     }
     return taken;

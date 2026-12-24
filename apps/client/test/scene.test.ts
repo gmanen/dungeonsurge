@@ -15,9 +15,16 @@ import {
 } from "@dungeonsurge/core";
 import { hexToPixel, pixelToHex } from "../src/layout.ts";
 import { characterFigure, jobColors, monsterFigure } from "../src/scene/appearance.ts";
-import { drains, isLowWall, openings, WALL_HEIGHT, wallMount } from "../src/scene/dungeon.ts";
+import { createShaft, paintLamps } from "../src/scene/lamplight.ts";
+import {
+  drains,
+  isLowWall,
+  openings,
+  stretches,
+  WALL_HEIGHT,
+  wallMount,
+} from "../src/scene/dungeon.ts";
 import { PALE, struckLook } from "../src/scene/struck.ts";
-import { createShaft } from "../src/scene/lamplight.ts";
 import { createFogField } from "../src/scene/shade.ts";
 import { BODY_NAMES, createFigure } from "../src/scene/figure.ts";
 import { ACTIVITIES, activityOf, FRAME, LAID, limb, type Activity } from "../src/scene/idles.ts";
@@ -246,6 +253,43 @@ describe("drains in the floor", () => {
   });
 });
 
+describe("stretches of wall", () => {
+  const side = (from: number, to: number, x = 0.75) => ({
+    wall: { q: Math.round(from), r: 0 },
+    out: 0,
+    a: [x, from] as [number, number],
+    b: [x, to] as [number, number],
+  });
+  it("join sides that lie in one line and touch, whatever their order", () => {
+    // Off by a hair, as sums of roots are: still one line.
+    const found = stretches([side(1, 2, 0.7500001), side(0, 1, 0.7499999), side(2, 3)]);
+    expect(found.map(({ from, to, walls }) => [from, to, walls.length])).toEqual([[0, 3, 3]]);
+  });
+  it("end at a gap and at a step in the wall", () => {
+    expect(stretches([side(0, 1), side(2, 3)])).toHaveLength(2);
+    expect(stretches([side(0, 1), side(1, 2, 1.5)])).toHaveLength(2);
+  });
+});
+
+describe("small lamps on walls", () => {
+  const lamp = (x: number, onWall?: readonly [number, number]) => ({
+    at: [x, 1.6, 0] as const,
+    radius: 3,
+    ...(onWall && { onWall }),
+  });
+  const lit = (fires: Parameters<typeof paintLamps>[1]) => {
+    const { value } = createShaft().lamps;
+    paintLamps(value, fires, 0, 0, 0);
+    return value.filter((v, i) => i % 2 === 1 && v.w > 0).length;
+  };
+  it("leave other fires to the real lights, and are dark far away", () => {
+    expect(lit([lamp(1), lamp(2, [0, 1]), lamp(40, [0, 1])])).toBe(1);
+  });
+  it("are only so many at once, the nearest ones", () => {
+    expect(lit(Array.from({ length: 12 }, (_, i) => lamp(i, [0, 1])))).toBe(6);
+  });
+});
+
 describe("openings of rooms", () => {
   it("have a pier in the wall at each side, and stones across the floor between them", () => {
     const content = loadContent();
@@ -402,8 +446,8 @@ describe("looks", () => {
       has(DRESSING, [...wall, ...wear, ...tops, ...litter, ...floor]);
       has(DRESSING, [...look.gate.stumps, ...look.gate.sills]);
       has(PROP_MODELS, [look.gate.pier]);
-      const { pillar, tallPillar, arch, lamp } = look.bays;
-      has(DRESSING, [pillar, tallPillar, arch, lamp]);
+      const { pillars, arch, lamp } = look.bays;
+      has(DRESSING, [...Object.values(pillars), arch, lamp]);
       has(RECESS_MODELS, look.corridors);
     }
     // Two pieces of the same name would hide each other.

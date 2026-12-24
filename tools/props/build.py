@@ -1457,6 +1457,7 @@ PROPS = {
     "pier": pier,
     "buttress": buttress,
     "pilaster": lambda: pilaster(2.86),
+    "pilaster-high": lambda: pilaster(3.76, 3320),
     "pilaster-tall": lambda: pilaster(4.66, 3350),
     "blind-arch": blind_arch,
     "stair": broken_stair,

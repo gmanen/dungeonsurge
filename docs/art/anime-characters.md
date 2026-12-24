@@ -544,6 +544,10 @@ body uses them.
   most of all, so pick them duller than they should look and judge them in the archive
   (`&monsters=goblin-scout,giant-rat` on the look page).
 
+- **Plates and stiff cloth need bones of their own.** A plate hung on the upper arm turns over with it when a sword goes up; a skirt hung on the thighs swells, because the hips turn lower than the belt it hangs from. `follower` and `hinges` in `outfits.py` make small bones that go part of the way with a limb, and `scene/models/character.ts` turns them. Look at such a part in the lunge, running, kneeling and sitting cross-legged: each one showed a fault that the others hid.
+- **A boss, a shield, a breastplate: one upright ridge,** so that one half is light and the other dark. A lozenge without one reads as a line drawn on the steel.
+- **A weapon can look its owner's part** without new data: `own` in `gear.ts`, by `who`.
+
 ### What the goblin scout taught
 
 The first monster made like Thessaly: a file for its kind (`goblins.glb`, built by `tools/kit/goblin.py`)
@@ -638,6 +642,17 @@ The earlier look is still in the data: take `"who": "hale"` out of `hale` in `co
 ### Small files
 
 Character files travel squeezed: `tools/kit/squeeze.py` packs them when they are built (`pack.py` and `pack-character.py` call it), and `scene/models/squeezed.ts` unpacks them in the browser before anything reads them. Nine tenths of a file was mesh numbers; written as steps from one point to the next and deflated, all files together went from 40.2 to 9.3 MB. Points move by at most 0.025 mm. No other tool can open a squeezed file: take it apart with `unsqueeze`, or build it with `container(gltf, bytes(out))` alone in `pack.py`.
+
+### Light figures
+
+A phone draws ten figures at once. Four things keep that cheap, and a new figure gets them without work:
+
+- **One mesh for each kind of paint, one for the outline** (`scene/models/joined.ts`): the parts of a figure are joined when it is loaded, on one picture and one skeleton.
+- **A short list of triangles** over the same points (`tools/kit/far.mjs`, called when a file is built): about a third of them, and no surface moves by more than 7 mm. The two lower qualities draw it, and the second one casts shadows from it (`figures` in `scene/stage.ts`). `python3 tools/kit/squeeze.py apps/client/public/characters/*.glb` makes the lists anew.
+- **Bones that did not move are left alone**: fingers turn only when a hand opens or closes. At the lower qualities hair and cloth swing every other frame.
+- **The dead lie still** (`COMES_TO_REST` in `scene/figure.ts`, `scene/still.ts`): four seconds after a monster has come to rest it is no longer posed, its bones are no longer sent to the graphics chip, and what it held is drawn as one piece. Whatever changes about it wakes it.
+
+Compare pictures of the same moment before and after such a change, with chance and the clock held still. Two runs of the old code have to give the same picture first, or the comparison says nothing.
 
 ### What the rat and the spider taught
 

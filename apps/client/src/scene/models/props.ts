@@ -697,6 +697,7 @@ function shrine(b: SceneryBuilder): void {
 /** What sets out a long wall, its face at z = 0. */
 export const BAYS: Readonly<Record<string, PropModel>> = {
   pilaster: { build: (b) => void b.worn("pilaster") },
+  "pilaster-high": { build: (b) => void b.worn("pilaster-high") },
   "pilaster-tall": { build: (b) => void b.worn("pilaster-tall") },
   "blind-arch": {
     build(b) {

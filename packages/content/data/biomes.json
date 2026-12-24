@@ -88,12 +88,16 @@
         "webs": 0.3
       },
       "bays": {
-        "pillar": "pilaster",
-        "tallPillar": "pilaster-tall",
+        "pillars": {
+          "usual": "pilaster",
+          "higher": "pilaster-high",
+          "tall": "pilaster-tall"
+        },
         "apart": 3.6,
         "arch": "blind-arch",
         "arched": 0.65,
-        "lamp": "pillar-lantern"
+        "lamp": "pillar-lantern",
+        "lamps": 3
       },
       "gate": {
         "pier": "pier",
