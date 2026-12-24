@@ -77,7 +77,8 @@ Guillaume's verdict.
   and what they hold: one key light fixed to the camera, two tones, a shade
   colour per kind of surface (`CEL`), rim light, outlines that follow the zoom.
   Hair takes a warm or a cool shade by its own hue. Fires only tint.
-- **Metal** is drawn in hard bands computed in the shader; there is no matcap.
+- **Metal** is two flat tones and one narrow light, computed in the shader (see
+  "Metal" below); there is no matcap.
   In the kit, the paints in `METALS` (`tools/kit/outfits.py`) are metal
   wherever they are used, down to a painted trim. For held things it is the
   colours in `METALS` of `models/gear.ts`.
@@ -261,7 +262,7 @@ picture above.
 6. **Rim light** on the lit side, narrow and with a hard edge, on hair and cloth,
    not on the face.
 7. **Materials differ.** Hair: a painted angel ring that shows mostly in the
-   light. Metal: hard bands of light and dark. Leather: a small dull
+   light. Metal: two hard tones and one narrow light. Leather: a small dull
    highlight. Cloth: none. This difference is how gear tiers will read.
 
 ![Today, and all steps, from the game's camera](images/game-camera.jpg)
@@ -281,6 +282,32 @@ vec3 color = base * mix(uShade, vec3(1.0), lit);
 float edge = pow(1.0 - max(dot(n, toCamera), 0.0), 3.0);
 color += base * smoothstep(0.32, 0.42, edge) * (0.25 + 0.75 * lit) * 0.55; // rim
 ```
+
+## Metal
+
+Tried on one shoulder plate before any armour was built (`shoulder_plate` in
+`tools/kit/hale.py`, `METAL_TONES` in `scene/cel.ts`). Do the same for every new
+material: one finished piece, photographed by a lamp and away from it.
+
+- **Two flat tones.** The steel's own colour, and that colour times a dark blue
+  brown. A third tone and a round glint made it look like plastic; a violet shade
+  made it look like a toy.
+- **One light**, a narrow bow along the upper edge, never a spot in the middle.
+- **It follows the lamps a little more than cloth does**, so that it goes dull away
+  from them. Both must stay readable in the dark.
+- **Paint it darker than you think** (`#66727f`): the light adds the rest. Paler
+  steel turned white in the archive.
+- **The shape makes it a plate.** A part of a ball reads as a ball. Four worn
+  corners, longer down the arm, a crease where light meets shade, a flared edge
+  with a thick rolled rim, an outline that wavers a little, dents in the shape.
+- **Engraving is two lines**: a dark cut, and a bright one just under it. Few and
+  large signs; at the game's distance only the border and the rim are seen.
+- **Wear where it is used**: scratches on the rim, all one way, and one rivet newer
+  than the others. No spots all over.
+- **A plate is rigid**: it hangs on one bone only.
+
+Not tried yet: several plates sliding over each other, and a crouch, a raised
+shield and a full swing in plate.
 
 ## Modelling
 

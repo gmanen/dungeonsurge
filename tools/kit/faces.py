@@ -36,6 +36,7 @@ EYES = {
     ),
 }
 FACES = {
+    "hale": dict(x=0.0380, y=0.0940, w=0.0370, up=0.0126, low=0.0106, tilt=0.0016, iris=0.0122, lash=0.0040, brow=(0.1180, 0.0040, 0.0050), mouth="firm"),
     "thessaly": dict(x=0.0385, y=0.0945, eyes="sleepy", mouth="still", nose="drawn", brows=(34, 26, -6), smirk=0.0022, blush=0.1),
     # eye: centre x, height above the chin, width, opening above and below its middle, tilt of the outer corner
     "calm": dict(x=0.0385, y=0.0945, w=0.0375, up=0.0142, low=0.0125, tilt=0.0014, iris=0.0132, lash=0.0036, brow=(0.1235, 0.0030, 0.0032), mouth="calm"),

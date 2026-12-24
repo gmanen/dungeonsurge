@@ -19,7 +19,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent.parent / "apps/client/public/characters/people.glb"
-ALONE = ("thessaly",)
+ALONE = ("thessaly", "hale")
 KEPT = Path(tempfile.gettempdir()) / "dungeonsurge-kit"
 
 

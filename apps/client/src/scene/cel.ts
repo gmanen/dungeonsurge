@@ -116,9 +116,9 @@ const HAIR_RING = /* glsl */ `
       outgoingLight += (paint * 1.7 + vec3(0.03, 0.05, 0.055)) * lamp * ring * (0.16 + 0.84 * lit);`;
 
 /**
- * Metal is drawn in hard bands, not two tones: a glint, its own colour, a dark
- * cold band and the ground's light from below. It says where it is in its
- * picture's alpha (`kit.ts`), or point by point where it has no picture.
+ * Metal is two flat tones, its own colour and a blue brown shade, and one hard
+ * narrow light. It says where it is in its picture's alpha (`kit.ts`), or point
+ * by point where it has no picture.
  */
 const METAL_TONES = /* glsl */ `
       #ifdef USE_MAP
@@ -132,13 +132,15 @@ const METAL_TONES = /* glsl */ `
       outgoingLight += (paint * 0.32 + 0.012) * lamp * hide * sheen;
       metal = smoothstep(0.6, 0.85, metal);
       if (metal > 0.01) {
-        float w = 0.02 + fwidth(facing) * 0.5;
-        float glint = smoothstep(0.93 - w, 0.93 + w, dot(normal, normalize(${vec3(KEY)} + geometryViewDir)));
-        vec3 tone = mix(vec3(0.62, 0.55, 0.78), vec3(0.3, 0.28, 0.44), smoothstep(-0.42 - w, -0.42 + w, facing));
-        tone = mix(tone, vec3(0.66, 0.64, 0.78), smoothstep(-0.02 - w, -0.02 + w, facing));
-        tone = mix(tone, vec3(1.0), smoothstep(0.36 - w, 0.36 + w, facing));
-        vec3 shine = (paint * tone + (paint * 0.5 + 0.3) * glint) * lamp;
-        outgoingLight = mix(outgoingLight, shine, metal);
+        float w = 0.012 + fwidth(facing) * 0.5;
+        float tone = smoothstep(0.2 - w, 0.2 + w, facing);
+        // The light's shape is a narrow bow along the upper edge, not a round spot.
+        float top = dot(normal, normalize(vec3(-0.42, 0.9, 0.12)));
+        float v = 0.012 + fwidth(top) * 0.5;
+        float bow = smoothstep(0.83 - v, 0.83 + v, top) * (1.0 - smoothstep(0.9 - v, 0.9 + v, top));
+        vec3 steel = paint * mix(vec3(0.36, 0.33, 0.37), vec3(1.0), tone) + (paint * 0.9 + 0.34) * bow;
+        // It shows what is round it: away from the fires it dulls sooner than cloth.
+        outgoingLight = mix(outgoingLight, steel * lamp * mix(0.62, 1.15, smoothstep(2.5, 11.0, fire)), metal);
       }`;
 
 /** Turns a toon material's shader into the cel shader of one kind of surface. */
