@@ -241,10 +241,16 @@ export function lampShader(
     vec3 dsTint = mix(mix(vec3(1.0), uEmbers, dsHue.x), uCaps, dsHue.y);
     vec3 dsLight = mix(uNightSide, uNightUp, dsSky);
     dsLight += uFaint * dsTint * dsFar * 2.0;
+    // How sharply the shape turns here: flat is 0, a pillar about 2, an edge 10 and more.
+    vec3 dsSide = normalize(vNormal);
+    float dsTurn = length(fwidth(dsSide)) / max(length(fwidth(vViewPosition)), 1e-5);
+    // What is round has a thin pale edge on its left, so that it is no black hole in the dark.
+    float dsEdge = smoothstep(0.62, 0.74, -dsSide.x) * smoothstep(0.9, 1.8, dsTurn) * (1.0 - dsSky);
     // The dark is not even: large shapes of it lie over the floor and climb the walls.
     vec2 dsAt = vGround + vec2(vHigh * 0.7, vHigh * 0.4);
     float dsPart = sin(dsAt.x * 0.78 + sin(dsAt.y * 0.61) * 1.5) + sin(dsAt.y * 0.92 + sin(dsAt.x * 0.53 + 1.7) * 1.4) + 0.5 * sin(dsAt.x * 1.9 + dsAt.y * 0.7 + sin(dsAt.y * 2.3)) + dsBrush * 5.0;
     dsLight *= mix(0.45, 1.12, smoothstep(-0.7, 0.4, dsPart));
+    dsLight += uNightUp * 2.2 * dsEdge;
     dsLight = mix(dsLight, uLamp * dsTint * (0.62 + 0.75 * dsV), smoothstep(0.2 - dsW, 0.2 + dsW, dsV));
     dsLight = mix(dsLight, uHot * dsTint * (0.7 + 0.45 * dsV) * (1.0 - 0.45 * dsGlare), smoothstep(0.5 - dsW, 0.5 + dsW, dsV));
     if (uShaft.w > 0.0) {
@@ -257,13 +263,11 @@ export function lampShader(
       // What it lights up throws a little of it back.
       dsLight += uBounce * uShaft.w * (1.0 - smoothstep(0.8, 2.6, dsIn)) * (1.0 - dsPale);
     }
-    // Where a shape turns sharply, a board's edge or a stone's, runs a drawn
-    // line: the colour of the thing itself, darkened.
-    vec3 dsBend = fwidth(normalize(vNormal));
-    float dsTurn = length(dsBend) / max(length(fwidth(vViewPosition)), 1e-5);
+    // Where it turns sharply, a board's edge or a stone's, runs a drawn line: the colour of the
+    // thing itself, darkened.
     float dsInk = smoothstep(9.0, 22.0, dsTurn);
     // And where it turns away from the eye.
-    dsInk = max(dsInk, smoothstep(0.86, 0.94, 1.0 - abs(normalize(vNormal).z)));
+    dsInk = max(dsInk, smoothstep(0.86, 0.94, 1.0 - abs(dsSide.z)));
     dsInk *= 1.0 - 0.35 * smoothstep(0.5, 0.9, dsV);
     vec3 outgoingLight = diffuseColor.rgb * dsLight * mix(vec3(1.0), vec3(0.2, 0.13, 0.13), dsInk) + totalEmissiveRadiance;`,
   );
