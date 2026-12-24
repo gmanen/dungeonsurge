@@ -2,6 +2,7 @@
  * What the people who used this place left behind, long ago: the racks, tombs
  * and cages that make a room worth poking around in.
  */
+import type { BufferGeometry } from "three";
 import { ball, bend, box, limb, ring, scatter, tube, turned } from "../shapes.ts";
 import {
   BONE,
@@ -26,6 +27,16 @@ const CLAY = "#b06a44";
 
 const urn = (b: SceneryBuilder, x: number, z: number, s: number, kind: 0 | 1): void =>
   void b.worn(`urn-${kind}`, { at: [x, 0, z], scale: s, turn: [0, x * 5 + z, 0] });
+
+/** Something with shoulders is in it, wound round and round, never quite level. */
+export const cocoon = (): BufferGeometry =>
+  bend(ball(0.3, 26), (v) => {
+    const up = v.y / 0.3;
+    const wide = 1 + Math.max(0, up) * 0.14 - Math.max(0, -up) * 0.2;
+    const wound = Math.sin(up * 17 + Math.atan2(v.z, v.x) + Math.sin(v.x * 9) * 0.8);
+    const r = wide * (1 + Math.max(-0.3, wound) * 0.07);
+    v.set(v.x * r, v.y * 1.75, v.z * r * 0.9);
+  });
 
 export const RELICS: Readonly<Record<string, PropModel>> = {
   "weapon-rack": {
@@ -138,19 +149,7 @@ export const RELICS: Readonly<Record<string, PropModel>> = {
         [-0.42, 0.3, 0.45, 0.35, "#75695c"],
       ] as const) {
         if (variant && s === 0.62) continue;
-        b.add(
-          "cloth",
-          bend(ball(0.3, 26), (v) => {
-            // Something with shoulders is in it, wound round and round, never quite level.
-            const up = v.y / 0.3;
-            const wide = 1 + Math.max(0, up) * 0.14 - Math.max(0, -up) * 0.2;
-            const wound = Math.sin(up * 17 + Math.atan2(v.z, v.x) + Math.sin(v.x * 9) * 0.8);
-            const r = wide * (1 + Math.max(-0.3, wound) * 0.07);
-            v.set(v.x * r, v.y * 1.75, v.z * r * 0.9);
-          }),
-          color,
-          { at: [x, 0.42 * s, z], scale: s, turn: [0, s * 4, lean] },
-        );
+        b.add("cloth", cocoon(), color, { at: [x, 0.42 * s, z], scale: s, turn: [0, s * 4, lean] });
         // Threads that hold it down.
         for (let i = 0; i < 4; i++) {
           const a = i * 1.7 + s * 5;

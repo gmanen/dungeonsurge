@@ -59,10 +59,20 @@
     "name": "Rat nest",
     "description": "Gnawed bones and a smell of wet fur. Something squeaks in the dark.",
     "floor": "broken",
-    "radius": {
-      "min": 3,
-      "max": 4
-    },
+    "radius": { "min": 4, "max": 4 },
+    "furniture": [
+      { "prop": "rat-hole", "at": { "q": 3, "r": -5 } },
+      { "prop": "rat-heap", "at": { "q": 4, "r": -4 } },
+      { "prop": "lost-lantern", "at": { "q": 2, "r": -3 } },
+      { "prop": "crate-stack", "at": { "q": 1, "r": -4 } },
+      { "prop": "sack", "at": { "q": 0, "r": -4 } },
+      { "prop": "barrel", "at": { "q": 4, "r": -2 } },
+      { "prop": "bones", "at": { "q": 3, "r": -2 } },
+      { "prop": "bones", "at": { "q": -1, "r": 1 } },
+      { "prop": "fallen-beams", "at": { "q": 4, "r": 0 } },
+      { "prop": "rubble", "at": { "q": -3, "r": -1 } },
+      { "prop": "debris", "at": { "q": -2, "r": 3 } }
+    ],
     "encounters": ["rat-cellar"],
     "fightLoot": "vermin-leavings"
   },
@@ -166,10 +176,23 @@
     "name": "Spider hollow",
     "description": "Webs from wall to wall, and pillars to hide behind.",
     "floor": "broken",
-    "radius": {
-      "min": 4,
-      "max": 5
-    },
+    "radius": { "min": 5, "max": 5 },
+    "tall": true,
+    "furniture": [
+      { "prop": "webbed-arch", "at": { "q": 3, "r": -6 } },
+      { "prop": "lit-cocoon", "at": { "q": 5, "r": -4 } },
+      { "prop": "web-curtain", "at": { "q": -1, "r": -3 } },
+      { "prop": "web-curtain", "at": { "q": 4, "r": -2 } },
+      { "prop": "cocoons", "at": { "q": 4, "r": -5 } },
+      { "prop": "cocoons", "at": { "q": 0, "r": -5 } },
+      { "prop": "cocoons", "at": { "q": 5, "r": -1 } },
+      { "prop": "pillar", "at": { "q": -2, "r": -1 } },
+      { "prop": "pillar", "at": { "q": 2, "r": -2 } },
+      { "prop": "pillar", "at": { "q": 1, "r": 1 } },
+      { "prop": "fallen-pillar", "at": { "q": -3, "r": 3 } },
+      { "prop": "glowcaps", "at": { "q": -3, "r": -2 } },
+      { "prop": "bones", "at": { "q": 2, "r": 0 } }
+    ],
     "encounters": ["spider-nest"],
     "fightLoot": "spider-leavings"
   },
