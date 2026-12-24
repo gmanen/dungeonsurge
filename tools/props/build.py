@@ -1551,6 +1551,28 @@ def inlay(seed, gone):
     return out
 
 
+def shards(seed, count):
+    """Broken slabs that lie along the foot of a wall (its face at z = 0), the large ones nearest to it."""
+    r = np.random.default_rng(seed)
+    out = []
+    for i in range(count):
+        size = 0.24 * 0.8 ** i + r.uniform(0.02, 0.05)
+        n = int(r.integers(4, 7))
+        turns = np.sort(r.uniform(-0.3, 0.3, n) + np.arange(n) / n * 2 * math.pi)
+        points = [(math.cos(a) * size * r.uniform(0.75, 1.15), math.sin(a) * size * r.uniform(0.55, 0.95)) for a in turns]
+        q = block(points, 0.06, seed + 11 * i, STONES[int(r.integers(len(STONES)))], tris=150 if size > 0.15 else 70)
+        q.put(rot=(-math.pi / 2, 0, 0)).put(rot=(0, r.uniform(0, 6), 0))
+        if i == 0:
+            # One leans on the wall.
+            q.put(rot=(-0.95, 0, r.normal() * 0.1)).put((r.uniform(-0.25, 0.25), size * 0.75, 0.15))
+        else:
+            q.put(rot=(r.normal() * 0.1, 0, r.normal() * 0.1)).put((r.uniform(-0.46, 0.46), 0.035, 0.12 + size * 0.7 + r.uniform(0, 0.08 + 0.03 * i)))
+        # It lies on the floor.
+        q.p[:, 1] += 0.002 - q.p[:, 1].min()
+        out.append(q)
+    return out
+
+
 def splinters(seed=2300):
     """Boards broken up small, none of them straight any more."""
     r = np.random.default_rng(seed)
@@ -1613,6 +1635,8 @@ PROPS = {
     "tumbled-0": lambda: tumbled(2200),
     "tumbled-1": lambda: tumbled(2250),
     "splinters": splinters,
+    "shards-0": lambda: shards(3800, 7),
+    "shards-1": lambda: shards(3840, 9),
     "inlay-0": lambda: inlay(3500, 0.08),
     "inlay-1": lambda: inlay(3560, 0.3),
     "heap-0": lambda: collapse(2910, 0.55, 1, 5, 5, reach=0.95),

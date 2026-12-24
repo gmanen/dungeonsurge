@@ -64,7 +64,7 @@ import { chanceLook, FIRST_LOOK } from "../src/wardrobe/looks.ts";
 import { isHeld } from "../src/scene/models/gear.ts";
 import { HAIR_STYLES, WORN_MODELS } from "../src/scene/models/humanoid.ts";
 import { DRESSING } from "../src/scene/models/dressing.ts";
-import { LITTER, WALL_TOPS, WALL_WEAR } from "../src/scene/models/wear.ts";
+import { LITTER, WALL_FOOT, WALL_TOPS, WALL_WEAR } from "../src/scene/models/wear.ts";
 import {
   FLOOR_DRESSING,
   LOW_PROPS,
@@ -493,8 +493,8 @@ describe("looks", () => {
     const has = (known: object, names: readonly string[]) =>
       expect(names.filter((name) => !(name in known))).toEqual([]);
     for (const { look } of loadContent().biomes) {
-      const { wall, wear, tops, litter, floor, middle } = look.dressing;
-      has(DRESSING, [...wall, ...wear, ...tops, ...litter, ...floor, ...middle]);
+      const { wall, wear, tops, litter, foot, floor, middle } = look.dressing;
+      has(DRESSING, [...wall, ...wear, ...tops, ...litter, ...foot, ...floor, ...middle]);
       has(DRESSING, [...look.gate.stumps, ...look.gate.sills]);
       has(PROP_MODELS, [look.gate.pier]);
       const { pillars, arch, great, lamp } = look.bays;
@@ -502,7 +502,7 @@ describe("looks", () => {
       has(RECESS_MODELS, look.corridors);
     }
     // Two pieces of the same name would hide each other.
-    const parts = [WALL_DRESSING, WALL_WEAR, WALL_TOPS, LITTER, FLOOR_DRESSING];
+    const parts = [WALL_DRESSING, WALL_WEAR, WALL_TOPS, LITTER, WALL_FOOT, FLOOR_DRESSING];
     const names = parts.flatMap((models) => Object.keys(models));
     expect(new Set(names).size).toBe(names.length);
   });

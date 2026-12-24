@@ -10,6 +10,7 @@ import {
   DoubleSide,
   Group,
   InstancedMesh,
+  MathUtils,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
@@ -38,6 +39,7 @@ import {
 import { CORNER_WEBS, FALLEN_BLOCKS } from "./models/wear.ts";
 import { loadWorn, wornLoaded } from "./models/worn.ts";
 import { layWall, Soup, type FaceEnd } from "./masonry.ts";
+import { tracks } from "./paths.ts";
 import type { FogField } from "./shade.ts";
 import { scatter } from "./shapes.ts";
 import { lay, loadSurfaces, type SurfaceKind, type Surfaces } from "./surfaces.ts";
@@ -146,6 +148,8 @@ export interface PlaceLook {
   recesses?: ReadonlySet<HexKey>;
   /** Floor that lies under a collapse: the walls beside it came down with it. */
   fallen?: ReadonlySet<HexKey>;
+  /** Where something stands that one walks round. */
+  stands?: ReadonlySet<HexKey>;
   /** Where water has come up through the floor. */
   pools?: readonly Hex[];
 }
@@ -492,6 +496,8 @@ export interface Openings {
   jambs: Array<{ wall: Hex; x: number; z: number; turn: number }>;
   /** Places for stones, one after the other across the opening, and how long each is. */
   sills: Array<{ x: number; z: number; turn: number; long: number }>;
+  /** The middle of each. */
+  gates: Point[];
 }
 
 /** How far into the wall the middle of a jamb stands: hardly in the way of who walks by. */
@@ -533,13 +539,14 @@ export function openings(
       for (const c of span.corners) spans.set(c, span);
     }
   }
-  const found: Openings = { jambs: [], sills: [] };
+  const found: Openings = { jambs: [], sills: [], gates: [] };
   for (const { ends } of new Set(spans.values())) {
     const [a, b] = [...ends.values()];
     // One that runs round a whole side of its room is no gate.
     if (!a || !b || ends.size > 2) continue;
     const [dx, dz] = [b.x - a.x, b.z - a.z];
     const wide = Math.hypot(dx, dz);
+    found.gates.push({ x: a.x + dx / 2, y: a.z + dz / 2 });
     const turn = -Math.atan2(dz, dx);
     for (const { x, z, wall } of [a, b]) {
       const p = hexToPixel(wall, 1);
@@ -693,6 +700,7 @@ export function buildPlace(
   const tone = new Color();
   const dark = new Color();
   const mossTone = new Color(style.wall.moss);
+  const dustTone = new Color(style.dust);
   const tints = style.wall.tints.map((c) => new Color(c));
   /** The colour of a stone at a point: `c` under the damp and the moss of the place. */
   const worn = (c: Color, x: number, z: number, damp = 1): Color => {
@@ -713,6 +721,15 @@ export function buildPlace(
       ] as const)
         soup.vertex(x, y, z, UP, x * uv, -z * uv, c);
     }
+  };
+
+  const open = openings(floor, look.rooms, look.recesses);
+  const walked = (look.rooms ?? []).flatMap((room) => tracks(room.hexes, open.gates, look.stands));
+  /** How worn the floor is by feet, 0 to 1. */
+  const trodden = (x: number, z: number, lines: readonly Line[] = walked): number => {
+    const near = Math.min(9, ...lines.map((line) => away(x, z, line)));
+    // Nobody walks on a line: its edge wanders.
+    return 1 - MathUtils.smoothstep(near + (blotch(x * 1.3, z * 1.3, 9) - 0.5) * 0.7, 0.35, 1.15);
   };
 
   for (const key of floor) {
@@ -743,12 +760,18 @@ export function buildPlace(
           ACROSS.map((_, i): Line => [...bent(n, i, isFloor), ...bent(n, i + 1, isFloor)]),
         ),
     }));
+    const steps = walked.filter((line) => away(p.x, p.y, line) < 2.6);
     const spot = (x: number, z: number): void => {
       let open = 1;
       let near = 9;
       for (const line of feet) near = Math.min(near, away(x, z, line));
       open -= 0.62 * Math.exp(-((near / 0.2) ** 2)) + 0.24 * Math.exp(-near / 0.6);
-      worn(dark.copy(tone).multiplyScalar(open), x, z);
+      const feetOn = steps.length > 0 ? trodden(x, z, steps) : 0;
+      worn(dark.copy(tone).multiplyScalar(open), x, z, 1 - feetOn * 0.8);
+      // Feet polish the stone pale; dust and earth stay where nobody walks, by the walls.
+      const dust = Math.max(0, 1 - Math.abs(near - 0.35) / 0.75) * blotch(x * 0.9, z * 0.9, 10);
+      dark.lerp(dustTone, dust * 0.6 * (1 - feetOn));
+      if (roomOf.has(key)) dark.multiplyScalar(0.8 + feetOn * 1.2);
       const water = Math.max(0, ...pools.map((at) => waterAt(x - at.x, z - at.y)));
       soup.vertex(x, 0, z, UP, x * FLOOR_TILES, -z * FLOOR_TILES, dark, water);
       for (const { soup, from } of over) {
@@ -756,7 +779,7 @@ export function buildPlace(
         soup.vertex(x, 0.003, z, UP, x * FLOOR_TILES, -z * FLOOR_TILES, dark, Math.max(0, share));
       }
     };
-    const parts = feet.length + over.length + pools.length > 0 ? FINE : 1;
+    const parts = feet.length + over.length + pools.length + steps.length > 0 ? FINE : 1;
     for (let i = 0; i < 6; i++) {
       const [ax, az] = bent(h, i, isFloor);
       const [bx, bz] = bent(h, i + 1, isFloor);
@@ -896,7 +919,6 @@ export function buildPlace(
       })),
     );
 
-  const open = openings(floor, look.rooms, look.recesses);
   const inWalls = [...(look.recesses ?? [])].map((key) => hexToPixel(hexFromKey(key), 1));
   /** The straight stretches of wall that the camera sees well. Their tops may differ. */
   const long = stretches(
@@ -1232,7 +1254,19 @@ export function buildPlace(
       // Dirt gathers along walls and in corners.
       const walls = ACROSS.filter((d) => !isFloor({ q: h.q + d.q, r: h.r + d.r })).length;
       const roll = scatter(h.q, h.r, 24);
-      if (roll < 0.14 + Math.min(walls, 3) * 0.1) lay(style.dressing.litter, 50, 0.7);
+      const feetOn = trodden(p.x, p.y);
+      if (feetOn > 0.5) {
+        // Kicked aside long ago.
+      } else if (walls > 0 && scatter(h.q, h.r, 28) < 0.42) {
+        const i = [0, 1, 2, 3, 4, 5].find((k) => !isFloor(neighbour(h, k))) as number;
+        const face = faceOf(neighbour(h, i), i + 3, isFloor);
+        put(dressed, style.dressing.foot, scatter(h.q, h.r, 29), {
+          x: face.x,
+          z: face.z,
+          turn: Math.PI / 2 - face.out,
+          scale: 0.85 + scatter(h.q, h.r, 30) * 0.3,
+        });
+      } else if (roll < 0.09 + Math.min(walls, 3) * 0.12) lay(style.dressing.litter, 50, 0.7);
       else if (roll > 0.97) lay(style.dressing.floor, 60, 0.6);
       // Cobwebs, high up where two standing walls meet.
       for (let i = 0; i < 6; i++) {
