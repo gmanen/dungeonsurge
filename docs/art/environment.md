@@ -166,6 +166,13 @@ room's story are in `scene/models/stories.ts`.
 - Walk into it in a real run with several seeds before calling it done. A room
   alone on the look page has fewer lamps than one with a party in it.
 
+## Where a corridor opens into a room
+
+`openings` (`scene/dungeon.ts`) finds the gates. Each gets a pier at both ends of the
+wall, a little higher than it and mostly inside it, or the stump of one where the wall
+is cut low for the camera, and worn stones straight across the floor. Never put
+anything overhead: whoever stands under it could not be seen.
+
 ## The place of a single fight (`packages/content/data/arenas.json`)
 
 The floor and the blocked hexes are the encounter's. The arena says what they look
