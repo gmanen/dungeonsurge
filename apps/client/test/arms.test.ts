@@ -47,6 +47,7 @@ describe("forged arms", () => {
     ["Veska's spear", buildHeld("spear", "#c84", materials, "veska")?.group],
     ["a greatsword", buildHeld("greatsword", "#c84", materials)?.group],
     ["a mace", buildHeld("mace", "#c84", materials)?.group],
+    ["Orwen's staff", buildHeld("staff", "#c84", materials, "orwen")?.group],
     ["a wand", buildHeld("wand", "#c84", materials)?.group],
     ["a short bow", wood(shortbow)],
     ["a long bow", wood(longbow)],

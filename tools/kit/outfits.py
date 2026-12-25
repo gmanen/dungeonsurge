@@ -1397,18 +1397,19 @@ def behind(part):
     return at
 
 
-def sling(s, half, hide, dark, metal, thread, top=1.42, grip=(0.055, 1.165), foot=(0.165, 0.985), slit=True):
+def sling(s, half, hide, dark, metal, thread, top=1.42, grip=(0.055, 1.165), foot=(0.165, 0.985), slit=True, bend=0.42):
     """
     What carries a bow: a strap from under the collar, down the back over everything worn, through a stitched slit (or, without `slit`, open) to the belt,
     with two loops about the grip. The bow (each end `half` from its grip) lies on the back, flat against it; the bones `bow` and
-    `bowfoot` say where its grip is and where it points. Call it last.
+    `bowfoot` say where its grip is and where it points. `bend`: 0 for a staff, which the strap
+    then crosses, or it would hide it. Call it last.
     """
     z = behind(s.part)
     grip, foot = np.array(grip), np.array(foot)
     d = unit(foot - grip)
     side = np.array([-d[1], d[0]])  # to his left and up; the string is on the other side
     # The wood must clear the cloth all along: find the level it can lie on.
-    wood = [grip + d * u * half - side * 0.42 * half * u * u + side * w for u in np.linspace(-0.95, 0.95, 25) for w in (-0.02, 0.0, 0.02)]
+    wood = [grip + d * u * half - side * bend * half * u * u + side * w for u in np.linspace(-0.95, 0.95, 25) for w in (-0.02, 0.0, 0.02)]
     seen = np.array([(q[1] - grip[1], z(*q)) for q in wood])
     seen = seen[seen[:, 1] < -0.02]
     slope = min(np.linspace(-0.05, 0.40, 46), key=lambda k: sum((seen[:, 1] - k * seen[:, 0]) - min(seen[:, 1] - k * seen[:, 0])))
@@ -1417,7 +1418,12 @@ def sling(s, half, hide, dark, metal, thread, top=1.42, grip=(0.055, 1.165), foo
     s.bones["bow"] = ("chest", at(grip))
     s.bones["bowfoot"] = ("chest", at(foot))
     # The strap is taut: over a hollow it goes straight.
-    u = np.linspace(-(top - grip[1]) / -d[1], np.linalg.norm(foot - grip), 60)
+    staff = bend == 0
+    rod, beside, end_ = d, side, np.linalg.norm(foot - grip)
+    if staff:
+        d, end_ = unit(np.array([-0.20, -1.0])), 0.205
+        side = np.array([-d[1], d[0]])
+    u = np.linspace((top - grip[1]) / d[1], end_, 60)
     line = grip + d * u[:, None]
     low = np.array([min(z(*(q + side * w)) for w in (-0.017, 0, 0.017)) for q in line])
     hull = []
@@ -1435,17 +1441,19 @@ def sling(s, half, hide, dark, metal, thread, top=1.42, grip=(0.055, 1.165), foo
     pen(p, [[(e, 0.02), (e, 0.98)] for e in (0.13, 0.87)], 4, (0.62,) * 3)
     s.part.sheet(path[:, None] + across * np.linspace(-1, 1, 5)[None, :, None] * 0.0175 + np.array([0, 0, -0.0022]) * (1 - np.linspace(-1, 1, 5) ** 2)[None, :, None], 0.0045, p, "chest", away=path + [0, 0, 1.0], lining_patch=s.plain(dark))
     # Two loops round the wood on either side of the grip, each held by a rivet.
-    for k in (-0.074, 0.074):
-        q = grip + d * k
-        c = np.array(at(q - side * 0.42 * k * k / half))
+    r, wide = (0.0315, 0.017) if staff else (0.0245, 0.0085)
+    for k in (0.0,) if staff else (-0.074, 0.074):
+        q = grip + rod * k
+        c = np.array(at(q - beside * bend * k * k / half))
         back = float(np.interp(k, u, deep)) - 0.002
         a = np.linspace(-0.25 * math.pi, 1.25 * math.pi, 11)
-        ring = np.array([c + across * 0.0245 * np.cos(b) + np.array([0, 0, -0.0235]) * np.sin(b) for b in a])
-        ring = np.vstack([[*(q + side * 0.017), back], ring, [*(q - side * 0.017), back]])
-        long = np.array([d[0], d[1], 0.0])
-        g = ring[:, None] + long * np.array([-1, 0, 1])[None, :, None] * 0.0085
-        s.part.sheet(g, 0.003, s.plain(dark), "chest", away=np.vstack([c] * len(ring)))
-        s.part.blob([*(q + side * 0.017 + d * 0.014), back - 0.002], (0.0048, 0.0048, 0.003), metal, "chest", n=5)
+        over = np.array([beside[0], beside[1], 0.0])
+        ring = np.array([c + over * r * np.cos(b) + np.array([0, 0, 0.001 - r]) * np.sin(b) for b in a])
+        ring = np.vstack([[*(q + beside * 0.017), back], ring, [*(q - beside * 0.017), back]])
+        long = np.array([rod[0], rod[1], 0.0])
+        g = ring[:, None] + long * np.array([-1, 0, 1])[None, :, None] * wide
+        s.part.sheet(g, 0.003, s.plain(hide if staff else dark), "chest", away=np.vstack([c] * len(ring)))
+        s.part.blob([*(q + beside * (r - 0.0075) + rod * 0.014), back - 0.002], (0.0048, 0.0048, 0.003), metal, "chest", n=5)
     if not slit:
         return
     # The slit it goes into, with leather sewn round it.

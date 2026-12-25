@@ -328,11 +328,18 @@ function layFlat(group: Object3D, bow: boolean, k: number): void {
 /** How far a bow is turned in the hand while nobody draws it: its string is outside the forearm, not in it. */
 const CANT = -1.1;
 
-/** In the loops of its strap a bow lies flat on the back, its string below; behind somebody who sits it is turned up, off the floor. */
-function lieInLoops(bow: Group, grip: Vector3, foot: Vector3 | undefined, low: boolean): void {
+/** In the loops of its strap a bow or a staff lies flat on the back, its string below; behind somebody who sits it is turned up, off the floor. */
+function lieInLoops(
+  bow: Group,
+  grip: Vector3,
+  foot: Vector3 | undefined,
+  low: boolean,
+  headUp: boolean,
+): void {
   POINT.copy(foot ?? grip).sub(grip);
   if (low) POINT.applyAxisAngle(FLAT.set(0, 0, 1), 0.45);
   POINT.normalize();
+  if (headUp) POINT.negate();
   FLAT.set(0, 0, 1).addScaledVector(POINT, -POINT.z).normalize();
   EDGE.crossVectors(POINT, FLAT);
   // x towards the back, y (the string) down and to the right.
@@ -439,7 +446,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       const { group, hand, stow, shield: isShield, floats, sheath, hangs, headUp, slung } = thing;
       thing.home = null;
       const isBow = group === bowstring?.group;
-      const loops = !on && isBow ? bone("bow") : undefined;
+      const loops = !on && (isBow || (headUp && !slung)) ? bone("bow") : undefined;
       const ring = !on && floats ? bone("orb") : loops;
       const at = ring ?? bone(on ? `hand${hand}` : stow);
       group.position.set(0, 0, 0);
@@ -448,7 +455,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       else if (on) group.position.y = (isShield ? 0.02 : -0.02) - (rig.grip ?? 0);
       else if (stow === "belt") {
         if (!ring) hangAtHip(group, low, i, skirted);
-      } else if (loops) lieInLoops(group, loops.position, bone("bowfoot")?.position, low);
+      } else if (loops) lieInLoops(group, loops.position, bone("bowfoot")?.position, low, headUp);
       else if (isShield) {
         // Upright, its face to the back.
         group.rotation.set(Math.PI / 2, Math.PI, 0);
