@@ -441,6 +441,11 @@ It is a fixed plan, not a generated one.
   leaves lying on them. Loose flat leaves alone look like cut paper.
 - **Plaster, cloth and tiles show the brush** (`strokes` in `scene/daylight.ts`): a few broad marks. The
   grain of stone looks like a rash on them.
+- **Colour is held back** to what the approved afternoon painting has. `colour` in a light of `town.json` says
+  how much of the painted colour is left: 1 brings it all back. Leaves keep a little more. Fire, lamps, windows and people keep theirs.
+  `haze` and `hazy` are what the houses behind the square fade into.
+- **Two kinds of roof**: faded brick on houses and the inn, copper or slate where a craft is at work; the
+  alchemist alone has plum. Signs, cloth and what stands outside tell the workshops apart.
 - **Paving is drawn, not built** (`paved` in `scene/daylight.ts`).
 - **Houses behind the square** (`background`) are few models drawn many times. Nobody reaches them.
 - **What stands before a house blocks walking** by `YARDS` in `town/walk.ts`: round things in the house's own

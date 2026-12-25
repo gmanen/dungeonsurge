@@ -24,6 +24,11 @@ const TownLightSchema = z.strictObject({
   shadeLight: z.number().positive(),
   /** Down in the dungeon's entrance. */
   deep: Color,
+  /** How strong the colours of houses and ground are: 1 as they are painted, 0 grey. Fire and people keep theirs. */
+  colour: z.number().min(0).max(1),
+  /** What the farthest houses fade into, and how far they do (0: not at all). */
+  haze: Color,
+  hazy: z.number().min(0).max(1),
   /** Round fires and lanterns. */
   lamp: Color,
   lampLight: z.number().nonnegative(),

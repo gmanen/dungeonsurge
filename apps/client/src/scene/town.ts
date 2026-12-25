@@ -211,7 +211,7 @@ export function buildTown(
     "tree stone": laid("rock", 0, 1, false),
     "tree wood": laid("timber", 0, 1, false),
     "tree plain": lit(1, {}, false),
-    glow: opened(new MeshBasicMaterial({ vertexColors: true, toneMapped: false }), sight),
+    glow: opened(new MeshBasicMaterial({ vertexColors: true, toneMapped: false }), sight, day),
   };
   // A wall lets no sun through from either side.
   for (const material of Object.values(materials)) material.shadowSide = DoubleSide;

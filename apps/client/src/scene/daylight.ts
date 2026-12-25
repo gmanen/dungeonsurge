@@ -14,9 +14,11 @@ import {
   type WebGLProgramParametersWithUniforms,
 } from "three";
 import type { TownLight } from "@dungeonsurge/content";
+import { YAW } from "./iso.ts";
 
-type Tone = "uEdge" | "uSun" | "uShade" | "uSky" | "uBelow" | "uGlow";
-export type Daylight = Readonly<Record<Tone, IUniform<Color>>>;
+type Tone = "uEdge" | "uSun" | "uShade" | "uSky" | "uBelow" | "uGlow" | "uHaze";
+export type Daylight = Readonly<Record<Tone, IUniform<Color>>> &
+  Readonly<Record<"uColour" | "uHazy", IUniform<number>>>;
 
 export function daylight(light: TownLight): Daylight {
   const of = (color: string, strong: number) => ({
@@ -29,10 +31,25 @@ export function daylight(light: TownLight): Daylight {
     uSky: of(light.sky, light.shadeLight),
     uBelow: of(light.deep, light.shadeLight),
     uGlow: of(light.lamp, light.lampLight),
+    uHaze: of(light.haze, 1),
+    uColour: { value: light.colour },
+    uHazy: { value: light.hazy },
   };
 }
 
 const LAMPS = 6;
+
+/** The air between: houses far behind the square, and beside it, pale into it. */
+const HAZE = /* glsl */ `
+uniform vec3 uHaze;
+uniform float uHazy;
+vec3 dsHaze(vec3 color) {
+  float right = vWorld.x * ${Math.cos(YAW).toFixed(4)} + vWorld.z * ${Math.sin(YAW).toFixed(4)};
+  float away = vWorld.x * ${Math.sin(YAW).toFixed(4)} - vWorld.z * ${Math.cos(YAW).toFixed(4)};
+  float far = length(vec2(max(abs(right) - 8.0, 0.0) * 0.8, max(away, 0.0)));
+  return mix(color, uHaze, uHazy * smoothstep(19.0, 36.0, far));
+}
+`;
 
 /** Those a house must not hide: where they are, how far it is open for them (0 to 1), and the way to the eye. */
 export interface InSight {
@@ -72,18 +89,26 @@ const PLACED = /* glsl */ `#include <project_vertex>
       }`;
 
 /** What shines by itself opens like the wall it is in. */
-export function opened(material: MeshBasicMaterial, sight: InSight): MeshBasicMaterial {
+export function opened(
+  material: MeshBasicMaterial,
+  sight: InSight,
+  { uHaze, uHazy }: Daylight,
+): MeshBasicMaterial {
   material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
-    Object.assign(shader.uniforms, { uPeople: sight.people, uEye: sight.eye });
+    Object.assign(shader.uniforms, { uPeople: sight.people, uEye: sight.eye, uHaze, uHazy });
     shader.vertexShader = swap(
       swap(shader.vertexShader, "#include <common>", "#include <common>\nvarying vec3 vWorld;"),
       "#include <project_vertex>",
       PLACED,
     );
     shader.fragmentShader = swap(
-      shader.fragmentShader,
-      "void main() {",
-      `varying vec3 vWorld;\n${HOLE}\n${OPEN}`,
+      swap(
+        shader.fragmentShader,
+        "void main() {",
+        `varying vec3 vWorld;\n${HAZE}\n${HOLE}\n${OPEN}`,
+      ),
+      "#include <color_fragment>",
+      "#include <color_fragment>\ndiffuseColor.rgb = dsHaze(diffuseColor.rgb);",
     );
   };
   material.customProgramCacheKey = () => "ds-town-glow";
@@ -145,6 +170,7 @@ const TONES = /* glsl */ `
   // Below the ground it gets cold, step by step.
   float dsDown = smoothstep(0.1, -2.9, vWorld.y + dsBrush * 4.0);
   dsLight = mix(dsLight, uBelow * (1.1 - 0.62 * dsDown), dsDown * mix(1.0, 0.45, dsSunny));
+  vec3 dsFire = vec3(0.0);
   for (int i = 0; i < ${LAMPS}; i++) {
     vec4 dsAt = uLamps[i * 2];
     vec4 dsWay = uLamps[i * 2 + 1];
@@ -153,20 +179,24 @@ const TONES = /* glsl */ `
     float dsAway = length(dsTo);
     float dsNear = max(0.0, 1.0 - dsAway / dsAt.w) * (0.45 + 0.55 * smoothstep(-0.2, 0.5, dot(dsForm, normalize((viewMatrix * vec4(dsTo, 0.0)).xyz)))) + dsBrush * 0.35;
     float dsEdge = 0.02;
-    dsLight += uGlow * dsWay.w * (1.0 - 0.7 * dsSunny) * (0.3 * smoothstep(0.02, 0.5, dsNear) + 0.4 * smoothstep(0.26 - dsEdge, 0.26 + dsEdge, dsNear) + 0.5 * smoothstep(0.56 - dsEdge, 0.56 + dsEdge, dsNear));
+    dsFire += uGlow * dsWay.w * (1.0 - 0.7 * dsSunny) * (0.3 * smoothstep(0.02, 0.5, dsNear) + 0.4 * smoothstep(0.26 - dsEdge, 0.26 + dsEdge, dsNear) + 0.5 * smoothstep(0.56 - dsEdge, 0.56 + dsEdge, dsNear));
   }
   // Where it turns sharply runs a drawn line, and where it turns away from the eye: its own colour, darker.
   vec3 dsSide = normalize(vNormal);
   float dsTurn = length(fwidth(dsSide)) / max(length(fwidth(vViewPosition)), 1e-5);
   float dsInk = smoothstep(9.0, 26.0, dsTurn);
   dsInk = max(dsInk, smoothstep(0.88, 0.95, 1.0 - abs(dsSide.z)));
-  dsLight *= mix(vec3(1.0), mix(vec3(0.42, 0.3, 0.38), vec3(0.62, 0.45, 0.42), dsSunny), dsInk * uInk);
+  vec3 dsDrawn = mix(vec3(1.0), mix(vec3(0.42, 0.3, 0.38), vec3(0.62, 0.45, 0.42), dsSunny), dsInk * uInk);
   vec3 dsPaint = diffuseColor.rgb;
   // Violet shade on coloured tiles would come out as pure blue: up there the tiles lose some of their colour with the light. Leaves (without ink) keep theirs.
   float dsGrey = mix(dot(dsPaint, vec3(0.21, 0.72, 0.07)), max(dsPaint.r, max(dsPaint.g, dsPaint.b)), 0.35);
   float dsPale = 0.55 * (1.0 - dsSunny) * smoothstep(1.4, 2.4, vWorld.y) * step(0.01, uInk);
   dsPaint = mix(dsPaint, vec3(1.08, 0.98, 0.84) * dsGrey, dsPale);
-  vec3 outgoingLight = dsPaint * dsLight + totalEmissiveRadiance;`;
+  vec3 dsSeen = dsPaint * dsLight * dsDrawn;
+  dsSeen = mix(mix(vec3(0.98, 0.99, 1.12), vec3(1.04, 1.0, 0.93), dsSunny) * dot(dsSeen, vec3(0.21, 0.72, 0.07)), dsSeen, uInk > 0.0 ? uColour : mix(uColour, 1.0, 0.4));
+  // What fire falls on keeps its colour, and leaves (without ink) some of theirs.
+  dsSeen = dsHaze(dsSeen + dsPaint * dsFire * dsDrawn);
+  vec3 outgoingLight = dsSeen + totalEmissiveRadiance;`;
 
 /** A few broad strokes of the brush, and a slow change of tone, for what would else be one flat colour. */
 const STROKES = /* glsl */ `
@@ -210,7 +240,7 @@ export function sunlit(
         swap(
           shader.fragmentShader,
           "#include <lights_lambert_pars_fragment>",
-          `${PARS}\nuniform float uInk;\n${CAST}`,
+          `${PARS}\nuniform float uInk, uColour;\n${HAZE}\n${CAST}`,
         ),
         "#include <lights_fragment_begin>",
         LIGHTS,
@@ -234,9 +264,9 @@ export function sunlit(
     Object.assign(shader.uniforms, { uPeople: sight.people, uEye: sight.eye });
     shader.fragmentShader = swap(
       swap(shader.fragmentShader, "void main() {", `${HOLE}\n${OPEN}`),
-      "vec3 outgoingLight = dsPaint * dsLight",
+      "vec3 outgoingLight = dsSeen",
       // A drawn line round the hole.
-      "dsLight *= mix(0.3, 1.0, smoothstep(1.03, 1.07, dsOpen));\n  vec3 outgoingLight = dsPaint * dsLight",
+      "dsSeen *= mix(0.3, 1.0, smoothstep(1.03, 1.07, dsOpen));\n  vec3 outgoingLight = dsSeen",
     );
   };
   material.customProgramCacheKey = () => `ds-town${sight ? " open" : ""}${strokes}`;
