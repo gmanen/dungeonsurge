@@ -191,6 +191,12 @@ const FLAMES: Readonly<
   "great-cauldron": [{ at: [0, 0.8, 0.75], size: 0.5, reach: 0 }],
   "tailors-board": [{ at: [0, 1.9, 1.6], size: 0, reach: 4.2 }],
   "tailors-looms": [{ at: [0, 1.9, 2.6], size: 0, reach: 5 }],
+  "leather-hall": [{ at: [-0.8, 2.4, 5.9], size: 0, reach: 5.2 }],
+  "leather-lodging": [
+    { at: [0.6, 2.4, 4.6], size: 0, reach: 4.6 },
+    { at: [4.8, 2.6, 4.6], size: 0, reach: 4.2 },
+  ],
+  "leather-tannery": [{ at: [0, 1.9, 2.8], size: 0, reach: 6 }],
   inn: [
     { at: [-1.15, 2, 3.4], size: 0, reach: 3.6 },
     { at: [1.15, 2, 3.4], size: 0, reach: 3.6 },

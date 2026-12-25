@@ -187,6 +187,8 @@ export const YARDS: Readonly<Record<string, readonly Round[]>> = {
   "leather-hall": [
     [-3.1, 6.1, 0.45],
     [1.5, 6.1, 0.45],
+    ...row([2.2, 4.7], [6.1, 4.7], 0.45),
+    [-3.9, 4.9, 0.3],
   ],
   // All that is under the galleries.
   "leather-lodging": row([-1.7, 4.1], [7.1, 4.1], 0.7),

@@ -15,12 +15,12 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from seen import seen  # noqa: E402
-from campus import ivy, lodging, plinth  # noqa: E402
+from campus import ball_of, basket, coil, filled_boxes, hanging, ivy, lodging, open_door, pack, plinth, turned_away  # noqa: E402
 from guilds import banner, chimney, hung, quest_board, shed  # noqa: E402
 from shapes import rope  # noqa: E402
 from town import (  # noqa: E402
-    BRASS, GREENS, IRON, PALE, PLANK, RUST, TIMBER, UMBER,
-    barrel, bolts, door, hewn, lathe, log, main, sheet, shell, skin, vat, wall_lamp, window, with_gable,
+    BRASS, FLOWERS, GREENS, IRON, PALE, PLANK, RUST, STEEL, TIMBER, UMBER,
+    barrel, bolts, hewn, lathe, leaves, log, main, sheet, shell, skin, vat, wall_lamp, window, with_gable, woodpile,
 )
 
 BARK = ["#8d6a4e", "#9b775a", "#7e5d44", "#a98566"]
@@ -67,7 +67,10 @@ def leather_hall(seed=70000):
     for i in range(4):
         x0 = -2.75 + 1.38 * i
         out += [f(q) for q in sheet(lambda u, v, x0=x0, i=i: (x0 + 1.45 * u, 4.78 - 0.95 * v - (0.16 * math.sin(u * 9 + i) + 0.2) * max(0, v - 0.85) * 4, 0.0 + 2.35 * min(v, 0.92) + 0.03 * i), HIDES[i][0], 8, 10, "cloth")]
-    out += [q.put((DOOR, 0.05, 0)) for q in door(0, Z + 0.05, WOOD, seed + 30, 2.7, 1.9)]
+    out += [q.put((DOOR, 0.05, 0)) for q in open_door(0, Z + 0.05, WOOD, seed + 30, 2.7, 1.9)]
+    # A hide to wipe one's boots on, lanterns between the trunks.
+    out += [f(q) for q in sheet(lambda u, v: ((u - 0.5) * (1.5 + 0.35 * math.sin(v * 9)), 0.07, 0.7 + 1.5 * v), "#c79b66", 10, 10)]
+    out += [q for x in (-1.5, 1.5) for q in hanging(DOOR + x, 3.6, Z + 1.9, seed + 31 + int(x), 0.95, 0.15)]
     out += [f(q) for q in antlers(0, 5.5, 0.35, 1.25, seed + 32)]
     out += [f(q) for x in (-1.9, 1.9) for q in window(x, 5.2, 0.9, 1.7, seed + 36 + int(x), True, False)]
     out += [f(q) for q in window(0, 8.0, 1.1, 1.2, seed + 40, True, False)]
@@ -77,7 +80,19 @@ def leather_hall(seed=70000):
     out += [q.put((x, 0, Z)) for x in (-5.4, 4.0, 5.8) for q in window(0, 2.7, 0.9, 1.5, seed + 50 + int(x), x < 5, False)]
     # Hides on the wall, as others hang up pictures.
     out += skin(-5.4, 1.4, Z + 0.35, 1.5, 1.3, HIDES[1], seed + 60, (-0.08, 0, 0))
-    return out + chimney(2.9, -1.2, 1.2, 9.6, 14.0, seed + 70)
+    # Along the wall: wood for the winter, spears in a stand, a pack, a rope.
+    out += woodpile(3.5, 6.3, 1.35, Z + 0.55, seed + 200)
+    out += [log((x, 0.05, Z + 0.62), (x + 0.12, 2.6 - 0.15 * (i % 2), Z + 0.2), 0.055, 0.055, PLANK[i % 4], seed + 230 + i, rough=0.004) for i, x in enumerate((1.95, 2.2, 2.45, 2.7))]
+    out += [lathe([(0.075, 0), (0.05, 0.12), (0, 0.36)], STEEL, "plain", seed + 235 + i, 6).put((x + 0.12, 2.56 - 0.15 * (i % 2), Z + 0.19)) for i, x in enumerate((1.95, 2.2, 2.45, 2.7))]
+    out += [log((1.8, y, Z + 0.42), (2.95, y, Z + 0.42), 0.09, 0.09, TIMBER[1], seed + 240, rough=0.01) for y in (0.5, 1.55)]
+    out += coil(-3.9, 0, Z + 0.7, seed + 245)
+    # The end one sees over the quest board: windows, flowers, and the guild's colours.
+    end = lambda q: q.put((0, 0, X + 0.06)).put(rot=(0, -math.pi / 2, 0))
+    for i, (x, y, h) in enumerate(((-2.6, 3.9, 1.4), (0, 3.9, 1.4), (2.6, 3.9, 1.4), (-1.0, 7.0, 1.3), (1.0, 7.0, 1.3))):
+        out += [end(q) for q in window(x, y, 0.9, h, seed + 250 + i, i != 1, False)]
+    out += [end(q) for q in filled_boxes(((-2.6, 3.65), (2.6, 3.65), (-1.0, 6.75), (1.0, 6.75)), 0, seed + 260)]
+    out += [end(q) for q in antlers(0, 9.3, 0.2, 0.6, seed + 300)]
+    return turned_away(out, 1) + chimney(2.9, -1.2, 1.2, 9.6, 14.0, seed + 70)
 
 
 def leather_lodging(seed=71000):
@@ -96,7 +111,16 @@ def leather_lodging(seed=71000):
     for k, x in enumerate((0.3, 0.58)):
         out += [lathe([(0.1, 0), (0.09, 0.16), (0.11, 0.42), (0.09, 0.42), (0, 0.4)], "#7a4630", "leather", seed + k, 9).put((x, 1.115, Z + 0.18)), hewn(0.17, 0.3, 0.11, "#6a3b28", seed + k, "leather", cut=0.035).put((x, 1.17, Z + 0.3))]
     out += [hewn(0.5, 0.22, 0.36, "#a8663a", seed + 12, "leather", cut=0.05).put((1.5, 1.3, Z + 0.2)), hewn(0.52, 0.05, 0.2, "#8a4f2c", seed + 13, "leather", cut=0.02).put((1.5, 1.38, Z + 0.33))]
-    return out + ivy(-X + 0.2, Z + 0.1, 4, GREENS, seed + 99)
+    # It stands in the shade of the hall: lanterns under the gallery, and what is sold set out below them.
+    out += [q for i, x in enumerate((-0.6, 2.6, 5.3)) for q in hanging(x, 4.95, Z + deep, seed + 110 + 3 * i, 1.0, 0.8)]
+    out += wall_lamp(-0.75, 1.75, Z, seed + 120)
+    out += pack(-1.4, Z + 0.6, seed + 121, "#a8663a") + pack(2.9, Z + 0.55, seed + 122, "#6a3b28") + basket(5.0, Z + 0.6, seed + 123)
+    out += [lathe([(0, 0), (0.09, 0), (0.09, 0.62), (0, 0.62)], ("#c98d55", "#8f5236", "#e0c08c", "#b97544")[i], "leather", seed + 124 + i, 9).put(rot=(0.2 * (i - 1.5) / 2, 0, 0.15 * (i - 1.5))).put((5.0 + 0.1 * (i - 1.5), 0.25, Z + 0.6)) for i in range(4)]
+    # A saddle on its trestle.
+    out += [log((6.2, 0.95, Z + 0.35), (6.2, 0.95, Z + 1.05), 0.2, 0.2, TIMBER[1], seed + 130, rough=0.01)] + [log((6.2 + s * 0.35, 0, Z + z), (6.2, 0.9, Z + z), 0.09, 0.09, TIMBER[2], seed + 131, rough=0.01) for s in (-1, 1) for z in (0.4, 1.0)]
+    out += sheet(lambda u, v: (6.2 + math.sin((u - 0.5) * 3) * 0.36, 0.72 + math.cos((u - 0.5) * 3) * 0.36 + 0.16 * (2 * v - 1) ** 2, Z + 0.3 + 0.8 * v), "#a5562f", 8, 6)
+    out += filled_boxes(((-5.95, 3.32), (-3.97, 5.62)), Z, seed + 140)
+    return turned_away(out + ivy(-X + 0.2, Z + 0.1, 5, GREENS, seed + 99, FLOWERS[:2]), 1)
 
 
 def leather_tannery(seed=72000):
@@ -113,7 +137,11 @@ def leather_tannery(seed=72000):
     out += sheet(lambda u, v: (3.1 + math.sin((u - 0.5) * 3) * 0.36, 1.05 + math.cos((u - 0.5) * 3) * 0.36 + 0.16 * (2 * v - 1) ** 2, 0.8 + 0.8 * v), "#8f4a2a", 8, 6)
     out += [lathe([(0, 0), (0.12, 0), (0.12, 0.7), (0, 0.7)], c, "leather", seed + 140 + i, 10).put(rot=(math.pi / 2, 0, 0)).put((3.95 + 0.26 * i, 1.08, 0.75)) for i, c in enumerate(("#c98d55", "#8f5236", "#e0c08c"))]
     out += [hewn(0.09, 0.03, 0.7 + 0.2 * (i % 3), ("#8a4a2c", "#c07f48", "#5f3526")[i % 3], seed + 150 + i, "leather", rough=0.004, cut=0.006).put((2.4 + 0.24 * i, 2.45, Z - 0.02)) for i in range(11)]
-    return out + barrel(5.0, 2.0, seed + 160)
+    out += [q for i, x in enumerate((-3.7, 0, 3.7)) for q in hanging(x, EAVE - 0.05, Z, seed + 170 + 3 * i, 0.85, 0.12)]
+    # Bark to tan with, and hides over the beam at the end that faces the court's gate.
+    out += [q.put((0, 0.1, 0)) for q in basket(-5.3, 1.95, seed + 180, 0.38, 0.5)] + [hewn(0.3, 0.05, 0.16, ("#7a4a30", "#94603e", "#5f3a28")[i % 3], seed + 181 + i, "wood", cut=0.01).put((-5.3 + 0.16 * math.cos(i * 1.7), 0.56 + 0.02 * i, 1.95 + 0.16 * math.sin(i * 1.7)), (0.3, i, 0.2)) for i in range(6)]
+    out += [q for i in range(3) for q in sheet(lambda u, v, i=i: (-X - 0.14, 2.7 - 1.35 * v - 0.12 * math.sin(u * 3.1) * v, -1.7 + 1.1 * i + (1.0 - 0.12 * v) * (u - 0.5) + 0.45), HIDES[(1, 0, 4)[i]][0], 8, 8)]
+    return out + [log((-X - 0.14, 2.72, -1.9), (-X - 0.14, 2.72, 1.6), 0.1, 0.1, TIMBER[1], seed + 190, rough=0.01)] + barrel(5.0, 2.0, seed + 160)
 
 
 def hide_frames(seed=73000):
@@ -128,9 +156,13 @@ def hide_frames(seed=73000):
 def great_hide(seed=74000):
     """The hide of the first great beast of the dungeon that somebody brought up, in a frame of whole trunks."""
     out = plinth(seed, ((1.9, 0, 0.32), (1.5, 0.32, 0.66)))
-    out += skin(0, 2.75, 0, 2.7, 2.7, ("#6d5a7a", "#3f3350", "#8c7396"), seed + 1, (-0.06, 0, 0))
+    out += skin(0, 2.75, 0, 2.7, 2.7, ("#9a7fc0", "#54406f", "#c4aed6"), seed + 1, (-0.06, 0, 0))
     out += [log((s * 1.75, 0.5, -0.05), (s * 1.62, 4.75, -0.2), 0.26, 0.26, TIMBER[1], seed + 5 + s, rough=0.04, n=6) for s in (-1, 1)]
     out.append(log((-2.1, 4.55, -0.15), (2.1, 4.55, -0.15), 0.26, 0.26, TIMBER[0], seed + 7, rough=0.04, n=6))
+    # Its claws on the step, spears that brought it down, flowers for those who did not come back.
+    out += [lathe([(0.1, 0), (0.07, 0.2), (0, 0.42)], HORN, "plain", seed + 10 + i, 8).put(rot=(0.5, 0, 0.25 * (i - 2))).put((-0.7 + 0.35 * i, 0.66, 1.05)) for i in range(5)]
+    out += [log((s * 1.7, 0.35, 0.75), (s * 1.25, 3.5, 0.1), 0.06, 0.06, PLANK[1], seed + 16, rough=0.006) for s in (-1, 1)] + [lathe([(0.09, 0), (0.06, 0.14), (0, 0.42)], STEEL, "plain", seed + 17, 6).put((s * 1.25, 3.46, 0.1)) for s in (-1, 1)]
+    out += [leaves((x, 0.42, z), 0.18, 24, GREENS, seed + 20 + i, FLOWERS) for i, (x, z) in enumerate(((-1.35, 1.0), (1.2, 1.2), (0.2, 1.68)))]
     return out + antlers(0, 4.6, 0.05, 0.75, seed + 8)
 
 
