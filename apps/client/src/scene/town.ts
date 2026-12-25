@@ -186,6 +186,9 @@ const FLAMES: Readonly<
     { at: [2.3, 2.6, 4.9], size: 0, reach: 4.6 },
   ],
   "adventurers-maps": [{ at: [0, 2.2, 2.2], size: 0, reach: 3 }],
+  "alchemists-hall": [{ at: [1.4, 1.9, 5.8], size: 0, reach: 4 }],
+  "alchemists-stills": [{ at: [-1.9, 0.9, 2.2], size: 0, reach: 6 }],
+  "great-cauldron": [{ at: [0, 0.8, 0.75], size: 0.5, reach: 0 }],
   inn: [
     { at: [-1.15, 2, 3.4], size: 0, reach: 3.6 },
     { at: [1.15, 2, 3.4], size: 0, reach: 3.6 },
