@@ -39,6 +39,32 @@ const TownLightSchema = z.strictObject({
 
 const Standing = { id: z.string(), name: z.string(), at: Place, turn: z.number() };
 
+/** What people of the town may do while they stand (the figures' activities that need nothing in hand). */
+export const FOLK_DOING = ["fold-arms", "scan", "stretch", "sit-read"] as const;
+
+/** Somebody who lives here: one of the general bodies, dressed for the work. */
+const FolkSchema = z.strictObject({
+  id: z.string(),
+  at: Place,
+  /** Degrees to the right of the camera, as for the houses. */
+  turn: z.number(),
+  doing: z.enum(FOLK_DOING).optional(),
+  /** Walks there and back, by these places, instead of standing. */
+  way: z.array(Place).min(1).optional(),
+  hair: z.string(),
+  face: z.string(),
+  wears: z.enum(["plain", "cloth", "leather"]),
+  colors: z.strictObject({
+    skin: Color,
+    hair: Color,
+    eyes: Color,
+    main: Color,
+    trim: Color,
+    legs: Color,
+    boots: Color,
+  }),
+});
+
 export const TownSchema = z
   .strictObject({
     id: z.string(),
@@ -55,6 +81,7 @@ export const TownSchema = z
     stalls: z.array(z.strictObject(Standing)),
     /** What stands about: a well, carts, trees. */
     props: z.array(z.strictObject({ model: z.string(), at: Place, turn: z.number() })),
+    folk: z.array(FolkSchema),
     /** Houses, walls and towers behind the square: nobody goes there. */
     background: z.array(z.strictObject({ model: z.string(), at: Place, turn: z.number() })),
     /** Which of `lights` it is seen in. */
@@ -64,12 +91,22 @@ export const TownSchema = z
   .superRefine((town, ctx) => {
     if (!town.lights[town.light])
       ctx.addIssue({ code: "custom", path: ["light"], message: `no light "${town.light}"` });
-    const ids = [...town.buildings, ...town.stalls].map((b) => b.id);
-    for (const id of new Set(ids.filter((id, i) => ids.indexOf(id) !== i)))
-      ctx.addIssue({ code: "custom", path: ["buildings"], message: `"${id}" is there twice` });
+    const twice = (ids: readonly string[], path: string) => {
+      for (const id of new Set(ids.filter((id, i) => ids.indexOf(id) !== i)))
+        ctx.addIssue({ code: "custom", path: [path], message: `"${id}" is there twice` });
+    };
+    twice(
+      [...town.buildings, ...town.stalls].map((b) => b.id),
+      "buildings",
+    );
+    twice(
+      town.folk.map((f) => f.id),
+      "folk",
+    );
   });
 
 export type Town = z.infer<typeof TownSchema>;
+export type TownFolk = Town["folk"][number];
 export type TownLight = z.infer<typeof TownLightSchema>;
 
 /** The town's plan. Throws when the data file is not valid. */

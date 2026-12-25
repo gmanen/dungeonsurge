@@ -87,6 +87,8 @@ export function seenAt(town: Town, ground: Spot): Spot {
 
 /** Round things stand in the way too. */
 const ROUND: Readonly<Record<string, number>> = {
+  /** One of the town (folk.ts). */
+  someone: 0.3,
   well: 1.3,
   cart: 1.3,
   stack: 1.5,

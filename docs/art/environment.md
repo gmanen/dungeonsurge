@@ -428,10 +428,13 @@ It is a fixed plan, not a generated one.
 - **What the camera sees.** Something of height `h` hides `1.19 h` of ground behind it. A roof hides
   what lies deep in a workshop: put the fire, the counter and the goods within the front third, and the
   eave at 3.8 or higher.
-- **A wall the sun only grazes looks spotted.** That is a `turn` of about 33 or 68 degrees: stay 7 away.
+- **A wall the sun only grazes looks spotted.** That is a `turn` of about 39 or 62 degrees: stay 7 away.
 - **Houses open for the party.** Whoever of the party is behind something gets a round hole in it (`show`
   in `scene/town.ts`, `dsHole` in `scene/daylight.ts`). Every new material of the town needs it: `sunlit`
   with `sight`, or `opened` for what shines.
+- **The people** are `folk` in `town.json`: where they stand, what they do, a `way` to stroll, what they
+  wear. They are the general bodies of the character kit. Only `cloth` is dyed all over: `plain` and
+  `leather` keep a white shirt. Each costs about as much to draw as one of the party.
 - **Paving is drawn, not built** (`paved` in `scene/daylight.ts`).
 - **Houses behind the square** (`background`) are few models drawn many times. Nobody reaches them.
 - **The way down.** `entrance.model` is `gatehouse` or `entrance` (an open court). Both have a real
