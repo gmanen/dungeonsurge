@@ -198,6 +198,8 @@ const TONES = /* glsl */ `
   }
   // On the ground lamplight takes the place of the violet shade: added to it, it would come out pink, and red on the floor warns of a blow.
   float dsFloor = smoothstep(0.9, 0.97, dsUp) * (1.0 - smoothstep(0.35, 0.9, abs(vWorld.y)));
+  // Walls likewise, but there some of the fire's own orange stays. Leaves (without ink) keep their green.
+  dsFloor = max(dsFloor, 0.7 * step(0.01, uInk));
   dsLight = mix(dsLight, vec3(1.0, 0.76, 0.38) * max(1.05, dsLight.r), dsFloor * clamp(dsFire.r * 0.75, 0.0, 0.8));
   dsFire *= 1.0 - dsFloor;
   // Where it turns sharply runs a drawn line, and where it turns away from the eye: its own colour, darker.
@@ -209,7 +211,9 @@ const TONES = /* glsl */ `
   vec3 dsPaint = diffuseColor.rgb;
   // Violet shade on coloured tiles would come out as pure blue: up there the tiles lose some of their colour with the light. Leaves (without ink) keep theirs.
   float dsGrey = mix(dot(dsPaint, vec3(0.21, 0.72, 0.07)), max(dsPaint.r, max(dsPaint.g, dsPaint.b)), 0.35);
-  float dsPale = 0.55 * (1.0 - dsSunny) * smoothstep(1.4, 2.4, vWorld.y) * step(0.01, uInk);
+  // In the evening the sun itself is violet, and they would shine stronger than all else.
+  float dsLate = smoothstep(1.0, 1.5, uGlow.r);
+  float dsPale = mix(0.55 * (1.0 - dsSunny), 0.4, dsLate) * smoothstep(1.4, 2.4, vWorld.y) * step(0.01, uInk);
   dsPaint = mix(dsPaint, vec3(1.08, 0.98, 0.84) * dsGrey, dsPale);
   // Only the paint is held back: the sun keeps its gold.
   float dsKept = uInk > 0.0 ? uColour : mix(uColour, 1.0, 0.4);
@@ -324,12 +328,19 @@ export function paved(
       "#include <color_fragment>",
       `#include <color_fragment>\n  ${lawns ? "diffuseColor.rgb = dsGrown(vWorld.xz, diffuseColor.rgb);" : "diffuseColor.rgb *= dsPaving(vWorld.xz);"}`,
     );
+    if (lawns) shader.fragmentShader = swap(shader.fragmentShader, "float dsFloor =", STREET_LAMPS);
   };
   material.customProgramCacheKey = () => `${key.call(material)} paved${lawns ? " green" : ""}`;
   return material;
 }
 
-/** Where grass grows: a picture of the ground in the scene's directions, `wide` to either side. */
+/** Light of the street lamps on the ground, in steps with a drawn edge like that of the others. */
+const STREET_LAMPS = /* glsl */ `float dsPool = texture2D(uLawns, vWorld.xz / (2.0 * uLawnsWide) + 0.5).g + dsBrush * 0.35;
+  // By day one hardly sees it; in the evening the last sun does not hide it.
+  dsFire += uGlow * (1.0 - mix(0.95, 0.4, smoothstep(1.0, 1.5, uGlow.r)) * dsSunny) * (0.3 * smoothstep(0.03, 0.4, dsPool) + 0.4 * smoothstep(0.32, 0.38, dsPool));
+  float dsFloor =`;
+
+/** Where grass grows, and in the second channel the light of street lamps: a picture of the ground in the scene's directions, `wide` to either side. */
 export interface Lawns {
   readonly map: Texture;
   readonly wide: number;

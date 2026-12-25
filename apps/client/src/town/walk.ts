@@ -27,6 +27,7 @@ const SIZES: Readonly<Record<string, readonly [number, number]>> = {
   potions: [1.9, 1.5],
   cloth: [1.9, 1.5],
   bank: [1.9, 1.5],
+  "city-bank": [5, 3.8],
   // Round the guilds, and round the city.
   "guild-wall": [3, 0.4],
   "guild-wall-short": [1.5, 0.4],
@@ -168,6 +169,8 @@ export const YARDS: Readonly<Record<string, readonly Round[]>> = {
     [2.9, 4.6, 0.5],
     [-1.5, 5.1, 0.75],
   ],
+  // Its steps and the trees beside them, the counter.
+  "city-bank": [...row([-2.45, 4.5], [2.45, 4.5], 0.55), ...row([2.45, 4], [4.4, 4], 0.4)],
   // Baskets, gowns on their stands, wool beside the door.
   "alchemists-lodging": [
     [1.3, 3.9, 0.6],

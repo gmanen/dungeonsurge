@@ -17,7 +17,7 @@ import {
   MeshBasicMaterial,
   MeshLambertMaterial,
   Quaternion,
-  RedFormat,
+  RGFormat,
   Vector3,
   Vector4,
   type IUniform,
@@ -197,6 +197,10 @@ const FLAMES: Readonly<
     { at: [4.8, 2.6, 4.6], size: 0, reach: 4.2 },
   ],
   "leather-tannery": [{ at: [0, 1.9, 2.8], size: 0, reach: 6 }],
+  "city-bank": [
+    { at: [0, 2.2, 5], size: 0, reach: 5 },
+    { at: [3.4, 2, 4.6], size: 0, reach: 3.4 },
+  ],
   inn: [
     { at: [-1.15, 2, 3.4], size: 0, reach: 3.6 },
     { at: [1.15, 2, 3.4], size: 0, reach: 3.6 },
@@ -208,11 +212,13 @@ const FLAMES: Readonly<
 
 /** How many points across the picture of the lawns has. */
 const LAWN_POINTS = 512;
-/** Where grass grows, drawn small: 0.5 is a lawn's edge. */
+/** The street lamps light the ground round them: how far, and where the lamp hangs from its post. They are painted into the ground, for only a few of `FLAMES` are painted at a time. */
+const STREET_LAMP = { id: "lamp-post", reach: 3.4, aside: 0.5 };
+/** Where grass grows, drawn small: 0.5 is a lawn's edge; and how much light of street lamps falls there. */
 function lawnsOf(town: Town): Lawns | null {
   if (town.lawns.length === 0) return null;
   const wide = Math.max(...town.lawns.map(([x, y, r]) => Math.hypot(x, y) + r)) + 2;
-  const points = new Uint8Array(LAWN_POINTS * LAWN_POINTS);
+  const points = new Uint8Array(LAWN_POINTS * LAWN_POINTS * 2);
   const step = (2 * wide) / LAWN_POINTS;
   /** So many units on either side of an edge it is neither all grass nor none. */
   const slope = 3;
@@ -223,10 +229,24 @@ function lawnsOf(town: Town): Lawns | null {
       for (let i = Math.max(0, Math.floor(i0 - n)); i < Math.min(LAWN_POINTS, i0 + n); i++) {
         const inside = r - Math.hypot(i + 0.5 - i0, j + 0.5 - j0) * step;
         const grown = Math.max(0, Math.min(1, 0.5 + inside / (2 * slope))) * 255;
-        points[j * LAWN_POINTS + i] = Math.max(points[j * LAWN_POINTS + i]!, grown);
+        const k = 2 * (j * LAWN_POINTS + i);
+        points[k] = Math.max(points[k]!, grown);
       }
   }
-  const map = new DataTexture(points, LAWN_POINTS, LAWN_POINTS, RedFormat);
+  for (const { model, at, turn } of [...town.props, ...town.background]) {
+    if (model !== STREET_LAMP.id) continue;
+    const a = (turn * Math.PI) / 180;
+    const { aside, reach } = STREET_LAMP;
+    const [x, z] = townToScene([at[0] + aside * Math.cos(a), at[1] + aside * Math.sin(a)]);
+    const [i0, j0, n] = [(x + wide) / step, (z + wide) / step, reach / step];
+    for (let j = Math.max(0, Math.floor(j0 - n)); j < Math.min(LAWN_POINTS, j0 + n); j++)
+      for (let i = Math.max(0, Math.floor(i0 - n)); i < Math.min(LAWN_POINTS, i0 + n); i++) {
+        const near = 1 - Math.hypot(i + 0.5 - i0, j + 0.5 - j0) / n;
+        const k = 2 * (j * LAWN_POINTS + i) + 1;
+        points[k] = Math.max(points[k]!, near * 255);
+      }
+  }
+  const map = new DataTexture(points, LAWN_POINTS, LAWN_POINTS, RGFormat);
   map.magFilter = map.minFilter = LinearFilter;
   map.needsUpdate = true;
   return { map, wide };

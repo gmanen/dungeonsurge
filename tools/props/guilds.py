@@ -562,7 +562,7 @@ def lamp_post(seed=36000):
     """Along the way through the court: a lamp on a post of iron with a foot of stone."""
     out = [hewn(0.5, 0.5, 0.42, PALE[1], seed, cut=0.08, rough=0.015).put((0, 0.2, 0)), lathe([(0.1, 0.4), (0.06, 0.7), (0.05, 2.7), (0.08, 2.75), (0, 2.8)], IRON, "iron", seed, 9)]
     out += [log((-0.02, 2.6, 0), (0.52, 2.78, 0), 0.05, 0.05, IRON, seed + 1, "iron", rough=0.002), log((0, 2.25, 0), (0.36, 2.7, 0), 0.04, 0.04, IRON, seed + 2, "iron", rough=0.002)]
-    return out + lantern((0.5, 2.1, 0), seed + 3, 0.95)
+    return out + lantern((0.5, 1.95, 0), seed + 3, 1.25)
 
 
 def arms_rack(seed=36200):

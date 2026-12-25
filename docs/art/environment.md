@@ -509,6 +509,12 @@ and a plan has the same fields. What is new:
   six lights are painted at a time. A cloth over the counter shows from afar where it is.
 - **A front the sun only grazes counts as turned away** (`turned_away` in `campus.py`), or light and shade lie on it in
   small spots: the front of the leatherworkers' two houses, the end of the tailors' lodgings and the board on it.
+- **What belongs to the city looks like no guild**: the bank (`tools/props/bank.py`) is a block of cut stone, the same to
+  the left and to the right, with a flat roof of lead, and has no timber, no gable and no colours hung out.
+- **Street lamps are painted into the ground** (`STREET_LAMP` in `scene/town.ts`), in the picture that says where grass
+  grows. So there can be as many as one likes; of the other lamps (`FLAMES`) only six are painted at a time.
+- **In the evening roofs lose part of their colour** (`dsLate` in `scene/daylight.ts`), or they shine out blue and violet
+  beside the calm paving. Not more than now, or one could not tell the guilds apart.
 - **On the ground lamplight is yellow, never pink or red**: red on the floor warns of a blow. It takes the place of the
   violet shade there (`dsFloor` in `scene/daylight.ts`). For the same reason nothing red is spilled on the ground.
 - **A picture on a wall is drawn for the size one sees it at** (`mural` in `adventurers.py`): few strong tones, a dark rim,
