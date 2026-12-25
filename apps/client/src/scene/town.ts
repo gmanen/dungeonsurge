@@ -179,6 +179,13 @@ const FLAMES: Readonly<
     size: 0.6,
     reach: 0,
   })),
+  // In the porch, at the counter, over the way in: their fronts lie in shade.
+  "adventurers-hall": [{ at: [3, 1.9, 6.2], size: 0, reach: 4.4 }],
+  "adventurers-lodging": [
+    { at: [-4.2, 1.9, 4.3], size: 0, reach: 4.4 },
+    { at: [2.3, 2.6, 4.9], size: 0, reach: 4.6 },
+  ],
+  "adventurers-maps": [{ at: [0, 2.2, 2.2], size: 0, reach: 3 }],
   inn: [
     { at: [-1.15, 2, 3.4], size: 0, reach: 3.6 },
     { at: [1.15, 2, 3.4], size: 0, reach: 3.6 },

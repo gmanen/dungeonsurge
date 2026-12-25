@@ -174,14 +174,20 @@ export const YARDS: Readonly<Record<string, readonly Round[]>> = {
   ],
   // All that is under the galleries.
   "leather-lodging": row([-1.7, 4.1], [7.1, 4.1], 0.7),
-  "adventurers-lodging": row([-1.7, 4.2], [7.4, 4.2], 0.7),
-  // The clock tower, and the pillars of the porch.
-  "adventurers-hall": [...row([-1.5, 4.3], [0.3, 4.3], 1), [1.1, 6.6, 0.45], [4.9, 6.6, 0.45]],
-  // Two tables with maps, and a pot of them.
+  "adventurers-lodging": [...row([-1.7, 4.2], [7.4, 4.2], 0.7), ...row([-6.9, 4], [-5.9, 4], 0.45)],
+  // The clock tower, the pillars of the porch, the table with the register.
+  "adventurers-hall": [
+    ...row([-1.5, 4.3], [0.3, 4.3], 1),
+    [1.1, 6.6, 0.45],
+    [4.9, 6.6, 0.45],
+    ...row([-6.6, 5.4], [-3.2, 5.4], 0.9),
+  ],
+  // Two tables with maps, a pot of them, and a glass on three legs.
   "adventurers-maps": [
     [-3.6, 3.6, 0.95],
     [3.4, 3.35, 0.95],
     [1.7, 3.1, 0.3],
+    [-5, 2.75, 0.5],
   ],
   // The fence, open on one side, the targets, the men of straw.
   "training-yard": [
