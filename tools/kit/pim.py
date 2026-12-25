@@ -9,6 +9,7 @@ import math
 
 import numpy as np
 
+import relief
 from body import CHIN, HEAD_Z, angles, hand, on_torso, ring, sleeve, trouser, trunk
 from drawn import pen, tone, under, wedge
 from hair import Hair
@@ -94,7 +95,7 @@ def hood(s):
     p = s.patch(1100, 520, PLUM)
     weave(p, 51, 0.020)
     tone(p, [wedge(u, 0.06, 0.5 + (u - 0.5) * 0.92, 0.98, 0.038) for u in (0.12, 0.27, 0.40, 0.62, 0.75, 0.89)] + [under(0.13, 0.008, 5)], SHADE)
-    pen(p, [[(u, 0.14), (0.5 + (u - 0.5) * 0.97, 0.5), (0.5 + (u - 0.5) * 0.92, 0.95)] for u in (0.12, 0.27, 0.40, 0.62, 0.75, 0.89)], 6, INK)
+    relief.creased(p, [[(u, 0.14), (0.5 + (u - 0.5) * 0.97, 0.5), (0.5 + (u - 0.5) * 0.92, 0.95)] for u in (0.12, 0.27, 0.40, 0.62, 0.75, 0.89)], 8, 1.1, 0.66)
     p.rect(0, 0, 1, 0.075, PLUM_DARK)
     # The slits: dark inside, sewn round with rope thread.
     for m in (-1, 1):
@@ -115,7 +116,7 @@ def hood(s):
     tip = s.patch(200, 420, PLUM)
     weave(tip, 52, 0.020)
     tone(tip, [[(0.0, 0.0), (0.30, 0.0), (0.24, 0.5), (0.30, 1), (0, 1)], wedge(0.75, 0.15, 0.62, 0.42, 0.10), wedge(0.55, 0.55, 0.70, 0.40, 0.08)], SHADE)
-    pen(tip, [[(0.78, 0.18), (0.70, 0.30), (0.58, 0.40)], [(0.52, 0.56), (0.62, 0.48), (0.72, 0.42)]], 6, INK)
+    relief.creased(tip, [[(0.78, 0.18), (0.70, 0.30), (0.58, 0.40)], [(0.52, 0.56), (0.62, 0.48), (0.72, 0.42)]], 8, 1.1, 0.66)
     joints = [line[i] for i in (7, 11, 15, 20)]
 
     def along(v):
@@ -143,7 +144,7 @@ def roll(s):
     p = s.patch(900, 150, PLUM)
     weave(p, 53, 0.020)
     tone(p, [[(0, 0.72), (0.5, 0.60), (1, 0.72), (1, 1), (0, 1)], wedge(0.10, 0.1, 0.16, 0.95, 0.03), wedge(0.88, 0.1, 0.83, 0.95, 0.03)], SHADE)
-    pen(p, [[(0.02, 0.55), (0.10, 0.38), (0.22, 0.30)], [(0.98, 0.50), (0.90, 0.35), (0.80, 0.30)], [(0.35, 0.45), (0.5, 0.38), (0.63, 0.48)]], 6, INK)
+    relief.creased(p, [[(0.02, 0.55), (0.10, 0.38), (0.22, 0.30)], [(0.98, 0.50), (0.90, 0.35), (0.80, 0.30)], [(0.35, 0.45), (0.5, 0.38), (0.63, 0.48)]], 8, 1.1, 0.66)
     s.part.grid(q, p, lambda v: {"chest": 0.75 + 0 * v[:, 0], "neck": 0.25 + 0 * v[:, 0]}, away=np.stack([t * 0, t * 0 + 1.425, t * 0 - 0.012], 1))
 
 
@@ -168,13 +169,12 @@ def cape(s):
     weave(p, 13, 0.020)
     valleys = [(((180 * (2 * k + 1) - 0.4 / D) / 9) + 180) % 360 / 360 for k in range(9)]
     tone(p, [*[wedge(u, 0.14, u - 0.003, 1.0, 0.032) for u in valleys], under(0.06, 0.01, 4)], SHADE)
-    pen(p, [[(u, 0.24), (u + 0.001, 0.6), (u - 0.004, 0.94)] for u in valleys], 7, INK)
+    relief.creased(p, [[(u, 0.24), (u + 0.001, 0.6), (u - 0.004, 0.94)] for u in valleys], 9, 1.1, 0.66)
     p.rect(0, 0.955, 1, 1, PLUM_DARK)
     # Two patches, sewn on.
     for u, v, w, h, c in ((0.615, 0.62, 0.034, 0.12, "#6d5a45"), (0.11, 0.55, 0.030, 0.13, "#4c4a5c")):
         box = [(u - w, v - h), (u + w * 0.9, v - h * 0.8), (u + w, v + h), (u - w * 0.8, v + h * 0.9)]
-        p.poly(box, c)
-        stitches(p, [*box, box[0]], ROPE, 0.0055, 26)
+        relief.mended(p, box, c, ROPE, 0.62)
     share = s.cloth_over(75)
     ks = [int(np.argmin(np.abs(a % 360 - w))) for w in (135, 180, 225)]
     at_y = lambda col, y: np.array([np.interp(-y, -q[:, col, 1], q[:, col, j]) for j in range(3)])
@@ -206,12 +206,16 @@ def jerkin(s):
     p = s.patch(900, 480, OLIVE)
     weave(p, 7, 0.024)
     tone(p, [wedge(0.36, 0.70, 0.31, 0.25, 0.045), wedge(0.64, 0.70, 0.69, 0.28, 0.05), wedge(0.10, 0.7, 0.13, 0.3, 0.04), wedge(0.90, 0.7, 0.87, 0.3, 0.04), under(0.72, 0.008, 6)], WARM)
-    pen(p, [[(0.37, 0.70), (0.36, 0.52), (0.32, 0.32)], [(0.63, 0.70), (0.64, 0.55), (0.68, 0.36)]], 7, WARM_INK)
+    relief.creased(p, [[(0.37, 0.70), (0.36, 0.52), (0.32, 0.32)], [(0.63, 0.70), (0.64, 0.55), (0.68, 0.36)]], 9, 1.1, 0.66)
     p.rect(0.488, 0, 0.512, 1, OLIVE_DARK)
-    pen(p, [[(0.486, 0), (0.486, 0.5), (0.486, 1)], [(0.514, 0), (0.514, 0.5), (0.514, 1)]], 6, WARM_INK)
+    relief.creased(p, [[(0.486, 0), (0.486, 0.5), (0.486, 1)], [(0.514, 0), (0.514, 0.5), (0.514, 1)]], 8, 1.1, 0.66)
     for m in (-1, 1):
         stitches(p, [(0.5 + m * 0.026, 0.02), (0.5 + m * 0.026, 0.98)], "#93905e", 0.0026, 34)
-    p.rect(0, 0.955, 1, 1, OLIVE_DARK)
+    relief.strapped(p, [(0.955, 0.999)], OLIVE_DARK, 0.8)
+    for u in (0.262, 0.738):
+        relief.creased(p, [[(u, 0.0), (u + 0.003, 0.5), (u, 0.95)]], 9, 1.1, 0.66)
+        stitches(p, [(u + 0.008, 0.05), (u + 0.011, 0.5), (u + 0.008, 0.93)], "#93905e", 0.0024, 26)
+    relief.mended(p, [(0.560, 0.70), (0.618, 0.68), (0.625, 0.86), (0.565, 0.88)], "#5d5a48", ROPE, 0.55)
     # To the hips, open before and at both sides below the belt.
     def off(a, t):
         low = smooth(0.70, 1.0, t)
@@ -240,6 +244,7 @@ def hip_or_trunk(v):
 def girdle(s):
     b = s.patch(700, 60, HIDE)
     b.rect(0, 0, 1, 0.12, HIDE_DARK).rect(0, 0.88, 1, 1, HIDE_DARK)
+    relief.tooled(b, ROPE, 0.12, 80)
     s.belt(WAIST - 0.004, 0.044, 0.007, 0.022, b)
     steel = s.plain(STEEL, "metal")
     at, f = on_torso(0, WAIST - 0.004, 0.030)
@@ -251,6 +256,8 @@ def girdle(s):
     for k in range(26):
         u = k / 26
         hemp.line([(u, 1.0), (u + 0.030, 0.0)], 0.0050, "#6c5a3c")
+    twist = lambda u, v: 1.6 * np.abs(np.sin(np.pi * (u * 26 + v * 0.78)))
+    hemp.emboss(twist)
     at, f = on_torso(-84 * D, WAIST - 0.094, 0.052)
     for i, (r, dx, dy, dz) in enumerate(((0.056, 0.0, 0.0, 0.0), (0.054, 0.006, -0.004, 0.012), (0.051, -0.005, -0.008, 0.007), (0.058, 0.002, -0.006, -0.006))):
         w = np.linspace(0, TAU, 25)[:-1]
@@ -273,16 +280,20 @@ def arms(s):
     p = s.patch(420, 360, SLEEVE)
     weave(p, 24, 0.018)
     tone(p, [wedge(0.32, 0.95, 0.26, 0.4, 0.12), wedge(0.70, 0.95, 0.75, 0.45, 0.12)], SHADE)
-    pen(p, [[(0.31, 0.95), (0.28, 0.72), (0.25, 0.50)], [(0.69, 0.95), (0.72, 0.74), (0.75, 0.55)]], 6, INK)
+    relief.creased(p, [[(0.31, 0.95), (0.28, 0.72), (0.25, 0.50)], [(0.69, 0.95), (0.72, 0.74), (0.75, 0.55)]], 8, 1.1, 0.66)
     x = np.linspace(0.148, 0.330, 12)
     sleeve(s.part, x, np.interp(x, [0.148, 0.20, 0.25, 0.310, 0.330], [-0.010, -0.004, 0.014, 0.019, 0.012]), p, push=lambda a, xx: 0.003 * np.cos(6 * a) * smooth(0.25, 0.31, xx))
     c = s.patch(300, 80, SLEEVE)
-    pen(c, [[(0, 0.5), (0.5, 0.56), (1, 0.5)]], 6, INK)
+    relief.creased(c, [[(0, 0.5), (0.5, 0.56), (1, 0.5)]], 8, 1.1, 0.66)
     sleeve(s.part, np.array([0.316, 0.310, 0.318, 0.334, 0.346, 0.346, 0.338]), [0.008, 0.017, 0.022, 0.023, 0.018, 0.010, 0.002], c, cap=False)
     # Leather round the forearms, laced on the outside, over the gloves.
     b = s.patch(320, 300, HIDE)
     weave(b, 32, 0.04)
+    relief.creased(b, [[(0.14, 0.30), (0.24, 0.36), (0.36, 0.31)], [(0.66, 0.60), (0.78, 0.66), (0.90, 0.61)]], 8, 1.2, 0.7)
     b.rect(0, 0, 1, 0.07, HIDE_DARK).rect(0, 0.93, 1, 1, HIDE_DARK)
+    for v in (0.105, 0.895):
+        stitches(b, [(0, v), (0.2, v), (0.38, v)], ROPE, 0.007, 9)
+        stitches(b, [(0.62, v), (0.8, v), (1, v)], ROPE, 0.007, 9)
     for k in range(5):
         v = 0.14 + 0.15 * k
         b.line([(0.42, v), (0.58, v + 0.12)], 0.020, ROPE).line([(0.58, v), (0.42, v + 0.12)], 0.020, ROPE)
@@ -292,7 +303,7 @@ def arms(s):
 
 
 def lower(s):
-    legs(s, BREECHES, puff=0.022, low=0.375, seed=6)
+    relief.worn_trousers(legs(s, BREECHES, puff=0.022, low=0.375, seed=6))
     m = s.part.mark()
     # The breeches are gathered below the knee.
     c = s.patch(340, 80, BREECHES)
@@ -303,6 +314,7 @@ def lower(s):
     for i in range(6):
         v = 0.05 + 0.165 * i
         k.rect(0, v, 1, v + 0.082, STRIPE)
+    relief.ribbed(k, 26, 0.9)
     tone(k, [[(0.0, 0), (0.16, 0), (0.10, 1), (0, 1)], wedge(0.62, 0.95, 0.70, 0.55, 0.10)], SHADE)
     trouser(s.part, np.linspace(0.375, 0.075, 16), 0.0035, k, push=lambda a, y: 0.0016 * np.sin(y * 150 + a) * smooth(0.16, 0.10, y))
     s.part.mirror(m)

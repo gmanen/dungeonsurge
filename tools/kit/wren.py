@@ -8,13 +8,14 @@ import math
 
 import numpy as np
 
+import relief
 from body import CHIN, HEAD_Z, hand, on_torso, ring, sleeve, trunk
 from corvin import feathers, narrowed
 from drawn import pen, tone, under, wedge
 from hair import Hair, above, scalp
 from heads import head
 from mesh import TAU, curve, smooth, spline, unit
-from outfits import D, Suit, boots, legs, weave
+from outfits import D, Suit, boots, legs, stitches, weave
 from rhosyn import quiver
 
 FAWN, FAWN_DARK = "#96785b", "#6f5743"
@@ -68,7 +69,7 @@ def tunic(s):
     p = s.patch(900, 480, FAWN)
     weave(p, 7, 0.020)
     tone(p, [wedge(0.36, 0.98, 0.31, 0.40, 0.045), wedge(0.64, 0.98, 0.69, 0.44, 0.05), wedge(0.10, 0.9, 0.13, 0.4, 0.04), wedge(0.90, 0.9, 0.87, 0.4, 0.04)], WARM)
-    pen(p, [[(0.37, 0.98), (0.36, 0.78), (0.32, 0.52)], [(0.63, 0.98), (0.64, 0.80), (0.68, 0.56)]], 7, WARM_INK)
+    relief.creased(p, [[(0.37, 0.98), (0.36, 0.78), (0.32, 0.52)], [(0.63, 0.98), (0.64, 0.80), (0.68, 0.56)]], 9, 1.1, 0.66)
     s.wrap(WAIST - 0.03, lambda a: 1.340 + 0.066 * smooth(64, 44, np.abs(a)), lambda a, t: 0.006 + 0.007 * smooth(0, 0.3, t) + 0.007 * smooth(0.55, 0.92, t), p, rows=18, cols=61)
     # Below the sash two panels, the back one over the front one, open at the sides for running.
     inside = s.plain(FAWN_DARK)
@@ -92,9 +93,15 @@ def panel(s, lo, hi, long, off, seed, folds, inside):
     weave(p, seed, 0.020)
     f01 = [(f + 1) / 2 for f in folds]
     tone(p, [wedge(f + 0.012, 0.03, f + 0.030, 1.0, 0.075) for f in f01] + [under(0.10, 0.012, 4)], WARM)
-    pen(p, [[(f, 0.06), (f + 0.005, 0.5), (f + 0.018, 0.93)] for f in f01], 7, WARM_INK)
+    relief.creased(p, [[(f, 0.06), (f + 0.005, 0.5), (f + 0.018, 0.93)] for f in f01], 9, 1.1, 0.66)
     # One broad band of brown along the hem.
-    p.rect(0, 0.855, 1, 0.935, SASH)
+    if seed == 12:
+        # Behind, where she sits down on anything: a patch of hide.
+        relief.mended(p, [(0.60, 0.40), (0.705, 0.37), (0.715, 0.60), (0.61, 0.62)], HIDE, TIP, 0.85)
+    else:
+        relief.darned(p, (0.665, 0.52), (0.715, 0.74), TIP, 6, 0.013)
+    relief.strapped(p, [(0.855, 0.935)], SASH, 1.0)
+    stitches(p, [(0, 0.872), (0.5, 0.872), (1, 0.872)], TIP, 0.0035, 60)
     p.rect(0, 0, 0.018, 1, FAWN_DARK).rect(0.982, 0, 1, 1, FAWN_DARK)
     s.part.sheet(np.stack([x, WAIST + 0.006 - d, z], -1), 0.007, p, s.low, away=np.stack([t * 0, WAIST - d.mean(1), t * 0], 1), lining_patch=inside)
 
@@ -102,7 +109,8 @@ def panel(s, lo, hi, long, off, seed, folds, inside):
 def sash(s):
     p = s.patch(800, 90, SASH)
     weave(p, 15, 0.03)
-    pen(p, [[(0.0, 0.30), (0.25, 0.38), (0.5, 0.28), (0.75, 0.36), (1, 0.30)], [(0.0, 0.62), (0.25, 0.68), (0.5, 0.60), (0.75, 0.70), (1, 0.62)]], 6, INK)
+    relief.ribbed(p, 60, 0.5)
+    relief.creased(p, [[(0.0, 0.30), (0.25, 0.38), (0.5, 0.28), (0.75, 0.36), (1, 0.30)], [(0.0, 0.62), (0.25, 0.68), (0.5, 0.60), (0.75, 0.70), (1, 0.62)]], 8, 1.1, 0.66)
     s.belt(WAIST + 0.006, 0.066, 0.009, 0.026, p)
     # Knotted at her left, in front; its two ends lie on the tunic.
     at, f = on_torso(38 * D, WAIST + 0.004, 0.040)
@@ -110,7 +118,7 @@ def sash(s):
     s.part.blob(at, (0.021, 0.025, 0.014), knot, trunk, axes=f, square=(0.45, 0.45), n=8)
     q = s.patch(90, 260, SASH)
     weave(q, 16, 0.03)
-    pen(q, [[(0.35, 0.05), (0.42, 0.5), (0.36, 0.95)], [(0.68, 0.10), (0.62, 0.9)]], 5, INK)
+    relief.creased(q, [[(0.35, 0.05), (0.42, 0.5), (0.36, 0.95)], [(0.68, 0.10), (0.62, 0.9)]], 7, 1.1, 0.66)
     q.rect(0, 0.93, 1, 1, SASH_DARK)
     for turn, long, wide in ((-4, 0.150, 0.017), (7, 0.115, 0.016)):
         t = np.linspace(0, 1, 7)
@@ -135,6 +143,7 @@ def feather(s, colour, seed):
     p.poly([(0, v - 0.05), (0.5, v + 0.07), (1, v - 0.05), (1, 1), (0, 1)], TIP)
     tone(p, [[(0, 0), (0.48, 0), (0.52, 1), (0, 1)]], (0.82, 0.78, 0.80))
     pen(p, [[(0.5, 0.0), (0.505, 0.5), (0.51, 0.97)]], 6, INK)
+    relief.plume(p, [(int(rng.choice([-1, 1])), rng.uniform(0.34, 0.44)), (int(rng.choice([-1, 1])), rng.uniform(0.52, 0.60))])
     return p
 
 
@@ -203,7 +212,7 @@ def arms(s):
     p = s.patch(480, 560, FAWN)
     weave(p, 24, 0.020)
     tone(p, [wedge(0.32, 0.30, 0.25, 0.70, 0.12), [(0.15, 0.55), (0.5, 0.61), (0.85, 0.54), (0.5, 0.68)], wedge(0.70, 0.50, 0.74, 0.85, 0.10)], WARM)
-    pen(p, [[(0.22, 0.56), (0.45, 0.61), (0.70, 0.57)], [(0.30, 0.48), (0.42, 0.53), (0.56, 0.53)], [(0.25, 0.70), (0.45, 0.75), (0.66, 0.71)]], 7, WARM_INK)
+    relief.creased(p, [[(0.22, 0.56), (0.45, 0.61), (0.70, 0.57)], [(0.30, 0.48), (0.42, 0.53), (0.56, 0.53)], [(0.25, 0.70), (0.45, 0.75), (0.66, 0.71)]], 9, 1.1, 0.66)
     x = np.linspace(0.148, 0.606, 28)
     sleeve(s.part, x, np.interp(x, [0.148, 0.20, 0.25, 0.36, 0.46, 0.58, 0.606], [-0.010, -0.004, 0.013, 0.015, 0.015, 0.008, 0.006]), p, push=lambda a, xx: 0.0028 * np.sin(xx * 75 + 2 * np.cos(a)) * smooth(0.28, 0.34, xx))
     g = s.patch(300, 300, GLOVE)
@@ -211,17 +220,20 @@ def arms(s):
     hand(s.part, g)
     q = s.patch(320, 380, GLOVE)
     weave(q, 26, 0.03)
-    pen(q, [[(0.2, 0.55), (0.5, 0.60), (0.8, 0.54)], [(0.25, 0.72), (0.5, 0.76), (0.75, 0.71)]], 6, INK)
+    relief.creased(q, [[(0.2, 0.55), (0.5, 0.60), (0.8, 0.54)], [(0.25, 0.72), (0.5, 0.76), (0.75, 0.71)]], 8, 1.1, 0.66)
     q.rect(0, 0, 1, 0.10, HIDE)
+    stitches(q, [(0, 0.075), (0.5, 0.075), (1, 0.075)], TIP, 0.007, 22)
+    # Two straps keep the glove on the arm.
+    relief.strapped(q, [(0.30, 0.375), (0.62, 0.69)], HIDE_DARK)
     xs = np.array([0.424, 0.426, 0.45, 0.50, 0.55, 0.60, 0.628])
     sleeve(s.part, xs, [0.010, 0.026, 0.023, 0.018, 0.014, 0.010, 0.003], q, cap=False)
     s.part.mirror(m)
 
 
 def lower(s):
-    legs(s, TROUSERS, puff=0.004, low=0.16)
+    relief.worn_trousers(legs(s, TROUSERS, puff=0.004, low=0.16))
     p = boots(s, BOOT, top=0.430, wide=0.006, sole="#2c2523", rows=20, cuff=BOOT, cuff_drop=0.050)
-    pen(p, [[(0.25, 0.50), (0.5, 0.56), (0.75, 0.49)], [(0.28, 0.60), (0.5, 0.65), (0.72, 0.59)], [(0.24, 0.34), (0.45, 0.39), (0.66, 0.35)]], 6, INK)
+    relief.creased(p, [[(0.25, 0.50), (0.5, 0.56), (0.75, 0.49)], [(0.28, 0.60), (0.5, 0.65), (0.72, 0.59)], [(0.24, 0.34), (0.45, 0.39), (0.66, 0.35)]], 8, 1.1, 0.66)
 
 
 def outfit():
@@ -234,7 +246,7 @@ def outfit():
     tunic(s)
     sash(s)
     arms(s)
-    quiver(s, hide=HIDE, strapping=HIDE_DARK, plumes="#cfbd9c", tip=FEATHER[0])
+    quiver(s, hide=HIDE, strapping=HIDE_DARK, plumes="#cfbd9c", tip=FEATHER[0], band=FAWN)
     cape(s)
     return Entry(s.name, s.part, ["main", "trim", "skin"], s.bones, s.springs)
 
