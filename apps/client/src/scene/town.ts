@@ -84,6 +84,9 @@ export interface TownPlace {
 /** Too low to hide anybody: they stay whole. */
 const LOW: ReadonlySet<string> = new Set(["cart", "stack", "bench", "planter"]);
 
+/** What is no higher than this hides nobody but their feet: tubs, benches and the foot of a wall stay whole. */
+const LOW_ENOUGH = 0.95;
+
 /** Seconds until a house has opened for somebody behind it. */
 const OPENING = 0.25;
 
@@ -203,7 +206,11 @@ export function buildTown(
   const day = daylight(light);
   const people = Array.from({ length: IN_SIGHT }, () => new Vector4());
   const eye = new Vector3(0, Math.sin(ELEVATION), Math.cos(ELEVATION)).applyAxisAngle(UP, -YAW);
-  const sight: InSight = { people: { value: people }, eye: { value: eye }, low: { value: 0.1 } };
+  const sight: InSight = {
+    people: { value: people },
+    eye: { value: eye },
+    low: { value: LOW_ENOUGH },
+  };
   const lit = (ink = 1, more = {}, through: InSight | null = sight, strokes = 0) =>
     sunlit(
       new MeshLambertMaterial({ vertexColors: true, ...more }),

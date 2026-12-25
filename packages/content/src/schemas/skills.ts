@@ -135,7 +135,8 @@ export const StatusSchema = z.strictObject({
 export const TerrainSchema = z.strictObject({
   id: Id,
   name: z.string().min(1),
-  color: Color,
+  /** The kind of magic it is drawn as (looks.json). */
+  look: Id,
   description: z.string().min(1),
   /** What standing on it gives, and for how long after stepping off. */
   status: Id,
