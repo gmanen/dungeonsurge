@@ -297,6 +297,33 @@ function yard(place: Standing): ReturnType<typeof yardOf> {
   return all;
 }
 
+/** How wide a piece of the town is, and how far beyond it a thing may still be in the way: farther than any reaches. */
+const PIECE = 12;
+const REACH = 16;
+const pieces = new WeakMap<object, Map<number, unknown>>();
+/**
+ * What of a list may stand in the way of somebody here, in the list's order. Every step asks,
+ * so it's kept for each piece of the town. A list is never changed, only made anew.
+ */
+function nearby<T extends { at: readonly [number, number] }>(
+  list: readonly T[],
+  x: number,
+  y: number,
+): readonly T[] {
+  let its = pieces.get(list) as Map<number, T[]> | undefined;
+  if (!its) pieces.set(list, (its = new Map()));
+  const [i, j] = [Math.floor(x / PIECE), Math.floor(y / PIECE)];
+  const key = i * 1000 + j;
+  let near = its.get(key);
+  if (!near) {
+    const [mx, my] = [(i + 0.5) * PIECE, (j + 0.5) * PIECE];
+    const reach = PIECE / 2 + REACH;
+    near = list.filter(({ at }) => Math.abs(at[0] - mx) < reach && Math.abs(at[1] - my) < reach);
+    its.set(key, near);
+  }
+  return near;
+}
+
 /** The nearest place to `at` where one can stand. `built`: what is there of the plan. */
 export function clear(town: Town, built: ReadonlySet<string>, at: Spot): Spot {
   let [x, y] = at;
@@ -327,7 +354,7 @@ export function clear(town: Town, built: ReadonlySet<string>, at: Spot): Spot {
   }
   const standing = [town.buildings, town.stalls, houses(town)];
   for (const places of standing)
-    for (const { id, at: middle, turn } of places) {
+    for (const { id, at: middle, turn } of nearby(places, x, y)) {
       const size = SIZES[id];
       if (!size || !built.has(id)) continue;
       const [dx, dy] = [x - middle[0], y - middle[1]];
@@ -346,7 +373,7 @@ export function clear(town: Town, built: ReadonlySet<string>, at: Spot): Spot {
       y = middle[1] + p * Math.sin(a) + q * Math.cos(a);
     }
   for (const places of [town.buildings, houses(town)])
-    for (const place of places)
+    for (const place of nearby(places, x, y))
       if (YARDS[place.id] && built.has(place.id))
         for (const thing of yard(place)) [x, y] = round(thing.at, thing.wide, [x, y]);
   const [ex, ey] = town.entrance.at;
@@ -354,7 +381,7 @@ export function clear(town: Town, built: ReadonlySet<string>, at: Spot): Spot {
   if (town.entrance.model === "cliff") [x, y] = beforeRock([x, y]);
   else [x, y] = roundTheStair(WAYS[town.entrance.model], [x, y]);
   [x, y] = [x + ex, y + ey];
-  for (const { model, at: middle } of town.props) {
+  for (const { model, at: middle } of nearby(town.props, x, y)) {
     const wide = ROUND[model];
     if (wide !== undefined) [x, y] = round(middle, wide, [x, y]);
   }
