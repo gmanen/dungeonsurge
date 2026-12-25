@@ -140,8 +140,8 @@ class Hair:
         # A little of each lock is left, so that the edge of the shade goes from lock to lock instead of straight across.
         chunk[1] = unit(unit(egg) + chunk[1] * 0.55)
 
-    def points(self, least=0.013, most=0.060, seed=4):
-        """Locks end in two or three uneven points: smaller ones that leave each lock near its end."""
+    def points(self, least=0.013, most=0.060, seed=4, long=0.0):
+        """Locks end in two or three uneven points: smaller ones that leave each lock near its end. `long`: fewer, that leave earlier."""
         rng = np.random.default_rng(seed)
         for p, side, top, w, thick, cup, weights, skin, past in list(self.made):
             wide = w.max()
@@ -149,14 +149,14 @@ class Hair:
                 continue
             t = np.linspace(0, 1, len(p))
             first = 1 if rng.random() < 0.5 else -1
-            for way in (first, -first)[: 2 if CLOSE and wide > 0.018 else 1]:
-                a, b = rng.uniform(0.36, 0.48), rng.uniform(0.80, 0.97)
+            for way in (first, -first)[: 2 if CLOSE and wide > 0.018 and not long else 1]:
+                a, b = rng.uniform(0.36, 0.48) - long, rng.uniform(0.80, 0.97)
                 s = np.linspace(a, b, 11 if CLOSE else 8)
                 pick = lambda x: np.stack([np.interp(s, t, x[:, i]) for i in range(3)], 1)
                 x = np.linspace(0, 1, len(s))
                 out = np.interp(s, t, w) * 0.50 + wide * rng.uniform(0.22, 0.52) * x**2
                 q = pick(p) + pick(side) * (way * out)[:, None] + pick(top) * (0.05 * wide)
-                self.blade(q, wide * rng.uniform(0.34, 0.46), raw=True, up=pick(top), weights=weights, skin=skin, n=len(s), root=0.25, belly=0.35, fine=1.5, thick=thick, cup=cup, sides=6 if CLOSE else 5, straight=(np.interp(a, [0, 1], [0.5, 0.8]), 0.99), past=past)
+                self.blade(q, wide * (rng.uniform(0.34, 0.46) + long), raw=True, up=pick(top), weights=weights, skin=skin, n=len(s), root=0.25, belly=0.35, fine=1.5, thick=thick, cup=cup, sides=6 if CLOSE else 5, straight=(np.interp(a, [0, 1], [0.5, 0.8]), 0.99), past=past)
                 self.made.pop()
         return self
 

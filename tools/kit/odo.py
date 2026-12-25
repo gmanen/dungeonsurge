@@ -9,6 +9,7 @@ import math
 import numpy as np
 
 import legwear
+import pleats
 import relief
 from body import CHIN, HEAD_Z, angles, hand, head_point, on_torso, ring, sleeve, trunk
 from dorn import beard
@@ -60,10 +61,10 @@ def bare(entry):
 
 
 HEM = 0.250
-FOLDS = ((-150, 0.028), (-112, 0.022), (-62, 0.026), (-8, 0.020), (48, 0.026), (88, 0.022), (128, 0.028), (176, 0.022))
+FOLDS = ((-158, 0.040, 0.02, 1, 9), (-118, 0.022, 0.0, 0.62, -5), (-84, 0.044, 0.04, 1, 8), (-40, 0.018, 0.38, 1, -6), (-6, 0.026, 0.02, 1, 7), (44, 0.020, 0.0, 0.55, 6), (66, 0.034, 0.05, 1, -9), (112, 0.030, 0.30, 1, 7), (146, 0.040, 0.02, 1, -6))
 
 
-def skirt_at(a, y, out=0.0):
+def skirt_at(a, y, out=0.0, folds=FOLDS):
     """The robe below the rope, at the angle `a` (degrees) and the height `y`."""
     a, y = np.broadcast_arrays(np.asarray(a, float), np.asarray(y, float))
     d = BELT - y
@@ -71,11 +72,7 @@ def skirt_at(a, y, out=0.0):
     half = curve([0, 0.08, 0.16, 0.6], [0.147, 0.168, 0.170, 0.172])(d) + 0.026 + 0.085 * d
     front = curve([0, 0.08, 0.16, 0.6], [0.106, 0.122, 0.128, 0.128])(d) + 0.026 + 0.130 * d
     rear = curve([0, 0.08, 0.16, 0.6], [0.096, 0.120, 0.126, 0.126])(d) + 0.026 + 0.190 * d
-    dip = 0
-    for k, (c, deep) in enumerate(FOLDS):
-        gap = (a - c - 6 * t * (-1) ** k + 180) % 360 - 180
-        dip = dip + deep * (np.exp(-((gap / 7) ** 2)) - 0.35 * np.exp(-(((np.abs(gap) - 13) / 6) ** 2)))
-    lift = out - dip * smooth(0.04, 0.85, t)
+    lift = out - pleats.dips(a, t, folds)
     x, z = ring(a * D, half + lift, front + lift, rear + lift, 2.15)
     return np.stack([x, y, z], -1)
 
@@ -92,18 +89,12 @@ def robe(s):
         stitches(p, [(u + 0.010, 0.04), (u + 0.014, 0.5), (u + 0.010, 0.97)], ROPE, 0.0030, 26)
     a, t = np.linspace(-180, 180, 97), np.linspace(0, 1, 22)
     aa, tt = np.meshgrid(a, t)
-    q = skirt_at(aa, BELT - (BELT - HEM) * tt)
+    q = skirt_at(aa, BELT - (BELT - HEM) * tt * pleats.hem(aa, 1.0, 0.022, FOLDS))
     q[:, -1] = q[:, 0]
     k = s.patch(1500, 760, TEAL)
     weave(k, 5, 0.018)
-    shade, ink = [], []
-    for i, (c, deep) in enumerate(FOLDS):
-        u0, u1 = (c + 180) / 360, (c + 6 * (-1) ** i + 180) / 360
-        for turn in (0, 1, -1):
-            shade.append(wedge(u0 + turn, 0.05, u1 + turn + 0.004, 1.0, 0.052))
-            ink.append([(u0 + turn, 0.05), ((u0 + u1) / 2 + turn, 0.5), (u1 + turn, 0.97)])
-    tone(k, [*shade, under(0.07, 0.01, 4)], SHADE)
-    relief.creased(k, ink, 11, 1.1, 0.66)
+    tone(k, [under(0.07, 0.01, 4)], SHADE)
+    pleats.drawn(k, FOLDS, SHADE, 3)
     relief.strapped(k, [(0.905, 1.0)], TEAL_DARK, 1.0)
     stitches(k, [(0.0, 0.925), (0.5, 0.925), (1.0, 0.925)], ROPE, 0.0022, 110)
     # Where he kneels, the cloth went through: one knee is mended, the other only darned.
@@ -286,7 +277,7 @@ def outfit():
     from pack import Entry
 
     s = Suit("outfit:odo")
-    s.low = s.drops(BELT, 0.090, (0.505, 0.20), (0.505, -0.22), HEM, 84, shins=(70, 86))
+    s.low = s.drops(BELT, 0.090, (0.505, 0.20), (0.505, -0.22), HEM, 84, shins=(70, 86), soft=0.11)
     feet(s)
     robe(s)
     stole(s)

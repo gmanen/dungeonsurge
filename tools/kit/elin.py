@@ -267,7 +267,7 @@ def outfit():
     from pack import Entry
 
     s = Suit("outfit:elin")
-    s.low = s.drops(WAIST, 0.090, (0.505, 0.19), (0.505, -0.20), HEM, 80, shins=(60, 62))
+    s.low = s.drops(WAIST, 0.090, (0.505, 0.19), (0.505, -0.20), HEM, 80, shins=(60, 62), soft=0.11)
     # Grey stockings, one slipping, in wooden-soled shoes: the kitchen floor is always wet.
     legs(s, HOSE, puff=0.003, low=0.40, rows=8)
     for right in (False, True):

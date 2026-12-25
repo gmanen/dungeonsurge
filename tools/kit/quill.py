@@ -9,6 +9,7 @@ import math
 import numpy as np
 
 import legwear
+import pleats
 import relief
 from body import CHIN, HEAD_Z, hand, on_torso, ring, sleeve, trunk
 from drawn import tone, under
@@ -64,14 +65,14 @@ def bare(entry):
 # --- robe --------------------------------------------------------------------------------------------------------
 
 
-FOLDS = ((-142, 0.024), (-100, 0.020), (-44, 0.024), (12, 0.018), (62, 0.024), (104, 0.020), (150, 0.022))
+FOLDS = ((-150, 0.036, 0.02, 1, 7), (-96, 0.040, 0.04, 1, -8), (-70, 0.020, 0.0, 0.55, 5), (-34, 0.038, 0.03, 1, 6), (2, 0.034, 0.02, 1, -4), (24, 0.020, 0.0, 0.6, 5), (72, 0.042, 0.04, 1, 8), (98, 0.024, 0.36, 1, -5), (142, 0.036, 0.02, 1, 6))
 TEARS = ((-118, 9, 0.17), (-26, 8, 0.13), (38, 11, 0.22), (118, 9, 0.12), (172, 10, 0.19))  # where, how wide in degrees, how deep
 
 
 def length(a):
     """How long the skirt is at an angle, burnt short in a few places."""
     gap = lambda c: (np.asarray(a, float) - c + 180) % 360 - 180
-    out = 1 + 0.018 * np.sin(np.asarray(a) * D * 5 + 1) + 0.012 * np.sin(np.asarray(a) * D * 11)
+    out = pleats.hem(a, 0.4, 0.030, FOLDS)
     for c, wide, deep in TEARS:
         g = gap(c) / wide
         # One side of a tear is steep, the other runs out.
@@ -93,22 +94,14 @@ def robe(s):
     half = curve([0, 0.08, 0.16, 0.6], [0.147, 0.168, 0.170, 0.172])(d) + 0.022 + 0.130 * d
     front = curve([0, 0.08, 0.16, 0.6], [0.100, 0.114, 0.118, 0.118])(d) + 0.030 + 0.170 * d
     rear = curve([0, 0.08, 0.16, 0.6], [0.096, 0.120, 0.126, 0.126])(d) + 0.022 + 0.210 * d
-    dip = 0
-    for k, (c, deep) in enumerate(FOLDS):
-        gap = (aa - c - 6 * tt * (-1) ** k + 180) % 360 - 180
-        dip = dip + deep * (np.exp(-((gap / 8) ** 2)) - 0.35 * np.exp(-(((np.abs(gap) - 15) / 7) ** 2)))
-    dip = dip * smooth(0.04, 0.85, tt)
+    dip = pleats.dips(aa, tt, FOLDS)
     x, z = ring(aa * D, half - dip, front - dip, rear - dip, 2.15)
     q = np.stack([x, y, z], -1)
     q[:, -1] = q[:, 0]
     k = s.patch(1500, 700, LILAC)
     weave(k, 5, 0.007)
-    ink = []
-    for i, (c, _) in enumerate(FOLDS):
-        u0, u1 = (c + 180) / 360, (c + 6 * (-1) ** i + 180) / 360
-        ink.append([(u0, 0.05), ((u0 + u1) / 2, 0.5), (u1, 0.97)])
     tone(k, [under(0.09, 0.01, 4)], SHADE)
-    relief.creased(k, ink, 9, 1.1, 0.74)
+    pleats.drawn(k, FOLDS, SHADE, 7)
     # Scorched above every tear: brown at its edge, brown-black inside, in tongues.
     for colour, reach, seed in ((SINGED, 1.0, 3), (BURNT, 0.70, 4)):
         rng = np.random.default_rng(seed)

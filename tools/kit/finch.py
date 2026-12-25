@@ -172,7 +172,7 @@ def cape(s):
     d = tt * long
     shape = curve(
         [0, 0.015, 0.035, 0.065, 0.11, 0.17, 0.25, 0.34, 0.45, 0.62],
-        [[0.080, 0.070, 0.082], [0.118, 0.092, 0.102], [0.172, 0.118, 0.118], [0.216, 0.140, 0.132], [0.244, 0.158, 0.144], [0.260, 0.166, 0.158], [0.268, 0.168, 0.176], [0.264, 0.156, 0.194], [0.276, 0.160, 0.222], [0.290, 0.164, 0.262]],
+        [[0.080, 0.070, 0.082], [0.118, 0.092, 0.102], [0.172, 0.118, 0.118], [0.216, 0.140, 0.132], [0.248, 0.170, 0.150], [0.268, 0.182, 0.168], [0.276, 0.184, 0.186], [0.264, 0.156, 0.194], [0.276, 0.160, 0.222], [0.290, 0.164, 0.262]],
     )(d)
     sink = 0.016 * smooth(0.10, 0.9, tt)
     f = sink * (np.cos((aa - 14) * D * 7.0 + 0.8 * tt) + 0.35 * np.cos((aa - 14) * D * 13 + 1))
@@ -199,7 +199,7 @@ def cape(s):
     lining = s.patch(500, 300, MUSTARD)
     weave(lining, 15, 0.02)
     lining.shade(lambda u_, v: 0.80 + 0.12 * v)
-    share = s.cloth_over(75)
+    share = s.cloth_over(92)
     # Behind it swings on three chains.
     ks = [int(np.argmin(np.abs(a - w))) for w in (128, 172, 222)]
     at_y = lambda col, y: np.array([np.interp(-y, -q[:, col, 1], q[:, col, j]) for j in range(3)])
@@ -214,7 +214,7 @@ def cape(s):
 
     def near(v):
         b = np.degrees(np.arctan2(v[:, 0], v[:, 2] + 0.012)) % 360
-        over = smooth(0.11, 0.20, v[:, 0]) * smooth(1.40, 1.30, v[:, 1]) * smooth(140, 105, b) * smooth(20, 50, b)
+        over = smooth(0.11, 0.20, v[:, 0]) * smooth(1.40, 1.30, v[:, 1]) * smooth(178, 132, b) * smooth(48, 84, b)
         behind = smooth(100, 135, b)
         out = {share: over}
         for name, w in hold(v).items():
@@ -242,7 +242,7 @@ def cape(s):
     # What keeps it on: a strap from the right clasp under the right arm to the shoulder blade.
     s.strap([(-22, 1.372), (-55, 1.300), (-90, 1.245), (-122, 1.285), (-140, 1.340)], 0.020, 0.004, 0.026, s.plain(STRAP), weights="chest", n=22)
     # The quiver's one strap, from his right hip over the breast to the left shoulder and down the back again.
-    s.strap([(44, 1.375), (28, 1.300), (4, 1.205), (-32, 1.110), (-66, 1.055), (-92, 1.030)], 0.026, 0.005, 0.030, s.plain(HIDE), n=26)
+    s.strap([(44, 1.375), (28, 1.300), (4, 1.205), (-32, 1.110), (-66, 1.055), (-92, 1.030)], 0.026, 0.005, 0.021, s.plain(HIDE), n=26)
     s.strap([(136, 1.360), (160, 1.290), (196, 1.190), (232, 1.095), (256, 1.040)], 0.026, 0.005, 0.026, s.plain(HIDE), n=20)
 
 
@@ -291,10 +291,10 @@ def hair():
     h = Hair("hair:finch", 9, ring=0.200, cap=0.78).cap(0.007, line=hairline).drawn(182, 8, lift=26).roots(hairline, 196)
     how = dict(root=0.55, belly=0.42, thick=0.32, cup=0.28, fine=1.5, n=16, sides=8)
     # Nape and sides: over the tops of the ears, the tips turned out.
-    for i, a in enumerate(np.linspace(112, 248, 9)):
-        h.blade([(a, 0.125, 0.005), (a, 0.092, 0.013), (a + 4, 0.056, 0.012), (a + 10, 0.022 + 0.010 * (i % 2), 0.024)], 0.025, skin=3, **how)
-    for i, a in enumerate(np.linspace(98, 262, 8)):
-        h.blade([(a * 0.9 + 18, 0.205, 0.006), (a, 0.170, 0.019), (a + 4, 0.126, 0.022), (a + 12, 0.080 + 0.014 * (i % 2), 0.036)], 0.036, skin=(0, 2, 3, 1)[i % 4], **how)
+    for i, a in enumerate(np.linspace(114, 246, 6)):
+        h.blade([(a, 0.125, 0.005), (a, 0.092, 0.013), (a + 4, 0.052, 0.013), (a + 11, 0.006 + 0.016 * (i % 2), 0.026)], 0.036, skin=3, **how)
+    for i, a in enumerate(np.linspace(100, 260, 6)):
+        h.blade([(a * 0.9 + 18, 0.205, 0.006), (a, 0.170, 0.019), (a + 4, 0.126, 0.022), (a + 13, 0.066 + 0.020 * (i % 2), 0.036)], 0.045, skin=(0, 2, 3, 1)[i % 4], **how)
     for m in (-1, 1):
         h.blade([(m * 52, 0.194, 0.006), (m * 64, 0.156, 0.014), (m * 70, 0.112, 0.012), (m * 68, 0.066, 0.012)], 0.0150, skin=3, **how)
     # His left side, combed back from the parting.
@@ -325,9 +325,9 @@ def hair():
         h.blade([(a, low, 0.001), (a + m * 5 * far, low + 0.012 * far, 0.011), (a + m * 13 * far, low + 0.028 * far, 0.014), (a + m * 22 * far, low + 0.044 * far, 0.004)], 0.0140 * far, skin=(2, 0, 3, 1)[i % 4], **{**how, "root": 0.12, "belly": 0.45, "tip": 0.4, "n": 12, "sides": 6})
         h.made.pop()
     # Narrower ones over the joins behind and at the sides.
-    for i, (a, turn, end) in enumerate(((104, 10, 0.096), (133, 12, 0.070), (163, -8, 0.082), (192, 11, 0.064), (222, 10, 0.084), (250, 9, 0.098))):
+    for i, (a, turn, end) in enumerate(((116, 11, 0.076), (178, 10, 0.060), (238, 10, 0.080))):
         h.blade([(a - turn * 0.6, 0.200, 0.030), (a - turn * 0.3, 0.164, 0.036), (a, 0.122, 0.036), (a + turn, end, 0.052)], 0.0130, skin=(1, 3, 0)[i % 3], **{**how, "sides": 6})
-    h.points().loose([
+    h.points(least=0.028, long=0.12).loose([
         ([(10, 0.218, 0.036), (-10, 0.206, 0.050), (-34, 0.160, 0.046), (-44, 0.116, 0.040)], 0.8),
         ([(120, 0.140, 0.036), (130, 0.096, 0.044), (142, 0.056, 0.058)], 0.8),
         ([(-124, 0.140, 0.036), (-132, 0.092, 0.046), (-142, 0.050, 0.058)], 0.8),

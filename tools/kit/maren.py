@@ -316,10 +316,12 @@ def wrapped(s):
     fading(p, lambda p: knit(p, cables, 5), lambda u, v: smooth(0.50, 0.66, v))
     p.rect(0, 0.94, 1, 1, SHAWL_DARK)
 
+    share = s.cloth_over(80)
+
     def hold(p_):
-        k = 0.30 * smooth(0.15, 0.25, np.abs(p_[:, 0])) * smooth(1.39, 1.24, p_[:, 1])
+        k = 0.75 * smooth(0.13, 0.22, np.abs(p_[:, 0])) * smooth(1.39, 1.24, p_[:, 1])
         left = p_[:, 0] > 0
-        return {"chest": 1 - k, "leftUpperArm": k * left, "rightUpperArm": k * ~left}
+        return {"chest": 1 - k, share: k * left, share.replace("left", "right"): k * ~left}
 
     first = len(s.part.chunks)
     s.part.sheet(q, 0.010, p, hold, away=middle_of(q), lining_patch=s.plain(SHAWL_DARK), closed=True)
@@ -449,7 +451,7 @@ def outfit():
     from pack import Entry
 
     s = Suit("outfit:maren")
-    s.low = s.drops(1.01, 0.090, (0.505, 0.24), (0.505, -0.24), 0.243, 60, shins=(40, 80))
+    s.low = s.drops(1.01, 0.090, (0.505, 0.24), (0.505, -0.24), 0.243, 60, shins=(40, 80), soft=0.11)
     # Stockings to under the knee: nobody sees more of her legs.
     m = s.part.mark()
     trouser(s.part, np.linspace(0.50, 0.12, 8), 0.004, s.plain(STOCKING), cols=13)
@@ -527,7 +529,7 @@ def hair():
         h.blade([(m * 52, 0.196, 0.008), (m * 68, 0.160, 0.023), (m * 74, 0.100, 0.025), (m * 73, 0.045, 0.024), (m * 80, end, 0.034)], 0.0155, n=26, root=0.25, belly=0.42, thick=0.32, cup=0.3, skin=1, fine=1.4, past="old")
         h.blade([(m * 60, 0.190, 0.008), (m * 78, 0.140, 0.022), (m * 84, 0.080, 0.030), (m * 92, 0.040, 0.046)], 0.0085, n=16, root=0.25, thick=0.35, skin=2, fine=1.4, sides=6)
         h.blade([(m * 160, 0.060, 0.004), (m * 158, 0.030, 0.012), (m * 150, -0.004, 0.030)], 0.010, n=10, root=0.3, thick=0.35, skin=3, sides=6)
-    h.points(most=0.03).loose([
+    h.points(least=0.020, most=0.03, long=0.10).loose([
         ([(-50, 0.166, 0.020), (-68, 0.120, 0.032), (-76, 0.064, 0.034), (-70, 0.016, 0.040)], 0.8),
         ([(52, 0.166, 0.020), (70, 0.116, 0.032), (78, 0.058, 0.034), (72, 0.010, 0.042)], 0.8),
         ([(-20, 0.190, 0.034), (-28, 0.156, 0.038), (-42, 0.122, 0.032)], 0.8),
