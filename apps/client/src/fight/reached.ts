@@ -15,12 +15,7 @@ import {
 } from "@dungeonsurge/core";
 import type { Point } from "../layout.ts";
 import { UNIT } from "../scene/iso.ts";
-import type { GroundPen } from "../scene/pen.ts";
 
-/** How much of it is its rim, which stays strong; the middle lets the floor through. */
-const RIM = 0.28;
-const [MIDDLE_INK, RIM_INK, EDGE_INK, WALL_INK] = [0.15, 0.32, 0.85, 0.4];
-const EDGE = 2.5;
 /** Kept for this many spots. */
 const MOST = 40;
 
@@ -81,46 +76,21 @@ export function createReached() {
       return (p) => inDanger(danger, { x: p.x / UNIT, y: p.y / UNIT });
     },
 
-    /** Draws ground on fire, frozen...: strong at its rim, thin in the middle. */
-    draw(pen: GroundPen, content: Content, arena: Arena, at: Point, radius: number, color: number) {
+    /** How far ground on fire, frozen... goes from `at` along each ray, in hexes. */
+    rays(
+      content: Content,
+      arena: Arena,
+      at: Point,
+      radius: number,
+    ): ReturnType<typeof floorAround> {
       // It works on whoever stands in it, behind a pillar too: only the room's walls end it.
       const near = around(content, arena, at, radius);
-      const most = radius / UNIT;
       let rays = floors.get(near);
       if (!rays) {
-        rays = floorAround(arena, { x: at.x / UNIT, y: at.y / UNIT }, most, near);
+        rays = floorAround(arena, { x: at.x / UNIT, y: at.y / UNIT }, radius / UNIT, near);
         floors.set(near, rays);
       }
-      const p = (angle: number, d: number): [number, number] => [
-        at.x + Math.cos(angle) * d,
-        at.y + Math.sin(angle) * d,
-      ];
-      rays.forEach((a, i) => {
-        const b = rays![(i + 1) % rays!.length]!;
-        const [ea, eb] = [Math.min(a.edge, most) * UNIT, Math.min(b.edge, most) * UNIT];
-        const inner = radius * (1 - RIM);
-        const band = (from: number, to: number, alpha: number) => {
-          const [a0, a1] = [Math.min(from, ea), Math.min(to, ea)];
-          const [b0, b1] = [Math.min(from, eb), Math.min(to, eb)];
-          if (a1 - a0 < 0.05 && b1 - b0 < 0.05) return;
-          pen.fill([...p(a.angle, a0), ...p(a.angle, a1), ...p(b.angle, b1), ...p(b.angle, b0)], {
-            color,
-            alpha,
-          });
-        };
-        band(0, inner, MIDDLE_INK);
-        band(inner, radius, RIM_INK);
-        // Its own edge is a clear line; along a wall a faint one.
-        const walled = Math.min(ea, eb) < radius - 0.5;
-        const [ax, ay] = p(a.angle, ea);
-        const [bx, by] = p(b.angle, eb);
-        // A leap from a corner to what lies behind it is no edge.
-        if (Math.abs(ea - eb) > 0.6 * UNIT) return;
-        pen.line({ x: ax, y: ay }, { x: bx, y: by }, EDGE, {
-          color,
-          alpha: walled ? WALL_INK : EDGE_INK,
-        });
-      });
+      return rays;
     },
   };
 }

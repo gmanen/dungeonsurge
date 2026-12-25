@@ -129,6 +129,7 @@ describe("statuses and ground in the data", () => {
   });
 
   it("ground gives a known status and puts out known ground", () => {
+    fires("terrains", "burning-ground", (t) => (t.look = "lava"), 'unknown look "lava"');
     fires("terrains", "burning-ground", (t) => (t.status = "sad"), 'gives unknown status "sad"');
     fires(
       "terrains",

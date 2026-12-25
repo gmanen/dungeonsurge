@@ -5,8 +5,17 @@
  * units, times in seconds.
  */
 import type { Color, IUniform, Mesh } from "three";
-import { type CUT, createCutouts, TWOS, type Cutout, type Scorch, type Tones } from "./cutouts.ts";
+import {
+  type CUT,
+  createCutouts,
+  TRAILS,
+  TWOS,
+  type Cutout,
+  type Scorch,
+  type Tones,
+} from "./cutouts.ts";
 import { erupt, KINDS, roomAt, upright, type Eruption } from "./eruptions.ts";
+import { createGrounds, type Lasting } from "./grounds.ts";
 import { ELEVATION, YAW } from "./iso.ts";
 
 type Spot = readonly [x: number, z: number];
@@ -121,6 +130,10 @@ export interface Spells {
   /** Jaws close on a place. */
   bite(at: Place, blow: Blow): void;
   shoot(flight: Flight): void;
+  /** Magic lands on somebody; `way`: where it came from leads there, as far as it likes. */
+  land(at: Place, way: Place, size: number, kind: Magic): void;
+  /** All the ground that burns, is frozen or is charged in this frame. */
+  lie(grounds: readonly Lasting[]): void;
   aid(aid: Aid): void;
   /** Moves all of it on and draws it. */
   draw(seconds: number): SpellLight | null;
@@ -172,7 +185,17 @@ const SETTLES = 0.13;
 /** The jaws of a bite, drawing by drawing: how far apart. */
 const JAWS = [0.42, 0.14, 0.1];
 /** Half the length of an ordinary bolt's head, in scene units. */
-const BOLT = 0.36;
+const BOLT = 0.78;
+/** The trail of an ordinary bolt is this long, and still hangs there for a moment when the bolt has landed. */
+const TRAIL = 3.4;
+const LINGERS = 0.17;
+/** Where magic lands, drawing by drawing: how large its pieces are, how far out, how far torn. */
+const LANDS = [
+  [0.8, 0.45, 0],
+  [1, 0.8, 0],
+  [0.95, 1.1, 0.3],
+  [0.8, 1.3, 0.65],
+] as const;
 /** Half the width and length of a head that is not like the others, next to that. */
 const HEADS: Partial<Record<Piece, readonly [number, number]>> = {
   blade: [0.36, 1.35],
@@ -283,6 +306,7 @@ interface Held {
 
 export function createSpells(time: IUniform<number>): Spells {
   const cutouts = createCutouts(time);
+  const grounds = createGrounds(time);
   const held = new Map<string, Held>();
   let broken: Array<{ at: Place; ring: number; age: number; tones: Tones }> = [];
   let bursts: Burst[] = [];
@@ -291,6 +315,8 @@ export function createSpells(time: IUniform<number>): Spells {
   let stars: Array<{ cut: Cutout; age: number }> = [];
   let bites: Array<{ at: Place; size: number; turn: number; tones: Tones; age: number }> = [];
   let flights: Array<Flight & { age: number }> = [];
+  let lands: Array<{ at: Place; turn: number; size: number; kind: Magic; age: number }> = [];
+  let lying: readonly Lasting[] = [];
   let flares: Array<{ at: Place; size: number; tones: Tones; age: number }> = [];
   let aids: Array<Aid & { age: number; seed: number }> = [];
   let eruptions: Array<
@@ -354,14 +380,34 @@ export function createSpells(time: IUniform<number>): Spells {
     const [head, bit] = piecesOf(f.shape);
     const size = BOLT * f.size;
     const beat = Math.floor(clock * TWOS);
+    const over = Math.max(0, f.age - f.life) / LINGERS;
+    // Its trail: from its head back, no further than where it was shot from.
+    const long = Math.min(TRAIL * f.size, k * far) * (1 - over * 0.45);
+    if (long > size * 0.5) {
+      const kind = TRAILS[f.shape as keyof typeof TRAILS] ?? TRAILS.plain;
+      const middle = along(long / 2 + size * 0.15);
+      air.push({
+        kind: "trail",
+        at: middle,
+        wide: size * (kind === TRAILS.plain ? 0.3 : 0.52),
+        high: ((long / 2) * Math.hypot(right, up)) / far,
+        turn,
+        seed: 0.3,
+        heat: over > 0 ? 0 : 1,
+        torn: Math.ceil(over * 3) / 3.6,
+        drawn: kind,
+        tones: f.tones,
+      });
+    }
+    if (over > 0) return;
     for (let i = 3; i >= 1; i--) {
       const behind = size * (0.7 + i * 1.15);
       if (k * far < behind) continue;
       const own = chance(i + beat * 0.37);
-      const small = size * (0.82 - 0.17 * i);
+      const small = size * (0.5 - 0.09 * i);
       air.push({
         kind: bit,
-        at: along(behind, (i % 2 ? 1 : -1) * size * (0.12 + 0.3 * own)),
+        at: along(behind, (i % 2 ? 1 : -1) * size * (0.35 + 0.3 * own)),
         wide: small * 0.62,
         high: small,
         turn: turn + (own - 0.5) * 0.9,
@@ -389,32 +435,117 @@ export function createSpells(time: IUniform<number>): Spells {
       if (f.hits) flares.push({ at: f.to, size: 0.34 * f.size, tones: f.tones, age: 0 });
       return;
     }
-    const [, bit] = piecesOf(f.shape);
-    const far = Math.hypot(f.to[0] - f.from[0], f.to[2] - f.from[2]) || 1;
-    const way = [(f.to[0] - f.from[0]) / far, (f.to[2] - f.from[2]) / far] as const;
-    const size = f.size * (f.hits ? 1 : 0.6);
-    flares.push({ at: f.to, size: 0.5 * size, tones: f.tones, age: 0 });
-    if (f.shape === "crescents") broken.push({ at: f.to, ring: 1, age: 0, tones: f.tones });
-    const count = f.size < 1 ? 4 : 6;
+    const way: Place = [f.to[0] - f.from[0], f.to[1] - f.from[1], f.to[2] - f.from[2]];
+    burstOn(f.to, way, f.size * (f.hits ? 1 : 0.6), f);
+  }
+
+  /** What magic does where it lands: pieces of its kind burst out of the place, and some fly on past it. */
+  function burstOn(at: Place, way: Place, size: number, { shape, tones }: Magic): void {
+    const [, bit] = piecesOf(shape);
+    const far = Math.hypot(way[0], way[2]) || 1;
+    const [right, up] = onScreen(...way);
+    lands.push({ at, turn: Math.atan2(-right, up), size, kind: { shape, tones }, age: 0 });
+    if (shape === "crescents") broken.push({ at, ring: 3, age: 0, tones });
+    const count = size < 0.9 ? 5 : 7;
     for (let i = 0; i < count; i++) {
       const side = (i / (count - 1)) * 2 - 1;
-      const out = side * (2.6 + Math.random() * 1.4);
+      const out = side * (3 + Math.random() * 1.6);
       bits.push({
-        from: f.to,
+        from: at,
         speed: [
-          RIGHT[0] * out + way[0] * 1.8,
-          (1 - Math.abs(side)) * 3.4 + Math.random() * 1.6 - 0.4,
-          RIGHT[1] * out + way[1] * 1.8,
+          RIGHT[0] * out + (way[0] / far) * 2.4,
+          (1 - Math.abs(side)) * 3.6 + Math.random() * 1.8,
+          RIGHT[1] * out + (way[2] / far) * 2.4,
         ],
         to: null,
-        age: 0,
-        life: 0.22 + Math.random() * 0.14,
-        size: (0.13 + 0.13 * Math.random()) * size,
+        age: -0.03,
+        life: 0.3 + Math.random() * 0.16,
+        size: (0.17 + 0.17 * Math.random()) * size,
         seed: Math.random(),
-        tones: f.tones,
+        tones,
         piece: bit,
+        // Splinters and drops fall; what burns does not.
+        weight: shape === "splinters" || shape === "drops" ? 6 : 0,
       });
     }
+  }
+
+  /** One drawing of it. Its middle opens at once, so that whoever is struck can be seen. */
+  function landed(l: (typeof lands)[number], air: Cutout[]): SpellLight | null {
+    const drawing = Math.floor(l.age * TWOS + 1e-6);
+    const step = LANDS[drawing];
+    if (!step) return null;
+    const [large, out, torn] = step;
+    const { at, size, turn } = l;
+    const { shape, tones } = l.kind;
+    const seed = fract(at[0] * 0.37 + at[2] * 0.59);
+    const heat = drawing < 2 ? 1 : 0;
+    /** A piece that points away from the middle, `a` from the way the bolt went. */
+    const ray = (kind: Piece, a: number, high: number, wide: number, from: number, own: number) => {
+      const [x, y] = [-Math.sin(turn + a) * from, Math.cos(turn + a) * from];
+      air.push({
+        kind,
+        at: [at[0] + RIGHT[0] * x, at[1] + y / Math.cos(ELEVATION), at[2] + RIGHT[1] * x],
+        wide,
+        high,
+        turn: turn + a,
+        seed: own,
+        heat,
+        torn,
+        tones,
+      });
+    };
+    switch (shape) {
+      case "tongues":
+        // It flares up over whoever is struck and leans the way it came.
+        for (const [side, share] of [
+          [0, 1],
+          [-0.62, 0.62],
+          [0.58, 0.7],
+        ] as const)
+          air.push({
+            kind: "crown",
+            at: [
+              at[0] + RIGHT[0] * side * size * out,
+              Math.max(0, at[1] - 0.75 * size),
+              at[2] + RIGHT[1] * side * size * out,
+            ],
+            wide: 0.72 * size * large * share,
+            high: 1.75 * size * large * share,
+            turn: Math.sin(-turn) * 0.45 + side * 0.5,
+            seed: fract(seed + side),
+            heat: heat * 0.8,
+            torn: Math.max(torn, drawing === 1 ? 0.12 : 0),
+            tones,
+          });
+        break;
+      case "splinters":
+        // Long splinters all round, the longest ahead.
+        for (let i = 0; i < 9; i++) {
+          const own = chance(seed + i * 1.3);
+          const a = ((i + 0.6 * (own - 0.5)) / 9) * Math.PI * 2;
+          const high = size * large * (0.34 + 0.3 * own + 0.22 * Math.max(0, Math.cos(a)));
+          ray("splinter", a, high, high * 0.34, 0.12 + high * out, own);
+        }
+        break;
+      case "fork":
+        // Forks that strike out, others at every drawing.
+        for (let i = 0; i < 6; i++) {
+          const own = chance(seed + i * 1.3 + drawing * 5.1);
+          const a = ((i + 0.8 * (own - 0.5)) / 6) * Math.PI * 2;
+          const high = size * large * (0.5 + 0.42 * own);
+          if (drawing > 1 && own < 0.4) continue;
+          ray("fork", a, high, 0.42 * size, 0.38 * size + high * Math.min(1, out), own);
+        }
+        break;
+      default: {
+        if (drawing > 1) break;
+        const wide = 0.62 * size * (STAR[drawing] ?? 0);
+        air.push({ kind: "star", at, wide, high: wide, turn: 0.3, seed: 0, heat, tones });
+      }
+    }
+    const power = 0.45 * size * (LIGHT[drawing] ?? 0);
+    return { at, color: tones.color, core: tones.core, power, glow: power * 2, reach: 1.8 };
   }
 
   function aiding(a: Aid & { age: number; seed: number }, air: Cutout[]): void {
@@ -625,7 +756,7 @@ export function createSpells(time: IUniform<number>): Spells {
   }
 
   return {
-    meshes: cutouts.meshes,
+    meshes: [...cutouts.meshes, grounds.mesh],
 
     gather(who, spell) {
       const h = held.get(who);
@@ -757,6 +888,12 @@ export function createSpells(time: IUniform<number>): Spells {
       flights.push({ ...flight, age: 0 });
     },
 
+    land: burstOn,
+
+    lie(all) {
+      lying = all;
+    },
+
     aid(aid) {
       aids.push({ ...aid, age: 0, seed: Math.random() });
       const { height } = aid;
@@ -821,12 +958,16 @@ export function createSpells(time: IUniform<number>): Spells {
       });
       flights = flights.filter((f) => {
         f.age += seconds;
-        if (f.age < f.life) {
-          flying(f, air);
-          return true;
-        }
-        landing(f);
-        return false;
+        if (f.age >= f.life && f.age - seconds < f.life) landing(f);
+        if (f.age >= f.life + (f.shape === "arrow" ? 0 : LINGERS)) return false;
+        flying(f, air);
+        return true;
+      });
+      lands = lands.filter((l) => {
+        const light = landed(l, air);
+        shine(light);
+        l.age += seconds;
+        return light !== null;
       });
       flares = flares.filter((f) => {
         const size = STAR[Math.floor(f.age * TWOS + 1e-6)];
@@ -978,7 +1119,9 @@ export function createSpells(time: IUniform<number>): Spells {
       cutouts.show(
         air.sort((a, b) => back(b.at) - back(a.at)),
         floor,
+        grounds.show(lying).sort((a, b) => back(b.at) - back(a.at)),
       );
+      lying = [];
       return light;
     },
   };

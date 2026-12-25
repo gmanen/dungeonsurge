@@ -46,6 +46,8 @@ export const CUT = {
   slab: 14,
   // Lightning along a whole line, from its lower end to its upper one.
   strike: 15,
+  // What a bolt draws behind it, from its end up to its head.
+  trail: 16,
 } as const;
 
 export interface Cutout {
@@ -62,12 +64,15 @@ export interface Cutout {
   heat?: number;
   /** 0 whole, 1 torn away: from its foot up, a ring and a strike into pieces. */
   torn?: number;
-  /** A ring: how far it has been drawn round. A sweep: how thick it is, in shares of its reach. A wisp: 2 or -2, the side it curls to. */
+  /** A ring: how far it has been drawn round. A sweep: how thick it is, in shares of its reach. A wisp: 2 or -2, the side it curls to. A trail: its kind (`TRAILS`). */
   drawn?: number;
   /** A sweep: half the angle it covers. */
   half?: number;
   tones: Tones;
 }
+
+/** How a trail is drawn: licking like fire, in straight splinters, as a kinked line, or as a plain taper. */
+export const TRAILS = { tongues: 0, splinters: 1, fork: 2, plain: 3 } as const;
 
 /** A mark left on the floor. */
 export interface Scorch {
@@ -84,12 +89,13 @@ export interface Scorch {
 }
 
 export interface Cutouts {
-  /** In the air, and flat on the floor. */
-  readonly meshes: readonly [Mesh, Mesh];
-  show(air: readonly Cutout[], floor: readonly Scorch[]): void;
+  /** In the air, flat on the floor, and low over it, under the warnings. */
+  readonly meshes: readonly Mesh[];
+  show(air: readonly Cutout[], floor: readonly Scorch[], low: readonly Cutout[]): void;
 }
 
-const MOST_AIR = 200;
+const MOST_AIR = 260;
+const MOST_LOW = 400;
 const MOST_FLOOR = 48;
 const FAR = [99, 99, 99, 99] as const;
 
@@ -129,12 +135,10 @@ function quads(most: number, sizes: Record<string, number>, material: ShaderMate
 }
 
 export function createCutouts(time: IUniform<number>): Cutouts {
-  const air = quads(
-    MOST_AIR,
-    { place: 4, form: 4, state: 4, core: 3, tone: 3, edge: 3 },
-    new ShaderMaterial({
-      uniforms: { uTime: time },
-      vertexShader: /* glsl */ `
+  const paper = { place: 4, form: 4, state: 4, core: 3, tone: 3, edge: 3 };
+  const scissors = new ShaderMaterial({
+    uniforms: { uTime: time },
+    vertexShader: /* glsl */ `
         attribute vec4 place; attribute vec4 form; attribute vec4 state;
         attribute vec3 core; attribute vec3 tone; attribute vec3 edge;
         varying vec2 vAt; varying vec4 vForm; varying vec4 vState; varying float vKind;
@@ -164,7 +168,7 @@ export function createCutouts(time: IUniform<number>): Cutouts {
           }
           gl_Position = projectionMatrix * at;
         }`,
-      fragmentShader: /* glsl */ `
+    fragmentShader: /* glsl */ `
         uniform float uTime;
         varying vec2 vAt; varying vec4 vForm; varying vec4 vState; varying float vKind;
         varying vec3 vCore; varying vec3 vTone; varying vec3 vEdge;
@@ -242,6 +246,31 @@ export function createCutouts(time: IUniform<number>): Cutouts {
             shape = inside(d);
             mid = inside(d * 1.5);
             pale = inside(d * mix(9.0, 2.1, heat));
+          } else if (vKind > 15.5) {
+            // The trail of a bolt: thickest behind its head, its end torn off first.
+            float u = clamp((p.y + 1.0) * 0.5, 0.0, 1.0), span = vForm.y / vForm.x;
+            float s = u * span;
+            float x = p.x, wide = pow(u, 0.75) * sqrt(clamp((1.0 - u) * 5.0, 0.0, 1.0)), thin = 0.55;
+            if (drawn < 0.5) {
+              // It licks: waves that grow towards its end, and flames that part from it.
+              x += sin(s * 1.7 - t * 21.0 + seed * 6.0) * 0.3 * (1.0 - u);
+              float f = fract(s * 0.62 + t * 3.0 + seed);
+              wide *= 0.45 + 0.55 * (f < 0.7 ? f / 0.7 : (1.0 - f) / 0.3);
+            } else if (drawn < 1.5) {
+              // Straight sides: one splinter behind the other, smaller and smaller.
+              float f = fract(s * 0.42 + seed);
+              x += (chance(floor(s * 0.42 + seed) + seed) - 0.5) * 0.7 * (1.0 - u);
+              wide *= f < 0.72 ? f / 0.72 : (1.0 - f) / 0.28;
+              thin = 0.62;
+            } else if (drawn < 2.5) {
+              float i = floor(s * 0.9), f = fract(s * 0.9);
+              x -= mix(chance(i + seed * 31.0 + t) - 0.5, chance(i + 1.0 + seed * 31.0 + t) - 0.5, f) * 1.3 * (1.0 - u * u);
+              wide *= 0.34;
+            }
+            float d = abs(p.y) > 1.0 || u < torn ? 9.0 : abs(x) / (0.92 * wide * (1.0 - 0.7 * torn) + 0.001);
+            shape = inside(d);
+            mid = inside(d / (thin + 0.2));
+            pale = inside(d / (0.1 + 0.36 * u)) * step(0.3, u) * step(0.01, heat);
           } else if (vKind > 14.5) {
             // Lightning along a line: a kink every little way, short arms, and nothing round.
             float u = (p.y + 1.0) * vForm.y / vForm.x / 1.5, i = floor(u), f = u - i;
@@ -391,14 +420,17 @@ export function createCutouts(time: IUniform<number>): Cutouts {
           gl_FragColor = vec4(tint, shape);
           #include <colorspace_fragment>
         }`,
-      transparent: true,
-      depthWrite: false,
-      // A sweep is seen from above.
-      side: DoubleSide,
-      forceSinglePass: true,
-    }),
-  );
+    transparent: true,
+    depthWrite: false,
+    // A sweep is seen from above.
+    side: DoubleSide,
+    forceSinglePass: true,
+  });
+  const air = quads(MOST_AIR, paper, scissors);
   air.mesh.renderOrder = 21;
+  // Over the ground it stands on, under every warning.
+  const low = quads(MOST_LOW, paper, scissors);
+  low.mesh.renderOrder = 1.5;
 
   const floor = quads(
     MOST_FLOOR,
@@ -467,21 +499,21 @@ export function createCutouts(time: IUniform<number>): Cutouts {
 
   const inks = (t: Tones) => [t.core.toArray(), t.color.toArray(), t.edge.toArray()];
   return {
-    meshes: [air.mesh, floor.mesh],
-    show(cutouts, marks) {
-      air.fill(
-        cutouts.map((c) => [
-          [...c.at, CUT[c.kind]],
-          [c.wide, c.high, c.turn ?? 0, c.seed],
-          [
-            c.heat ?? 0,
-            c.torn ?? 0,
-            c.drawn ?? 1,
-            c.kind === "ring" ? c.high / c.wide : (c.half ?? 0),
-          ],
-          ...inks(c.tones),
-        ]),
-      );
+    meshes: [air.mesh, floor.mesh, low.mesh],
+    show(cutouts, marks, near) {
+      const cut = (c: Cutout) => [
+        [...c.at, CUT[c.kind]],
+        [c.wide, c.high, c.turn ?? 0, c.seed],
+        [
+          c.heat ?? 0,
+          c.torn ?? 0,
+          c.drawn ?? 1,
+          c.kind === "ring" ? c.high / c.wide : (c.half ?? 0),
+        ],
+        ...inks(c.tones),
+      ];
+      air.fill(cutouts.map(cut));
+      low.fill(near.map(cut));
       floor.fill(
         marks.map((s) => [
           [...s.at, s.radius, s.seed],
