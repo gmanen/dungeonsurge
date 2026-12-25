@@ -116,7 +116,10 @@ export function standing(g: Lasting, age: number): Cutout[] {
       break;
     }
     case "splinters":
-      spread(g, Math.round(3 + area(g) * 0.26), 0.3).forEach(({ at, own }) => {
+      spread(g, Math.round(3 + area(g) * 0.4), 0.3).forEach(({ at, own }) => {
+        // Round the edge; the middle stays free for the warnings.
+        const [x, z] = [at[0] - g.at[0], at[1] - g.at[1]];
+        if (edgeAt(g, Math.atan2(z, x)) - Math.hypot(x, z) > 1) return;
         // Small tufts: a taller splinter between shorter ones.
         for (const side of own > 0.5 ? [0, -1, 1] : [0, 1]) {
           const big = 0.6 + 0.9 * chance(own * 23);
@@ -265,9 +268,11 @@ export function createGrounds(time: IUniform<number>): Grounds {
           float crack = plates(q * 0.95, middle, which) / 0.95;
           float own = chance(which + 5.0);
           float a = own * 6.28;
+          // Quiet in the middle, where the warnings have to be read; the detail is near the edge.
+          float calm = smoothstep(0.25, 1.0, in_);
           float face = step(0.0, dot(middle, vec2(cos(a), sin(a))));
-          LAY(mix(vEdge, vTone, 0.05 + 0.2 * own + 0.17 * face), (0.38 + 0.14 * face) * step(0.16, own) * ink(0.025 - crack));
-          LAY(vCore, 0.75 * ink(crack - 0.014) * step(0.3, soft(q * 1.7)));
+          LAY(mix(vEdge, vTone, 0.05 + 0.2 * own + 0.17 * face), (0.38 + 0.14 * face) * mix(1.0, 0.2, calm) * step(0.16, own) * ink(0.025 - crack));
+          LAY(vCore, mix(0.75, 0.22, calm) * ink(crack - 0.014) * step(0.3, soft(q * 1.7)));
           // Frost flowers: six arms with barbs.
           vec2 cell = floor(q / 1.15);
           vec2 f = q - (cell + 0.35 + 0.3 * two(cell + 2.0)) * 1.15;
@@ -278,7 +283,8 @@ export function createGrounds(time: IUniform<number>): Grounds {
           float line = max(v.y - 0.02 * (1.2 - far / big), far - big);
           float barb = abs(fract(v.x / big * 3.0 - v.y / big * 1.8) - 0.5) * big / 3.0 - 0.012;
           line = min(line, max(max(barb, v.y - 0.32 * (big - v.x)), far - big));
-          if (chance(cell + 4.0) < 0.62) LAY(vCore, ink(line));
+          // A whole one or none: by how far its middle is from the edge.
+          if (chance(cell + 4.0) < 0.66 && in_ + r - length(p - f) < 1.3) LAY(vCore, ink(line));
           spikes = 0.42 * points(along, 0.34, 1.0) + 0.12 * points(along, 0.17, 2.0);
         } else if (vWhat.x < 2.5) {
           // Scorched cracks, and sparks that jump along some of them, others at every other drawing.

@@ -71,8 +71,21 @@ export interface Cutout {
   tones: Tones;
 }
 
-/** How a trail is drawn: licking like fire, in straight splinters, as a kinked line, or as a plain taper. */
-export const TRAILS = { tongues: 0, splinters: 1, fork: 2, plain: 3 } as const;
+/**
+ * How a trail is drawn. No two are alike in shape, for those who do not tell the colours apart:
+ * licking like fire, straight splinters, a kinked line, a plain taper, a row of crescents, one
+ * straight ray between two hairlines, round beads, two strands that wind round each other.
+ */
+export const TRAILS = {
+  tongues: 0,
+  splinters: 1,
+  fork: 2,
+  plain: 3,
+  crescents: 4,
+  blades: 5,
+  drops: 6,
+  wisps: 7,
+} as const;
 
 /** A mark left on the floor. */
 export interface Scorch {
@@ -267,7 +280,27 @@ export function createCutouts(time: IUniform<number>): Cutouts {
               x -= mix(chance(i + seed * 31.0 + t) - 0.5, chance(i + 1.0 + seed * 31.0 + t) - 0.5, f) * 1.3 * (1.0 - u * u);
               wide *= 0.34;
             }
-            float d = abs(p.y) > 1.0 || u < torn ? 9.0 : abs(x) / (0.92 * wide * (1.0 - 0.7 * torn) + 0.001);
+            float d = abs(x) / (0.92 * wide * (1.0 - 0.7 * torn) + 0.001);
+            if (drawn > 6.5) {
+              float swing = 0.62 * sin(s * 1.5 - t * 13.0) * (0.25 + 0.75 * (1.0 - u * u));
+              float rag = 0.7 + 0.6 * abs(fract(s * 0.9 + t * 2.0) - 0.5);
+              float strand = 0.3 * rag * min(1.0, u * 2.2) + 0.001;
+              d = min(abs(x - swing) / strand, abs(x + swing) / (strand * 0.72));
+            } else if (drawn > 5.5) {
+              // Every third bead is a bubble.
+              float i = floor(s / 0.9), own = chance(i + seed * 7.0);
+              float r = (0.3 + 0.5 * own) * (0.35 + 0.65 * u) * (1.0 - 0.6 * torn);
+              float far = length(vec2(x - (own - 0.5) * 0.7, (fract(s / 0.9) - 0.5) * 1.8)) / r;
+              d = mod(i, 3.0) < 0.5 ? max(far, 1.62 - far) : far;
+            } else if (drawn > 4.5) {
+              float side = u < 0.3 || u > 0.93 ? 9.0 : abs(abs(x) - 0.68) / 0.1;
+              d = min(abs(x) / (0.36 * sqrt(u) * (1.0 - torn) + 0.001), side);
+            } else if (drawn > 3.5) {
+              float r = 0.95 * (0.3 + 0.7 * u);
+              vec2 q = vec2(x, (fract(s / 1.0 - t * 2.0) - 0.5) * 2.0);
+              d = max(length(q) / r, 2.0 - length(q + vec2(0.0, 0.5 * r)) / (0.92 * r));
+            }
+            if (abs(p.y) > 1.0 || u < torn) d = 9.0;
             shape = inside(d);
             mid = inside(d / (thin + 0.2));
             pale = inside(d / (0.1 + 0.36 * u)) * step(0.3, u) * step(0.01, heat);

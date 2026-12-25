@@ -196,6 +196,8 @@ const LANDS = [
   [0.95, 1.1, 0.3],
   [0.8, 1.3, 0.65],
 ] as const;
+/** How fast the pieces of what lands fall again; what burns does not. */
+const FALLS: Readonly<Record<string, number>> = { splinters: 6, drops: 9, lumps: 11, blades: 2.4 };
 /** Half the width and length of a head that is not like the others, next to that. */
 const HEADS: Partial<Record<Piece, readonly [number, number]>> = {
   blade: [0.36, 1.35],
@@ -382,8 +384,10 @@ export function createSpells(time: IUniform<number>): Spells {
     const beat = Math.floor(clock * TWOS);
     const over = Math.max(0, f.age - f.life) / LINGERS;
     // Its trail: from its head back, no further than where it was shot from.
-    const long = Math.min(TRAIL * f.size, k * far) * (1 - over * 0.45);
-    if (long > size * 0.5) {
+    // A plain shot's is much shorter: many of them fly at once.
+    const long = Math.min(TRAIL * Math.min(f.size, f.size ** 2), k * far) * (1 - over * 0.45);
+    // Stone leaves chips behind it, and no streak.
+    if (long > size * 0.5 && f.shape !== "lumps") {
       const kind = TRAILS[f.shape as keyof typeof TRAILS] ?? TRAILS.plain;
       const middle = along(long / 2 + size * 0.15);
       air.push({
@@ -463,9 +467,9 @@ export function createSpells(time: IUniform<number>): Spells {
         size: (0.17 + 0.17 * Math.random()) * size,
         seed: Math.random(),
         tones,
-        piece: bit,
-        // Splinters and drops fall; what burns does not.
-        weight: shape === "splinters" || shape === "drops" ? 6 : 0,
+        // Petals come off the blades of light.
+        piece: bit === "blade" ? "scrap" : bit,
+        weight: FALLS[shape] ?? 0,
       });
     }
   }
@@ -480,15 +484,23 @@ export function createSpells(time: IUniform<number>): Spells {
     const { shape, tones } = l.kind;
     const seed = fract(at[0] * 0.37 + at[2] * 0.59);
     const heat = drawing < 2 ? 1 : 0;
-    /** A piece that points away from the middle, `a` from the way the bolt went. */
-    const ray = (kind: Piece, a: number, high: number, wide: number, from: number, own: number) => {
+    /** A piece that points away from the middle, `a` from the way the bolt went; `spin` turns it on its place. */
+    const ray = (
+      kind: Piece,
+      a: number,
+      high: number,
+      wide: number,
+      from: number,
+      own: number,
+      spin = 0,
+    ) => {
       const [x, y] = [-Math.sin(turn + a) * from, Math.cos(turn + a) * from];
       air.push({
         kind,
         at: [at[0] + RIGHT[0] * x, at[1] + y / Math.cos(ELEVATION), at[2] + RIGHT[1] * x],
         wide,
         high,
-        turn: turn + a,
+        turn: turn + a + spin,
         seed: own,
         heat,
         torn,
@@ -536,6 +548,53 @@ export function createSpells(time: IUniform<number>): Spells {
           const high = size * large * (0.5 + 0.42 * own);
           if (drawing > 1 && own < 0.4) continue;
           ray("fork", a, high, 0.42 * size, 0.38 * size + high * Math.min(1, out), own);
+        }
+        break;
+      case "crescents":
+        // A ring that breaks into crescents, which turn as they go out.
+        for (let i = 0; i < 5; i++) {
+          const a = (i / 5 + seed) * Math.PI * 2 + drawing * 0.3;
+          const high = size * large * 0.36;
+          ray("crescent", a, high, high * 1.1, size * (0.3 + 0.55 * out), fract(seed + i * 0.3));
+        }
+        break;
+      case "blades":
+        // A cross of light, upright however it was struck.
+        for (const [a, high, wide] of [
+          [0, 1.25, 0.2],
+          [Math.PI, 0.7, 0.2],
+          [Math.PI / 2, 0.6, 0.15],
+          [-Math.PI / 2, 0.6, 0.15],
+        ] as const) {
+          const long = size * high * large;
+          ray("blade", a - turn, long, size * wide * (1.15 - out * 0.6), long * 0.8, seed);
+        }
+        break;
+      case "drops":
+        // It splashes: heavy drops all round, and bubbles that stay behind.
+        for (let i = 0; i < 7; i++) {
+          const own = chance(seed + i * 1.3);
+          const high = size * large * (0.2 + 0.24 * own);
+          const from = size * (0.2 + 0.75 * out * (0.6 + 0.4 * own));
+          if (i % 3) ray("drop", ((i + own * 0.6) / 7) * Math.PI * 2, high, high * 0.8, from, own);
+          else ray("ring", i * 1.1, high * 0.8, high * 0.8, from * 0.8, own);
+        }
+        break;
+      case "wisps":
+        // Wisps run round whoever is struck and close in, instead of flying off.
+        for (let i = 0; i < 6; i++) {
+          const own = chance(seed + i * 1.3);
+          const a = ((i + 0.4 * own) / 6) * Math.PI * 2 + drawing * 0.35;
+          const high = size * (0.42 + 0.2 * own);
+          ray("wisp", a, high, high * 0.5, size * (1.2 - 0.55 * out), own, 1.9);
+        }
+        break;
+      case "lumps":
+        for (let i = 0; i < 6; i++) {
+          const own = chance(seed + i * 1.3);
+          const high = size * large * (0.2 + 0.18 * own);
+          const [kind, wide] = i % 2 ? (["slab", 1] as const) : (["dust", 1.5] as const);
+          ray(kind, ((i + own * 0.6) / 6) * Math.PI * 2, high, high * wide, size * 0.7 * out, own);
         }
         break;
       default: {
