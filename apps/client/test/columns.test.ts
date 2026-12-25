@@ -1,0 +1,48 @@
+import { BoxGeometry, InstancedMesh, Matrix4, Mesh, Vector3 } from "three";
+import { describe, expect, it } from "vitest";
+import { Blinds } from "../src/scene/columns.ts";
+
+// The camera looks from +z, as steeply as in the game.
+const way = new Vector3(0, Math.sin(0.7), Math.cos(0.7));
+const at = (x: number, z: number, y = 0.9) => new Vector3(x, y, z);
+const house = (y = 2) => new BoxGeometry(6, 4, 3).translate(0, y, 0);
+
+describe("what stands before somebody", () => {
+  it("is a house for whoever is close behind it, not beside it or in front", () => {
+    const blinds = new Blinds([new Mesh(house())]);
+    expect(blinds.hide(at(0, -2), way)).toBe(true);
+    expect(blinds.hide(at(0, 2), way)).toBe(false);
+    expect(blinds.hide(at(4, -2), way)).toBe(false);
+    // Its shadow in the camera's eye ends: 4 high hides 4.7 of ground.
+    expect(blinds.hide(at(0, -7), way)).toBe(false);
+  });
+
+  it("follows how a thing is placed and turned", () => {
+    const mesh = new Mesh(house());
+    mesh.position.set(20, 0, 5);
+    mesh.rotation.y = Math.PI / 2;
+    const blinds = new Blinds([mesh]);
+    expect(blinds.hide(at(20, 1.5), way)).toBe(true);
+    expect(blinds.hide(at(22.5, 1.5), way)).toBe(false);
+    expect(blinds.hide(at(0, -2), way)).toBe(false);
+  });
+
+  it("knows each of many that are drawn in one go", () => {
+    const row = new InstancedMesh(house(), undefined, 2);
+    row.setMatrixAt(0, new Matrix4().makeTranslation(-10, 0, 0));
+    row.setMatrixAt(1, new Matrix4().makeTranslation(10, 0, 0));
+    const blinds = new Blinds([row]);
+    expect([-10, 0, 10].map((x) => blinds.hide(at(x, -2), way))).toEqual([true, false, true]);
+  });
+
+  it("lets one look out under a roof, and counts only what is high enough", () => {
+    // From 4 to 8 above the ground.
+    const blinds = new Blinds([new Mesh(house(6))]);
+    expect(blinds.hide(at(0, 0.9), way)).toBe(false);
+    expect(blinds.hide(at(0, -4), way)).toBe(true);
+    const low = new Blinds([new Mesh(house())]);
+    // Where the line is as high as that, it has long passed the house.
+    expect(low.hide(at(0, -1.6), way, 3.9)).toBe(false);
+    expect(low.hide(at(0, -5), way, 3)).toBe(true);
+  });
+});

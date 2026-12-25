@@ -13,7 +13,7 @@ import { characterFigure } from "../scene/appearance.ts";
 import { WORLD_HEX } from "../scene/iso.ts";
 import { sceneToTown, townToScene, type TownModels, type TownPlace } from "../scene/town.ts";
 import { standStill, type Bystander } from "../scene/bystander.ts";
-import { folkFigure, gatherFolk, moveFolk, peopled } from "./folk.ts";
+import { folkFigure, gatherFolk, moveFolk, peopled, settled } from "./folk.ts";
 import {
   atDoor,
   before,
@@ -88,7 +88,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
   /** Where the first walks to, one place after the other. */
   let way: Spot[] = [];
   /** Where one can walk. It is found out a little in every frame, so that no tap has to wait for it. */
-  let ground = new Ground(town, built);
+  let ground = new Ground(settled(town), built);
   let wanted: Spot | null = null;
   /** How long nothing has come of it. */
   let stuck = 0;
@@ -318,7 +318,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     },
     set entrance(model) {
       town = { ...town, entrance: { ...town.entrance, model } };
-      ground = new Ground(town, built);
+      ground = new Ground(settled(town), built);
       setLight(light);
     },
     stand(at) {

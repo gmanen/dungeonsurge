@@ -32,10 +32,12 @@ const SIZES: Readonly<Record<string, readonly [number, number]>> = {
   "guild-wall-short": [1.5, 0.4],
   "guild-post": [0.6, 0.6],
   // The blacksmiths' ground.
-  "smiths-hall": [6.6, 3.7],
-  "smiths-forges": [7.2, 2.8],
-  "smiths-lodging": [5.4, 3.2],
-  "quest-board": [2.2, 0.5],
+  "smiths-hall": [8.2, 4.6],
+  "smiths-wing": [3.5, 4.5],
+  "smiths-forges": [7.2, 2.5],
+  "smiths-foundry": [4.6, 2.3],
+  "smiths-lodging": [8.9, 3.6],
+  "quest-board": [2.2, 0.3],
   "great-anvil": [1.6, 1.4],
   ore: [3.2, 1],
   rampart: [4, 1.6],
@@ -94,27 +96,22 @@ export const YARDS: Readonly<Record<string, readonly Round[]>> = {
   ],
   // The piers of the porch, and a basket of fire on either side.
   "smiths-hall": [
-    [-1.95, 4.4, 0.85],
-    [1.95, 4.4, 0.85],
-    [-3.2, 5.4, 0.3],
-    [3.2, 5.4, 0.3],
+    [1.35, 5.4, 0.85],
+    [5.25, 5.4, 0.85],
+    [0.1, 6.4, 0.3],
+    [6.5, 6.4, 0.3],
   ],
   // Before each fire an anvil and a barrel.
   "smiths-forges": [-4.6, 0, 4.6].flatMap((x): Round[] => [
-    [x + 0.5, 3.9, 0.45],
-    [x - 1.6, 3.15, 0.4],
+    [x + 0.5, 3.7, 0.45],
+    [x - 1.6, 2.95, 0.4],
   ]),
-  // The posts of the balcony, wood, sacks and boxes.
+  // What runs out of the furnace, and a barrel.
+  "smiths-foundry": [...row([-2.7, 2.4], [-2.7, 3.2], 0.55), [3.9, 2.9, 0.4]],
+  // Its wing, and all that is under the galleries: nobody could be seen there.
   "smiths-lodging": [
-    [-5.2, 4.25, 0.2],
-    [-1.73, 4.25, 0.2],
-    [1.73, 4.25, 0.2],
-    [5.2, 4.25, 0.2],
-    [-0.4, 3.5, 0.7],
-    [-0.2, 5.05, 0.6],
-    [-4.5, 4.95, 0.45],
-    [-5.35, 5.2, 0.4],
-    [-4.7, 5.85, 0.4],
+    ...row([-7.35, 4.55], [-3.65, 4.55], 1.2),
+    ...row([-1.9, 4.2], [8.1, 4.2], 0.9),
   ],
   // Its two piers: one walks between them.
   "guild-gate": [

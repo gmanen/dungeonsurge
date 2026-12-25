@@ -17,7 +17,6 @@ import {
   MeshBasicMaterial,
   MeshLambertMaterial,
   Quaternion,
-  Raycaster,
   RedFormat,
   Vector3,
   Vector4,
@@ -25,6 +24,7 @@ import {
   type Material,
 } from "three";
 import type { Town, TownLight } from "@dungeonsurge/content";
+import { Blinds } from "./columns.ts";
 import { daylight, IN_SIGHT, opened, paved, sunlit, type InSight, type Lawns } from "./daylight.ts";
 import { ELEVATION, YAW } from "./iso.ts";
 import { fetchWorn, type WornParts } from "./models/worn.ts";
@@ -114,8 +114,6 @@ const STALL_ROOF: Top = { made: ["cloth"], from: 2.1 };
 /** Whatever else goes whole, by its model: a building, or what stands about. */
 const TOPS: Readonly<Record<string, Top>> = {
   well: { made: ["tile", "wood", "plain"], from: 2.4 },
-  // Its boards and notes too: only the feet of its posts stay.
-  "quest-board": { made: ["tile", "wood", "plain"], from: 0.6 },
 };
 /** The hole that takes a roof is so many times as wide as the one for a person. */
 const WHOLE = 4;
@@ -394,7 +392,9 @@ export function buildTown(
   const standing = group.children.filter(
     (child) => child !== ground && !WHOLE_ALWAYS.has(child.name) && !small.has(child as Group),
   );
-  const ray = new Raycaster();
+  /** What may stand before somebody: found out when the first look is taken, once everything has its place. */
+  let blinds: { standing: Blinds; roofs: Blinds[] } | null = null;
+  const from = new Vector3();
   const hidden: boolean[] = new Array<boolean>(IN_SIGHT * 2).fill(false);
   let looked = 0;
 
@@ -406,12 +406,18 @@ export function buildTown(
       looked = (looked + 1) % (IN_SIGHT * 2);
       const who = at[looked >> 1];
       if (who) {
-        ray.set(new Vector3(who[0], who[1] + (looked % 2 ? 1.8 : 0.9), who[2]), eye);
-        hidden[looked] = ray.intersectObjects(standing, true).length > 0;
-        for (const roof of roofs)
-          roof.hides[looked] = ray
-            .intersectObjects(roof.meshes, false)
-            .some(({ point }) => point.y > roof.from);
+        blinds ??= {
+          standing: new Blinds(
+            standing.flatMap((child) =>
+              child instanceof Mesh ? [child] : (child.children as Mesh[]),
+            ),
+          ),
+          roofs: roofs.map((roof) => new Blinds(roof.meshes)),
+        };
+        from.set(who[0], who[1] + (looked % 2 ? 1.8 : 0.9), who[2]);
+        hidden[looked] = blinds.standing.hide(from, eye);
+        for (const [i, roof] of roofs.entries())
+          roof.hides[looked] = blinds.roofs[i]!.hide(from, eye, roof.from);
       }
       const step = seconds / OPENING;
       for (const { hole, hides } of roofs) {

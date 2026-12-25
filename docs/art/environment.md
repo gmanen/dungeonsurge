@@ -435,7 +435,9 @@ It is a fixed plan, not a generated one.
   with `sight`, or `opened` for what shines.
 - **Small roofs on posts go whole.** Round holes left scraps of an awning in the air, so a stall and the well
   lose the whole roof while it hides somebody, and keep the frame (`STALL_ROOF`, `TOPS` in `scene/town.ts`).
-  A new thing of this kind asks for it in `TOPS` (`scene/town.ts`), as the quest board does.
+  A new thing of this kind asks for it in `TOPS` (`scene/town.ts`), as the well does.
+- **Who is hidden is asked of columns** (`scene/columns.ts`), not of triangles: each shape is boiled down once to its
+  lowest and highest point on a grid of 0.4. With triangles, a large building cost 9 ms in every frame.
 - **The people** are `folk` in `town.json`: where they stand, what they do, a `way` to stroll, what they
   wear. They are the general bodies of the character kit. Only `cloth` is dyed all over: `plain` and
   `leather` keep a white shirt. Who stands
@@ -480,8 +482,13 @@ and a plan has the same fields. What is new:
 - **Beyond the wall there are only roofs** (`far-roofs-a`, `far-roofs-b`): 450 triangles for a whole block of streets.
 - **The signs over the door** (`SIGNS` in `city.py`) are arcs, hooks and dots, so that nobody reads letters in them.
 - **What stands in the guilds' grounds** comes from `tools/props/guilds.py` into `guilds.glb`. A guild has a hall, a
-  lodging house over its quartermaster's store, workshops, a quest board and a court. Keep the middle of the court
-  free on the camera's side: a house of 6.6 hides 8 of ground behind it. The blacksmiths' ground is a rough version.
+  lodging house over its quartermaster's store, workshops, a quest board and a court. They must look as if many
+  people live there: three floors, a wing with its gable to the court, galleries with a door for every room.
+  The high ones stand on the side away from the camera, the workshops on the near side, low and open all round: a
+  roof of 5 hides 6 of ground behind it, one of 12 hides 14. The quest board hangs on the wall of the lodging
+  house. What is under a gallery cannot be seen, so a counter comes out to its edge. A guild on the city's
+  near side has no side away from the camera: there the hall goes next to the gate and the lodging house along a
+  side wall, its gable to the camera. The blacksmiths' ground is a rough version.
 - **Ways are found** (`town/way.ts`): a tap beyond a wall leads through the gate. `clear` alone says what is in the
   way. A companion who cannot see the one ahead goes where that one passed. Which squares of the
   ground are free is found out once, a little in every frame after the city opens (`Ground`), and a tap only reads
