@@ -11,10 +11,6 @@ import { clear, type Spot } from "./walk.ts";
 const SLIDE = 0.25;
 /** Places on a line are tried this far apart. Every wall is thicker, with the room a body needs. */
 const STEP = 0.25;
-/** How wide a piece of the town is, and how far from its middle a thing may still be in the way: more than any does. */
-const PIECE = 12;
-const REACH = 12;
-
 const apart = (a: Spot, b: Spot): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const pushed = (town: Town, built: ReadonlySet<string>, at: Spot): number =>
   apart(clear(town, built, at), at);
@@ -54,8 +50,6 @@ export class Ground {
   private readonly areas: Uint16Array;
   private asked = 0;
   ready = false;
-  /** The town in pieces, each with only what may stand in the way there. */
-  private readonly pieces = new Map<number, Town>();
 
   constructor(town: Town, built: ReadonlySet<string>) {
     [this.town, this.built] = [town, built];
@@ -77,31 +71,9 @@ export class Ground {
     this.areas = new Uint16Array(this.wide * this.deep);
   }
 
-  /** The town as far as it matters to somebody who stands here. */
-  private around([x, y]: Spot): Town {
-    const [i, j] = [Math.floor(x / PIECE), Math.floor(y / PIECE)];
-    const key = i * 1000 + j;
-    let piece = this.pieces.get(key);
-    if (!piece) {
-      const reach = PIECE / 2 + REACH;
-      const [mx, my] = [(i + 0.5) * PIECE, (j + 0.5) * PIECE];
-      const near = ({ at }: { at: readonly [number, number] }): boolean =>
-        Math.abs(at[0] - mx) < reach && Math.abs(at[1] - my) < reach;
-      const { town } = this;
-      piece = {
-        ...town,
-        buildings: town.buildings.filter(near),
-        stalls: town.stalls.filter(near),
-        background: town.background.filter(near),
-        props: town.props.filter(near),
-      };
-      this.pieces.set(key, piece);
-    }
-    return piece;
-  }
   /** How far `clear` pushes somebody here. */
   pushed(at: Spot): number {
-    return pushed(this.around(at), this.built, at);
+    return pushed(this.town, this.built, at);
   }
 
   /** Goes on asking for so many milliseconds. True once all is known. */

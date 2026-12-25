@@ -488,7 +488,10 @@ and a plan has the same fields. What is new:
   roof of 5 hides 6 of ground behind it, one of 12 hides 14. The quest board hangs on the wall of the lodging
   house. What is under a gallery cannot be seen, so a counter comes out to its edge. A guild on the city's
   near side has no side away from the camera: there the hall goes next to the gate and the lodging house along a
-  side wall, its gable to the camera. The blacksmiths' ground is a rough version.
+  side wall, its gable to the camera. What shows that people
+  live and work there stands in clusters: linen and flowers on the galleries, tools on a rail over each hearth, a
+  hoist, lamps along the way; the middle of the court stays calm. Small things that many places share are models of
+  their own in `background` (`lamp-post`, `bushes-a`), and what burns at any model is in `FLAMES` (`scene/town.ts`).
 - **A guild has a gate at its back too**, so that people from the outer streets walk through its court to the square.
   It stands before the middle of a stretch of the city's wall, where `city-gate` takes the stretch's place, and the
   stretch nearer to the camera steps down (`rampart-low`): at its full height of 6.2 it would hide the way. Nothing
