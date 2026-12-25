@@ -447,6 +447,9 @@ It is a fixed plan, not a generated one.
   are what the houses behind the square fade into.
 - **Two kinds of roof**: faded brick on houses and the inn, copper or slate where a craft is at work; the
   alchemist alone has plum. Signs, cloth and what stands outside tell the workshops apart.
+- **No workshop is one flat rectangle**: `gable` of `shell` (`with_gable` in `town.py`) puts a small roof across
+  the front, by its middle, width and height. The main roof is cut away under it. `hatch` shows what a shop
+  sells: hand it something that makes one ware.
 - **Paving is drawn, not built** (`paved` in `scene/daylight.ts`).
 - **Houses behind the square** (`background`) are few models drawn many times. Nobody reaches them.
 - **What stands before a house blocks walking** by `YARDS` in `town/walk.ts`: round things in the house's own
