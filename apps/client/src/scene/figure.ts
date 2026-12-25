@@ -76,7 +76,7 @@ import {
   type Pose,
 } from "./pose.ts";
 import type { FigureInk, Rig } from "./rig.ts";
-import { mannerOf } from "./stances.ts";
+import { mannerOf, restsOnHilt } from "./stances.ts";
 import { FLAT_APART, struckLook, type Hit } from "./struck.ts";
 import type { Mood } from "./models/kit.ts";
 
@@ -349,12 +349,17 @@ function lieInLoops(
   bow.quaternion.setFromRotationMatrix(HANGS.makeBasis(FLAT, EDGE, POINT));
 }
 
+const PRESSED = new Vector3(0.3, -0.5, -0.81);
+
 /**
  * At the left hip, a sword's guard over the belt, its point down, back and clear
  * of the coat; level behind somebody who sits. The flat of a blade lies along
  * the hip. The `i`th thing somebody carries hangs a little further forward.
+ * `press`, 0 to 1: a hand that rests on the hilt tips it down and forward, and
+ * the point up behind; it turns where the belt holds the scabbard.
  */
-function hangAtHip(worn: Group, low: boolean, i: number, skirted: boolean): void {
+const THROAT = 0.13;
+function hangAtHip(worn: Group, low: boolean, i: number, skirted: boolean, press = 0): void {
   POINT.set(
     skirted ? (low ? 0.2 : 0.3) : 0.12,
     low ? -0.25 : -0.84,
@@ -364,6 +369,14 @@ function hangAtHip(worn: Group, low: boolean, i: number, skirted: boolean): void
   EDGE.crossVectors(FLAT, POINT);
   worn.quaternion.setFromRotationMatrix(HANGS.makeBasis(EDGE, FLAT, POINT));
   worn.position.set(-0.01, 0.25, 0.1 + i * 0.03);
+  if (press === 0) return;
+  worn.position.addScaledVector(POINT, THROAT);
+  worn.position.y -= 0.035 * press;
+  POINT.lerp(PRESSED, press).normalize();
+  FLAT.set(1, 0, 0).addScaledVector(POINT, -POINT.x).normalize();
+  EDGE.crossVectors(FLAT, POINT);
+  worn.quaternion.setFromRotationMatrix(HANGS.makeBasis(EDGE, FLAT, POINT));
+  worn.position.addScaledVector(POINT, -THROAT);
 }
 
 export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
@@ -442,6 +455,9 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   /** Those drawn on their own wear coats and skirts that stand out from the leg. */
   const skirted = !!who;
   const manner = mannerOf(who);
+  /** What a hand rests on at the belt, and how far it presses it down. */
+  const leant = restsOnHilt(manner) ? held.findIndex((h) => h.stow === "belt" && !h.floats) : -1;
+  let press = 0;
   function arm(on: boolean, low: boolean): void {
     if (armed === on && swung === low) return;
     armed = on;
@@ -458,7 +474,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       if (on && floats) group.position.set(hand === "L" ? -0.15 : 0.15, -0.06 - (rig.grip ?? 0), 0);
       else if (on) group.position.y = (isShield ? 0.02 : -0.02) - (rig.grip ?? 0);
       else if (stow === "belt") {
-        if (!ring) hangAtHip(group, low, i, skirted);
+        if (!ring) hangAtHip(group, low, i, skirted, i === leant ? press : 0);
       } else if (loops) lieInLoops(group, loops.position, bone("bowfoot")?.position, low, headUp);
       else if (isShield) {
         // Upright, its face to the back.
@@ -489,7 +505,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       }
       at?.add(group);
       if (!sheath) return;
-      hangAtHip(sheath, low, i, skirted);
+      hangAtHip(sheath, low, i, skirted, i === leant ? press : 0);
       bone("belt")?.add(sheath);
     });
   }
@@ -502,9 +518,11 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     if (sought === rig) return hilt;
     sought = rig;
     hilt = undefined;
-    const thing = held.find((h) => h.stow === "belt" && !h.floats);
+    const thing = held[leant];
     const [belt, hips] = [bone("belt"), bone("hips")];
     if (!thing || !belt || !hips) return hilt;
+    // As it lies under the hand.
+    hangAtHip(thing.group, false, leant, skirted, 1);
     const room = new Box3();
     thing.group.updateWorldMatrix(true, true);
     const own = thing.group.matrixWorld.clone().invert();
@@ -521,6 +539,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     const to = new Matrix4().copy(hips.matrixWorld).invert().multiply(thing.group.matrixWorld);
     const end = new Vector3(0, 0, room.min.z).applyMatrix4(to);
     const way = new Vector3(0, 0, -1).transformDirection(to);
+    hangAtHip(thing.group, false, leant, skirted, press);
     hilt = { at: [end.x, end.y, end.z], way: [way.x, way.y, way.z] };
     return hilt;
   }
@@ -948,6 +967,16 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
 
       const rate = rising > 0 && !laying ? Math.min(pose.rate, 7) : pose.rate;
       const k = fresh ? 1 : 1 - Math.exp(-rate * seconds);
+      const leans = held[leant];
+      if (leans && !armed && !swung) {
+        const to = pose.open && pace < 0.15 && !gesture && !doing && !laying ? 1 : 0;
+        const was = press;
+        press = Math.abs(to - press) < 0.002 ? to : press + (to - press) * k;
+        if (press !== was) {
+          hangAtHip(leans.group, false, leant, skirted, press);
+          if (leans.sheath) hangAtHip(leans.sheath, false, leant, skirted, press);
+        }
+      } else press = 0;
       for (const [b, was] of posed) b.quaternion.copy(was);
       posed.clear();
       for (const [name, turn] of Object.entries(pose.turns)) {

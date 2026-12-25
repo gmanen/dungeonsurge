@@ -172,16 +172,41 @@ export interface Manner {
   temper: Temper;
   /** How far the clothes stand out in front, where hands lie on them, in metres. */
   round?: number;
+  /** Hands of their own, instead of the temper's. */
+  L?: Place;
+  R?: Place;
 }
 
 /** Whose is whose. */
 const STANDS: Readonly<Record<string, Manner>> = {
   brakk: { temper: "relaxed" },
-  quill: { temper: "shy", round: 0.065 },
+  finch: { temper: "relaxed", L: "hip" },
+  wren: { temper: "relaxed", L: "loose", R: "hip" },
+  corvin: { temper: "proud" },
+  aldric: { temper: "proud", L: "hilt" },
+  ysolt: { temper: "proud" },
+  isolde: { temper: "proud" },
+  rhosyn: { temper: "relaxed", L: "belt", R: "loose" },
+  odo: { temper: "weary", L: "hilt" },
+  dorn: { temper: "weary", L: "hilt", R: "belt", round: 0.05 },
+  anselma: { temper: "shy", round: 0.05 },
+  orwen: { temper: "weary" },
   shade: { temper: "wary" },
+  pim: { temper: "wary" },
+  quill: { temper: "shy", round: 0.065 },
+  elin: { temper: "shy", round: 0.04 },
+  maren: { temper: "shy", round: 0.04 },
+  veska: { temper: "stern" },
+  rurik: { temper: "stern" },
+  tomas: { temper: "stern" },
+  ilse: { temper: "stern" },
 };
 export const mannerOf = (who: string | undefined): Manner | undefined =>
   who === undefined ? undefined : STANDS[who];
+
+/** Whether the left hand rests on what hangs at the belt. */
+export const restsOnHilt = (m: Manner | undefined): boolean =>
+  !!m && (m.L ?? STANCES[m.temper].L) === "hilt";
 
 export interface Standing {
   time: number;
@@ -300,8 +325,11 @@ export function standPose(p: Pose, m: Standing): { R?: number; L?: number } {
       const over = side === "R" ? 0.026 : 0;
       return { ...PLACES.folded, at: [x, y + over * 0.6, z + (m.manner.round ?? 0) + over] };
     }
-    if (place !== "hilt") return PLACES[place];
-    if (!m.hilt || side === "R") return PLACES.belt;
+    if (place !== "hilt" && place !== "belt") return PLACES[place];
+    if (place === "belt" || !m.hilt || side === "R") {
+      const [x, y, z] = PLACES.belt.at;
+      return { ...PLACES.belt, at: [x, y, z + (m.manner.round ?? 0)] };
+    }
     // The hand lies round the grip from outside, below its end.
     const { at, way } = m.hilt;
     return {
@@ -316,8 +344,8 @@ export function standPose(p: Pose, m: Standing): { R?: number; L?: number } {
       open: 0.22,
     };
   };
-  lay("L", placed("L", s.L));
-  if (!m.torch) lay("R", placed("R", s.R));
+  lay("L", placed("L", m.manner.L ?? s.L));
+  if (!m.torch) lay("R", placed("R", m.manner.R ?? s.R));
 
   const k = m.calm;
   for (const [bone, to] of Object.entries(t)) {
