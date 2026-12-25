@@ -846,6 +846,11 @@
       "turn": 0
     },
     {
+      "model": "bench",
+      "at": [-50.8, -22.4],
+      "turn": 24
+    },
+    {
       "model": "tree",
       "at": [-103.76, -33.79],
       "turn": 0
@@ -1079,7 +1084,7 @@
     },
     {
       "id": "quartermaster",
-      "at": [-53.9, -13.98],
+      "at": [-52.91, -13.81],
       "turn": 10,
       "hair": "tousled",
       "face": "calm",
@@ -2765,6 +2770,111 @@
       "model": "ore",
       "at": [-51.5, -26.65],
       "turn": 28
+    },
+    {
+      "model": "lamp-post",
+      "at": [-58, -16.6],
+      "turn": 0
+    },
+    {
+      "model": "lamp-post",
+      "at": [-76.5, -25],
+      "turn": 0
+    },
+    {
+      "model": "lamp-post",
+      "at": [-49.5, -19.8],
+      "turn": 180
+    },
+    {
+      "model": "lamp-post",
+      "at": [-76.2, -31.9],
+      "turn": 180
+    },
+    {
+      "model": "arms-rack",
+      "at": [-49, -10.4],
+      "turn": 4
+    },
+    {
+      "model": "grindstone",
+      "at": [-78.4, -22],
+      "turn": 24
+    },
+    {
+      "model": "ore-cart",
+      "at": [-54.6, -26.2],
+      "turn": 118
+    },
+    {
+      "model": "bushes-a",
+      "at": [-47.5, -26.48],
+      "turn": 30
+    },
+    {
+      "model": "bushes-b",
+      "at": [-57.2, -32.11],
+      "turn": 30
+    },
+    {
+      "model": "bushes-a",
+      "at": [-67.5, -38.08],
+      "turn": 30
+    },
+    {
+      "model": "bushes-b",
+      "at": [-73.5, -41.56],
+      "turn": 30
+    },
+    {
+      "model": "bushes-a",
+      "at": [-82.5, -46.77],
+      "turn": 30
+    },
+    {
+      "model": "bushes-b",
+      "at": [-79.67, -41.65],
+      "turn": -62.4
+    },
+    {
+      "model": "bushes-a",
+      "at": [-86.24, -25.38],
+      "turn": -73.6
+    },
+    {
+      "model": "bushes-b",
+      "at": [-87.23, -21.75],
+      "turn": -76
+    },
+    {
+      "model": "bushes-a",
+      "at": [-88.37, -16.54],
+      "turn": -79.4
+    },
+    {
+      "model": "bushes-b",
+      "at": [-89.23, -10.96],
+      "turn": -83
+    },
+    {
+      "model": "bushes-a",
+      "at": [-50.4, -4.6],
+      "turn": 4
+    },
+    {
+      "model": "bushes-b",
+      "at": [-46.8, -5],
+      "turn": 70
+    },
+    {
+      "model": "bushes-a",
+      "at": [-41.25, -21.02],
+      "turn": -63
+    },
+    {
+      "model": "bushes-b",
+      "at": [-42.43, -18.54],
+      "turn": -66
     },
     {
       "model": "house-tall",

@@ -17,9 +17,9 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from shapes import linear, noise, rope  # noqa: E402
 from town import (  # noqa: E402
-    BRASS, BRICK, DARK, GREENS, IRON, PALE, PLANK, RUST, SLATE, STEEL, TIMBER,
-    anvil, barrel, blade, box_, buckler, courses, cuts, door, flat, hatch, helmets, hewn, lathe, leaves, log, main, pick, ridge_caps, roof, sack, sagged,
-    shell, wall_lamp, window, with_gable, without,
+    BRASS, BRICK, DARK, FLOWERS, GREENS, IRON, PALE, PLANK, RUST, SLATE, STEEL, TIMBER,
+    anvil, barrel, blade, box_, buckler, courses, cuts, door, flat, flower_box, hatch, helmets, hewn, lantern, lathe, leaves, log, main, pick, ridge_caps, roof, sack, sagged,
+    sheet, shell, sign, wall_lamp, window, with_gable, without,
 )
 
 COAL = ["#3b3540", "#46404c", "#322c38"]
@@ -56,6 +56,71 @@ def banner(x, top, z, wide, long, color, seed):
     out.append(hewn(wide * 0.52, 0.05, wide * 0.24, BRASS, seed + 2, "iron", cut=0.02, rough=0.004).put((x, y + wide * 0.2, z + 0.16)))
     out.append(hewn(wide * 0.12, 0.05, wide * 0.62, BRASS, seed + 3, "iron", cut=0.01, rough=0.004).put((x, y - wide * 0.12, z + 0.16)))
     return out
+
+
+def crest(x, y, z, s, seed):
+    """The guild's sign on a round board: an anvil in brass, two hammers crossed behind it."""
+    out = [lathe([(0, 0), (0.7, 0), (0.74, 0.05), (0.66, 0.1), (0, 0.1)], SMITHS, "wood", seed, 22, 0.01).put(rot=(math.pi / 2, 0, 0)),
+           lathe([(0.66, 0.08), (0.76, 0.08), (0.76, 0.16), (0.66, 0.16)], BRASS, "iron", seed, 22).put(rot=(math.pi / 2, 0, 0))]
+    for t in (-1, 1):
+        ham = [hewn(0.08, 0.06, 1.1, PLANK[2], seed + 1 + t, "wood", cut=0.01, rough=0.004), hewn(0.36, 0.08, 0.2, STEEL, seed + 3 + t, "iron", cut=0.03, rough=0.004).put((0, 0.48, 0))]
+        out += [q.put((0, 0, 0.14 + 0.03 * t), (0, 0, t * 0.75)) for q in ham]
+    for w, h, y0 in ((0.78, 0.2, 0.06), (0.26, 0.2, -0.12), (0.56, 0.14, -0.28)):
+        out.append(hewn(w, 0.1, h, BRASS, seed + 6, "iron", cut=0.03, rough=0.004).put((0.02, y0, 0.24)))
+    out.append(lathe([(0.1, 0), (0.07, 0.12), (0, 0.26)], BRASS, "iron", seed, 8).put(rot=(0, 0, math.pi / 2)).put((-0.36, 0.08, 0.24)))
+    return [scaled(q, s).put((x, y, z)) for q in out]
+
+
+def scaled(q, s):
+    q.p = q.p * s
+    return q
+
+
+def flags(x0, x1, z0, z1, seed):
+    """A floor of worn slabs, its rim uneven."""
+    r = np.random.default_rng(seed)
+    # Dark earth in the joints, not grass.
+    out = [flat([(x0 + 0.45, 0.03, z0 + 0.1), (x1 - 0.45, 0.03, z0 + 0.1), (x1 - 0.45, 0.03, z1 - 0.1), (x0 + 0.45, 0.03, z1 - 0.1)], "#6d6070", "plain", 6, 4, facing=(0, 1, 0))]
+    for i, z in enumerate(np.arange(z0, z1, 0.8)):
+        for a, b in zip(*(lambda c: (c, c[1:]))(cuts(r, x0 + r.uniform(-0.35, 0.35), x1 + r.uniform(-0.35, 0.35), 1.1))):
+            out.append(hewn(b - a - 0.05, 0.75, 0.16, pick(r, ["#9d93a3", "#a89da8", "#8f8798"]), seed + len(out), cut=0.05, rough=0.02).put(((a + b) / 2, -0.02 + r.uniform(0, 0.02), z + 0.4)))
+    return out
+
+
+def bellows(x, y, z, seed, rot=(0, 0, 0), s=1.0):
+    """Two boards with leather in folds between them, a nose of iron, a pole to pump with."""
+    out = []
+    for k, y0 in enumerate((0.0, 0.34)):
+        out.append(hewn(0.62, 0.07, 1.0, PLANK[k + 1], seed + k, "wood", cut=0.02, rough=0.008, taper=0.45).put(rot=(-math.pi / 2, 0, 0)).put((0, y0, 0), (0.0 if k == 0 else -0.16, 0, 0)))
+    for k in range(3):
+        out.append(hewn(0.5 - 0.03 * (k % 2), 0.1, 0.84, ["#7a4a3a", "#8a5644"][k % 2], seed + 4 + k, "leather", cut=0.03, rough=0.008, taper=0.4).put(rot=(-math.pi / 2, 0, 0)).put((0, 0.08 + 0.09 * k, 0.02)))
+    out.append(lathe([(0.08, 0), (0.05, 0.42), (0.0, 0.42)], IRON, "iron", seed, 8).put(rot=(-math.pi / 2, 0, 0)).put((0, 0.12, -0.46)))
+    out.append(log((0, 0.4, 0.45), (0, 0.62, 1.0), 0.06, 0.06, TIMBER[1], seed + 8, rough=0.006))
+    return [scaled(q, s).put(rot=rot).put((x, y, z)) for q in out]
+
+
+def tools(x0, x1, y, z, seed):
+    """Hammers and tongs on a rail, no two as long."""
+    out = [log((x0, y, z), (x1, y, z), 0.07, 0.07, TIMBER[2], seed, rough=0.006)]
+    for i, x in enumerate(np.linspace(x0 + 0.2, x1 - 0.2, max(3, int((x1 - x0) / 0.36)))):
+        long = (0.62, 0.5, 0.7, 0.44, 0.56)[(i + seed) % 5]
+        out.append(hewn(0.045, 0.045, long, PLANK[i % 4] if i % 2 == 0 else IRON, seed + i, "wood" if i % 2 == 0 else "iron", rough=0.004).put((x, y - 0.02 - long / 2, z + 0.06)))
+        if i % 2 == 0:
+            out.append(hewn(0.24, 0.12, 0.12, STEEL, seed + 6 + i, "iron", rough=0.004, cut=0.02).put((x, y - long, z + 0.06)))
+        else:
+            out += [log((x, y - long, z + 0.06), (x + s * 0.06, y - long - 0.22, z + 0.06), 0.035, 0.035, IRON, seed + 8 + s, "iron", rough=0.002) for s in (-1, 1)]
+    return out
+
+
+def hung(x, top, z, wide, long, color, seed, stripe=None):
+    """Linen over a rail or a line: sheets and shirts in the wind."""
+    def paint(u, v):
+        c = np.tile(linear(color), (len(u), 1))
+        if stripe is not None:
+            c[np.abs(v - 0.82) < 0.07] = linear(stripe)
+            c[np.abs(v - 0.62) < 0.03] = linear(stripe)
+        return c * (1 + 0.1 * np.sin(u * 9 + seed))[:, None]
+    return sheet(lambda u, v: (x + (u - 0.5) * wide * (1 - 0.05 * v), top - long * v + 0.03 * math.sin(u * 5 + seed), z + 0.07 + 0.07 * math.sin(u * 7 + v * 3 + seed) * v), color, 8, 10, "cloth", paint)
 
 
 def smiths_hall(seed=30000):
@@ -119,6 +184,18 @@ def smiths_hall(seed=30000):
         out += [f(q) for q in window(x, 5.9, 0.85, 1.2, seed + 104 + int(x), False, False)]
     for s in (-1, 1):
         out += [f(q) for q in banner(s * 2.62, 7.7, 0.35, 0.95, 3.0, SMITHS, seed + 114 + s)]
+    out += [f(q) for q in crest(0, 10.45, 0.12, 0.95, seed + 140)]
+    for s in (-1, 1):
+        out += [q.put((DOOR + s * 1.72, 0, P)) for q in wall_lamp(0, 2.3, Z, seed + 150 + s)]
+        # What the guild is proud of leans on the porch.
+        out += [f(q) for q in buckler((s * 2.1, 0.95, P + 0.42), 0.46, SMITHS if s < 0 else "#3f6f9c", seed + 154 + s, (-0.2, 0, 0))]
+    # Iron ties hold the old walls together.
+    for i, x in enumerate((DOOR - 3.2, DOOR + 3.05, -0.9)):
+        out += [log((x - 0.22, 4.28 - t * 0.22, Z + 0.1), (x + 0.22, 4.28 + t * 0.22, Z + 0.1), 0.09, 0.07, IRON, seed + 160 + i + t, "iron", rough=0.004) for t in (-1, 1)]
+    # A vane on the ridge: a hammer that turns with the wind.
+    out.append(log((1.2, RIDGE - 0.1, 0), (1.2, RIDGE + 1.7, 0), 0.07, 0.07, IRON, seed + 170, "iron", rough=0.002))
+    out.append(log((0.45, RIDGE + 1.25, 0), (1.9, RIDGE + 1.25, 0), 0.06, 0.06, BRASS, seed + 171, "iron", rough=0.002))
+    out.append(hewn(0.3, 0.1, 0.62, BRASS, seed + 172, "iron", cut=0.03, rough=0.003).put((0.42, RIDGE + 1.25, 0)))
     out += chimney(-3.4, -1.0, 2.5, 8.6, 16.4, seed + 120) + chimney(6.7, -0.6, 1.1, 11.0, 14.6, seed + 130)
     out += [leaves((X - 0.2 - 0.2 * (i % 2), 0.35 + i * 0.6, Z + 0.12), 0.42, 34, GREENS, seed + 95 + i) for i in range(6)]
     return out
@@ -138,6 +215,15 @@ def smiths_wing(seed=30500):
         out += [f(q) for q in window(x * 0.9, 3.9, 0.85, 1.25, seed + 58 + i, i == 0)]
         out += [f(q) for q in window(x * 0.42, 6.75, 0.7, 0.95, seed + 62 + i, i == 1, False)]
     out += wall_lamp(-1.15, 2.0, X, seed + 66)
+    out += [q.put((1.25, 0, X)) for q in sign(0, 2.75, 0, "#6e4a3c", [hewn(0.5, 0.05, 0.2, STEEL, seed + 80, "iron", cut=0.02, rough=0.003).put((0, 0.14, 0)), hewn(0.1, 0.05, 0.55, PLANK[2], seed + 81, "wood", cut=0.01, rough=0.003).put((0, -0.08, 0))], seed + 82)]
+    # A hoist under the gable brings what is heavy up to the loft.
+    out.append(f(log((0, 9.0, -0.3), (0, 9.05, 1.35), 0.2, 0.2, TIMBER[0], seed + 84, rough=0.02)))
+    out.append(f(lathe([(0.16, -0.05), (0.12, 0), (0.16, 0.05)], IRON, "iron", seed, 12).put(rot=(0, 0, math.pi / 2)).put((0, 8.78, 1.2))))
+    out.append(f(rope([(0.14, 8.8, 1.2), (0.15, 7.6, 1.22), (0.1, 6.65, 1.2)], 0.03, "#d4b47c", seed, 0.2, "wood", 14, 5)))
+    out += [q.put((0.1, 5.85, 1.2 + X)) for q in sack(0, 0, seed + 86, 0.95)]
+    out += barrel(-2.75, X + 0.55, seed + 88, 0.95) + barrel(2.5, X + 0.5, seed + 90, 0.8)
+    out += box_(2.95, 0, X + 1.15, 0.62, seed + 92, 0.3)
+    out += [leaves((-3.2 + 0.12 * (i % 2), 0.4 + i * 0.6, X + 0.1), 0.4 - 0.02 * i, 34, GREENS, seed + 95 + i) for i in range(5)]
     out += chimney(-1.7, -1.5, 1.0, 7.6, 12.0, seed + 70)
     return out
 
@@ -189,6 +275,18 @@ def smiths_forges(seed=31000):
         out += hearth(x, 1.1, seed + 100 * (i + 1)) + anvil(x + 0.5, Z + 1.3, seed + 60 + i)
         out += chimney(x, -0.6, 1.0, 4.0, 6.3, seed + 70 + 5 * i)
         out += barrel(x - 1.6, Z + 0.55, seed + 64 + i, 0.8, "#7fc4dd")
+        out += bellows(x + 1.5, 0.62, 1.35, seed + 110 + 9 * i, (0, 1.75, 0), 0.95)
+        out.append(hewn(0.34, 0.3, 0.6, TIMBER[i % 3], seed + 118 + i, "wood", cut=0.04).put((x + 1.6, 0.3, 1.4)))
+        # The work in hand still glows.
+        out.append(log((x + 0.35, 0.99, Z + 1.36), (x + 0.95, 0.99, Z + 1.18), 0.07, 0.05, "#ffb04e", seed + 130 + i, "glow", rough=0.004))
+        out += [lathe([(0.09, 0), (0.13, 0), (0.13, 0.03), (0.09, 0.03)], STEEL, "iron", seed, 9).put(rot=(math.pi / 2, 0, 0)).put((x - 0.65 + 0.3 * k, 0.55 - 0.05 * (k % 2), 1.79)) for k in range(4)]
+    for i, (a, b) in enumerate(((-6.2, -3.2), (-1.4, 1.5), (3.2, 6.2))):
+        out += tools(a, b, 2.92, Z + 0.12, seed + 140 + 20 * i)
+    # A bench with what is finished.
+    out += [log((-3.0, 0.82, Z - 0.35 + 0.28 * k), (-1.7, 0.82, Z - 0.35 + 0.28 * k), 0.26, 0.08, PLANK[k], seed + 200 + k, rough=0.008) for k in range(2)]
+    out += [log((x, 0, Z - 0.2), (x, 0.8, Z - 0.2), 0.12, 0.3, TIMBER[1], seed + 204, rough=0.01) for x in (-2.85, -1.85)]
+    out += helmets(-2.65, 0.88, Z - 0.2, 0) + helmets(-2.1, 0.88, Z - 0.2, 1)
+    out += flags(-X - 0.2, X + 0.2, -Z - 0.2, Z + 2.2, seed + 210)
     for i, x in enumerate((1.9, 2.25, 2.6)):
         out += blade((x, 0.05, Z + 0.35), 0.95, seed + 80 + i * 5, (-0.22, 0, 0.04 * (i - 1)))
     return out + buckler((-X + 0.2, 1.6, Z + 0.15), 0.42, SMITHS, seed + 95) + buckler((X - 0.2, 1.6, Z + 0.15), 0.42, "#3f6f9c", seed + 98)
@@ -222,7 +320,21 @@ def smiths_foundry(seed=31500):
     for i, x in enumerate((0.5, 1.7, 2.9)):
         out.append(hewn(0.95, 1.5, 0.5, PALE[i], seed + 510 + i, cut=0.06, rough=0.02).put((x, 0.25, 1.1)))
         out.append(flat([(x - 0.3, 0.52, 0.55), (x + 0.3, 0.52, 0.55), (x + 0.3, 0.52, 1.65), (x - 0.3, 0.52, 1.65)], "#ff9a3c" if i == 0 else "#7d7988", "glow" if i == 0 else "iron", facing=(0, 1, 0)))
-    return out + barrel(3.9, 2.9, seed + 520, 0.8, "#7fc4dd")
+    # A ladder up to the throat, where the ore goes in, and the bellows that keep it hot.
+    for s in (-1, 1):
+        out.append(log((F[0] - 1.35 + s * 0.24, 0, 2.05), (F[0] - 0.75 + s * 0.2, 4.7, 0.52), 0.08, 0.08, TIMBER[1], seed + 530 + s, rough=0.012))
+    out += [log((F[0] - 1.6 + 0.6 * k / 9, 0.35 + 0.48 * k, 1.96 - 0.152 * k), (F[0] - 1.08 + 0.6 * k / 9, 0.35 + 0.48 * k, 1.96 - 0.152 * k), 0.06, 0.06, PLANK[k % 4], seed + 534 + k, rough=0.004) for k in range(9)]
+    out += bellows(-0.35, 0.5, 0.5, seed + 550, (0, math.pi / 2, 0), 1.35)
+    out.append(hewn(0.5, 0.5, 0.5, TIMBER[0], seed + 556, "wood", cut=0.05).put((-0.2, 0.25, 0.5)))
+    # The ladle on its chain, and bars that have cooled.
+    out.append(rope([(1.7, 2.95, 1.7), (1.7, 2.2, 1.72), (1.7, 1.75, 1.7)], 0.035, IRON, seed, 0, "iron", 10, 5))
+    out.append(lathe([(0, 1.12), (0.24, 1.15), (0.3, 1.6), (0.25, 1.6), (0, 1.5)], IRON, "iron", seed, 12).put((1.7, 0, 1.7)))
+    out.append(lathe([(0.24, 1.52), (0, 1.54)], "#ffab4a", "glow", seed, 10).put((1.7, 0, 1.7)))
+    for row in range(3):
+        for i in range(5 - row):
+            out.append(hewn(0.2, 0.17, 1.1, ["#8a8694", "#a79a86"][(i + row) % 2], seed + 560 + row * 5 + i, "iron", cut=0.03, rough=0.006).put(rot=(math.pi / 2, 0, 0)).put((2.55 + i * 0.23 + row * 0.11, 0.18 + row * 0.18, 2.75)))
+    out += flags(-0.7, 4.5, -2.2, 2.4, seed + 580)
+    return out + barrel(4.35, 2.6, seed + 520, 0.8, "#7fc4dd")
 
 
 def smiths_lodging(seed=32000):
@@ -271,6 +383,19 @@ def smiths_lodging(seed=32000):
     out += [g(log((-HALF - 0.05, y, 0.0), (HALF + 0.05, y, 0.0), 0.24, 0.22, TIMBER[1], seed + 724 + i, rough=0.025, n=5)) for i, y in enumerate((3.2, 5.85))]
     for x, z, y1 in ((-1.4, -0.6, 14.2), (3.4, -0.9, 13.8), (7.4, -0.6, 13.9)):
         out += chimney(x, z, 0.9, 11.0, y1, seed + 740 + int(x))
+    # They live here: linen in the sun, blankets over the rails, flowers, a lamp for whoever comes home late.
+    for i, (x, y, w, h, c, st) in enumerate(((-0.75, 6.72, 1.0, 0.85, "#a8443f", "#f0dcae"), (2.2, 6.72, 0.9, 0.7, "#5b86a0", "#e9e2cf"), (7.6, 4.02, 1.05, 0.8, "#7d9a5c", "#f0dcae"), (1.0, 4.02, 0.85, 0.65, "#c98a4a", None))):
+        out += [f(q) for q in hung(x, y, deep + 0.05, w, h, c, seed + 800 + i, st)]
+    for i, (x, y) in enumerate(((5.0, 6.5), (4.2, 3.8), (2.3, 3.8))):
+        out += [f(q) for q in flower_box(x, y, deep + 0.2, 1.1, seed + 820 + 7 * i)]
+    out.append(f(rope([(posts[2], 7.75, deep), ((posts[2] + posts[3]) / 2, 7.62, deep), (posts[3], 7.75, deep)], 0.02, "#e8dcc0", seed, 0, "wood", 12, 4)))
+    for i, (x, w, c) in enumerate(((posts[2] + 0.55, 0.55, "#f4ecd8"), (posts[2] + 1.2, 0.5, "#d9c7e0"))):
+        out += [f(q) for q in hung(x, 7.66, deep - 0.05, w, 0.62, c, seed + 840 + i)]
+    for x, y in ((posts[1], 2.05), (posts[3], 4.75)):
+        out += [q.put((x, 0, deep + 0.05)) for q in wall_lamp(0, y, Z, seed + 850 + int(y))]
+    out += [q.put((posts[3] + 0.75, 0, deep)) for q in sign(0, 1.95, Z + 0.02, "#4f6f8f", [hewn(0.42, 0.05, 0.36, PLANK[2], seed + 860, "wood", cut=0.03, rough=0.004), hewn(0.46, 0.06, 0.07, IRON, seed + 861, "iron", rough=0.002), hewn(0.1, 0.07, 0.12, BRASS, seed + 862, "iron", rough=0.002).put((0, -0.02, 0.01))], seed + 863)]
+    out += [g(q) for s in (-1, 1) for q in flower_box(s * 1.75, 3.62, 0.2, 0.95, seed + 870 + s)]
+    out += [leaves((X + 0.05 - 0.15 * (i % 2), 0.4 + i * 0.62, Z + 0.16), 0.42 - 0.02 * i, 34, GREENS, seed + 880 + i, FLOWERS[:1] if i % 2 else ()) for i in range(8)]
     # What came in today.
     for i, (x, z, s) in enumerate(((7.9, 0.75, 0.75), (7.05, 0.85, 0.65))):
         out += box_(x, 0, Z + z, s, seed + 62 + i, 0.3 * i)
@@ -288,6 +413,9 @@ def quest_board(seed=33000):
         out.append(log((s * W, 0.45, 0.14), (s * W, 3.1, 0.14), 0.2, 0.2, TIMBER[0], seed + 3 + s, rough=0.025, n=4))
         out.append(log((s * W, 2.55, 0.2), (s * W, 2.98, 0.5), 0.13, 0.13, TIMBER[1], seed + 5 + s, rough=0.015))
     out.append(log((-W - 0.1, 0.6, 0.15), (W + 0.1, 0.6, 0.15), 0.16, 0.2, TIMBER[2], seed + 7, rough=0.02, n=5))
+    for s in (-1, 1):
+        out += lantern((s * (W + 0.26), 1.75, 0.42), seed + 30 + s, 0.8)
+        out.append(log((s * (W + 0.26), 2.42, 0.1), (s * (W + 0.26), 2.42, 0.46), 0.05, 0.05, IRON, seed + 32 + s, "iron", rough=0.002))
     out += roof(-W - 0.35, W + 0.35, (0.62, 3.02), (0.0, 3.4), RUST, seed + 8, 0.03, 0.36, 0.4)
     x = -1.68
     for col in range(8):
@@ -312,6 +440,12 @@ def great_anvil(seed=34000):
     out += [q.put(rot=(0, 0.3, 0)) for q in body]
     out.append(log((0.3, 1.95, 0.05), (1.25, 1.99, 0.6), 0.13, 0.13, PLANK[2], seed + 6, rough=0.008))
     out.append(hewn(0.34, 0.34, 0.62, IRON, seed + 7, "iron", rough=0.01).put((0.25, 2.05, 0.03), (math.pi / 2, 0.55, 0)))
+    # Whoever sets out leaves something here: flowers, candles, a horseshoe.
+    for i, (x, z, w) in enumerate(((-0.95, 0.95, 0.2), (-0.65, 1.12, 0.16), (0.75, 1.1, 0.2), (1.25, 0.6, 0.17), (-1.3, 0.3, 0.15))):
+        out.append(leaves((x, 0.44, z), w, 26, GREENS, seed + 20 + i, FLOWERS))
+    for i, (x, z, h) in enumerate(((-0.2, 1.1, 0.24), (0.05, 1.16, 0.16), (0.28, 1.08, 0.3))):
+        out.append(lathe([(0.07, 0), (0.065, h), (0, h)], "#f6ecd2", "plain", seed + i, 8).put((x, 0.34, z)))
+        out.append(lathe([(0.035, h), (0.03, h + 0.08), (0, h + 0.17)], "#ffc05a", "glow", seed + i, 6).put((x, 0.34, z)))
     return out
 
 
@@ -335,6 +469,56 @@ def ore(seed=35000):
     return out
 
 
+def lamp_post(seed=36000):
+    """Along the way through the court: a lamp on a post of iron with a foot of stone."""
+    out = [hewn(0.5, 0.5, 0.42, PALE[1], seed, cut=0.08, rough=0.015).put((0, 0.2, 0)), lathe([(0.1, 0.4), (0.06, 0.7), (0.05, 2.7), (0.08, 2.75), (0, 2.8)], IRON, "iron", seed, 9)]
+    out += [log((-0.02, 2.6, 0), (0.52, 2.78, 0), 0.05, 0.05, IRON, seed + 1, "iron", rough=0.002), log((0, 2.25, 0), (0.36, 2.7, 0), 0.04, 0.04, IRON, seed + 2, "iron", rough=0.002)]
+    return out + lantern((0.5, 2.1, 0), seed + 3, 0.95)
+
+
+def arms_rack(seed=36200):
+    """What the guild has made and sells: blades, axes and shields on a stand."""
+    out = [log((-1.5, y, 0), (1.5, y, 0), 0.1, 0.12, TIMBER[k], seed + k, rough=0.012, n=4) for k, y in enumerate((0.35, 1.15))]
+    for s in (-1, 1):
+        out += [log((s * 1.4, 0, 0.32), (s * 1.4, 1.5, -0.05), 0.12, 0.12, TIMBER[1], seed + 3 + s, rough=0.012), log((s * 1.4, 0, -0.5), (s * 1.4, 1.4, -0.05), 0.1, 0.1, TIMBER[2], seed + 6 + s, rough=0.012)]
+    for i, x in enumerate((-1.1, -0.78, -0.46)):
+        out += blade((x, 0.06, 0.34), 0.95 + 0.07 * (i % 2), seed + 10 + 5 * i, (-0.2, 0, 0.04 * (i - 1)))
+    for i, x in enumerate((-0.05, 0.3)):
+        out += [log((x, 0.05, 0.36), (x + 0.03, 1.75, 0.06), 0.06, 0.06, PLANK[i], seed + 30 + i, rough=0.006), hewn(0.42, 0.06, 0.34, STEEL, seed + 33 + i, "iron", cut=0.08, rough=0.004, taper=0.3).put((x + 0.17, 1.55, 0.1), (0, 0, math.pi / 2))]
+    return out + buckler((0.98, 0.72, 0.36), 0.46, SMITHS, seed + 40, (-0.2, 0, 0)) + buckler((0.72, 0.45, 0.55), 0.38, "#3f6f9c", seed + 44, (-0.3, 0.2, 0))
+
+
+def grindstone(seed=36400):
+    """A wheel of stone in a frame, a trough under it, a stool."""
+    out = [lathe([(0, -0.1), (0.56, -0.11), (0.58, 0), (0.56, 0.11), (0, 0.1)], PALE[2], "stone", seed, 20, 0.012).put(rot=(0, 0, math.pi / 2)).put((0, 0.95, 0))]
+    out += [log((s * 0.24, 0.95, 0), (s * 0.3, 0, z), 0.1, 0.1, TIMBER[(s + 1) // 2], seed + 2 + s, rough=0.01) for s in (-1, 1) for z in (-0.55, 0.55)]
+    out += [log((s * 0.27, 0.5, -0.35), (s * 0.27, 0.5, 0.35), 0.08, 0.1, TIMBER[2], seed + 6 + s) for s in (-1, 1)]
+    out += [log((-0.45, 0.95, 0), (0.55, 0.95, 0), 0.06, 0.06, IRON, seed + 8, "iron", rough=0.001), log((0.53, 0.95, 0), (0.53, 0.65, 0.12), 0.05, 0.05, IRON, seed + 9, "iron", rough=0.001)]
+    out.append(hewn(0.36, 0.95, 0.2, PLANK[1], seed + 10, "wood", cut=0.03).put((0, 0.3, 0)))
+    out += [lathe([(0, 0.5), (0.24, 0.5), (0.24, 0.42), (0, 0.42)], PLANK[2], "wood", seed, 10).put((0.1, 0, 1.15))] + [log((0.1 + math.cos(a) * 0.17, 0, 1.15 + math.sin(a) * 0.17), (0.1 + math.cos(a) * 0.1, 0.44, 1.15 + math.sin(a) * 0.1), 0.05, 0.05, TIMBER[1], seed + 12, rough=0.004) for a in (0.3, 2.4, 4.5)]
+    return out
+
+
+def ore_cart(seed=36600):
+    """A barrow full of ore, set down on its way to the furnace."""
+    r = np.random.default_rng(seed)
+    out = [hewn(0.95, 1.3, 0.09, PLANK[0], seed, "wood", cut=0.02).put((0, 0.55, 0))]
+    out += [hewn(0.08, 1.3, 0.42, PLANK[1 + (s > 0)], seed + 2 + s, "wood", cut=0.02).put((s * 0.5, 0.75, 0), (0, 0, -s * 0.16)) for s in (-1, 1)]
+    out += [hewn(1.0, 0.08, 0.42, PLANK[3], seed + 5 + s, "wood", cut=0.02).put((0, 0.75, s * 0.65)) for s in (-1, 1)]
+    out += [log((s * 0.42, 0.5, -0.9), (s * 0.5, 0.62, 1.55), 0.08, 0.08, TIMBER[1], seed + 8 + s, rough=0.01) for s in (-1, 1)] + [log((s * 0.45, 0, 0.6), (s * 0.45, 0.55, 0.55), 0.09, 0.09, TIMBER[0], seed + 11 + s, rough=0.01) for s in (-1, 1)]
+    out.append(lathe([(0, -0.07), (0.36, -0.07), (0.38, 0), (0.36, 0.07), (0, 0.07)], TIMBER[2], "wood", seed, 14).put(rot=(0, 0, math.pi / 2)).put((0, 0.37, -0.85)))
+    for i in range(20):
+        a, d, s = r.uniform(0, 6.28), math.sqrt(r.random()), r.uniform(0.2, 0.34)
+        out.append(hewn(s, s, s, pick(r, ORE), seed + 20 + i, cut=0.06, rough=0.03, n=1).put((math.cos(a) * d * 0.36, 0.86 + (1 - d) * 0.3, math.sin(a) * d * 0.5), tuple(r.uniform(0, 3, 3))))
+    return out
+
+
+def bushes(seed):
+    """At the foot of a wall: three clumps of different size, one in flower."""
+    r = np.random.default_rng(seed)
+    return [leaves((x, h * 0.55, r.uniform(-0.15, 0.15)), h, n, GREENS, seed + i, FLOWERS[i % 2 :: 2] if i == 1 else ()) for i, (x, h, n) in enumerate(((-0.75, 0.55, 60), (0.15, 0.42, 60), (0.85, 0.62, 70)))]
+
+
 THINGS = {
     "smiths-hall": smiths_hall,
     "smiths-wing": smiths_wing,
@@ -344,6 +528,12 @@ THINGS = {
     "quest-board": quest_board,
     "great-anvil": great_anvil,
     "ore": ore,
+    "lamp-post": lamp_post,
+    "arms-rack": arms_rack,
+    "grindstone": grindstone,
+    "ore-cart": ore_cart,
+    "bushes-a": lambda: bushes(36800),
+    "bushes-b": lambda: bushes(36900),
 }
 
 if __name__ == "__main__":

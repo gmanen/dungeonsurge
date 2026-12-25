@@ -150,6 +150,21 @@ const FLAMES: Readonly<
     { at: [-2.95, 1.35, 0.75], size: 1.15, reach: 5.2 },
     { at: [-2.55, 1.3, 0.85], size: 0.75, reach: 0 },
   ],
+  // A flame over each hearth; one light for all of them, for few are painted at a time.
+  "smiths-forges": [-4.6, 0, 4.6].map((x) => ({
+    at: [x, 0.95, 1.15] as const,
+    size: 0.8,
+    reach: x ? 0 : 7.5,
+  })),
+  "smiths-foundry": [
+    { at: [-2.7, 0.7, 1.9], size: 0, reach: 5 },
+    { at: [-2.7, 5.2, 0], size: 0.9, reach: 0 },
+  ],
+  "smiths-hall": [0.1, 6.5].map((x) => ({
+    at: [x, 1.95, 6.4] as const,
+    size: 0.6,
+    reach: 0,
+  })),
   inn: [
     { at: [-1.15, 2, 3.4], size: 0, reach: 3.6 },
     { at: [1.15, 2, 3.4], size: 0, reach: 3.6 },
@@ -317,6 +332,14 @@ export function buildTown(
   ground.receiveShadow = true;
   group.add(ground);
 
+  /** What burns at a thing that stands here. */
+  const kindle = (id: string, at: Vector3, turned: Quaternion): void => {
+    for (const flame of FLAMES[id] ?? []) {
+      const p = new Vector3(...flame.at).applyQuaternion(turned).add(at);
+      const [x, z] = townToScene([p.x, -p.z]);
+      flames.push({ ...flame, at: [x, p.y, z] });
+    }
+  };
   const roofs: Roof[] = [];
   const put = (
     id: string,
@@ -356,12 +379,7 @@ export function buildTown(
       whole.add(mesh);
     }
     group.add(whole);
-    const turned = new Quaternion().setFromAxisAngle(UP, angle);
-    for (const flame of FLAMES[id] ?? []) {
-      const p = new Vector3(...flame.at).applyQuaternion(turned).add(at);
-      const [x, z] = townToScene([p.x, -p.z]);
-      flames.push({ ...flame, at: [x, p.y, z] });
-    }
+    kindle(id, at, new Quaternion().setFromAxisAngle(UP, angle));
   };
   put(town.entrance.model, town.entrance.at);
   for (const { id, at, turn } of town.buildings) put(id, at, turn);
@@ -372,7 +390,9 @@ export function buildTown(
   const kinds = new Map<string, { model: string; places: Matrix4[] }>();
   for (const { model, at, turn } of town.background) {
     const angle = new Quaternion().setFromAxisAngle(UP, (turn * Math.PI) / 180);
-    const place = new Matrix4().compose(new Vector3(at[0], 0, -at[1]), angle, ONE);
+    const middle = new Vector3(at[0], 0, -at[1]);
+    kindle(model, middle, angle);
+    const place = new Matrix4().compose(middle, angle, ONE);
     const key = [model, ...at.map((v) => Math.floor(v / CELL))].join();
     const kind = kinds.get(key) ?? { model, places: [] };
     kind.places.push(place);
