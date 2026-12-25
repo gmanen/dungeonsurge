@@ -437,6 +437,10 @@ It is a fixed plan, not a generated one.
   `leather` keep a white shirt. Who stands
   is worked out once and then only breathes (`scene/bystander.ts`): cheap. A stroller costs as much as
   one of the party, so keep those few; on the weakest machines they stand too.
+- **Leaves** (`leaves` in `town.py`) are round clumps grown into each other, each of one green, with drawn
+  leaves lying on them. Loose flat leaves alone look like cut paper.
+- **Plaster, cloth and tiles show the brush** (`strokes` in `scene/daylight.ts`): a few broad marks. The
+  grain of stone looks like a rash on them.
 - **Paving is drawn, not built** (`paved` in `scene/daylight.ts`).
 - **Houses behind the square** (`background`) are few models drawn many times. Nobody reaches them.
 - **The way down.** `entrance.model` is `gatehouse` or `entrance` (an open court). Both have a real

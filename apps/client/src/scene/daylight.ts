@@ -138,8 +138,9 @@ const TONES = /* glsl */ `
   dsLight += uSun * 0.09 * (1.0 - smoothstep(0.0, 2.6, vWorld.y)) * (1.0 - max(0.0, dsUp));
   // A face that looks straight at the sun is a little brighter than one it grazes.
   dsLight = mix(dsLight, uSun * (0.86 + 0.16 * smoothstep(0.45, 0.75, dsTold)), dsSunny);
-  // Light that turns to shade glows for a moment in a colour of its own.
-  float dsTurned = dsReached * (1.0 - dsReached) * 4.0 * step(0.16, dsTold);
+  // Light that turns to shade glows for a moment in a colour of its own: on the ground and on walls. On a roof it looks like a halo.
+  float dsRoof = smoothstep(0.2, 0.35, dsUp) * smoothstep(1.0, 1.4, vWorld.y);
+  float dsTurned = dsReached * (1.0 - dsReached) * 4.0 * step(0.16, dsTold) * (1.0 - dsRoof);
   dsLight += uEdge * 0.4 * smoothstep(0.25, 0.9, dsTurned) * (1.0 - 0.6 * dsSunny);
   // Below the ground it gets cold, step by step.
   float dsDown = smoothstep(0.1, -2.9, vWorld.y + dsBrush * 4.0);
@@ -160,20 +161,42 @@ const TONES = /* glsl */ `
   float dsInk = smoothstep(9.0, 26.0, dsTurn);
   dsInk = max(dsInk, smoothstep(0.88, 0.95, 1.0 - abs(dsSide.z)));
   dsLight *= mix(vec3(1.0), mix(vec3(0.42, 0.3, 0.38), vec3(0.62, 0.45, 0.42), dsSunny), dsInk * uInk);
-  vec3 outgoingLight = diffuseColor.rgb * dsLight + totalEmissiveRadiance;`;
+  vec3 dsPaint = diffuseColor.rgb;
+  // Violet shade on coloured tiles would come out as pure blue: up there the tiles lose some of their colour with the light. Leaves (without ink) keep theirs.
+  float dsGrey = mix(dot(dsPaint, vec3(0.21, 0.72, 0.07)), max(dsPaint.r, max(dsPaint.g, dsPaint.b)), 0.35);
+  float dsPale = 0.55 * (1.0 - dsSunny) * smoothstep(1.4, 2.4, vWorld.y) * step(0.01, uInk);
+  dsPaint = mix(dsPaint, vec3(1.08, 0.98, 0.84) * dsGrey, dsPale);
+  vec3 outgoingLight = dsPaint * dsLight + totalEmissiveRadiance;`;
+
+/** A few broad strokes of the brush, and a slow change of tone, for what would else be one flat colour. */
+const STROKES = /* glsl */ `
+varying vec2 vBrush;
+float dsStrokes(vec2 at) {
+  float slow = sin(at.x * 1.3 + sin(at.y * 1.7) * 1.2) * sin(at.y * 1.1 + sin(at.x * 0.9) * 1.4);
+  vec2 cell = floor(at * vec2(1.25, 2.1));
+  vec2 in_ = fract(at * vec2(1.25, 2.1)) - 0.5;
+  vec3 dice = fract(sin(vec3(dot(cell, vec2(12.99, 78.23)), dot(cell, vec2(39.35, 11.14)), dot(cell, vec2(73.16, 52.24)))) * 43758.55);
+  in_ -= (dice.xy - 0.5) * 0.3;
+  in_.y += in_.x * (dice.z - 0.5) * 0.5 + sin(at.x * 9.0 + dice.x * 6.0) * 0.03;
+  float reach = 0.16 + 0.14 * dice.y;
+  float stroke = 1.0 - smoothstep(0.75, 1.0, length(in_ / vec2(reach, 0.09 * (1.0 + 0.3 * sin(at.x * 14.0)))));
+  return 0.92 + slow * 0.05 + stroke * step(0.4, dice.z) * (dice.x > 0.4 ? -0.13 : 0.08);
+}
+`;
 
 const swap = (text: string, from: string, to: string): string => {
   if (!text.includes(from)) throw new Error(`three.js changed its shaders: see daylight.ts`);
   return text.replace(from, to);
 };
 
-/** Lights a surface this way. `ink`: how strong its drawn lines are; `sight`: it opens for those behind it. To be done before `lay` (surfaces.ts). */
+/** Lights a surface this way. `ink`: how strong its drawn lines are; `strokes`: it shows the brush, and this much of its uv is one scene unit; `sight`: it opens for those behind it. To be done before `lay` (surfaces.ts). */
 export function sunlit(
   material: MeshLambertMaterial,
   light: Daylight,
   lamps: IUniform<Vector4[]>,
   ink = 1,
   sight: InSight | null = null,
+  strokes = 0,
 ): MeshLambertMaterial {
   material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
     Object.assign(shader.uniforms, light, { uLamps: lamps, uInk: { value: ink } });
@@ -195,16 +218,28 @@ export function sunlit(
       "vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;",
       TONES,
     );
+    if (strokes > 0) {
+      shader.vertexShader = swap(
+        swap(shader.vertexShader, "#include <common>", "#include <common>\nvarying vec2 vBrush;"),
+        "#include <begin_vertex>",
+        `#include <begin_vertex>\nvBrush = uv / ${strokes.toFixed(2)};`,
+      );
+      shader.fragmentShader = swap(
+        swap(shader.fragmentShader, "#include <common>", `#include <common>\n${STROKES}`),
+        "#include <color_fragment>",
+        "#include <color_fragment>\ndiffuseColor.rgb *= dsStrokes(vBrush);",
+      );
+    }
     if (!sight) return;
     Object.assign(shader.uniforms, { uPeople: sight.people, uEye: sight.eye });
     shader.fragmentShader = swap(
       swap(shader.fragmentShader, "void main() {", `${HOLE}\n${OPEN}`),
-      "vec3 outgoingLight = diffuseColor.rgb * dsLight",
+      "vec3 outgoingLight = dsPaint * dsLight",
       // A drawn line round the hole.
-      "dsLight *= mix(0.3, 1.0, smoothstep(1.03, 1.07, dsOpen));\n  vec3 outgoingLight = diffuseColor.rgb * dsLight",
+      "dsLight *= mix(0.3, 1.0, smoothstep(1.03, 1.07, dsOpen));\n  vec3 outgoingLight = dsPaint * dsLight",
     );
   };
-  material.customProgramCacheKey = () => (sight ? "ds-town open" : "ds-town");
+  material.customProgramCacheKey = () => `ds-town${sight ? " open" : ""}${strokes}`;
   return material;
 }
 
