@@ -1012,3 +1012,10 @@ What breaks a plain surface, and still tells a story, in this order: folds press
 
 - **The plainest person needs a shape, not a pattern.** Shade got a mantle of two layers over one shoulder, in the same greys.
 - **Paint on a shield is old paint.** The bright second colour of a person shouts there like a warning; `paint` in `scene/models/soldier.ts` gives a duller one.
+
+## Stances, folds, and drawing a weapon
+
+- A stance is data: `"stance"` beside `"who"` in `presets.json` and `companions.json`, one of the names in `scene/stances.ts`. Nobody in a ready-made party shares one (`test/stances.test.ts`). It sets the resting pose, the arm that carries the torch, and the walking hands. Clothes that stand out need an entry in `ROUND`, or the hands sink into them.
+- Deep folds start at the belt, few and uneven, and the hem follows them (`tools/kit/pleats.py`). Long skirts need `soft=0.11` in `drops`, or they crumple when the knee lifts. Cloth that lies over a hanging arm is weighted with `cloth_over`, not to the arm itself.
+- Side locks end in a few long points (`points(least=, long=)`); many small tips flicker and look torn.
+- Drawing and putting away (`scene/reach.ts`): the hand reaches the weapon, only then does the weapon change its place, and what is left of the way it glides. A hilt over the shoulder is reached with a raised elbow, a shield or bow behind the side. A blow that begins meanwhile puts the weapon in the hand in the same frame.

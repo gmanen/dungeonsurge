@@ -24,6 +24,7 @@ import {
   type BufferGeometry,
   Object3D,
 } from "three";
+import { REACH, RETURN, begin, bringHand, hold, over, turnBack, type Change } from "./reach.ts";
 import type { FigureSpec } from "./appearance.ts";
 import {
   ACTIVITIES,
@@ -394,6 +395,8 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     group: Group;
     /** Where it is in the hand, while somebody who fell has let go of it. */
     home: { at: Vector3; turn: Quaternion } | null;
+    /** Where it still is while it glides from one place to the other, and how it lies when it is there. */
+    glide: { from: Matrix4; at: Vector3; turn: Quaternion } | null;
     hand: "R" | "L";
     stow: "belt" | "back";
     shield: boolean;
@@ -432,6 +435,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     held.push({
       group,
       home: null,
+      glide: null,
       hand,
       stow: info.stow,
       shield: info.style === undefined && hand === "L" && !info.floats,
@@ -452,62 +456,158 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   let swung = false;
   let gone = false;
 
-  /** Weapons in hand, or at the belt and on the back. */
   /** Those drawn on their own wear coats and skirts that stand out from the leg. */
   const skirted = !!who;
   const manner = mannerOf(who, stance);
   /** What a hand rests on at the belt, and how far it presses it down. */
   const leant = restsOnHilt(manner) ? held.findIndex((h) => h.stow === "belt" && !h.floats) : -1;
   let press = 0;
+  /** Lays a thing as it is held or worn, and says on which bone; it stays where it is. */
+  function place(thing: (typeof held)[number], i: number, on: boolean, low: boolean) {
+    const { group, hand, stow, shield: isShield, floats, hangs, headUp, slung } = thing;
+    const isBow = group === bowstring?.group;
+    const loops = !on && (isBow || (headUp && !slung)) ? bone("bow") : undefined;
+    const ring = !on && floats ? bone("orb") : loops;
+    const at = ring ?? bone(on ? `hand${hand}` : stow);
+    group.position.set(0, 0, 0);
+    group.rotation.set(0, 0, 0);
+    if (on && floats) group.position.set(hand === "L" ? -0.15 : 0.15, -0.06 - (rig.grip ?? 0), 0);
+    else if (on) group.position.y = (isShield ? 0.02 : -0.02) - (rig.grip ?? 0);
+    else if (stow === "belt") {
+      if (!ring) hangAtHip(group, low, i, skirted, i === leant ? press : 0);
+    } else if (loops) lieInLoops(group, loops.position, bone("bowfoot")?.position, low, headUp);
+    else if (isShield) {
+      // Upright, its face to the back.
+      group.rotation.set(Math.PI / 2, Math.PI, 0);
+      group.position.set(0, low ? 0.08 : hangs, -0.03 - i * 0.04);
+    } else if (slung) {
+      // Its head rests on a loop behind the right shoulder, the handle down to the left; it turns in that loop.
+      const tilt = low ? 1.25 : 0.6;
+      group.rotation.set(-Math.PI / 2, -tilt, 0, "ZXY");
+      group.position.set(
+        slung * Math.sin(tilt) - 0.06,
+        0.01 - slung * Math.cos(tilt),
+        -0.04 - i * 0.04,
+      );
+    } else if (headUp) {
+      // Across the back, its head over the right shoulder; flatter behind somebody who sits.
+      group.rotation.set(-Math.PI / 2, low ? -1.1 : -0.5, 0, "ZXY");
+      group.position.set(0, 0.02, -0.04 - i * 0.04);
+    } else {
+      // Across the back, handle over the right shoulder.
+      // A bow hangs a little lower, its tip clear of a hat's brim. Of somebody who sits they lie flatter, off the
+      // floor; a sword turns in the sleeve that holds it, a hand below its guard.
+      const bow = isBow && skirted;
+      const flat = low && skirted;
+      group.rotation.set(Math.PI / 2, flat ? 1.05 : 0.6, 0, "ZXY");
+      if (bow) group.position.set(0, low ? 0.04 : -0.07, -0.04 - i * 0.04);
+      else group.position.set(flat ? -0.154 : 0, flat ? -0.002 : 0.05, -0.04 - i * 0.04);
+    }
+    return at;
+  }
   function arm(on: boolean, low: boolean): void {
     if (armed === on && swung === low) return;
     armed = on;
     swung = low;
     held.forEach((thing, i) => {
-      const { group, hand, stow, shield: isShield, floats, sheath, hangs, headUp, slung } = thing;
-      thing.home = null;
-      const isBow = group === bowstring?.group;
-      const loops = !on && (isBow || (headUp && !slung)) ? bone("bow") : undefined;
-      const ring = !on && floats ? bone("orb") : loops;
-      const at = ring ?? bone(on ? `hand${hand}` : stow);
-      group.position.set(0, 0, 0);
-      group.rotation.set(0, 0, 0);
-      if (on && floats) group.position.set(hand === "L" ? -0.15 : 0.15, -0.06 - (rig.grip ?? 0), 0);
-      else if (on) group.position.y = (isShield ? 0.02 : -0.02) - (rig.grip ?? 0);
-      else if (stow === "belt") {
-        if (!ring) hangAtHip(group, low, i, skirted, i === leant ? press : 0);
-      } else if (loops) lieInLoops(group, loops.position, bone("bowfoot")?.position, low, headUp);
-      else if (isShield) {
-        // Upright, its face to the back.
-        group.rotation.set(Math.PI / 2, Math.PI, 0);
-        group.position.set(0, low ? 0.08 : hangs, -0.03 - i * 0.04);
-      } else if (slung) {
-        // Its head rests on a loop behind the right shoulder, the handle down to the left; it turns in that loop.
-        const tilt = low ? 1.25 : 0.6;
-        group.rotation.set(-Math.PI / 2, -tilt, 0, "ZXY");
-        group.position.set(
-          slung * Math.sin(tilt) - 0.06,
-          0.01 - slung * Math.cos(tilt),
-          -0.04 - i * 0.04,
-        );
-      } else if (headUp) {
-        // Across the back, its head over the right shoulder; flatter behind somebody who sits.
-        group.rotation.set(-Math.PI / 2, low ? -1.1 : -0.5, 0, "ZXY");
-        group.position.set(0, 0.02, -0.04 - i * 0.04);
-      } else {
-        // Across the back, handle over the right shoulder.
-        // A bow hangs a little lower, its tip clear of a hat's brim. Of somebody who sits they lie flatter, off the
-        // floor; a sword turns in the sleeve that holds it, a hand below its guard.
-        const bow = isBow && skirted;
-        const flat = low && skirted;
-        group.rotation.set(Math.PI / 2, flat ? 1.05 : 0.6, 0, "ZXY");
-        if (bow) group.position.set(0, low ? 0.04 : -0.07, -0.04 - i * 0.04);
-        else group.position.set(flat ? -0.154 : 0, flat ? -0.002 : 0.05, -0.04 - i * 0.04);
-      }
-      at?.add(group);
+      const { group, sheath } = thing;
+      thing.home = thing.glide = null;
+      place(thing, i, on, low)?.add(group);
       if (!sheath) return;
       hangAtHip(sheath, low, i, skirted, i === leant ? press : 0);
       bone("belt")?.add(sheath);
+    });
+  }
+
+  /** The weapon on its way between belt and hand. */
+  let change: Change | null = null;
+  /** `now`: there is no time for it, or nobody to see it. */
+  function drawOrStow(
+    on: boolean,
+    low: boolean,
+    now: boolean,
+    hurry: boolean,
+    seconds: number,
+  ): void {
+    if (now || armed === null || low || swung) {
+      change = null;
+      arm(on, low);
+      return;
+    }
+    if (change) change = turnBack(change, on);
+    else if (armed !== on) change = begin(on);
+    if (!change) return;
+    change.t += seconds;
+    if (change.since !== null) change.since += seconds;
+    if (hurry) change.hurried = true;
+    if (armed !== on && (hurry || change.t >= REACH)) {
+      change.since ??= (1 - hold(change)) * (hurry ? 0.05 : RETURN);
+      swap(on);
+    }
+    if (over(change)) {
+      for (const thing of held) settle(thing);
+      change = null;
+    }
+  }
+  /** Changes their places; they glide from where they were. */
+  function swap(on: boolean): void {
+    root.updateWorldMatrix(true, true);
+    const were = held.map(({ group }) => group.matrixWorld.clone());
+    arm(on, false);
+    held.forEach((thing, i) => {
+      const { group } = thing;
+      const was = were[i];
+      if (!was || !group.parent) return;
+      const from = group.parent.matrixWorld.clone().invert().multiply(was);
+      thing.glide = { from, at: group.position.clone(), turn: group.quaternion.clone() };
+    });
+  }
+  function settle({ group, glide }: (typeof held)[number]): void {
+    if (!glide) return;
+    group.position.copy(glide.at);
+    group.quaternion.copy(glide.turn);
+  }
+  /** After the pose: the hands go to what they draw or put away. */
+  function reachForIt(): void {
+    if (!change) return;
+    const k = hold(change);
+    root.updateWorldMatrix(true, true);
+    held.forEach((thing, i) => {
+      const { group, hand, floats, glide } = thing;
+      const [upper, fore, wrist] = [bone(`arm${hand}`), bone(`fore${hand}`), bone(`hand${hand}`)];
+      if (glide) settle(thing);
+      if (!floats && upper && fore && wrist) {
+        for (const b of [upper, fore, wrist]) if (!posed.has(b)) posed.set(b, b.quaternion.clone());
+        // Where the hand would be if it held the weapon as it is worn.
+        const at = group.position.clone();
+        const turn = group.quaternion.clone();
+        const worn = place(thing, i, false, false);
+        group.updateMatrix();
+        const to = worn ? worn.matrixWorld.clone().multiply(group.matrix) : new Matrix4();
+        place(thing, i, true, false);
+        group.updateMatrix();
+        to.multiply(group.matrix.clone().invert());
+        group.position.copy(at);
+        group.quaternion.copy(turn);
+        // Nobody reaches the middle of their own back: for a shield or a bow the hand goes behind the side, for a long
+        // hilt over the shoulder.
+        const near = thing.stow === "belt" && worn === bone("belt");
+        const side = thing.shield || group === bowstring?.group;
+        if (!near) {
+          const out = side ? (hand === "L" ? 0.1 : -0.1) : 0;
+          to.makeTranslation(out, 0, side ? -0.16 : -0.1).premultiply(
+            local.copy(root.matrixWorld).setPosition(upper.getWorldPosition(spot)),
+          );
+          to.elements[13] += (side ? -0.28 : 0.17) * spec.scale;
+        }
+        if (worn) bringHand([upper, fore, wrist], to, k, near, near || side ? -0.12 : 0.3);
+      }
+      if (glide && change?.since != null) {
+        const left = Math.max(0, 1 - change.since / (RETURN * 0.7));
+        glide.from.decompose(spot, turn, size);
+        group.position.lerp(spot, left * left);
+        group.quaternion.slerp(turn, left * left);
+      }
     });
   }
 
@@ -515,7 +615,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   let hilt: Motion["hilt"];
   let sought: Rig | null = null;
   function hiltAt(): Motion["hilt"] {
-    if (armed || swung) return hilt;
+    if (armed || swung || change) return hilt;
     if (sought === rig) return hilt;
     sought = rig;
     hilt = undefined;
@@ -581,7 +681,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   function levelShot(group: Group, k: number): void {
     const [near, far, wrist] = [bone("armR"), bone("armL"), bone("handL")];
     if (!near || !far || !wrist) return;
-    for (const b of [near, far, wrist]) posed.set(b, b.quaternion.clone());
+    for (const b of [near, far, wrist]) if (!posed.has(b)) posed.set(b, b.quaternion.clone());
     root.updateWorldMatrix(true, true);
     inverse.copy(root.matrixWorld).invert();
     root.getWorldQuaternion(facing);
@@ -770,6 +870,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         frame = measure(rig, rig.rest ?? body.rest);
         const on = armed;
         armed = null;
+        change = null;
         if (on !== null) arm(on, swung);
         first.root.removeFromParent();
         first.root.traverse((o) => {
@@ -929,7 +1030,13 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       // First the torch, then the rest.
       const needs: Busy = laying ? { low: stoop } : wants;
       const drawn = needs.drawn === true && held.length > 0;
-      arm(state.guard || torch === null || drawn, needs.low === true);
+      drawOrStow(
+        state.guard || torch === null || drawn,
+        needs.low === true,
+        fresh || drawn || state.down || !who || held.length === 0,
+        !!state.windup || !!gesture,
+        seconds,
+      );
 
       const pose = body.pose({
         time,
@@ -969,8 +1076,8 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       const rate = rising > 0 && !laying ? Math.min(pose.rate, 7) : pose.rate;
       const k = fresh ? 1 : 1 - Math.exp(-rate * seconds);
       const leans = held[leant];
-      if (leans && !armed && !swung) {
-        const to = pose.open && pace < 0.15 && !gesture && !doing && !laying ? 1 : 0;
+      if (leans && !armed && !swung && change?.since == null) {
+        const to = !change && pose.open && pace < 0.15 && !gesture && !doing && !laying ? 1 : 0;
         const was = press;
         press = Math.abs(to - press) < 0.002 ? to : press + (to - press) * k;
         if (press !== was) {
@@ -1003,13 +1110,14 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       const lies = fall ? layAcross(fall.how, angle, CAMERA_AWAY) * laid(fall.how, fall.t) : 0;
       roll += (lies - roll) * (fresh || fall ? 1 : Math.min(1, seconds * 8));
       root.rotation.y = Math.PI / 2 - angle - roll;
+      reachForIt();
       if (bowstring && !state.down) {
         const drawn = state.windup && armed ? Math.min(1, state.windup.t / 0.35) : 0;
         aimed += (drawn - aimed) * (fresh ? 1 : Math.min(1, seconds * (drawn > aimed ? 14 : 8)));
         if (aimed > 0.01) levelShot(bowstring.group, aimed);
       }
       for (const side of ["R", "L"] as const) {
-        const full = held.some((h) => armed && h.hand === side && !h.floats);
+        const full = held.some((h) => (armed || change) && h.hand === side && !h.floats);
         const busy = full || (both && armed) || (torch?.parent && grounded < 1 && side === "R");
         const over = armed && side === "L" && orb;
         const rests = pace < 0.15 && !gesture && !doing ? pose.open?.[side] : undefined;
@@ -1034,7 +1142,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       dropped = state.down && fall ? laid(fall.how, fall.t) : Math.max(0, dropped - seconds * 4);
       for (const thing of held) {
         const { group } = thing;
-        if (!armed || thing.floats) continue;
+        if (!armed || thing.floats || change) continue;
         if (thing.home) {
           group.position.copy(thing.home.at);
           group.quaternion.copy(thing.home.turn);
@@ -1058,7 +1166,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
           t > 0.06,
         );
       }
-      carryTorch(!state.guard && !state.free);
+      carryTorch(!state.guard && !state.free && !change);
       carryTrinket(state.guard || state.down ? undefined : needs.holds, seconds);
 
       // The eyes of the dead go out.
