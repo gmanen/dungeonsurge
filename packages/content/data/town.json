@@ -94,10 +94,10 @@
     "afternoon": {
       "sun": "#ffdfa8",
       "sunLight": 1.62,
-      "shade": "#a294cf",
-      "sky": "#b5b4e6",
+      "shade": "#a798c4",
+      "sky": "#bab2d0",
       "shadeLight": 1.0,
-      "deep": "#7484c4",
+      "deep": "#8d88b4",
       "lamp": "#ffb060",
       "lampLight": 0.9,
       "figures": {
@@ -629,6 +629,207 @@
       "model": "laundry",
       "at": [-17, 18.5],
       "turn": 20
+    }
+  ],
+  "folk": [
+    {
+      "id": "smith",
+      "at": [-12.6, -2.4],
+      "turn": 30,
+      "doing": "fold-arms",
+      "hair": "spiky",
+      "face": "stern",
+      "wears": "leather",
+      "colors": {
+        "skin": "#c98e64",
+        "hair": "#3a2a22",
+        "eyes": "#6a5030",
+        "main": "#a84a34",
+        "trim": "#d9b26a",
+        "legs": "#6a5648",
+        "boots": "#5f4433"
+      }
+    },
+    {
+      "id": "grocer",
+      "at": [-5.0, -10.1],
+      "turn": 20,
+      "hair": "bob",
+      "face": "bright",
+      "wears": "cloth",
+      "colors": {
+        "skin": "#f0c49c",
+        "hair": "#a8552c",
+        "eyes": "#4a8a4a",
+        "main": "#6f9a4c",
+        "trim": "#f3e2b4",
+        "legs": "#7d5a3c",
+        "boots": "#5f4433"
+      }
+    },
+    {
+      "id": "clerk",
+      "at": [3.7, -18.4],
+      "turn": 178,
+      "hair": "tousled",
+      "face": "calm",
+      "wears": "cloth",
+      "colors": {
+        "skin": "#e8b48c",
+        "hair": "#8a8c94",
+        "eyes": "#3f78c8",
+        "main": "#3f5f9c",
+        "trim": "#e6bf5a",
+        "legs": "#5c5a68",
+        "boots": "#5f4433"
+      }
+    },
+    {
+      "id": "water-carrier",
+      "at": [-1.7, -14.9],
+      "turn": -120,
+      "hair": "ponytail",
+      "face": "bright",
+      "wears": "plain",
+      "colors": {
+        "skin": "#e8b48c",
+        "hair": "#5c3a22",
+        "eyes": "#8a5a2a",
+        "main": "#c86a4a",
+        "trim": "#f6ead0",
+        "legs": "#5f7a9a",
+        "boots": "#5f4433"
+      }
+    },
+    {
+      "id": "shopper",
+      "at": [-7.2, -18.3],
+      "turn": 194,
+      "hair": "flowing",
+      "face": "calm",
+      "wears": "cloth",
+      "colors": {
+        "skin": "#f4d2b8",
+        "hair": "#d8b45c",
+        "eyes": "#3f78c8",
+        "main": "#a8688f",
+        "trim": "#f0dcae",
+        "legs": "#6d5a50",
+        "boots": "#5f4433"
+      }
+    },
+    {
+      "id": "neighbour",
+      "at": [-0.6, -18.6],
+      "turn": 85,
+      "hair": "tousled",
+      "face": "bright",
+      "wears": "cloth",
+      "colors": {
+        "skin": "#c98e64",
+        "hair": "#2c2a33",
+        "eyes": "#8a5a2a",
+        "main": "#d29a42",
+        "trim": "#7a4b34",
+        "legs": "#6a6f52",
+        "boots": "#5f4433"
+      }
+    },
+    {
+      "id": "gossip",
+      "at": [0.9, -18.5],
+      "turn": -88,
+      "hair": "bob",
+      "face": "bright",
+      "wears": "cloth",
+      "colors": {
+        "skin": "#e8b48c",
+        "hair": "#7a3c26",
+        "eyes": "#3f7a4a",
+        "main": "#4f8f8c",
+        "trim": "#f4e6c6",
+        "legs": "#7a5a44",
+        "boots": "#5f4433"
+      }
+    },
+    {
+      "id": "innkeeper",
+      "at": [-8.8, 11.6],
+      "turn": 8,
+      "doing": "fold-arms",
+      "hair": "spiky",
+      "face": "bright",
+      "wears": "plain",
+      "colors": {
+        "skin": "#f0c49c",
+        "hair": "#8a5a34",
+        "eyes": "#6a5030",
+        "main": "#a84a3c",
+        "trim": "#f3e6cc",
+        "legs": "#9a5a3c",
+        "boots": "#5f4433"
+      }
+    },
+    {
+      "id": "brewer",
+      "at": [12.6, 11.2],
+      "turn": -30,
+      "hair": "flowing",
+      "face": "stern",
+      "wears": "cloth",
+      "colors": {
+        "skin": "#8c5a3c",
+        "hair": "#e0dcd4",
+        "eyes": "#8a4ac0",
+        "main": "#7862b0",
+        "trim": "#cfe07a",
+        "legs": "#5a5668",
+        "boots": "#5f4433"
+      },
+      "doing": "stretch"
+    },
+    {
+      "id": "porter",
+      "at": [-12.4, -7.3],
+      "turn": 90,
+      "way": [
+        [-3.8, -7.4],
+        [4.4, -7.2],
+        [12.2, -6.4]
+      ],
+      "hair": "tousled",
+      "face": "calm",
+      "wears": "leather",
+      "colors": {
+        "skin": "#e8b48c",
+        "hair": "#6a4a2c",
+        "eyes": "#4a8a4a",
+        "main": "#5a7a9a",
+        "trim": "#c9b27a",
+        "legs": "#86774e",
+        "boots": "#5f4433"
+      }
+    },
+    {
+      "id": "stroller",
+      "at": [-3.4, 10.3],
+      "turn": 90,
+      "way": [
+        [3, 11],
+        [11, 10.9]
+      ],
+      "hair": "ponytail",
+      "face": "calm",
+      "wears": "cloth",
+      "colors": {
+        "skin": "#f4d2b8",
+        "hair": "#a8442c",
+        "eyes": "#3f7a4a",
+        "main": "#c25a48",
+        "trim": "#f4e6c6",
+        "legs": "#6e6048",
+        "boots": "#5f4433"
+      }
     }
   ]
 }

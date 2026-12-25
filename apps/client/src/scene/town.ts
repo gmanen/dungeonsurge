@@ -15,14 +15,15 @@ import {
   MeshBasicMaterial,
   MeshLambertMaterial,
   Quaternion,
+  Raycaster,
   Vector3,
+  Vector4,
   type IUniform,
   type Material,
-  type Vector4,
 } from "three";
 import type { Town, TownLight } from "@dungeonsurge/content";
-import { daylight, paved, sunlit } from "./daylight.ts";
-import { YAW } from "./iso.ts";
+import { daylight, IN_SIGHT, opened, paved, sunlit, type InSight } from "./daylight.ts";
+import { ELEVATION, YAW } from "./iso.ts";
 import { fetchWorn, type WornParts } from "./models/worn.ts";
 import { scatter } from "./shapes.ts";
 import { Standing } from "./standing.ts";
@@ -75,8 +76,16 @@ export interface TownFlame {
 export interface TownPlace {
   readonly group: Standing;
   readonly flames: readonly TownFlame[];
+  /** Where the party stands (scene units), each frame: what hides them opens. */
+  show(at: ReadonlyArray<readonly [number, number, number]>, seconds: number): void;
   dispose(): void;
 }
+
+/** Too low to hide anybody: they stay whole. */
+const LOW: ReadonlySet<string> = new Set(["cart", "stack", "bench", "planter"]);
+
+/** Seconds until a house has opened for somebody behind it. */
+const OPENING = 0.25;
 
 /** Where things burn, in a model's own directions. */
 const FLAMES: Readonly<
@@ -93,10 +102,9 @@ const FLAMES: Readonly<
     ).map(([x, z]) => ({ at: [x, 2.55, z] as const, size: 0, reach: 4.2 })),
   ],
   gatehouse: [
-    { at: [-1.78, 0.85, 0.4], size: 0, reach: 4.2 },
-    { at: [1.78, 0.85, 0.4], size: 0, reach: 4.2 },
-    { at: [-1.76, -1.05, -3.7], size: 0, reach: 3.6 },
-    { at: [1.76, -1.05, -3.7], size: 0, reach: 3.6 },
+    // One for each pair of lanterns: few lamps are painted at a time, and this place needs its own.
+    { at: [0, 1.1, 0.6], size: 0, reach: 5 },
+    { at: [0, -0.9, -2.9], size: 0, reach: 5.5 },
   ],
   smithy: [
     { at: [-2.95, 1.35, 0.75], size: 1.15, reach: 5.2 },
@@ -174,10 +182,19 @@ export function buildTown(
   lamps: IUniform<Vector4[]>,
 ): TownPlace {
   const day = daylight(light);
-  const lit = (ink = 1, more = {}) =>
-    sunlit(new MeshLambertMaterial({ vertexColors: true, ...more }), day, lamps, ink);
-  const laid = (kind: SurfaceKind, depth = 0, ink = 1) =>
-    lay(lit(ink), surfaces.reliefs[kind], surfaces.deep, { depth });
+  const people = Array.from({ length: IN_SIGHT }, () => new Vector4());
+  const eye = new Vector3(0, Math.sin(ELEVATION), Math.cos(ELEVATION)).applyAxisAngle(UP, -YAW);
+  const sight: InSight = { people: { value: people }, eye: { value: eye } };
+  const lit = (ink = 1, more = {}, opens = true) =>
+    sunlit(
+      new MeshLambertMaterial({ vertexColors: true, ...more }),
+      day,
+      lamps,
+      ink,
+      opens ? sight : null,
+    );
+  const laid = (kind: SurfaceKind, depth = 0, ink = 1, opens = true) =>
+    lay(lit(ink, {}, opens), surfaces.reliefs[kind], surfaces.deep, { depth });
   const materials: Record<string, Material> = {
     stone: laid("rock"),
     wood: laid("timber"),
@@ -188,11 +205,15 @@ export function buildTown(
     tile: laid("grain", 0, 0.8),
     plain: lit(),
     leaf: lit(0, { side: DoubleSide }),
-    glow: new MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
+    // Of a tree only the leaves open: its bed and trunk hide next to nothing.
+    "tree stone": laid("rock", 0, 1, false),
+    "tree wood": laid("timber", 0, 1, false),
+    "tree plain": lit(1, {}, false),
+    glow: opened(new MeshBasicMaterial({ vertexColors: true, toneMapped: false }), sight),
   };
   // A wall lets no sun through from either side.
   for (const material of Object.values(materials)) material.shadowSide = DoubleSide;
-  const floor = paved(laid("grain"), HOLE);
+  const floor = paved(laid("grain", 0, 1, false), HOLE);
   const group = new Standing();
   group.rotation.y = -YAW;
   const flames: TownFlame[] = [];
@@ -208,10 +229,14 @@ export function buildTown(
     const at = new Vector3(right, 0, -away);
     const angle = (turn * Math.PI) / 180;
     const whole = new Group();
+    whole.name = id;
     whole.position.copy(at);
     whole.rotation.y = angle;
     for (const [matter, geometry] of parts) {
-      const mesh = new Mesh(geometry, materials[matter] ?? materials.plain);
+      const mesh = new Mesh(
+        geometry,
+        materials[`${id} ${matter}`] ?? materials[matter] ?? materials.plain,
+      );
       mesh.receiveShadow = matter !== "glow";
       mesh.castShadow = matter !== "glow";
       whole.add(mesh);
@@ -246,9 +271,30 @@ export function buildTown(
       group.add(mesh);
     }
 
+  const standing = group.children.filter((child) => child !== ground && !LOW.has(child.name));
+  const ray = new Raycaster();
+  const hidden: boolean[] = new Array<boolean>(IN_SIGHT * 2).fill(false);
+  let looked = 0;
+
   return {
     group,
     flames,
+    show(at, seconds) {
+      // One look a frame, at one of them: from the hip, then from the head.
+      looked = (looked + 1) % (IN_SIGHT * 2);
+      const who = at[looked >> 1];
+      if (who) {
+        ray.set(new Vector3(who[0], who[1] + (looked % 2 ? 1.8 : 0.9), who[2]), eye);
+        hidden[looked] = ray.intersectObjects(standing, true).length > 0;
+      }
+      people.forEach((person, i) => {
+        const place = at[i];
+        const wanted = place && (hidden[i * 2] || hidden[i * 2 + 1]) ? 1 : 0;
+        const step = seconds / OPENING;
+        person.w += Math.max(-step, Math.min(step, wanted - person.w));
+        if (place) person.set(place[0], place[1] + 1, place[2], person.w);
+      });
+    },
     dispose() {
       group.removeFromParent();
       // The models are kept for the next visit.

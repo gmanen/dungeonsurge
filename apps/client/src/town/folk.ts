@@ -1,0 +1,83 @@
+/** The people of the town: most stand at their work, a few walk there and back. Pure: no three.js, no page. */
+import type { Town, TownFolk } from "@dungeonsurge/content";
+import type { PersonSpec } from "../scene/appearance.ts";
+import type { Spot } from "./walk.ts";
+
+export interface Passer {
+  readonly id: string;
+  readonly at: Spot;
+  readonly facing: Spot;
+  /** Which place of its way comes next, in which direction it goes through them, and how long it still rests. */
+  readonly next: number;
+  readonly step: 1 | -1;
+  readonly rest: number;
+}
+
+const PACE = 1.5;
+/** Seconds at either end. */
+const REST = 5;
+/** It waits for whoever is this near before it. */
+const ROOM = 1.5;
+
+export function gatherFolk(town: Town): Passer[] {
+  return town.folk.map(({ id, at, turn }, i) => {
+    const a = (turn * Math.PI) / 180;
+    // They do not all set out at once.
+    return {
+      id,
+      at,
+      facing: [Math.sin(a), -Math.cos(a)],
+      next: 1,
+      step: 1,
+      rest: (i * 1.7) % REST,
+    };
+  });
+}
+
+export function moveFolk(
+  town: Town,
+  folk: readonly Passer[],
+  party: ReadonlyArray<{ at: Spot }>,
+  seconds: number,
+): Passer[] {
+  return folk.map((who) => {
+    const { at: home, way } = town.folk.find((f) => f.id === who.id) ?? {};
+    if (!home || !way) return who;
+    if (who.rest > 0) return { ...who, rest: who.rest - seconds };
+    const places: Spot[] = [home, ...way];
+    const goal = places[who.next]!;
+    const [dx, dy] = [goal[0] - who.at[0], goal[1] - who.at[1]];
+    const left = Math.hypot(dx, dy);
+    if (left < 0.05) {
+      const on = who.next + who.step;
+      return places[on]
+        ? { ...who, next: on }
+        : { ...who, step: who.step === 1 ? -1 : 1, next: who.next - who.step, rest: REST };
+    }
+    const facing: Spot = [dx / left, dy / left];
+    const inTheWay = party.some(({ at }) => {
+      const [x, y] = [at[0] - who.at[0], at[1] - who.at[1]];
+      return Math.hypot(x, y) < ROOM && x * facing[0] + y * facing[1] > 0;
+    });
+    if (inTheWay) return { ...who, facing };
+    const far = Math.min(left, PACE * seconds);
+    return { ...who, facing, at: [who.at[0] + facing[0] * far, who.at[1] + facing[1] * far] };
+  });
+}
+
+/** The town with its people in it, as things nobody walks through. */
+export const peopled = (town: Town, folk: readonly Passer[]): Town => ({
+  ...town,
+  props: [...town.props, ...folk.map(({ at }) => ({ model: "someone", at, turn: 0 }))],
+});
+
+export function folkFigure({ hair, face, wears, colors }: TownFolk): PersonSpec {
+  return {
+    body: "human",
+    scale: 1,
+    skin: colors.skin,
+    colors: { main: colors.main, trim: colors.trim },
+    gear: [],
+    parts: { hair, face, ears: "round", armor: wears, fine: false, colors },
+  };
+}

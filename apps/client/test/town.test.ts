@@ -1,6 +1,7 @@
 import { loadTown, type Town } from "@dungeonsurge/content";
 import { describe, expect, it } from "vitest";
 import { sceneToTown, townToScene } from "../src/scene/town.ts";
+import { gatherFolk, moveFolk, peopled } from "../src/town/folk.ts";
 import {
   atDoor,
   before,
@@ -79,6 +80,70 @@ describe("walking in the town", () => {
     const front: Spot = [smithy.at[0] + Math.sin(a) * 4.5, smithy.at[1] - Math.cos(a) * 4.5];
     expect(before(plan, built, front)?.id).toBe("smithy");
     expect(before(plan, built, plan.start)).toBeNull();
+  });
+  it("wherever one is sent, one stands in the square and not in a house", () => {
+    const all = new Set([
+      ...[...plan.buildings, ...plan.stalls].map((b) => b.id),
+      ...plan.background.map((b) => b.model),
+      "gatehouse",
+    ]);
+    for (let x = -30; x <= 30; x += 1.5)
+      for (let y = -30; y <= 30; y += 1.5) {
+        // Walking on from there leads nowhere else: it is a place to stand.
+        let at = clear(plan, all, [x, y]);
+        for (let i = 0; i < 12; i++) at = clear(plan, all, at);
+        const again = clear(plan, all, at);
+        expect(Math.hypot(again[0] - at[0], again[1] - at[1]), `${x}, ${y}`).toBeLessThan(0.05);
+      }
+    // The far corners, where the party once was lost to sight.
+    for (const side of [-1, 1]) {
+      const [x, y] = clear(plan, all, [side * 22, 18]);
+      expect(Math.abs(x)).toBeLessThan(18);
+      expect(y).toBeLessThan(14.5);
+    }
+  });
+  it("one gets to the front of every house and stall", () => {
+    const places = [...plan.buildings, ...plan.stalls];
+    const all = new Set(places.map((b) => b.id));
+    for (const { id, at, turn } of places) {
+      const a = (turn * Math.PI) / 180;
+      const off = plan.stalls.some((s) => s.id === id) ? 2.6 : 4;
+      const front = clear(plan, all, [at[0] + Math.sin(a) * off, at[1] - Math.cos(a) * off]);
+      expect(before(plan, all, front)?.id).toBe(id);
+    }
+  });
+  it("the people of the town stand and walk where there is room", () => {
+    const all = new Set([...plan.buildings, ...plan.stalls].map((b) => b.id));
+    let folk = gatherFolk(plan);
+    const been = new Set<string>();
+    for (let t = 0; t < 90; t += 0.1) {
+      folk = moveFolk(plan, folk, [], 0.1);
+      for (const { id, at } of folk) {
+        const free = clear(plan, all, at);
+        expect(Math.hypot(free[0] - at[0], free[1] - at[1]), `${id} at ${at.join()}`).toBeLessThan(
+          0.4,
+        );
+        const end = plan.folk.find((f) => f.id === id)?.way?.at(-1);
+        if (end && Math.hypot(end[0] - at[0], end[1] - at[1]) < 0.1) been.add(id);
+      }
+    }
+    expect([...been].sort()).toEqual(plan.folk.flatMap((f) => (f.way ? [f.id] : [])).sort());
+  });
+  it("one who walks waits for the party, and the party walks round whoever stands", () => {
+    const porter = plan.folk.find((f) => f.way)!;
+    const before = gatherFolk(plan).map((f) => ({ ...f, rest: 0 }));
+    const next = porter.way![0]!;
+    const far = Math.hypot(next[0] - porter.at[0], next[1] - porter.at[1]);
+    const near: Spot = [
+      porter.at[0] + (next[0] - porter.at[0]) / far,
+      porter.at[1] + (next[1] - porter.at[1]) / far,
+    ];
+    const at = (folk: typeof before) => folk.find((f) => f.id === porter.id)!.at;
+    expect(at(moveFolk(plan, before, [{ at: near }], 0.1))).toEqual(porter.at);
+    expect(at(moveFolk(plan, before, [], 0.1))).not.toEqual(porter.at);
+    const smith = plan.folk[0]!.at;
+    const [x, y] = clear(peopled(plan, before), built, [smith[0] + 0.1, smith[1]]);
+    expect(Math.hypot(x - smith[0], y - smith[1])).toBeGreaterThan(0.6);
   });
   it("those who follow neither stand in each other nor stay behind", () => {
     const now = go(plan, party([10, -14]), [-1, 0], null, 3);

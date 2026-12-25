@@ -7,7 +7,9 @@
 import {
   Color,
   type IUniform,
+  type MeshBasicMaterial,
   type MeshLambertMaterial,
+  type Vector3,
   type Vector4,
   type WebGLProgramParametersWithUniforms,
 } from "three";
@@ -31,6 +33,62 @@ export function daylight(light: TownLight): Daylight {
 }
 
 const LAMPS = 6;
+
+/** Those a house must not hide: where they are, how far it is open for them (0 to 1), and the way to the eye. */
+export interface InSight {
+  people: IUniform<Vector4[]>;
+  eye: IUniform<Vector3>;
+}
+export const IN_SIGHT = 4;
+
+/** A round hole in what stands between them and the eye. Low things stay: they hide nobody. */
+const HOLE = /* glsl */ `
+uniform vec4 uPeople[${IN_SIGHT}];
+uniform vec3 uEye;
+float dsHole() {
+  float hole = 9.0;
+  if (vWorld.y < 0.1) return hole;
+  for (int i = 0; i < ${IN_SIGHT}; i++) {
+    vec4 dsWho = uPeople[i];
+    if (dsWho.w <= 0.01) continue;
+    vec3 dsFrom = vWorld - dsWho.xyz;
+    float dsAlong = dot(dsFrom, uEye);
+    if (dsAlong > 0.15) hole = min(hole, length(dsFrom - uEye * dsAlong) / (1.6 * dsWho.w));
+  }
+  return hole + sin(vWorld.x * 5.0 + vWorld.y * 3.0) * 0.012 + sin(vWorld.z * 6.0 - vWorld.y * 4.0) * 0.012;
+}
+`;
+const OPEN = /* glsl */ `void main() {
+  float dsOpen = dsHole();
+  if (dsOpen < 1.0) discard;`;
+
+const PLACED = /* glsl */ `#include <project_vertex>
+      {
+        vec4 dsPlaced = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          dsPlaced = instanceMatrix * dsPlaced;
+        #endif
+        vWorld = (modelMatrix * dsPlaced).xyz;
+      }`;
+
+/** What shines by itself opens like the wall it is in. */
+export function opened(material: MeshBasicMaterial, sight: InSight): MeshBasicMaterial {
+  material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
+    Object.assign(shader.uniforms, { uPeople: sight.people, uEye: sight.eye });
+    shader.vertexShader = swap(
+      swap(shader.vertexShader, "#include <common>", "#include <common>\nvarying vec3 vWorld;"),
+      "#include <project_vertex>",
+      PLACED,
+    );
+    shader.fragmentShader = swap(
+      shader.fragmentShader,
+      "void main() {",
+      `varying vec3 vWorld;\n${HOLE}\n${OPEN}`,
+    );
+  };
+  material.customProgramCacheKey = () => "ds-town-glow";
+  return material;
+}
 
 const PARS = /* glsl */ `
 varying vec3 vViewPosition;
@@ -109,27 +167,20 @@ const swap = (text: string, from: string, to: string): string => {
   return text.replace(from, to);
 };
 
-/** Lights a surface this way. `ink`: how strong its drawn lines are. To be done before `lay` (surfaces.ts). */
+/** Lights a surface this way. `ink`: how strong its drawn lines are; `sight`: it opens for those behind it. To be done before `lay` (surfaces.ts). */
 export function sunlit(
   material: MeshLambertMaterial,
   light: Daylight,
   lamps: IUniform<Vector4[]>,
   ink = 1,
+  sight: InSight | null = null,
 ): MeshLambertMaterial {
   material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
     Object.assign(shader.uniforms, light, { uLamps: lamps, uInk: { value: ink } });
     shader.vertexShader = swap(
       swap(shader.vertexShader, "#include <common>", "#include <common>\nvarying vec3 vWorld;"),
       "#include <project_vertex>",
-      /* glsl */ `#include <project_vertex>
-      {
-        vec4 dsPlaced = vec4(transformed, 1.0);
-        #ifdef USE_INSTANCING
-          dsPlaced = instanceMatrix * dsPlaced;
-        #endif
-        vWorld = (modelMatrix * dsPlaced).xyz;
-
-      }`,
+      PLACED,
     );
     shader.fragmentShader = swap(
       swap(
@@ -144,8 +195,16 @@ export function sunlit(
       "vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;",
       TONES,
     );
+    if (!sight) return;
+    Object.assign(shader.uniforms, { uPeople: sight.people, uEye: sight.eye });
+    shader.fragmentShader = swap(
+      swap(shader.fragmentShader, "void main() {", `${HOLE}\n${OPEN}`),
+      "vec3 outgoingLight = diffuseColor.rgb * dsLight",
+      // A drawn line round the hole.
+      "dsLight *= mix(0.3, 1.0, smoothstep(1.03, 1.07, dsOpen));\n  vec3 outgoingLight = diffuseColor.rgb * dsLight",
+    );
   };
-  material.customProgramCacheKey = () => "ds-town";
+  material.customProgramCacheKey = () => (sight ? "ds-town open" : "ds-town");
   return material;
 }
 

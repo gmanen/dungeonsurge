@@ -24,6 +24,10 @@ describe("the town's plan", () => {
   it("refuses a light that is not there", () => {
     expect(changed((t) => (t.light = "midnight")).success).toBe(false);
   });
+  it("refuses the same person twice, and one who does what nobody can", () => {
+    expect(changed((t) => t.folk.push(t.folk[0]!)).success).toBe(false);
+    expect(changed((t) => (t.folk[0]!.doing = "juggle" as never)).success).toBe(false);
+  });
   it("refuses the same building twice, also as a stall", () => {
     expect(changed((t) => t.buildings.push(t.buildings[0]!)).success).toBe(false);
     expect(changed((t) => (t.stalls[0]!.id = t.buildings[0]!.id)).success).toBe(false);
