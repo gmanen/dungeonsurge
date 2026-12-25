@@ -645,13 +645,13 @@
       "doing": "fold-arms",
       "hair": "spiky",
       "face": "stern",
-      "wears": "cloth",
+      "wears": "town:apron",
       "colors": {
         "skin": "#c98e64",
         "hair": "#3a2a22",
         "eyes": "#6a5030",
         "main": "#7c5a48",
-        "trim": "#d08a3c",
+        "trim": "#8a5f3e",
         "legs": "#564a4a",
         "boots": "#5f4433"
       }
@@ -662,7 +662,7 @@
       "turn": 20,
       "hair": "bob",
       "face": "bright",
-      "wears": "cloth",
+      "wears": "town:housework",
       "colors": {
         "skin": "#f0c49c",
         "hair": "#a8552c",
@@ -696,7 +696,7 @@
       "turn": -120,
       "hair": "ponytail",
       "face": "bright",
-      "wears": "cloth",
+      "wears": "town:skirt",
       "colors": {
         "skin": "#e8b48c",
         "hair": "#5c3a22",
@@ -713,7 +713,7 @@
       "turn": 194,
       "hair": "flowing",
       "face": "calm",
-      "wears": "cloth",
+      "wears": "town:skirt",
       "colors": {
         "skin": "#f4d2b8",
         "hair": "#d8b45c",
@@ -730,7 +730,7 @@
       "turn": 85,
       "hair": "tousled",
       "face": "bright",
-      "wears": "cloth",
+      "wears": "town:shirt",
       "colors": {
         "skin": "#c98e64",
         "hair": "#2c2a33",
@@ -747,7 +747,7 @@
       "turn": -88,
       "hair": "bob",
       "face": "bright",
-      "wears": "cloth",
+      "wears": "town:skirt",
       "colors": {
         "skin": "#e8b48c",
         "hair": "#7a3c26",
@@ -765,7 +765,7 @@
       "doing": "fold-arms",
       "hair": "spiky",
       "face": "bright",
-      "wears": "cloth",
+      "wears": "town:apron",
       "colors": {
         "skin": "#f0c49c",
         "hair": "#8a5a34",
@@ -782,13 +782,13 @@
       "turn": -30,
       "hair": "flowing",
       "face": "stern",
-      "wears": "cloth",
+      "wears": "town:housework",
       "colors": {
         "skin": "#8c5a3c",
         "hair": "#e0dcd4",
         "eyes": "#8a4ac0",
         "main": "#7862b0",
-        "trim": "#cfe07a",
+        "trim": "#c9bf9c",
         "legs": "#5a5668",
         "boots": "#5f4433"
       },
@@ -805,7 +805,7 @@
       ],
       "hair": "tousled",
       "face": "calm",
-      "wears": "leather",
+      "wears": "town:shirt",
       "colors": {
         "skin": "#e8b48c",
         "hair": "#6a4a2c",
@@ -826,7 +826,7 @@
       ],
       "hair": "ponytail",
       "face": "calm",
-      "wears": "cloth",
+      "wears": "town:skirt",
       "colors": {
         "skin": "#f4d2b8",
         "hair": "#a8442c",
