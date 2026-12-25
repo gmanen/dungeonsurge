@@ -1,4 +1,4 @@
-import { loadTown, type Town } from "@dungeonsurge/content";
+import { loadCity, loadTown, type Town } from "@dungeonsurge/content";
 import { describe, expect, it } from "vitest";
 import { sceneToTown, townToScene } from "../src/scene/town.ts";
 import {
@@ -204,6 +204,63 @@ describe("walking in the town", () => {
     expect(Math.hypot(now[0]!.at[0] - now[3]!.at[0], now[0]!.at[1] - now[3]!.at[1])).toBeLessThan(
       7,
     );
+  });
+});
+
+describe("walking in the city of guilds", () => {
+  const city = loadCity();
+  const all = new Set(
+    [...city.buildings, ...city.stalls]
+      .map((b) => b.id)
+      .concat(city.background.map((b) => b.model)),
+  );
+  const settle = (at: Spot): Spot => {
+    for (let i = 0; i < 12; i++) at = clear(city, all, at);
+    return at;
+  };
+
+  it("one enters the dungeon from the door, on level ground, and from nowhere else", () => {
+    let now: Walker[] = [{ at: city.start, facing: [0, 1] }];
+    for (let t = 0; t < 6; t += 1 / 30) now = walk(city, all, now, [0, 1], null, 1 / 30);
+    expect(atDoor(city, now[0]!.at)).toBe(true);
+    expect(heightAt(city, now[0]!.at)).toBe(0);
+    expect(atDoor(city, city.start)).toBe(false);
+    expect(atDoor(city, [9, -1.5])).toBe(false);
+  });
+  it("nobody gets into the mountain or through a column", () => {
+    for (let x = -90; x <= 90; x += 1.5)
+      for (let y = -12; y <= 12; y += 1.5) {
+        const [u, v] = settle([x, y]);
+        expect(v, `${x}, ${y}`).toBeLessThan(Math.abs(u) <= 11.1 ? -0.9 : -2.8);
+        for (const c of [4.35, 7.7, 11])
+          expect(Math.hypot(Math.abs(u) - c, v + (c < 5 ? 3.5 : 2.9))).toBeGreaterThan(1.3);
+      }
+  });
+  it("the way from the square through each guild's gate is free", () => {
+    const gates = city.background.filter((b) => b.model === "guild-gate");
+    expect(gates).toHaveLength(6);
+    for (const { at } of gates) {
+      const far = Math.hypot(...at);
+      const on = (r: number): Spot => [(at[0] / far) * r, (at[1] / far) * r];
+      let now: Walker[] = [{ at: on(24), facing: [0, 1] }];
+      for (let t = 0; t < 9; t += 1 / 30) now = walk(city, all, now, null, on(far + 5), 1 / 30);
+      expect(Math.hypot(...now[0]!.at), at.join()).toBeGreaterThan(far + 4);
+    }
+  });
+  it("wherever one is sent, one stands inside the wall, on a place to stand", () => {
+    for (let x = -100; x <= 100; x += 3)
+      for (let y = -100; y <= 6; y += 3) {
+        const at = settle([x, y]);
+        const again = clear(city, all, at);
+        expect(Math.hypot(again[0] - at[0], again[1] - at[1]), `${x}, ${y}`).toBeLessThan(0.05);
+        expect(Math.hypot(...at)).toBeLessThan(95.5);
+      }
+  });
+  it("its people and the party's first place have room", () => {
+    for (const { id, at } of [...city.folk, { id: "start", at: city.start }]) {
+      const free = clear(city, all, at);
+      expect(Math.hypot(free[0] - at[0], free[1] - at[1]), id).toBeLessThan(0.4);
+    }
   });
 });
 

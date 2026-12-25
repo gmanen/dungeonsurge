@@ -9,18 +9,20 @@ import {
   type IUniform,
   type MeshBasicMaterial,
   type MeshLambertMaterial,
-  type Vector3,
+  type Texture,
+  Vector3,
   type Vector4,
   type WebGLProgramParametersWithUniforms,
 } from "three";
-import type { TownLight } from "@dungeonsurge/content";
+import type { Town, TownLight } from "@dungeonsurge/content";
 import { YAW } from "./iso.ts";
 
 type Tone = "uEdge" | "uSun" | "uShade" | "uSky" | "uBelow" | "uGlow" | "uHaze";
 export type Daylight = Readonly<Record<Tone, IUniform<Color>>> &
-  Readonly<Record<"uColour" | "uHazy", IUniform<number>>>;
+  Readonly<Record<"uColour" | "uHazy", IUniform<number>>> & { readonly uAir: IUniform<Vector3> };
 
-export function daylight(light: TownLight): Daylight {
+/** `air`: where the haze begins and ends; `round`: as far from the entrance on all sides. */
+export function daylight(light: TownLight, air: Town["air"], round: boolean): Daylight {
   const of = (color: string, strong: number) => ({
     value: new Color(color).multiplyScalar(strong),
   });
@@ -34,6 +36,7 @@ export function daylight(light: TownLight): Daylight {
     uHaze: of(light.haze, 1),
     uColour: { value: light.colour },
     uHazy: { value: light.hazy },
+    uAir: { value: new Vector3(air.from, air.to, round ? 1 : 0) },
   };
 }
 
@@ -43,11 +46,12 @@ const LAMPS = 6;
 const HAZE = /* glsl */ `
 uniform vec3 uHaze;
 uniform float uHazy;
+uniform vec3 uAir;
 vec3 dsHaze(vec3 color) {
   float right = vWorld.x * ${Math.cos(YAW).toFixed(4)} + vWorld.z * ${Math.sin(YAW).toFixed(4)};
   float away = vWorld.x * ${Math.sin(YAW).toFixed(4)} - vWorld.z * ${Math.cos(YAW).toFixed(4)};
-  float far = length(vec2(max(abs(right) - 8.0, 0.0) * 0.8, max(away, 0.0)));
-  return mix(color, uHaze, uHazy * smoothstep(19.0, 36.0, far));
+  float far = uAir.z > 0.5 ? length(vec2(right, away)) : length(vec2(max(abs(right) - 8.0, 0.0) * 0.8, max(away, 0.0)));
+  return mix(color, uHaze, uHazy * smoothstep(uAir.x, uAir.y, far));
 }
 `;
 
@@ -95,7 +99,7 @@ const PLACED = /* glsl */ `#include <project_vertex>
 export function opened(
   material: MeshBasicMaterial,
   sight: InSight,
-  { uHaze, uHazy }: Daylight,
+  { uHaze, uHazy, uAir }: Daylight,
 ): MeshBasicMaterial {
   material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
     Object.assign(shader.uniforms, {
@@ -104,6 +108,7 @@ export function opened(
       uLow: sight.low,
       uHaze,
       uHazy,
+      uAir,
     });
     shader.vertexShader = swap(
       swap(shader.vertexShader, "#include <common>", "#include <common>\nvarying vec3 vWorld;"),
@@ -295,21 +300,63 @@ export function sunlit(
  * towards the sun and a dark one away from it; grass grows in some joints.
  * To be done after `sunlit` and `lay`.
  */
-export function paved(material: MeshLambertMaterial, radius: number): MeshLambertMaterial {
+export function paved(
+  material: MeshLambertMaterial,
+  radius: number,
+  lawns: Lawns | null = null,
+): MeshLambertMaterial {
   const { onBeforeCompile } = material;
   const key = material.customProgramCacheKey;
   material.onBeforeCompile = (shader, renderer) => {
     onBeforeCompile.call(material, shader, renderer);
     shader.uniforms.uRound = { value: radius };
+    if (lawns)
+      Object.assign(shader.uniforms, {
+        uLawns: { value: lawns.map },
+        uLawnsWide: { value: lawns.wide },
+      });
     shader.fragmentShader = swap(
-      swap(shader.fragmentShader, "void main() {", `${STONES}\nvoid main() {`),
+      swap(shader.fragmentShader, "void main() {", `${STONES}${lawns ? GRASS : ""}\nvoid main() {`),
       "#include <color_fragment>",
-      "#include <color_fragment>\n  diffuseColor.rgb *= dsPaving(vWorld.xz);",
+      `#include <color_fragment>\n  ${lawns ? "diffuseColor.rgb = dsGrown(vWorld.xz, diffuseColor.rgb);" : "diffuseColor.rgb *= dsPaving(vWorld.xz);"}`,
     );
   };
-  material.customProgramCacheKey = () => `${key.call(material)} paved`;
+  material.customProgramCacheKey = () => `${key.call(material)} paved${lawns ? " green" : ""}`;
   return material;
 }
+
+/** Where grass grows: a picture of the ground in the scene's directions, `wide` to either side. */
+export interface Lawns {
+  readonly map: Texture;
+  readonly wide: number;
+}
+
+/** Grass over the paving, its edge ragged, with tufts and paler patches. */
+const GRASS = /* glsl */ `
+uniform sampler2D uLawns;
+uniform float uLawnsWide;
+vec3 dsGrown(vec2 p, vec3 ground) {
+  float grown = texture2D(uLawns, p / (2.0 * uLawnsWide) + 0.5).r;
+  float rag = 0.06 * dsWave(p * 1.7) + 0.05 * dsWave(p.yx * 4.3 + 2.0);
+  float soft = fwidth(grown) + 0.012;
+  float lawn = smoothstep(0.5 - soft, 0.5 + soft, grown + rag);
+  vec3 stones = ground * dsPaving(p);
+  if (lawn <= 0.0) return stones;
+  vec2 cell = floor(p * vec2(2.6, 2.6));
+  vec2 in_ = fract(p * vec2(2.6, 2.6)) - 0.5 - 0.3 * (vec2(dsHash(cell), dsHash(cell + 9.0)) - 0.5);
+  // A tuft: three short strokes that spread upwards on the screen.
+  vec2 up = vec2(${Math.sin(YAW).toFixed(4)}, ${(-Math.cos(YAW)).toFixed(4)});
+  vec2 q = vec2(dot(in_, vec2(-up.y, up.x)), dot(in_, up));
+  float blade = min(abs(q.x), min(abs(q.x - q.y * 0.55 - 0.06), abs(q.x + q.y * 0.55 + 0.06)));
+  float close = 1.0 - smoothstep(0.03, 0.1, fwidth(p.x) + fwidth(p.y));
+  float tuft = (1.0 - smoothstep(0.02, 0.05, blade)) * step(abs(q.y), 0.17) * step(0.62, dsHash(cell + 3.0)) * close;
+  vec3 green = mix(vec3(0.15, 0.29, 0.09), vec3(0.22, 0.36, 0.11), smoothstep(-0.25, 0.35, dsWave(p * 0.42) + 0.3 * dsWave(p.yx * 1.3)));
+  green *= 1.0 - 0.28 * tuft;
+  // A dark line where it ends.
+  green *= mix(0.72, 1.0, smoothstep(0.52, 0.56, grown + rag));
+  return mix(stones, green, lawn);
+}
+`;
 
 const STONES = /* glsl */ `
 uniform float uRound;
@@ -344,7 +391,7 @@ vec3 dsPaving(vec2 p) {
     float row = floor((far - uRound) / 0.66);
     float mid = uRound + (row + 0.5) * 0.66;
     // A whole number of stones goes round.
-    float n = floor(mid * 6.2832 / 1.15);
+    float n = max(3.0, floor(mid * 6.2832 / 1.15));
     e = dsStone(vec2(around / 6.2832 * n * 1.15, far - uRound), vec2(1.15, 0.66), cell);
   } else if (far < band + 0.8) {
     e = dsStone(vec2(around * (band + 0.4), far - band), vec2(1.75, 0.8), cell);

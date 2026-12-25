@@ -76,6 +76,8 @@ describe("deep link parameters", () => {
     expect(parseParams("?town=evening")).toEqual({ town: "evening" });
     expect(formatParams({ town: "" })).toBe("?town");
     expect(formatParams({ town: "evening" })).toBe("?town=evening");
+    expect(parseParams("?city=evening")).toEqual({ city: "evening" });
+    expect(formatParams({ city: "" })).toBe("?city");
   });
 
   it("treats auto=0 as off and a bare auto as on", () => {

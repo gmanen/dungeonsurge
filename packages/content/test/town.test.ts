@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import data from "../data/town.json" with { type: "json" };
-import { loadTown, TownSchema } from "../src/index.ts";
+import { loadCity, loadTown, TownSchema } from "../src/index.ts";
 
 const changed = (change: (town: ReturnType<typeof loadTown>) => void) => {
   const town = structuredClone(data) as unknown as ReturnType<typeof loadTown>;
@@ -20,6 +20,16 @@ describe("the town's plan", () => {
       "tailor",
     ]);
     expect(town.stalls.map((s) => s.id)).toContain("bank");
+  });
+  it("the city of guilds is valid too, and has every craft of the town", () => {
+    const crafts = (plan: ReturnType<typeof loadTown>) =>
+      plan.buildings.flatMap((b) => b.craft ?? []).sort();
+    expect(crafts(loadCity())).toEqual(crafts(loadTown()));
+  });
+  it("refuses an edge that is both, haze that ends before it begins, and a lawn of no size", () => {
+    expect(changed((t) => (t.edge = { ...t.edge, round: 9 } as never)).success).toBe(false);
+    expect(changed((t) => (t.air = { from: 30, to: 20 })).success).toBe(false);
+    expect(changed((t) => t.lawns.push([0, 0, 0])).success).toBe(false);
   });
   it("refuses a light that is not there", () => {
     expect(changed((t) => (t.light = "midnight")).success).toBe(false);

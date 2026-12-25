@@ -5,6 +5,7 @@
  * right of the camera.
  */
 import { z } from "zod";
+import city from "../data/city.json" with { type: "json" };
 import data from "../data/town.json" with { type: "json" };
 
 const Place = z.tuple([z.number(), z.number()]);
@@ -82,16 +83,33 @@ export const TownSchema = z
   .strictObject({
     id: z.string(),
     name: z.string(),
-    /** The way down. `model`: the open court ("entrance") or the shrine over the stair ("gatehouse"). */
+    /** The files its models are in, in `props/`. */
+    files: z.array(z.string()).min(1),
+    /** The way down. `model`: the open court ("entrance"), the shrine over the stair ("gatehouse"), or the temple in the mountain, level with the ground ("cliff"). */
     entrance: z.strictObject({
-      model: z.enum(["entrance", "gatehouse"]),
+      model: z.enum(["entrance", "gatehouse", "cliff"]),
       at: Place,
       radius: z.number().positive(),
     }),
+    /** How far one gets: to the sides, away and near, or in a half circle before the entrance. */
+    edge: z.union([
+      z.strictObject({
+        side: z.number().positive(),
+        far: z.number().positive(),
+        near: z.number().negative(),
+      }),
+      z.strictObject({ round: z.number().positive() }),
+    ]),
+    /** From where on things turn pale in the distance, and where they are as pale as they get. */
+    air: z
+      .strictObject({ from: z.number().positive(), to: z.number().positive() })
+      .refine(({ from, to }) => from < to, "it ends before it begins"),
     /** Where the party arrives. */
     start: Place,
     buildings: z.array(z.strictObject({ ...Standing, craft: z.string().optional() })).min(1),
     stalls: z.array(z.strictObject(Standing)),
+    /** Grass instead of paving: round patches that run together, `[right, away, how wide to either side]`. */
+    lawns: z.array(z.tuple([z.number(), z.number(), z.number().positive()])),
     /** What stands about: a well, carts, trees. */
     props: z.array(z.strictObject({ model: z.string(), at: Place, turn: z.number() })),
     folk: z.array(FolkSchema),
@@ -124,3 +142,6 @@ export type TownLight = z.infer<typeof TownLightSchema>;
 
 /** The town's plan. Throws when the data file is not valid. */
 export const loadTown = (): Town => TownSchema.parse(data);
+
+/** The plan of the city of guilds, which will take the town's place. Throws when the data file is not valid. */
+export const loadCity = (): Town => TownSchema.parse(city);

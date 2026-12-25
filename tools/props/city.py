@@ -1,0 +1,444 @@
+"""Builds what only the city of guilds has: apps/client/public/props/city.glb.
+
+    blender --background --factory-startup --python tools/props/city.py
+
+The cliff with the way into the dungeon, what the guilds are walled in with,
+and the roofs far off. Everything else of the city is town.py's. As there, x is
+to the right, +z towards the camera, the ground at y = 0, and names after `--`
+build only those, into `city-try.glb`.
+"""
+
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from shapes import Piece, linear, noise, rope, unit  # noqa: E402
+from town import COPPER, GREENS, PALE, RED, RUST, SLATE, STEPS, boxed, courses, cuts, flat, hewn, lathe, leaves, log, main, pick, right_way  # noqa: E402
+
+# Bluer than it should look: the gold of the sun takes that out of it, and what is left is a pale grey.
+ROCK = ["#c3c7ee", "#cfd2f5", "#b7bbe6", "#d8d9f6", "#c4c6ea"]
+TEMPLE = ["#e2e6ff", "#ecefff", "#d6dbfa", "#e6e8fd"]
+GRASS = ["#5f9344", "#6a9e4b", "#57873e"]
+BRONZE = ["#4f9a90", "#5aa598", "#478f87"]
+RAISED = "#a9dcc4"
+
+
+# --- the cliff ----------------------------------------------------------------------------
+
+
+def crag(at, wide, deep, tall, seed, green=True, lean=0.0, sides=7):
+    """A block of the mountain: flat faces between sharp edges, narrower towards its top, and grass up there."""
+    r = np.random.default_rng(seed)
+    a = np.sort((np.arange(sides) + r.uniform(-0.3, 0.3, sides)) / sides * 2 * math.pi)
+    ring = np.stack([np.cos(a) * wide / 2, np.sin(a) * deep / 2], 1) * r.uniform(0.92, 1.12, (sides, 1))
+    levels = [0.0, r.uniform(0.25, 0.4), r.uniform(0.6, 0.78), 1.0]
+    rings = []
+    for t in levels:
+        # It breaks back in steps rather than evenly.
+        k = 1 - 0.17 * t**1.4 + r.uniform(-0.05, 0.05)
+        q = ring * k + r.normal(size=(sides, 2)) * wide * 0.035
+        y = tall * t + (r.normal(size=sides) * tall * 0.02 if 0 < t < 1 else r.uniform(-0.03, 0.03, sides) * wide if t else 0)
+        rings.append(np.stack([q[:, 0] + lean * t * tall, np.broadcast_to(y, sides), q[:, 1]], 1))
+    tone = linear(pick(r, ROCK)) * r.uniform(0.93, 1.07)
+    P, T, N, C = [], [], [], []
+
+    def face(points, color, up=None):
+        p = np.array(points)
+        n = unit(np.cross(p[1] - p[0], p[2] - p[0])[None])[0]
+        mid = p.mean(0)
+        out = np.array([mid[0] - lean * mid[1], 0, mid[2]]) if up is None else np.array([0, 1.0, 0])
+        n = n if n @ out > 0 else -n
+        k = len(P)
+        P.extend(p)
+        N.extend([n] * len(p))
+        C.extend([color * (1 + noise(p * 0.35, seed)[i] * 0.1) for i in range(len(p))])
+        T.extend([(k, k + i, k + i + 1) for i in range(1, len(p) - 1)])
+
+    for i, (lo, hi) in enumerate(zip(rings, rings[1:])):
+        for j in range(sides):
+            b = (j + 1) % sides
+            shade = tone * r.uniform(0.84, 1.14) * (0.82 + 0.1 * i)
+            # One broken plane becomes two, whichever way it cracked.
+            if r.random() < 0.5:
+                face([lo[j], lo[b], hi[b]], shade)
+                face([lo[j], hi[b], hi[j]], shade * r.uniform(0.95, 1.05))
+            else:
+                face([lo[j], lo[b], hi[j]], shade)
+                face([lo[b], hi[b], hi[j]], shade * r.uniform(0.95, 1.05))
+    top = rings[-1]
+    face(list(top), tone * 1.06, up=True)
+    P, T, N, C = np.array(P), np.array(T), np.array(N), np.array(C)
+    out = [Piece("stone", P, right_way(P, T, N), C, normal=N)]
+    if green:
+        out.append(turf(top, seed + 1))
+    for q in out:
+        q.put(at)
+    return out
+
+
+def turf(edge, seed):
+    """Grass on a ledge: thick, and hanging over its edge in rags."""
+    r = np.random.default_rng(seed)
+    n = len(edge) * 4
+    k = np.arange(n) / 4
+    i = k.astype(int) % len(edge)
+    rim = edge[i] + (edge[(i + 1) % len(edge)] - edge[i]) * (k % 1)[:, None]
+    mid = edge.mean(0)
+    out = rim - mid
+    size = np.hypot(out[:, 0], out[:, 2]).mean()
+    way = out / np.maximum(np.hypot(out[:, 0], out[:, 2]), 1e-3)[:, None] * [1, 0, 1]
+    hang = r.uniform(0.1, 0.5, n) * np.where(r.random(n) < 0.2, 2.2, 1) * min(1, size * 0.4)
+    rows = [
+        mid + out * 0.5 + [0, 0.2, 0],
+        rim - way * 0.1 + [0, 0.12, 0],
+        rim + way * 0.1 - [0, 0.03, 0],
+        rim + way * 0.12 - np.stack([0 * hang, hang, 0 * hang], 1),
+    ]
+    p = np.concatenate([[mid + [0, 0.24, 0]], *rows])
+    up = np.array([0, 1.0, 0])
+    nn = np.concatenate([[up], np.tile(up, (n, 1)), unit(way * 0.3 + up), unit(way + up * 0.5), unit(way + up * 0.2)])
+    tri = [(0, 1 + (j + 1) % n, 1 + j) for j in range(n)]
+    for a in range(3):
+        for j in range(n):
+            w, x = 1 + a * n + j, 1 + a * n + (j + 1) % n
+            tri += [(w, x, x + n), (w, x + n, w + n)]
+    green = linear(pick(r, GRASS))
+    color = green * (1 + 0.16 * noise(p * 0.8, seed)[:, None])
+    color[1 + 3 * n :] *= 0.8
+    return Piece("plain", p, right_way(p, np.array(tri), nn), color, normal=nn)
+
+
+def bush(at, size, seed):
+    """Seen from afar only: few large leaves."""
+    q = leaves((0, 0, 0), 0.55, 26, GREENS, seed)
+    return q.put(at, scale=size / 0.55)
+
+
+def poplar(at, high, seed):
+    x, y, z = at
+    out = [log((x, y - 0.3, z), (x, y + high * 0.3, z), 0.3, 0.3, "#8a6248", seed)]
+    for i, (t, w) in enumerate(((0.3, 0.8), (0.52, 1.0), (0.74, 0.8), (0.93, 0.5))):
+        q = leaves((0, 0, 0), 0.55, 30, ["#5f8f4a", "#6d9d52", "#558244"], seed + i, squash=1.6)
+        out.append(q.put((x, y + high * t, z), scale=w * high * 0.14 / 0.55))
+    return out
+
+
+def face_of(x0, x1, seed, leave=None):
+    """The mountain from x0 to x1, its foot at z = 0: tier behind tier. `leave(x, tier)`: no rock there."""
+    r = np.random.default_rng(seed)
+    out = []
+    # What is seen between the blocks.
+    for z, high in ((-6.0, 9), (-11.5, 20), (-18, 32)):
+        if leave is None or z < -5:
+            out.append(flat([(x0, 0, z), (x1, 0, z), (x1, high, z - 1.5), (x0, high, z - 1.5)], "#857c8c", "stone", 6, 5, 0.4, seed, (0, 0, 1)))
+    for tier, (back, about, low, high) in enumerate(((-2.2, 4.8, 4, 13), (-6.5, 5.8, 13, 22), (-12.5, 7.2, 23, 31), (-19, 9.0, 32, 38))):
+        xs = cuts(r, x0, x1, about)
+        for i, (a, b) in enumerate(zip(xs, xs[1:])):
+            x, w = (a + b) / 2, (b - a)
+            if leave and leave(x, w, tier):
+                continue
+            tall = r.uniform(low, high)
+            z = back + r.uniform(-0.8, 0.8)
+            deep = 6.5 + tier
+            out += crag((x, -0.3, z - deep / 2 + 2.4), w * 1.62, deep, tall, seed + tier * 50 + i, green=r.random() < 0.7, lean=r.uniform(-0.04, 0.04), sides=int(r.integers(5, 9)))
+            for k in range(int(r.integers(0, 3))):
+                s = r.uniform(0.9, 1.7)
+                out.append(bush((x + r.uniform(-0.3, 0.3) * w, tall + s * 0.35, z - r.uniform(0.0, 2.4)), s, seed + 900 + tier * 40 + i * 3 + k))
+    return out
+
+
+def rubble(x0, x1, many, seed):
+    r = np.random.default_rng(seed)
+    out = []
+    for i in range(many):
+        s = r.uniform(0.6, 1.9)
+        out += crag((r.uniform(x0, x1), -0.15, r.uniform(0.2, 1.3)), s * 1.3, s, s * r.uniform(0.6, 1.0), seed + i, green=i % 3 == 0 and s > 1.2, sides=6)
+    return out
+
+
+def cliff(seed):
+    """A stretch of it, 28 long."""
+    out = face_of(-14, 14, seed) + rubble(-13, 13, 6, seed + 700)
+    for i, x in enumerate((-9.5, 6.0)):
+        out += poplar((x + seed % 3, 0, 1.2), 6.4 - i, seed + 800 + 10 * i)
+    return out
+
+
+# --- the entrance ---------------------------------------------------------------------------
+
+
+def ring_of(rad, at, wide, color, seed, a0, a1, n=20):
+    """Part of a raised circle on a door that looks along +z."""
+    t = np.linspace(a0, a1, n)
+    return rope([(at[0] + math.cos(a) * rad, at[1] + math.sin(a) * rad, at[2]) for a in t], wide, color, seed, 0, "iron", n, 5)
+
+
+def leaf(s, w, h, seed):
+    """One half of the door, on the side `s`: bronze, with half of a great round sign that nobody can read. Its foot is at z = 0."""
+    r = np.random.default_rng(seed)
+    gap = 0.16
+    x = lambda a: s * (gap + a)
+    broad = w - gap
+    out = [hewn(broad, 0.36, h, BRONZE[0], seed, "iron", cut=0.05, rough=0.01, n=3).put((x(broad / 2), h / 2, 0))]
+    z = 0.2
+    # A frame, and rivets in it.
+    for a, b, c, d in ((0.17, 0.17, 0.17, h - 0.17), (broad - 0.17, 0.17, broad - 0.17, h - 0.17), (0, 0.2, broad, 0.2), (0, h - 0.2, broad, h - 0.2)):
+        out.append(log((x(a), b, z), (x(c), d, z), 0.3, 0.12, BRONZE[1], seed + int(a * 9), "iron", rough=0.006))
+    for y in np.linspace(0.8, h - 0.8, 7):
+        out.append(lathe([(0.1, 0), (0.07, 0.07), (0, 0.1)], RAISED, "iron", 1, 6).put(rot=(math.pi / 2, 0, 0)).put((x(broad - 0.17), y, z + 0.06)))
+    mid = h * 0.45
+    a0, a1 = (-math.pi / 2, math.pi / 2) if s > 0 else (math.pi / 2, math.pi * 1.5)
+    rings = [0.75, 1.4, 2.05, 2.65]
+    for i, rad in enumerate(rings):
+        cut = math.asin(min(1, gap / rad))
+        out.append(ring_of(rad, (0, mid, z), 0.075, RAISED, seed + i, a0 + cut, a1 - cut))
+    for i, (lo, hi) in enumerate(zip(rings, rings[1:])):
+        n = (5, 8, 10)[i]
+        for k in range(n):
+            a = a0 + (a1 - a0) * (k + 0.5) / n
+            m, g = (lo + hi) / 2, (hi - lo) * 0.3
+            u, v = np.array([math.cos(a), math.sin(a), 0]), np.array([-math.sin(a), math.cos(a), 0])
+            c = np.array([0, mid, z + 0.01]) + u * m
+            # Two or three strokes, never the same ones.
+            for _ in range(int(r.integers(2, 4))):
+                p, q = r.uniform(-1, 1, 2) * g, r.uniform(-1, 1, 2) * g
+                if np.hypot(*(p - q)) < g * 0.7:
+                    q = -p
+                if np.hypot(*(p - q)) > 0.1:
+                    out.append(log(c + u * p[0] + v * p[1], c + u * q[0] + v * q[1], 0.07, 0.07, RAISED, seed + 40 + k, "iron", rough=0, n=2))
+    for y in (0.95, h - 0.95):
+        out.append(log((x(0.35), y, z), (x(broad - 0.4), y, z), 0.1, 0.08, RAISED, seed + 90, "iron", rough=0.004))
+    return out
+
+
+def column(x, z, high, rad, seed, y=0.0):
+    prof = [(rad * 1.32, 0.32), (rad * 1.36, 0.5), (rad * 1.2, 0.66), (rad * 1.04, 0.74), (rad, 1.0), (rad * 0.99, high * 0.4), (rad * 0.86, high - 0.95), (rad * 0.98, high - 0.85), (rad * 0.9, high - 0.75), (rad * 1.28, high - 0.42)]
+    around = 24
+    q = lathe(prof, TEMPLE[1], "stone", seed, around, 0.012)
+    flute = (np.arange(len(q.p)) % around) % 2 == 1
+    shaft = (q.p[:, 1] > 0.9) & (q.p[:, 1] < high - 0.9)
+    q.p[flute & shaft] *= [0.93, 1, 0.93]
+    q.color[flute & shaft] *= 0.86
+    out = [q, hewn(rad * 2.8, rad * 2.8, 0.34, TEMPLE[2], seed + 1, cut=0.05, rough=0.02).put((0, 0.16, 0)),
+           hewn(rad * 2.75, rad * 2.75, 0.44, TEMPLE[0], seed + 2, cut=0.06, rough=0.015).put((0, high - 0.21, 0))]
+    for s in (-1, 1):
+        # The scrolls of its head.
+        out.append(lathe([(0, -0.02), (rad * 0.36, 0), (rad * 0.36, rad * 2.3), (0, rad * 2.32)], TEMPLE[1], "stone", seed, 10).put(rot=(math.pi / 2, 0, 0)).put((s * rad * 1.12, high - 0.6, -rad * 1.15)))
+    return [p.put((x, y, z)) for p in out]
+
+
+def arch(x, y, z, wide, high, seed, dark="#2a2436", deep=0.5):
+    """A round-headed opening in a wall that looks along +z: dark in its depth, stones round it."""
+    rad = wide / 2
+    foot = high - rad
+    t = np.linspace(0, math.pi, 11)
+    rim = [(-rad, 0)] + [(-math.cos(a) * rad, foot + math.sin(a) * rad) for a in t] + [(rad, 0)]
+    p = np.array([(u, v, 0.02) for u, v in rim] + [(0, foot * 0.6, 0.02)])
+    n = len(rim)
+    nn = np.tile([0, 0, 1.0], (len(p), 1))
+    out = [Piece("plain", p, right_way(p, np.array([(i, (i + 1) % n, n) for i in range(n)]), nn), linear(dark), normal=nn)]
+    r = np.random.default_rng(seed)
+    for a, b in zip(t, t[1:]):
+        m = (a + b) / 2
+        out.append(hewn(rad * math.pi / 10 * 1.2, deep, 0.42, pick(r, TEMPLE), seed + int(m * 50), cut=0.04, rough=0.012).put(rot=(0, 0, m - math.pi / 2)).put((math.cos(m) * (rad + 0.2), foot + math.sin(m) * (rad + 0.2), 0.14)))
+    for s in (-1, 1):
+        for a, b in zip(*(lambda c: (c, c[1:]))(cuts(r, 0, foot, 0.8))):
+            out.append(hewn(0.44, deep, b - a - 0.02, pick(r, TEMPLE), seed + int(a * 9) + s, cut=0.04, rough=0.012).put((s * (rad + 0.2), (a + b) / 2, 0.14)))
+        out.append(hewn(0.7, deep + 0.15, 0.24, TEMPLE[1], seed + 5, cut=0.04).put((s * (rad + 0.2), foot, 0.16)))
+    return [q.put((x, y, z)) for q in out]
+
+
+def statue(x, y, z, high, seed):
+    """Somebody in a long robe, worn by the weather until no face was left."""
+    k = high / 2.4
+    out = [lathe([(0.5, 0), (0.46, 0.15), (0.36, 0.7), (0.32, 1.15), (0.42, 1.55), (0.47, 1.72), (0.36, 1.86), (0.19, 1.95), (0.2, 2.08), (0.2, 2.2), (0.13, 2.34), (0, 2.44)], TEMPLE[2], "stone", seed, 14, 0.03, (1, 0.7))]
+    # The folds of the robe.
+    fold = (np.arange(len(out[0].p)) % 14) % 2 == 1
+    fold &= out[0].p[:, 1] < 1.5
+    out[0].p[fold] *= [0.86, 1, 0.86]
+    out[0].color[fold] *= 0.75
+    out += [log((s * 0.36, 1.62, 0.02), (-s * 0.06, 1.2, 0.32), 0.17, 0.17, TEMPLE[2], seed + s, "stone", rough=0.01) for s in (-1, 1)]
+    out.append(hewn(1.0, 0.8, 0.2, TEMPLE[0], seed + 3, cut=0.03).put((0, -0.1, 0)))
+    return [q.put((x, y, z), scale=k) for q in out]
+
+
+def beam(x0, x1, y0, y1, z0, z1, seed, colors=TEMPLE, about=2.6, rough=0.02, cut=0.07):
+    """A course of long stones that lies over the columns."""
+    r = np.random.default_rng(seed)
+    c = cuts(r, x0, x1, about)
+    return [hewn(b - a - 0.015, z1 - z0, y1 - y0, pick(r, colors), seed + i, cut=cut, rough=rough, n=2).put(((a + b) / 2, (y0 + y1) / 2 + r.uniform(-0.01, 0.01), (z0 + z1) / 2)) for i, (a, b) in enumerate(zip(c, c[1:]))]
+
+
+def marks(x0, x1, y, z, high, seed):
+    """A band of signs cut into the stone: crosses, bars and squares, dark in their depth."""
+    r = np.random.default_rng(seed)
+    out = []
+    n = int((x1 - x0) / (high * 1.35))
+    for i in range(n):
+        x = x0 + (i + 0.5) * (x1 - x0) / n
+        g = high * 0.36
+        lines = [[((-1, -1), (1, 1)), ((-1, 1), (1, -1))], [((-1, -1), (-1, 1)), ((1, -1), (1, 1)), ((-1, 0), (1, 0))], [((0, -1), (1, 0)), ((1, 0), (0, 1)), ((0, 1), (-1, 0)), ((-1, 0), (0, -1))], [((0, -1), (0, 1)), ((0, 1), (1, 0.2))]][int(r.integers(4))]
+        for (a, b), (c, d) in lines:
+            p, q = np.array([x + a * g, y + b * g]), np.array([x + c * g, y + d * g])
+            u = (q - p) / np.linalg.norm(q - p)
+            v = np.array([-u[1], u[0]]) * high * 0.055
+            out.append(flat([(*(p - v), z), (*(q - v), z), (*(q + v), z), (*(p + v), z)], "#6c6f9c", "plain", facing=(0, 0, 1), wash=0))
+    return out
+
+
+def cliff_gate(seed=100):
+    """The front of an old temple, hewn out of the mountain, 28 wide with the rock on either side.
+    The door is at z = 0 and as level with the square as the floor before it."""
+    r = np.random.default_rng(seed)
+    out = []
+    W, H, w, h = 12.0, 11.6, 3.2, 8.6
+    # What is behind the door: nothing one could see.
+    out.append(flat([(-w - 0.2, 0, -0.5), (w + 0.2, 0, -0.5), (w + 0.2, h, -0.5), (-w - 0.2, h, -0.5)], "#0c0a14", "plain", facing=(0, 0, 1), wash=0))
+    out.append(flat([(-0.4, 0.015, -0.6), (0.4, 0.015, -0.6), (0.4, 0.015, 0.05), (-0.4, 0.015, 0.05)], "#0c0a14", "plain", facing=(0, 1, 0), wash=0))
+    for s in (-1, 1):
+        out += leaf(s, w, h, seed + 5 + s)
+        for i, (a, b) in enumerate(zip(*(lambda c: (c, c[1:]))(np.linspace(0, h, 6)))):
+            out.append(hewn(0.66, 1.0, b - a - 0.02, TEMPLE[i % 4], seed + 12 + i + s, cut=0.06, rough=0.02).put((s * (w + 0.33), (a + b) / 2, 0.1)))
+        # The wall behind the columns, with a figure in a niche.
+        for q in courses(w + 0.66, W, 0, H, 0.6, TEMPLE, seed + 20 + s, 1.6, 0.95, rough=0.02):
+            q.p[:, 0] *= s
+            q.n[:, 0] *= s
+            q.tri = right_way(q.p, q.tri, q.n)
+            out.append(q)
+        out += arch(s * 6.1, 1.6, 0.05, 1.5, 3.9, seed + 30 + s, "#5b5268", 0.3) + statue(s * 6.1, 1.9, 0.45, 2.9, seed + 32 + s)
+        # The columns: the two at the door stand forward and are thicker.
+        out += column(s * 4.35, 3.5, H, 0.88, seed + 40 + s)
+        out += column(s * 7.7, 2.9, H, 0.72, seed + 44 + s) + column(s * 11.0, 2.9, H, 0.72, seed + 46 + s)
+        # What lies on the outer ones, and its flat roof.
+        a, b = sorted((s * 5.6, s * W))
+        out += beam(a, b, H, H + 0.95, 1.9, 3.8, seed + 50 + s) + beam(a, b, H + 0.95, H + 1.75, 1.95, 3.7, seed + 52 + s)
+        out += marks(a + 0.2, b - 0.2, H + 1.32, 3.75, 0.72, seed + 54 + s)
+        a, b = sorted((s * 5.6, s * (W + 0.35)))
+        out += beam(a, b, H + 1.75, H + 2.15, 1.6, 4.0, seed + 56 + s, about=1.5)
+        for i in range(3):
+            out += beam(a, b, H + 1.6, H + 2.12, -3.0 + i * 1.6, -1.42 + i * 1.6, seed + 60 + 3 * i + s, about=2.2)
+        # The end wall of the porch goes into the rock.
+        out.append(hewn(0.8, 3.0, H, TEMPLE[2], seed + 70 + s, cut=0.08, rough=0.03, n=5).put((s * (W + 0.1), H / 2, 0.6)))
+    # Over the door: signs again, and the upper house.
+    out += beam(-5.6, 5.6, H, H + 1.0, 2.5, 4.5, seed + 80, about=3.6) + beam(-5.6, 5.6, H + 1.0, H + 2.4, 2.5, 4.42, seed + 82, about=3.2)
+    out += marks(-5.3, 5.3, H + 1.62, 4.47, 1.15, seed + 84)
+    out += beam(-5.9, 5.9, H + 2.4, H + 2.85, 3.3, 4.85, seed + 86, about=2.0) + beam(-5.9, 5.9, H + 2.4, H + 2.82, 2.0, 3.28, seed + 87, about=1.5)
+    out += beam(-5.6, 5.6, H + 1.9, H + 2.3, -2.4, 0.2, seed + 88) + beam(-5.6, 5.6, H + 1.9, H + 2.35, 0.2, 2.6, seed + 89)
+    y0, y1, front = H + 2.7, H + 7.6, 2.4
+    out += [q.put((0, 0, front)) for q in courses(-5.0, 5.0, y0, y1, 0.8, TEMPLE, seed + 90, 1.9, 1.0, rough=0.02)]
+    for s in (-1, 1):
+        out += [q.put(rot=(0, s * math.pi / 2, 0)).put((s * 5.0, 0, 0)) for q in courses(-front, 2.6, y0, y1, 0.6, TEMPLE, seed + 92 + s, 1.9, 1.0, rough=0.02)]
+        out.append(hewn(0.95, 0.5, y1 - y0, TEMPLE[1], seed + 94 + s, cut=0.06, rough=0.02, n=4).put((s * 4.5, (y0 + y1) / 2, front + 0.15)))
+        out += arch(s * 2.95, y0 + 0.9, front + 0.02, 1.05, 2.9, seed + 96 + s, "#5b5268", 0.25) + statue(s * 2.95, y0 + 1.05, front + 0.3, 2.2, seed + 98 + s)
+    out += arch(0, y0 + 0.2, front + 0.02, 2.3, 4.2, seed + 100, "#120f1c", 0.6)
+    out += beam(-5.5, 5.5, y1, y1 + 0.5, 1.4, front + 0.75, seed + 102, about=2.4)
+    rise = 2.5
+    out.append(flat([(-5.0, y1 + 0.45, front + 0.1), (5.0, y1 + 0.45, front + 0.1), (0.01, y1 + 0.45 + rise, front + 0.1), (-0.01, y1 + 0.45 + rise, front + 0.1)], TEMPLE[2], "stone", 8, 4, 0.03, seed, (0, 0, 1)))
+    out.append(ring_of(0.62, (0, y1 + 1.35, front + 0.16), 0.09, TEMPLE[1], seed, 0, 2 * math.pi, 16))
+    for q in out[-1:]:
+        q.matter = "stone"
+    for s in (-1, 1):
+        out.append(log((s * 5.75, y1 + 0.42, front + 0.35), (0, y1 + 0.75 + rise, front + 0.35), 0.5, 0.85, TEMPLE[0], seed + 104 + s, "stone", rough=0.02, n=6))
+        # Its roof, in slabs.
+        for i in range(4):
+            a, b = i / 4, (i + 1) / 4
+            for k, (z0, z1) in enumerate(((front - 1.5, front + 0.1), (front - 3.4, front - 1.55), (front - 5.6, front - 3.45))):
+                at = lambda t, z: (s * 5.75 * (1 - t), y1 + 0.55 + (rise + 0.2) * t + 0.02 * ((i + k) % 2), z)
+                out.append(flat([at(a, z0), at(b - 0.01, z0), at(b - 0.01, z1), at(a, z1)], TEMPLE[(i + k) % 4], "stone", facing=(0, 1, 0), seed=seed + i))
+    # Three arches higher up. Nobody knows what they led to.
+    for i, x in enumerate((-4.6, 0, 4.6)):
+        out += arch(x, 21.6 + (1.0 if i == 1 else 0), -5.0, 2.6, 4.9 if i == 1 else 4.3, seed + 110 + i, "#6d6478", 1.0)
+    out.append(flat([(-9, 12, -5.05), (9, 12, -5.05), (9, 30, -5.9), (-9, 30, -5.9)], ROCK[1], "stone", 8, 8, 0.0, seed, (0, 0, 1)))
+    # The mountain it was cut into: close on either side, further back above.
+    out += face_of(-14, 14, seed + 200, lambda x, w_, tier: tier == 0 or (tier == 1 and abs(x) < 11) or (tier == 2 and abs(x) < 8))
+    for s in (-1, 1):
+        out += crag((s * 15.2, -0.3, 1.2), 5.6, 7.5, 11.5, seed + 300 + s) + crag((s * 14.0, -0.3, -3.8), 6.5, 7.5, 19.5, seed + 302 + s) + crag((s * 9.8, 8, -8.4), 6.5, 6.5, 17, seed + 304 + s)
+        out += crag((s * 12.9, -0.2, 4.6), 2.4, 2.2, 2.0, seed + 306 + s) + crag((s * 14.6, -0.2, 5.6), 3.0, 2.6, 3.4, seed + 308 + s)
+        out += [bush((s * 15.0, 11.9, 1.4), 1.5, seed + 310), bush((s * 13.6, 19.8, -2.6), 1.7, seed + 312 + s), bush((s * 11.6, H + 2.6, -1.2), 1.0, seed + 314 + s), bush((s * 13.2, 1.0, 6.0), 0.9, seed + 316 + s)]
+        out += poplar((s * 16.6, 0, 6.4), 7.2, seed + 320 + s)
+    # Grass and ivy have begun on the roofs.
+    for i in range(7):
+        x = r.uniform(5.9, W - 0.4) * r.choice([-1, 1])
+        out.append(leaves((x, H + 2.25, r.uniform(-1.2, 3.9)), 0.4, 24, GREENS, seed + 330 + i, squash=0.5))
+    return out
+
+
+# --- round the guilds, and far off -------------------------------------------------------------
+
+
+def guild_wall(half=3, seed=2000):
+    """Round a guild's court, low enough to look over from up here. `half`: of its length."""
+    out = courses(-half, half, 0, 1.75, 0.55, PALE, seed, 1.15, 0.6, rough=0.02)
+    out = [q.put((0, 0, 0.27)) for q in out]
+    out.append(flat([(-half, 0, -0.27), (half, 0, -0.27), (half, 1.75, -0.27), (-half, 1.75, -0.27)], PALE[2], "stone", 4, 2, 0.02, seed, (0, 0, -1)))
+    out += beam(-half, half, 1.75, 1.98, -0.42, 0.42, seed + 9, PALE, 1.4, cut=0.05)
+    return out
+
+
+def guild_post(seed=2100):
+    """Where two walls meet."""
+    return [hewn(1.0, 1.0, 2.3, PALE[1], seed, cut=0.08, rough=0.02, n=4).put((0, 1.15, 0)),
+            hewn(1.3, 1.3, 0.3, PALE[3], seed + 1, cut=0.07).put((0, 2.42, 0)),
+            hewn(0.9, 0.9, 0.5, PALE[0], seed + 2, cut=0.1, taper=0.75).put((0, 2.8, 0))]
+
+
+def guild_gate(seed=2200):
+    """The way in: an arch 4.4 wide between two piers."""
+    out = []
+    for s in (-1, 1):
+        out += [q.put((s * 2.75, 0, 0)) for q in beam(-0.55, 0.55, 0, 3.3, -0.55, 0.55, seed + s, PALE, 1.1, cut=0.08)]
+        out.append(hewn(1.35, 1.35, 0.32, PALE[3], seed + 4 + s, cut=0.07).put((s * 2.75, 3.42, 0)))
+    n = 11
+    for i in range(n):
+        a = math.pi * (i + 0.5) / n
+        q = hewn(0.78, 0.8, 0.62, PALE[i % 5], seed + 10 + i, cut=0.06, rough=0.015)
+        out.append(q.put(rot=(0, 0, a - math.pi / 2)).put((math.cos(a) * 2.5, 3.5 + math.sin(a) * 1.55, 0)))
+    out.append(hewn(0.8, 1.0, 1.0, PALE[3], seed + 30, cut=0.08).put((0, 5.15, 0)))
+    return out
+
+
+def far_roofs(seed):
+    """Streets where nobody of the party ever goes, 24 by 18: a wall and a roof each, no more."""
+    r = np.random.default_rng(seed)
+    out = []
+    for z in (-6.3, 0, 6.3):
+        x = -12 + r.uniform(0, 1.5)
+        while x < 9:
+            w, d, e = r.uniform(4.6, 7.2), r.uniform(4.2, 5.2), r.uniform(3.0, 5.4)
+            t, g = e + r.uniform(2.0, 2.8), 0.4
+            m, q = x + w / 2, z + r.uniform(-0.5, 0.5)
+            a = r.uniform(-0.12, 0.12)
+            tiles = [RED, RUST, COPPER, RED, SLATE][int(r.integers(5))]
+            wall = ["#f1e3c6", "#ead9bf", "#efdcb8"][int(r.integers(3))]
+            one = [flat([(-w / 2, 0, d / 2), (w / 2, 0, d / 2), (w / 2, e, d / 2), (-w / 2, e, d / 2)], wall, "plaster", facing=(0, 0, 1))]
+            for s in (-1, 1):
+                X = s * w / 2
+                one.append(flat([(X, 0, -d / 2), (X, 0, d / 2), (X, e, d / 2), (X, e, -d / 2)], wall, "plaster", facing=(s, 0, 0)))
+                one.append(flat([(X, e, -d / 2), (X, e, d / 2), (X, t, 0.01), (X, t, -0.01)], wall, "plaster", facing=(s, 0, 0)))
+                one.append(flat([(-w / 2 - g, e - 0.3, s * (d / 2 + g)), (w / 2 + g, e - 0.3, s * (d / 2 + g)), (w / 2 + g, t, 0), (-w / 2 - g, t, 0)], pick(r, tiles), "tile", 3, 2, 0.05, seed, (0, 1, s)))
+            for k in range(2):
+                one.append(flat([(-w * 0.25 + k * w * 0.5 + u, v, d / 2 + 0.02) for u, v in ((-0.35, e * 0.45), (0.35, e * 0.45), (0.35, e * 0.75), (-0.35, e * 0.75))], "#6b6480", "plain", facing=(0, 0, 1)))
+            one += boxed((0.7, 1.8, 0.7), "#a88172", (w * 0.25, t - 0.2, -0.4), "stone")
+            out += [k.put((m, 0, q), (0, a, 0)) for k in one]
+            x += w + r.uniform(0.9, 2.2)
+    return out
+
+
+THINGS = {
+    "cliff": cliff_gate,
+    "cliff-a": lambda: cliff(301),
+    "cliff-b": lambda: cliff(409),
+    "guild-wall": guild_wall,
+    "guild-wall-short": lambda: guild_wall(1.5, 2050),
+    "guild-post": guild_post,
+    "guild-gate": guild_gate,
+    "far-roofs-a": lambda: far_roofs(2300),
+    "far-roofs-b": lambda: far_roofs(2400),
+}
+
+if __name__ == "__main__":
+    # The mountain is higher than a house: steps twice as coarse, or its numbers do not fit.
+    main(THINGS, "city", STEPS * ([0.5] * 3 + [1] * 8))

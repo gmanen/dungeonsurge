@@ -9,6 +9,7 @@ import {
   applyDrafts,
   indexContent,
   loadContent,
+  loadCity,
   loadTown,
   rawContent,
   sameData,
@@ -185,10 +186,11 @@ async function boot(
     kind = "wardrobe";
   }
 
-  /** The town, for the party of the setup. */
-  async function showTown(light = ""): Promise<void> {
+  /** The town, or the city that will take its place, for the party of the setup. */
+  async function showTown(light = "", place: "town" | "city" = "town"): Promise<void> {
     try {
-      const models = await loadTownModels();
+      const town = place === "city" ? loadCity() : loadTown();
+      const models = await loadTownModels(town.files);
       rendererReady ??= createFightRenderer(content);
       renderer = await rendererReady;
       screen?.close();
@@ -196,7 +198,7 @@ async function boot(
         content,
         root,
         renderer,
-        town: loadTown(),
+        town,
         models,
         party: partyOf(content, model),
         light,
@@ -208,7 +210,7 @@ async function boot(
       });
       screen = townScreen;
       kind = "town";
-      setUrl({ town: light });
+      setUrl({ [place]: light });
     } catch (error) {
       console.error(error);
       showSetup([`The town could not be shown: ${message(error)}`]);
@@ -410,8 +412,9 @@ async function boot(
   };
   window.__ds = hook;
 
-  const { town } = parseParams(window.location.search);
-  if (town !== undefined) await showTown(town);
+  const { town, city } = parseParams(window.location.search);
+  if (city !== undefined) await showTown(city, "city");
+  else if (town !== undefined) await showTown(town);
   else if (link.start) await showFight();
   else showSetup(link.notes);
 }

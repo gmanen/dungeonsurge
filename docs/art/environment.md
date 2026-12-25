@@ -460,6 +460,26 @@ It is a fixed plan, not a generated one.
 - **The way down.** `entrance.model` is `gatehouse` or `entrance` (an open court). Both have a real
   stair: `heightAt` in `walk.ts` says how deep one stands.
 
+## The city of guilds (`packages/content/data/city.json`)
+
+Open it with `?city`. It is being built beside the town and will take its place; the same code draws both,
+and a plan has the same fields. What is new:
+
+- **The middle is the dungeon's door**, in a temple cut into a cliff (`entrance.model`: `cliff`). The city lies
+  before it in a half circle, so every `away` is below 0. The door is as level as the square: no stair. What
+  one cannot walk through there is `PORCH` in `town/walk.ts`.
+- **Nothing explains the signs on the door.** Players learn only later what they are.
+- **`files`** names the model files of a plan. The cliff, the guilds' walls and the far roofs come from
+  `tools/props/city.py` into `city.glb`; everything else is the town's.
+- **`edge`** says how far one gets (`round`: a half circle before the door), **`air`** where the haze begins and
+  ends, **`lawns`** where grass grows instead of paving: round patches that run together.
+- **The cliff** is one front (`cliff`) and two stretches of rock 28 wide (`cliff-a`, `cliff-b`), set side by side.
+  Its stone is painted much bluer and lighter than it should look: the gold of the sun takes that away.
+- **Before the cliff the camera looks up** (`LOOKS_UP` in `town/screen.ts`), or the temple would be cut off.
+- **Beyond the wall there are only roofs** (`far-roofs-a`, `far-roofs-b`): 450 triangles for a whole block of streets.
+- **What is far from the picture is not drawn**: houses of a kind are drawn together only where they stand
+  together (`CELL` in `scene/town.ts`).
+
 ## A prompt for a new prop
 
 > Add a `<prop>` to Dungeon Surge. Read `docs/art/style-guide.md` and

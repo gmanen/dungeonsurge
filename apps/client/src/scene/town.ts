@@ -7,22 +7,25 @@
 import {
   BufferAttribute,
   BufferGeometry,
+  DataTexture,
   DoubleSide,
   Group,
   InstancedMesh,
+  LinearFilter,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
   Quaternion,
   Raycaster,
+  RedFormat,
   Vector3,
   Vector4,
   type IUniform,
   type Material,
 } from "three";
 import type { Town, TownLight } from "@dungeonsurge/content";
-import { daylight, IN_SIGHT, opened, paved, sunlit, type InSight } from "./daylight.ts";
+import { daylight, IN_SIGHT, opened, paved, sunlit, type InSight, type Lawns } from "./daylight.ts";
 import { ELEVATION, YAW } from "./iso.ts";
 import { fetchWorn, type WornParts } from "./models/worn.ts";
 import { scatter } from "./shapes.ts";
@@ -32,14 +35,22 @@ import { FLOOR_TILES } from "./textures.ts";
 
 export type TownModels = ReadonlyMap<string, WornParts>;
 
-let coming: Promise<TownModels> | null = null;
-/** Fetches the buildings once for the whole page; asked again after it failed, it tries again. */
-export function loadTownModels(): Promise<TownModels> {
-  coming ??= fetchWorn("./props/town.glb").catch((error: unknown) => {
-    coming = null;
-    throw error;
-  });
-  return coming;
+const coming = new Map<string, Promise<TownModels>>();
+/** Fetches each file of buildings once for the whole page; asked again after it failed, it tries again. */
+export async function loadTownModels(files: readonly string[]): Promise<TownModels> {
+  const all = await Promise.all(
+    files.map((file) => {
+      const known = coming.get(file);
+      if (known) return known;
+      const asked = fetchWorn(`./props/${file}.glb`).catch((error: unknown) => {
+        coming.delete(file);
+        throw error;
+      });
+      coming.set(file, asked);
+      return asked;
+    }),
+  );
+  return new Map(all.flatMap((models) => [...models]));
 }
 
 /** From the plan's directions, right and away, to the ground of the scene (x, z). */
@@ -81,8 +92,8 @@ export interface TownPlace {
   dispose(): void;
 }
 
-/** Too low to hide anybody: they stay whole. */
-const LOW: ReadonlySet<string> = new Set(["cart", "stack", "bench", "planter"]);
+/** Too low to hide anybody, or, like the mountain, behind everybody: they stay whole. */
+const WHOLE_ALWAYS: ReadonlySet<string> = new Set(["cart", "stack", "bench", "planter", "cliff"]);
 
 /** What is no higher than this hides nobody but their feet: tubs, benches and the foot of a wall stay whole. */
 const LOW_ENOUGH = 0.95;
@@ -141,19 +152,49 @@ const FLAMES: Readonly<
   jeweler: [{ at: [0.62, 2.2, 2.9], size: 0, reach: 3 }],
 };
 
+/** How many points across the picture of the lawns has. */
+const LAWN_POINTS = 512;
+/** Where grass grows, drawn small: 0.5 is a lawn's edge. */
+function lawnsOf(town: Town): Lawns | null {
+  if (town.lawns.length === 0) return null;
+  const wide = Math.max(...town.lawns.map(([x, y, r]) => Math.hypot(x, y) + r)) + 2;
+  const points = new Uint8Array(LAWN_POINTS * LAWN_POINTS);
+  const step = (2 * wide) / LAWN_POINTS;
+  /** So many units on either side of an edge it is neither all grass nor none. */
+  const slope = 3;
+  for (const [right, away, r] of town.lawns) {
+    const [x, z] = townToScene([right, away]);
+    const [i0, j0, n] = [(x + wide) / step, (z + wide) / step, (r + slope) / step];
+    for (let j = Math.max(0, Math.floor(j0 - n)); j < Math.min(LAWN_POINTS, j0 + n); j++)
+      for (let i = Math.max(0, Math.floor(i0 - n)); i < Math.min(LAWN_POINTS, i0 + n); i++) {
+        const inside = r - Math.hypot(i + 0.5 - i0, j + 0.5 - j0) * step;
+        const grown = Math.max(0, Math.min(1, 0.5 + inside / (2 * slope))) * 255;
+        points[j * LAWN_POINTS + i] = Math.max(points[j * LAWN_POINTS + i]!, grown);
+      }
+  }
+  const map = new DataTexture(points, LAWN_POINTS, LAWN_POINTS, RedFormat);
+  map.magFilter = map.minFilter = LinearFilter;
+  map.needsUpdate = true;
+  return { map, wide };
+}
+
 const UP = new Vector3(0, 1, 0);
 const ONE = new Vector3(1, 1, 1);
 
 /** The hole in the paving, a little under the kerb. */
 const HOLE = 5.7;
+/** Before the temple the ground is whole, and rings of stones go this far out. */
+const RINGS = 18.7;
 /** How far the ground goes on beyond the last house. */
 const FAR = 60;
+/** Houses of a kind that stand in the same square of this size are drawn in one go: the rest may be out of the picture. */
+const CELL = 24;
 
 /** The square: flat rings of ground round the hole, paved, its colours in slow patches. */
-function paving(): BufferGeometry {
+function paving(whole: boolean, end: number): BufferGeometry {
   const around = 120;
-  const radii = [HOLE];
-  while (radii[radii.length - 1]! < FAR) radii.push(radii[radii.length - 1]! * 1.06 + 0.1);
+  const radii = [whole ? 0.01 : HOLE];
+  while (radii[radii.length - 1]! < end) radii.push(radii[radii.length - 1]! * 1.06 + 0.1);
   const [position, normal, uv, color, index] = [[], [], [], [], []] as number[][] as [
     number[],
     number[],
@@ -174,7 +215,7 @@ function paving(): BufferGeometry {
         0.25 * Math.sin(z * 0.61 + Math.sin(x * 0.37 + 2) * 1.5);
       const k = 0.92 + 0.16 * patch + (scatter(i, j, 5) - 0.5) * 0.05;
       // Trodden pale round the entrance.
-      const trodden = 1 + 0.08 * Math.max(0, 1 - (r - HOLE) / 7);
+      const trodden = 1 + 0.08 * Math.max(0, 1 - (whole ? r / 22 : (r - HOLE) / 7));
       color.push(0.6 * k * trodden, 0.52 * k * trodden, 0.46 * k * (1.02 - 0.06 * patch));
       if (i === 0) continue;
       const next = (j + 1) % around;
@@ -203,7 +244,7 @@ export function buildTown(
   surfaces: Surfaces,
   lamps: IUniform<Vector4[]>,
 ): TownPlace {
-  const day = daylight(light);
+  const day = daylight(light, town.air, "round" in town.edge);
   const people = Array.from({ length: IN_SIGHT }, () => new Vector4());
   const eye = new Vector3(0, Math.sin(ELEVATION), Math.cos(ELEVATION)).applyAxisAngle(UP, -YAW);
   const sight: InSight = {
@@ -257,12 +298,15 @@ export function buildTown(
     material.shadowSide = DoubleSide;
     return material;
   };
-  const floor = paved(laid("grain", 0, 1, null), HOLE);
+  /** The way in is level with the ground: there is no hole in it. */
+  const whole = town.entrance.model === "cliff";
+  const lawns = lawnsOf(town);
+  const floor = paved(laid("grain", 0, 1, null), whole ? RINGS : HOLE, lawns);
   const group = new Standing();
   group.rotation.y = -YAW;
   const flames: TownFlame[] = [];
 
-  const ground = new Mesh(paving(), floor);
+  const ground = new Mesh(paving(whole, "round" in town.edge ? town.edge.round + FAR : FAR), floor);
   ground.receiveShadow = true;
   group.add(ground);
 
@@ -318,15 +362,18 @@ export function buildTown(
   for (const { model, at, turn } of town.props)
     put(model, at, turn, model === "well" ? WELL_ROOF : undefined);
 
-  // Many houses, few models: each kind is drawn in one go.
-  const kinds = new Map<string, Matrix4[]>();
+  // Many houses, few models: those of a kind that stand together are drawn in one go.
+  const kinds = new Map<string, { model: string; places: Matrix4[] }>();
   for (const { model, at, turn } of town.background) {
     const angle = new Quaternion().setFromAxisAngle(UP, (turn * Math.PI) / 180);
     const place = new Matrix4().compose(new Vector3(at[0], 0, -at[1]), angle, ONE);
-    kinds.set(model, [...(kinds.get(model) ?? []), place]);
+    const key = [model, ...at.map((v) => Math.floor(v / CELL))].join();
+    const kind = kinds.get(key) ?? { model, places: [] };
+    kind.places.push(place);
+    kinds.set(key, kind);
   }
   const rows: InstancedMesh[] = [];
-  for (const [model, places] of kinds)
+  for (const { model, places } of kinds.values())
     for (const [matter, geometry] of models.get(model) ?? []) {
       const mesh = new InstancedMesh(geometry, materials[matter] ?? materials.plain, places.length);
       places.forEach((place, i) => mesh.setMatrixAt(i, place));
@@ -337,7 +384,7 @@ export function buildTown(
 
   const small = new Set(roofs.map((roof) => roof.meshes[0]?.parent));
   const standing = group.children.filter(
-    (child) => child !== ground && !LOW.has(child.name) && !small.has(child as Group),
+    (child) => child !== ground && !WHOLE_ALWAYS.has(child.name) && !small.has(child as Group),
   );
   const ray = new Raycaster();
   const hidden: boolean[] = new Array<boolean>(IN_SIGHT * 2).fill(false);
@@ -382,6 +429,7 @@ export function buildTown(
       group.removeFromParent();
       // The models are kept for the next visit.
       ground.geometry.dispose();
+      lawns?.map.dispose();
       for (const mesh of rows) mesh.dispose();
       for (const material of [floor, ...Object.values(materials)]) material.dispose();
     },

@@ -42,8 +42,13 @@ export interface TownScreenOptions {
 /** Seconds until somebody who came into view has settled. */
 const SETTLED = 2.5;
 const LONGEST = 0.1;
-/** The view is a little ahead of the party: houses show their fronts to it. */
-const ahead = ([right, away]: Spot): Spot => [right, away + 2.4];
+/** The view is a little ahead of the party: houses show their fronts to it. Before the mountain it looks up. */
+const ahead = (town: Town, [right, away]: Spot): Spot => {
+  const [x, y] = town.entrance.at;
+  const near = Math.max(0, 1 - Math.hypot(right - x, away - y) / LOOKS_UP.from);
+  return [right, away + 2.4 + (town.entrance.model === "cliff" ? LOOKS_UP.by * near : 0)];
+};
+const LOOKS_UP = { from: 22, by: 5 };
 
 export function openTownScreen(options: TownScreenOptions): TownScreen {
   const { content, renderer, models } = options;
@@ -71,7 +76,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     const [x, z] = townToScene(at);
     return { x: x * WORLD_HEX, y: z * WORLD_HEX };
   };
-  let camera: Camera = { ...point(ahead(town.start)), zoom: ZOOM_START };
+  let camera: Camera = { ...point(ahead(town, town.start)), zoom: ZOOM_START };
   let goal: Spot | null = null;
   const held = new Set<string>();
 
@@ -178,7 +183,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     const first = party[0];
     if (first) {
       if (goal && Math.hypot(goal[0] - first.at[0], goal[1] - first.at[1]) < 0.1) goal = null;
-      camera = followCamera(camera, point(ahead(first.at)), deltaMs / 1000);
+      camera = followCamera(camera, point(ahead(town, first.at)), deltaMs / 1000);
       near.textContent = before(town, built, first.at)?.name ?? "";
       down.hidden = !atDoor(town, first.at);
     }
@@ -261,7 +266,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     stand(at) {
       party = gather(at);
       goal = null;
-      camera = { ...camera, ...point(ahead(at)) };
+      camera = { ...camera, ...point(ahead(town, at)) };
     },
     zoom(zoom) {
       camera = { ...camera, zoom };
