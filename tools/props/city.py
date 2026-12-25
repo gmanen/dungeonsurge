@@ -414,12 +414,24 @@ def guild_gate(seed=2200):
     for s in (-1, 1):
         out += [q.put((s * 2.75, 0, 0)) for q in beam(-0.55, 0.55, 0, 3.3, -0.55, 0.55, seed + s, PALE, 1.1, cut=0.08)]
         out.append(hewn(1.35, 1.35, 0.32, PALE[3], seed + 4 + s, cut=0.07).put((s * 2.75, 3.42, 0)))
-    n = 11
+    # Eleven stones bent along the arch, so that they meet: `along` its length, by the angle.
+    wide, high, n = 2.55, 1.6, 11
+    fine = np.linspace(0, math.pi, 400)
+    way = np.concatenate([[0], np.cumsum(np.hypot(np.diff(np.cos(fine) * wide), np.diff(np.sin(fine) * high)))])
+    each = way[-1] / n
     for i in range(n):
-        a = math.pi * (i + 0.5) / n
-        q = hewn(0.78, 0.8, 0.62, PALE[i % 5], seed + 10 + i, cut=0.06, rough=0.015)
-        out.append(q.put(rot=(0, 0, a - math.pi / 2)).put((math.cos(a) * 2.5, 3.5 + math.sin(a) * 1.55, 0)))
-    out.append(hewn(0.8, 1.0, 1.0, PALE[3], seed + 30, cut=0.08).put((0, 5.15, 0)))
+        key = i == n // 2
+        q = hewn(each - 0.03, 1.02 if key else 0.86, 0.92 if key else 0.68, PALE[3 if key else (i * 2) % 5], seed + 10 + i, cut=0.05, rough=0.014)
+        a = np.interp((i + 0.5) * each + q.p[:, 0], way, fine)
+        ahead = np.stack([-np.sin(a) * wide, np.cos(a) * high], 1)
+        ahead /= np.linalg.norm(ahead, axis=1)[:, None]
+        out_ = np.stack([ahead[:, 1], -ahead[:, 0]], 1)
+        up = q.p[:, 1:2] + (0.08 if key else 0)
+        at = np.stack([np.cos(a) * wide, 3.62 + np.sin(a) * high], 1) + out_ * up
+        q.p = np.concatenate([at, q.p[:, 2:]], 1)
+        q.n = np.concatenate([ahead * q.n[:, :1] + out_ * q.n[:, 1:2], q.n[:, 2:]], 1)
+        q.tri = right_way(q.p, q.tri, q.n)
+        out.append(q)
     return out
 
 
