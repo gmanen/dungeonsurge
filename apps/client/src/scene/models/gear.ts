@@ -20,6 +20,7 @@ import {
   turned,
   type Triple,
 } from "../shapes.ts";
+import { paviseOfBoards } from "./boards.ts";
 import { emberStaff, greatsword, mace, spear, wand, wingedSpear } from "./forged.ts";
 import {
   armingSheath,
@@ -878,7 +879,7 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
     stow: "back",
     hangs: -0.15,
     // Ser Aldric carries the leaf of his house on ivory, so that nobody takes him for Hale from behind.
-    own: { aldric: leafShield },
+    own: { aldric: leafShield, tomas: paviseOfBoards },
     build: towerShield,
   },
   orb: {

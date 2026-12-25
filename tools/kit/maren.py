@@ -16,7 +16,7 @@ from drawn import blur, folds, hung, pen, tone, under, wedge
 from hair import Hair, scalp
 from heads import head
 from mesh import curve, smooth, spline, unit
-from outfits import D, GOLD, LEATHER_DARK, Suit, boots, ease, legs, stitches, weave
+from outfits import D, GOLD, LEATHER_DARK, Suit, boots, ease, guige, legs, stitches, weave
 
 CREAM, MADDER, SUN, SHAWL, SHAWL_DARK = "#c4b398", "#772e2c", "#c8944a", "#9c6a34", "#744d26"
 APRON, BELT, WOOL, STOCKING, BOOT, SILVER = "#7b5238", "#5a3a2a", "#8d9098", "#6d6660", "#5d4030", "#c6ced8"
@@ -460,6 +460,7 @@ def outfit():
     sleeves(s)
     keepsakes(s, q, cloth)
     wrapped(s)
+    guige(s, BELT, BOOT, s.plain("#8d99a3", "metal"), "#b9925c")
     s.bones["cloaked"] = ("chest", (0, 1.25, -0.27))  # a shield hangs clear of the knot
     return Entry(s.name, s.part, ["main", "trim", "skin"], s.bones, s.springs)
 

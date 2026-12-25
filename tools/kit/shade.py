@@ -10,7 +10,7 @@ import numpy as np
 
 import relief
 import hale
-from body import CHIN, HEAD_Z, hand, on_torso, sleeve, trunk
+from body import CHIN, HEAD_Z, hand, on_torso, ring, sleeve, trunk
 from brakk import roll
 from drawn import pen, tone, under, wedge
 from hair import Hair, scalp
@@ -19,6 +19,7 @@ from mesh import curve, smooth, spline, unit
 from outfits import D, Suit, boots, legs, stitches, weave
 from veska import BELT, hang
 
+FELT = "#6c6a70"
 WOOL, WOOL_DARK, SHIRT = "#5a5a62", "#3b3b43", "#2f2e36"
 ASH, ASH_DARK, VIOLET = "#b0aa9f", "#7c7770", "#5f4c70"
 HIDE, HIDE_DARK, HOSE, BOOT, CUFF, WRAP = "#43352f", "#2b2220", "#37363e", "#29262a", "#353136", "#2d2b31"
@@ -198,6 +199,68 @@ def scarf(s):
     s.part.sheet(q, 0.005, p, near, away=line - out * 0.1, lining_patch=s.plain(ASH_DARK))
 
 
+# --- the mantle -------------------------------------------------------------------------------------------------------------
+
+
+def mantle(s):
+    """Over the right shoulder only, and the arm that draws the blade: two layers of felt, the upper short and cut in a slant, closed
+    at the breast with a strap. The other shoulder stays free for the scarf."""
+    share = s.cloth_over(75).replace("left", "right")
+
+    def near(v):
+        b = np.abs(np.degrees(np.arctan2(v[:, 0], v[:, 2] + 0.012)))
+        arm = smooth(0.11, 0.20, -v[:, 0]) * smooth(1.40, 1.30, v[:, 1]) * smooth(150, 112, b) * smooth(20, 50, b)
+        return {share: arm, "chest": 1 - arm}
+
+    shape = curve(
+        [0, 0.015, 0.035, 0.065, 0.11, 0.17, 0.25, 0.34, 0.45],
+        [[0.080, 0.074, 0.082], [0.118, 0.096, 0.104], [0.172, 0.130, 0.122], [0.214, 0.150, 0.136], [0.238, 0.160, 0.146], [0.250, 0.162, 0.154], [0.258, 0.162, 0.162], [0.262, 0.162, 0.168], [0.270, 0.162, 0.176]],
+    )
+    # From the breast bone round the right arm to the spine: angles run from -8 to -172.
+    for lo, hi, reach, off, dyed, seed, folds in (
+        (-14, -170, [0.225, 0.300, 0.365, 0.330, 0.235], 0.0, WOOL_DARK, 51, 6.0),
+        (-6, -176, [0.115, 0.170, 0.225, 0.250, 0.190], 0.0125, FELT, 52, 5.0),
+    ):
+        cols, rows = 45, 15
+        a = np.linspace(lo, hi, cols)
+        t = np.linspace(0, 1, rows) ** 0.92
+        aa, tt = np.meshgrid(a, t)
+        k = np.linspace(0, 1, cols)
+        d = tt * curve([0, 0.25, 0.5, 0.75, 1], reach)(k)
+        form = shape(d)
+        f = off + 0.010 * smooth(0.25, 1.0, tt) * (np.cos(aa * D * folds + seed) + 0.35 * np.cos(aa * D * 13 + 1))
+        x, z = ring(aa * D, form[..., 0] + f, form[..., 1] + f, form[..., 2] + f, 2.25)
+        q = np.stack([x, 1.421 + off * 0.3 - d, z - 0.012], -1)
+        p = s.patch(820, 420, dyed)
+        weave(p, seed, 0.022)
+        # Folds lie where the cloth goes in.
+        deep = np.cos(a * D * folds + seed)
+        low = [k[i] for i in range(1, cols - 1) if deep[i] < deep[i - 1] and deep[i] <= deep[i + 1]]
+        tone(p, [*[wedge(u, 0.20, u - 0.004, 1.0, 0.050) for u in low], under(0.06, 0.01, 3)], SHADE)
+        relief.creased(p, [[(u, 0.30), (u + 0.002, 0.62), (u - 0.006, 0.94)] for u in low], 9, 1.1, 0.66)
+        if dyed == FELT:
+            # Its edge is bound in leather, sewn on; and there is the shoulder seam.
+            relief.strapped(p, [(0.925, 1.0)], HIDE, 0.9)
+            p.rect(0, 0, 0.022, 1, HIDE).rect(0.978, 0, 1, 1, HIDE)
+            stitches(p, [(0.03, 0.905), (0.5, 0.905), (0.97, 0.905)], "#8c8c96", 0.0032, 62)
+            relief.creased(p, [[(0.47, 0.05), (0.475, 0.5), (0.47, 0.92)]], 9, 1.2, 0.64)
+            stitches(p, [(0.482, 0.08), (0.487, 0.5), (0.482, 0.90)], "#8c8c96", 0.0032, 22)
+        else:
+            relief.strapped(p, [(0.955, 1.0)], WOOL_DARK, 0.8)
+            stitches(p, [(0.02, 0.935), (0.5, 0.935), (0.98, 0.935)], "#6f6f7a", 0.0030, 66)
+            relief.darned(p, (0.60, 0.72), (0.635, 0.88), "#8c8c96", 6, 0.012, 0.0036)
+        s.part.sheet(q, 0.006, p, near, away=np.stack([t * 0, q[..., 1].mean(1), t * 0 - 0.02], 1), lining_patch=s.plain(WOOL_DARK))
+    # What keeps it on: a strap from its front edge under the left arm to its edge behind.
+    way = spline(np.array([(-22, 1.318), (6, 1.290), (40, 1.262), (90, 1.236), (140, 1.262), (176, 1.300), (196, 1.322)]) * [1 / 60, 8], 44) / [1 / 60, 8]
+    # Under the arm it sinks into the cloth, or it would lie over the sleeve.
+    spots = [on_torso(b * D, y, 0.036 - 0.034 * float(np.exp(-(((b - 94) / 17) ** 4)))) for b, y in way]
+    s.band([c for c, _ in spots], [g[2] for _, g in spots], 0.026, 0.005, s.plain(HIDE), "chest")
+    at, f = on_torso(2 * D, 1.293, 0.041)
+    tilt = 0.24
+    f = np.array([f[0] * math.cos(tilt) - f[1] * math.sin(tilt), f[0] * math.sin(tilt) + f[1] * math.cos(tilt), f[2]])
+    s.buckle(at, f, 0.017, 0.019, s.plain(hale.STEEL_LOW, "metal"), "chest", 0.0034)
+
+
 def outfit():
     from pack import Entry
 
@@ -210,6 +273,7 @@ def outfit():
     skirt(s)
     belt(s)
     arms(s)
+    mantle(s)
     scarf(s)
     return Entry(s.name, s.part, ["main", "trim", "skin"], s.bones, s.springs)
 

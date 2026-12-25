@@ -425,21 +425,21 @@ def outfit():
 
 
 def hair():
-    """Swept back from a high forehead over the crown, then streaming behind him to one side in a few large points."""
+    """Swept back from a high forehead over the crown, then over his collar and down his back in a few large points."""
     h = Hair("hair:corvin", 5, ring=0.196, cap=0.78).cap(0.005, line=hairline).drawn(222, 5, lift=5).roots(hairline, 206)
     # Drawn like everybody's; 3 is the white streak, 4 what lies deepest.
     grey = h.skins
     white = h.drawn(250, 2, lift=4).skins
     h.skins = [grey[0], grey[1], grey[2], white[1], grey[3]]
-    # Three chains stream from the back of the head: up and left, straight back, low.
-    nape = np.array([0.0, CHIN + 0.10, -0.118])
-    ends = {
-        "high": [[0.012, 0.050, 0.0], [0.070, 0.046, -0.060], [0.150, 0.018, -0.115], [0.240, -0.002, -0.160], [0.350, 0.022, -0.200]],
-        "mid": [[0.0, 0.015, -0.004], [0.055, -0.006, -0.080], [0.125, -0.040, -0.145], [0.215, -0.072, -0.195], [0.330, -0.070, -0.240]],
-        "low": [[-0.008, -0.020, 0.006], [0.042, -0.042, -0.080], [0.105, -0.095, -0.150], [0.180, -0.145, -0.195], [0.270, -0.180, -0.230]],
+    # Three chains: from the back of the head over the edge of the collar, and down on the cape as far as the shoulder blades.
+    # At rest they hang; when he walks, the air gets under them.
+    spine = {
+        "high": [[0.000, 1.606, -0.128], [0.004, 1.602, -0.192], [0.014, 1.500, -0.262], [0.026, 1.350, -0.335], [0.016, 1.140, -0.420]],
+        "mid": [[0.000, 1.580, -0.124], [-0.004, 1.588, -0.188], [-0.012, 1.480, -0.250], [-0.034, 1.330, -0.325], [-0.056, 1.095, -0.418]],
+        "low": [[0.000, 1.562, -0.124], [0.002, 1.576, -0.184], [0.008, 1.460, -0.240], [0.034, 1.310, -0.315], [0.064, 1.050, -0.410]],
     }
-    spine = {n: nape + np.array(e) for n, e in ends.items()}
-    w = {n: h.chain(n, spine[n], stiff=4.4, gravity=0.06, drag=0.45, radius=0.02) for n in spine}
+    spine = {n: np.array(e) for n, e in spine.items()}
+    w = {n: h.chain(n, spine[n], stiff=4.0, gravity=0.12, drag=0.42, radius=0.02) for n in spine}
 
     def back(a, half, chain, at, long, skin, out=0.014, tip=(0, 0, 0), **how):
         """A lock from the hairline at angle `a` over the head, then along `chain`, `at` beside it, to `long` of its way."""
@@ -452,7 +452,7 @@ def hair():
         line = spine[chain]
         fine = spline(line, 40)
         fan = np.linspace(0.25, long, 5)
-        at = np.array(at, float)
+        at = np.array(at, float) + [0, 0, -0.9 * (out - 0.012)]  # each layer lies on the one below
         free = [np.array([np.interp(f * 39, np.arange(40), fine[:, k_]) for k_ in range(3)]) + at * (0.45 + 0.9 * f) + np.array(tip) * f**2 for f in fan]
         top = scalp(a * 0.22 + 180 * m * 0.78, {"high": 0.196, "mid": 0.166, "low": 0.130}[chain], out + 0.006)
         h.blade([start, *over, top, *free], half, raw=True, weights=w[chain], skin=skin, **{"root": 0.16, "belly": 0.42, "tip": 0.0, "thick": 0.26, "cup": 0.26, "n": 34, "fine": 1.7, "sides": 8, **how})
@@ -465,10 +465,10 @@ def hair():
         free = [np.array([np.interp(f * 39, np.arange(40), fine[:, k]) for k in range(3)]) + np.array(at) * (0.6 + 0.8 * f) for f in np.linspace(0.12, long, 4)]
         h.blade([scalp(a, low + 0.05, 0.006), scalp(a + (180 * m - a) * 0.35, low + 0.045, 0.016), *free], 0.036, raw=True, weights=w[chain], skin=4, root=0.4, belly=0.5, thick=0.3, cup=0.25, n=26, sides=8)
     # The mass of it: four broad ones that lie edge over edge as far as the points.
-    for a, chain, at, long, half, skin in ((168, "low", (0.000, 0.020, 0.0), 1.0, 0.072, 0), (176, "mid", (0.004, -0.030, 0.006), 0.94, 0.074, 1), (184, "mid", (0.0, 0.030, 0.002), 0.97, 0.072, 0), (192, "high", (0.004, -0.004, 0.004), 1.0, 0.060, 2)):
+    for a, chain, at, long, half, skin in ((166, "low", (0.034, 0.0, 0.010), 1.0, 0.058, 0), (194, "low", (-0.060, 0.0, 0.012), 0.90, 0.056, 1), (186, "mid", (-0.022, 0.0, 0.006), 0.97, 0.056, 0), (174, "high", (0.020, 0.0, 0.006), 1.0, 0.052, 2)):
         fine = spline(spine[chain], 40)
         free = [np.array([np.interp(f * 39, np.arange(40), fine[:, k]) for k in range(3)]) + np.array(at) * f for f in np.linspace(0.12, long, 5)]
-        h.blade([scalp(a, 0.215, 0.004), scalp(a, 0.170, 0.014), *free], half, raw=True, weights=w[chain], up=(-0.45, 0.35, -1.0), skin=skin, root=0.45, belly=0.58, thick=0.26, cup=0.18, n=34, sides=10, fine=2.2)
+        h.blade([scalp(a, 0.215, 0.004), scalp(a, 0.170, 0.014), *free], half, raw=True, weights=w[chain], up=(0.0, 0.25, -1.0), skin=skin, root=0.45, belly=0.58, thick=0.26, cup=0.18, n=34, sides=10, fine=2.2)
     # The sides, drawn back over the ears.
     for m in (-1, 1):
         back(m * 80, 0.040, "low", (m * 0.045, 0.030, 0.0), 0.86 + 0.1 * m, 1, out=0.012)
@@ -477,7 +477,7 @@ def hair():
         back(m * 35, 0.038, "high", (m * 0.036, 0.0, 0.0), 0.86 + 0.1 * m, 1, out=0.0125)
         back(m * 20, 0.036, "high", (m * 0.020, 0.020, 0.0), 0.92 - 0.08 * m, 0, out=0.013)
     # The white streak, over his left brow, the longest of all.
-    back(8, 0.042, "high", (0.006, 0.026, -0.012), 1.0, 3, out=0.0165, tip=(0.02, 0.03, 0))
+    back(8, 0.042, "high", (0.006, 0.026, -0.012), 1.0, 3, out=0.0165, tip=(0.016, 0.0, 0))
     back(16, 0.030, "mid", (0.004, 0.034, -0.030), 0.92, 3, out=0.0150)
     back(-6, 0.034, "high", (-0.010, 0.028, 0.0), 0.86, 2, out=0.014)
     back(1, 0.030, "high", (0.0, 0.010, 0.0), 0.7, 0, out=0.010)
@@ -485,7 +485,7 @@ def hair():
     for i, (a, chain, at, long) in enumerate(((-72, "low", (-0.040, 0.040, 0.0), 0.7), (-58, "mid", (-0.036, 0.030, 0.0), 0.8), (-43, "mid", (-0.030, 0.036, 0.0), 0.9), (-28, "high", (-0.026, 0.020, 0.0), 0.8), (-13, "high", (-0.012, 0.034, 0.0), 0.95), (25, "high", (0.026, 0.024, 0.0), 0.85), (42, "mid", (0.034, 0.034, 0.0), 0.75), (58, "mid", (0.040, 0.026, 0.0), 0.9), (73, "low", (0.042, 0.038, 0.0), 0.8))):
         back(a, 0.0145, chain, at, long, (1, 4, 2, 0)[i % 4], out=0.0195, thick=0.4, sides=6, n=26, root=0.35)
     # Thin ones that the wind has got hold of.
-    for a, chain, at, tip, long, skin in ((44, "high", (0.020, 0.040, 0), (0.04, 0.05, 0.02), 0.9, 2), (-70, "low", (0.0, -0.030, 0), (0.0, -0.05, 0.0), 0.8, 0)):
+    for a, chain, at, tip, long, skin in ((44, "high", (0.020, 0.040, 0), (0.05, 0.02, -0.02), 0.9, 2), (-70, "low", (0.0, -0.030, 0), (-0.05, 0.0, -0.02), 0.8, 0)):
         back(a, 0.0105, chain, at, long, skin, out=0.022, tip=tip, thick=0.45, sides=6, n=26)
     # One strand has come loose before each ear.
     for m, end in ((-1, 0.020), (1, -0.010)):
