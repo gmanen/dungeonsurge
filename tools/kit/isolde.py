@@ -334,6 +334,10 @@ def hair():
     # Parted a little to her left; it falls to both sides of the brow like a curtain.
     for a_, end, wd, bend, off, skin in ((-56, 0.090, 0.025, -8, 0.022, 1), (-36, 0.118, 0.026, -14, 0.025, 0), (-13, 0.142, 0.022, -14, 0.027, 2), (30, 0.132, 0.023, 14, 0.026, 1), (50, 0.098, 0.026, 10, 0.022, 0)):
         h.blade([(8 + (a_ - 8) * 0.35, 0.222, 0.008), (8 + (a_ - 8) * 0.80, 0.208, 0.026), (a_, 0.176, 0.030), (a_ + bend * 0.8, end + 0.018, 0.027), (a_ + bend * 1.9, end, off)], wd, n=24, root=0.38, belly=0.46, thick=0.24, cup=0.32, skin=skin, fine=1.6)
+    # Over the parting: short ones that rise from it and turn to both sides past the edge of the scalp, which would show as a band.
+    for a_, long, wd, bend, skin in ((-9, 0.026, 0.0135, -10, 2), (-1, 0.017, 0.0120, -7, 0), (6, 0.024, 0.0100, -3, 3), (12, 0.018, 0.0115, 6, 1), (20, 0.027, 0.0135, 9, 2)):
+        low = float(hairline(abs(a_)))
+        h.blade([(8 + (a_ - 8) * 0.25, 0.226, 0.007), (8 + (a_ - 8) * 0.65, 0.212, 0.018), (a_, low + 0.010, 0.020), (a_ + bend, low - long, 0.011)], wd, n=16, root=0.60, belly=0.50, thick=0.30, cup=0.22, skin=skin, fine=1.3, sides=6)
     # Narrow ones between them.
     for a_, end, wd, bend, skin in ((-46, 0.104, 0.0100, -12, 3), (-24, 0.136, 0.0095, -14, 3), (40, 0.120, 0.0100, 13, 3)):
         h.blade([(8 + (a_ - 8) * 0.40, 0.221, 0.013), (8 + (a_ - 8) * 0.82, 0.207, 0.033), (a_, 0.175, 0.037), (a_ + bend * 0.8, end + 0.018, 0.033), (a_ + bend * 1.8, end, 0.028)], wd, n=20, root=0.35, belly=0.46, thick=0.32, cup=0.25, skin=skin, fine=1.5, sides=6)
