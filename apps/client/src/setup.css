@@ -219,6 +219,10 @@
   font-size: calc(15 * var(--u));
 }
 
+.setup-screen .kind-option input {
+  align-self: center;
+}
+
 .setup-screen .setup-section {
   scrollbar-color: var(--line) transparent;
 }
