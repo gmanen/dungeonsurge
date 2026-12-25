@@ -15,7 +15,7 @@ from heads import head
 from hair import Hair, scalp
 from maren import sun
 from mesh import curve, smooth, spline
-from outfits import D, LEATHER_DARK, Suit, boots, legs, lined, stitches, weave
+from outfits import D, LEATHER_DARK, Suit, boots, guige, legs, lined, stitches, weave
 
 LINEN, LINEN_DARK, STRAW, STRAW_DARK, SUN = "#938773", "#6d6252", "#ad9650", "#7d6a38", "#eadcae"
 SCARF, HIDE, BOOT, HOSE, BRASS = "#a3967f", "#664532", "#4e382b", "#57504a", "#b98f45"
@@ -273,6 +273,7 @@ def outfit():
     apron(s)
     satchel(s)
     arms(s)
+    guige(s, "#6d5140", "#46301f", s.plain("#8d99a3", "metal"), "#b9a37e")
     scarf(s)
     return Entry(s.name, s.part, ["main", "trim", "skin"], s.bones, s.springs)
 

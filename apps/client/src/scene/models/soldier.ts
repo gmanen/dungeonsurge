@@ -145,6 +145,8 @@ type Rim = "hide" | "iron" | "hoop" | "rope";
 
 /** One shield of a kind that every village makes, and no two villages alike. */
 interface Boards {
+  /** The colour of the painted boards, where it is not the second colour of whoever holds it. */
+  paint?: string;
   /** Where each begins, from left to right, how far it stands forward, whether it is painted. The last is only an end. */
   boards: ReadonlyArray<readonly [from: number, up: number, painted: boolean]>;
   /** Which way they run: 0 upright, a quarter turn level. */
@@ -214,6 +216,7 @@ const LACED: Boards = {
     [0.182, 0.003, false],
     [0.285, 0, false],
   ],
+  paint: "#84403a", // madder that has faded: her own bright red would shout like a warning
   lie: -0.5,
   reach: (x) => 0.05 + 0.75 * Math.abs(x),
   rim: "hide",
@@ -260,10 +263,16 @@ function boards(p: PropBuilder, trim: string, kind: Boards): void {
       paint && painted
         ? [
             [(x) => -reach(x), (x) => -inner(x), WOOD],
-            [(x) => -inner(x), inner, trim],
+            [(x) => -inner(x), inner, kind.paint ?? trim],
             [inner, reach, WOOD],
           ]
-        : [[(x) => -reach(x), reach, painted ? trim : kind.mend === "board" ? NEW_WOOD : WOOD]];
+        : [
+            [
+              (x) => -reach(x),
+              reach,
+              painted ? (kind.paint ?? trim) : kind.mend === "board" ? NEW_WOOD : WOOD,
+            ],
+          ];
     const rows = pieces.length > 1 ? (brief ? 3 : 5) : brief ? 5 : 11;
     for (const [start, end, stuff] of pieces) {
       const middle = (from + to) / 2;

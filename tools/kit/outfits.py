@@ -1397,6 +1397,79 @@ def behind(part):
     return at
 
 
+def guige(s, hide, dark, metal, thread, top=(-0.098, 1.40), low=(0.165, 1.135), width=0.030, buckle=0.42):
+    """
+    What carries a shield on the back: a strap over the right shoulder and under the left arm, drawn tight over everything worn
+    so far. In front it has its buckle, behind two rings that the shield hooks into. Call it before what lies over it.
+    """
+    a, b = np.array(top), np.array(low)
+    d = unit(b - a)
+    n = np.array([-d[1], d[0]])
+    long = np.linalg.norm(b - a)
+    t = np.concatenate([c[0][c[3]] for c in s.part.chunks])
+    # Not the arms, which are held out to the sides while the clothes are made.
+    t = t[~((np.abs(t[:, :, 0]) > 0.172) & (t[:, :, 1] > 1.235)).any(1)]
+    spots = []
+    for off in (-0.4 * width, 0.0, 0.4 * width):
+        side = (t[:, :, :2] - a) @ n - off
+        for i, j in ((0, 1), (1, 2), (2, 0)):
+            hit = side[:, i] * side[:, j] < 0
+            k = (side[hit, i] / (side[hit, i] - side[hit, j]))[:, None]
+            q = t[hit, i] + (t[hit, j] - t[hit, i]) * k
+            spots.append(np.stack([(q[:, :2] - a) @ d, q[:, 2]], 1))
+    q = np.concatenate(spots)
+    q = q[(q[:, 0] > -0.05) & (q[:, 0] < long + 0.09)]
+    # Tight, it touches only what stands out furthest: the hull of the section.
+    q = q[np.lexsort((q[:, 1], q[:, 0]))]
+    turn = lambda o, x, y: (x[0] - o[0]) * (y[1] - o[1]) - (x[1] - o[1]) * (y[0] - o[0])
+    half = []
+    for pts in (q, q[::-1]):
+        h = []
+        for p in pts:
+            while len(h) > 1 and turn(h[-2], h[-1], p) <= 0:
+                h.pop()
+            h.append(p)
+        half += h[:-1]
+    ring = np.array([*half, half[0]])
+    far = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(ring, axis=0), axis=1))])
+    count = 72
+    at = np.linspace(0, far[-1], count, endpoint=False)
+    ring = np.stack([np.interp(at, far, ring[:, k]) for k in (0, 1)], 1)
+    for _ in range(4):  # leather makes no corners
+        ring = ring * 0.5 + 0.25 * (np.roll(ring, 1, 0) + np.roll(ring, -1, 0))
+    way = unit(np.roll(ring, -1, 0) - np.roll(ring, 1, 0))
+    out2 = np.stack([way[:, 1], -way[:, 0]], 1)
+    out2 *= np.sign(np.sum(out2 * (ring - ring.mean(0)), 1))[:, None]
+    ring = ring + out2 * 0.0035
+    solid = lambda v: np.column_stack([v[:, :1] * d, v[:, 1]])
+    points, outs = solid(ring) + [*a, 0], solid(out2)
+    p = s.patch(1500, 60, hide)
+    p.shade(lambda u, v: 1.05 - 0.12 * np.abs(v - 0.5))
+    pen(p, [[(0.0, e), (0.5, e), (1.0, e)] for e in (0.07, 0.93)], 4, (0.62,) * 3)
+    for e in (0.19, 0.81):
+        stitches(p, [(0.0, e), (0.5, e), (1.0, e)], thread, 0.0022, 110)
+    s.band(points, outs, width, 0.0048, p, trunk, loop=True, whole=True)
+
+    def spot(share, front):
+        some = [i for i in range(count) if (ring[i, 1] > ring[:, 1].mean()) == front]
+        i = min(some, key=lambda k: abs(ring[k, 0] - share * long))
+        along, out = np.array([*d, 0.0]), outs[i]
+        along = unit(along - out * (along @ out))
+        return points[i], np.array([np.cross(along, out), along, out])
+
+    c, f = spot(buckle, True)
+    s.buckle(c + f[2] * 0.004, f, width * 0.62, 0.021, metal, trunk, 0.0030)
+    # The end goes through a keeper below it.
+    c, f = spot(buckle + 0.17, True)
+    h = width / 2 + 0.002
+    s.band([c + f[0] * x + f[2] * z for x, z in ((-h, 0.001), (-h * 0.9, 0.0062), (0, 0.0068), (h * 0.9, 0.0062), (h, 0.001))], [f[2]] * 5, 0.011, 0.0028, s.plain(dark), trunk)
+    for share in (0.24, 0.74):
+        c, f = spot(share, False)
+        s.band([c + f[0] * x + f[2] * z for x, z in ((-h, 0.001), (-h * 0.9, 0.0062), (0, 0.0068), (h * 0.9, 0.0062), (h, 0.001))], [f[2]] * 5, 0.020, 0.0028, s.plain(dark), trunk)
+        turn_ = np.linspace(0, 2 * math.pi, 13)[:-1]
+        s.part.tube([c + f[2] * 0.0105 + f[0] * 0.0125 * math.cos(b_) + f[1] * (0.0125 * math.sin(b_) + 0.012) for b_ in turn_], 0.0026, metal, trunk, sides=5, up=f[2], loop=True)
+
+
 def sling(s, half, hide, dark, metal, thread, top=1.42, grip=(0.055, 1.165), foot=(0.165, 0.985), slit=True, bend=0.42):
     """
     What carries a bow: a strap from under the collar, down the back over everything worn, through a stitched slit (or, without `slit`, open) to the belt,

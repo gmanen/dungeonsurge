@@ -15,7 +15,7 @@ from drawn import pen, tone, under, wedge
 from heads import head
 from hair import Hair, scalp
 from mesh import curve, smooth, spline
-from outfits import D, Suit, boots, gloves, legs, stitches, weave
+from outfits import D, Suit, boots, gloves, guige, legs, stitches, weave
 
 FELT, FELT_DARK, THREAD, BAND = "#3c4a6e", "#28314f", "#28314f", "#c2b292"
 KNIT, KNIT_DARK, HIDE, EDGE = "#7f838c", "#565a66", "#6b4834", "#432e25"
@@ -286,6 +286,7 @@ def outfit():
     coat(s)
     skirts(s)
     arms(s)
+    guige(s, HIDE, EDGE, s.plain(IRON, "metal"), BAND)
     collar(s)
     girdle(s)
     s.bones["belt"] = ("hips", (0.226, 0.935, 0.020))  # where a sword hangs, clear of his girth
