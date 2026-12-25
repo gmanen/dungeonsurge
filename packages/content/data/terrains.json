@@ -2,7 +2,7 @@
   {
     "id": "burning-ground",
     "name": "Burning ground",
-    "color": "#e67e22",
+    "look": "fire",
     "description": "Sets enemies who stand on it on fire. Melts frozen ground.",
     "status": "burning",
     "seconds": 2,
@@ -11,7 +11,7 @@
   {
     "id": "frozen-ground",
     "name": "Frozen ground",
-    "color": "#aed6f1",
+    "look": "frost",
     "description": "Slows enemies who walk on it. Puts out burning ground.",
     "status": "slow",
     "seconds": 1,
@@ -20,7 +20,7 @@
   {
     "id": "charged-ground",
     "name": "Charged ground",
-    "color": "#bb8fce",
+    "look": "lightning",
     "description": "Stuns the first enemy to step on it, then it is gone.",
     "status": "stunned",
     "seconds": 1.5,
