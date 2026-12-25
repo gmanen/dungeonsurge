@@ -31,6 +31,12 @@ describe("the town's plan", () => {
     expect(changed((t) => (t.air = { from: 30, to: 20 })).success).toBe(false);
     expect(changed((t) => t.lawns.push([0, 0, 0])).success).toBe(false);
   });
+  it("refuses a place beyond the edge that has no size", () => {
+    const beyond = (wide: number) =>
+      changed((t) => (t.edge = { round: 50, beyond: [[-52, 0, wide]] })).success;
+    expect(beyond(3)).toBe(true);
+    expect(beyond(0)).toBe(false);
+  });
   it("refuses a light that is not there", () => {
     expect(changed((t) => (t.light = "midnight")).success).toBe(false);
   });

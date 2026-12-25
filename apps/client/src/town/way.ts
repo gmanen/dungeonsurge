@@ -64,7 +64,12 @@ export class Ground {
     // A round edge is a half circle before the entrance.
     const [left, right, near, far] =
       "round" in edge
-        ? [x - edge.round, x + edge.round, y - edge.round, y]
+        ? [
+            Math.min(x - edge.round, ...(edge.beyond ?? []).map(([u, , wide]) => u - wide)),
+            Math.max(x + edge.round, ...(edge.beyond ?? []).map(([u, , wide]) => u + wide)),
+            Math.min(y - edge.round, ...(edge.beyond ?? []).map(([, v, wide]) => v - wide)),
+            y,
+          ]
         : [-edge.side, edge.side, edge.near, edge.far];
     [this.left, this.near] = [Math.floor(left), Math.floor(near)];
     this.wide = Math.ceil(right) - this.left + 1;

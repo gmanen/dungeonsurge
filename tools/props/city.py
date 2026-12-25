@@ -408,30 +408,70 @@ def guild_post(seed=2100):
             hewn(0.9, 0.9, 0.5, PALE[0], seed + 2, cut=0.1, taper=0.75).put((0, 2.8, 0))]
 
 
+def bent_arch(wide, high, foot, n, thick, deep, seed):
+    """Stones bent along an arch over the origin, so that they meet, and a larger one at the top."""
+    out = []
+    fine = np.linspace(0, math.pi, 400)
+    way = np.concatenate([[0], np.cumsum(np.hypot(np.diff(np.cos(fine) * wide), np.diff(np.sin(fine) * high)))])
+    each = way[-1] / n
+    for i in range(n):
+        key = i == n // 2
+        q = hewn(each - 0.03, thick * (1.19 if key else 1), deep * (1.35 if key else 1), PALE[3 if key else (i * 2) % 5], seed + i, cut=0.05, rough=0.014)
+        a = np.interp((i + 0.5) * each + q.p[:, 0], way, fine)
+        ahead = np.stack([-np.sin(a) * wide, np.cos(a) * high], 1)
+        ahead /= np.linalg.norm(ahead, axis=1)[:, None]
+        out_ = np.stack([ahead[:, 1], -ahead[:, 0]], 1)
+        up = q.p[:, 1:2] + (0.08 if key else 0)
+        at = np.stack([np.cos(a) * wide, foot + np.sin(a) * high], 1) + out_ * up
+        q.p = np.concatenate([at, q.p[:, 2:]], 1)
+        q.n = np.concatenate([ahead * q.n[:, :1] + out_ * q.n[:, 1:2], q.n[:, 2:]], 1)
+        q.tri = right_way(q.p, q.tri, q.n)
+        out.append(q)
+    return out
+
+
 def guild_gate(seed=2200):
     """The way in: an arch 4.4 wide between two piers."""
     out = []
     for s in (-1, 1):
         out += [q.put((s * 2.75, 0, 0)) for q in beam(-0.55, 0.55, 0, 3.3, -0.55, 0.55, seed + s, PALE, 1.1, cut=0.08)]
         out.append(hewn(1.35, 1.35, 0.32, PALE[3], seed + 4 + s, cut=0.07).put((s * 2.75, 3.42, 0)))
-    # Eleven stones bent along the arch, so that they meet: `along` its length, by the angle.
-    wide, high, n = 2.55, 1.6, 11
-    fine = np.linspace(0, math.pi, 400)
-    way = np.concatenate([[0], np.cumsum(np.hypot(np.diff(np.cos(fine) * wide), np.diff(np.sin(fine) * high)))])
-    each = way[-1] / n
+    return out + bent_arch(2.55, 1.6, 3.62, 11, 0.86, 0.68, seed + 10)
+
+
+def city_gate(seed=2600):
+    """Through the city's wall to the streets outside: as wide as a stretch of the wall, its piers no higher than two
+    people, so that they do not hide the way."""
+    out = []
+    for s in (-1, 1):
+        out += [q.put((s * 3.4, 0, 0)) for q in beam(-0.65, 0.65, 0, 3.5, -1.3, 1.3, seed + s, PALE, 1.3, cut=0.1)]
+        out.append(hewn(1.6, 2.9, 0.36, PALE[3], seed + 4 + s, cut=0.08).put((s * 3.4, 3.65, 0)))
+        out.append(lathe([(0.1, 0), (0.07, 0.5), (0.26, 0.62), (0.3, 0.9), (0.24, 0.9)], "#5a5866", "iron", seed, 9).put((s * 3.4, 3.8, 1.0)))
+        out.append(lathe([(0.23, 0.85), (0.14, 1.05), (0, 1.15)], "#ffa040", "glow", seed, 8, 0.05).put((s * 3.4, 3.8, 1.0)))
+    return out + bent_arch(3.3, 2.3, 3.85, 15, 0.95, 1.5, seed + 10)
+
+
+def rampart_low(seed=2700):
+    """The wall's last stretch before that gate steps down towards it, on the left: at its full height it would hide the way."""
+    out = []
+    for i, top in enumerate((3.6, 4.4, 5.3, 6.2)):
+        a = -4 + 2 * i
+        out += courses(a, a + 2, 0, top, 0.6, PALE, seed + i, 1.5, 0.85, rough=0.03)
+        out += [q.put((a + 1, 0, 1.0)) for q in boxed((2, top, 1.0), PALE[1], (0, top / 2, -2.0), "stone")]
+        out += boxed((2, 0.3, 2.2), PALE[3 if i % 2 else 2], (a + 1, top + 0.1, -0.8), "stone")
+        out.append(hewn(0.62, 0.45, 0.8, PALE[i], seed + 9 + i, cut=0.05).put((a + 1.2, top + 0.55, 0.0)))
+    return out
+
+
+def toll_bar(seed=2800):
+    """Where the city ends and its suburbs begin: a painted bar on a post, down across most of the street."""
+    out = [hewn(0.42, 0.42, 1.25, PALE[2], seed, cut=0.06).put((1.75, 0.6, 0)), log((1.75, 1.0, 0.26), (1.75, 1.75, 0.26), 0.16, 0.16, "#6b4a3a", seed + 1)]
+    n = 7
     for i in range(n):
-        key = i == n // 2
-        q = hewn(each - 0.03, 1.02 if key else 0.86, 0.92 if key else 0.68, PALE[3 if key else (i * 2) % 5], seed + 10 + i, cut=0.05, rough=0.014)
-        a = np.interp((i + 0.5) * each + q.p[:, 0], way, fine)
-        ahead = np.stack([-np.sin(a) * wide, np.cos(a) * high], 1)
-        ahead /= np.linalg.norm(ahead, axis=1)[:, None]
-        out_ = np.stack([ahead[:, 1], -ahead[:, 0]], 1)
-        up = q.p[:, 1:2] + (0.08 if key else 0)
-        at = np.stack([np.cos(a) * wide, 3.62 + np.sin(a) * high], 1) + out_ * up
-        q.p = np.concatenate([at, q.p[:, 2:]], 1)
-        q.n = np.concatenate([ahead * q.n[:, :1] + out_ * q.n[:, 1:2], q.n[:, 2:]], 1)
-        q.tri = right_way(q.p, q.tri, q.n)
-        out.append(q)
+        a, b = 2.5 - 4.6 * i / n, 2.5 - 4.6 * (i + 1) / n
+        out.append(log((a, 1.35, 0.42), (b, 1.35, 0.42), 0.15, 0.15, ["#a83f38", "#d9a63e"][i % 2], seed + 2 + i, rough=0.004))
+    out.append(hewn(0.5, 0.4, 0.5, PALE[4], seed + 12, cut=0.08).put((2.5, 1.3, 0.42)))
+    out += [log((-1.9, 0, 0.42 + s * 0.2), (-1.9, 1.28, 0.42), 0.09, 0.09, "#6b4a3a", seed + 14 + s) for s in (-1, 1)]
     return out
 
 
@@ -470,6 +510,9 @@ THINGS = {
     "guild-wall-short": lambda: guild_wall(1.5, 2050),
     "guild-post": guild_post,
     "guild-gate": guild_gate,
+    "city-gate": city_gate,
+    "rampart-low": rampart_low,
+    "toll-bar": toll_bar,
     "far-roofs-a": lambda: far_roofs(2300),
     "far-roofs-b": lambda: far_roofs(2400),
 }
