@@ -597,13 +597,14 @@ grown another way, each in a file of its own. A fight downloads only the ones in
 
 ### What Corvin taught
 
-Magister Corvin (`tools/kit/corvin.py`) is the second person made like Thessaly, and differs from her in every large shape: wide where she is slim, grey and slate blue where she is plum and ochre, closed and symmetrical where she is slit and slanted, his hair and cape blown back.
+Magister Corvin (`tools/kit/corvin.py`) is the second person made like Thessaly, and differs from her in every large shape: wide where she is slim, grey and slate blue where she is plum and ochre, closed and symmetrical where she is slit and slanted, his cape blown back.
 
 - **Feathers are tiles.** `feathers()` lays rows of large single feathers over a cloth that fell in Blender. The cloth is smoothed first, or feathers sink into its folds, and ends above their tips, or it shows between them. Four rows, each a step darker than the one above, about 70 in all. Short and broad ones read as stone chips, very narrow ones as fur: about four times as long as wide is right. Beside an opening they sweep back from it, or the edge looks like a plain lapel.
 - **Two round studs on a chest are a pair of eyes.** Fasten a cape with lozenges, or with something on one side only.
 - **Hair swept back** runs from the hairline over the head at a height that sinks towards the sides. Led over the crown, the side locks pile up into a crest.
 - **Under a closed robe there are no thighs.** A stride pushes them through. Leave out what nobody sees; the robe's back goes with the shin, its front with the thigh.
 - **A lining is always in shade.** Paint it two steps lighter than it should look; dark cloth turns black there.
+- **Hair is made as it hangs.** His was first made streaming, and streamed while he stood still. Now its bones go over the edge of the collar and down on the cape; walking lifts it. Keep them a hand before the cape, or the feathers swallow the ends.
 - **Hair in the wind is one mass.** Four broad locks lie edge over edge as far as the points, and only then do they part. Loose locks alone look like spikes from the front.
 - **Age** is a few strokes: a hollow under the cheekbone, a line from nose to mouth, one under each eye, heavy brows. Dark brows with grey hair keep the look readable from afar. A beard is a thin raised band along the jaw with a longer tuft on the chin: painted on the face it looked like a shadow.
 
@@ -989,3 +990,25 @@ One set of bones (`tools/kit/bones.py`) carries three monsters; what they wear (
 - **A full beard is two rows of tapering locks** over a ground that follows the jaw's own edge to the throat. A flat strip under the jaw shows from the side. The upper row is light, the lower one dark: mixed, the tones look like tiles. No shine on it.
 - **What changes a head must end at the neck.** The profile once pushed the breast forward too, and skin came through three collars (`chest` in `tools/kit/build.py`). Look at every throat from four sides after a change to `heads.py`.
 - **Measure flicker, do not guess it:** sixty frames of walking at the game's camera, and count the pixels that jump and come straight back, before and after.
+
+## Gear that is really carried
+
+Everything on a back or a belt needs something that holds it, and has to lie on what is worn, not in it.
+
+- **A bow or a staff on the back** lies in the loops of a strap: `outfits.sling()`, called last. It finds how far back the clothes reach (`behind()`) and leaves two bones, `bow` and `bowfoot`: the game lays the wood along them. `bend=0` is for a staff: the strap then crosses it, or it would hide behind it.
+- **A shield on the back** hangs from `outfits.guige()`: over the right shoulder, under the left arm, a buckle in front and two rings behind. Call it before what lies over it, a hood or shoulder plates. The strap is the hull of a slanted cut through everything worn so far, so it is tight by itself and never sinks in.
+- **Under an arm a strap goes into the cloth.** Ended there, or led on, it lies over the sleeve as soon as the arm hangs down.
+- **A bow in the hand is turned outwards** (`CANT` in `scene/figure.ts`), so that its string passes the forearm, and comes upright as it is drawn.
+
+## Small things that make a head
+
+- **An open hairline** is one clean edge: `Hair.roots()` draws it with the first lines of the hair, and the locks start 3 to 20 mm behind it, no two alike, with pointed roots. Locks that begin at the edge itself look like a row of teeth.
+- **A bald head** needs a soft light on the crown, shade at the nape and a crease or two. Paint them on the head's own skin (`pate` in the person's file): a layer over it is shaded like cloth and shows its edge.
+- **A strap of beard** widens along the jaw into the goatee. A thin line with a block under it looks stuck on.
+
+## Clothes of ordinary people
+
+What breaks a plain surface, and still tells a story, in this order: folds pressed in (`relief.creased`), a seam that is sewn (`stitches`), a hem or edge in a second stuff (`relief.strapped`), one patch or one darn (`relief.mended`, `relief.darned`), and one thing only this person would have on them: candle wax, herbs in a pocket, holes from sparks. One of each is enough. The widths of `stitches` and `relief.darned` are shares of the picture's width, not pixels.
+
+- **The plainest person needs a shape, not a pattern.** Shade got a mantle of two layers over one shoulder, in the same greys.
+- **Paint on a shield is old paint.** The bright second colour of a person shouts there like a warning; `paint` in `scene/models/soldier.ts` gives a duller one.
