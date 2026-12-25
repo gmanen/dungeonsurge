@@ -65,6 +65,14 @@ export function moveFolk(
   });
 }
 
+/** The town with those in it who never leave their place: ways lead round them. */
+export const settled = (town: Town): Town => ({
+  ...town,
+  props: [
+    ...town.props,
+    ...town.folk.filter(({ way }) => !way).map(({ at }) => ({ model: "someone", at, turn: 0 })),
+  ],
+});
 /** The town with its people in it, as things nobody walks through. */
 export const peopled = (town: Town, folk: readonly Passer[]): Town => ({
   ...town,
