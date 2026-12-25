@@ -348,6 +348,7 @@
       "eyes": "#4a7ab0",
       "parts": {
         "who": "hale",
+        "stance": "stern",
         "hair": "bob",
         "face": "calm",
         "ears": "round",
@@ -590,7 +591,8 @@
         "hair": "ponytail",
         "face": "calm",
         "ears": "round",
-        "who": "thessaly"
+        "who": "thessaly",
+        "stance": "proud"
       }
     },
     "personality": {

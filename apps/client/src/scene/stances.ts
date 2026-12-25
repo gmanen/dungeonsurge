@@ -204,6 +204,8 @@ export interface Manner {
 /** Whose clothes stand out in front, and how far. */
 const ROUND: Readonly<Record<string, number>> = {
   quill: 0.065,
+  hale: 0.11,
+  thessaly: 0.04,
   rhosyn: 0.12,
   dorn: 0.05,
   anselma: 0.05,
