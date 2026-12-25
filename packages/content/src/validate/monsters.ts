@@ -1,4 +1,4 @@
-import type { Skill } from "../schemas/index.ts";
+import type { Content, Skill } from "../schemas/index.ts";
 import type { Checker } from "./context.ts";
 
 const key = (h: { q: number; r: number }) => `${h.q},${h.r}`;
@@ -49,6 +49,27 @@ function checkUses(
   }
 }
 
+/** How much taller or smaller than its kind a variant may be: all of them are hit alike. */
+const VARIED = 0.1;
+
+/** Variants show the same monster: about as large, out of the same file, and each its own look. */
+function checkVariants(
+  err: (message: string) => void,
+  where: string,
+  { model, scale, variants = [] }: Content["monsters"][number]["figure"],
+): void {
+  const seen = new Set([model]);
+  variants.forEach((v, i) => {
+    const at = `${where}.figure.variants[${i}]`;
+    if (Math.abs(v.scale / scale - 1) > VARIED + 1e-9)
+      err(`${at}: scale ${v.scale} is too far from the monster's own ${scale}`);
+    if (v.model.split(":")[0] !== model?.split(":")[0])
+      err(`${at}: "${v.model}" is not from the file of the monster's own model`);
+    if (seen.has(v.model)) err(`${at}: "${v.model}" is there twice`);
+    seen.add(v.model);
+  });
+}
+
 /** Monsters, encounters and their arenas. */
 export const checkMonsters: Checker = ({ c, err, ids, checkStatMap }) => {
   const skills = new Map(c.skills.map((s) => [s.id, s]));
@@ -65,6 +86,7 @@ export const checkMonsters: Checker = ({ c, err, ids, checkStatMap }) => {
       else if (s.job !== undefined) err(`${where}: uses job skill "${id}"`);
     }
     checkUses(err, where, m.skills, skills);
+    checkVariants(err, where, m.figure);
   }
 
   const props = new Map(c.props.map((p) => [p.id, p]));

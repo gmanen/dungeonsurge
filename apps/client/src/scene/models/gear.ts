@@ -43,6 +43,7 @@ import {
   wrensBow,
 } from "./bows.ts";
 import { knightSheath, knightSword, leafShield, warHammer } from "./arms.ts";
+import { buckler, falchion, sabre, tallShield } from "./graves.ts";
 import {
   BRIGHT,
   DARK_GOLD,
@@ -53,6 +54,7 @@ import {
   GRAVE_IRON,
   HORSEHAIR,
   LEATHER,
+  RUST,
   STEEL,
   WOOD,
 } from "./paints.ts";
@@ -92,7 +94,6 @@ const STONE = "#35a89a";
 /** Along +z: three.js cylinders and cones point up. */
 const FORWARD = [Math.PI / 2, 0, 0] as const;
 
-const RUST = "#5e3d2b";
 const DEEP_RUST = "#432a20";
 const OLD_WOOD = "#5b4a38";
 
@@ -834,6 +835,10 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
     },
   },
   "broken-shield": { hand: "left", stow: "back", build: wreck },
+  "notched-falchion": { hand: "right", style: "slash", stow: "belt", build: falchion },
+  "bent-sabre": { hand: "right", style: "slash", stow: "belt", build: sabre },
+  "hewn-shield": { hand: "left", stow: "back", build: tallShield },
+  "dented-buckler": { hand: "left", stow: "back", build: buckler },
   "grave-staff": { hand: "right", style: "magic", stow: "back", build: graveStaff },
   /** The leg of a table, with what held it on. */
   "nailed-club": {

@@ -17,7 +17,7 @@ import { Color, Vector3 } from "three";
 import { statusName } from "../describe.ts";
 import { unitLabels, unitPart, type UnitLabel } from "../labels.ts";
 import { pixelToHex, type Point } from "../layout.ts";
-import { characterFigure, monsterFigure, type FigureSpec } from "../scene/appearance.ts";
+import { characterFigure, monsterFigure, packTurns, type FigureSpec } from "../scene/appearance.ts";
 import type { Tones } from "../scene/cutouts.ts";
 import type { Figure } from "../scene/figure.ts";
 import {
@@ -47,6 +47,8 @@ export interface FightModel {
   hidden?: ReadonlySet<UnitId>;
   /** The figures the units already had outside the fight (in a run), by the stage's key. */
   figures?: ReadonlyMap<UnitId, string>;
+  /** Which look of their kind the monsters already had there. */
+  turns?: ReadonlyMap<UnitId, number>;
 }
 
 /** Where a unit is drawn, and where it looks (radians). */
@@ -56,13 +58,29 @@ export type Placed = Point & { angle: number };
 export interface MonsterLook {
   id: string;
   elite: boolean;
+  /** Which look of its kind (`packTurns`). */
+  turn: number;
 }
 
 /** The monsters among these units. */
-export const monsterLooks = (units: readonly Unit[]): MonsterLook[] =>
-  units
-    .filter((u) => u.kind === "monster")
-    .map((u) => ({ id: u.sourceId, elite: u.tags.includes("elite") }));
+export function monsterLooks(units: readonly Unit[]): MonsterLook[] {
+  const monsters = units.filter((u) => u.kind === "monster");
+  const turns = packTurns(
+    monsters.map((u) => u.sourceId),
+    "",
+  );
+  return monsters.map((u, i) => ({
+    id: u.sourceId,
+    elite: u.tags.includes("elite"),
+    turn: turns[i]!,
+  }));
+}
+
+/** Which look of its kind a monster of a fight outside a run has: they come in the order they were named. */
+function turnIn(combat: CombatState, unit: Unit): number {
+  const pack = Object.values(combat.units).filter((u) => u.kind === "monster");
+  return monsterLooks(pack)[pack.findIndex((u) => u.id === unit.id)]?.turn ?? 0;
+}
 
 /** A blow being wound up, as its figure shows it. */
 export interface Windup {
@@ -312,7 +330,12 @@ export async function createFightRenderer(content: Content): Promise<FightRender
       unit.kind === "character" ? m.party.find((b) => b.id === unit.sourceId) : undefined;
     return build
       ? characterFigure(m.content, build)
-      : monsterFigure(m.content, unit.sourceId, unit.tags.includes("elite"));
+      : monsterFigure(
+          m.content,
+          unit.sourceId,
+          unit.tags.includes("elite"),
+          m.turns?.get(unit.id) ?? turnIn(m.combat, unit),
+        );
   }
 
   /** Puts a unit's figure in the scene for this frame, and its rings under it. */
@@ -662,7 +685,7 @@ export async function createFightRenderer(content: Content): Promise<FightRender
     prepare: (party, monsters) =>
       stage.prepare([
         ...party.map((build) => characterFigure(content, build)),
-        ...monsters.map(({ id, elite }) => monsterFigure(content, id, elite)),
+        ...monsters.map(({ id, elite, turn }) => monsterFigure(content, id, elite, turn)),
       ]),
 
     setModel(next) {
