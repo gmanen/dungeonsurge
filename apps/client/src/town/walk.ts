@@ -40,6 +40,9 @@ const SIZES: Readonly<Record<string, readonly [number, number]>> = {
   "quest-board": [2.2, 0.3],
   "great-anvil": [1.6, 1.4],
   ore: [3.2, 1],
+  "arms-rack": [1.7, 0.6],
+  grindstone: [0.6, 1.2],
+  "ore-cart": [0.7, 1.4],
   "toll-bar": [1.7, 0.2],
   "rampart-low": [4, 1.6],
   rampart: [4, 1.6],
@@ -115,6 +118,7 @@ export const YARDS: Readonly<Record<string, readonly Round[]>> = {
     ...row([-7.35, 4.55], [-3.65, 4.55], 1.2),
     ...row([-1.9, 4.2], [8.1, 4.2], 0.9),
   ],
+  "lamp-post": [[0, 0, 0.3]],
   // The city's gate to the streets outside.
   "city-gate": [
     [-3.4, 0, 0.9],
