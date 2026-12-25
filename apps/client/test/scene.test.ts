@@ -14,7 +14,7 @@ import {
   type Hex,
 } from "@dungeonsurge/core";
 import { hexToPixel, pixelToHex } from "../src/layout.ts";
-import { characterFigure, jobColors, monsterFigure } from "../src/scene/appearance.ts";
+import { characterFigure, jobColors, monsterFigure, packTurns } from "../src/scene/appearance.ts";
 import { folkFigure } from "../src/town/folk.ts";
 import { createShaft, paintLamps } from "../src/scene/lamplight.ts";
 import {
@@ -63,7 +63,7 @@ import { RECESS_MODELS } from "../src/scene/models/recesses.ts";
 import { placedRecesses, recesses } from "../src/scene/recesses.ts";
 import { unsqueeze } from "../src/scene/models/squeezed.ts";
 import { chanceLook, FIRST_LOOK } from "../src/wardrobe/looks.ts";
-import { isHeld } from "../src/scene/models/gear.ts";
+import { HELD, isHeld } from "../src/scene/models/gear.ts";
 import { HAIR_STYLES, WORN_MODELS } from "../src/scene/models/humanoid.ts";
 import { DRESSING } from "../src/scene/models/dressing.ts";
 import { LITTER, WALL_FOOT, WALL_TOPS, WALL_WEAR } from "../src/scene/models/wear.ts";
@@ -1053,6 +1053,37 @@ describe("characters made of parts", () => {
       const face = look.file === "skeletons" ? "face:lidless" : "face:goblin";
       expect(shown).toEqual(expect.arrayContaining(["body", face, `${face}:shut`]));
     }
+  });
+
+  it("the variants of a monster are drawn, and fight with the same hands and the same kind of blow", () => {
+    const held = (gear: readonly string[]) =>
+      gear.flatMap((g) =>
+        HELD[g] ? [[HELD[g].hand, HELD[g].style, HELD[g].both, HELD[g].stow]] : [],
+      );
+    const varied = content.monsters.filter((m) => m.figure.variants);
+    expect(varied.length).toBeGreaterThan(0);
+    for (const { id, figure } of varied)
+      for (let turn = 0; turn <= figure.variants!.length; turn++) {
+        const look = monsterFigure(content, id, false, turn);
+        expect(look.gear.every((g) => isHeld(g) || WORN_MODELS.includes(g))).toBe(true);
+        expect(held(look.gear)).toEqual(held(figure.gear));
+        const parts = look.parts!;
+        if (!("file" in parts)) throw new Error(`${id} has no file`);
+        expect(partNames(character(parts.file))).toContain(`outfit:${parts.wears}`);
+      }
+  });
+
+  it("neighbours of a kind take turns with its looks, the same ones every time", () => {
+    const pack = ["a", "b", "a", "a", "b"];
+    const turns = packTurns(pack, "4:hall");
+    expect(packTurns(pack, "4:hall")).toEqual(turns);
+    expect([turns[2]! - turns[0]!, turns[3]! - turns[0]!, turns[4]! - turns[1]!]).toEqual([
+      1, 2, 1,
+    ]);
+    const first = new Set(
+      Array.from({ length: 30 }, (_, i) => packTurns(["a"], `${i}:hall`)[0]! % 3),
+    );
+    expect(first.size).toBe(3);
   });
 
   it("a character shows the armour it wears: cloth, leather or plate, and plain clothes without any", () => {

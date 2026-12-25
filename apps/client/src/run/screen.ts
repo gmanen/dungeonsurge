@@ -53,7 +53,14 @@ import type { RunSession } from "./session.ts";
 import { hiddenUnits, inRoom, packLocked, propOffers, whereText } from "./status.ts";
 import { clockText, escapeHint } from "./text.ts";
 import { memberKey } from "./keys.ts";
-import { createWorldView, figureKeys, memberPoint, type WorldBubble } from "./world.ts";
+import {
+  createWorldView,
+  figureKeys,
+  figureTurns,
+  groupTurns,
+  memberPoint,
+  type WorldBubble,
+} from "./world.ts";
 
 export interface WorldScreenOptions {
   content: Content;
@@ -329,11 +336,12 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   const world = createWorldView(content, renderer, session.state);
   void renderer.prepare(
     session.state.party.map((m) => m.build),
-    session.state.groups.flatMap((g) =>
-      g.monsters
-        .filter((m) => !m.down)
-        .map((m) => ({ id: m.monster, elite: m.elite !== undefined })),
-    ),
+    session.state.groups.flatMap((g) => {
+      const turns = groupTurns(session.state, g);
+      return g.monsters.flatMap((m, i) =>
+        m.down ? [] : [{ id: m.monster, elite: m.elite !== undefined, turn: turns[i]! }],
+      );
+    }),
   );
   void askWalkKeys().then((label) => {
     walkKeys = label;
@@ -410,6 +418,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
         }),
       ),
       figures: () => figureKeys(session.state),
+      turns: () => figureTurns(session.state),
       hidden: () => hiddenUnits(session.state, session.visible(), session.explored()),
     });
     replace(fightLayer, view.flash, view.opening, view.bar);

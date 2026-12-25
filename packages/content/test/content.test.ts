@@ -151,6 +151,16 @@ describe("looks", () => {
     expect(issuesFor((d) => (d.monsters[0].figure.skin = "greenish")).join(" ")).toContain("skin");
   });
 
+  it("a monster's variants must look like it: its size, its file, and no two the same", () => {
+    const fires = (mutate: (d: any) => void, text: string) =>
+      expect(issuesFor(mutate).join(" ")).toContain(text);
+    const of = (d: any) => d.monsters.find((m: any) => m.figure.variants).figure;
+    fires((d) => (of(d).variants[0].scale = 1.5), "scale");
+    fires((d) => (of(d).variants[0].model = "goblins:scout"), "file");
+    fires((d) => (of(d).variants[0].model = of(d).model), "twice");
+    fires((d) => delete of(d).model, "file");
+  });
+
   it("a prop without a model and a job with half its colours are refused", () => {
     expect(issuesFor((d) => delete d.props[0].model).join(" ")).toContain("model");
     expect(issuesFor((d) => (d.jobs[0].colors = { main: "#ffffff" })).join(" ")).toContain("trim");

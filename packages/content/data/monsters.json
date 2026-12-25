@@ -191,7 +191,29 @@
         "trim": "#6b7078"
       },
       "gear": ["chipped-sword", "broken-shield", "helm"],
-      "model": "skeletons:warrior"
+      "model": "skeletons:warrior",
+      "variants": [
+        {
+          "scale": 1.04,
+          "skin": "#a89a7c",
+          "colors": {
+            "main": "#3d444d",
+            "trim": "#3f4c5c"
+          },
+          "gear": ["notched-falchion", "hewn-shield", "helm"],
+          "model": "skeletons:footman"
+        },
+        {
+          "scale": 0.95,
+          "skin": "#bdb8a6",
+          "colors": {
+            "main": "#57392e",
+            "trim": "#5d5245"
+          },
+          "gear": ["bent-sabre", "dented-buckler"],
+          "model": "skeletons:straggler"
+        }
+      ]
     },
     "level": 9,
     "stats": {
