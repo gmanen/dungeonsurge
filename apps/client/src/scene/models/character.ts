@@ -653,6 +653,14 @@ export async function loadCharacter(
   }
   // Things stowed: on the back, at the belt, clear of a coat.
   add("back", "chest", 0, 0.1, vrm.scene.getObjectByName("cloaked") ? -0.25 : -0.2);
+  // A strap for a bow or a staff has loops for it: where its grip lies in them, and a place further down its line.
+  const chestAt = places.get("chest");
+  for (const name of ["bow", "bowfoot"]) {
+    const loop = vrm.scene.getObjectByName(name)?.getWorldPosition(new Vector3());
+    if (!loop || !chestAt) continue;
+    loop.sub(chestAt).multiplyScalar(scale);
+    add(name, "chest", loop.x, loop.y, loop.z);
+  }
   // Somebody stout says where, with a bone of that name.
   const side = vrm.scene.getObjectByName("belt")?.getWorldPosition(new Vector3());
   if (side) side.sub(hipsAt).multiplyScalar(scale);

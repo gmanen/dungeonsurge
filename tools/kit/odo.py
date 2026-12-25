@@ -8,6 +8,7 @@ import math
 
 import numpy as np
 
+import relief
 from body import CHIN, HEAD_Z, angles, hand, head_point, on_torso, ring, sleeve, trunk
 from dorn import beard
 from drawn import pen, tone, under, wedge
@@ -15,7 +16,7 @@ from hair import Hair
 from maren import sun
 from heads import head
 from mesh import TAU, curve, smooth, spline, unit
-from outfits import D, LEATHER_DARK, Suit, boots, weave
+from outfits import D, LEATHER_DARK, Suit, boots, stitches, weave
 from body import boot_point, leg, leg_x
 
 TEAL, TEAL_DARK, BONE, BONE_DARK = "#33524f", "#223a3a", "#b8ac94", "#8f836d"
@@ -82,8 +83,12 @@ def robe(s):
     p = s.patch(1100, 420, TEAL)
     weave(p, 7, 0.018)
     tone(p, [wedge(0.36, 0.98, 0.31, 0.42, 0.05), wedge(0.65, 0.98, 0.70, 0.46, 0.055), wedge(0.09, 0.98, 0.13, 0.4, 0.05), wedge(0.90, 0.95, 0.86, 0.45, 0.05), wedge(0.5, 0.98, 0.51, 0.6, 0.03)], SHADE)
-    pen(p, [[(0.365, 0.98), (0.35, 0.75), (0.31, 0.52)], [(0.65, 0.98), (0.665, 0.78), (0.70, 0.56)], [(0.5, 0.06), (0.503, 0.5), (0.5, 1.0)]], 7, INK)
+    relief.creased(p, [[(0.365, 0.98), (0.35, 0.75), (0.31, 0.52)], [(0.65, 0.98), (0.665, 0.78), (0.70, 0.56)], [(0.5, 0.06), (0.503, 0.5), (0.5, 1.0)]], 9, 1.1, 0.66)
     s.wrap(BELT - 0.02, 1.410, lambda a, t: 0.022 + 0.020 * np.exp(-((a / 70) ** 2)) * np.exp(-(((t - 0.68) / 0.30) ** 2)) + 0.010 * np.exp(-(((t - 0.86) / 0.07) ** 2)), p, rows=20, cols=57)
+    # The seams on both shoulders' line, sewn with rope yarn, and a pocket he keeps candle ends in.
+    for u in (0.27, 0.73):
+        relief.creased(p, [[(u, 0.0), (u + 0.004, 0.5), (u, 1.0)]], 8, 1.1, 0.66)
+        stitches(p, [(u + 0.010, 0.04), (u + 0.014, 0.5), (u + 0.010, 0.97)], ROPE, 0.0030, 26)
     a, t = np.linspace(-180, 180, 97), np.linspace(0, 1, 22)
     aa, tt = np.meshgrid(a, t)
     q = skirt_at(aa, BELT - (BELT - HEM) * tt)
@@ -97,8 +102,12 @@ def robe(s):
             shade.append(wedge(u0 + turn, 0.05, u1 + turn + 0.004, 1.0, 0.052))
             ink.append([(u0 + turn, 0.05), ((u0 + u1) / 2 + turn, 0.5), (u1 + turn, 0.97)])
     tone(k, [*shade, under(0.07, 0.01, 4)], SHADE)
-    pen(k, ink, 9, INK)
-    k.rect(0, 0.955, 1, 1, TEAL_DARK)
+    relief.creased(k, ink, 11, 1.1, 0.66)
+    relief.strapped(k, [(0.905, 1.0)], TEAL_DARK, 1.0)
+    stitches(k, [(0.0, 0.925), (0.5, 0.925), (1.0, 0.925)], ROPE, 0.0022, 110)
+    # Where he kneels, the cloth went through: one knee is mended, the other only darned.
+    relief.mended(k, [(0.552, 0.40), (0.594, 0.385), (0.600, 0.535), (0.556, 0.55)], "#3f6460", ROPE, 0.42)
+    relief.darned(k, (0.452, 0.42), (0.462, 0.53), ROPE, 7, 0.0065, 0.0022)
     s.part.sheet(q, 0.008, k, s.low, away=np.stack([t * 0, q[..., 1].mean(1), t * 0], 1), lining_patch=s.plain(TEAL_DARK), closed=True)
 
 
@@ -124,21 +133,27 @@ def stole(s):
         p = s.patch(230, 900, BONE)
         weave(p, 40 + a0, 0.016) if a0 > 0 else weave(p, 40 - a0 * 2, 0.016)
         tone(p, [wedge(0.32, 0.02, 0.26, 0.40, 0.20), wedge(0.62, 0.42, 0.70, 1.0, 0.26), [(0, 0.385), (1, 0.385), (1, 0.42), (0, 0.42)]], BONE_SHADE)
-        pen(p, [[(0.36, 0.03), (0.33, 0.2), (0.28, 0.36)], [(0.63, 0.43), (0.67, 0.7), (0.70, 0.86)]], 7, BONE_INK)
-        for u in (0.055, 0.945):
-            p.line([(u, 0), (u, 1)], 0.018, COPPER)
+        relief.creased(p, [[(0.36, 0.03), (0.33, 0.2), (0.28, 0.36)], [(0.63, 0.43), (0.67, 0.7), (0.70, 0.86)]], 9, 1.1, 0.66)
+        # A border turned in and sewn down with copper thread.
+        for u in (0.085, 0.915):
+            relief.creased(p, [[(u, 0), (u, 0.5), (u, 1)]], 7, 1.2, 0.74)
+        for u in (0.045, 0.955):
+            stitches(p, [(u, 0.01), (u, 0.5), (u, 0.955)], COPPER, 0.020, 56)
         # The sun: metres across and down the band, so that it is round.
         across = np.linalg.norm(q[-4, 1:] - q[-4, :-1], axis=1).sum()
         down = np.linalg.norm(q[1:, 4] - q[:-1, 4], axis=1).sum()
-        sun(p, 0.5, 0.880, 0.45, across / down, COPPER, turn=0.1, rays=12)
-        p.rect(0, 0.962, 1, 0.976, COPPER)
+        relief.sewn(p, lambda p: sun(p, 0.5, 0.880, 0.45, across / down, COPPER, turn=0.1, rays=12), 1.8, 0.45)
+        relief.strapped(p, [(0.960, 0.978)], COPPER, 1.2)
+        if a0 == -27:
+            # Years of leaning over candles.
+            relief.studs(p, [(0.56, 0.300), (0.63, 0.318), (0.59, 0.332), (0.34, 0.560), (0.40, 0.571)], 0.034, 1.4, "#e9dfc6")
         near = lambda v: (lambda k, a_, b_: {n: a_.get(n, 0) * (1 - k) + b_.get(n, 0) * k for n in set(a_) | set(b_)})(smooth(BELT + 0.01, BELT - 0.01, v[:, 1]), trunk(v), s.low(v))
         s.part.sheet(q, 0.006, p, near, away=np.stack([ys * 0, q[..., 1].mean(1), ys * 0], 1), lining_patch=s.plain(BONE_DARK))
 
 
 def rope(s):
     p = s.patch(200, 60, ROPE)
-    pen(p, [[(k, 0), (k + 0.04, 0.5), (k + 0.08, 1)] for k in np.linspace(0, 0.9, 12)], 4, BONE_INK)
+    relief.creased(p, [[(k, 0), (k + 0.04, 0.5), (k + 0.08, 1)] for k in np.linspace(0, 0.9, 12)], 6, 1.1, 0.66)
     a = np.linspace(0, TAU, 97)[:-1]
     off = lambda b: 0.040 + 0.020 * np.exp(-((((b + math.pi) % TAU - math.pi) / 1.2) ** 2))
     for k in (0, math.pi):
@@ -185,8 +200,9 @@ def arms(s):
     p = s.patch(520, 560, TEAL)
     weave(p, 24, 0.016)
     tone(p, [wedge(0.32, 0.30, 0.24, 1.0, 0.14), wedge(0.66, 0.34, 0.74, 1.0, 0.16), [(0.15, 0.44), (0.5, 0.50), (0.85, 0.43), (0.5, 0.56)]], SHADE)
-    pen(p, [[(0.32, 0.32), (0.28, 0.62), (0.24, 0.92)], [(0.66, 0.36), (0.70, 0.64), (0.74, 0.92)], [(0.24, 0.45), (0.46, 0.50), (0.70, 0.46)]], 7, INK)
-    p.rect(0, 0.93, 1, 1, TEAL_DARK)
+    relief.creased(p, [[(0.32, 0.32), (0.28, 0.62), (0.24, 0.92)], [(0.66, 0.36), (0.70, 0.64), (0.74, 0.92)], [(0.24, 0.45), (0.46, 0.50), (0.70, 0.46)]], 9, 1.1, 0.66)
+    relief.strapped(p, [(0.905, 1.0)], TEAL_DARK, 1.0)
+    stitches(p, [(0.0, 0.925), (0.5, 0.925), (1.0, 0.925)], ROPE, 0.0065, 34)
     x = np.concatenate([np.linspace(0.148, 0.34, 9), np.linspace(0.36, 0.572, 11)])
     off = np.interp(x, [0.148, 0.24, 0.36, 0.45, 0.572], [0.020, 0.028, 0.032, 0.044, 0.066])
     fall = 0.046 * smooth(0.36, 0.572, x)
@@ -226,14 +242,18 @@ def hood(s):
     weave(p, 9, 0.018)
     tone(p, [[(0, 0), (1, 0), (1, 0.24), (0.5, 0.30), (0, 0.24)]], (0.66, 0.60, 0.64))
     tone(p, [wedge(0.42, 0.45, 0.36, 1.0, 0.05), wedge(0.58, 0.45, 0.64, 1.0, 0.055), wedge(0.2, 0.5, 0.23, 1.0, 0.05), wedge(0.80, 0.5, 0.77, 1.0, 0.05), [(0, 0.66), (0.10, 0.52), (0.11, 0.58), (0, 0.80)], [(1, 0.66), (0.90, 0.52), (0.89, 0.58), (1, 0.80)]], BONE_SHADE)
-    pen(p, [[(0.43, 0.45), (0.39, 0.75), (0.36, 0.98)], [(0.58, 0.45), (0.62, 0.75), (0.65, 0.98)], [(0.20, 0.5), (0.22, 0.75), (0.24, 0.97)], [(0.80, 0.5), (0.78, 0.75), (0.76, 0.97)], [(0.0, 0.66), (0.05, 0.61), (0.11, 0.50)], [(1.0, 0.66), (0.95, 0.61), (0.89, 0.50)]], 6, BONE_INK)
+    relief.creased(p, [[(0.43, 0.45), (0.39, 0.75), (0.36, 0.98)], [(0.58, 0.45), (0.62, 0.75), (0.65, 0.98)], [(0.20, 0.5), (0.22, 0.75), (0.24, 0.97)], [(0.80, 0.5), (0.78, 0.75), (0.76, 0.97)], [(0.0, 0.66), (0.05, 0.61), (0.11, 0.50)], [(1.0, 0.66), (0.95, 0.61), (0.89, 0.50)]], 8, 1.1, 0.66)
+    # Its hem, turned in and sewn; before, where he pulls it up, a tear somebody drew together.
+    relief.creased(p, [[(0, 0.935), (0.5, 0.935), (1, 0.935)]], 7, 1.2, 0.70)
+    stitches(p, [(0.0, 0.900), (0.5, 0.900), (1.0, 0.900)], COPPER, 0.0040, 70)
+    relief.darned(p, (0.955, 0.74), (0.975, 0.89), TEAL, 6, 0.012, 0.0035)
     s.part.sheet(q, 0.009, p, "chest", away=np.stack([k * 0, np.interp(k, [0, 0.42, 1], [1.39, 1.40, 1.33]), k * 0 - 0.02], 1), lining_patch=s.plain(BONE_DARK), closed=True)
 
 
 def feet(s):
     """Bound in linen up the shin, in sandals."""
     p = boots(s, WRAP, top=0.42, wide=0.0, sole=SOLE, rows=18)
-    pen(p, [[(0, v), (0.5, v + 0.05 * (-1) ** i), (1, v)] for i, v in enumerate(np.linspace(0.06, 0.80, 13))], 5, BONE_INK)
+    relief.creased(p, [[(0, v), (0.5, v + 0.05 * (-1) ** i), (1, v)] for i, v in enumerate(np.linspace(0.06, 0.80, 13))], 7, 1.1, 0.66)
     m = s.part.mark()
     hide = s.plain(HIDE)
     for lo, hi, a0 in ((0.030, 0.052, 1.0), (0.044, 0.092, 1.5)):
@@ -246,6 +266,18 @@ def feet(s):
     q = np.array([boot_point(a, 0.125 + 0.010 * math.cos(a), 0.010) for a in b])
     s.band(q, (q - q.mean(0)) * [1, 0, 1], 0.016, 0.004, hide, leg, loop=True)
     s.part.mirror(m)
+
+
+def pate(p, at):
+    """His bare head as an animator paints it: light on the crown, shade at the back, two creases over the brow. `at`: where an angle and a height are."""
+    way = lambda pts: list(zip(*at(*np.array(pts, float).T)))
+    low = [(180, 0.150), (156, 0.158), (134, 0.146), (118, 0.128), (108, 0.090), (108, 0.02), (180, 0.02)]
+    tone(p, [way(low), way([(-a, h) for a, h in low])], (0.86, 0.82, 0.84))
+    k = np.linspace(0, TAU, 40)
+    blob = lambda a, h, w, high, lean=0.0: way(np.stack([a + w * np.cos(k) + lean * np.sin(k), h + high * np.sin(k)], 1))
+    tone(p, [blob(26, 0.2130, 40, 0.0135, 8)], (1.05, 1.04, 1.03))
+    tone(p, [blob(30, 0.2170, 17, 0.0050, 3), blob(56, 0.2100, 4, 0.0030)], (1.07, 1.06, 1.05))
+    pen(p, [way(q) for q in ([(-24, 0.1530), (-9, 0.1555), (5, 0.1545), (17, 0.1520)], [(-15, 0.1435), (-3, 0.1450), (8, 0.1440)])], 4, (0.62, 0.55, 0.57))
 
 
 def outfit():

@@ -325,6 +325,27 @@ function layFlat(group: Object3D, bow: boolean, k: number): void {
   group.position.copy(parent.worldToLocal(LANDS));
 }
 
+/** How far a bow is turned in the hand while nobody draws it: its string is outside the forearm, not in it. */
+const CANT = -1.1;
+
+/** In the loops of its strap a bow or a staff lies flat on the back, its string below; behind somebody who sits it is turned up, off the floor. */
+function lieInLoops(
+  bow: Group,
+  grip: Vector3,
+  foot: Vector3 | undefined,
+  low: boolean,
+  headUp: boolean,
+): void {
+  POINT.copy(foot ?? grip).sub(grip);
+  if (low) POINT.applyAxisAngle(FLAT.set(0, 0, 1), 0.45);
+  POINT.normalize();
+  if (headUp) POINT.negate();
+  FLAT.set(0, 0, 1).addScaledVector(POINT, -POINT.z).normalize();
+  EDGE.crossVectors(POINT, FLAT);
+  // x towards the back, y (the string) down and to the right.
+  bow.quaternion.setFromRotationMatrix(HANGS.makeBasis(FLAT, EDGE, POINT));
+}
+
 /**
  * At the left hip, a sword's guard over the belt, its point down, back and clear
  * of the coat; level behind somebody who sits. The flat of a blade lies along
@@ -424,7 +445,9 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     held.forEach((thing, i) => {
       const { group, hand, stow, shield: isShield, floats, sheath, hangs, headUp, slung } = thing;
       thing.home = null;
-      const ring = !on && floats ? bone("orb") : undefined;
+      const isBow = group === bowstring?.group;
+      const loops = !on && (isBow || (headUp && !slung)) ? bone("bow") : undefined;
+      const ring = !on && floats ? bone("orb") : loops;
       const at = ring ?? bone(on ? `hand${hand}` : stow);
       group.position.set(0, 0, 0);
       group.rotation.set(0, 0, 0);
@@ -432,7 +455,8 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       else if (on) group.position.y = (isShield ? 0.02 : -0.02) - (rig.grip ?? 0);
       else if (stow === "belt") {
         if (!ring) hangAtHip(group, low, i, skirted);
-      } else if (isShield) {
+      } else if (loops) lieInLoops(group, loops.position, bone("bowfoot")?.position, low, headUp);
+      else if (isShield) {
         // Upright, its face to the back.
         group.rotation.set(Math.PI / 2, Math.PI, 0);
         group.position.set(0, low ? 0.08 : hangs, -0.03 - i * 0.04);
@@ -453,7 +477,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         // Across the back, handle over the right shoulder.
         // A bow hangs a little lower, its tip clear of a hat's brim. Of somebody who sits they lie flatter, off the
         // floor; a sword turns in the sleeve that holds it, a hand below its guard.
-        const bow = group === bowstring?.group && skirted;
+        const bow = isBow && skirted;
         const flat = low && skirted;
         group.rotation.set(Math.PI / 2, flat ? 1.05 : 0.6, 0, "ZXY");
         if (bow) group.position.set(0, low ? 0.04 : -0.07, -0.04 - i * 0.04);
@@ -950,6 +974,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         const t = state.windup && armed ? state.windup.t : 0;
         const want = Math.min(1, Math.max(0, (t - 0.12) / 0.25));
         pulled = want === 0 ? 0 : fresh ? want : pulled + (want - pulled) * k;
+        if (armed && dropped === 0) bowstring.group.rotation.z = CANT * (1 - pulled);
         bowstring.group.updateWorldMatrix(true, false);
         bowstring.string.draw(
           bowstring.group.worldToLocal(handAt("R", spot).applyMatrix4(root.matrixWorld)),
