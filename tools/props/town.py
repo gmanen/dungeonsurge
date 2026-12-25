@@ -1590,17 +1590,17 @@ def box_(x, y, z, s, seed, turn_=0.0):
     # Sides of boards, each with points enough that the shade in the corners stays there.
     w = s * 0.225
     for k in range(4):
-        y = s * 0.05 + w * (k + 0.5)
+        up = s * 0.05 + w * (k + 0.5)
         for i in range(4):
-            out.append(flat([(-h * 0.9, y - w * 0.46, h * 0.9), (h * 0.9, y - w * 0.46, h * 0.9), (h * 0.9, y + w * 0.46, h * 0.9), (-h * 0.9, y + w * 0.46, h * 0.9)], PLANK[(k + i + seed) % 4], "wood", 6, 2, 0, seed + k, (0, 0, 1)).put(rot=(0, i * math.pi / 2, 0)))
-        z = y - h
-        out.append(flat([(-h * 0.9, s * 0.95, z - w * 0.46), (h * 0.9, s * 0.95, z - w * 0.46), (h * 0.9, s * 0.95, z + w * 0.46), (-h * 0.9, s * 0.95, z + w * 0.46)], PLANK[(k + seed) % 4], "wood", 6, 2, 0, seed + k, (0, 1, 0)))
+            out.append(flat([(-h * 0.9, up - w * 0.46, h * 0.9), (h * 0.9, up - w * 0.46, h * 0.9), (h * 0.9, up + w * 0.46, h * 0.9), (-h * 0.9, up + w * 0.46, h * 0.9)], PLANK[(k + i + seed) % 4], "wood", 6, 2, 0, seed + k, (0, 0, 1)).put(rot=(0, i * math.pi / 2, 0)))
+        back = up - h
+        out.append(flat([(-h * 0.9, s * 0.95, back - w * 0.46), (h * 0.9, s * 0.95, back - w * 0.46), (h * 0.9, s * 0.95, back + w * 0.46), (-h * 0.9, s * 0.95, back + w * 0.46)], PLANK[(k + seed) % 4], "wood", 6, 2, 0, seed + k, (0, 1, 0)))
     for a in (-1, 1):
         for b in (-1, 1):
             out.append(log((a * h * 0.92, 0, b * h * 0.92), (a * h * 0.92, s, b * h * 0.92), s * 0.14, s * 0.14, PLANK[(a + b) % 4], seed + a, rough=0.008))
-            for y in (0.07, 0.93):
-                out.append(log((-h, y * s, a * h * 0.93), (h, y * s, a * h * 0.93), s * 0.13, s * 0.13, PLANK[(a + 2) % 4], seed + b, rough=0.008))
-                out.append(log((a * h * 0.93, y * s, -h), (a * h * 0.93, y * s, h), s * 0.13, s * 0.13, PLANK[(b + 2) % 4], seed + b, rough=0.008))
+            for up in (0.07, 0.93):
+                out.append(log((-h, up * s, a * h * 0.93), (h, up * s, a * h * 0.93), s * 0.13, s * 0.13, PLANK[(a + 2) % 4], seed + b, rough=0.008))
+                out.append(log((a * h * 0.93, up * s, -h), (a * h * 0.93, up * s, h), s * 0.13, s * 0.13, PLANK[(b + 2) % 4], seed + b, rough=0.008))
         out.append(log((-h * 0.8, 0.12 * s, a * h * 0.94), (h * 0.8, 0.88 * s, a * h * 0.94), s * 0.1, s * 0.06, PLANK[2], seed + 5, rough=0.006))
         out.append(log((a * h * 0.94, 0.12 * s, -h * 0.8), (a * h * 0.94, 0.88 * s, h * 0.8), s * 0.1, s * 0.06, PLANK[2], seed + 6, rough=0.006))
     return [q.put((x, y, z), (0, turn_, 0)) for q in out]
@@ -1909,12 +1909,14 @@ def air(pieces, reach=1.3, rays=40):
     return pieces
 
 
-def main(things, file, steps=STEPS):
+def main(things, file, steps=STEPS, trim=None):
     asked = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     done = {}
     for name in asked or things:
         began = time.time()
         done[name] = air(things[name]())
+        if trim:
+            done[name] = trim(name, done[name])
         print(f"{name}: {time.time() - began:.1f} s", flush=True)
     path = OUT / (f"{file}-try.glb" if asked else f"{file}.glb")
     for name, triangles in pack.write(path, done, steps).items():

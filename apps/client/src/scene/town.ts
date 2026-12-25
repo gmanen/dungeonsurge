@@ -96,7 +96,14 @@ export interface TownPlace {
 }
 
 /** Too low to hide anybody, or, like the mountain, behind everybody: they stay whole. */
-const WHOLE_ALWAYS: ReadonlySet<string> = new Set(["cart", "stack", "bench", "planter", "cliff"]);
+const WHOLE_ALWAYS: ReadonlySet<string> = new Set([
+  "cart",
+  "stack",
+  "bench",
+  "planter",
+  "cliff",
+  "great-stone",
+]);
 
 /** What is no higher than this hides nobody but their feet: tubs, benches and the foot of a wall stay whole. */
 const LOW_ENOUGH = 0.95;
