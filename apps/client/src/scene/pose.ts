@@ -160,6 +160,14 @@ export function backAcross(angle: number, away: number): number {
 export const laid = (how: Fall, t: number): number =>
   ease(Math.min(1, Math.max(0, (how === "knees-side" ? t - ON_KNEES : t) / 0.4)));
 
+/** The same for the body: how far it, then its head and arms, have come to lie on the floor. */
+export function lies(how: Fall, t: number): readonly [body: number, late: number] {
+  const since =
+    t - (how === "back" ? GIVES + 0.05 : how.startsWith("knees") ? ON_KNEES + 0.1 : 0.1);
+  const part = (after: number) => ease(Math.min(1, Math.max(0, (since - after) / 0.32)));
+  return [part(0), part(0.13)];
+}
+
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const ease = (t: number): number => t * t * (3 - 2 * t);
 /** How far a blow is drawn back, `t` of the way to it: most of it early, then ever a little more. */

@@ -51,6 +51,7 @@ import {
   type Bowstring,
   type StrikeStyle,
 } from "./models/gear.ts";
+import { letDown, type Skin, skinOf } from "./settle.ts";
 import { loadCharacter } from "./models/character.ts";
 import { buildHumanoid, HIP_HEIGHT } from "./models/humanoid.ts";
 import {
@@ -59,6 +60,7 @@ import {
   GESTURE_NEEDS,
   isPastime,
   laid,
+  lies,
   layAcross,
   LEAP,
   poseHumanoid,
@@ -436,6 +438,8 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   let bowstring: { group: Group; string: Bowstring } | null = null;
   /** How far what it held has come down with it, 0 to 1. */
   let dropped = 0;
+  /** Where the sheaths of somebody who lies there hang otherwise. */
+  const sheaths = new Map<Group, { at: Vector3; turn: Quaternion }>();
   let pulled = 0;
   /** How far an archer's arms are lined up with the shot, 0 to 1. */
   let aimed = 0;
@@ -845,6 +849,8 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   /** How far each hand is open. */
   const fingers = { R: 0, L: 0 };
   let frame = measure(rig, body.rest);
+  /** Points of its skin, from the moment it falls. */
+  let skin: Skin | null = null;
   let angle: number | null = null;
   let lift = 0;
   let forward = 0;
@@ -904,6 +910,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         rig = loaded;
         rig.root.scale.setScalar(spec.scale);
         frame = measure(rig, rig.rest ?? body.rest);
+        skin = null;
         const on = armed;
         armed = null;
         change = null;
@@ -1034,7 +1041,11 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         stride += Math.abs(by) * (body.treads ?? 2) * (1 - Math.min(1, pace * 3));
       }
       if (!state.down) fall = undefined;
-      else if (fall) fall.t += seconds;
+      else if (!skin && rig.bones.has("armR")) {
+        // Before it moves: the model is where its bones are.
+        rig.sync?.(0, true, null);
+        skin = skinOf(rig.root, rig.bones);
+      } else if (fall) fall.t += seconds;
       else {
         const { ahead, left } = blow ?? { ahead: 1, left: 0 };
         // From its left it falls to its right.
@@ -1166,10 +1177,14 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         : monster
           ? layAcross(fall.how, angle, CAMERA_AWAY)
           : backAcross(angle, CAMERA_AWAY);
-      const lies = fall ? across * laid(fall.how, fall.t) : 0;
-      roll += (lies - roll) * (fresh || fall ? 1 : Math.min(1, seconds * 8));
+      const turned = fall ? across * laid(fall.how, fall.t) : 0;
+      roll += (turned - roll) * (fresh || fall ? 1 : Math.min(1, seconds * 8));
       root.rotation.y = Math.PI / 2 - angle - roll;
       reachForIt();
+      if (state.down && fall && skin)
+        letDown(root, rig.bones, skin, ...lies(fall.how, fall.t), (b) => {
+          if (!posed.has(b)) posed.set(b, b.quaternion.clone());
+        });
       if (bowstring && !state.down) {
         const drawn = state.windup && armed ? Math.min(1, state.windup.t / 0.35) : 0;
         aimed += (drawn - aimed) * (fresh ? 1 : Math.min(1, seconds * (drawn > aimed ? 14 : 8)));
@@ -1202,6 +1217,20 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       dropped = state.down && fall ? laid(fall.how, fall.t) : Math.max(0, dropped - seconds * 4);
       for (const thing of held) {
         const { group } = thing;
+        if (thing.sheath) {
+          // The empty sheath lies on the floor beside the hip.
+          const { sheath } = thing;
+          const was = sheaths.get(sheath);
+          if (was) {
+            sheath.position.copy(was.at);
+            sheath.quaternion.copy(was.turn);
+          }
+          if (dropped > 0) {
+            if (!was)
+              sheaths.set(sheath, { at: sheath.position.clone(), turn: sheath.quaternion.clone() });
+            layFlat(sheath, false, dropped);
+          } else sheaths.delete(sheath);
+        }
         if (!armed || thing.floats || change) continue;
         if (thing.home) {
           group.position.copy(thing.home.at);
