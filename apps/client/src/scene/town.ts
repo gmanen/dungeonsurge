@@ -103,6 +103,10 @@ const WHOLE_ALWAYS: ReadonlySet<string> = new Set([
   "planter",
   "cliff",
   "great-stone",
+  "great-cauldron",
+  "great-spool",
+  "great-hide",
+  "great-compass",
 ]);
 
 /** What is no higher than this hides nobody but their feet: tubs, benches and the foot of a wall stay whole. */
@@ -413,6 +417,7 @@ export function buildTown(
     for (const [matter, geometry] of models.get(model) ?? []) {
       const mesh = new InstancedMesh(geometry, materials[matter] ?? materials.plain, places.length);
       places.forEach((place, i) => mesh.setMatrixAt(i, place));
+      mesh.name = model;
       mesh.receiveShadow = mesh.castShadow = matter !== "glow";
       rows.push(mesh);
       group.add(mesh);

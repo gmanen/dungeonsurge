@@ -104,9 +104,9 @@ def drying(x0, x1, z, high, colors, seed, long=2.6):
 def tailors_lodging(seed=61000):
     """The quartermaster sells cloth by the roll, under an awning; above, a line of washing from window to window."""
     X, Z = 7.1, 3.3
-    out = lodging(X, Z, 7.9, 11.2, SLATE, CREAM, seed, bolts(DYES), WOOD, -1.2, -4.0, 4.4, (4.4, 4.2, 10.5))
-    out += awning(-2.7, 0.3, 3.3, Z, ("#4f9d79", "#fbf1dc"), seed + 70, 1.0)
-    for i, (x, y) in enumerate(((-2.0, 1.23), (-1.75, 1.23), (-1.5, 1.23), (-1.87, 1.43), (-1.62, 1.43))):
+    out = lodging(X, Z, 7.9, 11.2, SLATE, CREAM, seed, bolts(DYES), WOOD, 4.2, 0.6, (4.4, 4.2, 10.5), end=1)
+    out += awning(2.7, 5.7, 3.3, Z, ("#4f9d79", "#fbf1dc"), seed + 70, 1.0)
+    for i, (x, y) in enumerate(((3.4, 1.23), (3.65, 1.23), (3.9, 1.23), (3.53, 1.43), (3.78, 1.43))):
         out.append(lathe([(0, 0), (0.115, 0), (0.115, 0.56), (0, 0.56)], DYES[(i * 2 + 1) % 6], "cloth", seed + 72 + i, 11).put(rot=(math.pi / 2, 0, 0)).put((x, y, Z - 0.05)))
     # The line, with the week's washing.
     pts = [(-6.4 + 1.1 * i, 5.75 - 0.35 * math.sin(i / 7 * math.pi), Z + 0.75) for i in range(8)]

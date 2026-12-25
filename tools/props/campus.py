@@ -22,9 +22,10 @@ def plinth(seed, steps=((1.75, 0, 0.32), (1.35, 0.32, 0.66))):
     return out
 
 
-def lodging(X, Z, EAVE, RIDGE, tiles, plaster, seed, wares, wood, counter, way_in, board, gable):
+def lodging(X, Z, EAVE, RIDGE, tiles, plaster, seed, wares, wood, counter, way_in, gable, board=None, end=0):
     """A house many people live in, three floors of windows: the quartermaster's counter and a door below, and a
-    closed wall for the quest board. `counter`, `way_in`, `board`: where, from the middle of the front."""
+    closed wall for the quest board. `counter`, `way_in`, `board`: where, from the middle of the front. A house whose
+    end looks at the camera has the board there (`end`: -1 left, 1 right), and windows above it."""
     out = shell(X, Z, EAVE, RIDGE, tiles, plaster, seed, base=1.0, gap=(counter, way_in), gable=gable)
     f = lambda q: q.put((0, 0, Z))
     out += hatch(counter, 2.5, Z + 0.06, seed + 1, wares)
@@ -35,8 +36,11 @@ def lodging(X, Z, EAVE, RIDGE, tiles, plaster, seed, wares, wood, counter, way_i
         for i, x in enumerate(np.linspace(-X + 1.15, X - 1.15, n)):
             out += [f(q) for q in window(x, y, 0.82, 1.2, seed + 10 + 11 * k + i, (i * 2 + k) % 3 != 1, k == 0 and i % 2 == 1)]
     for x in np.arange(-X + 1.1, X - 0.9, 1.9):
-        if min(abs(x - counter) - 1.0, abs(x - way_in) - 0.3, abs(x - board) - 1.6) > 0.75:
+        if min(abs(x - counter) - 1.0, abs(x - way_in) - 0.3, 9 if board is None else abs(x - board) - 1.6) > 0.75:
             out += [f(q) for q in window(x, 1.3, 0.8, 1.1, seed + 40 + int(x * 3), True, False)]
+    if end:
+        for x, y, h in ((-1.95, 3.75, 1.2), (0, 3.75, 1.2), (1.95, 3.75, 1.2), (-1.0, 6.0, 1.2), (1.0, 6.0, 1.2), (0, 8.5, 1.0)):
+            out += [q.put((0, 0, X + 0.06)).put(rot=(0, end * math.pi / 2, 0)) for q in window(x, y, 0.82, h, seed + 70 + int(x * 3 + y), int(x + y) % 3 != 1, False)]
     return out + chimney(-X * 0.62, -0.8, 0.85, RIDGE - 1.6, RIDGE + 1.6, seed + 50) + chimney(X * 0.35, -0.9, 0.85, RIDGE - 1.6, RIDGE + 1.7, seed + 60)
 
 

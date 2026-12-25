@@ -105,7 +105,7 @@ def adventurers_hall(seed=80000):
 def adventurers_lodging(seed=81000):
     """Rooms for those who come from far away; on the balcony they hang out what the dungeon has left of their clothes."""
     X, Z = 7.4, 3.4
-    out = lodging(X, Z, 8.0, 11.6, BLUE, PLASTER, seed, bolts(["#f6ead0", "#e2cfa6", "#f0dfba"]), WOOD, 2.0, 4.8, -4.4, (-4.6, 4.2, 10.8))
+    out = lodging(X, Z, 8.0, 11.6, BLUE, PLASTER, seed, bolts(["#f6ead0", "#e2cfa6", "#f0dfba"]), WOOD, -4.2, 1.0, (-4.6, 4.2, 10.8), end=-1)
     f = lambda q: q.put((0, 0, Z))
     x0, deep = -1.9, 1.25
     out += [f(hewn(0.32, 0.1, X - x0 + 0.2, PLANK[i], seed + 70 + i, "wood", n=5, cut=0.02, rough=0.012).put(rot=(0, 0, math.pi / 2)).put(((x0 + X) / 2, 5.25, 0.16 + 0.32 * i))) for i in range(4)]
@@ -116,7 +116,7 @@ def adventurers_lodging(seed=81000):
         out += [f(q) for q in hung(x, 6.3, deep + 0.05, w, h, c, seed + 95 + i, st)]
     out += sack(6.4, Z + 0.7, seed + 99, 0.9)
     for i in range(4):
-        out += rolled(1.2 + i * 0.16, 1.18, Z - 0.05, 0.55, seed + i)
+        out += rolled(-5.0 + i * 0.16, 1.18, Z - 0.05, 0.55, seed + i)
     return out + ivy(-X + 0.2, Z + 0.1, 4, GREENS, seed + 98)
 
 
