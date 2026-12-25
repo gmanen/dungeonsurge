@@ -622,6 +622,23 @@ export function gather(town: Town, built: ReadonlySet<string>, at: Spot, many: n
   });
 }
 
+/**
+ * Where to go after somebody out of sight: to the last place they passed that one sees. Whoever
+ * stands there already takes the next one, though a corner hides it: they slid past it too.
+ */
+function follow(
+  town: Town,
+  built: ReadonlySet<string>,
+  from: Spot,
+  passed: readonly Spot[],
+): Spot | undefined {
+  let last = passed.findLastIndex((at) => openLine(town, built, from, at));
+  if (last < 0) return undefined;
+  const there = (at: Spot) => Math.hypot(at[0] - from[0], at[1] - from[1]) < PASSED.every / 2;
+  while (last + 1 < passed.length && there(passed[last]!)) last++;
+  return passed[last];
+}
+
 /** Everybody `seconds` later: the first walks `way`, or to `goal`, and the others follow. */
 export function walk(
   town: Town,
@@ -640,9 +657,7 @@ export function walk(
       Math.hypot(ahead.at[0] - x, ahead.at[1] - y) > BEHIND + 0.3 &&
       !openLine(town, built, walker.at, ahead.at);
     // Round the corner, where the one ahead went.
-    const trace = lost
-      ? ahead.passed?.findLast((at) => openLine(town, built, walker.at, at))
-      : undefined;
+    const trace = lost ? follow(town, built, walker.at, ahead.passed ?? []) : undefined;
     const target = ahead ? (trace ?? ahead.at) : goal && towards(town, walker.at, goal);
     const [dx, dy] = target ? [target[0] - x, target[1] - y] : [0, 0];
     const left = Math.hypot(dx, dy) - (i === 0 || trace ? 0 : BEHIND);

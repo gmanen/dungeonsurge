@@ -504,6 +504,9 @@ and a plan has the same fields. What is new:
 - **The city wall on the camera's side is half as high** (`rampart-near`, 3.6): at its full height it would hide the
   backs of the courts. Towers stand between two guilds, not before one. Where the sun only grazes the wall, light and
   shade would lie on it in blotches: there it is `rampart-shade`, whose front counts as turned away.
+- **One gets as far as the guilds' outer walls** (`edge.round`), and through a gate a little farther (`edge.beyond`,
+  overlapping circles). Between those walls and the city's there is hardly room for a person: whoever takes that way
+  is wedged in at a tower.
 - **A building of the city is only built as far as it is seen** (`tools/props/seen.py`): the camera never turns and each
   building stands in one place, so what neither camera nor sun reaches is left out, about half of it. The order is
   therefore: first the plan (`city.json`) with the building's place and turn, then the model. Whoever turns one by more

@@ -404,6 +404,47 @@ describe("walking in the city of guilds", () => {
       expect(route(ground, city.start, goal).at(-1), place.id).toEqual(goal);
     }
   });
+  it("nobody stays behind at the corner of a house or a gate", () => {
+    const door = (id: string): Spot =>
+      settle(
+        doorstep(
+          city,
+          all,
+          city.buildings.find((b) => b.id === id)!,
+        ),
+      );
+    for (const [from, to] of [
+      ["leather-hall", "tailors-looms"],
+      ["alchemists-hall", "leather-tannery"],
+      ["jewelers-lodging", "smiths-forges"],
+      ["inn", "adventurers-hall"],
+    ] as const) {
+      let party = gather(city, all, door(from), 4);
+      let way = route(ground, party[0]!.at, door(to));
+      for (let t = 0; t < 60; t += 1 / 20) {
+        party = walk(city, all, party, null, way[0] ?? null, 1 / 20);
+        const [x, y] = party[0]!.at;
+        if (way[0] && Math.hypot(way[0][0] - x, way[0][1] - y) < 0.4) way = way.slice(1);
+      }
+      for (const { at } of party)
+        expect(
+          Math.hypot(at[0] - party[0]!.at[0], at[1] - party[0]!.at[1]),
+          `${from} to ${to}`,
+        ).toBeLessThan(8);
+    }
+  });
+  it("no way leads along the foot of the city's wall, only out through its gates", () => {
+    const beyond = ("round" in city.edge && city.edge.beyond) || [];
+    const gates = city.background.filter(({ model }) => model === "city-gate");
+    for (const [i, [u, v]] of beyond.entries())
+      for (const [p, q] of beyond.slice(i + 1))
+        for (const [x, y] of route(ground, settle([u, v]), settle([p, q])))
+          if (Math.hypot(x, y) > 90.1)
+            expect(
+              Math.min(...gates.map(({ at }) => Math.hypot(at[0] - x, at[1] - y))),
+              `${x}, ${y}`,
+            ).toBeLessThan(8);
+  });
   it("what the map says is free is what the whole town says", () => {
     ground.work();
     for (let square = 0; square < ground.squares; square += 7) {
