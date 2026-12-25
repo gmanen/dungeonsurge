@@ -9,6 +9,7 @@ import math
 
 import numpy as np
 
+import legwear
 import relief
 from body import CHIN, ELBOW, HEAD_Z, SHOULDER, arm_radius, arm_z, hand, on_torso, ring, shell, sleeve, torso, trunk
 from boneclothes import closed, middle_of
@@ -437,9 +438,9 @@ def outfit():
 
     s = Suit("outfit:rhosyn")
     s.bones["cloaked"] = ("chest", (0, 1.25, -0.2))  # what is on her back hangs clear of the poncho
-    relief.worn_trousers(legs(s, TROUSERS, puff=0.012, low=0.14))
-    p = boots(s, BOOT, top=0.40, wide=0.006, sole="#2c1f1c", rows=18, cuff=HIDE, cuff_drop=0.075)
-    relief.creased(p, [[(0.25, 0.42), (0.5, 0.48), (0.75, 0.41)], [(0.28, 0.58), (0.5, 0.64), (0.72, 0.57)]], 9, 1.2, 0.66)
+    # Soft boots without a heel, laced all the way up.
+    legwear.tucked(s, TROUSERS, 0.370, loose=0.8, thread="#8a6a4c")
+    legwear.each(s, legwear.footwear, HIDE, 0.365, off=0.010, sole="#2c1f1c", heel=0.006, peak=0.020, laces="#d2b98c", garters=(0.345,), strap=BOOT, cap=BOOT)
     shirt(s)
     first = len(s.part.chunks)
     bracer(s, HIDE, s.plain(IRON, "metal"), 2, lo=0.492, hi=0.600)

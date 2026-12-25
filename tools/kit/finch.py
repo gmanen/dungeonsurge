@@ -8,6 +8,7 @@ import math
 
 import numpy as np
 
+import legwear
 import relief
 from body import CHIN, HEAD_Z, SHOULDER, angles, hand, on_torso, ring, sleeve, trunk
 from drawn import pen, tone, under, wedge
@@ -249,9 +250,13 @@ def cape(s):
 
 
 def lower(s):
-    relief.worn_trousers(legs(s, TROUSERS, puff=0.006, low=0.16), CUFF)
-    p = boots(s, BOOT, top=0.475, wide=0.004, sole="#2c1f1c", rows=20, cuff=CUFF, cuff_drop=0.075)
-    relief.creased(p, [[(0.25, 0.42), (0.5, 0.48), (0.75, 0.41)], [(0.28, 0.58), (0.5, 0.64), (0.72, 0.57)]], 9, 1.2, 0.66)
+    # Boots of somebody larger: wide tops turned over, and they sag.
+    legwear.slim(s, TROUSERS, 0.420, thread=CUFF)
+    sag = legwear.heaped(0.175, 3, 0.042, 1.3)
+    for right in (False, True):
+        m = s.part.mark()
+        legwear.footwear(s, right, BOOT, 0.415, off=0.009, sole="#2c1f1c", heel=0.026, flare=0.024, cuff=(CUFF, 0.080), slouch=sag[right], counter="#6d4a2c", rows=24)
+        legwear.only(s, m, right)
 
 
 def earring(s):

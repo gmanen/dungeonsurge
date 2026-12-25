@@ -10,6 +10,7 @@
       "eyes": "#3f7a4a",
       "parts": {
         "who": "brakk",
+        "stance": "relaxed",
         "hair": "spiky",
         "face": "calm",
         "ears": "round",
@@ -67,6 +68,7 @@
       "eyes": "#3f78c8",
       "parts": {
         "who": "elin",
+        "stance": "shy",
         "hair": "bob",
         "face": "bright",
         "ears": "round",
@@ -117,6 +119,7 @@
       "eyes": "#c87a20",
       "parts": {
         "who": "orwen",
+        "stance": "weary",
         "hair": "tousled",
         "face": "calm",
         "ears": "round",
@@ -167,6 +170,7 @@
       "eyes": "#b05ac0",
       "parts": {
         "who": "pim",
+        "stance": "wary",
         "hair": "spiky",
         "face": "bright",
         "ears": "pointed",
@@ -218,6 +222,7 @@
       "eyes": "#8a4ac0",
       "parts": {
         "who": "ilse",
+        "stance": "stern",
         "hair": "ponytail",
         "face": "calm",
         "ears": "round",
@@ -273,6 +278,7 @@
       "eyes": "#b03a30",
       "parts": {
         "who": "rurik",
+        "stance": "stern",
         "hair": "tousled",
         "face": "calm",
         "ears": "round",
@@ -323,6 +329,7 @@
       "eyes": "#4a7a50",
       "parts": {
         "who": "tomas",
+        "stance": "relaxed",
         "hair": "spiky",
         "face": "calm",
         "ears": "round",
@@ -379,6 +386,7 @@
       "eyes": "#4aa8e0",
       "parts": {
         "who": "isolde",
+        "stance": "relaxed",
         "hair": "long",
         "face": "calm",
         "ears": "round",
@@ -435,6 +443,7 @@
       "eyes": "#5a9a3c",
       "parts": {
         "who": "wren",
+        "stance": "wary",
         "hair": "tousled",
         "face": "bright",
         "ears": "round",
@@ -485,6 +494,7 @@
       "eyes": "#3a6ac0",
       "parts": {
         "who": "aldric",
+        "stance": "proud",
         "hair": "tousled",
         "face": "stern",
         "ears": "round",
@@ -549,6 +559,7 @@
       "eyes": "#c03a4a",
       "parts": {
         "who": "ysolt",
+        "stance": "proud",
         "hair": "flowing",
         "face": "stern",
         "ears": "round",
@@ -607,6 +618,7 @@
       "eyes": "#d0a030",
       "parts": {
         "who": "veska",
+        "stance": "stern",
         "hair": "spiky",
         "face": "stern",
         "ears": "round",
@@ -668,6 +680,7 @@
       "eyes": "#6a8ac0",
       "parts": {
         "who": "anselma",
+        "stance": "shy",
         "hair": "ponytail",
         "face": "calm",
         "ears": "round",
@@ -729,6 +742,7 @@
       "eyes": "#50d0e0",
       "parts": {
         "who": "corvin",
+        "stance": "proud",
         "hair": "flowing",
         "face": "calm",
         "ears": "round",
@@ -790,6 +804,7 @@
       "eyes": "#c02848",
       "parts": {
         "who": "shade",
+        "stance": "wary",
         "hair": "bob",
         "face": "stern",
         "ears": "round",

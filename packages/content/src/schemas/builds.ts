@@ -2,6 +2,10 @@ import { z } from "zod";
 import { Color, Id, PositiveInt } from "./common.ts";
 import { ItemInstanceSchema } from "./gear.ts";
 
+/** The ways to stand at rest; what each looks like is in the client's `scene/stances.ts`. */
+export const StanceSchema = z.enum(["relaxed", "proud", "stern", "wary", "weary", "shy"]);
+export type StanceId = z.infer<typeof StanceSchema>;
+
 /**
  * The face of a character, for its 3D figure. Looks only.
  */
@@ -23,6 +27,8 @@ export const AppearanceSchema = z.strictObject({
       boots: Color.optional(),
       /** Drawn on their own: face, hair and clothes come from the file of this name instead. */
       who: Id.optional(),
+      /** How somebody drawn on their own stands at rest and carries a torch. Without it: upright, as everybody used to. */
+      stance: StanceSchema.optional(),
     })
     .optional(),
 });

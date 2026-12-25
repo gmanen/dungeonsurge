@@ -9,6 +9,7 @@ import math
 
 import numpy as np
 
+import legwear
 import relief
 from body import CHIN, FINGERS, HEAD_Z, PALM, SHOULDER, WRIST, arm, arm_radius, arm_z, hand, on_torso, ring, shell, sleeve, trouser, trunk
 from boneclothes import closed, middle_of
@@ -453,8 +454,7 @@ def outfit():
     m = s.part.mark()
     trouser(s.part, np.linspace(0.50, 0.12, 8), 0.004, s.plain(STOCKING), cols=13)
     s.part.mirror(m)
-    p = boots(s, BOOT, top=0.215, cols=21, rows=14, laces=True, cuff="#a88f76", cuff_drop=0.035)
-    relief.creased(p, [[(0.25, 0.54), (0.5, 0.60), (0.75, 0.53)], [(0.28, 0.63), (0.5, 0.68), (0.72, 0.62)]], 8, 1.1, 0.66)
+    legwear.each(s, legwear.footwear, BOOT, 0.215, off=0.009, heel=0.024, cap="#4c3527", laces="#d8c4a0", cuff=("#a88f76", 0.034), rows=17)
     q, cloth = dress(s)
     apron(s, q)
     sleeves(s)

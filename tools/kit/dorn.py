@@ -9,6 +9,7 @@ import math
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
+import legwear
 import relief
 from body import CHIN, HEAD_Z, boot_point, head_point, on_torso, ring, sleeve, trunk, leg
 from drawn import pen, tone, under, wedge
@@ -262,8 +263,8 @@ def girdle(s):
 
 
 def lower(s):
-    legs(s, TROUSERS, puff=0.012, low=0.16)
-    boots(s, BOOT, top=0.36, wide=0.012, sole="#2c1f1c", rows=18, cuff=HIDE, cuff_drop=0.055)
+    legwear.tucked(s, TROUSERS, 0.300, loose=0.1, depth=0.007)
+    legwear.each(s, legwear.footwear, BOOT, 0.300, off=0.014, sole="#2c1f1c", heel=0.024, flare=0.006, garters=(0.180,), strap=HIDE, clasp=s.plain(IRON, "metal"), counter="#46301f", cuff=(HIDE, 0.050))
     m = s.part.mark()
     iron = s.patch(260, 120, IRON)
     relief.dents(iron, [(0.30, 0.40, 0.05), (0.62, 0.62, 0.06), (0.80, 0.30, 0.04)], 1.2)
@@ -273,7 +274,7 @@ def lower(s):
     aa, yy = np.meshgrid(a, y)
     # Its upper edge falls towards the sides.
     yy = yy * (1 - 0.30 * (np.abs(aa) / (62 * D)) ** 2)
-    q = boot_point(aa, yy, 0.0175)
+    q = legwear.on_foot(aa, yy, 0.0185, 0.024)
     s.part.sheet(q, 0.004, iron, leg, away=np.stack([y * 0 + 0.09, y, y * 0 + 0.02], 1))
     s.part.mirror(m)
 

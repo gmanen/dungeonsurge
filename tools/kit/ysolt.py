@@ -9,6 +9,7 @@ import math
 import numpy as np
 
 import hale
+import legwear
 import relief
 from body import CHIN, HEAD_Z, boot_point, leg, leg_point, leg_x, on_torso, ring, sleeve, trunk
 from drawn import pen, tone, under
@@ -266,19 +267,13 @@ def belt(s):
 
 
 def feet(s):
-    p = boots(s, BOOT, top=0.360, wide=0.010, sole="#1d191a", rows=18, cuff=CUFF, cuff_drop=0.060, straps=((0.215, 0.006),), clasp=s.plain(COPPER_PALE, "metal"))
-    # Sewn from three pieces; the seams stand up, with a stitch line beside each.
-    for m in (-1, 1):
-        way = [(0.5 + m * 0.24, 0.02), (0.5 + m * 0.23, 0.5), (0.5 + m * 0.10, 0.72), (0.5, 0.74)]
-        relief.engraved(p, [way], 5 / p.w, -1.6)
-        relief.engraved(p, [[(u - m * 0.028, v - 0.012) for u, v in way]], 3 / p.w, 1.4, 0.55)
-    pen(p, [[(0.25, 0.50), (0.5, 0.56), (0.75, 0.49)], [(0.28, 0.62), (0.5, 0.67), (0.72, 0.61)]], 6, INK)
+    legwear.each(s, legwear.footwear, BOOT, 0.345, off=0.011, sole="#1d191a", heel=0.030, garters=(0.180, 0.245), strap=CUFF, clasp=s.plain(COPPER_PALE, "metal"), counter=CUFF, cuff=(CUFF, 0.060), thread="#8d7460")
     m = s.part.mark()
     a, y = np.linspace(-62, 62, 21), np.array([0.010, 0.026, 0.042, 0.056, 0.068, 0.076])
     aa, yy = np.meshgrid(a, y)
     c = s.patch(240, 120, COPPER)
     c.rect(0, 0.80, 1, 1, COPPER_PALE)
-    q = boot_point(aa * D, yy, 0.0080 + 0.0035 * np.exp(-((aa / 30) ** 2)))
+    q = legwear.on_foot(aa * D, yy, 0.0130 + 0.0035 * np.exp(-((aa / 30) ** 2)), 0.030)
     s.part.sheet(q[::-1], 0.004, c, leg, away=np.array([leg_x(np.array(0.04)), 0.02, 0.05]), lining_patch=s.plain(COPPER_LOW))
     s.part.mirror(m)
 
@@ -303,7 +298,7 @@ def outfit():
 
     s = Suit("outfit:ysolt")
     s.low = s.drops(BELT, 0.090, (0.74, 0.17), (0.78, -0.18), 0.66, 74)
-    legs(s, TROUSERS, puff=0.016, low=0.14)
+    legwear.tucked(s, TROUSERS, 0.350, loose=0.6)
     feet(s)
     knees(s)
     shirt(s)

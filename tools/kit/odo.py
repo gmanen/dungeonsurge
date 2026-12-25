@@ -8,6 +8,7 @@ import math
 
 import numpy as np
 
+import legwear
 import relief
 from body import CHIN, HEAD_Z, angles, hand, head_point, on_torso, ring, sleeve, trunk
 from dorn import beard
@@ -252,8 +253,9 @@ def hood(s):
 
 def feet(s):
     """Bound in linen up the shin, in sandals."""
-    p = boots(s, WRAP, top=0.42, wide=0.0, sole=SOLE, rows=18)
-    relief.creased(p, [[(0, v), (0.5, v + 0.05 * (-1) ** i), (1, v)] for i, v in enumerate(np.linspace(0.06, 0.80, 13))], 7, 1.1, 0.66)
+    p = boots(s, WRAP, top=0.18, wide=0.0, sole=SOLE, rows=14)
+    relief.creased(p, [[(0, v), (0.5, v + 0.07 * (-1) ** i), (1, v)] for i, v in enumerate(np.linspace(0.12, 0.80, 6))], 7, 1.1, 0.66)
+    legwear.each(s, legwear.wound, WRAP, top=0.42, low=0.128, turns=7, off=0.004, knot=HIDE)
     m = s.part.mark()
     hide = s.plain(HIDE)
     for lo, hi, a0 in ((0.030, 0.052, 1.0), (0.044, 0.092, 1.5)):
