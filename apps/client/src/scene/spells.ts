@@ -196,6 +196,10 @@ const LANDS = [
   [0.95, 1.1, 0.3],
   [0.8, 1.3, 0.65],
 ] as const;
+/** Who fights must stay in sight: magic that lands this near to another landing makes room for it. */
+const CROWDED = 2.4;
+/** The size of what lands beside `others` that still burst there. */
+export const roomBeside = (others: number): number => 1 / (1 + 0.45 * Math.min(others, 3));
 /** How fast the pieces of what lands fall again; what burns does not. */
 const FALLS: Readonly<Record<string, number>> = { splinters: 6, drops: 9, lumps: 11, blades: 2.4 };
 /** Half the width and length of a head that is not like the others, next to that. */
@@ -316,7 +320,7 @@ export function createSpells(time: IUniform<number>): Spells {
   let sweeps: Array<{ cut: Cutout; heavy: boolean; rough: boolean; age: number }> = [];
   let stars: Array<{ cut: Cutout; age: number }> = [];
   let bites: Array<{ at: Place; size: number; turn: number; tones: Tones; age: number }> = [];
-  let flights: Array<Flight & { age: number }> = [];
+  let flights: Array<Flight & { age: number; room: number }> = [];
   let lands: Array<{ at: Place; turn: number; size: number; kind: Magic; age: number }> = [];
   let lying: readonly Lasting[] = [];
   let flares: Array<{ at: Place; size: number; tones: Tones; age: number }> = [];
@@ -350,7 +354,7 @@ export function createSpells(time: IUniform<number>): Spells {
     });
   }
 
-  function flying(f: Flight & { age: number }, air: Cutout[]): void {
+  function flying(f: Flight & { age: number; room: number }, air: Cutout[]): void {
     const way: Place = [f.to[0] - f.from[0], f.to[1] - f.from[1], f.to[2] - f.from[2]];
     const far = Math.hypot(...way) || 1;
     const [right, up] = onScreen(...way);
@@ -380,12 +384,13 @@ export function createSpells(time: IUniform<number>): Spells {
       return;
     }
     const [head, bit] = piecesOf(f.shape);
-    const size = BOLT * f.size;
+    const size = BOLT * f.size * f.room;
     const beat = Math.floor(clock * TWOS);
     const over = Math.max(0, f.age - f.life) / LINGERS;
     // Its trail: from its head back, no further than where it was shot from.
     // A plain shot's is much shorter: many of them fly at once.
-    const long = Math.min(TRAIL * Math.min(f.size, f.size ** 2), k * far) * (1 - over * 0.45);
+    const long =
+      Math.min(TRAIL * Math.min(f.size, f.size ** 2) * f.room, k * far) * (1 - over * 0.45);
     // Stone leaves chips behind it, and no streak.
     if (long > size * 0.5 && f.shape !== "lumps") {
       const kind = TRAILS[f.shape as keyof typeof TRAILS] ?? TRAILS.plain;
@@ -444,13 +449,17 @@ export function createSpells(time: IUniform<number>): Spells {
   }
 
   /** What magic does where it lands: pieces of its kind burst out of the place, and some fly on past it. */
-  function burstOn(at: Place, way: Place, size: number, { shape, tones }: Magic): void {
+  function burstOn(at: Place, way: Place, full: number, { shape, tones }: Magic): void {
+    const others = lands.filter(
+      (l) => Math.hypot(l.at[0] - at[0], l.at[2] - at[2]) < CROWDED,
+    ).length;
+    const size = full * roomBeside(others);
     const [, bit] = piecesOf(shape);
     const far = Math.hypot(way[0], way[2]) || 1;
     const [right, up] = onScreen(...way);
     lands.push({ at, turn: Math.atan2(-right, up), size, kind: { shape, tones }, age: 0 });
-    if (shape === "crescents") broken.push({ at, ring: 3, age: 0, tones });
-    const count = size < 0.9 ? 5 : 7;
+    if (shape === "crescents" && others === 0) broken.push({ at, ring: 3, age: 0, tones });
+    const count = others > 0 ? 2 : size < 0.9 ? 5 : 7;
     for (let i = 0; i < count; i++) {
       const side = (i / (count - 1)) * 2 - 1;
       const out = side * (3 + Math.random() * 1.6);
@@ -554,8 +563,8 @@ export function createSpells(time: IUniform<number>): Spells {
         // A ring that breaks into crescents, which turn as they go out.
         for (let i = 0; i < 5; i++) {
           const a = (i / 5 + seed) * Math.PI * 2 + drawing * 0.3;
-          const high = size * large * 0.36;
-          ray("crescent", a, high, high * 1.1, size * (0.3 + 0.55 * out), fract(seed + i * 0.3));
+          const high = size * large * 0.27;
+          ray("crescent", a, high, high * 1.1, size * (0.34 + 0.42 * out), fract(seed + i * 0.3));
         }
         break;
       case "blades":
@@ -944,7 +953,13 @@ export function createSpells(time: IUniform<number>): Spells {
     },
 
     shoot(flight) {
-      flights.push({ ...flight, age: 0 });
+      // A volley from one place: each of its bolts is drawn smaller.
+      const others = flights.filter(
+        (f) =>
+          f.shape !== "arrow" &&
+          Math.hypot(f.from[0] - flight.from[0], f.from[2] - flight.from[2]) < CROWDED,
+      ).length;
+      flights.push({ ...flight, age: 0, room: roomBeside(others) });
     },
 
     land: burstOn,

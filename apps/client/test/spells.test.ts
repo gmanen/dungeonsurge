@@ -19,7 +19,7 @@ import {
   type Fall,
   type Motion,
 } from "../src/scene/pose.ts";
-import { lumpsOf, STEPS, stepOf } from "../src/scene/spells.ts";
+import { lumpsOf, roomBeside, STEPS, stepOf } from "../src/scene/spells.ts";
 
 const everywhere = () => true;
 
@@ -273,4 +273,10 @@ test("a goblin sinks over its bow, where others straighten", () => {
   expect(low.lift).toBeLessThan(tall.lift - 0.1);
   expect(low.turns.chest![0]).toBeGreaterThan(tall.turns.chest![0] + 0.2);
   expect(low.turns.thighL![2] - low.turns.thighR![2]).toBeGreaterThan(0.5);
+});
+
+test("a volley that lands on one spot covers little more than twice what one bolt does", () => {
+  expect(roomBeside(0)).toBe(1);
+  const covered = [0, 1, 2, 3, 4].reduce((sum, others) => sum + roomBeside(others) ** 2, 0);
+  expect(covered).toBeLessThan(2.2);
 });
