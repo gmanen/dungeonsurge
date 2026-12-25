@@ -650,7 +650,7 @@
         "skin": "#c98e64",
         "hair": "#3a2a22",
         "eyes": "#6a5030",
-        "main": "#7c5a48",
+        "main": "#b3a48c",
         "trim": "#8a5f3e",
         "legs": "#564a4a",
         "boots": "#5f4433"
@@ -675,7 +675,7 @@
     },
     {
       "id": "clerk",
-      "at": [3.7, -18.4],
+      "at": [2.95, -18.4],
       "turn": 178,
       "hair": "tousled",
       "face": "calm",
@@ -709,7 +709,7 @@
     },
     {
       "id": "shopper",
-      "at": [-7.2, -18.3],
+      "at": [-7.5, -18.3],
       "turn": 194,
       "hair": "flowing",
       "face": "calm",
