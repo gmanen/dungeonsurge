@@ -262,28 +262,69 @@ def boards(x0, x1, y0, y1, colors, seed, thick=0.05, about=0.24):
             for i, (a, b) in enumerate(zip(xs, xs[1:]))]
 
 
-def leaves(at, size, n, colors, seed, flowers=(), squash=0.8):
-    """A bush: flat leaves on a lumpy ball, all of them turned a little outwards."""
+def leaves(at, size, n, colors, seed, flowers=(), squash=0.8, blade=(1.0, 0.5)):
+    """A bush: a few round clumps grown into each other, each of one green, with some drawn leaves on them. `blade`: how long and wide those are."""
     r = np.random.default_rng(seed)
+    at, wide = np.array(at, float), np.array([1, squash, 1])
+    many = 3 if size < 0.25 else 4 if size < 0.6 else 7
+    turn = r.uniform(0, 6.28)
+    lobes = []
+    for i in range(many):
+        up = 1 - 1.25 * (i + 0.5) / many
+        a = turn + i * 2.4
+        d = np.array([math.cos(a) * math.sqrt(1 - up * up), up, math.sin(a) * math.sqrt(1 - up * up)])
+        lobes.append((at + d * size * wide * r.uniform(0.44, 0.56), size * r.uniform(0.44, 0.56), linear(pick(r, colors)) * r.uniform(0.94, 1.06)))
+    tone = lambda y: 0.66 + 0.42 * np.clip((y - at[1]) / size * 0.5 + 0.5, 0, 1)
     P, N, T, C = [], [], [], []
-    for i in range(n):
-        d = unit(r.normal(size=(1, 3)))[0]
-        d[1] = abs(d[1]) if r.random() < 0.75 else d[1] * 0.5
-        q = np.array(at) + d * size * [1, squash, 1] * r.uniform(0.62, 1.0)
-        a = unit(np.cross(d, r.normal(size=3))[None])[0]
-        b = np.cross(d, a)
-        s = size * r.uniform(0.2, 0.34)
-        bloom = flowers and r.random() < 0.22 and d[1] > 0
-        if bloom:
-            s *= 0.5
-            q = q + d * size * 0.16
-        c = linear(pick(r, flowers if bloom else colors)) * r.uniform(0.85, 1.12) * (0.72 + 0.34 * np.clip(d[1], 0, 1) if not bloom else 1)
+    rows, cols = (4, 6) if size < 0.25 else (5, 7) if size < 0.6 else (6, 10)
+    for i, (mid, big, green) in enumerate(lobes):
+        lat, lon = np.meshgrid(np.linspace(0, math.pi, rows + 1), np.arange(cols) * 2 * math.pi / cols, indexing="ij")
+        d = np.stack([np.sin(lat) * np.cos(lon), np.cos(lat), np.sin(lat) * np.sin(lon)], -1).reshape(-1, 3)
+        q = mid + d * big * wide * (1 + 0.24 * noise(d * 2.6 + i * 5, seed + i)[:, None])
+        # What is inside another clump is seen by nobody.
+        buried = np.zeros(len(q), bool)
+        for k, (m2, b2, _) in enumerate(lobes):
+            if k != i:
+                buried |= (((q - m2) / wide) ** 2).sum(1) < (b2 * 0.8) ** 2
+        base = len(P)
+        P += list(q)
+        N += list(unit(d * 0.75 + unit(q - at) * 0.25))
+        C += list(green * tone(q[:, 1])[:, None])
+        for a in range(rows):
+            for b in range(cols):
+                w, x, y, z = a * cols + b, a * cols + (b + 1) % cols, (a + 1) * cols + b, (a + 1) * cols + (b + 1) % cols
+                T += [tuple(base + v for v in t) for t in ((w, y, x), (x, y, z)) if not all(buried[v] for v in t)]
+    # Leaves lie on the clumps like shingles and break their outline.
+    long = min(0.27, size * 0.5) * blade[0]
+    for i in range(max(18, int(n * 0.75))):
+        mid, big, green = lobes[int(r.integers(many))]
+        d = unit(r.normal(size=(1, 3)) + [[0, 0.35, 0]])[0]
+        root = mid + d * big * wide * 1.02
+        if any((((root - m2) / wide) ** 2).sum() < (b2 * 0.95) ** 2 for m2, b2, _ in lobes if m2 is not mid):
+            continue
+        bloom = bool(flowers) and r.random() < 0.14 and d[1] > 0
+        # They hang outwards and down.
+        along = unit((np.array([0, -1.0, 0]) + r.normal(size=3) * 0.55)[None])[0]
+        along = unit((along - d * (along @ d) + d * 0.6)[None])[0]
+        side = unit(np.cross(d, along)[None])[0]
+        s = long * r.uniform(0.75, 1.2)
         k = len(P)
-        tip = d * s * 0.3
-        P += [q - a * s, q - b * s * 0.62 + tip, q + a * s * 1.1, q + b * s * 0.62 + tip]
-        N += [d] * 4
-        C += [c] * 4
-        T += [(k, k + 1, k + 2), (k, k + 2, k + 3)]
+        if bloom:
+            c, s = linear(pick(r, flowers)), s * 0.42
+            q = root + d * s * 0.6
+            e = np.cross(d, side)
+            ring = [q + (side * math.cos(a) + e * math.sin(a)) * s for a in np.arange(5) * 2 * math.pi / 5]
+            P += [q + d * s * 0.5, *ring]
+            C += [c * 1.08] + [c * 0.94] * 5
+            N += [d] * 6
+            T += [(k, k + 1 + a, k + 1 + (a + 1) % 5) for a in range(5)]
+            continue
+        c = green * tone(root[1]) * r.choice([0.74, 0.86, 1.14, 1.26])
+        w = side * s * blade[1] * 0.5
+        P += [root, root + along * s * 0.35 + w * 0.92, root + along * s * 0.35 - w * 0.92, root + along * s * 0.7 + w * 0.7 - d * s * 0.05, root + along * s * 0.7 - w * 0.7 - d * s * 0.05, root + along * s - d * s * 0.16]
+        N += [d] * 6
+        C += [c] * 6
+        T += [(k, k + 1, k + 2), (k + 1, k + 3, k + 2), (k + 2, k + 3, k + 4), (k + 3, k + 5, k + 4)]
     P, N, T, C = np.array(P), np.array(N), np.array(T), np.array(C)
     return Piece("leaf", P, right_way(P, T, N), C, normal=unit(N))
 
@@ -1663,7 +1704,7 @@ def cart(seed=12100):
         wheel.append(lathe([(0, -0.13), (0.13, -0.13), (0.13, 0.13), (0.06, 0.17), (0, 0.17)], TIMBER[1], "wood", seed, 10))
         out += [q.put(rot=(0, 0, -s * math.pi / 2)).put((s * 0.98, 0.76, 0)) for q in wheel]
     out.append(log((-1.0, 0.76, 0), (1.0, 0.76, 0), 0.1, 0.1, TIMBER[2], seed + 9))
-    hay = leaves((0, 1.25, -0.35), 0.72, 260, ["#e6c869", "#d8b554", "#f0d98a"], seed + 20, (), 0.7)
+    hay = leaves((0, 1.25, -0.35), 0.72, 260, ["#e6c869", "#d8b554", "#f0d98a"], seed + 20, (), 0.7, (1.7, 0.22))
     out.append(hay)
     return out + [q.put((0.0, 1.0, 0.72)) for q in barrel(0.25, 0, seed + 30, 0.72)] + [q.put((0, 1.0, 0)) for q in sack(-0.4, 0.75, seed + 31, 0.85)]
 

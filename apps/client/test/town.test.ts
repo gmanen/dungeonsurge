@@ -23,6 +23,7 @@ import {
   heightAt,
   seenAt,
   walk,
+  yardOf,
   type Spot,
   type Walker,
 } from "../src/town/walk.ts";
@@ -124,6 +125,40 @@ describe("walking in the town", () => {
       const off = plan.stalls.some((s) => s.id === id) ? 2.6 : 4;
       const front = clear(plan, all, [at[0] + Math.sin(a) * off, at[1] - Math.cos(a) * off]);
       expect(before(plan, all, front)?.id).toBe(id);
+    }
+  });
+  it("nobody walks through what stands before a house: tables, hides, the globe", () => {
+    const all = new Set(plan.buildings.map((b) => b.id));
+    const things = plan.buildings.flatMap(yardOf);
+    expect(things.length).toBeGreaterThan(20);
+    for (const { at, wide } of things) {
+      let now: Spot = [at[0] + 0.05, at[1] - 0.05];
+      for (let i = 0; i < 12; i++) now = clear(plan, all, now);
+      for (const other of things)
+        expect(Math.hypot(now[0] - other.at[0], now[1] - other.at[1])).toBeGreaterThan(other.wide);
+      expect(Math.hypot(now[0] - at[0], now[1] - at[1]), at.join()).toBeGreaterThan(wide + 0.35);
+    }
+    // They turn with the house: the inn's right table lies here (town.json has the inn at 12 degrees).
+    const inn = yardOf({ id: "inn", name: "", at: [-9.8, 16], turn: 12 })[1]!.at;
+    expect(inn[0]).toBeCloseTo(-5.41, 1);
+    expect(inn[1]).toBeCloseTo(11.21, 1);
+  });
+  it("the party gets from house to house without anybody staying behind", () => {
+    const all = new Set([...plan.buildings, ...plan.stalls].map((b) => b.id));
+    const front = ({ at, turn }: { at: Spot; turn: number }): Spot => {
+      const a = (turn * Math.PI) / 180;
+      return clear(plan, all, [at[0] + Math.sin(a) * 7.5, at[1] - Math.cos(a) * 7.5]);
+    };
+    for (const house of plan.buildings) {
+      const a = (house.turn * Math.PI) / 180;
+      const door: Spot = [house.at[0] + Math.sin(a) * 4, house.at[1] - Math.cos(a) * 4];
+      let now = party(front(house));
+      for (const goal of [door, front(house)])
+        for (let t = 0; t < 6; t += 1 / 30) now = walk(plan, all, now, null, goal, 1 / 30);
+      const [first, last] = [now[0]!.at, now[3]!.at];
+      const there = front(house);
+      expect(Math.hypot(first[0] - there[0], first[1] - there[1]), house.id).toBeLessThan(0.6);
+      expect(Math.hypot(first[0] - last[0], first[1] - last[1]), house.id).toBeLessThan(7);
     }
   });
   it("the people of the town stand and walk where there is room", () => {
