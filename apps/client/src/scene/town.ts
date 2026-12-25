@@ -102,12 +102,21 @@ const LOW_ENOUGH = 0.95;
 const OPENING = 0.25;
 
 /**
- * Small roofs on posts. Holes would leave scraps of them in the air, so the
- * whole roof goes while it hides somebody, and the rest always stays. What the
- * roof is made of, and the height it begins at.
+ * Small things on posts. Holes would leave scraps of them in the air, so the
+ * whole upper part goes while it hides somebody, and the rest always stays.
+ * What that part is made of, and the height it begins at.
  */
-const STALL_ROOF = { made: ["cloth"], from: 2.1 };
-const WELL_ROOF = { made: ["tile", "wood", "plain"], from: 2.4 };
+interface Top {
+  made: readonly string[];
+  from: number;
+}
+const STALL_ROOF: Top = { made: ["cloth"], from: 2.1 };
+/** Whatever else goes whole, by its model: a building, or what stands about. */
+const TOPS: Readonly<Record<string, Top>> = {
+  well: { made: ["tile", "wood", "plain"], from: 2.4 },
+  // Its boards and notes too: only the feet of its posts stay.
+  "quest-board": { made: ["tile", "wood", "plain"], from: 0.6 },
+};
 /** The hole that takes a roof is so many times as wide as the one for a person. */
 const WHOLE = 4;
 
@@ -315,7 +324,7 @@ export function buildTown(
     id: string,
     [right, away]: readonly [number, number],
     turn = 0,
-    small?: typeof STALL_ROOF,
+    small: Top | undefined = TOPS[id],
   ): void => {
     const parts = models.get(id);
     // Planned, but not built yet.
@@ -359,8 +368,7 @@ export function buildTown(
   put(town.entrance.model, town.entrance.at);
   for (const { id, at, turn } of town.buildings) put(id, at, turn);
   for (const { id, at, turn } of town.stalls) put(id, at, turn, STALL_ROOF);
-  for (const { model, at, turn } of town.props)
-    put(model, at, turn, model === "well" ? WELL_ROOF : undefined);
+  for (const { model, at, turn } of town.props) put(model, at, turn);
 
   // Many houses, few models: those of a kind that stand together are drawn in one go.
   const kinds = new Map<string, { model: string; places: Matrix4[] }>();
