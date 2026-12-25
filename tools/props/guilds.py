@@ -489,7 +489,7 @@ def smiths_lodging(seed=32000):
     return out
 
 
-def quest_board(seed=33000):
+def quest_board(seed=33000, tiles=RUST):
     """A board on a wall, under a little roof of its own, as wide as four people and full of notes. What they say is up
     to whoever hung them there. The wall behind it belongs to the building it hangs on, at z = 0."""
     r = np.random.default_rng(seed)
@@ -502,7 +502,7 @@ def quest_board(seed=33000):
     for s in (-1, 1):
         out += lantern((s * (W + 0.26), 1.75, 0.42), seed + 30 + s, 0.8)
         out.append(log((s * (W + 0.26), 2.42, 0.1), (s * (W + 0.26), 2.42, 0.46), 0.05, 0.05, IRON, seed + 32 + s, "iron", rough=0.002))
-    out += roof(-W - 0.35, W + 0.35, (0.62, 3.02), (0.0, 3.4), RUST, seed + 8, 0.03, 0.36, 0.4)
+    out += roof(-W - 0.35, W + 0.35, (0.62, 3.02), (0.0, 3.4), tiles, seed + 8, 0.03, 0.36, 0.4)
     x = -1.68
     for col in range(8):
         for y in (0.98, 1.5, 2.02):

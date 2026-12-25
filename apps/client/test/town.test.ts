@@ -339,35 +339,43 @@ describe("walking in the city of guilds", () => {
         }
       }
   });
-  it("whoever stands about at the smiths' is walked round, and one gets before each of their houses", () => {
-    const people = peopled(city, gatherFolk(city));
-    const map = new Ground(settled(city), all);
-    const gate: Spot = [-41, -12.3];
-    const fronts = city.buildings.filter(({ at }) => at[0] < -50 && at[1] > -35);
-    expect(fronts.length).toBeGreaterThan(3);
-    let from = gate;
-    for (const { id, name, at, turn } of fronts)
-      for (const aside of [-3, 0, 3]) {
-        const a = (turn * Math.PI) / 180;
-        // Where a tap on the ground before it may land.
-        let goal: Spot = [
-          at[0] + aside * Math.cos(a) + 7 * Math.sin(a),
-          at[1] + aside * Math.sin(a) - 7 * Math.cos(a),
-        ];
-        for (let i = 0; i < 12; i++) goal = clear(people, all, goal);
-        let way = route(map, from, goal);
-        let one: Walker[] = [{ at: from, facing: [0, 1] }];
-        for (let t = 0; t < 40 && way[0]; t += 1 / 20) {
-          one = walk(people, all, one, null, way[0], 1 / 20);
-          const [u, v] = one[0]!.at;
-          if (Math.hypot(way[0][0] - u, way[0][1] - v) < (way.length > 1 ? 0.4 : 0.15))
-            way = way.slice(1);
+  it.each([
+    ["smiths", [-41, -12.3], "smiths-hall"],
+    ["jewelers", [31.5, -28.8], "jewelers-hall"],
+  ] as const)(
+    "in the %s' court one walks round people, and gets before each house",
+    (_, gate, hall) => {
+      const people = peopled(city, gatherFolk(city));
+      const map = new Ground(settled(city), all);
+      const middle = city.buildings.find(({ id }) => id === hall)!.at;
+      const fronts = city.buildings.filter(
+        ({ at }) => Math.hypot(at[0] - middle[0], at[1] - middle[1]) < 27,
+      );
+      expect(fronts.length).toBeGreaterThan(3);
+      let from: Spot = [...gate];
+      for (const { id, name, at, turn } of fronts)
+        for (const aside of [-3, 0, 3]) {
+          const a = (turn * Math.PI) / 180;
+          // Where a tap on the ground before it may land.
+          let goal: Spot = [
+            at[0] + aside * Math.cos(a) + 7 * Math.sin(a),
+            at[1] + aside * Math.sin(a) - 7 * Math.cos(a),
+          ];
+          for (let i = 0; i < 12; i++) goal = clear(people, all, goal);
+          let way = route(map, from, goal);
+          let one: Walker[] = [{ at: from, facing: [0, 1] }];
+          for (let t = 0; t < 40 && way[0]; t += 1 / 20) {
+            one = walk(people, all, one, null, way[0], 1 / 20);
+            const [u, v] = one[0]!.at;
+            if (Math.hypot(way[0][0] - u, way[0][1] - v) < (way.length > 1 ? 0.4 : 0.15))
+              way = way.slice(1);
+          }
+          expect(way, `to ${id} ${aside}`).toEqual([]);
+          expect(name).toBeTruthy();
+          from = one[0]!.at;
         }
-        expect(way, `to ${id} ${aside}`).toEqual([]);
-        expect(name).toBeTruthy();
-        from = one[0]!.at;
-      }
-  });
+    },
+  );
   it("what the map says is free is what the whole town says", () => {
     ground.work();
     for (let square = 0; square < ground.squares; square += 7) {
@@ -420,9 +428,9 @@ describe("walking in the city of guilds", () => {
       }
     }
   });
-  it("from the outer streets one gets through the smiths' court to the dungeon's square", () => {
+  it("from the outer streets one gets through the guild's court to the dungeon's square", () => {
     const beyond = ("round" in city.edge && city.edge.beyond) || [];
-    expect(beyond.length).toBeGreaterThan(0);
+    expect(beyond.length).toBeGreaterThan(1);
     for (const [u, v] of beyond) {
       const way = route(ground, [u, v], [-12, -17]);
       expect(way.at(-1)).toEqual([-12, -17]);

@@ -492,6 +492,10 @@ and a plan has the same fields. What is new:
   live and work there stands in clusters: linen and flowers on the galleries, tools on a rail beside the fire, a
   hoist, lamps along the way; the middle of the court stays calm. Small things that many places share are models of
   their own in `background` (`lamp-post`, `bushes-a`), and what burns at any model is in `FLAMES` (`scene/town.ts`).
+- **The jewelers' ground** (`tools/props/jewelers.py`, `jewelers.glb`) is the smallest: 22 degrees of the half circle where
+  the blacksmiths have 26, its hall and lodgings about four fifths as long. The others lie between the two. Each guild
+  has a file of its own from here on, shapes that only it has (dome, glass roof) and one colour of roof for its hall.
+  It lies to the right of the door, so what steps down at its outer gate is the other way round (`rampart-low-right`).
 - **Heat and steel in the city** (`tools/props/guilds.py`): `molten` paints fire and melt from a pale core to a red rim,
   with dark crust, and coals are coloured by how near the middle they lie; one flat orange reads as paper. `forged`
   gives what the guild made clean dark steel with light edges. Rust, which is in the picture of `iron`, is for ore, scrap
