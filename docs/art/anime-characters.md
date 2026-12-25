@@ -1019,3 +1019,11 @@ What breaks a plain surface, and still tells a story, in this order: folds press
 - Deep folds start at the belt, few and uneven, and the hem follows them (`tools/kit/pleats.py`). Long skirts need `soft=0.11` in `drops`, or they crumple when the knee lifts. Cloth that lies over a hanging arm is weighted with `cloth_over`, not to the arm itself.
 - Side locks end in a few long points (`points(least=, long=)`); many small tips flicker and look torn.
 - Drawing and putting away (`scene/reach.ts`): the hand reaches the weapon, only then does the weapon change its place, and what is left of the way it glides. A hilt over the shoulder is reached with a raised elbow, a shield or bow behind the side. A blow that begins meanwhile puts the weapon in the hand in the same frame.
+
+## Blows with the whole body
+
+- A blow is three drawings, not a swing of the arm (`scene/blows.ts`): drawn back, on the target, carried through. Each says where the hips and the shoulders turn, where the hand is and where the weapon points; the arms and legs are worked out from that. It has to read in three stills without the white streak.
+- The weight goes back, then in. The front foot steps, the back foot stays and only its heel comes up. The hips turn first, the shoulders a little later, the weapon last. What makes it heavy is how low the body sinks and how far it leans, not how fast it is.
+- The rules own the place and the moment. The step is only drawn: when the blow is over the figure stands over its own place again, and a foot on the floor never slides, also when the rules push the figure along (`test/blows.test.ts`).
+- The next cut of a chain comes back from the side where the last one ended. A monster always draws back in the same way, the heaviest straight up over its head: players dodge by it.
+- The white streak (`scene/trails.ts`) is laid along the way the blade really took. It is at its full width only where the blow lands, so check its reach against the move's when a weapon or a blow changes.

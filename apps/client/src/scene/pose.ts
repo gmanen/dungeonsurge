@@ -8,6 +8,7 @@
  * swings forward, a positive one back; for the right side a negative z lifts
  * outwards, for the left a positive one.
  */
+import { momentOf, strikeWith, wholeBody } from "./blows.ts";
 import type { StrikeStyle } from "./models/gear.ts";
 import { FRAME, idlePose, practice, type Activity, type Busy, type Frame } from "./idles.ts";
 import { SPIDER_SPLAY } from "./models/beasts.ts";
@@ -21,6 +22,8 @@ export interface Pose {
   lift: number;
   forward: number;
   tip: number;
+  /** How far a blow has the feet: they stand where it put them (`blows.ts`). */
+  plants?: number;
   /** How quickly the bones follow, per second. */
   rate: number;
   /** How far the hands are open, where the pose says so. */
@@ -84,7 +87,16 @@ export interface Motion {
   /** The blow being wound up: how, and how far (0 to 1). */
   windup: { style: StrikeStyle | "cast"; t: number } | null;
   /** The gesture playing, and how far. */
-  gesture: { kind: Gesture; style: StrikeStyle; t: number } | null;
+  gesture: {
+    kind: Gesture;
+    style: StrikeStyle;
+    t: number;
+    seconds?: number;
+    wound?: boolean;
+  } | null;
+  /** Which of several blows in a row this is, from 0, and how far its place moved since it began: ahead, to the left. */
+  beat?: number;
+  drift?: readonly [ahead: number, left: number];
   /** Armed and on guard, or at ease with a torch. */
   guard: boolean;
   /** Off guard, with nothing in hand: no torch either. */
@@ -434,8 +446,10 @@ export function poseStooped(m: Motion, crouches = false): Pose {
     alert(p, m, 0.9 * (1 - Math.min(1, m.pace * 3)));
   const shot = m.gesture?.kind === "strike" && m.gesture.style === "shoot" ? m.gesture.t : 1;
   const low = !crouches ? 0 : m.windup?.style === "shoot" ? rise : ease(1 - Math.min(1, shot));
-  const lean = 0.34 * (1 - rise * (1 - low)) + 0.08 * low;
-  const bend = 0.26 * (1 - 0.6 * Math.min(1, m.pace * 3)) + 0.34 * low;
+  // A blow bends the body itself, and knows where the feet stand.
+  const own = 1 - (p.plants ?? 0);
+  const lean = (0.34 * (1 - rise * (1 - low)) + 0.08 * low) * (0.3 + 0.7 * own);
+  const bend = (0.26 * (1 - 0.6 * Math.min(1, m.pace * 3)) + 0.34 * low) * own;
   const add = (bone: string, x: number, z = 0) => {
     const [a, b, c] = t[bone] ?? [0, 0, 0];
     t[bone] = [a + x, b, c + z];
@@ -668,35 +682,11 @@ function windUp(p: Pose, style: StrikeStyle | "cast", k: number, m: Motion): voi
     t[bone] = [lerp(from[0], turn[0], k), lerp(from[1], turn[1], k), lerp(from[2], turn[2], k)];
   };
   const tremble = Math.sin(m.time * 34) * 0.02 * k;
+  if (wholeBody(style)) {
+    strikeWith(p, m, style, { drawn: Math.min(1, k), swung: 0, left: 1 });
+    return;
+  }
   switch (style) {
-    case "slash":
-      to("chest", [-0.1, -0.7, 0]);
-      to("head", [0, 0.6, 0]);
-      to("armR", [-2.35, 0, -0.55]);
-      to("foreR", [-0.95 + tremble, 0, 0]);
-      aimHand(p, "R", lerp(0.95, 2.3, k));
-      p.forward = -0.06 * k;
-      break;
-    case "heavy":
-      to("chest", [-0.24, -0.45, 0]);
-      to("head", [0.12, 0.4, 0]);
-      to("armR", [-2.75, 0, -0.1]);
-      to("foreR", [-0.7 + tremble, 0, 0.2]);
-      to("armL", [-2.7, 0, -0.3]);
-      to("foreL", [-0.7 + tremble, 0, -0.3]);
-      aimHand(p, "R", lerp(1.05, 2.7, k));
-      p.forward = -0.08 * k;
-      break;
-    case "thrust":
-      to("chest", [-0.05, -0.85, 0]);
-      to("head", [0, 0.75, 0]);
-      to("armR", [0.95, 0, -0.35]);
-      to("foreR", [-1.6 + tremble, 0, 0]);
-      to("armL", [-1.2, 0, -0.5]);
-      to("foreL", [-0.35, 0, 0]);
-      aimHand(p, "R", lerp(0.42, 0.02, k));
-      p.forward = -0.12 * k;
-      break;
     case "shoot":
       to("chest", [-0.04, -0.55, 0]);
       to("head", [0, 0.5, 0]);
@@ -705,27 +695,6 @@ function windUp(p: Pose, style: StrikeStyle | "cast", k: number, m: Motion): voi
       to("armR", [-1.45, 0, -0.75 * k]);
       to("foreR", [-1.5 - 0.7 * k + tremble, 0, 0.5]);
       aimHand(p, "L", lerp(0.35, Math.PI / 2, k));
-      break;
-    case "magic":
-    case "cast": {
-      const sway = Math.sin(m.time * 5) * 0.06 * k;
-      to("chest", [-0.16, 0, 0]);
-      to("head", [-0.14, 0, 0]);
-      to("armR", [-2.4 + sway, 0, -0.62]);
-      to("foreR", [-0.35, 0, 0]);
-      if (!m.hold.shield) {
-        to("armL", [-1.75 - sway, 0, 0.3]);
-        to("foreL", [-0.4, 0, 0]);
-      }
-      if (style === "magic" || m.hold.style === "magic") aimHand(p, "R", lerp(1.45, 1.75, k));
-      else aimHand(p, "R", 1.5);
-      p.lift += 0.02 * k;
-      break;
-    }
-    case "claw":
-      to("chest", [-0.2, -0.5, 0]);
-      to("armR", [-2.4, 0, -0.5]);
-      to("foreR", [-0.9, 0, 0]);
       break;
   }
 }
@@ -738,68 +707,34 @@ function play(p: Pose, m: Motion): void {
   if (!g) return;
   const t = p.turns;
   const { kind, style } = g;
+  const how = kind === "cast" ? "cast" : style;
+  if (kind === "cast" || (kind === "strike" && wholeBody(how))) {
+    const moment = momentOf(g.t, g.seconds ?? 0.55, g.wound ?? true);
+    p.rate = moment.left > 0.98 ? 45 : 18;
+    strikeWith(p, m, how, moment);
+    return;
+  }
   if (kind === "strike") {
     // The blow falls at once, holds, then goes back to the guard.
     const swing = ease(Math.min(1, g.t / 0.28));
     const back = ease(Math.max(0, (g.t - 0.55) / 0.45));
     const k = 1 - back;
     p.rate = g.t < 0.55 ? 34 : 14;
-    p.forward =
-      0.3 * arc(Math.min(1, g.t * 1.25)) * (style === "shoot" || style === "magic" ? 0 : 1);
     const to = (bone: string, turn: Turn) => {
       const from = t[bone] ?? [0, 0, 0];
       t[bone] = [lerp(from[0], turn[0], k), lerp(from[1], turn[1], k), lerp(from[2], turn[2], k)];
     };
-    if (style === "slash" || style === "claw") {
-      to("chest", [0.22, lerp(-0.7, 0.75, swing), 0]);
-      to("head", [0, lerp(0.6, -0.55, swing), 0]);
-      to("armR", [lerp(-2.35, -0.75, swing), 0, lerp(-0.55, 0.35, swing)]);
-      to("foreR", [lerp(-0.95, -0.2, swing), 0, 0]);
-      aimHand(p, "R", lerp(lerp(2.3, -0.25, swing), 0.95, back));
-    } else if (style === "heavy") {
-      to("chest", [lerp(-0.24, 0.55, swing), lerp(-0.45, 0.3, swing), 0]);
-      to("armR", [lerp(-2.75, -0.7, swing), 0, 0.15]);
-      to("foreR", [lerp(-0.7, -0.15, swing), 0, 0.2]);
-      to("armL", [lerp(-2.7, -0.85, swing), 0, -0.4]);
-      to("foreL", [lerp(-0.7, -0.2, swing), 0, -0.3]);
-      aimHand(p, "R", lerp(lerp(2.7, -0.45, swing), 1.05, back));
-      p.lift -= 0.07 * arc(g.t);
-    } else if (style === "thrust") {
-      to("chest", [0.2, lerp(-0.85, 0.55, swing), 0]);
-      to("head", [0, lerp(0.75, -0.45, swing), 0]);
-      to("armR", [lerp(0.95, -1.35, swing), 0, -0.05]);
-      to("foreR", [lerp(-1.6, -0.1, swing), 0, 0]);
-      to("armL", [-0.8, 0, -0.2]);
-      aimHand(p, "R", lerp(0.02, 0.42, back));
-    } else if (style === "shoot") {
-      to("chest", [-0.06, -0.55, 0]);
-      to("head", [0, 0.5, 0]);
-      to("armL", [-1.52, 0.5, 0.08]);
-      to("foreL", [-0.02, 0, 0]);
-      to("armR", [-1.25, 0, lerp(-0.75, -1.35, swing)]);
-      to("foreR", [lerp(-2.2, -0.8, swing), 0, 0]);
-      aimHand(p, "L", lerp(Math.PI / 2, 0.35, back));
-    } else {
-      to("chest", [0.24, 0.35 * swing, 0]);
-      to("armR", [lerp(-2.45, -1.4, swing), 0, -0.05]);
-      to("foreR", [-0.05, 0, 0]);
-      aimHand(p, "R", lerp(lerp(1.75, 0.45, swing), 1.45, back));
-    }
+    to("chest", [-0.06, -0.55, 0]);
+    to("head", [0, 0.5, 0]);
+    to("armL", [-1.52, 0.5, 0.08]);
+    to("foreL", [-0.02, 0, 0]);
+    to("armR", [-1.25, 0, lerp(-0.75, -1.35, swing)]);
+    to("foreR", [lerp(-2.2, -0.8, swing), 0, 0]);
+    aimHand(p, "L", lerp(Math.PI / 2, 0.35, back));
     return;
   }
   const k = arc(g.t);
   switch (kind) {
-    case "cast":
-      p.rate = 24;
-      t.chest = [0.24 * k, 0, 0];
-      t.armR = [lerp(t.armR?.[0] ?? 0, -1.5, k), 0, -0.12];
-      t.foreR = [lerp(t.foreR?.[0] ?? 0, -0.05, k), 0, 0];
-      if (!m.hold.shield) {
-        t.armL = [lerp(t.armL?.[0] ?? 0, -1.5, k), 0, 0.12];
-        t.foreL = [lerp(t.foreL?.[0] ?? 0, -0.05, k), 0, 0];
-      }
-      aimHand(p, "R", 1.2);
-      break;
     case "hit": {
       p.rate = 30;
       // Away from the blow: over backwards, forwards or to the other side; the head follows late.

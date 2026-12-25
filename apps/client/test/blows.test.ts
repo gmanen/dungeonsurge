@@ -1,0 +1,81 @@
+import { Euler, Matrix4, Quaternion, Vector3 } from "three";
+import { describe, expect, it } from "vitest";
+import { momentOf } from "../src/scene/blows.ts";
+import { FRAME } from "../src/scene/idles.ts";
+import type { StrikeStyle } from "../src/scene/models/gear.ts";
+import { poseHumanoid, type Motion, type Pose } from "../src/scene/pose.ts";
+
+const motion = (style: StrikeStyle, t: number, more: Partial<Motion> = {}): Motion => ({
+  time: 0,
+  stride: 0,
+  pace: 0,
+  windup: null,
+  gesture: { kind: "strike", style, t, seconds: 0.55, wound: true },
+  guard: true,
+  down: false,
+  asleep: false,
+  stunned: false,
+  hold: { style, both: style === "heavy" || style === "thrust", shield: false },
+  ...more,
+});
+
+/** Where an ankle is, over the figure's own place. */
+function ankle(p: Pose, side: "L" | "R"): Vector3 {
+  const at = new Matrix4().makeTranslation(0, FRAME.hip + p.lift, p.forward);
+  const bone = (name: string, x: number, y: number) => {
+    const turn = new Quaternion().setFromEuler(new Euler(...(p.turns[name] ?? [0, 0, 0])));
+    at.multiply(new Matrix4().compose(new Vector3(x, y, 0), turn, new Vector3(1, 1, 1)));
+  };
+  bone("hips", 0, 0);
+  bone(`thigh${side}`, side === "L" ? FRAME.leg : -FRAME.leg, -FRAME.drop);
+  bone(`shin${side}`, 0, -FRAME.thigh);
+  bone(`foot${side}`, 0, -FRAME.shin);
+  return new Vector3().setFromMatrixPosition(at);
+}
+
+const FLOOR = FRAME.hip - FRAME.drop - FRAME.thigh - FRAME.shin;
+const STYLES: StrikeStyle[] = ["slash", "heavy", "thrust", "magic", "claw"];
+
+describe("blows with the whole body", () => {
+  it.each(STYLES)("%s: the back foot stays where it is while the front one steps in", (style) => {
+    for (const beat of [0, 1]) {
+      const start = poseHumanoid(motion(style, 0, { beat }));
+      const hit = poseHumanoid(motion(style, 0.38, { beat }));
+      const [was, is] = [ankle(start, "R"), ankle(hit, "R")];
+      expect(Math.hypot(is.x - was.x, is.z - was.z)).toBeLessThan(0.07);
+      expect(ankle(hit, "L").z - ankle(start, "L").z).toBeGreaterThan(0.3);
+      expect(hit.forward).toBeGreaterThan(0.2);
+    }
+  });
+
+  it.each(STYLES)("%s: no foot sinks into the floor", (style) => {
+    for (let t = 0; t <= 1; t += 0.02)
+      for (const side of ["L", "R"] as const)
+        expect(ankle(poseHumanoid(motion(style, t)), side).y).toBeGreaterThan(FLOOR - 0.03);
+  });
+
+  it.each(STYLES)("%s: it ends over its own place, on guard", (style) => {
+    const end = poseHumanoid(motion(style, 1));
+    const rest = poseHumanoid(motion(style, 1, { gesture: null }));
+    expect(end.forward).toBeCloseTo(rest.forward, 2);
+    expect(end.lift).toBeCloseTo(rest.lift, 2);
+  });
+
+  it("pushed along, the feet stand still on the floor or step after it", () => {
+    let was = 0;
+    let slid = 0;
+    for (let far = 0; far <= 1.2; far += 0.01) {
+      const p = poseHumanoid(motion("slash", 0.42, { drift: [far, 0] }));
+      const foot = ankle(p, "L");
+      const now = foot.z + far;
+      if (far > 0 && foot.y < FLOOR + 0.004) slid += Math.abs(now - was);
+      was = now;
+    }
+    expect(slid).toBeLessThan(0.08);
+  });
+
+  it("the player's blow is on its target when it lands, however long it takes", () => {
+    for (const seconds of [0.3, 0.4, 0.7, 1])
+      expect(momentOf(0.28, seconds, false).swung).toBeCloseTo(1, 5);
+  });
+});

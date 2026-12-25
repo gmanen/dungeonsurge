@@ -152,8 +152,8 @@ export interface FightRenderer {
   readonly pens: { under: GroundPen; over: GroundPen };
   /** The 3D scene itself: the screens build their places there. */
   readonly stage: Stage;
-  /** A unit's figure makes a movement once, in its own time or in `seconds`. */
-  gesture(id: UnitId, gesture: Gesture, seconds?: number): void;
+  /** A unit's figure makes a movement once, in its own time or in `seconds`; `nth`: which strike of a chain. */
+  gesture(id: UnitId, gesture: Gesture, seconds?: number, nth?: number): void;
   /** An arrow or a bolt of light flies between two points. */
   shoot(from: UnitId, to: Point, shot: ShotStyle): number;
   /** Jaws close on somebody. */
@@ -162,7 +162,9 @@ export interface FightRenderer {
   aid(on: UnitId, look: string | undefined, quiet: boolean, closes: boolean): void;
   /** The ground bursts within `radius` of a point; whoever did it stands at `from`. */
   blast(at: Point, from: Point, radius: number, look: string | undefined, quiet: boolean): void;
-  /** A blade sweeps round `at`, `reach` (world pixels) far. */
+  /** The next cut of somebody's weapon leaves a streak behind it. */
+  streak(by: UnitId, degrees: number, style: BlowStyle): void;
+  /** A blade of magic sweeps round `at`, `reach` (world pixels) far. */
   sweep(at: Placed, reach: number, degrees: number, style: BlowStyle): void;
   /** A blow lands on somebody. */
   star(on: UnitId, style: BlowStyle): void;
@@ -717,7 +719,7 @@ export async function createFightRenderer(content: Content): Promise<FightRender
 
     pens: { under, over },
     stage,
-    gesture: (id, gesture, seconds) => tokens.get(id)?.figure?.play(gesture, seconds),
+    gesture: (id, gesture, seconds, nth) => tokens.get(id)?.figure?.play(gesture, seconds, nth),
 
     shoot(from, to, { look, arrow, size: bulk, hit, through }) {
       const token = tokens.get(from);
@@ -779,6 +781,17 @@ export async function createFightRenderer(content: Content): Promise<FightRender
     },
 
     setBack: (id) => stage.spells.setBack(id),
+
+    streak(by, degrees, { look, ...style }) {
+      const half = (degrees * Math.PI) / 360;
+      const figure = tokens.get(by)?.figure;
+      if (figure)
+        stage.trails.follow(figure, {
+          tones: tonesOf(model?.content ?? content, look),
+          half,
+          ...style,
+        });
+    },
 
     sweep(at, reach, degrees, { look, ...style }) {
       const tones = tonesOf(model?.content ?? content, look);

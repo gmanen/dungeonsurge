@@ -77,6 +77,7 @@ import {
   type Motion,
   type Pose,
 } from "./pose.ts";
+import { momentOf, wholeBody } from "./blows.ts";
 import type { FigureInk, Rig } from "./rig.ts";
 import { mannerOf, restsOnHilt } from "./stances.ts";
 import { FLAT_APART, struckLook, type Hit } from "./struck.ts";
@@ -115,7 +116,8 @@ export interface Figure {
   /** Puts it where it belongs and moves it on by `seconds`. */
   update(state: FigureState, seconds: number): void;
   /** Plays a movement once. */
-  play(gesture: Gesture, seconds?: number): void;
+  /** `nth`: a strike's place in a chain of them, from 0. */
+  play(gesture: Gesture, seconds?: number, nth?: number): void;
   /** Shows that it was just struck. */
   struck(hit: Hit): void;
   /** Forgets what it was doing: next it stands for somebody else, or in another fight. */
@@ -131,6 +133,11 @@ export interface Figure {
   poseForPortrait(): () => void;
   /** Where its magic gathers: the orb over its palm, or its raised hand. Null when it has none. */
   magic(out: Vector3): Vector3 | null;
+  /**
+   * While its weapon cuts: the part of it that does, from near the hand to the point,
+   * and how far to the side that is (radians). Null when it does not cut.
+   */
+  edge(near: Vector3, far: Vector3): number | null;
   /** Its height in world pixels, for what is written over it. */
   readonly height: number;
   readonly style: StrikeStyle;
@@ -210,6 +217,11 @@ const RUN = 3.4;
 const TURN = 9;
 /** The clothes that hide the legs of bodies built in code. */
 const ROBES = ["robe", "vestments"];
+/** Blows that begin this soon after one another belong together (seconds). */
+const CHAIN = 0.7;
+const SIDE = new Vector3();
+const TURNED = new Quaternion();
+const TOWARD = new Euler();
 /** Seconds a trinket takes to come out. */
 const PUT_DOWN = 0.45;
 /** Seconds a dead monster lies before it is taken for still: its hair and cloth have settled by then. */
@@ -379,6 +391,18 @@ function hangAtHip(worn: Group, low: boolean, i: number, skirted: boolean, press
   EDGE.crossVectors(FLAT, POINT);
   worn.quaternion.setFromRotationMatrix(HANGS.makeBasis(EDGE, FLAT, POINT));
   worn.position.addScaledVector(POINT, -THROAT);
+}
+
+/** How far something held reaches along its own +z, away from the hand. */
+function lengthOf(group: Group): number {
+  let far = 0;
+  group.traverse((o) => {
+    const { geometry } = o as Mesh;
+    if (!geometry) return;
+    geometry.computeBoundingBox();
+    far = Math.max(far, (geometry.boundingBox?.max.z ?? 0) + o.position.z);
+  });
+  return far;
 }
 
 export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
@@ -825,7 +849,14 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   let tip = 0;
   /** Its first frame: it is already in its pose, not on its way to it. */
   let fresh = true;
-  let gesture: { kind: Gesture; t: number; seconds: number } | null = null;
+  let gesture: { kind: Gesture; t: number; seconds: number; wound: boolean } | null = null;
+  /** Whether it is drawing back for a blow, which blow in a row it is on, when the last one ended, and where it began. */
+  let winding = false;
+  /** How far its weapon reaches from the hand. */
+  let long: number | undefined;
+  let beat = 0;
+  let struckAt = -Infinity;
+  const begun = { x: 0, y: 0 };
   let hurt: { hit: Hit; age: number; flat: boolean } | null = null;
   let mood: Mood | null = null;
   let moodLeft = 0;
@@ -1041,6 +1072,10 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         seconds,
       );
 
+      // People do not always strike from the same side. A monster does: its blow is known by how it draws back,
+      // the heaviest straight up over its head.
+      if (state.windup && !winding) beat = !monster ? beat + 1 : strike === "heavy" ? 1 : 0;
+      winding = !!state.windup;
       const pose = body.pose({
         time,
         stride,
@@ -1053,15 +1088,28 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         fall,
         windup: state.windup
           ? {
-              style:
-                state.windup.skill && strike !== "shoot" && strike !== "magic" ? "cast" : strike,
+              style: state.windup.skill && strike !== "shoot" ? "cast" : strike,
               t: state.windup.t,
             }
           : null,
         gesture:
           gesture && !(laying && wants.handsFree)
-            ? { kind: gesture.kind, style: strike, t: gesture.t }
+            ? {
+                kind: gesture.kind,
+                style: strike,
+                t: gesture.t,
+                seconds: gesture.seconds,
+                wound: gesture.wound,
+              }
             : null,
+        beat,
+        drift:
+          gesture?.kind === "strike" || gesture?.kind === "cast"
+            ? [
+                ((x - begun.x) * Math.cos(angle) + (z - begun.y) * Math.sin(angle)) / spec.scale,
+                ((x - begun.x) * Math.sin(angle) - (z - begun.y) * Math.cos(angle)) / spec.scale,
+              ]
+            : [0, 0],
         guard: state.guard || torch === null,
         free: state.free ?? false,
         down: state.down,
@@ -1093,9 +1141,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       for (const [name, turn] of Object.entries(pose.turns)) {
         const b = bone(name);
         if (!b) continue;
-        b.rotation.x += (turn[0] - b.rotation.x) * k;
-        b.rotation.y += (turn[1] - b.rotation.y) * k;
-        b.rotation.z += (turn[2] - b.rotation.z) * k;
+        b.quaternion.slerp(TURNED.setFromEuler(TOWARD.set(...turn)), k);
       }
       lift += (pose.lift - lift) * k;
       forward += (pose.forward - forward) * k;
@@ -1193,10 +1239,17 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       fresh = false;
     },
 
-    play(kind, seconds) {
+    play(kind, seconds, nth) {
       // A blow is not cut short by the flinch of the one received meanwhile.
       if (gesture && gesture.kind === "strike" && kind === "hit" && gesture.t < 0.6) return;
-      gesture = { kind, t: 0, seconds: seconds ?? GESTURE_SECONDS[kind] };
+      if (kind === "strike" || kind === "cast") {
+        // One blow after another comes from the other side.
+        if (nth !== undefined) beat = nth;
+        else if (!winding) beat = time - struckAt < CHAIN ? beat + 1 : 0;
+        struckAt = time + (seconds ?? 0);
+        if (last) Object.assign(begun, last);
+      }
+      gesture = { kind, t: 0, seconds: seconds ?? GESTURE_SECONDS[kind], wound: winding };
     },
 
     struck(hit) {
@@ -1233,6 +1286,27 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       out.set(0, 0, 0.46).applyMatrix4(torch.matrixWorld);
       if (grounded > 0) out.y = Math.max(LOW_FLAME, out.y);
       return out;
+    },
+
+    edge(near, far) {
+      if (gesture?.kind !== "strike" || !wholeBody(strike) || strike === "magic") return null;
+      const { swung } = momentOf(gesture.t, gesture.seconds, gesture.wound);
+      if (swung < 0.08 || swung > 1.97) return null;
+      const weapon = held.find((h) => h.hand === "R" && !h.shield && !h.floats)?.group;
+      const by = weapon ?? bone("handR");
+      if (!by) return null;
+      by.updateWorldMatrix(true, false);
+      long ??= weapon ? lengthOf(weapon) : 0;
+      if (weapon) {
+        near.set(0, 0, long * 0.42).applyMatrix4(by.matrixWorld);
+        far.set(0, 0, long * 1.04).applyMatrix4(by.matrixWorld);
+      } else {
+        near.set(0, 0, 0).applyMatrix4(by.matrixWorld);
+        far.set(0, -0.26, 0).applyMatrix4(by.matrixWorld);
+      }
+      SIDE.copy(far).sub(root.position);
+      const way = Math.atan2(SIDE.x, SIDE.z) - root.rotation.y;
+      return Math.atan2(Math.sin(way), Math.cos(way));
     },
 
     magic(out) {
