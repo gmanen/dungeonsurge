@@ -688,6 +688,9 @@ the client needs to know something about the rules, add a query to `core`.
   what is done there comes from `idles.json` and the companion's habits. On the
   weakest machines (`Stage.lively`) it is a still picture, taken anew after
   every change, and the scene stops in between.
+  - Without `stage.lively` it is one still picture: the scene goes on `unseen` and is drawn once,
+    and the picture before stays until then. `prepare` without a cover leaves the shaders of the
+    rest of the game to the next one that has a cover, or the form would freeze meanwhile.
 - **Loadout (D20, D30)** (`setup/editor.ts`). The player's character picks up
   to `rules.loadoutLimit` active skills, in the order of the keys 1 to 5. A
   companion fights with every skill it has learned: nothing to equip.
