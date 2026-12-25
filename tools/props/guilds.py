@@ -15,10 +15,10 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from shapes import linear, noise, rope  # noqa: E402
+from shapes import linear, noise, rope, unit  # noqa: E402
 from town import (  # noqa: E402
     BRASS, BRICK, DARK, FLOWERS, GREENS, IRON, PALE, PLANK, RUST, SLATE, STEEL, TIMBER,
-    anvil, barrel, blade, box_, buckler, courses, cuts, door, flat, flower_box, hatch, helmets, hewn, lantern, lathe, leaves, log, main, pick, ridge_caps, roof, sack, sagged,
+    anvil, barrel, blade, boards, box_, buckler, courses, cuts, door, flat, flower_box, hatch, helmets, hewn, lantern, lathe, leaves, log, main, pick, ridge_caps, roof, sack, sagged,
     sheet, shell, sign, wall_lamp, window, with_gable, without,
 )
 
@@ -26,6 +26,70 @@ COAL = ["#3b3540", "#46404c", "#322c38"]
 ORE = ["#8d6f64", "#7c6a72", "#9a7a66"]
 NOTE = ["#f4ead2", "#efe0bf", "#f8f1df"]
 SMITHS = "#a8443f"
+
+
+# Metal and coal by heat, from the rim to the core.
+HEAT = [(0.0, "#5c1f22"), (0.16, "#a8321c"), (0.36, "#ee6a22"), (0.62, "#ffb040"), (0.85, "#ffeeb0")]
+CRUST = "#4a2428"
+# Ground and polished, unlike plate.
+BLADE = "#929cb0"
+
+
+def heated(k):
+    """Colours for heats between 0 and 1."""
+    at = [h for h, _ in HEAT]
+    c = np.array([linear(v) for _, v in HEAT])
+    return np.stack([np.interp(np.clip(k, 0, 1), at, c[:, i]) for i in range(3)], 1)
+
+
+def molten(corners_, seed, facing=(0, 1, 0), crust=0.5, cell=0.06):
+    """A sheet of molten metal: palest in the middle, red at the rim, with dark crust adrift on it."""
+    a, b, _, d = (np.array(v, dtype=float) for v in corners_)
+    wide, long = np.linalg.norm(b - a), np.linalg.norm(d - a)
+    nu, nv = max(6, round(wide / cell)), max(6, round(long / cell))
+    q = flat(corners_, "#ffffff", "glow", nu, nv, facing=facing)
+    u, v = (g.reshape(-1) for g in np.meshgrid(np.linspace(0, 1, nu + 1), np.linspace(0, 1, nv + 1), indexing="ij"))
+    rim = np.minimum(np.minimum(u, 1 - u) * wide, np.minimum(v, 1 - v) * long) / (min(wide, long) / 2)
+    k = 0.12 + 0.95 * rim + 0.3 * noise(q.p * 3.1, seed)
+    q.color = heated(k)
+    q.color[noise(q.p * 5.3, seed + 1) > crust] = linear(CRUST)
+    return q
+
+
+def forged(pieces, plate="#596175"):
+    """What the guild made itself: clean dark steel, light along its edges, without the rust in the picture of `iron`."""
+    for q in pieces:
+        if q.matter != "iron":
+            continue
+        q.matter = "plain"
+        c = q.color.mean(0)
+        if c[0] > 1.5 * c[2]:
+            continue
+        dark = c.mean() < 0.25
+        t, rest = q.tri, q.rest
+        n = unit(np.cross(rest[t][:, 1] - rest[t][:, 0], rest[t][:, 2] - rest[t][:, 0]))
+        if len(np.unique(np.round(np.hypot(rest[:, 0], rest[:, 2]), 4))) < 10:
+            edge = (np.abs(n[:, 1]) > 0.35) & (np.abs(n[:, 1]) < 0.94)
+        else:
+            edge = np.abs(n).max(1) < 0.9
+        color = np.where(edge[:, None], linear("#8a92a4" if dark else "#d3dae4"), linear("#3f4554" if dark else plate))
+        q.p, q.n, q.rest = q.p[t].reshape(-1, 3), q.n[t].reshape(-1, 3), rest[t].reshape(-1, 3)
+        q.color, q.tri = np.repeat(color, 3, axis=0), np.arange(3 * len(t)).reshape(-1, 3)
+    return pieces
+
+
+def horseshoe(x, y, z, seed, tilt=0.0):
+    """On its nail, open below."""
+    bow = [(0.115 * math.sin(a), -0.1 + 0.125 * math.cos(a), 0) for a in np.linspace(-2.55, 2.55, 11)]
+    shoe = rope(bow, 0.03, "#8a92a3", seed, 0, "plain", 12, 5).put(rot=(0, 0, tilt)).put((x, y, z))
+    return [shoe, log((x, y, z - 0.05), (x, y + 0.02, z + 0.07), 0.035, 0.035, IRON, seed, "iron", rough=0.0)]
+
+
+def on_hook(x, y, z, rad, seed):
+    """An iron hook out of a post, and the loop of leather a shield of radius `rad`, its middle at `y`, hangs by."""
+    top = y + rad + 0.16
+    return [log((x, top, z - 0.2), (x, top + 0.02, z + 0.14), 0.05, 0.05, IRON, seed, "iron", rough=0.0), log((x, top, z + 0.12), (x, top + 0.1, z + 0.14), 0.045, 0.045, IRON, seed + 1, "iron", rough=0.0),
+            rope([(x - 0.13, y + rad - 0.06, z + 0.05), (x - 0.04, top + 0.02, z + 0.06), (x + 0.04, top + 0.02, z + 0.06), (x + 0.13, y + rad - 0.06, z + 0.05)], 0.024, "#7a4a3a", seed, 0, "plain", 10, 5)]
 
 
 def chimney(x, z, wide, y0, y1, seed):
@@ -163,7 +227,8 @@ def smiths_hall(seed=30000):
         out.append(f(hewn(0.75, 0.75, 0.4, PALE[3], seed + 46 + s, cut=0.06).put((s * 2.35, 0.2, P + 0.05))))
         # Fire in iron baskets on either side.
         out.append(f(lathe([(0.1, 0), (0.07, 1.3), (0.3, 1.45), (0.34, 1.75), (0.28, 1.75)], IRON, "iron", seed, 9).put((s * 3.2, 0, P + 0.4))))
-        out.append(f(lathe([(0.26, 1.7), (0.16, 1.9), (0, 2.0)], "#ffa040", "glow", seed, 8, 0.05).put((s * 3.2, 0, P + 0.4))))
+        for i in range(13):
+            out.append(f(hewn(0.13, 0.13, 0.13, ["#ffeeb0", "#ffb040", "#ee6a22", "#a8321c", "#3a2c34"][min(4, i // 3)], seed + 9 * i, "glow" if i < 12 else "stone", cut=0.03).put((s * 3.2 + math.cos(2.4 * i) * 0.055 * i ** 0.6, 1.95 - 0.018 * i, P + 0.4 + math.sin(2.4 * i) * 0.055 * i ** 0.6), (i, 2 * i, 0))))
     n = 9
     for i in range(n):
         a = math.pi * (i + 0.5) / n
@@ -188,7 +253,7 @@ def smiths_hall(seed=30000):
     for s in (-1, 1):
         out += [q.put((DOOR + s * 1.72, 0, P)) for q in wall_lamp(0, 2.3, Z, seed + 150 + s)]
         # What the guild is proud of leans on the porch.
-        out += [f(q) for q in buckler((s * 2.1, 0.95, P + 0.42), 0.46, SMITHS if s < 0 else "#3f6f9c", seed + 154 + s, (-0.2, 0, 0))]
+        out += [f(q) for q in forged(buckler((s * 2.1, 0.95, P + 0.42), 0.46, SMITHS if s < 0 else "#3f6f9c", seed + 154 + s, (-0.2, 0, 0)))]
     # Iron ties hold the old walls together.
     for i, x in enumerate((DOOR - 3.2, DOOR + 3.05, -0.9)):
         out += [log((x - 0.22, 4.28 - t * 0.22, Z + 0.1), (x + 0.22, 4.28 + t * 0.22, Z + 0.1), 0.09, 0.07, IRON, seed + 160 + i + t, "iron", rough=0.004) for t in (-1, 1)]
@@ -209,18 +274,25 @@ def smiths_wing(seed=30500):
     out = without(out, lambda p: (p[:, 2] < -X + 0.3) & (p[:, 1] < EAVE - 0.6))
     f = lambda q: q.put((0, 0, X))
     out += door(0, X, ["#7a4a38", "#6d4132", "#875542"], seed + 50, 2.4, 1.5)
-    out += [f(q) for q in window(0, 3.9, 0.85, 1.25, seed + 52, True, False)]
+    # The hatch what is heavy goes in by.
+    out += [f(q) for q in boards(-0.62, 0.62, 3.62, 5.35, ["#6b4436", "#7a5040", "#5f3c31"], seed + 52, 0.08, 0.24)]
+    out += [f(log((s * 0.72, 3.5, 0.06), (s * 0.72, 5.45, 0.06), 0.18, 0.2, TIMBER[1 + s], seed + 53 + s, rough=0.012)) for s in (-1, 1)]
+    out += [f(log((-0.9, y, 0.08), (0.9, y, 0.08), 0.2, 0.24, TIMBER[1], seed + 56, rough=0.012)) for y in (3.52, 5.46)]
+    out += [f(log((s * 0.6, y, 0.1), (s * 0.1, y, 0.1), 0.08, 0.03, IRON, seed + 57, "iron", rough=0.003)) for s in (-1, 1) for y in (4.0, 5.0)]
+    out.append(f(log((0, 3.65, 0.08), (0, 5.33, 0.08), 0.03, 0.02, DARK, seed + 58, "plain", rough=0.0)))
     for i, x in enumerate((-2.05, 2.05)):
         out += [f(q) for q in window(x, 1.2, 0.95, 1.2, seed + 54 + i, True, False)]
         out += [f(q) for q in window(x * 0.9, 3.9, 0.85, 1.25, seed + 58 + i, i == 0)]
         out += [f(q) for q in window(x * 0.42, 6.75, 0.7, 0.95, seed + 62 + i, i == 1, False)]
     out += wall_lamp(-1.15, 2.0, X, seed + 66)
-    out += [q.put((1.25, 0, X)) for q in sign(0, 2.75, 0, "#6e4a3c", [hewn(0.5, 0.05, 0.2, STEEL, seed + 80, "iron", cut=0.02, rough=0.003).put((0, 0.14, 0)), hewn(0.1, 0.05, 0.55, PLANK[2], seed + 81, "wood", cut=0.01, rough=0.003).put((0, -0.08, 0))], seed + 82)]
+    # What is made here, over the door: a hammer in brass on a board.
+    out += [f(hewn(1.7, 0.1, 0.52, TIMBER[1], seed + 80, "wood", cut=0.06, rough=0.012).put((0, 3.0, 0.2), (0.12, 0, 0))), f(hewn(1.54, 0.06, 0.38, SMITHS, seed + 81, "wood", cut=0.05, rough=0.006).put((0, 3.0, 0.25), (0.12, 0, 0)))]
+    out += [f(hewn(0.85, 0.05, 0.08, BRASS, seed + 82, "plain", cut=0.015, rough=0.002).put((0.08, 3.0, 0.31), (0.12, 0, 0))), f(hewn(0.17, 0.07, 0.31, BRASS, seed + 83, "plain", cut=0.03, rough=0.002).put((-0.38, 3.0, 0.32), (0.12, 0, 0)))]
     # A hoist under the gable brings what is heavy up to the loft.
     out.append(f(log((0, 9.0, -0.3), (0, 9.05, 1.35), 0.2, 0.2, TIMBER[0], seed + 84, rough=0.02)))
     out.append(f(lathe([(0.16, -0.05), (0.12, 0), (0.16, 0.05)], IRON, "iron", seed, 12).put(rot=(0, 0, math.pi / 2)).put((0, 8.78, 1.2))))
-    out.append(f(rope([(0.14, 8.8, 1.2), (0.15, 7.6, 1.22), (0.1, 6.65, 1.2)], 0.03, "#d4b47c", seed, 0.2, "wood", 14, 5)))
-    out += [q.put((0.1, 5.85, 1.2 + X)) for q in sack(0, 0, seed + 86, 0.95)]
+    out.append(f(rope([(0.14, 8.8, 1.2), (0.15, 7.2, 1.22), (0.1, 6.2, 1.2)], 0.03, "#d4b47c", seed, 0.2, "wood", 14, 5)))
+    out += [q.put((0.1, 5.4, 1.2 + X)) for q in sack(0, 0, seed + 86, 0.95)]
     out += barrel(-2.75, X + 0.55, seed + 88, 0.95) + barrel(2.5, X + 0.5, seed + 90, 0.8)
     out += box_(2.95, 0, X + 1.15, 0.62, seed + 92, 0.3)
     out += [leaves((-3.2 + 0.12 * (i % 2), 0.4 + i * 0.6, X + 0.1), 0.4 - 0.02 * i, 34, GREENS, seed + 95 + i) for i in range(5)]
@@ -236,11 +308,17 @@ def hearth(x, z, seed):
     for rot, half, off in ((0, w / 2, d / 2), (math.pi / 2, d / 2, w / 2), (-math.pi / 2, d / 2, w / 2)):
         out += [q.put((0, 0, off)).put((x, 0, z), (0, rot, 0)) for q in courses(-half, half, 0, 0.85, 0.24, BRICK, seed + int(rot * 9) + 20, 0.5, 0.28, rough=0.01)]
     out.append(flat([(x - w / 2, 0.78, z - d / 2), (x + w / 2, 0.78, z - d / 2), (x + w / 2, 0.78, z + d / 2), (x - w / 2, 0.78, z + d / 2)], "#3a2c34", "stone", 4, 3, facing=(0, 1, 0)))
-    for i in range(20):
+    # Red heat between the coals, palest in the middle; some have burnt out.
+    out.append(molten([(x - 0.72, 0.83, z - 0.46), (x + 0.72, 0.83, z - 0.46), (x + 0.72, 0.83, z + 0.46), (x - 0.72, 0.83, z + 0.46)], seed + 39, crust=0.45, cell=0.09))
+    for i in range(34):
         a, k = r.uniform(0, 6.28), math.sqrt(r.random())
-        s = r.uniform(0.13, 0.22)
-        hot = k < 0.75
-        out.append(hewn(s, s, s, "#ff9a3c" if hot else "#3a2c34", seed + 40 + i, "glow" if hot else "stone", cut=0.03).put((x + math.cos(a) * k * 0.62, 0.86 + (1 - k) * 0.14, z + math.sin(a) * k * 0.38), tuple(r.uniform(0, 3, 3))))
+        s = r.uniform(0.12, 0.2)
+        heat = 1.05 - k * 1.1 + r.uniform(-0.12, 0.12)
+        hot = heat > 0.12 and r.random() > 0.28
+        coal = hewn(s, s, s, "#3a2c34", seed + 40 + i, "glow" if hot else "stone", cut=0.03)
+        if hot:
+            coal.color[:] = heated(np.array([heat]))
+        out.append(coal.put((x + math.cos(a) * k * 0.62, 0.86 + (1 - k) * 0.14, z + math.sin(a) * k * 0.38), tuple(r.uniform(0, 3, 3))))
     return out
 
 
@@ -272,24 +350,31 @@ def smiths_forges(seed=31000):
     out = shed(X, Z, 3.5, 5.1, 0.24, 4, seed)
     for i, x in enumerate((-4.6, 0, 4.6)):
         # Near the front, or the roof would hide them.
-        out += hearth(x, 1.1, seed + 100 * (i + 1)) + anvil(x + 0.5, Z + 1.3, seed + 60 + i)
+        out += hearth(x, 1.1, seed + 100 * (i + 1)) + forged(anvil(x + 0.5, Z + 1.3, seed + 60 + i))
         out += chimney(x, -0.6, 1.0, 4.0, 6.3, seed + 70 + 5 * i)
         out += barrel(x - 1.6, Z + 0.55, seed + 64 + i, 0.8, "#7fc4dd")
         out += bellows(x + 1.5, 0.62, 1.35, seed + 110 + 9 * i, (0, 1.75, 0), 0.95)
         out.append(hewn(0.34, 0.3, 0.6, TIMBER[i % 3], seed + 118 + i, "wood", cut=0.04).put((x + 1.6, 0.3, 1.4)))
         # The work in hand still glows.
         out.append(log((x + 0.35, 0.99, Z + 1.36), (x + 0.95, 0.99, Z + 1.18), 0.07, 0.05, "#ffb04e", seed + 130 + i, "glow", rough=0.004))
-        out += [lathe([(0.09, 0), (0.13, 0), (0.13, 0.03), (0.09, 0.03)], STEEL, "iron", seed, 9).put(rot=(math.pi / 2, 0, 0)).put((x - 0.65 + 0.3 * k, 0.55 - 0.05 * (k % 2), 1.79)) for k in range(4)]
-    for i, (a, b) in enumerate(((-6.2, -3.2), (-1.4, 1.5), (3.2, 6.2))):
-        out += tools(a, b, 2.92, Z + 0.12, seed + 140 + 20 * i)
+        out += [q for k in range(3) for q in horseshoe(x - 0.55 + 0.42 * k + 0.05 * (k % 2), 0.68 - 0.05 * (k % 2), 1.8, seed + 134 + k, 0.12 * (k - 1))]
+    # Tools within reach of the fire, not over it, on a rail that stands clear of the roof's edge.
+    for i, a in enumerate((-6.5, 2.72)):
+        out += tools(a, a + 0.95, 2.0, Z - 0.25, seed + 140 + 20 * i)
+        out += [log((x, 0, Z - 0.25), (x, 2.14, Z - 0.25), 0.1, 0.1, TIMBER[i], seed + 150 + i, rough=0.01) for x in (a, a + 0.95)]
     # A bench with what is finished.
     out += [log((-3.0, 0.82, Z - 0.35 + 0.28 * k), (-1.7, 0.82, Z - 0.35 + 0.28 * k), 0.26, 0.08, PLANK[k], seed + 200 + k, rough=0.008) for k in range(2)]
     out += [log((x, 0, Z - 0.2), (x, 0.8, Z - 0.2), 0.12, 0.3, TIMBER[1], seed + 204, rough=0.01) for x in (-2.85, -1.85)]
-    out += helmets(-2.65, 0.88, Z - 0.2, 0) + helmets(-2.1, 0.88, Z - 0.2, 1)
+    out += forged(helmets(-2.65, 0.88, Z - 0.2, 0) + helmets(-2.1, 0.88, Z - 0.2, 1))
     out += flags(-X - 0.2, X + 0.2, -Z - 0.2, Z + 2.2, seed + 210)
+    # Finished blades lean on a rail with a peg between each two; shields hang from the end posts.
+    out.append(log((1.68, 0.92, Z + 0.17), (2.82, 0.92, Z + 0.17), 0.09, 0.09, PLANK[0], seed + 78, rough=0.006))
+    out += [log((x, 0.93, Z + 0.17), (x, 0.97, Z + 0.4), 0.045, 0.045, PLANK[2], seed + 79, rough=0.002) for x in (1.73, 2.07, 2.43, 2.77)]
     for i, x in enumerate((1.9, 2.25, 2.6)):
-        out += blade((x, 0.05, Z + 0.35), 0.95, seed + 80 + i * 5, (-0.22, 0, 0.04 * (i - 1)))
-    return out + buckler((-X + 0.2, 1.6, Z + 0.15), 0.42, SMITHS, seed + 95) + buckler((X - 0.2, 1.6, Z + 0.15), 0.42, "#3f6f9c", seed + 98)
+        out += forged(blade((x, 0.05, Z + 0.45), 0.95, seed + 80 + i * 5, (-0.2, 0, 0.03 * (i - 1))), BLADE)
+    for s, c in ((-1, SMITHS), (1, "#3f6f9c")):
+        out += forged(buckler((s * (X - 0.2), 1.6, Z + 0.17), 0.42, c, seed + 95 + s)) + on_hook(s * (X - 0.2), 1.6, Z + 0.17, 0.42, seed + 98 + s)
+    return out
 
 
 def smiths_foundry(seed=31500):
@@ -309,17 +394,18 @@ def smiths_foundry(seed=31500):
             q = hewn(2 * math.pi * rad / n - 0.03, 0.4, y1 - y0 - 0.025, BRICK[(i * 5 + k * 3) % len(BRICK)], seed + 40 + i * 30 + k, cut=0.035, rough=0.012)
             out.append(q.put((0, (y0 + y1) / 2, rad - 0.2)).put((F[0], 0, F[1]), (0, math.pi / 2 - a, 0)))
     out.append(lathe([(1.4, 0), (1.1, 2.4), (0.5, top - 0.3), (0, top - 0.3)], "#2f2530", "stone", seed, 14).put((F[0], 0, F[1])))
-    out.append(lathe([(0.5, top - 0.25), (0, top - 0.1)], "#ff9a3c", "glow", seed, 10).put((F[0], 0, F[1])))
-    out.append(flat([(F[0] - 0.58, 0.2, 1.46), (F[0] + 0.58, 0.2, 1.46), (F[0] + 0.5, 1.5, 1.4), (F[0] - 0.5, 1.5, 1.4)], "#ffab4a", "glow", facing=(0, 0, 1)))
+    out.append(molten([(F[0] - 0.5, top - 0.2, F[1] - 0.5), (F[0] + 0.5, top - 0.2, F[1] - 0.5), (F[0] + 0.5, top - 0.2, F[1] + 0.5), (F[0] - 0.5, top - 0.2, F[1] + 0.5)], seed + 30, crust=0.35))
+    out.append(molten([(F[0] - 0.58, 0.2, 1.46), (F[0] + 0.58, 0.2, 1.46), (F[0] + 0.5, 1.5, 1.4), (F[0] - 0.5, 1.5, 1.4)], seed + 31, (0, 0, 1), 0.42))
     for y in (1.8, 3.4):
         rad = 1.8 - 1.0 * (y / top) ** 1.4
         out.append(lathe([(rad, y), (rad + 0.05, y + 0.02), (rad + 0.05, y + 0.16), (rad, y + 0.18)], IRON, "iron", seed, 18).put((F[0], 0, F[1])))
     # What runs out of it: a channel, and moulds in a bed of sand.
     out += [hewn(0.3, 2.0, 0.22, PALE[k + 1], seed + 500 + k, cut=0.05).put((F[0] + (k - 0.5) * 0.8, 0.1, 2.6)) for k in (0, 1)]
-    out.append(flat([(F[0] - 0.24, 0.12, 1.6), (F[0] + 0.24, 0.12, 1.6), (F[0] + 0.24, 0.12, 3.5), (F[0] - 0.24, 0.12, 3.5)], "#ffb04e", "glow", facing=(0, 1, 0)))
+    out.append(molten([(F[0] - 0.24, 0.12, 1.6), (F[0] + 0.24, 0.12, 1.6), (F[0] + 0.24, 0.12, 3.5), (F[0] - 0.24, 0.12, 3.5)], seed + 32, crust=0.45, cell=0.05))
     for i, x in enumerate((0.5, 1.7, 2.9)):
         out.append(hewn(0.95, 1.5, 0.5, PALE[i], seed + 510 + i, cut=0.06, rough=0.02).put((x, 0.25, 1.1)))
-        out.append(flat([(x - 0.3, 0.52, 0.55), (x + 0.3, 0.52, 0.55), (x + 0.3, 0.52, 1.65), (x - 0.3, 0.52, 1.65)], "#ff9a3c" if i == 0 else "#7d7988", "glow" if i == 0 else "iron", facing=(0, 1, 0)))
+        bed = [(x - 0.3, 0.52, 0.55), (x + 0.3, 0.52, 0.55), (x + 0.3, 0.52, 1.65), (x - 0.3, 0.52, 1.65)]
+        out.append(molten(bed, seed + 33, crust=0.4) if i == 0 else flat(bed, "#6f7687", "plain", facing=(0, 1, 0)))
     # A ladder up to the throat, where the ore goes in, and the bellows that keep it hot.
     for s in (-1, 1):
         out.append(log((F[0] - 1.35 + s * 0.24, 0, 2.05), (F[0] - 0.75 + s * 0.2, 4.7, 0.52), 0.08, 0.08, TIMBER[1], seed + 530 + s, rough=0.012))
@@ -329,10 +415,10 @@ def smiths_foundry(seed=31500):
     # The ladle on its chain, and bars that have cooled.
     out.append(rope([(1.7, 2.95, 1.7), (1.7, 2.2, 1.72), (1.7, 1.75, 1.7)], 0.035, IRON, seed, 0, "iron", 10, 5))
     out.append(lathe([(0, 1.12), (0.24, 1.15), (0.3, 1.6), (0.25, 1.6), (0, 1.5)], IRON, "iron", seed, 12).put((1.7, 0, 1.7)))
-    out.append(lathe([(0.24, 1.52), (0, 1.54)], "#ffab4a", "glow", seed, 10).put((1.7, 0, 1.7)))
+    out.append(lathe([(0.24, 1.52), (0, 1.54)], "#ffdf96", "glow", seed, 10).put((1.7, 0, 1.7)))
     for row in range(3):
         for i in range(5 - row):
-            out.append(hewn(0.2, 0.17, 1.1, ["#8a8694", "#a79a86"][(i + row) % 2], seed + 560 + row * 5 + i, "iron", cut=0.03, rough=0.006).put(rot=(math.pi / 2, 0, 0)).put((2.55 + i * 0.23 + row * 0.11, 0.18 + row * 0.18, 2.75)))
+            out += forged([hewn(0.2, 0.17, 1.1, [STEEL, IRON][(i + row) % 3 == 2], seed + 560 + row * 5 + i, "iron", cut=0.03, rough=0.006).put(rot=(math.pi / 2, 0, 0)).put((2.55 + i * 0.23 + row * 0.11, 0.18 + row * 0.18, 2.75))])
     out += flags(-0.7, 4.5, -2.2, 2.4, seed + 580)
     return out + barrel(4.35, 2.6, seed + 520, 0.8, "#7fc4dd")
 
@@ -371,9 +457,9 @@ def smiths_lodging(seed=32000):
     out += door(0.2, Z, ["#8a4a40", "#7c4138", "#96544a"], seed + 50, 2.2, 1.25)
     # The store is built out to the edge of the gallery, or nobody would see its counter.
     S0, S1 = 2.45, 6.25
-    out.append(f(flat([(S0, 0, deep), (S1, 0, deep), (S1, 2.9, deep), (S0, 2.9, deep)], "#f3e2c4", "plaster", 6, 4, 0.02, seed + 51, (0, 0, 1))))
-    out += [q.put((x, 0, 0)) for x, t in ((S0, -1), (S1, 1)) for q in [flat([(0, 0, Z), (0, 0, Z + deep), (0, 2.9, Z + deep), (0, 2.9, Z)], "#e6d3b4", "plaster", 3, 4, 0.0, seed, (t, 0, 0))]]
-    out += hatch((S0 + S1) / 2, 2.7, Z + deep + 0.06, seed + 52, helmets)
+    out.append(f(flat([(S0, 0, deep), (S1, 0, deep), (S1, 2.9, deep), (S0, 2.9, deep)], "#c2a382", "plaster", 6, 4, 0.02, seed + 51, (0, 0, 1))))
+    out += [q.put((x, 0, 0)) for x, t in ((S0, -1), (S1, 1)) for q in [flat([(0, 0, Z), (0, 0, Z + deep), (0, 2.9, Z + deep), (0, 2.9, Z)], "#b59674", "plaster", 3, 4, 0.0, seed, (t, 0, 0))]]
+    out += hatch((S0 + S1) / 2, 2.7, Z + deep + 0.06, seed + 52, lambda *at: forged(helmets(*at)))
     out += [f(q) for x in (-1.45, 7.5) for q in window(x, 1.1, 0.8, 1.15, seed + 54 + int(x), True, False)]
     out += wall_lamp(1.45, 1.7, Z, seed + 60)
     for k, (y, h) in enumerate(((3.75, 1.2), (6.35, 1.2))):
@@ -437,9 +523,9 @@ def great_anvil(seed=34000):
     body = [hewn(1.25, 0.95, 0.3, "#6a6672", seed + 2, "iron", rough=0.02).put((0, 0.83, 0)), hewn(0.7, 0.6, 0.5, "#6a6672", seed + 3, "iron", rough=0.02, taper=-0.15).put((0, 1.2, 0)),
             hewn(1.75, 0.8, 0.45, STEEL, seed + 4, "iron", rough=0.015, cut=0.05).put((0.1, 1.65, 0)),
             lathe([(0.34, 0), (0.27, 0.45), (0.0, 1.05)], STEEL, "iron", seed, 10).put(rot=(0, 0, math.pi / 2)).put((-0.75, 1.7, 0))]
-    out += [q.put(rot=(0, 0.3, 0)) for q in body]
+    out += forged([q.put(rot=(0, 0.3, 0)) for q in body])
     out.append(log((0.3, 1.95, 0.05), (1.25, 1.99, 0.6), 0.13, 0.13, PLANK[2], seed + 6, rough=0.008))
-    out.append(hewn(0.34, 0.34, 0.62, IRON, seed + 7, "iron", rough=0.01).put((0.25, 2.05, 0.03), (math.pi / 2, 0.55, 0)))
+    out += forged([hewn(0.34, 0.34, 0.62, IRON, seed + 7, "iron", rough=0.01).put((0.25, 2.05, 0.03), (math.pi / 2, 0.55, 0))])
     # Whoever sets out leaves something here: flowers, candles, a horseshoe.
     for i, (x, z, w) in enumerate(((-0.95, 0.95, 0.2), (-0.65, 1.12, 0.16), (0.75, 1.1, 0.2), (1.25, 0.6, 0.17), (-1.3, 0.3, 0.15))):
         out.append(leaves((x, 0.44, z), w, 26, GREENS, seed + 20 + i, FLOWERS))
@@ -465,7 +551,7 @@ def ore(seed=35000):
             out.append(hewn(s, s, s, pick(r, colors), seed + 30 + i + 50 * k, cut=0.07, rough=0.04, n=1 + 1).put((x + math.cos(a) * d * 0.75, 0.5 + (1 - d) * 0.6, math.sin(a) * d * 0.55), tuple(r.uniform(0, 3, 3))))
     for row in range(3):
         for i in range(4 - row):
-            out.append(hewn(0.2, 0.17, 1.8, ["#8a8694", "#7d7988"][i % 2], seed + 150 + row * 5 + i, "iron", cut=0.03, rough=0.006).put(rot=(math.pi / 2, 0, 0)).put((2.25 + i * 0.23 + row * 0.11, 0.1 + row * 0.18, 0)))
+            out += forged([hewn(0.2, 0.17, 1.8, [STEEL, IRON][(i + row) % 3 == 1], seed + 150 + row * 5 + i, "iron", cut=0.03, rough=0.006).put(rot=(math.pi / 2, 0, 0)).put((2.25 + i * 0.23 + row * 0.11, 0.1 + row * 0.18, 0))])
     return out
 
 
@@ -482,10 +568,10 @@ def arms_rack(seed=36200):
     for s in (-1, 1):
         out += [log((s * 1.4, 0, 0.32), (s * 1.4, 1.5, -0.05), 0.12, 0.12, TIMBER[1], seed + 3 + s, rough=0.012), log((s * 1.4, 0, -0.5), (s * 1.4, 1.4, -0.05), 0.1, 0.1, TIMBER[2], seed + 6 + s, rough=0.012)]
     for i, x in enumerate((-1.1, -0.78, -0.46)):
-        out += blade((x, 0.06, 0.34), 0.95 + 0.07 * (i % 2), seed + 10 + 5 * i, (-0.2, 0, 0.04 * (i - 1)))
+        out += forged(blade((x, 0.06, 0.34), 0.95 + 0.07 * (i % 2), seed + 10 + 5 * i, (-0.2, 0, 0.04 * (i - 1))), BLADE)
     for i, x in enumerate((-0.05, 0.3)):
         out += [log((x, 0.05, 0.36), (x + 0.03, 1.75, 0.06), 0.06, 0.06, PLANK[i], seed + 30 + i, rough=0.006), hewn(0.42, 0.06, 0.34, STEEL, seed + 33 + i, "iron", cut=0.08, rough=0.004, taper=0.3).put((x + 0.17, 1.55, 0.1), (0, 0, math.pi / 2))]
-    return out + buckler((0.98, 0.72, 0.36), 0.46, SMITHS, seed + 40, (-0.2, 0, 0)) + buckler((0.72, 0.45, 0.55), 0.38, "#3f6f9c", seed + 44, (-0.3, 0.2, 0))
+    return forged(out + buckler((0.98, 0.72, 0.36), 0.46, SMITHS, seed + 40, (-0.2, 0, 0)) + buckler((0.72, 0.45, 0.55), 0.38, "#3f6f9c", seed + 44, (-0.3, 0.2, 0)))
 
 
 def grindstone(seed=36400):
