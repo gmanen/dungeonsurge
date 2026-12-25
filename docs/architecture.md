@@ -601,8 +601,9 @@ the client needs to know something about the rules, add a query to `core`.
     keeps the old health (`arriving`), and the sound of the blow waits too (`wait` of a cue).
   - **Words over a figure** come one at a time, "down" in place of any other; a number stands on
     the side away from the nearest figure, or above the health bar when both sides are taken.
-  - **Monsters on guard** are never still (`alert` in `pose.ts`), and whoever steps aside moves
-    the feet across (`aside`), so that they do not slide. Whoever turns on the spot steps round
+  - **Monsters on guard** are never still (`alert` in `pose.ts`), and whoever goes aside
+    turns the hips that way under a chest that still faces the enemy (`hipsFollow`); the feet do the
+    rest across, so that they neither slide nor cross. Whoever turns on the spot steps round
     (`turning`). The feet of rats and spiders stay where they are set down (`treading`).
     How a two-legged monster falls depends on where the blow came from (`fallFrom`), and so does
     the way it flinches; the eyes of the dead go dark (`lit` in `rig.ts`).

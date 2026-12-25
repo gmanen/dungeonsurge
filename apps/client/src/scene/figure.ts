@@ -58,6 +58,7 @@ import {
   backAcross,
   fallFrom,
   GESTURE_NEEDS,
+  hipsFollow,
   isPastime,
   laid,
   lies,
@@ -1032,7 +1033,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
             : 0;
         aside += (left * way - aside) * Math.min(1, seconds * 10);
         const short =
-          (body.treads ? 1 : 1 - (1 - SIDLE) * Math.abs(aside)) *
+          (body.treads ? 1 : 1 - (1 - SIDLE) * Math.abs(hipsFollow(aside).aside)) *
           (robed ? ROBE_STEP : 1) *
           (body.leap ? strideOf(frame) : 1);
         if (!jumped) stride += ((way * moved) / (step * short * spec.scale)) * Math.PI * 2;

@@ -27,7 +27,7 @@ BACK = [np.array(p) for p in ((0.165, 0.36, -0.30), (0.215, 0.215, -0.185), (0.2
 TAIL = bent([(0, 0.42, -0.50), (0, 0.36, -0.64), (0, 0.22, -0.80), (0.02, 0.10, -0.98), (0.08, 0.055, -1.17), (0.18, 0.075, -1.33), (0.27, 0.16, -1.42)], 60)
 JOINTS = (6, 25, 42)
 
-PARTS = ["body", "face:eyes", "face:eyes:shut"]
+PARTS = ["body", "face:eyes", "face:eyes:shut", "outfit:plain", "outfit:mossback", "outfit:jarred"]
 HUMAN, COLLIDERS = None, []
 
 
@@ -168,7 +168,13 @@ def mane(part):
             back = unit(np.array([0.5 * up[0] + rng.uniform(-0.2, 0.2), 0, -1.0]) * [1, 1, 1] - o * (o @ np.array([0.5 * up[0], 0, -1.0])))
             rise = np.interp(z, [-0.5, 0.0, 0.47], [0.55, 1.0, 0.8]) * (0.30 + 0.70 * mid)
             tuft(part, dark if mid > 0.45 else light, q, back + o * rise, o, long, 0.026 + 0.085 * long, on_trunk, -0.10)
-    # Along the edges where fur ends: the cheeks, the chest and the rump.
+
+
+def edges(part):
+    """Tufts along the edges where fur ends: the cheeks, the chest and the rump."""
+    light = part.atlas.patch(60, 140).fill(FUR)
+    tone(light, [[(0, 0), (1, 0), (1, 0.18), (0.5, 0.30), (0, 0.18)]], SHADE)
+    pen(light, [[(0.3, 0.2), (0.4, 0.5), (0.48, 0.8)], [(0.7, 0.15), (0.64, 0.45), (0.55, 0.7)]], 5, INK)
     for m in (-1, 1):
         for k, a in enumerate(np.linspace(68, 158, 7)):
             up = np.array([m * math.sin(math.radians(a)), math.cos(math.radians(a)), 0])
@@ -417,7 +423,7 @@ def body():
         k = np.array([-1, 1, 1])
         part.chunks.append([flat * k, n * k, st, faces[:, ::-1], other(w), line])
     tail(part)
-    mane(part)
+    edges(part)
     return part
 
 
@@ -434,4 +440,8 @@ def make(name):
 
     if name == "body":
         return Entry(name, body(), DYES, kind="monster")
+    if name.startswith("outfit"):
+        import vermin
+
+        return {"plain": vermin.plain, "mossback": vermin.mossback, "jarred": vermin.jarred}[name.partition(":")[2]]()
     return Entry(name, eyes(name.endswith(":shut")), DYES, face=True)

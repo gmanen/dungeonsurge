@@ -208,6 +208,20 @@ export const strideOf = (frame: Frame): number =>
 export const ROBE_STEP = 0.5;
 /** A step aside is this much shorter than one ahead. */
 export const SIDLE = 0.65;
+/** The hips turn this share of the way to where somebody goes, and no further than this (radians). */
+const HIPS_FOLLOW = 0.8;
+const HIPS_MOST = 0.9;
+/**
+ * Whoever goes `aside` (1: all of the way to the left) while facing an enemy turns the hips that way
+ * and runs on, as people do: how far the hips turn to the left, and how much is left for the feet.
+ */
+export function hipsFollow(aside: number): { turn: number; aside: number } {
+  const way = Math.asin(Math.max(-1, Math.min(1, aside)));
+  const turn = Math.sign(way) * Math.min(HIPS_MOST, Math.abs(way) * HIPS_FOLLOW);
+  return { turn, aside: Math.sin(way - turn) };
+}
+/** A foot goes no further than this across to the other side, or the legs would tangle. */
+const ACROSS = 0.07;
 /** Thigh, shin and foot, and how far the leg swings out to the left. */
 type Leg = [thigh: number, shin: number, foot: number, out: number];
 
@@ -231,7 +245,7 @@ function stepping(m: Motion, run: number): { L: Leg; R: Leg; lift: number } {
   // Low enough for the front leg to touch the ground, higher as the body passes over the foot.
   const drop = long - Math.sqrt((long * 0.985) ** 2 - front ** 2);
   // Stepping aside, the feet go across instead of ahead, but do not get past each other.
-  const aside = m.aside ?? 0;
+  const { aside } = hipsFollow(m.aside ?? 0);
   const onward = Math.sqrt(Math.max(0, 1 - aside * aside));
   const turn = m.stride / (Math.PI * 2) - 0.25;
   const half = (((turn * 2) % 1) + 1) % 1;
@@ -239,7 +253,7 @@ function stepping(m: Motion, run: number): { L: Leg; R: Leg; lift: number } {
   const off = Math.max(0, (half - down * 2) / Math.max(0.001, 1 - down * 2));
   const lift =
     -drop * (1 - 0.4 * Math.sin(Math.PI * on) ** 2) + 0.09 * run * Math.sin(Math.PI * off);
-  const leg = (at: number): Leg => {
+  const leg = (at: number, side: 1 | -1): Leg => {
     const phase = ((at % 1) + 1) % 1;
     const stands = phase < down;
     const u = stands ? phase / down : (phase - down) / (1 - down);
@@ -255,9 +269,10 @@ function stepping(m: Motion, run: number): { L: Leg; R: Leg; lift: number } {
       -Math.atan2(ahead, deep) -
       Math.acos(Math.min(1, (thigh ** 2 + far ** 2 - shin ** 2) / (2 * thigh * far)));
     const tilt = stands ? heel * 6 - 0.2 * Math.max(0, 1 - u * 6) : lerp(0.42, -0.2, u);
-    return [hip, knee, tilt - hip - knee, Math.atan2(swung * aside * SIDLE, deep)];
+    const out = Math.max(-ACROSS, swung * aside * SIDLE * side) * side;
+    return [hip, knee, tilt - hip - knee, Math.atan2(out, deep)];
   };
-  return { L: leg(turn), R: leg(turn + 0.5), lift };
+  return { L: leg(turn, 1), R: leg(turn + 0.5, -1), lift };
 }
 
 export function poseHumanoid(m: Motion): Pose {
@@ -441,6 +456,14 @@ export function poseHumanoid(m: Motion): Pose {
     t.head = [0.35 + Math.sin(m.time * 3) * 0.12, Math.sin(m.time * 2.3) * 0.3, 0.15];
     t.chest = [0.25, Math.sin(m.time * 1.7) * 0.15, 0];
     t.armL = [-0.1, 0, 0.25];
+  }
+
+  // The hips go where the feet go, the chest stays as it was; feet that a blow has set down stay too.
+  const twist = hipsFollow(m.aside ?? 0).turn * walking * (1 - (p.plants ?? 0));
+  if (twist) {
+    const [hips, chest] = [t.hips ?? [0, 0, 0], t.chest ?? [0, 0, 0]];
+    t.hips = [hips[0], hips[1] + twist, hips[2]];
+    t.chest = [chest[0], chest[1] - twist, chest[2]];
   }
 
   // The cape and long hair trail behind.

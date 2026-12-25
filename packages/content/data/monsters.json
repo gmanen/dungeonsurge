@@ -11,7 +11,23 @@
         "trim": "#2f2823"
       },
       "gear": [],
-      "model": "giant-rat:plain"
+      "model": "giant-rat:plain",
+      "variants": [
+        {
+          "scale": 1.08,
+          "skin": "#7d6258",
+          "colors": { "main": "#484a46", "trim": "#4f5a36" },
+          "gear": [],
+          "model": "giant-rat:mossback"
+        },
+        {
+          "scale": 0.92,
+          "skin": "#a07a70",
+          "colors": { "main": "#94826e", "trim": "#4a3c34" },
+          "gear": [],
+          "model": "giant-rat:jarred"
+        }
+      ]
     },
     "level": 6,
     "stats": {
@@ -188,7 +204,23 @@
         "trim": "#6a5674"
       },
       "gear": [],
-      "model": "cave-spider:plain"
+      "model": "cave-spider:plain",
+      "variants": [
+        {
+          "scale": 1.05,
+          "skin": "#5e4030",
+          "colors": { "main": "#5a4430", "trim": "#86704c" },
+          "gear": [],
+          "model": "cave-spider:brood"
+        },
+        {
+          "scale": 0.95,
+          "skin": "#5a3030",
+          "colors": { "main": "#2f3236", "trim": "#94702f" },
+          "gear": [],
+          "model": "cave-spider:thorned"
+        }
+      ]
     },
     "level": 8,
     "stats": {
@@ -333,7 +365,23 @@
         "trim": "#4a8f70"
       },
       "gear": ["grave-staff", "robe"],
-      "model": "skeletons:priest"
+      "model": "skeletons:priest",
+      "variants": [
+        {
+          "scale": 1.04,
+          "skin": "#b8a988",
+          "colors": { "main": "#8a8068", "trim": "#4c3056" },
+          "gear": ["grave-staff", "robe"],
+          "model": "skeletons:rayed"
+        },
+        {
+          "scale": 1.0,
+          "skin": "#a9a596",
+          "colors": { "main": "#243c4a", "trim": "#a8863c" },
+          "gear": ["grave-staff", "robe"],
+          "model": "skeletons:hatted"
+        }
+      ]
     },
     "level": 9,
     "stats": {

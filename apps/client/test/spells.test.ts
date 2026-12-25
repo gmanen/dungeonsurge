@@ -106,6 +106,21 @@ test("a step aside moves the feet across instead of ahead", () => {
   expect(reach(1, 0)).toBeLessThan(reach(0, 0));
 });
 
+test("whoever runs aside turns the hips that way, keeps facing the enemy and does not tangle the legs", () => {
+  for (const aside of [-1, -0.7, 0.7, 1])
+    for (let i = 0; i < 16; i++) {
+      const stride = (i / 16) * Math.PI * 2;
+      const { thighL, thighR, hips, chest } = poseHumanoid(
+        motion({ stride, pace: 1, aside }),
+      ).turns;
+      const ahead = poseHumanoid(motion({ stride, pace: 1, aside: 0 })).turns;
+      expect(Math.sign(hips![1])).toBe(Math.sign(aside));
+      expect(hips![1] + chest![1]).toBeCloseTo(ahead.hips![1] + ahead.chest![1]);
+      // The left leg stays left of the right one, but for a hand's width.
+      expect(thighL![2] - thighR![2]).toBeGreaterThan(-0.2);
+    }
+});
+
 test("falls differ, and follow the blow", () => {
   expect(fallFrom(-1, 0, 0.1)).toBe("front");
   expect(fallFrom(0, 1, 0.1)).toBe("side");

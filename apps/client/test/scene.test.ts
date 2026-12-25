@@ -1069,6 +1069,8 @@ describe("characters made of parts", () => {
         expect(held(look.gear)).toEqual(held(figure.gear));
         const parts = look.parts!;
         if (!("file" in parts)) throw new Error(`${id} has no file`);
+        // A beast may go as its body is; its variants may not, or they would look the same.
+        if (turn === 0 && parts.wears === "plain") continue;
         expect(partNames(character(parts.file))).toContain(`outfit:${parts.wears}`);
       }
   });
