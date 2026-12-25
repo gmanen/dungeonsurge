@@ -33,6 +33,12 @@ TIMBER = ["#8a5a3a", "#7b4e33", "#956543"]
 PLANK = ["#b07f50", "#a07046", "#bd8f60", "#94673f"]
 PLASTER = "#f1e3c6"
 SLATE = ["#71839c", "#7e91aa", "#677a94", "#8a9db3", "#75869c", "#6d859e"]
+# The town has two roofs: faded brick on its houses, worn copper (or slate) where a craft is at work.
+RED = ["#a55c60", "#b06768", "#985256", "#ba7573"]
+RUST = ["#964f54", "#a25a5d", "#8a484d", "#ab6566"]
+COPPER = ["#549da6", "#64abb2", "#488996", "#72b7bc", "#5a95a2"]
+# Slate again, but the brown kind.
+UMBER = ["#85776a", "#928476", "#786b60", "#9c8e80", "#897a70"]
 BRICK = ["#b05c44", "#9c4e3c", "#bd6b50", "#a65640"]
 IRON = "#5a5560"
 STEEL = "#b9bfcc"
@@ -985,10 +991,9 @@ def vat(x, z, rad, high, liquid, seed):
 
 
 def leatherworker(seed=8000):
-    """Low and broad under brown shingles, half its work out of doors: hides laced into frames, tubs, belts on a rail."""
+    """Low and broad under slates, half its work out of doors: hides laced into frames, tubs, belts on a rail."""
     X, Z, EAVE, RIDGE = 4.0, 2.7, 3.55, 5.9
-    shingle = ["#8a6e58", "#967a62", "#7c6250", "#a0846b", "#86705e"]
-    out = shell(X, Z, EAVE, RIDGE, shingle, "#e8d3b0", seed, gap=(-2.0, 0.0, 1.95))
+    out = shell(X, Z, EAVE, RIDGE, UMBER, "#e8d3b0", seed, gap=(-2.0, 0.0, 1.95))
     out += hatch(1.9, 1.75, Z + 0.06, seed + 1)
     out += door(-0.35, Z, ["#8a5a45", "#7c4f3c", "#96654d"], seed + 2)
     out += [q.put((0, 0, Z)) for q in window(-2.6, 1.55, 0.8, 0.95, seed + 3)]
@@ -1034,9 +1039,9 @@ DYES = ["#c8475c", "#e8b23e", "#3f87b5", "#7a5bab", "#4f9d79", "#e07a4a"]
 
 
 def tailor(seed=9000):
-    """Tall and neat, ochre above cream. Whole lengths of dyed cloth hang before it to dry, from poles higher than the eave."""
+    """Tall and neat, copper above cream. Whole lengths of dyed cloth hang before it to dry, from poles higher than the eave."""
     X, Z, EAVE, RIDGE = 4.0, 2.8, 4.5, 7.5
-    out = shell(X, Z, EAVE, RIDGE, ["#c69a5c", "#d2a868", "#b98c50", "#dab578", "#c39458"], "#f6ead2", seed, gap=(-2.0, 0.0, 1.95))
+    out = shell(X, Z, EAVE, RIDGE, COPPER, "#f6ead2", seed, gap=(-2.0, 0.0, 1.95))
     out += hatch(1.75, 1.75, Z + 0.06, seed + 1)
     out += door(-0.55, Z, ["#5f8f9e", "#548290", "#6b9cab"], seed + 2)
     out += [q.put((0, 0, Z)) for q in window(-2.6, 1.5, 0.95, 1.15, seed + 3, shutters=False)]
@@ -1150,7 +1155,7 @@ def tankard(x, y, z, seed, s=1.0):
 def inn(seed=13000):
     """The largest house: two floors under red tiles, every window lit, tables outside."""
     X, Z, EAVE, RIDGE = 5.0, 3.0, 5.3, 8.6
-    out = shell(X, Z, EAVE, RIDGE, ["#bd6a50", "#c8775b", "#ab5c46", "#d08a6c"], "#f8e6c4", seed, gap=(-2.5, 0.0, 2.5))
+    out = shell(X, Z, EAVE, RIDGE, RED, "#f8e6c4", seed, gap=(-2.5, 0.0, 2.5))
     f = lambda q: q.put((0, 0, Z))
     out.append(f(log((-X - 0.1, 2.98, 0.02), (X + 0.1, 2.98, 0.02), 0.26, 0.24, TIMBER[1], seed + 1, rough=0.02, n=6)))
     out += door(0, Z, ["#7a8f4e", "#6d8245", "#879c5b"], seed + 2, 2.3, 1.35)
@@ -1199,9 +1204,9 @@ def rolled(x, y, z, long, seed, rot=(math.pi / 2, 0, 0), rad=0.06):
 
 
 def map_house(seed=14000):
-    """Slate and blue; beside it a round tower with a dome of green copper, and a telescope that looks out of it."""
+    """Copper and blue; beside it a round tower with a dome of green copper, and a telescope that looks out of it."""
     X, Z, EAVE, RIDGE = 2.9, 2.7, 3.9, 6.9
-    out = shell(X, Z, EAVE, RIDGE, SLATE, "#eee7da", seed, gap=(-1.4, 0.0, 1.45))
+    out = shell(X, Z, EAVE, RIDGE, COPPER, "#eee7da", seed, gap=(-1.4, 0.0, 1.45))
     out += door(-1.15, Z, ["#46689a", "#3d5d8b", "#5276a8"], seed + 2)
     out += hatch(1.35, 1.75, Z + 0.06, seed + 1)
     out += wall_lamp(-0.2, 1.9, Z, seed + 3)
@@ -1261,7 +1266,7 @@ def map_house(seed=14000):
 def alchemist(seed=15000):
     """A crooked round tower under a violet hat, a low room beside it, a still of copper that steams."""
     X, Z, EAVE, RIDGE = 2.7, 2.5, 3.5, 5.7
-    violet = ["#7d6ba6", "#8b79b4", "#6f5e97", "#9987c0"]
+    violet = ["#7b66a0", "#8973ad", "#6d5a92", "#9782b6"]
     out = [q.put((1.2, 0, 0)) for q in shell(X, Z, EAVE, RIDGE, violet, "#e9e2d0", seed, gap=(-1.35, 0.0, 1.35))]
     out += hatch(2.05, 1.75, Z + 0.06, seed + 1)
     out += door(0.0, Z, ["#5b8a6a", "#4f7c5d", "#689778"], seed + 2)
@@ -1311,7 +1316,7 @@ def gem(x, y, z, color, s, seed, tip=0.0):
 def jeweler(seed=16000):
     """Small and rich: pale cut stone, a steep teal roof edged with brass, and a bay of glass full of stones that glitter."""
     X, Z, EAVE, RIDGE = 3.3, 2.5, 3.9, 7.4
-    out = shell(X, Z, EAVE, RIDGE, ["#6a93a0", "#769fab", "#5e8794", "#86acb5"], "#f4eee4", seed, base=1.25, gap=(-1.65, 0.0, 1.65))
+    out = shell(X, Z, EAVE, RIDGE, COPPER, "#f4eee4", seed, base=1.25, gap=(-1.65, 0.0, 1.65))
     out += door(-0.25, Z, ["#8c4257", "#7e394c", "#9a4d63"], seed + 1)
     out += hatch(1.95, 1.7, Z + 0.06, seed + 2)
     # On velvet: rings, stones, a crown.
@@ -1337,7 +1342,7 @@ def jeweler(seed=16000):
     for i in range(5):
         a = math.pi * (i + 0.9) / 5.8
         b += [gem(-math.cos(a) * 0.86, 1.4, math.sin(a) * 0.77, GEMS[i], 0.17, seed + i), gem(-math.cos(a) * 0.86, 2.0, math.sin(a) * 0.77, GEMS[(i + 2) % 5], 0.13, seed + i + 1)]
-    b += cone(1.15, 2.42, 3.3, ["#6a93a0", "#769fab", "#5e8794"], seed + 13, 0, 0.26)
+    b += cone(1.15, 2.42, 3.3, COPPER, seed + 13, 0, 0.26)
     out += [q.put((-2.15, 0, Z)) for q in b]
     out += wall_lamp(0.62, 1.95, Z, seed + 14)
     # Brass along the ridge, and the great stone in a claw above the gable.
@@ -1362,9 +1367,6 @@ def planter_at(x, z, seed):
 
 # --- the town behind the square ---------------------------------------------------------
 
-RED = ["#b57563", "#c0826e", "#a86a5a", "#c88f79"]
-OCHRE = ["#b69a76", "#c2a783", "#a88c69", "#ccb28e"]
-MOSS = ["#7f9486", "#8ba092", "#74887b", "#97ab9b"]
 
 
 def house(X, Z, EAVE, RIDGE, tiles, plaster, seed, floors=1, lit=(0,)):
@@ -1783,10 +1785,10 @@ THINGS = {
     "map-house": map_house,
     "alchemist": alchemist,
     "jeweler": jeweler,
-    "house-red": lambda: house(3.6, 2.6, 4.9, 7.4, RED, "#f3e4c8", 3000, 2, (1, 5)),
-    "house-slate": lambda: house(2.8, 2.7, 5.4, 8.4, SLATE, "#e9d9c4", 3101, 2, (2, 3)),
-    "house-ochre": lambda: house(4.4, 2.7, 3.3, 5.9, OCHRE, "#efdcb8", 3202, 1, (2,)),
-    "house-moss": lambda: house(2.5, 2.4, 6.6, 9.2, MOSS, "#e6d3c2", 3303, 3, (0, 4, 8)),
+    "house-broad": lambda: house(3.6, 2.6, 4.9, 7.4, RED, "#f3e4c8", 3000, 2, (1, 5)),
+    "house-steep": lambda: house(2.8, 2.7, 5.4, 8.4, RUST, "#e9d9c4", 3101, 2, (2, 3)),
+    "house-low": lambda: house(4.4, 2.7, 3.3, 5.9, RED, "#efdcb8", 3202, 1, (2,)),
+    "house-tall": lambda: house(2.5, 2.4, 6.6, 9.2, RUST, "#e6d3c2", 3303, 3, (0, 4, 8)),
     "tower": tower,
     "rampart": rampart,
 }
