@@ -14,7 +14,18 @@ import { WORLD_HEX } from "../scene/iso.ts";
 import { sceneToTown, townToScene, type TownModels, type TownPlace } from "../scene/town.ts";
 import { standStill, type Bystander } from "../scene/bystander.ts";
 import { folkFigure, gatherFolk, moveFolk, peopled } from "./folk.ts";
-import { atDoor, before, clear, heightAt, seenAt, walk, type Spot, type Walker } from "./walk.ts";
+import {
+  atDoor,
+  before,
+  clear,
+  gather,
+  heightAt,
+  seenAt,
+  walk,
+  type Spot,
+  type Walker,
+} from "./walk.ts";
+import { route } from "./way.ts";
 
 export interface TownScreen {
   /** Which of the town's lights it is seen in. */
@@ -58,15 +69,8 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
   const names = Object.keys(town.lights);
   let light = options.light && town.lights[options.light] ? options.light : town.light;
 
-  const gather = (at: Spot): Walker[] =>
-    options.party.map((_, i) => ({
-      at: clear(town, built, [
-        at[0] + [0, -1.5, 1.6, 0.2][i % 4]!,
-        at[1] - [0, 1.1, 1.3, 2.4][i % 4]!,
-      ]),
-      facing: [0, 1],
-    }));
-  let party = gather(town.start);
+  const together = (at: Spot): Walker[] => gather(town, built, at, options.party.length);
+  let party = together(town.start);
   let folk = gatherFolk(town);
   /** Those who stand have been made still, once hair and arms had come to rest. */
   const still = new Map<string, Bystander>();
@@ -77,7 +81,10 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     return { x: x * WORLD_HEX, y: z * WORLD_HEX };
   };
   let camera: Camera = { ...point(ahead(town, town.start)), zoom: ZOOM_START };
-  let goal: Spot | null = null;
+  /** Where the first walks to, one place after the other. */
+  let way: Spot[] = [];
+  /** How long nothing has come of it. */
+  let stuck = 0;
   const held = new Set<string>();
 
   const host = h("div", { class: "world-host arena-host" });
@@ -141,7 +148,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
   function onKeyDown(e: KeyboardEvent): void {
     if (e.ctrlKey || e.metaKey || e.altKey || !isWalkKey(e.code)) return;
     held.add(e.code);
-    goal = null;
+    way = [];
     e.preventDefault();
   }
   const onKeyUp = (e: KeyboardEvent): void => void held.delete(e.code);
@@ -149,7 +156,9 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
   function onPointerDown(e: PointerEvent): void {
     if (e.button !== 0) return;
     const at = renderer.groundAt(e.clientX, e.clientY);
-    goal = clear(town, built, seenAt(town, sceneToTown(at.x / WORLD_HEX, at.y / WORLD_HEX)));
+    const goal = clear(town, built, seenAt(town, sceneToTown(at.x / WORLD_HEX, at.y / WORLD_HEX)));
+    if (party[0]) way = route(town, built, party[0].at, goal);
+    stuck = 0;
   }
   function onWheel(e: WheelEvent): void {
     e.preventDefault();
@@ -172,17 +181,25 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
         still.has(who.id) ? folk[i]! : who,
       );
     time += seconds;
+    const was = party[0]?.at;
     party = walk(
       peopled(town, folk),
       built,
       party,
       pressed && [pressed.x, -pressed.y],
-      goal,
+      way[0] ?? null,
       seconds,
     );
     const first = party[0];
     if (first) {
-      if (goal && Math.hypot(goal[0] - first.at[0], goal[1] - first.at[1]) < 0.1) goal = null;
+      const next = way[0];
+      const near_ = way.length > 1 ? 0.4 : 0.1;
+      if (next && Math.hypot(next[0] - first.at[0], next[1] - first.at[1]) < near_)
+        way = way.slice(1);
+      // Somebody stands there, or one does not get that near.
+      const moved = was ? Math.hypot(first.at[0] - was[0], first.at[1] - was[1]) : 0;
+      stuck = next && moved < seconds ? stuck + seconds : 0;
+      if (stuck > 1) way = [];
       camera = followCamera(camera, point(ahead(town, first.at)), deltaMs / 1000);
       near.textContent = before(town, built, first.at)?.name ?? "";
       down.hidden = !atDoor(town, first.at);
@@ -264,8 +281,8 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
       setLight(light);
     },
     stand(at) {
-      party = gather(at);
-      goal = null;
+      party = together(at);
+      way = [];
       camera = { ...camera, ...point(ahead(town, at)) };
     },
     zoom(zoom) {

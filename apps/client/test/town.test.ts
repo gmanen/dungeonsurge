@@ -20,6 +20,7 @@ import {
   atDoor,
   before,
   clear,
+  gather,
   heightAt,
   seenAt,
   walk,
@@ -27,6 +28,7 @@ import {
   type Spot,
   type Walker,
 } from "../src/town/walk.ts";
+import { route } from "../src/town/way.ts";
 
 const plan = loadTown();
 const built = new Set(["smithy", "entrance", "gatehouse"]);
@@ -255,6 +257,84 @@ describe("walking in the city of guilds", () => {
         expect(Math.hypot(again[0] - at[0], again[1] - at[1]), `${x}, ${y}`).toBeLessThan(0.05);
         expect(Math.hypot(...at)).toBeLessThan(95.5);
       }
+  });
+  /** Whether a straight line from one to the other goes through a guild's wall. */
+  const parted = (a: Spot, b: Spot): boolean =>
+    city.background.some(({ model, at, turn }) => {
+      if (!model.startsWith("guild-wall")) return false;
+      const t = (turn * Math.PI) / 180;
+      const local = ([x, y]: Spot): Spot => [
+        (x - at[0]) * Math.cos(t) + (y - at[1]) * Math.sin(t),
+        -(x - at[0]) * Math.sin(t) + (y - at[1]) * Math.cos(t),
+      ];
+      const [[u, v], [p, q]] = [local(a), local(b)];
+      if (v * q >= 0) return false;
+      return Math.abs(u + ((p - u) * v) / (v - q)) < (model === "guild-wall" ? 3 : 1.5);
+    });
+  it("a party that arrives beside a wall is on one side of it", () => {
+    const apart: string[] = [];
+    for (const { model, at, turn } of city.background) {
+      if (!model.startsWith("guild-wall")) continue;
+      const t = (turn * Math.PI) / 180;
+      for (const side of [-1.2, 1.2]) {
+        const beside: Spot = [at[0] - Math.sin(t) * side, at[1] + Math.cos(t) * side];
+        const [first, ...others] = gather(city, all, beside, 4);
+        if (others.some((other) => parted(first!.at, other.at))) apart.push(beside.join());
+      }
+    }
+    expect(apart).toEqual([]);
+  });
+  it("nobody is left behind when the first turns sharply behind a gate", () => {
+    for (const { at } of city.background.filter((b) => b.model === "guild-gate"))
+      for (const side of [-1, 1]) {
+        const far = Math.hypot(...at);
+        const [ox, oy] = [at[0] / far, at[1] / far];
+        let party = gather(city, all, [ox * (far - 8), oy * (far - 8)], 4);
+        const go = (way: Spot, seconds: number) => {
+          for (let t = 0; t < seconds; t += 1 / 30)
+            party = walk(city, all, party, way, null, 1 / 30);
+        };
+        go([ox, oy], 1.9);
+        go([-oy * side, ox * side], 2);
+        for (let t = 0; t < 3; t += 1 / 30) party = walk(city, all, party, null, null, 1 / 30);
+        for (const [i, { at: here }] of party.entries())
+          expect(
+            Math.hypot(here[0] - party[0]!.at[0], here[1] - party[0]!.at[1]),
+            `${i} at ${at.join()} ${side}`,
+          ).toBeLessThan(6);
+      }
+  });
+  it("a tap beyond a wall leads through the gate, and everybody comes along", () => {
+    for (const { at } of city.background.filter((b) => b.model === "guild-gate"))
+      for (const side of [-1, 1]) {
+        const far = Math.hypot(...at);
+        const [ox, oy] = [at[0] / far, at[1] / far];
+        /** So far beyond the gate, and so far beside it. */
+        const by = (out: number, aside: number): Spot => [
+          ox * (far + out) - oy * aside,
+          oy * (far + out) + ox * aside,
+        ];
+        let party = gather(city, all, by(-3, 5.5 * side), 4);
+        const goal = settle(by(4, 5.5 * side));
+        expect(parted(party[0]!.at, goal)).toBe(true);
+        let way = route(city, all, party[0]!.at, goal);
+        expect(way.length).toBeGreaterThan(1);
+        expect(way.at(-1)).toEqual(goal);
+        for (let t = 0; t < 14; t += 1 / 30) {
+          party = walk(city, all, party, null, way[0] ?? null, 1 / 30);
+          const [first] = party;
+          if (way[0] && Math.hypot(way[0][0] - first!.at[0], way[0][1] - first!.at[1]) < 0.4)
+            way = way.slice(1);
+        }
+        for (const [i, { at: here }] of party.entries()) {
+          expect(parted(here, goal), `${i} at ${at.join()} ${side}`).toBe(false);
+          expect(Math.hypot(here[0] - goal[0], here[1] - goal[1])).toBeLessThan(7);
+        }
+      }
+  });
+  it("where no way leads, one goes as near as one can", () => {
+    const way = route(city, all, city.start, [0, 40]);
+    expect(way.at(-1)![1]).toBeLessThan(0);
   });
   it("its people and the party's first place have room", () => {
     for (const { id, at } of [...city.folk, { id: "start", at: city.start }]) {
