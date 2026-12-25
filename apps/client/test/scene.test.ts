@@ -761,6 +761,30 @@ describe("what companions do at rest", () => {
     figure.dispose();
   });
 
+  it("a portrait has the arms down, which are raised again right after it", () => {
+    const pen = { createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} };
+    vi.stubGlobal("document", { createElement: () => ({ getContext: () => pen }) });
+    const ink = { fog: createFogField(createShaft()) };
+    const colors = { main: "#456", trim: "#ccc" };
+    const gear = ["greatsword"];
+    const figure = createFigure({ body: "human", scale: 1, skin: "#caa", colors, gear }, ink);
+    for (let i = 0; i < 30; i++)
+      figure.update({ x: 0, y: 0, angle: 0, guard: true, down: false }, 1 / 60);
+    const hands = ["handR", "handL"].map((name) => figure.root.getObjectByName(name));
+    const heights = () =>
+      hands.map((hand) => {
+        figure.root.updateMatrixWorld(true);
+        return hand?.getWorldPosition(new Vector3()).y ?? NaN;
+      });
+    const before = heights();
+    const unpose = figure.poseForPortrait();
+    const face = figure.head()?.at.y ?? NaN;
+    for (const hand of heights()) expect(hand).toBeLessThan(face * 0.75);
+    unpose();
+    expect(heights()).toEqual(before);
+    figure.dispose();
+  });
+
   it("a portrait is drawn without fog, which is back right after it", () => {
     const fog = createFogField(createShaft());
     const uniforms: Record<string, { value: unknown }> = {};
