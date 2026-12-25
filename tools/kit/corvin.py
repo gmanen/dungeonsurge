@@ -13,6 +13,7 @@ from body import CHIN, HEAD_Z, SHOULDER, WRIST, FINGERS, PALM, arm, arm_radius, 
 from boneclothes import closed, middle_of, swinging
 from drawn import COOL, blur, folds, hung, pen, tone, under, wedge
 from hair import Hair, scalp
+from heads import head
 from mesh import curve, smooth, spline, unit
 from outfits import D, Suit, boots, ease, legs, weave
 
@@ -36,15 +37,10 @@ def _wide(y):
 
 def build(p, worn=False):
     p = np.asarray(p, float) * 1.0
+    if not worn:
+        p = head(p, "lean")
     y = p[..., 1].copy()
     p *= _wide(y)
-    if not worn:
-        # Hollow cheeks, a long jaw, a nose with a high bridge.
-        low = np.clip(1 - (y - 1.452) / 0.074, 0, 1)
-        p[..., 0] *= 1 - 0.36 * low**1.2 * smooth(-0.035, 0.045, p[..., 2]) * (y > 1.4465) * (np.abs(p[..., 0]) < 0.088)
-        g = lambda h0, sx, sh: np.exp(-((p[..., 0] / sx) ** 2) - ((y - 1.452 - h0) / sh) ** 2)
-        ahead = smooth(0.05, 0.075, p[..., 2]) * (y > 1.447)
-        p[..., 2] += ahead * (0.0040 * g(0.078, 0.007, 0.010) + 0.0020 * g(0.064, 0.007, 0.008) - 0.0030 * g(0.038, 0.020, 0.010))
     p[..., 1] = np.where(y < 0.95, y * TALL, np.where(y < FACE, y + UP, FACE + UP + (y - FACE) * 1.085))
     return p
 
@@ -57,7 +53,7 @@ def unbuild(p):
 
 
 # How far down his hair grows: high at the temples, a point in the middle.
-hairline = curve([0, 10, 26, 44, 62, 78, 96, 112, 140, 180], [0.183, 0.187, 0.198, 0.192, 0.160, 0.120, 0.112, 0.07, 0.035, 0.028])
+hairline = curve([0, 10, 26, 44, 62, 78, 96, 112, 140, 180], [0.172, 0.175, 0.182, 0.175, 0.150, 0.118, 0.110, 0.07, 0.035, 0.028])
 
 
 def bare(entry):
@@ -421,25 +417,11 @@ def outfit():
 
 def hair():
     """Swept back from a high forehead over the crown, then streaming behind him to one side in a few large points."""
-    h = Hair("hair:corvin", 5, round=0.62, ring=0.196).cap(0.005, line=hairline)
-    h.skins = []
-    GREY, PALE, WHITE = 222, 230, 255
-    for k, base in enumerate((GREY, GREY, PALE, WHITE, GREY)):  # 3 is the white streak, 4 what lies deepest
-        p = h.part.atlas.patch(200, 520).fill((0, base))
-        p.shade(lambda u, v, k=k: (0.86 if k == 4 else 0.93) + 0.07 * smooth(0.0, 0.3, v))
-        side = 0.15 + 0.03 * (k % 3)
-        tone(p, [[(0, 0), (side, 0), (side * 0.7, 0.35), (side * 1.3, 0.7), (side * 1.8, 1), (0, 1)]], (0.80, 0.80, 0.86) if k == 3 else (0.78,) * 3)
-        a = 0.34 + 0.05 * (k % 3)
-        pen(p, [[(a, 0.08), (a + 0.04, 0.45), (a - 0.01, 0.95)], [(a + 0.22, 0.30), (a + 0.18, 0.65), (a + 0.06, 0.98)]], 5, (0.62,) * 3)
-
-        def shine(u, v, k=k):
-            out = u * 0
-            for at, half, long in {0: ((0.30, 0.035, 0.12), (0.62, 0.03, 0.07)), 1: ((0.45, 0.04, 0.10),), 2: ((0.34, 0.03, 0.09), (0.70, 0.035, 0.13)), 3: (), 4: ()}[k]:
-                d = (v - 0.36) / long
-                out = np.maximum(out, smooth(0.004, -0.004, np.abs(u - at) - half * np.clip(1 - np.abs(d), 0, 1) ** 0.8) * (np.abs(d) < 1))
-            return out
-
-        h.skins.append(p.shine(shine))
+    h = Hair("hair:corvin", 5, ring=0.196, cap=0.78).cap(0.005, line=hairline).drawn(222, 5, lift=5)
+    # Drawn like everybody's; 3 is the white streak, 4 what lies deepest.
+    grey = h.skins
+    white = h.drawn(250, 2, lift=4).skins
+    h.skins = [grey[0], grey[1], grey[2], white[1], grey[3]]
     # Three chains stream from the back of the head: up and left, straight back, low.
     nape = np.array([0.0, CHIN + 0.10, -0.118])
     ends = {
@@ -489,6 +471,9 @@ def hair():
     back(16, 0.030, "mid", (0.004, 0.034, -0.030), 0.92, 3, out=0.0150)
     back(-6, 0.034, "high", (-0.010, 0.028, 0.0), 0.86, 2, out=0.014)
     back(1, 0.030, "high", (0.0, 0.010, 0.0), 0.7, 0, out=0.010)
+    # Narrower ones along the brow and over the joins of the broad, so that it reads as hair and not as plates.
+    for i, (a, chain, at, long) in enumerate(((-72, "low", (-0.040, 0.040, 0.0), 0.7), (-58, "mid", (-0.036, 0.030, 0.0), 0.8), (-43, "mid", (-0.030, 0.036, 0.0), 0.9), (-28, "high", (-0.026, 0.020, 0.0), 0.8), (-13, "high", (-0.012, 0.034, 0.0), 0.95), (25, "high", (0.026, 0.024, 0.0), 0.85), (42, "mid", (0.034, 0.034, 0.0), 0.75), (58, "mid", (0.040, 0.026, 0.0), 0.9), (73, "low", (0.042, 0.038, 0.0), 0.8))):
+        back(a, 0.0145, chain, at, long, (1, 4, 2, 0)[i % 4], out=0.0195, thick=0.4, sides=6, n=26, root=0.35)
     # Thin ones that the wind has got hold of.
     for a, chain, at, tip, long, skin in ((44, "high", (0.020, 0.040, 0), (0.04, 0.05, 0.02), 0.9, 2), (-70, "low", (0.0, -0.030, 0), (0.0, -0.05, 0.0), 0.8, 0)):
         back(a, 0.0105, chain, at, long, skin, out=0.022, tip=tip, thick=0.45, sides=6, n=26)

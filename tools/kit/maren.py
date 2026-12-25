@@ -13,6 +13,7 @@ from body import CHIN, FINGERS, HEAD_Z, PALM, SHOULDER, WRIST, arm, arm_radius, 
 from boneclothes import closed, middle_of
 from drawn import blur, folds, hung, pen, tone, under, wedge
 from hair import Hair, scalp
+from heads import head
 from mesh import curve, smooth, spline, unit
 from outfits import D, GOLD, LEATHER_DARK, Suit, boots, ease, legs, weave
 
@@ -36,17 +37,10 @@ def _wide(y):
 
 def build(p, worn=False):
     p = np.asarray(p, float) * 1.0
+    if not worn:
+        p = head(p, "old")
     y = p[..., 1].copy()
     p *= _wide(y)
-    if not worn:
-        # Full cheeks, a round chin a little lower than the shared one: she is no girl.
-        low = np.clip(1 - (y - 1.452) / 0.060, 0, 1)
-        p[..., 0] *= 1 - 0.47 * low**1.5 * smooth(-0.035, 0.045, p[..., 2]) * (y > 1.4465) * (np.abs(p[..., 0]) < 0.088)
-        g = lambda h0, sx, sh: np.exp(-((p[..., 0] / sx) ** 2) - ((y - 1.452 - h0) / sh) ** 2)
-        ahead = smooth(0.05, 0.075, p[..., 2]) * (y > 1.447)
-        p[..., 2] -= ahead * (0.0056 * g(0.0655, 0.007, 0.008) + 0.0032 * g(0.038, 0.020, 0.010) + 0.0016 * g(0.012, 0.016, 0.012))
-        p[..., 2] -= 0.006 * np.clip(1 - (y - 1.452) / 0.034, 0, 1) * smooth(0.02, 0.07, p[..., 2]) * (y > 1.4465)
-        y = y - 0.0075 * smooth(1.508, 1.456, y) * smooth(1.440, 1.450, y) * smooth(-0.02, 0.05, p[..., 2])
     p[..., 1] = np.where(y < 0.95, y * LEG, y - DOWN)
     return p
 
@@ -58,7 +52,7 @@ def unbuild(p):
     return p / _wide(p[..., 1])
 
 
-hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.188, 0.189, 0.186, 0.170, 0.142, 0.118, 0.110, 0.07, 0.035, 0.028])
+hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.174, 0.174, 0.169, 0.155, 0.136, 0.117, 0.109, 0.07, 0.035, 0.028])
 
 
 def bare(entry):
@@ -179,7 +173,7 @@ def dress(s):
     s.wrap(1.0, 1.412, lambda a, t: 0.018 + 0.016 * np.exp(-(((t - 0.80) / 0.11) ** 2)), p, rows=16, cols=45)
     c = s.patch(300, 110, CREAM).shade(lambda u, v: 1.02 - 0.12 * v)
     pen(c, [[(0.05, 0.5), (0.5, 0.62), (0.95, 0.5)]], 4, LINEN_INK)
-    s.collar(c, 1.385, 1.442, 0.066, 0.052, gap=1, thick=0.005)
+    s.collar(c, 1.385, 1.442, 0.069, 0.056, gap=1, thick=0.005)
 
     q = rounded(unbuild(closed(hung("maren-skirt", (24, 97)))), 1.2)
     # Pleats: shallow at the belt, deep at the hem, no two the same width.
@@ -446,24 +440,7 @@ def outfit():
 
 def hair():
     """Drawn up from all round into a high bun, a braid like a crown before it, a parted fringe, loose locks at the ears."""
-    h = Hair("hair:maren", 11, round=0.66, ring=0.180).cap(0.005, line=hairline)
-    h.skins = []
-    for k, base in enumerate((206, 212, 200, 196)):
-        p = h.part.atlas.patch(200, 460).fill((0, base))
-        p.shade(lambda u, v: 0.92 + 0.08 * smooth(0.0, 0.3, v))
-        side = 0.14 + 0.03 * (k % 3)
-        tone(p, [[(0, 0), (side, 0), (side * 0.7, 0.35), (side * 1.3, 0.7), (side * 1.7, 1), (0, 1)]], (0.80,) * 3)
-        a = 0.34 + 0.05 * (k % 3)
-        pen(p, [[(a, 0.08), (a + 0.04, 0.45), (a - 0.01, 0.95)], [(a + 0.22, 0.30), (a + 0.18, 0.65), (a + 0.06, 0.98)]], 5, (0.66,) * 3)
-
-        def shine(u, v, k=k):
-            out = u * 0
-            for at, half, long in {0: ((0.30, 0.035, 0.12), (0.62, 0.03, 0.07)), 1: ((0.45, 0.04, 0.10),), 2: ((0.34, 0.03, 0.09), (0.70, 0.035, 0.13)), 3: ()}[k]:
-                d = (v - 0.36) / long
-                out = np.maximum(out, smooth(0.004, -0.004, np.abs(u - at) - half * np.clip(1 - np.abs(d), 0, 1) ** 0.8) * (np.abs(d) < 1))
-            return out
-
-        h.skins.append(p.shine(shine))
+    h = Hair("hair:maren", 11, ring=0.176, cap=0.78).cap(0.005, line=hairline).drawn(188, 7, lift=22)
     # Up from the nape, the sides and the brow, to where the bun sits.
     tie = np.array([0, CHIN + 0.236, -0.060])
     for m in (-1, 1):
@@ -510,9 +487,20 @@ def hair():
         h.blade([(8 + (a_ - 8) * 0.35, 0.214, 0.008), (8 + (a_ - 8) * 0.80, 0.203, 0.024), (a_, 0.170, 0.028), (a_ + bend * 0.8, end + 0.020, 0.5 * (0.028 + off)), (a_ + bend * 1.9, end, off)], wd, n=24, root=0.35, belly=0.48, thick=0.24, cup=0.32, skin=skin, fine=1.4)
     for a_, end, wd, bend, off in ((-24, 0.122, 0.009, 6, 0.027), (14, 0.140, 0.008, -6, 0.027), (34, 0.106, 0.009, 12, 0.025)):
         h.blade([(8 + (a_ - 8) * 0.4, 0.212, 0.009), (a_ * 0.85, 0.200, 0.027), (a_, 0.166, 0.031), (a_ + bend, end, off)], wd, n=14, root=0.25, belly=0.45, thick=0.4, skin=3, fine=1.3, sides=6)
+    # Under the fringe the hair is combed up from its line, or the scalp would show there as a band.
+    for i, a_ in enumerate((-48, -36, -24, -12, 0, 12, 24, 36, 48)):
+        low, m = float(hairline(abs(a_))), 1 if a_ > 8 else -1
+        h.blade([(a_, low - 0.004 - 0.003 * (i % 2), 0.002), (a_ + m * 3, low + 0.014, 0.010), (a_ + m * 7, low + 0.032, 0.012), (a_ + m * 12, low + 0.046, 0.004)], 0.0150, skin=(3, 1, 2)[i % 3], root=0.12, belly=0.45, tip=0.4, thick=0.3, cup=0.28, n=12, sides=6)
+        h.made.pop()
     # A soft lock before each ear, and a few that got away.
     for m, end in ((-1, 0.012), (1, -0.004)):
-        h.blade([(m * 52, 0.196, 0.008), (m * 68, 0.160, 0.023), (m * 74, 0.100, 0.025), (m * 73, 0.045, 0.024), (m * 80, end, 0.034)], 0.0155, n=26, root=0.25, belly=0.42, thick=0.32, cup=0.3, skin=1, fine=1.4)
+        h.blade([(m * 52, 0.196, 0.008), (m * 68, 0.160, 0.023), (m * 74, 0.100, 0.025), (m * 73, 0.045, 0.024), (m * 80, end, 0.034)], 0.0155, n=26, root=0.25, belly=0.42, thick=0.32, cup=0.3, skin=1, fine=1.4, past="old")
         h.blade([(m * 60, 0.190, 0.008), (m * 78, 0.140, 0.022), (m * 84, 0.080, 0.030), (m * 92, 0.040, 0.046)], 0.0085, n=16, root=0.25, thick=0.35, skin=2, fine=1.4, sides=6)
         h.blade([(m * 160, 0.060, 0.004), (m * 158, 0.030, 0.012), (m * 150, -0.004, 0.030)], 0.010, n=10, root=0.3, thick=0.35, skin=3, sides=6)
+    h.points(most=0.03).loose([
+        ([(-50, 0.166, 0.020), (-68, 0.120, 0.032), (-76, 0.064, 0.034), (-70, 0.016, 0.040)], 0.8),
+        ([(52, 0.166, 0.020), (70, 0.116, 0.032), (78, 0.058, 0.034), (72, 0.010, 0.042)], 0.8),
+        ([(-20, 0.190, 0.034), (-28, 0.156, 0.038), (-42, 0.122, 0.032)], 0.8),
+        ([(170, 0.050, 0.012), (166, 0.018, 0.024), (154, -0.008, 0.036)], 0.8),
+    ], past="old")
     return h

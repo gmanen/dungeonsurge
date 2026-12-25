@@ -317,6 +317,11 @@ def hair():
     # The crown, where all of them begin; the middle one ends in a tuft that stands off.
     for x, w, skin, off in ((-0.032, 0.027, 2, 0.0), (0.032, 0.027, 1, 0.0), (0.002, 0.028, 0, 0.012)):
         h.blade([[x * 0.6 + 0.014, CHIN + 0.236, 0.046], [x + 0.004, CHIN + 0.2475, -0.006], [x, CHIN + 0.238, -0.062], [x * 1.3, CHIN + 0.208, -0.108], [x * 1.6, CHIN + 0.158, -0.126 - off]], w, raw=True, up=[x * 4, 1.0, -0.5], skin=skin, **how)
+    # Behind the fringe the hair rises in short locks from its line, or the scalp would show there as a band.
+    for i, a in enumerate((-30, -17, -5, 7, 18, 28, 38, 48, 57)):
+        low, m = float(hairline(abs(a))), 1 if a > 20 else -1
+        h.blade([(a, low - 0.004 - 0.003 * (i % 2), 0.002), (a + m * 4, low + 0.016, 0.012), (a + m * 10, low + 0.036, 0.015), (a + m * 16, low + 0.052, 0.006)], 0.0150, skin=2 + i % 2, straight=(0.5, 1.0), **{**how, "root": 0.12, "belly": 0.45, "tip": 0.4, "n": 12, "sides": 6})
+        h.made.pop()
     h.wisps([(-50, 0.026), (-34, 0.020), (30, 0.020), (50, 0.026)], hairline, lean=6)
     # Before the ears.
     for m in (-1, 1):
