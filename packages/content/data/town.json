@@ -115,13 +115,13 @@
       "edge": "#ff9a55"
     },
     "evening": {
-      "sun": "#a5a4d4",
+      "sun": "#a9a6c4",
       "sunLight": 0.8,
-      "shade": "#7d79ab",
+      "shade": "#847f9a",
       "sky": "#8e90c2",
       "shadeLight": 0.92,
-      "deep": "#5862a4",
-      "colour": 1,
+      "deep": "#62688e",
+      "colour": 0.55,
       "haze": "#8d92c4",
       "hazy": 0,
       "lamp": "#ffab58",
@@ -135,7 +135,7 @@
       },
       "sunFrom": -42,
       "sunHigh": 48,
-      "edge": "#7f78d8"
+      "edge": "#8a84ac"
     }
   },
   "background": [
