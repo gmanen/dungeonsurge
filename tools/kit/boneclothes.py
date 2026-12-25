@@ -272,7 +272,11 @@ def headdress(w):
     el, an = np.meshgrid(np.linspace(22, 90, 9) * D, around(33), indexing="ij")
     dome = _h(0, 0.158, -0.022) + np.stack([0.103 * np.cos(el) * np.sin(an), 0.112 * np.sin(el), 0.134 * np.cos(el) * np.cos(an)], -1)
     w.part.grid(dome, w.patch(40, 40, (0, 74)), "head", away=_h(0, 0.12, 0))
-    # The cloth that hangs from it round the skull, open in front.
+    veil(w)
+
+
+def veil(w):
+    """The cloth that hangs from it round the skull, open in front."""
     a, t = np.meshgrid(np.linspace(46, 314, 61) * D, np.linspace(0, 1, 16))
     f = curve([0, 0.4, 0.8, 1], [[0.114, 0.140], [0.128, 0.146], [0.118, 0.128], [0.140, 0.142]])(t)
     ripple = 1 + 0.045 * np.sin(a * 9 + 0.6) * t
@@ -283,12 +287,13 @@ def headdress(w):
     w.part.sheet(q, 0.009, p, near, away=np.stack([t[:, 0] * 0, q[..., 1].mean(1), t[:, 0] * 0 + HEAD[2]], 1), lining_patch=w.patch(40, 40, (0, 60)))
 
 
-def robe(w):
+def robe(w, room=0.0):
+    """`room`: how far it stands off the spine, where no mantle hides the thorns."""
     # Over the ribs, loose, gathered by the sash.
     aa, yy = np.meshgrid(around(89), np.linspace(1.475, 0.985, 26))
     bag = 0.022 * np.exp(-(((yy - 1.075) / 0.04) ** 2))
     crease = 0.008 * np.sin(yy * 34 + 2.4 * np.sin(aa * 2 + 0.6)) * smooth(1.04, 1.12, yy) + 0.008 * np.cos(aa * 12) * np.exp(-(((yy - 1.02) / 0.05) ** 2))
-    q = closed(trunk(aa, yy, 0.016 + bag + crease))
+    q = closed(trunk(aa, yy, 0.016 + bag + crease + room * np.clip(0.2 - np.cos(aa), 0, 1)))
     near = lambda p_: {**{n: v for n, v in bones.on_spine(np.minimum(p_, [9, 1.47, 9])).items()}}
     w.part.grid(q, cloth(w, q, (1000, 460), MAIN, 21), near, away=middle_of(q))
     # Below it, to the floor.
@@ -302,6 +307,8 @@ def robe(w):
         s = smooth(-0.10, 0.10, p_[:, 0])
         return {"hips": 1 - k, "leftUpperLeg": k * s, "rightUpperLeg": k * (1 - s)}
 
+    rows, cols = (np.unique(np.linspace(0, n - 1, (n - 1) // w.plain + 1).round().astype(int)) for n in q.shape[:2])
+    q = q[rows][:, cols]
     w.part.sheet(q, 0.011, p, low, away=middle_of(q), lining_patch=w.patch(40, 40, (0, 64)), closed=True)
     # The sash, and the long green stole down its front.
     ys = 1.010 + 0.040 * np.array([0.9, 0.6, 0, -0.6, -0.9])
@@ -353,10 +360,10 @@ def sleeves(w):
     w.part.mirror(m)
 
 
-def mantle(w):
+def mantle(w, ink=MAIN, line=TRIM):
     q = torn_hem(closed(hung("boneclothes-mantle", (22, 97))), 3, 0.060, 6, 3, ring=True)
-    p = cloth(w, q, (1200, 420), MAIN, 27, 7, 0.12)
-    p.line([(0, 0.80), (1, 0.80)], 0.014, TRIM)
+    p = cloth(w, q, (1200, 420), ink, 27, 7, 0.12)
+    p.line([(0, 0.80), (1, 0.80)], 0.014, line)
 
     def near(p_):
         # It fell over arms that hang: it is already where they are.

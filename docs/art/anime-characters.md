@@ -983,6 +983,14 @@ The scout, the shieldbearer and the skeleton archer have two more each as well: 
 - **Half as many points each way** (`plain = 2` on a goblin's `Wear`) and pictures of 640 cannot be told apart at the game's distance, and took a sixth off the goblins' file.
 - **What is hard goes outside what is soft:** the barrel only worked once it was wider than the shirt in it, and its hoops follow the staves.
 
+Rats and spiders have two more each in `tools/kit/vermin.py`, the bone priest in `bonekin.py`.
+
+- **An animal is told by its back.** The body stays the same one in other dyes; what grows on it, or what it is stuck in, is an `outfit:` part of its file. The rat's bristles are such a part too (`outfit:plain`), so that another rat can do without them.
+- **Mushrooms need a flat cap with a pale rim,** or they are eggs. A broken jar needs a few long straight points and a hard light on the glaze, or it is a scarf.
+- **A headdress must be round.** A flat wheel behind the skull was a line from the side, and the stoop laid it on its back. A ring of ribs reads from everywhere.
+- **Without a mantle the robe stands 3 cm off the spine,** or the thorns come through.
+- **Each extra part costs a little** where there are many: 13 rats take a quarter of a millisecond more than before.
+
 ## The mouth and the nose from the side
 
 - **From nose to chin it is one slant,** in shares of the way from the nose's tip to the chin's lowest point. The upper lip comes forward a little, the line turns in where the mouth is, a soft lower lip stays behind the upper one, and a small chin ends about a quarter of that way behind the nose (`LINES` in `tools/kit/heads.py`).

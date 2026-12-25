@@ -20,7 +20,7 @@ SHADE, INK = (0.60, 0.56, 0.64), (0.36, 0.32, 0.40)
 
 Y = 0.42
 UPPER, LOWER = 0.42, 0.74  # as in `pose.ts`
-PARTS = ["body", "face:lidless", "face:lidless:shut"]
+PARTS = ["body", "face:lidless", "face:lidless:shut", "outfit:brood", "outfit:thorned"]
 HUMAN, COLLIDERS = None, []
 BITE = np.array([0.048, 0.420, 0.270])
 
@@ -234,4 +234,8 @@ def make(name):
 
     if name == "body":
         return Entry(name, body(), DYES, kind="monster")
+    if name.startswith("outfit"):
+        import vermin
+
+        return {"brood": vermin.brood, "thorned": vermin.thorned}[name.partition(":")[2]]()
     return Entry(name, eyes(name.endswith(":shut")), DYES, face=True)

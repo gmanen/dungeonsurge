@@ -1,16 +1,17 @@
-"""Two more skeleton warriors and two more archers, so that a pack is no row of twins: other outlines on the bones of `bones.py`.
+"""Two more skeleton warriors, archers and priests, so that a pack is no row of twins: other outlines on the bones of `bones.py`.
 
 The first has a pointed helmet, bare ribs and one shoulder plate. The footman is broad: a wide brim and a
 breastplate. The straggler is slight: a bare skull bound over one eye, and half a cape. Of the archers, the
 first has a hood and a cloak to its calves, the hunter a beaked cap with a feather, and the pincushion the
-arrows of those who shot better.
+arrows of those who shot better. The first priest has a hat split into two horns, the rayed one a crown
+of ribs on its bare skull, and the hatted one a tall drum on its head and a collar like a plate.
 """
 
 import math
 
 import numpy as np
 
-from boneclothes import closed, cloth, middle_of, quiver, swinging, torn_hem
+from boneclothes import closed, cloth, mantle, middle_of, quiver, robe, sleeves, swinging, torn_hem, veil
 from bones import CLOTH, D, ELBOW, HEAD, IRON, LEATHER, LINEN, MAIN, OWN, RUST, SEAM, SOOT, STRAP, TRIM, VOID, WRIST, BRIGHT, Wear, _h, belt, jaw, on_arm, on_leg, rags, rusty, trunk, whole, wound
 from drawn import hung, pen, tone, wedge
 from mesh import curve, smooth, unit
@@ -301,4 +302,118 @@ def pincushion():
     wound(w, [(0.107, 0.215, 0.002), (0.107, 0.16, -0.002), (0.105, 0.105, -0.008)], [0.045, 0.041, 0.040], 4, on_leg, LINEN, 0.2)
     wound(w, [ELBOW + [0.12, 0, 0], ELBOW + [0.18, 0, 0], WRIST - [0.012, 0, 0]], [0.046, 0.043, 0.040], 4, on_arm, LINEN, 0.6)
     w.part.mirror(m)
+    return Entry(w.name, w.part, ["main", "trim", "skin"], w.bones, w.springs, both=True, kind="monster")
+
+
+# --- the priests ---------------------------------------------------------------------------------------------------
+
+
+def crown(w):
+    """Ribs that stand in a ring on its brow and lean outwards, highest behind, with cloth between them. One is broken off."""
+    n = 14
+    ray = np.linspace(-math.pi, math.pi, n + 1)
+    longs = 0.275 - 0.085 * np.cos(ray) + np.array([0, 0.02, -0.01, 0.01, -0.02, 0, 0.01, 0, -0.01, 0.015, -0.13, 0.01, -0.01, 0.02, 0])
+
+    def place(b, k, long):
+        """Up a rib at the angle `b` (0 is ahead): `k` of its length."""
+        out = 1 + 0.62 * k**0.8 - 0.16 * k**3
+        y = 0.142 - 0.030 * (1 - np.cos(b)) * 0.5 + long * k
+        return _h(0, 0, 0) + np.stack([0.114 * out * np.sin(b), y, 0.143 * out * np.cos(b) - 0.022 - 0.30 * long * k], -1)
+
+    b = np.linspace(-math.pi, math.pi, n * 6 + 1)
+    long = np.interp(b, ray, longs)
+    sag = np.abs(np.sin((b + math.pi) / (ray[1] - ray[0]) * math.pi))
+    k = np.linspace(0, 1, 11)[:, None]
+    q = place(b[None], k * (0.80 - 0.17 * sag), np.maximum(long, 0.20))
+    q[:, -1] = q[:, 0]
+    p = w.patch(1000, 340, TRIM)
+    weave(p, 61, 0.01)
+    p.line([(0, 0.94), (1, 0.94)], 0.012, OWN).line([(0, 0.55), (1, 0.55)], 0.007, OWN)
+    tone(p, [wedge((c + 0.5) / n, 0.2, (c + 0.5) / n, 1, 0.022) for c in range(n)] + [[(0, 0), (1, 0), (1, 0.24), (0, 0.24)]], CLOTH)
+    middle = np.stack([0 * k[:, 0], q[..., 1].mean(1) - 0.03, 0 * k[:, 0] + HEAD[2] - 0.022 - 0.08 * k[:, 0]], 1)
+    w.part.sheet(q, 0.009, p, "head", away=middle, lining_patch=w.patch(40, 40, (1, 120)), closed=True)
+    bone = w.patch(60, 260, OWN)
+    tone(bone, [[(0.52, 0), (0.93, 0), (0.93, 1), (0.52, 1)]], (0.66, 0.60, 0.60))
+    for b_, long_ in zip(ray[:-1], longs):
+        t = np.linspace(0, 1, 9)
+        path = place(np.full(9, b_), t, long_) + np.array([math.sin(b_), 0, math.cos(b_)]) * 0.007
+        w.part.tube(path, np.array([0.015, 0.014, 0.0125, 0.012, 0.012, 0.012, 0.013, 0.014, 0.004]), bone, "head", sides=7)
+    # The band they stand in.
+    c = np.linspace(0, math.tau, 40, endpoint=False)
+    band = w.patch(400, 50, "#8a7444")
+    pen(band, [[(u, 0.1), (u + 0.01, 0.9)] for u in np.arange(0.02, 1, 0.06)], 5, SEAM)
+    w.part.tube(_h(0, 0.146, -0.022) + np.stack([0.119 * np.sin(c), -0.030 * (1 - np.cos(c)) * 0.5, 0.149 * np.cos(c)], 1), 0.020, band, "head", sides=8, up=(0, 1, 0), loop=True)
+
+
+def rayed():
+    from pack import Entry
+
+    w = small(Wear("outfit:rayed"))
+    w.plain, w.part.atlas.final = 2, 640
+    jaw(w.part, OWN, 0.002)
+    crown(w)
+    robe(w)
+    sleeves(w)
+    mantle(w, TRIM, OWN)
+    return Entry(w.name, w.part, ["main", "trim", "skin"], w.bones, w.springs, both=True, kind="monster")
+
+
+def drum(w):
+    """A stiff hat like a drum, wider above than below, one side of it dented."""
+    a = around(57)
+    f = curve([0, 0.05, 0.12, 0.80, 0.86, 0.93, 0.97, 1], [[0.118, 0], [0.124, 0.02], [0.119, 0.05], [0.150, 0.300], [0.158, 0.315], [0.160, 0.335], [0.120, 0.352], [0.002, 0.358]])(np.linspace(0, 1, 24))
+    r, y = f[:, :1], f[:, 1:]
+    dent = 0.030 * np.exp(-(((a - 1.9) / 0.4) ** 2) - (((y - 0.20) / 0.06) ** 2))
+    q = np.stack([(r - dent) * np.sin(a) + 0.03 * y, 0.150 + y - 0.030 * (1 - np.cos(a)) * 0.5 * (1 - y / 0.36), (r - dent) * 1.16 * np.cos(a) - 0.022 - 0.30 * y], -1) + HEAD
+    q[:, -1] = q[:, 0]
+    p = w.patch(900, 520, MAIN)
+    weave(p, 62, 0.01)
+    v = lambda k: k / 23
+    p.rect(0, 0, 1, v(3.2), TRIM)
+    p.rect(0, v(18.2), 1, v(21.5), TRIM)
+    for u in np.arange(0.0, 1, 0.125):
+        p.poly([(u + 0.035, v(5)), (u + 0.090, v(5)), (u + 0.0625, v(16.5))], TRIM)
+    tone(p, [[(0.02, 0), (0.24, 0), (0.24, 1), (0.02, 1)], wedge(0.62, 0.1, 0.64, 0.8, 0.03), wedge(0.86, 0.1, 0.84, 0.8, 0.03)], CLOTH)
+    pen(p, [[(0, v(3.2)), (0.5, v(3.3)), (1, v(3.2))], [(0, v(18.1)), (0.5, v(18.2)), (1, v(18.1))]], 7, SEAM)
+    middle = np.stack([y[:, 0] * 0, HEAD[1] + 0.13 + 0.9 * y[:, 0], HEAD[2] - 0.022 - 0.30 * y[:, 0]], 1)
+    w.part.sheet(q, 0.009, p, "head", away=middle, lining_patch=w.patch(40, 40, (0, 70)), closed=True)
+
+
+def plate(w):
+    """A round collar of gilt leather that covers both shoulders."""
+    a = around(65)
+    t = np.linspace(0, 1, 9)
+    out = curve([0, 0.2, 0.5, 1], [[0.092, 0.092, 0.0], [0.150, 0.130, 0.010], [0.232, 0.190, 0.045], [0.318, 0.262, 0.125]])(t)
+    scallop = 1 + 0.035 * np.abs(np.sin(a * 6)) * t[:, None] ** 3
+    q = np.stack([out[:, :1] * np.sin(a) * scallop, 1.522 - out[:, 2:] - 0.030 * np.clip(np.cos(a), 0, 1) * t[:, None], out[:, 1:2] * np.cos(a) * scallop - 0.012], -1)
+    q[:, -1] = q[:, 0]
+    p = w.patch(1000, 260, TRIM)
+    p.rect(0, 0.86, 1, 1, MAIN)
+    p.rect(0, 0.40, 1, 0.47, MAIN)
+    for k in range(12):
+        u = (k + 0.5) / 12
+        p.dot(u, 0.66, 0.017, MAIN)
+        p.dot(u, 0.66, 0.010, OWN)
+    pen(p, [[(k / 12, 0.48), (k / 12 + 0.002, 0.85)] for k in range(13)], 7, SEAM)
+    tone(p, [[(0, 0), (1, 0), (1, 0.14), (0, 0.14)], [(0.02, 0.1), (0.10, 0.1), (0.14, 1), (0.02, 1)], [(0.70, 0.1), (0.76, 0.1), (0.80, 1), (0.70, 1)]], CLOTH)
+
+    def near(p_):
+        k = 0.22 * smooth(0.18, 0.30, np.abs(p_[:, 0]))
+        left = p_[:, 0] > 0
+        return {"chest": 1 - k, "leftUpperArm": k * left, "rightUpperArm": k * ~left}
+
+    w.part.sheet(q, 0.013, p, near, away=(0, 1.25, 0), lining_patch=w.patch(40, 40, (0, 80)), closed=True)
+
+
+def hatted():
+    from pack import Entry
+
+    w = small(Wear("outfit:hatted"))
+    w.plain, w.part.atlas.final = 2, 640
+    jaw(w.part, OWN, 0.002)
+    drum(w)
+    veil(w)
+    robe(w, 0.030)
+    sleeves(w)
+    plate(w)
     return Entry(w.name, w.part, ["main", "trim", "skin"], w.bones, w.springs, both=True, kind="monster")

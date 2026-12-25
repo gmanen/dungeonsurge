@@ -596,7 +596,7 @@ def warrior():
     return Entry(w.name, w.part, ["main", "trim", "skin"], w.bones, w.springs, both=True, kind="monster")
 
 
-PARTS = ["body", "face:lidless", "face:lidless:shut", "outfit:warrior", "outfit:archer", "outfit:priest", "outfit:footman", "outfit:straggler", "outfit:hunter", "outfit:pincushion"]
+PARTS = ["body", "face:lidless", "face:lidless:shut", "outfit:warrior", "outfit:archer", "outfit:priest", "outfit:footman", "outfit:straggler", "outfit:hunter", "outfit:pincushion", "outfit:rayed", "outfit:hatted"]
 
 
 def make(name):
@@ -609,4 +609,4 @@ def make(name):
     import boneclothes
     import bonekin
 
-    return {"warrior": warrior, "footman": bonekin.footman, "straggler": bonekin.straggler, "hunter": bonekin.hunter, "pincushion": bonekin.pincushion, "archer": boneclothes.archer, "priest": boneclothes.priest}[name.partition(":")[2]]()
+    return {"warrior": warrior, "footman": bonekin.footman, "straggler": bonekin.straggler, "hunter": bonekin.hunter, "pincushion": bonekin.pincushion, "rayed": bonekin.rayed, "hatted": bonekin.hatted, "archer": boneclothes.archer, "priest": boneclothes.priest}[name.partition(":")[2]]()
