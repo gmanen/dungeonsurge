@@ -15,12 +15,12 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from seen import seen  # noqa: E402
-from campus import ball_of, ivy, lodging, plinth, ring, star  # noqa: E402
+from campus import ball_of, coil, hanging, ivy, lodging, open_door, pack, plinth, ring, star, striped  # noqa: E402
 from guilds import banner, chimney, hung, quest_board  # noqa: E402
 from shapes import linear, noise, rope  # noqa: E402
 from town import (  # noqa: E402
     BRASS, FLOWERS, GREENS, IRON, PALE, PLANK, TIMBER,
-    barrel, bolts, box_, boards, courses, cuts, door, flat, flower_box, hewn, lantern, lathe, leaves, log, main, pick, rolled, roof, round_block, sack, sheet, shell, turret, wall_lamp, window, without,
+    barrel, bolts, box_, courses, cuts, door, flat, flower_box, hewn, lantern, lathe, leaves, log, main, pick, rolled, roof, round_block, sack, sheet, shell, turret, wall_lamp, window, without,
 )
 
 BLUE = ["#4f74a8", "#5b82b6", "#44679a", "#6a90c0"]
@@ -31,44 +31,6 @@ GOLD = ("#f6cf6a", "#fbf1dc")
 
 def sign_star(x, y, z):
     return star(x, y, z - 0.1, 0.4, GOLD, 1)
-
-
-def hanging(x, y, z, seed, s=0.95, chain=0.3):
-    """A lantern on a chain, its hook at height `y`."""
-    return [log((x, y, z), (x, y - chain, z), 0.04, 0.04, IRON, seed, "iron", rough=0.0)] + lantern((x, y - chain - 0.7 * s, z), seed + 1, s)
-
-
-def open_door(x, Z, color, seed, high=2.6, wide=1.9):
-    """Both leaves stand open: whoever wants to join comes in. Behind them it is warm and light."""
-    back = flat([(x - wide / 2, 0.16, Z + 0.02), (x + wide / 2, 0.16, Z + 0.02), (x + wide / 2, high, Z + 0.02), (x - wide / 2, high, Z + 0.02)], "#ffce7a", "glow", 48, 40, 0, seed, (0, 0, 1), 0)
-    k = np.clip((back.p[:, 1:2] - 0.16) / (high - 0.16), 0, 1)
-    back.color = linear("#ffd48a") * (1 - k) + linear("#c47a3c") * k
-    # A floor of boards, and a counter at the far wall with somebody's lamp on it.
-    u, y = np.abs(back.p[:, 0] - x), back.p[:, 1] - 0.16
-    back.color[y < 0.42] = linear("#b8743e")
-    back.color[(y < 0.42) & ((back.p[:, 0] - x) / (0.55 + y) * 3 % 1 < 0.12)] = linear("#8a5230")
-    back.color[(y > 0.36) & (y < 0.86) & (u < 0.52)] = linear("#7a4428")
-    back.color[(y > 0.8) & (y < 0.88) & (u < 0.58)] = linear("#c98a4e")
-    back.color[(np.abs(back.p[:, 0] - x - 0.3) < 0.07) & (y > 0.88) & (y < 1.08)] = linear("#fff3c8")
-    out = [back]
-    for s in (-1, 1):
-        leaf = boards(0, wide / 2, 0.16, high, color, seed + 2 + s, 0.07, 0.2)
-        leaf += [log((0.03, y, 0.05), (wide / 2 - 0.1, y, 0.05), 0.09, 0.03, IRON, seed + 5, "iron", rough=0.004) for y in (0.55, 1.95)]
-        # Turned out on its hinges, a little less than all the way.
-        out += [q.put(rot=(0, -1.15 if s > 0 else math.pi + 1.15, 0)).put((x + s * wide / 2, 0, Z + 0.08)) for q in leaf]
-        out.append(log((x + s * (wide / 2 + 0.1), 0.1, Z + 0.03), (x + s * (wide / 2 + 0.1), high + 0.1, Z + 0.03), 0.17, 0.2, TIMBER[s], seed + 8 + s, rough=0.015))
-    out.append(log((x - wide / 2 - 0.24, high + 0.12, Z + 0.05), (x + wide / 2 + 0.24, high + 0.12, Z + 0.05), 0.2, 0.24, TIMBER[2], seed + 11, rough=0.015))
-    return out
-
-
-def striped(x0, x1, y0, y1, z0, z1, colors, seed):
-    """Cloth stretched from high behind (`y1`, `z0`) to low in front (`y0`, `z1`), its hem scalloped."""
-    out = []
-    n = round((x1 - x0) / 0.4)
-    for i in range(n):
-        a, b = x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + 1) / n
-        out += sheet(lambda u, v, a=a, b=b: (a + (b - a) * u, y1 + (y0 - y1) * min(v / 0.85, 1) - 0.07 * math.sin(min(v / 0.85, 1) * math.pi) - max(0, v - 0.85) * 1.7 * (0.55 + 0.45 * math.sin(u * math.pi)), z0 + (z1 - z0) * min(v / 0.85, 1) + 0.02), colors[i % 2], 3, 8)
-    return out
 
 
 def register(seed):
@@ -97,19 +59,6 @@ def register(seed):
     out += striped(-1.95, 1.95, 2.47, 2.95, -1.12, 0.85, ("#3f6cab", "#f3ead6"), seed + 11)
     out.append(log((-1.98, 2.92, -1.12), (1.98, 2.92, -1.12), 0.1, 0.1, TIMBER[0], seed + 12, rough=0.012))
     return out
-
-
-def pack(x, z, seed, color="#8a5a38", y=0.0):
-    """What one takes below: a pack with a bed roll on top."""
-    out = [lathe([(0.2, 0), (0.29, 0.1), (0.27, 0.45), (0.17, 0.58), (0, 0.6)], color, "leather", seed, 11, 0.02, (1.1, 0.75)),
-           hewn(0.4, 0.1, 0.22, "#6d4329", seed + 1, "leather", cut=0.03).put((0, 0.2, 0.22)), hewn(0.07, 0.03, 0.09, BRASS, seed, "plain").put((0, 0.24, 0.28)),
-           lathe([(0, 0), (0.13, 0), (0.13, 0.7), (0, 0.7)], ("#4f6f8f", "#8f9a5a", "#a8443f")[seed % 3], "cloth", seed, 10).put(rot=(0, 0, math.pi / 2)).put((0.35, 0.68, 0))]
-    out += [lathe([(0.14, 0.12 + 0.36 * k), (0.14, 0.18 + 0.36 * k)], "#6d4329", "leather", seed, 10).put(rot=(0, 0, math.pi / 2)).put((0.35, 0.68, 0)) for k in (0, 1)]
-    return [q.put((x, y, z), (0, 0.3 * (seed % 3 - 1), 0)) for q in out]
-
-
-def coil(x, y, z, seed):
-    return [rope([(math.cos(a) * 0.27, 0.045 + 0.08 * k, math.sin(a) * 0.27) for a in np.linspace(0, 2 * math.pi, 13)], 0.045, "#c9a86e", seed + k, 0.2, "cloth", 22, 6).put((x, y, z)) for k in range(3)]
 
 
 def torches(x, z, seed):

@@ -196,6 +196,10 @@ const TONES = /* glsl */ `
     float dsEdge = 0.02;
     dsFire += uGlow * dsWay.w * (1.0 - 0.7 * dsSunny) * (0.3 * smoothstep(0.02, 0.5, dsNear) + 0.4 * smoothstep(0.26 - dsEdge, 0.26 + dsEdge, dsNear) + 0.5 * smoothstep(0.56 - dsEdge, 0.56 + dsEdge, dsNear));
   }
+  // On the ground lamplight takes the place of the violet shade: added to it, it would come out pink, and red on the floor warns of a blow.
+  float dsFloor = smoothstep(0.9, 0.97, dsUp) * (1.0 - smoothstep(0.35, 0.9, abs(vWorld.y)));
+  dsLight = mix(dsLight, vec3(1.0, 0.76, 0.38) * max(1.05, dsLight.r), dsFloor * clamp(dsFire.r * 0.75, 0.0, 0.8));
+  dsFire *= 1.0 - dsFloor;
   // Where it turns sharply runs a drawn line, and where it turns away from the eye: its own colour, darker.
   vec3 dsSide = normalize(vNormal);
   float dsTurn = length(fwidth(dsSide)) / max(length(fwidth(vViewPosition)), 1e-5);
