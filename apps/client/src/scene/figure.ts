@@ -51,13 +51,16 @@ import {
   type Bowstring,
   type StrikeStyle,
 } from "./models/gear.ts";
+import { letDown, type Skin, skinOf } from "./settle.ts";
 import { loadCharacter } from "./models/character.ts";
 import { buildHumanoid, HIP_HEIGHT } from "./models/humanoid.ts";
 import {
+  backAcross,
   fallFrom,
   GESTURE_NEEDS,
   isPastime,
   laid,
+  lies,
   layAcross,
   LEAP,
   poseHumanoid,
@@ -200,7 +203,8 @@ const MOOD_SECONDS: Record<Mood, number> = {
 const GESTURE_SECONDS: Record<Gesture, number> = {
   strike: 0.55,
   cast: 0.5,
-  hit: 0.35,
+  shout: 0.7,
+  hit: 0.45,
   block: 0.4,
   dodge: 0.35,
   reach: 2.6,
@@ -434,6 +438,8 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   let bowstring: { group: Group; string: Bowstring } | null = null;
   /** How far what it held has come down with it, 0 to 1. */
   let dropped = 0;
+  /** Where the sheaths of somebody who lies there hang otherwise. */
+  const sheaths = new Map<Group, { at: Vector3; turn: Quaternion }>();
   let pulled = 0;
   /** How far an archer's arms are lined up with the shot, 0 to 1. */
   let aimed = 0;
@@ -843,9 +849,13 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   /** How far each hand is open. */
   const fingers = { R: 0, L: 0 };
   let frame = measure(rig, body.rest);
+  /** Points of its skin, from the moment it falls. */
+  let skin: Skin | null = null;
   let angle: number | null = null;
   let lift = 0;
   let forward = 0;
+  /** How far the pose puts it to its left, next to its own place. */
+  let beside = 0;
   let tip = 0;
   /** Its first frame: it is already in its pose, not on its way to it. */
   let fresh = true;
@@ -900,6 +910,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         rig = loaded;
         rig.root.scale.setScalar(spec.scale);
         frame = measure(rig, rig.rest ?? body.rest);
+        skin = null;
         const on = armed;
         armed = null;
         change = null;
@@ -1030,7 +1041,11 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         stride += Math.abs(by) * (body.treads ?? 2) * (1 - Math.min(1, pace * 3));
       }
       if (!state.down) fall = undefined;
-      else if (fall) fall.t += seconds;
+      else if (!skin && rig.bones.has("armR")) {
+        // Before it moves: the model is where its bones are.
+        rig.sync?.(0, true, null);
+        skin = skinOf(rig.root, rig.bones);
+      } else if (fall) fall.t += seconds;
       else {
         const { ahead, left } = blow ?? { ahead: 1, left: 0 };
         // From its left it falls to its right.
@@ -1103,13 +1118,12 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
               }
             : null,
         beat,
-        drift:
-          gesture?.kind === "strike" || gesture?.kind === "cast"
-            ? [
-                ((x - begun.x) * Math.cos(angle) + (z - begun.y) * Math.sin(angle)) / spec.scale,
-                ((x - begun.x) * Math.sin(angle) - (z - begun.y) * Math.cos(angle)) / spec.scale,
-              ]
-            : [0, 0],
+        drift: gesture
+          ? [
+              ((x - begun.x) * Math.cos(angle) + (z - begun.y) * Math.sin(angle)) / spec.scale,
+              ((x - begun.x) * Math.sin(angle) - (z - begun.y) * Math.cos(angle)) / spec.scale,
+            ]
+          : [0, 0],
         guard: state.guard || torch === null,
         free: state.free ?? false,
         down: state.down,
@@ -1145,6 +1159,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       }
       lift += (pose.lift - lift) * k;
       forward += (pose.forward - forward) * k;
+      beside += ((pose.aside ?? 0) - beside) * k;
       tip += (pose.tip - tip) * k;
       const first = rig.root.children[0];
       if (first) {
@@ -1152,14 +1167,24 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         const rest = rig.rest ?? body.rest;
         first.position.y = rest + lift * (monster ? rest / body.rest : 1);
         first.position.z = forward;
+        first.position.x = beside;
         first.rotation.x =
           (pose.turns[first.name]?.[0] ?? 0) * (Math.abs(tip) > 0.05 ? 0 : 1) - tip;
       }
       root.position.set(x, (state.high ?? 0) / WORLD_HEX, z);
-      const lies = fall ? layAcross(fall.how, angle, CAMERA_AWAY) * laid(fall.how, fall.t) : 0;
-      roll += (lies - roll) * (fresh || fall ? 1 : Math.min(1, seconds * 8));
+      const across = !fall
+        ? 0
+        : monster
+          ? layAcross(fall.how, angle, CAMERA_AWAY)
+          : backAcross(angle, CAMERA_AWAY);
+      const turned = fall ? across * laid(fall.how, fall.t) : 0;
+      roll += (turned - roll) * (fresh || fall ? 1 : Math.min(1, seconds * 8));
       root.rotation.y = Math.PI / 2 - angle - roll;
       reachForIt();
+      if (state.down && fall && skin)
+        letDown(root, rig.bones, skin, ...lies(fall.how, fall.t), (b) => {
+          if (!posed.has(b)) posed.set(b, b.quaternion.clone());
+        });
       if (bowstring && !state.down) {
         const drawn = state.windup && armed ? Math.min(1, state.windup.t / 0.35) : 0;
         aimed += (drawn - aimed) * (fresh ? 1 : Math.min(1, seconds * (drawn > aimed ? 14 : 8)));
@@ -1182,7 +1207,8 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         fingers[side] += (want - fingers[side]) * (fresh ? 1 : Math.min(1, seconds * 6));
       }
       rig.open?.(fingers.R, fingers.L);
-      const striking = gesture?.kind === "strike" || gesture?.kind === "cast";
+      const striking =
+        gesture?.kind === "strike" || gesture?.kind === "cast" || gesture?.kind === "shout";
       if (state.windup || striking) feel("effort", MOOD_SECONDS.effort);
       moodLeft -= seconds;
       if (moodLeft <= 0) mood = state.mood ?? null;
@@ -1191,6 +1217,20 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       dropped = state.down && fall ? laid(fall.how, fall.t) : Math.max(0, dropped - seconds * 4);
       for (const thing of held) {
         const { group } = thing;
+        if (thing.sheath) {
+          // The empty sheath lies on the floor beside the hip.
+          const { sheath } = thing;
+          const was = sheaths.get(sheath);
+          if (was) {
+            sheath.position.copy(was.at);
+            sheath.quaternion.copy(was.turn);
+          }
+          if (dropped > 0) {
+            if (!was)
+              sheaths.set(sheath, { at: sheath.position.clone(), turn: sheath.quaternion.clone() });
+            layFlat(sheath, false, dropped);
+          } else sheaths.delete(sheath);
+        }
         if (!armed || thing.floats || change) continue;
         if (thing.home) {
           group.position.copy(thing.home.at);
@@ -1242,13 +1282,13 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     play(kind, seconds, nth) {
       // A blow is not cut short by the flinch of the one received meanwhile.
       if (gesture && gesture.kind === "strike" && kind === "hit" && gesture.t < 0.6) return;
-      if (kind === "strike" || kind === "cast") {
+      if (kind === "strike" || kind === "cast" || kind === "shout") {
         // One blow after another comes from the other side.
         if (nth !== undefined) beat = nth;
         else if (!winding) beat = time - struckAt < CHAIN ? beat + 1 : 0;
         struckAt = time + (seconds ?? 0);
-        if (last) Object.assign(begun, last);
       }
+      if (last) Object.assign(begun, last);
       gesture = { kind, t: 0, seconds: seconds ?? GESTURE_SECONDS[kind], wound: winding };
     },
 

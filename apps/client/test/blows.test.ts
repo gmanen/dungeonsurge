@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { momentOf } from "../src/scene/blows.ts";
 import { FRAME } from "../src/scene/idles.ts";
 import type { StrikeStyle } from "../src/scene/models/gear.ts";
-import { poseHumanoid, type Motion, type Pose } from "../src/scene/pose.ts";
+import { backAcross, poseHumanoid, type Motion, type Pose } from "../src/scene/pose.ts";
 
 const motion = (style: StrikeStyle, t: number, more: Partial<Motion> = {}): Motion => ({
   time: 0,
@@ -26,7 +26,7 @@ function ankle(p: Pose, side: "L" | "R"): Vector3 {
     const turn = new Quaternion().setFromEuler(new Euler(...(p.turns[name] ?? [0, 0, 0])));
     at.multiply(new Matrix4().compose(new Vector3(x, y, 0), turn, new Vector3(1, 1, 1)));
   };
-  bone("hips", 0, 0);
+  bone("hips", p.aside ?? 0, 0);
   bone(`thigh${side}`, side === "L" ? FRAME.leg : -FRAME.leg, -FRAME.drop);
   bone(`shin${side}`, 0, -FRAME.thigh);
   bone(`foot${side}`, 0, -FRAME.shin);
@@ -78,4 +78,39 @@ describe("blows with the whole body", () => {
     for (const seconds of [0.3, 0.4, 0.7, 1])
       expect(momentOf(0.28, seconds, false).swung).toBeCloseTo(1, 5);
   });
+});
+
+describe("being struck", () => {
+  const struck = (t: number, ahead: number, left: number, more: Partial<Motion> = {}) =>
+    poseHumanoid(
+      motion("slash", t, {
+        gesture: { kind: "hit", style: "slash", t },
+        blow: { ahead, left, hard: 1 },
+        ...more,
+      }),
+    );
+
+  it("gives way from the blow, and a foot steps after the body", () => {
+    const [from, behind, left] = [struck(0.3, 1, 0), struck(0.3, -1, 0), struck(0.3, 0, 1)];
+    expect(from.forward).toBeLessThan(-0.1);
+    expect(behind.forward).toBeGreaterThan(0.1);
+    expect(left.aside).toBeLessThan(-0.1);
+    expect(ankle(from, "R").z).toBeLessThan(ankle(struck(0, 1, 0), "R").z - 0.15);
+    expect(ankle(behind, "L").z).toBeGreaterThan(ankle(struck(0, 1, 0), "L").z + 0.15);
+  });
+
+  it("does not hide a blow that is being drawn back", () => {
+    const windup = { style: "slash", t: 1 } as const;
+    const calm = poseHumanoid(motion("slash", 0, { gesture: null, windup }));
+    const hit = struck(0.3, 1, 0, { windup });
+    expect(hit.turns.armR).toEqual(calm.turns.armR);
+    expect(hit.turns.handR).toEqual(calm.turns.handR);
+  });
+});
+
+it("nobody falls on their back with their feet towards the camera", () => {
+  for (let angle = -3; angle <= 3; angle += 0.1) {
+    const lies = angle + backAcross(angle, 0.7) - 0.7;
+    expect(Math.abs(Math.cos(lies))).toBeLessThan(0.5);
+  }
 });

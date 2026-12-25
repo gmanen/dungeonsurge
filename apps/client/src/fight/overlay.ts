@@ -93,7 +93,8 @@ export function createFightOverlay(renderer: FightRenderer) {
         const t = whole <= 0 ? 1 : Math.max(0, Math.min(1, (time - move.startedAt) / whole));
         if (unit.role !== "leader")
           windups.set(unit.id, {
-            skill: rules.magic === true || rules.shot === "magic",
+            // Magic that is struck with the weapon is drawn back like any blow.
+            skill: (rules.magic === true && rules.shape.type !== "arc") || rules.shot === "magic",
             t,
             ...(rules.long &&
               rules.shape.type === "spot" && {
