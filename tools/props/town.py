@@ -34,9 +34,11 @@ PLANK = ["#b07f50", "#a07046", "#bd8f60", "#94673f"]
 PLASTER = "#f1e3c6"
 SLATE = ["#71839c", "#7e91aa", "#677a94", "#8a9db3", "#75869c", "#6d859e"]
 # The town has two roofs: faded brick on its houses, worn copper (or slate) where a craft is at work.
-RED = ["#a5615a", "#b06c62", "#98574f", "#ba7a6c"]
-RUST = ["#96544c", "#a25f55", "#8a4c46", "#ab6a5e"]
-COPPER = ["#5fa3a0", "#6fb1ac", "#528f90", "#7dbdb6", "#659b9c"]
+RED = ["#a55c60", "#b06768", "#985256", "#ba7573"]
+RUST = ["#964f54", "#a25a5d", "#8a484d", "#ab6566"]
+COPPER = ["#549da6", "#64abb2", "#488996", "#72b7bc", "#5a95a2"]
+# Slate again, but the brown kind.
+UMBER = ["#85776a", "#928476", "#786b60", "#9c8e80", "#897a70"]
 BRICK = ["#b05c44", "#9c4e3c", "#bd6b50", "#a65640"]
 IRON = "#5a5560"
 STEEL = "#b9bfcc"
@@ -991,7 +993,7 @@ def vat(x, z, rad, high, liquid, seed):
 def leatherworker(seed=8000):
     """Low and broad under slates, half its work out of doors: hides laced into frames, tubs, belts on a rail."""
     X, Z, EAVE, RIDGE = 4.0, 2.7, 3.55, 5.9
-    out = shell(X, Z, EAVE, RIDGE, SLATE, "#e8d3b0", seed, gap=(-2.0, 0.0, 1.95))
+    out = shell(X, Z, EAVE, RIDGE, UMBER, "#e8d3b0", seed, gap=(-2.0, 0.0, 1.95))
     out += hatch(1.9, 1.75, Z + 0.06, seed + 1)
     out += door(-0.35, Z, ["#8a5a45", "#7c4f3c", "#96654d"], seed + 2)
     out += [q.put((0, 0, Z)) for q in window(-2.6, 1.55, 0.8, 0.95, seed + 3)]

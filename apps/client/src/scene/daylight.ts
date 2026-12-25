@@ -158,7 +158,8 @@ const TONES = /* glsl */ `
   float dsSunny = smoothstep(0.16 - dsSoft, 0.16 + dsSoft, dsTold) * smoothstep(0.38, 0.62, dsReached);
   vec3 dsUpward = viewMatrix[1].xyz;
   float dsUp = dot(dsForm, dsUpward);
-  vec3 dsLight = mix(uShade, uSky, smoothstep(0.35, 0.6, dsUp));
+  // Flat ground sees all of the sky, a roof only some of it.
+  vec3 dsLight = mix(uShade, uSky, smoothstep(0.6, 0.95, dsUp));
   // The bright ground throws a little back at what stands on it.
   dsLight += uSun * 0.09 * (1.0 - smoothstep(0.0, 2.6, vWorld.y)) * (1.0 - max(0.0, dsUp));
   // A face that looks straight at the sun is a little brighter than one it grazes.
@@ -192,8 +193,10 @@ const TONES = /* glsl */ `
   float dsGrey = mix(dot(dsPaint, vec3(0.21, 0.72, 0.07)), max(dsPaint.r, max(dsPaint.g, dsPaint.b)), 0.35);
   float dsPale = 0.55 * (1.0 - dsSunny) * smoothstep(1.4, 2.4, vWorld.y) * step(0.01, uInk);
   dsPaint = mix(dsPaint, vec3(1.08, 0.98, 0.84) * dsGrey, dsPale);
-  vec3 dsSeen = dsPaint * dsLight * dsDrawn;
-  dsSeen = mix(mix(vec3(0.98, 0.99, 1.12), vec3(1.04, 1.0, 0.93), dsSunny) * dot(dsSeen, vec3(0.21, 0.72, 0.07)), dsSeen, uInk > 0.0 ? uColour : mix(uColour, 1.0, 0.4));
+  // Only the paint is held back: the sun keeps its gold.
+  float dsKept = uInk > 0.0 ? uColour : mix(uColour, 1.0, 0.4);
+  vec3 dsCalm = mix(vec3(dot(dsPaint, vec3(0.21, 0.72, 0.07))), dsPaint, dsKept);
+  vec3 dsSeen = dsCalm * dsLight * dsDrawn;
   // What fire falls on keeps its colour, and leaves (without ink) some of theirs.
   dsSeen = dsHaze(dsSeen + dsPaint * dsFire * dsDrawn);
   vec3 outgoingLight = dsSeen + totalEmissiveRadiance;`;
