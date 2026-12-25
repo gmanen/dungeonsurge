@@ -35,6 +35,8 @@ export interface TownScreen {
   entrance: Town["entrance"]["model"];
   /** Puts the party's first somewhere, for scripted pictures; the others gather behind. */
   stand(at: Spot): void;
+  /** Where the first of the party is. */
+  readonly at: Spot;
   zoom(zoom: number): void;
   close(): void;
 }
@@ -328,6 +330,9 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
       town = { ...town, entrance: { ...town.entrance, model } };
       ground = new Ground(settled(town), built);
       setLight(light);
+    },
+    get at() {
+      return party[0]?.at ?? town.start;
     },
     stand(at) {
       party = together(at);

@@ -83,7 +83,7 @@ def leather_hall(seed=70000):
 def leather_lodging(seed=71000):
     """A gallery on the first floor, with blankets and hides over its rail; the quartermaster below it."""
     X, Z = 7.1, 3.3
-    out = lodging(X, Z, 7.8, 11.2, RUST, PLASTER, seed, bolts(["#c98d55", "#8f5236", "#e0c08c", "#6a3b28"]), WOOD, 1.0, 3.8, -4.4, (-4.4, 4.2, 10.5))
+    out = lodging(X, Z, 7.8, 11.2, RUST, PLASTER, seed, bolts(["#c98d55", "#8f5236", "#e0c08c", "#6a3b28"]), WOOD, 1.0, 3.8, (-4.4, 4.2, 10.5))
     f = lambda q: q.put((0, 0, Z))
     x0, deep = -1.9, 1.2
     out += [f(hewn(0.31, 0.1, X - x0 + 0.2, PLANK[i], seed + 70 + i, "wood", n=5, cut=0.02, rough=0.012).put(rot=(0, 0, math.pi / 2)).put(((x0 + X) / 2, 5.15, 0.16 + 0.31 * i))) for i in range(4)]

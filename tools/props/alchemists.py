@@ -93,7 +93,7 @@ def alchemists_hall(seed=50000):
 def alchemists_lodging(seed=51000):
     """Herbs hang to dry under its eaves and grow in every window."""
     X, Z = 7.1, 3.3
-    out = lodging(X, Z, 7.9, 11.3, SLATE, PLASTER, seed, shelf_of_flasks, WOOD, -1.0, -3.6, 4.4, (4.4, 4.2, 10.6))
+    out = lodging(X, Z, 7.9, 11.3, SLATE, PLASTER, seed, shelf_of_flasks, WOOD, -1.0, -3.6, (4.4, 4.2, 10.6), board=4.4)
     for i in range(5):
         out += flask(-1.9 + i * 0.42, 1.115, Z + 0.24, BREWS[i], seed + i, 1.1 + 0.4 * (i % 2))
     out.append(log((-2.6, 2.95, Z + 0.55), (0.6, 2.95, Z + 0.55), 0.06, 0.06, TIMBER[1], seed + 70, rough=0.005))

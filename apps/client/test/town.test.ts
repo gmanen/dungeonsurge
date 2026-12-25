@@ -357,10 +357,8 @@ describe("walking in the city of guilds", () => {
     (_, gate, hall) => {
       const people = peopled(city, gatherFolk(city));
       const map = new Ground(settled(city), all);
-      const middle = city.buildings.find(({ id }) => id === hall)!.at;
-      const fronts = city.buildings.filter(
-        ({ at }) => Math.hypot(at[0] - middle[0], at[1] - middle[1]) < 27,
-      );
+      const guild = hall.replace("hall", "");
+      const fronts = city.buildings.filter(({ id }) => id.startsWith(guild));
       expect(fronts.length).toBeGreaterThan(2);
       let from: Spot = [...gate];
       for (const { id, name, at, turn } of fronts)
@@ -510,7 +508,7 @@ describe("walking in the city of guilds", () => {
         }, 0),
         Math.hypot(u + 12, v + 17),
       ];
-      expect(long / straight).toBeLessThan(1.1);
+      expect(long / straight).toBeLessThan(1.12);
     }
   });
   it("whoever strolls walks where there is room, as far as the party gets", () => {

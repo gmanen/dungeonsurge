@@ -524,11 +524,11 @@ const DOORS: Readonly<Record<string, number>> = {
   "jewelers-lodging": -2.4,
   "alchemists-hall": 1.4,
   "alchemists-lodging": -1,
-  "tailors-lodging": -1.2,
+  "tailors-lodging": 4.2,
   "leather-hall": -0.8,
   "leather-lodging": 1,
   "adventurers-hall": 3,
-  "adventurers-lodging": 2,
+  "adventurers-lodging": -4.2,
 };
 /** How far before the wall one stops. */
 const DOORSTEP = 1.4;
