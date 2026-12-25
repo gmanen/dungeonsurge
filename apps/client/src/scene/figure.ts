@@ -51,7 +51,7 @@ import {
   type Bowstring,
   type StrikeStyle,
 } from "./models/gear.ts";
-import { letDown, type Skin, skinOf } from "./settle.ts";
+import { layAgain, letDown, type Lying, type Skin, skinOf } from "./settle.ts";
 import { loadCharacter } from "./models/character.ts";
 import { buildHumanoid, HIP_HEIGHT } from "./models/humanoid.ts";
 import {
@@ -230,6 +230,8 @@ const TOWARD = new Euler();
 const PUT_DOWN = 0.45;
 /** Seconds a dead monster lies before it is taken for still: its hair and cloth have settled by then. */
 const COMES_TO_REST = 4;
+/** Seconds after which whoever fell no longer moves. */
+const SETTLED = 2;
 
 /** Seconds it takes its time to get up again. */
 const GET_UP = 0.5;
@@ -598,6 +600,14 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     group.position.copy(glide.at);
     group.quaternion.copy(glide.turn);
   }
+  /** Points of its skin; beasts lie as their poses say. */
+  function measured(): Skin | null {
+    if (!rig.bones.has("armR")) return null;
+    // The model goes where its bones are.
+    rig.sync?.(0, true, null);
+    return skinOf(rig.root, rig.bones);
+  }
+
   /** After the pose: the hands go to what they draw or put away. */
   function reachForIt(): void {
     if (!change) return;
@@ -849,8 +859,10 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   /** How far each hand is open. */
   const fingers = { R: 0, L: 0 };
   let frame = measure(rig, body.rest);
-  /** Points of its skin, from the moment it falls. */
+  /** Points of its skin, for when it falls: of the loaded model, not of the body it waits in. */
   let skin: Skin | null = null;
+  /** How it lies, once it does. */
+  let lying: Lying | null = null;
   let angle: number | null = null;
   let lift = 0;
   let forward = 0;
@@ -910,7 +922,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         rig = loaded;
         rig.root.scale.setScalar(spec.scale);
         frame = measure(rig, rig.rest ?? body.rest);
-        skin = null;
+        skin = measured();
         const on = armed;
         armed = null;
         change = null;
@@ -1040,12 +1052,10 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         if (turning < 0.01) turning = 0;
         stride += Math.abs(by) * (body.treads ?? 2) * (1 - Math.min(1, pace * 3));
       }
+      // A body without a model of its own is measured now.
+      if (state.down && !skin && !waiting) skin = measured();
       if (!state.down) fall = undefined;
-      else if (!skin && rig.bones.has("armR")) {
-        // Before it moves: the model is where its bones are.
-        rig.sync?.(0, true, null);
-        skin = skinOf(rig.root, rig.bones);
-      } else if (fall) fall.t += seconds;
+      else if (fall) fall.t += seconds;
       else {
         const { ahead, left } = blow ?? { ahead: 1, left: 0 };
         // From its left it falls to its right.
@@ -1181,10 +1191,16 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       roll += (turned - roll) * (fresh || fall ? 1 : Math.min(1, seconds * 8));
       root.rotation.y = Math.PI / 2 - angle - roll;
       reachForIt();
-      if (state.down && fall && skin)
-        letDown(root, rig.bones, skin, ...lies(fall.how, fall.t), (b) => {
+      if (state.down && fall && skin) {
+        const kept = (b: Object3D) => {
           if (!posed.has(b)) posed.set(b, b.quaternion.clone());
-        });
+        };
+        if (lying) layAgain(lying, skin.bones, kept);
+        else {
+          const down = letDown(root, rig.bones, skin, ...lies(fall.how, fall.t), kept);
+          if (fall.t > SETTLED) lying = down;
+        }
+      } else lying = null;
       if (bowstring && !state.down) {
         const drawn = state.windup && armed ? Math.min(1, state.windup.t / 0.35) : 0;
         aimed += (drawn - aimed) * (fresh ? 1 : Math.min(1, seconds * (drawn > aimed ? 14 : 8)));

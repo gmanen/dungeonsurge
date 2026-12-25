@@ -56,7 +56,9 @@ function lying() {
   const lowest = (name: string) => {
     root.updateMatrixWorld(true);
     const bone = bones.get(name) as Bone;
-    return Math.min(...(skin.get(name) as Vector3[]).map((p) => bone.localToWorld(p.clone()).y));
+    return Math.min(
+      ...(skin.points.get(name) as Vector3[]).map((p) => bone.localToWorld(p.clone()).y),
+    );
   };
   return { root, bones, skin, lowest };
 }
