@@ -87,6 +87,25 @@ const LOW: ReadonlySet<string> = new Set(["cart", "stack", "bench", "planter"]);
 /** Seconds until a house has opened for somebody behind it. */
 const OPENING = 0.25;
 
+/**
+ * Small roofs on posts. Holes would leave scraps of them in the air, so the
+ * whole roof goes while it hides somebody, and the rest always stays. What the
+ * roof is made of, and the height it begins at.
+ */
+const STALL_ROOF = { made: ["cloth"], from: 2.1 };
+const WELL_ROOF = { made: ["tile", "wood", "plain"], from: 2.4 };
+/** The hole that takes a roof is so many times as wide as the one for a person. */
+const WHOLE = 4;
+
+interface Roof {
+  /** Where the hole is, and how wide. */
+  hole: Vector4;
+  /** Hides each of them: from the hip, then from the head. */
+  hides: boolean[];
+  from: number;
+  meshes: Mesh[];
+}
+
 /** Where things burn, in a model's own directions. */
 const FLAMES: Readonly<
   Record<string, ReadonlyArray<Omit<TownFlame, "at"> & { at: readonly [number, number, number] }>>
@@ -184,38 +203,54 @@ export function buildTown(
   const day = daylight(light);
   const people = Array.from({ length: IN_SIGHT }, () => new Vector4());
   const eye = new Vector3(0, Math.sin(ELEVATION), Math.cos(ELEVATION)).applyAxisAngle(UP, -YAW);
-  const sight: InSight = { people: { value: people }, eye: { value: eye } };
-  const lit = (ink = 1, more = {}, opens = true, strokes = 0) =>
+  const sight: InSight = { people: { value: people }, eye: { value: eye }, low: { value: 0.1 } };
+  const lit = (ink = 1, more = {}, through: InSight | null = sight, strokes = 0) =>
     sunlit(
       new MeshLambertMaterial({ vertexColors: true, ...more }),
       day,
       lamps,
       ink,
-      opens ? sight : null,
+      through,
       strokes,
     );
-  const laid = (kind: SurfaceKind, depth = 0, ink = 1, opens = true) =>
-    lay(lit(ink, {}, opens), surfaces.reliefs[kind], surfaces.deep, { depth });
-  const materials: Record<string, Material> = {
-    stone: laid("rock"),
-    wood: laid("timber"),
-    iron: laid("iron"),
+  const laid = (kind: SurfaceKind, depth = 0, ink = 1, through: InSight | null = sight) =>
+    lay(lit(ink, {}, through), surfaces.reliefs[kind], surfaces.deep, { depth });
+  /** How each matter looks, open to those in `through`. */
+  const paints: Record<string, (through: InSight | null) => Material> = {
+    stone: (through) => laid("rock", 0, 1, through),
+    wood: (through) => laid("timber", 0, 1, through),
+    iron: (through) => laid("iron", 0, 1, through),
     // Up close, the grain of stone would be a rash on these. How large their uv is: UV_SCALE in tools/props/shapes.py.
-    cloth: lit(0.6, {}, true, 1.5),
-    leather: laid("grain"),
-    plaster: lit(1, {}, true, 0.5),
-    tile: lit(0.8, {}, true, 0.6),
-    plain: lit(),
-    leaf: lit(0, { side: DoubleSide }),
+    cloth: (through) => lit(0.6, {}, through, 1.5),
+    leather: (through) => laid("grain", 0, 1, through),
+    plaster: (through) => lit(1, {}, through, 0.5),
+    tile: (through) => lit(0.8, {}, through, 0.6),
+    plain: (through) => lit(1, {}, through),
+    leaf: (through) => lit(0, { side: DoubleSide }, through),
+    glow: (through) =>
+      opened(
+        new MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
+        // Nobody to open for.
+        through ?? { ...sight, people: { value: people.map(() => new Vector4()) } },
+        day,
+      ),
+  };
+  const materials: Record<string, Material> = {
+    ...Object.fromEntries(Object.entries(paints).map(([matter, paint]) => [matter, paint(sight)])),
     // Of a tree only the leaves open: its bed and trunk hide next to nothing.
-    "tree stone": laid("rock", 0, 1, false),
-    "tree wood": laid("timber", 0, 1, false),
-    "tree plain": lit(1, {}, false),
-    glow: opened(new MeshBasicMaterial({ vertexColors: true, toneMapped: false }), sight, day),
+    "tree stone": laid("rock", 0, 1, null),
+    "tree wood": laid("timber", 0, 1, null),
+    "tree plain": lit(1, {}, null),
   };
   // A wall lets no sun through from either side.
   for (const material of Object.values(materials)) material.shadowSide = DoubleSide;
-  const floor = paved(laid("grain", 0, 1, false), HOLE);
+  /** One that is made the first time it is asked for. */
+  const painted = (name: string, matter: string, through: InSight | null): Material => {
+    const material = (materials[name] ??= (paints[matter] ?? paints.plain!)(through));
+    material.shadowSide = DoubleSide;
+    return material;
+  };
+  const floor = paved(laid("grain", 0, 1, null), HOLE);
   const group = new Standing();
   group.rotation.y = -YAW;
   const flames: TownFlame[] = [];
@@ -224,7 +259,13 @@ export function buildTown(
   ground.receiveShadow = true;
   group.add(ground);
 
-  const put = (id: string, [right, away]: readonly [number, number], turn = 0): void => {
+  const roofs: Roof[] = [];
+  const put = (
+    id: string,
+    [right, away]: readonly [number, number],
+    turn = 0,
+    small?: typeof STALL_ROOF,
+  ): void => {
     const parts = models.get(id);
     // Planned, but not built yet.
     if (!parts) return;
@@ -234,11 +275,24 @@ export function buildTown(
     whole.name = id;
     whole.position.copy(at);
     whole.rotation.y = angle;
+    const roof: Roof | null = small
+      ? { hole: new Vector4(), hides: [], from: small.from, meshes: [] }
+      : null;
+    if (roof) roofs.push(roof);
+    const gone: InSight | null = roof && {
+      ...sight,
+      people: { value: people.map((_, i) => (i ? new Vector4() : roof.hole)) },
+      low: { value: roof.from },
+    };
     for (const [matter, geometry] of parts) {
-      const mesh = new Mesh(
-        geometry,
-        materials[`${id} ${matter}`] ?? materials[matter] ?? materials.plain,
-      );
+      const goes = small?.made.includes(matter);
+      const material = !small
+        ? (materials[`${id} ${matter}`] ?? materials[matter] ?? materials.plain)
+        : goes
+          ? painted(`roof ${roofs.length} ${matter}`, matter, gone)
+          : painted(`still ${matter}`, matter, null);
+      const mesh = new Mesh(geometry, material);
+      if (goes) roof?.meshes.push(mesh);
       mesh.receiveShadow = matter !== "glow";
       mesh.castShadow = matter !== "glow";
       whole.add(mesh);
@@ -252,9 +306,10 @@ export function buildTown(
     }
   };
   put(town.entrance.model, town.entrance.at);
-  for (const { id, at, turn } of [...town.buildings, ...town.stalls]) put(id, at, turn);
-
-  for (const { model, at, turn } of town.props) put(model, at, turn);
+  for (const { id, at, turn } of town.buildings) put(id, at, turn);
+  for (const { id, at, turn } of town.stalls) put(id, at, turn, STALL_ROOF);
+  for (const { model, at, turn } of town.props)
+    put(model, at, turn, model === "well" ? WELL_ROOF : undefined);
 
   // Many houses, few models: each kind is drawn in one go.
   const kinds = new Map<string, Matrix4[]>();
@@ -273,7 +328,10 @@ export function buildTown(
       group.add(mesh);
     }
 
-  const standing = group.children.filter((child) => child !== ground && !LOW.has(child.name));
+  const small = new Set(roofs.map((roof) => roof.meshes[0]?.parent));
+  const standing = group.children.filter(
+    (child) => child !== ground && !LOW.has(child.name) && !small.has(child as Group),
+  );
   const ray = new Raycaster();
   const hidden: boolean[] = new Array<boolean>(IN_SIGHT * 2).fill(false);
   let looked = 0;
@@ -288,11 +346,27 @@ export function buildTown(
       if (who) {
         ray.set(new Vector3(who[0], who[1] + (looked % 2 ? 1.8 : 0.9), who[2]), eye);
         hidden[looked] = ray.intersectObjects(standing, true).length > 0;
+        for (const roof of roofs)
+          roof.hides[looked] = ray
+            .intersectObjects(roof.meshes, false)
+            .some(({ point }) => point.y > roof.from);
+      }
+      const step = seconds / OPENING;
+      for (const { hole, hides } of roofs) {
+        const behind = at[hides.indexOf(true) >> 1];
+        hole.w = Math.max(0, Math.min(WHOLE, hole.w + (behind ? step : -step) * WHOLE));
+        // Further from the eye than the person, so that no corner of the roof is behind the hole.
+        if (behind)
+          hole.set(
+            behind[0] - eye.x * WHOLE,
+            behind[1] + 1 - eye.y * WHOLE,
+            behind[2] - eye.z * WHOLE,
+            hole.w,
+          );
       }
       people.forEach((person, i) => {
         const place = at[i];
         const wanted = place && (hidden[i * 2] || hidden[i * 2 + 1]) ? 1 : 0;
-        const step = seconds / OPENING;
         person.w += Math.max(-step, Math.min(step, wanted - person.w));
         if (place) person.set(place[0], place[1] + 1, place[2], person.w);
       });
