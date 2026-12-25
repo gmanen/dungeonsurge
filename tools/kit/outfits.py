@@ -1369,14 +1369,21 @@ OUTFITS = {
     "plate:common": plate_common,
     "plate:rare": plate_rare,
 }
-NAMES = [f"outfit:{n}" for n in OUTFITS]
+FOLK = ("town:shirt", "town:apron", "town:skirt", "town:housework")  # folk.py
+NAMES = [f"outfit:{n}" for n in (*OUTFITS, *FOLK)]
 
 
 def make(name):
     from pack import Entry
 
     s = Suit(name)
-    OUTFITS[name.removeprefix("outfit:")](s)
+    name_ = name.removeprefix("outfit:")
+    if name_ in FOLK:
+        import folk
+
+        folk.OUTFITS[name_](s)
+    else:
+        OUTFITS[name_](s)
     return Entry(name, s.part, ["main", "trim", "skin"], s.bones, s.springs)
 
 

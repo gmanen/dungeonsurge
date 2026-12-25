@@ -58,7 +58,15 @@ const FolkSchema = z.strictObject({
   way: z.array(Place).min(1).optional(),
   hair: z.string(),
   face: z.string(),
-  wears: z.enum(["plain", "cloth", "leather"]),
+  wears: z.enum([
+    "plain",
+    "cloth",
+    "leather",
+    "town:shirt",
+    "town:apron",
+    "town:skirt",
+    "town:housework",
+  ]),
   colors: z.strictObject({
     skin: Color,
     hair: Color,
