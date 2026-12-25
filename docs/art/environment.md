@@ -254,6 +254,7 @@ new stone, floor, prop or piece of dressing; the data then calls it by its name.
 | What                                                                    | Where                                                                      |
 | ----------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | Tint of floor and wall, scattered props, lights, corridor width         | `biomes.json`                                                              |
+| Where the party sits by the fire on the start screen                    | `camp` in `biomes.json`, a place in `arenas.json`                          |
 | Colour of lamplight, embers, pale caps and daylight                     | `look.light` in `biomes.json`                                              |
 | Colour of the dark, of the haze and of places seen before               | `look.dark`                                                                |
 | The wall: its stone, its inside, height and colours of its blocks, moss | `look.wall`                                                                |

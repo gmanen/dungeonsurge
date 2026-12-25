@@ -157,9 +157,10 @@ export interface Stage {
    * Gets everything drawn from now on ready, behind a cover: the figures on
    * screen, those of `specs` (everybody who may still come), the shaders and
    * the textures. Time stands still for the screens until it is done. When
-   * all of it is ready already, there is no cover and no wait.
+   * all of it is ready already, there is no cover and no wait. Without `cover`
+   * the page stays in use meanwhile: the screen hides the canvas itself.
    */
-  prepare(specs: readonly FigureSpec[]): Promise<void>;
+  prepare(specs: readonly FigureSpec[], how?: { cover: boolean }): Promise<void>;
 }
 
 /** What the scene costs to draw. The stage starts at what the machine seems to be and steps down if it lags. */
@@ -778,7 +779,7 @@ export function createStage(): Stage {
     return group;
   }
 
-  async function prepare(specs: readonly FigureSpec[]): Promise<void> {
+  async function prepare(specs: readonly FigureSpec[], { cover } = { cover: true }): Promise<void> {
     endPreparing?.();
     for (const key of [...figures.keys()]) putAway(key);
     const wanted = new Map(specs.map((spec) => [signatureOf(spec), spec]));
@@ -786,8 +787,7 @@ export function createStage(): Stage {
     const missing = pool.missing(signatures);
     if (warm && missing.length === 0 && pool.all().every((f) => f.loaded)) return;
 
-    const uncover = coverPage();
-    const undo: Array<() => void> = [uncover];
+    const undo: Array<() => void> = cover ? [coverPage()] : [];
     let over = false;
     const end = (): void => {
       if (over) return;

@@ -1,0 +1,240 @@
+/**
+ * The picture on the start screen: the party as it is chosen, waiting by a
+ * fire. The leader stands behind it, the companions sit or stand about.
+ * It is drawn by the scene of the game itself, so what one sees here is who
+ * goes down into the dungeon. Purely for show: without it the start screen
+ * does all it did.
+ */
+import { indexContent, type Biome, type CharacterBuild, type Content } from "@dungeonsurge/content";
+import { ELEVATION, screenToGround, WORLD_HEX } from "../scene/iso.ts";
+import { buildSetting } from "../fight/place.ts";
+import type { FightRenderer } from "../fight/renderer.ts";
+import { characterFigure } from "../scene/appearance.ts";
+import type { FigureSpec } from "../scene/appearance.ts";
+import { activityOf, ACTIVITIES, type Activity } from "../scene/idles.ts";
+import type { Place } from "../scene/dungeon.ts";
+
+export interface Hearth {
+  /** Who sits there now: the leader first, null where nobody was chosen. */
+  show(party: readonly (CharacterBuild | null)[]): void;
+  close(): void;
+}
+
+export interface Seat {
+  /** Where on the picture, from the fire, in hexes: to the right, and down towards the viewer. */
+  x: number;
+  y: number;
+  /** Sits on the ground, so as to hide nobody behind it. */
+  low: boolean;
+}
+
+/** In party order. Nobody is between the viewer and the fire. */
+export const SEATS: readonly Seat[] = [
+  { x: -0.75, y: -1.15, low: false },
+  { x: 0.95, y: -1.05, low: false },
+  { x: -1.75, y: 0.1, low: true },
+  { x: 1.8, y: 0.2, low: true },
+];
+
+/** The place is a hexagon of this radius, with the fire in the middle. */
+const GROUND = { arenaRadius: 2, blocked: [{ q: 0, r: 0 }] };
+/** What must be seen, in hexes on the picture: the party's width, and from heads to feet. */
+const WIDE = 5.3;
+const HIGH = 3.5;
+/** The middle of that is this far above the fire. */
+const ABOVE = 0.75;
+/** Faces are turned from the fire towards the viewer by this share. */
+const TO_VIEWER = 0.62;
+/** Seconds of standing about between two things to do. */
+const PAUSE = { min: 5, max: 12 };
+/** On a machine too slow for a moving picture, a still one is taken once the fire has burnt this many seconds. */
+const STILL_AFTER = 2.5;
+
+export interface Pastime {
+  doing: Activity;
+  seconds: number;
+}
+
+/** What somebody may do in a seat: what everyone does, and their own habits. */
+export function pastimesAt(
+  content: Content,
+  build: Pick<CharacterBuild, "id">,
+  seat: Seat,
+): Pastime[] {
+  const habits = content.companions.find((c) => c.id === build.id)?.personality.habits ?? [];
+  return content.idles.flatMap((idle) => {
+    const doing = activityOf(idle.action);
+    if (!doing || !(idle.everyone || habits.includes(idle.id))) return [];
+    const { drawn, low = false, handsFree } = ACTIVITIES[doing];
+    // Blades stay where they are among friends, and nobody shows the viewer a bent back.
+    if (drawn || low !== seat.low || (low && !handsFree)) return [];
+    return [{ doing, seconds: (idle.seconds.min + idle.seconds.max) / 2 }];
+  });
+}
+
+interface Member {
+  key: string;
+  spec: FigureSpec;
+  pastimes: Pastime[];
+  doing: Activity | null;
+  /** Seconds until something else. */
+  left: number;
+}
+
+const between = ({ min, max }: { min: number; max: number }): number =>
+  min + Math.random() * (max - min);
+
+export function openHearth(
+  content: Content,
+  biome: Biome,
+  renderer: FightRenderer,
+  host: HTMLElement,
+  /** How much of the picture's top and bottom is under other things, in CSS pixels. */
+  covered: () => { top: number; bottom: number },
+): Hearth {
+  const { stage } = renderer;
+  const index = indexContent(content);
+  const modelOf = (prop: string): string => index.props.get(prop)?.model ?? "";
+  const place: Place = buildSetting(stage, modelOf, GROUND, index.arenas.get(biome.camp)!, biome);
+
+  /** Who is seen in each seat, and who comes as soon as their figure is there. */
+  const seated: Array<Member | null> = SEATS.map(() => null);
+  const coming: Array<Member | null | undefined> = SEATS.map(() => undefined);
+  let shown: readonly (CharacterBuild | null)[] = [];
+  let still: HTMLCanvasElement | null = null;
+  /** How long everybody has been there. */
+  let settled = 0;
+  let taking = false;
+  let closed = false;
+
+  function memberAt(build: CharacterBuild, i: number): Member {
+    const spec = characterFigure(content, build);
+    const pastimes = pastimesAt(content, build, SEATS[i]!);
+    const { low } = SEATS[i]!;
+    const first = low ? pastimes[Math.floor(Math.random() * pastimes.length)] : undefined;
+    return {
+      key: `hearth:${i}:${JSON.stringify(spec)}`,
+      spec,
+      pastimes,
+      doing: first?.doing ?? null,
+      left: first?.seconds ?? between(PAUSE) * (i + 1) * 0.4,
+    };
+  }
+
+  function mount(): void {
+    still?.remove();
+    still = null;
+    settled = 0;
+    renderer.mount(host);
+  }
+
+  /** The scene stops while it is not on the page. */
+  async function takeStill(): Promise<void> {
+    taking = true;
+    const picture = await stage.picture(stage.canvas.width);
+    taking = false;
+    // Somebody may have come or gone meanwhile.
+    if (closed || settled < STILL_AFTER) return;
+    still = picture;
+    still.classList.add("hearth-still");
+    host.append(still);
+    stage.canvas.remove();
+    stage.hud.canvas.remove();
+  }
+
+  function next(member: Member, low: boolean, seconds: number): void {
+    member.left -= seconds;
+    if (member.left > 0) return;
+    const { pastimes } = member;
+    const idle = !low && member.doing !== null;
+    const pick = idle ? undefined : pastimes[Math.floor(Math.random() * pastimes.length)];
+    member.doing = pick?.doing ?? null;
+    member.left = pick?.seconds ?? between(PAUSE);
+  }
+
+  function draw(member: Member, i: number, away: boolean): boolean {
+    const seat = SEATS[i]!;
+    const at = screenToGround({ x: seat.x, y: seat.y });
+    const look = screenToGround({
+      x: -seat.x * (1 - TO_VIEWER),
+      y: -seat.y * (1 - TO_VIEWER) + 1.4 * TO_VIEWER,
+    });
+    // Whoever is still on the way waits out of the picture.
+    const far = away ? 40 : 0;
+    return stage.figure(member.key, member.spec, {
+      x: (at.x + far) * WORLD_HEX,
+      y: (at.y + far) * WORLD_HEX,
+      angle: Math.atan2(look.y, look.x),
+      guard: false,
+      free: true,
+      down: false,
+      doing: member.doing,
+    }).loaded;
+  }
+
+  /** The party in the middle of what is free of the picture. */
+  function aim(): void {
+    const { width, height } = renderer.screenSize();
+    const { top, bottom } = covered();
+    const scale = Math.min(width / WIDE, Math.max(1, height - top - bottom) / HIGH);
+    const up = ABOVE + (top - bottom) / 2 / scale;
+    const middle = screenToGround({ x: 0, y: -up / Math.sin(ELEVATION) });
+    renderer.setTimeScale(1);
+    renderer.setCamera({
+      x: middle.x * WORLD_HEX,
+      y: middle.y * WORLD_HEX,
+      zoom: scale / WORLD_HEX,
+    });
+  }
+
+  const stopFrames = renderer.onFrame((deltaMs) => {
+    if (still) return;
+    const seconds = Math.min(deltaMs / 1000, 0.1);
+    aim();
+    let waiting = false;
+    SEATS.forEach((seat, i) => {
+      const guest = coming[i];
+      if (guest === null || (guest && draw(guest, i, seated[i] !== null))) {
+        seated[i] = guest;
+        coming[i] = undefined;
+      } else if (guest) waiting = true;
+      const member = seated[i];
+      if (!member) return;
+      next(member, seat.low, seconds);
+      draw(member, i, false);
+    });
+    for (const { at, flame } of place.flames)
+      stage.fire({ ...flame, at, radius: flame.reach ?? 2 + flame.size * 2.4, weight: 1 });
+    settled = waiting ? 0 : settled + seconds;
+    if (!stage.lively && settled >= STILL_AFTER && !taking) void takeStill();
+  });
+
+  return {
+    show(party) {
+      if (party.length === shown.length && party.every((build, i) => build === shown[i])) return;
+      const first = shown.length === 0;
+      shown = party;
+      SEATS.forEach((_, i) => {
+        const build = party[i];
+        const member = build ? memberAt(build, i) : null;
+        // The same person in other clothes, or nothing new at all.
+        if (member?.key !== seated[i]?.key) coming[i] = member;
+        else coming[i] = undefined;
+      });
+      if (first || still) mount();
+      settled = 0;
+      if (!first) return;
+      const specs = coming.flatMap((member) => member?.spec ?? []);
+      void stage.prepare(specs, { cover: false }).then(() => {
+        if (!closed) host.classList.add("is-lit");
+      });
+    },
+    close() {
+      closed = true;
+      stopFrames();
+      place.dispose();
+      stage.fog.setOn(false);
+      still?.remove();
+    },
+  };
+}

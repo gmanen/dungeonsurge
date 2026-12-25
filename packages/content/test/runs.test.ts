@@ -329,6 +329,14 @@ describe("props", () => {
 });
 
 describe("biomes", () => {
+  it("the party waits by a fire that is in the same biome", () => {
+    fires((d) => (d.biomes[0].camp = "beach"), 'unknown camp "beach"');
+    fires(
+      (d) => d.biomes.push({ ...d.biomes[0], id: "cave" }),
+      'its camp "rest" is a place of the biome "dungeon"',
+    );
+  });
+
   it("a biome scatters props that exist", () => {
     fires((d) => d.biomes[0].props.push({ prop: "anvil", weight: 1 }), 'unknown prop "anvil"');
   });
