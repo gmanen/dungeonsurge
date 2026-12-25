@@ -46,7 +46,23 @@
         "trim": "#714536"
       },
       "gear": ["shortbow", "light-leather"],
-      "model": "goblins:scout"
+      "model": "goblins:scout",
+      "variants": [
+        {
+          "scale": 0.86,
+          "skin": "#7a7d4a",
+          "colors": { "main": "#4b5148", "trim": "#665a3e" },
+          "gear": ["branch-bow", "light-leather"],
+          "model": "goblins:lookout"
+        },
+        {
+          "scale": 0.78,
+          "skin": "#62704e",
+          "colors": { "main": "#5e4c34", "trim": "#a89c84" },
+          "gear": ["ox-bow", "light-leather"],
+          "model": "goblins:poacher"
+        }
+      ]
     },
     "level": 8,
     "stats": {
@@ -82,7 +98,23 @@
         "trim": "#7d6536"
       },
       "gear": ["nailed-club", "cellar-door", "chain", "cap"],
-      "model": "goblin-shieldbearer:shieldbearer"
+      "model": "goblin-shieldbearer:shieldbearer",
+      "variants": [
+        {
+          "scale": 0.95,
+          "skin": "#606a3e",
+          "colors": { "main": "#74543a", "trim": "#75603a" },
+          "gear": ["iron-pan", "cartwheel", "chain", "cap"],
+          "model": "goblin-shieldbearer:cooper"
+        },
+        {
+          "scale": 0.88,
+          "skin": "#4f5c44",
+          "colors": { "main": "#4a5560", "trim": "#b3a688" },
+          "gear": ["cleaver", "tabletop", "chain", "cap"],
+          "model": "goblin-shieldbearer:sleeper"
+        }
+      ]
     },
     "level": 13,
     "stats": {
@@ -249,7 +281,23 @@
         "trim": "#6d5638"
       },
       "gear": ["longbow"],
-      "model": "skeletons:archer"
+      "model": "skeletons:archer",
+      "variants": [
+        {
+          "scale": 1.0,
+          "skin": "#aea07e",
+          "colors": { "main": "#7d6440", "trim": "#4d4a3a" },
+          "gear": ["rib-bow"],
+          "model": "skeletons:hunter"
+        },
+        {
+          "scale": 0.93,
+          "skin": "#b5ad98",
+          "colors": { "main": "#94702e", "trim": "#4a4640" },
+          "gear": ["bog-bow"],
+          "model": "skeletons:pincushion"
+        }
+      ]
     },
     "level": 9,
     "stats": {

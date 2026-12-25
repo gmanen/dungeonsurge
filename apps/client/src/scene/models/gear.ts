@@ -32,17 +32,22 @@ import {
   slantedShield,
 } from "./soldier.ts";
 import {
+  bogBow,
+  branchBow,
   dagger,
   daggerSheath,
   finchsBow,
   longbow,
+  oxBow,
   pimsDagger,
   pimsSheath,
   rhosynsBow,
+  ribBow,
   shortbow,
   wrensBow,
 } from "./bows.ts";
 import { knightSheath, knightSword, leafShield, warHammer } from "./arms.ts";
+import { cartwheel, cleaver, pan, tabletop } from "./stolen.ts";
 import { buckler, falchion, sabre, tallShield } from "./graves.ts";
 import {
   BRIGHT,
@@ -809,6 +814,35 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
     own: { dorn: levelShield, elin: slantedShield, maren: lacedShield, odo: barrelLid },
     build: boardShield,
   },
+  "branch-bow": {
+    hand: "left",
+    both: true,
+    style: "shoot",
+    stow: "back",
+    build: branchBow,
+    strung: 0.48,
+  },
+  "ox-bow": { hand: "left", both: true, style: "shoot", stow: "back", build: oxBow, strung: 0.48 },
+  "rib-bow": {
+    hand: "left",
+    both: true,
+    style: "shoot",
+    stow: "back",
+    build: ribBow,
+    strung: 0.68,
+  },
+  "bog-bow": {
+    hand: "left",
+    both: true,
+    style: "shoot",
+    stow: "back",
+    build: bogBow,
+    strung: 0.68,
+  },
+  cartwheel: { hand: "left", stow: "back", build: cartwheel },
+  tabletop: { hand: "left", stow: "back", build: tabletop },
+  "iron-pan": { hand: "right", style: "slash", stow: "belt", build: pan },
+  cleaver: { hand: "right", style: "slash", stow: "belt", build: cleaver },
   "cellar-door": {
     hand: "left",
     stow: "back",

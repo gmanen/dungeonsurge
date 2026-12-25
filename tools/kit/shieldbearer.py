@@ -60,14 +60,14 @@ def links(p, across, down, seed=0):
     return p.shade(0.80 + much * (0.42 * ring - 0.17 * (r < 0.24)))
 
 
-def mail(w):
-    y = np.linspace(1.235, 0.800, 26)
-    aa, yy = np.meshgrid(around(97), y)
+def mail(w, cover=links):
+    y = np.linspace(1.235, 0.800, 26 // w.plain)
+    aa, yy = np.meshgrid(around(96 // w.plain + 1), y)
     pull = np.exp(-(((yy - 0.815) / 0.05) ** 2))
     q = trunk(aa, yy, 0.024 + 0.024 * np.exp(-(((yy - 0.880) / 0.05) ** 2)) + 0.008 * pull * np.cos(aa * 9) + 0.004 * np.sin(yy * 30 + 2 * np.sin(aa * 2)))
     q[:, -1] = q[:, 0]
     p = w.patch(1200, 560, MAIN)
-    links(p, 74, 34, 1)
+    cover(p, 74, 34, 1)
     folds(p, q, CLOTH, SEAM, wide=6, depth=0.0026, ink_at=0.006, pen_width=6, least=5)
     tone(p, [wedge(u, 1, u + d, 0.76, 0.024) for u, d in ((0.06, 0.01), (0.2, -0.01), (0.33, 0.012), (0.46, 0.01), (0.6, -0.014), (0.74, 0.01), (0.88, -0.01))], CLOTH)
     # A split over the breast, held with rope.
@@ -78,15 +78,16 @@ def mail(w):
         p.line([(0.520, v), (0.484, v + 0.05)], 0.007, goblin.ROPE)
     dark = w.patch(40, 40, (0, 80))
     w.part.sheet(q, 0.012, p, on_trunk, away=np.stack([y * 0, y, y * 0], 1), lining_patch=dark, closed=True)
-    q = hung("shieldbearer-mail", (24, 121))
-    t = np.linspace(0, 1, 24)[:, None] ** 3
-    q = q + (t * ragged(121, 8, 0.050, 8))[..., None] * unit(q[-1] - q[-4])[None]
+    rows, cols = 24 // w.plain, 120 // w.plain + 1
+    q = hung("shieldbearer-mail", (rows, cols))
+    t = np.linspace(0, 1, rows)[:, None] ** 3
+    q = q + (t * ragged(cols, 8, 0.050, 8 // w.plain))[..., None] * unit(q[-1] - q[-4])[None]
     p = w.patch(1300, 640, MAIN)
-    links(p, 84, 42, 2)
+    cover(p, 84, 42, 2)
     folds(p, q, CLOTH, SEAM, wide=6, depth=0.0045, ink_at=0.009, pen_width=7, least=7)
     tone(p, [under(0.10, 0.02, 5)], CLOTH)
     # Links of brass along the hem, half of them gone.
-    for u0, u1 in ((0.03, 0.22), (0.30, 0.41), (0.55, 0.83)):
+    for u0, u1 in ((0.03, 0.22), (0.30, 0.41), (0.55, 0.83)) if cover is links else ():
         p.line([(u0, 0.955), (u1, 0.955)], 0.012, (1, 190))
 
     def near(p_):
@@ -107,7 +108,7 @@ def mail(w):
     q[..., 0] += t**3 * ragged(49, 13, 0.035, 6)
     q[:, -1] = q[:, 0]
     p = w.patch(520, 380, MAIN)
-    links(p, 32, 24, 3)
+    cover(p, 32, 24, 3)
     tone(p, [wedge(0.3, 0.3, 0.24, 1, 0.12), wedge(0.72, 0.25, 0.78, 1, 0.12)], CLOTH)
     w.part.sheet(q, 0.012, p, on_arm, away=line, lining_patch=dark, closed=True)
     w.part.mirror(m)
@@ -191,8 +192,12 @@ def outfit():
     return Entry(w.name, w.part, ["main", "trim", "skin"], w.bones, w.springs, both=True, kind="monster")
 
 
-PARTS = [n for n in goblin.PARTS if not n.startswith("outfit")] + ["outfit:shieldbearer"]
+PARTS = [n for n in goblin.PARTS if not n.startswith("outfit")] + ["outfit:shieldbearer", "outfit:cooper", "outfit:sleeper"]
 
 
 def make(name):
-    return outfit() if name.startswith("outfit") else goblin.make(name)
+    if not name.startswith("outfit"):
+        return goblin.make(name)
+    import goblinkin
+
+    return {"shieldbearer": outfit, "cooper": goblinkin.cooper, "sleeper": goblinkin.sleeper}[name.partition(":")[2]]()

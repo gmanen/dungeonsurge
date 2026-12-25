@@ -975,6 +975,14 @@ A monster may have `variants` in `monsters.json`: other clothes, weapon, shield,
 
 Look at them with `/look/?scene=archive&party=1&monsters=skeleton-warrior,skeleton-warrior:1,skeleton-warrior:2`.
 
+The scout, the shieldbearer and the skeleton archer have two more each as well: goblins in `tools/kit/goblinkin.py`, archers in `bonekin.py`, hats in `felt.py`, what they hold in `models/stolen.ts` and `models/bows.ts`.
+
+- **One large patch of colour each,** next to another outline of the head: a tan cape, a blue quilt, a pale collar. From the game's camera a different weapon alone hardly shows.
+- **The role stays the largest thing.** Every shield covers its owner from shoulder to knee, every bow is as long as the first one of its kind, thicker and of another shape. Players choose their targets by these.
+- **A new bow keeps its half length and its `strung`,** or the string misses its ends.
+- **Half as many points each way** (`plain = 2` on a goblin's `Wear`) and pictures of 640 cannot be told apart at the game's distance, and took a sixth off the goblins' file.
+- **What is hard goes outside what is soft:** the barrel only worked once it was wider than the shirt in it, and its hoops follow the staves.
+
 ## The mouth and the nose from the side
 
 - **From nose to chin it is one slant,** in shares of the way from the nose's tip to the chin's lowest point. The upper lip comes forward a little, the line turns in where the mouth is, a soft lower lip stays behind the upper one, and a small chin ends about a quarter of that way behind the nose (`LINES` in `tools/kit/heads.py`).

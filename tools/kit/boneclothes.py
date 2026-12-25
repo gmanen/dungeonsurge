@@ -173,9 +173,9 @@ def hood(w):
     w.part.sheet(q, 0.010, p, near, away=away, lining_patch=w.patch(60, 60, (0, 66)), closed=True)
 
 
-def quiver(w):
-    """On its back, slanting, with four arrows: they stand over its shoulder."""
-    low, high = np.array([0.070, 1.030, -0.215]), np.array([-0.120, 1.420, -0.225])
+def quiver(w, off=0.0):
+    """On its back, slanting, with four arrows: they stand over its shoulder. `off`: how much there is under it."""
+    low, high = np.array([0.070, 1.030, -0.215 - off]), np.array([-0.120, 1.420, -0.225 - off])
     way = unit(high - low)
     side = unit(np.cross(way, [0, 0, 1.0]))
     top = np.cross(side, way)
@@ -210,7 +210,7 @@ def quiver(w):
     s = np.linspace(0, 1, 36)
     strap = w.patch(60, 200, STRAP)
     for lo, hi in ((math.pi + 0.75, math.pi * 2 + 0.75),):
-        line = trunk(lo + (hi - lo) * s, 1.445 - 0.30 * s + 0.03 * np.sin(s * math.pi), 0.012)
+        line = trunk(lo + (hi - lo) * s, 1.445 - 0.30 * s + 0.03 * np.sin(s * math.pi), 0.012 + off)
         out = unit(line * [1, 0, 1])
         up = unit(np.cross(unit(np.gradient(line, axis=0)), out))
         w.part.sheet(np.stack([line - up * 0.018, line + up * 0.018]), 0.008, strap, "chest", away=np.array([0, 1.30, 0]))
