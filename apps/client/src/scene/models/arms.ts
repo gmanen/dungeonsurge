@@ -744,7 +744,7 @@ function oakLeaf(p: PropBuilder, face: (x: number, z: number) => number): void {
 }
 
 /** Behind a shield: two iron bands, on each a loop of leather, a wide one for the forearm and a narrow one for the hand. */
-function arm(p: PropBuilder, bow: (x: number) => number, ahead: number): void {
+export function arm(p: PropBuilder, bow: (x: number) => number, ahead: number): void {
   for (const [z, half, wide] of [
     [0.2, 0.1, 0.09],
     [-0.04, 0.062, 0.045],

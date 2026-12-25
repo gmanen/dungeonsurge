@@ -437,6 +437,22 @@ EYES["patient"] = {
     "points": [(1.0, (44, -6), 34)],
     "shut": ([(-238, 2), (-114, -52), (38, -72), (182, -60), (270, -22)], [5, 19, 27, 23, 4]),
 }
+# He stands before others, and has decided to like them: calm, a level lid that hangs a little at its outer end,
+# large quiet irises. Moss green, with light the colour of dry grass below.
+EYES["shelter"] = {
+    "deep": True,
+    "size": 0.0240,
+    "tall": 1.03,
+    "lid": [(-240, 10), (-194, 58), (-108, 80), (4, 86), (118, 82), (210, 54), (268, 4)],
+    "foot": [(250, -20), (218, -64), (152, -104), (56, -124), (-52, -122), (-138, -92), (-200, -36)],
+    "heavy": 66,
+    "iris": (0, 0, 150, 154),
+    "second": "#a9b86a",
+    "fold": ([(-168, 134), (-46, 160), (92, 160), (246, 114)], [2, 10, 11, 2]),
+    "brow": ([(-296, 190), (-126, 224), (98, 236), (318, 176)], [50, 78, 62, 6]),
+    "points": [(1.0, (52, -2), 38)],
+    "shut": ([(-246, -2), (-116, -56), (40, -74), (188, -56), (282, -12)], [6, 21, 29, 24, 4]),
+}
 # At ease with fire: a lazy upper lid with its height at the outer side. Amber that goes to yellow, like an ember blown on.
 EYES["ember"] = {
     "deep": True,
@@ -501,7 +517,7 @@ FACES = {
     "veska": dict(x=0.0378, y=0.0935, eyes="proud", mouth="soft", deep=dict(), nose="drawn", brows=(48, 6, -14), smile=0.0014, wide=1.12, blush=0.0),
     "ysolt": dict(x=0.0378, y=0.0935, eyes="tender", mouth="soft", nose="drawn", brows=(16, 4, 4), smile=0.0035, wide=1.22, deep=dict(), blush=0.16),
     "aldric": dict(x=0.0360, y=0.0940, eyes="earnest", mouth="still", deep=dict(), nose="strong", lines="lean", brows=(26, -6, -2), smirk=0.0, wide=1.55, blush=0.0),
-    "tomas": dict(x=0.0384, y=0.0940, eyes="steady", mouth="still", nose="drawn", brows=(22, 2, 4), smirk=0.0010, wide=1.3, blush=0.0),
+    "tomas": dict(x=0.0382, y=0.0940, eyes="shelter", mouth="calm", deep=dict(rise=14), smile=0.0022, wide=1.35, nose="strong", brows=(18, 10, 4), blush=0.0),
     "rurik": dict(x=0.0372, y=0.0942, eyes="hearty", mouth="soft", smile=0.0036, nose="strong", brows=(30, 16, -4), deep=dict(rise=14), wide=1.4, blush=0.0, cut=True),
     "ilse": dict(x=0.0377, y=0.0935, eyes="aloof", mouth="still", deep=dict(), pleased=dict(mouth="soft", smile=0.0036, wide=1.3, deep=dict(lid=10, rise=62, pupil=1.12, glint=1.4)), nose="drawn", brows=(34, 0, -8), smirk=0.0002, wide=1.3, blush=0.0),
     "wren": dict(x=0.0390, y=0.0935, eyes="brisk", mouth="soft", smile=0.0030, wide=1.25, deep=dict(), nose="drawn", brows=(20, 18, 8), blush=0.14, freckles=True),
