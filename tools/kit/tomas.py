@@ -20,7 +20,7 @@ from heads import head
 from ilse import shirt
 from mesh import curve, smooth, spline, unit
 from odo import BELT, rope, skirt_at
-from outfits import D, Suit, bare_hands, boots, legs, stitches, weave
+from outfits import D, Suit, bare_hands, boots, guige, legs, stitches, weave
 
 HABIT, HABIT_DARK = "#5c473f", "#3b2d2a"
 SAGE, SAGE_DARK = "#87927a", "#5f6a58"
@@ -176,7 +176,7 @@ def cloth(s):
     s.part.sheet(q, 0.006, b, "chest", away=np.stack([y * 0, y, y * 0], 1), lining_patch=lining)
     for edge in (q[:, 0], q[:, -1]):
         s.rim(edge, 0.0042, lining, "chest", loop=False, up=(0, 0, -1))
-    shell(s, *on_torso(math.pi, 1.245, 0.056))
+    shell(s, *on_torso(math.pi + 0.10, 1.226, 0.056))
 
 
 def shell(s, at, f):
@@ -198,7 +198,7 @@ def shell(s, at, f):
 
 
 def shoulder(s):
-    """Two plates that slide over each other, on the right shoulder only, and the strap under his left arm that holds them."""
+    """Two plates that slide over each other, on the right shoulder only, buckled to the strap that carries his shield."""
     m = s.part.mark()
     p = hale.bevel(s.patch(600, 240, hale.STEEL))
     hale.plate(s, p, 0.116, 66, 112, 64, flare=0.13, seed=3.0, follow=55)
@@ -209,15 +209,6 @@ def shoulder(s):
     points, centre = hale.plate(s, p, 0.136, -24, 70, 68, point=11, seed=5.0, off=(0.0, -0.014, 0.0))
     hale.rivets(s, points, centre, ((2, 2), (2, 22), (8, 2), (8, 22)))
     hale.only(s, m, right=True)
-    p = s.plain(STRAP)
-    # Before the arm it goes in under the cloth of the armhole, or it would lie over the sleeve.
-    path = spline(np.array([(-50, 1.352), (-20, 1.322), (20, 1.288), (60, 1.262), (94, 1.255)]) * [1 / 60, 8], 34) / [1 / 60, 8]
-    lift = lambda a, y: float(over(a, (1.396 - y) / (1.396 - BELT + 0.02))) + 0.010 - 0.006 * smooth(50, 68, np.array(a)) - 0.034 * smooth(72, 94, np.array(a)) + 0.014 * smooth(-12, 6, np.array(a)) * smooth(70, 50, np.array(a))
-    spots = [on_torso(a * D, y, float(lift(a, y))) for a, y in path]
-    s.band([q for q, _ in spots], [f[2] for _, f in spots], 0.030, 0.006, p, trunk)
-    s.strap([(-130, 1.352), (-160, 1.322), (-200, 1.288), (-240, 1.262), (-268, 1.255)], 0.030, 0.006, 0.035, p, n=22)
-    at, f = on_torso(-26 * D, 1.329, 0.048)
-    s.buckle(at, f, 0.017, 0.020, s.plain(hale.STEEL_WORN, "metal"), trunk, 0.0034)
 
 
 def loop(s, low=0.0):
@@ -246,6 +237,7 @@ def outfit():
     shirt(s)
     habit(s)
     cloth(s)
+    guige(s, "#573d2c", STRAP, s.plain(hale.STEEL_WORN, "metal"), THREAD, buckle=0.30)
     shoulder(s)
     hale.forearms(s)
     rope(s)
