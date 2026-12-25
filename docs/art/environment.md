@@ -432,6 +432,8 @@ It is a fixed plan, not a generated one.
 - **Houses open for the party.** Whoever of the party is behind something gets a round hole in it (`show`
   in `scene/town.ts`, `dsHole` in `scene/daylight.ts`). Every new material of the town needs it: `sunlit`
   with `sight`, or `opened` for what shines.
+- **Small roofs on posts go whole.** Round holes left scraps of an awning in the air, so a stall and the well
+  lose the whole roof while it hides somebody, and keep the frame (`STALL_ROOF`, `WELL_ROOF` in `scene/town.ts`).
 - **The people** are `folk` in `town.json`: where they stand, what they do, a `way` to stroll, what they
   wear. They are the general bodies of the character kit. Only `cloth` is dyed all over: `plain` and
   `leather` keep a white shirt. Who stands

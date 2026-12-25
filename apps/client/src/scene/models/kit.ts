@@ -15,6 +15,9 @@ export const KIT_FACES = ["calm", "bright", "stern"] as const;
 export const KIT_EARS = ["round", "pointed"] as const;
 export const KIT_ARMOR = ["plain", "cloth", "leather", "plate"] as const;
 export type KitArmor = (typeof KIT_ARMOR)[number];
+/** What the people of the town wear besides: "town:apron" is the shirt under an apron, "town:housework" the skirt under one. */
+export const KIT_TOWN = ["town:shirt", "town:apron", "town:skirt", "town:housework"] as const;
+export type KitWear = KitArmor | (typeof KIT_TOWN)[number];
 
 /** The end of the name of a face with closed eyes. */
 export const SHUT = ":shut";
@@ -41,7 +44,7 @@ export interface KitLook {
   hair: string;
   face: string;
   ears: string;
-  armor: KitArmor;
+  armor: KitWear;
   /** The fine version of the armour, worn from the rarities the data marks. */
   fine: boolean;
   /** What the dyes of the parts stand for. */
@@ -85,7 +88,9 @@ export function kitParts(look: KitLook): string[] {
       `outfit:${look.who}`,
     ];
   const outfit =
-    look.armor === "plain" ? "plain" : `${look.armor}:${look.fine ? "rare" : "common"}`;
+    look.armor === "plain" || look.armor.startsWith("town:")
+      ? look.armor
+      : `${look.armor}:${look.fine ? "rare" : "common"}`;
   return [
     "body",
     `ears:${look.ears}`,
