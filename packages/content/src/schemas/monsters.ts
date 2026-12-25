@@ -10,21 +10,26 @@ import {
   FloorSchema,
 } from "./common.ts";
 
+const Model = z.string().regex(/^[a-z-]+:[a-z-]+$/);
+
+const lookShape = {
+  scale: z.number().positive(),
+  skin: Color,
+  colors: FigureColorsSchema,
+  gear: z.array(Id),
+};
+
 export const MonsterSchema = z.strictObject({
   id: Id,
   name: z.string().min(1),
   /** Its 3D figure: the client's model for the body, and the gear models it carries. Looks only. */
   figure: z.strictObject({
     body: Id,
-    scale: z.number().positive(),
-    skin: Color,
-    colors: FigureColorsSchema,
-    gear: z.array(Id),
+    ...lookShape,
     /** A file of models and which of them it is, "goblins:scout": shown in place of the body built from the rest. */
-    model: z
-      .string()
-      .regex(/^[a-z-]+:[a-z-]+$/)
-      .optional(),
+    model: Model.optional(),
+    /** Others of its kind, so that a pack is no row of twins: the rules are the same for all. */
+    variants: z.array(z.strictObject({ ...lookShape, model: Model })).optional(),
   }),
   level: PositiveInt,
   /** Must list every stat in stats.json. */

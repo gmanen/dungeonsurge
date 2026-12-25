@@ -596,7 +596,7 @@ def warrior():
     return Entry(w.name, w.part, ["main", "trim", "skin"], w.bones, w.springs, both=True, kind="monster")
 
 
-PARTS = ["body", "face:lidless", "face:lidless:shut", "outfit:warrior", "outfit:archer", "outfit:priest"]
+PARTS = ["body", "face:lidless", "face:lidless:shut", "outfit:warrior", "outfit:archer", "outfit:priest", "outfit:footman", "outfit:straggler"]
 
 
 def make(name):
@@ -607,5 +607,6 @@ def make(name):
     if name.startswith("face"):
         return Entry(name, eyes(name.endswith(":shut")), ["skin"], kind="glow")
     import boneclothes
+    import bonekin
 
-    return {"warrior": warrior, "archer": boneclothes.archer, "priest": boneclothes.priest}[name.partition(":")[2]]()
+    return {"warrior": warrior, "footman": bonekin.footman, "straggler": bonekin.straggler, "archer": boneclothes.archer, "priest": boneclothes.priest}[name.partition(":")[2]]()
