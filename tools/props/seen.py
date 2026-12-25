@@ -1,0 +1,65 @@
+"""Leaves out of a building what the city never shows: its back, and what lies hidden inside.
+
+A building of the city stands in one place (`packages/content/data/city.json`) and the camera never turns, so only
+one side of it is ever seen. What the sun reaches stays too, for its shadow. A building that is turned otherwise in
+the plan by more than `SLACK` has to be built again.
+"""
+
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+
+PLAN = Path(__file__).resolve().parents[2] / "packages/content/data/city.json"
+SLACK = 6
+# How steeply the camera looks down (ELEVATION in apps/client/src/scene/iso.ts).
+CAMERA = 40
+
+
+def looks(name):
+    """The ways to the camera and to the sun from a building, in its own directions."""
+    plan = json.loads(PLAN.read_text(encoding="utf8"))
+    turns = [b["turn"] for b in plan["buildings"] + plan["stalls"] if b["id"] == name]
+    turns += [b["turn"] for b in plan["background"] + plan["props"] if b["model"] == name]
+    from_ = [(0, CAMERA)] + [(light["sunFrom"], light["sunHigh"]) for light in plan["lights"].values()]
+    out = []
+    for turn in set(turns):
+        for side, high in from_:
+            for slack in (-SLACK, SLACK):
+                a, h = math.radians(side - turn + slack), math.radians(high)
+                out.append((math.sin(a) * math.cos(h), math.sin(h), math.cos(a) * math.cos(h)))
+    return np.array(out)
+
+
+def seen(name, pieces):
+    ways = looks(name)
+    # Not in the plan, or in many places: whole.
+    if not 0 < len(ways) <= 24:
+        return pieces
+    start = np.cumsum([0] + [len(q.p) for q in pieces])
+    tree = BVHTree.FromPolygons([Vector(v) for q in pieces for v in q.p], np.concatenate([q.tri + s for q, s in zip(pieces, start)]).tolist())
+    out = []
+    for q in pieces:
+        c = q.p[q.tri]
+        n = np.cross(c[:, 1] - c[:, 0], c[:, 2] - c[:, 0])
+        n /= np.maximum(np.linalg.norm(n, axis=1), 1e-12)[:, None]
+        keep = np.zeros(len(q.tri), bool)
+        # The middle, near each corner, and near the middle of each side.
+        spots = [np.array(w) @ np.eye(3) for w in ((1 / 3, 1 / 3, 1 / 3), (0.9, 0.05, 0.05), (0.05, 0.9, 0.05), (0.05, 0.05, 0.9), (0.48, 0.48, 0.04), (0.48, 0.04, 0.48), (0.04, 0.48, 0.48))]
+        for d in ways:
+            # Leaves are seen from both sides.
+            towards = n @ d
+            asked = np.flatnonzero(~keep & ((towards > -0.05) | (q.matter == "leaf")))
+            for t in asked:
+                side = n[t] if towards[t] > 0 else -n[t] if q.matter == "leaf" else n[t]
+                for w in spots:
+                    if tree.ray_cast(Vector(w @ c[t] + side * 0.004 + d * 0.004), Vector(d), 60)[0] is None:
+                        keep[t] = True
+                        break
+        if keep.any():
+            q.tri = q.tri[keep]
+            out.append(q)
+    return out

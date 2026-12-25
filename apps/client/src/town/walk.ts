@@ -49,10 +49,36 @@ const SIZES: Readonly<Record<string, readonly [number, number]>> = {
   "jewelers-workshop": [5.9, 2.6],
   "jewelers-board": [2.2, 0.3],
   "jewelers-sluice": [2.4, 0.7],
+  // The other guilds' grounds.
+  "alchemists-hall": [7.2, 4.3],
+  "alchemists-lodging": [7.3, 3.6],
+  "alchemists-stills": [5.9, 2.7],
+  "alchemists-board": [2.2, 0.3],
+  "herb-beds": [4.1, 0.95],
+  "great-cauldron": [1.6, 1.6],
+  "tailors-hall": [7, 4.2],
+  "tailors-lodging": [7.3, 3.6],
+  "tailors-looms": [4.9, 2.5],
+  "tailors-board": [2.2, 0.3],
+  "dye-yard": [4, 1.9],
+  "great-spool": [1.6, 1.6],
+  "leather-hall": [7.3, 4.4],
+  "leather-lodging": [7.3, 3.6],
+  "leather-tannery": [5.8, 2.7],
+  "leather-board": [2.2, 0.3],
+  "hide-frames": [4.2, 1],
+  "great-hide": [1.8, 1.7],
+  "adventurers-hall": [8, 4.5],
+  "adventurers-lodging": [7.6, 3.7],
+  "adventurers-maps": [5.5, 2.7],
+  "adventurers-board": [2.2, 0.3],
+  "great-compass": [1.8, 1.8],
   "toll-bar": [1.7, 0.2],
+  "rampart-near": [4, 1.6],
   "rampart-low": [4, 1.6],
   "rampart-low-right": [4, 1.6],
   rampart: [4, 1.6],
+  "rampart-shade": [4, 1.6],
   tower: [2.7, 2.7],
 };
 
@@ -132,8 +158,43 @@ export const YARDS: Readonly<Record<string, readonly Round[]>> = {
   "jewelers-sluice": [
     [-3.5, 0, 1],
     [3.2, 0.1, 0.55],
+    [-2.45, 0.75, 0.4],
   ],
   "great-stone": [[0, 0, 1.75]],
+  // The round tower, and the stones of the arch.
+  "alchemists-hall": [
+    [-5.3, 2.8, 2.7],
+    [-0.1, 4.6, 0.5],
+    [2.9, 4.6, 0.5],
+  ],
+  // The trunks its porch stands on.
+  "leather-hall": [
+    [-3.1, 6.1, 0.45],
+    [1.5, 6.1, 0.45],
+  ],
+  // All that is under the galleries.
+  "leather-lodging": row([-1.7, 4.1], [7.1, 4.1], 0.7),
+  "adventurers-lodging": row([-1.7, 4.2], [7.4, 4.2], 0.7),
+  // The clock tower, and the pillars of the porch.
+  "adventurers-hall": [...row([-1.5, 4.3], [0.3, 4.3], 1), [1.1, 6.6, 0.45], [4.9, 6.6, 0.45]],
+  // Two tables with maps, and a pot of them.
+  "adventurers-maps": [
+    [-3.6, 3.6, 0.95],
+    [3.4, 3.35, 0.95],
+    [1.7, 3.1, 0.3],
+  ],
+  // The fence, open on one side, the targets, the men of straw.
+  "training-yard": [
+    ...row([-5, 2.9], [5, 2.9], 0.2),
+    ...row([-5, -2.9], [5, -2.9], 0.2),
+    ...row([-5, -2.9], [-5, 2.9], 0.2),
+    ...row([5, 0.7], [5, 2.9], 0.2),
+    ...[-3.9, -1.3, 1.3].map((x): Round => [x, -2, 0.8]),
+    [-3.4, 1.2, 0.5],
+    [-0.6, 0.9, 0.5],
+    [2.4, 0.9, 0.5],
+    [3.9, -1.5, 0.9],
+  ],
   "lamp-post": [[0, 0, 0.3]],
   // The city's gate to the streets outside.
   "city-gate": [
@@ -461,6 +522,13 @@ const DOORS: Readonly<Record<string, number>> = {
   "smiths-lodging": 4.35,
   "jewelers-hall": -1.2,
   "jewelers-lodging": -2.4,
+  "alchemists-hall": 1.4,
+  "alchemists-lodging": -1,
+  "tailors-lodging": -1.2,
+  "leather-hall": -0.8,
+  "leather-lodging": 1,
+  "adventurers-hall": 3,
+  "adventurers-lodging": 2,
 };
 /** How far before the wall one stops. */
 const DOORSTEP = 1.4;

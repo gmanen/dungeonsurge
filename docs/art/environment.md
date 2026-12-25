@@ -496,6 +496,18 @@ and a plan has the same fields. What is new:
   the blacksmiths have 26, its hall and lodgings about four fifths as long. The others lie between the two. Each guild
   has a file of its own from here on, shapes that only it has (dome, glass roof) and one colour of roof for its hall.
   It lies to the right of the door, so what steps down at its outer gate is the other way round (`rampart-low-right`).
+- **The other four** have a file each (`alchemists.py`, `tailors.py`, `leatherworkers.py`, `adventurers.py`); what they
+  share is in `campus.py` (`lodging`, `plinth`). Each is known from afar by the colour and outline of its hall and by
+  what stands in the middle of its court: violet slates, a crooked tower and a cauldron; plum gables, awnings and a
+  spool; a deep brown roof with antlers and a stretched hide; blue slates, a clock tower and a globe. The adventurers and
+  the tailors have no side away from the camera: their gate is at one end of their wall, beside the hall.
+- **The city wall on the camera's side is half as high** (`rampart-near`, 3.6): at its full height it would hide the
+  backs of the courts. Towers stand between two guilds, not before one. Where the sun only grazes the wall, light and
+  shade would lie on it in blotches: there it is `rampart-shade`, whose front counts as turned away.
+- **A building of the city is only built as far as it is seen** (`tools/props/seen.py`): the camera never turns and each
+  building stands in one place, so what neither camera nor sun reaches is left out, about half of it. The order is
+  therefore: first the plan (`city.json`) with the building's place and turn, then the model. Whoever turns one by more
+  than 6 degrees builds its file again. A `lathe` must run from bottom to top, or it is inside out and is left out.
 - **Heat and steel in the city** (`tools/props/guilds.py`): `molten` paints fire and melt from a pale core to a red rim,
   with dark crust, and coals are coloured by how near the middle they lie; one flat orange reads as paper. `forged`
   gives what the guild made clean dark steel with light edges. Rust, which is in the picture of `iron`, is for ore, scrap

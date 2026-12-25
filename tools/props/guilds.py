@@ -15,6 +15,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from seen import seen  # noqa: E402
 from shapes import linear, noise, rope, unit  # noqa: E402
 from town import (  # noqa: E402
     BRASS, BRICK, DARK, FLOWERS, GREENS, IRON, PALE, PLANK, RUST, SLATE, STEEL, TIMBER,
@@ -106,8 +107,8 @@ def chimney(x, z, wide, y0, y1, seed):
     return out
 
 
-def banner(x, top, z, wide, long, color, seed):
-    """Cloth on a pole across its top, with two points below and a hammer in gold."""
+def banner(x, top, z, wide, long, color, seed, sign=None):
+    """Cloth on a pole across its top, with two points below and the guild's sign on it: `sign(x, y, z)`, or a hammer in gold."""
     out = [log((x - wide / 2 - 0.18, top, z), (x + wide / 2 + 0.18, top, z), 0.09, 0.09, TIMBER[1], seed, rough=0.006)]
     q = flat([(x - wide / 2, top - long, z), (x + wide / 2, top - long, z), (x + wide / 2, top, z), (x - wide / 2, top, z)], color, "cloth", 6, 10, facing=(0, 0, 1), wash=0.08)
     t = (top - q.p[:, 1]) / long
@@ -117,6 +118,8 @@ def banner(x, top, z, wide, long, color, seed):
     q.color *= (1 + 0.12 * np.sin(u * 7 + t * 3))[:, None]
     out.append(q)
     y = top - long * 0.42
+    if sign:
+        return out + sign(x, y, z + 0.17)
     out.append(hewn(wide * 0.52, 0.05, wide * 0.24, BRASS, seed + 2, "iron", cut=0.02, rough=0.004).put((x, y + wide * 0.2, z + 0.16)))
     out.append(hewn(wide * 0.12, 0.05, wide * 0.62, BRASS, seed + 3, "iron", cut=0.01, rough=0.004).put((x, y - wide * 0.12, z + 0.16)))
     return out
@@ -322,8 +325,8 @@ def hearth(x, z, seed):
     return out
 
 
-def shed(X, Z, EAVE, RIDGE, SAG, posts, seed):
-    """A roof of slate on heavy posts, open on every side."""
+def shed(X, Z, EAVE, RIDGE, SAG, posts, seed, tiles=SLATE):
+    """A roof on heavy posts, open on every side."""
     out = []
     for i, x in enumerate(np.linspace(-X + 0.2, X - 0.2, posts)):
         for z in (Z - 0.1, -Z + 0.1):
@@ -337,10 +340,10 @@ def shed(X, Z, EAVE, RIDGE, SAG, posts, seed):
         out.append(log((-X - 0.3, EAVE - 0.2, s * (Z - 0.08)), (X + 0.3, EAVE - 0.2, s * (Z - 0.08)), 0.36, 0.34, TIMBER[1], seed + 30 + s, rough=0.05, n=11, cut=0.05))
     slope, over = (RIDGE - EAVE) / Z, 0.4
     for s in (-1, 1):
-        out += roof(-X - 0.5, X + 0.5, (s * (Z + over), EAVE - over * slope + 0.12), (0, RIDGE + 0.12), SLATE, seed + 5 + s, SAG, 0.42 if s > 0 else 0.9, 0.42 if s > 0 else 0.9)
+        out += roof(-X - 0.5, X + 0.5, (s * (Z + over), EAVE - over * slope + 0.12), (0, RIDGE + 0.12), tiles, seed + 5 + s, SAG, 0.42 if s > 0 else 0.9, 0.42 if s > 0 else 0.9)
         for q in (-1, 1):
             out.append(log((q * (X + 0.52), EAVE - over * slope, s * (Z + over)), (q * (X + 0.52), RIDGE + 0.02, 0), 0.2, 0.12, TIMBER[2], seed + 34 + s + q * 3, rough=0.03, n=5))
-    return out + ridge_caps(-X - 0.5, X + 0.5, RIDGE + 0.12, 0, SLATE[:3], seed + 7, SAG)
+    return out + ridge_caps(-X - 0.5, X + 0.5, RIDGE + 0.12, 0, tiles[:3], seed + 7, SAG)
 
 
 def smiths_forges(seed=31000):
@@ -623,4 +626,4 @@ THINGS = {
 }
 
 if __name__ == "__main__":
-    main(THINGS, "guilds")
+    main(THINGS, "guilds", trim=seen)
