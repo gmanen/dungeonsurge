@@ -270,25 +270,6 @@ button.is-disabled {
 
 /* --- setup screen -------------------------------------------------------- */
 
-.setup-screen {
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  max-width: 1500px;
-  height: 100%;
-  margin: 0 auto;
-  padding: 12px 20px 0;
-}
-
-.setup-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-  margin-bottom: 10px;
-}
-
 .setup-title {
   display: flex;
   flex-wrap: wrap;
@@ -341,20 +322,6 @@ button.is-disabled {
 }
 
 /* Each column scrolls on its own, so Start stays in view whatever is picked. */
-.setup-columns {
-  display: grid;
-  flex: 1;
-  grid-template-columns: 372px minmax(0, 1fr);
-  gap: 18px;
-  min-height: 0;
-}
-
-.setup-section {
-  min-height: 0;
-  padding: 0 6px 20px 0;
-  overflow-y: auto;
-}
-
 .setup-section h2 {
   margin: 0 0 8px;
 }
@@ -1241,18 +1208,6 @@ button.step {
 }
 
 @media (max-width: 1100px) {
-  .setup-screen {
-    height: auto;
-  }
-
-  .setup-columns {
-    grid-template-columns: 1fr;
-  }
-
-  .setup-section {
-    overflow-y: visible;
-  }
-
   .editor-columns {
     grid-template-columns: 240px minmax(0, 1fr) 320px;
   }

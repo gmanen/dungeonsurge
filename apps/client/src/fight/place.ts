@@ -19,7 +19,10 @@ export interface Setting {
 
 const CENTRE: Hex = { q: 0, r: 0 };
 
-export function settingOf(encounter: Encounter, arena: Arena): Setting {
+/** How large it is, and what blocks the way. */
+export type Ground = Pick<Encounter, "arenaRadius" | "blocked">;
+
+export function settingOf(encounter: Ground, arena: Arena): Setting {
   const r = encounter.arenaRadius + 1;
   const half = Math.ceil(r / 2);
   const corners: Record<keyof Arena["corners"], Hex> = {
@@ -68,7 +71,7 @@ export function buildSetting(
   stage: Stage,
   /** The model of a prop. */
   modelOf: (prop: string) => string,
-  encounter: Encounter,
+  encounter: Ground,
   arena: Arena,
   biome: Biome,
 ): Place {

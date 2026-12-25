@@ -56,7 +56,7 @@ import "./setup.css";
 const message = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
-/** One 3D scene for the whole page, created when the first fight starts. */
+/** One 3D scene for the whole page, created for the picture on the start screen. */
 let rendererReady: Promise<FightRenderer> | null = null;
 
 /** The game's data with the person's drafts in it, or without them when they do not make valid data. */
@@ -146,6 +146,7 @@ async function boot(
       onWardrobe: () => showWardrobe(),
       onCompanion: introduce,
       onEditor: () => showEditor(),
+      scene: () => (rendererReady ??= createFightRenderer(content)),
     });
   }
 

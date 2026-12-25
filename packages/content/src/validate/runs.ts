@@ -123,6 +123,10 @@ export const checkRuns: Checker = ({ c, err, ids }) => {
   // Biomes.
   for (const b of c.biomes) {
     const where = `biomes.${b.id}`;
+    const camp = c.arenas.find((a) => a.id === b.camp);
+    if (!camp) err(`${where}: unknown camp "${b.camp}"`);
+    else if (camp.biome !== b.id)
+      err(`${where}: its camp "${b.camp}" is a place of the biome "${camp.biome}"`);
     for (const { prop } of b.props) {
       if (!ids.props.has(prop)) err(`${where}: unknown prop "${prop}"`);
     }

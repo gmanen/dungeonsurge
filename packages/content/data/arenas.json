@@ -76,5 +76,24 @@
       "backLeft": "candles",
       "back": "statue"
     }
+  },
+  {
+    "id": "rest",
+    "biome": "dungeon",
+    "floor": "slabs",
+    "arches": {
+      "left": "candle-recess",
+      "right": "bunk-recess"
+    },
+    "fire": "bonfire",
+    "blocks": ["log-seat"],
+    "corners": {
+      "right": "crate-stack",
+      "frontRight": "barrel",
+      "front": "left-packs",
+      "left": "wood-pile",
+      "backLeft": "weapon-rack",
+      "back": "left-packs"
+    }
   }
 ]

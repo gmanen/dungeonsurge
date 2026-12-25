@@ -9,9 +9,84 @@
   --elite: #e8b84a;
   --payoff: #e0a050;
 
-  max-width: 1560px;
-  background: #0d0908;
-  background: radial-gradient(ellipse 75% 60% at 50% 0, #2a1c13, transparent) no-repeat;
+  display: grid;
+  grid-template-columns: minmax(0, 11fr) minmax(0, 13fr);
+  height: 100%;
+}
+
+/* --- the party by the fire, with what starts the game over it -------------------- */
+
+.setup-hearth {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  /* Until the fire burns, and where it cannot be drawn. */
+  background: radial-gradient(ellipse 60% 40% at 50% 62%, #3a2213, #0d0908);
+}
+
+.hearth-view {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.7s;
+}
+
+.hearth-view.is-lit {
+  opacity: 1;
+}
+
+.hearth-view canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.hearth-still {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Dark at the edges, so that letters are read on it and it has no frame. */
+.hearth-view::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(rgb(13 9 8 / 88%), transparent 24%),
+    linear-gradient(transparent 80%, rgb(13 9 8 / 92%)),
+    linear-gradient(90deg, transparent 82%, #0d0908);
+}
+
+.setup-hearth > :is(.setup-head, .launch) {
+  position: relative;
+  padding: 18px 24px;
+}
+
+.setup-places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.setup-choices {
+  overflow-y: auto;
+  padding: 16px 24px 24px 12px;
+  scrollbar-color: var(--line) transparent;
+}
+
+.setup-section + .setup-section {
+  margin-top: 18px;
+}
+
+/* Many fights to choose from: they scroll by themselves, so the party stays near. */
+.setup-screen .encounter-list {
+  max-height: 46vh;
+  overflow-y: auto;
+  scrollbar-color: var(--line) transparent;
 }
 
 /* `font` in the rules below sets the digits back to old-style ones, which jump up and down. */
@@ -31,6 +106,10 @@
 
 .launch {
   flex-wrap: wrap;
+}
+
+.setup-screen .start {
+  margin-left: auto;
 }
 
 .setup-screen .seed {
@@ -140,6 +219,10 @@
   font-size: calc(15 * var(--u));
 }
 
+.setup-screen .kind-option input {
+  align-self: center;
+}
+
 .setup-screen .setup-section {
   scrollbar-color: var(--line) transparent;
 }
@@ -153,20 +236,59 @@
 @media (max-height: 480px), (max-width: 700px) {
   .setup-screen {
     --u: 0.92px;
-
-    padding: 8px 12px 0;
   }
 
-  /* Start stays within reach of the thumb. */
+  .setup-hearth > :is(.setup-head, .launch) {
+    padding: 8px 12px;
+  }
+
+  .setup-title .muted {
+    display: none;
+  }
+
+  .setup-screen .setup-head h1 {
+    font-size: 30px;
+  }
+
+  .setup-places {
+    margin-top: 4px;
+  }
+
+  .setup-choices {
+    padding: 10px 12px 20px 8px;
+  }
+
+  .setup-screen .encounter-list {
+    max-height: none;
+  }
+}
+
+/* Held upright, the picture is on top and Start stays within reach of the thumb. */
+@media (max-width: 700px) {
+  .setup-screen {
+    display: block;
+    height: auto;
+  }
+
+  .setup-hearth {
+    height: 58vh;
+    height: 58svh;
+  }
+
+  .hearth-view::after {
+    background:
+      linear-gradient(rgb(13 9 8 / 88%), transparent 30%), linear-gradient(transparent 72%, #0d0908);
+  }
+
+  .setup-choices {
+    padding: 10px 12px 90px;
+  }
+
   .setup-screen .start {
     position: fixed;
     right: 12px;
     bottom: 10px;
     z-index: 5;
-  }
-
-  .setup-screen .setup-party {
-    padding-bottom: 80px;
   }
 }
 

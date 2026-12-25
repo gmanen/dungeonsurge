@@ -5,6 +5,7 @@
     "description": "Old stone corridors and rooms, wooden furniture and piles of debris.",
     "floorColor": "#a89d94",
     "wallColor": "#a0958e",
+    "camp": "rest",
     "look": {
       "light": {
         "hot": {

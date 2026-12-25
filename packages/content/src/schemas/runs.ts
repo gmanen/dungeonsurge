@@ -314,6 +314,8 @@ export const BiomeSchema = z.strictObject({
   description: z.string().min(1),
   floorColor: Color,
   wallColor: Color,
+  /** The place (arenas.json) where the party sits by the fire on the start screen. */
+  camp: Id,
   look: BiomeLookSchema,
   /** Props scattered in rooms, by weight. */
   props: z.array(z.strictObject({ prop: Id, weight: z.number().positive() })).min(1),

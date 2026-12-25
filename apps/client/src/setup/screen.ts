@@ -17,11 +17,13 @@ import { monsterUnitSpec } from "@dungeonsurge/core";
 import { comboParty } from "../comboText.ts";
 import { attackFact, jobName, skillName } from "../describe.ts";
 import { h, replace, type Child } from "../dom.ts";
+import type { FightRenderer } from "../fight/renderer.ts";
 import { count, titleCase } from "../text.ts";
 import { buildSummary } from "./buildCard.ts";
 import { comboPanel } from "./comboPanel.ts";
 import { customisePanel } from "./customise.ts";
 import { blankFor, slotForBuild } from "./editor.ts";
+import { openHearth, type Hearth } from "./hearth.ts";
 import type { BuildLibrary } from "./library.ts";
 import { miniMap } from "./minimap.ts";
 import {
@@ -70,6 +72,8 @@ export interface SetupScreenOptions {
   onEditor(): void;
   /** How many entries of the game data the person has changed. */
   edits: number;
+  /** The page's 3D scene, for the picture of the party. The screen works without it. */
+  scene(): Promise<FightRenderer>;
 }
 
 /** "2 to 3 legs of 2 to 4 rooms, 2 to 3 side paths": the shape of a territory's runs. */
@@ -600,6 +604,35 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
     renderLaunch();
     if (seedInput.value !== String(model.seed)) seedInput.value = String(model.seed);
     for (const input of kindInputs) input.checked = input.value === model.kind;
+    showHearth();
+  }
+
+  // --- the party by the fire ------------------------------------------------
+
+  const hearthView = h("div", { class: "hearth-view", attrs: { "aria-hidden": "true" } });
+  let hearth: Hearth | null = null;
+  let closed = false;
+
+  function showHearth(): void {
+    hearth?.show(model.slots.map((slot) => slotBuild(content, slot)));
+  }
+
+  async function lightHearth(): Promise<void> {
+    // The controls come first: the scene takes a moment to make.
+    await new Promise((done) => setTimeout(done));
+    if (closed) return;
+    try {
+      const renderer = await options.scene();
+      const biome = index.biomes.get(index.territories.get(model.territory)?.biome ?? "");
+      if (closed || !biome) return;
+      hearth = openHearth(content, biome, renderer, hearthView, () => ({
+        top: head.offsetHeight,
+        bottom: launch.offsetHeight,
+      }));
+      showHearth();
+    } catch (error) {
+      console.error(error);
+    }
   }
 
   /** A dungeon run or a single fight of the sandbox (M2). */
@@ -636,147 +669,156 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
   const companionCount = companionSlots(content);
   const jobs = companionJobs(content);
 
+  const head = h(
+    "header",
+    { class: "setup-head" },
+    h(
+      "div",
+      { class: "setup-title" },
+      h("h1", null, "Dungeon Surge"),
+      h(
+        "span",
+        { class: "muted" },
+        companionCount > 0
+          ? `Your character and up to ${count(companionCount, "companion")}: into a dungeon, or against one monster group.`
+          : "Your character: into a dungeon, or against one monster group.",
+      ),
+    ),
+    h(
+      "nav",
+      { class: "setup-places" },
+      h(
+        "button",
+        {
+          title:
+            "Walk about the first corner of the city with this party, and down into the dungeon",
+          attrs: { type: "button", id: "town" },
+          on: {
+            click: (e) => {
+              // It takes a moment to come: once is enough.
+              (e.currentTarget as HTMLButtonElement).disabled = true;
+              options.onTown();
+            },
+          },
+        },
+        "Visit the city (first look)",
+      ),
+      h(
+        "button",
+        {
+          title: "Try the swappable hair, faces and armour on one character",
+          attrs: { type: "button", id: "wardrobe" },
+          on: { click: () => options.onWardrobe() },
+        },
+        "Character test",
+      ),
+      h(
+        "button",
+        {
+          title: "Change jobs, skills, items and the rest of the game's data",
+          attrs: { type: "button", id: "editor" },
+          on: { click: () => options.onEditor() },
+        },
+        options.edits > 0 ? `Edit game data (${count(options.edits, "edit")})` : "Edit game data",
+      ),
+    ),
+  );
+  const launch = h(
+    "div",
+    { class: "launch" },
+    h(
+      "label",
+      {
+        attrs: { for: "seed" },
+        title:
+          "The seed decides every roll: the same seed, party and choices replay the same fight.",
+      },
+      "Seed ",
+    ),
+    seedInput,
+    h(
+      "button",
+      {
+        attrs: { type: "button", id: "random-seed" },
+        on: { click: () => change({ seed: randomSeed() }) },
+      },
+      "Random",
+    ),
+    h(
+      "label",
+      {
+        class: "auto",
+        attrs: { for: "setup-auto" },
+        title: "Let the AI play your character too",
+      },
+      autoBox,
+      " Auto",
+    ),
+    startButton,
+  );
   const element = h(
     "div",
     { class: "play setup-screen" },
-    h(
-      "header",
-      { class: "setup-head" },
-      h(
-        "div",
-        { class: "setup-title" },
-        h("h1", null, "Dungeon Surge"),
-        h(
-          "span",
-          { class: "muted" },
-          companionCount > 0
-            ? `Your character and up to ${count(companionCount, "companion")}: into a dungeon, or against one monster group.`
-            : "Your character: into a dungeon, or against one monster group.",
-        ),
-      ),
-      h(
-        "div",
-        { class: "launch" },
-        h(
-          "label",
-          {
-            attrs: { for: "seed" },
-            title:
-              "The seed decides every roll: the same seed, party and choices replay the same fight.",
-          },
-          "Seed ",
-        ),
-        seedInput,
-        h(
-          "button",
-          {
-            attrs: { type: "button", id: "random-seed" },
-            on: { click: () => change({ seed: randomSeed() }) },
-          },
-          "Random",
-        ),
-        h(
-          "label",
-          {
-            class: "auto",
-            attrs: { for: "setup-auto" },
-            title: "Let the AI play your character too",
-          },
-          autoBox,
-          " Auto",
-        ),
-        h(
-          "button",
-          {
-            title:
-              "Walk about the first corner of the city with this party, and down into the dungeon",
-            attrs: { type: "button", id: "town" },
-            on: {
-              click: (e) => {
-                // It takes a moment to come: once is enough.
-                (e.currentTarget as HTMLButtonElement).disabled = true;
-                options.onTown();
-              },
-            },
-          },
-          "Visit the city (first look)",
-        ),
-        h(
-          "button",
-          {
-            title: "Try the swappable hair, faces and armour on one character",
-            attrs: { type: "button", id: "wardrobe" },
-            on: { click: () => options.onWardrobe() },
-          },
-          "Character test",
-        ),
-        h(
-          "button",
-          {
-            title: "Change jobs, skills, items and the rest of the game's data",
-            attrs: { type: "button", id: "editor" },
-            on: { click: () => options.onEditor() },
-          },
-          options.edits > 0 ? `Edit game data (${count(options.edits, "edit")})` : "Edit game data",
-        ),
-        startButton,
-      ),
-    ),
-    kindChoice,
-    options.notes.length > 0 &&
-      h(
-        "ul",
-        { class: "problems notes" },
-        options.notes.map((note) => h("li", null, note)),
-      ),
-    launchNotes,
+    h("div", { class: "setup-hearth" }, hearthView, head, launch),
     h(
       "div",
-      { class: "setup-columns" },
-      h(
-        "section",
-        { class: "setup-section setup-encounter" },
-        firstHeading,
-        territories,
-        encounters,
-      ),
-      h(
-        "section",
-        { class: "setup-section setup-party" },
-        h("h2", null, "2. Your party"),
-        partyPicker,
+      { class: "setup-choices" },
+      kindChoice,
+      options.notes.length > 0 &&
         h(
-          "div",
-          { class: "party-part part-leader" },
-          h(
-            "h3",
-            null,
-            "Your character",
-            h(
-              "span",
-              { class: "part-about" },
-              "The leader: the one you play. If it goes down, the fight is lost.",
-            ),
-          ),
-          leaderSlot,
+          "ul",
+          { class: "problems notes" },
+          options.notes.map((note) => h("li", null, note)),
         ),
-        combos,
+      launchNotes,
+      h(
+        "div",
+        { class: "setup-columns" },
         h(
-          "div",
-          { class: "party-part part-companions" },
+          "section",
+          { class: "setup-section setup-encounter" },
+          firstHeading,
+          territories,
+          encounters,
+        ),
+        h(
+          "section",
+          { class: "setup-section setup-party" },
+          h("h2", null, "2. Your party"),
+          partyPicker,
           h(
-            "h3",
-            null,
-            "Companions",
+            "div",
+            { class: "party-part part-leader" },
             h(
-              "span",
-              { class: "part-about" },
-              jobs.length > 0
-                ? `Up to ${companionCount}, who fight by themselves. You choose their points and their gear; they take no orders in a fight.`
-                : "The game data has no companion job yet.",
+              "h3",
+              null,
+              "Your character",
+              h(
+                "span",
+                { class: "part-about" },
+                "The leader: the one you play. If it goes down, the fight is lost.",
+              ),
             ),
+            leaderSlot,
           ),
-          companionList,
+          combos,
+          h(
+            "div",
+            { class: "party-part part-companions" },
+            h(
+              "h3",
+              null,
+              "Companions",
+              h(
+                "span",
+                { class: "part-about" },
+                jobs.length > 0
+                  ? `Up to ${companionCount}, who fight by themselves. You choose their points and their gear; they take no orders in a fight.`
+                  : "The game data has no companion job yet.",
+              ),
+            ),
+            companionList,
+          ),
         ),
       ),
     ),
@@ -785,9 +827,12 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
 
   replace(options.root, element);
   render();
+  void lightHearth();
 
   return {
     close() {
+      closed = true;
+      hearth?.close();
       element.remove();
     },
   };
