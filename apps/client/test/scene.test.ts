@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { describe, expect, it, vi } from "vitest";
 import { type BufferGeometry, Euler, MeshBasicMaterial, Vector3 } from "three";
-import { readyBuilds, loadContent } from "@dungeonsurge/content";
+import { loadContent, loadTown, readyBuilds } from "@dungeonsurge/content";
 import {
   createRng,
   generateDungeon,
@@ -15,6 +15,7 @@ import {
 } from "@dungeonsurge/core";
 import { hexToPixel, pixelToHex } from "../src/layout.ts";
 import { characterFigure, jobColors, monsterFigure } from "../src/scene/appearance.ts";
+import { folkFigure } from "../src/town/folk.ts";
 import { createShaft, paintLamps } from "../src/scene/lamplight.ts";
 import {
   drains,
@@ -999,6 +1000,14 @@ describe("characters made of parts", () => {
       if (!parts) throw new Error(`${build.name} shows no parts`);
       const names = partNames(character(parts.who || "people"));
       expect(names).toEqual(expect.arrayContaining(kitParts(parts)));
+    }
+  });
+
+  it("the people of the town are made of parts that exist", () => {
+    const names = partNames(kit);
+    for (const who of loadTown().folk) {
+      const { parts } = folkFigure(who);
+      expect(names).toEqual(expect.arrayContaining(kitParts(parts!)));
     }
   });
 
