@@ -849,8 +849,13 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   /** How far each hand is open. */
   const fingers = { R: 0, L: 0 };
   let frame = measure(rig, body.rest);
-  /** Points of its skin, from the moment it falls. */
+  /** Points of its skin, for when it falls: from when its model came, or else from the fall itself. */
   let skin: Skin | null = null;
+  function skinNow(): Skin {
+    // The model has to be where its bones are.
+    rig.sync?.(0, true, null);
+    return skinOf(rig.root, rig.bones);
+  }
   let angle: number | null = null;
   let lift = 0;
   let forward = 0;
@@ -910,7 +915,6 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         rig = loaded;
         rig.root.scale.setScalar(spec.scale);
         frame = measure(rig, rig.rest ?? body.rest);
-        skin = null;
         const on = armed;
         armed = null;
         change = null;
@@ -923,6 +927,8 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
           }
         });
         root.add(rig.root);
+        // Now, while it loads: when somebody falls there is no time for it.
+        skin = rig.bones.has("armR") ? skinNow() : null;
         fresh = true;
       })
       // The body built in code stays.
@@ -1042,9 +1048,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       }
       if (!state.down) fall = undefined;
       else if (!skin && rig.bones.has("armR")) {
-        // Before it moves: the model is where its bones are.
-        rig.sync?.(0, true, null);
-        skin = skinOf(rig.root, rig.bones);
+        skin = skinNow();
       } else if (fall) fall.t += seconds;
       else {
         const { ahead, left } = blow ?? { ahead: 1, left: 0 };

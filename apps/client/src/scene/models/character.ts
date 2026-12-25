@@ -910,7 +910,7 @@ function flareOf(meshes: readonly SkinnedMesh[], plate: Object3D, ahead: 1 | -1)
       for (let c = 0; c < 4; c++)
         held ||= skinIndex.getComponent(i, c) === bone && skinWeight.getComponent(i, c) > 0.4;
       if (!held) continue;
-      mesh.localToWorld(mesh.getVertexPosition(i, at)).sub(from);
+      mesh.getVertexPosition(i, at).applyMatrix4(mesh.matrixWorld).sub(from);
       if (at.y > -0.15) continue;
       flare = Math.max(flare, Math.atan2(at.z * ahead - THIGH, -at.y));
     }

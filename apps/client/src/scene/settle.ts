@@ -4,7 +4,7 @@
  * then the shoulders, the head, the arms and the legs, each round its own joint. Nothing goes
  * through the floor either: what would is lifted onto it.
  */
-import { type Object3D, Quaternion, SkinnedMesh, Vector3 } from "three";
+import { Matrix4, type Object3D, Quaternion, SkinnedMesh, Vector3 } from "three";
 
 /** What is let down one after the other, and the bones that go along. The legs keep their knees. */
 const PARTS: ReadonlyArray<readonly [joint: string, along: readonly string[], late: boolean]> = [
@@ -40,6 +40,7 @@ const way = new Vector3();
 const axis = new Vector3();
 const turn = new Quaternion();
 const above = new Quaternion();
+const inside = new Matrix4();
 
 /**
  * How far something `along` and `up` from its joint turns down until it is `floor` high (all from
@@ -50,6 +51,9 @@ export function dropTo(along: number, up: number, floor: number): number | null 
   if (Math.abs(floor) >= long) return null;
   return Math.atan2(up, along) - Math.asin(floor / long);
 }
+
+// Points are moved with `matrixWorld`, not `localToWorld`: that one works out every parent again for
+// each of them, and a fall must not cost a frame.
 
 /** The skin of a figure as it is drawn at this moment, a few points for each bone, in that bone's own space. */
 export function skinOf(root: Object3D, bones: ReadonlyMap<string, Object3D>) {
@@ -89,7 +93,8 @@ export function skinOf(root: Object3D, bones: ReadonlyMap<string, Object3D>) {
       }
       const b = o.skeleton.bones[bone];
       const name = b && most > 0.6 ? goesWith(b) : null;
-      if (name) all.get(name)?.push(o.localToWorld(o.getVertexPosition(i, new Vector3())));
+      if (name)
+        all.get(name)?.push(o.getVertexPosition(i, new Vector3()).applyMatrix4(o.matrixWorld));
     }
   });
   return new Map(
@@ -97,8 +102,9 @@ export function skinOf(root: Object3D, bones: ReadonlyMap<string, Object3D>) {
       const points = all.get(name) as Vector3[];
       const step = Math.max(1, points.length / POINTS);
       const some: Vector3[] = [];
+      inside.copy(b.matrixWorld).invert();
       for (let i = 0; i < points.length; i += step)
-        some.push(b.worldToLocal((points[Math.floor(i)] as Vector3).clone()));
+        some.push((points[Math.floor(i)] as Vector3).clone().applyMatrix4(inside));
       return [name, some] as const;
     }),
   );
@@ -124,7 +130,7 @@ export function letDown(
   const floor = root.getWorldPosition(at).y - GIVES_IN * size;
   const heights = TRUNK.flatMap((name) => {
     const b = bones.get(name);
-    return b ? (skin.get(name) ?? []).map((p) => b.localToWorld(point.copy(p)).y) : [];
+    return b ? (skin.get(name) ?? []).map((p) => point.copy(p).applyMatrix4(b.matrixWorld).y) : [];
   }).sort((a, b) => a - b);
   const low = heights[Math.floor(heights.length * SOFT.chest)];
   if (low === undefined) return;
@@ -138,7 +144,7 @@ export function letDown(
     joint.getWorldPosition(at);
     const points = along.flatMap((n) => {
       const b = bones.get(n);
-      return b ? (skin.get(n) ?? []).map((p) => b.localToWorld(p.clone()).sub(at)) : [];
+      return b ? (skin.get(n) ?? []).map((p) => p.clone().applyMatrix4(b.matrixWorld).sub(at)) : [];
     });
     way.set(0, 0, 0);
     for (const p of points) way.add(p);
