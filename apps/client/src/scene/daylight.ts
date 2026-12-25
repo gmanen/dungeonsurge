@@ -55,16 +55,19 @@ vec3 dsHaze(vec3 color) {
 export interface InSight {
   people: IUniform<Vector4[]>;
   eye: IUniform<Vector3>;
+  /** What is lower than this stays. */
+  low: IUniform<number>;
 }
 export const IN_SIGHT = 4;
 
-/** A round hole in what stands between them and the eye. Low things stay: they hide nobody. */
+/** A round hole in what stands between them and the eye. */
 const HOLE = /* glsl */ `
 uniform vec4 uPeople[${IN_SIGHT}];
 uniform vec3 uEye;
+uniform float uLow;
 float dsHole() {
   float hole = 9.0;
-  if (vWorld.y < 0.1) return hole;
+  if (vWorld.y < uLow) return hole;
   for (int i = 0; i < ${IN_SIGHT}; i++) {
     vec4 dsWho = uPeople[i];
     if (dsWho.w <= 0.01) continue;
@@ -95,7 +98,13 @@ export function opened(
   { uHaze, uHazy }: Daylight,
 ): MeshBasicMaterial {
   material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
-    Object.assign(shader.uniforms, { uPeople: sight.people, uEye: sight.eye, uHaze, uHazy });
+    Object.assign(shader.uniforms, {
+      uPeople: sight.people,
+      uEye: sight.eye,
+      uLow: sight.low,
+      uHaze,
+      uHazy,
+    });
     shader.vertexShader = swap(
       swap(shader.vertexShader, "#include <common>", "#include <common>\nvarying vec3 vWorld;"),
       "#include <project_vertex>",
@@ -264,7 +273,11 @@ export function sunlit(
       );
     }
     if (!sight) return;
-    Object.assign(shader.uniforms, { uPeople: sight.people, uEye: sight.eye });
+    Object.assign(shader.uniforms, {
+      uPeople: sight.people,
+      uEye: sight.eye,
+      uLow: sight.low,
+    });
     shader.fragmentShader = swap(
       swap(shader.fragmentShader, "void main() {", `${HOLE}\n${OPEN}`),
       "vec3 outgoingLight = dsSeen",
