@@ -1378,3 +1378,82 @@ def make(name):
     s = Suit(name)
     OUTFITS[name.removeprefix("outfit:")](s)
     return Entry(name, s.part, ["main", "trim", "skin"], s.bones, s.springs)
+
+
+def behind(part):
+    """How far back what is worn reaches, by `x` and `y`: a function that finds its hindmost surface there (0 where there is none)."""
+    t = np.concatenate([c[0][c[3]] for c in part.chunks])
+    a, b, c = t[:, 0], t[:, 1], t[:, 2]
+    d = (b[:, 1] - c[:, 1]) * (a[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (a[:, 1] - c[:, 1])
+    d = np.where(np.abs(d) < 1e-12, np.inf, d)
+
+    def at(x, y):
+        k = ((b[:, 1] - c[:, 1]) * (x - c[:, 0]) + (c[:, 0] - b[:, 0]) * (y - c[:, 1])) / d
+        m = ((c[:, 1] - a[:, 1]) * (x - c[:, 0]) + (a[:, 0] - c[:, 0]) * (y - c[:, 1])) / d
+        hit = (k >= 0) & (m >= 0) & (k + m <= 1) & np.isfinite(d)
+        z = k * a[:, 2] + m * b[:, 2] + (1 - k - m) * c[:, 2]
+        return float(min(z[hit], default=0.0))
+
+    return at
+
+
+def sling(s, half, hide, dark, metal, thread, top=1.42, grip=(0.055, 1.165), foot=(0.165, 0.985), slit=True):
+    """
+    What carries a bow: a strap from under the collar, down the back over everything worn, through a stitched slit (or, without `slit`, open) to the belt,
+    with two loops about the grip. The bow (each end `half` from its grip) lies on the back, flat against it; the bones `bow` and
+    `bowfoot` say where its grip is and where it points. Call it last.
+    """
+    z = behind(s.part)
+    grip, foot = np.array(grip), np.array(foot)
+    d = unit(foot - grip)
+    side = np.array([-d[1], d[0]])  # to his left and up; the string is on the other side
+    # The wood must clear the cloth all along: find the level it can lie on.
+    wood = [grip + d * u * half - side * 0.42 * half * u * u + side * w for u in np.linspace(-0.95, 0.95, 25) for w in (-0.02, 0.0, 0.02)]
+    seen = np.array([(q[1] - grip[1], z(*q)) for q in wood])
+    seen = seen[seen[:, 1] < -0.02]
+    slope = min(np.linspace(-0.05, 0.40, 46), key=lambda k: sum((seen[:, 1] - k * seen[:, 0]) - min(seen[:, 1] - k * seen[:, 0])))
+    level = lambda y: float(min(seen[:, 1] - slope * seen[:, 0])) - 0.021 + slope * (y - grip[1])
+    at = lambda q: (float(q[0]), float(q[1]), level(q[1]))
+    s.bones["bow"] = ("chest", at(grip))
+    s.bones["bowfoot"] = ("chest", at(foot))
+    # The strap is taut: over a hollow it goes straight.
+    u = np.linspace(-(top - grip[1]) / -d[1], np.linalg.norm(foot - grip), 60)
+    line = grip + d * u[:, None]
+    low = np.array([min(z(*(q + side * w)) for w in (-0.017, 0, 0.017)) for q in line])
+    hull = []
+    for p in zip(u, low):
+        while len(hull) > 1 and (hull[-1][1] - hull[-2][1]) * (p[0] - hull[-2][0]) >= (p[1] - hull[-2][1]) * (hull[-1][0] - hull[-2][0]):
+            hull.pop()
+        hull.append(p)
+    deep = np.interp(u, *np.array(hull).T) - 0.005
+    deep[0] += 0.022  # in under the collar
+    path = np.column_stack([line, deep])[::2]
+    path = np.vstack([path, path[-1] + [0, -0.006, 0.020]])
+    across = np.array([side[0], side[1], 0.0])
+    p = s.patch(90, 640, hide)
+    p.shade(lambda a, v: 1.05 - 0.10 * np.abs(a - 0.5))
+    pen(p, [[(e, 0.02), (e, 0.98)] for e in (0.13, 0.87)], 4, (0.62,) * 3)
+    s.part.sheet(path[:, None] + across * np.linspace(-1, 1, 5)[None, :, None] * 0.0175 + np.array([0, 0, -0.0022]) * (1 - np.linspace(-1, 1, 5) ** 2)[None, :, None], 0.0045, p, "chest", away=path + [0, 0, 1.0], lining_patch=s.plain(dark))
+    # Two loops round the wood on either side of the grip, each held by a rivet.
+    for k in (-0.074, 0.074):
+        q = grip + d * k
+        c = np.array(at(q - side * 0.42 * k * k / half))
+        back = float(np.interp(k, u, deep)) - 0.002
+        a = np.linspace(-0.25 * math.pi, 1.25 * math.pi, 11)
+        ring = np.array([c + across * 0.0245 * np.cos(b) + np.array([0, 0, -0.0235]) * np.sin(b) for b in a])
+        ring = np.vstack([[*(q + side * 0.017), back], ring, [*(q - side * 0.017), back]])
+        long = np.array([d[0], d[1], 0.0])
+        g = ring[:, None] + long * np.array([-1, 0, 1])[None, :, None] * 0.0085
+        s.part.sheet(g, 0.003, s.plain(dark), "chest", away=np.vstack([c] * len(ring)))
+        s.part.blob([*(q + side * 0.017 + d * 0.014), back - 0.002], (0.0048, 0.0048, 0.003), metal, "chest", n=5)
+    if not slit:
+        return
+    # The slit it goes into, with leather sewn round it.
+    end = path[-2]
+    tab = s.patch(120, 110, dark)
+    pen(tab, [[(0.10, 0.12), (0.90, 0.12), (0.90, 0.88), (0.10, 0.88), (0.10, 0.12)]], 3, (1.0,) * 3)
+    for a in np.linspace(0.14, 0.86, 8):
+        for v in (0.10, 0.90):
+            tab.line([(a - 0.03, v), (a + 0.03, v)], 0.026, thread)
+    grid = np.array([[[*(end[:2] + side * a + d * b), min(z(*(end[:2] + side * a + d * b)), end[2] + 0.004) - 0.004] for a in np.linspace(-0.030, 0.030, 5)] for b in np.linspace(-0.004, 0.042, 4)])
+    s.part.sheet(grid, 0.003, tab, "chest", away=end + [0, 0, 1.0])

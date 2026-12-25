@@ -41,6 +41,8 @@ describe("forged arms", () => {
     ["a shield of boards", buildHeld("round-shield", "#c84", materials)?.group],
     ["Dorn's shield", buildHeld("round-shield", "#c84", materials, "dorn")?.group],
     ["Sister Elin's shield", buildHeld("round-shield", "#c84", materials, "elin")?.group],
+    ["Maren's shield", buildHeld("round-shield", "#c84", materials, "maren")?.group],
+    ["Odo's shield", buildHeld("round-shield", "#c84", materials, "odo")?.group],
     ["a spear", buildHeld("spear", "#c84", materials)?.group],
     ["Veska's spear", buildHeld("spear", "#c84", materials, "veska")?.group],
     ["a greatsword", buildHeld("greatsword", "#c84", materials)?.group],

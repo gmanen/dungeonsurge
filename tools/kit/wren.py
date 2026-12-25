@@ -15,7 +15,7 @@ from drawn import pen, tone, under, wedge
 from hair import Hair, above, scalp
 from heads import head
 from mesh import TAU, curve, smooth, spline, unit
-from outfits import D, Suit, boots, legs, stitches, weave
+from outfits import D, Suit, boots, legs, sling, stitches, weave
 from rhosyn import quiver
 
 FAWN, FAWN_DARK = "#96785b", "#6f5743"
@@ -248,6 +248,7 @@ def outfit():
     arms(s)
     quiver(s, hide=HIDE, strapping=HIDE_DARK, plumes="#cfbd9c", tip=FEATHER[0], band=FAWN)
     cape(s)
+    sling(s, 0.68, HIDE, HIDE_DARK, s.plain("#8d8a86", "metal"), FAWN, foot=(0.150, 1.010), slit=False)
     return Entry(s.name, s.part, ["main", "trim", "skin"], s.bones, s.springs)
 
 

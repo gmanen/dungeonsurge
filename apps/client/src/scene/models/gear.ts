@@ -21,7 +21,15 @@ import {
   type Triple,
 } from "../shapes.ts";
 import { greatsword, mace, spear, wand, wingedSpear } from "./forged.ts";
-import { armingSheath, armingSword, boardShield, levelShield, slantedShield } from "./soldier.ts";
+import {
+  armingSheath,
+  armingSword,
+  barrelLid,
+  boardShield,
+  lacedShield,
+  levelShield,
+  slantedShield,
+} from "./soldier.ts";
 import {
   dagger,
   daggerSheath,
@@ -794,8 +802,8 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
   "round-shield": {
     hand: "left",
     stow: "back",
-    // Three of the companions carry one: each had it from somewhere else.
-    own: { dorn: levelShield, elin: slantedShield },
+    // Five of the companions carry one: each had it from somewhere else.
+    own: { dorn: levelShield, elin: slantedShield, maren: lacedShield, odo: barrelLid },
     build: boardShield,
   },
   "cellar-door": {

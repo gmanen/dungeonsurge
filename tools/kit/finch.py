@@ -15,7 +15,7 @@ from brakk import only
 from hair import Hair, scalp
 from heads import fit, head
 from mesh import TAU, curve, smooth, spline, unit
-from outfits import D, LEATHER_DARK, Suit, boots, legs, stitches, weave
+from outfits import D, LEATHER_DARK, Suit, boots, legs, sling, stitches, weave
 from rhosyn import quiver
 
 GREEN, GREEN_DARK, MUSTARD, MUSTARD_DARK = "#4c5a3c", "#333f2e", "#b58a3c", "#80602e"
@@ -271,6 +271,7 @@ def outfit():
     sash(s)
     cape(s)
     quiver(s, HIDE, STRAP, "#c9a45a", GREEN_DARK, band=MUSTARD)
+    sling(s, 0.48, STRAP, HIDE, s.plain(BRASS, "metal"), MUSTARD)
     m = len(s.part.chunks)
     earring(s)
     fit(s.part, m, "lean")

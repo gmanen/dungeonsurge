@@ -141,7 +141,7 @@ function soldiersSheath(p: PropBuilder): void {
 
 const WIDE = 0.29;
 const HIGH = 0.075;
-type Rim = "hide" | "iron" | "hoop";
+type Rim = "hide" | "iron" | "hoop" | "rope";
 
 /** One shield of a kind that every village makes, and no two villages alike. */
 interface Boards {
@@ -152,7 +152,7 @@ interface Boards {
   /** Painted only this far from the middle, by how far to the side: a band, a disc. Without it a painted board is all paint. */
   reach?: (x: number) => number;
   rim: Rim;
-  mend: "bar" | "board" | "patch";
+  mend: "bar" | "board" | "patch" | "laced" | "keys";
   boss: "bowl" | "cone" | "small";
 }
 
@@ -203,6 +203,40 @@ const SLANTED: Boards = {
   boss: "small",
 };
 
+/** Narrow boards on the other slant, painted broad at the edge and narrow at the boss; where two parted they are laced with wool. */
+const LACED: Boards = {
+  boards: [
+    [-0.285, 0, true],
+    [-0.2, 0.0025, true],
+    [-0.108, -0.001, true],
+    [-0.022, 0.002, true],
+    [0.078, 0.0005, true],
+    [0.182, 0.003, false],
+    [0.285, 0, false],
+  ],
+  lie: -0.5,
+  reach: (x) => 0.05 + 0.75 * Math.abs(x),
+  rim: "hide",
+  mend: "laced",
+  boss: "small",
+};
+/** The head of an old barrel: four broad boards, two of them limed, wooden keys let in over the cracks, rope round the edge. */
+const LID: Boards = {
+  boards: [
+    [-0.285, 0, true],
+    [-0.148, 0.002, false],
+    [0.012, 0.0035, false],
+    [0.15, 0, true],
+    [0.285, 0, true],
+  ],
+  lie: Math.PI / 2 - 0.12,
+  rim: "rope",
+  mend: "keys",
+  boss: "bowl",
+};
+
+const ROPE = "#a08a62";
+const WOOL = "#aab0bc";
 const NEW_WOOD = "#a07c50";
 const ASH = "#8c6a44";
 
@@ -338,6 +372,44 @@ function boards(p: PropBuilder, trim: string, kind: Boards): void {
         });
       }
     }
+  } else if (kind.rim === "rope") {
+    // Three strands laid round each other, tarred, and tied through the boards with thin cord.
+    const steps = brief ? 28 : 100;
+    const sides = brief ? 5 : 8;
+    p.add(
+      loft(
+        Array.from({ length: steps + 1 }, (_, k): Triple[] => {
+          const a = (k / steps) * Math.PI * 2;
+          return Array.from({ length: sides }, (_, j): Triple => {
+            const b = (j / sides) * Math.PI * 2;
+            const r = 0.0155 * (brief ? 1 : 0.86 + 0.22 * Math.abs(Math.sin(1.5 * b + 25 * a)));
+            const out = 0.992 * WIDE + Math.cos(b) * r;
+            return [Math.sin(a) * out, -0.002 + Math.sin(b) * r, Math.cos(a) * out];
+          });
+        }),
+        false,
+        false,
+      ),
+      ROPE,
+    );
+    for (let i = 0; i < 9; i++) {
+      const a = ((i + 0.3 + 0.2 * (i % 2)) / 9) * Math.PI * 2;
+      nail(
+        p,
+        strip(
+          [
+            [0, on(0.87) - 0.004, 0.87 * WIDE, 0.0055],
+            [0.001, on(0.94) - 0.013, 0.935 * WIDE, 0.006],
+            [0, -0.0195, 0.99 * WIDE, 0.006],
+            [-0.001, -0.004, 1.052 * WIDE, 0.006],
+            [0, 0.014, 1.02 * WIDE, 0.006],
+          ],
+          0.003,
+        ),
+        DARK_LEATHER,
+        { turn: [0, a, 0], line: false },
+      );
+    }
   } else {
     // A split ash rod, bent round while it was green, and tied down with cord.
     p.add(
@@ -456,6 +528,62 @@ function boards(p: PropBuilder, trim: string, kind: Boards): void {
           { turn, line: false },
         );
       }
+  } else if (kind.mend === "laced") {
+    // Grey yarn through holes on both sides of the join, crossed; the last hole was too far off.
+    const join = 0.182;
+    for (let i = 0; i < (brief ? 0 : 6); i++) {
+      const z = -0.155 + i * 0.034;
+      for (const m of [-1, 1])
+        p.add(
+          strip(
+            [
+              [join - m * 0.017, face(join, z) - 0.002, z, 0.003],
+              [join, face(join, z + 0.015) - 0.009 - (m > 0 ? 0.003 : 0), z + 0.015, 0.0036],
+              [
+                join + m * 0.017,
+                face(join, z + 0.03) - 0.002,
+                z + 0.03 + (i === 5 ? 0.012 : 0),
+                0.003,
+              ],
+            ],
+            0.003,
+          ),
+          WOOL,
+          { turn, line: false },
+        );
+    }
+  } else if (kind.mend === "keys") {
+    // Waisted keys of ash, glued and pegged over a crack: how a cooper does it.
+    for (const [x0, z0, size] of [
+      [0.15, -0.125, 1],
+      [0.15, 0.13, 0.85],
+      [-0.148, -0.095, 1.05],
+    ] as const) {
+      const at = (x: number, z: number, off: number): Triple => [x, face(x, z) - off, z];
+      p.add(
+        loft(
+          [-0.034, -0.03, 0, 0.03, 0.034].map((d): Triple[] => {
+            const w = (Math.abs(d) < 0.01 ? 0.0095 : 0.0215) * size;
+            const x = x0 + d * size;
+            const thin = Math.abs(d) > 0.032 ? 0.004 : 0.0078;
+            return [
+              at(x, z0 - w, 0),
+              at(x, z0 - w * 0.88, thin),
+              at(x, z0 + w * 0.88, thin),
+              at(x, z0 + w, 0),
+            ];
+          }),
+        ),
+        NEW_WOOD,
+        { grain: "wood", turn },
+      );
+      for (const d of [-0.022, 0.022])
+        nail(p, rivet(0.0048), DARK_WOOD, {
+          at: spun(x0 + d * size, face(x0 + d * size, z0) - 0.0075, z0),
+          turn: [Math.PI, 0, 0],
+          line: false,
+        });
+    }
   }
   // The boss: a bowl beaten out of one plate, its flange nailed to the boards, dented on one side.
   const bowl = (r: number, y: number): Triple[] => {
@@ -518,3 +646,5 @@ export const armingSheath = (p: PropBuilder): void => inTwo(soldiersSheath)(p, "
 export const boardShield = inTwo((p, trim) => boards(p, trim, UPRIGHT));
 export const levelShield = inTwo((p, trim) => boards(p, trim, LEVEL));
 export const slantedShield = inTwo((p, trim) => boards(p, trim, SLANTED));
+export const lacedShield = inTwo((p, trim) => boards(p, trim, LACED));
+export const barrelLid = inTwo((p, trim) => boards(p, trim, LID));
