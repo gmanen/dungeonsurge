@@ -40,7 +40,7 @@ const TownLightSchema = z.strictObject({
 const Standing = { id: z.string(), name: z.string(), at: Place, turn: z.number() };
 
 /** What people of the town may do while they stand (the figures' activities that need nothing in hand). */
-export const FOLK_DOING = ["fold-arms", "scan", "stretch", "sit-read"] as const;
+export const FOLK_DOING = ["fold-arms", "scan", "sit-read"] as const;
 
 /** Somebody who lives here: one of the general bodies, dressed for the work. */
 const FolkSchema = z.strictObject({

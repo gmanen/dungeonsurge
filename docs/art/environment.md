@@ -434,7 +434,9 @@ It is a fixed plan, not a generated one.
   with `sight`, or `opened` for what shines.
 - **The people** are `folk` in `town.json`: where they stand, what they do, a `way` to stroll, what they
   wear. They are the general bodies of the character kit. Only `cloth` is dyed all over: `plain` and
-  `leather` keep a white shirt. Each costs about as much to draw as one of the party.
+  `leather` keep a white shirt. Who stands
+  is worked out once and then only breathes (`scene/bystander.ts`): cheap. A stroller costs as much as
+  one of the party, so keep those few; on the weakest machines they stand too.
 - **Paving is drawn, not built** (`paved` in `scene/daylight.ts`).
 - **Houses behind the square** (`background`) are few models drawn many times. Nobody reaches them.
 - **The way down.** `entrance.model` is `gatehouse` or `entrance` (an open court). Both have a real

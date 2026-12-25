@@ -1,6 +1,20 @@
 import { loadTown, type Town } from "@dungeonsurge/content";
 import { describe, expect, it } from "vitest";
 import { sceneToTown, townToScene } from "../src/scene/town.ts";
+import {
+  Bone,
+  BufferGeometry,
+  Float32BufferAttribute,
+  Group,
+  Matrix4,
+  MeshBasicMaterial,
+  Scene,
+  Skeleton,
+  SkinnedMesh,
+  Uint16BufferAttribute,
+  Vector3,
+} from "three";
+import { standStill } from "../src/scene/bystander.ts";
 import { gatherFolk, moveFolk, peopled } from "../src/town/folk.ts";
 import {
   atDoor,
@@ -155,5 +169,73 @@ describe("walking in the town", () => {
     expect(Math.hypot(now[0]!.at[0] - now[3]!.at[0], now[0]!.at[1] - now[3]!.at[1])).toBeLessThan(
       7,
     );
+  });
+});
+
+describe("somebody who only stands there", () => {
+  /** An arm of one triangle on a bone that is raised and moved. */
+  const figure = (facing = 1.1) => {
+    const root = new Group();
+    const bone = new Bone();
+    const geometry = new BufferGeometry();
+    geometry.setAttribute("position", new Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3));
+    geometry.setAttribute("skinIndex", new Uint16BufferAttribute(new Array(12).fill(0), 4));
+    const whole = [1, 0, 0, 0];
+    geometry.setAttribute(
+      "skinWeight",
+      new Float32BufferAttribute([...whole, ...whole, ...whole], 4),
+    );
+    const skin = new SkinnedMesh(geometry, new MeshBasicMaterial());
+    root.add(bone, skin);
+    skin.bind(new Skeleton([bone]));
+    bone.position.set(0, 1, 0);
+    bone.rotation.z = 0.7;
+    root.position.set(4, 0, -3);
+    root.rotation.y = facing;
+    root.scale.setScalar(1.5);
+    const scene = new Scene();
+    scene.add(root);
+    scene.updateMatrixWorld(true);
+    return { scene, root, bone, skin };
+  };
+  const cornerOf = (skin: SkinnedMesh) =>
+    skin.localToWorld(skin.applyBoneTransform(1, new Vector3(1, 0, 0)));
+
+  it("stands as the figure stood, whatever its bones do afterwards", () => {
+    const { scene, root, bone, skin } = figure();
+    const before = cornerOf(skin);
+    const still = standStill(root);
+    const copy = scene.children.at(-1)!.children[0] as SkinnedMesh;
+    scene.updateMatrixWorld(true);
+    bone.rotation.z = 2;
+    const m = new Matrix4().fromArray(copy.skeleton.boneMatrices!, 0);
+    const now = new Vector3(1, 0, 0)
+      .applyMatrix4(copy.bindMatrix)
+      .applyMatrix4(m)
+      .applyMatrix4(copy.bindMatrixInverse)
+      .applyMatrix4(copy.matrixWorld);
+    expect(now.distanceTo(before)).toBeLessThan(1e-5);
+    still.dispose();
+    expect(scene.children).toEqual([root]);
+  });
+  it("breathes on its feet, whichever way it faces", () => {
+    for (const facing of [0, 1.5, 2.6, -2.6]) {
+      const { scene, root, skin } = figure(facing);
+      const before = cornerOf(skin);
+      standStill(root).breathe(3);
+      scene.updateMatrixWorld(true);
+      const copy = scene.children.at(-1)!.children[0] as SkinnedMesh;
+      const now = new Vector3(1, 0, 0)
+        .applyMatrix4(copy.bindMatrix)
+        .applyMatrix4(new Matrix4().fromArray(copy.skeleton.boneMatrices!, 0))
+        .applyMatrix4(copy.bindMatrixInverse)
+        .applyMatrix4(copy.matrixWorld);
+      expect(now.distanceTo(before), `facing ${facing}`).toBeLessThan(0.05);
+    }
+  });
+  it("is not made of somebody who is hidden", () => {
+    const { root } = figure();
+    root.visible = false;
+    expect(() => standStill(root)).toThrow();
   });
 });
