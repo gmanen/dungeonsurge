@@ -25,6 +25,7 @@ import {
 } from "three";
 import type { Town, TownLight } from "@dungeonsurge/content";
 import { Blinds } from "./columns.ts";
+import { Fronts } from "./fronts.ts";
 import { daylight, IN_SIGHT, opened, paved, sunlit, type InSight, type Lawns } from "./daylight.ts";
 import { ELEVATION, YAW } from "./iso.ts";
 import { fetchWorn, type WornParts } from "./models/worn.ts";
@@ -87,6 +88,8 @@ export interface TownFlame {
 export interface TownPlace {
   readonly group: Standing;
   readonly flames: readonly TownFlame[];
+  /** The buildings, for a tap on one of them. */
+  readonly fronts: Fronts;
   /** Where the party stands (scene units), each frame: what hides them opens. */
   show(at: ReadonlyArray<readonly [number, number, number]>, seconds: number): void;
   dispose(): void;
@@ -421,6 +424,7 @@ export function buildTown(
   return {
     group,
     flames,
+    fronts: new Fronts(town, models),
     show(at, seconds) {
       // One look a frame, at one of them: from the hip, then from the head.
       looked = (looked + 1) % (IN_SIGHT * 2);

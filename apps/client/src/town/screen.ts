@@ -18,6 +18,7 @@ import {
   atDoor,
   before,
   clear,
+  doorstep,
   gather,
   heightAt,
   seenAt,
@@ -53,6 +54,8 @@ export interface TownScreenOptions {
 /** Seconds until somebody who came into view has settled. */
 const SETTLED = 2.5;
 const LONGEST = 0.1;
+/** So near to the party a tap means the ground, whatever stands before it. */
+const BESIDE = 3;
 /** Milliseconds of a frame for finding out where one can walk, until that is known. */
 const FINDS_OUT = 3;
 /** The view is a little ahead of the party: houses show their fronts to it. Before the mountain it looks up. */
@@ -180,7 +183,12 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
       return;
     }
     const at = renderer.groundAt(e.clientX, e.clientY);
-    const goal = clear(town, built, seenAt(town, sceneToTown(at.x / WORLD_HEX, at.y / WORLD_HEX)));
+    const tapped = sceneToTown(at.x / WORLD_HEX, at.y / WORLD_HEX);
+    const first = party[0]?.at;
+    // Right beside the party the ground is meant: a roof before them is open there.
+    const beside = first && Math.hypot(tapped[0] - first[0], tapped[1] - first[1]) < BESIDE;
+    const house = beside ? null : (place?.fronts.over(tapped) ?? null);
+    const goal = house ? doorstep(town, built, house) : clear(town, built, seenAt(town, tapped));
     stuck = 0;
     // Before all the ground is known: straight there, and the way as soon as it is.
     wanted = ground.ready ? null : goal;

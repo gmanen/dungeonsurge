@@ -20,9 +20,11 @@ import {
   atDoor,
   before,
   clear,
+  doorstep,
   gather,
   heightAt,
   seenAt,
+  tappable,
   walk,
   yardOf,
   type Spot,
@@ -376,6 +378,24 @@ describe("walking in the city of guilds", () => {
         }
     },
   );
+  it("a tap on a building leads to its door, on the side one sees", () => {
+    ground.work();
+    for (const place of tappable(city)) {
+      const { id, at, turn } = place;
+      // Outside the walls one gets only a few steps.
+      if (Math.hypot(...at) > 90) continue;
+      const goal = doorstep(city, all, place);
+      const a = (turn * Math.PI) / 180;
+      const out = (goal[0] - at[0]) * Math.sin(a) - (goal[1] - at[1]) * Math.cos(a);
+      expect(out, `${id} at ${at.join()}`).toBeGreaterThan(0);
+      expect(Math.hypot(goal[0] - at[0], goal[1] - at[1])).toBeLessThan(11);
+    }
+    for (const place of [...city.buildings, ...city.stalls]) {
+      const goal = doorstep(city, all, place);
+      expect(before(city, all, goal)?.id).toBe(place.id);
+      expect(route(ground, city.start, goal).at(-1), place.id).toEqual(goal);
+    }
+  });
   it("what the map says is free is what the whole town says", () => {
     ground.work();
     for (let square = 0; square < ground.squares; square += 7) {

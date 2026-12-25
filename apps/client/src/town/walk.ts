@@ -290,14 +290,14 @@ export const yardOf = ({
   }));
 };
 
-interface Standing {
+export interface Place {
   id: string;
   at: Spot;
   turn: number;
 }
 /** The plan's houses and walls, and what stands before each: a city has hundreds, and every step asks. */
-const housesOf = new WeakMap<Town["background"], Standing[]>();
-function houses({ background }: Town): Standing[] {
+const housesOf = new WeakMap<Town["background"], Place[]>();
+function houses({ background }: Town): Place[] {
   let all = housesOf.get(background);
   if (!all)
     housesOf.set(
@@ -306,8 +306,8 @@ function houses({ background }: Town): Standing[] {
     );
   return all;
 }
-const yards = new WeakMap<Standing, ReturnType<typeof yardOf>>();
-function yard(place: Standing): ReturnType<typeof yardOf> {
+const yards = new WeakMap<Place, ReturnType<typeof yardOf>>();
+function yard(place: Place): ReturnType<typeof yardOf> {
   let all = yards.get(place);
   if (!all) yards.set(place, (all = yardOf(place)));
   return all;
@@ -453,6 +453,43 @@ export function towards(town: Town, from: Spot, goal: Spot): Spot {
     (Math.abs(from[0] - ex) < 1.5 && from[1] > top[1] - 0.9 && from[1] < ey)
     ? goal
     : top;
+}
+
+/** Where the door is along a front, from its middle, or the counter: of all others it is in the middle. */
+const DOORS: Readonly<Record<string, number>> = {
+  "smiths-hall": 3.3,
+  "smiths-lodging": 4.35,
+  "jewelers-hall": -1.2,
+  "jewelers-lodging": -2.4,
+};
+/** How far before the wall one stops. */
+const DOORSTEP = 1.4;
+
+/** What a tap leads to the door of: every building, stall and house. */
+export const tappable = (town: Town): Place[] => [
+  ...town.buildings,
+  ...town.stalls,
+  ...houses(town).filter(({ id }) => id.startsWith("house-")),
+];
+
+/** Before a building's door: the nearest place to it where one can stand. */
+export function doorstep(town: Town, built: ReadonlySet<string>, { id, at, turn }: Place): Spot {
+  const a = (turn * Math.PI) / 180;
+  const u = DOORS[id] ?? 0;
+  let nearest: Spot | null = null;
+  // Straight out from the door, until there is room.
+  for (let k = 0; k < 24; k++) {
+    const before = (SIZES[id]?.[1] ?? 0) + DOORSTEP + k / 4;
+    const spot: Spot = [
+      at[0] + u * Math.cos(a) + before * Math.sin(a),
+      at[1] + u * Math.sin(a) - before * Math.cos(a),
+    ];
+    const free = clear(town, built, spot);
+    if (Math.hypot(free[0] - spot[0], free[1] - spot[1]) < 0.3) return free;
+    nearest ??= free;
+  }
+  // It stands beyond where one gets.
+  return nearest ?? at;
 }
 
 /** The building whose front somebody stands before, if any. */
