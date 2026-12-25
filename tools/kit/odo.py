@@ -16,7 +16,7 @@ from hair import Hair
 from maren import sun
 from heads import head
 from mesh import TAU, curve, smooth, spline, unit
-from outfits import D, LEATHER_DARK, Suit, boots, stitches, weave
+from outfits import D, LEATHER_DARK, Suit, boots, guige, stitches, weave
 from body import boot_point, leg, leg_x
 
 TEAL, TEAL_DARK, BONE, BONE_DARK = "#33524f", "#223a3a", "#b8ac94", "#8f836d"
@@ -289,6 +289,7 @@ def outfit():
     robe(s)
     stole(s)
     arms(s)
+    guige(s, "#6b4a33", "#44301f", s.plain("#8d99a3", "metal"), ROPE)
     hood(s)
     rope(s)
     keepsakes(s)

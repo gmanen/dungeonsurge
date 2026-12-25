@@ -17,7 +17,7 @@ from hair import Hair, scalp
 from heads import head
 from ilse import collar, shirt
 from mesh import METALS, curve, smooth, spline, unit
-from outfits import D, Suit, boots, legs, weave
+from outfits import D, Suit, boots, guige, legs, weave
 
 STEEL, STEEL_LOW, GOLD, GOLD_LOW = "#7f8b98", "#626d79", "#b98f42", "#80602f"
 THREAD, GROUND = "#c79b4a", "#7a5a2c"
@@ -281,6 +281,7 @@ def outfit():
     steel = lambda p: relief.plated(p, 0.035, seed=p.h, dent=3)
     hale.forearms(s, STEEL, face=steel)
     hale.shins(s, STEEL, face=lambda p: ridged(steel(p)))
+    guige(s, "#5a3d2c", "#38251b", s.plain(STEEL_WORN, "metal"), "#a58a68")
     shoulders(s)
     collar(s)
     s.bones["belt"] = ("hips", (0.228, 0.935, 0.020))  # where the sword hangs, clear of the steel at his hip
