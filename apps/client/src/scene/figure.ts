@@ -7,6 +7,7 @@
  */
 import {
   AdditiveBlending,
+  Box3,
   CanvasTexture,
   Euler,
   Group,
@@ -20,6 +21,7 @@ import {
   Color,
   Vector3,
   type Blending,
+  type BufferGeometry,
   Object3D,
 } from "three";
 import type { FigureSpec } from "./appearance.ts";
@@ -74,6 +76,7 @@ import {
   type Pose,
 } from "./pose.ts";
 import type { FigureInk, Rig } from "./rig.ts";
+import { mannerOf } from "./stances.ts";
 import { FLAT_APART, struckLook, type Hit } from "./struck.ts";
 import type { Mood } from "./models/kit.ts";
 
@@ -438,6 +441,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   /** Weapons in hand, or at the belt and on the back. */
   /** Those drawn on their own wear coats and skirts that stand out from the leg. */
   const skirted = !!who;
+  const manner = mannerOf(who);
   function arm(on: boolean, low: boolean): void {
     if (armed === on && swung === low) return;
     armed = on;
@@ -488,6 +492,37 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       hangAtHip(sheath, low, i, skirted);
       bone("belt")?.add(sheath);
     });
+  }
+
+  /** The end of the hilt at its left hip, measured from the hips' joint; none if nothing hangs there. */
+  let hilt: Motion["hilt"];
+  let sought: Rig | null = null;
+  function hiltAt(): Motion["hilt"] {
+    if (armed || swung) return hilt;
+    if (sought === rig) return hilt;
+    sought = rig;
+    hilt = undefined;
+    const thing = held.find((h) => h.stow === "belt" && !h.floats);
+    const [belt, hips] = [bone("belt"), bone("hips")];
+    if (!thing || !belt || !hips) return hilt;
+    const room = new Box3();
+    thing.group.updateWorldMatrix(true, true);
+    const own = thing.group.matrixWorld.clone().invert();
+    thing.group.traverse((o) => {
+      const { geometry } = o as { geometry?: BufferGeometry };
+      if (!geometry) return;
+      geometry.computeBoundingBox();
+      if (geometry.boundingBox)
+        room.union(
+          geometry.boundingBox.clone().applyMatrix4(local.copy(own).multiply(o.matrixWorld)),
+        );
+    });
+    // Its point is along z: the other end is the pommel.
+    const to = new Matrix4().copy(hips.matrixWorld).invert().multiply(thing.group.matrixWorld);
+    const end = new Vector3(0, 0, room.min.z).applyMatrix4(to);
+    const way = new Vector3(0, 0, -1).transformDirection(to);
+    hilt = { at: [end.x, end.y, end.z], way: [way.x, way.y, way.z] };
+    return hilt;
   }
 
   // --- its torch, in hand or laid beside it, and what it busies its hands with -----------
@@ -906,6 +941,8 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         stoop,
         since,
         frame,
+        manner,
+        hilt: manner && hiltAt(),
         hold: { style: strike, both, shield, orb },
       });
 
@@ -945,7 +982,8 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         const full = held.some((h) => armed && h.hand === side && !h.floats);
         const busy = full || (both && armed) || (torch?.parent && grounded < 1 && side === "R");
         const over = armed && side === "L" && orb;
-        const want = needs.open ? 1 : needs.holds ? 0 : over ? 0.95 : busy ? 0 : 0.62;
+        const rests = pace < 0.15 && !gesture && !doing ? pose.open?.[side] : undefined;
+        const want = needs.open ? 1 : needs.holds ? 0 : over ? 0.95 : busy ? 0 : (rests ?? 0.62);
         fingers[side] += (want - fingers[side]) * (fresh ? 1 : Math.min(1, seconds * 6));
       }
       rig.open?.(fingers.R, fingers.L);

@@ -8,6 +8,7 @@ import math
 
 import numpy as np
 
+import legwear
 import relief
 import hale
 from body import CHIN, HEAD_Z, hand, on_torso, ring, sleeve, trunk
@@ -22,6 +23,7 @@ from veska import BELT, hang
 FELT = "#6c6a70"
 WOOL, WOOL_DARK, SHIRT = "#5a5a62", "#3b3b43", "#2f2e36"
 ASH, ASH_DARK, VIOLET = "#b0aa9f", "#7c7770", "#5f4c70"
+WRAP_PALE = "#5b5960"
 HIDE, HIDE_DARK, HOSE, BOOT, CUFF, WRAP = "#43352f", "#2b2220", "#37363e", "#29262a", "#353136", "#2d2b31"
 SHADE, INK = (0.70, 0.70, 0.80), (0.42, 0.42, 0.50)
 ASH_SHADE, ASH_INK = (0.74, 0.72, 0.80), (0.50, 0.48, 0.55)
@@ -266,9 +268,12 @@ def outfit():
 
     s = Suit("outfit:shade")
     s.low = s.drops(BELT, 0.090, (0.74, 0.17), (0.78, -0.18), 0.66, 74)
-    relief.worn_trousers(legs(s, HOSE, puff=0.004, low=0.14))
-    p = boots(s, BOOT, top=0.400, wide=0.008, sole="#171517", rows=20, cuff=CUFF, cuff_drop=0.055)
-    relief.creased(p, [[(0.25, 0.50), (0.5, 0.56), (0.75, 0.49)], [(0.28, 0.62), (0.5, 0.67), (0.72, 0.61)]], 8, 1.1, 0.66)
+    # Trousers that end in strips of cloth wound round the shin, and soft low shoes: nobody hears them.
+    loose = lambda y: 0.007 + 0.010 * smooth(0.80, 0.60, y) + 0.016 * np.exp(-(((y - 0.480) / 0.040) ** 2)) - 0.020 * smooth(0.445, 0.41, y)
+    legwear.seat(s, HOSE)
+    legwear.each(s, legwear.trousers, HOSE, 0.415, loose, legwear.heaped(0.435, 2), gather=8, thread="#5a5862")
+    legwear.each(s, legwear.wound, WRAP_PALE, top=0.440, low=0.142, turns=7, off=0.008, knot=HIDE_DARK)
+    legwear.each(s, legwear.footwear, BOOT, 0.150, off=0.014, sole="#171517", heel=0.008, cap="#232025", cuff=(HIDE, 0.022), thread="#5a5862")
     tunic(s)
     skirt(s)
     belt(s)

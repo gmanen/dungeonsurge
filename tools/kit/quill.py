@@ -8,6 +8,7 @@ import math
 
 import numpy as np
 
+import legwear
 import relief
 from body import CHIN, HEAD_Z, hand, on_torso, ring, sleeve, trunk
 from drawn import tone, under
@@ -19,7 +20,7 @@ from outfits import D, LEATHER_DARK, Suit, boots, legs, lined, weave
 LILAC, LILAC_DARK, CREAM, CREAM_DARK = "#84727f", "#544753", "#c4b698", "#94866c"
 PATCH, THREAD = "#5f6b72", "#d8cba8"
 BURNT, SINGED, SASH, HIDE, BRASS, PAGE = "#2c211e", "#4d3630", "#574a34", "#6a4733", "#b98f45", "#cbbfa4"
-LEGGING, BOOT, COVER = "#46434a", "#65452f", "#5c3428"
+LEGGING, BOOT, COVER, STOCKING = "#46434a", "#65452f", "#5c3428", "#a89a86"
 SHADE = (0.72, 0.70, 0.80)
 WOOL_SHADE, WOOL_INK = (0.78, 0.72, 0.74), (0.55, 0.45, 0.45)
 BELT, HEM = 1.035, 0.385
@@ -277,8 +278,13 @@ def glasses(s):
 
 
 def lower(s):
-    legs(s, LEGGING, puff=0.003, low=0.12)
-    boots(s, BOOT, top=0.225, wide=0.010, sole="#2c1f1c", rows=16, cuff=CREAM, cuff_drop=0.034, laces=True)
+    legs(s, LEGGING, puff=0.003, low=0.40, rows=8)
+    # Knitted stockings; the left one has slid down, as always.
+    for right, top, slip in ((False, 0.400, legwear.heaped(0.205, 4, 0.028, 1.2, 0.013)[0]), (True, 0.470, legwear.heaped(0.200, 1, wide=0.013)[1])):
+        m = s.part.mark()
+        legwear.stocking(s, right, STOCKING, top=top, slip=slip)
+        legwear.only(s, m, right)
+    legwear.each(s, legwear.footwear, BOOT, 0.185, off=0.011, sole="#2c1f1c", heel=0.030, cap="#4c3223", counter="#4c3223", laces="#d8c9a4", peak=0.022, thread="#b08a5c")
 
 
 def outfit():

@@ -11,6 +11,7 @@
 import type { StrikeStyle } from "./models/gear.ts";
 import { FRAME, idlePose, practice, type Activity, type Busy, type Frame } from "./idles.ts";
 import { SPIDER_SPLAY } from "./models/beasts.ts";
+import { standPose, type Manner, type Standing } from "./stances.ts";
 
 export type Turn = [x: number, y: number, z: number];
 
@@ -22,6 +23,8 @@ export interface Pose {
   tip: number;
   /** How quickly the bones follow, per second. */
   rate: number;
+  /** How far the hands are open, where the pose says so. */
+  open?: { R?: number; L?: number };
 }
 
 /** A movement that plays once. */
@@ -82,6 +85,9 @@ export interface Motion {
   guard: boolean;
   /** Off guard, with nothing in hand: no torch either. */
   free?: boolean;
+  /** How it stands when it stands about (`stances.ts`), and where a hilt is to lay a hand on. */
+  manner?: Manner | undefined;
+  hilt?: Standing["hilt"];
   down: boolean;
   asleep: boolean;
   stunned: boolean;
@@ -318,7 +324,7 @@ export function poseHumanoid(m: Motion): Pose {
   ];
   t.head = [-0.1 * m.pace * walking + breath * 0.012, m.guard ? 0.2 * (1 - walking) : 0, 0];
 
-  if (!m.guard && walking < 1) {
+  if (!m.guard && walking < 1 && !m.manner) {
     // Standing at ease: the weight goes from one leg to the other, the eyes wander.
     const calm = 1 - walking;
     const shift = Math.tanh(Math.sin(m.time * 0.42) * 3) * calm;
@@ -362,6 +368,11 @@ export function poseHumanoid(m: Motion): Pose {
   } else {
     guardArms(p, m, breath);
     if (hold.style !== "magic") alert(p, m, 0.6 * (1 - walking));
+  }
+
+  if (!m.guard && m.manner && busy < 1) {
+    const { time, frame, manner, hilt } = m;
+    p.open = standPose(p, { time, frame, manner, hilt, calm: 1 - busy, torch: !m.free });
   }
 
   // --- blows -----------------------------------------------------------------------
