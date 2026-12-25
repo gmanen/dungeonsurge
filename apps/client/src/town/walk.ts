@@ -234,39 +234,68 @@ export const yardOf = ({
   }));
 };
 
+interface Standing {
+  id: string;
+  at: Spot;
+  turn: number;
+}
+/** The plan's houses and walls, and what stands before each: a city has hundreds, and every step asks. */
+const housesOf = new WeakMap<Town["background"], Standing[]>();
+function houses({ background }: Town): Standing[] {
+  let all = housesOf.get(background);
+  if (!all)
+    housesOf.set(
+      background,
+      (all = background.map(({ model: id, at, turn }) => ({ id, at, turn }))),
+    );
+  return all;
+}
+const yards = new WeakMap<Standing, ReturnType<typeof yardOf>>();
+function yard(place: Standing): ReturnType<typeof yardOf> {
+  let all = yards.get(place);
+  if (!all) yards.set(place, (all = yardOf(place)));
+  return all;
+}
+
 /** The nearest place to `at` where one can stand. `built`: what is there of the plan. */
 export function clear(town: Town, built: ReadonlySet<string>, at: Spot): Spot {
   let [x, y] = at;
   // How far one gets. The far side ends at the fronts of the houses there: behind them one would be lost to sight.
   const { edge } = town;
   if ("round" in edge) {
-    const far = Math.hypot(x - town.entrance.at[0], y - town.entrance.at[1]) / edge.round;
-    if (far > 1) [x, y] = [x / far, y / far];
+    const [mx, my] = town.entrance.at;
+    const far = Math.hypot(x - mx, y - my) / edge.round;
+    if (far > 1) [x, y] = [mx + (x - mx) / far, my + (y - my) / far];
   } else {
     // Its far corners are round, as the houses stand.
     const out = y > 0 ? ((x / edge.side) ** 4 + (y / edge.far) ** 4) ** 0.25 : 0;
     if (out > 1) [x, y] = [x / out, y / out];
     [x, y] = [Math.max(-edge.side, Math.min(edge.side, x)), Math.max(edge.near, y)];
   }
-  const houses = town.background.map(({ model, ...place }) => ({ id: model, ...place }));
-  for (const { id, at: middle, turn } of [...town.buildings, ...town.stalls, ...houses]) {
-    const size = SIZES[id];
-    if (!size || !built.has(id)) continue;
-    const a = (turn * Math.PI) / 180;
-    const [dx, dy] = [x - middle[0], y - middle[1]];
-    // Along its front, and away from it.
-    const u = dx * Math.cos(a) + dy * Math.sin(a);
-    const v = -dx * Math.sin(a) + dy * Math.cos(a);
-    const [w, d] = [size[0] + BODY, size[1] + BODY];
-    if (Math.abs(u) >= w || Math.abs(v) >= d) continue;
-    const aside = w - Math.abs(u) < d - Math.abs(v);
-    const [p, q] = aside ? [Math.sign(u || 1) * w, v] : [u, Math.sign(v || -1) * d];
-    x = middle[0] + p * Math.cos(a) - q * Math.sin(a);
-    y = middle[1] + p * Math.sin(a) + q * Math.cos(a);
-  }
-  for (const building of [...town.buildings, ...houses.filter(({ id }) => YARDS[id])])
-    if (built.has(building.id))
-      for (const thing of yardOf(building)) [x, y] = round(thing.at, thing.wide, [x, y]);
+  const standing = [town.buildings, town.stalls, houses(town)];
+  for (const places of standing)
+    for (const { id, at: middle, turn } of places) {
+      const size = SIZES[id];
+      if (!size || !built.has(id)) continue;
+      const [dx, dy] = [x - middle[0], y - middle[1]];
+      // Most are far away.
+      const reach = size[0] + size[1] + 2 * BODY;
+      if (Math.abs(dx) > reach || Math.abs(dy) > reach) continue;
+      const a = (turn * Math.PI) / 180;
+      // Along its front, and away from it.
+      const u = dx * Math.cos(a) + dy * Math.sin(a);
+      const v = -dx * Math.sin(a) + dy * Math.cos(a);
+      const [w, d] = [size[0] + BODY, size[1] + BODY];
+      if (Math.abs(u) >= w || Math.abs(v) >= d) continue;
+      const aside = w - Math.abs(u) < d - Math.abs(v);
+      const [p, q] = aside ? [Math.sign(u || 1) * w, v] : [u, Math.sign(v || -1) * d];
+      x = middle[0] + p * Math.cos(a) - q * Math.sin(a);
+      y = middle[1] + p * Math.sin(a) + q * Math.cos(a);
+    }
+  for (const places of [town.buildings, houses(town)])
+    for (const place of places)
+      if (YARDS[place.id] && built.has(place.id))
+        for (const thing of yard(place)) [x, y] = round(thing.at, thing.wide, [x, y]);
   const [ex, ey] = town.entrance.at;
   [x, y] = [x - ex, y - ey];
   if (town.entrance.model === "cliff") [x, y] = beforeRock([x, y]);
