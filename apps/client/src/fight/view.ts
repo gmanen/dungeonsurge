@@ -224,7 +224,7 @@ export function createFightView(options: FightViewOptions): FightView {
       const nth = Math.max(...content.combat.styles.map((s) => s.chain.indexOf(e.move)));
       renderer.gesture(
         e.unit,
-        move.brace ? "block" : move.power === 0 ? "cast" : "strike",
+        move.brace ? "block" : move.power === 0 ? helps(move) : "strike",
         Math.max(0.3, move.windup / SWING),
         nth < 0 ? undefined : nth,
       );
@@ -247,6 +247,12 @@ export function createFightView(options: FightViewOptions): FightView {
   const isBlunt = (move: ReturnType<typeof moveOf>): boolean =>
     !move.shot && !move.magic && move.power > 0;
 
+  /** What does not hurt is cast, or shouted where there is no magic in it (a war cry, a challenge). */
+  const helps = (move: ReturnType<typeof moveOf>): "cast" | "shout" =>
+    shapeOf(move.look) === "sweep" && !(move.side === "allies" && move.shape.type === "single")
+      ? "shout"
+      : "cast";
+
   const shapeOf = (look: string | undefined) => looks.get(look ?? "")?.shape;
   /** Whoever has this status takes less damage. */
   const isGuard = (id: string): boolean =>
@@ -264,7 +270,10 @@ export function createFightView(options: FightViewOptions): FightView {
     const friendly = unit.team === "players";
     const from = toPixels(body.pos);
     if (e.unit !== leaderId && !move.brace)
-      renderer.gesture(e.unit, move.shot === "magic" || move.power === 0 ? "cast" : "strike");
+      renderer.gesture(
+        e.unit,
+        move.power === 0 ? helps(move) : move.shot === "magic" ? "cast" : "strike",
+      );
     const quiet = e.unit !== leaderId;
     const style = { look: move.look, heavy: move.heavy === true, quiet, rough: !friendly };
     const blunt = isBlunt(move);
@@ -274,6 +283,9 @@ export function createFightView(options: FightViewOptions): FightView {
       if (shape.type === "arc" && friendly && !blunt)
         renderer.sweep({ ...from, angle: body.angle }, shape.reach * UNIT, shape.degrees, style);
       if (blunt) for (const id of e.hit) renderer.star(id, style);
+      // Magic that is struck with the weapon lands like a bolt of its kind, small: they stand close together.
+      if (shape.type === "arc" && move.magic && move.power > 0)
+        for (const id of e.hit) renderer.land(id, from, move.look, quiet ? 0.55 : 0.68);
     }
     if (move.side === "allies") {
       // What steadies the arm rather than the body (a war cry) has no light of its own.
