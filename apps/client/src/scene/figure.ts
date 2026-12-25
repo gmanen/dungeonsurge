@@ -56,6 +56,7 @@ import { buildHumanoid, HIP_HEIGHT } from "./models/humanoid.ts";
 import {
   fallFrom,
   GESTURE_NEEDS,
+  isPastime,
   laid,
   layAcross,
   LEAP,
@@ -1006,6 +1007,8 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         fall = { how: fallFrom(ahead, left, Math.random()), side, t: fresh ? 9 : 0 };
       }
 
+      // A fight begins: whatever it was looking into is left lying there.
+      if (gesture && state.guard && isPastime(gesture.kind)) gesture = null;
       if (gesture) {
         // What takes both hands waits until the torch is down.
         const waits = laying?.down === true && GESTURE_NEEDS[gesture.kind]?.handsFree === true;

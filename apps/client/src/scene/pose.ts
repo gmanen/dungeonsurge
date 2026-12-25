@@ -53,6 +53,10 @@ export const ACTION_GESTURES: Readonly<Record<string, Gesture>> = {
   rummage: "rummage",
 };
 
+/** What only somebody exploring has time for: a fight cuts it short. */
+export const isPastime = (gesture: Gesture): boolean =>
+  Object.values(ACTION_GESTURES).includes(gesture);
+
 /** What the hands need for such a gesture (as `ACTIVITIES` says for what is done at rest). */
 export const GESTURE_NEEDS: Readonly<Partial<Record<Gesture, Busy>>> = {
   read: { handsFree: true, holds: { what: "book", in: "both" } },
@@ -322,7 +326,12 @@ export function poseHumanoid(m: Motion): Pose {
     -s * 0.24 * walking + (m.guard ? -0.22 * (1 - walking) : 0),
     0,
   ];
-  t.head = [-0.1 * m.pace * walking + breath * 0.012, m.guard ? 0.2 * (1 - walking) : 0, 0];
+  // Running in a fight, the eyes stay on the enemy however far the shoulders lean.
+  t.head = [
+    -(m.guard ? 0.16 : 0.1) * m.pace * walking + breath * 0.012,
+    m.guard ? 0.2 * (1 - walking) : 0,
+    0,
+  ];
 
   if (!m.guard && walking < 1 && !m.manner) {
     // Standing at ease: the weight goes from one leg to the other, the eyes wander.
