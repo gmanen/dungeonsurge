@@ -465,3 +465,45 @@ def engraved(p, lines, width, deep=1.4, dark=0.62):
     soft = np.asarray(cut.filter(ImageFilter.GaussianBlur(max(1.0, width * p.w * 0.35))), np.float32) / 255
     p.emboss(lambda u, v: -deep * soft)
     return p.shade(1 - (1 - dark) * inked) if deep > 0 else p
+
+
+def plume(p, splits=(), barbs=22, slant=0.16, ink=0.62):
+    """A feather: a round quill down the middle, barbs that lean from it towards the tip, and `splits` where they parted: (side, v)."""
+    far = lambda u: np.abs(u - 0.5) * 2
+    p.emboss(lambda u, v: 1.5 * np.sqrt(np.clip(1 - (far(u) / 0.10) ** 2, 0, 1)) + 1.0 * smooth(0.05, 0.4, far(u)) * smooth(1.05, 0.6, far(u)) + 0.16 * np.sin((v - slant * far(u)) * barbs * 2 * np.pi) * smooth(0.10, 0.25, far(u)))
+    if splits:
+        creased(p, [[(0.5 + m * 0.08, v), (0.5 + m * 0.28, v + slant * 0.45), (0.5 + m * 0.52, v + slant)] for m, v in splits], 7, 1.4, ink)
+    return p
+
+
+def strapped(p, bands, colour, deep=1.6):
+    """Straps drawn tight round something soft: (from, to) down the picture each."""
+    for a, b in bands:
+        p.rect(0, a, 1, b, colour)
+    edge = lambda v: np.min([np.minimum(np.abs(v - a), np.abs(v - b)) for a, b in bands], axis=0)
+    on = lambda v: np.max([smooth(a - 0.004, a + 0.006, v) * smooth(b + 0.004, b - 0.006, v) for a, b in bands], axis=0)
+    p.emboss(lambda u, v: deep * on(v))
+    return p.shade(lambda u, v: 1 - 0.30 * smooth(0.014, 0.004, edge(v)) * (1 - on(v)))
+
+
+def darned(p, a, b, thread, n=7, wide=0.012, width=0.0035):
+    """A tear from `a` to `b`, drawn together again with stitches across it."""
+    a, b, k = np.array(a, float), np.array(b, float), p.h / p.w
+    creased(p, [[tuple(a), tuple((a + b) / 2 + [0.002, 0]), tuple(b)]], 7, 1.5, 0.55)
+    way = unit((b - a) * [1, k])
+    side = np.array([-way[1], way[0] / k]) * wide
+    for i in range(n):
+        c = a + (b - a) * (i + 0.5) / n
+        s = side * (1 + 0.25 * math.sin(i * 2.3))
+        p.line([tuple(c - s), tuple(c + s + (b - a) * 0.02)], width, thread)
+    return p
+
+
+def worn_trousers(p, thread=None):
+    """What wearing does to a pair of trousers: folds from the crotch, over the knee and behind it; a seam down the outside."""
+    creased(p, [[(0.36, 0.10), (0.47, 0.17), (0.62, 0.20)], [(0.34, 0.20), (0.44, 0.25), (0.55, 0.26)], [(0.36, 0.50), (0.49, 0.545), (0.63, 0.50)], [(0.40, 0.60), (0.50, 0.63), (0.61, 0.60)], [(0.86, 0.47), (0.97, 0.51), (1.0, 0.51)], [(0.0, 0.51), (0.05, 0.505), (0.13, 0.47)], [(0.33, 0.78), (0.47, 0.82), (0.60, 0.79)]], 8, 1.2, 0.72)
+    creased(p, [[(0.75, 0.0), (0.752, 0.5), (0.75, 1.0)]], 6, 1.1, 0.72)
+    if thread:
+        for k in range(44):
+            p.line([(0.768, (k + 0.2) / 44), (0.768, (k + 0.72) / 44)], 0.007, thread)
+    return p

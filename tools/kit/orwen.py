@@ -10,9 +10,9 @@ import math
 import numpy as np
 
 from body import CHIN, HEAD_Z, angles, hand, head_point, on_torso, ring, sleeve, trunk
-from dorn import skins
 from drawn import pen, tone, under, wedge
 from hair import Hair, scalp
+from heads import head
 from mesh import curve, smooth, spline
 from outfits import D, Suit, boots, legs, weave
 
@@ -38,20 +38,15 @@ def _wide(y):
 
 def build(p, worn=False):
     p = np.asarray(p, float) * 1.0
+    if not worn:
+        p = head(p, "lean")
     y = p[..., 1].copy()
     p *= _wide(y)
-    if not worn:
-        ahead = smooth(0.05, 0.075, p[..., 2]) * (y > 1.447)
-        g = lambda h0, sx, sh: np.exp(-((p[..., 0] / sx) ** 2) - ((y - 1.452 - h0) / sh) ** 2)
-        p[..., 0] *= 1 + 0.035 * np.exp(-(((y - 1.474) / 0.015) ** 2)) * smooth(-0.03, 0.04, p[..., 2]) * (y > 1.4465)
-        p[..., 2] += ahead * (0.0020 * g(0.076, 0.007, 0.010) - 0.0026 * g(0.038, 0.020, 0.010) + 0.0020 * g(0.006, 0.016, 0.010))
-        p[..., 0] *= 1 + 0.10 * smooth(1.36, 1.40, y) * smooth(1.462, 1.448, y)
-        y = y - 0.0060 * smooth(1.512, 1.456, y) * smooth(1.440, 1.450, y) * smooth(-0.02, 0.05, p[..., 2])
     p[..., 1] = np.where(y < 0.95, y * LEG, y + UP)
     return p
 
 
-hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.178, 0.180, 0.182, 0.168, 0.142, 0.118, 0.110, 0.07, 0.035, 0.028])
+hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.174, 0.174, 0.169, 0.155, 0.136, 0.117, 0.109, 0.07, 0.035, 0.028])
 
 
 def bare(entry):
@@ -279,8 +274,7 @@ def outfit():
 
 def hair():
     """Cropped at the sides; on top it goes up and back from the brow in pointed tongues, the foremost the highest."""
-    h = Hair("hair:orwen", 9, round=0.55, ring=0.205).cap(0.007, line=hairline)
-    skins(h, (204, 208, 198, 188))
+    h = Hair("hair:orwen", 9, ring=0.205, cap=0.78).cap(0.007, line=hairline).drawn(184, 8, lift=26)
     how = dict(root=0.55, belly=0.42, thick=0.34, cup=0.28, fine=1.5, n=16, sides=8)
     for i, a in enumerate(np.linspace(112, 248, 9)):
         h.blade([(a, 0.125, 0.005), (a, 0.098, 0.011), (a - 4, 0.066, 0.010), (a - 8, 0.034 + 0.010 * (i % 2), 0.014)], 0.023, skin=3, **how)
@@ -309,13 +303,20 @@ def hair():
         a0 = np.array([x, CHIN + 0.224 - 1.7 * (x * x + z * z), z])
         d = np.array([dx, 0, dz])
         h.blade([a0, a0 + d * 0.30 + [0, rise * 0.55, 0.004], a0 + d * 0.80 + [0, rise * 0.95, 0], a0 + d * 1.45 + [0, rise * 1.25, 0]], w, raw=True, up=[dx * 4, 0.6, 1.0], skin=skin, **{**how, "belly": 0.40, "root": 0.6})
-    # From the brow up: it rises off the hairline and sweeps over to his left.
-    for a, lean, high, w, skin in ((-46, -14, 0.262, 0.024, 2), (-30, -4, 0.276, 0.026, 0), (-12, 8, 0.288, 0.028, 1), (8, 16, 0.284, 0.027, 0), (26, 20, 0.272, 0.025, 2), (42, 22, 0.256, 0.023, 1)):
-        h.blade([(a, 0.174, 0.003), (a, 0.198, 0.027), (a + lean * 0.4, 0.232, 0.036), (a + lean, high - 0.012, 0.018), (a + lean * 2.0, high, -0.012)], w, skin=skin, **{**how, "n": 20, "root": 0.5})
+    # From the brow up: tongues of unequal height that rise off the hairline, lean apart and flick at the end.
+    for a, lean, high, w, skin in ((-56, -20, 0.236, 0.0170, 1), (-44, -16, 0.262, 0.0185, 2), (-31, -12, 0.250, 0.0165, 3), (-20, -4, 0.284, 0.0195, 0), (-7, 6, 0.264, 0.0165, 1), (4, 16, 0.300, 0.0200, 2), (16, 14, 0.268, 0.0165, 0), (28, 24, 0.288, 0.0190, 1), (41, 20, 0.256, 0.0170, 3), (54, 22, 0.244, 0.0165, 2)):
+        low = float(hairline(abs(a)))
+        h.blade([(a, low - 0.004, 0.002), (a, low + 0.022, 0.022), (a + lean * 0.4, 0.5 * low + 0.5 * high, 0.036), (a + lean, high - 0.004, 0.034), (a + lean * 1.7, high + 0.016, 0.020)], w, skin=skin, **{**how, "n": 20, "root": 0.42, "belly": 0.36})
     # Three that have escaped, and fall over the brow.
     for pts, w, skin in (([(-14, 0.196, 0.020), (-22, 0.204, 0.044), (-36, 0.172, 0.042), (-42, 0.132, 0.032)], 0.0150, 1), ([(-26, 0.190, 0.018), (-36, 0.190, 0.040), (-50, 0.156, 0.038), (-54, 0.122, 0.028)], 0.0130, 0), ([(20, 0.196, 0.020), (28, 0.200, 0.040), (39, 0.176, 0.038), (43, 0.146, 0.030)], 0.0110, 2)):
         h.blade(pts, w, skin=skin, **{**how, "thick": 0.4, "sides": 6})
     beard(h)
+    h.points().loose([
+        ([(6, 0.196, 0.034), (12, 0.222, 0.050), (24, 0.206, 0.056), (30, 0.170, 0.046)], 0.8),
+        ([(-100, 0.190, 0.030), (-112, 0.180, 0.048), (-126, 0.150, 0.062)], 0.8),
+        ([(104, 0.186, 0.030), (116, 0.176, 0.048), (130, 0.148, 0.062)], 0.8),
+        ([(176, 0.090, 0.018), (178, 0.056, 0.028), (168, 0.026, 0.044)], 0.8),
+    ], past="lean")
     return h
 
 
@@ -334,8 +335,9 @@ def beard(h):
     h.part.grid(at(aa, top[None] * (1 - t) + low[None] * t, 0.0008 + 0.0034 * np.minimum(edge * 2, 1)), p, "head", away=(0, CHIN + 0.05, 0))
     h.part.chunks[-1][5] = 0.3
     whole, h.round = h.round, 0.0
-    how = dict(raw=True, n=12, root=0.65, belly=0.35, thick=0.42, cup=0.12, sides=7, straight=(0.05, 0.6), fine=1.8)
-    for b, long, skin in ((-18, 0.006, 1), (18, 0.006, 0), (-7, 0.011, 3), (8, 0.013, 2)):
+    how = dict(raw=True, n=13, belly=0.36, thick=0.42, cup=0.12, sides=7, straight=(0.48, 1.0), fine=1.35)
+    # Behind, two that hold it together; before them pointed ones, no two of a length.
+    for b, long, w, skin, off in ((-12, 0.012, 0.0125, 3, 0.0), (12, 0.010, 0.0125, 2, 0.0), (-21, 0.001, 0.0085, 1, 0.002), (21, 0.003, 0.0085, 0, 0.002), (-10, 0.015, 0.0090, 0, 0.004), (11, 0.018, 0.0085, 1, 0.004), (0, 0.024, 0.0090, 2, 0.005)):
         s_, c_ = math.sin(b * D), math.cos(b * D)
-        h.blade([at(b, 0.020, 0.001), at(b, 0.008, 0.009), [0.055 * s_, CHIN - 0.004, 0.012 + 0.084 * c_], [0.040 * s_, CHIN - 0.004 - long, 0.010 + 0.084 * c_]], 0.0125, skin=skin, **how)
+        h.blade([at(b, 0.021, 0.001), at(b, 0.009, 0.007 + off), [0.056 * s_, CHIN - 0.004, 0.010 + off + 0.084 * c_], [0.034 * s_ + 0.002, CHIN - 0.004 - long, 0.006 + 0.084 * c_]], w, skin=skin, root=0.45, **how)
     h.round = whole

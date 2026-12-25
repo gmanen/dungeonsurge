@@ -8,11 +8,12 @@ import math
 
 import numpy as np
 
+import relief
 from body import CHIN, HEAD_Z, SHOULDER, angles, hand, on_torso, ring, sleeve, trunk
 from drawn import pen, tone, under, wedge
 from brakk import only
-from dorn import skins
 from hair import Hair, scalp
+from heads import fit, head
 from mesh import TAU, curve, smooth, spline, unit
 from outfits import D, LEATHER_DARK, Suit, boots, legs, stitches, weave
 from rhosyn import quiver
@@ -39,21 +40,17 @@ def _wide(y):
 
 def build(p, worn=False):
     p = np.asarray(p, float) * 1.0
+    if not worn:
+        p = head(p, "lean")
     y = p[..., 1].copy()
     p *= _wide(y)
     if not worn:
-        low = np.clip(1 - (y - 1.452) / 0.064, 0, 1)
-        ahead = smooth(0.05, 0.075, p[..., 2]) * (y > 1.447)
-        g = lambda h0, sx, sh: np.exp(-((p[..., 0] / sx) ** 2) - ((y - 1.452 - h0) / sh) ** 2)
-        p[..., 0] *= 1 + (0.04 * np.exp(-(((y - 1.470) / 0.014) ** 2)) - 0.16 * low * smooth(0.10, 0.02, np.abs(y - 1.50))) * smooth(-0.03, 0.04, p[..., 2]) * (y > 1.4465)
-        p[..., 2] += ahead * (0.0016 * g(0.076, 0.007, 0.010) - 0.0028 * g(0.038, 0.020, 0.010))
         p[..., 0] *= 1 + 0.05 * smooth(1.36, 1.40, y) * smooth(1.462, 1.448, y)
-        y = y - 0.0050 * smooth(1.512, 1.456, y) * smooth(1.440, 1.450, y) * smooth(-0.02, 0.05, p[..., 2])
     p[..., 1] = np.where(y < 0.95, y * LEG, y + UP)
     return p
 
 
-hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.192, 0.192, 0.188, 0.168, 0.142, 0.118, 0.110, 0.07, 0.035, 0.028])
+hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.174, 0.174, 0.169, 0.155, 0.136, 0.117, 0.109, 0.07, 0.035, 0.028])
 
 
 def bare(entry):
@@ -89,7 +86,7 @@ def shirt(s):
     p = s.patch(460, 520, SHIRT)
     weave(p, 24, 0.012)
     tone(p, [wedge(0.32, 0.99, 0.26, 0.58, 0.12), wedge(0.66, 0.99, 0.73, 0.55, 0.14), [(0.44, 0.99), (0.52, 0.80), (0.56, 0.99)]], LINEN_SHADE)
-    pen(p, [[(0.30, 0.99), (0.28, 0.80), (0.23, 0.62)], [(0.68, 0.98), (0.71, 0.80), (0.77, 0.62)], [(0.48, 0.99), (0.50, 0.90), (0.54, 0.80)], [(0.30, 0.50), (0.48, 0.55), (0.68, 0.49)]], 6, LINEN_INK)
+    relief.creased(p, [[(0.30, 0.99), (0.28, 0.80), (0.23, 0.62)], [(0.68, 0.98), (0.71, 0.80), (0.77, 0.62)], [(0.48, 0.99), (0.50, 0.90), (0.54, 0.80)], [(0.30, 0.50), (0.48, 0.55), (0.68, 0.49)]], 8, 1.1, 0.66)
     x = np.concatenate([np.linspace(0.150, 0.33, 8), np.linspace(0.35, 0.585, 12)])
     k = s.patch(200, 60, SHIRT)
     tone(k, [[(0, 0.6), (1, 0.55), (1, 1), (0, 1)]], LINEN_SHADE)
@@ -105,6 +102,8 @@ def shirt(s):
     g = s.patch(300, 200, HIDE)
     weave(g, 38, 0.04)
     g.rect(0, 0, 1, 0.08, STRAP).rect(0, 0.92, 1, 1, STRAP)
+    relief.creased(g, [[(0.24, 0.30), (0.40, 0.42), (0.62, 0.38)], [(0.38, 0.62), (0.55, 0.70), (0.76, 0.62)]], 9, 1.2, 0.7)
+    relief.strapped(g, [(0.24, 0.33), (0.66, 0.75)], STRAP)
     stitches(g, [(0, 0.14), (0.5, 0.14), (1, 0.14)], CUFF, 0.007, 30)
     sleeve(s.part, [0.458, 0.460, 0.50, 0.55, 0.578, 0.580], [0.008, 0.024, 0.020, 0.017, 0.017, 0.006], g, cap=False)
 
@@ -113,15 +112,17 @@ def vest(s):
     p = s.patch(1100, 460, VEST)
     weave(p, 7, 0.025)
     tone(p, [wedge(0.37, 0.98, 0.32, 0.42, 0.045), wedge(0.63, 0.98, 0.68, 0.46, 0.05), wedge(0.10, 0.98, 0.14, 0.4, 0.05), wedge(0.89, 0.95, 0.85, 0.45, 0.04)], WARM)
-    pen(p, [[(0.38, 0.98), (0.37, 0.75), (0.33, 0.50)], [(0.62, 0.98), (0.63, 0.78), (0.67, 0.55)]], 7, VEST_INK)
+    relief.creased(p, [[(0.38, 0.98), (0.37, 0.75), (0.33, 0.50)], [(0.62, 0.98), (0.63, 0.78), (0.67, 0.55)]], 9, 1.1, 0.66)
     for u in (0.262, 0.738):
-        pen(p, [[(u, 0.0), (u + 0.004, 0.5), (u, 1.0)]], 7, VEST_INK)
+        relief.creased(p, [[(u, 0.0), (u + 0.004, 0.5), (u, 1.0)]], 9, 1.1, 0.66)
         stitches(p, [(u + 0.008, 0.05), (u + 0.012, 0.5), (u + 0.008, 0.97)], MUSTARD, 0.0026, 18)
     hi = lambda a: 1.392 - 0.140 * np.exp(-((a / 15) ** 2)) - 0.036 * np.exp(-(((np.abs(a) - 90) / 30) ** 2))
     p.rect(0, 0, 1, 0.040, VEST_DARK)
     # It stands open a finger's breadth, and is laced across.
     p.rect(0.488, 0, 0.512, 1, VEST_DARK)
-    pen(p, [[(0.486, 0.0), (0.486, 0.5), (0.486, 1.0)], [(0.514, 0.0), (0.514, 0.5), (0.514, 1.0)]], 6, VEST_INK)
+    relief.creased(p, [[(0.486, 0.0), (0.486, 0.5), (0.486, 1.0)], [(0.514, 0.0), (0.514, 0.5), (0.514, 1.0)]], 8, 1.1, 0.66)
+    # A worn place under the arm where the quiver rubs.
+    relief.mended(p, [(0.300, 0.34), (0.352, 0.31), (0.358, 0.50), (0.304, 0.52)], VEST_DARK, MUSTARD, 0.55)
     s.wrap(WAIST - 0.06, hi, lambda a, t: 0.018 + 0.006 * np.exp(-((a / 60) ** 2)) * np.exp(-(((t - 0.3) / 0.25) ** 2)), p, rows=20, cols=69, thick=0.007, lining=s.plain(VEST_DARK))
     cord = s.plain(CORD)
     for y in (1.110, 1.150, 1.190, 1.230):
@@ -134,7 +135,7 @@ def sash(s):
     p = s.patch(900, 170, MUSTARD)
     weave(p, 5, 0.015)
     tone(p, [[(0, 0.36), (0.3, 0.46), (0.6, 0.34), (1, 0.42), (1, 0.56), (0.6, 0.46), (0.3, 0.60), (0, 0.48)], [(0, 0.82), (0.5, 0.76), (1, 0.84), (1, 1), (0, 1)]], GOLD_SHADE)
-    pen(p, [[(0, 0.34), (0.3, 0.44), (0.6, 0.32), (1, 0.40)], [(0.05, 0.66), (0.4, 0.74), (0.75, 0.64)], [(0.3, 0.16), (0.55, 0.22), (0.8, 0.15)]], 7, GOLD_INK)
+    relief.creased(p, [[(0, 0.34), (0.3, 0.44), (0.6, 0.32), (1, 0.40)], [(0.05, 0.66), (0.4, 0.74), (0.75, 0.64)], [(0.3, 0.16), (0.55, 0.22), (0.8, 0.15)]], 9, 1.1, 0.66)
     s.belt(WAIST - 0.004, 0.092, 0.012, 0.026, p, tilt=-0.008)
     at, f = on_torso(62 * D, WAIST - 0.008, 0.042)
     s.part.blob(at, (0.026, 0.030, 0.018), s.plain(MUSTARD), "hips", axes=f, square=(0.8, 0.8), n=8)
@@ -142,7 +143,7 @@ def sash(s):
         e = s.patch(170, 620, MUSTARD)
         weave(e, seed, 0.015)
         tone(e, [wedge(0.30, 0.0, 0.22, 0.95, 0.40), under(0.05)], GOLD_SHADE)
-        pen(e, [[(0.36, 0.02), (0.45, 0.4), (0.36, 0.9)], [(0.66, 0.05), (0.62, 0.5), (0.70, 0.92)]], 7, GOLD_INK)
+        relief.creased(e, [[(0.36, 0.02), (0.45, 0.4), (0.36, 0.9)], [(0.66, 0.05), (0.62, 0.5), (0.70, 0.92)]], 9, 1.1, 0.66)
         e.rect(0, 0.93, 1, 0.95, MUSTARD_DARK)
         t = np.linspace(0, 1, 15)
         c, g = on_torso(a * D, WAIST - 0.010, 0.042)
@@ -188,9 +189,11 @@ def cape(s):
             shade.append(wedge(c, 0.14, c - 0.004, 1.0, 0.058))
             ink.append([(c - 0.004, 0.22), (c - 0.002, 0.6), (c - 0.010, 0.97)])
     tone(p, [*shade, under(0.045, 0.01, 3)], SHADE)
-    pen(p, ink, 8, INK)
-    p.rect(0, 0.955, 1, 0.985, MUSTARD)
-    pen(p, [[(0, 0.95), (0.5, 0.95), (1, 0.95)]], 5, INK)
+    relief.creased(p, ink, 10, 1.1, 0.66)
+    # An arrow went through it once: he says it was three.
+    relief.darned(p, (0.655, 0.52), (0.70, 0.67), MUSTARD, 7, 0.011, 0.0030)
+    relief.strapped(p, [(0.955, 0.985)], MUSTARD, 1.0)
+    relief.creased(p, [[(0, 0.95), (0.5, 0.95), (1, 0.95)]], 7, 1.1, 0.66)
     p.rect(0, 0, 0.010, 1, MUSTARD).rect(0.990, 0, 1, 1, MUSTARD)
     lining = s.patch(500, 300, MUSTARD)
     weave(lining, 15, 0.02)
@@ -246,8 +249,9 @@ def cape(s):
 
 
 def lower(s):
-    legs(s, TROUSERS, puff=0.006, low=0.16)
-    boots(s, BOOT, top=0.475, wide=0.004, sole="#2c1f1c", rows=20, cuff=CUFF, cuff_drop=0.075)
+    relief.worn_trousers(legs(s, TROUSERS, puff=0.006, low=0.16), CUFF)
+    p = boots(s, BOOT, top=0.475, wide=0.004, sole="#2c1f1c", rows=20, cuff=CUFF, cuff_drop=0.075)
+    relief.creased(p, [[(0.25, 0.42), (0.5, 0.48), (0.75, 0.41)], [(0.28, 0.58), (0.5, 0.64), (0.72, 0.57)]], 9, 1.2, 0.66)
 
 
 def earring(s):
@@ -260,13 +264,16 @@ def outfit():
     from pack import Entry
 
     s = Suit("outfit:finch")
+    s.bones["cloaked"] = ("chest", (0, 1.25, -0.215))  # the bow hangs clear of the half cape
     lower(s)
     shirt(s)
     vest(s)
     sash(s)
     cape(s)
-    quiver(s, HIDE, STRAP, "#c9a45a", GREEN_DARK)
+    quiver(s, HIDE, STRAP, "#c9a45a", GREEN_DARK, band=MUSTARD)
+    m = len(s.part.chunks)
     earring(s)
+    fit(s.part, m, "lean")
     return Entry(s.name, s.part, ["main", "trim", "skin"], s.bones, s.springs)
 
 
@@ -275,8 +282,7 @@ def outfit():
 
 def hair():
     """Parted high on his left; from there it rises in one wave and falls over to his right, the ends turned up."""
-    h = Hair("hair:finch", 9, round=0.58, ring=0.200).cap(0.007, line=hairline)
-    skins(h, (208, 210, 202, 194))
+    h = Hair("hair:finch", 9, ring=0.200, cap=0.78).cap(0.007, line=hairline).drawn(182, 8, lift=26)
     how = dict(root=0.55, belly=0.42, thick=0.32, cup=0.28, fine=1.5, n=16, sides=8)
     # Nape and sides: over the tops of the ears, the tips turned out.
     for i, a in enumerate(np.linspace(112, 248, 9)):
@@ -307,4 +313,18 @@ def hair():
     h.blade([(22, 0.194, 0.004), (14, 0.216, 0.030), (-8, 0.216, 0.044), (-34, 0.176, 0.038), (-50, 0.128, 0.030), (-58, 0.112, 0.040)], 0.027, skin=0, **{**how, "n": 22, "belly": 0.45})
     h.blade([(4, 0.192, 0.004), (-6, 0.208, 0.026), (-28, 0.196, 0.034), (-48, 0.150, 0.026), (-60, 0.098, 0.030)], 0.022, skin=2, **{**how, "n": 20})
     h.blade([(16, 0.212, 0.026), (4, 0.200, 0.040), (-12, 0.160, 0.034), (-22, 0.122, 0.028), (-20, 0.104, 0.030)], 0.0080, skin=1, **{**how, "n": 18, "thick": 0.4, "sides": 6})
+    # Along the brow the hair rises in short locks from its line, or the scalp would show as a band.
+    for i, a in enumerate((-34, -21, -8, 5, 18, 30, 42, 52)):
+        low, m = float(hairline(abs(a))), 1 if a > 22 else -1
+        h.blade([(a, low - 0.004 - 0.003 * (i % 2), 0.002), (a + m * 5, low + 0.014, 0.012), (a + m * 13, low + 0.034, 0.014), (a + m * 22, low + 0.050, 0.004)], 0.0150, skin=(2, 0, 3, 1)[i % 4], **{**how, "root": 0.12, "belly": 0.45, "tip": 0.4, "n": 12, "sides": 6})
+        h.made.pop()
+    # Narrower ones over the joins behind and at the sides.
+    for i, (a, turn, end) in enumerate(((104, 10, 0.096), (133, 12, 0.070), (163, -8, 0.082), (192, 11, 0.064), (222, 10, 0.084), (250, 9, 0.098))):
+        h.blade([(a - turn * 0.6, 0.200, 0.030), (a - turn * 0.3, 0.164, 0.036), (a, 0.122, 0.036), (a + turn, end, 0.052)], 0.0130, skin=(1, 3, 0)[i % 3], **{**how, "sides": 6})
+    h.points().loose([
+        ([(10, 0.218, 0.036), (-10, 0.206, 0.050), (-34, 0.160, 0.046), (-44, 0.116, 0.040)], 0.8),
+        ([(120, 0.140, 0.036), (130, 0.096, 0.044), (142, 0.056, 0.058)], 0.8),
+        ([(-124, 0.140, 0.036), (-132, 0.092, 0.046), (-142, 0.050, 0.058)], 0.8),
+        ([(182, 0.070, 0.024), (184, 0.034, 0.034), (174, 0.004, 0.050)], 0.8),
+    ], past="lean")
     return h

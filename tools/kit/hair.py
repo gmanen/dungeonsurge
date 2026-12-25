@@ -120,13 +120,13 @@ class Hair:
                 pen(p, [way], wide if CLOSE else wide * 1.5, (0.66,) * 3)
 
             def shine(u, v, k=k):
-                out = u * 0
-                for lo, hi in (((0.10, 0.44), (0.50, 0.70)), ((0.16, 0.66),), ((0.30, 0.56),), ((0.08, 0.30), (0.36, 0.62)))[k]:
+                out, long = u * 0, (1.35, 0.85, 0.5, 1.1)[k]  # no two alike, or the band is a row of beads
+                for lo, hi in (((0.06, 0.50), (0.60, 0.68)), ((0.12, 0.76),), ((0.38, 0.52),), ((0.08, 0.18), (0.32, 0.58)))[k]:
                     x = np.clip((u - lo) / (hi - lo), 0, 1)
                     bow = np.maximum(np.sin(np.pi * x), 0) ** 0.6
                     comb = np.abs(np.sin((u * 19 + k + 0.5 * np.sin(u * 23 + k)) * np.pi / 2)) ** 0.8 * (0.65 + 0.35 * np.sin(u * 31 + 2 * k))  # drawn out below into teeth, along the hair
                     y = v - BAND
-                    out = np.maximum(out, smooth(-0.003, 0.003, y + 0.022 * bow) * smooth(1, 0.8, y / np.maximum((0.012 + 0.040 * comb) * bow, 1e-4)) * ((u > lo) & (u < hi)))
+                    out = np.maximum(out, smooth(-0.003, 0.003, y + 0.022 * bow) * smooth(1, 0.8, y / np.maximum((0.012 + 0.040 * comb) * bow * long, 1e-4)) * ((u > lo) & (u < hi)))
                 return 0.55 * out
 
             self.skins.append(p.shine(shine))
@@ -271,11 +271,12 @@ class Hair:
         chunk[5] = np.repeat(np.clip(np.concatenate([w[:1], w, w[-1:]]) / 0.012, 0.3, 1), sides + 1)
         if straight is None:
             high = p[:, 1] - CHIN
-            down = np.flatnonzero((high[:-1] >= self.ring) & (high[1:] < self.ring))
+            ring = self.ring + (0.009 * math.sin(len(self.part.chunks) * 2.4) if self.fine else 0)  # a little higher on one lock than on the next
+            down = np.flatnonzero((high[:-1] >= ring) & (high[1:] < ring))
             if len(down):
                 knots = ([0, np.clip(s[down[-1]], 0.04, 0.9), 1], [0, BAND, 1])
             else:
-                knots = ([0, 1], [0.5, 1]) if high[0] < self.ring else ([0, 1], [0, 0.26])
+                knots = ([0, 1], [0.5, 1]) if high[0] < ring else ([0, 1], [0, 0.26])
         else:
             knots = ([0, 1], list(straight))
         chunk[2] = (chunk[2][0], np.stack([chunk[2][1][:, 0], np.interp(chunk[2][1][:, 1], *knots)], 1))
