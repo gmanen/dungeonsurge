@@ -149,6 +149,8 @@ export interface Stage {
   readonly trails: Pick<Trails, "follow">;
   /** How fast the figures and sparks move: 0 while the game is paused. */
   timeScale: number;
+  /** Everything goes on, but only a `picture` asked for is drawn: drawing is what a weak machine has no time for. */
+  unseen: boolean;
   /** Before the frame is put together. */
   onFrame(draw: (deltaMs: number) => void): () => void;
   /** The last to draw, after every `onFrame`. */
@@ -817,6 +819,8 @@ export function createStage(): Stage {
         pool.all().every((f) => f.loaded) &&
         (!surfaces || (surfaces.surfaces.loaded && wornLoaded()));
       if (!(await waitFor(ready))) return;
+      // The page would freeze for long on a weak machine: the next one with a cover does the rest.
+      if (!cover && !stage.lively) return;
 
       phase = "place";
       await nextFrame();
@@ -1011,6 +1015,7 @@ export function createStage(): Stage {
     spells,
     trails,
     timeScale: 1,
+    unseen: false,
     resize(width, height) {
       view.width = width;
       view.height = height;
@@ -1152,7 +1157,8 @@ export function createStage(): Stage {
     particles.update(seconds, view.zoom * WORLD_HEX * renderer.getPixelRatio());
     aim();
     sift();
-    if (phase !== "place") renderer.render(scene, camera);
+    if (phase !== "place" && !(stage.unseen && phase === "play" && pictures.length === 0))
+      renderer.render(scene, camera);
     hud.render();
     // While the canvas still has this frame.
     if (phase === "play") for (const take of pictures.splice(0)) take();

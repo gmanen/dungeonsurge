@@ -101,7 +101,9 @@ export function openHearth(
   const seated: Array<Member | null> = SEATS.map(() => null);
   const coming: Array<Member | null | undefined> = SEATS.map(() => undefined);
   let shown: readonly (CharacterBuild | null)[] = [];
+  /** The still picture, and whether it shows the party as it is. */
   let still: HTMLCanvasElement | null = null;
+  let fresh = false;
   /** How long everybody has been there. */
   let settled = 0;
   let taking = false;
@@ -123,8 +125,9 @@ export function openHearth(
   }
 
   function mount(): void {
-    still?.remove();
-    still = null;
+    // The picture before stays until there is a new one.
+    if (stage.lively) still?.remove();
+    fresh = false;
     settled = 0;
     if (inSight) renderer.mount(host);
   }
@@ -140,7 +143,7 @@ export function openHearth(
     const now = entries.at(-1)!.isIntersecting;
     if (now === inSight) return;
     inSight = now;
-    if (still || shown.length === 0) return;
+    if (fresh || shown.length === 0) return;
     if (now) renderer.mount(host);
     else rest();
   });
@@ -152,9 +155,12 @@ export function openHearth(
     taking = false;
     // Somebody may have come or gone meanwhile.
     if (closed || !inSight || settled < STILL_AFTER) return;
+    still?.remove();
     still = picture;
+    fresh = true;
     still.classList.add("hearth-still");
     host.append(still);
+    host.classList.add("is-lit");
     rest();
   }
 
@@ -204,7 +210,8 @@ export function openHearth(
   }
 
   const stopFrames = renderer.onFrame((deltaMs) => {
-    if (still || !inSight) return;
+    if (fresh || !inSight) return;
+    stage.unseen = !stage.lively;
     const seconds = Math.min(deltaMs / 1000, 0.1);
     aim();
     let waiting = false;
@@ -237,18 +244,20 @@ export function openHearth(
         if (member?.key !== seated[i]?.key) coming[i] = member;
         else coming[i] = undefined;
       });
-      if (first || still) mount();
+      if (first || fresh) mount();
       settled = 0;
       if (!first) return;
       const specs = coming.flatMap((member) => member?.spec ?? []);
       void stage.prepare(specs, { cover: false }).then(() => {
-        if (!closed) host.classList.add("is-lit");
+        // A still picture comes once the fire burns.
+        if (!closed && stage.lively) host.classList.add("is-lit");
       });
     },
     close() {
       closed = true;
       watch.disconnect();
       stopFrames();
+      stage.unseen = false;
       place.dispose();
       stage.fog.setOn(false);
       still?.remove();

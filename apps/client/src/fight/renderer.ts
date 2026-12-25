@@ -211,8 +211,6 @@ const WORD_RISE = 34;
 const WORD_CLEARS = 300;
 /** The one word that takes the place of all others. */
 const DOWN = "down";
-/** Motes a burning or frozen place gives off in a second. */
-const MOTES = 9;
 /** Text over the scene keeps to these sizes whatever the zoom. */
 const textScale = (zoom: number): number => Math.max(0.8, Math.min(1.5, zoom));
 
@@ -221,13 +219,12 @@ export async function createFightRenderer(content: Content): Promise<FightRender
   const { canvas, hud, view } = stage;
 
   /** On the ground, from the floor up. */
-  const grounds = createGroundPen(0.03, 1);
   const reached = createReached();
   const under = createGroundPen(0.04, 2);
   const flashes = createGroundPen(0.045, 3);
   const rings = createGroundPen(0.05, 4);
   const over = createGroundPen(0.06, 5);
-  const pens = [grounds, under, flashes, rings, over];
+  const pens = [under, flashes, rings, over];
   for (const pen of pens) stage.add(pen.mesh);
 
   let model: FightModel | null = null;
@@ -419,26 +416,26 @@ export async function createFightRenderer(content: Content): Promise<FightRender
     });
   }
 
-  /** Ground on fire, frozen...: its colour on the floor, and motes rising from it. */
-  function drawGrounds(m: FightModel, seconds: number): void {
+  /** Ground on fire, frozen...: as its kind of magic (`look`) is drawn. */
+  function drawGrounds(m: FightModel): void {
     const terrains = indexContent(m.content).terrains;
-    for (const ground of m.combat.grounds) {
-      const color = colorNumber(terrains.get(ground.ground)?.color, 0x999999);
-      const at = toPixels(ground.at);
-      const radius = ground.radius * UNIT;
-      reached.draw(grounds, m.content, m.combat.arena, at, radius, color);
-      if (Math.random() > seconds * MOTES * stage.timeScale) continue;
-      const angle = Math.random() * Math.PI * 2;
-      const away = radius * Math.sqrt(Math.random());
-      stage.particles.add({
-        ...toScene({ x: at.x + Math.cos(angle) * away, y: at.y + Math.sin(angle) * away }, 2),
-        vy: 0.7,
-        life: 1.1,
-        size: 0.22,
-        color,
-        alpha: 0.8,
-      });
-    }
+    const { arena, grounds, time } = m.combat;
+    stage.spells.lie(
+      grounds.map((ground) => {
+        const at = toPixels(ground.at);
+        const look = terrains.get(ground.ground)?.look;
+        const rays = reached.rays(m.content, arena, at, ground.radius * UNIT);
+        return {
+          id: [ground.ground, ground.at.x, ground.at.y, ground.until].join(),
+          at: [at.x / size, at.y / size] as const,
+          radius: (ground.radius * UNIT) / size,
+          rays: rays.map(({ angle, edge }) => ({ angle, edge: (edge * UNIT) / size })),
+          shape: lookOf(m.content, look).shape,
+          tones: tonesOf(m.content, look),
+          left: ground.until - time,
+        };
+      }),
+    );
   }
 
   // --- effects --------------------------------------------------------------
@@ -631,11 +628,10 @@ export async function createFightRenderer(content: Content): Promise<FightRender
   stage.lastly((deltaMs) => {
     stage.look(camera, camera.zoom);
     const seconds = Math.min(deltaMs, 100) / 1000;
-    grounds.clear();
     flashes.clear();
     rings.clear();
     if (model) {
-      drawGrounds(model, seconds);
+      drawGrounds(model);
       for (const unit of Object.values(model.combat.units)) drawUnit(model, unit);
     }
     const time = performance.now();
@@ -741,7 +737,9 @@ export async function createFightRenderer(content: Content): Promise<FightRender
         stage.spells.strike(at(start), at(far), tones, bulk < 1);
         for (const id of through) {
           const chest = chestOf(id);
-          if (chest) stage.spells.star(chest, { tones, heavy: true, quiet: bulk < 1 });
+          const { shape } = lookOf(content_, look);
+          const way: Place = [Math.cos(angle), 0, Math.sin(angle)];
+          if (chest) stage.spells.land(chest, way, bulk, { shape, tones });
         }
         return 0;
       }
