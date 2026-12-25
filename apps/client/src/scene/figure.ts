@@ -433,6 +433,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     stow: "belt" | "back";
     shield: boolean;
     floats: boolean;
+    shines: boolean;
     sheath: Group | null;
     hangs: number;
     headUp: boolean;
@@ -474,6 +475,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       stow: info.stow,
       shield: info.style === undefined && hand === "L" && !info.floats,
       floats: info.floats ?? false,
+      shines: info.shines ?? false,
       hangs: info.hangs ?? 0.03,
       headUp: info.headUp ?? false,
       slung: info.slung ?? 0,
@@ -494,7 +496,9 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   const skirted = !!who;
   const manner = mannerOf(who, stance);
   /** What a hand rests on at the belt, and how far it presses it down. */
-  const leant = restsOnHilt(manner) ? held.findIndex((h) => h.stow === "belt" && !h.floats) : -1;
+  const leant = restsOnHilt(manner)
+    ? held.findIndex((h) => h.stow === "belt" && !h.floats && !h.shines)
+    : -1;
   let press = 0;
   /** Lays a thing as it is held or worn, and says on which bone; it stays where it is. */
   function place(thing: (typeof held)[number], i: number, on: boolean, low: boolean) {

@@ -709,13 +709,19 @@ describe("what companions do at rest", () => {
       }
   });
 
-  it("a torch is laid flat on the ground for what takes both hands, and never hangs in the air", () => {
-    // The shadow under its feet is painted: any pen will do.
-    const pen = { createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} };
-    vi.stubGlobal("document", { createElement: () => ({ getContext: () => pen }) });
-    const ink = { fog: createFogField(createShaft()) };
-    const spec = { body: "human", scale: 1, skin: "#caa", colors: { main: "#456", trim: "#ccc" } };
-    for (const doing of activities.filter((a) => ACTIVITIES[a].handsFree)) {
+  it.each(activities.filter((a) => ACTIVITIES[a].handsFree))(
+    "a torch is laid flat on the ground for %s, and never hangs in the air",
+    (doing) => {
+      // The shadow under its feet is painted: any pen will do.
+      const pen = { createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} };
+      vi.stubGlobal("document", { createElement: () => ({ getContext: () => pen }) });
+      const ink = { fog: createFogField(createShaft()) };
+      const spec = {
+        body: "human",
+        scale: 1,
+        skin: "#caa",
+        colors: { main: "#456", trim: "#ccc" },
+      };
       const figure = createFigure({ ...spec, gear: ["sword"] }, ink);
       const flame = new Vector3();
       const step = (what: Activity | null, seconds: number, x = 0) => {
@@ -742,8 +748,8 @@ describe("what companions do at rest", () => {
       step(null, 0.2, 60);
       expect(figure.root.getObjectByName("torch")?.parent).not.toBe(figure.root);
       figure.dispose();
-    }
-  });
+    },
+  );
 
   it("a portrait shows nobody's torch, which is back in hand right after it", () => {
     const pen = { createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} };
@@ -843,6 +849,27 @@ describe("what companions do at rest", () => {
         figure.dispose();
       }
     chance.mockRestore();
+  });
+
+  it("a hand rests on a weapon at the belt, but never covers the light of a wand", () => {
+    const pen = { createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} };
+    vi.stubGlobal("document", { createElement: () => ({ getContext: () => pen }) });
+    const ink = { fog: createFogField(createShaft()) };
+    const content = loadContent();
+    const thessaly = readyBuilds(content).find((b) => b.id === "thessaly")!;
+    const spec = characterFigure(content, thessaly);
+    const at = (...gear: string[]) => {
+      const figure = createFigure({ ...spec, gear }, ink);
+      const state = { x: 0, y: 0, angle: 0, guard: false, free: true, down: false };
+      for (let t = 0; t < 2; t += 1 / 60) figure.update(state, 1 / 60);
+      figure.root.updateMatrixWorld(true);
+      const hand = figure.root.getObjectByName("handL")!.getWorldPosition(new Vector3());
+      figure.dispose();
+      return hand;
+    };
+    const bare = at();
+    expect(at("mace").distanceTo(bare)).toBeGreaterThan(0.03);
+    expect(at("wand").distanceTo(bare)).toBeLessThan(0.01);
   });
 
   it("a limb reaches the point it is sent to", () => {
