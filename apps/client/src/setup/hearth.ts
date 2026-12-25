@@ -105,6 +105,7 @@ export function openHearth(
   /** How long everybody has been there. */
   let settled = 0;
   let taking = false;
+  let inSight = true;
   let closed = false;
 
   function memberAt(build: CharacterBuild, i: number): Member {
@@ -125,21 +126,36 @@ export function openHearth(
     still?.remove();
     still = null;
     settled = 0;
-    renderer.mount(host);
+    if (inSight) renderer.mount(host);
   }
 
-  /** The scene stops while it is not on the page. */
+  /** The scene stops while its canvas is not on the page. */
+  function rest(): void {
+    stage.canvas.remove();
+    stage.hud.canvas.remove();
+  }
+
+  /** Scrolled out of sight it costs a phone nothing. */
+  const watch = new IntersectionObserver((entries) => {
+    const now = entries.at(-1)!.isIntersecting;
+    if (now === inSight) return;
+    inSight = now;
+    if (still || shown.length === 0) return;
+    if (now) renderer.mount(host);
+    else rest();
+  });
+  watch.observe(host);
+
   async function takeStill(): Promise<void> {
     taking = true;
     const picture = await stage.picture(stage.canvas.width);
     taking = false;
     // Somebody may have come or gone meanwhile.
-    if (closed || settled < STILL_AFTER) return;
+    if (closed || !inSight || settled < STILL_AFTER) return;
     still = picture;
     still.classList.add("hearth-still");
     host.append(still);
-    stage.canvas.remove();
-    stage.hud.canvas.remove();
+    rest();
   }
 
   function next(member: Member, low: boolean, seconds: number): void {
@@ -188,7 +204,7 @@ export function openHearth(
   }
 
   const stopFrames = renderer.onFrame((deltaMs) => {
-    if (still) return;
+    if (still || !inSight) return;
     const seconds = Math.min(deltaMs / 1000, 0.1);
     aim();
     let waiting = false;
@@ -231,6 +247,7 @@ export function openHearth(
     },
     close() {
       closed = true;
+      watch.disconnect();
       stopFrames();
       place.dispose();
       stage.fog.setOn(false);
