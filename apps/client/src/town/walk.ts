@@ -166,22 +166,46 @@ export const YARDS: Readonly<Record<string, readonly Round[]>> = {
     [-5.3, 2.8, 2.7],
     [-0.1, 4.6, 0.5],
     [2.9, 4.6, 0.5],
+    [-1.5, 5.1, 0.75],
+  ],
+  // Baskets, gowns on their stands, wool beside the door.
+  "alchemists-lodging": [
+    [1.3, 3.9, 0.6],
+    [-5, 4, 0.4],
+  ],
+  "tailors-hall": [
+    [6.35, 4.75, 0.5],
+    [-6.1, 4.95, 0.5],
+    [-1.75, 4.7, 0.35],
+    [1.75, 4.7, 0.35],
+  ],
+  "tailors-lodging": [
+    [1.85, 3.9, 0.35],
+    [6.35, 3.9, 0.35],
   ],
   // The trunks its porch stands on.
   "leather-hall": [
     [-3.1, 6.1, 0.45],
     [1.5, 6.1, 0.45],
+    ...row([2.2, 4.7], [6.1, 4.7], 0.45),
+    [-3.9, 4.9, 0.3],
   ],
   // All that is under the galleries.
   "leather-lodging": row([-1.7, 4.1], [7.1, 4.1], 0.7),
-  "adventurers-lodging": row([-1.7, 4.2], [7.4, 4.2], 0.7),
-  // The clock tower, and the pillars of the porch.
-  "adventurers-hall": [...row([-1.5, 4.3], [0.3, 4.3], 1), [1.1, 6.6, 0.45], [4.9, 6.6, 0.45]],
-  // Two tables with maps, and a pot of them.
+  "adventurers-lodging": [...row([-1.7, 4.2], [7.4, 4.2], 0.7), ...row([-6.9, 4], [-5.9, 4], 0.45)],
+  // The clock tower, the pillars of the porch, the table with the register.
+  "adventurers-hall": [
+    ...row([-1.5, 4.3], [0.3, 4.3], 1),
+    [1.1, 6.6, 0.45],
+    [4.9, 6.6, 0.45],
+    ...row([-6.6, 5.4], [-3.2, 5.4], 0.9),
+  ],
+  // Two tables with maps, a pot of them, and a glass on three legs.
   "adventurers-maps": [
     [-3.6, 3.6, 0.95],
     [3.4, 3.35, 0.95],
     [1.7, 3.1, 0.3],
+    [-5, 2.75, 0.5],
   ],
   // The fence, open on one side, the targets, the men of straw.
   "training-yard": [

@@ -49,13 +49,16 @@ def seen(name, pieces):
         keep = np.zeros(len(q.tri), bool)
         # The middle, near each corner, and near the middle of each side.
         spots = [np.array(w) @ np.eye(3) for w in ((1 / 3, 1 / 3, 1 / 3), (0.9, 0.05, 0.05), (0.05, 0.9, 0.05), (0.05, 0.05, 0.9), (0.48, 0.48, 0.04), (0.48, 0.04, 0.48), (0.04, 0.48, 0.48))]
+        # Of a wide triangle, such as half a panel of plaster, only a corner may show between a window and a post.
+        wide = np.linalg.norm(np.cross(c[:, 1] - c[:, 0], c[:, 2] - c[:, 0]), axis=1) > 0.25
+        many = [np.array([i + 0.3, j + 0.3, 11 - i - j + 0.4]) / 12 for i in range(12) for j in range(12 - i)]
         for d in ways:
             # Leaves are seen from both sides.
             towards = n @ d
             asked = np.flatnonzero(~keep & ((towards > -0.05) | (q.matter == "leaf")))
             for t in asked:
                 side = n[t] if towards[t] > 0 else -n[t] if q.matter == "leaf" else n[t]
-                for w in spots:
+                for w in many if wide[t] else spots:
                     if tree.ray_cast(Vector(w @ c[t] + side * 0.004 + d * 0.004), Vector(d), 60)[0] is None:
                         keep[t] = True
                         break

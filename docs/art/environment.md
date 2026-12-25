@@ -505,6 +505,14 @@ and a plan has the same fields. What is new:
   stands in a corner, the front wall is straight and square to the side wall there, so that the hall is parallel to
   both. A house along a side wall shows the camera its end: that end has windows and the quest board, and the
   quartermaster's counter is at that end of its front.
+- **A front that lies in shade gets lamps** at its door and counter, each group with one painted light in `FLAMES`; at most
+  six lights are painted at a time. A cloth over the counter shows from afar where it is.
+- **A front the sun only grazes counts as turned away** (`turned_away` in `campus.py`), or light and shade lie on it in
+  small spots: the front of the leatherworkers' two houses, the end of the tailors' lodgings and the board on it.
+- **On the ground lamplight is yellow, never pink or red**: red on the floor warns of a blow. It takes the place of the
+  violet shade there (`dsFloor` in `scene/daylight.ts`). For the same reason nothing red is spilled on the ground.
+- **A picture on a wall is drawn for the size one sees it at** (`mural` in `adventurers.py`): few strong tones, a dark rim,
+  each star or line at least 0.05 wide. The sun takes away half of the contrast.
 - **The city wall on the camera's side is half as high** (`rampart-near`, 3.6): at its full height it would hide the
   backs of the courts. Towers stand between two guilds, not before one. Where the sun only grazes the wall, light and
   shade would lie on it in blotches: there it is `rampart-shade`, whose front counts as turned away.
