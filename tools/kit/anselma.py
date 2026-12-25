@@ -9,13 +9,15 @@ import math
 import numpy as np
 
 import legwear
+import pleats
 import relief
 from body import CHIN, HEAD_Z, hand, on_torso, ring, sleeve, trunk
 from drawn import tone, under, wedge
 from hair import Hair, scalp
 from heads import fit, head
 from mesh import METALS, TAU, curve, smooth, spline, unit
-from odo import BELT, FOLDS, HEM, skirt_at
+from odo import BELT, HEM
+from odo import skirt_at as _skirt_at
 from outfits import D, Suit, boots, legs, weave
 from tomas import loop
 
@@ -67,6 +69,13 @@ def bare(entry):
 # --- the robe -------------------------------------------------------------------------------------------------------------
 
 
+FOLDS = ((-164, 0.038, 0.02, 1, -8), (-128, 0.042, 0.05, 1, 7), (-92, 0.022, 0.0, 0.58, 5), (-66, 0.036, 0.03, 1, -9), (-30, 0.018, 0.42, 1, 5), (46, 0.027, 0.03, 1, 7), (74, 0.024, 0.0, 0.66, -6), (100, 0.044, 0.04, 1, 7), (140, 0.032, 0.28, 1, -7))
+
+
+def skirt_at(a, y, out=0.0):
+    return _skirt_at(a, y, out, FOLDS)
+
+
 def over(a, t):
     return 0.022 + 0.016 * np.exp(-((a / 70) ** 2)) * np.exp(-(((t - 0.62) / 0.30) ** 2)) 
 
@@ -89,18 +98,12 @@ def robe(s):
     s.collar(c, 1.392, 1.446, 0.078, 0.076, gap=0, thick=0.007, flare=0.004)
     a, t = np.linspace(-180, 180, 97), np.linspace(0, 1, 22)
     aa, tt = np.meshgrid(a, t)
-    q = skirt_at(aa, BELT - (BELT - HEM) * tt)
+    q = skirt_at(aa, BELT - (BELT - HEM) * tt * pleats.hem(aa, 2.2, 0.020, FOLDS))
     q[:, -1] = q[:, 0]
     k = s.patch(1500, 760, IVORY)
     weave(k, 5, 0.006)
-    shade, ink = [], []
-    for i, (c, _) in enumerate(FOLDS):
-        u0, u1 = (c + 180) / 360, (c + 6 * (-1) ** i + 180) / 360
-        for turn in (0, 1, -1):
-            shade.append(wedge(u0 + turn, 0.05, u1 + turn + 0.004, 1.0, 0.052))
-            ink.append([(u0 + turn, 0.05), ((u0 + u1) / 2 + turn, 0.5), (u1 + turn, 0.97)])
-    tone(k, [*shade, under(0.07, 0.01, 4)], SHADE)
-    relief.creased(k, ink, 11, 1.1, 0.66)
+    tone(k, [under(0.07, 0.01, 4)], SHADE)
+    pleats.drawn(k, FOLDS, SHADE, 5)
     # Knelt through beside many beds, and mended with a piece of the cape.
     relief.mended(k, [(0.545, 0.60), (0.592, 0.585), (0.598, 0.70), (0.55, 0.715)], ROSE, IVORY_DARK, 0.34)
     k.rect(0, 0.950, 1, 1, IVORY_DARK)
@@ -268,7 +271,7 @@ def outfit():
     from pack import Entry
 
     s = Suit("outfit:anselma")
-    s.low = s.drops(BELT, 0.090, (0.505, 0.20), (0.505, -0.22), HEM, 84, shins=(70, 86))
+    s.low = s.drops(BELT, 0.090, (0.505, 0.20), (0.505, -0.22), HEM, 84, shins=(70, 86), soft=0.11)
     legs(s, IVORY_DARK, puff=0.0, low=0.14)
     legwear.each(s, legwear.footwear, BOOT, 0.190, off=0.008, sole="#2a1f1a", heel=0.014, strap="#4a3a2a", clasp=s.plain("#b9b2a4", "metal"), cap="#4d3b2a")
     robe(s)

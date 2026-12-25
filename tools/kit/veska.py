@@ -146,11 +146,11 @@ def shoulders(s):
 # --- the sash and what hangs under it ---------------------------------------------------------------------------------------
 
 
-def hang(s, lo, hi, long, off, p, folds=(), deep=0.012, flare=0.135, lining=HIDE_DARK, slant=0.0, cut=0.0, cols=None):
+def hang(s, lo, hi, long, off, p, folds=(), deep=0.012, flare=0.135, lining=HIDE_DARK, slant=0.0, cut=0.0, cols=None, uneven=0.0):
     a, t = np.linspace(lo, hi, cols or max(9, int((hi - lo) / 3))), np.linspace(0, 1, 13)
     aa, tt = np.meshgrid(a, t)
     k = (aa - lo) / (hi - lo) * 2 - 1
-    d = long * tt * (1 + slant * k) - cut * tt**4 * (1 - np.abs(k))
+    d = long * tt * (1 + slant * k) - cut * tt**4 * (1 - np.abs(k)) + uneven * tt**2 * (0.6 * np.sin(aa * D * 2 + 1) + 0.5 * np.sin(aa * D * 5 + 2))
     half = curve([0, 0.08, 0.16, 0.7], [0.146, 0.166, 0.172, 0.174])(d) + off + flare * d
     ahead = curve([0, 0.08, 0.16, 0.7], [0.096, 0.112, 0.118, 0.120])(d) + off + flare * d
     rear = curve([0, 0.08, 0.16, 0.7], [0.098, 0.120, 0.126, 0.126])(d) + off + (flare + 0.03) * d

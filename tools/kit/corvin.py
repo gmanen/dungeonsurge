@@ -406,7 +406,7 @@ def outfit():
     from pack import Entry
 
     s = Suit("outfit:corvin")
-    s.low = s.drops(WAIST, 0.090, (0.505, 0.18), (0.505, -0.20), 0.12, 74, shins=(30, 94))
+    s.low = s.drops(WAIST, 0.090, (0.505, 0.18), (0.505, -0.20), 0.12, 74, shins=(30, 94), soft=0.11)
     # Nothing of his legs above the knee: nobody sees it under the robe, and a stride would push it through.
     m = s.part.mark()
     y = np.linspace(0.46, 0.15, 7)

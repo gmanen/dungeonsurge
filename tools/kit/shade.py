@@ -119,7 +119,10 @@ def skirt(s):
     def part(w, seed, folds, box):
         p = s.patch(w, 330, WOOL)
         weave(p, seed, 0.020)
-        tone(p, [*[wedge(f + 0.01, 0.03, f + 0.03, 1.0, 0.10) for f in folds], under(0.14, 0.012, 4)], SHADE)
+        tone(p, [*[wedge(f + 0.01, 0.03, f + 0.03, 1.0, 0.14) for f in folds], under(0.14, 0.012, 4)], SHADE)
+        tone(p, [wedge(f + 0.005, 0.10, f + 0.02, 1.0, 0.055) for f in folds], SHADE)
+        # Gathered under the belt.
+        relief.creased(p, [[(f + o, 0.10), (f + o * 1.1, 0.2), (f + o * 1.25, 0.30 + 0.9 * abs(o))] for f in folds for o in (-0.11, -0.05, 0.07, 0.13)], 7, 1.0, 0.72)
         relief.creased(p, [[(f, 0.08), (f + 0.01, 0.5), (f + 0.02, 0.92)] for f in folds], 9, 1.1, 0.66)
         relief.strapped(p, [(0.885, 1.0)], WOOL_DARK, 1.0)
         for b in box:
@@ -130,9 +133,9 @@ def skirt(s):
         return p
 
     # Behind one piece, in front two that overlap like the breast; open at both sides.
-    hang(s, 97, 263, 0.235, 0.022, part(760, 11, (0.25, 0.52, 0.78), ((0, 0, 0.03, 1), (0.97, 0, 1, 1))), folds=(-0.5, 0.04, 0.56), deep=0.012, flare=0.17, lining=WOOL_DARK)
-    hang(s, 8, 84, 0.225, 0.021, part(380, 12, (0.62,), ((0.94, 0, 1, 1),)), folds=(0.25,), deep=0.010, flare=0.17, lining=WOOL_DARK)
-    hang(s, -84, 50, 0.240, 0.031, part(640, 13, (0.24, 0.55), ((0, 0, 0.04, 1), (0.95, 0, 1, 1))), folds=(-0.5, 0.12), deep=0.012, flare=0.17, lining=WOOL_DARK, slant=0.06)
+    hang(s, 97, 263, 0.235, 0.022, part(760, 11, (0.25, 0.52, 0.78), ((0, 0, 0.03, 1), (0.97, 0, 1, 1))), folds=(-0.5, 0.04, 0.56), deep=0.022, uneven=0.012, cols=69, flare=0.17, lining=WOOL_DARK)
+    hang(s, 8, 84, 0.225, 0.021, part(380, 12, (0.62,), ((0.94, 0, 1, 1),)), folds=(0.25,), deep=0.020, uneven=0.010, cols=33, flare=0.17, lining=WOOL_DARK)
+    hang(s, -84, 50, 0.240, 0.031, part(640, 13, (0.24, 0.55), ((0, 0, 0.04, 1), (0.95, 0, 1, 1))), folds=(-0.5, 0.12), deep=0.024, uneven=0.012, cols=57, flare=0.17, lining=WOOL_DARK, slant=0.06)
 
 
 def belt(s):
