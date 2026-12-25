@@ -962,6 +962,19 @@ One set of bones (`tools/kit/bones.py`) carries three monsters; what they wear (
 - **Cloth that fell over hanging arms is already where the arms are.** Tie it to the arms only a little, or it moves twice.
 - **What lies on a robe takes the robe's own points and bones**, a little further out. Hung on its own, the robe comes through it at the first step.
 
+### What a pack of warriors taught
+
+A monster may have `variants` in `monsters.json`: other clothes, weapon, shield, colours and up to a tenth more or less height, out of the same file. `packTurns` in `scene/appearance.ts` deals them out in turn, so neighbours differ, and always the same way for the same pack. The warrior's two are in `tools/kit/bonekin.py`, what they hold is in `models/graves.ts`.
+
+- **Change the outline from above first:** a point, a wide brim, a bare skull. Seen by the game's camera, the head and the shield are half of the figure.
+- **Keep what names the monster.** Every warrior has a one-handed blade as long as the first one's and a shield; a hood or a bow would make it an archer. A test compares the hands and the kind of blow.
+- **No red and no archer's green in the clothes.** Red is the colour of a warning on the ground.
+- **A cape on half the back** leaves ribs to see on the other half, and is no cloak.
+- **A breastplate needs room behind** for the thorns of the spine, and shows its straps: over both shoulders and twice under each arm.
+- **Smaller pictures** (768 instead of 1024) for those who are only seen in a pack.
+
+Look at them with `/look/?scene=archive&party=1&monsters=skeleton-warrior,skeleton-warrior:1,skeleton-warrior:2`.
+
 ## The mouth and the nose from the side
 
 - **From nose to chin it is one slant,** in shares of the way from the nose's tip to the chin's lowest point. The upper lip comes forward a little, the line turns in where the mouth is, a soft lower lip stays behind the upper one, and a small chin ends about a quarter of that way behind the nose (`LINES` in `tools/kit/heads.py`).

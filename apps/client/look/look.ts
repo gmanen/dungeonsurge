@@ -283,8 +283,10 @@ const people = (archive ? (PEOPLE[query.get("party") ?? ""] ?? []) : []).map(
     for (let step = 0; step < 40; step++)
       p = slide(arena, p, { x: p.x + x / 40, y: p.y + y / 40 }, content.combat.bodyRadius);
     const monster = monsters[i];
-    const spec = monster
-      ? monsterFigure(content, monster, false)
+    // `<id>:<n>`: the n-th look of its kind.
+    const [kind, turn] = monster?.split(":") ?? [];
+    const spec = kind
+      ? monsterFigure(content, kind, false, Number(turn ?? 0))
       : characterFigure(content, builds[i]!);
     return { spec, p, angle };
   },

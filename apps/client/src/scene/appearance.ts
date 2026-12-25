@@ -50,11 +50,14 @@ const SKINS = ["#f4d2b8", "#e8b48c", "#c98e64", "#8c5a3c"];
 const EYES = ["#3f78c8", "#3f7a4a", "#8a5a2a", "#8a4ac0", "#b04a3a"];
 const STYLES = ["short", "swept", "spiky", "bob", "long", "ponytail", "bun"];
 
-function pick<T>(list: readonly T[], name: string, salt: number): T {
+function hash(name: string, salt: number): number {
   let h = 2166136261 ^ salt;
   for (let i = 0; i < name.length; i++) h = Math.imul(h ^ name.charCodeAt(i), 16777619);
-  return list[(h >>> 7) % list.length] as T;
+  return h >>> 7;
 }
+
+const pick = <T>(list: readonly T[], name: string, salt: number): T =>
+  list[hash(name, salt) % list.length] as T;
 
 /** Trousers and boots of characters whose build names none. */
 const LEGS = ["#4b3a30", "#3f3d42", "#4f4e38", "#484d55"];
@@ -144,9 +147,26 @@ export function characterFigure(content: Content, build: CharacterBuild): Person
 /** An elite is the same monster, bigger. */
 const ELITE_SCALE = 1.18;
 
-export function monsterFigure(content: Content, id: string, elite: boolean): FigureSpec {
-  const figure = indexContent(content).monsters.get(id)?.figure;
-  if (!figure) return { body: "human", scale: 1, skin: "#c98e64", colors: PLAIN, gear: [] };
+/**
+ * Which look of its kind each monster of a pack has: they take turns, so that
+ * neighbours differ, and `pack` says who begins. Always the same for the same
+ * pack, and nothing is drawn from the game's random numbers.
+ */
+export function packTurns(kinds: readonly string[], pack: string): number[] {
+  const next = new Map<string, number>();
+  return kinds.map((kind) => {
+    const turn = next.get(kind) ?? hash(`${pack}:${kind}`, 7) % 60;
+    next.set(kind, turn + 1);
+    return turn;
+  });
+}
+
+/** `turn`: which of its kind's looks it has, counted round. */
+export function monsterFigure(content: Content, id: string, elite: boolean, turn = 0): FigureSpec {
+  const kind = indexContent(content).monsters.get(id)?.figure;
+  if (!kind) return { body: "human", scale: 1, skin: "#c98e64", colors: PLAIN, gear: [] };
+  const { variants = [], ...usual } = kind;
+  const figure = { ...usual, ...variants[(turn % (variants.length + 1)) - 1] };
   const { model, ...rest } = figure;
   const [file, wears] = model?.split(":") ?? [];
   return {

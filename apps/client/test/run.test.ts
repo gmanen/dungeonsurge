@@ -72,7 +72,13 @@ import {
 } from "../src/run/status.ts";
 import { clockText, escapeHint, itemLabel, legsPolyline, legsText } from "../src/run/text.ts";
 import { AWAY, screenToGround, toPixels, UNIT, worldToView } from "../src/scene/iso.ts";
-import { figureKeys, memberPoint, monsterShown } from "../src/run/world.ts";
+import {
+  figureKeys,
+  figureTurns,
+  groupTurns,
+  memberPoint,
+  monsterShown,
+} from "../src/run/world.ts";
 import { createLibrary } from "../src/setup/library.ts";
 
 const content = loadContent();
@@ -386,6 +392,27 @@ describe("figures in the dungeon", () => {
       ["u2", "monster:g1:2"],
     ]);
     expect(figureKeys({ ...state, fight: null }).size).toBe(0);
+  });
+
+  it("a monster fights with the look it had asleep, also when others of its pack are down", () => {
+    const state = fixture();
+    const group = {
+      id: "g1",
+      monsters: ["a", "b", "a", "a"].map((monster, i) => ({ monster, down: i === 0 })),
+    } as unknown as RunState["groups"][number];
+    const fight = {
+      units: {
+        p1: { member: 0 },
+        m1: { group: "g1", monster: 2 },
+        m2: { group: "g1", monster: 3 },
+      },
+    } as unknown as NonNullable<RunState["fight"]>;
+    const asleep = groupTurns(state, group);
+    expect([...figureTurns({ ...state, groups: [group], fight })]).toEqual([
+      ["m1", asleep[2]],
+      ["m2", asleep[3]],
+    ]);
+    expect(asleep[3]).toBe(asleep[0]! + 2);
   });
 
   it("a monster that fell in a corridor stays there when its own room is out of sight", () => {

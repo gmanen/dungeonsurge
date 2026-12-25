@@ -36,6 +36,7 @@ export interface FightViewOptions {
   cards: ReadonlyMap<UnitId, MemberCard>;
   /** In a run: the figures the units had while exploring, and those out of sight. */
   figures?(): ReadonlyMap<UnitId, string>;
+  turns?(): ReadonlyMap<UnitId, number>;
   hidden?(): ReadonlySet<UnitId>;
 }
 
@@ -452,6 +453,7 @@ export function createFightView(options: FightViewOptions): FightView {
       combat: fight.state,
       party: options.party,
       ...(options.figures ? { figures: options.figures() } : {}),
+      ...(options.turns ? { turns: options.turns() } : {}),
       ...(options.hidden ? { hidden: options.hidden() } : {}),
     });
   }

@@ -19,7 +19,7 @@ import {
 } from "@dungeonsurge/core";
 import type { FightRenderer } from "../fight/renderer.ts";
 import { hexToPixel, type Point } from "../layout.ts";
-import { characterFigure, monsterFigure, type FigureSpec } from "../scene/appearance.ts";
+import { characterFigure, monsterFigure, packTurns, type FigureSpec } from "../scene/appearance.ts";
 import { foreground, rockAround } from "../scene/dungeon.ts";
 import { activityOf } from "../scene/idles.ts";
 import {
@@ -74,6 +74,26 @@ export function figureKeys(state: RunState): Map<UnitId, string> {
   for (const [id, who] of Object.entries(state.fight?.units ?? {}))
     keys.set(id, "member" in who ? memberKey(who.member) : monsterKey(who.group, who.monster));
   return keys;
+}
+
+/** Which look of its kind each monster of a group has, awake or asleep, standing or fallen. */
+export const groupTurns = (
+  state: Pick<RunState, "seed">,
+  group: RunState["groups"][number],
+): number[] =>
+  packTurns(
+    group.monsters.map((m) => m.monster),
+    `${state.seed}:${group.id}`,
+  );
+
+/** The same for the units of a fight. */
+export function figureTurns(state: RunState): Map<UnitId, number> {
+  const turns = new Map<UnitId, number>();
+  for (const [id, who] of Object.entries(state.fight?.units ?? {})) {
+    const group = "group" in who && state.groups.find((g) => g.id === who.group);
+    if (group) turns.set(id, groupTurns(state, group)[who.monster] ?? 0);
+  }
+  return turns;
 }
 
 /**
@@ -262,6 +282,7 @@ export function createWorldView(
       if (last) fell.set(key, { x: last.x, y: last.y, angle: last.angle });
     }
     for (const group of state.groups) {
+      const turns = groupTurns(state, group);
       group.monsters.forEach((monster, i) => {
         const key = monsterKey(group.id, i);
         if (fighting.has(key)) return;
@@ -273,7 +294,7 @@ export function createWorldView(
             ? (at.angle as number)
             : scatter(monster.home.q, monster.home.r, 41) * Math.PI * 2;
         const spec = specOf(key, monster.elite, () =>
-          monsterFigure(content, monster.monster, monster.elite !== undefined),
+          monsterFigure(content, monster.monster, monster.elite !== undefined, turns[i]),
         );
         const figure = stage.figure(key, spec, {
           x: at.x,
