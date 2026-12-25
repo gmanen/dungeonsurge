@@ -54,6 +54,7 @@ import {
 import { loadCharacter } from "./models/character.ts";
 import { buildHumanoid, HIP_HEIGHT } from "./models/humanoid.ts";
 import {
+  backAcross,
   fallFrom,
   GESTURE_NEEDS,
   isPastime,
@@ -200,7 +201,8 @@ const MOOD_SECONDS: Record<Mood, number> = {
 const GESTURE_SECONDS: Record<Gesture, number> = {
   strike: 0.55,
   cast: 0.5,
-  hit: 0.35,
+  shout: 0.7,
+  hit: 0.45,
   block: 0.4,
   dodge: 0.35,
   reach: 2.6,
@@ -846,6 +848,8 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   let angle: number | null = null;
   let lift = 0;
   let forward = 0;
+  /** How far the pose puts it to its left, next to its own place. */
+  let beside = 0;
   let tip = 0;
   /** Its first frame: it is already in its pose, not on its way to it. */
   let fresh = true;
@@ -1103,13 +1107,12 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
               }
             : null,
         beat,
-        drift:
-          gesture?.kind === "strike" || gesture?.kind === "cast"
-            ? [
-                ((x - begun.x) * Math.cos(angle) + (z - begun.y) * Math.sin(angle)) / spec.scale,
-                ((x - begun.x) * Math.sin(angle) - (z - begun.y) * Math.cos(angle)) / spec.scale,
-              ]
-            : [0, 0],
+        drift: gesture
+          ? [
+              ((x - begun.x) * Math.cos(angle) + (z - begun.y) * Math.sin(angle)) / spec.scale,
+              ((x - begun.x) * Math.sin(angle) - (z - begun.y) * Math.cos(angle)) / spec.scale,
+            ]
+          : [0, 0],
         guard: state.guard || torch === null,
         free: state.free ?? false,
         down: state.down,
@@ -1145,6 +1148,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       }
       lift += (pose.lift - lift) * k;
       forward += (pose.forward - forward) * k;
+      beside += ((pose.aside ?? 0) - beside) * k;
       tip += (pose.tip - tip) * k;
       const first = rig.root.children[0];
       if (first) {
@@ -1152,11 +1156,17 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         const rest = rig.rest ?? body.rest;
         first.position.y = rest + lift * (monster ? rest / body.rest : 1);
         first.position.z = forward;
+        first.position.x = beside;
         first.rotation.x =
           (pose.turns[first.name]?.[0] ?? 0) * (Math.abs(tip) > 0.05 ? 0 : 1) - tip;
       }
       root.position.set(x, (state.high ?? 0) / WORLD_HEX, z);
-      const lies = fall ? layAcross(fall.how, angle, CAMERA_AWAY) * laid(fall.how, fall.t) : 0;
+      const across = !fall
+        ? 0
+        : monster
+          ? layAcross(fall.how, angle, CAMERA_AWAY)
+          : backAcross(angle, CAMERA_AWAY);
+      const lies = fall ? across * laid(fall.how, fall.t) : 0;
       roll += (lies - roll) * (fresh || fall ? 1 : Math.min(1, seconds * 8));
       root.rotation.y = Math.PI / 2 - angle - roll;
       reachForIt();
@@ -1182,7 +1192,8 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         fingers[side] += (want - fingers[side]) * (fresh ? 1 : Math.min(1, seconds * 6));
       }
       rig.open?.(fingers.R, fingers.L);
-      const striking = gesture?.kind === "strike" || gesture?.kind === "cast";
+      const striking =
+        gesture?.kind === "strike" || gesture?.kind === "cast" || gesture?.kind === "shout";
       if (state.windup || striking) feel("effort", MOOD_SECONDS.effort);
       moodLeft -= seconds;
       if (moodLeft <= 0) mood = state.mood ?? null;
@@ -1242,13 +1253,13 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     play(kind, seconds, nth) {
       // A blow is not cut short by the flinch of the one received meanwhile.
       if (gesture && gesture.kind === "strike" && kind === "hit" && gesture.t < 0.6) return;
-      if (kind === "strike" || kind === "cast") {
+      if (kind === "strike" || kind === "cast" || kind === "shout") {
         // One blow after another comes from the other side.
         if (nth !== undefined) beat = nth;
         else if (!winding) beat = time - struckAt < CHAIN ? beat + 1 : 0;
         struckAt = time + (seconds ?? 0);
-        if (last) Object.assign(begun, last);
       }
+      if (last) Object.assign(begun, last);
       gesture = { kind, t: 0, seconds: seconds ?? GESTURE_SECONDS[kind], wound: winding };
     },
 

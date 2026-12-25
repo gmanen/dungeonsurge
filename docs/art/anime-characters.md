@@ -1027,3 +1027,6 @@ What breaks a plain surface, and still tells a story, in this order: folds press
 - The rules own the place and the moment. The step is only drawn: when the blow is over the figure stands over its own place again, and a foot on the floor never slides, also when the rules push the figure along (`test/blows.test.ts`).
 - The next cut of a chain comes back from the side where the last one ended. A monster always draws back in the same way, the heaviest straight up over its head: players dodge by it.
 - The white streak (`scene/trails.ts`) is laid along the way the blade really took. It is at its full width only where the blow lands, so check its reach against the move's when a weapon or a blow changes.
+- Whoever is struck gives way with the whole body: the hips go first, the foot on that side steps after them, the arms are late (`reelWith`). Not while they draw back for a blow of their own, which others have to see coming.
+- Nobody falls like a plank. The knees give first (`giveWay`), then the back goes down. People lie across the view: with the feet to the camera the player looks up a robe and sees no face (`backAcross`).
+- An archer stands side on, the weight on the back leg until the arrow leaves. A war cry is a breath drawn in, then the chest out and both arms wide.

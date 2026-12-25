@@ -8,7 +8,7 @@
  * swings forward, a positive one back; for the right side a negative z lifts
  * outwards, for the left a positive one.
  */
-import { momentOf, strikeWith, wholeBody } from "./blows.ts";
+import { GIVES, giveWay, momentOf, reelWith, shootWith, strikeWith, wholeBody } from "./blows.ts";
 import type { StrikeStyle } from "./models/gear.ts";
 import { FRAME, idlePose, practice, type Activity, type Busy, type Frame } from "./idles.ts";
 import { SPIDER_SPLAY } from "./models/beasts.ts";
@@ -21,6 +21,8 @@ export interface Pose {
   /** The whole figure moved: up, forwards (scene units), and tipped over backwards (radians). */
   lift: number;
   forward: number;
+  /** And to its left. */
+  aside?: number;
   tip: number;
   /** How far a blow has the feet: they stand where it put them (`blows.ts`). */
   plants?: number;
@@ -34,6 +36,7 @@ export interface Pose {
 export type Gesture =
   | "strike"
   | "cast"
+  | "shout"
   | "hit"
   | "block"
   | "dodge"
@@ -114,6 +117,8 @@ export interface Motion {
   since?: number;
   /** Its lengths, where they are not those of the people built in code. */
   frame?: Frame;
+  /** It shoots from a crouch. */
+  crouches?: boolean;
   /** What it holds: it shapes the guard. */
   hold: { style: StrikeStyle; both: boolean; shield: boolean; orb?: boolean };
 }
@@ -140,6 +145,15 @@ export function layAcross(how: Fall, angle: number, away: number): number {
   // On its side it lies square to where it faces: it has to face to or from the camera.
   const off = Math.atan(Math.tan(angle - away));
   return -Math.sign(off) * Math.max(0, Math.abs(off) - ASLANT);
+}
+
+/**
+ * The same for people, who all fall on their backs: their feet do not point at the camera, or the
+ * player looks up a coat or a robe and sees no face.
+ */
+export function backAcross(angle: number, away: number): number {
+  const off = Math.atan(Math.tan(angle - away));
+  return (off < 0 ? -1 : 1) * Math.max(0, Math.PI / 2 - ASLANT - Math.abs(off));
 }
 
 /** How much of that turn is done, `t` seconds after it was struck down. */
@@ -256,6 +270,10 @@ export function poseHumanoid(m: Motion): Pose {
   const breath = Math.sin(m.time * 1.9);
   const { hold } = m;
 
+  if (m.down && m.fall && m.fall.t < GIVES) {
+    giveWay(p, m);
+    return p;
+  }
   if (m.down) {
     // Flat on the back, one arm flung out, legs together (a coat or a robe keeps them covered).
     Object.assign(t, {
@@ -279,7 +297,8 @@ export function poseHumanoid(m: Motion): Pose {
     if (hold.style === "shoot") (t.handL as Turn)[2] = Math.PI / 2;
     p.tip = Math.PI / 2;
     p.lift = -0.74;
-    p.rate = 7;
+    // The legs are gone: from there it goes fast.
+    p.rate = m.fall ? falling(m.fall.t - GIVES + 0.12) : 7;
     return p;
   }
 
@@ -437,8 +456,7 @@ const reach = (thigh: number, shin: number): number =>
  */
 export function poseStooped(m: Motion, crouches = false): Pose {
   if (m.down && m.fall && m.fall.how !== "back") return fallen(m, m.fall);
-  const p = poseHumanoid(m);
-  if (m.down && m.fall) p.rate = falling(m.fall.t);
+  const p = poseHumanoid(crouches ? { ...m, crouches } : m);
   if (m.down || m.asleep) return p;
   const t = p.turns;
   const rise = m.windup ? Math.min(1, drawnBack(m.windup.t)) : 0;
@@ -695,6 +713,7 @@ function windUp(p: Pose, style: StrikeStyle | "cast", k: number, m: Motion): voi
       to("armR", [-1.45, 0, -0.75 * k]);
       to("foreR", [-1.5 - 0.7 * k + tremble, 0, 0.5]);
       aimHand(p, "L", lerp(0.35, Math.PI / 2, k));
+      if (!m.crouches) shootWith(p, m, Math.min(1, k), 0);
       break;
   }
 }
@@ -707,8 +726,8 @@ function play(p: Pose, m: Motion): void {
   if (!g) return;
   const t = p.turns;
   const { kind, style } = g;
-  const how = kind === "cast" ? "cast" : style;
-  if (kind === "cast" || (kind === "strike" && wholeBody(how))) {
+  const how = kind === "cast" || kind === "shout" ? kind : style;
+  if (kind === "cast" || kind === "shout" || (kind === "strike" && wholeBody(how))) {
     const moment = momentOf(g.t, g.seconds ?? 0.55, g.wound ?? true);
     p.rate = moment.left > 0.98 ? 45 : 18;
     strikeWith(p, m, how, moment);
@@ -731,6 +750,7 @@ function play(p: Pose, m: Motion): void {
     to("armR", [-1.25, 0, lerp(-0.75, -1.35, swing)]);
     to("foreR", [lerp(-2.2, -0.8, swing), 0, 0]);
     aimHand(p, "L", lerp(Math.PI / 2, 0.35, back));
+    if (!m.crouches) shootWith(p, m, k, swing);
     return;
   }
   const k = arc(g.t);
@@ -738,7 +758,10 @@ function play(p: Pose, m: Motion): void {
     case "hit": {
       p.rate = 30;
       // Away from the blow: over backwards, forwards or to the other side; the head follows late.
-      const { ahead, left, hard } = blowOf(m);
+      const from = blowOf(m);
+      const { ahead, left, hard } = from;
+      // It comes all at once, and is slow to go.
+      const k = ease(Math.min(1, g.t / 0.25)) * (1 - ease(Math.max(0, (g.t - 0.4) / 0.6)));
       const j = k * hard;
       const [x, y, z] = t.chest ?? [0, 0, 0];
       t.chest = [
@@ -747,8 +770,9 @@ function play(p: Pose, m: Motion): void {
         z * (1 - k) + 0.38 * left * j,
       ];
       t.head = [-0.4 * ahead * j, 0.2 * left * j, (0.12 * Math.abs(ahead) - 0.35 * left) * j];
-      t.hips = [t.hips?.[0] ?? 0, t.hips?.[1] ?? 0, (t.hips?.[2] ?? 0) + 0.12 * left * j];
-      p.forward = -0.16 * ahead * j;
+      // Whoever draws back for a blow keeps to it: others have to see it coming.
+      if (!m.windup) reelWith(p, m, k, from);
+      else p.forward -= 0.1 * ahead * j;
       break;
     }
     case "block":
