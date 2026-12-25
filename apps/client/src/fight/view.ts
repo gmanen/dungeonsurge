@@ -282,6 +282,9 @@ export function createFightView(options: FightViewOptions): FightView {
       if (shape.type === "arc" && friendly && !blunt)
         renderer.sweep({ ...from, angle: body.angle }, shape.reach * UNIT, shape.degrees, style);
       if (blunt) for (const id of e.hit) renderer.star(id, style);
+      // Magic that is struck with the weapon lands like a bolt of its kind, small: they stand close together.
+      if (shape.type === "arc" && move.magic && move.power > 0)
+        for (const id of e.hit) renderer.land(id, from, move.look, quiet ? 0.55 : 0.68);
     }
     if (move.side === "allies") {
       // What steadies the arm rather than the body (a war cry) has no light of its own.

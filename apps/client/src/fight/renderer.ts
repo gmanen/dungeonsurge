@@ -166,6 +166,8 @@ export interface FightRenderer {
   streak(by: UnitId, degrees: number, style: BlowStyle): void;
   /** A blade of magic sweeps round `at`, `reach` (world pixels) far. */
   sweep(at: Placed, reach: number, degrees: number, style: BlowStyle): void;
+  /** Magic of this kind lands on somebody, `from` there. */
+  land(on: UnitId, from: Point, look: string | undefined, size: number): void;
   /** A blow lands on somebody. */
   star(on: UnitId, style: BlowStyle): void;
   /** Whoever casts a long spell was struck. */
@@ -796,6 +798,14 @@ export async function createFightRenderer(content: Content): Promise<FightRender
       const spot = [at.x / size, at.y / size] as const;
       const half = (degrees * Math.PI) / 360;
       stage.spells.sweep(spot, at.angle, reach / size, half, { tones, ...style });
+    },
+    land(on, from, look, bulk) {
+      const at = chestOf(on);
+      if (!at) return;
+      const content_ = model?.content ?? content;
+      const way: Place = [at[0] - from.x / size, 0, at[2] - from.y / size];
+      const { shape } = lookOf(content_, look);
+      stage.spells.land(at, way, bulk, { shape, tones: tonesOf(content_, look) });
     },
     star(on, { look, ...style }) {
       const at = chestOf(on);

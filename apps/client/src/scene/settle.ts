@@ -53,7 +53,9 @@ export function dropTo(along: number, up: number, floor: number): number | null 
 
 /** The skin of a figure as it is drawn at this moment, a few points for each bone, in that bone's own space. */
 export function skinOf(root: Object3D, bones: ReadonlyMap<string, Object3D>) {
-  root.updateWorldMatrix(true, true);
+  root.updateWorldMatrix(true, false);
+  // Not `updateWorldMatrix`: skins take note of where they are only in this one.
+  root.updateMatrixWorld(true);
   const joints = BONES.flatMap((name) => {
     const b = bones.get(name);
     return b ? [{ name, b, at: b.getWorldPosition(new Vector3()) }] : [];
