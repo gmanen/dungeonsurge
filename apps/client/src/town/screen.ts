@@ -12,6 +12,7 @@ import { memberKey } from "../run/keys.ts";
 import { characterFigure } from "../scene/appearance.ts";
 import { WORLD_HEX } from "../scene/iso.ts";
 import { sceneToTown, townToScene, type TownModels, type TownPlace } from "../scene/town.ts";
+import { standStill, type Bystander } from "../scene/bystander.ts";
 import { folkFigure, gatherFolk, moveFolk, peopled } from "./folk.ts";
 import { atDoor, before, clear, heightAt, seenAt, walk, type Spot, type Walker } from "./walk.ts";
 
@@ -38,6 +39,8 @@ export interface TownScreenOptions {
   onBack(): void;
 }
 
+/** Seconds until somebody who came into view has settled. */
+const SETTLED = 2.5;
 const LONGEST = 0.1;
 /** The view is a little ahead of the party: houses show their fronts to it. */
 const ahead = ([right, away]: Spot): Spot => [right, away + 2.4];
@@ -60,6 +63,10 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     }));
   let party = gather(town.start);
   let folk = gatherFolk(town);
+  /** Those who stand have been made still, once hair and arms had come to rest. */
+  const still = new Map<string, Bystander>();
+  const shown = new Map<string, number>();
+  let time = 0;
   const point = (at: Spot): { x: number; y: number } => {
     const [x, z] = townToScene(at);
     return { x: x * WORLD_HEX, y: z * WORLD_HEX };
@@ -154,7 +161,12 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     const seconds = Math.min(deltaMs / 1000, LONGEST);
     const pressed = walkDirection(held);
     // On screen y goes down; in the plan it goes away.
-    folk = moveFolk(town, folk, party, seconds);
+    // On the weakest machines nobody strolls.
+    if (stage.lively)
+      folk = moveFolk(town, folk, party, seconds).map((who, i) =>
+        still.has(who.id) ? folk[i]! : who,
+      );
+    time += seconds;
     party = walk(
       peopled(town, folk),
       built,
@@ -186,12 +198,19 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     const view = host.getBoundingClientRect();
     // Whoever is well out of view costs nothing. Shadows are long.
     const room = 4 * WORLD_HEX * camera.zoom;
+    let busy = false;
     folk.forEach((who, i) => {
+      const stands = still.get(who.id);
+      if (stands) return stands.breathe(time);
       const { x: px, y: py } = renderer.pagePoint(point(who.at));
-      if (px < view.left - room || px > view.right + room) return;
-      if (py < view.top - room || py > view.bottom + room) return;
+      const outside =
+        px < view.left - room ||
+        px > view.right + room ||
+        py < view.top - room ||
+        py > view.bottom + room;
+      if (outside) return void shown.delete(who.id);
       const [x, z] = townToScene(who.facing);
-      stage.figure(`folk:${who.id}`, dwellers[i]!, {
+      const figure = stage.figure(`folk:${who.id}`, dwellers[i]!, {
         ...point(who.at),
         angle: Math.atan2(z, x),
         guard: false,
@@ -199,6 +218,13 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
         down: false,
         doing: town.folk[i]?.doing ?? null,
       });
+      if (!figure.loaded || (town.folk[i]?.way && stage.lively)) return;
+      const since = (shown.get(who.id) ?? 0) + deltaMs / 1000;
+      shown.set(who.id, since);
+      // One a frame: it takes a moment.
+      if (since < SETTLED || busy) return;
+      busy = true;
+      still.set(who.id, standStill(figure.root));
     });
     place?.show(
       party.map(({ at }) => {
@@ -245,6 +271,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
+      for (const who of still.values()) who.dispose();
       place?.dispose();
       element.remove();
     },

@@ -639,14 +639,14 @@
       "doing": "fold-arms",
       "hair": "spiky",
       "face": "stern",
-      "wears": "leather",
+      "wears": "cloth",
       "colors": {
         "skin": "#c98e64",
         "hair": "#3a2a22",
         "eyes": "#6a5030",
-        "main": "#a84a34",
-        "trim": "#d9b26a",
-        "legs": "#6a5648",
+        "main": "#7c5a48",
+        "trim": "#d08a3c",
+        "legs": "#564a4a",
         "boots": "#5f4433"
       }
     },
@@ -690,12 +690,12 @@
       "turn": -120,
       "hair": "ponytail",
       "face": "bright",
-      "wears": "plain",
+      "wears": "cloth",
       "colors": {
         "skin": "#e8b48c",
         "hair": "#5c3a22",
         "eyes": "#8a5a2a",
-        "main": "#c86a4a",
+        "main": "#cf7a50",
         "trim": "#f6ead0",
         "legs": "#5f7a9a",
         "boots": "#5f4433"
@@ -759,14 +759,14 @@
       "doing": "fold-arms",
       "hair": "spiky",
       "face": "bright",
-      "wears": "plain",
+      "wears": "cloth",
       "colors": {
         "skin": "#f0c49c",
         "hair": "#8a5a34",
         "eyes": "#6a5030",
-        "main": "#a84a3c",
+        "main": "#b04c3c",
         "trim": "#f3e6cc",
-        "legs": "#9a5a3c",
+        "legs": "#7a5a44",
         "boots": "#5f4433"
       }
     },
@@ -786,7 +786,7 @@
         "legs": "#5a5668",
         "boots": "#5f4433"
       },
-      "doing": "stretch"
+      "doing": "fold-arms"
     },
     {
       "id": "porter",
