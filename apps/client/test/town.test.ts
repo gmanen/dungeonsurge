@@ -28,7 +28,7 @@ import {
   type Spot,
   type Walker,
 } from "../src/town/walk.ts";
-import { route } from "../src/town/way.ts";
+import { Ground, route } from "../src/town/way.ts";
 
 const plan = loadTown();
 const built = new Set(["smithy", "entrance", "gatehouse"]);
@@ -216,6 +216,7 @@ describe("walking in the city of guilds", () => {
       .map((b) => b.id)
       .concat(city.background.map((b) => b.model)),
   );
+  const ground = new Ground(city, all);
   const settle = (at: Spot): Spot => {
     for (let i = 0; i < 12; i++) at = clear(city, all, at);
     return at;
@@ -317,7 +318,7 @@ describe("walking in the city of guilds", () => {
         let party = gather(city, all, by(-3, 5.5 * side), 4);
         const goal = settle(by(4, 5.5 * side));
         expect(parted(party[0]!.at, goal)).toBe(true);
-        let way = route(city, all, party[0]!.at, goal);
+        let way = route(ground, party[0]!.at, goal);
         expect(way.length).toBeGreaterThan(1);
         expect(way.at(-1)).toEqual(goal);
         for (let t = 0; t < 14; t += 1 / 30) {
@@ -332,9 +333,57 @@ describe("walking in the city of guilds", () => {
         }
       }
   });
-  it("where no way leads, one goes as near as one can", () => {
-    const way = route(city, all, city.start, [0, 40]);
-    expect(way.at(-1)![1]).toBeLessThan(0);
+  it("what the map says is free is what the whole town says", () => {
+    ground.work();
+    for (let square = 0; square < ground.squares; square += 7) {
+      const at = ground.middle(square);
+      const free = clear(city, all, at);
+      const is = Math.hypot(free[0] - at[0], free[1] - at[1]) < 0.05;
+      expect(ground.area(square) > 0, at.join()).toBe(is);
+    }
+  });
+  it("a tap anywhere leads somewhere one gets to, and there if one can", () => {
+    let there = 0;
+    let shut = 0;
+    for (let x = -88; x <= 88; x += 11)
+      for (let y = -88; y <= -2; y += 9.5) {
+        const goal = settle([x, y]);
+        let way = route(ground, city.start, goal);
+        const end = way.at(-1)!;
+        if (Math.hypot(end[0] - goal[0], end[1] - goal[1]) < 0.01) there++;
+        else shut++;
+        let one: Walker[] = [{ at: city.start, facing: [0, 1] }];
+        for (let t = 0; t < 60 && way[0]; t += 1 / 20) {
+          one = walk(city, all, one, null, way[0], 1 / 20);
+          const [u, v] = one[0]!.at;
+          if (Math.hypot(way[0][0] - u, way[0][1] - v) < (way.length > 1 ? 0.4 : 0.15))
+            way = way.slice(1);
+        }
+        expect(way, `to ${goal.join()}`).toEqual([]);
+      }
+    expect(there).toBeGreaterThan(100);
+    // The meadow behind the walls: no gate leads there.
+    expect(shut).toBeGreaterThan(0);
+  });
+  it("in the town of today a tap on the dungeon's door leads down the stair", () => {
+    const town = loadTown();
+    const its = new Set([...town.buildings, ...town.stalls].map((b) => b.id));
+    for (const model of ["entrance", "gatehouse"] as const) {
+      const plan = { ...town, entrance: { ...town.entrance, model } };
+      const door: Spot = [plan.entrance.at[0], plan.entrance.at[1] + 3.2];
+      for (const from of [town.start, [-9, 3], [9, 3]] as Spot[]) {
+        const start = clear(plan, its, from);
+        let way = route(new Ground(plan, its), start, door);
+        let one: Walker[] = [{ at: start, facing: [0, 1] }];
+        for (let t = 0; t < 30 && way[0]; t += 1 / 30) {
+          one = walk(plan, its, one, null, way[0], 1 / 30);
+          const [u, v] = one[0]!.at;
+          if (Math.hypot(way[0][0] - u, way[0][1] - v) < (way.length > 1 ? 0.4 : 0.15))
+            way = way.slice(1);
+        }
+        expect(atDoor(plan, one[0]!.at), `${model} from ${from.join()}`).toBe(true);
+      }
+    }
   });
   it("its people and the party's first place have room", () => {
     for (const { id, at } of [...city.folk, { id: "start", at: city.start }]) {
