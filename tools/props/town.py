@@ -1909,17 +1909,18 @@ def air(pieces, reach=1.3, rays=40):
     return pieces
 
 
-def main():
+def main(things, file, steps=STEPS):
     asked = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     done = {}
-    for name in asked or THINGS:
+    for name in asked or things:
         began = time.time()
-        done[name] = air(THINGS[name]())
+        done[name] = air(things[name]())
         print(f"{name}: {time.time() - began:.1f} s", flush=True)
-    path = OUT / ("town-try.glb" if asked else "town.glb")
-    for name, triangles in pack.write(path, done, STEPS).items():
+    path = OUT / (f"{file}-try.glb" if asked else f"{file}.glb")
+    for name, triangles in pack.write(path, done, steps).items():
         print(f"{name}: {triangles} triangles")
     print(f"{path.name}: {path.stat().st_size / 1e6:.2f} MB")
 
 
-main()
+if __name__ == "__main__":
+    main(THINGS, "town")

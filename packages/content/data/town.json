@@ -1,11 +1,14 @@
 {
   "id": "town",
   "name": "The town",
+  "files": ["town"],
   "entrance": {
     "model": "gatehouse",
     "at": [0, 0],
     "radius": 5.2
   },
+  "edge": { "side": 22.5, "far": 14.2, "near": -19.8 },
+  "air": { "from": 19, "to": 36 },
   "start": [0, -9.5],
   "buildings": [
     {
@@ -550,6 +553,7 @@
       "turn": 0
     }
   ],
+  "lawns": [],
   "props": [
     {
       "model": "well",

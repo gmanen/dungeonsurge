@@ -7,7 +7,7 @@ import type { CharacterBuild, Content, Town } from "@dungeonsurge/content";
 import { h, replace } from "../dom.ts";
 import { ANY_WALK_KEYS, askWalkKeys, isWalkKey, walkDirection } from "../fight/input.ts";
 import type { FightRenderer } from "../fight/renderer.ts";
-import { followCamera, ZOOM_START, zoomCamera, type Camera } from "../run/camera.ts";
+import { clampZoom, followCamera, ZOOM_START, zoomCamera, type Camera } from "../run/camera.ts";
 import { memberKey } from "../run/keys.ts";
 import { characterFigure } from "../scene/appearance.ts";
 import { WORLD_HEX } from "../scene/iso.ts";
@@ -42,8 +42,15 @@ export interface TownScreenOptions {
 /** Seconds until somebody who came into view has settled. */
 const SETTLED = 2.5;
 const LONGEST = 0.1;
-/** The view is a little ahead of the party: houses show their fronts to it. */
-const ahead = ([right, away]: Spot): Spot => [right, away + 2.4];
+/** The view is a little ahead of the party: houses show their fronts to it. Before the mountain it looks up. */
+const ahead = (town: Town, [right, away]: Spot): Spot => {
+  const [x, y] = town.entrance.at;
+  const near = Math.max(0, 1 - Math.hypot(right - x, away - y) / LOOKS_UP.from);
+  return [right, away + 2.4 + (town.entrance.model === "cliff" ? LOOKS_UP.by * near : 0)];
+};
+const LOOKS_UP = { from: 22, by: 5 };
+/** How much of the town is seen at first, in pixels of the page at a zoom of 1: from the square to the door. */
+const FIRST_SIGHT = 900;
 
 export function openTownScreen(options: TownScreenOptions): TownScreen {
   const { content, renderer, models } = options;
@@ -71,8 +78,14 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     const [x, z] = townToScene(at);
     return { x: x * WORLD_HEX, y: z * WORLD_HEX };
   };
-  let camera: Camera = { ...point(ahead(town.start)), zoom: ZOOM_START };
+  let camera: Camera = { ...point(ahead(town, town.start)), zoom: ZOOM_START };
   let goal: Spot | null = null;
+  /** The fingers on the ground: one walks, two draw the view nearer or farther. */
+  const fingers = new Map<number, readonly [number, number]>();
+  const apart = (): number => {
+    const [a, b] = [...fingers.values()];
+    return a && b ? Math.hypot(a[0] - b[0], a[1] - b[1]) : 0;
+  };
   const held = new Set<string>();
 
   const host = h("div", { class: "world-host arena-host" });
@@ -112,6 +125,8 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
   );
   replace(options.root, element);
   renderer.mount(host);
+  // A phone's view is low: from as near as on a desk one would see paving and nothing else.
+  camera.zoom = clampZoom(Math.min(ZOOM_START, host.getBoundingClientRect().height / FIRST_SIGHT));
 
   let place: TownPlace | null = null;
   function setLight(next: string): void {
@@ -130,7 +145,9 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     ...dwellers,
   ]);
   void askWalkKeys().then((keys) => {
-    hint.textContent = `${keys || ANY_WALK_KEYS} or a click to walk · mouse wheel to zoom`;
+    hint.textContent = matchMedia("(pointer: coarse)").matches
+      ? "Tap to walk · two fingers to zoom"
+      : `${keys || ANY_WALK_KEYS} or a click to walk · mouse wheel to zoom`;
   });
 
   function onKeyDown(e: KeyboardEvent): void {
@@ -143,9 +160,18 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
   const onBlur = (): void => held.clear();
   function onPointerDown(e: PointerEvent): void {
     if (e.button !== 0) return;
+    if (e.pointerType === "touch") fingers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (fingers.size > 1) return void (goal = null);
     const at = renderer.groundAt(e.clientX, e.clientY);
     goal = clear(town, built, seenAt(town, sceneToTown(at.x / WORLD_HEX, at.y / WORLD_HEX)));
   }
+  function onPointerMove(e: PointerEvent): void {
+    if (!fingers.has(e.pointerId)) return;
+    const was = apart();
+    fingers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (was > 0) camera = { ...camera, zoom: clampZoom((camera.zoom * apart()) / was) };
+  }
+  const onPointerEnd = (e: PointerEvent): void => void fingers.delete(e.pointerId);
   function onWheel(e: WheelEvent): void {
     e.preventDefault();
     camera = zoomCamera(camera, e.deltaY);
@@ -154,6 +180,9 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
   window.addEventListener("keyup", onKeyUp);
   window.addEventListener("blur", onBlur);
   host.addEventListener("pointerdown", onPointerDown);
+  window.addEventListener("pointermove", onPointerMove);
+  window.addEventListener("pointerup", onPointerEnd);
+  window.addEventListener("pointercancel", onPointerEnd);
   host.addEventListener("wheel", onWheel, { passive: false });
 
   const specs = options.party.map((build) => characterFigure(content, build));
@@ -178,7 +207,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     const first = party[0];
     if (first) {
       if (goal && Math.hypot(goal[0] - first.at[0], goal[1] - first.at[1]) < 0.1) goal = null;
-      camera = followCamera(camera, point(ahead(first.at)), deltaMs / 1000);
+      camera = followCamera(camera, point(ahead(town, first.at)), deltaMs / 1000);
       near.textContent = before(town, built, first.at)?.name ?? "";
       down.hidden = !atDoor(town, first.at);
     }
@@ -261,7 +290,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     stand(at) {
       party = gather(at);
       goal = null;
-      camera = { ...camera, ...point(ahead(at)) };
+      camera = { ...camera, ...point(ahead(town, at)) };
     },
     zoom(zoom) {
       camera = { ...camera, zoom };
@@ -271,6 +300,9 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerEnd);
+      window.removeEventListener("pointercancel", onPointerEnd);
       for (const who of still.values()) who.dispose();
       place?.dispose();
       element.remove();
