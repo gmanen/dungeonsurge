@@ -213,9 +213,9 @@ async function shot(page, name) {
 }
 
 /** Waits until `predicate` (run in the page with `arg`) is true; fails with `message`. */
-async function until(page, predicate, arg, message) {
+async function until(page, predicate, arg, message, timeout = 5000) {
   try {
-    await page.waitForFunction(predicate, arg, { timeout: 5000 });
+    await page.waitForFunction(predicate, arg, { timeout });
   } catch {
     throw new Error(message);
   }
@@ -1348,6 +1348,9 @@ async function feedback(page, origin) {
 
 /** Pass 9: the city, from the setup screen to the dungeon's door. */
 async function city(page, origin) {
+  // Without a graphics card a frame of a whole city takes a second, and the page has no time left to answer. A smaller
+  // window has fewer points to draw.
+  await page.setViewportSize({ width: 640, height: 400 });
   await page.goto(`${origin}/`);
   await expectSetup(page);
   const enter = async () => {
@@ -1375,7 +1378,7 @@ async function city(page, origin) {
   );
   step("a dungeon run through the door");
 
-  // The city that will take its place: straight on from the square to the door in the cliff.
+  // The city that will take its place: straight on to the door in the cliff.
   await page.goto(`${origin}/`);
   await expectSetup(page);
   await page.click("#city");
@@ -1384,8 +1387,25 @@ async function city(page, origin) {
     !(await page.isVisible('[data-town="dungeon"]')),
     "the way in is offered far from the door",
   );
+  // The last steps are enough. First everything has to come, then they walk: two waits, so that a failure says which.
+  const from = -7;
+  await page.evaluate((v) => window.__ds.town.stand([0, v]), from);
   await page.keyboard.down("ArrowUp");
-  await page.waitForSelector('[data-town="dungeon"]', { state: "visible", timeout: 4 * TIMEOUT });
+  await until(
+    page,
+    (v) => window.__ds.town.at[1] > v,
+    from,
+    "nobody set out in the new city: it is still loading",
+    3 * TIMEOUT,
+  );
+  step("the new city has loaded, and the party sets out");
+  await until(
+    page,
+    () => !document.querySelector('[data-town="dungeon"]').hidden,
+    null,
+    "the party did not get to the door in the cliff",
+    2 * TIMEOUT,
+  );
   await page.keyboard.up("ArrowUp");
   await shot(page, "new-city-door");
   step("the new city, up to the door in the cliff");
