@@ -75,6 +75,8 @@ export interface HeldModel {
   style?: StrikeStyle;
   /** It hangs in the air over the open hand. */
   floats?: boolean;
+  /** Its end at the belt glows: no hand rests on it. */
+  shines?: boolean;
   /** Where it goes while exploring. */
   stow: "belt" | "back";
   build(p: PropBuilder, trim: string): void;
@@ -738,6 +740,7 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
     hand: "right",
     style: "magic",
     stow: "belt",
+    shines: true,
     sheath: loop(0.06, 0.024),
     build: wand,
   },
