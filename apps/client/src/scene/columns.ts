@@ -77,8 +77,17 @@ export function columnsOf(geometry: BufferGeometry): Columns {
   return all;
 }
 
-/** Whether a line from `at` along `way` (upwards) meets a column, counting only what is higher than `above`. */
-export function meets(shape: Columns, at: Vector3, way: Vector3, above = -Infinity): boolean {
+/**
+ * How far along `way` (upwards) a line from `at` meets a column, counting only what is higher
+ * than `above`: the first it comes to, or the `last`. -1: none.
+ */
+export function meets(
+  shape: Columns,
+  at: Vector3,
+  way: Vector3,
+  above = -Infinity,
+  last = false,
+): number {
   // The stretch of the line that is over the grid, and no higher than the shape.
   let near = Math.max(0, (above - at.y) / way.y);
   let far = (shape.high - at.y) / way.y;
@@ -87,7 +96,7 @@ export function meets(shape: Columns, at: Vector3, way: Vector3, above = -Infini
     [at.z, way.z, shape.z, shape.nz * WIDE],
   ] as const) {
     if (Math.abs(d) < 1e-6) {
-      if (p < low || p > low + wide) return false;
+      if (p < low || p > low + wide) return -1;
       continue;
     }
     const [a, b] = [(low - p) / d, (low + wide - p) / d];
@@ -95,6 +104,7 @@ export function meets(shape: Columns, at: Vector3, way: Vector3, above = -Infini
     far = Math.min(far, Math.max(a, b));
   }
   const step = (WIDE * 0.5) / Math.max(1e-6, Math.hypot(way.x, way.z));
+  let met = -1;
   for (let t = near; t <= far; t += step) {
     const i = Math.floor((at.x + way.x * t - shape.x) / WIDE);
     const j = Math.floor((at.z + way.z * t - shape.z) / WIDE);
@@ -102,9 +112,11 @@ export function meets(shape: Columns, at: Vector3, way: Vector3, above = -Infini
     const y = at.y + way.y * t;
     const k = j * shape.nx + i;
     // The line climbs on within the column.
-    if (y <= shape.to[k]! && y + way.y * step >= shape.from[k]!) return true;
+    if (y > shape.to[k]! || y + way.y * step < shape.from[k]!) continue;
+    met = t;
+    if (!last) break;
   }
-  return false;
+  return met;
 }
 
 /** The columns of things that never move, from where they stand now. */
@@ -130,13 +142,27 @@ export class Blinds {
 
   /** Whether one of them, higher than `above`, stands before `at` when looked at from along `way`. */
   hide(at: Vector3, way: Vector3, above?: number): boolean {
-    return this.places.some(({ shape, inward }) =>
-      meets(
-        shape,
-        this.at.copy(at).applyMatrix4(inward),
-        this.way.copy(way).transformDirection(inward),
-        above,
-      ),
+    return this.places.some((place) => this.meet(place, at, way, above) >= 0);
+  }
+
+  /** How far along `way` the last of them is that a line from `at` meets. -1: none. */
+  last(at: Vector3, way: Vector3): number {
+    return Math.max(-1, ...this.places.map((place) => this.meet(place, at, way, undefined, true)));
+  }
+
+  private meet(
+    { shape, inward }: { shape: Columns; inward: Matrix4 },
+    at: Vector3,
+    way: Vector3,
+    above?: number,
+    last?: boolean,
+  ): number {
+    return meets(
+      shape,
+      this.at.copy(at).applyMatrix4(inward),
+      this.way.copy(way).transformDirection(inward),
+      above,
+      last,
     );
   }
 }

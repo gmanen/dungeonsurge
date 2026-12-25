@@ -510,6 +510,9 @@ and a plan has the same fields. What is new:
   way. A companion who cannot see the one ahead goes where that one passed. Which squares of the
   ground are free is found out once, a little in every frame after the city opens (`Ground`), and a tap only reads
   that. Where no way leads, one goes to the nearest place there is a way to.
+- **A tap on a building leads to its door** (`scene/fronts.ts`), wherever on its front or roof it lands: the ground
+  under the finger lies far behind a high house. A building whose door or counter is not in the middle of its front
+  gets a line in `DOORS` (`town/walk.ts`).
 - **What is far from the picture is not drawn**: houses of a kind are drawn together only where they stand
   together (`CELL` in `scene/town.ts`).
 
