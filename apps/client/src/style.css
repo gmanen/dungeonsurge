@@ -1060,6 +1060,8 @@ button.step {
 .arena-host {
   position: absolute;
   inset: 0;
+  /* Two fingers zoom the view, not the page. */
+  touch-action: none;
 }
 
 .arena-canvas {

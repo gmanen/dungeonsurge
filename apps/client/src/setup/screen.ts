@@ -64,6 +64,8 @@ export interface SetupScreenOptions {
   onStart(model: SetupModel): void;
   /** Opens the city, for the party chosen here. */
   onTown(): void;
+  /** The city of guilds, which will take the town's place. */
+  onCity(): void;
   /** Opens the character test. */
   onWardrobe(): void;
   /** A companion from the data has been picked. */
@@ -687,21 +689,32 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
     h(
       "nav",
       { class: "setup-places" },
-      h(
-        "button",
-        {
-          title:
-            "Walk about the first corner of the city with this party, and down into the dungeon",
-          attrs: { type: "button", id: "town" },
-          on: {
-            click: (e) => {
-              // It takes a moment to come: once is enough.
-              (e.currentTarget as HTMLButtonElement).disabled = true;
-              options.onTown();
+      ...(
+        [
+          ["town", "Visit the city", "Walk about the city as it is today", options.onTown],
+          [
+            "city",
+            "New city (in progress)",
+            "Walk about the new city round the door in the cliff, while it is being built",
+            options.onCity,
+          ],
+        ] as const
+      ).map(([id, text, title, open]) =>
+        h(
+          "button",
+          {
+            title: `${title}, with this party, and into the dungeon`,
+            attrs: { type: "button", id },
+            on: {
+              click: (e) => {
+                // It takes a moment to come: once is enough.
+                (e.currentTarget as HTMLButtonElement).disabled = true;
+                open();
+              },
             },
           },
-        },
-        "Visit the city (first look)",
+          text,
+        ),
       ),
       h(
         "button",

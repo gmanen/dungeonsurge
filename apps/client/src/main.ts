@@ -144,6 +144,7 @@ async function boot(
         else void showFight();
       },
       onTown: () => void showTown(),
+      onCity: () => void showTown("", "city"),
       onWardrobe: () => showWardrobe(),
       onCompanion: introduce,
       onEditor: () => showEditor(),

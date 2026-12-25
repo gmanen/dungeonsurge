@@ -14,7 +14,7 @@
     "from": 100,
     "to": 200
   },
-  "start": [0, -19],
+  "start": [0, -12],
   "buildings": [
     {
       "id": "leatherworker",

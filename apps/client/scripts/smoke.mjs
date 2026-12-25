@@ -1374,6 +1374,21 @@ async function city(page, origin) {
     "the city is still open in the run",
   );
   step("a dungeon run through the door");
+
+  // The city that will take its place: straight on from the square to the door in the cliff.
+  await page.goto(`${origin}/`);
+  await expectSetup(page);
+  await page.click("#city");
+  await until(page, () => window.__ds.town !== null, null, "the new city did not open");
+  check(
+    !(await page.isVisible('[data-town="dungeon"]')),
+    "the way in is offered far from the door",
+  );
+  await page.keyboard.down("ArrowUp");
+  await page.waitForSelector('[data-town="dungeon"]', { state: "visible", timeout: 4 * TIMEOUT });
+  await page.keyboard.up("ArrowUp");
+  await shot(page, "new-city-door");
+  step("the new city, up to the door in the cliff");
 }
 
 async function main() {

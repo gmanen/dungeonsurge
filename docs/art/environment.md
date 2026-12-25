@@ -462,7 +462,7 @@ It is a fixed plan, not a generated one.
 
 ## The city of guilds (`packages/content/data/city.json`)
 
-Open it with `?city`. It is being built beside the town and will take its place; the same code draws both,
+Open it with "New city (in progress)" on the start screen, or `?city`. It is being built beside the town and will take its place; the same code draws both,
 and a plan has the same fields. What is new:
 
 - **The middle is the dungeon's door**, in a temple cut into a cliff (`entrance.model`: `cliff`). The city lies
