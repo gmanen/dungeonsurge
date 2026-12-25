@@ -156,7 +156,7 @@ describe("looks", () => {
       expect(issuesFor(mutate).join(" ")).toContain(text);
     const of = (d: any) => d.monsters.find((m: any) => m.figure.variants).figure;
     fires((d) => (of(d).variants[0].scale = 1.5), "scale");
-    fires((d) => (of(d).variants[0].model = "goblins:scout"), "file");
+    fires((d) => (of(d).variants[0].model = "wolves:grey"), "file");
     fires((d) => (of(d).variants[0].model = of(d).model), "twice");
     fires((d) => delete of(d).model, "file");
   });

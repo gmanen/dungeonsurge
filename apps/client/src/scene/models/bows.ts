@@ -36,13 +36,15 @@ interface Stave {
   /** How far it winds to the side, as the tree grew. */
   crook?: number;
   knots?: readonly number[];
+  /** How much thicker than most. */
+  stout?: number;
   salt: number;
 }
 
 /** Points of the stave's cut at `t` (-1 to 1 along it): `more` out from the wood, from `a` to `b` through its depth. */
 type Section = (t: number, more?: number, a?: number, b?: number) => Triple[];
 
-function section({ half, back = 0, crook = 0, knots = [], salt }: Stave): Section {
+function section({ half, back = 0, crook = 0, knots = [], stout = 1, salt }: Stave): Section {
   const depth = half * 0.42;
   const y = (t: number): number => depth * ((1 + back) * t * t - back * t ** 10);
   return (t, more = 0, a = -1, b = 1) => {
@@ -56,8 +58,8 @@ function section({ half, back = 0, crook = 0, knots = [], salt }: Stave): Sectio
       0,
     );
     const uneven = brief ? 0 : 0.0012 * lumps(t * half * 16, 0, 1, salt);
-    const w = between(0.0235, 0.0105, thin) + uneven + more;
-    const d = between(0.0195, 0.0095, thin) + uneven + more;
+    const w = between(0.0235, 0.0105, thin) * stout + uneven + more;
+    const d = between(0.0195, 0.0095, thin) * stout + uneven + more;
     const x0 =
       crook * Math.sin(t * 5.2 + salt) * (1 - t * t) - crook * Math.sin(salt) * (1 - Math.abs(t));
     const side = knot * Math.sign(Math.sin(salt * 3));
@@ -287,6 +289,92 @@ const plainBow =
     for (const m of [-1, 1]) wound(p, at, m * k, m * k * 1.22, 2, [DARK_LEATHER], 0.0075);
     wound(p, at, 0.26, 0.31, 4, [CORD], 0.0035);
   };
+
+/** Bows of the goblins and the dead: thick and rough, so that nobody takes them for a stick. */
+const roughBow =
+  (s: Stave, hold: Paint, hung?: Paint) =>
+  (p: PropBuilder): void => {
+    const at = stave(p, s);
+    tips(p, at, s.half, DARK_LEATHER);
+    const k = 0.085 / s.half;
+    wound(p, at, -k, k, 6, [hold], 0.0065);
+    for (const t of [-0.62, 0.36, 0.66]) wound(p, at, t, t + 0.05 / s.half, 3, [CORD], 0.005);
+    if (!hung) return;
+    // Rags tied on, for luck.
+    for (const [t, long] of [
+      [0.68, 0.16],
+      [-0.6, 0.12],
+    ] as const) {
+      const [x, y, z] = at(t, 0.007)[2] as Triple;
+      p.add(
+        strip(
+          [
+            [x, y, z, 0.006],
+            [x + 0.012, y - 0.006, z - long * 0.4, 0.016],
+            [x + 0.004, y - 0.002, z - long * 0.8, 0.02],
+            [x + 0.014, y - 0.004, z - long, 0.007],
+          ],
+          0.003,
+        ),
+        hung,
+      );
+    }
+  };
+
+/** A branch as it grew. */
+export const branchBow = inTwo(
+  roughBow(
+    {
+      half: 0.48,
+      sap: "#8a7a54",
+      heart: "#4c3b28",
+      crook: 0.03,
+      knots: [-0.55, -0.2, 0.45],
+      stout: 1.45,
+      salt: 4.4,
+    },
+    "#8f8468",
+    "#7a6a3a",
+  ),
+);
+/** Two horns of the same ox, tied together. */
+export const oxBow = inTwo(
+  roughBow(
+    { half: 0.48, sap: "#c2b08a", heart: "#54443a", back: 0.95, stout: 1.6, salt: 1.2 },
+    "#4d3a2c",
+  ),
+);
+/** A rib of something that was larger. */
+export const ribBow = inTwo(
+  roughBow(
+    {
+      half: 0.68,
+      sap: "#bdb39a",
+      heart: "#8d836c",
+      back: 0.45,
+      crook: 0.008,
+      stout: 1.5,
+      salt: 6.6,
+    },
+    "#352720",
+  ),
+);
+/** Black from the bog, with what is left of a banner on it. */
+export const bogBow = inTwo(
+  roughBow(
+    {
+      half: 0.68,
+      sap: "#5a4a3c",
+      heart: "#2f2722",
+      crook: 0.02,
+      knots: [-0.4, 0.28, 0.6],
+      stout: 1.4,
+      salt: 8.8,
+    },
+    "#7d745c",
+    "#7d5a2c",
+  ),
+);
 
 export const shortbow = inTwo(plainBow(0.48));
 export const longbow = inTwo(plainBow(0.68));

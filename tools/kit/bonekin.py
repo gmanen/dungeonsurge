@@ -1,18 +1,21 @@
-"""Two more skeleton warriors, so that a pack is no row of twins: other outlines on the bones of `bones.py`.
+"""Two more skeleton warriors and two more archers, so that a pack is no row of twins: other outlines on the bones of `bones.py`.
 
 The first has a pointed helmet, bare ribs and one shoulder plate. The footman is broad: a wide brim and a
-breastplate. The straggler is slight: a bare skull bound over one eye, and half a cape.
+breastplate. The straggler is slight: a bare skull bound over one eye, and half a cape. Of the archers, the
+first has a hood and a cloak to its calves, the hunter a beaked cap with a feather, and the pincushion the
+arrows of those who shot better.
 """
 
 import math
 
 import numpy as np
 
-from boneclothes import cloth, middle_of, swinging, torn_hem
+from boneclothes import closed, cloth, middle_of, quiver, swinging, torn_hem
 from bones import CLOTH, D, ELBOW, HEAD, IRON, LEATHER, LINEN, MAIN, OWN, RUST, SEAM, SOOT, STRAP, TRIM, VOID, WRIST, BRIGHT, Wear, _h, belt, jaw, on_arm, on_leg, rags, rusty, trunk, whole, wound
 from drawn import hung, pen, tone, wedge
 from mesh import curve, smooth, unit
 from outfits import weave
+from felt import felt, feather
 from solid import around, bent, cast, ragged
 
 
@@ -203,4 +206,99 @@ def straggler():
     count = len(w.part.chunks) - n
     w.part.mirror(n)
     del w.part.chunks[n : n + count]
+    return Entry(w.name, w.part, ["main", "trim", "skin"], w.bones, w.springs, both=True, kind="monster")
+
+
+# --- the hunter ------------------------------------------------------------------------------------------------
+
+
+def shoulder_cape(w):
+    q = torn_hem(closed(hung("boneclothes-mantle", (22, 97))[:, ::2]), 71, 0.07, 5, 3, ring=True)
+    p = cloth(w, q, (900, 340), MAIN, 72, 6, 0.12)
+
+    def near(p_):
+        k = 0.16 * smooth(0.18, 0.28, np.abs(p_[:, 0])) * smooth(1.51, 1.36, p_[:, 1])
+        up = 0.6 * smooth(1.45, 1.52, p_[:, 1])
+        left = p_[:, 0] > 0
+        return {"chest": (1 - k) * (1 - up), "neck": (1 - k) * up, "leftUpperArm": k * left, "rightUpperArm": k * ~left}
+
+    w.part.sheet(q, 0.011, p, near, away=middle_of(q), lining_patch=w.patch(40, 40, (0, 70)), closed=True)
+
+
+def hunter():
+    from pack import Entry
+
+    w = small(Wear("outfit:hunter"))
+    # A beak before, turned up behind.
+    ahead = lambda a: smooth(-0.1, 1.0, np.cos(a))
+    felt(w, _h(0, 0.140, -0.016), 0.116, 0.146, 0.135, lambda a: 0.045 + 0.150 * ahead(a) ** 2, lambda a: 0.075 * (1 - ahead(a)) - 0.02 * ahead(a), TRIM, SOOT, seed=81)
+    feather(w, _h(0.120, 0.165, 0.030), [(0.030, 0.10, -0.06), (0.045, 0.20, -0.18), (0.030, 0.23, -0.34)], 0.036, "#a8a08a")
+    shoulder_cape(w)
+    quiver(w, 0.045)
+    rags(w, TRIM, [(-20, 50, 0.26), (36, 50, 0.38), (92, 52, 0.30), (150, 50, 0.36), (206, 50, 0.30), (262, 52, 0.40), (310, 46, 0.24)], seed=83, flare=0.06)
+    belt(w)
+    m = w.part.mark()
+    wound(w, [(0.107, 0.36, 0.0), (0.107, 0.22, -0.002), (0.105, 0.105, -0.008)], [0.048, 0.044, 0.041], 6, on_leg, LEATHER, 0.7)
+    wound(w, [ELBOW + [0.09, 0, 0], ELBOW + [0.18, 0, 0], WRIST - [0.012, 0, 0]], [0.046, 0.043, 0.040], 5, on_arm, LEATHER, 0.6)
+    w.part.mirror(m)
+    return Entry(w.name, w.part, ["main", "trim", "skin"], w.bones, w.springs, both=True, kind="monster")
+
+
+# --- the pincushion ----------------------------------------------------------------------------------------------
+
+
+def stuck(w, at, way, long, weights, shaft, plume):
+    """An arrow that hit: its feathers out here, its point somewhere inside."""
+    at, d = np.asarray(at, float), unit(np.asarray(way, float))
+    end = at + d * long
+    w.part.tube(np.array([at - d * 0.05, end]), 0.0075, shaft, weights, sides=6)
+    for turn_ in (0.4, 0.4 + math.pi / 2):
+        side = unit(np.cross(d, [math.sin(turn_), 0.3, math.cos(turn_)]))
+        s = np.linspace(0, 1, 6)[:, None]
+        mid = end - d * (0.125 * s + 0.004)
+        wide = 0.032 * curve([0, 0.2, 0.8, 1], [0.55, 1, 0.95, 0.2])(s[:, 0])[:, None]
+        w.part.sheet(np.stack([mid - side * wide, mid, mid + side * wide], 1), 0.005, plume, weights, away=end + np.cross(d, side) * 9)
+
+
+def scarf(w):
+    """Wound twice round the neck, its ends as long as a leg."""
+    a = np.linspace(0, math.tau, 40, endpoint=False)
+    for y, r, wide in ((1.468, 0.040, 1.0), (1.505, 0.034, 0.86)):
+        c = trunk(a, y - 0.045 * np.cos(a) * (np.cos(a) > 0), 0.012) * [wide, 1, wide]
+        p = w.patch(400, 80, MAIN)
+        tone(p, [wedge(u, 0.1, u + 0.05, 1, 0.03) for u in np.linspace(0.02, 0.9, 8)], CLOTH)
+        w.part.tube(c, r + 0.006 * np.sin(a * 5 + y * 90), p, lambda p_: {"chest": 0 * p_[:, 0] + 0.6, "neck": 0 * p_[:, 0] + 0.4}, sides=9, up=(0, 1, 0), loop=True)
+    for k, (x, long, out) in enumerate(((-0.075, 0.86, 0.09), (0.070, 0.62, 0.14))):
+        top = trunk(np.array(math.pi - x * 4), np.array(1.470), 0.020)
+        path = np.array(bent([top, top + [x * 0.3, -long * 0.3, -0.055 - out * 0.4], top + [x * 0.8, -long * 0.65, -0.05 - out * 0.8], top + [x * 1.1, -long, -0.05 - out]], 15))
+        half = np.linspace(0.042, 0.062, 15)[:, None, None] * np.linspace(-1, 1, 7)[None, :, None] * np.array([1.0, 0, 0])
+        q = path[:, None] + half
+        q[..., 2] += 0.012 * np.sin(np.linspace(0, 9, 15))[:, None] * np.linspace(-1, 1, 7)[None]
+        q[-1, :, 1] += ragged(7, 90 + k, 0.07, 2)
+        p = w.patch(150, 620, MAIN)
+        weave(p, 91 + k, 0.01)
+        tone(p, [wedge(0.3, 0.05, 0.25, 1, 0.14), wedge(0.75, 0.2, 0.8, 1, 0.12)], CLOTH)
+        for v in (0.86, 0.91):
+            p.line([(0, v), (1, v)], 0.025, (0, 120))
+        near = w.swing(f"scarf{k}", "chest", [path[j] for j in (0, 4, 8, 11, 14)], stiff=0.9, gravity=0.6, drag=0.4, radius=0.03)
+        w.part.sheet(q, 0.009, p, near, away=path + [0, 0, 0.3], lining_patch=w.patch(30, 30, (0, 100)))
+
+
+def pincushion():
+    from pack import Entry
+
+    w = small(Wear("outfit:pincushion"))
+    jaw(w.part, OWN, 0.016)
+    scarf(w)
+    shaft, plume = w.patch(20, 60, "#7a6242"), w.patch(60, 120, "#a39a84")
+    pen(plume, [[(0.1, k), (0.5, k + 0.08), (0.9, k)] for k in (0.1, 0.3, 0.5, 0.7)], 5, SEAM)
+    for at, way, long in (((0.045, 0.245, -0.03), (0.30, 1.0, -0.25), 0.27), ((-0.085, 0.205, -0.05), (-0.75, 0.75, -0.35), 0.24), ((-0.010, 0.215, -0.125), (-0.05, 0.62, -0.90), 0.26)):
+        stuck(w, _h(*at), way, long, "head", shaft, plume)
+    quiver(w)
+    rags(w, TRIM, [(24, 44, 0.34), (70, 50, 0.52), (120, 50, 0.60), (170, 50, 0.56), (220, 50, 0.62), (270, 50, 0.50), (326, 40, 0.26)], seed=97, flare=0.11)
+    belt(w)
+    m = w.part.mark()
+    wound(w, [(0.107, 0.215, 0.002), (0.107, 0.16, -0.002), (0.105, 0.105, -0.008)], [0.045, 0.041, 0.040], 4, on_leg, LINEN, 0.2)
+    wound(w, [ELBOW + [0.12, 0, 0], ELBOW + [0.18, 0, 0], WRIST - [0.012, 0, 0]], [0.046, 0.043, 0.040], 4, on_arm, LINEN, 0.6)
+    w.part.mirror(m)
     return Entry(w.name, w.part, ["main", "trim", "skin"], w.bones, w.springs, both=True, kind="monster")

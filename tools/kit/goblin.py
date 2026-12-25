@@ -540,6 +540,8 @@ def drape_on(s):
 class Wear:
     """A part, its picture, and the bones of what swings on it."""
 
+    plain = 1  # 2: with half as many points each way, for those of whom there are several
+
     def __init__(self, name):
         self.name, self.part, self.bones, self.springs = name, Part(Atlas(2048, 1024, 24)), {}, []
 
@@ -664,9 +666,9 @@ def cowl(w):
 
 
 def jerkin(w):
-    # The upper part, far too wide, gathered by the rope: it bags out over it.
-    y = np.linspace(1.235, 0.800, 30)
-    a = around(97)
+    """Far too wide, gathered by the rope: it bags out over it."""
+    y = np.linspace(1.235, 0.800, 30 // w.plain + w.plain - 1)
+    a = around(96 // w.plain + 1)
     aa, yy = np.meshgrid(a, y)
     bag = 0.030 * np.exp(-(((yy - 0.875) / 0.045) ** 2))
     pull = np.exp(-(((yy - 0.815) / 0.06) ** 2))
@@ -684,12 +686,16 @@ def jerkin(w):
         p.line([(0.488, v), (0.516, v + 0.045)], 0.006, ROPE)
         p.line([(0.516, v), (0.488, v + 0.045)], 0.006, ROPE)
     w.part.sheet(q, 0.012, p, on_trunk, away=np.stack([y * 0, y, y * 0], 1), lining_patch=w.patch(40, 40, (0, 90)), closed=True)
-    # Below the rope.
+
+
+def skirt(w):
+    """What there is of it below the rope."""
     from drawn import hung
 
-    q = hung("goblin-skirt", (24, 121))
-    t = np.linspace(0, 1, 24)[:, None] ** 2.5
-    torn = ragged(121, 21, 0.060, 6)
+    rows, cols = 24 // w.plain, 120 // w.plain + 1
+    q = hung("goblin-skirt", (rows, cols))
+    t = np.linspace(0, 1, rows)[:, None] ** 2.5
+    torn = ragged(cols, 21, 0.060, 6 // w.plain)
     q = q + (t * torn)[..., None] * unit(q[-1] - q[-4])[None]
     p = w.patch(1300, 520, MAIN)
     weave(p, 14, 0.02)
@@ -882,6 +888,7 @@ def scout():
 
     w = Wear("outfit:scout")
     jerkin(w)
+    skirt(w)
     sleeves(w)
     cowl(w)
     hood(w)
@@ -900,7 +907,7 @@ def scout():
     return Entry("outfit:scout", w.part, ["main", "trim", "skin"], w.bones, w.springs, both=True, kind="monster")
 
 
-PARTS = ["body", "face:goblin", "face:goblin:shut", "face:goblin:effort", "face:goblin:hurt", "outfit:scout"]
+PARTS = ["body", "face:goblin", "face:goblin:shut", "face:goblin:effort", "face:goblin:hurt", "outfit:scout", "outfit:lookout", "outfit:poacher"]
 WEARS = {"scout": scout}
 
 
@@ -912,4 +919,6 @@ def make(name):
         return body()
     if kind == "face":
         return Entry(name, face_part(rest.partition(":")[2] or None), ["skin"], paint=True, kind="monster")
-    return WEARS[rest]()
+    import goblinkin
+
+    return {**WEARS, "lookout": goblinkin.lookout, "poacher": goblinkin.poacher}[rest]()

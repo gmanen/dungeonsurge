@@ -423,6 +423,15 @@
 .world-hint,
 .run-notice,
 .fight-notice {
+  /* A shade behind the words, without edges: they stand over the room, and over whoever walks there. */
+  padding: calc(4 * var(--u)) calc(34 * var(--u));
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(14, 9, 7, 0.76) 12%,
+    rgba(14, 9, 7, 0.76) 88%,
+    transparent
+  );
   text-shadow:
     0 1px 2px #000,
     0 0 6px #000,
@@ -446,7 +455,8 @@
 
 .run-line:empty,
 .world-hint:empty,
-.run-notice:empty {
+.run-notice:empty,
+.fight-notice:empty {
   display: none;
 }
 
