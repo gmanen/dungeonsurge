@@ -28,6 +28,63 @@ const SIZES: Readonly<Record<string, readonly [number, number]>> = {
   bank: [1.9, 1.5],
 };
 
+/**
+ * What stands outside a building and belongs to it, as tools/props/town.py puts it there:
+ * round things, `[along its front, before its middle, half its width]`. A long one is a row of them,
+ * so that whoever walks against it slides along.
+ */
+type Round = readonly [number, number, number];
+/** From one end of a long thing to the other. */
+const row = (from: readonly [number, number], to: readonly [number, number], wide: number) => {
+  const many = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / 0.6);
+  return Array.from({ length: many + 1 }, (_, i): Round => {
+    const k = i / many;
+    return [from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k, wide];
+  });
+};
+/** A hide in its frame, `turn` as in town.py; its struts reach out behind it. */
+const hide = (x: number, before: number, wide: number, turn: number): Round[] => {
+  const [c, s] = [Math.cos(turn), Math.sin(turn)];
+  const [mx, mz] = [x - 0.4 * s, before - 0.4 * c];
+  return row([mx - wide * c, mz + wide * s], [mx + wide * c, mz - wide * s], 0.5);
+};
+export const YARDS: Readonly<Record<string, readonly Round[]>> = {
+  // Two tables with their benches, barrels.
+  inn: [
+    [-3.1, 5.3, 1.15],
+    [3.3, 5.6, 1.15],
+    [4.75, 3.85, 0.45],
+    [-5.4, 3.7, 0.4],
+  ],
+  // The great globe.
+  "map-house": [[3.35, 3.85, 0.75]],
+  leatherworker: [
+    ...hide(-3.6, 3.9, 1.2, 0.3),
+    ...hide(-5.6, 2.1, 1.15, 0.42),
+    ...hide(5.35, 1.9, 1.2, 0.35),
+    ...hide(5.8, -0.6, 1.15, 0.45),
+    // The tubs.
+    [3.55, 4.25, 0.8],
+    [5, 3.95, 0.65],
+  ],
+  // Cloth on its racks, and the dummy in a gown.
+  tailor: [
+    ...row([-4.7, 4.15], [-1.45, 4.15], 0.3),
+    ...row([3.92, 1.39], [6.68, -0.59], 0.3),
+    [0.27, 3.75, 0.4],
+  ],
+  // The still, and the small barrel it drips into.
+  alchemist: [
+    [4.55, 3.4, 0.72],
+    [5.65, 3.9, 0.35],
+  ],
+  // The bay of glass, a bush in a pot.
+  jeweler: [
+    [-2.15, 2.5, 1.05],
+    [3.55, 3.25, 0.36],
+  ],
+};
+
 /** How wide somebody is. */
 const BODY = 0.42;
 /** How a way down is built: where its stair runs (away from the camera, straight), and what stands round it. */
@@ -100,6 +157,28 @@ const ROUND: Readonly<Record<string, number>> = {
 /** How far one gets. The far side ends at the fronts of the houses there: behind them one would be lost to sight. */
 const EDGE = { side: 22.5, far: 14.2, near: -19.8 };
 
+/** Out of something round, to its edge. */
+function round(middle: Spot, wide: number, [x, y]: Spot): Spot {
+  const [dx, dy] = [x - middle[0], y - middle[1]];
+  const off = Math.hypot(dx, dy);
+  if (off >= wide + BODY) return [x, y];
+  // From its very middle: towards the camera.
+  const [ux, uy] = off > 1e-6 ? [dx / off, dy / off] : [0, -1];
+  return [middle[0] + ux * (wide + BODY), middle[1] + uy * (wide + BODY)];
+}
+
+/** Everything outside a building that is in the way, where it stands in the plan. */
+export const yardOf = ({ id, at, turn }: Town["stalls"][number]): { at: Spot; wide: number }[] => {
+  const a = (turn * Math.PI) / 180;
+  return (YARDS[id] ?? []).map(([u, before, wide]) => ({
+    at: [
+      at[0] + u * Math.cos(a) + before * Math.sin(a),
+      at[1] + u * Math.sin(a) - before * Math.cos(a),
+    ],
+    wide,
+  }));
+};
+
 /** The nearest place to `at` where one can stand. `built`: what is there of the plan. */
 export function clear(town: Town, built: ReadonlySet<string>, at: Spot): Spot {
   let [x, y] = at;
@@ -123,6 +202,9 @@ export function clear(town: Town, built: ReadonlySet<string>, at: Spot): Spot {
     x = middle[0] + p * Math.cos(a) - q * Math.sin(a);
     y = middle[1] + p * Math.sin(a) + q * Math.cos(a);
   }
+  for (const building of town.buildings)
+    if (built.has(building.id))
+      for (const thing of yardOf(building)) [x, y] = round(thing.at, thing.wide, [x, y]);
   const [ex, ey] = town.entrance.at;
   [x, y] = [x - ex, y - ey];
   const way = WAYS[town.entrance.model];
@@ -153,11 +235,8 @@ export function clear(town: Town, built: ReadonlySet<string>, at: Spot): Spot {
   }
   [x, y] = [x + ex, y + ey];
   for (const { model, at: middle } of town.props) {
-    const round = (ROUND[model] ?? -BODY) + BODY;
-    const [dx, dy] = [x - middle[0], y - middle[1]];
-    const off = Math.hypot(dx, dy);
-    if (off < round)
-      [x, y] = [middle[0] + (dx / (off || 1)) * round, middle[1] + (dy / (off || 1)) * round];
+    const wide = ROUND[model];
+    if (wide !== undefined) [x, y] = round(middle, wide, [x, y]);
   }
   return [x, y];
 }
