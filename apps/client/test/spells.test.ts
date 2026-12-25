@@ -9,7 +9,6 @@ import { UNIT } from "../src/scene/iso.ts";
 import { wandering } from "../src/scene/models/gaze.ts";
 import { FIGHT_MOODS, HALF, MOODS, partNames } from "../src/scene/models/kit.ts";
 import { unsqueeze } from "../src/scene/models/squeezed.ts";
-import type { GroundPen } from "../src/scene/pen.ts";
 import { erupt, KINDS, roomAt } from "../src/scene/eruptions.ts";
 import {
   fallFrom,
@@ -20,7 +19,7 @@ import {
   type Fall,
   type Motion,
 } from "../src/scene/pose.ts";
-import { lumpsOf, STEPS, stepOf } from "../src/scene/spells.ts";
+import { lumpsOf, roomBeside, STEPS, stepOf } from "../src/scene/spells.ts";
 
 const everywhere = () => true;
 
@@ -166,22 +165,16 @@ test("ground on fire or frozen does not show on a wall or behind it", () => {
       // One row of wall, and another room behind it.
       if (r !== 2) floor.push(hexKey({ q, r }));
   const room = new Set(floor);
-  const corners: number[][] = [];
-  const pen = {
-    fill: (c: readonly number[]) => {
-      for (let i = 0; i < c.length; i += 2) corners.push([c[i]!, c[i + 1]!]);
-    },
-    line: () => {},
-  } as unknown as GroundPen;
   const reached = createReached();
-  reached.draw(pen, loadContent(), { floor }, { x: 0, y: 0 }, 4 * UNIT, 0xffffff);
+  const rays = reached.rays(loadContent(), { floor }, { x: 0, y: 0 }, 4 * UNIT);
   let far = 0;
-  for (const [x, y] of corners) {
+  for (const { angle, edge } of rays) {
+    const [x, y] = [Math.cos(angle) * edge, Math.sin(angle) * edge];
     // A hair back towards the middle: its edge lies on the wall's foot.
-    const at = worldToHex({ x: (x! / UNIT) * 0.96, y: (y! / UNIT) * 0.96 });
+    const at = worldToHex({ x: x * 0.96, y: y * 0.96 });
     expect(room.has(hexKey(at))).toBe(true);
     expect(at.r).toBeLessThan(2);
-    far = Math.max(far, Math.hypot(x!, y!) / UNIT);
+    far = Math.max(far, edge);
   }
   expect(far).toBeCloseTo(4);
 });
@@ -280,4 +273,10 @@ test("a goblin sinks over its bow, where others straighten", () => {
   expect(low.lift).toBeLessThan(tall.lift - 0.1);
   expect(low.turns.chest![0]).toBeGreaterThan(tall.turns.chest![0] + 0.2);
   expect(low.turns.thighL![2] - low.turns.thighR![2]).toBeGreaterThan(0.5);
+});
+
+test("a volley that lands on one spot covers little more than twice what one bolt does", () => {
+  expect(roomBeside(0)).toBe(1);
+  const covered = [0, 1, 2, 3, 4].reduce((sum, others) => sum + roomBeside(others) ** 2, 0);
+  expect(covered).toBeLessThan(2.2);
 });

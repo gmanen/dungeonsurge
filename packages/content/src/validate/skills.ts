@@ -137,6 +137,7 @@ function checkStatuses({ c, err, ids }: CheckContext): void {
   }
   for (const t of c.terrains) {
     const where = `terrains.${t.id}`;
+    if (!ids.looks.has(t.look)) err(`${where}: unknown look "${t.look}" (looks.json)`);
     if (!ids.statuses.has(t.status)) err(`${where}: gives unknown status "${t.status}"`);
     for (const id of t.cancels ?? [])
       if (!ids.terrains.has(id)) err(`${where}: cancels unknown ground "${id}"`);

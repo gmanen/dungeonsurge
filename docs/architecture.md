@@ -39,8 +39,8 @@ The data files, each under the same key in `Content`:
 | `jobs.json`        | The job tree.                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `skills.json`      | Every skill: active (`move`, and for companions and monsters `use`: when they use it) or `passive`.                                                                                                                                                                                                                                                                                                                                                            |
 | `statuses.json`    | Temporary conditions on a unit: `polarity`, yes-or-no `flags` (root, stun, taunt, hidden), `rules`, and the `callouts` companions say when they lay one or follow up on it.                                                                                                                                                                                                                                                                                    |
-| `terrains.json`    | Ground set on fire, frozen or charged: what it does to who stands on it, how two of them react.                                                                                                                                                                                                                                                                                                                                                                |
-| `looks.json`       | The kinds of magic and blows as they are drawn: the shape their effects are cut out as and three colours. Every move names one in `look`.                                                                                                                                                                                                                                                                                                                      |
+| `terrains.json`    | Ground set on fire, frozen or charged: what it does to who stands on it, how two of them react. `look` names the kind of magic it is drawn as.                                                                                                                                                                                                                                                                                                                 |
+| `looks.json`       | The kinds of magic and blows as they are drawn: the shape their effects are cut out as and three colours. Every move and every ground names one in `look`.                                                                                                                                                                                                                                                                                                     |
 | `affixes.json`     | Item affixes.                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `items.json`       | Item bases, with the `salvage` materials each gives when disassembled.                                                                                                                                                                                                                                                                                                                                                                                         |
 | `monsters.json`    | Monster kinds: stats, attack, skills, how they fight, their look, and `variants` of it for the others in a pack.                                                                                                                                                                                                                                                                                                                                               |
@@ -582,6 +582,12 @@ the client needs to know something about the rules, add a query to `core`.
     The tone mapping would take the blue out of dark stone, so the shader adds
     it back first. `turns.ts`: the place is drawn, then the dust in the shaft,
     then the figures, so that the dust never washes them out.
+  - **Ground that lasts** (`grounds.ts`) is one mesh with a drawing of its own for each kind
+    (`DRAWN`), built again only when a ground comes or goes, and low pieces that stand on it. Its
+    edge is exact and in sight from first to last, it has no red, and all of it lies under the
+    warnings; the middle of ice is kept faint so that they read on it as on stone.
+  - **A new kind of magic** needs a trail (`TRAILS`), a landing (`landed`) and, if it can lie on
+    the floor, a ground: each unlike the others in shape and not only in colour.
   - **Magic and blows** are drawn like the flames: `cutouts.ts` knows the flat shapes (one draw
     call in the air, one on the floor), `spells.ts` what they add up to over time: a long spell
     gathering in four steps, fire coming down, a blade's sweep and a star where it lands. A move's
@@ -682,6 +688,9 @@ the client needs to know something about the rules, add a query to `core`.
   what is done there comes from `idles.json` and the companion's habits. On the
   weakest machines (`Stage.lively`) it is a still picture, taken anew after
   every change, and the scene stops in between.
+  - Without `stage.lively` it is one still picture: the scene goes on `unseen` and is drawn once,
+    and the picture before stays until then. `prepare` without a cover leaves the shaders of the
+    rest of the game to the next one that has a cover, or the form would freeze meanwhile.
 - **Loadout (D20, D30)** (`setup/editor.ts`). The player's character picks up
   to `rules.loadoutLimit` active skills, in the order of the keys 1 to 5. A
   companion fights with every skill it has learned: nothing to equip.
