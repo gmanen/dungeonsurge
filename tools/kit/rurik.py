@@ -10,6 +10,7 @@ import math
 import numpy as np
 
 import brakk
+import legwear
 import relief
 from body import CHIN, HEAD_Z, boot_point, head_point, leg, leg_x, on_torso, ring, sleeve, trunk
 from drawn import tone, under
@@ -321,9 +322,8 @@ def wraps(s):
 
 
 def lower(s):
-    legs(s, TROUSERS, puff=0.018, low=0.14)
-    p = boots(s, BOOT, top=0.350, wide=0.008, sole="#2c1f1c", rows=18)
-    relief.creased(p, [[(0.25, 0.50), (0.5, 0.56), (0.75, 0.49)], [(0.28, 0.62), (0.5, 0.67), (0.72, 0.61)], [(0.30, 0.38), (0.48, 0.42), (0.64, 0.38)]], 8)
+    legwear.tucked(s, TROUSERS, 0.372, thread="#6d6a74", bulge=1.2)
+    legwear.each(s, legwear.footwear, BOOT, 0.350, off=0.010, sole="#2c1f1c", heel=0.020, garters=(0.170, 0.235), strap=HIDE_DARK, cap=HIDE_DARK, counter=HIDE_DARK)
     # Fur turned out over their tops.
     m = s.part.mark()
     b, y = np.linspace(-180, 180, 25) * D, np.array([0.372, 0.376, 0.360, 0.330, 0.300])

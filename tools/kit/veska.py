@@ -9,6 +9,7 @@ import math
 import numpy as np
 
 import hale
+import legwear
 import relief
 from body import CHIN, HEAD_Z, on_torso, ring, sleeve, trunk
 from drawn import tone, wedge
@@ -210,16 +211,8 @@ def outfit():
     s.iron.rect(0, 0, 1, 0.42, "#777c82").rect(0, 0, 1, 0.20, BRONZE_CUT)
     s.iron.emboss(lambda u, v: u * 0)
     s.low = s.drops(BELT, 0.090, (0.74, 0.17), (0.78, -0.18), 0.66, 74)
-    legs(s, TROUSERS, puff=0.014, low=0.14)
-    p = boots(s, BOOT, top=0.430, wide=0.010, sole="#241b17", rows=22)
-    p.rect(0, 0, 1, 0.05, HIDE_DARK)
-    lace = []
-    for k in range(7):
-        v = 0.09 + 0.062 * k
-        lace += [[(0.445, v), (0.555, v + 0.052)], [(0.555, v), (0.445, v + 0.052)]]
-    for q in lace:
-        p.line(q, 0.013, HIDE_DARK)
-    relief.creased(p, [[(0.25, 0.56), (0.5, 0.61), (0.75, 0.55)]], 8, 1.1, 0.66)
+    legwear.tucked(s, TROUSERS, 0.400, loose=0.6, bulge=0.7)
+    legwear.each(s, legwear.footwear, BOOT, 0.400, off=0.011, sole="#241b17", heel=0.024, garters=(0.350, 0.275, 0.200), strap=HIDE_DARK, clasp=s.plain(BRONZE, "metal"), cap=HIDE_DARK, counter=HIDE_DARK)
     vest(s)
     collar(s)
     arms(s)

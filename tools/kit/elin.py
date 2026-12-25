@@ -8,6 +8,7 @@ import math
 
 import numpy as np
 
+import legwear
 import relief
 from body import CHIN, HEAD_Z, hand, on_torso, ring, sleeve, trunk
 from drawn import tone, under, wedge
@@ -267,8 +268,13 @@ def outfit():
 
     s = Suit("outfit:elin")
     s.low = s.drops(WAIST, 0.090, (0.505, 0.19), (0.505, -0.20), HEM, 80, shins=(60, 62))
-    legs(s, HOSE, puff=0.003, low=0.12)
-    boots(s, BOOT, top=0.235, wide=0.008, sole="#2a1d18", rows=16, cuff="#6d5140", cuff_drop=0.034, laces=True)
+    # Grey stockings, one slipping, in wooden-soled shoes: the kitchen floor is always wet.
+    legs(s, HOSE, puff=0.003, low=0.40, rows=8)
+    for right in (False, True):
+        m = s.part.mark()
+        legwear.stocking(s, right, "#6f6a72", top=0.45, slip=legwear.heaped(0.165, 1 + 2 * right, 0.030, 1.1, 0.013)[right])
+        legwear.only(s, m, right)
+    legwear.each(s, legwear.footwear, BOOT, 0.150, off=0.011, sole="#a07c52", heel=0.032, strap="#6d5140", clasp=s.plain("#8d99a3", "metal"), counter="#46301f")
     dress(s)
     apron(s)
     satchel(s)

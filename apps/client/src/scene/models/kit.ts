@@ -5,6 +5,7 @@
  * own colours. The file is a VRM like the characters made in VRoid Studio, so
  * `character.ts` moves both the same way.
  */
+import type { StanceId } from "@dungeonsurge/content";
 import { CanvasTexture, SRGBColorSpace, type MeshStandardMaterial } from "three";
 
 export const KIT_FILE = "people";
@@ -33,6 +34,8 @@ export type Mood = (typeof MOODS)[number];
 export interface KitLook {
   /** A character drawn on their own: the parts come from the file of this name, whatever they wear. */
   who?: string | undefined;
+  /** How they stand at rest (`stances.ts`). */
+  stance?: StanceId | undefined;
   /**
    * With the head for close-ups, where the character has one: finer hair, larger faces, eyes that move. Its file is fetched only
    * for this. Whoever shows a dialogue or a portrait asks for it, never the distance.

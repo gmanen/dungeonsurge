@@ -9,6 +9,7 @@ import math
 
 import numpy as np
 
+import legwear
 import relief
 from body import CHIN, HEAD_Z, angles, hand, on_torso, ring, sleeve, trouser, trunk
 from drawn import pen, tone, under, wedge
@@ -303,7 +304,7 @@ def arms(s):
 
 
 def lower(s):
-    relief.worn_trousers(legs(s, BREECHES, puff=0.022, low=0.375, seed=6))
+    legwear.tied(s, BREECHES, 0.395)
     m = s.part.mark()
     # The breeches are gathered below the knee.
     c = s.patch(340, 80, BREECHES)
@@ -318,7 +319,7 @@ def lower(s):
     tone(k, [[(0.0, 0), (0.16, 0), (0.10, 1), (0, 1)], wedge(0.62, 0.95, 0.70, 0.55, 0.10)], SHADE)
     trouser(s.part, np.linspace(0.375, 0.075, 16), 0.0035, k, push=lambda a, y: 0.0016 * np.sin(y * 150 + a) * smooth(0.16, 0.10, y))
     s.part.mirror(m)
-    boots(s, SHOE, top=0.105, wide=0.004, sole="#1f1a19", rows=14, cuff="#4a3a33", cuff_drop=0.022)
+    legwear.each(s, legwear.footwear, SHOE, 0.135, off=0.007, sole="#1f1a19", heel=0.008, cuff=("#4a3a33", 0.026), counter="#2a2320", rows=14)
 
 
 def outfit():

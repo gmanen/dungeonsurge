@@ -9,6 +9,7 @@ import math
 
 import numpy as np
 
+import legwear
 import relief
 from body import CHIN, HEAD_Z, angles, hand, head_point, on_torso, ring, sleeve, trunk
 from drawn import pen, tone, under, wedge
@@ -268,9 +269,9 @@ def arms(s):
 
 
 def lower(s):
-    relief.worn_trousers(legs(s, TROUSERS, puff=0.004, low=0.16))
-    p = boots(s, BOOT, top=0.440, wide=0.004, sole="#271c19", rows=20, cuff=CUFF, cuff_drop=0.055)
-    relief.creased(p, [[(0.25, 0.48), (0.5, 0.54), (0.75, 0.47)], [(0.28, 0.60), (0.5, 0.65), (0.72, 0.59)]], 9, 1.2, 0.66)
+    # They fall over his boots; the hems have been in the fire too.
+    legwear.falling(s, TROUSERS, 0.105, thread="#5d5a66")
+    legwear.each(s, legwear.footwear, BOOT, 0.150, off=0.004, sole="#271c19", heel=0.024, cap=CUFF, counter="#33221b", rows=14)
 
 
 def outfit():

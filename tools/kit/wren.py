@@ -8,6 +8,7 @@ import math
 
 import numpy as np
 
+import legwear
 import relief
 from body import CHIN, HEAD_Z, hand, on_torso, ring, sleeve, trunk
 from corvin import feathers, narrowed
@@ -231,9 +232,13 @@ def arms(s):
 
 
 def lower(s):
-    relief.worn_trousers(legs(s, TROUSERS, puff=0.004, low=0.16))
-    p = boots(s, BOOT, top=0.430, wide=0.006, sole="#2c2523", rows=20, cuff=BOOT, cuff_drop=0.050)
-    relief.creased(p, [[(0.25, 0.50), (0.5, 0.56), (0.75, 0.49)], [(0.28, 0.60), (0.5, 0.65), (0.72, 0.59)], [(0.24, 0.34), (0.45, 0.39), (0.66, 0.35)]], 8, 1.1, 0.66)
+    # Felt boots, soft enough to sag, tied under the knee.
+    legwear.tucked(s, TROUSERS, 0.385, loose=0.4, bulge=0.6, thread="#7a6450")
+    sag = legwear.heaped(0.190, 3, 0.040, 1.0)
+    for right in (False, True):
+        m = s.part.mark()
+        legwear.footwear(s, right, BOOT, 0.385, off=0.010, sole="#2c2523", heel=0.006, garters=(0.360,), strap=HIDE_DARK, slouch=sag[right], cap=HIDE_DARK, thread="#cfbd9c", rows=24)
+        legwear.only(s, m, right)
 
 
 def outfit():

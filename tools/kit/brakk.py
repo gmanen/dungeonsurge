@@ -8,6 +8,7 @@ import math
 
 import numpy as np
 
+import legwear
 import relief
 from body import CHIN, HEAD_Z, SHOULDER, boot_point, hand, leg, leg_x, on_torso, ring, sleeve, trunk
 from drawn import blur, tone, under, wedge
@@ -162,15 +163,17 @@ def belt(s):
 
 
 def lower(s):
-    legs(s, TROUSERS, puff=0.016, low=0.14)
-    boots(s, BOOT, top=0.40, wide=0.006, sole="#2c1f1c", rows=18, cuff=HIDE, cuff_drop=0.070)
+    # Wide trousers, stuffed into his boots and hanging over their tops.
+    top = 0.355
+    legwear.tucked(s, TROUSERS, top, thread="#6d6670", patches=[(1, [(0.415, 0.60), (0.60, 0.575), (0.625, 0.70), (0.43, 0.725)], "#5b4a42")])
+    legwear.each(s, legwear.footwear, BOOT, top, off=0.010, sole="#2c1f1c", heel=0.028, cap="#4a3328", counter="#4a3328", cuff=(HIDE, 0.050), thread="#a5835c")
     # Straps wound up the shin, from the instep to under the cuff.
     m = s.part.mark()
     strap = s.plain(LEATHER_DARK)
     for way in (1, -1):
         b = np.linspace(0, TAU * 1.5, 46) * way + math.pi
-        y = np.linspace(0.150, 0.330, 46)
-        q = np.array([boot_point(a, h, 0.0125 + 0.006 * smooth(0.2, 0.4, h)) for a, h in zip(b, y)])
+        y = np.linspace(0.150, 0.300, 46)
+        q = np.array([boot_point(a, h, 0.0175 + 0.004 * smooth(0.2, 0.3, h)) for a, h in zip(b, y)])
         out = np.stack([q[:, 0] - leg_x(y), y * 0, q[:, 2]], 1)
         s.band(q, out, 0.015, 0.0035, strap, leg)
     s.part.mirror(m)

@@ -9,6 +9,7 @@ import math
 
 import numpy as np
 
+import legwear
 import relief
 from body import CHIN, HEAD_Z, KNEE, hand, on_torso, ring, sleeve, trunk
 from drawn import tone, under, wedge
@@ -260,10 +261,8 @@ def gauntlets(s):
 
 
 def lower(s):
-    legs(s, TROUSERS, puff=0.006, low=0.16)
-    p = boots(s, BOOT, top=0.425, wide=0.006, sole="#241c1a", rows=20)
-    p.rect(0, 0, 1, 0.05, HIDE)
-    relief.creased(p, [[(0.25, 0.50), (0.5, 0.56), (0.75, 0.49)], [(0.28, 0.60), (0.5, 0.65), (0.72, 0.59)], [(0.24, 0.34), (0.45, 0.39), (0.66, 0.35)]], 8)
+    legwear.slim(s, TROUSERS, 0.400)
+    legwear.each(s, legwear.footwear, BOOT, 0.385, off=0.007, sole="#241c1a", heel=0.028, peak=0.035, garters=(0.350, 0.165), strap=HIDE, clasp=s.plain(STEEL_WORN, "metal"), counter="#2c211d")
     knees(s)
 
 
