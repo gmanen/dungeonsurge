@@ -741,6 +741,8 @@ export async function loadCharacter(
     height: number;
     /** What brings the arm from its rest to hanging down, for cloth made as it lies over a hanging arm. */
     over: Quaternion | null;
+    /** How far a skirt stands off the legs (radians): so far it sinks when somebody lies down. */
+    flares: number;
   }> = [];
   vrm.scene.traverse((plate) => {
     const [, side, skirt, share] =
@@ -760,6 +762,7 @@ export async function loadCharacter(
       way: skirt === "Front" ? -1 : leg ? 1 : 0,
       height: plate.position.y,
       over: over ? RAISE[own] : null,
+      flares: leg ? flareOf(drawn, plate, skirt === "Front" ? 1 : -1) : 0,
     });
   });
   const lap = laps(vrm.scene, hips, (name) => humanoid.getRawBoneNode(name as VRMHumanBoneName));
@@ -807,7 +810,11 @@ export async function loadCharacter(
         if (each || handsMoved)
           to.quaternion.copy(from.quaternion).multiply(after).premultiply(before);
       handsMoved = false;
-      for (const { plate, limb, hangs, share, way, height, over } of plates) {
+      // Of a coat or a robe, the half that is on top of somebody lying down sinks onto the legs.
+      const up = probe.set(0, 1, 0).applyQuaternion(hips.quaternion).y;
+      const face = probe.set(0, 0, 1).applyQuaternion(hips.quaternion).y;
+      const lying = (1 - MathUtils.smoothstep(Math.abs(up), 0.2, 0.7)) * face;
+      for (const { plate, limb, hangs, share, way, height, over, flares } of plates) {
         const turned = over ? lifted.multiplyQuaternions(limb.quaternion, over) : limb.quaternion;
         // The half of a skirt that a thigh moves away from hangs down. The other
         // lies on the thigh of somebody who sits, a little over the hip.
@@ -818,6 +825,10 @@ export async function loadCharacter(
           turned,
           away ? share * 0.25 : share + (LAID - share) * sat,
         );
+        if (way * lying < 0)
+          plate.quaternion.multiply(
+            sinks.setFromAxisAngle(ACROSS, -way * flares * Math.abs(lying)),
+          );
         plate.position.y = height + 0.02 * sat;
       }
       let seated: Parameters<NonNullable<typeof lap>> | null = null;
@@ -877,6 +888,34 @@ function carried(
       .premultiply(step.makeRotationY(Math.sign(by) * rest))
       .premultiply(step.makeTranslation(here.x, here.y, here.z));
   };
+}
+
+const ACROSS = new Vector3(1, 0, 0);
+const sinks = new Quaternion();
+
+/** From the front of a thigh, or the back of it, to its bone. */
+const THIGH = 0.14;
+/** How far (radians) the hem that hangs on `plate` stands off the leg, `ahead` or behind (-1) it. */
+function flareOf(meshes: readonly SkinnedMesh[], plate: Object3D, ahead: 1 | -1): number {
+  const from = plate.getWorldPosition(new Vector3());
+  const at = new Vector3();
+  let flare = 0;
+  for (const mesh of meshes) {
+    const bone = mesh.skeleton.bones.indexOf(plate as Bone);
+    const { skinIndex, skinWeight, position } = mesh.geometry.attributes;
+    if (bone < 0 || !skinIndex || !skinWeight || !position) continue;
+    const step = Math.max(1, Math.floor(position.count / 3000));
+    for (let i = 0; i < position.count; i += step) {
+      let held = false;
+      for (let c = 0; c < 4; c++)
+        held ||= skinIndex.getComponent(i, c) === bone && skinWeight.getComponent(i, c) > 0.4;
+      if (!held) continue;
+      mesh.getVertexPosition(i, at).applyMatrix4(mesh.matrixWorld).sub(from);
+      if (at.y > -0.15) continue;
+      flare = Math.max(flare, Math.atan2(at.z * ahead - THIGH, -at.y));
+    }
+  }
+  return Math.min(0.45, flare * 0.75);
 }
 
 /** How far a stiff skirt turns with the thighs of somebody who sits: it starts higher than they do, and slants. */

@@ -364,6 +364,42 @@ const SWIPE: Blow = {
   lean: 0.18,
 };
 
+/** A shout at everybody round: a breath drawn in, then the chest out and both arms thrown wide. */
+const SHOUT: Blow = {
+  back: {
+    hips: -0.15,
+    chest: -0.2,
+    bow: 0.26,
+    hand: [-0.3, 0.5, 0.55],
+    points: [0.3, 0.9, 0.2],
+    arm: [-0.6, 0, -0.1],
+    fore: [-1.6, 0, -0.4],
+  },
+  on: {
+    hips: 0.05,
+    chest: 0,
+    bow: -0.2,
+    hand: [-0.95, 0.7, 0.25],
+    points: [-0.7, 0.8, 0.1],
+    arm: [-0.5, 0, 0.95],
+    fore: [-0.6, 0, 0.1],
+  },
+  through: {
+    hips: 0.1,
+    chest: 0.05,
+    bow: -0.12,
+    hand: [-0.98, 0.55, 0.3],
+    points: [-0.8, 0.6, 0.15],
+    arm: [-0.45, 0, 0.9],
+    fore: [-0.5, 0, 0.1],
+  },
+  recoil: 0.08,
+  lunge: 0.16,
+  step: 0.3,
+  sink: 0.12,
+  lean: 0.06,
+};
+
 /** One after the other, where blows follow quickly on each other. */
 const BLOWS: Readonly<Record<string, readonly Blow[]>> = {
   slash: [CUT, BACK_CUT, CUT],
@@ -371,6 +407,7 @@ const BLOWS: Readonly<Record<string, readonly Blow[]>> = {
   thrust: [THRUST, THRUST, SHAFT_SWEEP],
   magic: [THROW],
   cast: [CAST],
+  shout: [SHOUT],
   claw: [SWIPE],
 };
 export const wholeBody = (style: string): boolean => style in BLOWS;
@@ -501,7 +538,7 @@ function standing(
 ): [Turn, Turn, Turn] {
   const hips = quat(p.turns.hips);
   const joint = new Vector3(side === "L" ? f.leg : -f.leg, -f.drop, 0).applyQuaternion(hips);
-  joint.add(new Vector3(0, f.hip + p.lift, p.forward));
+  joint.add(new Vector3(p.aside ?? 0, f.hip + p.lift, p.forward));
   const ankle = f.hip - f.drop - f.thigh - f.shin;
   const back = hips.clone().invert();
   const way = new Vector3(x, ankle + up, z).sub(joint).applyQuaternion(back);
@@ -518,6 +555,40 @@ function standing(
   return [thigh, shin, turnOf(leg.multiply(flat))];
 }
 
+/** Where a foot stands, how far its heel is up and how far it is turned out (radians). */
+type Foot = readonly [at: Point, heel: number, toes: number];
+
+/** Sets both feet where they belong, `legs` of the way, with the body no higher than they reach: `weight` of that. */
+function place(
+  p: Pose,
+  f: Frame,
+  weight: number,
+  legs: number,
+  feet: Readonly<Record<"L" | "R", Foot>>,
+): void {
+  const long = (f.thigh + f.shin) * 0.99;
+  const ankle = f.hip - f.drop - f.thigh - f.shin;
+  const sides = ["L", "R"] as const;
+  p.plants = weight;
+  for (const side of sides) {
+    const [at] = feet[side];
+    const dx = at[0] - (p.aside ?? 0) - (side === "L" ? f.leg : -f.leg);
+    const dz = at[2] - p.forward;
+    const high = Math.sqrt(Math.max(0.05, long * long - dx * dx - dz * dz));
+    p.lift = Math.min(p.lift, lerp(p.lift, high + at[1] + ankle + f.drop - f.hip, weight));
+  }
+  for (const side of sides) {
+    const [at, heel, toes] = feet[side];
+    const turns = standing(p, side, at, heel, toes, f);
+    for (const [i, bone] of (["thigh", "shin", "foot"] as const).entries())
+      p.turns[bone + side] = between(p.turns[bone + side], turns[i] as Turn, legs);
+  }
+}
+
+/** How much of the feet a blow has: whoever runs or turns round goes on with that. */
+const steady = (m: Motion): number => 1 - Math.max(ease((m.pace - 0.4) / 0.25), m.turning ?? 0);
+const sizeOf = (f: Frame): number => (f.thigh + f.shin) / (FRAME.thigh + FRAME.shin);
+
 /** Bends the pose into a blow. `drift`: how far its place has moved since the blow began, ahead and to the left. */
 export function strikeWith(p: Pose, m: Motion, style: string, moment: Moment): void {
   const { drawn, swung, left } = moment;
@@ -528,7 +599,7 @@ export function strikeWith(p: Pose, m: Motion, style: string, moment: Moment): v
   const t = p.turns;
   const f = m.frame ?? FRAME;
   const { back, on, through: end } = blow;
-  const size = (f.thigh + f.shin) / (FRAME.thigh + FRAME.shin);
+  const size = sizeOf(f);
   const arms = f.upper + f.fore;
   const set = (bone: string, turn: Turn, by = k) => {
     t[bone] = between(t[bone], turn, by);
@@ -552,7 +623,7 @@ export function strikeWith(p: Pose, m: Motion, style: string, moment: Moment): v
   set("armR", armR);
   set("foreR", foreR);
   set("handR", handR);
-  if (m.hold.both && style !== "cast") {
+  if (m.hold.both && style !== "cast" && style !== "shout") {
     const other = blow.other ? along(...blow.other, late) * size : -HANDS;
     const [armL, foreL, handL] = holding("L", at.clone().addScaledVector(way, other), way, f);
     set("armL", armL);
@@ -567,12 +638,10 @@ export function strikeWith(p: Pose, m: Motion, style: string, moment: Moment): v
   }
 
   // --- the weight and the feet; somebody on the run keeps running
-  const runs = ease((m.pace - 0.4) / 0.25);
-  const plants = 1 - Math.max(runs, m.turning ?? 0);
+  const plants = steady(m);
   if (plants <= 0) return;
   const weight = k * plants;
   const stepped = ease(swung / 0.9);
-  p.plants = weight;
   p.forward = lerp(-blow.recoil, blow.lunge, ease(swung / 1.4)) * size * weight;
   p.lift = lerp(p.lift, -blow.sink * size * (0.15 + 0.85 * stepped), weight);
   const [ahead, aside] = m.drift ?? [0, 0];
@@ -594,25 +663,124 @@ export function strikeWith(p: Pose, m: Motion, style: string, moment: Moment): v
     0.1 * up * size + returning * 0.03 + (rearUp + sideUp) * left,
     STANDS.R[1] * size + rearBehind * left + 0.05 * up * size,
   ];
-  // No lower than it takes for both to reach the floor.
-  const long = (f.thigh + f.shin) * 0.99;
-  for (const [foot, side] of [
-    [front, 1],
-    [rear, -1],
-  ] as const) {
-    const dx = foot[0] - side * f.leg;
-    const dz = foot[2] - p.forward;
-    const high = Math.sqrt(Math.max(0.05, long * long - dx * dx - dz * dz));
-    const ankle = f.hip - f.drop - f.thigh - f.shin;
-    p.lift = Math.min(p.lift, lerp(p.lift, high + foot[1] + ankle + f.drop - f.hip, weight));
-  }
-  for (const [side, foot, heel, toes] of [
-    ["L", front, -0.25 * Math.sin(Math.PI * stepped), 0.1],
-    ["R", rear, 0.75 * up, -0.5 + 0.5 * up],
-  ] as const) {
-    const [thigh, shin, sole] = standing(p, side, foot, heel, toes, f);
-    set(`thigh${side}`, thigh, plants);
-    set(`shin${side}`, shin, plants);
-    set(`foot${side}`, sole, plants);
-  }
+  place(p, f, weight, plants, {
+    L: [front, -0.25 * Math.sin(Math.PI * stepped), 0.1],
+    R: [rear, 0.75 * up, -0.5 + 0.5 * up],
+  });
+}
+
+/**
+ * An archer's body, under arms that `pose.ts` has already turned: side on to the target, the weight on the
+ * back leg while the string is drawn (`drawn`, 0 to 1), and over the front one as the arrow leaves (`loosed`).
+ */
+export function shootWith(p: Pose, m: Motion, drawn: number, loosed: number): void {
+  const weight = drawn * steady(m);
+  if (weight <= 0) return;
+  const f = m.frame ?? FRAME;
+  const size = sizeOf(f);
+  // The hips take over a part of the shoulders' turn: the line of the shot stays.
+  const yaw = -0.34 * weight;
+  const [x, y, z] = p.turns.chest ?? [0, 0, 0];
+  p.turns.hips = [0, yaw, 0];
+  p.turns.chest = [x - 0.08 * weight * (1 - loosed), y - yaw, z];
+  p.forward = lerp(-0.12, 0.08, loosed) * size * weight;
+  p.lift = lerp(p.lift, -0.07 * size, weight);
+  const [behind, up] = trails(m.drift?.[0] ?? 0);
+  place(p, f, weight, steady(m), {
+    L: [[STANDS.L[0] * size, up, (STANDS.L[1] + 0.16) * size + behind], 0, 0.1],
+    R: [
+      [STANDS.R[0] * size, up + 0.05 * loosed * size, (STANDS.R[1] - 0.06) * size + behind],
+      0.4 * loosed,
+      -0.95,
+    ],
+  });
+}
+
+/**
+ * Struck: the body gives way to the other side, a foot steps after it to catch it, the knees give and
+ * the arms are flung the other way. `k`: how much of it, `hard`: 1 for a plain blow.
+ */
+export function reelWith(
+  p: Pose,
+  m: Motion,
+  k: number,
+  { ahead, left, hard }: { ahead: number; left: number; hard: number },
+): void {
+  const j = k * hard;
+  const f = m.frame ?? FRAME;
+  const size = sizeOf(f);
+  const weight = k * steady(m);
+  const t = p.turns;
+  const add = (bone: string, x: number, z = 0) => {
+    const [a, b, c] = t[bone] ?? [0, 0, 0];
+    t[bone] = [a + x, b, c + z];
+  };
+  // What is held stays up; the arms are late.
+  add("armR", -0.35 * ahead * j, -0.3 * j);
+  if (!m.hold.both) add("armL", (m.hold.shield ? -0.15 : -0.4) * ahead * j, 0.3 * j);
+  if (weight <= 0) return;
+  t.hips = between(t.hips, [-0.14 * ahead * j, 0, 0.14 * left * j], 1);
+  p.forward = -0.2 * ahead * j * size * steady(m);
+  p.aside = -0.16 * left * j * size * steady(m);
+  p.lift = lerp(p.lift, -0.1 * hard * size, weight);
+  const up = 0.08 * Math.sin(Math.PI * k) * size;
+  const [behind, follows] = trails(m.drift?.[0] ?? 0);
+  const [beside, sideways] = trails(m.drift?.[1] ?? 0);
+  // Which foot catches it: the one on the side it is thrown to.
+  const back = Math.max(0, ahead) * 0.3 * j * size;
+  const on = Math.max(0, -ahead) * 0.3 * j * size;
+  const [toLeft, toRight] = [
+    Math.max(0, -left) * 0.2 * j * size,
+    Math.max(0, left) * 0.2 * j * size,
+  ];
+  const moves = (far: number) => (far > 0.02 ? up : 0) + (follows + sideways) * k;
+  place(p, f, weight, steady(m), {
+    L: [
+      [
+        STANDS.L[0] * size + toLeft + beside * k,
+        moves(on + toLeft),
+        STANDS.L[1] * size + on + behind * k,
+      ],
+      0,
+      0.1,
+    ],
+    R: [
+      [
+        STANDS.R[0] * size - toRight + beside * k,
+        moves(back + toRight),
+        STANDS.R[1] * size - back + behind * k,
+      ],
+      0.35 * Math.max(0, ahead) * k,
+      -0.5,
+    ],
+  });
+}
+
+/** Seconds the legs hold out before somebody goes over on their back. */
+export const GIVES = 0.26;
+/** Struck down: it reels, one foot goes back but does not hold, the knees give and the arms fly up. */
+export function giveWay(p: Pose, m: Motion): void {
+  const f = m.frame ?? FRAME;
+  const size = sizeOf(f);
+  Object.assign(p.turns, {
+    chest: [-0.12, 0.2, 0.08],
+    head: [-0.38, 0.1, 0],
+    armR: [-1.0, 0, -0.85],
+    foreR: [-0.5, 0, 0],
+    armL: [-0.9, 0, 0.75],
+    foreL: [-0.7, 0, 0],
+    cape: [0, 0, 0],
+  } satisfies Record<string, Turn>);
+  p.forward = -0.2 * size;
+  p.lift = -0.36 * size;
+  const back = 0.3;
+  // The feet stay on the floor under a body that leans back already.
+  p.turns.hips = [-back, 0, 0];
+  place(p, f, 1, 1, {
+    L: [[STANDS.L[0] * size, 0, (STANDS.L[1] + 0.06) * size], 0, 0.1],
+    R: [[STANDS.R[0] * size, 0, (STANDS.R[1] - 0.12) * size], 0.6, -0.4],
+  });
+  p.turns.hips = [0, 0, 0];
+  p.tip = back;
+  p.rate = 15;
 }
