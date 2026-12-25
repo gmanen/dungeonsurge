@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { loadContent, readyBuilds } from "@dungeonsurge/content";
 import { FRAME } from "../src/scene/idles.ts";
 import type { Pose } from "../src/scene/pose.ts";
 import { mannerOf, standPose, type Temper } from "../src/scene/stances.ts";
@@ -23,9 +24,8 @@ test("every stance has a pose for every bone it moves, at any time", () => {
         expect(Object.values(p.turns).flat().every(Number.isFinite), temper).toBe(true);
         // Nobody sinks far, or floats.
         expect(Math.abs(p.lift), temper).toBeLessThan(0.06);
-        // The hand with the torch is left alone.
+        // The hand with the torch holds on to it.
         expect(open.R === undefined, temper).toBe(torch);
-        expect("armR" in p.turns, temper).toBe(!torch);
       }
 });
 
@@ -37,8 +37,14 @@ test("somebody who walks keeps the pose they had", () => {
   expect(p.lift).toBe(0);
 });
 
-test("only people who exist have a stance", () => {
-  expect(mannerOf(undefined)).toBeUndefined();
-  expect(mannerOf("nobody")).toBeUndefined();
-  expect(mannerOf("brakk")?.temper).toBe("relaxed");
+test("a stance comes from the data, and nobody in a ready-made party shares one", () => {
+  expect(mannerOf("brakk", undefined)).toBeUndefined();
+  expect(mannerOf("nobody", "shy")).toEqual({ temper: "shy", round: undefined });
+  const content = loadContent();
+  const stance = (id: string) =>
+    readyBuilds(content).find((b) => b.id === id)?.appearance?.parts?.stance;
+  for (const { id, leader, companions } of content.parties) {
+    const stances = [leader, ...companions].map(stance).filter(Boolean);
+    expect(new Set(stances).size, id).toBe(stances.length);
+  }
 });

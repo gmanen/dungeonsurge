@@ -165,9 +165,7 @@ def belt(s):
 def lower(s):
     # Wide trousers, stuffed into his boots and hanging over their tops.
     top = 0.355
-    bag = lambda y: 0.010 + 0.012 * smooth(0.86, 0.66, y) + 0.020 * np.exp(-(((y - top - 0.055) / 0.050) ** 2)) - 0.030 * smooth(top + 0.012, top - 0.020, y)
-    legwear.seat(s, TROUSERS)
-    legwear.each(s, legwear.trousers, TROUSERS, top - 0.025, bag, legwear.heaped(top), gather=9, thread="#6d6670", patches=[(1, [(0.415, 0.60), (0.60, 0.575), (0.625, 0.70), (0.43, 0.725)], "#5b4a42")])
+    legwear.tucked(s, TROUSERS, top, thread="#6d6670", patches=[(1, [(0.415, 0.60), (0.60, 0.575), (0.625, 0.70), (0.43, 0.725)], "#5b4a42")])
     legwear.each(s, legwear.footwear, BOOT, top, off=0.010, sole="#2c1f1c", heel=0.028, cap="#4a3328", counter="#4a3328", cuff=(HIDE, 0.050), thread="#a5835c")
     # Straps wound up the shin, from the instep to under the cuff.
     m = s.part.mark()

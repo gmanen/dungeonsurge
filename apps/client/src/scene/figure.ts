@@ -410,6 +410,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   /** How far an archer's arms are lined up with the shot, 0 to 1. */
   let aimed = 0;
   const who = spec.parts && "who" in spec.parts ? spec.parts.who : undefined;
+  const stance = spec.parts && "who" in spec.parts ? spec.parts.stance : undefined;
   const taken = new Set<string>();
   let style: StrikeStyle | null = null;
   let both = false;
@@ -454,7 +455,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   /** Weapons in hand, or at the belt and on the back. */
   /** Those drawn on their own wear coats and skirts that stand out from the leg. */
   const skirted = !!who;
-  const manner = mannerOf(who);
+  const manner = mannerOf(who, stance);
   /** What a hand rests on at the belt, and how far it presses it down. */
   const leant = restsOnHilt(manner) ? held.findIndex((h) => h.stow === "belt" && !h.floats) : -1;
   let press = 0;
@@ -1012,7 +1013,15 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         const busy = full || (both && armed) || (torch?.parent && grounded < 1 && side === "R");
         const over = armed && side === "L" && orb;
         const rests = pace < 0.15 && !gesture && !doing ? pose.open?.[side] : undefined;
-        const want = needs.open ? 1 : needs.holds ? 0 : over ? 0.95 : busy ? 0 : (rests ?? 0.62);
+        const want = needs.open
+          ? 1
+          : needs.holds
+            ? 0
+            : over
+              ? 0.95
+              : busy
+                ? 0
+                : (rests ?? (who ? 0.3 : 0.62));
         fingers[side] += (want - fingers[side]) * (fresh ? 1 : Math.min(1, seconds * 6));
       }
       rig.open?.(fingers.R, fingers.L);

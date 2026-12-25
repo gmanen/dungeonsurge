@@ -8,6 +8,7 @@ import math
 
 import numpy as np
 
+import legwear
 import relief
 from body import CHIN, HEAD_Z, boot_point, hand, leg, leg_x, on_torso, ring, sleeve, trunk
 from dorn import skins
@@ -241,15 +242,8 @@ def fox(s):
 
 
 def lower(s):
-    legs(s, NAVY, puff=0.004, low=0.16)
-    boots(s, SNOW, top=0.470, wide=0.002, sole="#4a5260", rows=20, cuff=SNOW_DARK, cuff_drop=0.030)
-    # A strap over each ankle, buckled outside.
-    m = s.part.mark()
-    b = np.linspace(-math.pi, math.pi, 33)
-    y = 0.165 + 0.016 * np.cos(b)
-    q = np.array([boot_point(a, h, 0.0085) for a, h in zip(b, y)])
-    s.band(q, np.stack([q[:, 0] - leg_x(y), y * 0, q[:, 2]], 1), 0.013, 0.004, s.plain(NAVY), leg)
-    s.part.mirror(m)
+    legwear.slim(s, NAVY, 0.430)
+    legwear.each(s, legwear.footwear, SNOW, 0.415, off=0.006, sole="#4a5260", heel=0.034, peak=0.030, garters=(0.170,), strap=NAVY, clasp=s.plain("#c3ccd8", "metal"), cap=SNOW_DARK, counter=SNOW_DARK, cuff=(SNOW_DARK, 0.030), thread="#7d8799")
 
 
 def outfit():

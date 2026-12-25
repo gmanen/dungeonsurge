@@ -269,9 +269,7 @@ def outfit():
     s = Suit("outfit:shade")
     s.low = s.drops(BELT, 0.090, (0.74, 0.17), (0.78, -0.18), 0.66, 74)
     # Trousers that end in strips of cloth wound round the shin, and soft low shoes: nobody hears them.
-    loose = lambda y: 0.007 + 0.010 * smooth(0.80, 0.60, y) + 0.016 * np.exp(-(((y - 0.480) / 0.040) ** 2)) - 0.020 * smooth(0.445, 0.41, y)
-    legwear.seat(s, HOSE)
-    legwear.each(s, legwear.trousers, HOSE, 0.415, loose, legwear.heaped(0.435, 2), gather=8, thread="#5a5862")
+    legwear.tied(s, HOSE, 0.435, thread="#5a5862")
     legwear.each(s, legwear.wound, WRAP_PALE, top=0.440, low=0.142, turns=7, off=0.008, knot=HIDE_DARK)
     legwear.each(s, legwear.footwear, BOOT, 0.150, off=0.014, sole="#171517", heel=0.008, cap="#232025", cuff=(HIDE, 0.022), thread="#5a5862")
     tunic(s)

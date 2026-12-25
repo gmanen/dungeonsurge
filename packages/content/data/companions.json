@@ -11,6 +11,7 @@
       "eyes": "#6a5030",
       "parts": {
         "who": "dorn",
+        "stance": "stern",
         "hair": "short",
         "face": "calm",
         "ears": "round",
@@ -95,6 +96,7 @@
       "eyes": "#4a8a4a",
       "parts": {
         "who": "finch",
+        "stance": "proud",
         "hair": "swept",
         "face": "calm",
         "ears": "round",
@@ -177,6 +179,7 @@
       "eyes": "#5a4030",
       "parts": {
         "who": "odo",
+        "stance": "weary",
         "hair": "bald",
         "face": "calm",
         "ears": "round",
@@ -253,6 +256,7 @@
       "eyes": "#d08a20",
       "parts": {
         "who": "quill",
+        "stance": "shy",
         "hair": "bob",
         "face": "bright",
         "ears": "round",
@@ -422,6 +426,7 @@
       "eyes": "#3a9a5a",
       "parts": {
         "who": "rhosyn",
+        "stance": "relaxed",
         "hair": "ponytail",
         "face": "stern",
         "ears": "pointed",
@@ -503,6 +508,7 @@
       "eyes": "#5a7ac0",
       "parts": {
         "who": "maren",
+        "stance": "shy",
         "hair": "flowing",
         "face": "bright",
         "ears": "round",

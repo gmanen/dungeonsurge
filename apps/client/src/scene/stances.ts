@@ -1,7 +1,8 @@
 /**
  * How people stand when nothing asks anything of them: the weight on one leg,
  * the hips turned over it, the shoulders the other way, and hands that rest on
- * something. One stance for each temperament; `STANDS` says whose is whose.
+ * something. One stance for each temperament; the data says whose is whose
+ * (`stance`, beside `who`).
  * `pose.ts` calls it, and what somebody does at rest (`idles.ts`) goes on from
  * there. Pure.
  */
@@ -9,7 +10,9 @@ import { Euler, Matrix4, Quaternion, Vector3 } from "three";
 import { FRAME, limb, type Frame } from "./idles.ts";
 import type { Pose, Turn } from "./pose.ts";
 
-export type Temper = "relaxed" | "proud" | "stern" | "wary" | "weary" | "shy";
+import type { StanceId } from "@dungeonsurge/content";
+
+export type Temper = StanceId;
 
 type Point = readonly [x: number, y: number, z: number];
 type Side = "L" | "R";
@@ -94,10 +97,23 @@ interface Stance {
   head: readonly [nod: number, turn: number, tilt: number];
   /** How far the eyes wander, and how quickly. */
   eyes: readonly [far: number, quick: number];
-  /** Where the hands are; the right one only while it holds no torch. */
+  /** Where the hands are; the right one only while it holds no torch. The left one of somebody with nothing at the belt: `bare`. */
   L: Place;
   R: Place;
+  bare?: keyof typeof PLACES;
+  /** How the right hand carries a torch: where, and which way it leans (outwards, up, ahead). Its flame stays clear of hats. */
+  torch: Resting & { leans: Point };
 }
+
+/** A torch in a fist, the elbow bent and near the ribs. */
+const carried = (at: Point, leans: Point): Stance["torch"] => ({
+  at,
+  leans,
+  elbow: [0.35, -1, -0.5],
+  fingers: [-0.25, -0.1, 1],
+  palm: [-1, 0, 0],
+  open: 0,
+});
 
 const STANCES: Readonly<Record<Temper, Stance>> = {
   relaxed: {
@@ -110,6 +126,8 @@ const STANCES: Readonly<Record<Temper, Stance>> = {
     eyes: [0.45, 1],
     L: "hilt",
     R: "belt",
+    bare: "belt",
+    torch: carried([0.3, 0.15, 0.27], [0.3, 1, 0.2]),
   },
   proud: {
     on: "R",
@@ -119,8 +137,10 @@ const STANCES: Readonly<Record<Temper, Stance>> = {
     back: -0.1,
     head: [-0.05, 0.1, 0],
     eyes: [0.35, 0.7],
-    L: "hip",
+    L: "hilt",
     R: "loose",
+    bare: "hip",
+    torch: carried([0.35, 0.33, 0.27], [0.28, 1, 0.12]),
   },
   stern: {
     on: "L",
@@ -132,6 +152,8 @@ const STANCES: Readonly<Record<Temper, Stance>> = {
     eyes: [0.25, 0.6],
     L: "hilt",
     R: "fist",
+    bare: "belt",
+    torch: carried([0.3, 0.24, 0.27], [0.14, 1, 0.14]),
   },
   wary: {
     on: "R",
@@ -143,6 +165,8 @@ const STANCES: Readonly<Record<Temper, Stance>> = {
     eyes: [0.6, 1.6],
     L: "hilt",
     R: "loose",
+    bare: "loose",
+    torch: carried([0.23, 0.17, 0.34], [0.08, 0.85, 0.5]),
   },
   weary: {
     on: "L",
@@ -152,8 +176,10 @@ const STANCES: Readonly<Record<Temper, Stance>> = {
     back: 0.1,
     head: [0.13, 0, 0.08],
     eyes: [0.25, 0.5],
-    L: "belt",
+    L: "hilt",
     R: "loose",
+    bare: "belt",
+    torch: carried([0.36, 0.0, 0.17], [0.5, 1, 0.25]),
   },
   shy: {
     on: "L",
@@ -165,48 +191,31 @@ const STANCES: Readonly<Record<Temper, Stance>> = {
     eyes: [0.4, 1.1],
     L: "folded",
     R: "folded",
+    torch: carried([0.22, 0.17, 0.24], [0.32, 1, 0.34]),
   },
 };
 
 export interface Manner {
   temper: Temper;
   /** How far the clothes stand out in front, where hands lie on them, in metres. */
-  round?: number;
-  /** Hands of their own, instead of the temper's. */
-  L?: Place;
-  R?: Place;
+  round?: number | undefined;
 }
 
-/** Whose is whose. */
-const STANDS: Readonly<Record<string, Manner>> = {
-  brakk: { temper: "relaxed" },
-  finch: { temper: "relaxed", L: "hip" },
-  wren: { temper: "relaxed", L: "loose", R: "hip" },
-  corvin: { temper: "proud" },
-  aldric: { temper: "proud", L: "hilt" },
-  ysolt: { temper: "proud" },
-  isolde: { temper: "proud" },
-  rhosyn: { temper: "relaxed", L: "belt", R: "loose" },
-  odo: { temper: "weary", L: "hilt" },
-  dorn: { temper: "weary", L: "hilt", R: "belt", round: 0.05 },
-  anselma: { temper: "shy", round: 0.05 },
-  orwen: { temper: "weary" },
-  shade: { temper: "wary" },
-  pim: { temper: "wary" },
-  quill: { temper: "shy", round: 0.065 },
-  elin: { temper: "shy", round: 0.04 },
-  maren: { temper: "shy", round: 0.04 },
-  veska: { temper: "stern" },
-  rurik: { temper: "stern" },
-  tomas: { temper: "stern" },
-  ilse: { temper: "stern" },
+/** Whose clothes stand out in front, and how far. */
+const ROUND: Readonly<Record<string, number>> = {
+  quill: 0.065,
+  rhosyn: 0.12,
+  dorn: 0.05,
+  anselma: 0.05,
+  elin: 0.04,
+  maren: 0.04,
 };
-export const mannerOf = (who: string | undefined): Manner | undefined =>
-  who === undefined ? undefined : STANDS[who];
+export const mannerOf = (who: string | undefined, temper: Temper | undefined): Manner | undefined =>
+  temper && { temper, round: who === undefined ? undefined : ROUND[who] };
 
 /** Whether the left hand rests on what hangs at the belt. */
 export const restsOnHilt = (m: Manner | undefined): boolean =>
-  !!m && (m.L ?? STANCES[m.temper].L) === "hilt";
+  !!m && STANCES[m.temper].L === "hilt";
 
 export interface Standing {
   time: number;
@@ -225,6 +234,58 @@ const turnOf = (q: Quaternion): Turn => {
   return [e.x, e.y, e.z];
 };
 const turned = (t: Turn): Quaternion => new Quaternion().setFromEuler(new Euler(...t));
+
+/** Turns arm, forearm and hand so that the hand is there; it goes with the chest, turned like that. */
+function layHand(
+  t: Record<string, Turn>,
+  side: Side,
+  rest: Resting & { leans?: Point },
+  chest: Quaternion,
+  f: Frame,
+): void {
+  const back = chest.clone().invert();
+  const k = SIDE[side];
+  const own = ([a, b, c]: Point) => new Vector3(a * k, b, c);
+  const end = own(rest.at);
+  end.y -= f.chest;
+  end.applyQuaternion(back);
+  const pole = own(rest.elbow).applyQuaternion(back);
+  const [arm, fore] = limb(
+    [k * f.wide, f.shoulder, 0],
+    [end.x, end.y, end.z],
+    [f.upper, f.fore],
+    [pole.x, pole.y, pole.z],
+    "elbow",
+  );
+  t[`arm${side}`] = arm;
+  t[`fore${side}`] = fore;
+  // The bone hangs along its -y, the palm looks at the thigh; what it holds lies along its z.
+  const y = own(rest.fingers).normalize().negate();
+  const x = new Vector3();
+  if (rest.leans) {
+    const z = own(rest.leans).normalize();
+    y.addScaledVector(z, -y.dot(z)).normalize();
+    x.crossVectors(y, z);
+  } else {
+    x.copy(own(rest.palm)).multiplyScalar(-k);
+    x.addScaledVector(y, -x.dot(y)).normalize();
+  }
+  const aim = new Quaternion().setFromRotationMatrix(
+    new Matrix4().makeBasis(x, y, new Vector3().crossVectors(x, y)),
+  );
+  const above = chest.clone().multiply(turned(arm)).multiply(turned(fore));
+  t[`hand${side}`] = turnOf(above.invert().multiply(aim));
+}
+
+/** The right arm of somebody who carries a torch, standing or on the move. */
+export function carryTorch(p: Pose, m: Pick<Standing, "time" | "frame" | "manner">): void {
+  const { torch } = STANCES[m.manner.temper];
+  const [x, y, z] = torch.at;
+  const at: Point = [x, y + 0.006 * Math.sin(m.time * 1.7), z];
+  const [a, b, c] = p.turns.chest ?? [0, 0, 0];
+  // It does not swing with the shoulders.
+  layHand(p.turns, "R", { ...torch, at }, turned([a, b, c]), m.frame ?? FRAME);
+}
 
 /** Changes the pose `p` of somebody who stands about into the stance; how far each hand is open. */
 export function standPose(p: Pose, m: Standing): { R?: number; L?: number } {
@@ -289,33 +350,9 @@ export function standPose(p: Pose, m: Standing): { R?: number; L?: number } {
 
   // --- the hands -----------------------------------------------------------------
   const chest = turned(t.chest);
-  const back = chest.clone().invert();
   const open: { R?: number; L?: number } = {};
   const lay = (side: Side, rest: Resting) => {
-    const k = SIDE[side];
-    const own = ([a, b, c]: Point) => new Vector3(a * k, b, c);
-    const end = own(rest.at);
-    end.y -= f.chest;
-    end.applyQuaternion(back);
-    const pole = own(rest.elbow).applyQuaternion(back);
-    const [arm, fore] = limb(
-      [k * f.wide, f.shoulder, 0],
-      [end.x, end.y, end.z],
-      [f.upper, f.fore],
-      [pole.x, pole.y, pole.z],
-      "elbow",
-    );
-    t[`arm${side}`] = arm;
-    t[`fore${side}`] = fore;
-    // The bone hangs along its -y, the palm looks at the thigh.
-    const y = own(rest.fingers).normalize().negate();
-    const x = own(rest.palm).multiplyScalar(-k);
-    x.addScaledVector(y, -x.dot(y)).normalize();
-    const aim = new Quaternion().setFromRotationMatrix(
-      new Matrix4().makeBasis(x, y, new Vector3().crossVectors(x, y)),
-    );
-    const above = chest.clone().multiply(turned(arm)).multiply(turned(fore));
-    t[`hand${side}`] = turnOf(above.invert().multiply(aim));
+    layHand(t, side, rest, chest, f);
     open[side] = rest.open;
   };
   const placed = (side: Side, place: Place): Resting => {
@@ -325,33 +362,37 @@ export function standPose(p: Pose, m: Standing): { R?: number; L?: number } {
       const over = side === "R" ? 0.026 : 0;
       return { ...PLACES.folded, at: [x, y + over * 0.6, z + (m.manner.round ?? 0) + over] };
     }
-    if (place !== "hilt" && place !== "belt") return PLACES[place];
-    if (place === "belt" || !m.hilt || side === "R") {
+    if (place === "belt") {
       const [x, y, z] = PLACES.belt.at;
       return { ...PLACES.belt, at: [x, y, z + (m.manner.round ?? 0)] };
     }
-    // The hand lies round the grip from outside, below its end.
+    if (place === "loose" || place === "fist") {
+      const [x, y, z] = PLACES[place].at;
+      return { ...PLACES[place], at: [x + (m.manner.round ?? 0), y, z] };
+    }
+    if (place !== "hilt") return PLACES[place];
+    if (!m.hilt || side === "R") return placed(side, s.bare ?? "belt");
+    // The palm lies on the pommel, the fingers hang over it, the elbow stays at the ribs.
     const { at, way } = m.hilt;
+    const fingers = [-0.3, -0.55, 0.78] as const;
+    const on = (i: 0 | 1 | 2) => at[i] + way[i] * 0.03 - fingers[i] * 0.075;
     return {
-      at: [
-        at[0] - way[0] * 0.075 + 0.04,
-        at[1] - way[1] * 0.075 + 0.012,
-        at[2] - way[2] * 0.075 - 0.062,
-      ],
-      elbow: [0.55, -0.3, -1],
-      fingers: [-0.3, -0.42, 1],
-      palm: [-1, -0.35, -0.2],
-      open: 0.22,
+      at: [on(0), on(1), on(2)],
+      elbow: [0.4, -1, -0.8],
+      fingers,
+      palm: [-way[0], -way[1], -way[2]],
+      open: 0.45,
     };
   };
-  lay("L", placed("L", m.manner.L ?? s.L));
-  if (!m.torch) lay("R", placed("R", m.manner.R ?? s.R));
+  lay("L", placed("L", s.L));
+  if (!m.torch) lay("R", placed("R", s.R));
 
   const k = m.calm;
   for (const [bone, to] of Object.entries(t)) {
     const was = p.turns[bone] ?? [0, 0, 0];
     p.turns[bone] = [0, 1, 2].map((i) => was[i]! + (to[i]! - was[i]!) * k) as Turn;
   }
+  if (m.torch) carryTorch(p, m);
   p.lift += (lift - p.lift) * k;
   // Nobody snaps into it.
   p.rate += (6 - p.rate) * k;

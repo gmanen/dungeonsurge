@@ -11,7 +11,7 @@
 import type { StrikeStyle } from "./models/gear.ts";
 import { FRAME, idlePose, practice, type Activity, type Busy, type Frame } from "./idles.ts";
 import { SPIDER_SPLAY } from "./models/beasts.ts";
-import { standPose, type Manner, type Standing } from "./stances.ts";
+import { carryTorch, standPose, type Manner, type Standing } from "./stances.ts";
 
 export type Turn = [x: number, y: number, z: number];
 
@@ -356,6 +356,11 @@ export function poseHumanoid(m: Motion): Pose {
   // --- arms at rest --------------------------------------------------------------
   t.armL = [s * 0.55 * walking * swing * 1.5 + 0.08, 0, 0.2];
   t.foreL = [-0.34 - 0.6 * m.pace * walking, 0, 0];
+  if (!m.guard && m.manner) {
+    // The palms look inwards and a little back, however the forearm is held.
+    t.handL = [0, -0.7, 0];
+    if (m.free) t.handR = [0, 0.7, 0];
+  }
   if (!m.guard && m.free) {
     // No two arms hang alike.
     t.armR = [-s * 0.55 * walking * swing * 1.5 - 0.02, 0, -0.26];
@@ -365,6 +370,7 @@ export function poseHumanoid(m: Motion): Pose {
     t.armR = [-0.95 + breath * 0.02 - s * 0.05 * walking, 0, -0.32];
     t.foreR = [-1.05, 0, 0];
     aimHand(p, "R", 1.25);
+    if (m.manner) carryTorch(p, { time: m.time, frame: m.frame, manner: m.manner });
   } else {
     guardArms(p, m, breath);
     if (hold.style !== "magic") alert(p, m, 0.6 * (1 - walking));

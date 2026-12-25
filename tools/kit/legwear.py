@@ -95,6 +95,33 @@ def trousers(s, right, colour, low, off, folds, seed=4, depth=0.0130, gather=0.0
     s.part.grid(q, p, leg, away=np.stack([leg_x(y), y, _leg(y)[:, 3]], 1))
 
 
+def tucked(s, colour, top, loose=1.0, gather=9, bulge=1.0, **kw):
+    """Wide ones, stuffed into boots of the height `top` and hanging over them."""
+    off = lambda y: 0.004 + loose * (0.006 + 0.012 * smooth(0.86, 0.66, y)) + bulge * 0.020 * np.exp(-(((y - top - 0.055) / 0.050) ** 2)) - (0.012 + 0.018 * loose) * smooth(top + 0.012, top - 0.020, y)
+    seat(s, colour)
+    each(s, trousers, colour, top - 0.025, off, heaped(top), gather=gather, **kw)
+
+
+def slim(s, colour, top, **kw):
+    """Close ones, for high boots."""
+    seat(s, colour)
+    each(s, trousers, colour, top - 0.030, lambda y: 0.0055 - 0.009 * smooth(top + 0.02, top - 0.01, y), None, depth=0.0085, **kw)
+
+
+def tied(s, colour, at, **kw):
+    """Gathered into a band below the knee, at the height `at`."""
+    off = lambda y: 0.007 + 0.010 * smooth(0.80, 0.60, y) + 0.016 * np.exp(-(((y - at - 0.045) / 0.040) ** 2)) - 0.020 * smooth(at + 0.010, at - 0.025, y)
+    seat(s, colour)
+    each(s, trousers, colour, at - 0.020, off, heaped(at, 2), gather=8, **kw)
+
+
+def falling(s, colour, low=0.095, **kw):
+    """Straight ones that fall over the shoe and break there."""
+    off = lambda y: 0.007 + 0.013 * smooth(0.75, 0.30, y) + 0.006 * smooth(0.20, low, y)
+    seat(s, colour)
+    each(s, trousers, colour, low, off, heaped(low + 0.012, 3, 0.034), **kw)
+
+
 def seat(s, colour, seed=5):
     p = s.patch(300, 120, colour)
     weave(p, seed)
@@ -159,9 +186,10 @@ def lifted(z, heel):
     return heel * smooth(0.045, -0.005, z) + 0.007 * smooth(0.115, 0.165, z)
 
 
-def footwear(s, right, colour, top, off=0.006, sole="#2a1d18", heel=0.020, cap=None, counter=None, strap=None, clasp=None, cuff=None, laces=None, peak=0.0, slouch=(), thread="#9a7a58", seed=8, cols=27, rows=20):
+def footwear(s, right, colour, top, off=0.006, sole="#2a1d18", heel=0.020, cap=None, counter=None, strap=None, clasp=None, cuff=None, laces=None, peak=0.0, flare=0.0, garters=(), slouch=(), thread="#9a7a58", seed=8, cols=27, rows=20):
     """One boot. `top`: its height, `peak`: how much higher it is in front; `heel`: how high it stands behind. `cap`, `counter`: the
     colours of a second leather over the toes and round the heel; `strap`: one over the instep; `slouch`: folds round the ankle;
+    `flare`: how far its top stands off the leg; `garters`: heights of straps round the shin, buckled outside, in `strap`'s colour;
     `cuff`: (colour, how deep) of a turned-down top; `laces`: their colour."""
     a = angles(cols)
     front = np.exp(-((a / 0.95) ** 2))
@@ -171,6 +199,7 @@ def footwear(s, right, colour, top, off=0.006, sole="#2a1d18", heel=0.020, cap=N
     aa = np.broadcast_to(a, y.shape)
     ankle = -0.0035 * np.exp(-(((y - 0.135) / 0.030) ** 2))  # it is narrowest there
     calf = 0.007 * np.exp(-(((y - 0.30) / 0.075) ** 2)) * smooth(-0.2, -1.0, np.cos(aa))
+    calf = calf + flare * smooth(top - 0.16, top, y)
     folds = [*slouch, (-70, 0.150, 60, 0.128, 0.0085, 0.8), (75, 0.182, -40, 0.160, 0.0085, 0.6), (150, 0.165, 235, 0.140, 0.0085, 0.6)]
     high, _ = ridges(folds, np.degrees(aa), y)
     surface = lambda aa, y, out=0.0: _raised(boot_point(aa, y, out), heel)
@@ -202,7 +231,19 @@ def footwear(s, right, colour, top, off=0.006, sole="#2a1d18", heel=0.020, cap=N
     if counter:
         over((122, 238), (0.098, 0.010), counter, off + 0.0010, 2)
     _soled(s, sole, off, heel)
-    if strap:
+    for h_ in garters:
+        t = np.linspace(-math.pi, math.pi, 33)
+        hs = h_ + 0.006 * np.cos(t + 0.6)
+        extra = np.interp(h_, y[::-1, 0], (ankle + calf)[::-1, 0])
+        line = surface(t, hs, off + 0.004 + max(0.0, float(extra)))
+        out = np.stack([line[:, 0] - leg_x(h_), 0 * t, line[:, 2]], 1)
+        s.band(line, out, 0.016, 0.004, s.plain(strap), leg)
+        if clasp is not None:
+            i = 24
+            o = unit(out[i])
+            side = unit(np.cross([0, 1.0, 0], o))
+            s.buckle(line[i] + o * 0.004, np.stack([side, np.cross(o, side), o]), 0.009, 0.010, clasp, leg, 0.0023)
+    if strap and not garters:
         t = np.linspace(-118, 118, 27) * D
         hs = 0.088 + 0.018 * (1 - np.cos(t)) * 0.5
         line = surface(t, hs + 0.004, off + 0.005)
@@ -227,6 +268,11 @@ def footwear(s, right, colour, top, off=0.006, sole="#2a1d18", heel=0.020, cap=N
         stitches(c, [(0, 0.86), (0.5, 0.86), (1, 0.86)], thread, 0.0050, 44)
         s.part.sheet(g, 0.004, c, leg, away=np.stack([leg_x(yy[:, 0]), yy[:, 0], 0 * t], 1), lining_patch=s.plain(sole), closed=True)
     return p
+
+
+def on_foot(a, y, off, heel):
+    """A place on a shoe that `footwear` made with that heel, for what is put over it."""
+    return _raised(boot_point(a, y, off), heel)
 
 
 def _raised(q, heel):
