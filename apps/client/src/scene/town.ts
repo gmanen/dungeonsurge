@@ -185,13 +185,14 @@ export function buildTown(
   const people = Array.from({ length: IN_SIGHT }, () => new Vector4());
   const eye = new Vector3(0, Math.sin(ELEVATION), Math.cos(ELEVATION)).applyAxisAngle(UP, -YAW);
   const sight: InSight = { people: { value: people }, eye: { value: eye } };
-  const lit = (ink = 1, more = {}, opens = true) =>
+  const lit = (ink = 1, more = {}, opens = true, strokes = 0) =>
     sunlit(
       new MeshLambertMaterial({ vertexColors: true, ...more }),
       day,
       lamps,
       ink,
       opens ? sight : null,
+      strokes,
     );
   const laid = (kind: SurfaceKind, depth = 0, ink = 1, opens = true) =>
     lay(lit(ink, {}, opens), surfaces.reliefs[kind], surfaces.deep, { depth });
@@ -199,10 +200,11 @@ export function buildTown(
     stone: laid("rock"),
     wood: laid("timber"),
     iron: laid("iron"),
-    cloth: laid("grain", 0, 0.6),
+    // Up close, the grain of stone would be a rash on these. How large their uv is: UV_SCALE in tools/props/shapes.py.
+    cloth: lit(0.6, {}, true, 1.5),
     leather: laid("grain"),
-    plaster: laid("grain"),
-    tile: laid("grain", 0, 0.8),
+    plaster: lit(1, {}, true, 0.5),
+    tile: lit(0.8, {}, true, 0.6),
     plain: lit(),
     leaf: lit(0, { side: DoubleSide }),
     // Of a tree only the leaves open: its bed and trunk hide next to nothing.
