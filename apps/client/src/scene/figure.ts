@@ -729,6 +729,12 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       const facing = this.head();
       if (!b?.parent || !facing) return () => {};
       const was = b.quaternion.clone();
+      // No raised arm or sword before the face.
+      const arms = (["armR", "foreR", "armL", "foreL"] as const).flatMap(
+        (name) => bone(name) ?? [],
+      );
+      const raised = arms.map((arm) => arm.quaternion.clone());
+      for (const arm of arms) arm.quaternion.identity();
       const neck = b.parent.getWorldQuaternion(new Quaternion()).invert();
       b.quaternion.setFromEuler(new Euler(0, facing.turn, 0)).premultiply(neck);
       // A loaded model has bones of its own, which follow these.
@@ -737,6 +743,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       return () => {
         if (torch) torch.visible = true;
         b.quaternion.copy(was);
+        arms.forEach((arm, i) => arm.quaternion.copy(raised[i] as Quaternion));
         rig.sync?.(0, false, mood);
       };
     },

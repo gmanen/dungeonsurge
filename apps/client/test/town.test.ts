@@ -1,6 +1,7 @@
 import { loadTown, type Town } from "@dungeonsurge/content";
 import { describe, expect, it } from "vitest";
 import { sceneToTown, townToScene } from "../src/scene/town.ts";
+import { gatherFolk, moveFolk, peopled } from "../src/town/folk.ts";
 import {
   atDoor,
   before,
@@ -110,6 +111,39 @@ describe("walking in the town", () => {
       const front = clear(plan, all, [at[0] + Math.sin(a) * off, at[1] - Math.cos(a) * off]);
       expect(before(plan, all, front)?.id).toBe(id);
     }
+  });
+  it("the people of the town stand and walk where there is room", () => {
+    const all = new Set([...plan.buildings, ...plan.stalls].map((b) => b.id));
+    let folk = gatherFolk(plan);
+    const been = new Set<string>();
+    for (let t = 0; t < 90; t += 0.1) {
+      folk = moveFolk(plan, folk, [], 0.1);
+      for (const { id, at } of folk) {
+        const free = clear(plan, all, at);
+        expect(Math.hypot(free[0] - at[0], free[1] - at[1]), `${id} at ${at.join()}`).toBeLessThan(
+          0.4,
+        );
+        const end = plan.folk.find((f) => f.id === id)?.way?.at(-1);
+        if (end && Math.hypot(end[0] - at[0], end[1] - at[1]) < 0.1) been.add(id);
+      }
+    }
+    expect([...been].sort()).toEqual(plan.folk.flatMap((f) => (f.way ? [f.id] : [])).sort());
+  });
+  it("one who walks waits for the party, and the party walks round whoever stands", () => {
+    const porter = plan.folk.find((f) => f.way)!;
+    const before = gatherFolk(plan).map((f) => ({ ...f, rest: 0 }));
+    const next = porter.way![0]!;
+    const far = Math.hypot(next[0] - porter.at[0], next[1] - porter.at[1]);
+    const near: Spot = [
+      porter.at[0] + (next[0] - porter.at[0]) / far,
+      porter.at[1] + (next[1] - porter.at[1]) / far,
+    ];
+    const at = (folk: typeof before) => folk.find((f) => f.id === porter.id)!.at;
+    expect(at(moveFolk(plan, before, [{ at: near }], 0.1))).toEqual(porter.at);
+    expect(at(moveFolk(plan, before, [], 0.1))).not.toEqual(porter.at);
+    const smith = plan.folk[0]!.at;
+    const [x, y] = clear(peopled(plan, before), built, [smith[0] + 0.1, smith[1]]);
+    expect(Math.hypot(x - smith[0], y - smith[1])).toBeGreaterThan(0.6);
   });
   it("those who follow neither stand in each other nor stay behind", () => {
     const now = go(plan, party([10, -14]), [-1, 0], null, 3);
