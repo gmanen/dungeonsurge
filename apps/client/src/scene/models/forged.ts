@@ -547,3 +547,50 @@ export const wingedSpear = inTwo(winged);
 export const greatsword = inTwo(longSword);
 export const mace = inTwo(flanged);
 export const wand = inTwo(twig);
+
+const CHARRED = "#2c2322";
+
+/** Orwen's: ash wood with the root still on. The root was burnt until it closed round an ember that never went out. */
+function rooted(p: PropBuilder, trim: string): void {
+  shaft(p, -0.72, 0.62, 0.0205, { crook: 0.009, knots: [-0.44, 0.31, 0.5], salt: 8 });
+  shaft(p, 0.6, 0.79, 0.0225, { crook: 0, knots: [0.7], salt: 3, paint: CHARRED });
+  foot(p, -0.715, 0.0205);
+  grip(p, -0.12, 0.13, 0.0205, 0.001);
+  bound(p, 0.585, 0.622, 0.022);
+  const claws = 5;
+  for (let i = 0; i < claws; i++) {
+    const a = (i / claws) * Math.PI * 2 + 0.4;
+    // No two are alike, and the third broke off half way.
+    const long = [1, 0.88, 0.5, 1.06, 0.94][i] as number;
+    const way = (
+      [
+        [0.012, 0, 0.0145],
+        [0.044, 0.05, 0.0125],
+        [0.07, 0.115, 0.0105],
+        [0.062, 0.18, 0.0075],
+        [0.03, 0.228, 0.0015],
+      ] as const
+    ).filter((_, k) => (long < 0.6 ? k < 3 : !brief || k !== 1));
+    p.add(
+      loft(
+        way.map(([out, up, r], row): Triple[] =>
+          Array.from({ length: brief ? 5 : 7 }, (_, k): Triple => {
+            const b = (k / (brief ? 5 : 7)) * Math.PI * 2;
+            const turn = a + up * 2.6;
+            const thick = r * (1 + 0.16 * Math.sin(b * 2 + row * 1.9 + i));
+            const off = out + Math.sin(b) * thick;
+            const beside = Math.cos(b) * thick;
+            return [
+              Math.sin(turn) * off + Math.cos(turn) * beside,
+              Math.cos(turn) * off - Math.sin(turn) * beside,
+              0.765 + up * long,
+            ];
+          }),
+        ),
+      ),
+      CHARRED,
+    );
+  }
+  p.add(gem(0.045), trim, { at: [0, 0, 0.872], scale: [0.9, 0.9, 1.25], glow: 1 });
+}
+export const emberStaff = inTwo(rooted);

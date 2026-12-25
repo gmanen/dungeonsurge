@@ -8,6 +8,7 @@ import math
 
 import numpy as np
 
+import relief
 import hale
 from body import CHIN, HEAD_Z, hand, on_torso, sleeve, trunk
 from brakk import roll
@@ -15,7 +16,7 @@ from drawn import pen, tone, under, wedge
 from hair import Hair, scalp
 from heads import head
 from mesh import curve, smooth, spline, unit
-from outfits import D, Suit, boots, legs, weave
+from outfits import D, Suit, boots, legs, stitches, weave
 from veska import BELT, hang
 
 WOOL, WOOL_DARK, SHIRT = "#5a5a62", "#3b3b43", "#2f2e36"
@@ -73,7 +74,12 @@ def tunic(s):
     p = s.patch(1100, 420, WOOL)
     weave(p, 7, 0.020)
     tone(p, [wedge(0.31, 0.42, 0.36, 1.0, 0.045), wedge(0.70, 0.46, 0.65, 1.0, 0.050), wedge(0.13, 0.4, 0.09, 1.0, 0.045), wedge(0.86, 0.45, 0.90, 1.0, 0.045)], SHADE)
-    pen(p, [[(0.13, 0.48), (0.10, 0.75), (0.09, 0.98)], [(0.86, 0.50), (0.89, 0.76), (0.90, 0.98)], [(0.70, 0.56), (0.67, 0.78), (0.65, 0.98)]], 7, INK)
+    relief.creased(p, [[(0.13, 0.48), (0.10, 0.75), (0.09, 0.98)], [(0.86, 0.50), (0.89, 0.76), (0.90, 0.98)], [(0.70, 0.56), (0.67, 0.78), (0.65, 0.98)]], 9, 1.1, 0.66)
+    # Seams under the arms and down the back; a shoulder that rubbed through under a strap and was closed with black.
+    for u in (0.25, 0.75, 0.02):
+        relief.creased(p, [[(u, 0.04), (u + 0.003, 0.5), (u, 1.0)]], 8, 1.1, 0.68)
+        stitches(p, [(u + 0.009, 0.06), (u + 0.012, 0.5), (u + 0.009, 0.98)], "#82828c", 0.0024, 26)
+    relief.mended(p, [(0.845, 0.16), (0.915, 0.13), (0.925, 0.33), (0.852, 0.35)], WOOL_DARK, "#8c8c96", 0.5)
     # Open at the throat in a narrow V; the scarf fills it.
     hi = lambda a: 1.402 - 0.060 * np.exp(-((a / 17) ** 2)) - 0.012 * np.exp(-(((np.abs(a) - 90) / 34) ** 2))
     s.wrap(BELT - 0.02, hi, over, p, rows=20, cols=69, thick=0.007, lining=s.plain(WOOL_DARK))
@@ -91,8 +97,17 @@ def tunic(s):
     r = s.patch(620, 520, WOOL)
     weave(r, 8, 0.020)
     tone(r, [wedge(0.86, 0.35, 0.70, 1.0, 0.09), wedge(0.40, 0.45, 0.32, 1.0, 0.07)], SHADE)
-    pen(r, [[(0.52, 0.40), (0.42, 0.70), (0.35, 0.97)]], 7, INK)
-    r.rect(0.925, 0, 1, 1, WOOL_DARK)
+    relief.creased(r, [[(0.52, 0.40), (0.42, 0.70), (0.35, 0.97)]], 9, 1.1, 0.66)
+    # The binding is quilted leather, worn grey where a hand goes in under it.
+    r.rect(0.915, 0, 1, 1, WOOL_DARK)
+    relief.creased(r, [[(0.913, 0.0), (0.913, 0.5), (0.913, 1.0)]], 9, 1.4, 0.62)
+    stitches(r, [(0.957, 0.02), (0.957, 0.5), (0.957, 0.98)], "#82828c", 0.0060, 34)
+    # Three flat pockets in the breast, for what is not to be heard.
+    for k in range(3):
+        u, v = 0.50 + 0.105 * k, 0.40 + 0.030 * k
+        r.poly([(u, v), (u + 0.082, v + 0.012), (u + 0.078, v + 0.20), (u + 0.004, v + 0.19)], WOOL_DARK)
+        relief.creased(r, [[(u, v), (u + 0.002, v + 0.10), (u + 0.004, v + 0.19)], [(u + 0.082, v + 0.012), (u + 0.080, v + 0.10), (u + 0.078, v + 0.20)], [(u + 0.004, v + 0.19), (u + 0.04, v + 0.197), (u + 0.078, v + 0.20)]], 7, 1.6, 0.60)
+        r.poly([(u - 0.004, v - 0.006), (u + 0.086, v + 0.006), (u + 0.085, v + 0.050), (u - 0.003, v + 0.038)], HIDE)
     q = np.array(rows)
     s.part.sheet(q, 0.006, r, trunk, away=np.stack([ys * 0, ys, ys * 0], 1), lining_patch=s.plain(WOOL_DARK))
 
@@ -102,10 +117,13 @@ def skirt(s):
         p = s.patch(w, 330, WOOL)
         weave(p, seed, 0.020)
         tone(p, [*[wedge(f + 0.01, 0.03, f + 0.03, 1.0, 0.10) for f in folds], under(0.14, 0.012, 4)], SHADE)
-        pen(p, [[(f, 0.08), (f + 0.01, 0.5), (f + 0.02, 0.92)] for f in folds], 7, INK)
-        p.rect(0, 0.90, 1, 1, WOOL_DARK)
+        relief.creased(p, [[(f, 0.08), (f + 0.01, 0.5), (f + 0.02, 0.92)] for f in folds], 9, 1.1, 0.66)
+        relief.strapped(p, [(0.885, 1.0)], WOOL_DARK, 1.0)
         for b in box:
             p.rect(*b, WOOL_DARK)
+        stitches(p, [(0.0, 0.925), (0.5, 0.925), (1.0, 0.925)], "#82828c", 1.9 / w, w // 15)
+        if seed == 13:
+            relief.darned(p, (0.66, 0.34), (0.70, 0.60), "#8c8c96", 7, 0.018, 0.0050)
         return p
 
     # Behind one piece, in front two that overlap like the breast; open at both sides.
@@ -116,7 +134,7 @@ def skirt(s):
 
 def belt(s):
     b = s.patch(900, 80, HIDE)
-    b.shade(lambda u, v: 1.08 - 0.2 * v).rect(0, 0, 1, 0.10, HIDE_DARK).rect(0, 0.90, 1, 1, HIDE_DARK)
+    relief.tooled(b, "#7a6455", 0.14, 80)
     s.belt(BELT, 0.052, 0.010, 0.037, b)
     iron = s.plain(hale.STEEL_LOW, "metal")
     at, f = on_torso(-10 * D, BELT, 0.049)
@@ -142,7 +160,7 @@ def arms(s):
     p = s.patch(460, 460, WOOL)
     weave(p, 27, 0.02)
     tone(p, [wedge(0.33, 0.12, 0.27, 0.62, 0.13), wedge(0.68, 0.25, 0.74, 0.78, 0.12), [(0.14, 0.72), (0.5, 0.79), (0.86, 0.71), (0.5, 0.87)]], SHADE)
-    pen(p, [[(0.24, 0.73), (0.46, 0.78), (0.72, 0.73)], [(0.30, 0.60), (0.46, 0.64), (0.62, 0.61)], [(0.30, 0.16), (0.27, 0.36), (0.29, 0.52)]], 6, INK)
+    relief.creased(p, [[(0.24, 0.73), (0.46, 0.78), (0.72, 0.73)], [(0.30, 0.60), (0.46, 0.64), (0.62, 0.61)], [(0.30, 0.16), (0.27, 0.36), (0.29, 0.52)]], 8, 1.1, 0.66)
     x = np.linspace(0.142, 0.442, 22)
     off = np.interp(x, [0.142, 0.20, 0.27, 0.36, 0.410, 0.442], [-0.002, 0.007, 0.014, 0.018, 0.026, 0.010])
     sleeve(s.part, x, off, p, push=lambda a, xx: 0.004 * np.sin(xx * 110 + 1.8 * np.cos(a)) * smooth(0.28, 0.35, xx), drop=0.008 * smooth(0.3, 0.42, x))
@@ -169,8 +187,11 @@ def scarf(s):
     p = s.patch(260, 900, ASH)
     weave(p, 41, 0.02)
     tone(p, [wedge(0.30, 0.02, 0.40, 1.0, 0.20), wedge(0.76, 0.20, 0.66, 1.0, 0.14), under(0.07, 0.01, 2)], ASH_SHADE)
-    pen(p, [[(0.33, 0.05), (0.38, 0.5), (0.44, 0.95)], [(0.76, 0.22), (0.72, 0.6), (0.66, 0.92)]], 7, ASH_INK)
+    relief.creased(p, [[(0.33, 0.05), (0.38, 0.5), (0.44, 0.95)], [(0.76, 0.22), (0.72, 0.6), (0.66, 0.92)]], 9, 1.1, 0.66)
     p.rect(0, 0, 0.075, 1, VIOLET).rect(0.925, 0, 1, 1, VIOLET)
+    relief.creased(p, [[(0.085, 0.0), (0.085, 0.5), (0.085, 1.0)], [(0.915, 0.0), (0.915, 0.5), (0.915, 1.0)]], 7, 1.2, 0.70)
+    # A blade went through it, and not through them.
+    relief.darned(p, (0.36, 0.555), (0.62, 0.600), VIOLET, 9, 0.030, 0.010)
     joints = [line[i] for i in (4, 10, 15, 20, 25)]
     ends = np.array([j[1] for j in joints])
     near = s.chains("scarf", [joints], lambda v: (v[:, 0] * 0, np.interp(-v[:, 1], -ends, np.arange(5))), parent="chest", stiff=1.5, gravity=0.5, drag=0.38, radius=0.03)
@@ -182,9 +203,9 @@ def outfit():
 
     s = Suit("outfit:shade")
     s.low = s.drops(BELT, 0.090, (0.74, 0.17), (0.78, -0.18), 0.66, 74)
-    legs(s, HOSE, puff=0.004, low=0.14)
+    relief.worn_trousers(legs(s, HOSE, puff=0.004, low=0.14))
     p = boots(s, BOOT, top=0.400, wide=0.008, sole="#171517", rows=20, cuff=CUFF, cuff_drop=0.055)
-    pen(p, [[(0.25, 0.50), (0.5, 0.56), (0.75, 0.49)], [(0.28, 0.62), (0.5, 0.67), (0.72, 0.61)]], 6, INK)
+    relief.creased(p, [[(0.25, 0.50), (0.5, 0.56), (0.75, 0.49)], [(0.28, 0.62), (0.5, 0.67), (0.72, 0.61)]], 8, 1.1, 0.66)
     tunic(s)
     skirt(s)
     belt(s)

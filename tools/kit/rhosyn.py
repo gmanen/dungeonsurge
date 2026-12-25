@@ -16,7 +16,7 @@ from drawn import blur, folds, hung, pen, tone, under, wedge
 from hair import Hair, scalp
 from heads import fit, head
 from mesh import TAU, curve, smooth, spline, unit
-from outfits import D, LEATHER_DARK, Suit, bracer, boots, ease, legs, stitches, weave
+from outfits import D, LEATHER_DARK, Suit, bracer, boots, ease, legs, sling, stitches, weave
 
 RUST, RUST_DARK, MOSS, CREAM = "#7e4630", "#54302a", "#59613c", "#b9a88c"
 FELT, FELT_DARK, SHIRT, HORN = "#5c4636", "#3b2c26", "#b3a68e", "#cdbb95"
@@ -447,6 +447,7 @@ def outfit():
     del s.part.chunks[first + (len(s.part.chunks) - first) // 2 :]
     quiver(s)
     cape(s)
+    sling(s, 0.68, HIDE, "#3c2a20", s.plain(IRON, "metal"), "#c9b48c")
     cowl(s)
     m = len(s.part.chunks)
     hat(s)

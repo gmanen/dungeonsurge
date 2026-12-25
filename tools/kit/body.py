@@ -441,8 +441,8 @@ def round_face(p, n):
     return n * (1 - front) + egg * front
 
 
-def head_part(drawn=False):
-    """The head and its neck. `drawn`: the neck is a little slimmer in the middle and shows two faint muscles."""
+def head_part(drawn=False, pate=None):
+    """The head and its neck. `drawn`: the neck is a little slimmer in the middle and shows two faint muscles. `pate`: paints a bald head, by the angle and the height over the chin."""
     part = Part(Atlas(1024, 512))
     skin = part.atlas.patch(1000, 600).fill((0, 200))
     # Warm on the cheeks, the tip of the nose lit, shadow under the jaw.
@@ -457,6 +457,9 @@ def head_part(drawn=False):
     h = np.concatenate([[0], h])
     p = np.concatenate([np.broadcast_to(p[0].mean(0), (1, 65, 3)), p])
     centre = np.stack([h * 0, h + CHIN, np.interp(h, [0, 0.03, 0.05], [0.055, 0.03, 0.0])], 1)
+    if pate:
+        rows = np.linspace(1, 0, len(h))
+        pate(skin, lambda a, high: (0.5 + np.asarray(a) / 360, np.interp(high, h, rows)))
     part.grid(p, skin, mouth, (0, 1, 1, 0), away=centre, normals=round_face)
     thin = np.repeat(np.concatenate([[0, 0.4], h[2:] * 0 + 1])[:, None], 65, 1)
     # A thinner line round the lips, or it would fill the crease between them.
