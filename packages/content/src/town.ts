@@ -98,7 +98,11 @@ export const TownSchema = z
         far: z.number().positive(),
         near: z.number().negative(),
       }),
-      z.strictObject({ round: z.number().positive() }),
+      z.strictObject({
+        round: z.number().positive(),
+        /** Round places beyond it one may step out to, through a gate: `[right, away, how wide to either side]`. */
+        beyond: z.array(z.tuple([z.number(), z.number(), z.number().positive()])).optional(),
+      }),
     ]),
     /** From where on things turn pale in the distance, and where they are as pale as they get. */
     air: z

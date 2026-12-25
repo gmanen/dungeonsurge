@@ -28,7 +28,7 @@ import {
   type Spot,
   type Walker,
 } from "../src/town/walk.ts";
-import { Ground, route } from "../src/town/way.ts";
+import { Ground, openLine, route } from "../src/town/way.ts";
 
 const plan = loadTown();
 const built = new Set(["smithy", "entrance", "gatehouse"]);
@@ -217,6 +217,10 @@ describe("walking in the city of guilds", () => {
       .concat(city.background.map((b) => b.model)),
   );
   const ground = new Ground(city, all);
+  /** The guilds' gates to the square; one may have another at its back. */
+  const fronts = city.background.filter(
+    (b) => b.model === "guild-gate" && Math.hypot(...b.at) < 60,
+  );
   const settle = (at: Spot): Spot => {
     for (let i = 0; i < 12; i++) at = clear(city, all, at);
     return at;
@@ -240,7 +244,7 @@ describe("walking in the city of guilds", () => {
       }
   });
   it("the way from the square through each guild's gate is free", () => {
-    const gates = city.background.filter((b) => b.model === "guild-gate");
+    const gates = fronts;
     expect(gates).toHaveLength(6);
     for (const { at } of gates) {
       const far = Math.hypot(...at);
@@ -256,7 +260,9 @@ describe("walking in the city of guilds", () => {
         const at = settle([x, y]);
         const again = clear(city, all, at);
         expect(Math.hypot(again[0] - at[0], again[1] - at[1]), `${x}, ${y}`).toBeLessThan(0.05);
-        expect(Math.hypot(...at)).toBeLessThan(95.5);
+        const beyond = ("round" in city.edge && city.edge.beyond) || [];
+        if (!beyond.some(([u, v, wide]) => Math.hypot(at[0] - u, at[1] - v) < wide + 0.1))
+          expect(Math.hypot(...at)).toBeLessThan(95.5);
       }
   });
   /** Whether a straight line from one to the other goes through a guild's wall. */
@@ -286,7 +292,7 @@ describe("walking in the city of guilds", () => {
     expect(apart).toEqual([]);
   });
   it("nobody is left behind when the first turns sharply behind a gate", () => {
-    for (const { at } of city.background.filter((b) => b.model === "guild-gate"))
+    for (const { at } of fronts)
       for (const side of [-1, 1]) {
         const far = Math.hypot(...at);
         const [ox, oy] = [at[0] / far, at[1] / far];
@@ -306,7 +312,7 @@ describe("walking in the city of guilds", () => {
       }
   });
   it("a tap beyond a wall leads through the gate, and everybody comes along", () => {
-    for (const { at } of city.background.filter((b) => b.model === "guild-gate"))
+    for (const { at } of fronts)
       for (const side of [-1, 1]) {
         const far = Math.hypot(...at);
         const [ox, oy] = [at[0] / far, at[1] / far];
@@ -413,6 +419,31 @@ describe("walking in the city of guilds", () => {
         expect(atDoor(plan, one[0]!.at), `${model} from ${from.join()}`).toBe(true);
       }
     }
+  });
+  it("from the outer streets one gets through the smiths' court to the dungeon's square", () => {
+    const beyond = ("round" in city.edge && city.edge.beyond) || [];
+    expect(beyond.length).toBeGreaterThan(0);
+    for (const [u, v] of beyond) {
+      const way = route(ground, [u, v], [-12, -17]);
+      expect(way.at(-1)).toEqual([-12, -17]);
+      const [long, straight] = [
+        way.reduce((sum, at, i) => {
+          const from = way[i - 1] ?? [u, v];
+          return sum + Math.hypot(at[0] - from[0]!, at[1] - from[1]!);
+        }, 0),
+        Math.hypot(u + 12, v + 17),
+      ];
+      expect(long / straight).toBeLessThan(1.1);
+    }
+  });
+  it("whoever strolls walks where there is room, as far as the party gets", () => {
+    const { round } = city.edge as { round: number };
+    for (const { id, at, way = [] } of city.folk)
+      way.forEach((to, i) => {
+        const from = way[i - 1] ?? at;
+        if (Math.hypot(...from) > round || Math.hypot(...to) > round) return;
+        expect(openLine(city, all, from, to), `${id} to ${to.join()}`).toBe(true);
+      });
   });
   it("its people and the party's first place have room", () => {
     for (const { id, at } of [...city.folk, { id: "start", at: city.start }]) {

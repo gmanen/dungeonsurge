@@ -40,6 +40,8 @@ const SIZES: Readonly<Record<string, readonly [number, number]>> = {
   "quest-board": [2.2, 0.3],
   "great-anvil": [1.6, 1.4],
   ore: [3.2, 1],
+  "toll-bar": [1.7, 0.2],
+  "rampart-low": [4, 1.6],
   rampart: [4, 1.6],
   tower: [2.7, 2.7],
 };
@@ -112,6 +114,11 @@ export const YARDS: Readonly<Record<string, readonly Round[]>> = {
   "smiths-lodging": [
     ...row([-7.35, 4.55], [-3.65, 4.55], 1.2),
     ...row([-1.9, 4.2], [8.1, 4.2], 0.9),
+  ],
+  // The city's gate to the streets outside.
+  "city-gate": [
+    [-3.4, 0, 0.9],
+    [3.4, 0, 0.9],
   ],
   // Its two piers: one walks between them.
   "guild-gate": [
@@ -293,8 +300,21 @@ export function clear(town: Town, built: ReadonlySet<string>, at: Spot): Spot {
   const { edge } = town;
   if ("round" in edge) {
     const [mx, my] = town.entrance.at;
-    const far = Math.hypot(x - mx, y - my) / edge.round;
-    if (far > 1) [x, y] = [mx + (x - mx) / far, my + (y - my) / far];
+    const off = Math.hypot(x - mx, y - my);
+    const outside = off - edge.round;
+    if (outside > 0) {
+      // Back inside, or to a place outside a gate if that is nearer.
+      let back: Spot = [mx + ((x - mx) * edge.round) / off, my + ((y - my) * edge.round) / off];
+      let least = outside;
+      for (const [u, v, wide] of edge.beyond ?? []) {
+        const away = Math.hypot(x - u, y - v);
+        if (away - wide >= least) continue;
+        least = away - wide;
+        const k = Math.min(1, wide / Math.max(away, 1e-6));
+        back = [u + (x - u) * k, v + (y - v) * k];
+      }
+      [x, y] = back;
+    }
   } else {
     // Its far corners are round, as the houses stand.
     const out = y > 0 ? ((x / edge.side) ** 4 + (y / edge.far) ** 4) ** 0.25 : 0;

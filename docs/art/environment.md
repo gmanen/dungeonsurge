@@ -489,6 +489,12 @@ and a plan has the same fields. What is new:
   house. What is under a gallery cannot be seen, so a counter comes out to its edge. A guild on the city's
   near side has no side away from the camera: there the hall goes next to the gate and the lodging house along a
   side wall, its gable to the camera. The blacksmiths' ground is a rough version.
+- **A guild has a gate at its back too**, so that people from the outer streets walk through its court to the square.
+  It stands before the middle of a stretch of the city's wall, where `city-gate` takes the stretch's place, and the
+  stretch nearer to the camera steps down (`rampart-low`): at its full height of 6.2 it would hide the way. Nothing
+  stands within 2.7 of the line from gate to gate, and grass comes up to it on both sides, so that the paving shows it.
+  Outside, `edge.beyond` lets the party a few steps out, up to a guard at a bar (`toll-bar`); the street goes on
+  between a few real houses, and those who live there pass by. Houses on the near side of the street stand farther off.
 - **Ways are found** (`town/way.ts`): a tap beyond a wall leads through the gate. `clear` alone says what is in the
   way. A companion who cannot see the one ahead goes where that one passed. Which squares of the
   ground are free is found out once, a little in every frame after the city opens (`Ground`), and a tap only reads
