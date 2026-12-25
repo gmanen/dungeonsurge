@@ -451,11 +451,12 @@ def city_gate(seed=2600):
     return out + bent_arch(3.3, 2.3, 3.85, 15, 0.95, 1.5, seed + 10)
 
 
-def rampart_low(seed=2700):
-    """The wall's last stretch before that gate steps down towards it, on the left: at its full height it would hide the way."""
+def rampart_low(seed=2700, side=-1):
+    """The wall's last stretch before that gate steps down towards it, on the left (`side` -1)
+    or on the right: at its full height it would hide the way."""
     out = []
     for i, top in enumerate((3.6, 4.4, 5.3, 6.2)):
-        a = -4 + 2 * i
+        a = -side * (2 * i - 3) - 1
         out += courses(a, a + 2, 0, top, 0.6, PALE, seed + i, 1.5, 0.85, rough=0.03)
         out += [q.put((a + 1, 0, 1.0)) for q in boxed((2, top, 1.0), PALE[1], (0, top / 2, -2.0), "stone")]
         out += boxed((2, 0.3, 2.2), PALE[3 if i % 2 else 2], (a + 1, top + 0.1, -0.8), "stone")
@@ -512,6 +513,7 @@ THINGS = {
     "guild-gate": guild_gate,
     "city-gate": city_gate,
     "rampart-low": rampart_low,
+    "rampart-low-right": lambda: rampart_low(side=1),
     "toll-bar": toll_bar,
     "far-roofs-a": lambda: far_roofs(2300),
     "far-roofs-b": lambda: far_roofs(2400),

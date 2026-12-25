@@ -43,8 +43,15 @@ const SIZES: Readonly<Record<string, readonly [number, number]>> = {
   "arms-rack": [1.7, 0.6],
   grindstone: [0.6, 1.2],
   "ore-cart": [0.7, 1.4],
+  // The jewelers' ground.
+  "jewelers-hall": [6.8, 4.2],
+  "jewelers-lodging": [7.2, 3.6],
+  "jewelers-workshop": [5.9, 2.6],
+  "jewelers-board": [2.2, 0.3],
+  "jewelers-sluice": [2.4, 0.7],
   "toll-bar": [1.7, 0.2],
   "rampart-low": [4, 1.6],
+  "rampart-low-right": [4, 1.6],
   rampart: [4, 1.6],
   tower: [2.7, 2.7],
 };
@@ -118,6 +125,15 @@ export const YARDS: Readonly<Record<string, readonly Round[]>> = {
     ...row([-7.35, 4.55], [-3.65, 4.55], 1.2),
     ...row([-1.9, 4.2], [8.1, 4.2], 0.9),
   ],
+  // The steps of the porch, and the round tower.
+  "jewelers-hall": [...row([-3.4, 5.1], [1, 5.1], 1), [6.4, 2.4, 2.4]],
+  // Who sits at the benches.
+  "jewelers-workshop": [-4.2, -1.4, 1.4, 4.2].map((x): Round => [x, 2.5, 0.4]),
+  "jewelers-sluice": [
+    [-3.5, 0, 1],
+    [3.2, 0.1, 0.55],
+  ],
+  "great-stone": [[0, 0, 1.75]],
   "lamp-post": [[0, 0, 0.3]],
   // The city's gate to the streets outside.
   "city-gate": [
