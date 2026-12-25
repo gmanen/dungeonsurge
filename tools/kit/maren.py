@@ -9,13 +9,14 @@ import math
 
 import numpy as np
 
+import relief
 from body import CHIN, FINGERS, HEAD_Z, PALM, SHOULDER, WRIST, arm, arm_radius, arm_z, hand, on_torso, ring, shell, sleeve, trouser, trunk
 from boneclothes import closed, middle_of
 from drawn import blur, folds, hung, pen, tone, under, wedge
 from hair import Hair, scalp
 from heads import head
 from mesh import curve, smooth, spline, unit
-from outfits import D, GOLD, LEATHER_DARK, Suit, boots, ease, legs, weave
+from outfits import D, GOLD, LEATHER_DARK, Suit, boots, ease, legs, stitches, weave
 
 CREAM, MADDER, SUN, SHAWL, SHAWL_DARK = "#c4b398", "#772e2c", "#c8944a", "#9c6a34", "#744d26"
 APRON, BELT, WOOL, STOCKING, BOOT, SILVER = "#7b5238", "#5a3a2a", "#8d9098", "#6d6660", "#5d4030", "#c6ced8"
@@ -169,10 +170,14 @@ def dress(s):
     p = s.patch(620, 460, CREAM)
     weave(p, 3, 0.010)
     tone(p, [wedge(0.60, 0.95, 0.64, 0.45, 0.04), wedge(0.36, 0.95, 0.33, 0.5, 0.04), wedge(0.49, 0.98, 0.50, 0.62, 0.03)], LINEN_SHADE)
-    pen(p, [[(0.62, 0.95), (0.63, 0.7), (0.65, 0.5)], [(0.37, 0.95), (0.36, 0.75), (0.33, 0.55)], [(0.50, 0.98), (0.505, 0.8), (0.50, 0.66)]], 6, LINEN_INK)
+    relief.creased(p, [[(0.62, 0.95), (0.63, 0.7), (0.65, 0.5)], [(0.37, 0.95), (0.36, 0.75), (0.33, 0.55)], [(0.50, 0.98), (0.505, 0.8), (0.50, 0.66)]], 8, 1.1, 0.66)
     s.wrap(1.0, 1.412, lambda a, t: 0.018 + 0.016 * np.exp(-(((t - 0.80) / 0.11) ** 2)), p, rows=16, cols=45)
+    # Laced at the breast, as far as the shawl lets one see, and gathered under it.
+    relief.creased(p, [[(0.5, 0.30), (0.501, 0.65), (0.5, 1.0)], *[[(u, 0.98), (u + (0.5 - u) * 0.04, 0.86)] for u in (0.42, 0.45, 0.475, 0.53, 0.555, 0.585)]], 7, 1.1, 0.68)
+    for v in (0.42, 0.52, 0.62, 0.72):
+        p.line([(0.488, v), (0.512, v + 0.05)], 0.0050, WOOL).line([(0.512, v), (0.488, v + 0.05)], 0.0050, WOOL)
     c = s.patch(300, 110, CREAM).shade(lambda u, v: 1.02 - 0.12 * v)
-    pen(c, [[(0.05, 0.5), (0.5, 0.62), (0.95, 0.5)]], 4, LINEN_INK)
+    relief.creased(c, [[(0.05, 0.5), (0.5, 0.62), (0.95, 0.5)]], 6, 1.1, 0.66)
     s.collar(c, 1.385, 1.442, 0.069, 0.056, gap=1, thick=0.005)
 
     q = rounded(unbuild(closed(hung("maren-skirt", (24, 97)))), 1.2)
@@ -191,7 +196,7 @@ def dress(s):
     p = s.patch(1500, 700, CREAM)
     weave(p, 5, 0.010)
     tone(p, [wedge(c + 0.004, 0.99, c + 0.002, 0.10 + 0.9 * w, 1.5 * w) for c, w in PLEATS], LINEN_SHADE)
-    pen(p, [[(c - 0.4 * w, 0.99), (c - 0.2 * w, 0.6), (c, 0.16 + 2 * w)] for c, w in PLEATS], 6, LINEN_INK)
+    relief.creased(p, [[(c - 0.4 * w, 0.99), (c - 0.2 * w, 0.6), (c, 0.16 + 2 * w)] for c, w in PLEATS], 8, 1.1, 0.66)
     tone(p, [[(c + 0.3 * w, 0.06), (c + 1.25 * w, 0.99), (c - 0.55 * w, 0.99), (c - 0.1 * w, 0.55)] for c, w, _ in DEEP], (0.66, 0.60, 0.64))
     pen(p, [[(c - 0.55 * w, 0.99), (c - 0.12 * w, 0.55), (c + 0.3 * w, 0.06)] for c, w, _ in DEEP], 9, (0.42, 0.33, 0.34))
     folds(p, q, LINEN_SHADE, LINEN_INK, wide=6, depth=0.005, ink_at=0.009, pen_width=8, least=8, top=0.0)
@@ -208,6 +213,10 @@ def dress(s):
         u = float(np.interp((k + 0.5) / n * round_, along, np.linspace(0, 1, len(row))))
         sun(p, u, 0.885, 0.055 / round_, p.w / p.h * round_ / drop * (p.h / p.w), turn=0.15 * k)
     p.rect(0, 0.975, 1, 1, "#5c2220")
+    # A square of the band's stuff, where a coal once fell in her lap.
+    relief.mended(p, [(0.640, 0.44), (0.676, 0.425), (0.682, 0.545), (0.644, 0.56)], MADDER, SUN, 0.42)
+    relief.darned(p, (0.300, 0.50), (0.309, 0.60), WOOL, 6, 0.0060, 0.0022)
+    stitches(p, [(0.0, 0.775), (0.5, 0.775), (1.0, 0.775)], MADDER, 0.0022, 120)
     # The folds run on over the band.
     v = np.linspace(0, 1, p.h)[:, None, None]
     p.shade(np.where(v > 0.785, np.clip(shade, 0.55, 1.05), 1).mean(-1) if shade.ndim == 3 else 1)
@@ -236,10 +245,29 @@ def apron(s, q):
     p = s.patch(360, 420, APRON)
     weave(p, 7, 0.02)
     tone(p, [wedge(0.62, 0.05, 0.70, 1.0, 0.16), under(0.07, 0.01, 2)], WARM)
-    pen(p, [[(0.60, 0.06), (0.63, 0.5), (0.64, 0.95)], [(0.28, 0.1), (0.25, 0.35), (0.24, 0.55)]], 6, INK)
+    relief.creased(p, [[(0.60, 0.06), (0.63, 0.5), (0.64, 0.95)], [(0.28, 0.1), (0.25, 0.35), (0.24, 0.55)]], 8, 1.1, 0.66)
     hem = [(0.06, 0.02), (0.06, 0.92), (0.5, 0.945), (0.94, 0.92), (0.94, 0.02)]
-    p.line(hem, 0.010, "#a87b4f")
+    relief.creased(p, [[(0.035, 0.0), (0.035, 0.5), (0.04, 0.93)], [(0.965, 0.0), (0.965, 0.5), (0.96, 0.93)], [(0.04, 0.955), (0.5, 0.972), (0.96, 0.955)]], 8, 1.3, 0.66)
+    stitches(p, [(0.075, 0.02), (0.075, 0.5), (0.09, 0.91), (0.5, 0.935), (0.91, 0.91), (0.925, 0.5), (0.925, 0.02)], "#c0935f", 0.012, 62)
+    # A deep pocket, and the stain of what she pounds in the mortar.
+    relief.mended(p, [(0.27, 0.36), (0.71, 0.345), (0.69, 0.66), (0.60, 0.70), (0.36, 0.70), (0.28, 0.665)], "#734729", "#c0935f", 1.0)
+    p.rect(0.265, 0.345, 0.715, 0.385, BELT)
+    relief.creased(p, [[(0.27, 0.395), (0.5, 0.40), (0.71, 0.39)]], 8, 1.2, 0.62)
+    tone(p, [[(0.70, 0.76), (0.78, 0.74), (0.83, 0.79), (0.80, 0.85), (0.72, 0.84), (0.68, 0.80)], [(0.63, 0.83), (0.66, 0.82), (0.67, 0.85), (0.64, 0.86)]], (0.70, 0.80, 0.62))
     s.part.sheet(g, 0.006, p, s.low, away=(0, 0.8, -0.2), lining_patch=s.plain(BELT))
+    # Herbs she picked on the way look out of it.
+    leaf = s.patch(60, 60, "#6f7f4a")
+    top, down, out = g[5, 7] * 0.5 + g[5, 8] * 0.5, unit(g[8, 8] - g[4, 8]), unit(g[5, 8] * [1, 0, 1])
+    across = unit(np.cross(out, down))
+    for x, lean, long, n in ((-0.016, -0.35, 0.060, 3), (0.002, 0.10, 0.078, 4), (0.018, 0.45, 0.052, 3)):
+        way = unit(across * lean - down + out * 0.22)
+        foot = top + across * x + down * 0.018 + out * 0.004
+        s.part.tube([foot, foot + way * long * 0.6, foot + way * long], [0.0022, 0.0018, 0.001], leaf, s.low, sides=5)
+        for i in range(n):
+            at = foot + way * long * (0.42 + 0.58 * i / (n - 1))
+            m = -1 if i % 2 else 1
+            u = unit(way * 0.8 + across * m * 0.8)
+            s.part.blob(at + u * 0.011, (0.0050, 0.0125, 0.0022), leaf, s.low, axes=np.stack([unit(np.cross(u, out)), u, out]), n=5)
 
 
 def sleeves(s):
@@ -251,11 +279,11 @@ def sleeves(s):
     p = s.patch(420, 560, CREAM)
     weave(p, 24, 0.010)
     tone(p, [wedge(0.34, 0.95, 0.28, 0.50, 0.10), wedge(0.66, 0.96, 0.72, 0.55, 0.12), wedge(0.50, 0.98, 0.50, 0.70, 0.07)], LINEN_SHADE)
-    pen(p, [[(0.33, 0.96), (0.31, 0.78), (0.27, 0.60)], [(0.68, 0.96), (0.70, 0.8), (0.74, 0.62)], [(0.51, 0.98), (0.515, 0.86), (0.50, 0.74)], [(0.25, 0.44), (0.45, 0.49), (0.66, 0.45)]], 6, LINEN_INK)
+    relief.creased(p, [[(0.33, 0.96), (0.31, 0.78), (0.27, 0.60)], [(0.68, 0.96), (0.70, 0.8), (0.74, 0.62)], [(0.51, 0.98), (0.515, 0.86), (0.50, 0.74)], [(0.25, 0.44), (0.45, 0.49), (0.66, 0.45)]], 8, 1.1, 0.66)
     off = np.interp(x, [0.153, 0.30, 0.42, 0.52, 0.575, 0.602], [0.020, 0.020, 0.024, 0.036, 0.028, 0.008])
     sleeve(s.part, x, off, p, push=lambda a, xx: 0.0035 * np.cos(9 * a + 1) * smooth(0.46, 0.58, xx), drop=0.012 * smooth(0.40, 0.54, x) * smooth(0.605, 0.57, x))
     wool = s.patch(260, 260, WOOL)
-    pen(wool, [[(u, 0.0), (u, 0.17), (u, 0.34)] for u in np.linspace(0.04, 0.96, 14)], 5, (0.66, 0.64, 0.70))
+    relief.ribbed(wool, 18, 1.5, 12)
     tone(wool, [[(0, 0.34), (1, 0.34), (1, 0.40), (0, 0.40)]], (0.72, 0.72, 0.78))
     cuff = np.array([0.585, 0.588, 0.612, 0.632])
     sleeve(s.part, cuff, [0.004, 0.013, 0.012, 0.008], wool, (0, 0, 1, 0.38), cap=False)
@@ -338,7 +366,7 @@ def wrapped(s):
             u = (k + 0.5) / 7
             e.poly([(u - 0.055, 0.80), (u + 0.055, 0.80), (u + 0.045, 1), (u - 0.045, 1)], SHAWL)
         t = np.linspace(0, 1, 13)
-        line = np.stack([at[0] + m * (0.012 + lean * t), at[1] - 0.012 - long * t, at[2] - 0.026 - 0.115 * t**0.9], 1)
+        line = np.stack([at[0] + m * (0.012 + lean * t), at[1] - 0.012 - long * t, at[2] - 0.014 - 0.100 * t], 1)
         w = np.interp(t, [0, 0.12, 0.8, 1], [0.018, 0.034, 0.046, 0.056])
         g = np.stack([line + np.array([1, 0, 0]) * (w * u)[:, None] + np.array([0, 0, -1]) * (0.010 * (1 - u * u))[..., None] for u in np.linspace(-1, 1, 7)], 1)
         # The fringe ends unevenly.
@@ -349,9 +377,9 @@ def wrapped(s):
 
 
 def keepsakes(s, q, cloth):
-    """A belt, and what hangs from it: a prayer book, two bells, a shell, a stone with a hole."""
+    """A belt, and what hangs from it: a prayer book, a bell, a shell, a stone with a hole."""
     b = s.patch(700, 80, BELT)
-    b.shade(lambda u, v: 1.08 - 0.2 * v).rect(0, 0, 1, 0.09, LEATHER_DARK).rect(0, 0.91, 1, 1, LEATHER_DARK)
+    relief.tooled(b, "#a87b4f", 0.14, 70)
     s.belt(1.045, 0.050, 0.010, 0.038, b, tilt=0.010)
     brass = s.plain(GOLD, "metal")
     at, f = on_torso(6 * D, 1.046, 0.050)
@@ -378,7 +406,7 @@ def keepsakes(s, q, cloth):
         tone(cloth, [[(u - w * 0.6 / round_, v(long)), (u + w * 1.7 / round_, v(long + 0.012)), (u + w * 1.7 / round_, v(long + down + 0.022)), (u - w * 0.4 / round_, v(long + down + 0.022))]], (0.70, 0.62, 0.62))
         return end, np.stack([side, up, np.cross(side, up)])
 
-    for a, long in ((24, 0.095), (37, 0.130)):
+    for a, long in ((37, 0.130),):
         at, f = hang(a, long, 0.024, (0.020, 0.040))
         prof = [(0.004, 0.006), (0.011, 0.001), (0.014, -0.012), (0.017, -0.024), (0.024, -0.034), (0.0235, -0.037), (0.012, -0.037)]
         c = np.linspace(0, math.tau, 13)
@@ -426,12 +454,13 @@ def outfit():
     trouser(s.part, np.linspace(0.50, 0.12, 8), 0.004, s.plain(STOCKING), cols=13)
     s.part.mirror(m)
     p = boots(s, BOOT, top=0.215, cols=21, rows=14, laces=True, cuff="#a88f76", cuff_drop=0.035)
-    pen(p, [[(0.25, 0.54), (0.5, 0.60), (0.75, 0.53)], [(0.28, 0.63), (0.5, 0.68), (0.72, 0.62)]], 6, INK)
+    relief.creased(p, [[(0.25, 0.54), (0.5, 0.60), (0.75, 0.53)], [(0.28, 0.63), (0.5, 0.68), (0.72, 0.62)]], 8, 1.1, 0.66)
     q, cloth = dress(s)
     apron(s, q)
     sleeves(s)
     keepsakes(s, q, cloth)
     wrapped(s)
+    s.bones["cloaked"] = ("chest", (0, 1.25, -0.27))  # a shield hangs clear of the knot
     return Entry(s.name, s.part, ["main", "trim", "skin"], s.bones, s.springs)
 
 
