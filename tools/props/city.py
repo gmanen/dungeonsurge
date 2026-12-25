@@ -24,6 +24,7 @@ TEMPLE = ["#e2e6ff", "#ecefff", "#d6dbfa", "#e6e8fd"]
 GRASS = ["#5f9344", "#6a9e4b", "#57873e"]
 BRONZE = ["#4f9a90", "#5aa598", "#478f87"]
 RAISED = "#a9dcc4"
+CUT = "#6c6f9c"
 
 
 # --- the cliff ----------------------------------------------------------------------------
@@ -272,20 +273,42 @@ def beam(x0, x1, y0, y1, z0, z1, seed, colors=TEMPLE, about=2.6, rough=0.02, cut
     return [hewn(b - a - 0.015, z1 - z0, y1 - y0, pick(r, colors), seed + i, cut=cut, rough=rough, n=2).put(((a + b) / 2, (y0 + y1) / 2 + r.uniform(-0.01, 0.01), (z0 + z1) / 2)) for i, (a, b) in enumerate(zip(c, c[1:]))]
 
 
+# Signs of curves, hooks and dots: like no letters anybody knows, and nothing in the game says what they mean.
+# An arc is its middle, its width and from where to where it goes, in degrees; a dot only its middle.
+SIGNS = [
+    [(0, -0.25, 0.85, 15, 195), (0.62, -0.03, 0.24, -190, 20), (0, -0.2), (-0.1, -0.85)],
+    [(0, 0, 0.3, 20, 300), (0.12, 0.02, 0.62, -70, 170), (0.1, -0.05, 0.95, 165, 285), (0.85, 0.8)],
+    [(-0.48, 0, 0.48, 0, 180), (0.48, 0, 0.48, 180, 360), (-0.48, -0.42), (0.48, 0.42), (0, 0.95)],
+    [(0.1, 0.1, 0.85, -60, 150), (0.1, 0.1, 0.48, -80, 170), (0.1, 0.1), (-0.72, -0.66)],
+    [(0, 0, 0.26, 0, 360), (0.55, 0.42, 0.36, 60, 250), (-0.62, 0.3, 0.36, 190, 370), (0.02, -0.68, 0.36, -60, 130)],
+    [(-0.25, 0, 0.9, -75, 75), (-0.75, 0, 0.95, -52, 52), (0.2, -0.85, 0.3, 180, 350), (-0.62, 0.05)],
+]
+
+
 def marks(x0, x1, y, z, high, seed):
-    """A band of signs cut into the stone: crosses, bars and squares, dark in their depth."""
+    """A band of signs cut into the stone, dark in their depth."""
     r = np.random.default_rng(seed)
     out = []
     n = int((x1 - x0) / (high * 1.35))
+    g, w = high * 0.4, high * 0.05
+    last = -1
     for i in range(n):
         x = x0 + (i + 0.5) * (x1 - x0) / n
-        g = high * 0.36
-        lines = [[((-1, -1), (1, 1)), ((-1, 1), (1, -1))], [((-1, -1), (-1, 1)), ((1, -1), (1, 1)), ((-1, 0), (1, 0))], [((0, -1), (1, 0)), ((1, 0), (0, 1)), ((0, 1), (-1, 0)), ((-1, 0), (0, -1))], [((0, -1), (0, 1)), ((0, 1), (1, 0.2))]][int(r.integers(4))]
-        for (a, b), (c, d) in lines:
-            p, q = np.array([x + a * g, y + b * g]), np.array([x + c * g, y + d * g])
-            u = (q - p) / np.linalg.norm(q - p)
-            v = np.array([-u[1], u[0]]) * high * 0.055
-            out.append(flat([(*(p - v), z), (*(q - v), z), (*(q + v), z), (*(p + v), z)], "#6c6f9c", "plain", facing=(0, 0, 1), wash=0))
+        # Never the same twice in a row.
+        last = (last + 1 + int(r.integers(len(SIGNS) - 1))) % len(SIGNS)
+        for part in SIGNS[last]:
+            if len(part) == 2:
+                a = np.linspace(0, 2 * math.pi, 9)[:-1]
+                ring = [(x + part[0] * g + math.cos(t) * w * 1.7, y + part[1] * g + math.sin(t) * w * 1.7, z) for t in a]
+                out += [flat([ring[0], ring[k], ring[k + 1], ring[k + 1]], CUT, "plain", facing=(0, 0, 1), wash=0) for k in range(1, 7)]
+                continue
+            cx, cy, rad, a0, a1 = part
+            steps = max(4, int(abs(a1 - a0) / 26))
+            a = np.radians(np.linspace(a0, a1, steps + 1))
+            # Broad in the middle and thin at the ends, as a chisel leaves it.
+            t = w * (0.45 + 0.75 * np.sin(np.linspace(0, math.pi, steps + 1))) if abs(a1 - a0) < 360 else np.full(steps + 1, w)
+            at = lambda k, s: (x + (cx * g) + math.cos(a[k]) * (rad * g + s * t[k]), y + (cy * g) + math.sin(a[k]) * (rad * g + s * t[k]), z)
+            out += [flat([at(k, -1), at(k, 1), at(k + 1, 1), at(k + 1, -1)], CUT, "plain", facing=(0, 0, 1), wash=0) for k in range(steps)]
     return out
 
 
@@ -391,12 +414,24 @@ def guild_gate(seed=2200):
     for s in (-1, 1):
         out += [q.put((s * 2.75, 0, 0)) for q in beam(-0.55, 0.55, 0, 3.3, -0.55, 0.55, seed + s, PALE, 1.1, cut=0.08)]
         out.append(hewn(1.35, 1.35, 0.32, PALE[3], seed + 4 + s, cut=0.07).put((s * 2.75, 3.42, 0)))
-    n = 11
+    # Eleven stones bent along the arch, so that they meet: `along` its length, by the angle.
+    wide, high, n = 2.55, 1.6, 11
+    fine = np.linspace(0, math.pi, 400)
+    way = np.concatenate([[0], np.cumsum(np.hypot(np.diff(np.cos(fine) * wide), np.diff(np.sin(fine) * high)))])
+    each = way[-1] / n
     for i in range(n):
-        a = math.pi * (i + 0.5) / n
-        q = hewn(0.78, 0.8, 0.62, PALE[i % 5], seed + 10 + i, cut=0.06, rough=0.015)
-        out.append(q.put(rot=(0, 0, a - math.pi / 2)).put((math.cos(a) * 2.5, 3.5 + math.sin(a) * 1.55, 0)))
-    out.append(hewn(0.8, 1.0, 1.0, PALE[3], seed + 30, cut=0.08).put((0, 5.15, 0)))
+        key = i == n // 2
+        q = hewn(each - 0.03, 1.02 if key else 0.86, 0.92 if key else 0.68, PALE[3 if key else (i * 2) % 5], seed + 10 + i, cut=0.05, rough=0.014)
+        a = np.interp((i + 0.5) * each + q.p[:, 0], way, fine)
+        ahead = np.stack([-np.sin(a) * wide, np.cos(a) * high], 1)
+        ahead /= np.linalg.norm(ahead, axis=1)[:, None]
+        out_ = np.stack([ahead[:, 1], -ahead[:, 0]], 1)
+        up = q.p[:, 1:2] + (0.08 if key else 0)
+        at = np.stack([np.cos(a) * wide, 3.62 + np.sin(a) * high], 1) + out_ * up
+        q.p = np.concatenate([at, q.p[:, 2:]], 1)
+        q.n = np.concatenate([ahead * q.n[:, :1] + out_ * q.n[:, 1:2], q.n[:, 2:]], 1)
+        q.tri = right_way(q.p, q.tri, q.n)
+        out.append(q)
     return out
 
 

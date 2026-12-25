@@ -477,6 +477,14 @@ and a plan has the same fields. What is new:
   Its stone is painted much bluer and lighter than it should look: the gold of the sun takes that away.
 - **Before the cliff the camera looks up** (`LOOKS_UP` in `town/screen.ts`), or the temple would be cut off.
 - **Beyond the wall there are only roofs** (`far-roofs-a`, `far-roofs-b`): 450 triangles for a whole block of streets.
+- **The signs over the door** (`SIGNS` in `city.py`) are arcs, hooks and dots, so that nobody reads letters in them.
+- **What stands in the guilds' grounds** comes from `tools/props/guilds.py` into `guilds.glb`. A guild has a hall, a
+  lodging house over its quartermaster's store, workshops, a quest board and a court. Keep the middle of the court
+  free on the camera's side: a house of 6.6 hides 8 of ground behind it. The blacksmiths' ground is a rough version.
+- **Ways are found** (`town/way.ts`): a tap beyond a wall leads through the gate. `clear` alone says what is in the
+  way. A companion who cannot see the one ahead goes where that one passed. Which squares of the
+  ground are free is found out once, a little in every frame after the city opens (`Ground`), and a tap only reads
+  that. Where no way leads, one goes to the nearest place there is a way to.
 - **What is far from the picture is not drawn**: houses of a kind are drawn together only where they stand
   together (`CELL` in `scene/town.ts`).
 

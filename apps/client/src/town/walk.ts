@@ -4,6 +4,7 @@
  * game data). The dungeon's rules have no part in it.
  */
 import type { Town } from "@dungeonsurge/content";
+import { openLine } from "./way.ts";
 
 export type Spot = [number, number];
 
@@ -30,6 +31,13 @@ const SIZES: Readonly<Record<string, readonly [number, number]>> = {
   "guild-wall": [3, 0.4],
   "guild-wall-short": [1.5, 0.4],
   "guild-post": [0.6, 0.6],
+  // The blacksmiths' ground.
+  "smiths-hall": [6.6, 3.7],
+  "smiths-forges": [7.2, 2.8],
+  "smiths-lodging": [5.4, 3.2],
+  "quest-board": [2.2, 0.5],
+  "great-anvil": [1.6, 1.4],
+  ore: [3.2, 1],
   rampart: [4, 1.6],
   tower: [2.7, 2.7],
 };
@@ -83,6 +91,30 @@ export const YARDS: Readonly<Record<string, readonly Round[]>> = {
   alchemist: [
     [4.55, 3.4, 0.72],
     [5.65, 3.9, 0.35],
+  ],
+  // The piers of the porch, and a basket of fire on either side.
+  "smiths-hall": [
+    [-1.95, 4.4, 0.85],
+    [1.95, 4.4, 0.85],
+    [-3.2, 5.4, 0.3],
+    [3.2, 5.4, 0.3],
+  ],
+  // Before each fire an anvil and a barrel.
+  "smiths-forges": [-4.6, 0, 4.6].flatMap((x): Round[] => [
+    [x + 0.5, 3.9, 0.45],
+    [x - 1.6, 3.15, 0.4],
+  ]),
+  // The posts of the balcony, wood, sacks and boxes.
+  "smiths-lodging": [
+    [-5.2, 4.25, 0.2],
+    [-1.73, 4.25, 0.2],
+    [1.73, 4.25, 0.2],
+    [5.2, 4.25, 0.2],
+    [-0.4, 3.5, 0.7],
+    [-0.2, 5.05, 0.6],
+    [-4.5, 4.95, 0.45],
+    [-5.35, 5.2, 0.4],
+    [-4.7, 5.85, 0.4],
   ],
   // Its two piers: one walks between them.
   "guild-gate": [
@@ -381,7 +413,11 @@ export interface Walker {
   at: Spot;
   /** The way it faces, in the plan's directions: [right, away], of length 1. */
   facing: Spot;
+  /** The last places it passed, the latest at the end: whoever loses sight of it follows them. */
+  passed?: readonly Spot[];
 }
+/** How far apart those places are, and how many are kept. */
+const PASSED = { every: 0.6, most: 40 };
 
 /** In hexes' sides a second. */
 const SPEED = 5.2;
@@ -393,6 +429,29 @@ const unit = ([x, y]: Spot): Spot => {
   const long = Math.hypot(x, y) || 1;
   return [x / long, y / long];
 };
+
+/** Where the others stand round the first, when a party arrives somewhere. */
+const ROUND_THE_FIRST: readonly Spot[] = [
+  [0, 0],
+  [-1.5, -1.1],
+  [1.6, -1.3],
+  [0.2, -2.4],
+];
+/**
+ * A party that arrives at `at`. Everyone goes to their place from there in small steps:
+ * set down at once, somebody could end up on the other side of a wall.
+ */
+export function gather(town: Town, built: ReadonlySet<string>, at: Spot, many: number): Walker[] {
+  const first = clear(town, built, at);
+  return Array.from({ length: many }, (_, i): Walker => {
+    const [dx, dy] = ROUND_THE_FIRST[i % ROUND_THE_FIRST.length]!;
+    const steps = Math.ceil(Math.hypot(dx, dy) / 0.2);
+    let here = first;
+    for (let k = 0; k < steps; k++)
+      here = clear(town, built, [here[0] + dx / steps, here[1] + dy / steps]);
+    return { at: here, facing: [0, 1] };
+  });
+}
 
 /** Everybody `seconds` later: the first walks `way`, or to `goal`, and the others follow. */
 export function walk(
@@ -406,9 +465,18 @@ export function walk(
   const out: Walker[] = [];
   party.forEach((walker, i) => {
     const [x, y] = walker.at;
-    const target = i > 0 ? out[i - 1]!.at : goal && towards(town, walker.at, goal);
+    const ahead = out[i - 1];
+    const lost =
+      ahead &&
+      Math.hypot(ahead.at[0] - x, ahead.at[1] - y) > BEHIND + 0.3 &&
+      !openLine(town, built, walker.at, ahead.at);
+    // Round the corner, where the one ahead went.
+    const trace = lost
+      ? ahead.passed?.findLast((at) => openLine(town, built, walker.at, at))
+      : undefined;
+    const target = ahead ? (trace ?? ahead.at) : goal && towards(town, walker.at, goal);
     const [dx, dy] = target ? [target[0] - x, target[1] - y] : [0, 0];
-    const left = Math.hypot(dx, dy) - (i === 0 ? 0 : BEHIND);
+    const left = Math.hypot(dx, dy) - (i === 0 || trace ? 0 : BEHIND);
     const wish: Spot | null = i === 0 && way ? way : left > 0.05 ? unit([dx, dy]) : null;
     let step = wish ? SPEED * seconds : 0;
     // Nobody overshoots; who fell behind hurries a little.
@@ -424,7 +492,16 @@ export function walk(
       next = [next[0] + ux * push, next[1] + uy * push];
     }
     next = clear(town, built, next);
-    out.push({ at: next, facing: wish ?? walker.facing });
+    const passed = walker.passed ?? [];
+    const last = passed.at(-1);
+    out.push({
+      at: next,
+      facing: wish ?? walker.facing,
+      passed:
+        last && Math.hypot(next[0] - last[0], next[1] - last[1]) < PASSED.every
+          ? passed
+          : [...passed, next].slice(-PASSED.most),
+    });
   });
   return out;
 }
