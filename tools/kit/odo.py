@@ -8,11 +8,12 @@ import math
 
 import numpy as np
 
-from body import CHIN, HEAD_Z, angles, hand, on_torso, ring, sleeve, trunk
-from dorn import beard, skins
+from body import CHIN, HEAD_Z, angles, hand, head_point, on_torso, ring, sleeve, trunk
+from dorn import beard
 from drawn import pen, tone, under, wedge
 from hair import Hair
 from maren import sun
+from heads import head
 from mesh import TAU, curve, smooth, spline, unit
 from outfits import D, LEATHER_DARK, Suit, boots, weave
 from body import boot_point, leg, leg_x
@@ -36,15 +37,10 @@ def _wide(y):
 
 def build(p, worn=False):
     p = np.asarray(p, float) * 1.0
+    if not worn:
+        p = head(p, "old")
     y = p[..., 1].copy()
     p *= _wide(y)
-    if not worn:
-        # A round heavy jaw, a broad nose, full lips.
-        ahead = smooth(0.05, 0.075, p[..., 2]) * (y > 1.447)
-        g = lambda h0, sx, sh: np.exp(-((p[..., 0] / sx) ** 2) - ((y - 1.452 - h0) / sh) ** 2)
-        p[..., 0] *= 1 + 0.12 * np.exp(-(((y - 1.474) / 0.018) ** 2)) * smooth(-0.03, 0.04, p[..., 2]) * (y > 1.4465)
-        p[..., 2] += ahead * (0.0011 * g(0.070, 0.013, 0.011) + 0.0012 * g(0.040, 0.014, 0.007))
-        p[..., 0] *= 1 + 0.20 * smooth(1.36, 1.40, y) * smooth(1.462, 1.448, y)
     p[..., 1] = np.where(y < 0.95, y * LEG, y + UP)
     return p
 
@@ -270,7 +266,14 @@ def outfit():
 
 def hair():
     """None on his head; a close grey beard."""
-    h = Hair("hair:odo", 9, round=0.62, ring=0.200)
-    skins(h, (206, 210, 200, 192))
+    h = Hair("hair:odo", 9, ring=0.200, cap=0.78).drawn(190, 8, lift=26)
     beard(h, 0.35)
+    # Over the moustache too, combed out from under the nose.
+    for m in (-1, 1):
+        for b0, y0, b1, y1, w, skin in ((2, 0.0515, 21, 0.0360, 0.0034, 0), (4, 0.0475, 17, 0.0400, 0.0028, 1), (9, 0.0500, 27, 0.0270, 0.0036, 1 if m > 0 else 0)):
+            h.blade([head_point(m * b0 * D, y0, 0.0060), head_point(m * (b0 * 0.6 + b1 * 0.4) * D, y0 * 0.55 + y1 * 0.45 + 0.0015, 0.0105), head_point(m * b1 * D, y1, 0.0100), head_point(m * (b1 + 4) * D, y1 - 0.011, 0.0125)], w, raw=True, n=12, root=0.35, belly=0.4, thick=0.4, cup=0.05, sides=6, skin=skin, fine=1.4)
+    # Thin ones between the broad, so that the beard is hair and not felt.
+    for b, y0, down, skin in ((-60, 0.046, 0.004, 1), (60, 0.046, 0.007, 0), (-41, 0.040, 0.010, 3), (41, 0.040, 0.013, 2), (-23, 0.030, 0.020, 0), (23, 0.030, 0.023, 1), (-8, 0.018, 0.026, 1), (8, 0.018, 0.024, 0)):
+        s_, c_ = math.sin(b * D), math.cos(b * D)
+        h.blade([head_point(b * D, y0, 0.010), head_point(b * D, y0 * 0.45, 0.018), [0.060 * s_, CHIN - down * 0.45, 0.014 + 0.076 * c_], [0.050 * s_, CHIN - down, 0.008 + 0.070 * c_]], 0.0080, raw=True, n=13, root=0.4, belly=0.42, thick=0.42, cup=0.1, sides=6, skin=skin, fine=1.4)
     return h

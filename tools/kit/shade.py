@@ -11,9 +11,9 @@ import numpy as np
 import hale
 from body import CHIN, HEAD_Z, hand, on_torso, sleeve, trunk
 from brakk import roll
-from dorn import skins
 from drawn import pen, tone, under, wedge
 from hair import Hair, scalp
+from heads import head
 from mesh import curve, smooth, spline, unit
 from outfits import D, Suit, boots, legs, weave
 from veska import BELT, hang
@@ -37,16 +37,15 @@ def _wide(y):
 
 def build(p, worn=False):
     p = np.asarray(p, float) * 1.0
+    if not worn:
+        p = head(p, "lean")
     y = p[..., 1].copy()
     p *= _wide(y)
-    if not worn:
-        low = np.clip(1 - (y - 1.452) / 0.064, 0, 1)
-        p[..., 0] *= 1 - 0.09 * low * smooth(0.10, 0.02, np.abs(y - 1.50)) * smooth(-0.03, 0.04, p[..., 2]) * (y > 1.4465)
     p[..., 1] = np.where(y < 0.95, y * LEG, y + UP)
     return p
 
 
-hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.186, 0.185, 0.178, 0.160, 0.136, 0.112, 0.106, 0.060, 0.032, 0.024])
+hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.174, 0.174, 0.168, 0.152, 0.132, 0.112, 0.106, 0.060, 0.032, 0.024])
 
 
 def bare(entry):
@@ -199,8 +198,7 @@ def outfit():
 
 def hair():
     """Straight, cut off at the jaw; from a parting on the left the front falls low over the right brow."""
-    h = Hair("hair:shade", 9, round=0.62, ring=0.178).cap(0.006, line=hairline)
-    skins(h, (204, 212, 198, 188))
+    h = Hair("hair:shade", 9, ring=0.178, cap=0.78).cap(0.006, line=hairline).drawn(194, 6, lift=17)
     how = dict(root=0.55, belly=0.60, tip=0.30, thick=0.24, cup=0.28, fine=2.6, n=24, sides=8)
     # Under layer, then upper layer, all round to the nape.
     for i, a in enumerate(np.linspace(84, 276, 11)):
@@ -213,11 +211,20 @@ def hair():
         h.blade([(b, 0.232, 0.008), (b, 0.206, 0.026), (b, 0.150, 0.032), (b, 0.086, 0.032), (b, end, 0.030)], 0.034, skin=(0, 1, 2, 1)[i % 4], **how)
     # Before the ears.
     for m, end in ((-1, 0.000), (1, 0.012)):
-        h.blade([(m * 44, 0.214, 0.008), (m * 56, 0.190, 0.028), (m * 63, 0.130, 0.030), (m * 63, 0.070, 0.028), (m * 59, end, 0.026)], 0.0230, skin=1, **{**how, "tip": 0.10})
-        h.blade([(m * 52, 0.216, 0.008), (m * 70, 0.186, 0.026), (m * 77, 0.120, 0.031), (m * 76, 0.064, 0.031), (m * 74, end + 0.012, 0.030)], 0.0250, skin=0, **how)
+        h.blade([(m * 44, 0.214, 0.008), (m * 56, 0.190, 0.028), (m * 63, 0.130, 0.030), (m * 63, 0.070, 0.028), (m * 59, end, 0.026)], 0.0230, skin=1, **{**how, "tip": 0.10}, past="lean")
+        h.blade([(m * 52, 0.216, 0.008), (m * 70, 0.186, 0.026), (m * 77, 0.120, 0.031), (m * 76, 0.064, 0.031), (m * 74, end + 0.012, 0.030)], 0.0250, skin=0, **how, past="lean")
+    # Narrow ones over the joins, all round.
+    for i, (a, end) in enumerate(((88, 0.030), (112, 0.046), (138, 0.038), (164, 0.054), (190, 0.044), (216, 0.056), (242, 0.036), (268, 0.044))):
+        b = a if a <= 180 else a - 360
+        h.blade([(b, 0.216, 0.030), (b, 0.160, 0.040), (b, 0.094, 0.040), (b, end, 0.034)], 0.0125, skin=(1, 0, 3)[i % 3], **{**how, "sides": 6, "n": 18})
+    # Behind the front the hair rises from its line, or the scalp would show there as a band.
+    for i, a in enumerate((-40, -28, -16, -4, 8, 20, 32, 44)):
+        low, m = float(hairline(abs(a))), 1 if a > 18 else -1
+        h.blade([(a, low - 0.004 - 0.003 * (i % 2), 0.002), (a + m * 4, low + 0.014, 0.010), (a + m * 9, low + 0.032, 0.013), (a + m * 14, low + 0.046, 0.004)], 0.0150, skin=(2, 3)[i % 2], **{**how, "root": 0.12, "belly": 0.45, "tip": 0.4, "n": 12, "sides": 6})
+        h.made.pop()
     # The front: over the right brow, its tip beside the eye; the eye stays free.
     sweep = {**how, "tip": 0.0, "belly": 0.45, "fine": 1.4, "n": 28}
-    h.blade([(18, 0.214, 0.006), (-2, 0.216, 0.034), (-24, 0.192, 0.038), (-43, 0.142, 0.030), (-51, 0.088, 0.027), (-49, 0.040, 0.028)], 0.0270, skin=0, **sweep)
+    h.blade([(18, 0.214, 0.006), (-2, 0.216, 0.034), (-24, 0.192, 0.038), (-43, 0.142, 0.030), (-51, 0.088, 0.027), (-49, 0.040, 0.028)], 0.0270, skin=0, **sweep, past="lean")
     h.blade([(18, 0.208, 0.006), (0, 0.206, 0.031), (-17, 0.178, 0.034), (-30, 0.132, 0.025), (-35, 0.094, 0.024)], 0.0190, skin=1, **sweep)
     h.blade([(18, 0.204, 0.005), (6, 0.196, 0.026), (-6, 0.168, 0.028), (-15, 0.132, 0.021)], 0.0135, skin=2, **sweep)
     h.blade([(20, 0.214, 0.006), (34, 0.208, 0.028), (47, 0.170, 0.030), (54, 0.116, 0.024), (54, 0.066, 0.025)], 0.0210, skin=0, **sweep)
@@ -225,4 +232,10 @@ def hair():
     # The crown.
     for x, wd, skin in ((-0.040, 0.030, 1), (0.044, 0.030, 2), (0.004, 0.034, 0)):
         h.blade([[x + 0.010, CHIN + 0.232, 0.050], [x, CHIN + 0.2455, 0.000], [x, CHIN + 0.236, -0.058], [x * 1.1, CHIN + 0.196, -0.108], [x * 1.1, CHIN + 0.150, -0.124]], wd, raw=True, up=[x * 4, 1.0, -0.5], skin=skin, **how)
+    h.points().loose([
+        ([(14, 0.206, 0.036), (-12, 0.190, 0.044), (-38, 0.142, 0.038), (-46, 0.092, 0.034)], 0.8),
+        ([(56, 0.190, 0.032), (66, 0.120, 0.038), (66, 0.050, 0.036), (58, 0.004, 0.032)], 0.8),
+        ([(-150, 0.150, 0.040), (-152, 0.080, 0.042), (-146, 0.024, 0.044)], 0.8),
+        ([(140, 0.150, 0.040), (142, 0.080, 0.042), (150, 0.020, 0.044)], 0.8),
+    ], past="lean")
     return h

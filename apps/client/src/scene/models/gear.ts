@@ -22,6 +22,17 @@ import {
 } from "../shapes.ts";
 import { greatsword, mace, spear, wand, wingedSpear } from "./forged.ts";
 import { armingSheath, armingSword, boardShield, levelShield, slantedShield } from "./soldier.ts";
+import {
+  dagger,
+  daggerSheath,
+  finchsBow,
+  longbow,
+  pimsDagger,
+  pimsSheath,
+  rhosynsBow,
+  shortbow,
+  wrensBow,
+} from "./bows.ts";
 import { knightSheath, knightSword, leafShield, warHammer } from "./arms.ts";
 import {
   BRIGHT,
@@ -114,26 +125,6 @@ function blade(p: PropBuilder, length: number, width: number, from: number): voi
     ]),
     STEEL,
   );
-}
-
-function bow(p: PropBuilder, half: number, trim: string): void {
-  // The belly faces -y, the string runs along z on the other side.
-  const depth = half * 0.42;
-  const steps = 9;
-  for (let i = 0; i < steps; i++) {
-    const a = -1 + (2 * i) / steps;
-    const b = -1 + (2 * (i + 1)) / steps;
-    const y = (t: number) => -depth * (1 - t * t);
-    const dz = (b - a) * half;
-    const dy = y(b) - y(a);
-    const length = Math.hypot(dz, dy);
-    const mid = (a + b) / 2;
-    p.add(tube(0.02, 0.024 - Math.abs(mid) * 0.008, length * 1.1, 6), WOOD, {
-      at: [0, (y(a) + y(b)) / 2 + depth, mid * half],
-      turn: [Math.PI / 2 - Math.atan2(dy, dz), 0, 0],
-    });
-  }
-  p.add(tube(0.032, 0.032, 0.14, 8), trim, { turn: FORWARD });
 }
 
 /** A bar along +z with its four edges cut off: at each `z` half as wide and as high as given. */
@@ -707,13 +698,11 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
     hand: "right",
     style: "slash",
     stow: "belt",
-    sheath: sheath(0.06, 0.34, 0.03),
-    build(p, trim) {
-      blade(p, 0.34, 0.06, 0.06);
-      p.add(box(0.13, 0.032, 0.03), DARK_STEEL, { at: [0, 0, 0.055] });
-      p.add(tube(0.017, 0.019, 0.12, 7), trim, { at: [0, 0, -0.01], turn: FORWARD });
-    },
+    sheath: daggerSheath,
+    ownSheath: { pim: pimsSheath, shade: sheath(0.06, 0.34, 0.03) },
+    build: dagger,
     own: {
+      pim: pimsDagger,
       // Nothing on it catches the light: a dark grip, a small plain guard.
       shade(p) {
         blade(p, 0.34, 0.055, 0.06);
@@ -774,7 +763,8 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
     both: true,
     style: "shoot",
     stow: "back",
-    build: (p, trim) => bow(p, 0.48, trim),
+    own: { finch: finchsBow },
+    build: shortbow,
     strung: 0.48,
   },
   longbow: {
@@ -782,7 +772,8 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
     both: true,
     style: "shoot",
     stow: "back",
-    build: (p, trim) => bow(p, 0.68, trim),
+    own: { wren: wrensBow, rhosyn: rhosynsBow },
+    build: longbow,
     strung: 0.68,
   },
   staff: {

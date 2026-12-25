@@ -2,7 +2,8 @@ import { Box3, Mesh, type BufferAttribute, type BufferGeometry, type Group } fro
 import { afterEach, describe, expect, it } from "vitest";
 import { buildHeld, buildSheath } from "../src/scene/models/gear.ts";
 import { thrift } from "../src/scene/models/joined.ts";
-import { figureMaterials } from "../src/scene/rig.ts";
+import { finchsBow, longbow, rhosynsBow, shortbow, wrensBow } from "../src/scene/models/bows.ts";
+import { figureMaterials, PropBuilder } from "../src/scene/rig.ts";
 import { createFogField } from "../src/scene/shade.ts";
 import { createShaft } from "../src/scene/lamplight.ts";
 
@@ -24,6 +25,12 @@ const drawn = (mesh: Mesh): { count: number; room: Box3 } => {
 describe("forged arms", () => {
   afterEach(() => void (thrift.figures = false));
 
+  /** A bow without its string and arrow, which have one list. */
+  const wood = (make: (p: PropBuilder, trim: string) => void): Group => {
+    const p = new PropBuilder();
+    make(p, "#c84");
+    return p.build(materials);
+  };
   const made: ReadonlyArray<readonly [string, Group | null | undefined]> = [
     ["Dame Ysolt's hammer", buildHeld("hammer", "#c84", materials, "ysolt")?.group],
     ["Ser Aldric's sword", buildHeld("sword", "#c84", materials, "aldric")?.group],
@@ -39,6 +46,15 @@ describe("forged arms", () => {
     ["a greatsword", buildHeld("greatsword", "#c84", materials)?.group],
     ["a mace", buildHeld("mace", "#c84", materials)?.group],
     ["a wand", buildHeld("wand", "#c84", materials)?.group],
+    ["a short bow", wood(shortbow)],
+    ["a long bow", wood(longbow)],
+    ["Finch's bow", wood(finchsBow)],
+    ["Wren's bow", wood(wrensBow)],
+    ["Rhosyn's bow", wood(rhosynsBow)],
+    ["a dagger", buildHeld("dagger", "#c84", materials)?.group],
+    ["a dagger's sheath", buildSheath("dagger", materials)],
+    ["Pim's dagger", buildHeld("dagger", "#c84", materials, "pim")?.group],
+    ["Pim's sheath", buildSheath("dagger", materials, "pim")],
   ];
 
   it.each(made)("%s has a short list that takes the same room", (_, group) => {

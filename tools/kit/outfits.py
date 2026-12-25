@@ -603,6 +603,7 @@ def legs(s, colour, puff=0.0, low=0.1, seed=4, dark=0.72, stripe=None, cols=25, 
     s.part.mirror(m)
     seat = s.patch(300, 120, colour)
     weave(seat, seed + 1)
+    seat.shade(lambda u, v: 1 - 0.10 * smooth(0.30, 0.85, v))  # as dark between the legs as they are
     shell(s.part, np.linspace(1.03, 0.842, 9), 0.004, seat, weights=lambda q: hip_weights(q))
     return p
 
