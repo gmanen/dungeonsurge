@@ -245,6 +245,57 @@ def sagged(p, x0, x1, top, low, sag):
     return q
 
 
+def without(pieces, gone):
+    """What is left when all triangles go whose three corners are `gone`: what no eye sees need not be there."""
+    out = []
+    for q in pieces:
+        keep = ~gone(q.p)[q.tri].all(1)
+        if not keep.any():
+            continue
+        if not keep.all():
+            used = np.unique(q.tri[keep])
+            now = np.full(len(q.p), -1)
+            now[used] = np.arange(len(used))
+            q.tri, q.p, q.n, q.color, q.rest, q.ends = now[q.tri[keep]], q.p[used], q.n[used], q.color[used], q.rest[used], None
+            q.uv = None if q.uv is None else q.uv[used]
+        out.append(q)
+    return out
+
+
+def with_gable(pieces, gx, wide, top, Z, EAVE, RIDGE, sag, tiles, plaster, seed, lit=True):
+    """A front gable across the main roof: a wall that goes on above the eave, under a small roof of its own.
+    `gx`: its middle; `top`: how high its ridge is, below the main one."""
+    half, rise = wide / 2, (RIDGE - EAVE) / Z
+    steep = (top - EAVE) / half
+    x, y, z = 0, 1, 2
+    # The main roof makes room for it, eave and all.
+    out = without(pieces, lambda p: (p[:, z] > 0) & (p[:, y] > EAVE - 0.6) & (np.abs(p[:, x] - gx) < np.minimum(half + 0.12, half - (p[:, y] - EAVE) / steep - 0.06)) & ((p[:, z] > Z + 0.12) | (p[:, y] > EAVE + 0.15)))
+    back, front = max(0.0, (RIDGE - top) / rise - 0.4), Z + 0.62
+    long, mid = front - back, (front + back) / 2
+    small = []
+    for s in (-1, 1):
+        small += roof(-long / 2, long / 2, (s * (half + 0.32), EAVE - 0.32 * steep + 0.12), (0, top + 0.12), tiles, seed + s, 0.0, 0.36, 0.36)
+    small += ridge_caps(-long / 2, long / 2, top + 0.12, 0, tiles[:3], seed + 3, 0.0)
+    small = [q.put(rot=(0, math.pi / 2, 0)).put((gx, 0, mid)) for q in small]
+    out += without(small, lambda p: p[:, y] < RIDGE - sag - 0.12 - rise * p[:, z])
+    at = lambda q: q.put((gx, 0, Z - 0.05))
+    n = 6
+    for k in range(n):
+        y0, y1 = EAVE - 0.1 + (top - EAVE + 0.1) * k / n, EAVE - 0.1 + (top - EAVE + 0.1) * (k + 1) / n
+        w0, w1 = half * (1 - k / n), half * (1 - (k + 1) / n)
+        out.append(at(flat([(-w0, y0, 0), (w0, y0, 0), (w1, y1, 0), (-w1, y1, 0)], plaster, "plaster", 6, 1, 0.015, seed, (0, 0, 1))))
+    out.append(at(log((-half - 0.12, EAVE - 0.05, 0.04), (half + 0.12, EAVE - 0.05, 0.04), 0.24, 0.2, TIMBER[1], seed + 4, rough=0.025, n=5)))
+    for s in (-1, 1):
+        out.append(at(log((s * (half - 0.02), EAVE, 0.03), (0, top - 0.02, 0.03), 0.2, 0.16, TIMBER[0], seed + 6 + s, rough=0.02, n=5)))
+        # The board along its edge, in front of the slates.
+        out.append(log((gx + s * (half + 0.34), EAVE - 0.34 * steep, front + 0.03), (gx, top + 0.03, front + 0.03), 0.2, 0.11, TIMBER[2], seed + 9 + s, rough=0.025, n=5))
+        out.append(at(log((s * (half - 0.05), EAVE - 0.55, 0.05), (s * (half + 0.12), EAVE - 0.1, 0.55), 0.13, 0.13, TIMBER[1], seed + 12 + s, rough=0.015)))
+    w = min(0.72, half * 0.55)
+    out += [at(q) for q in window(0, EAVE + 0.3, w, w * 1.05, seed + 14, lit, False)]
+    out.append(at(log((0, EAVE + 0.3 + w * 1.05 + 0.15, 0.03), (0, top - 0.1, 0.03), 0.15, 0.14, TIMBER[2], seed + 16, rough=0.015)))
+    return out
+
+
 def ridge_caps(x0, x1, y, z, colors, seed, sag):
     r = np.random.default_rng(seed)
     out = []
@@ -722,7 +773,7 @@ def smithy(seed=1000):
     The camera sees under the eave as far back as the middle of the floor: all that matters stands in front."""
     r = np.random.default_rng(seed)
     out = []
-    X, Z, EAVE, RIDGE, SAG = 4.5, 3.0, 3.85, 6.6, 0.2
+    X, Z, EAVE, RIDGE, SAG = 4.5, 3.0, 3.85, 6.6, 0.3
     split = 1.35
     # A floor of stone, a step above the square.
     for i, (a, b) in enumerate(zip(*(lambda c: (c, c[1:]))(cuts(r, -X - 0.1, X + 0.1, 1.15)))):
@@ -770,6 +821,7 @@ def smithy(seed=1000):
     for s in (-1, 1):
         for q in (-1, 1):
             out.append(log((s * (X + 0.45), EAVE - over * slope + 0.0, q * (Z + over)), (s * (X + 0.45), RIDGE + 0.02, 0), 0.2, 0.12, TIMBER[2], seed + 110 + s + q * 3, rough=0.03, n=5))
+    out = with_gable(out, -0.05, 2.9, 6.15, Z, EAVE, RIDGE, SAG, SLATE, PLASTER, seed + 400)
     # The room: plaster between timbers, and a hatch with a counter towards the square.
     f = lambda q: q.put((0, 0, Z - 0.12))
     out.append(f(flat([(split, G, 0), (X, G, 0), (X, EAVE, 0), (split, EAVE, 0)], PLASTER, "plaster", 7, 7, 0.03, seed + 8, (0, 0, 1))))
@@ -777,7 +829,7 @@ def smithy(seed=1000):
     for x, w in ((X - 0.05, 0.3), (split + 0.35, 0.2)):
         out.append(log((x, G, Z - 0.06), (x, EAVE, Z - 0.06), w, 0.26, TIMBER[1], seed + 120 + int(x * 9), rough=0.03, n=4))
     hx, hw = 3.1, 1.75
-    out += hatch(hx, hw, Z, seed)
+    out += hatch(hx, hw, Z, seed, helmets)
     # On the counter: horseshoes, a helmet, a dagger to look at.
     out.append(lathe([(0.17, 0), (0.17, 0.1), (0.13, 0.22), (0.0, 0.28)], STEEL, "iron", seed, 12).put((hx + 0.72, 1.115, Z + 0.17)))
     out.append(lathe([(0.185, 0.02), (0.19, 0.06), (0.17, 0.08)], BRASS, "iron", seed, 12).put((hx + 0.72, 1.115, Z + 0.17)))
@@ -865,17 +917,43 @@ def smithy(seed=1000):
     return out
 
 
-def hatch(hx, hw, Z, seed, shelf=PLANK[2]):
-    """Where one is served: an opening in a front wall at `Z`, light behind it, and a counter that stands out."""
+def hatch(hx, hw, Z, seed, wares, shelf=PLANK[2]):
+    """Where one is served: an opening in a front wall at `Z`, dark within, and a counter that stands out.
+    On a shelf at the back stands what the house has to sell: `wares(x, y, z, i)` makes one of them."""
     f = lambda q: q.put((0, 0, Z - 0.12))
-    out = [f(flat([(hx - hw / 2, 1.1, 0.05), (hx + hw / 2, 1.1, 0.05), (hx + hw / 2, 2.35, 0.05), (hx - hw / 2, 2.35, 0.05)], "#4c3038", "plain", 4, 3, 0, seed, (0, 0, 1))),
-           f(flat([(hx - 0.55, 1.35, 0.06), (hx + 0.35, 1.35, 0.06), (hx + 0.35, 2.05, 0.06), (hx - 0.55, 2.05, 0.06)], "#d98a45", "glow", facing=(0, 0, 1)))]
+    # Painted darker towards the top, and warm below, where a lamp stands on the floor of the room.
+    back = flat([(hx - hw / 2, 1.1, 0.05), (hx + hw / 2, 1.1, 0.05), (hx + hw / 2, 2.35, 0.05), (hx - hw / 2, 2.35, 0.05)], "#3a2830", "plain", 6, 6, 0, seed, (0, 0, 1), 0)
+    k = np.clip((back.p[:, 1:2] - 1.1) / 1.25, 0, 1)
+    back.color = linear("#8a5236") * (1 - k) + linear("#2a1f2b") * k
+    out = [f(back), hewn(hw, 0.2, 0.05, PLANK[1], seed + 134, "wood", rough=0.006, cut=0.01).put((hx, 1.64, Z + 0.0))]
+    many = int(hw / 0.27)
+    for i in range(many):
+        out += wares(hx + (i - (many - 1) / 2) * 0.265, 1.665, Z + 0.02, i)
     out += [f(q) for q in (log((hx - hw / 2 - 0.05, 1.0, 0.06), (hx - hw / 2 - 0.05, 2.5, 0.06), 0.16, 0.2, TIMBER[0], seed + 130), log((hx + hw / 2 + 0.05, 1.0, 0.06), (hx + hw / 2 + 0.05, 2.5, 0.06), 0.16, 0.2, TIMBER[2], seed + 131),
                            log((hx - hw / 2 - 0.2, 2.48, 0.08), (hx + hw / 2 + 0.2, 2.48, 0.08), 0.2, 0.24, TIMBER[1], seed + 132))]
     out.append(hewn(hw + 0.5, 0.62, 0.11, shelf, seed + 133, "wood", n=2, rough=0.012, cut=0.025).put((hx, 1.06, Z + 0.17)))
     for s in (-1, 1):
         out.append(log((hx + s * 0.85, 1.02, Z + 0.36), (hx + s * 0.85, 0.5, Z - 0.05), 0.12, 0.12, TIMBER[1], seed + 136 + s))
     return out
+
+
+def bolts(colors):
+    """Rolls lying on a shelf, their ends to the front."""
+    return lambda x, y, z, i: [lathe([(0, 0), (0.1, 0), (0.1, 0.16), (0.035, 0.165), (0, 0.15)], colors[i % len(colors)], "cloth", i, 10).put(rot=(math.pi / 2, 0, 0)).put((x, y + 0.1 + dy, z - 0.08)) for dy in ((0, 0.19) if i % 2 else (0,))]
+
+
+def boxes(colors):
+    """Small chests, no two as high."""
+    def one(x, y, z, i):
+        h = 0.14 + 0.07 * (i * 5 % 3)
+        return [hewn(0.2, 0.16, h, colors[i % len(colors)], i, "wood", rough=0.006, cut=0.015).put((x, y + h / 2, z)), hewn(0.05, 0.02, 0.05, BRASS, i, "iron", rough=0).put((x, y + h * 0.6, z + 0.09))]
+    return one
+
+
+def helmets(x, y, z, i):
+    if i % 2:
+        return [lathe([(0.1, 0), (0.11, 0.08), (0.08, 0.2), (0.0, 0.25)], STEEL, "iron", i, 10).put((x, y, z)), lathe([(0.115, 0.0), (0.12, 0.03), (0.11, 0.05)], BRASS, "iron", i, 10).put((x, y, z))]
+    return buckler((x, y + 0.17, z + 0.02), 0.16, ["#a8443f", "#3f6f9c", "#c08a3e"][i // 2 % 3], i, (-0.12, 0, 0))
 
 
 def door(x, Z, color, seed, high=2.15, wide=1.05):
@@ -891,9 +969,10 @@ def door(x, Z, color, seed, high=2.15, wide=1.05):
     return out
 
 
-def shell(X, Z, EAVE, RIDGE, tiles, plaster, seed, base=0.95, over=0.5, sag=0.18, gap=()):
+def shell(X, Z, EAVE, RIDGE, tiles, plaster, seed, base=0.95, over=0.62, sag=0.3, gap=(), gable=None):
     """A closed house: stone to the hip, plaster between crooked timbers, a sagging roof with its ridge along x.
-    `gap`: the timbers of the front that make room for a door or a counter, by their x."""
+    `gap`: the timbers of the front that make room for a door or a counter, by their x.
+    `gable`: one across the front, by its middle, its width and its height (see `with_gable`)."""
     r = np.random.default_rng(seed)
     out = []
     slope = (RIDGE - EAVE) / Z
@@ -918,7 +997,7 @@ def shell(X, Z, EAVE, RIDGE, tiles, plaster, seed, base=0.95, over=0.5, sag=0.18
                 out.append(turned(flat([(-w0, y0, -0.12), (w0, y0, -0.12), (w1, y1, -0.12), (-w1, y1, -0.12)], plaster, "plaster", 6, 1, 0.02, seed, (0, 0, 1))))
             m = EAVE + (RIDGE - EAVE) * 0.45
             out += [w((0, EAVE), (0, RIDGE - 0.15), 1), w((-Z * 0.55, m), (Z * 0.55, m), 0, 0.17), w((-Z * 0.5, EAVE + 0.1), (-0.1, m - 0.05), 2, 0.16), w((Z * 0.5, EAVE + 0.1), (0.1, m - 0.05), 0, 0.16)]
-    ends = X + 0.42
+    ends = X + 0.58
     for s in (-1, 1):
         out += roof(-ends, ends, (s * (Z + over), EAVE - over * slope + 0.12), (0, RIDGE + 0.12), tiles, seed + 5 + s, sag, 0.36 if s > 0 else 0.7, 0.36 if s > 0 else 0.7)
         for q in (-1, 1):
@@ -926,6 +1005,8 @@ def shell(X, Z, EAVE, RIDGE, tiles, plaster, seed, base=0.95, over=0.5, sag=0.18
     out += ridge_caps(-ends, ends, RIDGE + 0.12, 0, tiles[:3], seed + 7, sag)
     for i, x in enumerate(np.linspace(-X, X, 11)):
         out.append(log((x, EAVE + 0.2, Z - 0.4), (x + r.normal() * 0.02, EAVE - 0.42 * slope - 0.08, Z + 0.36), 0.13, 0.14, TIMBER[i % 3], seed + 90 + i, rough=0.01))
+    if gable:
+        out = with_gable(out, *gable, Z, EAVE, RIDGE, sag, tiles, plaster, seed + 200)
     return out
 
 
@@ -991,8 +1072,8 @@ def vat(x, z, rad, high, liquid, seed):
 def leatherworker(seed=8000):
     """Low and broad under slates, half its work out of doors: hides laced into frames, tubs, belts on a rail."""
     X, Z, EAVE, RIDGE = 4.0, 2.7, 3.55, 5.9
-    out = shell(X, Z, EAVE, RIDGE, SLATE, "#e8d3b0", seed, gap=(-2.0, 0.0, 1.95))
-    out += hatch(1.9, 1.75, Z + 0.06, seed + 1)
+    out = shell(X, Z, EAVE, RIDGE, SLATE, "#e8d3b0", seed, gap=(-2.0, 0.0, 1.95), gable=(-0.35, 2.3, 5.45))
+    out += hatch(1.9, 1.75, Z + 0.06, seed + 1, bolts(["#c98d55", "#8f5236", "#e0c08c", "#6a3b28"]))
     out += door(-0.35, Z, ["#8a5a45", "#7c4f3c", "#96654d"], seed + 2)
     out += [q.put((0, 0, Z)) for q in window(-2.6, 1.55, 0.8, 0.95, seed + 3)]
     # Antlers over the door.
@@ -1039,8 +1120,8 @@ DYES = ["#c8475c", "#e8b23e", "#3f87b5", "#7a5bab", "#4f9d79", "#e07a4a"]
 def tailor(seed=9000):
     """Tall and neat, copper above cream. Whole lengths of dyed cloth hang before it to dry, from poles higher than the eave."""
     X, Z, EAVE, RIDGE = 4.0, 2.8, 4.5, 7.5
-    out = shell(X, Z, EAVE, RIDGE, COPPER, "#f6ead2", seed, gap=(-2.0, 0.0, 1.95))
-    out += hatch(1.75, 1.75, Z + 0.06, seed + 1)
+    out = shell(X, Z, EAVE, RIDGE, COPPER, "#f6ead2", seed, gap=(-2.0, 0.0, 1.95), gable=(-1.75, 3.1, 7.0))
+    out += hatch(1.75, 1.75, Z + 0.06, seed + 1, bolts(DYES))
     out += door(-0.55, Z, ["#5f8f9e", "#548290", "#6b9cab"], seed + 2)
     out += [q.put((0, 0, Z)) for q in window(-2.6, 1.5, 0.95, 1.15, seed + 3, shutters=False)]
     for i, x in enumerate((-2.6, 0.0, 2.6)):
@@ -1157,7 +1238,7 @@ def inn(seed=13000):
     f = lambda q: q.put((0, 0, Z))
     out.append(f(log((-X - 0.1, 2.98, 0.02), (X + 0.1, 2.98, 0.02), 0.26, 0.24, TIMBER[1], seed + 1, rough=0.02, n=6)))
     out += door(0, Z, ["#7a8f4e", "#6d8245", "#879c5b"], seed + 2, 2.3, 1.35)
-    out += hatch(2.75, 1.9, Z + 0.06, seed + 3)
+    out += hatch(2.75, 1.9, Z + 0.06, seed + 3, lambda x, y, z, i: tankard(x, y, z, seed + i, 1.0))
     out += [f(q) for q in window(-2.7, 1.45, 1.5, 1.1, seed + 4, True, False)]
     for i, x in enumerate((-3.7, -1.3, 1.3, 3.7)):
         out += [f(q) for q in window(x, 3.55, 0.85, 1.0, seed + 5 + i)]
@@ -1204,9 +1285,9 @@ def rolled(x, y, z, long, seed, rot=(math.pi / 2, 0, 0), rad=0.06):
 def map_house(seed=14000):
     """Copper and blue; beside it a round tower with a dome of green copper, and a telescope that looks out of it."""
     X, Z, EAVE, RIDGE = 2.9, 2.7, 3.9, 6.9
-    out = shell(X, Z, EAVE, RIDGE, COPPER, "#eee7da", seed, gap=(-1.4, 0.0, 1.45))
+    out = shell(X, Z, EAVE, RIDGE, COPPER, "#eee7da", seed, gap=(-1.4, 0.0, 1.45), gable=(0.75, 2.3, 6.2))
     out += door(-1.15, Z, ["#46689a", "#3d5d8b", "#5276a8"], seed + 2)
-    out += hatch(1.35, 1.75, Z + 0.06, seed + 1)
+    out += hatch(1.35, 1.75, Z + 0.06, seed + 1, bolts(["#f6ead0", "#e2cfa6", "#f0dfba"]))
     out += wall_lamp(-0.2, 1.9, Z, seed + 3)
     # Rolled maps in a pot and on the counter, one lying open, a globe.
     for i in range(4):
@@ -1266,7 +1347,7 @@ def alchemist(seed=15000):
     X, Z, EAVE, RIDGE = 2.7, 2.5, 3.5, 5.7
     violet = ["#7b66a0", "#8973ad", "#6d5a92", "#9782b6"]
     out = [q.put((1.2, 0, 0)) for q in shell(X, Z, EAVE, RIDGE, violet, "#e9e2d0", seed, gap=(-1.35, 0.0, 1.35))]
-    out += hatch(2.05, 1.75, Z + 0.06, seed + 1)
+    out += hatch(2.05, 1.75, Z + 0.06, seed + 1, lambda x, y, z, i: flask(x, y, z, BREWS[(i * 2 + 1) % 5], seed + i, 0.8 + 0.3 * (i % 2)))
     out += door(0.0, Z, ["#5b8a6a", "#4f7c5d", "#689778"], seed + 2)
     for i in range(5):
         out += flask(1.35 + i * 0.29, 1.115, Z + 0.22 - 0.12 * (i % 2), BREWS[i], seed + i, 1.0 + 0.45 * (i % 2))
@@ -1314,9 +1395,9 @@ def gem(x, y, z, color, s, seed, tip=0.0):
 def jeweler(seed=16000):
     """Small and rich: pale cut stone, a steep teal roof edged with brass, and a bay of glass full of stones that glitter."""
     X, Z, EAVE, RIDGE = 3.3, 2.5, 3.9, 7.4
-    out = shell(X, Z, EAVE, RIDGE, COPPER, "#f4eee4", seed, base=1.25, gap=(-1.65, 0.0, 1.65))
+    out = shell(X, Z, EAVE, RIDGE, COPPER, "#f4eee4", seed, base=1.25, gap=(-1.65, 0.0, 1.65), gable=(1.1, 2.6, 6.7))
     out += door(-0.25, Z, ["#8c4257", "#7e394c", "#9a4d63"], seed + 1)
-    out += hatch(1.95, 1.7, Z + 0.06, seed + 2)
+    out += hatch(1.95, 1.7, Z + 0.06, seed + 2, boxes(["#7e394c", "#3f5f7a", "#a07046"]))
     # On velvet: rings, stones, a crown.
     out.append(hewn(1.5, 0.42, 0.05, "#6a2f55", seed + 3, "cloth", cut=0.02).put((1.95, 1.14, Z + 0.2)))
     for i in range(6):
