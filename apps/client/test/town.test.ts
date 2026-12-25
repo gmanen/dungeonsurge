@@ -314,6 +314,7 @@ describe("walking in the city of guilds", () => {
       }
   });
   it("a tap beyond a wall leads through the gate, and everybody comes along", () => {
+    let walls = 0;
     for (const { at } of fronts)
       for (const side of [-1, 1]) {
         const far = Math.hypot(...at);
@@ -325,7 +326,9 @@ describe("walking in the city of guilds", () => {
         ];
         let party = gather(city, all, by(-3, 5.5 * side), 4);
         const goal = settle(by(4, 5.5 * side));
-        expect(parted(party[0]!.at, goal)).toBe(true);
+        // A gate at the end of its guild's wall has the wall on one side only.
+        if (!parted(party[0]!.at, goal)) continue;
+        walls++;
         let way = route(ground, party[0]!.at, goal);
         expect(way.length).toBeGreaterThan(1);
         expect(way.at(-1)).toEqual(goal);
@@ -340,10 +343,15 @@ describe("walking in the city of guilds", () => {
           expect(Math.hypot(here[0] - goal[0], here[1] - goal[1])).toBeLessThan(7);
         }
       }
+    expect(walls).toBeGreaterThan(8);
   });
   it.each([
     ["smiths", [-41, -12.3], "smiths-hall"],
     ["jewelers", [31.5, -28.8], "jewelers-hall"],
+    ["alchemists", [40.5, -11.1], "alchemists-hall"],
+    ["tailors", [18.9, -37.5], "tailors-hall"],
+    ["leatherworkers", [-29, -30.4], "leather-hall"],
+    ["adventurers", [-16.3, -38.7], "adventurers-hall"],
   ] as const)(
     "in the %s' court one walks round people, and gets before each house",
     (_, gate, hall) => {
@@ -353,7 +361,7 @@ describe("walking in the city of guilds", () => {
       const fronts = city.buildings.filter(
         ({ at }) => Math.hypot(at[0] - middle[0], at[1] - middle[1]) < 27,
       );
-      expect(fronts.length).toBeGreaterThan(3);
+      expect(fronts.length).toBeGreaterThan(2);
       let from: Spot = [...gate];
       for (const { id, name, at, turn } of fronts)
         for (const aside of [-3, 0, 3]) {

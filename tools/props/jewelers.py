@@ -15,11 +15,12 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from city import bent_arch  # noqa: E402
-from guilds import chimney, quest_board  # noqa: E402
+from guilds import banner, chimney, quest_board  # noqa: E402
+from seen import seen  # noqa: E402
 from shapes import linear, rope  # noqa: E402
 from town import (  # noqa: E402
-    BRASS, COPPER, DARK, GEMS, PALE, PLANK, SLATE, TIMBER,
-    box_, boxes, cone, courses, cuts, door, flat, gem, hatch, hewn, lathe, log, main, pick, round_block, shell, wall_lamp, window, without,
+    BRASS, COPPER, DARK, GEMS, GREENS, IRON, PALE, PLANK, SLATE, TIMBER,
+    box_, boxes, cone, courses, cuts, door, flat, flower_box, gem, hatch, hewn, lantern, lathe, leaves, log, main, pick, round_block, shell, wall_lamp, window, without,
 )
 
 PLASTER = "#efe4e6"
@@ -63,6 +64,24 @@ def rose(rad, seed):
     return out
 
 
+def set_stone(x, y, z, s, color):
+    """A cut stone in gold: a table in the middle, slanting sides that each take the light in their own way."""
+    out = [lathe([(s * 1.24, 0), (s * 1.24, 0.05), (s * 1.02, 0.09)], BRASS, "plain", 0, 8).put(rot=(math.pi / 2, 0, 0))]
+    base = linear(color)
+    ring = lambda k, h: [(math.cos((i + 0.5) * math.pi / 4) * s * k, math.sin((i + 0.5) * math.pi / 4) * s * k, h) for i in range(8)]
+    a, b = ring(1.08, 0.05), ring(0.6, 0.05 + s * 0.4)
+    for i in range(8):
+        j = (i + 1) % 8
+        q = flat([a[i], a[j], b[j], b[i]], color, "plain", facing=(0, 0, 1), wash=0.0)
+        q.color[:] = np.clip(base * (0.4, 0.5, 0.65, 0.95, 1.15, 0.9, 0.6, 0.45)[(i + 1) % 8], 0, 1)
+        out.append(q)
+    for i in range(0, 8, 2):
+        q = flat([b[i], b[(i + 1) % 8], b[(i + 2) % 8], (0, 0, 0.05 + s * 0.4)], color, "plain", facing=(0, 0, 1), wash=0.0)
+        q.color[:] = np.clip(base * (0.75, 0.9, 1.3, 0.85)[i // 2] + 0.02, 0, 1)
+        out.append(q)
+    return [q.put((x, y, z)) for q in out]
+
+
 def jewelers_hall(seed=40000):
     """Pale stone under green copper: pillars before the door, a round window of coloured glass over it, and at the
     end a round tower with a dome, where what is precious lies."""
@@ -70,6 +89,10 @@ def jewelers_hall(seed=40000):
     DOOR = -1.2
     out = shell(X, Z, EAVE, RIDGE, COPPER, PLASTER, seed, base=3.7, gap=(DOOR,), gable=(DOOR, 5.0, 11.2))
     f = lambda q: q.put((DOOR, 0, Z))
+    # The eave ends where the tower stands, or its tiles would come out of the stones.
+    T, rad, high = (X - 0.2, Z - 1.6), 2.35, 9.0
+    out = [q for o in out for q in ([o] if o.matter == "plaster" else without([o], lambda p: (np.hypot(p[:, 0] - T[0], p[:, 2] - T[1]) < rad + 0.12) & (p[:, 2] > T[1] - 1) & (p[:, 1] > EAVE - 1.6) & (p[:, 1] < high - 0.4)))]
+    out = [q for o in out for q in (without([o], lambda p: (p[:, 0] > T[0] - rad - 1.5) & (p[:, 0] < T[0]) & (p[:, 2] > Z + 0.1) & (p[:, 1] < 6.75)) if o.matter == "tile" else [o])]
     out += [f(q.put((0, 9.0, 0.02))) for q in rose(0.85, seed + 10)]
     # The porch: four pillars, and a balcony on them.
     P = 1.7
@@ -89,7 +112,6 @@ def jewelers_hall(seed=40000):
         out += [f(q) for q in window(x, 1.2, 0.95, 1.6, seed + 70 + int(x), True, False)]
         out += [f(q) for q in window(x, 4.7, 0.95, 1.6, seed + 80 + int(x), x < 0, False)]
     # The tower.
-    T, rad, high = (X - 0.2, Z - 1.6), 2.35, 9.0
     r = np.random.default_rng(seed + 90)
     ys = cuts(r, 0, high, 0.62)
     for i, (y0, y1) in enumerate(zip(ys, ys[1:])):
@@ -107,6 +129,17 @@ def jewelers_hall(seed=40000):
     vault += [log((-0.4, 0.32, 0), (0.4, 0.32, 0), 0.09, 0.09, BRASS, seed, "plain", rough=0.0).put(rot=(0, k * math.pi / 3, 0)) for k in range(3)]
     out += [q.put(rot=(math.pi / 2, 0, 0)).put((T[0], 1.35, T[1] + rad - 0.08)) for q in vault]
     out += [q.put((T[0], 0, T[1])) for q in dome(rad + 0.1, high, 2.5, seed + 400)]
+    # The guild's colours on either side of the tall windows, a stone in gold on them; its largest cut stone over the door.
+    for s in (-1, 1):
+        out += [f(q) for q in banner(s * 2.62, 7.0, 0.14, 0.62, 2.2, WINE[0], seed + 430 + s, lambda x, y, z: set_stone(x, y, z - 0.09, 0.19, GEMS[1]))]
+    out += [f(q) for q in set_stone(0, 3.28, P + 0.42, 0.34, GEMS[0])]
+    # Gutters of copper along the eave, urns with green on the balcony, a gilded ridge.
+    out += [f(lathe([(0.08, 0), (0.2, 0.12), (0.17, 0.32), (0.2, 0.36), (0, 0.34)], PALE[1], "stone", seed, 10).put((s * 2.25, 3.86, P - 0.3))) for s in (-1, 1)]
+    out += [f(leaves((s * 2.25, 4.36, P - 0.3), 0.24, 30, GREENS, seed + 440 + s, ("#c06cc0", "#f6f0e4"))) for s in (-1, 1)]
+    out += [lathe([(0.12, 0), (0.05, 0.12), (0.05, 0.4), (0.14, 0.55), (0, 0.85)], BRASS, "plain", seed, 9).put((x, RIDGE + 0.05 - 0.3 * (1 - (x / X) ** 2), 0)) for x in (-X - 0.3, -2.6, 0.2, 3.0)]
+    out += [q for x in (-5.6, 2.15) for q in flower_box(x, 1.0, Z + 0.28, 1.1, seed + 450 + int(x))]
+    # Ivy climbs where the lodgings begin.
+    out += [leaves((-X + 0.25 + 0.16 * (i % 2), 0.35 + 0.55 * i, Z + 0.1), 0.38, 30, GREENS, seed + 460 + i) for i in range(5)]
     return out + chimney(-4.6, -1.2, 0.95, 9.6, 13.2, seed + 420)
 
 
@@ -144,7 +177,35 @@ def jewelers_lodging(seed=41000):
         out += [f(q) for q in window(x, 6.0, 0.68, 1.0, seed + 110 + i, i in (1, 4), False)]
     for i, x in enumerate((3.55, 5.55)):
         out += [f(q) for y in (3.85, 6.0) for q in window(x, y, 0.8, 1.1, seed + 120 + i + int(y), (i + int(y)) % 2 == 1, False)]
+    # A lamp in every arch, flowers under the plain windows, and a case with fine work beside the counter.
+    for i in range(3):
+        x = -X + wide * (i + 0.5)
+        out += [log((x, 2.95, Z - 0.1), (x, 2.62, Z - 0.1), 0.04, 0.04, IRON, seed + 160 + i, "iron", rough=0.0)] + lantern((x, 2.05, Z - 0.1), seed + 163 + i, 0.8)
+    out += [q for i, x in enumerate((-3.15, 0.75)) for q in flower_box(x, 3.62, Z + 0.24, 0.95, seed + 170 + 9 * i)]
+    out += [q for i, (x, y) in enumerate(((3.55, 3.62), (5.55, 5.77))) for q in flower_box(x, y, Z + 0.24, 0.95, seed + 190 + 9 * i)]
+    out += [q.put((-X + wide * 2.5, 0, Z - 0.3)) for q in show_case(seed + 210)]
+    out += [f(q) for q in banner(2.62, 7.0, 0.14, 0.56, 2.0, WINE[0], seed + 220, lambda x, y, z: set_stone(x, y, z - 0.09, 0.18, GEMS[3]))]
+    out += [leaves((X - 0.1 - 0.15 * (i % 2), 0.35 + 0.55 * i, Z + 0.1), 0.36, 28, GREENS, seed + 230 + i) for i in range(4)]
     return out + chimney(-4.2, -0.9, 0.85, 9.3, 12.4, seed + 140) + chimney(1.6, -0.8, 0.85, 9.5, 12.6, seed + 150)
+
+
+def necklace(x, y, z, rad, color, seed):
+    """On a bust of dark cloth, so that one sees it from afar."""
+    out = [lathe([(0.13, 0), (0.15, 0.1), (0.07, 0.24), (0.05, 0.34), (0, 0.35)], "#4a3a58", "cloth", seed, 10, 0, (1.15, 0.8))]
+    ring = [(math.cos(a) * rad, 0.13 + 0.07 * math.sin(a) - 0.05, 0.13 + 0.02 * math.sin(a)) for a in np.linspace(math.pi, 2 * math.pi, 7)]
+    out += [rope(ring, 0.02, BRASS, seed, 0, "plain", 10, 4), gem(0, -0.01, 0.18, color, 0.09, seed)]
+    return [q.put((x, y, z)) for q in out]
+
+
+def show_case(seed):
+    """A table under glass, with rings and chains on wine-coloured cloth and three necklaces standing at the back."""
+    out = [hewn(1.7, 0.75, 0.8, PLANK[0], seed, "wood", n=2, cut=0.03).put((0, 0.4, 0)), hewn(1.8, 0.85, 0.08, PLANK[2], seed + 1, "wood", cut=0.02).put((0, 0.84, 0))]
+    out.append(hewn(1.6, 0.66, 0.04, WINE[2], seed + 2, "cloth", cut=0.01).put((0, 0.9, 0)))
+    out += [q for i in range(3) for q in necklace(-0.52 + 0.52 * i, 0.92, -0.14, 0.12, GEMS[(i * 2) % 5], seed + 3 + i)]
+    out += [gem(-0.6 + 0.24 * i, 0.98, 0.2, GEMS[i % 5], 0.09, seed + 8 + i) for i in range(6)]
+    out += [log((s * 0.84, 0.88, t * 0.36), (s * 0.84, 1.4, t * 0.36), 0.05, 0.05, BRASS, seed, "plain", rough=0.0) for s in (-1, 1) for t in (-1, 1)]
+    out += [log((-0.86, 1.4, t * 0.36), (0.86, 1.4, t * 0.36), 0.05, 0.05, BRASS, seed, "plain", rough=0.0) for t in (-1, 1)]
+    return out
 
 
 def bench_at(x, z, seed):
@@ -155,7 +216,7 @@ def bench_at(x, z, seed):
     out += [gem(0.2 + 0.18 * i, 1.01, 0.1 + 0.13 * (i % 2 * 2 - 1), GEMS[(i + seed) % 5], 0.1, seed + i) for i in range(3)]
     out += [lathe([(0, 0.92), (0.26, 0.92), (0.26, 0.99), (0, 1.0)], "#7c8495", "plain", seed, 16).put((-0.48, 0, 0.06)), lathe([(0.03, 1.0), (0.02, 1.35), (0, 1.36)], BRASS, "plain", seed, 6).put((-0.48, 0, 0.06))]
     out += [log((0.72, 0.9, -0.28), (0.72, 1.55, -0.28), 0.04, 0.04, BRASS, seed + 5, "plain", rough=0.0), log((0.72, 1.53, -0.28), (0.4, 1.4, 0.06), 0.035, 0.035, BRASS, seed + 6, "plain", rough=0.0), lathe([(0, 0), (0.15, 0.01), (0.15, 0.05), (0, 0.06)], GLASS[1], "plain", seed, 12).put((0.38, 1.36, 0.08))]
-    out += [lathe([(0, 0.52), (0.22, 0.52), (0.22, 0.45), (0, 0.45)], WINE[0], "cloth", seed, 10).put((0.05, 0, 0.85)), lathe([(0.12, 0), (0.05, 0.1), (0.05, 0.46), (0, 0.46)], TIMBER[1], "wood", seed, 8).put((0.05, 0, 0.85))]
+    out += [lathe([(0, 0.45), (0.22, 0.45), (0.22, 0.52), (0, 0.54)], WINE[0], "cloth", seed, 10).put((0.05, 0, 0.85)), lathe([(0.12, 0), (0.05, 0.1), (0.05, 0.46), (0, 0.46)], TIMBER[1], "wood", seed, 8).put((0.05, 0, 0.85))]
     return [q.put((x, 0, z)) for q in out]
 
 
@@ -205,6 +266,15 @@ def jewelers_workshop(seed=42000):
     # A cabinet with many small drawers along the back.
     for i in range(6):
         out += [hewn(1.0, 0.5, 1.7, PLANK[i % 4], seed + 160 + i, "wood", cut=0.03).put((-3.2 + i * 1.05, 0.95, -Z + 0.55))]
+    # Lamps between the benches, the day's finished pieces on a shelf at the end, a crate of raw stones.
+    for i, x in enumerate((-2.8, 0, 2.8)):
+        out += [log((x, EAVE - 0.05, Z), (x, EAVE - 0.35, Z), 0.04, 0.04, IRON, seed + 170 + i, "iron", rough=0.0)] + lantern((x, EAVE - 0.88, Z), seed + 173 + i, 0.75)
+    out += box_(X - 0.5, 0, Z + 0.55, 0.62, seed + 180)
+    out += [gem(X - 0.68 + 0.17 * (i % 3), 0.7 + 0.04 * (i // 3), Z + 0.42 + 0.12 * (i // 2), STONES[i % 4], 0.14, seed + 182 + i) for i in range(6)]
+    # Over the way in to it hangs what is made here: a ring with its stone.
+    out += [log((-X + 0.6, EAVE - 0.05, Z + 0.35), (-X + 0.6, EAVE - 0.3, Z + 0.35), 0.03, 0.03, IRON, seed + 190, "iron", rough=0.0)]
+    out.append(rope([(-X + 0.6 + math.cos(a) * 0.3, EAVE - 0.72 + math.sin(a) * 0.3, Z + 0.35) for a in np.linspace(0, 2 * math.pi, 13)], 0.055, BRASS, seed + 191, 0, "plain", 26, 6))
+    out += set_stone(-X + 0.6, EAVE - 0.36, Z + 0.38, 0.17, GEMS[3])
     return out
 
 
@@ -224,8 +294,13 @@ def jewelers_sluice(seed=43000):
         a, d = r.uniform(0, 6.28), math.sqrt(r.random())
         s = r.uniform(0.16, 0.3)
         out.append(hewn(s, s, s, pick(r, ["#b3a596", "#a39488", "#c3b5a4"]), seed + 20 + i, cut=0.05, rough=0.02, n=1).put((-3.5 + math.cos(a) * d * 1.0, 0.1 + (1 - d) * 0.75, math.sin(a) * d * 0.9), tuple(r.uniform(0, 3, 3))))
-    out += box_(3.2, 0, 0.1, 0.7, seed + 80, 0.2)
-    return out + [gem(3.05 + 0.16 * i, 0.82, 0.05 + 0.1 * (i % 2), GEMS[i % 5], 0.11, seed + i) for i in range(4)]
+    out += box_(3.2, 0, 0.1, 0.7, seed + 80)
+    # A pump by the heap brings the water: a post with a long handle, and a spout over the trough.
+    out += [hewn(0.34, 0.34, 1.9, PLANK[1], seed + 90, "wood", cut=0.05, rough=0.015).put((-2.45, 0.95, -0.75)), hewn(0.44, 0.44, 0.1, TIMBER[1], seed + 91, "wood", cut=0.03).put((-2.45, 1.94, -0.75))]
+    out += [log((-2.45, 1.62, -0.7), (-2.2, 1.54, -0.02), 0.13, 0.13, IRON, seed + 92, "iron", rough=0.004), log((-2.75, 1.25, -0.72), (-2.15, 2.12, -0.72), 0.07, 0.07, IRON, seed + 93, "iron", rough=0.004)]
+    out += [log((-2.2, 1.5, 0.0), (-2.17, 1.3, 0.04), 0.09, 0.09, "#cfeef6", seed + 94, "plain", rough=0.0)]
+    out.append(hewn(0.9, 0.8, 0.12, PALE[2], seed + 95, cut=0.05).put((-2.45, 0.04, -0.75)))
+    return out + [gem(3.0 + 0.13 * i, 0.77, 0.05 + 0.1 * (i % 2), GEMS[i % 5], 0.11, seed + i) for i in range(4)]
 
 
 def great_stone(seed=44000):
@@ -264,4 +339,4 @@ THINGS = {
 }
 
 if __name__ == "__main__":
-    main(THINGS, "jewelers")
+    main(THINGS, "jewelers", trim=seen)

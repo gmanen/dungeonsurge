@@ -16,7 +16,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from shapes import Piece, linear, noise, rope, unit  # noqa: E402
-from town import COPPER, GREENS, PALE, RED, RUST, SLATE, STEPS, boxed, courses, cuts, flat, hewn, lathe, leaves, log, main, pick, right_way  # noqa: E402
+from seen import seen  # noqa: E402
+from town import COPPER, GREENS, PALE, RED, RUST, SLATE, STEPS, boxed, courses, cuts, flat, hewn, lathe, leaves, log, main, pick, rampart, right_way  # noqa: E402
 
 # Bluer than it should look: the gold of the sun takes that out of it, and what is left is a pale grey.
 ROCK = ["#c3c7ee", "#cfd2f5", "#b7bbe6", "#d8d9f6", "#c4c6ea"]
@@ -451,11 +452,25 @@ def city_gate(seed=2600):
     return out + bent_arch(3.3, 2.3, 3.85, 15, 0.95, 1.5, seed + 10)
 
 
-def rampart_low(seed=2700, side=-1):
+def rampart_shade():
+    """A stretch the sun only grazes: its front counts as turned away, or light and shade would lie on it in blotches."""
+    out = rampart_near()
+    for q in out:
+        front = q.n[:, 2] > 0.5
+        q.n[front] = unit(q.n[front] * [0.25, 0.25, 1] + [0.45, 0, 0])
+    return out
+
+
+def rampart_near(seed=2650):
+    """The wall on the camera's side of the city: half as high, or it would hide the guilds' courts behind it."""
+    return rampart_low(seed, tops=(3.6,) * 4)
+
+
+def rampart_low(seed=2700, side=-1, tops=(3.6, 4.4, 5.3, 6.2)):
     """The wall's last stretch before that gate steps down towards it, on the left (`side` -1)
     or on the right: at its full height it would hide the way."""
     out = []
-    for i, top in enumerate((3.6, 4.4, 5.3, 6.2)):
+    for i, top in enumerate(tops):
         a = -side * (2 * i - 3) - 1
         out += courses(a, a + 2, 0, top, 0.6, PALE, seed + i, 1.5, 0.85, rough=0.03)
         out += [q.put((a + 1, 0, 1.0)) for q in boxed((2, top, 1.0), PALE[1], (0, top / 2, -2.0), "stone")]
@@ -512,6 +527,8 @@ THINGS = {
     "guild-post": guild_post,
     "guild-gate": guild_gate,
     "city-gate": city_gate,
+    "rampart-shade": rampart_shade,
+    "rampart-near": rampart_near,
     "rampart-low": rampart_low,
     "rampart-low-right": lambda: rampart_low(side=1),
     "toll-bar": toll_bar,
@@ -521,4 +538,4 @@ THINGS = {
 
 if __name__ == "__main__":
     # The mountain is higher than a house: steps twice as coarse, or its numbers do not fit.
-    main(THINGS, "city", STEPS * ([0.5] * 3 + [1] * 8))
+    main(THINGS, "city", STEPS * ([0.5] * 3 + [1] * 8), seen)
