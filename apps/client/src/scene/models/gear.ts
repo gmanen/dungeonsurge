@@ -20,8 +20,16 @@ import {
   turned,
   type Triple,
 } from "../shapes.ts";
-import { greatsword, mace, spear, wand, wingedSpear } from "./forged.ts";
-import { armingSheath, armingSword, boardShield, levelShield, slantedShield } from "./soldier.ts";
+import { emberStaff, greatsword, mace, spear, wand, wingedSpear } from "./forged.ts";
+import {
+  armingSheath,
+  armingSword,
+  barrelLid,
+  boardShield,
+  lacedShield,
+  levelShield,
+  slantedShield,
+} from "./soldier.ts";
 import {
   dagger,
   daggerSheath,
@@ -790,12 +798,13 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
       p.add(ball(0.068, 10), trim, { at: [0, 0, 0.88], glow: 1 });
       p.add(tube(0.034, 0.034, 0.05, 8), GOLD, { at: [0, 0, 0.74], turn: FORWARD });
     },
+    own: { orwen: emberStaff },
   },
   "round-shield": {
     hand: "left",
     stow: "back",
-    // Three of the companions carry one: each had it from somewhere else.
-    own: { dorn: levelShield, elin: slantedShield },
+    // Five of the companions carry one: each had it from somewhere else.
+    own: { dorn: levelShield, elin: slantedShield, maren: lacedShield, odo: barrelLid },
     build: boardShield,
   },
   "cellar-door": {

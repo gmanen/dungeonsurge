@@ -172,6 +172,29 @@ class Hair:
             self.made.pop()
         return self
 
+    def roots(self, line, base, reach=0.034, half=72, seed=8):
+        """The bare hairline of hair that is combed back: one clean edge, and behind it the scalp with the hair's first lines. Locks start in it, not at the edge."""
+        from drawn import pen
+
+        rng = np.random.default_rng(seed)
+        p = self.part.atlas.patch(700, 130).fill((0, base))
+        p.shade(lambda u, v: 0.80 + 0.12 * smooth(0.0, 0.7, v))
+        lines, u = [], 0.02
+        while u < 0.98:
+            lean = 0.030 * np.sign(u - 0.5)
+            lines.append([(u, rng.uniform(0.80, 0.97)), (u + lean * 0.4, 0.5), (u + lean, 0.0)])
+            u += rng.uniform(0.018, 0.060)
+        pen(p, lines, 5, (0.70,) * 3)
+        a = np.linspace(-half, half, 73)
+        t = np.linspace(0, 1, 6)[:, None]
+        low = line(np.abs(a))[None]
+        out = 0.0004 + 0.0052 * np.sqrt(1 - t)
+        self.part.grid(scalp(np.repeat(a[None], 6, 0), low + reach * (1 - t), np.repeat(out, 73, 1)), p, "head", away=(0, CHIN + 0.12, HEAD_Z))
+        self.part.chunks[-1][5] = 0.45
+        if self.fine:
+            self._light(self.part.chunks[-1])
+        return self
+
     def loose(self, ways, width=0.0014, **how):
         """Single hairs, objects of their own, 2 to 4 mm wide: [(path, width), ...]. Only hair seen from near has them."""
         if CLOSE:

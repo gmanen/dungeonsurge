@@ -45,7 +45,8 @@ def make(name):
     name = name.removesuffix(":close")
     kind, _, rest = name.partition(":")
     if kind == "body":
-        return Entry(kind, body.head_part(rest == "drawn"), ["skin"], body.JAW, face=True)
+        bald = rest.removeprefix("drawn").strip(":")
+        return Entry(kind, body.head_part(rest.startswith("drawn"), importlib.import_module(bald).pate if bald else None), ["skin"], body.JAW, face=True)
     if kind == "ears":
         shape, _, drawn = rest.partition(":")
         return Entry(f"ears:{shape}", body.ears_part(shape, bool(drawn)), ["skin"], face=True)
@@ -117,7 +118,7 @@ def main(asked):
     if who:
         asked = asked[1:]
         one = importlib.import_module(who)
-        every = ["body:drawn" if getattr(one, "NECK", False) else "body", f"ears:{'pointed' if who in POINTED else 'round'}{':drawn' if hasattr(one, 'head') else ''}", f"face:{who}", f"face:{who}:shut", *([f"face:{who}:half"] if faces.deep(who) else []), *(f"face:{who}:{m}" for m in faces.MOODS if who in MOODY and (faces.deep(who) or m not in faces.RARE)), f"hair:{who}", f"outfit:{who}"]
+        every = ["body" + ":drawn" * getattr(one, "NECK", False) + f":{who}" * hasattr(one, "pate"), f"ears:{'pointed' if who in POINTED else 'round'}{':drawn' if hasattr(one, 'head') else ''}", f"face:{who}", f"face:{who}:shut", *([f"face:{who}:half"] if faces.deep(who) else []), *(f"face:{who}:{m}" for m in faces.MOODS if who in MOODY and (faces.deep(who) or m not in faces.RARE)), f"hair:{who}", f"outfit:{who}"]
         if faces.beheld(who):
             every[-2:-2] = [f"side:{who}", f"side:{who}:open"]
         if faces.deep(who):
