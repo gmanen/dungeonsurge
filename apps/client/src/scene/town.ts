@@ -189,6 +189,8 @@ const FLAMES: Readonly<
   "alchemists-hall": [{ at: [1.4, 1.9, 5.8], size: 0, reach: 4 }],
   "alchemists-stills": [{ at: [-1.9, 0.9, 2.2], size: 0, reach: 6 }],
   "great-cauldron": [{ at: [0, 0.8, 0.75], size: 0.5, reach: 0 }],
+  "tailors-board": [{ at: [0, 1.9, 1.6], size: 0, reach: 4.2 }],
+  "tailors-looms": [{ at: [0, 1.9, 2.6], size: 0, reach: 5 }],
   inn: [
     { at: [-1.15, 2, 3.4], size: 0, reach: 3.6 },
     { at: [1.15, 2, 3.4], size: 0, reach: 3.6 },

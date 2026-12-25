@@ -173,6 +173,16 @@ export const YARDS: Readonly<Record<string, readonly Round[]>> = {
     [1.3, 3.9, 0.6],
     [-5, 4, 0.4],
   ],
+  "tailors-hall": [
+    [6.35, 4.75, 0.5],
+    [-6.1, 4.95, 0.5],
+    [-1.75, 4.7, 0.35],
+    [1.75, 4.7, 0.35],
+  ],
+  "tailors-lodging": [
+    [1.85, 3.9, 0.35],
+    [6.35, 3.9, 0.35],
+  ],
   // The trunks its porch stands on.
   "leather-hall": [
     [-3.1, 6.1, 0.45],

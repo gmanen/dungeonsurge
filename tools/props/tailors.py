@@ -15,7 +15,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from seen import seen  # noqa: E402
-from campus import ivy, lodging, plinth, ring  # noqa: E402
+from campus import ball_of, basket, filled_boxes, hanging, ivy, lodging, plinth, ring, turned_away  # noqa: E402
 from guilds import banner, chimney, quest_board, shed  # noqa: E402
 from shapes import linear, rope  # noqa: E402
 from town import (  # noqa: E402
@@ -51,6 +51,22 @@ def awning(x0, x1, y, Z, colors, seed, deep=1.25):
     return out + [log((x, y - 0.9, Z), (x, y - 0.56, Z + deep), 0.05, 0.05, IRON, seed, "iron", rough=0.003) for x in (x0 + 0.05, x1 - 0.05)]
 
 
+def gown(x, z, color, trim, seed):
+    """On a stand before the shop: the finest piece of the week."""
+    out = [log((0, 0, 0), (0, 1.0, 0), 0.07, 0.07, TIMBER[1], seed, rough=0.0), lathe([(0.3, 0), (0.26, 0.06), (0.06, 0.12)], TIMBER[0], "wood", seed, 12)]
+    skirt = lathe([(0.52, 0.16), (0.46, 0.35), (0.34, 0.75), (0.19, 1.12), (0.2, 1.2), (0.27, 1.5), (0.2, 1.68), (0.08, 1.74), (0.07, 1.86), (0, 1.88)], color, "cloth", seed + 1, 26, 0, (1, 0.85))
+    fold = np.arange(len(skirt.p)) % 26
+    low = skirt.p[:, 1] < 1.0
+    skirt.color[low] *= (1 + 0.14 * np.sin(fold[low] * 1.45))[:, None]
+    out += [skirt] + [lathe([(r, y), (r + 0.015, y + 0.05), (r, y + 0.1)], trim, "cloth", seed + 2, 22, 0, (1, 0.85)) for r, y in ((0.53, 0.16), (0.205, 1.1), (0.21, 1.62))]
+    return [q.put((x, 0, z)) for q in out]
+
+
+def wool(x, z, seed):
+    """A basket of balls of wool."""
+    return basket(x, z, seed) + [ball_of(x + math.cos(i * 1.6) * 0.16 * (i > 0), 0.42 + 0.06 * (i == 0), z + math.sin(i * 1.6) * 0.16 * (i > 0), 0.15, DYES[(seed + i) % 6], seed + i, "cloth", 10) for i in range(5)]
+
+
 def tailors_hall(seed=60000):
     """Tall windows, for cloth wants light: two gables side by side under plum-coloured tiles, and along the ground a
     row of striped awnings. Over the door the guild's needle and thread."""
@@ -80,6 +96,15 @@ def tailors_hall(seed=60000):
     c += [hewn(1.8, 1.8, 0.9, CREAM, seed + 71, "plaster", cut=0.03).put((0, RIDGE - 0.1, 0)), lathe([(0.42, 0), (0.36, 0.12), (0.26, 0.5), (0.1, 0.62), (0, 0.64)], BRASS, "iron", seed, 14).put((0, RIDGE + 0.95, 0))]
     out += c + cone(1.35, RIDGE + 1.8, RIDGE + 4.0, PLUM, seed + 72)
     out += ivy(-X + 0.2, Z + 0.1, 5, GREENS, seed + 80, FLOWERS[:2])
+    # Shears turn in the wind on top of it.
+    top = RIDGE + 4.0
+    out += [log((0, top - 0.2, 0), (0, top + 0.5, 0), 0.07, 0.07, STEEL, seed + 81, "plain", rough=0.0)]
+    out += [log((-s * 0.28, top + 0.55, 0.03 * s), (s * 0.62, top + 1.35, 0.03 * s), 0.13, 0.05, STEEL, seed + 82, "plain", rough=0.0) for s in (-1, 1)] + [ring(s * 0.4, top + 0.42, 0, 0.17, 0.05, BRASS, seed + 83) for s in (-1, 1)]
+    # A rail round the balcony, gowns at both ends of the shop front, rolls and wool beside the door.
+    out += [f(log((x, 3.8, 1.1), (x, 4.45, 1.1), 0.08, 0.08, TIMBER[0], seed + 84, rough=0.006)) for x in np.linspace(-1.2, 1.2, 7)] + [f(log((-1.25, 4.48, 1.1), (1.25, 4.48, 1.1), 0.12, 0.12, TIMBER[1], seed + 85, rough=0.01))]
+    out += gown(6.35, Z + 0.75, "#8c4a7c", "#f3c65b", seed + 240) + gown(-6.1, Z + 0.95, "#3f87b5", "#fbf1dc", seed + 250)
+    for s in (-1, 1):
+        out += wool(s * 1.75, Z + 0.7, seed + 100 + s)
     return out + chimney(-5.6, -1.2, 0.9, 9.8, 13.4, seed + 90)
 
 
@@ -115,7 +140,14 @@ def tailors_lodging(seed=61000):
         x, y, z = pts[i + 1]
         w, h = 0.7 + 0.15 * (i % 2), 0.75 + 0.2 * (i * 5 % 3)
         out += sheet(lambda u, v, x=x, y=y, z=z, w=w, h=h: (x + (u - 0.5) * w, y - h * v, z + 0.06 * math.sin(u * 6 + i) * v), ["#f3ead6", DYES[1], "#dfe8ee", DYES[0], "#f3ead6", DYES[2]][i], 5, 5)
-    return out + ivy(X - 0.2, Z + 0.1, 4, GREENS, seed + 90, FLOWERS[2:])
+    # Lamps, wool in baskets, rolls that lean on the wall; on the end one sees flowers and the guild's colours.
+    out += wall_lamp(2.35, 1.75, Z, seed + 110) + wool(1.85, Z + 0.6, seed + 111) + wool(6.35, Z + 0.6, seed + 112)
+    out += [lathe([(0, 0), (0.12, 0), (0.12, 1.5 - 0.12 * i), (0, 1.5 - 0.12 * i)], DYES[(i * 2) % 6], "cloth", seed + 113 + i, 10).put(rot=(-0.22, 0, 0.05 * i)).put((-1.0 + 0.27 * i, 0, Z + 0.45)) for i in range(4)]
+    out += filled_boxes(((-3.97, 3.32), (0, 3.32), (-5.95, 3.32)), Z, seed + 120)
+    end = lambda q: q.put((0, 0, X + 0.06)).put(rot=(0, math.pi / 2, 0))
+    out += [end(q) for q in filled_boxes(((-1.95, 3.5), (1.95, 3.5), (1.0, 5.76), (-1.0, 5.76)), 0, seed + 160)]
+    out += [end(q) for i, x in enumerate((-2.9, 2.9)) for q in banner(x, 7.5, 0.12, 0.56, 2.2, "#7a3f62", seed + 200 + i, sign_spool)]
+    return turned_away(out, 1, end=True) + ivy(X - 0.2, Z + 0.1, 4, GREENS, seed + 90, FLOWERS[2:])
 
 
 def loom(x, z, color, seed):
@@ -139,7 +171,11 @@ def tailors_looms(seed=62000):
     for k in range(3):
         for i in range(12 - k):
             out.append(lathe([(0, 0), (0.16, 0), (0.16, 0.9), (0, 0.9)], DYES[(i * 2 + k) % 6], "cloth", seed + 120 + i, 9).put(rot=(math.pi / 2, 0, 0)).put((-1.9 + 0.33 * i + 0.165 * k, 0.32 + 0.29 * k, -Z + 0.2)))
-    return out
+    out += [q for i, x in enumerate((-1.5, 1.5)) for q in hanging(x, EAVE - 0.05, Z, seed + 150 + 3 * i, 0.8, 0.12)]
+    out += [q.put((0, 0.1, 0)) for i, x in enumerate((-1.55, 1.5, 4.3)) for q in wool(x, 1.75, seed + 160 + i)]
+    # Finished cloth over the beam at the open end.
+    out += [q for i in range(3) for q in sheet(lambda u, v, i=i: (X + 0.12 + 0.03 * math.sin(u * 7 + i), 2.75 - 1.5 * v - 0.12 * (i % 2) * v, -1.6 + 1.05 * i + 0.95 * u), DYES[(1, 4, 2)[i]], 8, 6)]
+    return out + [log((X + 0.12, 2.75, -1.75), (X + 0.12, 2.75, 1.7), 0.09, 0.09, TIMBER[1], seed + 170, rough=0.01)]
 
 
 def dye_yard(seed=63000):
@@ -147,6 +183,14 @@ def dye_yard(seed=63000):
     out = drying(-3.6, 0.0, -0.9, 3.3, [DYES[0], DYES[1], DYES[4]], seed) + drying(0.3, 3.9, -0.7, 3.1, [DYES[2], DYES[3], DYES[5]], seed + 11)
     for i, (x, z) in enumerate(((-2.7, 0.9), (-0.9, 1.15), (0.95, 0.95), (2.8, 1.15))):
         out += vat(x, z, 0.72, 0.85, DYES[(0, 1, 2, 3)[i]], seed + 30 + 20 * i)
+    # Colour gets everywhere (but no red on the ground, which warns of a blow); powders in small tubs, a bucket.
+    for i, (x, z, r, c) in enumerate(((-2.0, 1.75, 0.42, 1), (-0.2, 0.3, 0.36, 1), (1.9, 1.75, 0.4, 2), (3.5, 0.5, 0.34, 3), (-3.4, 0.2, 0.3, 2))):
+        spill = lathe([(r, 0.02), (r * 0.6, 0.035), (0, 0.04)], DYES[c], "plain", seed + 130 + i, 17, 0.0, (1.3, 0.8))
+        spill.p[:, [0, 2]] *= (1 + 0.22 * np.sin(np.arctan2(spill.p[:, 2], spill.p[:, 0]) * 3 + i))[:, None]
+        out.append(spill.put((x, 0, z)))
+    for i in range(4):
+        x = -1.75 + 0.42 * i
+        out += [lathe([(0.15, 0), (0.18, 0.2), (0.16, 0.2), (0, 0.16)], PLANK[i], "wood", seed + 140 + i, 11).put((x, 0, 2.05)), lathe([(0.15, 0.17), (0.08, 0.27), (0, 0.31)], DYES[(i + 2) % 6], "plain", seed + 145 + i, 9, 0.01).put((x, 0, 2.05))]
     out.append(log((-0.6, 0.5, 1.4), (-1.5, 1.9, 0.9), 0.07, 0.07, PLANK[2], seed + 120, rough=0.01))
     return out
 
@@ -156,6 +200,10 @@ def great_spool(seed=64000):
     out = plinth(seed) + spool(0, 0.66, 0, 2.0, "#c8475c", seed + 1)
     out += [log((-1.3, 1.1, 0.75), (1.05, 3.5, 0.6), 0.12, 0.08, STEEL, seed + 4, "plain", rough=0.0), ring(1.12, 3.6, 0.6, 0.16, 0.05, STEEL, seed + 5)]
     out.append(rope([(0.75, 1.6, 0.3), (1.35, 2.2, 0.8), (1.5, 3.1, 0.8), (1.12, 3.6, 0.6), (0.6, 3.75, 0.4), (0.9, 2.9, 0.9), (1.4, 1.2, 1.0), (1.2, 0.72, 0.9)], 0.05, "#c8475c", seed + 6, 0, "cloth", 30, 5))
+    # Buttons set into the steps, one for every master.
+    for i, a in enumerate(np.linspace(-0.3, math.pi + 0.3, 8)):
+        b = [lathe([(0.19, 0), (0.21, 0.03), (0.16, 0.05), (0.13, 0.035), (0, 0.035)], DYES[(i * 2 + 1) % 6], "plain", seed + 20 + i, 14)] + [lathe([(0.022, 0.036), (0, 0.042)], "#6a5560", "plain", seed, 6).put((dx * 0.05, 0, dz * 0.05)) for dx in (-1, 1) for dz in (-1, 1)]
+        out += [q.put((math.cos(a) * 1.55, 0.32, math.sin(a) * 1.55)) for q in b]
     return out + [leaves((math.cos(a) * 1.35, 0.42, math.sin(a) * 1.35), 0.17, 26, GREENS, seed + 10 + i, FLOWERS) for i, a in enumerate((0.7, 1.4, 2.4))]
 
 
@@ -163,7 +211,7 @@ THINGS = {
     "tailors-hall": tailors_hall,
     "tailors-lodging": tailors_lodging,
     "tailors-looms": tailors_looms,
-    "tailors-board": lambda: quest_board(63500, PLUM),
+    "tailors-board": lambda: turned_away(quest_board(63500, PLUM), 1),
     "dye-yard": dye_yard,
     "great-spool": great_spool,
 }
