@@ -10,9 +10,9 @@ import math
 import numpy as np
 
 from body import CHIN, HEAD_Z, angles, hand, on_torso, ring, sleeve, trouser, trunk
-from dorn import skins
 from drawn import pen, tone, under, wedge
 from hair import Hair
+from heads import head
 from mesh import TAU, curve, smooth, spline, unit
 from orwen import torn
 from outfits import D, Suit, boots, hip_weights, legs, stitches, weave
@@ -38,11 +38,11 @@ def _wide(y):
 
 def build(p, worn=False):
     p = np.asarray(p, float) * 1.0
+    if not worn:
+        p = head(p, "young")
     y = p[..., 1].copy()
     p *= _wide(y)
     if not worn:
-        low = np.clip(1 - (y - 1.452) / 0.064, 0, 1)
-        p[..., 0] *= 1 - 0.13 * low * smooth(0.10, 0.02, np.abs(y - 1.495)) * smooth(-0.03, 0.04, p[..., 2]) * (y > 1.4465)
         # The ears are longer than other people's, and stand further out.
         far = np.maximum(np.abs(p[..., 0]) - 0.084, 0) * (y > 1.50) * (y < 1.62)
         p[..., 0] += np.sign(p[..., 0]) * far * 0.90
@@ -51,7 +51,7 @@ def build(p, worn=False):
     return p
 
 
-hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.192, 0.192, 0.188, 0.168, 0.142, 0.118, 0.110, 0.07, 0.035, 0.028])
+hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.174, 0.174, 0.169, 0.155, 0.136, 0.117, 0.109, 0.07, 0.035, 0.028])
 
 
 def bare(entry):
@@ -328,8 +328,7 @@ def outfit():
 
 def hair():
     """Only what looks out of the hood: a ragged fringe, and a lock before each ear."""
-    h = Hair("hair:pim", 9, round=0.55, ring=0.190).cap(0.005, line=hairline)
-    skins(h, (206, 210, 198, 190))
+    h = Hair("hair:pim", 9, ring=0.190, cap=0.78).cap(0.005, line=hairline).drawn(182, 8, lift=26)
     how = dict(root=0.55, belly=0.42, thick=0.28, cup=0.28, fine=1.5, n=18, sides=8)
     for m in (-1, 1):
         h.blade([(m * 34, 0.222, 0.004), (m * 53, 0.176, 0.010), (m * 62, 0.110, 0.012), (m * 60, 0.050, 0.014), (m * 54, 0.018 + 0.010 * (m > 0), 0.020)], 0.0230, skin=1 if m > 0 else 0, **how)
@@ -339,4 +338,11 @@ def hair():
     for a0, a1, end, off, w, skin in ((-20, -44, 0.098, 0.024, 0.0230, 0), (-12, -27, 0.124, 0.028, 0.0215, 2), (-4, -8, 0.108, 0.030, 0.0225, 1), (4, 12, 0.128, 0.031, 0.0215, 0), (12, 28, 0.112, 0.029, 0.0220, 2), (20, 43, 0.096, 0.025, 0.0230, 1)):
         h.blade([(a0 * 0.8, 0.226, 0.010), (a0 + (a1 - a0) * 0.35, 0.200, 0.026), (a1, 0.156, 0.030), (a1 + (a1 - a0) * 0.18, end, off)], w, skin=skin, **how)
     h.blade([(0, 0.215, 0.022), (-6, 0.186, 0.037), (-17, 0.146, 0.036), (-16, 0.104, 0.030)], 0.0085, skin=1, **{**how, "thick": 0.4, "sides": 6})
+    # Narrow ones in the fringe.
+    for a0, a1, end, w in ((-15, -35, 0.114, 0.0090), (9, 20, 0.116, 0.0090), (17, 36, 0.106, 0.0085)):
+        h.blade([(a0 * 0.8, 0.226, 0.016), (a0 + (a1 - a0) * 0.35, 0.200, 0.033), (a1, 0.156, 0.036), (a1 + (a1 - a0) * 0.22, end, 0.031)], w, skin=3, **{**how, "thick": 0.38, "sides": 6})
+    h.points(most=0.030).loose([
+        ([(-24, 0.206, 0.036), (-38, 0.168, 0.040), (-50, 0.122, 0.034), (-54, 0.074, 0.032)], 0.8),
+        ([(28, 0.206, 0.036), (42, 0.166, 0.038), (54, 0.114, 0.032), (56, 0.062, 0.030)], 0.8),
+    ], past="young")
     return h

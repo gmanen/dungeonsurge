@@ -10,9 +10,9 @@ import numpy as np
 
 from body import CHIN, HEAD_Z, hand, on_torso, ring, sleeve, trunk
 from corvin import feathers, narrowed
-from dorn import skins
 from drawn import pen, tone, under, wedge
 from hair import Hair, above, scalp
+from heads import head
 from mesh import TAU, curve, smooth, spline, unit
 from outfits import D, Suit, boots, legs, weave
 from rhosyn import quiver
@@ -39,16 +39,15 @@ def _wide(y):
 
 def build(p, worn=False):
     p = np.asarray(p, float) * 1.0
+    if not worn:
+        p = head(p, "young")
     y = p[..., 1].copy()
     p *= _wide(y)
-    if not worn:
-        low = np.clip(1 - (y - 1.452) / 0.064, 0, 1)
-        p[..., 0] *= 1 - 0.10 * low * smooth(-0.03, 0.04, p[..., 2]) * (y > 1.4465) * (np.abs(p[..., 0]) < 0.088)
     p[..., 1] = np.where(y < 0.95, y * LEG, y + UP)
     return p
 
 
-hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.190, 0.190, 0.186, 0.168, 0.142, 0.118, 0.110, 0.07, 0.035, 0.028])
+hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.174, 0.174, 0.169, 0.155, 0.136, 0.117, 0.109, 0.07, 0.035, 0.028])
 
 
 def bare(entry):
@@ -245,8 +244,7 @@ def outfit():
 
 def hair():
     """Drawn up to a high tie; the tail is short, thick and never lies flat. A few strands have escaped at the brow."""
-    h = Hair("hair:wren", 7, round=0.60, ring=0.185).cap(0.005, line=hairline)
-    skins(h, (204, 208, 198, 190))
+    h = Hair("hair:wren", 7, ring=0.185, cap=0.78).cap(0.005, line=hairline).drawn(184, 8, lift=26)
     tie = np.array([0.0, CHIN + 0.218, -0.092])
     how = dict(raw=True, root=0.6, belly=0.45, tip=0.45, thick=0.24, cup=0.28, fine=2.0, n=15, sides=8)
     # From all round up to the tie.
@@ -257,6 +255,12 @@ def hair():
             h.blade([scalp(m * a, low + 0.002, 0.004), scalp(m * (a + (180 - a) * 0.24), low + (0.205 - low) * 0.42, 0.013), scalp(m * (a + (180 - a) * 0.60), low + (0.212 - low) * 0.80, 0.014), tie + [m * 0.008, -0.004, 0.010]], w, skin=(0, 2, 1, 3, 2, 3, 0)[i], **how)
     for i, x in enumerate(np.linspace(-0.050, 0.050, 5)):
         h.blade([above(x * 1.05, 0.066, 0.004), above(x * 1.05, 0.030, 0.013), above(x * 0.9, -0.020, 0.014), tie + [x * 0.12, 0.002, 0.012]], 0.021, skin=(1, 0, 2, 0, 1)[i], **how)
+    # Narrower ones over the joins; what is drawn to the tie keeps its ends there.
+    for i, (a, top) in enumerate(((40, 0.17), (-58, 0.18), (81, 0.165), (-104, 0.175), (126, 0.17), (-148, 0.18))):
+        m, a = (1 if a > 0 else -1), abs(a)
+        low = float(hairline(a))
+        h.blade([scalp(m * a, low + 0.012, 0.012), scalp(m * (a + (180 - a) * 0.24), low + (0.205 - low) * 0.45, 0.021), scalp(m * (a + (180 - a) * 0.60), low + (0.212 - low) * 0.82, 0.021), tie + [m * 0.010, 0.000, 0.012]], 0.0100, skin=(3, 0, 1)[i % 3], **{**how, "sides": 6, "thick": 0.4})
+    h.made.clear()
     # The tail: up, back and down, every lock ending elsewhere.
     spine = spline([tie, tie + [0, 0.036, -0.040], tie + [0.006, 0.020, -0.092], tie + [0.012, -0.050, -0.118], tie + [0.014, -0.130, -0.112]], 5)
     w = h.chain("tail", spine, stiff=2.2, gravity=0.45, drag=0.38, radius=0.03)
@@ -272,7 +276,7 @@ def hair():
         out = 0.007 + 0.045 * np.sin(np.clip(t * 1.5, 0, 1) * math.pi * 0.62)
         kick = np.array([rng.uniform(-0.034, 0.034), rng.uniform(-0.004, 0.030), rng.uniform(-0.040, 0.004)])
         way = way + ring_ * out[:, None] + kick * (np.linspace(0, 1, 16) ** 2.4)[:, None]
-        h.blade(way, 0.026, raw=True, up=ring_ if k < 12 else [0, 1, 0], weights=w, root=0.35, belly=0.45, tip=0.0, thick=0.42, cup=0.22, skin=(0, 2, 1, 3)[k % 4], fine=1.5, n=18, sides=8, straight=(0.12, 0.95))
+        h.blade(way, 0.026, raw=True, up=ring_ if k < 12 else [0, 1, 0], weights=w, root=0.35, belly=0.45, tip=0.0, thick=0.42, cup=0.22, skin=(0, 2, 1, 3)[k % 4], fine=1.5, n=18, sides=8, straight=(0.42, 1.0))
     h.round = whole
     cord = h.part.atlas.patch(60, 60).fill((1, 200))
     a = np.linspace(0, TAU, 13)[:-1]
@@ -286,4 +290,13 @@ def hair():
         h.blade([(m * 42, 0.200, 0.006), (m * 63, 0.160, 0.016), (m * 71, 0.104, 0.014), (m * 73, end + 0.040, 0.020)], 0.0095, skin=2, **how)
     for a0, a1, end, off, wd, skin in ((14, -34, 0.112, 0.028, 0.0200, 0), (10, -18, 0.134, 0.031, 0.0165, 2), (14, 2, 0.150, 0.030, 0.0110, 1), (20, 38, 0.116, 0.027, 0.0190, 1), (18, 25, 0.140, 0.030, 0.0125, 0)):
         h.blade([(a0, 0.212, 0.006), (a0 + (a1 - a0) * 0.40, 0.206, 0.027), (a1, 0.170, 0.030), (a1 * 1.18, end, off)], wd, skin=skin, **how)
+    # Narrow ones in the fringe.
+    for a0, a1, end, wd in ((12, -26, 0.128, 0.0085), (16, -8, 0.146, 0.0080), (19, 31, 0.130, 0.0085)):
+        h.blade([(a0, 0.212, 0.012), (a0 + (a1 - a0) * 0.40, 0.206, 0.034), (a1, 0.170, 0.036), (a1 * 1.25, end, 0.031)], wd, skin=3, **{**how, "sides": 6, "thick": 0.36})
+    h.points(most=0.030).loose([
+        ([(-30, 0.196, 0.034), (-50, 0.150, 0.036), (-60, 0.098, 0.032), (-62, 0.050, 0.034)], 0.8),
+        ([(34, 0.196, 0.034), (56, 0.150, 0.034), (68, 0.092, 0.034), (70, 0.036, 0.036)], 0.8),
+        ([(150, 0.054, 0.010), (146, 0.026, 0.020), (138, 0.000, 0.032)], 0.8),
+        ([(-156, 0.052, 0.010), (-152, 0.022, 0.020), (-158, -0.004, 0.030)], 0.8),
+    ], past="young")
     return h

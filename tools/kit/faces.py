@@ -344,6 +344,69 @@ EYES["kindly"] = {
     "points": [(1.0, (52, -4), 34)],
     "shut": ([(-240, 0), (-116, -58), (38, -76), (184, -58), (276, -18)], [5, 18, 27, 23, 3]),
 }
+# Quick and clear, the corner a little up: a scout who has seen it before the others. Leaf green that turns to yellow.
+EYES["brisk"] = {
+    "deep": True,
+    "size": 0.0258,
+    "tall": 1.13,
+    "lid": [(-232, -16), (-188, 46), (-106, 88), (2, 106), (118, 106), (206, 86), (258, 48)],
+    "foot": [(246, 12), (218, -48), (158, -108), (66, -142), (-48, -142), (-134, -112), (-194, -58)],
+    "heavy": 72,
+    "iris": (2, 10, 154, 162),
+    "second": "#c9d04e",
+    "fold": ([(-142, 156), (-36, 194), (94, 206), (220, 184)], [1, 8, 9, 1]),
+    "brow": ([(-244, 214), (-100, 252), (96, 274), (308, 226)], [22, 38, 30, 3]),
+    "points": [(1.0, (84, 48), 46), (0.87, (62, 62), 34)],
+    "ticks": [(0.11, (28, -16), 12)],
+    "shut": ([(-238, -16), (-116, -68), (42, -80), (188, -48), (286, 18)], [5, 21, 31, 27, 4]),
+}
+# Half amused by all of it: the upper lid low, the lower one raised, one long level line. Green that turns to sea glass.
+EYES["roguish"] = {
+    "deep": True,
+    "size": 0.0246,
+    "tall": 1.03,
+    "lid": [(-238, -10), (-190, 38), (-104, 70), (6, 82), (122, 82), (212, 64), (270, 26)],
+    "foot": [(252, 0), (220, -46), (158, -92), (62, -116), (-50, -116), (-138, -90), (-200, -46)],
+    "heavy": 66,
+    "iris": (0, 2, 150, 154),
+    "second": "#8fcfa6",
+    "fold": ([(-154, 134), (-44, 162), (92, 168), (230, 140)], [1, 8, 9, 1]),
+    "brow": ([(-280, 178), (-124, 216), (98, 246), (322, 190)], [36, 60, 46, 4]),
+    "points": [(1.0, (62, 14), 42), (0.88, (48, 40), 28)],
+    "shut": ([(-246, -10), (-116, -58), (44, -70), (192, -46), (286, 4)], [5, 20, 29, 25, 4]),
+}
+# An elf's: long and narrow, the inner corner deep, the outer one high; she measures how far it is. Green that turns to gold.
+EYES["wary"] = {
+    "deep": True,
+    "size": 0.0256,
+    "tall": 1.05,
+    "lid": [(-256, -40), (-204, 20), (-114, 64), (6, 86), (124, 96), (220, 86), (284, 58)],
+    "foot": [(268, 24), (236, -34), (170, -92), (70, -126), (-50, -128), (-142, -102), (-212, -66)],
+    "heavy": 74,
+    "iris": (2, 8, 154, 158),
+    "second": "#d6c25c",
+    "fold": ([(-156, 130), (-42, 170), (98, 192), (240, 176)], [1, 8, 10, 1]),
+    "brow": ([(-272, 178), (-116, 212), (100, 250), (322, 220)], [24, 44, 34, 3]),
+    "points": [(1.0, (96, 58), 48), (0.88, (70, 60), 32)],
+    "ticks": [(0.10, (32, -6), 12)],
+    "shut": ([(-262, -40), (-124, -72), (44, -76), (198, -36), (308, 30)], [6, 22, 32, 28, 4]),
+}
+# Large and bright with a sly tilt, wide awake for whatever lies about unwatched. Violet that turns to pink.
+EYES["impish"] = {
+    "deep": True,
+    "size": 0.0262,
+    "tall": 1.16,
+    "lid": [(-222, -22), (-180, 44), (-102, 90), (2, 110), (114, 110), (200, 88), (250, 48)],
+    "foot": [(238, 14), (210, -48), (152, -110), (64, -146), (-44, -148), (-128, -120), (-186, -66)],
+    "heavy": 76,
+    "iris": (2, 10, 156, 162),
+    "second": "#f29ac4",
+    "fold": ([(-134, 164), (-32, 204), (94, 212), (214, 186)], [1, 8, 9, 1]),
+    "brow": ([(-212, 236), (-84, 282), (92, 298), (284, 244)], [16, 30, 24, 3]),
+    "points": [(1.0, (90, 60), 48), (0.88, (64, 70), 36)],
+    "ticks": [(0.12, (26, -14), 12)],
+    "shut": ([(-230, -20), (-114, -72), (38, -84), (178, -48), (274, 20)], [5, 21, 31, 27, 4]),
+}
 # What a face can show besides its everyday look. `lid`: how far the upper lid comes down, `rise` the lower one up;
 # `brows` as in FACES; `squeeze`: which eye is pressed shut, 1 her left, -1 her right.
 MOODS = {
@@ -364,18 +427,18 @@ FACES = {
     "tomas": dict(x=0.0384, y=0.0940, eyes="steady", mouth="still", nose="drawn", brows=(22, 2, 4), smirk=0.0010, wide=1.3, blush=0.0),
     "rurik": dict(x=0.0372, y=0.0942, eyes="hearty", mouth="soft", smile=0.0036, nose="strong", brows=(30, 16, -4), deep=dict(rise=14), wide=1.4, blush=0.0, cut=True),
     "ilse": dict(x=0.0377, y=0.0935, eyes="aloof", mouth="still", deep=dict(), pleased=dict(mouth="soft", smile=0.0036, wide=1.3, deep=dict(lid=10, rise=62, pupil=1.12, glint=1.4)), nose="drawn", brows=(34, 0, -8), smirk=0.0002, wide=1.3, blush=0.0),
-    "wren": dict(x=0.0390, y=0.0935, eyes="keen", mouth="calm", smile=0.0020, wide=1.5, nose="drawn", brows=(20, 26, 8), blush=0.14, freckles=True),
-    "pim": dict(x=0.0394, y=0.0930, eyes="wide", mouth="still", nose="drawn", brows=(28, 26, 6), smirk=0.0050, wide=1.6, blush=0.16),
+    "wren": dict(x=0.0390, y=0.0935, eyes="brisk", mouth="soft", smile=0.0030, wide=1.25, deep=dict(), nose="drawn", brows=(20, 18, 8), blush=0.14, freckles=True),
+    "pim": dict(x=0.0388, y=0.0925, eyes="impish", mouth="soft", deep=dict(rise=8), nose="drawn", brows=(28, 26, 6), smile=0.0010, smirk=0.0034, wide=1.35, blush=0.16),
     "orwen": dict(x=0.0384, y=0.0945, eyes="keen", mouth="still", nose="drawn", brows=(6, 30, 10), smirk=0.0046, wide=1.6, blush=0.0),
     "elin": dict(x=0.0382, y=0.0935, eyes="sunny", mouth="soft", smile=0.0036, wide=1.25, deep=dict(rise=8), nose="drawn", brows=(6, 14, 14), blush=0.22),
     "isolde": dict(x=0.0378, y=0.0935, eyes="drowsy", mouth="still", deep=dict(), pleased=dict(mouth="soft", smile=0.0040, wide=1.25, deep=dict(lid=10, rise=60, pupil=1.12, glint=1.4)), surprised=dict(deep=dict(lid=-26, rise=-6, iris=0.90, pupil=0.86, brow=20)), nose="drawn", brows=(10, 14, 2), smirk=0.0004, wide=1.05, blush=0.05),
     "quill": dict(x=0.0388, y=0.0925, eyes="curious", mouth="soft", smile=0.0034, wide=1.15, deep=dict(), effort=dict(brows=(172, -46, -58)), nose="drawn", brows=(26, 34, 26), blush=0.30, freckles=True),
     "odo": dict(x=0.0384, y=0.0940, eyes="steady", mouth="calm", smile=0.0014, wide=1.5, nose="drawn", brows=(-24, 14, 18), blush=0.0, lines="worn"),
-    "finch": dict(x=0.0386, y=0.0945, eyes="keen", mouth="still", nose="drawn", brows=(-6, 26, 14), smirk=0.0036, wide=1.4, blush=0.12),
+    "finch": dict(x=0.0386, y=0.0945, eyes="roguish", mouth="soft", deep=dict(rise=10), nose="strong", brows=(0, 26, 6), smile=0.0004, smirk=0.0034, wide=1.3, blush=0.08),
     "dorn": dict(x=0.0376, y=0.0942, eyes="weary", mouth="still", deep=dict(), pleased=dict(deep=dict(lid=12, tilt=-14, rise=100, pupil=1.1, glint=1.4)), nose="strong", brows=(24, 2, -4), smirk=0.0, wide=1.0, blush=0.0, lines="worn"),
     "brakk": dict(x=0.0362, y=0.0942, eyes="fierce", mouth="soft", deep=dict(), smile=0.0012, wide=1.25, nose="strong", brows=(40, -8, -8), blush=0.0),
     "hale": dict(x=0.0380, y=0.0945, eyes="steady", mouth="still", nose="drawn", brows=(72, -18, -24), smirk=-0.0006, wide=1.45, blush=0.0, lines="worn", hard=True, scar=True),
-    "rhosyn": dict(x=0.0382, y=0.0945, eyes="steady", mouth="still", nose="drawn", brows=(36, -4, -14), smirk=-0.0004, wide=1.2, blush=0.0),
+    "rhosyn": dict(x=0.0378, y=0.0935, eyes="wary", mouth="still", deep=dict(), pleased=dict(mouth="soft", smile=0.0038, wide=1.25, deep=dict(lid=10, rise=64, pupil=1.12, glint=1.4)), nose="drawn", brows=(36, -4, -14), smirk=-0.0004, wide=1.2, blush=0.0),
     "thessaly": dict(x=0.0385, y=0.0945, eyes="sleepy", mouth="still", nose="drawn", brows=(34, 26, -6), smirk=0.0022, blush=0.1),
     "corvin": dict(x=0.0375, y=0.0945, eyes="hawk", mouth="still", nose="drawn", brows=(0, 26, -4), smirk=0.0040, wide=1.45, blush=0.0, lines="worn"),
     "maren": dict(x=0.0385, y=0.0935, eyes="gentle", mouth="calm", smile=0.0013, wide=1.3, nose="drawn", brows=(6, 0, 0), blush=0.20),
@@ -863,7 +926,8 @@ def paint(look, shut=False, mood=None, close=False, apart=False):
     elif f["mouth"] == "soft":
         # Closed and at ease: one thin line, nearly level, that rises a little (`smile`) and fades out before its corners could curl.
         wide, tip = 0.0112 * f.get("wide", 1), f.get("smile", 0)
-        c.lay(c.shape(stroke([(-wide, 0.0379 + tip * 0.8), (-wide * 0.5, 0.0377 + tip * 0.26), (0, 0.0376), (wide * 0.5, 0.0377 + tip * 0.30), (wide, 0.0379 + tip)], [0.0002, 0.0012, 0.0015, 0.0012, 0.0002])), (78, 78, 78), SKIN)
+        up = tip + f.get("smirk", 0)  # half a smile: one corner only
+        c.lay(c.shape(stroke([(-wide, 0.0379 + tip * 0.8), (-wide * 0.5, 0.0377 + tip * 0.26), (0, 0.0376), (wide * 0.5, 0.0377 + up * 0.30), (wide, 0.0379 + up)], [0.0002, 0.0012, 0.0015, 0.0012, 0.0002])), (78, 78, 78), SKIN)
         c.lay(c.shape(stroke([(-0.0040, 0.0315), (0, 0.0311), (0.0040, 0.0315)], [0.0002, 0.0010, 0.0002])), (150, 150, 150), SKIN, 0.6)
     elif f["mouth"] == "firm":
         c.lay(c.shape(stroke([(-corner * 0.8, 0.0377), (-0.003, 0.0369), (0.006, 0.0374), (corner * 0.86, 0.0403)], [0.0007, 0.0014, 0.0013, 0.0006])), (70, 70, 70), SKIN)
@@ -877,7 +941,7 @@ def paint(look, shut=False, mood=None, close=False, apart=False):
             if f["mouth"] == "still":
                 x, y = 0.0102 * f.get("wide", 1), end + (f.get("smirk", 0) if m > 0 else 0)
             elif f["mouth"] == "soft":
-                x, y = wide * 0.96, 0.0379 + tip * (0.95 if m > 0 else 0.75)
+                x, y = wide * 0.96, 0.0379 + (up * 0.95 if m > 0 else tip * 0.75)
             elif f["mouth"] == "calm":
                 x, y = corner * 0.68 * f.get("wide", 1), 0.0389 + f.get("smile", 0)
             else:
@@ -925,7 +989,7 @@ def seen_from_side(f):
     if not closed:
         return c
     # Where the line of the front ends.
-    tip = {"soft": f.get("smile", 0), "uneasy": -0.0018, "pressed": -0.0016, "still": 0.0009 + f.get("smirk", 0) / 2, "calm": 0.0013 + f.get("smile", 0)}[f["mouth"]]
+    tip = {"soft": f.get("smile", 0) + f.get("smirk", 0) / 2, "uneasy": -0.0018, "pressed": -0.0016, "still": 0.0009 + f.get("smirk", 0) / 2, "calm": 0.0013 + f.get("smile", 0)}[f["mouth"]]
     wide = {"still": 0.0106, "calm": 0.0116}.get(f["mouth"], 0.0112) * f.get("wide", 1)
     # They run on past the middle, or full lips show where they end.
     way = [(-0.0050, 0.0380), (0, 0.0376), (wide * 0.5, 0.0377 + tip * 0.28), (wide * 1.02, 0.0379 + tip * 0.95)]

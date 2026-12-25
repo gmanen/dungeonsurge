@@ -11,8 +11,8 @@ import numpy as np
 from body import CHIN, HEAD_Z, SHOULDER, angles, hand, on_torso, ring, sleeve, trunk
 from drawn import pen, tone, under, wedge
 from brakk import only
-from dorn import skins
 from hair import Hair, scalp
+from heads import fit, head
 from mesh import TAU, curve, smooth, spline, unit
 from outfits import D, LEATHER_DARK, Suit, boots, legs, stitches, weave
 from rhosyn import quiver
@@ -39,21 +39,17 @@ def _wide(y):
 
 def build(p, worn=False):
     p = np.asarray(p, float) * 1.0
+    if not worn:
+        p = head(p, "lean")
     y = p[..., 1].copy()
     p *= _wide(y)
     if not worn:
-        low = np.clip(1 - (y - 1.452) / 0.064, 0, 1)
-        ahead = smooth(0.05, 0.075, p[..., 2]) * (y > 1.447)
-        g = lambda h0, sx, sh: np.exp(-((p[..., 0] / sx) ** 2) - ((y - 1.452 - h0) / sh) ** 2)
-        p[..., 0] *= 1 + (0.04 * np.exp(-(((y - 1.470) / 0.014) ** 2)) - 0.16 * low * smooth(0.10, 0.02, np.abs(y - 1.50))) * smooth(-0.03, 0.04, p[..., 2]) * (y > 1.4465)
-        p[..., 2] += ahead * (0.0016 * g(0.076, 0.007, 0.010) - 0.0028 * g(0.038, 0.020, 0.010))
         p[..., 0] *= 1 + 0.05 * smooth(1.36, 1.40, y) * smooth(1.462, 1.448, y)
-        y = y - 0.0050 * smooth(1.512, 1.456, y) * smooth(1.440, 1.450, y) * smooth(-0.02, 0.05, p[..., 2])
     p[..., 1] = np.where(y < 0.95, y * LEG, y + UP)
     return p
 
 
-hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.192, 0.192, 0.188, 0.168, 0.142, 0.118, 0.110, 0.07, 0.035, 0.028])
+hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.174, 0.174, 0.169, 0.155, 0.136, 0.117, 0.109, 0.07, 0.035, 0.028])
 
 
 def bare(entry):
@@ -266,7 +262,9 @@ def outfit():
     sash(s)
     cape(s)
     quiver(s, HIDE, STRAP, "#c9a45a", GREEN_DARK)
+    m = len(s.part.chunks)
     earring(s)
+    fit(s.part, m, "lean")
     return Entry(s.name, s.part, ["main", "trim", "skin"], s.bones, s.springs)
 
 
@@ -275,8 +273,7 @@ def outfit():
 
 def hair():
     """Parted high on his left; from there it rises in one wave and falls over to his right, the ends turned up."""
-    h = Hair("hair:finch", 9, round=0.58, ring=0.200).cap(0.007, line=hairline)
-    skins(h, (208, 210, 202, 194))
+    h = Hair("hair:finch", 9, ring=0.200, cap=0.78).cap(0.007, line=hairline).drawn(182, 8, lift=26)
     how = dict(root=0.55, belly=0.42, thick=0.32, cup=0.28, fine=1.5, n=16, sides=8)
     # Nape and sides: over the tops of the ears, the tips turned out.
     for i, a in enumerate(np.linspace(112, 248, 9)):
@@ -307,4 +304,18 @@ def hair():
     h.blade([(22, 0.194, 0.004), (14, 0.216, 0.030), (-8, 0.216, 0.044), (-34, 0.176, 0.038), (-50, 0.128, 0.030), (-58, 0.112, 0.040)], 0.027, skin=0, **{**how, "n": 22, "belly": 0.45})
     h.blade([(4, 0.192, 0.004), (-6, 0.208, 0.026), (-28, 0.196, 0.034), (-48, 0.150, 0.026), (-60, 0.098, 0.030)], 0.022, skin=2, **{**how, "n": 20})
     h.blade([(16, 0.212, 0.026), (4, 0.200, 0.040), (-12, 0.160, 0.034), (-22, 0.122, 0.028), (-20, 0.104, 0.030)], 0.0080, skin=1, **{**how, "n": 18, "thick": 0.4, "sides": 6})
+    # Along the brow the hair rises in short locks from its line, or the scalp would show as a band.
+    for i, a in enumerate((-34, -21, -8, 5, 18, 30, 42, 52)):
+        low, m = float(hairline(abs(a))), 1 if a > 22 else -1
+        h.blade([(a, low - 0.004 - 0.003 * (i % 2), 0.002), (a + m * 5, low + 0.014, 0.012), (a + m * 13, low + 0.034, 0.014), (a + m * 22, low + 0.050, 0.004)], 0.0150, skin=(2, 0, 3, 1)[i % 4], **{**how, "root": 0.12, "belly": 0.45, "tip": 0.4, "n": 12, "sides": 6})
+        h.made.pop()
+    # Narrower ones over the joins behind and at the sides.
+    for i, (a, turn, end) in enumerate(((104, 10, 0.096), (133, 12, 0.070), (163, -8, 0.082), (192, 11, 0.064), (222, 10, 0.084), (250, 9, 0.098))):
+        h.blade([(a - turn * 0.6, 0.200, 0.030), (a - turn * 0.3, 0.164, 0.036), (a, 0.122, 0.036), (a + turn, end, 0.052)], 0.0130, skin=(1, 3, 0)[i % 3], **{**how, "sides": 6})
+    h.points().loose([
+        ([(10, 0.218, 0.036), (-10, 0.206, 0.050), (-34, 0.160, 0.046), (-44, 0.116, 0.040)], 0.8),
+        ([(120, 0.140, 0.036), (130, 0.096, 0.044), (142, 0.056, 0.058)], 0.8),
+        ([(-124, 0.140, 0.036), (-132, 0.092, 0.046), (-142, 0.050, 0.058)], 0.8),
+        ([(182, 0.070, 0.024), (184, 0.034, 0.034), (174, 0.004, 0.050)], 0.8),
+    ], past="lean")
     return h
