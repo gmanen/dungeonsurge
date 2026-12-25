@@ -1387,25 +1387,25 @@ async function city(page, origin) {
     !(await page.isVisible('[data-town="dungeon"]')),
     "the way in is offered far from the door",
   );
-  // The last steps are enough. First everything has to come, then they walk: two waits, so that a failure says which.
+  // The last steps are enough. Both waits begin before the walk: a page that draws all the time leaves a question
+  // unanswered for half a minute, but tells at once what it was asked to watch for.
   const from = -7;
   await page.evaluate((v) => window.__ds.town.stand([0, v]), from);
-  await page.keyboard.down("ArrowUp");
-  await until(
+  const out = until(
     page,
     (v) => window.__ds.town.at[1] > v,
     from,
     "nobody set out in the new city: it is still loading",
     3 * TIMEOUT,
-  );
-  step("the new city has loaded, and the party sets out");
-  await until(
+  ).then(() => step("the new city has loaded, and the party sets out"));
+  const there = until(
     page,
     () => !document.querySelector('[data-town="dungeon"]').hidden,
     null,
     "the party did not get to the door in the cliff",
-    2 * TIMEOUT,
+    4 * TIMEOUT,
   );
+  await Promise.all([out, there, page.keyboard.down("ArrowUp")]);
   await page.keyboard.up("ArrowUp");
   await shot(page, "new-city-door");
   step("the new city, up to the door in the cliff");
