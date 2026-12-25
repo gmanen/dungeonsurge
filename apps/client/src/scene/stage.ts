@@ -67,6 +67,7 @@ import { createGlow } from "./cel.ts";
 import { createFogField, type FogField } from "./shade.ts";
 import { createTones, setTones } from "./tones.ts";
 import { createSpells, type Spells } from "./spells.ts";
+import { createTrails, type Trails } from "./trails.ts";
 import { inTurn } from "./turns.ts";
 import type { Town, TownLight } from "@dungeonsurge/content";
 import type { HexKey } from "@dungeonsurge/core";
@@ -145,6 +146,7 @@ export interface Stage {
   glow(at: readonly [number, number, number], color: number, size: number, seconds: number): void;
   /** Magic as it is drawn; it lights up what is around it. */
   readonly spells: Omit<Spells, "meshes" | "draw">;
+  readonly trails: Pick<Trails, "follow">;
   /** How fast the figures and sparks move: 0 while the game is paused. */
   timeScale: number;
   /** Before the frame is put together. */
@@ -346,9 +348,10 @@ export function createStage(): Stage {
   beam.visible = false;
   const flames = createFlames(time);
   const spells = createSpells(time);
+  const trails = createTrails();
   /** The light of magic: one for all of it, none on the slowest machines. */
   const spark = new PointLight(FIRE, 0, SPARK_REACH, 1.1);
-  scene.add(beam, flames.mesh, ...spells.meshes);
+  scene.add(beam, flames.mesh, ...spells.meshes, trails.mesh);
   const murk = createMurk();
   scene.add(createBackdrop(murk, tones));
   const glow = createGlow();
@@ -1006,6 +1009,7 @@ export function createStage(): Stage {
     particles,
     view,
     spells,
+    trails,
     timeScale: 1,
     resize(width, height) {
       view.width = width;
@@ -1130,6 +1134,7 @@ export function createStage(): Stage {
     shine(seconds);
     drips.update(seconds, water);
     water = null;
+    trails.draw(seconds);
     const lit = spells.draw(seconds);
     spark.intensity = (lit?.power ?? 0) * SPARK_LIGHT;
     if (lit) {

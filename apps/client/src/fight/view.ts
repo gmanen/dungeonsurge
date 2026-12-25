@@ -219,14 +219,32 @@ export function createFightView(options: FightViewOptions): FightView {
     if (!unit) return;
     const move = moveOf(content, unit, e.move);
     // The player's blow shows from its first moment; the others are seen winding up.
-    if (e.unit === leaderId)
+    if (e.unit === leaderId) {
+      const nth = Math.max(...content.combat.styles.map((s) => s.chain.indexOf(e.move)));
       renderer.gesture(
         e.unit,
         move.brace ? "block" : move.power === 0 ? "cast" : "strike",
         Math.max(0.3, move.windup / SWING),
+        nth < 0 ? undefined : nth,
       );
-    else if (move.brace) renderer.gesture(e.unit, "block");
+      streak(e.unit, move, false);
+    } else if (move.brace) renderer.gesture(e.unit, "block");
   }
+
+  /** A weapon that cuts leaves a streak behind it; magic has its own way of showing. */
+  function streak(by: UnitId, move: ReturnType<typeof moveOf>, quiet: boolean): void {
+    if (move.shape.type !== "arc" || !isBlunt(move) || shapeOf(move.look) === "bite") return;
+    const rough = fight.state.units[by]?.team !== "players";
+    renderer.streak(by, move.shape.degrees, {
+      look: move.look,
+      heavy: move.heavy === true,
+      quiet,
+      rough,
+    });
+  }
+  /** A blow of a weapon: nothing is shot, no magic, and it hurts. */
+  const isBlunt = (move: ReturnType<typeof moveOf>): boolean =>
+    !move.shot && !move.magic && move.power > 0;
 
   const shapeOf = (look: string | undefined) => looks.get(look ?? "")?.shape;
   /** Whoever has this status takes less damage. */
@@ -248,11 +266,11 @@ export function createFightView(options: FightViewOptions): FightView {
       renderer.gesture(e.unit, move.shot === "magic" || move.power === 0 ? "cast" : "strike");
     const quiet = e.unit !== leaderId;
     const style = { look: move.look, heavy: move.heavy === true, quiet, rough: !friendly };
-    // Blows alone: magic has its own way of landing.
-    const blunt = !move.shot && !move.magic && move.power > 0;
+    const blunt = isBlunt(move);
+    if (quiet) streak(e.unit, move, quiet);
     if (shapeOf(move.look) === "bite") for (const id of e.hit) renderer.bite(id, style);
     else {
-      if (shape.type === "arc" && (friendly || blunt))
+      if (shape.type === "arc" && friendly && !blunt)
         renderer.sweep({ ...from, angle: body.angle }, shape.reach * UNIT, shape.degrees, style);
       if (blunt) for (const id of e.hit) renderer.star(id, style);
     }
