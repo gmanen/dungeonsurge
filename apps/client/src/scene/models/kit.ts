@@ -31,6 +31,9 @@ export const MOODS = ["effort", "hurt", "pleased", "surprised", "worried"] as co
 /** The ones a fight brings out: every character drawn on their own has these. The others come with eyes drawn in depth. */
 export const FIGHT_MOODS = ["effort", "hurt", "pleased"] as const satisfies readonly Mood[];
 export type Mood = (typeof MOODS)[number];
+/** The mouths of somebody who speaks: "talk:<who>:<shape>", in the files for close-ups (`TALK` in tools/kit/faces.py). */
+export const SHAPES = ["small", "wide", "round"] as const;
+export type Shape = (typeof SHAPES)[number];
 
 export interface KitLook {
   /** A character drawn on their own: the parts come from the file of this name, whatever they wear. */
@@ -67,6 +70,7 @@ export const moodParts = (look: KitLook): string[] =>
     ? [
         ...[HALF, ...MOODS.map((mood) => `:${mood}`)].map((end) => `face:${look.who}${end}`),
         ...["", OPEN, ":worried"].map((end) => `side:${look.who}${end}`),
+        ...SHAPES.map((shape) => `talk:${look.who}:${shape}`),
       ]
     : [];
 

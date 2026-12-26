@@ -199,8 +199,8 @@ if (!GRAIN.includes("vGrain")) throw new Error("three.js changed its relief: see
 if (!RELIEF.includes("= dFdy( surf_pos") || !RELIEF.includes("step_"))
   throw new Error("three.js changed its relief: see cel.ts");
 
-/** Red, brown and blond hair darkens warm; blue, grey and white hair darkens cool. */
-const HAIR_SHADE = `mix(${vec3(CEL.hair.shade)}, vec3(0.5, 0.54, 0.66), smoothstep(-0.06, 0.04, paint.b - paint.r))`;
+/** Red, brown and blond hair darkens warm; blue, grey and white hair darkens cool. Gold keeps more light, or it would look like two colours. */
+const HAIR_SHADE = `mix(mix(${vec3(CEL.hair.shade)}, vec3(0.76, 0.56, 0.46), smoothstep(0.44, 0.6, paint.r - paint.b)), vec3(0.5, 0.54, 0.66), smoothstep(-0.06, 0.04, paint.b - paint.r))`;
 
 /** Warm cloth darkens to brown, white and cool cloth to violet grey: a shade of its own for each, as in a painted ramp. */
 const CLOTH_SHADE = `mix(vec3(0.46, 0.44, 0.64), vec3(0.5, 0.4, 0.4), smoothstep(0.02, 0.16, paint.r - paint.b))`;

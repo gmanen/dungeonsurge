@@ -52,6 +52,7 @@ import {
   MOODS,
   OPEN,
   moodParts,
+  type Shape,
   partNames,
   pickParts,
   RELIEF,
@@ -71,6 +72,7 @@ import {
   halve,
   putDown,
 } from "./joined.ts";
+import { speech } from "./speech.ts";
 import { seeing, wandering, type Eye, type Sight } from "./gaze.ts";
 import { laps, sleeves, trains } from "./lap.ts";
 import { unsqueeze } from "./squeezed.ts";
@@ -512,6 +514,12 @@ function dress(
       cast.bind(mesh.skeleton, mesh.bindMatrix);
       (mesh.parent as Object3D).add(cast);
     }
+    if (from.name.startsWith("talk:")) {
+      // Over the face, and under what is painted for the side.
+      mesh.renderOrder = 0.4;
+      laidOn(body);
+      continue;
+    }
     if (from.name.startsWith("side:")) {
       mesh.renderOrder = 0.5;
       besides(mesh, body);
@@ -565,6 +573,8 @@ export async function loadCharacter(
   const model = vrm?.meta.metaVersion === "1" ? vrm.meta.name : "";
   /** The painted faces: the everyday one, the one with closed eyes, and one for each mood it knows. */
   const sides: Array<{ mesh: Object3D; shows: string }> = [];
+  /** The mouths it has for speaking, over whichever face it shows. */
+  const mouths: Array<{ mesh: Object3D; shows: string; opens: number }> = [];
   const lids: Array<{
     mesh: Object3D;
     shows: Mood | "shut" | "half" | null;
@@ -580,6 +590,10 @@ export async function loadCharacter(
       const { name, userData } = o.material as Material;
       const [kind, , mood = ""] = name.split(":");
       if (kind === "side") sides.push({ mesh: o, shows: mood && `:${mood}` });
+      if (kind === "talk") {
+        mouths.push({ mesh: o, shows: mood, opens: (userData.opens as number) ?? 0 });
+        o.visible = false;
+      }
       if (kind !== "face") return;
       const shows = name.endsWith(SHUT)
         ? "shut"
@@ -627,7 +641,7 @@ export async function loadCharacter(
   const still = stillness(drawn);
   const halves = lids.some((l) => l.shows === "half");
   /** One of its faces at a time: closed eyes, or what it feels where it can show that. `left`: seconds until a blink is over. */
-  function show(shut: boolean, left: number, mood: Mood | null): void {
+  function show(shut: boolean, left: number, mood: Mood | null, says: Shape | null = null): void {
     const known = mood && lids.some((l) => l.shows === mood) ? mood : null;
     const shown = shut ? "shut" : (known ?? lidAt(left, halves));
     for (const lid of lids) lid.mesh.visible = lid.shows === shown;
@@ -635,7 +649,9 @@ export async function loadCharacter(
     const opens = lids.find((l) => l.shows === shown)?.opens ?? 0;
     const side = sides.find((s) => s.shows === `:${shown}`)?.shows ?? (opens ? OPEN : "");
     for (const s of sides) s.mesh.visible = s.shows === side;
-    if (mouth) mouth.position.z = closed - opens;
+    const said = mouths.find((m) => m.shows === says);
+    for (const m of mouths) m.mesh.visible = m === said;
+    if (mouth) mouth.position.z = closed - (said?.opens ?? opens);
   }
   /** Eyes without lids never blink. */
   const lidless = lids.some((l) => l.mesh.name.includes("lidless"));
@@ -802,6 +818,7 @@ export async function loadCharacter(
   /** Only a head for close-ups moves its eyes. */
   const sight = skins.find((m) => m.userData.sight)?.userData.sight as Sight | undefined;
   const wander = sight && wandering(sight.at.value);
+  const says = speech();
   const probe = new Vector3();
   let settled = false;
   let blink = 2 + Math.random() * 3;
@@ -823,7 +840,7 @@ export async function loadCharacter(
       still.keep();
       fitted();
     },
-    sync(seconds, shut, mood) {
+    sync(seconds, shut, mood, company) {
       still.wake();
       for (const { from, to, arm, upper } of links) {
         to.quaternion.copy(from.quaternion);
@@ -834,11 +851,12 @@ export async function loadCharacter(
       blink -= seconds;
       if (blink < 0) blink = sight && Math.random() < 0.15 ? WINK + 0.1 : 2 + Math.random() * 4;
       // Eyes that go elsewhere mostly blink on the way.
-      if (sight && wander?.(seconds) && Math.random() < 0.5) blink = Math.min(blink, WINK);
+      if (sight && wander?.(seconds, company?.attentive ? NEARLY : 1) && Math.random() < 0.5)
+        blink = Math.min(blink, WINK);
       // Where no time passes, in a portrait or a pause, nobody is caught with their eyes shut.
       const awake = lidless || seconds === 0;
       vrm.expressionManager?.setValue("blink", shut || (!awake && blink < BLINK) ? 1 : 0);
-      show(shut, awake ? Infinity : blink, mood);
+      show(shut, awake ? Infinity : blink, mood, says(seconds, company?.speaks ?? false));
       for (const { from, to, before, after, each } of turns)
         if (each || handsMoved)
           to.quaternion.copy(from.quaternion).multiply(after).premultiply(before);
@@ -929,6 +947,9 @@ function carried(
       .premultiply(step.makeTranslation(here.x, here.y, here.z));
   };
 }
+
+/** The eyes of somebody attentive go this share of the way they would otherwise wander. */
+const NEARLY = 0.25;
 
 const ACROSS = new Vector3(1, 0, 0);
 const sinks = new Quaternion();
