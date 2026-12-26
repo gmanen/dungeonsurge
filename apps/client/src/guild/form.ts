@@ -7,6 +7,7 @@ import { indexContent, type Content, type FormPart } from "@dungeonsurge/content
 import { nameProblem, withFace, withSex, type RegistrationForm } from "@dungeonsurge/core";
 import { h, replace, type Child } from "../dom.ts";
 import { drawSymbol, skillSymbol } from "../fight/symbols.ts";
+import { choicePicture } from "../scene/models/heroes.ts";
 import { guildStar } from "./card.ts";
 
 export interface FormOptions {
@@ -92,18 +93,34 @@ export function formSheet(part: FormPart, options: FormOptions): HTMLElement {
         );
       }),
     );
-    return h("div", { class: "choice-line" }, title !== "" && h("h4", null, title), group);
+    return h(
+      "div",
+      { class: "choice-line", attrs: { "data-row": title.toLowerCase().replace(" ", "-") } },
+      title !== "" && h("h4", null, title),
+      group,
+    );
   }
 
   const worded = (one: { name: string }) => ({ child: one.name });
+  const pictured = ({ part }: { part: string }) => ({
+    child: h("img", { attrs: { src: choicePicture(part), alt: "", draggable: "false" } }),
+  });
   const coloured = (one: { color: string }) => ({ child: null, color: one.color });
 
   function drawLooks(): void {
     const sex = registration.sexes.find((s) => s.id === form.sex)!;
-    const eyes = choices("Eyes", sex.gazes, form.gaze, (gaze) => write({ ...form, gaze }), worded);
-    const lines = h(
+    const eyes = choices(
+      "Eyes",
+      sex.gazes,
+      form.gaze,
+      (gaze) => write({ ...form, gaze }),
+      pictured,
+    );
+    // On a narrow page the first of it stays above the rest, with the mirror (`form-top`).
+    const top = h(
       "div",
-      { class: "form-lines" },
+      { class: "form-top" },
+      h("div", { class: "form-mirror" }, options.mirror),
       choices(
         "",
         registration.sexes,
@@ -114,7 +131,11 @@ export function formSheet(part: FormPart, options: FormOptions): HTMLElement {
         },
         worded,
       ),
-      choices("Hair", sex.hair, form.hair, (hair) => write({ ...form, hair }), worded),
+      choices("Hair", sex.hair, form.hair, (hair) => write({ ...form, hair }), pictured),
+    );
+    replace(
+      body,
+      top,
       choices(
         "Hair colour",
         registration.hairColors,
@@ -127,24 +148,22 @@ export function formSheet(part: FormPart, options: FormOptions): HTMLElement {
         sex.faces,
         form.face,
         (face) => {
-          const before = form.gaze;
           write(withFace(content, form, face));
           // The eyes that come with it are ticked too.
-          if (form.gaze !== before) tick(eyes, form.gaze);
+          tick(eyes, form.gaze);
         },
-        worded,
+        pictured,
       ),
       eyes,
       choices(
         "Eye colour",
         registration.eyes,
         form.eyes,
-        (eyes) => write({ ...form, eyes }),
+        (color) => write({ ...form, eyes: color }),
         coloured,
       ),
       choices("Skin", registration.skins, form.skin, (skin) => write({ ...form, skin }), coloured),
     );
-    replace(body, h("div", { class: "form-mirror" }, options.mirror), lines);
   }
 
   function drawName(): void {

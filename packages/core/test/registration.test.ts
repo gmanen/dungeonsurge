@@ -15,12 +15,15 @@ const form = { ...blankForm(content), name: "Tess" };
 
 describe("a new adventurer", () => {
   it("is legal whatever they look like and whichever skill they choose", () => {
-    for (const { id: sex, hair, faces } of registration.sexes)
+    for (const { id: sex, hair, faces, gazes } of registration.sexes)
       for (const { skill } of registration.skills)
         for (const face of faces)
           for (const style of hair) {
-            const filled = { ...form, sex, skill, face: face.id, hair: style.id };
-            expect(validateBuild(content, register(content, filled, "custom-1"))).toEqual([]);
+            const filled = { ...withSex(content, form, sex), skill, face: face.id, hair: style.id };
+            for (const { id: gaze } of gazes)
+              expect(validateBuild(content, register(content, { ...filled, gaze }, "x"))).toEqual(
+                [],
+              );
           }
   });
   it("begins at level 1 and the lowest rank, with the chosen skill and the guild's gear", () => {

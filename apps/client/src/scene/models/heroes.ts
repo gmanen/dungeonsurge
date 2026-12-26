@@ -13,6 +13,9 @@ export const heroFiles = (look: KitLook): [head: string, eyes: string, hair: str
 
 export const heroUrl = (file: string): string => `./heroes/${file}.glb`;
 
+/** A small picture of a hairstyle, a face or a pair of eyes to choose by (`scripts/choices.mjs`). */
+export const choicePicture = (part: string): string => `./heroes/pictures/${part}.webp`;
+
 /** One of those files, unpacked. */
 export interface Piece {
   scene: Object3D;
