@@ -119,6 +119,8 @@ const OfferSchema = z.strictObject({
   /** Whom it draws most: those with one of these interests or habits. */
   interests: z.array(z.string()).optional(),
   habits: z.array(z.string()).optional(),
+  /** For what stands all over the town: only offered where no house hides whoever is there. */
+  inSight: z.literal(true).optional(),
 });
 
 export const TownSchema = z

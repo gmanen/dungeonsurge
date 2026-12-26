@@ -23,6 +23,8 @@ export type Activity =
   | "lean"
   | "browse"
   | "read-notices"
+  | "sit-bench"
+  | "look-over"
   | "nod"
   | "wave"
   | "brood"
@@ -61,6 +63,8 @@ export const ACTIVITIES: Readonly<Record<Activity, Busy>> = {
   lean: { handsFree: true },
   browse: { handsFree: true, open: true },
   "read-notices": { handsFree: true, open: true },
+  "sit-bench": { handsFree: true, open: true, low: true },
+  "look-over": { handsFree: true },
   // Greetings, once each; no idle of the data names them.
   nod: {},
   wave: { open: true },
@@ -209,6 +213,8 @@ export function idlePose(p: Pose, m: Motion): void {
     v.applyMatrix4(new Matrix4().makeRotationFromEuler(lean).invert());
     hand(side, [v.x, v.y, v.z], pole, tilt);
   };
+  /** How high the hips are over a bench. */
+  const BENCH = 0.68;
   const seat = 0.17 - f.hip;
   const crossLegs = () => {
     p.lift = seat;
@@ -356,6 +362,29 @@ export function idlePose(p: Pose, m: Motion): void {
         -0.2 * point,
       );
       hand("L", [-0.06, 0.06, 0.18], [1, -0.8, 0]);
+      break;
+    }
+    case "sit-bench": {
+      // Upright on a bench, hands on the thighs, one foot a little forward, watching who goes by.
+      const look = Math.sin(m.time * 0.4) + 0.4 * Math.sin(m.time * 0.93);
+      p.lift = BENCH - f.hip;
+      t.chest = [0.06 + breath * 0.016, look * 0.06, 0];
+      t.head = [0.08, look * 0.4, 0.02];
+      foot("L", [0.15, 0, f.thigh * 0.95], [0.15, 0.5, 1]);
+      foot("R", [-0.14, 0, f.thigh * 1.2], [-0.15, 0.5, 1]);
+      handAt("L", [0.13, 0.1, f.thigh * 0.62], [1, -0.2, -0.6], -0.2);
+      handAt("R", [-0.13, 0.1, f.thigh * 0.66], [-1, -0.2, -0.6], -0.2);
+      break;
+    }
+    case "look-over": {
+      // Hands behind the back, bent forward to see it closely, then straight again to see all of it.
+      const near = 0.5 + 0.5 * Math.sin(since * 0.9 - 1.2);
+      foot("L", [0.13, 0, 0.09], [0.2, 0, 1]);
+      foot("R", [-0.12, 0, -0.06], [-0.2, 0, 1]);
+      t.chest = [mix(-0.03, 0.26, near) + breath * 0.012, Math.sin(since * 0.5) * 0.12, 0];
+      t.head = [mix(-0.16, 0.1, near), Math.sin(since * 0.5) * 0.28, 0.07 * near];
+      hand("L", [0.05, -0.05, -0.2], [1, -0.3, -0.5]);
+      hand("R", [-0.05, -0.02, -0.22], [-1, -0.3, -0.5]);
       break;
     }
     case "nod": {

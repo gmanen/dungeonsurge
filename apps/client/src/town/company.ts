@@ -30,6 +30,10 @@ const ROOM = 2.1;
 const LEASH = 7.5;
 /** The most they walk faster than the first, to catch up. */
 const HURRY = 1.5;
+/** From where one can walk to, this far at most to where one stands or sits for something. */
+const REACHES = 1.3;
+/** How far behind it a tall house hides somebody from the camera, and how far any does. */
+const HIDES = { tall: 9, any: 5.5 };
 /** Seconds between two looks at something on the way, and how long one takes. */
 const GLANCE = { every: 9, more: 10, seconds: 1.3, more_: 0.9, near: 3.4 };
 /** How often somebody goes to a thing that is not to their liking, when they think of it. */
@@ -44,6 +48,10 @@ const unit = ([x, y]: Spot): Spot => {
   const long = Math.hypot(x, y) || 1;
   return [x / long, y / long];
 };
+
+/** Whether no house hides somebody here. The camera looks from the front of the plan. */
+const inSight = (town: Town, built: ReadonlySet<string>, at: Spot, far = HIDES.tall): boolean =>
+  openLine(town, built, at, [at[0], at[1] - far]);
 
 /** Somewhere in the town with something to do. */
 export interface Offer {
@@ -76,11 +84,13 @@ export function offersOf(town: Town, built: ReadonlySet<string>, idles: readonly
         y + u * Math.sin(a) - before * Math.cos(a),
       ];
       const front: Spot = [Math.sin(a), -Math.cos(a)];
+      const approach = clear(town, built, spot);
+      if (offer.inSight && !inSight(town, built, approach)) return [];
       return [
         {
           idle,
           at: spot,
-          approach: clear(town, built, spot),
+          approach,
           facing: offer.faces === "away" ? front : [-front[0], -front[1]],
           interests: offer.interests ?? [],
           habits: offer.habits ?? [],
@@ -173,7 +183,6 @@ export class Company {
   ) {
     [this.town, this.built, this.ground, this.content] = [town, built, ground, content];
     this.rng = rng;
-    this.offers = offersOf(town, built, content.idles);
     this.keepClear = [
       ...town.background
         .filter(({ model }) => model.endsWith("-gate"))
@@ -183,6 +192,12 @@ export class Company {
         .map((b) => ({ at: doorstep(town, built, b), wide: 1.6 })),
       { at: town.entrance.at, wide: 7.5 },
     ];
+    // A thing may stand anywhere, so some of what it offers is of no use: too near a gate, or something is in the way.
+    const gates = this.keepClear.filter(({ wide }) => wide > 4);
+    this.offers = offersOf(town, built, content.idles).filter(
+      ({ at, approach }) =>
+        far(at, approach) < REACHES && gates.every((gate) => far(gate.at, at) > gate.wide),
+    );
     this.mates = party.slice(1).map((walker, i): Own => ({
       ...walker,
       doing: null,
@@ -313,6 +328,7 @@ export class Company {
         (offer) =>
           this.likes(mate, offer) > 1 &&
           offer.idle.id !== "lean" &&
+          offer.idle.id !== "sit-bench" &&
           far(offer.approach, mate.at) < GLANCE.near &&
           this.free(offer.at, i, 1, first.at) &&
           openLine(this.town, this.built, mate.at, offer.approach),
@@ -356,7 +372,9 @@ export class Company {
           return this.go(mate, { kind: "offer", offer, glance: false }, offer.approach);
         }
     }
-    for (let k = 0; k < 8; k++) {
+    // Behind a house the roof would stay open over them for as long as they rest there.
+    const seen = inSight(this.town, this.built, first.at, HIDES.any);
+    for (let k = 0; k < 16; k++) {
       const a = rng.next() * Math.PI * 2;
       const off = ROOM + rng.next() * (roam.radius * HEX * 0.8 - ROOM);
       const at: Spot = [first.at[0] + Math.cos(a) * off, first.at[1] + Math.sin(a) * off];
@@ -365,6 +383,7 @@ export class Company {
       if (this.keepClear.some((place) => far(place.at, at) < place.wide)) continue;
       if (folk.some((f) => far(f.at, at) < 1.4) || !openLine(this.town, this.built, first.at, at))
         continue;
+      if (seen && !inSight(this.town, this.built, at, HIDES.any)) continue;
       return this.go(mate, { kind: "spot", at }, at);
     }
     mate.next = time + this.rest();
