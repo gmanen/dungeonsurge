@@ -1085,6 +1085,12 @@
   }
 }
 
+@keyframes in-danger {
+  to {
+    box-shadow: 0 0 0 5px rgb(255 112 72 / 45%);
+  }
+}
+
 /*
  * Fingers: a stick for the left thumb, the skills in two rows for the right one with the dodge in
  * the corner, and no keys to name.
@@ -1127,7 +1133,7 @@
   /* The party in one row along the top: a column of cards lay over the fight. */
   .party-cards {
     display: flex;
-    gap: 5px;
+    gap: 3px;
   }
 
   .member-card {
@@ -1136,12 +1142,12 @@
   }
 
   .play .member-card .card-face {
-    width: 48px;
-    height: 48px;
+    width: 44px;
+    height: 44px;
   }
 
   .card-body {
-    width: 55px;
+    width: 50px;
   }
 
   .play .member-card .card-name {
@@ -1172,6 +1178,88 @@
   .is-fighting .card-doing,
   .fight-screen .card-doing {
     display: none;
+  }
+
+  .party-cards {
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* An arrow that says there is more, or that it can go. */
+  .party-fold {
+    align-self: center;
+    width: 8px;
+    height: 8px;
+    margin: 0 4px 0 3px;
+    border: solid rgb(230 212 174 / 80%);
+    border-width: 0 2px 2px 0;
+    filter: drop-shadow(0 1px 1px #000);
+    transform: rotate(135deg);
+  }
+
+  .is-folded .party-fold {
+    position: absolute;
+    top: 9px;
+    right: 6px;
+    margin: 0;
+    transform: rotate(-45deg);
+  }
+
+  /* Folded: the player's own health, and under it a dot for each companion. */
+  .party-cards.is-folded {
+    position: relative;
+    box-sizing: border-box;
+    width: 142px;
+    height: 40px;
+    padding: 21px 0 0 42px;
+    gap: 6px;
+  }
+
+  .fight-screen > .party-cards.is-folded {
+    position: absolute;
+  }
+
+  .is-folded .card-name,
+  .is-folded .card-doing,
+  .is-folded .member-card:not(.is-leader) > * {
+    display: none;
+  }
+
+  .is-folded .is-leader .card-face {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 38px;
+    height: 38px;
+  }
+
+  .is-folded .is-leader .card-body {
+    position: absolute;
+    top: 8px;
+    left: 42px;
+    width: 80px;
+  }
+
+  .is-folded .member-card:not(.is-leader) {
+    width: 10px;
+    height: 10px;
+    border: 2px solid #0d0908;
+    border-radius: 50%;
+    background: #55703f;
+    opacity: 1;
+  }
+
+  .is-folded .member-card.is-low:not(.is-leader) {
+    background: #ff7048;
+    box-shadow: 0 0 0 2px #ff7048;
+    animation: in-danger 0.7s ease-in-out infinite alternate;
+  }
+
+  .is-folded .member-card.is-down:not(.is-leader) {
+    background: #0d0908;
+    box-shadow: 0 0 0 2px #ff7048;
+    filter: none;
+    animation: none;
   }
 
   .fight-bar {

@@ -5,6 +5,8 @@
  */
 import { h } from "../dom.ts";
 import type { Stage } from "../scene/stage.ts";
+import { browserStorage } from "../setup/library.ts";
+import { byTouch } from "./input.ts";
 
 export interface CardState {
   hp: number;
@@ -87,9 +89,51 @@ export function createCard(name: string, leader: boolean): MemberCard {
   };
 }
 
-export const partyOf = (cards: Iterable<MemberCard>): HTMLElement =>
-  h(
+const OPEN_KEY = "dungeonsurge.party-open.v1";
+/** Kept here too, for where the browser stores nothing. */
+let open: boolean | null = null;
+
+/** Whether the party is shown in full: on a small screen not until somebody asks for it. */
+function isOpen(): boolean {
+  if (open !== null) return open;
+  try {
+    return (open = browserStorage()?.getItem(OPEN_KEY) === "yes");
+  } catch {
+    return (open = false);
+  }
+}
+function setOpen(next: boolean): void {
+  open = next;
+  try {
+    browserStorage()?.setItem(OPEN_KEY, next ? "yes" : "no");
+  } catch {
+    // It holds until the page closes.
+  }
+}
+
+/**
+ * The cards together. Where fingers play they are folded away: the player's own health stays, with
+ * a dot for each companion that lights up when they are in danger. A tap opens and closes them.
+ */
+export function partyOf(cards: Iterable<MemberCard>, folds = byTouch()): HTMLElement {
+  const element = h(
     "div",
     { class: "party-cards" },
     [...cards].map((c) => c.element),
   );
+  if (!folds) return element;
+  const show = (): void => {
+    element.classList.toggle("is-folded", !isOpen());
+    element.setAttribute("aria-expanded", String(isOpen()));
+  };
+  element.setAttribute("role", "button");
+  element.setAttribute("aria-label", "The party");
+  element.append(h("span", { class: "party-fold", attrs: { "aria-hidden": "true" } }));
+  element.addEventListener("click", (e) => {
+    e.stopImmediatePropagation();
+    setOpen(!isOpen());
+    show();
+  });
+  show();
+  return element;
+}

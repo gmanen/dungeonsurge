@@ -722,8 +722,8 @@ the client needs to know something about the rules, add a query to `core`.
   - `input.ts` (pure): the keys, by physical place (`KeyboardEvent.code`), so
     Z Q S D on AZERTY walk; hold the left button to attack, 1 to 5 for
     skills, Space dodges, Esc or P pauses.
-    With fingers (`byTouch`) one walks with a stick (`stick.ts`), in a run also outside fights; each
-    finger is followed by itself. What is tapped without a finger on the scene goes to the
+    With fingers (`byTouch`) one walks with a stick (`stick.ts`), in a run also outside fights and in
+    the city; each finger is followed by itself. What is tapped without a finger on the scene goes to the
     `nearestFoe`, or to the place touched a moment before.
   - `view.ts`: what each event looks and sounds like, the skills. Each has a
     symbol chosen from its move's data (`symbols.ts`), so a new skill has one.
@@ -789,7 +789,9 @@ the client needs to know something about the rules, add a query to `core`.
     hidden (`hiddenUnits`). `fightStarted` and `fightJoined` say who has
     spotted the party. When the fight ends the view is taken down.
   - _What is on screen_. Exploring: the party's cards (`fight/cards.ts`, the
-    same in a fight: portrait, name, health, what a companion is doing), the
+    same in a fight: portrait, name, health, what a companion is doing; with
+    fingers they are folded to the player's own health and a dot for each
+    companion, which lights up in danger, and a tap opens or closes them), the
     auto-map with the room and the dungeon clock, the name of a room for three
     seconds when the party walks in, the last line of the log for four. A
     fight: the cards, the skills, what must be read now. The hints on keys show
@@ -797,7 +799,7 @@ the client needs to know something about the rules, add a query to `core`.
     panel always has them. Portraits are taken of the figures themselves
     (`stage.portrait`), again when the gear changes.
   - _The party's things_ (`run/panels.ts`, `run/status.ts`), behind "Party and
-    pack" or a click on a card: they open over the dungeon, which stands still
+    pack" or a click on a card (not with fingers, where a tap folds the cards): they open over the dungeon, which stands still
     until Esc or P closes them. Everybody with a portrait, health, injuries
     and gear, the supplies and the pack. Things are small drawings
     (`things.ts`, picked by `symbol` in items.json and supplies.json) with
