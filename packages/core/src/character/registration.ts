@@ -90,6 +90,6 @@ export function register(content: Content, form: RegistrationForm, id: string): 
     jobs: [rootJob(content)!.id],
     skills: { [form.skill]: 1 },
     loadout: [form.skill],
-    equipment: structuredClone(registration.equipment),
+    equipment: registration.equipment.map((one) => ({ ...one, affixes: [...one.affixes] })),
   };
 }

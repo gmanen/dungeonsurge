@@ -660,6 +660,14 @@
   }
 }
 
+/* A phone held sideways: its top stays in the picture. */
+@media (max-height: 480px) and (min-aspect-ratio: 1/1) {
+  .desk-table > .guild-card {
+    top: calc(12 * var(--u));
+    transform: rotate(-1.2deg);
+  }
+}
+
 @keyframes card-in {
   from {
     opacity: 0;

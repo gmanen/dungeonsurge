@@ -175,10 +175,22 @@ export function openGuildScreen(options: GuildScreenOptions): GuildScreen {
       });
       replace(table, sheet);
     } else if (line.does === "card" && build) {
-      const face = desk.portrait(FACE.width, FACE.height);
-      replace(table, adventurerCard(content, build, { face }));
+      showCard(build);
     } else replace(table);
     makeRoom();
+  }
+
+  /** Whoever is quick has the card before their face is there: the picture is put in when it comes. */
+  function showCard(of: CharacterBuild): void {
+    const face = desk.portrait(FACE.width, FACE.height);
+    const handed = adventurerCard(content, of, { face });
+    replace(table, handed);
+    if (face) return;
+    const waiting = window.setInterval(() => {
+      const late = closed || !handed.isConnected ? null : desk.portrait(FACE.width, FACE.height);
+      if (late) handed.querySelector(".pass-face")?.replaceChildren(late);
+      if (late || closed || !handed.isConnected) window.clearInterval(waiting);
+    }, 200);
   }
 
   function go(reply?: number): void {

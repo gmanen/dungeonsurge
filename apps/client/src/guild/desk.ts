@@ -374,6 +374,8 @@ export function openDesk(
       for (const paint of Object.values(paints)) paint.dispose();
       dark.dispose();
       renderer.dispose();
+      // A browser keeps only a few of these, and a phone has little room for one nobody sees.
+      renderer.forceContextLoss();
       canvas.remove();
     },
   };
