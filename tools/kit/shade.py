@@ -1,4 +1,4 @@
-"""Shade, assassin: most people who have met them did not notice.
+"""Shade, assassin: most people who have met her did not notice.
 
 A tunic of charcoal wool, wrapped over itself and belted, over plain hose; dark bands wound round the forearms. The one
 pale thing is a scarf of ash grey with a violet edge, its single tail down the back. The eyes are the only red.
@@ -196,7 +196,7 @@ def scarf(s):
     relief.creased(p, [[(0.33, 0.05), (0.38, 0.5), (0.44, 0.95)], [(0.76, 0.22), (0.72, 0.6), (0.66, 0.92)]], 9, 1.1, 0.66)
     p.rect(0, 0, 0.075, 1, VIOLET).rect(0.925, 0, 1, 1, VIOLET)
     relief.creased(p, [[(0.085, 0.0), (0.085, 0.5), (0.085, 1.0)], [(0.915, 0.0), (0.915, 0.5), (0.915, 1.0)]], 7, 1.2, 0.70)
-    # A blade went through it, and not through them.
+    # A blade went through it, and not through her.
     relief.darned(p, (0.36, 0.555), (0.62, 0.600), VIOLET, 9, 0.030, 0.010)
     joints = [line[i] for i in (4, 10, 15, 20, 25)]
     ends = np.array([j[1] for j in joints])
