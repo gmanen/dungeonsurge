@@ -20,6 +20,7 @@ import {
 import { startMove } from "./moves.ts";
 import { reachOf } from "./reach.ts";
 import { hasStatusFlag } from "./statuses.ts";
+import { hasTurn, isNext, limitsOf, mayStrike, swingReach } from "./turns.ts";
 import type { Unit } from "./types.ts";
 
 /** Decides, and returns where the monster wants to walk (null: stay). */
@@ -43,13 +44,16 @@ export function playMonster(ctx: Ctx, unit: Unit): Vec | null {
   if (useSkill(ctx, unit, target, clear ? away : Infinity)) return null;
 
   const melee = !attack.shot;
-  const mine = melee ? hasTurn(ctx, unit, target) : true;
+  // One that is being struck by its target stands its ground, turn or no turn.
+  const angry = body.anger?.at === target.id && body.anger.until > s.time;
+  const mine = !melee || angry || hasTurn(ctx, unit, target);
   if (
     mine &&
     clear &&
     s.time >= body.nextAt &&
-    away <= reachOf(attack) * (melee ? 0.92 : 1) &&
-    mayStrike(ctx, target)
+    away <= swingReach(attack) &&
+    isNext(ctx, unit, target) &&
+    mayStrike(ctx, unit, attack, target)
   ) {
     startMove(ctx, unit, attack.id, { target });
     // A little unevenness, so that monsters do not fall into step.
@@ -77,7 +81,11 @@ function useSkill(ctx: Ctx, unit: Unit, target: Unit, away: number): boolean {
   const { s, content } = ctx;
   const body = bodyOf(s, unit.id);
   for (const { id, move } of skillsFor(content, unit, "attack"))
-    if (isReady(s, body, id) && inReach(move, away)) {
+    if (
+      isReady(s, body, id) &&
+      inReach(move, away) &&
+      (move.side === "allies" || mayStrike(ctx, unit, move, target))
+    ) {
       startMove(ctx, unit, id, { target });
       return true;
     }
@@ -93,6 +101,7 @@ function useSkill(ctx: Ctx, unit: Unit, target: Unit, away: number): boolean {
   }
   for (const { id, move } of skillsFor(content, unit, "fighting")) {
     if (!isReady(s, body, id) || away > JOINED) continue;
+    if (move.side !== "allies" && !mayStrike(ctx, unit, move, target)) continue;
     startMove(ctx, unit, id, move.shape.type === "circle" ? {} : { target: unit });
     return true;
   }
@@ -104,38 +113,11 @@ const JOINED = 5;
 
 /** Waiting for a turn: keep a distance, and drift round. */
 function circle(ctx: Ctx, unit: Unit, around: Vec, away: number): Vec | null {
-  const { waitDistance } = ctx.content.combat.attackers;
+  const { waitDistance } = limitsOf(ctx);
   if (away > waitDistance + 1) return around;
   const side = bodyOf(ctx.s, unit.id).temper > 0.5 ? 1 : -1;
   const angle = angleTo(around, bodyOf(ctx.s, unit.id).pos) + side * 0.35;
   return add(around, scale(fromAngle(angle), waitDistance));
-}
-
-/** Whether it is among the few that may close in on `target`: the nearest ones. */
-function hasTurn(ctx: Ctx, unit: Unit, target: Unit): boolean {
-  const { s, content } = ctx;
-  const { pos } = bodyOf(s, target.id);
-  const near = (u: Unit) => distance(bodyOf(s, u.id).pos, pos);
-  const mine = near(unit);
-  const before = monsters(s).filter((m) => {
-    if (m.id === unit.id || bodyOf(s, m.id).target !== target.id) return false;
-    if (moveOf(content, m, m.strike).shot) return false;
-    const gap = near(m) - mine;
-    return gap < 0 || (gap === 0 && m.id < unit.id);
-  });
-  return before.length < content.combat.attackers.onOne;
-}
-
-/** Only so many blows are on their way at a time, in all and at one character. */
-function mayStrike(ctx: Ctx, target: Unit): boolean {
-  const { s, content } = ctx;
-  const { onOne, total } = content.combat.attackers;
-  const coming = monsters(s).filter((m) => {
-    const { move } = bodyOf(s, m.id);
-    return move && !move.struck;
-  });
-  const atTarget = coming.filter((m) => bodyOf(s, m.id).target === target.id);
-  return coming.length < total && atTarget.length < onOne;
 }
 
 /**
@@ -150,6 +132,7 @@ function pickTarget(ctx: Ctx, unit: Unit): Unit | undefined {
   if (taunter) return taunter;
   const body = bodyOf(s, unit.id);
   const { attackers } = content.combat;
+  const { onOne } = limitsOf(ctx);
   let best: { unit: Unit; score: number } | undefined;
   for (const c of seen) {
     const crowd = monsters(s).filter(
@@ -159,7 +142,7 @@ function pickTarget(ctx: Ctx, unit: Unit): Unit | undefined {
     if (body.anger && body.anger.at === c.id && body.anger.until > s.time) score += 0.9;
     if (longCast(content, s, c.id)) score += attackers.noticeCasting * body.temper;
     if (body.target === c.id) score += 0.25;
-    score -= Math.max(0, crowd - attackers.onOne + 1) * 0.3;
+    score -= Math.max(0, crowd - onOne + 1) * 0.3;
     if (!best || score > best.score) best = { unit: c, score };
   }
   return best?.unit;

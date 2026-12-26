@@ -100,6 +100,7 @@ one unit of distance from middle to middle.
 | `types.ts`                 | State, bodies, setup, input, events.                                                                                              |
 | `engine.ts`                | Starting a fight, one tick, walking and pushing, waves, the end.                                                                  |
 | `leader.ts`                | The player's character: the chain of blows, skills, presses kept a moment (`buffer`), the dodge.                                  |
+| `turns.ts`                 | Which monsters may close in, and when the next blow may start.                                                                    |
 | `minds.ts`                 | Companions: a few times a second each scores everything it could do and does what scores best.                                    |
 | `leash.ts`                 | How many walking steps companions are from the player's character, and what would take them past the leash.                       |
 | `monsters.ts`              | Whom monsters go for, and their turns to strike.                                                                                  |
@@ -156,10 +157,25 @@ is written from it.
 
 ### Turns to strike
 
-Monsters circle at `attackers.waitDistance` until they get a turn: at most
-`attackers.onOne` blows are on their way to one character and
-`attackers.total` in all. A blow keeps turning with its target until
-`aimLock` seconds before it falls, so that stepping aside works.
+`turns.ts` decides for every monster and for everything meant to harm, plain
+blows and skills alike (what helps their own side does not count). The limits
+are `attackers.party` in `combat.json`, and `attackers.alone` while only one
+character stands:
+
+- `onOne` blows at most are on their way to one character, `total` in all;
+- two blows fall on the same character at least `apart` seconds apart. What a
+  blow would strike on the way counts too, not only the one it is meant for;
+- the same skill is not used on somebody again within `sameSkill` seconds,
+  whoever has it.
+
+Whoever could strike soonest closes in, so a monster that has just struck
+steps back and another takes its place; the rest circle at `waitDistance`. One
+the player is striking stands its ground. Somebody who walks into a blow meant
+for a companion can still be struck twice in a row. `Body.blows` remembers when
+each move last fell on a character.
+
+A blow keeps turning with its target until `aimLock` seconds before it falls,
+so that stepping aside works.
 
 ### Queries
 

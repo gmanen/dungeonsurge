@@ -18,9 +18,9 @@
     }
   },
   "attackers": {
-    "onOne": 2,
-    "total": 3,
-    "waitDistance": 2.6,
+    "party": { "onOne": 2, "total": 3, "apart": 1.1, "waitDistance": 2.6 },
+    "alone": { "onOne": 1, "total": 1, "apart": 1.5, "waitDistance": 3.2 },
+    "sameSkill": 6,
     "angerSeconds": 4,
     "noticeCasting": 1.4,
     "aimLock": 0.45

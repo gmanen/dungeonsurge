@@ -16,6 +16,12 @@ describe("how fights play, in the data", () => {
     );
   });
 
+  it("somebody alone never faces more monsters at once than a party", () => {
+    fires((c) => (c.attackers.party.onOne = c.attackers.party.total + 1), "attackers.party: more");
+    fires((c) => (c.attackers.alone.onOne = c.attackers.alone.total + 1), "attackers.alone: more");
+    fires((c) => (c.attackers.alone.apart = 0), "somebody alone would face more");
+  });
+
   it("every move of the game says what kind of magic or blow it is drawn as, and only known ones", () => {
     const { skills, combat } = loadContent();
     const without = [
