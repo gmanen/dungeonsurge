@@ -561,8 +561,11 @@ The same things, at the same places (`town/use.ts`): nothing is written twice.
 - **The cliff** is one front (`cliff`) and two stretches of rock 28 wide (`cliff-a`, `cliff-b`), set side by side.
   The temple is painted much bluer and lighter than it should look: the gold of the sun takes that away.
 - **Before the cliff the camera looks up** (`LOOKS_UP` in `town/screen.ts`), or the temple would be cut off.
-- **Beyond the wall stand simpler houses** (`far-roofs-a`, `far-roofs-b`): the same slates and timbers, larger and fewer,
-  11,000 triangles for a block of streets. As plain boxes they looked unfinished beside the houses at the gate.
+- **Beyond the wall stand simpler houses** (`far-roofs-a`, `far-roofs-b`): the houses' colours, with larger and fewer slates,
+  16,000 triangles for a block of streets. They stand far out: beside a gate they looked coarse, so real houses stand there. As plain boxes they looked unfinished beside the houses at the gate.
+- **The homes at the gates** (`tools/props/homes.py`) are seen from above, so they differ in their roofs: gables, dormers,
+  chimneys, five colours of tiles. Two of each size with the same ground plan, so that one can take the other's place; a new
+  one needs its size in `SIZES` (`town/walk.ts`).
 - **The signs over the door** (`SIGNS` in `city.py`) are arcs, hooks and dots, so that nobody reads letters in them.
 - **What stands in the guilds' grounds** comes from `tools/props/guilds.py` into `guilds.glb`. A guild has a hall, a
   lodging house over its quartermaster's store, workshops, a quest board and a court. They must look as if many
