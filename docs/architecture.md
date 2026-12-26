@@ -446,8 +446,9 @@ highest earlier rarity whose count fits.
 
 ### The summary
 
-`runSummary` turns each member's XP into levels from its build's level
-(`xpToLevel`), without changing the build. It lists the banked items,
+`runSummary` turns each member's XP, and what its build brought from earlier
+runs (`xp`), into levels from its build's level (`xpToLevel`), without changing
+the build. `towardsNext` is what is left over: `keptBuilds` puts it in the build. It lists the banked items,
 materials and surveys (nothing unless extracted), injuries, rooms visited,
 the dungeon minutes, and the main path's `legs`: the run's shape on the
 global map (D14).
