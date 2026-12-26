@@ -3,8 +3,8 @@ import type { Mixer } from "../audio/mixer.ts";
 import { loadSoundSettings, saveSoundSettings } from "../audio/settings.ts";
 import { h, type Child } from "../dom.ts";
 import { browserStorage } from "../setup/library.ts";
-import { ANY_WALK_KEYS, askWalkKeys } from "./input.ts";
-import { controls } from "./words.ts";
+import { ANY_WALK_KEYS, askWalkKeys, byTouch } from "./input.ts";
+import { controls, TOUCH_CONTROLS } from "./words.ts";
 
 export interface PauseOptions {
   mixer: Mixer;
@@ -34,10 +34,12 @@ export function createPausePanel(options: PauseOptions): HTMLElement {
       h(
         "dl",
         { class: "controls-list" },
-        controls("").map(([key, what], i) => [
-          i === 0 ? keys : h("dt", null, key),
-          h("dd", null, what),
-        ]),
+        byTouch()
+          ? TOUCH_CONTROLS.map(([touch, what]) => [h("dt", null, touch), h("dd", null, what)])
+          : controls("").map(([key, what], i) => [
+              i === 0 ? keys : h("dt", null, key),
+              h("dd", null, what),
+            ]),
       ),
       h(
         "div",

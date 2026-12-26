@@ -835,26 +835,6 @@ button.step {
   font-size: 13px;
 }
 
-.skill-row {
-  display: grid;
-  grid-template-columns: 132px minmax(0, 1fr);
-  gap: 12px;
-  padding: 7px 0;
-  border-bottom: 1px solid #262c39;
-}
-
-.skill-points {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 26px;
-}
-
-.skill-points .pips {
-  flex: 1;
-  justify-content: center;
-}
-
 .skill-points .pip {
   width: 10px;
   height: 10px;
@@ -866,13 +846,6 @@ button.step {
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-}
-
-.skill-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 8px;
 }
 
 .skill-row:not(.is-learned) .skill-title b {
@@ -971,26 +944,6 @@ button.step {
   margin-left: 6px;
   border-color: var(--companions);
   color: var(--companions-edge);
-}
-
-.loadout-row kbd {
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border: 1px solid #5b667d;
-  border-radius: 5px;
-  background: #171b24;
-  font:
-    600 11px ui-monospace,
-    Menlo,
-    Consolas,
-    monospace;
-}
-
-.loadout-row kbd.off {
-  border-style: dashed;
-  color: var(--muted);
 }
 
 .gear-row {
