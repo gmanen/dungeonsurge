@@ -76,6 +76,7 @@ import {
   SPIDER_STEP,
   STEP,
   strideOf,
+  tipped,
   TREADS,
   trails,
   type Gesture,
@@ -210,8 +211,10 @@ const GESTURE_SECONDS: Record<Gesture, number> = {
   shout: 0.7,
   hit: 0.45,
   block: 0.4,
-  dodge: 0.35,
+  // The way it goes takes 0.26 s; then it has to come down and stand.
+  dodge: 0.42,
   reach: 2.6,
+  drink: 1.9,
   // Exploring gestures last as long as the companion is busy (interactSeconds).
   read: 3,
   rummage: 3,
@@ -841,6 +844,12 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       handAt("L", spot);
       group.position.set(0, spot.y + 0.01, spot.z + 0.02);
       group.rotation.set(-0.55, 0, 0);
+    } else if (what === "flask") {
+      handAt("L", spot);
+      const tip = gesture?.kind === "drink" ? tipped(gesture.t) : 0;
+      group.position.copy(spot);
+      // Its neck is above the hand, and goes to the lips.
+      group.rotation.set(-0.35 - 1.5 * tip, 0, 0);
     } else {
       handAt(what === "pebble" ? "L" : "R", spot);
       if (what === "pebble") spot.y += 0.05 + tossHeight(time);
