@@ -458,6 +458,9 @@ It is a fixed plan, not a generated one.
 - **No workshop is one flat rectangle**: `gable` of `shell` (`with_gable` in `town.py`) puts a small roof across
   the front, by its middle, width and height. The main roof is cut away under it. `hatch` shows what a shop
   sells: hand it something that makes one ware.
+- **The ground needs a story**, for it fills half of every picture: pale, even stones where people walk, cooler and
+  uneven ones beside that, a few of them dark, cracked or gone. That fills a wide yard better than things would.
+  A lawn ends stone by stone (each lies in it or does not, as a whole), never in a line of its own.
 - **Paving is drawn, not built** (`paved` in `scene/daylight.ts`).
 - **Houses behind the square** (`background`) are few models drawn many times. Nobody reaches them.
 - **What stands before a house blocks walking** by `YARDS` in `town/walk.ts`: round things in the house's own
@@ -473,10 +476,17 @@ It is a fixed plan, not a generated one.
   `tools/props/city.py` into `city.glb`; the inn, the market, houses and trees from `streets.py`.
 - **`edge`** says how far one gets (`round`: a half circle before the door), **`air`** where the haze begins and
   ends, **`lawns`** where grass grows instead of paving: round patches that run together.
+  **`paths`** are the ways most people take, `wide` to either side: there the stones are pale and alike.
+- **In the evening every lamp and lit window lights what is around it**, ground, walls and leaves (`glowOf` in
+  `scene/town.ts`). They are found by what glows in the models and painted once into one picture, so a hundred cost
+  as much as one: hang a `lantern` on a model and it shines. A small pane is a lamp and lights all round, a larger one
+  a window that lights what lies before it. Warm pools need a cool, darker rest: the evening's own light is low.
+  Only fires that flicker over a workplace are still in `FLAMES`.
 - **The cliff** is one front (`cliff`) and two stretches of rock 28 wide (`cliff-a`, `cliff-b`), set side by side.
   Its stone is painted much bluer and lighter than it should look: the gold of the sun takes that away.
 - **Before the cliff the camera looks up** (`LOOKS_UP` in `town/screen.ts`), or the temple would be cut off.
-- **Beyond the wall there are only roofs** (`far-roofs-a`, `far-roofs-b`): 450 triangles for a whole block of streets.
+- **Beyond the wall stand simpler houses** (`far-roofs-a`, `far-roofs-b`): the same slates and timbers, larger and fewer,
+  11,000 triangles for a block of streets. As plain boxes they looked unfinished beside the houses at the gate.
 - **The signs over the door** (`SIGNS` in `city.py`) are arcs, hooks and dots, so that nobody reads letters in them.
 - **What stands in the guilds' grounds** comes from `tools/props/guilds.py` into `guilds.glb`. A guild has a hall, a
   lodging house over its quartermaster's store, workshops, a quest board and a court. They must look as if many

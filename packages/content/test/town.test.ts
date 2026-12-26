@@ -26,6 +26,8 @@ describe("the city's plan", () => {
     expect(changed((t) => (t.edge.round = 0)).success).toBe(false);
     expect(changed((t) => (t.air = { from: 30, to: 20 })).success).toBe(false);
     expect(changed((t) => t.lawns.push([0, 0, 0])).success).toBe(false);
+    expect(changed((t) => (t.paths[0]!.wide = 0)).success).toBe(false);
+    expect(changed((t) => (t.paths[0]!.way.length = 1)).success).toBe(false);
   });
   it("refuses a place beyond the edge that has no size", () => {
     const beyond = (wide: number) =>

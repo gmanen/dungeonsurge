@@ -17,6 +17,7 @@ import {
   MeshBasicMaterial,
   MeshLambertMaterial,
   Quaternion,
+  RGBAFormat,
   RGFormat,
   Vector3,
   Vector4,
@@ -26,7 +27,17 @@ import {
 import type { Town, TownLight } from "@dungeonsurge/content";
 import { Blinds } from "./columns.ts";
 import { Fronts } from "./fronts.ts";
-import { daylight, IN_SIGHT, opened, paved, sunlit, type InSight, type Lawns } from "./daylight.ts";
+import {
+  daylight,
+  GLOW_HIGH,
+  IN_SIGHT,
+  opened,
+  paved,
+  sunlit,
+  type GlowPicture,
+  type GroundPicture,
+  type InSight,
+} from "./daylight.ts";
 import { ELEVATION, YAW } from "./iso.ts";
 import { fetchWorn, type WornParts } from "./models/worn.ts";
 import { scatter } from "./shapes.ts";
@@ -182,49 +193,178 @@ const FLAMES: Readonly<
     { at: [0, 2.2, 5], size: 0, reach: 5 },
     { at: [3.4, 2, 4.6], size: 0, reach: 3.4 },
   ],
+  // Beside the door, in bowls on the columns.
+  cliff: [-4.35, 4.35].map((x) => ({ at: [x, 4.25, 5.05] as const, size: 1, reach: 0 })),
   inn: [
     { at: [-1.15, 2, 3.4], size: 0, reach: 3.6 },
     { at: [1.15, 2, 3.4], size: 0, reach: 3.6 },
   ],
 };
 
-/** How many points across the picture of the lawns has. */
-const LAWN_POINTS = 512;
-/** The street lamps light the ground round them: how far, and where the lamp hangs from its post. They are painted into the ground, for only a few of `FLAMES` are painted at a time. */
-const STREET_LAMP = { id: "lamp-post", reach: 3.4, aside: 0.5 };
-/** Where grass grows, drawn small: 0.5 is a lawn's edge; and how much light of street lamps falls there. */
-function lawnsOf(town: Town): Lawns | null {
-  if (town.lawns.length === 0) return null;
-  const wide = Math.max(...town.lawns.map(([x, y, r]) => Math.hypot(x, y) + r)) + 2;
-  const points = new Uint8Array(LAWN_POINTS * LAWN_POINTS * 2);
-  const step = (2 * wide) / LAWN_POINTS;
-  /** So many units on either side of an edge it is neither all grass nor none. */
-  const slope = 3;
+/** How many points across the picture of the ground has. */
+const GROUND_POINTS = 512;
+/** So many units on either side of a lawn's edge it is neither all grass nor none. */
+const LAWN_EDGE = 3;
+
+/** Where grass grows and where people walk. */
+function groundOf(town: Town): GroundPicture {
+  const wide = Math.max(1, ...town.lawns.map(([x, y, r]) => Math.hypot(x, y) + r)) + 2;
+  const points = new Uint8Array(GROUND_POINTS * GROUND_POINTS * 2);
+  const step = (2 * wide) / GROUND_POINTS;
+  const channel = { grass: 0, walked: 1 } as const;
+  /** Changes what lies no further than `reach` from the line between two places (scene units), by how far it does. */
+  const paint = (
+    into: keyof typeof channel,
+    [ax, az]: readonly [number, number],
+    [bx, bz]: readonly [number, number],
+    reach: number,
+    how: (old: number, away: number) => number,
+  ) => {
+    const from = (v: number) => Math.max(0, Math.floor((v - reach + wide) / step));
+    const to = (v: number) => Math.min(GROUND_POINTS, (v + reach + wide) / step);
+    const [dx, dz] = [bx - ax, bz - az];
+    const long = dx * dx + dz * dz || 1;
+    for (let j = from(Math.min(az, bz)); j < to(Math.max(az, bz)); j++)
+      for (let i = from(Math.min(ax, bx)); i < to(Math.max(ax, bx)); i++) {
+        const [x, z] = [(i + 0.5) * step - wide - ax, (j + 0.5) * step - wide - az];
+        const t = Math.max(0, Math.min(1, (x * dx + z * dz) / long));
+        const away = Math.hypot(x - t * dx, z - t * dz);
+        const k = 2 * (j * GROUND_POINTS + i) + channel[into];
+        if (away < reach) points[k] = Math.max(0, Math.min(1, how(points[k]! / 255, away))) * 255;
+      }
+  };
   for (const [right, away, r] of town.lawns) {
-    const [x, z] = townToScene([right, away]);
-    const [i0, j0, n] = [(x + wide) / step, (z + wide) / step, (r + slope) / step];
-    for (let j = Math.max(0, Math.floor(j0 - n)); j < Math.min(LAWN_POINTS, j0 + n); j++)
-      for (let i = Math.max(0, Math.floor(i0 - n)); i < Math.min(LAWN_POINTS, i0 + n); i++) {
-        const inside = r - Math.hypot(i + 0.5 - i0, j + 0.5 - j0) * step;
-        const grown = Math.max(0, Math.min(1, 0.5 + inside / (2 * slope))) * 255;
-        const k = 2 * (j * LAWN_POINTS + i);
-        points[k] = Math.max(points[k]!, grown);
-      }
+    const at = townToScene([right, away]);
+    paint("grass", at, at, r + LAWN_EDGE, (old, d) =>
+      Math.max(old, 0.5 + (r - d) / (2 * LAWN_EDGE)),
+    );
   }
-  for (const { model, at, turn } of [...town.props, ...town.background]) {
-    if (model !== STREET_LAMP.id) continue;
-    const a = (turn * Math.PI) / 180;
-    const { aside, reach } = STREET_LAMP;
-    const [x, z] = townToScene([at[0] + aside * Math.cos(a), at[1] + aside * Math.sin(a)]);
-    const [i0, j0, n] = [(x + wide) / step, (z + wide) / step, reach / step];
-    for (let j = Math.max(0, Math.floor(j0 - n)); j < Math.min(LAWN_POINTS, j0 + n); j++)
-      for (let i = Math.max(0, Math.floor(i0 - n)); i < Math.min(LAWN_POINTS, i0 + n); i++) {
-        const near = 1 - Math.hypot(i + 0.5 - i0, j + 0.5 - j0) / n;
-        const k = 2 * (j * LAWN_POINTS + i) + 1;
-        points[k] = Math.max(points[k]!, near * 255);
-      }
+  for (const { way, wide: to } of town.paths) {
+    const places = way.map(townToScene);
+    // Where several ways lie on each other, it is worn the most.
+    for (let i = 1; i < places.length; i++)
+      paint("walked", places[i - 1]!, places[i]!, to * 1.8, (old, d) => {
+        const here = 0.6 * (1 - d / (to * 1.8));
+        return Math.max(old, here) + 0.25 * Math.min(old, here);
+      });
   }
-  const map = new DataTexture(points, LAWN_POINTS, LAWN_POINTS, RGFormat);
+  const map = new DataTexture(points, GROUND_POINTS, GROUND_POINTS, RGFormat);
+  map.magFilter = map.minFilter = LinearFilter;
+  map.needsUpdate = true;
+  return { map, wide };
+}
+
+/** Something that shines on what is around it in the evening: a lamp all round, a window to one side. */
+interface Shine {
+  at: Vector3;
+  /** Which way a window looks; a lamp none. */
+  way: Vector3 | null;
+  reach: number;
+  strong: number;
+}
+
+/** Panes no larger than this together are a lamp's. */
+const LAMP_PANES = 0.3;
+/** What shines from higher up is not seen on the ground. */
+const TOO_HIGH = 5.2;
+
+/** The lamps and windows of a model, found by what glows in it, in its own directions. */
+export function shinesOf(parts: WornParts): Shine[] {
+  const near = new Map<string, { at: Vector3; way: Vector3; area: number }>();
+  const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
+  for (const [matter, geometry] of parts) {
+    if (matter !== "glow" || !geometry.index) continue;
+    const position = geometry.getAttribute("position");
+    const index = geometry.index;
+    for (let i = 0; i < index.count; i += 3) {
+      a.fromBufferAttribute(position, index.getX(i));
+      b.fromBufferAttribute(position, index.getX(i + 1));
+      c.fromBufferAttribute(position, index.getX(i + 2));
+      const middle = a.clone().add(b).add(c).divideScalar(3);
+      const across = b.sub(a).cross(c.sub(a)).multiplyScalar(0.5);
+      const area = across.length();
+      const key = middle
+        .toArray()
+        .map((v) => Math.round(v / 0.9))
+        .join();
+      const pane = near.get(key) ?? { at: new Vector3(), way: new Vector3(), area: 0 };
+      pane.at.addScaledVector(middle, area);
+      pane.way.add(across);
+      pane.area += area;
+      near.set(key, pane);
+    }
+  }
+  return [...near.values()].flatMap(({ at, way, area }) => {
+    if (area < 1e-4) return [];
+    at.divideScalar(area);
+    if (at.y > TOO_HIGH) return [];
+    way.y = 0;
+    // A bowl of fire glows all round.
+    const lamp = area < LAMP_PANES || way.length() < 0.3 * area;
+    return [
+      {
+        at,
+        way: lamp ? null : way.normalize(),
+        reach: lamp ? 5.2 + 3 * area : 4.2,
+        strong: lamp ? 0.85 : Math.min(0.6, 0.35 + 0.15 * area),
+      },
+    ];
+  });
+}
+
+/** How many points across the picture of lamplight has. */
+const GLOW_POINTS = 640;
+
+/** What all lamps and lit windows light, painted once: any number of them costs the same. `placed`: every model with its places. */
+function glowOf(
+  town: Town,
+  models: TownModels,
+  placed: ReadonlyArray<{ id: string; at: Vector3; turned: Quaternion }>,
+): GlowPicture {
+  const wide = town.edge.round + 12;
+  const step = (2 * wide) / GLOW_POINTS;
+  /** The way to the light (x, z), how much, and its height, summed up. */
+  const sum = new Float32Array(GLOW_POINTS * GLOW_POINTS * 4);
+  const known = new Map<string, Shine[]>();
+  for (const { id, at, turned } of placed) {
+    const parts = models.get(id);
+    if (!parts) continue;
+    let shines = known.get(id);
+    if (!shines) known.set(id, (shines = shinesOf(parts)));
+    for (const { at: own, way, reach, strong } of shines) {
+      const p = own.clone().applyQuaternion(turned).add(at);
+      const [x, z] = townToScene([p.x, -p.z]);
+      const w = way?.clone().applyQuaternion(turned);
+      const [wx, wz] = w ? townToScene([w.x, -w.z]) : [0, 0];
+      const from = (v: number) => Math.max(0, Math.floor((v - reach + wide) / step));
+      const to = (v: number) => Math.min(GLOW_POINTS, (v + reach + wide) / step);
+      for (let j = from(z); j < to(z); j++)
+        for (let i = from(x); i < to(x); i++) {
+          const [dx, dz] = [(i + 0.5) * step - wide - x, (j + 0.5) * step - wide - z];
+          const away = Math.hypot(dx, dz);
+          if (away >= reach) continue;
+          // A window lights what lies before it.
+          const before = w ? Math.min(1, Math.max(0, (dx * wx + dz * wz) / 0.8)) : 1;
+          const much = strong * (1 - away / reach) ** 1.4 * before;
+          const k = 4 * (j * GLOW_POINTS + i);
+          sum[k] = sum[k]! - (dx / (away + 0.4)) * much;
+          sum[k + 1] = sum[k + 1]! - (dz / (away + 0.4)) * much;
+          sum[k + 2] = sum[k + 2]! + much;
+          sum[k + 3] = sum[k + 3]! + much * p.y;
+        }
+    }
+  }
+  const points = new Uint8Array(sum.length);
+  for (let k = 0; k < sum.length; k += 4) {
+    const much = sum[k + 2]!;
+    const all = much || 1;
+    points[k] = 127.5 + (127.5 * sum[k]!) / all;
+    points[k + 1] = 127.5 + (127.5 * sum[k + 1]!) / all;
+    // Many lamps together do not bleach.
+    points[k + 2] = 255 * (1 - Math.exp(-1.25 * much));
+    points[k + 3] = 255 * Math.min(1, sum[k + 3]! / all / GLOW_HIGH);
+  }
+  const map = new DataTexture(points, GLOW_POINTS, GLOW_POINTS, RGBAFormat);
   map.magFilter = map.minFilter = LinearFilter;
   map.needsUpdate = true;
   return { map, wide };
@@ -294,7 +434,19 @@ export function buildTown(
   surfaces: Surfaces,
   lamps: IUniform<Vector4[]>,
 ): TownPlace {
-  const day = daylight(light, town.air);
+  const { entrance } = town;
+  const placed = [
+    { id: entrance.model, at: entrance.at, turn: 0 },
+    ...town.buildings,
+    ...town.stalls,
+    ...[...town.props, ...town.background].map(({ model, ...place }) => ({ id: model, ...place })),
+  ].map(({ id, at, turn }) => ({
+    id,
+    at: new Vector3(at[0], 0, -at[1]),
+    turned: new Quaternion().setFromAxisAngle(UP, (turn * Math.PI) / 180),
+  }));
+  const glow = glowOf(town, models, placed);
+  const day = daylight(light, town.air, glow);
   const people = Array.from({ length: IN_SIGHT }, () => new Vector4());
   const eye = new Vector3(0, Math.sin(ELEVATION), Math.cos(ELEVATION)).applyAxisAngle(UP, -YAW);
   const sight: InSight = {
@@ -348,8 +500,8 @@ export function buildTown(
     material.shadowSide = DoubleSide;
     return material;
   };
-  const lawns = lawnsOf(town);
-  const floor = paved(laid("grain", 0, 1, null), RINGS, lawns);
+  const picture = groundOf(town);
+  const floor = paved(laid("grain", 0, 1, null), RINGS, picture);
   const group = new Standing();
   group.rotation.y = -YAW;
   const flames: TownFlame[] = [];
@@ -491,7 +643,8 @@ export function buildTown(
       group.removeFromParent();
       // The models are kept for the next visit.
       ground.geometry.dispose();
-      lawns?.map.dispose();
+      picture.map.dispose();
+      glow.map.dispose();
       for (const mesh of rows) mesh.dispose();
       for (const material of [floor, ...Object.values(materials)]) material.dispose();
     },
