@@ -1068,6 +1068,11 @@ What Rhosyn, the second one, taught:
 - **A face of one's own is made before the hair.** Look at the bare heads side by side: if they cannot be told apart, longer hair will not help. What tells most is the shape of the upper lid, then the width of the jaw, then the nose. `keen` in `planes.py` is a grown woman (mouth and nose higher, a bridge, a narrow jaw), `young` somebody Quill's age.
 - **Brows and mouth carry the temper:** level brows close over the eye and a mouth that only one corner lifts say "I have seen you" without a frown.
 - **Under a hat only the edge of the hair counts:** five locks for the fringe, a pair before each ear, four broad ones drawn back. The locks still start at the crown, or they stand off the brim.
+- **A fold is a shape first.** Her poncho is made by hand from three profiles (over the arm, before, behind) and a list of
+  large valleys (`FALLS`), 2 to 4 cm deep, that end in a hem which rises where the cloth goes in. Hardly even out its
+  normals (`ease` at 0.06), or the light passes over the folds and only the ink is left. Draped over arms held out and
+  then turned down with them, the same cloth folded through itself and its lining showed as dark blocks.
+- **Short cloth in front needs `drops`, not `hinges`,** or it lies over the knees like a board when somebody sits.
 - **Painted shade on cloth that hangs smoothly looks like a stain.** Press a few folds in (`relief.creased`) where the cloth is held, and let woven stripes follow the hem to break the large surface.
 
 The figure has about 75,000 triangles, 54,000 of them clothes; its file is 0.92 MB, the close-up head another 0.76 MB.

@@ -2,7 +2,7 @@
 
 A tall bent hat with a feather, its brim short and turned up in front so that her eyes show from above; a rust poncho
 with a long point before and behind, edged with a woven band; a low tail of hair over one shoulder. The quiver hangs
-from the belt at her right. `body` is what her poncho falls on in Blender (drape.py), `GARMENTS` what falls.
+from the belt at her right. `poncho` is its cloth, made as it lies over hanging arms, with its folds.
 """
 
 import math
@@ -12,13 +12,13 @@ import numpy as np
 import legwear
 import planes
 import relief
-from body import CHIN, ELBOW, HEAD_Z, SHOULDER, arm_radius, arm_z, hand, on_torso, ring, shell, sleeve, torso, trunk
+from body import CHIN, HEAD_Z, hand, on_torso, sleeve, torso
 from boneclothes import closed, middle_of
-from drawn import blur, folds, hung, pen, tone, under, wedge
+from drawn import blur, pen, tone, under, wedge
 from locks import Locks
 from mesh import TAU, curve, smooth, spline, unit
 from planes import U
-from outfits import D, LEATHER_DARK, Suit, bracer, boots, ease, legs, sling, stitches, weave
+from outfits import D, LEATHER_DARK, Suit, bracer, ease, sling, stitches, weave
 
 RUST, RUST_DARK, MOSS, CREAM, OCHRE = "#7e4630", "#5f352b", "#59613c", "#b9a88c", "#a2773f"
 FELT, FELT_DARK, SHIRT, HORN = "#5c4636", "#46342b", "#b3a68e", "#cdbb95"
@@ -27,7 +27,6 @@ WARM, INK = (0.72, 0.66, 0.72), (0.46, 0.36, 0.38)
 LINEN_SHADE, LINEN_INK = (0.78, 0.72, 0.74), (0.55, 0.45, 0.45)
 SKIN = 2
 LEG, UP = 1.035, 0.95 * 0.035
-LIFT = {1: 0.22, -1: 0.30}  # how far out the arms are while standing (pose.ts, drape.py)
 
 
 # --- her build: lean and long-legged, a narrow face ---------------------------------------------------
@@ -48,9 +47,9 @@ def unbuild(p):
 hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.174, 0.174, 0.169, 0.155, 0.136, 0.117, 0.109, 0.07, 0.035, 0.028])
 
 
-EAR = np.array([0.0800, CHIN + 0.0880, -0.0100])
+EAR = np.array([0.0905, CHIN + 0.0880, -0.0100])
 ROWS = [0, 0.0007, 0.0018, 0.0034, 0.0056, 0.0084, 0.0116, 0.0145]  # of the chin
-surface, build, bare = planes.wearer(planes.keen, _wide, LEG, UP, hairline)
+surface, build, bare = planes.wearer(planes.keen, _wide, LEG, UP, hairline, breast=1.425)
 
 
 # --- what falls -------------------------------------------------------------------------------------------
@@ -58,28 +57,52 @@ surface, build, bare = planes.wearer(planes.keen, _wide, LEG, UP, hairline)
 
 def long_(a):
     """How far down the poncho reaches: to the elbows at the sides, a point before (a little to her left) and behind."""
-    turn_ = lambda c: np.abs((a - c + math.pi) % TAU - math.pi)
-    return 0.365 + 0.37 * np.clip(1 - turn_(0.16) / 1.35, 0, 1) ** 1.05 + 0.47 * np.clip(1 - turn_(math.pi - 0.10) / 1.35, 0, 1) ** 1.05
+    turn_ = lambda c: np.hypot((a - c + math.pi) % TAU - math.pi, 0.16) - 0.10  # a round point
+    return 0.410 + 0.32 * np.clip(1 - turn_(0.16) / 1.35, 0, 1) ** 1.05 + 0.42 * np.clip(1 - turn_(math.pi - 0.10) / 1.35, 0, 1) ** 1.05
 
 
-def poncho():
-    a, t = np.meshgrid(np.linspace(-180, 180, 73) * D, np.linspace(0, 1, 19))
-    d = long_(a) * t
-    out = curve([0, 0.02, 0.05, 0.10, 0.17, 0.34, 0.8], [[0.062, 0.066], [0.092, 0.084], [0.160, 0.118], [0.245, 0.150], [0.300, 0.175], [0.355, 0.215], [0.44, 0.31]])(d)
-    return np.stack([out[..., 0] * np.sin(a), 1.428 - d, out[..., 1] * np.cos(a) - 0.012], -1)
+# Her poncho, made as it lies over arms that hang straight down. How far down the cloth, then how far out and how high,
+# over the shoulders, before and behind.
+OVER_ARM = [(0, 0.064, 1.430), (0.04, 0.104, 1.424), (0.09, 0.154, 1.408), (0.13, 0.194, 1.380), (0.17, 0.216, 1.342), (0.25, 0.228, 1.264), (0.36, 0.238, 1.155), (0.80, 0.262, 0.715)]
+BEFORE = [(0, 0.066, 1.426), (0.04, 0.098, 1.402), (0.09, 0.124, 1.360), (0.15, 0.140, 1.302), (0.25, 0.142, 1.202), (0.40, 0.136, 1.052), (0.90, 0.146, 0.552)]
+BEHIND = [(0, 0.070, 1.430), (0.04, 0.100, 1.404), (0.09, 0.128, 1.362), (0.16, 0.144, 1.294), (0.30, 0.146, 1.154), (0.45, 0.150, 1.004), (0.95, 0.176, 0.505)]
+# Its large folds: (round her in degrees, how far down), how deep, how wide. From the shoulders they fall to the points
+# before and behind, over the arms they gather at the elbows. No two are alike, and few of them reach the collar.
+FALLS = [
+    ([(-6, 0.34), (-9, 0.62), (-5, 1.25)], 0.021, 0.024),
+    ([(17, 0.16), (15, 0.48), (22, 1.25)], 0.025, 0.026),
+    ([(-27, 0.12), (-30, 0.45), (-24, 1.25)], 0.026, 0.027),
+    ([(41, 0.13), (40, 0.45), (46, 1.25)], 0.024, 0.028),
+    ([(-52, 0.22), (-50, 0.55), (-57, 1.25)], 0.022, 0.026),
+    ([(66, 0.34), (70, 0.66), (68, 1.25)], 0.022, 0.027),
+    ([(-78, 0.40), (-76, 0.70), (-82, 1.25)], 0.021, 0.026),
+    ([(93, 0.42), (97, 0.74), (95, 1.25)], 0.020, 0.025),
+    ([(-104, 0.38), (-108, 0.70), (-104, 1.25)], 0.022, 0.027),
+    ([(119, 0.24), (122, 0.60), (118, 1.25)], 0.023, 0.028),
+    ([(-131, 0.18), (-133, 0.55), (-128, 1.25)], 0.024, 0.028),
+    ([(146, 0.14), (150, 0.50), (146, 1.25)], 0.024, 0.028),
+    ([(-158, 0.22), (-160, 0.58), (-163, 1.25)], 0.024, 0.027),
+    ([(171, 0.36), (174, 0.68), (172, 1.25)], 0.020, 0.024),
+]
 
 
-GARMENTS = {
-    "poncho": dict(start=poncho, net=(15, 57), low=0.56, top=1.44, full=1.04, bend=12, waves=2, mass=0.5, frames=80, pins=[1, 0.35], arms=True, gap=0.012, seed=4),
-}
-
-
-def body(s):
-    shell(s.part, np.linspace(0.842, 1.40, 24), 0.020, s.plain(SHIRT), weights=trunk)
-    legs(s, BOOT, puff=0.01, low=0.15)
-    m = s.part.mark()
-    sleeve(s.part, np.linspace(0.153, 0.46, 24), 0.022, s.plain(SHIRT))
-    s.part.mirror(m)
+def poncho(rows=32, cols=145):
+    """The cloth with its folds, and without."""
+    a, t = np.meshgrid(np.linspace(-math.pi, math.pi, cols), np.linspace(0, 1, rows) ** 0.92)
+    d = (long_(a) + 0.040) * t
+    side, front, back = (curve([k[0] for k in w], [k[1:] for k in w])(d) for w in (OVER_ARM, BEFORE, BEHIND))
+    ahead = np.where((np.cos(a) > 0)[..., None], front, back)
+    k = np.abs(np.cos(a)) ** 1.6
+    q = np.stack([side[..., 0] * np.sin(a), side[..., 1] * (1 - k) + ahead[..., 1] * k, ahead[..., 0] * np.cos(a) - 0.012], -1)
+    # Round her the cloth is measured, not the angle: over the arms the folds lie as far apart as before and behind.
+    out = unit(q * [1, 0, 1] + [0, 0, 0.012])
+    deep = relief.creases(np.degrees(a), t, FALLS, 0.62)
+    # A fold is as much a ridge as a valley.
+    folded = q - out * (1.5 * deep - 0.006 * smooth(0.1, 0.5, t))[..., None]
+    # Where the cloth goes in, its hem comes up: that is what one sees of a fold from the front.
+    folded[..., 1] += 1.5 * deep * t**3
+    folded[:, -1], q[:, -1] = folded[:, 0], q[:, 0]
+    return folded, q
 
 
 # --- paint --------------------------------------------------------------------------------------------------
@@ -110,7 +133,10 @@ def woven(p, q, wide=0.074, step=0.100):
     from PIL import Image
 
     big = lambda x: np.asarray(Image.fromarray(x.astype(np.float32)).resize((p.w, p.h), Image.BICUBIC))
-    off, along, whole = metres(q)
+    off, _, whole = metres(q, 30)
+    # Straight down from its own place on the hem: the nearest one jumps where the hem turns, and the zigzag tears there.
+    run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(q[-1], axis=0), axis=1))])
+    along = np.broadcast_to(run, off.shape)
     d, along = big(off), big(along)
     n = round(whole / step)
     k = along / whole * n % 1
@@ -139,7 +165,7 @@ def shirt(s):
     p = s.patch(560, 380, RUST_DARK)
     weave(p, 3, 0.012)
     tone(p, [wedge(0.40, 0.40, 0.38, 0.95, 0.05), wedge(0.62, 0.35, 0.66, 0.95, 0.06)], WARM)
-    s.wrap(0.925, 1.40, lambda a, t: 0.010 + 0.010 * smooth(0.78, 1.0, t), p, rows=18, cols=45, thick=0.004)
+    s.wrap(0.925, 1.40, lambda a, t: 0.010 + 0.010 * smooth(0.78, 1.0, t) - 0.024 * smooth(0.52, 0.30, t), p, rows=18, cols=45, thick=0.004)
     b = s.patch(700, 80, HIDE)
     b.shade(lambda u, v: 1.08 - 0.2 * v).rect(0, 0, 1, 0.09, LEATHER_DARK).rect(0, 0.91, 1, 1, LEATHER_DARK)
     relief.tooled(b, HORN, 0.12, 80)
@@ -153,7 +179,7 @@ def shirt(s):
     tone(p, [wedge(0.34, 0.90, 0.28, 0.45, 0.10), wedge(0.66, 0.90, 0.72, 0.50, 0.12)], LINEN_SHADE)
     relief.creased(p, [[(0.33, 0.90), (0.31, 0.72), (0.27, 0.54)], [(0.68, 0.90), (0.70, 0.76), (0.74, 0.58)], [(0.30, 0.70), (0.48, 0.74), (0.68, 0.69)]], 8, 1.1, 0.66)
     x = np.concatenate([np.linspace(0.153, 0.34, 7), np.linspace(0.36, 0.448, 7)])
-    sleeve(s.part, x, np.interp(x, [0.153, 0.30, 0.41, 0.448], [0.014, 0.017, 0.026, 0.016]), p, push=lambda a, xx: 0.003 * np.cos(7 * a + 1) * smooth(0.36, 0.43, xx), drop=0.008 * smooth(0.34, 0.44, x))
+    sleeve(s.part, x, np.interp(x, [0.153, 0.30, 0.41, 0.448], [-0.004, 0.002, 0.026, 0.016]), p, push=lambda a, xx: 0.003 * np.cos(7 * a + 1) * smooth(0.36, 0.43, xx), drop=0.008 * smooth(0.34, 0.44, x))
     # Rolled up twice over the elbow.
     r = s.patch(260, 100, SHIRT)
     tone(r, [[(0, 0.62), (1, 0.55), (1, 1), (0, 1)]], LINEN_SHADE)
@@ -170,61 +196,31 @@ def covers(p):
     """How far the poncho goes along with an arm: wholly where it lies on it, not at all before the breast and at the back."""
     a = np.abs(np.degrees(np.arctan2(p[:, 0], p[:, 2] + 0.012)))
     points = np.maximum(smooth(1.20, 0.92, p[:, 1]) * smooth(78, 36, a), smooth(1.08, 0.80, p[:, 1]) * smooth(98, 165, a))
-    return smooth(14, 62, a) * smooth(178, 96, a) * smooth(0.05, 0.15, np.abs(p[:, 0])) * (1 - points)
-
-
-def at_rest(q):
-    """The poncho fell on somebody whose arms stand out a little; its bones know them hanging straight down."""
-    flat = q.reshape(-1, 3)
-    out = flat.copy()
-    for m in (1, -1):
-        k = covers(flat) * (flat[:, 0] * m > 0) * LIFT[m] * -m
-        c = np.array([SHOULDER[0] * m, SHOULDER[1]])
-        d = flat[:, :2] - c
-        turned = np.stack([d[:, 0] * np.cos(k) - d[:, 1] * np.sin(k), d[:, 0] * np.sin(k) + d[:, 1] * np.cos(k)], 1) + c
-        on = flat[:, 0] * m > 0
-        out[on, :2] = turned[on]
-    return out.reshape(q.shape)
+    return smooth(28, 74, a) * smooth(178, 100, a) * smooth(0.085, 0.165, np.abs(p[:, 0])) * (1 - points)
 
 
 def cape(s):
-    q = closed(unbuild(hung("rhosyn-poncho", (30, 121))))
-    # Behind, where its two edges meet, one cloth.
-    n = q.shape[1] - 1
-    soft = blur(np.concatenate([q[:, :-1]] * 3, 1), 3.0, 1)[:, n : 2 * n + 1]
-    k = smooth(12, 4, np.minimum(np.arange(n + 1), n - np.arange(n + 1)))[None, :, None]
-    q = q * (1 - k) + soft * k
-    # It fell on a dummy without a neck: from the shoulders it goes on inwards, up to the cowl.
-    a = np.linspace(-180, 180, 121) * D
-    neck = np.stack([0.070 * np.sin(a), 1.428 - 0.030 * np.exp(-((a / 0.8) ** 2)), 0.074 * np.cos(a) - 0.014], 1)
-    first = q[3]
-    q = np.concatenate([np.stack([neck + (first - neck) * t for t in (0, 0.25, 0.5, 0.75)]), q[3:]])
-    soft = blur(q, 1.6, 0)
-    k = smooth(9, 4, np.arange(len(q)))[:, None, None]
-    q = np.concatenate([q[:1], (q * (1 - k) + soft * k)[1:]])
-    k = covers(q.reshape(-1, 3))
+    q, fell = poncho()
     # Clear of the belt, before and behind.
     a, r_ = np.arctan2(q[..., 0], q[..., 2] + 0.01), np.hypot(q[..., 0], q[..., 2] + 0.01)
-    body_ = torso(a, np.clip(q[..., 1], 0.86, 1.40), 0.046)
+    body_ = torso(a, np.clip(q[..., 1], 0.86, 1.40), 0.016 + 0.024 * smooth(1.12, 1.06, q[..., 1]))
     least = np.hypot(body_[..., 0], body_[..., 2] + 0.01) * smooth(0.84, 0.92, q[..., 1]) * smooth(1.30, 1.18, q[..., 1])
     grown = blur(np.maximum(r_, least), 1.0, 0)
     grown[:4] = r_[:4]
     q = q + unit(q * [1, 0, 1] + [0, 0, 0.01]) * np.maximum(grown - r_, 0)[..., None]
-    fell, q = q, at_rest(q)
     # On her left it is thrown up over the arm that holds the bow.
     k = covers(q.reshape(-1, 3)).reshape(q.shape[:2]) * smooth(0.05, 0.2, q[..., 0])
     q[..., 1] += 0.34 * k * np.maximum(1.16 - q[..., 1], 0)
     p = s.patch(1536, 700, RUST)
     weave(p, 5, 0.016)
-    # Heavy wool: few folds, and those are pressed in. They start under the cowl and run out over the shoulders and to the points.
-    relief.creased(p, [[(0.045, 0.10), (0.052, 0.30), (0.036, 0.52)], [(0.135, 0.11), (0.150, 0.26), (0.172, 0.44)], [(0.225, 0.12), (0.236, 0.34), (0.226, 0.58)], [(0.318, 0.11), (0.312, 0.28), (0.330, 0.46)], [(0.402, 0.13), (0.418, 0.32), (0.410, 0.56)], [(0.462, 0.17), (0.480, 0.30), (0.484, 0.42)], [(0.560, 0.15), (0.548, 0.34), (0.556, 0.60)], [(0.628, 0.11), (0.642, 0.27), (0.630, 0.43)], [(0.716, 0.12), (0.704, 0.36), (0.716, 0.60)], [(0.812, 0.11), (0.800, 0.25), (0.786, 0.42)], [(0.905, 0.11), (0.912, 0.34), (0.900, 0.56)]], 15, 2.2, 0.72)
-    relief.creased(p, [[(0.246, 0.62), (0.262, 0.70), (0.292, 0.74)], [(0.744, 0.60), (0.730, 0.69), (0.704, 0.74)], [(0.520, 0.46), (0.526, 0.58), (0.514, 0.70)], [(0.985, 0.40), (0.978, 0.54), (0.988, 0.70)]], 11, 1.5, 0.76)
+    # The ink lies in the folds, along the deeper part of each.
+    relief.creased(p, [[((c + 180) / 360, v) for c, v in spline(np.array(way) * [1 / 60, 1], 13)[2:11] * [60, 1]] for way, _, _ in FALLS], 9, 0.0, 0.68)
     # Behind her right shoulder it was torn on a thorn, and before on the left.
-    relief.mended(p, [(0.060, 0.34), (0.098, 0.31), (0.102, 0.45), (0.064, 0.47)], "#8d6145", CREAM, 0.42)
+    relief.mended(p, [(0.060, 0.19), (0.104, 0.17), (0.108, 0.31), (0.064, 0.33)], "#8d6145", CREAM, 0.42)
     relief.darned(p, (0.585, 0.40), (0.600, 0.52), CREAM, 6, 0.0055, 0.0022)
     woven(p, fell)
     names = [s.cloth_over(n, FOLD) for n in SHARES[1:]]
-    lie = s.hinges(1.0, 0.085, 0.12, -0.14, 54)
+    lie = s.drops(1.0, 0.085, (0.875, 0.13), (0.875, -0.14), 0.70, 54)
     # The point behind swings.
     c = q.shape[1] // 2
     back = closed(q)[:, 0]
@@ -260,7 +256,8 @@ def cape(s):
 
     first = len(s.part.chunks)
     s.part.sheet(q, 0.008, p, near, away=middle_of(q), lining_patch=s.plain("#6e4231"), closed=True)
-    ease(s, first, 0.35)
+    # Light has to see the folds, so their directions are hardly evened out.
+    ease(s, first, 0.06)
     return q
 
 
@@ -452,8 +449,8 @@ def outfit():
 
 def on_poncho(a, y, off):
     """A place `off` over the poncho as it hangs, by angle in degrees and height."""
-    q = unbuild(hung("rhosyn-poncho", (30, 121)))
-    c = int(round((a + 180) / 360 * 120))
+    q = poncho()[1]
+    c = int(round((a + 180) / 360 * (q.shape[1] - 1)))
     p = np.array([np.interp(-y, -q[:, c, 1], q[:, c, k]) for k in range(3)])
     return np.array([p[0], y, p[2]]) + unit(p * [1, 0, 1]) * off
 
