@@ -1859,6 +1859,68 @@ def planter(seed=12400):
     return out + [leaves((x, 0.78, z), 0.36, 90, GREENS, seed + i, FLOWERS[i % 2 :: 2]) for i, (x, z) in enumerate(((-0.55, 0.05), (0.02, -0.05), (0.56, 0.06)))]
 
 
+def crown(lobes, colors, seed, blades=330, long=0.56):
+    """What a tree carries: a few masses of leaves that take light and shade as one, its outline broken by drawn leaves.
+    `lobes`: (x, y, z, size) each."""
+    r = np.random.default_rng(seed)
+    at = np.array([q[:3] for q in lobes], float)
+    size = np.array([q[3] for q in lobes])
+    mid = (at * size[:, None]).sum(0) / size.sum()
+    low, high = (at[:, 1] - size * 0.8).min(), (at[:, 1] + size * 0.8).max()
+    wide = np.array([1, 0.82, 1])
+    dark, light = linear(colors[0]), linear(colors[-1])
+    tone = lambda p: np.clip((p[:, 1] - low) / (high - low), 0, 1)[:, None]
+    # Of its own mass a little, of the whole crown the most: that keeps the shade in one piece.
+    turned = lambda p, own: unit(0.62 * unit((p - mid) * [1, 1.15, 1]) + 0.38 * own + [0, 0.1, 0])
+    P, N, T, C = [], [], [], []
+    rows, cols = 6, 11
+    for i, (m, big) in enumerate(zip(at, size)):
+        lat, lon = np.meshgrid(np.linspace(0, math.pi, rows + 1), np.arange(cols) * 2 * math.pi / cols, indexing="ij")
+        d = np.stack([np.sin(lat) * np.cos(lon), np.cos(lat), np.sin(lat) * np.sin(lon)], -1).reshape(-1, 3)
+        q = m + d * big * wide * (1 + 0.3 * noise(d * 2.9 + i * 5, seed + i)[:, None])
+        buried = np.zeros(len(q), bool)
+        for k in range(len(at)):
+            if k != i:
+                buried |= (((q - at[k]) / wide) ** 2).sum(1) < (size[k] * 0.82) ** 2
+        base, t = len(P), tone(q)
+        P += list(q)
+        N += list(turned(q, d))
+        C += list((dark * (1 - t) + light * t) * r.uniform(0.95, 1.05))
+        for a in range(rows):
+            for b in range(cols):
+                w, x, y, z = a * cols + b, a * cols + (b + 1) % cols, (a + 1) * cols + b, (a + 1) * cols + (b + 1) % cols
+                T += [tuple(base + v for v in t_) for t_ in ((w, y, x), (x, y, z)) if not all(buried[v] for v in t_)]
+    # Leaves in small sprays, three to a twig; most along the seams of the masses and their lower edge.
+    done = 0
+    while done < blades:
+        i = int(r.choice(len(at), p=size**2 / (size**2).sum()))
+        d = unit(r.normal(size=(1, 3)) + [[0, 0.1, 0]])[0]
+        # The camera never goes round: none on the back.
+        if d @ [0, 0.64, 0.77] < -0.3:
+            continue
+        root = at[i] + d * size[i] * wide * r.uniform(0.92, 1.06)
+        if any((((root - at[k]) / wide) ** 2).sum() < (size[k] * 0.94) ** 2 for k in range(len(at)) if k != i):
+            continue
+        done += 1
+        along = unit((np.array([0, -0.6, 0]) + r.normal(size=3) * 0.5)[None])[0]
+        along = unit((along - d * (along @ d) + d * 0.6)[None])[0]
+        side = unit(np.cross(d, along)[None])[0]
+        n = turned(root[None], d[None])[0]
+        t = float(tone(root[None])[0, 0])
+        c = (dark * (1 - t) + light * t) * r.choice([0.74, 0.88, 1.1, 1.26])
+        for turn_ in (-0.75, 0.0, 0.75):
+            ahead = along * math.cos(turn_) + side * math.sin(turn_)
+            w = np.cross(d, ahead) * long * 0.2
+            l = long * r.uniform(0.7, 1.05) * (0.85 if turn_ else 1.0)
+            k = len(P)
+            P += [root, root + ahead * l * 0.5 + w, root + ahead * l * 0.5 - w, root + ahead * l - d * l * 0.2]
+            N += [n] * 4
+            C += [c * 0.95, c, c, c * 1.06]
+            T += [(k, k + 1, k + 2), (k + 1, k + 3, k + 2)]
+    P, N, T, C = np.array(P), np.array(N), np.array(T), np.array(C)
+    return Piece("leaf", P, right_way(P, T, N), C, normal=unit(N))
+
+
 def tree(seed=12500):
     """Alone in a ring of stone one can sit on."""
     r = np.random.default_rng(seed)
@@ -1867,12 +1929,15 @@ def tree(seed=12500):
         out.append(round_block(1.25, 1.65, a, b, 0, 0.5, pick(r, PALE), seed + len(out), rough=0.02))
     out.append(lathe([(1.28, 0.36), (0, 0.42)], "#7a5a44", "plain", seed, 16))
     out += [leaves((math.cos(a) * 0.9, 0.45, math.sin(a) * 0.9), 0.28, 34, GREENS, seed + i, FLOWERS[1:3]) for i, a in enumerate(np.arange(0, 6.2, 0.78))]
-    out.append(rope([(0, 0.3, 0), (0.08, 1.2, 0.03), (-0.05, 2.3, 0), (0.08, 3.4, 0.05)], 0.24, "#8a6248", seed, 0.03, "wood", 16, 9))
-    for a, y in ((0.4, 2.0), (2.6, 2.3), (4.6, 1.9)):
-        out.append(rope([(0, y, 0), (math.cos(a) * 0.6, y + 0.5, math.sin(a) * 0.6), (math.cos(a) * 1.15, y + 1.2, math.sin(a) * 1.15)], 0.11, "#8a6248", seed, 0.02, "wood", 8, 7))
-    crown = ["#7fae4c", "#93bf5a", "#6d9d44", "#a9cc6a"]
-    for i, (x, y, z, s) in enumerate(((0, 4.5, 0, 1.35), (1.1, 3.9, 0.4, 1.0), (-1.1, 4.0, 0.2, 1.05), (0.2, 3.8, 1.1, 1.0), (-0.2, 4.0, -1.1, 1.0), (0.6, 5.1, 0.3, 0.8), (-0.7, 4.9, 0.4, 0.8))):
-        out.append(leaves((x, y, z), s, int(190 * s), crown, seed + 20 + i))
+    # Roots that grip the earth, a trunk with a bend, branches that go up into the crown.
+    bark = "#7d5c46"
+    out.append(rope([(0, 0.25, 0), (0.12, 1.1, 0.04), (-0.06, 2.1, 0.02), (0.1, 3.3, 0.05)], 0.25, bark, seed, 0.04, "wood", 16, 9))
+    for i, a in enumerate((0.3, 1.7, 2.9, 4.2, 5.4)):
+        out.append(rope([(math.cos(a) * 0.05, 0.95, math.sin(a) * 0.05), (math.cos(a) * 0.27, 0.6, math.sin(a) * 0.27), (math.cos(a) * 0.62, 0.36, math.sin(a) * 0.62)], 0.13, bark, seed + i, 0.02, "wood", 6, 6))
+    for a, y, far in ((0.4, 1.9, 1.35), (2.7, 2.2, 1.3), (4.4, 1.8, 1.0), (1.5, 2.3, 0.9)):
+        out.append(rope([(0, y, 0), (math.cos(a) * far * 0.5, y + 0.55, math.sin(a) * far * 0.5), (math.cos(a) * far, y + 1.4, math.sin(a) * far)], 0.12, bark, seed, 0.02, "wood", 8, 7))
+    lobes = [(0.1, 4.75, -0.1, 1.45), (1.35, 4.0, 0.25, 1.1), (-1.4, 4.15, 0.1, 1.15), (0.15, 3.75, 1.05, 1.0), (-0.2, 4.1, -1.2, 1.0), (0.75, 5.5, 0.1, 0.85)]
+    out.append(crown(lobes, ["#4f7d3c", "#86b254"], seed + 20))
     return out
 
 
