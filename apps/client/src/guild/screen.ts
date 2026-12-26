@@ -11,6 +11,7 @@ import type { TownModels } from "../scene/town.ts";
 import { adventurerCard } from "./card.ts";
 import { openDesk, type Desk } from "./desk.ts";
 import { formSheet } from "./form.ts";
+import { createTalkBox } from "../talkBox.ts";
 import { nextLine, partBefore, said, skipFrom } from "./talk.ts";
 
 export interface GuildScreen {
@@ -32,8 +33,6 @@ export interface GuildScreenOptions {
   onBack(): void;
 }
 
-/** Letters said in a second. */
-const PACE = 55;
 /** The picture on the card, in pixels. */
 const FACE = { width: 420, height: 520 };
 
@@ -47,17 +46,8 @@ export function openGuildScreen(options: GuildScreenOptions): GuildScreen {
   let closed = false;
 
   const host = h("div", { class: "desk-host" });
-  const words = h("p", { class: "talk-words" });
-  const replies = h("div", { class: "talk-replies" });
-  const more = h("span", { class: "talk-more", attrs: { "aria-hidden": "true" } });
-  const box = h(
-    "div",
-    { class: "talk-box", attrs: { "aria-live": "polite" } },
-    h("span", { class: "talk-name" }, clerk.name),
-    words,
-    replies,
-    more,
-  );
+  const talking = createTalkBox((reply) => go(reply));
+  const box = talking.element;
   const table = h("div", { class: "desk-table" });
   const skip = h(
     "button",
@@ -80,42 +70,14 @@ export function openGuildScreen(options: GuildScreenOptions): GuildScreen {
   replace(root, element);
   const desk = openDesk(registration, options.models, host);
 
-  /** All of the sentence, how much of it is said, and the clock that says it. */
-  let whole = "";
-  let told = 0;
-  let clock = 0;
-  const quiet = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-
-  function tell(text: string): void {
-    window.clearInterval(clock);
-    whole = text;
-    told = quiet ? text.length : 0;
-    // The rest is there from the start, unseen, so that the box does not grow while she speaks.
-    const seen = h("span");
-    const unseen = h("span", { class: "is-unsaid" });
-    replace(words, seen, unseen);
-    const show = (): void => {
-      seen.textContent = whole.slice(0, told);
-      unseen.textContent = whole.slice(told);
-      box.classList.toggle("is-said", told >= whole.length);
-      if (told >= whole.length) window.clearInterval(clock);
-    };
-    show();
-    if (quiet) return;
-    clock = window.setInterval(() => {
-      told = Math.min(whole.length, told + 2);
-      show();
-    }, 2000 / PACE);
-  }
-
   /** What lies over the picture: the view makes room for it. */
   function makeRoom(): void {
     const all = element.getBoundingClientRect();
     if (all.width === 0 || all.height === 0) return;
     const sheet = table.firstElementChild?.getBoundingClientRect();
-    const talking = box.getBoundingClientRect();
+    const spoken = box.getBoundingClientRect();
     const beside = sheet !== undefined && sheet.left > all.left + all.width * 0.3;
-    const from = sheet && !beside ? Math.min(sheet.top, talking.top) : talking.top;
+    const from = sheet && !beside ? Math.min(sheet.top, spoken.top) : spoken.top;
     desk.covered = {
       bottom: Math.min(0.8, Math.max(0, (all.bottom - from) / all.height)),
       right: beside ? (all.right - sheet.left) / all.width : 0,
@@ -140,18 +102,12 @@ export function openGuildScreen(options: GuildScreenOptions): GuildScreen {
       desk.papers = false;
       build = register(content, form, options.buildId);
     }
-    tell(said(content, line.text, form));
-    replace(
-      replies,
-      line.replies?.map((reply, i) =>
-        h(
-          "button",
-          { class: "talk-reply", attrs: { type: "button" }, on: { click: () => go(i) } },
-          reply.text,
-        ),
-      ),
-    );
-    box.classList.toggle("has-question", Boolean(line.replies ?? line.asks));
+    talking.say({
+      name: clerk.name,
+      text: said(content, line.text, form),
+      replies: line.replies?.map((reply) => reply.text),
+      waits: Boolean(line.replies ?? line.asks),
+    });
     element.classList.toggle("is-writing", line.asks !== undefined);
     element.classList.toggle("is-showing", line.does === "card");
     skip.hidden = line.asks !== undefined;
@@ -210,24 +166,15 @@ export function openGuildScreen(options: GuildScreenOptions): GuildScreen {
     sayLine(to);
   }
 
-  /** A tap or a key: first all of the sentence, then the next one. */
-  function on(): void {
-    if (told < whole.length) {
-      told = whole.length;
-      return;
-    }
-    const line = talk[at]!;
-    if (!line.replies && !line.asks) go();
-  }
   const onClick = (e: MouseEvent): void => {
     if (e.target instanceof Element && e.target.closest("button, .guild-form")) return;
-    on();
+    talking.press();
   };
   const onKey = (e: KeyboardEvent): void => {
     if (e.key !== "Enter" && e.key !== " ") return;
     if (e.target instanceof Element && e.target.closest("button, input")) return;
     e.preventDefault();
-    if (!e.repeat) on();
+    if (!e.repeat) talking.press();
   };
   element.addEventListener("click", onClick);
   window.addEventListener("keydown", onKey);
@@ -245,7 +192,7 @@ export function openGuildScreen(options: GuildScreenOptions): GuildScreen {
     close() {
       if (closed) return;
       closed = true;
-      window.clearInterval(clock);
+      talking.close();
       window.removeEventListener("keydown", onKey);
       watch.disconnect();
       desk.close();

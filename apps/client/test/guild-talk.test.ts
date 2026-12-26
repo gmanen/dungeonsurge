@@ -3,7 +3,7 @@ import { loadContent, type TalkLine } from "@dungeonsurge/content";
 import { blankForm, register } from "@dungeonsurge/core";
 import { cardFacts } from "../src/guild/card.ts";
 import { nextLine, partBefore, said, skipFrom } from "../src/guild/talk.ts";
-import { aloneWith, defaultModel } from "../src/setup/model.ts";
+import { defaultModel, withParty } from "../src/setup/model.ts";
 
 const content = loadContent();
 const { talk, skills, rank } = content.registration;
@@ -55,6 +55,6 @@ describe("the adventurer card", () => {
 });
 
 it("sends whoever has just signed up out alone", () => {
-  const { slots } = aloneWith(content, defaultModel(content), register(content, form, "tess"));
+  const { slots } = withParty(content, defaultModel(content), [register(content, form, "tess")]);
   expect(slots.filter((s) => s.kind !== "empty")).toHaveLength(1);
 });

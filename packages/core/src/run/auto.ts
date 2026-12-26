@@ -28,6 +28,8 @@ export interface PlayRunOptions {
   maxSeconds?: number;
   /** How well the leader fights (default: like somebody who knows the game). */
   hands?: Hands;
+  /** Stops as soon as this holds, wherever the party is. */
+  until?: (state: RunState) => boolean;
 }
 
 export interface PlayedRun {
@@ -60,7 +62,7 @@ export function playRun(content: Content, options: PlayRunOptions): PlayedRun {
 export function playFrom(
   content: Content,
   start: RunState,
-  options: Pick<PlayRunOptions, "maxSeconds" | "hands"> = {},
+  options: Pick<PlayRunOptions, "maxSeconds" | "hands" | "until"> = {},
 ): PlayedRun {
   const limit = options.maxSeconds ?? DEFAULT_SECONDS;
   let state = start;
@@ -97,6 +99,7 @@ export function playFrom(
   };
 
   while (state.outcome === null) {
+    if (options.until?.(state)) return { state, events, fights };
     if (state.fight) {
       if (state.time > limit + FIGHT_GRACE_SECONDS) break;
       step({});

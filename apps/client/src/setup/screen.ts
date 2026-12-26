@@ -64,6 +64,8 @@ export interface SetupScreenOptions {
   onStart(model: SetupModel): void;
   /** Begins the story with somebody new, at the guild's desk. */
   onNewStory(): void;
+  /** Goes on with the story of an earlier visit; left out while there is none. */
+  onContinue?: (() => void) | undefined;
   /** Opens the city, for the party chosen here. */
   onCity(): void;
   /** Opens the character test. */
@@ -686,6 +688,16 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
       { class: "setup-places" },
       ...(
         [
+          ...(options.onContinue
+            ? [
+                [
+                  "continue-story",
+                  "Continue the story",
+                  "Back to the city, with your adventurer and whoever came along",
+                  options.onContinue,
+                ] as const,
+              ]
+            : []),
           [
             "new-story",
             "New adventurer",

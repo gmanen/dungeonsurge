@@ -15,9 +15,16 @@ export function said(content: Content, text: string, form: RegistrationForm): st
   return text.replace(/\{(.*?)\}/g, (all, blank: string) => words[blank] ?? all);
 }
 
+/** As much of a line, at the desk or in the dungeon, as says what follows it. */
+export interface Spoken {
+  id: string;
+  to?: string | undefined;
+  replies?: ReadonlyArray<{ to?: string | undefined }> | undefined;
+}
+
 /** Where the talk goes on from a line, with the answer given (its place in the list); null: it is over. */
-export function nextLine(talk: readonly TalkLine[], at: number, reply?: number): number | null {
-  const to = reply === undefined ? undefined : talk[at]?.replies?.[reply]?.to;
+export function nextLine(talk: readonly Spoken[], at: number, reply?: number): number | null {
+  const to = reply === undefined ? talk[at]?.to : talk[at]?.replies?.[reply]?.to;
   const next = to === undefined ? at + 1 : talk.findIndex((line) => line.id === to);
   return next >= 0 && next < talk.length ? next : null;
 }

@@ -469,7 +469,7 @@
         }
       ]
     },
-    "level": 7,
+    "level": 8,
     "stats": { "str": 3, "dex": 5, "agi": 6, "con": 7, "int": 1, "spi": 1 },
     "armor": 0,
     "attack": { "move": "goblin-arrow", "damage": 6, "stat": "dex" },
@@ -508,7 +508,7 @@
         }
       ]
     },
-    "level": 7,
+    "level": 8,
     "stats": { "str": 5, "dex": 4, "agi": 3, "con": 12, "int": 1, "spi": 1 },
     "armor": 3,
     "attack": { "move": "heavy-club", "damage": 6, "stat": "str" },
@@ -531,7 +531,7 @@
       "gear": ["hammer", "plate"],
       "model": "goblin-chief:chief"
     },
-    "level": 12,
+    "level": 15,
     "stats": { "str": 8, "dex": 6, "agi": 4, "con": 18, "int": 2, "spi": 3 },
     "armor": 2,
     "attack": { "move": "hammer-swing", "damage": 4, "stat": "str" },

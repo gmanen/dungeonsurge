@@ -59,6 +59,8 @@ export interface WorldFrame {
   bubbles: readonly WorldBubble[];
   /** The party rests: everybody who stands sits down, facing the camp (world pixels) or the leader. */
   rest: { around: Point | null } | null;
+  /** Somebody talks to the leader: who (a companion's id), and they look at each other. */
+  talk: { speaker: string } | null;
   /** Where the leader walks to (a click), in world pixels. */
   goal: Point | null;
   now: number;
@@ -381,7 +383,40 @@ export function createWorldView(
     });
   }
 
+  /** Which way to look from a place to another. */
+  const facing = (from: Point, to: Point | null | undefined, otherwise: number): number =>
+    to && Math.hypot(to.x - from.x, to.y - from.y) > 1
+      ? Math.atan2(to.y - from.y, to.x - from.x)
+      : otherwise;
+
+  /** Those who have yet to be spoken to, around their fire: the first on their feet, the others sitting. */
+  function drawMet(frame: WorldFrame): void {
+    const { state } = frame;
+    state.meeting?.people.forEach(({ build, pos, angle }, i) => {
+      if (!frame.visible.has(hexKey(worldToHex(pos)))) return;
+      const at = toPixels(pos);
+      // The key they keep once they are in the party: nobody is made anew when they join.
+      const key = memberKey(state.party.length + i);
+      stage.figure(
+        key,
+        specOf(key, build, () => characterFigure(content, build)),
+        {
+          ...at,
+          angle: frame.talk ? facing(at, frame.members[0], angle) : angle,
+          guard: false,
+          down: false,
+          doing: frame.talk || i === 0 ? null : "sit",
+        },
+      );
+      rings.ring(at, WORLD_HEX * 0.5, 2, { color: THEME.companion.edge, alpha: 0.45 });
+    });
+  }
+
   function drawParty(frame: WorldFrame): void {
+    const { state, talk } = frame;
+    const speaks = talk && state.party.findIndex((m) => m.build.id === talk.speaker);
+    const waiting = talk && state.meeting?.people.find((p) => p.build.id === talk.speaker);
+    const speaker = waiting ? toPixels(waiting.pos) : frame.members[speaks ?? -1];
     const speech: PlateItem[] = [];
     frame.state.party.forEach((member, i) => {
       const at = frame.members[i];
@@ -392,7 +427,11 @@ export function createWorldView(
       const around = frame.rest && (frame.rest.around ?? (i > 0 ? frame.members[0] : null));
       const figure = stage.figure(key, spec, {
         ...at,
-        angle: around ? Math.atan2(around.y - at.y, around.x - at.x) : member.angle,
+        angle: around
+          ? Math.atan2(around.y - at.y, around.x - at.x)
+          : talk
+            ? facing(at, i === 0 ? speaker : frame.members[0], member.angle)
+            : member.angle,
         guard: false,
         down: member.downed,
         doing: frame.rest ? "sit" : idle,
@@ -417,6 +456,7 @@ export function createWorldView(
       updateFog(frame);
       rings.clear();
       drawMonsters(frame);
+      drawMet(frame);
       drawParty(frame);
       dropTorch(frame);
       if (frame.goal) {

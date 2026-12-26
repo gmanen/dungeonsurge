@@ -67,7 +67,7 @@ export function startRun(
     goal: null,
     refuge: map.entrance,
     fight: null,
-    meeting: prepareMeeting(content, map, territory.meeting),
+    meeting: prepareMeeting(content, map, territory.meeting, options.party),
     // Companions' first idle moments spread over the first period.
     ambientAt: Object.fromEntries(
       options.party

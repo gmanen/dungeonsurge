@@ -3,7 +3,12 @@
  * their room, nobody goes further without them, and once the talk is over
  * they are members of the party like any other.
  */
-import { indexContent, meetingBuilds, type Content } from "@dungeonsurge/content";
+import {
+  indexContent,
+  meetingBuilds,
+  type CharacterBuild,
+  type Content,
+} from "@dungeonsurge/content";
 import { nearestOpen, type HexKey, type WalkGrid } from "../grid.ts";
 import { hexDistance, hexFromKey, hexKey, hexNeighbors, type Hex } from "../hex.ts";
 import { hexToWorld, worldToHex, type Vec } from "../space.ts";
@@ -46,15 +51,20 @@ export function aroundFire(
   });
 }
 
-/** The meeting of a new run: its people around their fire. Null where the territory has none. */
+/**
+ * The meeting of a new run: its people around their fire. Null where the territory has none, and
+ * where one of them is in the party already.
+ */
 export function prepareMeeting(
   content: Content,
   map: DungeonMap,
   id: string | undefined,
+  party: readonly CharacterBuild[],
 ): RunMeeting | null {
   const meeting = id === undefined ? undefined : indexContent(content).meetings.get(id);
   const room = Object.values(map.rooms).find((r) => r.template === meeting?.room);
   if (!meeting || !room) return null;
+  if (meeting.members.some((m) => party.some((build) => build.id === m.companion))) return null;
   const builds = meetingBuilds(content, meeting);
   const fire = hearthOf(content, map, room);
   const spots = aroundFire(walkGrid(content, map), fire, builds.length, room.centre);
@@ -102,6 +112,8 @@ export function welcome(ctx: Ctx): void {
     s.ambientAt[first + i] = round(s.time + rng.next() * ambientSeconds);
   });
   s.meeting = { ...meeting, people: [] };
+  // Whoever listened has stopped walking.
+  s.goal = null;
   ctx.events.push({ type: "joined", members });
 }
 
