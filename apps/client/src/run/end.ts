@@ -14,7 +14,7 @@ import { h, replace } from "../dom.ts";
 import type { FightRenderer } from "../fight/renderer.ts";
 import { lightHearth } from "../setup/hearth.ts";
 import { count } from "../text.ts";
-import { itemFace } from "../things.ts";
+import { bestFirst, itemFace } from "../things.ts";
 import { injuryText } from "./status.ts";
 import {
   clockText,
@@ -63,13 +63,6 @@ export function runEndTitle(summary: RunSummary): { title: string; sentence: str
     };
   }
   return { title: "Run in progress", sentence: "The run has not ended yet." };
-}
-
-/** What was found, the rarest first; things of one rarity stay in the order they were found. */
-export function bestFirst(content: Content, items: readonly ItemInstance[]): ItemInstance[] {
-  const { rarities } = indexContent(content);
-  const affixes = (item: ItemInstance): number => rarities.get(item.rarity)?.affixCount ?? 0;
-  return items.toSorted((a, b) => affixes(b) - affixes(a));
 }
 
 const SVG = "http://www.w3.org/2000/svg";

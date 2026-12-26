@@ -57,6 +57,8 @@ export interface FightView {
   otherPoints(): Point[];
   /** Where the party stands, the leader first; the fallen are left out. */
   partyPoints(): Point[];
+  /** Where the fallen enemy nearest to the player's character lies. */
+  fallenPoint(): Point | null;
   /** The player is pointing at something or striking: what is under the pointer must stay there. */
   aiming(): boolean;
   /** How far a heavy blow has shaken the view. */
@@ -560,6 +562,16 @@ export function createFightView(options: FightViewOptions): FightView {
         return at && u.id !== leaderId && u.team === "players" && !u.downed ? [at] : [];
       });
       return leader ? [leader, ...others] : others;
+    },
+    fallenPoint() {
+      const from = positions.get(leaderId);
+      const fallen = Object.values(fight.state.units).flatMap((u) => {
+        const at = positions.get(u.id);
+        return at && u.team === "monsters" && u.downed ? [at] : [];
+      });
+      if (!from) return fallen[0] ?? null;
+      const far = (at: Point): number => Math.hypot(at.x - from.x, at.y - from.y);
+      return fallen.toSorted((a, b) => far(a) - far(b))[0] ?? null;
     },
     aiming() {
       if (touching && finger === null) return false;

@@ -821,6 +821,16 @@ the client needs to know something about the rules, add a query to `core`.
     Props next to the leader offer a button (`propOffers`: "Open the
     chest", "Rest at the old campfire") that sends `useProp`. The auto-map
     (`run/minimap.ts`) draws explored floor, brighter where seen.
+  - _What happens on the way._ One thing to read at a time: the name of a room
+    waits for a banner, companions wait for both and for what was found, and
+    one conversation ends before the next (`run/talk.ts`). Loot rises as drawings
+    over the chest or the fallen (`run/finds.ts`), clear of the panels
+    (`besidePanels` in `fight/clear.ts`). When the party rests it sits down
+    round the camp for a few seconds, until the player walks on; a camp is only
+    offered when somebody is hurt. After the last fight time runs
+    slowly for a moment, then everybody cheers. All of this is display: the
+    run itself stands still meanwhile. On touch screens the log and the way out
+    are in the pause panel.
 - **Run log** (`run/log.ts`). `describeRunEvent(content, before, after,
 event)` gives one sentence per `RunEvent` (rooms by their template's name,
   groups by their encounter's, members by their build's, props by their
