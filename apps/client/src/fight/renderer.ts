@@ -14,7 +14,6 @@ import {
   type UnitId,
 } from "@dungeonsurge/core";
 import { Color, Vector3 } from "three";
-import { statusName } from "../describe.ts";
 import { unitLabels, unitPart, type UnitLabel } from "../labels.ts";
 import { pixelToHex, type Point } from "../layout.ts";
 import { characterFigure, monsterFigure, packTurns, type FigureSpec } from "../scene/appearance.ts";
@@ -29,6 +28,7 @@ import {
   WORLD_HEX,
   worldToView,
 } from "../scene/iso.ts";
+import type { PlateRect } from "../scene/hud.ts";
 import { createGroundPen, type GroundPen } from "../scene/pen.ts";
 import type { Gesture } from "../scene/pose.ts";
 import type { Place } from "../scene/spells.ts";
@@ -36,6 +36,7 @@ import { createStage, type Stage } from "../scene/stage.ts";
 import { MENDED, PALE } from "../scene/struck.ts";
 import { colorNumber, formatNumber } from "../text.ts";
 import { damageColor, hpColor, THEME, tokenColors } from "../theme.ts";
+import { drawBadge } from "./badges.ts";
 import { createReached } from "./reached.ts";
 
 export interface FightModel {
@@ -166,6 +167,8 @@ export interface FightRenderer {
   pagePoint(at: Point): Point;
   /** Just over a unit's head and all that is written there (CSS pixels); null when it is not drawn. */
   headPoint(id: UnitId): Point | null;
+  /** Where the health bars and what hangs on them are drawn this frame. */
+  readonly bars: readonly PlateRect[];
   /** Pens for the fight's own drawings on the ground, under the units' rings and over them. */
   readonly pens: { under: GroundPen; over: GroundPen };
   /** The 3D scene itself: the screens build their places there. */
@@ -253,6 +256,7 @@ export async function createFightRenderer(content: Content): Promise<FightRender
   let camera: Camera = { x: 0, y: 0, zoom: 1 };
   let labels = new Map<UnitId, UnitLabel>();
   const tokens = new Map<UnitId, Token>();
+  const bars: PlateRect[] = [];
   let anims: Anim[] = [];
   /** Floating texts over each unit, so that they stack instead of overlapping: by how many places each has to move up, and has. */
   const stacks = new Map<string, Array<{ up: number; shown: number; start: number }>>();
@@ -418,8 +422,10 @@ export async function createFightRenderer(content: Content): Promise<FightRender
     const tag = labels.get(unit.id)?.tag ?? "";
     const statuses = indexContent(m.content).statuses;
     const shown = unit.statuses.slice(0, 6);
-    const dot = 6 * k;
-    token.head = 10 * k + (shown.length > 0 ? dot * 2 + 3 : 0);
+    const dot = 7 * k;
+    token.head = 10 * k + (shown.length > 0 ? dot * 2.3 + 5 : 0);
+    const wide = Math.max(width, shown.length * (dot * 2 + 4));
+    bars.push({ x: head.x, bottom: y + height, w: wide, h: token.head - 8 * k + height });
     hud.add(LEVEL.bars, (pen) => {
       pen.bar({ x: head.x, y }, width, height, ratio, hpColor(ratio, unit.team));
       const middle = y + height / 2;
@@ -431,12 +437,11 @@ export async function createFightRenderer(content: Content): Promise<FightRender
       }
       shown.forEach((s, i) => {
         const at = {
-          x: head.x + (i - (shown.length - 1) / 2) * (dot * 2 + 2.5),
-          y: y - dot - 4,
+          x: head.x + (i - (shown.length - 1) / 2) * (dot * 2 + 4),
+          y: y - dot * 1.3 - 3,
         };
-        pen.dot(at, dot, colorNumber(statuses.get(s.status)?.color, 0xcccccc));
-        const letter = statusName(m.content, s.status).slice(0, 1).toUpperCase();
-        pen.text(letter, at, { size: dot * 1.4, color: 0x000000, weight: 800 });
+        const status = statuses.get(s.status);
+        if (status) drawBadge(pen, status, at, dot);
       });
     });
   }
@@ -657,6 +662,7 @@ export async function createFightRenderer(content: Content): Promise<FightRender
     rings.clear();
     if (model) {
       drawGrounds(model);
+      bars.length = 0;
       for (const unit of Object.values(model.combat.units)) drawUnit(model, unit);
     }
     const time = performance.now();
@@ -731,6 +737,7 @@ export async function createFightRenderer(content: Content): Promise<FightRender
       const p = worldToView(view, at);
       return { x: rect.left + p.x, y: rect.top + p.y };
     },
+    bars,
     headPoint(id) {
       const token = tokens.get(id);
       if (!token?.figure) return null;

@@ -3,6 +3,7 @@
     "id": "bleed",
     "name": "Bleeding",
     "color": "#c0392b",
+    "symbol": "drop",
     "description": "Loses health every moment.",
     "polarity": "debuff",
     "rules": [
@@ -20,6 +21,7 @@
     "id": "poison",
     "name": "Poisoned",
     "color": "#27ae60",
+    "symbol": "bubbles",
     "description": "Loses health every moment.",
     "polarity": "debuff",
     "rules": [
@@ -37,6 +39,7 @@
     "id": "burning",
     "name": "Burning",
     "color": "#e67e22",
+    "symbol": "flame",
     "description": "Loses health every moment.",
     "polarity": "debuff",
     "rules": [
@@ -54,6 +57,7 @@
     "id": "slow",
     "name": "Slowed",
     "color": "#5dade2",
+    "symbol": "hourglass",
     "description": "Walks slower.",
     "polarity": "debuff",
     "rules": [
@@ -75,6 +79,7 @@
     "id": "root",
     "name": "Rooted",
     "color": "#7d6608",
+    "symbol": "anchor",
     "description": "Cannot walk.",
     "polarity": "debuff",
     "flags": ["root"],
@@ -87,6 +92,7 @@
     "id": "stunned",
     "name": "Stunned",
     "color": "#8e44ad",
+    "symbol": "star",
     "description": "Cannot do anything.",
     "polarity": "debuff",
     "flags": ["stun"],
@@ -99,6 +105,7 @@
     "id": "taunted",
     "name": "Provoked",
     "color": "#d35400",
+    "symbol": "alarm",
     "description": "Only goes for whoever provoked it.",
     "polarity": "debuff",
     "flags": ["taunt"],
@@ -114,6 +121,7 @@
     "id": "hidden",
     "name": "Hidden",
     "color": "#566573",
+    "symbol": "unseen",
     "description": "Enemies do not see them, until they strike or are struck.",
     "polarity": "buff",
     "flags": ["hidden"]
@@ -122,6 +130,7 @@
     "id": "blessed",
     "name": "Blessed",
     "color": "#f4d03f",
+    "symbol": "sun",
     "description": "Deals more damage.",
     "polarity": "buff",
     "rules": [
@@ -143,6 +152,7 @@
     "id": "rallied",
     "name": "Rallied",
     "color": "#e74c3c",
+    "symbol": "up",
     "description": "Deals more damage.",
     "polarity": "buff",
     "rules": [
@@ -156,6 +166,7 @@
     "id": "poisoned-blade",
     "name": "Poisoned blade",
     "color": "#1e8449",
+    "symbol": "blade",
     "description": "Their next blows poison whoever they strike.",
     "polarity": "buff",
     "rules": [
@@ -170,6 +181,7 @@
     "id": "bone-shield",
     "name": "Bone shield",
     "color": "#d5d8dc",
+    "symbol": "shield",
     "description": "Takes less damage.",
     "polarity": "buff",
     "rules": [
@@ -183,6 +195,7 @@
     "id": "weak",
     "name": "Weak",
     "color": "#a569bd",
+    "symbol": "down",
     "description": "Deals less damage. Some skills, of the companions and of the player, punish a Weak enemy.",
     "polarity": "debuff",
     "rules": [
@@ -204,6 +217,7 @@
     "id": "suppressed",
     "name": "Suppressed",
     "color": "#b9770e",
+    "symbol": "down",
     "description": "Deals less damage.",
     "polarity": "debuff",
     "rules": [
@@ -217,6 +231,7 @@
     "id": "challenged",
     "name": "Challenged",
     "color": "#ca6f1e",
+    "symbol": "alarm",
     "description": "Only goes for whoever challenged it.",
     "polarity": "debuff",
     "flags": ["taunt"]
@@ -225,6 +240,7 @@
     "id": "warded",
     "name": "Warded",
     "color": "#fcf3cf",
+    "symbol": "shield",
     "description": "Takes less damage.",
     "polarity": "buff",
     "rules": [
@@ -238,6 +254,7 @@
     "id": "marked",
     "name": "Marked",
     "color": "#e67e22",
+    "symbol": "target",
     "description": "Pointed out to the party. Does nothing by itself: some skills hit a Marked enemy harder.",
     "polarity": "debuff",
     "callouts": {
@@ -253,6 +270,7 @@
     "id": "exposed",
     "name": "Exposed",
     "color": "#f1948a",
+    "symbol": "cracked-shield",
     "description": "Takes more damage. Some skills hit an Exposed enemy harder still.",
     "polarity": "debuff",
     "rules": [
@@ -274,6 +292,7 @@
     "id": "inspired",
     "name": "Inspired",
     "color": "#85c1e9",
+    "symbol": "bolt",
     "description": "Their skills come back faster.",
     "polarity": "buff",
     "rules": [

@@ -167,6 +167,9 @@ export function createFightOverlay(renderer: FightRenderer) {
       }
       if (f.aim) over.ring(f.aim, UNIT * 0.1, 2, { color: 0xffffff, alpha: 0.7 });
 
+      // On a phone a bubble of the usual size would cover the fight.
+      const { clientWidth, clientHeight } = hud.canvas;
+      const small = Math.min(k, Math.min(clientWidth, clientHeight) / 370);
       const said = f.speech.flatMap((line) => {
         const head = renderer.headPoint(line.unit);
         const unit = f.state.units[line.unit];
@@ -176,10 +179,11 @@ export function createFightOverlay(renderer: FightRenderer) {
           casting && moveOf(f.content, unit, casting.id).long ? (line.loud ? 20 : 40) * k : 8 * k;
         return [
           {
+            key: line.unit,
             text: line.text,
             at: { x: head.x, y: head.y - lift },
             ink: {
-              size: (line.loud ? 20 : 13) * k,
+              size: (line.loud ? 18 : 12) * small,
               color: 0x1b1d22,
               weight: line.loud ? 800 : 600,
             },
@@ -187,13 +191,14 @@ export function createFightOverlay(renderer: FightRenderer) {
               fill: line.loud ? 0xffd9a0 : 0xfbf7ea,
               edge: 0x1b1d22,
               alpha: 0.97,
-              wrap: 200,
+              wrap: 160 * small,
+              pad: 4,
               tail: true,
             },
           },
         ];
       });
-      if (said.length > 0) hud.add(4, (pen) => pen.plates(said));
+      if (said.length > 0) hud.add(4, (pen) => pen.plates(said, renderer.bars));
     },
   };
 }
