@@ -126,5 +126,27 @@
     },
     "everyone": true,
     "offered": true
+  },
+  {
+    "id": "sit-bench",
+    "name": "Sits down on a bench",
+    "action": "sit-bench",
+    "seconds": {
+      "min": 10,
+      "max": 20
+    },
+    "everyone": true,
+    "offered": true
+  },
+  {
+    "id": "look-over",
+    "name": "Looks something over, hands behind the back",
+    "action": "look-over",
+    "seconds": {
+      "min": 7,
+      "max": 12
+    },
+    "everyone": true,
+    "offered": true
   }
 ]

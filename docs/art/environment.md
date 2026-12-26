@@ -500,6 +500,8 @@ their personality for what they like.
   board offers its notices wherever it stands. An offer has an `idle` (one marked `offered` in `idles.json`, which is never done
   elsewhere), `at` (metres along the front, and before it from the middle of the thing), what it `faces` (`it`, or `away` from it
   for a back against a wall), and whose `interests` or `habits` it suits. Others pass it over more often than not.
+- **What stands all over the town**, such as the guilds' walls, is offered with `inSight`: only where no house hides whoever is
+  there. A place too near a gate, or one nobody can get to, drops out by itself (`town/company.ts`).
 - **Look at each place with somebody at it** before it goes in: goods stand in front of the stalls, and beside a wall a few
   centimetres decide between leaning on it and standing in it.
 - **Not where the view is blocked.** A roof between the camera and somebody reading opens up, but a board behind a stall is

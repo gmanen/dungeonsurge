@@ -2,7 +2,7 @@ import { loadCity, loadContent } from "@dungeonsurge/content";
 import { createRng } from "@dungeonsurge/core";
 import { describe, expect, it } from "vitest";
 import { activityOf } from "../src/scene/idles.ts";
-import { Company, offersOf } from "../src/town/company.ts";
+import { Company } from "../src/town/company.ts";
 import { gatherFolk, peopled, settled } from "../src/town/folk.ts";
 import { clear, gather, walk, type Spot, type Walker } from "../src/town/walk.ts";
 import { Ground, route } from "../src/town/way.ts";
@@ -50,13 +50,30 @@ const MARKET: Spot = [5, -22.5];
 
 describe("the first's company in the city", () => {
   it("each thing to do has its movement, and room before it", () => {
-    const offers = offersOf(settled(city), all, content.idles);
-    expect(new Set(offers.map((o) => o.idle.id)).size).toBe(3);
+    const { offers } = visit(MARKET).company;
+    expect(new Set(offers.map((o) => o.idle.id)).size).toBe(5);
     for (const { idle, at, approach } of offers) {
       expect(activityOf(idle.action), idle.id).not.toBeNull();
-      expect(far(at, approach), `${idle.id} at ${at.join()}`).toBeLessThan(0.75);
-      expect(far(clear(people, all, approach), approach), at.join()).toBeLessThan(0.05);
+      // One steps up to most things, and sits down in the middle of a bench.
+      const near = idle.id === "sit-bench" ? 1.3 : 0.75;
+      expect(far(at, approach), `${idle.id} at ${at.join()}`).toBeLessThan(near);
+      expect(far(clear(settled(city), all, approach), approach), at.join()).toBeLessThan(0.05);
     }
+  });
+
+  it("offers something in every guild's ground, and nothing in a gate", () => {
+    const { offers } = visit(MARKET).company;
+    for (const { id, at } of city.buildings.filter((b) => b.id.endsWith("-board")))
+      expect(
+        offers.filter((o) => o.idle.id === "read-notices" && far(o.at, at) < 2).length,
+        id,
+      ).toBe(2);
+    for (const { model, at } of city.background)
+      if (model.endsWith("-gate"))
+        expect(
+          offers.every((o) => far(o.at, at) > 4),
+          `${model} at ${at.join()}`,
+        ).toBe(true);
   });
 
   it("does something else before long while the first stands about", () => {
@@ -122,6 +139,24 @@ describe("the first's company in the city", () => {
     }
   });
 
+  it("rests where it is seen, not behind the forges", () => {
+    // The forges stand between this place and the camera, a few steps on.
+    const forges = city.buildings.find((b) => b.id === "smiths-forges")!;
+    let rested = 0;
+    for (let seed = 1; seed <= 4; seed++) {
+      const { company, go } = visit([-67, -21], seed);
+      go(null, 60, () => {
+        for (const { at, doing } of company.walkers) {
+          if (doing !== "sit" && doing !== "stretch" && doing !== "scan") continue;
+          rested++;
+          const hidden = Math.abs(at[0] - forges.at[0]) < 4 && at[1] > forges.at[1];
+          expect(hidden && at[1] < forges.at[1] + 6, at.join()).toBe(false);
+        }
+      });
+    }
+    expect(rested).toBeGreaterThan(0);
+  });
+
   it("keeps up with a first who does not stop, and comes to rest beside them", () => {
     const from = city.start;
     for (const [i, to] of (
@@ -141,7 +176,9 @@ describe("the first's company in the city", () => {
       go(clear(city, all, to), 60, () => (worst = (t += STEP) > 4 ? Math.max(worst, behind()) : 0));
       expect(worst, to.join()).toBeLessThan(13);
       go(null, 4);
-      expect(behind(), to.join()).toBeLessThan(8);
+      // As far off as the rules let anybody roam: one may be looking at something there already.
+      const roams = content.rules.run.explore.roam.radius * Math.sqrt(3) * 1.25;
+      expect(behind(), to.join()).toBeLessThan(roams + 0.2);
     }
   });
 
