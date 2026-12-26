@@ -129,9 +129,9 @@ describe("elites (D14)", () => {
 });
 
 describe("the encounters in the data", () => {
-  it("are fights in two tiers of difficulty", () => {
+  it("are fights for newcomers and in two tiers of difficulty above", () => {
     const tiers = new Set(content.encounters.map((e) => e.recommendedLevel));
-    expect(tiers.size).toBe(2);
+    expect(tiers.size).toBe(3);
   });
 
   it("include at least one named elite with an extra skill", () => {

@@ -27,7 +27,39 @@ const NOTICES = 0.7;
 /** Chance a tick to use a skill whose moment it is. */
 const USES = 0.06;
 
-export function autoInput(content: Content, s: CombatState, rng: Rng): CombatInput {
+/** Whose hands it plays with. */
+export interface Hands {
+  /** Share of the blows on their way it notices (default 0.7). With 0 it never dodges, and only walks away from what is long announced. */
+  notices?: number;
+  /** Share of the time it does nothing at all: looks for a button, or at the wrong thing (default 0). */
+  idles?: number;
+  /** How far off it walks from where it means to go, in degrees to either side (default 0). */
+  strays?: number;
+}
+
+/** Seconds somebody clumsy stands still, or walks the same wrong way, before they think again. */
+const SPELL = 1.1;
+/** Between 0 and 1, another each spell: the fight's own dice stay as they are. */
+const luck = (time: number, salt: number): number => {
+  const n = Math.sin((Math.floor(time / SPELL) + 1) * 12.9898 + salt * 78.233) * 43758.5453;
+  return n - Math.floor(n);
+};
+
+export function autoInput(
+  content: Content,
+  s: CombatState,
+  rng: Rng,
+  hands: Hands = {},
+): CombatInput {
+  if (luck(s.time, 1) < (hands.idles ?? 0)) return {};
+  const input = playedWell(content, s, rng, hands.notices ?? NOTICES);
+  const off = ((hands.strays ?? 0) * Math.PI) / 180;
+  if (!input.move || off === 0) return input;
+  const way = angleTo({ x: 0, y: 0 }, input.move) + off * (2 * luck(s.time, 2) - 1);
+  return { ...input, move: scale(fromAngle(way), distance({ x: 0, y: 0 }, input.move)) };
+}
+
+function playedWell(content: Content, s: CombatState, rng: Rng, notices: number): CombatInput {
   const player = leader(s);
   if (!player || player.downed) return {};
   const body = bodyOf(s, player.id);
@@ -38,7 +70,7 @@ export function autoInput(content: Content, s: CombatState, rng: Rng): CombatInp
   const [danger] = dangers(content, s, "players");
   if (danger && danger.move.windup - danger.left > REACTION * 2) {
     const out = wayOut({ s, content }, body.pos, danger);
-    if (out) return { move: go(out), dodge: danger.left < 0.8 };
+    if (out) return { move: go(out), dodge: notices > 0 && danger.left < 0.8 };
   }
   for (const foe of foes) {
     const other = bodyOf(s, foe.id);
@@ -48,7 +80,7 @@ export function autoInput(content: Content, s: CombatState, rng: Rng): CombatInp
     // Notices a blow once, as it is about to land.
     if (left > 0.25 || left <= 0.25 - content.combat.tickSeconds) continue;
     if (move.windup > REACTION && reaches(content, move, other, body.pos, other.move.at))
-      if (rng.chance(NOTICES)) return { move: sub(body.pos, other.pos), dodge: true };
+      if (rng.chance(notices)) return { move: sub(body.pos, other.pos), dodge: true };
   }
 
   // Goes to an ally in a long spell who has enemies on them, else fights whoever is near.

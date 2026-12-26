@@ -46,6 +46,8 @@ export const checkRegistration: Checker = ({ c, err, ids }) => {
   }
   if (new Set(skills.map((s) => s.skill)).size < skills.length)
     err("registration.skills: lists a skill twice");
+  if (!c.territories.some((t) => t.id === c.registration.territory))
+    err(`registration.territory: unknown territory "${c.registration.territory}"`);
   for (const { item, rarity } of equipment) {
     if (!ids.items.has(item)) err(`registration.equipment: unknown item "${item}"`);
     if (!ids.rarities.has(rarity)) err(`registration.equipment: unknown rarity "${rarity}"`);

@@ -14,7 +14,7 @@ A new character begins at the desk of the adventurers' guild, seen through their
 1. The receptionist explains the guild: it gives every adventurer a rank, F to start with, and pays for quests that are turned in.
 2. She hands over papers to fill in: a name; female or male, hair, eyes and face shape; a first adventurer skill.
 3. She takes the papers back and hands over the **adventurer card**. It is the character's information page in the game from then on.
-4. The character walks out of the guild, and the player takes control.
+4. The character walks out of the guild, and the player takes control. Behind the dungeon's door waits the [first run](06-07-runs.md#the-first-run).
 
 Loading an existing party skips all this: it arrives in the square.
 

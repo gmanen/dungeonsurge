@@ -1,5 +1,6 @@
 /** Time passing in a run: exploring, or the fight in progress. */
 import type { Content } from "@dungeonsurge/content";
+import type { Hands } from "../combat/auto.ts";
 import { createRng } from "../rng.ts";
 import { stepExplore } from "./explore.ts";
 import { stepFight } from "./fight.ts";
@@ -7,8 +8,8 @@ import { addMinutes, draft, round, type Ctx } from "./shared.ts";
 import type { RunInput, RunState, RunStep } from "./types.ts";
 
 export interface StepOptions {
-  /** The leader fights by itself (simulations, tests). */
-  autoLeader?: boolean;
+  /** The leader fights by itself (simulations, tests), if need be with clumsier hands. */
+  autoLeader?: boolean | Hands;
   /** How many `combat.tickSeconds` pass, with the same input held (default 1). */
   ticks?: number;
 }

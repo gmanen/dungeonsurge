@@ -19,6 +19,8 @@ export interface RunHook {
   setPaused(on: boolean): void;
   /** The sentence on the world screen's notice line, "" when none. */
   readonly notice: string;
+  /** The id of the line somebody met here says to the player, null when nobody does. */
+  readonly saying: string | null;
   /** Sends a command as the panels would. */
   send(command: RunCommand): RunResult;
   /** Page coordinates of a world hex, for scripted clicks; null off the world screen. */

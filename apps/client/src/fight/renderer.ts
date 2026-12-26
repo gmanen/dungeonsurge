@@ -169,6 +169,8 @@ export interface FightRenderer {
   headPoint(id: UnitId): Point | null;
   /** Where the health bars and what hangs on them are drawn this frame. */
   readonly bars: readonly PlateRect[];
+  /** Where words and numbers rise this frame, each with all of its way up, so that a bubble moves aside once. */
+  readonly rising: readonly PlateRect[];
   /** Pens for the fight's own drawings on the ground, under the units' rings and over them. */
   readonly pens: { under: GroundPen; over: GroundPen };
   /** The 3D scene itself: the screens build their places there. */
@@ -257,6 +259,7 @@ export async function createFightRenderer(content: Content): Promise<FightRender
   let labels = new Map<UnitId, UnitLabel>();
   const tokens = new Map<UnitId, Token>();
   const bars: PlateRect[] = [];
+  const rising: PlateRect[] = [];
   let anims: Anim[] = [];
   /** Floating texts over each unit, so that they stack instead of overlapping: by how many places each has to move up, and has. */
   const stacks = new Map<string, Array<{ up: number; shown: number; start: number }>>();
@@ -504,15 +507,20 @@ export async function createFightRenderer(content: Content): Promise<FightRender
       const above = beside ? 0 : token.head + 16 * k;
       own.shown += (own.up - own.shown) * 0.35;
       if (t >= 1) pile.splice(pile.indexOf(own), 1);
-      const rise = (word ? WORD_RISE : 14) * (1 - (1 - t) * (1 - t));
+      const whole = word ? WORD_RISE : 14;
+      const rise = whole * (1 - (1 - t) * (1 - t));
       let y = p.y - above - (own.shown * 19 + rise) * k;
+      const wide = 4.6 * scale * k * text.length;
       if (!beside) {
         // Over somebody who stands close by there may be another one: this one goes above it.
-        const wide = 4.6 * scale * k * text.length;
         for (const w of [...words].sort((a, b) => b.y - a.y))
           if (Math.abs(w.x - x) < w.wide + wide && Math.abs(w.y - y) < 17 * k) y = w.y - 17 * k;
         words.push({ x, y, wide });
       }
+      const high = 8 * scale * k;
+      // Nearly gone, it needs no room any more.
+      if (t < 0.85)
+        rising.push({ x, bottom: y + rise * k + high, w: wide * 2, h: whole * k + high * 2 });
       const alpha = t < 0.65 ? 1 : 1 - (t - 0.65) / 0.35;
       hud.add(LEVEL.floaters, (pen) =>
         pen.text(text, { x, y }, { size: 15 * scale * k, color, weight: 800, halo: 4, alpha }),
@@ -668,6 +676,7 @@ export async function createFightRenderer(content: Content): Promise<FightRender
     const time = performance.now();
     const running = anims;
     words = [];
+    rising.length = 0;
     anims = [];
     for (const anim of running) {
       const t = Math.min(1, (time - anim.start) / anim.duration);
@@ -738,6 +747,7 @@ export async function createFightRenderer(content: Content): Promise<FightRender
       return { x: rect.left + p.x, y: rect.top + p.y };
     },
     bars,
+    rising,
     headPoint(id) {
       const token = tokens.get(id);
       if (!token?.figure) return null;

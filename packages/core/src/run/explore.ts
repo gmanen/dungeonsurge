@@ -11,6 +11,7 @@ import { walkSpeed } from "../combat/formulas.ts";
 import { isOpen, nextStep, walkSteps, type WalkGrid } from "../grid.ts";
 import { hexDistance, hexEquals, hexFromKey, hexKey, hexNeighbors, type Hex } from "../hex.ts";
 import { notices, startFight } from "./fight.ts";
+import { isBarred } from "./meeting.ts";
 import { walkGrid } from "./paths.ts";
 import { memberName, propName, roomAt, type Ctx } from "./shared.ts";
 import { seen, sightKey, updateSight } from "./sight.ts";
@@ -25,10 +26,22 @@ export function stepExplore(ctx: Ctx, input: RunInput, dt: number): void {
   const { content } = ctx;
   const before = sightKey(ctx.s);
   const grid = walkGrid(content, ctx.s.map);
+  const from = ctx.s.party[0] as RunMember;
   walkLeader(ctx, grid, input, dt);
+  holdBack(ctx, from);
   follow(ctx, grid, dt);
   if (sightKey(ctx.s) !== before) updateSight(ctx);
   detect(ctx);
+}
+
+/** People who wait to be spoken to stand in the way: the leader stays on their side. */
+function holdBack(ctx: Ctx, from: RunMember): void {
+  const { s } = ctx;
+  const leader = s.party[0] as RunMember;
+  if (!s.meeting || !isBarred(s, worldToHex(leader.pos))) return;
+  s.party[0] = from;
+  s.goal = null;
+  ctx.events.push({ type: "heldBack", room: s.meeting.room });
 }
 
 // ---------------------------------------------------------------------------
@@ -230,10 +243,14 @@ export function idleOf(state: RunState, i: number): string | null {
   return i === 0 || state.time < roam.restUntil ? roam.idle : null;
 }
 
+/** Whoever was met beside their dead has no eyes for urns and no mind to stretch, this run. */
+const mourns = (s: RunState): boolean => s.meeting !== null;
+
 /** Something for companion `i` to do where it stands, not the same twice in a row; null: nothing this time. */
 function pickIdle(ctx: Ctx, i: number): string | null {
   const s = ctx.s;
   const { idleChance, habitWeight } = ctx.content.rules.run.explore.roam;
+  if (mourns(s)) return null;
   if (ctx.rng.next() >= idleChance) return null;
   const habits = (s.party[i] as RunMember).build.personality?.habits ?? [];
   const choices = ctx.content.idles
@@ -317,7 +334,7 @@ function pickSpot(
   const warming = ctx.content.idles.find((d) => d.warmth);
   const fire = fires.find((p) => !(s.touched[p.id] ?? []).includes(i));
   const warm = fire && besideOf(fire);
-  if (warming && warm && ctx.rng.next() < idleChance)
+  if (warming && warm && !mourns(s) && ctx.rng.next() < idleChance)
     return { to: warm, prop: fire.id, idle: warming.id };
 
   const roomHexes = s.map.rooms[room]?.hexes ?? [];
@@ -332,6 +349,7 @@ function pickSpot(
 /** A prop in sight that companion `i` likes and has not toyed with, when its time has come. */
 function likedProp(ctx: Ctx, i: number): PlacedProp | null {
   const s = ctx.s;
+  if (mourns(s)) return null;
   const member = s.party[i] as RunMember;
   const likes = member.build.personality?.interests ?? [];
   if (likes.length === 0 || s.time < (s.ambientAt[i] ?? 0)) return null;

@@ -299,7 +299,9 @@ function stepping(m: Motion, run: number): { L: Leg; R: Leg; lift: number } {
     const heel = 0.07 * short * (stands ? Math.max(0, (u - 0.65) / 0.35) ** 2 : 1 - u);
     const up = heel + (stands ? 0 : lerp(0.1, 0.34, run) * short * Math.sin(Math.PI * u ** 0.8));
     const deep = long + lift - up;
-    const far = Math.min(long * 0.999, Math.hypot(ahead, deep));
+    // Short legs cannot lift a foot as high as a fast step asks: the knee bends only so far.
+    const least = Math.max(long * 0.35, Math.abs(thigh - shin) * 1.02);
+    const far = Math.min(long * 0.999, Math.max(least, Math.hypot(ahead, deep)));
     const knee = Math.PI - Math.acos((thigh ** 2 + shin ** 2 - far ** 2) / (2 * thigh * shin));
     const hip =
       -Math.atan2(ahead, deep) -

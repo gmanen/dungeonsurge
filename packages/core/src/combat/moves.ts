@@ -28,6 +28,7 @@ import { layGround, onGround } from "./ground.ts";
 import { behindShield, reaches } from "./reach.ts";
 import { hasStatusFlag, statusFactor, statusRules } from "./statuses.ts";
 import { linesOf, say } from "./talk.ts";
+import { noteBlow } from "./turns.ts";
 import type { MoveState, Unit } from "./types.ts";
 
 export function startMove(
@@ -177,6 +178,8 @@ function land(ctx: Ctx, unit: Unit, state: MoveState, move: Move): void {
   const { s } = ctx;
   const body = bodyOf(s, unit.id);
   const { at } = state;
+  const meant = s.units[state.target ?? ""];
+  if (unit.team === "monsters" && meant) noteBlow(ctx, meant, move);
 
   if (move.shape.type === "dash") {
     const length = Math.min(
@@ -271,6 +274,7 @@ function strike(
 ): void {
   const { s, content } = ctx;
   const struck = bodyOf(s, target.id);
+  if (unit.team === "monsters") noteBlow(ctx, target, move);
   if (struck.dodge) {
     ctx.out.push({ type: "evaded", unit: target.id, source: unit.id });
     return;

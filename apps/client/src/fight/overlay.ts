@@ -198,7 +198,8 @@ export function createFightOverlay(renderer: FightRenderer) {
           },
         ];
       });
-      if (said.length > 0) hud.add(4, (pen) => pen.plates(said, renderer.bars));
+      if (said.length > 0)
+        hud.add(4, (pen) => pen.plates(said, [...renderer.bars, ...renderer.rising]));
     },
   };
 }
