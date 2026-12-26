@@ -14,7 +14,8 @@ import type { FightChoice } from "../setup/model.ts";
 import { createCard, partyOf } from "./cards.ts";
 import { endScreen } from "./end.ts";
 import { encounterFight, startFight, type Fight } from "./fight.ts";
-import { isPauseKey } from "./input.ts";
+import { byTouch, isPauseKey } from "./input.ts";
+import { createStick } from "./stick.ts";
 import { createPausePanel } from "./pause.ts";
 import { buildSetting, settingOf } from "./place.ts";
 import { monsterLooks, type FightRenderer } from "./renderer.ts";
@@ -64,7 +65,8 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
       .filter((u) => u.team === "players")
       .map((u) => [u.id, createCard(u.name, u.role === "leader")]),
   );
-  const view = createFightView({ content, renderer, mixer, host, fight, party, cards });
+  const stick = byTouch() ? createStick() : null;
+  const view = createFightView({ content, renderer, mixer, host, fight, stick, party, cards });
   const clock = h("span", { class: "fight-clock" }, "0:00");
   const pause = createPausePanel({
     mixer,
@@ -120,6 +122,7 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
     ),
     view.opening,
     view.bar,
+    stick?.element,
     pause,
     feedback.element,
   );

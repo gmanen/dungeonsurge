@@ -926,13 +926,6 @@
   }
 }
 
-/* Fingers press the slots themselves: no keys to name. */
-@media (pointer: coarse) {
-  .skill-slots kbd {
-    display: none;
-  }
-}
-
 /* A phone held upright: narrow, with height to spare. */
 @media (max-width: 600px) {
   .play {
@@ -976,45 +969,6 @@
     justify-content: center;
   }
 
-  /* Every skill and the dodge in one row, as wide as the screen. */
-  .fight-bar {
-    bottom: 12px;
-    width: calc(100% - 12px);
-  }
-
-  .fight-notice {
-    height: auto;
-    white-space: normal;
-  }
-
-  .skill-slots {
-    gap: 2px;
-    align-items: flex-start;
-  }
-
-  .play .skill-slot {
-    flex: 0 1 84px;
-    min-width: 0;
-  }
-
-  .slot-face {
-    width: 54px;
-    height: 54px;
-  }
-
-  .slot-name {
-    font-size: 12.5px;
-    white-space: normal;
-  }
-
-  .cd-seconds {
-    line-height: 54px;
-  }
-
-  .is-fighting .world-bottom {
-    bottom: 112px;
-  }
-
   /* One under the other, and what the party carries before what it wears. */
   .things-columns {
     grid-template-columns: minmax(0, 1fr);
@@ -1040,5 +994,121 @@
   .pause-panel .panel {
     min-width: 0;
     max-width: calc(100% - 16px);
+  }
+}
+
+/*
+ * Fingers: a stick for the left thumb, the skills in two rows for the right one with the dodge in
+ * the corner, and no keys to name.
+ */
+.stick {
+  position: absolute;
+  bottom: 14px;
+  left: 14px;
+  z-index: 4;
+  box-sizing: border-box;
+  width: 124px;
+  height: 124px;
+  border: 2px solid rgb(230 212 174 / 34%);
+  border-radius: 50%;
+  background: radial-gradient(rgb(14 9 7 / 20%) 40%, rgb(14 9 7 / 58%));
+  box-shadow: 0 0 0 2px rgb(13 9 8 / 55%);
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+
+.stick-knob {
+  position: absolute;
+  inset: 29%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #6d5238, #33241a 72%);
+  box-shadow:
+    0 0 0 2px #0d0908,
+    0 0 0 4px rgb(230 212 174 / 45%);
+}
+
+.stick.is-held {
+  border-color: rgb(230 212 174 / 70%);
+}
+
+@media (pointer: coarse) {
+  .skill-slots kbd {
+    display: none;
+  }
+
+  .fight-bar {
+    right: 10px;
+    bottom: 8px;
+    left: auto;
+    transform: none;
+  }
+
+  .fight-notice {
+    position: absolute;
+    right: 0;
+    bottom: 100%;
+    height: auto;
+    margin-bottom: 6px;
+  }
+
+  .skill-slots {
+    display: grid;
+    grid-template-columns: repeat(3, 72px);
+    gap: 4px;
+    touch-action: none;
+  }
+
+  .play .skill-slot {
+    width: auto;
+    -webkit-touch-callout: none;
+  }
+
+  .slot-face {
+    width: 56px;
+    height: 56px;
+  }
+
+  .slot-name {
+    margin-top: 1px;
+    font-size: 11.5px;
+  }
+
+  .cd-seconds {
+    font-size: 23px;
+    line-height: 55px;
+  }
+
+  .dodge-slot {
+    grid-area: 2 / 3;
+  }
+
+  /* What is said stands above both thumbs. */
+  .world-bottom,
+  .is-fighting .world-bottom,
+  .fight-opening {
+    bottom: 168px;
+  }
+
+  .world-offers {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+}
+
+/* Held sideways there is room for words between the thumbs. */
+@media (pointer: coarse) and (min-width: 601px) {
+  .world-bottom,
+  .is-fighting .world-bottom,
+  .fight-opening {
+    bottom: 12px;
+  }
+
+  .world-bottom {
+    max-width: calc(100% - 2 * 250px);
+  }
+
+  .run-line,
+  .world-hint {
+    padding-inline: 14px;
   }
 }
