@@ -496,6 +496,11 @@ It is a fixed plan, not a generated one.
   look like columns; the rock is a little cooler than the temple.
 - **A tree is one crown** (`crown` in `tools/props/town.py`): its lumps take light and shade as a whole, and sprays of
   drawn leaves break its outline, only on the side the camera sees. Crowns of separate round lumps looked like toys.
+- **Bushes and poplars seen from afar are small crowns too** (`bush`, `poplar` in `tools/props/city.py`); a poplar's
+  leaves point up.
+- **The sunlit ground must not lead** (`dsVeiled` in `scene/daylight.ts`): it is the largest bright patch of the day, so
+  its sun is calmer and less gold than on the walls, and wide soft patches of cloud lie on it. Not more than that: a
+  first try with greyer light looked overcast.
 - **In the evening pale roofs are held back** (`dsHush` in `scene/daylight.ts`), or the slates would outshine the lamps.
 - **The cliff** is one front (`cliff`) and two stretches of rock 28 wide (`cliff-a`, `cliff-b`), set side by side.
   The temple is painted much bluer and lighter than it should look: the gold of the sun takes that away.

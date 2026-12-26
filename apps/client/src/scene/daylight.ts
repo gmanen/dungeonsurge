@@ -236,6 +236,11 @@ const TONES = /* glsl */ `
   }
   // On the ground lamplight takes the place of the violet shade: added to it, it would come out pink, and red on the floor warns of a blow.
   float dsFloor = smoothstep(0.9, 0.97, dsUp) * (1.0 - smoothstep(0.35, 0.9, abs(vWorld.y)));
+  // The open ground would be the largest bright patch of the day: its sun is a little calmer and less gold, and thin clouds pass over it in wide, soft patches.
+  float dsCloud = sin(vWorld.x * 0.115 + sin(vWorld.z * 0.083) * 1.7 + 0.8) + sin(vWorld.z * 0.137 + sin(vWorld.x * 0.071 + 2.0) * 1.9) + 0.35 * sin((vWorld.x + vWorld.z) * 0.31) + dsBrush * 2.0;
+  vec3 dsVeiled = dsLight * vec3(0.93, 0.925, 0.96);
+  dsVeiled = mix(dsVeiled, mix(uSky, uSun * 0.86, 0.3), 0.6 * smoothstep(0.25, 0.95, dsCloud));
+  dsLight = mix(dsLight, dsVeiled, dsFloor * dsSunny * (1.0 - dsDusk));
   // Walls likewise, but there some of the fire's own orange stays. Leaves (without ink) keep their green.
   dsFloor = max(dsFloor, 0.7 * step(0.01, uInk));
   dsLight = mix(dsLight, vec3(1.0, 0.65, 0.32) * max(mix(0.85, 1.16, smoothstep(0.2, 1.5, dsFire.r)), dsLight.r), dsFloor * 0.86 * (1.0 - exp(-1.15 * dsFire.r)));

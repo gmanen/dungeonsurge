@@ -17,7 +17,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from shapes import Piece, linear, noise, rope, unit  # noqa: E402
 from seen import seen  # noqa: E402
-from town import COPPER, GREENS, PALE, RED, RUST, SLATE, STEPS, TIMBER, boxed, courses, cuts, flat, hewn, lathe, leaves, log, main, pick, rampart, ridge_caps, right_way, roof, wall_top  # noqa: E402
+from town import COPPER, GREENS, PALE, RED, RUST, SLATE, STEPS, TIMBER, boxed, courses, crown, cuts, flat, hewn, lathe, leaves, log, main, pick, rampart, ridge_caps, right_way, roof, wall_top  # noqa: E402
 
 # Bluer than it should look: the gold of the sun takes that out of it, and what is left is a pale grey.
 ROCK = ["#c3c7ee", "#cfd2f5", "#b7bbe6", "#d8d9f6", "#c4c6ea"]
@@ -202,18 +202,20 @@ def turf(edge, seed, blades=True):
 
 
 def bush(at, size, seed):
-    """Seen from afar only: few large leaves."""
-    q = leaves((0, 0, 0), 0.55, 26, GREENS, seed)
-    return q.put(at, scale=size / 0.55)
+    """Seen from afar only: three masses, a large one and what grew beside it."""
+    r = np.random.default_rng(seed)
+    x, y, z = at
+    s = 1 if r.random() < 0.5 else -1
+    lobes = [(x, y + 0.1 * size, z, 0.78 * size), (x + 0.72 * s * size, y - 0.14 * size, z + 0.12 * size, 0.52 * size), (x - 0.62 * s * size, y - 0.2 * size, z + 0.2 * size, 0.42 * size)]
+    return crown(lobes, [["#4f7d3c", "#86b254"], ["#557f3a", "#93b552"], ["#4a7844", "#7dab58"]][seed % 3], seed, 44, 0.42 * size, fine=(5, 8))
 
 
 def poplar(at, high, seed):
+    """Slender, its leaves reaching up."""
+    r = np.random.default_rng(seed)
     x, y, z = at
-    out = [log((x, y - 0.3, z), (x, y + high * 0.3, z), 0.3, 0.3, "#8a6248", seed)]
-    for i, (t, w) in enumerate(((0.3, 0.8), (0.52, 1.0), (0.74, 0.8), (0.93, 0.5))):
-        q = leaves((0, 0, 0), 0.55, 30, ["#5f8f4a", "#6d9d52", "#558244"], seed + i, squash=1.6)
-        out.append(q.put((x, y + high * t, z), scale=w * high * 0.14 / 0.55))
-    return out
+    lobes = [(x + r.normal() * 0.05, y + high * t, z + r.normal() * 0.05, w * high * 0.14) for t, w in ((0.24, 0.72), (0.38, 0.98), (0.53, 1.0), (0.68, 0.86), (0.82, 0.62), (0.94, 0.36))]
+    return [log((x, y - 0.3, z), (x, y + high * 0.3, z), 0.3, 0.3, "#8a6248", seed), crown(lobes, ["#456f3c", "#7ba650"], seed, 130, 0.07 * high, hang=1.1, fine=(5, 8))]
 
 
 def face_of(x0, x1, seed, leave=None):

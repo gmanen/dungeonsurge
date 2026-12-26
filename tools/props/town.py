@@ -1861,9 +1861,9 @@ def planter(seed=12400):
     return out + [leaves((x, 0.78, z), 0.36, 90, GREENS, seed + i, FLOWERS[i % 2 :: 2]) for i, (x, z) in enumerate(((-0.55, 0.05), (0.02, -0.05), (0.56, 0.06)))]
 
 
-def crown(lobes, colors, seed, blades=330, long=0.56):
+def crown(lobes, colors, seed, blades=330, long=0.56, hang=-0.6, fine=(6, 11)):
     """What a tree carries: a few masses of leaves that take light and shade as one, its outline broken by drawn leaves.
-    `lobes`: (x, y, z, size) each."""
+    `lobes`: (x, y, z, size) each. `hang`: whether the leaves point down or, above 0, up. `fine`: rows and columns of a lobe."""
     r = np.random.default_rng(seed)
     at = np.array([q[:3] for q in lobes], float)
     size = np.array([q[3] for q in lobes])
@@ -1875,7 +1875,7 @@ def crown(lobes, colors, seed, blades=330, long=0.56):
     # Of its own mass a little, of the whole crown the most: that keeps the shade in one piece.
     turned = lambda p, own: unit(0.62 * unit((p - mid) * [1, 1.15, 1]) + 0.38 * own + [0, 0.1, 0])
     P, N, T, C = [], [], [], []
-    rows, cols = 6, 11
+    rows, cols = fine
     for i, (m, big) in enumerate(zip(at, size)):
         lat, lon = np.meshgrid(np.linspace(0, math.pi, rows + 1), np.arange(cols) * 2 * math.pi / cols, indexing="ij")
         d = np.stack([np.sin(lat) * np.cos(lon), np.cos(lat), np.sin(lat) * np.sin(lon)], -1).reshape(-1, 3)
@@ -1904,7 +1904,7 @@ def crown(lobes, colors, seed, blades=330, long=0.56):
         if any((((root - at[k]) / wide) ** 2).sum() < (size[k] * 0.94) ** 2 for k in range(len(at)) if k != i):
             continue
         done += 1
-        along = unit((np.array([0, -0.6, 0]) + r.normal(size=3) * 0.5)[None])[0]
+        along = unit((np.array([0, hang, 0]) + r.normal(size=3) * 0.5)[None])[0]
         along = unit((along - d * (along @ d) + d * 0.6)[None])[0]
         side = unit(np.cross(d, along)[None])[0]
         n = turned(root[None], d[None])[0]
