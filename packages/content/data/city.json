@@ -4122,9 +4122,29 @@
       "turn": 0
     },
     {
-      "model": "far-roofs-a",
-      "at": [-37.32, -106.66],
-      "turn": 4.92
+      "model": "house-steep",
+      "at": [-35.3, -99.86],
+      "turn": -17
+    },
+    {
+      "model": "house-low-b",
+      "at": [-47.17, -101.89],
+      "turn": -22
+    },
+    {
+      "model": "house-broad",
+      "at": [-35.52, -108.91],
+      "turn": -23
+    },
+    {
+      "model": "house-tall",
+      "at": [-42.48, -109.71],
+      "turn": -18
+    },
+    {
+      "model": "house-steep-b",
+      "at": [-49.49, -109.92],
+      "turn": -24
     },
     {
       "model": "far-roofs-b",
@@ -4552,12 +4572,12 @@
       "turn": -24
     },
     {
-      "model": "house-broad",
+      "model": "house-broad-b",
       "at": [-109.03, -32.58],
       "turn": -18
     },
     {
-      "model": "house-steep",
+      "model": "house-steep-b",
       "at": [-117.31, -36.15],
       "turn": -26
     },
@@ -4582,7 +4602,7 @@
       "turn": -18
     },
     {
-      "model": "house-broad",
+      "model": "house-broad-b",
       "at": [-113.96, -57.66],
       "turn": -24
     },
@@ -4592,12 +4612,12 @@
       "turn": -20
     },
     {
-      "model": "house-tall",
+      "model": "house-tall-b",
       "at": [-96.57, -61.22],
       "turn": -16
     },
     {
-      "model": "house-low",
+      "model": "house-low-b",
       "at": [-106.09, -64.3],
       "turn": -24
     },
@@ -4622,7 +4642,7 @@
       "turn": 26
     },
     {
-      "model": "house-low",
+      "model": "house-low-b",
       "at": [100.8, -84.89],
       "turn": 20
     },
@@ -4632,17 +4652,17 @@
       "turn": 22
     },
     {
-      "model": "house-low",
+      "model": "house-low-b",
       "at": [67.82, -83.86],
       "turn": 22
     },
     {
-      "model": "house-steep",
+      "model": "house-steep-b",
       "at": [76.01, -90.48],
       "turn": 18
     },
     {
-      "model": "house-broad",
+      "model": "house-broad-b",
       "at": [82.24, -97.71],
       "turn": 24
     },
@@ -4652,7 +4672,7 @@
       "turn": 20
     },
     {
-      "model": "house-tall",
+      "model": "house-tall-b",
       "at": [64.84, -94.17],
       "turn": 16
     },
@@ -4677,7 +4697,7 @@
       "turn": -18
     },
     {
-      "model": "house-steep",
+      "model": "house-steep-b",
       "at": [-87.07, -86.52],
       "turn": -26
     },
@@ -4702,7 +4722,7 @@
       "turn": -18
     },
     {
-      "model": "house-broad",
+      "model": "house-broad-b",
       "at": [-74.11, -104.01],
       "turn": -24
     },
@@ -4712,12 +4732,12 @@
       "turn": -20
     },
     {
-      "model": "house-tall",
+      "model": "house-tall-b",
       "at": [-57.05, -99.09],
       "turn": -16
     },
     {
-      "model": "house-low",
+      "model": "house-low-b",
       "at": [-64.06, -106.24],
       "turn": -24
     },
@@ -4732,12 +4752,12 @@
       "turn": -24
     },
     {
-      "model": "house-broad",
+      "model": "house-broad-b",
       "at": [-26.3, -110.71],
       "turn": -18
     },
     {
-      "model": "house-steep",
+      "model": "house-steep-b",
       "at": [-27.35, -119.66],
       "turn": -26
     },
@@ -4747,7 +4767,7 @@
       "turn": -20
     },
     {
-      "model": "house-broad",
+      "model": "house-broad-b",
       "at": [-30.51, -137.89],
       "turn": -22
     },
@@ -4772,12 +4792,12 @@
       "turn": -20
     },
     {
-      "model": "house-tall",
+      "model": "house-tall-b",
       "at": [4.74, -114.24],
       "turn": -16
     },
     {
-      "model": "house-low",
+      "model": "house-low-b",
       "at": [2.64, -124.03],
       "turn": -24
     },
@@ -4802,7 +4822,7 @@
       "turn": 26
     },
     {
-      "model": "house-low",
+      "model": "house-low-b",
       "at": [49.8, -122.01],
       "turn": 20
     },
@@ -4812,22 +4832,22 @@
       "turn": 22
     },
     {
-      "model": "house-low",
+      "model": "house-low-b",
       "at": [21.08, -105.77],
       "turn": 22
     },
     {
-      "model": "house-steep",
+      "model": "house-steep-b",
       "at": [25.26, -115.44],
       "turn": 18
     },
     {
-      "model": "house-broad",
+      "model": "house-broad-b",
       "at": [27.41, -124.74],
       "turn": 24
     },
     {
-      "model": "house-tall",
+      "model": "house-tall-b",
       "at": [31.62, -133.88],
       "turn": 20
     },
@@ -4847,7 +4867,7 @@
       "turn": 18.46
     },
     {
-      "model": "house-tall",
+      "model": "house-tall-b",
       "at": [102.49, -21.77],
       "turn": 24
     },
@@ -4867,22 +4887,22 @@
       "turn": 20
     },
     {
-      "model": "house-broad",
+      "model": "house-broad-b",
       "at": [137.66, -31.54],
       "turn": 22
     },
     {
-      "model": "house-low",
+      "model": "house-low-b",
       "at": [99.02, -42.74],
       "turn": 22
     },
     {
-      "model": "house-steep",
+      "model": "house-steep-b",
       "at": [109.36, -44.79],
       "turn": 18
     },
     {
-      "model": "house-broad",
+      "model": "house-broad-b",
       "at": [118.23, -48.3],
       "turn": 24
     },
@@ -4892,7 +4912,7 @@
       "turn": 20
     },
     {
-      "model": "house-tall",
+      "model": "house-tall-b",
       "at": [101.18, -53.25],
       "turn": 16
     },
@@ -4907,7 +4927,7 @@
       "turn": 73.85
     },
     {
-      "model": "house-broad",
+      "model": "house-broad-b",
       "at": [109.11, -13.28],
       "turn": 14
     },
@@ -4917,7 +4937,7 @@
       "turn": -14
     },
     {
-      "model": "house-steep",
+      "model": "house-steep-b",
       "at": [118.13, -16.31],
       "turn": 20
     },
@@ -4927,12 +4947,12 @@
       "turn": -20
     },
     {
-      "model": "house-low",
+      "model": "house-low-b",
       "at": [127.95, -18.32],
       "turn": 12
     },
     {
-      "model": "house-low",
+      "model": "house-low-b",
       "at": [-126.06, -28.56],
       "turn": -12
     },
@@ -4942,7 +4962,7 @@
       "turn": 18
     },
     {
-      "model": "house-tall",
+      "model": "house-tall-b",
       "at": [-114.7, -16.23],
       "turn": -18
     },
@@ -4952,12 +4972,12 @@
       "turn": 15
     },
     {
-      "model": "house-broad",
+      "model": "house-broad-b",
       "at": [-124.37, -18.93],
       "turn": -15
     },
     {
-      "model": "house-steep",
+      "model": "house-steep-b",
       "at": [136.71, -20.44],
       "turn": 20
     },
@@ -5137,6 +5157,10 @@
           "faces": "it",
           "interests": ["containers"]
         }
+      ],
+      "lines": [
+        "Cabbages, leeks, and pears with the leaves still on. Everything came in by cart before sunrise.",
+        "A card in the turnips reads: \"Do not squeeze.\" Somebody has."
       ]
     },
     "supplies": {
@@ -5147,6 +5171,10 @@
           "faces": "it",
           "interests": ["containers", "curios"]
         }
+      ],
+      "lines": [
+        "Rope by the arm's length, lamp oil, dry biscuits. All that nobody thinks of until it is dark.",
+        "Three sizes of sack. The largest is called \"hopeful\"."
       ]
     },
     "cloth": {
@@ -5157,6 +5185,10 @@
           "faces": "it",
           "interests": ["shiny"]
         }
+      ],
+      "lines": [
+        "Bolts of wool and linen, folded so that the best colour lies on top.",
+        "A blue that costs twice as much as the others. It is a very good blue."
       ]
     },
     "potions": {
@@ -5167,6 +5199,10 @@
           "faces": "it",
           "interests": ["curios", "shiny"]
         }
+      ],
+      "lines": [
+        "Small bottles, corked and waxed. The labels say when to drink them, and when it is too late.",
+        "One bottle stands apart from the rest, and the seller will not say why."
       ]
     },
     "quest-board": {
@@ -5183,6 +5219,11 @@
           "faces": "it",
           "interests": ["books"]
         }
+      ],
+      "lines": [
+        "\"Found: one glove, left, singed. Ask at the third forge.\"",
+        "\"Whoever borrowed the long tongs: we know. Bring them back and we say no more.\"",
+        "\"Apprentices wanted. Strong arms, patient ears.\""
       ]
     },
     "cliff": {
@@ -5225,6 +5266,10 @@
           "faces": "it",
           "interests": ["books"]
         }
+      ],
+      "lines": [
+        "\"Old rings cleaned while you wait. Bring patience, not vinegar.\"",
+        "\"Lost between here and the well: a very small green stone. Please look down.\""
       ]
     },
     "leather-board": {
@@ -5241,6 +5286,10 @@
           "faces": "it",
           "interests": ["books"]
         }
+      ],
+      "lines": [
+        "\"Boots resoled by the evening bell, if they come before noon.\"",
+        "\"The smell is normal. Please stop asking.\""
       ]
     },
     "alchemists-board": {
@@ -5257,6 +5306,10 @@
           "faces": "it",
           "interests": ["books"]
         }
+      ],
+      "lines": [
+        "\"Empty bottles bought. Clean ones only. We can tell.\"",
+        "\"The blue smoke on Tuesday was intended.\""
       ]
     },
     "tailors-board": {
@@ -5273,6 +5326,10 @@
           "faces": "it",
           "interests": ["books"]
         }
+      ],
+      "lines": [
+        "\"Cloaks mended, linings a speciality. Pockets cost extra.\"",
+        "\"Found in a coat: half a letter and a biscuit. We kept the letter for you.\""
       ]
     },
     "adventurers-board": {
@@ -5289,6 +5346,11 @@
           "faces": "it",
           "interests": ["books"]
         }
+      ],
+      "lines": [
+        "\"New here? Sign your name inside. Then read the other notices.\"",
+        "\"Beds in the lodging are for members. So is the last pie.\"",
+        "\"Seeking a fourth for our party. Must not hum.\""
       ]
     },
     "great-anvil": {
@@ -5299,6 +5361,10 @@
           "faces": "it",
           "interests": ["stones"]
         }
+      ],
+      "lines": [
+        "It took twelve oxen to bring it here. The names of the masters are cut round its foot.",
+        "The dents on its face are older than the street."
       ]
     },
     "great-stone": {
@@ -5309,6 +5375,10 @@
           "faces": "it",
           "interests": ["shiny", "stones"]
         }
+      ],
+      "lines": [
+        "It catches the light long after the sun has left the yard.",
+        "Nobody has ever been allowed to cut it. Many have asked."
       ]
     },
     "great-hide": {
@@ -5319,6 +5389,10 @@
           "faces": "it",
           "interests": ["curios"]
         }
+      ],
+      "lines": [
+        "One single hide. Nobody here agrees on what wore it first.",
+        "Somebody has stitched a tiny patch in the corner, very neatly."
       ]
     },
     "great-cauldron": {
@@ -5329,6 +5403,10 @@
           "faces": "it",
           "interests": ["curios"]
         }
+      ],
+      "lines": [
+        "Big enough to bathe in. A sign says not to.",
+        "It has not been empty for as long as anybody remembers."
       ]
     },
     "great-spool": {
@@ -5339,6 +5417,10 @@
           "faces": "it",
           "interests": ["shiny"]
         }
+      ],
+      "lines": [
+        "Enough thread, they say, to go once round the city wall.",
+        "Somebody has tied a knot in the loose end, so that it never runs out."
       ]
     },
     "great-compass": {
@@ -5349,6 +5431,10 @@
           "faces": "it",
           "interests": ["curios", "books"]
         }
+      ],
+      "lines": [
+        "The needle trembles a little, and settles.",
+        "Worn smooth where hands have touched it for luck before setting out."
       ]
     },
     "herb-beds": {
@@ -5359,6 +5445,10 @@
           "faces": "it",
           "interests": ["books"]
         }
+      ],
+      "lines": [
+        "Sage, thyme, and something with hairs on its leaves that is better left alone.",
+        "Each row has its little sign. Two of them have been swapped."
       ]
     },
     "arms-rack": {
@@ -5369,6 +5459,10 @@
           "faces": "it",
           "interests": ["shiny"]
         }
+      ],
+      "lines": [
+        "Practice blades, dull and heavy. Each has its number burnt into the grip.",
+        "Number seven is missing. Number seven is always missing."
       ]
     },
     "ore": {
@@ -5379,6 +5473,10 @@
           "faces": "it",
           "interests": ["stones"]
         }
+      ],
+      "lines": [
+        "Dark lumps with rusty veins. Heavier than they look.",
+        "A good piece rings when you knock on it. This one does."
       ]
     },
     "well": {
@@ -5389,6 +5487,10 @@
           "faces": "it",
           "interests": ["curios"]
         }
+      ],
+      "lines": [
+        "Far down, a small round piece of sky looks back.",
+        "There are coins at the bottom. Quite a lot of wishes, for one well."
       ]
     },
     "bench": {

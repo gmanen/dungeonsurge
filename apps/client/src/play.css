@@ -430,6 +430,26 @@
   pointer-events: auto;
 }
 
+/* What one stands beside in the town can be used. */
+.town-use kbd {
+  margin-left: calc(9 * var(--u));
+  padding: 0 calc(6 * var(--u));
+  border: 1px solid currentcolor;
+  border-radius: calc(4 * var(--u));
+  font: inherit;
+  font-size: 0.8em;
+  opacity: 0.75;
+}
+
+@media (pointer: coarse) {
+  /* For a thumb. */
+  .world-offers .town-use {
+    min-width: 168px;
+    min-height: 56px;
+    font-size: 19px;
+  }
+}
+
 .run-line,
 .world-hint,
 .run-notice,
