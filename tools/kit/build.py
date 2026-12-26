@@ -23,7 +23,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent.parent / "apps/client/public/characters/people.glb"
-ALONE = ("thessaly", "corvin", "maren", "hale", "rhosyn", "brakk", "dorn", "finch", "odo", "quill", "isolde", "elin", "orwen", "pim", "wren", "ilse", "rurik", "tomas", "aldric", "ysolt", "veska", "anselma", "shade")
+ALONE = ("thessaly", "corvin", "maren", "hale", "rhosyn", "brakk", "dorn", "finch", "odo", "quill", "isolde", "elin", "orwen", "pim", "wren", "ilse", "rurik", "tomas", "aldric", "ysolt", "veska", "anselma", "shade", "mirelle")
 MOODY = ALONE  # whose faces show more than one mood
 POINTED = ("rhosyn", "pim")  # whose ears are
 CREATURES = {"goblins": "goblin", "goblin-shieldbearer": "shieldbearer", "goblin-chief": "chief", "giant-rat": "rat", "cave-spider": "spider", "skeletons": "bones"}  # files of monsters, and the module that makes each
@@ -60,6 +60,9 @@ def make(name):
     if kind == "side":
         look, _, mood = rest.partition(":")
         return Entry(name, faces.side_part(look, {"open": "hurt"}.get(mood, mood) or None), ["eyes", "hair", "skin"], body.JAW, paint=True, face=True)
+    if kind == "talk":
+        look, _, shape = rest.partition(":")
+        return Entry(name, faces.talk_part(look, shape), ["eyes", "hair", "skin"], body.JAW, paint=True, face=True)
     if kind == "iris":
         return Entry(name, faces.iris_part(rest), ["eyes", "hair", "skin"], paint=True, face=True)
     if kind == "face":
@@ -131,7 +134,7 @@ def main(asked):
         if faces.deep(who):
             # A second file with the head for close-ups, which is fetched only where one is shown. Two moods are only in it.
             every = [n for n in every if n.rpartition(":")[2] not in faces.RARE]
-            near = built([f"iris:{who}:close", f"face:{who}:close", *(f"face:{who}:{m}:close" for m in faces.MOODS), f"side:{who}:worried", f"hair:{who}:close"], asked)
+            near = built([f"iris:{who}:close", f"face:{who}:close", *(f"face:{who}:{m}:close" for m in faces.MOODS), f"side:{who}:worried", *(f"talk:{who}:{t}" for t in faces.TALK), f"hair:{who}:close"], asked)
             for e in near:
                 e.springs = []  # the file for play has them
             NEAR.mkdir(exist_ok=True)

@@ -246,10 +246,18 @@ export interface Rig {
   /** Stretches the fingers of each hand (1) or closes them (0), where it has any. */
   open?(right: number, left: number): void;
   /** Follows the bones once they are posed (a model from a file). `shut`: eyes closed; `mood`: what its face shows, if it can. */
-  sync?(seconds: number, shut: boolean, mood: Mood | null): void;
+  sync?(seconds: number, shut: boolean, mood: Mood | null, company?: Company): void;
   /** Instead of `sync`, each frame, for one that will not move again until the next `sync`. */
   keep?(): void;
   dispose(): void;
+}
+
+/** What somebody does who stands before another. Only heads for close-ups show it. */
+export interface Company {
+  /** Words come out of its mouth. */
+  speaks: boolean;
+  /** Its eyes stay on whoever it is with. */
+  attentive: boolean;
 }
 
 export class RigBuilder {

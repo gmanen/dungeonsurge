@@ -27,8 +27,14 @@ export interface TalkBox {
 /** Letters said in a second. */
 const PACE = 55;
 
-/** `go`: on to what follows, with the answer given (its place in the list). */
-export function createTalkBox(go: (reply?: number) => void): TalkBox {
+/**
+ * `go`: on to what follows, with the answer given (its place in the list). `onSpeaks`: whether
+ * the words are still coming.
+ */
+export function createTalkBox(
+  go: (reply?: number) => void,
+  onSpeaks: (speaks: boolean) => void = () => {},
+): TalkBox {
   const who = h("span", { class: "talk-name" });
   const face = h("span", { class: "talk-face", attrs: { "aria-hidden": "true" } });
   const words = h("p", { class: "talk-words" });
@@ -63,6 +69,7 @@ export function createTalkBox(go: (reply?: number) => void): TalkBox {
       seen.textContent = whole.slice(0, told);
       unseen.textContent = whole.slice(told);
       element.classList.toggle("is-said", told >= whole.length);
+      onSpeaks(told < whole.length);
       if (told >= whole.length) window.clearInterval(clock);
     };
     show();

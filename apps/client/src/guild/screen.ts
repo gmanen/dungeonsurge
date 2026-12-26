@@ -46,7 +46,10 @@ export function openGuildScreen(options: GuildScreenOptions): GuildScreen {
   let closed = false;
 
   const host = h("div", { class: "desk-host" });
-  const talking = createTalkBox((reply) => go(reply));
+  const talking = createTalkBox(
+    (reply) => go(reply),
+    (speaks) => (desk.speaks = speaks),
+  );
   const box = talking.element;
   const table = h("div", { class: "desk-table" });
   const skip = h(
@@ -97,6 +100,7 @@ export function openGuildScreen(options: GuildScreenOptions): GuildScreen {
     at = next;
     const line = talk[at]!;
     desk.mood = line.mood ?? null;
+    desk.offers = line.does === "card";
     if (line.does === "papers") desk.papers = true;
     if (line.does === "taken") {
       desk.papers = false;

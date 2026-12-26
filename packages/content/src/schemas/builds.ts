@@ -3,7 +3,15 @@ import { Color, Id, PositiveInt } from "./common.ts";
 import { ItemInstanceSchema } from "./gear.ts";
 
 /** The ways to stand at rest; what each looks like is in the client's `scene/stances.ts`. */
-export const StanceSchema = z.enum(["relaxed", "proud", "stern", "wary", "weary", "shy"]);
+export const StanceSchema = z.enum([
+  "relaxed",
+  "proud",
+  "stern",
+  "wary",
+  "weary",
+  "shy",
+  "serving",
+]);
 export type StanceId = z.infer<typeof StanceSchema>;
 
 /**
