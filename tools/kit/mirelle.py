@@ -13,8 +13,8 @@ import planes
 import relief
 from body import CHIN, hand, on_torso, ring, sleeve, torso, trunk
 from drawn import tone, under, wedge
-from locks import Locks
-from mesh import curve, smooth, spline, unit
+from locks import SHOWS, Locks
+from mesh import TAU, curve, smooth, spline, unit
 from outfits import D, Suit, lined, stitches, weave
 from planes import U
 
@@ -211,7 +211,8 @@ def outfit():
 
 def on_back(a, y, off):
     """Where hair lies on her shoulders and back."""
-    return torso(a * D, y, 0.030 + off)
+    # Clear of the shoulders, or it would go through them when she turns her head.
+    return torso(a * D, y, 0.030 + off + 0.020 * smooth(1.29, 1.36, y))
 
 
 def hair():
@@ -230,7 +231,7 @@ def hair():
         """One lock from the crown to the small of her back."""
         h.base = base
         head = [at(a * 0.94 if a < 180 else 360 - (360 - a) * 0.94, start, 1.6 + 0.3 * off), at(a, 34, 3.6 + off), at(a, 25, 4.8 + off), at(a, 15, 7.2 + off), at(a, 7, 12.0 + off)]
-        mid = 180 + (a - 180) * 0.86
+        mid = 180 + (a - 180) * 0.92
         down = np.linspace(1.385, end, 6)
         low = [on_back(mid + sway * math.sin(1.5 * i + 0.8), y, 0.010 + 0.0035 * off) for i, y in enumerate(down)]
         way = np.stack([*head, *low])
@@ -241,14 +242,14 @@ def hair():
         h.blade(way, wide, raw=True, up=spline(up, 40), weights=rear[near], n=44, root=0.62, belly=0.62, tip=0.03, thick=0.30, cup=0.22, fine=2.0, straight=(0, 1), sides=9)
 
     # The inside of it, in shade: one quiet surface from the nape to between the shoulder blades, so that nobody looks through.
-    b = np.linspace(112, 248, 21)
-    rows = [at(b, v, o) for v, o in ((14, 4.0), (8, 7.0))] + [on_back(180 + (b - 180) * 0.86, y, 0.004) for y in np.linspace(1.385, 1.16, 7)]
+    b = np.linspace(128, 232, 17)
+    rows = [at(b, v, o) for v, o in ((14, 4.0), (8, 7.0))] + [on_back(180 + (b - 180) * 0.97, y, 0.004) for y in np.linspace(1.385, 1.16, 7)]
     inside = np.stack(rows)
     h.part.sheet(inside, 0.003, h.picture(60, 60, base=150), rear[180], away=np.stack([inside[:, 0, 0] * 0, inside[..., 1].mean(1), inside[:, 0, 0] * 0], 1))
     # Underneath, darker, then the broad ones that lie on it.
-    for a, end, sway in ((116, 1.13, 3), (138, 1.08, -4), (160, 1.06, 4), (182, 1.05, -4), (204, 1.07, -4), (226, 1.09, 4), (244, 1.13, -3)):
+    for a, end, sway in ((116, 1.13, 3), (138, 1.08, -4), (160, 1.06, 4), (182, 1.05, -4), (204, 1.07, -4), (226, 1.09, 4), (247, 1.13, 2)):
         fall(a, end, 0.042, 1, None, 0.0, sway, 172)
-    for a, end, wide, light, sway in ((126, 1.11, 0.040, None, 4), (150, 1.055, 0.044, (0.20, 0.028), -5), (174, 1.030, 0.046, None, 4), (196, 1.045, 0.046, (0.20, 0.028), 4), (218, 1.075, 0.044, None, -4), (238, 1.110, 0.040, (0.21, 0.028), 4)):
+    for a, end, wide, light, sway in ((126, 1.11, 0.040, None, 4), (150, 1.055, 0.044, (0.20, 0.028), -5), (174, 1.030, 0.046, None, 4), (196, 1.045, 0.046, (0.20, 0.028), 4), (218, 1.075, 0.044, None, -4), (240, 1.110, 0.044, (0.21, 0.028), 3)):
         fall(a, end, wide, 1, light, 1.7, sway, 199)
 
     # Forward over each shoulder and down beside the breast; on her left it is longer.
@@ -273,6 +274,15 @@ def hair():
         for i, (dy, o, wide) in enumerate(((0.0, 7.6, 1.9), (2.6, 8.0, 1.7))):
             h.lock([(48, 38 + 0.4 * dy, 2.0), (64, 34.5 + dy, 5.6), (88, 31.0 + dy, o), (116, 28.0 + dy * 0.8, o + 0.6), (146, 25.4 + dy * 0.5, o + 0.6), (176, 24.0 + dy * 0.2, o)], wide, h.painted(wide, 2, (0.42, 0.045) if i else None, 0.7), m, belly=0.45, root=0.55, tip=2.4, whorl=False)
     ribbon(h)
+
+    # The crown: the roots of all of them close over one small swell.
+    top = float(h.skin(0, 41.6, 0)[0][1])
+    a, e = np.meshgrid(np.linspace(0, TAU, 25), np.linspace(1.57, -0.55, 8))
+    crown = h.picture(240, 100, lines=[([(c, 0.12), (c + 0.02, 0.45), (c + 0.05, 0.85)], 2, 0.75) for c in (0.15, 0.62, 1.10, 1.55)])
+    wide = 10.5 * U * np.cos(e)
+    h.part.grid(np.stack([wide * np.sin(a), top + 0.001 + 3.6 * U * np.sin(e), wide * np.cos(a) - 0.004], -1), crown, "head", (0, 0, SHOWS, 1), away=(0, CHIN + 0.12, 0))
+    h._light(h.part.chunks[-1])
+    h.part.chunks[-1][5] = 0.0  # no line round it: the locks rise out of it
 
     # The fringe: from a parting over her left eye, long to her right, soft ends beside the eyes.
     for path, wide, lines, light in [
