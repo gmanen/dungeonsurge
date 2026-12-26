@@ -44,7 +44,7 @@ import { createFigure, type Figure, type FigureState } from "./figure.ts";
 import { coverPage } from "./cover.ts";
 import { createFlames } from "./flames.ts";
 import { grainShown } from "./grain.ts";
-import { thrift } from "./models/joined.ts";
+import { fromAfar, thrift } from "./models/joined.ts";
 import type { Hue } from "./models/scenery.ts";
 import { buildTorch } from "./models/gear.ts";
 import { figureMaterials } from "./rig.ts";
@@ -183,7 +183,10 @@ interface Quality {
   least: number;
   /** Whether what is low in a relief hides behind what stands out. */
   deep: boolean;
-  /** Whether figures, and whether their shadows, are drawn with a quarter of their triangles. */
+  /**
+   * Whether figures, and whether their shadows, are drawn with a quarter of their triangles however near they are. From
+   * afar all are (`fromAfar`).
+   */
   figures: "whole" | "short shadows" | "short";
 }
 const QUALITIES: readonly Quality[] = [
@@ -230,6 +233,8 @@ const QUALITIES: readonly Quality[] = [
 ];
 /** `?quality=0` (best) to `3` in the address fixes it, for screenshots and for comparing. */
 const ASKED = /[?&]quality=([0-3])/.exec(globalThis.location?.search ?? "")?.[1];
+/** How tall people are, in the units of the view. */
+const PERSON = 2 * WORLD_HEX;
 /** Slower than this many milliseconds a frame, for a while: one step down. */
 const LAG_MS = 36;
 const LAG_FRAMES = 45;
@@ -1137,6 +1142,8 @@ export function createStage(): Stage {
     const seconds = real * stage.timeScale;
     clock += real;
     fog.update(real);
+    const high = PERSON * cos * view.zoom * renderer.getPixelRatio();
+    thrift.lists = quality().figures === "short" || fromAfar(high, thrift.lists);
     moveFigures(seconds);
     // The torches in hand, where the arms have just put them.
     for (const { figure: f } of figures.values()) {

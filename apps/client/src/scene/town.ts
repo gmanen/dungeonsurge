@@ -10,7 +10,6 @@ import {
   DataTexture,
   DoubleSide,
   Group,
-  InstancedMesh,
   LinearFilter,
   Matrix4,
   Mesh,
@@ -23,6 +22,7 @@ import {
   Vector4,
   type IUniform,
   type Material,
+  type Object3D,
 } from "three";
 import type { Town, TownLight } from "@dungeonsurge/content";
 import { blown, hang } from "./breeze.ts";
@@ -44,8 +44,8 @@ import { ELEVATION, YAW } from "./iso.ts";
 import { fetchWorn, type WornParts } from "./models/worn.ts";
 import { scatter } from "./shapes.ts";
 import { createSmoke } from "./smoke.ts";
-import { Standing } from "./standing.ts";
 import { lay, type SurfaceKind, type Surfaces } from "./surfaces.ts";
+import { Together } from "./together.ts";
 import { FLOOR_TILES } from "./textures.ts";
 
 export type TownModels = ReadonlyMap<string, WornParts>;
@@ -100,7 +100,7 @@ export interface TownFlame {
 }
 
 export interface TownPlace {
-  readonly group: Standing;
+  readonly group: Together;
   readonly flames: readonly TownFlame[];
   /** The buildings, for a tap on one of them. */
   readonly fronts: Fronts;
@@ -398,14 +398,11 @@ function glowOf(
 const STONE = 0xc3bab6;
 
 const UP = new Vector3(0, 1, 0);
-const ONE = new Vector3(1, 1, 1);
 
 /** Before the temple, rings of stones go this far out. */
 const RINGS = 18.7;
 /** How far the ground goes on beyond the last house. */
 const FAR = 60;
-/** Houses of a kind that stand in the same square of this size are drawn in one go: the rest may be out of the picture. */
-const CELL = 24;
 
 /** The ground: flat rings round the dungeon's door, paved, its colours in slow patches. */
 function paving(end: number): BufferGeometry {
@@ -543,13 +540,13 @@ export function buildTown(
   };
   const picture = groundOf(town);
   const floor = paved(laid("grain", 0, 1, null), RINGS, picture);
-  const group = new Standing();
-  group.rotation.y = -YAW;
+  /** All that stands here for good, as the plan has it: not drawn like this, see `Together`. */
+  const plan = new Group();
+  plan.rotation.y = -YAW;
+  /** What opens as a whole is drawn by itself. */
+  const tops: Group[] = [];
+  const roofed = new Set<Object3D>();
   const flames: TownFlame[] = [];
-
-  const ground = new Mesh(paving(town.edge.round + FAR), floor);
-  ground.receiveShadow = true;
-  group.add(ground);
 
   /** What burns at a thing that stands here. */
   const kindle = (id: string, at: Vector3, turned: Quaternion): void => {
@@ -564,7 +561,9 @@ export function buildTown(
     id: string,
     [right, away]: readonly [number, number],
     turn = 0,
-    small: Top | undefined = TOPS[id],
+    small: Top | null = TOPS[id] ?? null,
+    /** Whether it has paints of its own, where there are some. */
+    own = true,
   ): void => {
     const parts = models.get(id);
     // Planned, but not built yet.
@@ -587,17 +586,25 @@ export function buildTown(
     for (const [matter, geometry] of parts) {
       const goes = small?.made.includes(matter);
       const material = !small
-        ? (materials[`${id} ${matter}`] ?? materials[matter] ?? materials.plain)
+        ? (own && materials[`${id} ${matter}`]) || (materials[matter] ?? materials.plain)
         : goes
           ? painted(`roof ${roofs.length} ${matter}`, matter, gone)
           : painted(`still ${matter}`, matter, null);
       const mesh = new Mesh(geometry, material);
-      if (goes) roof?.meshes.push(mesh);
       mesh.receiveShadow = matter !== "glow";
       mesh.castShadow = matter !== "glow";
-      whole.add(mesh);
+      if (goes) roof?.meshes.push(mesh);
+      else whole.add(mesh);
     }
-    group.add(whole);
+    plan.add(whole);
+    if (roof) {
+      const top = new Group();
+      top.position.copy(at);
+      top.rotation.y = angle;
+      top.add(...roof.meshes);
+      tops.push(top);
+      roofed.add(whole);
+    }
     kindle(id, at, new Quaternion().setFromAxisAngle(UP, angle));
   };
   put(town.entrance.model, town.entrance.at);
@@ -605,28 +612,7 @@ export function buildTown(
   for (const { id, at, turn } of town.stalls) put(id, at, turn, STALL_ROOF);
   for (const { model, at, turn } of town.props) put(model, at, turn);
 
-  // Many houses, few models: those of a kind that stand together are drawn in one go.
-  const kinds = new Map<string, { model: string; places: Matrix4[] }>();
-  for (const { model, at, turn } of town.background) {
-    const angle = new Quaternion().setFromAxisAngle(UP, (turn * Math.PI) / 180);
-    const middle = new Vector3(at[0], 0, -at[1]);
-    kindle(model, middle, angle);
-    const place = new Matrix4().compose(middle, angle, ONE);
-    const key = [model, ...at.map((v) => Math.floor(v / CELL))].join();
-    const kind = kinds.get(key) ?? { model, places: [] };
-    kind.places.push(place);
-    kinds.set(key, kind);
-  }
-  const rows: InstancedMesh[] = [];
-  for (const { model, places } of kinds.values())
-    for (const [matter, geometry] of models.get(model) ?? []) {
-      const mesh = new InstancedMesh(geometry, materials[matter] ?? materials.plain, places.length);
-      places.forEach((place, i) => mesh.setMatrixAt(i, place));
-      mesh.name = model;
-      mesh.receiveShadow = mesh.castShadow = matter !== "glow";
-      rows.push(mesh);
-      group.add(mesh);
-    }
+  for (const { model, at, turn } of town.background) put(model, at, turn, null, false);
 
   const smoke = createSmoke(
     placed.flatMap(({ id, at, turned }) =>
@@ -639,11 +625,13 @@ export function buildTown(
     duskOf(light),
   );
 
-  const small = new Set(roofs.map((roof) => roof.meshes[0]?.parent));
-  const standing = group.children.filter(
-    (child) => child !== ground && !WHOLE_ALWAYS.has(child.name) && !small.has(child as Group),
+  const standing = plan.children.filter(
+    (thing) => !WHOLE_ALWAYS.has(thing.name) && !roofed.has(thing),
   );
-  group.add(smoke);
+  const group = new Together(plan.children, -YAW, sunOf(light), eye);
+  const ground = new Mesh(paving(town.edge.round + FAR), floor);
+  ground.receiveShadow = true;
+  group.add(ground, smoke, ...tops);
   /** What may stand before somebody: found out when the first look is taken, once everything has its place. */
   let blinds: { standing: Blinds; roofs: Blinds[] } | null = null;
   const from = new Vector3();
@@ -702,7 +690,7 @@ export function buildTown(
       (smoke.material as Material).dispose();
       picture.map.dispose();
       glow.map.dispose();
-      for (const mesh of rows) mesh.dispose();
+      group.dispose();
       for (const material of [floor, ...Object.values(materials)]) material.dispose();
     },
   };
