@@ -15,6 +15,7 @@ import { indexContent, type Content, type MeetingLine } from "@dungeonsurge/cont
 import {
   besideProp,
   type Hex,
+  hexEquals,
   hexKey,
   hexToWorld,
   hearthOf,
@@ -54,6 +55,7 @@ import { createFightView, type FightView } from "../fight/view.ts";
 import { hexToPixel, pixelToHex, type Point } from "../layout.ts";
 import { toPixels, viewToWorld, WORLD_HEX, worldToView } from "../scene/iso.ts";
 import { count } from "../text.ts";
+import { standAside } from "./aside.ts";
 import {
   easeLean,
   followCamera,
@@ -152,6 +154,8 @@ const CLOSER = 0.3;
 const ABOVE_WORDS = 0.13;
 /** Somebody is spoken to from this near their fire (hexes). */
 const EARSHOT = 3.5;
+/** Whoever steps aside to listen has got there by then, or stays where they are (seconds). */
+const ASIDE = 3;
 /** So much of the view's width and height is for those who talk. */
 const TALK_ROOM = { across: 0.74, up: 0.42 };
 /** A page that was away does not have to catch up. */
@@ -221,10 +225,14 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   /** What they stand around while they talk (world pixels). */
   const hearth = met && toPixels(hexToWorld(hearthOf(content, session.state.map, met)));
   let scene: Scene | null = null;
+  /** Props somebody has picked up while they talked. */
+  const taken = new Set<string>();
   /** The next talk, once nothing else is to be read. */
   let upcoming: { lines: readonly MeetingLine[]; from?: string } | null = null;
   /** The player asked for a moment before they answer. */
   let thinking = false;
+  /** The player steps aside before somebody speaks: the seconds left for it, and what is said then. */
+  let aside: { left: number; begin: () => void } | null = null;
   /** Since when the talk waits for the faces (`performance.now`). */
   let facesSince = 0;
   /** From 0, the usual view, to 1, as close as in a talk. */
@@ -546,6 +554,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
         return { name: people[i]?.name ?? companion, face: cards[i]?.copy() ?? null };
       },
       busy: () => paused || noting,
+      onLine: (said) => said.takes && taken.add(said.takes),
       onEnd(left) {
         scene = null;
         element.classList.remove("is-in-talk");
@@ -589,9 +598,42 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     };
   }
 
+  /** Lets the player's character stand where they hide nobody, then goes on with `begin`. */
+  function stepAside(begin: () => void): void {
+    const { map, party, meeting: here } = session.state;
+    const leader = party[0];
+    if (!met || !here || !leader) return begin();
+    const floor = new Set(met.hexes);
+    const blocks = new Map(content.props.map((prop) => [prop.id, prop.blocksMove]));
+    const fire = hearthOf(content, map, met);
+    const spot = standAside(
+      (hex) => floor.has(hexKey(hex)) && session.core.isWalkable(content, map, hex),
+      worldToHex(leader.pos),
+      fire,
+      here.people.map((who) => worldToHex(who.pos)),
+      map.props
+        .filter((prop) => blocks.get(prop.prop) && floor.has(hexKey(prop.hex)))
+        .map((prop) => prop.hex)
+        .filter((hex) => !hexEquals(hex, fire)),
+    );
+    if (!spot) return begin();
+    aside = { left: ASIDE, begin };
+    session.step({ goTo: spot }, { ticks: 1 });
+  }
+
+  /** On the way aside nothing else is asked of the player's character. */
+  function walkAside(seconds: number): void {
+    if (!aside) return;
+    aside.left -= seconds;
+    if (session.state.goal && aside.left > 0) return;
+    const { begin } = aside;
+    aside = null;
+    begin();
+  }
+
   /** Whether somebody has to speak now; the first time as soon as the player comes to their fire. */
   function startTalk(now: number): void {
-    if (scene || view || paused || browsing || noting) return;
+    if (scene || aside || view || paused || browsing || noting) return;
     if (upcoming) {
       if (now < Math.max(bannerUntil, finds.until) || triumph > 0) return;
       const { lines, from } = upcoming;
@@ -599,7 +641,8 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       openTalk(lines, from);
     } else if (meeting && !thinking && isWithThem(session.state) && toHearth() < EARSHOT) {
       facesSince ||= now;
-      if (cards.every((c) => c.copy()) || now > facesSince + FACES_MS) openTalk(meeting.talk);
+      if (cards.every((c) => c.copy()) || now > facesSince + FACES_MS)
+        stepAside(() => openTalk(meeting.talk));
     }
   }
 
@@ -855,7 +898,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
           {
             class: "primary",
             attrs: { type: "button", "data-run": "talk" },
-            on: { click: () => openTalk(ready.talk, ready.resume) },
+            on: { click: () => aside ?? stepAside(() => openTalk(ready.talk, ready.resume)) },
           },
           `Speak to ${people.find((build) => build.id === ready.talk.find((l) => l.id === ready.resume)?.who)?.name}`,
         ),
@@ -995,7 +1038,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     last = { before: session.state.party.map((m) => m.pos), ticks };
     const asked = exploreInput(held, click, stick?.way());
     heldOn &&= asked.move !== undefined;
-    const input: RunInput = heldOn ? {} : asked;
+    const input: RunInput = heldOn || aside ? {} : asked;
     if (input.move) wanted = null;
     click = undefined;
     const from = session.state.party[0]?.pos;
@@ -1092,6 +1135,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       bubbles: talk.at(now),
       rest: restLeft > 0 ? { around: restAt } : null,
       talk: scene && { speaker: scene.speaker },
+      taken,
       goal: state.goal ? hexToPixel(state.goal, WORLD_HEX) : null,
       now,
     });
@@ -1130,7 +1174,10 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
         } else if (restLeft > 0) {
           const { move, goTo } = exploreInput(held, click, stick?.way());
           restLeft = move || goTo ? 0 : restLeft - deltaMs / 1000;
-        } else explore(deltaMs / 1000);
+        } else {
+          explore(deltaMs / 1000);
+          walkAside(deltaMs / 1000);
+        }
       }
       if (follow()) return;
       draw(Math.min(deltaMs, 250) / 1000);

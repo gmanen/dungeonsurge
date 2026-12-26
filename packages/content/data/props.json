@@ -945,5 +945,61 @@
     "interests": [],
     "glyph": "\u2020",
     "color": "#4c6273"
+  },
+  {
+    "id": "great-brazier",
+    "name": "great brazier",
+    "description": "Heaped with coals. Somebody wants to see who comes in.",
+    "model": "great-brazier",
+    "blocksMove": true,
+    "blocksSight": false,
+    "light": { "radius": 6 },
+    "interests": [],
+    "glyph": "♨",
+    "color": "#ff9a3c"
+  },
+  {
+    "id": "fallen-card",
+    "name": "guild card",
+    "description": "A guild card, scratched across the picture.",
+    "model": "fallen-card",
+    "blocksMove": false,
+    "blocksSight": false,
+    "interests": [],
+    "glyph": "·",
+    "color": "#e8dcc0"
+  },
+  {
+    "id": "packs-heap",
+    "name": "heap of packs",
+    "description": "Packs and shields of more than one party.",
+    "model": "packs-heap",
+    "blocksMove": true,
+    "blocksSight": false,
+    "interests": [],
+    "glyph": "∴",
+    "color": "#8a7a5a"
+  },
+  {
+    "id": "strap-hooks",
+    "name": "straps on pegs",
+    "description": "Belts, a satchel, and guild cards on a cord.",
+    "model": "strap-hooks",
+    "blocksMove": true,
+    "blocksSight": false,
+    "interests": [],
+    "glyph": "†",
+    "color": "#8a5238"
+  },
+  {
+    "id": "struck-floor",
+    "name": "cracked floor",
+    "description": "The hammer has come down here before.",
+    "model": "struck-floor",
+    "blocksMove": false,
+    "blocksSight": false,
+    "interests": [],
+    "glyph": "·",
+    "color": "#6a5a4a"
   }
 ]
