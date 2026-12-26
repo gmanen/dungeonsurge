@@ -377,7 +377,9 @@ describe("companions at rest", () => {
     expect(done[0]).toEqual([]);
     for (let i = 1; i < s.party.length; i++) {
       const habits = s.party[i]!.build.personality!.habits!;
-      const allowed = content.idles.filter((d) => d.everyone || habits.includes(d.id));
+      const allowed = content.idles.filter(
+        (d) => (d.everyone && !d.offered) || habits.includes(d.id),
+      );
       expect(done[i]!.length).toBeGreaterThan(8);
       for (const id of done[i]!) expect(allowed.map((d) => d.id)).toContain(id);
       for (const habit of habits) expect(done[i]).toContain(habit);
