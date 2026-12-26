@@ -108,6 +108,22 @@ describe("the player's use of the town", () => {
     expect(hand.line).not.toBe(line);
   });
 
+  it("means the board where its foot is tapped", () => {
+    const [x, y] = city.buildings.find((b) => b.id === "quest-board")!.at;
+    const { hand } = visit(city.start);
+    expect(hand.tapped([x, y - 0.3], null, [])?.label).toBe("Read the notices");
+    expect(hand.tapped([x, y - 2.5], null, [])).toBeNull();
+  });
+
+  it("does not wait for somebody who just stands in the place", () => {
+    const board = any.offers.find((o) => o.thing.id === "quest-board")!;
+    const { hand, company, go, use } = visit(board.approach);
+    company.walkers[0]!.at = [board.at[0] + 0.1, board.at[1] - 0.6];
+    use(usable(board));
+    go(3);
+    expect(hand.doing).toBe(board.idle.action);
+  });
+
   it("means the ground where a wall is only good to lean on", () => {
     const wall = any.offers.find((o) => o.thing.id === "guild-wall")!;
     expect(visit(city.start).hand.tapped(wall.at, null, [])).toBeNull();
@@ -136,6 +152,30 @@ describe("the player's use of the town", () => {
       if (sitting > 0) shared++;
     }
     expect(shared).toBeGreaterThan(0);
+  });
+
+  it("gets to a thing that is tapped with the whole party about", () => {
+    const board = city.buildings.find((b) => b.id === "quest-board")!;
+    const other = city.props.find((p) => p.model === "well")!;
+    let tried = 0;
+    for (const { at, id } of [board, { ...other, id: "well" }])
+      for (let seed = 1; seed <= 24; seed++) {
+        const a = seed * 2.4;
+        const from = clear(city, all, [
+          at[0] + Math.cos(a) * 9,
+          at[1] - 4 - Math.abs(Math.sin(a)) * 6,
+        ]);
+        // Some of these places are gardens nobody gets out of.
+        const end = route(ground, from, [at[0], at[1] - 3]).at(-1);
+        if (!end || far(end, [at[0], at[1] - 3]) > 0.5) continue;
+        tried++;
+        const { hand, go, use } = visit(from, seed);
+        go(seed % 3 ? 0 : 12);
+        use(hand.tapped(at, { id, at, turn: 0 }, [])!);
+        go(9);
+        expect(hand.doing, `${id} ${seed}`).not.toBeNull();
+      }
+    expect(tried).toBeGreaterThan(20);
   });
 
   it("greets whom one stands before, in words, and is answered", () => {

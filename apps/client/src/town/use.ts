@@ -24,7 +24,7 @@ const ROOM = 0.9;
 const LAST_BIT = 0.6;
 /** Who is tapped: so far to either side, and from the feet up to where the ground behind the head is seen. */
 const PERSON = { wide: 0.6, below: 0.4, above: 2.3 };
-/** A finger may miss a small thing by so much. */
+/** A finger may miss a thing by so much, or touch the ground at its foot. */
 const MISSES = 0.8;
 
 const far = (a: Spot, b: Spot): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -118,7 +118,7 @@ export class Hand {
       const stands = town.props.some((p) => p.at === thing.at);
       // At a house's wall one means the house, or the ground before it.
       if (!stands && faces === "away") return false;
-      return on ? on.at === thing.at : stands && far(thing.at, at) < MISSES;
+      return on ? on.at === thing.at : far(thing.at, at) < MISSES;
     });
     const offer = this.best(offers, at);
     return offer && this.does(offer);
