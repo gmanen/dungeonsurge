@@ -10,6 +10,8 @@ export interface RegistrationForm {
   sex: string;
   hair: string;
   face: string;
+  /** The kind of eyes; `eyes` is their colour. */
+  gaze: string;
   skin: string;
   hairColor: string;
   eyes: string;
@@ -39,6 +41,7 @@ export function blankForm(content: Content): RegistrationForm {
     sex: sex!.id,
     hair: sex!.hair[0]!.id,
     face: sex!.faces[0]!.id,
+    gaze: sex!.faces[0]!.gaze,
     skin: skins[0]!.id,
     hairColor: hairColors[0]!.id,
     eyes: eyes[0]!.id,
@@ -46,18 +49,24 @@ export function blankForm(content: Content): RegistrationForm {
   };
 }
 
-/** The same form for somebody of the other sex: hair and face stay where there is such a one. */
+/** The same form with another face. The eyes go with it, unless others than its own were chosen for the face before. */
+export function withFace(content: Content, form: RegistrationForm, face: string): RegistrationForm {
+  const faces = content.registration.sexes.find((s) => s.id === form.sex)?.faces ?? [];
+  const own = (id: string) => faces.find((f) => f.id === id)?.gaze;
+  const gaze = form.gaze === own(form.face) ? (own(face) ?? form.gaze) : form.gaze;
+  return { ...form, face, gaze };
+}
+
+/** The same form for somebody of the other sex: hair, face and eyes stay where there are such. */
 export function withSex(content: Content, form: RegistrationForm, sex: string): RegistrationForm {
   const chosen = content.registration.sexes.find((s) => s.id === sex);
   if (!chosen) throw new Error(`The form has no box for "${sex}".`);
   const kept = (list: readonly { id: string }[], id: string): string =>
     list.some((one) => one.id === id) ? id : list[0]!.id;
-  return {
-    ...form,
-    sex,
-    hair: kept(chosen.hair, form.hair),
-    face: kept(chosen.faces, form.face),
-  };
+  const face = kept(chosen.faces, form.face);
+  const own = chosen.faces.find((f) => f.id === face)!.gaze;
+  const gaze = chosen.gazes.some((g) => g.id === form.gaze) ? form.gaze : own;
+  return { ...form, sex, hair: kept(chosen.hair, form.hair), face, gaze };
 }
 
 /** The new adventurer: at level 1, with the skill they chose and what the guild gives them. Throws when the form can't be read. */
@@ -83,7 +92,12 @@ export function register(content: Content, form: RegistrationForm, id: string): 
       hairColor: of(registration.hairColors, form.hairColor).color,
       skin: of(registration.skins, form.skin).color,
       eyes: of(registration.eyes, form.eyes).color,
-      parts: { hair, face: of(sex.faces, form.face).part, ears: "round" },
+      parts: {
+        hair,
+        face: of(sex.faces, form.face).part,
+        eyes: of(sex.gazes, form.gaze).part,
+        ears: "round",
+      },
     },
     rank: registration.rank,
     level: 1,

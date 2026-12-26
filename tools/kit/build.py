@@ -6,6 +6,7 @@ each (`goblins.glb`, `goblin-chief.glb`; CREATURES).
     python3 tools/kit/build.py [part ...]
     python3 tools/kit/build.py thessaly [part ...]
     python3 tools/kit/build.py goblins [part ...]
+    python3 tools/kit/build.py heroes [part ...]
 
 Needs numpy and Pillow. With names (or their beginnings) it builds only those
 parts and keeps the others as they were last built here, which is quicker
@@ -28,6 +29,7 @@ MOODY = ALONE  # whose faces show more than one mood
 POINTED = ("rhosyn", "pim")  # whose ears are
 CREATURES = {"goblins": "goblin", "goblin-shieldbearer": "shieldbearer", "goblin-chief": "chief", "giant-rat": "rat", "cave-spider": "spider", "skeletons": "bones"}  # files of monsters, and the module that makes each
 NEAR = OUT.parent.parent / "closeups"  # the heads for close-ups of those who have one
+HEROES = OUT.parent.parent / "heroes"  # what a player chooses from: heads, eyes and hair, a file for each
 KEPT = Path(tempfile.gettempdir()) / "dungeonsurge-kit"
 
 
@@ -48,6 +50,17 @@ def make(name):
         who = rest.removeprefix("drawn").strip(":")
         one = importlib.import_module(who) if who else None
         return Entry(kind, body.head_part(rest.startswith("drawn"), getattr(one, "pate", None), getattr(one, "ROWS", None)), ["skin"], body.JAW, face=True)
+    if kind == "wig":
+        import herohair
+
+        h = herohair.WIGS[rest]()
+        return Entry(f"hair:{rest}", h.part, ["hair", "trim"], h.bones, h.springs, both=True, worn=True)
+    if kind == "hero":  # a head without a face: its skin and ears, the same for all until they are bent
+        import heroes
+
+        if rest == "ears":
+            return Entry("ears:round", body.ears_part("round", True, heroes.EAR), ["skin"], face=True, worn=True)
+        return Entry("body", body.head_part(True, None, heroes.ROWS), ["skin"], body.JAW, face=True)
     if kind == "ears":
         shape, _, drawn = rest.partition(":")
         if drawn in ALONE:  # on a head of their own
@@ -67,7 +80,7 @@ def make(name):
         return Entry(name, faces.iris_part(rest), ["eyes", "hair", "skin"], paint=True, face=True)
     if kind == "face":
         look, _, shut = rest.partition(":")
-        return Entry(name, faces.face_part(look, {"shut": True, "half": "half"}.get(shut, False), (45, 33) if look in ALONE else (57, 45), shut if shut in faces.MOODS else None, close), ["eyes", "hair", "skin"], body.JAW, paint=True, face=True)
+        return Entry(name, faces.face_part(look, {"shut": True, "half": "half"}.get(shut, False), (45, 33) if look in ALONE or look in faces.CHOSEN else (57, 45), shut if shut in faces.MOODS else None, close), ["eyes", "hair", "skin"], body.JAW, paint=True, face=True)
     if rest in ALONE and kind in ("hair", "outfit"):
         one = importlib.import_module(rest)
         if kind == "outfit":
@@ -87,7 +100,7 @@ def names():
 
     return [
         "body", "ears:round", "ears:pointed",
-        *(f"face:{f}{s}" for f in faces.FACES if f not in ALONE and not f.startswith(("he-", "she-")) for s in ("", ":shut")),
+        *(f"face:{f}{s}" for f in faces.FACES if f not in ALONE and f not in faces.CHOSEN for s in ("", ":shut")),
         *(f"hair:{s}" for s in hair.STYLES),
         *outfits.NAMES,
     ]
@@ -114,11 +127,42 @@ def chest(entry, build):
     entry.mesh = (p.astype(entry.mesh[0].dtype), *entry.mesh[1:])
 
 
+def chosen(asked):
+    """The files of what a player chooses. Any eyes go with any head: a file of eyes has only pictures that count, and a head the shape
+    they are laid on (`assembled` in heroes.ts). Hair is made for the one skull that all heads share."""
+    import copy
+
+    import faces
+    import herohair
+    import heroes
+    from pack import COLLIDERS, write
+
+    HEROES.mkdir(exist_ok=True)
+    looks = lambda who: [f"face:{who}", f"face:{who}:shut", f"face:{who}:half", *(f"face:{who}:{m}" for m in faces.MOODS if m not in faces.RARE), f"side:{who}", f"side:{who}:open"]
+    first = faces.CHOSEN[0]
+    every = ["hero:body", "hero:ears", *(n for who in faces.CHOSEN for n in looks(who)), *(f"wig:{w}" for w in herohair.WIGS)]
+    made = dict(zip(every, built(every, asked)))
+    for name in heroes.HEADS:
+        parts = [copy.deepcopy(made[n]) for n in ("hero:body", "hero:ears", f"face:{first}", f"side:{first}")]
+        heroes.bare(parts[0])
+        for e, end in zip(parts[2:], ("face:", "side:")):
+            e.name = f"{end}{name}"
+            e.pictures = [i.resize((8, 8)) for i in e.pictures]  # nobody sees them
+            e.gaze = None
+        write(HEROES / f"head-{name}.glb", parts, heroes.builder(name), human=None, colliders=())
+    for who in faces.CHOSEN:
+        write(HEROES / f"eyes-{who}.glb", [made[n] for n in looks(who)], heroes.builder("candid"), human=None, colliders=())
+    for wig in herohair.WIGS:
+        write(HEROES / f"hair-{wig}.glb", [made[f"wig:{wig}"]], heroes.builder("candid"), human=None, colliders=COLLIDERS)
+
+
 def main(asked):
     import faces
     from pack import COLLIDERS, write
 
     KEPT.mkdir(exist_ok=True)
+    if asked and asked[0] == "heroes":
+        return chosen(asked[1:])
     if asked and asked[0] in CREATURES:
         one = importlib.import_module(CREATURES[asked[0]])
         entries = built([f"{asked[0]}/{n}" for n in one.PARTS], [f"{asked[0]}/{a}" for a in asked[1:]])

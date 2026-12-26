@@ -1,6 +1,13 @@
 /** Signing up at the adventurers' guild makes a character that may go down into the dungeon. */
 import { describe, expect, it } from "vitest";
-import { blankForm, nameProblem, register, validateBuild, withSex } from "../src/index.ts";
+import {
+  blankForm,
+  nameProblem,
+  register,
+  validateBuild,
+  withFace,
+  withSex,
+} from "../src/index.ts";
 import { content } from "./helpers.ts";
 
 const { registration } = content;
@@ -51,11 +58,19 @@ describe("the name on the card", () => {
 });
 
 describe("changing one's mind about the form", () => {
-  it("keeps the hairstyle where the other box has it too, and takes the first where not", () => {
+  it("gives a face its own eyes until others are chosen", () => {
+    const [first, second, third] = registration.sexes[0]!.faces;
+    const other = withFace(content, form, second!.id);
+    expect(other).toMatchObject({ face: second!.id, gaze: second!.gaze });
+    const picked = withFace(content, { ...other, gaze: first!.gaze }, third!.id);
+    expect(picked).toMatchObject({ face: third!.id, gaze: first!.gaze });
+  });
+  it("takes hair, face and eyes of the other box where it has not the same", () => {
     const [female, male] = registration.sexes;
-    const shared = female!.hair.find((h) => male!.hair.some((m) => m.id === h.id))!;
     const alone = female!.hair.find((h) => !male!.hair.some((m) => m.id === h.id))!;
-    expect(withSex(content, { ...form, hair: shared.id }, "male").hair).toBe(shared.id);
+    const he = withSex(content, form, "male");
+    expect(male!.faces.find((f) => f.id === he.face)?.gaze).toBe(he.gaze);
+    expect(withSex(content, he, "male")).toEqual(he);
     expect(withSex(content, { ...form, hair: alone.id }, "male").hair).toBe(male!.hair[0]!.id);
   });
 });

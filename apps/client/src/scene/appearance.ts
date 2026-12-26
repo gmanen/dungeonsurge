@@ -127,6 +127,7 @@ export function characterFigure(content: Content, build: CharacterBuild): Person
             gait: "gait" in parts ? parts.gait : undefined,
             hair: parts.hair,
             face: parts.face,
+            eyes: "eyes" in parts ? parts.eyes : undefined,
             ears: parts.ears,
             armor: KIT_ARMOR[items.get(armor?.item ?? "")?.model ?? ""] ?? "plain",
             fine: rarities.get(armor?.rarity ?? "")?.fine ?? false,

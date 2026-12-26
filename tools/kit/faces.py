@@ -793,7 +793,8 @@ for _how, _who in HURT.items():
         FACES[_name]["hurt"] = {**_HOW[_how], **FACES[_name].get("hurt", {})}
 # Whose heads are made of clean planes (`planes.py`): the mouth lies on a flat place. On the others it bends round the face, and a level
 # line looks as if its ends hung down, so its paint is bent the other way: by so much for a closed mouth, and for an open one.
-PLANE = ("quill", "rhosyn", "maren", "mirelle", "brakk", "he-frank", "he-piercing", "he-eager", "he-easy", "she-dewy", "she-still", "she-feline", "she-bold")
+CHOSEN = ("he-frank", "he-piercing", "he-eager", "he-easy", "she-dewy", "she-still", "she-feline", "she-bold")  # the eyes a player chooses from
+PLANE = ("quill", "rhosyn", "maren", "mirelle", "brakk", *CHOSEN)
 BOW = {"soft": 9, "glad": 11.5, "smile": 11.5, "say": 12, "ah": 14}
 RARE = ("surprised", "worried")  # only faces whose eyes are drawn in depth show these
 

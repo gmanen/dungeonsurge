@@ -140,41 +140,72 @@
       "name": "Female",
       "hair": [
         {
-          "id": "flowing",
-          "name": "Long and loose",
-          "part": "flowing"
+          "id": "loose",
+          "name": "Long",
+          "part": "she-loose"
         },
         {
-          "id": "ponytail",
-          "name": "Ponytail",
-          "part": "ponytail"
+          "id": "high",
+          "name": "High tail",
+          "part": "she-high"
         },
         {
           "id": "bob",
           "name": "Bob",
-          "part": "bob"
+          "part": "she-bob"
         },
         {
-          "id": "tousled",
-          "name": "Short and tousled",
-          "part": "tousled"
+          "id": "pixie",
+          "name": "Short",
+          "part": "she-pixie"
         }
       ],
       "faces": [
         {
           "id": "soft",
           "name": "Soft",
-          "part": "bright"
+          "part": "tender",
+          "gaze": "wide"
         },
         {
           "id": "calm",
           "name": "Calm",
-          "part": "calm"
+          "part": "serene",
+          "gaze": "quiet"
         },
         {
           "id": "keen",
           "name": "Keen",
-          "part": "stern"
+          "part": "sharp",
+          "gaze": "feline"
+        },
+        {
+          "id": "strong",
+          "name": "Strong",
+          "part": "hearty",
+          "gaze": "bold"
+        }
+      ],
+      "gazes": [
+        {
+          "id": "wide",
+          "name": "Wide",
+          "part": "she-dewy"
+        },
+        {
+          "id": "quiet",
+          "name": "Quiet",
+          "part": "she-still"
+        },
+        {
+          "id": "feline",
+          "name": "Feline",
+          "part": "she-feline"
+        },
+        {
+          "id": "bold",
+          "name": "Bold",
+          "part": "she-bold"
         }
       ]
     },
@@ -185,39 +216,75 @@
         {
           "id": "tousled",
           "name": "Tousled",
-          "part": "tousled"
+          "part": "he-tousled"
         },
         {
-          "id": "spiky",
-          "name": "Spiky",
-          "part": "spiky"
+          "id": "swept",
+          "name": "Swept up",
+          "part": "he-swept"
         },
         {
-          "id": "ponytail",
+          "id": "cropped",
+          "name": "Cropped",
+          "part": "he-cropped"
+        },
+        {
+          "id": "tied",
           "name": "Tied back",
-          "part": "ponytail"
+          "part": "he-tied"
         },
         {
-          "id": "flowing",
+          "id": "long",
           "name": "Long",
-          "part": "flowing"
+          "part": "he-long"
         }
       ],
       "faces": [
         {
           "id": "open",
           "name": "Open",
-          "part": "calm"
+          "part": "candid",
+          "gaze": "level"
         },
         {
           "id": "stern",
           "name": "Stern",
-          "part": "stern"
+          "part": "severe",
+          "gaze": "narrow"
         },
         {
           "id": "youthful",
           "name": "Youthful",
-          "part": "bright"
+          "part": "boyish",
+          "gaze": "large"
+        },
+        {
+          "id": "broad",
+          "name": "Broad",
+          "part": "broad",
+          "gaze": "easy"
+        }
+      ],
+      "gazes": [
+        {
+          "id": "level",
+          "name": "Level",
+          "part": "he-frank"
+        },
+        {
+          "id": "narrow",
+          "name": "Narrow",
+          "part": "he-piercing"
+        },
+        {
+          "id": "large",
+          "name": "Large",
+          "part": "he-eager"
+        },
+        {
+          "id": "easy",
+          "name": "Easy",
+          "part": "he-easy"
         }
       ]
     }

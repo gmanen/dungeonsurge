@@ -57,19 +57,22 @@ export const RegistrationSchema = z.strictObject({
   talk: z.array(TalkLineSchema).min(1),
   /** The names on the form are at most this long, so that they fit on the card. */
   longestName: z.number().int().min(4).max(40),
-  /** A new character is one of these, each with their own hairstyles and faces. */
+  /** A new character is one of these, each with their own hairstyles, faces and kinds of eyes. */
   sexes: z
     .array(
       z.strictObject({
         id: Id,
         name: z.string().min(1),
         hair: z.array(Part).min(1),
-        faces: z.array(Part).min(1),
+        /** Any eyes go with any face; each face comes with these (`gazes`) until others are chosen. */
+        faces: z.array(Part.extend({ gaze: Id })).min(1),
+        gazes: z.array(Part).min(1),
       }),
     )
     .min(1),
   skins: z.array(Swatch).min(1),
   hairColors: z.array(Swatch).min(1),
+  /** The colours of eyes; their shapes are a matter of the sex. */
   eyes: z.array(Swatch).min(1),
   /** The skills to begin with, one of which is chosen, and what is said of each. */
   skills: z.array(z.strictObject({ skill: Id, remark: z.string().min(1) })).min(2),

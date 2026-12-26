@@ -211,7 +211,6 @@ def long():
     return h
 
 
-HIS = {"tousled": tousled, "swept": swept, "cropped": cropped, "tied": tied, "long": long}
 
 
 # --- for women ---------------------------------------------------------------------------------------------------------------
@@ -350,4 +349,7 @@ def pixie():
     return h
 
 
-HERS = {"loose": loose, "bob": bob, "high": high, "pixie": pixie}
+WIGS = {
+    "he-tousled": tousled, "he-swept": swept, "he-cropped": cropped, "he-tied": tied, "he-long": long,
+    "she-loose": loose, "she-bob": bob, "she-high": high, "she-pixie": pixie,
+}

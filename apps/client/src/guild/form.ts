@@ -4,7 +4,7 @@
  * worked out by the rules core (`register`).
  */
 import { indexContent, type Content, type FormPart } from "@dungeonsurge/content";
-import { nameProblem, withSex, type RegistrationForm } from "@dungeonsurge/core";
+import { nameProblem, withFace, withSex, type RegistrationForm } from "@dungeonsurge/core";
 import { h, replace, type Child } from "../dom.ts";
 import { drawSymbol, skillSymbol } from "../fight/symbols.ts";
 import { guildStar } from "./card.ts";
@@ -46,6 +46,12 @@ export function formSheet(part: FormPart, options: FormOptions): HTMLElement {
     if (!problem) onNext();
   }
 
+  /** Shows which one of a row is taken. */
+  function tick(row: HTMLElement, id: string): void {
+    for (const button of row.querySelectorAll("[data-choice]"))
+      button.setAttribute("aria-checked", String(button.getAttribute("data-choice") === id));
+  }
+
   /** A row of choices of which one is taken. */
   function choices<T extends { id: string; name: string }>(
     title: string,
@@ -77,11 +83,7 @@ export function formSheet(part: FormPart, options: FormOptions): HTMLElement {
             },
             on: {
               click: () => {
-                for (const button of group.children)
-                  button.setAttribute(
-                    "aria-checked",
-                    String(button.getAttribute("data-choice") === one.id),
-                  );
+                tick(group, one.id);
                 pick(one.id);
               },
             },
@@ -98,6 +100,7 @@ export function formSheet(part: FormPart, options: FormOptions): HTMLElement {
 
   function drawLooks(): void {
     const sex = registration.sexes.find((s) => s.id === form.sex)!;
+    const eyes = choices("Eyes", sex.gazes, form.gaze, (gaze) => write({ ...form, gaze }), worded);
     const lines = h(
       "div",
       { class: "form-lines" },
@@ -119,8 +122,26 @@ export function formSheet(part: FormPart, options: FormOptions): HTMLElement {
         (hairColor) => write({ ...form, hairColor }),
         coloured,
       ),
-      choices("Face", sex.faces, form.face, (face) => write({ ...form, face }), worded),
-      choices("Eyes", registration.eyes, form.eyes, (eyes) => write({ ...form, eyes }), coloured),
+      choices(
+        "Face",
+        sex.faces,
+        form.face,
+        (face) => {
+          const before = form.gaze;
+          write(withFace(content, form, face));
+          // The eyes that come with it are ticked too.
+          if (form.gaze !== before) tick(eyes, form.gaze);
+        },
+        worded,
+      ),
+      eyes,
+      choices(
+        "Eye colour",
+        registration.eyes,
+        form.eyes,
+        (eyes) => write({ ...form, eyes }),
+        coloured,
+      ),
       choices("Skin", registration.skins, form.skin, (skin) => write({ ...form, skin }), coloured),
     );
     replace(body, h("div", { class: "form-mirror" }, options.mirror), lines);

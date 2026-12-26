@@ -38,6 +38,8 @@ export type Shape = (typeof SHAPES)[number];
 export interface KitLook {
   /** A character drawn on their own: the parts come from the file of this name, whatever they wear. */
   who?: string | undefined;
+  /** The kind of eyes of somebody the player made: their head is put together from files of its own (`heroes.ts`). */
+  eyes?: string | undefined;
   /** How they stand at rest (`stances.ts`). */
   stance?: StanceId | undefined;
   /** How they run, and how far their hem trails. */
@@ -87,6 +89,7 @@ export const creatureParts = (look: CreatureLook, named: readonly string[]): str
 
 /** The names in the file of the parts a look shows. */
 export function kitParts(look: KitLook): string[] {
+  if (look.eyes && !look.who) return [worn(look)];
   if (look.who)
     return [
       "body",
@@ -96,18 +99,20 @@ export function kitParts(look: KitLook): string[] {
       `hair:${look.who}`,
       `outfit:${look.who}`,
     ];
-  const outfit =
-    look.armor === "plain" || look.armor.startsWith("town:")
-      ? look.armor
-      : `${look.armor}:${look.fine ? "rare" : "common"}`;
   return [
     "body",
     `ears:${look.ears}`,
     `face:${look.face}`,
     `face:${look.face}${SHUT}`,
     `hair:${look.hair}`,
-    `outfit:${outfit}`,
+    worn(look),
   ];
+}
+
+/** The part with the clothes of whoever wears the shared ones. */
+function worn({ armor, fine }: KitLook): string {
+  const shared = armor === "plain" || armor.startsWith("town:");
+  return `outfit:${shared ? armor : `${armor}:${fine ? "rare" : "common"}`}`;
 }
 
 interface KitJson {
