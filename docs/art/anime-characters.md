@@ -864,6 +864,8 @@ Tried on Dame Ysolt and Veska. Detail that is only painted looks drawn on, becau
   narrow strip of teeth and a tongue. The corners stand no more than 1.5 mm over the middle.
 - The rest of the face goes along: the lower lids rise a little (`rise`), the brows lift, the cheeks get their breath of red. Lids
   that come down at the same time look sleepy.
+- **A mouth painted on a round face droops:** the ends lie further back, and from a little below they sink. Heads of clean planes
+  have a flat place there; for the others the paint is bent upwards to both sides (`BOW` in `faces.py`).
 - Judge it from the front, half turned, and as small as in the game.
 - No two people share a calm face, and "pleased" must be clearly more than calm. Under a full beard the smile shows in the
   cheeks, the lower lids and the ends of the moustache.

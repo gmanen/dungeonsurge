@@ -568,7 +568,7 @@ MOODS = {
     "hurt": dict(deep=dict(lid=52, tilt=-30, rise=58, pupil=1.15, gaze=(-22, -16), wet=0.95), squeeze=-1, lid=58, rise=34, brows=(-84, -30, -44), mouth="wince"),
     "surprised": dict(deep=dict(lid=-34, tilt=0, rise=-12, iris=0.84, pupil=0.82, brow=26), lid=-10, rise=-4, brows=(-6, 62, 56), mouth="oh"),
     "worried": dict(deep=dict(lid=26, tilt=-46, rise=10, pupil=1.08, gaze=(34, -6), brow=-6), lid=30, rise=14, brows=(-78, 4, -2), mouth="uneasy"),
-    "pleased": dict(deep=dict(lid=6, tilt=-6, rise=92, pupil=1.12, glint=1.5), lid=16, rise=52, brows=(8, 46, 38), mouth="glad", blush=0.3),
+    "pleased": dict(deep=dict(lid=-2, tilt=-6, rise=58, pupil=1.12, glint=1.5), lid=16, rise=52, brows=(8, 46, 38), mouth="glad", blush=0.3),
 }
 FACES = {
     "shade": dict(x=0.0382, y=0.0945, eyes="silent", mouth="still", deep=dict(), nose="drawn", brows=(14, 6, -4), smirk=-0.0004, wide=1.1, blush=0.0),
@@ -627,6 +627,10 @@ _HOW = {
 for _how, _who in HURT.items():
     for _name in _who:
         FACES[_name]["hurt"] = {**_HOW[_how], **FACES[_name].get("hurt", {})}
+# Whose heads are made of clean planes (`planes.py`): the mouth lies on a flat place. On the others it bends round the face, and a level
+# line looks as if its ends hung down, so its paint is bent the other way: by so much for a closed mouth, and for an open one.
+PLANE = ("quill", "rhosyn", "maren", "mirelle")
+BOW = {"soft": 9, "glad": 11.5, "smile": 11.5, "say": 12, "ah": 14}
 RARE = ("surprised", "worried")  # only faces whose eyes are drawn in depth show these
 
 
@@ -652,10 +656,11 @@ class Canvas:
         self.rgb = Image.new("RGB", SIZE, (200, 200, 200))
         self.mask = Image.new("RGB", SIZE, SKIN)
         self.alpha = Image.new("L", SIZE)
+        self.bow = 0  # how much what is drawn now bends upwards to both sides (`BOW`)
         self.gaze = None  # a `Gaze`, where the iris is a picture of its own
 
     def px(self, pts):
-        return [((x + W / 2) * PX, (LOW + H - y) * PX) for x, y in pts]
+        return [((x + W / 2) * PX, (LOW + H - y - self.bow * x * x) * PX) for x, y in pts]
 
     def shape(self, pts):
         s = Image.new("L", SIZE)
@@ -1069,7 +1074,9 @@ def paint(look, shut=False, mood=None, close=False, apart=False):
         c.lay(c.shape(stroke([(0.0560, 0.1300), (0.0495, 0.1170), (0.0470, 0.1085)], [0.0008, 0.0042, 0.0018])), (222, 222, 222), SKIN)
         c.lay(c.shape(stroke([(0.0578, 0.1290), (0.0512, 0.1165), (0.0484, 0.1080)], [0.0002, 0.0018, 0.0002])), (92, 92, 92), SKIN)
         c.lay(c.shape(stroke([(0.0475, 0.0745), (0.0448, 0.0690), (0.0436, 0.0600)], [0.0003, 0.0025, 0.0002])), (92, 92, 92), SKIN)
+    c.bow = 0 if look in PLANE else BOW.get(f["mouth"], 0)
     lips(c, f)
+    c.bow = 0
     return c
 
 
@@ -1188,7 +1195,7 @@ ACROSS = [(-0.0110, 0.0815), (0.0110, 0.0815), (0.0110, 0.0700), (-0.0110, 0.070
 CLOSED = ("soft", "still", "calm", "uneasy", "pressed")
 
 
-def seen_from_side(f):
+def seen_from_side(f, bow=0):
     """
     Lips and nose for eyes that look from the side, where the line of the mouth alone would hang in the air: dark and thick in the
     dip of the outline and thin at its corner, a shade on the underside of the upper lip and one under the lower. The marks that
@@ -1218,6 +1225,7 @@ def seen_from_side(f):
     # Where the line of the front ends.
     tip = {"soft": sum(smile(f)[1:]) / 2, "uneasy": -0.0018, "pressed": -0.0016, "still": 0.0009 + f.get("smirk", 0) / 2, "calm": 0.0009 + f.get("smile", 0) * 0.6}[f["mouth"]]
     wide = smile(f)[0] if f["mouth"] == "soft" else {"still": 0.0106, "calm": 0.0116}.get(f["mouth"], 0.0112) * f.get("wide", 1)
+    tip += bow * wide * wide
     # They run on past the middle, or full lips show where they end.
     way = [(-0.0050, 0.0380), (0, 0.0376), (wide * 0.5, 0.0377 + tip * 0.28), (wide * 1.02, 0.0379 + tip * 0.95)]
     c.lay(c.shape(np.vstack([spline(way, 30), spline([(wide * 0.86, 0.0386 + tip * 0.8), (wide * 0.45, 0.0412), (0, 0.0436), (-0.0050, 0.0382)], 30)])), (166, 166, 166), SKIN, 0.85)
@@ -1231,7 +1239,7 @@ def side_part(look, mood=None):
     part = Part(Atlas(264, 264))
     patch = part.atlas.patch(256, 256)
     f = {**FACES[look], **(MOODS[mood] if mood else {}), **FACES[look].get(mood, {})}
-    c = seen_from_side(f)
+    c = seen_from_side(f, 0 if look in PLANE else BOW.get(f["mouth"], 0))
     across, low, high = 0.018, 0.0270, 0.0975
     box = [round(v) for v in (*c.px([(-across, high)])[0], *c.px([(across, low)])[0])]
     patch.rgb, patch.mask, patch.alpha = (i.crop(box).resize((256, 256), Image.Resampling.BOX) for i in (c.rgb, c.mask, c.alpha))
@@ -1255,7 +1263,9 @@ def talk_part(look, shape):
     patch = part.atlas.patch(256, 256)
     c = Canvas()
     c.lay(c.shape(disc(0, 0.0362, 0.0196, 0.0088)).filter(ImageFilter.GaussianBlur(9)), (200, 200, 200), SKIN)
+    c.bow = 0 if look in PLANE else BOW.get(TALK[shape], 0)
     lips(c, {**FACES[look], "mouth": TALK[shape]})
+    c.bow = 0
     across, low, high = 0.026, 0.0225, 0.0505
     box = [round(v) for v in (*c.px([(-across, high)])[0], *c.px([(across, low)])[0])]
     patch.rgb, patch.mask, patch.alpha = (i.crop(box).resize((256, 256), Image.Resampling.BOX) for i in (c.rgb, c.mask, c.alpha))

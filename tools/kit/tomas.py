@@ -101,7 +101,7 @@ def habit(s):
     shade, ink = [], []
     from odo import FOLDS
 
-    for i, (c, _) in enumerate(FOLDS):
+    for i, (c, *_) in enumerate(FOLDS):
         u0, u1 = (c + 180) / 360, (c + 4 * (-1) ** i + 180) / 360
         for turn in (0, 1, -1):
             shade.append(wedge(u0 + turn, 0.05, u1 + turn + 0.004, 1.0, 0.050))

@@ -228,7 +228,7 @@ def hair():
     at = lambda a, y, o: h.skin(a, y, o)[0]
     aa, k = np.meshgrid(np.linspace(-180, 180, 49), np.linspace(0, 1, 11))
     rim = np.interp(np.abs(aa), [0, 50, 70, 86, 100, 118, 140, 180], [33, 31, 27, 22, 15, 7, 4.6, 3.4])
-    h.part.grid(h.skin(aa, 41.6 * (1 - k) + rim * k, 1.5 - 1.1 * (k > 0.99))[0], h.picture(60, 60, base=160), "head", away=(0, CHIN + 0.12, 0.0))
+    h.part.grid(h.skin(aa, 41.6 * (1 - k) + rim * k, 1.5 - 1.1 * (k > 0.99))[0], h.picture(60, 60, base=180), "head", away=(0, CHIN + 0.12, 0.0))
     h._light(h.part.chunks[-1])
     spring = dict(stiff=4.6, gravity=0.18, drag=0.5, radius=0.02)
     rear = {c: h.chain(f"back{i}", np.stack([at(c, 9, 7.0), *(on_back(c, y, 0.012) for y in (1.36, 1.25, 1.15, 1.06))]), rest=1, **spring) for i, c in enumerate((142, 180, 218))}
@@ -237,9 +237,9 @@ def hair():
         """One lock from the crown to the small of her back."""
         h.base = base
         head = [at(a * 0.94 if a < 180 else 360 - (360 - a) * 0.94, start, 1.6 + 0.3 * off), at(a, 34, 2.5 + 0.7 * off), at(a, 25, 3.7 + 0.8 * off), at(a, 15, 5.0 + off), at(a, 7, 9.0 + off)]
-        mid = 180 + (a - 180) * 0.92
+        mid = 180 + (a - 180) * 0.86
         down = np.linspace(1.385, end, 6)
-        low = [on_back(mid + sway * math.sin(1.5 * i + 0.8), y, 0.010 + 0.0035 * off) for i, y in enumerate(down)]
+        low = [on_back(mid + sway * math.sin(1.5 * i + 0.8), y, 0.010 + 0.0035 * off + (0.009, 0.006, 0.002, 0, 0, 0)[i]) for i, y in enumerate(down)]
         way = np.stack([*head, *low])
         up = unit(way * [1, 0, 1] + [0, 0, 0.004])
         up[0] = unit(up[0] + [0, 1.6, 0])
