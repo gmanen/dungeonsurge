@@ -83,6 +83,7 @@ export function startRun(
         ]),
     ),
     touched: {},
+    looked: {},
     complete: false,
     outcome: null,
   };

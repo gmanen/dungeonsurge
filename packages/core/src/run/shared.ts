@@ -31,7 +31,7 @@ export interface Ctx {
   events: RunEvent[];
 }
 
-/** A working copy of a state whose top level, party, members, `ambientAt`, `roam` and `touched` may be changed freely (replace entries, never edit them). */
+/** A working copy of a state whose top level, party, members, `ambientAt`, `roam`, `touched` and `looked` may be changed freely (replace entries, never edit them). */
 export function draft(state: RunState): RunState {
   return {
     ...state,
@@ -39,6 +39,7 @@ export function draft(state: RunState): RunState {
     ambientAt: { ...state.ambientAt },
     roam: { ...state.roam },
     touched: { ...state.touched },
+    looked: { ...state.looked },
   };
 }
 

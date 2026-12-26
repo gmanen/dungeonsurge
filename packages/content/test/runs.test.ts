@@ -312,6 +312,17 @@ describe("interests", () => {
   });
 });
 
+describe("what the player looks at", () => {
+  it("the player's character does something there that exists", () => {
+    fires((d) => (d.interests[0].look = "juggle"), 'unknown idle "juggle"');
+  });
+
+  it("only what one can look at has lines", () => {
+    fires((d) => (byId(d.props, "pillar").lines = ["Tall."]), "nobody looks at it");
+    fires((d) => (byId(d.props, "chest").lines = ["Full?"]), "nobody looks at it");
+  });
+});
+
 describe("props", () => {
   it("a chest prop rolls a loot table that exists", () => {
     fires(

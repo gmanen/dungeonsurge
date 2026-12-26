@@ -15,7 +15,15 @@ import { screenToGround, toPixels, UNIT } from "../scene/iso.ts";
 import { skillTooltip } from "../skillText.ts";
 import { THEME } from "../theme.ts";
 import type { Fight } from "./fight.ts";
-import { byTouch, DODGE_CODE, isWalkKey, nearestFoe, skillSlotOf, walkDirection } from "./input.ts";
+import {
+  byTouch,
+  DODGE_CODE,
+  isWalkKey,
+  pressed,
+  nearestFoe,
+  skillSlotOf,
+  walkDirection,
+} from "./input.ts";
 import { createFightOverlay, type Speech } from "./overlay.ts";
 import { createShouts, late } from "./shout.ts";
 import type { MemberCard } from "./cards.ts";
@@ -82,19 +90,6 @@ const SWING = 0.28;
 /** Seconds a blow is seen before its numbers rise: a large burst, and any other. */
 const AREA_WAIT = 0.25;
 const BLOW_WAIT = 0.12;
-
-/**
- * What pressing a button of the fight does. A finger does it as it comes down:
- * while another holds the stick, a browser makes no click of a tap.
- */
-const pressed = (press: () => void) => ({
-  click: press,
-  pointerdown: (e: PointerEvent) => {
-    if (e.pointerType === "touch") press();
-  },
-  // Or the click that a lone tap does make would press it twice.
-  touchend: (e: TouchEvent) => e.preventDefault(),
-});
 
 export function createFightView(options: FightViewOptions): FightView {
   const { content, renderer, mixer, host, fight } = options;

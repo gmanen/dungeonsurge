@@ -15,6 +15,7 @@ import { validateBuild } from "../character/build.ts";
 import { withItem, withoutItem, type BuildEdit } from "../character/edit.ts";
 import { hexDistance, hexKey, hexNeighbors } from "../hex.ts";
 import { createRng } from "../rng.ts";
+import { lookAt } from "./look.ts";
 import { addCounts, salvageOf } from "./loot.ts";
 import { isWithThem, welcome } from "./meeting.ts";
 import { memberMaxHp, shareOf } from "./party.ts";
@@ -60,6 +61,8 @@ function dispatch(ctx: Ctx, command: RunCommand): string | null {
   switch (command.type) {
     case "useProp":
       return useProp(ctx, command);
+    case "lookAt":
+      return lookAt(ctx, command);
     case "useSupply":
       return useSupply(ctx, command);
     case "equip":

@@ -3,6 +3,10 @@
     "id": "debris",
     "name": "pile of debris",
     "description": "Fallen stones and rotten beams.",
+    "lines": [
+      "Fallen stones and rotten beams.",
+      "A beam as thick as a leg, and soft as bread inside."
+    ],
     "model": "debris",
     "blocksMove": true,
     "blocksSight": false,
@@ -14,6 +18,10 @@
     "id": "rubble",
     "name": "scatter of rubble",
     "description": "Loose stones underfoot.",
+    "lines": [
+      "Loose stones underfoot. One of them wobbles.",
+      "Chips of the same stone as the ceiling. Best not to dwell on that."
+    ],
     "model": "rubble",
     "blocksMove": false,
     "blocksSight": false,
@@ -46,6 +54,10 @@
     "id": "table",
     "name": "wooden table",
     "description": "A rough table, its legs gnawed.",
+    "lines": [
+      "A rough table, its legs gnawed.",
+      "Somebody carved their name in it, and somebody else corrected the spelling."
+    ],
     "model": "table",
     "blocksMove": true,
     "blocksSight": false,
@@ -99,6 +111,11 @@
     "id": "bookcase",
     "name": "bookcase",
     "description": "Shelves of swollen, mouldy books.",
+    "lines": [
+      "Shelves of swollen, mouldy books.",
+      "\"On the Keeping of Bees\", volumes one to nine. Seven is missing.",
+      "A cookery book. Somebody has written \"no\" beside most of it."
+    ],
     "model": "bookcase",
     "blocksMove": true,
     "blocksSight": true,
@@ -110,6 +127,11 @@
     "id": "crate",
     "name": "crate",
     "description": "A nailed crate, stencilled with a merchant's mark.",
+    "lines": [
+      "A nailed crate, stencilled with a merchant's mark.",
+      "Packed with straw. Only straw.",
+      "\"This side up\", it says, upside down."
+    ],
     "model": "crate",
     "blocksMove": true,
     "blocksSight": false,
@@ -121,6 +143,11 @@
     "id": "barrel",
     "name": "barrel",
     "description": "Something sloshes inside.",
+    "lines": [
+      "Something sloshes inside. It smells of vinegar.",
+      "The hoops have rusted through. Habit holds it together.",
+      "Chalk marks on the lid: somebody kept count of the cups."
+    ],
     "model": "barrel",
     "blocksMove": true,
     "blocksSight": false,
@@ -132,6 +159,11 @@
     "id": "sack",
     "name": "sack",
     "description": "A sack of something lumpy.",
+    "lines": [
+      "Lumpy, and sprouting. These were onions.",
+      "Somebody sewed up the corner with great care. The mice came in at the other.",
+      "Flour once. A brick now."
+    ],
     "model": "sack",
     "blocksMove": false,
     "blocksSight": false,
@@ -143,6 +175,11 @@
     "id": "bones",
     "name": "heap of bones",
     "description": "Picked clean by something.",
+    "lines": [
+      "Picked clean by something.",
+      "Too many ribs for one, too few for two.",
+      "Whoever it was had good teeth."
+    ],
     "model": "bones",
     "blocksMove": false,
     "blocksSight": false,
@@ -154,6 +191,11 @@
     "id": "statue",
     "name": "broken statue",
     "description": "A headless knight in old stone.",
+    "lines": [
+      "A headless knight in old stone.",
+      "The sword is chipped, and the hands are finely made.",
+      "The head is nowhere to be seen. The moss has not missed it."
+    ],
     "model": "statue",
     "blocksMove": true,
     "blocksSight": true,
@@ -186,6 +228,10 @@
     "id": "fallen-pillar",
     "name": "fallen pillar",
     "description": "It held up the ceiling, until it didn't.",
+    "lines": [
+      "It held up the ceiling, until it didn't.",
+      "The break is clean, and older than the dust on it."
+    ],
     "model": "fallen-pillar",
     "blocksMove": true,
     "blocksSight": false,
@@ -208,6 +254,11 @@
     "id": "urns",
     "name": "clay urns",
     "description": "Some still have their lids. One did not survive.",
+    "lines": [
+      "Some still have their lids. One did not survive.",
+      "Dust, and a very surprised beetle.",
+      "A thumb left its print in the clay before it was fired."
+    ],
     "model": "urns",
     "blocksMove": true,
     "blocksSight": false,
@@ -230,6 +281,10 @@
     "id": "sarcophagus",
     "name": "sarcophagus",
     "description": "The lid has been pushed aside.",
+    "lines": [
+      "The lid has been pushed aside.",
+      "The name on the lid has been worn away by the damp."
+    ],
     "model": "sarcophagus",
     "blocksMove": true,
     "blocksSight": false,
@@ -241,6 +296,7 @@
     "id": "cage",
     "name": "iron cage",
     "description": "Its last guest never left.",
+    "lines": ["Its last guest never left.", "The lock is new. The rest is not."],
     "model": "cage",
     "blocksMove": true,
     "blocksSight": false,
@@ -263,6 +319,11 @@
     "id": "pallet",
     "name": "straw pallet",
     "description": "Somebody slept here, and left in a hurry.",
+    "lines": [
+      "Somebody slept here, and left in a hurry.",
+      "The straw still keeps the shape of a shoulder.",
+      "A row of small knots in the ticking: somebody counted sheep, or days."
+    ],
     "model": "pallet",
     "blocksMove": false,
     "blocksSight": false,
@@ -274,6 +335,10 @@
     "id": "mushrooms",
     "name": "patch of mushrooms",
     "description": "They like it here. Nobody else does.",
+    "lines": [
+      "They like it here. Nobody else does.",
+      "A snail has eaten a neat window into the largest."
+    ],
     "model": "mushrooms",
     "blocksMove": false,
     "blocksSight": false,
@@ -285,6 +350,10 @@
     "id": "cocoons",
     "name": "silk cocoons",
     "description": "Wrapped tight. Some of them are about the size of a goblin.",
+    "lines": [
+      "Wrapped tight. Some of them are about the size of a goblin.",
+      "One of them moved. It was the draught. Surely."
+    ],
     "model": "cocoons",
     "blocksMove": false,
     "blocksSight": false,
@@ -296,6 +365,10 @@
     "id": "brazier",
     "name": "brazier",
     "description": "Coals still glowing. Someone was here not long ago.",
+    "lines": [
+      "Coals still glowing. Someone was here not long ago.",
+      "The warmth reaches the fingers first, and then the temper."
+    ],
     "model": "brazier",
     "blocksMove": true,
     "blocksSight": false,
@@ -311,6 +384,11 @@
     "id": "candles",
     "name": "candles",
     "description": "Stubs of wax on a ledge.",
+    "lines": [
+      "Stubs of wax on a ledge.",
+      "The wax has run down in long, patient fingers.",
+      "Tallow, by the smell. The cheap kind."
+    ],
     "model": "candles",
     "blocksMove": false,
     "blocksSight": false,
@@ -365,7 +443,11 @@
   {
     "id": "campfire",
     "name": "old campfire",
-    "description": "A ring of stones around cold ashes. A safe place to rest once.",
+    "description": "A small fire in a ring of stones. A safe place to rest once.",
+    "lines": [
+      "A small fire in a ring of stones. For a moment it smells of home.",
+      "The stones have been warm for a long time. Many hands have been held out here."
+    ],
     "model": "campfire",
     "blocksMove": false,
     "blocksSight": false,
@@ -420,6 +502,11 @@
     "id": "papers",
     "name": "loose papers",
     "description": "Pages from many books, in no order.",
+    "lines": [
+      "Pages from many books, in no order.",
+      "Page 212, and then page 9. It reads better that way.",
+      "A shopping list: lamp oil, string, more string."
+    ],
     "model": "papers",
     "blocksMove": false,
     "blocksSight": false,
@@ -548,6 +635,10 @@
     "id": "lost-lantern",
     "name": "lost lantern",
     "description": "It fell over and went on burning. Whoever dropped it did not come back.",
+    "lines": [
+      "It fell over and went on burning. Whoever dropped it did not come back.",
+      "The handle is bent, the glass is whole. A sturdy piece of work."
+    ],
     "model": "lost-lantern",
     "blocksMove": false,
     "blocksSight": false,
@@ -710,6 +801,10 @@
     "id": "cook-fire",
     "name": "cooking fire",
     "description": "The pot is still warm. Whoever stirred it heard you coming.",
+    "lines": [
+      "The pot is still warm. Whoever stirred it heard you coming.",
+      "Turnip, mostly. The rest is better left unnamed."
+    ],
     "model": "cook-fire",
     "blocksMove": true,
     "blocksSight": false,
@@ -725,6 +820,11 @@
     "id": "crate-stack",
     "name": "stacked crates",
     "description": "Piled up as a screen against prying eyes.",
+    "lines": [
+      "Piled up as a screen against prying eyes.",
+      "Every one of them is empty. That is why they could be stacked so high.",
+      "There is a gap at eye height, worn smooth by somebody's chin."
+    ],
     "model": "crate-stack",
     "blocksMove": true,
     "blocksSight": false,
@@ -747,6 +847,10 @@
     "id": "bonfire",
     "name": "bonfire",
     "description": "Burning high. Nobody here expects to be told off for it.",
+    "lines": [
+      "Burning high. Nobody here expects to be told off for it.",
+      "A chair leg, a broom, half a door. It takes whatever it is given."
+    ],
     "model": "bonfire",
     "blocksMove": true,
     "blocksSight": false,
@@ -773,6 +877,10 @@
     "id": "glowcaps",
     "name": "pale caps",
     "description": "Mushrooms that shine a little, for nobody.",
+    "lines": [
+      "Mushrooms that shine a little, for nobody.",
+      "The light goes out where a finger touches, and slowly comes back."
+    ],
     "model": "glowcaps",
     "blocksMove": false,
     "blocksSight": false,
@@ -801,10 +909,14 @@
     "id": "tally",
     "name": "tally",
     "description": "Somebody counted the days here.",
+    "lines": [
+      "Somebody counted the days here.",
+      "The strokes grow neater towards the end. Practice, perhaps."
+    ],
     "model": "tally",
     "blocksMove": true,
     "blocksSight": false,
-    "interests": [],
+    "interests": ["curios"],
     "glyph": "\u2263",
     "color": "#c4b8a4"
   },
