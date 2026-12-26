@@ -176,7 +176,8 @@ const LIGHTS = /* glsl */ `
   float dsReached = 1.0;
   #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
     DirectionalLightShadow dsCast = directionalLightShadows[0];
-    if (receiveShadow && dsLit > 0.0) dsReached = dsCastOn(directionalShadowMap[0], dsCast.shadowMapSize, dsCast.shadowBias, vDirectionalShadowCoord[0].xyz);
+    // A broad face the sun grazes would throw stripes of shadow on itself.
+    if (receiveShadow && dsLit > 0.0) dsReached = dsCastOn(directionalShadowMap[0], dsCast.shadowMapSize, dsCast.shadowBias * mix(6.0, 1.0, smoothstep(0.15, 0.6, dsLit)), vDirectionalShadowCoord[0].xyz);
   #endif
 `;
 
@@ -229,7 +230,7 @@ const TONES = /* glsl */ `
   float dsFloor = smoothstep(0.9, 0.97, dsUp) * (1.0 - smoothstep(0.35, 0.9, abs(vWorld.y)));
   // Walls likewise, but there some of the fire's own orange stays. Leaves (without ink) keep their green.
   dsFloor = max(dsFloor, 0.7 * step(0.01, uInk));
-  dsLight = mix(dsLight, vec3(1.0, 0.71, 0.38) * max(mix(0.85, 1.3, smoothstep(0.2, 1.5, dsFire.r)), dsLight.r), dsFloor * 0.86 * (1.0 - exp(-1.15 * dsFire.r)));
+  dsLight = mix(dsLight, vec3(1.0, 0.65, 0.32) * max(mix(0.85, 1.16, smoothstep(0.2, 1.5, dsFire.r)), dsLight.r), dsFloor * 0.86 * (1.0 - exp(-1.15 * dsFire.r)));
   dsFire *= 1.0 - dsFloor;
   // Where it turns sharply runs a drawn line, and where it turns away from the eye: its own colour, darker.
   vec3 dsSide = normalize(vNormal);

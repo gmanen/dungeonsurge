@@ -482,6 +482,10 @@ It is a fixed plan, not a generated one.
   as much as one: hang a `lantern` on a model and it shines. A small pane is a lamp and lights all round, a larger one
   a window that lights what lies before it. Warm pools need a cool, darker rest: the evening's own light is low.
   Only fires that flicker over a workplace are still in `FLAMES`.
+- **Rock is broad planes** (`crag` in `tools/props/city.py`): few corners, each worn to a narrow band that catches the
+  light, planes that bend once halfway up, uneven steps where it broke back, a thin crack here and there. Its matter
+  `crag` has strokes but no relief: a fine texture on something this large reads as blotches. Grass (`turf`) is a
+  cushion that rolls over the edge, with single blades hanging from it. The rock is cooler and darker than the temple.
 - **The cliff** is one front (`cliff`) and two stretches of rock 28 wide (`cliff-a`, `cliff-b`), set side by side.
   Its stone is painted much bluer and lighter than it should look: the gold of the sun takes that away.
 - **Before the cliff the camera looks up** (`LOOKS_UP` in `town/screen.ts`), or the temple would be cut off.
