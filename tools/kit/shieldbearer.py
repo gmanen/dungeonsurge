@@ -9,8 +9,8 @@ import math
 import numpy as np
 
 import goblin
-from drawn import folds, hung, pen, tone, under, wedge
-from goblin import CLOTH, ELBOW, HEAD, LEATHER, LINEN, MAIN, METALS, SEAM, STEEL, WRIST, Wear, girdle, grown, on_arm, on_leg, on_trunk, skeleton, smooth, trunk, wound
+from drawn import folds, hung, muddy, pen, quad, sewn, stitches, tone, under, wedge
+from goblin import CLOTH, ELBOW, HEAD, LEATHER, LINEN, MAIN, METALS, SEAM, STEEL, THREAD, WRIST, Wear, girdle, grown, on_arm, on_leg, on_trunk, skeleton, smooth, trunk, wound
 from mesh import curve, unit
 from solid import around, ragged
 
@@ -56,8 +56,35 @@ def links(p, across, down, seed=0):
     for _ in range(9):
         a, b, w = rng.uniform(0, 1), rng.uniform(0.1, 0.95), rng.uniform(0.06, 0.13)
         spots = np.maximum(spots, np.exp(-((((u - a + 0.5) % 1 - 0.5) / w) ** 2) - ((v - b) / (w * 2)) ** 2))
-    much = 0.30 + 0.70 * smooth(0.25, 0.5, spots)
-    return p.shade(0.80 + much * (0.42 * ring - 0.17 * (r < 0.24)))
+    much = 0.52 + 0.48 * smooth(0.25, 0.5, spots)
+    # Every link stands out a little: the light runs over them as the mail turns.
+    p.emboss(lambda *_: 1.5 * ring - 0.8)
+    return p.shade(0.82 + much * (0.42 * ring - 0.20 * (r < 0.24)))
+
+
+def gone(p, places):
+    """Holes where links have burst: dark, their edge in single links, and what it wears under it."""
+    u, v = p.grid()
+    from solid import wash
+
+    for a, b, wide, high in places:
+        turn = np.arctan2((v - b) / high, (u - a) / wide)
+        d = np.hypot((u - a) / wide, (v - b) / high) * (1 + 0.13 * np.sin(turn * 5 + a * 40) + 0.07 * np.sin(turn * 11))
+        wash(p, np.clip((1 - d) * 14, 0, 1), (0.36, 0.32, 0.34))
+        p.emboss(lambda *_, d=d: -2.0 * np.clip((1 - d) * 8, 0, 1))
+        for k in range(9):
+            t = k / 9 * math.tau
+            x, y = a + wide * 1.04 * math.cos(t), b + high * 1.04 * math.sin(t)
+            p.dot(x, y, 0.0062, (0, 225)).dot(x, y, 0.0032, (0, 90))
+
+
+def leathers(p, hem):
+    """What holds the mail together by now: strips of hide along its edges, laced on."""
+    strip = [(k / 40, (hem - 0.005 * math.sin(k * 1.3))) for k in range(41)]
+    p.poly([*strip, (1, 1), (0, 1)], LEATHER)
+    tone(p, [[(u, v) for u, v in strip] + [(u, v + 0.018) for u, v in strip[::-1]]], (0.70, 0.64, 0.64))
+    p.emboss(lambda u, v: 2.4 * smooth(hem - 0.004, hem + 0.012, v))
+    stitches(p, [(0.01, hem), (0.33, hem - 0.004), (0.66, hem + 0.003), (0.99, hem)], 46, 26, THREAD, 5)
 
 
 def mail(w, cover=links):
@@ -68,7 +95,16 @@ def mail(w, cover=links):
     q[:, -1] = q[:, 0]
     p = w.patch(1200, 560, MAIN)
     cover(p, 74, 34, 1)
-    folds(p, q, CLOTH, SEAM, wide=6, depth=0.0026, ink_at=0.006, pen_width=6, least=5)
+    folds(p, q, CLOTH, SEAM, wide=6, depth=0.0046 if cover is links else 0.0026, ink_at=0.006, pen_width=6, least=5)
+    if cover is links:
+        gone(p, [(0.115, 0.62, 0.034, 0.10), (0.80, 0.40, 0.022, 0.07)])
+        # A yoke of hide where the weight hangs.
+        yoke = [(k / 40, 0.20 + 0.055 * abs(math.cos(k / 40 * math.tau)) + 0.008 * math.sin(k * 1.7)) for k in range(41)]
+        p.poly([(0, 0), *yoke, (1, 0)], LEATHER)
+        tone(p, [[(u, v) for u, v in yoke] + [(u, v - 0.022) for u, v in yoke[::-1]]], (0.72, 0.66, 0.66))
+        p.emboss(lambda u, v: 2.4 * smooth(0.004, -0.012, v - np.interp(u, *zip(*yoke))))
+        for lo, hi in ((0, 14), (13, 27), (26, 40)):
+            stitches(p, yoke[lo : hi + 1 : 2] if (hi - lo) % 2 == 0 else yoke[lo:hi + 1], 14, 28, THREAD, 5)
     tone(p, [wedge(u, 1, u + d, 0.76, 0.024) for u, d in ((0.06, 0.01), (0.2, -0.01), (0.33, 0.012), (0.46, 0.01), (0.6, -0.014), (0.74, 0.01), (0.88, -0.01))], CLOTH)
     # A split over the breast, held with rope.
     pen(p, [[(0.5, 0.12), (0.506, 0.3), (0.5, 0.48)]], 14, SEAM)
@@ -84,11 +120,16 @@ def mail(w, cover=links):
     q = q + (t * ragged(cols, 8, 0.050, 8 // w.plain))[..., None] * unit(q[-1] - q[-4])[None]
     p = w.patch(1300, 640, MAIN)
     cover(p, 84, 42, 2)
-    folds(p, q, CLOTH, SEAM, wide=6, depth=0.0045, ink_at=0.009, pen_width=7, least=7)
+    folds(p, q, CLOTH, SEAM, wide=6, depth=0.0070 if cover is links else 0.0045, ink_at=0.009, pen_width=7, least=7)
+    if cover is links:
+        gone(p, [(0.38, 0.46, 0.030, 0.11), (0.70, 0.66, 0.020, 0.075), (0.09, 0.56, 0.016, 0.06)])
+        sewn(p, quad(0.57, 0.42, 0.075, 0.23, 0.06), LEATHER, THREAD, 16)
+        leathers(p, 0.90)
     tone(p, [under(0.10, 0.02, 5)], CLOTH)
-    # Links of brass along the hem, half of them gone.
+    # Links of brass above it, half of them gone.
     for u0, u1 in ((0.03, 0.22), (0.30, 0.41), (0.55, 0.83)) if cover is links else ():
-        p.line([(u0, 0.955), (u1, 0.955)], 0.012, (1, 190))
+        p.line([(u0, 0.875), (u1, 0.875)], 0.009, (1, 190))
+    muddy(p, 0.86, 1)
 
     def near(p_):
         k = smooth(0.80, 0.56, p_[:, 1]) * (0.30 + 0.45 * smooth(-0.06, 0.10, p_[:, 2]))
@@ -110,6 +151,8 @@ def mail(w, cover=links):
     p = w.patch(520, 380, MAIN)
     cover(p, 32, 24, 3)
     tone(p, [wedge(0.3, 0.3, 0.24, 1, 0.12), wedge(0.72, 0.25, 0.78, 1, 0.12)], CLOTH)
+    if cover is links:
+        leathers(p, 0.88)
     w.part.sheet(q, 0.012, p, on_arm, away=line, lining_patch=dark, closed=True)
     w.part.mirror(m)
 

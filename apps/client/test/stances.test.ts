@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
-import { loadContent, readyBuilds } from "@dungeonsurge/content";
+import { loadContent, readyBuilds, type Gait } from "@dungeonsurge/content";
 import { FRAME } from "../src/scene/idles.ts";
-import type { Pose } from "../src/scene/pose.ts";
+import { poseHumanoid, type Motion, type Pose } from "../src/scene/pose.ts";
 import { mannerOf, standPose, type Temper } from "../src/scene/stances.ts";
 
 const TEMPERS: Temper[] = ["relaxed", "proud", "stern", "wary", "weary", "shy"];
@@ -47,4 +47,31 @@ test("a stance comes from the data, and nobody in a ready-made party shares one"
     const stances = [leader, ...companions].map(stance).filter(Boolean);
     expect(new Set(stances).size, id).toBe(stances.length);
   }
+});
+
+test("a way of running is a person's own: without one they run as everybody does", () => {
+  const run = (gait?: Gait, more: Partial<Motion> = {}): Pose =>
+    poseHumanoid({
+      time: 0,
+      stride: 1.1,
+      pace: 1.4,
+      windup: null,
+      gesture: null,
+      guard: false,
+      free: true,
+      down: false,
+      asleep: false,
+      stunned: false,
+      hold: { style: "claw", both: false, shield: false },
+      manner: { temper: "shy", gait },
+      ...more,
+    });
+  const none = { lean: 0, shoulders: 0, bounce: 0, trail: 1 };
+  const eager = { ...none, lean: 1, shoulders: 1, bounce: 1 };
+  expect(run(none)).toEqual(run());
+  const [plain, leaning] = [run(), run(eager)];
+  expect(leaning.turns.chest![0]).toBeGreaterThan(plain.turns.chest![0] + 0.1);
+  expect(Math.abs(leaning.turns.chest![1])).toBeGreaterThan(Math.abs(plain.turns.chest![1]));
+  // It is for a run only.
+  expect(run(eager, { pace: 0.4 })).toEqual(run(undefined, { pace: 0.4 }));
 });

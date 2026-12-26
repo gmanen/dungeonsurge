@@ -45,10 +45,17 @@ def make(name):
     name = name.removesuffix(":close")
     kind, _, rest = name.partition(":")
     if kind == "body":
-        bald = rest.removeprefix("drawn").strip(":")
-        return Entry(kind, body.head_part(rest.startswith("drawn"), importlib.import_module(bald).pate if bald else None), ["skin"], body.JAW, face=True)
+        who = rest.removeprefix("drawn").strip(":")
+        one = importlib.import_module(who) if who else None
+        return Entry(kind, body.head_part(rest.startswith("drawn"), getattr(one, "pate", None), getattr(one, "ROWS", None)), ["skin"], body.JAW, face=True)
     if kind == "ears":
         shape, _, drawn = rest.partition(":")
+        if drawn in ALONE:  # on a head of their own
+            one = importlib.import_module(drawn)
+            part = body.ears_part(shape, True, one.EAR)
+            if hasattr(one, "beside"):
+                one.beside(part)
+            return Entry(f"ears:{shape}", part, ["skin"], face=True, worn=True)
         return Entry(f"ears:{shape}", body.ears_part(shape, bool(drawn)), ["skin"], face=True)
     if kind == "side":
         look, _, mood = rest.partition(":")
@@ -63,7 +70,7 @@ def make(name):
         if kind == "outfit":
             return one.outfit()
         h = one.hair()
-        return Entry(name, h.part, ["hair", "trim"], h.bones, h.springs, both=True)
+        return Entry(name, h.part, ["hair", "trim"], h.bones, h.springs, both=True, worn=getattr(h, "worn", False))
     if kind == "hair":
         h = hair.STYLES[rest]()
         return Entry(name, h.part, ["hair", "trim"], h.bones, h.springs, both=True)
@@ -118,7 +125,7 @@ def main(asked):
     if who:
         asked = asked[1:]
         one = importlib.import_module(who)
-        every = ["body" + ":drawn" * getattr(one, "NECK", False) + f":{who}" * hasattr(one, "pate"), f"ears:{'pointed' if who in POINTED else 'round'}{':drawn' if hasattr(one, 'head') else ''}", f"face:{who}", f"face:{who}:shut", *([f"face:{who}:half"] if faces.deep(who) else []), *(f"face:{who}:{m}" for m in faces.MOODS if who in MOODY and (faces.deep(who) or m not in faces.RARE)), f"hair:{who}", f"outfit:{who}"]
+        every = ["body" + ":drawn" * getattr(one, "NECK", False) + f":{who}" * (hasattr(one, "pate") or hasattr(one, "ROWS")), f"ears:{'pointed' if who in POINTED else 'round'}{f':{who}' if hasattr(one, 'EAR') else ':drawn' if hasattr(one, 'head') else ''}", f"face:{who}", f"face:{who}:shut", *([f"face:{who}:half"] if faces.deep(who) else []), *(f"face:{who}:{m}" for m in faces.MOODS if who in MOODY and (faces.deep(who) or m not in faces.RARE)), f"hair:{who}", f"outfit:{who}"]
         if faces.beheld(who):
             every[-2:-2] = [f"side:{who}", f"side:{who}:open"]
         if faces.deep(who):

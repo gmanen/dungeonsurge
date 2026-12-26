@@ -511,6 +511,21 @@ function holding(side: "R" | "L", at: Vector3, way: Vector3, f: Frame): [Turn, T
   return [arm[0], arm[1], turnOf(turned.invert().multiply(basis))];
 }
 
+/** Both hands on a long hilt at `at` (in arm lengths, from between the shoulders), its point `way`. */
+export function holdBoth(p: Pose, m: Motion, at: Point, way: Point): void {
+  const f = m.frame ?? FRAME;
+  const points = new Vector3(...way).normalize();
+  const hand = new Vector3(...at).multiplyScalar(f.upper + f.fore);
+  hand.y += f.shoulder;
+  for (const side of ["R", "L"] as const) {
+    const [arm, fore, turn] = holding(side, hand, points, f);
+    p.turns[`arm${side}`] = arm;
+    p.turns[`fore${side}`] = fore;
+    p.turns[`hand${side}`] = turn;
+    hand.addScaledVector(points, -HANDS);
+  }
+}
+
 /** Where the feet stand on guard: out to the side, and ahead. */
 const STANDS = { L: [0.235, 0.12], R: [-0.235, -0.25] } as const;
 

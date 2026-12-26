@@ -10,7 +10,7 @@ import { Euler, Matrix4, Quaternion, Vector3 } from "three";
 import { FRAME, limb, type Frame } from "./idles.ts";
 import type { Pose, Turn } from "./pose.ts";
 
-import type { StanceId } from "@dungeonsurge/content";
+import type { Gait, StanceId } from "@dungeonsurge/content";
 
 export type Temper = StanceId;
 
@@ -199,6 +199,8 @@ export interface Manner {
   temper: Temper;
   /** How far the clothes stand out in front, where hands lie on them, in metres. */
   round?: number | undefined;
+  /** How somebody runs. */
+  gait?: Gait | undefined;
 }
 
 /** Whose clothes stand out in front, and how far. */
@@ -212,8 +214,16 @@ const ROUND: Readonly<Record<string, number>> = {
   elin: 0.04,
   maren: 0.04,
 };
-export const mannerOf = (who: string | undefined, temper: Temper | undefined): Manner | undefined =>
-  temper && { temper, round: who === undefined ? undefined : ROUND[who] };
+export const mannerOf = (
+  who: string | undefined,
+  temper: Temper | undefined,
+  gait?: Gait,
+): Manner | undefined =>
+  temper && {
+    temper,
+    round: who === undefined ? undefined : ROUND[who],
+    gait,
+  };
 
 /** Whether the left hand rests on what hangs at the belt. */
 export const restsOnHilt = (m: Manner | undefined): boolean =>
@@ -361,8 +371,16 @@ export function standPose(p: Pose, m: Standing): { R?: number; L?: number } {
     if (place === "folded") {
       // One hand lies over the other.
       const [x, y, z] = PLACES.folded.at;
-      const over = side === "R" ? 0.026 : 0;
-      return { ...PLACES.folded, at: [x, y + over * 0.6, z + (m.manner.round ?? 0) + over] };
+      const front = z + (m.manner.round ?? 0);
+      if (side === "L") return { ...PLACES.folded, at: [x, y, front] };
+      // Its fingers lie stretched across the back of the other, so that they can be told apart.
+      return {
+        at: [x + 0.012, y + 0.016, front + 0.058],
+        elbow: PLACES.folded.elbow,
+        fingers: [-0.93, -0.36, -0.02],
+        palm: [-0.05, 0.22, -1],
+        open: 1,
+      };
     }
     if (place === "belt") {
       const [x, y, z] = PLACES.belt.at;

@@ -434,19 +434,19 @@ def front_of_face(x, h):
     return out
 
 
-def round_face(p, n):
+def round_face(p, n, begins=(0.02, 0.05)):
     """Light falls on a face as on an egg: no harsh shadows from the nose and the lids."""
     egg = unit((p - np.array([0, CHIN + 0.115, -0.01])) / np.array([0.088, 0.13, 0.1]) ** 2)
-    front = smooth(0.02, 0.05, p[:, 2])[:, None] * smooth(CHIN - 0.004, CHIN + 0.006, p[:, 1])[:, None]
+    front = smooth(*begins, p[:, 2])[:, None] * smooth(CHIN - 0.004, CHIN + 0.006, p[:, 1])[:, None]
     return n * (1 - front) + egg * front
 
 
-def head_part(drawn=False, pate=None):
-    """The head and its neck. `drawn`: the neck is a little slimmer in the middle and shows two faint muscles. `pate`: paints a bald head, by the angle and the height over the chin."""
+def head_part(drawn=False, pate=None, chin=None):
+    """The head and its neck. `drawn`: the neck is a little slimmer in the middle and shows two faint muscles. `pate`: paints a bald head, by the angle and the height over the chin. `chin`: closer rows there, for a small one."""
     part = Part(Atlas(1024, 512))
     skin = part.atlas.patch(1000, 600).fill((0, 200))
     # Warm on the cheeks, the tip of the nose lit, shadow under the jaw.
-    h = np.concatenate([[0, 0.003, 0.008, 0.0135], MOUTH, np.linspace(0.0820, 0.203, 21), [0.213, 0.222, 0.229, 0.234, 0.237]])
+    h = np.concatenate([chin or [0, 0.003, 0.008, 0.0135], MOUTH, np.linspace(0.0820, 0.203, 21), [0.213, 0.222, 0.229, 0.234, 0.237]])
     aa, hh = np.meshgrid(angles(65), h)
     p = head_point(aa, hh)
     # A head's shape lifts the jaw up to the ear and leaves what lies behind it (`head` in heads.py), hair as well: the
@@ -455,12 +455,13 @@ def head_part(drawn=False, pate=None):
     p[..., 1] += 0.036 * gone * smooth(-0.135, -0.075, p[..., 2]) * smooth(0.085, 0.020, hh)
     # Closed under the chin, where the first ring would leave a small dark hole.
     h = np.concatenate([[0], h])
-    p = np.concatenate([np.broadcast_to(p[0].mean(0), (1, 65, 3)), p])
+    p = np.concatenate([np.broadcast_to(p[0, 32] if chin else p[0].mean(0), (1, 65, 3)), p])
     centre = np.stack([h * 0, h + CHIN, np.interp(h, [0, 0.03, 0.05], [0.055, 0.03, 0.0])], 1)
     if pate:
         rows = np.linspace(1, 0, len(h))
         pate(skin, lambda a, high: (0.5 + np.asarray(a) / 360, np.interp(high, h, rows)))
-    part.grid(p, skin, mouth, (0, 1, 1, 0), away=centre, normals=round_face)
+    lit = (lambda q, n: round_face(q + [0, 0.006, 0], n, (-0.050, -0.030))) if chin else round_face  # the light goes round the tip of a small chin
+    part.grid(p, skin, mouth, (0, 1, 1, 0), away=centre, normals=lit)
     thin = np.repeat(np.concatenate([[0, 0.4], h[2:] * 0 + 1])[:, None], 65, 1)
     # A thinner line round the lips, or it would fill the crease between them.
     q = p.reshape(-1, 65, 3)
@@ -490,7 +491,7 @@ def head_part(drawn=False, pate=None):
     return part
 
 
-def ears_part(kind, drawn=False):
+def ears_part(kind, drawn=False, at=(0.0785, CHIN + 0.084, -0.004)):
     part = Part(Atlas(512, 256))
     skin = part.atlas.patch(480, 240).fill((0, 200))
     # From its middle (v 0) to the rim and round behind: the hollow is one flat dark shape, with an edge.
@@ -510,7 +511,7 @@ def ears_part(kind, drawn=False):
         lean = -0.62
     outline = spline([*rim, rim[0]], 25)
     mid = outline[:-1].mean(0) + (np.array([0.006, 0]) if kind == "round" else np.array([0.012, 0]))
-    base = np.array([0.0785, CHIN + 0.084, -0.004])
+    base = np.array(at)
     back = turn((0, 1, 0), lean) @ turn((0, 0, 1), -0.12)
     rows = []
     for grow, deep in ((0.02, 0.002), (0.55, -0.003), (0.82, 0.0035), (1.0, 0.0035), (1.0, -0.0035), (0.6, -0.008), (0.02, -0.01)):

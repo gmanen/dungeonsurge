@@ -8,8 +8,8 @@ import math
 import numpy as np
 
 import bones
-from bones import BONE, CLOTH, D, ELBOW, HEAD, INK, LEATHER, LINEN, MAIN, OWN, RUST, SEAM, SHOULDER, STRAP, TRIM, VOID, WRIST, Wear, belt, jaw, on_arm, on_leg, rags, skeleton, trunk, wound
-from drawn import folds, hung, pen, tone, under, wedge
+from bones import BONE, CLOTH, D, ELBOW, HEAD, INK, LEATHER, LINEN, MAIN, OWN, RUST, SEAM, SHOULDER, STRAP, THREAD, TRIM, VOID, WRIST, Wear, belt, jaw, on_arm, on_leg, rags, skeleton, trunk, wound
+from drawn import folds, hung, muddy, pen, quad, raised, seam, sewn, stitches, tone, under, wedge
 from mesh import curve, smooth, unit
 from outfits import weave
 from solid import around, bent, ragged
@@ -114,6 +114,12 @@ def middle_of(q, back=0.0):
 def cloak(w):
     q = torn_hem(hung("boneclothes-cloak", (32, 105)), 27, 0.22, 7, 5)
     p = cloth(w, q, (1200, 960), MAIN, 9, 13)
+    muddy(p, 0.82, 5)
+    for u in (0.27, 0.73):
+        seam(p, [(u, 0.03), (u + 0.005, 0.5), (u, 0.97)], THREAD)
+    sewn(p, quad(0.44, 0.52, 0.10, 0.13, 0.1), "#4b4438", THREAD, 16)
+    sewn(p, quad(0.86, 0.40, 0.07, 0.11, -0.12), "#54483a", THREAD, 16)
+    stitches(p, [(0.57, 0.24), (0.585, 0.34), (0.57, 0.46)], 8, 32, THREAD, 6)
     for u, v, r in ((0.30, 0.70, 0.016), (0.62, 0.80, 0.022), (0.80, 0.62, 0.012)):  # moth holes
         p.dot(u, v, r, (0, 66), squash=1.5)
     near = swinging(w, "cloak", q, "chest", (7, 14, 22, 31), 4, stiff=1.7, gravity=0.8, drag=0.5, radius=0.05)
@@ -295,12 +301,25 @@ def robe(w, room=0.0):
     crease = 0.008 * np.sin(yy * 34 + 2.4 * np.sin(aa * 2 + 0.6)) * smooth(1.04, 1.12, yy) + 0.008 * np.cos(aa * 12) * np.exp(-(((yy - 1.02) / 0.05) ** 2))
     q = closed(trunk(aa, yy, 0.016 + bag + crease + room * np.clip(0.2 - np.cos(aa), 0, 1)))
     near = lambda p_: {**{n: v for n, v in bones.on_spine(np.minimum(p_, [9, 1.47, 9])).items()}}
-    w.part.grid(q, cloth(w, q, (1000, 460), MAIN, 21), near, away=middle_of(q))
+    p = cloth(w, q, (1000, 460), MAIN, 21)
+    for u in (0.27, 0.73):
+        seam(p, [(u, 0.05), (u, 0.5), (u, 0.95)], (1, 120))
+    w.part.grid(q, p, near, away=middle_of(q))
     # Below it, to the floor.
     q = torn_hem(closed(hung("boneclothes-robe", (32, 129))), 17, 0.085, 9, 6, ring=True)
     hem = q
     p = cloth(w, q, (1500, 860), MAIN, 22, 15, 0.05)
+    # Panels sewn together, two lines of green round the hem with teeth between them, and the dirt of every crypt he has read in.
+    for u in (0.10, 0.27, 0.73, 0.90):
+        seam(p, [(u, 0.03), (u + 0.003, 0.4), (u, 0.76)], (1, 120))
     p.line([(0, 0.86), (1, 0.86)], 0.010, TRIM)
+    p.line([(0, 0.775), (1, 0.775)], 0.004, TRIM)
+    teeth = np.linspace(0, 1, 61)[:-1]
+    for u in teeth:
+        p.poly([(u + 0.002, 0.846), (u + 0.0085, 0.795), (u + 0.015, 0.846)], (1, 150))
+    p.emboss(lambda u, v: 1.6 * (np.abs(v - 0.86) < 0.009) + 1.2 * (np.abs(v - 0.775) < 0.004))
+    sewn(p, quad(0.17, 0.60, 0.065, 0.12, 0.06), (0, 120), (1, 120), 15)
+    muddy(p, 0.90, 2, (0.66, 0.68, 0.74))
 
     def low(p_):
         k = smooth(0.94, 0.52, p_[:, 1]) * (0.20 + 0.72 * smooth(-0.08, 0.10, p_[:, 2]))
@@ -360,10 +379,33 @@ def sleeves(w):
     w.part.mirror(m)
 
 
+def sign(p, colour):
+    """The skull with a flame over it, as on the stole, large on his back; the thread has come loose in places."""
+    for turn_ in (0.0, 1.0):  # the middle of the back is where the picture ends and begins
+        at = lambda x, y: (turn_ + x / p.w, 0.41 + y / p.h)
+        shape = [(-34, -6), (-30, -32), (-14, -46), (14, -46), (30, -32), (34, -6), (24, 14), (17, 18), (17, 36), (-17, 36), (-17, 18), (-24, 14)]
+        p.poly([at(*c) for c in shape], colour)
+        for m in (-1, 1):
+            p.poly([at(m * x, y) for x, y in ((6, -8), (22, -16), (25, 0), (12, 6))], MAIN)
+        p.poly([at(0, 6), at(5, 16), at(-5, 16)], MAIN)
+        for x in (-9, 0, 9):
+            p.line([at(x, 24), at(x, 38)], 0.0035, MAIN)
+        p.poly([at(*c) for c in ((-30, -56), (-20, -84), (-10, -72), (0, -112), (12, -76), (22, -90), (30, -56), (0, -62))], colour)
+        for m in (-1, 1):  # rays to both sides
+            for k, long in enumerate((62, 48, 36)):
+                y = -26 + k * 24
+                p.poly([at(m * 46, y - 4), at(m * (46 + long), y + 1), at(m * 46, y + 6)], colour)
+    raised(p, [[(0.02, 0.35), (0.02, 0.42), (0.02, 0.48)], [(0.98, 0.35), (0.98, 0.42), (0.98, 0.48)]], 1.2, 40, 8)
+
+
 def mantle(w, ink=MAIN, line=TRIM):
     q = torn_hem(closed(hung("boneclothes-mantle", (22, 97))), 3, 0.060, 6, 3, ring=True)
     p = cloth(w, q, (1200, 420), ink, 27, 7, 0.12)
     p.line([(0, 0.80), (1, 0.80)], 0.014, line)
+    p.line([(0, 0.70), (1, 0.70)], 0.004, line)
+    p.emboss(lambda u, v: 1.8 * (np.abs(v - 0.80) < 0.020) + 1.2 * (np.abs(v - 0.70) < 0.008))
+    if ink == MAIN:
+        sign(p, line)
 
     def near(p_):
         # It fell over arms that hang: it is already where they are.

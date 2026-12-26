@@ -795,6 +795,10 @@ export async function loadCharacter(
   let blink = 2 + Math.random() * 3;
   const swing = swinging();
   const carry = carried(vrm.springBoneManager, root);
+  loosen(
+    vrm.springBoneManager,
+    typeof source !== "string" && "gait" in source ? source.gait?.trail : 1,
+  );
 
   return {
     root,
@@ -875,6 +879,13 @@ export async function loadCharacter(
     },
     dispose: () => clear(root, skins, materials),
   };
+}
+
+/** A hem that swings (`hem` in tools/kit/trailing.py) trails `much` further than it was made to. */
+function loosen(springs: VRMSpringBoneManager | null | undefined, much = 1): void {
+  if (much === 1) return;
+  for (const { bone, settings } of springs?.joints ?? [])
+    if (/sway-/.test(bone.name)) settings.stiffness /= much;
 }
 
 /** How fast a turn hair and cloth trail behind, in radians a second. */
