@@ -52,6 +52,46 @@ const BLADE = [
   [ROOT + LONG, 0.0015, 0.0015],
 ] as const;
 
+/** One end of the ribbon: thin wool that sways aside and has frayed. */
+function ribbonEnd(p: PropBuilder, side: 1 | -1, long: number): void {
+  const steps = brief ? 4 : 10;
+  const at = (t: number): [number, number, number, number] => [
+    side * (0.002 + 0.03 * t ** 1.4 + 0.009 * Math.sin(t * 5.2 + side)),
+    0.011 * Math.sin(t * 4.4 + side * 0.9) * t,
+    -0.146 - long * t,
+    // Gathered in the ring, and widest where it ends.
+    0.004 + 0.0085 * Math.min(1, t * 1.5) ** 0.7,
+  ];
+  p.add(
+    strip(
+      Array.from({ length: steps + 1 }, (_, i) => at(i / steps)),
+      0.0007,
+    ),
+    WOOL[0],
+    {
+      line: false,
+    },
+  );
+  // Threads of unlike length where it was torn off, not cut.
+  const [x, y, z, wide] = at(1);
+  for (const [i, more] of (brief ? [0.012] : [0.003, 0.0075, 0.005, 0.011, 0.007]).entries()) {
+    const across = brief ? 0 : (i / 2 - 1) * wide * 0.78;
+    const [thread, off] = [brief ? wide * 0.8 : wide * 0.27, side * 0.001];
+    p.add(
+      strip(
+        [
+          [x + across, y, z + 0.002, thread],
+          [x + across * 0.98 + off * 0.4, y + off * 0.5, z - more * 0.55, thread * 0.7],
+          [x + across * 0.9 + off, y + off, z - more, 0.0005],
+        ],
+        0.0006,
+      ),
+      WOOL[i % 2 ? 1 : 0],
+      { line: false },
+    );
+  }
+}
+
 /** A sword of no great price, ground and oiled every evening. */
 function keptSword(p: PropBuilder): void {
   // Honed so often that only two shallow places are left where it met something.
@@ -130,23 +170,8 @@ function keptSword(p: PropBuilder): void {
   );
   // A ribbon through a ring in it, two ends of unlike length, and four beads on a cord.
   nail(p, ring(0.0085, 0.0028, 9), DARK_GOLD, { at: [0, 0, -0.148], turn: [0, Math.PI / 2, 0] });
-  for (const [side, long] of [
-    [-1, 0.15],
-    [1, 0.11],
-  ] as const)
-    p.add(
-      strip(
-        [
-          [0.002 * side, 0, -0.146, 0.004],
-          [0.012 * side, 0.004, -0.17, 0.0105],
-          [0.017 * side, -0.004, -0.146 - long * 0.62, 0.013],
-          [0.026 * side, 0.003, -0.146 - long, 0.0125],
-          [0.03 * side, 0.004, -0.156 - long, 0.003],
-        ],
-        0.0018,
-      ),
-      WOOL[0],
-    );
+  ribbonEnd(p, -1, 0.15);
+  ribbonEnd(p, 1, 0.105);
   p.add(tube(0.0022, 0.0022, 0.078, 5), DARK_LEATHER, {
     at: [0, 0.008, -0.186],
     turn: FORWARD,

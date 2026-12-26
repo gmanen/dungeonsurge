@@ -62,6 +62,8 @@ export interface WorldFrame {
   rest: { around: Point | null } | null;
   /** Somebody talks to the leader: who (a companion's id), and they look at each other. */
   talk: { speaker: string } | null;
+  /** Props (props.json) somebody has picked up in a talk: they lie there no more. */
+  taken: ReadonlySet<string>;
   /** Where the leader walks to (a click), in world pixels. */
   goal: Point | null;
   now: number;
@@ -241,11 +243,14 @@ export function createWorldView(
   fog.setOn(true);
 
   let shownProps: RunState["map"]["props"] | null = null;
-  function syncProps(state: RunState): void {
-    if (state.map.props === shownProps) return;
+  let shownTaken = 0;
+  function syncProps(state: RunState, taken: ReadonlySet<string>): void {
+    if (state.map.props === shownProps && taken.size === shownTaken) return;
     shownProps = state.map.props;
+    shownTaken = taken.size;
+    const there = shownProps.filter((placed) => !taken.has(placed.prop));
     place.setProps([
-      ...shownProps.map((placed) => ({
+      ...there.map((placed) => ({
         model: index.props.get(placed.prop)?.model ?? "",
         hex: placed.hex,
         used: placed.used === true,
@@ -459,7 +464,7 @@ export function createWorldView(
 
   return {
     draw(frame) {
-      syncProps(frame.state);
+      syncProps(frame.state, frame.taken);
       updateFog(frame);
       rings.clear();
       drawMonsters(frame);
