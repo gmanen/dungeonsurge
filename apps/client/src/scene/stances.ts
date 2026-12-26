@@ -74,6 +74,22 @@ const PLACES = {
     palm: [-0.8, 0, -0.6],
     open: 0.08,
   },
+  /** On the edge of a counter before it, the fingers spread. */
+  counter: {
+    at: [0.27, -0.005, 0.27],
+    elbow: [0.55, 0.1, -1],
+    fingers: [-0.4, -0.1, 1],
+    palm: [0, -1, -0.1],
+    open: 0.92,
+  },
+  /** Held out, palm up, for something flat that lies between thumb and fingers. */
+  offer: {
+    at: [0.1, 0.19, 0.45],
+    elbow: [0.7, -1, -0.3],
+    fingers: [-0.3, -0.4, 1],
+    palm: [-0.15, 0.85, 0.45],
+    open: 0.85,
+  },
   /** Holding on to a strap over the breast. */
   strap: {
     at: [0.06, 0.33, 0.17],
@@ -182,6 +198,18 @@ const STANCES: Readonly<Record<Temper, Stance>> = {
     bare: "belt",
     torch: carried([0.36, 0.0, 0.17], [0.5, 1, 0.25]),
   },
+  serving: {
+    on: "R",
+    foot: [0.1, 0.06, 0.3],
+    sink: 0.05,
+    turn: 0.04,
+    back: 0.14,
+    head: [0.02, 0, 0.05],
+    eyes: [0.3, 0.8],
+    L: "counter",
+    R: "counter",
+    torch: carried([0.3, 0.15, 0.27], [0.3, 1, 0.2]),
+  },
   shy: {
     on: "L",
     foot: [0.06, 0.05, -0.12],
@@ -243,6 +271,8 @@ export interface Standing {
   torch: boolean;
   /** Its eyes stay on whoever stands before it. */
   attentive?: boolean | undefined;
+  /** Its right hand holds something out. */
+  offers?: boolean | undefined;
   /** The end of a hilt at the belt, and which way it points, from the hips' joint: a hand may lie on it. */
   hilt?: { at: Point; way: Point } | undefined;
 }
@@ -411,7 +441,7 @@ export function standPose(p: Pose, m: Standing): { R?: number; L?: number } {
     };
   };
   lay("L", placed("L", s.L));
-  if (!m.torch) lay("R", placed("R", s.R));
+  if (!m.torch) lay("R", m.offers ? PLACES.offer : placed("R", s.R));
 
   const k = m.calm;
   for (const [bone, to] of Object.entries(t)) {

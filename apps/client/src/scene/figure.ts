@@ -107,6 +107,10 @@ export interface FigureState {
   free?: boolean;
   /** Somebody stands before it: its eyes do not wander off. */
   attentive?: boolean;
+  /** Its mouth moves, as if it said something. */
+  speaks?: boolean;
+  /** Holds something out to whoever stands before it, in its right hand. */
+  offers?: boolean;
   down: boolean;
   asleep?: boolean;
   /** What it does while it stands still at rest: sits, stretches, warms its hands. */
@@ -126,6 +130,8 @@ export interface Figure {
   /** Plays a movement once. */
   /** `nth`: a strike's place in a chain of them, from 0. */
   play(gesture: Gesture, seconds?: number, nth?: number): void;
+  /** Walks on: it leaves the thing it was busy with. */
+  leave(): void;
   /** Shows that it was just struck. */
   struck(hit: Hit): void;
   /** Forgets what it was doing: next it stands for somebody else, or in another fight. */
@@ -1177,6 +1183,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         guard: state.guard || torch === null,
         free: state.free ?? false,
         attentive: state.attentive ?? false,
+        offers: state.offers ?? false,
         down: state.down,
         asleep: state.asleep ?? false,
         stunned: state.stunned ?? false,
@@ -1269,7 +1276,10 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       if (state.windup || striking) feel("effort", MOOD_SECONDS.effort);
       moodLeft -= seconds;
       if (moodLeft <= 0) mood = state.mood ?? null;
-      rig.sync?.(seconds, state.down || (state.asleep ?? false) || needs.shut === true, mood);
+      rig.sync?.(seconds, state.down || (state.asleep ?? false) || needs.shut === true, mood, {
+        speaks: state.speaks ?? false,
+        attentive: state.attentive ?? false,
+      });
       root.updateWorldMatrix(true, false);
       dropped = state.down && fall ? laid(fall.how, fall.t) : Math.max(0, dropped - seconds * 4);
       for (const thing of held) {
@@ -1347,6 +1357,10 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       }
       if (last) Object.assign(begun, last);
       gesture = { kind, t: 0, seconds: seconds ?? GESTURE_SECONDS[kind], wound: winding };
+    },
+
+    leave() {
+      if (gesture && isPastime(gesture.kind)) gesture = null;
     },
 
     struck(hit) {

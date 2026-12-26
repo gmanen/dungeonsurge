@@ -98,8 +98,10 @@ function walkLeader(ctx: Ctx, grid: WalkGrid, input: RunInput, dt: number): void
   const leader = s.party[0] as RunMember;
   if (input.goTo !== undefined) s.goal = input.goTo === null ? null : { ...input.goTo };
   const speed = walkingSpeed(ctx.content, leader.build);
-  const move = input.move;
-  if (move && Math.hypot(move.x, move.y) > EPS) {
+  const move = input.move && Math.hypot(input.move.x, input.move.y) > EPS ? input.move : null;
+  // Whoever walks on is done with what they looked at.
+  if (move || s.goal) delete s.roam[0];
+  if (move) {
     s.goal = null;
     moveMember(ctx, grid, 0, move, speed * dt);
     return;
@@ -218,11 +220,14 @@ const idle = (): Roam => ({
   busyUntil: 0,
 });
 
-/** What party member `i` is doing at rest (idles.json), or null: it walks, fights or just stands. */
+/**
+ * What party member `i` is doing at rest (idles.json), or null: it walks, fights or just stands. The leader does
+ * what the player asked for (`lookAt`) until it walks on.
+ */
 export function idleOf(state: RunState, i: number): string | null {
   const roam = state.roam[i];
   if (!roam?.idle || roam.to || state.fight || state.party[i]?.downed) return null;
-  return state.time < roam.restUntil ? roam.idle : null;
+  return i === 0 || state.time < roam.restUntil ? roam.idle : null;
 }
 
 /** Something for companion `i` to do where it stands, not the same twice in a row; null: nothing this time. */

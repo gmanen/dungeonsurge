@@ -27,18 +27,21 @@ class Planes:
     cheeks a line that hardly bends outwards. `front`, `back`: how far the middle line lies ahead and behind. `mouth`, `nose`:
     their heights; everything above the nose moves with it, so a grown face has both a little higher. `round`: how round the jaw is
     seen from below, 2 an ellipse, less a wedge. `bridge`: 0 a child's nose, a small tip on a face without a bridge; 1 a straight one from the brow.
-    `tip`: how far it stands out.
+    `tip`: how far it stands out. `cheek`: between which heights the flat planes of the eyes run out below; lower, the cheek is flat too.
+    `nosed`: a nose of its own instead, how far it stands out by the height.
     """
 
-    def __init__(self, out, front, back, mouth=7.0, nose=12.2, round=1.78, crown=2.75, rise=1.6, bridge=0.0, tip=1.0):
+    def __init__(self, out, front, back, mouth=7.0, nose=12.2, round=1.78, crown=2.75, rise=1.6, bridge=0.0, tip=1.0, cheek=(9.5, 13.5), nosed=None):
         self.out = np.array(out, float)
         self.front, self.back = (curve(*zip(*q)) for q in (front, back))
         self.marks = [0.0, round_(mouth * U, 4), round_((nose + 0.3) * U, 4), 0.2368]
         straight = np.array([0, -0.12, -0.38, -0.20, 0, -0.10, 0.20, 0.30, 0.12]) * bridge
         self.nose = curve([nose - 3.6, nose - 2.4, nose - 1.2, nose - 0.2, nose + 0.3, nose + 0.9, nose + 2.0, nose + 3.2, nose + 4.8 + 2.4 * bridge], (np.array([0, 0.35, 1.05, 2.05, 2.3, 1.95, 1.05, 0.5, 0]) + straight * (np.arange(9) < 8)) * tip)
+        if nosed:
+            self.nose = curve(*zip(*nosed))
         self.lips = curve([mouth - 4.0, mouth - 2.6, mouth - 1.2, mouth - 0.1, mouth + 1.0, mouth + 2.2, mouth + 3.6, mouth + 5.0], [0, 0.18, 0.55, 0.42, 0.92, 0.82, 0.55, 0])
-        self.spans = (nose - 3.6, nose + 4.8 + 2.4 * bridge, mouth - 4.0, mouth + 5.0)
-        self.round, self.crown, self.rise = round, crown, rise
+        self.spans = (*((nosed[0][0], nosed[-1][0]) if nosed else (nose - 3.6, nose + 4.8 + 2.4 * bridge)), mouth - 4.0, mouth + 5.0)
+        self.round, self.crown, self.rise, self.cheek = round, crown, rise, cheek
         self.wide = self.out[:, 1].copy()
         self._fit()
         self._tables()
@@ -59,7 +62,7 @@ class Planes:
             # would hang over the eyes like a shelf, and from the side the line would break above the nose.
             flat = 12.7 - 0.50 * np.sqrt(np.maximum(np.abs(x) - 1.2, 0) ** 2 + 0.4)
             flat = flat + 0.11 * np.maximum(h - 20, 0)
-            k = smooth(9.5, 13.5, h) * smooth(41, 25, h) * smooth(0.05, 0.35, c) * smooth(0.3, 5.0, np.abs(x))
+            k = smooth(*self.cheek, h) * smooth(41, 25, h) * smooth(0.05, 0.35, c) * smooth(0.3, 5.0, np.abs(x))
             z = z - k * 0.35 * np.logaddexp(0, (z - flat) / 0.35)
         # The jaw climbs from the chin to the ear.
         return np.stack([x, h + (0 if plain else self.rise) * smooth(0.75, -0.1, c) * smooth(14, 0, h), z], -1)
@@ -177,6 +180,27 @@ def homely():
     out = [(0, 1.2), (0.45, 2.5), (0.9, 3.6), (1.7, 4.9), (2.6, 6.1), (3.8, 7.6), (5.5, 9.5), (7.2, 11.1), (8.8, 12.3), (11, 13.4), (14, 14.0), (18, 13.9), (24, 14.6), (29, 14.7), (33, 13.8), (36.5, 11.5), (39.6, 7.8), (41.3, 4.2), (42, 0.6)]
     front = [(0, 10.2), (0.4, 11.5), (1.0, 12.3), (2.0, 13.0), (3.6, 13.6), (6, 14.2), (9, 14.6), (12, 14.4), (15, 13.6), (18, 13.3), (22, 13.7), (26, 13.9), (31, 13.1), (36, 10.7), (39.6, 6.9), (41.3, 3.5), (42, 0.5)]
     return Planes(out, front, BACK, mouth=7.2, nose=13.0, round=1.84, bridge=0.0, tip=1.30)
+
+
+@lru_cache
+def gracious():
+    """A woman of twenty-six at her best: high soft cheeks, a jaw that runs in one easy line to a small round chin, a fine straight nose."""
+    out = [(0, 1.3), (0.45, 2.5), (0.9, 3.4), (1.7, 4.7), (2.6, 5.8), (3.8, 7.2), (5.5, 8.9), (7.2, 10.3), (8.8, 11.4), (11, 12.5), (14, 13.4), (18, 13.7), (24, 14.4), (29, 14.5), (33, 13.6), (36.5, 11.4), (39.6, 7.7), (41.3, 4.2), (42, 0.6)]
+    front = [(0, 11.0), (0.4, 12.3), (1.0, 13.0), (2.0, 13.5), (3.6, 13.8), (6, 14.3), (9, 14.6), (12, 14.4), (15, 13.6), (18, 13.2), (22, 13.7), (26, 13.8), (31, 13.0), (36, 10.6), (39.6, 6.8), (41.3, 3.4), (42, 0.5)]
+    # Under the tip it turns back softly, above it runs straight up to the brow.
+    nose = [(9.2, 0), (10.4, 0.40), (11.4, 1.20), (12.2, 2.15), (12.9, 2.60), (13.7, 2.40), (15.0, 1.75), (16.8, 1.10), (19.0, 0.50), (21.5, 0)]
+    return Planes(out, front, BACK, mouth=7.2, nose=12.7, round=1.84, rise=0.9, nosed=nose)
+
+
+@lru_cache
+def rugged():
+    """A man of twenty-five who has been hit before: flat cheeks that go straight down to the corner of the jaw, from there a straight
+    line to a broad square chin under the lips; a ridge over the eyes, a long nose with a bone in it, much face below it."""
+    out = [(0, 2.5), (0.45, 3.6), (0.9, 4.3), (1.7, 5.2), (2.6, 6.1), (3.8, 7.2), (5.5, 8.5), (7.2, 9.6), (8.8, 10.5), (11, 11.4), (14, 12.3), (18, 13.0), (24, 13.7), (29, 13.9), (33, 13.0), (36.5, 11.0), (39.6, 7.6), (41.3, 4.2), (42, 0.6)]
+    front = [(0, 9.3), (0.4, 10.8), (1.0, 11.8), (2.0, 12.5), (3.6, 12.7), (6, 13.6), (9, 14.4), (12, 14.4), (15, 13.8), (18, 13.2), (21.5, 14.4), (24, 14.3), (27, 13.9), (31, 12.9), (36, 10.5), (39.6, 6.8), (41.3, 3.4), (42, 0.5)]
+    # Straight from the brow to a blunt tip that does not look up.
+    nose = [(11.8, 0), (12.4, 0.4), (13.0, 1.7), (13.6, 2.8), (14.2, 3.15), (15.0, 2.95), (16.5, 2.4), (18, 1.7), (20, 0.6), (22.5, 0)]
+    return Planes(out, front, BACK, mouth=7.7, nose=14.0, round=1.9, rise=0.7, cheek=(4.5, 10.5), nosed=nose)
 
 
 def wearer(head, wide, leg, up, hairline, breast=1.34):
