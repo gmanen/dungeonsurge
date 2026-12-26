@@ -570,12 +570,14 @@ MOODS = {
     "worried": dict(deep=dict(lid=26, tilt=-46, rise=10, pupil=1.08, gaze=(34, -6), brow=-6), lid=30, rise=14, brows=(-78, 4, -2), mouth="uneasy"),
     "pleased": dict(deep=dict(lid=-2, tilt=-6, rise=58, pupil=1.12, glint=1.5), lid=16, rise=52, brows=(8, 46, 38), mouth="glad", blush=0.3),
 }
+# Pleased with closed lips: on these heads an open smile bends round the face until it looks like a small moustache. Gone once they are remade.
+CLOSED = dict(mouth="soft", smile=0.0046)
 FACES = {
     "shade": dict(x=0.0382, y=0.0945, eyes="silent", mouth="still", deep=dict(), nose="drawn", brows=(14, 6, -4), smirk=-0.0004, wide=1.1, blush=0.0),
     "anselma": dict(x=0.0376, y=0.0935, eyes="kindly", mouth="soft", smile=0.0040, wide=1.25, deep=dict(rise=20), nose="drawn", brows=(12, 24, 22), blush=0.14, lines="kind"),
-    "veska": dict(x=0.0378, y=0.0935, eyes="proud", mouth="soft", deep=dict(), nose="drawn", brows=(48, 6, -14), smile=0.0014, wide=1.12, blush=0.0),
-    "ysolt": dict(x=0.0378, y=0.0935, eyes="tender", mouth="soft", nose="drawn", brows=(16, 4, 4), smile=0.0035, wide=1.22, deep=dict(), blush=0.16),
-    "aldric": dict(x=0.0360, y=0.0940, eyes="earnest", mouth="still", deep=dict(), nose="strong", lines="lean", brows=(26, -6, -2), smirk=0.0, wide=1.55, blush=0.0),
+    "veska": dict(x=0.0378, y=0.0935, eyes="proud", mouth="soft", deep=dict(), nose="drawn", brows=(48, 6, -14), smile=0.0014, wide=1.12, blush=0.0, pleased=CLOSED),
+    "ysolt": dict(x=0.0378, y=0.0935, eyes="tender", mouth="soft", nose="drawn", brows=(16, 4, 4), smile=0.0035, wide=1.22, deep=dict(), blush=0.16, pleased=CLOSED),
+    "aldric": dict(x=0.0360, y=0.0940, eyes="earnest", mouth="still", deep=dict(), nose="strong", lines="lean", brows=(26, -6, -2), smirk=0.0, wide=1.55, blush=0.0, pleased=CLOSED),
     "tomas": dict(x=0.0382, y=0.0940, eyes="shelter", mouth="calm", deep=dict(rise=14), smile=0.0022, wide=1.35, nose="strong", brows=(18, 10, 4), blush=0.0),
     "rurik": dict(x=0.0372, y=0.0942, eyes="hearty", mouth="soft", smile=0.0036, nose="strong", brows=(30, 16, -4), deep=dict(rise=14), wide=1.4, blush=0.0, cut=True),
     "ilse": dict(x=0.0377, y=0.0935, eyes="aloof", mouth="still", deep=dict(), pleased=dict(mouth="soft", smile=0.0036, wide=1.3, deep=dict(lid=10, rise=62, pupil=1.12, glint=1.4)), nose="drawn", brows=(34, 0, -8), smirk=0.0002, wide=1.3, blush=0.0),
@@ -586,7 +588,7 @@ FACES = {
     "isolde": dict(x=0.0378, y=0.0935, eyes="drowsy", mouth="still", deep=dict(), pleased=dict(mouth="soft", smile=0.0040, wide=1.25, deep=dict(lid=10, rise=60, pupil=1.12, glint=1.4)), surprised=dict(deep=dict(lid=-26, rise=-6, iris=0.90, pupil=0.86, brow=20)), nose="drawn", brows=(10, 14, 2), smirk=0.0004, wide=1.05, blush=0.05),
     "quill": dict(x=0.0412, y=0.0953, eyes="eager", mouth="eager", deep=dict(), effort=dict(deep=dict(lid=34, tilt=54, flat=56, rise=46, iris=0.95, pupil=0.74, glint=0.8), mouth="set", brows=(198, -108, -104)), pleased=dict(deep=dict(lid=2, tilt=-10, rise=66, pupil=1.15, glint=1.5), mouth="beam", brows=(-10, 40, 34), blush=0.55), nose="small", brows=(0, 6, 0), blush=0.42, flush=(0.0465, 0.0545, 0.015, 0.006), freckles="bridge"),
     "odo": dict(x=0.0384, y=0.0940, eyes="patient", mouth="calm", deep=dict(rise=16), smile=0.0022, wide=1.5, nose="strong", brows=(-14, 14, 18), blush=0.0, lines="worn"),
-    "finch": dict(x=0.0386, y=0.0945, eyes="roguish", mouth="soft", deep=dict(rise=10), nose="strong", brows=(0, 26, 6), smile=0.0004, smirk=0.0034, wide=1.3, blush=0.08),
+    "finch": dict(x=0.0386, y=0.0945, eyes="roguish", mouth="soft", deep=dict(rise=10), nose="strong", brows=(0, 26, 6), smile=0.0004, smirk=0.0034, wide=1.3, blush=0.08, pleased=CLOSED),
     "dorn": dict(x=0.0376, y=0.0942, eyes="weary", mouth="still", deep=dict(), pleased=dict(deep=dict(lid=12, tilt=-14, rise=100, pupil=1.1, glint=1.4)), nose="strong", brows=(24, 2, -4), smirk=0.0, wide=1.0, blush=0.0, lines="worn"),
     "brakk": dict(x=0.0362, y=0.0942, eyes="fierce", mouth="soft", deep=dict(), smile=0.0012, wide=1.25, nose="strong", brows=(40, -8, -8), blush=0.0),
     "hale": dict(x=0.0380, y=0.0945, eyes="steady", mouth="still", nose="drawn", brows=(72, -18, -24), smirk=-0.0006, wide=1.45, blush=0.0, lines="worn", hard=True, scar=True),
