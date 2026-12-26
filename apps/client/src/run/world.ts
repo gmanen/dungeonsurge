@@ -68,6 +68,8 @@ export interface WorldView {
   draw(frame: WorldFrame): void;
   /** A party member busy with a prop: rummages, picks something up, leafs through a book (interests.json `action`). */
   interact(member: number, action: string, seconds: number): void;
+  /** A party member walks on: it leaves whatever it was busy with (`interact`). */
+  leave(member: number): void;
   /** Everybody who stands throws up their arms, one a little after the other. */
   cheer(state: RunState): void;
   close(): void;
@@ -443,6 +445,7 @@ export function createWorldView(
     },
     interact: (member, action, seconds) =>
       stage.find(memberKey(member))?.play(ACTION_GESTURES[action] ?? "reach", seconds),
+    leave: (member) => stage.find(memberKey(member))?.leave(),
     cheer: (state) =>
       state.party.forEach((member, i) => {
         if (!member.downed) stage.find(memberKey(i))?.play("shout", CHEER + i * 0.18);

@@ -117,7 +117,10 @@ export interface RunMember {
   angle: number;
 }
 
-/** A companion's own wandering while the party explores a room. */
+/**
+ * A companion's own wandering while the party explores a room. The leader has an entry only while it is busy with
+ * something the player had it look at (`lookAt`): `prop`, and `idle` until it walks on.
+ */
 export interface Roam {
   /** The hex it walks to, or null when it stands about. */
   to: Hex | null;
@@ -179,6 +182,8 @@ export interface RunState {
   roam: Record<number, Roam>;
   /** Props a companion has toyed with, and who: none toys with the same one twice. */
   touched: Record<string, number[]>;
+  /** How often the player's character looked at each prop: it is told something else the next time. */
+  looked: Record<string, number>;
   /** The boss room's fight has been won. */
   complete: boolean;
   outcome: RunOutcome | null;
@@ -197,6 +202,8 @@ export interface RunInput {
 export type RunCommand =
   /** Open a chest, or rest at a camp, standing next to its prop (out of combat). */
   | { type: "useProp"; prop: string }
+  /** The leader looks at something companions would toy with, or warms its hands, next to it (out of combat). It gives nothing. */
+  | { type: "lookAt"; prop: string }
   /** `member`: who drinks a heal (party index). Survey kits survey the room the leader stands in. */
   | { type: "useSupply"; supply: string; member?: number }
   | { type: "equip"; item: number; member: number }
@@ -241,6 +248,8 @@ export type RunEvent =
       supplies: Record<string, number>;
     }
   | { type: "propUsed"; prop: string }
+  /** The leader looks at a prop. `action`: the animation to play once (interests.json); null: it does `idleOf` until it walks on. */
+  | { type: "lookedAt"; prop: string; action: string | null; line: string }
   | { type: "supplyUsed"; supply: string; left: number }
   | { type: "healed"; member: number; amount: number; hp: number }
   | { type: "rested"; minutes: number }

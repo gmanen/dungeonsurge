@@ -13,9 +13,12 @@
  */
 import { indexContent, type Content } from "@dungeonsurge/content";
 import {
+  besideProp,
   type Hex,
   hexKey,
+  inReach,
   memberMaxHp,
+  type PlacedProp,
   type RunCommand,
   type RunEvent,
   type RunInput,
@@ -27,7 +30,15 @@ import type { Mixer } from "../audio/mixer.ts";
 import { h, replace } from "../dom.ts";
 import { createClearing } from "../fight/clear.ts";
 import { runFight, startFight, type Fight } from "../fight/fight.ts";
-import { ANY_WALK_KEYS, askWalkKeys, byTouch, isPauseKey, isWalkKey } from "../fight/input.ts";
+import {
+  ANY_WALK_KEYS,
+  askWalkKeys,
+  byTouch,
+  isPauseKey,
+  isWalkKey,
+  pressed,
+  USE_CODE,
+} from "../fight/input.ts";
 import { createStick } from "../fight/stick.ts";
 import { createCard, partyOf } from "../fight/cards.ts";
 import { createPausePanel } from "../fight/pause.ts";
@@ -54,7 +65,16 @@ import { createMinimap } from "./minimap.ts";
 import { CARD_FACE, CARD_SITTING, viewCard, type CardView } from "../guild/view.ts";
 import { createRunPanels } from "./panels.ts";
 import type { RunSession } from "./session.ts";
-import { hiddenUnits, inRoom, packLocked, propOffers, whereText } from "./status.ts";
+import {
+  hiddenUnits,
+  inRoom,
+  lookOffer,
+  packLocked,
+  type PropOffer,
+  propOffers,
+  tapCommand,
+  whereText,
+} from "./status.ts";
 import { createTalk } from "./talk.ts";
 import { clockText, escapeHint, restText } from "./text.ts";
 import { memberKey } from "./keys.ts";
@@ -105,11 +125,16 @@ const SHOWN_OTHERWISE: ReadonlySet<RunEvent["type"]> = new Set([
   "fightStarted",
   "ambient",
   "propUsed",
+  "lookedAt",
   "lootFound",
   "xpGained",
   "rested",
   "healed",
 ]);
+/** Half the dungeon has something to look at: it is only offered to whoever has stood still for so many seconds. */
+const STOPS = 0.25;
+/** What one read stays this long once one walks on. */
+const WALKED_OFF_MS = 1500;
 /** The walking keys stay on screen until the party has walked this many seconds. */
 const LEARNING = 6;
 /** A page that was away does not have to catch up. */
@@ -125,6 +150,14 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   const held = new Set<string>();
   /** A click not sent yet: the next exploring step walks there. */
   let click: Hex | undefined;
+  /** What a tap on a thing asked for: done once the leader has walked up to it. */
+  let wanted: { prop: string; command: RunCommand } | null = null;
+  /** Seconds the leader has stood still. */
+  let stood = 0;
+  /** The leader has looked at something and not walked since. */
+  let looking = false;
+  /** Whoever still holds a key or the stick when they look at something stays there, until they walk anew. */
+  let heldOn = false;
   let paused = false;
   let auto = options.auto;
   /** Time not yet turned into ticks, and the last exploring step, to draw in between. */
@@ -411,6 +444,12 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     if (!result.ok) say(result.error);
   }
 
+  function use(command: RunCommand): void {
+    wanted = null;
+    click = undefined;
+    send(command);
+  }
+
   /** Time stands still, for whatever reason. */
   function freeze(on: boolean): void {
     carry = 0;
@@ -499,6 +538,8 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     element.classList.add("is-fighting");
     held.clear();
     click = undefined;
+    wanted = null;
+    looking = heldOn = false;
     panelsDirty = true;
     renderHint();
   }
@@ -535,6 +576,13 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
           break;
         case "propUsed":
           used = session.state.map.props.find((p) => p.id === event.prop)?.hex ?? null;
+          break;
+        case "lookedAt":
+          if (event.action)
+            world.interact(0, event.action, content.rules.run.explore.interactSeconds);
+          else world.leave(0);
+          looking = heldOn = true;
+          line = { text: event.line, until: Infinity };
           break;
         case "lootFound": {
           const leader = toPixels(session.state.party[0]?.pos ?? { x: 0, y: 0 });
@@ -625,23 +673,27 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   }
 
   let shownOffers = "";
+  let offered: readonly PropOffer[] = [];
   function renderOffers(state: RunState): void {
-    const list = propOffers(content, state);
-    const key = [...list.map((o) => o.prop), state.complete].join(",");
+    const look = stood >= STOPS ? lookOffer(content, state) : null;
+    const list = [...propOffers(content, state), ...(look ? [look] : [])];
+    const key = [...list.map((o) => o.label + o.prop), state.complete].join(",");
     if (key === shownOffers) return;
     shownOffers = key;
+    offered = list;
     replace(
       offers,
-      list.map((offer) =>
+      list.map((offer, i) =>
         h(
           "button",
           {
-            class: "primary",
-            attrs: { type: "button", "data-use-prop": offer.prop },
+            class: offer === look ? "run-use" : "run-use primary",
+            attrs: { type: "button", "data-use-prop": offer.prop, tabindex: -1 },
             title: offer.title,
-            on: { click: () => send({ type: "useProp", prop: offer.prop }) },
+            on: pressed(() => use(offer.command)),
           },
           offer.label,
+          i === 0 && !byTouch() && h("kbd", null, USE_CODE.slice(-1)),
         ),
       ),
       // Once the run is won the way out is what comes next.
@@ -689,16 +741,45 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     } else if (!view && !paused && !browsing && isWalkKey(e.code)) {
       held.add(e.code);
       click = undefined;
+    } else if (!view && !paused && !browsing && !noting && e.code === USE_CODE && !e.repeat) {
+      const first = offered[0];
+      if (!first) return;
+      use(first.command);
     } else return;
     e.preventDefault();
   }
   const onKeyUp = (e: KeyboardEvent): void => void held.delete(e.code);
   const onBlur = (): void => held.clear();
+  /** The thing under a finger or the pointer, if there is something to do with it: as it is seen, else what stands on that ground. */
+  function tappedThing(
+    e: PointerEvent,
+    ground: Hex,
+  ): { placed: PlacedProp; command: RunCommand } | null {
+    const box = renderer.stage.canvas.getBoundingClientRect();
+    const spot = renderer.stage.pick({ x: e.clientX - box.left, y: e.clientY - box.top });
+    const at = hexKey(spot.prop && spot.hex ? spot.hex : ground);
+    const { state } = session;
+    const placed = state.map.props.find((p) => hexKey(p.hex) === at);
+    const command =
+      placed && session.explored().has(at) ? tapCommand(content, state, placed) : null;
+    return placed && command ? { placed, command } : null;
+  }
+  /** Walks up to a thing, then uses it. */
+  function approach(placed: PlacedProp, command: RunCommand): void {
+    if (inReach(content, session.state, placed)) return use(command);
+    const beside = besideProp(content, session.state, placed);
+    if (!beside) return say("There is no way to get there.");
+    click = beside;
+    wanted = { prop: placed.id, command };
+  }
   function onPointerDown(e: PointerEvent): void {
     if (view || paused || browsing || noting || e.button !== 0) return;
+    wanted = null;
     const at = renderer.groundAt(e.clientX, e.clientY);
     const hex = pixelToHex(at.x, at.y, WORLD_HEX);
     const { map } = session.state;
+    const thing = tappedThing(e, hex);
+    if (thing) return approach(thing.placed, thing.command);
     const why = clickRefusal(
       map,
       session.explored(),
@@ -727,12 +808,28 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     if (ticks === 0) return;
     carry = Math.max(0, carry - ticks * tickSeconds);
     last = { before: session.state.party.map((m) => m.pos), ticks };
-    const input: RunInput = exploreInput(held, click, stick?.way());
+    const asked = exploreInput(held, click, stick?.way());
+    heldOn &&= asked.move !== undefined;
+    const input: RunInput = heldOn ? {} : asked;
+    if (input.move) wanted = null;
     click = undefined;
     const from = session.state.party[0]?.pos;
     session.step(input, { ticks });
     const to = session.state.party[0]?.pos;
-    if (walked < LEARNING && from && to && (from.x !== to.x || from.y !== to.y)) {
+    const moved = !!from && !!to && (from.x !== to.x || from.y !== to.y);
+    stood = moved ? 0 : stood + ticks * tickSeconds;
+    if (moved && looking) {
+      looking = false;
+      world.leave(0);
+      if (line) line.until = Math.min(line.until, performance.now() + WALKED_OFF_MS);
+    }
+    if (wanted && !session.state.goal && !session.state.fight) {
+      const { prop, command } = wanted;
+      const placed = session.state.map.props.find((p) => p.id === prop);
+      wanted = null;
+      if (placed && inReach(content, session.state, placed)) use(command);
+    }
+    if (walked < LEARNING && moved) {
       walked += ticks * tickSeconds;
       renderHint();
     }
