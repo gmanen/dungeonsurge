@@ -32,6 +32,7 @@
       "{name} taps {prop} and listens."
     ],
     "action": "inspect",
+    "look": "look-over",
     "chatter": [
       {
         "say": "{other}, look at this. Old work, and fine.",
@@ -56,6 +57,7 @@
       "{name} skims a pebble from {prop} down the corridor."
     ],
     "action": "kick",
+    "look": "look-over",
     "chatter": [
       {
         "say": "Bet I can hit that wall from here.",
@@ -80,6 +82,7 @@
       "{name} pockets a bright bead from {prop}."
     ],
     "action": "pick-up",
+    "look": "look-over",
     "chatter": [
       {
         "say": "{other}, it glitters!",

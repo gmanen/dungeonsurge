@@ -24,7 +24,7 @@ export const WALK_KEYS: Readonly<Record<string, Vec>> = {
 export const isWalkKey = (code: string): boolean => code in WALK_KEYS;
 export const isPauseKey = (code: string): boolean => code === "Escape" || code === "KeyP";
 export const DODGE_CODE = "Space";
-/** Uses what one stands beside in the town. */
+/** Uses what one stands beside, in the town and while exploring. */
 export const USE_CODE = "KeyE";
 
 /**
@@ -112,3 +112,18 @@ export async function askWalkKeys(): Promise<string> {
     return ANY_WALK_KEYS;
   }
 }
+
+/**
+ * What pressing a button does while one walks or fights. A finger does it as it comes down:
+ * while another holds the stick, a browser makes no click of a tap.
+ */
+export const pressed = (press: () => void) => ({
+  click: press,
+  pointerdown: (e: PointerEvent) => {
+    if (e.pointerType === "touch") press();
+  },
+  // Or the click that a lone tap does make would press it twice.
+  touchend: (e: TouchEvent) => {
+    if (e.cancelable) e.preventDefault();
+  },
+});
