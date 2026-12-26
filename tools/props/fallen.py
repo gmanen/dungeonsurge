@@ -87,7 +87,7 @@ def cloaked_friend(seed=5100):
     if n[:, 1].mean() < 0:
         tri = tri[:, ::-1]
     q = drape(p, f, start, tri)
-    q = smooth(q, tri, 1, 0.4)
+    q = smooth(q, tri, 1, 0.4) * [1, 1, 0.97]
     n = smooth_normals(q, tri)
     # Folds: their backs catch the light, and it is dark between them.
     out = np.einsum("ij,ij->i", q - smooth(q, tri, 10), n)
