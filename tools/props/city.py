@@ -17,7 +17,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from shapes import Piece, linear, noise, rope, unit  # noqa: E402
 from seen import seen  # noqa: E402
-from town import COPPER, GREENS, PALE, RED, RUST, SLATE, STEPS, TIMBER, boxed, courses, crown, cuts, flat, hewn, lathe, leaves, log, main, pick, rampart, ridge_caps, right_way, roof, wall_top  # noqa: E402
+from homes import CLAY, GREY, MOSSY, OCHRE, WINE  # noqa: E402
+from town import GREENS, PALE, STEPS, TIMBER, boxed, courses, crown, cuts, flat, hewn, lathe, leaves, log, main, pick, rampart, ridge_caps, right_way, roof, wall_top  # noqa: E402
 
 # Bluer than it should look: the gold of the sun takes that out of it, and what is left is a pale grey.
 ROCK = ["#c3c7ee", "#cfd2f5", "#b7bbe6", "#d8d9f6", "#c4c6ea"]
@@ -620,7 +621,7 @@ def toll_bar(seed=2800):
 def far_house(w, d, e, t, seed):
     """One of them: a finished house from further off. Broader slates, a few timbers, windows on the side one sees."""
     r = np.random.default_rng(seed)
-    tiles = [RED, RUST, SLATE, RED, RUST, COPPER][int(r.integers(6))]
+    tiles = [CLAY, OCHRE, GREY, MOSSY, WINE, CLAY][int(r.integers(6))]
     plaster = ["#f1e3c6", "#ead9bf", "#efdcb8"][int(r.integers(3))]
     X, Z, over = w / 2, d / 2, 0.4
     slope = (t - e) / Z
@@ -638,7 +639,7 @@ def far_house(w, d, e, t, seed):
         out.append(flat([(s * X, 0, -Z), (s * X, 0, Z), (s * X, e, Z), (s * X, e, -Z)], plaster, "plaster", 2, 3, 0, seed, (s, 0, 0), 0.1))
         out.append(flat([(s * X, e, -Z), (s * X, e, Z), (s * X, t, 0.01), (s * X, t, -0.01)], plaster, "plaster", facing=(s, 0, 0)))
         out += boxed((0.12, 0.2, d), TIMBER[0], (s * X, e - 0.1, 0), "wood") + boxed((0.12, t, 0.18), TIMBER[1], (s * X, t / 2, 0), "wood")
-        out += roof(-X - over, X + over, (s * (Z + over), e - over * slope), (0, t + 0.06), tiles, seed + s, 0.14, 0.86, 0.95)
+        out += roof(-X - over, X + over, (s * (Z + over), e - over * slope), (0, t + 0.06), tiles, seed + s, 0.14, 0.6, 0.62)
         for q in (-1, 1):
             out.append(log((q * (X + over), e - over * slope - 0.05, s * (Z + over)), (q * (X + over), t, 0), 0.17, 0.1, TIMBER[2], seed + s + q))
     out += ridge_caps(-X - over, X + over, t + 0.08, 0, tiles[:3], seed, 0.14)

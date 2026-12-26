@@ -510,6 +510,18 @@ their personality for what they like.
 - Nobody stops before a door, a gate or the way down. Whoever has lost the first goes by the map (`way.ts`) and keeps to it until
   they are together again: changing between the map and what is in sight sent one to and fro at a corner for ever.
 
+### What the player does there
+
+The same things, at the same places (`town/use.ts`): nothing is written twice.
+
+- **Beside something** a button above the hint offers it (`offered` in `idles.json` is what it says), beside somebody "Say
+  hello". A tap on the thing or the person itself walks there and does it, also through a roof that is open for the party. A
+  wall offers itself only by the button: whoever taps there means the ground.
+- **It lasts until the next step.** Whoever holds the stick while they press the button first lets go of it.
+- **Whatever one looks at says something**: `lines` of the thing in `city.json`, one after the other. No quests yet, nobody by
+  name, and never a word about the dungeon's door or what lies behind it.
+- **Companions** share a bench or a board, and make room if every place is taken (`claim` in `company.ts`).
+
 ### Its guilds, streets and cliff
 
 - **The middle is the dungeon's door**, in a temple cut into a cliff (`entrance.model`: `cliff`). The city lies
@@ -549,8 +561,11 @@ their personality for what they like.
 - **The cliff** is one front (`cliff`) and two stretches of rock 28 wide (`cliff-a`, `cliff-b`), set side by side.
   The temple is painted much bluer and lighter than it should look: the gold of the sun takes that away.
 - **Before the cliff the camera looks up** (`LOOKS_UP` in `town/screen.ts`), or the temple would be cut off.
-- **Beyond the wall stand simpler houses** (`far-roofs-a`, `far-roofs-b`): the same slates and timbers, larger and fewer,
-  11,000 triangles for a block of streets. As plain boxes they looked unfinished beside the houses at the gate.
+- **Beyond the wall stand simpler houses** (`far-roofs-a`, `far-roofs-b`): the houses' colours, with larger and fewer slates,
+  16,000 triangles for a block of streets. They stand far out: beside a gate they looked coarse, so real houses stand there. As plain boxes they looked unfinished beside the houses at the gate.
+- **The homes at the gates** (`tools/props/homes.py`) are seen from above, so they differ in their roofs: gables, dormers,
+  chimneys, five colours of tiles. Two of each size with the same ground plan, so that one can take the other's place; a new
+  one needs its size in `SIZES` (`town/walk.ts`).
 - **The signs over the door** (`SIGNS` in `city.py`) are arcs, hooks and dots, so that nobody reads letters in them.
 - **What stands in the guilds' grounds** comes from `tools/props/guilds.py` into `guilds.glb`. A guild has a hall, a
   lodging house over its quartermaster's store, workshops, a quest board and a court. They must look as if many
