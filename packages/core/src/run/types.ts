@@ -68,6 +68,8 @@ export interface GroupMonster {
   /** Where it waits while asleep. */
   home: Hex;
   down: boolean;
+  /** Health it is still short of since newcomers fought it and fell or ran. */
+  wounds?: number;
   /** It comes with this wave of its encounter, counted from 0, and is not to be seen until then. */
   wave?: number;
 }
