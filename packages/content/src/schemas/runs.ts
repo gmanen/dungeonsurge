@@ -17,6 +17,7 @@ import {
   StoneSchema,
   ThingSymbol,
 } from "./common.ts";
+import { ItemInstanceSchema } from "./gear.ts";
 
 /** A crafting material (D12, D13): found as loot or from disassembled gear. */
 export const MaterialSchema = z.strictObject({
@@ -50,6 +51,9 @@ export const SupplySchema = z.strictObject({
   use: SupplyUseSchema,
 });
 
+/** `count` of one supply. */
+export const SupplyCountSchema = z.strictObject({ supply: Id, count: PositiveInt });
+
 /** One weighted entry of a loot table. */
 export const LootEntrySchema = z.discriminatedUnion("kind", [
   /**
@@ -80,6 +84,11 @@ export const LootEntrySchema = z.discriminatedUnion("kind", [
 
 export const LootTableSchema = z.strictObject({
   id: Id,
+  /** What is always in it, besides what is drawn. */
+  always: z
+    .array(z.union([ItemInstanceSchema, SupplyCountSchema]))
+    .min(1)
+    .optional(),
   /** Entries drawn, each independently, with replacement. */
   rolls: PositiveInt,
   entries: z.array(LootEntrySchema).min(1),
@@ -417,10 +426,17 @@ export const TerritorySchema = z.strictObject({
    * are the run's shape on the global dungeon map; rooms and corridors may
    * wind around them.
    */
-  path: z.strictObject({
-    legs: z.strictObject({ min: PositiveInt, max: PositiveInt }),
-    roomsPerLeg: z.strictObject({ min: PositiveInt, max: PositiveInt }),
-  }),
+  path: z.union([
+    z.strictObject({
+      legs: z.strictObject({ min: PositiveInt, max: PositiveInt }),
+      roomsPerLeg: z.strictObject({ min: PositiveInt, max: PositiveInt }),
+    }),
+    /** Every room after the entrance, in this order, shared out over the legs: a path that teaches or tells something. */
+    z.strictObject({
+      legs: z.strictObject({ min: PositiveInt, max: PositiveInt }),
+      rooms: z.array(Id).min(1),
+    }),
+  ]),
   /** Side paths off the main one, and rooms on each. */
   branches: z.strictObject({
     count: z.strictObject({ min: NonNegInt, max: NonNegInt }),
@@ -430,12 +446,21 @@ export const TerritorySchema = z.strictObject({
   entrance: Id,
   /** Authored rooms the generator must place (a boss room...). */
   forced: z.array(z.strictObject({ room: Id, place: PlacementSchema })),
-  /** The other rooms are drawn from these. */
-  filler: z.array(z.strictObject({ room: Id, weight: z.number().positive() })).min(1),
+  /** The other rooms are drawn from these. Empty when there are no others. */
+  filler: z.array(z.strictObject({ room: Id, weight: z.number().positive() })),
   /** Extra corridors joining rooms that are close, as a share of rooms (loops). */
   loops: z.number().min(0).max(1),
   /** Supplies the party starts the run with, by supply id. */
   supplies: z.record(z.string(), NonNegInt),
+  /**
+   * Made for somebody who has never been down here: whoever falls wakes
+   * at the last safe place with nothing lost, and the screen says what a newcomer has to know.
+   */
+  newcomers: z.boolean().optional(),
+  /** Somebody to be found on the main path, who comes along from then on (meetings.json). */
+  meeting: Id.optional(),
+  /** The territory the city's door leads to once this one's boss is beaten. */
+  next: Id.optional(),
 });
 
 export type Interest = z.infer<typeof InterestSchema>;

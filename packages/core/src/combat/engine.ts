@@ -22,6 +22,8 @@ import type {
   Placement,
   Unit,
   UnitId,
+  Wave,
+  WavePlacement,
 } from "./types.ts";
 
 /** Units get the ids p1, p2... and m1, m2... in the order given per team. */
@@ -50,19 +52,28 @@ export function createCombat(content: Content, setup: CombatSetup): CombatState 
     at: p.at,
   });
   enter(content, s, rng, setup.units.map(make));
-  s.reserve = (setup.waves ?? []).map((w) => ({
-    standing: w.standing,
-    units: w.units.map(make),
-  }));
+  s.reserve = waitingWaves(setup.waves ?? [], monsters(s), make);
   s.rngState = rng.state;
   return s;
 }
 
-/** More units come into a fight that is going on. Returns the new state and their ids, in order. */
+/** Waves with their units made; whom they wait for is one of `first`, the monsters that came before them. */
+const waitingWaves = (
+  waves: readonly WavePlacement[],
+  first: readonly Unit[],
+  make: (p: Placement) => { unit: Unit; at: Vec },
+): Wave[] =>
+  waves.map(({ when, units }) => ({
+    when: "hurt" in when ? { hurt: when.hurt, who: first[when.who]?.id ?? "" } : when,
+    units: units.map(make),
+  }));
+
+/** More units come into a fight that is going on, with the waves that follow them. Returns the new state and the ids of all of them, in order. */
 export function joinCombat(
   content: Content,
   state: CombatState,
   units: readonly Placement[],
+  waves: readonly WavePlacement[] = [],
 ): { state: CombatState; ids: UnitId[] } {
   const s = copy(state);
   const rng = createRng({ state: s.rngState });
@@ -72,13 +83,23 @@ export function joinCombat(
   ];
   const next = { players: 0, monsters: 0 };
   for (const u of known) next[u.team] = Math.max(next[u.team], Number(u.id.slice(1)));
-  const arrivals = units.map((p) => ({
+  const make = (p: Placement): { unit: Unit; at: Vec } => ({
     unit: newUnit(p, `${p.team === "players" ? "p" : "m"}${++next[p.team]}`),
     at: p.at,
-  }));
+  });
+  const arrivals = units.map(make);
   enter(content, s, rng, arrivals);
+  const later = waitingWaves(
+    waves,
+    arrivals.map((a) => a.unit).filter((u) => u.team === "monsters"),
+    make,
+  );
+  s.reserve.push(...later);
   s.rngState = rng.state;
-  return { state: s, ids: arrivals.map((a) => a.unit.id) };
+  return {
+    state: s,
+    ids: [...arrivals, ...later.flatMap((w) => w.units)].map((a) => a.unit.id),
+  };
 }
 
 const newUnit = ({ spec, team, hp }: Placement, id: UnitId): Unit => ({
@@ -260,10 +281,16 @@ function settle(ctx: Ctx): boolean {
   return true;
 }
 
+function isDue(s: CombatState, { when }: Wave): boolean {
+  if ("standing" in when) return monsters(s).length <= when.standing;
+  const who = s.units[when.who];
+  return !who || who.downed || who.hp <= who.maxHp * when.hurt;
+}
+
 function bringWave(ctx: Ctx): void {
   const { s } = ctx;
   const [next] = s.reserve;
-  if (!next || monsters(s).length > next.standing) return;
+  if (!next || !isDue(s, next)) return;
   s.reserve.shift();
   enter(ctx.content, s, ctx.rng, next.units);
   ctx.out.push({ type: "waveArrived", units: next.units.map((u) => u.unit.id) });

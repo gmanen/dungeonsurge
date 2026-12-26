@@ -171,7 +171,9 @@ describe("elites in the encounters (D14 preview)", () => {
     const setup = encounterSetup(content, { encounter: "goblin-raid", party: starter, seed: 1 });
     const state = createCombat(content, setup);
     expect(state.reserve).toHaveLength(1);
-    const { standing } = state.reserve[0]!;
+    const { when } = state.reserve[0]!;
+    if (!("standing" in when)) throw new Error("the raid's wave waits for something else");
+    const { standing } = when;
     const first = Object.values(state.units).filter((u) => u.team === "monsters");
     expect(first.length).toBeGreaterThan(standing);
     for (const u of first.slice(standing)) {

@@ -1449,6 +1449,19 @@ async function guild(page, origin) {
   await page.keyboard.press("Escape");
   check((await page.locator(".card-view").count()) === 0, "the card is not put away");
   step("out of the guild, with the card in hand");
+  // The story is there again on the next visit, and the door leads a newcomer in alone.
+  await page.goto(`${origin}/?quality=3`);
+  await expectSetup(page);
+  await page.click("#continue-story");
+  await until(page, () => window.__ds.town !== null, null, "the story does not go on", 2 * TIMEOUT);
+  await page.locator('[data-town="dungeon"]').dispatchEvent("click");
+  await until(page, () => window.__ds.run !== null, null, "the door did not open", 2 * TIMEOUT);
+  const { alone, waiting } = await page.evaluate(() => {
+    const { party, meeting } = window.__ds.run.state;
+    return { alone: party.length === 1, waiting: meeting?.people.length };
+  });
+  check(alone && waiting === 3, "a newcomer's first run is not the one for newcomers");
+  step("the first run begins, alone");
 }
 
 /** Pass 11: with fingers, on a small screen: the folded party, and the stick in the city. */

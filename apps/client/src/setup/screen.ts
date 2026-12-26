@@ -64,6 +64,8 @@ export interface SetupScreenOptions {
   onStart(model: SetupModel): void;
   /** Begins the story with somebody new, at the guild's desk. */
   onNewStory(): void;
+  /** Goes on with the story of an earlier visit; left out while there is none. */
+  onContinue?: (() => void) | undefined;
   /** Opens the city, for the party chosen here. */
   onCity(): void;
   /** Opens the character test. */
@@ -82,10 +84,11 @@ export interface SetupScreenOptions {
 function territoryShape(territory: Territory): string {
   const range = (r: { min: number; max: number }, one: string, many = `${one}s`): string =>
     r.min === r.max ? count(r.min, one, many) : `${r.min} to ${r.max} ${many}`;
-  const { legs, roomsPerLeg } = territory.path;
+  const { path } = territory;
   const branches = territory.branches.count;
   const side = branches.max > 0 ? `, ${range(branches, "side path")}` : "";
-  return `${range(legs, "leg")} of ${range(roomsPerLeg, "room")}${side}`;
+  if ("rooms" in path) return `${count(path.rooms.length, "room")} in a set order${side}`;
+  return `${range(path.legs, "leg")} of ${range(path.roomsPerLeg, "room")}${side}`;
 }
 
 export function openSetupScreen(options: SetupScreenOptions): { close(): void } {
@@ -236,9 +239,11 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
                     h(
                       "div",
                       { class: "muted small" },
-                      wave.standing > 0
-                        ? `Once ${wave.standing} or fewer are left, more come:`
-                        : "Once they are all down, more come:",
+                      "hurt" in wave
+                        ? "Once the first of them is badly hurt, more come:"
+                        : wave.standing > 0
+                          ? `Once ${wave.standing} or fewer are left, more come:`
+                          : "Once they are all down, more come:",
                     ),
                     h("ul", { class: "monster-list" }, monsterLines(wave.monsters)),
                   ]),
@@ -683,6 +688,16 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
       { class: "setup-places" },
       ...(
         [
+          ...(options.onContinue
+            ? [
+                [
+                  "continue-story",
+                  "Continue the story",
+                  "Back to the city, with your adventurer and whoever came along",
+                  options.onContinue,
+                ] as const,
+              ]
+            : []),
           [
             "new-story",
             "New adventurer",

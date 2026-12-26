@@ -46,6 +46,16 @@ describe("the party stays in sight behind the panels", () => {
     expect(Math.abs(corner.y)).toBeLessThanOrEqual(GIVE_ROOM.up * view.height + 1e-9);
   });
 
+  it("companions who keep their distance do not pull the enemy out of a narrow view", () => {
+    const phone: IsoView = { x: 0, y: 0, zoom: 1.8, width: 390, height: 780 };
+    const on = (x: number, y: number): Point => viewToWorld(phone, { x, y });
+    const [me, foe, archer] = [on(100, 360), on(20, 330), on(420, 500)];
+    const by = giveWay(phone, me, [archer], [], { x: 0, y: 0 }, foe);
+    const x = worldToView(phone, foe).x + by.x;
+    expect(x).toBeGreaterThan(25);
+    expect(giveWay(phone, me, [archer], [], { x: 0, y: 0 }).x).toBeLessThanOrEqual(by.x);
+  });
+
   it("the view follows somebody who walks behind the skills without a jump", () => {
     let by = { x: 0, y: 0 };
     for (let y = 500; y < 740; y += 2) {

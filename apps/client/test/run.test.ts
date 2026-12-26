@@ -184,6 +184,8 @@ function fixture(): RunState {
     minutes: 0,
     explored: [...r0.hexes].sort(),
     goal: null,
+    refuge: "r0",
+    meeting: null,
     fight: null,
     ambientAt: {},
     roam: {},
@@ -485,6 +487,9 @@ describe("exploring input", () => {
 /** Every event type of the contract: a new one fails to compile until it has a sentence. */
 const CONTRACT: Record<RunEvent["type"], true> = {
   roomEntered: true,
+  rescued: true,
+  joined: true,
+  heldBack: true,
   fightStarted: true,
   fightJoined: true,
   fight: true,
@@ -536,6 +541,9 @@ describe("the run log", () => {
     { type: "propUsed", prop: "p-chest" },
     { type: "supplyUsed", supply, left: 1 },
     { type: "healed", member: 0, amount: 10, hp: 30 },
+    { type: "rescued", room: "r0" },
+    { type: "joined", members: [1, 2] },
+    { type: "heldBack", room: "r1" },
     { type: "rested", minutes: 10 },
     { type: "surveyed", room: "r0", rooms: ["r1"] },
     { type: "equipped", member: 0, item, replaced: [] },
@@ -549,7 +557,7 @@ describe("the run log", () => {
     expect([...new Set(events.map((e) => e.type))].sort()).toEqual(Object.keys(CONTRACT).sort());
     for (const event of events) {
       const text = describeRunEvent(content, state, state, event);
-      if (event.type === "fight") {
+      if (event.type === "fight" || event.type === "heldBack") {
         expect(text).toBeNull();
         continue;
       }

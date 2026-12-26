@@ -54,9 +54,11 @@ describe("the dungeon's shape", () => {
       const { map } = dungeon(seed);
       expect(map.legs.length).toBeGreaterThanOrEqual(territory.path.legs.min);
       expect(map.legs.length).toBeLessThanOrEqual(territory.path.legs.max);
+      const { path } = territory;
+      if (!("roomsPerLeg" in path)) throw new Error("this territory names its rooms");
       for (const leg of map.legs) {
-        expect(leg.rooms).toBeGreaterThanOrEqual(territory.path.roomsPerLeg.min);
-        expect(leg.rooms).toBeLessThanOrEqual(territory.path.roomsPerLeg.max);
+        expect(leg.rooms).toBeGreaterThanOrEqual(path.roomsPerLeg.min);
+        expect(leg.rooms).toBeLessThanOrEqual(path.roomsPerLeg.max);
       }
       const branches = branchCount(map);
       expect(branches).toBeGreaterThanOrEqual(territory.branches.count.min);

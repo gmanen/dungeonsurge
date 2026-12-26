@@ -67,7 +67,9 @@ export const ItemSchema = z.strictObject({
   stats: StatMap.optional(),
   /** Job-less skills known at level 1 while the item is equipped. They cost no points. */
   grantsSkills: z.array(Id).optional(),
-  /** M2 (D13): materials this base gives when disassembled. Every item has some. */
+  /** There is only the one, given by somebody: never found by chance, and nobody takes it apart. */
+  unique: z.literal(true).optional(),
+  /** M2 (D13): materials this base gives when disassembled. Every item has some, but for a `unique` one. */
   salvage: z.array(z.strictObject({ material: Id, count: PositiveInt })).optional(),
 });
 

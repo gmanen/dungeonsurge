@@ -282,11 +282,12 @@ export function createRunPanels(
         aboutItem(
           item,
           forWhom(state, (member) => wearLine(state, shown, member, locked)),
-          action(
-            `Break down for ${materialsText(content, salvageOf(content, item)) || "nothing"}`,
-            { type: "disassemble", item: shown },
-            { off: locked, title: "It is gone for good.", data: "disassemble" },
-          ),
+          !index.items.get(item.item)?.unique &&
+            action(
+              `Break down for ${materialsText(content, salvageOf(content, item)) || "nothing"}`,
+              { type: "disassemble", item: shown },
+              { off: locked, title: "It is gone for good.", data: "disassemble" },
+            ),
         ),
       materials.length > 0 &&
         h(

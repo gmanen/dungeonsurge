@@ -68,6 +68,8 @@ export interface GroupMonster {
   /** Where it waits while asleep. */
   home: Hex;
   down: boolean;
+  /** It comes with this wave of its encounter, counted from 0, and is not to be seen until then. */
+  wave?: number;
 }
 
 /** The monsters of one room, from one encounter of its template. */
@@ -155,6 +157,21 @@ export interface LocalFight {
   unseenFor: number;
 }
 
+/** Somebody met in the dungeon who is not in the party yet. */
+export interface MetPerson {
+  build: CharacterBuild;
+  pos: Vec;
+  angle: number;
+}
+
+/** The territory's meeting (meetings.json), in this run. */
+export interface RunMeeting {
+  id: string;
+  room: RoomId;
+  /** Those who wait to be spoken to; nobody once they have joined. */
+  people: MetPerson[];
+}
+
 export type RunOutcome = "extracted" | "wiped";
 
 export interface RunState {
@@ -175,7 +192,11 @@ export interface RunState {
   explored: HexKey[];
   /** Where the leader is walking to while exploring (a click), or null. */
   goal: Hex | null;
+  /** The last room with a camp the party was in: where newcomers wake when they fall. */
+  refuge: RoomId;
   fight: LocalFight | null;
+  /** People to be found in this dungeon, or null. */
+  meeting: RunMeeting | null;
   /** Per companion (party index), the time its next ambient interaction may happen. */
   ambientAt: Record<number, number>;
   /** Per companion (party index), what it does while the party explores a room. */
@@ -209,6 +230,8 @@ export type RunCommand =
   | { type: "equip"; item: number; member: number }
   | { type: "unequip"; member: number; item: number }
   | { type: "disassemble"; item: number }
+  /** The people met in the room the leader stands in come along: their talk is over. */
+  | { type: "welcome" }
   /** Leave the dungeon now (D16: any time out of combat). */
   | { type: "extract" };
 
@@ -224,6 +247,12 @@ export type RunEvent =
   | { type: "fightWon"; groups: string[] }
   /** The party got away (D16): the monsters go home, part of the pack was dropped. */
   | { type: "escaped"; groups: string[]; lost: ItemInstance[] }
+  /** Newcomers fell and wake in this room, nothing lost (`newcomers` in territories.json). */
+  | { type: "rescued"; room: RoomId }
+  /** People met in the dungeon are members of the party from now on. */
+  | { type: "joined"; members: number[] }
+  /** The leader cannot go on without the people of this room (it stopped there). */
+  | { type: "heldBack"; room: RoomId }
   | { type: "stoodUp"; member: number; hp: number }
   | { type: "injured"; member: number; injury: Injury }
   | { type: "xpGained"; member: number; xp: number }
@@ -242,7 +271,7 @@ export type RunEvent =
     }
   | {
       type: "lootFound";
-      source: "fight" | "chest";
+      source: "fight" | "chest" | "gift";
       items: ItemInstance[];
       materials: Record<string, number>;
       supplies: Record<string, number>;

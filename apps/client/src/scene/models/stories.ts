@@ -2,7 +2,7 @@
  * The pieces a room's story is told with: the goblin chief's seat and fire,
  * still water with pale mushrooms round it, what an expedition left behind.
  */
-import type { Vector3 } from "three";
+import { PlaneGeometry, type Vector3 } from "three";
 import {
   ball,
   bend,
@@ -187,7 +187,50 @@ function glowcaps(b: SceneryBuilder, n: number, reach: number, tall: number, sal
   }
 }
 
+/** How high a cloak lies over somebody on their back: head towards -z, feet towards +z. */
+function covered(x: number, z: number): number {
+  const over = (cx: number, cz: number, wide: number, long: number, high: number): number =>
+    high * Math.exp(-(((x - cx) / wide) ** 4) - ((z - cz) / long) ** 4);
+  return Math.max(
+    over(0, -0.7, 0.15, 0.17, 0.2),
+    over(0, -0.32, 0.29, 0.3, 0.21),
+    // Her hands were laid together.
+    over(0, -0.14, 0.13, 0.12, 0.265),
+    over(0, 0.12, 0.22, 0.28, 0.17),
+    over(-0.1, 0.48, 0.11, 0.42, 0.13),
+    over(0.1, 0.48, 0.11, 0.42, 0.13),
+    over(-0.11, 0.83, 0.08, 0.09, 0.22),
+    over(0.11, 0.83, 0.08, 0.09, 0.22),
+  );
+}
+
+const CLOAK = "#6f8ba0";
+
 export const STORIES: Readonly<Record<string, PropModel>> = {
+  /** Somebody who died here, under their own cloak. Nothing of them is to be seen. */
+  "cloaked-friend": {
+    angled: 1.1,
+    flames: [{ at: [-0.52, 0.17, -0.74], size: 0.34 }],
+    build(b) {
+      const cloak = sculpt(new PlaneGeometry(1, 1, 56, 110), (v) => {
+        const [side, along] = [v.x * 2, -v.y * 2];
+        // Wide at the shoulders, narrow at the feet, the corners fallen in.
+        const corner = 1 - 0.3 * Math.max(0, Math.abs(along) - 0.72) * 3.2 * Math.abs(side);
+        const hem = 1 + 0.05 * Math.sin(along * 14 + side * 2) + 0.03 * Math.sin(along * 31);
+        const x = side * (0.4 - 0.1 * along) * hem * corner;
+        const z = along * (1.02 + 0.03 * Math.sin(side * 7)) * (1 - 0.06 * side * side);
+        const up = covered(x, z) * 1.4;
+        // It hangs from what holds it up, and long folds run from there to the floor.
+        const fold = Math.sin(z * 13 + Math.abs(x) * 5);
+        const slack = Math.min(1, Math.abs(side) * 1.3) * Math.max(0, 1 - Math.abs(along) * 0.4);
+        v.set(x, 0.02 + up + (fold * 0.5 + 0.5) * 0.035 * slack, z);
+        return 0.8 + Math.min(1, up / 0.3) * 0.2 + fold * 0.07 * slack;
+      });
+      b.add("cloth", cloak, CLOAK);
+      candle(b, -0.52, 0, -0.74, 0.13);
+    },
+  },
+
   /** Knocked together from what the goblins carried off. */
   "chief-seat": {
     angled: 0.32,

@@ -161,6 +161,7 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
       view.partyPoints(),
       fight.paused ? 0 : deltaMs / 1000,
       view.aiming(),
+      view.foePoint(),
     );
     renderer.setCamera({ x: eye.x + give.x + jolt.x, y: eye.y + give.y + jolt.y, zoom });
     for (const { at: flameAt, flame } of room.flames)

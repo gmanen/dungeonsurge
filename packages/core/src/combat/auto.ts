@@ -27,7 +27,18 @@ const NOTICES = 0.7;
 /** Chance a tick to use a skill whose moment it is. */
 const USES = 0.06;
 
-export function autoInput(content: Content, s: CombatState, rng: Rng): CombatInput {
+/** Whose hands it plays with. */
+export interface Hands {
+  /** Share of the blows on their way it notices (default 0.7). With 0 it never dodges, and only walks away from what is long announced. */
+  notices?: number;
+}
+
+export function autoInput(
+  content: Content,
+  s: CombatState,
+  rng: Rng,
+  { notices = NOTICES }: Hands = {},
+): CombatInput {
   const player = leader(s);
   if (!player || player.downed) return {};
   const body = bodyOf(s, player.id);
@@ -38,7 +49,7 @@ export function autoInput(content: Content, s: CombatState, rng: Rng): CombatInp
   const [danger] = dangers(content, s, "players");
   if (danger && danger.move.windup - danger.left > REACTION * 2) {
     const out = wayOut({ s, content }, body.pos, danger);
-    if (out) return { move: go(out), dodge: danger.left < 0.8 };
+    if (out) return { move: go(out), dodge: notices > 0 && danger.left < 0.8 };
   }
   for (const foe of foes) {
     const other = bodyOf(s, foe.id);
@@ -48,7 +59,7 @@ export function autoInput(content: Content, s: CombatState, rng: Rng): CombatInp
     // Notices a blow once, as it is about to land.
     if (left > 0.25 || left <= 0.25 - content.combat.tickSeconds) continue;
     if (move.windup > REACTION && reaches(content, move, other, body.pos, other.move.at))
-      if (rng.chance(NOTICES)) return { move: sub(body.pos, other.pos), dodge: true };
+      if (rng.chance(notices)) return { move: sub(body.pos, other.pos), dodge: true };
   }
 
   // Goes to an ally in a long spell who has enemies on them, else fights whoever is near.

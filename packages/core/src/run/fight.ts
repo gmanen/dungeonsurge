@@ -5,19 +5,21 @@
  */
 import { indexContent, type Content } from "@dungeonsurge/content";
 import { buildUnitSpec } from "../character/build.ts";
-import { autoInput } from "../combat/auto.ts";
+import { autoInput, type Hands } from "../combat/auto.ts";
 import { leader, standing } from "../combat/context.ts";
 import { createCombat, joinCombat, stepCombat } from "../combat/engine.ts";
-import type { CombatState, Placement, Unit } from "../combat/types.ts";
+import type { CombatState, Placement, Unit, WavePlacement } from "../combat/types.ts";
 import { ELITE_TAG, monsterUnitSpec } from "../encounter/monster.ts";
 import type { HexKey, WalkGrid } from "../grid.ts";
 import { hexDistance, hexKey, type Hex } from "../hex.ts";
 import { distance, hexToWorld, worldToHex } from "../space.ts";
 import { seesHex } from "./geometry.ts";
+import { aroundFire, hearthOf, isBarred } from "./meeting.ts";
 import { walkGrid } from "./paths.ts";
 import { memberMaxHp, monsterXp, shareOf } from "./party.ts";
 import { endRun, giveLoot, injure, roomName, round, setMember, type Ctx } from "./shared.ts";
-import type { LocalFight, MonsterGroup, RunInput, RunMember } from "./types.ts";
+import { updateSight } from "./sight.ts";
+import type { GroupMonster, LocalFight, MonsterGroup, Room, RunInput, RunMember } from "./types.ts";
 
 const floors = new WeakMap<WalkGrid, HexKey[]>();
 
@@ -33,34 +35,54 @@ function fightFloor(grid: WalkGrid): HexKey[] {
 
 /**
  * Whether an asleep group sees somebody standing on one of these hexes,
- * within `monsterSight`. One that has just gone home after the party escaped
+ * within `monsterSight`. Those behind people who have yet to join wait for them. One that has just gone home after the party escaped
  * it stays calm until `calmUntil`.
  */
 export function notices(ctx: Ctx, group: MonsterGroup, party: readonly Hex[]): boolean {
   if (group.state !== "asleep" || (group.calmUntil ?? 0) > ctx.s.time) return false;
-  return group.monsters.some((m) => !m.down && party.some((h) => sees(ctx, m.home, h)));
+  return group.monsters.some(
+    (m) =>
+      !m.down &&
+      !isBarred(ctx.s, m.home) &&
+      m.wave === undefined &&
+      party.some((h) => sees(ctx, m.home, h)),
+  );
 }
 
 const sees = ({ content, s }: Ctx, monster: Hex, member: Hex): boolean =>
   hexDistance(monster, member) <= content.rules.run.explore.monsterSight &&
   seesHex(content, s.map, monster, member);
 
-/** A group's standing monsters, where they wait, and which of the group's each is. */
-const placements = (content: Content, group: MonsterGroup) =>
-  group.monsters.flatMap((m, monster) =>
-    m.down
-      ? []
-      : [
-          {
-            who: { group: group.id, monster },
-            at: {
-              spec: monsterUnitSpec(content, m.monster, m.elite),
-              team: "monsters",
-              at: hexToWorld(m.home),
-            } satisfies Placement,
-          },
-        ],
-  );
+/** A group's standing monsters, where they wait: those who fight at once, and the waves that follow. */
+function placements(content: Content, group: MonsterGroup) {
+  const standing = group.monsters.flatMap((m, i) => (m.down ? [] : [{ m, i }]));
+  const unit = (m: GroupMonster): Placement => ({
+    spec: monsterUnitSpec(content, m.monster, m.elite),
+    team: "monsters",
+    at: hexToWorld(m.home),
+  });
+  const now = standing.filter(({ m }) => m.wave === undefined);
+  const cues = indexContent(content).encounters.get(group.encounter)?.waves ?? [];
+  const waves = cues.flatMap((cue, wave) => {
+    const units = standing.filter(({ m }) => m.wave === wave);
+    if (units.length === 0) return [];
+    // The first of them may be down since an earlier fight: then nothing is waited for.
+    const who = now.findIndex(({ i }) => i === 0);
+    return [{ units, when: "hurt" in cue ? { hurt: cue.hurt, who } : { standing: cue.standing } }];
+  });
+  return {
+    units: now.map(({ m }) => unit(m)),
+    waves: waves.map((w): WavePlacement => ({
+      when: w.when,
+      units: w.units.map(({ m }) => unit(m)),
+    })),
+    /** Which of the group's each one is, in the order they get their ids. */
+    who: [...now, ...waves.flatMap((w) => w.units)].map(({ i }) => ({
+      group: group.id,
+      monster: i,
+    })),
+  };
+}
 
 const wakes = (ctx: Ctx, id: string): void => {
   ctx.s.groups = ctx.s.groups.map((g) => (g.id === id ? { ...g, state: "fighting" } : g));
@@ -87,15 +109,16 @@ export function startFight(ctx: Ctx, spotter: string): void {
         at: m.pos,
         hp: m.hp,
       })),
-      ...foes.map((f) => f.at),
+      ...foes.units,
     ],
+    waves: foes.waves,
   });
   s.goal = null;
   s.fight = {
     combat,
     units: Object.fromEntries([
       ...party.map(({ member }, i) => [`p${i + 1}`, { member }]),
-      ...foes.map(({ who }, i) => [`m${i + 1}`, who]),
+      ...foes.who.map((who, i) => [`m${i + 1}`, who]),
     ]),
     groups: [spotter],
     unseenFor: 0,
@@ -108,11 +131,13 @@ export function startFight(ctx: Ctx, spotter: string): void {
 export function stepFight(
   ctx: Ctx,
   input: RunInput,
-  options: { ticks: number; autoLeader: boolean },
+  options: { ticks: number; autoLeader: boolean | Hands },
 ): void {
   const { content, s } = ctx;
   const fight = s.fight as LocalFight;
-  const played = options.autoLeader ? autoInput(content, fight.combat, ctx.rng) : input.fight;
+  const { autoLeader } = options;
+  const hands = autoLeader === true ? {} : autoLeader;
+  const played = hands ? autoInput(content, fight.combat, ctx.rng, hands) : input.fight;
   const step = stepCombat(content, fight.combat, played ?? {}, options.ticks);
   if (step.events.length > 0) ctx.events.push({ type: "fight", events: step.events });
   const combat = step.state;
@@ -174,13 +199,9 @@ function othersJoin(ctx: Ctx): void {
     if (!notices(ctx, group, party)) continue;
     const fight = s.fight as LocalFight;
     const foes = placements(content, group);
-    const { state, ids } = joinCombat(
-      content,
-      fight.combat,
-      foes.map((f) => f.at),
-    );
+    const { state, ids } = joinCombat(content, fight.combat, foes.units, foes.waves);
     const units = { ...fight.units };
-    foes.forEach(({ who }, i) => (units[ids[i] as string] = who));
+    foes.who.forEach((who, i) => (units[ids[i] as string] = who));
     s.fight = { ...fight, combat: state, units, groups: [...fight.groups, group.id] };
     wakes(ctx, group.id);
     ctx.events.push({ type: "fightJoined", group: group.id });
@@ -194,9 +215,10 @@ function othersJoin(ctx: Ctx): void {
  * - won: members downed stand up with `downedHpAfterWin` of max HP; the
  *   boss room's fight completes the run.
  * - escaped (D16): `fleeLootLost` of the pack's items (rounded up) are
- *   dropped; members downed are injured and come along at 1 HP; the groups'
+ *   dropped (nothing in a territory for `newcomers`); members downed are injured and come along at 1 HP; the groups'
  *   other monsters go home, asleep, at full health, calm for `escapeSeconds`.
  * - wiped (D25): everyone downed is injured, the run ends; the XP is kept.
+ *   In a territory for `newcomers` the run goes on instead: see `wakeUp`.
  */
 function endFight(ctx: Ctx, outcome: "won" | "escaped" | "wiped"): void {
   const { content, s } = ctx;
@@ -207,8 +229,13 @@ function endFight(ctx: Ctx, outcome: "won" | "escaped" | "wiped"): void {
   const downedHere: number[] = [];
   let xp = 0;
   const downMonsters = new Map<string, Set<number>>();
+  /** Those of a wave who came, and are no surprise any more. */
+  const known = new Set<string>();
   for (const [id, who] of Object.entries(fight.units)) {
-    const unit = fight.combat.units[id] as Unit;
+    const unit = fight.combat.units[id];
+    // It was still waiting for its moment.
+    if (!unit) continue;
+    if ("group" in who) known.add(`${who.group}:${who.monster}`);
     if ("member" in who) {
       fought.push(who.member);
       if (unit.downed) downedHere.push(who.member);
@@ -226,7 +253,15 @@ function endFight(ctx: Ctx, outcome: "won" | "escaped" | "wiped"): void {
   s.groups = s.groups.map((g) => {
     if (!fight.groups.includes(g.id)) return g;
     const down = downMonsters.get(g.id) ?? new Set<number>();
-    const monsters = g.monsters.map((m, i) => (down.has(i) ? { ...m, down: true } : m));
+    /** Somebody is left who can call the others: those stay hidden. */
+    const calls = g.monsters.some((m, i) => m.wave === undefined && !m.down && !down.has(i));
+    const monsters = g.monsters.map((m, i) => {
+      const { wave: _, ...met } = m;
+      if (down.has(i)) return { ...met, down: true };
+      // Whoever fell and wakes again finds the fight as it was, but for the monsters beaten.
+      const hides = calls && (outcome === "wiped" || !known.has(`${g.id}:${i}`));
+      return hides ? m : met;
+    });
     const dead = monsters.every((m) => m.down);
     const next: MonsterGroup = dead
       ? { ...g, monsters, state: "dead" }
@@ -246,7 +281,10 @@ function endFight(ctx: Ctx, outcome: "won" | "escaped" | "wiped"): void {
     }
   }
 
-  if (outcome === "wiped") {
+  const { newcomers = false } = index.territories.get(s.territory) ?? {};
+  if (outcome === "wiped" && newcomers) {
+    wakeUp(ctx);
+  } else if (outcome === "wiped") {
     s.party.forEach((m, i) => {
       if (m.downed) injure(ctx, i, `Downed when the party fell in ${placeName(ctx, fight)}.`);
     });
@@ -261,8 +299,10 @@ function endFight(ctx: Ctx, outcome: "won" | "escaped" | "wiped"): void {
       setMember(ctx, i, { hp, downed: false });
       ctx.events.push({ type: "stoodUp", member: i, hp });
     }
-  } else {
-    const lose = Math.ceil(s.pack.items.length * content.rules.run.fleeLootLost);
+  } else if (outcome === "escaped") {
+    // Running must not cost newcomers more than falling does.
+    const share = newcomers ? 0 : content.rules.run.fleeLootLost;
+    const lose = Math.ceil(s.pack.items.length * share);
     const order = ctx.rng.shuffle(s.pack.items.map((_, i) => i));
     const dropped = new Set(order.slice(0, lose));
     const lost = s.pack.items.filter((_, i) => dropped.has(i));
@@ -283,13 +323,35 @@ function endFight(ctx: Ctx, outcome: "won" | "escaped" | "wiped"): void {
     const table = index.rooms.get(s.map.rooms[group.room]?.template ?? "")?.fightLoot;
     if (table) giveLoot(ctx, table, "fight");
   }
-  if (outcome === "won" && !s.complete) {
+  // Whoever is fleeing has not won, even if the boss fell behind them.
+  if (outcome !== "escaped" && !s.complete) {
     const boss = died.find((g) => index.rooms.get(s.map.rooms[g.room]?.template ?? "")?.boss);
     if (boss) {
       s.complete = true;
       ctx.events.push({ type: "runComplete", room: boss.room });
     }
   }
+}
+
+/**
+ * Newcomers fell: they wake in the last room with a camp,
+ * in full health and with everything they had. Monsters already beaten stay beaten.
+ */
+function wakeUp(ctx: Ctx): void {
+  const { content, s } = ctx;
+  const grid = walkGrid(content, s.map);
+  const room = s.map.rooms[s.refuge] as Room;
+  const fire = hearthOf(content, s.map, room);
+  const spots = aroundFire(grid, fire, s.party.length, s.map.start);
+  s.party.forEach((m, i) => {
+    setMember(ctx, i, {
+      ...spots[i],
+      hp: memberMaxHp(content, m.build),
+      downed: false,
+    });
+  });
+  updateSight(ctx);
+  ctx.events.push({ type: "rescued", room: room.id });
 }
 
 /** Where a fight was, for an injury's cause: the room of its first group. */

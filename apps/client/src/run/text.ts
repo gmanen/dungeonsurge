@@ -4,7 +4,7 @@
  * data, nothing here knows an item, a material or a supply by id.
  */
 import { indexContent, type Content, type ItemInstance } from "@dungeonsurge/content";
-import type { Heading, Leg } from "@dungeonsurge/core";
+import { memberMaxHp, type Heading, type Leg, type RunState } from "@dungeonsurge/core";
 import { describeAffixEffect } from "../describe.ts";
 import { andList, count, titleCase } from "../text.ts";
 
@@ -20,6 +20,34 @@ export function clockText(minutes: number): string {
 export function escapeHint(content: Content): string {
   const { escapeSeconds } = content.rules.run.explore;
   return `To get away, stay out of the monsters' sight for ${count(escapeSeconds, "second")}, or run far away.`;
+}
+
+/** What a newcomer's fights teach, one thing each. Later ones say nothing. */
+export function fightHint(fight: number, touch: boolean): string {
+  const lessons = touch
+    ? [
+        "Hold a finger on the scene to strike. The third blow in a row is the heaviest.",
+        "When the ground lights up, a blow is coming: walk out of it, or tap Dodge.",
+        "Tap your skill beside Dodge. It takes a while to be ready again.",
+      ]
+    : [
+        "Hold the left mouse button to strike. The third blow in a row is the heaviest.",
+        "When the ground lights up, a blow is coming: walk out of it, or dodge with Space.",
+        "Key 1 is your skill. It takes a while to be ready again.",
+      ];
+  return lessons[fight - 1] ?? "";
+}
+
+/** What a newcomer may not think of between two fights: to heal, and to wear what was found. */
+export function exploreHint(content: Content, state: RunState): string {
+  const leader = state.party[0];
+  if (!leader || state.outcome !== null || state.fight) return "";
+  const supplies = Object.values(state.supplies).some((left) => left > 0);
+  if (supplies && leader.hp < memberMaxHp(content, leader.build) / 2)
+    return "You are hurt: there is a draught under Party and pack.";
+  return state.pack.items.length > 0 && !state.complete
+    ? "What you find can be worn: see Party and pack."
+    : "";
 }
 
 const HEADINGS: Record<Heading, { name: string; dx: number; dy: number }> = {

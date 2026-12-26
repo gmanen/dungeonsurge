@@ -75,6 +75,8 @@ export const RegistrationSchema = z.strictObject({
   skills: z.array(z.strictObject({ skill: Id, remark: z.string().min(1) })).min(2),
   /** The rank everybody begins at, as it is printed on the card. */
   rank: z.string().min(1).max(3),
+  /** The territory a new member's first run goes to. */
+  territory: Id,
   /** What the guild gives to a new member. */
   equipment: z.array(ItemInstanceSchema),
 });
