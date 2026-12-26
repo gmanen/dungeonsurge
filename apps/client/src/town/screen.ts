@@ -4,6 +4,7 @@
  * of the houses one stands before, and the way down.
  */
 import type { CharacterBuild, Content, Town } from "@dungeonsurge/content";
+import { createRng } from "@dungeonsurge/core";
 import { h, replace } from "../dom.ts";
 import { ANY_WALK_KEYS, askWalkKeys, byTouch, isWalkKey, walkDirection } from "../fight/input.ts";
 import type { FightRenderer } from "../fight/renderer.ts";
@@ -11,9 +12,12 @@ import { createStick } from "../fight/stick.ts";
 import { clampZoom, followCamera, ZOOM_START, zoomCamera, type Camera } from "../run/camera.ts";
 import { memberKey } from "../run/keys.ts";
 import { characterFigure } from "../scene/appearance.ts";
+import { activityOf } from "../scene/idles.ts";
 import { WORLD_HEX } from "../scene/iso.ts";
+import { bubble } from "../scene/speech.ts";
 import { sceneToTown, townToScene, type TownModels, type TownPlace } from "../scene/town.ts";
 import { standStill, type Bystander } from "../scene/bystander.ts";
+import { Company } from "./company.ts";
 import { folkFigure, gatherFolk, moveFolk, peopled, settled, settledAfter } from "./folk.ts";
 import { atDoor, before, clear, doorstep, gather, walk, type Spot, type Walker } from "./walk.ts";
 import { Ground, route } from "./way.ts";
@@ -84,8 +88,6 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
   const names = Object.keys(town.lights);
   let light = options.light && town.lights[options.light] ? options.light : town.light;
 
-  const together = (at: Spot): Walker[] => gather(town, built, at, options.party.length);
-  let party = together(town.start);
   let folk = gatherFolk(town);
   /** Those who stand have been made still, once hair and arms had come to rest. */
   const still = new Map<string, Bystander>();
@@ -100,6 +102,19 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
   let way: Spot[] = [];
   /** Where one can walk. It is found out a little in every frame, so that no tap has to wait for it. */
   const ground = new Ground(settled(town), built);
+  const rng = createRng(Math.floor(Math.random() * 2 ** 31));
+  const likes = options.party.slice(1).map((build) => build.personality);
+  /** The first, who is led by hand, and the others, who come along as they like. */
+  let leader: Walker[];
+  let company: Company;
+  let party: readonly Walker[];
+  function arrive(at: Spot): void {
+    const all = gather(town, built, at, options.party.length);
+    leader = all.slice(0, 1);
+    company = new Company(settled(town), built, ground, content, all, likes, rng);
+    party = all;
+  }
+  arrive(town.start);
   let wanted: Spot | null = null;
   /** How long nothing has come of it. */
   let stuck = 0;
@@ -255,7 +270,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     // On the weakest machines nobody strolls.
     if (stage.lively)
       folk = moveFolk(town, folk, party, seconds).map((who, i) =>
-        still.has(who.id) ? folk[i]! : who,
+        still.has(who.id) || who.id === company.answer?.who ? folk[i]! : who,
       );
     time += seconds;
     if (!ground.ready && ground.work(FINDS_OUT) && wanted && party[0]) {
@@ -263,15 +278,19 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
       wanted = null;
     }
     const was = party[0]?.at;
-    party = walk(
-      peopled(town, folk),
+    const people = peopled(town, folk);
+    leader = walk(
+      people,
       built,
-      party,
+      leader,
       pressed && [pressed.x, -pressed.y],
       way[0] ?? null,
       seconds,
     );
-    const first = party[0];
+    const first = leader[0];
+    if (first)
+      company.step(people, first, was ? distance(first.at, was) > seconds : false, folk, seconds);
+    party = [...leader, ...company.walkers];
     if (first) {
       const next = way[0];
       const near_ = way.length > 1 ? 0.4 : 0.1;
@@ -287,15 +306,22 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     }
     renderer.setCamera(camera);
     renderer.setTimeScale(1);
+    const { words, answer } = company;
+    const say = (key: string, at: Spot, height: number): void => {
+      if (words)
+        stage.hud.add(4, (pen) => pen.plates([bubble(stage, key, words.text, point(at), height)]));
+    };
     party.forEach((walker, i) => {
       const [x, z] = townToScene(walker.facing);
-      stage.figure(memberKey(i), specs[i]!, {
+      const figure = stage.figure(memberKey(i), specs[i]!, {
         ...point(walker.at),
         angle: Math.atan2(z, x),
         guard: false,
         free: true,
         down: false,
+        doing: activityOf(company.walkers[i - 1]?.doing),
       });
+      if (words?.by === i) say(memberKey(i), walker.at, figure.height);
     });
     // Whoever is well out of view costs nothing, once they are ready.
     const seen = folk.map((who) => inView(who.at));
@@ -309,20 +335,29 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     }
     let busy = false;
     folk.forEach((who, i) => {
+      const answers = answer?.who === who.id ? answer : null;
+      if (answers) {
+        // It turns to whoever greets it, and goes back to what it did.
+        still.get(who.id)?.dispose();
+        still.delete(who.id);
+        shown.set(who.id, 0);
+      }
       const stands = still.get(who.id);
       if (stands) return stands.breathe(time);
       if (seen[i]) early.delete(who.id);
       else if (!early.has(who.id)) return void shown.delete(who.id);
       met.add(who.id);
-      const [x, z] = townToScene(who.facing);
+      const [x, z] = townToScene(answers?.facing ?? who.facing);
       const figure = stage.figure(`folk:${who.id}`, dwellers[i]!, {
         ...point(who.at),
         angle: Math.atan2(z, x),
         guard: false,
         free: true,
         down: false,
-        doing: town.folk[i]?.doing ?? null,
+        doing: answers ? answers.doing : (town.folk[i]?.doing ?? null),
       });
+      if (words?.by === who.id) say(who.id, who.at, figure.height);
+      if (answers) return;
       if (!figure.loaded) return;
       if (early.has(who.id)) early.set(who.id, early.get(who.id)! + seconds);
       if (town.folk[i]?.way && stage.lively) return void early.delete(who.id);
@@ -363,7 +398,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
       return party[0]?.at ?? town.start;
     },
     stand(at) {
-      party = together(at);
+      arrive(at);
       way = [];
       wanted = null;
       camera = { ...camera, ...point(ahead(town, at)) };
