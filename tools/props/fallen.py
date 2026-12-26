@@ -95,9 +95,9 @@ def cloaked_friend(seed=5100):
     c = c * np.clip(1 + out / 0.012, 0.5, 1.3)[:, None]
     # A border woven in, and the hem below it, dusty from the road.
     edge = np.minimum((1 - np.abs(u)) * half, (1 - np.abs(v)) * 1.2)
-    c = np.where(((edge > 0.035) & (edge < 0.055))[:, None], linear("#c9c3ae") * (0.8 + out[:, None] * 12), c)
+    c = np.where(((edge > 0.045) & (edge < 0.08))[:, None], linear("#a89f84") * (0.8 + out[:, None] * 12), c)
     c = c * (1 - 0.3 * np.exp(-edge / 0.02)[:, None])
-    cloak = Piece("cloth", q, tri, c, n, rest=flat[:, [0, 2, 1]])
+    cloak = Piece("cloth", q, tri, c, n, rest=flat[:, [0, 2, 1]] * 2.4)
     # Its clasp lies over the breast, where it was closed for the last time.
     near = int(np.argmin(np.linalg.norm(flat - [0, 0, -0.5], axis=1)))
     at, up = q[near], n[near]
@@ -405,7 +405,10 @@ def belt(at, long, seed, color=STRAP, wide=0.05):
 
 
 def strap_hooks(seed=5600):
-    """A frame of beams against a wall, and on its pegs what adventurers wore: belts, a satchel, and the cord of cards."""
+    """A frame of beams against a wall, and on its pegs what adventurers wore: belts and a satchel.
+
+    Two pegs, 0.92 apart, are left for the cord of cards: at (-0.04, 1.555, -0.11) its middle hangs right.
+    """
     z = -0.34
     out = [post((x, z), 1.72, 0.13, seed + i, FRAME[i % 3], (0, lean)) for i, (x, lean) in enumerate(((-0.78, 0.015), (0.8, -0.02)))]
     out += [level(post((0, 0), 0.56, 0.12, seed + 5 + i, FRAME[(i + 1) % 3]).put((0, -0.28, 0)), (x, 0.055, z + 0.06), "z") for i, x in enumerate((-0.78, 0.8))]
@@ -416,7 +419,6 @@ def strap_hooks(seed=5600):
     out += [peg((x, 1.55, front - 0.02), 0.15, seed + 20 + i) for i, x in enumerate(xs)]
     hang = front + 0.075
     out += belt((-0.74, 1.575, hang), 0.72, seed + 30, "#5a4030") + belt((0.62, 1.575, hang), 0.62, seed + 40, "#7a5230", 0.042) + belt((0.8, 1.575, hang), 0.84, seed + 50, "#3f3330", 0.058)
-    out += group(card_cord(seed + 60, 0.92, 0.1), (-0.04, 1.555, hang))
     # A satchel by its strap, on the peg that carries the cord's far end.
     s = strap([(0.3, 0.98, hang), (0.36, 1.3, hang - 0.03), (0.42, 1.58, hang - 0.035), (0.48, 1.3, hang - 0.03), (0.52, 0.98, hang)], [(-1, 0, 0.6), (-1, 0.3, 0.6), (0, 1, 0.6), (1, 0.3, 0.6), (1, 0, 0.6)], 0.032, 0.008, "#6b4c30", seed + 70, matter="leather")
     s.ends = None
