@@ -144,6 +144,12 @@ export class Together extends Standing {
       ball.copy(geometry.boundingSphere!).applyMatrix4(at).applyMatrix4(this.matrix);
       return [...ball.center.toArray(), ball.radius];
     });
+    // The graphics chip has them from the first drawing on, and nothing here reads them again.
+    const { index: order, attributes } = mesh.geometry;
+    for (const list of [order!, ...Object.values(attributes)] as BufferAttribute[])
+      list.onUpload(function (this: BufferAttribute) {
+        this.array = this.array.slice(0, 0);
+      });
     this.add(mesh);
     return { mesh, balls: new Float32Array(balls) };
   }

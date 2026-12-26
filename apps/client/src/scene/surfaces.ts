@@ -39,6 +39,9 @@ export const SURFACES = {
   broken: 1536,
 } as const;
 export type SurfaceKind = keyof typeof SURFACES;
+export const ALL_SURFACES = Object.keys(SURFACES) as SurfaceKind[];
+/** Those that the city and the guild's hall are made of. */
+export const TOWN_SURFACES = ["timber", "iron", "grain"] as const satisfies readonly SurfaceKind[];
 
 export interface Relief {
   color: IUniform<Texture>;
@@ -50,8 +53,10 @@ export interface Surfaces {
   /** 1 while reliefs have real depth, 0 when the machine needs a cheaper picture. */
   readonly deep: IUniform<number>;
   readonly reliefs: Record<SurfaceKind, Relief>;
-  /** Whether all pictures are there (or known not to come: then the surfaces stay plain). */
+  /** Whether all pictures asked for are there (or known not to come: then the surfaces stay plain). */
   readonly loaded: boolean;
+  /** Keeps the pictures of these and gives back the others: a place names those it is made of. Until they come they are plain. */
+  only(kinds: readonly SurfaceKind[]): void;
 }
 
 const one = (...texel: number[]): DataTexture => {
@@ -92,7 +97,7 @@ function gather(
   relief: Texture,
   size: number,
   anisotropy: number,
-): Texture {
+): WebGLRenderTarget {
   relief.magFilter = relief.minFilter = LinearFilter;
   relief.generateMipmaps = false;
   const target = new WebGLRenderTarget(size, size, { depthBuffer: false });
@@ -119,7 +124,7 @@ function gather(
   material.dispose();
   quad.geometry.dispose();
   relief.dispose();
-  return target.texture;
+  return target;
 }
 
 /** With `simple`, for a machine without a graphics card: small pictures, read once a pixel. */
@@ -127,30 +132,50 @@ export function loadSurfaces(renderer: WebGLRenderer, simple: boolean): Surfaces
   const anisotropy = simple ? 1 : 8;
   const deep = { value: simple ? 0 : 1 };
   let waiting = 0;
+  const plain = { color: one(200, 190, 184, 255), shape: one(128, 128, 220, 255) };
   const reliefs = {} as Record<SurfaceKind, Relief>;
-  for (const [kind, full] of Object.entries(SURFACES) as Array<[SurfaceKind, number]>) {
-    const size = simple ? full / 4 : full;
-    const relief: Relief = {
-      color: { value: one(200, 190, 184, 255) },
-      shape: { value: one(128, 128, 220, 255) },
-    };
-    reliefs[kind] = relief;
+  for (const kind of ALL_SURFACES)
+    reliefs[kind] = { color: { value: plain.color }, shape: { value: plain.shape } };
+  /** Those wanted now, and what gives back the pictures of each once they are there. */
+  const kept = new Map<SurfaceKind, { drop(): void }>();
+  const load = (kind: SurfaceKind): void => {
+    const size = simple ? SURFACES[kind] / 4 : SURFACES[kind];
+    const relief = reliefs[kind];
+    const own = { drop: () => {} };
+    kept.set(kind, own);
     waiting++;
     Promise.all([picture(`${kind}-color`, size), picture(`${kind}-relief`, size * 2)])
       .then(([color, shape]) => {
+        // No longer wanted, or asked for anew since.
+        if (kept.get(kind) !== own) return;
         color.colorSpace = SRGBColorSpace;
         relief.color.value = repeat(color, anisotropy);
-        relief.shape.value = gather(renderer, shape, size, anisotropy);
+        const gathered = gather(renderer, shape, size, anisotropy);
+        relief.shape.value = gathered.texture;
         renderer.initTexture(color);
+        own.drop = () => {
+          color.dispose();
+          gathered.dispose();
+          relief.color.value = plain.color;
+          relief.shape.value = plain.shape;
+        };
       })
       .catch((error: unknown) => console.warn("A surface stays plain:", error))
       .finally(() => waiting--);
-  }
+  };
   return {
     deep,
     reliefs,
     get loaded() {
       return waiting === 0;
+    },
+    only(kinds) {
+      for (const [kind, own] of kept) {
+        if (kinds.includes(kind)) continue;
+        kept.delete(kind);
+        own.drop();
+      }
+      for (const kind of kinds) if (!kept.has(kind)) load(kind);
     },
   };
 }

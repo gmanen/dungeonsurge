@@ -39,7 +39,7 @@ import { thrift } from "../scene/models/joined.ts";
 import type { Mood } from "../scene/models/kit.ts";
 import type { FigureInk } from "../scene/rig.ts";
 import { createFogField } from "../scene/shade.ts";
-import { lay, loadSurfaces, type SurfaceKind } from "../scene/surfaces.ts";
+import { lay, loadSurfaces, TOWN_SURFACES, type SurfaceKind } from "../scene/surfaces.ts";
 import type { TownModels } from "../scene/town.ts";
 
 /** The file with the room (`tools/props/reception.py`). */
@@ -149,6 +149,7 @@ export function openDesk(
     lamps[i * 2 + 1]!.set(0, 0, 0, 1);
   });
   const surfaces = loadSurfaces(renderer, false);
+  surfaces.only(TOWN_SURFACES);
   const lit = (ink: number, more = {}, strokes = 0): MeshLambertMaterial =>
     sunlit(
       new MeshLambertMaterial({ vertexColors: true, ...more }),

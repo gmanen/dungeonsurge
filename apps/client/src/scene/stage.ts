@@ -63,6 +63,7 @@ import { createBeam, createShaft, leanWith, paintLamps, reachOf } from "./lampli
 import { createBackdrop, createMurk } from "./murk.ts";
 import type { Standing } from "./standing.ts";
 import { duskOf } from "./daylight.ts";
+import { ALL_SURFACES, TOWN_SURFACES } from "./surfaces.ts";
 import { buildTown, sunOf, type TownModels, type TownPlace } from "./town.ts";
 import { createGlow, createPools } from "./cel.ts";
 import { createFogField, type FogField } from "./shade.ts";
@@ -97,6 +98,11 @@ export interface Fire {
 
 export interface Stage {
   readonly canvas: HTMLCanvasElement;
+  /**
+   * Called when the browser took the graphics chip away, as phones do with a page that was away for long. The stage
+   * has ended by then: what it sent to the chip is gone from the page as well, so another has to be made.
+   */
+  onLost: (() => void) | null;
   readonly hud: Hud;
   readonly fog: FogField;
   readonly particles: Particles;
@@ -374,7 +380,7 @@ export function createStage(): Stage {
   const glow = createGlow();
   const pools = createPools();
   const fog = createFogField(shaft, murk, glow, tones, pools);
-  const ink: FigureInk = { fog };
+  const ink: FigureInk = { fog, brief: true };
   let surfaces: PlaceMaterials | null = null;
   const particles = createParticles();
   const drips = createDrips(life, particles);
@@ -802,7 +808,8 @@ export function createStage(): Stage {
     const wanted = new Map(specs.map((spec) => [signatureOf(spec), spec]));
     const signatures = specs.map(signatureOf);
     const missing = pool.missing(signatures);
-    if (warm && missing.length === 0 && pool.all().every((f) => f.loaded)) return;
+    const laid = !surfaces || surfaces.surfaces.loaded;
+    if (warm && laid && missing.length === 0 && pool.all().every((f) => f.loaded)) return;
 
     const undo: Array<() => void> = cover ? [coverPage()] : [];
     let over = false;
@@ -1039,6 +1046,7 @@ export function createStage(): Stage {
     trails,
     timeScale: 1,
     unseen: false,
+    onLost: null,
     resize(width, height) {
       view.width = width;
       view.height = height;
@@ -1057,6 +1065,7 @@ export function createStage(): Stage {
         surfaces = placeMaterials(fog, renderer, software, life);
         surfaces.surfaces.deep.value = quality().deep ? 1 : 0;
       }
+      surfaces.surfaces.only(ALL_SURFACES);
       setTones(tones, look.biome);
       const place = buildPlace(floor, rock, look, surfaces, whole);
       scene.add(place.group);
@@ -1065,6 +1074,7 @@ export function createStage(): Stage {
     },
     buildTown(town, light, models) {
       surfaces ??= placeMaterials(fog, renderer, software, life);
+      surfaces.surfaces.only(TOWN_SURFACES);
       const { figures: lit } = light;
       const night = [sky.color.getHex(), sky.groundColor.getHex(), sky.intensity] as const;
       const before = [moon.color.getHex(), moon.intensity] as const;
@@ -1140,7 +1150,17 @@ export function createStage(): Stage {
     prepare,
   };
 
+  let lost = false;
+  canvas.addEventListener("webglcontextlost", () => {
+    if (lost) return;
+    lost = true;
+    endPreparing?.();
+    renderer.dispose();
+    stage.onLost?.();
+  });
+
   function frame(now: number): void {
+    if (lost) return;
     requestAnimationFrame(frame);
     const passed = Math.max(0, now - before);
     before = now;
