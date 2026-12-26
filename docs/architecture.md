@@ -169,8 +169,7 @@ character stands:
   whoever has it.
 
 Whoever could strike soonest closes in, so a monster that has just struck
-steps back and another takes its place; the rest circle at `waitDistance`. One
-the player is striking stands its ground. Somebody who walks into a blow meant
+steps back and another takes its place; the rest circle at `waitDistance`. Somebody who walks into a blow meant
 for a companion can still be struck twice in a row. `Body.blows` remembers when
 each move last fell on a character.
 

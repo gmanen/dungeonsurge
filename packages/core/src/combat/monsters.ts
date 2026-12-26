@@ -44,9 +44,7 @@ export function playMonster(ctx: Ctx, unit: Unit): Vec | null {
   if (useSkill(ctx, unit, target, clear ? away : Infinity)) return null;
 
   const melee = !attack.shot;
-  // One that is being struck by its target stands its ground, turn or no turn.
-  const angry = body.anger?.at === target.id && body.anger.until > s.time;
-  const mine = !melee || angry || hasTurn(ctx, unit, target);
+  const mine = !melee || hasTurn(ctx, unit, target);
   if (
     mine &&
     clear &&
