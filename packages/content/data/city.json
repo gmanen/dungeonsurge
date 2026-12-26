@@ -4122,9 +4122,29 @@
       "turn": 0
     },
     {
-      "model": "far-roofs-a",
-      "at": [-37.32, -106.66],
-      "turn": 4.92
+      "model": "house-steep",
+      "at": [-35.3, -99.86],
+      "turn": -17
+    },
+    {
+      "model": "house-low-b",
+      "at": [-47.17, -101.89],
+      "turn": -22
+    },
+    {
+      "model": "house-broad",
+      "at": [-35.52, -108.91],
+      "turn": -23
+    },
+    {
+      "model": "house-tall",
+      "at": [-42.48, -109.71],
+      "turn": -18
+    },
+    {
+      "model": "house-steep-b",
+      "at": [-49.49, -109.92],
+      "turn": -24
     },
     {
       "model": "far-roofs-b",
