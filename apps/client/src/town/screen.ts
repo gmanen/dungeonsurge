@@ -56,10 +56,29 @@ export interface TownScreenOptions {
 /** Seconds until somebody who came into view has settled. */
 const SETTLED = 2.5;
 const LONGEST = 0.1;
+/**
+ * Whom nobody sees yet is got ready one by one, so many seconds apart. A frame takes long for each (a tenth of a second
+ * on a fast machine). So it waits until the party stands still, but for those who are so near that they will soon be seen.
+ */
+const APART = 0.4;
+const SOON = 32;
 /** So near to the party a tap means the ground, whatever stands before it. */
 const BESIDE = 3;
 /** Milliseconds of a frame for finding out where one can walk, until that is known. */
 const FINDS_OUT = 3;
+/** The nearest to a place of all that `is` true for. */
+function nearestOf<T extends { at: Spot }>(
+  [x, y]: Spot,
+  all: readonly T[],
+  is: (one: T, i: number) => boolean,
+): T | null {
+  let [best, least]: [T | null, number] = [null, Infinity];
+  all.forEach((one, i) => {
+    const far = Math.hypot(one.at[0] - x, one.at[1] - y);
+    if (far < least && is(one, i)) [best, least] = [one, far];
+  });
+  return best;
+}
 /** The view is a little ahead of the party: houses show their fronts to it. Before the mountain it looks up. */
 const ahead = (town: Town, [right, away]: Spot): Spot => {
   const [x, y] = town.entrance.at;
@@ -157,10 +176,25 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
   }
   setLight(light);
   const dwellers = town.folk.map(folkFigure);
+  /** Whether somebody here may be in the picture. Shadows are long. */
+  const inView = (at: Spot): boolean => {
+    const view = host.getBoundingClientRect();
+    const room = 4 * WORLD_HEX * camera.zoom;
+    const { x, y } = renderer.pagePoint(point(at));
+    return (
+      x > view.left - room && x < view.right + room && y > view.top - room && y < view.bottom + room
+    );
+  };
+  // Only who is seen on arrival is waited for. The others come afterwards, one by one.
+  renderer.setCamera(camera);
   void stage.prepare([
     ...options.party.map((build) => characterFigure(content, build)),
-    ...dwellers,
+    ...dwellers.filter((_, i) => inView(folk[i]!.at)),
   ]);
+  /** Those nobody sees yet, who are being got ready, and for how long they have been. */
+  const early = new Map<string, number>();
+  /** Who has been shown once is quick to show again. */
+  const met = new Set<string>();
   void askWalkKeys().then((keys) => {
     hint.textContent = matchMedia("(pointer: coarse)").matches
       ? "Tap to walk · two fingers to zoom"
@@ -267,20 +301,26 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
         down: false,
       });
     });
-    const view = host.getBoundingClientRect();
-    // Whoever is well out of view costs nothing. Shadows are long.
-    const room = 4 * WORLD_HEX * camera.zoom;
+    // Whoever is well out of view costs nothing, once they are ready.
+    const seen = folk.map((who) => inView(who.at));
+    if (first && ![...early.values()].some((since) => since < APART)) {
+      const next = nearestOf(first.at, folk, (who, i) => !seen[i] && !met.has(who.id));
+      const walks = pressed || way.length > 0;
+      if (
+        next &&
+        (!walks || Math.hypot(next.at[0] - first.at[0], next.at[1] - first.at[1]) < SOON)
+      ) {
+        met.add(next.id);
+        early.set(next.id, 0);
+      }
+    }
     let busy = false;
     folk.forEach((who, i) => {
       const stands = still.get(who.id);
       if (stands) return stands.breathe(time);
-      const { x: px, y: py } = renderer.pagePoint(point(who.at));
-      const outside =
-        px < view.left - room ||
-        px > view.right + room ||
-        py < view.top - room ||
-        py > view.bottom + room;
-      if (outside) return void shown.delete(who.id);
+      if (seen[i]) early.delete(who.id);
+      else if (!early.has(who.id)) return void shown.delete(who.id);
+      met.add(who.id);
       const [x, z] = townToScene(who.facing);
       const figure = stage.figure(`folk:${who.id}`, dwellers[i]!, {
         ...point(who.at),
@@ -290,12 +330,15 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
         down: false,
         doing: town.folk[i]?.doing ?? null,
       });
-      if (!figure.loaded || (town.folk[i]?.way && stage.lively)) return;
+      if (!figure.loaded) return;
+      if (early.has(who.id)) early.set(who.id, early.get(who.id)! + seconds);
+      if (town.folk[i]?.way && stage.lively) return void early.delete(who.id);
       const since = (shown.get(who.id) ?? 0) + deltaMs / 1000;
       shown.set(who.id, since);
       // One a frame: it takes a moment.
       if (since < SETTLED || busy) return;
       busy = true;
+      early.delete(who.id);
       still.set(who.id, standStill(figure.root));
     });
     place?.show(
