@@ -101,6 +101,8 @@ export interface TownPlace {
   readonly flames: readonly TownFlame[];
   /** The buildings, for a tap on one of them. */
   readonly fronts: Fronts;
+  /** The light of its lamps and windows, for the people in it. */
+  readonly glow: GlowPicture;
   /** Where the party stands (scene units), each frame: what hides them opens. */
   show(at: ReadonlyArray<readonly [number, number, number]>, seconds: number): void;
   dispose(): void;
@@ -601,6 +603,7 @@ export function buildTown(
     group,
     flames,
     fronts: new Fronts(town, models),
+    glow,
     show(at, seconds) {
       // One look a frame, at one of them: from the hip, then from the head.
       looked = (looked + 1) % (IN_SIGHT * 2);
