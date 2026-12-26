@@ -55,6 +55,8 @@ export interface FightView {
   leaderPoint(): Point;
   /** Where the others who still stand are drawn, but for those the party can't see. */
   otherPoints(): Point[];
+  /** Where the party stands, the leader first; the fallen are left out. */
+  partyPoints(): Point[];
   /** The player is pointing at something or striking: what is under the pointer must stay there. */
   aiming(): boolean;
   /** How far a heavy blow has shaken the view. */
@@ -550,6 +552,14 @@ export function createFightView(options: FightViewOptions): FightView {
         const at = positions.get(u.id);
         return at && u.id !== leaderId && !u.downed && !unseen?.has(u.id) ? [at] : [];
       });
+    },
+    partyPoints() {
+      const leader = positions.get(leaderId);
+      const others = Object.values(fight.state.units).flatMap((u) => {
+        const at = positions.get(u.id);
+        return at && u.id !== leaderId && u.team === "players" && !u.downed ? [at] : [];
+      });
+      return leader ? [leader, ...others] : others;
     },
     aiming() {
       if (touching && finger === null) return false;
