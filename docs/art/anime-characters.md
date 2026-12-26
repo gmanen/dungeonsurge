@@ -1042,9 +1042,26 @@ What was learned about moods:
 - If somebody smiles at rest, "glad" needs its own mouth, wider and deeper (`beam`), and not only other eyes.
 - Pain reads at once as two lines that meet at the nose, the upper one thick.
 - Effort is low brows drawn together and clenched teeth. With an open mouth it looked like surprise.
-- An eager run (`EAGER` in `scene/stances.ts`) leans 10 degrees further, turns the shoulders against the hips and stays off the
+- An eager run (`gait` in `companions.json`) leans 10 degrees further, turns the shoulders against the hips and stays off the
   ground a little longer, while the head looks ahead. It is set for each person, so the others keep theirs.
 - Look at each mood from the front and from both sides, after the hair has come to rest.
+
+### Starting the next one
+
+What was made by hand for Quill is shared now. A new person's module (`tools/kit/quill.py` is the example) needs only what is
+their own: outlines, folds, clothes, locks.
+
+| For                                  | Use                                                                                                                                                                                                     |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The head, for play and for close-ups | A `Planes` of its own in `planes.py` (outlines from the front, the side, the back), then `surface, build, bare = planes.wearer(...)`. `build.py` makes both files from it.                              |
+| Hair                                 | `Locks` in `locks.py`: `sheet` for the quiet surfaces, `painted` and `lock` for each lock. Both sizes come from one list.                                                                               |
+| Hair that swings                     | `trailing.loose(h, angles)` and `weights=` on every lock                                                                                                                                                |
+| A hem that swings                    | `s.low = trailing.hem(s, s.drops(...))`                                                                                                                                                                 |
+| Folds with a shape                   | `relief.creases` for the shape and `relief.creased` for the ink, with the same lines                                                                                                                    |
+| Seams                                | `relief.sewn`                                                                                                                                                                                           |
+| Moods                                | One line in `FACES` (`faces.py`): `effort`, `hurt`, `surprised`, `worried`, `pleased` change what `MOODS` says for everybody                                                                            |
+| The way they run                     | `gait` beside `stance` in `companions.json`: `lean`, `shoulders`, `bounce` (0 as everybody, 1 like Quill, at most 2) and `trail` (1 as the hem was made). `trail` needs a hem made with `trailing.hem`. |
+| Pictures                             | `python3 tools/kit/sheets.py quill --out folder`: outfit, moods, resting, running and a film, always the same views. Add names to make only some: `outfit`, `moods`, `rest`, `run`, `film`.             |
 
 The figure has about 75,000 triangles, 54,000 of them clothes; its file is 0.92 MB, the close-up head another 0.76 MB.
 

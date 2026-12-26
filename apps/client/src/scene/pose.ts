@@ -253,7 +253,7 @@ function stepping(m: Motion, run: number): { L: Leg; R: Leg; lift: number } {
   const off = Math.max(0, (half - down * 2) / Math.max(0.001, 1 - down * 2));
   const lift =
     -drop * (1 - 0.4 * Math.sin(Math.PI * on) ** 2) +
-    (0.09 + 0.05 * (m.manner?.eager ?? 0)) * run * Math.sin(Math.PI * off);
+    (0.09 + 0.05 * (m.manner?.gait?.bounce ?? 0)) * run * Math.sin(Math.PI * off);
   const leg = (at: number, side: 1 | -1): Leg => {
     const phase = ((at % 1) + 1) % 1;
     const stands = phase < down;
@@ -388,15 +388,18 @@ export function poseHumanoid(m: Motion): Pose {
     0,
   ];
 
-  const eager = run * (m.manner?.eager ?? 0) * (m.guard ? 0.5 : 1);
-  if (eager) {
+  const gait = m.manner?.gait;
+  if (gait && run) {
     // The whole body leans into the run, one shoulder leads and then the other, and the eyes stay ahead.
+    // In a fight it is half of that.
+    const much = run * (m.guard ? 0.5 : 1);
+    const [lean, shoulders] = [gait.lean * much, gait.shoulders * much];
     t.chest = [
-      t.chest[0] + 0.17 * eager,
-      t.chest[1] - s * 0.17 * eager,
-      Math.cos(m.stride) * 0.06 * eager,
+      t.chest[0] + 0.17 * lean,
+      t.chest[1] - s * 0.17 * shoulders,
+      Math.cos(m.stride) * 0.06 * shoulders,
     ];
-    t.head = [t.head[0] - 0.12 * eager, t.head[1] + s * 0.24 * eager, 0];
+    t.head = [t.head[0] - 0.12 * lean, t.head[1] + s * 0.24 * shoulders, 0];
   }
 
   if (!m.guard && walking < 1 && !m.manner) {

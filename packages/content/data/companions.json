@@ -257,6 +257,7 @@
       "parts": {
         "who": "quill",
         "stance": "shy",
+        "gait": { "lean": 1, "shoulders": 1, "bounce": 1, "trail": 1 },
         "hair": "bob",
         "face": "bright",
         "ears": "round",

@@ -10,7 +10,7 @@ import { Euler, Matrix4, Quaternion, Vector3 } from "three";
 import { FRAME, limb, type Frame } from "./idles.ts";
 import type { Pose, Turn } from "./pose.ts";
 
-import type { StanceId } from "@dungeonsurge/content";
+import type { Gait, StanceId } from "@dungeonsurge/content";
 
 export type Temper = StanceId;
 
@@ -199,8 +199,8 @@ export interface Manner {
   temper: Temper;
   /** How far the clothes stand out in front, where hands lie on them, in metres. */
   round?: number | undefined;
-  /** How eagerly somebody runs: leaning into it, with the shoulders, off the ground. 0 for most. */
-  eager?: number | undefined;
+  /** How somebody runs. */
+  gait?: Gait | undefined;
 }
 
 /** Whose clothes stand out in front, and how far. */
@@ -214,13 +214,15 @@ const ROUND: Readonly<Record<string, number>> = {
   elin: 0.04,
   maren: 0.04,
 };
-/** Who runs as if there was something to see at the end. */
-const EAGER: Readonly<Record<string, number>> = { quill: 1 };
-export const mannerOf = (who: string | undefined, temper: Temper | undefined): Manner | undefined =>
+export const mannerOf = (
+  who: string | undefined,
+  temper: Temper | undefined,
+  gait?: Gait,
+): Manner | undefined =>
   temper && {
     temper,
     round: who === undefined ? undefined : ROUND[who],
-    eager: who === undefined ? undefined : EAGER[who],
+    gait,
   };
 
 /** Whether the left hand rests on what hangs at the belt. */

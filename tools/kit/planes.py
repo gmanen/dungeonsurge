@@ -7,7 +7,7 @@ from functools import lru_cache
 
 import numpy as np
 
-from body import CHIN, head_point
+from body import CHIN, HEAD_Z, head_point
 from mesh import curve, smooth
 
 U = 0.00564
@@ -151,3 +151,37 @@ BACK = [(0, -2.0), (1.2, -1.0), (3, 1.5), (6, 6), (9, 10), (12, 13), (15, 15), (
 def young():
     out = [(0, 1.2), (0.45, 2.6), (0.9, 3.7), (1.7, 5.2), (2.6, 6.6), (3.8, 8.2), (5.5, 10.0), (7.2, 11.3), (8.8, 12.2), (11, 13.0), (14, 13.6), (18, 13.9), (24, 14.8), (29, 14.9), (33, 13.9), (36.5, 11.6), (39.6, 7.9), (41.3, 4.3), (42, 0.6)]
     return Planes(out, FRONT, BACK)
+
+
+def wearer(head, wide, leg, up, hairline, breast=1.34):
+    """
+    What `build.py` asks of a person's module, for somebody with a head of planes: `surface`, `build` and `bare`. The same three
+    serve the file for play and the one for close-ups, so both heads come from one source.
+
+    `head`: gives the head, such as `young`. `wide(y)`: how much wider the body is at a height. `leg`, `up`: how long the legs
+    are, and how far that moves everything above them. `hairline(a)`: how high over the chin the hair starts, `a` degrees from
+    the front; skin well above it is left out, and so is all below `breast`, under the clothes.
+    """
+
+    def surface(a, h):
+        """The skin at angle `a` and height `h` over the chin."""
+        return head().surface(a, h)
+
+    def build(p, worn=False):
+        p = np.asarray(p, float) * 1.0
+        if not worn:
+            p = head().bend(p)
+        y = p[..., 1].copy()
+        p *= wide(y)
+        p[..., 1] = np.where(y < 0.95, y * leg, y + up)
+        return p
+
+    def bare(entry):
+        p, *_, faces, _ = entry.mesh
+        a = np.degrees(np.abs(np.arctan2(p[:, 0], p[:, 2] - HEAD_Z)))
+        hidden = (p[:, 1] - CHIN > hairline(a) + 0.020) | (p[:, 1] < breast)
+        mesh = list(entry.mesh)
+        mesh[-2] = faces[~hidden[faces].all(1)]
+        entry.mesh = tuple(mesh)
+
+    return surface, build, bare

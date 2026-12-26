@@ -5,18 +5,19 @@ burnt in a few big tears. Round brass glasses; a book as big as her back on one 
 """
 
 import math
-import re
 
 import numpy as np
 
 import legwear
+import planes
 import pleats
 import relief
-from body import torso, CHIN, HEAD_Z, hand, on_torso, ring, sleeve, trunk
+import trailing
+from body import torso, CHIN, hand, on_torso, ring, sleeve, trunk
 from drawn import tone, under
 from locks import SHOWS, Locks
 from mesh import TAU, curve, smooth, spline
-from planes import U, young
+from planes import U
 from outfits import D, LEATHER_DARK, Suit, boots, legs, lined, weave
 
 LILAC, LILAC_DARK, CREAM, CREAM_DARK = "#84727f", "#544753", "#c4b698", "#94866c"
@@ -39,37 +40,15 @@ def _wide(y):
     return (np.array([1.0, 1, 1.02]) + girth * np.array([0.07, 0, 0.06])) * (1 - k) + k
 
 
-def surface(a, h):
-    """Quill's skin at angle `a` and height `h` over the chin."""
-    return young().surface(a, h)
-
-
 EAR = np.array([0.0835, CHIN + 0.0830, -0.0110])
 ROWS = [0, 0.0007, 0.0018, 0.0034, 0.0056, 0.0084, 0.0116, 0.0145]  # of the chin
-
-
-def build(p, worn=False):
-    p = np.asarray(p, float) * 1.0
-    if not worn:
-        p = young().bend(p)
-    y = p[..., 1].copy()
-    p *= _wide(y)
-    p[..., 1] = np.where(y < 0.95, y * LEG, y + UP)
-    return p
 
 
 hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.172, 0.172, 0.168, 0.154, 0.136, 0.116, 0.110, 0.07, 0.035, 0.028])
 
 
-def bare(entry):
-    """Leaves out the skin that hair and clothes always cover."""
-    p, *_, faces, _ = entry.mesh
-    a = np.degrees(np.abs(np.arctan2(p[:, 0], p[:, 2] - HEAD_Z)))
-    h = p[:, 1] - CHIN
-    hidden = (h > hairline(a) + 0.020) | (p[:, 1] < 1.34)
-    mesh = list(entry.mesh)
-    mesh[-2] = faces[~hidden[faces].all(1)]
-    entry.mesh = tuple(mesh)
+# The shared head, its face and its moods on this one, for play and for close-ups alike.
+surface, build, bare = planes.wearer(planes.young, _wide, LEG, UP, hairline)
 
 
 # --- robe --------------------------------------------------------------------------------------------------------
@@ -94,22 +73,6 @@ def length(a):
     nicks = nick[i % 75] * (1 - x + i) + nick[(i + 1) % 75] * (x - i)
     burnt = sum(np.exp(-((gap(c) / (wide * 1.5)) ** 2)) for c, wide, _ in TEARS)
     return out - (0.030 + 0.050 * burnt) * nicks
-
-
-def creases(across, down, lines, high):
-    """
-    Folds with a shape of their own: how far cloth goes in at `across` (degrees) and `down` (a share of `high` metres).
-    A line is (points, deep, wide): the valley runs along the points and runs out at both ends, its two sides come up a little.
-    """
-    out = np.zeros(np.broadcast(across, down).shape)
-    k = 0.150 * D  # metres in a degree of the breast
-    for points, deep, wide in lines:
-        way = spline([(a * k, v * high) for a, v in points], 24)
-        gap = np.hypot(across[..., None] * k - way[:, 0], down[..., None] * high - way[:, 1])
-        i = gap.argmin(-1)
-        d, run = np.take_along_axis(gap, i[..., None], -1)[..., 0] / wide, np.sin(math.pi * np.clip(i / 23, 0.0, 1.0)) ** 0.7
-        out = out + deep * run * (np.exp(-(d**2)) - 0.45 * np.exp(-(((d - 1.9) / 0.9) ** 2)))
-    return out
 
 
 # The robe is far too big: it hangs from the shoulders, is drawn in by the sash, and falls over it.
@@ -162,7 +125,7 @@ def breast(s):
         k = np.linspace(0, 1, 47)
         kk, tt = np.meshgrid(k, t)
         aa = edge(tt) + (184 - edge(tt)) * kk
-        fold = creases(aa * m, tt, BREAST, high)
+        fold = relief.creases(aa * m, tt, BREAST, high)
         q = lies(aa * m, tt, (0.0055 if m > 0 else 0.0) * smooth(1, 0.6, kk) - fold)
         for points, deep, wide in BREAST:
             uv = []
@@ -230,10 +193,7 @@ def seams(k):
     down = [[(c + 0.004 * math.sin(3 * v + c * 9), v) for v in np.linspace(0.0, 1.0, 14)] for c in (0.235, 0.772, 0.988)]
     round_ = [(float(u), float(sag(u))) for u in np.linspace(0, 1, 70)]
     for way in down:
-        k.line(way, 0.0022, "#5b4a5e")
-        for (u, v), (u1, v1) in zip(way, way[1:]):
-            for a in (0.1, 0.6):
-                k.line([(u + 0.0075 + (u1 - u) * b, v + (v1 - v) * b) for b in (a, a + 0.25)], 0.0014, LILAC_DARK)
+        relief.sewn(k, way, "#5b4a5e", LILAC_DARK, beside=0.0075)
     k.line(round_, 0.0045, "#6c5a69")
     k.line([(u, v + 0.006) for u, v in round_], 0.0022, "#5b4a5e")
     for i in range(110):
@@ -435,7 +395,7 @@ def arms(s):
 
     def push(a, xx):
         u, v = a / TAU + 0.5, (xx - x[0]) / (x[-1] - x[0])
-        return -creases(u * 100, v, [([(c * 100, d) for c, d in points], deep, 0.016) for points, deep in way], 0.367) - 0.004 * np.exp(-(((xx - 0.206) / 0.007) ** 2))
+        return -relief.creases(u * 100, v, [([(c * 100, d) for c, d in points], deep, 0.016) for points, deep in way], 0.367) - 0.004 * np.exp(-(((xx - 0.206) / 0.007) ** 2))
 
     relief.creased(p, [points for points, _ in way], 8, 0.8, 0.70)
     seam = (0.206 - 0.148) / 0.367
@@ -532,24 +492,11 @@ def lower(s):
     legwear.each(s, legwear.footwear, BOOT, 0.185, off=0.011, sole="#2c1f1c", heel=0.030, cap="#4c3223", counter="#4c3223", laces="#d8c9a4", peak=0.022, thread="#b08a5c")
 
 
-def swinging_hem(s, low):
-    """The robe's lower part goes with the legs, and on top of that swings a little: it trails, and settles after a stop."""
-    own = {}
-    for drop in [b for b in s.bones if "Drop" in b]:
-        hem = re.sub(r"Drop\d+", "Hem", drop)
-        names = [f"{s.name}:sway-{hem}-{i}" for i in (0, 1)]
-        s.bones[names[0]] = (drop, s.bones[drop][1])
-        s.bones[names[1]] = (names[0], s.bones[hem][1])
-        s.springs.append({"joints": names, "stiff": 2.2, "gravity": 0.0, "drag": 0.16, "radius": 0.02})
-        own[drop] = names[0]
-    return lambda v: {own.get(b, b): w for b, w in low(v).items()}
-
-
 def outfit():
     from pack import Entry
 
     s = Suit("outfit:quill")
-    s.low = swinging_hem(s, s.drops(BELT, 0.090, (0.560, 0.19), (0.560, -0.19), HEM, 80, shins=(75, 50), soft=0.09))
+    s.low = trailing.hem(s, s.drops(BELT, 0.090, (0.560, 0.19), (0.560, -0.19), HEM, 80, shins=(75, 50), soft=0.09))
     lower(s)
     robe(s)
     girdle(s)
@@ -559,43 +506,13 @@ def outfit():
     return Entry(s.name, s.part, ["main", "trim", "skin"], s.bones, s.springs)
 
 
-def swing(h):
-    """
-    What is loose below the ears swings as one soft mass on four strings, two on each side. How much a point goes with
-    each follows from its place alone, so locks that lie on one another stay so.
-    """
-    at = (-150, -84, 84, 150)
-    rows = [[tuple(map(float, h.skin(a, y, o)[0])) for y, o in ((23, 6), (14, 7), (6, 7.5), (-2, 7.5))] for a in at]
-    names = [[f"{h.name}:loose{k}-{i}" for i in range(4)] for k in range(4)]
-    for own, row in zip(names, rows):
-        for i, p in enumerate(row):
-            h.bones[own[i]] = ("head" if i == 0 else own[i - 1], p)
-        h.springs.append({"joints": own, "stiff": 3.6, "gravity": 0.10, "drag": 0.36, "radius": 0.015})
-
-    def weights(p):
-        a = np.degrees(np.arctan2(p[:, 0], p[:, 2]))
-        c = np.interp(np.where(a < 0, a + 360, a), [0, 84, 150, 210, 276, 360], [2, 2, 3, 4, 5, 5])  # round the back, from left to right
-        # The front hangs before the face: there it moves less.
-        free = np.interp(np.abs(a), [40, 75], [0, 1])
-        j = np.clip((24 - (p[:, 1] - CHIN) / U) / 9, 0, 2.6)
-        hold = 1 - np.clip(j * 1.1, 0, 1) * free
-        j = np.clip(j - 0.7, 0, 1.6)
-        out = {"head": hold}
-        for turn, own in enumerate((names[2], names[3], names[0], names[1]), 2):
-            for i in range(3):
-                out[own[i]] = np.clip(1 - np.abs(c - turn), 0, 1) * np.clip(1 - np.abs(j - i), 0, 1) * (1 - hold)
-        return out
-
-    return weights
-
-
 def hair():
     """
     A bob that is short, thick and unruly: from the whorl few large locks run over the head, a pair before the ears and the rest
     swept back behind them. Their ends turn out at the jaw, no two alike, and one curl never stays down.
     """
-    h = Locks("hair:quill", young(), 11)
-    loose = swing(h)
+    h = Locks("hair:quill", planes.young(), 11)
+    loose = trailing.loose(h, (-150, -84, 84, 150))
     # Behind the ears: the inside in shade, close to the neck, and over it a quiet dome.
     def hem(a0, a1, n, tip, notch, off, seed):
         rng = np.random.default_rng(seed)
