@@ -6,6 +6,7 @@
 import type { CharacterBuild, Content, Town } from "@dungeonsurge/content";
 import { createRng } from "@dungeonsurge/core";
 import { h, replace } from "../dom.ts";
+import { CARD_FACE, CARD_SITTING, viewCard, type CardView } from "../guild/view.ts";
 import { ANY_WALK_KEYS, askWalkKeys, byTouch, isWalkKey, walkDirection } from "../fight/input.ts";
 import type { FightRenderer } from "../fight/renderer.ts";
 import { createStick } from "../fight/stick.ts";
@@ -19,7 +20,18 @@ import { sceneToTown, townToScene, type TownModels, type TownPlace } from "../sc
 import { standStill, type Bystander } from "../scene/bystander.ts";
 import { Company } from "./company.ts";
 import { folkFigure, gatherFolk, moveFolk, peopled, settled, settledAfter } from "./folk.ts";
-import { atDoor, before, clear, doorstep, gather, walk, type Spot, type Walker } from "./walk.ts";
+import {
+  atDoor,
+  before,
+  clear,
+  doorstep,
+  gather,
+  walk,
+  wayOut,
+  type Spot,
+  type Walker,
+} from "./walk.ts";
+import { leaving } from "./leave.ts";
 import { Ground, route } from "./way.ts";
 
 export interface TownScreen {
@@ -30,6 +42,8 @@ export interface TownScreen {
   /** Where the first of the party is. */
   readonly at: Spot;
   zoom(zoom: number): void;
+  /** Somebody is still on their way out of a door, and not yet the player's to lead. */
+  readonly leaving: boolean;
   close(): void;
 }
 
@@ -41,6 +55,8 @@ export interface TownScreenOptions {
   models: TownModels;
   party: readonly CharacterBuild[];
   light?: string;
+  /** The building the first of the party comes out of; without one they stand in the square. */
+  from?: string | undefined;
   onDungeon(): void;
   onBack(): void;
 }
@@ -77,6 +93,9 @@ const ahead = (town: Town, [right, away]: Spot): Spot => {
   return [right, away + 2.4 + LOOKS_UP.by * near];
 };
 const LOOKS_UP = { from: 22, by: 5 };
+/** Whoever comes out of a house walks so far, seen from so much nearer at first. */
+const OUT = 5.5;
+const NEAR = 2.4;
 /** How much of the town is seen at first, in pixels of the page at a zoom of 1: from the square to the door. */
 const FIRST_SIGHT = 900;
 
@@ -88,6 +107,10 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
   const names = Object.keys(town.lights);
   let light = options.light && town.lights[options.light] ? options.light : town.light;
 
+  const home = town.buildings.find(({ id }) => id === options.from);
+  const exit = home ? wayOut(town, built, home, OUT) : null;
+  /** Seconds since the door opened; null: nobody is coming out of one, or no longer. */
+  let out: number | null = exit ? 0 : null;
   let folk = gatherFolk(town);
   /** Those who stand have been made still, once hair and arms had come to rest. */
   const still = new Map<string, Bystander>();
@@ -97,7 +120,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     const [x, z] = townToScene(at);
     return { x: x * WORLD_HEX, y: z * WORLD_HEX };
   };
-  let camera: Camera = { ...point(ahead(town, town.start)), zoom: ZOOM_START };
+  let camera: Camera = { ...point(ahead(town, exit?.to ?? town.start)), zoom: ZOOM_START };
   /** Where the first walks to, one place after the other. */
   let way: Spot[] = [];
   /** Where one can walk. It is found out a little in every frame, so that no tap has to wait for it. */
@@ -114,7 +137,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     company = new Company(settled(town), built, ground, content, all, likes, rng);
     party = all;
   }
-  arrive(town.start);
+  arrive(exit?.to ?? town.start);
   let wanted: Spot | null = null;
   /** How long nothing has come of it. */
   let stuck = 0;
@@ -145,6 +168,27 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     title: "See the town at another hour",
     on: { click: () => setLight(names[(names.indexOf(light) + 1) % names.length]!) },
   });
+  let card: CardView | null = null;
+  const owner = options.party[0];
+  const cardButton = h(
+    "button",
+    {
+      attrs: { type: "button", "data-town": "card", tabindex: -1 },
+      title: "Your adventurer card: who you are and what you can do",
+      on: {
+        click: () => {
+          if (!owner || card) return;
+          onBlur();
+          way = [];
+          card = viewCard(element, content, owner, {
+            face: stage.portrait(memberKey(0), CARD_FACE, CARD_SITTING),
+            onClose: () => (card = null),
+          });
+        },
+      },
+    },
+    "Card",
+  );
   const back = h(
     "button",
     { attrs: { type: "button", "data-town": "back" }, on: { click: options.onBack } },
@@ -159,10 +203,11 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
       "div",
       { class: "world-right" },
       h("div", { class: "run-place" }, where),
-      h("div", { class: "world-buttons" }, lightButton, back),
+      h("div", { class: "world-buttons" }, owner && cardButton, lightButton, back),
     ),
     h("div", { class: "world-bottom" }, near, h("div", { class: "world-offers" }, down), hint),
   );
+  element.classList.toggle("is-leaving", out !== null);
   replace(options.root, element);
   renderer.mount(host);
   // A phone's view is low: from as near as on a desk one would see paving and nothing else.
@@ -191,10 +236,14 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
   };
   // Only who is seen on arrival, or after a few steps, is waited for. The others come afterwards, one by one.
   renderer.setCamera(camera);
-  void stage.prepare([
+  let arrived = false;
+  const comes = stage.prepare([
     ...options.party.map((build) => characterFigure(content, build)),
-    ...dwellers.filter((_, i) => inView(folk[i]!.at) || distance(folk[i]!.at, town.start) < SOON),
+    ...dwellers.filter(
+      (_, i) => inView(folk[i]!.at) || distance(folk[i]!.at, exit?.to ?? town.start) < SOON,
+    ),
   ]);
+  void comes.then(() => (arrived = true));
   /** Those nobody sees yet, who are being got ready, and for how long they have been. */
   const early = new Map<string, number>();
   /** Who has been shown once is quick to show again. */
@@ -206,7 +255,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
   });
 
   function onKeyDown(e: KeyboardEvent): void {
-    if (e.ctrlKey || e.metaKey || e.altKey || !isWalkKey(e.code)) return;
+    if (card || e.ctrlKey || e.metaKey || e.altKey || !isWalkKey(e.code)) return;
     held.add(e.code);
     way = [];
     wanted = null;
@@ -218,7 +267,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     stick?.release();
   };
   function onPointerDown(e: PointerEvent): void {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || out !== null) return;
     if (e.pointerType === "touch") fingers.set(e.pointerId, [e.clientX, e.clientY]);
     if (fingers.size > 1) {
       way = [];
@@ -260,7 +309,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
   const specs = options.party.map((build) => characterFigure(content, build));
   const stopFrames = renderer.onFrame((deltaMs) => {
     const seconds = Math.min(deltaMs / 1000, LONGEST);
-    const pressed = walkDirection(held) ?? stick?.way() ?? null;
+    const pressed = out === null && !card ? (walkDirection(held) ?? stick?.way() ?? null) : null;
     if (pressed) {
       // Whoever walks by hand has done with where a tap was leading.
       way = [];
@@ -304,7 +353,24 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
       near.textContent = before(town, built, first.at)?.name ?? "";
       down.hidden = !atDoor(town, first.at);
     }
-    renderer.setCamera(camera);
+    let seenOf = 1;
+    let view = camera;
+    if (out !== null && exit && first) {
+      // They wait behind the door until everybody can be seen.
+      if (arrived) out += seconds;
+      const now = leaving(exit.from, exit.to, out);
+      leader = [{ at: now.at, facing: now.facing }];
+      party = [...leader, ...company.walkers];
+      seenOf = now.seen;
+      const near = 1 + (NEAR - 1) * (1 - now.far * now.far * (3 - 2 * now.far));
+      camera = { ...camera, ...point(ahead(town, now.at)) };
+      view = { ...camera, zoom: camera.zoom * near };
+      if (now.far >= 1) {
+        out = null;
+        element.classList.remove("is-leaving");
+      }
+    }
+    renderer.setCamera(view);
     renderer.setTimeScale(1);
     const { words, answer } = company;
     const say = (key: string, at: Spot, height: number): void => {
@@ -315,6 +381,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
       const [x, z] = townToScene(walker.facing);
       const figure = stage.figure(memberKey(i), specs[i]!, {
         ...point(walker.at),
+        fade: i === 0 ? seenOf : 1,
         angle: Math.atan2(z, x),
         guard: false,
         free: true,
@@ -406,7 +473,11 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     zoom(zoom) {
       camera = { ...camera, zoom };
     },
+    get leaving() {
+      return out !== null;
+    },
     close() {
+      card?.close();
       stopFrames();
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);

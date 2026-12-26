@@ -197,11 +197,12 @@ holds the presets and the companions together.
 
 ## Characters (`packages/core/src/character`)
 
-| File       | What                                                                                                                                                                           |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `build.ts` | `validateBuild` lists everything wrong with a `CharacterBuild`, in words for the player. `buildUnitSpec` derives the unit that fights. `jobPoints`, `knownSkills`.             |
-| `edit.ts`  | Changing a build step by step, for the setup screen: `emptyBuild`, `withLevel`, `withJob`, `withSkillPoint`, `withItem`... and `...Options` that say what is possible and why. |
-| `rules.ts` | The single rules of building (points, prerequisites, evolutions, loadout, slots). `build.ts` and `edit.ts` both read them, so they agree. Internal: not exported.              |
+| File              | What                                                                                                                                                                           |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `build.ts`        | `validateBuild` lists everything wrong with a `CharacterBuild`, in words for the player. `buildUnitSpec` derives the unit that fights. `jobPoints`, `knownSkills`.             |
+| `edit.ts`         | Changing a build step by step, for the setup screen: `emptyBuild`, `withLevel`, `withJob`, `withSkillPoint`, `withItem`... and `...Options` that say what is possible and why. |
+| `registration.ts` | Signing up at the guild: a blank form, what is wrong with a name, and `register`, which makes the build of a new adventurer.                                                   |
+| `rules.ts`        | The single rules of building (points, prerequisites, evolutions, loadout, slots). `build.ts` and `edit.ts` both read them, so they agree. Internal: not exported.              |
 
 A companion's build has the same shape as the player's character: one
 companion job, points in that job's small tree, a loadout and gear (D24, D27).
@@ -699,6 +700,18 @@ the client needs to know something about the rules, add a query to `core`.
     It shows the members as the run left them, their portraits, and `state.pack` as drawn tiles,
     the rarest first: brought home, or lost with the pack. After a defeat (`beaten`) everybody sits
     with a hanging head, the hurt with an arm pressed to the side (`brood`, `ache` in `idles.ts`).
+- **Signing up** (`guild/`, `?guild`, "New adventurer" on the setup screen). Where a story
+  begins: the guild's desk from the newcomer's own eyes. What the clerk says, what the papers
+  offer and what a newcomer is given are data (`registration.json`); `core`'s `register` makes the
+  build. `desk.ts` is a scene and a renderer of its own, `talk.ts` (pure) the order of the lines,
+  `form.ts` the papers, `screen.ts` puts them together. Hair, faces and eyes are choices of what
+  `looks` a figure can wear, so a new part needs only its line in the data. Faces seen from so
+  near are lit from the front (`keyAhead` in `scene/cel.ts`).
+- **The adventurer card** (`guild/card.ts`): draws any build. The clerk hands it over, and
+  `guild/view.ts` shows it over the city ("Card") and in a run ("Party and pack").
+- **Out of a door** (`town/leave.ts`, pure, and `wayOut` in `town/walk.ts`): with `from`, the
+  first of the party comes out of that building before the player leads them. Without it the party
+  stands in the square, as when a party is loaded.
 - **A build on a card** (`setup/buildCard.ts`): a face, a name and the symbols of its skills. All
   the numbers are in one line that unfolds. Our own tools (`Workshop`: the character test, the data
   editor, the seed, Auto) are small, beside Start.

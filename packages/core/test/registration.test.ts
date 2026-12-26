@@ -1,0 +1,61 @@
+/** Signing up at the adventurers' guild makes a character that may go down into the dungeon. */
+import { describe, expect, it } from "vitest";
+import { blankForm, nameProblem, register, validateBuild, withSex } from "../src/index.ts";
+import { content } from "./helpers.ts";
+
+const { registration } = content;
+const form = { ...blankForm(content), name: "Tess" };
+
+describe("a new adventurer", () => {
+  it("is legal whatever they look like and whichever skill they choose", () => {
+    for (const { id: sex, hair, faces } of registration.sexes)
+      for (const { skill } of registration.skills)
+        for (const face of faces)
+          for (const style of hair) {
+            const filled = { ...form, sex, skill, face: face.id, hair: style.id };
+            expect(validateBuild(content, register(content, filled, "custom-1"))).toEqual([]);
+          }
+  });
+  it("begins at level 1 and the lowest rank, with the chosen skill and the guild's gear", () => {
+    const skill = registration.skills[1]!.skill;
+    const tess = register(content, { ...form, skill }, "custom-1");
+    expect(tess).toMatchObject({ name: "Tess", level: 1, rank: "F", loadout: [skill] });
+    expect(tess.skills).toEqual({ [skill]: 1 });
+    expect(tess.equipment).toEqual(registration.equipment);
+  });
+  it("looks as described on the form", () => {
+    const eyes = registration.eyes[2]!;
+    const male = withSex(content, form, "male");
+    const { appearance } = register(content, { ...male, eyes: eyes.id }, "custom-1");
+    expect(appearance).toMatchObject({ sex: "male", eyes: eyes.color });
+  });
+  it("cannot have a choice that is not on the form", () => {
+    expect(() => register(content, { ...form, hair: "mohawk" }, "x")).toThrow('"mohawk"');
+    expect(() => register(content, { ...form, skill: "fireball" }, "x")).toThrow("fireball");
+  });
+});
+
+describe("the name on the card", () => {
+  it("is written without stray spaces", () => {
+    expect(register(content, { ...form, name: "  Tess   of Oak " }, "x").name).toBe("Tess of Oak");
+  });
+  it("is refused in plain words when it is missing, has no letters or does not fit", () => {
+    expect(nameProblem(content, "   ")).toBe("The card needs a name.");
+    expect(nameProblem(content, "123")).toBe("A name needs at least one letter.");
+    expect(nameProblem(content, "A".repeat(19))).toBe(
+      "The card has room for 18 letters, and this name has 19.",
+    );
+    expect(nameProblem(content, "Éowyn")).toBeNull();
+    expect(() => register(content, { ...form, name: "" }, "x")).toThrow("needs a name");
+  });
+});
+
+describe("changing one's mind about the form", () => {
+  it("keeps the hairstyle where the other box has it too, and takes the first where not", () => {
+    const [female, male] = registration.sexes;
+    const shared = female!.hair.find((h) => male!.hair.some((m) => m.id === h.id))!;
+    const alone = female!.hair.find((h) => !male!.hair.some((m) => m.id === h.id))!;
+    expect(withSex(content, { ...form, hair: shared.id }, "male").hair).toBe(shared.id);
+    expect(withSex(content, { ...form, hair: alone.id }, "male").hair).toBe(male!.hair[0]!.id);
+  });
+});

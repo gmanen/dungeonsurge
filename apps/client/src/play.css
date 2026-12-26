@@ -654,6 +654,14 @@
   margin-bottom: calc(8 * var(--u));
 }
 
+.things-sheet > header h2 {
+  margin-right: auto;
+}
+
+.things-sheet > header {
+  gap: calc(8 * var(--u));
+}
+
 .things-columns {
   display: grid;
   grid-template-columns: 2.3fr 1fr;

@@ -113,6 +113,8 @@ export interface Motion {
   guard: boolean;
   /** Off guard, with nothing in hand: no torch either. */
   free?: boolean;
+  /** Looks at whoever stands before it. */
+  attentive?: boolean;
   /** How it stands when it stands about (`stances.ts`), and where a hilt is to lay a hand on. */
   manner?: Manner | undefined;
   hilt?: Standing["hilt"];
@@ -439,7 +441,7 @@ export function poseHumanoid(m: Motion): Pose {
     t.thighR[2] -= left * 0.13;
     t.thighR[1] = -(0.1 + left * 0.28) * calm;
     const glance = Math.tanh(Math.sin(m.time * 0.37 + 1.3) * Math.sin(m.time * 0.83) * 4);
-    t.head[1] += glance * 0.5 * calm;
+    t.head[1] += glance * (m.attentive ? 0.05 : 0.5) * calm;
   }
 
   // --- arms at rest --------------------------------------------------------------
@@ -468,7 +470,15 @@ export function poseHumanoid(m: Motion): Pose {
 
   if (!m.guard && m.manner && busy < 1) {
     const { time, frame, manner, hilt } = m;
-    p.open = standPose(p, { time, frame, manner, hilt, calm: 1 - busy, torch: !m.free });
+    p.open = standPose(p, {
+      time,
+      frame,
+      manner,
+      hilt,
+      calm: 1 - busy,
+      torch: !m.free,
+      attentive: m.attentive,
+    });
   }
 
   // --- blows -----------------------------------------------------------------------

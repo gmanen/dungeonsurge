@@ -241,6 +241,8 @@ export interface Standing {
   calm: number;
   /** Its right hand holds something. */
   torch: boolean;
+  /** Its eyes stay on whoever stands before it. */
+  attentive?: boolean | undefined;
   /** The end of a hilt at the belt, and which way it points, from the hips' joint: a hand may lie on it. */
   hilt?: { at: Point; way: Point } | undefined;
 }
@@ -324,7 +326,7 @@ export function standPose(p: Pose, m: Standing): { R?: number; L?: number } {
   );
   t.head = [
     s.head[0] - s.back * 0.6 + breath * 0.01,
-    on * s.turn * 0.25 + s.head[1] + glance * s.eyes[0],
+    on * s.turn * 0.25 + s.head[1] + glance * s.eyes[0] * (m.attentive ? 0.1 : 1),
     roll * 0.5 + on * s.head[2],
   ];
 
