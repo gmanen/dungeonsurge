@@ -9,6 +9,7 @@
  * outwards, for the left a positive one.
  */
 import {
+  between,
   GIVES,
   giveWay,
   holdBoth,
@@ -87,6 +88,11 @@ export interface Motion {
   pace: number;
   /** How much of its way leads to its left (1) or right (-1) while the stride runs forwards. */
   aside?: number;
+  /** Setting off (up to 1) or stopping (down to -1), and rounding a corner to its left (1) or right (-1). */
+  surge?: number;
+  bank?: number;
+  /** How far the weapon has gone back to trail behind whoever runs on guard (0 to 1). */
+  trail?: number;
   /** Turning round: how busy the feet are with it (0 to 1), and how far it still has to its left, in radians. */
   turning?: number;
   turn?: number;
@@ -254,7 +260,9 @@ function stepping(m: Motion, run: number): { L: Leg; R: Leg; lift: number } {
   const share = going > 0 ? going / Math.max(going, m.turning ?? 0) : 0;
   const short = (m.robed ? ROBE_STEP : 1) * strideOf(m.frame ?? FRAME);
   const reach = down * stepLength(m.pace) * short * share;
-  const [front, back] = [0.44 * reach, -0.56 * reach];
+  // Setting off, the feet push from behind the body; to stop, they are put down well ahead of it.
+  const lead = 0.44 - 0.14 * (m.surge ?? 0) * going;
+  const [front, back] = [lead * reach, (lead - 1) * reach];
   // Low enough for the front leg to touch the ground, higher as the body passes over the foot.
   const drop = long - Math.sqrt((long * 0.985) ** 2 - front ** 2);
   // Stepping aside, the feet go across instead of ahead, but do not get past each other.
@@ -265,7 +273,9 @@ function stepping(m: Motion, run: number): { L: Leg; R: Leg; lift: number } {
   const on = Math.min(1, half / (down * 2));
   const off = Math.max(0, (half - down * 2) / Math.max(0.001, 1 - down * 2));
   const lift =
-    -drop * (1 - 0.4 * Math.sin(Math.PI * on) ** 2) +
+    -drop * (1 - 0.4 * Math.sin(Math.PI * on) ** 2) -
+    // The knees take the weight of a stop.
+    0.07 * Math.max(0, -(m.surge ?? 0)) +
     (0.09 + 0.05 * (m.manner?.gait?.bounce ?? 0)) * run * Math.sin(Math.PI * off);
   const leg = (at: number, side: 1 | -1): Leg => {
     const phase = ((at % 1) + 1) % 1;
@@ -390,7 +400,7 @@ export function poseHumanoid(m: Motion): Pose {
   p.rate = 14 + 26 * Math.min(1, Math.max(m.pace * 1.5, (m.turning ?? 0) * 0.8));
   t.hips = [0, s * 0.14 * walking, 0];
   t.chest = [
-    0.02 + breath * 0.018 + 0.16 * m.pace * walking,
+    0.02 + breath * 0.018 + (m.guard ? 0.13 : 0.16) * m.pace * walking,
     -s * 0.24 * walking + (m.guard ? -0.22 * (1 - walking) : 0),
     0,
   ];
@@ -444,9 +454,25 @@ export function poseHumanoid(m: Motion): Pose {
     t.head[1] += glance * (m.attentive ? 0.05 : 0.5) * calm;
   }
 
+  if (busy) carryWeight(p, m, run * walking);
+
   // --- arms at rest --------------------------------------------------------------
-  t.armL = [s * 0.55 * walking * swing * 1.5 + 0.08, 0, 0.2];
-  t.foreL = [-0.34 - 0.6 * m.pace * walking, 0, 0];
+  /** An arm that swings against its leg, `on` from 1 ahead to -1 behind: long at a walk, bent double at a run. */
+  const swinging = (side: "R" | "L", on: number): void => {
+    const [sign, near] = side === "L" ? [1, 0.08] : [-1, -0.02];
+    const far = 0.8 * walking * Math.min(1, swing * 1.5);
+    t[`arm${side}`] = [
+      near + 0.12 * run - on * lerp(far, 0.72, run),
+      0,
+      sign * lerp(side === "L" ? 0.2 : 0.26, 0.13, run),
+    ];
+    t[`fore${side}`] = [
+      lerp(-0.34 - (0.25 + 0.22 * on) * walking, -1.6 - 0.5 * on, run),
+      0,
+      -sign * 0.28 * run * Math.max(0, on),
+    ];
+  };
+  swinging("L", -s);
   if (!m.guard && m.manner) {
     // The palms look inwards and a little back, however the forearm is held.
     t.handL = [0, -0.7, 0];
@@ -454,8 +480,8 @@ export function poseHumanoid(m: Motion): Pose {
   }
   if (!m.guard && m.free) {
     // No two arms hang alike.
-    t.armR = [-s * 0.55 * walking * swing * 1.5 - 0.02, 0, -0.26];
-    t.foreR = [-0.55 - 0.6 * m.pace * walking, 0, 0];
+    swinging("R", s);
+    if (!run) (t.foreR as Turn)[0] -= 0.21 * (1 - walking);
   } else if (!m.guard) {
     // The torch, held out in front and high.
     t.armR = [-0.95 + breath * 0.02 - s * 0.05 * walking, 0, -0.32];
@@ -464,6 +490,7 @@ export function poseHumanoid(m: Motion): Pose {
     if (m.manner) carryTorch(p, { time: m.time, frame: m.frame, manner: m.manner });
   } else {
     guardArms(p, m, breath);
+    if (walking) armedRun(p, m, walking);
     if (m.low) lowGuard(p, m);
     if (hold.style !== "magic") alert(p, m, 0.6 * (1 - walking));
   }
@@ -512,6 +539,65 @@ export function poseHumanoid(m: Motion): Pose {
   t.head = [(t.head?.[0] ?? 0) - 0.26, t.head?.[1] ?? 0, t.head?.[2] ?? 0];
   return p;
 }
+
+/**
+ * What a body does with its weight on the move: it leans into setting off and into a corner, and back
+ * against a stop; the hip sinks over the foot in the air and the shoulders answer.
+ */
+function carryWeight(p: Pose, m: Motion, run: number): void {
+  const t = p.turns;
+  const add = (bone: string, x: number, z: number) => {
+    const [a, b, c] = t[bone] ?? [0, 0, 0];
+    t[bone] = [a + x, b, c + z];
+  };
+  const { surge = 0, bank = 0 } = m;
+  const walking = Math.min(1, m.pace * 3);
+  // In a fight it holds itself steadier: the eyes and the weapon stay on the enemy.
+  const much = m.guard ? 0.25 : 1;
+  const sink = -Math.cos(m.stride) * lerp(0.05, 0.075, run) * walking * much;
+  const lean = surge > 0 ? (m.guard ? 0.24 : 0.34) * surge : 0.2 * surge;
+  const roll = -0.2 * bank * walking;
+  add("hips", 0, sink + roll);
+  // The legs hang straight down from hips that tilt.
+  for (const side of ["L", "R"] as const) add(`thigh${side}`, 0, -sink - roll * 0.4);
+  add(
+    "chest",
+    lean + (m.guard ? 0 : 0.05) * run * Math.cos(m.stride * 2),
+    -sink * 1.7 + roll * 0.6,
+  );
+  // The head stays level, and looks where it is going.
+  add("head", -lean * 1.05, sink * 0.7 - roll * 1.2);
+}
+
+/** What it holds goes with the steps of somebody armed: nothing is carried as if it were nailed on. */
+function armedRun(p: Pose, m: Motion, walking: number): void {
+  const t = p.turns;
+  const { hold } = m;
+  const s = Math.sin(m.stride) * walking;
+  const beat = Math.cos(m.stride * 2) * walking;
+  const add = (bone: string, x: number, z = 0) => {
+    const [a, b, c] = t[bone] ?? [0, 0, 0];
+    t[bone] = [a + x, b, c + z];
+  };
+  const both = hold.both || hold.style === "shoot" ? 0.35 : 1;
+  add("armR", -0.26 * s * both, 0);
+  add("foreR", 0.1 * beat);
+  if (hold.shield) add("armL", 0.12 * s, 0.04 * beat);
+  else if (!hold.orb) add("armL", 0.26 * s * both);
+  add("handR", 0.1 * beat);
+  const trail = m.trail ?? 0;
+  if (!trail) return;
+  // At a full run a blade is swept back, low behind the hip, and comes forward again with the blow.
+  const to = (bone: string, turn: Turn) => {
+    t[bone] = between(t[bone], turn, trail);
+  };
+  to("armR", [0.62 - 0.2 * s, 0, -0.5]);
+  to("foreR", [-0.42 + 0.12 * beat, 0, 0]);
+  to("handR", [-0.85 + 0.08 * beat, -2.7, 0]);
+}
+
+/** Whether a weapon held like this is swept back at a run: one that cuts, in one hand. */
+export const trails = (hold: Motion["hold"]): boolean => hold.style === "slash" && !hold.both;
 
 /** How far down the leg reaches from the hip, with the thigh and the shin turned like this. */
 const reach = (thigh: number, shin: number): number =>

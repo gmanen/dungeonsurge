@@ -454,7 +454,7 @@ const turnOf = (q: Quaternion): Turn => {
   return [e.x, e.y, e.z];
 };
 /** From one turn to another the short way, `k` of it. */
-const between = (from: Turn | undefined, to: Turn, k: number): Turn =>
+export const between = (from: Turn | undefined, to: Turn, k: number): Turn =>
   k >= 1 ? to : turnOf(quat(from).slerp(quat(to), k));
 
 /** Through three places, `s` from 0 to 2. */
