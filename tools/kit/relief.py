@@ -243,7 +243,7 @@ def creases(across, down, lines, high):
     return out
 
 
-def sewn(p, way, line, thread, beside, width=0.0022):
+def seam(p, way, line, thread, beside, width=0.0022):
     """A seam along `way`, with a row of short stitches `beside` it."""
     p.line(way, width, line)
     for (u, v), (u1, v1) in zip(way, way[1:]):
