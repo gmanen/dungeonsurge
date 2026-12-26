@@ -14,23 +14,30 @@ U = 0.00564
 TALL = 42.0
 EAR = 0.0044  # where the middle of these heads lies, ahead of the body's
 
-# Where the line of the mouth and the tip of the nose lie on the shared head, and where on these.
-MARKS = ([0.0, 0.0376, 0.0670, 0.2370], [0.0, 0.0395, 0.0705, 0.2368])
+# Where the line of the mouth and the tip of the nose lie on the shared head. On these: `Planes.marks`.
+MARKS = [0.0, 0.0376, 0.0670, 0.2370]
+
+
+round_ = round
 
 
 class Planes:
     """
     `out`: half the width from the front by the height, the measure that decides about a face: a small chin, and from there to the
     cheeks a line that hardly bends outwards. `front`, `back`: how far the middle line lies ahead and behind. `mouth`, `nose`:
-    their heights. `round`: how round the jaw is seen from below, 2 an ellipse, less a wedge.
+    their heights; everything above the nose moves with it, so a grown face has both a little higher. `round`: how round the jaw is
+    seen from below, 2 an ellipse, less a wedge. `bridge`: 0 a child's nose, a small tip on a face without a bridge; 1 a straight one from the brow.
+    `tip`: how far it stands out.
     """
 
-    def __init__(self, out, front, back, mouth=7.0, nose=12.2, round=1.78, crown=2.75, rise=1.6):
+    def __init__(self, out, front, back, mouth=7.0, nose=12.2, round=1.78, crown=2.75, rise=1.6, bridge=0.0, tip=1.0):
         self.out = np.array(out, float)
         self.front, self.back = (curve(*zip(*q)) for q in (front, back))
-        self.nose = curve([nose - 3.6, nose - 2.4, nose - 1.2, nose - 0.2, nose + 0.3, nose + 0.9, nose + 2.0, nose + 3.2, nose + 4.8], [0, 0.35, 1.05, 2.05, 2.3, 1.95, 1.05, 0.5, 0])
+        self.marks = [0.0, round_(mouth * U, 4), round_((nose + 0.3) * U, 4), 0.2368]
+        straight = np.array([0, -0.12, -0.38, -0.20, 0, -0.10, 0.20, 0.30, 0.12]) * bridge
+        self.nose = curve([nose - 3.6, nose - 2.4, nose - 1.2, nose - 0.2, nose + 0.3, nose + 0.9, nose + 2.0, nose + 3.2, nose + 4.8 + 2.4 * bridge], (np.array([0, 0.35, 1.05, 2.05, 2.3, 1.95, 1.05, 0.5, 0]) + straight * (np.arange(9) < 8)) * tip)
         self.lips = curve([mouth - 4.0, mouth - 2.6, mouth - 1.2, mouth - 0.1, mouth + 1.0, mouth + 2.2, mouth + 3.6, mouth + 5.0], [0, 0.18, 0.55, 0.42, 0.92, 0.82, 0.55, 0])
-        self.spans = (nose - 3.6, nose + 4.8, mouth - 4.0, mouth + 5.0)
+        self.spans = (nose - 3.6, nose + 4.8 + 2.4 * bridge, mouth - 4.0, mouth + 5.0)
         self.round, self.crown, self.rise = round, crown, rise
         self.wide = self.out[:, 1].copy()
         self._fit()
@@ -81,7 +88,7 @@ class Planes:
         self.angles = np.linspace(0, np.pi, 361)
         aa, hh = np.meshgrid(self.angles, self.hs)
         old = head_point(aa, hh)
-        new = self.surface(aa, np.interp(hh, *MARKS))
+        new = self.surface(aa, np.interp(hh, MARKS, self.marks))
         self.turn = np.empty(aa.shape)
         quarter = 181
         for i in range(len(self.hs)):
@@ -125,7 +132,7 @@ class Planes:
         u, v = row - j, col - c
         turned = (self.turn[j, c] * (1 - v) + self.turn[j, c + 1] * v) * (1 - u) + (self.turn[j + 1, c] * (1 - v) + self.turn[j + 1, c + 1] * v) * u
         turned = turned * np.where(angle < 0, -1, 1)
-        high = np.interp(on, *MARKS)
+        high = np.interp(on, MARKS, self.marks)
         q, n = self.surface(turned, high), self.normal(turned, high)
         q = q + n * off[:, None]
         q[:, 1] += h - on
@@ -151,6 +158,14 @@ BACK = [(0, -2.0), (1.2, -1.0), (3, 1.5), (6, 6), (9, 10), (12, 13), (15, 15), (
 def young():
     out = [(0, 1.2), (0.45, 2.6), (0.9, 3.7), (1.7, 5.2), (2.6, 6.6), (3.8, 8.2), (5.5, 10.0), (7.2, 11.3), (8.8, 12.2), (11, 13.0), (14, 13.6), (18, 13.9), (24, 14.8), (29, 14.9), (33, 13.9), (36.5, 11.6), (39.6, 7.9), (41.3, 4.3), (42, 0.6)]
     return Planes(out, FRONT, BACK)
+
+
+@lru_cache
+def keen():
+    """A grown woman's, long and lean: high cheekbones, from there one straight line to a narrow chin, a long straight nose."""
+    out = [(0, 1.3), (0.45, 2.6), (0.9, 3.5), (1.7, 4.7), (2.6, 5.7), (3.8, 6.9), (5.5, 8.4), (7.2, 9.6), (8.8, 10.6), (11, 11.7), (14, 12.8), (18, 13.3), (24, 14.0), (29, 14.2), (33, 13.3), (36.5, 11.1), (39.6, 7.6), (41.3, 4.2), (42, 0.6)]
+    front = [(0, 11.0), (0.4, 12.4), (1.0, 13.0), (2.0, 13.3), (3.6, 13.5), (6, 14.0), (9, 14.4), (12, 14.3), (15, 13.7), (18, 13.3), (22, 13.8), (26, 13.9), (31, 13.0), (36, 10.5), (39.6, 6.8), (41.3, 3.4), (42, 0.5)]
+    return Planes(out, front, BACK, mouth=7.4, nose=13.1, round=1.86, bridge=1.0, tip=1.36)
 
 
 def wearer(head, wide, leg, up, hairline, breast=1.34):

@@ -47,7 +47,8 @@ const PLACES = {
     elbow: [1, -0.2, -0.6],
     fingers: [-0.45, -0.85, 0.1],
     palm: [-0.35, 0.05, -1],
-    open: 0.35,
+    // Wide enough that one sees fingers, not a mitten.
+    open: 0.72,
   },
   /** Hands folded before the belly, one in the other. */
   folded: {
@@ -208,7 +209,7 @@ const ROUND: Readonly<Record<string, number>> = {
   quill: 0.065,
   hale: 0.11,
   thessaly: 0.04,
-  rhosyn: 0.12,
+  rhosyn: 0.085,
   dorn: 0.05,
   anselma: 0.05,
   elin: 0.04,

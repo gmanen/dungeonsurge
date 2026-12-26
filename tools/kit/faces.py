@@ -409,6 +409,25 @@ EYES["wary"] = {
     "ticks": [(0.10, (32, -6), 12)],
     "shut": ([(-262, -40), (-124, -72), (44, -76), (198, -36), (308, 30)], [6, 22, 32, 28, 4]),
 }
+# A huntress: the same, larger. Long like a leaf, nearly level below, cut off by a straight lid that climbs to a sharp outer corner;
+# a long straight brow close over it. Deep fir green that opens into young grass.
+EYES["keen"] = {
+    "deep": True,
+    "neat": True,
+    "size": 0.0272,
+    "tall": 1.10,
+    "lid": [(-262, -46), (-206, 34), (-114, 92), (6, 118), (128, 124), (224, 106), (292, 72)],
+    "foot": [(274, 34), (240, -30), (172, -88), (68, -118), (-54, -116), (-148, -92), (-220, -66)],
+    "heavy": 72,
+    "iris": (4, 14, 158, 170),
+    "second": "#c9d468",
+    "ramp": [(0, "#12302a"), (0.22, "#1a4a35"), (0.40, "#2a7646"), (0.56, "#56a24a"), (0.76, "#a6c958"), (1, "#eef0a4")],
+    "fold": ([(-150, 152), (-40, 200), (104, 218), (246, 196)], [1, 8, 10, 1]),
+    "brow": ([(-262, 236), (-112, 262), (110, 302), (330, 280)], [22, 44, 34, 3]),
+    "points": [(1.0, (104, 62), 46), (0.88, (76, 64), 32)],
+    "ticks": [(0.10, (34, -4), 12)],
+    "shut": ([(-262, -40), (-124, -72), (44, -76), (198, -36), (308, 30)], [6, 22, 32, 28, 4]),
+}
 # Large and bright with a sly tilt, wide awake for whatever lies about unwatched. Violet that turns to pink.
 EYES["impish"] = {
     "deep": True,
@@ -549,7 +568,7 @@ FACES = {
     "dorn": dict(x=0.0376, y=0.0942, eyes="weary", mouth="still", deep=dict(), pleased=dict(deep=dict(lid=12, tilt=-14, rise=100, pupil=1.1, glint=1.4)), nose="strong", brows=(24, 2, -4), smirk=0.0, wide=1.0, blush=0.0, lines="worn"),
     "brakk": dict(x=0.0362, y=0.0942, eyes="fierce", mouth="soft", deep=dict(), smile=0.0012, wide=1.25, nose="strong", brows=(40, -8, -8), blush=0.0),
     "hale": dict(x=0.0380, y=0.0945, eyes="steady", mouth="still", nose="drawn", brows=(72, -18, -24), smirk=-0.0006, wide=1.45, blush=0.0, lines="worn", hard=True, scar=True),
-    "rhosyn": dict(x=0.0378, y=0.0935, eyes="wary", mouth="still", deep=dict(), pleased=dict(mouth="soft", smile=0.0038, wide=1.25, deep=dict(lid=10, rise=64, pupil=1.12, glint=1.4)), nose="drawn", brows=(36, -4, -14), smirk=-0.0004, wide=1.2, blush=0.0),
+    "rhosyn": dict(x=0.0388, y=0.0925, eyes="keen", mouth="still", deep=dict(), pleased=dict(mouth="soft", smile=0.0038, wide=1.25, deep=dict(lid=10, rise=64, pupil=1.12, glint=1.4)), nose="drawn", brows=(40, 0, -6), smirk=0.0016, wide=1.25, blush=0.0),
     "thessaly": dict(x=0.0385, y=0.0945, eyes="sleepy", mouth="still", nose="drawn", brows=(34, 26, -6), smirk=0.0022, blush=0.1),
     "corvin": dict(x=0.0375, y=0.0945, eyes="storm", mouth="still", deep=dict(), nose="strong", brows=(0, 26, -4), smirk=0.0040, wide=1.45, blush=0.0, lines="worn"),
     "maren": dict(x=0.0385, y=0.0935, eyes="caring", mouth="calm", deep=dict(rise=14), smile=0.0026, wide=1.25, nose="drawn", brows=(4, 10, 6), blush=0.20),
