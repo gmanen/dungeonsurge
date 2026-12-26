@@ -17,7 +17,7 @@ import {
   MeshBasicMaterial,
   MeshLambertMaterial,
   Quaternion,
-  RGFormat,
+  RGBAFormat,
   Vector3,
   Vector4,
   type IUniform,
@@ -26,7 +26,15 @@ import {
 import type { Town, TownLight } from "@dungeonsurge/content";
 import { Blinds } from "./columns.ts";
 import { Fronts } from "./fronts.ts";
-import { daylight, IN_SIGHT, opened, paved, sunlit, type InSight, type Lawns } from "./daylight.ts";
+import {
+  daylight,
+  IN_SIGHT,
+  opened,
+  paved,
+  sunlit,
+  type GroundPicture,
+  type InSight,
+} from "./daylight.ts";
 import { ELEVATION, YAW } from "./iso.ts";
 import { fetchWorn, type WornParts } from "./models/worn.ts";
 import { scatter } from "./shapes.ts";
@@ -188,43 +196,63 @@ const FLAMES: Readonly<
   ],
 };
 
-/** How many points across the picture of the lawns has. */
-const LAWN_POINTS = 512;
+/** How many points across the picture of the ground has. */
+const GROUND_POINTS = 512;
 /** The street lamps light the ground round them: how far, and where the lamp hangs from its post. They are painted into the ground, for only a few of `FLAMES` are painted at a time. */
 const STREET_LAMP = { id: "lamp-post", reach: 3.4, aside: 0.5 };
-/** Where grass grows, drawn small: 0.5 is a lawn's edge; and how much light of street lamps falls there. */
-function lawnsOf(town: Town): Lawns | null {
-  if (town.lawns.length === 0) return null;
-  const wide = Math.max(...town.lawns.map(([x, y, r]) => Math.hypot(x, y) + r)) + 2;
-  const points = new Uint8Array(LAWN_POINTS * LAWN_POINTS * 2);
-  const step = (2 * wide) / LAWN_POINTS;
-  /** So many units on either side of an edge it is neither all grass nor none. */
-  const slope = 3;
-  for (const [right, away, r] of town.lawns) {
-    const [x, z] = townToScene([right, away]);
-    const [i0, j0, n] = [(x + wide) / step, (z + wide) / step, (r + slope) / step];
-    for (let j = Math.max(0, Math.floor(j0 - n)); j < Math.min(LAWN_POINTS, j0 + n); j++)
-      for (let i = Math.max(0, Math.floor(i0 - n)); i < Math.min(LAWN_POINTS, i0 + n); i++) {
-        const inside = r - Math.hypot(i + 0.5 - i0, j + 0.5 - j0) * step;
-        const grown = Math.max(0, Math.min(1, 0.5 + inside / (2 * slope))) * 255;
-        const k = 2 * (j * LAWN_POINTS + i);
-        points[k] = Math.max(points[k]!, grown);
+/** So many units on either side of a lawn's edge it is neither all grass nor none. */
+const LAWN_EDGE = 3;
+
+/** Where grass grows, what the street lamps light and where people walk. */
+function groundOf(town: Town): GroundPicture {
+  const wide = Math.max(1, ...town.lawns.map(([x, y, r]) => Math.hypot(x, y) + r)) + 2;
+  const points = new Uint8Array(GROUND_POINTS * GROUND_POINTS * 4);
+  const step = (2 * wide) / GROUND_POINTS;
+  const channel = { grass: 0, light: 1, walked: 2 } as const;
+  /** Changes what lies no further than `reach` from the line between two places (scene units), by how far it does. */
+  const paint = (
+    into: keyof typeof channel,
+    [ax, az]: readonly [number, number],
+    [bx, bz]: readonly [number, number],
+    reach: number,
+    how: (old: number, away: number) => number,
+  ) => {
+    const from = (v: number) => Math.max(0, Math.floor((v - reach + wide) / step));
+    const to = (v: number) => Math.min(GROUND_POINTS, (v + reach + wide) / step);
+    const [dx, dz] = [bx - ax, bz - az];
+    const long = dx * dx + dz * dz || 1;
+    for (let j = from(Math.min(az, bz)); j < to(Math.max(az, bz)); j++)
+      for (let i = from(Math.min(ax, bx)); i < to(Math.max(ax, bx)); i++) {
+        const [x, z] = [(i + 0.5) * step - wide - ax, (j + 0.5) * step - wide - az];
+        const t = Math.max(0, Math.min(1, (x * dx + z * dz) / long));
+        const away = Math.hypot(x - t * dx, z - t * dz);
+        const k = 4 * (j * GROUND_POINTS + i) + channel[into];
+        if (away < reach) points[k] = Math.max(0, Math.min(1, how(points[k]! / 255, away))) * 255;
       }
+  };
+  for (const [right, away, r] of town.lawns) {
+    const at = townToScene([right, away]);
+    paint("grass", at, at, r + LAWN_EDGE, (old, d) =>
+      Math.max(old, 0.5 + (r - d) / (2 * LAWN_EDGE)),
+    );
   }
   for (const { model, at, turn } of [...town.props, ...town.background]) {
     if (model !== STREET_LAMP.id) continue;
     const a = (turn * Math.PI) / 180;
     const { aside, reach } = STREET_LAMP;
-    const [x, z] = townToScene([at[0] + aside * Math.cos(a), at[1] + aside * Math.sin(a)]);
-    const [i0, j0, n] = [(x + wide) / step, (z + wide) / step, reach / step];
-    for (let j = Math.max(0, Math.floor(j0 - n)); j < Math.min(LAWN_POINTS, j0 + n); j++)
-      for (let i = Math.max(0, Math.floor(i0 - n)); i < Math.min(LAWN_POINTS, i0 + n); i++) {
-        const near = 1 - Math.hypot(i + 0.5 - i0, j + 0.5 - j0) / n;
-        const k = 2 * (j * LAWN_POINTS + i) + 1;
-        points[k] = Math.max(points[k]!, near * 255);
-      }
+    const lamp = townToScene([at[0] + aside * Math.cos(a), at[1] + aside * Math.sin(a)]);
+    paint("light", lamp, lamp, reach, (old, d) => Math.max(old, 1 - d / reach));
   }
-  const map = new DataTexture(points, LAWN_POINTS, LAWN_POINTS, RGFormat);
+  for (const { way, wide: to } of town.paths) {
+    const places = way.map(townToScene);
+    // Where several ways lie on each other, it is worn the most.
+    for (let i = 1; i < places.length; i++)
+      paint("walked", places[i - 1]!, places[i]!, to * 1.8, (old, d) => {
+        const here = 0.6 * (1 - d / (to * 1.8));
+        return Math.max(old, here) + 0.25 * Math.min(old, here);
+      });
+  }
+  const map = new DataTexture(points, GROUND_POINTS, GROUND_POINTS, RGBAFormat);
   map.magFilter = map.minFilter = LinearFilter;
   map.needsUpdate = true;
   return { map, wide };
@@ -348,8 +376,8 @@ export function buildTown(
     material.shadowSide = DoubleSide;
     return material;
   };
-  const lawns = lawnsOf(town);
-  const floor = paved(laid("grain", 0, 1, null), RINGS, lawns);
+  const picture = groundOf(town);
+  const floor = paved(laid("grain", 0, 1, null), RINGS, picture);
   const group = new Standing();
   group.rotation.y = -YAW;
   const flames: TownFlame[] = [];
@@ -491,7 +519,7 @@ export function buildTown(
       group.removeFromParent();
       // The models are kept for the next visit.
       ground.geometry.dispose();
-      lawns?.map.dispose();
+      picture.map.dispose();
       for (const mesh of rows) mesh.dispose();
       for (const material of [floor, ...Object.values(materials)]) material.dispose();
     },

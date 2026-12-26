@@ -106,6 +106,8 @@ export const TownSchema = z
     stalls: z.array(z.strictObject(Standing)),
     /** Grass instead of paving: round patches that run together, `[right, away, how wide to either side]`. */
     lawns: z.array(z.tuple([z.number(), z.number(), z.number().positive()])),
+    /** The ways most people take: there the paving is trodden pale. `wide`: to either side. */
+    paths: z.array(z.strictObject({ way: z.array(Place).min(2), wide: z.number().positive() })),
     /** What stands about: a well, carts, trees. */
     props: z.array(z.strictObject({ model: z.string(), at: Place, turn: z.number() })),
     folk: z.array(FolkSchema),
