@@ -1514,34 +1514,74 @@ def house(X, Z, EAVE, RIDGE, tiles, plaster, seed, floors=1, lit=(0,)):
     return out
 
 
-def tower(seed=5000):
-    """Of the town's wall: round, with a pointed roof."""
+def merlon(at, wide, high, deep, seed, turned=0.0):
+    """One tooth of a battlement: two stones and a slab that sheds the rain."""
     r = np.random.default_rng(seed)
-    out = [lathe([(2.6, 0), (2.4, 1), (2.3, 8.4), (2.75, 9.0), (2.75, 10.4), (2.4, 10.4)], PALE[0], "stone", seed, 20)]
-    for i in range(10):
-        a = i / 10 * 2 * math.pi
-        out += boxed((0.9, 0.8, 0.45), PALE[i % 5], (math.sin(a) * 2.6, 10.7, math.cos(a) * 2.6), "stone", (0, a, 0))
+    cut_ = wide * r.uniform(0.4, 0.6)
+    out = [
+        hewn(cut_ - 0.02, deep, high, pick(r, PALE), seed, cut=0.05, rough=0.015).put(((cut_ - wide) / 2, high / 2, 0)),
+        hewn(wide - cut_ - 0.02, deep, high * r.uniform(0.94, 1.0), pick(r, PALE), seed + 1, cut=0.05, rough=0.015).put((cut_ / 2, high / 2, 0)),
+        hewn(wide + 0.16, deep + 0.18, 0.17, PALE[3], seed + 2, cut=0.05, rough=0.012).put((0, high + 0.08, 0), (r.normal() * 0.015, 0, r.normal() * 0.02)),
+    ]
+    return [q.put(at, (0, turned, 0)) for q in out]
+
+
+def tower(seed=5000):
+    """Of the town's wall: round, of hewn blocks, its battlements on brackets, a roof of slates over them."""
+    r = np.random.default_rng(seed)
+    turn = 2 * math.pi
+    out = [lathe([(2.45, 0), (2.25, 1), (2.15, 8.6), (2.6, 9.1), (2.6, 10.2), (0, 10.2)], "#8d7f7a", "stone", seed, 20)]
+    ys = cuts(r, 0, 8.5, 0.86)
+    for i, (y0, y1) in enumerate(zip(ys, ys[1:])):
+        rad = 2.62 - 0.2 * min(1, y0) - 0.012 * y0
+        off = r.uniform(0, turn)
+        ring = cuts(r, 0, turn, 1.35 / rad)
+        for a, b in zip(ring, ring[1:]):
+            out.append(round_block(rad - 0.4, rad + r.uniform(-0.02, 0.03), a + off, b + off, y0, y1, pick(r, PALE), seed + len(out), rough=0.02, n=2))
+    # Brackets carry what stands out over them.
+    for i in range(16):
+        a = (i + 0.5) / 16 * turn
+        out.append(hewn(0.34, 0.62, 0.62, PALE[i % 5], seed + 400 + i, cut=0.08, rough=0.012).put((math.sin(a) * 2.5, 8.75, math.cos(a) * 2.5), (0, a, 0)))
+    for y0, y1, rad in ((9.05, 9.35, 2.98), (9.35, 10.2, 2.88)):
+        ring = cuts(r, 0, turn, 0.45)
+        out += [round_block(rad - 0.45, rad, a, b, y0, y1, PALE[3] if y0 < 9.2 else pick(r, PALE), seed + 500 + int(a * 40) + int(y0 * 7), rough=0.015, n=2) for a, b in zip(ring, ring[1:])]
+    for i in range(9):
+        a = (i + 0.5) / 9 * turn
+        out += merlon((math.sin(a) * 2.62, 10.2, math.cos(a) * 2.62), 1.0, 0.62, 0.42, seed + 600 + 5 * i, a)
+    # Slits, some of them lit, each in a frame of its own stones.
     for i in range(6):
-        a = i / 6 * 2 * math.pi + 0.3
-        out += boxed((0.4, 1.2, 0.1), "#ffce7a" if i % 3 == 0 else "#3f4a68", (math.sin(a) * 2.36, 6.2, math.cos(a) * 2.36), "glow" if i % 3 == 0 else "plain", (0, a, 0))
-    n = 9
-    for i in range(n):
-        lo, hi = 1 - i / n, 1 - (i + 1) / n
-        q = lathe([(3.0 * lo + 0.12, 11 + i * 0.58), (3.0 * hi + 0.05, 11 + (i + 1) * 0.58 + 0.04)], SLATE[i % 6], "tile", seed + i, 20)
-        out.append(q)
-    out.append(lathe([(0.1, 16.1), (0.06, 17.2), (0.0, 17.3)], BRASS, "iron", seed, 6))
+        a = i / 6 * turn + 0.3
+        at_ = lambda q: q.put((0, 0, 2.5)).put(rot=(0, a, 0))
+        out += [at_(q) for q in boxed((0.4, 1.2, 0.1), "#ffce7a" if i % 3 == 0 else "#3a3548", (0, 6.2, 0.06), "glow" if i % 3 == 0 else "plain")]
+        out += [at_(hewn(0.24, 0.28, 1.35, PALE[3], seed + 700 + i * 4 + s, cut=0.05).put((s * 0.34, 6.2, 0.02))) for s in (-1, 1)]
+        out += [at_(hewn(1.05, 0.36, 0.26, PALE[3], seed + 740 + i * 4 + int(y), cut=0.05).put((0, y, 0.03))) for y in (5.44, 6.98)]
+    # Posts carry the roof; under it lies the dark.
+    out.append(lathe([(2.0, 10.2), (2.0, 11.7)], "#3a3040", "plain", seed, 16))
+    out += cone(3.35, 11.35, 16.6, SLATE, seed + 800, 0.12, row=0.52)
+    # Ivy climbs it on one side.
+    for i, (a, y, s) in enumerate(((0.75, 0.5, 0.55), (0.62, 1.3, 0.5), (0.8, 2.1, 0.45), (0.68, 2.9, 0.36), (0.78, 3.6, 0.26))):
+        out.append(leaves((math.sin(a) * 2.6, y, math.cos(a) * 2.6), s, int(60 * s), GREENS, seed + 900 + i))
     return out
 
 
 def rampart(seed=5200):
     """A stretch of the town's wall, 8 long."""
-    out = courses(-4, 4, 0, 6.2, 0.6, PALE, seed, 1.5, 0.85, slope=None, rough=0.03)
-    out += [q.put((0, 0, 1.0)) for q in boxed((8, 6.2, 1.0), PALE[1], (0, 3.1, -2.0), "stone")]
-    out += boxed((8, 0.3, 2.2), PALE[3], (0, 6.3, -0.8), "stone")
-    for x in np.arange(-3.5, 4, 1.0)[::1]:
-        if round(x * 2) % 4 == 1:
-            continue
-        out.append(hewn(0.62, 0.45, 0.9, PALE[int(abs(x)) % 5], seed + int(x * 9), cut=0.05).put((x, 6.8, 0.0)))
+    out = courses(-4, 4, 0, 5.85, 0.6, PALE, seed, 1.5, 0.85, slope=None, rough=0.03)
+    out += [q.put((0, 0, 1.0)) for q in boxed((8, 6.0, 1.0), PALE[1], (0, 3.0, -2.0), "stone")]
+    return out + wall_top(-4, 4, 6.0, seed + 100)
+
+
+def wall_top(x0, x1, y, seed, teeth=2.0):
+    """What a wall of the town ends in: a band that stands out, the walk behind it, and battlements."""
+    r = np.random.default_rng(seed)
+    out = []
+    for i, (a, b) in enumerate(zip(*(lambda c: (c, c[1:]))(cuts(r, x0, x1, 1.3)))):
+        out.append(hewn(b - a - 0.015, 0.86, 0.3, PALE[3 if i % 3 else 2], seed + i, cut=0.06, rough=0.015).put(((a + b) / 2, y, -0.2)))
+    for i, (a, b) in enumerate(zip(*(lambda c: (c, c[1:]))(cuts(r, x0, x1, 1.0)))):
+        out.append(hewn(b - a - 0.02, 1.25, 0.2, pick(r, PALE), seed + 30 + i, cut=0.04, rough=0.012).put(((a + b) / 2, y - 0.02, -1.2)))
+    many = max(1, round((x1 - x0) / teeth))
+    for i in range(many):
+        out += merlon((x0 + (i + 0.5) * (x1 - x0) / many, y + 0.13, -0.08), 1.12, 0.62, 0.5, seed + 60 + 5 * i)
     return out
 
 
@@ -1637,6 +1677,9 @@ def stall(colors, goods, seed, W=1.75, D=1.05):
     for a, b in zip(*(lambda c: (c, c[1:]))(cuts(r, D - 0.95, D + 0.12, 0.34))):
         out.append(hewn(2 * W - 0.16, b - a - 0.012, 0.07, pick(r, PLANK), seed + 20 + int(a * 50), "wood", rough=0.008, cut=0.015).put((0, 0.93, (a + b) / 2)))
     out += [q.put((0, 0, D - 0.02)) for q in boards(-W + 0.12, W - 0.12, 0.05, 0.88, PLANK, seed + 30, 0.045, 0.3)]
+    # For the evening: one on a post, one over the table.
+    out += lantern((W - 0.02, 1.62, D + 0.24), seed + 60, 0.9) + lantern((-0.15, 1.72, D - 0.35), seed + 61, 0.8)
+    out.append(hewn(0.02, 0.02, 0.55, IRON, seed, "iron", rough=0).put((-0.15, 2.5, D - 0.35)))
     return out + goods(0.97, D)
 
 

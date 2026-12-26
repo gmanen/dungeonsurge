@@ -18,8 +18,10 @@ export interface CardState {
 export interface MemberCard {
   readonly element: HTMLElement;
   update(state: CardState): void;
-  /** Shows the face of the figure `key` once it can be drawn; again when `look` changes. */
-  face(stage: Stage, key: string, look: string): void;
+  /** Shows the face of the figure `key` once it can be drawn; again when `look` changes. True when it has just changed. */
+  face(stage: Stage, key: string, look: string): boolean;
+  /** A copy of the face, for another place; null as long as there is none. */
+  copy(): HTMLCanvasElement | null;
 }
 
 /** Pixels of a portrait: twice what the page shows, for fine screens. */
@@ -46,6 +48,7 @@ export function createCard(name: string, leader: boolean): MemberCard {
   );
   let shown = "";
   let waited = 0;
+  let picture: HTMLCanvasElement | null = null;
 
   function setText(target: HTMLElement, text: string): void {
     if (target.textContent !== text) target.textContent = text;
@@ -64,13 +67,22 @@ export function createCard(name: string, leader: boolean): MemberCard {
       element.classList.toggle("is-talking", talking === true);
     },
     face(stage, key, look) {
-      if (look === shown) return;
-      if (waited++ < SETTLE) return;
-      const picture = stage.portrait(key, FACE_PIXELS);
-      if (!picture) return;
+      if (look === shown || waited++ < SETTLE) return false;
+      const drawn = stage.portrait(key, FACE_PIXELS);
+      if (!drawn) return false;
+      picture = drawn;
       shown = look;
       waited = 0;
-      frame.replaceChildren(picture);
+      frame.replaceChildren(drawn);
+      return true;
+    },
+    copy() {
+      if (!picture) return null;
+      const own = document.createElement("canvas");
+      own.width = picture.width;
+      own.height = picture.height;
+      own.getContext("2d")?.drawImage(picture, 0, 0);
+      return own;
     },
   };
 }

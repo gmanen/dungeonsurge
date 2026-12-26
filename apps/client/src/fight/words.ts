@@ -55,10 +55,11 @@ export const controls = (walkKeys: string): Array<[string, string]> => [
 
 /** The same with fingers on a screen. */
 export const TOUCH_CONTROLS: ReadonlyArray<readonly [string, string]> = [
+  ["The stick", "Walk"],
   ["Tap the ground", "Walk there, outside a fight"],
   ["Hold a place", "Attack towards it"],
-  ["Tap a skill", "Use it towards the last place touched"],
-  ["Dodge", "Blows pass through you"],
+  ["Tap a skill", "Use it on the nearest enemy, or where you just touched"],
+  ["Dodge", "The way you walk. Blows pass through you"],
 ];
 
 /** "0:42" for the fight's clock. */

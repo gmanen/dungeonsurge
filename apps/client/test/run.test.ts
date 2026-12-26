@@ -455,6 +455,8 @@ describe("exploring input", () => {
     });
     expect(exploreInput([], hex(3, 0))).toEqual({ goTo: hex(3, 0) });
     expect(exploreInput([], undefined)).toEqual({});
+    // The stick walks like the keys do.
+    expect(exploreInput([], hex(3, 0), { x: 0, y: -1 })).toEqual({ move: AWAY, goTo: null });
     expect(exploreInput(["KeyW", "KeyS"], undefined)).toEqual({});
   });
 

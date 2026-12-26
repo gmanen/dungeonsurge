@@ -32,6 +32,7 @@ import {
 } from "../src/scene/dungeon.ts";
 import { blocks } from "../src/scene/masonry.ts";
 import { PALE, struckLook } from "../src/scene/struck.ts";
+import { createPools } from "../src/scene/cel.ts";
 import { createFogField } from "../src/scene/shade.ts";
 import { BODY_NAMES, createFigure } from "../src/scene/figure.ts";
 import { ACTIVITIES, activityOf, FRAME, LAID, limb, type Activity } from "../src/scene/idles.ts";
@@ -810,6 +811,19 @@ describe("what companions do at rest", () => {
     fog.setOn(false);
     fog.without(() => {});
     expect(on()).toBe(0);
+  });
+
+  it("a portrait has none of the lamplight of the place somebody stands in, which is back right after it", () => {
+    const pools = createPools();
+    const fog = createFogField(createShaft(), undefined, undefined, undefined, pools);
+    pools.uPoolsStrong.value = 0.8;
+    let during: unknown;
+    fog.without(() => (during = pools.uPoolsStrong.value));
+    expect([during, pools.uPoolsStrong.value]).toEqual([0, 0.8]);
+  });
+
+  it("no lamplight is painted anywhere until a place brings its picture", () => {
+    expect(createPools().uPoolsStrong.value).toBe(0);
   });
 
   it("what the fallen held lies flat on the floor, however they fell", () => {

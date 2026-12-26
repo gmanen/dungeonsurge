@@ -6,7 +6,7 @@
  * keyboard, and Digit1 to Digit5 are the keys printed 1 to 5 there too,
  * without Shift.
  */
-import type { Vec } from "@dungeonsurge/core";
+import type { CombatState, UnitId, Vec } from "@dungeonsurge/core";
 
 /** Walking keys by physical code, with the direction each adds (screen up is -y). */
 export const WALK_KEYS: Readonly<Record<string, Vec>> = {
@@ -42,6 +42,38 @@ export function walkDirection(held: Iterable<string>): Vec | null {
   if (x === 0 && y === 0) return null;
   const length = Math.hypot(x, y);
   return { x: x / length, y: y / length };
+}
+
+/** A thumb this near the middle of the stick, as a share of its reach, does not walk. */
+const STICK_REST = 0.3;
+
+/** The walking direction for a stick pushed this far (1: as far as it goes), of length 1; null near the middle. */
+export function stickWay(x: number, y: number): Vec | null {
+  const far = Math.hypot(x, y);
+  return far < STICK_REST ? null : { x: x / far, y: y / far };
+}
+
+/**
+ * Where a finger that points nowhere aims: at the nearest enemy who stands and
+ * is seen. A thumb on a skill cannot point as well.
+ */
+export function nearestFoe(
+  state: Pick<CombatState, "units" | "bodies">,
+  from: UnitId,
+  hidden?: ReadonlySet<UnitId>,
+): Vec | null {
+  const me = state.bodies[from]?.pos;
+  if (!me) return null;
+  let best: Vec | null = null;
+  let least = Infinity;
+  for (const unit of Object.values(state.units)) {
+    const at = state.bodies[unit.id]?.pos;
+    if (!at || unit.team === state.units[from]?.team || unit.downed || hidden?.has(unit.id))
+      continue;
+    const far = Math.hypot(at.x - me.x, at.y - me.y);
+    if (far < least) [best, least] = [at, far];
+  }
+  return best;
 }
 
 /** The place in the loadout (from 0) a digit key picks, by its place on the keyboard; null for another key. */

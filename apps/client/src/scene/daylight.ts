@@ -6,6 +6,7 @@
  */
 import {
   Color,
+  MathUtils,
   type IUniform,
   type MeshBasicMaterial,
   type MeshLambertMaterial,
@@ -18,12 +19,25 @@ import {
 import type { Town, TownLight } from "@dungeonsurge/content";
 import { YAW } from "./iso.ts";
 
+/**
+ * The light of lamps and windows on the ground, a picture in the scene's directions, `wide` to either side.
+ * Red and green: the way to where it comes from (0.5: none). Blue: how much. Alpha: how high up that is, `GLOW_HIGH` being 1.
+ */
+export interface GlowPicture {
+  readonly map: Texture;
+  readonly wide: number;
+}
+export const GLOW_HIGH = 8;
+
 type Tone = "uEdge" | "uSun" | "uShade" | "uSky" | "uBelow" | "uGlow" | "uHaze";
 export type Daylight = Readonly<Record<Tone, IUniform<Color>>> &
-  Readonly<Record<"uColour" | "uHazy", IUniform<number>>> & { readonly uAir: IUniform<Vector2> };
+  Readonly<Record<"uColour" | "uHazy" | "uGlowWide", IUniform<number>>> & {
+    readonly uAir: IUniform<Vector2>;
+    readonly uGlowing: IUniform<Texture>;
+  };
 
 /** `air`: how far from the entrance the haze begins and ends. */
-export function daylight(light: TownLight, air: Town["air"]): Daylight {
+export function daylight(light: TownLight, air: Town["air"], glow: GlowPicture): Daylight {
   const of = (color: string, strong: number) => ({
     value: new Color(color).multiplyScalar(strong),
   });
@@ -38,8 +52,14 @@ export function daylight(light: TownLight, air: Town["air"]): Daylight {
     uColour: { value: light.colour },
     uHazy: { value: light.hazy },
     uAir: { value: new Vector2(air.from, air.to) },
+    uGlowing: { value: glow.map },
+    uGlowWide: { value: glow.wide },
   };
 }
+
+/** From 0 by day, when lamps are too weak to be seen, to 1: as `dsDusk` below. */
+export const duskOf = (light: TownLight): number =>
+  MathUtils.smoothstep(new Color(light.lamp).r * light.lampLight, 1, 1.5);
 
 const LAMPS = 6;
 
@@ -132,6 +152,8 @@ varying vec3 vViewPosition;
 struct LambertMaterial { vec3 diffuseColor; float specularStrength; };
 uniform vec3 uEdge, uSun, uShade, uSky, uBelow, uGlow;
 uniform vec4 uLamps[${LAMPS * 2}];
+uniform sampler2D uGlowing;
+uniform float uGlowWide;
 varying vec3 vWorld;
 `;
 
@@ -159,11 +181,13 @@ const LIGHTS = /* glsl */ `
   float dsReached = 1.0;
   #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
     DirectionalLightShadow dsCast = directionalLightShadows[0];
-    if (receiveShadow && dsLit > 0.0) dsReached = dsCastOn(directionalShadowMap[0], dsCast.shadowMapSize, dsCast.shadowBias, vDirectionalShadowCoord[0].xyz);
+    // A broad face the sun grazes would throw stripes of shadow on itself.
+    if (receiveShadow && dsLit > 0.0) dsReached = dsCastOn(directionalShadowMap[0], dsCast.shadowMapSize, dsCast.shadowBias * mix(6.0, 1.0, smoothstep(0.15, 0.6, dsLit)), vDirectionalShadowCoord[0].xyz);
   #endif
 `;
 
 const TONES = /* glsl */ `
+  float dsDusk = smoothstep(1.0, 1.5, uGlow.r);
   float dsBrush = (sin(vWorld.x * 5.1 + sin(vWorld.z * 3.7 + vWorld.y * 4.0)) + sin(vWorld.z * 6.3 + vWorld.y * 5.0 + sin(vWorld.x * 4.3))) * 0.02;
   float dsTold = dsLit + dsBrush;
   float dsSoft = fwidth(dsTold) * 0.7 + 0.015;
@@ -180,6 +204,9 @@ const TONES = /* glsl */ `
   float dsRoof = smoothstep(0.2, 0.35, dsUp) * smoothstep(1.0, 1.4, vWorld.y);
   float dsTurned = dsReached * (1.0 - dsReached) * 4.0 * step(0.16, dsTold) * (1.0 - dsRoof);
   dsLight += uEdge * 0.4 * smoothstep(0.25, 0.9, dsTurned) * (1.0 - 0.6 * dsSunny);
+  // In the evening a roof takes a little of the cold sky: more towards its ridge, and more on the side that looks away from the eye.
+  float dsRidge = dsRoof * dsDusk * smoothstep(2.5, 9.0, vWorld.y + dsBrush * 8.0);
+  dsLight += vec3(0.05, 0.085, 0.14) * dsRidge * (1.0 + 1.2 * smoothstep(0.55, 0.9, dsUp) + smoothstep(0.55, 0.25, dsForm.z));
   // Below the ground it gets cold, step by step.
   float dsDown = smoothstep(0.1, -2.9, vWorld.y + dsBrush * 4.0);
   dsLight = mix(dsLight, uBelow * (1.1 - 0.62 * dsDown), dsDown * mix(1.0, 0.45, dsSunny));
@@ -194,11 +221,24 @@ const TONES = /* glsl */ `
     float dsEdge = 0.02;
     dsFire += uGlow * dsWay.w * (1.0 - 0.7 * dsSunny) * (0.3 * smoothstep(0.02, 0.5, dsNear) + 0.4 * smoothstep(0.26 - dsEdge, 0.26 + dsEdge, dsNear) + 0.5 * smoothstep(0.56 - dsEdge, 0.56 + dsEdge, dsNear));
   }
+  // Lamps and lit windows, by day too weak to be seen.
+  if (dsDusk > 0.0) {
+    vec3 dsWays = (vec4(dsForm, 0.0) * viewMatrix).xyz;
+    // A wall is lit by what lies before it, not behind.
+    vec4 dsGlow = texture2D(uGlowing, (vWorld.xz + dsWays.xz * 0.5) / (2.0 * uGlowWide) + 0.5);
+    float dsHigh = dsGlow.a * ${GLOW_HIGH.toFixed(1)};
+    vec2 dsFrom = dsGlow.rg * 2.0 - 1.0;
+    float dsFaces = dot(dsWays, normalize(vec3(dsFrom.x, 0.25 * (dsHigh - vWorld.y), dsFrom.y) + 1e-4));
+    float dsNear = dsGlow.b * mix(smoothstep(-0.25, 0.55, dsFaces), 1.0, smoothstep(0.8, 0.95, dsWays.y) * step(vWorld.y, dsHigh));
+    dsNear = max(0.0, dsNear * (1.0 - smoothstep(0.6, 3.6, vWorld.y - dsHigh)) + dsBrush * 0.5 * dsGlow.b);
+    // It fades out softly, with one faint step near the lamp as a brush would leave it.
+    dsFire += uGlow * dsDusk * (0.72 * dsNear + 0.1 * smoothstep(0.42, 0.47, dsNear));
+  }
   // On the ground lamplight takes the place of the violet shade: added to it, it would come out pink, and red on the floor warns of a blow.
   float dsFloor = smoothstep(0.9, 0.97, dsUp) * (1.0 - smoothstep(0.35, 0.9, abs(vWorld.y)));
   // Walls likewise, but there some of the fire's own orange stays. Leaves (without ink) keep their green.
   dsFloor = max(dsFloor, 0.7 * step(0.01, uInk));
-  dsLight = mix(dsLight, vec3(1.0, 0.76, 0.38) * max(1.05, dsLight.r), dsFloor * clamp(dsFire.r * 0.75, 0.0, 0.8));
+  dsLight = mix(dsLight, vec3(1.0, 0.65, 0.32) * max(mix(0.85, 1.16, smoothstep(0.2, 1.5, dsFire.r)), dsLight.r), dsFloor * 0.86 * (1.0 - exp(-1.15 * dsFire.r)));
   dsFire *= 1.0 - dsFloor;
   // Where it turns sharply runs a drawn line, and where it turns away from the eye: its own colour, darker.
   vec3 dsSide = normalize(vNormal);
@@ -210,8 +250,7 @@ const TONES = /* glsl */ `
   // Violet shade on coloured tiles would come out as pure blue: up there the tiles lose some of their colour with the light. Leaves (without ink) keep theirs.
   float dsGrey = mix(dot(dsPaint, vec3(0.21, 0.72, 0.07)), max(dsPaint.r, max(dsPaint.g, dsPaint.b)), 0.35);
   // In the evening the sun itself is violet, and they would shine stronger than all else.
-  float dsLate = smoothstep(1.0, 1.5, uGlow.r);
-  float dsPale = mix(0.55 * (1.0 - dsSunny), 0.4, dsLate) * smoothstep(1.4, 2.4, vWorld.y) * step(0.01, uInk);
+  float dsPale = mix(0.55 * (1.0 - dsSunny), 0.4, dsDusk) * smoothstep(1.4, 2.4, vWorld.y) * step(0.01, uInk);
   dsPaint = mix(dsPaint, vec3(1.08, 0.98, 0.84) * dsGrey, dsPale);
   // Only the paint is held back: the sun keeps its gold.
   float dsKept = uInk > 0.0 ? uColour : mix(uColour, 1.0, 0.4);
@@ -301,78 +340,49 @@ export function sunlit(
 }
 
 /**
- * Paving, drawn and not built: rings of long stones round the entrance, rows of
+ * The ground, drawn and not built: rings of long stones round the entrance, rows of
  * setts beyond a band of slabs. Each stone has its own tone, a light edge
- * towards the sun and a dark one away from it; grass grows in some joints.
+ * towards the sun and a dark one away from it. Where people walk they are pale
+ * and smooth, elsewhere some are dark or broken. A lawn ends stone by stone.
  * To be done after `sunlit` and `lay`.
  */
 export function paved(
   material: MeshLambertMaterial,
   radius: number,
-  lawns: Lawns | null = null,
+  ground: GroundPicture,
 ): MeshLambertMaterial {
   const { onBeforeCompile } = material;
   const key = material.customProgramCacheKey;
   material.onBeforeCompile = (shader, renderer) => {
     onBeforeCompile.call(material, shader, renderer);
-    shader.uniforms.uRound = { value: radius };
-    if (lawns)
-      Object.assign(shader.uniforms, {
-        uLawns: { value: lawns.map },
-        uLawnsWide: { value: lawns.wide },
-      });
+    Object.assign(shader.uniforms, {
+      uRound: { value: radius },
+      uGround: { value: ground.map },
+      uGroundWide: { value: ground.wide },
+    });
     shader.fragmentShader = swap(
-      swap(shader.fragmentShader, "void main() {", `${STONES}${lawns ? GRASS : ""}\nvoid main() {`),
+      swap(shader.fragmentShader, "void main() {", `${GROUND}\nvoid main() {`),
       "#include <color_fragment>",
-      `#include <color_fragment>\n  ${lawns ? "diffuseColor.rgb = dsGrown(vWorld.xz, diffuseColor.rgb);" : "diffuseColor.rgb *= dsPaving(vWorld.xz);"}`,
+      "#include <color_fragment>\n  diffuseColor.rgb = dsGround(vWorld.xz, diffuseColor.rgb);",
     );
-    if (lawns) shader.fragmentShader = swap(shader.fragmentShader, "float dsFloor =", STREET_LAMPS);
   };
-  material.customProgramCacheKey = () => `${key.call(material)} paved${lawns ? " green" : ""}`;
+  material.customProgramCacheKey = () => `${key.call(material)} paved`;
   return material;
 }
 
-/** Light of the street lamps on the ground, in steps with a drawn edge like that of the others. */
-const STREET_LAMPS = /* glsl */ `float dsPool = texture2D(uLawns, vWorld.xz / (2.0 * uLawnsWide) + 0.5).g + dsBrush * 0.35;
-  // By day one hardly sees it; in the evening the last sun does not hide it.
-  dsFire += uGlow * (1.0 - mix(0.95, 0.4, smoothstep(1.0, 1.5, uGlow.r)) * dsSunny) * (0.3 * smoothstep(0.03, 0.4, dsPool) + 0.4 * smoothstep(0.32, 0.38, dsPool));
-  float dsFloor =`;
-
-/** Where grass grows, and in the second channel the light of street lamps: a picture of the ground in the scene's directions, `wide` to either side. */
-export interface Lawns {
+/**
+ * What is where on the ground, a picture in the scene's directions, `wide` to either side.
+ * Red: grass, 0.5 is a lawn's edge. Green: how much it is walked on.
+ */
+export interface GroundPicture {
   readonly map: Texture;
   readonly wide: number;
 }
 
-/** Grass over the paving, its edge ragged, with tufts and paler patches. */
-const GRASS = /* glsl */ `
-uniform sampler2D uLawns;
-uniform float uLawnsWide;
-vec3 dsGrown(vec2 p, vec3 ground) {
-  float grown = texture2D(uLawns, p / (2.0 * uLawnsWide) + 0.5).r;
-  float rag = 0.06 * dsWave(p * 1.7) + 0.05 * dsWave(p.yx * 4.3 + 2.0);
-  float soft = fwidth(grown) + 0.012;
-  float lawn = smoothstep(0.5 - soft, 0.5 + soft, grown + rag);
-  vec3 stones = ground * dsPaving(p);
-  if (lawn <= 0.0) return stones;
-  vec2 cell = floor(p * vec2(2.6, 2.6));
-  vec2 in_ = fract(p * vec2(2.6, 2.6)) - 0.5 - 0.3 * (vec2(dsHash(cell), dsHash(cell + 9.0)) - 0.5);
-  // A tuft: three short strokes that spread upwards on the screen.
-  vec2 up = vec2(${Math.sin(YAW).toFixed(4)}, ${(-Math.cos(YAW)).toFixed(4)});
-  vec2 q = vec2(dot(in_, vec2(-up.y, up.x)), dot(in_, up));
-  float blade = min(abs(q.x), min(abs(q.x - q.y * 0.55 - 0.06), abs(q.x + q.y * 0.55 + 0.06)));
-  float close = 1.0 - smoothstep(0.03, 0.1, fwidth(p.x) + fwidth(p.y));
-  float tuft = (1.0 - smoothstep(0.02, 0.05, blade)) * step(abs(q.y), 0.17) * step(0.62, dsHash(cell + 3.0)) * close;
-  vec3 green = mix(vec3(0.15, 0.29, 0.09), vec3(0.22, 0.36, 0.11), smoothstep(-0.25, 0.35, dsWave(p * 0.42) + 0.3 * dsWave(p.yx * 1.3)));
-  green *= 1.0 - 0.28 * tuft;
-  // A dark line where it ends.
-  green *= mix(0.72, 1.0, smoothstep(0.52, 0.56, grown + rag));
-  return mix(stones, green, lawn);
-}
-`;
-
-const STONES = /* glsl */ `
-uniform float uRound;
+const GROUND = /* glsl */ `
+uniform float uRound, uGroundWide;
+uniform sampler2D uGround;
+vec4 dsPicture(vec2 p) { return texture2D(uGround, p / (2.0 * uGroundWide) + 0.5); }
 float dsHash(vec2 p) {
   vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
   q += dot(q, q.yzx + 33.33);
@@ -392,48 +402,111 @@ vec4 dsStone(vec2 at, vec2 size, out vec2 cell) {
   float up = fract(at.y / size.y) * size.y;
   return vec4((along - a) * size.x, (b - along) * size.x, up, size.y - up);
 }
-vec3 dsPaving(vec2 p) {
+/** Grass: tufts of short strokes that spread upwards on the screen, paler patches, and flowers here and there. */
+vec3 dsGrass(vec2 p, float close) {
+  vec2 up = vec2(${Math.sin(YAW).toFixed(4)}, ${(-Math.cos(YAW)).toFixed(4)});
+  vec2 s = vec2(dot(p, vec2(-up.y, up.x)), dot(p, up));
+  float patch_ = dsWave(p * 0.42) + 0.3 * dsWave(p.yx * 1.3);
+  vec3 green = mix(vec3(0.13, 0.26, 0.09), vec3(0.23, 0.36, 0.11), smoothstep(-0.35, 0.45, patch_));
+  // Two rows of tufts over each other: a dark one, and a light one that catches the sun.
+  for (int i = 0; i < 2; i++) {
+    vec2 at = s * vec2(1.7, 2.1) + float(i) * vec2(0.47, 0.41);
+    vec2 cell = floor(at);
+    vec2 q = (fract(at) - 0.5 - 0.35 * (vec2(dsHash(cell), dsHash(cell + 9.0)) - 0.5)) / vec2(1.7, 2.1);
+    float high = 0.12 + 0.1 * dsHash(cell + 5.0);
+    float t = clamp((q.y + high) / (2.0 * high), 0.0, 1.0);
+    float blade = min(abs(q.x - 0.02 * t), min(abs(q.x - 0.2 * t * t), abs(q.x + 0.17 * t * t)));
+    float tuft = (1.0 - smoothstep(0.026, 0.042, blade + 0.022 * t)) * step(abs(q.y), high) * step(0.45, dsHash(cell + 3.0));
+    green *= 1.0 + (i == 0 ? -0.36 : 0.42) * tuft * close;
+  }
+  vec2 bed = floor(s * 2.1);
+  vec2 q = (fract(s * 2.1) - 0.5 - 0.5 * (vec2(dsHash(bed + 1.0), dsHash(bed + 2.0)) - 0.5)) / 2.1;
+  float kind = dsHash(floor(p * 0.16) + 4.0);
+  float bloom = step(0.52, dsHash(bed + 6.0)) * step(0.35, dsWave(p * 0.55 + 3.0));
+  float petal = length(q) - 0.07 - 0.018 * sin(atan(q.y, q.x) * 5.0);
+  vec3 flower = kind < 0.4 ? vec3(0.82, 0.8, 0.72) : kind < 0.75 ? vec3(0.8, 0.62, 0.2) : vec3(0.52, 0.42, 0.72);
+  green = mix(green, flower, bloom * (1.0 - smoothstep(-0.008, 0.008, petal)) * close);
+  return mix(green, vec3(0.62, 0.42, 0.12), bloom * (1.0 - smoothstep(0.02, 0.03, length(q))) * close);
+}
+vec3 dsGround(vec2 p, vec3 ground) {
   vec2 q = p + 0.05 * vec2(dsWave(p.yx * 2.1), dsWave(p * 1.9 + 4.0)) + 0.018 * vec2(dsWave(p * 8.0), dsWave(p.yx * 7.0));
   float far = length(q);
-  float around = atan(q.y, q.x);
   float band = uRound + 3.3;
   vec2 cell;
   vec4 e;
   vec3 tone = vec3(1.0);
-  if (far < band) {
-    float row = floor((far - uRound) / 0.66);
-    float mid = uRound + (row + 0.5) * 0.66;
-    // A whole number of stones goes round.
-    float n = max(3.0, floor(mid * 6.2832 / 1.15));
-    e = dsStone(vec2(around / 6.2832 * n * 1.15, far - uRound), vec2(1.15, 0.66), cell);
-  } else if (far < band + 0.8) {
-    e = dsStone(vec2(around * (band + 0.4), far - band), vec2(1.75, 0.8), cell);
-    cell += 50.0;
-    tone = vec3(1.1, 1.08, 1.06);
+  // Along and across its row, on the ground.
+  vec2 across = q / max(far, 0.01), along = vec2(-across.y, across.x);
+  if (far < band + 0.8) {
+    float around = atan(q.y, q.x);
+    if (far < band) {
+      float row = floor((far - uRound) / 0.66);
+      float mid = uRound + (row + 0.5) * 0.66;
+      // A whole number of stones goes round.
+      float n = max(3.0, floor(mid * 6.2832 / 1.15));
+      e = dsStone(vec2(around / 6.2832 * n * 1.15, far - uRound), vec2(1.15, 0.66), cell);
+    } else {
+      e = dsStone(vec2(around * (band + 0.4), far - band), vec2(1.75, 0.8), cell);
+      cell += 50.0;
+      tone = vec3(1.1, 1.08, 1.06);
+    }
   } else {
     e = dsStone(q, vec2(0.92, 0.6), cell);
     cell += 90.0;
-    e = min(e, vec4(9.0, 9.0, far - band - 0.8, 9.0));
+    along = vec2(1.0, 0.0);
+    across = vec2(0.0, 1.0);
   }
+  // From the middle of the stone, and what is there: a stone lies in the grass or does not, as a whole.
+  vec2 own = 0.5 * vec2(e.x - e.y, e.z - e.w);
+  vec2 middle = p - along * own.x - across * own.y;
+  vec4 there = dsPicture(middle);
+  if (far > band + 0.8) e.z = min(e.z, far - band - 0.8);
   float h = dsHash(cell + 0.5);
   float k = dsHash(cell + 7.3);
+  float soft = fwidth(p.x) + fwidth(p.y);
+  // From afar what is fine would only flicker.
+  float close = 1.0 - smoothstep(0.05, 0.16, soft);
+  // A way across a lawn stays bare.
+  float grass = there.r + 0.22 * (h - 0.5) - 0.3 * there.g;
+  float nearGrass = smoothstep(0.3, 0.5, grass);
   // Round corners: near two edges at once counts as nearer.
   vec2 near = min(e.xz, e.yw);
   vec2 corner = max(vec2(0.0), 0.15 - near);
   float d = min(min(near.x, near.y), 0.15 - length(corner));
-  float soft = fwidth(p.x) + fwidth(p.y);
-  tone *= 0.88 + 0.2 * h;
-  tone *= mix(vec3(1.0), k < 0.5 ? vec3(1.04, 1.0, 0.94) : vec3(0.94, 0.98, 1.06), 0.8);
-  // Some are worn, with a darker patch.
-  tone *= 1.0 - 0.07 * smoothstep(0.1, 0.25, dsWave(p * 2.7 + h * 20.0) * step(0.55, k));
+  // Each stone is worn or it is not. The nearer to a way, the more of them are; worn ones are alike, the others are not.
+  float worn = smoothstep(0.14, 0.42, there.g + 0.1 * dsWave(middle * 0.9));
+  float wild = 1.0 - smoothstep(-0.1, 0.1, worn * 1.2 - 0.1 - dsHash(cell + 31.0));
+  tone *= mix(1.07, 0.92, wild) + (0.1 + 0.18 * wild) * (h - 0.5);
+  tone *= mix(vec3(1.05, 1.02, 0.96), mix(vec3(0.9, 0.97, 1.1), vec3(1.03, 1.0, 0.95), step(0.62, k)), 0.5 + 0.5 * wild);
+  // Old dark ones, a few together.
+  float old = step(0.8, k + 0.16 * dsWave(middle * 0.23 + 5.0)) * wild;
+  tone *= 1.0 - 0.17 * old;
+  if (k > 0.55) tone *= 1.0 - 0.07 * smoothstep(0.1, 0.25, dsWave(p * 2.7 + h * 20.0));
+  // Broken in two: one half has sunk a little.
+  if (wild > 0.35 && close > 0.0 && dsHash(cell + 13.1) > 0.93) {
+    float crack = own.x * (0.75 + 0.5 * k) + own.y * (k - 0.5) * 2.0 + 0.045 * dsWave(p * 6.0 + h * 9.0);
+    tone *= 1.0 - close * (0.1 * step(0.0, crack) + 0.5 * (1.0 - smoothstep(0.014, 0.014 + soft, abs(crack))));
+  }
   float rim = 1.0 - smoothstep(0.075 - soft, 0.075 + soft, d);
   float lit = step(e.x, e.y) * step(near.x, near.y) + step(e.w, e.z) * step(near.y, near.x);
-  tone *= mix(1.0, lit > 0.5 ? 1.1 : 0.84, rim);
-  float grown = smoothstep(0.25, 0.7, dsWave(p * 0.33 + 1.7)) * step(0.35, dsHash(floor(p * 3.0)));
-  vec3 joint = mix(vec3(0.4, 0.33, 0.36), vec3(0.3, 0.42, 0.16), grown);
-  float gap = 0.026 + 0.03 * grown * dsHash(floor(p * 7.0));
-  // From afar the joints would only flicker.
-  float seen = 1.0 - smoothstep(0.05, 0.16, soft);
-  return mix(tone, joint, (1.0 - smoothstep(gap - soft * 0.6, gap + soft * 0.6, d)) * mix(0.35, 1.0, seen));
+  tone *= mix(1.0, lit > 0.5 ? 1.0 + 0.1 * (0.4 + 0.6 * wild) : 0.84 + 0.08 * (1.0 - wild), rim);
+  // Moss in some joints, dust in those that are walked on, and grass between the last stones before a lawn.
+  float mossy = smoothstep(0.25, 0.7, dsWave(p * 0.33 + 1.7)) * step(0.35, dsHash(floor(p * 3.0))) * wild;
+  vec3 joint = mix(mix(vec3(0.4, 0.33, 0.36), vec3(0.66, 0.58, 0.52), 1.0 - wild), vec3(0.3, 0.42, 0.16), mossy);
+  float gap = 0.026 + 0.03 * mossy * dsHash(floor(p * 7.0)) ;
+  if (nearGrass > 0.0) gap += nearGrass * (0.05 + 0.1 * k + 0.03 * dsWave(p * 7.0));
+  float open = 1.0 - smoothstep(gap - soft * 0.6, gap + soft * 0.6, d);
+  vec3 stones = ground * mix(tone, joint, open * mix(0.35, 1.0, close));
+  float lawn = max(step(0.5, grass), open * smoothstep(0.2, 0.6, nearGrass));
+  // One is missing now and then: earth, and a little grass that has come up.
+  if (wild > 0.6 && dsHash(cell + 21.7) > 0.994) {
+    float gone = smoothstep(0.0, 0.03, d - 0.05 - 0.035 * dsWave(p * 9.0));
+    stones = mix(stones, vec3(0.42, 0.33, 0.25) * mix(0.7, 1.0, smoothstep(0.06, 0.13, d)), gone);
+    lawn = max(lawn, gone * step(0.25, dsWave(p * 5.0 + 1.0)));
+  }
+  if (lawn <= 0.0) return stones;
+  // Under the last stones it lies in their shade.
+  vec3 green = dsGrass(p, close) * mix(1.0, 0.78, step(grass, 0.5));
+  return mix(stones, green, lawn);
 }
 `;
