@@ -193,7 +193,7 @@ def seams(k):
     down = [[(c + 0.004 * math.sin(3 * v + c * 9), v) for v in np.linspace(0.0, 1.0, 14)] for c in (0.235, 0.772, 0.988)]
     round_ = [(float(u), float(sag(u))) for u in np.linspace(0, 1, 70)]
     for way in down:
-        relief.sewn(k, way, "#5b4a5e", LILAC_DARK, beside=0.0075)
+        relief.seam(k, way, "#5b4a5e", LILAC_DARK, beside=0.0075)
     k.line(round_, 0.0045, "#6c5a69")
     k.line([(u, v + 0.006) for u, v in round_], 0.0022, "#5b4a5e")
     for i in range(110):

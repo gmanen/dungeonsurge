@@ -271,7 +271,7 @@ def outfit():
     from pack import Entry
 
     s = Suit("outfit:anselma")
-    s.low = s.drops(BELT, 0.090, (0.505, 0.20), (0.505, -0.22), HEM, 84, shins=(70, 86), soft=0.11)
+    s.low = s.drops(BELT, 0.090, (0.505, 0.20), (0.505, -0.22), HEM, 84, shins=(70, 86), soft=0.11, sides=(40, 108))
     legs(s, IVORY_DARK, puff=0.0, low=0.14)
     legwear.each(s, legwear.footwear, BOOT, 0.190, off=0.008, sole="#2a1f1a", heel=0.014, strap="#4a3a2a", clasp=s.plain("#b9b2a4", "metal"), cap="#4d3b2a")
     robe(s)

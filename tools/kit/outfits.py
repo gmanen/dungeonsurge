@@ -82,10 +82,12 @@ class Suit:
 
         return near
 
-    def drops(self, top, half, front, rear, hem, share, soft=0.05, shins=(0, 0)):
+    def drops(self, top, half, front, rear, hem, share, soft=0.05, shins=(0, 0), sides=None):
         """`hinges` for long cloth, with a second joint where it folds over a knee or on the floor when somebody sits or
         kneels (scene/models/lap.ts). `front` and `rear`: its height and depth in each half, `hem`: how low the cloth
-        ends. `shins`: how many hundredths of the way the lower part goes with a bent knee while somebody walks."""
+        ends. `shins`: how many hundredths of the way the lower part goes with a bent knee while somebody walks. `sides`: for a wide
+        skirt, between which angles round her (0 is in front) the front half gives way to the rear one. Of somebody who sits, one
+        lies on the knees and the other on the floor: where they part within a hand's breadth, the lining comes out in scraps."""
         self.hinges(top, half, front[1] * 0.6, rear[1] * 0.6, share)
         for side, m in (("left", 1), ("right", -1)):
             for name, (y, z), shin in (("Front", front, shins[0]), ("Back", rear, shins[1])):
@@ -94,6 +96,8 @@ class Suit:
 
         def near(v):
             left, ahead = smooth(-0.085, 0.085, v[:, 0]), smooth(-0.09, 0.07, v[:, 2])
+            if sides:
+                ahead = smooth(sides[1], sides[0], np.degrees(np.arctan2(np.abs(v[:, 0]), v[:, 2] + 0.02)))
             out = {}
             for a, i in (("left", left), ("right", 1 - left)):
                 for b, j, (y, _), shin in (("Front", ahead, front, shins[0]), ("Back", 1 - ahead, rear, shins[1])):

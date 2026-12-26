@@ -1069,7 +1069,7 @@ their own: outlines, folds, clothes, locks.
 | Hair that swings                     | `trailing.loose(h, angles)` and `weights=` on every lock                                                                                                                                                |
 | A hem that swings                    | `s.low = trailing.hem(s, s.drops(...))`                                                                                                                                                                 |
 | Folds with a shape                   | `relief.creases` for the shape and `relief.creased` for the ink, with the same lines                                                                                                                    |
-| Seams                                | `relief.sewn`                                                                                                                                                                                           |
+| Seams                                | `relief.seam`                                                                                                                                                                                           |
 | Moods                                | One line in `FACES` (`faces.py`): `effort`, `hurt`, `surprised`, `worried`, `pleased` change what `MOODS` says for everybody                                                                            |
 | The way they run                     | `gait` beside `stance` in `companions.json`: `lean`, `shoulders`, `bounce` (0 as everybody, 1 like Quill, at most 2) and `trail` (1 as the hem was made). `trail` needs a hem made with `trailing.hem`. |
 | Pictures                             | `python3 tools/kit/sheets.py quill --out folder`: outfit, moods, resting, running and a film, always the same views. Add names to make only some: `outfit`, `moods`, `rest`, `run`, `film`.             |
@@ -1089,6 +1089,8 @@ What Rhosyn, the second one, taught:
 - **Look at the head alone at the size of play, and in grey.** A braid all round and a ball on top in one tone read as a knitted
   hat: leave the back open, comb the hair under the braid smooth and a shade darker, and coil the bun low.
 - **A fringe ends above the eyes as seen from the game's camera**, not only from the front; the same goes for hat brims.
+- **A wide skirt or robe needs `sides`** in `drops`: of somebody who sits, the front lies on the knees and the back on the floor.
+  Where the two part within a hand's breadth, the lining comes out in scraps; from 40 to 108 degrees round the side they do not.
 - **Short cloth in front needs `drops`, not `hinges`,** or it lies over the knees like a board when somebody sits.
 - **Painted shade on cloth that hangs smoothly looks like a stain.** Press a few folds in (`relief.creased`) where the cloth is held, and let woven stripes follow the hem to break the large surface.
 
