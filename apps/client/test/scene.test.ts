@@ -704,7 +704,7 @@ describe("what companions do at rest", () => {
 
   it("whoever sits down sits on the ground, however long their legs", () => {
     for (const frame of [FRAME, tall])
-      for (const doing of ["sit", "sit-read", "meditate"] as const) {
+      for (const doing of ["sit", "sit-read", "meditate", "brood", "ache"] as const) {
         const { lift } = poseHumanoid({ ...rest, since: 3, doing, frame });
         expect(frame.hip + lift).toBeCloseTo(0.17);
       }

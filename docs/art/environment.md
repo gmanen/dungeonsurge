@@ -458,6 +458,7 @@ It is a fixed plan, not a generated one.
   its upper edge by up to 7 cm for a cloth one unit long. Which cloth hangs is read from its shape, so a new banner or line of
   washing moves without being named. Two slow waves cross the town: no two neighbours are in step. Smoke (`smoke.ts`) is
   one drawing call for all chimneys; which ones smoke is `CHIMNEYS` in `town.ts`, only where a fire is at work.
+  Both stand still for whoever asks their system for less motion.
 - **What costs time is the number of drawing calls, more than triangles.** So everything that stands in the town for good is drawn
   by paint, not by house (`together.ts`): one call for all timber, one for all tiles, and one for the shadows of them all. A
   new house of the same matters costs only its triangles; a new matter costs a call. Each piece is left out by itself when it

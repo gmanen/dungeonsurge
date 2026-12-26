@@ -7,7 +7,6 @@
  */
 import {
   applyDrafts,
-  indexContent,
   loadContent,
   loadCity,
   rawContent,
@@ -287,7 +286,6 @@ async function boot(
     runScreen = null;
     kind = "runEnd";
     setUrl(null);
-    const territory = indexContent(content).territories.get(run.state.territory);
     let summary;
     try {
       summary = realRunCore.runSummary(content, run.state);
@@ -300,7 +298,10 @@ async function boot(
       content,
       root,
       summary,
-      territory: territory?.name ?? run.state.territory,
+      territory: run.state.territory,
+      party: run.state.party.map((member) => member.build),
+      pack: run.state.pack,
+      scene: () => (rendererReady ??= createFightRenderer(content)),
       onNewRun: () => {
         model = { ...model, seed: randomSeed() };
         void startRun();
