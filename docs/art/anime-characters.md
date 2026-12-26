@@ -1086,6 +1086,8 @@ What Rhosyn, the second one, taught:
 - **A strap presses into wool.** `pressed` in `maren.py` lowers the cloth under a strap by a centimetre and lets it swell on
   either side, and turns the normals with it: a strap that only lies on cloth looks glued on.
 - **Hair under a braid or a band** starts there, not at the crown: `lock(..., whorl=False)`.
+- **Look at the head alone at the size of play, and in grey.** A braid all round and a ball on top in one tone read as a knitted
+  hat: leave the back open, comb the hair under the braid smooth and a shade darker, and coil the bun low.
 - **A fringe ends above the eyes as seen from the game's camera**, not only from the front; the same goes for hat brims.
 - **Short cloth in front needs `drops`, not `hinges`,** or it lies over the knees like a board when somebody sits.
 - **Painted shade on cloth that hangs smoothly looks like a stain.** Press a few folds in (`relief.creased`) where the cloth is held, and let woven stripes follow the hem to break the large surface.

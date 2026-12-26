@@ -1,7 +1,7 @@
 """Maren, chaplain: mends people, collects keepsakes, always has cold hands.
 
 A thick knitted shawl with a fringe, crossed over the chest and knotted behind, a cream skirt like a bell with suns on its
-hem, an apron, a belt of keepsakes, grey mittens; a braid round her head and a high bun. `shawl` is made by hand, as it lies
+hem, an apron, a belt of keepsakes, grey mittens; a parting, a braid over her head like a crown and a low twisted bun. `shawl` is made by hand, as it lies
 over hanging arms; the skirt falls in Blender (drape.py): `drape_on` is what it falls on, `GARMENTS` how.
 """
 
@@ -499,51 +499,117 @@ def outfit():
 # --- hair ---------------------------------------------------------------------------------------------------------
 
 
-def hair():
-    """Drawn up from all round into a high bun, a braid like a crown before it, a fringe parted on her left that swings out to both sides, a soft lock before each ear."""
-    h = Locks("hair:maren", planes.homely(), 11, base=198)
-    aa, k = np.meshgrid(np.linspace(-180, 180, 49), np.linspace(0, 1, 11))
-    edge = np.interp(np.abs(aa), [0, 50, 70, 86, 100, 118, 140, 180], [33, 31, 27, 23, 16, 8, 5.0, 4.0])
-    h.part.grid(h.skin(aa, 41.6 * (1 - k) + edge * k, 1.4 - 1.0 * (k > 0.99))[0], h.picture(60, 60, base=182), "head", away=(0, CHIN + 0.12, 0.0))
-    h._light(h.part.chunks[-1])
-    # Up from the nape, the sides and the brow to under the braid: broad and quiet, each with one light.
-    for i, (a, low, wide) in enumerate(((172, 3.4, 3.6), (148, 4.6, 4.2), (123, 7.6, 4.3), (100, 17.0, 3.8))):
-        for m in (-1, 1):
-            off = 1.7 + 0.35 * (i % 2)
-            h.lock([(a * 0.86, 41, 1.6), (a * 0.92, 35, off + 0.6), (a * 0.97, 27, off + 0.7), (a, (27 + low) / 2, off), (a, low + 1.2, 0.9), (a, low - 0.4, 0.2)], wide, h.painted(wide, 2, (0.55, 0.045) if i in (1, 2) else None, 0.5), m, belly=0.45, root=0.85, tip=2.6)
-    # Inside the braid it runs up from all sides to the foot of the bun.
-    for i, x in enumerate((0, 32, -34, 66, -68, 102, -104, 140, -140, 176)):
-        h.lock([(x, 32.6, 0.8), (x, 35.6, 1.9 + 0.25 * (i % 2)), (x, 38.6, 2.3 + 0.25 * (i % 2)), (x + 4, 40.6, 2.4), (x + 8, 41.5, 2.0)], 4.2, h.painted(4.2, 2, None, 0.45), belly=0.45, root=0.95, tip=2.6, rows=9, whorl=False)
-    # The braid: three strands on a ring that leans back over the head.
-    n, turns = 162, 9
-    a = np.linspace(0, TAU, n + 1)[:-1]
-    deg = np.degrees(np.where(a > math.pi, a - TAU, a))
-    base, out = h.skin(deg, 35.4 - 6.4 * (1 - np.cos(a)) / 2, 2.2)
-    along = unit(np.roll(base, -1, 0) - np.roll(base, 1, 0))
+def over(h):
+    """
+    Places on the head by the way there from its middle: how far beside the middle line and how far round, both in degrees (0 is
+    straight ahead, 90 the crown, 180 the back). Hair combed back runs along these lines.
+    """
+    aa, hh = np.meshgrid(np.radians(np.linspace(-180, 180, 241)), np.linspace(6, 41.6, 160))
+    skin, _ = h.skin(np.degrees(aa), hh, 0)
+    skin = skin.reshape(-1, 3)
+    mid = np.array([0, CHIN + 0.125, HEAD_Z - 0.004])
+    way = unit(skin - mid)
+    far = np.linalg.norm(skin - mid, axis=1)
+
+    def at(beside, round_, off):
+        beside, round_, off = np.broadcast_arrays(*(np.asarray(v, float) for v in (beside, round_, off)))
+        b, r = np.radians(beside), np.radians(round_)
+        d = np.stack([np.sin(b), np.cos(b) * np.sin(r), np.cos(b) * np.cos(r)], -1)
+        near = np.exp(((d.reshape(-1, 3) @ way.T) - 1) * 900)
+        long = (near @ far / near.sum(1)).reshape(d.shape[:-1])
+        return mid + d * (long + off * U)[..., None], d
+
+    return at
+
+
+def braid(h, at):
+    """
+    Three strands that cross, from behind one ear over the head to behind the other, thinner towards both ends: it lies on the
+    hair like a crown and leaves the back of the head open.
+    """
+    n, turns = 96, 6.5
+    s = np.linspace(-1, 1, n)
+    base, out = at(94 * s, 70 + 30 * np.abs(s) ** 2.2, 3.2)
+    along = unit(np.gradient(base, axis=0))
+    out = unit(out - along * np.sum(out * along, 1)[:, None])
     across = np.cross(out, along)
+    thick = np.interp(np.abs(s), [0, 0.55, 0.90, 1], [1, 0.95, 0.58, 0.24])
     for k in range(3):
-        f = a * turns + k * TAU / 3
-        path = base + across * (0.0158 * np.sin(f))[:, None] + out * (0.0100 * np.sin(2 * f) + 0.0075)[:, None]
-        strand = h.painted(2.6, 2, None, 0.55)
-        h.part.tube(path, 0.0136 + 0.0036 * np.cos(2 * f), strand, "head", (0, 0, 1, 1), sides=9, up=np.vstack([out, out[:1]]), loop=True, flat=0.9)
-        chunk = h.part.chunks[-1]
-        chunk[2] = (strand, np.stack([0.10 + 0.80 * chunk[2][1][:, 0], (chunk[2][1][:, 1] * turns * 2) % 1.0 * 0.5 + 0.25], 1))
-        chunk[5] = 0.8
-    # The bun: a ball, and five broad locks that wind round it from its foot to its crown.
-    tie = h.skin(180, 40.6, 1.5)[0]
-    up = unit(np.array([0, 0.93, -0.36]))
-    mid = tie + up * 0.036
+        # Slower in the middle than at the ends, where the strands are thinner.
+        f = turns * TAU * (s / 2 + 0.035 * np.sin(math.pi * s)) + k * TAU / 3
+        path = base + (across * (0.0150 * np.sin(f))[:, None] + out * (0.0078 * np.sin(2 * f))[:, None]) * thick[:, None]
+        strand = h.picture(120, 470, [[(2, 0), (1.70, 0), (1.62, 0.5), (1.70, 1), (2, 1)]])
+        h.part.tube(path, 0.0128 * thick, strand, "head", (0.02, 0, 0.78, 1), sides=9, up=out, flat=0.72)
+        h.part.chunks[-1][5] = 1.0
+
+
+def bun(h, at):
+    """Low on the back of the head: a rope of two strands, coiled, its end tucked in and two that came loose."""
+    foot, up = (v[0] for v in at([0], [146], 2.0))
     side = np.array([1.0, 0, 0])
     back = np.cross(side, up)
-    h.part.blob(mid, (0.050, 0.043, 0.050), h.picture(60, 60, base=160), "head", axes=np.stack([side, up, back]), n=10)
-    for k in range(5):
-        t = np.linspace(0, 1, 11)
-        b = k * TAU / 5 + 2.5 * t
-        high = np.interp(t, [0, 0.5, 1], [-0.90, 0.08, 0.985])
-        r = np.sqrt(1 - high**2)
-        c = mid + (side * np.cos(b)[:, None] + back * np.sin(b)[:, None]) * (r * 0.055)[:, None] + up * (high * 0.049)[:, None]
-        h.skins = [h.painted(3.0, 2, (0.52, 0.05) if k in (0, 1, 3) else None, 0.7)]
-        h.blade(c, 0.0285, raw=True, up=spline(c - mid, 22), n=22, root=0.45, belly=0.45, tip=0.22, thick=0.40, cup=0.22, straight=(0, 1), sides=9, fine=1.8)
+    h.part.blob(foot + up * 0.012, (0.043, 0.026, 0.043), h.picture(60, 60, base=172), "head", axes=np.stack([side, up, back]), n=10)
+    n = 84
+    t = np.linspace(0, 1, n)
+    b = 0.6 + 2.15 * TAU * t
+    r, high = np.interp(t, [0, 0.45, 0.8, 1], [0.0400, 0.0370, 0.0170, 0.0040]), np.interp(t, [0, 0.45, 0.8, 1], [0.008, 0.017, 0.033, 0.034])
+    way = side * np.cos(b)[:, None] + back * np.sin(b)[:, None]
+    core = foot + way * r[:, None] + up * high[:, None]
+    out = unit(way * 0.6 + up * 0.8)
+    along = unit(np.gradient(core, axis=0))
+    out = unit(out - along * np.sum(out * along, 1)[:, None])
+    across = np.cross(out, along)
+    fat = np.interp(t, [0, 0.08, 0.7, 1], [0.6, 1, 0.9, 0.55])
+    for k in range(2):
+        f = 6.5 * TAU * t + k * math.pi
+        path = core + (across * np.cos(f)[:, None] + out * np.sin(f)[:, None]) * (0.0082 * fat)[:, None]
+        strand = h.picture(120, 470, [[(2, 0), (1.66, 0), (1.60, 0.5), (1.66, 1), (2, 1)]])
+        h.part.tube(path, 0.0118 * fat, strand, "head", (0.02, 0, 0.78, 1), sides=8, up=out, flat=0.85)
+    for turn, long, wide in ((0.5, 0.050, 0.0085), (2.5, 0.040, 0.0065), (-1.9, 0.046, 0.0055)):
+        d = side * math.cos(turn) + back * math.sin(turn)
+        w = np.array([foot + d * 0.030 + up * 0.016, foot + d * 0.048 + up * 0.024, foot + d * (0.050 + 0.5 * long) + up * 0.022 - [0, 0.004, 0], foot + d * (0.046 + long) + up * 0.006 - [0, 0.016, 0]])
+        h.skins = [h.painted(1.4, 1)]
+        h.blade(w, wide, raw=True, up=spline(np.repeat([up], 4, 0) + d * 0.3, 12), n=12, root=0.8, belly=0.35, tip=0.04, thick=0.40, cup=0.2, straight=(0, 1), sides=6)
+
+
+def hair():
+    """A parting over her left eye, long smooth hair drawn back into a low twisted bun, a braid laid over it like a crown, a fringe that swings out to both sides, a soft lock before each ear."""
+    h = Locks("hair:maren", planes.homely(), 11, base=198)
+    at = over(h)
+    aa, k = np.meshgrid(np.linspace(-180, 180, 49), np.linspace(0, 1, 11))
+    edge = np.interp(np.abs(aa), [0, 50, 70, 86, 100, 118, 140, 180], [33, 31, 27, 23, 16, 8, 5.0, 4.0])
+    h.part.grid(h.skin(aa, 41.6 * (1 - k) + edge * k, 1.2 - 0.8 * (k > 0.99))[0], h.picture(60, 60, base=168), "head", away=(0, CHIN + 0.12, 0.0))
+    h._light(h.part.chunks[-1])
+    # Drawn back, one shade darker than the braid. From the parting to both sides and on to the bun: broad, long, smooth.
+    h.base = 180
+    part = 9.0
+    for m, ways in ((1, ((3.2, 1.0, 7), (19, 9, 8), (35, 17, 8.5), (51, 25, 8.5), (67, 32, 8.5))), (-1, ((3.2, 1.0, 7.5), (21, 8, 8.5), (38, 16, 8.5), (55, 24, 8.5), (72, 31, 8.5)))):
+        for i, (beside, last, wide) in enumerate(ways):
+            a = part + m * beside
+            line = np.array([(part + m * (1.5 + 0.75 * beside), 52, 1.0), (a, 70, 1.9), (a + m * 2, 92, 2.4), (a * 0.80 + m * 2, 116, 2.5), (m * last * 0.9, 136, 2.2), (m * last * 0.45, 146, 1.8)])
+            fine = spline(line * [1, 1, 10], 22) / [1, 1, 10]
+            c, out = at(*fine.T)
+            h.skins = [h.painted(wide / 2, 2, (0.40, 0.035) if i in (1, 2) else None, 0.35)]
+            h.blade(c, wide * 0.0030, raw=True, up=out, n=22, root=0.62, belly=0.40, tip=0.55, thick=0.30, cup=0.10, straight=(0, 1), sides=8)
+    # From the temples over the ears, and up from the nape.
+    for i, (path, wide) in enumerate((
+        ([(172, 31, 1.4), (150, 30.0, 1.9), (124, 29.0, 2.1), (98, 28.6, 2.0), (76, 30.0, 1.6), (58, 33.0, 0.8)], 3.2),
+        ([(172, 29, 1.4), (150, 26.4, 1.9), (126, 24.0, 2.2), (104, 22.6, 2.2), (86, 22.8, 1.4), (74, 24.6, 0.5)], 3.0),
+        ([(174, 28, 1.4), (156, 23.6, 1.9), (136, 19.0, 2.2), (117, 15.4, 2.0), (102, 13.6, 0.6)], 3.0),
+        ([(176, 27, 1.4), (163, 20.6, 1.9), (147, 13.4, 2.1), (131, 8.4, 1.4), (121, 6.2, 0.3)], 3.0),
+        ([(178, 27, 1.4), (172, 18.6, 1.9), (162, 10.6, 1.9), (150, 5.6, 0.9), (145, 3.8, 0.2)], 2.8),
+        ([(180, 27, 1.4), (178, 17.6, 1.8), (175, 9.0, 1.7), (171, 4.2, 0.7), (170, 3.0, 0.2)], 2.3),
+    )):
+        for m in (-1, 1):
+            h.lock(path, wide, h.painted(wide, 2, (0.48, 0.04) if i in (1, 3) else None, 0.4), m, belly=0.45, root=0.6, tip=2.4, whorl=False)
+    h.base = 200
+    braid(h, at)
+    h.base = 194
+    bun(h, at)
+    h.base = 198
+    # Combed to the side between the fringe and the braid.
+    for path, wide in (([(5.6, 40.8, 0.8), (-2.0, 39.6, 1.9), (-9.0, 36.4, 2.4), (-13.0, 31.6, 2.3), (-14.4, 26.4, 1.8)], 2.7), ([(5.4, 40.0, 0.8), (-3.4, 37.2, 1.9), (-9.6, 33.4, 2.4), (-13.0, 28.6, 2.2)], 2.4), ([(6.8, 40.6, 0.8), (11.0, 38.0, 2.0), (14.0, 33.6, 2.4), (15.0, 28.4, 1.9)], 2.2)):
+        h.lock(path, wide, h.painted(wide, 1), front=True, whorl=False, bulge=0.8, belly=0.5)
     # The fringe: from a parting over her left eye it lies along the forehead, clumps of every width, each with its own point.
     # It stays above the eyes, or they would be hidden from the camera of a fight.
     for path, wide, lines, light, how in [
@@ -556,8 +622,11 @@ def hair():
         ([(7.4, 36.0, 1.5), (9.0, 34.0, 3.0), (11.6, 30.8, 3.7), (14.2, 27.0, 3.5), (15.4, 24.0, 3.0)], 1.8, 1, None, {}),
         ([(6.8, 36.0, 1.5), (7.4, 33.6, 2.8), (9.2, 30.8, 3.4), (11.6, 28.2, 2.8)], 1.2, 1, None, {}),
     ]:
-        path = [path[0], *[(x, y - 1.9 * min(1, i / 2), off) for i, (x, y, off) in enumerate(path[1:], 1)]]
-        h.lock(path, wide, h.painted(wide, lines, light), front=True, whorl=False, bulge=0.8, **how)
+        # It comes from the parting, under the braid.
+        (x0, _, _), rest = path[0], [(x, y - 1.9 * min(1, i / 2), off) for i, (x, y, off) in enumerate(path[1:], 1)]
+        side = np.sign(rest[-1][0] - 6.1)
+        path = [(6.1 + 0.4 * (x0 - 6.1), 40.6, 1.0), (6.1 + 0.8 * (x0 - 6.1) + 0.5 * side, 37.9, 2.5), *rest]
+        h.lock(path, wide, h.painted(wide, lines, light), front=True, whorl=False, bulge=0.8, belly=0.55, **how)
     # Before each ear one soft lock that swings out and in again under the jaw, a shorter one on its front edge, a thin one behind.
     # On her left all end higher.
     for m in (-1, 1):
