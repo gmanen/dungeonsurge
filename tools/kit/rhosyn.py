@@ -12,7 +12,7 @@ import numpy as np
 import legwear
 import planes
 import relief
-from body import CHIN, HEAD_Z, hand, on_torso, sleeve, torso
+from body import CHIN, HEAD_Z, hand, on_torso, sleeve, torso, trunk
 from boneclothes import closed, middle_of
 from drawn import blur, pen, tone, under, wedge
 from locks import Locks
@@ -69,8 +69,8 @@ BEHIND = [(0, 0.070, 1.430), (0.04, 0.100, 1.404), (0.09, 0.128, 1.362), (0.16, 
 # Its large folds: (round her in degrees, how far down), how deep, how wide. From the shoulders they fall to the points
 # before and behind, over the arms they gather at the elbows. No two are alike, and few of them reach the collar.
 FALLS = [
-    ([(-6, 0.34), (-9, 0.62), (-5, 1.25)], 0.021, 0.024),
-    ([(17, 0.16), (15, 0.48), (22, 1.25)], 0.025, 0.026),
+    ([(-15, 0.13), (-10, 0.50), (-3, 1.25)], 0.024, 0.024),
+    ([(7, 0.06), (9, 0.48), (17, 1.25)], 0.028, 0.026),
     ([(-27, 0.12), (-30, 0.45), (-24, 1.25)], 0.026, 0.027),
     ([(41, 0.13), (40, 0.45), (46, 1.25)], 0.024, 0.028),
     ([(-52, 0.22), (-50, 0.55), (-57, 1.25)], 0.022, 0.026),
@@ -149,7 +149,7 @@ def woven(p, q, wide=0.074, step=0.100):
     mid = 0.012 + wide / 2
     up = 0.012 + wide
     dash = (np.abs(along / whole * n * 5 % 1 - 0.5) < 0.30)[..., None]
-    lines = ((MOSS, inside(d - up - 0.024, 0.0045)), (CREAM, inside(d - up - 0.038, 0.0030) * dash), (RUST_DARK, inside(d - up - 0.085, 0.0130)), (RUST_DARK, inside(d - up - 0.112, 0.0035)), (OCHRE, inside(d - up - 0.085, 0.0022)))
+    lines = ((MOSS, inside(d - up - 0.024, 0.0045)), (CREAM, inside(d - up - 0.038, 0.0030) * dash), (RUST_DARK, inside(d - up - 0.085, 0.0130)), (RUST_DARK, inside(d - up - 0.112, 0.0035)), (OCHRE, inside(d - up - 0.085, 0.0022)), (MOSS, inside(d - up - 0.200, 0.0090)), (CREAM, inside(d - up - 0.200, 0.0028) * dash), (RUST_DARK, inside(d - up - 0.222, 0.0035)))
     raised = inside(d - mid, wide / 2)[..., 0] * 0.8 + inside(d - mid - (zig - 0.5) * wide * 0.56, 0.0085)[..., 0] * 1.3 + sum(m[..., 0] for _, m in lines) * 0.9
     p.emboss(lambda u, v: raised)
     for c, m in (*lines, (MOSS, inside(d - mid, wide / 2)), (CREAM, inside(d - mid - (zig - 0.5) * wide * 0.56, 0.0085)), (RUST_DARK, inside(d - mid - wide / 2, 0.0035)), (RUST_DARK, inside(d - 0.005, 0.0065))):
@@ -165,11 +165,13 @@ def shirt(s):
     p = s.patch(560, 380, RUST_DARK)
     weave(p, 3, 0.012)
     tone(p, [wedge(0.40, 0.40, 0.38, 0.95, 0.05), wedge(0.62, 0.35, 0.66, 0.95, 0.06)], WARM)
-    s.wrap(0.925, 1.40, lambda a, t: 0.010 + 0.010 * smooth(0.78, 1.0, t) - 0.024 * smooth(0.52, 0.30, t), p, rows=18, cols=45, thick=0.004)
+    s.wrap(0.925, 1.40, lambda a, t: 0.010 + 0.010 * smooth(0.78, 1.0, t) - 0.024 * smooth(0.52, 0.30, t) - 0.012 * smooth(0.5, 0.9, np.cos(a)) * smooth(0.55, 0.40, t), p, rows=18, cols=45, thick=0.004)
     b = s.patch(700, 80, HIDE)
     b.shade(lambda u, v: 1.08 - 0.2 * v).rect(0, 0, 1, 0.09, LEATHER_DARK).rect(0, 0.91, 1, 1, LEATHER_DARK)
     relief.tooled(b, HORN, 0.12, 80)
-    s.belt(1.005, 0.050, 0.008, 0.018, b, tilt=-0.012)
+    # Before her the belt goes under the shirt: there the poncho hides it, and it would come through when she bends.
+    ends = [on_torso(c, 1.005 - 0.012 * math.sin(c), 0.018 - 0.055 * float(smooth(74, 54, min(c, TAU - c) / D))) for c in np.linspace(52, 308, 36) * D]
+    s.band([q for q, _ in ends], [f[2] for _, f in ends], 0.050, 0.008, b, trunk)
     m = s.part.mark()
     skin = s.patch(200, 200, (SKIN, 200)).shade(lambda u, v: 1.02 - 0.1 * v)
     hand(s.part, skin)
@@ -203,7 +205,7 @@ def cape(s):
     q, fell = poncho()
     # Clear of the belt, before and behind.
     a, r_ = np.arctan2(q[..., 0], q[..., 2] + 0.01), np.hypot(q[..., 0], q[..., 2] + 0.01)
-    body_ = torso(a, np.clip(q[..., 1], 0.86, 1.40), 0.016 + 0.024 * smooth(1.12, 1.06, q[..., 1]))
+    body_ = torso(a, np.clip(q[..., 1], 0.86, 1.40), 0.016 + (0.024 + 0.014 * smooth(0.6, 0.9, np.cos(a))) * smooth(1.12, 1.06, q[..., 1]))
     least = np.hypot(body_[..., 0], body_[..., 2] + 0.01) * smooth(0.84, 0.92, q[..., 1]) * smooth(1.30, 1.18, q[..., 1])
     grown = blur(np.maximum(r_, least), 1.0, 0)
     grown[:4] = r_[:4]
@@ -239,7 +241,7 @@ def cape(s):
 
         # What is not on an arm hangs from the shoulders: the point behind swings, the one before lies on the thighs.
         free, front = np.clip(1 - side / SHARES[1], 0, 1), a <= 90
-        down = smooth(1.06, 0.92, v[:, 1])
+        down = smooth(1.15, 0.97, v[:, 1])
         for bone, w in tail(v).items():
             add(bone, w * free * ~front)
         add("chest", free * front * (1 - down))
@@ -313,8 +315,8 @@ def hat(s):
     relief.creased(felt, [[(0.18, 0.95), (0.21, 0.6), (0.19, 0.25)], [(0.47, 0.85), (0.44, 0.55), (0.46, 0.2)], [(0.80, 0.9), (0.77, 0.6), (0.79, 0.3)]], 10, 1.3, 0.7)
     relief.dents(felt, [(0.30, 0.45, 0.05), (0.68, 0.55, 0.06), (0.88, 0.35, 0.045)], 1.6)
     # The brim: short and turned up before the face, wide at the sides, long and low behind.
-    wide = 0.074 + 0.030 * (1 - c) / 2 + 0.010 * np.sin(a) ** 2 - 0.028 * np.exp(-((a / 0.75) ** 2))
-    rise = 0.024 * np.exp(-((a / 0.85) ** 2)) - 0.040 * smooth(0.0, 1.0, -c) + 0.006 * np.sin(3 * a + 0.8) + 0.006 * np.sin(a)
+    wide = 0.074 + 0.030 * (1 - c) / 2 + 0.010 * np.sin(a) ** 2 - 0.034 * np.exp(-((a / 0.80) ** 2))
+    rise = 0.050 * np.exp(-((a / 0.95) ** 2)) - 0.040 * smooth(0.0, 1.0, -c) + 0.006 * np.sin(3 * a + 0.8) + 0.006 * np.sin(a)
     x0, y0, z0 = seat(a, -0.004)
     x1, y1, z1 = seat(a, 0.02)
     out = unit(np.stack([x1 - x0, x0 * 0, z1 - z0], 1))
