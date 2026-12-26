@@ -1,0 +1,35 @@
+/** What is said at the desk, and in which order. Pure. */
+import { indexContent, type Content, type TalkLine } from "@dungeonsurge/content";
+import type { RegistrationForm } from "@dungeonsurge/core";
+
+/** A line with its blanks filled in from the form. */
+export function said(content: Content, text: string, form: RegistrationForm): string {
+  const { registration } = content;
+  const words: Record<string, string> = {
+    name: form.name.trim() || "stranger",
+    skill: indexContent(content).skills.get(form.skill)?.name ?? form.skill,
+    remark: registration.skills.find((s) => s.skill === form.skill)?.remark ?? "",
+    rank: registration.rank,
+    clerk: registration.clerk.name,
+  };
+  return text.replace(/\{(.*?)\}/g, (all, blank: string) => words[blank] ?? all);
+}
+
+/** Where the talk goes on from a line, with the answer given (its place in the list); null: it is over. */
+export function nextLine(talk: readonly TalkLine[], at: number, reply?: number): number | null {
+  const to = reply === undefined ? undefined : talk[at]?.replies?.[reply]?.to;
+  const next = to === undefined ? at + 1 : talk.findIndex((line) => line.id === to);
+  return next >= 0 && next < talk.length ? next : null;
+}
+
+/** Where to go for whoever knows it all: the papers, and once they are filled in, the end. */
+export function skipFrom(talk: readonly TalkLine[], at: number): number | null {
+  const papers = talk.findIndex((line) => line.asks);
+  return at < papers ? papers : null;
+}
+
+/** The part of the form before this one, to correct it; null on the first. */
+export function partBefore(talk: readonly TalkLine[], at: number): number | null {
+  for (let i = at - 1; i >= 0; i--) if (talk[i]?.asks) return i;
+  return null;
+}

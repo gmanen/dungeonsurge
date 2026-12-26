@@ -17,6 +17,7 @@ import { AffixSchema, ItemSchema } from "./gear.ts";
 import { JobSchema } from "./jobs.ts";
 import { LookSchema } from "./moves.ts";
 import { ArenaSchema, EncounterSchema, MonsterSchema } from "./monsters.ts";
+import { RegistrationSchema } from "./registration.ts";
 import { RulesSchema } from "./rules.ts";
 import {
   BiomeSchema,
@@ -47,6 +48,7 @@ export * from "./runs.ts";
 export * from "./combat.ts";
 export * from "./companions.ts";
 export * from "./sounds.ts";
+export * from "./registration.ts";
 
 /** One key per file in `data/`. */
 export const ContentSchema = z.strictObject({
@@ -79,6 +81,7 @@ export const ContentSchema = z.strictObject({
   territories: z.array(TerritorySchema),
   combat: CombatSchema,
   sounds: SoundsSchema,
+  registration: RegistrationSchema,
   rules: RulesSchema,
 });
 

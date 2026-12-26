@@ -10,7 +10,7 @@ import city from "../data/city.json" with { type: "json" };
 const Place = z.tuple([z.number(), z.number()]);
 const Color = z.string().regex(/^#[0-9a-f]{6}$/);
 
-const TownLightSchema = z.strictObject({
+export const TownLightSchema = z.strictObject({
   /** What the sun falls on, and what it does not; `sky`: what lies in the shade but looks up. */
   sun: Color,
   sunLight: z.number().positive(),
