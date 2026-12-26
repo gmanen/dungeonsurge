@@ -56,7 +56,10 @@ export function formSheet(part: FormPart, options: FormOptions): HTMLElement {
   ): HTMLElement {
     const group = h(
       "div",
-      { class: "choice-row", attrs: { role: "radiogroup", "aria-label": title } },
+      {
+        class: "choice-row",
+        attrs: { role: "radiogroup", "aria-label": title || "Female or male" },
+      },
       list.map((one) => {
         const { child, color } = face(one);
         return h(
@@ -87,7 +90,7 @@ export function formSheet(part: FormPart, options: FormOptions): HTMLElement {
         );
       }),
     );
-    return h("div", { class: "choice-line" }, h("h4", null, title), group);
+    return h("div", { class: "choice-line" }, title !== "" && h("h4", null, title), group);
   }
 
   const worded = (one: { name: string }) => ({ child: one.name });
@@ -99,7 +102,7 @@ export function formSheet(part: FormPart, options: FormOptions): HTMLElement {
       "div",
       { class: "form-lines" },
       choices(
-        "Sex",
+        "",
         registration.sexes,
         form.sex,
         (id) => {

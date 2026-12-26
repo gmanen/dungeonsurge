@@ -125,10 +125,11 @@ export function openGuildScreen(options: GuildScreenOptions): GuildScreen {
   watch.observe(element);
   watch.observe(box);
 
-  const reflect = (): void =>
-    desk.reflect(
-      characterFigure(content, register(content, { ...form, name: form.name || "Nobody" }, "new")),
-    );
+  /** As they came in: what the guild gives them comes later. */
+  const reflect = (): void => {
+    const now = register(content, { ...form, name: form.name || "Nobody" }, options.buildId);
+    desk.reflect(characterFigure(content, { ...now, equipment: [] }));
+  };
 
   function sayLine(next: number): void {
     at = next;

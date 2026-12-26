@@ -204,7 +204,7 @@ async function boot(
         onDone: (build) => {
           library.save(build);
           model = aloneWith(content, model, build);
-          void showCity();
+          void showCity("", content.registration.hall);
         },
         onBack: () => showSetup(),
       });
@@ -218,7 +218,7 @@ async function boot(
   }
 
   /** The city, for the party of the setup. */
-  async function showCity(light = ""): Promise<void> {
+  async function showCity(light = "", from?: string): Promise<void> {
     try {
       const town = loadCity();
       const models = await loadTownModels(town.files);
@@ -233,6 +233,7 @@ async function boot(
         models,
         party: partyOf(content, model),
         light,
+        from,
         onDungeon: () => {
           townScreen = null;
           void startRun();

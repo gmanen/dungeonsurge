@@ -18,6 +18,7 @@
     },
     "wears": "cloth"
   },
+  "hall": "adventurers-hall",
   "light": {
     "sun": "#fff1dc",
     "sunLight": 1.7,

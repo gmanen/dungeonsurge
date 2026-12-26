@@ -470,7 +470,15 @@ export function poseHumanoid(m: Motion): Pose {
 
   if (!m.guard && m.manner && busy < 1) {
     const { time, frame, manner, hilt } = m;
-    p.open = standPose(p, { time, frame, manner, hilt, calm: 1 - busy, torch: !m.free, attentive: m.attentive });
+    p.open = standPose(p, {
+      time,
+      frame,
+      manner,
+      hilt,
+      calm: 1 - busy,
+      torch: !m.free,
+      attentive: m.attentive,
+    });
   }
 
   // --- blows -----------------------------------------------------------------------

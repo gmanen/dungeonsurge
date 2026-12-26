@@ -27,6 +27,7 @@ import {
   type Material,
 } from "three";
 import type { FigureSpec } from "../scene/appearance.ts";
+import { keyAhead } from "../scene/cel.ts";
 import { daylight, sunlit } from "../scene/daylight.ts";
 import { createFigure, type Figure } from "../scene/figure.ts";
 import { WORLD_HEX } from "../scene/iso.ts";
@@ -76,6 +77,8 @@ const FACE = { wide: 0.8, high: 0.86, middle: 1.68 };
 /** Papers slide from her side of the counter to the visitor's. */
 const PAPERS = { from: -0.34, to: 0.13, seconds: 0.7 };
 const COUNTER = 1.06;
+/** Faces one looks at for long are lit from the front. */
+const SOFT = 0.8;
 
 const smooth = (t: number): number => t * t * (3 - 2 * t);
 
@@ -308,6 +311,7 @@ export function openDesk(
   }
 
   function render(): void {
+    keyAhead.value = SOFT;
     fit();
     if (mirror.isConnected && shown) {
       const wide = Math.min(canvas.width, Math.round(mirror.clientWidth * pixels));
@@ -361,6 +365,7 @@ export function openDesk(
     },
     close() {
       closed = true;
+      keyAhead.value = 0;
       next?.dispose();
       shown?.dispose();
       serving.dispose();

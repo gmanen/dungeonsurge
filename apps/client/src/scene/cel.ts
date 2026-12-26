@@ -139,7 +139,7 @@ const POOLED = /* glsl */ `#include <project_vertex>
   }`;
 
 const PARS = /* glsl */ `
-uniform vec3 uPoolsLight, uDusk; uniform float uPoolsStrong;
+uniform vec3 uPoolsLight, uDusk; uniform float uPoolsStrong, uKeyAhead;
 varying vec4 vPool;
 uniform vec4 uGlowAt; uniform vec3 uGlow;
 varying vec3 vViewPosition;
@@ -161,6 +161,13 @@ void RE_IndirectDiffuse_Cel(const in vec3 irradiance, const in vec3 p, const in 
 #define RE_Direct RE_Direct_Cel
 #define RE_IndirectDiffuse RE_IndirectDiffuse_Cel
 `;
+
+/**
+ * How far the key light comes from the viewer instead of from the left: 0 in the game, where hard edges tell shapes apart from
+ * afar; more where one stands before somebody and looks at their face.
+ */
+export const keyAhead: IUniform<number> = { value: 0 };
+const AHEAD = [-0.22, 0.3, 0.93] as const;
 
 /** The same loops over the lights; the directional ones, the scene's moon, leave the figure alone. */
 const DIRECTIONAL = "#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )";
@@ -278,6 +285,7 @@ const RELIEF_TONES = /* glsl */ `
 /** Turns a toon material's shader into the cel shader of one kind of surface. */
 export function celShader(shader: WebGLProgramParametersWithUniforms, kind: CelKind): void {
   const s = CEL[kind];
+  shader.uniforms.uKeyAhead = keyAhead;
   shader.vertexShader = shader.vertexShader
     .replace(
       "#include <common>",
@@ -311,7 +319,7 @@ export function celShader(shader: WebGLProgramParametersWithUniforms, kind: CelK
       "vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;",
       /* glsl */ `
       vec3 paint = diffuseColor.rgb;
-      vec3 key = normalize(${vec3(kind === "face" ? FACE_KEY : KEY)});
+      vec3 key = normalize(mix(${vec3(kind === "face" ? FACE_KEY : KEY)}, ${vec3(AHEAD)}, uKeyAhead));
       if (vPool.w > 0.0) {
         // In a pool of lamplight the key light comes from the lamp, though never from behind: still two tones, one edge.
         vec3 toPool = normalize(vPool.xyz);

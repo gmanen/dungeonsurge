@@ -71,6 +71,10 @@ describe("deep link parameters", () => {
     expect(parseParams("?seed=12.9").seed).toBe(12);
   });
 
+  it("reads and writes a link to the guild's desk", () => {
+    expect(parseParams("?guild")).toEqual({ guild: true });
+    expect(formatParams({ guild: true })).toBe("?guild");
+  });
   it("reads and writes a link to the city, with or without its light", () => {
     expect(parseParams("?city")).toEqual({ city: "" });
     expect(parseParams("?city=evening")).toEqual({ city: "evening" });
