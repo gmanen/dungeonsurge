@@ -7,6 +7,7 @@
  */
 import type { StanceId } from "@dungeonsurge/content";
 import { CanvasTexture, SRGBColorSpace, type MeshStandardMaterial } from "three";
+import { dyeOnChip } from "./dyer.ts";
 
 export const KIT_FILE = "people";
 
@@ -181,18 +182,6 @@ export function dye(material: MeshStandardMaterial, look: KitLook | CreatureLook
   const dyes = material.userData.dyes as Array<keyof KitLook["colors"]> | undefined;
   if (!map || !mask || !dyes) return;
   const picture = map.image as ImageBitmap;
-  const canvas = document.createElement("canvas");
-  const { width, height } = picture;
-  canvas.width = width;
-  canvas.height = height;
-  const pen = canvas.getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D;
-  pen.drawImage(mask.image as ImageBitmap, 0, 0, width, height);
-  const share = pen.getImageData(0, 0, width, height).data;
-  pen.clearRect(0, 0, width, height);
-  pen.drawImage(picture, 0, 0);
-  const image = pen.getImageData(0, 0, width, height);
-  const { data } = image;
-
   // Every shade of every dye, worked out once.
   const rampOf = (name: keyof KitLook["colors"]): Uint8ClampedArray => {
     const color = rgb(look.colors[name] ?? (name === "legs" ? LEGS : BOOTS));
@@ -211,31 +200,8 @@ export function dye(material: MeshStandardMaterial, look: KitLook | CreatureLook
   const ramps = dyes.map(rampOf);
   const legs = dyes.includes("main") ? rampOf("legs") : null;
   const boots = dyes.includes("main") ? rampOf("boots") : null;
-  for (let i = 0; i < data.length; i += 4) {
-    // Where the mask is see-through the paint is metal: the shader (cel.ts) reads it from the picture's alpha.
-    const metal = 1 - (share[i + 3] as number) / 255;
-    if (metal > 0) data[i + 3] = (data[i + 3] as number) * (1 - metal * METAL);
-    const [r, g, b] = [share[i] as number, share[i + 1] as number, share[i + 2] as number];
-    const pair = g > PAIR ? (r > PAIR ? legs : b > PAIR ? boots : null) : null;
-    if (pair) {
-      const v = (data[i + 1] as number) * 3;
-      for (let c = 0; c < 3; c++) data[i + c] = pair[v + c] as number;
-      continue;
-    }
-    // Where two dyes meet, each colours its share: grey left between them would show as a pale line.
-    let sum = 0;
-    for (let d = 0; d < ramps.length; d++) sum += share[i + d] as number;
-    if (sum < 5) continue;
-    const whole = Math.max(255, sum);
-    const v = (data[i + 1] as number) * 3;
-    for (let c = 0; c < 3; c++) {
-      let mixed = (data[i + c] as number) * (1 - sum / whole);
-      for (let d = 0; d < ramps.length; d++)
-        mixed += (ramps[d]?.[v + c] as number) * ((share[i + d] as number) / whole);
-      data[i + c] = mixed;
-    }
-  }
-  pen.putImageData(image, 0, 0);
+  const how = { ramps, legs, boots, pair: PAIR, metal: METAL };
+  const canvas = dyeOnChip({ picture, mask: mask.image as ImageBitmap, ...how }) ?? dyeByHand();
   const texture = new CanvasTexture(canvas);
   texture.flipY = false;
   texture.colorSpace = SRGBColorSpace;
@@ -244,4 +210,70 @@ export function dye(material: MeshStandardMaterial, look: KitLook | CreatureLook
   mask.dispose();
   material.map = texture;
   material.emissiveMap = null;
+
+  /** The same where the graphics chip cannot. */
+  function dyeByHand(): HTMLCanvasElement {
+    const canvas = document.createElement("canvas");
+    const { width, height } = picture;
+    canvas.width = width;
+    canvas.height = height;
+    const pen = canvas.getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D;
+    pen.drawImage(mask!.image as ImageBitmap, 0, 0, width, height);
+    const share = new Uint32Array(pen.getImageData(0, 0, width, height).data.buffer);
+    pen.clearRect(0, 0, width, height);
+    pen.drawImage(picture, 0, 0);
+    const image = pen.getImageData(0, 0, width, height);
+    const { data } = image;
+    const painted = new Uint32Array(data.buffer);
+
+    // A mask has three colours. One that dyes nothing counts for nothing.
+    const none = new Uint8ClampedArray(256 * 3);
+    const [first = none, second = none, third = none] = ramps;
+    const [a, b, c] = [0, 1, 2].map((d) => (d < ramps.length ? 1 : 0)) as [number, number, number];
+    // Millions of points for everybody who comes on stage, while the page waits. So the mask is read a point at a time,
+    // and what follows from it is worked out only where it changes: it is the same over wide areas.
+    let last = -1;
+    let metal = 0;
+    let only: Uint8ClampedArray | null = null;
+    let dyed = false;
+    let [kept, ofFirst, ofSecond, ofThird] = [0, 0, 0, 0];
+    for (let p = 0, i = 0; p < share.length; p++, i += 4) {
+      // Nothing is painted here: a good third of every picture.
+      if (painted[p] === 0) continue;
+      const point = share[p] as number;
+      if (point !== last) {
+        last = point;
+        const [red, green, blue] = [point & 255, (point >> 8) & 255, (point >> 16) & 255];
+        // Where the mask is see-through the paint is metal: the shader (cel.ts) reads it from the picture's alpha.
+        metal = 1 - (point >>> 24) / 255;
+        only = green > PAIR ? (red > PAIR ? legs : blue > PAIR ? boots : null) : null;
+        // Where two dyes meet, each colours its share: grey left between them would show as a pale line.
+        const sum = red * a + green * b + blue * c;
+        const whole = Math.max(255, sum);
+        kept = 1 - sum / whole;
+        ofFirst = (red * a) / whole;
+        ofSecond = (green * b) / whole;
+        ofThird = (blue * c) / whole;
+        dyed = sum >= 5;
+        if (!only)
+          only = ofFirst === 1 ? first : ofSecond === 1 ? second : ofThird === 1 ? third : null;
+      }
+      if (metal > 0) data[i + 3] = (data[i + 3] as number) * (1 - metal * METAL);
+      if (!only && !dyed) continue;
+      const v = (data[i + 1] as number) * 3;
+      if (only) {
+        data[i] = only[v] as number;
+        data[i + 1] = only[v + 1] as number;
+        data[i + 2] = only[v + 2] as number;
+        continue;
+      }
+      for (let k = 0; k < 3; k++) {
+        const mixed = (data[i + k] as number) * kept + (first[v + k] as number) * ofFirst;
+        data[i + k] =
+          mixed + (second[v + k] as number) * ofSecond + (third[v + k] as number) * ofThird;
+      }
+    }
+    pen.putImageData(image, 0, 0);
+    return canvas;
+  }
 }
