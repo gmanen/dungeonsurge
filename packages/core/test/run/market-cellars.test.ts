@@ -46,13 +46,13 @@ const party = (skill = skills[0]!, other = skills[1]!, level = 2): CharacterBuil
   ];
 };
 /** How many of four runs reach the boss's end, one with each first skill. */
-const wins = (hands?: Parameters<typeof playRun>[1]["hands"], level = 2): number =>
+const wins = (hands?: Parameters<typeof playRun>[1]["hands"], level = 2, from = 7): number =>
   skills.filter((skill, i) => {
     const members = party(skill, skills[(i + 1) % skills.length]!, level);
     const { state } = playRun(content, {
       territory: cellars.id,
       party: members,
-      seed: 7 + i,
+      seed: from + i,
       ...(hands && { hands }),
     });
     return runSummary(content, state).complete;
@@ -64,9 +64,10 @@ describe("the dungeon after the first run", () => {
     expect(wins(undefined, 1)).toBeGreaterThanOrEqual(3);
   });
 
-  it("can be won by somebody who never dodges", () => {
-    const clumsy = wins({ notices: 0, idles: 0.5, strays: 45 });
-    expect(clumsy).toBeGreaterThanOrEqual(1);
+  it("is won about every other time by somebody who never dodges and often stands still", () => {
+    const clumsy = { notices: 0, idles: 0.5, strays: 45 };
+    const won = [1, 5, 9].reduce((all, from) => all + wins(clumsy, 2, from), 0);
+    expect(won).toBeGreaterThanOrEqual(4);
   });
 
   it("is another one each time, with four fights at least and one nest of spiders before the boss", () => {
