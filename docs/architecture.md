@@ -735,7 +735,9 @@ the client needs to know something about the rules, add a query to `core`.
   `looks` a figure can wear, so a new part needs only its line in the data. Faces seen from so
   near are lit from the front (`keyAhead` in `scene/cel.ts`).
 - **The story so far** (`story.ts`): the party of whoever signed up at the desk, and the territory
-  behind the door, kept in the browser. "Continue the story" on the setup screen goes on with it.
+  behind the door, kept in the browser. "Continue the story" is the first thing to press on the setup screen, and goes on with it; so does
+  opening the page again (`?story`). Until the first boss is beaten every way back leads to the first
+  run, alone (`storyAfter`). The setup screen's own party is for practice and never the story's.
   A run begun from the city ends with the way back there, everybody as they came out.
 - **A talk** (`talkBox.ts`, `talk.css`): who speaks, the words as they are said, the answers. The
   desk uses it, and so does `run/scene.ts` for the people met in a dungeon. Time stands still

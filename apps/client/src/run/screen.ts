@@ -18,6 +18,7 @@ import {
   hexKey,
   hexToWorld,
   hearthOf,
+  isTogether,
   isWithThem,
   inReach,
   memberMaxHp,
@@ -96,8 +97,9 @@ export interface WorldScreenOptions {
   onAuto(auto: boolean): void;
   /** The run has an outcome: the caller shows its end. Called once. */
   onEnd(): void;
-  /** Back to the setup screen: nothing is banked. */
+  /** Out of the run, back `home`: nothing is banked. */
   onAbandon(): void;
+  home: "city" | "setup screen";
 }
 
 export interface WorldScreen {
@@ -371,7 +373,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
         "button",
         {
           attrs: { type: "button", "data-run": "abandon" },
-          title: "Back to the setup screen. The run is abandoned: nothing is banked.",
+          title: `Back to the ${options.home}. The run is abandoned: nothing is banked.`,
           on: { click: options.onAbandon },
         },
         "Abandon run",
@@ -753,11 +755,11 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
             upcoming ??= { lines: meeting.talk, ...(thinking && { from: meeting.resume }) };
           break;
         case "rescued":
-          if (meeting && isTogether() && !session.state.complete)
+          if (meeting && isTogether(session.state) && !session.state.complete)
             upcoming = { lines: [{ id: "again", ...meeting.again }] };
           break;
         case "runComplete":
-          if (meeting && isTogether()) upcoming = { lines: meeting.after };
+          if (meeting && isTogether(session.state)) upcoming = { lines: meeting.after };
           showBanner(
             `${capital(the(roomName(content, session.state, event.room)))} is won!`,
             "The run is complete",
@@ -777,8 +779,6 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       }
     }
   }
-  /** The people to be met have joined. */
-  const isTogether = (): boolean => session.state.meeting?.people.length === 0;
   const unsubscribe = session.subscribe(onEvents);
 
   // --- drawing the HTML -----------------------------------------------------------------

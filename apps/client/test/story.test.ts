@@ -1,5 +1,12 @@
 import { loadContent } from "@dungeonsurge/content";
-import { blankForm, playRun, register, runSummary } from "@dungeonsurge/core";
+import {
+  blankForm,
+  createRun,
+  isTogether,
+  playRun,
+  register,
+  runSummary,
+} from "@dungeonsurge/core";
 import { describe, expect, it } from "vitest";
 import { nextLine } from "../src/guild/talk.ts";
 import { the } from "../src/run/log.ts";
@@ -17,7 +24,7 @@ const box = (): StorageLike & { kept: Map<string, string> } => {
 describe("the story from the guild's desk on", () => {
   const begun = newStory(content, mina);
   const { state } = playRun(content, { territory: begun.territory, party: begun.party, seed: 4 });
-  const after = storyAfter(content, state, runSummary(content, state));
+  const after = storyAfter(content, begun, state, runSummary(content, state));
 
   it("begins alone, with the door leading to the dungeon for newcomers", () => {
     expect(begun.party).toEqual([mina]);
@@ -38,10 +45,40 @@ describe("the story from the guild's desk on", () => {
       ),
     };
     const summary = runSummary(content, state);
-    expect(storyAfter(further, state, summary).territory).toBe("upper-warrens");
-    expect(storyAfter(further, state, { ...summary, complete: false }).territory).toBe(
+    expect(storyAfter(further, begun, state, summary).territory).toBe("upper-warrens");
+    expect(storyAfter(further, begun, state, { ...summary, complete: false }).territory).toBe(
       begun.territory,
     );
+  });
+
+  it("until the boss is beaten, the next try begins alone again, with their own sword", () => {
+    const tried = playRun(content, {
+      territory: begun.territory,
+      party: begun.party,
+      seed: 4,
+      until: isTogether,
+    }).state;
+    expect(tried.party.length).toBeGreaterThan(1);
+    const left = storyAfter(content, begun, tried, runSummary(content, tried));
+    expect(left.party.map((b) => b.id)).toEqual(["mina"]);
+    expect(left.territory).toBe(begun.territory);
+    const worn = left.party[0]!.equipment.map((e) => e.item);
+    expect(worn).toEqual(expect.arrayContaining(mina.equipment.map((e) => e.item)));
+    expect(worn).not.toContain(content.meetings[0]!.gift!.item);
+    const again = createRun(content, { ...left, seed: 5 });
+    expect(again.party).toHaveLength(1);
+    expect(again.meeting?.people).toHaveLength(content.meetings[0]!.members.length);
+  });
+
+  it("the boss beaten, it is done, even before they are out again", () => {
+    const won = playRun(content, {
+      territory: begun.territory,
+      party: begun.party,
+      seed: 4,
+      until: (s) => s.complete,
+    }).state;
+    expect(won.outcome).toBeNull();
+    expect(storyAfter(content, begun, won, runSummary(content, won)).party).toHaveLength(4);
   });
 
   it("is there again on the next visit", () => {
