@@ -779,7 +779,11 @@ the client needs to know something about the rules, add a query to `core`.
     `ZOOM_MAX`. In a fight it leans slowly towards those in sight
     (`leanTowards`): `LEAN` is how much, 0 switches it off, and `LEAN_ROOM`
     keeps the leader clear of the panels. The lean holds still while the player
-    points or strikes (`FightView.aiming`), so what is aimed at stays put. The renderer's `setCamera` sets the view centre and zoom.
+    points or strikes (`FightView.aiming`), so what is aimed at stays put.
+    On top of that, in every fight, the view gives way (`fight/clear.ts`) just as
+    far as it takes to bring party members out from behind the skills, the cards
+    and the stick; slowly, and hardly at all while the player takes aim.
+    The renderer's `setCamera` sets the view centre and zoom.
   - _Exploring_ (`run/explore.ts`). Walking keys send `move` and
     `goTo: null`; a left click on an explored floor hex sends `goTo` once
     (`clickRefusal` says why not). Esc or P pauses.
