@@ -694,3 +694,19 @@ The same things, at the same places (`town/use.ts`): nothing is written twice.
 - [ ] People fit through doors and stand well at walls and in corners.
 - [ ] No haze over a figure, no white glare, no light without a source.
 - [ ] Tests, smoke run and build pass; frame rate measured on the same machine.
+
+## What a dungeon holds in memory
+
+- `scene/sent.ts`: what the graphics chip has, the page lets go. Walls and floors keep only where their points are
+  (`keepOnlyPoints`), because `scene/pick.ts` points at them. The stage is made anew when the chip is lost, so nothing is
+  sent twice. Whatever reads a shape later needs a copy of its own.
+- `scene/models/alike.ts`: monsters that look the same share pictures and shapes. The first of a look dresses, the others
+  wait for its clothes, and the last to go puts them away. Bones and materials stay each one's own, and with them colour,
+  fading, blows and edges. So **nothing may change a monster's picture or shape after it is dressed**, or all of its look
+  change with it; people do not share, their faces move by their pictures.
+- Monsters that the next place does not need go before that place is shown, also on the start screen. A second run
+  therefore opens about two and a half seconds later than when they were kept, about half of a first one's time.
+
+Measured in Chrome on the PC at phone size (page and graphics together): the usual dungeon 4.2 GB, now 2.4; the largest
+of 300 (19 rooms, 60 monsters) 5.5 GB, now 2.6; the first run's 2.5 GB, now 1.8. A new look costs memory, one more
+monster of a look hardly any.
