@@ -5,7 +5,7 @@
  */
 import { CharacterBuildSchema, indexContent, type Content } from "@dungeonsurge/content";
 import type { CharacterBuild } from "@dungeonsurge/content";
-import type { RunState, RunSummary } from "@dungeonsurge/core";
+import { isTogether, type RunState, type RunSummary } from "@dungeonsurge/core";
 import { keptBuilds } from "./run/keep.ts";
 import type { StorageLike } from "./setup/library.ts";
 
@@ -23,11 +23,45 @@ export const newStory = (content: Content, build: CharacterBuild): Story => ({
   territory: content.registration.territory,
 });
 
-/** After a run: everybody as they came out, and the next dungeon once this one's boss is beaten. */
-export function storyAfter(content: Content, state: RunState, summary: RunSummary): Story {
+/** What the people met gave is theirs again; what `before` had in its place is back in hand. */
+function withoutGift(
+  content: Content,
+  me: CharacterBuild,
+  meeting: string,
+  before: CharacterBuild | undefined,
+): CharacterBuild {
+  const { items, meetings } = indexContent(content);
+  const gift = meetings.get(meeting)?.gift?.item;
+  const kept = me.equipment.filter(({ item }) => item !== gift);
+  if (kept.length === me.equipment.length) return me;
+  const slots = ({ item }: { item: string }): readonly string[] => items.get(item)?.occupies ?? [];
+  const taken = new Set(kept.flatMap(slots));
+  const back = (before?.equipment ?? []).filter((worn) => !slots(worn).some((s) => taken.has(s)));
+  return { ...me, equipment: [...kept, ...back] };
+}
+
+/**
+ * After a run: everybody as they came out, and the next dungeon once this one's boss is beaten.
+ * Newcomers have done it as soon as the boss is beaten, as nothing can be lost there any more.
+ * Until then the first run begins again as it was: alone, with those to be met still to be met.
+ */
+export function storyAfter(
+  content: Content,
+  before: Story,
+  state: RunState,
+  summary: RunSummary,
+): Story {
   const here = indexContent(content).territories.get(state.territory);
-  const on = summary.complete && summary.outcome === "extracted" ? here?.next : undefined;
-  return { party: keptBuilds(state, summary), territory: on ?? state.territory };
+  const done = summary.complete && (summary.outcome === "extracted" || here?.newcomers === true);
+  const party = keptBuilds(state, summary);
+  if (!done && state.meeting && isTogether(state))
+    return {
+      party: party
+        .slice(0, 1)
+        .map((me) => withoutGift(content, me, state.meeting!.id, before.party[0])),
+      territory: state.territory,
+    };
+  return { party, territory: (done && here?.next) || state.territory };
 }
 
 /** A build from an older version of the game, without what the game no longer knows. */

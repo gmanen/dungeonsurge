@@ -117,6 +117,9 @@ export function welcome(ctx: Ctx): void {
   ctx.events.push({ type: "joined", members });
 }
 
+/** The people to be met in this run have joined. */
+export const isTogether = (state: RunState): boolean => state.meeting?.people.length === 0;
+
 /** The leader stands in the room of people who wait to be spoken to. */
 export function isWithThem(state: RunState): boolean {
   const { meeting } = state;

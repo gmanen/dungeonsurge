@@ -100,6 +100,8 @@ async function boot(
   let guildScreen: GuildScreen | null = null;
   /** The story being played, from the guild's desk on; null for runs and fights of the setup screen. */
   let story: Story | null = null;
+  /** What was chosen on the setup screen before the story was opened: its party is not the story's. */
+  let aside: SetupModel | null = null;
 
   // Without a query string the page opens on the setup screen; a link with an
   // encounter jumps straight into the fight.
@@ -136,6 +138,8 @@ async function boot(
     session = null;
     kind = "setup";
     story = null;
+    if (aside) model = aside;
+    aside = null;
     const earlier = loadStory(content, browserStorage());
     setUrl(null);
     screen = openSetupScreen({
@@ -226,6 +230,8 @@ async function boot(
   /** The story from here on: its party in the city, and its dungeon behind the door. */
   async function goOn(next: Story, from?: string): Promise<void> {
     saveStory(browserStorage(), next);
+    aside ??= model;
+    story = next;
     model = {
       ...withParty(content, model, next.party),
       kind: "run",
@@ -233,7 +239,6 @@ async function boot(
       seed: randomSeed(),
     };
     await showCity("", from);
-    if (kind === "town") story = next;
   }
 
   /** The city, for the party of the setup. */
@@ -261,7 +266,7 @@ async function boot(
       });
       screen = townScreen;
       kind = "town";
-      setUrl({ city: light });
+      setUrl(story ? { story: true } : { city: light });
     } catch (error) {
       console.error(error);
       showSetup([`The city could not be shown: ${message(error)}`]);
@@ -309,7 +314,14 @@ async function boot(
     screen?.close();
     fightScreen = null;
     kind = "run";
-    setUrl(null);
+    // Whoever opens the page again goes on with the story, not with the practice party.
+    setUrl(story && { story: true });
+    if (story) {
+      const begun = story;
+      run.subscribe(() => {
+        if (isWon(run)) saveStory(browserStorage(), afterRun(begun, run));
+      });
+    }
     try {
       runScreen = openWorldScreen({
         content,
@@ -323,7 +335,11 @@ async function boot(
           model = { ...model, auto };
         },
         onEnd: () => showRunEnd(run),
-        onAbandon: () => showSetup(),
+        onAbandon: () => {
+          if (!story) return showSetup();
+          void goOn(isWon(run) ? afterRun(story, run) : story);
+        },
+        home: story ? "city" : "setup screen",
       });
     } catch (error) {
       console.error(error);
@@ -333,12 +349,19 @@ async function boot(
     screen = runScreen;
   }
 
+  /** Newcomers who have beaten the boss: they can lose nothing any more, however they leave. */
+  const isWon = (run: RunSession): boolean =>
+    run.state.complete &&
+    content.territories.find((t) => t.id === run.state.territory)?.newcomers === true;
+  const afterRun = (before: Story, run: RunSession): Story =>
+    storyAfter(content, before, run.state, realRunCore.runSummary(content, run.state));
+
   function showRunEnd(run: RunSession): void {
     screen?.close();
     fightScreen = null;
     runScreen = null;
     kind = "runEnd";
-    setUrl(null);
+    setUrl(story && { story: true });
     let summary;
     try {
       summary = realRunCore.runSummary(content, run.state);
@@ -347,6 +370,9 @@ async function boot(
       showSetup([`The end of the run could not be shown: ${message(error)}`]);
       return;
     }
+    // Kept at once: the page may be closed here.
+    const after = story && storyAfter(content, story, run.state, summary);
+    if (after) saveStory(browserStorage(), after);
     screen = openRunEndScreen({
       content,
       root,
@@ -355,7 +381,7 @@ async function boot(
       party: run.state.party.map((member) => member.build),
       pack: run.state.pack,
       scene: () => (rendererReady ??= createFightRenderer(content)),
-      onCity: story ? () => void goOn(storyAfter(content, run.state, summary)) : undefined,
+      onCity: after ? () => void goOn(after) : undefined,
       onNewRun: () => {
         model = { ...model, seed: randomSeed() };
         void startRun();
@@ -472,8 +498,10 @@ async function boot(
   };
   window.__ds = hook;
 
-  const { city, guild } = parseParams(window.location.search);
+  const { city, guild, story: goesOn } = parseParams(window.location.search);
+  const kept = goesOn ? loadStory(content, browserStorage()) : null;
   if (guild) await showGuild();
+  else if (kept) await goOn(kept);
   else if (city !== undefined) await showCity(city);
   else if (link.start) await showFight();
   else showSetup(link.notes);
