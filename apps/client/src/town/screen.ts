@@ -5,7 +5,7 @@
  */
 import type { CharacterBuild, Content, Town } from "@dungeonsurge/content";
 import { h, replace } from "../dom.ts";
-import { ANY_WALK_KEYS, askWalkKeys, isWalkKey, walkDirection } from "../fight/input.ts";
+import { ANY_WALK_KEYS, askWalkKeys, byTouch, isWalkKey, walkDirection } from "../fight/input.ts";
 import type { FightRenderer } from "../fight/renderer.ts";
 import { clampZoom, followCamera, ZOOM_START, zoomCamera, type Camera } from "../run/camera.ts";
 import { memberKey } from "../run/keys.ts";
@@ -184,7 +184,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
   /** Who has been shown once is quick to show again. */
   const met = new Set<string>();
   void askWalkKeys().then((keys) => {
-    hint.textContent = matchMedia("(pointer: coarse)").matches
+    hint.textContent = byTouch()
       ? "Tap to walk · two fingers to zoom"
       : `${keys || ANY_WALK_KEYS} or a click to walk · mouse wheel to zoom`;
   });

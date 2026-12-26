@@ -53,6 +53,14 @@ export const controls = (walkKeys: string): Array<[string, string]> => [
   ["Esc or P", "Pause"],
 ];
 
+/** The same with fingers on a screen. */
+export const TOUCH_CONTROLS: ReadonlyArray<readonly [string, string]> = [
+  ["Tap the ground", "Walk there, outside a fight"],
+  ["Hold a place", "Attack towards it"],
+  ["Tap a skill", "Use it towards the last place touched"],
+  ["Dodge", "Blows pass through you"],
+];
+
 /** "0:42" for the fight's clock. */
 export const clockText = (seconds: number): string =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;

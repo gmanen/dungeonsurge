@@ -733,8 +733,11 @@ the client needs to know something about the rules, add a query to `core`.
   read or pressed now. Its uneven frames are drawn by `tools/ui/build.py`
   into `src/ui`. Titles are in Grenze, the rest in Alegreya Sans (both SIL
   Open Font License, from `@fontsource`). All sizes follow `--u`: a phone held
-  sideways has the same interface, smaller. `setup.css` dresses the start screen
-  and its build editor the same way. The data editor and the character test keep
+  sideways has the same interface, smaller, and one held upright a layout of its
+  own at the end of the file. Hints speak of taps where fingers play (`byTouch`).
+  `setup.css` dresses the start screen
+  and its build editor the same way; where three columns don't fit, the editor
+  shows one part at a time behind tabs. The data editor and the character test keep
   the plain look of `style.css`.
 - **Dungeon run or single fight (M2)** (`setup/model.ts`). `SetupModel.kind`
   is `"run"` (the default: a territory from `territories.json`, the same party
