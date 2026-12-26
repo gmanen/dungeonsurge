@@ -45,12 +45,14 @@ def crag(at, wide, deep, tall, seed, green=True, lean=0.0, sides=7, ledge=None, 
     tone = linear(pick(r, CRAG)) * r.uniform(0.94, 1.06)
     P, T, N, C, out = [], [], [], [], []
 
-    def ring(ks, ys):
-        """Every corner twice, a little apart: the edge between them is worn off."""
-        q = shape * ks[:, None] + shift
-        worn = min(0.3, big * 0.055)
+    def ring(ks, ys, off=0.0):
+        """Every corner twice, a little apart: the edge between them is worn off, here more and there hardly. `off`: how
+        far a corner strays, so that no edge runs straight up."""
+        q = shape * ks[:, None] + shift + r.normal(size=(sides, 2)) * off * min(big, 7)
+        wears = min(0.3, big * 0.055) * r.choice([0.25, 0.5, 0.9, 1.5], sides)
         pts = []
         for j in range(sides):
+            worn = wears[j]
             for other in (q[j - 1], q[(j + 1) % sides]):
                 d = other - q[j]
                 pts.append(q[j] + d / max(np.hypot(*d), 1e-6) * worn)
@@ -80,29 +82,36 @@ def crag(at, wide, deep, tall, seed, green=True, lean=0.0, sides=7, ledge=None, 
     for step, high in enumerate(highs):
         last = step == len(highs) - 1
         ys = high + slope() * (0.45 if last else 1.0)
-        # Halfway up the planes bend, some out and some in.
-        ks_mid = ks * r.uniform(0.86, 1.04, sides)
-        mid_ = ring(ks_mid, y0 + (ys - y0) * r.uniform(0.35, 0.65, sides))
+        # On the way up the planes bend, some out and some in: the higher, the more often.
+        rise = float(np.mean(ys - y0))
+        bends = 1 if far or rise < 2.5 else 2 if rise < 6 else 3
+        levels = [lo]
+        for b_ in range(bends):
+            t_ = (b_ + 1 + r.uniform(-0.3, 0.3, sides)) / (bends + 1)
+            levels.append(ring(ks * r.uniform(0.87, 1.04, sides), y0 + (ys - y0) * t_, 0.0 if far else 0.022))
         ks = ks * r.uniform(0.86, 0.98, sides)
         hi = ring(ks, ys)
-        tones = np.repeat(r.uniform(0.82, 1.1, sides), 2)
-        for low, up_, more in ((lo, mid_, 0.97), (mid_, hi, 1.03)):
+        mid_ = levels[-1]
+        tones = np.repeat(r.uniform(0.84, 1.08, sides), 2)
+        for low, up_ in zip(levels, levels[1:] + [hi]):
+            # A plane that broke is not of one tone.
+            broke = r.uniform(0.93, 1.07, (sides * 2, 2))
             for j in range(sides * 2):
                 b = (j + 1) % (sides * 2)
                 # Between a corner's two points lies the worn edge.
                 if j % 2 == 0:
-                    face([low[j], low[b], up_[b], up_[j]], tone * 1.2)
+                    face([low[j], low[b], up_[b], up_[j]], tone * 1.13 * broke[j, 0])
                 elif r.random() < 0.5:
-                    face([low[j], low[b], up_[b]], tone * tones[j] * more)
-                    face([low[j], up_[b], up_[j]], tone * tones[j] * more)
+                    face([low[j], low[b], up_[b]], tone * tones[j] * broke[j, 0])
+                    face([low[j], up_[b], up_[j]], tone * tones[j] * broke[j, 1])
                 else:
-                    face([low[j], low[b], up_[j]], tone * tones[j] * more)
-                    face([low[b], up_[b], up_[j]], tone * tones[j] * more)
+                    face([low[j], low[b], up_[j]], tone * tones[j] * broke[j, 0])
+                    face([low[b], up_[b], up_[j]], tone * tones[j] * broke[j, 1])
         # Cracks run down the broad planes: thin, dark, never straight.
         for j in range(1, sides * 2, 2):
             b = (j + 1) % (sides * 2)
             corners = [np.array(v[k_]) for v in (hi, mid_) for k_ in (j, b)]
-            if np.hypot(*(corners[1] - corners[0])[[0, 2]]) < 1.4 or r.random() < 0.45 or far:
+            if np.hypot(*(corners[1] - corners[0])[[0, 2]]) < 1.4 or r.random() < 0.3 or far:
                 continue
             at_ = lambda u, v: (corners[0] * (1 - u) + corners[1] * u) * (1 - v) + (corners[2] * (1 - u) + corners[3] * u) * v
             u, width = r.uniform(0.25, 0.75), r.uniform(0.05, 0.09) / np.hypot(*(corners[1] - corners[0])[[0, 2]])

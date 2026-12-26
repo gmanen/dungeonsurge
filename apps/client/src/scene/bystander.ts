@@ -4,9 +4,11 @@
  * out once, as it stands, and drawn from its short list of triangles.
  */
 import {
+  BackSide,
   BufferAttribute,
   BufferGeometry,
   Group,
+  type Material,
   Matrix4,
   Mesh,
   Object3D,
@@ -48,6 +50,13 @@ function fixed({ skeleton, bindMatrix }: SkinnedMesh, inward: Matrix4): Skeleton
   return still;
 }
 
+/** A dagger, a book: the shadow of who holds it hides its own. */
+const SMALL = 0.35;
+function small({ geometry, scale }: Mesh): boolean {
+  if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+  return geometry.boundingSphere!.radius * scale.x < SMALL;
+}
+
 /**
  * Puts a still copy where a figure stands now, made of the figure's own points
  * and paint. The figure itself rests until the copy is disposed of: it is not
@@ -87,11 +96,17 @@ export function standStill(root: Object3D): Bystander {
     }
     copy.onBeforeRender = o.onBeforeRender;
     copy.renderOrder = o.renderOrder;
-    copy.castShadow = o.castShadow;
+    copy.castShadow = o.castShadow && (copy instanceof SkinnedMesh || !small(copy));
     copy.receiveShadow = o.receiveShadow;
     copy.layers.mask = o.layers.mask;
     group.add(copy);
   });
+  // The outline is all of somebody in one: it throws the shadow for every surface.
+  const outline = group.children.find((o) => (o as Mesh).geometry.hasAttribute("ink"));
+  if (outline instanceof SkinnedMesh) {
+    for (const o of group.children) if (o instanceof SkinnedMesh) o.castShadow = o === outline;
+    (outline.material as Material).shadowSide = BackSide;
+  }
   root.parent?.add(group);
   root.updateMatrixWorld = () => {};
   const { y: tall } = group.scale;
