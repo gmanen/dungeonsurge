@@ -60,7 +60,10 @@ function ribbonEnd(p: PropBuilder, side: 1 | -1, long: number): void {
     0.011 * Math.sin(t * 4.4 + side * 0.9) * t,
     -0.146 - long * t,
     // Gathered in the ring; narrow where it is seen from its edge.
-    0.0085 * Math.min(1, 0.35 + t * 2.4) * (0.72 + 0.28 * Math.cos(t * 6.4 + side)),
+    0.0085 *
+      Math.min(1, 0.35 + t * 2.4) *
+      (0.72 + 0.28 * Math.cos(t * 6.4 + side)) *
+      (1 - 0.22 * t),
   ];
   p.add(
     strip(
@@ -74,15 +77,15 @@ function ribbonEnd(p: PropBuilder, side: 1 | -1, long: number): void {
   );
   // Threads of unlike length where it was torn off, not cut.
   const [x, y, z, wide] = at(1);
-  for (const [i, more] of (brief ? [0.016] : [0.013, 0.024, 0.009, 0.019]).entries()) {
-    const across = brief ? 0 : (i / 1.5 - 1) * wide * 0.74;
-    const [thread, off] = [brief ? wide * 0.8 : wide * 0.24, (i % 2 ? 1 : -1) * 0.003];
+  for (const [i, more] of (brief ? [0.012] : [0.007, 0.015, 0.01, 0.017, 0.006]).entries()) {
+    const across = brief ? 0 : (i / 2 - 1) * wide * 0.78;
+    const [thread, off] = [brief ? wide * 0.8 : wide * 0.25, side * 0.002];
     p.add(
       strip(
         [
           [x + across, y, z + 0.002, thread],
-          [x + across * 1.2 + off * 0.4, y + off * 0.5, z - more * 0.55, thread * 0.7],
-          [x + across * 1.3 + off, y + off, z - more, 0.0005],
+          [x + across * 0.98 + off * 0.4, y + off * 0.5, z - more * 0.55, thread * 0.7],
+          [x + across * 0.9 + off, y + off, z - more, 0.0005],
         ],
         0.0006,
       ),
