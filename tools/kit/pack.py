@@ -36,7 +36,7 @@ COLLIDERS = [
 class Entry:
     """A finished part: its mesh, dyes, own bones and swinging chains."""
 
-    def __init__(self, name, part, dyes, bones=None, springs=None, paint=False, both=False, face=False, metal=False, kind=None):
+    def __init__(self, name, part, dyes, bones=None, springs=None, paint=False, both=False, face=False, metal=False, kind=None, worn=False):
         self.name, self.dyes = name, dyes
         # Worked out here, so that parts can be made side by side.
         self.mesh, self.pictures = part.finish(), part.atlas.pictures()
@@ -45,6 +45,7 @@ class Entry:
         self.opens = getattr(part, "opens", 0)  # how far a face opens its mouth (faces.py)
         self.bones, self.springs = bones or {}, springs or []
         self.paint, self.both, self.face, self.metal = paint, both, face, metal
+        self.worn = worn or name.startswith("outfit")  # made for the finished head already: only the body's build moves it
         self.kind = kind  # which shader it takes (cel.ts), where its name does not say
 
 
@@ -108,7 +109,7 @@ def write(path, entries, build=lambda p, worn=False: p, bones=None, human=HUMAN,
     fine = lambda n: np.hstack([np.round(n * 32767), np.zeros((len(n), 1))]).astype("<i2")
     for e in entries:
         p, n, hull, uv, joints, weights, faces, names = e.mesh
-        p = build(p, worn=e.name.startswith("outfit"))
+        p = build(p, worn=e.worn)
         k = np.round(weights * 255).astype(int)
         k[:, 0] += 255 - k.sum(1)
         attributes = {

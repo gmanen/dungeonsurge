@@ -1,0 +1,153 @@
+"""A head of a few clean planes, as animators draw one, given by its outlines: what is seen from the front, from the side and
+from behind. The shared head (`head_point` in body.py) with all that is painted on it is laid onto such a head point by point.
+
+Heights and widths are in units of `U`; a head is 42 of them high, counted from the chin."""
+
+from functools import lru_cache
+
+import numpy as np
+
+from body import CHIN, head_point
+from mesh import curve, smooth
+
+U = 0.00564
+TALL = 42.0
+EAR = 0.0044  # where the middle of these heads lies, ahead of the body's
+
+# Where the line of the mouth and the tip of the nose lie on the shared head, and where on these.
+MARKS = ([0.0, 0.0376, 0.0670, 0.2370], [0.0, 0.0395, 0.0705, 0.2368])
+
+
+class Planes:
+    """
+    `out`: half the width from the front by the height, the measure that decides about a face: a small chin, and from there to the
+    cheeks a line that hardly bends outwards. `front`, `back`: how far the middle line lies ahead and behind. `mouth`, `nose`:
+    their heights. `round`: how round the jaw is seen from below, 2 an ellipse, less a wedge.
+    """
+
+    def __init__(self, out, front, back, mouth=7.0, nose=12.2, round=1.78, crown=2.75, rise=1.6):
+        self.out = np.array(out, float)
+        self.front, self.back = (curve(*zip(*q)) for q in (front, back))
+        self.nose = curve([nose - 3.6, nose - 2.4, nose - 1.2, nose - 0.2, nose + 0.3, nose + 0.9, nose + 2.0, nose + 3.2, nose + 4.8], [0, 0.35, 1.05, 2.05, 2.3, 1.95, 1.05, 0.5, 0])
+        self.lips = curve([mouth - 4.0, mouth - 2.6, mouth - 1.2, mouth - 0.1, mouth + 1.0, mouth + 2.2, mouth + 3.6, mouth + 5.0], [0, 0.18, 0.55, 0.42, 0.92, 0.82, 0.55, 0])
+        self.spans = (nose - 3.6, nose + 4.8, mouth - 4.0, mouth + 5.0)
+        self.round, self.crown, self.rise = round, crown, rise
+        self.wide = self.out[:, 1].copy()
+        self._fit()
+        self._tables()
+
+    def _shape(self, a, h, plain=False):
+        a, h = np.broadcast_arrays(np.asarray(a, float), np.asarray(h, float))
+        c, s = np.cos(a), np.sin(a)
+        e = 2 / (self.round + (self.crown - self.round) * smooth(4, 11.5, h))
+        x = np.sign(s) * np.abs(s) ** e * self.half(h.ravel()).reshape(h.shape)
+        ahead, behind = self.front(h.ravel()).reshape(h.shape), self.back(h.ravel()).reshape(h.shape)
+        z = np.sign(c) * np.abs(c) ** e * np.where(c > 0, ahead, behind)
+        if not plain:
+            n0, n1, m0, m1 = self.spans
+            bump = lambda f, lo, hi, w: f(np.clip(h, lo, hi).ravel()).reshape(h.shape) * np.exp(-((x / w) ** 2))
+            z = z + smooth(0.3, 0.8, c) * (bump(self.nose, n0, n1, 1.15) + bump(self.lips, m0, m1, 2.3))
+            # The eyes sit on two flat planes that run back from the bridge of the nose; the cheek below them stands forward again.
+            flat = 12.7 - 0.50 * np.sqrt(np.maximum(np.abs(x) - 1.2, 0) ** 2 + 0.4)
+            k = smooth(9.5, 13.5, h) * smooth(28, 22.5, h) * smooth(0.05, 0.35, c) * smooth(0.3, 5.0, np.abs(x))
+            z = z - k * 0.35 * np.logaddexp(0, (z - flat) / 0.35)
+        # The jaw climbs from the chin to the ear.
+        return np.stack([x, h + (0 if plain else self.rise) * smooth(0.75, -0.1, c) * smooth(14, 0, h), z], -1)
+
+    def _fit(self):
+        """The widest point at each height, wherever round the head it lies, comes to where the outline has it."""
+        low = self.out[:, 0] <= 14
+        steps = np.diff(self.out[low, 0], prepend=-0.3)
+        aa, hh = np.meshgrid(np.linspace(0, np.pi, 140), np.linspace(0, TALL, 420))
+        for _ in range(24):
+            self.half = curve(self.out[:, 0], self.wide)
+            q = self._shape(aa, hh)
+            now = np.array([q[..., 0][np.abs(q[..., 1] - h) < 0.16].max(initial=0) for h in self.out[:, 0]])
+            k = np.clip(np.where(now > 0, self.out[:, 1] / np.maximum(now, 0.1), 1), 0.6, 1.5)
+            g = 1 + 0.6 * (k - 1)
+            g[1:-1] = 0.25 * g[:-2] + 0.5 * g[1:-1] + 0.25 * g[2:]  # neighbours agree, or the jaw gets dents
+            self.wide = self.wide * np.where(self.out[:, 0] <= 12, g, k)
+            self.wide[low] = np.cumsum(np.maximum(np.diff(self.wide[low], prepend=0) / steps, 0.02) * steps)
+        self.half = curve(self.out[:, 0], self.wide)
+
+    def surface(self, a, h, plain=False):
+        """The skin at angle `a` (0 ahead) and `h` metres over the chin. `plain`: without nose, lips and jaw, for the hair."""
+        q = self._shape(a, np.clip(np.asarray(h, float) / U, 0, TALL), plain) * U
+        return q + [0, CHIN, EAR]
+
+    def _tables(self):
+        """For every angle on the shared head the angle here: as far beside the middle where the face is painted, evenly from there on."""
+        self.hs = np.linspace(0, 0.237, 238)
+        self.angles = np.linspace(0, np.pi, 361)
+        aa, hh = np.meshgrid(self.angles, self.hs)
+        old = head_point(aa, hh)
+        new = self.surface(aa, np.interp(hh, *MARKS))
+        self.turn = np.empty(aa.shape)
+        quarter = 181
+        for i in range(len(self.hs)):
+            x, y = (np.maximum.accumulate(q[i, :quarter, 0]) + np.arange(quarter) * 1e-9 for q in (old, new))
+            last = np.searchsorted(x, 0.74 * min(x[-1], y[-1]))
+            last = min(max(last, 1), quarter - 40)
+            t = np.interp(x[: last + 1], y, self.angles[:quarter])
+            self.turn[i, : last + 1] = t
+            self.turn[i, last:quarter] = np.interp(self.angles[last:quarter], [self.angles[last], np.pi / 2], [t[-1], np.pi / 2])
+            self.turn[i, quarter:] = self.angles[quarter:]
+
+    def bend(self, p):
+        """Moves points of the shared head, of its face and its ears onto this one. What lies deep inside, the neck and the bones, stays."""
+        p = np.asarray(p, float) * 1.0
+        flat = p.reshape(-1, 3)
+        for k in np.array_split(np.arange(len(flat)), max(1, len(flat) // 800)):
+            flat[k] = self._bend(flat[k])
+        return flat.reshape(p.shape)
+
+    def _bend(self, p):
+        h = p[:, 1] - CHIN
+        on = np.clip(h, 0.0, 0.2369)
+        # The nearest place on the shared head's section at that height.
+        a = np.linspace(-np.pi, np.pi, 721)
+        ring = head_point(a[None], on[:, None])[..., [0, 2]]
+        at = p[:, None, [0, 2]]
+        d = np.diff(ring, axis=1)
+        t = np.clip(((at - ring[:, :-1]) * d).sum(-1) / np.maximum((d * d).sum(-1), 1e-12), 0, 1)
+        near = ring[:, :-1] + d * t[..., None]
+        far = ((at - near) ** 2).sum(-1)
+        i = far.argmin(1)
+        r = np.arange(len(p))
+        angle = a[i] + t[r, i] * (a[1] - a[0])
+        away = p[:, [0, 2]] - near[r, i]
+        out = np.stack([d[r, i, 1], -d[r, i, 0]], 1) * -1.0
+        off = np.sqrt(far[r, i]) * np.sign((away * out).sum(1))
+        # The same place on this head.
+        row = np.clip(on / self.hs[1], 0, len(self.hs) - 1.001)
+        col = np.abs(angle) / np.pi * 360
+        j, c = row.astype(int), np.minimum(col.astype(int), 359)
+        u, v = row - j, col - c
+        turned = (self.turn[j, c] * (1 - v) + self.turn[j, c + 1] * v) * (1 - u) + (self.turn[j + 1, c] * (1 - v) + self.turn[j + 1, c + 1] * v) * u
+        turned = turned * np.where(angle < 0, -1, 1)
+        high = np.interp(on, *MARKS)
+        q, n = self.surface(turned, high), self.normal(turned, high)
+        q = q + n * off[:, None]
+        q[:, 1] += h - on
+        neck = smooth(0.052, 0.046, np.hypot(p[:, 0], p[:, 2] + 0.018)) * smooth(0.080, 0.070, h)
+        stays = np.maximum(np.maximum(smooth(-0.012, -0.022, off), smooth(-0.002, -0.012, h)), neck)[:, None]
+        return q * (1 - stays) + p * stays
+
+    def normal(self, a, h, plain=False):
+        """Which way the skin faces."""
+        d, e = 1e-3, 0.02 * U
+        h = np.clip(np.asarray(h, float), 0.3 * U, (TALL - 0.1) * U)
+        f = lambda da, dh: self.surface(np.asarray(a) + da, h + dh, plain)
+        n = np.cross(f(d, 0) - f(-d, 0), f(0, e) - f(0, -e))
+        return n / np.maximum(np.linalg.norm(n, axis=-1), 1e-15)[..., None]
+
+
+# The one head of a young person so far: a broad skull, a face that is short under the eyes.
+FRONT = [(0, 10.9), (0.4, 12.2), (1.0, 12.9), (2.0, 13.4), (3.6, 13.9), (6, 14.4), (9, 14.8), (12, 14.6), (15, 13.7), (18, 13.1), (22, 13.5), (26, 13.7), (31, 12.9), (36, 10.5), (39.6, 6.8), (41.3, 3.4), (42, 0.5)]
+BACK = [(0, -2.0), (1.2, -1.0), (3, 1.5), (6, 6), (9, 10), (12, 13), (15, 15), (20, 17.0), (26, 17.4), (32, 16.0), (36.5, 12.6), (39.6, 8.2), (41.3, 4.2), (42, 0.6)]
+
+
+@lru_cache
+def young():
+    out = [(0, 1.2), (0.45, 2.6), (0.9, 3.7), (1.7, 5.2), (2.6, 6.6), (3.8, 8.2), (5.5, 10.0), (7.2, 11.3), (8.8, 12.2), (11, 13.0), (14, 13.6), (18, 13.9), (24, 14.8), (29, 14.9), (33, 13.9), (36.5, 11.6), (39.6, 7.9), (41.3, 4.3), (42, 0.6)]
+    return Planes(out, FRONT, BACK)

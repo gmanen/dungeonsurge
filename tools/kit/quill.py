@@ -13,9 +13,9 @@ import pleats
 import relief
 from body import CHIN, HEAD_Z, hand, on_torso, ring, sleeve, trunk
 from drawn import tone, under
-from hair import Hair, scalp
-from heads import fit, head
-from mesh import TAU, curve, smooth
+from locks import SHOWS, Locks
+from mesh import TAU, curve, smooth, spline
+from planes import U, young
 from outfits import D, LEATHER_DARK, Suit, boots, legs, lined, weave
 
 LILAC, LILAC_DARK, CREAM, CREAM_DARK = "#84727f", "#544753", "#c4b698", "#94866c"
@@ -38,10 +38,19 @@ def _wide(y):
     return (np.array([1.0, 1, 1.02]) + girth * np.array([0.07, 0, 0.06])) * (1 - k) + k
 
 
+def surface(a, h):
+    """Quill's skin at angle `a` and height `h` over the chin."""
+    return young().surface(a, h)
+
+
+EAR = np.array([0.0790, CHIN + 0.0885, -0.020])
+ROWS = [0, 0.0007, 0.0018, 0.0034, 0.0056, 0.0084, 0.0116, 0.0145]  # of the chin
+
+
 def build(p, worn=False):
     p = np.asarray(p, float) * 1.0
     if not worn:
-        p = head(p, "young")
+        p = young().bend(p)
     y = p[..., 1].copy()
     p *= _wide(y)
     p[..., 1] = np.where(y < 0.95, y * LEG, y + UP)
@@ -254,20 +263,22 @@ def book(s):
     s.buckle(at, g, 0.018, 0.018, brass, "chest", 0.0036)
 
 
-def glasses(s):
-    m0 = s.part.mark()
-    brass = s.plain(BRASS, "metal")
-    eye = np.array([0.0400, CHIN + 0.0925])
-    front = float(scalp(18, 0.0925, 0.0)[2])
+def beside(part):
+    """Thin round rims that stand before the lashes, and two sides that run back to the ears. They belong to the head, not to the clothes: so the
+    hair throws its shadow on them, and the eyes do not show through them as through hair."""
+    brass = part.atlas.patch(64, 16).fill(BRASS).shade(lambda u, v: np.select([np.abs(u - 0.30) < 0.10, u < 0.55], [1.30, 1.0], 0.62))
+    r, cx, cy = 5.55 * U, 7.6 * U, CHIN + 15.8 * U
+    front = float(surface(0.15, 0.095)[2]) + 0.0125
+    deep = lambda x: front - 0.17 * U * np.maximum(np.abs(x) / U - 2, 0) ** 1.25
     for m in (-1, 1):
         b = np.linspace(0, TAU, 29)[:-1]
-        rim = np.stack([m * eye[0] + 0.0300 * np.cos(b), eye[1] + 0.0285 * np.sin(b), front + 0.013 - 0.22 * (0.0300 * m * np.cos(b) + 0.012)], 1)
-        s.part.tube(rim, 0.0019, brass, "head", sides=6, loop=True, up=(0, 0, 1))
-        side = rim[0 if m > 0 else 14] + [0, 0.008, 0]
-        way = [side, *[scalp(m * a, 0.1010 + 0.0, 0.010) for a in (62, 78, 92)]]
-        s.part.tube(way, 0.0017, brass, "head", sides=5)
-    s.part.tube([[-0.0112, eye[1] + 0.006, front + 0.0145], [0, eye[1] + 0.0105, front + 0.018], [0.0112, eye[1] + 0.006, front + 0.0145]], 0.0019, brass, "head", sides=6)
-    fit(s.part, m0, "young")
+        x = m * cx + r * np.cos(b)
+        rim = np.stack([x, cy + r * np.sin(b), deep(x)], 1)
+        part.tube(rim, 0.0016, brass, "head", sides=6, loop=True, up=(0, 0, 1))
+        out = cx + r
+        way = [(out, cy + 1.2 * U, deep(out)), *[(p[0] + 0.004, cy + 1.6 * U, p[2]) for p in (surface(a * D, 0.098) for a in (68, 82, 96))]]
+        part.tube([(m * a, b, c) for a, b, c in way], 0.0015, brass, "head", sides=5)
+    part.tube(spline([[-(cx - r), cy + 1.4 * U, deep(cx - r)], [-0.006, cy + 2.35 * U, front + 0.0035], [0.006, cy + 2.35 * U, front + 0.0035], [cx - r, cy + 1.4 * U, deep(cx - r)]], 9), 0.0016, brass, "head", sides=6)
 
 
 def lower(s):
@@ -291,53 +302,66 @@ def outfit():
     arms(s)
     collar(s)
     book(s)
-    glasses(s)
     return Entry(s.name, s.part, ["main", "trim", "skin"], s.bones, s.springs)
 
 
 def hair():
-    """A bob, cut at the jaw and singed there; no two ends turn the same way."""
-    h = Hair("hair:quill", 14, ring=0.192, cap=0.78).cap(0.007, line=hairline).drawn(192, 2, lift=12)
-    how = dict(root=0.40, belly=0.48, thick=0.36, cup=0.28, fine=1.6, n=22, sides=8)
-    # Under layer, close to the neck.
-    for i, a in enumerate(np.linspace(84, 276, 9)):
-        h.blade([(a, 0.130, 0.006), (a, 0.090, 0.018), (a + 1, 0.045, 0.018), (a + 5 * (-1) ** i, 0.004 + 0.012 * (i % 2), 0.024)], 0.030, skin=3, **{**how, "n": 14})
-    # The bob: from the crown out over the ears, in at the jaw, and out again at the ends. Large ones, no two alike.
-    ends = (0.016, 0.026, 0.004, 0.020, 0.030, 0.006, 0.022, 0.012, 0.028, 0.008, 0.022)
-    for i, a in enumerate(np.linspace(68, 292, 11)):
-        turn = 1 if a < 180 else -1
-        flip = (0.050, 0.030, 0.056)[i % 3]
-        h.blade([(180 + (a - 180) * 0.70, 0.2362, 0.004), (180 + (a - 180) * 0.92, 0.214, 0.022), (a, 0.140, 0.036 + 0.004 * (i % 2)), (a, 0.080, 0.034 + 0.004 * (i % 2)), (a + 2 * turn, 0.042, 0.028), (a + 9 * turn * (-1) ** i, ends[i], flip)], 0.037, skin=(0, 2, 1, 3)[i % 4], **how)
-    # Middling ones over them, and thin ones over the joins; their ends are singed off at all heights.
-    for i, (a, end, off, wd) in enumerate(((80, 0.050, 0.062, 0.017), (102, 0.022, 0.054, 0.019), (128, 0.040, 0.058, 0.016), (153, 0.016, 0.052, 0.018), (174, 0.046, 0.058, 0.016), (199, 0.024, 0.054, 0.018), (223, 0.044, 0.060, 0.016), (246, 0.018, 0.054, 0.018), (268, 0.048, 0.062, 0.017))):
-        k = (-1) ** i
-        h.blade([(180 + (a - 180) * 0.86, 0.226, 0.012), (a, 0.176, 0.038), (a + 2 * k, 0.104, 0.043), (a + 5 * k, 0.062, 0.040), (a + 13 * k, end, off)], wd, skin=(1, 0, 2)[i % 3], **{**how, "n": 20})
-    for i, (a, end, off) in enumerate(((92, 0.012, 0.050), (150, 0.000, 0.050), (163, 0.018, 0.060), (236, 0.002, 0.050))):
-        k = (-1) ** i
-        h.blade([(a, 0.150, 0.036), (a - 2 * k, 0.090, 0.044), (a + 4 * k, 0.046, 0.040), (a + 14 * k, end, off)], 0.0075, skin=1, **{**how, "n": 14, "sides": 5, "thick": 0.42})
-    # Parted a little to the right. The fringe swings to both sides, in locks that end over the brows and beside the glasses.
-    fringe = dict(root=0.36, belly=0.46, thick=0.36, cup=0.28, fine=1.4, n=24, sides=8)
-    for a_, end, wd, bend, off, skin in ((-64, 0.040, 0.0215, -5, 0.028, 2), (-50, 0.082, 0.0200, -8, 0.032, 0), (-34, 0.122, 0.0170, -8, 0.032, 1), (2, 0.132, 0.0175, 8, 0.032, 2), (20, 0.124, 0.0190, 11, 0.034, 0), (38, 0.108, 0.0200, 11, 0.033, 1), (56, 0.066, 0.0215, 7, 0.030, 2)):
-        h.blade([(-14 + (a_ + 14) * 0.30, 0.219, 0.008), (-14 + (a_ + 14) * 0.76, 0.210, 0.028), (a_, 0.176, 0.036), (a_ + bend * 0.8, end + 0.020, 0.032), (a_ + bend * 1.9, end, off)], wd, skin=skin, **fringe)
-    for a_, end, wd, bend, skin in ((-22, 0.128, 0.0105, -9, 3), (-8, 0.146, 0.0085, 6, 0), (11, 0.142, 0.0095, 12, 3), (30, 0.116, 0.0090, 14, 2), (-58, 0.060, 0.0085, -9, 1), (48, 0.084, 0.0085, 12, 0)):
-        h.blade([(-14 + (a_ + 14) * 0.45, 0.216, 0.014), (-14 + (a_ + 14) * 0.85, 0.204, 0.035), (a_, 0.172, 0.041), (a_ + bend, end, 0.034)], wd, skin=skin, **{**fringe, "n": 18, "sides": 6})
-    # From the whorl forward, to both sides of the parting.
-    for i, (a, w) in enumerate(((-88, 0.026), (-58, 0.024), (-32, 0.020), (4, 0.020), (30, 0.024), (62, 0.026), (90, 0.026))):
-        side = scalp(a, 0.204, 0.026)
-        root = np.array([-0.010 + 0.006 * np.sign(a + 14), CHIN + 0.2400, -0.014 + 0.004 * (i % 2)])
-        mid = (root + side) / 2 + [0, 0.014, 0.004]
-        h.blade([root, mid, side, scalp(a + 4 * np.sign(a + 14), 0.150, 0.034)], w, raw=True, up=[0.4 * np.sin(a * D), 1.0, 0.4 * np.cos(a * D)], skin=(1, 3, 2)[i % 3], **{**how, "root": 0.55, "n": 18})
-    h.front(-14, hairline)
-    # What never stays down.
-    for way, wd, skin in (([(-150, 0.228, 0.014), (-136, 0.226, 0.030), (-112, 0.206, 0.052), (-100, 0.190, 0.070)], 0.014, 1), ([(170, 0.230, 0.012), (150, 0.226, 0.030), (128, 0.206, 0.056)], 0.013, 0)):
-        h.blade(way, wd, skin=skin, n=14, root=0.85, belly=0.2, thick=0.4, cup=0.2, sides=6)
-    # Loose hairs beside the glasses and at the nape, none of them across the face.
-    h.points(least=0.0155).loose([
-        ([(-40, 0.196, 0.036), (-70, 0.120, 0.044), (-76, 0.064, 0.044), (-74, 0.020, 0.044)], 1.0),
-        ([(-44, 0.190, 0.038), (-76, 0.104, 0.046), (-84, 0.046, 0.048), (-82, 0.006, 0.056)], 0.8),
-        ([(40, 0.190, 0.040), (72, 0.110, 0.046), (78, 0.050, 0.044), (76, 0.012, 0.048)], 1.0),
-        ([(172, 0.070, 0.046), (176, 0.024, 0.050), (168, -0.018, 0.064)], 0.9),
-        ([(180, 0.066, 0.048), (186, 0.020, 0.050), (184, -0.026, 0.056)], 0.8),
-        ([(-120, 0.060, 0.050), (-114, 0.020, 0.054), (-100, -0.012, 0.070)], 0.8),
-    ], past="young")
+    """
+    A bob that is short, thick and unruly: from the whorl few large locks run over the head, a pair before the ears and the rest
+    swept back behind them. Their ends turn out at the jaw, no two alike, and one curl never stays down.
+    """
+    h = Locks("hair:quill", young(), 11)
+    # Behind the ears: the inside in shade, close to the neck, and over it a quiet dome.
+    def hem(a0, a1, n, tip, notch, off, seed):
+        rng = np.random.default_rng(seed)
+        return [(a + rng.uniform(-3, 5), tip + rng.uniform(-1.6, 1.8), off + 1.2) if i % 2 == 0 else (a, notch + rng.uniform(-1.4, 1.4), off) for i, a in enumerate(np.linspace(a0, a1, 2 * n + 1))]
+
+    plain = h.picture(120, 200, base=125)
+    h.sheet(hem(107, 253, 6, 2.2, 6.0, 2.6, 3), plain, crown=40, near=0.6, mid=3.0, rows=9, per=4)
+    ways = [([(c, h.rng.uniform(0.32, 0.55)), (c, 0.75), (c, 1.0)], 3.2, 0.50) for c in np.arange(1, 10, 2) * 0.2] + [([(c + 0.05, 0.62), (c + 0.03, 0.80), (c + 0.02, 0.95)], 2.4, 0.74) for c in np.arange(0, 10, 2) * 0.2]
+    dome = h.picture(700, 470, lines=ways, lights=[q for c in (0.40, 1.0, 1.6) for q in h.torn(0.34, 0.05, c - 0.14, c + 0.16, 3)])
+    h.sheet(hem(122, 238, 5, 4.6, 8.6, 6.6, 5), dome, crown=41.4, near=3.4, mid=6.0, rows=14, per=5)
+    # The scalp at the crown, under all roots.
+    under = h.picture(60, 60, base=175)
+    aa, k = np.meshgrid(np.linspace(-180, 180, 49), np.linspace(0, 1, 9))
+    edge = 32 - 18 * smooth(52, 86, np.abs(aa))  # open over the face
+    h.part.grid(h.skin(aa, 41.6 * (1 - k) + edge * k, 1.4 - 0.9 * (k > 0.99))[0], under, "head", away=(0, CHIN + 0.12, 0.0))
+    h._light(h.part.chunks[-1])
+    # Pairs. On her left (u 1) they end a little higher or lower than on her right.
+    pairs = [
+        # Over the dome, their ends turned outwards at different heights.
+        (lambda u: [(172, 41, 1.5), (166, 35, 4.8), (162, 27, 6.8), (160, 18, 7.6), (159, 9, 8.2), (165 + 4 * u, 3.2 - 1.2 * u, 11.8)], 4.5, 2, (0.33, 0.05), {}),
+        (lambda u: [(150, 41, 1.5), (145, 35, 4.6), (142, 27, 6.6), (141, 18, 7.6), (140, 10, 8.6), (134 - 4 * u, 4.0 + u, 13.0)], 4.4, 2, None, {}),
+        # Swept back over the ear, and out at the jaw.
+        (lambda u: [(100, 41, 1.6), (102, 35, 4.6), (108, 27, 6.0), (121, 18.6, 6.4), (128, 10, 7.2), (120, 5.2 - 1.2 * u, 12.6)], 4.1, 2, None, {}),
+        (lambda u: [(112, 40, 1.6), (119, 33, 4.8), (128, 25, 6.8), (131, 17, 8.0), (128, 10.6 - u, 10.2), (116, 8.6 - 1.4 * u, 15.4)], 2.6, 1, None, {}),
+        # The one that never lies down: it leaves the others above the ear and runs out behind.
+        (lambda u: [(96, 40, 2.0), (106, 34, 4.9), (113, 28, 6.9), (120, 23.4, 8.6), (126, 20.4 - 0.6 * u, 11.8), (128, 19.6 - 0.8 * u, 17.0)], 2.7, 1, None, dict(belly=0.42)),
+        # From the parting down before the ear and in at the jaw, with a thin one on its front edge.
+        (lambda u: [(62, 41, 1.6), (70, 35, 4.6), (78, 27, 6.0), (84, 18, 6.4), (84, 9, 6.0), (72, 0.9 + 1.2 * u, 5.0)], 3.3, 2, (0.33, 0.05), dict(belly=0.55)),
+        (lambda u: [(56, 41, 1.6), (60, 35, 4.9), (68, 27, 6.5), (74, 18, 6.9), (74, 10.5, 6.2), (63, 6.4 + 1.2 * u, 5.0)], 1.6, 1, None, dict(belly=0.5, cols=5)),
+    ]
+    for path, wide, lines, light, how in pairs:
+        picture = h.painted(wide, lines, light)
+        for s in (-1, 1):
+            h.lock(path(s > 0), wide, picture, s, **how)
+    # The fringe leaves a gap on each side of one broad lock that swings across the brow.
+    for path, wide, lines, light, how in [
+        ([(-4, 41, 1.7), (-9.0, 36.5, 3.9), (-12.4, 30.5, 5.0), (-15.2, 24, 5.0), (-16.5, 18.0, 4.4), (-15.9, 13.4, 3.8)], 4.0, 2, (0.36, 0.05), {}),
+        ([(-3, 41, 1.6), (-7.6, 36, 3.4), (-10.0, 30.5, 4.0), (-11.4, 25.5, 3.9), (-13.0, 21.2, 3.7)], 2.2, 1, None, {}),
+        ([(3, 41, 1.7), (8.0, 36.5, 3.9), (11.4, 30.5, 5.0), (14.5, 24, 5.0), (16.2, 17.4, 4.4), (15.8, 12.2, 3.8)], 4.0, 2, (0.36, 0.05), {}),
+        ([(2, 41, 1.6), (5.4, 36, 3.4), (7.4, 30.5, 4.2), (9.4, 25.6, 4.0), (12.4, 21.0, 3.7)], 2.7, 1, None, {}),
+        ([(-2, 41, 1.6), (-5.0, 36, 3.2), (-5.4, 30.5, 3.8), (-4.6, 25.6, 3.5), (-2.4, 21.4, 3.0)], 2.5, 1, None, {}),
+        ([(0, 41, 1.8), (-1.6, 36, 3.7), (-1.5, 30.5, 4.4), (0.4, 25.2, 4.0), (3.8, 20.6, 3.4)], 4.0, 2, (0.38, 0.055, 0.35, 1.6, 5), dict(belly=0.40)),
+    ]:
+        h.lock(path, wide, h.painted(wide, lines, light), front=True, **how)
+    # The whorl: the roots of all of them close over one small swell.
+    top = float(surface(0.0, 0.2365)[1]) + 0.004
+    a, e = np.meshgrid(np.linspace(0, TAU, 19), np.linspace(1.57, -0.7, 7))
+    crown = h.picture(200, 90, lines=[([(c, 0.10), (c + 0.03, 0.4), (c + 0.09, 0.75)], 3, 0.5) for c in (0.2, 0.47, 0.8, 1.15, 1.5, 1.8)])
+    h.part.grid(np.stack([7.6 * U * np.cos(e) * np.sin(a), top + 3.6 * U * np.sin(e), 7.6 * U * np.cos(e) * np.cos(a) - 0.004], -1), crown, "head", (0, 0, SHOWS, 1), away=(0, CHIN + 0.12, 0))
+    h._light(h.part.chunks[-1])
+    curl = np.array([(0, 0.6, 0), (-2.6, 3.8, 0.4), (-2.5, 7.2, 0.9), (0.7, 9.0, 1.2), (3.3, 7.4, 1.4), (2.9, 4.9, 1.6)]) * U + [0, top + 0.012, 0]
+    h.skins = [h.picture(60, 200, lines=[([(1, 0.2), (1.1, 0.5), (1, 0.9)], 3, 0.6)])]
+    h.blade(curl, 1.15 * U, raw=True, up=(0, 0.1, 1.0), n=22, root=0.55, belly=0.45, thick=0.7, cup=0, sides=7, straight=(0, 1))
     return h
