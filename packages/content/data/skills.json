@@ -931,7 +931,7 @@
     "move": {
       "shape": {
         "type": "circle",
-        "radius": 4
+        "radius": 5.5
       },
       "power": 2.6,
       "windup": 2.8,

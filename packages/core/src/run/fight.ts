@@ -215,7 +215,7 @@ function othersJoin(ctx: Ctx): void {
  * - won: members downed stand up with `downedHpAfterWin` of max HP; the
  *   boss room's fight completes the run.
  * - escaped (D16): `fleeLootLost` of the pack's items (rounded up) are
- *   dropped; members downed are injured and come along at 1 HP; the groups'
+ *   dropped (nothing in a territory for `newcomers`); members downed are injured and come along at 1 HP; the groups'
  *   other monsters go home, asleep, at full health, calm for `escapeSeconds`.
  * - wiped (D25): everyone downed is injured, the run ends; the XP is kept.
  *   In a territory for `newcomers` the run goes on instead: see `wakeUp`.
@@ -253,12 +253,14 @@ function endFight(ctx: Ctx, outcome: "won" | "escaped" | "wiped"): void {
   s.groups = s.groups.map((g) => {
     if (!fight.groups.includes(g.id)) return g;
     const down = downMonsters.get(g.id) ?? new Set<number>();
+    /** Somebody is left who can call the others: those stay hidden. */
+    const calls = g.monsters.some((m, i) => m.wave === undefined && !m.down && !down.has(i));
     const monsters = g.monsters.map((m, i) => {
-      if (!known.has(`${g.id}:${i}`)) return m;
       const { wave: _, ...met } = m;
       if (down.has(i)) return { ...met, down: true };
       // Whoever fell and wakes again finds the fight as it was, but for the monsters beaten.
-      return outcome === "wiped" ? m : met;
+      const hides = calls && (outcome === "wiped" || !known.has(`${g.id}:${i}`));
+      return hides ? m : met;
     });
     const dead = monsters.every((m) => m.down);
     const next: MonsterGroup = dead
@@ -279,12 +281,10 @@ function endFight(ctx: Ctx, outcome: "won" | "escaped" | "wiped"): void {
     }
   }
 
-  if (outcome === "wiped" && index.territories.get(s.territory)?.newcomers) {
+  const { newcomers = false } = index.territories.get(s.territory) ?? {};
+  if (outcome === "wiped" && newcomers) {
     wakeUp(ctx);
-    return;
-  }
-
-  if (outcome === "wiped") {
+  } else if (outcome === "wiped") {
     s.party.forEach((m, i) => {
       if (m.downed) injure(ctx, i, `Downed when the party fell in ${placeName(ctx, fight)}.`);
     });
@@ -299,8 +299,10 @@ function endFight(ctx: Ctx, outcome: "won" | "escaped" | "wiped"): void {
       setMember(ctx, i, { hp, downed: false });
       ctx.events.push({ type: "stoodUp", member: i, hp });
     }
-  } else {
-    const lose = Math.ceil(s.pack.items.length * content.rules.run.fleeLootLost);
+  } else if (outcome === "escaped") {
+    // Running must not cost newcomers more than falling does.
+    const share = newcomers ? 0 : content.rules.run.fleeLootLost;
+    const lose = Math.ceil(s.pack.items.length * share);
     const order = ctx.rng.shuffle(s.pack.items.map((_, i) => i));
     const dropped = new Set(order.slice(0, lose));
     const lost = s.pack.items.filter((_, i) => dropped.has(i));
@@ -321,7 +323,8 @@ function endFight(ctx: Ctx, outcome: "won" | "escaped" | "wiped"): void {
     const table = index.rooms.get(s.map.rooms[group.room]?.template ?? "")?.fightLoot;
     if (table) giveLoot(ctx, table, "fight");
   }
-  if (outcome === "won" && !s.complete) {
+  // Whoever is fleeing has not won, even if the boss fell behind them.
+  if (outcome !== "escaped" && !s.complete) {
     const boss = died.find((g) => index.rooms.get(s.map.rooms[g.room]?.template ?? "")?.boss);
     if (boss) {
       s.complete = true;

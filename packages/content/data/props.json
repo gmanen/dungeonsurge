@@ -819,5 +819,19 @@
     "interests": ["shiny"],
     "glyph": "\u25a3",
     "color": "#d4a017"
+  },
+  {
+    "id": "cloaked-friend",
+    "name": "cloak",
+    "description": "Somebody lies under it. The cloak is hers.",
+    "model": "cloaked-friend",
+    "blocksMove": true,
+    "blocksSight": false,
+    "light": {
+      "radius": 2
+    },
+    "interests": [],
+    "glyph": "\u2020",
+    "color": "#4c6273"
   }
 ]

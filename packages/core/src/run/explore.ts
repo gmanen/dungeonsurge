@@ -166,8 +166,6 @@ function follow(ctx: Ctx, grid: WalkGrid, dt: number): void {
     const roam = s.roam[i] ?? idle();
     const others = new Set(s.party.filter((_, j) => j !== i).map((m) => hexKey(worldToHex(m.pos))));
     if (s.time < roam.busyUntil) continue;
-    const { solemn = false } =
-      indexContent(ctx.content).rooms.get(s.map.rooms[leaderRoom ?? ""]?.template ?? "") ?? {};
 
     const inRoom = leaderRoom !== undefined && roomAt(s.map, here) === leaderRoom;
     if (!inRoom || steps < 0 || steps > rules.radius + 1) {
@@ -189,7 +187,7 @@ function follow(ctx: Ctx, grid: WalkGrid, dt: number): void {
     if (target && walkSteps(grid, target, leaderHex) > rules.radius) target = null;
     if (!target) {
       if (s.time < roam.restUntil) continue;
-      const picked = pickSpot(ctx, grid, i, leaderHex, leaderRoom, solemn);
+      const picked = pickSpot(ctx, grid, i, leaderHex, leaderRoom);
       s.roam[i] = { ...roam, ...picked };
       target = picked.to;
       if (!target) {
@@ -203,7 +201,7 @@ function follow(ctx: Ctx, grid: WalkGrid, dt: number): void {
       if (now.idle) settle(ctx, i, now.idle, now.prop);
       else if (now.prop) toyWith(ctx, i, now.prop);
       else {
-        const own = solemn ? null : pickIdle(ctx, i);
+        const own = pickIdle(ctx, i);
         if (own) settle(ctx, i, own, null);
       }
       continue;
@@ -240,10 +238,14 @@ export function idleOf(state: RunState, i: number): string | null {
   return state.time < roam.restUntil ? roam.idle : null;
 }
 
+/** Whoever was met beside their dead has no eyes for urns and no mind to stretch, this run. */
+const mourns = (s: RunState): boolean => s.meeting !== null;
+
 /** Something for companion `i` to do where it stands, not the same twice in a row; null: nothing this time. */
 function pickIdle(ctx: Ctx, i: number): string | null {
   const s = ctx.s;
   const { idleChance, habitWeight } = ctx.content.rules.run.explore.roam;
+  if (mourns(s)) return null;
   if (ctx.rng.next() >= idleChance) return null;
   const habits = (s.party[i] as RunMember).build.personality?.habits ?? [];
   const choices = ctx.content.idles
@@ -295,7 +297,6 @@ function pickSpot(
   i: number,
   leaderHex: Hex,
   room: string,
-  solemn: boolean,
 ): Pick<Roam, "to" | "prop" | "idle"> {
   const s = ctx.s;
   const { radius, spacing, idleChance } = ctx.content.rules.run.explore.roam;
@@ -317,7 +318,7 @@ function pickSpot(
           hexDistance(a, worldToHex((s.party[i] as RunMember).pos)) -
           hexDistance(b, worldToHex((s.party[i] as RunMember).pos)),
       )[0];
-  const prop = solemn ? null : likedProp(ctx, i);
+  const prop = likedProp(ctx, i);
   const beside = prop && besideOf(prop);
   if (prop && beside) return { to: beside, prop: prop.id, idle: null };
 
@@ -328,7 +329,7 @@ function pickSpot(
   const warming = ctx.content.idles.find((d) => d.warmth);
   const fire = fires.find((p) => !(s.touched[p.id] ?? []).includes(i));
   const warm = fire && besideOf(fire);
-  if (warming && warm && !solemn && ctx.rng.next() < idleChance)
+  if (warming && warm && !mourns(s) && ctx.rng.next() < idleChance)
     return { to: warm, prop: fire.id, idle: warming.id };
 
   const roomHexes = s.map.rooms[room]?.hexes ?? [];
@@ -343,6 +344,7 @@ function pickSpot(
 /** A prop in sight that companion `i` likes and has not toyed with, when its time has come. */
 function likedProp(ctx: Ctx, i: number): PlacedProp | null {
   const s = ctx.s;
+  if (mourns(s)) return null;
   const member = s.party[i] as RunMember;
   const likes = member.build.personality?.interests ?? [];
   if (likes.length === 0 || s.time < (s.ambientAt[i] ?? 0)) return null;

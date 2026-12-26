@@ -361,13 +361,12 @@
       { "prop": "left-packs", "at": { "q": 4, "r": -4 } },
       { "prop": "log-seat", "at": { "q": 1, "r": -1 } },
       { "prop": "log-seat", "at": { "q": -1, "r": 0 } },
-      { "prop": "pallet", "at": { "q": 2, "r": -2 } },
+      { "prop": "cloaked-friend", "at": { "q": 2, "r": -2 } },
       { "prop": "wood-pile", "at": { "q": 1, "r": -4 } },
       { "prop": "barrel", "at": { "q": 4, "r": -1 } },
       { "prop": "niche", "at": { "q": 5, "r": -3 } }
     ],
-    "radius": { "min": 4, "max": 4 },
-    "solemn": true
+    "radius": { "min": 4, "max": 4 }
   },
   {
     "id": "hask-hall",
@@ -392,7 +391,6 @@
       { "prop": "dug-way", "at": { "q": 6, "r": -4 } },
       { "prop": "crate-stack", "at": { "q": 0, "r": -5 } }
     ],
-    "radius": { "min": 5, "max": 5 },
-    "solemn": true
+    "radius": { "min": 5, "max": 5 }
   }
 ]

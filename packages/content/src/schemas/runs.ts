@@ -395,8 +395,6 @@ export const RoomTemplateSchema = z.strictObject({
   tall: z.boolean().optional(),
   /** The room a run gets instead when this one has come up before, so that no two are alike. */
   again: Id.optional(),
-  /** No place for idling: companions neither rest nor toy with anything here. */
-  solemn: z.boolean().optional(),
   /** Winning this room's fight completes the run (GDD 6.7, M2 proposal). */
   boss: z.boolean().optional(),
 });

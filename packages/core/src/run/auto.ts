@@ -75,6 +75,8 @@ export function playFrom(
     for (const e of list) {
       if (e.type === "fight") continue;
       if (e.type === "fightStarted") fights++;
+      // It stands somewhere else now, and may go everywhere again.
+      if (e.type === "rescued") avoid.clear();
       events.push(e);
     }
   };
@@ -98,7 +100,10 @@ export function playFrom(
     if (state.fight) {
       if (state.time > limit + FIGHT_GRACE_SECONDS) break;
       step({});
-      if (!state.fight) target = null;
+      if (!state.fight) {
+        target = null;
+        lastMove = state.time;
+      }
       continue;
     }
     if (state.complete || state.time >= limit) break;
@@ -118,7 +123,15 @@ export function playFrom(
     if (!target || state.goal === null) {
       if (target && !state.goal) avoid.add(target.key);
       target = pick(content, state, avoid);
-      if (!target) break;
+      if (!target) {
+        // Monsters it got away from come back to their senses in a moment.
+        const calm = state.groups.some(
+          (g) => g.state === "asleep" && (g.calmUntil ?? -1) + 1 > state.time,
+        );
+        if (!calm) break;
+        step({});
+        continue;
+      }
       lastMove = state.time;
       step({ goTo: target.hex });
       continue;

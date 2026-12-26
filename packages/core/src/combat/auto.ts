@@ -29,7 +29,7 @@ const USES = 0.06;
 
 /** Whose hands it plays with. */
 export interface Hands {
-  /** Share of the blows on their way it notices (default 0.7). With 0 it never dodges. */
+  /** Share of the blows on their way it notices (default 0.7). With 0 it never dodges, and only walks away from what is long announced. */
   notices?: number;
 }
 
@@ -47,9 +47,9 @@ export function autoInput(
   const go = (to: Vec) => heading(s.arena, body.pos, to, content.combat.bodyRadius);
 
   const [danger] = dangers(content, s, "players");
-  if (notices > 0 && danger && danger.move.windup - danger.left > REACTION * 2) {
+  if (danger && danger.move.windup - danger.left > REACTION * 2) {
     const out = wayOut({ s, content }, body.pos, danger);
-    if (out) return { move: go(out), dodge: danger.left < 0.8 };
+    if (out) return { move: go(out), dodge: notices > 0 && danger.left < 0.8 };
   }
   for (const foe of foes) {
     const other = bodyOf(s, foe.id);
