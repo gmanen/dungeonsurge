@@ -692,6 +692,11 @@ the client needs to know something about the rules, add a query to `core`.
   - Without `stage.lively` it is one still picture: the scene goes on `unseen` and is drawn once,
     and the picture before stays until then. `prepare` without a cover leaves the shaders of the
     rest of the game to the next one that has a cover, or the form would freeze meanwhile.
+  - The same figures sit for the portraits on the cards (`onFace`), one a frame at most, before a
+    still picture ends the frames.
+- **A build on a card** (`setup/buildCard.ts`): a face, a name and the symbols of its skills. All
+  the numbers are in one line that unfolds. Our own tools (`Workshop`: the character test, the data
+  editor, the seed, Auto) are small, beside Start.
 - **Loadout (D20, D30)** (`setup/editor.ts`). The player's character picks up
   to `rules.loadoutLimit` active skills, in the order of the keys 1 to 5. A
   companion fights with every skill it has learned: nothing to equip.
@@ -699,8 +704,8 @@ the client needs to know something about the rules, add a query to `core`.
   `comboGroups` reads the party's skills and writes who opens what for whom:
   what companions lay for the player's payoffs, what they follow up on, and
   what the player's skills do for each other. The panel "Combos in this
-  party" sits between the player's character and the companions; the editor
-  shows it for the party as it would be with the build being edited, so a
+  party" sits below the companions; the editor
+  unfolds it for the party as it would be with the build being edited, so a
   change of skill shows at once.
 - **Skills in words (D23)** (`skillText.ts`, `describe.ts`). `skillFacts`
   writes a skill from its data at the unit's level: when a companion uses it
@@ -733,8 +738,11 @@ the client needs to know something about the rules, add a query to `core`.
   read or pressed now. Its uneven frames are drawn by `tools/ui/build.py`
   into `src/ui`. Titles are in Grenze, the rest in Alegreya Sans (both SIL
   Open Font License, from `@fontsource`). All sizes follow `--u`: a phone held
-  sideways has the same interface, smaller. `setup.css` dresses the start screen
-  and its build editor the same way. The data editor and the character test keep
+  sideways has the same interface, smaller, and one held upright a layout of its
+  own at the end of the file. Hints speak of taps where fingers play (`byTouch`).
+  `setup.css` dresses the start screen
+  and its build editor the same way; where three columns don't fit, the editor
+  shows one part at a time behind tabs. The data editor and the character test keep
   the plain look of `style.css`.
 - **Dungeon run or single fight (M2)** (`setup/model.ts`). `SetupModel.kind`
   is `"run"` (the default: a territory from `territories.json`, the same party

@@ -248,7 +248,7 @@ const FIRE = 0xffa35c;
 /** Other lights. `lamplight.ts` tells them by how much green and blue they have for their red. */
 const HUES: Readonly<Record<Hue, number>> = { embers: 0xff6430, pale: 0xa8d8d0 };
 /** Half of what a portrait shows, in scene units: a head with its hair and collar. */
-const FACE = 0.3;
+const FACE = 0.25;
 /** Seconds a dropped torch takes to the floor. */
 const FALL = 0.45;
 /** A lamp that goes from one fire to another dims and lights up again at this rate per second. */
@@ -920,7 +920,7 @@ export function createStage(): Stage {
     const head = f.head();
     if (!head) return null;
     const middle = head.at;
-    middle.y += FACE * 0.42;
+    middle.y += FACE * 0.3;
 
     // From the front, a little to the side and from above.
     const turn = head.turn + 0.45;

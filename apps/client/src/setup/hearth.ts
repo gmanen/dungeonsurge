@@ -79,7 +79,17 @@ interface Member {
   doing: Activity | null;
   /** Seconds until something else. */
   left: number;
+  /** Seconds they have been there, until their portrait is taken; null once it is. */
+  posing: number | null;
 }
+
+/** Pixels of a portrait: twice what the page shows, for fine screens. */
+const FACE_PIXELS = 160;
+/** Seconds somebody needs to find their pose, and those after which nobody waits for a portrait any more. */
+const POSE = 0.35;
+const POSE_LATE = 2;
+/** The most that one frame counts for, however slow: a pose is found in several. */
+const POSE_STEP = 0.12;
 
 const between = ({ min, max }: { min: number; max: number }): number =>
   min + Math.random() * (max - min);
@@ -91,6 +101,8 @@ export function openHearth(
   host: HTMLElement,
   /** How much of the picture's top and bottom is under other things, in CSS pixels. */
   covered: () => { top: number; bottom: number },
+  /** The portrait of whoever now has a seat; null while there is none of them yet. */
+  onFace: (seat: number, face: HTMLCanvasElement | null) => void,
 ): Hearth {
   const { stage } = renderer;
   const index = indexContent(content);
@@ -121,6 +133,7 @@ export function openHearth(
       pastimes,
       doing: first?.doing ?? null,
       left: first?.seconds ?? between(PAUSE) * (i + 1) * 0.4,
+      posing: 0,
     };
   }
 
@@ -162,6 +175,23 @@ export function openHearth(
     host.append(still);
     host.classList.add("is-lit");
     rest();
+  }
+
+  /** One portrait a frame at most: each is a picture of its own. True while somebody waits for theirs. */
+  function takeFace(seconds: number): boolean {
+    let waits = false;
+    let taken = false;
+    seated.forEach((member, i) => {
+      if (!member || member.posing === null) return;
+      member.posing += Math.min(seconds, POSE_STEP);
+      const face = member.posing > POSE && !taken ? stage.portrait(member.key, FACE_PIXELS) : null;
+      if (face) {
+        taken = true;
+        member.posing = null;
+        onFace(i, face);
+      } else waits ||= member.posing < POSE_LATE;
+    });
+    return waits;
   }
 
   function next(member: Member, low: boolean, seconds: number): void {
@@ -229,7 +259,9 @@ export function openHearth(
     for (const { at, flame } of place.flames)
       stage.fire({ ...flame, at, radius: flame.reach ?? 2 + flame.size * 2.4, weight: 1 });
     settled = waiting ? 0 : settled + seconds;
-    if (!stage.lively && settled >= STILL_AFTER && !taking) void takeStill();
+    const posing = !waiting && takeFace(seconds);
+    // The still picture ends the frames, and with them the portraits.
+    if (!stage.lively && settled >= STILL_AFTER && !posing && !taking) void takeStill();
   });
 
   return {
@@ -241,8 +273,10 @@ export function openHearth(
         const build = party[i];
         const member = build ? memberAt(build, i) : null;
         // The same person in other clothes, or nothing new at all.
-        if (member?.key !== seated[i]?.key) coming[i] = member;
-        else coming[i] = undefined;
+        if (member?.key !== seated[i]?.key) {
+          coming[i] = member;
+          onFace(i, null);
+        } else coming[i] = undefined;
       });
       if (first || fresh) mount();
       settled = 0;

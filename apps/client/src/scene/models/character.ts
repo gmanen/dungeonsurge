@@ -216,6 +216,9 @@ function hang(from: Object3D, on: Object3D): void {
   }
 }
 
+/** Lets the page draw a frame, if one is due. */
+const breath = (): Promise<void> => new Promise((go) => setTimeout(go));
+
 async function load(source: CharacterSource): Promise<Loaded> {
   const kit = typeof source !== "string" && !isCreature(source) ? source : null;
   // Both at once; whether the body came shows below.
@@ -579,6 +582,19 @@ export async function loadCharacter(
           : MOODS.find((m) => name.endsWith(`:${m}`));
       lids.push({ mesh: o, shows: shows ?? null, opens: (userData.opens as number) ?? 0 });
     });
+  if (typeof source !== "string") {
+    // One picture at a time, so that whoever is already on stage goes on moving meanwhile. `dress` finds them done.
+    const pictures = new Set<MeshStandardMaterial>();
+    scene.traverse((o) => {
+      if (o instanceof SkinnedMesh) pictures.add(o.material as MeshStandardMaterial);
+    });
+    for (const picture of pictures) {
+      if (!picture.userData.dyes) continue;
+      await breath();
+      dye(picture, source);
+    }
+    await breath();
+  }
   const skins = dress(scene, ink, materials, typeof source === "string" ? null : source);
   const drawn: SkinnedMesh[] = [];
   scene.traverse((o) => {
@@ -803,9 +819,10 @@ export async function loadCharacter(
       if (blink < 0) blink = sight && Math.random() < 0.15 ? WINK + 0.1 : 2 + Math.random() * 4;
       // Eyes that go elsewhere mostly blink on the way.
       if (sight && wander?.(seconds) && Math.random() < 0.5) blink = Math.min(blink, WINK);
-      const closed = shut || (!lidless && blink < BLINK);
-      vrm.expressionManager?.setValue("blink", closed ? 1 : 0);
-      show(shut, lidless ? Infinity : blink, mood);
+      // Where no time passes, in a portrait or a pause, nobody is caught with their eyes shut.
+      const awake = lidless || seconds === 0;
+      vrm.expressionManager?.setValue("blink", shut || (!awake && blink < BLINK) ? 1 : 0);
+      show(shut, awake ? Infinity : blink, mood);
       for (const { from, to, before, after, each } of turns)
         if (each || handsMoved)
           to.quaternion.copy(from.quaternion).multiply(after).premultiply(before);

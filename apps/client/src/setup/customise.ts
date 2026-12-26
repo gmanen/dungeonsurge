@@ -52,6 +52,7 @@ import {
   slotName,
 } from "../describe.ts";
 import { h, replace, type Child } from "../dom.ts";
+import { drawSymbol, skillSymbol } from "../fight/symbols.ts";
 import { cooldownText, skillFacts, skillTooltip, useText } from "../skillText.ts";
 import { count, percent, titleCase } from "../text.ts";
 import { fightFacts } from "./buildCard.ts";
@@ -105,6 +106,13 @@ interface Picker {
   draft: ItemDraft;
 }
 
+/** The three parts of the editor: side by side, or one at a time where the window is narrow. */
+const PARTS = [
+  { id: "character", name: "Character" },
+  { id: "skills", name: "Skills" },
+  { id: "outcome", name: "Loadout and gear" },
+] as const;
+
 interface ActionProps {
   /** Tells the buttons apart: keeps keyboard focus across redraws, and lets a script find them. */
   key: string;
@@ -138,6 +146,11 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
   let refusal: string | null = null;
   let picker: Picker | null = null;
   let deleteArmed = false;
+  /** The part shown where the window is too narrow for all three. */
+  let part: (typeof PARTS)[number]["id"] = "skills";
+  /** Skills whose numbers are unfolded. */
+  const unfolded = new Set<string>();
+  let combosOpen = false;
 
   // --- elements that live as long as the editor --------------------------------
 
@@ -166,6 +179,7 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
   nameInput.value = build.name;
 
   const tools = h("div", { class: "editor-tools" });
+  const tabs = h("div", { class: "editor-tabs", attrs: { role: "tablist" } });
   const banner = h("div", { class: "editor-banner", attrs: { role: "status" } });
   const character = h("section", { class: "editor-col editor-character" });
   const skills = h("section", { class: "editor-col editor-skills" });
@@ -194,6 +208,7 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
       },
     },
     h("header", { class: "editor-head" }, h("h2", null, options.slotName), nameInput, tools),
+    tabs,
     banner,
     h("div", { class: "editor-columns" }, character, skills, outcome),
   );
@@ -248,6 +263,17 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
       { class: "step-wrap" },
       button,
       blocker !== null && h("span", { class: "why-pop" }, blocker),
+    );
+  }
+
+  /** A skill's symbol in its slot, as the fight shows it; `key` is the key it is on. */
+  function skillFace(id: string, key?: number): HTMLElement {
+    const skill = index.skills.get(id);
+    return h(
+      "span",
+      { class: "slot-face", attrs: { "aria-hidden": "true" } },
+      skill && drawSymbol(skillSymbol(skill)),
+      key !== undefined && h("kbd", null, key),
     );
   }
 
@@ -349,6 +375,37 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
         class: "primary",
         run: () => options.onApply(build),
       }),
+    );
+  }
+
+  function renderTabs(): void {
+    const { left } = pointsSummary(content, build);
+    root.dataset.part = part;
+    replace(
+      tabs,
+      PARTS.map(({ id, name }) =>
+        h(
+          "button",
+          {
+            class: id === part ? "is-on" : "",
+            attrs: {
+              type: "button",
+              role: "tab",
+              "aria-selected": id === part ? "true" : "false",
+              "data-part": id,
+              "data-key": `part:${id}`,
+            },
+            on: {
+              click: () => {
+                part = id;
+                render();
+              },
+            },
+          },
+          name,
+          id === "skills" && left > 0 && h("b", { class: "tab-count" }, ` ${left}`),
+        ),
+      ),
     );
   }
 
@@ -580,6 +637,51 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
           : [];
       const base = skill.evolves === undefined ? undefined : index.skills.get(skill.evolves);
       const evolution = index.evolvedBy.get(skill.id);
+      const open = unfolded.has(skill.id);
+      const tag = (text: string, kind = ""): HTMLElement =>
+        h("span", { class: `tag ${kind}`.trim() }, text);
+      const tags = [
+        ...(skill.kind === "active" ? [] : [tag(skill.kind)]),
+        ...(base ? [tag(`evolves ${base.name}`, "evolves")] : []),
+        ...(evolution
+          ? [
+              tag(
+                `evolves into ${evolution.name}${evolution.job ? ` (${jobName(content, evolution.job)})` : ""}`,
+                "evolves",
+              ),
+            ]
+          : []),
+        ...skill.prerequisites.map((pre) =>
+          tag(
+            `needs ${skillName(content, pre.skill)} ${pre.level}`,
+            (levelOf.get(pre.skill) ?? 0) >= pre.level ? "met" : "unmet",
+          ),
+        ),
+      ];
+      const details = [
+        ...(facts.length > 0
+          ? [
+              h(
+                "p",
+                { class: "skill-facts" },
+                o.level === 0 && h("i", null, "At level 1: "),
+                facts.join(" "),
+              ),
+            ]
+          : []),
+        ...(next.length > 0
+          ? [h("p", { class: "skill-facts next" }, h("i", null, "Next level: "), next.join(" "))]
+          : []),
+        ...(base
+          ? [
+              h(
+                "p",
+                { class: "skill-facts" },
+                `Takes ${base.name}'s place in the loadout; ${base.name}'s levels keep counting.`,
+              ),
+            ]
+          : []),
+      ];
 
       return h(
         "div",
@@ -587,6 +689,13 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
           class: `skill-row kind-${skill.kind}${o.level > 0 ? " is-learned" : ""}`,
           attrs: { "data-skill": skill.id },
         },
+        skillFace(skill.id),
+        h(
+          "div",
+          { class: "skill-title" },
+          h("b", null, skill.name),
+          h("span", { class: "muted" }, innate ? " innate" : ` ${o.level} / ${o.maxLevel}`),
+        ),
         h(
           "div",
           { class: "skill-points" },
@@ -627,46 +736,31 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
         h(
           "div",
           { class: "skill-body" },
-          h(
-            "div",
-            { class: "skill-title" },
-            h("b", null, skill.name),
-            h("span", { class: "muted" }, innate ? " innate" : ` ${o.level} / ${o.maxLevel}`),
-            skill.kind !== "active" && h("span", { class: "tag" }, skill.kind),
-            base && h("span", { class: "tag evolves" }, `evolves ${base.name}`),
-            evolution &&
-              h(
-                "span",
-                { class: "tag evolves" },
-                `evolves into ${evolution.name}${evolution.job ? ` (${jobName(content, evolution.job)})` : ""}`,
-              ),
-            skill.prerequisites.map((pre) =>
-              h(
-                "span",
-                {
-                  class: `tag ${(levelOf.get(pre.skill) ?? 0) >= pre.level ? "met" : "unmet"}`,
-                },
-                `needs ${skillName(content, pre.skill)} ${pre.level}`,
-              ),
-            ),
-          ),
           h("p", { class: "skill-text" }, skill.description),
+          tags.length > 0 && h("p", { class: "skill-tags" }, tags),
           use && h("p", { class: "skill-rule" }, h("span", { class: "tag" }, "used"), use),
-          facts.length > 0 &&
+          details.length > 0 && [
             h(
-              "p",
-              { class: "skill-facts" },
-              o.level === 0 && h("i", null, "At level 1: "),
-              facts.join(" "),
+              "button",
+              {
+                class: "unfold",
+                attrs: {
+                  type: "button",
+                  "aria-expanded": open ? "true" : "false",
+                  "data-key": `unfold:${skill.id}`,
+                  "data-unfold": skill.id,
+                },
+                on: {
+                  click: () => {
+                    if (!unfolded.delete(skill.id)) unfolded.add(skill.id);
+                    render();
+                  },
+                },
+              },
+              open ? "Hide the numbers" : "Show the numbers",
             ),
-          next.length > 0 &&
-            h("p", { class: "skill-facts next" }, h("i", null, "Next level: "), next.join(" ")),
-          base &&
-            h(
-              "p",
-              { class: "skill-facts" },
-              `Takes ${base.name}'s place in the loadout; ${base.name}'s levels keep counting.`,
-            ),
+            open && details,
+          ],
         ),
       );
     };
@@ -728,13 +822,13 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
             ),
           ),
         ),
-      h(
-        "ul",
-        { class: "problems", attrs: { "data-legal": result.problems.length === 0 ? "yes" : "no" } },
-        result.problems.length > 0
-          ? result.problems.map((problem) => h("li", null, problem))
-          : h("li", { class: "ok" }, "This build is legal."),
-      ),
+      // Said only when something is wrong: a build made here is right.
+      result.problems.length > 0 &&
+        h(
+          "ul",
+          { class: "problems" },
+          result.problems.map((problem) => h("li", null, problem)),
+        ),
     ];
   }
 
@@ -780,7 +874,7 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
             title: tip(id),
             attrs: { "data-skill": id, "data-position": i + 1 },
           },
-          h("kbd", null, i + 1),
+          skillFace(id, i + 1),
           title(id),
           h(
             "span",
@@ -833,7 +927,7 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
                 title: tip(o.skill.id),
                 attrs: { "data-skill": o.skill.id },
               },
-              h("kbd", { class: "off" }, "–"),
+              skillFace(o.skill.id),
               title(o.skill.id),
               h(
                 "span",
@@ -1053,12 +1147,30 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
     );
   }
 
+  /** What this build does to the rest of the party, as it is edited (D28): why a build works. */
+  function combosBox(result: BuildResult): Child {
+    if (!result.spec || !options.partyWith) return null;
+    const panel = comboPanel(content, comboParty(content, options.partyWith(build)), {
+      compact: true,
+      about: "With this build as it is now, before you use it.",
+    });
+    const box = h(
+      "details",
+      { class: "editor-combos", attrs: { open: combosOpen } },
+      h("summary", null, `Combos in this party (${panel.dataset.combos})`),
+      panel,
+    );
+    box.addEventListener("toggle", () => (combosOpen = box.open));
+    return box;
+  }
+
   function renderOutcome(result: BuildResult): void {
     const companion = buildHolder(content, build) === "companion";
     replace(
       outcome,
       h("h3", null, "In a fight"),
       resultBox(result),
+      combosBox(result),
       h(
         "h3",
         null,
@@ -1067,13 +1179,6 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
           : `Loadout (${build.loadout.length} of ${content.rules.loadoutLimit})`,
       ),
       loadoutBox(result),
-      // What this build does to the rest of the party, as it is edited (D28).
-      result.spec &&
-        options.partyWith &&
-        comboPanel(content, comboParty(content, options.partyWith(build)), {
-          compact: true,
-          about: "With this build as it is now, before you use it.",
-        }),
       h("h3", null, "Equipment"),
       gearBox(),
     );
@@ -1100,6 +1205,7 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
     root.dataset.legal = result.problems.length === 0 ? "yes" : "no";
 
     renderTools();
+    renderTabs();
     renderBanner();
     renderCharacter();
     renderSkills(result);

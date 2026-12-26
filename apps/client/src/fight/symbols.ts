@@ -3,7 +3,7 @@
  * (a sweep, a rush, a bolt), read from the move itself: a new skill has its
  * symbol without anybody drawing one.
  */
-import type { MoveData } from "@dungeonsurge/content";
+import type { MoveData, Skill } from "@dungeonsurge/content";
 
 export type MoveSymbol =
   | "shield"
@@ -18,7 +18,8 @@ export type MoveSymbol =
   | "fall"
   | "thrust"
   | "mark"
-  | "dodge";
+  | "dodge"
+  | "always";
 
 /** An arc this many degrees wide is for a crowd. */
 const WIDE = 150;
@@ -43,6 +44,10 @@ export function symbolOf(move: MoveData): MoveSymbol {
       return "mark";
   }
 }
+
+/** The symbol of a skill in a tree or a list: its move's, or one for what is always at work. */
+export const skillSymbol = (skill: Pick<Skill, "move">): MoveSymbol =>
+  skill.move ? symbolOf(skill.move) : "always";
 
 /** Filled shapes with pointed ends, on a square of 48. */
 const DRAWINGS: Record<MoveSymbol, readonly string[]> = {
@@ -81,6 +86,10 @@ const DRAWINGS: Record<MoveSymbol, readonly string[]> = {
   dodge: [
     "M6 34C9 18 22 10 34 14L32 6L45 17L32 28L33.5 20C23 17 13 23 6 34Z",
     "M12 40C18 35 25 33 33 34C26 36 20 38 12 40Z",
+  ],
+  always: [
+    "M24 5C29 13 35 18 43 22L41 28C34 25 28 21 24 15C20 21 14 25 7 28L5 22C13 18 19 13 24 5Z",
+    "M24 23C28 29 33 33 40 36L38 41C32 39 27 36 24 32C21 36 16 39 10 41L8 36C15 33 20 29 24 23Z",
   ],
 };
 

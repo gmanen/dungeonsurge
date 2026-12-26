@@ -99,7 +99,8 @@
 }
 
 /* The light comes from above, over the whole window. */
-#app:has(> .setup-screen) {
+#app:has(> .setup-screen),
+body:has(.setup-screen) {
   background: #0d0908;
 }
 
@@ -116,10 +117,14 @@
   margin-left: auto;
 }
 
+.setup-screen .launch {
+  align-items: flex-end;
+}
+
 .setup-screen .seed {
   box-sizing: border-box;
-  width: 84px;
-  height: 32px;
+  width: 72px;
+  height: 26px;
   border-color: var(--line);
   border-radius: 2px;
   background: var(--panel-2);
@@ -223,8 +228,25 @@
   font-size: calc(15 * var(--u));
 }
 
-.setup-screen .kind-option input {
-  align-self: center;
+/* The lit board says what is chosen; the dot is still there for keys and readers. */
+.setup-screen :is(.kind-option, .encounter-card) > input {
+  position: absolute;
+  opacity: 0;
+}
+
+.setup-screen :is(.kind-option, .encounter-card):has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+}
+
+.setup-screen .kind-option {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+}
+
+.setup-screen .encounter-card {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 
 .setup-screen .setup-section {
@@ -294,10 +316,21 @@
     bottom: 10px;
     z-index: 5;
   }
+
+  /* What scrolls past under Start fades out there. */
+  .setup-screen::after {
+    content: "";
+    position: fixed;
+    z-index: 4;
+    inset: auto 0 0;
+    height: 84px;
+    background: linear-gradient(transparent, rgb(13 9 8 / 94%) 62%);
+    pointer-events: none;
+  }
 }
 
 @media (max-width: 700px) {
-  .setup-screen :is(.build.is-wide, .combo-groups) {
+  .setup-screen :is(.build.is-wide, .is-wide .build-parts, .combo-groups) {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -306,27 +339,525 @@
   }
 }
 
+/* --- somebody of the party ----------------------------------------------------- */
+
+.build {
+  display: grid;
+  gap: calc(6 * var(--u)) calc(20 * var(--u));
+}
+
+.build-identity {
+  display: flex;
+  align-items: flex-start;
+  gap: calc(14 * var(--u));
+}
+
+.setup-screen .card-face {
+  width: calc(76 * var(--u));
+  height: calc(76 * var(--u));
+  background: #2a1f19;
+}
+
+.setup-screen .is-wide .card-face {
+  width: calc(108 * var(--u));
+  height: calc(108 * var(--u));
+}
+
+.build-who {
+  flex: 1;
+  min-width: 0;
+}
+
+.skill-tray {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(6 * var(--u));
+}
+
+.skill-tray li {
+  width: calc(74 * var(--u));
+  font-size: calc(14 * var(--u));
+  line-height: 1.1;
+  text-align: center;
+}
+
+.skill-tray .slot-face {
+  width: calc(52 * var(--u));
+  height: calc(52 * var(--u));
+  margin-bottom: calc(3 * var(--u));
+}
+
+.setup-screen .slot-companion .card-face + .build-who {
+  min-height: calc(76 * var(--u));
+}
+
+.build-worn {
+  color: var(--muted);
+  font-size: calc(15 * var(--u));
+}
+
+.setup-screen :is(.build-numbers, .editor-combos) summary {
+  color: #c79a62;
+  cursor: pointer;
+  font-size: calc(15 * var(--u));
+  font-weight: 700;
+}
+
+.setup-screen :is(.build-numbers, .editor-combos) summary:hover {
+  color: var(--text);
+}
+
+/* The width of the column: face and words beside the skills, the numbers under both. */
+.setup-screen .build.is-wide {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.setup-screen .build.is-wide .skill-tray {
+  align-self: center;
+}
+
+/* Name, then words, both beside the face. */
+.setup-screen .build.is-wide .build-identity {
+  align-items: center;
+}
+
+.setup-screen .build.is-wide > :is(.build-pitch, .build-worn, .build-numbers) {
+  grid-column: 1 / -1;
+}
+
+.setup-screen .is-wide .build-parts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px 22px;
+}
+
+@media (max-width: 700px) {
+  .setup-screen :is(.build.is-wide, .is-wide .build-parts) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .setup-screen .skill-tray li {
+    width: calc((100vw - 74px) / 5);
+  }
+}
+
+/* --- tools for trying things out, not part of the game --------------------------- */
+
+.setup-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 14px;
+  max-width: calc(330 * var(--u));
+  color: #b09c80;
+  font-size: calc(15 * var(--u));
+}
+
+.setup-tools .tools-name {
+  flex-basis: 100%;
+  color: #8d7a62;
+  font: 600 calc(16 * var(--u)) / 1.1 var(--display);
+}
+
+.setup-screen .setup-tools button {
+  padding: 3px 0;
+  border: 0;
+  border-image: none;
+  color: inherit;
+  font-size: inherit;
+  text-decoration: underline;
+  text-decoration-color: #5d4a3a;
+  text-underline-offset: 3px;
+}
+
+.setup-screen .setup-tools button:hover {
+  color: var(--text);
+}
+
+.setup-tools label {
+  margin: 0;
+}
+
+.setup-tools .seed {
+  margin-left: -8px;
+}
+
 /* --- the build editor, over this screen ---------------------------------------- */
+
+.setup-screen .editor {
+  border: calc(16 * var(--u)) solid transparent;
+  border-radius: 0;
+  border-image: url("./ui/panel.svg") 30 fill / calc(20 * var(--u));
+  background: none;
+  box-shadow: none;
+}
+
+.setup-screen :is(.editor-head, .editor-banner, .tree-head, .editor-col) {
+  border-color: #3a2b21;
+}
+
+.setup-screen .editor-head {
+  padding: 0 0 calc(8 * var(--u));
+}
+
+.setup-screen .editor-name {
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: 600 calc(22 * var(--u)) / 1.2 var(--display);
+}
+
+.setup-screen .editor-banner {
+  padding: calc(5 * var(--u)) 0;
+  font-size: calc(15 * var(--u));
+}
+
+.setup-screen .editor-banner.is-refusal {
+  padding-left: calc(10 * var(--u));
+  border-left: 3px solid var(--bad);
+  background: #2c1712;
+}
+
+.editor-tabs {
+  display: none;
+}
+
+.setup-screen .level-input {
+  border-color: var(--line);
+  border-radius: 2px;
+  background: var(--panel-2);
+  color: var(--text);
+  font: 600 calc(20 * var(--u)) / 1.2 var(--display);
+}
+
+.setup-screen .meter {
+  border-radius: 0;
+  background: #120d0a;
+}
+
+/* The points as notches: filled ones are lit. */
+.setup-screen .pips {
+  gap: 4px;
+}
+
+.setup-screen .pip {
+  width: 9px;
+  height: 9px;
+  border: 1px solid #7a6048;
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+
+.setup-screen .pip.on {
+  border-color: #f3c98a;
+  background: var(--accent);
+}
 
 .setup-screen :is(.job-row, .skill-row, .gear-row:not(.is-open)) {
   border-color: #33261e;
 }
 
-.setup-screen .job-main .tag {
-  display: inline-block;
-  border-radius: 9px;
-  white-space: normal;
+.setup-screen .skill-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0 calc(14 * var(--u));
+  padding: calc(10 * var(--u)) 0;
+  border-bottom: 1px solid #33261e;
+}
+
+.setup-screen .skill-row .slot-face {
+  grid-row: span 2;
+  width: calc(58 * var(--u));
+  height: calc(58 * var(--u));
+}
+
+.setup-screen .skill-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-self: center;
+  gap: 0 8px;
+}
+
+.setup-screen .skill-title b {
+  font: 600 calc(21 * var(--u)) / 1.15 var(--display);
+}
+
+.setup-screen .skill-points {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.setup-screen .skill-body {
+  grid-column: 2 / -1;
+}
+
+.setup-screen :is(.skill-text, .skill-rule) {
+  font-size: calc(16 * var(--u));
+}
+
+.setup-screen .skill-text {
+  max-width: 68ch;
+}
+
+.setup-screen .skill-facts {
+  max-width: 72ch;
+  color: var(--muted);
+  font-size: calc(15 * var(--u));
 }
 
 .setup-screen .skill-facts.next {
-  color: #c9b48c;
+  color: #d9bd8c;
+}
+
+/* Not learned yet: there to be read, not lit. */
+.setup-screen .skill-row:not(.is-learned) :is(.slot-face .move-symbol) {
+  opacity: 0.4;
 }
 
 .setup-screen .skill-row:not(.is-learned) .skill-title b {
   color: #c3b396;
 }
 
-.setup-screen .loadout-row kbd {
-  border-color: #6b5442;
-  background: #17100d;
+.setup-screen .tag {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: var(--muted);
+  font-size: calc(14 * var(--u));
+  white-space: normal;
+}
+
+.setup-screen .skill-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 calc(14 * var(--u));
+}
+
+.setup-screen .tag.met {
+  color: var(--good);
+}
+
+.setup-screen .tag:is(.unmet, .evolves) {
+  color: #d39a5c;
+}
+
+.setup-screen .tag.role {
+  margin-left: 8px;
+  color: var(--companions);
+}
+
+.setup-screen .skill-rule .tag {
+  color: var(--companions);
+}
+
+.setup-screen .unfold {
+  padding: 2px 0;
+  border: 0;
+  border-image: none;
+  color: #c79a62;
+  font-size: calc(15 * var(--u));
+  font-weight: 700;
+}
+
+.setup-screen .unfold:hover {
+  color: var(--text);
+}
+
+.setup-screen :is(.why, .why-pop, .job-row button, .loadout-row button, .gear-line button) {
+  font-size: calc(14.5 * var(--u));
+}
+
+.setup-screen .why-pop {
+  border-color: #7a3a34;
+  border-radius: 0;
+  background: #2c1712;
+}
+
+.setup-screen :is(.stat-grid, .facts, .job-points li, .gear-line, .loadout-row, .points) {
+  font-size: calc(16 * var(--u));
+}
+
+.setup-screen :is(.stat b, .gear-slot) {
+  font-size: calc(14 * var(--u));
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+.setup-screen .pill {
+  border: 0;
+  border-left: 2px solid #8a6238;
+  border-radius: 0;
+  font-size: calc(15 * var(--u));
+}
+
+.setup-screen .loadout-row {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0 calc(14 * var(--u));
+  padding: calc(5 * var(--u)) 0;
+}
+
+.setup-screen .loadout-row .slot-face {
+  width: calc(50 * var(--u));
+  height: calc(50 * var(--u));
+}
+
+.setup-screen .loadout-name .small {
+  display: block;
+}
+
+.setup-screen .loadout-row:not(.is-equipped) .move-symbol {
+  opacity: 0.4;
+}
+
+.setup-screen .gear-line {
+  display: grid;
+  grid-template-columns: calc(80 * var(--u)) minmax(0, 1fr) auto auto;
+}
+
+.setup-screen .picker {
+  border: 0;
+  border-left: 3px solid var(--accent);
+  border-radius: 0;
+}
+
+.setup-screen :is(.skill-row, .loadout-row) kbd {
+  bottom: calc(-3 * var(--u));
+  left: calc(-5 * var(--u));
+  min-width: calc(17 * var(--u));
+  padding: 0 calc(4 * var(--u)) calc(1 * var(--u));
+  font-size: calc(13 * var(--u));
+}
+
+.setup-screen button.step {
+  padding: 0 0 calc(5 * var(--u));
+  line-height: 0.8;
+}
+
+.setup-screen .editor-combos {
+  margin-top: 12px;
+}
+
+.setup-screen .editor .combo-panel {
+  margin-top: 6px;
+}
+
+/* The line that unfolds it already says so. */
+.editor-combos .combo-title {
+  display: none;
+}
+
+/* Too narrow for three parts: one at a time, and what ends the editing under the thumb. */
+@media (max-width: 960px) {
+  .setup-screen .editor-overlay {
+    padding: 0;
+  }
+
+  .editor-tabs {
+    display: flex;
+    flex: none;
+    gap: 4px;
+    padding-top: 6px;
+  }
+
+  .setup-screen .editor-tabs button {
+    flex: 1 1 auto;
+    font: 600 calc(20 * var(--u)) / 1.2 var(--display);
+  }
+
+  .setup-screen .editor-tabs button.is-on {
+    border-image-source: url("./ui/button-on.svg");
+    color: var(--accent);
+  }
+
+  .editor-tabs .tab-count {
+    color: var(--good);
+  }
+
+  .setup-screen .editor-banner:not(.is-refusal) {
+    display: none;
+  }
+
+  .setup-screen .editor-columns {
+    display: block;
+    overflow-y: auto;
+    scrollbar-color: var(--line) transparent;
+  }
+
+  .setup-screen .editor-col {
+    display: none;
+    padding: 10px 2px 18px;
+    border: 0;
+  }
+
+  .editor[data-part="character"] .editor-character,
+  .editor[data-part="skills"] .editor-skills,
+  .editor[data-part="outcome"] .editor-outcome {
+    display: block;
+  }
+
+  /* A finger is wider than a pointer. */
+  .setup-screen button.step {
+    width: 36px;
+    height: 34px;
+  }
+}
+
+@media (max-height: 480px), (max-width: 700px) {
+  .setup-screen .editor-head h2 {
+    display: none;
+  }
+}
+
+@media (max-width: 700px) {
+  .setup-screen .editor-head {
+    border: 0;
+    padding: 0;
+  }
+
+  .setup-screen .editor-name {
+    flex: 1 1 100%;
+    width: auto;
+  }
+
+  .setup-screen .editor-tools {
+    display: contents;
+  }
+
+  .setup-screen .editor-tools select {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .editor-spacer {
+    display: none;
+  }
+
+  .setup-screen .editor-head [data-edit="cancel"] {
+    margin-left: auto;
+  }
+
+  .setup-screen .skill-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .setup-screen .skill-points {
+    grid-column: 2;
+  }
+
+  .setup-screen .skill-row .slot-face {
+    grid-row: span 3;
+  }
+
+  .setup-screen .gear-line {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .setup-screen .gear-slot {
+    grid-column: 1 / -1;
+    margin-bottom: -6px;
+  }
 }
