@@ -447,17 +447,20 @@ EYES["impish"] = {
 # Warm and wide awake, a little tired below: a high round arch and a soft double line under it. Cornflower that pales.
 EYES["caring"] = {
     "deep": True,
-    "size": 0.0252,
-    "tall": 1.10,
-    "lid": [(-238, 0), (-192, 56), (-106, 94), (4, 106), (118, 98), (208, 66), (264, 16)],
-    "foot": [(250, -10), (220, -58), (158, -110), (62, -136), (-50, -136), (-136, -102), (-198, -42)],
-    "heavy": 72,
-    "iris": (0, 16, 162, 164),
-    "second": "#9cc6ee",
-    "fold": ([(-156, 158), (-42, 200), (96, 206), (236, 158)], [1, 9, 10, 1]),
-    "brow": ([(-230, 226), (-98, 268), (92, 278), (296, 220)], [19, 33, 26, 3]),
-    "points": [(1.0, (64, 10), 42), (0.86, (62, 52), 32)],
-    "shut": ([(-244, -4), (-118, -62), (42, -80), (190, -58), (286, -8)], [5, 20, 30, 26, 4]),
+    "neat": True,
+    "size": 0.0250,
+    "tall": 1.04,
+    "lid": [(-236, -4), (-190, 50), (-104, 88), (4, 96), (122, 80), (218, 34), (286, -34)],
+    "foot": [(268, -54), (226, -88), (158, -118), (60, -134), (-50, -130), (-136, -98), (-196, -44)],
+    "heavy": 66,
+    "iris": (2, 8, 164, 174),
+    "second": "#a9d2f2",
+    "ramp": [(0, "#26345e"), (0.22, "#34508c"), (0.42, "#5179b8"), (0.60, "#7ea6d8"), (0.80, "#a4c8ee"), (1, "#c6e0fa")],
+    "fold": ([(-150, 144), (-40, 178), (100, 172), (252, 94)], [1, 9, 10, 1]),
+    "under": ([(-120, -178), (10, -196), (132, -176)], [1, 6, 1]),
+    "brow": ([(-230, 262), (-96, 296), (94, 282), (296, 196)], [20, 40, 32, 3]),
+    "points": [(1.0, (62, -18), 40), (0.88, (62, 34), 30)],
+    "shut": ([(-244, 6), (-118, -58), (42, -80), (190, -66), (286, -30)], [5, 20, 30, 26, 4]),
 }
 # He has seen it before and it is all right: heavy soft lids, wide irises that hardly move. Dark brown, honey below.
 EYES["patient"] = {
@@ -571,7 +574,7 @@ FACES = {
     "rhosyn": dict(x=0.0388, y=0.0925, eyes="keen", mouth="still", deep=dict(), pleased=dict(mouth="soft", smile=0.0038, wide=1.25, deep=dict(lid=10, rise=64, pupil=1.12, glint=1.4)), nose="drawn", brows=(40, 0, -6), smirk=0.0016, wide=1.25, blush=0.0),
     "thessaly": dict(x=0.0385, y=0.0945, eyes="sleepy", mouth="still", nose="drawn", brows=(34, 26, -6), smirk=0.0022, blush=0.1),
     "corvin": dict(x=0.0375, y=0.0945, eyes="storm", mouth="still", deep=dict(), nose="strong", brows=(0, 26, -4), smirk=0.0040, wide=1.45, blush=0.0, lines="worn"),
-    "maren": dict(x=0.0385, y=0.0935, eyes="caring", mouth="calm", deep=dict(rise=14), smile=0.0026, wide=1.25, nose="drawn", brows=(4, 10, 6), blush=0.20),
+    "maren": dict(x=0.0418, y=0.0905, eyes="caring", mouth="soft", deep=dict(), smile=0.0034, wide=1.36, nose="drawn", brows=(-6, 14, 10), blush=0.30),
     # eye: centre x, height above the chin, width, opening above and below its middle, tilt of the outer corner
     "calm": dict(x=0.0385, y=0.0945, w=0.0375, up=0.0142, low=0.0125, tilt=0.0014, iris=0.0132, lash=0.0036, brow=(0.1235, 0.0030, 0.0032), mouth="calm"),
     "bright": dict(x=0.0390, y=0.0940, w=0.0400, up=0.0172, low=0.0140, tilt=0.0004, iris=0.0148, lash=0.0042, brow=(0.1290, 0.0010, 0.0024), mouth="smile", blush=0.32),
