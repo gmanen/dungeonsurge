@@ -40,20 +40,25 @@ def _wide(y):
 
 
 hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.172, 0.172, 0.168, 0.156, 0.138, 0.118, 0.112, 0.07, 0.035, 0.026])
-EAR = np.array([0.0815, CHIN + 0.0850, -0.0090])
+EAR = np.array([0.0785, CHIN + 0.0890, -0.0100])
 ROWS = [0, 0.0007, 0.0018, 0.0034, 0.0056, 0.0084, 0.0116, 0.0145]  # of the chin
 surface, _build, bare = planes.wearer(planes.rugged, _wide, LEG, UP, hairline)
 
 
+SMALL = 0.945  # his head, beside the shoulders he has
+
+
 def build(p, worn=False):
-    """A man's neck: as wide as his jaw, and it runs out into the shoulders."""
+    """A man's neck: as wide as his jaw, and it runs out into the shoulders. The head is a little smaller."""
     q = _build(p, worn)
+    foot = np.array([0, 1.440 + UP, -0.010])
     if not worn:
         y = q[..., 1] - UP
         k = smooth(1.33, 1.38, y) * smooth(1.470, 1.445, y)
-        q[..., 0] *= 1 + 0.26 * k
+        q[..., 0] *= 1 + 0.17 * k
         q[..., 2] = -0.018 + (q[..., 2] + 0.018) * (1 + 0.12 * k)
-    return q
+    k = smooth(1.425, 1.462, q[..., 1] - UP)[..., None]
+    return q + (foot + [0, 0.009, 0] + (q - foot) * SMALL - q) * k
 
 
 def only(s, mark):
@@ -322,38 +327,44 @@ def hair():
     """Cropped at the nape and round the ears; over it a shock of broad locks that nobody has combed: from a parting over his left
     brow it goes up and falls to his right, ends out."""
     h = Locks("hair:brakk", planes.rugged(), 9, base=192)
-    ground = h.picture(60, 60, base=140)
+    ground = h.picture(60, 60, base=160)
     aa, k = np.meshgrid(np.linspace(-180, 180, 49), np.linspace(0, 1, 11))
     edge = np.interp(np.abs(aa), [0, 50, 66, 80, 96, 112, 136, 180], [32, 30, 26, 21, 19, 11, 6.5, 5.0])
     h.part.grid(h.skin(aa, 41.6 * (1 - k) + edge * k, 1.5 - 1.1 * (k > 0.99))[0], ground, "head", away=(0, CHIN + 0.12, 0.0))
     h._light(h.part.chunks[-1])
     put = lambda path, w, lines=1, light=None, dark=0.8, s=1, **o: h.lock(path, w, h.painted(w, lines, light, dark), s, **o)
-    # The nape and behind the ears: short points, close to the head.
+    # Cropped, and darker: the nape, behind the ears, and a short broad point before each.
+    h.base = 168
     for m in (-1, 1):
-        for a, end, w in ((172, 3.6, 3.0), (148, 4.6, 3.0), (126, 7.0, 2.8)):
+        for a, top, end, w in ((174, 24, 3.6, 2.6), (156, 24, 4.4, 2.6), (138, 25, 6.0, 2.6), (120, 26, 9.6, 2.5), (108, 28, 19.6, 2.2)):
             u = h.rng.uniform(-0.8, 0.8)
-            put([(a, 30, 1.6), (a, 22, 2.6), (a - 2, 13, 2.2), (a - 5, end + u, 2.0)], w, 1, None, 0.6, m, whorl=False, root=0.9)
-        # Before the ear a short broad point.
-        put([(66, 32, 2.0), (73, 26, 2.6), (77, 19, 1.9), (76, 12.4, 1.2)], 2.0, 1, None, 0.0, m, whorl=False, root=0.8)
-    # Over them the shock: broad locks from the whorl, each end turned out, none as long as the next.
-    for a, end, off, w, light in ((-160, 14.5, 6.6, 4.4, 0), (166, 11.5, 6.2, 4.2, 0), (-128, 17.0, 7.4, 4.4, 1), (134, 15.5, 7.6, 4.6, 1), (-98, 20.5, 7.4, 4.0, 0), (102, 18.0, 7.8, 4.2, 0), (-74, 19.0, 6.6, 3.0, 1), (76, 21.0, 6.6, 3.2, 1)):
-        put([(a * 0.94, 41, 1.8), (a * 0.98, 35, 5.2), (a, (35 + end) / 2 + 1, 6.0), (a * 0.96, end, off)], w, 2, (0.40, 0.05) if light else None, belly=0.5)
-    # The fringe.
+            put([(a, top, 1.4), (a, (top + end) / 2 + 3, 1.9), (a - 3, (top + end) / 2 - 2, 1.8), (a - 7, end + u, 1.7)], w, 1, None, 0.5, m, whorl=False, root=0.9)
+        put([(64, 31, 1.6), (69, 26, 2.2), (71.5, 19, 1.7), (72, 12.6, 1.1)], 1.8, 1, None, 0.0, m, whorl=False, root=0.8)
+        put([(86, 32, 1.6), (90, 29.5, 2.2), (92, 26.6, 1.8)], 2.2, 1, None, 0.0, m, whorl=False, root=0.9, rows=9)
+    # Over it the shock: broad locks from the whorl that stand off the head, every end turned out.
+    h.base = 199
+    for a, end, off, w, light in ((-166, 20.5, 7.8, 4.4, 0), (160, 21.5, 8.0, 4.4, 0), (-178, 14.5, 6.2, 4.0, 1), (146, 16.5, 6.6, 3.2, 0), (-146, 17.0, 6.4, 3.0, 0), (-130, 22.5, 8.8, 4.6, 1), (132, 20.5, 8.4, 4.8, 1), (-98, 24.0, 8.8, 4.2, 0), (100, 23.0, 9.0, 4.4, 1), (-72, 22.5, 7.0, 2.8, 0), (74, 24.0, 7.2, 3.0, 0)):
+        put([(a * 0.94, 41, 2.4), (a * 0.98, 37, 5.6), (a * 1.01, (36 + end) / 2 + 1.5, 6.4), (a * 0.95, end, off)], w, 2, (0.42, 0.05) if light else None, belly=0.5, tip=1.25)
+    # The fringe: up from the parting over his left brow, then down; to his right it is long, to his left short.
     for path, w, lines, light in [
-        ([(11, 41, 2.0), (14.0, 36, 5.2), (16.0, 30, 6.2), (16.6, 24, 5.4), (15.4, 18.6, 4.6)], 2.5, 1, None),
-        ([(7, 41, 2.0), (9.5, 37, 5.4), (12.4, 31, 6.6), (13.8, 26, 5.8), (12.6, 21.8, 4.8)], 2.7, 2, (0.50, 0.05)),
-        ([(-10, 41, 2.0), (-13.4, 36, 5.2), (-15.8, 30, 6.2), (-17.0, 24, 5.6), (-17.0, 17.6, 4.8)], 2.7, 1, None),
-        ([(-5, 41, 2.0), (-8.0, 37, 5.6), (-11.4, 31, 6.8), (-14.0, 25.4, 6.0), (-14.8, 20.2, 4.8)], 3.0, 2, (0.50, 0.05)),
-        ([(1, 41, 2.0), (-1.6, 37.4, 5.8), (-5.4, 31.6, 7.0), (-8.6, 26.4, 6.0), (-10.2, 21.6, 4.6)], 3.2, 2, None),
-        ([(5, 41, 2.0), (4.0, 37.6, 6.0), (1.2, 32.0, 7.2), (-2.4, 27.0, 6.2), (-5.0, 22.6, 4.6)], 3.0, 2, (0.50, 0.05)),
-        ([(6, 41, 2.0), (6.4, 37.6, 5.8), (5.8, 32.0, 6.6), (4.2, 27.6, 5.4), (1.6, 24.4, 4.0)], 1.9, 1, None),
+        ([(9, 41, 2.4), (13.6, 37, 6.2), (16.8, 31, 7.2), (18.0, 25, 6.0), (16.8, 19.6, 4.8)], 2.6, 1, None),
+        ([(6, 41, 2.4), (9.6, 38, 6.6), (12.6, 32.6, 7.8), (13.6, 27.6, 6.6), (11.8, 23.6, 5.0)], 2.8, 2, (0.50, 0.05)),
+        ([(-10, 41, 2.4), (-14.0, 36.6, 6.0), (-17.0, 30.6, 7.0), (-18.0, 24.6, 6.2), (-17.6, 18.0, 5.0)], 2.8, 1, None),
+        ([(-5, 41, 2.4), (-8.6, 37.6, 6.6), (-12.4, 31.6, 7.8), (-14.6, 26, 6.6), (-15.2, 20.6, 5.0)], 3.1, 2, (0.50, 0.05)),
+        ([(1, 41, 2.4), (-1.8, 38.2, 7.0), (-5.8, 32.6, 8.2), (-9.0, 27.2, 6.8), (-11.0, 21.4, 4.8)], 3.3, 2, None),
+        ([(5, 41, 2.4), (3.8, 38.6, 7.2), (0.6, 33.2, 8.4), (-3.2, 28.0, 7.0), (-6.4, 23.0, 4.8)], 3.0, 2, (0.50, 0.05)),
+        ([(6, 41, 2.4), (6.6, 38.4, 6.8), (5.4, 33.2, 7.8), (3.0, 28.8, 6.2), (0.2, 25.4, 4.2)], 1.7, 1, None),
     ]:
-        put(path, w, lines, light, front=True)
-    # What stands up behind the parting.
-    h.skins = [h.painted(3, 2, None, 0.8), h.painted(3, 1, (0.40, 0.05), 0.8)]
+        put(path, w, lines, light, front=True, tip=1.2)
+    # What stands up: broad blades from the whorl, forward over the parting and back, each its own way.
+    h.skins = [h.painted(3, 2, None, 0.8), h.painted(3, 1, (0.36, 0.05), 0.8)]
     top = CHIN + 42 * U
-    for i, (x, z, dx, dz, rise, w) in enumerate(((0.030, -0.030, 0.030, -0.020, 0.036, 0.022), (0.012, -0.044, -0.004, -0.040, 0.040, 0.024), (-0.022, -0.034, -0.040, -0.016, 0.038, 0.023), (0.012, -0.006, -0.036, 0.012, 0.034, 0.022))):
-        a0 = np.array([x, top - 0.010, z])
+    for x, z, dx, dz, w, i in ((0.016, 0.016, -0.030, -0.075, 0.034, 0), (-0.022, 0.012, 0.030, -0.070, 0.034, 1), (0.0, -0.030, 0.012, 0.075, 0.034, 0)):
+        a0, d = np.array([x, top - 0.004, z]), np.array([dx, 0, dz])
+        h.blade([a0, a0 + d * 0.33 + [0, 0.010, 0], a0 + d * 0.66 + [0, 0.008, 0], a0 + d + [0, -0.010, 0]], w, raw=True, up=[0, 1.0, 0], skin=i, root=0.8, belly=0.45, tip=0.1, thick=0.35, cup=0.25, fine=1.5, n=12, sides=8)
+    for i, (x, z, dx, dz, rise, w) in enumerate(((0.034, 0.030, 0.044, 0.018, 0.026, 0.024), (0.018, 0.040, -0.030, 0.050, 0.030, 0.026), (-0.030, 0.024, -0.052, 0.022, 0.028, 0.026), (0.040, -0.026, 0.050, -0.022, 0.030, 0.026), (0.004, -0.004, 0.012, 0.030, 0.042, 0.026), (-0.034, -0.030, -0.050, -0.028, 0.032, 0.026), (0.006, -0.050, 0.010, -0.058, 0.034, 0.028), (0.010, -0.026, -0.020, -0.026, 0.044, 0.026))):
+        a0 = np.array([x, top - 0.012 - 2.2 * (x * x + z * z), z])
         d = np.array([dx, 0, dz])
-        h.blade([a0, a0 + d * 0.25 + [0, rise * 0.62, 0], a0 + d * 0.75 + [0, rise, 0], a0 + d * 1.35 + [0, rise * 1.05, 0]], w, raw=True, up=[-d[0] * 6, 1.0, -d[2] * 6], skin=i % 2, root=0.7, belly=0.35, tip=0.03, thick=0.5, cup=0.25, fine=1.5, n=12, sides=8)
+        out = unit(np.array([dx, 0.0, dz]))
+        h.blade([a0 - d * 0.5, a0 + d * 0.15 + [0, rise * 0.55, 0], a0 + d * 0.65 + [0, rise, 0], a0 + d * 1.25 + [0, rise * 1.02, 0]], w, raw=True, up=[-out[0] * 0.5, 1.0, -out[2] * 0.5], skin=i % 2, root=0.75, belly=0.38, tip=0.03, thick=0.5, cup=0.25, fine=1.5, n=12, sides=8)
     return h
