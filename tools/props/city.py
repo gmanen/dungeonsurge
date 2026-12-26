@@ -17,7 +17,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from shapes import Piece, linear, noise, rope, unit  # noqa: E402
 from seen import seen  # noqa: E402
-from town import COPPER, GREENS, PALE, RED, RUST, SLATE, STEPS, boxed, courses, cuts, flat, hewn, lathe, leaves, log, main, pick, rampart, right_way  # noqa: E402
+from town import COPPER, GREENS, PALE, RED, RUST, SLATE, STEPS, TIMBER, boxed, courses, cuts, flat, hewn, lathe, leaves, log, main, pick, rampart, ridge_caps, right_way, roof  # noqa: E402
 
 # Bluer than it should look: the gold of the sun takes that out of it, and what is left is a pale grey.
 ROCK = ["#c3c7ee", "#cfd2f5", "#b7bbe6", "#d8d9f6", "#c4c6ea"]
@@ -335,6 +335,11 @@ def cliff_gate(seed=100):
         out += arch(s * 6.1, 1.6, 0.05, 1.5, 3.9, seed + 30 + s, "#5b5268", 0.3) + statue(s * 6.1, 1.9, 0.45, 2.9, seed + 32 + s)
         # The columns: the two at the door stand forward and are thicker.
         out += column(s * 4.35, 3.5, H, 0.88, seed + 40 + s)
+        # A bowl of fire on it, over everybody's head.
+        x, y, z = s * 4.35, 3.7, 5.05
+        out.append(lathe([(0, -0.22), (0.16, -0.2), (0.44, 0.02), (0.56, 0.3), (0.48, 0.3), (0.3, 0.16), (0, 0.12)], BRONZE[1], "iron", seed + 48 + s, 14, 0.02).put((x, y, z)))
+        out.append(lathe([(0.42, 0.26), (0.24, 0.42), (0.1, 0.62), (0, 0.72)], "#ffa040", "glow", seed + 49 + s, 9, 0.06).put((x, y, z)))
+        out += [log((x + t * 0.3, y - 0.95, z - 0.62), (x + t * 0.22, y + 0.05, z), 0.1, 0.1, BRONZE[0], seed + 50 + s + t, "iron", rough=0.006) for t in (-1, 1)]
         out += column(s * 7.7, 2.9, H, 0.72, seed + 44 + s) + column(s * 11.0, 2.9, H, 0.72, seed + 46 + s)
         # What lies on the outer ones, and its flat roof.
         a, b = sorted((s * 5.6, s * W))
@@ -491,30 +496,49 @@ def toll_bar(seed=2800):
     return out
 
 
+def far_house(w, d, e, t, seed):
+    """One of them: a finished house from further off. Broader slates, a few timbers, windows on the side one sees."""
+    r = np.random.default_rng(seed)
+    tiles = [RED, RUST, SLATE, RED, RUST, COPPER][int(r.integers(6))]
+    plaster = ["#f1e3c6", "#ead9bf", "#efdcb8"][int(r.integers(3))]
+    X, Z, over = w / 2, d / 2, 0.4
+    slope = (t - e) / Z
+    out = [flat([(-X, 0, Z), (X, 0, Z), (X, e, Z), (-X, e, Z)], plaster, "plaster", 4, 3, 0, seed, (0, 0, 1), 0.1)]
+    out += boxed((w + 0.14, 0.7, 0.12), pick(r, PALE), (0, 0.35, Z), "stone")
+    for y in (e - 0.12, e * 0.5):
+        out += boxed((w + 0.14, 0.2, 0.12), pick(r, TIMBER), (0, y, Z), "wood")
+    for x in (-X, -X * 0.34, X * 0.34, X):
+        out += boxed((0.19, e, 0.14), pick(r, TIMBER), (x, e / 2, Z), "wood")
+    for x in (-X * 0.67, 0, X * 0.67):
+        glows = r.random() < 0.3
+        out += boxed((0.72, 0.9, 0.1), TIMBER[1], (x, e * 0.76, Z + 0.02), "wood")
+        out += boxed((0.5, 0.68, 0.1), "#ffce7a" if glows else "#5a6788", (x, e * 0.76, Z + 0.04), "glow" if glows else "plain")
+    for s in (-1, 1):
+        out.append(flat([(s * X, 0, -Z), (s * X, 0, Z), (s * X, e, Z), (s * X, e, -Z)], plaster, "plaster", 2, 3, 0, seed, (s, 0, 0), 0.1))
+        out.append(flat([(s * X, e, -Z), (s * X, e, Z), (s * X, t, 0.01), (s * X, t, -0.01)], plaster, "plaster", facing=(s, 0, 0)))
+        out += boxed((0.12, 0.2, d), TIMBER[0], (s * X, e - 0.1, 0), "wood") + boxed((0.12, t, 0.18), TIMBER[1], (s * X, t / 2, 0), "wood")
+        out += roof(-X - over, X + over, (s * (Z + over), e - over * slope), (0, t + 0.06), tiles, seed + s, 0.14, 0.86, 0.95)
+        for q in (-1, 1):
+            out.append(log((q * (X + over), e - over * slope - 0.05, s * (Z + over)), (q * (X + over), t, 0), 0.17, 0.1, TIMBER[2], seed + s + q))
+    out += ridge_caps(-X - over, X + over, t + 0.08, 0, tiles[:3], seed, 0.14)
+    x, z = X * r.choice([-0.5, 0.5]), -0.45
+    return out + boxed((0.75, 2.1, 0.75), pick(r, ["#b08476", "#a37a6c", "#a88172"]), (x, t, z), "stone") + boxed((0.95, 0.2, 0.95), PALE[0], (x, t + 1.1, z), "stone")
+
+
 def far_roofs(seed):
-    """Streets where nobody of the party ever goes, 24 by 18: a wall and a roof each, no more."""
+    """Streets where nobody of the party ever goes, 24 by 18."""
     r = np.random.default_rng(seed)
     out = []
     for z in (-6.3, 0, 6.3):
         x = -12 + r.uniform(0, 1.5)
         while x < 9:
-            w, d, e = r.uniform(4.6, 7.2), r.uniform(4.2, 5.2), r.uniform(3.0, 5.4)
-            t, g = e + r.uniform(2.0, 2.8), 0.4
-            m, q = x + w / 2, z + r.uniform(-0.5, 0.5)
-            a = r.uniform(-0.12, 0.12)
-            tiles = [RED, RUST, COPPER, RED, SLATE][int(r.integers(5))]
-            wall = ["#f1e3c6", "#ead9bf", "#efdcb8"][int(r.integers(3))]
-            one = [flat([(-w / 2, 0, d / 2), (w / 2, 0, d / 2), (w / 2, e, d / 2), (-w / 2, e, d / 2)], wall, "plaster", facing=(0, 0, 1))]
-            for s in (-1, 1):
-                X = s * w / 2
-                one.append(flat([(X, 0, -d / 2), (X, 0, d / 2), (X, e, d / 2), (X, e, -d / 2)], wall, "plaster", facing=(s, 0, 0)))
-                one.append(flat([(X, e, -d / 2), (X, e, d / 2), (X, t, 0.01), (X, t, -0.01)], wall, "plaster", facing=(s, 0, 0)))
-                one.append(flat([(-w / 2 - g, e - 0.3, s * (d / 2 + g)), (w / 2 + g, e - 0.3, s * (d / 2 + g)), (w / 2 + g, t, 0), (-w / 2 - g, t, 0)], pick(r, tiles), "tile", 3, 2, 0.05, seed, (0, 1, s)))
-            for k in range(2):
-                one.append(flat([(-w * 0.25 + k * w * 0.5 + u, v, d / 2 + 0.02) for u, v in ((-0.35, e * 0.45), (0.35, e * 0.45), (0.35, e * 0.75), (-0.35, e * 0.75))], "#6b6480", "plain", facing=(0, 0, 1)))
-            one += boxed((0.7, 1.8, 0.7), "#a88172", (w * 0.25, t - 0.2, -0.4), "stone")
-            out += [k.put((m, 0, q), (0, a, 0)) for k in one]
+            w, d, e = r.uniform(4.6, 7.2), r.uniform(4.2, 5.2), r.uniform(3.4, 5.0)
+            one = far_house(w, d, e, e + r.uniform(2.1, 2.9), seed + 10 * len(out))
+            at, turned = (x + w / 2, 0, z + r.uniform(-0.5, 0.5)), (0, r.uniform(-0.12, 0.12), 0)
+            out += [k.put(at, turned) for k in one]
             x += w + r.uniform(0.9, 2.2)
+            if r.random() < 0.4:
+                out.append(leaves((x - 0.8, 1.3, z + 1.6), 1.3, 40, GREENS, seed + len(out)))
     return out
 
 
@@ -538,4 +562,4 @@ THINGS = {
 
 if __name__ == "__main__":
     # The mountain is higher than a house: steps twice as coarse, or its numbers do not fit.
-    main(THINGS, "city", STEPS * ([0.5] * 3 + [1] * 8), seen)
+    main(THINGS, "city", STEPS * ([0.5] * 3 + [1] * 8), lambda name, q: seen(name, q, 12 if name.startswith("far") else None))

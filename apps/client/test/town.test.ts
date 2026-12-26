@@ -1,6 +1,9 @@
+import { readFileSync } from "node:fs";
+import { inflateSync } from "node:zlib";
 import { loadCity } from "@dungeonsurge/content";
 import { describe, expect, it } from "vitest";
-import { sceneToTown, townToScene } from "../src/scene/town.ts";
+import { packedIn, readWorn } from "../src/scene/models/worn.ts";
+import { sceneToTown, shinesOf, townToScene } from "../src/scene/town.ts";
 import {
   Bone,
   BufferGeometry,
@@ -465,5 +468,36 @@ describe("somebody who only stands there", () => {
     const { root } = figure();
     root.visible = false;
     expect(() => standStill(root)).toThrow();
+  });
+});
+
+describe("the city in the evening", () => {
+  const models = (file: string) => {
+    const read = readFileSync(new URL(`../public/props/${file}.glb`, import.meta.url));
+    const bytes = inflateSync(
+      packedIn(
+        read.buffer.slice(read.byteOffset, read.byteOffset + read.byteLength) as ArrayBuffer,
+      ),
+    );
+    return readWorn(
+      bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length) as ArrayBuffer,
+    );
+  };
+  const streets = models("streets");
+  it("every stall has a lamp", () => {
+    for (const { id } of loadCity().stalls) {
+      const lamps = shinesOf(streets.get(id)!).filter(({ way }) => !way);
+      expect(lamps.length, id).toBeGreaterThan(0);
+    }
+  });
+  it("two fires burn at the dungeon's door, one on either side", () => {
+    const fires = shinesOf(models("city").get("cliff")!).filter(({ way }) => !way);
+    expect(fires.some(({ at }) => Math.abs(at.x + 4.35) < 0.6)).toBe(true);
+    expect(fires.some(({ at }) => Math.abs(at.x - 4.35) < 0.6)).toBe(true);
+  });
+  it("the inn's windows light what lies before them", () => {
+    const windows = shinesOf(streets.get("inn")!).filter(({ way }) => way);
+    expect(windows.length).toBeGreaterThan(0);
+    expect(windows.some(({ way }) => way!.z > 0.9)).toBe(true);
   });
 });
