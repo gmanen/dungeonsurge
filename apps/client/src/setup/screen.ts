@@ -62,6 +62,8 @@ export interface SetupScreenOptions {
   notes: string[];
   onChange(model: SetupModel): void;
   onStart(model: SetupModel): void;
+  /** Begins the story with somebody new, at the guild's desk. */
+  onNewStory(): void;
   /** Opens the city, for the party chosen here. */
   onCity(): void;
   /** Opens the character test. */
@@ -679,23 +681,37 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
     h(
       "nav",
       { class: "setup-places" },
-      ...([["city", "Visit the city", "Walk about the city", options.onCity]] as const).map(
-        ([id, text, title, open]) =>
-          h(
-            "button",
-            {
-              title: `${title}, with this party, and into the dungeon`,
-              attrs: { type: "button", id },
-              on: {
-                click: (e) => {
-                  // It takes a moment to come: once is enough.
-                  (e.currentTarget as HTMLButtonElement).disabled = true;
-                  open();
-                },
+      ...(
+        [
+          [
+            "new-story",
+            "New adventurer",
+            "Sign up at the adventurers' guild with somebody new",
+            options.onNewStory,
+          ],
+          [
+            "city",
+            "Visit the city",
+            "Walk about the city, with this party, and into the dungeon",
+            options.onCity,
+          ],
+        ] as const
+      ).map(([id, text, title, open]) =>
+        h(
+          "button",
+          {
+            title,
+            attrs: { type: "button", id },
+            on: {
+              click: (e) => {
+                // It takes a moment to come: once is enough.
+                (e.currentTarget as HTMLButtonElement).disabled = true;
+                open();
               },
             },
-            text,
-          ),
+          },
+          text,
+        ),
       ),
     ),
   );

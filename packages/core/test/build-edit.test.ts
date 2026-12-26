@@ -325,6 +325,9 @@ describe("skill points", () => {
     // By default the options cover the jobs held, the job's innate signature included.
     expect(skillOptions(content, tess).map((o) => o.skill.id)).toEqual([
       "first-aid",
+      "shoulder-barge",
+      "stone-throw",
+      "sand-in-the-eyes",
       "keen-eye",
       "swipe",
       "charge",

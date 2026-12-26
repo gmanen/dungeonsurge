@@ -14,6 +14,7 @@ import { createContext, type Checker } from "./context.ts";
 import { checkGear } from "./gear.ts";
 import { checkJobs } from "./jobs.ts";
 import { checkMonsters } from "./monsters.ts";
+import { checkRegistration } from "./registration.ts";
 import { checkRules } from "./rules.ts";
 import { checkRuns } from "./runs.ts";
 import { checkSkills } from "./skills.ts";
@@ -33,6 +34,7 @@ const checkers: Checker[] = [
   checkRuns,
   checkCombat,
   checkSounds,
+  checkRegistration,
 ];
 
 export type ValidationResult =
