@@ -9,7 +9,7 @@ import math
 
 import numpy as np
 
-from drawn import blur, folds, pen, tone, under, wedge
+from drawn import blur, folds, muddy, pen, quad, seam, sewn, stitches, tone, under, wedge
 from mesh import Atlas, Part, curve, smooth, spline, turn, unit
 from outfits import LEATHERS, METALS, weave
 from solid import around, ball, bar, bent, cast, cut, hollows, melt, over, ragged, skin, twins, wash
@@ -612,9 +612,8 @@ def hood(w):
     tone(p, [wedge(0.10, 0.95, 0.16, 0.30, 0.05, 0.02), wedge(0.88, 0.95, 0.82, 0.25, 0.055, -0.02), [(0.30, 0.0), (0.72, 0.0), (0.70, 0.45), (0.60, 0.80), (0.42, 0.80), (0.32, 0.5)]], CLOTH)
     pen(p, [[(0.10, 0.95), (0.14, 0.6), (0.17, 0.32)], [(0.88, 0.95), (0.85, 0.6), (0.81, 0.28)], [(0.02, 0.22), (0.05, 0.5), (0.03, 0.8)], [(0.21, 0.10), (0.24, 0.35), (0.22, 0.6)], [(0.79, 0.12), (0.76, 0.4), (0.79, 0.6)]], 7, SEAM)
     # A patch sewn on with big stitches.
-    p.poly([(0.905, 0.30), (0.965, 0.32), (0.958, 0.47), (0.900, 0.45)], "#5c4a35")
-    for u, v in ((0.905, 0.33), (0.903, 0.39), (0.92, 0.305), (0.945, 0.315), (0.963, 0.37), (0.960, 0.43), (0.915, 0.452), (0.94, 0.462)):
-        p.line([(u - 0.006, v - 0.006), (u + 0.006, v + 0.006)], 0.004, ROPE)
+    sewn(p, quad(0.930, 0.385, 0.075, 0.17, 0.08), "#5c4a35", THREAD, 14)
+    seam(p, [(0.5, 0.02), (0.505, 0.4), (0.5, 0.95)], THREAD)
     dark = w.patch(60, 60, (1, 84))
     tip = w.swing("tip", "head", [HEAD + v for v in ((0.01, 0.15, -0.20), (0.03, 0.05, -0.245), (0.045, -0.03, -0.262))], stiff=1.6, gravity=0.5, drag=0.5, radius=0.02)
 
@@ -654,6 +653,9 @@ def cowl(w):
     folds(p, q, CLOTH, SEAM, wide=6, depth=0.004, ink_at=0.007, pen_width=7, least=6)
     tone(p, [under(0.12, 0.02, 4)], CLOTH)
     tone(p, [[(u, 1), (u + 0.012, 0.86), (u + 0.02, 1)] for u in (0.07, 0.21, 0.34, 0.47, 0.58, 0.73, 0.9)], SEAM)
+    seam(p, [(0.0, 0.70), (0.25, 0.71), (0.5, 0.69), (0.75, 0.71), (1, 0.70)], THREAD)
+    sewn(p, quad(0.12, 0.42, 0.085, 0.24, -0.1), "#5c4a35", THREAD, 14)
+    stitches(p, [(0.90, 0.25), (0.91, 0.42), (0.895, 0.58)], 7, 26, THREAD, 6)
 
     def near(p_):
         # Over the shoulder it goes with the arm a little.
@@ -663,6 +665,15 @@ def cowl(w):
         return {"chest": (1 - k) * (1 - up), "neck": (1 - k) * up, "leftUpperArm": k * left, "rightUpperArm": k * ~left}
 
     w.part.sheet(q, 0.012, p, near, away=np.stack([q[..., 0].mean(1) * 0, q[..., 1].mean(1) - 0.05, q[..., 0].mean(1) * 0], 1), lining_patch=w.patch(40, 40, (1, 96)), closed=True)
+
+
+THREAD = "#a8956f"
+# Where each has patched its shirt: (u, v, how wide, how high, turned) and with what; and the cuts that were only sewn up.
+MENDED = {
+    "outfit:scout": ([((0.10, 0.60, 0.085, 0.20, 0.1), "#6b4a33"), ((0.66, 0.70, 0.06, 0.14, -0.15), "#5f5a44")], [[(0.90, 0.46), (0.915, 0.60), (0.90, 0.74)]]),
+    "outfit:lookout": ([((0.93, 0.62, 0.09, 0.19, -0.12), "#6d5a3c")], [[(0.08, 0.42), (0.13, 0.52), (0.12, 0.66)], [(0.33, 0.60), (0.36, 0.70), (0.35, 0.80)]]),
+    "outfit:poacher": ([((0.05, 0.50, 0.08, 0.17, 0.15), "#4d4a3a"), ((0.93, 0.74, 0.07, 0.17, -0.05), "#7a5a3a"), ((0.36, 0.68, 0.055, 0.15, 0.1), "#4d4a3a")], [[(0.13, 0.70), (0.17, 0.80), (0.16, 0.90)]]),
+}
 
 
 def jerkin(w):
@@ -685,6 +696,16 @@ def jerkin(w):
         v = 0.42 + k * 0.10
         p.line([(0.488, v), (0.516, v + 0.045)], 0.006, ROPE)
         p.line([(0.516, v), (0.488, v + 0.045)], 0.006, ROPE)
+    # Cut from something larger: a yoke over the shoulders, a seam down each side, and what has been mended since.
+    seam(p, [(0.0, 0.30), (0.15, 0.27), (0.30, 0.31), (0.44, 0.20)], THREAD)
+    seam(p, [(1.0, 0.30), (0.85, 0.27), (0.70, 0.31), (0.56, 0.20)], THREAD, -11)
+    seam(p, [(0.255, 0.33), (0.25, 0.65), (0.255, 0.98)], THREAD)
+    seam(p, [(0.745, 0.33), (0.75, 0.65), (0.745, 0.98)], THREAD, -11)
+    for (u, v, wide, high, turn), colour in MENDED.get(w.name, MENDED["outfit:scout"])[0]:
+        sewn(p, quad(u, v, wide, high, turn), colour, THREAD, 15)
+    for line in MENDED.get(w.name, MENDED["outfit:scout"])[1]:
+        pen(p, [line], 9, SEAM)
+        stitches(p, line, 6, 26, THREAD, 6)
     w.part.sheet(q, 0.012, p, on_trunk, away=np.stack([y * 0, y, y * 0], 1), lining_patch=w.patch(40, 40, (0, 90)), closed=True)
 
 
@@ -702,9 +723,14 @@ def skirt(w):
     folds(p, q, CLOTH, SEAM, wide=6, depth=0.004, ink_at=0.007, pen_width=8, least=6)
     tone(p, [under(0.13, 0.02, 5)], CLOTH)
     tone(p, [[(u, 1), (u + 0.01, 0.80 - 0.1 * (k % 3)), (u + 0.018, 1)] for k, u in enumerate((0.05, 0.13, 0.24, 0.31, 0.42, 0.55, 0.63, 0.74, 0.82, 0.93))], SEAM)
-    p.poly([(0.30, 0.50), (0.375, 0.47), (0.385, 0.76), (0.305, 0.78)], "#6b4a33")
-    for u, v in ((0.30, 0.55), (0.302, 0.64), (0.304, 0.73), (0.33, 0.488), (0.36, 0.478), (0.378, 0.55), (0.381, 0.64), (0.384, 0.72)):
-        p.line([(u - 0.007, v), (u + 0.007, v + 0.01)], 0.003, ROPE)
+    muddy(p, 0.80, 3)
+    seam(p, [(0.0, 0.70), (0.2, 0.71), (0.27, 0.70)], THREAD)
+    seam(p, [(0.42, 0.71), (0.7, 0.70), (1.0, 0.70)], THREAD)
+    for u in (0.19, 0.51, 0.83):
+        seam(p, [(u, 0.05), (u + 0.004, 0.4), (u, 0.68)], THREAD)
+    sewn(p, quad(0.342, 0.62, 0.085, 0.30, 0.04), "#6b4a33", THREAD, 15)
+    if w.name != "outfit:scout":
+        sewn(p, quad(0.66 if w.name.endswith("lookout") else 0.92, 0.46, 0.07, 0.22, -0.08), "#5f5a44", THREAD, 15)
 
     def near(p_):
         # The front goes with the thighs, or a step would push through.

@@ -948,6 +948,17 @@ Beasts are made with the same tools as people (`tools/kit/rat.py`, `tools/kit/sp
 - **Something opens before the bite.** The rat's jaw and the spider's fangs open during the whole warning.
 - **Pale lines between two dyes** came from the colouring code, not the painting: at the seam it coloured one dye's share and left the rest grey. It now colours every share.
 
+- **A coat has two colours before any light falls on it:** darker along the back, down to a line that ends in points (`saddle`). On it lie few, large locks, each only its shadow (`clumps`); many small ones are noise at the game's distance, and dashes for hairs leave the animal bald. Real locks (`tuft`) stand only where the outline is: the hind edge of a leg, the hem over a bare shank, the line where dark turns to pale.
+- **Colours above 210 in a dyed picture lose their hue** and go to white. For a paler coat change the dye.
+- **Legs are muscles, not tubes:** ham, thigh, knee, calf and heel are balls melted into the bar.
+- **A back that bends** (the bone `rump`) is most of how a beast runs, and all of how it is hit: `recoil` in `pose.ts` comes at once, holds, and is slow to go. Struck down, its legs give way first (`BUCKLES`), then it rolls over and kicks. A beast that draws back for a bite keeps to it when it is hit, for players dodge by it.
+
+- **A round body needs something that goes round it.** The spider's abdomen was a smooth ball until it had a dark leaf over the back with a pale, scalloped edge (`field`), creases down the flanks that are shaped as well as drawn (`folds`), and rows of locks along that edge (`coat`). What sits on a back in another variant takes the place of the locks: they are an outfit, `outfit:plain`.
+- **A dead spider's legs come up and curl in over its belly**, one after the other, with the shins folded towards the body. Folded the other way they look like stumps.
+- **What an empty surface needs is something that happened to it.** The chief's cape was a banner once (a sun, half its gold gone), was mended with other people's cloth and never washed; what they count is cut into the one bare arm. `sewn`, `stitches`, `raised` and `lumps` in `drawn.py` draw such things and give them real relief. A scar needs a colour of its own: a tint of the skin does not show.
+- **Cloth reads as cloth by how it was made:** seams where pieces meet, a turned hem, one or two patches, mud up to an uneven line (`seam`, `sewn`, `stitches`, `muddy` in `drawn.py`). Each variant is mended in other places. Mail shows its links everywhere, in relief, with a few holes and edges laced with hide; broad patches of shade on it look like camouflage.
+- **A monster waits with its weapon low** (`lowGuard` in `pose.ts`): held upright, it stands before the face from most sides. Low, the face is free, and drawing back for a blow lifts it all the way from the floor, which warns better.
+
 ### What the skeletons taught
 
 One set of bones (`tools/kit/bones.py`) carries three monsters; what they wear (`bones.py`, `boneclothes.py`) and hold (`models/gear.ts`) tells them apart.

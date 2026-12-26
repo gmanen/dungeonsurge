@@ -9,15 +9,16 @@ import math
 import numpy as np
 
 import goblin
-from drawn import folds, hung, pen, tone, under, wedge
+from drawn import folds, hung, lumps, pen, raised, sewn, stitches, taper, tone, under, wedge
 from goblin import BRASS, CLOTH, ELBOW, INK, LEATHER, MAIN, METALS, SEAM, SHADE, SKIN, SHOULDER, STEEL, STRAP, WRIST, Wear, band, grown, on_arm, on_leg, on_trunk, skeleton, smooth, trunk, wound
 from mesh import curve, unit
-from solid import around, ball, bar, bent, hollows, melt, ragged, skin, twins
+from solid import around, ball, bar, bent, hollows, melt, over, ragged, skin, twins, wash
 
 D = math.pi / 180
 HUMAN, drape_on, build = goblin.HUMAN, goblin.drape_on, goblin.build
 PLATE, WORN, CUT, GLEAM, WOOD = "#66727f", "#8d99a3", "#30353d", "#ffffff", "#5a4636"
 GILT = "#8a6f3a"
+HEALED = "#a88f6b"  # an old scar on green skin
 METALS.update((PLATE, WORN, CUT, GLEAM))
 
 # A back like a bull's, arms as thick as the scout's waist, short legs, and a head that looks small on it.
@@ -62,6 +63,12 @@ def chest(part):
     # Old scars, paler than he is.
     for line_ in ([(0.545, 0.33), (0.585, 0.40), (0.60, 0.50)], [(0.405, 0.56), (0.44, 0.545), (0.475, 0.56)], [(0.40, 0.60), (0.44, 0.585), (0.47, 0.60)]):
         pen(p, [line_], 9, (1.35, 1.12, 1.10))
+        raised(p, [line_], 1.6, 9)
+    # The one that nearly had him: from the collar bone to the ribs, sewn up by somebody in a hurry.
+    scar(p, [(0.60, 0.20), (0.565, 0.30), (0.515, 0.385), (0.47, 0.50)], 17, 40)
+    lumps(p, [(0.38, 0.33, 9), (0.40, 0.355, 5), (0.645, 0.37, 7), (0.445, 0.665, 6), (0.585, 0.63, 8), (0.60, 0.655, 5), (0.30, 0.42, 8), (0.72, 0.30, 9)], 2.2)
+    # The back: its spine and the muscles beside it, under the cape most of the time.
+    raised(p, [[(0.03, 0.2), (0.035, 0.45), (0.03, 0.75)], [(0.97, 0.2), (0.965, 0.45), (0.97, 0.75)]], 2.0, 30, 9)
 
     def near(p_):
         got = on_trunk(p_)
@@ -73,18 +80,99 @@ def chest(part):
     goblin.thin(part, torso, 0.03)
 
 
+def scar(p, line, wide, long):
+    """An old cut that healed badly: a pale raised line, dark on one side, with the holes the thread left."""
+    pen(p, [[(u + 4 / p.w, v + 3 / p.h) for u, v in line]], wide, (0.62, 0.52, 0.52))
+    p.poly(taper(p, line, wide * 0.8, (0.25, 0.25)), HEALED)
+    raised(p, [line], 2.2, wide)
+    d = np.linspace(0.12, 0.88, max(4, round(np.hypot(*((np.array(line[-1]) - line[0]) * [p.w, p.h])) / 32)))
+    q = np.array(bent([(*x, 0) for x in line], 40))[:, :2]
+    for t in d:
+        k = int(t * 39)
+        way = unit((q[min(k + 1, 39)] - q[max(k - 1, 0)]) * [p.w, p.h])
+        e = np.array([-way[1], way[0]]) * long / 2 / [p.w, p.h]
+        pen(p, [[tuple(q[k] - e), tuple(q[k]), tuple(q[k] + e)]], 8, (0.62, 0.52, 0.50))
+
+
+def scalp(part, net):
+    """No hood shades this head: its own dome, with furrows, spots of age and a cut that took some of the brow."""
+    p = part.chunks[0][2][0]
+    at = over(net, p.w, p.h) - goblin.HEAD
+    x, y, z = np.moveaxis(at, -1, 0)
+    hood = smooth(0.186, 0.190, y + 0.05 * np.abs(x) / 0.1 - 0.012 * np.cos(x * 70))
+    wash(p, hood, 0.96 / np.array(SHADE))
+    # Darker again only at the back, with an uneven edge.
+    wash(p, smooth(0.004, -0.004, z - 0.035 + 0.02 * np.sin(x * 60) + 0.010 * np.sin(x * 140 + 1)) * smooth(0.10, 0.12, y), SHADE)
+    rng = np.random.default_rng(4)
+    for _ in range(11):
+        cx, cz, r = rng.uniform(-0.085, 0.085), rng.uniform(-0.02, 0.10), rng.uniform(0.005, 0.014)
+        turn = np.arctan2(z - cz, x - cx)
+        d = np.hypot(x - cx, (z - cz) * 1.3) - r * (1 + 0.25 * np.sin(turn * 3 + cx * 90))
+        wash(p, smooth(0.0008, -0.0008, d) * smooth(0.15, 0.16, y), (0.80, 0.78, 0.72))
+    # Furrows over the brows.
+    for h, deep in ((0.176, 0.9), (0.192, 0.75), (0.206, 0.55)):
+        f = y - h - 0.010 * np.cos(x * 42) + 0.004 * np.sin(x * 95)
+        k = smooth(0.0026, 0.0010, np.abs(f)) * smooth(0.085 * deep, 0.055 * deep, np.abs(x)) * smooth(0.06, 0.09, z)
+        wash(p, k, INK)
+        p.emboss(lambda u, v, f=f, k=k: 1.8 * np.exp(-(((f - 0.005) / 0.004) ** 2)) * smooth(0.09, 0.05, np.abs(x)) * smooth(0.05, 0.08, z))
+    # The cut: over the right brow and up across the dome.
+    f = x + 0.052 + 0.30 * (z - 0.10) - 0.006 * np.sin(z * 90)
+    on = smooth(0.150, 0.158, y) * smooth(-0.02, 0.0, z)
+    wash(p, smooth(0.0062, 0.0050, np.abs(f - 0.0025)) * on, (0.66, 0.55, 0.55))
+    from rat import dyed
+
+    dyed(p, smooth(0.0042, 0.0032, np.abs(f)) * on, HEALED)
+    p.emboss(lambda u, v: 2.2 * np.exp(-((f / 0.0045) ** 2)) * on)
+
+
+def muscle(p):
+    """Shoulder, biceps, triceps and the veins on them (0.5 of the way round is the outside, 0.75 the front)."""
+    tone(p, [[(0.30, 0.17), (0.42, 0.235), (0.50, 0.275), (0.58, 0.235), (0.70, 0.17), (0.60, 0.225), (0.505, 0.245), (0.41, 0.225)]], SHADE)
+    tone(p, [wedge(0.655, 0.20, 0.635, 0.39, 0.055, 0.02), wedge(0.355, 0.21, 0.375, 0.39, 0.05, -0.02)], SHADE)
+    pen(p, [[(0.31, 0.165), (0.42, 0.225), (0.50, 0.262)], [(0.69, 0.165), (0.58, 0.225), (0.505, 0.262)], [(0.64, 0.21), (0.625, 0.30), (0.645, 0.385)], [(0.37, 0.22), (0.385, 0.30), (0.365, 0.38)]], 6, INK)
+    veins = [[(0.78, 0.17), (0.74, 0.24), (0.77, 0.30), (0.73, 0.40)], [(0.755, 0.27), (0.70, 0.31), (0.69, 0.36)], [(0.55, 0.45), (0.60, 0.52), (0.57, 0.60)]]
+    pen(p, [[(u + 3 / p.w, v) for u, v in q] for q in veins], 5, (0.70, 0.64, 0.62))
+    raised(p, veins, 1.6, 7)
+    lumps(p, [(0.45, 0.14, 7), (0.47, 0.16, 4), (0.56, 0.33, 6), (0.33, 0.27, 7), (0.53, 0.47, 6)], 2.0)
+
+
+def tally(p):
+    """On the right arm, which no plate hides: what he counts, cut in with a knife. The last one is still open."""
+    for k in range(4):
+        u = 0.455 + 0.032 * k
+        line = [(u, 0.300), (u + 0.004, 0.335), (u - 0.002, 0.372)]
+        pen(p, [[(a + 3 / p.w, b + 2 / p.h) for a, b in line]], 9, (0.55, 0.46, 0.46))
+        p.poly(taper(p, line, 8, (0.4, 0.4)), HEALED)
+        raised(p, [line], 2.0, 8)
+    line = [(0.435, 0.360), (0.50, 0.338), (0.575, 0.308)]
+    p.poly(taper(p, line, 10, (0.3, 0.3)), "#7a3a30")
+    raised(p, [line], -2.0, 8)
+
+
 def body():
+    import copy
+
     from pack import Entry
     from goblin import Atlas, Part, arms, ears, head, legs, neck, teeth
 
     part = Part(Atlas(2048, 1024, 24))
-    head(part)
+    scalp(part, head(part))
     neck(part, part.atlas.patch(80, 80).fill((0, 170)), 0.105, 0.082)
     chest(part)
     m = part.mark()
     arms(part)
     legs(part)
+    bare = part.chunks[m][2][0]
+    muscle(bare)
+    n = part.mark()
     part.mirror(m)
+    # The other arm has a picture of its own.
+    marked = copy.copy(bare)
+    marked.rgb, marked.mask = bare.rgb.copy(), bare.mask.copy()
+    marked._draw()
+    part.atlas.patches.append(marked)
+    tally(marked)
+    part.chunks[n][2] = (marked, part.chunks[n][2][1])
     ears(part)
     teeth(part)
     # Tusks, as a chief has.
@@ -140,6 +228,11 @@ def skirt(w):
     tone(p, [under(0.16, 0.02, 5)], CLOTH)
     tone(p, [[(u, 1), (u + 0.01, 0.78 - 0.1 * (k % 3)), (u + 0.018, 1)] for k, u in enumerate((0.04, 0.13, 0.22, 0.31, 0.44, 0.55, 0.63, 0.72, 0.84, 0.93))], SEAM)
 
+    # A hem that was turned up and sewn, where it is still there, and a knee that went through.
+    pen(p, [[(k, 0.80), (k + 0.05, 0.806), (k + 0.10, 0.80)] for k in (0.02, 0.15, 0.33, 0.44, 0.60, 0.74, 0.86)], 7, SEAM)
+    sewn(p, [(0.565, 0.42), (0.625, 0.40), (0.632, 0.66), (0.57, 0.68)], "#6e5a41", "#b9a680", 13)
+    stitches(p, [(0.425, 0.30), (0.432, 0.45), (0.42, 0.60)], 7, 22, "#b9a680", 5)
+
     def near(p_):
         k = smooth(0.78, 0.60, p_[:, 1]) * (0.14 + 0.40 * smooth(-0.04, 0.10, p_[:, 2]))
         s = smooth(-0.10, 0.10, p_[:, 0])
@@ -147,6 +240,38 @@ def skirt(w):
 
     middle = q[..., 0].mean(1) * 0
     w.part.sheet(q, 0.012, p, near, away=np.stack([middle, q[..., 1].mean(1), middle], 1), lining_patch=w.patch(40, 40, (0, 90)), closed=True)
+
+
+def stolen(p):
+    """The cape was a banner: a sun on its back, as on the pennant, half its gold gone. Since then it has been mended, not washed."""
+    u, v = p.grid()
+    x, y = (u - 0.50) * p.w, (v - 0.47) * p.h
+    r, a = np.hypot(x, y), np.arctan2(x, -y)
+    ring = 15 - np.abs(r - 88)
+    # Rays that taper, a long one and a short one by turns.
+    turn = (a / (math.tau / 16) + 0.5) % 1 - 0.5
+    long = np.where(np.floor(a / (math.tau / 16) + 0.5) % 2 == 0, 195, 158)
+    ray = np.minimum(r - 112, (long - r) * 0.20 + 1.5 - np.abs(turn) * r * 0.39 * 1.0)
+    heart = 40 - r
+    sun = np.maximum(np.maximum(ring, ray), heart)
+    worn = np.sin(x * 0.031 + 1.2) * np.sin(y * 0.040 + x * 0.012) + 0.45 * np.sin(x * 0.11 + y * 0.07) + 0.3 * np.sin(y * 0.19 - x * 0.05)
+    left = np.minimum(sun, (worn + 0.55) * 14)
+    wash(p, np.clip(sun / 2 + 0.5, 0, 1), (0.70, 0.66, 0.68))  # where the gold was, the cloth is darker
+    from rat import dyed
+
+    dyed(p, np.clip(left / 2 + 0.5, 0, 1), GILT)
+    wash(p, np.clip((left - 0) / 2, 0, 1) * np.clip((4 - left) / 2, 0, 1), (0.72, 0.68, 0.66))
+    p.emboss(lambda *_: 1.4 * np.clip(left / 5, 0, 1))
+    # Mud, up to an uneven line.
+    line = 0.80 + 0.035 * np.sin(u * 23) + 0.022 * np.sin(u * 61 + 1) + 0.012 * np.sin(u * 140)
+    wash(p, np.clip((v - line) * p.h / 2, 0, 1), (0.74, 0.76, 0.80))
+    # Three patches: a sack, a coat, a tabard. And a cut that somebody closed again.
+    sewn(p, [(0.115, 0.36), (0.205, 0.33), (0.225, 0.47), (0.125, 0.50)], "#6e5a41", "#b9a680")
+    sewn(p, [(0.735, 0.55), (0.83, 0.575), (0.815, 0.69), (0.72, 0.675)], "#3f4757", "#b9a680")
+    sewn(p, [(0.335, 0.665), (0.40, 0.65), (0.415, 0.74), (0.34, 0.75)], (0, 118), "#b9a680", 14)
+    cut = [(0.80, 0.20), (0.825, 0.29), (0.81, 0.38), (0.845, 0.46)]
+    pen(p, [cut], 12, (0.30, 0.26, 0.28))
+    stitches(p, cut, 9, 34, "#b9a680", 6)
 
 
 def cape(w):
@@ -161,6 +286,7 @@ def cape(w):
     folds(p, q, CLOTH, SEAM, wide=6, depth=0.005, ink_at=0.010, pen_width=9, least=8)
     tone(p, [under(0.07, 0.01, 5)], CLOTH)
     tone(p, [[(u, 1), (u + 0.008, 0.84 - 0.06 * (k % 3)), (u + 0.016, 1)] for k, u in enumerate(np.linspace(0.05, 0.95, 13))], SEAM)
+    stolen(p)
     # What is left of a golden border.
     for a, b in ((0.02, 0.17), (0.26, 0.38), (0.52, 0.71), (0.80, 0.97)):
         p.line([(a, 0.915), (b, 0.915)], 0.014, GILT)

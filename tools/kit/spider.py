@@ -10,7 +10,7 @@ import numpy as np
 
 from drawn import pen, tone
 from mesh import Atlas, Part, curve, smooth, unit
-from rat import dyed, edge, fringe, other, slope, tuft
+from rat import clumps, dyed, edge, fringe, other, slope, tuft
 from solid import around, ball, bar, bent, cast, hollows, melt, over, skin, twins, wash
 
 HIDE, JAWS, HAIR = (1, 200), (0, 200), (2, 200)
@@ -20,7 +20,7 @@ SHADE, INK = (0.60, 0.56, 0.64), (0.36, 0.32, 0.40)
 
 Y = 0.42
 UPPER, LOWER = 0.42, 0.74  # as in `pose.ts`
-PARTS = ["body", "face:lidless", "face:lidless:shut", "outfit:brood", "outfit:thorned"]
+PARTS = ["body", "face:lidless", "face:lidless:shut", "outfit:plain", "outfit:brood", "outfit:thorned"]
 HUMAN, COLLIDERS = None, []
 BITE = np.array([0.048, 0.420, 0.270])
 
@@ -81,18 +81,46 @@ def carapace(part):
         tuft(part, hair, s, o + [0, 0, -0.5], o, rng.uniform(0.045, 0.075), 0.007, near, 0.1, 0.9)
 
 
+def field(x, z):
+    """Above 0 inside the dark leaf on its back, whose edge runs in scallops (in metres)."""
+    wide = np.interp(z, [-0.87, -0.76, -0.62, -0.42, -0.25], [0.02, 0.105, 0.172, 0.178, 0.105])
+    return wide + 0.026 * np.abs(np.sin((z + 0.25) * math.pi / 0.092)) - np.abs(x)
+
+
+def folds(q):
+    """A skin that is too big for what is in it: creases down the flanks, dents over the back where its muscles hold."""
+    x, y, z = np.moveaxis(q, -1, 0)
+    ax = np.abs(x)
+    flank = smooth(0.10, 0.20, ax) * smooth(0.36, 0.42, y) * smooth(-0.25, -0.34, z) * smooth(-0.85, -0.76, z)
+    crease = np.abs(np.sin((z + 0.25 - 0.35 * (0.6 - y)) * math.pi / 0.092)) ** 0.6 - 0.75
+    dents = sum(np.exp(-((ax - dx) ** 2 + (z - dz) ** 2) / 0.016**2) for dx, dz in ((0.112, -0.355), (0.125, -0.60), (0.085, -0.69)))
+    keel = np.exp(-((x / 0.012) ** 2)) * smooth(-0.62, -0.66, z) * smooth(-0.84, -0.78, z)
+    return 0.017 * crease * flank - (0.012 * dents + 0.008 * keel) * (y > 0.52)
+
+
 def abdomen(part):
-    z = np.concatenate([[-0.195, -0.20, -0.212], np.linspace(-0.23, -0.83, 40), [-0.85, -0.868, -0.878]])
+    z = np.concatenate([[-0.195, -0.20, -0.212], np.linspace(-0.23, -0.83, 58), [-0.85, -0.868, -0.878]])
     line = np.stack([z * 0, np.interp(z, [-0.88, -0.8, -0.6, -0.2], [0.47, 0.475, 0.53, 0.55]), z], 1)
     q = skin(sack, line, around(57), far=0.45)
     q[0], q[-1] = q[0].mean(0), q[-1].mean(0)
     p = part.atlas.patch(1000, 760).fill(HIDE)
     at = over(q, p.w, p.h)
+    q = q + slope(sack, q.reshape(-1, 3)).reshape(q.shape) * folds(q)[..., None]
     x, y, zz = np.moveaxis(at, -1, 0)
     ax = np.abs(x)
     # Darker below, with an edge that wanders; a few darker chevrons over the back.
     wash(p, edge(0.475 + 0.018 * np.sin(zz * 34) + 0.01 * np.sin(zz * 71) - y, 0.003), SHADE)
     top = y > 0.50
+    # A dark leaf over the back, pale along its edge; the creases beside it are drawn as well as shaped.
+    leaf = field(x, zz)
+    wash(p, edge(leaf, 0.002) * top, (0.80, 0.77, 0.83))
+    wash(p, edge(-leaf, 0.002) * edge(y - 0.47, 0.01) * edge(-0.24 - zz, 0.01), (1.04, 1.02, 1.04))
+    rim = 0.0062 * (0.55 + 0.45 * np.sin(zz * 61)) + 0.002 - np.abs(leaf + 0.006)
+    dyed(p, edge(np.where(top, rim, -1), 0.0018), (2, 185))
+    fringe(p, np.where(top, leaf - 0.004, 1), 0.003)
+    crease = np.abs(np.sin((zz + 0.25 - 0.35 * (0.6 - y)) * math.pi / 0.092))
+    wash(p, edge(0.13 * smooth(0.0, 0.05, -leaf) - crease, 0.05) * edge(y - 0.44, 0.02) * edge(-0.27 - zz, 0.02), SHADE)
+    clumps(p, 5, 0.16, 0.86, ((0.13, 0.33), (0.67, 0.87)), 7, 1.7)
     for k, z0 in enumerate((-0.655, -0.715, -0.770)):
         d = zz - (z0 + 0.55 * ax)
         wash(p, edge(0.011 - np.abs(d) - 0.05 * ax, 0.002) * edge((0.15, 0.12, 0.085)[k] - ax, 0.004) * top, INK)
@@ -123,6 +151,32 @@ def abdomen(part):
         n += 1
     for m_ in (-1, 1):
         part.tube([(m_ * 0.022, 0.46, -0.86), (m_ * 0.030, 0.452, -0.90), (m_ * 0.026, 0.450, -0.925)], [0.020, 0.015, 0.004], part.atlas.patch(30, 30).fill((1, 150)), "abdomen", sides=8)
+
+
+def coat(part):
+    """Locks of stiff hair along the edge of the leaf and down the flanks, and a brush of them at the end."""
+    dark, light = (part.atlas.patch(50, 120).fill(HIDE) for _ in range(2))
+    tone(dark, [[(0, 0), (1, 0), (1, 1), (0, 1)]], (0.80, 0.77, 0.83))
+    for p in (dark, light):
+        p.poly([(0, 0.50), (0.3, 0.60), (0.5, 0.48), (0.75, 0.60), (1, 0.50), (1, 1), (0, 1)], (2, 195))
+    for p in (dark, light):
+        tone(p, [[(0, 0), (1, 0), (1, 0.2), (0.5, 0.32), (0, 0.2)]], SHADE)
+        pen(p, [[(0.35, 0.2), (0.45, 0.8)], [(0.68, 0.2), (0.58, 0.7)]], 5, INK)
+    rng = np.random.default_rng(6)
+
+    def lock(up, z, patch, long, rise):
+        s = cast(sack, np.array([0, 0.53, z]), up, 0.5)
+        o = slope(sack, s[None])[0]
+        way = np.array([0.25 * np.sign(s[0]), -0.2, -1.0])
+        tuft(part, patch, s, unit(way - o * (way @ o)) + o * rise, o, long, 0.020, "abdomen", 0.08, 0.4, 5)
+
+    turned = lambda a, m, back=0.0: unit(np.array([m * math.sin(math.radians(a)), math.cos(math.radians(a)), -back]))
+    for m in (-1, 1):
+        for r, (a, n, long) in enumerate(((44, 9, 0.085), (66, 8, 0.10), (88, 7, 0.095))):
+            for z in np.linspace(-0.30, -0.74, n) + rng.uniform(-0.016, 0.016, n):
+                lock(turned(a + rng.uniform(-6, 6), m), z, dark if r == 0 else light, long * rng.uniform(0.8, 1.25), 0.30)
+        for a in (12, 40, 68, 96):
+            lock(turned(a + rng.uniform(-8, 8), m, 0.9), -0.62, light, rng.uniform(0.09, 0.12), 0.45)
 
 
 def leg(part, i):
@@ -237,5 +291,5 @@ def make(name):
     if name.startswith("outfit"):
         import vermin
 
-        return {"brood": vermin.brood, "thorned": vermin.thorned}[name.partition(":")[2]]()
+        return {"plain": vermin.unburdened, "brood": vermin.brood, "thorned": vermin.thorned}[name.partition(":")[2]]()
     return Entry(name, eyes(name.endswith(":shut")), DYES, face=True)
