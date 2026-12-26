@@ -110,7 +110,53 @@ describe("the first run of somebody new", () => {
   }, 60_000);
 });
 
+/** Somebody new to it all: stands still half of the time, walks past where they mean to go, never dodges. */
+const CLUMSY = { notices: 0, idles: 0.5, strays: 45 };
+
+describe("the first run of somebody who has never played", () => {
+  it("nobody alone has more than two monsters on them, and no room takes them many tries", () => {
+    for (const [i, skill] of skills.entries()) {
+      const tries: Record<string, number> = {};
+      let most = 0;
+      let at = "";
+      const { state } = playRun(content, {
+        territory,
+        party: [newcomer(skill)],
+        seed: i + 1,
+        hands: CLUMSY,
+        until: (s) => {
+          const group = s.groups.find((g) => g.id === s.fight?.groups[0]);
+          const room = s.map.rooms[group?.room ?? ""]?.template ?? "";
+          if (room && !at) tries[room] = (tries[room] ?? 0) + 1;
+          at = room;
+          const foes = Object.values(s.fight?.combat.units ?? {}).filter(
+            (u) => u.team === "monsters" && !u.downed,
+          );
+          if (s.party.length === 1) most = Math.max(most, foes.length);
+          return false;
+        },
+      });
+      expect(state.complete).toBe(true);
+      expect(most).toBeLessThanOrEqual(2);
+      for (const [room, times] of Object.entries(tries))
+        expect([skill, room, times <= (room === "hask-hall" ? 6 : 3)]).toEqual([skill, room, true]);
+    }
+  }, 60_000);
+});
+
 describe("falling as a newcomer", () => {
+  it("those they hurt are still hurt at the next try", () => {
+    const foe = (s: RunState) =>
+      Object.values(s.fight!.combat.units).find((u) => u.team === "monsters")!;
+    const hurt = playFrom(content, begin(), {
+      until: (s) => s.fight !== null && foe(s).hp < foe(s).maxHp,
+    }).state;
+    const left = foe(hurt).hp;
+    expect(left).toBeGreaterThan(0);
+    const again = playFrom(content, fall(hurt).state, { until: (s) => s.fight !== null }).state;
+    expect(foe(again).hp).toBe(left);
+  });
+
   it("they wake by the last fire, unhurt, with everything they had", () => {
     const start = playFrom(content, begin(), { until: (s) => s.fight !== null }).state;
     const { state, events } = fall(start);

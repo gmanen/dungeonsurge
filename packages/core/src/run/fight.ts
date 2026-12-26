@@ -56,13 +56,17 @@ const sees = ({ content, s }: Ctx, monster: Hex, member: Hex): boolean =>
 /** A group's standing monsters, where they wait: those who fight at once, and the waves that follow. */
 function placements(content: Content, group: MonsterGroup) {
   const standing = group.monsters.flatMap((m, i) => (m.down ? [] : [{ m, i }]));
-  const unit = (m: GroupMonster): Placement => ({
-    spec: monsterUnitSpec(content, m.monster, m.elite),
-    team: "monsters",
-    at: hexToWorld(m.home),
-  });
-  const now = standing.filter(({ m }) => m.wave === undefined);
   const cues = indexContent(content).encounters.get(group.encounter)?.waves ?? [];
+  const unit = (m: GroupMonster): Placement => {
+    const spec = monsterUnitSpec(content, m.monster, m.elite);
+    return {
+      spec,
+      team: "monsters",
+      at: hexToWorld(m.home),
+      ...(m.wounds && { hp: Math.max(1, spec.maxHp - m.wounds) }),
+    };
+  };
+  const now = standing.filter(({ m }) => m.wave === undefined);
   const waves = cues.flatMap((cue, wave) => {
     const units = standing.filter(({ m }) => m.wave === wave);
     if (units.length === 0) return [];
@@ -229,13 +233,19 @@ function endFight(ctx: Ctx, outcome: "won" | "escaped" | "wiped"): void {
   const downedHere: number[] = [];
   let xp = 0;
   const downMonsters = new Map<string, Set<number>>();
+  /** Health the others lost, which stays lost where newcomers fight (`wounds`). */
+  const lost = new Map<string, number>();
+  const { newcomers = false } = index.territories.get(s.territory) ?? {};
   /** Those of a wave who came, and are no surprise any more. */
   const known = new Set<string>();
   for (const [id, who] of Object.entries(fight.units)) {
     const unit = fight.combat.units[id];
     // It was still waiting for its moment.
     if (!unit) continue;
-    if ("group" in who) known.add(`${who.group}:${who.monster}`);
+    if ("group" in who) {
+      known.add(`${who.group}:${who.monster}`);
+      lost.set(`${who.group}:${who.monster}`, unit.maxHp - unit.hp);
+    }
     if ("member" in who) {
       fought.push(who.member);
       if (unit.downed) downedHere.push(who.member);
@@ -256,11 +266,13 @@ function endFight(ctx: Ctx, outcome: "won" | "escaped" | "wiped"): void {
     /** Somebody is left who can call the others: those stay hidden. */
     const calls = g.monsters.some((m, i) => m.wave === undefined && !m.down && !down.has(i));
     const monsters = g.monsters.map((m, i) => {
-      const { wave: _, ...met } = m;
-      if (down.has(i)) return { ...met, down: true };
+      const { wave: _, ...seen } = m;
+      if (down.has(i)) return { ...seen, down: true };
+      const wounds = newcomers ? (lost.get(`${g.id}:${i}`) ?? 0) : 0;
+      const met = wounds > 0 ? { ...seen, wounds } : seen;
       // Whoever fell and wakes again finds the fight as it was, but for the monsters beaten.
       const hides = calls && (outcome === "wiped" || !known.has(`${g.id}:${i}`));
-      return hides ? m : met;
+      return hides ? { ...m, ...(wounds > 0 && { wounds }) } : met;
     });
     const dead = monsters.every((m) => m.down);
     const next: MonsterGroup = dead
@@ -281,7 +293,6 @@ function endFight(ctx: Ctx, outcome: "won" | "escaped" | "wiped"): void {
     }
   }
 
-  const { newcomers = false } = index.territories.get(s.territory) ?? {};
   if (outcome === "wiped" && newcomers) {
     wakeUp(ctx);
   } else if (outcome === "wiped") {
@@ -335,7 +346,8 @@ function endFight(ctx: Ctx, outcome: "won" | "escaped" | "wiped"): void {
 
 /**
  * Newcomers fell: they wake in the last room with a camp,
- * in full health and with everything they had. Monsters already beaten stay beaten.
+ * in full health and with everything they had. Monsters already beaten stay beaten, the others keep
+ * their wounds, so that whoever tries again gets there in the end.
  */
 function wakeUp(ctx: Ctx): void {
   const { content, s } = ctx;

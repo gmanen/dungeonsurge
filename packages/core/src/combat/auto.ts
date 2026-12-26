@@ -31,14 +31,35 @@ const USES = 0.06;
 export interface Hands {
   /** Share of the blows on their way it notices (default 0.7). With 0 it never dodges, and only walks away from what is long announced. */
   notices?: number;
+  /** Share of the time it does nothing at all: looks for a button, or at the wrong thing (default 0). */
+  idles?: number;
+  /** How far off it walks from where it means to go, in degrees to either side (default 0). */
+  strays?: number;
 }
+
+/** Seconds somebody clumsy stands still, or walks the same wrong way, before they think again. */
+const SPELL = 1.1;
+/** Between 0 and 1, another each spell: the fight's own dice stay as they are. */
+const luck = (time: number, salt: number): number => {
+  const n = Math.sin((Math.floor(time / SPELL) + 1) * 12.9898 + salt * 78.233) * 43758.5453;
+  return n - Math.floor(n);
+};
 
 export function autoInput(
   content: Content,
   s: CombatState,
   rng: Rng,
-  { notices = NOTICES }: Hands = {},
+  hands: Hands = {},
 ): CombatInput {
+  if (luck(s.time, 1) < (hands.idles ?? 0)) return {};
+  const input = playedWell(content, s, rng, hands.notices ?? NOTICES);
+  const off = ((hands.strays ?? 0) * Math.PI) / 180;
+  if (!input.move || off === 0) return input;
+  const way = angleTo({ x: 0, y: 0 }, input.move) + off * (2 * luck(s.time, 2) - 1);
+  return { ...input, move: scale(fromAngle(way), distance({ x: 0, y: 0 }, input.move)) };
+}
+
+function playedWell(content: Content, s: CombatState, rng: Rng, notices: number): CombatInput {
   const player = leader(s);
   if (!player || player.downed) return {};
   const body = bodyOf(s, player.id);
