@@ -10,17 +10,18 @@ import math
 import numpy as np
 
 import legwear
+import planes
 import relief
 from body import CHIN, ELBOW, HEAD_Z, SHOULDER, arm_radius, arm_z, hand, on_torso, ring, shell, sleeve, torso, trunk
 from boneclothes import closed, middle_of
 from drawn import blur, folds, hung, pen, tone, under, wedge
-from hair import Hair, scalp
-from heads import fit, head
+from locks import Locks
 from mesh import TAU, curve, smooth, spline, unit
+from planes import U
 from outfits import D, LEATHER_DARK, Suit, bracer, boots, ease, legs, sling, stitches, weave
 
-RUST, RUST_DARK, MOSS, CREAM = "#7e4630", "#54302a", "#59613c", "#b9a88c"
-FELT, FELT_DARK, SHIRT, HORN = "#5c4636", "#3b2c26", "#b3a68e", "#cdbb95"
+RUST, RUST_DARK, MOSS, CREAM, OCHRE = "#7e4630", "#5f352b", "#59613c", "#b9a88c", "#a2773f"
+FELT, FELT_DARK, SHIRT, HORN = "#5c4636", "#46342b", "#b3a68e", "#cdbb95"
 HIDE, STRAP, TROUSERS, BOOT, IRON = "#6a4733", "#452f26", "#453a38", "#4a3630", "#8d99a3"
 WARM, INK = (0.72, 0.66, 0.72), (0.46, 0.36, 0.38)
 LINEN_SHADE, LINEN_INK = (0.78, 0.72, 0.74), (0.55, 0.45, 0.45)
@@ -37,16 +38,6 @@ def _wide(y):
     return np.array([0.985, 1, 1.0]) * (1 - k) + k
 
 
-def build(p, worn=False):
-    p = np.asarray(p, float) * 1.0
-    if not worn:
-        p = head(p, "woman")
-    y = p[..., 1].copy()
-    p *= _wide(y)
-    p[..., 1] = np.where(y < 0.95, y * LEG, y + UP)
-    return p
-
-
 def unbuild(p):
     p = np.asarray(p, float) * 1.0
     y = p[..., 1]
@@ -57,15 +48,9 @@ def unbuild(p):
 hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.174, 0.174, 0.169, 0.155, 0.136, 0.117, 0.109, 0.07, 0.035, 0.028])
 
 
-def bare(entry):
-    """Leaves out the skin that hair, hat and clothes always cover."""
-    p, *_, faces, _ = entry.mesh
-    h = p[:, 1] - CHIN
-    a = np.abs(np.degrees(np.arctan2(p[:, 0], p[:, 2] - HEAD_Z)))
-    hidden = (h > hairline(a) + 0.020) | (p[:, 1] < 1.34)
-    mesh = list(entry.mesh)
-    mesh[-2] = faces[~hidden[faces].all(1)]
-    entry.mesh = tuple(mesh)
+EAR = np.array([0.0800, CHIN + 0.0880, -0.0100])
+ROWS = [0, 0.0007, 0.0018, 0.0034, 0.0056, 0.0084, 0.0116, 0.0145]  # of the chin
+surface, build, bare = planes.wearer(planes.keen, _wide, LEG, UP, hairline)
 
 
 # --- what falls -------------------------------------------------------------------------------------------
@@ -138,7 +123,7 @@ def woven(p, q, wide=0.074, step=0.100):
     mid = 0.012 + wide / 2
     up = 0.012 + wide
     dash = (np.abs(along / whole * n * 5 % 1 - 0.5) < 0.30)[..., None]
-    lines = ((MOSS, inside(d - up - 0.024, 0.0045)), (CREAM, inside(d - up - 0.038, 0.0030) * dash))
+    lines = ((MOSS, inside(d - up - 0.024, 0.0045)), (CREAM, inside(d - up - 0.038, 0.0030) * dash), (RUST_DARK, inside(d - up - 0.085, 0.0130)), (RUST_DARK, inside(d - up - 0.112, 0.0035)), (OCHRE, inside(d - up - 0.085, 0.0022)))
     raised = inside(d - mid, wide / 2)[..., 0] * 0.8 + inside(d - mid - (zig - 0.5) * wide * 0.56, 0.0085)[..., 0] * 1.3 + sum(m[..., 0] for _, m in lines) * 0.9
     p.emboss(lambda u, v: raised)
     for c, m in (*lines, (MOSS, inside(d - mid, wide / 2)), (CREAM, inside(d - mid - (zig - 0.5) * wide * 0.56, 0.0085)), (RUST_DARK, inside(d - mid - wide / 2, 0.0035)), (RUST_DARK, inside(d - 0.005, 0.0065))):
@@ -231,7 +216,9 @@ def cape(s):
     q[..., 1] += 0.34 * k * np.maximum(1.16 - q[..., 1], 0)
     p = s.patch(1536, 700, RUST)
     weave(p, 5, 0.016)
-    folds(p, fell, WARM, INK, wide=6, depth=0.005, ink_at=0.010, pen_width=7, least=7, top=0.10)
+    # Heavy wool: few folds, and those are pressed in. They start under the cowl and run out over the shoulders and to the points.
+    relief.creased(p, [[(0.045, 0.10), (0.052, 0.30), (0.036, 0.52)], [(0.135, 0.11), (0.150, 0.26), (0.172, 0.44)], [(0.225, 0.12), (0.236, 0.34), (0.226, 0.58)], [(0.318, 0.11), (0.312, 0.28), (0.330, 0.46)], [(0.402, 0.13), (0.418, 0.32), (0.410, 0.56)], [(0.462, 0.17), (0.480, 0.30), (0.484, 0.42)], [(0.560, 0.15), (0.548, 0.34), (0.556, 0.60)], [(0.628, 0.11), (0.642, 0.27), (0.630, 0.43)], [(0.716, 0.12), (0.704, 0.36), (0.716, 0.60)], [(0.812, 0.11), (0.800, 0.25), (0.786, 0.42)], [(0.905, 0.11), (0.912, 0.34), (0.900, 0.56)]], 15, 2.2, 0.72)
+    relief.creased(p, [[(0.246, 0.62), (0.262, 0.70), (0.292, 0.74)], [(0.744, 0.60), (0.730, 0.69), (0.704, 0.74)], [(0.520, 0.46), (0.526, 0.58), (0.514, 0.70)], [(0.985, 0.40), (0.978, 0.54), (0.988, 0.70)]], 11, 1.5, 0.76)
     # Behind her right shoulder it was torn on a thorn, and before on the left.
     relief.mended(p, [(0.060, 0.34), (0.098, 0.31), (0.102, 0.45), (0.064, 0.47)], "#8d6145", CREAM, 0.42)
     relief.darned(p, (0.585, 0.40), (0.600, 0.52), CREAM, 6, 0.0055, 0.0022)
@@ -282,6 +269,9 @@ def cowl(s):
     p = s.patch(620, 150, RUST)
     tone(p, [[(0, 0.60), (0.3, 0.50), (0.6, 0.62), (1, 0.52), (1, 1), (0, 1)]], WARM)
     relief.creased(p, [[(0.05, 0.38), (0.35, 0.30), (0.6, 0.42)], [(0.45, 0.62), (0.7, 0.52), (0.95, 0.60)]], 8, 1.1, 0.66)
+    # Knitted on: ribs that run round it lengthwise, the upper edge bound with moss.
+    p.emboss(lambda u, v: 1.1 * np.abs(np.sin(u * 62 * math.pi)) - 0.6)
+    p.shade(lambda u, v: 1 - 0.16 * smooth(0.42, 0.0, np.abs(np.sin(u * 62 * math.pi))))
     a = np.linspace(-180, 180, 41) * D
     b = np.linspace(0, TAU, 11)
     front = np.exp(-((a / 0.75) ** 2))
@@ -309,9 +299,12 @@ def cowl(s):
 
 
 def seat(a, grow=0.0):
-    """Where the hat sits: a ring round the head that rises to the front."""
-    x, z = ring(a, 0.099 + grow, 0.103 + grow, 0.116 + grow, 2.1)
-    return x, CHIN + 0.182 + 0.20 * z, z + HEAD_Z - 0.004
+    """Where the hat sits: a ring round the hair that rises to the front."""
+    a = np.asarray(a, float)
+    h = 32.6 + 4.6 * np.cos(a)
+    q = planes.keen().surface(a, h * U, plain=True)
+    out = 5.2 * U + grow
+    return q[..., 0] + out * np.sin(a), q[..., 1], q[..., 2] + out * np.cos(a)
 
 
 def hat(s):
@@ -347,9 +340,9 @@ def hat(s):
     g = []
     for ti, k, h in zip(t, size, high):
         x, y, z = seat(a, 0.0)
-        m = np.array([0, CHIN + 0.182 + h, HEAD_Z - 0.004])
+        m = np.array([0, CHIN + 32.6 * U + h, planes.EAR])
         pinch = 1 - 0.30 * smooth(0.45, 0.95, ti) * ahead * np.abs(np.sin(a))
-        g.append(np.stack([m[0] + x * k * pinch + 0.016 * ti**2, y * k + (CHIN + 0.182) * (1 - k) + h + 0.014 * ti * c * smooth(0.5, 0.9, ti), m[2] + (z - m[2]) * k - 0.034 * ti**2], 1))
+        g.append(np.stack([m[0] + x * k * pinch + 0.016 * ti**2, y * k + (CHIN + 32.6 * U) * (1 - k) + h + 0.014 * ti * c * smooth(0.5, 0.9, ti), m[2] + (z - m[2]) * k - 0.034 * ti**2], 1))
     s.part.grid(lid(np.stack(g))[::-1], felt, "head", (0.01, 0.01, 0.99, 0.99), away=np.array([0, CHIN + 0.24, HEAD_Z - 0.01]))
     # The band, plaited of three cords, and the feather stuck behind it.
     n = 96
@@ -450,9 +443,7 @@ def outfit():
     cape(s)
     sling(s, 0.68, HIDE, "#3c2a20", s.plain(IRON, "metal"), "#c9b48c")
     cowl(s)
-    m = len(s.part.chunks)
     hat(s)
-    fit(s.part, m, "woman")
     return Entry(s.name, s.part, ["main", "trim", "skin"], s.bones, s.springs)
 
 
@@ -468,48 +459,60 @@ def on_poncho(a, y, off):
 
 
 def hair():
-    """Tied low behind, the tail brought forward over her left shoulder; a long lock before each ear, a short fringe under the hat."""
-    h = Hair("hair:rhosyn", 7, ring=0.150, cap=0.78).cap(0.005, line=hairline).drawn(188, 7, lift=20)
-    tie = np.array([0.018, CHIN + 0.034, -0.104])
-    # Drawn back from the temples and down from under the hat to the tie.
+    """
+    What the hat leaves to be seen: a fringe parted on her right and swept across the brow, a pair of long locks before each ear, broad
+    ones drawn back behind the ears to a cord at the nape, and from there a heavy tail over her left shoulder.
+    """
+    h = Locks("hair:rhosyn", planes.keen(), 7, base=196)
+    tie = h.skin(172, 5.6, 3.6)[0]
+    # The scalp under all of it, down to the nape.
+    ground = h.picture(60, 60, base=150)
+    aa, k = np.meshgrid(np.linspace(-180, 180, 49), np.linspace(0, 1, 11))
+    edge = np.interp(np.abs(aa), [0, 50, 70, 86, 100, 118, 140, 180], [33, 31, 27, 23, 15, 7, 4.6, 3.4])
+    h.part.grid(h.skin(aa, 41.6 * (1 - k) + edge * k, 1.5 - 1.1 * (k > 0.99))[0], ground, "head", away=(0, CHIN + 0.12, 0.0))
+    h._light(h.part.chunks[-1])
+    # Drawn back to the cord. Broad and quiet; each lies on the one below it.
+    for a, h0, h1, wide, lines, off in ((104, 17, 8.0, 3.4, 1, 1.4), (168, 24, 12.5, 4.6, 2, 3.0), (142, 25, 12.0, 4.4, 2, 3.6), (118, 25, 12.0, 4.2, 2, 4.0), (97, 25.5, 14.5, 3.8, 2, 4.2)):
+        for m in (-1, 1):
+            u = h.rng.uniform(-0.6, 0.6)
+            h.lock([(a * 0.9, 41, 1.5), (a * 0.96, 34, off + 0.4), (a, h0 + u, off + 1.2), (a + (176 - a) * 0.45, h1 + 3 + u, off + 1.3), (a + (177 - a) * 0.80, 8.4, off + 0.8), (178, 4.6, off + 0.4)], wide, h.painted(wide, lines, (0.42, 0.045) if a in (118, 142) else None, 0.0 if a == 104 else 0.7), m, belly=0.55, root=0.75, tip=2.2)
+    # Two thin ones that got away, over the ear and at the nape.
+    h.lock([(120, 40, 2), (124, 33, 4.8), (132, 24, 6.4), (146, 16, 7.0), (150, 9, 6.6), (143, 3.2, 8.4)], 1.5, h.painted(1.5, 1), -1, belly=0.5)
+    # Before the ears: a long one that ends under the jaw, and a shorter one on its front edge. On her left both are longer.
     for m in (-1, 1):
-        for i, (a, top, w) in enumerate(((66, 0.180, 0.024), (84, 0.185, 0.028), (106, 0.190, 0.030), (130, 0.190, 0.030), (156, 0.190, 0.028))):
-            h.blade([scalp(m * a, top, 0.006), scalp(m * (a + (180 - a) * 0.22), top - 0.045, 0.014), scalp(m * (a + (180 - a) * 0.58), 0.085 + 0.02 * (i % 2), 0.015), tie + [m * 0.010, 0, 0.004]], w, raw=True, root=0.6, belly=0.45, tip=0.45, thick=0.24, cup=0.28, skin=(1, 0, 2, 3, 0)[i], fine=2.0, n=15, sides=8)
-        h.blade([scalp(m * 118, 0.075, 0.004), scalp(m * 145, 0.052, 0.012), tie + [m * 0.008, -0.004, 0.002]], 0.020, raw=True, root=0.4, tip=0.4, thick=0.26, skin=3, n=10, sides=8)
-    for i, (a, top) in enumerate(((74, 0.170), (-95, 0.172), (118, 0.176), (-143, 0.176))):
-        m, a = (1 if a > 0 else -1), abs(a)
-        h.blade([scalp(m * a, top, 0.014), scalp(m * (a + (180 - a) * 0.22), top - 0.045, 0.022), scalp(m * (a + (180 - a) * 0.58), 0.090, 0.023), tie + [m * 0.012, 0.002, 0.004]], 0.0105, raw=True, root=0.5, belly=0.45, tip=0.4, thick=0.4, cup=0.25, skin=(3, 1, 0, 3)[i], fine=2.0, n=15, sides=6)
-    h.made.clear()
+        d = 0.0 if m < 0 else -2.6
+        h.lock([(74, 41, 1.6), (79, 34, 4.4), (82, 27, 5.2), (84, 18, 5.2), (84, 8, 5.0), (77, 0, 4.4), (68, -6.2 + d, 5.2)], 2.5, h.painted(2.5, 2, (0.46, 0.045), 0.6), m, belly=0.42, rows=18)
+        h.lock([(64, 41, 1.6), (68, 34, 4.8), (73, 27, 5.7), (78, 19, 5.9), (79, 11, 5.4), (71, 4.6 + d * 0.6, 4.2)], 1.5, h.painted(1.5, 1), m, belly=0.45, cols=5)
+    # The fringe: from a parting over her right eye three broad locks sweep to her left, two to her right, none as long as the next.
+    for path, wide, lines, light, how in [
+        ([(-6, 41, 1.7), (-11.5, 36, 3.9), (-14.0, 30.5, 4.9), (-15.6, 25, 4.8), (-16.6, 20.0, 4.3)], 2.6, 1, None, {}),
+        ([(-5, 41, 1.7), (-8.4, 36, 3.8), (-10.6, 30.5, 4.7), (-13.0, 25.6, 4.5), (-15.4, 21.9, 4.0)], 2.9, 2, (0.52, 0.05), {}),
+        ([(6, 41, 1.7), (9.0, 36, 3.9), (12.0, 30.5, 4.9), (14.6, 24.4, 4.8), (16.2, 18.4, 4.2)], 3.4, 2, None, {}),
+        ([(-1, 41, 1.8), (0.4, 36, 3.7), (3.6, 30.5, 4.6), (8.2, 25.4, 4.6), (13.2, 21.6, 4.1)], 3.6, 2, (0.52, 0.05), {}),
+        ([(-4, 41, 1.8), (-5.2, 36, 3.8), (-3.6, 30.5, 4.7), (0.2, 25.8, 4.3), (5.6, 22.6, 3.6)], 3.2, 2, None, dict(belly=0.42)),
+        ([(-5, 41, 1.7), (-7.0, 36, 3.9), (-7.6, 31.0, 4.7), (-7.0, 27.0, 4.2), (-4.8, 23.6, 3.4)], 1.7, 1, None, {}),
+    ]:
+        h.lock(path, wide, h.painted(wide, lines, light), front=True, **how)
     # The tail: over her left shoulder and down on the breast.
-    spine = spline([tie, tie + [0.030, -0.020, -0.020], [0.090, CHIN + 0.012, -0.075], [0.118, CHIN - 0.012, 0.0], on_poncho(46, CHIN - 0.090, 0.026), on_poncho(32, CHIN - 0.185, 0.022), on_poncho(28, CHIN - 0.285, 0.020)], 7)
+    spine = spline([tie, tie + [0.030, -0.022, -0.022], [0.090, CHIN + 0.008, -0.075], [0.118, CHIN - 0.012, 0.0], on_poncho(46, CHIN - 0.090, 0.030), on_poncho(32, CHIN - 0.185, 0.026), on_poncho(28, CHIN - 0.300, 0.020)], 7)
     w = h.chain("tail", spine, stiff=7.0, gravity=0.3, drag=0.6, radius=0.01)
     fine = spline(spine, 24)
-    whole, h.round = h.round, 0.25
-    for k, (b, off, long, wd, skin) in enumerate(((0, 0, 1.0, 0.030, 0), (0.6, 0.016, 0.93, 0.024, 1), (2.2, 0.017, 0.84, 0.023, 2), (3.8, 0.016, 0.96, 0.022, 3), (5.2, 0.017, 0.76, 0.021, 1))):
+    for b, off, long, wd, lines, light in ((0, 0.0, 1.0, 0.027, 2, None), (2.4, 0.016, 0.84, 0.020, 1, None), (3.5, 0.017, 0.95, 0.021, 2, (0.34, 0.05)), (0.3, 0.017, 0.91, 0.022, 2, (0.30, 0.05)), (1.3, 0.018, 0.77, 0.018, 1, None), (5.3, 0.018, 0.70, 0.019, 1, (0.34, 0.05)), (4.4, 0.020, 0.88, 0.016, 1, None)):
         s = np.linspace(0, long, 24)
         way = np.stack([np.interp(s, np.linspace(0, 1, 24), fine[:, j]) for j in range(3)], 1)
         t = unit(np.gradient(way, axis=0))
         o1 = unit(np.cross(t, [0.0, 1.0, 0.25]))
         o2 = np.cross(o1, t)
-        swell = off * np.interp(s, [0, 0.12, 0.5, 1], [0.35, 1, 1.15, 0.5 + 0.9 * (k % 2)])
+        swell = off * np.interp(s, [0, 0.12, 0.5, 1], [0.30, 0.95, 1.25, 0.6 + 1.0 * (lines % 2)])
         way = way + (o1 * math.cos(b) + o2 * math.sin(b)) * swell[:, None]
-        h.blade(way, wd, raw=True, up=unit(way * [1, 0, 1] - [0.05, 0, 0]) + [0, 0.2, 0], weights=w, root=0.45, belly=0.42, tip=0.02, thick=0.42, cup=0.2, skin=skin, fine=1.5, n=24, straight=(0.42, 1.0), sides=8, past="woman")
-    h.round = whole
+        h.skins = [h.painted(2.8, lines, light, 0.8)]
+        h.blade(way, wd, raw=True, up=unit(way * [1, 0, 1] - [0.05, 0, 0]) + [0, 0.2, 0], weights=w, root=0.55, belly=0.40, tip=0.02, thick=0.62, cup=0.2, fine=1.6, n=24, straight=(0, 1), sides=9)
     cord = h.part.atlas.patch(60, 60).fill((1, 200))
     a = np.linspace(0, TAU, 13)[:-1]
-    u1, u2 = np.array([0.75, 0, 0.62]), np.array([0.2, 0.93, -0.25])
-    for k in (0, 1):
-        c = tie + np.array([0.008, -0.004, -0.004]) + np.array([0.008, -0.006, -0.006]) * k
-        h.part.tube(c + np.cos(a)[:, None] * u1 * 0.020 + np.sin(a)[:, None] * u2 * 0.020, 0.0055, cord, "head", loop=True, up=(0.5, -0.4, -0.7), sides=6)
-    # Before the ears one long lock each, and a short fringe that comes out from under the hat.
-    for m, end in ((-1, -0.035), (1, -0.005)):
-        h.blade([(m * 47, 0.196, 0.006), (m * 60, 0.150, 0.017), (m * 65, 0.090, 0.016), (m * 63, 0.030, 0.013), (m * 58, end, 0.018)], 0.0165, n=26, root=0.45, belly=0.35, thick=0.32, cup=0.3, skin=1, fine=1.4, past="woman")
-        h.blade([(m * 54, 0.192, 0.006), (m * 70, 0.140, 0.016), (m * 74, 0.080, 0.019), (m * 72, end + 0.075, 0.022)], 0.0095, n=18, root=0.4, thick=0.35, skin=2, fine=1.4, sides=6)
-    for a_, end, wd, bend, off, skin in ((-40, 0.122, 0.018, -9, 0.015, 0), (-24, 0.134, 0.015, -8, 0.015, 2), (-9, 0.142, 0.012, -7, 0.015, 1), (6, 0.146, 0.010, 6, 0.015, 3), (20, 0.138, 0.014, 8, 0.015, 1), (38, 0.124, 0.018, 10, 0.015, 0)):
-        h.blade([(a_ * 0.7, 0.206, 0.006), (a_ * 0.92, 0.186, 0.014), (a_ + bend * 0.5, end + 0.020, 0.015), (a_ + bend * 1.4, end, off)], wd, n=16, root=0.5, belly=0.4, thick=0.26, cup=0.3, skin=skin, fine=1.4)
-    h.points(most=0.031).loose([
-        ([(-52, 0.176, 0.020), (-64, 0.120, 0.026), (-68, 0.060, 0.026), (-62, 0.004, 0.030)], 0.8),
-        ([(54, 0.176, 0.020), (68, 0.116, 0.028), (72, 0.054, 0.030), (66, 0.006, 0.034)], 0.8),
-        ([(-150, 0.054, 0.010), (-146, 0.026, 0.020), (-134, -0.002, 0.034)], 0.8),
-    ], past="woman")
+    t = unit(spine[1] - spine[0])
+    u1 = unit(np.cross(t, [0, 1.0, 0]))
+    u2 = np.cross(u1, t)
+    for k in range(3):
+        c = tie + t * (0.006 + 0.010 * k)
+        h.part.tube(c + np.cos(a)[:, None] * u1 * 0.021 + np.sin(a)[:, None] * u2 * 0.021, 0.0055, cord, "head", loop=True, up=t, sides=6)
     return h
