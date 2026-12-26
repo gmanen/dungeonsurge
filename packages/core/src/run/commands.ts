@@ -4,10 +4,15 @@
  * generator and returns the new state and its events, or a sentence and no
  * change.
  */
-import { indexContent, type CharacterBuild, type Content } from "@dungeonsurge/content";
+import {
+  indexContent,
+  type CharacterBuild,
+  type Content,
+  type ItemInstance,
+} from "@dungeonsurge/content";
 import { worldToHex } from "../space.ts";
 import { validateBuild } from "../character/build.ts";
-import { withItem, withoutItem } from "../character/edit.ts";
+import { withItem, withoutItem, type BuildEdit } from "../character/edit.ts";
 import { hexDistance, hexKey, hexNeighbors } from "../hex.ts";
 import { createRng } from "../rng.ts";
 import { addCounts, salvageOf } from "./loot.ts";
@@ -196,10 +201,21 @@ function rebuild(ctx: Ctx, index: number, build: CharacterBuild): void {
 }
 
 /** Build problems the change introduced, from the build rules. */
-const newProblems = (ctx: Ctx, before: CharacterBuild, after: CharacterBuild): string[] => {
-  const old = new Set(validateBuild(ctx.content, before));
-  return validateBuild(ctx.content, after).filter((p) => !old.has(p));
+const newProblems = (content: Content, before: CharacterBuild, after: CharacterBuild): string[] => {
+  const old = new Set(validateBuild(content, before));
+  return validateBuild(content, after).filter((p) => !old.has(p));
 };
+
+/** What a member's build becomes with an item of the pack put on, or why it can't wear it. */
+export function wearing(
+  content: Content,
+  build: CharacterBuild,
+  instance: ItemInstance,
+): BuildEdit {
+  const edit = withItem(content, build, instance);
+  const problem = edit.ok ? newProblems(content, build, edit.build)[0] : undefined;
+  return problem === undefined ? edit : { ok: false, error: problem };
+}
 
 const equip: Handler<"equip"> = (ctx, command) => {
   const refused = inFight(ctx, "change gear");
@@ -209,12 +225,10 @@ const equip: Handler<"equip"> = (ctx, command) => {
   if (!instance) return "There is no such item in the pack.";
   const member = memberAt(ctx, command.member);
   if (!member) return "There is no such member in the party.";
-  const cant = (why: string) =>
-    `${memberName(member)} can't wear the ${itemName(ctx.content, instance)}: ${why}`;
-  const edit = withItem(ctx.content, member.build, instance);
-  if (!edit.ok) return cant(edit.error);
-  const problem = newProblems(ctx, member.build, edit.build)[0];
-  if (problem) return cant(problem);
+  const edit = wearing(ctx.content, member.build, instance);
+  if (!edit.ok) {
+    return `${memberName(member)} can't wear the ${itemName(ctx.content, instance)}: ${edit.error}`;
+  }
 
   const replaced = member.build.equipment.filter((e) => !edit.build.equipment.includes(e));
   const items = [...s.pack.items];
@@ -243,7 +257,7 @@ const unequip: Handler<"unequip"> = (ctx, command) => {
     `${memberName(member)} can't take off the ${itemName(ctx.content, instance)}: ${why}`;
   const edit = withoutItem(ctx.content, member.build, command.item);
   if (!edit.ok) return cant(edit.error);
-  const problem = newProblems(ctx, member.build, edit.build)[0];
+  const problem = newProblems(ctx.content, member.build, edit.build)[0];
   if (problem) return cant(problem);
   ctx.s.pack = { ...ctx.s.pack, items: [...ctx.s.pack.items, instance] };
   rebuild(ctx, command.member, edit.build);

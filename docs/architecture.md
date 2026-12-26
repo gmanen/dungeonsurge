@@ -798,12 +798,13 @@ the client needs to know something about the rules, add a query to `core`.
     (`stage.portrait`), again when the gear changes.
   - _The party's things_ (`run/panels.ts`, `run/status.ts`), behind "Party and
     pack" or a click on a card: they open over the dungeon, which stands still
-    until Esc or P closes them. Party
-    (HP from `memberMaxHp`, downed, injuries, XP, a heal per member, gear
-    with "Take off"), supplies (a heal asks who; rest; "Survey this room")
-    and pack (items by `itemLabel`, "Equip on...", "Disassemble",
-    materials, survey data); during a fight they are off with a sentence
-    (`packLocked`). Under the map: where the leader stands
+    until Esc or P closes them. Everybody with a portrait, health, injuries
+    and gear, the supplies and the pack. Things are small drawings
+    (`things.ts`, picked by `symbol` in items.json and supplies.json) with
+    their rarity's colour; the one tapped tells about itself below its row,
+    with what can be done: take off, use, give to somebody (`wearing` of core
+    says what it takes the place of, or why they can't), break down. During a
+    fight all that is off with a sentence (`packLocked`). Under the map: where the leader stands
     (`whereText`, "A corridor" between rooms), the log, pause, and "Leave the
     dungeon". "Abandon run" and the seed are in the pause panel.
     Props next to the leader offer a button (`propOffers`: "Open the

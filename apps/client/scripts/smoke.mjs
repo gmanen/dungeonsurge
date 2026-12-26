@@ -952,6 +952,19 @@ async function dungeonRun(page, origin) {
   }
   check(walked !== null, "the walking keys do not move the party");
   step(`walked with ${walked.code}: ${walked.moved.toFixed(1)} hexes, explored +${walked.grown}`);
+  // Gear: the leader takes something off, and it lies in the pack.
+  await page.click(".things-button");
+  await page.click(".run-member .thing-tile");
+  const worn = await page.evaluate(() => window.__ds.run.state.party[0].build.equipment.length);
+  await page.click('[data-do="take-off"]');
+  await page.waitForSelector(".run-pack .thing-tile", { timeout: TIMEOUT });
+  const left = await page.evaluate(() => window.__ds.run.state.party[0].build.equipment.length);
+  check(left === worn - 1, "what is taken off does not leave the leader");
+  await page.click(".run-pack .thing-tile");
+  await page.click('[data-do="wear"]');
+  await page.waitForSelector(".run-pack .thing-tile", { state: "detached", timeout: TIMEOUT });
+  await page.click('[data-run="close-things"]');
+  step("gear taken off and put on again");
   // Each portrait is taken once, on an early frame, and kept: a dark one would stay dark.
   // It takes some twenty frames, which is many seconds without a graphics card.
   await page

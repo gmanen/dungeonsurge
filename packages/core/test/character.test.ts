@@ -112,6 +112,7 @@ describe("weapons set the basic attack", () => {
         id: "parrying-dagger",
         name: "Parrying Dagger",
         kind: "weapon",
+        symbol: "dagger",
         occupies: ["off-hand"],
         attack: { style: "dagger", damage: 3, stat: "dex" },
         stats: { agi: 1 },

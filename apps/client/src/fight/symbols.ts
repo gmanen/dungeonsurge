@@ -95,15 +95,27 @@ const DRAWINGS: Record<MoveSymbol, readonly string[]> = {
 
 const SVG = "http://www.w3.org/2000/svg";
 
-export function drawSymbol(symbol: MoveSymbol): SVGSVGElement {
+/** Shapes on a square of 48; `turn`: degrees, for what is drawn standing and shown aslant. */
+export interface Shapes {
+  readonly paths: readonly string[];
+  readonly turn?: number;
+}
+
+export const drawSymbol = (symbol: MoveSymbol): SVGSVGElement =>
+  drawShapes({ paths: DRAWINGS[symbol] });
+
+export function drawShapes({ paths, turn }: Shapes): SVGSVGElement {
   const svg = document.createElementNS(SVG, "svg");
   svg.setAttribute("viewBox", "0 0 48 48");
   svg.setAttribute("class", "move-symbol");
   svg.setAttribute("aria-hidden", "true");
-  for (const d of DRAWINGS[symbol]) {
+  // What is turned may stand out a little.
+  svg.setAttribute("overflow", "visible");
+  for (const d of paths) {
     const shape = document.createElementNS(SVG, "path");
     shape.setAttribute("d", d);
     shape.setAttribute("fill-rule", "evenodd");
+    if (turn) shape.setAttribute("transform", `rotate(${turn} 24 24)`);
     svg.append(shape);
   }
   return svg;
