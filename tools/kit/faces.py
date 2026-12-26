@@ -198,8 +198,9 @@ EYES["eager"] = {
     "lid": [(-231, 29), (-185, 115), (-98, 166), (6, 180), (117, 160), (197, 103), (243, 29)],
     "foot": [(236, -14), (222, -48), (166, -82), (55, -109), (-55, -109), (-160, -72), (-215, -24)],
     "heavy": 66,
-    "iris": (-7, 24, 141, 166),
+    "iris": (-7, 24, 144, 170),
     "second": "#f6bf3c",
+    "ramp": [(0, "#4e1f12"), (0.22, "#74300f"), (0.40, "#b85a12"), (0.55, "#e6951f"), (0.74, "#fbc842"), (1, "#ffe888")],
     "fold": ([(-185, 194), (-80, 250), (37, 262), (160, 238), (234, 184)], [1, 7, 10, 7, 1]),
     "brow": ([(-228, 392), (-98, 409), (74, 394), (264, 329)], [8, 26, 24, 3]),
     "points": [(1.0, (70, 26), 34), (0.90, (72, 48), 32), (0.76, (54, 62), 24)],
@@ -748,11 +749,22 @@ def iris(c, e, shape, ball, oval, at, r, pupil, m, close):
     second = np.array([int(e["second"][i : i + 2], 16) for i in (1, 3, 5)])
     tone = lambda f: tuple(int(v) for v in np.clip(second * f, 0, 255))
     c.lay(ball, (176, 176, 176), EYE)
-    # Two steps to the light at its foot, each a crescent that follows the ball.
-    crescent = lambda k, up: both(oval(0, 0, rx * k, ry * k), ImageChops.invert(oval(0, ry * up, rx * 1.02, ry)))
-    c.lay(both(ball, soft(crescent(1, 0.62), 1.5)), tone(0.92), strength=0.55)
-    c.lay(both(ball, soft(crescent(0.90, 0.36), 1.5)), tone(1.10), strength=0.85)
-    c.lay(both(ball, soft(ImageChops.subtract(ball, oval(0, -ry * 0.80, rx * 1.3, ry * 1.12)), 2)), (84, 84, 92), EYE, 0.92)
+    if "ramp" in e:
+        # One clear run of colour from the lid to the foot, as light falls through glass; only the rim takes the eyes' dye.
+        steps, colours = zip(*e["ramp"])
+        colours = np.array([[int(v[i : i + 2], 16) for i in (1, 3, 5)] for v in colours])
+        for v in np.arange(0, 1, 0.04):
+            low, high = iy + ry * (1 - 2 * v - 0.085), iy + ry * (1 - 2 * v)
+            tint = tuple(int(np.interp(v + 0.02, steps, colours[:, i])) for i in range(3))
+            c.lay(both(ball, shape([(ix - 2 * rx, low), (ix + 2 * rx, low), (ix + 2 * rx, high), (ix - 2 * rx, high)])), tint)
+        foot = [(ix + rx * p, iy + ry * q) for p, q in ((-0.95, -0.42), (-0.5, -0.54), (-0.25, -0.44), (0.05, -0.58), (0.35, -0.46), (0.6, -0.54), (0.95, -0.42), (1, -2), (-1, -2))]
+        c.lay(both(both(shape(foot), oval(0, 0, rx * 0.85, ry * 0.85)), ball), "#ffeb9c", strength=0.9)
+    else:
+        # Two steps to the light at its foot, each a crescent that follows the ball.
+        crescent = lambda k, up: both(oval(0, 0, rx * k, ry * k), ImageChops.invert(oval(0, ry * up, rx * 1.02, ry)))
+        c.lay(both(ball, soft(crescent(1, 0.62), 1.5)), tone(0.92), strength=0.55)
+        c.lay(both(ball, soft(crescent(0.90, 0.36), 1.5)), tone(1.10), strength=0.85)
+        c.lay(both(ball, soft(ImageChops.subtract(ball, oval(0, -ry * 0.80, rx * 1.3, ry * 1.12)), 2)), (84, 84, 92), EYE, 0.92)
     if close:
         # Short uneven strokes round the pupil, a step lighter or darker than what they lie on.
         for j, a in enumerate(np.radians([12, 38, 62, 118, 146, 172, 198, 224, 250, 278, 306, 336])):
@@ -845,7 +857,7 @@ def deep_eye(c, m, x, y, e, shut, brows, mood, squeeze, close=False):
     # The lid throws one flat cool shadow on all of it.
     cast = both(white, soft(shape(np.vstack([edge + [0, 60], (edge - [0, 40 + 0.12 * lid])[::-1]])), 1.2))
     c.lay(both(cast, ImageChops.invert(ball)), "#b9adc6", strength=0.92)
-    c.lay(both(cast, ball), (44, 44, 54), EYE, 0.55)
+    c.lay(both(cast, ball), (44, 44, 54), EYE, 0.38 if "ramp" in e else 0.55)
     if gaze:
         gaze.cast = ImageChops.lighter(gaze.cast, cast)
     if close and not e.get("neat"):
@@ -1022,12 +1034,12 @@ def paint(look, shut=False, mood=None, close=False, apart=False):
         top = [(-0.0150, 0.0412), (-0.0075, 0.0396), (0.0, 0.0392), (0.0075, 0.0396), (0.0150, 0.0412)]
         low = [(0.0092, 0.0335), (0.0, 0.0303), (-0.0092, 0.0335)]
         inside = c.shape(np.vstack([spline(top, 30), spline([top[-1], *low, top[0]], 30)]))
-        c.lay(inside, "#8a3436")
-        c.lay(ImageChops.multiply(inside, c.shape(disc(0, 0.0304, 0.0078, 0.0034))), "#dd7f76")
-        c.lay(c.shape(stroke(top, [0.0004, 0.0012, 0.0010, 0.0012, 0.0004])), (66, 66, 66), SKIN)
-        c.lay(c.shape(stroke([top[-1], *low, top[0]], [0.0005, 0.0007, 0.0009, 0.0007, 0.0005])), (84, 84, 84), SKIN)
+        c.lay(inside, "#a54640")
+        c.lay(ImageChops.multiply(inside, c.shape(disc(0, 0.0306, 0.0098, 0.0049))), "#f0a093")
+        c.lay(c.shape(stroke(top, [0.0003, 0.0010, 0.0008, 0.0010, 0.0003])), (84, 80, 80), SKIN)
+        c.lay(c.shape(stroke([top[-1], *low, top[0]], [0.0003, 0.0005, 0.0006, 0.0005, 0.0003])), (112, 104, 104), SKIN)
         for m in (-1, 1):
-            c.lay(c.shape(stroke([(m * 0.0143, 0.0407), (m * 0.0166, 0.0431)], [0.0012, 0.0002])), (74, 74, 74), SKIN)
+            c.lay(c.shape(stroke([(m * 0.0143, 0.0407), (m * 0.0166, 0.0431)], [0.0009, 0.0002])), (92, 88, 88), SKIN)
     elif f["mouth"] == "oh":
         # An upright round: the breath stops.
         big = lambda pts: [(x * 1.35, 0.0356 + (y - 0.0356) * 1.35) for x, y in pts]

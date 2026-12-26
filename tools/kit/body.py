@@ -434,10 +434,10 @@ def front_of_face(x, h):
     return out
 
 
-def round_face(p, n):
+def round_face(p, n, begins=(0.02, 0.05)):
     """Light falls on a face as on an egg: no harsh shadows from the nose and the lids."""
     egg = unit((p - np.array([0, CHIN + 0.115, -0.01])) / np.array([0.088, 0.13, 0.1]) ** 2)
-    front = smooth(0.02, 0.05, p[:, 2])[:, None] * smooth(CHIN - 0.004, CHIN + 0.006, p[:, 1])[:, None]
+    front = smooth(*begins, p[:, 2])[:, None] * smooth(CHIN - 0.004, CHIN + 0.006, p[:, 1])[:, None]
     return n * (1 - front) + egg * front
 
 
@@ -460,7 +460,7 @@ def head_part(drawn=False, pate=None, chin=None):
     if pate:
         rows = np.linspace(1, 0, len(h))
         pate(skin, lambda a, high: (0.5 + np.asarray(a) / 360, np.interp(high, h, rows)))
-    lit = (lambda q, n: round_face(q + [0, 0.006, 0], n)) if chin else round_face  # the light goes round the tip of a small chin
+    lit = (lambda q, n: round_face(q + [0, 0.006, 0], n, (-0.050, -0.030))) if chin else round_face  # the light goes round the tip of a small chin
     part.grid(p, skin, mouth, (0, 1, 1, 0), away=centre, normals=lit)
     thin = np.repeat(np.concatenate([[0, 0.4], h[2:] * 0 + 1])[:, None], 65, 1)
     # A thinner line round the lips, or it would fill the crease between them.

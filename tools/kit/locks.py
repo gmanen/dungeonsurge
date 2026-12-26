@@ -77,15 +77,15 @@ class Locks(hair.Hair):
             c = b + rng.uniform(0.05, 0.16) * (c1 - c0)
         return out
 
-    def painted(self, width, lines=2, light=None):
-        """What is drawn on one lock."""
+    def painted(self, width, lines=2, light=None, dark=1.0):
+        """What is drawn on one lock. `dark`: how wide its darker side is."""
         rng = self.rng
-        side = [(2, 0.12), (1.80, 0.18), (1.62, 0.46), (1.42, 0.72), (1.18, 0.92), (1.04, 0.99), (2, 0.99)]
+        side = [(2, 0.12), *((2 - (2 - c) * dark, t) for c, t in ((1.80, 0.18), (1.62, 0.46), (1.42, 0.72), (1.18, 0.92), (1.04, 0.99))), (2, 0.99)]
         ways = [([(1 + v, a), (1 + v * 0.75, (a + b) / 2), (1 + v * 0.35, b)], 5.0, 0.50) for v in rng.permutation([-0.45, 0.05, 0.5])[:lines] for a, b in [(rng.uniform(0.30, 0.60), rng.uniform(0.86, 0.97))]]
         for v in np.linspace(-0.62, 0.50, 4 if width > 3.3 else 3 if width > 2.5 else 2):
             a = 0.62 + rng.uniform(-0.10, 0.07) + 0.10 * abs(v)
             ways.append(([(1 + v, a), (1 + v * 0.8, (a + 0.93) / 2), (1 + v * 0.55, rng.uniform(0.90, 0.97))], 3.2, 0.74))
-        return self.picture(round(110 + 26 * width), 470, [side], ways, self.torn(*light) if light else ())
+        return self.picture(round(110 + 26 * width), 470, [side] if dark else (), ways, self.torn(*light) if light else ())
 
     # --- shapes
 
