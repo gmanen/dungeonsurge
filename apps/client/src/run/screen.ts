@@ -942,6 +942,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
         view?.partyPoints() ?? [],
         seconds,
         view?.aiming() ?? false,
+        view?.foePoint(),
       );
     camera = followCamera(camera, { x: middle.x + give.x, y: middle.y + give.y }, seconds);
     const jolt = view?.jolt() ?? { x: 0, y: 0 };

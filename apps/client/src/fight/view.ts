@@ -57,6 +57,8 @@ export interface FightView {
   otherPoints(): Point[];
   /** Where the party stands, the leader first; the fallen are left out. */
   partyPoints(): Point[];
+  /** Where the enemy nearest to the player's character stands, of those the party sees. */
+  foePoint(): Point | null;
   /** Where the fallen enemy nearest to the player's character lies. */
   fallenPoint(): Point | null;
   /** The player is pointing at something or striking: what is under the pointer must stay there. */
@@ -562,6 +564,18 @@ export function createFightView(options: FightViewOptions): FightView {
         return at && u.id !== leaderId && u.team === "players" && !u.downed ? [at] : [];
       });
       return leader ? [leader, ...others] : others;
+    },
+    foePoint() {
+      const from = positions.get(leaderId);
+      const unseen = options.hidden?.();
+      let [best, least]: [Point | null, number] = [null, Infinity];
+      for (const u of Object.values(fight.state.units)) {
+        const at = positions.get(u.id);
+        if (!from || !at || u.team === "players" || u.downed || unseen?.has(u.id)) continue;
+        const far = Math.hypot(at.x - from.x, at.y - from.y);
+        if (far < least) [best, least] = [at, far];
+      }
+      return best;
     },
     fallenPoint() {
       const from = positions.get(leaderId);

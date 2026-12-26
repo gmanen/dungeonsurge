@@ -383,6 +383,8 @@
       { "prop": "chief-seat", "at": { "q": 4, "r": -4 } },
       { "prop": "brazier", "at": { "q": 5, "r": -2 } },
       { "prop": "brazier", "at": { "q": 1, "r": -4 } },
+      { "prop": "brazier", "at": { "q": -4, "r": 2 } },
+      { "prop": "brazier", "at": { "q": 4, "r": 0 } },
       { "prop": "cage", "at": { "q": 5, "r": -4 } },
       { "prop": "weapon-rack", "at": { "q": 3, "r": -5 } },
       { "prop": "last-owner", "at": { "q": 5, "r": -1 } },

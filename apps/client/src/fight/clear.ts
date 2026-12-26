@@ -23,6 +23,8 @@ const BELOW = WORLD_HEX * 0.45;
 const REACH = 14 * UNIT;
 /** The player's own figure matters this much more than a companion next to it. */
 const LEADER = 3;
+/** And so does the enemy nearest to them: companions who keep their distance must not pull it out of sight. */
+const FOE = 3;
 /** What a pixel of moving the view costs against a pixel of somebody hidden: it goes back when it can. */
 const MOVING = 0.15;
 /** The view gives way by no more than these shares of its width and height. */
@@ -54,7 +56,7 @@ const outside = (view: IsoView, who: Box): number =>
 
 /**
  * How far, in CSS pixels, the scene should move on screen so that the leader and those with it
- * stand clear of the panels. `from` is the last answer: the search starts there, so that
+ * stand clear of the panels, and the enemy they fight (`foe`) too. `from` is the last answer: the search starts there, so that
  * the view follows somebody who walks instead of jumping to the other side.
  */
 export function giveWay(
@@ -63,15 +65,17 @@ export function giveWay(
   companions: readonly Point[],
   panels: readonly Box[],
   from: Point = NOWHERE,
+  foe: Point | null = null,
 ): Point {
-  const party = [leader, ...companions].map((at, i) => {
+  const inSight = [leader, ...companions, ...(foe ? [foe] : [])].map((at, i) => {
     const feet = worldToView(view, at);
     const far = Math.hypot(at.x - leader.x, at.y - leader.y);
-    return { feet, weight: i === 0 ? LEADER : Math.max(0, 1 - far / REACH) };
+    const matters = i === 0 ? LEADER : at === foe ? FOE : 1;
+    return { feet, weight: i === 0 ? matters : matters * Math.max(0, 1 - far / REACH) };
   });
   const cost = (by: Point): number => {
     let sum = MOVING * Math.hypot(by.x, by.y);
-    for (const { feet, weight } of party) {
+    for (const { feet, weight } of inSight) {
       const [x, y] = [feet.x + by.x, feet.y + by.y];
       const who = {
         left: x - HALF_WIDTH * view.zoom,
@@ -128,9 +132,15 @@ const MEASURE_SECONDS = 0.5;
 export interface Clearing {
   /**
    * How far the middle of the view moves over the ground, in world pixels. `party` has the
-   * leader first; without anybody the view goes back to where it was.
+   * leader first, `foe` is the enemy nearest to them; without anybody the view goes back to where it was.
    */
-  next(view: IsoView, party: readonly Point[], seconds: number, aiming: boolean): Point;
+  next(
+    view: IsoView,
+    party: readonly Point[],
+    seconds: number,
+    aiming: boolean,
+    foe?: Point | null,
+  ): Point;
 }
 
 /** Where the panels lie now. */
@@ -184,13 +194,13 @@ export function createClearing(screen: HTMLElement): Clearing {
   let given = NOWHERE;
 
   return {
-    next(view, [leader, ...companions], seconds, aiming) {
+    next(view, [leader, ...companions], seconds, aiming, foe) {
       since += seconds;
       if (leader && since >= MEASURE_SECONDS) {
         panels = panelsOver(screen);
         since = 0;
       }
-      target = leader ? giveWay(view, leader, companions, panels, target) : NOWHERE;
+      target = leader ? giveWay(view, leader, companions, panels, target, foe) : NOWHERE;
       given = easeGiving(given, target, seconds, aiming);
       const middle = { ...view, x: 0, y: 0 };
       return viewToWorld(middle, {
