@@ -481,11 +481,11 @@ It is a fixed plan, not a generated one.
   `scene/town.ts`). They are found by what glows in the models and painted once into one picture, so a hundred cost
   as much as one: hang a `lantern` on a model and it shines. A small pane is a lamp and lights all round, a larger one
   a window that lights what lies before it. Warm pools need a cool, darker rest: the evening's own light is low.
+  Only fires that flicker over a workplace are still in `FLAMES`.
 - **People take on the light of the pool they stand in** (`Pools` in `scene/cel.ts`): one look at the same picture a
   figure, where it stands, so that it glides as they walk and costs nothing to speak of. The key light then comes from
   the lamp, still as two flat tones with one edge. Away from lamps they have the evening's `figures.dusk` (`city.json`):
   without it they look cut out. A place without such a picture, like the dungeon, does not change at all.
-  Only fires that flicker over a workplace are still in `FLAMES`.
 - **The cliff** is one front (`cliff`) and two stretches of rock 28 wide (`cliff-a`, `cliff-b`), set side by side.
   Its stone is painted much bluer and lighter than it should look: the gold of the sun takes that away.
 - **Before the cliff the camera looks up** (`LOOKS_UP` in `town/screen.ts`), or the temple would be cut off.
