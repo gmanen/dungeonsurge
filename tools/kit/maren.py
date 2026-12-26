@@ -471,7 +471,7 @@ def hair():
     n, turns = 168, 10
     a = np.linspace(0, TAU, n + 1)[:-1]
     deg = np.degrees(np.where(a > math.pi, a - TAU, a))
-    base, out = h.skin(deg, 36.0 - 6.6 * (1 - np.cos(a)) / 2, 2.3)
+    base, out = h.skin(deg, 35.4 - 6.4 * (1 - np.cos(a)) / 2, 2.2)
     along = unit(np.roll(base, -1, 0) - np.roll(base, 1, 0))
     across = np.cross(out, along)
     for k in range(3):
@@ -497,19 +497,28 @@ def hair():
         c = mid + (side * np.cos(b)[:, None] + back * np.sin(b)[:, None]) * (r * 0.055)[:, None] + up * (high * 0.049)[:, None]
         h.skins = [h.painted(3.0, 2, (0.52, 0.05) if k in (0, 1, 3) else None, 0.7)]
         h.blade(c, 0.0285, raw=True, up=spline(c - mid, 22), n=22, root=0.45, belly=0.45, tip=0.22, thick=0.40, cup=0.22, straight=(0, 1), sides=9, fine=1.8)
-    # The fringe: from a parting over her left eye two broad locks sweep to her right, one to her left, a small one between.
+    # The fringe: from a parting over her left eye it lies along the forehead, clumps of every width, each with its own point.
+    # It stays above the eyes, or they would be hidden from the camera of a fight.
     for path, wide, lines, light, how in [
-        ([(5, 35.5, 1.6), (1.5, 33.6, 3.6), (-5.0, 30.0, 4.6), (-11.4, 25.6, 4.4), (-16.8, 20.4, 3.9)], 3.5, 2, (0.40, 0.05), {}),
-        ([(6, 35.5, 1.6), (4.0, 33.4, 3.4), (0.4, 30.0, 4.4), (-4.8, 26.8, 4.3), (-10.6, 24.6, 3.7)], 3.1, 2, None, {}),
-        ([(7, 35.5, 1.6), (9.6, 33.4, 3.6), (12.6, 29.6, 4.6), (15.4, 24.8, 4.3), (17.8, 19.4, 3.9)], 3.2, 2, (0.42, 0.05), {}),
-        ([(6.4, 35.5, 1.5), (6.8, 33.0, 3.2), (8.6, 29.8, 4.2), (11.6, 27.0, 4.0)], 1.9, 1, None, {}),
-        ([(5.4, 35.5, 1.5), (4.8, 32.6, 3.6), (3.0, 29.4, 4.4), (1.4, 26.6, 3.6)], 1.2, 1, None, {}),
+        ([(4.6, 36.0, 1.4), (0.4, 34.8, 2.9), (-6.8, 32.2, 3.7), (-12.6, 28.4, 3.7), (-16.2, 23.4, 3.6), (-17.2, 18.2, 3.6)], 2.6, 2, (0.40, 0.05), {}),
+        ([(5.0, 36.0, 1.5), (2.0, 34.4, 3.0), (-4.2, 31.8, 3.8), (-9.8, 28.4, 3.7), (-13.8, 24.8, 3.2)], 2.3, 2, (0.44, 0.05), {}),
+        ([(5.4, 36.0, 1.5), (3.4, 34.0, 3.0), (-1.0, 31.4, 3.8), (-5.8, 28.4, 3.6), (-9.4, 25.8, 2.9)], 1.9, 1, None, {}),
+        ([(5.8, 36.0, 1.5), (4.8, 33.8, 2.8), (2.2, 31.2, 3.4), (-1.2, 28.6, 3.2), (-4.4, 27.0, 2.6)], 1.3, 1, None, {}),
+        ([(6.0, 36.0, 1.4), (6.2, 33.4, 2.6), (5.0, 30.4, 3.1), (2.8, 28.2, 2.6)], 0.7, 0, None, {}),
+        ([(8.0, 36.0, 1.4), (10.6, 34.4, 2.9), (13.8, 31.2, 3.7), (16.2, 26.6, 3.7), (17.4, 21.4, 3.6), (17.0, 17.2, 3.5)], 2.4, 2, (0.42, 0.05), {}),
+        ([(7.4, 36.0, 1.5), (9.0, 34.0, 3.0), (11.6, 30.8, 3.7), (14.2, 27.0, 3.5), (15.4, 24.0, 3.0)], 1.8, 1, None, {}),
+        ([(6.8, 36.0, 1.5), (7.4, 33.6, 2.8), (9.2, 30.8, 3.4), (11.6, 28.2, 2.8)], 1.2, 1, None, {}),
     ]:
-        h.lock(path, wide, h.painted(wide, lines, light), front=True, whorl=False, **how)
-    # Before each ear one soft lock that turns in under the jaw, and a thin one behind it.
+        path = [path[0], *[(x, y - 1.9 * min(1, i / 2), off) for i, (x, y, off) in enumerate(path[1:], 1)]]
+        h.lock(path, wide, h.painted(wide, lines, light), front=True, whorl=False, bulge=0.8, **how)
+    # Before each ear one soft lock that swings out and in again under the jaw, a shorter one on its front edge, a thin one behind.
+    # On her left all end higher.
     for m in (-1, 1):
-        d = 0.0 if m > 0 else 2.0
-        h.lock([(66, 36, 1.6), (71, 32, 4.0), (75, 25, 4.7), (77, 16, 4.8), (74, 7.5, 4.6), (62, 0.4 + d, 3.8)], 2.4, h.painted(2.4, 2, (0.40, 0.045), 0.6), m, belly=0.46, rows=18, whorl=False)
-        h.lock([(82, 34, 1.6), (86, 28, 3.6), (91, 20, 4.4), (96, 11, 4.8), (100, 4.0 + d, 6.0)], 1.2, h.painted(1.2, 1), m, belly=0.45, cols=5, whorl=False)
-        h.lock([(160, 9, 0.8), (158, 4.5, 2.4), (150, -0.5, 4.6)], 1.1, h.painted(1.1, 1), m, belly=0.4, cols=5, rows=8, whorl=False)
+        d = 0.0 if m < 0 else 2.4
+        h.lock([(64, 36, 1.4), (69, 32, 3.8), (75, 26, 4.6), (80, 18, 4.6), (80, 10, 5.4), (70, 3.6 + d, 5.2), (58, -0.6 + d, 3.6)], 2.0, h.painted(2.0, 2, (0.34, 0.045), 0.6), m, belly=0.40, rows=20, whorl=False)
+        h.lock([(59, 35, 1.6), (63, 31, 4.2), (68, 25, 5.2), (72, 18.6, 5.2), (69, 13.0 + d, 4.6), (61, 9.6 + d, 3.6)], 1.2, h.painted(1.2, 1), m, belly=0.42, cols=5, whorl=False)
+        h.lock([(82, 33, 1.6), (87, 27, 3.6), (93, 19, 4.6), (99, 11, 5.4), (97, 5.0 + d, 7.4), (88, 1.4 + d, 8.6)], 1.0, h.painted(1.0, 1), m, belly=0.42, cols=5, whorl=False)
+        h.lock([(160, 9, 0.8), (158, 4.5, 2.4), (148, -0.5, 5.4)], 1.0, h.painted(1.0, 1), m, belly=0.4, cols=5, rows=8, whorl=False)
+            # A loose hair at the temple.
+        h.lock([(52, 34, 2.4), (56, 30, 5.0), (63, 24.6, 5.8), (65, 19.0 + d, 5.2)], 0.42, h.painted(1.0, 0), m, belly=0.5, cols=5, rows=10, whorl=False)
     return h
