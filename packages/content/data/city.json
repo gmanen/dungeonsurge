@@ -2,14 +2,15 @@
   "id": "city",
   "name": "The city",
   "files": [
-    "town",
+    "streets",
     "city",
     "guilds",
     "jewelers",
     "alchemists",
     "tailors",
     "leatherworkers",
-    "adventurers"
+    "adventurers",
+    "bank"
   ],
   "entrance": {
     "model": "cliff",
@@ -194,6 +195,12 @@
       "name": "Quartermaster",
       "at": [-28.1, -63.73],
       "turn": 62.5
+    },
+    {
+      "id": "city-bank",
+      "name": "Bank",
+      "at": [30.2, -14.2],
+      "turn": -22
     }
   ],
   "stalls": [
@@ -220,12 +227,6 @@
       "name": "Remedies",
       "at": [-0.88, -35.58],
       "turn": 8
-    },
-    {
-      "id": "bank",
-      "name": "Bank",
-      "at": [27.37, -14.55],
-      "turn": -20
     }
   ],
   "lawns": [
@@ -527,8 +528,6 @@
     [-101.6, -23.99, 3.66],
     [134.7, -12.99, 3.87],
     [-133.22, -23.79, 2.94],
-    [31.27, -15.38, 3.27],
-    [36.47, -15.38, 2.81],
     [-103.0, -27.75, 3.8],
     [-97.8, -27.75, 2.91],
     [-111.63, -30.38, 2.92],
@@ -723,7 +722,9 @@
     [110, -1.67, 4.14],
     [-84.5, -27.4, 1.49],
     [-55.6, -23.6, 1.56],
-    [-50.2, -21.3, 1.69]
+    [-50.2, -21.3, 1.69],
+    [24.78, -12.66, 2.6],
+    [35.17, -16.85, 2.6]
   ],
   "props": [
     {
@@ -758,11 +759,6 @@
     },
     {
       "model": "planter",
-      "at": [23.75, -10.98],
-      "turn": -17.78
-    },
-    {
-      "model": "planter",
       "at": [18.59, -26.47],
       "turn": -14.96
     },
@@ -785,11 +781,6 @@
       "model": "cart",
       "at": [11.72, -33.05],
       "turn": 12.68
-    },
-    {
-      "model": "cart",
-      "at": [29.26, -19.73],
-      "turn": -4.99
     },
     {
       "model": "planter",
@@ -1040,6 +1031,16 @@
       "model": "tree",
       "at": [-133.22, -23.79],
       "turn": 0
+    },
+    {
+      "model": "bench",
+      "at": [21.58, -16.32],
+      "turn": -22
+    },
+    {
+      "model": "planter",
+      "at": [33.67, -20.56],
+      "turn": -22
     }
   ],
   "folk": [
@@ -1148,7 +1149,7 @@
     },
     {
       "id": "gossip",
-      "at": [33, -11.2],
+      "at": [23.2, -18.6],
       "turn": 30,
       "hair": "bob",
       "face": "bright",
@@ -2877,11 +2878,6 @@
       "turn": 63.4
     },
     {
-      "model": "house-tall",
-      "at": [33.87, -17.58],
-      "turn": 9.72
-    },
-    {
       "model": "rampart",
       "at": [95.92, -3.87],
       "turn": 87.69
@@ -3975,6 +3971,106 @@
       "model": "house-steep",
       "at": [-134.62, -31.38],
       "turn": -20
+    },
+    {
+      "model": "bushes-a",
+      "at": [35.22, -17.52],
+      "turn": -22
+    },
+    {
+      "model": "lamp-post",
+      "at": [23.36, -17.26],
+      "turn": 0
+    },
+    {
+      "model": "lamp-post",
+      "at": [31.49, -21.41],
+      "turn": 180
+    },
+    {
+      "model": "lamp-post",
+      "at": [-22.6, -20.6],
+      "turn": 180
+    },
+    {
+      "model": "lamp-post",
+      "at": [-31.5, -23.3],
+      "turn": 180
+    },
+    {
+      "model": "lamp-post",
+      "at": [-9.6, -25.8],
+      "turn": 0
+    },
+    {
+      "model": "lamp-post",
+      "at": [11.6, -25.2],
+      "turn": 180
+    },
+    {
+      "model": "lamp-post",
+      "at": [-13.4, -7.4],
+      "turn": 0
+    },
+    {
+      "model": "lamp-post",
+      "at": [13.4, -7.4],
+      "turn": 180
+    },
+    {
+      "model": "laundry",
+      "at": [-111.02, -25.4],
+      "turn": 20
+    },
+    {
+      "model": "washing",
+      "at": [-87.62, -54.0],
+      "turn": 15
+    },
+    {
+      "model": "washing",
+      "at": [-102.86, -14.21],
+      "turn": -9
+    },
+    {
+      "model": "washing",
+      "at": [85.5, -57.58],
+      "turn": -22
+    },
+    {
+      "model": "washing",
+      "at": [59.73, -84.62],
+      "turn": -18
+    },
+    {
+      "model": "washing",
+      "at": [-59.9, -82.07],
+      "turn": -12
+    },
+    {
+      "model": "washing",
+      "at": [-80.02, -64.35],
+      "turn": -4
+    },
+    {
+      "model": "washing",
+      "at": [45.67, -92.53],
+      "turn": -11
+    },
+    {
+      "model": "washing",
+      "at": [52.13, -89.44],
+      "turn": 21
+    },
+    {
+      "model": "washing",
+      "at": [104.37, -5.67],
+      "turn": 22
+    },
+    {
+      "model": "washing",
+      "at": [95.79, -48.7],
+      "turn": 10
     }
   ],
   "light": "afternoon",
