@@ -24,6 +24,8 @@ export const WALK_KEYS: Readonly<Record<string, Vec>> = {
 export const isWalkKey = (code: string): boolean => code in WALK_KEYS;
 export const isPauseKey = (code: string): boolean => code === "Escape" || code === "KeyP";
 export const DODGE_CODE = "Space";
+/** Uses what one stands beside in the town. */
+export const USE_CODE = "KeyE";
 
 /**
  * The walking direction for the keys held, of length 1 (diagonals combine),

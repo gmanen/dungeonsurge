@@ -33,11 +33,12 @@ export class Fronts {
     }
   }
 
-  /** The building one sees where this place on the ground would be, if one stands before it. */
-  over([right, away]: Spot): Place | null {
+  /** What one sees where this place on the ground would be, if something stands before it. `is`: what counts. */
+  over([right, away]: Spot, is: (place: Place) => boolean = () => true): Place | null {
     const from = new Vector3(right, 0, -away);
     let [seen, nearest]: [Place | null, number] = [null, -1];
     for (const { place, blinds } of this.all) {
+      if (!is(place)) continue;
       const far = blinds.last(from, TO_CAMERA);
       if (far > nearest) [seen, nearest] = [place, far];
     }

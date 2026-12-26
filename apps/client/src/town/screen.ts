@@ -6,7 +6,14 @@
 import type { CharacterBuild, Content, Town } from "@dungeonsurge/content";
 import { createRng } from "@dungeonsurge/core";
 import { h, replace } from "../dom.ts";
-import { ANY_WALK_KEYS, askWalkKeys, byTouch, isWalkKey, walkDirection } from "../fight/input.ts";
+import {
+  ANY_WALK_KEYS,
+  askWalkKeys,
+  byTouch,
+  isWalkKey,
+  USE_CODE,
+  walkDirection,
+} from "../fight/input.ts";
 import type { FightRenderer } from "../fight/renderer.ts";
 import { createStick } from "../fight/stick.ts";
 import { clampZoom, followCamera, ZOOM_START, zoomCamera, type Camera } from "../run/camera.ts";
@@ -20,6 +27,7 @@ import { standStill, type Bystander } from "../scene/bystander.ts";
 import { Company } from "./company.ts";
 import { folkFigure, gatherFolk, moveFolk, peopled, settled, settledAfter } from "./folk.ts";
 import { atDoor, before, clear, doorstep, gather, walk, type Spot, type Walker } from "./walk.ts";
+import { Hand, type Usable } from "./use.ts";
 import { Ground, route } from "./way.ts";
 
 export interface TownScreen {
@@ -30,6 +38,8 @@ export interface TownScreen {
   /** Where the first of the party is. */
   readonly at: Spot;
   zoom(zoom: number): void;
+  /** Where on the page a place is, or somebody of the town, for scripted taps. */
+  page(at: Spot | string): { x: number; y: number };
   close(): void;
 }
 
@@ -107,11 +117,14 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
   /** The first, who is led by hand, and the others, who come along as they like. */
   let leader: Walker[];
   let company: Company;
+  /** What the first does with things and people, when the player asks. */
+  let hand: Hand;
   let party: readonly Walker[];
   function arrive(at: Spot): void {
     const all = gather(town, built, at, options.party.length);
     leader = all.slice(0, 1);
     company = new Company(settled(town), built, ground, content, all, likes, rng);
+    hand = new Hand(town, built, company);
     party = all;
   }
   arrive(town.start);
@@ -140,6 +153,19 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     },
     "Enter the dungeon",
   );
+  /** What it does is what the first stands beside. */
+  let usable: Usable | null = null;
+  const useLabel = h("span");
+  const useButton = h(
+    "button",
+    {
+      class: "town-use",
+      attrs: { type: "button", "data-town": "use", hidden: true, tabindex: -1 },
+      on: { click: () => usable && use(usable) },
+    },
+    useLabel,
+    byTouch() ? null : h("kbd", null, USE_CODE.slice(-1)),
+  );
   const lightButton = h("button", {
     attrs: { type: "button", "data-town": "light", tabindex: -1 },
     title: "See the town at another hour",
@@ -161,7 +187,13 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
       h("div", { class: "run-place" }, where),
       h("div", { class: "world-buttons" }, lightButton, back),
     ),
-    h("div", { class: "world-bottom" }, near, h("div", { class: "world-offers" }, down), hint),
+    h(
+      "div",
+      { class: "world-bottom" },
+      near,
+      h("div", { class: "world-offers" }, useButton, down),
+      hint,
+    ),
   );
   replace(options.root, element);
   renderer.mount(host);
@@ -206,7 +238,9 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
   });
 
   function onKeyDown(e: KeyboardEvent): void {
-    if (e.ctrlKey || e.metaKey || e.altKey || !isWalkKey(e.code)) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.code === USE_CODE && !e.repeat && usable) use(usable);
+    if (!isWalkKey(e.code)) return;
     held.add(e.code);
     way = [];
     wanted = null;
@@ -217,6 +251,25 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     held.clear();
     stick?.release();
   };
+  /** Whoever still holds a key or the stick when they use something stays there, until they walk anew. */
+  let heldOn = false;
+  function goTo(goal: Spot): void {
+    const first = party[0];
+    if (!first) return;
+    stuck = 0;
+    // Before all the ground is known: straight there, and the way as soon as it is.
+    wanted = ground.ready ? null : goal;
+    way = ground.ready ? route(ground, hand.from(first.at), goal) : [goal];
+  }
+  function use(what: Usable): void {
+    const first = party[0];
+    if (!first) return;
+    const goal = hand.use(what, first, folk);
+    if (distance(goal, first.at) < 0.1) [way, wanted] = [[], null];
+    else goTo(goal);
+    heldOn = true;
+    useButton.blur();
+  }
   function onPointerDown(e: PointerEvent): void {
     if (e.button !== 0) return;
     if (e.pointerType === "touch") fingers.set(e.pointerId, [e.clientX, e.clientY]);
@@ -227,15 +280,14 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     }
     const at = renderer.groundAt(e.clientX, e.clientY);
     const tapped = sceneToTown(at.x / WORLD_HEX, at.y / WORLD_HEX);
-    const first = party[0]?.at;
-    // Right beside the party the ground is meant: a roof before them is open there.
-    const beside = first && Math.hypot(tapped[0] - first[0], tapped[1] - first[1]) < BESIDE;
-    const house = beside ? null : (place?.fronts.over(tapped) ?? null);
-    const goal = house ? doorstep(town, built, house) : clear(town, built, tapped);
-    stuck = 0;
-    // Before all the ground is known: straight there, and the way as soon as it is.
-    wanted = ground.ready ? null : goal;
-    if (party[0]) way = ground.ready ? route(ground, party[0].at, goal) : [goal];
+    // Right beside the party the ground is meant, or what stands on it: a roof before them is open there.
+    const beside = party.some(({ at }) => distance(tapped, at) < BESIDE);
+    const on = place?.fronts.over(tapped, beside ? hand.has : undefined) ?? null;
+    const what = hand.tapped(tapped, on, folk);
+    if (what) return use(what);
+    const house = beside ? null : on;
+    goTo(house ? doorstep(town, built, house) : clear(town, built, tapped));
+    hand.stop();
   }
   function onPointerMove(e: PointerEvent): void {
     if (!fingers.has(e.pointerId)) return;
@@ -260,8 +312,11 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
   const specs = options.party.map((build) => characterFigure(content, build));
   const stopFrames = renderer.onFrame((deltaMs) => {
     const seconds = Math.min(deltaMs / 1000, LONGEST);
-    const pressed = walkDirection(held) ?? stick?.way() ?? null;
+    const pushed = walkDirection(held) ?? stick?.way() ?? null;
+    heldOn &&= pushed !== null && !hand.idle;
+    const pressed = heldOn ? null : pushed;
     if (pressed) {
+      hand.stop();
       // Whoever walks by hand has done with where a tap was leading.
       way = [];
       wanted = null;
@@ -279,14 +334,10 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     }
     const was = party[0]?.at;
     const people = peopled(town, folk);
-    leader = walk(
-      people,
-      built,
-      leader,
-      pressed && [pressed.x, -pressed.y],
-      way[0] ?? null,
-      seconds,
-    );
+    const led = leader[0] && hand.step(leader[0], folk, way.length === 0, seconds);
+    leader = led
+      ? [led]
+      : walk(people, built, leader, pressed && [pressed.x, -pressed.y], way[0] ?? null, seconds);
     const first = leader[0];
     if (first)
       company.step(people, first, was ? distance(first.at, was) > seconds : false, folk, seconds);
@@ -298,10 +349,13 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
         way = way.slice(1);
       // Somebody stands there, or one does not get that near.
       const moved = was ? Math.hypot(first.at[0] - was[0], first.at[1] - was[1]) : 0;
-      stuck = next && moved < seconds ? stuck + seconds : 0;
+      stuck = next && !led && moved < seconds ? stuck + seconds : 0;
       if (stuck > 1) way = [];
       camera = followCamera(camera, point(ahead(town, first.at)), deltaMs / 1000);
-      near.textContent = before(town, built, first.at)?.name ?? "";
+      near.textContent = hand.line ?? before(town, built, first.at)?.name ?? "";
+      usable = hand.near(first.at, folk);
+      useButton.hidden = !usable;
+      if (usable) useLabel.textContent = usable.label;
       down.hidden = !atDoor(town, first.at);
     }
     renderer.setCamera(camera);
@@ -319,7 +373,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
         guard: false,
         free: true,
         down: false,
-        doing: activityOf(company.walkers[i - 1]?.doing),
+        doing: activityOf(i === 0 ? hand.doing : company.walkers[i - 1]?.doing),
       });
       if (words?.by === i) say(memberKey(i), walker.at, figure.height);
     });
@@ -405,6 +459,10 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     },
     zoom(zoom) {
       camera = { ...camera, zoom };
+    },
+    page(at) {
+      const place = typeof at === "string" ? folk.find(({ id }) => id === at)?.at : at;
+      return renderer.pagePoint(point(place ?? town.start));
     },
     close() {
       stopFrames();
