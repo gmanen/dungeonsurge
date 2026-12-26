@@ -32,9 +32,9 @@ CUT = "#6c6f9c"
 # --- the cliff ----------------------------------------------------------------------------
 
 
-def crag(at, wide, deep, tall, seed, green=True, lean=0.0, sides=7, ledge=None):
+def crag(at, wide, deep, tall, seed, green=True, lean=0.0, sides=7, ledge=None, far=False):
     """A block of the mountain: few broad planes, a worn edge between them that catches the light, and a step or two
-    where it broke back. Grass grows on top and on some steps. `ledge`: how many steps."""
+    where it broke back. Grass grows on top and on some steps. `ledge`: how many steps. `far`: so high up that only its large shapes count."""
     r = np.random.default_rng(seed)
     a = (np.arange(sides) + r.uniform(-0.28, 0.28, sides)) / sides * 2 * math.pi
     shape = np.stack([np.cos(a) * wide / 2, np.sin(a) * deep / 2], 1) * r.uniform(0.92, 1.12, (sides, 1))
@@ -102,7 +102,7 @@ def crag(at, wide, deep, tall, seed, green=True, lean=0.0, sides=7, ledge=None):
         for j in range(1, sides * 2, 2):
             b = (j + 1) % (sides * 2)
             corners = [np.array(v[k_]) for v in (hi, mid_) for k_ in (j, b)]
-            if np.hypot(*(corners[1] - corners[0])[[0, 2]]) < 1.4 or r.random() < 0.45:
+            if np.hypot(*(corners[1] - corners[0])[[0, 2]]) < 1.4 or r.random() < 0.45 or far:
                 continue
             at_ = lambda u, v: (corners[0] * (1 - u) + corners[1] * u) * (1 - v) + (corners[2] * (1 - u) + corners[3] * u) * v
             u, width = r.uniform(0.25, 0.75), r.uniform(0.05, 0.09) / np.hypot(*(corners[1] - corners[0])[[0, 2]])
@@ -137,13 +137,13 @@ def crag(at, wide, deep, tall, seed, green=True, lean=0.0, sides=7, ledge=None):
     P, T, N, C = np.array(P), np.array(T), np.array(N), np.array(C)
     pieces = [Piece("crag", P, right_way(P, T, N), C, normal=N)]
     for i, rim in enumerate(out):
-        pieces += turf(rim, seed + 1 + i)
+        pieces += turf(rim, seed + 1 + i, not far)
     for q in pieces:
         q.put(at)
     return pieces
 
 
-def turf(edge, seed):
+def turf(edge, seed, blades=True):
     """Grass on a ledge: a thick cushion that rolls over the edge, and long blades that hang from it."""
     r = np.random.default_rng(seed)
     n = len(edge) * 2
@@ -179,7 +179,7 @@ def turf(edge, seed):
     pieces = [Piece("plain", p, right_way(p, np.array(tri), nn), color, normal=nn)]
     # Blades, only where one sees them: at the front and the sides.
     P, T, N, C = [], [], [], []
-    for j in range(n):
+    for j in range(n if blades else 0):
         if way[j, 2] < -0.35:
             continue
         a, b = rim[j], rim[(j + 1) % n]
@@ -235,8 +235,8 @@ def face_of(x0, x1, seed, leave=None):
             tall = r.uniform(low, high)
             z = back + r.uniform(-0.8, 0.8)
             deep = 6.5 + tier
-            out += crag((x, -0.3, z - deep / 2 + 2.4), w * 1.7 + 1.0, deep, tall, seed + tier * 50 + i, green=r.random() < 0.6, lean=r.uniform(-0.04, 0.04), sides=int(r.integers(5, 8)) + (3 if w > 6.5 else 0))
-            for k in range(int(r.integers(0, 3))):
+            out += crag((x, -0.3, z - deep / 2 + 2.4), w * 1.7 + 1.0, deep, tall, seed + tier * 50 + i, green=r.random() < 0.6, lean=r.uniform(-0.04, 0.04), sides=int(r.integers(5, 8)) + (3 if w > 6.5 else 0), far=tier > 2)
+            for k in range(int(r.integers(0, 3)) if tier < 3 else 0):
                 s = r.uniform(0.9, 1.7)
                 out.append(bush((x + r.uniform(-0.3, 0.3) * w, tall + s * 0.35, z - r.uniform(0.0, 2.4)), s, seed + 900 + tier * 40 + i * 3 + k))
     return out

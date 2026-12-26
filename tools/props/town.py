@@ -23,8 +23,10 @@ import pack  # noqa: E402
 from shapes import Piece, linear, noise, rope, unit  # noqa: E402
 
 OUT = HERE.parent.parent / "apps/client/public/props"
-# A house is many times as large as a crate: coarser steps, or its numbers do not fit.
-STEPS = np.array([1000] * 3 + [63] * 3 + [512] * 2 + [255] * 3)
+# A house is many times as large as a crate: coarser steps, or its numbers do not fit. And it is seen from further
+# away: 2 mm, a finger's breadth on the surface and a hundredth of the paint are more than enough, and make the files
+# a good deal smaller.
+STEPS = np.array([500] * 3 + [63] * 3 + [64] * 2 + [100] * 3)
 
 PALE = ["#cdbfae", "#d8ccba", "#c2b3a4", "#d3c3ab", "#b9aca2"]
 # The entrance is older than the town, and of another stone.
