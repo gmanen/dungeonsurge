@@ -551,17 +551,6 @@ button.is-disabled {
   margin-top: 4px;
 }
 
-/* The player's character has the width of the column: three parts side by side. */
-.build.is-wide {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.2fr);
-  gap: 4px 18px;
-}
-
-.build.is-wide .build-part > h4:first-child {
-  margin-top: 2px;
-}
-
 .skill-list li,
 .gear-list li {
   padding: 1px 0;
@@ -1165,10 +1154,6 @@ button.step {
 @media (max-width: 1100px) {
   .editor-columns {
     grid-template-columns: 240px minmax(0, 1fr) 320px;
-  }
-
-  .build.is-wide {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 }
 

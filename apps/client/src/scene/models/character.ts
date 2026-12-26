@@ -819,9 +819,10 @@ export async function loadCharacter(
       if (blink < 0) blink = sight && Math.random() < 0.15 ? WINK + 0.1 : 2 + Math.random() * 4;
       // Eyes that go elsewhere mostly blink on the way.
       if (sight && wander?.(seconds) && Math.random() < 0.5) blink = Math.min(blink, WINK);
-      const closed = shut || (!lidless && blink < BLINK);
-      vrm.expressionManager?.setValue("blink", closed ? 1 : 0);
-      show(shut, lidless ? Infinity : blink, mood);
+      // Where no time passes, in a portrait or a pause, nobody is caught with their eyes shut.
+      const awake = lidless || seconds === 0;
+      vrm.expressionManager?.setValue("blink", shut || (!awake && blink < BLINK) ? 1 : 0);
+      show(shut, awake ? Infinity : blink, mood);
       for (const { from, to, before, after, each } of turns)
         if (each || handsMoved)
           to.quaternion.copy(from.quaternion).multiply(after).premultiply(before);

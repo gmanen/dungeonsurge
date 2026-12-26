@@ -1,8 +1,9 @@
 /**
- * One build of the party in words: jobs, level, stats, skills, gear with
- * rarity colours and affixes. The player's character lists its loadout; a
- * companion lists every active skill it has learned (D30), each with when it
- * uses it and what it does.
+ * One build of the party: a face, a name, the skills it fights with as their
+ * symbols and what it wears. Every number, skill rule and affix is under that,
+ * unfolded on demand. The player's character shows its loadout; a companion
+ * every active skill it has learned (D30), each with when it uses it and what
+ * it does.
  */
 import {
   buildHolder,
@@ -23,6 +24,7 @@ import {
   slotName,
 } from "../describe.ts";
 import { h, type Child } from "../dom.ts";
+import { drawSymbol, skillSymbol } from "../fight/symbols.ts";
 import { cooldownText, skillFacts, skillTooltip, useText } from "../skillText.ts";
 import { formatNumber, titleCase } from "../text.ts";
 import { buildResult } from "./editor.ts";
@@ -73,8 +75,15 @@ function companionAbout(content: Content, build: CharacterBuild): string | undef
 export function buildSummary(
   content: Content,
   build: CharacterBuild,
-  /** `wide`: laid out in columns, for the one wide card of the player's character. */
-  options: { wide?: boolean } = {},
+  options: {
+    /** Laid out in columns, for the one wide card of the player's character. */
+    wide?: boolean;
+    /** Their portrait. */
+    face?: Node | undefined;
+    /** The numbers are unfolded; told when they are opened or closed. */
+    open?: boolean;
+    onOpen?(open: boolean): void;
+  } = {},
 ): HTMLElement {
   const index = indexContent(content);
   const companion = buildHolder(content, build) === "companion";
@@ -137,22 +146,53 @@ export function buildSummary(
 
   const pitch = companion ? companionAbout(content, build) : build.description;
   const identity: Child = [
-    h("div", { class: "build-name" }, build.name),
+    options.face,
     h(
       "div",
-      { class: "build-sub" },
-      `Level ${build.level} · `,
-      build.jobs.map((id, i): Child => [
-        i > 0 && ", ",
-        h("span", { title: index.jobs.get(id)?.signature }, jobName(content, id)),
-      ]),
-      companion && job?.role !== undefined && ` · ${job.role}`,
+      { class: "build-who" },
+      h("div", { class: "build-name" }, build.name),
+      h(
+        "div",
+        { class: "build-sub" },
+        `Level ${build.level} · `,
+        build.jobs.map((id, i): Child => [
+          i > 0 && ", ",
+          h("span", { title: index.jobs.get(id)?.signature }, jobName(content, id)),
+        ]),
+        companion && job?.role !== undefined && ` · ${job.role}`,
+      ),
     ),
-    // A companion job is one mechanic: say it where the companion is chosen.
-    companion && job && h("p", { class: "build-signature" }, job.signature),
-    pitch !== undefined && h("p", { class: "build-pitch" }, pitch),
-    spec && fightFacts(content, spec),
   ];
+
+  /** What it fights with, as the fight shows it. */
+  const tray = h(
+    "ul",
+    { class: "skill-tray", attrs: { "aria-hidden": "true" } },
+    fought.map((id) => {
+      const skill = index.skills.get(id);
+      return h(
+        "li",
+        { title: spec ? skillTooltip(content, spec, id).join("\n") : skill?.description },
+        h("span", { class: "slot-face" }, skill && drawSymbol(skillSymbol(skill))),
+        h("span", null, skillName(content, id)),
+      );
+    }),
+  );
+
+  const worn = h(
+    "p",
+    { class: "build-worn" },
+    build.equipment.length === 0
+      ? "No gear: fights unarmed."
+      : build.equipment.map((instance, i): Child => [
+          i > 0 && ", ",
+          h(
+            "span",
+            { style: { color: index.rarities.get(instance.rarity)?.color ?? "" } },
+            index.items.get(instance.item)?.name ?? titleCase(instance.item),
+          ),
+        ]),
+  );
 
   const skills: Child = companion
     ? [
@@ -230,8 +270,34 @@ export function buildSummary(
         .filter(Boolean)
         .join(" "),
     },
-    h("div", { class: "build-part build-identity" }, identity),
-    h("div", { class: "build-part build-skills" }, skills),
-    h("div", { class: "build-part build-gear" }, gear),
+    h("div", { class: "build-identity" }, identity),
+    pitch !== undefined && h("p", { class: "build-pitch" }, pitch),
+    tray,
+    worn,
+    h(
+      "details",
+      {
+        class: "build-numbers",
+        attrs: { open: options.open === true },
+        on: {
+          toggle: (e) => options.onOpen?.((e.currentTarget as HTMLDetailsElement).open),
+        },
+      },
+      h("summary", null, "Skills, gear and numbers"),
+      h(
+        "div",
+        { class: "build-parts" },
+        h(
+          "div",
+          { class: "build-part" },
+          h("h4", null, "In a fight"),
+          // A companion job is one mechanic.
+          companion && job && h("p", { class: "build-signature" }, job.signature),
+          spec && fightFacts(content, spec),
+        ),
+        h("div", { class: "build-part build-skills" }, skills),
+        h("div", { class: "build-part build-gear" }, gear),
+      ),
+    ),
   );
 }
