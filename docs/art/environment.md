@@ -510,6 +510,18 @@ their personality for what they like.
 - Nobody stops before a door, a gate or the way down. Whoever has lost the first goes by the map (`way.ts`) and keeps to it until
   they are together again: changing between the map and what is in sight sent one to and fro at a corner for ever.
 
+### What the player does there
+
+The same things, at the same places (`town/use.ts`): nothing is written twice.
+
+- **Beside something** a button above the hint offers it (`offered` in `idles.json` is what it says), beside somebody "Say
+  hello". A tap on the thing or the person itself walks there and does it, also through a roof that is open for the party. A
+  wall offers itself only by the button: whoever taps there means the ground.
+- **It lasts until the next step.** Whoever holds the stick while they press the button first lets go of it.
+- **Whatever one looks at says something**: `lines` of the thing in `city.json`, one after the other. No quests yet, nobody by
+  name, and never a word about the dungeon's door or what lies behind it.
+- **Companions** share a bench or a board, and make room if every place is taken (`claim` in `company.ts`).
+
 ### Its guilds, streets and cliff
 
 - **The middle is the dungeon's door**, in a temple cut into a cliff (`entrance.model`: `cliff`). The city lies

@@ -426,8 +426,11 @@ const DOORSTEP = 1.4;
 /** Whether something has no door: a board to read. */
 export const yardless = (id: string): boolean => id.endsWith("board");
 
-/** What a tap leads to the door of: every building, stall and house. */
+/** What a tap leads to: the door of every building, stall and house, and whatever stands about that is of some use. */
 export const tappable = (town: Town): Place[] => [
+  ...town.props
+    .filter(({ model }) => town.things[model])
+    .map(({ model, at, turn }) => ({ id: model, at, turn })),
   ...town.buildings,
   ...town.stalls,
   ...houses(town).filter(({ id }) => id.startsWith("house-")),
@@ -451,6 +454,24 @@ export function doorstep(town: Town, built: ReadonlySet<string>, { id, at, turn 
   }
   // It stands beyond where one gets.
   return nearest ?? at;
+}
+
+/** The way out of a building: from just before its door, straight on to where one stands clear of it. */
+export function wayOut(
+  town: Town,
+  built: ReadonlySet<string>,
+  place: Place,
+  far: number,
+): { from: Spot; to: Spot } {
+  const { id, at, turn } = place;
+  const a = (turn * Math.PI) / 180;
+  const u = DOORS[id] ?? 0;
+  const out = (before: number): Spot => [
+    at[0] + u * Math.cos(a) + before * Math.sin(a),
+    at[1] + u * Math.sin(a) - before * Math.cos(a),
+  ];
+  const wall = SIZES[id]?.[1] ?? 0;
+  return { from: out(wall + 0.15), to: clear(town, built, out(wall + far)) };
 }
 
 /** The building whose front somebody stands before, if any. */

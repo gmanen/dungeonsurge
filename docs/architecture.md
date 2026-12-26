@@ -53,7 +53,7 @@ The data files, each under the same key in `Content`:
 | `supplies.json`    | What a party carries and uses up in a run (D16): heal, rest, survey.                                                                                                                                                                                                                                                                                                                                                                                           |
 | `loot.json`        | Loot tables: rolls and weighted entries (an item, a material, a supply, nothing).                                                                                                                                                                                                                                                                                                                                                                              |
 | `interests.json`   | What companions take an interest in while exploring (books, shiny things...): lines with `{name}` and `{prop}`. Flavour only.                                                                                                                                                                                                                                                                                                                                  |
-| `idles.json`       | What companions do at rest while exploring (sit, stretch, warm their hands): `action`, `seconds`, `everyone` or only those with the habit, `warmth` for what is done beside a `warm` prop. `offered`: only done at something in the town that offers it (`things` in city.json). Only to be looked at.                                                                                                                                                         |
+| `idles.json`       | What companions do at rest while exploring (sit, stretch, warm their hands): `action`, `seconds`, `everyone` or only those with the habit, `warmth` for what is done beside a `warm` prop. `offered`: only done at something in the town that offers it (`things` in city.json), by companions and by the player; what the player is asked there ("Read the notices"). Only to be looked at.                                                                   |
 | `props.json`       | Things standing on a hex: blocks move or sight, `light` radius, `chest` loot table or `camp` (one free rest), `warm` (a fire), `interests`, placeholder glyph.                                                                                                                                                                                                                                                                                                 |
 | `biomes.json`      | The look of a kind of place: floor and wall colours, weighted props, props per room, light props, the `camp` (an arena) the party waits at on the start screen, share of lit rooms, corridor lights, corridor width; `layout`: corridor length, worn walls, scenes per room, collapses.                                                                                                                                                                        |
 | `rooms.json`       | Room templates: `radius` range, encounter pool, fight loot, `chest` (a prop and a chance, and `at` for its own place), `camp` (a prop), `furniture` set out by hand (offsets from the middle; one hex outside hangs in the wall), `floor` (`slabs`, `cobbles` or `broken`; slabs unless named), `tall` (higher walls), `again` (the room a run gets instead every second time), the `shapes` it can have and the `scenes` that fill the rest of it, boss flag. |
@@ -197,11 +197,12 @@ holds the presets and the companions together.
 
 ## Characters (`packages/core/src/character`)
 
-| File       | What                                                                                                                                                                           |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `build.ts` | `validateBuild` lists everything wrong with a `CharacterBuild`, in words for the player. `buildUnitSpec` derives the unit that fights. `jobPoints`, `knownSkills`.             |
-| `edit.ts`  | Changing a build step by step, for the setup screen: `emptyBuild`, `withLevel`, `withJob`, `withSkillPoint`, `withItem`... and `...Options` that say what is possible and why. |
-| `rules.ts` | The single rules of building (points, prerequisites, evolutions, loadout, slots). `build.ts` and `edit.ts` both read them, so they agree. Internal: not exported.              |
+| File              | What                                                                                                                                                                           |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `build.ts`        | `validateBuild` lists everything wrong with a `CharacterBuild`, in words for the player. `buildUnitSpec` derives the unit that fights. `jobPoints`, `knownSkills`.             |
+| `edit.ts`         | Changing a build step by step, for the setup screen: `emptyBuild`, `withLevel`, `withJob`, `withSkillPoint`, `withItem`... and `...Options` that say what is possible and why. |
+| `registration.ts` | Signing up at the guild: a blank form, what is wrong with a name, and `register`, which makes the build of a new adventurer.                                                   |
+| `rules.ts`        | The single rules of building (points, prerequisites, evolutions, loadout, slots). `build.ts` and `edit.ts` both read them, so they agree. Internal: not exported.              |
 
 A companion's build has the same shape as the player's character: one
 companion job, points in that job's small tree, a loadout and gear (D24, D27).
@@ -699,6 +700,18 @@ the client needs to know something about the rules, add a query to `core`.
     It shows the members as the run left them, their portraits, and `state.pack` as drawn tiles,
     the rarest first: brought home, or lost with the pack. After a defeat (`beaten`) everybody sits
     with a hanging head, the hurt with an arm pressed to the side (`brood`, `ache` in `idles.ts`).
+- **Signing up** (`guild/`, `?guild`, "New adventurer" on the setup screen). Where a story
+  begins: the guild's desk from the newcomer's own eyes. What the clerk says, what the papers
+  offer and what a newcomer is given are data (`registration.json`); `core`'s `register` makes the
+  build. `desk.ts` is a scene and a renderer of its own, `talk.ts` (pure) the order of the lines,
+  `form.ts` the papers, `screen.ts` puts them together. Hair, faces and eyes are choices of what
+  `looks` a figure can wear, so a new part needs only its line in the data. Faces seen from so
+  near are lit from the front (`keyAhead` in `scene/cel.ts`).
+- **The adventurer card** (`guild/card.ts`): draws any build. The clerk hands it over, and
+  `guild/view.ts` shows it over the city ("Card") and in a run ("Party and pack").
+- **Out of a door** (`town/leave.ts`, pure, and `wayOut` in `town/walk.ts`): with `from`, the
+  first of the party comes out of that building before the player leads them. Without it the party
+  stands in the square, as when a party is loaded.
 - **A build on a card** (`setup/buildCard.ts`): a face, a name and the symbols of its skills. All
   the numbers are in one line that unfolds. Our own tools (`Workshop`: the character test, the data
   editor, the seed, Auto) are small, beside Start.
@@ -821,6 +834,16 @@ the client needs to know something about the rules, add a query to `core`.
     Props next to the leader offer a button (`propOffers`: "Open the
     chest", "Rest at the old campfire") that sends `useProp`. The auto-map
     (`run/minimap.ts`) draws explored floor, brighter where seen.
+  - _What happens on the way._ One thing to read at a time: the name of a room
+    waits for a banner, companions wait for both and for what was found, and
+    one conversation ends before the next (`run/talk.ts`). Loot rises as drawings
+    over the chest or the fallen (`run/finds.ts`), clear of the panels
+    (`besidePanels` in `fight/clear.ts`). When the party rests it sits down
+    round the camp for a few seconds, until the player walks on; a camp is only
+    offered when somebody is hurt. After the last fight time runs
+    slowly for a moment, then everybody cheers. All of this is display: the
+    run itself stands still meanwhile. On touch screens the log and the way out
+    are in the pause panel.
 - **Run log** (`run/log.ts`). `describeRunEvent(content, before, after,
 event)` gives one sentence per `RunEvent` (rooms by their template's name,
   groups by their encounter's, members by their build's, props by their

@@ -103,7 +103,7 @@
       "max": 18
     },
     "everyone": true,
-    "offered": true
+    "offered": "Lean here"
   },
   {
     "id": "browse",
@@ -114,7 +114,7 @@
       "max": 13
     },
     "everyone": true,
-    "offered": true
+    "offered": "See what is for sale"
   },
   {
     "id": "read-notices",
@@ -125,7 +125,7 @@
       "max": 14
     },
     "everyone": true,
-    "offered": true
+    "offered": "Read the notices"
   },
   {
     "id": "sit-bench",
@@ -136,7 +136,7 @@
       "max": 20
     },
     "everyone": true,
-    "offered": true
+    "offered": "Sit down"
   },
   {
     "id": "look-over",
@@ -147,6 +147,6 @@
       "max": 12
     },
     "everyone": true,
-    "offered": true
+    "offered": "Take a closer look"
   }
 ]

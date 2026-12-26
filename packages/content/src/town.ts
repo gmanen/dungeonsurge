@@ -12,7 +12,7 @@ import interests from "../data/interests.json" with { type: "json" };
 const Place = z.tuple([z.number(), z.number()]);
 const Color = z.string().regex(/^#[0-9a-f]{6}$/);
 
-const TownLightSchema = z.strictObject({
+export const TownLightSchema = z.strictObject({
   /** What the sun falls on, and what it does not; `sky`: what lies in the shade but looks up. */
   sun: Color,
   sunLight: z.number().positive(),
@@ -109,7 +109,7 @@ const FolkSchema = z
   .refine(({ doing, holds }) => doing !== "practise" || holds, "practises with nothing in hand")
   .refine(({ doing, way }) => !doing || !way, "cannot walk and do something else");
 
-/** Something a companion may do at a thing of the town while the party stands about (idles.json `offered`). */
+/** Something to do at a thing of the town (idles.json `offered`): companions do while the party stands about, the player when they like. */
 const OfferSchema = z.strictObject({
   idle: z.string(),
   /** Where one stands for it: along the thing's front from its middle, and before that. */
@@ -157,7 +157,14 @@ export const TownSchema = z
     props: z.array(z.strictObject({ model: z.string(), at: Place, turn: z.number() })),
     folk: z.array(FolkSchema),
     /** What there is to do at a kind of thing, by its model or its id: wherever one stands, it is offered. */
-    things: z.record(z.string(), z.strictObject({ offers: z.array(OfferSchema).min(1) })),
+    things: z.record(
+      z.string(),
+      z.strictObject({
+        offers: z.array(OfferSchema).min(1),
+        /** What the player reads or notices there, one after the other. Whatever one looks at has some. */
+        lines: z.array(z.string().min(1)).min(1).optional(),
+      }),
+    ),
     /** What companions and townspeople say in passing. It fits anybody and names nobody. */
     greetings: z.array(z.strictObject({ say: z.string().min(1), reply: z.string().min(1) })).min(1),
     /** Houses, walls and towers behind the square: nobody goes there. */
@@ -176,8 +183,10 @@ export const TownSchema = z
       ...[...town.buildings, ...town.stalls].map((b) => b.id),
       ...[...town.props, ...town.background].map((b) => b.model),
     ]);
-    for (const [thing, { offers }] of Object.entries(town.things)) {
+    for (const [thing, { offers, lines }] of Object.entries(town.things)) {
       if (!there.has(thing)) wrong([thing], `no "${thing}" stands in the town`);
+      if (!lines && offers.some(({ faces }) => faces === "it"))
+        wrong([thing], "one looks at it and there is nothing to say (`lines`)");
       offers.forEach((offer, i) => {
         if (!idles.some((d) => d.id === offer.idle && "offered" in d && d.offered))
           wrong([thing, i], `"${offer.idle}" is no idle that is offered`);

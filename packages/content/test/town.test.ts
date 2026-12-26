@@ -78,6 +78,10 @@ describe("the city's plan", () => {
     expect(message((t) => (offers(t)[0]!.habits = ["snoring"]))).toEqual([
       'unknown habit "snoring"',
     ]);
+    expect(message((t) => delete t.things.greens!.lines)).toEqual([
+      "one looks at it and there is nothing to say (`lines`)",
+    ]);
+    expect(changed((t) => (t.things.greens!.lines = [])).success).toBe(false);
     expect(changed((t) => (t.greetings = [])).success).toBe(false);
   });
 });

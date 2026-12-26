@@ -124,7 +124,7 @@ export interface Stage {
    * own; null as long as the figure is not ready. To be asked for in `onFrame`:
    * the frame is drawn over it.
    */
-  portrait(key: string, size: number): HTMLCanvasElement | null;
+  portrait(key: string, size: number, how?: Sitting): HTMLCanvasElement | null;
   /** What a point of the view (CSS pixels from its top left) is on. */
   pick(at: Point): Spot;
   /** The next frame as a picture, with what is written over it, at most `widest` pixels wide. */
@@ -164,6 +164,14 @@ export interface Stage {
    * the page stays in use meanwhile: the screen hides the canvas itself.
    */
   prepare(specs: readonly FigureSpec[], how?: { cover: boolean }): Promise<void>;
+}
+
+/** How a portrait is taken. */
+export interface Sitting {
+  /** What is behind the face, instead of the dark of the party's portraits. */
+  ground?: Color;
+  /** How much more than the head is seen: 1, or more for the shoulders too. */
+  wide?: number;
 }
 
 /** What the scene costs to draw. The stage starts at what the machine seems to be and steps down if it lags. */
@@ -919,7 +927,13 @@ export function createStage(): Stage {
    * Drawn by the same renderer in a corner of the canvas, with every light still
    * there but dark: another number of lights would mean new shaders.
    */
-  function portrait(key: string, size: number): HTMLCanvasElement | null {
+  function portrait(
+    key: string,
+    asked: number,
+    { ground = faceGround, wide = 1 }: Sitting = {},
+  ): HTMLCanvasElement | null {
+    // It is drawn in a corner of the canvas, which can be small on a weak machine.
+    const size = Math.min(asked, canvas.width, canvas.height);
     const entry = figures.get(key);
     if (phase !== "play" || !entry?.last || !entry.figure.loaded || !entry.figure.root.visible)
       return null;
@@ -927,7 +941,9 @@ export function createStage(): Stage {
     const head = f.head();
     if (!head) return null;
     const middle = head.at;
-    middle.y += FACE * 0.3;
+    middle.y += FACE * (0.3 - (wide - 1) * 0.5);
+    faceCamera.zoom = 1 / wide;
+    faceCamera.updateProjectionMatrix();
 
     // From the front, a little to the side and from above.
     const turn = head.turn + 0.45;
@@ -953,7 +969,7 @@ export function createStage(): Stage {
     const unpose = f.poseForPortrait();
     for (const o of hidden) o.visible = false;
     for (const { light } of lamps) light.intensity = 0;
-    scene.background = faceGround;
+    scene.background = ground;
     sky.intensity = 2;
     moon.intensity = 3;
     moon.shadow.intensity = 0;

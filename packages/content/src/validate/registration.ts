@@ -1,0 +1,53 @@
+import { rootJob } from "../jobs.ts";
+import { FORM_PARTS } from "../schemas/registration.ts";
+import type { Checker } from "./context.ts";
+
+const BLANKS = new Set(["name", "skill", "remark", "rank", "clerk"]);
+
+/** Signing up at the guild: the talk leads through the whole form to its end, and every choice exists. */
+export const checkRegistration: Checker = ({ c, err, ids }) => {
+  const { talk, skills, equipment } = c.registration;
+  const at = new Map(talk.map((line, i) => [line.id, i]));
+  if (at.size < talk.length) err("registration.talk: two lines have the same id");
+
+  talk.forEach((line, i) => {
+    const where = `registration.talk.${line.id}`;
+    for (const { to } of line.replies ?? []) {
+      const next = to === undefined ? i + 1 : at.get(to);
+      if (next === undefined) err(`${where}: an answer leads to unknown line "${to}"`);
+      else if (next <= i) err(`${where}: an answer leads back to "${to}": talk only goes on`);
+    }
+    if (line.asks && line.replies)
+      err(`${where}: asks for a part of the form and has answers to choose from; it can't do both`);
+    for (const [, blank = ""] of line.text.matchAll(/\{(.*?)\}/g))
+      if (!BLANKS.has(blank)) err(`${where}: nothing is known to put in for "{${blank}}"`);
+  });
+
+  // The order of the desk: papers, every part of the form once, papers taken, card.
+  const order = talk.flatMap((line) => [line.does ?? [], line.asks ?? []].flat());
+  const wanted = ["papers", ...FORM_PARTS, "taken", "card"];
+  if (order.join() !== wanted.join())
+    err(`registration.talk: has to go through ${wanted.join(", ")}, each once and in this order`);
+  // Nobody may talk their way past the form.
+  const first = talk.findIndex((line) => line.does);
+  for (const line of talk)
+    for (const { to } of line.replies ?? [])
+      if (to !== undefined && (at.get(to) ?? 0) > first)
+        err(`registration.talk.${line.id}: an answer skips the papers`);
+
+  const root = rootJob(c)?.id;
+  for (const { skill } of skills) {
+    const where = `registration.skills.${skill}`;
+    const known = c.skills.find((s) => s.id === skill);
+    if (!known) err(`${where}: unknown skill "${skill}"`);
+    else if (known.job !== root) err(`${where}: is not a skill of the job everybody starts with`);
+    else if (known.kind !== "active") err(`${where}: is always at work, so it can't be the first`);
+    else if (known.prerequisites.length > 0) err(`${where}: needs another skill first`);
+  }
+  if (new Set(skills.map((s) => s.skill)).size < skills.length)
+    err("registration.skills: lists a skill twice");
+  for (const { item, rarity } of equipment) {
+    if (!ids.items.has(item)) err(`registration.equipment: unknown item "${item}"`);
+    if (!ids.rarities.has(rarity)) err(`registration.equipment: unknown rarity "${rarity}"`);
+  }
+};
