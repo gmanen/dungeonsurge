@@ -168,6 +168,14 @@ def keen():
     return Planes(out, front, BACK, mouth=7.4, nose=13.1, round=1.86, bridge=1.0, tip=1.36)
 
 
+@lru_cache
+def homely():
+    """A woman of forty who laughs easily: full cheeks that run down into a small soft chin, a round high forehead, a short nose that turns up."""
+    out = [(0, 1.2), (0.45, 2.5), (0.9, 3.6), (1.7, 4.9), (2.6, 6.1), (3.8, 7.6), (5.5, 9.5), (7.2, 11.1), (8.8, 12.3), (11, 13.4), (14, 14.0), (18, 13.9), (24, 14.6), (29, 14.7), (33, 13.8), (36.5, 11.5), (39.6, 7.8), (41.3, 4.2), (42, 0.6)]
+    front = [(0, 10.2), (0.4, 11.5), (1.0, 12.3), (2.0, 13.0), (3.6, 13.6), (6, 14.2), (9, 14.6), (12, 14.4), (15, 13.3), (18, 12.9), (22, 14.2), (26, 14.9), (31, 14.2), (36, 11.4), (39.6, 7.1), (41.3, 3.5), (42, 0.5)]
+    return Planes(out, front, BACK, mouth=7.2, nose=13.0, round=1.84, bridge=0.0, tip=1.30)
+
+
 def wearer(head, wide, leg, up, hairline, breast=1.34):
     """
     What `build.py` asks of a person's module, for somebody with a head of planes: `surface`, `build` and `bare`. The same three
