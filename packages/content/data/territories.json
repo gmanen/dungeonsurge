@@ -76,5 +76,51 @@
       "ration": 2,
       "survey-kit": 2
     }
+  },
+  {
+    "id": "first-steps",
+    "name": "First steps",
+    "description": "The first halls behind the door, as every adventurer goes in once: alone.",
+    "level": 1,
+    "biome": "dungeon",
+    "entrance": "warren-entrance",
+    "path": {
+      "legs": {
+        "min": 2,
+        "max": 3
+      },
+      "rooms": [
+        "flour-cellar",
+        "guild-cache",
+        "pillared-hall",
+        "still-hall",
+        "guard-post",
+        "last-camp",
+        "hask-hall"
+      ]
+    },
+    "branches": {
+      "count": {
+        "min": 1,
+        "max": 1
+      },
+      "rooms": {
+        "min": 1,
+        "max": 1
+      }
+    },
+    "forced": [
+      {
+        "room": "rat-larder",
+        "place": "branch"
+      }
+    ],
+    "filler": [],
+    "loops": 0,
+    "supplies": {
+      "healing-draught": 1
+    },
+    "newcomers": true,
+    "meeting": "joruns-party"
   }
 ]

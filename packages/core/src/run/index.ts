@@ -8,5 +8,6 @@ export { rollItem, rollLoot, salvageOf, type Loot } from "./loot.ts";
 export { levelWith, xpToNext, monsterXp } from "./party.ts";
 export { playRun, playFrom, type PlayRunOptions, type PlayedRun } from "./auto.ts";
 export { idleOf, walkingSpeed } from "./explore.ts";
+export { hearthOf, isTogether, isWithThem } from "./meeting.ts";
 export { besideProp, inReach, isLooking, lookFor } from "./look.ts";
 export { wearing } from "./commands.ts";

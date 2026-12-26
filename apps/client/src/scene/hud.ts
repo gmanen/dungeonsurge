@@ -40,7 +40,7 @@ export interface HudPen {
    * Several plates at once (speech bubbles) that push each other apart: a
    * plate that would overlap one nearer its anchor moves up above it, so
    * all of them stay readable. Its tail still points at its own anchor.
-   * They also keep clear of what is `taken`, such as health bars.
+   * They also keep clear of what is `taken`, such as health bars and rising words.
    */
   plates(items: readonly PlateItem[], taken?: readonly PlateRect[]): void;
   bar(at: Point, width: number, height: number, share: number, color: number): void;
@@ -218,7 +218,8 @@ export function createHud(): Hud {
         const r = moved[i] as PlateRect;
         const goal = sized[i]!.bottom - Math.max(r.bottom, r.h + 2);
         const was = before.get(item.key) ?? goal;
-        const lifted = was + (goal - was) * 0.2;
+        // Out of the way at once, and back without hurry.
+        const lifted = was + (goal - was) * (goal > was ? 0.2 : 0.06);
         lifts.set(item.key, lifted);
         const bottom = item.at.y - lifted;
         if (lifted > 1 && item.box.tail) {

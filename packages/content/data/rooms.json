@@ -246,5 +246,153 @@
     "boss": true,
     "shapes": ["great-chamber", "nave", "great-corner", "great-fan", "piered-hall", "great-annex"],
     "scenes": ["tomb-row", "statue-pair", "urn-row", "fallen-column"]
+  },
+  {
+    "id": "flour-cellar",
+    "name": "Flour cellar",
+    "description": "Somebody stored flour down here. Something has found it.",
+    "floor": "cobbles",
+    "encounters": ["lone-rat"],
+    "shapes": ["small-chamber", "small-hall", "small-kite", "small-alcove"],
+    "scenes": ["barrel-row", "gnawed-corner"],
+    "furniture": [
+      { "prop": "rat-hole", "at": { "q": 2, "r": -4 } },
+      { "prop": "crate-stack", "at": { "q": 3, "r": -3 } },
+      { "prop": "barrel", "at": { "q": 3, "r": -2 } },
+      { "prop": "sack", "at": { "q": 2, "r": -2 } },
+      { "prop": "lost-lantern", "at": { "q": 1, "r": -2 } },
+      { "prop": "crate", "at": { "q": 1, "r": -3 } },
+      { "prop": "barrel", "at": { "q": 3, "r": 0 } }
+    ],
+    "radius": { "min": 3, "max": 3 }
+  },
+  {
+    "id": "guild-cache",
+    "name": "Guild's cache",
+    "description": "The guild keeps a chest here, for whoever came down with too little.",
+    "floor": "cobbles",
+    "chest": { "prop": "guild-chest", "chance": 1, "at": { "q": 3, "r": -3 } },
+    "shapes": ["small-chamber", "small-kite", "small-alcove"],
+    "scenes": ["storage-corner"],
+    "furniture": [
+      { "prop": "crate-lantern", "at": { "q": 2, "r": -2 } },
+      { "prop": "weapon-rack", "at": { "q": 1, "r": -3 } },
+      { "prop": "crate-stack", "at": { "q": 0, "r": -3 } },
+      { "prop": "barrel", "at": { "q": 3, "r": -1 } },
+      { "prop": "crate", "at": { "q": 3, "r": 0 } },
+      { "prop": "tally", "at": { "q": 2, "r": -4 } }
+    ],
+    "radius": { "min": 3, "max": 3 }
+  },
+  {
+    "id": "pillared-hall",
+    "name": "Pillared hall",
+    "description": "A long view from one end to the other. Somebody is using it.",
+    "floor": "broken",
+    "tall": true,
+    "encounters": ["lookout"],
+    "fightLoot": "newcomers-spoils",
+    "shapes": ["great-chamber", "nave", "great-fan", "great-annex"],
+    "scenes": ["fallen-column", "lost-pack"],
+    "furniture": [
+      { "prop": "candle-recess", "at": { "q": 3, "r": -6 } },
+      { "prop": "brazier", "at": { "q": 4, "r": -3 } },
+      { "prop": "fallen-pillar", "at": { "q": 5, "r": -4 } },
+      { "prop": "crate", "at": { "q": 3, "r": -4 } },
+      { "prop": "pillar", "at": { "q": 1, "r": -2 } },
+      { "prop": "pillar", "at": { "q": -1, "r": 0 } },
+      { "prop": "pillar", "at": { "q": 2, "r": 1 } },
+      { "prop": "pillar", "at": { "q": -2, "r": -1 } },
+      { "prop": "sack", "at": { "q": 4, "r": -4 } },
+      { "prop": "niche", "at": { "q": 6, "r": -3 } }
+    ],
+    "radius": { "min": 5, "max": 5 }
+  },
+  {
+    "id": "guard-post",
+    "name": "Doorkeeper's post",
+    "description": "A pot on the fire, a stool, and somebody who has been told to let nobody through.",
+    "floor": "broken",
+    "encounters": ["doorkeeper"],
+    "fightLoot": "newcomers-spoils",
+    "shapes": ["chamber", "hall", "fan", "slant", "corner", "annex", "notched"],
+    "scenes": ["storage-corner", "bedrolls"],
+    "furniture": [
+      { "prop": "cook-fire", "at": { "q": 3, "r": -3 } },
+      { "prop": "stool", "at": { "q": 2, "r": -3 } },
+      { "prop": "barrel", "at": { "q": 4, "r": -4 } },
+      { "prop": "weapon-rack", "at": { "q": 1, "r": -4 } },
+      { "prop": "crate-stack", "at": { "q": 4, "r": -1 } },
+      { "prop": "pallet", "at": { "q": 4, "r": -2 } },
+      { "prop": "sack", "at": { "q": 0, "r": -4 } }
+    ],
+    "radius": { "min": 4, "max": 4 }
+  },
+  {
+    "id": "rat-larder",
+    "name": "Rat larder",
+    "description": "Everything the rats could drag here, and one thing they could not open.",
+    "floor": "broken",
+    "encounters": ["two-rats"],
+    "chest": { "prop": "chest", "chance": 1, "at": { "q": 4, "r": -4 } },
+    "shapes": ["chamber", "hall", "fan", "slant", "corner", "annex", "notched"],
+    "scenes": ["gnawed-corner", "barrel-row", "mushroom-corner"],
+    "furniture": [
+      { "prop": "rat-hole", "at": { "q": 3, "r": -5 } },
+      { "prop": "rat-heap", "at": { "q": 4, "r": -3 } },
+      { "prop": "lost-lantern", "at": { "q": 3, "r": -3 } },
+      { "prop": "sack", "at": { "q": 2, "r": -4 } },
+      { "prop": "bones", "at": { "q": 3, "r": -1 } },
+      { "prop": "barrel", "at": { "q": 4, "r": -1 } },
+      { "prop": "crate-stack", "at": { "q": 1, "r": -4 } }
+    ],
+    "radius": { "min": 4, "max": 4 }
+  },
+  {
+    "id": "last-camp",
+    "name": "Last camp",
+    "description": "A fire, four packs, and a door nobody looks at.",
+    "floor": "cobbles",
+    "camp": "campfire",
+    "shapes": ["chamber", "fan", "slant", "corner", "notched"],
+    "scenes": ["lost-pack"],
+    "furniture": [
+      { "prop": "candles", "at": { "q": 3, "r": -3 } },
+      { "prop": "left-packs", "at": { "q": 4, "r": -4 } },
+      { "prop": "log-seat", "at": { "q": 1, "r": -1 } },
+      { "prop": "log-seat", "at": { "q": -1, "r": 0 } },
+      { "prop": "cloaked-friend", "at": { "q": 2, "r": -2 } },
+      { "prop": "wood-pile", "at": { "q": 1, "r": -4 } },
+      { "prop": "barrel", "at": { "q": 4, "r": -1 } },
+      { "prop": "niche", "at": { "q": 5, "r": -3 } }
+    ],
+    "radius": { "min": 4, "max": 4 }
+  },
+  {
+    "id": "hask-hall",
+    "name": "Hask's hall",
+    "description": "Broken packs along the walls, and a goblin with a hammer who has been waiting for the rest of them.",
+    "floor": "broken",
+    "tall": true,
+    "encounters": ["hask"],
+    "fightLoot": "hask-takings",
+    "boss": true,
+    "shapes": ["great-chamber", "nave", "great-corner", "great-fan", "great-annex"],
+    "scenes": ["cages", "armoury", "broken-stores"],
+    "furniture": [
+      { "prop": "chief-seat", "at": { "q": 4, "r": -4 } },
+      { "prop": "brazier", "at": { "q": 5, "r": -2 } },
+      { "prop": "brazier", "at": { "q": 1, "r": -4 } },
+      { "prop": "brazier", "at": { "q": -4, "r": 2 } },
+      { "prop": "brazier", "at": { "q": 4, "r": 0 } },
+      { "prop": "cage", "at": { "q": 5, "r": -4 } },
+      { "prop": "weapon-rack", "at": { "q": 3, "r": -5 } },
+      { "prop": "last-owner", "at": { "q": 5, "r": -1 } },
+      { "prop": "sack", "at": { "q": 2, "r": -4 } },
+      { "prop": "bones", "at": { "q": -1, "r": -3 } },
+      { "prop": "dug-way", "at": { "q": 6, "r": -4 } },
+      { "prop": "crate-stack", "at": { "q": 0, "r": -5 } }
+    ],
+    "radius": { "min": 5, "max": 5 }
   }
 ]

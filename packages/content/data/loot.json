@@ -153,5 +153,41 @@
         "count": 1
       }
     ]
+  },
+  {
+    "id": "guild-chest",
+    "always": [
+      { "supply": "healing-draught", "count": 1 },
+      { "item": "leather-vest", "rarity": "common", "affixes": [] }
+    ],
+    "rolls": 1,
+    "entries": [
+      { "kind": "supply", "weight": 1, "supply": "healing-draught", "count": 1 },
+      { "kind": "supply", "weight": 1, "supply": "ration", "count": 1 }
+    ]
+  },
+  {
+    "id": "newcomers-spoils",
+    "rolls": 2,
+    "entries": [
+      {
+        "kind": "item",
+        "weight": 2,
+        "items": ["leather-cap", "leather-leggings", "wooden-shield", "iron-gauntlets"]
+      },
+      { "kind": "material", "weight": 3, "material": "iron-scrap", "min": 1, "max": 2 },
+      { "kind": "material", "weight": 3, "material": "leather-scrap", "min": 1, "max": 2 },
+      { "kind": "nothing", "weight": 1 }
+    ]
+  },
+  {
+    "id": "hask-takings",
+    "always": [{ "supply": "healing-draught", "count": 1 }],
+    "rolls": 3,
+    "entries": [
+      { "kind": "item", "weight": 5 },
+      { "kind": "material", "weight": 2, "material": "iron-scrap", "min": 2, "max": 4 },
+      { "kind": "material", "weight": 1, "material": "green-essence", "min": 1, "max": 1 }
+    ]
   }
 ]

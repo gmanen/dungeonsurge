@@ -99,9 +99,11 @@ for (const name of readdirSync(folder)) {
   files.set(name.replace(".glb", ""), await unsqueeze(bytes.buffer));
 }
 const heroes = new URL("../public/heroes/", import.meta.url);
+/** The heads, eyes and hair a player chooses from. */
+const chosen = new Map<string, ArrayBuffer>();
 for (const name of readdirSync(heroes).filter((n) => n.endsWith(".glb"))) {
   const bytes = new Uint8Array(readFileSync(new URL(name, heroes)));
-  files.set(name.replace(".glb", ""), await unsqueeze(bytes.buffer));
+  chosen.set(name.replace(".glb", ""), await unsqueeze(bytes.buffer));
 }
 function character(name: string): ArrayBuffer {
   const file = files.get(name);
@@ -1149,7 +1151,7 @@ describe("characters made of parts", () => {
         gazes.flatMap((g) => hair.map((h) => [f.part, g.part, h.part] as const)),
       )) {
         const files = heroFiles({ ...FIRST_LOOK, face, eyes, hair: style })!;
-        const [head, painted, wig] = files.map((name) => partNames(character(name)));
+        const [head, painted, wig] = files.map((name) => partNames(chosen.get(name)!));
         expect(head).toEqual(["body", "ears:round", `face:${face}`, `side:${face}`]);
         expect(painted).toContain(`face:${eyes}`);
         expect(wig).toEqual([`hair:${style}`]);

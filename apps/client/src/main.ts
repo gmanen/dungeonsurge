@@ -29,7 +29,7 @@ import { h, replace } from "./dom.ts";
 import { formatParams, parseParams, type LinkParams } from "./params.ts";
 import { browserStorage, createLibrary, freshBuildId } from "./setup/library.ts";
 import {
-  aloneWith,
+  withParty,
   fightChoice,
   partyOf,
   modelFromParams,
@@ -49,11 +49,13 @@ import { openEditor } from "./editor/screen.ts";
 import { DESK_FILES } from "./guild/desk.ts";
 import { openGuildScreen, type GuildScreen } from "./guild/screen.ts";
 import { loadTownModels } from "./scene/town.ts";
+import { loadStory, newStory, saveStory, storyAfter, type Story } from "./story.ts";
 import { openTownScreen, type TownScreen } from "./town/screen.ts";
 import { openWardrobe, type WardrobeScreen } from "./wardrobe/screen.ts";
 import "./style.css";
 import "./play.css";
 import "./setup.css";
+import "./talk.css";
 import "./guild.css";
 
 const message = (error: unknown): string =>
@@ -96,6 +98,10 @@ async function boot(
   let wardrobe: WardrobeScreen | null = null;
   let townScreen: TownScreen | null = null;
   let guildScreen: GuildScreen | null = null;
+  /** The story being played, from the guild's desk on; null for runs and fights of the setup screen. */
+  let story: Story | null = null;
+  /** What was chosen on the setup screen before the story was opened: its party is not the story's. */
+  let aside: SetupModel | null = null;
 
   // Without a query string the page opens on the setup screen; a link with an
   // encounter jumps straight into the fight.
@@ -131,6 +137,10 @@ async function boot(
     guildScreen = null;
     session = null;
     kind = "setup";
+    story = null;
+    if (aside) model = aside;
+    aside = null;
+    const earlier = loadStory(content, browserStorage());
     setUrl(null);
     screen = openSetupScreen({
       content,
@@ -148,6 +158,7 @@ async function boot(
         else void showFight();
       },
       onNewStory: () => void showGuild(),
+      onContinue: earlier ? () => void goOn(earlier) : undefined,
       onCity: () => void showCity(),
       onWardrobe: () => showWardrobe(),
       onCompanion: introduce,
@@ -203,8 +214,7 @@ async function boot(
         buildId: freshBuildId(content, library),
         onDone: (build) => {
           library.save(build);
-          model = aloneWith(content, model, build);
-          void showCity("", content.registration.hall);
+          void goOn(newStory(content, build), content.registration.hall);
         },
         onBack: () => showSetup(),
       });
@@ -215,6 +225,20 @@ async function boot(
       console.error(error);
       showSetup([`The guild could not be shown: ${message(error)}`]);
     }
+  }
+
+  /** The story from here on: its party in the city, and its dungeon behind the door. */
+  async function goOn(next: Story, from?: string): Promise<void> {
+    saveStory(browserStorage(), next);
+    aside ??= model;
+    story = next;
+    model = {
+      ...withParty(content, model, next.party),
+      kind: "run",
+      territory: next.territory,
+      seed: randomSeed(),
+    };
+    await showCity("", from);
   }
 
   /** The city, for the party of the setup. */
@@ -242,7 +266,7 @@ async function boot(
       });
       screen = townScreen;
       kind = "town";
-      setUrl({ city: light });
+      setUrl(story ? { story: true } : { city: light });
     } catch (error) {
       console.error(error);
       showSetup([`The city could not be shown: ${message(error)}`]);
@@ -290,7 +314,14 @@ async function boot(
     screen?.close();
     fightScreen = null;
     kind = "run";
-    setUrl(null);
+    // Whoever opens the page again goes on with the story, not with the practice party.
+    setUrl(story && { story: true });
+    if (story) {
+      const begun = story;
+      run.subscribe(() => {
+        if (isWon(run)) saveStory(browserStorage(), afterRun(begun, run));
+      });
+    }
     try {
       runScreen = openWorldScreen({
         content,
@@ -304,7 +335,11 @@ async function boot(
           model = { ...model, auto };
         },
         onEnd: () => showRunEnd(run),
-        onAbandon: () => showSetup(),
+        onAbandon: () => {
+          if (!story) return showSetup();
+          void goOn(isWon(run) ? afterRun(story, run) : story);
+        },
+        home: story ? "city" : "setup screen",
       });
     } catch (error) {
       console.error(error);
@@ -314,12 +349,19 @@ async function boot(
     screen = runScreen;
   }
 
+  /** Newcomers who have beaten the boss: they can lose nothing any more, however they leave. */
+  const isWon = (run: RunSession): boolean =>
+    run.state.complete &&
+    content.territories.find((t) => t.id === run.state.territory)?.newcomers === true;
+  const afterRun = (before: Story, run: RunSession): Story =>
+    storyAfter(content, before, run.state, realRunCore.runSummary(content, run.state));
+
   function showRunEnd(run: RunSession): void {
     screen?.close();
     fightScreen = null;
     runScreen = null;
     kind = "runEnd";
-    setUrl(null);
+    setUrl(story && { story: true });
     let summary;
     try {
       summary = realRunCore.runSummary(content, run.state);
@@ -328,6 +370,9 @@ async function boot(
       showSetup([`The end of the run could not be shown: ${message(error)}`]);
       return;
     }
+    // Kept at once: the page may be closed here.
+    const after = story && storyAfter(content, story, run.state, summary);
+    if (after) saveStory(browserStorage(), after);
     screen = openRunEndScreen({
       content,
       root,
@@ -336,6 +381,7 @@ async function boot(
       party: run.state.party.map((member) => member.build),
       pack: run.state.pack,
       scene: () => (rendererReady ??= createFightRenderer(content)),
+      onCity: after ? () => void goOn(after) : undefined,
       onNewRun: () => {
         model = { ...model, seed: randomSeed() };
         void startRun();
@@ -411,6 +457,9 @@ async function boot(
       get notice() {
         return runScreen?.notice() ?? "";
       },
+      get saying() {
+        return runScreen?.saying ?? null;
+      },
       send: (command) => run.send(command),
       hexPage: (hex) => runScreen?.hexPage(hex) ?? null,
     };
@@ -449,8 +498,10 @@ async function boot(
   };
   window.__ds = hook;
 
-  const { city, guild } = parseParams(window.location.search);
+  const { city, guild, story: goesOn } = parseParams(window.location.search);
+  const kept = goesOn ? loadStory(content, browserStorage()) : null;
   if (guild) await showGuild();
+  else if (kept) await goOn(kept);
   else if (city !== undefined) await showCity(city);
   else if (link.start) await showFight();
   else showSetup(link.notes);

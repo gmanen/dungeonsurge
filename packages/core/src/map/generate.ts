@@ -197,14 +197,17 @@ function plan(
   };
 
   const legs: Leg[] = [];
-  const legCount = rng.int(territory.path.legs.min, territory.path.legs.max);
+  const { path } = territory;
+  const legCount = rng.int(path.legs.min, path.legs.max);
+  /** Rooms of each leg: rolled, or the named ones shared out, the first legs taking what is left over. */
+  const roomsOf = (leg: number): number =>
+    "rooms" in path
+      ? Math.ceil((path.rooms.length - leg) / legCount)
+      : rng.int(path.roomsPerLeg.min, path.roomsPerLeg.max);
   for (let i = 0; i < legCount; i++) {
     const last = legs[i - 1];
     const heading = last ? rng.pick(turnsFrom(last.heading)) : rng.pick(HEADINGS);
-    legs.push({
-      heading,
-      rooms: rng.int(territory.path.roomsPerLeg.min, territory.path.roomsPerLeg.max),
-    });
+    legs.push({ heading, rooms: roomsOf(i) });
   }
   const mainCount = legs.reduce((n, l) => n + l.rooms, 0);
 
@@ -229,6 +232,8 @@ function plan(
     branchEnds.push(paths.length - 1);
   });
   chosen[0] = { template: template(territory.entrance), forced: true };
+  if ("rooms" in path)
+    path.rooms.forEach((id, i) => (chosen[i + 1] = { template: template(id), forced: true }));
 
   const free = (i: number) => i >= 1 && i <= mainCount && !chosen[i];
   const mainOrder = (start: number, step: number): number[] => {
@@ -1030,7 +1035,11 @@ function furnish(
     const n = encounter.monsters.length;
     const meanQ = Math.round(encounter.monsters.reduce((s, m) => s + m.position.q, 0) / n);
     const meanR = Math.round(encounter.monsters.reduce((s, m) => s + m.position.r, 0) / n);
-    const monsters: GroupMonster[] = encounter.monsters.map((m) => {
+    const everybody = [
+      ...encounter.monsters.map((m) => ({ m, wave: undefined })),
+      ...(encounter.waves ?? []).flatMap((w, wave) => w.monsters.map((m) => ({ m, wave }))),
+    ];
+    const monsters: GroupMonster[] = everybody.map(({ m, wave }) => {
       const target = cellOfHex({
         q: room.centre.q + m.position.q - meanQ,
         r: room.centre.r + m.position.r - meanR,
@@ -1038,6 +1047,7 @@ function furnish(
       const home = free(target, own) ? target : nearestFree(target, room, (c) => free(c, own));
       taken.add(home);
       const out: GroupMonster = { monster: m.monster, home: hexOfCell(home), down: false };
+      if (wave !== undefined) out.wave = wave;
       if (m.elite) out.elite = { name: m.elite.name, extraSkills: [...m.elite.extraSkills] };
       return out;
     });

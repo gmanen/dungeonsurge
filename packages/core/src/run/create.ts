@@ -5,6 +5,7 @@ import { nearestOpen, walkSteps } from "../grid.ts";
 import { hexKey, type Hex } from "../hex.ts";
 import { createRng, type Rng } from "../rng.ts";
 import { generateDungeon } from "./geometry.ts";
+import { prepareMeeting } from "./meeting.ts";
 import { walkGrid } from "./paths.ts";
 import { newMember } from "./party.ts";
 import { draft, type Ctx } from "./shared.ts";
@@ -64,7 +65,9 @@ export function startRun(
     minutes: 0,
     explored: [],
     goal: null,
+    refuge: map.entrance,
     fight: null,
+    meeting: prepareMeeting(content, map, territory.meeting, options.party),
     // Companions' first idle moments spread over the first period.
     ambientAt: Object.fromEntries(
       options.party

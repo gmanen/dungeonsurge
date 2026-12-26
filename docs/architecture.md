@@ -42,16 +42,16 @@ The data files, each under the same key in `Content`:
 | `terrains.json`    | Ground set on fire, frozen or charged: what it does to who stands on it, how two of them react. `look` names the kind of magic it is drawn as.                                                                                                                                                                                                                                                                                                                 |
 | `looks.json`       | The kinds of magic and blows as they are drawn: the shape their effects are cut out as and three colours. Every move and every ground names one in `look`.                                                                                                                                                                                                                                                                                                     |
 | `affixes.json`     | Item affixes.                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `items.json`       | Item bases, with the `salvage` materials each gives when disassembled.                                                                                                                                                                                                                                                                                                                                                                                         |
+| `items.json`       | Item bases, with the `salvage` materials each gives when disassembled. `unique`: the only one there is, a gift, never found by chance.                                                                                                                                                                                                                                                                                                                         |
 | `monsters.json`    | Monster kinds: stats, attack, skills, how they fight, their look, and `variants` of it for the others in a pack.                                                                                                                                                                                                                                                                                                                                               |
 | `arenas.json`      | What the place of a single fight is made of: `floor`, `tall`, `arches` in the back walls, a `fire`, what `blocks` the way, the `corners`.                                                                                                                                                                                                                                                                                                                      |
-| `encounters.json`  | Fights: the `arena` and its size, where the player's party and the monsters start, `waves` that come later, elites (D14), recommended party level.                                                                                                                                                                                                                                                                                                             |
+| `encounters.json`  | Fights: the `arena` and its size, where the player's party and the monsters start, `waves` that come later (when few are left `standing`, or the first of them is `hurt` so much), elites (D14), recommended party level.                                                                                                                                                                                                                                      |
 | `presets.json`     | Ready-made builds for the player's character.                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `companions.json`  | The people who can come along, one entry each: look, `personality`, fighting style, build, what is `special` about them, voice `lines` and `bonds`.                                                                                                                                                                                                                                                                                                            |
 | `parties.json`     | Parties of four: a preset and three companions.                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `materials.json`   | Crafting materials, each of a rarity (D12, D13): looted or salvaged from gear.                                                                                                                                                                                                                                                                                                                                                                                 |
 | `supplies.json`    | What a party carries and uses up in a run (D16): heal, rest, survey.                                                                                                                                                                                                                                                                                                                                                                                           |
-| `loot.json`        | Loot tables: rolls and weighted entries (an item, a material, a supply, nothing).                                                                                                                                                                                                                                                                                                                                                                              |
+| `loot.json`        | Loot tables: `always` (sure to be there), then rolls and weighted entries (an item, a material, a supply, nothing).                                                                                                                                                                                                                                                                                                                                            |
 | `interests.json`   | What companions take an interest in while exploring (books, shiny things...): lines with `{name}` and `{prop}`. Flavour only.                                                                                                                                                                                                                                                                                                                                  |
 | `idles.json`       | What companions do at rest while exploring (sit, stretch, warm their hands): `action`, `seconds`, `everyone` or only those with the habit, `warmth` for what is done beside a `warm` prop. `offered`: only done at something in the town that offers it (`things` in city.json), by companions and by the player; what the player is asked there ("Read the notices"). Only to be looked at.                                                                   |
 | `props.json`       | Things standing on a hex: blocks move or sight, `light` radius, `chest` loot table or `camp` (one free rest), `warm` (a fire), `interests`, placeholder glyph.                                                                                                                                                                                                                                                                                                 |
@@ -59,7 +59,8 @@ The data files, each under the same key in `Content`:
 | `rooms.json`       | Room templates: `radius` range, encounter pool, fight loot, `chest` (a prop and a chance, and `at` for its own place), `camp` (a prop), `furniture` set out by hand (offsets from the middle; one hex outside hangs in the wall), `floor` (`slabs`, `cobbles` or `broken`; slabs unless named), `tall` (higher walls), `again` (the room a run gets instead every second time), the `shapes` it can have and the `scenes` that fill the rest of it, boss flag. |
 | `shapes.json`      | Room outlines: blocks of floor less blocks of rock, counted from the back corner. Mirrored ones are used too.                                                                                                                                                                                                                                                                                                                                                  |
 | `scenes.json`      | Small groups of props that belong together: where they stand (`wall`, `corner`, `open`), the `turns` allowed, `pieces` with their offsets and the way they face.                                                                                                                                                                                                                                                                                               |
-| `territories.json` | How runs are generated: `biome`, main `path` (`legs`, `roomsPerLeg`), side paths (`branches`), entrance, forced rooms (`farthest`, `middle`, `near`, `branch`), filler, `loops`, starting supplies.                                                                                                                                                                                                                                                            |
+| `territories.json` | How runs are generated: `biome`, main `path` (`legs` with `roomsPerLeg`, or with `rooms`: every room by name, in order), side paths (`branches`), entrance, forced rooms (`farthest`, `middle`, `near`, `branch`), filler, `loops`, starting supplies. `newcomers`: whoever falls wakes at the last camp. `meeting`: people found on the way. `next`: where the door leads once the boss is beaten.                                                            |
+| `meetings.json`    | People found in the dungeon who come along: where (`room`, with a camp), who and how good they are now (`members`), the `talk` with its answers, a `gift`, a word after a fall (`again`), the talk `after` the boss.                                                                                                                                                                                                                                           |
 | `combat.json`      | How fights feel: ticks, the dodge, turns to strike, answers and openings, how companions think (`minds`), weapon `styles`, `moves`.                                                                                                                                                                                                                                                                                                                            |
 | `sounds.json`      | Which sound plays when: takes, volumes, what each move sounds like.                                                                                                                                                                                                                                                                                                                                                                                            |
 | `rules.json`       | Tuning numbers: combat formulas, loadout limit, elite bonuses, the run (`run`: clock, XP, injuries; `run.explore`: torch, sight, monster sight, escape, follow, companion roaming and props, walk factor).                                                                                                                                                                                                                                                     |
@@ -100,6 +101,7 @@ one unit of distance from middle to middle.
 | `types.ts`                 | State, bodies, setup, input, events.                                                                                              |
 | `engine.ts`                | Starting a fight, one tick, walking and pushing, waves, the end.                                                                  |
 | `leader.ts`                | The player's character: the chain of blows, skills, presses kept a moment (`buffer`), the dodge.                                  |
+| `turns.ts`                 | Which monsters may close in, and when the next blow may start.                                                                    |
 | `minds.ts`                 | Companions: a few times a second each scores everything it could do and does what scores best.                                    |
 | `leash.ts`                 | How many walking steps companions are from the player's character, and what would take them past the leash.                       |
 | `monsters.ts`              | Whom monsters go for, and their turns to strike.                                                                                  |
@@ -156,10 +158,24 @@ is written from it.
 
 ### Turns to strike
 
-Monsters circle at `attackers.waitDistance` until they get a turn: at most
-`attackers.onOne` blows are on their way to one character and
-`attackers.total` in all. A blow keeps turning with its target until
-`aimLock` seconds before it falls, so that stepping aside works.
+`turns.ts` decides for every monster and for everything meant to harm, plain
+blows and skills alike (what helps their own side does not count). The limits
+are `attackers.party` in `combat.json`, and `attackers.alone` while only one
+character stands:
+
+- `onOne` blows at most are on their way to one character, `total` in all;
+- two blows fall on the same character at least `apart` seconds apart. What a
+  blow would strike on the way counts too, not only the one it is meant for;
+- the same skill is not used on somebody again within `sameSkill` seconds,
+  whoever has it.
+
+Whoever could strike soonest closes in, so a monster that has just struck
+steps back and another takes its place; the rest circle at `waitDistance`. Somebody who walks into a blow meant
+for a companion can still be struck twice in a row. `Body.blows` remembers when
+each move last fell on a character.
+
+A blow keeps turning with its target until `aimLock` seconds before it falls,
+so that stepping aside works.
 
 ### Queries
 
@@ -271,6 +287,7 @@ contract is `types.ts` and `api.ts`; the same principles as combat:
 | `fight.ts`    | Fights in place: how they start, who joins, how they end.                                                       |
 | `commands.ts` | `applyRunCommand` and every command.                                                                            |
 | `shared.ts`   | The working copy and the changes steps and commands share (healing, injuries, loot, rooms, props).              |
+| `meeting.ts`  | People found in the dungeon: where they wait, who may pass them, how they join.                                 |
 | `summary.ts`  | `runSummary`.                                                                                                   |
 | `loot.ts`     | `rollLoot` (a loot table), `rollItem` (rarity and affixes), `salvageOf` (disassembly).                          |
 | `party.ts`    | `memberMaxHp`, XP per monster (`monsterXp`), levels (`xpToNext`, `levelWith`).                                  |
@@ -396,11 +413,29 @@ Leather Cap is Common, so it carries no affix, not 1.").
   rarity's.
 - **`extract`**: the run ends `extracted`; `runSummary` banks the pack.
 
+- **`welcome`**, in the room of the people met here: they join the party where
+  they stand (`joined`), and the leader takes their `gift` in hand (what it
+  replaces goes to the pack). The talk itself is the client's: the rules only
+  hear that it is over.
+
 Every command after the end is refused ("The run is over.").
+
+### Newcomers and people met
+
+- **A territory for `newcomers`** (the first run) is gentle. A party that
+  falls wakes around the last camp it reached (`state.refuge`, `rescued`),
+  in full health and with everything it had; monsters beaten stay beaten, the
+  others are home again, and waves wait for their moment again. Running away
+  costs nothing either.
+- **A `meeting`**: its people stand around the fire of their room from the
+  start (`state.meeting.people`), and nobody gets past that room without them:
+  a leader who tries stops there (`heldBack`). Monsters behind it notice
+  nobody. None of this happens to a party that has one of them already.
+- In a run with a meeting companions do not idle, play or chat.
 
 ### Loot
 
-A loot table draws `rolls` entries by weight, each on its own. An item entry
+A loot table gives what is `always` in it. Then it draws `rolls` entries by weight, each on its own. An item entry
 picks a base (its `items`, else any item), a rarity by `dropWeight` (D13),
 and that rarity's `affixCount` affixes among those whose `slots` meet the
 base's `occupies`, none twice. When too few fit, the item drops to the
@@ -416,9 +451,10 @@ global map (D14).
 
 ### Autoplay
 
-`playRun(content, { territory, party, seed, maxSeconds? })` (and
-`playFrom(content, state, { maxSeconds? })`) plays a whole run with
-`autoLeader`: it drinks a heal for a member under 40%, opens a chest and
+`playRun(content, { territory, party, seed, maxSeconds?, hands?, until? })` (and
+`playFrom(content, state, { ... })`) plays a whole run with
+`autoLeader` (`hands.notices`: how many of the blows coming it dodges, from 1 down to 0, somebody
+who never does; `until`: stop there): it drinks a heal for a member under 40%, opens a chest and
 uses a camp (when the party averages under 75%) it stands by, eats a ration
 under 55%, surveys a room with doors to rooms not seen yet, then walks to
 the nearest of: a chest seen and not opened, a camp seen (when worn), a room
@@ -719,6 +755,18 @@ the client needs to know something about the rules, add a query to `core`.
   `looks` a figure can wear, so a new part needs only its line in the data. Faces seen from so
   near are lit from the front (`keyAhead` in `scene/cel.ts`). A face comes with eyes of its own (`gaze`)
   until others are chosen. The small pictures to choose by are taken by `scripts/choices.mjs`.
+- **The story so far** (`story.ts`): the party of whoever signed up at the desk, and the territory
+  behind the door, kept in the browser. "Continue the story" is the first thing to press on the setup screen, and goes on with it; so does
+  opening the page again (`?story`). Until the first boss is beaten every way back leads to the first
+  run, alone (`storyAfter`). The setup screen's own party is for practice and never the story's.
+  A run begun from the city ends with the way back there, everybody as they came out.
+- **A talk** (`talkBox.ts`, `talk.css`): who speaks, the words as they are said, the answers. The
+  desk uses it, and so does `run/scene.ts` for the people met in a dungeon. Time stands still
+  meanwhile, the camera takes everybody who talks into the picture, and their faces are beside the
+  words. The first time it begins a few steps from their fire; "Give me a moment" leaves a button
+  to come back to it.
+- **What newcomers are told** (`fightHint`, `exploreHint` in `run/text.ts`): one line at the bottom,
+  one thing in each of the first fights. Only in a territory for `newcomers`.
 - **The adventurer card** (`guild/card.ts`): draws any build. The clerk hands it over, and
   `guild/view.ts` shows it over the city ("Card") and in a run ("Party and pack").
 - **Out of a door** (`town/leave.ts`, pure, and `wayOut` in `town/walk.ts`): with `from`, the
@@ -813,6 +861,8 @@ the client needs to know something about the rules, add a query to `core`.
     On top of that, in every fight, the view gives way (`fight/clear.ts`) just as
     far as it takes to bring party members out from behind the skills, the cards
     and the stick; slowly, and hardly at all while the player takes aim.
+    It keeps the enemy they fight in sight too, with room for what it swings:
+    the nearest, or a boss who towers over it (`foeToWatch`).
     The renderer's `setCamera` sets the view centre and zoom.
   - _Exploring_ (`run/explore.ts`). Walking keys send `move` and
     `goTo: null`; a left click on an explored floor hex sends `goTo` once

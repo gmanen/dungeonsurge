@@ -2,9 +2,10 @@
 import { Vector3 } from "three";
 import { expect, test, vi } from "vitest";
 import { createFigure } from "../src/scene/figure.ts";
+import { FRAME } from "../src/scene/idles.ts";
 import { WORLD_HEX } from "../src/scene/iso.ts";
 import { createShaft } from "../src/scene/lamplight.ts";
-import { poseHumanoid, trails, type Motion } from "../src/scene/pose.ts";
+import { poseHumanoid, poseStooped, trails, type Motion } from "../src/scene/pose.ts";
 import { createFogField } from "../src/scene/shade.ts";
 
 const moving = (over: Partial<Motion> = {}): Motion => ({
@@ -40,6 +41,19 @@ test("each arm swings against the leg on its side", () => {
     expect(along(`arm${ahead}`, m)).toBeLessThan(along(`arm${behind}`, m) - 0.8);
     expect(along(`thigh${ahead}`, m)).toBeGreaterThan(along(`thigh${behind}`, m));
   }
+});
+
+test("knocked away faster than its short legs can run, a monster stays whole", () => {
+  // As the goblins have them: one part of the leg much longer than the other.
+  for (const [thigh, shin] of [
+    [0.4, 0.2],
+    [0.2, 0.4],
+  ] as const)
+    for (let stride = 0; stride < Math.PI * 2; stride += 0.1) {
+      const frame = { ...FRAME, thigh, shin };
+      const pose = poseStooped(moving({ stride, aside: -0.6, pace: 1.4, frame }));
+      expect([pose.lift, ...Object.values(pose.turns).flat()].every(Number.isFinite)).toBe(true);
+    }
 });
 
 test("it leans into a corner, not out of it", () => {

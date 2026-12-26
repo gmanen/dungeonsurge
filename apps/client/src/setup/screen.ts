@@ -64,6 +64,8 @@ export interface SetupScreenOptions {
   onStart(model: SetupModel): void;
   /** Begins the story with somebody new, at the guild's desk. */
   onNewStory(): void;
+  /** Goes on with the story of an earlier visit; left out while there is none. */
+  onContinue?: (() => void) | undefined;
   /** Opens the city, for the party chosen here. */
   onCity(): void;
   /** Opens the character test. */
@@ -82,10 +84,11 @@ export interface SetupScreenOptions {
 function territoryShape(territory: Territory): string {
   const range = (r: { min: number; max: number }, one: string, many = `${one}s`): string =>
     r.min === r.max ? count(r.min, one, many) : `${r.min} to ${r.max} ${many}`;
-  const { legs, roomsPerLeg } = territory.path;
+  const { path } = territory;
   const branches = territory.branches.count;
   const side = branches.max > 0 ? `, ${range(branches, "side path")}` : "";
-  return `${range(legs, "leg")} of ${range(roomsPerLeg, "room")}${side}`;
+  if ("rooms" in path) return `${count(path.rooms.length, "room")} in a set order${side}`;
+  return `${range(path.legs, "leg")} of ${range(path.roomsPerLeg, "room")}${side}`;
 }
 
 export function openSetupScreen(options: SetupScreenOptions): { close(): void } {
@@ -125,12 +128,15 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
   const startButton = h(
     "button",
     {
-      class: "primary start",
       attrs: { type: "button", id: "start" },
       on: { click: () => options.onStart(model) },
     },
-    model.kind === "run" ? "Start the run" : "Start fight",
+    startText(),
   );
+  /** With the party below, for trying things out: the story is begun and gone on with elsewhere. */
+  function startText(): string {
+    return model.kind === "run" ? "Start a practice run" : "Start a practice fight";
+  }
 
   function change(patch: Partial<SetupModel>, rerender = true): void {
     model = { ...model, ...patch };
@@ -236,9 +242,11 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
                     h(
                       "div",
                       { class: "muted small" },
-                      wave.standing > 0
-                        ? `Once ${wave.standing} or fewer are left, more come:`
-                        : "Once they are all down, more come:",
+                      "hurt" in wave
+                        ? "Once the first of them is badly hurt, more come:"
+                        : wave.standing > 0
+                          ? `Once ${wave.standing} or fewer are left, more come:`
+                          : "Once they are all down, more come:",
                     ),
                     h("ul", { class: "monster-list" }, monsterLines(wave.monsters)),
                   ]),
@@ -597,7 +605,7 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
     const problems = setupProblems(content, model);
     const warning = levelWarning(content, model);
     startButton.disabled = problems.length > 0;
-    startButton.textContent = model.kind === "run" ? "Start the run" : "Start fight";
+    startButton.textContent = startText();
     replace(
       launchNotes,
       problems.length > 0 &&
@@ -663,6 +671,44 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
   const companionCount = companionSlots(content);
   const jobs = companionJobs(content);
 
+  /** Opens another place, which takes a moment to come: one press is enough. */
+  const place = (id: string, text: string, title: string, open: () => void, look = "") =>
+    h(
+      "button",
+      {
+        class: look,
+        title,
+        attrs: { type: "button", id },
+        on: {
+          click: (e) => {
+            (e.currentTarget as HTMLButtonElement).disabled = true;
+            open();
+          },
+        },
+      },
+      text,
+    );
+  const beginButton = (look?: string) =>
+    place(
+      "new-story",
+      "New adventurer",
+      options.onContinue
+        ? "Sign up at the adventurers' guild with somebody new, whose story takes the place of this one"
+        : "Sign up at the adventurers' guild with somebody new",
+      options.onNewStory,
+      look,
+    );
+  /** What to press first: the story, from where it stands. */
+  const storyButton = options.onContinue
+    ? place(
+        "continue-story",
+        "Continue the story",
+        "Back to the city, with your adventurer and whoever came along",
+        options.onContinue,
+        "primary start",
+      )
+    : beginButton("primary start");
+
   const head = h(
     "header",
     { class: "setup-head" },
@@ -678,42 +724,7 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
           : "Your character: into a dungeon, or against one monster group.",
       ),
     ),
-    h(
-      "nav",
-      { class: "setup-places" },
-      ...(
-        [
-          [
-            "new-story",
-            "New adventurer",
-            "Sign up at the adventurers' guild with somebody new",
-            options.onNewStory,
-          ],
-          [
-            "city",
-            "Visit the city",
-            "Walk about the city, with this party, and into the dungeon",
-            options.onCity,
-          ],
-        ] as const
-      ).map(([id, text, title, open]) =>
-        h(
-          "button",
-          {
-            title,
-            attrs: { type: "button", id },
-            on: {
-              click: (e) => {
-                // It takes a moment to come: once is enough.
-                (e.currentTarget as HTMLButtonElement).disabled = true;
-                open();
-              },
-            },
-          },
-          text,
-        ),
-      ),
-    ),
+    h("nav", { class: "setup-places" }, options.onContinue && beginButton()),
   );
   /** For trying things out, not part of the game. */
   const tools = h(
@@ -767,7 +778,7 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
       " Auto",
     ),
   );
-  const launch = h("div", { class: "launch" }, tools, startButton);
+  const launch = h("div", { class: "launch" }, tools, storyButton);
   const element = h(
     "div",
     { class: "play setup-screen" },
@@ -775,6 +786,23 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
     h(
       "div",
       { class: "setup-choices" },
+      h(
+        "div",
+        { class: "practice" },
+        h("h2", null, "Practice"),
+        h("p", { class: "muted" }, "With any party you like. It changes nothing in the story."),
+        h(
+          "div",
+          { class: "practice-ways" },
+          startButton,
+          place(
+            "city",
+            "Visit the city",
+            "Walk about the city, with the party below, and into the dungeon",
+            options.onCity,
+          ),
+        ),
+      ),
       kindChoice,
       options.notes.length > 0 &&
         h(

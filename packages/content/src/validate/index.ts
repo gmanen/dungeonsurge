@@ -13,6 +13,7 @@ import { checkCompanions } from "./companions.ts";
 import { createContext, type Checker } from "./context.ts";
 import { checkGear } from "./gear.ts";
 import { checkJobs } from "./jobs.ts";
+import { checkMeetings } from "./meetings.ts";
 import { checkMonsters } from "./monsters.ts";
 import { checkRegistration } from "./registration.ts";
 import { checkRules } from "./rules.ts";
@@ -32,6 +33,7 @@ const checkers: Checker[] = [
   checkMonsters,
   checkRules,
   checkRuns,
+  checkMeetings,
   checkCombat,
   checkSounds,
   checkRegistration,

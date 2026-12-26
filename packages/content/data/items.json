@@ -19,6 +19,20 @@
     ]
   },
   {
+    "id": "kept-sword",
+    "name": "Jorun's Sword",
+    "kind": "weapon",
+    "symbol": "sword",
+    "model": "kept-sword",
+    "occupies": ["main-hand"],
+    "unique": true,
+    "attack": {
+      "style": "sword",
+      "damage": 6,
+      "stat": "str"
+    }
+  },
+  {
     "id": "dagger",
     "name": "Dagger",
     "kind": "weapon",

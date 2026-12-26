@@ -99,12 +99,18 @@ export function partySlots(content: Content, partyId: string): SlotChoice[] | nu
   );
 }
 
-/** The same choices, for a party of this one character and nobody else. */
-export const aloneWith = (
+/** The same choices, for a party of these characters, the player's own first, and nobody else. */
+export const withParty = (
   content: Content,
   model: SetupModel,
-  build: CharacterBuild,
-): SetupModel => ({ ...model, slots: fitSlots(content, [{ kind: "custom", build }]) });
+  party: readonly CharacterBuild[],
+): SetupModel => ({
+  ...model,
+  slots: fitSlots(
+    content,
+    party.map((build) => ({ kind: "custom", build })),
+  ),
+});
 
 function fitSlots(content: Content, slots: SlotChoice[]): SlotChoice[] {
   const size = content.rules.party.size;

@@ -48,7 +48,9 @@ export const checkRuns: Checker = ({ c, err, ids }) => {
   // Items: anything looted can be disassembled.
   for (const item of c.items) {
     const where = `items.${item.id}`;
-    if (!item.salvage || item.salvage.length === 0) {
+    if (item.unique) {
+      if (item.salvage) err(`${where}: is one of a kind, so it gives no salvage`);
+    } else if (!item.salvage || item.salvage.length === 0) {
       err(`${where}: has no salvage; every item must give materials when disassembled`);
     } else checkSalvage(where, item.salvage);
   }
@@ -66,10 +68,24 @@ export const checkRuns: Checker = ({ c, err, ids }) => {
         err(`${at}: unknown supply "${e.supply}"`);
       }
       if (e.kind === "item") {
-        for (const id of e.items ?? []) if (!ids.items.has(id)) err(`${at}: unknown item "${id}"`);
+        for (const id of e.items ?? []) {
+          if (!ids.items.has(id)) err(`${at}: unknown item "${id}"`);
+          if (c.items.some((item) => item.id === id && item.unique))
+            err(`${at}: "${id}" is one of a kind, so it is never found by chance`);
+        }
         if (!e.items && c.items.length === 0) err(`${at}: drops any item, but items.json is empty`);
       }
     });
+    for (const sure of t.always ?? []) {
+      if ("supply" in sure) {
+        if (!ids.supplies.has(sure.supply))
+          err(`${where}: always holds unknown supply "${sure.supply}"`);
+      } else if (!ids.items.has(sure.item)) {
+        err(`${where}: always holds unknown item "${sure.item}"`);
+      } else if (c.rarities.find((r) => r.id === sure.rarity)?.affixCount !== sure.affixes.length) {
+        err(`${where}: its ${sure.item} has the wrong number of affixes for its rarity`);
+      }
+    }
     if (t.entries.every((e) => e.kind === "nothing")) {
       err(`${where}: every entry is "nothing", so the table never gives anything`);
     }
@@ -302,7 +318,7 @@ export const checkRuns: Checker = ({ c, err, ids }) => {
       if (r.min > r.max) err(`${where}: ${name}.min ${r.min} is above ${name}.max ${r.max}`);
     };
     range("path.legs", t.path.legs);
-    range("path.roomsPerLeg", t.path.roomsPerLeg);
+    if ("roomsPerLeg" in t.path) range("path.roomsPerLeg", t.path.roomsPerLeg);
     range("branches.count", t.branches.count);
     range("branches.rooms", t.branches.rooms);
 
@@ -328,7 +344,22 @@ export const checkRuns: Checker = ({ c, err, ids }) => {
 
     // Where forced rooms go: the end of the main path, along it, or at the end of side paths.
     const placed = (place: string) => t.forced.filter((f) => f.place === place);
-    if (!placed("farthest").some((f) => rooms.get(f.room)?.boss)) {
+    const onPath = t.forced.length - placed("branch").length;
+    if ("rooms" in t.path) {
+      const order = t.path.rooms;
+      for (const id of order) {
+        if (!rooms.has(id)) err(`${where}: unknown room "${id}" on its path`);
+        if (id === t.entrance) err(`${where}: the entrance "${id}" is also a room of its path`);
+      }
+      if (!rooms.get(order.at(-1) ?? "")?.boss)
+        err(`${where}: its path does not end in a boss room, so a run could never be completed`);
+      if (order.slice(0, -1).some((id) => rooms.get(id)?.boss))
+        err(`${where}: a boss room stands before the end of its path`);
+      if (onPath > 0)
+        err(`${where}: its path names every room, so "forced" can only place rooms on side paths`);
+      if (t.path.legs.max > order.length)
+        err(`${where}: ${t.path.legs.max} legs for a path of ${order.length} rooms`);
+    } else if (!placed("farthest").some((f) => rooms.get(f.room)?.boss)) {
       err(
         `${where}: no boss room is placed "farthest", so a run here could never be completed at the end of its path`,
       );
@@ -338,12 +369,13 @@ export const checkRuns: Checker = ({ c, err, ids }) => {
         `${where}: ${placed("farthest").length} rooms are placed "farthest"; the main path has one end`,
       );
     }
-    const onPath = t.forced.length - placed("branch").length;
-    const pathRooms = t.path.legs.min * t.path.roomsPerLeg.min;
-    if (onPath > pathRooms) {
-      err(
-        `${where}: ${onPath} forced rooms go on the main path, but the shortest main path has ${pathRooms} rooms`,
-      );
+    if ("roomsPerLeg" in t.path) {
+      const pathRooms = t.path.legs.min * t.path.roomsPerLeg.min;
+      if (onPath > pathRooms) {
+        err(
+          `${where}: ${onPath} forced rooms go on the main path, but the shortest main path has ${pathRooms} rooms`,
+        );
+      }
     }
     const branchRooms = placed("branch").length;
     if (branchRooms > t.branches.count.min) {
@@ -351,6 +383,17 @@ export const checkRuns: Checker = ({ c, err, ids }) => {
         `${where}: ${branchRooms} forced rooms are placed "branch", but a run may have only ${t.branches.count.min} side paths (branches.count.min)`,
       );
     }
+    const allNamed =
+      "rooms" in t.path &&
+      (t.branches.count.max === 0 ||
+        (t.branches.rooms.max === 1 && t.branches.count.max <= branchRooms));
+    if (t.filler.length === 0 && !allNamed)
+      err(`${where}: has no filler, but some of its rooms are not named`);
+    if (t.next !== undefined && !c.territories.some((o) => o.id === t.next))
+      err(`${where}: leads to unknown territory "${t.next}"`);
+    if (t.next === t.id) err(`${where}: leads to itself`);
+    if (t.newcomers && !rooms.get(t.entrance)?.camp)
+      err(`${where}: newcomers who fall wake at a camp, and its entrance has none`);
     for (const s of Object.keys(t.supplies)) {
       if (!ids.supplies.has(s)) err(`${where}: starts with unknown supply "${s}"`);
     }

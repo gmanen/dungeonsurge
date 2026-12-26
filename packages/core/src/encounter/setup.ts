@@ -45,7 +45,7 @@ export function encounterSetup(
       ...encounter.monsters.map(place),
     ],
     waves: (encounter.waves ?? []).map((w) => ({
-      standing: w.standing,
+      when: "hurt" in w ? { hurt: w.hurt, who: 0 } : { standing: w.standing },
       units: w.monsters.map(place),
     })),
   };

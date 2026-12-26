@@ -47,6 +47,7 @@ import {
   wrensBow,
 } from "./bows.ts";
 import { knightSheath, knightSword, leafShield, warHammer } from "./arms.ts";
+import { longKeptSheath, longKeptSword, pillarMaul } from "./kept.ts";
 import { cartwheel, cleaver, pan, tabletop } from "./stolen.ts";
 import { buckler, falchion, sabre, tallShield } from "./graves.ts";
 import {
@@ -775,6 +776,22 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
       p.add(box(0.05, 0.24, 0.26), STEEL, { at: [-0.22, 0, 0.86] });
     },
     own: { ysolt: warHammer },
+  },
+  "kept-sword": {
+    hand: "right",
+    style: "slash",
+    stow: "belt",
+    sheath: longKeptSheath,
+    build: longKeptSword,
+  },
+  "floor-maul": {
+    hand: "right",
+    both: true,
+    style: "heavy",
+    stow: "back",
+    headUp: true,
+    slung: 0.52,
+    build: pillarMaul,
   },
   shortbow: {
     hand: "left",

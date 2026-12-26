@@ -46,6 +46,18 @@ export const MindsSchema = z.strictObject({
   takeOn: Distance,
 });
 
+/** How many blows, plain ones and skills alike, may be on their way, and how they are spread. */
+const TurnsSchema = z.strictObject({
+  /** At one character at a time. */
+  onOne: PositiveInt,
+  /** In all. */
+  total: PositiveInt,
+  /** Two blows never fall on the same character closer together than this. */
+  apart: Seconds,
+  /** How far off the others circle while they wait. */
+  waitDistance: Distance,
+});
+
 export const CombatSchema = z.strictObject({
   tickSeconds: z.number().positive(),
   damageOverTimeEvery: z.number().positive(),
@@ -72,13 +84,14 @@ export const CombatSchema = z.strictObject({
   answers: z.strictObject({ every: Seconds, delay: Seconds }),
   /** Companions open for the player this seldom. */
   openings: z.strictObject({ first: Seconds, every: Seconds, seconds: z.number().positive() }),
-  /** Monsters take turns: how many attack one character, and in all, at a time. */
+  /** Monsters take turns: against several characters, and against one who stands alone. */
   attackers: z.strictObject({
-    onOne: PositiveInt,
-    total: PositiveInt,
+    party: TurnsSchema,
+    alone: TurnsSchema,
+    /** The same skill is not used on somebody again for this long, whoever has it. */
+    sameSkill: Seconds,
     /** A monster stops turning with its target this long before it strikes, so stepping aside works. */
     aimLock: Seconds,
-    waitDistance: Distance,
     /** A monster the player strikes goes for the player for this long. */
     angerSeconds: Seconds,
     /** How much somebody in a long spell draws monsters (standing next to them is worth 1). */

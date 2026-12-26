@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { besidePanels, easeGiving, GIVE_ROOM, giveWay, type Box } from "../src/fight/clear.ts";
+import {
+  besidePanels,
+  easeGiving,
+  foeToWatch,
+  GIVE_ROOM,
+  giveWay,
+  type Box,
+} from "../src/fight/clear.ts";
 import type { Point } from "../src/layout.ts";
 import { viewToWorld, WORLD_HEX, worldToView, type IsoView } from "../src/scene/iso.ts";
 
@@ -44,6 +51,38 @@ describe("the party stays in sight behind the panels", () => {
     const corner = giveWay(view, leader, [at(600, 1000), at(-200, 900)], panels);
     expect(Math.abs(corner.x)).toBeLessThanOrEqual(GIVE_ROOM.across * view.width + 1e-9);
     expect(Math.abs(corner.y)).toBeLessThanOrEqual(GIVE_ROOM.up * view.height + 1e-9);
+  });
+
+  it("companions who keep their distance do not pull the enemy out of a narrow view", () => {
+    const phone: IsoView = { x: 0, y: 0, zoom: 1.8, width: 390, height: 780 };
+    const on = (x: number, y: number): Point => viewToWorld(phone, { x, y });
+    const [me, foe, archer] = [on(100, 360), on(20, 330), on(420, 500)];
+    const by = giveWay(phone, me, [archer], [], { x: 0, y: 0 }, { at: foe, size: 1 });
+    const x = worldToView(phone, foe).x + by.x;
+    expect(x).toBeGreaterThan(25);
+    expect(giveWay(phone, me, [archer], [], { x: 0, y: 0 }).x).toBeLessThanOrEqual(by.x);
+  });
+
+  it("a boss is the one to watch, though a helper stands nearer", () => {
+    const [helper, boss] = [
+      { at: at(640, 375), size: 1 },
+      { at: at(760, 375), size: 1.3 },
+    ];
+    expect(foeToWatch(leader, [helper, boss])).toBe(boss);
+    // Among equals it is the nearest, and nobody watches a boss at the other end of the hall.
+    expect(foeToWatch(leader, [{ ...boss, size: 1.05 }, helper])).toBe(helper);
+    expect(foeToWatch(leader, [helper, { ...boss, at: at(4000, 375) }])).toBe(helper);
+    expect(foeToWatch(leader, [])).toBeNull();
+  });
+
+  it("on an upright phone a boss beside the player is seen whole, with what he lifts", () => {
+    const phone: IsoView = { x: 0, y: 0, zoom: 1.8, width: 412, height: 915 };
+    const on = (x: number, y: number): Point => viewToWorld(phone, { x, y });
+    const [me, boss] = [on(290, 420), on(390, 420)];
+    const behind = [on(120, 480), on(90, 520), on(150, 540)];
+    const by = giveWay(phone, me, behind, [], { x: 0, y: 0 }, { at: boss, size: 1.3 });
+    expect(worldToView(phone, boss).x + by.x).toBeLessThan(412 - 45);
+    expect(worldToView(phone, me).x + by.x).toBeGreaterThan(40);
   });
 
   it("the view follows somebody who walks behind the skills without a jump", () => {
