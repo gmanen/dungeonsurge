@@ -33,7 +33,15 @@ def _wide(y):
 hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.174, 0.174, 0.169, 0.155, 0.136, 0.117, 0.109, 0.07, 0.035, 0.028])
 EAR = np.array([0.0810, CHIN + 0.0840, -0.0060])
 ROWS = [0, 0.0007, 0.0018, 0.0034, 0.0056, 0.0084, 0.0116, 0.0145]  # of the chin
-surface, build, bare = planes.wearer(planes.gracious, _wide, LEG, UP, hairline, breast=1.385)
+surface, _build, bare = planes.wearer(planes.gracious, _wide, LEG, UP, hairline, breast=1.385)
+
+
+def build(p, worn=False):
+    """Slight shoulders: they and the arms sit closer to her neck."""
+    q = _build(p, worn)
+    x, y = np.abs(q[..., 0]), q[..., 1] - UP
+    q[..., 0] -= np.sign(q[..., 0]) * 0.014 * smooth(0.090, 0.150, x) * smooth(1.20, 1.31, y)
+    return q
 
 
 # --- her figure ---------------------------------------------------------------------------------------------------
@@ -143,7 +151,7 @@ def sleeves(s):
     p = s.patch(460, 560, CREAM)
     weave(p, 24, 0.010)
     relief.creased(p, [[(0.30, 0.02), (0.31, 0.16), (0.28, 0.32)], [(0.70, 0.02), (0.69, 0.18), (0.73, 0.33)], [(0.50, 0.03), (0.51, 0.13), (0.49, 0.24)], [(0.26, 0.52), (0.46, 0.57), (0.68, 0.53)], [(0.34, 0.96), (0.32, 0.80), (0.27, 0.66)], [(0.66, 0.96), (0.68, 0.82), (0.74, 0.68)], [(0.50, 0.98), (0.51, 0.86), (0.49, 0.76)]], 7, 1.0, 0.80)
-    off = np.interp(x, [0.143, 0.19, 0.26, 0.38, 0.48, 0.535, 0.560], [0.014, 0.022, 0.024, 0.018, 0.030, 0.024, 0.008])
+    off = np.interp(x, [0.143, 0.19, 0.26, 0.38, 0.48, 0.535, 0.560], [0.004, 0.008, 0.011, 0.012, 0.027, 0.024, 0.008])
     sleeve(s.part, x, off, p, push=lambda a, xx: 0.0062 * np.cos(7 * a + 1 + 4 * xx) * (smooth(0.40, 0.53, xx) + smooth(0.27, 0.16, xx)), drop=0.010 * smooth(0.38, 0.50, x) * smooth(0.562, 0.53, x))
     c = s.patch(300, 120, BLUE)
     weave(c, 26, 0.014)
@@ -218,7 +226,7 @@ def outfit():
 def on_back(a, y, off):
     """Where hair lies on her shoulders and back."""
     # Clear of the shoulders, or it would go through them when she turns her head.
-    return torso(a * D, y, 0.030 + off + 0.020 * smooth(1.29, 1.36, y))
+    return torso(a * D, y, 0.030 + off + 0.020 * smooth(1.10, 1.38, y))
 
 
 def hair():
@@ -240,7 +248,10 @@ def hair():
         mid = 180 + (a - 180) * 0.86
         down = np.linspace(1.385, end, 6)
         low = [on_back(mid + sway * math.sin(1.5 * i + 0.8), y, 0.010 + 0.0035 * off + (0.009, 0.006, 0.002, 0, 0, 0)[i]) for i, y in enumerate(down)]
+        # It hangs from the shoulder in one line and does not follow every hollow of the back.
         way = np.stack([*head, *low])
+        for _ in range(3):
+            way[4:-1] = 0.5 * way[4:-1] + 0.25 * (way[3:-2] + way[5:])
         up = unit(way * [1, 0, 1] + [0, 0, 0.004])
         up[0] = unit(up[0] + [0, 1.6, 0])
         h.skins = [h.painted(wide / 0.0085, lines, light, dark)]
