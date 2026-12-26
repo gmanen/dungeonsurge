@@ -93,6 +93,6 @@ export function folkFigure({ hair, face, wears, colors, holds = [] }: TownFolk):
     skin: colors.skin,
     colors: { main: colors.main, trim: colors.trim },
     gear: holds,
-    parts: { hair, face, ears: "round", armor: wears, fine: false, colors },
+    parts: { hair, face, ears: "round", armor: wears, fine: false, colors, passing: true },
   };
 }
