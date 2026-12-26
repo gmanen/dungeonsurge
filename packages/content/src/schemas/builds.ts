@@ -7,6 +7,22 @@ export const StanceSchema = z.enum(["relaxed", "proud", "stern", "wary", "weary"
 export type StanceId = z.infer<typeof StanceSchema>;
 
 /**
+ * How somebody drawn on their own runs and trails their clothes. 0 is the way everybody ran before,
+ * 1 is Quill, who cannot wait to get there; up to 2 for more.
+ */
+export const GaitSchema = z.strictObject({
+  /** How far the body leans into a run. */
+  lean: z.number().min(0).max(2),
+  /** How far the shoulders turn against the hips. */
+  shoulders: z.number().min(0).max(2),
+  /** How long both feet are off the ground. */
+  bounce: z.number().min(0).max(2),
+  /** How far a hem that swings trails: 1 as it was made, less for heavy cloth, more for light. */
+  trail: z.number().min(0.25).max(3),
+});
+export type Gait = z.infer<typeof GaitSchema>;
+
+/**
  * The face of a character, for its 3D figure. Looks only.
  */
 export const AppearanceSchema = z.strictObject({
@@ -29,6 +45,8 @@ export const AppearanceSchema = z.strictObject({
       who: Id.optional(),
       /** How somebody drawn on their own stands at rest and carries a torch. Without it: upright, as everybody used to. */
       stance: StanceSchema.optional(),
+      /** How somebody drawn on their own runs. Without it: as everybody used to. */
+      gait: GaitSchema.optional(),
     })
     .optional(),
 });

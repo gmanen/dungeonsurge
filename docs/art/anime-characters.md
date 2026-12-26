@@ -948,6 +948,17 @@ Beasts are made with the same tools as people (`tools/kit/rat.py`, `tools/kit/sp
 - **Something opens before the bite.** The rat's jaw and the spider's fangs open during the whole warning.
 - **Pale lines between two dyes** came from the colouring code, not the painting: at the seam it coloured one dye's share and left the rest grey. It now colours every share.
 
+- **A coat has two colours before any light falls on it:** darker along the back, down to a line that ends in points (`saddle`). On it lie few, large locks, each only its shadow (`clumps`); many small ones are noise at the game's distance, and dashes for hairs leave the animal bald. Real locks (`tuft`) stand only where the outline is: the hind edge of a leg, the hem over a bare shank, the line where dark turns to pale.
+- **Colours above 210 in a dyed picture lose their hue** and go to white. For a paler coat change the dye.
+- **Legs are muscles, not tubes:** ham, thigh, knee, calf and heel are balls melted into the bar.
+- **A back that bends** (the bone `rump`) is most of how a beast runs, and all of how it is hit: `recoil` in `pose.ts` comes at once, holds, and is slow to go. Struck down, its legs give way first (`BUCKLES`), then it rolls over and kicks. A beast that draws back for a bite keeps to it when it is hit, for players dodge by it.
+
+- **A round body needs something that goes round it.** The spider's abdomen was a smooth ball until it had a dark leaf over the back with a pale, scalloped edge (`field`), creases down the flanks that are shaped as well as drawn (`folds`), and rows of locks along that edge (`coat`). What sits on a back in another variant takes the place of the locks: they are an outfit, `outfit:plain`.
+- **A dead spider's legs come up and curl in over its belly**, one after the other, with the shins folded towards the body. Folded the other way they look like stumps.
+- **What an empty surface needs is something that happened to it.** The chief's cape was a banner once (a sun, half its gold gone), was mended with other people's cloth and never washed; what they count is cut into the one bare arm. `sewn`, `stitches`, `raised` and `lumps` in `drawn.py` draw such things and give them real relief. A scar needs a colour of its own: a tint of the skin does not show.
+- **Cloth reads as cloth by how it was made:** seams where pieces meet, a turned hem, one or two patches, mud up to an uneven line (`seam`, `sewn`, `stitches`, `muddy` in `drawn.py`). Each variant is mended in other places. Mail shows its links everywhere, in relief, with a few holes and edges laced with hide; broad patches of shade on it look like camouflage.
+- **A monster waits with its weapon low** (`lowGuard` in `pose.ts`): held upright, it stands before the face from most sides. Low, the face is free, and drawing back for a blow lifts it all the way from the floor, which warns better.
+
 ### What the skeletons taught
 
 One set of bones (`tools/kit/bones.py`) carries three monsters; what they wear (`bones.py`, `boneclothes.py`) and hold (`models/gear.ts`) tells them apart.
@@ -990,6 +1001,92 @@ Rats and spiders have two more each in `tools/kit/vermin.py`, the bone priest in
 - **A headdress must be round.** A flat wheel behind the skull was a line from the side, and the stoop laid it on its back. A ring of ribs reads from everywhere.
 - **Without a mantle the robe stands 3 cm off the spine,** or the thorns come through.
 - **Each extra part costs a little** where there are many: 13 rats take a quarter of a millisecond more than before.
+
+## Quill, the example for the cast
+
+Quill was made again from nothing, one step at a time, each step approved before the next: a drawing, a head, the head in
+the game's light, clothes, movement, moods. The rest of the cast follows this order.
+
+1. **Draw first.** A front, a side, a three-quarter and a back view, of the head and then of the whole figure. They are a guide
+   for shapes and for what hangs where; nothing is copied from them point by point.
+2. **The head from outlines** (`tools/kit/planes.py`). A front and a side outline make the skull; `bend` lays the shared head,
+   its face and its moods on it. Compare front, both three-quarters, side and back before anything is painted.
+3. **Hair of a few large locks** (`tools/kit/locks.py`). About twenty, and every lock has a picture of its own: two or three
+   long lines, short ones that gather in the tip, one darker side, one broken light. Broad quiet shapes on top and at the back,
+   uneven ends at the jaw. A darker side that is too wide looks like a hole at the back of the head: turn it off there (`dark=0`).
+4. **Eyes in one clear run of colour** (`ramp` in `EYES`): dark brown under the lid, amber, gold, pale yellow at the foot. That
+   bright foot is what makes them alive. The eyes' dye then colours only the rim.
+5. **Clothes in layers, each with a fold of its own.** See below.
+6. **Movement**, then **moods**, then the phone.
+
+What was learned about hair and glasses:
+
+- The hair's paint at grey 200 shows its dye as it is. Lighter paint turns red hair pink.
+- What stands before the eyes and is not hair (glasses) belongs to the `ears:` part. Among the clothes, the eyes shine through it.
+- Loose hair swings as one mass (`swing` in `quill.py`): four strings round the head, and how much a point goes with each
+  follows from its place alone. Locks that lie on one another then stay so. Above the ears nothing moves.
+
+What was learned about clothes:
+
+- One list of folds makes both the shape and the drawn crease (`creases` with `relief.creased`), so they never lie apart. Few
+  and large: about twelve on the whole breast.
+- Cloth that is drawn in must fall over what draws it in. The robe comes out 3 cm above the sash and hangs over its edge.
+- What lies on cloth asks the cloth where it is (`lies`): the book's strap follows every bulge, and never cuts into it.
+- Knitting is a row of real cords with a dark line between two. Two thick rolls that slip past each other look like wool; one
+  even ring looks like a lifebelt. Keep it low at the sides, so that the ends of the hair stand free.
+- A cuff needs a dark inside that is deep. A flat end looks like a plate the hand is stuck to.
+- Cloth that turns back on itself needs its picture laid along the cloth, or it runs into its neighbour's colours.
+- A patch must have its true shape on a slanting skirt: look for each point by steps, not by one straight guess.
+- Burnt edges are jagged and dark, with small nicks between large tears. A burn on wool is small, with a brown rim round it.
+- Everything hangs from something that can be seen: a loop round the belt, a thong, then the ring. What hangs before the thigh
+  goes with the cloth over the thigh (`rightFrontFollow80`), or it sinks in at every step.
+- A hem swings when the lower joints of the robe (`drops`) carry one string each (`swinging_hem`). It goes with the legs first and
+  trails on top of that, so it never leaves them.
+- Those lower joints sit a little above the knee, not at it, when the robe ends just below the knee. Then the hem falls over the
+  knee of somebody who sits; with the joint at the knee it stood up in a bunch.
+- Large plain cloth gets its sewing: a seam down each side and the back, and a tuck that goes round. Thin lines close to the
+  cloth's colour, with short stitches beside them.
+- Folded hands: the upper one lies stretched across the other, about 6 cm in front of it, or both melt into one lump.
+
+What was learned about moods:
+
+- If somebody smiles at rest, "glad" needs its own mouth, wider and deeper (`beam`), and not only other eyes.
+- Pain reads at once as two lines that meet at the nose, the upper one thick.
+- Effort is low brows drawn together and clenched teeth. With an open mouth it looked like surprise.
+- An eager run (`gait` in `companions.json`) leans 10 degrees further, turns the shoulders against the hips and stays off the
+  ground a little longer, while the head looks ahead. It is set for each person, so the others keep theirs.
+- Look at each mood from the front and from both sides, after the hair has come to rest.
+
+### Starting the next one
+
+What was made by hand for Quill is shared now. A new person's module (`tools/kit/quill.py` is the example) needs only what is
+their own: outlines, folds, clothes, locks.
+
+| For                                  | Use                                                                                                                                                                                                     |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The head, for play and for close-ups | A `Planes` of its own in `planes.py` (outlines from the front, the side, the back), then `surface, build, bare = planes.wearer(...)`. `build.py` makes both files from it.                              |
+| Hair                                 | `Locks` in `locks.py`: `sheet` for the quiet surfaces, `painted` and `lock` for each lock. Both sizes come from one list.                                                                               |
+| Hair that swings                     | `trailing.loose(h, angles)` and `weights=` on every lock                                                                                                                                                |
+| A hem that swings                    | `s.low = trailing.hem(s, s.drops(...))`                                                                                                                                                                 |
+| Folds with a shape                   | `relief.creases` for the shape and `relief.creased` for the ink, with the same lines                                                                                                                    |
+| Seams                                | `relief.sewn`                                                                                                                                                                                           |
+| Moods                                | One line in `FACES` (`faces.py`): `effort`, `hurt`, `surprised`, `worried`, `pleased` change what `MOODS` says for everybody                                                                            |
+| The way they run                     | `gait` beside `stance` in `companions.json`: `lean`, `shoulders`, `bounce` (0 as everybody, 1 like Quill, at most 2) and `trail` (1 as the hem was made). `trail` needs a hem made with `trailing.hem`. |
+| Pictures                             | `python3 tools/kit/sheets.py quill --out folder`: outfit, moods, resting, running and a film, always the same views. Add names to make only some: `outfit`, `moods`, `rest`, `run`, `film`.             |
+
+What Rhosyn, the second one, taught:
+
+- **A face of one's own is made before the hair.** Look at the bare heads side by side: if they cannot be told apart, longer hair will not help. What tells most is the shape of the upper lid, then the width of the jaw, then the nose. `keen` in `planes.py` is a grown woman (mouth and nose higher, a bridge, a narrow jaw), `young` somebody Quill's age.
+- **Brows and mouth carry the temper:** level brows close over the eye and a mouth that only one corner lifts say "I have seen you" without a frown.
+- **Under a hat only the edge of the hair counts:** five locks for the fringe, a pair before each ear, four broad ones drawn back. The locks still start at the crown, or they stand off the brim.
+- **A fold is a shape first.** Her poncho is made by hand from three profiles (over the arm, before, behind) and a list of
+  large valleys (`FALLS`), 2 to 4 cm deep, that end in a hem which rises where the cloth goes in. Hardly even out its
+  normals (`ease` at 0.06), or the light passes over the folds and only the ink is left. Draped over arms held out and
+  then turned down with them, the same cloth folded through itself and its lining showed as dark blocks.
+- **Short cloth in front needs `drops`, not `hinges`,** or it lies over the knees like a board when somebody sits.
+- **Painted shade on cloth that hangs smoothly looks like a stain.** Press a few folds in (`relief.creased`) where the cloth is held, and let woven stripes follow the hem to break the large surface.
+
+The figure has about 75,000 triangles, 54,000 of them clothes; its file is 0.92 MB, the close-up head another 0.76 MB.
 
 ## The mouth and the nose from the side
 

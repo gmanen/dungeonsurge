@@ -1,4 +1,4 @@
-"""Thessaly, evoker: a scholar who enjoys dangerous spells. The first character drawn on their own.
+"""Thessaly, evoker: a scholar who enjoys dangerous spells. The first character drawn on her own.
 
 Split travelling coat, long on her left and short on her right, ochre inside; a teal mantle on the
 left shoulder only; a hood let down; one long glove, one wrapped forearm. `body` is what her clothes

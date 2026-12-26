@@ -119,15 +119,22 @@ def jarred():
     knob, hair = w.patch(40, 40, (1, 178)), w.patch(40, 90, (2, 200))
     for k, z in enumerate(np.linspace(0.05, -0.47, 9)):
         s, o = on_back(whole, z, 0)
-        w.part.blob(s - o * 0.004, (0.026, 0.024, 0.024), knob, "body", n=7)
+        w.part.blob(s - o * 0.004, (0.026, 0.024, 0.024), knob, on_trunk, n=7)
         for m in (-1, 1):
             if k % 2 == 0:
                 s, o = on_back(whole, z, m * 24)
-                tuft(w.part, hair, s, o * 0.9 + [0, 0, -1], o, 0.13, 0.012, "body", -0.1, 0.9)
+                tuft(w.part, hair, s, o * 0.9 + [0, 0, -1], o, 0.13, 0.012, on_trunk, -0.1, 0.9)
     return entry(w)
 
 
 # --- spiders ------------------------------------------------------------------------------------------------
+
+
+def unburdened():
+    """The hair on the back of the first one: on the others something else sits there."""
+    w = small("outfit:plain")
+    spider.coat(w.part)
+    return entry(w)
 
 
 def brood():

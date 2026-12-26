@@ -449,6 +449,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   let aimed = 0;
   const who = spec.parts && "who" in spec.parts ? spec.parts.who : undefined;
   const stance = spec.parts && "who" in spec.parts ? spec.parts.stance : undefined;
+  const gait = spec.parts && "who" in spec.parts ? spec.parts.gait : undefined;
   const taken = new Set<string>();
   let style: StrikeStyle | null = null;
   let both = false;
@@ -494,7 +495,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
 
   /** Those drawn on their own wear coats and skirts that stand out from the leg. */
   const skirted = !!who;
-  const manner = mannerOf(who, stance);
+  const manner = mannerOf(who, stance, gait);
   /** What a hand rests on at the belt, and how far it presses it down. */
   const leant = restsOnHilt(manner)
     ? held.findIndex((h) => h.stow === "belt" && !h.floats && !h.shines)

@@ -8,7 +8,16 @@
  * swings forward, a positive one back; for the right side a negative z lifts
  * outwards, for the left a positive one.
  */
-import { GIVES, giveWay, momentOf, reelWith, shootWith, strikeWith, wholeBody } from "./blows.ts";
+import {
+  GIVES,
+  giveWay,
+  holdBoth,
+  momentOf,
+  reelWith,
+  shootWith,
+  strikeWith,
+  wholeBody,
+} from "./blows.ts";
 import type { StrikeStyle } from "./models/gear.ts";
 import { FRAME, idlePose, practice, type Activity, type Busy, type Frame } from "./idles.ts";
 import { SPIDER_SPLAY } from "./models/beasts.ts";
@@ -119,6 +128,8 @@ export interface Motion {
   frame?: Frame;
   /** It shoots from a crouch. */
   crouches?: boolean;
+  /** Waits with its weapon low, as monsters do. */
+  low?: boolean;
   /** What it holds: it shapes the guard. */
   hold: { style: StrikeStyle; both: boolean; shield: boolean; orb?: boolean };
 }
@@ -252,7 +263,8 @@ function stepping(m: Motion, run: number): { L: Leg; R: Leg; lift: number } {
   const on = Math.min(1, half / (down * 2));
   const off = Math.max(0, (half - down * 2) / Math.max(0.001, 1 - down * 2));
   const lift =
-    -drop * (1 - 0.4 * Math.sin(Math.PI * on) ** 2) + 0.09 * run * Math.sin(Math.PI * off);
+    -drop * (1 - 0.4 * Math.sin(Math.PI * on) ** 2) +
+    (0.09 + 0.05 * (m.manner?.gait?.bounce ?? 0)) * run * Math.sin(Math.PI * off);
   const leg = (at: number, side: 1 | -1): Leg => {
     const phase = ((at % 1) + 1) % 1;
     const stands = phase < down;
@@ -387,6 +399,20 @@ export function poseHumanoid(m: Motion): Pose {
     0,
   ];
 
+  const gait = m.manner?.gait;
+  if (gait && run) {
+    // The whole body leans into the run, one shoulder leads and then the other, and the eyes stay ahead.
+    // In a fight it is half of that.
+    const much = run * (m.guard ? 0.5 : 1);
+    const [lean, shoulders] = [gait.lean * much, gait.shoulders * much];
+    t.chest = [
+      t.chest[0] + 0.17 * lean,
+      t.chest[1] - s * 0.17 * shoulders,
+      Math.cos(m.stride) * 0.06 * shoulders,
+    ];
+    t.head = [t.head[0] - 0.12 * lean, t.head[1] + s * 0.24 * shoulders, 0];
+  }
+
   if (!m.guard && walking < 1 && !m.manner) {
     // Standing at ease: the weight goes from one leg to the other, the eyes wander.
     const calm = 1 - walking;
@@ -436,6 +462,7 @@ export function poseHumanoid(m: Motion): Pose {
     if (m.manner) carryTorch(p, { time: m.time, frame: m.frame, manner: m.manner });
   } else {
     guardArms(p, m, breath);
+    if (m.low) lowGuard(p, m);
     if (hold.style !== "magic") alert(p, m, 0.6 * (1 - walking));
   }
 
@@ -487,7 +514,7 @@ const reach = (thigh: number, shin: number): number =>
  */
 export function poseStooped(m: Motion, crouches = false): Pose {
   if (m.down && m.fall && m.fall.how !== "back") return fallen(m, m.fall);
-  const p = poseHumanoid(crouches ? { ...m, crouches } : m);
+  const p = poseHumanoid({ ...m, crouches, low: true });
   if (m.down || m.asleep) return p;
   const t = p.turns;
   const rise = m.windup ? Math.min(1, drawnBack(m.windup.t)) : 0;
@@ -523,6 +550,25 @@ export function poseStooped(m: Motion, crouches = false): Pose {
   t.head = [t.head?.[0] ?? 0, (t.head?.[1] ?? 0) + lead * 0.7, t.head?.[2] ?? 0];
   t.chest = [t.chest?.[0] ?? 0, (t.chest?.[1] ?? 0) + lead * 0.35, t.chest?.[2] ?? 0];
   return p;
+}
+
+/**
+ * Monsters wait with their weapon low and out to the side: nothing hides the face, and a blow that
+ * is drawn back lifts it all the way up.
+ */
+function lowGuard(p: Pose, m: Motion): void {
+  const { hold } = m;
+  const t = p.turns;
+  if (hold.style === "heavy" && hold.both) {
+    // Both hands low before the belly, the point ahead of the right foot, just off the floor.
+    holdBoth(p, m, [-0.08, -0.72, 0.5], [-0.42, -0.42, 0.8]);
+  } else if (hold.shield && hold.style !== "thrust") {
+    t.armR = [0.12, 0, -0.78];
+    t.foreR = [-0.75, 0, -0.1];
+    aimHand(p, "R", 0.12);
+    // A little across, or from the front it is seen end on.
+    (t.handR as Turn)[2] = -0.42;
+  }
 }
 
 /** Goblins never straighten their backs to shoot: they sink over wide, bent legs, and the bow stands out. */
@@ -858,20 +904,45 @@ export function poseRat(m: Motion): Pose {
   const s = Math.sin(m.stride);
   const walking = Math.min(1, m.pace * 3);
   const wag = Math.sin(m.time * 2.4);
+  const since = m.fall?.t ?? 9;
+  const side = m.fall?.side ?? 1;
+  if (m.down && since < BUCKLES) {
+    // Its legs give way under it first, the front ones before the hind ones: head down, rump still up.
+    t.body = [0.17, 0, 0.12 * side];
+    t.rump = [-0.12, 0.2 * side, 0];
+    t.head = [0.45, 0.35 * side, 0.2 * side];
+    t.jaw = [0.7, 0, 0];
+    t.legFR = t.legFL = [-0.9, 0, 0];
+    t.shinFR = t.shinFL = [2.1, 0, 0];
+    t.pawFR = t.pawFL = [-1.2, 0, 0];
+    t.legBR = t.legBL = [-0.5, 0, 0];
+    t.shinBR = t.shinBL = [0.7, 0, 0];
+    t.pawBR = t.pawBL = [-0.25, 0, 0];
+    t.tail1 = [0.5, -0.3 * side, 0];
+    p.lift = -0.09;
+    p.rate = 16;
+    return p;
+  }
   if (m.down) {
-    // Over on its side, the legs out.
-    t.body = [0, 0, 1.45];
+    // Over on its side, the legs out, its back bent round; they kick once or twice before it lies still.
+    const kick = Math.max(0, 1 - (since - BUCKLES) / 0.9) * Math.sin(since * 21) * 0.4;
+    t.body = [0, 0, 1.45 * side];
+    t.rump = [0, -0.12 * side, 0];
+    t.jaw = [0.35, 0, 0];
     for (const [leg, x] of [
       ["legFR", -0.5],
       ["legFL", 0.4],
       ["legBR", 0.5],
       ["legBL", -0.4],
-    ] as const)
-      t[leg] = [x, 0, 0];
-    t.head = [0.2, 0.3, 0];
-    t.tail1 = [0, 0.3, 0];
+    ] as const) {
+      t[leg] = [x + (x > 0 ? kick : -kick), 0, 0];
+      t[leg.replace("leg", "shin")] = [0.35 + Math.abs(kick), 0, 0];
+    }
+    t.head = [-0.12, 0, -0.25 * side];
+    t.tail1 = [0, 0.3 * side, 0];
+    t.tail2 = [0, 0.35 * side, 0];
     p.lift = -0.1;
-    p.rate = 9;
+    p.rate = Math.min(16, 6 + (since - BUCKLES) * 40);
     return p;
   }
   const crouch = m.asleep ? 1 : 0;
@@ -886,21 +957,28 @@ export function poseRat(m: Motion): Pose {
   }
   p.rate = 14 + 26 * Math.max(walking, m.turning ?? 0);
   p.lift = -crouch * 0.17 + Math.abs(s) * 0.04 * walking + Math.sin(m.time * 2) * 0.006;
-  t.body = [s * 0.06 * walking, 0, 0];
+  // Its back bends and stretches with every step, and swings: a rat runs with all of its body.
+  const run = walking * Math.min(1, 0.4 + 0.6 * m.pace);
+  const arch = Math.sin(m.stride * 2 + 0.6);
+  t.body = [s * 0.05 * walking - 0.05 * arch * run, 0.09 * s * run, 0];
+  t.rump = [0.13 * arch * run, -0.2 * s * run, 0.05 * s * run];
   // It sniffs in short bursts, and looks about.
   const sniff = Math.max(0, Math.sin(m.time * 0.9)) * Math.sin(m.time * 17) * 0.05 * (1 - crouch);
   const look = Math.tanh(Math.sin(m.time * 0.8) * 2.5) * 0.3 * (1 - 0.6 * walking);
   t.head = [crouch * 0.25 + Math.sin(m.time * 3.1) * 0.05 + sniff, look, 0];
   t.jaw = [0.05, 0, 0];
   const curl = crouch * 0.9;
-  t.tail1 = [0.12, wag * 0.2 + curl, 0];
-  t.tail2 = [-0.06, wag * 0.3 + curl, 0];
-  t.tail3 = [-0.12, wag * 0.4 + curl, 0];
+  // The tail swings after the rump, the tip last.
+  const swing = (late: number) => 0.32 * Math.sin(m.stride - late) * run;
+  t.tail1 = [0.12, wag * 0.2 + curl + swing(0.5), 0];
+  t.tail2 = [-0.06, wag * 0.3 + curl + swing(1.3), 0];
+  t.tail3 = [-0.12, wag * 0.4 + curl + swing(2.1), 0];
   if (m.windup) {
     // Back on its haunches, head up and jaws open, the tail stiff behind it.
     const k = drawnBack(m.windup.t);
     const tremble = Math.sin(m.time * 34) * 0.02 * k;
     t.body = [-0.34 * k + tremble, 0, 0];
+    t.rump = [0.16 * k, 0, 0];
     t.head = [-0.3 * k, 0, 0];
     t.jaw = [0.85 * k, 0, 0];
     t.legFR = [-0.35 * k, 0, 0];
@@ -918,7 +996,36 @@ export function poseRat(m: Motion): Pose {
     p.lift -= 0.02 * k;
   }
   beastGesture(p, m, "head", "jaw");
+  if (m.gesture?.kind === "hit" && !m.windup) {
+    // Thrown back on its haunches, bent away from the blow, one front paw off the ground, squealing.
+    const { ahead, left, k } = recoil(m);
+    t.body = [-0.3 * ahead * k, -0.4 * left * k, 0.24 * left * k];
+    t.rump = [0.3 * Math.abs(ahead) * k, 0.55 * left * k, 0];
+    t.jaw = [0.9 * k, 0, 0];
+    const paw = left > 0 ? "FL" : "FR";
+    t[`leg${paw}`] = [-0.7 * k, 0, 0];
+    t[`shin${paw}`] = [1.1 * k, 0, 0];
+    for (const hind of ["BR", "BL"]) {
+      t[`leg${hind}`] = [-0.3 * k, 0, 0];
+      t[`shin${hind}`] = [0.55 * k, 0, 0];
+      t[`paw${hind}`] = [0.05 * k, 0, 0];
+    }
+    t.tail1 = [0.55 * k, -0.5 * left * k, 0];
+    t.tail2 = [-0.5 * k, 0, 0];
+    p.lift -= 0.04 * k;
+  }
   return p;
+}
+
+/** Seconds a beast's legs take to give way when it is struck down. */
+const BUCKLES = 0.16;
+
+/** A blow that lands on a beast: all at once, held for a moment, slow to go. */
+function recoil(m: Motion): { ahead: number; left: number; k: number } {
+  const { ahead, left, hard } = blowOf(m);
+  const t = m.gesture?.t ?? 1;
+  const k = ease(Math.min(1, t / 0.2)) * (1 - ease(Math.max(0, (t - 0.35) / 0.65)));
+  return { ahead, left, k: k * hard };
 }
 
 /** The rat's legs: where they hang from, and when each steps (across from one another together). */
@@ -992,15 +1099,47 @@ export function poseSpider(m: Motion): Pose {
   t.abdomen = [Math.sin(m.time * 2.3) * 0.03 - 0.05, 0, 0];
   t.head = [0, 0, 0];
   t.body = [0, 0, 0];
+  const since = m.fall?.t ?? 9;
+  if (m.down && since < BUCKLES) {
+    // Its legs slide out from under it: the belly hits the floor, the knees stand up all round.
+    for (const [side, x] of sides)
+      for (let i = 0; i < 4; i++)
+        spiderLeg(
+          p,
+          `${side}${i}`,
+          x,
+          x * (0.8 - 0.04 * i),
+          -0.14,
+          0.5 * Math.sin(SPIDER_SPLAY[i] as number),
+        );
+    t.abdomen = [0.2, 0, 0];
+    t.fangL = [-0.6, 0, 0.35];
+    t.fangR = [-0.6, 0, -0.35];
+    p.lift = -0.27;
+    p.rate = 22;
+    return p;
+  }
   if (m.down) {
+    // On its back the legs still reach for something, then curl in over the belly one after the other.
+    const lies = since - BUCKLES;
     for (const [side, x] of sides)
       for (let i = 0; i < 4; i++) {
-        t[`hip${side}${i}`] = [0, -(SPIDER_SPLAY[i] as number) * x, x * 1.12];
-        t[`knee${side}${i}`] = [0, 0, x * -2.26];
+        const own = i * 0.07 + (x > 0 ? 0.05 : 0);
+        const curl = ease(Math.min(1, Math.max(0, (lies - 0.12 - own) / 0.55)));
+        const twitch = Math.sin(lies * 19 + i * 2 + x) * 0.22 * Math.max(0, 1 - lies / 1.1);
+        const late = ((i * 5 + (x > 0 ? 3 : 0)) % 7) / 7;
+        t[`hip${side}${i}`] = [
+          0,
+          -(SPIDER_SPLAY[i] as number) * x * lerp(1, 0.75, curl),
+          x * (lerp(0.1, -0.62 - 0.25 * late, curl) + twitch),
+        ];
+        t[`knee${side}${i}`] = [0, 0, x * (lerp(-0.3, -1.5 - 0.3 * late, curl) + twitch)];
       }
+    t.fangL = [-0.3, 0, 0.2];
+    t.fangR = [-0.3, 0, -0.2];
     p.tip = Math.PI;
     p.lift = -0.05;
-    p.rate = 8;
+    p.rate = Math.min(16, 7 + lies * 30);
     return p;
   }
   p.lift = Math.sin(m.time * 2.3) * 0.012 - (m.asleep ? 0.18 : 0);
@@ -1014,6 +1153,18 @@ export function poseSpider(m: Motion): Pose {
   t.body = [-0.45 * rear, 0, 0];
   p.lift += 0.1 * rear;
   beastGesture(p, m, "body", null);
+
+  // Struck: it drops low, bent away, its fangs apart, and the legs on that side let go of the floor.
+  const struck = m.gesture?.kind === "hit" && !m.windup ? recoil(m) : null;
+  if (struck) {
+    const { ahead, left, k } = struck;
+    t.body = [-0.34 * ahead * k, -0.42 * left * k, -0.34 * left * k];
+    t.abdomen = [0.38 * k, 0.3 * left * k, 0];
+    t.fangL = [-0.7 * k, 0, 0.4 * k];
+    t.fangR = [-0.7 * k, 0, -0.4 * k];
+    p.lift -= 0.16 * k;
+    p.forward -= 0.12 * ahead * k;
+  }
 
   const [tilt, turned, rolled] = t.body;
   const [cos, sin] = [Math.cos(tilt), Math.sin(tilt)];
@@ -1029,7 +1180,12 @@ export function poseSpider(m: Motion): Pose {
       // The feet stay where they are while the body turns, rears or leaps; the front ones leap too.
       const fx = foot[0] + dx + twitch - turned * foot[1] * 0.6;
       const fz = foot[1] + dz - p.forward * (i < 2 ? 0.2 : 0.7) + turned * foot[0] * 0.6;
-      const raised = i === 0 ? rear : 0;
+      const flinch = struck
+        ? struck.k *
+          [0.95, 0.5, 0.2, 0.1][i]! *
+          Math.max(0, i < 2 ? struck.ahead : 0, struck.left * x)
+        : 0;
+      const raised = (i === 0 ? rear : 0) + flinch;
       const fy = -HIGH - p.lift + up * 0.16 + raised * 0.75 - rolled * fx * 0.3;
       // Seen from the body, which may be tilted.
       spiderLeg(
@@ -1057,10 +1213,11 @@ function beastGesture(p: Pose, m: Motion, head: string, jaw: string | null): voi
     if (jaw) t[jaw] = [g.t < 0.3 ? 0.8 : 0, 0, 0];
   } else if (g.kind === "hit" || g.kind === "block") {
     p.rate = 30;
-    const { ahead, left, hard } = blowOf(m);
-    const j = k * hard;
+    const { ahead, left, k: j } = recoil(m);
     t[head] = [-0.35 * ahead * j, -0.6 * left * j + 0.25 * Math.abs(ahead) * j, 0.25 * left * j];
-    p.forward = -0.2 * ahead * j;
+    // Whoever draws back for a blow keeps to it: others have to see it coming.
+    p.forward -= (m.windup ? 0.08 : 0.26) * ahead * j;
+    p.aside = -(m.windup ? 0.05 : 0.16) * left * j;
   } else if (g.kind === "dodge") {
     p.lift += 0.3 * k;
   }

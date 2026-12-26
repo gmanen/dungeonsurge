@@ -1412,6 +1412,49 @@ async function city(page, origin) {
   step("a dungeon run through the door");
 }
 
+/** Pass 10: with fingers, on a small screen: the folded party, and the stick in the city. */
+async function phone(page, origin) {
+  await page.goto(`${origin}/?encounter=goblin-warband&party=starter&seed=7&quality=3`);
+  await page.waitForSelector(".party-cards", { timeout: TIMEOUT });
+  const folded = () =>
+    page.evaluate(() => document.querySelector(".party-cards").classList.contains("is-folded"));
+  check(await folded(), "the party is not folded away on a phone");
+  check(await page.isVisible(".is-leader .card-hp"), "the player's own health is folded away too");
+  await page.locator(".party-cards").dispatchEvent("click");
+  check(!(await folded()), "a tap does not open the party");
+  await page.reload();
+  await page.waitForSelector(".party-cards", { timeout: TIMEOUT });
+  check(!(await folded()), "the open party is forgotten");
+  step("the party opens with a tap, and stays open the next time");
+
+  await page.goto(`${origin}/?quality=3`);
+  await expectSetup(page);
+  await page.locator("#city").dispatchEvent("click");
+  await until(page, () => window.__ds.town !== null, null, "the city did not open", 2 * TIMEOUT);
+  await uncovered(page);
+  const from = await page.evaluate(() => [...window.__ds.town.at]);
+  const pad = await page.locator(".stick").boundingBox();
+  check(pad !== null, "there is no stick in the city");
+  // As in the city's own pass, the wait begins before the push.
+  const walked = until(
+    page,
+    ([x, y]) => Math.hypot(window.__ds.town.at[0] - x, window.__ds.town.at[1] - y) > 1,
+    from,
+    "the stick does not move the party in the city",
+    3 * TIMEOUT,
+  );
+  const [x, y] = [pad.x + pad.width / 2, pad.y + pad.height / 2];
+  const push = async () => {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + pad.height / 2);
+  };
+  await Promise.all([walked, push()]);
+  await page.mouse.up();
+  await shot(page, "phone-city");
+  step("walked through the city with the stick");
+}
+
 async function main() {
   check(existsSync(join(DIST, "index.html")), `no build in ${DIST}: run "vite build" first`);
   const server = await serve();
@@ -1434,11 +1477,14 @@ async function main() {
       ["data editor", dataEditor],
       ["feedback", feedback],
       ["city", city],
+      ["phone", phone, { viewport: { width: 390, height: 600 }, hasTouch: true, isMobile: true }],
     ].filter(([name]) => !process.env.SMOKE_ONLY || name.includes(process.env.SMOKE_ONLY));
-    for (const [name, pass] of passes) {
+    for (const [name, pass, screen] of passes) {
       console.log(`smoke: ${name}`);
       // A fresh profile each time: nothing saved by one pass reaches the next.
-      const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+      const context = await browser.newContext(
+        screen ?? { viewport: { width: 1280, height: 800 } },
+      );
       // What the mouse did last, for a failure to tell.
       await context.addInitScript(() => {
         window.__clicks = [];

@@ -914,6 +914,64 @@ describe("what companions do at rest", () => {
     }
   });
 
+  it("a rat that is hit bends away from the blow, and shows its own blow all the same", () => {
+    const hit = (left: number, more = {}) =>
+      poseRat({
+        ...rest,
+        blow: { ahead: 0, left, hard: 1 },
+        gesture: { kind: "hit", style: "claw", t: 0.3 },
+        ...more,
+      });
+    expect(hit(1).turns.body![1]).toBeLessThan(-0.2);
+    expect(hit(-1).turns.body![1]).toBeGreaterThan(0.2);
+    expect(hit(1).aside).toBeLessThan(0);
+    const windup = { style: "claw", t: 1 } as const;
+    const warned = poseRat({ ...rest, windup }).turns;
+    expect(hit(1, { windup }).turns.body).toEqual(warned.body);
+    expect(hit(1, { windup }).turns.jaw).toEqual(warned.jaw);
+  });
+
+  it("a rat's legs give way before it rolls over, to either side", () => {
+    const at = (t: number, side: 1 | -1) =>
+      poseRat({ ...rest, down: true, fall: { how: "side", side, t } }).turns.body![2];
+    for (const side of [1, -1] as const) {
+      expect(Math.abs(at(0.05, side))).toBeLessThan(0.3);
+      expect(at(2, side)).toBeCloseTo(1.45 * side);
+    }
+  });
+
+  it("a spider that is hit drops low, and one that dies curls its legs in after it has turned over", () => {
+    const gesture = { kind: "hit", style: "claw", t: 0.3 } as const;
+    const blow = { ahead: 1, left: 0, hard: 1 };
+    expect(poseSpider({ ...rest, gesture, blow }).lift).toBeLessThan(poseSpider(rest).lift - 0.1);
+    const at = (t: number) =>
+      poseSpider({ ...rest, down: true, fall: { how: "back", side: 1, t } });
+    expect(at(0.05).tip).toBe(0);
+    expect(at(0.3).tip).toBeCloseTo(Math.PI);
+    for (const leg of ["L0", "L3", "R0", "R3"]) {
+      const bent = (t: number) => Math.abs(at(t).turns[`knee${leg}`]![2]);
+      expect(bent(3)).toBeGreaterThan(bent(0.2) + 0.7);
+      expect(at(9).turns[`hip${leg}`]).toEqual(at(5).turns[`hip${leg}`]);
+    }
+  });
+
+  it("monsters wait with their weapon low, and draw it back all the same", () => {
+    const pitch = (p: ReturnType<typeof poseStooped>) =>
+      ["hips", "chest", "armR", "foreR", "handR"].reduce(
+        (sum, b) => sum - (p.turns[b]?.[0] ?? 0),
+        0,
+      );
+    const hold = { style: "slash", both: false, shield: true } as const;
+    expect(pitch(poseHumanoid({ ...rest, guard: true, hold }))).toBeGreaterThan(0.8);
+    expect(pitch(poseStooped({ ...rest, guard: true, hold }))).toBeLessThan(0.3);
+    const windup = { style: "slash", t: 1 } as const;
+    const own = poseHumanoid({ ...rest, guard: true, hold, windup }).turns;
+    expect(poseStooped({ ...rest, guard: true, hold, windup }).turns.handR![0]).toBeCloseTo(
+      own.handR![0],
+      1,
+    );
+  });
+
   it("a fallen companion lies flat, whatever it was doing", () => {
     for (const doing of activities)
       expect(poseHumanoid({ ...rest, doing, down: true }).tip).toBeCloseTo(Math.PI / 2);

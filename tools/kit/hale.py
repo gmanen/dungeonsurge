@@ -1,4 +1,4 @@
-"""Hale, shieldbearer: a gate-warden whose armour has been mended for twenty years.
+"""Hale, shieldbearer: a gate-warden, and his armour has been mended for twenty years.
 
 Steel over a quilted coat: three great plates on the sword arm, the uppermost engraved, a small cap on the shield arm;
 quilted skirt panels edged in brick red, one level belt. Everything that buckles holds something: the straps over the

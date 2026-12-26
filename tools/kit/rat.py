@@ -14,12 +14,13 @@ from goblin import claw, thin
 from mesh import Atlas, Part, curve, ink, smooth, unit
 from solid import around, ball, bar, bent, cast, hollows, melt, over, skin, twins, wash
 
-FUR, BARE, MANE = (1, 200), (0, 200), (2, 200)
+FUR, BARE, MANE = (1, 207), (0, 200), (2, 200)
 DYES = ["skin", "main", "trim"]
 CLAW, TOOTH, GUM = "#2f2826", "#c9b25c", "#5a2226"
 SHADE, INK = (0.62, 0.58, 0.60), (0.40, 0.36, 0.38)
 
 BODY = np.array([0, 0.40, -0.05])
+RUMP = np.array([0, 0.42, -0.14])  # its back bends here: running, struck, and lying dead
 HEAD = np.array([0, 0.45, 0.38])
 JAW = np.array([0, 0.405, 0.50])
 FRONT = [np.array(p) for p in ((0.160, 0.36, 0.21), (0.185, 0.21, 0.145), (0.190, 0.065, 0.205))]
@@ -32,12 +33,12 @@ HUMAN, COLLIDERS = None, []
 
 
 def skeleton():
-    b = {"body": (None, tuple(BODY)), "head": ("body", tuple(HEAD)), "jaw": ("head", tuple(JAW))}
+    b = {"body": (None, tuple(BODY)), "rump": ("body", tuple(RUMP)), "head": ("body", tuple(HEAD)), "jaw": ("head", tuple(JAW))}
     for k, i in enumerate(JOINTS):
-        b[f"tail{k + 1}"] = (f"tail{k}" if k else "body", tuple(TAIL[i]))
+        b[f"tail{k + 1}"] = (f"tail{k}" if k else "rump", tuple(TAIL[i]))
     for side, m in (("R", -1), ("L", 1)):
         for end, line in (("F", FRONT), ("B", BACK)):
-            up = "body"
+            up = "body" if end == "F" else "rump"
             for name, at in zip(("leg", "shin", "paw"), line):
                 b[f"{name}{end}{side}"] = (up, (at[0] * m, at[1], at[2]))
                 up = f"{name}{end}{side}"
@@ -51,8 +52,9 @@ trunk = melt(
     ball((0, 0.505, -0.08), (0.130, 0.150, 0.290)),  # the hump
     ball((0, 0.420, 0.18), (0.155, 0.175, 0.170)),
     bar((0, 0.450, 0.22), (0, 0.455, 0.44), 0.140, 0.105),
+    *twins(lambda m: ball((m * 0.105, 0.470, 0.165), (0.066, 0.125, 0.085))),  # shoulder blades
+    *twins(lambda m: ball((m * 0.110, 0.425, -0.300), (0.092, 0.140, 0.125))),  # haunches
 )
-_low = lambda x, y, z: (x, y, z)
 skull = melt(
     0.035,
     ball((0, 0.475, 0.455), (0.112, 0.108, 0.140)),
@@ -107,12 +109,42 @@ def strokes(p, seed, n, v0=0.1, v1=0.9, u0=0.0, u1=1.0, long=0.045, width=5, tin
     return pen(p, lines, width, tint)
 
 
-def tuft(part, patch, root, way, out, long, wide, near, curl=0.25, flat=0.42):
+BACK_FUR = (0.78, 0.74, 0.75)
+
+
+def saddle(p, over_, soft):
+    """The darker fur of its back, wherever `over_` is above 0."""
+    return wash(p, edge(over_, 0.002), BACK_FUR)
+
+
+def clumps(p, seed, v0, v1, sides, rows, size=1.0):
+    """The coat as a brush would put it down: rows of locks lying back, each ending in two or three points, dark under its
+    tip and with one pale hair. Uneven, and with gaps, or they are scales."""
+    rng = np.random.default_rng(seed)
+    for r, v in enumerate(np.linspace(v0, v1, rows)):
+        for u0, u1 in sides:
+            n = max(1, round((u1 - u0) / (0.075 * size)))
+            for k in range(n):
+                if rng.random() < 0.38:
+                    continue
+                u = u0 + (k + 0.5 * (r % 2) + rng.uniform(0.1, 0.6)) * (u1 - u0) / n
+                w, d = 0.052 * size * rng.uniform(0.7, 1.25), 0.046 * size * rng.uniform(0.7, 1.4)
+                lean = rng.uniform(-0.3, 0.3) * w
+                b = v + rng.uniform(-0.012, 0.012)
+                # The shadow under a lock: its lower edge in points, its upper one a flat curve.
+                points = [(u, b), (u + w * 0.22 + lean * 0.5, b + d), (u + w * 0.36, b + d * 0.35), (u + w * 0.62 + lean, b + d * 1.15), (u + w * 0.74, b + d * 0.30), (u + w + lean * 0.4, b + d * 0.62), (u + w, b - d * 0.05), (u + w * 0.55, b + d * 0.16)]
+                tone(p, [points], (0.76, 0.71, 0.73))
+                if rng.random() < 0.55:
+                    pen(p, [[(u + w * 0.3, b - d * 0.75), (u + w * 0.38 + lean * 0.4, b - d * 0.3), (u + w * 0.46 + lean * 0.7, b + d * 0.02)]], 5, (1.13, 1.11, 1.07))
+    return p
+
+
+def tuft(part, patch, root, way, out, long, wide, near, curl=0.25, flat=0.42, sides=6):
     """A lock of coarse fur that ends in a point; it takes the light as the body under it does."""
     root, way, out = (np.asarray(x, float) for x in (root, way, out))
     t = np.linspace(0, 1, 6)[:, None]
     path = root - out * wide * 0.5 + unit(way) * long * t - out * long * curl * (t**2 - 0.4 * t)
-    part.tube(path, wide * np.array([0.8, 1, 0.92, 0.70, 0.40, 0.02]), patch, near, sides=6, up=tuple(out), flat=flat)
+    part.tube(path, wide * np.array([0.8, 1, 0.92, 0.70, 0.40, 0.02]), patch, near, sides=sides, up=tuple(out), flat=flat)
     c = part.chunks[-1]
     c[1] = unit(c[1] * 0.45 + out * 0.75)
     c[5] = np.asarray(c[5]) * 0.45
@@ -124,8 +156,8 @@ def slope(solid, q):
 
 
 def on_trunk(p):
-    k = smooth(0.34, 0.46, p[:, 2])
-    return {"body": 1 - k, "head": k}
+    k, r = smooth(0.34, 0.46, p[:, 2]), smooth(0.0, -0.26, p[:, 2])
+    return {"rump": r, "body": 1 - k - r, "head": k}
 
 
 def body_net(part):
@@ -136,14 +168,16 @@ def body_net(part):
     p = part.atlas.patch(1000, 900).fill(FUR)
     at = over(q, p.w, p.h)
     u, v = p.grid()
+    # Darker along its back, down to a line that ends in points: a coat of two colours, before any light falls on it.
+    down = np.interp(at[..., 2], [-0.5, -0.30, -0.05, 0.18, 0.45], [0.44, 0.520, 0.490, 0.540, 0.55])
+    saddle(p, at[..., 1] - down + 0.050 * teeth_of(v, 15), 0.0)
+    clumps(p, 21, 0.10, 0.92, ((0.16, 0.40), (0.60, 0.84)), 10, 1.5)
     # Under it the fur is thin and lets the skin through.
     belly = 0.285 + 0.030 * teeth_of(v, 26) - at[..., 1]
     wash(p, edge(0.335 + 0.045 * teeth_of(v + 0.013, 19) - at[..., 1]), SHADE)
     belly = np.minimum(np.minimum(belly, 0.33 - at[..., 2]), at[..., 2] + 0.40)
     dyed(p, edge(belly), (0, 150))
     fringe(p, belly)
-    strokes(p, 4, 46, 0.12, 0.86, 0.12, 0.44)
-    strokes(p, 5, 46, 0.12, 0.86, 0.56, 0.88)
     part.grid(q, p, on_trunk, away=line)
     return p
 
@@ -184,7 +218,26 @@ def edges(part):
         for z, y, long in ((0.30, 0.31, 0.07), (0.24, 0.29, 0.08), (0.08, 0.27, 0.06), (0.00, 0.26, 0.055), (-0.09, 0.255, 0.06)):
             q = cast(trunk, np.array([0, 0.40, z]), unit(np.array([m * 0.12, y - 0.40, 0])), 0.4)
             o = slope(trunk, q[None])[0]
-            tuft(part, light, q, np.array([m * 0.25, -0.35, -1]) + o * 0.35, o, long, 0.022, "body", 0.1)
+            tuft(part, light, q, np.array([m * 0.25, -0.35, -1]) + o * 0.35, o, long, 0.022, on_trunk, 0.1)
+    flanks(part, light)
+
+
+def flanks(part, light):
+    """Locks where the coat turns from dark to pale: over the shoulder blade, along the ribs, round the haunch."""
+    dark = part.atlas.patch(60, 140).fill(FUR)
+    wash(dark, np.ones((dark.h, dark.w)), BACK_FUR)
+    tone(dark, [[(0, 0), (1, 0), (1, 0.18), (0.5, 0.30), (0, 0.18)]], SHADE)
+    pen(dark, [[(0.3, 0.2), (0.4, 0.5), (0.48, 0.8)], [(0.7, 0.15), (0.64, 0.45), (0.55, 0.7)]], 5, INK)
+    rng = np.random.default_rng(12)
+    for m in (-1, 1):
+        for r, (a0, n) in enumerate(((58, 15), (78, 13), (97, 9))):
+            for z in np.linspace(0.33, -0.44, n) + rng.uniform(-0.018, 0.018, n):
+                a = a0 + rng.uniform(-7, 7)
+                up = np.array([m * math.sin(math.radians(a)), math.cos(math.radians(a)), 0])
+                q = cast(trunk, np.array([0, 0.43, z]), up, 0.45)
+                o = slope(trunk, q[None])[0]
+                way = np.array([0, -0.42, -1.0])
+                tuft(part, dark if r == 0 or (r == 1 and rng.random() < 0.5) else light, q, way - o * (way @ o) + o * 0.20, o, rng.uniform(0.075, 0.125), 0.030, on_trunk, 0.06, 0.36, 4)
 
 
 def head(part):
@@ -218,8 +271,8 @@ def head(part):
         ]
     spots.append([(0, 0.400, 0.806), (0, 0.388, 0.795), (0, 0.374, 0.782)])
     pen(p, [[place(q, s) for s in line_] for line_ in spots], 8, INK)
-    strokes(p, 8, 12, 0.18, 0.5, 0.2, 0.42, 0.04)
-    strokes(p, 9, 12, 0.18, 0.5, 0.58, 0.8, 0.04)
+    saddle(p, at[..., 1] - np.interp(at[..., 2], [0.40, 0.56, 0.70], [0.505, 0.502, 0.452]) + 0.020 * teeth_of(p.grid()[1], 11), 0.0)
+    clumps(p, 41, 0.14, 0.50, ((0.18, 0.42), (0.58, 0.82)), 5, 0.9)
     part.grid(q, p, "head", away=line)
     thin(part, skull)
 
@@ -304,15 +357,34 @@ def leg(part, end):
     line = FRONT if end == "F" else BACK
     a, b, c = line
     if end == "F":
-        solid = limb([a, b, c], [0.080, 0.047, 0.027], [ball(a + [0.004, -0.030, -0.004], (0.062, 0.105, 0.078))])
+        solid = limb(
+            [a, b, c],
+            [0.074, 0.040, 0.024],
+            [
+                ball(a + [0.008, -0.020, 0.012], (0.062, 0.098, 0.074)),
+                ball(a * 0.45 + b * 0.55 + [0.008, 0.010, -0.030], (0.036, 0.070, 0.036)),  # behind the upper arm
+                ball(b + [0.004, 0.006, -0.036], (0.022, 0.024, 0.026)),  # the elbow stands out behind
+                ball(b * 0.72 + c * 0.28 + [0.006, 0, 0.012], (0.036, 0.055, 0.036)),
+            ],
+        )
     else:
-        solid = limb([a, b, c], [0.095, 0.060, 0.026], [ball(a + [0.022, -0.030, 0.025], (0.082, 0.150, 0.140)), ball((b + c) / 2 + [0, 0.018, 0.02], (0.040, 0.048, 0.062))])
+        solid = limb(
+            [a, b, c],
+            [0.090, 0.050, 0.021],
+            [
+                ball(a + [0.026, -0.010, -0.018], (0.074, 0.132, 0.118)),  # the ham
+                ball(a * 0.5 + b * 0.5 + [0.022, 0.000, 0.045], (0.056, 0.085, 0.058)),  # before it the thigh
+                ball(b + [0.006, 0.004, 0.030], (0.030, 0.034, 0.028)),  # the knee
+                ball(b * 0.62 + c * 0.38 + [0.004, 0.006, 0.004], (0.036, 0.040, 0.066)),  # the calf
+                ball(c + [0, 0.012, -0.018], (0.018, 0.024, 0.020)),  # the heel
+            ],
+        )
 
     def near(p):
         k0 = smooth(a[1] + 0.02, a[1] - 0.10, p[:, 1])
         k1 = smooth(b[1] + 0.045, b[1] - 0.030, p[:, 1])
         k2 = smooth(c[1] + 0.022, c[1] - 0.010, p[:, 1])
-        return {"body": 1 - k0, f"leg{end}L": k0 * (1 - k1), f"shin{end}L": k1 * (1 - k2), f"paw{end}L": k2}
+        return {"body" if end == "F" else "rump": 1 - k0, f"leg{end}L": k0 * (1 - k1), f"shin{end}L": k1 * (1 - k2), f"paw{end}L": k2}
 
     path = bent([a + [0, 0.12, 0.0], a, a * 0.45 + b * 0.55, b, b * 0.5 + c * 0.5, c, c + [0, -0.03, 0.012]], 30)
     # Cut level all the way down: across its bends, rows would run into each other.
@@ -328,8 +400,24 @@ def leg(part, end):
     bare = (0.115 if end == "F" else 0.150) - 0.032 * teeth_of(u, 9)
     dyed(p, edge(bare - at[..., 1]), BARE)
     fringe(p, bare - at[..., 1], 0.004)
-    strokes(p, 12 + len(end) + (end == "B"), 16, 0.2, 0.62, 0.1, 0.9, 0.05)
+    clumps(p, 31 + (end == "B"), 0.22, 0.62, ((0.02, 0.98),), 5, 2.1)
     part.grid(q, p, near, away=path)
+    # Longer fur hangs from its hind edge and over the bare shank.
+    lock, under = (part.atlas.patch(60, 140).fill(FUR) for _ in range(2))
+    for patch in (lock, under):
+        tone(patch, [[(0, 0), (1, 0), (1, 0.18), (0.5, 0.30), (0, 0.18)]], SHADE)
+        pen(patch, [[(0.3, 0.2), (0.4, 0.5), (0.48, 0.8)], [(0.7, 0.15), (0.64, 0.45), (0.55, 0.7)]], 5, INK)
+    wash(under, np.ones((under.h, under.w)), BACK_FUR)
+    rng = np.random.default_rng(7 + (end == "B"))
+    hem = 0.140 if end == "F" else 0.175
+    rows = [(hem + 0.012, g, 0.052) for g in np.linspace(-2.9, 2.6, 8)] + [(y_, g, 0.075) for y_ in np.linspace(hem + 0.06, a[1] + 0.02, 5) for g in (2.45, 2.95, -2.75)]
+    for y_, g, long in rows:
+        g, y_ = g + rng.uniform(-0.2, 0.2), y_ + rng.uniform(-0.012, 0.012)
+        start = np.array([np.interp(y_, y[::-1], middle[::-1, 0]), y_, np.interp(y_, y[::-1], middle[::-1, 2])])
+        s_ = cast(solid, start, np.array([math.sin(g), 0, math.cos(g)]), 0.32)
+        o = slope(solid, s_[None])[0]
+        way = np.array([0, -1.0, -0.55])
+        tuft(part, under if rng.random() < 0.4 else lock, s_, way - o * (way @ o) + o * 0.30, o, long * rng.uniform(0.75, 1.25), 0.026, near, 0.05, sides=4)
 
     toe = np.array([c[0], 0, c[2]]) + (np.array([0.004, 0, 0.055]) if end == "F" else np.array([0.004, 0, 0.115]))
     foot = melt(
@@ -382,7 +470,7 @@ def tail(part):
     def near(q):
         i = np.linalg.norm(q[:, None] - TAIL[None], axis=-1).argmin(1).astype(float)
         k = [smooth(j - 5, j + 5, i) for j in JOINTS]
-        return {"body": 1 - k[0], "tail1": k[0] * (1 - k[1]), "tail2": k[1] * (1 - k[2]), "tail3": k[2]}
+        return {"rump": 1 - k[0], "tail1": k[0] * (1 - k[1]), "tail2": k[1] * (1 - k[2]), "tail3": k[2]}
 
     part.tube(TAIL, r, p, near, sides=12, up=(0, 1, 0.01))
     for a in np.linspace(0, math.tau, 11, endpoint=False):
