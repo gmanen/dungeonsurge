@@ -37,6 +37,7 @@ import { landmarksIn } from "../scene/landmarks.ts";
 import { createRats, ratRuns } from "../scene/rats.ts";
 import { placedRecesses, recesses } from "../scene/recesses.ts";
 import { scatter } from "../scene/shapes.ts";
+import { bubble } from "../scene/speech.ts";
 import { colorNumber } from "../text.ts";
 import { THEME } from "../theme.ts";
 import { darkness, fogOf, lightLevel, lightSources, sourcesKey } from "./fog.ts";
@@ -392,19 +393,7 @@ export function createWorldView(
       }
       const said = frame.bubbles.find((b) => b.member === i);
       if (!said) return;
-      const head = worldToView(view, at, figure.height);
-      speech.push({
-        key,
-        text: said.text,
-        at: { x: head.x, y: head.y - 10 },
-        ink: { size: 13, color: 0x1a1a1a, weight: 500 },
-        box: {
-          fill: 0xf4efe4,
-          edge: 0x1a1a1a,
-          wrap: Math.min(200, hud.canvas.clientWidth * 0.42),
-          tail: true,
-        },
-      });
+      speech.push(bubble(stage, key, said.text, at, figure.height));
     });
     // All at once, so that bubbles close together push each other apart.
     if (speech.length > 0) hud.add(4, (pen) => pen.plates(speech));
