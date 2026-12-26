@@ -305,8 +305,8 @@ export function shinesOf(parts: WornParts): Shine[] {
       {
         at,
         way: lamp ? null : way.normalize(),
-        reach: lamp ? 5.2 + 3 * area : 4.2,
-        strong: lamp ? 0.85 : Math.min(0.6, 0.35 + 0.15 * area),
+        reach: lamp ? 4.5 + 3 * area : 3,
+        strong: lamp ? 0.85 : Math.min(0.5, 0.28 + 0.12 * area),
       },
     ];
   });
@@ -371,6 +371,9 @@ function glowOf(
   map.needsUpdate = true;
   return { map, wide };
 }
+
+/** Weathers all hewn stone: fresh from the quarry it would outshine the ground. */
+const STONE = 0xc3bab6;
 
 const UP = new Vector3(0, 1, 0);
 const ONE = new Vector3(1, 1, 1);
@@ -469,7 +472,8 @@ export function buildTown(
     lay(lit(ink, {}, through), surfaces.reliefs[kind], surfaces.deep, { depth });
   /** How each matter looks, open to those in `through`. */
   const paints: Record<string, (through: InSight | null) => Material> = {
-    stone: (through) => laid("rock", 0, 1, through),
+    // Hewn blocks, each of one tone with a few strokes: the fine relief of rock would read as blotches from here.
+    stone: (through) => lit(1, { color: STONE }, through, 0.42),
     wood: (through) => laid("timber", 0, 1, through),
     iron: (through) => laid("iron", 0, 1, through),
     // Up close, the grain of stone would be a rash on these. How large their uv is: UV_SCALE in tools/props/shapes.py.
@@ -492,7 +496,7 @@ export function buildTown(
   const materials: Record<string, Material> = {
     ...Object.fromEntries(Object.entries(paints).map(([matter, paint]) => [matter, paint(sight)])),
     // Of a tree only the leaves open: its bed and trunk hide next to nothing.
-    "tree stone": laid("rock", 0, 1, null),
+    "tree stone": lit(1, { color: STONE }, null, 0.42),
     "tree wood": laid("timber", 0, 1, null),
     "tree plain": lit(1, {}, null),
   };

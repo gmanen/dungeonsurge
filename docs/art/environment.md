@@ -482,6 +482,9 @@ It is a fixed plan, not a generated one.
   as much as one: hang a `lantern` on a model and it shines. A small pane is a lamp and lights all round, a larger one
   a window that lights what lies before it. Warm pools need a cool, darker rest: the evening's own light is low.
   Only fires that flicker over a workplace are still in `FLAMES`.
+- **Hewn stone has no relief either**: each block is one tone with a few strokes, its edges cut and its joints dark.
+  The variety comes from the blocks (`courses`, `round_block`, `pier`), so give every wall real ones. `STONE` in
+  `scene/town.ts` weathers all of it at once.
 - **Rock is broad planes** (`crag` in `tools/props/city.py`): few corners, each worn to a narrow band that catches the
   light, planes that bend once halfway up, uneven steps where it broke back, a thin crack here and there. Its matter
   `crag` has strokes but no relief: a fine texture on something this large reads as blotches. Grass (`turf`) is a

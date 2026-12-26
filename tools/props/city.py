@@ -17,7 +17,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from shapes import Piece, linear, noise, rope, unit  # noqa: E402
 from seen import seen  # noqa: E402
-from town import COPPER, GREENS, PALE, RED, RUST, SLATE, STEPS, TIMBER, boxed, courses, cuts, flat, hewn, lathe, leaves, log, main, pick, rampart, ridge_caps, right_way, roof  # noqa: E402
+from town import COPPER, GREENS, PALE, RED, RUST, SLATE, STEPS, TIMBER, boxed, courses, cuts, flat, hewn, lathe, leaves, log, main, pick, rampart, ridge_caps, right_way, roof, wall_top  # noqa: E402
 
 # Bluer than it should look: the gold of the sun takes that out of it, and what is left is a pale grey.
 ROCK = ["#c3c7ee", "#cfd2f5", "#b7bbe6", "#d8d9f6", "#c4c6ea"]
@@ -526,11 +526,28 @@ def bent_arch(wide, high, foot, n, thick, deep, seed):
     return out
 
 
+def pier(x, half, deep, high, seed):
+    """Blocks on each other, in turn a little wider and narrower, none quite straight."""
+    r = np.random.default_rng(seed)
+    out = []
+    for i, (a, b) in enumerate(zip(*(lambda c: (c, c[1:]))(cuts(r, 0, high, 0.72)))):
+        k = 0.06 if i == 0 else -0.05 * (i % 2)
+        out.append(hewn(2 * half + 2 * k, 2 * deep + 2 * k, b - a - 0.02, PALE[(i * 2 + seed) % 5], seed + 10 * i, cut=0.07, rough=0.02).put((x + r.normal() * 0.015, (a + b) / 2, 0), (0, r.normal() * 0.02, 0)))
+    return out
+
+
+def ivy(x, y, z, high, seed):
+    """It climbs a wall from below, thinner and thinner."""
+    r = np.random.default_rng(seed)
+    n = max(2, round(high / 0.6))
+    return [leaves((x + r.normal() * 0.22 + 0.12 * i * (-1) ** seed, y + high * (i + 0.3) / n, z), 0.46 - 0.24 * i / n, 26, GREENS, seed + i) for i in range(n)]
+
+
 def guild_gate(seed=2200):
     """The way in: an arch 4.4 wide between two piers."""
     out = []
     for s in (-1, 1):
-        out += [q.put((s * 2.75, 0, 0)) for q in beam(-0.55, 0.55, 0, 3.3, -0.55, 0.55, seed + s, PALE, 1.1, cut=0.08)]
+        out += pier(s * 2.75, 0.55, 0.55, 3.3, seed + 40 + s)
         out.append(hewn(1.35, 1.35, 0.32, PALE[3], seed + 4 + s, cut=0.07).put((s * 2.75, 3.42, 0)))
     return out + bent_arch(2.55, 1.6, 3.62, 11, 0.86, 0.68, seed + 10)
 
@@ -540,7 +557,7 @@ def city_gate(seed=2600):
     people, so that they do not hide the way."""
     out = []
     for s in (-1, 1):
-        out += [q.put((s * 3.4, 0, 0)) for q in beam(-0.65, 0.65, 0, 3.5, -1.3, 1.3, seed + s, PALE, 1.3, cut=0.1)]
+        out += pier(s * 3.4, 0.65, 1.3, 3.5, seed + 40 + s)
         out.append(hewn(1.6, 2.9, 0.36, PALE[3], seed + 4 + s, cut=0.08).put((s * 3.4, 3.65, 0)))
         out.append(lathe([(0.1, 0), (0.07, 0.5), (0.26, 0.62), (0.3, 0.9), (0.24, 0.9)], "#5a5866", "iron", seed, 9).put((s * 3.4, 3.8, 1.0)))
         out.append(lathe([(0.23, 0.85), (0.14, 1.05), (0, 1.15)], "#ffa040", "glow", seed, 8, 0.05).put((s * 3.4, 3.8, 1.0)))
@@ -558,7 +575,9 @@ def rampart_shade():
 
 def rampart_near(seed=2650):
     """The wall on the camera's side of the city: half as high, or it would hide the guilds' courts behind it."""
-    return rampart_low(seed, tops=(3.6,) * 4)
+    out = courses(-4, 4, 0, 3.55, 0.6, PALE, seed, 1.5, 0.85, rough=0.03)
+    out += [q.put((0, 0, 1.0)) for q in boxed((8, 3.6, 1.0), PALE[1], (0, 1.8, -2.0), "stone")]
+    return out + wall_top(-4, 4, 3.7, seed + 20) + ivy(-2.2, 0, 0.05, 2.6, seed + 200) + ivy(2.9, 0, 0.05, 1.1, seed + 211)
 
 
 def rampart_low(seed=2700, side=-1, tops=(3.6, 4.4, 5.3, 6.2)):
@@ -567,10 +586,9 @@ def rampart_low(seed=2700, side=-1, tops=(3.6, 4.4, 5.3, 6.2)):
     out = []
     for i, top in enumerate(tops):
         a = -side * (2 * i - 3) - 1
-        out += courses(a, a + 2, 0, top, 0.6, PALE, seed + i, 1.5, 0.85, rough=0.03)
+        out += courses(a, a + 2, 0, top - 0.05, 0.6, PALE, seed + i, 1.5, 0.85, rough=0.03)
         out += [q.put((a + 1, 0, 1.0)) for q in boxed((2, top, 1.0), PALE[1], (0, top / 2, -2.0), "stone")]
-        out += boxed((2, 0.3, 2.2), PALE[3 if i % 2 else 2], (a + 1, top + 0.1, -0.8), "stone")
-        out.append(hewn(0.62, 0.45, 0.8, PALE[i], seed + 9 + i, cut=0.05).put((a + 1.2, top + 0.55, 0.0)))
+        out += wall_top(a, a + 2, top + 0.1, seed + 20 + 90 * i)
     return out
 
 
