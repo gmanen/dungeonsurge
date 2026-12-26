@@ -69,7 +69,7 @@ export function assembled(
   if (hair.springs && springs) {
     // What the hair swings against goes with the body from now on.
     for (const collider of hair.springs.colliders)
-      if (collider.parent) boneOf(on, collider.parent.name).add(collider as Object3D);
+      if (collider.parent) boneOf(on, collider.parent.name).add(collider as unknown as Object3D);
     const own: Bone[] = [];
     hair.scene.traverse((o) => {
       if (o instanceof Bone && !on.getObjectByName(o.name)) own.push(o);
