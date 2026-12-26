@@ -1001,5 +1001,21 @@
     "interests": [],
     "glyph": "·",
     "color": "#6a5a4a"
+  },
+  {
+    "id": "many-candles",
+    "name": "candles burning together",
+    "description": "Two dozen stubs, all lit. Nobody has been here for years.",
+    "lines": [
+      "Two dozen stubs, all lit. Nobody has been here for years.",
+      "One would do to see by. This was done for somebody."
+    ],
+    "model": "many-candles",
+    "blocksMove": false,
+    "blocksSight": false,
+    "light": { "radius": 4 },
+    "interests": ["curios"],
+    "glyph": "¡",
+    "color": "#ffd27a"
   }
 ]
