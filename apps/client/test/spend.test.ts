@@ -1,4 +1,9 @@
-import { indexContent, loadContent, type CharacterBuild } from "@dungeonsurge/content";
+import {
+  indexContent,
+  loadContent,
+  meetingBuilds,
+  type CharacterBuild,
+} from "@dungeonsurge/content";
 import { blankForm, register, validateBuild } from "@dungeonsurge/core";
 import { describe, expect, it } from "vitest";
 import { pointsLeft, skillRows, spendPoint } from "../src/guild/spend.ts";
@@ -55,6 +60,21 @@ describe("spending points on the adventurer card", () => {
     const edit = spendPoint(small, many, none!, 1);
     expect(edit.ok && edit.build.skills[none!]).toBe(1);
     expect(edit.ok && edit.build.loadout).toEqual(full);
+  });
+
+  it("companions learn what the player chooses, from their own skills, and use all of it", () => {
+    for (const met of meetingBuilds(content, content.meetings[0]!)) {
+      const grown = { ...met, level: met.level + 1 };
+      expect(pointsLeft(content, grown)).toBe(1);
+      const open = skillRows(content, grown).filter((r) => r.addBlocker === null);
+      expect(open.some((r) => r.level === 0)).toBe(true);
+      for (const { skill, level } of open) {
+        const after = spent(grown, skill.id);
+        expect(after.skills[skill.id]).toBe(level + 1);
+        expect(validateBuild(content, after)).toEqual([]);
+        if (skill.kind === "active") expect(after.loadout).toContain(skill.id);
+      }
+    }
   });
 
   it("nothing is offered that does nothing yet", () => {

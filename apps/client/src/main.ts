@@ -242,10 +242,10 @@ async function boot(
     await showCity("", from);
   }
 
-  /** The player's character has learned something: it is theirs at once, here and behind the door. */
-  function learned(build: CharacterBuild): void {
+  /** Somebody in the party has learned something: it is theirs at once, here and behind the door. */
+  function learned(build: CharacterBuild, at: number): void {
     if (!story) return;
-    story = { ...story, party: [build, ...story.party.slice(1)] };
+    story = { ...story, party: story.party.map((one, i) => (i === at ? build : one)) };
     saveStory(browserStorage(), story);
     model = withParty(content, model, story.party);
   }

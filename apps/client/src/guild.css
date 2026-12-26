@@ -776,6 +776,23 @@
 
 /* --- skills to learn, on the other side of the card ------------------------------------ */
 
+/* Everybody whose points are the player's to spend. */
+.points-people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(8 * var(--u));
+  justify-content: center;
+}
+
+.play .points-people button {
+  min-height: calc(44 * var(--u));
+}
+
+.play .points-people .is-shown {
+  border-color: #d9ab45;
+  color: #f3d58b;
+}
+
 .points-page {
   display: block;
   padding-bottom: calc(14 * var(--u));
