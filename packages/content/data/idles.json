@@ -93,5 +93,38 @@
       "min": 10,
       "max": 16
     }
+  },
+  {
+    "id": "lean",
+    "name": "Leans against a wall",
+    "action": "lean",
+    "seconds": {
+      "min": 9,
+      "max": 18
+    },
+    "everyone": true,
+    "offered": true
+  },
+  {
+    "id": "browse",
+    "name": "Looks over what a stall sells",
+    "action": "browse",
+    "seconds": {
+      "min": 7,
+      "max": 13
+    },
+    "everyone": true,
+    "offered": true
+  },
+  {
+    "id": "read-notices",
+    "name": "Reads what is pinned to a board",
+    "action": "read-notices",
+    "seconds": {
+      "min": 7,
+      "max": 14
+    },
+    "everyone": true,
+    "offered": true
   }
 ]

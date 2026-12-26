@@ -485,6 +485,23 @@ It is a fixed plan, not a generated one.
 - **What stands before a house blocks walking** by `YARDS` in `town/walk.ts`: round things in the house's own
   measures, as in `town.py`. Move a table there, and move it here too.
 
+### What the companions do there
+
+They follow loosely (`town/company.ts`), by the dungeon's own rules: `run.explore.roam` for how far, how long and how often,
+their personality for what they like.
+
+- **What a thing offers** is in `things` of `city.json`, by the id of a building or the name of a model, so that every quest
+  board offers its notices wherever it stands. An offer has an `idle` (one marked `offered` in `idles.json`, which is never done
+  elsewhere), `at` (metres along the front, and before it from the middle of the thing), what it `faces` (`it`, or `away` from it
+  for a back against a wall), and whose `interests` or `habits` it suits. Others pass it over more often than not.
+- **Look at each place with somebody at it** before it goes in: goods stand in front of the stalls, and beside a wall a few
+  centimetres decide between leaning on it and standing in it.
+- **Not where the view is blocked.** A roof between the camera and somebody reading opens up, but a board behind a stall is
+  seen by nobody.
+- **Greetings** (`greetings`) are a line and an answer, and name nobody. Often it is only a nod or a wave. One bubble at a time.
+- Nobody stops before a door, a gate or the way down. Whoever has lost the first goes by the map (`way.ts`) and keeps to it until
+  they are together again: changing between the map and what is in sight sent one to and fro at a corner for ever.
+
 ### Its guilds, streets and cliff
 
 - **The middle is the dungeon's door**, in a temple cut into a cliff (`entrance.model`: `cliff`). The city lies
