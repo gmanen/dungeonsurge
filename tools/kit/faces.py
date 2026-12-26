@@ -611,7 +611,7 @@ FACES = {
     "brakk": dict(x=0.0384, y=0.0935, eyes="dauntless", mouth="still", deep=dict(), pleased=dict(blush=0.0), smirk=0.0024, wide=1.5, nose="strong", brows=(26, 0, -8), blush=0.0),
     "hale": dict(x=0.0380, y=0.0945, eyes="steady", mouth="still", nose="drawn", brows=(72, -18, -24), smirk=-0.0006, wide=1.45, blush=0.0, lines="worn", hard=True, scar=True),
     "rhosyn": dict(x=0.0388, y=0.0925, eyes="keen", mouth="still", deep=dict(), pleased=dict(mouth="soft", smile=0.0038, wide=1.25, deep=dict(lid=10, rise=64, pupil=1.12, glint=1.4)), nose="drawn", brows=(40, 0, -6), smirk=0.0016, wide=1.25, blush=0.0),
-    "thessaly": dict(x=0.0385, y=0.0945, eyes="sleepy", mouth="still", nose="drawn", brows=(34, 26, -6), smirk=0.0022, blush=0.1),
+    "thessaly": dict(x=0.0385, y=0.0945, eyes="sleepy", mouth="still", nose="drawn", brows=(34, 26, -6), smirk=0.0022, blush=0.1, pleased=dict(bow=4)),
     "corvin": dict(x=0.0375, y=0.0945, eyes="storm", mouth="still", deep=dict(), nose="strong", brows=(0, 26, -4), smirk=0.0040, wide=1.45, blush=0.0, lines="worn"),
     "mirelle": dict(x=0.0398, y=0.0938, eyes="gracious", mouth="soft", deep=dict(), pleased=dict(deep=dict(lid=-6, tilt=-8, rise=38, pupil=1.15, glint=1.5), brows=(6, 34, 28)), smile=0.0038, wide=1.22, nose="drawn", brows=(10, 14, 10), blush=0.24),
     "maren": dict(x=0.0400, y=0.0935, eyes="caring", mouth="soft", deep=dict(), smile=0.0034, wide=1.36, nose="drawn", brows=(-6, 14, 10), blush=0.30),
@@ -1094,7 +1094,7 @@ def paint(look, shut=False, mood=None, close=False, apart=False):
         c.lay(c.shape(stroke([(0.0560, 0.1300), (0.0495, 0.1170), (0.0470, 0.1085)], [0.0008, 0.0042, 0.0018])), (222, 222, 222), SKIN)
         c.lay(c.shape(stroke([(0.0578, 0.1290), (0.0512, 0.1165), (0.0484, 0.1080)], [0.0002, 0.0018, 0.0002])), (92, 92, 92), SKIN)
         c.lay(c.shape(stroke([(0.0475, 0.0745), (0.0448, 0.0690), (0.0436, 0.0600)], [0.0003, 0.0025, 0.0002])), (92, 92, 92), SKIN)
-    c.bow = 0 if look in PLANE else BOW.get(f["mouth"], 0)
+    c.bow = 0 if look in PLANE else f.get("bow", BOW.get(f["mouth"], 0))
     lips(c, f)
     c.bow = 0
     return c
@@ -1165,7 +1165,14 @@ def lips(c, f):
         if teeth < 1:
             c.lay(ImageChops.multiply(inside, c.shape(disc(0.0004, low[0][1] - 0.0002, 0.0052, 0.0022))), "#c9686a")
         white = np.array(top) - [0, 0.0009]
-        if teeth:
+        if f["mouth"] == "glad":
+            # In a smile only the middle of the row shows: its edge is nearly level and ends well before the corners, and the lip
+            # shades it. A strip along the whole lip hung over the dark like a crescent.
+            edge = spline([(-0.0104, 0.0394), (-0.0084, 0.0374), (-0.0040, 0.0367), (0.0044, 0.0367), (0.0089, 0.0374), (0.0109, 0.0394)], 40)
+            row = ImageChops.multiply(inside, c.shape(edge))
+            c.lay(row, "#e9dcd6")
+            c.lay(ImageChops.multiply(row, c.shape(np.vstack([spline(np.array(top) + [0, 0.001], 30), spline(np.array(top) - [0, 0.0013], 30)[::-1]]))), "#c0a09e")
+        elif teeth:
             c.lay(ImageChops.multiply(inside, c.shape(np.vstack([spline(np.array(top) + [0, 0.001], 30), spline(white - [0, 0.0052 * teeth], 30)[::-1]]))), "#f4ecea")
         if teeth == 1:  # clenched: the two rows meet in a line
             c.lay(ImageChops.multiply(inside, c.shape(stroke(np.array(top) - [0, 0.0032], [0.0005, 0.0009, 0.0005]))), "#7d4a50")
@@ -1259,7 +1266,7 @@ def side_part(look, mood=None):
     part = Part(Atlas(264, 264))
     patch = part.atlas.patch(256, 256)
     f = {**FACES[look], **(MOODS[mood] if mood else {}), **FACES[look].get(mood, {})}
-    c = seen_from_side(f, 0 if look in PLANE else BOW.get(f["mouth"], 0))
+    c = seen_from_side(f, 0 if look in PLANE else f.get("bow", BOW.get(f["mouth"], 0)))
     across, low, high = 0.018, 0.0270, 0.0975
     box = [round(v) for v in (*c.px([(-across, high)])[0], *c.px([(across, low)])[0])]
     patch.rgb, patch.mask, patch.alpha = (i.crop(box).resize((256, 256), Image.Resampling.BOX) for i in (c.rgb, c.mask, c.alpha))
