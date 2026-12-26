@@ -168,3 +168,40 @@ def sewn(p, corners, colour, thread, long=16, n=6):
         far = np.hypot(*((b - a) * [p.w, p.h]))
         stitches(p, [a + (b - a) * 0.06, (a + b) / 2, b - (b - a) * 0.06], max(3, round(n * far / 130)), long, thread, 5)
     return p
+
+
+def seam(p, line, thread, gap=11, step=30, width=6):
+    """Where two pieces of cloth meet: a groove, and a row of stitches beside it that holds the edge down."""
+    q = spline(np.asarray(line, float) * [p.w, p.h], 60)
+    d = unit(np.gradient(q, axis=0))
+    side = np.stack([-d[:, 1], d[:, 0]], 1) * gap
+    size = np.array([p.w, p.h])
+    pen(p, [q[::6] / size], width, (0.52, 0.46, 0.48))
+    raised(p, [q[::6] / size], -2.0, width + 1, 1.5)
+    raised(p, [(q + side * 0.55)[::6] / size], 1.3, gap, 2.5)
+    far = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(q, axis=0).T))])
+    for k in np.arange(step * 0.5, far[-1] - step * 0.5, step):
+        a, b = (np.array([np.interp(x, far, (q + side)[:, i]) for i in (0, 1)]) for x in (k - step * 0.24, k + step * 0.24))
+        p.poly(taper(p, [a / size, (a + b) / 2 / size, b / size], width * 0.8, (0.6, 0.6)), thread)
+    return p
+
+
+def muddy(p, v, seed=0, tint=(0.74, 0.76, 0.80)):
+    """Dirt from the floor, up to an uneven line at `v` or so."""
+    u, vv = p.grid()
+    x = u * math.tau
+    line = v + 0.030 * np.sin(x * 4 + seed) + 0.020 * np.sin(x * 9 + seed * 2.3) + 0.010 * np.sin(x * 23 + seed)
+    m = np.clip((vv - line) * p.h / 2, 0, 1)[..., None]
+    from PIL import Image
+
+    rgb = np.asarray(p.rgb, np.float32) * (1 - m + m * np.array(tint, np.float32))
+    p.rgb = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8))
+    p._draw()
+    return p
+
+
+def quad(u, v, wide, high, turn=0.0):
+    """The corners of a patch round (u, v), none of its sides straight to the others."""
+    c = np.array([(-1, -0.9), (0.94, -1), (1, 0.92), (-0.92, 1)]) * [wide / 2, high / 2]
+    k, s = math.cos(turn), math.sin(turn)
+    return [(u + x * k - y * s, v + x * s + y * k) for x, y in c]

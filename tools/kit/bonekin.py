@@ -12,8 +12,8 @@ import math
 import numpy as np
 
 from boneclothes import closed, cloth, mantle, middle_of, quiver, robe, sleeves, swinging, torn_hem, veil
-from bones import CLOTH, D, ELBOW, HEAD, IRON, LEATHER, LINEN, MAIN, OWN, RUST, SEAM, SOOT, STRAP, TRIM, VOID, WRIST, BRIGHT, Wear, _h, belt, jaw, on_arm, on_leg, rags, rusty, trunk, whole, wound
-from drawn import hung, pen, tone, wedge
+from bones import CLOTH, D, ELBOW, HEAD, IRON, LEATHER, LINEN, MAIN, OWN, RUST, SEAM, SOOT, STRAP, THREAD, TRIM, VOID, WRIST, BRIGHT, Wear, _h, belt, jaw, on_arm, on_leg, rags, rusty, trunk, whole, wound
+from drawn import hung, muddy, pen, quad, seam, sewn, stitches, tone, wedge
 from mesh import curve, smooth, unit
 from outfits import weave
 from felt import felt, feather
@@ -176,6 +176,10 @@ def half_cape(w):
     q = full[:18, 40::2] if full[0, -1, 0] > 0 else full[:18, :65:2]
     q = torn_hem(q, 61, 0.24, 6, 4)
     p = cloth(w, q, (760, 520), MAIN, 62, 8)
+    muddy(p, 0.82, 7)
+    seam(p, [(0.50, 0.04), (0.505, 0.5), (0.50, 0.96)], THREAD)
+    sewn(p, quad(0.24, 0.36, 0.15, 0.20, 0.1), "#54483a", THREAD, 15)
+    stitches(p, [(0.72, 0.18), (0.75, 0.32), (0.72, 0.46)], 6, 30, THREAD, 6)
     for u, v, r in ((0.30, 0.62, 0.024), (0.68, 0.52, 0.016)):
         p.dot(u, v, r, (0, 66), squash=1.5)
     near = swinging(w, "halfcape", q, "chest", (4, 8, 12, 17), 3, stiff=1.6, gravity=0.8, drag=0.5, radius=0.05)
@@ -216,6 +220,9 @@ def straggler():
 def shoulder_cape(w):
     q = torn_hem(closed(hung("boneclothes-mantle", (22, 97))[:, ::2]), 71, 0.07, 5, 3, ring=True)
     p = cloth(w, q, (900, 340), MAIN, 72, 6, 0.12)
+    seam(p, [(0.0, 0.74), (0.25, 0.75), (0.5, 0.73), (0.75, 0.75), (1, 0.74)], THREAD)
+    sewn(p, quad(0.13, 0.45, 0.10, 0.28, -0.08), "#4b4438", THREAD, 15)
+    stitches(p, [(0.90, 0.25), (0.91, 0.42), (0.90, 0.58)], 6, 26, THREAD, 6)
 
     def near(p_):
         k = 0.16 * smooth(0.18, 0.28, np.abs(p_[:, 0])) * smooth(1.51, 1.36, p_[:, 1])

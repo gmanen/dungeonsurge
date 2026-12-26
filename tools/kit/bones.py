@@ -9,7 +9,7 @@ import math
 
 import numpy as np
 
-from drawn import folds, pen, tone, under, wedge
+from drawn import folds, muddy, pen, quad, seam, sewn, stitches, tone, under, wedge
 from goblin import INK, SHADE, Wear, claw, wound
 from mesh import Atlas, Part, curve, smooth, unit
 from outfits import LEATHERS, METALS, weave
@@ -430,6 +430,9 @@ def on_hem(p):
     return {"hips": 1 - k, "leftUpperLeg": k * s, "rightUpperLeg": k * (1 - s)}
 
 
+THREAD = "#9a8a68"
+
+
 def rags(w, ink, strips, y=0.985, seed=1, flare=0.075):
     """Strips of what was a tunic: `(angle, width in degrees, length)` each; the legs show between them."""
     rng = np.random.default_rng(seed)
@@ -447,6 +450,17 @@ def rags(w, ink, strips, y=0.985, seed=1, flare=0.075):
         weave(p, seed + k, 0.010)
         tone(p, [wedge(0.28, 0.05, 0.22, 1, 0.16), wedge(0.74, 0.25, 0.80, 1, 0.13), under(0.10, 0.02, 1)], CLOTH)
         pen(p, [[(0.27, 0.08), (0.24, 0.5), (0.20, 0.92)], [(0.74, 0.28), (0.79, 0.6), (0.80, 0.95)]], 6, SEAM)
+        # It was woven with a stripe, hemmed once, and has rotted from below since.
+        for v in (0.30, 0.345):
+            tone(p, [[(0, v), (0.5, v + 0.012), (1, v), (1, v + 0.020), (0.5, v + 0.032), (0, v + 0.020)]], (0.78, 0.74, 0.76))
+        seam(p, [(0.07, 0.06), (0.075, 0.5), (0.07, 0.97)], THREAD, 9, 26, 5)
+        if k % 3 == 0:
+            sewn(p, quad(0.56, 0.62, 0.34, 0.17, 0.12), "#54483a", THREAD, 13)
+        if k % 3 == 2:
+            stitches(p, [(0.50, 0.42), (0.55, 0.52), (0.50, 0.63)], 5, 26, THREAD, 5)
+        muddy(p, 0.80, seed + k, (0.70, 0.70, 0.74))
+        rows_ = [(0.86 + 0.012 * j, u0) for j, u0 in enumerate((0.16, 0.34, 0.47, 0.63, 0.81))]
+        pen(p, [[(u0, v), (u0 + 0.015, v + 0.06), (u0 + 0.005, 1)] for v, u0 in rows_], 5, (0.45, 0.42, 0.44))
         if k % 3 == 1:  # a hole
             p.poly([(0.46, 0.60), (0.56, 0.57), (0.60, 0.70), (0.50, 0.74)], (ink[0], 60))
         w.part.sheet(q, 0.008, p, on_hem, away=np.stack([t[:, 0] * 0, q[:, 0, 1], t[:, 0] * 0], 1), lining_patch=dark)
