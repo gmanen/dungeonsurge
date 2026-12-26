@@ -101,6 +101,7 @@ one unit of distance from middle to middle.
 | `engine.ts`                | Starting a fight, one tick, walking and pushing, waves, the end.                                                                  |
 | `leader.ts`                | The player's character: the chain of blows, skills, presses kept a moment (`buffer`), the dodge.                                  |
 | `minds.ts`                 | Companions: a few times a second each scores everything it could do and does what scores best.                                    |
+| `leash.ts`                 | How many walking steps companions are from the player's character, and what would take them past the leash.                       |
 | `monsters.ts`              | Whom monsters go for, and their turns to strike.                                                                                  |
 | `combos.ts`                | Companions answering what the player lays, and opening an enemy for the player.                                                   |
 | `moves.ts`                 | Starting a move, giving it up, landing it.                                                                                        |

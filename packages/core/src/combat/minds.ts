@@ -9,7 +9,7 @@
  */
 import type { Companion, CompanionLine, Content, Move } from "@dungeonsurge/content";
 import { add, angleTo, distance, fromAngle, scale, towards, type Vec } from "../space.ts";
-import { standable, wallBetween } from "./arena.ts";
+import { heading, standable, wallBetween } from "./arena.ts";
 import {
   bodyOf,
   characters,
@@ -28,6 +28,7 @@ import {
   type Danger,
   type View,
 } from "./context.ts";
+import { goesTooFar, rushesTooFar, stepsFromPlayer } from "./leash.ts";
 import { bestSpot, startMove, stopMove } from "./moves.ts";
 import { behindShield, reachOf } from "./reach.ts";
 import { linesOf, maySay, say } from "./talk.ts";
@@ -75,12 +76,20 @@ export function playCompanion(ctx: Ctx, unit: Unit): Vec | null {
 
   if (followOrder(ctx, unit)) return null;
   if (!plan) return null;
-  if (plan.kind === "follow") return bodyOf(s, plan.on).pos;
+  const { leash } = content.combat.minds;
+  // Too far from the player to strike at anybody on the way back.
+  if (plan.kind === "follow" && stepsFromPlayer(ctx, body.pos) > leash)
+    return bodyOf(s, plan.on).pos;
   if (act(ctx, unit, rules, plan)) return null;
   const to = whereTo(ctx, unit, rules, plan);
   if (!to || plan.kind === "shelter") return to;
-  // Out of a big blow's way: not back into it before it has landed.
+  if (plan.kind !== "follow" && stepsFromPlayer(ctx, body.pos) >= leash) {
+    // At the end of the leash: no farther, whichever way round the walls it goes.
+    const way = heading(s.arena, body.pos, to, content.combat.bodyRadius);
+    if (goesTooFar(ctx, body.pos, add(body.pos, scale(way, 0.5)))) return null;
+  }
   const next = towards(body.pos, to, 0.3);
+  // Out of a big blow's way: not back into it before it has landed.
   const into = coming.some((d) => !wayOut(ctx, body.pos, d) && wayOut(ctx, next, d));
   return into ? null : to;
 }
@@ -113,7 +122,7 @@ function think(ctx: Ctx, unit: Unit, rules: Companion, coming: Danger[]): void {
   // In a long spell, only a big blow is worth thinking about.
   if (!longCast(content, s, unit.id)) {
     choices.push(
-      ...keepUp(ctx, unit),
+      ...keepUp(ctx, unit, rules),
       ...coverCaster(ctx, unit, rules),
       ...helpSomebody(ctx, unit, rules),
       ...castLong(ctx, unit, coming),
@@ -147,17 +156,32 @@ function think(ctx: Ctx, unit: Unit, rules: Companion, coming: Danger[]): void {
     say(ctx, unit, line, linesOf(ctx, unit, line, about));
 }
 
-/** The player's character has gone far: whatever happens here, go after them. */
-function keepUp(ctx: Ctx, unit: Unit): Choice[] {
+/**
+ * The player's character is far away: whatever happens here, go to them. With
+ * nothing better to do, stay near them.
+ */
+function keepUp(ctx: Ctx, unit: Unit, rules: Companion): Choice[] {
   const { s, content } = ctx;
   const player = leader(s);
   if (!player || player.downed) return [];
   const body = bodyOf(s, unit.id);
   const { leash } = content.combat.minds;
   const enough = body.plan?.kind === "follow" ? leash / 2 : leash;
-  return distance(body.pos, bodyOf(s, player.id).pos) > enough
-    ? [{ plan: { kind: "follow", on: player.id }, score: 3 }]
-    : [];
+  const plan: Plan = { kind: "follow", on: player.id };
+  if (stepsFromPlayer(ctx, body.pos) > enough) return [{ plan, score: 3 }];
+  return monsters(s).some((foe) => mayTakeOn(ctx, unit, rules, foe)) ? [] : [{ plan, score: 0 }];
+}
+
+/**
+ * Whether an enemy is near enough to the player's character to go for: where
+ * one would stand to strike it is within `takeOn` steps of them. The enemy
+ * already fought is only let go once that is beyond the `leash`.
+ */
+function mayTakeOn(ctx: Ctx, unit: Unit, rules: Companion, foe: Unit): boolean {
+  const { s, content } = ctx;
+  const { leash, takeOn } = content.combat.minds;
+  const held = bodyOf(s, unit.id).plan?.foe === foe.id;
+  return stepsFromPlayer(ctx, bodyOf(s, foe.id).pos) - rules.distance <= (held ? leash : takeOn);
 }
 
 /** A big blow is about to land here: get out, or behind a shield when that is nearer. */
@@ -385,7 +409,8 @@ function fightSomebody(ctx: Ctx, unit: Unit, rules: Companion): Choice[] {
   const player = leader(s);
   const body = bodyOf(s, unit.id);
   const foes = monsters(s);
-  return foes.map((foe): Choice => {
+  const near = foes.filter((foe) => mayTakeOn(ctx, unit, rules, foe));
+  return near.map((foe): Choice => {
     const { pos } = bodyOf(s, foe.id);
     const company = foes.filter((f) => distance(bodyOf(s, f.id).pos, pos) < 2.5).length - 1;
     const far = player ? distance(bodyOf(s, player.id).pos, pos) : 0;
@@ -426,7 +451,11 @@ function supportSomebody(ctx: Ctx, unit: Unit, rules: Companion): Choice[] {
     if (ally.id === unit.id) return [];
     const { pos } = bodyOf(s, ally.id);
     const after = hunters(s, ally.id);
-    const foe = nearest(ctx, pos, after);
+    const foe = nearest(
+      ctx,
+      pos,
+      after.filter((m) => mayTakeOn(ctx, unit, rules, m)),
+    );
     if (!foe) return [];
     const others = characters(s).filter((c) => {
       const p = bodyOf(s, c.id).plan;
@@ -473,6 +502,7 @@ function followOrder(ctx: Ctx, unit: Unit): boolean {
   const move = moveOf(content, unit, order.move);
   const { pos } = bodyOf(s, target.id);
   if (distance(body.pos, pos) > reachOf(move) || wallBetween(s.arena, body.pos, pos)) return false;
+  if (rushesTooFar(ctx, body.pos, pos, move)) return false;
   startMove(ctx, unit, move.id, { target });
   body.nextAt = s.time + move.windup + move.recover + 0.4;
   if (order.kind === "answer") body.order = null;
@@ -556,13 +586,21 @@ function strikeable(
   const { pos } = bodyOf(s, unit.id);
   const near = monsters(s).filter((m) => {
     const p = bodyOf(s, m.id).pos;
-    return fits(m) && distance(pos, p) <= reachOf(move) && !wallBetween(s.arena, pos, p);
+    return (
+      fits(m) &&
+      distance(pos, p) <= reachOf(move) &&
+      !wallBetween(s.arena, pos, p) &&
+      !rushesTooFar(ctx, pos, p, move)
+    );
   });
   return near.find((m) => m.id === plan.foe) ?? nearest(ctx, pos, near);
 }
 
 const walkTo = (from: Vec, to: Vec | undefined, near: number): Vec | null =>
   to && distance(from, to) > near ? to : null;
+
+/** How near the player's character a companion with nothing to do waits. */
+const NEAR_PLAYER = 2.5;
 
 function whereTo(ctx: Ctx, unit: Unit, rules: Companion, plan: Plan): Vec | null {
   const { s } = ctx;
@@ -571,6 +609,7 @@ function whereTo(ctx: Ctx, unit: Unit, rules: Companion, plan: Plan): Vec | null
   const goal = body.order && s.units[body.order.target];
   if (goal && !goal.downed && isFront(rules)) return bodyOf(s, goal.id).pos;
   if (plan.kind === "shelter" || plan.kind === "cover") return walkTo(body.pos, plan.spot, 0.25);
+  if (plan.kind === "follow") return walkTo(body.pos, bodyOf(s, plan.on).pos, NEAR_PLAYER);
   if (plan.kind === "help") return bodyOf(s, plan.on).pos;
   const foe = plan.foe ? s.units[plan.foe] : undefined;
   if (!foe || foe.downed) return null;

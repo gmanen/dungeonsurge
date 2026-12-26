@@ -45,6 +45,79 @@ describe("monsters take turns", () => {
   });
 });
 
+describe("companions stay with the player", () => {
+  const { leash, takeOn } = content.combat.minds;
+  /** An archer that backs away from Dorn, and a player who stays where they are. */
+  const chase = () => {
+    const sc = scene(
+      { brakk: [-6, 0], companions: { dorn: [-5, 0] }, monsters: [["skeleton-archer", [0, 0]]] },
+      { awake: true },
+    );
+    for (const u of Object.values(sc.state.units)) u.hp = u.maxHp = 9999;
+    return sc;
+  };
+  const away = (sc: ReturnType<typeof scene>, who: string) =>
+    gap(body(sc, who).pos, body(sc, "brakk").pos);
+
+  it("a companion lets an archer that keeps backing away go, and does not set off again and again", () => {
+    const sc = chase();
+    let farthest = 0;
+    for (let i = 0; i < 80; i++) {
+      play(sc, 0.1);
+      farthest = Math.max(farthest, away(sc, "dorn"));
+    }
+    expect(farthest).toBeGreaterThan(takeOn);
+    expect(farthest).toBeLessThan(leash + 1);
+    for (let i = 0; i < 100; i++) {
+      play(sc, 0.1);
+      expect(away(sc, "dorn")).toBeLessThan(3);
+    }
+  });
+
+  it("when the player moves up, the companion goes for the archer again", () => {
+    const sc = chase();
+    play(sc, 10);
+    expect(body(sc, "dorn").plan?.kind).toBe("follow");
+    play(sc, 1.2, { move: { x: 1, y: 0 } });
+    expect(body(sc, "dorn").plan).toMatchObject({ kind: "fight", foe: "m1" });
+  });
+
+  it("the way round a wall counts, not the distance through it", () => {
+    const wall = Array.from({ length: 24 }, (_, i) => i - 12).flatMap((r) =>
+      [2, 3].map((x): [number, number] => [x - Math.ceil(r / 2), r]),
+    );
+    const at = {
+      brakk: [0, 0] as [number, number],
+      companions: { dorn: [0, 1] as [number, number] },
+      monsters: [["goblin-shieldbearer", [5, 0]]] as Array<[string, [number, number]]>,
+    };
+    const open = scene(at);
+    play(open, 1);
+    expect(body(open, "dorn").plan?.kind).toBe("fight");
+    const walled = scene(at, { blocked: wall });
+    play(walled, 1);
+    expect(body(walled, "dorn").plan?.kind).toBe("follow");
+  });
+
+  it("a companion does not rush past the leash", () => {
+    // Dorn rushes in when the player leaves an enemy Weak.
+    const rushes = (dorn: number) => {
+      const sc = scene({
+        brakk: [-8, 0],
+        companions: { dorn: [dorn, 0] },
+        monsters: [["goblin-shieldbearer", [dorn + 3, 0]]],
+      });
+      Object.assign(body(sc, "dorn"), {
+        ready: {},
+        order: { kind: "answer", move: "exploit-weakness", target: "m1", from: 0, until: 2 },
+      });
+      return of(play(sc, 0.3), "moveStarted").some((e) => e.move === "exploit-weakness");
+    };
+    expect(rushes(-6)).toBe(true);
+    expect(rushes(-1)).toBe(false);
+  });
+});
+
 describe("companions weigh the situation", () => {
   it("a mage in a long spell gets a guard between them and the enemy", () => {
     const sc = scene({

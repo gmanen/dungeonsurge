@@ -36,8 +36,14 @@ export const MindsSchema = z.strictObject({
   outnumbered: PositiveInt,
   /** Below this share of its health a companion calls out, once until it has recovered. */
   hurtBelow: z.number().min(0).max(1),
-  /** The player's character this far away: companions leave what they do and follow. */
+  /**
+   * Walking steps from the player's character. Farther than `leash`, companions
+   * leave what they do and come back. They only take on enemies they can strike
+   * from within `takeOn`, which is less, so that they do not turn round and
+   * round at the end of the leash.
+   */
   leash: Distance,
+  takeOn: Distance,
 });
 
 export const CombatSchema = z.strictObject({

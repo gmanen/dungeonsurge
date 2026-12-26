@@ -32,7 +32,9 @@ Every number is in the data (`combat.json`, `skills.json`, `statuses.json`, `ter
 - heal;
 - begin a long spell when it would catch enough enemies and nobody is on the caster;
 - when a big blow is coming: get out of its reach, get behind a shield if that is nearer, or hold the shield if others would have trouble getting out;
-- drop everything and follow when the player's character has gone far away.
+- drop everything and come back when the player's character is far away.
+
+**Companions stay with the player** (Guillaume, 26 Dec 2026). Monsters that strike from afar still back away from whoever comes close, but no companion pursues them for long. Distances are walking steps from the player's character, round the walls. A companion takes on an enemy it can strike from within 6 steps (`takeOn`), lets it go once that would take it more than 8 away (`leash`, both in `combat.json`), and then waits near the player, striking whatever comes in reach. It takes that enemy on again when the enemy comes back or the player moves up. Rushes keep to the same limit; only getting out of a big blow's way may lead a few steps past it.
 
 Each companion gives these its own weights, says what it takes on, and sees what the others are about. Nothing knows about "moments": they are only counted, in simulation. Companions fight with every skill they have learned (D30); when each one is used is in 6.2.
 

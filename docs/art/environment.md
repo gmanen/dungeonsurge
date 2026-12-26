@@ -485,6 +485,12 @@ It is a fixed plan, not a generated one.
 - **What stands before a house blocks walking** by `YARDS` in `town/walk.ts`: round things in the house's own
   measures, as in `town.py`. Move a table there, and move it here too.
 
+**What its people hold in memory** counts as much as what they cost to draw: a phone has little, and there are seventy of
+them, each dyed differently. A person's painted sheets take some 25 MB, and as much again on the graphics chip. So townspeople
+have `passing` in their look (`kit.ts`), which halves the sheets: a quarter of the memory, and no difference even close by. The
+party stays whole. Whatever unpacks a picture closes it when done (`putDown` in `joined.ts`), for the browser lets it lie.
+Measured in all of Chrome, after four minutes with everybody there: 17.5 GB before both, 3.9 GB after.
+
 ### Its guilds, streets and cliff
 
 - **The middle is the dungeon's door**, in a temple cut into a cliff (`entrance.model`: `cliff`). The city lies

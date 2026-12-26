@@ -45,7 +45,8 @@
     "secondFront": 3.5,
     "outnumbered": 2,
     "hurtBelow": 0.35,
-    "leash": 8
+    "leash": 8,
+    "takeOn": 6
   },
   "styles": [
     {
