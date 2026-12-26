@@ -559,6 +559,24 @@ EYES["silent"] = {
     "ticks": [(0.09, (28, -16), 11)],
     "shut": ([(-256, -14), (-122, -62), (42, -74), (194, -48), (294, 4)], [6, 22, 32, 28, 4]),
 }
+# A man who has never waited to be asked: long and low, the upper lid one straight stroke with a corner in it, the iris cut off
+# above and below, a thick brow right on top of it. Leaf green that turns to moss gold.
+EYES["dauntless"] = {
+    "deep": True,
+    "neat": True,
+    "size": 0.0250,
+    "tall": 1.06,
+    "lid": [(-256, -34), (-204, 32), (-112, 74), (6, 98), (128, 108), (222, 92), (278, 40)],
+    "foot": [(268, -8), (232, -50), (166, -88), (66, -108), (-54, -106), (-146, -84), (-216, -54)],
+    "heavy": 58,
+    "iris": (2, 8, 144, 158),
+    "second": "#a9bf4c",
+    "ramp": [(0, "#16301c"), (0.22, "#22491f"), (0.42, "#3f7a2c"), (0.60, "#6fa53a"), (0.80, "#a9c653"), (1, "#dfe694")],
+    "fold": ([(-120, 120), (-20, 138), (100, 146), (236, 128)], [1, 6, 7, 1]),
+    "brow": ([(-292, 156), (-130, 188), (110, 240), (350, 196)], [48, 92, 72, 5]),
+    "points": [(1.0, (34, -14), 34)],
+    "shut": ([(-262, -30), (-124, -62), (44, -68), (198, -38), (300, 14)], [5, 20, 28, 24, 4]),
+}
 # What a face can show besides its everyday look. `lid`: how far the upper lid comes down, `rise` the lower one up;
 # `brows` as in FACES; `squeeze`: which eye is pressed shut, 1 her left, -1 her right, 2 both.
 MOODS = {
@@ -590,7 +608,7 @@ FACES = {
     "odo": dict(x=0.0384, y=0.0940, eyes="patient", mouth="calm", deep=dict(rise=16), smile=0.0022, wide=1.5, nose="strong", brows=(-14, 14, 18), blush=0.0, lines="worn"),
     "finch": dict(x=0.0386, y=0.0945, eyes="roguish", mouth="soft", deep=dict(rise=10), nose="strong", brows=(0, 26, 6), smile=0.0004, smirk=0.0034, wide=1.3, blush=0.08, pleased=CLOSED),
     "dorn": dict(x=0.0376, y=0.0942, eyes="weary", mouth="still", deep=dict(), pleased=dict(deep=dict(lid=12, tilt=-14, rise=100, pupil=1.1, glint=1.4)), nose="strong", brows=(24, 2, -4), smirk=0.0, wide=1.0, blush=0.0, lines="worn"),
-    "brakk": dict(x=0.0362, y=0.0942, eyes="fierce", mouth="soft", deep=dict(), smile=0.0012, wide=1.25, nose="strong", brows=(40, -8, -8), blush=0.0),
+    "brakk": dict(x=0.0384, y=0.0935, eyes="dauntless", mouth="still", deep=dict(), pleased=dict(blush=0.0), smirk=0.0024, wide=1.5, nose="strong", brows=(26, 0, -8), blush=0.0),
     "hale": dict(x=0.0380, y=0.0945, eyes="steady", mouth="still", nose="drawn", brows=(72, -18, -24), smirk=-0.0006, wide=1.45, blush=0.0, lines="worn", hard=True, scar=True),
     "rhosyn": dict(x=0.0388, y=0.0925, eyes="keen", mouth="still", deep=dict(), pleased=dict(mouth="soft", smile=0.0038, wide=1.25, deep=dict(lid=10, rise=64, pupil=1.12, glint=1.4)), nose="drawn", brows=(40, 0, -6), smirk=0.0016, wide=1.25, blush=0.0),
     "thessaly": dict(x=0.0385, y=0.0945, eyes="sleepy", mouth="still", nose="drawn", brows=(34, 26, -6), smirk=0.0022, blush=0.1),
@@ -631,7 +649,7 @@ for _how, _who in HURT.items():
         FACES[_name]["hurt"] = {**_HOW[_how], **FACES[_name].get("hurt", {})}
 # Whose heads are made of clean planes (`planes.py`): the mouth lies on a flat place. On the others it bends round the face, and a level
 # line looks as if its ends hung down, so its paint is bent the other way: by so much for a closed mouth, and for an open one.
-PLANE = ("quill", "rhosyn", "maren", "mirelle")
+PLANE = ("quill", "rhosyn", "maren", "mirelle", "brakk")
 BOW = {"soft": 9, "glad": 11.5, "smile": 11.5, "say": 12, "ah": 14}
 RARE = ("surprised", "worried")  # only faces whose eyes are drawn in depth show these
 
