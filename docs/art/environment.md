@@ -653,6 +653,26 @@ The same things, at the same places (`town/use.ts`): nothing is written twice.
 > lamp, away from one, close up and in the game. Compare it with the chest, the leaning
 > bookcase and the chief's seat; it should look made by the same hand. Then run the tests.
 
+## Somebody who died, and what they left
+
+The end of the first run is told by a few quiet things (`tools/props/fallen.py`, `models/fallen.ts`):
+
+- **Cloth over a body.** Do not draw the folds. Shape a simple body out of eggs, lay a
+  flat sheet over it and let Blender drop it (`drape`). Then darken what lies between
+  the folds and lighten their backs. Cut the sheet long enough that nothing shows at
+  either end.
+- **Respect.** No face, no hands, no blood. A clasp, a candle, and a calm place in the room.
+- **Guild cards** have the colours of the card in `guild.css`: blue head, gold star, cream
+  paper, a picture. Lines stand for the writing; nobody is named on them. Those who have
+  hung longest are the most worn.
+- **What a hammer did to the floor** is drawn in small pieces near the blow and large ones
+  further off, never in rings and spokes. It stays under 0.026 so that the warnings on the
+  floor lie over it.
+- **Flat things and frames** get no dark patch under them: name them in the list in
+  `dungeon.ts` beside `rug` and `papers`.
+
+The hammer (`floor-maul`) and the sword (`kept-sword`) are held things, in `models/kept.ts`.
+
 ## A prompt for a new room
 
 > Set out a `<room>` for Dungeon Surge. Read `docs/art/style-guide.md` and "Setting
