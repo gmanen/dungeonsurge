@@ -3,7 +3,15 @@
  * hundreds of pieces again in every frame, and ask of each whether it is in view. Here their places
  * are kept, and what is far from the view is left out before three.js looks at it.
  */
-import { Group, InstancedMesh, Mesh, type Object3D, type OrthographicCamera, Sphere } from "three";
+import {
+  BatchedMesh,
+  Group,
+  InstancedMesh,
+  Mesh,
+  type Object3D,
+  type OrthographicCamera,
+  Sphere,
+} from "three";
 
 /** The surroundings of a lamp that throws shadows: what stands there is needed though nobody sees it. */
 export interface Round {
@@ -38,7 +46,7 @@ export class Standing extends Group {
     const ball = new Sphere();
     this.traverse((o) => {
       // What is never culled may be anywhere.
-      if (!(o instanceof Mesh) || !o.frustumCulled) return;
+      if (!(o instanceof Mesh) || !o.frustumCulled || o instanceof BatchedMesh) return;
       if (o instanceof InstancedMesh) {
         if (!o.boundingSphere) o.computeBoundingSphere();
         ball.copy(o.boundingSphere!);
