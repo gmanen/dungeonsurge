@@ -89,13 +89,14 @@ class Locks(hair.Hair):
 
     # --- shapes
 
-    def lock(self, path, width, picture, s=1, front=False, belly=0.45, root=0.7, bulge=1.1, tip=1.0, thick=0.8, rows=15, cols=7, weights="head"):
-        """One lock: it curves along `path`, tapers to a point and lies over its neighbours. `width`: half of it. `front`: the first of each place is not an angle but how far it is seen beside the middle."""
+    def lock(self, path, width, picture, s=1, front=False, belly=0.45, root=0.7, bulge=1.1, tip=1.0, thick=0.8, rows=15, cols=7, weights="head", whorl=True):
+        """One lock: it curves along `path`, tapers to a point and lies over its neighbours. `width`: half of it. `front`: the first of each place is not an angle but how far it is seen beside the middle. `whorl`: it grows from the crown; else from where `path` begins, as under a braid or a band."""
         if hair.CLOSE:
             rows, cols = rows * 2, cols + 4
         path = [((angle(a) if front else a) * s, h, o) for a, h, o in path]
         # The hair swells right from the whorl: a dome, not a lid. Its root lies under the others.
-        path = [(path[0][0], path[0][1], -0.6), (path[0][0] * 0.72 + path[1][0] * 0.28, 39.6, 3.6), *[(a, h, o + 0.9 * (h > 33)) for a, h, o in path[1:]]]
+        if whorl:
+            path = [(path[0][0], path[0][1], -0.6), (path[0][0] * 0.72 + path[1][0] * 0.28, 39.6, 3.6), *[(a, h, o + 0.9 * (h > 33)) for a, h, o in path[1:]]]
         fine = spline(np.array(path, float), 200)
         t = np.linspace(0, 1, rows) ** 0.92
         t[-1] = 1
