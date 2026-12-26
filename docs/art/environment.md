@@ -454,6 +454,10 @@ It is a fixed plan, not a generated one.
   costs about as much to draw as a small house. What they hold throws a shadow only when it is large.
 - **Rock breaks, it does not roll**: a plane bends two or three times on its way up, each time by another amount, and the
   worn edge between two planes is wide here and almost sharp there. Even bevels all the way up look like clay.
+- **The wind is worked out on the graphics card** (`breeze.ts`): leaves stir by up to 5 cm, and cloth that hangs swings from
+  its upper edge by up to 7 cm for a cloth one unit long. Which cloth hangs is read from its shape, so a new banner or line of
+  washing moves without being named. Two slow waves cross the town: no two neighbours are in step. Smoke (`smoke.ts`) is
+  one drawing call for all chimneys; which ones smoke is `CHIMNEYS` in `town.ts`, only where a fire is at work. Both stand still for whoever asks their system for less motion.
 - **Leaves** (`leaves` in `town.py`) are round clumps grown into each other, each of one green, with drawn
   leaves lying on them. Loose flat leaves alone look like cut paper.
 - **Plaster, cloth and tiles show the brush** (`strokes` in `scene/daylight.ts`): a few broad marks. The
