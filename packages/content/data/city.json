@@ -4552,12 +4552,12 @@
       "turn": -24
     },
     {
-      "model": "house-broad",
+      "model": "house-broad-b",
       "at": [-109.03, -32.58],
       "turn": -18
     },
     {
-      "model": "house-steep",
+      "model": "house-steep-b",
       "at": [-117.31, -36.15],
       "turn": -26
     },
@@ -4582,7 +4582,7 @@
       "turn": -18
     },
     {
-      "model": "house-broad",
+      "model": "house-broad-b",
       "at": [-113.96, -57.66],
       "turn": -24
     },
@@ -4592,12 +4592,12 @@
       "turn": -20
     },
     {
-      "model": "house-tall",
+      "model": "house-tall-b",
       "at": [-96.57, -61.22],
       "turn": -16
     },
     {
-      "model": "house-low",
+      "model": "house-low-b",
       "at": [-106.09, -64.3],
       "turn": -24
     },
@@ -4622,7 +4622,7 @@
       "turn": 26
     },
     {
-      "model": "house-low",
+      "model": "house-low-b",
       "at": [100.8, -84.89],
       "turn": 20
     },
@@ -4632,17 +4632,17 @@
       "turn": 22
     },
     {
-      "model": "house-low",
+      "model": "house-low-b",
       "at": [67.82, -83.86],
       "turn": 22
     },
     {
-      "model": "house-steep",
+      "model": "house-steep-b",
       "at": [76.01, -90.48],
       "turn": 18
     },
     {
-      "model": "house-broad",
+      "model": "house-broad-b",
       "at": [82.24, -97.71],
       "turn": 24
     },
@@ -4652,7 +4652,7 @@
       "turn": 20
     },
     {
-      "model": "house-tall",
+      "model": "house-tall-b",
       "at": [64.84, -94.17],
       "turn": 16
     },
@@ -4677,7 +4677,7 @@
       "turn": -18
     },
     {
-      "model": "house-steep",
+      "model": "house-steep-b",
       "at": [-87.07, -86.52],
       "turn": -26
     },
@@ -4702,7 +4702,7 @@
       "turn": -18
     },
     {
-      "model": "house-broad",
+      "model": "house-broad-b",
       "at": [-74.11, -104.01],
       "turn": -24
     },
@@ -4712,12 +4712,12 @@
       "turn": -20
     },
     {
-      "model": "house-tall",
+      "model": "house-tall-b",
       "at": [-57.05, -99.09],
       "turn": -16
     },
     {
-      "model": "house-low",
+      "model": "house-low-b",
       "at": [-64.06, -106.24],
       "turn": -24
     },
@@ -4732,12 +4732,12 @@
       "turn": -24
     },
     {
-      "model": "house-broad",
+      "model": "house-broad-b",
       "at": [-26.3, -110.71],
       "turn": -18
     },
     {
-      "model": "house-steep",
+      "model": "house-steep-b",
       "at": [-27.35, -119.66],
       "turn": -26
     },
@@ -4747,7 +4747,7 @@
       "turn": -20
     },
     {
-      "model": "house-broad",
+      "model": "house-broad-b",
       "at": [-30.51, -137.89],
       "turn": -22
     },
@@ -4772,12 +4772,12 @@
       "turn": -20
     },
     {
-      "model": "house-tall",
+      "model": "house-tall-b",
       "at": [4.74, -114.24],
       "turn": -16
     },
     {
-      "model": "house-low",
+      "model": "house-low-b",
       "at": [2.64, -124.03],
       "turn": -24
     },
@@ -4802,7 +4802,7 @@
       "turn": 26
     },
     {
-      "model": "house-low",
+      "model": "house-low-b",
       "at": [49.8, -122.01],
       "turn": 20
     },
@@ -4812,22 +4812,22 @@
       "turn": 22
     },
     {
-      "model": "house-low",
+      "model": "house-low-b",
       "at": [21.08, -105.77],
       "turn": 22
     },
     {
-      "model": "house-steep",
+      "model": "house-steep-b",
       "at": [25.26, -115.44],
       "turn": 18
     },
     {
-      "model": "house-broad",
+      "model": "house-broad-b",
       "at": [27.41, -124.74],
       "turn": 24
     },
     {
-      "model": "house-tall",
+      "model": "house-tall-b",
       "at": [31.62, -133.88],
       "turn": 20
     },
@@ -4847,7 +4847,7 @@
       "turn": 18.46
     },
     {
-      "model": "house-tall",
+      "model": "house-tall-b",
       "at": [102.49, -21.77],
       "turn": 24
     },
@@ -4867,22 +4867,22 @@
       "turn": 20
     },
     {
-      "model": "house-broad",
+      "model": "house-broad-b",
       "at": [137.66, -31.54],
       "turn": 22
     },
     {
-      "model": "house-low",
+      "model": "house-low-b",
       "at": [99.02, -42.74],
       "turn": 22
     },
     {
-      "model": "house-steep",
+      "model": "house-steep-b",
       "at": [109.36, -44.79],
       "turn": 18
     },
     {
-      "model": "house-broad",
+      "model": "house-broad-b",
       "at": [118.23, -48.3],
       "turn": 24
     },
@@ -4892,7 +4892,7 @@
       "turn": 20
     },
     {
-      "model": "house-tall",
+      "model": "house-tall-b",
       "at": [101.18, -53.25],
       "turn": 16
     },
@@ -4907,7 +4907,7 @@
       "turn": 73.85
     },
     {
-      "model": "house-broad",
+      "model": "house-broad-b",
       "at": [109.11, -13.28],
       "turn": 14
     },
@@ -4917,7 +4917,7 @@
       "turn": -14
     },
     {
-      "model": "house-steep",
+      "model": "house-steep-b",
       "at": [118.13, -16.31],
       "turn": 20
     },
@@ -4927,12 +4927,12 @@
       "turn": -20
     },
     {
-      "model": "house-low",
+      "model": "house-low-b",
       "at": [127.95, -18.32],
       "turn": 12
     },
     {
-      "model": "house-low",
+      "model": "house-low-b",
       "at": [-126.06, -28.56],
       "turn": -12
     },
@@ -4942,7 +4942,7 @@
       "turn": 18
     },
     {
-      "model": "house-tall",
+      "model": "house-tall-b",
       "at": [-114.7, -16.23],
       "turn": -18
     },
@@ -4952,12 +4952,12 @@
       "turn": 15
     },
     {
-      "model": "house-broad",
+      "model": "house-broad-b",
       "at": [-124.37, -18.93],
       "turn": -15
     },
     {
-      "model": "house-steep",
+      "model": "house-steep-b",
       "at": [136.71, -20.44],
       "turn": 20
     },

@@ -14,13 +14,14 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from campus import basket  # noqa: E402
+from homes import HOMES  # noqa: E402
 from seen import seen  # noqa: E402
 from shapes import rope  # noqa: E402
 from town import PALE, THINGS, TIMBER, hewn, log, main, sheet  # noqa: E402
 
 FROM_TOWN = (
     "greens", "supplies", "potions", "cloth", "inn", "well", "cart", "bench", "planter", "tree", "laundry",
-    "house-broad", "house-steep", "house-low", "house-tall", "tower", "rampart",
+    "tower", "rampart",
 )
 LINEN = ["#fbf4e4", "#cfe0ea", "#f3dfae", "#a9c4a0", "#7fa6c4", "#fbf4e4"]
 
@@ -59,4 +60,4 @@ def washing(seed=90000):
 
 
 if __name__ == "__main__":
-    main({**{name: THINGS[name] for name in FROM_TOWN}, "washing": washing}, "streets", trim=lambda name, q: seen(name, q, apart=10))
+    main({**{name: THINGS[name] for name in FROM_TOWN}, **HOMES, "washing": washing}, "streets", trim=lambda name, q: seen(name, q, apart=10))
