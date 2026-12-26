@@ -168,7 +168,11 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     "Leave the dungeon",
   );
 
-  const panels = createRunPanels(content, (command) => send(command));
+  const panels = createRunPanels(
+    content,
+    (command) => send(command),
+    (member) => cards[member]?.copy() ?? null,
+  );
   // A collapse is left out of the map, like the rock it has become.
   const { map } = session.state;
   const collapse = content.biomes.find((b) => b.id === map.biome)?.layout.collapse.prop;
@@ -714,9 +718,10 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     renderNotice();
     const said = line && performance.now() < line.until && logPanel.hidden ? line.text : "";
     setText(lastLine, said);
-    state.party.forEach((m, i) =>
-      cards[i]?.face(renderer.stage, memberKey(i), JSON.stringify(m.build.equipment)),
-    );
+    state.party.forEach((m, i) => {
+      const look = JSON.stringify(m.build.equipment);
+      if (cards[i]?.face(renderer.stage, memberKey(i), look)) panels.faces();
+    });
   }
 
   const stopFrames = renderer.onFrame((deltaMs) => {

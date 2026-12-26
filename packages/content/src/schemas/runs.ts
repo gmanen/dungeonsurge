@@ -15,6 +15,7 @@ import {
   NonNegInt,
   PositiveInt,
   StoneSchema,
+  ThingSymbol,
 } from "./common.ts";
 
 /** A crafting material (D12, D13): found as loot or from disassembled gear. */
@@ -44,6 +45,8 @@ export const SupplySchema = z.strictObject({
   id: Id,
   name: z.string().min(1),
   description: z.string().min(1),
+  /** The small drawing that stands for it in the pack. */
+  symbol: ThingSymbol,
   use: SupplyUseSchema,
 });
 

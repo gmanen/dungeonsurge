@@ -58,3 +58,34 @@ export const LightSchema = z.strictObject({
   green: z.number().nonnegative(),
   blue: z.number().nonnegative(),
 });
+
+/** What an item or a supply looks like as a small drawing in the pack (`things.ts` of the client). */
+export const ThingSymbol = z.enum([
+  "sword",
+  "dagger",
+  "greatsword",
+  "mace",
+  "hammer",
+  "wand",
+  "staff",
+  "spear",
+  "bow",
+  "shield",
+  "tower-shield",
+  "orb",
+  "cap",
+  "helm",
+  "vest",
+  "mail",
+  "robe",
+  "plate",
+  "gloves",
+  "leggings",
+  "boots",
+  "amulet",
+  "ring",
+  "flask",
+  "bread",
+  "map",
+]);
+export type ThingSymbol = z.infer<typeof ThingSymbol>;

@@ -6,6 +6,7 @@
  */
 import {
   Color,
+  MathUtils,
   type IUniform,
   type MeshBasicMaterial,
   type MeshLambertMaterial,
@@ -55,6 +56,10 @@ export function daylight(light: TownLight, air: Town["air"], glow: GlowPicture):
     uGlowWide: { value: glow.wide },
   };
 }
+
+/** From 0 by day, when lamps are too weak to be seen, to 1: as `dsDusk` below. */
+export const duskOf = (light: TownLight): number =>
+  MathUtils.smoothstep(new Color(light.lamp).r * light.lampLight, 1, 1.5);
 
 const LAMPS = 6;
 

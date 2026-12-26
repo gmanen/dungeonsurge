@@ -488,9 +488,13 @@ It is a fixed plan, not a generated one.
 - **Rock is broad planes** (`crag` in `tools/props/city.py`): few corners, each worn to a narrow band that catches the
   light, planes that bend once halfway up, uneven steps where it broke back, a thin crack here and there. Its matter
   `crag` has strokes but no relief: a fine texture on something this large reads as blotches. Grass (`turf`) is a
-  cushion that rolls over the edge, with single blades hanging from it. The rock is cooler and darker than the temple.
+  cushion that rolls over the edge, with single blades hanging from it. Large masses stand beside small ones, or they look like columns; the rock is a little cooler than the temple.
+- **People take on the light of the pool they stand in** (`Pools` in `scene/cel.ts`): one look at the same picture a
+  figure, where it stands, so that it glides as they walk and costs nothing to speak of. The key light then comes from
+  the lamp, still as two flat tones with one edge. Away from lamps they have the evening's `figures.dusk` (`city.json`):
+  without it they look cut out. A place without such a picture, like the dungeon, does not change at all.
 - **The cliff** is one front (`cliff`) and two stretches of rock 28 wide (`cliff-a`, `cliff-b`), set side by side.
-  Its stone is painted much bluer and lighter than it should look: the gold of the sun takes that away.
+  The temple is painted much bluer and lighter than it should look: the gold of the sun takes that away.
 - **Before the cliff the camera looks up** (`LOOKS_UP` in `town/screen.ts`), or the temple would be cut off.
 - **Beyond the wall stand simpler houses** (`far-roofs-a`, `far-roofs-b`): the same slates and timbers, larger and fewer,
   11,000 triangles for a block of streets. As plain boxes they looked unfinished beside the houses at the gate.

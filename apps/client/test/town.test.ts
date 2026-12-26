@@ -2,11 +2,13 @@ import { readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { loadCity } from "@dungeonsurge/content";
 import { describe, expect, it } from "vitest";
+import { duskOf } from "../src/scene/daylight.ts";
 import { packedIn, readWorn } from "../src/scene/models/worn.ts";
 import { sceneToTown, shinesOf, townToScene } from "../src/scene/town.ts";
 import {
   Bone,
   BufferGeometry,
+  Color,
   Float32BufferAttribute,
   Group,
   Matrix4,
@@ -484,6 +486,14 @@ describe("the city in the evening", () => {
     );
   };
   const streets = models("streets");
+  it("its lamps light people in the evening, not by day", () => {
+    const { lights } = loadCity();
+    expect(duskOf(lights.afternoon!)).toBe(0);
+    expect(duskOf(lights.evening!)).toBe(1);
+    // Away from them people are darker and cooler.
+    const { r, b } = new Color(lights.evening!.figures.dusk);
+    expect(r).toBeLessThan(b);
+  });
   it("every stall has a lamp", () => {
     for (const { id } of loadCity().stalls) {
       const lamps = shinesOf(streets.get(id)!).filter(({ way }) => !way);

@@ -62,8 +62,9 @@ import { createDrips, createLife, driftDust } from "./life.ts";
 import { createBeam, createShaft, leanWith, paintLamps, reachOf } from "./lamplight.ts";
 import { createBackdrop, createMurk } from "./murk.ts";
 import type { Standing } from "./standing.ts";
+import { duskOf } from "./daylight.ts";
 import { buildTown, sunOf, type TownModels, type TownPlace } from "./town.ts";
-import { createGlow } from "./cel.ts";
+import { createGlow, createPools } from "./cel.ts";
 import { createFogField, type FogField } from "./shade.ts";
 import { createTones, setTones } from "./tones.ts";
 import { createSpells, type Spells } from "./spells.ts";
@@ -358,7 +359,8 @@ export function createStage(): Stage {
   const murk = createMurk();
   scene.add(createBackdrop(murk, tones));
   const glow = createGlow();
-  const fog = createFogField(shaft, murk, glow, tones);
+  const pools = createPools();
+  const fog = createFogField(shaft, murk, glow, tones, pools);
   const ink: FigureInk = { fog };
   let surfaces: PlaceMaterials | null = null;
   const particles = createParticles();
@@ -1064,10 +1066,17 @@ export function createStage(): Stage {
       ground = place.group;
       outside = true;
       sun = sunOf(light);
+      pools.uPools.value = place.glow.map;
+      pools.uPoolsWide.value = place.glow.wide;
+      pools.uPoolsLight.value.set(light.lamp);
+      pools.uPoolsStrong.value = duskOf(light);
+      pools.uDusk.value.set(lit.dusk);
       return {
         ...place,
         dispose() {
           place.dispose();
+          pools.uPools.value = null;
+          pools.uPoolsStrong.value = 0;
           outside = false;
           sun = null;
           set(...night, ...before);

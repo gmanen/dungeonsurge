@@ -545,13 +545,32 @@
 }
 
 .run-member {
-  padding: calc(8 * var(--u)) 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  align-items: center;
+  gap: calc(6 * var(--u)) calc(12 * var(--u));
+  padding: calc(12 * var(--u)) 0;
   border-top: 1px solid var(--line);
+}
+
+.run-member > .card-face {
+  width: calc(74 * var(--u));
+  height: calc(74 * var(--u));
+}
+
+.run-member.is-downed > .card-face {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+
+.member-body {
+  flex: 1;
 }
 
 .member-head b {
   font-family: var(--display);
-  font-size: calc(20 * var(--u));
+  font-size: calc(22 * var(--u));
   font-weight: 600;
 }
 
@@ -581,53 +600,122 @@
   line-height: calc(18 * var(--u));
 }
 
-.injuries,
-.member-gear {
-  margin: calc(4 * var(--u)) 0;
+.injuries {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--bad);
   font-size: calc(15 * var(--u));
 }
 
-.injuries li {
-  color: var(--bad);
-}
-
-.gear-line,
-.pack-item {
-  font-size: inherit;
+/* Things as small drawings, and what the one tapped says about itself. */
+.thing-tiles {
   display: flex;
+  flex-basis: 100%;
   flex-wrap: wrap;
-  align-items: center;
-  gap: calc(6 * var(--u));
-  padding: calc(2 * var(--u)) 0;
+  gap: calc(8 * var(--u));
 }
 
-.item-label {
-  flex: 1;
+.play .thing-tile {
+  padding: 0;
+  border: 0;
+  border-image: none;
+}
+
+.things .slot-face {
+  width: calc(60 * var(--u));
+  height: calc(60 * var(--u));
+}
+
+/* The rarity as a stroke of colour under the thing; the common has none. */
+.things .slot-face::after {
+  position: absolute;
+  right: 18%;
+  bottom: 9%;
+  left: 18%;
+  height: calc(4 * var(--u));
+  border-radius: 50%;
+  background: var(--rarity);
+  content: "";
+}
+
+.thing-tile:is(:hover, :focus-visible, [aria-expanded="true"]) .slot-face {
+  filter: brightness(1.35);
+}
+
+.thing-tile[aria-expanded="true"] .slot-face {
+  outline: calc(3 * var(--u)) solid var(--accent);
+  outline-offset: calc(-3 * var(--u));
+}
+
+.thing-count {
+  position: absolute;
+  right: calc(-2 * var(--u));
+  bottom: calc(-3 * var(--u));
+  min-width: calc(22 * var(--u));
+  background: var(--paper);
+  color: var(--ink);
+  font-size: calc(16 * var(--u));
+  line-height: 1.25;
+  text-align: center;
+}
+
+.run-pack .thing-tiles {
+  margin-top: calc(7 * var(--u));
+}
+
+.thing-about {
+  flex-basis: 100%;
+  box-sizing: border-box;
+  margin-top: calc(6 * var(--u));
+  padding: calc(8 * var(--u)) calc(12 * var(--u)) calc(10 * var(--u));
+  border-left: calc(3 * var(--u)) solid var(--accent);
+  background: rgb(0 0 0 / 25%);
+  font-size: calc(16 * var(--u));
+}
+
+.thing-about p {
+  margin: calc(3 * var(--u)) 0;
 }
 
 .play .item-name {
-  font-size: inherit;
+  font-size: calc(18 * var(--u));
   font-weight: 700;
 }
 
-.supply-list li {
+.thing-about .small-button {
+  margin-top: calc(6 * var(--u));
+}
+
+.thing-whom {
+  display: grid;
+  gap: calc(3 * var(--u));
+  margin: calc(6 * var(--u)) 0;
+}
+
+.play button.whom-button {
   display: flex;
   align-items: center;
-  gap: calc(6 * var(--u));
-  padding: calc(3 * var(--u)) 0;
+  gap: calc(9 * var(--u));
+  padding: 0;
+  border-width: calc(5 * var(--u));
+  font-weight: 400;
+  text-align: left;
 }
 
-.supply-list li.is-empty {
-  color: var(--muted);
+.whom-button .card-face {
+  width: calc(42 * var(--u));
+  height: calc(42 * var(--u));
 }
 
-.supply-name {
-  flex: 1;
+.whom-button b {
+  display: block;
 }
 
-.pack-materials,
-.pack-surveys {
-  margin-top: calc(6 * var(--u));
+.pack-materials {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(6 * var(--u)) calc(16 * var(--u));
+  margin-top: calc(12 * var(--u));
 }
 
 /* --- a fight -------------------------------------------------------------------- */
@@ -988,7 +1076,7 @@
   }
 
   .play .things-sheet .small-button {
-    padding: 4px 6px 6px;
+    padding: 6px 8px 8px;
   }
 
   .pause-panel .panel {

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AttackSchema, Id, NonNegInt, PositiveInt, StatMap } from "./common.ts";
+import { AttackSchema, Id, NonNegInt, PositiveInt, StatMap, ThingSymbol } from "./common.ts";
 import { LaidGroundSchema } from "./moves.ts";
 
 /** What an on-hit affix does to the target of a successful weapon hit. */
@@ -53,6 +53,8 @@ export const ItemSchema = z.strictObject({
   kind: z.enum(["weapon", "armor", "accessory"]),
   /** The client's 3D model for it on the wearer (sword, round-shield, robe...). Absent: not shown. */
   model: Id.optional(),
+  /** The small drawing that stands for it in the pack. */
+  symbol: ThingSymbol,
   /** Slots taken when equipped; several = multi-slot item (D11). */
   occupies: z.array(Id).min(1),
   /**
