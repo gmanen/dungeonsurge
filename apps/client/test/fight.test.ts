@@ -15,6 +15,8 @@ import {
   ANY_WALK_KEYS,
   isPauseKey,
   skillSlotOf,
+  nearestFoe,
+  stickWay,
   walkDirection,
   walkKeysLabel,
 } from "../src/fight/input.ts";
@@ -215,5 +217,33 @@ describe("the shout of a long spell", () => {
     expect(shouted).toBeGreaterThan(0);
     expect(hit - shouted).toBeGreaterThanOrEqual(1.3);
     expect(shouts.going(fight.state, caster)).toBe(false);
+  });
+});
+
+describe("fingers", () => {
+  it("the stick walks at one pace whichever way it is pushed, and not from a thumb at rest", () => {
+    expect(stickWay(0.1, -0.2)).toBeNull();
+    expect(stickWay(0, -0.5)).toEqual({ x: 0, y: -1 });
+    const far = stickWay(3, 4)!;
+    expect(Math.hypot(far.x, far.y)).toBeCloseTo(1);
+    expect(far.y / far.x).toBeCloseTo(4 / 3);
+  });
+
+  it("a skill tapped without pointing goes to the nearest enemy who stands and is seen", () => {
+    const who = (id: string, team: string, x: number, downed = false) => ({ id, team, x, downed });
+    const all = [
+      who("me", "players", 0),
+      who("friend", "players", 1),
+      who("fallen", "monsters", 2, true),
+      who("unseen", "monsters", 3),
+      who("near", "monsters", 4),
+      who("far", "monsters", 9),
+    ];
+    const state = {
+      units: Object.fromEntries(all.map((u) => [u.id, u])),
+      bodies: Object.fromEntries(all.map((u) => [u.id, { pos: { x: u.x, y: 0 } }])),
+    } as unknown as Parameters<typeof nearestFoe>[0];
+    expect(nearestFoe(state, "me", new Set(["unseen"]))).toEqual({ x: 4, y: 0 });
+    expect(nearestFoe(state, "me", new Set(["unseen", "near", "far"]))).toBeNull();
   });
 });

@@ -722,6 +722,9 @@ the client needs to know something about the rules, add a query to `core`.
   - `input.ts` (pure): the keys, by physical place (`KeyboardEvent.code`), so
     Z Q S D on AZERTY walk; hold the left button to attack, 1 to 5 for
     skills, Space dodges, Esc or P pauses.
+    With fingers (`byTouch`) one walks with a stick (`stick.ts`), in a run also outside fights; each
+    finger is followed by itself. What is tapped without a finger on the scene goes to the
+    `nearestFoe`, or to the place touched a moment before.
   - `view.ts`: what each event looks and sounds like, the skills. Each has a
     symbol chosen from its move's data (`symbols.ts`), so a new skill has one.
     `renderer.ts` draws figures and ground, `warnings.ts` where enemy blows
