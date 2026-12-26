@@ -97,7 +97,8 @@ test("a step aside moves the feet across instead of ahead", () => {
   const reach = (aside: number, axis: 0 | 2) => {
     const at = Array.from({ length: 16 }, (_, i) => {
       const stride = (i / 16) * Math.PI * 2;
-      return poseHumanoid(motion({ stride, pace: 0.5, aside })).turns.thighL![axis];
+      const { hips, thighL } = poseHumanoid(motion({ stride, pace: 0.5, aside })).turns;
+      return hips![axis] + thighL![axis];
     });
     return Math.max(...at) - Math.min(...at);
   };
