@@ -75,6 +75,7 @@ const SIZES: Readonly<Record<string, readonly [number, number]>> = {
   "adventurers-board": [2.2, 0.3],
   "great-compass": [1.8, 1.8],
   "toll-bar": [1.7, 0.2],
+  washing: [2.5, 0.5],
   "rampart-near": [4, 1.6],
   "rampart-low": [4, 1.6],
   "rampart-low-right": [4, 1.6],

@@ -101,6 +101,7 @@ const WHOLE_ALWAYS: ReadonlySet<string> = new Set([
   "stack",
   "bench",
   "planter",
+  "washing",
   "cliff",
   "great-stone",
   "great-cauldron",

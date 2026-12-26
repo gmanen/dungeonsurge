@@ -4016,6 +4016,61 @@
       "model": "lamp-post",
       "at": [13.4, -7.4],
       "turn": 180
+    },
+    {
+      "model": "laundry",
+      "at": [-111.02, -25.4],
+      "turn": 20
+    },
+    {
+      "model": "washing",
+      "at": [-87.62, -54.0],
+      "turn": 15
+    },
+    {
+      "model": "washing",
+      "at": [-102.86, -14.21],
+      "turn": -9
+    },
+    {
+      "model": "washing",
+      "at": [85.5, -57.58],
+      "turn": -22
+    },
+    {
+      "model": "washing",
+      "at": [59.73, -84.62],
+      "turn": -18
+    },
+    {
+      "model": "washing",
+      "at": [-59.9, -82.07],
+      "turn": -12
+    },
+    {
+      "model": "washing",
+      "at": [-80.02, -64.35],
+      "turn": -4
+    },
+    {
+      "model": "washing",
+      "at": [45.67, -92.53],
+      "turn": -11
+    },
+    {
+      "model": "washing",
+      "at": [52.13, -89.44],
+      "turn": 21
+    },
+    {
+      "model": "washing",
+      "at": [104.37, -5.67],
+      "turn": 22
+    },
+    {
+      "model": "washing",
+      "at": [95.79, -48.7],
+      "turn": 10
     }
   ],
   "light": "afternoon",
