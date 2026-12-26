@@ -493,6 +493,8 @@ export function buildTown(
   const laid = (kind: SurfaceKind, depth = 0, ink = 1, through: InSight | null = sight) =>
     lay(lit(ink, {}, through), surfaces.reliefs[kind], surfaces.deep, { depth });
   const time = { value: 0 };
+  /** Whoever asks their system for less motion gets a day without wind. */
+  const calm = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
   // To the right, and a little towards the eye: away from the walls one sees.
   const wind = new Vector3(0.8, 0, 0.6).applyAxisAngle(UP, -YAW);
   const windy = (kind: "cloth" | "leaf", material: Material): Material => {
@@ -654,7 +656,7 @@ export function buildTown(
     fronts: new Fronts(town, models),
     glow,
     show(at, seconds) {
-      time.value += seconds;
+      if (!calm) time.value += seconds;
       // One look a frame, at one of them: from the hip, then from the head.
       looked = (looked + 1) % (IN_SIGHT * 2);
       const who = at[looked >> 1];
