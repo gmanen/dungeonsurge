@@ -42,7 +42,7 @@ import {
   ZOOM_MIN,
 } from "../src/run/camera.ts";
 import type { RunCore } from "../src/run/core.ts";
-import { runEndTitle } from "../src/run/end.ts";
+import { bestFirst, runEndTitle } from "../src/run/end.ts";
 import { clickRefusal, exploreInput } from "../src/run/explore.ts";
 import {
   darkness,
@@ -883,5 +883,18 @@ describe("keeping the party after a run", () => {
     expect(runEndTitle({ ...summaryOf(state, []), outcome: "wiped" }).sentence).toMatch(
       /the pack is lost/,
     );
+  });
+
+  it("shows the rarest finds of a run first, and the rest in the order they were found", () => {
+    const rarities = content.rarities.toSorted((a, b) => a.affixCount - b.affixCount);
+    const plain = rarities[0]!.id;
+    const rare = rarities.at(-1)!.id;
+    const [a, b, c] = content.items;
+    const found = [
+      { item: a!.id, rarity: plain, affixes: [] },
+      { item: b!.id, rarity: plain, affixes: [] },
+      { item: c!.id, rarity: rare, affixes: [] },
+    ];
+    expect(bestFirst(content, found).map((one) => one.item)).toEqual([c!.id, a!.id, b!.id]);
   });
 });
