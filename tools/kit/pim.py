@@ -1,4 +1,4 @@
-"""Pim, thief: gone before you have looked twice.
+"""Pim, thief: she is gone before you have looked twice.
 
 Small and light, under a dark plum hood whose one long point falls to the side, with slits cut for two long ears. The
 cape ends at the waist in tatters. Olive jerkin, dark breeches that bag at the knee, striped stockings, soft shoes, and a
