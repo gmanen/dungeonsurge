@@ -68,6 +68,7 @@ import {
   thrift,
   thrifty,
   unculled,
+  halve,
   putDown,
 } from "./joined.ts";
 import { seeing, wandering, type Eye, type Sight } from "./gaze.ts";
@@ -601,6 +602,8 @@ export async function loadCharacter(
     await breath();
   }
   const skins = dress(scene, ink, materials, typeof source === "string" ? null : source);
+  if (typeof source !== "string" && "passing" in source && source.passing)
+    for (const texture of new Set(picturesOf(skins))) halve(texture);
   // Most pictures were dyed and joined to others, and are of no more use. The browser would let them lie for minutes:
   // a town full of people filled the memory with them.
   const worn = new Set(picturesOf(skins).map((texture) => texture.image as unknown));
