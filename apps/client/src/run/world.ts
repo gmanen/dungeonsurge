@@ -37,6 +37,7 @@ import { landmarksIn } from "../scene/landmarks.ts";
 import { createRats, ratRuns } from "../scene/rats.ts";
 import { placedRecesses, recesses } from "../scene/recesses.ts";
 import { scatter } from "../scene/shapes.ts";
+import { bubble } from "../scene/speech.ts";
 import { colorNumber } from "../text.ts";
 import { THEME } from "../theme.ts";
 import { darkness, fogOf, lightLevel, lightSources, sourcesKey } from "./fog.ts";
@@ -56,6 +57,8 @@ export interface WorldFrame {
   /** Where each party member is drawn this frame (world pixels); null: not drawn (in a fight). */
   members: Array<Point | null>;
   bubbles: readonly WorldBubble[];
+  /** The party rests: everybody who stands sits down, facing the camp (world pixels) or the leader. */
+  rest: { around: Point | null } | null;
   /** Where the leader walks to (a click), in world pixels. */
   goal: Point | null;
   now: number;
@@ -65,8 +68,13 @@ export interface WorldView {
   draw(frame: WorldFrame): void;
   /** A party member busy with a prop: rummages, picks something up, leafs through a book (interests.json `action`). */
   interact(member: number, action: string, seconds: number): void;
+  /** Everybody who stands throws up their arms, one a little after the other. */
+  cheer(state: RunState): void;
   close(): void;
 }
+
+/** Seconds of a cheer. */
+const CHEER = 1.3;
 
 /** The figures a fight's units already have in the dungeon. */
 export function figureKeys(state: RunState): Map<UnitId, string> {
@@ -377,12 +385,14 @@ export function createWorldView(
       const key = memberKey(i);
       if (!at) return;
       const spec = specOf(key, member.build, () => characterFigure(content, member.build));
+      const idle = activityOf(index.idles.get(idleOf(frame.state, i) ?? "")?.action);
+      const around = frame.rest && (frame.rest.around ?? (i > 0 ? frame.members[0] : null));
       const figure = stage.figure(key, spec, {
         ...at,
-        angle: member.angle,
+        angle: around ? Math.atan2(around.y - at.y, around.x - at.x) : member.angle,
         guard: false,
         down: member.downed,
-        doing: activityOf(index.idles.get(idleOf(frame.state, i) ?? "")?.action),
+        doing: frame.rest ? "sit" : idle,
       });
       if (!member.downed) {
         const colors = i === 0 ? (THEME.teams.players ?? THEME.companion) : THEME.companion;
@@ -392,19 +402,7 @@ export function createWorldView(
       }
       const said = frame.bubbles.find((b) => b.member === i);
       if (!said) return;
-      const head = worldToView(view, at, figure.height);
-      speech.push({
-        key,
-        text: said.text,
-        at: { x: head.x, y: head.y - 10 },
-        ink: { size: 13, color: 0x1a1a1a, weight: 500 },
-        box: {
-          fill: 0xf4efe4,
-          edge: 0x1a1a1a,
-          wrap: Math.min(200, hud.canvas.clientWidth * 0.42),
-          tail: true,
-        },
-      });
+      speech.push(bubble(stage, key, said.text, at, figure.height));
     });
     // All at once, so that bubbles close together push each other apart.
     if (speech.length > 0) hud.add(4, (pen) => pen.plates(speech));
@@ -445,6 +443,10 @@ export function createWorldView(
     },
     interact: (member, action, seconds) =>
       stage.find(memberKey(member))?.play(ACTION_GESTURES[action] ?? "reach", seconds),
+    cheer: (state) =>
+      state.party.forEach((member, i) => {
+        if (!member.downed) stage.find(memberKey(i))?.play("shout", CHEER + i * 0.18);
+      }),
     close() {
       place.dispose();
       rings.mesh.removeFromParent();

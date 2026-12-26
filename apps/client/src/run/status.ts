@@ -66,6 +66,7 @@ export function propOffers(content: Content, state: RunState): PropOffer[] {
   if (!leader || state.fight !== null || state.outcome !== null) return [];
   const at = worldToHex(leader.pos);
   const props = indexContent(content).props;
+  const hurt = state.party.some((m) => !m.downed && m.hp < memberMaxHp(content, m.build));
   return state.map.props
     .filter((placed) => !placed.used && hexDistance(placed.hex, at) <= 1)
     .sort((a, b) => hexDistance(a.hex, at) - hexDistance(b.hex, at) || a.id.localeCompare(b.id))
@@ -75,7 +76,8 @@ export function propOffers(content: Content, state: RunState): PropOffer[] {
       if (prop.chest) {
         return [{ prop: placed.id, label: `Open the ${prop.name}`, title: prop.description }];
       }
-      if (prop.camp) {
+      // A camp is good for one rest: not worth a button while nobody needs it.
+      if (prop.camp && hurt) {
         return [
           {
             prop: placed.id,

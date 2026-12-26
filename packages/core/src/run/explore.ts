@@ -232,7 +232,7 @@ function pickIdle(ctx: Ctx, i: number): string | null {
   if (ctx.rng.next() >= idleChance) return null;
   const habits = (s.party[i] as RunMember).build.personality?.habits ?? [];
   const choices = ctx.content.idles
-    .filter((d) => !d.warmth && d.id !== s.roam[i]?.last)
+    .filter((d) => !d.warmth && !d.offered && d.id !== s.roam[i]?.last)
     .map((d) => ({ id: d.id, weight: habits.includes(d.id) ? habitWeight : d.everyone ? 1 : 0 }))
     .filter((d) => d.weight > 0);
   let roll = ctx.rng.next() * choices.reduce((sum, d) => sum + d.weight, 0);

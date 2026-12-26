@@ -126,10 +126,11 @@ export function openGuildScreen(options: GuildScreenOptions): GuildScreen {
   watch.observe(element);
   watch.observe(box);
 
-  const reflect = (): void =>
-    desk.reflect(
-      characterFigure(content, register(content, { ...form, name: form.name || "Nobody" }, "new")),
-    );
+  /** As they came in: what the guild gives them comes later. */
+  const reflect = (): void => {
+    const now = register(content, { ...form, name: form.name || "Nobody" }, options.buildId);
+    desk.reflect(characterFigure(content, { ...now, equipment: [] }));
+  };
 
   function sayLine(next: number): void {
     at = next;
@@ -159,7 +160,8 @@ export function openGuildScreen(options: GuildScreenOptions): GuildScreen {
 
     if (line.asks) {
       const before = partBefore(talk, at);
-      if (line.asks === "looks") reflect();
+      // From the first page on: they are in the mirror when it is their turn to look.
+      reflect();
       const sheet = formSheet(line.asks, {
         content,
         form,
@@ -175,10 +177,22 @@ export function openGuildScreen(options: GuildScreenOptions): GuildScreen {
       });
       replace(table, sheet);
     } else if (line.does === "card" && build) {
-      const face = desk.portrait(FACE.width, FACE.height);
-      replace(table, adventurerCard(content, build, { face }));
+      showCard(build);
     } else replace(table);
     makeRoom();
+  }
+
+  /** Whoever is quick has the card before their face is there: the picture is put in when it comes. */
+  function showCard(of: CharacterBuild): void {
+    const face = desk.portrait(FACE.width, FACE.height);
+    const handed = adventurerCard(content, of, { face });
+    replace(table, handed);
+    if (face) return;
+    const waiting = window.setInterval(() => {
+      const late = closed || !handed.isConnected ? null : desk.portrait(FACE.width, FACE.height);
+      if (late) handed.querySelector(".pass-face")?.replaceChildren(late);
+      if (late || closed || !handed.isConnected) window.clearInterval(waiting);
+    }, 200);
   }
 
   function go(reply?: number): void {

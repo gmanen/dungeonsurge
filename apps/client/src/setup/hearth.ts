@@ -64,7 +64,7 @@ export function pastimesAt(
   const habits = content.companions.find((c) => c.id === build.id)?.personality.habits ?? [];
   return content.idles.flatMap((idle) => {
     const doing = activityOf(idle.action);
-    if (!doing || !(idle.everyone || habits.includes(idle.id))) return [];
+    if (!doing || idle.offered || !(idle.everyone || habits.includes(idle.id))) return [];
     const { drawn, low = false, handsFree } = ACTIVITIES[doing];
     // Blades stay where they are among friends, and nobody shows the viewer a bent back.
     if (drawn || low !== seat.low || (low && !handsFree)) return [];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { easeGiving, GIVE_ROOM, giveWay, type Box } from "../src/fight/clear.ts";
+import { besidePanels, easeGiving, GIVE_ROOM, giveWay, type Box } from "../src/fight/clear.ts";
 import type { Point } from "../src/layout.ts";
 import { viewToWorld, WORLD_HEX, worldToView, type IsoView } from "../src/scene/iso.ts";
 
@@ -70,5 +70,27 @@ describe("the party stays in sight behind the panels", () => {
     let now = { x: 0, y: 0 };
     for (let i = 0; i < 300; i++) now = easeGiving(now, target, 1 / 60);
     expect(now.y).toBeCloseTo(-120, 0);
+  });
+});
+
+describe("a label over the scene", () => {
+  const size = { width: 200, height: 60 };
+  const free = ({ x, y }: Point) =>
+    panels.every(
+      (p) => x >= p.right || x + size.width <= p.left || y >= p.bottom || y + size.height <= p.top,
+    );
+
+  it("stays where it belongs when nothing is in its way", () => {
+    expect(besidePanels({ x: 500, y: 300 }, size, panels, view, 8)).toEqual({ x: 500, y: 300 });
+  });
+
+  it("stops at the edge of the screen", () => {
+    expect(besidePanels({ x: 1190, y: -40 }, size, panels, view, 8)).toEqual({ x: 992, y: 8 });
+  });
+
+  it("moves out from under a panel, to the nearest free place", () => {
+    const place = besidePanels({ x: 100, y: 240 }, size, panels, view, 8);
+    expect(free(place)).toBe(true);
+    expect(place).toEqual({ x: 100, y: cards.bottom + 8 });
   });
 });

@@ -121,7 +121,7 @@ export function easeGiving(now: Point, target: Point, seconds: number, aiming = 
 
 /** What lies over the scene and never moves away by itself. */
 const PANELS =
-  ".party-cards, .skill-slots, .stick, .fight-top, .run-minimap, .run-place, .world-buttons";
+  ".party-cards, .things-button, .skill-slots, .stick, .fight-top, .run-minimap, .run-place, .world-buttons";
 /** Measuring the page is slow, and panels hardly change. */
 const MEASURE_SECONDS = 0.5;
 
@@ -133,6 +133,49 @@ export interface Clearing {
   next(view: IsoView, party: readonly Point[], seconds: number, aiming: boolean): Point;
 }
 
+/** Where the panels lie now. */
+export function panelsOver(screen: Element): Box[] {
+  const origin = screen.getBoundingClientRect();
+  return [...screen.querySelectorAll(PANELS)]
+    .map((el) => el.getBoundingClientRect())
+    .filter((r) => r.width > 0 && r.height > 0)
+    .map((r) => ({
+      left: r.left - origin.left,
+      right: r.right - origin.left,
+      top: r.top - origin.top,
+      bottom: r.bottom - origin.top,
+    }));
+}
+
+/** The nearest place for a label of this size, from its top left, that no panel covers and that is on screen. */
+export function besidePanels(
+  at: Point,
+  size: { width: number; height: number },
+  panels: readonly Box[],
+  screen: { width: number; height: number },
+  edge: number,
+): Point {
+  const inside = ({ x, y }: Point): Point => ({
+    x: Math.max(edge, Math.min(screen.width - size.width - edge, x)),
+    y: Math.max(edge, Math.min(screen.height - size.height - edge, y)),
+  });
+  const covered = ({ x, y }: Point): boolean =>
+    panels.some(
+      (p) => x < p.right && x + size.width > p.left && y < p.bottom && y + size.height > p.top,
+    );
+  const start = inside(at);
+  if (!covered(start)) return start;
+  // Next to some panel, or in the corner between two.
+  const xs = [start.x, ...panels.flatMap((p) => [p.left - size.width - edge, p.right + edge])];
+  const ys = [start.y, ...panels.flatMap((p) => [p.top - size.height - edge, p.bottom + edge])];
+  const far = (p: Point): number => Math.hypot(p.x - start.x, p.y - start.y);
+  const free = xs
+    .flatMap((x) => ys.map((y) => inside({ x, y })))
+    .filter((p) => !covered(p))
+    .sort((a, b) => far(a) - far(b));
+  return free[0] ?? start;
+}
+
 /** `screen` holds the panels and is as large as the view. */
 export function createClearing(screen: HTMLElement): Clearing {
   let panels: Box[] = [];
@@ -140,24 +183,11 @@ export function createClearing(screen: HTMLElement): Clearing {
   let target = NOWHERE;
   let given = NOWHERE;
 
-  function measure(): void {
-    const origin = screen.getBoundingClientRect();
-    panels = [...screen.querySelectorAll(PANELS)]
-      .map((el) => el.getBoundingClientRect())
-      .filter((r) => r.width > 0 && r.height > 0)
-      .map((r) => ({
-        left: r.left - origin.left,
-        right: r.right - origin.left,
-        top: r.top - origin.top,
-        bottom: r.bottom - origin.top,
-      }));
-  }
-
   return {
     next(view, [leader, ...companions], seconds, aiming) {
       since += seconds;
       if (leader && since >= MEASURE_SECONDS) {
-        measure();
+        panels = panelsOver(screen);
         since = 0;
       }
       target = leader ? giveWay(view, leader, companions, panels, target) : NOWHERE;

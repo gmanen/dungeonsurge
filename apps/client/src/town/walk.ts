@@ -419,6 +419,9 @@ const DOORS: Readonly<Record<string, number>> = {
 /** How far before the wall one stops. */
 const DOORSTEP = 1.4;
 
+/** Whether something has no door: a board to read. */
+export const yardless = (id: string): boolean => id.endsWith("board");
+
 /** What a tap leads to the door of: every building, stall and house. */
 export const tappable = (town: Town): Place[] => [
   ...town.buildings,
@@ -444,6 +447,24 @@ export function doorstep(town: Town, built: ReadonlySet<string>, { id, at, turn 
   }
   // It stands beyond where one gets.
   return nearest ?? at;
+}
+
+/** The way out of a building: from just before its door, straight on to where one stands clear of it. */
+export function wayOut(
+  town: Town,
+  built: ReadonlySet<string>,
+  place: Place,
+  far: number,
+): { from: Spot; to: Spot } {
+  const { id, at, turn } = place;
+  const a = (turn * Math.PI) / 180;
+  const u = DOORS[id] ?? 0;
+  const out = (before: number): Spot => [
+    at[0] + u * Math.cos(a) + before * Math.sin(a),
+    at[1] + u * Math.sin(a) - before * Math.cos(a),
+  ];
+  const wall = SIZES[id]?.[1] ?? 0;
+  return { from: out(wall + 0.15), to: clear(town, built, out(wall + far)) };
 }
 
 /** The building whose front somebody stands before, if any. */
@@ -475,7 +496,7 @@ export interface Walker {
 const PASSED = { every: 0.6, most: 40 };
 
 /** In hexes' sides a second. */
-const SPEED = 5.2;
+export const SPEED = 5.2;
 /** How far each one stays behind the one before, and how near they come to each other. */
 const BEHIND = 1.7;
 const APART = 1.25;
@@ -512,7 +533,7 @@ export function gather(town: Town, built: ReadonlySet<string>, at: Spot, many: n
  * Where to go after somebody out of sight: to the last place they passed that one sees. Whoever
  * stands there already takes the next one, though a corner hides it: they slid past it too.
  */
-function follow(
+export function follow(
   town: Town,
   built: ReadonlySet<string>,
   from: Spot,

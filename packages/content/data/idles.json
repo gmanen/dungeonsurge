@@ -93,5 +93,60 @@
       "min": 10,
       "max": 16
     }
+  },
+  {
+    "id": "lean",
+    "name": "Leans against a wall",
+    "action": "lean",
+    "seconds": {
+      "min": 9,
+      "max": 18
+    },
+    "everyone": true,
+    "offered": true
+  },
+  {
+    "id": "browse",
+    "name": "Looks over what a stall sells",
+    "action": "browse",
+    "seconds": {
+      "min": 7,
+      "max": 13
+    },
+    "everyone": true,
+    "offered": true
+  },
+  {
+    "id": "read-notices",
+    "name": "Reads what is pinned to a board",
+    "action": "read-notices",
+    "seconds": {
+      "min": 7,
+      "max": 14
+    },
+    "everyone": true,
+    "offered": true
+  },
+  {
+    "id": "sit-bench",
+    "name": "Sits down on a bench",
+    "action": "sit-bench",
+    "seconds": {
+      "min": 10,
+      "max": 20
+    },
+    "everyone": true,
+    "offered": true
+  },
+  {
+    "id": "look-over",
+    "name": "Looks something over, hands behind the back",
+    "action": "look-over",
+    "seconds": {
+      "min": 7,
+      "max": 12
+    },
+    "everyone": true,
+    "offered": true
   }
 ]

@@ -30,6 +30,7 @@ import {
   type Material,
 } from "three";
 import type { FigureSpec } from "../scene/appearance.ts";
+import { keyAhead } from "../scene/cel.ts";
 import { daylight, sunlit } from "../scene/daylight.ts";
 import { createFigure, type Figure } from "../scene/figure.ts";
 import { WORLD_HEX } from "../scene/iso.ts";
@@ -83,6 +84,8 @@ const FACE = { wide: 0.8, high: 0.86, middle: 1.68 };
 /** Papers slide from her side of the counter to the visitor's. */
 const PAPERS = { from: -0.34, to: 0.13, seconds: 0.7 };
 const COUNTER = 1.06;
+/** Faces one looks at for long are lit from the front. */
+const SOFT = 0.8;
 
 const smooth = (t: number): number => t * t * (3 - 2 * t);
 
@@ -355,6 +358,7 @@ export function openDesk(
   }
 
   function render(): void {
+    keyAhead.value = SOFT;
     fit();
     if (mirror.isConnected && shown) {
       const wide = Math.min(canvas.width, Math.round(mirror.clientWidth * pixels));
@@ -398,8 +402,10 @@ export function openDesk(
       if (next?.loaded) step(0);
       if (!shown || next) return null;
       const picture = document.createElement("canvas");
-      picture.width = Math.min(width, canvas.width);
-      picture.height = Math.round((picture.width / width) * height);
+      // Drawn in a corner of the canvas: no larger than that, as on a phone held sideways.
+      const fits = Math.min(1, canvas.width / width, canvas.height / height);
+      picture.width = Math.round(width * fits);
+      picture.height = Math.round(height * fits);
       reflectOn(picture, 0.78, 1.66);
       render();
       return picture;
@@ -410,6 +416,7 @@ export function openDesk(
     },
     close() {
       closed = true;
+      keyAhead.value = 0;
       next?.dispose();
       shown?.dispose();
       serving.dispose();
@@ -421,6 +428,8 @@ export function openDesk(
       }
       dark.dispose();
       renderer.dispose();
+      // A browser keeps only a few of these, and a phone has little room for one nobody sees.
+      renderer.forceContextLoss();
       canvas.remove();
     },
   };

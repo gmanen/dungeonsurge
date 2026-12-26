@@ -61,4 +61,23 @@ describe("the city's plan", () => {
     expect(changed((t) => t.buildings.push(t.buildings[0]!)).success).toBe(false);
     expect(changed((t) => (t.stalls[0]!.id = t.buildings[0]!.id)).success).toBe(false);
   });
+  it("refuses something to do that nobody knows, or at a thing that is not there", () => {
+    const message = (change: Parameters<typeof changed>[0]) =>
+      changed(change).error?.issues.map((i) => i.message);
+    const offers = (t: ReturnType<typeof loadCity>) => t.things.greens!.offers;
+    expect(message((t) => (t.things["merry-go-round"] = t.things.greens!))).toEqual([
+      'no "merry-go-round" stands in the town',
+    ]);
+    // It is done anywhere, not at a thing.
+    expect(message((t) => (offers(t)[0]!.idle = "stretch"))).toEqual([
+      '"stretch" is no idle that is offered',
+    ]);
+    expect(message((t) => (offers(t)[0]!.interests = ["gossip"]))).toEqual([
+      'unknown interest "gossip"',
+    ]);
+    expect(message((t) => (offers(t)[0]!.habits = ["snoring"]))).toEqual([
+      'unknown habit "snoring"',
+    ]);
+    expect(changed((t) => (t.greetings = [])).success).toBe(false);
+  });
 });

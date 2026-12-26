@@ -145,3 +145,10 @@ export function itemFace(content: Content, instance: ItemInstance): HTMLElement 
     symbol && drawThing(symbol),
   );
 }
+
+/** What was found, the rarest first; things of one rarity stay in the order they were found. */
+export function bestFirst(content: Content, items: readonly ItemInstance[]): ItemInstance[] {
+  const { rarities } = indexContent(content);
+  const affixes = (item: ItemInstance): number => rarities.get(item.rarity)?.affixCount ?? 0;
+  return items.toSorted((a, b) => affixes(b) - affixes(a));
+}

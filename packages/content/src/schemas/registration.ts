@@ -49,6 +49,8 @@ export const RegistrationSchema = z.strictObject({
     /** What they wear of the clothes the characters share. */
     wears: z.enum(["plain", "cloth", "leather", "plate", "town:shirt", "town:skirt"]),
   }),
+  /** The building of the city (city.json) with this desk in it: from there one sets out. */
+  hall: Id,
   /** The light at the desk. */
   light: TownLightSchema,
   /** What is said, from the first line to the last. */

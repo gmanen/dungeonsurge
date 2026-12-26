@@ -6,6 +6,8 @@
  */
 import { z } from "zod";
 import city from "../data/city.json" with { type: "json" };
+import idles from "../data/idles.json" with { type: "json" };
+import interests from "../data/interests.json" with { type: "json" };
 
 const Place = z.tuple([z.number(), z.number()]);
 const Color = z.string().regex(/^#[0-9a-f]{6}$/);
@@ -107,6 +109,20 @@ const FolkSchema = z
   .refine(({ doing, holds }) => doing !== "practise" || holds, "practises with nothing in hand")
   .refine(({ doing, way }) => !doing || !way, "cannot walk and do something else");
 
+/** Something a companion may do at a thing of the town while the party stands about (idles.json `offered`). */
+const OfferSchema = z.strictObject({
+  idle: z.string(),
+  /** Where one stands for it: along the thing's front from its middle, and before that. */
+  at: Place,
+  /** Looking at the thing, or with the back to it. */
+  faces: z.enum(["it", "away"]),
+  /** Whom it draws most: those with one of these interests or habits. */
+  interests: z.array(z.string()).optional(),
+  habits: z.array(z.string()).optional(),
+  /** For what stands all over the town: only offered where no house hides whoever is there. */
+  inSight: z.literal(true).optional(),
+});
+
 export const TownSchema = z
   .strictObject({
     id: z.string(),
@@ -140,6 +156,10 @@ export const TownSchema = z
     /** What stands about: a well, carts, trees. */
     props: z.array(z.strictObject({ model: z.string(), at: Place, turn: z.number() })),
     folk: z.array(FolkSchema),
+    /** What there is to do at a kind of thing, by its model or its id: wherever one stands, it is offered. */
+    things: z.record(z.string(), z.strictObject({ offers: z.array(OfferSchema).min(1) })),
+    /** What companions and townspeople say in passing. It fits anybody and names nobody. */
+    greetings: z.array(z.strictObject({ say: z.string().min(1), reply: z.string().min(1) })).min(1),
     /** Houses, walls and towers behind the square: nobody goes there. */
     background: z.array(z.strictObject({ model: z.string(), at: Place, turn: z.number() })),
     /** Which of `lights` it is seen in. */
@@ -149,6 +169,24 @@ export const TownSchema = z
   .superRefine((town, ctx) => {
     if (!town.lights[town.light])
       ctx.addIssue({ code: "custom", path: ["light"], message: `no light "${town.light}"` });
+    const wrong = (path: (string | number)[], message: string) =>
+      ctx.addIssue({ code: "custom", path: ["things", ...path], message });
+    const there = new Set([
+      town.entrance.model,
+      ...[...town.buildings, ...town.stalls].map((b) => b.id),
+      ...[...town.props, ...town.background].map((b) => b.model),
+    ]);
+    for (const [thing, { offers }] of Object.entries(town.things)) {
+      if (!there.has(thing)) wrong([thing], `no "${thing}" stands in the town`);
+      offers.forEach((offer, i) => {
+        if (!idles.some((d) => d.id === offer.idle && "offered" in d && d.offered))
+          wrong([thing, i], `"${offer.idle}" is no idle that is offered`);
+        for (const id of offer.interests ?? [])
+          if (!interests.some((d) => d.id === id)) wrong([thing, i], `unknown interest "${id}"`);
+        for (const id of offer.habits ?? [])
+          if (!idles.some((d) => d.id === id)) wrong([thing, i], `unknown habit "${id}"`);
+      });
+    }
     const twice = (ids: readonly string[], path: string) => {
       for (const id of new Set(ids.filter((id, i) => ids.indexOf(id) !== i)))
         ctx.addIssue({ code: "custom", path: [path], message: `"${id}" is there twice` });

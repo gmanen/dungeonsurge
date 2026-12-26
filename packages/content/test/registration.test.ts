@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { loadCity, loadContent } from "../src/index.ts";
 import { issuesFor } from "./helpers.ts";
 
 const has = (text: string) => expect.arrayContaining([expect.stringContaining(text)]);
@@ -16,6 +17,10 @@ describe("signing up at the guild", () => {
     expect(answer("nowhere")).toEqual(has('unknown line "nowhere"'));
     expect(answer("welcome")).toEqual(has("talk only goes on"));
     expect(answer("farewell")).toEqual(has("skips the papers"));
+  });
+  it("happens in a building that stands in the city", () => {
+    const halls = loadCity().buildings.map((b) => b.id);
+    expect(halls).toContain(loadContent().registration.hall);
   });
   it("asks either for a part of the form or for an answer", () => {
     expect(issuesFor((d) => (line(d, "your-name").replies = [{ text: "No." }]))).toEqual(
