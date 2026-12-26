@@ -462,6 +462,25 @@ EYES["caring"] = {
     "points": [(1.0, (62, -18), 40), (0.88, (62, 34), 30)],
     "shut": ([(-244, 6), (-118, -58), (42, -80), (190, -66), (286, -30)], [5, 20, 30, 26, 4]),
 }
+# Whoever comes in is welcome: large and clear under a long soft arch, its outer end lifted, long lashes. Deep blue that opens to sky.
+EYES["gracious"] = {
+    "deep": True,
+    "neat": True,
+    "size": 0.0280,
+    "tall": 1.16,
+    "lid": [(-238, -14), (-194, 60), (-108, 114), (0, 130), (120, 119), (214, 76), (278, 14)],
+    "foot": [(264, -22), (226, -72), (158, -116), (60, -138), (-50, -134), (-136, -102), (-196, -48)],
+    "heavy": 62,
+    "iris": (2, 10, 164, 184),
+    "second": "#8fd0f4",
+    "pool": "#e4f5ff",  # the light at the foot of the iris, else that of a candle
+    "ramp": [(0, "#1d2c5c"), (0.22, "#274a94"), (0.42, "#3a70c0"), (0.60, "#5f9fdf"), (0.80, "#93c9f2"), (1, "#c4e6fb")],
+    "fold": ([(-146, 166), (-36, 204), (100, 206), (240, 154)], [1, 8, 9, 1]),
+    "brow": ([(-232, 262), (-96, 312), (92, 318), (292, 240)], [24, 42, 32, 3]),
+    "points": [(1.0, (78, 34), 46), (0.88, (66, 58), 36), (0.76, (44, 58), 24)],
+    "ticks": [(0.10, (28, -20), 12)],
+    "shut": ([(-240, -8), (-116, -66), (42, -82), (190, -56), (288, 4)], [5, 21, 32, 28, 4]),
+}
 # He has seen it before and it is all right: heavy soft lids, wide irises that hardly move. Dark brown, honey below.
 EYES["patient"] = {
     "deep": True,
@@ -549,14 +568,16 @@ MOODS = {
     "hurt": dict(deep=dict(lid=52, tilt=-30, rise=58, pupil=1.15, gaze=(-22, -16), wet=0.95), squeeze=-1, lid=58, rise=34, brows=(-84, -30, -44), mouth="wince"),
     "surprised": dict(deep=dict(lid=-34, tilt=0, rise=-12, iris=0.84, pupil=0.82, brow=26), lid=-10, rise=-4, brows=(-6, 62, 56), mouth="oh"),
     "worried": dict(deep=dict(lid=26, tilt=-46, rise=10, pupil=1.08, gaze=(34, -6), brow=-6), lid=30, rise=14, brows=(-78, 4, -2), mouth="uneasy"),
-    "pleased": dict(deep=dict(lid=6, tilt=-6, rise=92, pupil=1.12, glint=1.5), lid=16, rise=52, brows=(8, 46, 38), mouth="glad", blush=0.3),
+    "pleased": dict(deep=dict(lid=-2, tilt=-6, rise=58, pupil=1.12, glint=1.5), lid=16, rise=52, brows=(8, 46, 38), mouth="glad", blush=0.3),
 }
+# Pleased with closed lips: on these heads an open smile bends round the face until it looks like a small moustache. Gone once they are remade.
+CLOSED = dict(mouth="soft", smile=0.0046)
 FACES = {
     "shade": dict(x=0.0382, y=0.0945, eyes="silent", mouth="still", deep=dict(), nose="drawn", brows=(14, 6, -4), smirk=-0.0004, wide=1.1, blush=0.0),
     "anselma": dict(x=0.0376, y=0.0935, eyes="kindly", mouth="soft", smile=0.0040, wide=1.25, deep=dict(rise=20), nose="drawn", brows=(12, 24, 22), blush=0.14, lines="kind"),
-    "veska": dict(x=0.0378, y=0.0935, eyes="proud", mouth="soft", deep=dict(), nose="drawn", brows=(48, 6, -14), smile=0.0014, wide=1.12, blush=0.0),
-    "ysolt": dict(x=0.0378, y=0.0935, eyes="tender", mouth="soft", nose="drawn", brows=(16, 4, 4), smile=0.0035, wide=1.22, deep=dict(), blush=0.16),
-    "aldric": dict(x=0.0360, y=0.0940, eyes="earnest", mouth="still", deep=dict(), nose="strong", lines="lean", brows=(26, -6, -2), smirk=0.0, wide=1.55, blush=0.0),
+    "veska": dict(x=0.0378, y=0.0935, eyes="proud", mouth="soft", deep=dict(), nose="drawn", brows=(48, 6, -14), smile=0.0014, wide=1.12, blush=0.0, pleased=CLOSED),
+    "ysolt": dict(x=0.0378, y=0.0935, eyes="tender", mouth="soft", nose="drawn", brows=(16, 4, 4), smile=0.0035, wide=1.22, deep=dict(), blush=0.16, pleased=CLOSED),
+    "aldric": dict(x=0.0360, y=0.0940, eyes="earnest", mouth="still", deep=dict(), nose="strong", lines="lean", brows=(26, -6, -2), smirk=0.0, wide=1.55, blush=0.0, pleased=CLOSED),
     "tomas": dict(x=0.0382, y=0.0940, eyes="shelter", mouth="calm", deep=dict(rise=14), smile=0.0022, wide=1.35, nose="strong", brows=(18, 10, 4), blush=0.0),
     "rurik": dict(x=0.0372, y=0.0942, eyes="hearty", mouth="soft", smile=0.0036, nose="strong", brows=(30, 16, -4), deep=dict(rise=14), wide=1.4, blush=0.0, cut=True),
     "ilse": dict(x=0.0377, y=0.0935, eyes="aloof", mouth="still", deep=dict(), pleased=dict(mouth="soft", smile=0.0036, wide=1.3, deep=dict(lid=10, rise=62, pupil=1.12, glint=1.4)), nose="drawn", brows=(34, 0, -8), smirk=0.0002, wide=1.3, blush=0.0),
@@ -567,13 +588,14 @@ FACES = {
     "isolde": dict(x=0.0378, y=0.0935, eyes="drowsy", mouth="still", deep=dict(), pleased=dict(mouth="soft", smile=0.0040, wide=1.25, deep=dict(lid=10, rise=60, pupil=1.12, glint=1.4)), surprised=dict(deep=dict(lid=-26, rise=-6, iris=0.90, pupil=0.86, brow=20)), nose="drawn", brows=(10, 14, 2), smirk=0.0004, wide=1.05, blush=0.05),
     "quill": dict(x=0.0412, y=0.0953, eyes="eager", mouth="eager", deep=dict(), effort=dict(deep=dict(lid=34, tilt=54, flat=56, rise=46, iris=0.95, pupil=0.74, glint=0.8), mouth="set", brows=(198, -108, -104)), pleased=dict(deep=dict(lid=2, tilt=-10, rise=66, pupil=1.15, glint=1.5), mouth="beam", brows=(-10, 40, 34), blush=0.55), nose="small", brows=(0, 6, 0), blush=0.42, flush=(0.0465, 0.0545, 0.015, 0.006), freckles="bridge"),
     "odo": dict(x=0.0384, y=0.0940, eyes="patient", mouth="calm", deep=dict(rise=16), smile=0.0022, wide=1.5, nose="strong", brows=(-14, 14, 18), blush=0.0, lines="worn"),
-    "finch": dict(x=0.0386, y=0.0945, eyes="roguish", mouth="soft", deep=dict(rise=10), nose="strong", brows=(0, 26, 6), smile=0.0004, smirk=0.0034, wide=1.3, blush=0.08),
+    "finch": dict(x=0.0386, y=0.0945, eyes="roguish", mouth="soft", deep=dict(rise=10), nose="strong", brows=(0, 26, 6), smile=0.0004, smirk=0.0034, wide=1.3, blush=0.08, pleased=CLOSED),
     "dorn": dict(x=0.0376, y=0.0942, eyes="weary", mouth="still", deep=dict(), pleased=dict(deep=dict(lid=12, tilt=-14, rise=100, pupil=1.1, glint=1.4)), nose="strong", brows=(24, 2, -4), smirk=0.0, wide=1.0, blush=0.0, lines="worn"),
     "brakk": dict(x=0.0362, y=0.0942, eyes="fierce", mouth="soft", deep=dict(), smile=0.0012, wide=1.25, nose="strong", brows=(40, -8, -8), blush=0.0),
     "hale": dict(x=0.0380, y=0.0945, eyes="steady", mouth="still", nose="drawn", brows=(72, -18, -24), smirk=-0.0006, wide=1.45, blush=0.0, lines="worn", hard=True, scar=True),
     "rhosyn": dict(x=0.0388, y=0.0925, eyes="keen", mouth="still", deep=dict(), pleased=dict(mouth="soft", smile=0.0038, wide=1.25, deep=dict(lid=10, rise=64, pupil=1.12, glint=1.4)), nose="drawn", brows=(40, 0, -6), smirk=0.0016, wide=1.25, blush=0.0),
     "thessaly": dict(x=0.0385, y=0.0945, eyes="sleepy", mouth="still", nose="drawn", brows=(34, 26, -6), smirk=0.0022, blush=0.1),
     "corvin": dict(x=0.0375, y=0.0945, eyes="storm", mouth="still", deep=dict(), nose="strong", brows=(0, 26, -4), smirk=0.0040, wide=1.45, blush=0.0, lines="worn"),
+    "mirelle": dict(x=0.0398, y=0.0938, eyes="gracious", mouth="soft", deep=dict(), pleased=dict(deep=dict(lid=-6, tilt=-8, rise=38, pupil=1.15, glint=1.5), brows=(6, 34, 28)), smile=0.0038, wide=1.22, nose="drawn", brows=(10, 14, 10), blush=0.24),
     "maren": dict(x=0.0400, y=0.0935, eyes="caring", mouth="soft", deep=dict(), smile=0.0034, wide=1.36, nose="drawn", brows=(-6, 14, 10), blush=0.30),
     # eye: centre x, height above the chin, width, opening above and below its middle, tilt of the outer corner
     "calm": dict(x=0.0385, y=0.0945, w=0.0375, up=0.0142, low=0.0125, tilt=0.0014, iris=0.0132, lash=0.0036, brow=(0.1235, 0.0030, 0.0032), mouth="calm"),
@@ -583,7 +605,7 @@ FACES = {
 
 
 # How far the skin goes back between the lips, in metres: seen from the side, the outline opens there.
-OPENS = {"eager": 0.0045, "beam": 0.0075, "oh": 0.0085, "wince": 0.0080, "glad": 0.0060, "set": 0.0025, "snarl": 0.0040, "shout": 0.0085}
+OPENS = {"say": 0.0025, "ah": 0.0060, "eager": 0.0045, "beam": 0.0075, "oh": 0.0085, "wince": 0.0080, "glad": 0.0060, "set": 0.0025, "snarl": 0.0040, "shout": 0.0085}
 # How somebody looks in a fight, where it is not the clenched teeth of `set`: pressed together, bared on one side, a shout.
 EFFORT = {
     "pressed": ("aldric", "ilse", "isolde", "maren", "orwen", "shade"),
@@ -607,6 +629,10 @@ _HOW = {
 for _how, _who in HURT.items():
     for _name in _who:
         FACES[_name]["hurt"] = {**_HOW[_how], **FACES[_name].get("hurt", {})}
+# Whose heads are made of clean planes (`planes.py`): the mouth lies on a flat place. On the others it bends round the face, and a level
+# line looks as if its ends hung down, so its paint is bent the other way: by so much for a closed mouth, and for an open one.
+PLANE = ("quill", "rhosyn", "maren", "mirelle")
+BOW = {"soft": 9, "glad": 11.5, "smile": 11.5, "say": 12, "ah": 14}
 RARE = ("surprised", "worried")  # only faces whose eyes are drawn in depth show these
 
 
@@ -632,10 +658,11 @@ class Canvas:
         self.rgb = Image.new("RGB", SIZE, (200, 200, 200))
         self.mask = Image.new("RGB", SIZE, SKIN)
         self.alpha = Image.new("L", SIZE)
+        self.bow = 0  # how much what is drawn now bends upwards to both sides (`BOW`)
         self.gaze = None  # a `Gaze`, where the iris is a picture of its own
 
     def px(self, pts):
-        return [((x + W / 2) * PX, (LOW + H - y) * PX) for x, y in pts]
+        return [((x + W / 2) * PX, (LOW + H - y - self.bow * x * x) * PX) for x, y in pts]
 
     def shape(self, pts):
         s = Image.new("L", SIZE)
@@ -780,7 +807,7 @@ def iris(c, e, shape, ball, oval, at, r, pupil, m, close):
             tint = tuple(int(np.interp(v + 0.02, steps, colours[:, i])) for i in range(3))
             c.lay(both(ball, shape([(ix - 2 * rx, low), (ix + 2 * rx, low), (ix + 2 * rx, high), (ix - 2 * rx, high)])), tint)
         foot = [(ix + rx * p, iy + ry * q) for p, q in ((-0.95, -0.42), (-0.5, -0.54), (-0.25, -0.44), (0.05, -0.58), (0.35, -0.46), (0.6, -0.54), (0.95, -0.42), (1, -2), (-1, -2))]
-        c.lay(both(both(shape(foot), oval(0, 0, rx * 0.85, ry * 0.85)), ball), "#ffeb9c", strength=0.9)
+        c.lay(both(both(shape(foot), oval(0, 0, rx * 0.85, ry * 0.85)), ball), e.get("pool", "#ffeb9c"), strength=0.9)
     else:
         # Two steps to the light at its foot, each a crescent that follows the ball.
         crescent = lambda k, up: both(oval(0, 0, rx * k, ry * k), ImageChops.invert(oval(0, ry * up, rx * 1.02, ry)))
@@ -1049,18 +1076,35 @@ def paint(look, shut=False, mood=None, close=False, apart=False):
         c.lay(c.shape(stroke([(0.0560, 0.1300), (0.0495, 0.1170), (0.0470, 0.1085)], [0.0008, 0.0042, 0.0018])), (222, 222, 222), SKIN)
         c.lay(c.shape(stroke([(0.0578, 0.1290), (0.0512, 0.1165), (0.0484, 0.1080)], [0.0002, 0.0018, 0.0002])), (92, 92, 92), SKIN)
         c.lay(c.shape(stroke([(0.0475, 0.0745), (0.0448, 0.0690), (0.0436, 0.0600)], [0.0003, 0.0025, 0.0002])), (92, 92, 92), SKIN)
+    c.bow = 0 if look in PLANE else BOW.get(f["mouth"], 0)
+    lips(c, f)
+    c.bow = 0
+    return c
+
+
+def smile(f):
+    """
+    Half the width of a closed mouth, and how far its two corners are lifted. Who smiles gets a wider mouth, not a rounder one: the
+    corners hardly rise, or the smile looks put on.
+    """
+    lift = f.get("smile", 0)
+    return 0.0112 * f.get("wide", 1) * (1 + 62 * max(0, lift)), lift * 0.72, (lift + f.get("smirk", 0)) * 0.72
+
+
+def lips(c, f):
+    """The mouth as it is seen from the front."""
     line, corner = (84, 84, 84), 0.0165
     if f["mouth"] == "smile":
-        m = [(-corner * 0.72, 0.0407), (-corner * 0.35, 0.0377), (corner * 0.35, 0.0377), (corner * 0.72, 0.0407)]
+        m = [(-corner * 0.82, 0.0400), (-corner * 0.38, 0.0382), (corner * 0.38, 0.0382), (corner * 0.82, 0.0400)]
         opened = np.vstack([spline(m, 30), spline([m[-1], (0.004, 0.0333), (-0.004, 0.0333), m[0]], 30)])
         c.lay(c.shape(opened), "#a8444a")
         c.lay(ImageChops.multiply(c.shape(opened), c.shape(disc(0, 0.0333, 0.006, 0.0022))), "#e08a84")
-        c.lay(c.shape(stroke([(-corner * 0.85, 0.0419), *m[1:3], (corner * 0.85, 0.0419)], [0.0004, 0.0013, 0.0013, 0.0004])), line, SKIN)
+        c.lay(c.shape(stroke([(-corner * 0.92, 0.0405), *m[1:3], (corner * 0.92, 0.0405)], [0.0004, 0.0013, 0.0013, 0.0004])), line, SKIN)
     elif f["mouth"] in ("eager", "beam"):
         # About to say something: the lips are apart, the corners up, no teeth. For "beam" it is wide open with joy.
         wide, deep = (1.24, 1.38) if f["mouth"] == "beam" else (1, 1)
         big = lambda pts: [(x * wide, 0.0412 + (y - 0.0412) * deep) for x, y in pts]
-        top = [(-0.0150, 0.0412), (-0.0075, 0.0396), (0.0, 0.0392), (0.0075, 0.0396), (0.0150, 0.0412)]
+        top = [(-0.0160, 0.0408), (-0.0080, 0.0398), (0.0, 0.0396), (0.0080, 0.0398), (0.0160, 0.0408)]
         low = [(0.0092, 0.0335), (0.0, 0.0303), (-0.0092, 0.0335)]
         top, low = big([(x, y if deep == 1 else 0.0412 + (y - 0.0412) * 0.75) for x, y in top]), big(low)
         inside = c.shape(np.vstack([spline(top, 30), spline([top[-1], *low, top[0]], 30)]))
@@ -1069,7 +1113,7 @@ def paint(look, shut=False, mood=None, close=False, apart=False):
         c.lay(c.shape(stroke(top, [0.0003, 0.0010, 0.0008, 0.0010, 0.0003])), (84, 80, 80), SKIN)
         c.lay(c.shape(stroke([top[-1], *low, top[0]], [0.0003, 0.0005, 0.0006, 0.0005, 0.0003])), (112, 104, 104), SKIN)
         for m in (-1, 1):
-            c.lay(c.shape(stroke([(m * 0.0143 * wide, 0.0407), (m * (0.0143 * wide + 0.0023), 0.0431)], [0.0009, 0.0002])), (92, 88, 88), SKIN)
+            c.lay(c.shape(stroke([(m * 0.0152 * wide, 0.0406), (m * (0.0152 * wide + 0.0022), 0.0413)], [0.0009, 0.0002])), (92, 88, 88), SKIN)
     elif f["mouth"] == "oh":
         # An upright round: the breath stops.
         big = lambda pts: [(x * 1.35, 0.0356 + (y - 0.0356) * 1.35) for x, y in pts]
@@ -1086,21 +1130,25 @@ def paint(look, shut=False, mood=None, close=False, apart=False):
         # Lips pressed together: a short hard line, its ends pulled down, and the lower lip pushed up under it.
         c.lay(c.shape(stroke([(-0.0098, 0.0357), (-0.0060, 0.0374), (0.0004, 0.0378), (0.0064, 0.0375), (0.0104, 0.0360)], [0.0004, 0.0017, 0.0020, 0.0017, 0.0004])), (62, 62, 62), SKIN)
         c.lay(c.shape(stroke([(-0.0050, 0.0316), (0, 0.0322), (0.0050, 0.0316)], [0.0002, 0.0014, 0.0002])), (128, 128, 128), SKIN, 0.8)
-    elif f["mouth"] in ("set", "wince", "glad", "snarl", "shout"):
+    elif f["mouth"] in ("set", "wince", "glad", "snarl", "shout", "say", "ah"):
         # An open mouth: its upper line bends one way and its lower another; dark inside, teeth above, a tongue below.
         top, low, teeth = {
             "set": ([(-0.0138, 0.0376), (-0.0058, 0.0389), (0.0060, 0.0388), (0.0142, 0.0374)], [(0.0094, 0.0322), (-0.0090, 0.0323)], 1.0),
             "snarl": ([(-0.0104, 0.0366), (-0.0050, 0.0380), (0.0060, 0.0396), (0.0136, 0.0418)], [(0.0112, 0.0336), (-0.0052, 0.0344)], 0.8),
             "shout": ([(-0.0112, 0.0378), (-0.0052, 0.0394), (0.0056, 0.0394), (0.0116, 0.0376)], [(0.0086, 0.0270), (-0.0082, 0.0270)], 0.30),
             "wince": ([(-0.0150, 0.0356), (-0.0066, 0.0390), (0.0048, 0.0382), (0.0134, 0.0352)], [(0.0082, 0.0306), (-0.0096, 0.0306)], 0.62),
-            "glad": ([(-0.0132, 0.0410), (-0.0054, 0.0381), (0.0058, 0.0381), (0.0140, 0.0416)], [(0.0062, 0.0322), (-0.0050, 0.0322)], 0.34),
+            "say": ([(-0.0084, 0.0384), (-0.0032, 0.0380), (0.0036, 0.0380), (0.0088, 0.0385)], [(0.0046, 0.0343), (-0.0040, 0.0343)], 0.0),
+            "ah": ([(-0.0116, 0.0396), (-0.0050, 0.0386), (0.0054, 0.0386), (0.0121, 0.0398)], [(0.0074, 0.0296), (-0.0064, 0.0296)], 0.30),
+            # The upper lip is nearly straight and the lower one wide: with corners that turn up it was a crescent, and looked put on.
+            "glad": ([(-0.0160, 0.0402), (-0.0064, 0.0388), (0.0068, 0.0388), (0.0166, 0.0404)], [(0.0084, 0.0314), (-0.0074, 0.0314)], 0.24),
         }[f["mouth"]]
         inside = c.shape(np.vstack([spline(top, 30), spline([top[-1], *low, top[0]], 30)]))
         c.lay(inside, "#6e2a33")
         if teeth < 1:
             c.lay(ImageChops.multiply(inside, c.shape(disc(0.0004, low[0][1] - 0.0002, 0.0052, 0.0022))), "#c9686a")
         white = np.array(top) - [0, 0.0009]
-        c.lay(ImageChops.multiply(inside, c.shape(np.vstack([spline(np.array(top) + [0, 0.001], 30), spline(white - [0, 0.0052 * teeth], 30)[::-1]]))), "#f4ecea")
+        if teeth:
+            c.lay(ImageChops.multiply(inside, c.shape(np.vstack([spline(np.array(top) + [0, 0.001], 30), spline(white - [0, 0.0052 * teeth], 30)[::-1]]))), "#f4ecea")
         if teeth == 1:  # clenched: the two rows meet in a line
             c.lay(ImageChops.multiply(inside, c.shape(stroke(np.array(top) - [0, 0.0032], [0.0005, 0.0009, 0.0005]))), "#7d4a50")
         c.lay(c.shape(stroke(top, [0.0005, 0.0015, 0.0015, 0.0005])), (60, 60, 60), SKIN)
@@ -1114,15 +1162,14 @@ def paint(look, shut=False, mood=None, close=False, apart=False):
         c.lay(c.shape(stroke([(-0.0042, 0.0312), (0, 0.0308), (0.0042, 0.0312)], [0.0002, 0.0010, 0.0002])), (150, 150, 150), SKIN, 0.6)
     elif f["mouth"] == "soft":
         # Closed and at ease: one thin line, nearly level, that rises a little (`smile`) and fades out before its corners could curl.
-        wide, tip = 0.0112 * f.get("wide", 1), f.get("smile", 0)
-        up = tip + f.get("smirk", 0)  # half a smile: one corner only
-        c.lay(c.shape(stroke([(-wide, 0.0379 + tip * 0.8), (-wide * 0.5, 0.0377 + tip * 0.26), (0, 0.0376), (wide * 0.5, 0.0377 + up * 0.30), (wide, 0.0379 + up)], [0.0002, 0.0012, 0.0015, 0.0012, 0.0002])), (78, 78, 78), SKIN)
+        wide, tip, up = smile(f)  # half a smile: one corner only
+        c.lay(c.shape(stroke([(-wide, 0.0377 + tip), (-wide * 0.5, 0.0376 + tip * 0.27), (0, 0.0376), (wide * 0.5, 0.0376 + up * 0.27), (wide, 0.0377 + up)], [0.0004, 0.0014, 0.0011, 0.0014, 0.0004])), (78, 78, 78), SKIN)
         c.lay(c.shape(stroke([(-0.0040, 0.0315), (0, 0.0311), (0.0040, 0.0315)], [0.0002, 0.0010, 0.0002])), (150, 150, 150), SKIN, 0.6)
     elif f["mouth"] == "firm":
         c.lay(c.shape(stroke([(-corner * 0.8, 0.0377), (-0.003, 0.0369), (0.006, 0.0374), (corner * 0.86, 0.0403)], [0.0007, 0.0014, 0.0013, 0.0006])), (70, 70, 70), SKIN)
         c.lay(c.shape(stroke([(-0.005, 0.0310), (0, 0.0303), (0.005, 0.0310)], [0.0002, 0.001, 0.0002])), (150, 150, 150), SKIN, 0.7)
     else:
-        c.lay(c.shape(stroke([(-corner * 0.66 * f.get("wide", 1), 0.0387 + f.get("smile", 0)), (-0.003, 0.0374), (0.003, 0.0374), (corner * 0.7 * f.get("wide", 1), 0.0392 + f.get("smile", 0))], [0.0003, 0.0012, 0.0012, 0.0003])), line, SKIN)
+        c.lay(c.shape(stroke([(-corner * 0.70 * f.get("wide", 1) * (1 + 40 * f.get("smile", 0)), 0.0384 + f.get("smile", 0) * 0.6), (-0.004, 0.0375), (0.004, 0.0375), (corner * 0.72 * f.get("wide", 1) * (1 + 40 * f.get("smile", 0)), 0.0386 + f.get("smile", 0) * 0.6)], [0.0003, 0.0012, 0.0012, 0.0003])), line, SKIN)
         c.lay(c.shape(stroke([(-0.005, 0.0317), (0, 0.0311), (0.005, 0.0317)], [0.0002, 0.001, 0.0002])), (155, 155, 155), SKIN, 0.7)
     if {"fine", "deep"} & EYES.get(f.get("eyes"), {}).keys() and f["mouth"] in ("still", "soft", "calm", "smile"):
         # From the side only the corner of the mouth is left to see: a short dark line there.
@@ -1132,9 +1179,9 @@ def paint(look, shut=False, mood=None, close=False, apart=False):
             elif f["mouth"] == "soft":
                 x, y = wide * 0.96, 0.0379 + (up * 0.95 if m > 0 else tip * 0.75)
             elif f["mouth"] == "calm":
-                x, y = corner * 0.68 * f.get("wide", 1), 0.0389 + f.get("smile", 0)
+                x, y = corner * 0.71 * f.get("wide", 1) * (1 + 40 * f.get("smile", 0)), 0.0385 + f.get("smile", 0) * 0.6
             else:
-                x, y = corner * 0.85, 0.0419
+                x, y = corner * 0.92, 0.0405
             c.lay(c.shape(stroke([(m * (x - 0.0036), y + (0.0 if f["mouth"] == "still" else -0.0010)), (m * (x - 0.0006), y), (m * (x + 0.0013), y + (0.0002 if f["mouth"] == "still" else 0.0 if f["mouth"] == "soft" else 0.0010))], [0.0003, 0.0007 if f["mouth"] == "soft" else 0.0015, 0.0004])), (52, 52, 52), SKIN)
     return c
 
@@ -1150,7 +1197,7 @@ ACROSS = [(-0.0110, 0.0815), (0.0110, 0.0815), (0.0110, 0.0700), (-0.0110, 0.070
 CLOSED = ("soft", "still", "calm", "uneasy", "pressed")
 
 
-def seen_from_side(f):
+def seen_from_side(f, bow=0):
     """
     Lips and nose for eyes that look from the side, where the line of the mouth alone would hang in the air: dark and thick in the
     dip of the outline and thin at its corner, a shade on the underside of the upper lip and one under the lower. The marks that
@@ -1178,8 +1225,9 @@ def seen_from_side(f):
     if not closed:
         return c
     # Where the line of the front ends.
-    tip = {"soft": f.get("smile", 0) + f.get("smirk", 0) / 2, "uneasy": -0.0018, "pressed": -0.0016, "still": 0.0009 + f.get("smirk", 0) / 2, "calm": 0.0013 + f.get("smile", 0)}[f["mouth"]]
-    wide = {"still": 0.0106, "calm": 0.0116}.get(f["mouth"], 0.0112) * f.get("wide", 1)
+    tip = {"soft": sum(smile(f)[1:]) / 2, "uneasy": -0.0018, "pressed": -0.0016, "still": 0.0009 + f.get("smirk", 0) / 2, "calm": 0.0009 + f.get("smile", 0) * 0.6}[f["mouth"]]
+    wide = smile(f)[0] if f["mouth"] == "soft" else {"still": 0.0106, "calm": 0.0116}.get(f["mouth"], 0.0112) * f.get("wide", 1)
+    tip += bow * wide * wide
     # They run on past the middle, or full lips show where they end.
     way = [(-0.0050, 0.0380), (0, 0.0376), (wide * 0.5, 0.0377 + tip * 0.28), (wide * 1.02, 0.0379 + tip * 0.95)]
     c.lay(c.shape(np.vstack([spline(way, 30), spline([(wide * 0.86, 0.0386 + tip * 0.8), (wide * 0.45, 0.0412), (0, 0.0436), (-0.0050, 0.0382)], 30)])), (166, 166, 166), SKIN, 0.85)
@@ -1193,7 +1241,7 @@ def side_part(look, mood=None):
     part = Part(Atlas(264, 264))
     patch = part.atlas.patch(256, 256)
     f = {**FACES[look], **(MOODS[mood] if mood else {}), **FACES[look].get(mood, {})}
-    c = seen_from_side(f)
+    c = seen_from_side(f, 0 if look in PLANE else BOW.get(f["mouth"], 0))
     across, low, high = 0.018, 0.0270, 0.0975
     box = [round(v) for v in (*c.px([(-across, high)])[0], *c.px([(across, low)])[0])]
     patch.rgb, patch.mask, patch.alpha = (i.crop(box).resize((256, 256), Image.Resampling.BOX) for i in (c.rgb, c.mask, c.alpha))
@@ -1202,6 +1250,31 @@ def side_part(look, mood=None):
     # A little under the skin, or it would stand out beyond the outline; the game draws it as if it were nearer (`laidOn`).
     p = np.stack([xx, hh + CHIN, front_of_face(xx, hh) - 0.0005], -1)
     part.grid(p, patch, painted, away=(0, CHIN + 0.09, -0.2), vs=(high - rows) / (high - low), normals=round_face)
+    return part
+
+
+TALK = {"small": "say", "wide": "ah", "round": "oh"}  # the mouths of somebody who speaks, laid over whatever face there is
+
+
+def talk_part(look, shape):
+    """
+    One mouth of somebody who speaks, on a patch of skin that covers the mouth of the face below, so that every mood can talk.
+    The game shows one after another (`speech.ts`).
+    """
+    part = Part(Atlas(264, 264))
+    patch = part.atlas.patch(256, 256)
+    c = Canvas()
+    c.lay(c.shape(disc(0, 0.0362, 0.0196, 0.0088)).filter(ImageFilter.GaussianBlur(9)), (200, 200, 200), SKIN)
+    c.bow = 0 if look in PLANE else BOW.get(TALK[shape], 0)
+    lips(c, {**FACES[look], "mouth": TALK[shape]})
+    c.bow = 0
+    across, low, high = 0.026, 0.0225, 0.0505
+    box = [round(v) for v in (*c.px([(-across, high)])[0], *c.px([(across, low)])[0])]
+    patch.rgb, patch.mask, patch.alpha = (i.crop(box).resize((256, 256), Image.Resampling.BOX) for i in (c.rgb, c.mask, c.alpha))
+    rows = np.array([high, *[h for h in MOUTH if low < h < high][::-1], low])
+    xx, hh = np.meshgrid(np.linspace(-across, across, 25), rows)
+    part.opens = OPENS[TALK[shape]]
+    part.grid(np.stack([xx, hh + CHIN, front_of_face(xx, hh) + 0.0002], -1), patch, painted, away=(0, CHIN + 0.09, -0.2), vs=(high - rows) / (high - low), normals=round_face)
     return part
 
 

@@ -131,6 +131,8 @@ export interface Motion {
   free?: boolean;
   /** Looks at whoever stands before it. */
   attentive?: boolean;
+  /** Holds something out in its right hand. */
+  offers?: boolean;
   /** How it stands when it stands about (`stances.ts`), and where a hilt is to lay a hand on. */
   manner?: Manner | undefined;
   hilt?: Standing["hilt"];
@@ -515,6 +517,7 @@ export function poseHumanoid(m: Motion): Pose {
       calm: 1 - busy,
       torch: !m.free,
       attentive: m.attentive,
+      offers: m.offers,
     });
   }
 

@@ -87,19 +87,19 @@ export function seeing(
 
 /**
  * Where somebody looks who looks at nothing in particular: it stays for a while, then it is elsewhere at once, for eyes
- * never glide. Mostly near the middle. Call it with the seconds gone by; true: it has just moved, a good moment to blink.
+ * never glide. Mostly near the middle. Call it with the seconds gone by, and which share of the way they may go; true: it has just moved, a good moment to blink.
  */
 export function wandering(
   at: Vector2,
   chance: () => number = Math.random,
-): (seconds: number) => boolean {
+): (seconds: number, reach?: number) => boolean {
   let left = 1 + chance() * 2;
-  return (seconds) => {
+  return (seconds, reach = 1) => {
     left -= seconds;
     if (left > 0) return false;
     left = 1 + chance() * 3;
     const back = chance() < 0.4;
-    const some = (most: number): number => (chance() * 2 - 1) * most;
+    const some = (most: number): number => (chance() * 2 - 1) * most * reach;
     const from = at.x;
     if (back) at.set(0, 0);
     else at.set(some(FARTHEST.x), some(FARTHEST.y));

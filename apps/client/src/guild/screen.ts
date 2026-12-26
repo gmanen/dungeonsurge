@@ -98,6 +98,7 @@ export function openGuildScreen(options: GuildScreenOptions): GuildScreen {
       seen.textContent = whole.slice(0, told);
       unseen.textContent = whole.slice(told);
       box.classList.toggle("is-said", told >= whole.length);
+      desk.speaks = told < whole.length;
       if (told >= whole.length) window.clearInterval(clock);
     };
     show();
@@ -135,6 +136,7 @@ export function openGuildScreen(options: GuildScreenOptions): GuildScreen {
     at = next;
     const line = talk[at]!;
     desk.mood = line.mood ?? null;
+    desk.offers = line.does === "card";
     if (line.does === "papers") desk.papers = true;
     if (line.does === "taken") {
       desk.papers = false;
