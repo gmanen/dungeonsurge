@@ -22,7 +22,7 @@ export const FALLEN: Readonly<Record<string, PropModel>> = {
   "struck-floor": {
     build(b) {
       b.worn("struck-floor");
-      stones(b, 9, 1, 0.035, 5561);
+      stones(b, 9, 1, 0.022, 5561);
     },
   },
   /** Belts, a satchel, and a cord of guild cards, on the pegs of a frame. */
@@ -30,7 +30,7 @@ export const FALLEN: Readonly<Record<string, PropModel>> = {
     wall: true,
     build(b) {
       b.worn("strap-hooks");
-      b.worn("card-cord", { at: [-0.04, 1.555, -0.11] });
+      b.worn("card-cord", { at: [-0.04, 1.235, -0.11] });
     },
   },
 };

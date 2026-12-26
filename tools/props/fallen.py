@@ -97,7 +97,7 @@ def cloaked_friend(seed=5100):
     edge = np.minimum((1 - np.abs(u)) * half, (1 - np.abs(v)) * 1.2)
     c = np.where(((edge > 0.045) & (edge < 0.08))[:, None], linear("#a89f84") * (0.8 + out[:, None] * 12), c)
     c = c * (1 - 0.3 * np.exp(-edge / 0.02)[:, None])
-    cloak = Piece("cloth", q, tri, c, n, rest=flat[:, [0, 2, 1]] * 2.4)
+    cloak = Piece("cloth", q, tri, c, n, rest=flat[:, [0, 2, 1]] * 1.5)
     # Its clasp lies over the breast, where it was closed for the last time.
     near = int(np.argmin(np.linalg.norm(flat - [0, 0, -0.5], axis=1)))
     at, up = q[near], n[near]
@@ -191,7 +191,7 @@ WHO = [("#3a2a22", "#5a4632"), ("#8a8078", "#4a3a3a"), ("#a8743c", "#434f3e"), (
 
 
 def card_cord(seed=5200, wide=0.92, sag=0.13):
-    """A cord with a loop at each end at x = ±wide/2 and y = 0, eight cards on it."""
+    """A cord with eight cards on it, the loops at its ends at x = ±wide/2 and y = 0.32, so that it hangs clear of y = 0."""
     r = np.random.default_rng(seed)
     y = lambda x: -sag * (1 - (2 * x / wide) ** 2)
     xs = np.linspace(-wide / 2, wide / 2, 9)
@@ -210,7 +210,7 @@ def card_cord(seed=5200, wide=0.92, sag=0.13):
         loop.ends = None
         out.append(loop)
         out += group(card(seed + 40 + i, wear, 0.18, hair, dress), (x, y(x) - 0.012, z), (r.uniform(-0.06, 0.02), r.uniform(-0.18, 0.18), r.normal() * 0.09))
-    return out
+    return group(out, (0, 0.32, 0))
 
 
 def fallen_card(seed=5300):
@@ -303,7 +303,11 @@ def packs_heap(seed=5400):
     add(helmet(seed + 190), (-0.36, 0.5, 0.7), (0.25, 0.6, 0.2))
     add(helmet(seed + 195), (0.14, 1.9, -0.44), (0.12, 0.5, -0.12))
     add(sword(seed + 200, 0.84), (-0.42, 1.0, 0.74), (-math.pi / 2 + 0.06, -1.9, 0))
-    return out
+    # It keeps within its place: no more than 1.05 from the middle to any side.
+    lo, hi = np.min([q.p.min(0) for q in out], 0), np.max([q.p.max(0) for q in out], 0)
+    size = min(1, 2.1 / max(hi[0] - lo[0], hi[2] - lo[2]))
+    mid = (lo + hi) / 2 * size
+    return group(out, (-mid[0], 0, -mid[2]), scale=size)
 
 
 def struck_floor(seed=5500):
@@ -407,7 +411,7 @@ def belt(at, long, seed, color=STRAP, wide=0.05):
 def strap_hooks(seed=5600):
     """A frame of beams against a wall, and on its pegs what adventurers wore: belts and a satchel.
 
-    Two pegs, 0.92 apart, are left for the cord of cards: at (-0.04, 1.555, -0.11) its middle hangs right.
+    Two pegs, 0.92 apart, are left for the cord of cards: at (-0.04, 1.235, -0.11) its middle hangs right.
     """
     z = -0.34
     out = [post((x, z), 1.72, 0.13, seed + i, FRAME[i % 3], (0, lean)) for i, (x, lean) in enumerate(((-0.78, 0.015), (0.8, -0.02)))]
