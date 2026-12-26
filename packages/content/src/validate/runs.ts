@@ -48,7 +48,9 @@ export const checkRuns: Checker = ({ c, err, ids }) => {
   // Items: anything looted can be disassembled.
   for (const item of c.items) {
     const where = `items.${item.id}`;
-    if (!item.salvage || item.salvage.length === 0) {
+    if (item.unique) {
+      if (item.salvage) err(`${where}: is one of a kind, so it gives no salvage`);
+    } else if (!item.salvage || item.salvage.length === 0) {
       err(`${where}: has no salvage; every item must give materials when disassembled`);
     } else checkSalvage(where, item.salvage);
   }
@@ -66,7 +68,11 @@ export const checkRuns: Checker = ({ c, err, ids }) => {
         err(`${at}: unknown supply "${e.supply}"`);
       }
       if (e.kind === "item") {
-        for (const id of e.items ?? []) if (!ids.items.has(id)) err(`${at}: unknown item "${id}"`);
+        for (const id of e.items ?? []) {
+          if (!ids.items.has(id)) err(`${at}: unknown item "${id}"`);
+          if (c.items.some((item) => item.id === id && item.unique))
+            err(`${at}: "${id}" is one of a kind, so it is never found by chance`);
+        }
         if (!e.items && c.items.length === 0) err(`${at}: drops any item, but items.json is empty`);
       }
     });

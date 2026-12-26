@@ -61,6 +61,14 @@ describe("materials and salvage", () => {
     fires((d) => (d.items[0].salvage = []), "has no salvage");
   });
 
+  it("what is one of a kind is not taken apart, and never found by chance", () => {
+    fires((d) => (d.items[0].unique = true), "so it gives no salvage");
+    fires((d) => {
+      const id = d.items.find((i: any) => i.unique).id;
+      d.loot[0].entries.push({ kind: "item", weight: 1, items: [id] });
+    }, "so it is never found by chance");
+  });
+
   it("at least one rarity can drop", () => {
     fires(
       (d) => d.rarities.forEach((r: any) => (r.dropWeight = 0)),

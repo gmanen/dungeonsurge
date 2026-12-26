@@ -274,6 +274,8 @@ const disassemble: Handler<"disassemble"> = (ctx, command) => {
   const s = ctx.s;
   const instance = Number.isInteger(command.item) ? s.pack.items[command.item] : undefined;
   if (!instance) return "There is no such item in the pack.";
+  const base = indexContent(ctx.content).items.get(instance.item);
+  if (base?.unique) return `${base.name} is the only one there is: nobody takes it apart.`;
   const materials = salvageOf(ctx.content, instance);
   const items = [...s.pack.items];
   items.splice(command.item, 1);

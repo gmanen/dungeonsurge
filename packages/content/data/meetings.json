@@ -118,7 +118,7 @@
       { "id": "lets-go", "who": "finch", "text": "Let's get her card back." }
     ],
     "resume": "ask",
-    "gift": { "item": "short-sword", "rarity": "uncommon", "affixes": ["of-strength"] },
+    "gift": { "item": "kept-sword", "rarity": "uncommon", "affixes": ["of-strength"] },
     "again": { "who": "dorn", "text": "On your feet. We know how he fights now." },
     "after": [
       {

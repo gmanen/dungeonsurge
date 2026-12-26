@@ -54,7 +54,7 @@ export function rollLoot(content: Content, tableId: string, rng: Rng): Loot {
     const entry = pickWeighted(rng, table.entries, (e) => e.weight);
     switch (entry.kind) {
       case "item": {
-        const bases = entry.items ?? content.items.map((item) => item.id);
+        const bases = entry.items ?? content.items.flatMap((i) => (i.unique ? [] : [i.id]));
         loot.items.push(rollItem(content, rng.pick(bases), rng));
         break;
       }

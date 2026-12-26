@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyRunCommand,
   blankForm,
+  createRng,
   createRun,
   hearthOf,
   isWithThem,
@@ -10,6 +11,7 @@ import {
   playFrom,
   playRun,
   register,
+  rollLoot,
   runSummary,
   stepRun,
   validateBuild,
@@ -189,6 +191,18 @@ describe("the people by the last fire", () => {
     const before = found.party[0]!.build.equipment.length + found.pack.items.length;
     expect(state.party[0]!.build.equipment.length + state.pack.items.length).toBe(before + 1);
     expect(hexOf(state, 0)).not.toEqual(fire(state));
+  });
+
+  it("nobody breaks down their friend's sword, and nobody finds a second one", () => {
+    const { state } = joined();
+    const pack = { ...state.pack, items: [{ ...meeting!.gift! }] };
+    const result = applyRunCommand(content, { ...state, pack }, { type: "disassemble", item: 0 });
+    expect(result).toEqual({ ok: false, error: expect.stringMatching(/^Jorun's Sword is .*\.$/) });
+    const rng = createRng(3);
+    const any = content.loot.find((t) => t.entries.some((e) => e.kind === "item" && !e.items))!;
+    for (let i = 0; i < 400; i++)
+      for (const { item } of rollLoot(content, any.id, rng).items)
+        expect(item).not.toBe(meeting!.gift!.item);
   });
 
   it("do not idle, whistle or warm their hands: they mourn", () => {
