@@ -128,8 +128,8 @@ export const IdleSchema = z.strictObject({
   everyone: z.boolean().optional(),
   /** Done beside a `warm` prop, facing it; each companion does so once per prop. */
   warmth: z.boolean().optional(),
-  /** Only done at something in the town that offers it (`things` in city.json). */
-  offered: z.boolean().optional(),
+  /** Only done at something in the town that offers it (`things` in city.json): what the player is asked there. */
+  offered: z.string().min(1).optional(),
 });
 
 /** A thing standing in the dungeon: furniture, debris, a chest, a brazier. Occupies one hex. */

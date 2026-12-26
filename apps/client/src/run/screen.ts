@@ -471,6 +471,11 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   function browse(on: boolean): void {
     if (on && (view || paused || scene)) return;
     browsing = on;
+    if (!on) {
+      // Whoever was given something to drink does so once one looks at them again.
+      for (const member of thirsty) if (!session.state.party[member]?.downed) world.drink(member);
+      thirsty.clear();
+    }
     card?.close();
     things.hidden = !on;
     carry = 0;
@@ -641,7 +646,21 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
 
   // --- what the run says ----------------------------------------------------------------
 
+  /** Who was handed a draught while the pack lay open before the world. */
+  const thirsty = new Set<number>();
+
+  /** Who drinks something in this batch: a supply that heals one of them. */
+  function drinkers(batch: readonly RunEvent[]): number[] {
+    const supplies = indexContent(content).supplies;
+    if (!batch.some((e) => e.type === "supplyUsed" && supplies.get(e.supply)?.use.kind === "heal"))
+      return [];
+    return batch.flatMap((e) => (e.type === "healed" ? [e.member] : []));
+  }
+
   function onEvents(batch: readonly RunEvent[]): void {
+    for (const member of drinkers(batch))
+      if (browsing) thirsty.add(member);
+      else world.drink(member);
     // A fight changes the run fifty times a second: the panels follow what it says.
     if (batch.some((e) => e.type !== "fight") || !session.state.fight) panelsDirty = true;
     let used: Hex | null = null;

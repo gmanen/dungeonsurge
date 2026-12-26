@@ -635,6 +635,7 @@ describe("poses", () => {
       "rummage",
       "kick",
       "inspect",
+      "drink",
     ] as const;
     for (const pose of [poseHumanoid, poseStooped, poseRat, poseSpider])
       for (const style of styles)

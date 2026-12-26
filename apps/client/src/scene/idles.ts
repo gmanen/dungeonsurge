@@ -31,7 +31,7 @@ export type Activity =
   | "ache";
 
 /** A small thing in the hands meanwhile. */
-export type Trinket = "book" | "pebble" | "curio";
+export type Trinket = "book" | "pebble" | "curio" | "flask";
 
 export interface Busy {
   /** Both hands are needed: the torch is laid on the ground first. */
