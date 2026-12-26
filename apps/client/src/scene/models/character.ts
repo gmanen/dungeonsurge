@@ -449,6 +449,8 @@ function dress(
       for (const { mesh } of parts) {
         if (lined.has(mesh)) continue;
         mesh.removeFromParent();
+        // The model's own lists still hold the part, but its shape is in the joined one now.
+        mesh.geometry = new BufferGeometry();
         (mesh.material as Material).dispose();
         meshes.splice(meshes.indexOf(mesh), 1);
       }
@@ -622,6 +624,7 @@ export async function loadCharacter(
   // a town full of people filled the memory with them.
   const worn = new Set(picturesOf(skins).map((texture) => texture.image as unknown));
   for (const picture of unpacked) if (!worn.has(picture)) picture.close();
+  if (ink.brief) putDownOnceSent(picturesOf(skins));
   const drawn: SkinnedMesh[] = [];
   scene.traverse((o) => {
     if (o instanceof SkinnedMesh) drawn.push(o);
@@ -1003,6 +1006,14 @@ const picturesOf = (skins: readonly Material[]): Texture[] =>
     const all = [(skin as MeshToonMaterial).map, relief, (sight as Sight | undefined)?.iris, lids];
     return all.filter((texture): texture is Texture => texture instanceof Texture);
   });
+
+/** Each picture goes as soon as the graphics chip has its own copy. One that two textures share stays. */
+function putDownOnceSent(textures: readonly Texture[]): void {
+  const all = [...new Set(textures)];
+  for (const texture of all)
+    if (all.every((other) => other === texture || other.source !== texture.source))
+      texture.onUpdate = () => putDown(texture.image);
+}
 
 function clear(root: Object3D, skins: readonly Material[], materials: FigureMaterials): void {
   for (const texture of picturesOf(skins)) {

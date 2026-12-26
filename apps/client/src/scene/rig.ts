@@ -59,6 +59,8 @@ const ATTRIBUTES = [
 /** Shared by every figure: the fog. */
 export interface FigureInk {
   fog: FogField;
+  /** Pictures painted for one figure go once the graphics chip has them. Only where a lost chip means a new stage. */
+  brief?: boolean;
 }
 
 export interface FigureMaterials {
