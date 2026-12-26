@@ -7,6 +7,7 @@ import type { CharacterBuild, Content, Town } from "@dungeonsurge/content";
 import { h, replace } from "../dom.ts";
 import { ANY_WALK_KEYS, askWalkKeys, byTouch, isWalkKey, walkDirection } from "../fight/input.ts";
 import type { FightRenderer } from "../fight/renderer.ts";
+import { createStick } from "../fight/stick.ts";
 import { clampZoom, followCamera, ZOOM_START, zoomCamera, type Camera } from "../run/camera.ts";
 import { memberKey } from "../run/keys.ts";
 import { characterFigure } from "../scene/appearance.ts";
@@ -111,6 +112,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     return a && b ? Math.hypot(a[0] - b[0], a[1] - b[1]) : 0;
   };
   const held = new Set<string>();
+  const stick = byTouch() ? createStick() : null;
 
   const host = h("div", { class: "world-host arena-host" });
   const where = h("span", { class: "run-where" }, town.name);
@@ -139,6 +141,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     "div",
     { class: "play world-screen" },
     host,
+    stick?.element,
     h(
       "div",
       { class: "world-right" },
@@ -185,7 +188,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
   const met = new Set<string>();
   void askWalkKeys().then((keys) => {
     hint.textContent = byTouch()
-      ? "Tap to walk · two fingers to zoom"
+      ? "Walk with the stick or a tap · two fingers to zoom"
       : `${keys || ANY_WALK_KEYS} or a click to walk · mouse wheel to zoom`;
   });
 
@@ -197,7 +200,10 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     e.preventDefault();
   }
   const onKeyUp = (e: KeyboardEvent): void => void held.delete(e.code);
-  const onBlur = (): void => held.clear();
+  const onBlur = (): void => {
+    held.clear();
+    stick?.release();
+  };
   function onPointerDown(e: PointerEvent): void {
     if (e.button !== 0) return;
     if (e.pointerType === "touch") fingers.set(e.pointerId, [e.clientX, e.clientY]);
@@ -241,7 +247,12 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
   const specs = options.party.map((build) => characterFigure(content, build));
   const stopFrames = renderer.onFrame((deltaMs) => {
     const seconds = Math.min(deltaMs / 1000, LONGEST);
-    const pressed = walkDirection(held);
+    const pressed = walkDirection(held) ?? stick?.way() ?? null;
+    if (pressed) {
+      // Whoever walks by hand has done with where a tap was leading.
+      way = [];
+      wanted = null;
+    }
     // On screen y goes down; in the plan it goes away.
     // On the weakest machines nobody strolls.
     if (stage.lively)
