@@ -1122,6 +1122,12 @@ The figure has about 75,000 triangles, 54,000 of them clothes; its file is 0.92 
 - **A few narrow locks over the joins** break the row of broad ones: three or four in a fringe, five behind. Short hair at a shaved side is many thin wisps in the dark tones; wide ones look like leaves.
 - **`Hair.front()` is for heads with a fringe.** On an open forehead it makes bangs, and it turns a spiky fringe into a comb.
 - **A full beard is two rows of tapering locks** over a ground that follows the jaw's own edge to the throat. A flat strip under the jaw shows from the side. The upper row is light, the lower one dark: mixed, the tones look like tiles. No shine on it.
+- **From the side one soft line runs from the hair to the nose,** with no more than a shallow dip at the eyes. Look at every new head in pure
+  profile, from both sides, first without hair. The planes on which the eyes lie must turn into the round of the forehead slowly, up into the
+  hair (`_shape` in `planes.py`): where they ended just above the brow, the forehead hung over the eyes like a shelf. The front line may come
+  forward by half a unit between the bridge of the nose and the forehead, not by two.
+- **A fringe has a side too.** A lock at the temple, between the fringe and the hair before the ear, covers the edge of the forehead; it ends
+  beside the eye, and leaves it free from the front and from the game's camera.
 - **What changes a head must end at the neck.** The profile once pushed the breast forward too, and skin came through three collars (`chest` in `tools/kit/build.py`). Look at every throat from four sides after a change to `heads.py`.
 - **Measure flicker, do not guess it:** sixty frames of walking at the game's camera, and count the pixels that jump and come straight back, before and after.
 
