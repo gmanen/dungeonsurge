@@ -27,6 +27,7 @@ import type { Mixer } from "../audio/mixer.ts";
 import { h, replace } from "../dom.ts";
 import { runFight, startFight, type Fight } from "../fight/fight.ts";
 import { ANY_WALK_KEYS, askWalkKeys, byTouch, isPauseKey, isWalkKey } from "../fight/input.ts";
+import { createStick } from "../fight/stick.ts";
 import { createCard, partyOf } from "../fight/cards.ts";
 import { createPausePanel } from "../fight/pause.ts";
 import type { FightRenderer } from "../fight/renderer.ts";
@@ -167,7 +168,11 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     "Leave the dungeon",
   );
 
-  const panels = createRunPanels(content, (command) => send(command));
+  const panels = createRunPanels(
+    content,
+    (command) => send(command),
+    (member) => cards[member]?.copy() ?? null,
+  );
   // A collapse is left out of the map, like the rock it has become.
   const { map } = session.state;
   const collapse = content.biomes.find((b) => b.id === map.biome)?.layout.collapse.prop;
@@ -301,6 +306,8 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       };
     },
   });
+  /** The same one all through the run: a thumb on it walks on into a fight. */
+  const stick = byTouch() ? createStick() : null;
   /** What a fight puts on screen; empty while exploring. */
   const fightLayer = h("div", { class: "world-fight" });
   const offers = h("div", { class: "world-offers", attrs: { "data-run-offers": "" } });
@@ -315,6 +322,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     { class: "play world-screen" },
     host,
     fightLayer,
+    stick?.element,
     h("div", { class: "world-left" }, party, thingsButton),
     h(
       "div",
@@ -364,6 +372,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   function freeze(on: boolean): void {
     carry = 0;
     held.clear();
+    stick?.release();
     view?.release();
     if (view) view.fight.paused = on;
     mixer.setPaused(on);
@@ -383,6 +392,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     things.hidden = !on;
     carry = 0;
     held.clear();
+    stick?.release();
     thingsButton.blur();
   }
 
@@ -410,6 +420,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       mixer,
       host,
       fight,
+      stick,
       party: session.state.party.map((m) => m.build),
       cards: new Map(
         inFight.flatMap(([id, who]) => {
@@ -499,7 +510,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
         : ""
       : walked < LEARNING
         ? byTouch()
-          ? "Tap a place you have seen to walk there"
+          ? "Walk with the stick, or tap a place you have seen"
           : `${walkKeys} to walk · click a place you have seen to walk there · mouse wheel to zoom · Esc to pause`
         : "";
     setText(hint, text);
@@ -629,7 +640,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     if (ticks === 0) return;
     carry = Math.max(0, carry - ticks * tickSeconds);
     last = { before: session.state.party.map((m) => m.pos), ticks };
-    const input: RunInput = exploreInput(held, click);
+    const input: RunInput = exploreInput(held, click, stick?.way());
     click = undefined;
     const from = session.state.party[0]?.pos;
     session.step(input, { ticks });
@@ -707,9 +718,10 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     renderNotice();
     const said = line && performance.now() < line.until && logPanel.hidden ? line.text : "";
     setText(lastLine, said);
-    state.party.forEach((m, i) =>
-      cards[i]?.face(renderer.stage, memberKey(i), JSON.stringify(m.build.equipment)),
-    );
+    state.party.forEach((m, i) => {
+      const look = JSON.stringify(m.build.equipment);
+      if (cards[i]?.face(renderer.stage, memberKey(i), look)) panels.faces();
+    });
   }
 
   const stopFrames = renderer.onFrame((deltaMs) => {

@@ -3,17 +3,28 @@
  * physical code (ZQSD on AZERTY is the WASD codes, see fight/input.ts) and
  * a click on the map. Pure.
  */
-import { hexKey, type DungeonMap, type Hex, type HexKey, type RunInput } from "@dungeonsurge/core";
+import {
+  hexKey,
+  type DungeonMap,
+  type Hex,
+  type HexKey,
+  type RunInput,
+  type Vec,
+} from "@dungeonsurge/core";
 import { walkDirection } from "../fight/input.ts";
 import { screenToGround } from "../scene/iso.ts";
 
 /**
- * The input of one exploring step. Keys held walk that way on screen and drop the
+ * The input of one exploring step. Keys held, or the stick (`pushed`), walk that way on screen and drop the
  * click's goal; a click not yet sent goes once (`goTo`); else nothing, and
  * the leader keeps walking to its goal.
  */
-export function exploreInput(held: Iterable<string>, click: Hex | null | undefined): RunInput {
-  const move = walkDirection(held);
+export function exploreInput(
+  held: Iterable<string>,
+  click: Hex | null | undefined,
+  pushed: Vec | null = null,
+): RunInput {
+  const move = walkDirection(held) ?? pushed;
   if (move) return { move: screenToGround(move), goTo: null };
   if (click !== undefined) return { goTo: click };
   return {};

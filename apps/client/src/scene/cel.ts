@@ -12,6 +12,7 @@ import {
   type IUniform,
   type Material,
   type MeshBasicMaterial,
+  type Texture,
   type WebGLProgramParametersWithUniforms,
 } from "three";
 import { grainShown } from "./grain.ts";
@@ -96,6 +97,26 @@ const FACE_KEY = [-0.8, 0.12, 0.59] as const;
 const vec3 = (v: readonly [number, number, number]): string =>
   `vec3(${v.map((x) => x.toFixed(4)).join(", ")})`;
 
+/**
+ * Lamplight painted once for a whole place (town.ts): the picture, how wide it is to either side, its light, and
+ * what colour people have away from it. At a strength of 0, as in the dungeon, there is none.
+ */
+export interface Pools {
+  uPools: IUniform<Texture | null>;
+  uPoolsWide: IUniform<number>;
+  uPoolsLight: IUniform<Color>;
+  uPoolsStrong: IUniform<number>;
+  uDusk: IUniform<Color>;
+}
+
+export const createPools = (): Pools => ({
+  uPools: { value: null },
+  uPoolsWide: { value: 1 },
+  uPoolsLight: { value: new Color(0, 0, 0) },
+  uPoolsStrong: { value: 0 },
+  uDusk: { value: new Color(1, 1, 1) },
+});
+
 /** The glow of magic on whoever stands near: where it is as the camera sees it and how far it reaches, and its light. */
 export interface Glow {
   uGlowAt: IUniform<Vector4>;
@@ -107,7 +128,19 @@ export const createGlow = (): Glow => ({
   uGlow: { value: new Color(0, 0, 0) },
 });
 
+/** One look at that picture, where the figure stands: all of a body has the same light, which glides as it walks. */
+const POOLED = /* glsl */ `#include <project_vertex>
+  vPool = vec4(0.0);
+  if (uPoolsStrong > 0.0) {
+    vec4 pool = texture2D(uPools, modelMatrix[3].xz / (2.0 * uPoolsWide) + 0.5);
+    vec2 way = pool.rg * 2.0 - 1.0;
+    // Lamps hang a little above the head.
+    vPool = vec4((viewMatrix * vec4(way.x, 0.35, way.y, 0.0)).xyz, uPoolsStrong * smoothstep(0.02, 0.5, pool.b));
+  }`;
+
 const PARS = /* glsl */ `
+uniform vec3 uPoolsLight, uDusk; uniform float uPoolsStrong;
+varying vec4 vPool;
 uniform vec4 uGlowAt; uniform vec3 uGlow;
 varying vec3 vViewPosition;
 struct ToonMaterial { vec3 diffuseColor; };
@@ -245,6 +278,12 @@ const RELIEF_TONES = /* glsl */ `
 /** Turns a toon material's shader into the cel shader of one kind of surface. */
 export function celShader(shader: WebGLProgramParametersWithUniforms, kind: CelKind): void {
   const s = CEL[kind];
+  shader.vertexShader = shader.vertexShader
+    .replace(
+      "#include <common>",
+      "#include <common>\nuniform sampler2D uPools; uniform float uPoolsWide, uPoolsStrong; varying vec4 vPool;",
+    )
+    .replace("#include <project_vertex>", POOLED);
   if (metallic(kind)) {
     shader.uniforms.uGrain = grainShown;
     shader.vertexShader = shader.vertexShader
@@ -272,7 +311,15 @@ export function celShader(shader: WebGLProgramParametersWithUniforms, kind: CelK
       "vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;",
       /* glsl */ `
       vec3 paint = diffuseColor.rgb;
-      float facing = dot(normal, normalize(${vec3(kind === "face" ? FACE_KEY : KEY)}));
+      vec3 key = normalize(${vec3(kind === "face" ? FACE_KEY : KEY)});
+      if (vPool.w > 0.0) {
+        // In a pool of lamplight the key light comes from the lamp, though never from behind: still two tones, one edge.
+        vec3 toPool = normalize(vPool.xyz);
+        key = normalize(mix(key, normalize(vec3(toPool.xy, max(toPool.z, 0.55))), ${kind === "face" ? "0.35" : "0.75"} * vPool.w));
+        celRound += uPoolsLight * 14.0 * vPool.w;
+        celWay += toPool * 5.0 * vPool.w;
+      }
+      float facing = dot(normal, key);
       float half_ = ${s.soft.toFixed(4)} + fwidth(facing) * 0.5;
       float lit = smoothstep(${s.edge.toFixed(4)} - half_, ${s.edge.toFixed(4)} + half_, facing);
       ${kind === "locks" ? "if (!gl_FrontFacing) lit = 0.0; // the inside of the hair" : ""}
@@ -289,6 +336,11 @@ export function celShader(shader: WebGLProgramParametersWithUniforms, kind: CelK
       float edgeOn = 1.0 - saturate(dot(normal, geometryViewDir));
       float rim = smoothstep(0.62, 0.7, edgeOn) * (0.25 + 0.75 * lit);
       outgoingLight += paint * lamp * rim * ${s.rim.toFixed(3)};
+      if (uPoolsStrong > 0.0) {
+        // Dusk, and in the pool a warm light and a shade between the two.
+        vec3 gold = (0.5 + 0.5 * uPoolsLight) * 1.85;
+        outgoingLight *= mix(uDusk, mix(mix(uDusk, gold, 0.4), gold, lit), max(vPool.w, smoothstep(0.0, 0.5, near)));
+      }
       if (uGlow.r + uGlow.g + uGlow.b > 0.0) {
         // Magic near by: a flat tone on the side towards it, and a bright edge.
         vec3 toGlow = uGlowAt.xyz + vViewPosition;
