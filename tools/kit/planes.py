@@ -179,6 +179,14 @@ def homely():
     return Planes(out, front, BACK, mouth=7.2, nose=13.0, round=1.84, bridge=0.0, tip=1.30)
 
 
+@lru_cache
+def gracious():
+    """A woman of twenty-six at her best: high soft cheeks, a jaw that runs in one easy line to a small round chin, a fine straight nose."""
+    out = [(0, 1.3), (0.45, 2.5), (0.9, 3.4), (1.7, 4.7), (2.6, 5.8), (3.8, 7.2), (5.5, 8.9), (7.2, 10.3), (8.8, 11.4), (11, 12.5), (14, 13.4), (18, 13.7), (24, 14.4), (29, 14.5), (33, 13.6), (36.5, 11.4), (39.6, 7.7), (41.3, 4.2), (42, 0.6)]
+    front = [(0, 10.6), (0.4, 11.9), (1.0, 12.6), (2.0, 13.1), (3.6, 13.6), (6, 14.2), (9, 14.6), (12, 14.4), (15, 13.6), (18, 13.2), (22, 13.7), (26, 13.8), (31, 13.0), (36, 10.6), (39.6, 6.8), (41.3, 3.4), (42, 0.5)]
+    return Planes(out, front, BACK, mouth=7.2, nose=12.7, round=1.84, bridge=0.6, tip=1.22)
+
+
 def wearer(head, wide, leg, up, hairline, breast=1.34):
     """
     What `build.py` asks of a person's module, for somebody with a head of planes: `surface`, `build` and `bare`. The same three

@@ -462,6 +462,25 @@ EYES["caring"] = {
     "points": [(1.0, (62, -18), 40), (0.88, (62, 34), 30)],
     "shut": ([(-244, 6), (-118, -58), (42, -80), (190, -66), (286, -30)], [5, 20, 30, 26, 4]),
 }
+# Whoever comes in is welcome: large and clear under a long soft arch, its outer end lifted, long lashes. Deep blue that opens to sky.
+EYES["gracious"] = {
+    "deep": True,
+    "neat": True,
+    "size": 0.0280,
+    "tall": 1.16,
+    "lid": [(-238, -14), (-194, 50), (-108, 98), (0, 112), (120, 102), (214, 66), (278, 12)],
+    "foot": [(264, -22), (226, -72), (158, -116), (60, -138), (-50, -134), (-136, -102), (-196, -48)],
+    "heavy": 74,
+    "iris": (2, 10, 162, 176),
+    "second": "#8fd0f4",
+    "pool": "#e4f5ff",  # the light at the foot of the iris, else that of a candle
+    "ramp": [(0, "#1d2c5c"), (0.22, "#274a94"), (0.42, "#3a70c0"), (0.60, "#5f9fdf"), (0.80, "#93c9f2"), (1, "#c4e6fb")],
+    "fold": ([(-146, 154), (-36, 194), (100, 196), (240, 146)], [1, 8, 9, 1]),
+    "brow": ([(-226, 252), (-92, 288), (94, 290), (292, 224)], [17, 33, 27, 3]),
+    "points": [(1.0, (78, 34), 46), (0.88, (66, 58), 36), (0.76, (44, 58), 24)],
+    "ticks": [(0.10, (28, -20), 12)],
+    "shut": ([(-240, -8), (-116, -66), (42, -82), (190, -56), (288, 4)], [5, 21, 32, 28, 4]),
+}
 # He has seen it before and it is all right: heavy soft lids, wide irises that hardly move. Dark brown, honey below.
 EYES["patient"] = {
     "deep": True,
@@ -574,6 +593,7 @@ FACES = {
     "rhosyn": dict(x=0.0388, y=0.0925, eyes="keen", mouth="still", deep=dict(), pleased=dict(mouth="soft", smile=0.0038, wide=1.25, deep=dict(lid=10, rise=64, pupil=1.12, glint=1.4)), nose="drawn", brows=(40, 0, -6), smirk=0.0016, wide=1.25, blush=0.0),
     "thessaly": dict(x=0.0385, y=0.0945, eyes="sleepy", mouth="still", nose="drawn", brows=(34, 26, -6), smirk=0.0022, blush=0.1),
     "corvin": dict(x=0.0375, y=0.0945, eyes="storm", mouth="still", deep=dict(), nose="strong", brows=(0, 26, -4), smirk=0.0040, wide=1.45, blush=0.0, lines="worn"),
+    "mirelle": dict(x=0.0398, y=0.0938, eyes="gracious", mouth="soft", deep=dict(), smile=0.0036, wide=1.22, nose="drawn", brows=(2, 14, 10), blush=0.24),
     "maren": dict(x=0.0400, y=0.0935, eyes="caring", mouth="soft", deep=dict(), smile=0.0034, wide=1.36, nose="drawn", brows=(-6, 14, 10), blush=0.30),
     # eye: centre x, height above the chin, width, opening above and below its middle, tilt of the outer corner
     "calm": dict(x=0.0385, y=0.0945, w=0.0375, up=0.0142, low=0.0125, tilt=0.0014, iris=0.0132, lash=0.0036, brow=(0.1235, 0.0030, 0.0032), mouth="calm"),
@@ -780,7 +800,7 @@ def iris(c, e, shape, ball, oval, at, r, pupil, m, close):
             tint = tuple(int(np.interp(v + 0.02, steps, colours[:, i])) for i in range(3))
             c.lay(both(ball, shape([(ix - 2 * rx, low), (ix + 2 * rx, low), (ix + 2 * rx, high), (ix - 2 * rx, high)])), tint)
         foot = [(ix + rx * p, iy + ry * q) for p, q in ((-0.95, -0.42), (-0.5, -0.54), (-0.25, -0.44), (0.05, -0.58), (0.35, -0.46), (0.6, -0.54), (0.95, -0.42), (1, -2), (-1, -2))]
-        c.lay(both(both(shape(foot), oval(0, 0, rx * 0.85, ry * 0.85)), ball), "#ffeb9c", strength=0.9)
+        c.lay(both(both(shape(foot), oval(0, 0, rx * 0.85, ry * 0.85)), ball), e.get("pool", "#ffeb9c"), strength=0.9)
     else:
         # Two steps to the light at its foot, each a crescent that follows the ball.
         crescent = lambda k, up: both(oval(0, 0, rx * k, ry * k), ImageChops.invert(oval(0, ry * up, rx * 1.02, ry)))
