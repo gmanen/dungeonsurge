@@ -23,19 +23,39 @@ const BELOW = WORLD_HEX * 0.45;
 const REACH = 14 * UNIT;
 /** The player's own figure matters this much more than a companion next to it. */
 const LEADER = 3;
-/** And so does the enemy nearest to them: companions who keep their distance must not pull it out of sight. */
+/** And so does the enemy they fight: companions who keep their distance must not pull it out of sight. */
 const FOE = 3;
-/** It has more room around it: what it swings is to be seen, and bosses are large. */
-const FOE_SIZE = 1.8;
+/** It has more room around and above it: what it swings and lifts is to be seen. */
+const FOE_SIZE = { wide: 1.8, tall: 1.3 };
 /** What a pixel of moving the view costs against a pixel of somebody hidden: it goes back when it can. */
 const MOVING = 0.15;
 /** The view gives way by no more than these shares of its width and height. */
 export const GIVE_ROOM = { across: 0.2, up: 0.2 };
+/** Across, for an enemy: a narrow view has hardly room for two who fight, and the leader may go near its edge. */
+export const FOE_ROOM = 0.34;
 /** About 1 - e^-k of the way each second, and never faster than this (CSS pixels a second). */
 const RATE = 2.5;
 const SPEED = 140;
 /** While the player takes aim, what is under the pointer should hardly move. */
 const AIMING_SPEED = 35;
+
+/** An enemy to keep in sight, and how large it is beside others of its kind. */
+export interface Foe {
+  at: Point;
+  size: number;
+}
+
+/** So much larger than the nearest enemy, it is the one to watch, wherever its helpers run. */
+const TOWERS = 1.2;
+
+/** The enemy to keep in sight: the nearest, or one within reach that towers over it. */
+export function foeToWatch(leader: Point, foes: readonly Foe[]): Foe | null {
+  const far = ({ at }: Foe): number => Math.hypot(at.x - leader.x, at.y - leader.y);
+  const near = [...foes].sort((a, b) => far(a) - far(b));
+  const [first] = near;
+  if (!first) return null;
+  return near.find((f) => f.size >= first.size * TOWERS && far(f) < REACH) ?? first;
+}
 
 const NOWHERE: Point = { x: 0, y: 0 };
 
@@ -67,26 +87,28 @@ export function giveWay(
   companions: readonly Point[],
   panels: readonly Box[],
   from: Point = NOWHERE,
-  foe: Point | null = null,
+  foe: Foe | null = null,
 ): Point {
-  const inSight = [leader, ...companions, ...(foe ? [foe] : [])].map((at, i) => {
+  const inSight = [leader, ...companions, ...(foe ? [foe.at] : [])].map((at, i) => {
     const feet = worldToView(view, at);
     const far = Math.hypot(at.x - leader.x, at.y - leader.y);
-    const matters = i === 0 ? LEADER : at === foe ? FOE : 1;
+    const watched = foe && i === companions.length + 1 ? Math.max(1, foe.size) : 0;
+    const matters = i === 0 ? LEADER : watched ? FOE : 1;
     return {
       feet,
-      wide: HALF_WIDTH * (at === foe ? FOE_SIZE : 1),
+      wide: HALF_WIDTH * (watched ? FOE_SIZE.wide * watched : 1),
+      tall: TALL * (watched ? FOE_SIZE.tall * watched : 1),
       weight: i === 0 ? matters : matters * Math.max(0, 1 - far / REACH),
     };
   });
   const cost = (by: Point): number => {
     let sum = MOVING * Math.hypot(by.x, by.y);
-    for (const { feet, wide, weight } of inSight) {
+    for (const { feet, wide, tall, weight } of inSight) {
       const [x, y] = [feet.x + by.x, feet.y + by.y];
       const who = {
         left: x - wide * view.zoom,
         right: x + wide * view.zoom,
-        top: y - TALL * view.zoom,
+        top: y - tall * view.zoom,
         bottom: y + BELOW * view.zoom,
       };
       let hidden = outside(view, who);
@@ -95,7 +117,10 @@ export function giveWay(
     }
     return sum;
   };
-  const room = { x: GIVE_ROOM.across * view.width, y: GIVE_ROOM.up * view.height };
+  const room = {
+    x: (foe ? FOE_ROOM : GIVE_ROOM.across) * view.width,
+    y: GIVE_ROOM.up * view.height,
+  };
   const within = (by: Point): Point => ({
     x: Math.max(-room.x, Math.min(room.x, by.x)),
     y: Math.max(-room.y, Math.min(room.y, by.y)),
@@ -138,14 +163,14 @@ const MEASURE_SECONDS = 0.5;
 export interface Clearing {
   /**
    * How far the middle of the view moves over the ground, in world pixels. `party` has the
-   * leader first, `foe` is the enemy nearest to them; without anybody the view goes back to where it was.
+   * leader first, `foe` is the enemy to keep in sight; without anybody the view goes back to where it was.
    */
   next(
     view: IsoView,
     party: readonly Point[],
     seconds: number,
     aiming: boolean,
-    foe?: Point | null,
+    foe?: Foe | null,
   ): Point;
 }
 

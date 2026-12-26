@@ -855,6 +855,8 @@ the client needs to know something about the rules, add a query to `core`.
     On top of that, in every fight, the view gives way (`fight/clear.ts`) just as
     far as it takes to bring party members out from behind the skills, the cards
     and the stick; slowly, and hardly at all while the player takes aim.
+    It keeps the enemy they fight in sight too, with room for what it swings:
+    the nearest, or a boss who towers over it (`foeToWatch`).
     The renderer's `setCamera` sets the view centre and zoom.
   - _Exploring_ (`run/explore.ts`). Walking keys send `move` and
     `goTo: null`; a left click on an explored floor hex sends `goTo` once
