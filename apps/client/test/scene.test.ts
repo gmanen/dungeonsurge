@@ -926,6 +926,23 @@ describe("what companions do at rest", () => {
     }
   });
 
+  it("monsters wait with their weapon low, and draw it back all the same", () => {
+    const pitch = (p: ReturnType<typeof poseStooped>) =>
+      ["hips", "chest", "armR", "foreR", "handR"].reduce(
+        (sum, b) => sum - (p.turns[b]?.[0] ?? 0),
+        0,
+      );
+    const hold = { style: "slash", both: false, shield: true } as const;
+    expect(pitch(poseHumanoid({ ...rest, guard: true, hold }))).toBeGreaterThan(0.8);
+    expect(pitch(poseStooped({ ...rest, guard: true, hold }))).toBeLessThan(0.3);
+    const windup = { style: "slash", t: 1 } as const;
+    const own = poseHumanoid({ ...rest, guard: true, hold, windup }).turns;
+    expect(poseStooped({ ...rest, guard: true, hold, windup }).turns.handR![0]).toBeCloseTo(
+      own.handR![0],
+      1,
+    );
+  });
+
   it("a fallen companion lies flat, whatever it was doing", () => {
     for (const doing of activities)
       expect(poseHumanoid({ ...rest, doing, down: true }).tip).toBeCloseTo(Math.PI / 2);

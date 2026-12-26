@@ -8,7 +8,16 @@
  * swings forward, a positive one back; for the right side a negative z lifts
  * outwards, for the left a positive one.
  */
-import { GIVES, giveWay, momentOf, reelWith, shootWith, strikeWith, wholeBody } from "./blows.ts";
+import {
+  GIVES,
+  giveWay,
+  holdBoth,
+  momentOf,
+  reelWith,
+  shootWith,
+  strikeWith,
+  wholeBody,
+} from "./blows.ts";
 import type { StrikeStyle } from "./models/gear.ts";
 import { FRAME, idlePose, practice, type Activity, type Busy, type Frame } from "./idles.ts";
 import { SPIDER_SPLAY } from "./models/beasts.ts";
@@ -119,6 +128,8 @@ export interface Motion {
   frame?: Frame;
   /** It shoots from a crouch. */
   crouches?: boolean;
+  /** Waits with its weapon low, as monsters do. */
+  low?: boolean;
   /** What it holds: it shapes the guard. */
   hold: { style: StrikeStyle; both: boolean; shield: boolean; orb?: boolean };
 }
@@ -436,6 +447,7 @@ export function poseHumanoid(m: Motion): Pose {
     if (m.manner) carryTorch(p, { time: m.time, frame: m.frame, manner: m.manner });
   } else {
     guardArms(p, m, breath);
+    if (m.low) lowGuard(p, m);
     if (hold.style !== "magic") alert(p, m, 0.6 * (1 - walking));
   }
 
@@ -487,7 +499,7 @@ const reach = (thigh: number, shin: number): number =>
  */
 export function poseStooped(m: Motion, crouches = false): Pose {
   if (m.down && m.fall && m.fall.how !== "back") return fallen(m, m.fall);
-  const p = poseHumanoid(crouches ? { ...m, crouches } : m);
+  const p = poseHumanoid({ ...m, crouches, low: true });
   if (m.down || m.asleep) return p;
   const t = p.turns;
   const rise = m.windup ? Math.min(1, drawnBack(m.windup.t)) : 0;
@@ -523,6 +535,25 @@ export function poseStooped(m: Motion, crouches = false): Pose {
   t.head = [t.head?.[0] ?? 0, (t.head?.[1] ?? 0) + lead * 0.7, t.head?.[2] ?? 0];
   t.chest = [t.chest?.[0] ?? 0, (t.chest?.[1] ?? 0) + lead * 0.35, t.chest?.[2] ?? 0];
   return p;
+}
+
+/**
+ * Monsters wait with their weapon low and out to the side: nothing hides the face, and a blow that
+ * is drawn back lifts it all the way up.
+ */
+function lowGuard(p: Pose, m: Motion): void {
+  const { hold } = m;
+  const t = p.turns;
+  if (hold.style === "heavy" && hold.both) {
+    // Both hands low before the belly, the point ahead of the right foot, just off the floor.
+    holdBoth(p, m, [-0.08, -0.72, 0.5], [-0.42, -0.42, 0.8]);
+  } else if (hold.shield && hold.style !== "thrust") {
+    t.armR = [0.12, 0, -0.6];
+    t.foreR = [-0.75, 0, -0.1];
+    aimHand(p, "R", 0.12);
+    // A little across, or from the front it is seen end on.
+    (t.handR as Turn)[2] = -0.75;
+  }
 }
 
 /** Goblins never straighten their backs to shoot: they sink over wide, bent legs, and the bow stands out. */

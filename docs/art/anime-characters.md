@@ -953,6 +953,8 @@ Beasts are made with the same tools as people (`tools/kit/rat.py`, `tools/kit/sp
 - **Legs are muscles, not tubes:** ham, thigh, knee, calf and heel are balls melted into the bar.
 - **A back that bends** (the bone `rump`) is most of how a beast runs, and all of how it is hit: `recoil` in `pose.ts` comes at once, holds, and is slow to go. Struck down, its legs give way first (`BUCKLES`), then it rolls over and kicks. A beast that draws back for a bite keeps to it when it is hit, for players dodge by it.
 
+- **A monster waits with its weapon low** (`lowGuard` in `pose.ts`): held upright, it stands before the face from most sides. Low, the face is free, and drawing back for a blow lifts it all the way from the floor, which warns better.
+
 ### What the skeletons taught
 
 One set of bones (`tools/kit/bones.py`) carries three monsters; what they wear (`bones.py`, `boneclothes.py`) and hold (`models/gear.ts`) tells them apart.
