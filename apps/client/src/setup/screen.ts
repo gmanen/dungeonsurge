@@ -93,9 +93,16 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
   /** Slot whose build editor is open. */
   let customising: number | null = null;
 
+  /** A frame for each one's portrait, filled by the picture of the party. */
+  const faces = model.slots.map(() =>
+    h("span", { class: "card-face", attrs: { "aria-hidden": "true" } }),
+  );
+  /** Slots whose numbers are unfolded. */
+  const unfolded = new Set<number>();
+
   const encounters = h("div", { class: "encounter-list" });
   const territories = h("div", { class: "encounter-list territory-list" });
-  const firstHeading = h("h2", null, "1. Encounter");
+  const firstHeading = h("h2", null, "Encounter");
   const partyPicker = h("div", { class: "party-picker" });
   const leaderSlot = h("div", { class: "slots slots-leader" });
   const companionList = h("div", { class: "slots slots-companions" });
@@ -291,7 +298,7 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
   /** The first column: the territories for a run, the encounters for a single fight. */
   function renderFirst(): void {
     const run = model.kind === "run";
-    firstHeading.textContent = run ? "1. Territory" : "1. Encounter";
+    firstHeading.textContent = run ? "Territory" : "Encounter";
     encounters.hidden = run;
     territories.hidden = !run;
     if (run) renderTerritories();
@@ -508,7 +515,12 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
           ),
       ),
       build
-        ? buildSummary(content, build, { wide: !companion })
+        ? buildSummary(content, build, {
+            wide: !companion,
+            face: faces[i],
+            open: unfolded.has(i),
+            onOpen: (open) => void (open ? unfolded.add(i) : unfolded.delete(i)),
+          })
         : h(
             "p",
             { class: "muted" },
@@ -625,10 +637,14 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
       const renderer = await options.scene();
       const biome = index.biomes.get(index.territories.get(model.territory)?.biome ?? "");
       if (closed || !biome) return;
-      hearth = openHearth(content, biome, renderer, hearthView, () => ({
-        top: head.offsetHeight,
-        bottom: launch.offsetHeight,
-      }));
+      hearth = openHearth(
+        content,
+        biome,
+        renderer,
+        hearthView,
+        () => ({ top: head.offsetHeight, bottom: launch.offsetHeight }),
+        (i, face) => faces[i]?.replaceChildren(...(face ? [face] : [])),
+      );
       showHearth();
     } catch (error) {
       console.error(error);
@@ -705,29 +721,31 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
             text,
           ),
       ),
-      h(
-        "button",
-        {
-          title: "Try the swappable hair, faces and armour on one character",
-          attrs: { type: "button", id: "wardrobe" },
-          on: { click: () => options.onWardrobe() },
-        },
-        "Character test",
-      ),
-      h(
-        "button",
-        {
-          title: "Change jobs, skills, items and the rest of the game's data",
-          attrs: { type: "button", id: "editor" },
-          on: { click: () => options.onEditor() },
-        },
-        options.edits > 0 ? `Edit game data (${count(options.edits, "edit")})` : "Edit game data",
-      ),
     ),
   );
-  const launch = h(
+  /** For trying things out, not part of the game. */
+  const tools = h(
     "div",
-    { class: "launch" },
+    { class: "setup-tools" },
+    h("span", { class: "tools-name" }, "Workshop"),
+    h(
+      "button",
+      {
+        title: "Try the swappable hair, faces and armour on one character",
+        attrs: { type: "button", id: "wardrobe" },
+        on: { click: () => options.onWardrobe() },
+      },
+      "Character test",
+    ),
+    h(
+      "button",
+      {
+        title: "Change jobs, skills, items and the rest of the game's data",
+        attrs: { type: "button", id: "editor" },
+        on: { click: () => options.onEditor() },
+      },
+      options.edits > 0 ? `Edit game data (${count(options.edits, "edit")})` : "Edit game data",
+    ),
     h(
       "label",
       {
@@ -756,8 +774,8 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
       autoBox,
       " Auto",
     ),
-    startButton,
   );
+  const launch = h("div", { class: "launch" }, tools, startButton);
   const element = h(
     "div",
     { class: "play setup-screen" },
@@ -786,7 +804,7 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
         h(
           "section",
           { class: "setup-section setup-party" },
-          h("h2", null, "2. Your party"),
+          h("h2", null, "Your party"),
           partyPicker,
           h(
             "div",
@@ -803,7 +821,6 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
             ),
             leaderSlot,
           ),
-          combos,
           h(
             "div",
             { class: "party-part part-companions" },
@@ -821,6 +838,7 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
             ),
             companionList,
           ),
+          combos,
         ),
       ),
     ),

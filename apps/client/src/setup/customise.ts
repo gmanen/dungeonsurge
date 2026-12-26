@@ -150,6 +150,7 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
   let part: (typeof PARTS)[number]["id"] = "skills";
   /** Skills whose numbers are unfolded. */
   const unfolded = new Set<string>();
+  let combosOpen = false;
 
   // --- elements that live as long as the editor --------------------------------
 
@@ -1146,12 +1147,30 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
     );
   }
 
+  /** What this build does to the rest of the party, as it is edited (D28): why a build works. */
+  function combosBox(result: BuildResult): Child {
+    if (!result.spec || !options.partyWith) return null;
+    const panel = comboPanel(content, comboParty(content, options.partyWith(build)), {
+      compact: true,
+      about: "With this build as it is now, before you use it.",
+    });
+    const box = h(
+      "details",
+      { class: "editor-combos", attrs: { open: combosOpen } },
+      h("summary", null, `Combos in this party (${panel.dataset.combos})`),
+      panel,
+    );
+    box.addEventListener("toggle", () => (combosOpen = box.open));
+    return box;
+  }
+
   function renderOutcome(result: BuildResult): void {
     const companion = buildHolder(content, build) === "companion";
     replace(
       outcome,
       h("h3", null, "In a fight"),
       resultBox(result),
+      combosBox(result),
       h(
         "h3",
         null,
@@ -1162,13 +1181,6 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
       loadoutBox(result),
       h("h3", null, "Equipment"),
       gearBox(),
-      // What this build does to the rest of the party, as it is edited (D28).
-      result.spec &&
-        options.partyWith &&
-        comboPanel(content, comboParty(content, options.partyWith(build)), {
-          compact: true,
-          about: "With this build as it is now, before you use it.",
-        }),
     );
   }
 
