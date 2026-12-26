@@ -25,6 +25,7 @@ import {
   type WebGLRenderer,
 } from "three";
 import { WATER_RINGS, type Life } from "./life.ts";
+import { putDown } from "./models/joined.ts";
 
 /** Texels a side of each surface. */
 export const SURFACES = {
@@ -124,11 +125,15 @@ function gather(
   material.dispose();
   quad.geometry.dispose();
   relief.dispose();
+  putDown(relief.image);
   return target;
 }
 
-/** With `simple`, for a machine without a graphics card: small pictures, read once a pixel. */
-export function loadSurfaces(renderer: WebGLRenderer, simple: boolean): Surfaces {
+/**
+ * With `simple`, for a machine without a graphics card: small pictures, read once a pixel. With `brief` a picture goes
+ * from the page once the graphics chip has it.
+ */
+export function loadSurfaces(renderer: WebGLRenderer, simple: boolean, brief = false): Surfaces {
   const anisotropy = simple ? 1 : 8;
   const deep = { value: simple ? 0 : 1 };
   let waiting = 0;
@@ -153,6 +158,7 @@ export function loadSurfaces(renderer: WebGLRenderer, simple: boolean): Surfaces
         const gathered = gather(renderer, shape, size, anisotropy);
         relief.shape.value = gathered.texture;
         renderer.initTexture(color);
+        if (brief) putDown(color.image);
         own.drop = () => {
           color.dispose();
           gathered.dispose();
