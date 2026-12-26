@@ -16,7 +16,15 @@ import {
   type WebGLProgramParametersWithUniforms,
 } from "three";
 import type { Hex } from "@dungeonsurge/core";
-import { celLine, celShader, createGlow, type CelKind, type Glow } from "./cel.ts";
+import {
+  celLine,
+  celShader,
+  createGlow,
+  createPools,
+  type CelKind,
+  type Glow,
+  type Pools,
+} from "./cel.ts";
 import { keepDarks, lampShader, type Shaft } from "./lamplight.ts";
 import { createMurk, MURK, type Murk } from "./murk.ts";
 import { createTones, type Tones } from "./tones.ts";
@@ -62,6 +70,7 @@ export function createFogField(
   murk: Murk = createMurk(),
   glow: Glow = createGlow(),
   tones: Tones = createTones(),
+  pools: Pools = createPools(),
 ): FogField {
   let data = new Uint8Array(4);
   let shown = new Float32Array(2);
@@ -126,11 +135,13 @@ export function createFogField(
     },
     without(draw) {
       const was = uFogOn.value;
-      uFogOn.value = 0;
+      const lamps = pools.uPoolsStrong.value;
+      uFogOn.value = pools.uPoolsStrong.value = 0;
       try {
         draw();
       } finally {
         uFogOn.value = was;
+        pools.uPoolsStrong.value = lamps;
       }
     },
     patch(material, extras) {
@@ -194,7 +205,7 @@ export function createFogField(
             }`,
           );
         if (cel && !outline) {
-          Object.assign(shader.uniforms, glow);
+          Object.assign(shader.uniforms, glow, pools);
           celShader(shader, cel);
           shader.fragmentShader = keepDarks(shader.fragmentShader, 0.6);
         }
