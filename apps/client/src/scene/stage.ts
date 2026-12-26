@@ -380,7 +380,7 @@ export function createStage(): Stage {
   const glow = createGlow();
   const pools = createPools();
   const fog = createFogField(shaft, murk, glow, tones, pools);
-  const ink: FigureInk = { fog, brief: true };
+  const ink: FigureInk = { fog, brief: true, looks: new Map() };
   let surfaces: PlaceMaterials | null = null;
   const particles = createParticles();
   const drips = createDrips(life, particles);
@@ -808,6 +808,8 @@ export function createStage(): Stage {
     const wanted = new Map(specs.map((spec) => [signatureOf(spec), spec]));
     const signatures = specs.map(signatureOf);
     const missing = pool.missing(signatures);
+    // Those of the last place that are not in this one.
+    for (const f of pool.spare(signatures)) f.dispose();
     const laid = !surfaces || surfaces.surfaces.loaded;
     if (warm && laid && missing.length === 0 && pool.all().every((f) => f.loaded)) return;
 
@@ -835,7 +837,6 @@ export function createStage(): Stage {
       await nextFrame();
       await nextFrame();
       if (!going()) return;
-      for (const f of pool.spare(signatures)) f.dispose();
       for (const signature of missing) pool.put(signature, make(wanted.get(signature)!));
       const ready = () =>
         pool.all().every((f) => f.loaded) &&
