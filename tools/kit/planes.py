@@ -55,8 +55,11 @@ class Planes:
             bump = lambda f, lo, hi, w: f(np.clip(h, lo, hi).ravel()).reshape(h.shape) * np.exp(-((x / w) ** 2))
             z = z + smooth(0.3, 0.8, c) * (bump(self.nose, n0, n1, 1.15) + bump(self.lips, m0, m1, 2.3))
             # The eyes sit on two flat planes that run back from the bridge of the nose; the cheek below them stands forward again.
+            # Above the brow they turn into the round of the forehead little by little, up into the hair: ended sooner, the forehead
+            # would hang over the eyes like a shelf, and from the side the line would break above the nose.
             flat = 12.7 - 0.50 * np.sqrt(np.maximum(np.abs(x) - 1.2, 0) ** 2 + 0.4)
-            k = smooth(9.5, 13.5, h) * smooth(28, 22.5, h) * smooth(0.05, 0.35, c) * smooth(0.3, 5.0, np.abs(x))
+            flat = flat + 0.11 * np.maximum(h - 20, 0)
+            k = smooth(9.5, 13.5, h) * smooth(41, 25, h) * smooth(0.05, 0.35, c) * smooth(0.3, 5.0, np.abs(x))
             z = z - k * 0.35 * np.logaddexp(0, (z - flat) / 0.35)
         # The jaw climbs from the chin to the ear.
         return np.stack([x, h + (0 if plain else self.rise) * smooth(0.75, -0.1, c) * smooth(14, 0, h), z], -1)
@@ -172,7 +175,7 @@ def keen():
 def homely():
     """A woman of forty who laughs easily: full cheeks that run down into a small soft chin, a round high forehead, a short nose that turns up."""
     out = [(0, 1.2), (0.45, 2.5), (0.9, 3.6), (1.7, 4.9), (2.6, 6.1), (3.8, 7.6), (5.5, 9.5), (7.2, 11.1), (8.8, 12.3), (11, 13.4), (14, 14.0), (18, 13.9), (24, 14.6), (29, 14.7), (33, 13.8), (36.5, 11.5), (39.6, 7.8), (41.3, 4.2), (42, 0.6)]
-    front = [(0, 10.2), (0.4, 11.5), (1.0, 12.3), (2.0, 13.0), (3.6, 13.6), (6, 14.2), (9, 14.6), (12, 14.4), (15, 13.3), (18, 12.9), (22, 14.2), (26, 14.9), (31, 14.2), (36, 11.4), (39.6, 7.1), (41.3, 3.5), (42, 0.5)]
+    front = [(0, 10.2), (0.4, 11.5), (1.0, 12.3), (2.0, 13.0), (3.6, 13.6), (6, 14.2), (9, 14.6), (12, 14.4), (15, 13.6), (18, 13.3), (22, 13.7), (26, 13.9), (31, 13.1), (36, 10.7), (39.6, 6.9), (41.3, 3.5), (42, 0.5)]
     return Planes(out, front, BACK, mouth=7.2, nose=13.0, round=1.84, bridge=0.0, tip=1.30)
 
 
