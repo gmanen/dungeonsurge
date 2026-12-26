@@ -446,8 +446,9 @@ highest earlier rarity whose count fits.
 
 ### The summary
 
-`runSummary` turns each member's XP into levels from its build's level
-(`xpToLevel`), without changing the build. It lists the banked items,
+`runSummary` turns each member's XP, and what its build brought from earlier
+runs (`xp`), into levels from its build's level (`xpToLevel`), without changing
+the build. `towardsNext` is what is left over: `keptBuilds` puts it in the build. It lists the banked items,
 materials and surveys (nothing unless extracted), injuries, rooms visited,
 the dungeon minutes, and the main path's `legs`: the run's shape on the
 global map (D14).
@@ -765,7 +766,9 @@ the client needs to know something about the rules, add a query to `core`.
 - **What newcomers are told** (`fightHint`, `exploreHint` in `run/text.ts`): one line at the bottom,
   one thing in each of the first fights. Only in a territory for `newcomers`.
 - **The adventurer card** (`guild/card.ts`): draws any build. The clerk hands it over, and
-  `guild/view.ts` shows it over the city ("Card") and in a run ("Party and pack").
+  `guild/view.ts` shows it over the city ("Card") and in a run ("Party and pack"). In a story's
+  city it can be turned over to spend skill points (`guild/spend.ts`, pure, and `guild/points.ts`);
+  `main.ts` keeps every change in the story at once.
 - **Out of a door** (`town/leave.ts`, pure, and `wayOut` in `town/walk.ts`): with `from`, the
   first of the party comes out of that building before the player leads them. Without it the party
   stands in the square, as when a party is loaded.

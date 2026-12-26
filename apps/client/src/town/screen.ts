@@ -15,7 +15,9 @@ import {
   USE_CODE,
   walkDirection,
 } from "../fight/input.ts";
+import { pointsLeft } from "../guild/spend.ts";
 import { CARD_FACE, CARD_SITTING, viewCard, type CardView } from "../guild/view.ts";
+import { count } from "../text.ts";
 import type { FightRenderer } from "../fight/renderer.ts";
 import { createStick } from "../fight/stick.ts";
 import { clampZoom, followCamera, ZOOM_START, zoomCamera, type Camera } from "../run/camera.ts";
@@ -68,6 +70,8 @@ export interface TownScreenOptions {
   light?: string;
   /** The building the first of the party comes out of; without one they stand in the square. */
   from?: string | undefined;
+  /** The first of the party has learned something, on their card. Without it the card can only be looked at. */
+  onBuild?: ((build: CharacterBuild) => void) | undefined;
   onDungeon(): void;
   onBack(): void;
 }
@@ -196,7 +200,16 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     on: { click: () => setLight(names[(names.indexOf(light) + 1) % names.length]!) },
   });
   let card: CardView | null = null;
-  const owner = options.party[0];
+  let owner = options.party[0];
+  /** Points wait to be spent: the button says so. */
+  const cardPoints = h("b", { class: "card-points" });
+  function showPoints(): void {
+    const points = owner && options.onBuild ? pointsLeft(content, owner) : 0;
+    cardPoints.hidden = points === 0;
+    cardPoints.textContent = String(points);
+    cardPoints.setAttribute("aria-label", `, ${count(points, "point")} to spend`);
+  }
+  showPoints();
   const cardButton = h(
     "button",
     {
@@ -209,12 +222,20 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
           way = [];
           card = viewCard(element, content, owner, {
             face: stage.portrait(memberKey(0), CARD_FACE, CARD_SITTING),
+            ...(options.onBuild && {
+              onBuild: (build: CharacterBuild) => {
+                owner = build;
+                options.onBuild?.(build);
+                showPoints();
+              },
+            }),
             onClose: () => (card = null),
           });
         },
       },
     },
     "Card",
+    cardPoints,
   );
   const back = h(
     "button",

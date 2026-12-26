@@ -10,11 +10,12 @@ import type { RunState, RunSummary } from "@dungeonsurge/core";
 import { freshBuildId, type BuildLibrary } from "../setup/library.ts";
 import { EMPTY, type SlotChoice } from "../setup/model.ts";
 
-/** The builds to keep, in party order: each member's build at the level the summary says. */
+/** The builds to keep, in party order: each member's build at the level the summary says, with what is left over for the next. */
 export function keptBuilds(state: RunState, summary: RunSummary): CharacterBuild[] {
   return state.party.map((member, i) => ({
     ...member.build,
     level: summary.party[i]?.level ?? member.build.level,
+    xp: summary.party[i]?.towardsNext.xp ?? member.build.xp ?? 0,
   }));
 }
 
