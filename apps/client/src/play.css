@@ -698,7 +698,7 @@
   fill: #b9a887;
 }
 
-.skill-slot kbd {
+.slot-face kbd {
   position: absolute;
   bottom: calc(-4 * var(--u));
   left: calc(-4 * var(--u));
@@ -923,5 +923,122 @@
 
   .room-title {
     font-size: 30px;
+  }
+}
+
+/* Fingers press the slots themselves: no keys to name. */
+@media (pointer: coarse) {
+  .skill-slots kbd {
+    display: none;
+  }
+}
+
+/* A phone held upright: narrow, with height to spare. */
+@media (max-width: 600px) {
+  .play {
+    --u: 0.8px;
+  }
+
+  .play button {
+    font-size: 14px;
+  }
+
+  .card-body {
+    width: 112px;
+  }
+
+  .run-minimap-canvas {
+    zoom: 0.62;
+  }
+
+  .world-buttons {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: 170px;
+  }
+
+  .room-title {
+    top: 34%;
+    width: calc(100% - 24px);
+    font-size: 38px;
+  }
+
+  .world-banner {
+    top: 34%;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: calc(100% - 16px);
+    font-size: 25px;
+  }
+
+  .world-offers {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  /* Every skill and the dodge in one row, as wide as the screen. */
+  .fight-bar {
+    bottom: 12px;
+    width: calc(100% - 12px);
+  }
+
+  .fight-notice {
+    height: auto;
+    white-space: normal;
+  }
+
+  .skill-slots {
+    gap: 2px;
+    align-items: flex-start;
+  }
+
+  .play .skill-slot {
+    flex: 0 1 84px;
+    min-width: 0;
+  }
+
+  .slot-face {
+    width: 54px;
+    height: 54px;
+  }
+
+  .slot-name {
+    font-size: 12.5px;
+    white-space: normal;
+  }
+
+  .cd-seconds {
+    line-height: 54px;
+  }
+
+  .is-fighting .world-bottom {
+    bottom: 112px;
+  }
+
+  /* One under the other, and what the party carries before what it wears. */
+  .things-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .things-columns > :last-child {
+    order: -1;
+  }
+
+  .run-party {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .things-sheet > header h2 {
+    font-size: 24px;
+  }
+
+  .play .things-sheet .small-button {
+    padding: 4px 6px 6px;
+  }
+
+  .pause-panel .panel {
+    min-width: 0;
+    max-width: calc(100% - 16px);
   }
 }

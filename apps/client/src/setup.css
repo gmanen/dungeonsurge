@@ -308,25 +308,371 @@
 
 /* --- the build editor, over this screen ---------------------------------------- */
 
+.setup-screen .editor {
+  border: calc(16 * var(--u)) solid transparent;
+  border-radius: 0;
+  border-image: url("./ui/panel.svg") 30 fill / calc(20 * var(--u));
+  background: none;
+  box-shadow: none;
+}
+
+.setup-screen :is(.editor-head, .editor-banner, .tree-head, .editor-col) {
+  border-color: #3a2b21;
+}
+
+.setup-screen .editor-head {
+  padding: 0 0 calc(8 * var(--u));
+}
+
+.setup-screen .editor-name {
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: 600 calc(22 * var(--u)) / 1.2 var(--display);
+}
+
+.setup-screen .editor-banner {
+  padding: calc(5 * var(--u)) 0;
+  font-size: calc(15 * var(--u));
+}
+
+.setup-screen .editor-banner.is-refusal {
+  padding-left: calc(10 * var(--u));
+  border-left: 3px solid var(--bad);
+  background: #2c1712;
+}
+
+.editor-tabs {
+  display: none;
+}
+
+.setup-screen .level-input {
+  border-color: var(--line);
+  border-radius: 2px;
+  background: var(--panel-2);
+  color: var(--text);
+  font: 600 calc(20 * var(--u)) / 1.2 var(--display);
+}
+
+.setup-screen .meter {
+  border-radius: 0;
+  background: #120d0a;
+}
+
+/* The points as notches: filled ones are lit. */
+.setup-screen .pips {
+  gap: 4px;
+}
+
+.setup-screen .pip {
+  width: 9px;
+  height: 9px;
+  border: 1px solid #7a6048;
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+
+.setup-screen .pip.on {
+  border-color: #f3c98a;
+  background: var(--accent);
+}
+
 .setup-screen :is(.job-row, .skill-row, .gear-row:not(.is-open)) {
   border-color: #33261e;
 }
 
-.setup-screen .job-main .tag {
-  display: inline-block;
-  border-radius: 9px;
-  white-space: normal;
+.setup-screen .skill-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0 calc(14 * var(--u));
+  padding: calc(10 * var(--u)) 0;
+  border-bottom: 1px solid #33261e;
+}
+
+.setup-screen .skill-row .slot-face {
+  grid-row: span 2;
+  width: calc(58 * var(--u));
+  height: calc(58 * var(--u));
+}
+
+.setup-screen .skill-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-self: center;
+  gap: 0 8px;
+}
+
+.setup-screen .skill-title b {
+  font: 600 calc(21 * var(--u)) / 1.15 var(--display);
+}
+
+.setup-screen .skill-points {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.setup-screen .skill-body {
+  grid-column: 2 / -1;
+}
+
+.setup-screen :is(.skill-text, .skill-rule) {
+  font-size: calc(16 * var(--u));
+}
+
+.setup-screen .skill-text {
+  max-width: 68ch;
+}
+
+.setup-screen .skill-facts {
+  max-width: 72ch;
+  color: var(--muted);
+  font-size: calc(15 * var(--u));
 }
 
 .setup-screen .skill-facts.next {
-  color: #c9b48c;
+  color: #d9bd8c;
+}
+
+/* Not learned yet: there to be read, not lit. */
+.setup-screen .skill-row:not(.is-learned) :is(.slot-face .move-symbol) {
+  opacity: 0.4;
 }
 
 .setup-screen .skill-row:not(.is-learned) .skill-title b {
   color: #c3b396;
 }
 
-.setup-screen .loadout-row kbd {
-  border-color: #6b5442;
-  background: #17100d;
+.setup-screen .tag {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: var(--muted);
+  font-size: calc(14 * var(--u));
+  white-space: normal;
+}
+
+.setup-screen .skill-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 calc(14 * var(--u));
+}
+
+.setup-screen .tag.met {
+  color: var(--good);
+}
+
+.setup-screen .tag:is(.unmet, .evolves) {
+  color: #d39a5c;
+}
+
+.setup-screen .tag.role {
+  margin-left: 8px;
+  color: var(--companions);
+}
+
+.setup-screen .skill-rule .tag {
+  color: var(--companions);
+}
+
+.setup-screen .unfold {
+  padding: 2px 0;
+  border: 0;
+  border-image: none;
+  color: #c79a62;
+  font-size: calc(15 * var(--u));
+  font-weight: 700;
+}
+
+.setup-screen .unfold:hover {
+  color: var(--text);
+}
+
+.setup-screen :is(.why, .why-pop, .job-row button, .loadout-row button, .gear-line button) {
+  font-size: calc(14.5 * var(--u));
+}
+
+.setup-screen .why-pop {
+  border-color: #7a3a34;
+  border-radius: 0;
+  background: #2c1712;
+}
+
+.setup-screen :is(.stat-grid, .facts, .job-points li, .gear-line, .loadout-row, .points) {
+  font-size: calc(16 * var(--u));
+}
+
+.setup-screen :is(.stat b, .gear-slot) {
+  font-size: calc(14 * var(--u));
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+.setup-screen .pill {
+  border: 0;
+  border-left: 2px solid #8a6238;
+  border-radius: 0;
+  font-size: calc(15 * var(--u));
+}
+
+.setup-screen .loadout-row {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0 calc(14 * var(--u));
+  padding: calc(5 * var(--u)) 0;
+}
+
+.setup-screen .loadout-row .slot-face {
+  width: calc(50 * var(--u));
+  height: calc(50 * var(--u));
+}
+
+.setup-screen .loadout-name .small {
+  display: block;
+}
+
+.setup-screen .loadout-row:not(.is-equipped) .move-symbol {
+  opacity: 0.4;
+}
+
+.setup-screen .gear-line {
+  display: grid;
+  grid-template-columns: calc(80 * var(--u)) minmax(0, 1fr) auto auto;
+}
+
+.setup-screen .picker {
+  border: 0;
+  border-left: 3px solid var(--accent);
+  border-radius: 0;
+}
+
+.setup-screen :is(.skill-row, .loadout-row) kbd {
+  bottom: calc(-3 * var(--u));
+  left: calc(-5 * var(--u));
+  min-width: calc(17 * var(--u));
+  padding: 0 calc(4 * var(--u)) calc(1 * var(--u));
+  font-size: calc(13 * var(--u));
+}
+
+.setup-screen button.step {
+  padding: 0 0 calc(5 * var(--u));
+  line-height: 0.8;
+}
+
+.setup-screen .editor .combo-panel {
+  margin-top: 16px;
+}
+
+/* Too narrow for three parts: one at a time, and what ends the editing under the thumb. */
+@media (max-width: 960px) {
+  .setup-screen .editor-overlay {
+    padding: 0;
+  }
+
+  .editor-tabs {
+    display: flex;
+    flex: none;
+    gap: 4px;
+    padding-top: 6px;
+  }
+
+  .setup-screen .editor-tabs button {
+    flex: 1 1 auto;
+    font: 600 calc(20 * var(--u)) / 1.2 var(--display);
+  }
+
+  .setup-screen .editor-tabs button.is-on {
+    border-image-source: url("./ui/button-on.svg");
+    color: var(--accent);
+  }
+
+  .editor-tabs .tab-count {
+    color: var(--good);
+  }
+
+  .setup-screen .editor-banner:not(.is-refusal) {
+    display: none;
+  }
+
+  .setup-screen .editor-columns {
+    display: block;
+    overflow-y: auto;
+    scrollbar-color: var(--line) transparent;
+  }
+
+  .setup-screen .editor-col {
+    display: none;
+    padding: 10px 2px 18px;
+    border: 0;
+  }
+
+  .editor[data-part="character"] .editor-character,
+  .editor[data-part="skills"] .editor-skills,
+  .editor[data-part="outcome"] .editor-outcome {
+    display: block;
+  }
+
+  /* A finger is wider than a pointer. */
+  .setup-screen button.step {
+    width: 36px;
+    height: 34px;
+  }
+}
+
+@media (max-height: 480px), (max-width: 700px) {
+  .setup-screen .editor-head h2 {
+    display: none;
+  }
+}
+
+@media (max-width: 700px) {
+  .setup-screen .editor-head {
+    border: 0;
+    padding: 0;
+  }
+
+  .setup-screen .editor-name {
+    flex: 1 1 100%;
+    width: auto;
+  }
+
+  .setup-screen .editor-tools {
+    display: contents;
+  }
+
+  .setup-screen .editor-tools select {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .editor-spacer {
+    display: none;
+  }
+
+  .setup-screen .editor-head [data-edit="cancel"] {
+    margin-left: auto;
+  }
+
+  .setup-screen .skill-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .setup-screen .skill-points {
+    grid-column: 2;
+  }
+
+  .setup-screen .skill-row .slot-face {
+    grid-row: span 3;
+  }
+
+  .setup-screen .gear-line {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .setup-screen .gear-slot {
+    grid-column: 1 / -1;
+    margin-bottom: -6px;
+  }
 }

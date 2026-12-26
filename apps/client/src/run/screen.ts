@@ -26,7 +26,7 @@ import {
 import type { Mixer } from "../audio/mixer.ts";
 import { h, replace } from "../dom.ts";
 import { runFight, startFight, type Fight } from "../fight/fight.ts";
-import { ANY_WALK_KEYS, askWalkKeys, isPauseKey, isWalkKey } from "../fight/input.ts";
+import { ANY_WALK_KEYS, askWalkKeys, byTouch, isPauseKey, isWalkKey } from "../fight/input.ts";
 import { createCard, partyOf } from "../fight/cards.ts";
 import { createPausePanel } from "../fight/pause.ts";
 import type { FightRenderer } from "../fight/renderer.ts";
@@ -498,7 +498,9 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
         ? escapeHint(content)
         : ""
       : walked < LEARNING
-        ? `${walkKeys} to walk · click a place you have seen to walk there · mouse wheel to zoom · Esc to pause`
+        ? byTouch()
+          ? "Tap a place you have seen to walk there"
+          : `${walkKeys} to walk · click a place you have seen to walk there · mouse wheel to zoom · Esc to pause`
         : "";
     setText(hint, text);
   }

@@ -50,6 +50,9 @@ export function skillSlotOf(code: string): number | null {
   return match ? Number(match[1]) - 1 : null;
 }
 
+/** Played with fingers: hints speak of taps, not of keys. */
+export const byTouch = (): boolean => matchMedia("(pointer: coarse)").matches;
+
 /** What `navigator.keyboard.getLayoutMap()` gives: the character a physical key types. */
 export type LayoutMap = Pick<Map<string, string>, "get">;
 
