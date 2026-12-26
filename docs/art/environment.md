@@ -486,6 +486,13 @@ It is a fixed plan, not a generated one.
   figure, where it stands, so that it glides as they walk and costs nothing to speak of. The key light then comes from
   the lamp, still as two flat tones with one edge. Away from lamps they have the evening's `figures.dusk` (`city.json`):
   without it they look cut out. A place without such a picture, like the dungeon, does not change at all.
+- **Hewn stone has no relief either**: each block is one tone with a few strokes, its edges cut and its joints dark.
+  The variety comes from the blocks (`courses`, `round_block`, `pier`), so give every wall real ones. `STONE` in
+  `scene/town.ts` weathers all of it at once.
+- **Rock is broad planes** (`crag` in `tools/props/city.py`): few corners, each worn to a narrow band that catches the
+  light, planes that bend once halfway up, uneven steps where it broke back, a thin crack here and there. Its matter
+  `crag` has strokes but no relief: a fine texture on something this large reads as blotches. Grass (`turf`) is a
+  cushion that rolls over the edge, with single blades hanging from it. The rock is cooler and darker than the temple.
 - **The cliff** is one front (`cliff`) and two stretches of rock 28 wide (`cliff-a`, `cliff-b`), set side by side.
   Its stone is painted much bluer and lighter than it should look: the gold of the sun takes that away.
 - **Before the cliff the camera looks up** (`LOOKS_UP` in `town/screen.ts`), or the temple would be cut off.
