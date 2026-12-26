@@ -214,6 +214,9 @@ const ROUND: Readonly<Record<string, number>> = {
   anselma: 0.05,
   elin: 0.04,
   maren: 0.04,
+  brakk: 0.04,
+  tomas: 0.04,
+  isolde: 0.02,
 };
 export const mannerOf = (
   who: string | undefined,
