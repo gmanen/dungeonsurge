@@ -1,0 +1,74 @@
+import { describe, expect, it } from "vitest";
+import { easeGiving, GIVE_ROOM, giveWay, type Box } from "../src/fight/clear.ts";
+import type { Point } from "../src/layout.ts";
+import { viewToWorld, WORLD_HEX, worldToView, type IsoView } from "../src/scene/iso.ts";
+
+const view: IsoView = { x: 0, y: 0, zoom: 1.2, width: 1200, height: 750 };
+const skills: Box = { left: 320, right: 880, top: 640, bottom: 740 };
+const cards: Box = { left: 16, right: 245, top: 16, bottom: 275 };
+const panels = [skills, cards];
+/** Somebody whose feet are at this point of the view. */
+const at = (x: number, y: number): Point => viewToWorld(view, { x, y });
+const leader = at(600, 375);
+/** Where they are after the view gave way. */
+const seen = (who: Point, by: Point): Point => {
+  const p = worldToView(view, who);
+  return { x: p.x + by.x, y: p.y + by.y };
+};
+
+describe("the party stays in sight behind the panels", () => {
+  it("the view holds still while nobody is hidden", () => {
+    const by = giveWay(view, leader, [at(500, 420), at(700, 300)], panels);
+    expect(Math.hypot(by.x, by.y)).toBeLessThan(1);
+  });
+
+  it("a companion behind the skills comes out above them, and the leader stays in the view", () => {
+    const maren = at(600, 680);
+    const by = giveWay(view, leader, [maren], panels);
+    expect(seen(maren, by).y).toBeLessThan(skills.top);
+    expect(seen(leader, by).y).toBeGreaterThan(2 * WORLD_HEX * view.zoom);
+  });
+
+  it("a companion behind the party's cards comes out beside or below them", () => {
+    const hale = at(200, 260);
+    const by = giveWay(view, leader, [hale], panels);
+    const { x, y } = seen(hale, by);
+    const head = y - 1.4 * WORLD_HEX * view.zoom;
+    expect(x > cards.right || head > cards.bottom).toBe(true);
+  });
+
+  it("somebody far off does not pull the view away, and it never gives way beyond its room", () => {
+    const lost = viewToWorld(view, { x: 600, y: 4000 });
+    const by = giveWay(view, leader, [lost], panels);
+    expect(Math.hypot(by.x, by.y)).toBeLessThan(1);
+    const corner = giveWay(view, leader, [at(600, 1000), at(-200, 900)], panels);
+    expect(Math.abs(corner.x)).toBeLessThanOrEqual(GIVE_ROOM.across * view.width + 1e-9);
+    expect(Math.abs(corner.y)).toBeLessThanOrEqual(GIVE_ROOM.up * view.height + 1e-9);
+  });
+
+  it("the view follows somebody who walks behind the skills without a jump", () => {
+    let by = { x: 0, y: 0 };
+    for (let y = 500; y < 740; y += 2) {
+      const next = giveWay(view, leader, [at(600, y)], panels, by);
+      expect(Math.hypot(next.x - by.x, next.y - by.y)).toBeLessThan(12);
+      by = next;
+    }
+    expect(by.y).toBeLessThan(-80);
+  });
+
+  it("goes back when nobody is hidden any more", () => {
+    const by = giveWay(view, leader, [], panels, { x: 40, y: -110 });
+    expect(Math.hypot(by.x, by.y)).toBeLessThan(2);
+  });
+
+  it("moves slowly, slower still while the player takes aim, and arrives", () => {
+    const target = { x: 0, y: -120 };
+    const calm = easeGiving({ x: 0, y: 0 }, target, 1 / 60);
+    const aiming = easeGiving({ x: 0, y: 0 }, target, 1 / 60, true);
+    expect(calm.y).toBeGreaterThan(-3);
+    expect(aiming.y).toBeGreaterThan(-1);
+    let now = { x: 0, y: 0 };
+    for (let i = 0; i < 300; i++) now = easeGiving(now, target, 1 / 60);
+    expect(now.y).toBeCloseTo(-120, 0);
+  });
+});
