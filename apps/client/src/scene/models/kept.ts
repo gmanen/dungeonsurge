@@ -52,18 +52,15 @@ const BLADE = [
   [ROOT + LONG, 0.0015, 0.0015],
 ] as const;
 
-/** One end of the ribbon: thin wool that sways aside, turns its edge once, and has frayed. */
+/** One end of the ribbon: thin wool that sways aside and has frayed. */
 function ribbonEnd(p: PropBuilder, side: 1 | -1, long: number): void {
   const steps = brief ? 4 : 10;
   const at = (t: number): [number, number, number, number] => [
     side * (0.002 + 0.03 * t ** 1.4 + 0.009 * Math.sin(t * 5.2 + side)),
     0.011 * Math.sin(t * 4.4 + side * 0.9) * t,
     -0.146 - long * t,
-    // Gathered in the ring; narrow where it is seen from its edge.
-    0.0085 *
-      Math.min(1, 0.35 + t * 2.4) *
-      (0.72 + 0.28 * Math.cos(t * 6.4 + side)) *
-      (1 - 0.22 * t),
+    // Gathered in the ring, and widest where it ends.
+    0.004 + 0.0085 * Math.min(1, t * 1.5) ** 0.7,
   ];
   p.add(
     strip(
@@ -77,9 +74,9 @@ function ribbonEnd(p: PropBuilder, side: 1 | -1, long: number): void {
   );
   // Threads of unlike length where it was torn off, not cut.
   const [x, y, z, wide] = at(1);
-  for (const [i, more] of (brief ? [0.012] : [0.007, 0.015, 0.01, 0.017, 0.006]).entries()) {
+  for (const [i, more] of (brief ? [0.012] : [0.003, 0.0075, 0.005, 0.011, 0.007]).entries()) {
     const across = brief ? 0 : (i / 2 - 1) * wide * 0.78;
-    const [thread, off] = [brief ? wide * 0.8 : wide * 0.25, side * 0.002];
+    const [thread, off] = [brief ? wide * 0.8 : wide * 0.27, side * 0.001];
     p.add(
       strip(
         [
