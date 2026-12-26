@@ -929,7 +929,7 @@ Character files travel squeezed: `tools/kit/squeeze.py` packs them when they are
 A phone draws ten figures at once. Four things keep that cheap, and a new figure gets them without work:
 
 - **One mesh for each kind of paint, one for the outline** (`scene/models/joined.ts`): the parts of a figure are joined when it is loaded, on one picture and one skeleton.
-- **A short list of triangles** over the same points (`tools/kit/far.mjs`, called when a file is built): about a third of them, and no surface moves by more than 7 mm. The two lower qualities draw it, and the second one casts shadows from it (`figures` in `scene/stage.ts`). `python3 tools/kit/squeeze.py apps/client/public/characters/*.glb` makes the lists anew.
+- **A short list of triangles** over the same points (`tools/kit/far.mjs`, called when a file is built): about a third of them, and no surface moves by more than 7 mm. Every quality draws it while people are less than about 240 pixels high on the screen (`fromAfar`), which is so in every fight and at the usual distance in rooms and in the town; grain, relief and the movement of hair and cloth stay. The whole list is for near views. The two lower qualities always draw the short one, and the second one casts shadows from it (`figures` in `scene/stage.ts`). `python3 tools/kit/squeeze.py apps/client/public/characters/*.glb` makes the lists anew.
 - **Bones that did not move are left alone**: fingers turn only when a hand opens or closes. At the lower qualities hair and cloth swing every other frame.
 - **The dead lie still** (`COMES_TO_REST` in `scene/figure.ts`, `scene/still.ts`): four seconds after a monster has come to rest it is no longer posed, its bones are no longer sent to the graphics chip, and what it held is drawn as one piece. Whatever changes about it wakes it.
 
@@ -1069,7 +1069,7 @@ their own: outlines, folds, clothes, locks.
 | Hair that swings                     | `trailing.loose(h, angles)` and `weights=` on every lock                                                                                                                                                |
 | A hem that swings                    | `s.low = trailing.hem(s, s.drops(...))`                                                                                                                                                                 |
 | Folds with a shape                   | `relief.creases` for the shape and `relief.creased` for the ink, with the same lines                                                                                                                    |
-| Seams                                | `relief.sewn`                                                                                                                                                                                           |
+| Seams                                | `relief.seam`                                                                                                                                                                                           |
 | Moods                                | One line in `FACES` (`faces.py`): `effort`, `hurt`, `surprised`, `worried`, `pleased` change what `MOODS` says for everybody                                                                            |
 | The way they run                     | `gait` beside `stance` in `companions.json`: `lean`, `shoulders`, `bounce` (0 as everybody, 1 like Quill, at most 2) and `trail` (1 as the hem was made). `trail` needs a hem made with `trailing.hem`. |
 | Pictures                             | `python3 tools/kit/sheets.py quill --out folder`: outfit, moods, resting, running and a film, always the same views. Add names to make only some: `outfit`, `moods`, `rest`, `run`, `film`.             |
@@ -1089,6 +1089,8 @@ What Rhosyn, the second one, taught:
 - **Look at the head alone at the size of play, and in grey.** A braid all round and a ball on top in one tone read as a knitted
   hat: leave the back open, comb the hair under the braid smooth and a shade darker, and coil the bun low.
 - **A fringe ends above the eyes as seen from the game's camera**, not only from the front; the same goes for hat brims.
+- **A wide skirt or robe needs `sides`** in `drops`: of somebody who sits, the front lies on the knees and the back on the floor.
+  Where the two part within a hand's breadth, the lining comes out in scraps; from 40 to 108 degrees round the side they do not.
 - **Short cloth in front needs `drops`, not `hinges`,** or it lies over the knees like a board when somebody sits.
 - **Painted shade on cloth that hangs smoothly looks like a stain.** Press a few folds in (`relief.creased`) where the cloth is held, and let woven stripes follow the hem to break the large surface.
 

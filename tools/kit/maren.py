@@ -475,7 +475,7 @@ def outfit():
     from pack import Entry
 
     s = Suit("outfit:maren")
-    s.low = s.drops(1.01, 0.090, (0.505, 0.24), (0.505, -0.24), 0.243, 60, shins=(40, 80), soft=0.11)
+    s.low = s.drops(1.01, 0.090, (0.505, 0.24), (0.505, -0.24), 0.243, 60, shins=(40, 80), soft=0.11, sides=(38, 108))
     # Stockings to under the knee: nobody sees more of her legs.
     m = s.part.mark()
     trouser(s.part, np.linspace(0.50, 0.12, 8), 0.004, s.plain(STOCKING), cols=13)

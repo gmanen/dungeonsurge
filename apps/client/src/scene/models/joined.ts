@@ -20,8 +20,20 @@ import {
 } from "three";
 import { CEL, type CelKind } from "../cel.ts";
 
-/** Whether figures are drawn from their short lists of triangles, and whether their shadows are. The stage decides. */
-export const thrift = { figures: false, shadows: false };
+/**
+ * What figures are spared; the stage decides. `lists`: they are drawn from their short lists of triangles; `shadows`: their
+ * shadows are; `figures`: they also go without fine relief and grain, and hair and cloth swing every other frame.
+ */
+export const thrift = { figures: false, lists: false, shadows: false };
+
+/** Up to this many pixels high on the screen, nobody can tell a person drawn from the short lists from a whole one. */
+const FAR = 240;
+
+/**
+ * Whether people `high` pixels tall are drawn from their short lists. `was`: whether they are now; a little room between
+ * the two keeps them from changing back and forth at one size.
+ */
+export const fromAfar = (high: number, was: boolean): boolean => high < (was ? FAR * 1.1 : FAR);
 
 /** The short list of a surface's triangles, over the same points (tools/kit/far.mjs). */
 const farOf = (geometry: BufferGeometry): BufferAttribute | null =>
@@ -40,11 +52,11 @@ export function thrifty(meshes: readonly SkinnedMesh[]): () => void {
       if (thrift.shadows) geometry.index = far;
     };
     mesh.onAfterShadow = () => {
-      geometry.index = lists.get(geometry)![thrift.figures ? "far" : "whole"];
+      geometry.index = lists.get(geometry)![thrift.lists ? "far" : "whole"];
     };
   }
   return () => {
-    for (const [geometry, { whole, far }] of lists) geometry.index = thrift.figures ? far : whole;
+    for (const [geometry, { whole, far }] of lists) geometry.index = thrift.lists ? far : whole;
   };
 }
 
