@@ -35,6 +35,7 @@ import {
   tankard,
   turnedStone,
 } from "./craft.ts";
+import { FALLEN } from "./fallen.ts";
 import { RELICS } from "./relics.ts";
 import { REMAINS } from "./remains.ts";
 import { STAIRS_UP } from "./stairs.ts";
@@ -69,6 +70,50 @@ export function lanternLight(b: SceneryBuilder, [x, y, z]: Triple): void {
   b.add("glow", put(ball(0.02, 7), { scale: [1, 1.9, 1] }), "#fff4cf", {
     at: [x, y + 0.1, z + 0.02],
   });
+}
+
+/** A bowl of coals on three legs, `big` times the usual size. */
+function brazier(big = 1, reach?: number): PropModel {
+  return {
+    flames: [{ at: [0, 0.95 * big, 0], size: 1.25 * big, ...(reach && { reach }) }],
+    build(b) {
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * Math.PI * 2 + 0.4;
+        b.add("iron", tube(0.03 * big, 0.035 * big, 0.86 * big, 6), IRON, {
+          at: [Math.cos(a) * 0.23 * big, 0.4 * big, Math.sin(a) * 0.23 * big],
+          turn: [-Math.sin(a) * 0.3, 0, Math.cos(a) * 0.3],
+        });
+      }
+      b.add("iron", ring(0.2 * big, 0.02 * big, 14), IRON, {
+        at: [0, 0.36 * big, 0],
+        turn: [Math.PI / 2, 0, 0],
+      });
+      const bowl: Array<[number, number]> = [
+        [0.001, 0.62],
+        [0.2, 0.64],
+        [0.36, 0.76],
+        [0.42, 0.9],
+        [0.39, 0.9],
+        [0.3, 0.8],
+      ];
+      b.add(
+        "iron",
+        turned(
+          bowl.map(([out, up]) => [out * big, up * big]),
+          14,
+        ),
+        IRON,
+      );
+      for (let i = 0; i < 9; i++)
+        b.add("glow", rock(0.09 * big), i % 3 ? "#ff7a22" : "#ffc04a", {
+          at: [
+            (scatter(i, 61) - 0.5) * 0.48 * big,
+            (0.85 + scatter(i, 62) * 0.05) * big,
+            (scatter(i, 63) - 0.5) * 0.48 * big,
+          ],
+        });
+    },
+  };
 }
 
 /** Crates on each other, a lantern left burning on top. */
@@ -162,6 +207,7 @@ const LEG: ReadonlyArray<readonly [number, number]> = [
 
 export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
   ...RELICS,
+  ...FALLEN,
   debris: {
     variants: 3,
     build(b, variant) {
@@ -445,42 +491,9 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
       stones(b, 5, 0.85, 0.09, 91);
     },
   },
-  brazier: {
-    flames: [{ at: [0, 0.95, 0], size: 1.25 }],
-    build(b) {
-      for (let i = 0; i < 3; i++) {
-        const a = (i / 3) * Math.PI * 2 + 0.4;
-        b.add("iron", tube(0.03, 0.035, 0.86, 6), IRON, {
-          at: [Math.cos(a) * 0.23, 0.4, Math.sin(a) * 0.23],
-          turn: [-Math.sin(a) * 0.3, 0, Math.cos(a) * 0.3],
-        });
-      }
-      b.add("iron", ring(0.2, 0.02, 14), IRON, { at: [0, 0.36, 0], turn: [Math.PI / 2, 0, 0] });
-      b.add(
-        "iron",
-        turned(
-          [
-            [0.001, 0.62],
-            [0.2, 0.64],
-            [0.36, 0.76],
-            [0.42, 0.9],
-            [0.39, 0.9],
-            [0.3, 0.8],
-          ],
-          14,
-        ),
-        IRON,
-      );
-      for (let i = 0; i < 9; i++)
-        b.add("glow", rock(0.09), i % 3 ? "#ff7a22" : "#ffc04a", {
-          at: [
-            (scatter(i, 61) - 0.5) * 0.48,
-            0.85 + scatter(i, 62) * 0.05,
-            (scatter(i, 63) - 0.5) * 0.48,
-          ],
-        });
-    },
-  },
+  brazier: brazier(),
+  /** Broad and heaped with coals: it lights the middle of a hall from its sides. */
+  "great-brazier": brazier(1.3, 6.4),
   candles: {
     flames: [
       { at: [0, 0.42, 0], size: 0.32 },
@@ -708,10 +721,12 @@ export const LOW_PROPS: ReadonlySet<string> = new Set([
   "candles",
   "chair",
   "chest",
+  "cloaked-friend",
   "crate",
   "crate-stack",
   "debris",
   "fallen-beams",
+  "fallen-card",
   "fallen-pillar",
   "hoard",
   "last-owner",
@@ -727,6 +742,7 @@ export const LOW_PROPS: ReadonlySet<string> = new Set([
   "sack",
   "spilled-coins",
   "stool",
+  "struck-floor",
   "table",
   "urns",
   "wood-pile",

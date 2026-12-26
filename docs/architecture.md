@@ -431,6 +431,9 @@ Every command after the end is refused ("The run is over.").
   start (`state.meeting.people`), and nobody gets past that room without them:
   a leader who tries stops there (`heldBack`). Monsters behind it notice
   nobody. None of this happens to a party that has one of them already.
+- Each stands where their `at` says, from the fire. Before the talk opens the
+  player's character steps aside to where they hide nobody (`run/aside.ts`).
+  A line that `takes` a prop has it picked up: it is gone from the floor.
 - In a run with a meeting companions do not idle, play or chat.
 
 ### Loot
