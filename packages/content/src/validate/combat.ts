@@ -46,6 +46,9 @@ export const checkCombat: Checker = (ctx) => {
     checkMove(ctx, `combat.moves.${m.id}`, m);
   }
 
+  if (combat.minds.takeOn > combat.minds.leash)
+    err("combat.minds: takeOn is farther than the leash, so companions would turn back at once");
+
   const styles = new Set(combat.styles.map((s) => s.id));
   if (styles.size < combat.styles.length) err("combat.styles: two styles have the same id");
   for (const s of combat.styles)
