@@ -353,8 +353,10 @@ export function openDesk(
       if (next?.loaded) step(0);
       if (!shown || next) return null;
       const picture = document.createElement("canvas");
-      picture.width = Math.min(width, canvas.width);
-      picture.height = Math.round((picture.width / width) * height);
+      // Drawn in a corner of the canvas: no larger than that, as on a phone held sideways.
+      const fits = Math.min(1, canvas.width / width, canvas.height / height);
+      picture.width = Math.round(width * fits);
+      picture.height = Math.round(height * fits);
       reflectOn(picture, 0.78, 1.66);
       render();
       return picture;

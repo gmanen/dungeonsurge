@@ -158,7 +158,8 @@ export function openGuildScreen(options: GuildScreenOptions): GuildScreen {
 
     if (line.asks) {
       const before = partBefore(talk, at);
-      if (line.asks === "looks") reflect();
+      // From the first page on: they are in the mirror when it is their turn to look.
+      reflect();
       const sheet = formSheet(line.asks, {
         content,
         form,
