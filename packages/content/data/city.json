@@ -5070,6 +5070,11 @@
       "model": "expedition",
       "at": [-23.0, -76.4],
       "turn": 0
+    },
+    {
+      "model": "quest-board",
+      "at": [11.4, -19.4],
+      "turn": -1
     }
   ],
   "light": "afternoon",
@@ -5122,5 +5127,330 @@
       "sunHigh": 48,
       "edge": "#8a84ac"
     }
-  }
+  },
+  "things": {
+    "greens": {
+      "offers": [
+        {
+          "idle": "browse",
+          "at": [0.35, 2.0],
+          "faces": "it",
+          "interests": ["containers"]
+        }
+      ]
+    },
+    "supplies": {
+      "offers": [
+        {
+          "idle": "browse",
+          "at": [-0.2, 2.0],
+          "faces": "it",
+          "interests": ["containers", "curios"]
+        }
+      ]
+    },
+    "cloth": {
+      "offers": [
+        {
+          "idle": "browse",
+          "at": [0.1, 2.0],
+          "faces": "it",
+          "interests": ["shiny"]
+        }
+      ]
+    },
+    "potions": {
+      "offers": [
+        {
+          "idle": "browse",
+          "at": [0.0, 2.0],
+          "faces": "it",
+          "interests": ["curios", "shiny"]
+        }
+      ]
+    },
+    "quest-board": {
+      "offers": [
+        {
+          "idle": "read-notices",
+          "at": [-0.9, 1.15],
+          "faces": "it",
+          "interests": ["books"]
+        },
+        {
+          "idle": "read-notices",
+          "at": [0.9, 1.15],
+          "faces": "it",
+          "interests": ["books"]
+        }
+      ]
+    },
+    "cliff": {
+      "offers": [
+        {
+          "idle": "lean",
+          "at": [-7.7, 3.95],
+          "faces": "away",
+          "habits": ["fold-arms", "toss"]
+        },
+        {
+          "idle": "lean",
+          "at": [7.7, 3.95],
+          "faces": "away",
+          "habits": ["fold-arms", "toss"]
+        }
+      ]
+    },
+    "inn": {
+      "offers": [
+        {
+          "idle": "lean",
+          "at": [-1.6, 3.65],
+          "faces": "away",
+          "habits": ["fold-arms", "toss"]
+        }
+      ]
+    },
+    "jewelers-board": {
+      "offers": [
+        {
+          "idle": "read-notices",
+          "at": [-0.9, 1.15],
+          "faces": "it",
+          "interests": ["books"]
+        },
+        {
+          "idle": "read-notices",
+          "at": [0.9, 1.15],
+          "faces": "it",
+          "interests": ["books"]
+        }
+      ]
+    },
+    "leather-board": {
+      "offers": [
+        {
+          "idle": "read-notices",
+          "at": [-0.9, 1.15],
+          "faces": "it",
+          "interests": ["books"]
+        },
+        {
+          "idle": "read-notices",
+          "at": [0.9, 1.15],
+          "faces": "it",
+          "interests": ["books"]
+        }
+      ]
+    },
+    "alchemists-board": {
+      "offers": [
+        {
+          "idle": "read-notices",
+          "at": [-0.9, 1.15],
+          "faces": "it",
+          "interests": ["books"]
+        },
+        {
+          "idle": "read-notices",
+          "at": [0.9, 1.15],
+          "faces": "it",
+          "interests": ["books"]
+        }
+      ]
+    },
+    "tailors-board": {
+      "offers": [
+        {
+          "idle": "read-notices",
+          "at": [-0.9, 1.15],
+          "faces": "it",
+          "interests": ["books"]
+        },
+        {
+          "idle": "read-notices",
+          "at": [0.9, 1.15],
+          "faces": "it",
+          "interests": ["books"]
+        }
+      ]
+    },
+    "adventurers-board": {
+      "offers": [
+        {
+          "idle": "read-notices",
+          "at": [-0.9, 1.15],
+          "faces": "it",
+          "interests": ["books"]
+        },
+        {
+          "idle": "read-notices",
+          "at": [0.9, 1.15],
+          "faces": "it",
+          "interests": ["books"]
+        }
+      ]
+    },
+    "great-anvil": {
+      "offers": [
+        {
+          "idle": "look-over",
+          "at": [0, 1.95],
+          "faces": "it",
+          "interests": ["stones"]
+        }
+      ]
+    },
+    "great-stone": {
+      "offers": [
+        {
+          "idle": "look-over",
+          "at": [0, 2.25],
+          "faces": "it",
+          "interests": ["shiny", "stones"]
+        }
+      ]
+    },
+    "great-hide": {
+      "offers": [
+        {
+          "idle": "look-over",
+          "at": [0, 2.2],
+          "faces": "it",
+          "interests": ["curios"]
+        }
+      ]
+    },
+    "great-cauldron": {
+      "offers": [
+        {
+          "idle": "look-over",
+          "at": [0, 2.1],
+          "faces": "it",
+          "interests": ["curios"]
+        }
+      ]
+    },
+    "great-spool": {
+      "offers": [
+        {
+          "idle": "look-over",
+          "at": [0, 2.1],
+          "faces": "it",
+          "interests": ["shiny"]
+        }
+      ]
+    },
+    "great-compass": {
+      "offers": [
+        {
+          "idle": "look-over",
+          "at": [0, 2.3],
+          "faces": "it",
+          "interests": ["curios", "books"]
+        }
+      ]
+    },
+    "herb-beds": {
+      "offers": [
+        {
+          "idle": "look-over",
+          "at": [1.6, 1.45],
+          "faces": "it",
+          "interests": ["books"]
+        }
+      ]
+    },
+    "arms-rack": {
+      "offers": [
+        {
+          "idle": "look-over",
+          "at": [0.95, 1.15],
+          "faces": "it",
+          "interests": ["shiny"]
+        }
+      ]
+    },
+    "ore": {
+      "offers": [
+        {
+          "idle": "look-over",
+          "at": [-1, 1.5],
+          "faces": "it",
+          "interests": ["stones"]
+        }
+      ]
+    },
+    "well": {
+      "offers": [
+        {
+          "idle": "look-over",
+          "at": [0, 1.65],
+          "faces": "it",
+          "interests": ["curios"]
+        }
+      ]
+    },
+    "bench": {
+      "offers": [
+        {
+          "idle": "sit-bench",
+          "at": [-0.55, 0.04],
+          "faces": "away",
+          "habits": ["sit-read", "sit"]
+        },
+        {
+          "idle": "sit-bench",
+          "at": [0.55, 0.04],
+          "faces": "away",
+          "habits": ["sit-read", "sit"]
+        }
+      ]
+    },
+    "guild-wall": {
+      "offers": [
+        {
+          "idle": "lean",
+          "at": [0, 0.72],
+          "faces": "away",
+          "habits": ["fold-arms", "toss"],
+          "inSight": true
+        }
+      ]
+    }
+  },
+  "greetings": [
+    {
+      "say": "Good day to you.",
+      "reply": "And to you."
+    },
+    {
+      "say": "Fine weather for it.",
+      "reply": "Long may it last."
+    },
+    {
+      "say": "Busy today?",
+      "reply": "Always, this time of day."
+    },
+    {
+      "say": "Morning!",
+      "reply": "It's long past noon, friend."
+    },
+    {
+      "say": "Mind if we look around?",
+      "reply": "Look all you like."
+    },
+    {
+      "say": "Good to be back up here.",
+      "reply": "Good to see you back."
+    },
+    {
+      "say": "Any news?",
+      "reply": "None worth your time."
+    },
+    {
+      "say": "Smells good, whatever it is.",
+      "reply": "Come by later, then."
+    }
+  ]
 }

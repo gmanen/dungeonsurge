@@ -21,6 +21,7 @@ import type { FigureSpec } from "../scene/appearance.ts";
 import { createFigure, type Figure } from "../scene/figure.ts";
 import { ACTIVITIES, activityOf, type Activity } from "../scene/idles.ts";
 import { ELEVATION } from "../scene/iso.ts";
+import { thrift } from "../scene/models/joined.ts";
 import type { Mood } from "../scene/models/kit.ts";
 import type { FigureInk } from "../scene/rig.ts";
 import { createShaft } from "../scene/lamplight.ts";
@@ -146,6 +147,8 @@ export function createWardrobeView(): WardrobeView {
   };
 
   function step(seconds: number): void {
+    // Here they are near, whatever the game drew last.
+    thrift.lists = false;
     if (next?.loaded) {
       figure?.dispose();
       figure = next;

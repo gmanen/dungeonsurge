@@ -929,7 +929,7 @@ Character files travel squeezed: `tools/kit/squeeze.py` packs them when they are
 A phone draws ten figures at once. Four things keep that cheap, and a new figure gets them without work:
 
 - **One mesh for each kind of paint, one for the outline** (`scene/models/joined.ts`): the parts of a figure are joined when it is loaded, on one picture and one skeleton.
-- **A short list of triangles** over the same points (`tools/kit/far.mjs`, called when a file is built): about a third of them, and no surface moves by more than 7 mm. The two lower qualities draw it, and the second one casts shadows from it (`figures` in `scene/stage.ts`). `python3 tools/kit/squeeze.py apps/client/public/characters/*.glb` makes the lists anew.
+- **A short list of triangles** over the same points (`tools/kit/far.mjs`, called when a file is built): about a third of them, and no surface moves by more than 7 mm. Every quality draws it while people are less than about 240 pixels high on the screen (`fromAfar`), which is so in every fight and at the usual distance in rooms and in the town; grain, relief and the movement of hair and cloth stay. The whole list is for near views. The two lower qualities always draw the short one, and the second one casts shadows from it (`figures` in `scene/stage.ts`). `python3 tools/kit/squeeze.py apps/client/public/characters/*.glb` makes the lists anew.
 - **Bones that did not move are left alone**: fingers turn only when a hand opens or closes. At the lower qualities hair and cloth swing every other frame.
 - **The dead lie still** (`COMES_TO_REST` in `scene/figure.ts`, `scene/still.ts`): four seconds after a monster has come to rest it is no longer posed, its bones are no longer sent to the graphics chip, and what it held is drawn as one piece. Whatever changes about it wakes it.
 
@@ -1069,7 +1069,7 @@ their own: outlines, folds, clothes, locks.
 | Hair that swings                     | `trailing.loose(h, angles)` and `weights=` on every lock                                                                                                                                                |
 | A hem that swings                    | `s.low = trailing.hem(s, s.drops(...))`                                                                                                                                                                 |
 | Folds with a shape                   | `relief.creases` for the shape and `relief.creased` for the ink, with the same lines                                                                                                                    |
-| Seams                                | `relief.sewn`                                                                                                                                                                                           |
+| Seams                                | `relief.seam`                                                                                                                                                                                           |
 | Moods                                | One line in `FACES` (`faces.py`): `effort`, `hurt`, `surprised`, `worried`, `pleased` change what `MOODS` says for everybody                                                                            |
 | The way they run                     | `gait` beside `stance` in `companions.json`: `lean`, `shoulders`, `bounce` (0 as everybody, 1 like Quill, at most 2) and `trail` (1 as the hem was made). `trail` needs a hem made with `trailing.hem`. |
 | Pictures                             | `python3 tools/kit/sheets.py quill --out folder`: outfit, moods, resting, running and a film, always the same views. Add names to make only some: `outfit`, `moods`, `rest`, `run`, `film`.             |
@@ -1083,6 +1083,14 @@ What Rhosyn, the second one, taught:
   large valleys (`FALLS`), 2 to 4 cm deep, that end in a hem which rises where the cloth goes in. Hardly even out its
   normals (`ease` at 0.06), or the light passes over the folds and only the ink is left. Draped over arms held out and
   then turned down with them, the same cloth folded through itself and its lining showed as dark blocks.
+- **A strap presses into wool.** `pressed` in `maren.py` lowers the cloth under a strap by a centimetre and lets it swell on
+  either side, and turns the normals with it: a strap that only lies on cloth looks glued on.
+- **Hair under a braid or a band** starts there, not at the crown: `lock(..., whorl=False)`.
+- **Look at the head alone at the size of play, and in grey.** A braid all round and a ball on top in one tone read as a knitted
+  hat: leave the back open, comb the hair under the braid smooth and a shade darker, and coil the bun low.
+- **A fringe ends above the eyes as seen from the game's camera**, not only from the front; the same goes for hat brims.
+- **A wide skirt or robe needs `sides`** in `drops`: of somebody who sits, the front lies on the knees and the back on the floor.
+  Where the two part within a hand's breadth, the lining comes out in scraps; from 40 to 108 degrees round the side they do not.
 - **Short cloth in front needs `drops`, not `hinges`,** or it lies over the knees like a board when somebody sits.
 - **Painted shade on cloth that hangs smoothly looks like a stain.** Press a few folds in (`relief.creased`) where the cloth is held, and let woven stripes follow the hem to break the large surface.
 
@@ -1114,6 +1122,12 @@ The figure has about 75,000 triangles, 54,000 of them clothes; its file is 0.92 
 - **A few narrow locks over the joins** break the row of broad ones: three or four in a fringe, five behind. Short hair at a shaved side is many thin wisps in the dark tones; wide ones look like leaves.
 - **`Hair.front()` is for heads with a fringe.** On an open forehead it makes bangs, and it turns a spiky fringe into a comb.
 - **A full beard is two rows of tapering locks** over a ground that follows the jaw's own edge to the throat. A flat strip under the jaw shows from the side. The upper row is light, the lower one dark: mixed, the tones look like tiles. No shine on it.
+- **From the side one soft line runs from the hair to the nose,** with no more than a shallow dip at the eyes. Look at every new head in pure
+  profile, from both sides, first without hair. The planes on which the eyes lie must turn into the round of the forehead slowly, up into the
+  hair (`_shape` in `planes.py`): where they ended just above the brow, the forehead hung over the eyes like a shelf. The front line may come
+  forward by half a unit between the bridge of the nose and the forehead, not by two.
+- **A fringe has a side too.** A lock at the temple, between the fringe and the hair before the ear, covers the edge of the forehead; it ends
+  beside the eye, and leaves it free from the front and from the game's camera.
 - **What changes a head must end at the neck.** The profile once pushed the breast forward too, and skin came through three collars (`chest` in `tools/kit/build.py`). Look at every throat from four sides after a change to `heads.py`.
 - **Measure flicker, do not guess it:** sixty frames of walking at the game's camera, and count the pixels that jump and come straight back, before and after.
 

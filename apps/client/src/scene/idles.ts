@@ -20,6 +20,13 @@ export type Activity =
   | "toss"
   | "trace"
   | "meditate"
+  | "lean"
+  | "browse"
+  | "read-notices"
+  | "sit-bench"
+  | "look-over"
+  | "nod"
+  | "wave"
   | "brood"
   | "ache";
 
@@ -52,6 +59,15 @@ export const ACTIVITIES: Readonly<Record<Activity, Busy>> = {
   toss: { holds: { what: "pebble", in: "L" } },
   trace: { low: true },
   meditate: { handsFree: true, open: true, low: true, shut: true },
+  // At something in the town that offers it.
+  lean: { handsFree: true },
+  browse: { handsFree: true, open: true },
+  "read-notices": { handsFree: true, open: true },
+  "sit-bench": { handsFree: true, open: true, low: true },
+  "look-over": { handsFree: true },
+  // Greetings, once each; no idle of the data names them.
+  nod: {},
+  wave: { open: true },
   // After a defeat, on the ground; no idle of the data names these two.
   brood: { handsFree: true, open: true, low: true },
   ache: { handsFree: true, open: true, low: true, shut: true },
@@ -197,6 +213,8 @@ export function idlePose(p: Pose, m: Motion): void {
     v.applyMatrix4(new Matrix4().makeRotationFromEuler(lean).invert());
     hand(side, [v.x, v.y, v.z], pole, tilt);
   };
+  /** How high the hips are over a bench. */
+  const BENCH = 0.68;
   const seat = 0.17 - f.hip;
   const crossLegs = () => {
     p.lift = seat;
@@ -289,6 +307,112 @@ export function idlePose(p: Pose, m: Motion): void {
       t.head = [0.12, Math.sin(m.time * 0.6) * 0.45, 0.05];
       hand("R", [0.12, 0.11, 0.17], [-1, -1, 0.25]);
       hand("L", [-0.11, 0.14, 0.22], [1, -1, 0.25]);
+      break;
+    }
+    case "lean": {
+      // Its back to the wall, a foot up against it, arms folded, watching who goes by.
+      const look = Math.sin(m.time * 0.42) + 0.4 * Math.sin(m.time * 1.03);
+      p.lift = -0.04;
+      p.tip = 0.09;
+      foot("R", [-0.1, 0, 0.17], [-0.15, 0, 1], -0.09);
+      foot("L", [0.12, f.shin * 0.62, -0.1], [0.3, 0.15, 1], 0.35);
+      t.chest = [-0.03 + breath * 0.018, 0, 0];
+      t.head = [0.16, look * 0.42, 0.03];
+      hand("R", [0.12, 0.09, 0.17], [-1, -1, 0.25]);
+      hand("L", [-0.11, 0.12, 0.22], [1, -1, 0.25]);
+      break;
+    }
+    case "browse": {
+      // Bent over the wares, from one end to the other; now and then a hand goes out to something.
+      const along = Math.sin(since * 0.8);
+      const touch = spell(since, 4.6, 1.8, 1.5);
+      foot("L", [0.15, 0, 0.12], [0.2, 0, 1]);
+      foot("R", [-0.13, 0, -0.07], [-0.2, 0, 1]);
+      t.chest = [mix(0.2, 0.34, touch) + breath * 0.012, along * 0.22, 0];
+      t.head = [mix(0.34, 0.26, touch), along * 0.3, along * 0.05];
+      hand(
+        "R",
+        [mix(-0.09, -0.12, touch), mix(0.1, 0.1, touch), mix(0.19, 0.46, touch)],
+        [-1, -1, -0.2],
+        mix(0, -0.5, touch) + Math.sin(m.time * 5) * 0.12 * touch,
+      );
+      hand("L", [0.1, 0.04, 0.17], [1, -0.7, -0.3]);
+      break;
+    }
+    case "read-notices": {
+      // A hand at the chin, line after line; then a finger on the one that will do.
+      const line = (since * 0.55) % 1;
+      const point = spell(since, 6.5, 3.8, 1.6);
+      foot("L", [0.16, 0, 0.1], [0.25, 0, 1]);
+      foot("R", [-0.11, 0, -0.04], [-0.2, 0, 1]);
+      t.chest = [mix(0.02, 0.1, point) + breath * 0.012, 0.1 * point, 0.03];
+      t.head = [
+        -0.06 + 0.05 * Math.floor((since * 0.55) % 4),
+        mix(0.2, -0.2, smooth(line * 1.15)),
+        0.06,
+      ];
+      hand(
+        "R",
+        [
+          mix(-0.02, -0.12, point),
+          mix(f.shoulder + 0.1, f.shoulder + 0.05, point),
+          mix(0.16, 0.44, point),
+        ],
+        [-1, -1, 0],
+        -0.2 * point,
+      );
+      hand("L", [-0.06, 0.06, 0.18], [1, -0.8, 0]);
+      break;
+    }
+    case "sit-bench": {
+      // Upright on a bench, hands on the thighs, one foot a little forward, watching who goes by.
+      const look = Math.sin(m.time * 0.4) + 0.4 * Math.sin(m.time * 0.93);
+      p.lift = BENCH - f.hip;
+      t.chest = [0.06 + breath * 0.016, look * 0.06, 0];
+      t.head = [0.08, look * 0.4, 0.02];
+      foot("L", [0.15, 0, f.thigh * 0.95], [0.15, 0.5, 1]);
+      foot("R", [-0.14, 0, f.thigh * 1.2], [-0.15, 0.5, 1]);
+      handAt("L", [0.13, 0.1, f.thigh * 0.62], [1, -0.2, -0.6], -0.2);
+      handAt("R", [-0.13, 0.1, f.thigh * 0.66], [-1, -0.2, -0.6], -0.2);
+      break;
+    }
+    case "look-over": {
+      // Hands behind the back, bent forward to see it closely, then straight again to see all of it.
+      const near = 0.5 + 0.5 * Math.sin(since * 0.9 - 1.2);
+      foot("L", [0.13, 0, 0.09], [0.2, 0, 1]);
+      foot("R", [-0.12, 0, -0.06], [-0.2, 0, 1]);
+      t.chest = [mix(-0.03, 0.26, near) + breath * 0.012, Math.sin(since * 0.5) * 0.12, 0];
+      t.head = [mix(-0.16, 0.1, near), Math.sin(since * 0.5) * 0.28, 0.07 * near];
+      hand("L", [0.05, -0.05, -0.2], [1, -0.3, -0.5]);
+      hand("R", [-0.05, -0.02, -0.22], [-1, -0.3, -0.5]);
+      break;
+    }
+    case "nod": {
+      // Twice, the second one small.
+      const down =
+        Math.sin(Math.min(1, since / 0.55) * Math.PI) +
+        0.5 * Math.sin(Math.min(1, Math.max(0, since - 0.6) / 0.45) * Math.PI);
+      p.rate = 14;
+      t.chest = [0.07 * down, 0, 0];
+      t.head = [0.4 * down, 0, 0.04];
+      break;
+    }
+    case "wave": {
+      const up = smooth(since / 0.3) * (1 - smooth((since - 1.5) / 0.35));
+      const swing = Math.sin(since * 11) * up;
+      p.rate = 14;
+      t.chest = [-0.03 * up, 0, 0.05 * up];
+      t.head = [-0.02, 0, 0.09 * up];
+      hand(
+        "L",
+        [
+          mix(f.wide + 0.04, f.wide + 0.24 + 0.08 * swing, up),
+          mix(-0.18, f.shoulder + 0.4, up),
+          mix(0.04, 0.16, up),
+        ],
+        [1, -0.6, -0.4],
+      );
+      t.handL = [0, 0, 0.3 * swing];
       break;
     }
     case "scan": {

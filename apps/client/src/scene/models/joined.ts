@@ -17,11 +17,24 @@ import {
   type Bone,
   type MeshStandardMaterial,
   type Object3D,
+  type Texture,
 } from "three";
 import { CEL, type CelKind } from "../cel.ts";
 
-/** Whether figures are drawn from their short lists of triangles, and whether their shadows are. The stage decides. */
-export const thrift = { figures: false, shadows: false };
+/**
+ * What figures are spared; the stage decides. `lists`: they are drawn from their short lists of triangles; `shadows`: their
+ * shadows are; `figures`: they also go without fine relief and grain, and hair and cloth swing every other frame.
+ */
+export const thrift = { figures: false, lists: false, shadows: false };
+
+/** Up to this many pixels high on the screen, nobody can tell a person drawn from the short lists from a whole one. */
+const FAR = 240;
+
+/**
+ * Whether people `high` pixels tall are drawn from their short lists. `was`: whether they are now; a little room between
+ * the two keeps them from changing back and forth at one size.
+ */
+export const fromAfar = (high: number, was: boolean): boolean => high < (was ? FAR * 1.1 : FAR);
 
 /** The short list of a surface's triangles, over the same points (tools/kit/far.mjs). */
 const farOf = (geometry: BufferGeometry): BufferAttribute | null =>
@@ -40,11 +53,11 @@ export function thrifty(meshes: readonly SkinnedMesh[]): () => void {
       if (thrift.shadows) geometry.index = far;
     };
     mesh.onAfterShadow = () => {
-      geometry.index = lists.get(geometry)![thrift.figures ? "far" : "whole"];
+      geometry.index = lists.get(geometry)![thrift.lists ? "far" : "whole"];
     };
   }
   return () => {
-    for (const [geometry, { whole, far }] of lists) geometry.index = thrift.figures ? far : whole;
+    for (const [geometry, { whole, far }] of lists) geometry.index = thrift.lists ? far : whole;
   };
 }
 
@@ -241,6 +254,30 @@ function aroundMouth({ geometry, skeleton }: SkinnedMesh): ((i: number) => boole
     p.getZ(i) > at.z - 0.03;
 }
 
+/** Gives back at once what a picture holds. The browser counts it as next to nothing, and would keep it for long. */
+export function putDown(image: unknown): void {
+  if (image instanceof ImageBitmap) image.close();
+  else if (image instanceof HTMLCanvasElement) image.width = image.height = 0;
+}
+
+/** Smaller than this a picture is not worth halving: the eyes are. */
+const SMALL = 300;
+
+/** Paints a picture anew at half its size, before it goes to the graphics chip. Places on it are shares of it, and stay. */
+export function halve(texture: Texture): void {
+  const image = texture.image as HTMLCanvasElement | ImageBitmap;
+  if (image.width < SMALL) return;
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(image.width / 2);
+  canvas.height = Math.round(image.height / 2);
+  const pen = canvas.getContext("2d");
+  if (!pen) return;
+  pen.drawImage(image, 0, 0, canvas.width, canvas.height);
+  texture.image = canvas;
+  // One from the file is closed with the others that nobody wears.
+  if (image instanceof HTMLCanvasElement) putDown(image);
+}
+
 /**
  * Puts the solid parts of a figure on one picture and into one set of points.
  * Null where that cannot be done without a change: a picture that repeats, or
@@ -378,5 +415,7 @@ export function joinParts(
   outline.setAttribute("ink", new BufferAttribute(ink, 4));
   for (const { mesh } of parts) mesh.geometry.dispose();
   for (const old of maps) old.dispose();
+  // Those that were dyed were drawn for this alone. A picture from the file may be somebody else's too.
+  for (const image of images) if (image instanceof HTMLCanvasElement) putDown(image);
   return { map, relief, surfaces, outline };
 }

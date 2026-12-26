@@ -17,6 +17,7 @@ import {
   type Ctx,
 } from "./context.ts";
 import { applyStatus } from "./effects.ts";
+import { rushesTooFar } from "./leash.ts";
 import { reachOf } from "./reach.ts";
 import { linesOf, maySay, say, statusLines } from "./talk.ts";
 import type { Unit } from "./types.ts";
@@ -71,7 +72,10 @@ function answer(ctx: Ctx, target: Unit, status: string): void {
     if (body.order || doing?.long || doing?.brace || body.plan?.kind === "shelter") return [];
     const away = distance(body.pos, from);
     const skill = skillsFor(content, unit, "answer").find(
-      ({ use, move }) => use.statuses.includes(status) && away <= reachOf(move),
+      ({ use, move }) =>
+        use.statuses.includes(status) &&
+        away <= reachOf(move) &&
+        !rushesTooFar(ctx, body.pos, from, move),
     );
     return skill && !wallBetween(s.arena, body.pos, from) ? [{ unit, body, skill, away }] : [];
   });
