@@ -21,7 +21,7 @@ from town import COPPER, GREENS, PALE, RED, RUST, SLATE, STEPS, TIMBER, boxed, c
 
 # Bluer than it should look: the gold of the sun takes that out of it, and what is left is a pale grey.
 ROCK = ["#c3c7ee", "#cfd2f5", "#b7bbe6", "#d8d9f6", "#c4c6ea"]
-CRAG = ["#8f8c97", "#9a96a0", "#868390", "#a19a9c", "#8b8a99"]
+CRAG = ["#a29b9f", "#aea6a5", "#99949c", "#b3a9a4", "#9f999f"]
 TEMPLE = ["#e2e6ff", "#ecefff", "#d6dbfa", "#e6e8fd"]
 GRASS = ["#5f9344", "#6a9e4b", "#57873e"]
 BRONZE = ["#4f9a90", "#5aa598", "#478f87"]
@@ -81,11 +81,11 @@ def crag(at, wide, deep, tall, seed, green=True, lean=0.0, sides=7, ledge=None):
         last = step == len(highs) - 1
         ys = high + slope() * (0.45 if last else 1.0)
         # Halfway up the planes bend, some out and some in.
-        ks_mid = ks * r.uniform(0.9, 1.03, sides)
+        ks_mid = ks * r.uniform(0.86, 1.04, sides)
         mid_ = ring(ks_mid, y0 + (ys - y0) * r.uniform(0.35, 0.65, sides))
         ks = ks * r.uniform(0.86, 0.98, sides)
         hi = ring(ks, ys)
-        tones = np.repeat(r.uniform(0.86, 1.1, sides), 2)
+        tones = np.repeat(r.uniform(0.82, 1.1, sides), 2)
         for low, up_, more in ((lo, mid_, 0.97), (mid_, hi, 1.03)):
             for j in range(sides * 2):
                 b = (j + 1) % (sides * 2)
@@ -223,9 +223,11 @@ def face_of(x0, x1, seed, leave=None):
     # What is seen between the blocks.
     for z, high in ((-6.0, 9), (-11.5, 20), (-18, 32)):
         if leave is None or z < -5:
-            out.append(flat([(x0, 0, z), (x1, 0, z), (x1, high, z - 1.5), (x0, high, z - 1.5)], "#6f6670", "crag", 6, 5, 0.4, seed, (0, 0, 1)))
-    for tier, (back, about, low, high) in enumerate(((-2.2, 4.8, 4, 13), (-6.5, 5.8, 13, 22), (-12.5, 7.2, 23, 31), (-19, 9.0, 32, 38))):
-        xs = cuts(r, x0, x1, about)
+            out.append(flat([(x0, 0, z), (x1, 0, z), (x1, high, z - 1.5), (x0, high, z - 1.5)], "#9a9194", "crag", 6, 5, 0.4, seed, (0, 0, 1)))
+    for tier, (back, about, low, high) in enumerate(((-2.2, 6.6, 4, 13), (-6.5, 8.0, 13, 22), (-12.5, 9.5, 23, 31), (-19, 11.0, 32, 38))):
+        # Large ones beside small ones: of one size they would stand like columns.
+        xs = np.array(cuts(r, x0, x1, about))
+        xs = xs + np.concatenate([[0], r.uniform(-0.32, 0.32, len(xs) - 2) * about, [0]])
         for i, (a, b) in enumerate(zip(xs, xs[1:])):
             x, w = (a + b) / 2, (b - a)
             if leave and leave(x, w, tier):
@@ -233,7 +235,7 @@ def face_of(x0, x1, seed, leave=None):
             tall = r.uniform(low, high)
             z = back + r.uniform(-0.8, 0.8)
             deep = 6.5 + tier
-            out += crag((x, -0.3, z - deep / 2 + 2.4), w * 1.62, deep, tall, seed + tier * 50 + i, green=r.random() < 0.6, lean=r.uniform(-0.04, 0.04), sides=int(r.integers(5, 8)))
+            out += crag((x, -0.3, z - deep / 2 + 2.4), w * 1.7 + 1.0, deep, tall, seed + tier * 50 + i, green=r.random() < 0.6, lean=r.uniform(-0.04, 0.04), sides=int(r.integers(5, 8)) + (3 if w > 6.5 else 0))
             for k in range(int(r.integers(0, 3))):
                 s = r.uniform(0.9, 1.7)
                 out.append(bush((x + r.uniform(-0.3, 0.3) * w, tall + s * 0.35, z - r.uniform(0.0, 2.4)), s, seed + 900 + tier * 40 + i * 3 + k))
