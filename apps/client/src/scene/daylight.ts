@@ -181,11 +181,13 @@ const LIGHTS = /* glsl */ `
   float dsReached = 1.0;
   #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
     DirectionalLightShadow dsCast = directionalLightShadows[0];
-    if (receiveShadow && dsLit > 0.0) dsReached = dsCastOn(directionalShadowMap[0], dsCast.shadowMapSize, dsCast.shadowBias, vDirectionalShadowCoord[0].xyz);
+    // A broad face the sun grazes would throw stripes of shadow on itself.
+    if (receiveShadow && dsLit > 0.0) dsReached = dsCastOn(directionalShadowMap[0], dsCast.shadowMapSize, dsCast.shadowBias * mix(6.0, 1.0, smoothstep(0.15, 0.6, dsLit)), vDirectionalShadowCoord[0].xyz);
   #endif
 `;
 
 const TONES = /* glsl */ `
+  float dsDusk = smoothstep(1.0, 1.5, uGlow.r);
   float dsBrush = (sin(vWorld.x * 5.1 + sin(vWorld.z * 3.7 + vWorld.y * 4.0)) + sin(vWorld.z * 6.3 + vWorld.y * 5.0 + sin(vWorld.x * 4.3))) * 0.02;
   float dsTold = dsLit + dsBrush;
   float dsSoft = fwidth(dsTold) * 0.7 + 0.015;
@@ -202,6 +204,9 @@ const TONES = /* glsl */ `
   float dsRoof = smoothstep(0.2, 0.35, dsUp) * smoothstep(1.0, 1.4, vWorld.y);
   float dsTurned = dsReached * (1.0 - dsReached) * 4.0 * step(0.16, dsTold) * (1.0 - dsRoof);
   dsLight += uEdge * 0.4 * smoothstep(0.25, 0.9, dsTurned) * (1.0 - 0.6 * dsSunny);
+  // In the evening a roof takes a little of the cold sky: more towards its ridge, and more on the side that looks away from the eye.
+  float dsRidge = dsRoof * dsDusk * smoothstep(2.5, 9.0, vWorld.y + dsBrush * 8.0);
+  dsLight += vec3(0.05, 0.085, 0.14) * dsRidge * (1.0 + 1.2 * smoothstep(0.55, 0.9, dsUp) + smoothstep(0.55, 0.25, dsForm.z));
   // Below the ground it gets cold, step by step.
   float dsDown = smoothstep(0.1, -2.9, vWorld.y + dsBrush * 4.0);
   dsLight = mix(dsLight, uBelow * (1.1 - 0.62 * dsDown), dsDown * mix(1.0, 0.45, dsSunny));
@@ -217,7 +222,6 @@ const TONES = /* glsl */ `
     dsFire += uGlow * dsWay.w * (1.0 - 0.7 * dsSunny) * (0.3 * smoothstep(0.02, 0.5, dsNear) + 0.4 * smoothstep(0.26 - dsEdge, 0.26 + dsEdge, dsNear) + 0.5 * smoothstep(0.56 - dsEdge, 0.56 + dsEdge, dsNear));
   }
   // Lamps and lit windows, by day too weak to be seen.
-  float dsDusk = smoothstep(1.0, 1.5, uGlow.r);
   if (dsDusk > 0.0) {
     vec3 dsWays = (vec4(dsForm, 0.0) * viewMatrix).xyz;
     // A wall is lit by what lies before it, not behind.
@@ -234,7 +238,7 @@ const TONES = /* glsl */ `
   float dsFloor = smoothstep(0.9, 0.97, dsUp) * (1.0 - smoothstep(0.35, 0.9, abs(vWorld.y)));
   // Walls likewise, but there some of the fire's own orange stays. Leaves (without ink) keep their green.
   dsFloor = max(dsFloor, 0.7 * step(0.01, uInk));
-  dsLight = mix(dsLight, vec3(1.0, 0.71, 0.38) * max(mix(0.85, 1.3, smoothstep(0.2, 1.5, dsFire.r)), dsLight.r), dsFloor * 0.86 * (1.0 - exp(-1.15 * dsFire.r)));
+  dsLight = mix(dsLight, vec3(1.0, 0.65, 0.32) * max(mix(0.85, 1.16, smoothstep(0.2, 1.5, dsFire.r)), dsLight.r), dsFloor * 0.86 * (1.0 - exp(-1.15 * dsFire.r)));
   dsFire *= 1.0 - dsFloor;
   // Where it turns sharply runs a drawn line, and where it turns away from the eye: its own colour, darker.
   vec3 dsSide = normalize(vNormal);
@@ -495,9 +499,9 @@ vec3 dsGround(vec2 p, vec3 ground) {
   vec3 stones = ground * mix(tone, joint, open * mix(0.35, 1.0, close));
   float lawn = max(step(0.5, grass), open * smoothstep(0.2, 0.6, nearGrass));
   // One is missing now and then: earth, and a little grass that has come up.
-  if (wild > 0.6 && dsHash(cell + 21.7) > 0.991) {
+  if (wild > 0.6 && dsHash(cell + 21.7) > 0.994) {
     float gone = smoothstep(0.0, 0.03, d - 0.05 - 0.035 * dsWave(p * 9.0));
-    stones = mix(stones, vec3(0.2, 0.145, 0.105) * mix(0.62, 1.0, smoothstep(0.06, 0.13, d)), gone);
+    stones = mix(stones, vec3(0.42, 0.33, 0.25) * mix(0.7, 1.0, smoothstep(0.06, 0.13, d)), gone);
     lawn = max(lawn, gone * step(0.25, dsWave(p * 5.0 + 1.0)));
   }
   if (lawn <= 0.0) return stones;
