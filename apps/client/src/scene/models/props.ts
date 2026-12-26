@@ -35,6 +35,7 @@ import {
   tankard,
   turnedStone,
 } from "./craft.ts";
+import { FALLEN } from "./fallen.ts";
 import { RELICS } from "./relics.ts";
 import { REMAINS } from "./remains.ts";
 import { STAIRS_UP } from "./stairs.ts";
@@ -162,6 +163,7 @@ const LEG: ReadonlyArray<readonly [number, number]> = [
 
 export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
   ...RELICS,
+  ...FALLEN,
   debris: {
     variants: 3,
     build(b, variant) {
@@ -708,10 +710,12 @@ export const LOW_PROPS: ReadonlySet<string> = new Set([
   "candles",
   "chair",
   "chest",
+  "cloaked-friend",
   "crate",
   "crate-stack",
   "debris",
   "fallen-beams",
+  "fallen-card",
   "fallen-pillar",
   "hoard",
   "last-owner",
@@ -727,6 +731,7 @@ export const LOW_PROPS: ReadonlySet<string> = new Set([
   "sack",
   "spilled-coins",
   "stool",
+  "struck-floor",
   "table",
   "urns",
   "wood-pile",
