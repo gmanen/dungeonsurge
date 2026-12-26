@@ -106,6 +106,9 @@ export function blown(
         #ifdef USE_INSTANCING
           dsPlace = modelMatrix * instanceMatrix;
         #endif
+        #ifdef USE_BATCHING
+          dsPlace = modelMatrix * batchingMatrix;
+        #endif
         vec3 dsAt = (dsPlace * vec4(transformed, 1.0)).xyz;
         float dsOwn = dsAt.x * 0.43 + dsAt.z * 0.37 + sin(dsAt.x * 0.19 - dsAt.z * 0.23) * 2.0;
         float dsT = uWindTime;

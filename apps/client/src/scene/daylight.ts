@@ -110,6 +110,9 @@ const PLACED = /* glsl */ `#include <project_vertex>
         #ifdef USE_INSTANCING
           dsPlaced = instanceMatrix * dsPlaced;
         #endif
+        #ifdef USE_BATCHING
+          dsPlaced = batchingMatrix * dsPlaced;
+        #endif
         vWorld = (modelMatrix * dsPlaced).xyz;
       }`;
 
