@@ -78,19 +78,21 @@ def around(top, low, rows, cols, off):
 
 
 def blouse(s):
-    q, a, t, y = around(neckline, lambda a: a * 0 + 1.18, 14, 65, lambda a, y, t: 0.013 + bust(a, y))
+    q, a, t, y = around(neckline, lambda a: a * 0 + 1.18, 16, 121, lambda a, y, t: 0.0135 + bust(a, y) + 0.0024 * np.cos(a * 0.42) * smooth(0.55, 0.0, t))
     p = s.patch(760, 360, CREAM)
     weave(p, 3, 0.010)
-    ways = [[(0.5 + m * u, 0.0), (0.5 + m * (u + 0.004), 0.16), (0.5 + m * (u + 0.012), 0.34)] for m in (-1, 1) for u in (0.020, 0.040, 0.062, 0.085, 0.108, 0.132, 0.156)]
-    relief.creased(p, ways, 4, 0.9, 0.86)
+    # Gathered into the neckline: real folds, and in every other one a fine warm line.
+    for m in (-1, 1):
+        for u in (0.0238, 0.0714, 0.1190, 0.1667):
+            p.line([(0.5 + m * u, 0.05), (0.5 + m * (u + 0.003), 0.20)], 0.0011, "#d8c7ab")
     s.part.sheet(q, 0.004, p, trunk, away=np.stack([y.mean(1) * 0, y.mean(1), y.mean(1) * 0], 1), lining_patch=s.plain("#cfc3ae"), closed=True)
     # A narrow frill stands along the neckline, gathered on a drawn thread.
     b, k = np.meshgrid(np.linspace(-104, 104, 131), np.linspace(-0.4, 1, 6))
-    wave = 0.0042 * np.sin(b * 0.62) + 0.0016 * np.sin(b * 0.37 + 1)
+    wave = 0.0036 * np.cos(b * 0.42)
     at = neckline(b) + 0.017 * k
     g = torso(b * D, at, 0.016 + bust(b, neckline(b)) * (1 - 0.10 * np.maximum(k, 0)) + (0.004 + wave) * smooth(-0.1, 1, k))
     f = s.patch(900, 70, CREAM)
-    f.rect(0, 0.60, 1, 0.70, "#d9cdb6")
+    f.rect(0, 0.62, 1, 0.68, "#e2d6bf")
     s.part.sheet(g, 0.0022, f, trunk, away=np.stack([k[:, 0] * 0, at.mean(1), k[:, 0] * 0], 1), lining_patch=s.plain("#cfc3ae"))
 
 
@@ -106,7 +108,9 @@ def bodice(s):
     seams = [[(u(m * 40), 0.0), (u(m * 31), 0.24), (u(m * 25), 0.50), (u(m * 21), 1.0)] for m in (-1, 1)]
     relief.creased(p, seams, 6, 1.1, 0.70)
     relief.creased(p, [[(u(m * c), v0), (u(m * (c + d)), v1)] for m in (-1, 1) for c, d, v0, v1 in ((37, 14, 0.36, 0.46), (31, 16, 0.46, 0.56), (52, 22, 0.55, 0.60))], 8, 1.0, 0.72)
-    # A cream panel in front, its gold edges, and gold along the top and the foot.
+    for m in (-1, 1):
+        relief.seam(p, [(u(m * 62), 0.05), (u(m * 60), 0.45), (u(m * 63), 0.95)], BLUE_DARK, BLUE_PALE, m * 0.006)
+    # A paler panel in front, its gold edges, and gold along the top and the foot.
     p.poly([(u(-9), 0.0), (u(9), 0.0), (u(6.5), 0.6), (u(5), 1.0), (u(-5), 1.0), (u(-6.5), 0.6)], BLUE_PALE)
     for m in (-1, 1):
         p.line([(u(m * 9.3), 0.0), (u(m * 6.8), 0.6), (u(m * 5.3), 1.0)], 0.0052, GOLD)
@@ -138,9 +142,9 @@ def sleeves(s):
     x = np.concatenate([np.linspace(0.143, 0.30, 8), np.linspace(0.33, 0.560, 11)])
     p = s.patch(460, 560, CREAM)
     weave(p, 24, 0.010)
-    relief.creased(p, [[(0.30, 0.02), (0.31, 0.16), (0.28, 0.32)], [(0.70, 0.02), (0.69, 0.18), (0.73, 0.33)], [(0.50, 0.03), (0.51, 0.13), (0.49, 0.24)], [(0.26, 0.52), (0.46, 0.57), (0.68, 0.53)], [(0.34, 0.96), (0.32, 0.80), (0.27, 0.66)], [(0.66, 0.96), (0.68, 0.82), (0.74, 0.68)], [(0.50, 0.98), (0.51, 0.86), (0.49, 0.76)]], 8, 1.1, 0.70)
+    relief.creased(p, [[(0.30, 0.02), (0.31, 0.16), (0.28, 0.32)], [(0.70, 0.02), (0.69, 0.18), (0.73, 0.33)], [(0.50, 0.03), (0.51, 0.13), (0.49, 0.24)], [(0.26, 0.52), (0.46, 0.57), (0.68, 0.53)], [(0.34, 0.96), (0.32, 0.80), (0.27, 0.66)], [(0.66, 0.96), (0.68, 0.82), (0.74, 0.68)], [(0.50, 0.98), (0.51, 0.86), (0.49, 0.76)]], 7, 1.0, 0.80)
     off = np.interp(x, [0.143, 0.19, 0.26, 0.38, 0.48, 0.535, 0.560], [0.014, 0.022, 0.024, 0.018, 0.030, 0.024, 0.008])
-    sleeve(s.part, x, off, p, push=lambda a, xx: 0.0050 * np.cos(6 * a + 1 + 4 * xx) * (smooth(0.42, 0.53, xx) + smooth(0.24, 0.15, xx)), drop=0.010 * smooth(0.38, 0.50, x) * smooth(0.562, 0.53, x))
+    sleeve(s.part, x, off, p, push=lambda a, xx: 0.0062 * np.cos(7 * a + 1 + 4 * xx) * (smooth(0.40, 0.53, xx) + smooth(0.27, 0.16, xx)), drop=0.010 * smooth(0.38, 0.50, x) * smooth(0.562, 0.53, x))
     c = s.patch(300, 120, BLUE)
     weave(c, 26, 0.014)
     c.rect(0, 0, 1, 0.13, GOLD).rect(0, 0.87, 1, 1, GOLD)
@@ -150,7 +154,9 @@ def sleeves(s):
 
 def choker(s):
     c = s.plain(BLUE)
-    s.collar(c, 1.431, 1.446, 0.0530, 0.0515, gap=0, thick=0.003)
+    s.collar(c, 1.4335, 1.4440, 0.0525, 0.0515, gap=0, thick=0.0022)
+    at, f = on_torso(0, 1.431, 0.006)
+    s.knob(at, f, 0.0052, s.plain(GOLD, "metal"), trunk)
 
 
 FOLDS = ((-158, 0.020), (-122, 0.022), (-88, 0.020), (-52, 0.022), (-18, 0.016), (20, 0.018), (56, 0.022), (92, 0.020), (128, 0.022), (164, 0.018))
@@ -159,7 +165,7 @@ FOLDS = ((-158, 0.020), (-122, 0.022), (-88, 0.020), (-52, 0.022), (-18, 0.016),
 def skirt_at(a, t, off=0.0):
     d = (WAIST - HEM) * t
     half = curve([0, 0.08, 0.16, 0.6], [0.132, 0.166, 0.176, 0.178])(d) + 0.018 + 0.150 * d + off
-    front = curve([0, 0.08, 0.16, 0.6], [0.092, 0.110, 0.116, 0.118])(d) + 0.020 + 0.170 * d + off
+    front = curve([0, 0.08, 0.16, 0.6], [0.092, 0.110, 0.116, 0.118])(d) + 0.004 + 0.016 * smooth(0.02, 0.10, d) + 0.170 * d + off
     rear = curve([0, 0.08, 0.16, 0.6], [0.094, 0.120, 0.128, 0.128])(d) + 0.018 + 0.230 * d + off
     dip = 0
     for k, (c, deep) in enumerate(FOLDS):
@@ -230,7 +236,7 @@ def hair():
     def fall(a, end, wide, lines, light, off, sway, base, start=41, dark=0.8):
         """One lock from the crown to the small of her back."""
         h.base = base
-        head = [at(a * 0.94 if a < 180 else 360 - (360 - a) * 0.94, start, 1.6 + 0.3 * off), at(a, 34, 3.6 + off), at(a, 25, 4.8 + off), at(a, 15, 7.2 + off), at(a, 7, 12.0 + off)]
+        head = [at(a * 0.94 if a < 180 else 360 - (360 - a) * 0.94, start, 1.6 + 0.3 * off), at(a, 34, 3.0 + 0.7 * off), at(a, 25, 3.7 + 0.8 * off), at(a, 15, 5.0 + off), at(a, 7, 9.0 + off)]
         mid = 180 + (a - 180) * 0.92
         down = np.linspace(1.385, end, 6)
         low = [on_back(mid + sway * math.sin(1.5 * i + 0.8), y, 0.010 + 0.0035 * off) for i, y in enumerate(down)]
@@ -243,14 +249,14 @@ def hair():
 
     # The inside of it, in shade: one quiet surface from the nape to between the shoulder blades, so that nobody looks through.
     b = np.linspace(128, 232, 17)
-    rows = [at(b, v, o) for v, o in ((14, 4.0), (8, 7.0))] + [on_back(180 + (b - 180) * 0.97, y, 0.004) for y in np.linspace(1.385, 1.16, 7)]
+    rows = [at(b, v, o) for v, o in ((14, 3.0), (8, 5.5))] + [on_back(180 + (b - 180) * 0.97, y, 0.004) for y in np.linspace(1.385, 1.16, 7)]
     inside = np.stack(rows)
     h.part.sheet(inside, 0.003, h.picture(60, 60, base=150), rear[180], away=np.stack([inside[:, 0, 0] * 0, inside[..., 1].mean(1), inside[:, 0, 0] * 0], 1))
     # Underneath, darker, then the broad ones that lie on it.
-    for a, end, sway in ((116, 1.13, 3), (138, 1.08, -4), (160, 1.06, 4), (182, 1.05, -4), (204, 1.07, -4), (226, 1.09, 4), (247, 1.13, 2)):
+    for a, end, sway in ((124, 1.13, 3), (138, 1.08, -4), (160, 1.06, 4), (182, 1.05, -4), (204, 1.07, -4), (226, 1.09, 4), (238, 1.13, 2)):
         fall(a, end, 0.042, 1, None, 0.0, sway, 172)
-    for a, end, wide, light, sway in ((126, 1.11, 0.040, None, 4), (150, 1.055, 0.044, (0.20, 0.028), -5), (174, 1.030, 0.046, None, 4), (196, 1.045, 0.046, (0.20, 0.028), 4), (218, 1.075, 0.044, None, -4), (240, 1.110, 0.044, (0.21, 0.028), 3)):
-        fall(a, end, wide, 1, light, 1.7, sway, 199)
+    for a, end, wide, light, sway in ((124, 1.11, 0.044, (0.17, 0.03), 4), (150, 1.055, 0.044, (0.20, 0.028), -5), (174, 1.030, 0.046, None, 4), (196, 1.045, 0.046, (0.20, 0.028), 4), (218, 1.075, 0.044, None, -4), (240, 1.110, 0.044, (0.21, 0.028), 3)):
+        fall(a, end, wide, 2, light, 1.3 + 0.9 * (sway > 0), sway, 199)
 
     # Forward over each shoulder and down beside the breast; on her left it is longer.
     h.base = 199
@@ -261,8 +267,8 @@ def hair():
         w = h.chain(f"fore{(m + 1) // 2}", spine, rest=1, stiff=6.0, gravity=0.25, drag=0.55, radius=0.012)
         for j, (da, off, wide, end, light) in enumerate(((2, 0.000, 0.036, 1.120, None), (12, 0.008, 0.031, 1.160, (0.24, 0.032)), (-7, 0.010, 0.029, 1.145, (0.25, 0.03)))):
             wob = 0.006 * (-1) ** j
-            way = np.stack([at((78 + 0.7 * da) * m, 40.6, 1.6), at((88 + da) * m, 33, 4.2), at((95 + da) * m, 24, 5.4 + 80 * off), at((97 + da) * m, 14, 7.6 + 80 * off), at((95 + da) * m, 5, 10.6 + 80 * off),
-                            side([0.114 + off, 1.412 + off, 0.002 + 0.0014 * -da]), side(lies(60 + da, 1.352, 0.012 + off)), side(lies(49 + da + 90 * wob, 1.290, 0.008 + off)), side(lies(45 + da - 90 * wob, 1.225, 0.010 + off)), side(lies(43 + da * 0.6, end + d, 0.022 + off))])
+            way = np.stack([at((84 + 0.7 * da) * m, 40.6, 1.6), at((98 + da) * m, 33, 3.4), at((108 + da) * m, 24, 4.0 + 80 * off), at((111 + da) * m, 14, 6.2 + 80 * off), at((103 + da) * m, 5, 10.6 + 80 * off),
+                            side([0.111 + off, 1.416 + off, 0.004 + 0.0014 * -da]), side(lies(60 + da, 1.352, 0.012 + off)), side(lies(49 + da + 90 * wob, 1.290, 0.008 + off)), side(lies(45 + da - 90 * wob, 1.225, 0.010 + off)), side(lies(43 + da * 0.6, end + d, 0.022 + off))])
             up = unit(way * [1, 0, 1] + [0, 0, 0.02])
             up[0] = unit(up[0] + [0, 1.4, 0])
             up[5] = unit(up[5] + [0, 0.7, 0])
@@ -271,8 +277,8 @@ def hair():
 
     # Drawn back from the temples, twisted a little, to the ribbon.
     for m in (-1, 1):
-        for i, (dy, o, wide) in enumerate(((0.0, 7.6, 1.9), (2.6, 8.0, 1.7))):
-            h.lock([(48, 38 + 0.4 * dy, 2.0), (64, 34.5 + dy, 5.6), (88, 31.0 + dy, o), (116, 28.0 + dy * 0.8, o + 0.6), (146, 25.4 + dy * 0.5, o + 0.6), (176, 24.0 + dy * 0.2, o)], wide, h.painted(wide, 2, (0.42, 0.045) if i else None, 0.7), m, belly=0.45, root=0.55, tip=2.4, whorl=False)
+        for i, (dy, o, wide) in enumerate(((0.0, 5.6, 1.9), (2.6, 6.0, 1.7))):
+            h.lock([(48, 38 + 0.4 * dy, 2.0), (64, 34.5 + dy, 4.4), (88, 31.0 + dy, o), (116, 28.0 + dy * 0.8, o + 0.6), (146, 25.4 + dy * 0.5, o + 0.6), (176, 24.0 + dy * 0.2, o)], wide, h.painted(wide, 2, (0.42, 0.045) if i else None, 0.7), m, belly=0.45, root=0.55, tip=2.4, whorl=False)
     ribbon(h)
 
     # The crown: the roots of all of them close over one small swell.
@@ -299,13 +305,13 @@ def hair():
     for m in (-1, 1):
         d = 0.0 if m < 0 else 1.8
         h.lock([(42, 38, 1.8), (50, 33.5, 4.4), (59, 28, 5.2), (66, 22, 5.0), (70, 16.4 + d, 4.2), (66, 12.4 + d, 3.2)], 1.9, h.painted(1.9, 1), m, belly=0.45, cols=5, whorl=False)
-        h.lock([(64, 38, 1.8), (74, 32, 4.6), (82, 25, 5.4), (87, 16, 5.8), (87, 7, 5.8), (79, 0.5 + d, 5.4), (70, -4.5 + d, 6.4)], 1.8, h.painted(1.8, 2, (0.34, 0.045), 0.6), m, belly=0.42, rows=20, whorl=False)
+        h.lock([(64, 38, 1.8), (71, 32, 4.2), (76, 25, 4.8), (79, 16, 5.0), (78, 7, 5.0), (73, 0.5 + d, 4.8), (67, -4.5 + d, 5.8)], 1.8, h.painted(1.8, 2, (0.34, 0.045), 0.6), m, belly=0.42, rows=20, whorl=False)
     return h
 
 
 def ribbon(h):
     """A bow of guild blue at the back of her head, over the two strands."""
-    foot, out = (v for v in h.skin(180, 24.0, 9.6))
+    foot, out = (v for v in h.skin(180, 24.0, 7.6))
     blue, dark = (h.part.atlas.patch(60, 60).fill(c) for c in (BLUE, BLUE_DARK))
     side, up = np.array([1.0, 0, 0]), unit(np.cross(out, [1.0, 0, 0]))
     up = up * np.sign(up[1])
