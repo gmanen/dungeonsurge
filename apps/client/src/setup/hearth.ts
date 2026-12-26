@@ -1,9 +1,9 @@
 /**
- * The picture on the start screen: the party as it is chosen, waiting by a
+ * The picture on the start screen, and on the one after a run: the party by a
  * fire. The leader stands behind it, the companions sit or stand about.
  * It is drawn by the scene of the game itself, so what one sees here is who
- * goes down into the dungeon. Purely for show: without it the start screen
- * does all it did.
+ * goes down into the dungeon. Purely for show: without it those screens
+ * do all they did.
  */
 import { indexContent, type Biome, type CharacterBuild, type Content } from "@dungeonsurge/content";
 import { ELEVATION, screenToGround, WORLD_HEX } from "../scene/iso.ts";
@@ -94,7 +94,53 @@ const POSE_STEP = 0.12;
 const between = ({ min, max }: { min: number; max: number }): number =>
   min + Math.random() * (max - min);
 
-export function openHearth(
+/**
+ * The party by the fire, for a screen that is there before the scene is: the
+ * controls come first, the fire is lit as soon as the scene is made. A scene
+ * that cannot be made leaves the screen as it is.
+ */
+export function lightHearth(options: {
+  content: Content;
+  territory: string;
+  scene(): Promise<FightRenderer>;
+  host: HTMLElement;
+  covered(): { top: number; bottom: number };
+  onFace(seat: number, face: HTMLCanvasElement | null): void;
+}): Hearth {
+  const { content, host } = options;
+  let hearth: Hearth | null = null;
+  let party: readonly (CharacterBuild | null)[] = [];
+  let closed = false;
+
+  async function light(): Promise<void> {
+    await new Promise((done) => setTimeout(done));
+    if (closed) return;
+    try {
+      const renderer = await options.scene();
+      const index = indexContent(content);
+      const biome = index.biomes.get(index.territories.get(options.territory)?.biome ?? "");
+      if (closed || !biome) return;
+      hearth = openHearth(content, biome, renderer, host, options.covered, options.onFace);
+      hearth.show(party);
+    } catch (error) {
+      console.error(error);
+    }
+  }
+  void light();
+
+  return {
+    show(next) {
+      party = next;
+      hearth?.show(next);
+    },
+    close() {
+      closed = true;
+      hearth?.close();
+    },
+  };
+}
+
+function openHearth(
   content: Content,
   biome: Biome,
   renderer: FightRenderer,

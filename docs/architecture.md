@@ -694,6 +694,9 @@ the client needs to know something about the rules, add a query to `core`.
     rest of the game to the next one that has a cover, or the form would freeze meanwhile.
   - The same figures sit for the portraits on the cards (`onFace`), one a frame at most, before a
     still picture ends the frames.
+  - The end of a run (`run/end.ts`) has the same fire: `lightHearth` is the way in for both screens.
+    It shows the members as the run left them, their portraits, and `state.pack` as drawn tiles,
+    the rarest first: brought home, or lost with the pack.
 - **A build on a card** (`setup/buildCard.ts`): a face, a name and the symbols of its skills. All
   the numbers are in one line that unfolds. Our own tools (`Workshop`: the character test, the data
   editor, the seed, Auto) are small, beside Start.

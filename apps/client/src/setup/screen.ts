@@ -23,7 +23,7 @@ import { buildSummary } from "./buildCard.ts";
 import { comboPanel } from "./comboPanel.ts";
 import { customisePanel } from "./customise.ts";
 import { blankFor, slotForBuild } from "./editor.ts";
-import { openHearth, type Hearth } from "./hearth.ts";
+import { lightHearth } from "./hearth.ts";
 import type { BuildLibrary } from "./library.ts";
 import { miniMap } from "./minimap.ts";
 import {
@@ -622,33 +622,9 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
   // --- the party by the fire ------------------------------------------------
 
   const hearthView = h("div", { class: "hearth-view", attrs: { "aria-hidden": "true" } });
-  let hearth: Hearth | null = null;
-  let closed = false;
 
   function showHearth(): void {
-    hearth?.show(model.slots.map((slot) => slotBuild(content, slot)));
-  }
-
-  async function lightHearth(): Promise<void> {
-    // The controls come first: the scene takes a moment to make.
-    await new Promise((done) => setTimeout(done));
-    if (closed) return;
-    try {
-      const renderer = await options.scene();
-      const biome = index.biomes.get(index.territories.get(model.territory)?.biome ?? "");
-      if (closed || !biome) return;
-      hearth = openHearth(
-        content,
-        biome,
-        renderer,
-        hearthView,
-        () => ({ top: head.offsetHeight, bottom: launch.offsetHeight }),
-        (i, face) => faces[i]?.replaceChildren(...(face ? [face] : [])),
-      );
-      showHearth();
-    } catch (error) {
-      console.error(error);
-    }
+    hearth.show(model.slots.map((slot) => slotBuild(content, slot)));
   }
 
   /** A dungeon run or a single fight of the sandbox (M2). */
@@ -845,14 +821,21 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
     overlay,
   );
 
+  const hearth = lightHearth({
+    content,
+    territory: model.territory,
+    scene: options.scene,
+    host: hearthView,
+    covered: () => ({ top: head.offsetHeight, bottom: launch.offsetHeight }),
+    onFace: (i, face) => faces[i]?.replaceChildren(...(face ? [face] : [])),
+  });
+
   replace(options.root, element);
   render();
-  void lightHearth();
 
   return {
     close() {
-      closed = true;
-      hearth?.close();
+      hearth.close();
       element.remove();
     },
   };

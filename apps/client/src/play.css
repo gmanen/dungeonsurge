@@ -627,7 +627,8 @@
 }
 
 /* The rarity as a stroke of colour under the thing; the common has none. */
-.things .slot-face::after {
+.things .slot-face::after,
+.run-end-items .slot-face::after {
   position: absolute;
   right: 18%;
   bottom: 9%;
@@ -962,19 +963,156 @@
 
 /* --- the way a run went ----------------------------------------------------------- */
 
+/* --- the end of a run -------------------------------------------------------------- */
+
+/* The party by the fire again, and beside it what came of the run. */
+.run-end-screen {
+  display: grid;
+  grid-template-columns: minmax(0, 11fr) minmax(0, 13fr);
+  height: 100%;
+  font-variant-numeric: lining-nums;
+}
+
+#app:has(> .run-end-screen),
+body:has(.run-end-screen) {
+  background: #0d0908;
+}
+
+.run-end-hearth {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  background: radial-gradient(ellipse 60% 40% at 50% 62%, #3a2213, #0d0908);
+}
+
+/* After a defeat the fire has burnt low. */
+.outcome-wiped .hearth-view canvas {
+  filter: saturate(0.5) brightness(0.72);
+}
+
+.run-end-head,
+.run-end-next {
+  position: relative;
+  padding: calc(18 * var(--u)) calc(24 * var(--u));
+}
+
+.run-end-head h2 {
+  color: var(--accent);
+  font: 600 calc(52 * var(--u)) / 1 var(--display);
+}
+
+.outcome-wiped .run-end-head h2 {
+  color: var(--bad);
+}
+
+.run-end-head p {
+  max-width: 34em;
+  margin: calc(6 * var(--u)) 0 0;
+  font-size: calc(18 * var(--u));
+}
+
+.run-end-account {
+  box-sizing: border-box;
+  overflow-y: auto;
+  padding: calc(24 * var(--u)) calc(30 * var(--u)) calc(24 * var(--u)) calc(14 * var(--u));
+  scrollbar-color: var(--line) transparent;
+}
+
+.run-end-account section + section {
+  margin-top: calc(26 * var(--u));
+}
+
+.run-end-account h3 {
+  margin: 0 0 calc(10 * var(--u));
+  font: 600 calc(25 * var(--u)) / 1.1 var(--display);
+}
+
+.run-end-account p {
+  margin: 0;
+  font-size: calc(17 * var(--u));
+  line-height: 1.3;
+}
+
+.run-end-party,
+.run-end-items {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(250 * var(--u)), 1fr));
+  gap: calc(14 * var(--u)) calc(18 * var(--u));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.run-end-account li:has(> div) {
+  display: flex;
+  align-items: center;
+  gap: calc(12 * var(--u));
+  min-width: 0;
+}
+
+.run-end-party .card-face {
+  width: calc(82 * var(--u));
+  height: calc(82 * var(--u));
+}
+
+.run-end-party > li {
+  flex-wrap: wrap;
+  align-self: start;
+}
+
+.run-end-party .injury {
+  flex-basis: 100%;
+}
+
+.run-end-name,
+.run-end-items .item-name {
+  font: 600 calc(22 * var(--u)) / 1.1 var(--display);
+}
+
+.run-end-items .slot-face {
+  flex: none;
+  width: calc(66 * var(--u));
+  height: calc(66 * var(--u));
+  margin: 0;
+}
+
+.run-end-loot .pack-materials {
+  margin-top: calc(12 * var(--u));
+}
+
+.outcome-wiped .run-end-items .slot-face {
+  filter: grayscale(0.8) brightness(0.7);
+}
+
+.run-end-way {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 calc(20 * var(--u));
+}
+
+.run-end-way h3 {
+  grid-column: 1 / -1;
+}
+
 .run-legs {
   display: block;
-  margin: 4px 0;
-  border: 1px solid var(--line);
-  background: #17110f;
+  width: calc(150 * var(--u));
+  height: calc(110 * var(--u));
 }
 
 .run-legs-line {
   fill: none;
-  stroke: var(--accent);
-  stroke-width: 3;
+  stroke: #5d4c3c;
+  stroke-width: 4;
   stroke-linejoin: round;
   stroke-linecap: round;
+}
+
+.run-legs-room {
+  fill: #c9b48c;
 }
 
 .run-legs-start {
@@ -982,9 +1120,13 @@
 }
 
 .run-legs-end {
-  fill: none;
+  fill: var(--bg);
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+
+.outcome-wiped .run-legs-end {
   stroke: var(--bad);
-  stroke-width: 2.5;
 }
 
 /* --- screens of other sizes ------------------------------------------------------- */
@@ -1336,5 +1478,52 @@
   .run-line,
   .world-hint {
     padding-inline: 14px;
+  }
+}
+
+/* A phone held upright: the picture above, the buttons within reach of the thumb. */
+@media (max-width: 700px) {
+  .run-end-screen {
+    display: block;
+    height: auto;
+    padding-bottom: 84px;
+  }
+
+  .run-end-hearth {
+    height: 46vh;
+    height: 46svh;
+  }
+
+  .run-end-screen .hearth-view::after {
+    background:
+      linear-gradient(rgb(13 9 8 / 88%), transparent 34%), linear-gradient(transparent 72%, #0d0908);
+  }
+
+  .run-end-account {
+    padding: 10px 14px;
+  }
+
+  .run-end-party,
+  .run-end-items {
+    grid-template-columns: 1fr 1fr;
+    gap: 14px 10px;
+  }
+
+  .run-end-account li:has(> div) {
+    gap: 8px;
+  }
+
+  .run-end-next {
+    padding: 0;
+  }
+
+  .run-end-next .end-buttons {
+    position: fixed;
+    z-index: 5;
+    inset: auto 0 0;
+    flex-wrap: nowrap;
+    justify-content: center;
+    padding: 26px 10px 12px;
+    background: linear-gradient(transparent, rgb(13 9 8 / 94%) 40%);
   }
 }
