@@ -1029,15 +1029,24 @@ What was learned about clothes:
 - Burnt edges are jagged and dark, with small nicks between large tears. A burn on wool is small, with a brown rim round it.
 - Everything hangs from something that can be seen: a loop round the belt, a thong, then the ring. What hangs before the thigh
   goes with the cloth over the thigh (`rightFrontFollow80`), or it sinks in at every step.
+- A hem swings when the lower joints of the robe (`drops`) carry one string each (`swinging_hem`). It goes with the legs first and
+  trails on top of that, so it never leaves them.
+- Those lower joints sit a little above the knee, not at it, when the robe ends just below the knee. Then the hem falls over the
+  knee of somebody who sits; with the joint at the knee it stood up in a bunch.
+- Large plain cloth gets its sewing: a seam down each side and the back, and a tuck that goes round. Thin lines close to the
+  cloth's colour, with short stitches beside them.
 - Folded hands: the upper one lies stretched across the other, about 6 cm in front of it, or both melt into one lump.
 
 What was learned about moods:
 
 - If somebody smiles at rest, "glad" needs its own mouth, wider and deeper (`beam`), and not only other eyes.
 - Pain reads at once as two lines that meet at the nose, the upper one thick.
+- Effort is low brows drawn together and clenched teeth. With an open mouth it looked like surprise.
+- An eager run (`EAGER` in `scene/stances.ts`) leans 10 degrees further, turns the shoulders against the hips and stays off the
+  ground a little longer, while the head looks ahead. It is set for each person, so the others keep theirs.
 - Look at each mood from the front and from both sides, after the hair has come to rest.
 
-The figure has about 75,000 triangles, 54,000 of them clothes; its file is 0.91 MB, the close-up head another 0.76 MB.
+The figure has about 75,000 triangles, 54,000 of them clothes; its file is 0.92 MB, the close-up head another 0.76 MB.
 
 ## The mouth and the nose from the side
 

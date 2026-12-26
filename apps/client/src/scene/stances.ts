@@ -199,6 +199,8 @@ export interface Manner {
   temper: Temper;
   /** How far the clothes stand out in front, where hands lie on them, in metres. */
   round?: number | undefined;
+  /** How eagerly somebody runs: leaning into it, with the shoulders, off the ground. 0 for most. */
+  eager?: number | undefined;
 }
 
 /** Whose clothes stand out in front, and how far. */
@@ -212,8 +214,14 @@ const ROUND: Readonly<Record<string, number>> = {
   elin: 0.04,
   maren: 0.04,
 };
+/** Who runs as if there was something to see at the end. */
+const EAGER: Readonly<Record<string, number>> = { quill: 1 };
 export const mannerOf = (who: string | undefined, temper: Temper | undefined): Manner | undefined =>
-  temper && { temper, round: who === undefined ? undefined : ROUND[who] };
+  temper && {
+    temper,
+    round: who === undefined ? undefined : ROUND[who],
+    eager: who === undefined ? undefined : EAGER[who],
+  };
 
 /** Whether the left hand rests on what hangs at the belt. */
 export const restsOnHilt = (m: Manner | undefined): boolean =>

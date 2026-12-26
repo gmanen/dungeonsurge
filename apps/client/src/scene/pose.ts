@@ -252,7 +252,8 @@ function stepping(m: Motion, run: number): { L: Leg; R: Leg; lift: number } {
   const on = Math.min(1, half / (down * 2));
   const off = Math.max(0, (half - down * 2) / Math.max(0.001, 1 - down * 2));
   const lift =
-    -drop * (1 - 0.4 * Math.sin(Math.PI * on) ** 2) + 0.09 * run * Math.sin(Math.PI * off);
+    -drop * (1 - 0.4 * Math.sin(Math.PI * on) ** 2) +
+    (0.09 + 0.05 * (m.manner?.eager ?? 0)) * run * Math.sin(Math.PI * off);
   const leg = (at: number, side: 1 | -1): Leg => {
     const phase = ((at % 1) + 1) % 1;
     const stands = phase < down;
@@ -386,6 +387,17 @@ export function poseHumanoid(m: Motion): Pose {
     m.guard ? 0.2 * (1 - walking) : 0,
     0,
   ];
+
+  const eager = run * (m.manner?.eager ?? 0) * (m.guard ? 0.5 : 1);
+  if (eager) {
+    // The whole body leans into the run, one shoulder leads and then the other, and the eyes stay ahead.
+    t.chest = [
+      t.chest[0] + 0.17 * eager,
+      t.chest[1] - s * 0.17 * eager,
+      Math.cos(m.stride) * 0.06 * eager,
+    ];
+    t.head = [t.head[0] - 0.12 * eager, t.head[1] + s * 0.24 * eager, 0];
+  }
 
   if (!m.guard && walking < 1 && !m.manner) {
     // Standing at ease: the weight goes from one leg to the other, the eyes wander.

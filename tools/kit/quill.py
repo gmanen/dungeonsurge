@@ -5,6 +5,7 @@ burnt in a few big tears. Round brass glasses; a book as big as her back on one 
 """
 
 import math
+import re
 
 import numpy as np
 
@@ -217,9 +218,27 @@ def robe(s):
         v0, v1 = 0.03 + j * 0.0235, 0.03 + j * 0.0235 + 0.013
         if v1 < 0.93:
             k.line([(0.475 + 0.012 * math.sin(2.2 * v), v) for v in (v0, v1)], 0.0018, LILAC_DARK)
+    seams(k)
     scorched(k)
     patches(s, q)
     s.part.sheet(q, 0.007, k, s.low, away=np.stack([t * 0, q[..., 1].mean(1), t * 0], 1), lining_patch=lined(s, LILAC_DARK, LILAC, (BELT - 0.505) / (BELT - HEM)), closed=True)
+
+
+def seams(k):
+    """Where its pieces are sewn together: one down each side, one down the back, and a tuck that went round when it was let down."""
+    sag = lambda u: 0.665 + 0.012 * np.sin(u * 23) + 0.008 * np.sin(u * 51 + 1)
+    down = [[(c + 0.004 * math.sin(3 * v + c * 9), v) for v in np.linspace(0.0, 1.0, 14)] for c in (0.235, 0.772, 0.988)]
+    round_ = [(float(u), float(sag(u))) for u in np.linspace(0, 1, 70)]
+    for way in down:
+        k.line(way, 0.0022, "#5b4a5e")
+        for (u, v), (u1, v1) in zip(way, way[1:]):
+            for a in (0.1, 0.6):
+                k.line([(u + 0.0075 + (u1 - u) * b, v + (v1 - v) * b) for b in (a, a + 0.25)], 0.0014, LILAC_DARK)
+    k.line(round_, 0.0045, "#6c5a69")
+    k.line([(u, v + 0.006) for u, v in round_], 0.0022, "#5b4a5e")
+    for i in range(110):
+        u = (i + 0.2) / 110
+        k.line([(u, float(sag(u)) - 0.016), (u + 0.0045, float(sag(u + 0.0045)) - 0.016)], 0.0022, LILAC_DARK)
 
 
 def scorched(k):
@@ -513,11 +532,24 @@ def lower(s):
     legwear.each(s, legwear.footwear, BOOT, 0.185, off=0.011, sole="#2c1f1c", heel=0.030, cap="#4c3223", counter="#4c3223", laces="#d8c9a4", peak=0.022, thread="#b08a5c")
 
 
+def swinging_hem(s, low):
+    """The robe's lower part goes with the legs, and on top of that swings a little: it trails, and settles after a stop."""
+    own = {}
+    for drop in [b for b in s.bones if "Drop" in b]:
+        hem = re.sub(r"Drop\d+", "Hem", drop)
+        names = [f"{s.name}:sway-{hem}-{i}" for i in (0, 1)]
+        s.bones[names[0]] = (drop, s.bones[drop][1])
+        s.bones[names[1]] = (names[0], s.bones[hem][1])
+        s.springs.append({"joints": names, "stiff": 2.2, "gravity": 0.0, "drag": 0.16, "radius": 0.02})
+        own[drop] = names[0]
+    return lambda v: {own.get(b, b): w for b, w in low(v).items()}
+
+
 def outfit():
     from pack import Entry
 
     s = Suit("outfit:quill")
-    s.low = s.drops(BELT, 0.090, (0.505, 0.18), (0.505, -0.18), HEM, 80, shins=(80, 88))
+    s.low = swinging_hem(s, s.drops(BELT, 0.090, (0.560, 0.19), (0.560, -0.19), HEM, 80, shins=(75, 50), soft=0.09))
     lower(s)
     robe(s)
     girdle(s)
