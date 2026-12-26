@@ -548,11 +548,11 @@ function lowGuard(p: Pose, m: Motion): void {
     // Both hands low before the belly, the point ahead of the right foot, just off the floor.
     holdBoth(p, m, [-0.08, -0.72, 0.5], [-0.42, -0.42, 0.8]);
   } else if (hold.shield && hold.style !== "thrust") {
-    t.armR = [0.12, 0, -0.6];
+    t.armR = [0.12, 0, -0.78];
     t.foreR = [-0.75, 0, -0.1];
     aimHand(p, "R", 0.12);
     // A little across, or from the front it is seen end on.
-    (t.handR as Turn)[2] = -0.75;
+    (t.handR as Turn)[2] = -0.42;
   }
 }
 
@@ -912,7 +912,7 @@ export function poseRat(m: Motion): Pose {
     // Over on its side, the legs out, its back bent round; they kick once or twice before it lies still.
     const kick = Math.max(0, 1 - (since - BUCKLES) / 0.9) * Math.sin(since * 21) * 0.4;
     t.body = [0, 0, 1.45 * side];
-    t.rump = [0, -0.3 * side, 0];
+    t.rump = [0, -0.12 * side, 0];
     t.jaw = [0.35, 0, 0];
     for (const [leg, x] of [
       ["legFR", -0.5],
@@ -923,7 +923,7 @@ export function poseRat(m: Motion): Pose {
       t[leg] = [x + (x > 0 ? kick : -kick), 0, 0];
       t[leg.replace("leg", "shin")] = [0.35 + Math.abs(kick), 0, 0];
     }
-    t.head = [0.2, 0.3 * side, 0];
+    t.head = [-0.12, 0, -0.25 * side];
     t.tail1 = [0, 0.3 * side, 0];
     t.tail2 = [0, 0.35 * side, 0];
     p.lift = -0.1;
@@ -1084,15 +1084,47 @@ export function poseSpider(m: Motion): Pose {
   t.abdomen = [Math.sin(m.time * 2.3) * 0.03 - 0.05, 0, 0];
   t.head = [0, 0, 0];
   t.body = [0, 0, 0];
+  const since = m.fall?.t ?? 9;
+  if (m.down && since < BUCKLES) {
+    // Its legs slide out from under it: the belly hits the floor, the knees stand up all round.
+    for (const [side, x] of sides)
+      for (let i = 0; i < 4; i++)
+        spiderLeg(
+          p,
+          `${side}${i}`,
+          x,
+          x * (0.8 - 0.04 * i),
+          -0.14,
+          0.5 * Math.sin(SPIDER_SPLAY[i] as number),
+        );
+    t.abdomen = [0.2, 0, 0];
+    t.fangL = [-0.6, 0, 0.35];
+    t.fangR = [-0.6, 0, -0.35];
+    p.lift = -0.27;
+    p.rate = 22;
+    return p;
+  }
   if (m.down) {
+    // On its back the legs still reach for something, then curl in over the belly one after the other.
+    const lies = since - BUCKLES;
     for (const [side, x] of sides)
       for (let i = 0; i < 4; i++) {
-        t[`hip${side}${i}`] = [0, -(SPIDER_SPLAY[i] as number) * x, x * 1.12];
-        t[`knee${side}${i}`] = [0, 0, x * -2.26];
+        const own = i * 0.07 + (x > 0 ? 0.05 : 0);
+        const curl = ease(Math.min(1, Math.max(0, (lies - 0.12 - own) / 0.55)));
+        const twitch = Math.sin(lies * 19 + i * 2 + x) * 0.22 * Math.max(0, 1 - lies / 1.1);
+        const late = ((i * 5 + (x > 0 ? 3 : 0)) % 7) / 7;
+        t[`hip${side}${i}`] = [
+          0,
+          -(SPIDER_SPLAY[i] as number) * x * lerp(1, 0.75, curl),
+          x * (lerp(0.1, -0.62 - 0.25 * late, curl) + twitch),
+        ];
+        t[`knee${side}${i}`] = [0, 0, x * (lerp(-0.3, -1.5 - 0.3 * late, curl) + twitch)];
       }
+    t.fangL = [-0.3, 0, 0.2];
+    t.fangR = [-0.3, 0, -0.2];
     p.tip = Math.PI;
     p.lift = -0.05;
-    p.rate = 8;
+    p.rate = Math.min(16, 7 + lies * 30);
     return p;
   }
   p.lift = Math.sin(m.time * 2.3) * 0.012 - (m.asleep ? 0.18 : 0);
@@ -1106,6 +1138,18 @@ export function poseSpider(m: Motion): Pose {
   t.body = [-0.45 * rear, 0, 0];
   p.lift += 0.1 * rear;
   beastGesture(p, m, "body", null);
+
+  // Struck: it drops low, bent away, its fangs apart, and the legs on that side let go of the floor.
+  const struck = m.gesture?.kind === "hit" && !m.windup ? recoil(m) : null;
+  if (struck) {
+    const { ahead, left, k } = struck;
+    t.body = [-0.34 * ahead * k, -0.42 * left * k, -0.34 * left * k];
+    t.abdomen = [0.38 * k, 0.3 * left * k, 0];
+    t.fangL = [-0.7 * k, 0, 0.4 * k];
+    t.fangR = [-0.7 * k, 0, -0.4 * k];
+    p.lift -= 0.16 * k;
+    p.forward -= 0.12 * ahead * k;
+  }
 
   const [tilt, turned, rolled] = t.body;
   const [cos, sin] = [Math.cos(tilt), Math.sin(tilt)];
@@ -1121,7 +1165,12 @@ export function poseSpider(m: Motion): Pose {
       // The feet stay where they are while the body turns, rears or leaps; the front ones leap too.
       const fx = foot[0] + dx + twitch - turned * foot[1] * 0.6;
       const fz = foot[1] + dz - p.forward * (i < 2 ? 0.2 : 0.7) + turned * foot[0] * 0.6;
-      const raised = i === 0 ? rear : 0;
+      const flinch = struck
+        ? struck.k *
+          [0.95, 0.5, 0.2, 0.1][i]! *
+          Math.max(0, i < 2 ? struck.ahead : 0, struck.left * x)
+        : 0;
+      const raised = (i === 0 ? rear : 0) + flinch;
       const fy = -HIGH - p.lift + up * 0.16 + raised * 0.75 - rolled * fx * 0.3;
       // Seen from the body, which may be tilted.
       spiderLeg(

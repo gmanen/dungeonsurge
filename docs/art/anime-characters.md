@@ -953,6 +953,8 @@ Beasts are made with the same tools as people (`tools/kit/rat.py`, `tools/kit/sp
 - **Legs are muscles, not tubes:** ham, thigh, knee, calf and heel are balls melted into the bar.
 - **A back that bends** (the bone `rump`) is most of how a beast runs, and all of how it is hit: `recoil` in `pose.ts` comes at once, holds, and is slow to go. Struck down, its legs give way first (`BUCKLES`), then it rolls over and kicks. A beast that draws back for a bite keeps to it when it is hit, for players dodge by it.
 
+- **A round body needs something that goes round it.** The spider's abdomen was a smooth ball until it had a dark leaf over the back with a pale, scalloped edge (`field`), creases down the flanks that are shaped as well as drawn (`folds`), and rows of locks along that edge (`coat`). What sits on a back in another variant takes the place of the locks: they are an outfit, `outfit:plain`.
+- **A dead spider's legs come up and curl in over its belly**, one after the other, with the shins folded towards the body. Folded the other way they look like stumps.
 - **A monster waits with its weapon low** (`lowGuard` in `pose.ts`): held upright, it stands before the face from most sides. Low, the face is free, and drawing back for a blow lifts it all the way from the floor, which warns better.
 
 ### What the skeletons taught

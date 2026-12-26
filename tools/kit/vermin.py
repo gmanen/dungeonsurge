@@ -130,6 +130,13 @@ def jarred():
 # --- spiders ------------------------------------------------------------------------------------------------
 
 
+def unburdened():
+    """The hair on the back of the first one: on the others something else sits there."""
+    w = small("outfit:plain")
+    spider.coat(w.part)
+    return entry(w)
+
+
 def brood():
     """Carries its eggs, wound in silk, on its back."""
     w = small("outfit:brood")
