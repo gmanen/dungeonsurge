@@ -3,13 +3,14 @@
     "name": "Mirelle",
     "appearance": {
       "hair": "long",
-      "hairColor": "#e9c46a",
-      "skin": "#f8dcc8",
-      "eyes": "#3f86d8",
+      "hairColor": "#efcb86",
+      "skin": "#f8dcc6",
+      "eyes": "#3a70c0",
       "parts": {
         "hair": "flowing",
         "face": "bright",
-        "ears": "round"
+        "ears": "round",
+        "who": "mirelle"
       }
     },
     "colors": {
