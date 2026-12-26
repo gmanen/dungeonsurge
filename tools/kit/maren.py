@@ -578,10 +578,10 @@ def hair():
     at = over(h)
     aa, k = np.meshgrid(np.linspace(-180, 180, 49), np.linspace(0, 1, 11))
     edge = np.interp(np.abs(aa), [0, 50, 70, 86, 100, 118, 140, 180], [33, 31, 27, 23, 16, 8, 5.0, 4.0])
-    h.part.grid(h.skin(aa, 41.6 * (1 - k) + edge * k, 1.2 - 0.8 * (k > 0.99))[0], h.picture(60, 60, base=168), "head", away=(0, CHIN + 0.12, 0.0))
+    h.part.grid(h.skin(aa, 41.6 * (1 - k) + edge * k, 1.2 - 0.8 * (k > 0.99))[0], h.picture(60, 60, base=162), "head", away=(0, CHIN + 0.12, 0.0))
     h._light(h.part.chunks[-1])
     # Drawn back, one shade darker than the braid. From the parting to both sides and on to the bun: broad, long, smooth.
-    h.base = 180
+    h.base = 172
     part = 9.0
     for m, ways in ((1, ((3.2, 1.0, 7), (19, 9, 8), (35, 17, 8.5), (51, 25, 8.5), (67, 32, 8.5))), (-1, ((3.2, 1.0, 7.5), (21, 8, 8.5), (38, 16, 8.5), (55, 24, 8.5), (72, 31, 8.5)))):
         for i, (beside, last, wide) in enumerate(ways):
