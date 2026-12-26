@@ -2307,7 +2307,7 @@
     },
     {
       "id": "party-leader",
-      "at": [-21.9, -74.95],
+      "at": [-23.0, -75.35],
       "turn": 0,
       "doing": "trace",
       "holds": ["dagger"],
@@ -2326,7 +2326,7 @@
     },
     {
       "id": "party-warrior",
-      "at": [-19.65, -75.9],
+      "at": [-20.75, -76.3],
       "turn": -60,
       "doing": "fold-arms",
       "holds": ["sword"],
@@ -2337,15 +2337,15 @@
         "skin": "#c98e64",
         "hair": "#3a2a22",
         "eyes": "#6a5030",
-        "main": "#8c98a8",
-        "trim": "#c8a050",
+        "main": "#d8a23a",
+        "trim": "#7a3040",
         "legs": "#5c4a40",
         "boots": "#4f3a2c"
       }
     },
     {
       "id": "party-scout",
-      "at": [-24.3, -75.5],
+      "at": [-25.4, -75.9],
       "turn": 25,
       "doing": "scan",
       "holds": ["longbow"],
@@ -2364,7 +2364,7 @@
     },
     {
       "id": "party-healer",
-      "at": [-23.55, -76.85],
+      "at": [-24.65, -77.25],
       "turn": 65,
       "doing": "sit",
       "holds": ["staff"],
@@ -2375,8 +2375,8 @@
         "skin": "#8c5a3c",
         "hair": "#2c2a33",
         "eyes": "#8a5a2a",
-        "main": "#e6dcc4",
-        "trim": "#c8a050",
+        "main": "#c8642f",
+        "trim": "#f0dcae",
         "legs": "#5c4a40",
         "boots": "#4f3a2c"
       }
@@ -2489,6 +2489,342 @@
         "eyes": "#4a8a4a",
         "main": "#b86a4a",
         "trim": "#e6cf9a",
+        "legs": "#5c4a40",
+        "boots": "#4f3a2c"
+      }
+    },
+    {
+      "id": "smith-anvil",
+      "at": [-65.81, -33.31],
+      "turn": 29,
+      "doing": "practise",
+      "holds": ["hammer"],
+      "hair": "tousled",
+      "face": "stern",
+      "wears": "town:apron",
+      "colors": {
+        "skin": "#c98e64",
+        "hair": "#2c2a33",
+        "eyes": "#6a5030",
+        "main": "#8a5a44",
+        "trim": "#5a4638",
+        "legs": "#5c4a40",
+        "boots": "#4f3a2c"
+      }
+    },
+    {
+      "id": "smith-striker",
+      "at": [-57.88, -30.96],
+      "turn": 152,
+      "doing": "fold-arms",
+      "holds": ["hammer"],
+      "hair": "ponytail",
+      "face": "bright",
+      "wears": "town:apron",
+      "colors": {
+        "skin": "#f0c49c",
+        "hair": "#a8442c",
+        "eyes": "#3f7a4a",
+        "main": "#5f7488",
+        "trim": "#6a5040",
+        "legs": "#5c4a40",
+        "boots": "#4f3a2c"
+      }
+    },
+    {
+      "id": "smith-far",
+      "at": [-56.23, -29.91],
+      "turn": -97,
+      "doing": "practise",
+      "holds": ["hammer"],
+      "hair": "spiky",
+      "face": "calm",
+      "wears": "town:apron",
+      "colors": {
+        "skin": "#8c5a3c",
+        "hair": "#3a2a22",
+        "eyes": "#6a5030",
+        "main": "#c08a3c",
+        "trim": "#5a4638",
+        "legs": "#5c4a40",
+        "boots": "#4f3a2c"
+      }
+    },
+    {
+      "id": "sharpener",
+      "at": [-79.02, -22.93],
+      "turn": 146,
+      "doing": "warm-hands",
+      "holds": ["sword"],
+      "hair": "bob",
+      "face": "calm",
+      "wears": "town:apron",
+      "colors": {
+        "skin": "#e8b48c",
+        "hair": "#5c3a22",
+        "eyes": "#3f78c8",
+        "main": "#6f8a5a",
+        "trim": "#5a4638",
+        "legs": "#5c4a40",
+        "boots": "#4f3a2c"
+      }
+    },
+    {
+      "id": "founder",
+      "at": [-76.72, -40.37],
+      "turn": -98,
+      "doing": "scan",
+      "holds": ["staff"],
+      "hair": "tousled",
+      "face": "stern",
+      "wears": "leather",
+      "colors": {
+        "skin": "#e8b48c",
+        "hair": "#8a8c94",
+        "eyes": "#6a5030",
+        "main": "#7a5a4a",
+        "trim": "#c9803c",
+        "legs": "#5c4a40",
+        "boots": "#4f3a2c"
+      }
+    },
+    {
+      "id": "blade-buyer",
+      "at": [-50.6, -12.0],
+      "turn": 40,
+      "doing": "practise",
+      "holds": ["greatsword"],
+      "hair": "flowing",
+      "face": "bright",
+      "wears": "leather",
+      "colors": {
+        "skin": "#f4d2b8",
+        "hair": "#d8b45c",
+        "eyes": "#3f7a4a",
+        "main": "#4f7a86",
+        "trim": "#e0c070",
+        "legs": "#5c4a40",
+        "boots": "#4f3a2c"
+      }
+    },
+    {
+      "id": "hide-scraper",
+      "at": [-34.55, -50.32],
+      "turn": -123,
+      "doing": "warm-hands",
+      "holds": ["dagger"],
+      "hair": "bob",
+      "face": "calm",
+      "wears": "town:apron",
+      "colors": {
+        "skin": "#e8b48c",
+        "hair": "#7a3c26",
+        "eyes": "#6a5030",
+        "main": "#8a6a44",
+        "trim": "#5a4638",
+        "legs": "#5c4a40",
+        "boots": "#4f3a2c"
+      }
+    },
+    {
+      "id": "old-hunter",
+      "at": [-45.4, -49.2],
+      "turn": -79,
+      "doing": "fold-arms",
+      "holds": ["spear"],
+      "hair": "tousled",
+      "face": "stern",
+      "wears": "leather",
+      "colors": {
+        "skin": "#c98e64",
+        "hair": "#e0dcd4",
+        "eyes": "#6a5030",
+        "main": "#6a6a48",
+        "trim": "#a8885a",
+        "legs": "#5c4a40",
+        "boots": "#4f3a2c"
+      }
+    },
+    {
+      "id": "young-hunter",
+      "at": [-46.9, -49.5],
+      "turn": 62,
+      "doing": "scan",
+      "holds": ["shortbow"],
+      "hair": "ponytail",
+      "face": "bright",
+      "wears": "leather",
+      "colors": {
+        "skin": "#8c5a3c",
+        "hair": "#2c2a33",
+        "eyes": "#8a5a2a",
+        "main": "#4f7a5a",
+        "trim": "#d9b46a",
+        "legs": "#5c4a40",
+        "boots": "#4f3a2c"
+      }
+    },
+    {
+      "id": "vat-stirrer",
+      "at": [16.05, -67.77],
+      "turn": 154,
+      "doing": "warm-hands",
+      "holds": ["staff"],
+      "hair": "ponytail",
+      "face": "bright",
+      "wears": "town:apron",
+      "colors": {
+        "skin": "#f0c49c",
+        "hair": "#a8442c",
+        "eyes": "#3f7a4a",
+        "main": "#4a7aa8",
+        "trim": "#e6dcc4",
+        "legs": "#5c4a40",
+        "boots": "#4f3a2c"
+      }
+    },
+    {
+      "id": "coat-model",
+      "at": [20.0, -67.5],
+      "turn": -20,
+      "doing": "stretch",
+      "hair": "flowing",
+      "face": "bright",
+      "wears": "cloth",
+      "colors": {
+        "skin": "#f4d2b8",
+        "hair": "#5c3a22",
+        "eyes": "#3f78c8",
+        "main": "#7a5aa0",
+        "trim": "#e6bf5a",
+        "legs": "#5c4a40",
+        "boots": "#4f3a2c"
+      }
+    },
+    {
+      "id": "coat-tailor",
+      "at": [21.0, -68.3],
+      "turn": -129,
+      "doing": "trace",
+      "hair": "bob",
+      "face": "calm",
+      "wears": "town:apron",
+      "colors": {
+        "skin": "#c98e64",
+        "hair": "#2c2a33",
+        "eyes": "#6a5030",
+        "main": "#c8844a",
+        "trim": "#e6dcc4",
+        "legs": "#5c4a40",
+        "boots": "#4f3a2c"
+      }
+    },
+    {
+      "id": "herb-cutter",
+      "at": [56.91, -23.47],
+      "turn": -74,
+      "doing": "trace",
+      "holds": ["dagger"],
+      "hair": "bob",
+      "face": "calm",
+      "wears": "town:apron",
+      "colors": {
+        "skin": "#f4d2b8",
+        "hair": "#d8b45c",
+        "eyes": "#3f7a4a",
+        "main": "#6f8a4c",
+        "trim": "#e6dcc4",
+        "legs": "#5c4a40",
+        "boots": "#4f3a2c"
+      }
+    },
+    {
+      "id": "cauldron-watcher",
+      "at": [60.1, -19.7],
+      "turn": 79,
+      "doing": "warm-hands",
+      "hair": "spiky",
+      "face": "bright",
+      "wears": "cloth",
+      "colors": {
+        "skin": "#e8b48c",
+        "hair": "#8a8c94",
+        "eyes": "#6a5030",
+        "main": "#6a4f9a",
+        "trim": "#d9b46a",
+        "legs": "#5c4a40",
+        "boots": "#4f3a2c"
+      }
+    },
+    {
+      "id": "alchemy-reader",
+      "at": [54.8, -20.9],
+      "turn": -10,
+      "doing": "sit-read",
+      "hair": "flowing",
+      "face": "calm",
+      "wears": "cloth",
+      "colors": {
+        "skin": "#8c5a3c",
+        "hair": "#2c2a33",
+        "eyes": "#8a5a2a",
+        "main": "#3f7f7a",
+        "trim": "#e6cf9a",
+        "legs": "#5c4a40",
+        "boots": "#4f3a2c"
+      }
+    },
+    {
+      "id": "stone-washer",
+      "at": [38.64, -49.04],
+      "turn": 127,
+      "doing": "trace",
+      "hair": "ponytail",
+      "face": "calm",
+      "wears": "town:apron",
+      "colors": {
+        "skin": "#e8b48c",
+        "hair": "#5a4632",
+        "eyes": "#3f7a4a",
+        "main": "#5a7f9a",
+        "trim": "#e6dcc4",
+        "legs": "#5c4a40",
+        "boots": "#4f3a2c"
+      }
+    },
+    {
+      "id": "stone-judge",
+      "at": [41.5, -45.4],
+      "turn": 45,
+      "doing": "scan",
+      "hair": "tousled",
+      "face": "stern",
+      "wears": "cloth",
+      "colors": {
+        "skin": "#c98e64",
+        "hair": "#e0dcd4",
+        "eyes": "#6a5030",
+        "main": "#3f5f9a",
+        "trim": "#e6bf5a",
+        "legs": "#5c4a40",
+        "boots": "#4f3a2c"
+      }
+    },
+    {
+      "id": "stone-finder",
+      "at": [42.7, -44.7],
+      "turn": -60,
+      "doing": "fold-arms",
+      "holds": ["hammer"],
+      "hair": "bob",
+      "face": "bright",
+      "wears": "leather",
+      "colors": {
+        "skin": "#f0c49c",
+        "hair": "#a8442c",
+        "eyes": "#3f78c8",
+        "main": "#9a6a3c",
+        "trim": "#d9b46a",
         "legs": "#5c4a40",
         "boots": "#4f3a2c"
       }
@@ -4732,7 +5068,7 @@
     },
     {
       "model": "expedition",
-      "at": [-21.9, -76.0],
+      "at": [-23.0, -76.4],
       "turn": 0
     }
   ],

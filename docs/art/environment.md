@@ -449,6 +449,11 @@ It is a fixed plan, not a generated one.
   carry; to `practise` they need a weapon, and stand with the arm drawn back. Set them in small groups round one thing
   (`expedition`: a map on the ground and packs), a step apart so that nobody hides another, off the ways to the doors.
   They are drawn as they stand and cost far less than somebody who walks.
+- **Whoever is put into a yard has to be seen**: buildings on the near side hide what is right behind them, so people stand
+  on the far side of a bed or a wheel. Nobody stands within a step of a way. About three in a small yard are enough: each
+  costs about as much to draw as a small house. What they hold throws a shadow only when it is large.
+- **Rock breaks, it does not roll**: a plane bends two or three times on its way up, each time by another amount, and the
+  worn edge between two planes is wide here and almost sharp there. Even bevels all the way up look like clay.
 - **Leaves** (`leaves` in `town.py`) are round clumps grown into each other, each of one green, with drawn
   leaves lying on them. Loose flat leaves alone look like cut paper.
 - **Plaster, cloth and tiles show the brush** (`strokes` in `scene/daylight.ts`): a few broad marks. The

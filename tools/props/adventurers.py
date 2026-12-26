@@ -379,8 +379,14 @@ def expedition(seed=85000):
         land = noise(np.stack([x * 2.1, x * 0, z * 2.1], 1) + 2.3, seed)
         p.color[land > 0.02] = linear("#c9c98a")
         p.color[land > 0.3] = linear("#a08a5c")
-    way = [(-0.6, 0.3), (-0.3, 0.12), (-0.05, 0.22), (0.2, -0.05), (0.5, -0.22)]
-    out += [log((a[0], 0.085, a[1]), (b[0], 0.085, b[1]), 0.03, 0.02, "#7a4b34", seed + i, "plain", rough=0.0) for i, (a, b) in enumerate(zip(way, way[1:]))]
+    # Drawn on it: rooms and the ways between them, a cross where they mean to go, a rose.
+    line = lambda a, b, c="#6b3f2a", w=0.035: log((a[0], 0.09, a[1]), (b[0], 0.09, b[1]), w, 0.02, c, seed, "plain", rough=0.0)
+    for x, z, w, d in ((-0.55, 0.22, 0.17, 0.12), (-0.2, -0.12, 0.13, 0.15), (0.17, 0.2, 0.18, 0.1), (0.5, -0.12, 0.13, 0.13)):
+        q = [(x - w, z - d), (x + w, z - d), (x + w, z + d), (x - w, z + d)]
+        out += [line(a, b) for a, b in zip(q, q[1:] + q[:1])]
+    out += [line(a, b, "#8a5a38", 0.025) for a, b in (((-0.4, 0.14), (-0.3, -0.02)), ((-0.08, 0.02), (0.02, 0.14)), ((0.33, 0.12), (0.42, 0.02)))]
+    out += [line((0.5 - s * 0.07, -0.19), (0.5 + s * 0.07, -0.05), "#b03a30", 0.045) for s in (-1, 1)]
+    out += [flat([(-0.62 + math.cos(k * math.pi / 2 + e) * f, 0.1, -0.3 + math.sin(k * math.pi / 2 + e) * f) for e, f in ((0, 0.15), (0.6, 0.05), (math.pi, 0.02), (-0.6, 0.05))], "#35609e" if k % 2 else "#6b3f2a", "plain", facing=(0, 1, 0)) for k in range(4)]
     out += [hewn(0.2, 0.16, 0.12, PALE[i], seed + 10 + i, cut=0.05, rough=0.02).put((x, 0.1, z), (0, i, 0)) for i, (x, z) in enumerate(((-0.72, -0.45), (0.7, 0.44), (0.74, -0.42)))]
     out += pack(-1.25, -0.75, seed + 20) + pack(1.3, -0.7, seed + 22, "#6f7a45") + box_(1.0, 0, -1.6, 0.62, seed + 30, 0.2)
     out += coil(-0.85, 0, -1.45, seed + 40)

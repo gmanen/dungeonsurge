@@ -50,6 +50,13 @@ function fixed({ skeleton, bindMatrix }: SkinnedMesh, inward: Matrix4): Skeleton
   return still;
 }
 
+/** A dagger, a book: the shadow of who holds it hides its own. */
+const SMALL = 0.35;
+function small({ geometry, scale }: Mesh): boolean {
+  if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+  return geometry.boundingSphere!.radius * scale.x < SMALL;
+}
+
 /**
  * Puts a still copy where a figure stands now, made of the figure's own points
  * and paint. The figure itself rests until the copy is disposed of: it is not
@@ -89,7 +96,7 @@ export function standStill(root: Object3D): Bystander {
     }
     copy.onBeforeRender = o.onBeforeRender;
     copy.renderOrder = o.renderOrder;
-    copy.castShadow = o.castShadow;
+    copy.castShadow = o.castShadow && (copy instanceof SkinnedMesh || !small(copy));
     copy.receiveShadow = o.receiveShadow;
     copy.layers.mask = o.layers.mask;
     group.add(copy);
