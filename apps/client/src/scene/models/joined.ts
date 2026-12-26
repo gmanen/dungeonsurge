@@ -17,6 +17,7 @@ import {
   type Bone,
   type MeshStandardMaterial,
   type Object3D,
+  type Texture,
 } from "three";
 import { CEL, type CelKind } from "../cel.ts";
 
@@ -257,6 +258,24 @@ function aroundMouth({ geometry, skeleton }: SkinnedMesh): ((i: number) => boole
 export function putDown(image: unknown): void {
   if (image instanceof ImageBitmap) image.close();
   else if (image instanceof HTMLCanvasElement) image.width = image.height = 0;
+}
+
+/** Smaller than this a picture is not worth halving: the eyes are. */
+const SMALL = 300;
+
+/** Paints a picture anew at half its size, before it goes to the graphics chip. Places on it are shares of it, and stay. */
+export function halve(texture: Texture): void {
+  const image = texture.image as HTMLCanvasElement | ImageBitmap;
+  if (image.width < SMALL) return;
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(image.width / 2);
+  canvas.height = Math.round(image.height / 2);
+  const pen = canvas.getContext("2d");
+  if (!pen) return;
+  pen.drawImage(image, 0, 0, canvas.width, canvas.height);
+  texture.image = canvas;
+  // One from the file is closed with the others that nobody wears.
+  if (image instanceof HTMLCanvasElement) putDown(image);
 }
 
 /**

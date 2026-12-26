@@ -44,6 +44,8 @@ export interface KitLook {
    * for this. Whoever shows a dialogue or a portrait asks for it, never the distance.
    */
   close?: boolean | undefined;
+  /** Painted at half the size, a quarter of the memory: for the many who are only ever seen in passing. */
+  passing?: boolean | undefined;
   hair: string;
   face: string;
   ears: string;
