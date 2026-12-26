@@ -134,3 +134,8 @@ export function suppliesText(content: Content, supplies: Record<string, number>)
 
 /** "1 room surveyed", "3 rooms surveyed". */
 export const surveysText = (n: number): string => `${count(n, "room")} surveyed`;
+
+/** What stands over the party while it rests. */
+export function restText(minutes: number): string {
+  return `The party rests for ${count(Math.round(minutes), "minute")}`;
+}

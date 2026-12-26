@@ -42,7 +42,8 @@ import {
   ZOOM_MIN,
 } from "../src/run/camera.ts";
 import type { RunCore } from "../src/run/core.ts";
-import { bestFirst, runEndTitle } from "../src/run/end.ts";
+import { runEndTitle } from "../src/run/end.ts";
+import { bestFirst } from "../src/things.ts";
 import { clickRefusal, exploreInput } from "../src/run/explore.ts";
 import {
   darkness,
@@ -632,6 +633,9 @@ describe("the panels' text", () => {
     const state = fixture();
     const chest = index.props.get(CHEST)?.name;
     const camp = index.props.get(CAMP)?.name;
+    // Nobody needs a rest yet.
+    expect(propOffers(content, state).map((o) => o.label)).toEqual([`Open the ${chest}`]);
+    state.party[1] = { ...state.party[1]!, hp: 1 };
     expect(propOffers(content, state).map((o) => o.label)).toEqual([
       `Rest at the ${camp}`,
       `Open the ${chest}`,
