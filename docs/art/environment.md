@@ -407,9 +407,10 @@ like: two arches in the back walls, a fire on the blocked hex nearest to the mid
 furniture on the others, something in each corner alcove. Keep a brazier at the left
 and at the front: the party starts there, and the floor's edge must be seen.
 
-## The town (`packages/content/data/town.json`)
+## The city (`packages/content/data/city.json`)
 
-Open it with "Visit the city" on the start screen, or `?town` (`?town=evening` for the other light).
+Open it with "Visit the city" on the start screen, or `?city` (`?city=evening` for the other light).
+The party arrives at `start`, in the square.
 It is a fixed plan, not a generated one.
 
 - **The plan.** Every place is `[right, away]` as the camera sees it, from the middle of the
@@ -418,8 +419,9 @@ It is a fixed plan, not a generated one.
   workshop also needs its size in `SIZES` (`apps/client/src/town/walk.ts`), so that nobody walks through it.
 - **The light.** All colours of a time of day stand under `lights`; `light` picks one. The shader
   (`scene/daylight.ts`) makes two flat tones of them: sun, and a shade that is a colour and never black.
-- **The models** come from `tools/props/town.py` into their own file, so the dungeon does not load
-  them. `-- smithy` builds one alone, into `town-try.glb`.
+- **The models** come from `tools/props/*.py` into files of their own, so the dungeon does not load
+  them. `-- inn` builds one alone, into `streets-try.glb`. `town.py` holds the tools they share; of the workshops
+  in it the city uses none, they are examples of a small shop.
 - **A new house** begins with `shell` (stone, plaster, timbers, roof), `door`, `hatch` (the counter where
   one is served), `sign` and `wall_lamp`, and then gets one thing no other house has, large enough to tell
   it by from above: hides on frames, a dome, a crooked hat, a stone in a claw. What it sells lies on the counter.
@@ -438,7 +440,7 @@ It is a fixed plan, not a generated one.
   A new thing of this kind asks for it in `TOPS` (`scene/town.ts`), as the well does.
 - **Who is hidden is asked of columns** (`scene/columns.ts`), not of triangles: each shape is boiled down once to its
   lowest and highest point on a grid of 0.4. With triangles, a large building cost 9 ms in every frame.
-- **The people** are `folk` in `town.json`: where they stand, what they do, a `way` to stroll, what they
+- **The people** are `folk` in `city.json`: where they stand, what they do, a `way` to stroll, what they
   wear. They are the general bodies of the character kit. Only `cloth` is dyed all over: `plain` and
   `leather` keep a white shirt. Who stands
   is worked out once and then only breathes (`scene/bystander.ts`): cheap. A stroller costs as much as
@@ -448,7 +450,7 @@ It is a fixed plan, not a generated one.
 - **Plaster, cloth and tiles show the brush** (`strokes` in `scene/daylight.ts`): a few broad marks. The
   grain of stone looks like a rash on them.
 - **Colour is held back** to what the approved afternoon painting has, but only the paint: the sun stays gold,
-  or the square looks overcast. `colour` in a light of `town.json` says how much of the paint's colour is left:
+  or the square looks overcast. `colour` in a light of `city.json` says how much of the paint's colour is left:
   1 brings it all back. Leaves keep a little more; fire, lamps, windows and people keep theirs. `haze` and `hazy`
   are what the houses behind the square fade into.
 - **Two kinds of roof**: faded brick on houses and the inn, copper or slate where a craft is at work; the
@@ -460,20 +462,15 @@ It is a fixed plan, not a generated one.
 - **Houses behind the square** (`background`) are few models drawn many times. Nobody reaches them.
 - **What stands before a house blocks walking** by `YARDS` in `town/walk.ts`: round things in the house's own
   measures, as in `town.py`. Move a table there, and move it here too.
-- **The way down.** `entrance.model` is `gatehouse` or `entrance` (an open court). Both have a real
-  stair: `heightAt` in `walk.ts` says how deep one stands.
 
-## The city of guilds (`packages/content/data/city.json`)
-
-Open it with "New city (in progress)" on the start screen, or `?city`. It is being built beside the town and will take its place; the same code draws both,
-and a plan has the same fields. What is new:
+### Its guilds, streets and cliff
 
 - **The middle is the dungeon's door**, in a temple cut into a cliff (`entrance.model`: `cliff`). The city lies
   before it in a half circle, so every `away` is below 0. The door is as level as the square: no stair. What
   one cannot walk through there is `PORCH` in `town/walk.ts`.
 - **Nothing explains the signs on the door.** Players learn only later what they are.
 - **`files`** names the model files of a plan. The cliff, the guilds' walls and the far roofs come from
-  `tools/props/city.py` into `city.glb`; everything else is the town's.
+  `tools/props/city.py` into `city.glb`; the inn, the market, houses and trees from `streets.py`.
 - **`edge`** says how far one gets (`round`: a half circle before the door), **`air`** where the haze begins and
   ends, **`lawns`** where grass grows instead of paving: round patches that run together.
 - **The cliff** is one front (`cliff`) and two stretches of rock 28 wide (`cliff-a`, `cliff-b`), set side by side.
@@ -512,9 +509,9 @@ and a plan has the same fields. What is new:
 - **What belongs to the city looks like no guild**: the bank (`tools/props/bank.py`) is a block of cut stone, the same to
   the left and to the right, with a flat roof of lead, and has no timber, no gable and no colours hung out.
   A round sign of gold passes for a sun unless it has a milled edge, a rim, beads, and a picture without rays.
-- **The city has its own file of the town's things** (`tools/props/streets.py`): only what stands in the city, and of it
-  only what is ever seen (`seen.py`; what stands turned in many ways is looked at every ten degrees). It is a fifth of
-  `town.glb`. Whatever new thing of `town.py` the plan uses goes into `FROM_TOWN` there. Build it again after a house
+- **What is shared by all streets** (`tools/props/streets.py`) is only what stands in the city, and of it
+  only what is ever seen (`seen.py`; what stands turned in many ways is looked at every ten degrees).
+  Whatever new thing of `town.py` the plan uses goes into `FROM_TOWN` there. Build it again after a house
   is turned farther than any other of its kind.
 - **Washing hangs where one sees it**: on grass beside the houses, not behind a roof, and never red.
 - **Street lamps are painted into the ground** (`STREET_LAMP` in `scene/town.ts`), in the picture that says where grass

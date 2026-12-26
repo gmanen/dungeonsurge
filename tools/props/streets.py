@@ -2,8 +2,7 @@
 
     blender --background --factory-startup --python tools/props/streets.py
 
-Most are the town's own things (`town.py`), but only those the city has, and of each only what is ever seen of it
-there. So whoever visits the city need not load the town. As in town.py, x is to the right, +z towards the camera,
+Most are from `town.py`, but only those the city has, and of each only what is ever seen of it there. As in town.py, x is to the right, +z towards the camera,
 the ground at y = 0.
 """
 

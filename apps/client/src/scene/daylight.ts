@@ -2,7 +2,7 @@
  * How the town is lit: by a low sun, in two flat tones with a crisp edge
  * between them. What the sun does not reach is no darkness but a colour of its
  * own, cooler. Round fires and lanterns the shade turns warm. All its colours
- * are the town's (town.json), so that another hour of the day is other numbers.
+ * are the city's (city.json), so that another hour of the day is other numbers.
  */
 import {
   Color,
@@ -10,7 +10,8 @@ import {
   type MeshBasicMaterial,
   type MeshLambertMaterial,
   type Texture,
-  Vector3,
+  Vector2,
+  type Vector3,
   type Vector4,
   type WebGLProgramParametersWithUniforms,
 } from "three";
@@ -19,10 +20,10 @@ import { YAW } from "./iso.ts";
 
 type Tone = "uEdge" | "uSun" | "uShade" | "uSky" | "uBelow" | "uGlow" | "uHaze";
 export type Daylight = Readonly<Record<Tone, IUniform<Color>>> &
-  Readonly<Record<"uColour" | "uHazy", IUniform<number>>> & { readonly uAir: IUniform<Vector3> };
+  Readonly<Record<"uColour" | "uHazy", IUniform<number>>> & { readonly uAir: IUniform<Vector2> };
 
-/** `air`: where the haze begins and ends; `round`: as far from the entrance on all sides. */
-export function daylight(light: TownLight, air: Town["air"], round: boolean): Daylight {
+/** `air`: how far from the entrance the haze begins and ends. */
+export function daylight(light: TownLight, air: Town["air"]): Daylight {
   const of = (color: string, strong: number) => ({
     value: new Color(color).multiplyScalar(strong),
   });
@@ -36,7 +37,7 @@ export function daylight(light: TownLight, air: Town["air"], round: boolean): Da
     uHaze: of(light.haze, 1),
     uColour: { value: light.colour },
     uHazy: { value: light.hazy },
-    uAir: { value: new Vector3(air.from, air.to, round ? 1 : 0) },
+    uAir: { value: new Vector2(air.from, air.to) },
   };
 }
 
@@ -46,12 +47,9 @@ const LAMPS = 6;
 const HAZE = /* glsl */ `
 uniform vec3 uHaze;
 uniform float uHazy;
-uniform vec3 uAir;
+uniform vec2 uAir;
 vec3 dsHaze(vec3 color) {
-  float right = vWorld.x * ${Math.cos(YAW).toFixed(4)} + vWorld.z * ${Math.sin(YAW).toFixed(4)};
-  float away = vWorld.x * ${Math.sin(YAW).toFixed(4)} - vWorld.z * ${Math.cos(YAW).toFixed(4)};
-  float far = uAir.z > 0.5 ? length(vec2(right, away)) : length(vec2(max(abs(right) - 8.0, 0.0) * 0.8, max(away, 0.0)));
-  return mix(color, uHaze, uHazy * smoothstep(uAir.x, uAir.y, far));
+  return mix(color, uHaze, uHazy * smoothstep(uAir.x, uAir.y, length(vWorld.xz)));
 }
 `;
 
