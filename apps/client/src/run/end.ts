@@ -42,6 +42,8 @@ export interface RunEndOptions {
   /** Saves the members' builds as they are now into the library and loads them into the setup. */
   onKeepParty(): void;
   onBack(): void;
+  /** The party came from the city: this is the way back there, as it is now. */
+  onCity?: (() => void) | undefined;
 }
 
 /** The heading and the sentence under it. */
@@ -131,19 +133,22 @@ export function openRunEndScreen(options: RunEndOptions): { close(): void } {
     h(
       "button",
       {
-        class: name === "new" ? "primary" : "",
+        class: name === "new" || name === "city" ? "primary" : "",
         title: about,
         attrs: { type: "button", "data-run-end": name },
         on: { click },
       },
       text,
     );
-  const newRun = button(
-    "new",
-    "New run",
-    "The same party as it started this run, in a new dungeon (a new seed)",
-    options.onNewRun,
-  );
+  const { onCity } = options;
+  const newRun = onCity
+    ? button("city", "Back to the city", "With everything they wear and have learned", onCity)
+    : button(
+        "new",
+        "New run",
+        "The same party as it started this run, in a new dungeon (a new seed)",
+        options.onNewRun,
+      );
 
   const faces = summary.party.map(() =>
     h("span", { class: "card-face", attrs: { "aria-hidden": "true" } }),
@@ -196,12 +201,13 @@ export function openRunEndScreen(options: RunEndOptions): { close(): void } {
       "div",
       { class: "end-buttons" },
       newRun,
-      button(
-        "keep",
-        "Keep this party",
-        "Save the party as it is now (new gear, levels gained) as your own builds, and use it for the next run. Spend the new job points in Edit build.",
-        options.onKeepParty,
-      ),
+      !onCity &&
+        button(
+          "keep",
+          "Keep this party",
+          "Save the party as it is now (new gear, levels gained) as your own builds, and use it for the next run. Spend the new job points in Edit build.",
+          options.onKeepParty,
+        ),
       button("back", "Back to setup", "", options.onBack),
     ),
   );

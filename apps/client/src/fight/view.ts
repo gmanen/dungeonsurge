@@ -14,6 +14,7 @@ import type { Point } from "../layout.ts";
 import { screenToGround, toPixels, UNIT } from "../scene/iso.ts";
 import { skillTooltip } from "../skillText.ts";
 import { THEME } from "../theme.ts";
+import { foeToWatch, type Foe } from "./clear.ts";
 import type { Fight } from "./fight.ts";
 import {
   byTouch,
@@ -65,6 +66,8 @@ export interface FightView {
   otherPoints(): Point[];
   /** Where the party stands, the leader first; the fallen are left out. */
   partyPoints(): Point[];
+  /** The enemy to keep in sight, of those the party sees. */
+  foe(): Foe | null;
   /** Where the fallen enemy nearest to the player's character lies. */
   fallenPoint(): Point | null;
   /** The player is pointing at something or striking: what is under the pointer must stay there. */
@@ -91,7 +94,7 @@ const BLOW_WAIT = 0.12;
 
 export function createFightView(options: FightViewOptions): FightView {
   const { content, renderer, mixer, host, fight } = options;
-  const { skills, looks, statuses } = indexContent(content);
+  const { skills, looks, statuses, monsters } = indexContent(content);
   const overlay = createFightOverlay(renderer);
   const units = Object.values(fight.state.units);
   const me = units.find((u) => u.role === "leader");
@@ -557,6 +560,17 @@ export function createFightView(options: FightViewOptions): FightView {
         return at && u.id !== leaderId && u.team === "players" && !u.downed ? [at] : [];
       });
       return leader ? [leader, ...others] : others;
+    },
+    foe() {
+      const from = positions.get(leaderId);
+      const unseen = options.hidden?.();
+      if (!from) return null;
+      const foes = Object.values(fight.state.units).flatMap((u) => {
+        const at = positions.get(u.id);
+        if (!at || u.team === "players" || u.downed || unseen?.has(u.id)) return [];
+        return [{ at, size: monsters.get(u.sourceId)?.figure.scale ?? 1 }];
+      });
+      return foeToWatch(from, foes);
     },
     fallenPoint() {
       const from = positions.get(leaderId);

@@ -41,16 +41,20 @@ export function rollItem(content: Content, itemId: string, rng: Rng): ItemInstan
   return { item: itemId, rarity: rarity.id, affixes };
 }
 
-/** Rolls a loot table from loot.json: `rolls` entries drawn by weight, each independently. */
+/** Rolls a loot table from loot.json: what is always in it, then `rolls` entries drawn by weight, each independently. */
 export function rollLoot(content: Content, tableId: string, rng: Rng): Loot {
   const table = indexContent(content).loot.get(tableId);
   if (!table) throw new Error(`unknown loot table "${tableId}"`);
   const loot: Loot = { items: [], materials: {}, supplies: {} };
+  for (const sure of table.always ?? []) {
+    if ("supply" in sure) loot.supplies = addCounts(loot.supplies, { [sure.supply]: sure.count });
+    else loot.items.push({ ...sure, affixes: [...sure.affixes] });
+  }
   for (let i = 0; i < table.rolls; i++) {
     const entry = pickWeighted(rng, table.entries, (e) => e.weight);
     switch (entry.kind) {
       case "item": {
-        const bases = entry.items ?? content.items.map((item) => item.id);
+        const bases = entry.items ?? content.items.flatMap((i) => (i.unique ? [] : [i.id]));
         loot.items.push(rollItem(content, rng.pick(bases), rng));
         break;
       }

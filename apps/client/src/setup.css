@@ -76,6 +76,22 @@
   margin-top: 10px;
 }
 
+/* The sandbox: beside the story, not a step of it. */
+.practice {
+  margin-bottom: 12px;
+}
+
+.practice p {
+  margin: 0;
+}
+
+.practice-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
 .setup-choices {
   overflow-y: auto;
   padding: 16px 24px 24px 12px;

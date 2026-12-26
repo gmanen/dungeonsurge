@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { indexContent } from "@dungeonsurge/content";
-import { autoInput, createCombat, createRng, encounterSetup, stepCombat } from "../../src/index.ts";
+import {
+  autoInput,
+  createCombat,
+  createRng,
+  encounterSetup,
+  partyBuilds,
+  stepCombat,
+} from "../../src/index.ts";
 import { content } from "../helpers.ts";
 import { begin, body, of, play, scene, unit } from "./helpers.ts";
 
@@ -27,7 +34,82 @@ describe("monsters take turns", () => {
       most = Math.max(most, coming.length);
     }
     expect(most).toBeGreaterThan(0);
-    expect(most).toBeLessThanOrEqual(content.combat.attackers.onOne);
+    expect(most).toBeLessThanOrEqual(content.combat.attackers.alone.onOne);
+  });
+
+  /** When blows fell on the player, in a real encounter that never ends, and how many were on their way at once. */
+  const storm = (encounter: string, party: ReturnType<typeof partyBuilds>, seconds = 20) => {
+    let s = createCombat(content, encounterSetup(content, { encounter, party, seed: 3 }));
+    for (const u of Object.values(s.units)) if (u.team === "players") u.hp = u.maxHp = 1e6;
+    const fell: Array<{ at: number; move: string; by: string }> = [];
+    let most = 0;
+    while (s.time < seconds) {
+      const step = stepCombat(content, s);
+      s = step.state;
+      for (const e of of(step.events, "moveStruck"))
+        if (e.unit.startsWith("m") && e.hit.includes("p1"))
+          fell.push({ at: s.time, move: e.move, by: e.unit });
+      const coming = Object.entries(s.bodies).filter(
+        ([id, b]) => id.startsWith("m") && b.move?.target === "p1" && !b.move.struck,
+      );
+      most = Math.max(most, coming.length);
+    }
+    const gaps = fell.slice(1).map((f, i) => f.at - fell[i]!.at);
+    return { fell, most, closest: Math.min(...gaps), longest: Math.max(...gaps) };
+  };
+  const [brakk] = partyBuilds(content, "starter");
+
+  it.each(["rat-cellar", "goblin-camp", "spider-nest", "crypt-gate", "ossuary"])(
+    "somebody alone meets one blow at a time in %s, webs, arrows and volleys included, with time to dodge each",
+    (encounter) => {
+      const { alone } = content.combat.attackers;
+      const { most, closest, fell } = storm(encounter, [brakk!]);
+      expect(most).toBe(alone.onOne);
+      expect(closest).toBeGreaterThan(alone.apart - 0.05);
+      const { dodge } = content.combat.player;
+      expect(closest).toBeGreaterThan(dodge.seconds + dodge.cooldown);
+      // They are still a threat.
+      expect(fell.length).toBeGreaterThan(5);
+    },
+  );
+
+  it("the pack takes turns: nobody keeps striking while the others only watch", () => {
+    const { fell } = storm("spider-nest", [brakk!], 30);
+    expect(new Set(fell.map((f) => f.by)).size).toBeGreaterThanOrEqual(5);
+  });
+
+  it("somebody just caught in a web is not caught in the next one at once", () => {
+    const webs = storm("spider-nest", [brakk!], 40).fell.filter((f) => f.move === "web-spit");
+    expect(webs.length).toBeGreaterThan(1);
+    webs.slice(1).forEach((web, i) => {
+      expect(web.at - webs[i]!.at).toBeGreaterThan(content.combat.attackers.sameSkill);
+    });
+  });
+
+  it("a party faces more at once than somebody alone, and never more than its limits", () => {
+    const { party, alone } = content.combat.attackers;
+    let s = createCombat(
+      content,
+      encounterSetup(content, {
+        encounter: "ossuary",
+        party: partyBuilds(content, "starter"),
+        seed: 3,
+      }),
+    );
+    for (const u of Object.values(s.units)) if (u.team === "players") u.hp = u.maxHp = 1e6;
+    let most = 0;
+    while (s.time < 20) {
+      s = stepCombat(content, s).state;
+      const coming = Object.entries(s.bodies).flatMap(([id, b]) => {
+        const at = b.move?.target;
+        return id.startsWith("m") && b.move && !b.move.struck && at?.startsWith("p") ? [at] : [];
+      });
+      most = Math.max(most, coming.length);
+      for (const who of new Set(coming))
+        expect(coming.filter((x) => x === who).length).toBeLessThanOrEqual(party.onOne);
+    }
+    expect(most).toBeGreaterThan(alone.total);
+    expect(most).toBeLessThanOrEqual(party.total);
   });
 
   it("Provoke turns those around on the player", () => {

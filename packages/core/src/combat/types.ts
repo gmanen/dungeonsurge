@@ -181,6 +181,8 @@ export interface Body {
   said: Record<string, number>;
   /** Lines of its long spell spoken so far. */
   chanted: number;
+  /** When each of the monsters' moves last fell on it, struck or dodged (see turns.ts). */
+  blows: Record<string, number>;
   /** Monsters: whom it is angry at, and how readily it is drawn to spellcasters (0 to 1). */
   anger: { at: UnitId; until: number } | null;
   temper: number;
@@ -195,11 +197,14 @@ export interface Opening {
   until: number;
 }
 
-/** Monsters still to come, once at most `standing` of those before are left. */
+/** Monsters still to come. */
 export interface Wave {
-  standing: number;
+  when: WaveCue<UnitId>;
   units: Array<{ unit: Unit; at: Vec }>;
 }
+
+/** When a wave comes: once so few monsters are left, or once one of them is down to a share of its health. */
+export type WaveCue<Who> = { standing: number } | { hurt: number; who: Who };
 
 export interface CombatState {
   version: 2;
@@ -235,7 +240,13 @@ export interface CombatSetup {
   seed: number;
   floor: HexKey[];
   units: Placement[];
-  waves?: Array<{ standing: number; units: Placement[] }>;
+  waves?: WavePlacement[];
+}
+
+/** `who`: which of the monsters that come in with it, counted from 0. */
+export interface WavePlacement {
+  when: WaveCue<number>;
+  units: Placement[];
 }
 
 /** What the player holds and presses during a step. Directions and places are in world units. */

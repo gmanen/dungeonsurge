@@ -11,11 +11,15 @@
  * It holds no rules: every change goes through the session (`stepRun`,
  * `applyRunCommand`), and a refusal shows as the core's sentence.
  */
-import { indexContent, type Content } from "@dungeonsurge/content";
+import { indexContent, type Content, type MeetingLine } from "@dungeonsurge/content";
 import {
   besideProp,
   type Hex,
   hexKey,
+  hexToWorld,
+  hearthOf,
+  isTogether,
+  isWithThem,
   inReach,
   memberMaxHp,
   type PlacedProp,
@@ -48,7 +52,7 @@ import type { Notes } from "../feedback/notes.ts";
 import { roomNear, runSubjects } from "../feedback/subjects.ts";
 import { createFightView, type FightView } from "../fight/view.ts";
 import { hexToPixel, pixelToHex, type Point } from "../layout.ts";
-import { toPixels, WORLD_HEX } from "../scene/iso.ts";
+import { toPixels, viewToWorld, WORLD_HEX, worldToView } from "../scene/iso.ts";
 import { count } from "../text.ts";
 import {
   easeLean,
@@ -64,6 +68,7 @@ import { createFinds } from "./finds.ts";
 import { createMinimap } from "./minimap.ts";
 import { CARD_FACE, CARD_SITTING, viewCard, type CardView } from "../guild/view.ts";
 import { createRunPanels } from "./panels.ts";
+import { openScene, type Scene } from "./scene.ts";
 import type { RunSession } from "./session.ts";
 import {
   hiddenUnits,
@@ -76,7 +81,7 @@ import {
   whereText,
 } from "./status.ts";
 import { createTalk } from "./talk.ts";
-import { clockText, escapeHint, restText } from "./text.ts";
+import { clockText, escapeHint, exploreHint, fightHint, restText } from "./text.ts";
 import { memberKey } from "./keys.ts";
 import { createWorldView, figureKeys, figureTurns, groupTurns, memberPoint } from "./world.ts";
 
@@ -92,8 +97,9 @@ export interface WorldScreenOptions {
   onAuto(auto: boolean): void;
   /** The run has an outcome: the caller shows its end. Called once. */
   onEnd(): void;
-  /** Back to the setup screen: nothing is banked. */
+  /** Out of the run, back `home`: nothing is banked. */
   onAbandon(): void;
+  home: "city" | "setup screen";
 }
 
 export interface WorldScreen {
@@ -101,6 +107,8 @@ export interface WorldScreen {
   readonly fight: Fight | null;
   readonly paused: boolean;
   setPaused(on: boolean): void;
+  /** The line being said to the player's character by people met here; null when nobody talks to them. */
+  readonly saying: string | null;
   /** The sentence on the notice line ("" when none). */
   notice(): string;
   /** The page point of a world hex: for scripted clicks. */
@@ -137,6 +145,15 @@ const STOPS = 0.25;
 const WALKED_OFF_MS = 1500;
 /** The walking keys stay on screen until the party has walked this many seconds. */
 const LEARNING = 6;
+/** Whoever talks to the player waits so long at most for their picture to be there. */
+const FACES_MS = 1500;
+/** In a talk the camera comes this much closer, and looks this share of the view past them: the words are below. */
+const CLOSER = 0.3;
+const ABOVE_WORDS = 0.13;
+/** Somebody is spoken to from this near their fire (hexes). */
+const EARSHOT = 3.5;
+/** So much of the view's width and height is for those who talk. */
+const TALK_ROOM = { across: 0.74, up: 0.42 };
 /** A page that was away does not have to catch up. */
 const LONGEST = 0.1;
 
@@ -195,6 +212,24 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   let restLeft = 0;
   let restAt: Point | null = null;
   let line: { text: string; until: number } | null = null;
+
+  /** The people to be met in this run, if there are any. */
+  const meeting = indexContent(content).meetings.get(session.state.meeting?.id ?? "");
+  const met = Object.values(session.state.map.rooms).find(
+    (r) => r.id === session.state.meeting?.room,
+  );
+  /** What they stand around while they talk (world pixels). */
+  const hearth = met && toPixels(hexToWorld(hearthOf(content, session.state.map, met)));
+  let scene: Scene | null = null;
+  /** The next talk, once nothing else is to be read. */
+  let upcoming: { lines: readonly MeetingLine[]; from?: string } | null = null;
+  /** The player asked for a moment before they answer. */
+  let thinking = false;
+  /** Since when the talk waits for the faces (`performance.now`). */
+  let facesSince = 0;
+  /** From 0, the usual view, to 1, as close as in a talk. */
+  let close = 0;
+  let framed: { middle: Point; zoom: number } | null = null;
 
   // --- elements -------------------------------------------------------------------
 
@@ -255,8 +290,14 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   );
   const lastLine = h("div", { class: "run-line", attrs: { "data-run-line": "" } });
 
-  const cards = session.state.party.map((m, i) => createCard(m.build.name, i === 0));
-  const party = partyOf(cards);
+  /** The people to be met have theirs from the start: their faces are shown while they talk. */
+  const people = [
+    ...session.state.party.map((m) => m.build),
+    ...(session.state.meeting?.people.map((p) => p.build) ?? []),
+  ];
+  const cards = people.map((build, i) => createCard(build.name, i === 0));
+  let joined = session.state.party.length;
+  const party = partyOf(cards.slice(0, joined));
   party.addEventListener("click", () => browse(true));
   const thingsButton = h(
     "button",
@@ -332,7 +373,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
         "button",
         {
           attrs: { type: "button", "data-run": "abandon" },
-          title: "Back to the setup screen. The run is abandoned: nothing is banked.",
+          title: `Back to the ${options.home}. The run is abandoned: nothing is banked.`,
           on: { click: options.onAbandon },
         },
         "Abandon run",
@@ -419,7 +460,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   const clearing = createClearing(element);
   const world = createWorldView(content, renderer, session.state);
   void renderer.prepare(
-    session.state.party.map((m) => m.build),
+    people,
     session.state.groups.flatMap((g) => {
       const turns = groupTurns(session.state, g);
       return g.monsters.flatMap((m, i) =>
@@ -469,7 +510,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
 
   /** Opens or closes the party's things. */
   function browse(on: boolean): void {
-    if (on && (view || paused)) return;
+    if (on && (view || paused || scene)) return;
     browsing = on;
     if (!on) {
       // Whoever was given something to drink does so once one looks at them again.
@@ -482,6 +523,92 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     held.clear();
     stick?.release();
     thingsButton.blur();
+  }
+
+  // --- people who talk to the player ----------------------------------------------------
+
+  function openTalk(lines: readonly MeetingLine[], from?: string): void {
+    browse(false);
+    click = undefined;
+    talk.hush();
+    restLeft = 0;
+    line = null;
+    roomLeft = 0;
+    // Everybody is where they were going.
+    last = { before: session.state.party.map((m) => m.pos), ticks: 1 };
+    element.classList.add("is-in-talk");
+    scene = openScene({
+      lines,
+      from,
+      name: people[0]?.name ?? "",
+      who(companion) {
+        const i = people.findIndex((build) => build.id === companion);
+        return { name: people[i]?.name ?? companion, face: cards[i]?.copy() ?? null };
+      },
+      busy: () => paused || noting,
+      onEnd(left) {
+        scene = null;
+        element.classList.remove("is-in-talk");
+        thinking = left;
+        panelsDirty = true;
+        if (!left && isWithThem(session.state)) send({ type: "welcome" });
+      },
+    });
+    element.append(scene.element);
+  }
+
+  /** How far the player's character is from the fire of the people met here, in hexes. */
+  function toHearth(): number {
+    const leader = session.state.party[0];
+    if (!hearth || !leader) return Infinity;
+    const at = toPixels(leader.pos);
+    return Math.hypot(at.x - hearth.x, at.y - hearth.y) / WORLD_HEX;
+  }
+
+  /** The zoom at which everybody around the player who talks is in the picture, and its middle. */
+  function talkFrame(at: Point, size: { width: number; height: number }) {
+    const { party, meeting: here } = session.state;
+    const near = [...party, ...(here?.people ?? [])]
+      .map((who) => toPixels(who.pos))
+      .filter((p) => Math.hypot(p.x - at.x, p.y - at.y) < 8 * WORLD_HEX)
+      .map((p) => worldToView({ x: 0, y: 0, width: 0, height: 0, zoom: 1 }, p));
+    const [xs, ys] = [near.map((p) => p.x), near.map((p) => p.y)];
+    const [left, right] = [Math.min(...xs), Math.max(...xs)];
+    // Heads are higher than the ground they stand on.
+    const [top, bottom] = [Math.min(...ys) - WORLD_HEX * 2, Math.max(...ys)];
+    return {
+      middle: viewToWorld(
+        { x: 0, y: 0, width: 0, height: 0, zoom: 1 },
+        { x: (left + right) / 2, y: (top + bottom) / 2 },
+      ),
+      zoom: Math.min(
+        camera.zoom * (1 + CLOSER),
+        (size.width * TALK_ROOM.across) / Math.max(1, right - left),
+        (size.height * TALK_ROOM.up) / Math.max(1, bottom - top),
+      ),
+    };
+  }
+
+  /** Whether somebody has to speak now; the first time as soon as the player comes to their fire. */
+  function startTalk(now: number): void {
+    if (scene || view || paused || browsing || noting) return;
+    if (upcoming) {
+      if (now < Math.max(bannerUntil, finds.until) || triumph > 0) return;
+      const { lines, from } = upcoming;
+      upcoming = null;
+      openTalk(lines, from);
+    } else if (meeting && !thinking && isWithThem(session.state) && toHearth() < EARSHOT) {
+      facesSince ||= now;
+      if (cards.every((c) => c.copy()) || now > facesSince + FACES_MS) openTalk(meeting.talk);
+    }
+  }
+
+  /** Those who come along from now on have their place beside the others. */
+  function showJoined(): void {
+    for (; joined < session.state.party.length; joined++)
+      cards[joined - 1]?.element.after(cards[joined]!.element);
+    mixer.open(session.state.party.map((m) => m.build.id));
+    last = { before: session.state.party.map((m) => m.pos), ticks: 1 };
   }
 
   let card: CardView | null = null;
@@ -620,7 +747,19 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
           setText(restWords, restText(event.minutes));
           break;
         }
+        case "joined":
+          showJoined();
+          break;
+        case "heldBack":
+          if (meeting && !scene)
+            upcoming ??= { lines: meeting.talk, ...(thinking && { from: meeting.resume }) };
+          break;
+        case "rescued":
+          if (meeting && isTogether(session.state) && !session.state.complete)
+            upcoming = { lines: [{ id: "again", ...meeting.again }] };
+          break;
         case "runComplete":
+          if (meeting && isTogether(session.state)) upcoming = { lines: meeting.after };
           showBanner(
             `${capital(the(roomName(content, session.state, event.room)))} is won!`,
             "The run is complete",
@@ -656,15 +795,20 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
 
   /** Only while it is new: the first steps, the first fight. The pause panel has all the keys. */
   function renderHint(): void {
+    const learning = territory?.newcomers === true;
     const text = view
-      ? fights === 1
-        ? escapeHint(content)
-        : ""
+      ? learning
+        ? fightHint(fights, byTouch())
+        : fights === 1
+          ? escapeHint(content)
+          : ""
       : walked < LEARNING
         ? byTouch()
           ? "Walk with the stick, or tap a place you have seen"
           : `${walkKeys} to walk · click a place you have seen to walk there · mouse wheel to zoom · Esc to pause`
-        : "";
+        : learning
+          ? exploreHint(content, session.state)
+          : "";
     setText(hint, text);
   }
 
@@ -694,14 +838,27 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   let shownOffers = "";
   let offered: readonly PropOffer[] = [];
   function renderOffers(state: RunState): void {
-    const look = stood >= STOPS ? lookOffer(content, state) : null;
+    const look = stood >= STOPS && !scene ? lookOffer(content, state) : null;
     const list = [...propOffers(content, state), ...(look ? [look] : [])];
-    const key = [...list.map((o) => o.label + o.prop), state.complete].join(",");
+    // Whoever asked for a moment says when they are ready.
+    const won = state.complete && !upcoming && !scene;
+    const ready = thinking && isWithThem(state) && meeting;
+    const key = [...list.map((o) => o.label + o.prop), won, Boolean(ready)].join(",");
     if (key === shownOffers) return;
     shownOffers = key;
     offered = list;
     replace(
       offers,
+      ready &&
+        h(
+          "button",
+          {
+            class: "primary",
+            attrs: { type: "button", "data-run": "talk" },
+            on: { click: () => openTalk(ready.talk, ready.resume) },
+          },
+          `Speak to ${people.find((build) => build.id === ready.talk.find((l) => l.id === ready.resume)?.who)?.name}`,
+        ),
       list.map((offer, i) =>
         h(
           "button",
@@ -716,9 +873,9 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
         ),
       ),
       // Once the run is won the way out is what comes next.
-      state.complete && leaveButton,
+      won && leaveButton,
     );
-    leaveButton.classList.toggle("primary", state.complete && list.length === 0);
+    leaveButton.classList.toggle("primary", won && list.length === 0);
   }
 
   function renderLog(): void {
@@ -738,6 +895,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
 
   function renderPanels(state: RunState): void {
     panels.update(state);
+    renderHint();
     renderCards(state);
     renderLog();
     renderOffers(state);
@@ -757,10 +915,18 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       if (e.repeat) return;
       if (browsing) browse(false);
       else setPaused(!paused);
-    } else if (!view && !paused && !browsing && isWalkKey(e.code)) {
+    } else if (!view && !paused && !browsing && !scene && isWalkKey(e.code)) {
       held.add(e.code);
       click = undefined;
-    } else if (!view && !paused && !browsing && !noting && e.code === USE_CODE && !e.repeat) {
+    } else if (
+      !view &&
+      !paused &&
+      !browsing &&
+      !noting &&
+      !scene &&
+      e.code === USE_CODE &&
+      !e.repeat
+    ) {
       const first = offered[0];
       if (!first) return;
       use(first.command);
@@ -792,7 +958,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     wanted = { prop: placed.id, command };
   }
   function onPointerDown(e: PointerEvent): void {
-    if (view || paused || browsing || noting || e.button !== 0) return;
+    if (view || paused || browsing || noting || scene || e.button !== 0) return;
     wanted = null;
     const at = renderer.groundAt(e.clientX, e.clientY);
     const hex = pixelToHex(at.x, at.y, WORLD_HEX);
@@ -883,17 +1049,29 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
         : { x: 0, y: 0 };
       lean = easeLean(lean, towards, seconds);
     }
-    const middle = { x: at.x + lean.x, y: at.y + lean.y };
+    // In a talk: whoever talks around the fire, over what is said.
+    close = Math.max(0, Math.min(1, close + (scene ? seconds : -seconds) / 0.8));
+    if (scene) framed = talkFrame(at, { width, height });
+    const center = scene && framed ? framed.middle : at;
+    const zoom = camera.zoom + ((framed?.zoom ?? camera.zoom) - camera.zoom) * close;
+    const under = scene
+      ? viewToWorld(
+          { x: 0, y: 0, width, height, zoom },
+          { x: width / 2, y: height * (0.5 + ABOVE_WORDS) },
+        )
+      : { x: 0, y: 0 };
+    const middle = { x: center.x + lean.x + under.x, y: center.y + lean.y + under.y };
     if (!paused && !noting)
       give = clearing.next(
         { ...middle, width, height, zoom: camera.zoom },
         view?.partyPoints() ?? [],
         seconds,
         view?.aiming() ?? false,
+        view?.foe(),
       );
     camera = followCamera(camera, { x: middle.x + give.x, y: middle.y + give.y }, seconds);
     const jolt = view?.jolt() ?? { x: 0, y: 0 };
-    renderer.setCamera({ x: camera.x + jolt.x, y: camera.y + jolt.y, zoom: camera.zoom });
+    renderer.setCamera({ x: camera.x + jolt.x, y: camera.y + jolt.y, zoom });
     if (!view) renderer.setTimeScale(paused || browsing || noting ? 0 : triumph > 0 ? SLOW : 1);
 
     const fighting = new Set(
@@ -913,6 +1091,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       ),
       bubbles: talk.at(now),
       rest: restLeft > 0 ? { around: restAt } : null,
+      talk: scene && { speaker: scene.speaker },
       goal: state.goal ? hexToPixel(state.goal, WORLD_HEX) : null,
       now,
     });
@@ -931,8 +1110,8 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     renderNotice();
     const said = line && performance.now() < line.until && logPanel.hidden ? line.text : "";
     setText(lastLine, said);
-    state.party.forEach((m, i) => {
-      const look = JSON.stringify(m.build.equipment);
+    people.forEach((build, i) => {
+      const look = JSON.stringify((state.party[i]?.build ?? build).equipment);
       if (cards[i]?.face(renderer.stage, memberKey(i), look)) panels.faces();
     });
   }
@@ -940,11 +1119,14 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   const stopFrames = renderer.onFrame((deltaMs) => {
     try {
       if (follow()) return;
+      startTalk(performance.now());
       if (view) view.frame(deltaMs);
+      else if (scene) carry = 0;
       else if (!paused && !browsing && !noting) {
         if (triumph > 0) {
           triumph -= deltaMs / 1000;
-          if (triumph <= 0) world.cheer(session.state);
+          // Nobody cheers who has lost a friend here.
+          if (triumph <= 0 && !meeting) world.cheer(session.state);
         } else if (restLeft > 0) {
           const { move, goTo } = exploreInput(held, click, stick?.way());
           restLeft = move || goTo ? 0 : restLeft - deltaMs / 1000;
@@ -970,10 +1152,14 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       return paused;
     },
     setPaused,
+    get saying() {
+      return scene?.line ?? null;
+    },
     notice: () => noticeLine.textContent ?? "",
     hexPage: (hex) => renderer.pagePoint(hexToPixel(hex, WORLD_HEX)),
     close() {
       card?.close();
+      scene?.close();
       stopFrames();
       feedback.close();
       unsubscribe();

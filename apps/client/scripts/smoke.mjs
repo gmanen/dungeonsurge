@@ -894,7 +894,7 @@ async function dungeonRun(page, origin) {
     "the setup screen does not pick the first territory",
   );
   const label = (await page.textContent("#start"))?.trim();
-  check(label === "Start the run", `the start button says "${label}" for a run`);
+  check(label === "Start a practice run", `the start button says "${label}" for a run`);
   await page.click("#start");
   await page.waitForFunction(() => window.__ds?.screen === "run", null, { timeout: TIMEOUT });
   await page.waitForSelector(".world-screen canvas", { timeout: TIMEOUT });
@@ -1449,6 +1449,31 @@ async function guild(page, origin) {
   await page.keyboard.press("Escape");
   check((await page.locator(".card-view").count()) === 0, "the card is not put away");
   step("out of the guild, with the card in hand");
+  // The story is there again on the next visit, and the door leads a newcomer in alone.
+  await page.goto(`${origin}/?quality=3`);
+  await expectSetup(page);
+  await page.click("#continue-story");
+  await until(page, () => window.__ds.town !== null, null, "the story does not go on", 2 * TIMEOUT);
+  await page.locator('[data-town="dungeon"]').dispatchEvent("click");
+  await until(page, () => window.__ds.run !== null, null, "the door did not open", 2 * TIMEOUT);
+  const { alone, waiting } = await page.evaluate(() => {
+    const { party, meeting } = window.__ds.run.state;
+    return { alone: party.length === 1, waiting: meeting?.people.length };
+  });
+  check(alone && waiting === 3, "a newcomer's first run is not the one for newcomers");
+  step("the first run begins, alone");
+  // Opened again in the middle of it, the page goes on with the story, still alone.
+  await page.reload();
+  await until(page, () => window.__ds?.town, null, "the story is gone after a reload", 2 * TIMEOUT);
+  check(
+    (await page.locator('[data-town="card"]').count()) === 1,
+    "the player's character is not in the city after a reload",
+  );
+  const party = await page.evaluate(
+    () => JSON.parse(localStorage.getItem("dungeonsurge.story.v1")).party.length,
+  );
+  check(party === 1, "somebody joined the story without having been met");
+  step("a reload leads back into the story");
 }
 
 /** Pass 11: with fingers, on a small screen: the folded party, and the stick in the city. */
