@@ -124,6 +124,7 @@ export function characterFigure(content: Content, build: CharacterBuild): Person
           parts: {
             who: parts.who,
             stance: "stance" in parts ? parts.stance : undefined,
+            gait: "gait" in parts ? parts.gait : undefined,
             hair: parts.hair,
             face: parts.face,
             ears: parts.ears,

@@ -5,7 +5,7 @@ import math
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-from mesh import smooth, unit
+from mesh import smooth, spline, unit
 
 
 class Surface:
@@ -224,6 +224,31 @@ def sewn(p, draw, high=1.5, thread=0.35):
     grey = np.asarray(p.rgb.convert("L"), np.float32)
     deep = np.clip((np.asarray(p.rgb.convert("L").filter(ImageFilter.GaussianBlur(9)), np.float32) - grey) / 40, 0, 1) * soft
     return p.emboss(lambda u, v: high * (soft - 0.8 * deep) + thread * soft * np.sin((u * p.w + v * p.h) * 2 * np.pi / 9))
+
+
+def creases(across, down, lines, high):
+    """
+    Folds with a shape of their own: how far cloth goes in at `across` (degrees) and `down` (a share of `high` metres).
+    A line is (points, deep, wide): the valley runs along the points and runs out at both ends, its two sides come up a little.
+    Draw the same lines with `creased`, and the ink lies in the fold.
+    """
+    out = np.zeros(np.broadcast(across, down).shape)
+    k = 0.150 * math.pi / 180  # metres in a degree of the breast
+    for points, deep, wide in lines:
+        way = spline([(a * k, v * high) for a, v in points], 24)
+        gap = np.hypot(across[..., None] * k - way[:, 0], down[..., None] * high - way[:, 1])
+        i = gap.argmin(-1)
+        d, run = np.take_along_axis(gap, i[..., None], -1)[..., 0] / wide, np.sin(math.pi * np.clip(i / 23, 0.0, 1.0)) ** 0.7
+        out = out + deep * run * (np.exp(-(d**2)) - 0.45 * np.exp(-(((d - 1.9) / 0.9) ** 2)))
+    return out
+
+
+def sewn(p, way, line, thread, beside, width=0.0022):
+    """A seam along `way`, with a row of short stitches `beside` it."""
+    p.line(way, width, line)
+    for (u, v), (u1, v1) in zip(way, way[1:]):
+        for a in (0.1, 0.6):
+            p.line([(u + beside + (u1 - u) * b, v + (v1 - v) * b) for b in (a, a + 0.25)], width * 7 / 11, thread)
 
 
 def creased(p, lines, width=6, deep=1.2, dark=0.70):

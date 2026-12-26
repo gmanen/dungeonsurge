@@ -33,6 +33,8 @@ export interface WardrobeView {
   readonly canvas: HTMLCanvasElement;
   show(spec: FigureSpec): void;
   shot: Shot;
+  /** For scripts: a camera of their own in place of the shot's. */
+  lens: Lens | null;
   act: Act;
   /** What the face shows, where the character has a face for it. */
   mood: Mood | null;
@@ -60,7 +62,12 @@ export const ACTS: readonly Act[] = [
 ];
 
 /** Where the camera looks, from how far, and how steeply. */
-const SHOTS: Record<Shot, { at: number; far: number; pitch: number }> = {
+interface Lens {
+  at: number;
+  far: number;
+  pitch: number;
+}
+const SHOTS: Record<Shot, Lens> = {
   face: { at: 1.72, far: 3.1, pitch: 0.06 },
   body: { at: 1.0, far: 9.2, pitch: 0.12 },
   game: { at: 0.8, far: 26, pitch: ELEVATION },
@@ -112,6 +119,7 @@ export function createWardrobeView(): WardrobeView {
   const view: WardrobeView = {
     canvas,
     shot: "body",
+    lens: null,
     act: "stand",
     mood: null,
     turn: 0.35,
@@ -171,7 +179,7 @@ export function createWardrobeView(): WardrobeView {
     const height = box?.clientHeight || 600;
     if (canvas.clientWidth !== width || canvas.clientHeight !== height)
       renderer.setSize(width, height);
-    const { at, far, pitch } = SHOTS[view.shot];
+    const { at, far, pitch } = view.lens ?? SHOTS[view.shot];
     camera.aspect = width / height;
     // A narrow window steps back, so that nobody is cut off at the sides.
     const back = far * Math.max(1, 0.62 / camera.aspect);

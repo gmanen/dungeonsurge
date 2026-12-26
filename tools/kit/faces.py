@@ -189,6 +189,24 @@ EYES["tender"] = {
     "ticks": [(0.10, (30, -22), 13), (0.26, (22, -30), 11)],
     "shut": ([(-250, -8), (-120, -66), (44, -80), (194, -52), (296, 8)], [6, 22, 34, 30, 4]),
 }
+# Eager: tall and round, the lid far above the pupil and the lower one pushed up a little by the smile. Raised soft brows.
+EYES["eager"] = {
+    "deep": True,
+    "neat": True,
+    "size": 0.0262,
+    "tall": 1.17,
+    "lid": [(-231, 29), (-185, 115), (-98, 166), (6, 180), (117, 160), (197, 103), (243, 29)],
+    "foot": [(236, -14), (222, -48), (166, -82), (55, -109), (-55, -109), (-160, -72), (-215, -24)],
+    "heavy": 66,
+    "iris": (-7, 24, 144, 170),
+    "second": "#f6bf3c",
+    "ramp": [(0, "#4e1f12"), (0.22, "#74300f"), (0.40, "#b85a12"), (0.55, "#e6951f"), (0.74, "#fbc842"), (1, "#ffe888")],
+    "fold": ([(-185, 194), (-80, 250), (37, 262), (160, 238), (234, 184)], [1, 7, 10, 7, 1]),
+    "brow": ([(-228, 392), (-98, 409), (74, 394), (264, 329)], [8, 26, 24, 3]),
+    "points": [(1.0, (70, 26), 34), (0.90, (72, 48), 32), (0.76, (54, 62), 24)],
+    "ticks": [(0.12, (26, -20), 12), (0.30, (16, -28), 10)],
+    "shut": ([(-256, -14), (-122, -62), (42, -74), (194, -48), (294, 4)], [6, 22, 32, 28, 4]),
+}
 # Tall, round and wide open under high thin brows. Amber that turns to yellow gold.
 EYES["curious"] = {
     "deep": True,
@@ -525,7 +543,7 @@ FACES = {
     "orwen": dict(x=0.0384, y=0.0945, eyes="ember", mouth="still", deep=dict(rise=8), nose="strong", brows=(6, 30, 10), smirk=0.0046, wide=1.6, blush=0.0),
     "elin": dict(x=0.0382, y=0.0935, eyes="sunny", mouth="soft", smile=0.0036, wide=1.25, deep=dict(rise=8), nose="drawn", brows=(6, 14, 14), blush=0.22),
     "isolde": dict(x=0.0378, y=0.0935, eyes="drowsy", mouth="still", deep=dict(), pleased=dict(mouth="soft", smile=0.0040, wide=1.25, deep=dict(lid=10, rise=60, pupil=1.12, glint=1.4)), surprised=dict(deep=dict(lid=-26, rise=-6, iris=0.90, pupil=0.86, brow=20)), nose="drawn", brows=(10, 14, 2), smirk=0.0004, wide=1.05, blush=0.05),
-    "quill": dict(x=0.0388, y=0.0925, eyes="curious", mouth="soft", smile=0.0034, wide=1.15, deep=dict(), effort=dict(brows=(172, -46, -58)), nose="drawn", brows=(26, 34, 26), blush=0.30, freckles=True),
+    "quill": dict(x=0.0412, y=0.0953, eyes="eager", mouth="eager", deep=dict(), effort=dict(deep=dict(lid=34, tilt=54, flat=56, rise=46, iris=0.95, pupil=0.74, glint=0.8), mouth="set", brows=(198, -108, -104)), pleased=dict(deep=dict(lid=2, tilt=-10, rise=66, pupil=1.15, glint=1.5), mouth="beam", brows=(-10, 40, 34), blush=0.55), nose="small", brows=(0, 6, 0), blush=0.42, flush=(0.0465, 0.0545, 0.015, 0.006), freckles="bridge"),
     "odo": dict(x=0.0384, y=0.0940, eyes="patient", mouth="calm", deep=dict(rise=16), smile=0.0022, wide=1.5, nose="strong", brows=(-14, 14, 18), blush=0.0, lines="worn"),
     "finch": dict(x=0.0386, y=0.0945, eyes="roguish", mouth="soft", deep=dict(rise=10), nose="strong", brows=(0, 26, 6), smile=0.0004, smirk=0.0034, wide=1.3, blush=0.08),
     "dorn": dict(x=0.0376, y=0.0942, eyes="weary", mouth="still", deep=dict(), pleased=dict(deep=dict(lid=12, tilt=-14, rise=100, pupil=1.1, glint=1.4)), nose="strong", brows=(24, 2, -4), smirk=0.0, wide=1.0, blush=0.0, lines="worn"),
@@ -543,7 +561,7 @@ FACES = {
 
 
 # How far the skin goes back between the lips, in metres: seen from the side, the outline opens there.
-OPENS = {"oh": 0.0085, "wince": 0.0080, "glad": 0.0060, "set": 0.0025, "snarl": 0.0040, "shout": 0.0085}
+OPENS = {"eager": 0.0045, "beam": 0.0075, "oh": 0.0085, "wince": 0.0080, "glad": 0.0060, "set": 0.0025, "snarl": 0.0040, "shout": 0.0085}
 # How somebody looks in a fight, where it is not the clenched teeth of `set`: pressed together, bared on one side, a shout.
 EFFORT = {
     "pressed": ("aldric", "ilse", "isolde", "maren", "orwen", "shade"),
@@ -578,6 +596,10 @@ def beheld(look):
 def deep(look):
     """Whether somebody's eyes are drawn in depth (`deep_eye`)."""
     return EYES.get(FACES[look].get("eyes"), {}).get("deep", False)
+
+
+# Freckles across the nose, in millimetres from the middle of the face: x, height over the chin, radius.
+BRIDGE = [(-8.6, 66.0, 1.4), (9.8, 67.1, 1.5), (-14.4, 61.2, 1.9), (15.5, 60.7, 1.8), (-20.1, 64.9, 1.5), (21.3, 65.5, 1.9), (-25.3, 58.6, 2.0), (26.5, 58.1, 1.7), (-32.2, 62.8, 1.6), (32.8, 61.8, 2.0), (-38.0, 56.0, 1.8), (39.7, 56.5, 1.6), (-45.5, 60.2, 1.5), (46.0, 60.7, 1.8), (-19.0, 54.4, 1.4), (32.2, 52.3, 1.4), (-31.1, 51.7, 1.5), (52.4, 55.4, 1.3)]
 
 
 class Canvas:
@@ -727,11 +749,22 @@ def iris(c, e, shape, ball, oval, at, r, pupil, m, close):
     second = np.array([int(e["second"][i : i + 2], 16) for i in (1, 3, 5)])
     tone = lambda f: tuple(int(v) for v in np.clip(second * f, 0, 255))
     c.lay(ball, (176, 176, 176), EYE)
-    # Two steps to the light at its foot, each a crescent that follows the ball.
-    crescent = lambda k, up: both(oval(0, 0, rx * k, ry * k), ImageChops.invert(oval(0, ry * up, rx * 1.02, ry)))
-    c.lay(both(ball, soft(crescent(1, 0.62), 1.5)), tone(0.92), strength=0.55)
-    c.lay(both(ball, soft(crescent(0.90, 0.36), 1.5)), tone(1.10), strength=0.85)
-    c.lay(both(ball, soft(ImageChops.subtract(ball, oval(0, -ry * 0.80, rx * 1.3, ry * 1.12)), 2)), (84, 84, 92), EYE, 0.92)
+    if "ramp" in e:
+        # One clear run of colour from the lid to the foot, as light falls through glass; only the rim takes the eyes' dye.
+        steps, colours = zip(*e["ramp"])
+        colours = np.array([[int(v[i : i + 2], 16) for i in (1, 3, 5)] for v in colours])
+        for v in np.arange(0, 1, 0.04):
+            low, high = iy + ry * (1 - 2 * v - 0.085), iy + ry * (1 - 2 * v)
+            tint = tuple(int(np.interp(v + 0.02, steps, colours[:, i])) for i in range(3))
+            c.lay(both(ball, shape([(ix - 2 * rx, low), (ix + 2 * rx, low), (ix + 2 * rx, high), (ix - 2 * rx, high)])), tint)
+        foot = [(ix + rx * p, iy + ry * q) for p, q in ((-0.95, -0.42), (-0.5, -0.54), (-0.25, -0.44), (0.05, -0.58), (0.35, -0.46), (0.6, -0.54), (0.95, -0.42), (1, -2), (-1, -2))]
+        c.lay(both(both(shape(foot), oval(0, 0, rx * 0.85, ry * 0.85)), ball), "#ffeb9c", strength=0.9)
+    else:
+        # Two steps to the light at its foot, each a crescent that follows the ball.
+        crescent = lambda k, up: both(oval(0, 0, rx * k, ry * k), ImageChops.invert(oval(0, ry * up, rx * 1.02, ry)))
+        c.lay(both(ball, soft(crescent(1, 0.62), 1.5)), tone(0.92), strength=0.55)
+        c.lay(both(ball, soft(crescent(0.90, 0.36), 1.5)), tone(1.10), strength=0.85)
+        c.lay(both(ball, soft(ImageChops.subtract(ball, oval(0, -ry * 0.80, rx * 1.3, ry * 1.12)), 2)), (84, 84, 92), EYE, 0.92)
     if close:
         # Short uneven strokes round the pupil, a step lighter or darker than what they lie on.
         for j, a in enumerate(np.radians([12, 38, 62, 118, 146, 172, 198, 224, 250, 278, 306, 336])):
@@ -776,7 +809,7 @@ def deep_eye(c, m, x, y, e, shut, brows, mood, squeeze, close=False):
         up, fall = up - 62, 46
     brow = [(a, b + up - fall * max(0, -a) / 265) for a, b in curve]
     c.lay(line(brow, widths), (66, 66, 66), HAIR)
-    if close:
+    if close and not e.get("neat"):
         for u, w in ((0.10, 9), (0.24, 8), (0.62, 8)):  # a few hairs leave its upper edge
             a, b = spline(brow, 40)[round(u * 39)]
             c.lay(line([(a - 14, b + 6), (a + 26, b + 24), (a + 66, b + 30)], [w, w * 0.7, 1]), (66, 66, 66), HAIR)
@@ -791,6 +824,11 @@ def deep_eye(c, m, x, y, e, shut, brows, mood, squeeze, close=False):
             for pts in ([(-190, -96), (-80, -84), (60, -84), (170, -72)], [(-262, -58), (-296, -24), (-304, 22)], [(318, 0), (352, 26), (372, 62)], [(320, -34), (362, -36), (396, -20)]):
                 c.lay(line(pts, [2, 11, 2]), (108, 108, 108), SKIN)
             ends = [((220, 0), (290, -10), (336, -36), 26), ((166, -20), (226, -48), (258, -84), 20)]
+            if e.get("neat"):
+                # As a comic draws it: two lines that meet at the nose, the upper one thick and steep.
+                way, widths = [(-236, -74), (-120, -50), (20, -20), (160, 24), (296, 82)], [10, 46, 58, 44, 6]
+                lash(line([(-206, -80), (-80, -98), (70, -112), (206, -116)], [8, 22, 16, 2]))
+                ends = [((196, 34), (276, 30), (330, 14), 22)]
         else:
             way, widths = e["shut"]
             c.lay(line([(-150, 30), (-40, 12), (90, 12), (210, 44)], [1, 9, 9, 1]), (132, 132, 132), SKIN, 0.8)
@@ -824,10 +862,10 @@ def deep_eye(c, m, x, y, e, shut, brows, mood, squeeze, close=False):
     # The lid throws one flat cool shadow on all of it.
     cast = both(white, soft(shape(np.vstack([edge + [0, 60], (edge - [0, 40 + 0.12 * lid])[::-1]])), 1.2))
     c.lay(both(cast, ImageChops.invert(ball)), "#b9adc6", strength=0.92)
-    c.lay(both(cast, ball), (44, 44, 54), EYE, 0.55)
+    c.lay(both(cast, ball), (44, 44, 54), EYE, 0.38 if "ramp" in e else 0.55)
     if gaze:
         gaze.cast = ImageChops.lighter(gaze.cast, cast)
-    if close:
+    if close and not e.get("neat"):
         c.lay(both(soft(shape(disc(e["lid"][0][0] + 20, 0, 22, 22)), 3), white), "#dd9a90", strength=0.75)
     # The lower lid: broken off under the middle, thickest outside.
     under = foot[:34]
@@ -871,9 +909,10 @@ def paint(look, shut=False, mood=None, close=False, apart=False):
         f[k] *= 1.12
     f["y"] -= 0.003
     # A breath of red on the cheeks.
+    at = f.get("flush", (0.050, 0.064, 0.013, 0.005))
     for m in (-1, 1):
-        blush = c.shape(disc(m * 0.050, 0.064, 0.013, 0.005)).filter(ImageFilter.GaussianBlur(34 * SOFT))
-        under = c.shape(disc(m * 0.050, 0.064, 0.026, 0.016))
+        blush = c.shape(disc(m * at[0], at[1], at[2], at[3])).filter(ImageFilter.GaussianBlur(34 * SOFT))
+        under = c.shape(disc(m * at[0], at[1], at[2] * 2, at[3] * 3.2))
         c.rgb.paste("#e0705c", (0, 0, *SIZE), under)
         c.mask.paste((0, 0, 0), (0, 0, *SIZE), under)
         c.lay(blush, "#e0705c", strength=f.get("blush", 0.2))
@@ -931,7 +970,10 @@ def paint(look, shut=False, mood=None, close=False, apart=False):
         b = [(-w * 0.92, by - f["y"] - slope * 0.55), (-w * 0.2, by - f["y"] + slope * 0.2 + 0.0008), (w * 0.62, by - f["y"] + slope * 0.62 + 0.0006), (w * 1.18, by - f["y"] + slope * 0.42 - 0.0016)]
         c.lay(c.shape(at(stroke(b, [thick * 0.7, thick, thick * 0.8, thick * 0.12]))), (112, 112, 112), (0, 255, 0))
     # The nose: a touch of shade under its tip, no more.
-    c.lay(c.shape([(-0.0010, 0.0632), (0.0036, 0.0608), (0.0002, 0.0592)]), (150, 150, 150), SKIN, 0.9)
+    if f.get("nose") == "small":
+        c.lay(c.shape(stroke([(0.0007, 0.0668), (0.0021, 0.0630), (0.0003, 0.0610)], [0.0002, 0.0014, 0.0003])), (104, 104, 104), SKIN, 0.9)
+    else:
+        c.lay(c.shape([(-0.0010, 0.0632), (0.0036, 0.0608), (0.0002, 0.0592)]), (150, 150, 150), SKIN, 0.9)
     if f.get("nose") == "drawn":
         # One pen stroke down the far side of the tip, and a wedge of shade beside it.
         c.lay(c.shape([(0.0012, 0.0760), (0.0050, 0.0640), (0.0030, 0.0606), (0.0002, 0.0600), (0.0016, 0.0650)]), (168, 168, 168), SKIN, 0.75)
@@ -966,7 +1008,11 @@ def paint(look, shut=False, mood=None, close=False, apart=False):
         for m in (-1, 1):
             c.lay(c.shape(stroke([(m * 0.0135, 0.0605), (m * 0.0205, 0.0530), (m * 0.0228, 0.0430), (m * 0.0215, 0.0365)], [0.0003, 0.0019, 0.0016, 0.0002])), (88, 88, 88), SKIN, 0.95)
             c.lay(c.shape(stroke([(m * 0.0046, 0.1010), (m * 0.0058, 0.1075), (m * 0.0050, 0.1130)], [0.0002, 0.0015, 0.0002])), (92, 92, 92), SKIN, 0.9)
-    if f.get("freckles"):
+    if f.get("freckles") == "bridge":
+        # Over the nose and high on the cheeks, as large as a lentil: smaller ones are gone on a phone.
+        for x, y, r in BRIDGE:
+            c.lay(c.shape(disc(x / 1000, y / 1000, r / 1000, r / 1000)), (108, 94, 86), SKIN, 0.92)
+    elif f.get("freckles"):
         rng = np.random.default_rng(5)
         for m in (-1, 1):
             for _ in range(11):
@@ -988,6 +1034,20 @@ def paint(look, shut=False, mood=None, close=False, apart=False):
         c.lay(c.shape(opened), "#a8444a")
         c.lay(ImageChops.multiply(c.shape(opened), c.shape(disc(0, 0.0333, 0.006, 0.0022))), "#e08a84")
         c.lay(c.shape(stroke([(-corner * 0.85, 0.0419), *m[1:3], (corner * 0.85, 0.0419)], [0.0004, 0.0013, 0.0013, 0.0004])), line, SKIN)
+    elif f["mouth"] in ("eager", "beam"):
+        # About to say something: the lips are apart, the corners up, no teeth. For "beam" it is wide open with joy.
+        wide, deep = (1.24, 1.38) if f["mouth"] == "beam" else (1, 1)
+        big = lambda pts: [(x * wide, 0.0412 + (y - 0.0412) * deep) for x, y in pts]
+        top = [(-0.0150, 0.0412), (-0.0075, 0.0396), (0.0, 0.0392), (0.0075, 0.0396), (0.0150, 0.0412)]
+        low = [(0.0092, 0.0335), (0.0, 0.0303), (-0.0092, 0.0335)]
+        top, low = big([(x, y if deep == 1 else 0.0412 + (y - 0.0412) * 0.75) for x, y in top]), big(low)
+        inside = c.shape(np.vstack([spline(top, 30), spline([top[-1], *low, top[0]], 30)]))
+        c.lay(inside, "#a54640")
+        c.lay(ImageChops.multiply(inside, c.shape(disc(0, 0.0306 if deep == 1 else low[1][1] + 0.0004, 0.0098 * wide, 0.0049 * (1 + deep) / 2))), "#f0a093")
+        c.lay(c.shape(stroke(top, [0.0003, 0.0010, 0.0008, 0.0010, 0.0003])), (84, 80, 80), SKIN)
+        c.lay(c.shape(stroke([top[-1], *low, top[0]], [0.0003, 0.0005, 0.0006, 0.0005, 0.0003])), (112, 104, 104), SKIN)
+        for m in (-1, 1):
+            c.lay(c.shape(stroke([(m * 0.0143 * wide, 0.0407), (m * (0.0143 * wide + 0.0023), 0.0431)], [0.0009, 0.0002])), (92, 88, 88), SKIN)
     elif f["mouth"] == "oh":
         # An upright round: the breath stops.
         big = lambda pts: [(x * 1.35, 0.0356 + (y - 0.0356) * 1.35) for x, y in pts]

@@ -251,12 +251,13 @@
     "about": "Mage. Now and then attempts a huge, slow spell, and needs time to finish it.",
     "appearance": {
       "hair": "spiky",
-      "hairColor": "#a05c36",
+      "hairColor": "#ae6844",
       "skin": "#f4cca8",
-      "eyes": "#d08a20",
+      "eyes": "#da7c1e",
       "parts": {
         "who": "quill",
         "stance": "shy",
+        "gait": { "lean": 1, "shoulders": 1, "bounce": 1, "trail": 1 },
         "hair": "bob",
         "face": "bright",
         "ears": "round",
