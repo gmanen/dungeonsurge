@@ -60,6 +60,11 @@ export interface Offer {
   /** Before it, where there is room to walk. */
   approach: Spot;
   facing: Spot;
+  faces: "it" | "away";
+  /** What it is done at, what the player is asked there, and what they read or notice. */
+  thing: Place;
+  label: string;
+  lines: readonly string[];
   interests: readonly string[];
   habits: readonly string[];
 }
@@ -73,8 +78,13 @@ export function offersOf(town: Town, built: ReadonlySet<string>, idles: readonly
     ...town.stalls,
     ...[...town.props, ...town.background].map((p) => ({ id: p.model, at: p.at, turn: p.turn })),
   ];
-  return things.flatMap(({ id, at: [x, y], turn }) =>
-    (town.things[id]?.offers ?? []).flatMap((offer): Offer[] => {
+  return things.flatMap((thing) => {
+    const {
+      id,
+      at: [x, y],
+      turn,
+    } = thing;
+    return (town.things[id]?.offers ?? []).flatMap((offer): Offer[] => {
       const idle = idles.find((d) => d.id === offer.idle);
       if (!idle) return [];
       const a = (turn * Math.PI) / 180;
@@ -92,12 +102,16 @@ export function offersOf(town: Town, built: ReadonlySet<string>, idles: readonly
           at: spot,
           approach,
           facing: offer.faces === "away" ? front : [-front[0], -front[1]],
+          faces: offer.faces,
+          thing,
+          label: idle.offered ?? idle.name,
+          lines: town.things[id]?.lines ?? [],
           interests: offer.interests ?? [],
           habits: offer.habits ?? [],
         },
       ];
-    }),
-  );
+    });
+  });
 }
 
 /** What somebody is after, once they do not simply come along. */
@@ -148,7 +162,8 @@ export interface Words {
 }
 
 interface Greeting {
-  mate: number;
+  /** Which of the companions, or the first. */
+  mate: number | "first";
   who: string;
   since: number;
   waves: boolean;
@@ -169,6 +184,9 @@ export class Company {
   /** Seconds since the first last walked, or since it set out (negative). */
   private rests = 0;
   private greeting: Greeting | null = null;
+  /** What the first is about to use: nobody else takes it. */
+  private claimed: Spot | null = null;
+  private first: Walker | null = null;
   private quietUntil = 2;
   private readonly greeted = new Map<string, number>();
 
@@ -226,7 +244,7 @@ export class Company {
   /** What the one who is being greeted does. */
   get answer(): Answer | null {
     const g = this.greeting;
-    const mate = g && this.mates[g.mate];
+    const mate = g && this.whoGreets(g);
     const t = g ? this.time - g.since : 0;
     if (!mate || t < ANSWERS.looks || t > ANSWERS.ends) return null;
     const who = this.greeted_;
@@ -245,13 +263,50 @@ export class Company {
     const g = this.greeting;
     if (!g?.talk) return null;
     const t = this.time - g.since;
-    if (t < ANSWERS.says) return { by: g.mate + 1, text: g.talk.say };
+    if (t < ANSWERS.says) return { by: g.mate === "first" ? 0 : g.mate + 1, text: g.talk.say };
     return t < ANSWERS.ends ? { by: g.who, text: g.talk.reply } : null;
+  }
+
+  private whoGreets = ({ mate }: Greeting): Walker | null =>
+    mate === "first" ? this.first : (this.mates[mate] ?? null);
+
+  /** Whether one of them does something right here, or is on the way to it. */
+  busyAt(at: Spot): boolean {
+    return this.mates.some(({ plan }) => plan?.kind === "offer" && far(plan.offer.at, at) < 0.5);
+  }
+
+  /** The first is going to use what is offered here: whoever is at it makes room. Null: no longer. */
+  claim(at: Spot | null): void {
+    this.claimed = at;
+    if (!at) return;
+    for (const mate of this.mates) {
+      const heads = mate.plan?.kind === "offer" ? mate.plan.offer.at : mate.plan?.at;
+      if (!heads || far(heads, at) >= 1) continue;
+      this.drop(mate);
+      mate.next = this.time + 0.4 + this.rng.next();
+    }
+  }
+
+  /** The first greets somebody, and is always answered. Returns whether they wave; else they nod. */
+  greet(who: Passer): boolean {
+    for (const mate of this.mates) if (mate.plan?.kind === "greet") this.drop(mate);
+    const waves = this.rng.chance(0.5);
+    const talk = this.rng.pick(this.town.greetings);
+    this.greeting = { mate: "first", who: who.id, since: this.time, waves, talk };
+    this.greeted_ = who.at;
+    this.greeted.set(who.id, this.time + GREET.again);
+    return waves;
+  }
+  /** Whether the first still greets them. */
+  greets = (who: string): boolean => this.greeting?.mate === "first" && this.greeting.who === who;
+  partFrom(who: string): void {
+    if (this.greets(who)) this.greeting = null;
   }
 
   /** Everybody `seconds` later. `town`: with its people in it, as things in the way. */
   step(town: Town, first: Walker, walks: boolean, folk: readonly Passer[], seconds: number): void {
     this.time += seconds;
+    this.first = first;
     this.rests = walks ? Math.min(0, this.rests) - seconds : Math.max(0, this.rests) + seconds;
     this.attend(folk);
     const placed: Spot[] = [first.at];
@@ -270,8 +325,8 @@ export class Company {
     if (!g) return;
     const who = folk.find((f) => f.id === g.who);
     this.greeted_ = who?.at ?? null;
-    const plan = this.mates[g.mate]?.plan;
-    if (who && plan?.kind === "greet" && this.time - g.since < ANSWERS.ends) return;
+    const goesOn = g.mate === "first" || this.mates[g.mate]?.plan?.kind === "greet";
+    if (who && goesOn && this.time - g.since < ANSWERS.ends) return;
     this.greeting = null;
     this.quietUntil = this.time + GREET.quiet * (1 + this.rng.next());
   }
@@ -301,6 +356,7 @@ export class Company {
   private free(at: Spot, i: number, room: number, first: Spot): boolean {
     return (
       far(at, first) >= Math.min(room, 1.6) &&
+      (!this.claimed || far(at, this.claimed) >= 1) &&
       this.mates.every((other, j) => {
         if (j === i) return true;
         const { plan } = other;
@@ -398,7 +454,7 @@ export class Company {
   }
 
   /** Where one stops to greet somebody: before them, not at their back. */
-  private before({ at, facing }: Passer, from: Spot): Spot | null {
+  before({ at, facing }: Passer, from: Spot): Spot | null {
     const [x, y] = unit([from[0] - at[0], from[1] - at[1]]);
     const seen = x * facing[0] + y * facing[1] > 0.2;
     const [u, v] = seen ? [x, y] : unit([facing[0] + x * 0.6, facing[1] + y * 0.6]);
@@ -447,6 +503,12 @@ export class Company {
     if (plan.kind === "offer" && far(mate.at, plan.offer.at) > 0.04) {
       mate.out ??= plan.offer.approach;
       return plan.offer.at;
+    }
+    // The first was quicker.
+    if (plan.kind === "greet" && this.greeting) {
+      this.drop(mate);
+      mate.next = time + 1;
+      return null;
     }
     mate.since = time;
     if (plan.kind === "offer") {
