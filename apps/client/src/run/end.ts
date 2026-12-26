@@ -1,11 +1,21 @@
 /**
- * The end of a run (M2): how it ended, what was banked, what each member
- * gained, and what next. Reads `runSummary`; holds no rules.
+ * The end of a run (M2): the party by the fire again, how it ended, what was
+ * banked or lost, what each member gained, and what next. Reads `runSummary`
+ * and the pack; holds no rules.
  */
-import type { Content } from "@dungeonsurge/content";
-import type { RunSummary } from "@dungeonsurge/core";
+import {
+  indexContent,
+  type CharacterBuild,
+  type Content,
+  type ItemInstance,
+} from "@dungeonsurge/content";
+import type { RunState, RunSummary } from "@dungeonsurge/core";
 import { h, replace } from "../dom.ts";
+import type { FightRenderer } from "../fight/renderer.ts";
+import { lightHearth } from "../setup/hearth.ts";
 import { count } from "../text.ts";
+import { itemFace } from "../things.ts";
+import { injuryText } from "./status.ts";
 import {
   clockText,
   itemLabel,
@@ -19,7 +29,14 @@ export interface RunEndOptions {
   content: Content;
   root: HTMLElement;
   summary: RunSummary;
+  /** The territory's id. */
   territory: string;
+  /** The members as the run left them, in party order. */
+  party: readonly CharacterBuild[];
+  /** What the pack held when the run ended: banked, or lost with it. */
+  pack: RunState["pack"];
+  /** The page's 3D scene, for the picture of the party. The screen works without it. */
+  scene(): Promise<FightRenderer>;
   /** Another run with the same party and a new seed. */
   onNewRun(): void;
   /** Saves the members' builds as they are now into the library and loads them into the setup. */
@@ -48,11 +65,18 @@ export function runEndTitle(summary: RunSummary): { title: string; sentence: str
   return { title: "Run in progress", sentence: "The run has not ended yet." };
 }
 
+/** What was found, the rarest first; things of one rarity stay in the order they were found. */
+export function bestFirst(content: Content, items: readonly ItemInstance[]): ItemInstance[] {
+  const { rarities } = indexContent(content);
+  const affixes = (item: ItemInstance): number => rarities.get(item.rarity)?.affixCount ?? 0;
+  return items.toSorted((a, b) => affixes(b) - affixes(a));
+}
+
 const SVG = "http://www.w3.org/2000/svg";
 
 /**
- * The run's shape on the global dungeon map (D14): its main path's legs as a
- * small polyline from the entrance (a dot) to where it ended (a ring).
+ * The run's shape on the global dungeon map (D14): its main path's legs from
+ * the entrance (a dot) to the boss (a ring), with a bead for each room.
  */
 export function legsDrawing(summary: RunSummary): SVGSVGElement {
   const points = legsPolyline(summary.legs);
@@ -60,169 +84,191 @@ export function legsDrawing(summary: RunSummary): SVGSVGElement {
   const ys = points.map((p) => p.y);
   const minX = Math.min(...xs);
   const minY = Math.min(...ys);
-  const span = Math.max(1, Math.max(...xs) - minX, Math.max(...ys) - minY);
-  const box = 120;
-  const pad = 12;
-  const k = (box - pad * 2) / span;
+  const wide = Math.max(...xs) - minX;
+  const high = Math.max(...ys) - minY;
+  /** A room is this many units from the next one. */
+  const room = 20;
+  const pad = 10;
   const at = (p: { x: number; y: number }) => ({
-    x: pad + (p.x - minX) * k,
-    y: pad + (p.y - minY) * k,
+    x: pad + (p.x - minX) * room,
+    y: pad + (p.y - minY) * room,
   });
+  const make = (tag: string, attributes: Record<string, string | number>): SVGElement => {
+    const element = document.createElementNS(SVG, tag);
+    for (const [name, value] of Object.entries(attributes))
+      element.setAttribute(name, String(value));
+    return element;
+  };
+  const dot = (p: { x: number; y: number }, r: number, name: string): SVGElement =>
+    make("circle", { cx: at(p).x, cy: at(p).y, r, class: name });
+
   const svg = document.createElementNS(SVG, "svg");
   svg.setAttribute("class", "run-legs");
-  svg.setAttribute("width", String(box));
-  svg.setAttribute("height", String(box));
-  svg.setAttribute("viewBox", `0 0 ${box} ${box}`);
+  svg.setAttribute("viewBox", `0 0 ${wide * room + pad * 2} ${high * room + pad * 2}`);
   svg.setAttribute("role", "img");
   svg.setAttribute("aria-label", `The run's shape: ${legsText(summary.legs)}`);
-  const line = document.createElementNS(SVG, "polyline");
-  line.setAttribute("points", points.map((p) => `${at(p).x},${at(p).y}`).join(" "));
-  line.setAttribute("class", "run-legs-line");
-  svg.append(line);
-  const first = at(points[0] ?? { x: 0, y: 0 });
-  const last = at(points[points.length - 1] ?? { x: 0, y: 0 });
-  const start = document.createElementNS(SVG, "circle");
-  start.setAttribute("cx", String(first.x));
-  start.setAttribute("cy", String(first.y));
-  start.setAttribute("r", "4");
-  start.setAttribute("class", "run-legs-start");
-  const end = document.createElementNS(SVG, "circle");
-  end.setAttribute("cx", String(last.x));
-  end.setAttribute("cy", String(last.y));
-  end.setAttribute("r", "5");
-  end.setAttribute("class", "run-legs-end");
-  svg.append(start, end);
+  svg.append(
+    make("polyline", {
+      points: points.map((p) => `${at(p).x},${at(p).y}`).join(" "),
+      class: "run-legs-line",
+    }),
+  );
+  points.slice(1).forEach((to, i) => {
+    const from = points[i]!;
+    const rooms = Math.abs(to.x - from.x) + Math.abs(to.y - from.y);
+    for (let n = 1; n <= rooms; n++) {
+      const share = n / rooms;
+      const bead = { x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share };
+      svg.append(dot(bead, 3.2, "run-legs-room"));
+    }
+  });
+  svg.append(dot(points[0]!, 5, "run-legs-start"), dot(points.at(-1)!, 6, "run-legs-end"));
   return svg;
 }
 
 export function openRunEndScreen(options: RunEndOptions): { close(): void } {
-  const { content, summary } = options;
+  const { content, summary, pack } = options;
   const { title, sentence } = runEndTitle(summary);
-  const materials = materialLines(content, summary.materials);
-  const newRun = h(
-    "button",
-    {
-      class: "primary",
-      attrs: { type: "button", "data-run-end": "new" },
-      title: "The same party as it started this run, in a new dungeon (a new seed)",
-      on: { click: options.onNewRun },
-    },
+  const territory = indexContent(content).territories.get(options.territory);
+  const materials = materialLines(content, pack.materials);
+  const items = bestFirst(content, pack.items);
+  const nothing = items.length + materials.length + pack.surveys === 0;
+
+  const button = (name: string, text: string, about: string, click: () => void) =>
+    h(
+      "button",
+      {
+        class: name === "new" ? "primary" : "",
+        title: about,
+        attrs: { type: "button", "data-run-end": name },
+        on: { click },
+      },
+      text,
+    );
+  const newRun = button(
+    "new",
     "New run",
+    "The same party as it started this run, in a new dungeon (a new seed)",
+    options.onNewRun,
+  );
+
+  const faces = summary.party.map(() =>
+    h("span", { class: "card-face", attrs: { "aria-hidden": "true" } }),
+  );
+  const party = summary.party.map((member, i) =>
+    h(
+      "li",
+      { attrs: { "data-member": i } },
+      faces[i],
+      h(
+        "div",
+        null,
+        h("b", { class: "run-end-name" }, member.name),
+        h("p", null, h("b", null, `+${member.xp} XP`), ` · level ${member.level}`),
+        member.levelsGained > 0 &&
+          h("p", { class: "level-up" }, `Up ${count(member.levelsGained, "level")}!`),
+      ),
+      member.injuries.map((injury) => h("p", { class: "injury" }, injuryText(injury))),
+    ),
+  );
+
+  const find = (item: ItemInstance): HTMLElement => {
+    const label = itemLabel(content, item);
+    return h(
+      "li",
+      { title: label.details.join("\n") },
+      itemFace(content, item),
+      h(
+        "div",
+        null,
+        h("b", { class: "item-name", style: { color: label.color } }, label.name),
+        h("p", { class: "muted" }, label.rarity),
+        label.affixes.length > 0 && h("p", { class: "affix-name" }, label.affixes.join(", ")),
+      ),
+    );
+  };
+
+  const hearthView = h("div", { class: "hearth-view", attrs: { "aria-hidden": "true" } });
+  const head = h(
+    "header",
+    { class: "run-end-head" },
+    h("h2", null, title),
+    h("p", { class: "end-sentence" }, sentence),
+  );
+  // On an upright phone the buttons stay at the bottom of the screen, and this is empty.
+  const next = h(
+    "div",
+    { class: "run-end-next" },
+    h(
+      "div",
+      { class: "end-buttons" },
+      newRun,
+      button(
+        "keep",
+        "Keep this party",
+        "Save the party as it is now (new gear, levels gained) as your own builds, and use it for the next run. Spend the new job points in Edit build.",
+        options.onKeepParty,
+      ),
+      button("back", "Back to setup", "", options.onBack),
+    ),
   );
   const element = h(
     "div",
-    { class: "play run-end-screen" },
+    { class: `play run-end-screen run-end outcome-${summary.outcome ?? "none"}` },
+    h("div", { class: "run-end-hearth" }, hearthView, head, next),
     h(
       "div",
-      { class: `end-card run-end outcome-${summary.outcome ?? "none"}` },
-      h("h2", null, title),
-      h("p", { class: "end-sentence" }, sentence),
-      h(
-        "p",
-        { class: "muted" },
-        `${options.territory} · dungeon time ${clockText(summary.minutes)} · ${summary.roomsVisited} of ${count(summary.roomsTotal, "room")} visited`,
-      ),
+      { class: "run-end-account" },
+      h("section", null, h("h3", null, "The party"), h("ul", { class: "run-end-party" }, party)),
       h(
         "section",
-        { class: "run-end-part run-end-shape", attrs: { "data-run-legs": "" } },
-        h("h3", null, "The way the run went"),
-        legsDrawing(summary),
-        h("p", null, legsText(summary.legs)),
-      ),
-      h(
-        "section",
-        { class: "run-end-part" },
-        h("h3", null, summary.outcome === "extracted" ? "Banked" : "Lost with the pack"),
-        summary.items.length > 0
-          ? h(
-              "ul",
-              { class: "pack-items" },
-              summary.items.map((item) => {
-                const label = itemLabel(content, item);
-                return h(
-                  "li",
-                  { title: label.details.join("\n") },
-                  h("span", { class: "item-name", style: { color: label.color } }, label.name),
-                  h("span", { class: "muted small" }, ` ${label.rarity}`),
-                  label.affixes.length > 0 &&
-                    h("span", { class: "affix-name small" }, ` · ${label.affixes.join(", ")}`),
-                );
-              }),
-            )
-          : h("p", { class: "muted" }, "No gear."),
-        h(
-          "p",
-          null,
-          h("b", null, "Materials: "),
-          materials.length > 0 ? materials.map((m) => `${m.count} ${m.name}`).join(", ") : "none",
-        ),
-        h(
-          "p",
-          null,
-          h("b", null, "Survey data: "),
-          summary.surveys > 0 ? surveysText(summary.surveys) : "none",
-        ),
-      ),
-      h(
-        "section",
-        { class: "run-end-part" },
-        h("h3", null, "The party"),
-        h(
-          "ul",
-          { class: "run-end-party" },
-          summary.party.map((member, i) =>
-            h(
-              "li",
-              { attrs: { "data-member": i } },
-              h("b", null, member.name),
-              ` · ${member.xp} XP`,
-              member.levelsGained > 0
-                ? h(
-                    "span",
-                    { class: "level-up" },
-                    ` · up ${count(member.levelsGained, "level")}, now level ${member.level}`,
-                  )
-                : ` · level ${member.level}`,
-              member.injuries.map((injury) =>
-                h(
-                  "div",
-                  { class: "injury small" },
-                  `Injured for ${count(injury.runs, "run")}: ${injury.cause}`,
-                ),
-              ),
-            ),
+        { class: "run-end-loot" },
+        h("h3", null, summary.outcome === "extracted" ? "Brought home" : "Lost with the pack"),
+        items.length > 0 && h("ul", { class: "run-end-items" }, items.map(find)),
+        materials.length > 0 &&
+          h(
+            "ul",
+            { class: "pack-materials" },
+            materials.map((m) => h("li", null, h("b", null, m.count), ` ${m.name}`)),
           ),
-        ),
+        pack.surveys > 0 && h("p", null, `Survey data: ${surveysText(pack.surveys)}`),
+        nothing && h("p", { class: "muted" }, "The pack was empty."),
       ),
       h(
-        "div",
-        { class: "end-buttons" },
-        newRun,
+        "section",
+        { class: "run-end-way", attrs: { "data-run-legs": "" } },
+        h("h3", null, "The way to the boss"),
+        legsDrawing(summary),
         h(
-          "button",
-          {
-            attrs: { type: "button", "data-run-end": "keep" },
-            title:
-              "Save the party as it is now (new gear, levels gained) as your own builds, and use it for the next run. Spend the new job points in Edit build.",
-            on: { click: options.onKeepParty },
-          },
-          "Keep this party",
-        ),
-        h(
-          "button",
-          {
-            attrs: { type: "button", "data-run-end": "back" },
-            on: { click: options.onBack },
-          },
-          "Back to setup",
+          "div",
+          null,
+          h("p", null, legsText(summary.legs)),
+          h(
+            "p",
+            { class: "muted" },
+            `${territory?.name ?? options.territory} · dungeon time ${clockText(summary.minutes)} · ${summary.roomsVisited} of ${count(summary.roomsTotal, "room")} visited`,
+          ),
         ),
       ),
     ),
   );
+  const hearth = lightHearth({
+    content,
+    territory: options.territory,
+    scene: options.scene,
+    host: hearthView,
+    covered: () => ({ top: head.offsetHeight, bottom: next.offsetHeight }),
+    ...(summary.outcome === "wiped" && {
+      beaten: summary.party.map((member) => member.injuries.length > 0),
+    }),
+    onFace: (i, face) => faces[i]?.replaceChildren(...(face ? [face] : [])),
+  });
   replace(options.root, element);
-  newRun.focus();
+  hearth.show(options.party);
+  newRun.focus({ preventScroll: true });
   return {
     close() {
+      hearth.close();
       element.remove();
     },
   };
