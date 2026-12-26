@@ -392,6 +392,17 @@
   opacity: 1;
 }
 
+.world-banner.is-great {
+  padding-inline: calc(44 * var(--u));
+  font-size: calc(50 * var(--u));
+}
+
+.world-banner small {
+  display: block;
+  color: #7a3f1c;
+  font-size: 0.5em;
+}
+
 .world-bottom {
   position: absolute;
   bottom: calc(18 * var(--u));
@@ -458,6 +469,139 @@
 .run-notice:empty,
 .fight-notice:empty {
   display: none;
+}
+
+/* The party rests: night falls round it, and its health comes back. */
+.run-rest {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: radial-gradient(
+    ellipse 60% 48% at center,
+    transparent 20%,
+    rgb(10 7 9 / 72%) 75%,
+    rgb(10 7 9 / 92%)
+  );
+  opacity: 0;
+  transition: opacity 0.7s;
+  pointer-events: none;
+}
+
+.run-rest p {
+  position: absolute;
+  top: 13%;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  margin: 0;
+  color: #f1e6cf;
+  font: 600 calc(34 * var(--u)) / 1.1 var(--display);
+  text-align: center;
+  text-shadow:
+    0 2px 3px #000,
+    0 0 18px #000;
+  transform: translateX(-50%);
+}
+
+.is-resting .run-rest {
+  opacity: 1;
+}
+
+.is-resting .card-hp i {
+  transition: width 2.2s 0.5s;
+}
+
+/* What was found rises over the place where it lay. */
+.run-finds {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 4;
+  display: grid;
+  justify-items: start;
+  gap: calc(6 * var(--u));
+  pointer-events: none;
+}
+
+.is-fighting .run-finds {
+  display: none;
+}
+
+.run-find {
+  display: flex;
+  align-items: center;
+  gap: calc(10 * var(--u));
+  padding-right: calc(16 * var(--u));
+  background: linear-gradient(90deg, rgba(14, 9, 7, 0.8) 70%, transparent);
+  font: 600 calc(23 * var(--u)) / 1.1 var(--display);
+  text-shadow:
+    0 1px 2px #000,
+    0 0 6px #000;
+  white-space: nowrap;
+  animation: find-rises 3s both;
+  animation-delay: var(--after);
+}
+
+.run-find > span:only-child {
+  padding: calc(4 * var(--u)) calc(12 * var(--u));
+  font-size: calc(18 * var(--u));
+}
+
+.run-find .slot-face {
+  flex: none;
+  width: calc(58 * var(--u));
+  height: calc(58 * var(--u));
+  margin: 0;
+}
+
+/* A find with an affix shines once as it comes up. */
+.run-find.is-fine .slot-face {
+  animation: find-shines 1.1s both;
+  animation-delay: var(--after);
+}
+
+@keyframes find-rises {
+  0% {
+    opacity: 0;
+    transform: translateY(calc(70 * var(--u))) scale(0.5);
+  }
+
+  9% {
+    opacity: 1;
+    transform: translateY(calc(-6 * var(--u))) scale(1.06);
+  }
+
+  13%,
+  84% {
+    opacity: 1;
+    transform: none;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(calc(-22 * var(--u)));
+  }
+}
+
+@keyframes find-shines {
+  0% {
+    filter: brightness(3) drop-shadow(0 0 0 var(--rarity));
+  }
+
+  40% {
+    filter: brightness(1.5) drop-shadow(0 0 calc(16 * var(--u)) var(--rarity));
+  }
+
+  100% {
+    filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .run-find,
+  .run-find.is-fine .slot-face {
+    animation: none;
+  }
 }
 
 .run-log {
@@ -628,6 +772,7 @@
 
 /* The rarity as a stroke of colour under the thing; the common has none. */
 .things .slot-face::after,
+.run-find .slot-face::after,
 .run-end-items .slot-face::after {
   position: absolute;
   right: 18%;
@@ -961,6 +1106,14 @@
   border-top: 1px solid var(--line);
 }
 
+/* On a phone the run's other buttons wait here. */
+.pause-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(10 * var(--u));
+  margin-top: calc(12 * var(--u));
+}
+
 /* --- the way a run went ----------------------------------------------------------- */
 
 /* --- the end of a run -------------------------------------------------------------- */
@@ -1180,14 +1333,19 @@ body:has(.run-end-screen) {
     max-width: 170px;
   }
 
+  /* Between the panels and the head of whoever walks in the middle. */
   .room-title {
-    top: 34%;
+    top: 168px;
     width: calc(100% - 24px);
     font-size: 38px;
   }
 
+  .run-rest p {
+    top: 184px;
+  }
+
   .world-banner {
-    top: 34%;
+    top: 168px;
     box-sizing: border-box;
     width: max-content;
     max-width: calc(100% - 16px);

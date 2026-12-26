@@ -48,21 +48,16 @@ import {
   type Camera,
 } from "./camera.ts";
 import { clickRefusal, exploreInput } from "./explore.ts";
-import { spottedText } from "./log.ts";
+import { capital, roomName, spottedText, the } from "./log.ts";
+import { createFinds } from "./finds.ts";
 import { createMinimap } from "./minimap.ts";
 import { createRunPanels } from "./panels.ts";
 import type { RunSession } from "./session.ts";
 import { hiddenUnits, inRoom, packLocked, propOffers, whereText } from "./status.ts";
-import { clockText, escapeHint } from "./text.ts";
+import { createTalk } from "./talk.ts";
+import { clockText, escapeHint, restText } from "./text.ts";
 import { memberKey } from "./keys.ts";
-import {
-  createWorldView,
-  figureKeys,
-  figureTurns,
-  groupTurns,
-  memberPoint,
-  type WorldBubble,
-} from "./world.ts";
+import { createWorldView, figureKeys, figureTurns, groupTurns, memberPoint } from "./world.ts";
 
 export interface WorldScreenOptions {
   content: Content;
@@ -92,16 +87,28 @@ export interface WorldScreen {
   close(): void;
 }
 
-/** How long an ambient line stays over a companion. */
-const BUBBLE_MS = 4000;
-/** The other companion answers after this long. */
-const REPLY_DELAY_MS = 1400;
 /** How long a banner ("Spotted by the Goblin den!") stays. */
 const BANNER_MS = 2800;
 const NOTICE_MS = 3200;
 /** How long the name of a room stays, and the last line of the log. */
 const ROOM_SECONDS = 3;
 const LINE_MS = 4000;
+/** After the last fight of a run the world stands and time runs slowly for so long, then the party cheers. */
+const TRIUMPH = 1.3;
+const SLOW = 0.35;
+/** The party sits down for so long when it rests, unless the player walks on. */
+const RESTING = 3.6;
+/** Not said under the room as well: a room has its title, a fight its banner, a find its drawing. */
+const SHOWN_OTHERWISE: ReadonlySet<RunEvent["type"]> = new Set([
+  "roomEntered",
+  "fightStarted",
+  "ambient",
+  "propUsed",
+  "lootFound",
+  "xpGained",
+  "rested",
+  "healed",
+]);
 /** The walking keys stay on screen until the party has walked this many seconds. */
 const LEARNING = 6;
 /** A page that was away does not have to catch up. */
@@ -133,7 +140,9 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   let give = { x: 0, y: 0 };
   let view: FightView | null = null;
   let ended = false;
-  let bubbles: Array<{ member: number; text: string; from: number; until: number }> = [];
+  const talk = createTalk();
+  /** Until when the banner stays (`performance.now`). */
+  let bannerUntil = 0;
   let notice: { text: string; until: number } | null = null;
   let panelsDirty = true;
   let walkKeys = ANY_WALK_KEYS;
@@ -146,6 +155,11 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   let room = "";
   /** Seconds its name still stays. */
   let roomLeft = 0;
+  /** Seconds the last blow of the run still has to itself. */
+  let triumph = 0;
+  /** Seconds the party still sits, and what it sits around (world pixels). */
+  let restLeft = 0;
+  let restAt: Point | null = null;
   let line: { text: string; until: number } | null = null;
 
   // --- elements -------------------------------------------------------------------
@@ -195,6 +209,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       title: "What happened in this run",
       on: {
         click: () => {
+          if (paused) setPaused(false);
           logPanel.hidden = !logPanel.hidden;
           logButton.setAttribute("aria-expanded", String(!logPanel.hidden));
           logList.scrollTop = logList.scrollHeight;
@@ -247,6 +262,9 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       ),
     ),
   );
+  const finds = createFinds(content);
+  const restWords = h("p", null);
+  const restVeil = h("div", { class: "run-rest", attrs: { "aria-hidden": "true" } }, restWords);
   const roomTitle = h("div", { class: "room-title", attrs: { "aria-hidden": "true" } });
 
   const banner = h("div", { class: "world-banner", attrs: { "data-run-banner": "" } });
@@ -276,6 +294,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
         },
         "Abandon run",
       ),
+      byTouch() && h("div", { class: "pause-ways" }, logButton, leaveButton),
     ),
   });
   const feedback = createFeedbackMode({
@@ -324,6 +343,8 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     "div",
     { class: "play world-screen" },
     host,
+    restVeil,
+    finds.element,
     fightLayer,
     stick?.element,
     h("div", { class: "world-left" }, party, thingsButton),
@@ -332,7 +353,15 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       { class: "world-right" },
       minimap.element,
       h("div", { class: "run-place" }, where, clockLine),
-      h("div", { class: "world-buttons" }, logButton, feedback.button, pauseButton, leaveButton),
+      // On a phone the scene needs the room: what is seldom used waits behind the pause.
+      h(
+        "div",
+        { class: "world-buttons" },
+        !byTouch() && logButton,
+        feedback.button,
+        pauseButton,
+        !byTouch() && leaveButton,
+      ),
       logPanel,
     ),
     roomTitle,
@@ -400,20 +429,30 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     thingsButton.blur();
   }
 
-  function showBanner(text: string): void {
-    banner.textContent = text;
+  /** `under`: a second line, for what deserves more than a word. */
+  function showBanner(text: string, under = ""): void {
+    replace(banner, text, under && h("small", null, under));
+    const shown = banner.firstChild;
+    banner.classList.toggle("is-great", under !== "");
     banner.classList.remove("is-on");
     void banner.offsetWidth;
     banner.classList.add("is-on");
+    const stays = BANNER_MS * (under ? 1.5 : 1);
+    bannerUntil = performance.now() + stays;
     window.setTimeout(() => {
-      if (banner.textContent === text) banner.classList.remove("is-on");
-    }, BANNER_MS);
+      if (banner.firstChild === shown) banner.classList.remove("is-on");
+    }, stays);
   }
 
   // --- the fight in place -------------------------------------------------------------
 
   function beginFight(): void {
     browse(false);
+    finds.clear();
+    talk.hush();
+    restLeft = 0;
+    line = null;
+    notice = null;
     fights++;
     const inFight = Object.entries(session.state.fight?.units ?? {});
     const fight = startFight(content, runFight(session), auto);
@@ -460,6 +499,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   function onEvents(batch: readonly RunEvent[]): void {
     // A fight changes the run fifty times a second: the panels follow what it says.
     if (batch.some((e) => e.type !== "fight") || !session.state.fight) panelsDirty = true;
+    let used: Hex | null = null;
     for (const event of batch) {
       switch (event.type) {
         case "fightStarted":
@@ -473,19 +513,40 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
           mixer.stop();
           showBanner("You got away.");
           break;
+        case "propUsed":
+          used = session.state.map.props.find((p) => p.id === event.prop)?.hex ?? null;
+          break;
+        case "lootFound": {
+          const leader = toPixels(session.state.party[0]?.pos ?? { x: 0, y: 0 });
+          const chest = event.source === "chest" && used && hexToPixel(used, WORLD_HEX);
+          finds.show(event, chest || view?.fallenPoint() || leader);
+          break;
+        }
+        case "rested": {
+          // From the pack it is only a ration: whoever reads there would not see them sit.
+          if (browsing) break;
+          restLeft = RESTING;
+          talk.hush();
+          line = null;
+          roomLeft = 0;
+          restAt = used && hexToPixel(used, WORLD_HEX);
+          setText(restWords, restText(event.minutes));
+          break;
+        }
         case "runComplete":
-          showBanner("The run is complete!");
+          showBanner(
+            `${capital(the(roomName(content, session.state, event.room)))} is won!`,
+            "The run is complete",
+          );
+          triumph = TRIUMPH;
+          roomLeft = 0;
           break;
         case "ambient": {
           // Mostly an animation; words only when another companion is close.
           world.interact(event.member, event.action, content.rules.run.explore.interactSeconds);
-          const now = performance.now();
-          const speak = (member: number, text: string, from: number) => {
-            bubbles = bubbles.filter((b) => b.member !== member);
-            bubbles.push({ member, text, from, until: from + BUBBLE_MS });
-          };
-          if (event.say) speak(event.member, event.say, now);
-          if (event.reply) speak(event.reply.member, event.reply.line, now + REPLY_DELAY_MS);
+          const { member, say: words, reply } = event;
+          const quiet = Math.max(bannerUntil, finds.until);
+          if (words) talk.hear({ member, say: words, reply }, performance.now(), quiet);
           break;
         }
         default:
@@ -546,7 +607,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   let shownOffers = "";
   function renderOffers(state: RunState): void {
     const list = propOffers(content, state);
-    const key = list.map((o) => o.prop).join(",");
+    const key = [...list.map((o) => o.prop), state.complete].join(",");
     if (key === shownOffers) return;
     shownOffers = key;
     replace(
@@ -563,7 +624,10 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
           offer.label,
         ),
       ),
+      // Once the run is won the way out is what comes next.
+      state.complete && leaveButton,
     );
+    leaveButton.classList.toggle("primary", state.complete && list.length === 0);
   }
 
   function renderLog(): void {
@@ -573,8 +637,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     for (const said of log) {
       if (said.id <= shownLog) continue;
       logList.appendChild(h("div", { class: `log-line run-${said.type}` }, said.text));
-      // A room has its title, and a fight its banner.
-      if (!["roomEntered", "fightStarted", "ambient"].includes(said.type))
+      if (!SHOWN_OTHERWISE.has(said.type))
         line = { text: said.text, until: performance.now() + LINE_MS };
     }
     shownLog = newest;
@@ -695,7 +758,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     camera = followCamera(camera, { x: middle.x + give.x, y: middle.y + give.y }, seconds);
     const jolt = view?.jolt() ?? { x: 0, y: 0 };
     renderer.setCamera({ x: camera.x + jolt.x, y: camera.y + jolt.y, zoom: camera.zoom });
-    if (!view) renderer.setTimeScale(paused || browsing || noting ? 0 : 1);
+    if (!view) renderer.setTimeScale(paused || browsing || noting ? 0 : triumph > 0 ? SLOW : 1);
 
     const fighting = new Set(
       Object.values(state.fight?.units ?? {}).flatMap((who) =>
@@ -703,7 +766,6 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       ),
     );
     const now = performance.now();
-    bubbles = bubbles.filter((b) => b.until > now);
     const visible = session.visible();
     world.draw({
       state,
@@ -713,20 +775,23 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       members: state.party.map((m, i) =>
         fighting.has(i) ? null : memberPoint(last.before[i], m.pos, t),
       ),
-      bubbles: bubbles
-        .filter((b) => b.from <= now)
-        .map(({ member, text }): WorldBubble => ({ member, text })),
+      bubbles: talk.at(now),
+      rest: restLeft > 0 ? { around: restAt } : null,
       goal: state.goal ? hexToPixel(state.goal, WORLD_HEX) : null,
       now,
     });
+    element.classList.toggle("is-resting", restLeft > 0);
+    finds.follow((place) => renderer.pagePoint(place));
     minimap.draw(state, session.explored(), visible);
     renderRoom(state);
     if (panelsDirty) {
       panelsDirty = false;
       renderPanels(state);
     }
-    roomTitle.classList.toggle("is-on", !view && roomLeft > 0);
-    roomLeft -= seconds;
+    // One thing to read at a time: the name of the room waits for the banner.
+    const free = !view && now > bannerUntil;
+    roomTitle.classList.toggle("is-on", free && roomLeft > 0);
+    if (free) roomLeft -= seconds;
     renderNotice();
     const said = line && performance.now() < line.until && logPanel.hidden ? line.text : "";
     setText(lastLine, said);
@@ -740,7 +805,15 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     try {
       if (follow()) return;
       if (view) view.frame(deltaMs);
-      else if (!paused && !browsing && !noting) explore(deltaMs / 1000);
+      else if (!paused && !browsing && !noting) {
+        if (triumph > 0) {
+          triumph -= deltaMs / 1000;
+          if (triumph <= 0) world.cheer(session.state);
+        } else if (restLeft > 0) {
+          const { move, goTo } = exploreInput(held, click, stick?.way());
+          restLeft = move || goTo ? 0 : restLeft - deltaMs / 1000;
+        } else explore(deltaMs / 1000);
+      }
       if (follow()) return;
       draw(Math.min(deltaMs, 250) / 1000);
     } catch (error) {
