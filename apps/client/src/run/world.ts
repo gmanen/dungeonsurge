@@ -293,7 +293,8 @@ export function createWorldView(
       const turns = groupTurns(state, group);
       group.monsters.forEach((monster, i) => {
         const key = monsterKey(group.id, i);
-        if (fighting.has(key)) return;
+        // One who has yet to be called is not to be seen, in a fight or before it.
+        if (fighting.has(key) || monster.wave !== undefined) return;
         const home = hexToPixel(monster.home, WORLD_HEX);
         const at = monster.down ? (fell.get(key) ?? { ...home, angle: 0 }) : home;
         if (!monsterShown(monster.down, at, frame)) return;
@@ -374,7 +375,9 @@ export function createWorldView(
       ),
       danger:
         state.fight !== null ||
-        state.groups.some((g) => g.monsters.some((m) => !m.down && visible.has(hexKey(m.home)))),
+        state.groups.some((g) =>
+          g.monsters.some((m) => !m.down && m.wave === undefined && visible.has(hexKey(m.home))),
+        ),
     });
   }
 

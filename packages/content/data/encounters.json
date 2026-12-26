@@ -1061,5 +1061,101 @@
         ]
       }
     ]
+  },
+  {
+    "id": "lone-rat",
+    "name": "Lone rat",
+    "description": "One rat, busy with a sack of flour.",
+    "recommendedLevel": 1,
+    "arena": "cellar",
+    "arenaRadius": 5,
+    "blocked": [{ "q": 1, "r": -3 }],
+    "playerStarts": [
+      { "q": -4, "r": 1 },
+      { "q": -4, "r": 2 },
+      { "q": -3, "r": 3 },
+      { "q": -5, "r": 3 }
+    ],
+    "monsters": [{ "monster": "cellar-rat", "position": { "q": 2, "r": 0 } }]
+  },
+  {
+    "id": "two-rats",
+    "name": "Pair of rats",
+    "description": "Two rats, and they do not wait for each other.",
+    "recommendedLevel": 1,
+    "arena": "cellar",
+    "arenaRadius": 5,
+    "blocked": [{ "q": 1, "r": -3 }],
+    "playerStarts": [
+      { "q": -4, "r": 1 },
+      { "q": -4, "r": 2 },
+      { "q": -3, "r": 3 },
+      { "q": -5, "r": 3 }
+    ],
+    "monsters": [
+      { "monster": "cellar-rat", "position": { "q": 2, "r": -1 } },
+      { "monster": "cellar-rat", "position": { "q": 3, "r": 0 } }
+    ]
+  },
+  {
+    "id": "lookout",
+    "name": "Goblin lookout",
+    "description": "An archer at the far end of a hall, with pillars on the way to him.",
+    "recommendedLevel": 1,
+    "arena": "camp",
+    "arenaRadius": 5,
+    "blocked": [
+      { "q": 0, "r": -2 },
+      { "q": 1, "r": 1 },
+      { "q": -1, "r": 2 }
+    ],
+    "playerStarts": [
+      { "q": -4, "r": 1 },
+      { "q": -4, "r": 2 },
+      { "q": -3, "r": 3 },
+      { "q": -5, "r": 3 }
+    ],
+    "monsters": [{ "monster": "goblin-lookout", "position": { "q": 3, "r": -1 } }]
+  },
+  {
+    "id": "doorkeeper",
+    "name": "Goblin doorkeeper",
+    "description": "A goblin behind half a door. It only covers his front.",
+    "recommendedLevel": 1,
+    "arena": "camp",
+    "arenaRadius": 5,
+    "blocked": [{ "q": 1, "r": -3 }],
+    "playerStarts": [
+      { "q": -4, "r": 1 },
+      { "q": -4, "r": 2 },
+      { "q": -3, "r": 3 },
+      { "q": -5, "r": 3 }
+    ],
+    "monsters": [{ "monster": "goblin-doorkeeper", "position": { "q": 3, "r": -1 } }]
+  },
+  {
+    "id": "hask",
+    "name": "Hask",
+    "description": "He kills adventurers and keeps their guild cards. He does not stay alone for long.",
+    "recommendedLevel": 1,
+    "arena": "camp",
+    "arenaRadius": 5,
+    "blocked": [{ "q": 1, "r": -3 }],
+    "playerStarts": [
+      { "q": -4, "r": 1 },
+      { "q": -4, "r": 2 },
+      { "q": -3, "r": 3 },
+      { "q": -5, "r": 3 }
+    ],
+    "monsters": [{ "monster": "hask", "position": { "q": 1, "r": 0 } }],
+    "waves": [
+      {
+        "hurt": 0.5,
+        "monsters": [
+          { "monster": "goblin-lookout", "position": { "q": 4, "r": -4 } },
+          { "monster": "goblin-doorkeeper", "position": { "q": 5, "r": -3 } }
+        ]
+      }
+    ]
   }
 ]

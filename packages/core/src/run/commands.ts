@@ -16,6 +16,7 @@ import { withItem, withoutItem, type BuildEdit } from "../character/edit.ts";
 import { hexDistance, hexKey, hexNeighbors } from "../hex.ts";
 import { createRng } from "../rng.ts";
 import { addCounts, salvageOf } from "./loot.ts";
+import { isWithThem, welcome } from "./meeting.ts";
 import { memberMaxHp, shareOf } from "./party.ts";
 import {
   addExplored,
@@ -67,6 +68,8 @@ function dispatch(ctx: Ctx, command: RunCommand): string | null {
       return unequip(ctx, command);
     case "disassemble":
       return disassemble(ctx, command);
+    case "welcome":
+      return meet(ctx, command);
     case "extract":
       return extract(ctx, command);
     default:
@@ -276,6 +279,29 @@ const disassemble: Handler<"disassemble"> = (ctx, command) => {
   items.splice(command.item, 1);
   s.pack = { ...s.pack, items, materials: addCounts(s.pack.materials, materials) };
   ctx.events.push({ type: "disassembled", item: copyOf(instance), materials: { ...materials } });
+  return null;
+};
+
+const meet: Handler<"welcome"> = (ctx) => {
+  const { s, content } = ctx;
+  if (!s.meeting || s.meeting.people.length === 0) return "There is nobody here to come along.";
+  const refused = inFight(ctx, "talk");
+  if (refused) return refused;
+  if (!isWithThem(s)) return "Walk up to them first.";
+  const { gift } = indexContent(content).meetings.get(s.meeting.id) ?? {};
+  welcome(ctx);
+  if (!gift) return null;
+  const item = s.pack.items.length;
+  s.pack = { ...s.pack, items: [...s.pack.items, copyOf(gift)] };
+  ctx.events.push({
+    type: "lootFound",
+    source: "gift",
+    items: [copyOf(gift)],
+    materials: {},
+    supplies: {},
+  });
+  // In hand at once. Where it cannot be, it stays in the pack.
+  equip(ctx, { type: "equip", item, member: 0 });
   return null;
 };
 

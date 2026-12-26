@@ -687,6 +687,30 @@
       "look": "fangs"
     },
     {
+      "id": "heavy-club",
+      "name": "Heavy club",
+      "shape": { "type": "arc", "reach": 1.6, "degrees": 80 },
+      "power": 0.9,
+      "windup": 1.05,
+      "recover": 1.1,
+      "stagger": 0.2,
+      "push": 0.4,
+      "heavy": true,
+      "look": "worn-steel"
+    },
+    {
+      "id": "hammer-swing",
+      "name": "Hammer swing",
+      "shape": { "type": "arc", "reach": 2.1, "degrees": 130 },
+      "power": 1.1,
+      "windup": 1.15,
+      "recover": 0.9,
+      "stagger": 0.25,
+      "push": 0.4,
+      "heavy": true,
+      "look": "worn-steel"
+    },
+    {
       "id": "chief-cleave",
       "name": "Cleave",
       "shape": {

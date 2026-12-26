@@ -94,6 +94,13 @@ export function describeRunEvent(
           : " without losing anything from the pack";
       return `The party gets away from ${groups(event.groups)}${lost}. The monsters go back to their lair.`;
     }
+    case "rescued":
+      return `${who(0)} wakes in ${room(event.room)}, sore, with everything still in the pack.`;
+    case "joined":
+      return `${andList(event.members.map(who))} ${event.members.length === 1 ? "joins" : "join"} the party.`;
+    // Said by those who stand in the way.
+    case "heldBack":
+      return null;
     case "stoodUp":
       return `${who(event.member)} stands up again with ${event.hp} HP.`;
     case "injured":
@@ -108,7 +115,9 @@ export function describeRunEvent(
         ...[materialsText(content, event.materials)].filter(Boolean),
         ...[suppliesText(content, event.supplies)].filter(Boolean),
       ];
-      const where = event.source === "chest" ? "In the chest" : "Left by the monsters";
+      const where = { chest: "In the chest", fight: "Left by the monsters", gift: "Given to you" }[
+        event.source
+      ];
       return parts.length > 0
         ? `${where}: ${parts.join("; ")}.`
         : `${where}: nothing worth taking.`;

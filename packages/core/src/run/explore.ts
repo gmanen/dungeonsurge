@@ -11,6 +11,7 @@ import { walkSpeed } from "../combat/formulas.ts";
 import { isOpen, nextStep, walkSteps, type WalkGrid } from "../grid.ts";
 import { hexDistance, hexEquals, hexFromKey, hexKey, hexNeighbors, type Hex } from "../hex.ts";
 import { notices, startFight } from "./fight.ts";
+import { isBarred } from "./meeting.ts";
 import { walkGrid } from "./paths.ts";
 import { memberName, propName, roomAt, type Ctx } from "./shared.ts";
 import { seen, sightKey, updateSight } from "./sight.ts";
@@ -25,10 +26,22 @@ export function stepExplore(ctx: Ctx, input: RunInput, dt: number): void {
   const { content } = ctx;
   const before = sightKey(ctx.s);
   const grid = walkGrid(content, ctx.s.map);
+  const from = ctx.s.party[0] as RunMember;
   walkLeader(ctx, grid, input, dt);
+  holdBack(ctx, from);
   follow(ctx, grid, dt);
   if (sightKey(ctx.s) !== before) updateSight(ctx);
   detect(ctx);
+}
+
+/** People who wait to be spoken to stand in the way: the leader stays on their side. */
+function holdBack(ctx: Ctx, from: RunMember): void {
+  const { s } = ctx;
+  const leader = s.party[0] as RunMember;
+  if (!s.meeting || !isBarred(s, worldToHex(leader.pos))) return;
+  s.party[0] = from;
+  s.goal = null;
+  ctx.events.push({ type: "heldBack", room: s.meeting.room });
 }
 
 // ---------------------------------------------------------------------------
@@ -153,6 +166,8 @@ function follow(ctx: Ctx, grid: WalkGrid, dt: number): void {
     const roam = s.roam[i] ?? idle();
     const others = new Set(s.party.filter((_, j) => j !== i).map((m) => hexKey(worldToHex(m.pos))));
     if (s.time < roam.busyUntil) continue;
+    const { solemn = false } =
+      indexContent(ctx.content).rooms.get(s.map.rooms[leaderRoom ?? ""]?.template ?? "") ?? {};
 
     const inRoom = leaderRoom !== undefined && roomAt(s.map, here) === leaderRoom;
     if (!inRoom || steps < 0 || steps > rules.radius + 1) {
@@ -174,7 +189,7 @@ function follow(ctx: Ctx, grid: WalkGrid, dt: number): void {
     if (target && walkSteps(grid, target, leaderHex) > rules.radius) target = null;
     if (!target) {
       if (s.time < roam.restUntil) continue;
-      const picked = pickSpot(ctx, grid, i, leaderHex, leaderRoom);
+      const picked = pickSpot(ctx, grid, i, leaderHex, leaderRoom, solemn);
       s.roam[i] = { ...roam, ...picked };
       target = picked.to;
       if (!target) {
@@ -188,7 +203,7 @@ function follow(ctx: Ctx, grid: WalkGrid, dt: number): void {
       if (now.idle) settle(ctx, i, now.idle, now.prop);
       else if (now.prop) toyWith(ctx, i, now.prop);
       else {
-        const own = pickIdle(ctx, i);
+        const own = solemn ? null : pickIdle(ctx, i);
         if (own) settle(ctx, i, own, null);
       }
       continue;
@@ -280,6 +295,7 @@ function pickSpot(
   i: number,
   leaderHex: Hex,
   room: string,
+  solemn: boolean,
 ): Pick<Roam, "to" | "prop" | "idle"> {
   const s = ctx.s;
   const { radius, spacing, idleChance } = ctx.content.rules.run.explore.roam;
@@ -301,7 +317,7 @@ function pickSpot(
           hexDistance(a, worldToHex((s.party[i] as RunMember).pos)) -
           hexDistance(b, worldToHex((s.party[i] as RunMember).pos)),
       )[0];
-  const prop = likedProp(ctx, i);
+  const prop = solemn ? null : likedProp(ctx, i);
   const beside = prop && besideOf(prop);
   if (prop && beside) return { to: beside, prop: prop.id, idle: null };
 
@@ -312,7 +328,7 @@ function pickSpot(
   const warming = ctx.content.idles.find((d) => d.warmth);
   const fire = fires.find((p) => !(s.touched[p.id] ?? []).includes(i));
   const warm = fire && besideOf(fire);
-  if (warming && warm && ctx.rng.next() < idleChance)
+  if (warming && warm && !solemn && ctx.rng.next() < idleChance)
     return { to: warm, prop: fire.id, idle: warming.id };
 
   const roomHexes = s.map.rooms[room]?.hexes ?? [];

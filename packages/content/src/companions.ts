@@ -1,4 +1,4 @@
-import type { CharacterBuild, Companion, Content } from "./schemas/index.ts";
+import type { CharacterBuild, Companion, Content, Meeting } from "./schemas/index.ts";
 
 /** A companion as a character build: what the rules core and the setup screen work with. */
 export function companionBuild(c: Companion): CharacterBuild {
@@ -15,6 +15,16 @@ export function companionBuild(c: Companion): CharacterBuild {
     ...(c.special?.skill !== undefined && { special: c.special.skill }),
   };
 }
+
+/** The people of a meeting (meetings.json) as they are when they are found. */
+export const meetingBuilds = (
+  content: Pick<Content, "companions">,
+  meeting: Meeting,
+): CharacterBuild[] =>
+  meeting.members.flatMap(({ companion, ...now }) => {
+    const known = content.companions.find((c) => c.id === companion);
+    return known ? [{ ...companionBuild(known), ...now }] : [];
+  });
 
 /** Every ready-made build: the presets of the player's character, then the companions. */
 export const readyBuilds = (

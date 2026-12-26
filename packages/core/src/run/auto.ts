@@ -7,11 +7,13 @@
  * is down, nothing is left, or the time is up. Deterministic.
  */
 import { indexContent, type CharacterBuild, type Content } from "@dungeonsurge/content";
+import type { Hands } from "../combat/auto.ts";
 import { worldToHex } from "../space.ts";
 import { fieldTo, isOpen, nearestOpen, type WalkGrid } from "../grid.ts";
 import { hexDistance, hexEquals, hexFromKey, hexKey, hexNeighbors, type Hex } from "../hex.ts";
 import { applyRunCommand } from "./commands.ts";
 import { createRun } from "./create.ts";
+import { isWithThem } from "./meeting.ts";
 import { walkGrid } from "./paths.ts";
 import { memberMaxHp } from "./party.ts";
 import { roomAt } from "./shared.ts";
@@ -24,6 +26,8 @@ export interface PlayRunOptions {
   seed: number;
   /** Leave the dungeon once this many seconds of play have passed (default 1800). A fight going on is finished first. */
   maxSeconds?: number;
+  /** How well the leader fights (default: like somebody who knows the game). */
+  hands?: Hands;
 }
 
 export interface PlayedRun {
@@ -56,7 +60,7 @@ export function playRun(content: Content, options: PlayRunOptions): PlayedRun {
 export function playFrom(
   content: Content,
   start: RunState,
-  options: { maxSeconds?: number } = {},
+  options: Pick<PlayRunOptions, "maxSeconds" | "hands"> = {},
 ): PlayedRun {
   const limit = options.maxSeconds ?? DEFAULT_SECONDS;
   let state = start;
@@ -83,7 +87,7 @@ export function playFrom(
   };
   const step = (input: RunInput): void => {
     const next = stepRun(content, state, input, {
-      autoLeader: true,
+      autoLeader: options.hands ?? true,
       ticks: state.fight ? 1 : EXPLORE_TICKS,
     });
     state = next.state;
@@ -152,6 +156,8 @@ function care(content: Content, state: RunState): RunCommand | null {
     });
     if (low >= 0) return { type: "useSupply", supply: draught.id, member: low };
   }
+
+  if (isWithThem(state)) return { type: "welcome" };
 
   const leaderHex = worldToHex((state.party[0] as RunMember).pos);
   for (const placed of state.map.props) {

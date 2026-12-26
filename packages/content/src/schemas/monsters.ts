@@ -105,10 +105,19 @@ export const EncounterSchema = z.strictObject({
   /** Start hexes for the party, in party order. */
   playerStarts: z.array(HexSchema).min(1),
   monsters: z.array(EncounterMonsterSchema).min(1),
-  /** More monsters: each wave comes once at most `standing` of those before are left. */
+  /**
+   * More monsters, one wave after the other: each comes once at most `standing` of those before
+   * are left, or once the fight's first monster is down to this share of its health (`hurt`).
+   */
   waves: z
     .array(
-      z.strictObject({ standing: NonNegInt, monsters: z.array(EncounterMonsterSchema).min(1) }),
+      z.union([
+        z.strictObject({ standing: NonNegInt, monsters: z.array(EncounterMonsterSchema).min(1) }),
+        z.strictObject({
+          hurt: z.number().positive().max(1),
+          monsters: z.array(EncounterMonsterSchema).min(1),
+        }),
+      ]),
     )
     .min(1)
     .optional(),

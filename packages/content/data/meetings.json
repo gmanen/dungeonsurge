@@ -1,0 +1,149 @@
+[
+  {
+    "id": "joruns-party",
+    "room": "last-camp",
+    "members": [
+      {
+        "companion": "dorn",
+        "level": 3,
+        "skills": { "guard-leader": 1, "shield-wall": 1, "exploit-weakness": 1 },
+        "loadout": ["shield-wall", "exploit-weakness"],
+        "equipment": [
+          { "item": "short-sword", "rarity": "common", "affixes": [] },
+          { "item": "wooden-shield", "rarity": "common", "affixes": [] },
+          { "item": "leather-vest", "rarity": "common", "affixes": [] },
+          { "item": "leather-boots", "rarity": "common", "affixes": [] }
+        ]
+      },
+      {
+        "companion": "finch",
+        "level": 3,
+        "skills": { "suppressing-fire": 1, "mark-target": 1, "leave-him-alone": 1 },
+        "loadout": ["leave-him-alone", "mark-target", "suppressing-fire"],
+        "equipment": [
+          { "item": "shortbow", "rarity": "common", "affixes": [] },
+          { "item": "scout-leathers", "rarity": "common", "affixes": [] },
+          { "item": "leather-boots", "rarity": "common", "affixes": [] }
+        ]
+      },
+      {
+        "companion": "odo",
+        "level": 3,
+        "skills": { "mend": 2, "rebuke": 1 },
+        "loadout": ["mend", "rebuke"],
+        "equipment": [
+          { "item": "mace", "rarity": "common", "affixes": [] },
+          { "item": "vestments", "rarity": "common", "affixes": [] },
+          { "item": "leather-boots", "rarity": "common", "affixes": [] }
+        ]
+      }
+    ],
+    "talk": [
+      { "id": "stop", "who": "finch", "text": "Stop there! ...You're not a goblin." },
+      { "id": "bow-down", "who": "odo", "text": "Put the bow down, Finch." },
+      {
+        "id": "alone",
+        "who": "dorn",
+        "text": "You came all this way alone? Then turn round. You don't want what's behind that door.",
+        "replies": [
+          { "text": "What happened here?", "to": "what-happened" },
+          { "text": "Who is she?", "to": "who-is-she" }
+        ]
+      },
+      {
+        "id": "what-happened",
+        "who": "dorn",
+        "text": "Hask happened. He lifts that hammer, and when it comes down there's nowhere left to stand."
+      },
+      {
+        "id": "her-name",
+        "who": "odo",
+        "text": "Her name is Jorun. She led us. Since the day we signed up, she always went in first.",
+        "to": "wrong-side"
+      },
+      {
+        "id": "who-is-she",
+        "who": "odo",
+        "text": "Jorun. She led us. Since the day we signed up, she always went in first."
+      },
+      {
+        "id": "the-hammer",
+        "who": "dorn",
+        "text": "The one in there is Hask. He lifts that hammer, and when it comes down there's nowhere left to stand."
+      },
+      {
+        "id": "wrong-side",
+        "who": "dorn",
+        "text": "I had my shield up on the wrong side of the hall. She pushed Finch clear. Nobody was there to push her."
+      },
+      { "id": "never-saw", "who": "finch", "text": "I never even saw it coming. She did." },
+      {
+        "id": "stayed",
+        "who": "odo",
+        "text": "I stayed with her until it was over. That was all I could do."
+      },
+      {
+        "id": "her-card",
+        "who": "dorn",
+        "text": "He took her guild card. He has a whole string of them. He wears them."
+      },
+      { "id": "not-without", "who": "finch", "text": "I'm not going home without it." },
+      {
+        "id": "ask",
+        "who": "dorn",
+        "text": "There's three of us. I can hold him, but somebody has to stand beside me and strike. That was Jorun. You got here on your own. Will you stand with us?",
+        "replies": [
+          { "text": "I'll stand with you.", "to": "her-sword" },
+          { "text": "I only signed up today. I may not be enough.", "to": "enough" },
+          { "text": "Give me a moment.", "to": "take-time", "leaves": true }
+        ]
+      },
+      {
+        "id": "take-time",
+        "who": "dorn",
+        "text": "Take the time you need. We're not going anywhere.",
+        "to": "her-sword"
+      },
+      { "id": "enough", "who": "odo", "text": "Nobody is enough alone. That's why we're asking." },
+      {
+        "id": "her-sword",
+        "who": "dorn",
+        "text": "Then take her sword. It shouldn't stay down here."
+      },
+      {
+        "id": "get-behind",
+        "who": "odo",
+        "text": "When he lifts the hammer, get behind Dorn, or get far away. Please."
+      },
+      { "id": "lets-go", "who": "finch", "text": "Let's get her card back." }
+    ],
+    "resume": "ask",
+    "gift": { "item": "short-sword", "rarity": "uncommon", "affixes": ["of-strength"] },
+    "again": { "who": "dorn", "text": "On your feet. We know how he fights now." },
+    "after": [
+      {
+        "id": "the-card",
+        "who": "finch",
+        "text": "Here it is. It's scratched. You can still read her name."
+      },
+      { "id": "home", "who": "odo", "text": "Then we can take her home." },
+      {
+        "id": "keep-it",
+        "who": "dorn",
+        "text": "Keep the sword, {name}. She'd have liked how you used it."
+      },
+      {
+        "id": "come-along",
+        "who": "dorn",
+        "text": "We signed up as four. I don't know how to do this as three. Would you come with us?",
+        "replies": [
+          { "text": "Yes.", "to": "together" },
+          { "text": "Let's bring her home first.", "to": "home-first" }
+        ]
+      },
+      { "id": "home-first", "who": "odo", "text": "Yes. Together, then.", "to": "walk" },
+      { "id": "together", "who": "odo", "text": "Together, then. She comes home with us." },
+      { "id": "walk", "who": "dorn", "text": "I'll carry her. You lead the way." }
+    ]
+  }
+]

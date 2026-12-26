@@ -1,5 +1,5 @@
 /** What the party sees: the auto-map, rooms seen and visited. */
-import type { Content } from "@dungeonsurge/content";
+import { indexContent, type Content } from "@dungeonsurge/content";
 import { worldToHex } from "../space.ts";
 import { hexKey } from "../hex.ts";
 import { visibleHexes } from "./geometry.ts";
@@ -42,6 +42,7 @@ export function updateSight(ctx: Ctx): void {
   if (!leader) return;
   const here = roomAt(ctx.s.map, worldToHex(leader.pos));
   const room = here === undefined ? undefined : ctx.s.map.rooms[here];
+  if (room && indexContent(ctx.content).rooms.get(room.template)?.camp) ctx.s.refuge = room.id;
   if (room && !room.visited) {
     patchRoom(ctx, room.id, { visited: true, seen: true });
     ctx.events.push({ type: "roomEntered", room: room.id });

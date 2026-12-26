@@ -32,7 +32,7 @@
     "kind": "active",
     "maxLevel": 5,
     "prerequisites": [],
-    "description": "Lower your shoulder and run: whoever is in the way is thrown back and off balance.",
+    "description": "Lower your shoulder and run: whoever is in the way is thrown back and off balance. Payoff: 60% more damage to an Exposed or Marked enemy.",
     "move": {
       "shape": {
         "type": "dash",
@@ -47,6 +47,7 @@
       "recover": 0.22,
       "stagger": 0.7,
       "push": 0.9,
+      "payoff": { "statuses": ["exposed", "marked"], "power": 1.6 },
       "cooldown": 7,
       "heavy": true,
       "look": "steel"
@@ -59,7 +60,7 @@
     "kind": "active",
     "maxLevel": 5,
     "prerequisites": [],
-    "description": "Throw a stone at somebody far away. It makes them stumble for a moment.",
+    "description": "Throw a stone at somebody far away. It makes them stumble for a moment. Payoff: 60% more damage to a Marked enemy.",
     "move": {
       "shape": {
         "type": "line",
@@ -74,6 +75,7 @@
       "recover": 0.2,
       "walk": 0.4,
       "stagger": 0.4,
+      "payoff": { "statuses": ["marked"], "power": 1.6 },
       "cooldown": 4,
       "shot": "arrow",
       "look": "steel"
@@ -918,6 +920,32 @@
       "when": "attack"
     },
     "after": 4
+  },
+  {
+    "id": "hammer-fall",
+    "name": "Hammer Fall",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Lifts his hammer for a long moment, then brings it down on the floor of the hall.",
+    "move": {
+      "shape": {
+        "type": "circle",
+        "radius": 4
+      },
+      "power": 2.6,
+      "windup": 2.8,
+      "recover": 1.6,
+      "cooldown": 16,
+      "stagger": 0.6,
+      "push": 1,
+      "heavy": true,
+      "look": "stone"
+    },
+    "use": {
+      "when": "attack"
+    },
+    "after": 8
   },
   {
     "id": "ground-slam",

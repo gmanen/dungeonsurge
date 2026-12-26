@@ -807,5 +807,17 @@
     "interests": [],
     "glyph": "\u2263",
     "color": "#c4b8a4"
+  },
+  {
+    "id": "guild-chest",
+    "name": "guild chest",
+    "description": "The guild's own chest, with a latch instead of a lock.",
+    "model": "chest",
+    "blocksMove": true,
+    "blocksSight": false,
+    "chest": { "loot": "guild-chest" },
+    "interests": ["shiny"],
+    "glyph": "\u25a3",
+    "color": "#d4a017"
   }
 ]
