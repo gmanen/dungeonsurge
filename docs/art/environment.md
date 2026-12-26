@@ -512,6 +512,10 @@ and a plan has the same fields. What is new:
 - **What belongs to the city looks like no guild**: the bank (`tools/props/bank.py`) is a block of cut stone, the same to
   the left and to the right, with a flat roof of lead, and has no timber, no gable and no colours hung out.
   A round sign of gold passes for a sun unless it has a milled edge, a rim, beads, and a picture without rays.
+- **The city has its own file of the town's things** (`tools/props/streets.py`): only what stands in the city, and of it
+  only what is ever seen (`seen.py`; what stands turned in many ways is looked at every ten degrees). It is a fifth of
+  `town.glb`. Whatever new thing of `town.py` the plan uses goes into `FROM_TOWN` there. Build it again after a house
+  is turned farther than any other of its kind.
 - **Street lamps are painted into the ground** (`STREET_LAMP` in `scene/town.ts`), in the picture that says where grass
   grows. So there can be as many as one likes; of the other lamps (`FLAMES`) only six are painted at a time.
 - **In the evening roofs lose part of their colour** (`dsLate` in `scene/daylight.ts`), or they shine out blue and violet

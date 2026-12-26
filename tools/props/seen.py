@@ -19,25 +19,37 @@ SLACK = 6
 CAMERA = 40
 
 
-def looks(name):
-    """The ways to the camera and to the sun from a building, in its own directions."""
+def looks(name, apart=None):
+    """The ways to the camera and to the sun from a building, in its own directions.
+
+    What stands turned in many ways is looked at every `apart` degrees between them.
+    """
     plan = json.loads(PLAN.read_text(encoding="utf8"))
     turns = [b["turn"] for b in plan["buildings"] + plan["stalls"] if b["id"] == name]
     turns += [b["turn"] for b in plan["background"] + plan["props"] if b["model"] == name]
     from_ = [(0, CAMERA)] + [(light["sunFrom"], light["sunHigh"]) for light in plan["lights"].values()]
+    spans = [[t - SLACK, t + SLACK] for t in sorted(set(turns))]
+    if apart:
+        joined = spans[:1]
+        for low, high in spans[1:]:
+            if low <= joined[-1][1]:
+                joined[-1][1] = high
+            else:
+                joined.append([low, high])
+        spans = [np.linspace(low, high, 1 + math.ceil((high - low) / apart)) for low, high in joined]
     out = []
-    for turn in set(turns):
+    for turned in spans:
         for side, high in from_:
-            for slack in (-SLACK, SLACK):
-                a, h = math.radians(side - turn + slack), math.radians(high)
+            for turn in turned:
+                a, h = math.radians(side - turn), math.radians(high)
                 out.append((math.sin(a) * math.cos(h), math.sin(h), math.cos(a) * math.cos(h)))
     return np.array(out)
 
 
-def seen(name, pieces):
-    ways = looks(name)
+def seen(name, pieces, apart=None):
+    ways = looks(name, apart)
     # Not in the plan, or in many places: whole.
-    if not 0 < len(ways) <= 24:
+    if not 0 < len(ways) <= (60 if apart else 24):
         return pieces
     start = np.cumsum([0] + [len(q.p) for q in pieces])
     tree = BVHTree.FromPolygons([Vector(v) for q in pieces for v in q.p], np.concatenate([q.tri + s for q, s in zip(pieces, start)]).tolist())
