@@ -76,7 +76,9 @@ import {
   SPIDER_STEP,
   STEP,
   strideOf,
+  tipped,
   TREADS,
+  trails,
   type Gesture,
   type Motion,
   type Pose,
@@ -211,8 +213,10 @@ const GESTURE_SECONDS: Record<Gesture, number> = {
   shout: 0.7,
   hit: 0.45,
   block: 0.4,
-  dodge: 0.35,
+  // The way it goes takes 0.26 s; then it has to come down and stand.
+  dodge: 0.42,
   reach: 2.6,
+  drink: 1.9,
   // Exploring gestures last as long as the companion is busy (interactSeconds).
   read: 3,
   rummage: 3,
@@ -222,6 +226,8 @@ const GESTURE_SECONDS: Record<Gesture, number> = {
 
 /** Full running speed, scene units per second. */
 const RUN = 3.4;
+/** How soon a body has found its balance after it set off or stopped, per second. */
+const SETTLES = 4;
 /** A monster turns round no faster than this, in radians a second: it takes steps. */
 const TURN = 9;
 /** The clothes that hide the legs of bodies built in code. */
@@ -490,6 +496,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   const shield = held.some((h) => h.shield);
   const orb = held.some((h) => h.floats && h.hand === "L");
   const strike: StrikeStyle = style ?? "claw";
+  const holds = { style: strike, both, shield, orb };
   const torch = spec.body === "human" ? buildTorch(rig.materials) : null;
   if (torch) torch.name = "torch";
   if (orb) root.add(ground.glow);
@@ -839,6 +846,12 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       handAt("L", spot);
       group.position.set(0, spot.y + 0.01, spot.z + 0.02);
       group.rotation.set(-0.55, 0, 0);
+    } else if (what === "flask") {
+      handAt("L", spot);
+      const tip = gesture?.kind === "drink" ? tipped(gesture.t) : 0;
+      group.position.copy(spot);
+      // Its neck is above the hand, and goes to the lips.
+      group.rotation.set(-0.35 - 1.5 * tip, 0, 0);
     } else {
       handAt(what === "pebble" ? "L" : "R", spot);
       if (what === "pebble") spot.y += 0.05 + tossHeight(time);
@@ -854,6 +867,10 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   let pace = 0;
   let aside = 0;
   let turning = 0;
+  /** How fast it went ahead a moment ago, how sharply it rounds a corner, and how far its blade trails behind it. */
+  let eased = 0;
+  let bank = 0;
+  let trail = 0;
   const monster = spec.body !== "human";
   const robed = monster && spec.gear.some((g) => ROBES.includes(g));
   /** Where the last blow came from, and how it fell. */
@@ -1021,6 +1038,8 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       takeApart();
 
       time += seconds;
+      /** How fast it goes the way it faces. */
+      let going = 0;
       if (seconds > 0) {
         const moved = last ? Math.hypot(x - last.x, z - last.y) : 0;
         const jumped = moved > 2;
@@ -1041,6 +1060,8 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
             ? ((x - last.x) * Math.sin(angle) - (z - last.y) * Math.cos(angle)) / moved
             : 0;
         aside += (left * way - aside) * Math.min(1, seconds * 10);
+        going = way * pace * Math.sqrt(1 - Math.min(1, aside * aside));
+        eased += (going - eased) * Math.min(1, seconds * SETTLES);
         const short =
           (body.treads ? 1 : 1 - (1 - SIDLE) * Math.abs(hipsFollow(aside).aside)) *
           (robed ? ROBE_STEP : 1) *
@@ -1060,6 +1081,13 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         const quick = state.down ? 0 : Math.min(1, Math.max(0, Math.abs(by) / seconds - 0.8) / 2);
         turning += (quick - turning) * Math.min(1, seconds * (quick > turning ? 20 : 7));
         if (turning < 0.01) turning = 0;
+        const round = Math.max(-1, Math.min(1, (-by / seconds / 5) * Math.min(1, pace)));
+        bank += (round - bank) * Math.min(1, seconds * 9);
+        const sweeps =
+          state.guard && !state.windup && !gesture && !hurt && trails(holds) && !monster;
+        const back = sweeps ? running(Math.max(0, going)) : 0;
+        trail += (back - trail) * Math.min(1, seconds * (back > trail ? 7 : 16));
+        if (trail < 0.01) trail = 0;
         stride += Math.abs(by) * (body.treads ?? 2) * (1 - Math.min(1, pace * 3));
       }
       // A body without a model of its own is measured now.
@@ -1116,6 +1144,10 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         stride,
         pace,
         aside: Math.max(-1, Math.min(1, aside)),
+        // Backing off, it gives way a little; it does not brake.
+        surge: state.down ? 0 : Math.max(-1, Math.min(1, (going - eased) * (going < 0 ? 0.6 : 2))),
+        bank,
+        trail,
         turning,
         turn: -gap,
         robed,
@@ -1156,7 +1188,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         frame,
         manner,
         hilt: manner && hiltAt(),
-        hold: { style: strike, both, shield, orb },
+        hold: holds,
       });
 
       const rate = rising > 0 && !laying ? Math.min(pose.rate, 7) : pose.rate;
@@ -1230,7 +1262,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
               ? 0.95
               : busy
                 ? 0
-                : (rests ?? (who ? 0.3 : 0.62));
+                : (rests ?? (who ? 0.3 - 0.2 * running(pace) : 0.62));
         fingers[side] += (want - fingers[side]) * (fresh ? 1 : Math.min(1, seconds * 6));
       }
       rig.open?.(fingers.R, fingers.L);
@@ -1345,7 +1377,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       sinceFlat = Infinity;
       flat.value = 0;
       for (const mesh of edges) mesh.visible = false;
-      stride = pace = aside = turning = since = rising = grounded = 0;
+      stride = pace = aside = eased = bank = trail = turning = since = rising = grounded = 0;
       laying = null;
       dropTrinket();
       fresh = true;

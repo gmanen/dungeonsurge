@@ -998,6 +998,11 @@ export function buildTrinket(what: Trinket, materials: FigureMaterials): Group {
     p.add(ball(0.05, 9), "#5fb8c4", { at: [0, 0.05, 0], glow: 0.35 });
     p.add(ring(0.055, 0.012, 14), GOLD, { at: [0, 0.05, 0], turn: [Math.PI / 2, 0, 0] });
     p.add(cone(0.035, 0.05, 8), GOLD, { at: [0, -0.01, 0] });
+  } else if (what === "flask") {
+    p.add(ball(0.055, 10), "#c8433f", { scale: [1, 0.95, 1], glow: 0.3 });
+    p.add(ring(0.05, 0.008, 14), GOLD, { at: [0, 0.02, 0], turn: [Math.PI / 2, 0, 0] });
+    p.add(cone(0.032, 0.09, 8), "#d9e4e0", { at: [0, 0.07, 0] });
+    p.add(ring(0.018, 0.007, 10), GOLD, { at: [0, 0.1, 0], turn: [Math.PI / 2, 0, 0] });
   } else {
     for (const x of [-1, 1]) {
       p.add(box(0.155, 0.014, 0.23), "#7a2f2a", {

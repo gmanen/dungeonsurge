@@ -454,7 +454,7 @@ const turnOf = (q: Quaternion): Turn => {
   return [e.x, e.y, e.z];
 };
 /** From one turn to another the short way, `k` of it. */
-const between = (from: Turn | undefined, to: Turn, k: number): Turn =>
+export const between = (from: Turn | undefined, to: Turn, k: number): Turn =>
   k >= 1 ? to : turnOf(quat(from).slerp(quat(to), k));
 
 /** Through three places, `s` from 0 to 2. */
@@ -769,6 +769,55 @@ export function reelWith(
       -0.5,
     ],
   });
+}
+
+/**
+ * A dodge: low and flat towards where it goes, off one foot and down on the other, `t` of it (0 to 1).
+ * It looks where it looked before, whichever way that is.
+ */
+export function leapAside(p: Pose, m: Motion, t: number): void {
+  const f = m.frame ?? FRAME;
+  const size = sizeOf(f);
+  const [x, z] = m.drift ?? [0, 0];
+  const far = Math.hypot(x, z);
+  const [ahead, left] = far > 0.02 ? [x / far, z / far] : [1, 0];
+  const part = (from: number, to: number) => ease((t - from) / (to - from));
+  const k = part(0, 0.12) * (1 - part(0.66, 1));
+  if (k <= 0) return;
+  /** In the air from the push to the landing. */
+  const flies = part(0, 0.16) * (1 - part(0.42, 0.62));
+  const lands = part(0.42, 0.62);
+  const leans = lerp(1, -0.25, lands);
+  const set = (bone: string, turn: Turn) => {
+    p.turns[bone] = between(p.turns[bone], turn, k);
+  };
+  set("hips", [0.42 * ahead * leans, 0, -0.42 * left * leans]);
+  set("chest", [0.2 + 0.16 * ahead * leans, -0.12, -0.18 * left * leans]);
+  set("head", [-0.16 - 0.5 * ahead * leans, 0.12, 0.36 * left * leans]);
+  if (!m.hold.both && m.hold.style !== "shoot") {
+    // One arm goes back with what it holds, the other keeps the balance.
+    set("armR", [0.55 * Math.max(0, ahead) - 0.15, 0, -0.75]);
+    if (!m.hold.shield && !m.hold.orb) {
+      set("armL", [-0.35 + 0.8 * Math.max(0, ahead) * leans, 0, 0.8]);
+      set("foreL", [-0.55, 0, 0]);
+    }
+  }
+  p.lift = lerp(p.lift, lerp(-0.1, -0.24, lands) * size, k);
+  p.forward = lerp(p.forward, 0, k);
+  // The foot on the side it goes to is the one that lands first.
+  const first = left > 0.3 || (Math.abs(left) <= 0.3 && ahead > 0) ? "L" : "R";
+  const foot = (side: "L" | "R"): Foot => {
+    const leads = side === first;
+    const reach = (leads ? lerp(0.3, 0.42, lands) : lerp(-0.72, -0.34, lands)) * size;
+    const wide = (side === "L" ? 1 : -1) * f.leg * 1.2;
+    const up = (leads ? 0.3 : 0.2) * flies * size;
+    return [
+      [wide + left * reach, up, ahead * reach],
+      leads ? 0.25 * flies : 0.9 * Math.max(0, ahead) * flies + 0.4 * lands,
+      side === "L" ? 0.1 : -0.3,
+    ];
+  };
+  place(p, f, k, k, { L: foot("L"), R: foot("R") });
 }
 
 /** Seconds the legs hold out before somebody goes over on their back. */
