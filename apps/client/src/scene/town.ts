@@ -25,10 +25,12 @@ import {
   type Material,
 } from "three";
 import type { Town, TownLight } from "@dungeonsurge/content";
+import { blown, hang } from "./breeze.ts";
 import { Blinds } from "./columns.ts";
 import { Fronts } from "./fronts.ts";
 import {
   daylight,
+  duskOf,
   GLOW_HIGH,
   IN_SIGHT,
   opened,
@@ -41,6 +43,7 @@ import {
 import { ELEVATION, YAW } from "./iso.ts";
 import { fetchWorn, type WornParts } from "./models/worn.ts";
 import { scatter } from "./shapes.ts";
+import { createSmoke } from "./smoke.ts";
 import { Standing } from "./standing.ts";
 import { lay, type SurfaceKind, type Surfaces } from "./surfaces.ts";
 import { FLOOR_TILES } from "./textures.ts";
@@ -201,6 +204,23 @@ const FLAMES: Readonly<
     { at: [-1.15, 2, 3.4], size: 0, reach: 3.6 },
     { at: [1.15, 2, 3.4], size: 0, reach: 3.6 },
   ],
+};
+
+/** Chimneys that smoke: where their mouth is, in a model's own directions, and how large it is. Few: where a fire is at work, or a hall is heated. */
+const CHIMNEYS: Readonly<
+  Record<string, ReadonlyArray<readonly [x: number, y: number, z: number, size: number]>>
+> = {
+  "smiths-forges": [
+    [-4.6, 6.5, -0.6, 0.85],
+    [0, 6.5, -0.6, 0.75],
+    [4.6, 6.5, -0.6, 0.85],
+  ],
+  "smiths-hall": [[-3.4, 16.6, -1, 1.4]],
+  "adventurers-hall": [[6.2, 14.6, -1.2, 0.8]],
+  "alchemists-hall": [[4.6, 14.2, -1, 0.8]],
+  "jewelers-lodging": [[1.6, 12.8, -0.8, 0.7]],
+  "tailors-hall": [[-5.6, 13.6, -1.2, 0.7]],
+  "leather-hall": [[2.9, 14.2, -1.2, 0.8]],
 };
 
 /** How many points across the picture of the ground has. */
@@ -472,6 +492,15 @@ export function buildTown(
     );
   const laid = (kind: SurfaceKind, depth = 0, ink = 1, through: InSight | null = sight) =>
     lay(lit(ink, {}, through), surfaces.reliefs[kind], surfaces.deep, { depth });
+  const time = { value: 0 };
+  // To the right, and a little towards the eye: away from the walls one sees.
+  const wind = new Vector3(0.8, 0, 0.6).applyAxisAngle(UP, -YAW);
+  const windy = (kind: "cloth" | "leaf", material: Material): Material => {
+    blown(material, kind, time, wind, day);
+    return material;
+  };
+  for (const parts of models.values())
+    for (const [matter, geometry] of parts) if (matter === "cloth") hang(geometry);
   /** How each matter looks, open to those in `through`. */
   const paints: Record<string, (through: InSight | null) => Material> = {
     // Hewn blocks, each of one tone with a few strokes: the fine relief of rock would read as blotches from here.
@@ -479,14 +508,14 @@ export function buildTown(
     wood: (through) => laid("timber", 0, 1, through),
     iron: (through) => laid("iron", 0, 1, through),
     // Up close, the grain of stone would be a rash on these. How large their uv is: UV_SCALE in tools/props/shapes.py.
-    cloth: (through) => lit(0.6, {}, through, 1.5),
+    cloth: (through) => windy("cloth", lit(0.6, {}, through, 1.5)),
     leather: (through) => laid("grain", 0, 1, through),
     plaster: (through) => lit(1, {}, through, 0.5),
     tile: (through) => lit(0.8, {}, through, 0.6),
     // The mountain: broad planes of light and shade, a few large strokes on them.
     crag: (through) => lit(0.7, {}, through, 0.16),
     plain: (through) => lit(1, {}, through),
-    leaf: (through) => lit(0, { side: DoubleSide }, through),
+    leaf: (through) => windy("leaf", lit(0, { side: DoubleSide }, through)),
     glow: (through) =>
       opened(
         new MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
@@ -597,10 +626,22 @@ export function buildTown(
       group.add(mesh);
     }
 
+  const smoke = createSmoke(
+    placed.flatMap(({ id, at, turned }) =>
+      (CHIMNEYS[id] ?? []).map(([x, y, z, size]) => ({
+        mouth: new Vector3(x, y, z).applyQuaternion(turned).add(at),
+        size,
+      })),
+    ),
+    time,
+    duskOf(light),
+  );
+
   const small = new Set(roofs.map((roof) => roof.meshes[0]?.parent));
   const standing = group.children.filter(
     (child) => child !== ground && !WHOLE_ALWAYS.has(child.name) && !small.has(child as Group),
   );
+  group.add(smoke);
   /** What may stand before somebody: found out when the first look is taken, once everything has its place. */
   let blinds: { standing: Blinds; roofs: Blinds[] } | null = null;
   const from = new Vector3();
@@ -613,6 +654,7 @@ export function buildTown(
     fronts: new Fronts(town, models),
     glow,
     show(at, seconds) {
+      time.value += seconds;
       // One look a frame, at one of them: from the hip, then from the head.
       looked = (looked + 1) % (IN_SIGHT * 2);
       const who = at[looked >> 1];
@@ -654,6 +696,8 @@ export function buildTown(
       group.removeFromParent();
       // The models are kept for the next visit.
       ground.geometry.dispose();
+      smoke.geometry.dispose();
+      (smoke.material as Material).dispose();
       picture.map.dispose();
       glow.map.dispose();
       for (const mesh of rows) mesh.dispose();
