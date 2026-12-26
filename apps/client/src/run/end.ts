@@ -258,6 +258,9 @@ export function openRunEndScreen(options: RunEndOptions): { close(): void } {
     scene: options.scene,
     host: hearthView,
     covered: () => ({ top: head.offsetHeight, bottom: next.offsetHeight }),
+    ...(summary.outcome === "wiped" && {
+      beaten: summary.party.map((member) => member.injuries.length > 0),
+    }),
     onFace: (i, face) => faces[i]?.replaceChildren(...(face ? [face] : [])),
   });
   replace(options.root, element);

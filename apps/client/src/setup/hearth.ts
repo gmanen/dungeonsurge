@@ -94,19 +94,27 @@ const POSE_STEP = 0.12;
 const between = ({ min, max }: { min: number; max: number }): number =>
   min + Math.random() * (max - min);
 
+export interface HearthOptions {
+  content: Content;
+  /** Its biome is the place. */
+  territory: string;
+  /** The page's 3D scene. */
+  scene(): Promise<FightRenderer>;
+  host: HTMLElement;
+  /** How much of the picture's top and bottom is under other things, in CSS pixels. */
+  covered(): { top: number; bottom: number };
+  /** After a defeat: for each seat, whether that one is hurt. They sit with hanging heads. */
+  beaten?: readonly boolean[];
+  /** The portrait of whoever now has a seat; null while there is none of them yet. */
+  onFace(seat: number, face: HTMLCanvasElement | null): void;
+}
+
 /**
  * The party by the fire, for a screen that is there before the scene is: the
  * controls come first, the fire is lit as soon as the scene is made. A scene
  * that cannot be made leaves the screen as it is.
  */
-export function lightHearth(options: {
-  content: Content;
-  territory: string;
-  scene(): Promise<FightRenderer>;
-  host: HTMLElement;
-  covered(): { top: number; bottom: number };
-  onFace(seat: number, face: HTMLCanvasElement | null): void;
-}): Hearth {
+export function lightHearth(options: HearthOptions): Hearth {
   const { content, host } = options;
   let hearth: Hearth | null = null;
   let party: readonly (CharacterBuild | null)[] = [];
@@ -120,7 +128,7 @@ export function lightHearth(options: {
       const index = indexContent(content);
       const biome = index.biomes.get(index.territories.get(options.territory)?.biome ?? "");
       if (closed || !biome) return;
-      hearth = openHearth(content, biome, renderer, host, options.covered, options.onFace);
+      hearth = openHearth(content, biome, renderer, options);
       hearth.show(party);
     } catch (error) {
       console.error(error);
@@ -144,11 +152,7 @@ function openHearth(
   content: Content,
   biome: Biome,
   renderer: FightRenderer,
-  host: HTMLElement,
-  /** How much of the picture's top and bottom is under other things, in CSS pixels. */
-  covered: () => { top: number; bottom: number },
-  /** The portrait of whoever now has a seat; null while there is none of them yet. */
-  onFace: (seat: number, face: HTMLCanvasElement | null) => void,
+  { host, covered, beaten, onFace }: HearthOptions,
 ): Hearth {
   const { stage } = renderer;
   const index = indexContent(content);
@@ -170,11 +174,16 @@ function openHearth(
 
   function memberAt(build: CharacterBuild, i: number): Member {
     const spec = characterFigure(content, build);
+    const key = `hearth:${i}:${JSON.stringify(spec)}`;
+    if (beaten) {
+      const doing = beaten[i] ? "ache" : "brood";
+      return { key, spec, pastimes: [], doing, left: Infinity, posing: 0 };
+    }
     const pastimes = pastimesAt(content, build, SEATS[i]!);
     const { low } = SEATS[i]!;
     const first = low ? pastimes[Math.floor(Math.random() * pastimes.length)] : undefined;
     return {
-      key: `hearth:${i}:${JSON.stringify(spec)}`,
+      key,
       spec,
       pastimes,
       doing: first?.doing ?? null,
