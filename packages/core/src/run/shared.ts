@@ -52,11 +52,11 @@ export const memberName = (member: RunMember): string => member.build.name;
 export const itemName = (content: Content, instance: ItemInstance): string =>
   indexContent(content).items.get(instance.item)?.name ?? instance.item;
 
-/** "the Rat nest", or "The Crypt Gate" as it is. */
+/** "the Rat nest", or "The Crypt Gate" and "Hask's hall" as they are. */
 export function roomName(content: Content, map: DungeonMap, id: RoomId): string {
   const room = map.rooms[id];
   const name = (room && indexContent(content).rooms.get(room.template)?.name) ?? id;
-  return name.startsWith("The ") ? name : `the ${name}`;
+  return /^(The|\S+'s) /.test(name) ? name : `the ${name}`;
 }
 
 /** "the chest", "the wooden table". */

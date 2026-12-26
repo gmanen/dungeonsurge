@@ -44,9 +44,9 @@ export function propName(content: Content, state: RunState, id: string): string 
   return prop?.name ?? placed?.prop ?? "thing";
 }
 
-/** "the Rat nest", but "The Crypt Gate" keeps its own article. */
+/** "the Rat nest", but "The Crypt Gate" keeps its own article, and "Hask's hall" needs none. */
 export function the(name: string): string {
-  return /^the\s/i.test(name) ? name : `the ${name}`;
+  return /^(the|\S+'s)\s/i.test(name) ? name : `the ${name}`;
 }
 
 /** First letter up, for a name that starts a sentence. */

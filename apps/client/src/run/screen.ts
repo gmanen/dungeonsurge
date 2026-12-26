@@ -791,8 +791,9 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   function renderOffers(state: RunState): void {
     const list = propOffers(content, state);
     // Whoever asked for a moment says when they are ready.
+    const won = state.complete && !upcoming && !scene;
     const ready = thinking && isWithThem(state) && meeting;
-    const key = [...list.map((o) => o.prop), state.complete, Boolean(ready)].join(",");
+    const key = [...list.map((o) => o.prop), won, Boolean(ready)].join(",");
     if (key === shownOffers) return;
     shownOffers = key;
     replace(
@@ -820,9 +821,9 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
         ),
       ),
       // Once the run is won the way out is what comes next.
-      state.complete && leaveButton,
+      won && leaveButton,
     );
-    leaveButton.classList.toggle("primary", state.complete && list.length === 0);
+    leaveButton.classList.toggle("primary", won && list.length === 0);
   }
 
   function renderLog(): void {

@@ -2,6 +2,7 @@ import { loadContent } from "@dungeonsurge/content";
 import { blankForm, playRun, register, runSummary } from "@dungeonsurge/core";
 import { describe, expect, it } from "vitest";
 import { nextLine } from "../src/guild/talk.ts";
+import { the } from "../src/run/log.ts";
 import { exploreHint, fightHint } from "../src/run/text.ts";
 import type { StorageLike } from "../src/setup/library.ts";
 import { loadStory, newStory, saveStory, STORY_KEY, storyAfter } from "../src/story.ts";
@@ -50,9 +51,26 @@ describe("the story from the guild's desk on", () => {
     expect(loadStory(content, storage)).toEqual(after);
   });
 
-  it("damaged or outdated, it counts as none", () => {
+  it("one from an older version opens too, without what the game no longer knows", () => {
     const storage = box();
-    for (const raw of ["{", '{"party":[]}', JSON.stringify({ ...after, territory: "gone" })]) {
+    const [me, ...others] = after.party;
+    const gone = { item: "old-hat", rarity: "common", affixes: [] };
+    const old = {
+      ...me!,
+      skills: { ...me!.skills, "old-trick": 1 },
+      loadout: [...me!.loadout, "old-trick"],
+      equipment: [...me!.equipment, gone],
+    };
+    saveStory(storage, { party: [old, ...others], territory: "old-cellar" });
+    expect(loadStory(content, storage)).toEqual({
+      party: after.party,
+      territory: content.registration.territory,
+    });
+  });
+
+  it("damaged, it counts as none", () => {
+    const storage = box();
+    for (const raw of ["{", '{"party":[]}', '{"party":[{"name":"Mina"}]}']) {
       storage.kept.set(STORY_KEY, raw);
       expect(loadStory(content, storage)).toBeNull();
     }
@@ -95,5 +113,12 @@ describe("what newcomers are told", () => {
     expect(exploreHint(content, hurt)).toContain("draught");
     const sword = { item: "short-sword", rarity: "common", affixes: [] };
     expect(exploreHint(content, { ...on, pack: { ...on.pack, items: [sword] } })).toContain("worn");
+  });
+});
+
+describe("rooms in sentences", () => {
+  it("one that belongs to somebody needs no article", () => {
+    expect(the("Hask's hall")).toBe("Hask's hall");
+    expect(the("Rat nest")).toBe("the Rat nest");
   });
 });

@@ -30,13 +30,41 @@ export function storyAfter(content: Content, state: RunState, summary: RunSummar
   return { party: keptBuilds(state, summary), territory: on ?? state.territory };
 }
 
-/** The story of an earlier visit; null without one, or when the game no longer knows what is in it. */
+/** A build from an older version of the game, without what the game no longer knows. */
+function known(content: Content, build: CharacterBuild): CharacterBuild {
+  const index = indexContent(content);
+  const { special, ...rest } = build;
+  return {
+    ...rest,
+    ...(special !== undefined && index.skills.has(special) && { special }),
+    skills: Object.fromEntries(Object.entries(build.skills).filter(([id]) => index.skills.has(id))),
+    loadout: build.loadout.filter((id) => index.skills.has(id)),
+    equipment: build.equipment.filter(
+      ({ item, rarity, affixes }) =>
+        index.items.has(item) &&
+        index.rarities.has(rarity) &&
+        affixes.every((id) => index.affixes.has(id)),
+    ),
+  };
+}
+
+/**
+ * The story of an earlier visit; null without one, or when it cannot be read. One from an older
+ * version opens too: what the game no longer knows is left out, and a door that is gone leads to
+ * where everybody begins.
+ */
 export function loadStory(content: Content, storage: StorageLike | null): Story | null {
   try {
     const raw = JSON.parse(storage?.getItem(STORY_KEY) ?? "null") as Partial<Story> | null;
-    if (!raw || !indexContent(content).territories.has(raw.territory ?? "")) return null;
-    const party = CharacterBuildSchema.array().min(1).safeParse(raw.party);
-    return party.success ? { party: party.data, territory: raw.territory! } : null;
+    const party = CharacterBuildSchema.array().min(1).safeParse(raw?.party);
+    if (!party.success) return null;
+    const there = raw?.territory ?? "";
+    return {
+      party: party.data.map((build) => known(content, build)),
+      territory: indexContent(content).territories.has(there)
+        ? there
+        : content.registration.territory,
+    };
   } catch {
     return null;
   }

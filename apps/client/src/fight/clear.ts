@@ -25,6 +25,8 @@ const REACH = 14 * UNIT;
 const LEADER = 3;
 /** And so does the enemy nearest to them: companions who keep their distance must not pull it out of sight. */
 const FOE = 3;
+/** It has more room around it: what it swings is to be seen, and bosses are large. */
+const FOE_SIZE = 1.8;
 /** What a pixel of moving the view costs against a pixel of somebody hidden: it goes back when it can. */
 const MOVING = 0.15;
 /** The view gives way by no more than these shares of its width and height. */
@@ -71,15 +73,19 @@ export function giveWay(
     const feet = worldToView(view, at);
     const far = Math.hypot(at.x - leader.x, at.y - leader.y);
     const matters = i === 0 ? LEADER : at === foe ? FOE : 1;
-    return { feet, weight: i === 0 ? matters : matters * Math.max(0, 1 - far / REACH) };
+    return {
+      feet,
+      wide: HALF_WIDTH * (at === foe ? FOE_SIZE : 1),
+      weight: i === 0 ? matters : matters * Math.max(0, 1 - far / REACH),
+    };
   });
   const cost = (by: Point): number => {
     let sum = MOVING * Math.hypot(by.x, by.y);
-    for (const { feet, weight } of inSight) {
+    for (const { feet, wide, weight } of inSight) {
       const [x, y] = [feet.x + by.x, feet.y + by.y];
       const who = {
-        left: x - HALF_WIDTH * view.zoom,
-        right: x + HALF_WIDTH * view.zoom,
+        left: x - wide * view.zoom,
+        right: x + wide * view.zoom,
         top: y - TALL * view.zoom,
         bottom: y + BELOW * view.zoom,
       };
