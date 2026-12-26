@@ -307,8 +307,8 @@ export function shinesOf(parts: WornParts): Shine[] {
       {
         at,
         way: lamp ? null : way.normalize(),
-        reach: lamp ? 5.2 + 3 * area : 4.2,
-        strong: lamp ? 0.85 : Math.min(0.6, 0.35 + 0.15 * area),
+        reach: lamp ? 4.5 + 3 * area : 3,
+        strong: lamp ? 0.85 : Math.min(0.5, 0.28 + 0.12 * area),
       },
     ];
   });
@@ -327,6 +327,8 @@ function glowOf(
   const step = (2 * wide) / GLOW_POINTS;
   /** The way to the light (x, z), how much, and its height, summed up. */
   const sum = new Float32Array(GLOW_POINTS * GLOW_POINTS * 4);
+  /** How much of it is there: the strongest counts, others add little, so that lamps in a row stay single pools. */
+  const most = new Float32Array(GLOW_POINTS * GLOW_POINTS);
   const known = new Map<string, Shine[]>();
   for (const { id, at, turned } of placed) {
     const parts = models.get(id);
@@ -353,6 +355,7 @@ function glowOf(
           sum[k + 1] = sum[k + 1]! - (dz / (away + 0.4)) * much;
           sum[k + 2] = sum[k + 2]! + much;
           sum[k + 3] = sum[k + 3]! + much * p.y;
+          most[k / 4] = most[k / 4]! + much ** 4;
         }
     }
   }
@@ -362,8 +365,7 @@ function glowOf(
     const all = much || 1;
     points[k] = 127.5 + (127.5 * sum[k]!) / all;
     points[k + 1] = 127.5 + (127.5 * sum[k + 1]!) / all;
-    // Many lamps together do not bleach.
-    points[k + 2] = 255 * (1 - Math.exp(-1.25 * much));
+    points[k + 2] = 255 * (1 - Math.exp(-1.35 * most[k / 4]! ** 0.25));
     points[k + 3] = 255 * Math.min(1, sum[k + 3]! / all / GLOW_HIGH);
   }
   const map = new DataTexture(points, GLOW_POINTS, GLOW_POINTS, RGBAFormat);
@@ -371,6 +373,9 @@ function glowOf(
   map.needsUpdate = true;
   return { map, wide };
 }
+
+/** Weathers all hewn stone: fresh from the quarry it would outshine the ground. */
+const STONE = 0xc3bab6;
 
 const UP = new Vector3(0, 1, 0);
 const ONE = new Vector3(1, 1, 1);
@@ -469,7 +474,8 @@ export function buildTown(
     lay(lit(ink, {}, through), surfaces.reliefs[kind], surfaces.deep, { depth });
   /** How each matter looks, open to those in `through`. */
   const paints: Record<string, (through: InSight | null) => Material> = {
-    stone: (through) => laid("rock", 0, 1, through),
+    // Hewn blocks, each of one tone with a few strokes: the fine relief of rock would read as blotches from here.
+    stone: (through) => lit(1, { color: STONE }, through, 0.42),
     wood: (through) => laid("timber", 0, 1, through),
     iron: (through) => laid("iron", 0, 1, through),
     // Up close, the grain of stone would be a rash on these. How large their uv is: UV_SCALE in tools/props/shapes.py.
@@ -477,6 +483,8 @@ export function buildTown(
     leather: (through) => laid("grain", 0, 1, through),
     plaster: (through) => lit(1, {}, through, 0.5),
     tile: (through) => lit(0.8, {}, through, 0.6),
+    // The mountain: broad planes of light and shade, a few large strokes on them.
+    crag: (through) => lit(0.7, {}, through, 0.16),
     plain: (through) => lit(1, {}, through),
     leaf: (through) => lit(0, { side: DoubleSide }, through),
     glow: (through) =>
@@ -490,7 +498,7 @@ export function buildTown(
   const materials: Record<string, Material> = {
     ...Object.fromEntries(Object.entries(paints).map(([matter, paint]) => [matter, paint(sight)])),
     // Of a tree only the leaves open: its bed and trunk hide next to nothing.
-    "tree stone": laid("rock", 0, 1, null),
+    "tree stone": lit(1, { color: STONE }, null, 0.42),
     "tree wood": laid("timber", 0, 1, null),
     "tree plain": lit(1, {}, null),
   };
