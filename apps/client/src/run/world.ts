@@ -394,10 +394,16 @@ export function createWorldView(
       if (!said) return;
       const head = worldToView(view, at, figure.height);
       speech.push({
+        key,
         text: said.text,
         at: { x: head.x, y: head.y - 10 },
         ink: { size: 13, color: 0x1a1a1a, weight: 500 },
-        box: { fill: 0xf4efe4, edge: 0x1a1a1a, wrap: 200, tail: true },
+        box: {
+          fill: 0xf4efe4,
+          edge: 0x1a1a1a,
+          wrap: Math.min(200, hud.canvas.clientWidth * 0.42),
+          tail: true,
+        },
       });
     });
     // All at once, so that bubbles close together push each other apart.
