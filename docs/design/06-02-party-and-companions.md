@@ -156,6 +156,13 @@ Two companions per job so far: one at level 12 and one at level 20, each with al
 | Chaplain | Odo | Maren |
 | Evoker | Quill | Thessaly |
 
+Everybody in the cast is a man or a woman, and texts say "he" or "she" accordingly. A new character is made as one of the two from the start: model, texts and voice.
+
+| | Companions | Preset leaders |
+| --- | --- | --- |
+| She | Maren, Quill, Rhosyn, Thessaly | Dame Ysolt, Ilse, Isolde, Mother Anselma, Pim, Shade, Sister Elin, Veska, Wren |
+| He | Dorn, Finch, Hale, Odo | Brakk, Brother Tomas, Magister Corvin, Orwen, Rurik, Ser Aldric |
+
 Nine preset parties, each one leader and three companions of the leader's level. Every party has combos in both directions: "Opens" is what the leader sets up for the companions, "Is set up by" is what the companions lay for the leader's payoffs.
 
 | Party | Leader | Companions | Opens | Is set up by |
