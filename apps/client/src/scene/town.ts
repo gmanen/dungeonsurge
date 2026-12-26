@@ -614,6 +614,8 @@ export function buildTown(
 
   for (const { model, at, turn } of town.background) put(model, at, turn, null, false);
 
+  /** Where the party stands: smoke hides none of them. */
+  const party = Array.from({ length: IN_SIGHT }, () => new Vector3(0, -FAR, 0));
   const smoke = createSmoke(
     placed.flatMap(({ id, at, turned }) =>
       (CHIMNEYS[id] ?? []).map(([x, y, z, size]) => ({
@@ -623,6 +625,7 @@ export function buildTown(
     ),
     time,
     duskOf(light),
+    party,
   );
 
   const standing = plan.children.filter(
@@ -648,6 +651,7 @@ export function buildTown(
       // One look a frame, at one of them: from the hip, then from the head.
       looked = (looked + 1) % (IN_SIGHT * 2);
       const who = at[looked >> 1];
+      party.forEach((place, i) => at[i] && place.set(...at[i]));
       if (who) {
         blinds ??= {
           standing: new Blinds(
