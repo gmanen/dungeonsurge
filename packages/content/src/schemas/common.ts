@@ -89,3 +89,24 @@ export const ThingSymbol = z.enum([
   "map",
 ]);
 export type ThingSymbol = z.infer<typeof ThingSymbol>;
+
+/** The badge of a status over a head: must be told apart when it is as small as a letter. */
+export const StatusSymbol = z.enum([
+  "drop",
+  "bubbles",
+  "flame",
+  "hourglass",
+  "anchor",
+  "star",
+  "alarm",
+  "unseen",
+  "sun",
+  "up",
+  "down",
+  "bolt",
+  "blade",
+  "shield",
+  "cracked-shield",
+  "target",
+]);
+export type StatusSymbol = z.infer<typeof StatusSymbol>;

@@ -1039,6 +1039,16 @@ describe("speech bubbles", () => {
     expect(out[3]).toEqual(rects[3]);
     expect(out[1]!.bottom).toBe(205);
   });
+
+  it("keep clear of the health bars, which stay where they are", () => {
+    const bars = [
+      { x: 110, bottom: 195, w: 40, h: 20 },
+      { x: 90, bottom: 170, w: 40, h: 8 },
+    ];
+    const [out] = separate([{ x: 100, bottom: 200, w: 120, h: 30 }], 4, bars);
+    for (const bar of bars) expect(overlaps(out!, bar)).toBe(false);
+    expect(out!.bottom).toBeLessThan(170);
+  });
 });
 
 describe("characters made of parts", () => {

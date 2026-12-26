@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Color, Id, PositiveInt, ScaledSchema } from "./common.ts";
+import { Color, Id, PositiveInt, ScaledSchema, StatusSymbol } from "./common.ts";
 import { MoveSchema, Seconds } from "./moves.ts";
 
 /** "physical" is reduced by armor; "magic" and "pure" are not. */
@@ -113,6 +113,8 @@ export const StatusSchema = z.strictObject({
   id: Id,
   name: z.string().min(1),
   color: Color,
+  /** What is drawn on its badge. */
+  symbol: StatusSymbol,
   description: z.string().min(1),
   /** Whether it helps or hurts its bearer. */
   polarity: z.enum(["buff", "debuff"]),

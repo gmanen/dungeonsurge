@@ -1029,7 +1029,7 @@
   }
 
   .run-minimap-canvas {
-    zoom: 0.62;
+    zoom: 0.54;
   }
 
   .world-buttons {
@@ -1121,6 +1121,56 @@
 
 @media (pointer: coarse) {
   .skill-slots kbd {
+    display: none;
+  }
+
+  /* The party in one row along the top: a column of cards lay over the fight. */
+  .party-cards {
+    display: flex;
+    gap: 5px;
+  }
+
+  .member-card {
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .play .member-card .card-face {
+    width: 48px;
+    height: 48px;
+  }
+
+  .card-body {
+    width: 55px;
+  }
+
+  .play .member-card .card-name {
+    order: 1;
+    overflow: hidden;
+    font-size: 13px;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .play .member-card .card-hp {
+    height: 7px;
+    margin: 0 0 1px;
+    border-width: 1.5px;
+  }
+
+  .is-leader .card-hp-text {
+    display: none;
+  }
+
+  .card-doing {
+    order: 2;
+    font-size: 11px;
+    text-align: center;
+  }
+
+  .is-fighting .card-doing,
+  .fight-screen .card-doing {
     display: none;
   }
 

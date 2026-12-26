@@ -40,10 +40,15 @@ export interface HudPen {
    * Several plates at once (speech bubbles) that push each other apart: a
    * plate that would overlap one nearer its anchor moves up above it, so
    * all of them stay readable. Its tail still points at its own anchor.
+   * They also keep clear of what is `taken`, such as health bars.
    */
-  plates(items: readonly PlateItem[]): void;
+  plates(items: readonly PlateItem[], taken?: readonly PlateRect[]): void;
   bar(at: Point, width: number, height: number, share: number, color: number): void;
   dot(at: Point, radius: number, color: number, edge?: number): void;
+  /** The dark plate of a small symbol: `pointed` downwards for what hurts, else round. */
+  badge(at: Point, radius: number, form: "round" | "pointed", edge: number): void;
+  /** A symbol drawn on a square of 48, this many pixels wide, its middle at `at`. */
+  shape(path: Path2D, at: Point, width: number, color: number): void;
   star(at: Point, radius: number, color: number): void;
   cross(at: Point, radius: number, width: number, color: number, alpha?: number): void;
 }
@@ -58,6 +63,8 @@ export interface PlateBox {
 }
 
 export interface PlateItem {
+  /** Whose it is: a plate that has to move up or down then glides there. */
+  key: string;
   text: string;
   at: Point;
   ink: HudInk;
@@ -74,15 +81,20 @@ export interface PlateRect {
 
 /**
  * Moves rects up until none overlaps another, keeping each as low (near its
- * anchor) as it can. The lowest anchors keep their place first. Pure.
+ * anchor) as it can. The lowest anchors keep their place first. What is
+ * `taken` never moves: the rects keep clear of that too. Pure.
  */
-export function separate(rects: readonly PlateRect[], gap = 4): PlateRect[] {
+export function separate(
+  rects: readonly PlateRect[],
+  gap = 4,
+  taken: readonly PlateRect[] = [],
+): PlateRect[] {
   const order = rects.map((r, i) => i).sort((a, b) => rects[b]!.bottom - rects[a]!.bottom || a - b);
-  const placed: PlateRect[] = [];
+  const placed: PlateRect[] = [...taken];
   const out: PlateRect[] = rects.map((r) => ({ ...r }));
   for (const i of order) {
     const r = out[i]!;
-    for (let tries = 0; tries < rects.length + 1; tries++) {
+    for (let tries = 0; tries < rects.length + taken.length + 1; tries++) {
       const hit = placed.find(
         (p) =>
           Math.abs(p.x - r.x) * 2 < p.w + r.w + gap * 2 &&
@@ -117,6 +129,8 @@ export function createHud(): Hud {
   let height = 0;
   let ratio = 1;
   let drawn = false;
+  /** How far each plate is lifted off its anchor now, by key. */
+  let lifts = new Map<string, number>();
 
   function font(ink: HudInk): void {
     ctx.font = `${ink.weight ?? 700} ${ink.size.toFixed(1)}px ${HUD_FONT}`;
@@ -186,31 +200,39 @@ export function createHud(): Hud {
       );
       return top;
     },
-    plates(items) {
+    plates(items, taken = []) {
       const sized = items.map((item) => {
         font(item.ink);
         const pad = item.box.pad ?? 5;
         const lines = item.box.wrap ? wrapLines(item.text, item.box.wrap) : [item.text];
         const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + pad * 2.6;
         const h = lines.length * item.ink.size * 1.25 + pad * 1.4;
-        return { x: item.at.x, bottom: item.at.y, w, h };
+        // As `plate` keeps it inside the picture.
+        const x = Math.min(Math.max(item.at.x, w / 2 + 2), Math.max(w / 2 + 2, width - w / 2 - 2));
+        return { x, bottom: item.at.y, w, h };
       });
-      const moved = separate(sized);
+      const moved = separate(sized, 4, taken);
+      const before = lifts;
+      lifts = new Map();
       items.forEach((item, i) => {
         const r = moved[i] as PlateRect;
-        const lifted = sized[i]!.bottom - r.bottom;
+        const goal = sized[i]!.bottom - Math.max(r.bottom, r.h + 2);
+        const was = before.get(item.key) ?? goal;
+        const lifted = was + (goal - was) * 0.2;
+        lifts.set(item.key, lifted);
+        const bottom = item.at.y - lifted;
         if (lifted > 1 && item.box.tail) {
           // A thin stalk from the lifted plate down to its speaker.
           ctx.globalAlpha = 0.7;
           ctx.strokeStyle = css(item.box.edge);
           ctx.lineWidth = 1.5;
           ctx.beginPath();
-          ctx.moveTo(item.at.x, r.bottom);
+          ctx.moveTo(item.at.x, bottom);
           ctx.lineTo(item.at.x, item.at.y);
           ctx.stroke();
           ctx.globalAlpha = 1;
         }
-        pen.plate(item.text, { x: r.x, y: r.bottom }, item.ink, item.box);
+        pen.plate(item.text, { x: item.at.x, y: bottom }, item.ink, item.box);
       });
     },
     bar(at, w, h, share, color) {
@@ -231,6 +253,35 @@ export function createHud(): Hud {
       ctx.lineWidth = 1.2;
       ctx.strokeStyle = css(edge);
       ctx.stroke();
+    },
+    badge(at, r, form, edge) {
+      ctx.beginPath();
+      if (form === "round") ctx.arc(at.x, at.y, r, 0, Math.PI * 2);
+      else {
+        ctx.moveTo(at.x - r, at.y - r);
+        ctx.lineTo(at.x + r, at.y - r);
+        ctx.lineTo(at.x + r, at.y + r * 0.55);
+        ctx.lineTo(at.x, at.y + r * 1.3);
+        ctx.lineTo(at.x - r, at.y + r * 0.55);
+        ctx.closePath();
+      }
+      ctx.lineJoin = "round";
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(0, 0, 0, 0.85)";
+      ctx.stroke();
+      ctx.fillStyle = "#17131c";
+      ctx.fill();
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = css(edge);
+      ctx.stroke();
+    },
+    shape(path, at, w, color) {
+      ctx.save();
+      ctx.translate(at.x - w / 2, at.y - w / 2);
+      ctx.scale(w / 48, w / 48);
+      ctx.fillStyle = css(color);
+      ctx.fill(path, "evenodd");
+      ctx.restore();
     },
     star(at, radius, color) {
       ctx.beginPath();
