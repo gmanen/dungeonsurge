@@ -5,7 +5,7 @@ import { h } from "../dom.ts";
 import { adventurerCard } from "./card.ts";
 
 /** How the picture on a card is taken: a plain pale wall, head and shoulders. */
-export const CARD_SITTING = { ground: new Color("#b9c6cc"), wide: 1.3 };
+export const CARD_SITTING = { ground: new Color("#b9c6cc"), wide: 1.12 };
 /** Pixels of that picture. */
 export const CARD_FACE = 420;
 
