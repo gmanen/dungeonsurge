@@ -603,7 +603,7 @@ FACES = {
 
 
 # How far the skin goes back between the lips, in metres: seen from the side, the outline opens there.
-OPENS = {"eager": 0.0045, "beam": 0.0075, "oh": 0.0085, "wince": 0.0080, "glad": 0.0060, "set": 0.0025, "snarl": 0.0040, "shout": 0.0085}
+OPENS = {"say": 0.0025, "ah": 0.0060, "eager": 0.0045, "beam": 0.0075, "oh": 0.0085, "wince": 0.0080, "glad": 0.0060, "set": 0.0025, "snarl": 0.0040, "shout": 0.0085}
 # How somebody looks in a fight, where it is not the clenched teeth of `set`: pressed together, bared on one side, a shout.
 EFFORT = {
     "pressed": ("aldric", "ilse", "isolde", "maren", "orwen", "shade"),
@@ -1069,6 +1069,12 @@ def paint(look, shut=False, mood=None, close=False, apart=False):
         c.lay(c.shape(stroke([(0.0560, 0.1300), (0.0495, 0.1170), (0.0470, 0.1085)], [0.0008, 0.0042, 0.0018])), (222, 222, 222), SKIN)
         c.lay(c.shape(stroke([(0.0578, 0.1290), (0.0512, 0.1165), (0.0484, 0.1080)], [0.0002, 0.0018, 0.0002])), (92, 92, 92), SKIN)
         c.lay(c.shape(stroke([(0.0475, 0.0745), (0.0448, 0.0690), (0.0436, 0.0600)], [0.0003, 0.0025, 0.0002])), (92, 92, 92), SKIN)
+    lips(c, f)
+    return c
+
+
+def lips(c, f):
+    """The mouth as it is seen from the front."""
     line, corner = (84, 84, 84), 0.0165
     if f["mouth"] == "smile":
         m = [(-corner * 0.72, 0.0407), (-corner * 0.35, 0.0377), (corner * 0.35, 0.0377), (corner * 0.72, 0.0407)]
@@ -1106,13 +1112,15 @@ def paint(look, shut=False, mood=None, close=False, apart=False):
         # Lips pressed together: a short hard line, its ends pulled down, and the lower lip pushed up under it.
         c.lay(c.shape(stroke([(-0.0098, 0.0357), (-0.0060, 0.0374), (0.0004, 0.0378), (0.0064, 0.0375), (0.0104, 0.0360)], [0.0004, 0.0017, 0.0020, 0.0017, 0.0004])), (62, 62, 62), SKIN)
         c.lay(c.shape(stroke([(-0.0050, 0.0316), (0, 0.0322), (0.0050, 0.0316)], [0.0002, 0.0014, 0.0002])), (128, 128, 128), SKIN, 0.8)
-    elif f["mouth"] in ("set", "wince", "glad", "snarl", "shout"):
+    elif f["mouth"] in ("set", "wince", "glad", "snarl", "shout", "say", "ah"):
         # An open mouth: its upper line bends one way and its lower another; dark inside, teeth above, a tongue below.
         top, low, teeth = {
             "set": ([(-0.0138, 0.0376), (-0.0058, 0.0389), (0.0060, 0.0388), (0.0142, 0.0374)], [(0.0094, 0.0322), (-0.0090, 0.0323)], 1.0),
             "snarl": ([(-0.0104, 0.0366), (-0.0050, 0.0380), (0.0060, 0.0396), (0.0136, 0.0418)], [(0.0112, 0.0336), (-0.0052, 0.0344)], 0.8),
             "shout": ([(-0.0112, 0.0378), (-0.0052, 0.0394), (0.0056, 0.0394), (0.0116, 0.0376)], [(0.0086, 0.0270), (-0.0082, 0.0270)], 0.30),
             "wince": ([(-0.0150, 0.0356), (-0.0066, 0.0390), (0.0048, 0.0382), (0.0134, 0.0352)], [(0.0082, 0.0306), (-0.0096, 0.0306)], 0.62),
+            "say": ([(-0.0084, 0.0384), (-0.0032, 0.0380), (0.0036, 0.0380), (0.0088, 0.0385)], [(0.0046, 0.0343), (-0.0040, 0.0343)], 0.0),
+            "ah": ([(-0.0116, 0.0396), (-0.0050, 0.0386), (0.0054, 0.0386), (0.0121, 0.0398)], [(0.0074, 0.0296), (-0.0064, 0.0296)], 0.30),
             "glad": ([(-0.0132, 0.0410), (-0.0054, 0.0381), (0.0058, 0.0381), (0.0140, 0.0416)], [(0.0062, 0.0322), (-0.0050, 0.0322)], 0.34),
         }[f["mouth"]]
         inside = c.shape(np.vstack([spline(top, 30), spline([top[-1], *low, top[0]], 30)]))
@@ -1120,7 +1128,8 @@ def paint(look, shut=False, mood=None, close=False, apart=False):
         if teeth < 1:
             c.lay(ImageChops.multiply(inside, c.shape(disc(0.0004, low[0][1] - 0.0002, 0.0052, 0.0022))), "#c9686a")
         white = np.array(top) - [0, 0.0009]
-        c.lay(ImageChops.multiply(inside, c.shape(np.vstack([spline(np.array(top) + [0, 0.001], 30), spline(white - [0, 0.0052 * teeth], 30)[::-1]]))), "#f4ecea")
+        if teeth:
+            c.lay(ImageChops.multiply(inside, c.shape(np.vstack([spline(np.array(top) + [0, 0.001], 30), spline(white - [0, 0.0052 * teeth], 30)[::-1]]))), "#f4ecea")
         if teeth == 1:  # clenched: the two rows meet in a line
             c.lay(ImageChops.multiply(inside, c.shape(stroke(np.array(top) - [0, 0.0032], [0.0005, 0.0009, 0.0005]))), "#7d4a50")
         c.lay(c.shape(stroke(top, [0.0005, 0.0015, 0.0015, 0.0005])), (60, 60, 60), SKIN)
@@ -1222,6 +1231,29 @@ def side_part(look, mood=None):
     # A little under the skin, or it would stand out beyond the outline; the game draws it as if it were nearer (`laidOn`).
     p = np.stack([xx, hh + CHIN, front_of_face(xx, hh) - 0.0005], -1)
     part.grid(p, patch, painted, away=(0, CHIN + 0.09, -0.2), vs=(high - rows) / (high - low), normals=round_face)
+    return part
+
+
+TALK = {"small": "say", "wide": "ah", "round": "oh"}  # the mouths of somebody who speaks, laid over whatever face there is
+
+
+def talk_part(look, shape):
+    """
+    One mouth of somebody who speaks, on a patch of skin that covers the mouth of the face below, so that every mood can talk.
+    The game shows one after another (`speech.ts`).
+    """
+    part = Part(Atlas(264, 264))
+    patch = part.atlas.patch(256, 256)
+    c = Canvas()
+    c.lay(c.shape(disc(0, 0.0362, 0.0196, 0.0088)).filter(ImageFilter.GaussianBlur(9)), (200, 200, 200), SKIN)
+    lips(c, {**FACES[look], "mouth": TALK[shape]})
+    across, low, high = 0.026, 0.0225, 0.0505
+    box = [round(v) for v in (*c.px([(-across, high)])[0], *c.px([(across, low)])[0])]
+    patch.rgb, patch.mask, patch.alpha = (i.crop(box).resize((256, 256), Image.Resampling.BOX) for i in (c.rgb, c.mask, c.alpha))
+    rows = np.array([high, *[h for h in MOUTH if low < h < high][::-1], low])
+    xx, hh = np.meshgrid(np.linspace(-across, across, 25), rows)
+    part.opens = OPENS[TALK[shape]]
+    part.grid(np.stack([xx, hh + CHIN, front_of_face(xx, hh) + 0.0002], -1), patch, painted, away=(0, CHIN + 0.09, -0.2), vs=(high - rows) / (high - low), normals=round_face)
     return part
 
 

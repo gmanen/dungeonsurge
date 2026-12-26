@@ -6,6 +6,8 @@
  */
 import type { Registration } from "@dungeonsurge/content";
 import {
+  BoxGeometry,
+  CanvasTexture,
   Color,
   DataTexture,
   DirectionalLight,
@@ -20,6 +22,7 @@ import {
   PCFShadowMap,
   PerspectiveCamera,
   Scene,
+  SRGBColorSpace,
   Vector2,
   Vector3,
   Vector4,
@@ -45,6 +48,10 @@ export interface Desk {
   readonly canvas: HTMLCanvasElement;
   /** What the clerk's face shows. */
   mood: Mood | null;
+  /** The clerk is saying something. */
+  speaks: boolean;
+  /** The clerk holds out the card. */
+  offers: boolean;
   /** The papers lie before the visitor. */
   papers: boolean;
   /** How much of the window lies under other things: of its height at the bottom, of its width at the right, 0 to 1. */
@@ -66,7 +73,7 @@ export interface Desk {
 
 /** Where the visitor's eyes are, and where the clerk stands. */
 const EYE = new Vector3(0, 1.7, 2.3);
-const CLERK_Z = -0.82;
+const CLERK_Z = -0.66;
 /**
  * What has to be in the picture at the clerk's distance: so wide and so high, and the middle of that this high up, in scene
  * units. Where little of the window is free, her face is enough.
@@ -78,6 +85,35 @@ const PAPERS = { from: -0.34, to: 0.13, seconds: 0.7 };
 const COUNTER = 1.06;
 
 const smooth = (t: number): number => t * t * (3 - 2 * t);
+
+/** The six sides of a small adventurer card: only the one that looks out of the palm has anything on it. */
+function cardPaint(): MeshLambertMaterial[] {
+  const face = document.createElement("canvas");
+  [face.width, face.height] = [380, 260];
+  const g = face.getContext("2d")!;
+  const box = (colour: string, ...at: [number, number, number, number]): void => {
+    g.fillStyle = colour;
+    g.fillRect(...at);
+  };
+  box("#e6bf5a", 0, 0, 380, 260);
+  box("#f3ead6", 10, 10, 360, 240);
+  box("#35609e", 10, 10, 360, 54);
+  box("#c9b797", 28, 84, 104, 146);
+  for (const [i, wide] of [190, 150, 170, 110].entries()) box("#9a8a78", 154, 98 + i * 34, wide, 9);
+  g.fillStyle = "#e6bf5a";
+  g.beginPath();
+  for (let i = 0; i < 16; i++) {
+    const far = i % 4 === 0 ? 24 : i % 2 === 0 ? 15 : 7;
+    g.lineTo(190 + Math.sin((i * Math.PI) / 8) * far, 37 - Math.cos((i * Math.PI) / 8) * far);
+  }
+  g.fill();
+  // The long side of the card lies across the fingers, its head towards her.
+  const map = new CanvasTexture(face);
+  map.colorSpace = SRGBColorSpace;
+  map.anisotropy = 8;
+  const plain = (): MeshLambertMaterial => new MeshLambertMaterial({ color: "#e6d9bd" });
+  return [new MeshLambertMaterial({ map }), plain(), plain(), plain(), plain(), plain()];
+}
 
 export function openDesk(
   { clerk, light }: Registration,
@@ -194,6 +230,10 @@ export function openDesk(
     ink,
   );
   scene.add(serving.root);
+  /** The card in her hand: on the fingers, its face up. */
+  const card = new Mesh(new BoxGeometry(0.004, 0.13, 0.19), cardPaint());
+  card.position.set(0.05, -0.17, 0);
+  card.castShadow = true;
 
   // --- the mirror ---------------------------------------------------------------
   const behind = new Scene();
@@ -212,6 +252,7 @@ export function openDesk(
 
   let time = 0;
   let slid = 0;
+  let offered = 0;
   /** The view follows what covers it, not at once. */
   const under = { bottom: 0, right: 0 };
   let moved = false;
@@ -229,6 +270,8 @@ export function openDesk(
         attentive: true,
         down: false,
         mood,
+        speaks: who === serving && desk.speaks,
+        offers: who === serving && desk.offers,
       },
       seconds,
     );
@@ -238,6 +281,10 @@ export function openDesk(
     thrift.lists = thrift.figures = thrift.shadows = false;
     time += seconds;
     at(CLERK_Z, seconds, serving, desk.mood);
+    // It is there once her hand has turned up.
+    offered = desk.offers ? offered + seconds : 0;
+    if (offered > 0.15) serving.root.getObjectByName("handR")?.add(card);
+    else card.removeFromParent();
     if (next?.loaded) {
       shown?.dispose();
       shown = next;
@@ -326,6 +373,8 @@ export function openDesk(
     canvas,
     mirror,
     mood: null,
+    speaks: false,
+    offers: false,
     papers: false,
     covered: { bottom: 0, right: 0 },
     running: true,
@@ -365,6 +414,11 @@ export function openDesk(
       shown?.dispose();
       serving.dispose();
       for (const paint of Object.values(paints)) paint.dispose();
+      card.geometry.dispose();
+      for (const side of card.material) {
+        side.map?.dispose();
+        side.dispose();
+      }
       dark.dispose();
       renderer.dispose();
       canvas.remove();

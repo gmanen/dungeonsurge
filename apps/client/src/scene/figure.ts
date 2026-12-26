@@ -105,6 +105,10 @@ export interface FigureState {
   free?: boolean;
   /** Somebody stands before it: its eyes do not wander off. */
   attentive?: boolean;
+  /** Its mouth moves, as if it said something. */
+  speaks?: boolean;
+  /** Holds something out to whoever stands before it, in its right hand. */
+  offers?: boolean;
   down: boolean;
   asleep?: boolean;
   /** What it does while it stands still at rest: sits, stretches, warms its hands. */
@@ -1145,6 +1149,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         guard: state.guard || torch === null,
         free: state.free ?? false,
         attentive: state.attentive ?? false,
+        offers: state.offers ?? false,
         down: state.down,
         asleep: state.asleep ?? false,
         stunned: state.stunned ?? false,
@@ -1237,7 +1242,10 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       if (state.windup || striking) feel("effort", MOOD_SECONDS.effort);
       moodLeft -= seconds;
       if (moodLeft <= 0) mood = state.mood ?? null;
-      rig.sync?.(seconds, state.down || (state.asleep ?? false) || needs.shut === true, mood);
+      rig.sync?.(seconds, state.down || (state.asleep ?? false) || needs.shut === true, mood, {
+        speaks: state.speaks ?? false,
+        attentive: state.attentive ?? false,
+      });
       root.updateWorldMatrix(true, false);
       dropped = state.down && fall ? laid(fall.how, fall.t) : Math.max(0, dropped - seconds * 4);
       for (const thing of held) {

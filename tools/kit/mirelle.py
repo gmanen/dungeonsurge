@@ -236,7 +236,7 @@ def hair():
     def fall(a, end, wide, lines, light, off, sway, base, start=41, dark=0.8):
         """One lock from the crown to the small of her back."""
         h.base = base
-        head = [at(a * 0.94 if a < 180 else 360 - (360 - a) * 0.94, start, 1.6 + 0.3 * off), at(a, 34, 3.0 + 0.7 * off), at(a, 25, 3.7 + 0.8 * off), at(a, 15, 5.0 + off), at(a, 7, 9.0 + off)]
+        head = [at(a * 0.94 if a < 180 else 360 - (360 - a) * 0.94, start, 1.6 + 0.3 * off), at(a, 34, 2.5 + 0.7 * off), at(a, 25, 3.7 + 0.8 * off), at(a, 15, 5.0 + off), at(a, 7, 9.0 + off)]
         mid = 180 + (a - 180) * 0.92
         down = np.linspace(1.385, end, 6)
         low = [on_back(mid + sway * math.sin(1.5 * i + 0.8), y, 0.010 + 0.0035 * off) for i, y in enumerate(down)]
@@ -263,12 +263,12 @@ def hair():
     lies = lambda a, y, o: skin_at(a, y, 0.020 + o)
     for m, d in ((1, 0.0), (-1, 0.055)):
         side = lambda v: np.asarray(v) * [m, 1, 1]
-        spine = [at(88 * m, 12, 6.0), side([0.112, 1.418, -0.006]), side(lies(58, 1.350, 0.018)), side(lies(47, 1.27 + 0.3 * d, 0.014)), side(lies(42, 1.150 + d, 0.030))]
+        spine = [at(105 * m, 16, 6.2), side([0.106, 1.452, -0.004]), side(lies(58, 1.350, 0.018)), side(lies(47, 1.27 + 0.3 * d, 0.014)), side(lies(42, 1.150 + d, 0.030))]
         w = h.chain(f"fore{(m + 1) // 2}", spine, rest=1, stiff=6.0, gravity=0.25, drag=0.55, radius=0.012)
         for j, (da, off, wide, end, light) in enumerate(((2, 0.000, 0.036, 1.120, None), (12, 0.008, 0.031, 1.160, (0.24, 0.032)), (-7, 0.010, 0.029, 1.145, (0.25, 0.03)))):
             wob = 0.006 * (-1) ** j
-            way = np.stack([at((84 + 0.7 * da) * m, 40.6, 1.6), at((98 + da) * m, 33, 3.4), at((108 + da) * m, 24, 4.0 + 80 * off), at((111 + da) * m, 14, 6.2 + 80 * off), at((103 + da) * m, 5, 10.6 + 80 * off),
-                            side([0.111 + off, 1.416 + off, 0.004 + 0.0014 * -da]), side(lies(60 + da, 1.352, 0.012 + off)), side(lies(49 + da + 90 * wob, 1.290, 0.008 + off)), side(lies(45 + da - 90 * wob, 1.225, 0.010 + off)), side(lies(43 + da * 0.6, end + d, 0.022 + off))])
+            way = np.stack([at((84 + 0.7 * da) * m, 40.6, 1.6), at((98 + da) * m, 33, 2.7), at((108 + da) * m, 24, 4.0 + 80 * off), at((111 + da) * m, 14, 6.2 + 80 * off), at((103 + da) * m, 5, 10.6 + 80 * off),
+                            side([0.111 + off, 1.416 + off, 0.004 + 0.0014 * -da]), side(lies(60 + da, 1.352, 0.020 + off)), side(lies(49 + da + 90 * wob, 1.290, 0.017 + off)), side(lies(45 + da - 90 * wob, 1.225, 0.014 + off)), side(lies(43 + da * 0.6, end + d, 0.022 + off))])
             up = unit(way * [1, 0, 1] + [0, 0, 0.02])
             up[0] = unit(up[0] + [0, 1.4, 0])
             up[5] = unit(up[5] + [0, 0.7, 0])
@@ -278,7 +278,7 @@ def hair():
     # Drawn back from the temples, twisted a little, to the ribbon.
     for m in (-1, 1):
         for i, (dy, o, wide) in enumerate(((0.0, 5.6, 1.9), (2.6, 6.0, 1.7))):
-            h.lock([(48, 38 + 0.4 * dy, 2.0), (64, 34.5 + dy, 4.4), (88, 31.0 + dy, o), (116, 28.0 + dy * 0.8, o + 0.6), (146, 25.4 + dy * 0.5, o + 0.6), (176, 24.0 + dy * 0.2, o)], wide, h.painted(wide, 2, (0.42, 0.045) if i else None, 0.7), m, belly=0.45, root=0.55, tip=2.4, whorl=False)
+            h.lock([(48, 38 + 0.4 * dy, 2.0), (64, 34.5 + dy, 3.7), (88, 31.0 + dy, o - 0.6), (116, 28.0 + dy * 0.8, o + 0.6), (146, 25.4 + dy * 0.5, o + 0.6), (176, 24.0 + dy * 0.2, o)], wide, h.painted(wide, 2, (0.42, 0.045) if i else None, 0.7), m, belly=0.45, root=0.55, tip=2.4, whorl=False)
     ribbon(h)
 
     # The crown: the roots of all of them close over one small swell.
