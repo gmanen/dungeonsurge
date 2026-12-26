@@ -12,6 +12,7 @@ import { fightSubjects } from "../feedback/subjects.ts";
 import { arenaZoom } from "../scene/iso.ts";
 import type { FightChoice } from "../setup/model.ts";
 import { createCard, partyOf } from "./cards.ts";
+import { createClearing } from "./clear.ts";
 import { endScreen } from "./end.ts";
 import { encounterFight, startFight, type Fight } from "./fight.ts";
 import { byTouch, isPauseKey } from "./input.ts";
@@ -143,6 +144,7 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
   window.addEventListener("keydown", onKeyDown);
 
   const eye = { x: 0, y: 0 };
+  const clearing = createClearing(element);
   let ended = false;
   const stopFrames = renderer.onFrame((deltaMs) => {
     view.frame(deltaMs);
@@ -153,11 +155,14 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
     eye.y += (at.y * FOLLOW - eye.y) * ease;
     const jolt = view.jolt();
     const { width, height } = renderer.screenSize();
-    renderer.setCamera({
-      x: eye.x + jolt.x,
-      y: eye.y + jolt.y,
-      zoom: arenaZoom(width, height, radius) * CLOSER,
-    });
+    const zoom = arenaZoom(width, height, radius) * CLOSER;
+    const give = clearing.next(
+      { ...eye, width, height, zoom },
+      view.partyPoints(),
+      fight.paused ? 0 : deltaMs / 1000,
+      view.aiming(),
+    );
+    renderer.setCamera({ x: eye.x + give.x + jolt.x, y: eye.y + give.y + jolt.y, zoom });
     for (const { at: flameAt, flame } of room.flames)
       stage.fire({
         ...flame,

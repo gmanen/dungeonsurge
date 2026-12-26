@@ -25,6 +25,7 @@ import {
 } from "@dungeonsurge/core";
 import type { Mixer } from "../audio/mixer.ts";
 import { h, replace } from "../dom.ts";
+import { createClearing } from "../fight/clear.ts";
 import { runFight, startFight, type Fight } from "../fight/fight.ts";
 import { ANY_WALK_KEYS, askWalkKeys, byTouch, isPauseKey, isWalkKey } from "../fight/input.ts";
 import { createStick } from "../fight/stick.ts";
@@ -128,6 +129,8 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   let camera: Camera = { ...start, zoom: ZOOM_START };
   /** How far the camera looks past the leader, towards a fight. */
   let lean = { x: 0, y: 0 };
+  /** And how far it gives way, so that no panel hides the party in a fight. */
+  let give = { x: 0, y: 0 };
   let view: FightView | null = null;
   let ended = false;
   let bubbles: Array<{ member: number; text: string; from: number; until: number }> = [];
@@ -341,6 +344,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   );
   replace(options.root, element);
   renderer.mount(host);
+  const clearing = createClearing(element);
   const world = createWorldView(content, renderer, session.state);
   void renderer.prepare(
     session.state.party.map((m) => m.build),
@@ -673,14 +677,22 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     const leader = state.party[0];
     const at =
       view?.leaderPoint() ?? (leader ? memberPoint(last.before[0], leader.pos, t) : { x: 0, y: 0 });
+    const { width, height } = renderer.screenSize();
     if (!view?.aiming() && !paused && !noting) {
-      const { width, height } = renderer.screenSize();
       const towards = view
         ? leanTowards(at, view.otherPoints(), { width, height, zoom: camera.zoom })
         : { x: 0, y: 0 };
       lean = easeLean(lean, towards, seconds);
     }
-    camera = followCamera(camera, { x: at.x + lean.x, y: at.y + lean.y }, seconds);
+    const middle = { x: at.x + lean.x, y: at.y + lean.y };
+    if (!paused && !noting)
+      give = clearing.next(
+        { ...middle, width, height, zoom: camera.zoom },
+        view?.partyPoints() ?? [],
+        seconds,
+        view?.aiming() ?? false,
+      );
+    camera = followCamera(camera, { x: middle.x + give.x, y: middle.y + give.y }, seconds);
     const jolt = view?.jolt() ?? { x: 0, y: 0 };
     renderer.setCamera({ x: camera.x + jolt.x, y: camera.y + jolt.y, zoom: camera.zoom });
     if (!view) renderer.setTimeScale(paused || browsing || noting ? 0 : 1);
