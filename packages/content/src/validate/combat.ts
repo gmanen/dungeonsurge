@@ -49,6 +49,13 @@ export const checkCombat: Checker = (ctx) => {
   if (combat.minds.takeOn > combat.minds.leash)
     err("combat.minds: takeOn is farther than the leash, so companions would turn back at once");
 
+  const { party, alone } = combat.attackers;
+  for (const [who, limits] of Object.entries({ party, alone }))
+    if (limits.onOne > limits.total)
+      err(`combat.attackers.${who}: more blows on one character (onOne) than in all (total)`);
+  if (alone.onOne > party.onOne || alone.apart < party.apart)
+    err("combat.attackers: somebody alone would face more at once than a party");
+
   const styles = new Set(combat.styles.map((s) => s.id));
   if (styles.size < combat.styles.length) err("combat.styles: two styles have the same id");
   for (const s of combat.styles)

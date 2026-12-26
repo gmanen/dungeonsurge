@@ -181,6 +181,8 @@ export interface Body {
   said: Record<string, number>;
   /** Lines of its long spell spoken so far. */
   chanted: number;
+  /** When each of the monsters' moves last fell on it, struck or dodged (see turns.ts). */
+  blows: Record<string, number>;
   /** Monsters: whom it is angry at, and how readily it is drawn to spellcasters (0 to 1). */
   anger: { at: UnitId; until: number } | null;
   temper: number;

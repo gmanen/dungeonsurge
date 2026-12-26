@@ -162,6 +162,7 @@ function newBody(
     order: null,
     said: {},
     chanted: 0,
+    blows: {},
     anger: null,
     temper,
   };
