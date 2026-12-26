@@ -1,0 +1,354 @@
+{
+  "clerk": {
+    "name": "Mirelle",
+    "appearance": {
+      "hair": "long",
+      "hairColor": "#e9c46a",
+      "skin": "#f8dcc8",
+      "eyes": "#3f86d8",
+      "parts": {
+        "hair": "flowing",
+        "face": "bright",
+        "ears": "round"
+      }
+    },
+    "colors": {
+      "main": "#35609e",
+      "trim": "#e6bf5a"
+    },
+    "wears": "cloth"
+  },
+  "light": {
+    "sun": "#fff1dc",
+    "sunLight": 1.7,
+    "shade": "#c0a89c",
+    "sky": "#d6c4b6",
+    "shadeLight": 1.15,
+    "deep": "#8b88a4",
+    "colour": 0.8,
+    "haze": "#e6cb98",
+    "hazy": 0,
+    "lamp": "#ffc58a",
+    "lampLight": 0.7,
+    "figures": {
+      "sky": "#fff0de",
+      "ground": "#b08a74",
+      "skyLight": 2.3,
+      "sun": "#ffe0b4",
+      "sunLight": 2.7,
+      "dusk": "#ffffff"
+    },
+    "sunFrom": -48,
+    "sunHigh": 40,
+    "edge": "#ff9a55"
+  },
+  "talk": [
+    {
+      "id": "welcome",
+      "text": "Next, please! Oh, a new face. Welcome to the Adventurers' Guild.",
+      "mood": "pleased"
+    },
+    {
+      "id": "who",
+      "text": "I'm {clerk}. I keep the register, so every adventurer in this city starts at my desk."
+    },
+    {
+      "id": "signing-up",
+      "text": "Are you here to sign up?",
+      "replies": [
+        {
+          "text": "Yes. I want to be an adventurer.",
+          "to": "good"
+        },
+        {
+          "text": "What does the guild do, exactly?",
+          "to": "the-guild"
+        }
+      ]
+    },
+    {
+      "id": "good",
+      "text": "Then you've come to the right desk. Let me tell you what you're signing, it won't take long.",
+      "mood": "pleased"
+    },
+    {
+      "id": "the-guild",
+      "text": "The dungeon has more rooms than anyone has counted, and the city always needs something from it. People bring us the work, we write it up as quests and pin them to the board."
+    },
+    {
+      "id": "pay",
+      "text": "You take a quest, you do it, you come back here and turn it in. Then the guild pays you, in coin, the same day."
+    },
+    {
+      "id": "rank",
+      "text": "How hard a quest you may take depends on your rank. Everybody begins at {rank}, and yes, everybody complains about it."
+    },
+    {
+      "id": "moving-up",
+      "text": "Finish your quests and you'll move up. Better rank, better work, better pay.",
+      "mood": "pleased"
+    },
+    {
+      "id": "papers",
+      "text": "That leaves the paperwork. Three questions, no trick ones.",
+      "does": "papers"
+    },
+    {
+      "id": "your-name",
+      "text": "Your name first. Write it the way you want it read out when you're famous.",
+      "asks": "name"
+    },
+    {
+      "id": "your-looks",
+      "text": "Now a description, so the guards know the card is yours. There's a mirror if you need one.",
+      "asks": "looks"
+    },
+    {
+      "id": "your-skill",
+      "text": "And what are you good at? One skill is plenty to start with. The rest you'll learn on the job.",
+      "asks": "skill"
+    },
+    {
+      "id": "reading",
+      "text": "Let me see... {name}. That's a good one for the register. {remark}",
+      "mood": "pleased",
+      "does": "taken"
+    },
+    {
+      "id": "your-card",
+      "text": "Stamp... and done. That's your adventurer card. It says who you are and what you can do, and I'll keep it up to date.",
+      "mood": "pleased",
+      "does": "card"
+    },
+    {
+      "id": "sword",
+      "text": "Take one of the guild's swords, too. Nobody goes down there empty-handed."
+    },
+    {
+      "id": "farewell",
+      "text": "The quest board is out in the yard. Good luck, {name}. Come back in one piece, please. I hate crossing names out.",
+      "mood": "worried"
+    }
+  ],
+  "longestName": 18,
+  "sexes": [
+    {
+      "id": "female",
+      "name": "Female",
+      "hair": [
+        {
+          "id": "flowing",
+          "name": "Long and loose",
+          "part": "flowing"
+        },
+        {
+          "id": "ponytail",
+          "name": "Ponytail",
+          "part": "ponytail"
+        },
+        {
+          "id": "bob",
+          "name": "Bob",
+          "part": "bob"
+        },
+        {
+          "id": "tousled",
+          "name": "Short and tousled",
+          "part": "tousled"
+        }
+      ],
+      "faces": [
+        {
+          "id": "soft",
+          "name": "Soft",
+          "part": "bright"
+        },
+        {
+          "id": "calm",
+          "name": "Calm",
+          "part": "calm"
+        },
+        {
+          "id": "keen",
+          "name": "Keen",
+          "part": "stern"
+        }
+      ]
+    },
+    {
+      "id": "male",
+      "name": "Male",
+      "hair": [
+        {
+          "id": "tousled",
+          "name": "Tousled",
+          "part": "tousled"
+        },
+        {
+          "id": "spiky",
+          "name": "Spiky",
+          "part": "spiky"
+        },
+        {
+          "id": "ponytail",
+          "name": "Tied back",
+          "part": "ponytail"
+        },
+        {
+          "id": "flowing",
+          "name": "Long",
+          "part": "flowing"
+        }
+      ],
+      "faces": [
+        {
+          "id": "open",
+          "name": "Open",
+          "part": "calm"
+        },
+        {
+          "id": "stern",
+          "name": "Stern",
+          "part": "stern"
+        },
+        {
+          "id": "youthful",
+          "name": "Youthful",
+          "part": "bright"
+        }
+      ]
+    }
+  ],
+  "skins": [
+    {
+      "id": "fair",
+      "name": "Fair",
+      "color": "#f8dcc8"
+    },
+    {
+      "id": "light",
+      "name": "Light",
+      "color": "#f0c4a2"
+    },
+    {
+      "id": "tan",
+      "name": "Tan",
+      "color": "#d9a07a"
+    },
+    {
+      "id": "brown",
+      "name": "Brown",
+      "color": "#b0744e"
+    },
+    {
+      "id": "deep",
+      "name": "Deep",
+      "color": "#7c4a32"
+    }
+  ],
+  "hairColors": [
+    {
+      "id": "chestnut",
+      "name": "Chestnut",
+      "color": "#4a2f22"
+    },
+    {
+      "id": "black",
+      "name": "Black",
+      "color": "#2b2830"
+    },
+    {
+      "id": "copper",
+      "name": "Copper",
+      "color": "#a8552e"
+    },
+    {
+      "id": "blond",
+      "name": "Blond",
+      "color": "#d9a94e"
+    },
+    {
+      "id": "silver",
+      "name": "Silver",
+      "color": "#e4ddd4"
+    },
+    {
+      "id": "slate",
+      "name": "Slate",
+      "color": "#8f93a6"
+    },
+    {
+      "id": "wine",
+      "name": "Wine",
+      "color": "#6d3440"
+    },
+    {
+      "id": "blue",
+      "name": "Blue",
+      "color": "#3f5f7c"
+    }
+  ],
+  "eyes": [
+    {
+      "id": "blue",
+      "name": "Blue",
+      "color": "#3f86d8"
+    },
+    {
+      "id": "green",
+      "name": "Green",
+      "color": "#3f9a62"
+    },
+    {
+      "id": "amber",
+      "name": "Amber",
+      "color": "#b07a2a"
+    },
+    {
+      "id": "violet",
+      "name": "Violet",
+      "color": "#8a5ac8"
+    },
+    {
+      "id": "red",
+      "name": "Red",
+      "color": "#c04a44"
+    },
+    {
+      "id": "grey",
+      "name": "Grey",
+      "color": "#6a7486"
+    }
+  ],
+  "skills": [
+    {
+      "skill": "first-aid",
+      "remark": "And first aid. The healers will be glad to see less of you."
+    },
+    {
+      "skill": "shoulder-barge",
+      "remark": "And a shoulder barge. Mind the door on your way out."
+    },
+    {
+      "skill": "stone-throw",
+      "remark": "And you throw stones. Simple, and nobody ever expects it."
+    },
+    {
+      "skill": "sand-in-the-eyes",
+      "remark": "And sand in the eyes. I'll write down \"resourceful\"."
+    }
+  ],
+  "rank": "F",
+  "equipment": [
+    {
+      "item": "short-sword",
+      "rarity": "common",
+      "affixes": []
+    },
+    {
+      "item": "leather-boots",
+      "rarity": "common",
+      "affixes": []
+    }
+  ]
+}

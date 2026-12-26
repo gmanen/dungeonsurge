@@ -27,8 +27,9 @@ import { openWorldScreen, type WorldScreen } from "./run/screen.ts";
 import { createRunSession, type RunSession } from "./run/session.ts";
 import { h, replace } from "./dom.ts";
 import { formatParams, parseParams, type LinkParams } from "./params.ts";
-import { browserStorage, createLibrary } from "./setup/library.ts";
+import { browserStorage, createLibrary, freshBuildId } from "./setup/library.ts";
 import {
+  aloneWith,
   fightChoice,
   partyOf,
   modelFromParams,
@@ -45,12 +46,15 @@ import { createDraftStore, pageDrafts, type DraftStore } from "./editor/drafts.t
 import { BUILD } from "./feedback/build.ts";
 import { createNotes, pageNotes, type Notes } from "./feedback/notes.ts";
 import { openEditor } from "./editor/screen.ts";
+import { DESK_FILES } from "./guild/desk.ts";
+import { openGuildScreen, type GuildScreen } from "./guild/screen.ts";
 import { loadTownModels } from "./scene/town.ts";
 import { openTownScreen, type TownScreen } from "./town/screen.ts";
 import { openWardrobe, type WardrobeScreen } from "./wardrobe/screen.ts";
 import "./style.css";
 import "./play.css";
 import "./setup.css";
+import "./guild.css";
 
 const message = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
@@ -91,6 +95,7 @@ async function boot(
   let kind: TestHook["screen"] = "loading";
   let wardrobe: WardrobeScreen | null = null;
   let townScreen: TownScreen | null = null;
+  let guildScreen: GuildScreen | null = null;
 
   // Without a query string the page opens on the setup screen; a link with an
   // encounter jumps straight into the fight.
@@ -123,6 +128,7 @@ async function boot(
     runScreen = null;
     wardrobe = null;
     townScreen = null;
+    guildScreen = null;
     session = null;
     kind = "setup";
     setUrl(null);
@@ -141,6 +147,7 @@ async function boot(
         if (model.kind === "run") void startRun();
         else void showFight();
       },
+      onNewStory: () => void showGuild(),
       onCity: () => void showCity(),
       onWardrobe: () => showWardrobe(),
       onCompanion: introduce,
@@ -182,6 +189,32 @@ async function boot(
     wardrobe = openWardrobe(root, () => showSetup());
     screen = wardrobe;
     kind = "wardrobe";
+  }
+
+  /** The story's beginning: somebody new signs up at the adventurers' guild. */
+  async function showGuild(): Promise<void> {
+    try {
+      const models = await loadTownModels(DESK_FILES);
+      screen?.close();
+      guildScreen = openGuildScreen({
+        content,
+        root,
+        models,
+        buildId: freshBuildId(content, library),
+        onDone: (build) => {
+          library.save(build);
+          model = aloneWith(content, model, build);
+          void showCity();
+        },
+        onBack: () => showSetup(),
+      });
+      screen = guildScreen;
+      kind = "guild";
+      setUrl({ guild: true });
+    } catch (error) {
+      console.error(error);
+      showSetup([`The guild could not be shown: ${message(error)}`]);
+    }
   }
 
   /** The city, for the party of the setup. */
@@ -399,6 +432,9 @@ async function boot(
     get town() {
       return townScreen;
     },
+    get guild() {
+      return guildScreen;
+    },
     played: mixer.played,
     pagePoint: (at) => renderer?.pagePoint(toPixels(at)) ?? null,
     start(params) {
@@ -412,8 +448,9 @@ async function boot(
   };
   window.__ds = hook;
 
-  const { city } = parseParams(window.location.search);
-  if (city !== undefined) await showCity(city);
+  const { city, guild } = parseParams(window.location.search);
+  if (guild) await showGuild();
+  else if (city !== undefined) await showCity(city);
   else if (link.start) await showFight();
   else showSetup(link.notes);
 }

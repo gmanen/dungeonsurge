@@ -103,6 +103,8 @@ export interface FigureState {
   guard: boolean;
   /** Off guard, it carries no torch. */
   free?: boolean;
+  /** Somebody stands before it: its eyes do not wander off. */
+  attentive?: boolean;
   down: boolean;
   asleep?: boolean;
   /** What it does while it stands still at rest: sits, stretches, warms its hands. */
@@ -1142,6 +1144,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
           : [0, 0],
         guard: state.guard || torch === null,
         free: state.free ?? false,
+        attentive: state.attentive ?? false,
         down: state.down,
         asleep: state.asleep ?? false,
         stunned: state.stunned ?? false,
