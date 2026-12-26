@@ -253,6 +253,12 @@ function aroundMouth({ geometry, skeleton }: SkinnedMesh): ((i: number) => boole
     p.getZ(i) > at.z - 0.03;
 }
 
+/** Gives back at once what a picture holds. The browser counts it as next to nothing, and would keep it for long. */
+export function putDown(image: unknown): void {
+  if (image instanceof ImageBitmap) image.close();
+  else if (image instanceof HTMLCanvasElement) image.width = image.height = 0;
+}
+
 /**
  * Puts the solid parts of a figure on one picture and into one set of points.
  * Null where that cannot be done without a change: a picture that repeats, or
@@ -390,5 +396,7 @@ export function joinParts(
   outline.setAttribute("ink", new BufferAttribute(ink, 4));
   for (const { mesh } of parts) mesh.geometry.dispose();
   for (const old of maps) old.dispose();
+  // Those that were dyed were drawn for this alone. A picture from the file may be somebody else's too.
+  for (const image of images) if (image instanceof HTMLCanvasElement) putDown(image);
   return { map, relief, surfaces, outline };
 }

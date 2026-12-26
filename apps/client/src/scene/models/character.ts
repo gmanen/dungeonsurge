@@ -68,6 +68,7 @@ import {
   thrift,
   thrifty,
   unculled,
+  putDown,
 } from "./joined.ts";
 import { seeing, wandering, type Eye, type Sight } from "./gaze.ts";
 import { laps, sleeves, trains } from "./lap.ts";
@@ -144,32 +145,34 @@ function download(model: string, url = characterUrl(model)): Promise<ArrayBuffer
 }
 
 /** Decodes the textures from memory: no blob address, which a strict host page would refuse. */
-function texturesFromMemory(parser: GLTFParser): GLTFLoaderPlugin {
-  return {
+const texturesFromMemory =
+  (pictures: ImageBitmap[]) =>
+  (parser: GLTFParser): GLTFLoaderPlugin => ({
     name: "textures-from-memory",
     async loadTexture(index) {
       const { source } = parser.json.textures[index];
       const { bufferView, mimeType } = parser.json.images[source];
       const bytes = (await parser.getDependency("bufferView", bufferView)) as ArrayBuffer;
-      const texture = new Texture(
-        await createImageBitmap(new Blob([bytes], { type: mimeType }), {
-          premultiplyAlpha: "none",
-          colorSpaceConversion: "none",
-        }),
-      );
+      const picture = await createImageBitmap(new Blob([bytes], { type: mimeType }), {
+        premultiplyAlpha: "none",
+        colorSpaceConversion: "none",
+      });
+      pictures.push(picture);
+      const texture = new Texture(picture);
       texture.flipY = false;
       texture.anisotropy = 4;
       texture.needsUpdate = true;
       return texture;
     },
-  };
-}
+  });
 
 /** What a file holds: a person's body, or a beast's, which has only its own bones. */
 interface Loaded {
   scene: Object3D;
   vrm: VRM | null;
   springs: VRMSpringBoneManager | null;
+  /** Every picture that was unpacked for it. They take megabytes each until they are closed. */
+  pictures: ImageBitmap[];
 }
 
 /** The surfaces' short lists of triangles, which the loader leaves aside. */
@@ -240,15 +243,16 @@ async function load(source: CharacterSource): Promise<Loaded> {
             return pickParts(kit, other, all);
           }),
   ]);
+  const pictures: ImageBitmap[] = [];
   const loader = new GLTFLoader();
-  loader.register(texturesFromMemory);
+  loader.register(texturesFromMemory(pictures));
   loader.register((parser) => new VRMLoaderPlugin(parser));
   // Each figure has a body of its own: the file is read anew, not downloaded anew.
   const gltf = await loader.parseAsync(file, "");
   await shortLists(gltf);
   if (near) {
     const plain = new GLTFLoader();
-    plain.register(texturesFromMemory);
+    plain.register(texturesFromMemory(pictures));
     const head = await plain.parseAsync(near.file, "");
     await shortLists(head);
     hang(head.scene, gltf.scene);
@@ -257,6 +261,7 @@ async function load(source: CharacterSource): Promise<Loaded> {
     scene: gltf.scene,
     vrm: (gltf.userData.vrm as VRM | undefined) ?? null,
     springs: (gltf.userData.vrmSpringBoneManager as VRMSpringBoneManager | undefined) ?? null,
+    pictures,
   };
 }
 
@@ -555,7 +560,7 @@ export async function loadCharacter(
   ink: FigureInk,
   materials: FigureMaterials,
 ): Promise<Rig> {
-  const { scene, vrm, springs } = await load(source);
+  const { scene, vrm, springs, pictures: unpacked } = await load(source);
   const model = vrm?.meta.metaVersion === "1" ? vrm.meta.name : "";
   /** The painted faces: the everyday one, the one with closed eyes, and one for each mood it knows. */
   const sides: Array<{ mesh: Object3D; shows: string }> = [];
@@ -596,6 +601,10 @@ export async function loadCharacter(
     await breath();
   }
   const skins = dress(scene, ink, materials, typeof source === "string" ? null : source);
+  // Most pictures were dyed and joined to others, and are of no more use. The browser would let them lie for minutes:
+  // a town full of people filled the memory with them.
+  const worn = new Set(picturesOf(skins).map((texture) => texture.image as unknown));
+  for (const picture of unpacked) if (!worn.has(picture)) picture.close();
   const drawn: SkinnedMesh[] = [];
   scene.traverse((o) => {
     if (o instanceof SkinnedMesh) drawn.push(o);
@@ -963,14 +972,20 @@ function swinging(): (springs: VRMSpringBoneManager | null | undefined, seconds:
   };
 }
 
+/** The pictures somebody is drawn with, once they are dressed. */
+const picturesOf = (skins: readonly Material[]): Texture[] =>
+  skins.flatMap((skin) => {
+    const { relief, sight, lids } = skin.userData;
+    const all = [(skin as MeshToonMaterial).map, relief, (sight as Sight | undefined)?.iris, lids];
+    return all.filter((texture): texture is Texture => texture instanceof Texture);
+  });
+
 function clear(root: Object3D, skins: readonly Material[], materials: FigureMaterials): void {
-  for (const skin of skins) {
-    (skin as MeshToonMaterial).map?.dispose();
-    (skin.userData.relief as Texture | undefined)?.dispose();
-    (skin.userData.sight as Sight | undefined)?.iris.dispose();
-    (skin.userData.lids as Texture | undefined)?.dispose();
-    skin.dispose();
+  for (const texture of picturesOf(skins)) {
+    texture.dispose();
+    putDown(texture.image);
   }
+  for (const skin of skins) skin.dispose();
   materials.body.dispose();
   materials.held.dispose();
   materials.line.dispose();
