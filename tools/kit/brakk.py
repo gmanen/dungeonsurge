@@ -10,6 +10,7 @@ import numpy as np
 
 import legwear
 import planes
+import pleats
 import relief
 from body import CHIN, HEAD_Z, SHOULDER, boot_point, hand, leg, leg_x, on_torso, ring, sleeve, trunk
 from drawn import blur, tone, under, wedge
@@ -81,13 +82,21 @@ def shirt(s, high=1.41):
     skin = s.patch(200, 200, (2, 200)).shade(lambda u, v: 1.02 - 0.1 * v)
     hand(s.part, skin)
     sleeve(s.part, np.linspace(0.38, 0.626, 11), 0.0, skin, cap=False)
-    p = s.patch(420, 460, LINEN)
-    weave(p, 24, 0.012)
-    tone(p, [wedge(0.34, 0.95, 0.28, 0.45, 0.11), wedge(0.66, 0.95, 0.72, 0.50, 0.13)], LINEN_SHADE)
-    relief.creased(p, [[(0.33, 0.95), (0.31, 0.74), (0.27, 0.54)], [(0.68, 0.95), (0.70, 0.78), (0.74, 0.58)], [(0.30, 0.66), (0.48, 0.71), (0.68, 0.65)], [(0.36, 0.80), (0.50, 0.84), (0.64, 0.79)]], 8, 1.1, 0.66)
-    x = np.concatenate([np.linspace(0.150, 0.32, 7), np.linspace(0.34, 0.425, 7)])
-    off = np.interp(x, [0.150, 0.26, 0.375, 0.425], [0.018, 0.026, 0.034, 0.018])
-    sleeve(s.part, x, off, p, push=lambda a, xx: 0.004 * np.cos(6 * a + 1) * smooth(0.32, 0.40, xx), drop=0.012 * smooth(0.30, 0.42, x))
+    p = s.patch(620, 560, LINEN)
+    weave(p, 24, 0.010)
+    x = np.concatenate([np.linspace(0.150, 0.31, 12), np.linspace(0.322, 0.425, 12)])
+    long = x[-1] - x[0]
+    # It hangs from the shoulder in long folds and piles up over the roll at the elbow.
+    way = [([(0.28, 0.10), (0.33, 0.34), (0.30, 0.62)], 0.012), ([(0.70, 0.08), (0.65, 0.30), (0.71, 0.58)], 0.012), ([(0.50, 0.14), (0.53, 0.34), (0.49, 0.52)], 0.008), ([(0.20, 0.72), (0.40, 0.80), (0.58, 0.72)], 0.013), ([(0.52, 0.90), (0.68, 0.84), (0.84, 0.90)], 0.012), ([(0.36, 0.99), (0.40, 0.90), (0.33, 0.82)], 0.010), ([(0.12, 0.99), (0.15, 0.82), (0.10, 0.64)], 0.011), ([(0.90, 0.99), (0.86, 0.76), (0.91, 0.58)], 0.011)]
+
+    def push(a, xx):
+        u, v = a / TAU + 0.5, (xx - x[0]) / long
+        return -relief.creases(u * 100, v, [([(c * 100, d) for c, d in points], deep, 0.015) for points, deep in way], long)
+
+    tone(p, [wedge(0.30, 0.10, 0.31, 0.66, 0.05), wedge(0.68, 0.08, 0.70, 0.62, 0.05), [(0.22, 0.74), (0.40, 0.81), (0.58, 0.74), (0.42, 0.90)]], LINEN_SHADE)
+    relief.creased(p, [points for points, _ in way], 8, 0.8, 0.70)
+    off = np.interp(x, [0.150, 0.26, 0.375, 0.425], [0.018, 0.028, 0.040, 0.022])
+    sleeve(s.part, x, off, p, push=push, drop=0.022 * smooth(0.20, 0.41, x), cols=37)
     r = s.patch(260, 100, LINEN)
     tone(r, [[(0, 0.62), (1, 0.55), (1, 1), (0, 1)]], LINEN_SHADE)
     relief.creased(r, [[(0.0, 0.42), (0.5, 0.50), (1.0, 0.42)]], 8, 1.1, 0.66)
@@ -95,12 +104,28 @@ def shirt(s, high=1.41):
     s.part.mirror(m)
 
 
+# Where the jerkin is pulled: in from the arms, and down into the belt. (angle, share of its length), how deep, how wide.
+PULLS = [
+    ([(66, 0.30), (52, 0.60), (45, 1.02)], 0.013, 0.015), ([(-64, 0.34), (-50, 0.64), (-40, 1.02)], 0.013, 0.015),
+    ([(24, 0.60), (19, 0.80), (24, 1.04)], 0.010, 0.012), ([(-20, 0.52), (-24, 0.78), (-17, 1.04)], 0.010, 0.012),
+    ([(88, 0.24), (74, 0.33), (56, 0.37)], 0.010, 0.013), ([(-88, 0.24), (-72, 0.35), (-54, 0.42)], 0.010, 0.013),
+    ([(84, 0.62), (90, 0.80), (82, 1.04)], 0.011, 0.013), ([(-86, 0.58), (-92, 0.80), (-84, 1.04)], 0.011, 0.013),
+    ([(118, 0.34), (134, 0.62), (140, 1.02)], 0.013, 0.016), ([(-116, 0.32), (-130, 0.64), (-142, 1.02)], 0.013, 0.016),
+    ([(160, 0.56), (164, 0.80), (158, 1.04)], 0.010, 0.013), ([(-166, 0.60), (-160, 0.80), (-168, 1.04)], 0.010, 0.013),
+]
+# And how its flaps fall.
+FALLS = ((28, 0.026, 0.02, 1, 6), (62, 0.020, 0.30, 1, -5), (-26, 0.018, 0.25, 1, 4), (-58, 0.028, 0.04, 1, -7), (116, 0.028, 0.03, 1, 6), (152, 0.020, 0.30, 1, 5), (208, 0.020, 0.28, 1, -5), (244, 0.028, 0.03, 1, 6))
+
+
 def jerkin(s):
     """No sleeves, cut open at the neck and laced; below the belt four flaps edged in tan, split before, behind and at the sides."""
     p = s.patch(1100, 460, JERKIN)
     weave(p, 7, 0.02)
     tone(p, [wedge(0.36, 0.98, 0.30, 0.42, 0.045), wedge(0.63, 0.98, 0.69, 0.46, 0.05), wedge(0.09, 0.98, 0.13, 0.4, 0.05), wedge(0.90, 0.95, 0.86, 0.45, 0.04)], COOL)
-    relief.creased(p, [[(0.365, 0.98), (0.35, 0.75), (0.31, 0.52)], [(0.63, 0.98), (0.645, 0.78), (0.685, 0.56)], [(0.5, 0.40), (0.503, 0.7), (0.5, 1.0)]], 9, 1.1, 0.66)
+    relief.creased(p, [[((c + 180) / 360, v) for c, v in points] for points, _, _ in PULLS], 9, 0.9, 0.68)
+    relief.creased(p, [[(0.5, 0.40), (0.503, 0.7), (0.5, 1.0)]], 6, 1.1, 0.66)
+    for m in (-1, 1):
+        stitches(p, [(0.5 + m * 0.011, 0.42), (0.5 + m * 0.013, 0.7), (0.5 + m * 0.011, 0.98)], EDGE, 0.0024, 15)
     for u in (0.255, 0.745):
         relief.creased(p, [[(u, 0.0), (u + 0.004, 0.5), (u, 1.0)]], 9, 1.1, 0.66)
         stitches(p, [(u + 0.008, 0.05), (u + 0.012, 0.5), (u + 0.008, 0.97)], EDGE, 0.0028, 16)
@@ -109,7 +134,8 @@ def jerkin(s):
     hi = lambda a: 1.392 - 0.120 * np.exp(-((a / 15) ** 2)) - 0.040 * np.exp(-(((np.abs(a) - 90) / 30) ** 2))
     p.rect(0, 0, 1, 0.045, EDGE)
     relief.creased(p, [[(0.0, 0.052), (0.5, 0.052), (1, 0.052)]], 7, 1.1, 0.66)
-    s.wrap(BELT - 0.02, hi, lambda a, t: 0.022 + 0.010 * np.exp(-((a / 60) ** 2)) * np.exp(-(((t - 0.35) / 0.25) ** 2)) + 0.004 * smooth(0.8, 1, t), p, rows=20, cols=69, thick=0.008, lining=s.plain(JERKIN_DARK))
+    deep = lambda a, t: relief.creases(a, t, PULLS, 0.38) - 0.006 * np.exp(-(((t - 0.84) / 0.08) ** 2))
+    s.wrap(BELT - 0.02, hi, lambda a, t: -deep(a, t) + 0.022 + 0.010 * np.exp(-((a / 60) ** 2)) * np.exp(-(((t - 0.35) / 0.25) ** 2)) + 0.004 * smooth(0.8, 1, t), p, rows=26, cols=97, thick=0.008, lining=s.plain(JERKIN_DARK))
     cord = s.plain(EDGE)
     for y in (1.296, 1.314):
         w = 7.5 + (y - 1.29) * 160
@@ -117,24 +143,32 @@ def jerkin(s):
         s.part.tube([a, (a + b) / 2 - [0, 0.010, -0.003], b], 0.0034, cord, "chest", sides=5)
     near = s.low = s.hinges(BELT, 0.085, 0.10, -0.10, 54)
     for k, (lo, hi_, long, off) in enumerate(((6, 88, 0.285, 0.022), (-88, -2, 0.300, 0.026), (92, 176, 0.300, 0.020), (184, 268, 0.300, 0.020))):
-        a, t = np.linspace(lo, hi_, 15), np.linspace(0, 1, 11)
+        a, t = np.linspace(lo, hi_, 29), np.linspace(0, 1, 15)
         aa, tt = np.meshgrid(a, t)
         u = (aa - lo) / (hi_ - lo) * 2 - 1
-        d = long * tt * (1 - 0.05 * u * u + 0.03 * u * (-1) ** k)
+        d = long * tt * (1 - 0.05 * u * u + 0.03 * u * (-1) ** k) * pleats.hem(aa, 1.4 + k, 0.018, FALLS)
+        fold = pleats.dips(aa, tt, FALLS, 6.5)
         half = curve([0, 0.08, 0.16, 0.6], [0.140, 0.164, 0.176, 0.182])(d) + off + 0.17 * d
         front = curve([0, 0.08, 0.16, 0.6], [0.092, 0.106, 0.114, 0.116])(d) + off + 0.17 * d
         rear = curve([0, 0.08, 0.16, 0.6], [0.094, 0.116, 0.124, 0.124])(d) + off + 0.17 * d
-        lift = 0.016 * smooth(0.1, 1, tt) * np.abs(u) ** 3 - 0.012 * smooth(0.1, 0.9, tt) * np.exp(-(((u - 0.25 + 0.5 * (k % 2)) / 0.16) ** 2))
+        lift = 0.014 * smooth(0.1, 1, tt) * np.abs(u) ** 3 - fold
         x, z = ring(aa * D, half + lift, front + lift, rear + lift, 2.15)
         q = np.stack([x, BELT - d, z], -1)
-        f = s.patch(420, 380, JERKIN)
+        f = s.patch(520, 460, JERKIN)
         weave(f, 11 + k, 0.02)
-        c = 0.62 - 0.25 * (k % 2)
-        tone(f, [wedge(c, 0.02, c + 0.04, 1.0, 0.18), under(0.16, 0.012, 2)], COOL)
-        relief.creased(f, [[(c, 0.05), (c - 0.01, 0.5), (c - 0.03, 0.95)]], 10, 1.1, 0.66)
+        mine = [w for w in FALLS if lo < w[0] < hi_]
+        at = lambda c, lean, v: (c + lean * v - lo) / (hi_ - lo)
+        tone(f, [*(wedge(at(c, lean, 0), max(0.02, start), at(c, lean, 1) + 0.03, 1.0, 0.13) for c, _, start, _, lean in mine), under(0.12, 0.012, 2)], COOL)
+        relief.creased(f, [[(at(c, lean, v), v) for v in np.linspace(max(start, 0.03), 0.96, 4)] for c, _, start, _, lean in mine], 10, 1.0, 0.66)
+        relief.creased(f, [[(g, 0.02), (g + 0.006, 0.08), (g + 0.002, 0.13 + 0.05 * (i % 2))] for i, g in enumerate((0.17, 0.36, 0.55, 0.80))], 8, 0.9, 0.72)
         for box in ((0, 0, 0.055, 1), (0.945, 0, 1, 1), (0, 0.925, 1, 1)):
             f.rect(*box, EDGE)
         relief.creased(f, [[(0.062, 0), (0.062, 0.5), (0.062, 0.92)], [(0.938, 0), (0.938, 0.5), (0.938, 0.92)], [(0.06, 0.918), (0.5, 0.918), (0.94, 0.918)]], 7, 1.1, 0.66)
+        stitches(f, [(0.040, 0.02), (0.040, 0.5), (0.040, 0.93)], JERKIN_DARK, 0.005, 17)
+        stitches(f, [(0.960, 0.02), (0.960, 0.5), (0.960, 0.93)], JERKIN_DARK, 0.005, 17)
+        stitches(f, [(0.05, 0.942), (0.5, 0.942), (0.95, 0.942)], JERKIN_DARK, 0.005, 26)
+        if k == 1:  # a blade went through here
+            relief.darned(f, (0.30, 0.60), (0.40, 0.82), EDGE, 6, 0.022, 0.006)
         s.part.sheet(q, 0.008, f, near, away=np.stack([t * 0, q[..., 1].mean(1), t * 0], 1), lining_patch=s.plain(JERKIN_DARK))
 
 
@@ -171,7 +205,7 @@ def lower(s):
     for way in (1, -1):
         b = np.linspace(0, TAU * 1.5, 46) * way + math.pi
         y = np.linspace(0.150, 0.300, 46)
-        q = np.array([boot_point(a, h, 0.0175 + 0.004 * smooth(0.2, 0.3, h)) for a, h in zip(b, y)])
+        q = np.array([boot_point(a, h, 0.0125 + 0.003 * smooth(0.2, 0.3, h)) for a, h in zip(b, y)])
         out = np.stack([q[:, 0] - leg_x(y), y * 0, q[:, 2]], 1)
         s.band(q, out, 0.015, 0.0035, strap, leg)
     s.part.mirror(m)
@@ -188,12 +222,14 @@ def roll(s, r0, high, dip, thick, seed, tilt, colours=(CRIMSON, RED_SHADE, RED_I
     weave(p, int(seed), 0.015)
     tone(p, [[(0, 0.62), (0.2, 0.54), (0.45, 0.64), (0.7, 0.52), (1, 0.60), (1, 1), (0, 1)]], colours[1])
     relief.creased(p, [[(0.03, 0.40), (0.25, 0.30), (0.45, 0.44)], [(0.40, 0.62), (0.60, 0.46), (0.85, 0.56)], [(0.62, 0.28), (0.78, 0.36), (0.97, 0.30)]], 10, 1.1, 0.66)
-    a, b = np.linspace(-180, 180, 49) * D, np.linspace(0, TAU, 13)
+    a, b = np.linspace(-180, 180, 61) * D, np.linspace(0, TAU, 25)
     front = np.exp(-((a / 0.95) ** 2))
     mid = np.stack([(r0 + 0.004 * front) * np.sin(a), high - dip * front + tilt * np.sin(a), (r0 * 0.96 + 0.026 * front) * np.cos(a) - 0.014], 1)
     out, up = unit(mid * [1, 0, 1] + [0, 0, 0.012]), np.array([0, 1.0, 0])
     r = thick * (1 + 0.13 * np.sin(3 * a + seed) + 0.10 * front)
-    crease = 1 - 0.10 * np.cos(4 * b[:, None] + 1.5 * a + seed)
+    # Three folds wind along it, deep where it sags in front; between them the wool swells.
+    turn = np.cos(5 * b[:, None] + 2 * np.sin(a + seed) + a + seed)
+    crease = 1 - (0.10 + 0.07 * front) * np.sign(turn) * np.abs(turn) ** 1.4
     q = mid[None] + out[None] * (np.cos(b)[:, None] * r * crease)[..., None] + up * (np.sin(b)[:, None] * r * 1.25 * crease)[..., None]
     q[:, -1] = q[:, 0]
     hold = lambda v: {"chest": 1 - 0.35 * smooth(1.40, 1.46, v[:, 1]), "neck": 0.35 * smooth(1.40, 1.46, v[:, 1])}
@@ -297,13 +333,20 @@ def fur(s):
 
 def strap(s):
     """From under the fur before the right shoulder across the breast to the belt at his left, and up behind again."""
-    p = s.plain(STRAP)
-    s.strap([(-52, 1.345), (-30, 1.270), (2, 1.170), (34, 1.075), (48, 1.030)], 0.030, 0.006, 0.034, p, n=20)
-    s.strap([(-128, 1.345), (-152, 1.270), (-184, 1.170), (-222, 1.075), (-236, 1.030)], 0.030, 0.006, 0.027, p, n=20)
+    p = s.patch(760, 70, STRAP)
+    relief.tooled(p, "#a5835c", 0.13, 44)
+    for u in (0.30, 0.335, 0.37):
+        p.dot(u, 0.5, 0.0055, "#1d1412")
+    s.strap([(-52, 1.345), (-30, 1.270), (2, 1.170), (34, 1.075), (48, 1.030)], 0.032, 0.006, 0.030, p, n=26, whole=True)
+    s.strap([(-128, 1.345), (-152, 1.270), (-184, 1.170), (-222, 1.075), (-236, 1.030)], 0.032, 0.006, 0.025, p, n=26, whole=True)
     way = spline(np.array([(-52, 1.345), (-30, 1.270), (2, 1.170), (34, 1.075), (48, 1.030)]) * [1 / 60, 8], 41) / [1 / 60, 8]
     lo, (at, f), hi = on_torso(way[13][0] * D, way[13][1])[0], on_torso(way[11][0] * D, way[11][1], 0.037), on_torso(way[9][0] * D, way[9][1])[0]
     along = unit(lo - hi)
     s.buckle(at, (unit(np.cross(along, f[2])), along, f[2]), 0.021, 0.018, s.plain(IRON, "metal"), trunk, 0.0036)
+    # One claw of the bear hangs below the buckle, bound with a thread of the scarf.
+    top, g = on_torso(way[17][0] * D - 0.02, way[17][1] - 0.012, 0.042)
+    s.part.tube(np.array([top + g[1] * 0.004, top - g[1] * 0.012 + g[2] * 0.004, top - g[1] * 0.027 + g[2] * 0.004 + g[0] * 0.004, top - g[1] * 0.040 + g[0] * 0.012]), [0.0068, 0.0072, 0.0050, 0.0010], s.plain(HORN), trunk, sides=7, up=g[2])
+    s.part.tube(np.array([top + g[1] * 0.012, top + g[1] * 0.002, top - g[1] * 0.004]), [0.0040, 0.0080, 0.0080], s.plain(CRIMSON), trunk, sides=7, up=g[2])
 
 
 def outfit():
