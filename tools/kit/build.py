@@ -87,7 +87,7 @@ def names():
 
     return [
         "body", "ears:round", "ears:pointed",
-        *(f"face:{f}{s}" for f in faces.FACES if f not in ALONE for s in ("", ":shut")),
+        *(f"face:{f}{s}" for f in faces.FACES if f not in ALONE and not f.startswith("he-") for s in ("", ":shut")),
         *(f"hair:{s}" for s in hair.STYLES),
         *outfits.NAMES,
     ]

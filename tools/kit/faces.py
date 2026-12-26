@@ -577,6 +577,76 @@ EYES["dauntless"] = {
     "points": [(1.0, (34, -14), 34)],
     "shut": ([(-262, -30), (-124, -62), (44, -68), (198, -38), (300, 14)], [5, 20, 28, 24, 4]),
 }
+# The eyes a player chooses from, for men. Their colour is the player's as well: `dyed` gives the steps of light in it.
+GLASS = [(0, 62), (0.20, 92), (0.40, 150), (0.60, 196), (0.80, 222), (1, 238)]
+# Open and level, under a straight brow.
+EYES["frank"] = {
+    "deep": True,
+    "neat": True,
+    "size": 0.0250,
+    "tall": 1.06,
+    "lid": [(-240, -12), (-190, 46), (-104, 82), (6, 97), (122, 96), (214, 78), (268, 36)],
+    "foot": [(252, 0), (220, -52), (156, -100), (60, -125), (-52, -123), (-138, -96), (-200, -50)],
+    "heavy": 58,
+    "iris": (0, 4, 148, 160),
+    "second": "#dfe8ee",
+    "dyed": GLASS,
+    "fold": ([(-120, 132), (-20, 152), (100, 156), (230, 134)], [1, 6, 7, 1]),
+    "brow": ([(-284, 178), (-126, 208), (104, 226), (330, 180)], [46, 80, 62, 5]),
+    "points": [(1.0, (40, 4), 32)],
+    "shut": ([(-248, -14), (-116, -56), (44, -68), (190, -44), (288, 6)], [5, 20, 28, 24, 4]),
+}
+# Narrow, the inner corner deep and the outer one high, the brow low on it.
+EYES["piercing"] = {
+    "deep": True,
+    "neat": True,
+    "size": 0.0256,
+    "tall": 1.02,
+    "lid": [(-266, -50), (-208, 6), (-112, 48), (6, 76), (126, 94), (228, 94), (294, 60)],
+    "foot": [(274, 8), (232, -38), (162, -72), (62, -92), (-56, -95), (-148, -82), (-220, -64)],
+    "heavy": 66,
+    "iris": (6, 2, 130, 142),
+    "second": "#dfe8ee",
+    "dyed": GLASS,
+    "fold": ([(-100, 104), (0, 128), (116, 144), (250, 138)], [1, 6, 7, 1]),
+    "brow": ([(-300, 112), (-132, 156), (110, 232), (360, 206)], [46, 90, 68, 4]),
+    "points": [(1.0, (46, 10), 36)],
+    "shut": ([(-268, -46), (-124, -66), (44, -62), (200, -26), (306, 28)], [5, 20, 28, 24, 4]),
+}
+# Large and round, the brow high over it: everything is still to come.
+EYES["eager"] = {
+    "deep": True,
+    "neat": True,
+    "size": 0.0262,
+    "tall": 1.06,
+    "lid": [(-232, 2), (-186, 66), (-102, 110), (4, 126), (116, 122), (206, 96), (260, 44)],
+    "foot": [(246, -4), (212, -64), (150, -112), (56, -136), (-52, -134), (-134, -106), (-194, -46)],
+    "heavy": 58,
+    "iris": (0, 2, 160, 174),
+    "second": "#dfe8ee",
+    "dyed": GLASS,
+    "fold": ([(-120, 162), (-20, 182), (96, 182), (222, 150)], [1, 6, 7, 1]),
+    "brow": ([(-262, 222), (-116, 254), (100, 266), (306, 214)], [36, 66, 52, 5]),
+    "points": [(1.0, (40, 0), 32)],
+    "shut": ([(-242, -4), (-114, -56), (42, -72), (186, -48), (282, 6)], [5, 20, 28, 24, 4]),
+}
+# The lid hangs a little at its outer end, the brow with it: nobody has ever seen him in a hurry.
+EYES["easy"] = {
+    "deep": True,
+    "neat": True,
+    "size": 0.0250,
+    "tall": 1.04,
+    "lid": [(-238, 12), (-188, 58), (-102, 77), (6, 78), (118, 64), (208, 32), (264, -14)],
+    "foot": [(246, -34), (210, -72), (150, -106), (56, -123), (-52, -121), (-136, -92), (-198, -34)],
+    "heavy": 64,
+    "iris": (0, -10, 148, 152),
+    "second": "#dfe8ee",
+    "dyed": GLASS,
+    "fold": ([(-140, 128), (-30, 146), (96, 140), (240, 92)], [2, 9, 10, 2]),
+    "brow": ([(-276, 196), (-118, 228), (98, 222), (320, 150)], [44, 80, 64, 6]),
+    "points": [(1.0, (42, -14), 32)],
+    "shut": ([(-244, 4), (-114, -52), (40, -72), (186, -60), (280, -22)], [5, 20, 28, 24, 4]),
+}
 # What a face can show besides its everyday look. `lid`: how far the upper lid comes down, `rise` the lower one up;
 # `brows` as in FACES; `squeeze`: which eye is pressed shut, 1 her left, -1 her right, 2 both.
 MOODS = {
@@ -615,6 +685,11 @@ FACES = {
     "corvin": dict(x=0.0375, y=0.0945, eyes="storm", mouth="still", deep=dict(), nose="strong", brows=(0, 26, -4), smirk=0.0040, wide=1.45, blush=0.0, lines="worn"),
     "mirelle": dict(x=0.0398, y=0.0938, eyes="gracious", mouth="soft", deep=dict(), pleased=dict(deep=dict(lid=-6, tilt=-8, rise=38, pupil=1.15, glint=1.5), brows=(6, 34, 28)), smile=0.0038, wide=1.22, nose="drawn", brows=(10, 14, 10), blush=0.24),
     "maren": dict(x=0.0400, y=0.0935, eyes="caring", mouth="soft", deep=dict(), smile=0.0034, wide=1.36, nose="drawn", brows=(-6, 14, 10), blush=0.30),
+    # The player's own: the eyes they chose, with the mouth that suits them. Every one fits every head in heroes.py.
+    "he-frank": dict(x=0.0384, y=0.0940, eyes="frank", mouth="still", deep=dict(), nose="strong", brows=(4, 8, 2), smirk=0.0018, wide=1.5, blush=0.0),
+    "he-piercing": dict(x=0.0382, y=0.0935, eyes="piercing", mouth="still", deep=dict(), nose="strong", brows=(18, 4, -6), smirk=0.0008, wide=1.45, blush=0.0),
+    "he-eager": dict(x=0.0386, y=0.0938, eyes="eager", mouth="still", deep=dict(), nose="strong", brows=(-4, 14, 6), smirk=0.0028, wide=1.5, blush=0.06),
+    "he-easy": dict(x=0.0384, y=0.0940, eyes="easy", mouth="still", deep=dict(), nose="strong", brows=(-6, 12, 0), smirk=0.0024, wide=1.55, blush=0.0),
     # eye: centre x, height above the chin, width, opening above and below its middle, tilt of the outer corner
     "calm": dict(x=0.0385, y=0.0945, w=0.0375, up=0.0142, low=0.0125, tilt=0.0014, iris=0.0132, lash=0.0036, brow=(0.1235, 0.0030, 0.0032), mouth="calm"),
     "bright": dict(x=0.0390, y=0.0940, w=0.0400, up=0.0172, low=0.0140, tilt=0.0004, iris=0.0148, lash=0.0042, brow=(0.1290, 0.0010, 0.0024), mouth="smile", blush=0.32),
@@ -649,7 +724,7 @@ for _how, _who in HURT.items():
         FACES[_name]["hurt"] = {**_HOW[_how], **FACES[_name].get("hurt", {})}
 # Whose heads are made of clean planes (`planes.py`): the mouth lies on a flat place. On the others it bends round the face, and a level
 # line looks as if its ends hung down, so its paint is bent the other way: by so much for a closed mouth, and for an open one.
-PLANE = ("quill", "rhosyn", "maren", "mirelle", "brakk")
+PLANE = ("quill", "rhosyn", "maren", "mirelle", "brakk", "he-frank", "he-piercing", "he-eager", "he-easy")
 BOW = {"soft": 9, "glad": 11.5, "smile": 11.5, "say": 12, "ah": 14}
 RARE = ("surprised", "worried")  # only faces whose eyes are drawn in depth show these
 
@@ -816,7 +891,16 @@ def iris(c, e, shape, ball, oval, at, r, pupil, m, close):
     second = np.array([int(e["second"][i : i + 2], 16) for i in (1, 3, 5)])
     tone = lambda f: tuple(int(v) for v in np.clip(second * f, 0, 255))
     c.lay(ball, (176, 176, 176), EYE)
-    if "ramp" in e:
+    if "dyed" in e:
+        # The same run of light in whatever colour the eyes have.
+        steps, shades = zip(*e["dyed"])
+        for v in np.arange(0, 1, 0.04):
+            low, high = iy + ry * (1 - 2 * v - 0.085), iy + ry * (1 - 2 * v)
+            tint = (int(np.interp(v + 0.02, steps, shades)),) * 3
+            c.lay(both(ball, shape([(ix - 2 * rx, low), (ix + 2 * rx, low), (ix + 2 * rx, high), (ix - 2 * rx, high)])), tint, EYE)
+        foot = [(ix + rx * p, iy + ry * q) for p, q in ((-0.95, -0.42), (-0.5, -0.54), (-0.25, -0.44), (0.05, -0.58), (0.35, -0.46), (0.6, -0.54), (0.95, -0.42), (1, -2), (-1, -2))]
+        c.lay(both(both(shape(foot), oval(0, 0, rx * 0.85, ry * 0.85)), ball), (246, 246, 246), EYE, 0.85)
+    elif "ramp" in e:
         # One clear run of colour from the lid to the foot, as light falls through glass; only the rim takes the eyes' dye.
         steps, colours = zip(*e["ramp"])
         colours = np.array([[int(v[i : i + 2], 16) for i in (1, 3, 5)] for v in colours])
@@ -929,7 +1013,7 @@ def deep_eye(c, m, x, y, e, shut, brows, mood, squeeze, close=False):
     # The lid throws one flat cool shadow on all of it.
     cast = both(white, soft(shape(np.vstack([edge + [0, 60], (edge - [0, 40 + 0.12 * lid])[::-1]])), 1.2))
     c.lay(both(cast, ImageChops.invert(ball)), "#b9adc6", strength=0.92)
-    c.lay(both(cast, ball), (44, 44, 54), EYE, 0.38 if "ramp" in e else 0.55)
+    c.lay(both(cast, ball), (44, 44, 54), EYE, 0.38 if "ramp" in e or "dyed" in e else 0.55)
     if gaze:
         gaze.cast = ImageChops.lighter(gaze.cast, cast)
     if close and not e.get("neat"):

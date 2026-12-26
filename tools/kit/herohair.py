@@ -1,0 +1,213 @@
+"""The hair a player chooses from. It is laid over the one skull all heads of heroes.py share, as wide in the cheeks as the widest of them."""
+
+import math
+
+import numpy as np
+
+import heroes
+import planes
+from body import CHIN
+from locks import SHOWS, Locks
+from mesh import TAU, spline, unit
+from planes import EAR, U
+
+TOP = CHIN + 42 * U
+CROWN = np.array([0.0, CHIN + 23 * U, EAR - 1.4 * U])  # the middle of the skull above the ears
+REACH = np.array([14.4, 19.0, 15.8]) * U
+
+
+class Wig(Locks):
+    """`rim`: how far down the short hair under it reaches, by the angle."""
+
+    def __init__(self, name, seed, rim, base=196, ground=160):
+        super().__init__(f"hair:{name}", heroes.widest(), seed, base=base)
+        aa, k = np.meshgrid(np.linspace(-180, 180, 49), np.linspace(0, 1, 11))
+        edge = np.interp(np.abs(aa), [0, 50, 66, 80, 96, 112, 136, 180], rim)
+        self.rim = rim
+        self.part.grid(self.skin(aa, 41.6 * (1 - k) + edge * k, 1.5 - 1.1 * (k > 0.99))[0], self.picture(60, 60, base=ground), "head", away=(0, CHIN + 0.12, 0.0))
+        self._light(self.part.chunks[-1])
+
+    def fringe(self, base=178):
+        """The hairline of a free forehead: short points of uneven length, not a ruled edge."""
+        was, self.base = self.base, base
+        for x, low, w in ((0.6, 30.2, 1.9), (-3.0, 30.8, 1.7), (3.9, 31.0, 1.7), (-6.4, 31.6, 1.8), (7.4, 31.5, 1.9), (-9.6, 31.2, 1.8), (10.6, 30.8, 1.8), (-12.4, 29.4, 1.8), (13.0, 28.8, 1.8), (-14.6, 26.8, 1.7), (15.0, 26.2, 1.7)):
+            self.put([(x * 0.98, low + 6.5, 1.0), (x, low + 3.0, 1.5), (x * 1.02 + 0.3, low, 0.7)], w, 0, None, 0.0, front=True, whorl=False, root=0.9, belly=0.4, rows=7, cols=5, bulge=0.6)
+        self.base = was
+
+    def put(self, path, w, lines=1, light=None, dark=0.8, s=1, **o):
+        return self.lock(path, w, self.painted(w, lines, light, dark), s, **o)
+
+    def over(self, x, up, off):
+        """A place over the skull: `x` from -1 to 1 beside the middle, `up` degrees from straight ahead over the crown to the nape, `off` it."""
+        x, up, off = np.broadcast_arrays(*(np.asarray(v, float) for v in (x, up, off)))
+        r, e = np.sqrt(1 - x**2), np.radians(up)
+        d = np.stack([x, r * np.sin(e), r * np.cos(e)], -1)
+        return CROWN + d * REACH + unit(d / REACH) * (off * U)[..., None]
+
+    def swept(self, way, wide, light=None, lines=2, dark=0.8, n=16, **o):
+        """A lock that lies over the skull along `way`: (beside, up, off) for each place."""
+        p = self.over(*np.array(way, float).T)
+        self.skins = [self.painted(wide / U / 2, lines, light, dark)]
+        out = unit((p - CROWN) / REACH**2)
+        self.blade(p, wide, raw=True, up=spline(out, 40), fine=1.6, n=n, sides=8, **{"root": 0.7, "belly": 0.45, "tip": 0.04, "thick": 0.42, "cup": 0.25, **o})
+
+    def cap(self, wide=10.0, high=3.6):
+        """The crown: the roots of all locks close over one small swell."""
+        a, e = np.meshgrid(np.linspace(0, TAU, 25), np.linspace(1.57, -0.55, 8))
+        paint = self.picture(240, 100, lines=[([(c, 0.12), (c + 0.02, 0.45), (c + 0.05, 0.85)], 2, 0.75) for c in (0.15, 0.62, 1.10, 1.55)])
+        r = wide * U * np.cos(e)
+        self.part.grid(np.stack([r * np.sin(a), TOP + high * U * np.sin(e), r * np.cos(a) - 0.004], -1), paint, "head", (0, 0, SHOWS, 1), away=(0, CHIN + 0.12, 0))
+        self._light(self.part.chunks[-1])
+        self.part.chunks[-1][5] = 0.0
+
+    def nape(self, ends=((174, 3.6, 2.6), (156, 4.4, 2.6), (138, 6.0, 2.6), (120, 9.6, 2.5), (108, 19.6, 2.2)), before=12.6):
+        """Cropped and darker: the nape, round the ears, and a short broad point before each."""
+        was, self.base = self.base, 170
+        for m in (-1, 1):
+            for a, end, w in ends:
+                top, u = 24 + (180 - a) * 0.05, self.rng.uniform(-0.8, 0.8)
+                self.put([(a, top, 1.4), (a, (top + end) / 2 + 3, 1.9), (a - 3, (top + end) / 2 - 2, 1.8), (a - 7, end + u, 1.7)], w, 1, None, 0.5, m, whorl=False, root=0.9)
+            self.put([(64, 31, 1.6), (69, 26, 2.2), (71.5, 19, 1.7), (72, before, 1.1)], 1.8, 1, None, 0.0, m, whorl=False, root=0.8)
+            self.put([(86, 32, 1.6), (90, 29.5, 2.2), (92, 26.6, 1.8)], 2.2, 1, None, 0.0, m, whorl=False, root=0.9, rows=9)
+        self.base = was
+
+
+SHORT = [32, 30, 26, 21, 19, 11, 6.5, 5.0]
+
+
+def tousled():
+    """Thick, down to the brows and over the tops of the ears, every end its own way: he got up and went."""
+    h = Wig("he-tousled", 31, SHORT)
+    h.nape()
+    for a, end, off, w, light in ((-168, 11, 5.2, 4.2, 0), (166, 12, 5.4, 4.2, 1), (-142, 13, 5.6, 4.0, 1), (140, 12, 5.6, 4.0, 0), (-118, 18.5, 6.4, 4.0, 0), (118, 17.5, 6.6, 4.2, 1), (-94, 17.5, 6.4, 3.6, 1), (95, 19.0, 6.2, 3.6, 0), (-74, 15.5, 5.0, 2.8, 0), (75, 14.5, 5.2, 2.8, 0)):
+        h.put([(a * 0.92, 41, 2.2), (a * 0.98, 36, 4.8), (a * 1.02, (35 + end) / 2, 5.6), (a * 0.95, end, off)], w, 2, (0.42, 0.05) if light else None, belly=0.5, tip=1.25)
+    for path, w, lines, light in [
+        ([(12, 41, 2.2), (15.5, 36.6, 4.8), (17.8, 30, 4.4), (18.2, 23.5, 3.8), (16.4, 18.0, 3.4)], 2.8, 1, None),
+        ([(-12, 41, 2.2), (-15.5, 36.6, 4.8), (-17.8, 30, 4.4), (-18.0, 24, 3.8), (-17.4, 18.6, 3.4)], 2.8, 1, None),
+        ([(7, 41, 2.2), (10.5, 37.6, 5.2), (13.4, 32, 4.7), (13.6, 26.6, 4.0), (10.6, 22.2, 3.3)], 3.0, 2, (0.48, 0.05)),
+        ([(-7, 41, 2.2), (-10.0, 37.6, 5.2), (-13.2, 32, 4.7), (-14.4, 26.8, 4.0), (-12.8, 21.0, 3.4)], 3.0, 2, (0.48, 0.05)),
+        ([(3, 41, 2.2), (5.4, 38, 5.5), (7.4, 32.6, 4.9), (7.0, 27.0, 4.1), (3.8, 22.8, 3.3)], 2.8, 2, None),
+        ([(-3, 41, 2.2), (-4.6, 38, 5.5), (-7.0, 32.6, 4.9), (-8.0, 27.4, 4.1), (-6.0, 22.0, 3.3)], 2.7, 1, None),
+        ([(0, 41, 2.2), (0.8, 38.4, 5.8), (0.0, 33.2, 5.0), (-1.8, 28.4, 4.0), (-1.4, 23.6, 3.0)], 2.2, 2, (0.48, 0.05)),
+    ]:
+        h.put(path, w, lines, light, front=True, tip=1.2)
+    h.cap()
+    for i, (x, a, dx, da, off, w) in enumerate(((0.10, 74, 0.34, -22, 7.0, 0.026), (-0.12, 80, -0.30, -26, 6.8, 0.026), (0.22, 104, 0.40, 14, 7.0, 0.028), (-0.20, 108, -0.42, 18, 7.2, 0.028), (0.02, 120, 0.10, 32, 7.2, 0.030))):
+        h.swept([(x - 0.3 * dx, a - 0.3 * da, 1.0), (x + 0.2 * dx, a + 0.2 * da, 4.4), (x + 0.7 * dx, a + 0.7 * da, 5.6), (x + 1.2 * dx, a + 1.2 * da, off)], w, (0.4, 0.05) if i % 2 else None)
+    return h
+
+
+def swept():
+    """Up from the brow and back, in broad blades with the wind in them; the sides are short, the forehead is free."""
+    h = Wig("he-swept", 32, [33.0, 31.5, 27, 21, 19, 11, 6.5, 5.0])
+    h.nape()
+    h.fringe()
+    # The sides, brushed back over the ears.
+    for m in (-1, 1):
+        for a, y, w, o, light in ((58, 30, 2.6, 2.4, 0), (62, 33.5, 3.0, 3.0, 1), (84, 27.5, 2.8, 2.6, 0)):
+            h.put([(a - 6, y - 0.5, 0.8), (a + 14, y + 1.2, o + 0.8), (a + 40, y - 1.2, o + 1.8), (a + 66, y - 5.0, o + 2.8)], w, 2, (0.46, 0.05) if light else None, 0.7, m, whorl=False, root=0.55, belly=0.4, tip=1.2)
+    # Behind, from the crown down.
+    for a, end, off, w, light in ((180, 13, 5.6, 4.2, 1), (154, 15, 5.8, 4.2, 0), (-154, 14, 5.8, 4.2, 0), (128, 18, 6.2, 4.0, 1), (-128, 19, 6.2, 4.0, 1)):
+        h.put([(a, 41, 2.0), (a, 35, 4.6), (a, (34 + end) / 2, 5.2), (a * 0.97, end, off)], w, 2, (0.40, 0.05) if light else None, belly=0.5, tip=1.25)
+    h.cap(9.0, 3.0)
+    # From the hairline: the outer ones first, the middle ones on them, longest and highest.
+    for x, dx, w, rise, long, light, lines in ((0.72, 0.16, 0.030, 5.0, 104, None, 2), (-0.72, -0.16, 0.030, 5.0, 100, None, 2), (0.48, 0.16, 0.034, 7.0, 116, (0.40, 0.05), 2), (-0.50, -0.14, 0.034, 6.6, 112, None, 2), (0.24, 0.12, 0.034, 8.8, 126, None, 2), (-0.28, -0.16, 0.034, 8.4, 120, (0.40, 0.05), 2), (-0.02, 0.05, 0.036, 9.6, 132, (0.42, 0.05), 2)):
+        h.swept([(x, 25 + 11 * abs(x), 0.5), (x + 0.05 * dx, 41 + 8 * abs(x), rise * 0.66), (x + 0.3 * dx, 66, rise * 0.82), (x + 0.7 * dx, 0.55 * long + 32, rise * 0.86), (x + dx, long + 14, rise * 1.32)], w, light, lines, n=20, root=0.55, belly=0.42)
+    # One lock has fallen forward again.
+    h.put([(-5.0, 36.0, 3.6), (-7.4, 34.6, 5.0), (-9.4, 30.5, 4.4), (-9.2, 25.4, 3.0)], 1.3, 1, None, front=True, whorl=False, root=0.4, belly=0.4)
+    return h
+
+
+def cropped():
+    """Short all over, a little longer on top and brushed forward: easy under a helmet."""
+    h = Wig("he-cropped", 33, [33, 31.5, 27.5, 20, 19, 10, 6.0, 4.6], ground=176)
+    h.fringe(186)
+    was, h.base = h.base, 180
+    for m in (-1, 1):
+        for a, y0, y1, w in ((176, 25, 5.0, 3.0), (158, 25, 5.6, 3.0), (140, 26, 7.4, 3.0), (122, 27, 12.0, 2.8), (106, 29, 20.4, 2.6)):
+            h.put([(a, y0, 1.3), (a - 1, (y0 + y1) / 2 + 1, 1.9), (a - 3, y1 + h.rng.uniform(-0.5, 0.5), 1.5)], w, 1, None, 0.4, m, whorl=False, root=0.95, rows=9)
+        h.put([(62, 31, 1.4), (68, 25, 2.0), (71, 18, 1.5), (71, 11.5, 1.0)], 1.9, 1, None, 0.0, m, whorl=False, root=0.8)
+        h.put([(86, 31, 1.6), (90, 28.5, 2.1), (92, 26.0, 1.7)], 2.4, 1, None, 0.0, m, whorl=False, root=0.9, rows=9)
+    h.base = 190
+    for a in range(-168, 181, 24):
+        if abs(a) > 50:
+            h.put([(a, 41, 1.6), (a * 1.01, 34, 2.8), (a * 1.01, (17.5 if abs(a) > 110 else 25) + 2 * math.sin(a), 2.3)], 3.8, 1, (0.55, 0.05) if a % 48 == 0 else None, 0.6, belly=0.55, tip=1.3, rows=11)
+    h.base = was
+    h.cap(9.5, 2.2)
+    # On top it runs forward to a short uneven edge.
+    for i, (x, end, w) in enumerate(((0.66, 40, 0.026), (-0.66, 42, 0.026), (0.44, 28, 0.028), (-0.46, 30, 0.028), (0.22, 20, 0.027), (-0.20, 23, 0.027), (0.02, 18, 0.024))):
+        h.swept([(x * 0.55, 104, 1.0), (x * 0.75, 84, 3.2), (x * 0.95, 60, 3.6), (x * 1.05 + 0.03, end, 3.6)], w, (0.55, 0.05) if i in (2, 5) else None, 2, root=0.6, belly=0.55, thick=0.35)
+    return h
+
+
+def tied():
+    """Drawn back to a cord at the back of his head, from there a tail to between the shoulders; a strand at each temple got away."""
+    h = Wig("he-tied", 34, [33, 32, 28, 23, 19.5, 11, 7, 5.4], ground=184)
+    h.fringe(188)
+    knot = h.skin(180, 25, 4.6)[0]
+    for m in (-1, 1):
+        for a, y, off, w, light in ((150, 7.5, 1.6, 3.4, 0), (122, 13, 1.8, 3.4, 0), (100, 22.0, 2.2, 3.2, 0), (74, 24.5, 2.6, 3.0, 1), (70, 29.5, 2.8, 3.2, 0)):
+            u = h.rng.uniform(-0.5, 0.5)
+            h.put([(a, y, 0.5), (a + (180 - a) * 0.3, y + (25 - y) * 0.42 + u, off + 0.6), (a + (180 - a) * 0.7, 25 - (25 - y) * 0.20, off + 1.4), (179, 25, off + 1.8)], w, 2, (0.45, 0.045) if light else None, 0.6, m, whorl=False, root=0.7, belly=0.45, tip=2.4)
+    # Over the head, from the hairline back to the cord.
+    for x, w, off, light in ((0.88, 0.028, 2.4, None), (-0.88, 0.028, 2.4, None), (0.66, 0.032, 3.2, (0.36, 0.045)), (-0.66, 0.032, 3.2, None), (0.40, 0.034, 3.9, None), (-0.40, 0.034, 3.9, (0.36, 0.045)), (0.13, 0.034, 4.4, (0.38, 0.045)), (-0.14, 0.034, 4.3, None)):
+        h.swept([(x, 27 + 13 * abs(x), 0.5), (x * 1.02, 46 + 8 * abs(x), off * 0.9), (x * 0.95, 80, off), (x * 0.75, 120, off), (x * 0.40, 152, off * 0.9), (x * 0.08, 171, 3.0)], w, light, 2, n=22, root=0.7, belly=0.4, tip=0.3, thick=0.36)
+    for m, end in ((-1, 9.5), (1, 12.5)):
+        h.put([(10.5 * m, 34.0, 0.8), (14.0 * m, 32.0, 3.0), (16.2 * m, 26, 3.0), (16.9 * m, 18, 2.8), (16.0 * m, end, 2.2)], 1.6, 1, None, front=True, whorl=False, root=0.4, belly=0.42)
+    # The tail.
+    spine = spline([knot, knot + [0, 0.004, -0.035], knot + [0, -0.045, -0.062], knot + [0, -0.130, -0.062], knot + [0, -0.235, -0.050]], 6)
+    w = h.chain("tail", spine, stiff=5.0, gravity=0.3, drag=0.5, radius=0.02)
+    fine = spline(spine, 24)
+    for b, off, long, wd, lines, light in ((0, 0.0, 1.0, 0.030, 2, None), (2.2, 0.013, 0.90, 0.024, 2, (0.30, 0.05)), (4.1, 0.013, 0.94, 0.024, 2, None), (0.0, 0.015, 0.82, 0.022, 1, (0.34, 0.05)), (3.14, 0.015, 0.86, 0.022, 2, (0.30, 0.05))):
+        s = np.linspace(0, long, 24)
+        way = np.stack([np.interp(s, np.linspace(0, 1, 24), fine[:, j]) for j in range(3)], 1)
+        side = np.array([1.0, 0, 0])
+        back = unit(np.cross(unit(np.gradient(way, axis=0)), side))
+        swell = off * np.interp(s, [0, 0.12, 0.5, 1], [0.3, 0.9, 1.2, 1.0])
+        way = way + (side * math.sin(b) - back * math.cos(b)) * swell[:, None]
+        h.skins = [h.painted(2.8, lines, light, 0.8)]
+        h.blade(way, wd, raw=True, up=spline(-back + [0, 0.05, 0], 24), weights=w, root=0.5, belly=0.42, tip=0.02, thick=0.6, cup=0.2, fine=1.6, n=24, straight=(0, 1), sides=9)
+    cord(h, knot + [0, 0.001, -0.004], unit(np.array([0, 0.1, -1.0])))
+    return h
+
+
+def cord(h, at, t, r=0.0175, turns=3):
+    """A cord wound round a tail, in the colour of his trim."""
+    paint = h.part.atlas.patch(60, 60).fill((1, 200))
+    a = np.linspace(0, TAU, 13)[:-1]
+    u1 = unit(np.cross(t, [0, 1.0, 0.01]))
+    u2 = np.cross(u1, t)
+    for k in range(turns):
+        h.part.tube(at + t * (0.008 * k) + np.cos(a)[:, None] * u1 * r + np.sin(a)[:, None] * u2 * r, 0.0048, paint, "head", loop=True, up=t, sides=6)
+
+
+def long():
+    """To the shoulders, from a parting a little beside the middle; tucked behind one ear."""
+    h = Wig("he-long", 35, [33, 30, 27, 22, 15, 7, 4.6, 3.4], ground=172)
+    h.fringe(186)
+    h.base = 174
+    for a, end, w in ((180, -7, 4.6), (152, -6.4, 4.4), (-152, -7.4, 4.4), (126, -5, 4.0), (-126, -5.6, 4.0)):
+        h.put([(a, 41, 1.6), (a, 30, 3.4), (a, 16, 4.0), (a * 0.99, 4, 5.4), (a * 0.98, end, 6.4)], w, 1, None, 0.6, belly=0.6, tip=1.6, rows=18)
+    h.base = 197
+    for a, end, w, light, o in ((178, -10.5, 4.0, 0, 0.8), (158, -6.0, 4.0, 1, 1.6), (-160, -8.0, 4.0, 0, 1.8), (136, -9.6, 3.8, 0, 1.2), (-138, -5.4, 4.0, 1, 2.0), (112, -5.0, 3.6, 1, 1.8), (-114, -8.6, 3.8, 0, 1.4)):
+        u = h.rng.uniform(-1.5, 1.5)
+        h.put([(a * 0.96, 41, 1.8), (a, 33, 3.4 + o), (a + u, 20, 4.2 + o), (a, 5, 4.6 + o), (a * 0.98 - u, end, 9.4 + o)], w, 2, (0.40, 0.045) if light else None, 0.8, belly=0.6, tip=1.5, rows=20)
+    # On his right it falls before the ear, on his left it goes behind it.
+    h.put([(-62, 40, 1.8), (-74, 33, 4.4), (-82, 24, 5.4), (-84, 12, 5.4), (-80, 1, 5.4), (-74, -6.5, 6.0)], 3.0, 2, (0.42, 0.045), 0.7, belly=0.5, rows=20)
+    h.put([(-52, 40, 1.8), (-61, 33, 4.6), (-68, 25, 5.4), (-72, 15, 5.2), (-69, 5.0, 4.6)], 2.0, 1, None, belly=0.45)
+    h.put([(50, 40, 1.8), (66, 35, 4.4), (86, 30.5, 5.0), (106, 24, 5.8), (116, 12, 6.4), (112, -4.0, 7.6)], 2.8, 2, (0.36, 0.045), 0.7, belly=0.5, rows=20)
+    h.put([(52, 34, 1.2), (60, 30, 3.0), (68, 25, 3.0), (70.5, 17, 2.4)], 1.5, 1, None, 0.0, whorl=False, root=0.6)
+    h.cap()
+    for path, w, lines, light in [
+        ([(4, 41, 1.8), (-2.4, 37.6, 4.2), (-9.4, 32.6, 5.0), (-14.6, 26.0, 4.8), (-17.4, 18.0, 4.4), (-18.0, 9.5, 4.0)], 3.0, 2, (0.38, 0.045)),
+        ([(4, 41, 1.8), (0.0, 37.0, 4.2), (-6.0, 32.0, 4.8), (-11.6, 26.6, 4.4), (-15.4, 20.4, 3.8)], 2.2, 1, None),
+        ([(6, 41, 1.8), (10.4, 37.4, 4.4), (14.8, 32.0, 5.0), (17.4, 25.6, 4.8), (18.4, 17.4, 4.2)], 2.9, 2, (0.40, 0.045)),
+        ([(6, 41, 1.8), (8.6, 37.2, 4.3), (12.0, 32.0, 4.9), (14.6, 26.6, 4.4), (15.4, 21.0, 3.6)], 2.8, 2, (0.42, 0.045)),
+        ([(5, 41, 1.8), (6.6, 36.8, 4.1), (8.6, 32.4, 4.4), (11.0, 28.4, 3.6)], 2.0, 1, None),
+        ([(4, 41, 1.8), (2.2, 36.8, 4.1), (-1.6, 32.4, 4.4), (-5.6, 28.8, 3.6)], 2.1, 1, None),
+    ]:
+        h.put(path, w, lines, light, front=True)
+    return h
+
+
+HIS = {"tousled": tousled, "swept": swept, "cropped": cropped, "tied": tied, "long": long}
