@@ -7,6 +7,21 @@
 - Jobs form a **tree**: some jobs are prerequisites for advanced ones (for example Warrior, then Knight).
 - **Retained perks:** characters keep perks from previous jobs, so versatility accumulates. Each job should change how the character plays in its own specific way (see the signature mechanics proposed in 6.8).
 
+## Character creation
+
+A new character begins at the desk of the adventurers' guild, seen through their own eyes (Guillaume, 26 December 2026).
+
+1. The receptionist explains the guild: it gives every adventurer a rank, F to start with, and pays for quests that are turned in.
+2. She hands over papers to fill in: a name; female or male, hair, eyes and face shape; a first adventurer skill.
+3. She takes the papers back and hands over the **adventurer card**. It is the character's information page in the game from then on.
+4. The character walks out of the guild, and the player takes control.
+
+Loading an existing party skips all this: it arrives in the square.
+
+As built, to confirm: the receptionist is called Mirelle; the four skills to choose from are First Aid, Shoulder Barge, Stone Throw and Sand in the Eyes; everybody starts with a short sword and leather boots. Ranks and quests do nothing yet.
+
+[GAP] Is the rank the character's own, or shared by the party?
+
 ## Starting job tree (first draft)
 
 | Base | First job | Second jobs |

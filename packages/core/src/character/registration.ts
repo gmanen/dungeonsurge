@@ -1,0 +1,95 @@
+/**
+ * Signing up at the guild: what is written on the form becomes a character.
+ * The choices themselves are in registration.json.
+ */
+import { rootJob, type CharacterBuild, type Content } from "@dungeonsurge/content";
+
+/** The form as it was filled in: a name, and ids from registration.json. */
+export interface RegistrationForm {
+  name: string;
+  sex: string;
+  hair: string;
+  face: string;
+  skin: string;
+  hairColor: string;
+  eyes: string;
+  skill: string;
+}
+
+/** The name as it is written into the register: without stray spaces. */
+export const tidyName = (name: string): string => name.trim().replace(/\s+/g, " ");
+
+/** What is wrong with a name, in words for the player; null when it is fine. */
+export function nameProblem(content: Content, name: string): string | null {
+  const written = tidyName(name);
+  const longest = content.registration.longestName;
+  if (written === "") return "The card needs a name.";
+  if (!/\p{L}/u.test(written)) return "A name needs at least one letter.";
+  if ([...written].length > longest)
+    return `The card has room for ${longest} letters, and this name has ${[...written].length}.`;
+  return null;
+}
+
+/** The form before anything is written on it: the first of every choice. */
+export function blankForm(content: Content): RegistrationForm {
+  const { sexes, skins, hairColors, eyes, skills } = content.registration;
+  const [sex] = sexes;
+  return {
+    name: "",
+    sex: sex!.id,
+    hair: sex!.hair[0]!.id,
+    face: sex!.faces[0]!.id,
+    skin: skins[0]!.id,
+    hairColor: hairColors[0]!.id,
+    eyes: eyes[0]!.id,
+    skill: skills[0]!.skill,
+  };
+}
+
+/** The same form for somebody of the other sex: hair and face stay where there is such a one. */
+export function withSex(content: Content, form: RegistrationForm, sex: string): RegistrationForm {
+  const chosen = content.registration.sexes.find((s) => s.id === sex);
+  if (!chosen) throw new Error(`The form has no box for "${sex}".`);
+  const kept = (list: readonly { id: string }[], id: string): string =>
+    list.some((one) => one.id === id) ? id : list[0]!.id;
+  return {
+    ...form,
+    sex,
+    hair: kept(chosen.hair, form.hair),
+    face: kept(chosen.faces, form.face),
+  };
+}
+
+/** The new adventurer: at level 1, with the skill they chose and what the guild gives them. Throws when the form can't be read. */
+export function register(content: Content, form: RegistrationForm, id: string): CharacterBuild {
+  const problem = nameProblem(content, form.name);
+  if (problem) throw new Error(problem);
+  const { registration } = content;
+  const of = <T extends { id: string }>(list: readonly T[], chosen: string): T => {
+    const found = list.find((one) => one.id === chosen);
+    if (!found) throw new Error(`The form has no box for "${chosen}".`);
+    return found;
+  };
+  const sex = of(registration.sexes, form.sex);
+  const hair = of(sex.hair, form.hair).part;
+  if (!registration.skills.some((s) => s.skill === form.skill))
+    throw new Error(`Nobody can begin with "${form.skill}".`);
+  return {
+    id,
+    name: tidyName(form.name),
+    appearance: {
+      sex: sex.id,
+      hair,
+      hairColor: of(registration.hairColors, form.hairColor).color,
+      skin: of(registration.skins, form.skin).color,
+      eyes: of(registration.eyes, form.eyes).color,
+      parts: { hair, face: of(sex.faces, form.face).part, ears: "round" },
+    },
+    rank: registration.rank,
+    level: 1,
+    jobs: [rootJob(content)!.id],
+    skills: { [form.skill]: 1 },
+    loadout: [form.skill],
+    equipment: registration.equipment.map((one) => ({ ...one, affixes: [...one.affixes] })),
+  };
+}
