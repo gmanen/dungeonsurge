@@ -16,6 +16,10 @@ const SIZES: Readonly<Record<string, readonly [number, number]>> = {
   "house-steep": [2.8, 2.7],
   "house-low": [4.4, 2.7],
   "house-tall": [2.5, 2.4],
+  "house-broad-b": [3.6, 2.6],
+  "house-steep-b": [2.8, 2.7],
+  "house-low-b": [4.4, 2.7],
+  "house-tall-b": [2.5, 2.4],
   greens: [1.9, 1.5],
   supplies: [1.9, 1.5],
   potions: [1.9, 1.5],
@@ -422,8 +426,11 @@ const DOORSTEP = 1.4;
 /** Whether something has no door: a board to read. */
 export const yardless = (id: string): boolean => id.endsWith("board");
 
-/** What a tap leads to the door of: every building, stall and house. */
+/** What a tap leads to: the door of every building, stall and house, and whatever stands about that is of some use. */
 export const tappable = (town: Town): Place[] => [
+  ...town.props
+    .filter(({ model }) => town.things[model])
+    .map(({ model, at, turn }) => ({ id: model, at, turn })),
   ...town.buildings,
   ...town.stalls,
   ...houses(town).filter(({ id }) => id.startsWith("house-")),

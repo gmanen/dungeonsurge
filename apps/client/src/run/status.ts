@@ -8,9 +8,16 @@ import { indexContent, type Content } from "@dungeonsurge/content";
 import {
   hexDistance,
   hexKey,
+  hexToWorld,
+  idleOf,
+  inReach,
+  isLooking,
+  lookFor,
   memberMaxHp,
   worldToHex,
   type HexKey,
+  type PlacedProp,
+  type RunCommand,
   type RunMember,
   type RunState,
   type UnitId,
@@ -53,11 +60,12 @@ export function packLocked(state: RunState): string | null {
   return null;
 }
 
-/** A prop next to the leader that can be used: a chest to open, a camp to rest at. */
+/** A prop next to the leader that can be used: a chest to open, a camp to rest at, something to look at. */
 export interface PropOffer {
   prop: string;
   label: string;
   title: string;
+  command: RunCommand;
 }
 
 /** The props next to the leader (or under it) the party can use now, nearest first. */
@@ -74,7 +82,14 @@ export function propOffers(content: Content, state: RunState): PropOffer[] {
       const prop = props.get(placed.prop);
       if (!prop) return [];
       if (prop.chest) {
-        return [{ prop: placed.id, label: `Open the ${prop.name}`, title: prop.description }];
+        return [
+          {
+            prop: placed.id,
+            label: `Open the ${prop.name}`,
+            title: prop.description,
+            command: { type: "useProp", prop: placed.id },
+          },
+        ];
       }
       // A camp is good for one rest: not worth a button while nobody needs it.
       if (prop.camp && hurt) {
@@ -83,11 +98,67 @@ export function propOffers(content: Content, state: RunState): PropOffer[] {
             prop: placed.id,
             label: `Rest at the ${prop.name}`,
             title: `${prop.description} A free rest, once: everyone standing gets health back.`,
+            command: { type: "useProp", prop: placed.id },
           },
         ];
       }
       return [];
     });
+}
+
+/** What lies before the leader counts as so much nearer than what lies behind it (hexes). */
+const AHEAD = 0.35;
+
+/**
+ * What the leader may look at where it stands, or the fire it may warm its hands at: what it has looked at least
+ * often, then the nearest, what it faces first. Null while it is still busy with the last thing.
+ */
+export function lookOffer(content: Content, state: RunState): PropOffer | null {
+  const leader = state.party[0];
+  if (!leader || state.fight !== null || state.outcome !== null || isLooking(state)) return null;
+  const warming = idleOf(state, 0) !== null ? state.roam[0]?.prop : null;
+  const cost = ({ hex }: PlacedProp): number => {
+    const at = hexToWorld(hex);
+    const [x, y] = [at.x - leader.pos.x, at.y - leader.pos.y];
+    const far = Math.hypot(x, y);
+    const ahead = far > 0 ? (x * Math.cos(leader.angle) + y * Math.sin(leader.angle)) / far : 0;
+    return far - AHEAD * ahead;
+  };
+  const times = ({ id }: PlacedProp): number => state.looked[id] ?? 0;
+  const [best] = state.map.props
+    .filter((placed) => {
+      const what = lookFor(content, placed);
+      return what && inReach(content, state, placed) && !(what === "warm" && placed.id === warming);
+    })
+    .sort((a, b) => times(a) - times(b) || cost(a) - cost(b) || a.id.localeCompare(b.id));
+  return best ? offerToLook(content, best) : null;
+}
+
+function offerToLook(content: Content, placed: PlacedProp): PropOffer | null {
+  const prop = indexContent(content).props.get(placed.prop);
+  const what = lookFor(content, placed);
+  if (!prop || !what) return null;
+  return {
+    prop: placed.id,
+    label: what === "warm" ? "Warm your hands" : `Look at the ${prop.name}`,
+    title: prop.name,
+    command: { type: "lookAt", prop: placed.id },
+  };
+}
+
+/**
+ * What a tap on a prop asks for once the leader stands beside it; null when the ground is meant. A camp's one rest is
+ * never taken by a tap, and what one can walk over is looked at once: from then on a tap walks there.
+ */
+export function tapCommand(
+  content: Content,
+  state: RunState,
+  placed: PlacedProp,
+): RunCommand | null {
+  const prop = indexContent(content).props.get(placed.prop);
+  if (prop?.chest) return placed.used ? null : { type: "useProp", prop: placed.id };
+  if (prop && !prop.blocksMove && !prop.warm && state.looked[placed.id]) return null;
+  return offerToLook(content, placed)?.command ?? null;
 }
 
 /**

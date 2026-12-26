@@ -99,6 +99,11 @@ export const InterestSchema = z.strictObject({
   /** The animation the companion plays at the prop (the client maps it to a gesture). */
   action: Id,
   /**
+   * What the player's character does when it looks at such a prop (idles.json), until it walks on. Without: `action`,
+   * once.
+   */
+  look: Id.optional(),
+  /**
    * Said aloud only when another companion stands close: a line and the
    * other's reply ({name}, {other}, {prop}).
    */
@@ -119,8 +124,8 @@ export const IdleSchema = z.strictObject({
   everyone: z.boolean().optional(),
   /** Done beside a `warm` prop, facing it; each companion does so once per prop. */
   warmth: z.boolean().optional(),
-  /** Only done at something in the town that offers it (`things` in city.json). */
-  offered: z.boolean().optional(),
+  /** Only done at something in the town that offers it (`things` in city.json): what the player is asked there. */
+  offered: z.string().min(1).optional(),
 });
 
 /** A thing standing in the dungeon: furniture, debris, a chest, a brazier. Occupies one hex. */
@@ -140,8 +145,10 @@ export const PropSchema = z.strictObject({
   chest: z.strictObject({ loot: Id }).optional(),
   /** A safe spot: the party may rest here once without spending a supply. */
   camp: z.boolean().optional(),
-  /** What companions with these interests may do with it while exploring. */
+  /** What companions with these interests may do with it while exploring. The player may look at it: like the first of them. */
   interests: z.array(Id).optional(),
+  /** What the player is told who looks at it, one after the other. Without: its description. Never a hint of anything to be had. */
+  lines: z.array(z.string().min(1)).min(1).optional(),
   /** The client's 3D model for it. */
   model: Id,
   /** One character and a colour, for text maps and as the fallback of a missing model. */

@@ -53,7 +53,7 @@ The data files, each under the same key in `Content`:
 | `supplies.json`    | What a party carries and uses up in a run (D16): heal, rest, survey.                                                                                                                                                                                                                                                                                                                                                                                           |
 | `loot.json`        | Loot tables: rolls and weighted entries (an item, a material, a supply, nothing).                                                                                                                                                                                                                                                                                                                                                                              |
 | `interests.json`   | What companions take an interest in while exploring (books, shiny things...): lines with `{name}` and `{prop}`. Flavour only.                                                                                                                                                                                                                                                                                                                                  |
-| `idles.json`       | What companions do at rest while exploring (sit, stretch, warm their hands): `action`, `seconds`, `everyone` or only those with the habit, `warmth` for what is done beside a `warm` prop. `offered`: only done at something in the town that offers it (`things` in city.json). Only to be looked at.                                                                                                                                                         |
+| `idles.json`       | What companions do at rest while exploring (sit, stretch, warm their hands): `action`, `seconds`, `everyone` or only those with the habit, `warmth` for what is done beside a `warm` prop. `offered`: only done at something in the town that offers it (`things` in city.json), by companions and by the player; what the player is asked there ("Read the notices"). Only to be looked at.                                                                   |
 | `props.json`       | Things standing on a hex: blocks move or sight, `light` radius, `chest` loot table or `camp` (one free rest), `warm` (a fire), `interests`, placeholder glyph.                                                                                                                                                                                                                                                                                                 |
 | `biomes.json`      | The look of a kind of place: floor and wall colours, weighted props, props per room, light props, the `camp` (an arena) the party waits at on the start screen, share of lit rooms, corridor lights, corridor width; `layout`: corridor length, worn walls, scenes per room, collapses.                                                                                                                                                                        |
 | `rooms.json`       | Room templates: `radius` range, encounter pool, fight loot, `chest` (a prop and a chance, and `at` for its own place), `camp` (a prop), `furniture` set out by hand (offsets from the middle; one hex outside hangs in the wall), `floor` (`slabs`, `cobbles` or `broken`; slabs unless named), `tall` (higher walls), `again` (the room a run gets instead every second time), the `shapes` it can have and the `scenes` that fill the rest of it, boss flag. |
@@ -375,6 +375,12 @@ Leather Cap is Common, so it carries no affix, not 1.").
   loot table once (`propUsed`, `lootFound`); a `camp` gives one free rest
   worth the first rest supply's (refused when everyone standing is at full
   health). Anything else: "There is nothing to do with the bookcase."
+- **`lookAt`** (`look.ts`), the leader within one hex of a prop with
+  `interests` or a fire (beside a fire, not in it): it turns to it and warms
+  its hands, or does what the first interest says: `look` (an idle, until it
+  walks on), else `action` once. `lookedAt` tells the next of the prop's
+  `lines`, or its description; `RunState.looked` counts. It gives nothing and
+  rolls no dice. Walking on or a fight ends it (`roam[0]`).
 - **`useSupply`**: `heal` gives one member `hpShare` of max HP (rounded up),
   or stands a downed one up with it; `rest` gives every standing member
   `hpShare` and runs `minutes.rest`; `survey` draws the room the leader
@@ -832,7 +838,11 @@ the client needs to know something about the rules, add a query to `core`.
     (`whereText`, "A corridor" between rooms), the log, pause, and "Leave the
     dungeon". "Abandon run" and the seed are in the pause panel.
     Props next to the leader offer a button (`propOffers`: "Open the
-    chest", "Rest at the old campfire") that sends `useProp`. The auto-map
+    chest", "Rest at the old campfire") that sends `useProp`. Whoever stands
+    still is also offered one thing to look at or a fire (`lookOffer`: least
+    looked at, then nearest and ahead). E takes the first button. A tap on a
+    thing (`tapCommand`) walks up to it and uses it, but never takes a camp's
+    only rest. The auto-map
     (`run/minimap.ts`) draws explored floor, brighter where seen.
   - _What happens on the way._ One thing to read at a time: the name of a room
     waits for a banner, companions wait for both and for what was found, and

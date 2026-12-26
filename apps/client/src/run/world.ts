@@ -38,6 +38,7 @@ import { createRats, ratRuns } from "../scene/rats.ts";
 import { placedRecesses, recesses } from "../scene/recesses.ts";
 import { scatter } from "../scene/shapes.ts";
 import { bubble } from "../scene/speech.ts";
+import { MENDED } from "../scene/struck.ts";
 import { colorNumber } from "../text.ts";
 import { THEME } from "../theme.ts";
 import { darkness, fogOf, lightLevel, lightSources, sourcesKey } from "./fog.ts";
@@ -68,6 +69,10 @@ export interface WorldView {
   draw(frame: WorldFrame): void;
   /** A party member busy with a prop: rummages, picks something up, leafs through a book (interests.json `action`). */
   interact(member: number, action: string, seconds: number): void;
+  /** A party member walks on: it leaves whatever it was busy with (`interact`). */
+  leave(member: number): void;
+  /** Drinks a healing draught, and shows that it helps. */
+  drink(member: number): void;
   /** Everybody who stands throws up their arms, one a little after the other. */
   cheer(state: RunState): void;
   close(): void;
@@ -75,6 +80,8 @@ export interface WorldView {
 
 /** Seconds of a cheer. */
 const CHEER = 1.3;
+/** Milliseconds from reaching for a flask until it has done its work. */
+const DOWN_IT_GOES = 1150;
 
 /** The figures a fight's units already have in the dungeon. */
 export function figureKeys(state: RunState): Map<UnitId, string> {
@@ -443,6 +450,15 @@ export function createWorldView(
     },
     interact: (member, action, seconds) =>
       stage.find(memberKey(member))?.play(ACTION_GESTURES[action] ?? "reach", seconds),
+    leave: (member) => stage.find(memberKey(member))?.leave(),
+    drink(member) {
+      const drinks = () => stage.find(memberKey(member));
+      drinks()?.play("drink");
+      window.setTimeout(
+        () => drinks()?.struck({ color: MENDED, heavy: false, own: false, healed: true }),
+        DOWN_IT_GOES,
+      );
+    },
     cheer: (state) =>
       state.party.forEach((member, i) => {
         if (!member.downed) stage.find(memberKey(i))?.play("shout", CHEER + i * 0.18);

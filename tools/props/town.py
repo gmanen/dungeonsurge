@@ -704,7 +704,7 @@ def gatehouse(seed=700):
 # --- the smithy -----------------------------------------------------------------------
 
 
-def window(x, y, w, h, seed, lit=True, shutters=True):
+def window(x, y, w, h, seed, lit=True, shutters=True, paint=("#5b86a0", "#66929f", "#527a94"), iron="#46687c"):
     """In the plane z = 0: a lit pane behind bars, a heavy frame, a sill, shutters laid back."""
     r = np.random.default_rng(seed)
     out = [flat([(x - w / 2, y, 0.03), (x + w / 2, y, 0.03), (x + w / 2, y + h, 0.03), (x - w / 2, y + h, 0.03)], "#ffce7a" if lit else "#54617f", "glow" if lit else "plain", facing=(0, 0, 1), wash=0.1)]
@@ -714,9 +714,9 @@ def window(x, y, w, h, seed, lit=True, shutters=True):
     for s in (-1, 1):
         out.append(hewn(0.12, 0.13, h + 0.2, TIMBER[0], seed + 6 + s, "wood", rough=0.012).put((x + s * (w / 2 + 0.05), y + h / 2, 0.06)))
         if shutters:
-            out += [q.put((x + s * (w / 2 + 0.33), 0, 0.07), (0, s * 0.12, 0)) for q in boards(-0.2, 0.2, y - 0.03, y + h + 0.03, ["#5b86a0", "#66929f", "#527a94"], seed + 20 + s, 0.05, 0.14)]
+            out += [q.put((x + s * (w / 2 + 0.33), 0, 0.07), (0, s * 0.12, 0)) for q in boards(-0.2, 0.2, y - 0.03, y + h + 0.03, paint, seed + 20 + s, 0.05, 0.14)]
             for k in (0.2, 0.8):
-                out.append(hewn(0.4, 0.035, 0.07, "#46687c", seed + 30, "wood", rough=0.004).put((x + s * (w / 2 + 0.33), y + h * k, 0.115), (0, s * 0.12, 0)))
+                out.append(hewn(0.4, 0.035, 0.07, iron, seed + 30, "wood", rough=0.004).put((x + s * (w / 2 + 0.33), y + h * k, 0.115), (0, s * 0.12, 0)))
     out.append(log((x - w / 2 - 0.16, y + h + 0.08, 0.07), (x + w / 2 + 0.16, y + h + 0.08, 0.07), 0.15, 0.16, TIMBER[2], seed + 9))
     out.append(log((x - w / 2 - 0.18, y - 0.07, 0.11), (x + w / 2 + 0.18, y - 0.07, 0.11), 0.1, 0.24, TIMBER[0], seed + 10))
     return out

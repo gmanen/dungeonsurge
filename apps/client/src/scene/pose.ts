@@ -13,6 +13,7 @@ import {
   GIVES,
   giveWay,
   holdBoth,
+  leapAside,
   momentOf,
   reelWith,
   shootWith,
@@ -51,6 +52,8 @@ export type Gesture =
   | "block"
   | "dodge"
   | "reach"
+  /** Drinks from a flask. */
+  | "drink"
   // Exploring: a companion busy with a prop (interests.json `action`, see ACTION_GESTURES).
   | "read"
   | "rummage"
@@ -71,14 +74,21 @@ export const ACTION_GESTURES: Readonly<Record<string, Gesture>> = {
 
 /** What only somebody exploring has time for: a fight cuts it short. */
 export const isPastime = (gesture: Gesture): boolean =>
-  Object.values(ACTION_GESTURES).includes(gesture);
+  gesture === "drink" || Object.values(ACTION_GESTURES).includes(gesture);
 
 /** What the hands need for such a gesture (as `ACTIVITIES` says for what is done at rest). */
 export const GESTURE_NEEDS: Readonly<Partial<Record<Gesture, Busy>>> = {
   read: { handsFree: true, holds: { what: "book", in: "both" } },
   rummage: { handsFree: true },
   inspect: { handsFree: true, holds: { what: "curio", in: "R" } },
+  // With the left hand: the right one may keep its torch, and the feet may go on.
+  drink: { holds: { what: "flask", in: "L" } },
 };
+
+/** How far a flask is tipped, `t` of the way through drinking from it. */
+export const tipped = (t: number): number =>
+  ease(Math.min(1, Math.max(0, (t - 0.24) / 0.16))) *
+  (1 - ease(Math.min(1, Math.max(0, (t - 0.72) / 0.1))));
 
 export interface Motion {
   /** Seconds the figure has been alive, for breathing and swaying. */
@@ -959,14 +969,30 @@ function play(p: Pose, m: Motion): void {
       t.chest = [0.12 * k, 0.45 * k, 0];
       p.forward = -0.08 * k;
       break;
+    case "drink": {
+      // From the belt to the lips, the head thrown back to the last drop, a breath, and away with it.
+      const up =
+        ease(Math.min(1, Math.max(0, (g.t - 0.12) / 0.16))) *
+        (1 - ease(Math.max(0, (g.t - 0.76) / 0.24)));
+      const near = ease(Math.min(1, g.t / 0.1)) * (1 - ease(Math.max(0, (g.t - 0.9) / 0.1)));
+      const tip = tipped(g.t);
+      const gulp = Math.max(0, Math.sin(g.t * 44)) * 0.05 * tip;
+      const blend = (bone: string, turn: Turn, by: number) => {
+        t[bone] = between(t[bone], turn, by);
+      };
+      blend("armL", [lerp(0.2, -0.95, up) - 0.25 * tip, 0, lerp(0.22, 0.12, up)], near);
+      blend("foreL", [lerp(-0.7, -2.2, up), 0, lerp(-0.1, -0.5, up)], near);
+      blend("handL", [0, -0.5, 0], near);
+      const [cx, cy, cz] = t.chest ?? [0, 0, 0];
+      t.chest = [cx - 0.16 * tip, cy, cz];
+      const [hx, hy, hz] = t.head ?? [0, 0, 0];
+      t.head = [hx - 0.3 * tip + gulp + 0.1 * near * (1 - up), hy * (1 - near), hz];
+      p.rate = 16;
+      break;
+    }
     case "dodge":
-      p.rate = 26;
-      t.chest = [0.65 * k, 0, 0.2 * k];
-      t.thighL = [-1.15 * k, 0, 0.1];
-      t.shinL = [1.5 * k, 0, 0];
-      t.thighR = [0.5 * k, 0, -0.1];
-      t.shinR = [0.9 * k, 0, 0];
-      p.lift = -0.2 * k;
+      p.rate = 30;
+      leapAside(p, m, g.t);
       break;
     case "read":
     case "rummage":
