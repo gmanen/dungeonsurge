@@ -22,7 +22,7 @@ def head(jaw, front, brow, **o):
 @lru_cache
 def candid():
     """Open: an even oval, a chin with a soft square to it, a straight nose. Nothing in it is held back."""
-    jaw = (2.0, 3.2, 4.1, 5.3, 6.5, 7.9, 9.6, 10.8, 11.6, 12.4, 13.0)
+    jaw = (2.4, 3.6, 4.4, 5.5, 6.5, 7.7, 9.2, 10.4, 11.2, 12.1, 12.9)
     front = [(0, 10.0), (0.4, 11.5), (1.0, 12.4), (2.0, 12.9), (3.6, 13.1), (6, 13.9), (9, 14.5), (12, 14.4), (15, 13.7)]
     nose = [(10.8, 0), (11.6, 0.5), (12.3, 1.6), (13.0, 2.55), (13.6, 2.75), (14.5, 2.4), (16, 1.7), (17.8, 1.0), (20, 0.4), (22.5, 0)]
     return head(jaw, front, 13.9, mouth=7.4, nose=13.4, round=1.88, rise=0.8, cheek=(6.5, 11.5), nosed=nose)
@@ -40,7 +40,7 @@ def severe():
 @lru_cache
 def boyish():
     """Youthful: seventeen, the cheeks still full and the chin small, all of it low in the face, a short nose that looks up."""
-    jaw = (1.4, 2.7, 3.7, 5.2, 6.6, 8.2, 10.1, 11.4, 12.3, 13.0, 13.4)
+    jaw = (1.2, 2.5, 3.6, 5.1, 6.6, 8.4, 10.6, 12.1, 13.0, 13.6, 13.7)
     front = [(0, 10.6), (0.4, 12.0), (1.0, 12.7), (2.0, 13.2), (3.6, 13.7), (6, 14.3), (9, 14.7), (12, 14.5), (15, 13.6)]
     return head(jaw, front, 13.4, mouth=6.9, nose=12.2, round=1.80, rise=1.3, bridge=0.2, tip=1.15)
 
@@ -54,8 +54,44 @@ def broad():
     return head(jaw, front, 14.6, mouth=7.5, nose=13.6, round=2.0, rise=0.5, cheek=(4.5, 10.5), nosed=nose)
 
 
+@lru_cache
+def tender():
+    """Soft: full cheeks low in the face, from them one easy curve to a small round chin, a short nose."""
+    jaw = (1.2, 2.5, 3.5, 4.9, 6.1, 7.7, 9.6, 11.0, 12.0, 12.9, 13.4)
+    front = [(0, 10.8), (0.4, 12.1), (1.0, 12.8), (2.0, 13.3), (3.6, 13.8), (6, 14.4), (9, 14.8), (12, 14.6), (15, 13.6)]
+    return head(jaw, front, 13.4, mouth=6.9, nose=12.1, round=1.79, rise=1.5, bridge=0.0, tip=1.05)
+
+
+@lru_cache
+def serene():
+    """Calm: a long even oval, high quiet cheeks, a fine straight nose."""
+    jaw = (1.3, 2.5, 3.4, 4.6, 5.6, 7.0, 8.7, 10.1, 11.2, 12.4, 13.2)
+    front = [(0, 11.0), (0.4, 12.3), (1.0, 13.0), (2.0, 13.4), (3.6, 13.7), (6, 14.2), (9, 14.5), (12, 14.4), (15, 13.6)]
+    nose = [(9.4, 0), (10.6, 0.40), (11.6, 1.20), (12.4, 2.10), (13.1, 2.55), (13.9, 2.35), (15.2, 1.75), (17.0, 1.10), (19.2, 0.50), (21.8, 0)]
+    return head(jaw, front, 13.7, mouth=7.2, nose=12.9, round=1.84, rise=0.9, nosed=nose)
+
+
+@lru_cache
+def sharp():
+    """Keen: high cheekbones, from there a straight line to a narrow pointed chin, a longer nose with a clear bridge."""
+    jaw = (1.1, 2.1, 2.9, 3.9, 4.8, 5.9, 7.4, 8.7, 9.8, 11.4, 13.0)
+    front = [(0, 11.4), (0.4, 12.7), (1.0, 13.3), (2.0, 13.6), (3.6, 13.6), (6, 14.0), (9, 14.4), (12, 14.4), (15, 13.7)]
+    return head(jaw, front, 13.9, mouth=7.4, nose=13.3, round=1.86, rise=1.0, bridge=1.0, tip=1.40)
+
+
+@lru_cache
+def hearty():
+    """Strong: a square, open face, a jaw with a corner and a broad soft chin; she has carried more than a pen."""
+    jaw = (2.1, 3.4, 4.3, 5.6, 6.9, 8.5, 10.4, 11.6, 12.3, 12.9, 13.3)
+    front = [(0, 10.6), (0.4, 12.0), (1.0, 12.8), (2.0, 13.2), (3.6, 13.4), (6, 14.0), (9, 14.5), (12, 14.4), (15, 13.6)]
+    nose = [(9.8, 0), (11.0, 0.45), (11.9, 1.35), (12.6, 2.30), (13.2, 2.60), (14.1, 2.25), (15.4, 1.65), (17.2, 1.05), (19.4, 0.45), (22, 0)]
+    return head(jaw, front, 13.9, mouth=7.2, nose=13.0, round=1.90, rise=0.8, nosed=nose)
+
+
 MEN = {"candid": candid, "severe": severe, "boyish": boyish, "broad": broad}
-NECKS = {"candid": 1.0, "severe": 0.9, "boyish": 0.35, "broad": 1.45}  # how much of a grown man's neck each has
+WOMEN = {"tender": tender, "serene": serene, "sharp": sharp, "hearty": hearty}
+HEADS = {**MEN, **WOMEN}
+NECKS = {"tender": 0.0, "serene": 0.0, "sharp": 0.0, "hearty": 0.30, "candid": 1.0, "severe": 0.9, "boyish": 0.35, "broad": 1.45}  # how much of a grown man's neck each has
 
 hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.172, 0.172, 0.168, 0.156, 0.138, 0.118, 0.112, 0.07, 0.035, 0.026])
 EAR = np.array([0.0780, CHIN + 0.0890, -0.0100])
@@ -74,7 +110,7 @@ def bare(entry):
 
 def builder(name):
     """What `pack.write` does with the points of a hero with this head."""
-    one, thick = MEN[name], NECKS[name]
+    one, thick = HEADS[name], NECKS[name]
 
     def build(p, worn=False):
         p = np.asarray(p, float) * 1.0

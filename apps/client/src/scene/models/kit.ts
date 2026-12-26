@@ -179,6 +179,12 @@ const PAIR = 160;
 const LEAN: Rgb = [1.05, 1.22, 0.92];
 /** Those on skin stay red, as the shader's do (cel.ts). */
 const SKIN_LEAN: Rgb = [0.3, 1.05, 1];
+/** On dark skin a red line hardly shows: the darker the skin, the more its lines go towards black. */
+const skinLean = ([r, g, b]: Rgb): Rgb => {
+  const light = (0.3 * r + 0.59 * g + 0.11 * b) / 255;
+  const dark = Math.min(1, Math.max(0, (0.56 - light) / 0.2));
+  return [SKIN_LEAN[0] + 0.9 * dark, SKIN_LEAN[1] + 0.5 * dark, SKIN_LEAN[2] + 0.3 * dark];
+};
 
 /**
  * Fills in a part's dyes: its mask (in the place of the emissive picture)
@@ -193,7 +199,7 @@ export function dye(material: MeshStandardMaterial, look: KitLook | CreatureLook
   // Every shade of every dye, worked out once.
   const rampOf = (name: keyof KitLook["colors"]): Uint8ClampedArray => {
     const color = rgb(look.colors[name] ?? (name === "legs" ? LEGS : BOOTS));
-    const lean = name === "skin" && !("file" in look) ? SKIN_LEAN : LEAN;
+    const lean = name === "skin" && !("file" in look) ? skinLean(color) : LEAN;
     const ramp = new Uint8ClampedArray(256 * 3);
     for (let v = 0; v < 256; v++)
       for (let c = 0; c < 3; c++) {

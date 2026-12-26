@@ -647,6 +647,71 @@ EYES["easy"] = {
     "points": [(1.0, (42, -14), 32)],
     "shut": ([(-244, 4), (-114, -52), (40, -72), (186, -60), (280, -22)], [5, 20, 28, 24, 4]),
 }
+# And for women: larger, the lashes longer and drawn out to a point or two.
+# Wide open and soft, the lid a full arch.
+EYES["dewy"] = {
+    "deep": True,
+    "size": 0.0276,
+    "tall": 1.10,
+    "lid": [(-232, -6), (-186, 66), (-102, 118), (4, 137), (116, 132), (206, 100), (258, 44)],
+    "foot": [(246, -6), (212, -72), (150, -124), (56, -150), (-52, -148), (-134, -118), (-194, -56)],
+    "heavy": 58,
+    "iris": (0, -2, 166, 184),
+    "second": "#dfe8ee",
+    "dyed": GLASS,
+    "fold": ([(-140, 176), (-36, 198), (90, 200), (222, 164)], [1, 7, 8, 1]),
+    "brow": ([(-226, 256), (-96, 284), (88, 288), (270, 236)], [12, 28, 24, 3]),
+    "points": [(1.0, (58, 20), 38), (0.86, (44, 44), 26)],
+    "shut": ([(-242, -8), (-114, -62), (42, -80), (186, -54), (282, 4)], [4, 18, 27, 24, 4]),
+}
+# Level and quiet, the lid a little lowered.
+EYES["still"] = {
+    "deep": True,
+    "size": 0.0268,
+    "tall": 1.06,
+    "lid": [(-240, -10), (-190, 48), (-104, 84), (6, 98), (120, 95), (212, 72), (266, 26)],
+    "foot": [(250, -12), (216, -66), (154, -112), (58, -136), (-52, -134), (-138, -106), (-200, -56)],
+    "heavy": 62,
+    "iris": (0, -4, 156, 168),
+    "second": "#dfe8ee",
+    "dyed": GLASS,
+    "fold": ([(-160, 142), (-44, 168), (90, 170), (234, 130)], [1, 9, 10, 1]),
+    "brow": ([(-244, 220), (-104, 244), (92, 252), (290, 204)], [14, 30, 26, 3]),
+    "points": [(1.0, (62, 10), 40), (0.87, (48, 36), 26)],
+    "shut": ([(-246, -10), (-116, -60), (44, -74), (192, -50), (288, 2)], [4, 18, 27, 24, 4]),
+}
+# The outer corner high, drawn out like a cat's.
+EYES["feline"] = {
+    "deep": True,
+    "size": 0.0272,
+    "tall": 1.04,
+    "lid": [(-256, -58), (-202, 12), (-110, 66), (6, 98), (122, 114), (218, 108), (278, 72)],
+    "foot": [(262, 16), (224, -46), (156, -96), (58, -124), (-54, -126), (-142, -104), (-212, -76)],
+    "heavy": 62,
+    "iris": (2, 0, 148, 162),
+    "second": "#dfe8ee",
+    "dyed": GLASS,
+    "fold": ([(-120, 128), (-16, 160), (104, 178), (244, 164)], [1, 7, 8, 1]),
+    "brow": ([(-256, 170), (-112, 220), (100, 278), (312, 244)], [14, 34, 28, 3]),
+    "points": [(1.0, (76, 38), 44), (0.86, (54, 54), 26)],
+    "shut": ([(-258, -44), (-120, -70), (44, -70), (196, -32), (300, 26)], [4, 18, 27, 24, 4]),
+}
+# Open and direct, a clear brow over them: she has already decided to like you, or not.
+EYES["bold"] = {
+    "deep": True,
+    "size": 0.0266,
+    "tall": 1.08,
+    "lid": [(-242, -20), (-192, 46), (-104, 94), (6, 114), (120, 114), (212, 94), (268, 46)],
+    "foot": [(252, 0), (218, -56), (154, -106), (58, -131), (-52, -129), (-138, -102), (-202, -60)],
+    "heavy": 60,
+    "iris": (0, 0, 154, 170),
+    "second": "#dfe8ee",
+    "dyed": GLASS,
+    "fold": ([(-140, 152), (-30, 176), (96, 182), (230, 154)], [1, 7, 8, 1]),
+    "brow": ([(-262, 196), (-114, 228), (98, 252), (304, 208)], [24, 44, 36, 4]),
+    "points": [(1.0, (56, 18), 38)],
+    "shut": ([(-248, -18), (-116, -62), (44, -72), (192, -44), (288, 10)], [4, 19, 27, 24, 4]),
+}
 # What a face can show besides its everyday look. `lid`: how far the upper lid comes down, `rise` the lower one up;
 # `brows` as in FACES; `squeeze`: which eye is pressed shut, 1 her left, -1 her right, 2 both.
 MOODS = {
@@ -686,10 +751,14 @@ FACES = {
     "mirelle": dict(x=0.0398, y=0.0938, eyes="gracious", mouth="soft", deep=dict(), pleased=dict(deep=dict(lid=-6, tilt=-8, rise=38, pupil=1.15, glint=1.5), brows=(6, 34, 28)), smile=0.0038, wide=1.22, nose="drawn", brows=(10, 14, 10), blush=0.24),
     "maren": dict(x=0.0400, y=0.0935, eyes="caring", mouth="soft", deep=dict(), smile=0.0034, wide=1.36, nose="drawn", brows=(-6, 14, 10), blush=0.30),
     # The player's own: the eyes they chose, with the mouth that suits them. Every one fits every head in heroes.py.
-    "he-frank": dict(x=0.0384, y=0.0940, eyes="frank", mouth="still", deep=dict(), nose="strong", brows=(4, 8, 2), smirk=0.0018, wide=1.5, blush=0.0),
-    "he-piercing": dict(x=0.0382, y=0.0935, eyes="piercing", mouth="still", deep=dict(), nose="strong", brows=(18, 4, -6), smirk=0.0008, wide=1.45, blush=0.0),
-    "he-eager": dict(x=0.0386, y=0.0938, eyes="eager", mouth="still", deep=dict(), nose="strong", brows=(-4, 14, 6), smirk=0.0028, wide=1.5, blush=0.06),
-    "he-easy": dict(x=0.0384, y=0.0940, eyes="easy", mouth="still", deep=dict(), nose="strong", brows=(-6, 12, 0), smirk=0.0024, wide=1.55, blush=0.0),
+    "he-frank": dict(lit=0.8, x=0.0384, y=0.0940, eyes="frank", mouth="still", deep=dict(), nose="strong", brows=(4, 8, 2), smirk=0.0018, wide=1.5, blush=0.0),
+    "he-piercing": dict(lit=0.8, x=0.0382, y=0.0935, eyes="piercing", mouth="still", deep=dict(), nose="strong", brows=(18, 4, -6), smirk=0.0008, wide=1.45, blush=0.0),
+    "he-eager": dict(lit=0.8, x=0.0386, y=0.0938, eyes="eager", mouth="still", deep=dict(), nose="strong", brows=(-4, 14, 6), smirk=0.0028, wide=1.5, blush=0.06),
+    "he-easy": dict(lit=0.8, x=0.0384, y=0.0940, eyes="easy", mouth="still", deep=dict(), nose="strong", brows=(-6, 12, 0), smirk=0.0024, wide=1.55, blush=0.0),
+    "she-dewy": dict(lit=0.8, x=0.0398, y=0.0932, eyes="dewy", mouth="soft", deep=dict(), smile=0.0026, wide=1.15, nose="drawn", brows=(-4, 10, 6), blush=0.26),
+    "she-still": dict(lit=0.8, x=0.0396, y=0.0935, eyes="still", mouth="soft", deep=dict(), smile=0.0014, wide=1.20, nose="drawn", brows=(0, 4, 0), blush=0.16),
+    "she-feline": dict(lit=0.8, x=0.0394, y=0.0932, eyes="feline", mouth="still", deep=dict(), smirk=0.0020, wide=1.20, nose="drawn", brows=(10, 6, -4), blush=0.10),
+    "she-bold": dict(lit=0.8, x=0.0394, y=0.0935, eyes="bold", mouth="soft", deep=dict(), smile=0.0032, wide=1.35, nose="drawn", brows=(6, 10, 2), blush=0.14),
     # eye: centre x, height above the chin, width, opening above and below its middle, tilt of the outer corner
     "calm": dict(x=0.0385, y=0.0945, w=0.0375, up=0.0142, low=0.0125, tilt=0.0014, iris=0.0132, lash=0.0036, brow=(0.1235, 0.0030, 0.0032), mouth="calm"),
     "bright": dict(x=0.0390, y=0.0940, w=0.0400, up=0.0172, low=0.0140, tilt=0.0004, iris=0.0148, lash=0.0042, brow=(0.1290, 0.0010, 0.0024), mouth="smile", blush=0.32),
@@ -724,7 +793,7 @@ for _how, _who in HURT.items():
         FACES[_name]["hurt"] = {**_HOW[_how], **FACES[_name].get("hurt", {})}
 # Whose heads are made of clean planes (`planes.py`): the mouth lies on a flat place. On the others it bends round the face, and a level
 # line looks as if its ends hung down, so its paint is bent the other way: by so much for a closed mouth, and for an open one.
-PLANE = ("quill", "rhosyn", "maren", "mirelle", "brakk", "he-frank", "he-piercing", "he-eager", "he-easy")
+PLANE = ("quill", "rhosyn", "maren", "mirelle", "brakk", "he-frank", "he-piercing", "he-eager", "he-easy", "she-dewy", "she-still", "she-feline", "she-bold")
 BOW = {"soft": 9, "glad": 11.5, "smile": 11.5, "say": 12, "ah": 14}
 RARE = ("surprised", "worried")  # only faces whose eyes are drawn in depth show these
 
@@ -959,7 +1028,8 @@ def deep_eye(c, m, x, y, e, shut, brows, mood, squeeze, close=False):
     if squeeze in (m, 2):  # the brow is pulled down on the eye that is pressed shut
         up, fall = up - 62, 46
     brow = [(a, b + up - fall * max(0, -a) / 265) for a, b in curve]
-    c.lay(line(brow, widths), (66, 66, 66), HAIR)
+    ink = 46 if "dyed" in e else 66  # a player may have any skin: their brows are darker than all of them
+    c.lay(line(brow, widths), (ink,) * 3, HAIR)
     if close and not e.get("neat"):
         for u, w in ((0.10, 9), (0.24, 8), (0.62, 8)):  # a few hairs leave its upper edge
             a, b = spline(brow, 40)[round(u * 39)]
@@ -1195,6 +1265,10 @@ def smile(f):
 
 def lips(c, f):
     """The mouth as it is seen from the front."""
+    if f.get("lit"):
+        # A little light on the lower lip and on the tip of the nose: on dark skin they carry what the lines cannot.
+        for at in (disc(0.0002, 0.0342, 0.0046, 0.0011), disc(-0.0012, 0.0650, 0.0013, 0.0021)):
+            c.lay(c.shape(at).filter(ImageFilter.GaussianBlur(3 * SOFT)), (232, 232, 232), SKIN, f["lit"])
     line, corner = (84, 84, 84), 0.0165
     if f["mouth"] == "smile":
         m = [(-corner * 0.82, 0.0400), (-corner * 0.38, 0.0382), (corner * 0.38, 0.0382), (corner * 0.82, 0.0400)]
