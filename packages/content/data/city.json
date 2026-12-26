@@ -4567,10 +4567,10 @@
       "edge": "#ff9a55"
     },
     "evening": {
-      "sun": "#a9a6c4",
-      "sunLight": 0.8,
-      "shade": "#847f9a",
-      "sky": "#8e90c2",
+      "sun": "#a3a6cc",
+      "sunLight": 0.68,
+      "shade": "#74719a",
+      "sky": "#666b95",
       "shadeLight": 0.92,
       "deep": "#62688e",
       "colour": 0.55,

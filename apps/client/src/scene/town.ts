@@ -18,6 +18,7 @@ import {
   MeshLambertMaterial,
   Quaternion,
   RGBAFormat,
+  RGFormat,
   Vector3,
   Vector4,
   type IUniform,
@@ -28,10 +29,12 @@ import { Blinds } from "./columns.ts";
 import { Fronts } from "./fronts.ts";
 import {
   daylight,
+  GLOW_HIGH,
   IN_SIGHT,
   opened,
   paved,
   sunlit,
+  type GlowPicture,
   type GroundPicture,
   type InSight,
 } from "./daylight.ts";
@@ -190,6 +193,8 @@ const FLAMES: Readonly<
     { at: [0, 2.2, 5], size: 0, reach: 5 },
     { at: [3.4, 2, 4.6], size: 0, reach: 3.4 },
   ],
+  // Beside the door, in bowls on the columns.
+  cliff: [-4.35, 4.35].map((x) => ({ at: [x, 4.25, 5.05] as const, size: 1, reach: 0 })),
   inn: [
     { at: [-1.15, 2, 3.4], size: 0, reach: 3.6 },
     { at: [1.15, 2, 3.4], size: 0, reach: 3.6 },
@@ -198,17 +203,15 @@ const FLAMES: Readonly<
 
 /** How many points across the picture of the ground has. */
 const GROUND_POINTS = 512;
-/** The street lamps light the ground round them: how far, and where the lamp hangs from its post. They are painted into the ground, for only a few of `FLAMES` are painted at a time. */
-const STREET_LAMP = { id: "lamp-post", reach: 3.4, aside: 0.5 };
 /** So many units on either side of a lawn's edge it is neither all grass nor none. */
 const LAWN_EDGE = 3;
 
-/** Where grass grows, what the street lamps light and where people walk. */
+/** Where grass grows and where people walk. */
 function groundOf(town: Town): GroundPicture {
   const wide = Math.max(1, ...town.lawns.map(([x, y, r]) => Math.hypot(x, y) + r)) + 2;
-  const points = new Uint8Array(GROUND_POINTS * GROUND_POINTS * 4);
+  const points = new Uint8Array(GROUND_POINTS * GROUND_POINTS * 2);
   const step = (2 * wide) / GROUND_POINTS;
-  const channel = { grass: 0, light: 1, walked: 2 } as const;
+  const channel = { grass: 0, walked: 1 } as const;
   /** Changes what lies no further than `reach` from the line between two places (scene units), by how far it does. */
   const paint = (
     into: keyof typeof channel,
@@ -226,7 +229,7 @@ function groundOf(town: Town): GroundPicture {
         const [x, z] = [(i + 0.5) * step - wide - ax, (j + 0.5) * step - wide - az];
         const t = Math.max(0, Math.min(1, (x * dx + z * dz) / long));
         const away = Math.hypot(x - t * dx, z - t * dz);
-        const k = 4 * (j * GROUND_POINTS + i) + channel[into];
+        const k = 2 * (j * GROUND_POINTS + i) + channel[into];
         if (away < reach) points[k] = Math.max(0, Math.min(1, how(points[k]! / 255, away))) * 255;
       }
   };
@@ -235,13 +238,6 @@ function groundOf(town: Town): GroundPicture {
     paint("grass", at, at, r + LAWN_EDGE, (old, d) =>
       Math.max(old, 0.5 + (r - d) / (2 * LAWN_EDGE)),
     );
-  }
-  for (const { model, at, turn } of [...town.props, ...town.background]) {
-    if (model !== STREET_LAMP.id) continue;
-    const a = (turn * Math.PI) / 180;
-    const { aside, reach } = STREET_LAMP;
-    const lamp = townToScene([at[0] + aside * Math.cos(a), at[1] + aside * Math.sin(a)]);
-    paint("light", lamp, lamp, reach, (old, d) => Math.max(old, 1 - d / reach));
   }
   for (const { way, wide: to } of town.paths) {
     const places = way.map(townToScene);
@@ -252,7 +248,123 @@ function groundOf(town: Town): GroundPicture {
         return Math.max(old, here) + 0.25 * Math.min(old, here);
       });
   }
-  const map = new DataTexture(points, GROUND_POINTS, GROUND_POINTS, RGBAFormat);
+  const map = new DataTexture(points, GROUND_POINTS, GROUND_POINTS, RGFormat);
+  map.magFilter = map.minFilter = LinearFilter;
+  map.needsUpdate = true;
+  return { map, wide };
+}
+
+/** Something that shines on what is around it in the evening: a lamp all round, a window to one side. */
+interface Shine {
+  at: Vector3;
+  /** Which way a window looks; a lamp none. */
+  way: Vector3 | null;
+  reach: number;
+  strong: number;
+}
+
+/** Panes no larger than this together are a lamp's. */
+const LAMP_PANES = 0.3;
+/** What shines from higher up is not seen on the ground. */
+const TOO_HIGH = 5.2;
+
+/** The lamps and windows of a model, found by what glows in it, in its own directions. */
+export function shinesOf(parts: WornParts): Shine[] {
+  const near = new Map<string, { at: Vector3; way: Vector3; area: number }>();
+  const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
+  for (const [matter, geometry] of parts) {
+    if (matter !== "glow" || !geometry.index) continue;
+    const position = geometry.getAttribute("position");
+    const index = geometry.index;
+    for (let i = 0; i < index.count; i += 3) {
+      a.fromBufferAttribute(position, index.getX(i));
+      b.fromBufferAttribute(position, index.getX(i + 1));
+      c.fromBufferAttribute(position, index.getX(i + 2));
+      const middle = a.clone().add(b).add(c).divideScalar(3);
+      const across = b.sub(a).cross(c.sub(a)).multiplyScalar(0.5);
+      const area = across.length();
+      const key = middle
+        .toArray()
+        .map((v) => Math.round(v / 0.9))
+        .join();
+      const pane = near.get(key) ?? { at: new Vector3(), way: new Vector3(), area: 0 };
+      pane.at.addScaledVector(middle, area);
+      pane.way.add(across);
+      pane.area += area;
+      near.set(key, pane);
+    }
+  }
+  return [...near.values()].flatMap(({ at, way, area }) => {
+    if (area < 1e-4) return [];
+    at.divideScalar(area);
+    if (at.y > TOO_HIGH) return [];
+    way.y = 0;
+    // A bowl of fire glows all round.
+    const lamp = area < LAMP_PANES || way.length() < 0.3 * area;
+    return [
+      {
+        at,
+        way: lamp ? null : way.normalize(),
+        reach: lamp ? 5.2 + 3 * area : 4.2,
+        strong: lamp ? 0.85 : Math.min(0.6, 0.35 + 0.15 * area),
+      },
+    ];
+  });
+}
+
+/** How many points across the picture of lamplight has. */
+const GLOW_POINTS = 640;
+
+/** What all lamps and lit windows light, painted once: any number of them costs the same. `placed`: every model with its places. */
+function glowOf(
+  town: Town,
+  models: TownModels,
+  placed: ReadonlyArray<{ id: string; at: Vector3; turned: Quaternion }>,
+): GlowPicture {
+  const wide = town.edge.round + 12;
+  const step = (2 * wide) / GLOW_POINTS;
+  /** The way to the light (x, z), how much, and its height, summed up. */
+  const sum = new Float32Array(GLOW_POINTS * GLOW_POINTS * 4);
+  const known = new Map<string, Shine[]>();
+  for (const { id, at, turned } of placed) {
+    const parts = models.get(id);
+    if (!parts) continue;
+    let shines = known.get(id);
+    if (!shines) known.set(id, (shines = shinesOf(parts)));
+    for (const { at: own, way, reach, strong } of shines) {
+      const p = own.clone().applyQuaternion(turned).add(at);
+      const [x, z] = townToScene([p.x, -p.z]);
+      const w = way?.clone().applyQuaternion(turned);
+      const [wx, wz] = w ? townToScene([w.x, -w.z]) : [0, 0];
+      const from = (v: number) => Math.max(0, Math.floor((v - reach + wide) / step));
+      const to = (v: number) => Math.min(GLOW_POINTS, (v + reach + wide) / step);
+      for (let j = from(z); j < to(z); j++)
+        for (let i = from(x); i < to(x); i++) {
+          const [dx, dz] = [(i + 0.5) * step - wide - x, (j + 0.5) * step - wide - z];
+          const away = Math.hypot(dx, dz);
+          if (away >= reach) continue;
+          // A window lights what lies before it.
+          const before = w ? Math.min(1, Math.max(0, (dx * wx + dz * wz) / 0.8)) : 1;
+          const much = strong * (1 - away / reach) ** 1.4 * before;
+          const k = 4 * (j * GLOW_POINTS + i);
+          sum[k] = sum[k]! - (dx / (away + 0.4)) * much;
+          sum[k + 1] = sum[k + 1]! - (dz / (away + 0.4)) * much;
+          sum[k + 2] = sum[k + 2]! + much;
+          sum[k + 3] = sum[k + 3]! + much * p.y;
+        }
+    }
+  }
+  const points = new Uint8Array(sum.length);
+  for (let k = 0; k < sum.length; k += 4) {
+    const much = sum[k + 2]!;
+    const all = much || 1;
+    points[k] = 127.5 + (127.5 * sum[k]!) / all;
+    points[k + 1] = 127.5 + (127.5 * sum[k + 1]!) / all;
+    // Many lamps together do not bleach.
+    points[k + 2] = 255 * (1 - Math.exp(-1.25 * much));
+    points[k + 3] = 255 * Math.min(1, sum[k + 3]! / all / GLOW_HIGH);
+  }
+  const map = new DataTexture(points, GLOW_POINTS, GLOW_POINTS, RGBAFormat);
   map.magFilter = map.minFilter = LinearFilter;
   map.needsUpdate = true;
   return { map, wide };
@@ -322,7 +434,19 @@ export function buildTown(
   surfaces: Surfaces,
   lamps: IUniform<Vector4[]>,
 ): TownPlace {
-  const day = daylight(light, town.air);
+  const { entrance } = town;
+  const placed = [
+    { id: entrance.model, at: entrance.at, turn: 0 },
+    ...town.buildings,
+    ...town.stalls,
+    ...[...town.props, ...town.background].map(({ model, ...place }) => ({ id: model, ...place })),
+  ].map(({ id, at, turn }) => ({
+    id,
+    at: new Vector3(at[0], 0, -at[1]),
+    turned: new Quaternion().setFromAxisAngle(UP, (turn * Math.PI) / 180),
+  }));
+  const glow = glowOf(town, models, placed);
+  const day = daylight(light, town.air, glow);
   const people = Array.from({ length: IN_SIGHT }, () => new Vector4());
   const eye = new Vector3(0, Math.sin(ELEVATION), Math.cos(ELEVATION)).applyAxisAngle(UP, -YAW);
   const sight: InSight = {
@@ -520,6 +644,7 @@ export function buildTown(
       // The models are kept for the next visit.
       ground.geometry.dispose();
       picture.map.dispose();
+      glow.map.dispose();
       for (const mesh of rows) mesh.dispose();
       for (const material of [floor, ...Object.values(materials)]) material.dispose();
     },

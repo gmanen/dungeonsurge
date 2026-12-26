@@ -477,6 +477,11 @@ It is a fixed plan, not a generated one.
 - **`edge`** says how far one gets (`round`: a half circle before the door), **`air`** where the haze begins and
   ends, **`lawns`** where grass grows instead of paving: round patches that run together.
   **`paths`** are the ways most people take, `wide` to either side: there the stones are pale and alike.
+- **In the evening every lamp and lit window lights what is around it**, ground, walls and leaves (`glowOf` in
+  `scene/town.ts`). They are found by what glows in the models and painted once into one picture, so a hundred cost
+  as much as one: hang a `lantern` on a model and it shines. A small pane is a lamp and lights all round, a larger one
+  a window that lights what lies before it. Warm pools need a cool, darker rest: the evening's own light is low.
+  Only fires that flicker over a workplace are still in `FLAMES`.
 - **The cliff** is one front (`cliff`) and two stretches of rock 28 wide (`cliff-a`, `cliff-b`), set side by side.
   Its stone is painted much bluer and lighter than it should look: the gold of the sun takes that away.
 - **Before the cliff the camera looks up** (`LOOKS_UP` in `town/screen.ts`), or the temple would be cut off.

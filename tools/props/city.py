@@ -335,6 +335,11 @@ def cliff_gate(seed=100):
         out += arch(s * 6.1, 1.6, 0.05, 1.5, 3.9, seed + 30 + s, "#5b5268", 0.3) + statue(s * 6.1, 1.9, 0.45, 2.9, seed + 32 + s)
         # The columns: the two at the door stand forward and are thicker.
         out += column(s * 4.35, 3.5, H, 0.88, seed + 40 + s)
+        # A bowl of fire on it, over everybody's head.
+        x, y, z = s * 4.35, 3.7, 5.05
+        out.append(lathe([(0, -0.22), (0.16, -0.2), (0.44, 0.02), (0.56, 0.3), (0.48, 0.3), (0.3, 0.16), (0, 0.12)], BRONZE[1], "iron", seed + 48 + s, 14, 0.02).put((x, y, z)))
+        out.append(lathe([(0.42, 0.26), (0.24, 0.42), (0.1, 0.62), (0, 0.72)], "#ffa040", "glow", seed + 49 + s, 9, 0.06).put((x, y, z)))
+        out += [log((x + t * 0.3, y - 0.95, z - 0.62), (x + t * 0.22, y + 0.05, z), 0.1, 0.1, BRONZE[0], seed + 50 + s + t, "iron", rough=0.006) for t in (-1, 1)]
         out += column(s * 7.7, 2.9, H, 0.72, seed + 44 + s) + column(s * 11.0, 2.9, H, 0.72, seed + 46 + s)
         # What lies on the outer ones, and its flat roof.
         a, b = sorted((s * 5.6, s * W))

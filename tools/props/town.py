@@ -1637,6 +1637,9 @@ def stall(colors, goods, seed, W=1.75, D=1.05):
     for a, b in zip(*(lambda c: (c, c[1:]))(cuts(r, D - 0.95, D + 0.12, 0.34))):
         out.append(hewn(2 * W - 0.16, b - a - 0.012, 0.07, pick(r, PLANK), seed + 20 + int(a * 50), "wood", rough=0.008, cut=0.015).put((0, 0.93, (a + b) / 2)))
     out += [q.put((0, 0, D - 0.02)) for q in boards(-W + 0.12, W - 0.12, 0.05, 0.88, PLANK, seed + 30, 0.045, 0.3)]
+    # For the evening: one on a post, one over the table.
+    out += lantern((W - 0.02, 1.62, D + 0.24), seed + 60, 0.9) + lantern((-0.15, 1.72, D - 0.35), seed + 61, 0.8)
+    out.append(hewn(0.02, 0.02, 0.55, IRON, seed, "iron", rough=0).put((-0.15, 2.5, D - 0.35)))
     return out + goods(0.97, D)
 
 
