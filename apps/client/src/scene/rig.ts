@@ -230,7 +230,7 @@ function either(group: Group, geometry: BufferGeometry, whole: number): void {
     short ? geometry.setDrawRange(whole, all - whole) : geometry.setDrawRange(0, whole);
   show(false);
   group.traverse((mesh) => {
-    mesh.onBeforeRender = () => show(thrift.figures);
+    mesh.onBeforeRender = () => show(thrift.lists);
     mesh.onBeforeShadow = () => show(thrift.shadows);
   });
 }

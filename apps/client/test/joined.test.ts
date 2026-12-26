@@ -11,7 +11,7 @@ import {
   SkinnedMesh,
   Vector3,
 } from "three";
-import { bonesApart, shareSkeleton, sheetOf } from "../src/scene/models/joined.ts";
+import { bonesApart, fromAfar, shareSkeleton, sheetOf } from "../src/scene/models/joined.ts";
 
 /** A point one unit up, on the last of these bones. */
 function part(bones: Bone[]): SkinnedMesh {
@@ -130,3 +130,11 @@ test("every character file has a short list of triangles for its large parts", a
       expect(accessors[extras!.far!]!.count, name).toBeLessThan(accessors[indices]!.count);
   }
 }, 30_000);
+
+test("people are drawn whole only when they are large on the screen", () => {
+  expect(fromAfar(100, false)).toBe(true);
+  expect(fromAfar(400, true)).toBe(false);
+  // At one size in between they stay as they are.
+  expect(fromAfar(250, true)).toBe(true);
+  expect(fromAfar(250, false)).toBe(false);
+});

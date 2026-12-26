@@ -23,7 +23,7 @@ const drawn = (mesh: Mesh): { count: number; room: Box3 } => {
 };
 
 describe("forged arms", () => {
-  afterEach(() => void (thrift.figures = false));
+  afterEach(() => void (thrift.lists = false));
 
   /** A bow without its string and arrow, which have one list. */
   const wood = (make: (p: PropBuilder, trim: string) => void): Group => {
@@ -65,9 +65,9 @@ describe("forged arms", () => {
     const meshes = parts(group as Group);
     expect(meshes.length).toBeGreaterThan(1);
     for (const mesh of meshes) {
-      thrift.figures = false;
+      thrift.lists = false;
       const whole = drawn(mesh);
-      thrift.figures = true;
+      thrift.lists = true;
       const short = drawn(mesh);
       expect(short.count).toBeGreaterThan(100);
       expect(short.count).toBeLessThanOrEqual(1200);
