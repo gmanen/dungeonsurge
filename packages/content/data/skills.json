@@ -26,6 +26,92 @@
     }
   },
   {
+    "id": "shoulder-barge",
+    "name": "Shoulder Barge",
+    "job": "adventurer",
+    "kind": "active",
+    "maxLevel": 5,
+    "prerequisites": [],
+    "description": "Lower your shoulder and run: whoever is in the way is thrown back and off balance.",
+    "move": {
+      "shape": {
+        "type": "dash",
+        "length": 2.4,
+        "width": 0.7
+      },
+      "power": {
+        "base": 0.6,
+        "perLevel": 0.1
+      },
+      "windup": 0.08,
+      "recover": 0.22,
+      "stagger": 0.7,
+      "push": 0.9,
+      "cooldown": 7,
+      "heavy": true,
+      "look": "steel"
+    }
+  },
+  {
+    "id": "stone-throw",
+    "name": "Stone Throw",
+    "job": "adventurer",
+    "kind": "active",
+    "maxLevel": 5,
+    "prerequisites": [],
+    "description": "Throw a stone at somebody far away. It makes them stumble for a moment.",
+    "move": {
+      "shape": {
+        "type": "line",
+        "length": 6,
+        "width": 0.3
+      },
+      "power": {
+        "base": 0.7,
+        "perLevel": 0.1
+      },
+      "windup": 0.2,
+      "recover": 0.2,
+      "walk": 0.4,
+      "stagger": 0.4,
+      "cooldown": 4,
+      "shot": "arrow",
+      "look": "steel"
+    }
+  },
+  {
+    "id": "sand-in-the-eyes",
+    "name": "Sand in the Eyes",
+    "job": "adventurer",
+    "kind": "active",
+    "maxLevel": 5,
+    "prerequisites": [],
+    "description": "Throw a handful of sand: everyone close in front of you is left Weak for 4 seconds, 1 more per level.",
+    "move": {
+      "shape": {
+        "type": "arc",
+        "reach": 2.0,
+        "degrees": 100
+      },
+      "power": 0,
+      "windup": 0.12,
+      "recover": 0.2,
+      "walk": 0.6,
+      "cooldown": 9,
+      "applies": [
+        {
+          "status": "weak",
+          "seconds": {
+            "base": 4,
+            "perLevel": 1
+          },
+          "potency": 1
+        }
+      ],
+      "look": "steel"
+    }
+  },
+  {
     "id": "keen-eye",
     "name": "Keen Eye",
     "job": "adventurer",

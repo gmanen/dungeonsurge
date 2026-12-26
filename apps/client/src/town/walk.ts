@@ -449,6 +449,24 @@ export function doorstep(town: Town, built: ReadonlySet<string>, { id, at, turn 
   return nearest ?? at;
 }
 
+/** The way out of a building: from just before its door, straight on to where one stands clear of it. */
+export function wayOut(
+  town: Town,
+  built: ReadonlySet<string>,
+  place: Place,
+  far: number,
+): { from: Spot; to: Spot } {
+  const { id, at, turn } = place;
+  const a = (turn * Math.PI) / 180;
+  const u = DOORS[id] ?? 0;
+  const out = (before: number): Spot => [
+    at[0] + u * Math.cos(a) + before * Math.sin(a),
+    at[1] + u * Math.sin(a) - before * Math.cos(a),
+  ];
+  const wall = SIZES[id]?.[1] ?? 0;
+  return { from: out(wall + 0.15), to: clear(town, built, out(wall + far)) };
+}
+
 /** The building whose front somebody stands before, if any. */
 export function before(
   town: Town,

@@ -31,7 +31,8 @@
  *     something clicked in a run, which stands still meanwhile, and one in
  *     the data editor. Without that storage there is no trace of it.
  *  9. city, from the setup screen: back out of it, in again, up to the
- *     dungeon's door on the keys, and through it into a run.
+ *     dungeon's door on the keys, and through it into a run;
+ * 10. guild: signing up at the desk, the card, out of the door into the city.
  *
  * `SMOKE_ONLY=run` (any part of a pass's name) runs only the passes that match.
  * `SMOKE_SHOTS=dir` saves screenshots of a fight and of a run there.
@@ -1412,7 +1413,45 @@ async function city(page, origin) {
   step("a dungeon run through the door");
 }
 
-/** Pass 10: with fingers, on a small screen: the folded party, and the stick in the city. */
+/** Pass 10: signing up at the guild, out of its door and into the city. */
+async function guild(page, origin) {
+  await page.goto(`${origin}/?quality=3`);
+  await expectSetup(page);
+  await page.click("#new-story");
+  const desk = () => window.__ds.guild?.desk.ready;
+  await until(page, desk, null, "the guild's desk did not open", 2 * TIMEOUT);
+  await page.click('[data-guild="skip"]');
+  await page.click('[data-form="next"]');
+  check(await page.isVisible(".form-trouble"), "a card without a name is not refused");
+  await page.fill(".form-name-field", "Tess");
+  await page.click('[data-form="next"]');
+  await page.click('[data-form="next"]');
+  await page.click('[data-form="next"]');
+  step("the papers are filled in");
+  // The first tap shows all of what she says, the next goes on.
+  for (let taps = 0; taps < 4 && !(await page.isVisible(".guild-card")); taps++)
+    await page.click(".talk-box");
+  check(await page.isVisible(".guild-card"), "the card is not handed over");
+  check((await page.textContent(".pass-name")) === "Tess", "the card has another name on it");
+  await shot(page, "guild-card");
+  await page.click('[data-guild="skip"]');
+  await until(page, () => window.__ds.town !== null, null, "the city did not open", 2 * TIMEOUT);
+  check(await page.evaluate(() => window.__ds.town.leaving), "nobody comes out of the guild");
+  await until(
+    page,
+    () => !window.__ds.town.leaving,
+    null,
+    "the player never takes over from the walk out of the guild",
+    4 * TIMEOUT,
+  );
+  await page.locator('[data-town="card"]').dispatchEvent("click");
+  await page.waitForSelector(".card-view .guild-card", { timeout: TIMEOUT });
+  await page.keyboard.press("Escape");
+  check((await page.locator(".card-view").count()) === 0, "the card is not put away");
+  step("out of the guild, with the card in hand");
+}
+
+/** Pass 11: with fingers, on a small screen: the folded party, and the stick in the city. */
 async function phone(page, origin) {
   await page.goto(`${origin}/?encounter=goblin-warband&party=starter&seed=7&quality=3`);
   await page.waitForSelector(".party-cards", { timeout: TIMEOUT });
@@ -1477,6 +1516,7 @@ async function main() {
       ["data editor", dataEditor],
       ["feedback", feedback],
       ["city", city],
+      ["guild", guild, { viewport: { width: 640, height: 400 } }],
       ["phone", phone, { viewport: { width: 390, height: 600 }, hasTouch: true, isMobile: true }],
     ].filter(([name]) => !process.env.SMOKE_ONLY || name.includes(process.env.SMOKE_ONLY));
     for (const [name, pass, screen] of passes) {

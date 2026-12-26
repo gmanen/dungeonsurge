@@ -26,6 +26,8 @@ export type Gait = z.infer<typeof GaitSchema>;
  * The face of a character, for its 3D figure. Looks only.
  */
 export const AppearanceSchema = z.strictObject({
+  /** One of the registration's sexes, for characters made by the player. */
+  sex: Id.optional(),
   hair: Id,
   hairColor: Color,
   skin: Color,
@@ -77,6 +79,8 @@ export const CharacterBuildSchema = z.strictObject({
   description: z.string().min(1).optional(),
   /** Absent: picked from its name. */
   appearance: AppearanceSchema.optional(),
+  /** The rank on the adventurer card, for members of the guild. */
+  rank: z.string().min(1).max(3).optional(),
   /** One point to spend per level (D8). */
   level: PositiveInt,
   /** Jobs held, in the order they were taken. Starts with the root job; a companion holds only its companion job. */

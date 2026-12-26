@@ -51,6 +51,7 @@ import { clickRefusal, exploreInput } from "./explore.ts";
 import { capital, roomName, spottedText, the } from "./log.ts";
 import { createFinds } from "./finds.ts";
 import { createMinimap } from "./minimap.ts";
+import { CARD_FACE, CARD_SITTING, viewCard, type CardView } from "../guild/view.ts";
 import { createRunPanels } from "./panels.ts";
 import type { RunSession } from "./session.ts";
 import { hiddenUnits, inRoom, packLocked, propOffers, whereText } from "./status.ts";
@@ -247,6 +248,15 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
         h(
           "button",
           {
+            attrs: { type: "button", "data-run": "card" },
+            title: "Your adventurer card: who you are and what you can do",
+            on: { click: showCard },
+          },
+          "Adventurer card",
+        ),
+        h(
+          "button",
+          {
             class: "primary",
             attrs: { type: "button", "data-run": "close-things" },
             on: { click: () => browse(false) },
@@ -422,11 +432,21 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   function browse(on: boolean): void {
     if (on && (view || paused)) return;
     browsing = on;
+    card?.close();
     things.hidden = !on;
     carry = 0;
     held.clear();
     stick?.release();
     thingsButton.blur();
+  }
+
+  let card: CardView | null = null;
+  function showCard(): void {
+    const build = session.state.party[0]?.build;
+    if (!build || card) return;
+    const face =
+      renderer.stage.portrait(memberKey(0), CARD_FACE, CARD_SITTING) ?? cards[0]?.copy() ?? null;
+    card = viewCard(things, content, build, { face, onClose: () => (card = null) });
   }
 
   /** `under`: a second line, for what deserves more than a word. */
@@ -837,6 +857,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     notice: () => noticeLine.textContent ?? "",
     hexPage: (hex) => renderer.pagePoint(hexToPixel(hex, WORLD_HEX)),
     close() {
+      card?.close();
       stopFrames();
       feedback.close();
       unsubscribe();

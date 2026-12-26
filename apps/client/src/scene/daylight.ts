@@ -31,13 +31,18 @@ export const GLOW_HIGH = 8;
 
 type Tone = "uEdge" | "uSun" | "uShade" | "uSky" | "uBelow" | "uGlow" | "uHaze";
 export type Daylight = Readonly<Record<Tone, IUniform<Color>>> &
-  Readonly<Record<"uColour" | "uHazy" | "uGlowWide", IUniform<number>>> & {
+  Readonly<Record<"uColour" | "uHazy" | "uGlowWide" | "uOutside", IUniform<number>>> & {
     readonly uAir: IUniform<Vector2>;
     readonly uGlowing: IUniform<Texture>;
   };
 
-/** `air`: how far from the entrance the haze begins and ends. */
-export function daylight(light: TownLight, air: Town["air"], glow: GlowPicture): Daylight {
+/** `air`: how far from the entrance the haze begins and ends. `outside`: what is high up are roofs under the sky. */
+export function daylight(
+  light: TownLight,
+  air: Town["air"],
+  glow: GlowPicture,
+  outside = true,
+): Daylight {
   const of = (color: string, strong: number) => ({
     value: new Color(color).multiplyScalar(strong),
   });
@@ -54,6 +59,7 @@ export function daylight(light: TownLight, air: Town["air"], glow: GlowPicture):
     uAir: { value: new Vector2(air.from, air.to) },
     uGlowing: { value: glow.map },
     uGlowWide: { value: glow.wide },
+    uOutside: { value: outside ? 1 : 0 },
   };
 }
 
@@ -156,7 +162,7 @@ struct LambertMaterial { vec3 diffuseColor; float specularStrength; };
 uniform vec3 uEdge, uSun, uShade, uSky, uBelow, uGlow;
 uniform vec4 uLamps[${LAMPS * 2}];
 uniform sampler2D uGlowing;
-uniform float uGlowWide;
+uniform float uGlowWide, uOutside;
 varying vec3 vWorld;
 `;
 
@@ -258,7 +264,7 @@ const TONES = /* glsl */ `
   // Violet shade on coloured tiles would come out as pure blue: up there the tiles lose some of their colour with the light. Leaves (without ink) keep theirs.
   float dsGrey = mix(dot(dsPaint, vec3(0.21, 0.72, 0.07)), max(dsPaint.r, max(dsPaint.g, dsPaint.b)), 0.35);
   // In the evening the sun itself is violet, and they would shine stronger than all else.
-  float dsPale = mix(0.55 * (1.0 - dsSunny), 0.4, dsDusk) * smoothstep(1.4, 2.4, vWorld.y) * step(0.01, uInk);
+  float dsPale = mix(0.55 * (1.0 - dsSunny), 0.4, dsDusk) * smoothstep(1.4, 2.4, vWorld.y) * step(0.01, uInk) * uOutside;
   dsPaint = mix(dsPaint, vec3(1.08, 0.98, 0.84) * dsGrey, dsPale);
   // Nor may pale slates outshine the pools of light in the streets: the paler, the more they are held back.
   float dsHush = min(1.0, 0.11 / max(dot(dsPaint, vec3(0.21, 0.72, 0.07)), 0.01));

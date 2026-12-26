@@ -8,6 +8,7 @@
  *   &seed=<n>                 the dice
  *   &auto=1                   the AI plays your character too
  *   ?city                     the city instead; ?city=evening: in that light. ?town, as older links have it, too
+ *   ?guild                    signing up at the adventurers' guild
  */
 export interface LinkParams {
   /** Encounter id. When present and valid, the page opens on the fight. */
@@ -24,6 +25,8 @@ export interface LinkParams {
   auto?: boolean;
   /** The city, in this light ("": the one it is usually seen in). */
   city?: string;
+  /** The desk of the adventurers' guild, where a new character begins. */
+  guild?: boolean;
 }
 
 export function parseParams(search: string): LinkParams {
@@ -52,6 +55,7 @@ export function parseParams(search: string): LinkParams {
 
   const city = (query.get("city") ?? query.get("town"))?.trim();
   if (city !== undefined) out.city = city;
+  if (query.has("guild")) out.guild = true;
 
   return out;
 }
@@ -62,6 +66,7 @@ export function formatParams(params: LinkParams): string {
   const add = (key: string, value: string) => parts.push(`${key}=${encodeURIComponent(value)}`);
   if (params.city) add("city", params.city);
   else if (params.city !== undefined) parts.push("city");
+  if (params.guild) parts.push("guild");
   if (params.encounter) add("encounter", params.encounter);
   if (params.builds) parts.push(`builds=${params.builds.map(encodeURIComponent).join(",")}`);
   else if (params.party) add("party", params.party);
