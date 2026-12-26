@@ -49,19 +49,20 @@ const LONGEST = 0.1;
  */
 const APART = 0.4;
 const SOON = 32;
+const distance = (a: Spot, b: Spot): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
 /** So near to the party a tap means the ground, whatever stands before it. */
 const BESIDE = 3;
 /** Milliseconds of a frame for finding out where one can walk, until that is known. */
 const FINDS_OUT = 3;
 /** The nearest to a place of all that `is` true for. */
 function nearestOf<T extends { at: Spot }>(
-  [x, y]: Spot,
+  from: Spot,
   all: readonly T[],
   is: (one: T, i: number) => boolean,
 ): T | null {
   let [best, least]: [T | null, number] = [null, Infinity];
   all.forEach((one, i) => {
-    const far = Math.hypot(one.at[0] - x, one.at[1] - y);
+    const far = distance(one.at, from);
     if (far < least && is(one, i)) [best, least] = [one, far];
   });
   return best;
@@ -172,11 +173,11 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
       x > view.left - room && x < view.right + room && y > view.top - room && y < view.bottom + room
     );
   };
-  // Only who is seen on arrival is waited for. The others come afterwards, one by one.
+  // Only who is seen on arrival, or after a few steps, is waited for. The others come afterwards, one by one.
   renderer.setCamera(camera);
   void stage.prepare([
     ...options.party.map((build) => characterFigure(content, build)),
-    ...dwellers.filter((_, i) => inView(folk[i]!.at)),
+    ...dwellers.filter((_, i) => inView(folk[i]!.at) || distance(folk[i]!.at, town.start) < SOON),
   ]);
   /** Those nobody sees yet, who are being got ready, and for how long they have been. */
   const early = new Map<string, number>();
@@ -292,10 +293,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     if (first && ![...early.values()].some((since) => since < APART)) {
       const next = nearestOf(first.at, folk, (who, i) => !seen[i] && !met.has(who.id));
       const walks = pressed || way.length > 0;
-      if (
-        next &&
-        (!walks || Math.hypot(next.at[0] - first.at[0], next.at[1] - first.at[1]) < SOON)
-      ) {
+      if (next && (!walks || distance(next.at, first.at) < SOON)) {
         met.add(next.id);
         early.set(next.id, 0);
       }
