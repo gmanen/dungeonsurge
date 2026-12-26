@@ -77,6 +77,7 @@ export const checkRuns: Checker = ({ c, err, ids }) => {
 
   // Interests: lines companions say. {name} is the companion, {prop} the prop.
   for (const i of c.interests) {
+    if (i.look && !ids.idles.has(i.look)) err(`interests.${i.id}: unknown idle "${i.look}"`);
     i.lines.forEach((line, n) => {
       const at = `interests.${i.id}, line ${n + 1}`;
       if (!line.includes("{name}")) {
@@ -112,6 +113,11 @@ export const checkRuns: Checker = ({ c, err, ids }) => {
     }
     for (const i of p.interests ?? []) {
       if (!ids.interests.has(i)) err(`${where}: unknown interest "${i}"`);
+    }
+    if (p.lines && (p.chest || !(p.warm || p.interests?.length))) {
+      err(
+        `${where}: has lines, but nobody looks at it: it needs an interest or a fire, and no chest`,
+      );
     }
     if (p.light && p.light.radius > explore.sightRange) {
       err(

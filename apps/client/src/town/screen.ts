@@ -11,6 +11,7 @@ import {
   askWalkKeys,
   byTouch,
   isWalkKey,
+  pressed,
   USE_CODE,
   walkDirection,
 } from "../fight/input.ts";
@@ -184,7 +185,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     {
       class: "town-use",
       attrs: { type: "button", "data-town": "use", hidden: true, tabindex: -1 },
-      on: { click: () => usable && use(usable) },
+      on: pressed(() => usable && use(usable)),
     },
     useLabel,
     byTouch() ? null : h("kbd", null, USE_CODE.slice(-1)),
