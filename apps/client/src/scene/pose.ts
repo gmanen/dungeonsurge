@@ -858,20 +858,45 @@ export function poseRat(m: Motion): Pose {
   const s = Math.sin(m.stride);
   const walking = Math.min(1, m.pace * 3);
   const wag = Math.sin(m.time * 2.4);
+  const since = m.fall?.t ?? 9;
+  const side = m.fall?.side ?? 1;
+  if (m.down && since < BUCKLES) {
+    // Its legs give way under it first, the front ones before the hind ones: head down, rump still up.
+    t.body = [0.17, 0, 0.12 * side];
+    t.rump = [-0.12, 0.2 * side, 0];
+    t.head = [0.45, 0.35 * side, 0.2 * side];
+    t.jaw = [0.7, 0, 0];
+    t.legFR = t.legFL = [-0.9, 0, 0];
+    t.shinFR = t.shinFL = [2.1, 0, 0];
+    t.pawFR = t.pawFL = [-1.2, 0, 0];
+    t.legBR = t.legBL = [-0.5, 0, 0];
+    t.shinBR = t.shinBL = [0.7, 0, 0];
+    t.pawBR = t.pawBL = [-0.25, 0, 0];
+    t.tail1 = [0.5, -0.3 * side, 0];
+    p.lift = -0.09;
+    p.rate = 16;
+    return p;
+  }
   if (m.down) {
-    // Over on its side, the legs out.
-    t.body = [0, 0, 1.45];
+    // Over on its side, the legs out, its back bent round; they kick once or twice before it lies still.
+    const kick = Math.max(0, 1 - (since - BUCKLES) / 0.9) * Math.sin(since * 21) * 0.4;
+    t.body = [0, 0, 1.45 * side];
+    t.rump = [0, -0.3 * side, 0];
+    t.jaw = [0.35, 0, 0];
     for (const [leg, x] of [
       ["legFR", -0.5],
       ["legFL", 0.4],
       ["legBR", 0.5],
       ["legBL", -0.4],
-    ] as const)
-      t[leg] = [x, 0, 0];
-    t.head = [0.2, 0.3, 0];
-    t.tail1 = [0, 0.3, 0];
+    ] as const) {
+      t[leg] = [x + (x > 0 ? kick : -kick), 0, 0];
+      t[leg.replace("leg", "shin")] = [0.35 + Math.abs(kick), 0, 0];
+    }
+    t.head = [0.2, 0.3 * side, 0];
+    t.tail1 = [0, 0.3 * side, 0];
+    t.tail2 = [0, 0.35 * side, 0];
     p.lift = -0.1;
-    p.rate = 9;
+    p.rate = Math.min(16, 6 + (since - BUCKLES) * 40);
     return p;
   }
   const crouch = m.asleep ? 1 : 0;
@@ -886,21 +911,28 @@ export function poseRat(m: Motion): Pose {
   }
   p.rate = 14 + 26 * Math.max(walking, m.turning ?? 0);
   p.lift = -crouch * 0.17 + Math.abs(s) * 0.04 * walking + Math.sin(m.time * 2) * 0.006;
-  t.body = [s * 0.06 * walking, 0, 0];
+  // Its back bends and stretches with every step, and swings: a rat runs with all of its body.
+  const run = walking * Math.min(1, 0.4 + 0.6 * m.pace);
+  const arch = Math.sin(m.stride * 2 + 0.6);
+  t.body = [s * 0.05 * walking - 0.05 * arch * run, 0.09 * s * run, 0];
+  t.rump = [0.13 * arch * run, -0.2 * s * run, 0.05 * s * run];
   // It sniffs in short bursts, and looks about.
   const sniff = Math.max(0, Math.sin(m.time * 0.9)) * Math.sin(m.time * 17) * 0.05 * (1 - crouch);
   const look = Math.tanh(Math.sin(m.time * 0.8) * 2.5) * 0.3 * (1 - 0.6 * walking);
   t.head = [crouch * 0.25 + Math.sin(m.time * 3.1) * 0.05 + sniff, look, 0];
   t.jaw = [0.05, 0, 0];
   const curl = crouch * 0.9;
-  t.tail1 = [0.12, wag * 0.2 + curl, 0];
-  t.tail2 = [-0.06, wag * 0.3 + curl, 0];
-  t.tail3 = [-0.12, wag * 0.4 + curl, 0];
+  // The tail swings after the rump, the tip last.
+  const swing = (late: number) => 0.32 * Math.sin(m.stride - late) * run;
+  t.tail1 = [0.12, wag * 0.2 + curl + swing(0.5), 0];
+  t.tail2 = [-0.06, wag * 0.3 + curl + swing(1.3), 0];
+  t.tail3 = [-0.12, wag * 0.4 + curl + swing(2.1), 0];
   if (m.windup) {
     // Back on its haunches, head up and jaws open, the tail stiff behind it.
     const k = drawnBack(m.windup.t);
     const tremble = Math.sin(m.time * 34) * 0.02 * k;
     t.body = [-0.34 * k + tremble, 0, 0];
+    t.rump = [0.16 * k, 0, 0];
     t.head = [-0.3 * k, 0, 0];
     t.jaw = [0.85 * k, 0, 0];
     t.legFR = [-0.35 * k, 0, 0];
@@ -918,7 +950,36 @@ export function poseRat(m: Motion): Pose {
     p.lift -= 0.02 * k;
   }
   beastGesture(p, m, "head", "jaw");
+  if (m.gesture?.kind === "hit" && !m.windup) {
+    // Thrown back on its haunches, bent away from the blow, one front paw off the ground, squealing.
+    const { ahead, left, k } = recoil(m);
+    t.body = [-0.3 * ahead * k, -0.4 * left * k, 0.24 * left * k];
+    t.rump = [0.3 * Math.abs(ahead) * k, 0.55 * left * k, 0];
+    t.jaw = [0.9 * k, 0, 0];
+    const paw = left > 0 ? "FL" : "FR";
+    t[`leg${paw}`] = [-0.7 * k, 0, 0];
+    t[`shin${paw}`] = [1.1 * k, 0, 0];
+    for (const hind of ["BR", "BL"]) {
+      t[`leg${hind}`] = [-0.3 * k, 0, 0];
+      t[`shin${hind}`] = [0.55 * k, 0, 0];
+      t[`paw${hind}`] = [0.05 * k, 0, 0];
+    }
+    t.tail1 = [0.55 * k, -0.5 * left * k, 0];
+    t.tail2 = [-0.5 * k, 0, 0];
+    p.lift -= 0.04 * k;
+  }
   return p;
+}
+
+/** Seconds a beast's legs take to give way when it is struck down. */
+const BUCKLES = 0.16;
+
+/** A blow that lands on a beast: all at once, held for a moment, slow to go. */
+function recoil(m: Motion): { ahead: number; left: number; k: number } {
+  const { ahead, left, hard } = blowOf(m);
+  const t = m.gesture?.t ?? 1;
+  const k = ease(Math.min(1, t / 0.2)) * (1 - ease(Math.max(0, (t - 0.35) / 0.65)));
+  return { ahead, left, k: k * hard };
 }
 
 /** The rat's legs: where they hang from, and when each steps (across from one another together). */
@@ -1057,10 +1118,11 @@ function beastGesture(p: Pose, m: Motion, head: string, jaw: string | null): voi
     if (jaw) t[jaw] = [g.t < 0.3 ? 0.8 : 0, 0, 0];
   } else if (g.kind === "hit" || g.kind === "block") {
     p.rate = 30;
-    const { ahead, left, hard } = blowOf(m);
-    const j = k * hard;
+    const { ahead, left, k: j } = recoil(m);
     t[head] = [-0.35 * ahead * j, -0.6 * left * j + 0.25 * Math.abs(ahead) * j, 0.25 * left * j];
-    p.forward = -0.2 * ahead * j;
+    // Whoever draws back for a blow keeps to it: others have to see it coming.
+    p.forward -= (m.windup ? 0.08 : 0.26) * ahead * j;
+    p.aside = -(m.windup ? 0.05 : 0.16) * left * j;
   } else if (g.kind === "dodge") {
     p.lift += 0.3 * k;
   }

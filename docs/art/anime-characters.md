@@ -948,6 +948,11 @@ Beasts are made with the same tools as people (`tools/kit/rat.py`, `tools/kit/sp
 - **Something opens before the bite.** The rat's jaw and the spider's fangs open during the whole warning.
 - **Pale lines between two dyes** came from the colouring code, not the painting: at the seam it coloured one dye's share and left the rest grey. It now colours every share.
 
+- **A coat has two colours before any light falls on it:** darker along the back, down to a line that ends in points (`saddle`). On it lie few, large locks, each only its shadow (`clumps`); many small ones are noise at the game's distance, and dashes for hairs leave the animal bald. Real locks (`tuft`) stand only where the outline is: the hind edge of a leg, the hem over a bare shank, the line where dark turns to pale.
+- **Colours above 210 in a dyed picture lose their hue** and go to white. For a paler coat change the dye.
+- **Legs are muscles, not tubes:** ham, thigh, knee, calf and heel are balls melted into the bar.
+- **A back that bends** (the bone `rump`) is most of how a beast runs, and all of how it is hit: `recoil` in `pose.ts` comes at once, holds, and is slow to go. Struck down, its legs give way first (`BUCKLES`), then it rolls over and kicks. A beast that draws back for a bite keeps to it when it is hit, for players dodge by it.
+
 ### What the skeletons taught
 
 One set of bones (`tools/kit/bones.py`) carries three monsters; what they wear (`bones.py`, `boneclothes.py`) and hold (`models/gear.ts`) tells them apart.
