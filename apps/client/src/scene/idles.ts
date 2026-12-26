@@ -19,7 +19,9 @@ export type Activity =
   | "sit-read"
   | "toss"
   | "trace"
-  | "meditate";
+  | "meditate"
+  | "brood"
+  | "ache";
 
 /** A small thing in the hands meanwhile. */
 export type Trinket = "book" | "pebble" | "curio";
@@ -50,6 +52,9 @@ export const ACTIVITIES: Readonly<Record<Activity, Busy>> = {
   toss: { holds: { what: "pebble", in: "L" } },
   trace: { low: true },
   meditate: { handsFree: true, open: true, low: true, shut: true },
+  // After a defeat, on the ground; no idle of the data names these two.
+  brood: { handsFree: true, open: true, low: true },
+  ache: { handsFree: true, open: true, low: true, shut: true },
 };
 
 /** The activity an idle's `action` names, or null for one this client does not know. */
@@ -236,6 +241,29 @@ export function idlePose(p: Pose, m: Motion): void {
       t.head = [0.38 + deep * 0.03, 0, 0];
       handAt("L", [knee, 0.04, knee * 0.85], [1, 0.1, -0.6], -0.2);
       handAt("R", [-knee, 0.04, knee * 0.85], [-1, 0.1, -0.6], -0.2);
+      break;
+    }
+    case "brood": {
+      // Both knees drawn up, arms round them, the head hanging; now and then it is shaken.
+      p.lift = seat;
+      const no = spell(since + 5, 11, 7, 1.6) * Math.sin(m.time * 3.4) * 0.16;
+      t.chest = [0.34 + breath * 0.014, 0, 0];
+      t.head = [0.5, no, 0];
+      foot("L", [0.13, 0, f.thigh * 0.88], [0.2, 1, 0.3]);
+      foot("R", [-0.12, 0, f.thigh * 0.8], [-0.2, 1, 0.3]);
+      handAt("L", [0.02, f.thigh * 0.5, f.thigh * 1.08], [1, -0.3, 0]);
+      handAt("R", [-0.03, f.thigh * 0.42, f.thigh * 1.04], [-1, -0.3, 0]);
+      break;
+    }
+    case "ache": {
+      // Bent over an arm pressed to the side, one leg stretched out: nothing moves but the breath.
+      p.lift = seat;
+      t.chest = [0.3 + breath * 0.02, 0.05, -0.1];
+      t.head = [0.52, 0.12, -0.06];
+      foot("L", [0.15, 0, f.thigh * 0.85], [0.3, 1, 0.3]);
+      foot("R", [-0.2, 0, f.thigh + f.shin * 0.8], [-0.3, 1, 0.1], -0.35);
+      handAt("L", [0.16, f.thigh * 0.7, f.thigh * 0.86], [1, -0.4, 0], 0.4);
+      hand("R", [0.02, 0.06, 0.17], [-1, -0.7, 0.2]);
       break;
     }
     case "warm-hands": {
