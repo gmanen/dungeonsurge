@@ -1073,20 +1073,29 @@ def paint(look, shut=False, mood=None, close=False, apart=False):
     return c
 
 
+def smile(f):
+    """
+    Half the width of a closed mouth, and how far its two corners are lifted. Who smiles gets a wider mouth, not a rounder one: the
+    corners hardly rise, or the smile looks put on.
+    """
+    lift = f.get("smile", 0)
+    return 0.0112 * f.get("wide", 1) * (1 + 62 * max(0, lift)), lift * 0.72, (lift + f.get("smirk", 0)) * 0.72
+
+
 def lips(c, f):
     """The mouth as it is seen from the front."""
     line, corner = (84, 84, 84), 0.0165
     if f["mouth"] == "smile":
-        m = [(-corner * 0.72, 0.0407), (-corner * 0.35, 0.0377), (corner * 0.35, 0.0377), (corner * 0.72, 0.0407)]
+        m = [(-corner * 0.82, 0.0400), (-corner * 0.38, 0.0382), (corner * 0.38, 0.0382), (corner * 0.82, 0.0400)]
         opened = np.vstack([spline(m, 30), spline([m[-1], (0.004, 0.0333), (-0.004, 0.0333), m[0]], 30)])
         c.lay(c.shape(opened), "#a8444a")
         c.lay(ImageChops.multiply(c.shape(opened), c.shape(disc(0, 0.0333, 0.006, 0.0022))), "#e08a84")
-        c.lay(c.shape(stroke([(-corner * 0.85, 0.0419), *m[1:3], (corner * 0.85, 0.0419)], [0.0004, 0.0013, 0.0013, 0.0004])), line, SKIN)
+        c.lay(c.shape(stroke([(-corner * 0.92, 0.0405), *m[1:3], (corner * 0.92, 0.0405)], [0.0004, 0.0013, 0.0013, 0.0004])), line, SKIN)
     elif f["mouth"] in ("eager", "beam"):
         # About to say something: the lips are apart, the corners up, no teeth. For "beam" it is wide open with joy.
         wide, deep = (1.24, 1.38) if f["mouth"] == "beam" else (1, 1)
         big = lambda pts: [(x * wide, 0.0412 + (y - 0.0412) * deep) for x, y in pts]
-        top = [(-0.0150, 0.0412), (-0.0075, 0.0396), (0.0, 0.0392), (0.0075, 0.0396), (0.0150, 0.0412)]
+        top = [(-0.0160, 0.0408), (-0.0080, 0.0398), (0.0, 0.0396), (0.0080, 0.0398), (0.0160, 0.0408)]
         low = [(0.0092, 0.0335), (0.0, 0.0303), (-0.0092, 0.0335)]
         top, low = big([(x, y if deep == 1 else 0.0412 + (y - 0.0412) * 0.75) for x, y in top]), big(low)
         inside = c.shape(np.vstack([spline(top, 30), spline([top[-1], *low, top[0]], 30)]))
@@ -1095,7 +1104,7 @@ def lips(c, f):
         c.lay(c.shape(stroke(top, [0.0003, 0.0010, 0.0008, 0.0010, 0.0003])), (84, 80, 80), SKIN)
         c.lay(c.shape(stroke([top[-1], *low, top[0]], [0.0003, 0.0005, 0.0006, 0.0005, 0.0003])), (112, 104, 104), SKIN)
         for m in (-1, 1):
-            c.lay(c.shape(stroke([(m * 0.0143 * wide, 0.0407), (m * (0.0143 * wide + 0.0023), 0.0431)], [0.0009, 0.0002])), (92, 88, 88), SKIN)
+            c.lay(c.shape(stroke([(m * 0.0152 * wide, 0.0406), (m * (0.0152 * wide + 0.0022), 0.0413)], [0.0009, 0.0002])), (92, 88, 88), SKIN)
     elif f["mouth"] == "oh":
         # An upright round: the breath stops.
         big = lambda pts: [(x * 1.35, 0.0356 + (y - 0.0356) * 1.35) for x, y in pts]
@@ -1121,7 +1130,8 @@ def lips(c, f):
             "wince": ([(-0.0150, 0.0356), (-0.0066, 0.0390), (0.0048, 0.0382), (0.0134, 0.0352)], [(0.0082, 0.0306), (-0.0096, 0.0306)], 0.62),
             "say": ([(-0.0084, 0.0384), (-0.0032, 0.0380), (0.0036, 0.0380), (0.0088, 0.0385)], [(0.0046, 0.0343), (-0.0040, 0.0343)], 0.0),
             "ah": ([(-0.0116, 0.0396), (-0.0050, 0.0386), (0.0054, 0.0386), (0.0121, 0.0398)], [(0.0074, 0.0296), (-0.0064, 0.0296)], 0.30),
-            "glad": ([(-0.0132, 0.0410), (-0.0054, 0.0381), (0.0058, 0.0381), (0.0140, 0.0416)], [(0.0062, 0.0322), (-0.0050, 0.0322)], 0.34),
+            # The upper lip is nearly straight and the lower one wide: with corners that turn up it was a crescent, and looked put on.
+            "glad": ([(-0.0160, 0.0402), (-0.0064, 0.0388), (0.0068, 0.0388), (0.0166, 0.0404)], [(0.0084, 0.0314), (-0.0074, 0.0314)], 0.24),
         }[f["mouth"]]
         inside = c.shape(np.vstack([spline(top, 30), spline([top[-1], *low, top[0]], 30)]))
         c.lay(inside, "#6e2a33")
@@ -1143,15 +1153,14 @@ def lips(c, f):
         c.lay(c.shape(stroke([(-0.0042, 0.0312), (0, 0.0308), (0.0042, 0.0312)], [0.0002, 0.0010, 0.0002])), (150, 150, 150), SKIN, 0.6)
     elif f["mouth"] == "soft":
         # Closed and at ease: one thin line, nearly level, that rises a little (`smile`) and fades out before its corners could curl.
-        wide, tip = 0.0112 * f.get("wide", 1), f.get("smile", 0)
-        up = tip + f.get("smirk", 0)  # half a smile: one corner only
-        c.lay(c.shape(stroke([(-wide, 0.0379 + tip * 0.8), (-wide * 0.5, 0.0377 + tip * 0.26), (0, 0.0376), (wide * 0.5, 0.0377 + up * 0.30), (wide, 0.0379 + up)], [0.0002, 0.0012, 0.0015, 0.0012, 0.0002])), (78, 78, 78), SKIN)
+        wide, tip, up = smile(f)  # half a smile: one corner only
+        c.lay(c.shape(stroke([(-wide, 0.0377 + tip), (-wide * 0.5, 0.0376 + tip * 0.27), (0, 0.0376), (wide * 0.5, 0.0376 + up * 0.27), (wide, 0.0377 + up)], [0.0004, 0.0014, 0.0011, 0.0014, 0.0004])), (78, 78, 78), SKIN)
         c.lay(c.shape(stroke([(-0.0040, 0.0315), (0, 0.0311), (0.0040, 0.0315)], [0.0002, 0.0010, 0.0002])), (150, 150, 150), SKIN, 0.6)
     elif f["mouth"] == "firm":
         c.lay(c.shape(stroke([(-corner * 0.8, 0.0377), (-0.003, 0.0369), (0.006, 0.0374), (corner * 0.86, 0.0403)], [0.0007, 0.0014, 0.0013, 0.0006])), (70, 70, 70), SKIN)
         c.lay(c.shape(stroke([(-0.005, 0.0310), (0, 0.0303), (0.005, 0.0310)], [0.0002, 0.001, 0.0002])), (150, 150, 150), SKIN, 0.7)
     else:
-        c.lay(c.shape(stroke([(-corner * 0.66 * f.get("wide", 1), 0.0387 + f.get("smile", 0)), (-0.003, 0.0374), (0.003, 0.0374), (corner * 0.7 * f.get("wide", 1), 0.0392 + f.get("smile", 0))], [0.0003, 0.0012, 0.0012, 0.0003])), line, SKIN)
+        c.lay(c.shape(stroke([(-corner * 0.70 * f.get("wide", 1) * (1 + 40 * f.get("smile", 0)), 0.0384 + f.get("smile", 0) * 0.6), (-0.004, 0.0375), (0.004, 0.0375), (corner * 0.72 * f.get("wide", 1) * (1 + 40 * f.get("smile", 0)), 0.0386 + f.get("smile", 0) * 0.6)], [0.0003, 0.0012, 0.0012, 0.0003])), line, SKIN)
         c.lay(c.shape(stroke([(-0.005, 0.0317), (0, 0.0311), (0.005, 0.0317)], [0.0002, 0.001, 0.0002])), (155, 155, 155), SKIN, 0.7)
     if {"fine", "deep"} & EYES.get(f.get("eyes"), {}).keys() and f["mouth"] in ("still", "soft", "calm", "smile"):
         # From the side only the corner of the mouth is left to see: a short dark line there.
@@ -1161,9 +1170,9 @@ def lips(c, f):
             elif f["mouth"] == "soft":
                 x, y = wide * 0.96, 0.0379 + (up * 0.95 if m > 0 else tip * 0.75)
             elif f["mouth"] == "calm":
-                x, y = corner * 0.68 * f.get("wide", 1), 0.0389 + f.get("smile", 0)
+                x, y = corner * 0.71 * f.get("wide", 1) * (1 + 40 * f.get("smile", 0)), 0.0385 + f.get("smile", 0) * 0.6
             else:
-                x, y = corner * 0.85, 0.0419
+                x, y = corner * 0.92, 0.0405
             c.lay(c.shape(stroke([(m * (x - 0.0036), y + (0.0 if f["mouth"] == "still" else -0.0010)), (m * (x - 0.0006), y), (m * (x + 0.0013), y + (0.0002 if f["mouth"] == "still" else 0.0 if f["mouth"] == "soft" else 0.0010))], [0.0003, 0.0007 if f["mouth"] == "soft" else 0.0015, 0.0004])), (52, 52, 52), SKIN)
     return c
 
@@ -1207,8 +1216,8 @@ def seen_from_side(f):
     if not closed:
         return c
     # Where the line of the front ends.
-    tip = {"soft": f.get("smile", 0) + f.get("smirk", 0) / 2, "uneasy": -0.0018, "pressed": -0.0016, "still": 0.0009 + f.get("smirk", 0) / 2, "calm": 0.0013 + f.get("smile", 0)}[f["mouth"]]
-    wide = {"still": 0.0106, "calm": 0.0116}.get(f["mouth"], 0.0112) * f.get("wide", 1)
+    tip = {"soft": sum(smile(f)[1:]) / 2, "uneasy": -0.0018, "pressed": -0.0016, "still": 0.0009 + f.get("smirk", 0) / 2, "calm": 0.0009 + f.get("smile", 0) * 0.6}[f["mouth"]]
+    wide = smile(f)[0] if f["mouth"] == "soft" else {"still": 0.0106, "calm": 0.0116}.get(f["mouth"], 0.0112) * f.get("wide", 1)
     # They run on past the middle, or full lips show where they end.
     way = [(-0.0050, 0.0380), (0, 0.0376), (wide * 0.5, 0.0377 + tip * 0.28), (wide * 1.02, 0.0379 + tip * 0.95)]
     c.lay(c.shape(np.vstack([spline(way, 30), spline([(wide * 0.86, 0.0386 + tip * 0.8), (wide * 0.45, 0.0412), (0, 0.0436), (-0.0050, 0.0382)], 30)])), (166, 166, 166), SKIN, 0.85)

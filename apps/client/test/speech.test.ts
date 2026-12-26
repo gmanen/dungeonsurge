@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { partNames, SHAPES } from "../src/scene/models/kit.ts";
+import { unsqueeze } from "../src/scene/models/squeezed.ts";
 import { speech } from "../src/scene/models/speech.ts";
 
 const NEAR = new URL("../public/closeups/", import.meta.url);
@@ -17,13 +18,13 @@ test("a mouth that speaks changes with every syllable and closes with the last w
   expect(says(1 / 60, false)).toBeNull();
 });
 
-test("whoever has one mouth for speaking has them all", () => {
+test("whoever has one mouth for speaking has them all", async () => {
   let speakers = 0;
   for (const file of readdirSync(NEAR)) {
     const bytes = readFileSync(new URL(file, NEAR));
-    const names = partNames(
-      bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
-    ).filter((name) => name.startsWith("talk:"));
+    const names = partNames(await unsqueeze(new Uint8Array(bytes).buffer)).filter((name) =>
+      name.startsWith("talk:"),
+    );
     if (names.length === 0) continue;
     speakers++;
     const who = file.replace(".glb", "");

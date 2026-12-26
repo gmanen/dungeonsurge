@@ -857,8 +857,14 @@ Tried on Dame Ysolt and Veska. Detail that is only painted looks drawn on, becau
 
 ### A calm smile
 
-- `mouth="soft"` in `faces.py`: the line stays nearly level and only its ends lift, thinner toward the tips, without dark
-  hooks at the corners. `smile` near 0.002 to 0.0035 is enough; the lower lids rise a touch with it (`rise`).
+- **A smile gets wider, not rounder.** A narrow mouth whose corners turn up is a crescent, and looks put on. Closed (`smile` in
+  `faces.py`), the mouth grows by about a fifth while the corners rise 2 to 3 mm in one even curve, the same on both sides, a
+  little darker near the corners than in the middle and fading out at the ends. `smile` near 0.002 to 0.0038 is enough.
+- **An open smile has a nearly straight upper lip,** and a lower one that is almost as wide: a D that lies on its back, with a
+  narrow strip of teeth and a tongue. The corners stand no more than 1.5 mm over the middle.
+- The rest of the face goes along: the lower lids rise a little (`rise`), the brows lift, the cheeks get their breath of red. Lids
+  that come down at the same time look sleepy.
+- Judge it from the front, half turned, and as small as in the game.
 - No two people share a calm face, and "pleased" must be clearly more than calm. Under a full beard the smile shows in the
   cheeks, the lower lids and the ends of the moustache.
 
@@ -1105,6 +1111,13 @@ The figure has about 75,000 triangles, 54,000 of them clothes; its file is 0.92 
 - **No outline across the face.** Lips and nose would each draw a jagged piece of it at three quarters. Between nose and chin the outline lies 9 cm back, so it only shows in front of what is behind the head.
 - **Paint over skin takes the skin's light:** the same shader settings and the same smoothed normals, or it shows as a patch as soon as the shade reaches it.
 - Look at it held still, near, at eight steps from the front to the side and from both sides, calm, worried and with an open mouth.
+
+## A mouth that talks
+
+- **Three mouths are enough:** a small flat one, a wide one, a round one (`TALK` in `tools/kit/faces.py`). `models/speech.ts` shows another one every 0.09 to 0.17 seconds while the words appear, and lets the lips meet now and then. The last word closes them.
+- **They lie on a patch of skin over whatever face there is,** so somebody can talk while pleased or worried, and eyes and brows stay. They are in the files for close-ups only: `speaks` in a figure's state.
+- **Eyes that wander look rude in a talk.** `attentive` keeps them within a quarter of their way.
+- **Hands on a counter:** the palm lies on its edge, the elbow points back, and she leans forward a little, or the arms are too short (`serving` in `scene/stances.ts`).
 
 ## Eyes that move, for close-ups
 
