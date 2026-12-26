@@ -129,21 +129,24 @@ export function openDesk(
     plaster: lit(1, {}, 0.5),
     leaf: lit(0, { side: DoubleSide }),
     glow: new MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
-    plain: lit(1),
+    // Paper, for the most part: its thin edges would turn all of it into a drawn line.
+    plain: lit(0.12),
   };
   for (const paint of Object.values(paints)) paint.shadowSide = DoubleSide;
-  const built = (name: string): Group => {
+  const built = (name: string, casts = true): Group => {
     const group = new Group();
     for (const [matter, geometry] of models.get(name) ?? []) {
       const mesh = new Mesh(geometry, paints[matter] ?? paints.plain);
-      mesh.castShadow = mesh.receiveShadow = matter !== "glow";
+      mesh.receiveShadow = matter !== "glow";
+      mesh.castShadow = casts && mesh.receiveShadow;
       group.add(mesh);
     }
     return group;
   };
   const papers = built("reception-form");
   papers.visible = false;
-  scene.add(built("reception"), built("reception-counter"), papers);
+  // The beams overhead would leave the whole room in the shade.
+  scene.add(built("reception", false), built("reception-counter"), papers);
 
   const { figures } = light;
   const sun = new DirectionalLight(figures.sun, figures.sunLight);

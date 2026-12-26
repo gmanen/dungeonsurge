@@ -244,7 +244,7 @@
 }
 
 /* Symbols are laid over their slots elsewhere; here they stand in the line. */
-:is(.guild-form, .guild-card) .move-symbol {
+:is(.guild-form, .guild-card) :is(.pass-symbol, .pass-star, .pass-stamp) .move-symbol {
   position: static;
   margin: 0;
   stroke: none;
