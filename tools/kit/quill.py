@@ -143,7 +143,8 @@ def lies(a, t, over=0.0):
     fall = 0.034 * np.exp(-(((t - 0.80) / 0.14) ** 2)) + 0.012 * smooth(0.25, 0.7, t)
     fall = fall * (1 + 0.22 * np.sin(3 * a * D + 0.7)) * (1 - 0.30 * np.exp(-((a / 45) ** 2)))  # less in front, where the hands meet
     y = TOP - (TOP - WAIST) * t - 0.020 * np.exp(-(((t - 0.88) / 0.10) ** 2)) * (1 + 0.6 * np.sin(2 * a * D + 1.2))
-    return torso(a * D, y, 0.0185 + fall + over)
+    neck = smooth(0.24, 0.02, t)  # it stays under the collar there
+    return torso(a * D, y - 0.012 * neck, 0.0185 - 0.013 * neck + fall + over)
 
 
 def breast(s):
@@ -183,7 +184,7 @@ def breast(s):
 
 def robe(s):
     breast(s)
-    a, t = np.linspace(-180, 180, 151), np.linspace(0, 1, 20)
+    a, t = np.linspace(-180, 180, 133), np.linspace(0, 1, 18)
     aa, tt = np.meshgrid(a, t)
     y = BELT - (BELT - HEM) * tt * length(aa)
     d = BELT - y
@@ -274,13 +275,13 @@ def girdle(s):
     folds = [(0.24, 0.8), (0.50, -0.9), (0.76, 0.6)]
     ridge = sum(0.0065 * np.exp(-(((tt - c - g * wander) / 0.075) ** 2)) for c, g in folds)
     y = BELT + 0.034 - 0.086 * tt + 0.006 * np.sin(2 * bb * D + 1) * (tt - 0.5)
-    s.part.sheet(torso(bb * D, y, 0.036 + 0.010 * np.sin(math.pi * tt) ** 0.6 - ridge), 0.006, p, trunk, away=np.stack([t * 0, y.mean(1), t * 0], 1), closed=True)
+    s.part.grid(torso(bb * D, y, 0.036 + 0.010 * np.sin(math.pi * tt) ** 0.6 - ridge), p, trunk, away=np.stack([t * 0, y.mean(1), t * 0], 1))
     relief.creased(p, [[((x + 180) / 360, c + g * (0.10 * math.sin(x * D + 0.6) + 0.05 * math.sin(3 * x * D))) for x in np.linspace(x0, x0 + 150, 9)] for (c, g), x0 in zip(folds * 2, (-176, -150, -170, 10, 24, 0))], 7, 0.6, 0.66)
     knot(s, p)
     s.belt(BELT - 0.030, 0.020, 0.006, 0.0465, s.plain(HIDE), tilt=0.008)
     at, f = on_torso(10 * D, BELT - 0.025, 0.072)
     s.buckle(at, f, 0.018, 0.020, s.plain(BRASS, "metal"), trunk, 0.0040)
-    s.orb_ring(-36, BELT - 0.018, s.plain(BRASS, "metal"), s.plain(HIDE))
+    ring_on_belt(s)
     # Two scrolls in a loop at the right hip.
     paper = s.plain(PAGE)
     near = lambda v: {"hips": np.full(len(v), 0.85), "rightUpperLeg": np.full(len(v), 0.15)}
@@ -290,8 +291,37 @@ def girdle(s):
         s.part.tube(way, 0.0175, paper, near, sides=9)
         for v in (0, -1):
             s.part.blob(way[v], (0.0185, 0.007, 0.0185), s.plain(HIDE), near, axes=f, n=6)
+    for a in (-67, -79):  # two thongs carry their holder
+        t0, g = on_torso(a * D, BELT - 0.030, 0.0535)
+        s.part.blob(t0, (0.007, 0.017, 0.004), s.plain(HIDE), near, axes=g, square=(0.4, 0.4), n=6)
+        s.part.tube(np.array([t0 - g[1] * 0.004, t0 - g[1] * 0.018 + g[2] * 0.016, t0 - g[1] * 0.032 + g[2] * 0.030]), 0.0048, s.plain(HIDE), near, sides=5)
     at, f = on_torso(-73 * D, BELT - 0.062, 0.070)
     s.part.blob(at, (0.046, 0.011, 0.024), s.plain(LEATHER_DARK), near, axes=f, square=(0.4, 0.7), n=7)
+
+
+def ring_on_belt(s):
+    """An astrolabe's ring: a leather loop goes round the belt, a thong hangs from it, and the brass hangs in the thong's eye.
+    It goes with the cloth that lies over the thigh, so it never sinks into it. An orb that is not in the hand rests in its claws."""
+    brass, hide = s.plain(BRASS, "metal"), s.plain(HIDE)
+    top, f = on_torso(-38 * D, BELT - 0.030, 0.050)
+    out = np.array([f[2][0], 0, f[2][2]]) / math.hypot(f[2][0], f[2][2])
+    side, up = np.cross([0, 1.0, 0], out), np.array([0, 1.0, 0])
+    near = "rightFrontFollow80"
+    # The loop: over the belt, and closed under it with a stud.
+    s.part.blob(top + out * 0.006, (0.0155, 0.019, 0.0075), hide, "hips", axes=np.stack([side, up, out]), square=(0.4, 0.4), n=7)
+    s.part.blob(top + out * 0.014 - up * 0.004, (0.006, 0.006, 0.004), brass, "hips", axes=np.stack([side, up, out]), n=6)
+    eye = top + out * 0.020 - up * 0.050
+    hold = lambda p: {"hips": smooth(eye[1] + 0.004, top[1] - 0.012, p[:, 1]), near: 1 - smooth(eye[1] + 0.004, top[1] - 0.012, p[:, 1])}
+    s.part.tube(spline(np.array([top + out * 0.004 - up * 0.008, top + out * 0.012 - up * 0.028, eye - up * 0.004]), 7), 0.0085, hide, hold, sides=6, flat=0.45, up=out)
+    mid = eye + out * 0.026 - up * 0.050
+    r = 0.040
+    c = np.linspace(0, TAU, 25)[:-1]
+    # One ring upright, one level, a needle through both.
+    s.part.tube(mid + np.cos(c)[:, None] * side * r + np.sin(c)[:, None] * up * r * 1.12, 0.0040, brass, near, loop=True, up=out, sides=6)
+    s.part.tube(mid + np.cos(c)[:, None] * side * r * 0.96 + np.sin(c)[:, None] * (out * 0.93 + up * 0.36) * r * 0.90, 0.0040, brass, near, loop=True, up=up, sides=6)
+    s.part.tube(np.array([eye - up * 0.006 + out * 0.004, eye - up * 0.002 + out * 0.012, mid + up * r * 1.12]), 0.0046, brass, near, sides=6)
+    s.part.blob(mid - up * r * 1.16, (0.0065, 0.011, 0.0065), brass, near, axes=np.stack([side, up, out]), n=6)
+    s.bones["orb"] = (near, tuple(float(v) for v in mid))
 
 
 def knot(s, p):
@@ -315,14 +345,18 @@ def knot(s, p):
         x = base[0] + (0.012 * lean / 7 + 0.030 * lean / 7 * v) + u * w / 2
         # It lies on the skirt, which comes forward the lower it gets.
         z = base[2] + 0.012 + 0.150 * d - 0.35 * (x - base[0]) * np.sign(1) + 0.006 * np.cos(u * 4.2 + 2 * v + seed) * smooth(0, 0.2, v) + 0.003 * seed
-        s.part.sheet(np.stack([x, high, z], -1), 0.004, c, s.low, away=(0, 0.8, -0.3))
+        q = np.stack([x, high, z], -1)
+        # It hangs on the cloth that follows the thigh, and swings on that.
+        tops = [tuple(map(float, q[i, 5])) for i in (0, 6, 13, 19)]
+        near = s.chains(f"sash{seed}", [tops], lambda p, long=long: (p[:, 0] * 0, np.clip((BELT - 0.006 - p[:, 1]) / long, 0, 1) * 3), parent="leftFrontFollow80", stiff=2.4, gravity=0.35, drag=0.40, radius=0.02)
+        s.part.sheet(q, 0.004, c, near, away=(0, 0.8, -0.3))
 
 
 def collar(s):
     """A knitted tube, much too long for the neck, so that it slumps in two thick rolls; in front it hangs lowest."""
     ribs = 44
     n = ribs * 4
-    b, k = np.linspace(0, 360, n + 1), np.linspace(0, 1, 23)
+    b, k = np.linspace(0, 360, n + 1), np.linspace(0, 1, 20)
     bb, kk = np.meshgrid(b, k)
     front = np.clip(np.cos(bb * D), 0, 1) ** 1.6
     back = np.clip(-np.cos(bb * D), 0, 1) ** 1.6
@@ -335,6 +369,8 @@ def collar(s):
     r = r + side * at(0, 0, 0, 0, 0.006, 0.018, 0.012, 0.014, 0.014, 0.010) + at(0, 0, 0, 0, 0.002, 0.007, 0.002, 0, 0, 0)
     r = r + front * at(0.002, 0.006, 0.012, 0.018, 0.022, 0.012, 0.016, 0.020, 0.016, 0.0)
     y = y - front * at(0.030, 0.040, 0.044, 0.046, 0.050, 0.058, 0.060, 0.066, 0.070, 0.060) - back * at(0, 0, 0.004, 0.008, 0.010, 0.010, 0.014, 0.020, 0.022, 0.016) + side * at(0, 0, 0, 0, 0.006, 0.016, 0.012, 0.012, 0.012, 0.012) + at(0, 0, 0, 0, 0.003, 0.008, 0.004, 0, 0, 0)
+    y = y - side * at(0.004, 0.012, 0.014, 0.013, 0.010, 0.006, 0.002, 0, 0, 0) - back * at(0, 0.010, 0.012, 0.010, 0.006, 0, 0, 0, 0, 0)
+    r = r - side * at(0, 0.002, 0.005, 0.007, 0.005, 0, 0, 0, 0, 0)
     # No two sides alike: the rolls slip past each other, one swells where the other thins.
     slip = np.sin(bb * D * 1.0 + 0.9) + 0.6 * np.sin(2 * bb * D - 0.5)
     roll = np.sin(math.pi * np.clip((kk - 0.2) / 0.36, 0, 1)) - np.sin(math.pi * np.clip((kk - 0.56) / 0.40, 0, 1))
@@ -357,8 +393,8 @@ def collar(s):
     p.shade(1 - 0.34 * smooth(0.13, 0.06, gap))
     lean = np.abs(turn - np.round(turn))
     p.shade(1 - 0.13 * smooth(0.72, 0.92, np.cos(2 * np.pi * (v * 26 - 0.9 * lean))) * smooth(0.10, 0.18, gap))
-    for colour, e in ((SINGED, 1.0), (BURNT, 0.6)):  # one burn, over the left shoulder
-        p.poly([(0.175 + 0.022 * e * math.cos(c) * (1 + 0.3 * math.sin(3 * c)), 0.83 + 0.10 * e * math.sin(c) * (1 + 0.25 * math.cos(4 * c))) for c in np.linspace(0, TAU, 24)], colour)
+    for colour, e in (("#8f6f52", 1.25), (SINGED, 0.85), (BURNT, 0.45)):  # one spark fell on it, at the left
+        p.poly([(0.112 + 0.0125 * e * math.cos(c) * (1 + 0.3 * math.sin(3 * c)), 0.70 + 0.050 * e * math.sin(c) * (1 + 0.25 * math.cos(4 * c))) for c in np.linspace(0, TAU, 24)], colour)
     s.part.grid(q, p, "chest")
     c = s.part.chunks[-1]
     # Out of the tube is away from the middle of its own section, not from the neck.
@@ -369,7 +405,7 @@ def collar(s):
 def arms(s):
     m = s.part.mark()
     skin = s.patch(200, 200, (2, 200)).shade(lambda u, v: 1.02 - 0.1 * v)
-    hand(s.part, skin)
+    hand(s.part, skin, grow=-0.0018)
     sleeve(s.part, np.linspace(0.47, 0.626, 9), 0.0, skin, cap=False)
     p = s.patch(620, 640, LILAC)
     weave(p, 24, 0.007)
@@ -491,22 +527,53 @@ def outfit():
     return Entry(s.name, s.part, ["main", "trim", "skin"], s.bones, s.springs)
 
 
+def swing(h):
+    """
+    What is loose below the ears swings as one soft mass on four strings, two on each side. How much a point goes with
+    each follows from its place alone, so locks that lie on one another stay so.
+    """
+    at = (-150, -84, 84, 150)
+    rows = [[tuple(map(float, h.skin(a, y, o)[0])) for y, o in ((23, 6), (14, 7), (6, 7.5), (-2, 7.5))] for a in at]
+    names = [[f"{h.name}:loose{k}-{i}" for i in range(4)] for k in range(4)]
+    for own, row in zip(names, rows):
+        for i, p in enumerate(row):
+            h.bones[own[i]] = ("head" if i == 0 else own[i - 1], p)
+        h.springs.append({"joints": own, "stiff": 3.6, "gravity": 0.10, "drag": 0.36, "radius": 0.015})
+
+    def weights(p):
+        a = np.degrees(np.arctan2(p[:, 0], p[:, 2]))
+        c = np.interp(np.where(a < 0, a + 360, a), [0, 84, 150, 210, 276, 360], [2, 2, 3, 4, 5, 5])  # round the back, from left to right
+        # The front hangs before the face: there it moves less.
+        free = np.interp(np.abs(a), [40, 75], [0, 1])
+        j = np.clip((24 - (p[:, 1] - CHIN) / U) / 9, 0, 2.6)
+        hold = 1 - np.clip(j * 1.1, 0, 1) * free
+        j = np.clip(j - 0.7, 0, 1.6)
+        out = {"head": hold}
+        for turn, own in enumerate((names[2], names[3], names[0], names[1]), 2):
+            for i in range(3):
+                out[own[i]] = np.clip(1 - np.abs(c - turn), 0, 1) * np.clip(1 - np.abs(j - i), 0, 1) * (1 - hold)
+        return out
+
+    return weights
+
+
 def hair():
     """
     A bob that is short, thick and unruly: from the whorl few large locks run over the head, a pair before the ears and the rest
     swept back behind them. Their ends turn out at the jaw, no two alike, and one curl never stays down.
     """
     h = Locks("hair:quill", young(), 11)
+    loose = swing(h)
     # Behind the ears: the inside in shade, close to the neck, and over it a quiet dome.
     def hem(a0, a1, n, tip, notch, off, seed):
         rng = np.random.default_rng(seed)
         return [(a + rng.uniform(-3, 5), tip + rng.uniform(-1.6, 1.8), off + 1.2) if i % 2 == 0 else (a, notch + rng.uniform(-1.4, 1.4), off) for i, a in enumerate(np.linspace(a0, a1, 2 * n + 1))]
 
     plain = h.picture(120, 200, base=125)
-    h.sheet(hem(107, 253, 6, 2.2, 6.0, 2.6, 3), plain, crown=40, near=0.6, mid=3.0, rows=9, per=4)
+    h.sheet(hem(107, 253, 6, 2.2, 6.0, 2.6, 3), plain, crown=40, near=0.6, mid=3.0, rows=9, per=4, weights=loose)
     ways = [([(c, h.rng.uniform(0.32, 0.55)), (c, 0.75), (c, 1.0)], 3.2, 0.50) for c in np.arange(1, 10, 2) * 0.2] + [([(c + 0.05, 0.62), (c + 0.03, 0.80), (c + 0.02, 0.95)], 2.4, 0.74) for c in np.arange(0, 10, 2) * 0.2]
     dome = h.picture(700, 470, lines=ways, lights=[q for c in (0.40, 1.0, 1.6) for q in h.torn(0.34, 0.05, c - 0.14, c + 0.16, 3)])
-    h.sheet(hem(122, 238, 5, 4.6, 8.6, 6.6, 5), dome, crown=41.4, near=3.4, mid=6.0, rows=14, per=5)
+    h.sheet(hem(122, 238, 5, 4.6, 8.6, 6.6, 5), dome, crown=41.4, near=3.4, mid=6.0, rows=14, per=5, weights=loose)
     # The scalp at the crown, under all roots.
     under = h.picture(60, 60, base=175)
     aa, k = np.meshgrid(np.linspace(-180, 180, 49), np.linspace(0, 1, 9))
@@ -517,10 +584,10 @@ def hair():
     pairs = [
         # Over the dome, their ends turned outwards at different heights.
         (lambda u: [(172 + 5 * u, 41, 1.5), (166 + 7 * u, 35, 4.8 + 0.5 * u), (162 + 9 * u, 27, 6.8 + 0.6 * u), (160 + 9 * u, 18, 7.6 + 0.6 * u), (159 + 8 * u, 9, 8.2 + 0.5 * u), (165 + 9 * u, 3.2 - 1.2 * u, 11.8)], 4.7, 2, (0.33, 0.05), dict(dark=0.0)),
-        (lambda u: [(150, 41, 1.5), (145, 35, 4.6), (142, 27, 6.6), (141, 18, 7.6), (140, 10, 8.6), (134 - 4 * u, 4.0 + u, 13.0)], 4.4, 2, None, {}),
+        (lambda u: [(150, 41, 1.5), (145, 35, 4.6), (142, 27, 6.6), (141, 18, 7.6), (140, 11, 8.8), (131 - 4 * u, 5.6 + u, 15.0)], 4.4, 2, None, {}),
         # Swept back over the ear, and out at the jaw.
-        (lambda u: [(100, 41, 1.6), (102, 35, 4.6), (108, 27, 6.0), (121, 18.6, 6.4), (128, 10, 7.2), (120, 5.2 - 1.2 * u, 12.6)], 4.1, 2, None, {}),
-        (lambda u: [(112, 40, 1.6), (119, 33, 4.8), (128, 25, 6.8), (131, 17, 8.0), (128, 10.6 - u, 10.2), (116, 8.6 - 1.4 * u, 15.4)], 2.6, 1, None, {}),
+        (lambda u: [(100, 41, 1.6), (102, 35, 4.6), (108, 27, 6.0), (121, 18.6, 6.4), (126, 10.4, 7.8), (115, 6.0 - 1.2 * u, 14.6)], 4.3, 2, None, {}),
+        (lambda u: [(112, 40, 1.6), (119, 33, 4.8), (128, 25, 6.8), (131, 17, 8.0), (126, 11.2 - u, 10.6), (112, 9.6 - 1.4 * u, 17.0)], 2.9, 1, None, {}),
         # The one that never lies down: it leaves the others above the ear and runs out behind.
         (lambda u: [(96, 40, 2.0), (106, 34, 4.9), (113, 28, 6.9), (120, 23.4, 8.6), (126, 20.4 - 0.6 * u, 11.8), (128, 19.6 - 0.8 * u, 17.0)], 2.7, 1, None, dict(belly=0.42)),
         # From the parting down before the ear and in at the jaw, with a thin one on its front edge.
@@ -532,7 +599,7 @@ def hair():
     for path, wide, lines, light, how in pairs:
         picture = h.painted(wide, lines, light, how.pop("dark", 1.0))
         for s in (-1, 1):
-            h.lock(path(s > 0), wide, picture, s, **how)
+            h.lock(path(s > 0), wide, picture, s, weights=loose, **how)
     # The fringe leaves a gap on each side of one broad lock that swings across the brow.
     for path, wide, lines, light, how in [
         ([(-4, 41, 1.7), (-9.0, 36.5, 3.9), (-12.4, 30.5, 5.0), (-15.2, 24, 5.0), (-16.5, 18.0, 4.4), (-15.9, 13.4, 3.8)], 4.0, 2, (0.36, 0.05), {}),
@@ -553,5 +620,5 @@ def hair():
     h.part.chunks[-1][5] = 0.0  # no line round it: the locks rise out of it
     curl = np.array([(0, 0.0, 0), (-2.6, 3.8, 0.4), (-2.5, 7.2, 0.9), (0.7, 9.0, 1.2), (3.3, 7.4, 1.4), (2.9, 4.9, 1.6)]) * U + [0, top + 0.012, 0]
     h.skins = [h.picture(60, 200, lines=[([(1, 0.2), (1.1, 0.5), (1, 0.9)], 3, 0.6)])]
-    h.blade(curl, 1.15 * U, raw=True, up=(0, 0.1, 1.0), n=22, root=0.55, belly=0.45, thick=0.7, cup=0, sides=7, straight=(0, 1))
+    h.blade(curl, 1.15 * U, raw=True, up=(0, 0.1, 1.0), n=22, root=0.55, belly=0.45, thick=0.7, cup=0, sides=7, straight=(0, 1), weights=h.chain("curl", curl[[0, 1, 2, 4]], stiff=3.4, gravity=0.0, drag=0.22, radius=0.005))
     return h

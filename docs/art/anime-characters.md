@@ -991,6 +991,54 @@ Rats and spiders have two more each in `tools/kit/vermin.py`, the bone priest in
 - **Without a mantle the robe stands 3 cm off the spine,** or the thorns come through.
 - **Each extra part costs a little** where there are many: 13 rats take a quarter of a millisecond more than before.
 
+## Quill, the example for the cast
+
+Quill was made again from nothing, one step at a time, each step approved before the next: a drawing, a head, the head in
+the game's light, clothes, movement, moods. The rest of the cast follows this order.
+
+1. **Draw first.** A front, a side, a three-quarter and a back view, of the head and then of the whole figure. They are a guide
+   for shapes and for what hangs where; nothing is copied from them point by point.
+2. **The head from outlines** (`tools/kit/planes.py`). A front and a side outline make the skull; `bend` lays the shared head,
+   its face and its moods on it. Compare front, both three-quarters, side and back before anything is painted.
+3. **Hair of a few large locks** (`tools/kit/locks.py`). About twenty, and every lock has a picture of its own: two or three
+   long lines, short ones that gather in the tip, one darker side, one broken light. Broad quiet shapes on top and at the back,
+   uneven ends at the jaw. A darker side that is too wide looks like a hole at the back of the head: turn it off there (`dark=0`).
+4. **Eyes in one clear run of colour** (`ramp` in `EYES`): dark brown under the lid, amber, gold, pale yellow at the foot. That
+   bright foot is what makes them alive. The eyes' dye then colours only the rim.
+5. **Clothes in layers, each with a fold of its own.** See below.
+6. **Movement**, then **moods**, then the phone.
+
+What was learned about hair and glasses:
+
+- The hair's paint at grey 200 shows its dye as it is. Lighter paint turns red hair pink.
+- What stands before the eyes and is not hair (glasses) belongs to the `ears:` part. Among the clothes, the eyes shine through it.
+- Loose hair swings as one mass (`swing` in `quill.py`): four strings round the head, and how much a point goes with each
+  follows from its place alone. Locks that lie on one another then stay so. Above the ears nothing moves.
+
+What was learned about clothes:
+
+- One list of folds makes both the shape and the drawn crease (`creases` with `relief.creased`), so they never lie apart. Few
+  and large: about twelve on the whole breast.
+- Cloth that is drawn in must fall over what draws it in. The robe comes out 3 cm above the sash and hangs over its edge.
+- What lies on cloth asks the cloth where it is (`lies`): the book's strap follows every bulge, and never cuts into it.
+- Knitting is a row of real cords with a dark line between two. Two thick rolls that slip past each other look like wool; one
+  even ring looks like a lifebelt. Keep it low at the sides, so that the ends of the hair stand free.
+- A cuff needs a dark inside that is deep. A flat end looks like a plate the hand is stuck to.
+- Cloth that turns back on itself needs its picture laid along the cloth, or it runs into its neighbour's colours.
+- A patch must have its true shape on a slanting skirt: look for each point by steps, not by one straight guess.
+- Burnt edges are jagged and dark, with small nicks between large tears. A burn on wool is small, with a brown rim round it.
+- Everything hangs from something that can be seen: a loop round the belt, a thong, then the ring. What hangs before the thigh
+  goes with the cloth over the thigh (`rightFrontFollow80`), or it sinks in at every step.
+- Folded hands: the upper one lies stretched across the other, about 6 cm in front of it, or both melt into one lump.
+
+What was learned about moods:
+
+- If somebody smiles at rest, "glad" needs its own mouth, wider and deeper (`beam`), and not only other eyes.
+- Pain reads at once as two lines that meet at the nose, the upper one thick.
+- Look at each mood from the front and from both sides, after the hair has come to rest.
+
+The figure has about 75,000 triangles, 54,000 of them clothes; its file is 0.91 MB, the close-up head another 0.76 MB.
+
 ## The mouth and the nose from the side
 
 - **From nose to chin it is one slant,** in shares of the way from the nose's tip to the chin's lowest point. The upper lip comes forward a little, the line turns in where the mouth is, a soft lower lip stays behind the upper one, and a small chin ends about a quarter of that way behind the nose (`LINES` in `tools/kit/heads.py`).
