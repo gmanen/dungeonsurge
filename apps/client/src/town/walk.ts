@@ -10,13 +10,7 @@ export type Spot = [number, number];
 
 /** Half the width and depth of what a building stands on. */
 const SIZES: Readonly<Record<string, readonly [number, number]>> = {
-  smithy: [4.8, 3.3],
-  leatherworker: [4.3, 3],
-  tailor: [4.3, 3.1],
   inn: [5.3, 3.3],
-  "map-house": [6.1, 3],
-  alchemist: [4.4, 2.8],
-  jeweler: [3.6, 2.8],
   // The houses all round.
   "house-broad": [3.6, 2.6],
   "house-steep": [2.8, 2.7],
@@ -26,7 +20,6 @@ const SIZES: Readonly<Record<string, readonly [number, number]>> = {
   supplies: [1.9, 1.5],
   potions: [1.9, 1.5],
   cloth: [1.9, 1.5],
-  bank: [1.9, 1.5],
   "city-bank": [5, 3.8],
   // Round the guilds, and round the city.
   "guild-wall": [3, 0.4],
@@ -98,12 +91,6 @@ const row = (from: readonly [number, number], to: readonly [number, number], wid
     return [from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k, wide];
   });
 };
-/** A hide in its frame, `turn` as in town.py; its struts reach out behind it. */
-const hide = (x: number, before: number, wide: number, turn: number): Round[] => {
-  const [c, s] = [Math.cos(turn), Math.sin(turn)];
-  const [mx, mz] = [x - 0.4 * s, before - 0.4 * c];
-  return row([mx - wide * c, mz + wide * s], [mx + wide * c, mz - wide * s], 0.5);
-};
 export const YARDS: Readonly<Record<string, readonly Round[]>> = {
   // Two tables with their benches, barrels.
   inn: [
@@ -111,28 +98,6 @@ export const YARDS: Readonly<Record<string, readonly Round[]>> = {
     [3.3, 5.6, 1.15],
     [4.75, 3.85, 0.45],
     [-5.4, 3.7, 0.4],
-  ],
-  // The great globe.
-  "map-house": [[3.35, 3.85, 0.75]],
-  leatherworker: [
-    ...hide(-3.6, 3.9, 1.2, 0.3),
-    ...hide(-5.6, 2.1, 1.15, 0.42),
-    ...hide(5.35, 1.9, 1.2, 0.35),
-    ...hide(5.8, -0.6, 1.15, 0.45),
-    // The tubs.
-    [3.55, 4.25, 0.8],
-    [5, 3.95, 0.65],
-  ],
-  // Cloth on its racks, and the dummy in a gown.
-  tailor: [
-    ...row([-4.7, 4.15], [-1.45, 4.15], 0.3),
-    ...row([3.92, 1.39], [6.68, -0.59], 0.3),
-    [0.27, 3.75, 0.4],
-  ],
-  // The still, and the small barrel it drips into.
-  alchemist: [
-    [4.55, 3.4, 0.72],
-    [5.65, 3.9, 0.35],
   ],
   // The piers of the porch, and a basket of fire on either side.
   "smiths-hall": [
@@ -238,49 +203,10 @@ export const YARDS: Readonly<Record<string, readonly Round[]>> = {
     [-2.75, 0, 0.75],
     [2.75, 0, 0.75],
   ],
-  // The bay of glass, a bush in a pot.
-  jeweler: [
-    [-2.15, 2.5, 1.05],
-    [3.55, 3.25, 0.36],
-  ],
 };
 
 /** How wide somebody is. */
 const BODY = 0.42;
-/** How a way down is built: where its stair runs (away from the camera, straight), and what stands round it. */
-interface WayDown {
-  /** Half the stair's width; where it begins, where it ends, and how deep that is. */
-  half: number;
-  from: number;
-  to: number;
-  deep: number;
-  /** Beyond the stair's end one gets this far: to the door. */
-  door: number;
-  /** A round floor at the bottom, if there is one. */
-  floor?: number;
-  /** Nobody walks here but on the stair: a circle, or a box (half its width, its near and far side). */
-  shut: { round: number } | { wide: number; near: number; far: number };
-}
-const WAYS: Readonly<Record<Exclude<Town["entrance"]["model"], "cliff">, WayDown>> = {
-  entrance: {
-    half: 2.05,
-    from: -5.45,
-    to: 0.35,
-    deep: 3,
-    door: 3.6,
-    floor: 3.2,
-    shut: { round: 6.05 },
-  },
-  gatehouse: {
-    half: 2.05,
-    from: -3.35,
-    to: 2.3,
-    deep: 3,
-    door: 3.9,
-    shut: { wide: 4.3, near: -3.4, far: 4.8 },
-  },
-};
-
 /** The temple in the mountain (tools/props/city.py): its floor is as high as the square. */
 const PORCH = {
   /** Half its width between the end walls, and how far in one gets: to the door. */
@@ -318,35 +244,12 @@ function beforeRock([x, y]: Spot): Spot {
   return [x, y];
 }
 
-/** How high the ground is here: below 0 on the stair and at its foot. */
-export function heightAt(town: Town, at: Spot): number {
-  if (town.entrance.model === "cliff") return 0;
-  const way = WAYS[town.entrance.model];
-  const [x, y] = [at[0] - town.entrance.at[0], at[1] - town.entrance.at[1]];
-  if (y > way.door + BODY) return 0;
-  const foot = way.floor !== undefined && Math.hypot(x, y) < way.floor + BODY;
-  if (Math.abs(x) > way.half && !foot) return 0;
-  const down = (y - way.from) / (way.to - way.from);
-  return -way.deep * Math.min(1, Math.max(0, down));
-}
-
-/** The spot one sees under a point of flat ground: on the stair it lies nearer than the ground would. */
-export function seenAt(town: Town, ground: Spot): Spot {
-  // Straight down is `1.19` of straight away, as steeply as the camera looks.
-  for (let nearer = 4; nearer > 0; nearer -= 0.1) {
-    const at: Spot = [ground[0], ground[1] + nearer];
-    if (Math.abs(nearer + 1.19 * heightAt(town, at)) < 0.12 && heightAt(town, at) < 0) return at;
-  }
-  return ground;
-}
-
 /** Round things stand in the way too. */
 const ROUND: Readonly<Record<string, number>> = {
   /** One of the town (folk.ts). */
   someone: 0.3,
   well: 1.3,
   cart: 1.3,
-  stack: 1.5,
   bench: 0.8,
   planter: 0.9,
   tree: 1.65,
@@ -436,30 +339,22 @@ function nearby<T extends { at: readonly [number, number] }>(
 /** The nearest place to `at` where one can stand. `built`: what is there of the plan. */
 export function clear(town: Town, built: ReadonlySet<string>, at: Spot): Spot {
   let [x, y] = at;
-  // How far one gets. The far side ends at the fronts of the houses there: behind them one would be lost to sight.
-  const { edge } = town;
-  if ("round" in edge) {
-    const [mx, my] = town.entrance.at;
-    const off = Math.hypot(x - mx, y - my);
-    const outside = off - edge.round;
-    if (outside > 0) {
-      // Back inside, or to a place outside a gate if that is nearer.
-      let back: Spot = [mx + ((x - mx) * edge.round) / off, my + ((y - my) * edge.round) / off];
-      let least = outside;
-      for (const [u, v, wide] of edge.beyond ?? []) {
-        const away = Math.hypot(x - u, y - v);
-        if (away - wide >= least) continue;
-        least = away - wide;
-        const k = Math.min(1, wide / Math.max(away, 1e-6));
-        back = [u + (x - u) * k, v + (y - v) * k];
-      }
-      [x, y] = back;
+  // How far one gets.
+  const { round: wall, beyond = [] } = town.edge;
+  const [mx, my] = town.entrance.at;
+  const off = Math.hypot(x - mx, y - my);
+  if (off > wall) {
+    // Back inside, or to a place outside a gate if that is nearer.
+    let back: Spot = [mx + ((x - mx) * wall) / off, my + ((y - my) * wall) / off];
+    let least = off - wall;
+    for (const [u, v, wide] of beyond) {
+      const away = Math.hypot(x - u, y - v);
+      if (away - wide >= least) continue;
+      least = away - wide;
+      const k = Math.min(1, wide / Math.max(away, 1e-6));
+      back = [u + (x - u) * k, v + (y - v) * k];
     }
-  } else {
-    // Its far corners are round, as the houses stand.
-    const out = y > 0 ? ((x / edge.side) ** 4 + (y / edge.far) ** 4) ** 0.25 : 0;
-    if (out > 1) [x, y] = [x / out, y / out];
-    [x, y] = [Math.max(-edge.side, Math.min(edge.side, x)), Math.max(edge.near, y)];
+    [x, y] = back;
   }
   const standing = [town.buildings, town.stalls, houses(town)];
   for (const places of standing)
@@ -485,11 +380,8 @@ export function clear(town: Town, built: ReadonlySet<string>, at: Spot): Spot {
     for (const place of nearby(places, x, y))
       if (YARDS[place.id] && built.has(place.id))
         for (const thing of yard(place)) [x, y] = round(thing.at, thing.wide, [x, y]);
-  const [ex, ey] = town.entrance.at;
-  [x, y] = [x - ex, y - ey];
-  if (town.entrance.model === "cliff") [x, y] = beforeRock([x, y]);
-  else [x, y] = roundTheStair(WAYS[town.entrance.model], [x, y]);
-  [x, y] = [x + ex, y + ey];
+  [x, y] = beforeRock([x - mx, y - my]);
+  [x, y] = [x + mx, y + my];
   for (const { model, at: middle } of nearby(town.props, x, y)) {
     const wide = ROUND[model];
     if (wide !== undefined) [x, y] = round(middle, wide, [x, y]);
@@ -497,55 +389,10 @@ export function clear(town: Town, built: ReadonlySet<string>, at: Spot): Spot {
   return [x, y];
 }
 
-/** Out of the walls round a stair. From its middle. */
-function roundTheStair(way: WayDown, [x, y]: Spot): Spot {
-  const { shut } = way;
-  const inside =
-    "round" in shut
-      ? Math.hypot(x, y) < shut.round + BODY
-      : Math.abs(x) < shut.wide + BODY && y > shut.near - BODY && y < shut.far + BODY;
-  if (inside) {
-    const onStair = way.half - BODY;
-    // Out to the nearest side, or, from between the stair's walls, back between them.
-    if (Math.abs(x) < way.half + 0.1 && y < way.door + BODY) {
-      const free = way.floor !== undefined && y > way.to - 1 ? way.floor - BODY : onStair;
-      x = Math.max(-free, Math.min(free, x));
-      y = Math.min(y, way.door - BODY);
-    } else if (way.floor !== undefined && Math.hypot(x, y) < way.floor + BODY && y > way.to - 1.6) {
-      const k = Math.min(1, (way.floor - BODY) / Math.hypot(x, y));
-      [x, y] = [x * k, y * k];
-    } else if ("round" in shut) {
-      const k = (shut.round + BODY) / Math.max(Math.hypot(x, y), 1e-3);
-      [x, y] = [x * k, y * k];
-    } else {
-      const aside = shut.wide + BODY - Math.abs(x);
-      const [near, far] = [y - shut.near + BODY, shut.far + BODY - y];
-      if (aside <= near && aside <= far) x = Math.sign(x || 1) * (shut.wide + BODY);
-      else y = near < far ? shut.near - BODY : shut.far + BODY;
-    }
-  }
-  return [x, y];
-}
-
 /** Whether somebody stands at the dungeon's door. */
 export function atDoor(town: Town, at: Spot): boolean {
   const [x, y] = [at[0] - town.entrance.at[0], at[1] - town.entrance.at[1]];
-  if (town.entrance.model === "cliff")
-    return Math.abs(x) < PORCH.enter.half && y > PORCH.enter.near;
-  return y > WAYS[town.entrance.model].door - 2 && heightAt(town, at) < -2.5;
-}
-
-/** Where to walk first on the way to `goal`: whoever goes down, or comes up, passes the top of the stair. */
-export function towards(town: Town, from: Spot, goal: Spot): Spot {
-  const [below, down] = [heightAt(town, from) < -0.05, heightAt(town, goal) < -0.05];
-  if (below === down || town.entrance.model === "cliff") return goal;
-  const [ex, ey] = town.entrance.at;
-  const top: Spot = [ex, ey + WAYS[town.entrance.model].from - 0.8];
-  if (below) return top;
-  return Math.hypot(from[0] - top[0], from[1] - top[1]) < 0.9 ||
-    (Math.abs(from[0] - ex) < 1.5 && from[1] > top[1] - 0.9 && from[1] < ey)
-    ? goal
-    : top;
+  return Math.abs(x) < PORCH.enter.half && y > PORCH.enter.near;
 }
 
 /** Where the door is along a front, from its middle, or the counter: of all others it is in the middle. */
@@ -690,7 +537,7 @@ export function walk(
       !openLine(town, built, walker.at, ahead.at);
     // Round the corner, where the one ahead went.
     const trace = lost ? follow(town, built, walker.at, ahead.passed ?? []) : undefined;
-    const target = ahead ? (trace ?? ahead.at) : goal && towards(town, walker.at, goal);
+    const target = ahead ? (trace ?? ahead.at) : goal;
     const [dx, dy] = target ? [target[0] - x, target[1] - y] : [0, 0];
     const left = Math.hypot(dx, dy) - (i === 0 || trace ? 0 : BEHIND);
     const wish: Spot | null = i === 0 && way ? way : left > 0.05 ? unit([dx, dy]) : null;

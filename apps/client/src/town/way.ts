@@ -55,19 +55,14 @@ export class Ground {
     [this.town, this.built] = [town, built];
     const { edge, entrance } = town;
     const [x, y] = entrance.at;
-    // A round edge is a half circle before the entrance.
-    const [left, right, near, far] =
-      "round" in edge
-        ? [
-            Math.min(x - edge.round, ...(edge.beyond ?? []).map(([u, , wide]) => u - wide)),
-            Math.max(x + edge.round, ...(edge.beyond ?? []).map(([u, , wide]) => u + wide)),
-            Math.min(y - edge.round, ...(edge.beyond ?? []).map(([, v, wide]) => v - wide)),
-            y,
-          ]
-        : [-edge.side, edge.side, edge.near, edge.far];
+    // The edge is a half circle before the entrance.
+    const { round, beyond = [] } = edge;
+    const left = Math.min(x - round, ...beyond.map(([u, , wide]) => u - wide));
+    const right = Math.max(x + round, ...beyond.map(([u, , wide]) => u + wide));
+    const near = Math.min(y - round, ...beyond.map(([, v, wide]) => v - wide));
     [this.left, this.near] = [Math.floor(left), Math.floor(near)];
     this.wide = Math.ceil(right) - this.left + 1;
-    this.deep = Math.ceil(far) - this.near + 1;
+    this.deep = Math.ceil(y) - this.near + 1;
     this.areas = new Uint16Array(this.wide * this.deep);
   }
 

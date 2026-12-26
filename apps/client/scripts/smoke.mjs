@@ -30,8 +30,8 @@
  *  8. feedback: with the storage that Claude lends the page, a note about
  *     something clicked in a run, which stands still meanwhile, and one in
  *     the data editor. Without that storage there is no trace of it.
- *  9. city, from the setup screen: back out of it, in again, down the stair on
- *     the keys, and through the door into a dungeon run.
+ *  9. city, from the setup screen: back out of it, in again, up to the
+ *     dungeon's door on the keys, and through it into a run.
  *
  * `SMOKE_ONLY=run` (any part of a pass's name) runs only the passes that match.
  * `SMOKE_SHOTS=dir` saves screenshots of a fight and of a run there.
@@ -1354,39 +1354,20 @@ async function city(page, origin) {
   await page.goto(`${origin}/`);
   await expectSetup(page);
   const enter = async () => {
-    await page.click("#town");
-    await until(page, () => window.__ds.town !== null, null, "the city did not open");
+    await page.click("#city");
+    await until(page, () => window.__ds.town !== null, null, "the city did not open", 2 * TIMEOUT);
+    await uncovered(page);
   };
   await enter();
   await page.click('[data-town="back"]');
   await expectSetup(page);
   step("the city opened from the setup screen, and left again");
   await enter();
-  check(!(await page.isVisible('[data-town="dungeon"]')), "the way in is offered in the square");
-  await shot(page, "city");
-  // From where the party arrives, the stair lies straight away from the camera.
-  await page.keyboard.down("ArrowUp");
-  await page.waitForSelector('[data-town="dungeon"]', { state: "visible", timeout: 3 * TIMEOUT });
-  await page.keyboard.up("ArrowUp");
-  await shot(page, "city-door");
-  step("down the stair to the dungeon's door");
-  await page.click('[data-town="dungeon"]');
-  await until(page, () => window.__ds.screen === "run", null, "the door did not lead to a run");
-  check(
-    (await page.evaluate(() => window.__ds.town)) === null,
-    "the city is still open in the run",
-  );
-  step("a dungeon run through the door");
-
-  // The city that will take its place: straight on to the door in the cliff.
-  await page.goto(`${origin}/`);
-  await expectSetup(page);
-  await page.click("#city");
-  await until(page, () => window.__ds.town !== null, null, "the new city did not open");
   check(
     !(await page.isVisible('[data-town="dungeon"]')),
-    "the way in is offered far from the door",
+    "the way in is offered where the party arrives",
   );
+  await shot(page, "city");
   // The last steps are enough. Both waits begin before the walk: a page that draws all the time leaves a question
   // unanswered for half a minute, but tells at once what it was asked to watch for.
   const from = -7;
@@ -1395,20 +1376,27 @@ async function city(page, origin) {
     page,
     (v) => window.__ds.town.at[1] > v,
     from,
-    "nobody set out in the new city: it is still loading",
+    "nobody set out in the city: it is still loading",
     3 * TIMEOUT,
-  ).then(() => step("the new city has loaded, and the party sets out"));
+  ).then(() => step("the city has loaded, and the party sets out"));
   const there = until(
     page,
     () => !document.querySelector('[data-town="dungeon"]').hidden,
     null,
-    "the party did not get to the door in the cliff",
+    "the party did not get to the dungeon's door",
     4 * TIMEOUT,
   );
   await Promise.all([out, there, page.keyboard.down("ArrowUp")]);
   await page.keyboard.up("ArrowUp");
-  await shot(page, "new-city-door");
-  step("the new city, up to the door in the cliff");
+  await shot(page, "city-door");
+  step("up to the dungeon's door");
+  await page.click('[data-town="dungeon"]');
+  await until(page, () => window.__ds.screen === "run", null, "the door did not lead to a run");
+  check(
+    (await page.evaluate(() => window.__ds.town)) === null,
+    "the city is still open in the run",
+  );
+  step("a dungeon run through the door");
 }
 
 async function main() {

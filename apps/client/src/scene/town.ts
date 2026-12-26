@@ -1,7 +1,7 @@
 /**
- * The town as a place: a paved square round the dungeon's entrance, and the
- * buildings its plan (town.json) names, shaped in Blender
- * (`tools/props/town.py`). All is built in the camera's own directions, x to
+ * The town as a place: paved ground before the dungeon's door, and the
+ * buildings its plan (city.json) names, shaped in Blender
+ * (`tools/props`). All is built in the camera's own directions, x to
  * the right and z towards it, and turned as one.
  */
 import {
@@ -98,7 +98,6 @@ export interface TownPlace {
 /** Too low to hide anybody, or, like the mountain, behind everybody: they stay whole. */
 const WHOLE_ALWAYS: ReadonlySet<string> = new Set([
   "cart",
-  "stack",
   "bench",
   "planter",
   "washing",
@@ -146,25 +145,6 @@ interface Roof {
 const FLAMES: Readonly<
   Record<string, ReadonlyArray<Omit<TownFlame, "at"> & { at: readonly [number, number, number] }>>
 > = {
-  entrance: [
-    ...(
-      [
-        [-2.85, 5.45],
-        [2.85, 5.45],
-        [-5.35, -1.9],
-        [5.35, -1.9],
-      ] as const
-    ).map(([x, z]) => ({ at: [x, 2.55, z] as const, size: 0, reach: 4.2 })),
-  ],
-  gatehouse: [
-    // One for each pair of lanterns: few lamps are painted at a time, and this place needs its own.
-    { at: [0, 1.1, 0.6], size: 0, reach: 5 },
-    { at: [0, -0.9, -2.9], size: 0, reach: 5.5 },
-  ],
-  smithy: [
-    { at: [-2.95, 1.35, 0.75], size: 1.15, reach: 5.2 },
-    { at: [-2.55, 1.3, 0.85], size: 0.75, reach: 0 },
-  ],
   // A flame over each hearth; one light for all of them, for few are painted at a time.
   "smiths-forges": [-4.6, 0, 4.6].map((x) => ({
     at: [x, 0.95, 1.15] as const,
@@ -206,9 +186,6 @@ const FLAMES: Readonly<
     { at: [-1.15, 2, 3.4], size: 0, reach: 3.6 },
     { at: [1.15, 2, 3.4], size: 0, reach: 3.6 },
   ],
-  "map-house": [{ at: [-0.2, 2.1, 3.1], size: 0, reach: 3.2 }],
-  alchemist: [{ at: [4.55, 0.35, 3.5], size: 0.45, reach: 2.6 }],
-  jeweler: [{ at: [0.62, 2.2, 2.9], size: 0, reach: 3 }],
 };
 
 /** How many points across the picture of the lawns has. */
@@ -256,19 +233,17 @@ function lawnsOf(town: Town): Lawns | null {
 const UP = new Vector3(0, 1, 0);
 const ONE = new Vector3(1, 1, 1);
 
-/** The hole in the paving, a little under the kerb. */
-const HOLE = 5.7;
-/** Before the temple the ground is whole, and rings of stones go this far out. */
+/** Before the temple, rings of stones go this far out. */
 const RINGS = 18.7;
 /** How far the ground goes on beyond the last house. */
 const FAR = 60;
 /** Houses of a kind that stand in the same square of this size are drawn in one go: the rest may be out of the picture. */
 const CELL = 24;
 
-/** The square: flat rings of ground round the hole, paved, its colours in slow patches. */
-function paving(whole: boolean, end: number): BufferGeometry {
+/** The ground: flat rings round the dungeon's door, paved, its colours in slow patches. */
+function paving(end: number): BufferGeometry {
   const around = 120;
-  const radii = [whole ? 0.01 : HOLE];
+  const radii = [0.01];
   while (radii[radii.length - 1]! < end) radii.push(radii[radii.length - 1]! * 1.06 + 0.1);
   const [position, normal, uv, color, index] = [[], [], [], [], []] as number[][] as [
     number[],
@@ -290,7 +265,7 @@ function paving(whole: boolean, end: number): BufferGeometry {
         0.25 * Math.sin(z * 0.61 + Math.sin(x * 0.37 + 2) * 1.5);
       const k = 0.92 + 0.16 * patch + (scatter(i, j, 5) - 0.5) * 0.05;
       // Trodden pale round the entrance.
-      const trodden = 1 + 0.08 * Math.max(0, 1 - (whole ? r / 22 : (r - HOLE) / 7));
+      const trodden = 1 + 0.08 * Math.max(0, 1 - r / 22);
       color.push(0.6 * k * trodden, 0.52 * k * trodden, 0.46 * k * (1.02 - 0.06 * patch));
       if (i === 0) continue;
       const next = (j + 1) % around;
@@ -319,7 +294,7 @@ export function buildTown(
   surfaces: Surfaces,
   lamps: IUniform<Vector4[]>,
 ): TownPlace {
-  const day = daylight(light, town.air, "round" in town.edge);
+  const day = daylight(light, town.air);
   const people = Array.from({ length: IN_SIGHT }, () => new Vector4());
   const eye = new Vector3(0, Math.sin(ELEVATION), Math.cos(ELEVATION)).applyAxisAngle(UP, -YAW);
   const sight: InSight = {
@@ -373,15 +348,13 @@ export function buildTown(
     material.shadowSide = DoubleSide;
     return material;
   };
-  /** The way in is level with the ground: there is no hole in it. */
-  const whole = town.entrance.model === "cliff";
   const lawns = lawnsOf(town);
-  const floor = paved(laid("grain", 0, 1, null), whole ? RINGS : HOLE, lawns);
+  const floor = paved(laid("grain", 0, 1, null), RINGS, lawns);
   const group = new Standing();
   group.rotation.y = -YAW;
   const flames: TownFlame[] = [];
 
-  const ground = new Mesh(paving(whole, "round" in town.edge ? town.edge.round + FAR : FAR), floor);
+  const ground = new Mesh(paving(town.edge.round + FAR), floor);
   ground.receiveShadow = true;
   group.add(ground);
 

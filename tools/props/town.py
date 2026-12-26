@@ -1,11 +1,11 @@
-"""Builds what stands in the town: apps/client/public/props/town.glb.
+"""What houses, stalls and walls are made of: the tools of all files of the city, and the things `streets.py` takes.
 
-    blender --background --factory-startup --python tools/props/town.py
+    blender --background --factory-startup --python tools/props/town.py -- smithy
 
 Like build.py, but for things a hundred times as large: walls, roofs and
 steps out of many simple hewn pieces, not few finely worn ones. x is to the
-right, +z towards the camera, the ground at y = 0. With names after `--` only
-those are built, into `town-try.glb`.
+right, +z towards the camera, the ground at y = 0. It has no file of
+its own in the game: name things after `--` to look at them, in `town-try.glb`.
 """
 
 import math
@@ -1924,5 +1924,5 @@ def main(things, file, steps=STEPS, trim=None):
     print(f"{path.name}: {path.stat().st_size / 1e6:.2f} MB")
 
 
-if __name__ == "__main__":
+if __name__ == "__main__" and "--" in sys.argv:
     main(THINGS, "town")
