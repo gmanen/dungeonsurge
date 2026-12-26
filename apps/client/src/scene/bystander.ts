@@ -4,9 +4,11 @@
  * out once, as it stands, and drawn from its short list of triangles.
  */
 import {
+  BackSide,
   BufferAttribute,
   BufferGeometry,
   Group,
+  type Material,
   Matrix4,
   Mesh,
   Object3D,
@@ -92,6 +94,12 @@ export function standStill(root: Object3D): Bystander {
     copy.layers.mask = o.layers.mask;
     group.add(copy);
   });
+  // The outline is all of somebody in one: it throws the shadow for every surface.
+  const outline = group.children.find((o) => (o as Mesh).geometry.hasAttribute("ink"));
+  if (outline instanceof SkinnedMesh) {
+    for (const o of group.children) if (o instanceof SkinnedMesh) o.castShadow = o === outline;
+    (outline.material as Material).shadowSide = BackSide;
+  }
   root.parent?.add(group);
   root.updateMatrixWorld = () => {};
   const { y: tall } = group.scale;

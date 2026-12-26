@@ -181,6 +181,13 @@ export const YARDS: Readonly<Record<string, readonly Round[]>> = {
     [-5, 2.75, 0.5],
   ],
   // The fence, open on one side, the targets, the men of straw.
+  // A map on the ground, packs and a crate round it.
+  expedition: [
+    [0, 0, 0.5],
+    [-1.25, -0.75, 0.3],
+    [1.3, -0.7, 0.3],
+    [1, -1.6, 0.4],
+  ],
   "training-yard": [
     ...row([-5, 2.9], [5, 2.9], 0.2),
     ...row([-5, -2.9], [5, -2.9], 0.2),

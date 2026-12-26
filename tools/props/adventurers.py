@@ -369,7 +369,26 @@ def great_compass(seed=84000):
     return out + [ring(0, 2.45, 0, 1.18, 0.055, BRASS, seed, (0, a, b)) for a, b in ((0, 0), (1.2, 0.3), (math.pi / 2, 0))] + [ring(0, 2.45, 0, 1.25, 0.055, BRASS, seed, (math.pi / 2, 0, 0.4))]
 
 
+def expedition(seed=85000):
+    """What a party that is about to leave has round it: a map held down by stones, packs, rope, a crate of provisions."""
+    r = np.random.default_rng(seed)
+    curl = lambda u, v: 0.05 + 0.1 * max(0, abs(u - 0.5) * 2 - 0.8) * 4 + 0.012 * math.sin(v * 9 + u * 5)
+    out = sheet(lambda u, v: ((u - 0.5) * 1.7, curl(u, v), (v - 0.5) * 1.15), "#f0ddb0", 18, 10, "cloth")
+    for p in out:
+        x, z = p.p[:, 0], p.p[:, 2]
+        land = noise(np.stack([x * 2.1, x * 0, z * 2.1], 1) + 2.3, seed)
+        p.color[land > 0.02] = linear("#c9c98a")
+        p.color[land > 0.3] = linear("#a08a5c")
+    way = [(-0.6, 0.3), (-0.3, 0.12), (-0.05, 0.22), (0.2, -0.05), (0.5, -0.22)]
+    out += [log((a[0], 0.085, a[1]), (b[0], 0.085, b[1]), 0.03, 0.02, "#7a4b34", seed + i, "plain", rough=0.0) for i, (a, b) in enumerate(zip(way, way[1:]))]
+    out += [hewn(0.2, 0.16, 0.12, PALE[i], seed + 10 + i, cut=0.05, rough=0.02).put((x, 0.1, z), (0, i, 0)) for i, (x, z) in enumerate(((-0.72, -0.45), (0.7, 0.44), (0.74, -0.42)))]
+    out += pack(-1.25, -0.75, seed + 20) + pack(1.3, -0.7, seed + 22, "#6f7a45") + box_(1.0, 0, -1.6, 0.62, seed + 30, 0.2)
+    out += coil(-0.85, 0, -1.45, seed + 40)
+    return out
+
+
 THINGS = {
+    "expedition": expedition,
     "adventurers-hall": adventurers_hall,
     "adventurers-lodging": adventurers_lodging,
     "adventurers-maps": adventurers_maps,

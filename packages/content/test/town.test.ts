@@ -45,6 +45,17 @@ describe("the city's plan", () => {
   it("refuses the same person twice, and one who does what nobody can", () => {
     expect(changed((t) => t.folk.push(t.folk[0]!)).success).toBe(false);
     expect(changed((t) => (t.folk[0]!.doing = "juggle" as never)).success).toBe(false);
+    expect(changed((t) => (t.folk[0]!.holds = ["ladder" as never])).success).toBe(false);
+    const nothing = changed((t) => {
+      t.folk[0]!.doing = "practise";
+      delete t.folk[0]!.holds;
+    });
+    expect(nothing.success).toBe(false);
+    const strolling = changed((t) => {
+      t.folk[0]!.doing = "scan";
+      t.folk[0]!.way = [[0, -10]];
+    });
+    expect(strolling.success).toBe(false);
   });
   it("refuses the same building twice, also as a stall", () => {
     expect(changed((t) => t.buildings.push(t.buildings[0]!)).success).toBe(false);

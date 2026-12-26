@@ -65,6 +65,13 @@ export function moveFolk(
   });
 }
 
+/** Seconds until somebody who stays there has taken up its pose: from then on it is drawn as it stands. */
+const SETTLED = 2.5;
+/** A blow is best seen with the arm drawn back for it (`practice` in idles.ts). */
+const DRAWN_BACK = 1.25;
+export const settledAfter = ({ doing }: TownFolk): number =>
+  doing === "practise" ? DRAWN_BACK : SETTLED;
+
 /** The town with those in it who never leave their place: ways lead round them. */
 export const settled = (town: Town): Town => ({
   ...town,
@@ -79,13 +86,13 @@ export const peopled = (town: Town, folk: readonly Passer[]): Town => ({
   props: [...town.props, ...folk.map(({ at }) => ({ model: "someone", at, turn: 0 }))],
 });
 
-export function folkFigure({ hair, face, wears, colors }: TownFolk): PersonSpec {
+export function folkFigure({ hair, face, wears, colors, holds = [] }: TownFolk): PersonSpec {
   return {
     body: "human",
     scale: 1,
     skin: colors.skin,
     colors: { main: colors.main, trim: colors.trim },
-    gear: [],
+    gear: holds,
     parts: { hair, face, ears: "round", armor: wears, fine: false, colors },
   };
 }

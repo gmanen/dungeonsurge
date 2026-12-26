@@ -13,7 +13,7 @@ import { characterFigure } from "../scene/appearance.ts";
 import { WORLD_HEX } from "../scene/iso.ts";
 import { sceneToTown, townToScene, type TownModels, type TownPlace } from "../scene/town.ts";
 import { standStill, type Bystander } from "../scene/bystander.ts";
-import { folkFigure, gatherFolk, moveFolk, peopled, settled } from "./folk.ts";
+import { folkFigure, gatherFolk, moveFolk, peopled, settled, settledAfter } from "./folk.ts";
 import { atDoor, before, clear, doorstep, gather, walk, type Spot, type Walker } from "./walk.ts";
 import { Ground, route } from "./way.ts";
 
@@ -40,8 +40,6 @@ export interface TownScreenOptions {
   onBack(): void;
 }
 
-/** Seconds until somebody who came into view has settled. */
-const SETTLED = 2.5;
 const LONGEST = 0.1;
 /**
  * Whom nobody sees yet is got ready one by one, so many seconds apart. A frame takes long for each (a tenth of a second
@@ -320,7 +318,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
       const since = (shown.get(who.id) ?? 0) + deltaMs / 1000;
       shown.set(who.id, since);
       // One a frame: it takes a moment.
-      if (since < SETTLED || busy) return;
+      if (since < settledAfter(town.folk[i]!) || busy) return;
       busy = true;
       early.delete(who.id);
       still.set(who.id, standStill(figure.root));

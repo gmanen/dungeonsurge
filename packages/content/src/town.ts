@@ -46,39 +46,66 @@ const TownLightSchema = z.strictObject({
 
 const Standing = { id: z.string(), name: z.string(), at: Place, turn: z.number() };
 
-/** What people of the town may do while they stand (the figures' activities that need nothing in hand). */
-export const FOLK_DOING = ["fold-arms", "scan", "sit-read"] as const;
+/** What people of the town may do (the figures' activities). To practise one needs something in hand. */
+export const FOLK_DOING = [
+  "fold-arms",
+  "scan",
+  "sit",
+  "sit-read",
+  "stretch",
+  "trace",
+  "warm-hands",
+  "practise",
+] as const;
+/** What they may carry: at the belt or on the back, and in hand when they practise. */
+export const FOLK_HOLDS = [
+  "sword",
+  "dagger",
+  "mace",
+  "hammer",
+  "greatsword",
+  "spear",
+  "staff",
+  "shortbow",
+  "longbow",
+  "round-shield",
+] as const;
 
 /** Somebody who lives here: one of the general bodies, dressed for the work. */
-const FolkSchema = z.strictObject({
-  id: z.string(),
-  at: Place,
-  /** Degrees to the right of the camera, as for the houses. */
-  turn: z.number(),
-  doing: z.enum(FOLK_DOING).optional(),
-  /** Walks there and back, by these places, instead of standing. */
-  way: z.array(Place).min(1).optional(),
-  hair: z.string(),
-  face: z.string(),
-  wears: z.enum([
-    "plain",
-    "cloth",
-    "leather",
-    "town:shirt",
-    "town:apron",
-    "town:skirt",
-    "town:housework",
-  ]),
-  colors: z.strictObject({
-    skin: Color,
-    hair: Color,
-    eyes: Color,
-    main: Color,
-    trim: Color,
-    legs: Color,
-    boots: Color,
-  }),
-});
+const FolkSchema = z
+  .strictObject({
+    id: z.string(),
+    at: Place,
+    /** Degrees to the right of the camera, as for the houses. */
+    turn: z.number(),
+    doing: z.enum(FOLK_DOING).optional(),
+    holds: z.array(z.enum(FOLK_HOLDS)).min(1).max(2).optional(),
+    /** Walks there and back, by these places, instead of standing. */
+    way: z.array(Place).min(1).optional(),
+    hair: z.string(),
+    face: z.string(),
+    wears: z.enum([
+      "plain",
+      "cloth",
+      "leather",
+      "plate",
+      "town:shirt",
+      "town:apron",
+      "town:skirt",
+      "town:housework",
+    ]),
+    colors: z.strictObject({
+      skin: Color,
+      hair: Color,
+      eyes: Color,
+      main: Color,
+      trim: Color,
+      legs: Color,
+      boots: Color,
+    }),
+  })
+  .refine(({ doing, holds }) => doing !== "practise" || holds, "practises with nothing in hand")
+  .refine(({ doing, way }) => !doing || !way, "cannot walk and do something else");
 
 export const TownSchema = z
   .strictObject({
