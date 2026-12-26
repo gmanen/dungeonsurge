@@ -14,25 +14,12 @@ import { WORLD_HEX } from "../scene/iso.ts";
 import { sceneToTown, townToScene, type TownModels, type TownPlace } from "../scene/town.ts";
 import { standStill, type Bystander } from "../scene/bystander.ts";
 import { folkFigure, gatherFolk, moveFolk, peopled, settled } from "./folk.ts";
-import {
-  atDoor,
-  before,
-  clear,
-  doorstep,
-  gather,
-  heightAt,
-  seenAt,
-  walk,
-  type Spot,
-  type Walker,
-} from "./walk.ts";
+import { atDoor, before, clear, doorstep, gather, walk, type Spot, type Walker } from "./walk.ts";
 import { Ground, route } from "./way.ts";
 
 export interface TownScreen {
   /** Which of the town's lights it is seen in. */
   light: string;
-  /** Which way down is built (town.json), to compare them. */
-  entrance: Town["entrance"]["model"];
   /** Puts the party's first somewhere, for scripted pictures; the others gather behind. */
   stand(at: Spot): void;
   /** Where the first of the party is. */
@@ -83,7 +70,7 @@ function nearestOf<T extends { at: Spot }>(
 const ahead = (town: Town, [right, away]: Spot): Spot => {
   const [x, y] = town.entrance.at;
   const near = Math.max(0, 1 - Math.hypot(right - x, away - y) / LOOKS_UP.from);
-  return [right, away + 2.4 + (town.entrance.model === "cliff" ? LOOKS_UP.by * near : 0)];
+  return [right, away + 2.4 + LOOKS_UP.by * near];
 };
 const LOOKS_UP = { from: 22, by: 5 };
 /** How much of the town is seen at first, in pixels of the page at a zoom of 1: from the square to the door. */
@@ -91,7 +78,7 @@ const FIRST_SIGHT = 900;
 
 export function openTownScreen(options: TownScreenOptions): TownScreen {
   const { content, renderer, models } = options;
-  let { town } = options;
+  const { town } = options;
   const { stage } = renderer;
   const built = new Set(models.keys());
   const names = Object.keys(town.lights);
@@ -112,7 +99,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
   /** Where the first walks to, one place after the other. */
   let way: Spot[] = [];
   /** Where one can walk. It is found out a little in every frame, so that no tap has to wait for it. */
-  let ground = new Ground(settled(town), built);
+  const ground = new Ground(settled(town), built);
   let wanted: Spot | null = null;
   /** How long nothing has come of it. */
   let stuck = 0;
@@ -224,7 +211,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     // Right beside the party the ground is meant: a roof before them is open there.
     const beside = first && Math.hypot(tapped[0] - first[0], tapped[1] - first[1]) < BESIDE;
     const house = beside ? null : (place?.fronts.over(tapped) ?? null);
-    const goal = house ? doorstep(town, built, house) : clear(town, built, seenAt(town, tapped));
+    const goal = house ? doorstep(town, built, house) : clear(town, built, tapped);
     stuck = 0;
     // Before all the ground is known: straight there, and the way as soon as it is.
     wanted = ground.ready ? null : goal;
@@ -294,7 +281,6 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
       const [x, z] = townToScene(walker.facing);
       stage.figure(memberKey(i), specs[i]!, {
         ...point(walker.at),
-        high: heightAt(town, walker.at) * WORLD_HEX,
         angle: Math.atan2(z, x),
         guard: false,
         free: true,
@@ -344,7 +330,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     place?.show(
       party.map(({ at }) => {
         const [x, z] = townToScene(at);
-        return [x, heightAt(town, at), z] as const;
+        return [x, 0, z] as const;
       }),
       seconds,
     );
@@ -365,14 +351,6 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     },
     set light(next) {
       setLight(next);
-    },
-    get entrance() {
-      return town.entrance.model;
-    },
-    set entrance(model) {
-      town = { ...town, entrance: { ...town.entrance, model } };
-      ground = new Ground(settled(town), built);
-      setLight(light);
     },
     get at() {
       return party[0]?.at ?? town.start;
