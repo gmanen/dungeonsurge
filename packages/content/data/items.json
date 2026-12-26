@@ -3,6 +3,7 @@
     "id": "short-sword",
     "name": "Short Sword",
     "kind": "weapon",
+    "symbol": "sword",
     "model": "sword",
     "occupies": ["main-hand"],
     "attack": {
@@ -21,6 +22,7 @@
     "id": "dagger",
     "name": "Dagger",
     "kind": "weapon",
+    "symbol": "dagger",
     "model": "dagger",
     "occupies": ["main-hand"],
     "attack": {
@@ -39,6 +41,7 @@
     "id": "mace",
     "name": "Mace",
     "kind": "weapon",
+    "symbol": "mace",
     "model": "mace",
     "occupies": ["main-hand"],
     "attack": {
@@ -61,6 +64,7 @@
     "id": "wand",
     "name": "Wand",
     "kind": "weapon",
+    "symbol": "wand",
     "model": "wand",
     "occupies": ["main-hand"],
     "attack": {
@@ -79,6 +83,7 @@
     "id": "spear",
     "name": "Spear",
     "kind": "weapon",
+    "symbol": "spear",
     "model": "spear",
     "occupies": ["main-hand", "off-hand"],
     "attack": {
@@ -101,6 +106,7 @@
     "id": "greatsword",
     "name": "Greatsword",
     "kind": "weapon",
+    "symbol": "greatsword",
     "model": "greatsword",
     "occupies": ["main-hand", "off-hand"],
     "attack": {
@@ -119,6 +125,7 @@
     "id": "warhammer",
     "name": "Warhammer",
     "kind": "weapon",
+    "symbol": "hammer",
     "model": "hammer",
     "occupies": ["main-hand", "off-hand"],
     "attack": {
@@ -144,6 +151,7 @@
     "id": "shortbow",
     "name": "Shortbow",
     "kind": "weapon",
+    "symbol": "bow",
     "model": "shortbow",
     "occupies": ["main-hand", "off-hand"],
     "attack": {
@@ -162,6 +170,7 @@
     "id": "longbow",
     "name": "Longbow",
     "kind": "weapon",
+    "symbol": "bow",
     "model": "longbow",
     "occupies": ["main-hand", "off-hand"],
     "attack": {
@@ -184,6 +193,7 @@
     "id": "oak-staff",
     "name": "Oak Staff",
     "kind": "weapon",
+    "symbol": "staff",
     "model": "staff",
     "occupies": ["main-hand", "off-hand"],
     "attack": {
@@ -202,6 +212,7 @@
     "id": "wooden-shield",
     "name": "Wooden Shield",
     "kind": "armor",
+    "symbol": "shield",
     "model": "round-shield",
     "occupies": ["off-hand"],
     "armor": 2,
@@ -217,6 +228,7 @@
     "id": "tower-shield",
     "name": "Tower Shield",
     "kind": "armor",
+    "symbol": "tower-shield",
     "model": "tower-shield",
     "occupies": ["off-hand"],
     "armor": 4,
@@ -239,6 +251,7 @@
     "id": "crystal-orb",
     "name": "Crystal Orb",
     "kind": "accessory",
+    "symbol": "orb",
     "model": "orb",
     "occupies": ["off-hand"],
     "stats": {
@@ -256,6 +269,7 @@
     "id": "leather-cap",
     "name": "Leather Cap",
     "kind": "armor",
+    "symbol": "cap",
     "model": "cap",
     "occupies": ["head"],
     "armor": 1,
@@ -270,6 +284,7 @@
     "id": "iron-helm",
     "name": "Iron Helm",
     "kind": "armor",
+    "symbol": "helm",
     "model": "helm",
     "occupies": ["head"],
     "armor": 2,
@@ -284,6 +299,7 @@
     "id": "leather-vest",
     "name": "Leather Vest",
     "kind": "armor",
+    "symbol": "vest",
     "model": "leather",
     "occupies": ["body"],
     "armor": 3,
@@ -298,6 +314,7 @@
     "id": "scout-leathers",
     "name": "Scout Leathers",
     "kind": "armor",
+    "symbol": "vest",
     "model": "light-leather",
     "occupies": ["body"],
     "armor": 2,
@@ -315,6 +332,7 @@
     "id": "chain-mail",
     "name": "Chain Mail",
     "kind": "armor",
+    "symbol": "mail",
     "model": "chain",
     "occupies": ["body"],
     "armor": 5,
@@ -332,6 +350,7 @@
     "id": "apprentice-robe",
     "name": "Apprentice Robe",
     "kind": "armor",
+    "symbol": "robe",
     "model": "robe",
     "occupies": ["body", "legs"],
     "armor": 2,
@@ -349,6 +368,7 @@
     "id": "vestments",
     "name": "Vestments",
     "kind": "armor",
+    "symbol": "robe",
     "model": "vestments",
     "occupies": ["body", "legs"],
     "armor": 2,
@@ -366,6 +386,7 @@
     "id": "plate-armor",
     "name": "Plate Armor",
     "kind": "armor",
+    "symbol": "plate",
     "model": "plate",
     "occupies": ["body", "legs"],
     "armor": 8,
@@ -383,6 +404,7 @@
     "id": "iron-gauntlets",
     "name": "Iron Gauntlets",
     "kind": "armor",
+    "symbol": "gloves",
     "model": "gauntlets",
     "occupies": ["hands"],
     "armor": 1,
@@ -397,6 +419,7 @@
     "id": "leather-leggings",
     "name": "Leather Leggings",
     "kind": "armor",
+    "symbol": "leggings",
     "occupies": ["legs"],
     "armor": 1,
     "salvage": [
@@ -410,6 +433,7 @@
     "id": "leather-boots",
     "name": "Leather Boots",
     "kind": "armor",
+    "symbol": "boots",
     "model": "boots",
     "occupies": ["feet"],
     "armor": 1,
@@ -424,6 +448,7 @@
     "id": "silver-amulet",
     "name": "Silver Amulet",
     "kind": "accessory",
+    "symbol": "amulet",
     "occupies": ["neck"],
     "salvage": [
       {
@@ -436,6 +461,7 @@
     "id": "copper-ring",
     "name": "Copper Ring",
     "kind": "accessory",
+    "symbol": "ring",
     "occupies": ["ring"],
     "salvage": [
       {
