@@ -176,6 +176,15 @@ def homely():
     return Planes(out, front, BACK, mouth=7.2, nose=13.0, round=1.84, bridge=0.0, tip=1.30)
 
 
+@lru_cache
+def rugged():
+    """A man of twenty-five who has been hit before: flat cheeks that go straight down to the corner of the jaw, from there a straight
+    line to a broad square chin that stands forward; a ridge over the eyes, a long nose with a bone in it, much face below it."""
+    out = [(0, 2.6), (0.45, 3.9), (0.9, 4.6), (1.7, 5.5), (2.6, 6.4), (3.8, 7.6), (5.5, 9.3), (7.2, 10.7), (8.8, 11.6), (11, 12.3), (14, 12.9), (18, 13.2), (24, 13.9), (29, 14.1), (33, 13.2), (36.5, 11.1), (39.6, 7.6), (41.3, 4.2), (42, 0.6)]
+    front = [(0, 11.6), (0.4, 13.0), (1.0, 13.8), (2.0, 14.2), (3.6, 13.8), (6, 14.1), (9, 14.5), (12, 14.4), (15, 13.8), (18, 13.2), (21.5, 14.4), (24, 14.3), (27, 13.9), (31, 12.9), (36, 10.5), (39.6, 6.8), (41.3, 3.4), (42, 0.5)]
+    return Planes(out, front, BACK, mouth=7.6, nose=13.8, round=2.0, bridge=1.15, tip=1.5)
+
+
 def wearer(head, wide, leg, up, hairline, breast=1.34):
     """
     What `build.py` asks of a person's module, for somebody with a head of planes: `surface`, `build` and `bare`. The same three
