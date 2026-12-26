@@ -39,6 +39,8 @@ const TownLightSchema = z.strictObject({
     skyLight: z.number().positive(),
     sun: Color,
     sunLight: z.number().positive(),
+    /** What people's colours are multiplied by in the evening, away from every lamp and window. */
+    dusk: Color,
   }),
 });
 

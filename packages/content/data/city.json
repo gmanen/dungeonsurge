@@ -4560,7 +4560,8 @@
         "ground": "#a08c8c",
         "skyLight": 2.1,
         "sun": "#ffdca6",
-        "sunLight": 3.3
+        "sunLight": 3.3,
+        "dusk": "#ffffff"
       },
       "sunFrom": -42,
       "sunHigh": 36,
@@ -4583,7 +4584,8 @@
         "ground": "#5c4a66",
         "skyLight": 1.25,
         "sun": "#c3c4f4",
-        "sunLight": 1.5
+        "sunLight": 1.5,
+        "dusk": "#b2b5de"
       },
       "sunFrom": -42,
       "sunHigh": 48,
