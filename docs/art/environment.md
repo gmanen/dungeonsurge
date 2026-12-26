@@ -482,17 +482,21 @@ It is a fixed plan, not a generated one.
   as much as one: hang a `lantern` on a model and it shines. A small pane is a lamp and lights all round, a larger one
   a window that lights what lies before it. Warm pools need a cool, darker rest: the evening's own light is low.
   Only fires that flicker over a workplace are still in `FLAMES`.
+- **People take on the light of the pool they stand in** (`Pools` in `scene/cel.ts`): one look at the same picture a
+  figure, where it stands, so that it glides as they walk and costs nothing to speak of. The key light then comes from
+  the lamp, still as two flat tones with one edge. Away from lamps they have the evening's `figures.dusk` (`city.json`):
+  without it they look cut out. A place without such a picture, like the dungeon, does not change at all.
 - **Hewn stone has no relief either**: each block is one tone with a few strokes, its edges cut and its joints dark.
   The variety comes from the blocks (`courses`, `round_block`, `pier`), so give every wall real ones. `STONE` in
   `scene/town.ts` weathers all of it at once.
 - **Rock is broad planes** (`crag` in `tools/props/city.py`): few corners, each worn to a narrow band that catches the
   light, planes that bend once halfway up, uneven steps where it broke back, a thin crack here and there. Its matter
   `crag` has strokes but no relief: a fine texture on something this large reads as blotches. Grass (`turf`) is a
-  cushion that rolls over the edge, with single blades hanging from it. Large masses stand beside small ones, or they look like columns; the rock is a little cooler than the temple.
-- **People take on the light of the pool they stand in** (`Pools` in `scene/cel.ts`): one look at the same picture a
-  figure, where it stands, so that it glides as they walk and costs nothing to speak of. The key light then comes from
-  the lamp, still as two flat tones with one edge. Away from lamps they have the evening's `figures.dusk` (`city.json`):
-  without it they look cut out. A place without such a picture, like the dungeon, does not change at all.
+  cushion that rolls over the edge, with single blades hanging from it. Large masses stand beside small ones, or they
+  look like columns; the rock is a little cooler than the temple.
+- **A tree is one crown** (`crown` in `tools/props/town.py`): its lumps take light and shade as a whole, and sprays of
+  drawn leaves break its outline, only on the side the camera sees. Crowns of separate round lumps looked like toys.
+- **In the evening pale roofs are held back** (`dsHush` in `scene/daylight.ts`), or the slates would outshine the lamps.
 - **The cliff** is one front (`cliff`) and two stretches of rock 28 wide (`cliff-a`, `cliff-b`), set side by side.
   The temple is painted much bluer and lighter than it should look: the gold of the sun takes that away.
 - **Before the cliff the camera looks up** (`LOOKS_UP` in `town/screen.ts`), or the temple would be cut off.

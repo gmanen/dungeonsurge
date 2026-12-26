@@ -252,6 +252,9 @@ const TONES = /* glsl */ `
   // In the evening the sun itself is violet, and they would shine stronger than all else.
   float dsPale = mix(0.55 * (1.0 - dsSunny), 0.4, dsDusk) * smoothstep(1.4, 2.4, vWorld.y) * step(0.01, uInk);
   dsPaint = mix(dsPaint, vec3(1.08, 0.98, 0.84) * dsGrey, dsPale);
+  // Nor may pale slates outshine the pools of light in the streets: the paler, the more they are held back.
+  float dsHush = min(1.0, 0.11 / max(dot(dsPaint, vec3(0.21, 0.72, 0.07)), 0.01));
+  dsPaint *= mix(1.0, pow(dsHush, 0.55), dsRoof * dsDusk * step(0.01, uInk));
   // Only the paint is held back: the sun keeps its gold.
   float dsKept = uInk > 0.0 ? uColour : mix(uColour, 1.0, 0.4);
   vec3 dsCalm = mix(vec3(dot(dsPaint, vec3(0.21, 0.72, 0.07))), dsPaint, dsKept);
