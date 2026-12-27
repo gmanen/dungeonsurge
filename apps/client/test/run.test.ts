@@ -43,7 +43,7 @@ import {
   ZOOM_MIN,
 } from "../src/run/camera.ts";
 import type { RunCore } from "../src/run/core.ts";
-import { runEndTitle } from "../src/run/end.ts";
+import { newGear, nextSteps, runEndTitle } from "../src/run/end.ts";
 import { bestFirst } from "../src/things.ts";
 import { clickRefusal, exploreInput } from "../src/run/explore.ts";
 import {
@@ -972,14 +972,40 @@ describe("keeping the party after a run", () => {
   });
 
   it("titles the end of the run by its outcome", () => {
+    for (const { id, endings, newcomers } of content.territories) {
+      const said = (outcome: "extracted" | "wiped", complete: boolean) =>
+        runEndTitle(content, id, { outcome, complete });
+      expect(said("extracted", true)).toBe(endings.won);
+      expect(said("extracted", false)).toBe(endings.left);
+      if (newcomers) continue;
+      expect(said("wiped", false)).toBe(endings.lost);
+      expect(said("wiped", true)).toBe(endings.lostLate);
+    }
+  });
+
+  it("tells the gear somebody put on during the run from what they brought", () => {
     const state = fixture();
-    expect(runEndTitle(summaryOf(state, [])).title).toBe("Run complete");
-    expect(runEndTitle({ ...summaryOf(state, []), complete: false }).title).toBe(
-      "Out of the dungeon",
-    );
-    expect(runEndTitle({ ...summaryOf(state, []), outcome: "wiped" }).sentence).toMatch(
-      /the pack is lost/,
-    );
+    const [me, friend] = state.party.map((m) => m.build);
+    if (!me || !friend) throw new Error("no party");
+    const [a, b] = content.items.map(({ id }) => ({ item: id, rarity: "common", affixes: [] }));
+    const before = [{ ...me, equipment: [a!] }];
+    const after = [
+      { ...me, equipment: [a!, b!] },
+      // Joined on the way: their gear is no find.
+      { ...friend, equipment: [a!] },
+    ];
+    expect(newGear(before, after)).toEqual([{ item: b, who: me.name }]);
+  });
+
+  it("says after a run who has points to spend, and where the door leads now", () => {
+    const state = fixture();
+    const names = state.party.map((m) => m.build.name);
+    const same = nextSteps(summaryOf(state, []));
+    expect(same).toEqual([]);
+    const up = nextSteps(summaryOf(state, [state.party[0]!.build.level + 1]), "Market cellars");
+    expect(up[0]).toContain(names[0]);
+    expect(up[0]).not.toContain(names[1]);
+    expect(up[1]).toContain("Market cellars");
   });
 
   it("shows the rarest finds of a run first, and the rest in the order they were found", () => {

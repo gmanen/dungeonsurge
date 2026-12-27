@@ -378,9 +378,9 @@ def feather(s):
 # --- what she carries ----------------------------------------------------------------------------------------------------
 
 
-def quiver(s, hide=HIDE, strapping=STRAP, plumes=CREAM, tip=RUST, band=MOSS):
+def quiver(s, hide=HIDE, strapping=STRAP, plumes=CREAM, tip=RUST, band=MOSS, belt=(0.975, 1.015, 0.030), out=0.098):
     """At her right hip, a little behind, hung from the belt by two straps; seven arrows."""
-    at, f = on_torso(-108 * D, 0.915, 0.098)
+    at, f = on_torso(-108 * D, 0.915, out)
     way = unit(np.array([-0.16, 1.0, 0.30]))
     side = unit(np.cross(way, [0, 0, 1.0]))
     top = np.cross(side, way)
@@ -406,9 +406,13 @@ def quiver(s, hide=HIDE, strapping=STRAP, plumes=CREAM, tip=RUST, band=MOSS):
     for lift, dz in ((0.030, 0.045), (-0.075, -0.050)):
         ringed = at + way * lift + circle[:-1] * 0.049
         s.band(ringed, circle[:-1], 0.016, 0.004, strap, near, loop=True)
-        hook = on_torso(-108 * D - dz * 5, 1.000, 0.040)[0]
-        foot = at + way * lift + unit(hook - at - way * lift) * 0.047
-        s.part.tube([foot, (foot + hook) / 2 + f[2] * 0.004, hook], 0.0075, strap, near, sides=6, up=f[2], flat=0.45)
+        # Each strap goes up over the belt (`belt`: its lower edge, its upper one, how far it stands off) and in behind it.
+        turn = -108 * D - dz * 5
+        low_, high_, off = belt
+        over = [on_torso(turn, y, o)[0] for y, o in ((low_ - 0.004, off + 0.004), ((low_ + high_) / 2, off + 0.007), (high_ - 0.002, off + 0.006), (high_ + 0.005, off - 0.002), (high_ - 0.004, off - 0.010))]
+        foot = at + way * lift + unit(over[0] - at - way * lift) * 0.048
+        path = np.array([foot, *over])
+        s.band(path, np.vstack([np.repeat(f[2][None], 4, 0), [unit(f[2] + [0, 1.5, 0])], [[0, 1.0, 0]]]), 0.017, 0.004, strap, near)
     shaft, plume = s.plain("#8d7250"), s.patch(60, 120, plumes)
     pen(plume, [[(0.1, k), (0.5, k + 0.08), (0.9, k)] for k in (0.15, 0.4, 0.65)], 5, LINEN_INK)
     plume.rect(0, 0.80, 1, 1, tip)
@@ -439,7 +443,7 @@ def outfit():
     bracer(s, HIDE, s.plain(IRON, "metal"), 2, lo=0.492, hi=0.600)
     # On the bow arm only.
     del s.part.chunks[first + (len(s.part.chunks) - first) // 2 :]
-    quiver(s)
+    quiver(s, out=0.076)
     cape(s)
     sling(s, 0.68, HIDE, "#3c2a20", s.plain(IRON, "metal"), "#c9b48c")
     cowl(s)
@@ -507,7 +511,7 @@ def hair():
         way = way + (o1 * math.cos(b) + o2 * math.sin(b)) * swell[:, None]
         h.skins = [h.painted(2.8, lines, light, 0.8)]
         h.blade(way, wd, raw=True, up=unit(way * [1, 0, 1] - [0.05, 0, 0]) + [0, 0.2, 0], weights=w, root=0.55, belly=0.40, tip=0.02, thick=0.62, cup=0.2, fine=1.6, n=24, straight=(0, 1), sides=9)
-    cord = h.part.atlas.patch(60, 60).fill((1, 200))
+    cord = h.part.atlas.patch(60, 60).fill("#cf9f3a")  # not the trim, which changes with her work
     a = np.linspace(0, TAU, 13)[:-1]
     t = unit(spine[1] - spine[0])
     u1 = unit(np.cross(t, [0, 1.0, 0]))

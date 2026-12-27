@@ -1524,20 +1524,45 @@ def sling(s, half, hide, dark, metal, thread, top=1.42, grip=(0.055, 1.165), foo
     p.shade(lambda a, v: 1.05 - 0.10 * np.abs(a - 0.5))
     pen(p, [[(e, 0.02), (e, 0.98)] for e in (0.13, 0.87)], 4, (0.62,) * 3)
     s.part.sheet(path[:, None] + across * np.linspace(-1, 1, 5)[None, :, None] * 0.0175 + np.array([0, 0, -0.0022]) * (1 - np.linspace(-1, 1, 5) ** 2)[None, :, None], 0.0045, p, "chest", away=path + [0, 0, 1.0], lining_patch=s.plain(dark))
-    # Two loops round the wood on either side of the grip, each held by a rivet.
-    r, wide = (0.0315, 0.017) if staff else (0.0245, 0.0085)
-    for k in (0.0,) if staff else (-0.074, 0.074):
+    if staff:
+        loops, r, wide, reach, rivet, lies_on = (0.0,), 0.0315, 0.017, 0.017, 0.0048, lambda q, k: float(np.interp(k, u, deep)) - 0.002
+    else:
+        # The holder: leather sewn to the strap, as thick as the gap between back and bow, and wider than the wood, or the bow would hide it.
+        # It turns with the bow when somebody sits down (`bowrest`, scene/figure.ts).
+        s.bones["bowrest"] = ("chest", at(grip))
+        loops, r, wide, reach, rivet = (-0.112, 0.112), 0.0255, 0.0125, 0.034, 0.0066
+        lies_on = lambda q, k: at(q)[2] + 0.0125
+        k, w = np.meshgrid(np.linspace(-0.158, 0.158, 17), np.linspace(-1, 1, 9), indexing="ij")
+        half_ = 0.046 * (1 - 0.45 * np.clip((np.abs(k) - 0.115) / 0.043, 0, 1) ** 2)
+        mid = grip + rod * k[..., None] - beside * (bend * k * k / half)[..., None] + beside * (w * half_)[..., None]
+        g = np.array([[(*q, lies_on(q, 0) + 0.004 * abs(w_) ** 3) for q, w_ in zip(row, ws)] for row, ws in zip(mid, w)])
+        gap = np.array([[max(0.006, min(z(*q), 0.0) - p_[2] + 0.004) for q, p_ in zip(row, ps)] for row, ps in zip(mid, g)])
+        gap = np.minimum(np.median(gap, axis=1)[:, None], np.maximum(gap, 0.006)).clip(0.006, 0.026)
+        p = s.patch(150, 460, hide)
+        p.shade(lambda a, v: 1.04 - 0.10 * np.abs(a - 0.5))
+        edge = [(0.10, 0.07), (0.07, 0.5), (0.10, 0.93), (0.90, 0.93), (0.93, 0.5), (0.90, 0.07), (0.10, 0.07)]
+        stitches(p, edge, thread, 0.022, 54)
+        s.part.sheet(g, gap[..., None], p, "bowrest", away=mid[:, 4] @ np.eye(2, 3) + [0, 0, 1.0], lining_patch=s.plain(dark))
+    # Loops round the wood on either side of the grip, each held by its rivets.
+    for k in loops:
         q = grip + rod * k
         c = np.array(at(q - beside * bend * k * k / half))
-        back = float(np.interp(k, u, deep)) - 0.002
+        mid_ = q - beside * bend * k * k / half
+        back = lies_on(mid_, k)
         a = np.linspace(-0.25 * math.pi, 1.25 * math.pi, 11)
         over = np.array([beside[0], beside[1], 0.0])
         ring = np.array([c + over * r * np.cos(b) + np.array([0, 0, 0.001 - r]) * np.sin(b) for b in a])
-        ring = np.vstack([[*(q + beside * 0.017), back], ring, [*(q - beside * 0.017), back]])
+        if staff:
+            mid_ = q
+        ring = np.vstack([[*(mid_ + beside * reach), back - 0.001], ring, [*(mid_ - beside * reach), back - 0.001]])
         long = np.array([rod[0], rod[1], 0.0])
         g = ring[:, None] + long * np.array([-1, 0, 1])[None, :, None] * wide
-        s.part.sheet(g, 0.003, s.plain(hide if staff else dark), "chest", away=np.vstack([c] * len(ring)))
-        s.part.blob([*(q + beside * (r - 0.0075) + rod * 0.014), back - 0.002], (0.0048, 0.0048, 0.003), metal, "chest", n=5)
+        s.part.sheet(g, 0.003, s.plain(hide if staff else dark), "chest" if staff else "bowrest", away=np.vstack([c] * len(ring)))
+        if staff:
+            s.part.blob([*(q + beside * (r - 0.0075) + rod * 0.014), back - 0.002], (0.0048, 0.0048, 0.003), metal, "chest", n=5)
+        else:
+            for m in (-1, 1):
+                s.part.blob([*(mid_ + m * beside * 0.0305), back - 0.0040], (rivet, rivet, 0.0036), metal, "bowrest", n=6)
     if not slit:
         return
     # The slit it goes into, with leather sewn round it.

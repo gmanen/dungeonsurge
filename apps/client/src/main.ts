@@ -459,14 +459,18 @@ async function boot(
       return;
     }
     // Kept at once: the page may be closed here.
+    const before = story?.party ?? partyOf(content, model);
     const after = story && storyAfter(content, story, run.state, summary);
     if (after) saveStory(browserStorage(), after);
+    const onward = after && after.territory !== story?.territory ? after.territory : null;
     screen = openRunEndScreen({
       content,
       root,
       summary,
       territory: run.state.territory,
       party: run.state.party.map((member) => member.build),
+      before,
+      onward: content.territories.find((t) => t.id === onward)?.name,
       pack: run.state.pack,
       scene: () => (rendererReady ??= makeRenderer(content)),
       onCity: after ? () => void goOn(after) : undefined,

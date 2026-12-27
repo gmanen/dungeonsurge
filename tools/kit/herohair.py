@@ -172,9 +172,9 @@ def tied():
     return h
 
 
-def cord(h, at, t, r=0.0175, turns=3):
-    """A cord wound round a tail, in the colour of his trim."""
-    paint = h.part.atlas.patch(60, 60).fill((1, 200))
+def cord(h, at, t, r=0.0175, turns=3, colour=(1, 200)):
+    """A cord wound round a tail, in the colour of his trim. That changes with somebody's work: a person with clothes of their own names a `colour`."""
+    paint = h.part.atlas.patch(60, 60).fill(colour)
     a = np.linspace(0, TAU, 13)[:-1]
     u1 = unit(np.cross(t, [0, 1.0, 0.01]))
     u2 = np.cross(u1, t)
