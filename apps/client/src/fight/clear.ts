@@ -27,6 +27,9 @@ const LEADER = 3;
 const FOE = 3;
 /** Any other enemy matters little: more would have the view run after each of them. */
 const OTHER = 0.3;
+/** On a small screen it is the other way round: one has to see every blow coming, wherever companions stand. */
+const SMALL = { leader: 10, companion: 0.3, other: 1.2 };
+const LARGE = { leader: LEADER, companion: 1, other: OTHER };
 /** The one they fight has more room around and above it: what it swings and lifts is to be seen. */
 const FOE_SIZE = { wide: 1.8, tall: 1.3 };
 /** What a pixel of moving the view costs against a pixel of somebody hidden: it goes back when it can. */
@@ -93,12 +96,14 @@ export function giveWay(
   foe: Foe | null = null,
   others: readonly Point[] = [],
 ): Point {
+  const weights = isSmall(view) ? SMALL : LARGE;
   const inSight = [leader, ...companions, ...(foe ? [foe.at] : []), ...others].map((at, i) => {
     const feet = worldToView(view, at);
     const far = Math.hypot(at.x - leader.x, at.y - leader.y);
     const watched = foe && i === companions.length + 1 ? Math.max(1, foe.size) : 0;
     const other = i > companions.length + (foe ? 1 : 0);
-    const matters = i === 0 ? LEADER : watched ? FOE : other ? OTHER : 1;
+    const matters =
+      i === 0 ? weights.leader : watched ? FOE : other ? weights.other : weights.companion;
     return {
       feet,
       wide: HALF_WIDTH * (watched ? FOE_SIZE.wide * watched : 1),
@@ -159,6 +164,54 @@ export function easeGiving(now: Point, target: Point, seconds: number, aiming = 
   return { x: now.x + (dx / far) * step, y: now.y + (dy / far) * step };
 }
 
+/** On a small screen a fight is seen from this much closer, if everybody dangerous stays in sight. */
+export const CLOSER = 1.35;
+/** A screen whose shorter side (CSS pixels) is larger shows a fight well as it is. */
+const SMALL_SCREEN = 600;
+export const isSmall = (view: { width: number; height: number }): boolean =>
+  Math.min(view.width, view.height) <= SMALL_SCREEN;
+/** Free ground around an enemy, in world pixels: a step it may take, and the start of its blow. */
+const STEP = WORLD_HEX * 1.1;
+/** About 1 - e^-k of the way each second: away in time, closer without haste. */
+const CLOSER_RATE = 0.9;
+const AWAY_RATE = 3;
+
+/**
+ * How much closer than `view` a fight can be seen, from 1 to `CLOSER`: whoever can hurt the
+ * leader is still whole in the picture, with room around and clear of the panels, so that every
+ * blow is seen coming. `middle` is where the view would look at such a zoom.
+ */
+export function closerBy(
+  view: IsoView,
+  middle: (zoom: number) => Point,
+  leader: Point,
+  foes: readonly Foe[],
+  panels: readonly Box[],
+): number {
+  if (foes.length === 0 || !isSmall(view)) return 1;
+  const fits = (zoom: number): boolean => {
+    const from = { ...view, ...middle(zoom), zoom };
+    return [{ at: leader, size: 1 }, ...foes].every(({ at, size }, i) => {
+      const feet = worldToView(from, at);
+      const large = Math.max(1, size);
+      const room = i === 0 ? 0 : STEP * large;
+      const who = {
+        left: feet.x - (HALF_WIDTH * large + room) * zoom,
+        right: feet.x + (HALF_WIDTH * large + room) * zoom,
+        top: feet.y - TALL * large * zoom,
+        bottom: feet.y + (BELOW + room / 2) * zoom,
+      };
+      return outside(from, who) === 0 && panels.every((panel) => hiddenBy(panel, who) === 0);
+    });
+  };
+  for (let by = CLOSER; by > 1.01; by -= 0.05) if (fits(view.zoom * by)) return by;
+  return 1;
+}
+
+/** How close the view is `seconds` later. */
+export const easeCloser = (now: number, target: number, seconds: number): number =>
+  now + (target - now) * (1 - Math.exp(-(target > now ? CLOSER_RATE : AWAY_RATE) * seconds));
+
 /** What lies over the scene and never moves away by itself. */
 const PANELS =
   ".party-cards, .things-button, .skill-slots, .stick, .boss-bar.is-on, .fight-top, .run-minimap, .run-place, .world-buttons";
@@ -166,6 +219,8 @@ const PANELS =
 const MEASURE_SECONDS = 0.5;
 
 export interface Clearing {
+  /** The panels as they were measured last. */
+  readonly panels: readonly Box[];
   /**
    * How far the middle of the view moves over the ground, in world pixels. `party` has the
    * leader first, `foe` is the enemy to keep in sight, `others` the rest of them; without anybody the view goes back to where it was.
@@ -231,6 +286,9 @@ export function createClearing(screen: HTMLElement): Clearing {
   let given = NOWHERE;
 
   return {
+    get panels() {
+      return panels;
+    },
     next(view, [leader, ...companions], seconds, aiming, foe, others) {
       since += seconds;
       if (leader && since >= MEASURE_SECONDS) {

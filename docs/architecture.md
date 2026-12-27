@@ -619,6 +619,14 @@ the client needs to know something about the rules, add a query to `core`.
     cobwebs), which `buildPlace` scatters from the hexes' coordinates: the
     same dungeon always looks the same. `floorSlab` (`textures.ts`) tells
     where the slabs are, for what is let into one (`models/grate.ts`).
+  - `stonework.ts` lays the floors and walls: plain lists of numbers from a set
+    of hexes, without anything of the page. It is most of the work of building a
+    dungeon, so `stoneAhead.ts` has it done on a second thread
+    (`stone.worker.ts`) while the player is still in the city; `ahead.ts` starts
+    it. It is only a head start: where there is no second thread, where it is
+    not done in time or was for another place, `buildPlace` lays the stone itself.
+    What `stonework.ts` imports is loaded by the second thread as well, so
+    nothing that loads models or draws belongs there.
   - `surfaces.ts`, `masonry.ts`, `models/carpentry.ts`: the detail of a place.
     Stone, wood and iron have surfaces with a colour and a relief (normal,
     roughness, height), loaded from `public/surfaces`. They are made in code
@@ -629,7 +637,7 @@ the client needs to know something about the rules, add a query to `core`.
     (`layWall`), and every `box` given to `SceneryBuilder` as stone or wood
     becomes a hewn block or a board.
     Where floor meets rock the hexes' zigzag is drawn halfway in (`bent` in
-    `dungeon.ts`), so a row of hexes has one straight wall; the rules still
+    `stonework.ts`), so a row of hexes has one straight wall; the rules still
     count in hexes. The floor's slabs come in all sizes (`FLOOR_SLABS`).
   - The light of a place (`lamplight.ts`, by `docs/art/style-guide.md`): not
     three.js's own shading. A lamp gives a small pool in two tones, hot and
@@ -896,7 +904,8 @@ the client needs to know something about the rules, add a query to `core`.
     light props at their radius, a soft falloff; lit by `litHexes`). The
     party stands at `RunMember.pos` (drawn between the last two steps), torch
     in hand (in a fight the leader's lies burning where the fight began,
-    `stage.lay`: only the picture, the rules' light stays with the members);
+    `stage.lay`: only the picture, the rules' light stays with the members;
+    its light reaches along the fight towards the enemies, `lightAlong` in `run/world.ts`);
     monsters asleep are at their homes when their hex is visible,
     fallen ones where they fell, on any explored hex (`monsterShown`: the
     place of the body counts, not its home). `figureKeys` names the figure of each fight
@@ -913,6 +922,9 @@ the client needs to know something about the rules, add a query to `core`.
     It keeps the enemy they fight in sight too, with room for what it swings:
     the nearest, or a boss who towers over it (`foeToWatch`). With fingers, whose
     buttons cover more, the other enemies count a little too (`OTHER`).
+    On a small screen (`isSmall`) a fight is also seen from closer (`closerBy`, at most `CLOSER`),
+    only as far as every enemy in it keeps room around it. There the lean counts the enemies alone, and the leader
+    weighs most in giving way (`SMALL`), so archers far off come into the picture too.
     The renderer's `setCamera` sets the view centre and zoom.
   - _Bosses_ (`fight/boss.ts`, `fight/entrance.ts`). Whoever has `boss` in the data
     (a monster in `monsters.json`, or an elite in `encounters.json`) comes in before the
