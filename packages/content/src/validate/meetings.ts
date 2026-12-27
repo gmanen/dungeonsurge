@@ -32,6 +32,14 @@ export const checkMeetings: Checker = (ctx) => {
     if (!who.includes(m.again.who)) err(`${where}.again: "${m.again.who}" is not one of them`);
     checkTalk(m, "talk", err);
     checkTalk(m, "after", err);
+    for (const line of m.after)
+      if (line.shows !== undefined)
+        err(
+          `${where}: "${line.id}" shows something of the room they were found in, but is said later`,
+        );
+    for (const line of m.talk)
+      if (line.shows !== undefined && !room?.furniture?.some((f) => f.prop === line.shows))
+        err(`${where}: "${line.id}" shows "${line.shows}", which is not in the room`);
     for (const line of [...m.talk, ...m.after]) {
       const prop = c.props.find((p) => p.id === line.takes);
       if (line.takes !== undefined && !prop)

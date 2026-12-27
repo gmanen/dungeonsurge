@@ -4,7 +4,7 @@
  * with the mouse wheel. Pure maths; how the view is turned is in scene/iso.ts.
  */
 import type { Point } from "../layout.ts";
-import { UNIT, viewToWorld, worldToView } from "../scene/iso.ts";
+import { UNIT, viewToWorld, WORLD_HEX, worldToView } from "../scene/iso.ts";
 
 export interface Camera {
   /** The world pixel at the middle of the view. */
@@ -86,6 +86,38 @@ export function easeLean(lean: Point, target: Point, seconds: number): Point {
   if (far === 0 || seconds <= 0) return lean;
   const step = Math.min(far * (1 - Math.exp(-LEAN_RATE * seconds)), LEAN_SPEED * seconds);
   return { x: lean.x + (dx / far) * step, y: lean.y + (dy / far) * step };
+}
+
+/** A boss who comes in stands so far (world pixels) above the middle of its feet, for its size. */
+const CHEST = WORLD_HEX * 0.9;
+/** How close the view goes to one of size 1, and at most; on a smaller screen than this, less. */
+const BOSS_ZOOM = { one: 6, most: 4.3 };
+const BOSS_ROOM = { width: 390, height: 720 };
+
+/** Somebody the view goes to: how large they are beside others, and `close`: how far it has gone (0 to 1). */
+export interface Coming {
+  at: Point;
+  size: number;
+  close: number;
+}
+
+/** The camera on its way to a boss who comes in: the larger it is, the farther off it is seen from. */
+export function towardsBoss(
+  camera: Camera,
+  boss: Coming | null,
+  screen: { width: number; height: number },
+): Camera {
+  if (!boss) return camera;
+  const { at, size, close } = boss;
+  const flat = { x: 0, y: 0, width: 0, height: 0, zoom: 1 };
+  const up = viewToWorld(flat, { x: 0, y: -CHEST * Math.min(size, 1.3) });
+  const room = Math.min(1, screen.width / BOSS_ROOM.width, screen.height / BOSS_ROOM.height);
+  const zoom = Math.min(BOSS_ZOOM.most, BOSS_ZOOM.one / size) * room;
+  return {
+    x: camera.x + (at.x + up.x - camera.x) * close,
+    y: camera.y + (at.y + up.y - camera.y) * close,
+    zoom: camera.zoom + (zoom - camera.zoom) * close,
+  };
 }
 
 /** The camera after a wheel turn (`deltaY` as the browser gives it: positive zooms out). */

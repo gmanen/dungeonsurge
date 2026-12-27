@@ -86,6 +86,8 @@ export const checkMonsters: Checker = ({ c, err, ids, checkStatMap }) => {
       else if (s.job !== undefined) err(`${where}: uses job skill "${id}"`);
     }
     checkUses(err, where, m.skills, skills);
+    if (m.boss && !m.skills.includes(m.boss.entrance))
+      err(`${where}: comes in with "${m.boss.entrance}", which is not one of its skills`);
     checkVariants(err, where, m.figure);
   }
 
@@ -151,6 +153,9 @@ export const checkMonsters: Checker = ({ c, err, ids, checkStatMap }) => {
       if (eliteNames.has(m.elite.name)) err(`${where}: two elites are called "${m.elite.name}"`);
       eliteNames.add(m.elite.name);
       checkUses(err, `${where}: ${elite}`, m.elite.extraSkills, skills);
+      const known = [...(monsters.get(m.monster)?.skills ?? []), ...m.elite.extraSkills];
+      if (m.elite.boss && !known.includes(m.elite.boss.entrance))
+        err(`${where}: ${elite} comes in with "${m.elite.boss.entrance}", which it can't do`);
       if (m.elite.extraSkills.length === 0) err(`${where}: ${elite} needs an extra skill`);
       for (const id of m.elite.extraSkills) {
         const s = skills.get(id);

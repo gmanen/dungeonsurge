@@ -14,6 +14,8 @@ export const MeetingLineSchema = z.strictObject({
   text: z.string().min(1),
   /** A prop lying about (props.json) that whoever speaks has picked up: from now on it is gone. */
   takes: Id.optional(),
+  /** A prop of the room that the view goes to while this is said, instead of whoever says it. */
+  shows: Id.optional(),
   /** The line that follows, when it is not the next one. */
   to: Id.optional(),
   /**

@@ -163,7 +163,7 @@ def wound(s, right, colour, top=0.44, low=0.115, turns=8, off=0.007, seed=11, kn
         s.part.tube(spline(line, 5), 0.0036, cord, leg, sides=5)
 
 
-def stocking(s, right, colour, top=0.50, low=0.11, off=0.004, slip=(), seed=21):
+def stocking(s, right, colour, top=0.50, low=0.11, off=0.004, slip=(), seed=21, ribs=30):
     """Knitted, ribbed; `slip`: folds where it has slid down."""
     y = np.linspace(top, low, 24)
     aa, yy = np.meshgrid(angles(25), y)
@@ -171,7 +171,7 @@ def stocking(s, right, colour, top=0.50, low=0.11, off=0.004, slip=(), seed=21):
     q = boot_point(aa, yy, off + 0.011 * high)
     q[:, -1] = q[:, 0]
     p = s.patch(360, 480, colour)
-    relief.ribbed(p, 30, 1.6, 44)
+    relief.ribbed(p, ribs, 1.6 if ribs == 30 else 0.3, 44 if ribs == 30 else 0)
     u, v = p.grid()
     hi, lo = ridges(slip, (u - 0.5) * 360, top + (low - top) * v)
     p.shade(1 + 0.05 * np.clip(hi, 0, 1) - 0.36 * smooth(0.25, 0.75, lo))

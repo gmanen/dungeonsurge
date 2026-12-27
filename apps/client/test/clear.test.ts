@@ -85,6 +85,19 @@ describe("the party stays in sight behind the panels", () => {
     expect(worldToView(phone, me).x + by.x).toBeGreaterThan(40);
   });
 
+  it("on a phone held sideways an enemy waiting near the fight comes out from behind the buttons", () => {
+    const phone: IsoView = { x: 0, y: 0, zoom: 1.1, width: 915, height: 412 };
+    const on = (x: number, y: number): Point => viewToWorld(phone, { x, y });
+    const buttons: Box = { left: 601, right: 905, top: 239, bottom: 404 };
+    const [me, fought, waiting] = [on(480, 200), on(520, 200), on(630, 300)];
+    const none = { x: 0, y: 0 };
+    const by = giveWay(phone, me, [], [buttons], none, { at: fought, size: 1 }, [waiting]);
+    const { x, y } = worldToView(phone, waiting);
+    expect(x + by.x < buttons.left || y + by.y < buttons.top).toBe(true);
+    // Whoever plays stays clear of everything themselves.
+    expect(worldToView(phone, me).x + by.x).toBeGreaterThan(200);
+  });
+
   it("the view follows somebody who walks behind the skills without a jump", () => {
     let by = { x: 0, y: 0 };
     for (let y = 500; y < 740; y += 2) {

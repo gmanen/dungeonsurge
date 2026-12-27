@@ -1048,7 +1048,7 @@ function furnish(
       taken.add(home);
       const out: GroupMonster = { monster: m.monster, home: hexOfCell(home), down: false };
       if (wave !== undefined) out.wave = wave;
-      if (m.elite) out.elite = { name: m.elite.name, extraSkills: [...m.elite.extraSkills] };
+      if (m.elite) out.elite = { ...m.elite, extraSkills: [...m.elite.extraSkills] };
       return out;
     });
     groups.push({

@@ -38,6 +38,35 @@ describe("monsters and their skills", () => {
   });
 });
 
+describe("bosses", () => {
+  it("a boss comes in with something it does in the fight as well", () => {
+    expect(issuesFor((d) => (byId(d.monsters, "hask").boss.entrance = "pounce"))).toContainEqual(
+      expect.stringContaining('comes in with "pounce", which is not one of its skills'),
+    );
+  });
+
+  it("so does an elite who is one", () => {
+    const gatekeeper = (d: any) =>
+      byId(d.encounters, "crypt-gate").monsters.find((m: any) => m.elite);
+    expect(issuesFor((d) => (gatekeeper(d).elite.boss.entrance = "pounce"))).toContainEqual(
+      expect.stringContaining('"The Gatekeeper" comes in with "pounce"'),
+    );
+  });
+
+  it("every fight that wins a run is against a boss", () => {
+    const bosses = new Set(content.monsters.filter((m) => m.boss).map((m) => m.id));
+    for (const room of content.rooms.filter((r) => r.boss))
+      for (const id of room.encounters ?? []) {
+        const encounter = content.encounters.find((e) => e.id === id)!;
+        const all = [encounter.monsters, ...(encounter.waves ?? []).map((w) => w.monsters)].flat();
+        expect(
+          all.some((m) => bosses.has(m.monster) || m.elite?.boss),
+          id,
+        ).toBe(true);
+      }
+  });
+});
+
 describe("waves", () => {
   it("a monster of a later wave stands on free floor too", () => {
     const wave = (d: any) => d.encounters.find((e: any) => e.waves);

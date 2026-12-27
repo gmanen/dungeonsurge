@@ -180,9 +180,9 @@ class Suit:
         g = np.array([[on_torso((b + sway * d) * D, max(h, y - 0.034), off)[0] + np.array([0, min(0, h - y + 0.034), 0.34 * d]) for b, h, d in zip(*row)] for row in zip(aa, yy, drop)])
         self.part.sheet(g, 0.005, patch, self.low, away=g.mean(1) - [0, 0, 0.1], lining_patch=lining)
 
-    def orb_ring(self, angle, y, metal, hide):
+    def orb_ring(self, angle, y, metal, hide, off=0.060):
         """A tab of leather on the belt, a ring in it, and three claws under the ring that carry an orb."""
-        top, f = on_torso(angle * D, y, 0.060)
+        top, f = on_torso(angle * D, y, off)
         out = unit(f[2] * [1, 0, 1])
         side = np.cross([0, 1.0, 0], out)
         mid = top + out * 0.040 - np.array([0, 0.088, 0])

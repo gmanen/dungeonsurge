@@ -40,9 +40,9 @@ export interface HudPen {
    * Several plates at once (speech bubbles) that push each other apart: a
    * plate that would overlap one nearer its anchor moves up above it, so
    * all of them stay readable. Its tail still points at its own anchor.
-   * They also keep clear of what is `taken`, such as health bars and rising words.
+   * They also keep clear of what is `taken`, such as health bars and rising words, and below `top`.
    */
-  plates(items: readonly PlateItem[], taken?: readonly PlateRect[]): void;
+  plates(items: readonly PlateItem[], taken?: readonly PlateRect[], top?: number): void;
   bar(at: Point, width: number, height: number, share: number, color: number): void;
   dot(at: Point, radius: number, color: number, edge?: number): void;
   /** The dark plate of a small symbol: `pointed` downwards for what hurts, else round. */
@@ -200,7 +200,7 @@ export function createHud(): Hud {
       );
       return { x, bottom: at.y, w, h };
     },
-    plates(items, taken = []) {
+    plates(items, taken = [], top = 0) {
       const sized = items.map((item) => {
         font(item.ink);
         const pad = item.box.pad ?? 5;
@@ -216,7 +216,7 @@ export function createHud(): Hud {
       lifts = new Map();
       items.forEach((item, i) => {
         const r = moved[i] as PlateRect;
-        const goal = sized[i]!.bottom - Math.max(r.bottom, r.h + 2);
+        const goal = sized[i]!.bottom - Math.max(r.bottom, r.h + 2 + top);
         const was = before.get(item.key) ?? goal;
         // Out of the way at once, and back without hurry.
         const lifted = was + (goal - was) * (goal > was ? 0.2 : 0.06);

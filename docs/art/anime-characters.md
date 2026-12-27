@@ -734,8 +734,33 @@ The earlier look is still in the data: take `"who": "hale"` out of `hale` in `co
   further out and with the same weights: an apron then has the skirt's folds and never sinks into it.
 - **One sign, once, and large.** The sun is on the bib and nowhere else on the clothes; the shield has its own.
 - **Undyed is a colour too:** a grey brown linen keeps her apart from Maren's cream, and lets the straw yellow speak.
-- **A headscarf follows the head to the nape,** its folds run to the knot, and it stands off the hair at the sides.
-  The hair under it starts at its edge.
+- **A headscarf lies close, and is gathered in one place.** Its folds are valleys in the cloth that run out from the knot
+  over the back of the head and die away before the brow; the front stays smooth. The locks under it are held flat until
+  they come out at its edge (`held` in `elin.hair`), or they come through. Below the edge the hair may be full again.
+- **Head shapes differ in the jaw, the brow and the nose,** not only in width: `planes.sturdy` is broad at the jaw, with
+  a straight brow. A small old nick through one brow and brown eyes did the rest beside Maren.
+- **An apron is tied, so show where it pulls:** folds from the two buttons, short gathers over the band, straps that go
+  under the band, and a bow made of a flat ribbon that goes out and comes back (`elin.bow`), not of two rings.
+- **A tight belt spans the dips.** Take the distance of the cloth under it all round, and let the belt lie on the outer
+  hull. It has the skirt's weights, and what hangs on it has the weights of the one place where it hangs: so it stays stiff,
+  and goes along when she sits down.
+- **Things on the back lie close if the back is flat:** a bone named `flatback` in the outfit says how close.
+- **A wide skirt must survive one raised knee.** Between the knee and the floor its cloth is pulled apart: keep the folds
+  at the sides shallow, let the lining go with the bones of the cloth outside it (`sheet(..., as_one=True)`) and make the
+  cloth thin there (`thick` may differ from place to place). Otherwise the lining folds through itself and shows a dark slit.
+
+### What Isolde taught
+
+- **Long straight hair is one surface, not a bundle of locks** (`mane` in `isolde.py`): a dome of rows from the crown, which goes over into a free fall at the back of the head and never follows the skull in to the neck. It parts into seven strands of different width only near the ends. A darker, longer layer under it shows between them. Locks laid side by side made steps at the temples and a dent in the crown.
+- **All rows of the dome start in one point at the crown,** or a hole is left there that only the game's camera sees.
+- **A lock before the ear is four strands** of different width that end nearly level. One broad blade looked like a board.
+- **A coat is one cloth from the shoulders to the hem** (`coat_at`): the fitted half and the skirt are two formulas, mixed over nine centimetres at the waist. A seam between two parts there always showed.
+- **What hangs between two legs goes with the hips in its middle** (`sags`). Pulled from thigh to thigh it stands over the lap like a tent when she rests.
+- **Under an open coat the tunic may only bulge where the coat is open,** or it comes through the coat's folds at the sides.
+- **Things that hang outside a coat need something outside it to hang from:** a strap from the belt round each hip to the half belt behind carries the wand's sheath and the ring for the orb.
+- **Fur behind long hair is flat.** Thick fur pushed the hair out into a hump.
+- **In the picture tool a runner always moves to the right.** Look at a run from her right side (turn about 1.0): from the other one the wind blows her hair forward through her, which never happens in play.
+- **The chin line is finer on a narrow chin:** the second value of `planes.under_chin`.
 
 ### What Orwen taught
 
