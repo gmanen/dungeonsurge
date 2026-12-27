@@ -8,15 +8,18 @@ import math
 
 import numpy as np
 
+import hair as styles
 import legwear
 import planes
 import relief
 from body import CHIN, HEAD_Z, hand, on_torso, ring, sleeve, trunk
 from corvin import feathers, narrowed
 from drawn import pen, tone, under, wedge
-from hair import Hair, above, scalp
+from herohair import cord
+from locks import SHOWS, Locks
 from mesh import TAU, curve, smooth, spline, unit
-from outfits import D, Suit, boots, legs, sling, stitches, weave
+from outfits import D, Suit, sling, stitches, weave
+from planes import U
 from rhosyn import quiver
 
 FAWN, FAWN_DARK = "#96785b", "#6f5743"
@@ -242,62 +245,122 @@ def outfit():
 
 # --- hair ------------------------------------------------------------------------------------------------------------------------
 
+MID = np.array([0.0, CHIN + 0.128, 0.004])  # of the skull, seen from here every hair lies on a sphere
+PARTS = (0, 0.050, 0.118, 0.170, 0.245, 0.300, 0.372, 0.425, 0.500, 0.562, 0.622, 0.700, 0.752, 0.828, 0.880, 0.948, 1)  # one strand to the next, round the head
+
+
+def gathered(h, rim, tie, r, deep, rows, per):
+    """
+    Hair drawn up from the whole hairline to a cord, as one surface with a strand beside the other: from the side of the head it runs on the
+    shortest way round the skull to `tie`. `rim(a)`: where it starts, `r`: how wide it is in the cord, `deep`: how far it stands off the head.
+    """
+    cuts = np.array(PARTS)
+    c = np.concatenate([np.linspace(a, b, per, endpoint=False) for a, b in zip(cuts[:-1], cuts[1:])] + [[1.0]])
+    n = np.minimum(np.searchsorted(cuts, c, side="right") - 1, len(cuts) - 2)
+    x = (c - cuts[n]) / (cuts[n + 1] - cuts[n])
+    ridge = np.sin(np.pi * x) ** 0.55
+    a = -180 + 360 * c
+    # The head as distances from its middle, by the direction.
+    aa, hh = np.meshgrid(np.linspace(-180, 180, 181), np.linspace(0, 42, 90))
+    skull = (h.skin(aa, hh, 0.0)[0] - MID).reshape(-1, 3)
+    far = np.linalg.norm(skull, axis=1)
+    to = skull / far[:, None]
+
+    def out(d):
+        near = d @ to.T
+        i = np.argpartition(-near, 8, axis=1)[:, :8]
+        w = 1 / (1.0002 - np.take_along_axis(near, i, 1)) ** 2
+        return (far[i] * w).sum(1) / w.sum(1)
+
+    first = unit(h.skin(a, rim(np.abs(a)) - 0.5 * (1 - ridge), 0.0)[0] - MID)
+    last = unit(tie - MID)
+    turn = np.arccos(np.clip(first @ last, -1, 1))
+    u1, u2 = np.array([1.0, 0, 0]), unit(np.cross(last, [1.0, 0, 0]))
+    q = []
+    for k in np.linspace(0, 1, rows) ** 0.92:
+        d = unit((np.sin((1 - k) * turn)[:, None] * first + np.sin(k * turn)[:, None] * last) / np.sin(turn)[:, None])
+        off = deep * (0.10 + 0.90 * math.sin(min(1, k / 0.42) * math.pi / 2)) * U + 0.0062 * (ridge - 0.5) * float(smooth(0, 0.18, k) * smooth(1.06, 0.70, k))
+        p = MID + d * (out(d) + off)[:, None]
+        # Into the cord, each from its own side.
+        way = first - (first @ last)[:, None] * last
+        ring_ = unit((way @ u1)[:, None] * u1 + (way @ u2)[:, None] * u2)
+        hold = tie + ring_ * r * (1 + 0.10 * (ridge - 0.5))[:, None]
+        m = float(smooth(0.66, 1.0, k))
+        q.append(p * (1 - m) + hold * m)
+    q = np.array(q)
+    q[:, -1] = q[:, 0]
+    return q, cuts
+
 
 def hair():
-    """Drawn up to a high tie; the tail is short, thick and never lies flat. A few strands have escaped at the brow."""
-    h = Hair("hair:wren", 7, ring=0.185, cap=0.78).cap(0.005, line=hairline).drawn(184, 8, lift=26)
-    tie = np.array([0.0, CHIN + 0.218, -0.092])
-    how = dict(raw=True, root=0.6, belly=0.45, tip=0.45, thick=0.24, cup=0.28, fine=2.0, n=15, sides=8)
-    # From all round up to the tie.
-    for m in (-1, 1):
-        for i, (a, w) in enumerate(((30, 0.024), (50, 0.026), (70, 0.026), (92, 0.026), (114, 0.026), (136, 0.026), (158, 0.026))):
-            low = float(hairline(a))
-            to = scalp(m * 180, 0.205, 0.0)
-            h.blade([scalp(m * a, low + 0.002, 0.004), scalp(m * (a + (180 - a) * 0.24), low + (0.205 - low) * 0.42, 0.013), scalp(m * (a + (180 - a) * 0.60), low + (0.212 - low) * 0.80, 0.014), tie + [m * 0.008, -0.004, 0.010]], w, skin=(0, 2, 1, 3, 2, 3, 0)[i], **how)
-    for i, x in enumerate(np.linspace(-0.050, 0.050, 5)):
-        h.blade([above(x * 1.05, 0.066, 0.004), above(x * 1.05, 0.030, 0.013), above(x * 0.9, -0.020, 0.014), tie + [x * 0.12, 0.002, 0.012]], 0.021, skin=(1, 0, 2, 0, 1)[i], **how)
-    # Narrower ones over the joins; what is drawn to the tie keeps its ends there.
-    for i, (a, top) in enumerate(((40, 0.17), (-58, 0.18), (81, 0.165), (-104, 0.175), (126, 0.17), (-148, 0.18))):
-        m, a = (1 if a > 0 else -1), abs(a)
-        low = float(hairline(a))
-        h.blade([scalp(m * a, low + 0.012, 0.012), scalp(m * (a + (180 - a) * 0.24), low + (0.205 - low) * 0.45, 0.021), scalp(m * (a + (180 - a) * 0.60), low + (0.212 - low) * 0.82, 0.021), tie + [m * 0.010, 0.000, 0.012]], 0.0100, skin=(3, 0, 1)[i % 3], **{**how, "sides": 6, "thick": 0.4})
-    h.made.clear()
-    # The tail: up, back and down, every lock ending elsewhere.
-    spine = spline([tie, tie + [0, 0.036, -0.040], tie + [0.006, 0.020, -0.092], tie + [0.012, -0.050, -0.118], tie + [0.014, -0.130, -0.112]], 5)
-    w = h.chain("tail", spine, stiff=2.2, gravity=0.45, drag=0.38, radius=0.03)
-    whole, h.round = h.round, 0.25
-    fine = spline(spine, 24)
-    rng = np.random.default_rng(12)
-    for k in range(13):
-        b = k * TAU / 12
-        ring_ = np.array([math.cos(b), 0.6 * math.sin(b), 0.8 * math.sin(b)]) if k < 12 else np.zeros(3)
-        long = (1.0, 0.80, 0.92, 0.70)[k % 4]
-        t = np.linspace(0, long, 16)
-        way = np.stack([np.interp(t, np.linspace(0, 1, 24), fine[:, j]) for j in range(3)], 1)
-        out = 0.007 + 0.045 * np.sin(np.clip(t * 1.5, 0, 1) * math.pi * 0.62)
-        kick = np.array([rng.uniform(-0.034, 0.034), rng.uniform(-0.004, 0.030), rng.uniform(-0.040, 0.004)])
-        way = way + ring_ * out[:, None] + kick * (np.linspace(0, 1, 16) ** 2.4)[:, None]
-        h.blade(way, 0.026, raw=True, up=ring_ if k < 12 else [0, 1, 0], weights=w, root=0.35, belly=0.45, tip=0.0, thick=0.42, cup=0.22, skin=(0, 2, 1, 3)[k % 4], fine=1.5, n=18, sides=8, straight=(0.42, 1.0))
-    h.round = whole
-    cord = h.part.atlas.patch(60, 60).fill((1, 200))
-    a = np.linspace(0, TAU, 13)[:-1]
-    for k in (0, 1):
-        c = tie + np.array([0, 0.004, -0.006]) + np.array([0, 0.009, -0.008]) * k
-        h.part.tube(c + np.cos(a)[:, None] * np.array([1.0, 0, 0]) * 0.021 + np.sin(a)[:, None] * np.array([0, 0.72, 0.69]) * 0.021, 0.0058, cord, "head", loop=True, up=(0, 0.69, -0.72), sides=6)
-    # The brow: parted at her left, two long strands at the temples and some short ones that will not stay up.
-    how = dict(root=0.5, belly=0.42, thick=0.30, cup=0.28, fine=1.5, n=20, sides=8)
-    for m, end in ((-1, 0.018), (1, 0.040)):
-        h.blade([(m * 30, 0.206, 0.006), (m * 52, 0.176, 0.021), (m * 61, 0.118, 0.018), (m * 60, 0.062, 0.015), (m * 54, end, 0.022)], 0.0150, skin=1 if m > 0 else 0, **how)
-        h.blade([(m * 42, 0.200, 0.006), (m * 63, 0.160, 0.016), (m * 71, 0.104, 0.014), (m * 73, end + 0.040, 0.020)], 0.0095, skin=2, **how)
-    for a0, a1, end, off, wd, skin in ((14, -34, 0.112, 0.028, 0.0200, 0), (10, -18, 0.134, 0.031, 0.0165, 2), (14, 2, 0.150, 0.030, 0.0110, 1), (20, 38, 0.116, 0.027, 0.0190, 1), (18, 25, 0.140, 0.030, 0.0125, 0)):
-        h.blade([(a0, 0.212, 0.006), (a0 + (a1 - a0) * 0.40, 0.206, 0.027), (a1, 0.170, 0.030), (a1 * 1.18, end, off)], wd, skin=skin, **how)
-    # Narrow ones in the fringe.
-    for a0, a1, end, wd in ((12, -26, 0.128, 0.0085), (16, -8, 0.146, 0.0080), (19, 31, 0.130, 0.0085)):
-        h.blade([(a0, 0.212, 0.012), (a0 + (a1 - a0) * 0.40, 0.206, 0.034), (a1, 0.170, 0.036), (a1 * 1.25, end, 0.031)], wd, skin=3, **{**how, "sides": 6, "thick": 0.36})
-    h.points(most=0.030).loose([
-        ([(-30, 0.196, 0.034), (-50, 0.150, 0.036), (-60, 0.098, 0.032), (-62, 0.050, 0.034)], 0.8),
-        ([(34, 0.196, 0.034), (56, 0.150, 0.034), (68, 0.092, 0.034), (70, 0.036, 0.036)], 0.8),
-        ([(150, 0.054, 0.010), (146, 0.026, 0.020), (138, 0.000, 0.032)], 0.8),
-        ([(-156, 0.052, 0.010), (-152, 0.022, 0.020), (-158, -0.004, 0.030)], 0.8),
-    ], past="young")
+    """
+    Drawn up all round to a cord high at the back, in a hurry: the tail stands up like the one of the bird she is called after, falls over and
+    ends in points that turn out. What was too short for the cord has come down again: a ragged fringe, a long strand before each ear.
+    """
+    h = Locks("hair:wren", planes.pert(), 13, base=198)
+    close = 2 if styles.CLOSE else 1
+    tie = h.skin(180, 36.0, 5.6)[0]
+    rim = curve([0, 40, 58, 72, 84, 96, 108, 122, 140, 160, 180], [31.6, 31.0, 28.6, 24.6, 21.8, 20.4, 16.5, 10.0, 6.4, 5.2, 5.0])
+    q, cuts = gathered(h, rim, tie, 0.0165, 3.5, 13 * close, (6, 9)[close - 1])
+    rng = np.random.default_rng(3)
+    ways = [([(2 * c, 0.03), (2 * c, 0.45), (2 * c, 0.97)], 4.5, 0.58) for c in cuts[1:-1] if abs(c - 0.5) > 0.01]
+    for a, b in zip(cuts[:-1], cuts[1:]):
+        for w in (0.36, 0.68)[: 1 + (b - a > 0.065)]:
+            x = 2 * (a + (b - a) * (w + rng.uniform(-0.08, 0.08)))
+            low = rng.random() < 0.5
+            ways.append(([(x, 0.02 if low else rng.uniform(0.50, 0.62)), (x, 0.20 if low else 0.78), (x, rng.uniform(0.34, 0.46) if low else 0.98)], 2.8, 0.76))
+    lights = [z for a, b in ((0.24, 0.62), (0.70, 0.98), (1.04, 1.36), (1.44, 1.80)) for z in h.torn(0.42 + rng.uniform(-0.015, 0.015), 0.060, a, b, 4)]
+    first = len(h.part.chunks)
+    h.part.grid(q, h.picture(1100, 380, lines=ways, lights=lights), "head", (0, 0, SHOWS, 1), away=MID)
+    h._light(h.part.chunks[first])
+    # The scalp just inside its edge, or one would look under it.
+    aa, k = np.meshgrid(np.linspace(-180, 180, 61), np.linspace(0, 1, 4))
+    h.part.grid(h.skin(aa, (rim(np.abs(aa)) - 0.4) * (1 - k) + (rim(np.abs(aa)) + 5) * k, 0.25 + 1.2 * k)[0], h.picture(60, 60, base=170), "head", away=MID)
+    h._light(h.part.chunks[-1])
+
+    # The tail: up and back, then over; short, thick, and no two points of it end together.
+    spine = spline(np.array([tie, tie + [0, 0.036, -0.026], tie + [0.002, 0.056, -0.068], tie + [0.006, 0.026, -0.116], tie + [0.010, -0.050, -0.142], tie + [0.012, -0.136, -0.146]]), 7)
+    w = h.chain("tail", spine, stiff=3.0, gravity=0.35, drag=0.40, radius=0.03)
+    n = 26
+    fine = spline(spine, n)
+    for b, off, long, wd, kick, lines, light in (
+        (0.0, 0.0, 0.98, 0.030, 0.000, 2, None),
+        (3.14, 0.8, 0.88, 0.026, 0.014, 2, (0.24, 0.05)),
+        (2.1, 0.95, 0.96, 0.027, 0.052, 2, (0.30, 0.05)),
+        (4.2, 0.95, 0.90, 0.027, 0.056, 2, (0.27, 0.05)),
+        (1.1, 0.95, 0.80, 0.024, 0.060, 2, (0.30, 0.05)),
+        (5.2, 0.95, 0.84, 0.024, 0.054, 1, (0.28, 0.05)),
+        (0.1, 0.9, 0.74, 0.024, 0.026, 2, (0.22, 0.05)),
+        (2.7, 1.25, 0.68, 0.013, 0.036, 1, None),
+        (4.8, 1.30, 0.66, 0.012, 0.048, 1, None),
+    ):
+        t = np.linspace(0, long, n)
+        way = np.stack([np.interp(t, np.linspace(0, 1, n), fine[:, j]) for j in range(3)], 1)
+        back = unit(np.cross(unit(np.gradient(way, axis=0)), [1.0, 0, 0]))
+        to = np.array([1.0, 0, 0]) * math.sin(b) - back * math.cos(b)
+        swell = 0.0275 * off * np.interp(t, [0, 0.10, 0.40, 1], [0.35, 0.90, 1.35, 1.0]) + kick * smooth(0.55, 1.0, t / long) ** 1.6
+        way = way + to * swell[:, None]
+        h.skins = [h.painted(3.0, lines, light, 0.7)]
+        h.blade(way, wd * 1.14, raw=True, up=spline(to if off else -back, n), weights=w, root=0.45, belly=0.42, tip=0.0, thick=0.55, cup=0.22, fine=1.5, n=n, straight=(0, 1), sides=9)
+    cord(h, tie + unit([0, 0.7, -0.7]) * 0.002, unit(np.array([0, 0.66, -0.75])), 0.0195)
+
+    # The fringe: chopped short, brushed to her right, one tuft going the other way.
+    root = dict(front=True, whorl=False, root=0.55, belly=0.40, tip=0.95)
+    for path, wide, lines, light in [
+        ([(3.0, 39.8, 1.2), (3.0, 38.0, 3.3), (-5.0, 35.4, 4.2), (-11.6, 30.4, 4.7), (-15.2, 25.0, 4.4), (-17.0, 19.0, 3.8)], 2.7, 2, None),
+        ([(4.0, 39.8, 1.2), (4.0, 38.0, 3.3), (9.6, 35.0, 4.0), (13.8, 30.4, 4.6), (16.2, 25.4, 4.3), (17.2, 20.6, 3.6)], 2.4, 1, None),
+        ([(4.4, 39.8, 1.2), (4.4, 38.0, 3.3), (-0.6, 35.2, 4.5), (-6.4, 30.6, 4.9), (-10.6, 26.2, 4.5), (-13.4, 22.2, 3.7)], 2.7, 2, (0.44, 0.05)),
+        ([(4.8, 39.8, 1.2), (4.8, 38.0, 3.3), (2.6, 34.8, 4.5), (-1.4, 30.6, 4.9), (-4.8, 26.8, 4.4), (-7.6, 23.6, 3.6)], 2.6, 1, (0.46, 0.05)),
+        ([(5.2, 39.8, 1.2), (5.2, 38.0, 3.3), (5.0, 34.6, 4.4), (3.0, 30.8, 4.7), (0.4, 27.4, 4.2), (-1.6, 25.0, 3.4)], 2.1, 1, None),
+        ([(5.4, 39.8, 1.2), (5.4, 38.0, 3.3), (7.8, 34.4, 4.5), (9.8, 30.2, 4.8), (10.6, 26.4, 4.3), (9.8, 23.2, 3.5)], 2.2, 2, (0.46, 0.05)),
+    ]:
+        h.lock(path, wide, h.painted(wide, lines, light, 0.8), **root)
+    # Before the ears; on her left it is longer and bends out at its end.
+    loose = dict(whorl=False, root=0.55, belly=0.42, rows=18)
+    h.lock([(-44, 35.5, 2.0), (-54, 30.0, 4.0), (-61, 23.0, 3.8), (-63.5, 14.0, 2.9), (-60, 6.0, 2.4), (-54, 0.8, 2.6)], 2.3, h.painted(2.3, 2, (0.34, 0.045), 0.7), **loose)
+    h.lock([(46, 35.5, 2.0), (56, 29.6, 4.0), (63, 22.0, 3.8), (66, 12.0, 3.0), (63, 3.0, 3.0), (64, -3.4, 5.0)], 2.3, h.painted(2.3, 2, (0.33, 0.045), 0.7), **loose)
+    h.lock([(58, 32.0, 2.4), (67, 26.0, 4.2), (72, 19.0, 4.2), (72, 13.0, 4.0)], 1.0, h.painted(1.2, 1, None, 0.6), **loose)
+    # At the nape a few that were too short.
+    for a, y, wide in ((-158, 0.6, 1.1), (146, -0.4, 1.2), (170, 1.4, 0.9)):
+        h.lock([(a * 0.98, 7.6, 0.6), (a, 5.0, 1.8), (a * 1.01, y, 2.8)], wide, h.painted(1.2, 0, None, 0.6), whorl=False, root=0.6, rows=9)
     return h
