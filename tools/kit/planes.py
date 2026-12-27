@@ -338,6 +338,17 @@ def gaunt():
     return Planes(out, front, BACK, mouth=7.6, nose=13.6, round=1.88, rise=0.8, cheek=(5.0, 11.0), nosed=nose, free=True)
 
 
+@lru_cache
+def staunch():
+    """A man of forty who stood in the front rank and then took vows: a broad level forehead, straight sides that go down to a clear corner
+    of the jaw, a chin that is blunt but no wider than half his mouth; a broad straight nose, broken once and set well."""
+    out = [(0, 1.5), (0.45, 2.7), (0.9, 3.4), (1.7, 4.4), (2.6, 5.4), (3.8, 6.8), (5.5, 8.6), (7.2, 10.1), (8.8, 11.2), (11, 12.3), (14, 13.2), (18, 13.7), (24, 14.2), (29, 14.4), (33, 13.6), (36.5, 11.5), (39.6, 7.9), (41.3, 4.3), (42, 0.6)]
+    front = [(0, 10.4), (0.4, 11.8), (1.0, 12.6), (2.0, 13.1), (3.6, 13.1), (6, 13.8), (9, 14.5), (12, 14.5), (15, 13.9), (18, 13.4), (20.5, 14.2), (24, 14.7), (28, 14.5), (32, 13.4), (36, 11.2), (39.6, 7.0), (41.3, 3.5), (42, 0.5)]
+    back = [(0, -2.0), (1.2, -1.0), (3, 1.5), (6, 6.2), (9, 10.2), (12, 12.8), (15, 13.9), (20, 14.9), (26, 15.2), (32, 14.2), (36.5, 11.5), (39.6, 7.8), (41.3, 4.2), (42, 0.6)]
+    nose = [(10.7, 0), (11.5, 0.7), (12.2, 2.0), (12.9, 2.95), (13.7, 3.05), (14.8, 2.55), (16.2, 2.15), (17.4, 1.85), (19.0, 0.8), (21.2, 0)]
+    return Planes(out, front, back, mouth=7.6, nose=13.4, round=1.96, rise=1.0, cheek=(5.0, 11.2), nosed=nose, breadth=1.42, free=True)
+
+
 def under_chin(head, fine=0.0015, ends=(90, 48), lean=0.0, high=0.0150):
     """
     Paints the underside of a chin, for `head_part`: in the shade like the neck behind it, with a line where it begins. In soft light

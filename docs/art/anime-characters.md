@@ -1231,6 +1231,15 @@ What Veska, short hair and scales, taught:
 - **Large plates need three kinds of break:** laps that slide over each other, a border in a second metal, and one trace of its owner on one side only (a riveted repair, a sign laid in gold). Put the sign where no strap crosses it. Gold work thinner than half a centimetre falls apart into pixels.
 - Every strap ends in a rivet or a buckle on the plate it holds, also behind and in the bend of the arm.
 
+### What Brother Tomas, cropped hair and a full beard, taught
+
+- **Three beards must be three outlines:** Dorn's is broad and square down to the collar, Rurik's short and gathered to one end, Tomas's follows the jaw closely and ends in one calm curve. Decide the outline before the locks.
+- A moustache may run into the beard if the mouth has room under it: the halves pass well outside its corners, and the lower lip stays free. Let the halves meet under the nose, or they begin like two cut ends.
+- **Cropped hair is cropped behind too:** lift the edge at the neck (the last numbers of `rim`, the `hairline`, `nape`) together, or it hangs like a bob. The upper layer ends at the top of the ear.
+- Hair brushed up from the brow starts close to the skin and stands off only at its tips. Too much room at its root rolls it into a quiff. No single pale lock in the middle: it looks like a tooth.
+- A bracer round a bare wrist stands open like a bucket. Something soft has to fill it: here quilted linen that turns out at the hand.
+- Dents are soft (`relief.dents` at 0.7 to 0.8). Deeper ones look like holes.
+
 ## The people in the street
 
 Six heads (`tools/kit/crowd.py`): `elder`, `granny`, `heavy`, `matron`, `lad`, `lass`. The name goes where a face is named, and brings the head, the ears and the hair with it.

@@ -11,13 +11,13 @@ import numpy as np
 
 import hale
 import legwear
+import planes
 import relief
-from body import CHIN, HEAD_Z, head_point, on_torso, trunk
+from beards import Beard
+from body import CHIN, on_torso, sleeve, trunk
 from brakk import roll
-from shaggy import beard
 from drawn import tone, under, wedge
-from hair import Hair
-from heads import head
+from herohair import Wig
 from ilse import shirt
 from mesh import curve, smooth, spline, unit
 from odo import BELT, rope, skirt_at
@@ -43,30 +43,22 @@ def _wide(y):
     return (np.array([1.12, 1, 1.14]) + chest * np.array([1, 0, 0.3])) * (1 - k) + np.array([1.02, 1, 1.02]) * k
 
 
+hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.182, 0.185, 0.184, 0.166, 0.142, 0.116, 0.110, 0.078, 0.056, 0.050])
+EAR = np.array([0.0815, CHIN + 0.0890, -0.0100])
+JAW = planes.under_chin(planes.staunch, 0.0010)
+ROWS = [0, 0.0007, 0.0018, 0.0034, 0.0056, 0.0084, 0.0116, 0.0145]  # of the chin
+surface, _build, bare = planes.wearer(planes.staunch, _wide, LEG, UP, hairline, breast=1.27)
+
+
 def build(p, worn=False):
-    p = np.asarray(p, float) * 1.0
+    """The neck of a man who carried a shield for twenty years."""
+    q = _build(p, worn)
     if not worn:
-        p = head(p, "broad")
-    y = p[..., 1].copy()
-    p *= _wide(y)
-    if not worn:
-        p[..., 0] *= 1 + 0.18 * smooth(1.36, 1.40, y) * smooth(1.462, 1.448, y)
-    p[..., 1] = np.where(y < 0.95, y * LEG, y + UP)
-    return p
-
-
-hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.184, 0.187, 0.186, 0.170, 0.142, 0.114, 0.110, 0.07, 0.035, 0.026])
-
-
-def bare(entry):
-    """Leaves out the skin that hair and clothes always cover."""
-    p, *_, faces, _ = entry.mesh
-    h = p[:, 1] - CHIN
-    a = np.abs(np.degrees(np.arctan2(p[:, 0], p[:, 2] - HEAD_Z)))
-    hidden = (h > hairline(a) + 0.020) | (p[:, 1] < 1.36)
-    mesh = list(entry.mesh)
-    mesh[-2] = faces[~hidden[faces].all(1)]
-    entry.mesh = tuple(mesh)
+        y = q[..., 1] - UP
+        k = smooth(1.33, 1.38, y) * smooth(1.470, 1.445, y)
+        q[..., 0] *= 1 + 0.16 * k
+        q[..., 2] = -0.018 + (q[..., 2] + 0.018) * (1 + 0.08 * k)
+    return q
 
 
 # --- the habit ------------------------------------------------------------------------------------------------------------
@@ -202,14 +194,31 @@ def shoulder(s):
     """Two plates that slide over each other, on the right shoulder only, buckled to the strap that carries his shield."""
     m = s.part.mark()
     p = hale.bevel(s.patch(600, 240, hale.STEEL))
-    hale.plate(s, p, 0.116, 66, 112, 64, flare=0.13, seed=3.0, follow=55)
+    relief.dents(p, [(0.22, 0.52, 0.055), (0.63, 0.44, 0.04), (0.80, 0.62, 0.05)], 0.7)
+    p.rect(0, 0.80, 1, 0.90, SHELL_DARK).rect(0, 0.80, 1, 0.875, SHELL)
+    hale.plate(s, p, 0.116, 66, 112, 64, flare=0.13, seed=3.0, follow=55, edge=SHELL_DARK)
     p = hale.bevel(s.patch(860, 540, hale.STEEL))
     for k in (0.20, 0.76):
         hale.streak(p, k, 0.14, 0.88, 0.042)
-    hale.nicks(p, [(0.40, 0.94, 0.02, -0.07), (0.66, 0.95, 0.03, -0.05)])
-    points, centre = hale.plate(s, p, 0.136, -24, 70, 68, point=11, seed=5.0, off=(0.0, -0.014, 0.0))
+    # A border of brass, the marks of twenty years, and the one blow that nearly went through.
+    p.rect(0, 0.885, 1, 0.945, SHELL_DARK).rect(0, 0.885, 1, 0.932, SHELL)
+    relief.dents(p, [(0.33, 0.42, 0.050), (0.58, 0.60, 0.060), (0.86, 0.46, 0.045), (0.12, 0.66, 0.045), (0.47, 0.24, 0.035)], 0.8)
+    relief.engraved(p, [[(0.42, 0.50), (0.50, 0.62), (0.60, 0.80)]], 9 / p.w, 2.2, 0.45)
+    p.line([(0.432, 0.495), (0.512, 0.612), (0.612, 0.79)], 4 / p.w, hale.STEEL_WORN)
+    hale.nicks(p, [(0.24, 0.94, 0.02, -0.07), (0.76, 0.95, 0.03, -0.05)])
+    points, centre = hale.plate(s, p, 0.136, -24, 70, 68, point=11, seed=5.0, off=(0.0, -0.014, 0.0), edge=SHELL_DARK)
     hale.rivets(s, points, centre, ((2, 2), (2, 22), (8, 2), (8, 22)))
     hale.only(s, m, right=True)
+
+
+def cuffs(s):
+    """Quilted linen under the steel, turned out at the wrist, so that no bracer stands open round a bare arm."""
+    m = s.part.mark()
+    p = s.patch(420, 90, "#a5997f")
+    weave(p, 41, 0.03)
+    relief.engraved(p, [[(u, 0.10), (u, 0.90)] for u in np.linspace(0.04, 0.96, 12)], 5 / p.w, 1.6, 0.66)
+    sleeve(s.part, np.array([0.570, 0.592, 0.606, 0.618, 0.627, 0.630]), np.array([0.010, 0.0125, 0.0135, 0.0115, 0.0070, 0.0010]), p, cap=False)
+    s.part.mirror(m)
 
 
 def loop(s, low=0.0):
@@ -242,6 +251,7 @@ def outfit():
     guige(s, "#573d2c", STRAP, s.plain(hale.STEEL_WORN, "metal"), THREAD, buckle=0.30)
     shoulder(s)
     hale.forearms(s)
+    cuffs(s)
     rope(s)
     loop(s)
     s.bones["belt"] = ("hips", (0.222, 0.935, 0.020))  # where the mace hangs, clear of the habit
@@ -252,49 +262,62 @@ def outfit():
 
 
 def hair():
-    """Cropped to a finger's breadth, brushed up from the brow; a full beard under it, trimmed round."""
-    h = Hair("hair:tomas", 9, round=0.70, ring=0.196, cap=0.78).cap(0.007, line=hairline).drawn(186, 6, lift=22).roots(hairline, 172)
-    how = dict(root=0.40, belly=0.40, thick=0.28, cup=0.26, fine=1.4, n=12, sides=7)
-    r = h.rng
-    # Nape, back and sides: short, all of it down and forward, close to the skull.
-    for i, a in enumerate(np.linspace(108, 252, 11)):
-        h.blade([(a, 0.118, 0.006), (a + 1, 0.092, 0.010), (a + 3, 0.066, 0.009), (a + 5, 0.036 + 0.010 * (i % 2), 0.009)], 0.021, skin=3 if i % 3 else 2, **how)
-    for i, a in enumerate(np.linspace(94, 266, 11)):
-        k = 1 if a < 180 else -1
-        h.blade([(a, 0.176, 0.006), (a - 2 * k, 0.146, 0.013), (a - 5 * k, 0.114, 0.013), (a - 9 * k, 0.080 + 0.012 * (i % 2), 0.012)], 0.025, skin=(0, 3, 1, 2)[i % 4], **how)
-    for i, a in enumerate(np.linspace(76, 284, 11)):
-        k = 1 if a < 180 else -1
-        h.blade([(a + 4 * k, 0.224, 0.006), (a + 2 * k, 0.204, 0.016), (a - 2 * k, 0.172, 0.018), (a - 6 * k, 0.138 + 0.010 * (i % 2), 0.017)], 0.029, skin=(2, 0, 3, 1)[i % 4], **how)
+    """Cropped to a finger's breadth and brushed up from the brow; the beard under it is trimmed round."""
+    h = Wig("tomas", 9, [32.2, 31.6, 28.6, 21.5, 17.4, 12.6, 9.8, 9.0], base=196, ground=170, head=planes.staunch())
+    h.nape(((174, 8.8, 2.5), (158, 9.4, 2.5), (141, 10.4, 2.5), (124, 12.8, 2.3), (109, 19.0, 2.2)), before=11.0)
+    h.fringe(182, ((1.0, 30.6, 2.6), (-3.8, 31.4, 2.5), (5.8, 31.6, 2.5), (-8.2, 31.8, 2.4), (10.0, 31.6, 2.4), (-12.0, 29.6, 2.3), (13.2, 29.2, 2.3), (-14.8, 25.4, 2.0), (15.4, 25.0, 2.0)))
+    # Behind, two layers: a short one on the neck, over it a longer one whose ends stand off, none as long as the next.
+    h.base = 188
+    for a, end, w in ((180, 13.2, 3.0), (158, 11.4, 2.9), (-159, 14.0, 2.9), (138, 14.6, 2.8), (-139, 12.4, 2.8), (119, 17.6, 2.4), (-120, 16.4, 2.4)):
+        h.put([(a, 27, 0.0), (a, 20, 0.7), (a, end + 4, 1.1), (a * 0.98, end, 2.2)], w, 1, None, belly=0.55, whorl=False, root=0.8, tip=1.2)
+    for a, end, w, off, light, base in ((-176, 20.6, 3.3, 3.4, 1, 206), (158, 24.6, 3.2, 3.8, 0, 196), (-154, 24.8, 3.2, 3.7, 0, 199), (134, 20.4, 3.1, 3.4, 1, 208), (-131, 21.8, 3.1, 3.6, 0, 203), (117, 24.6, 2.8, 3.4, 0, 197), (-114, 23.8, 2.8, 3.2, 1, 207)):
+        h.base = base
+        h.put([(a, 38, 0.8), (a, 33, 1.5), (a, (33 + end) / 2, 1.8), (a * 0.99, end + 3.0, 1.9), (a * 0.96, end, off)], w, 1, (0.48, 0.09) if light else None, belly=0.46, tip=1.3)
+    # Before the ear it runs down into the beard.
+    h.base = 188
     for m in (-1, 1):
-        # Before the ears it runs down into the beard.
-        h.blade([(m * 60, 0.172, 0.004), (m * 70, 0.140, 0.009), (m * 75, 0.100, 0.009), (m * 74, 0.056, 0.008)], 0.0185, skin=3, **how)
-        h.blade([(m * 50, 0.196, 0.004), (m * 62, 0.204, 0.013), (m * 78, 0.192, 0.017), (m * 94, 0.166, 0.016)], 0.026, skin=1, **how)
-        h.blade([(m * 58, 0.180, 0.004), (m * 70, 0.178, 0.012), (m * 84, 0.160, 0.014), (m * 97, 0.132, 0.013)], 0.021, skin=0, **how)
-    # The top, from the crown forward in rows like tiles. Every lock stands up a little at its end; no two rows alike.
-    whole, h.round = h.round, 0.72
-    top = lambda x, z, up: CHIN + 0.2365 - 4.4 * x * x - (6.2 if z > 0 else 4.6) * z * z + up
-    for r_, (z, n, w) in enumerate(((-0.066, 4, 0.026), (-0.034, 5, 0.025), (0.000, 5, 0.024), (0.030, 5, 0.022))):
-        for k, x in enumerate(np.linspace(-0.050, 0.050, n) + 0.006 * (-1) ** r_):
-            x += r.uniform(-0.003, 0.003)
-            lift, long = r.uniform(0.012, 0.019), r.uniform(0.9, 1.15)
-            z1, z2 = z + 0.020 * long, z + 0.044 * long
-            side = x * 1.10 + 0.005
-            h.blade([[x, top(x, z - 0.022, 0.001), z - 0.022], [x, top(x, z, 0.012), z], [x * 1.04 + 0.002, top(x, z1, 0.014), z1], [side, top(x, z2, lift), z2]], w, raw=True, up=[x * 6, 1.0, 0.1], skin=(k * 2 + r_) % 4, **how)
-    # Over the brow: brushed up and to his left, of different length, their roots behind the line.
-    for a, back, tall, w, lean, skin in ((-50, 0.014, 0.020, 0.0165, -6, 1), (-36, 0.009, 0.029, 0.0190, -5, 0), (-21, 0.013, 0.036, 0.0200, 4, 2), (-7, 0.006, 0.033, 0.0175, 6, 1), (8, 0.012, 0.040, 0.0210, 8, 0), (23, 0.007, 0.032, 0.0180, 8, 3), (37, 0.013, 0.027, 0.0185, 8, 1), (51, 0.009, 0.019, 0.0160, 6, 0)):
-        low = float(hairline(abs(a))) + back
-        h.blade([(a, low, 0.003), (a + lean * 0.3, low + 0.014, 0.014), (a + lean * 0.7, min(low + 0.030, 0.232), 0.020), (a + lean, min(low + 0.040, 0.2362), 0.010 + tall * 0.5)], w, skin=skin, **{**how, "root": 0.14, "n": 14})
-    h.round = whole
-    h.wisps([(-30, -0.012), (4, -0.010), (44, -0.012)], hairline, lean=5)
-    beard(h, 0.50)
-    # In the beard too: thin ones between the broad, and no straight edge under them.
-    for b, y0, down, skin in ((-60, 0.046, 0.008, 1), (58, 0.044, 0.012, 0), (-42, 0.040, 0.018, 3), (40, 0.040, 0.014, 2), (-24, 0.030, 0.034, 0), (23, 0.030, 0.029, 3), (-8, 0.018, 0.043, 1), (9, 0.018, 0.038, 0)):
-        s_, c_ = math.sin(b * D), math.cos(b * D)
-        h.blade([head_point(b * D, y0, 0.010), head_point(b * D, y0 * 0.45, 0.019), [0.062 * s_, CHIN - down * 0.45, 0.014 + 0.076 * c_], [0.048 * s_, CHIN - down, 0.008 + 0.068 * c_]], 0.0085, raw=True, n=13, root=0.4, belly=0.42, thick=0.42, cup=0.1, sides=6, straight=(0.05, 0.6), fine=1.6, skin=skin)
-    h.points().loose([
-        ([(-30, 0.206, 0.020), (-26, 0.226, 0.030), (-20, 0.234, 0.044)], 0.8),
-        ([(20, 0.208, 0.020), (26, 0.228, 0.032), (36, 0.232, 0.046)], 0.8),
-        ([(122, 0.150, 0.020), (117, 0.116, 0.026), (113, 0.084, 0.030)], 0.8),
-        ([(238, 0.150, 0.020), (243, 0.116, 0.026), (248, 0.084, 0.030)], 0.8),
-    ])
+        h.put([(68, 29, 1.2), (76, 24, 1.9), (81, 17, 1.9), (81, 9.5, 1.5)], 2.8, 1, None, 0.5, m, whorl=False, root=0.9, belly=0.5)
+        for a, y, end, w, o, light, base in ((62, 26.2, 20.0, 2.5, 1.0, 0, 192), (62, 30.0, 22.6, 2.9, 1.4, 1, 208), (58, 33.6, 26.0, 3.0, 1.8, 0, 198)):
+            h.base = base
+            h.put([(a, y, 0.8), (a + 13, y + 0.4, o + 0.6), (a + 32, (y + end) / 2, o + 1.0), (a + 47 + 3 * m, end, o + 2.6)], w, 2, (0.42, 0.05) if light else None, 0.7, m, whorl=False, root=0.5, belly=0.42, tip=1.2)
+    h.base = 200
+    h.cap(9.8, 0.9)
+    # The top: short locks in two rows, brushed up from the brow and back, their ends free.
+    for x, dx, w, rise, long, light, base in (
+        (0.66, 0.10, 0.040, 2.2, 96, None, 196),
+        (-0.68, -0.06, 0.040, 2.2, 90, (0.40, 0.07), 207),
+        (0.24, 0.12, 0.044, 2.4, 108, (0.38, 0.07), 208),
+        (-0.24, 0.04, 0.044, 2.4, 100, None, 197),
+    ):
+        h.base = base
+        h.swept([(x, 50 + 8 * abs(x), 0.6), (x + 0.3 * dx, 62, rise), (x + 0.6 * dx, 0.5 * long + 32, rise * 0.95), (x + dx, long + 14, rise * 1.7)], w, light, 2, n=18, root=0.50, belly=0.42, tip=0.06, thick=0.36)
+    for x, dx, w, tall, long, light, base in (
+        (0.78, 0.08, 0.032, 2.4, 57, None, 194),
+        (-0.80, -0.04, 0.032, 2.2, 55, None, 193),
+        (0.52, 0.12, 0.036, 3.6, 62, (0.46, 0.08), 206),
+        (-0.58, -0.02, 0.034, 3.0, 57, None, 199),
+        (0.26, 0.16, 0.036, 4.6, 66, None, 199),
+        (-0.34, 0.06, 0.037, 4.0, 60, (0.46, 0.08), 205),
+        (0.08, 0.15, 0.031, 5.0, 60, None, 202),
+        (-0.12, 0.10, 0.034, 4.8, 68, None, 197),
+    ):
+        h.base = base
+        h.swept([(x * 0.95, 23 + 13 * abs(x), 0.2), (x, 30 + 12 * abs(x), tall * 0.44), (x + 0.4 * dx, 42 + 7 * abs(x), tall * 0.84), (x + dx, long, tall * 1.28)], w, light, 1, n=16, root=0.42, belly=0.40, tip=0.05, thick=0.38)
+    beard(h)
     return h
+
+
+def beard(h):
+    """Full and trimmed round, close to the jaw at the sides, one calm curve below; the moustache lies over the lip and runs into it."""
+    b = Beard(h, _wide, narrow=0.20, deep=8.0)
+    hem = [(-97, 11.0, 0.0), (-83, 4.2, 0), (-68, -0.2, 0.3), (-54, -0.6, 0), (-39, -3.8, 0.4), (-25, -3.2, 0), (-9, -6.4, 0.3), (4, -5.0, 0), (17, -5.9, 0.3), (30, -2.8, 0), (44, -3.0, 0.4), (58, -0.2, 0), (71, 0.8, 0.3), (84, 4.8, 0), (97, 11.0, 0.0)]
+    top = [(0, 5.4), (9, 5.3), (18, 5.4), (30, 7.0), (42, 8.8), (56, 10.4), (70, 13.4), (80, 18.0), (98, 23.0)]
+    b.row(top, hem, [(0, 0.05), (0.16, 0.9), (0.45, 1.9), (0.8, 2.1), (1, 1.3)], base=192, light=0.46, seed=6, per=5, rows=13)
+    b.locks([
+        ([(0.4, 5.6, 0.2), (0.2, 4.0, 1.7), (0.8, 1.2, 2.6), (1.6, -2.4, 2.9)], 1.9, 1, (0.40, 0.06), 1),
+        ([(17, 5.6, 0.4), (17, 3.4, 1.8), (14, 0.4, 2.5), (11, -3.2, 2.6)], 1.9, 1, None, 1),
+        ([(17, 5.6, 0.4), (17, 3.4, 1.8), (15, 0.6, 2.5), (13, -2.6, 2.6)], 1.9, 1, None, -1),
+        # The moustache: two broad halves that go down past the corners of the mouth and lose themselves in the beard.
+        ([(-4.5, 10.3, 0.2), (7, 10.6, 0.8), (19, 9.4, 0.8), (29, 7.2, 1.2), (35, 4.2, 2.0)], 1.35, 1, (0.40, 0.06), 1),
+        ([(-4.5, 10.3, 0.2), (7, 10.6, 0.8), (19, 9.3, 0.8), (29, 6.9, 1.2), (36, 3.6, 2.0)], 1.35, 1, None, -1),
+    ], base=199)
