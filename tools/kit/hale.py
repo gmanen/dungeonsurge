@@ -503,6 +503,16 @@ def greave(p):
     return relief.engraved(p, [[(0.40, 0.62), (0.35, 0.74)], [(0.36, 0.61), (0.33, 0.68)]], 3.5 / p.w, 1.6, 0.52)
 
 
+def wrists(s):
+    """The ends of his sleeves, out of the bracers and over the wrists: a bent hand would show its open end there."""
+    m = s.part.mark()
+    p = s.patch(420, 90, LINEN)
+    weave(p, 41, 0.014)
+    relief.engraved(p, [[(u, 0.10), (u, 0.90)] for u in np.linspace(0.04, 0.96, 12)], 5 / p.w, 1.6, 0.66)
+    sleeve(s.part, np.array([0.572, 0.594, 0.610, 0.626, 0.638, 0.641]), np.array([0.009, 0.0125, 0.0140, 0.0125, 0.0080, 0.0010]), p, cap=False)
+    s.part.mirror(m)
+
+
 def outfit():
     from pack import Entry
 
@@ -518,6 +528,7 @@ def outfit():
     frog(s)
     forearms(s, face=bracer)
     bare_hands(s)
+    wrists(s)
     m = s.part.mark()
     shins(s, face=greave)
     for lining in [c for c in s.part.chunks[m:] if len(c[3]) == 784][1::2]:

@@ -441,14 +441,15 @@ export function standPose(p: Pose, m: Standing): { R?: number; L?: number } {
     // The palm lies on the pommel, the fingers hang over it, the elbow stays at the ribs.
     const { at, way } = m.hilt;
     const broad = m.manner.lean !== undefined;
-    const fingers = broad ? ([-0.74, -0.52, 0.42] as const) : ([-0.3, -0.55, 0.78] as const);
-    const on = (i: 0 | 1 | 2) => at[i] + way[i] * 0.03 - fingers[i] * 0.075;
+    const fingers = broad ? ([-0.78, -0.2, 0.55] as const) : ([-0.3, -0.55, 0.78] as const);
+    const back = broad ? 0.108 : 0.075;
+    const on = (i: 0 | 1 | 2) => at[i] + way[i] * 0.03 - fingers[i] * back;
     return {
       at: [on(0), on(1), on(2)],
       elbow: broad ? [0.8, -1, -0.75] : [0.4, -1, -0.8],
       fingers,
       palm: [-way[0], -way[1], -way[2]],
-      open: 0.45,
+      open: broad ? 0.2 : 0.45,
     };
   };
   lay("L", placed("L", s.L));

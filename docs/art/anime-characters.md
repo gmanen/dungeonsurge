@@ -1279,7 +1279,7 @@ What Veska, short hair and scales, taught:
 - **Quilting is cushions,** eight across a sleeve with four steps each (`stuffed`, `relief.cushions`), and a border sewn over the ends of its seams. It stands out by 8 mm at most: a thicker skirt swallows the forearm in a run.
 - **The upper of two flaps lies a clear step further out** (`flap`, 7 mm or more), or their borders tear through each other. Each is thinner than that step, or its lining comes out under the linen beneath.
 - **What never shows is left out** (`unseen` in `mesh.py`): the lining behind a breastplate, under a border, the sleeve in a bracer. That was a fifth of his triangles.
-- **A thick bracer can't lie along a hilt.** `LEAN` in `scene/stances.ts` lets a sword tip less under the hand, which then comes to the pommel from outside. That keeps the guard above the belt too.
+- **A thick bracer can't lie along a hilt.** `LEAN` in `scene/stances.ts` lets a sword tip less under the hand, which then comes to the pommel from outside. That keeps the guard above the belt too. The end of the hilt belongs in the palm, not at the wrist, with the fingers closed over it, and a cuff covers the open end of a bent wrist.
 
 ## The people in the street
 
