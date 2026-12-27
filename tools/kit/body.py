@@ -524,7 +524,7 @@ def ears_part(kind, drawn=False, at=(0.0785, CHIN + 0.084, -0.004)):
     for grow, deep in ((0.02, 0.002), (0.55, -0.003), (0.82, 0.0035), (1.0, 0.0035), (1.0, -0.0035), (0.6, -0.008), (0.02, -0.01)):
         q = mid + (outline - mid) * grow
         # A long one is thin at its tip, and that turns a little back to the head.
-        far = 0 if kind == "round" else smooth(-0.030, -0.096, q[:, 0])
+        far = q[:, 0] * 0 if kind == "round" else smooth(-0.030, -0.096, q[:, 0])
         row = np.stack([deep * (1 - 0.75 * far) - 0.010 * far**2, q[:, 1], q[:, 0]], -1) @ back.T + base
         # Its front edge lies in the cheek, or a splinter of it would stand off the face at the lobe.
         row[:, 0] -= 0.010 * smooth(-0.012, 0.003, q[:, 0]) * smooth(-0.010, -0.022, q[:, 1])
