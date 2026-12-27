@@ -22,22 +22,6 @@ export function escapeHint(content: Content): string {
   return `To get away, stay out of the monsters' sight for ${count(escapeSeconds, "second")}, or run far away.`;
 }
 
-/** What a newcomer's fights teach, one thing each. Later ones say nothing. */
-export function fightHint(fight: number, touch: boolean): string {
-  const lessons = touch
-    ? [
-        "Hold Strike to attack. The third blow in a row is the heaviest.",
-        "When the ground lights up, a blow is coming: walk out of it, or tap Dodge.",
-        "Tap your skill beside Dodge. It takes a while to be ready again.",
-      ]
-    : [
-        "Hold the left mouse button to strike. The third blow in a row is the heaviest.",
-        "When the ground lights up, a blow is coming: walk out of it, or dodge with Space.",
-        "Key 1 is your skill. It takes a while to be ready again.",
-      ];
-  return lessons[fight - 1] ?? "";
-}
-
 /** What a newcomer may not think of between two fights: to heal, and to wear what was found. */
 export function exploreHint(content: Content, state: RunState): string {
   const leader = state.party[0];

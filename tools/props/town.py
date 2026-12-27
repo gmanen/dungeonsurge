@@ -19,6 +19,7 @@ from mathutils.bvhtree import BVHTree
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import goods as sold  # noqa: E402
 import pack  # noqa: E402
 from shapes import Piece, linear, noise, rope, unit  # noqa: E402
 
@@ -1279,7 +1280,7 @@ def inn(seed=13000):
                 t.append(log((x_, 0, s * 0.95), (x_, 0.46, s * 0.95), 0.12, 0.2, TIMBER[1], seed + 46))
         for s in (-1, 1):
             t.append(hewn(0.32, 0.08, 1.9, PLANK[(k + s) % 4], seed + 48 + s, "wood", n=4, rough=0.01, cut=0.02).put(rot=(0, 0, math.pi / 2)).put((0, 0.5, s * 0.95)))
-        t += tankard(-0.5, 0.9, 0.15, seed + 50) + tankard(0.35, 0.9, -0.2, seed + 51) + [lathe([(0, 0), (0.14, 0.01), (0.24, 0.06), (0, 0.03)], PLANK[2], "wood", seed, 11).put((0.0, 0.9, 0.1)), ball(0.0, 0.99, 0.1, 0.1, "#d99a54", seed + 52)]
+        t += tankard(-0.5, 0.9, 0.15, seed + 50) + tankard(0.35, 0.9, -0.2, seed + 51) + [lathe([(0, 0), (0.14, 0.01), (0.24, 0.06), (0, 0.03)], PLANK[2], "wood", seed, 11).put((0.0, 0.9, 0.1)), *[q.put((0.0, 0.98, 0.1)) for q in sold.loaf(0.13, "#b9783c", seed + 52)]]
         out += [q.put((x, 0, z), (0, a, 0)) for q in t]
     out += barrel(4.75, Z + 0.85, seed + 60) + barrel(-5.45, Z - 0.2, seed + 61) + barrel(-5.4, Z + 0.7, seed + 62, 0.85)
     for i in range(7):
@@ -1590,10 +1591,6 @@ def wall_top(x0, x1, y, seed, teeth=2.0):
 # --- the market and the square ------------------------------------------------------------
 
 
-def ball(x, y, z, rad, color, seed, matter="plain", squash=0.9):
-    return lathe([(0, -rad * squash), (rad * 0.7, -rad * 0.68 * squash), (rad, 0), (rad * 0.72, rad * 0.66 * squash), (0, rad * 0.86 * squash)], color, matter, seed, 8, rad * 0.05).put((x, y, z))
-
-
 def tray(x, y, z, w, d, seed, tilt=0.32):
     """A shallow box of thin boards, tipped towards who buys."""
     out = [hewn(w, d, 0.04, PLANK[seed % 4], seed, "wood", rough=0.004, cut=0.008)]
@@ -1603,27 +1600,14 @@ def tray(x, y, z, w, d, seed, tilt=0.32):
     return [q.put(rot=(tilt, 0, 0)).put((x, y, z)) for q in out]
 
 
-def filled(x, y, z, w, d, rad, colors, seed, tilt=0.32):
-    r = np.random.default_rng(seed)
-    got = tray(0, 0, 0, w, d, seed, 0)
-    nx, nz = max(1, int(w / rad / 2)), max(1, int(d / rad / 2))
-    for i in range(nx):
-        for j in range(nz):
-            got.append(ball((i + 0.5) / nx * (w - 0.06) - w / 2 + 0.03, 0.06 + rad * 0.8 + r.uniform(0, 0.03), (j + 0.5) / nz * (d - 0.06) - d / 2 + 0.03, rad * r.uniform(0.9, 1.08), pick(r, colors), seed + i * 9 + j))
+def filled(x, y, z, w, d, make, many, sizes, colors, seed, tilt=0.32, tip=0.5):
+    """A tray with `many` of what `make` makes (see goods.py), tipped into it."""
+    got = tray(0, 0, 0, w, d, seed, 0) + sold.lying(make, w - 0.05, d - 0.05, many, sizes, colors, seed, 0.02, tip)
     return [q.put(rot=(tilt, 0, 0)).put((x, y, z)) for q in got]
 
 
 def barrel(x, z, seed, s=1.0, top="#7a5238"):
-    n, out = 12, []
-    for i in range(n):
-        a = i / n * 2 * math.pi
-        q = hewn(0.215 * s, 0.06, 1.05 * s, PLANK[(i * 3 + seed) % 4], seed + i, "wood", n=5, rough=0.006, cut=0.01)
-        q.p[:, 2] += 0.33 * s + 0.09 * s * (1 - (q.p[:, 1] / (0.525 * s)) ** 2)
-        out.append(q.put((0, 0.53 * s, 0)).put(rot=(0, a, 0)))
-    for y, rad in ((0.14, 0.385), (0.34, 0.43), (0.72, 0.43), (0.92, 0.385)):
-        out.append(rope([(math.cos(t) * rad * s, y * s, math.sin(t) * rad * s) for t in np.linspace(0, 2 * math.pi, 13)], 0.024, IRON, seed, 0, "iron", 24, 5))
-    out.append(lathe([(0.34 * s, 0), (0, 0.004)], top, "wood", seed, 12).put((0, 0.98 * s, 0)))
-    return [q.put((x, 0, z)) for q in out]
+    return [q.put((x, 0, z)) for q in sold.cask(seed, s, top)]
 
 
 def box_(x, y, z, s, seed, turn_=0.0):
@@ -1649,9 +1633,7 @@ def box_(x, y, z, s, seed, turn_=0.0):
 
 
 def sack(x, z, seed, s=1.0, color="#cfb58a"):
-    out = [lathe([(0.0, 0), (0.3 * s, 0.02), (0.36 * s, 0.2 * s), (0.31 * s, 0.46 * s), (0.12 * s, 0.6 * s), (0.17 * s, 0.7 * s), (0, 0.66 * s)], color, "cloth", seed, 11, 0.045 * s, (1, 0.85)),
-           rope([(math.cos(t) * 0.13 * s, 0.6 * s, math.sin(t) * 0.11 * s) for t in np.linspace(0, 2 * math.pi, 9)], 0.02 * s, "#8a6a44", seed, 0, "wood", 12, 5)]
-    return [q.put((x, 0, z), (0, seed % 6, 0)) for q in out]
+    return [q.put((x, 0, z)) for q in sold.full_sack(seed, s, color)]
 
 
 def stall(colors, goods, seed, W=1.75, D=1.05):
@@ -1685,20 +1667,26 @@ def stall(colors, goods, seed, W=1.75, D=1.05):
     return out + goods(0.97, D)
 
 
-APPLE, CABBAGE, PUMPKIN = ["#d84a3a", "#e2653f", "#c93d3c"], ["#8fbf5a", "#a4cc6c", "#7daf4e"], ["#ee9440", "#e38233"]
+APPLE, CABBAGE, PUMPKIN = ["#c4473c", "#cf5d3e", "#b23c3a", "#c98a45"], ["#86ab58", "#97b765", "#789d50"], ["#d67a30", "#c96a26", "#d58f45"]
+PEAR = ["#dcc04a", "#c9bd4e", "#a9b04e"]
 
 
 def greens(seed=11000):
     def goods(y, D):
-        out = filled(-1.25, y + 0.16, D - 0.35, 0.72, 0.78, 0.105, APPLE, seed) + filled(-0.45, y + 0.16, D - 0.35, 0.72, 0.78, 0.15, CABBAGE, seed + 1)
-        out += filled(0.35, y + 0.16, D - 0.35, 0.72, 0.78, 0.09, ["#f0c14c", "#f4d06a"], seed + 2) + filled(1.17, y + 0.16, D - 0.35, 0.76, 0.78, 0.18, PUMPKIN, seed + 3)
-        out += box_(-1.2, 0, D + 0.65, 0.62, seed + 5, 0.2) + filled(-0.35, 0.3, D + 0.6, 0.75, 0.55, 0.13, CABBAGE, seed + 6, 0.45)
-        for i, (x, z, s) in enumerate(((0.75, 0.6, 0.3), (1.3, 0.72, 0.24), (1.02, 1.0, 0.2))):
-            out.append(ball(x, s * 0.8, D + z, s, PUMPKIN[i % 2], seed + 8 + i))
-            out.append(hewn(0.05, 0.05, 0.12, "#6d8a4a", seed, "wood", rough=0.003).put((x, s * 1.55, D + z), (0.3, 0, 0.2)))
+        out = filled(-1.25, y + 0.16, D - 0.35, 0.72, 0.78, sold.apple, 15, (0.076, 0.112), APPLE, seed, tip=0.7)
+        out += filled(-0.45, y + 0.16, D - 0.35, 0.72, 0.78, sold.cabbage, 6, (0.12, 0.175), CABBAGE, seed + 1, tip=0.35)
+        out += filled(0.35, y + 0.16, D - 0.35, 0.72, 0.78, sold.pear, 13, (0.07, 0.092), PEAR, seed + 2, tip=1.3)
+        out += filled(1.17, y + 0.16, D - 0.35, 0.76, 0.78, sold.pumpkin, 4, (0.15, 0.235), PUMPKIN, seed + 3, tip=0.25)
+        out += box_(-1.2, 0, D + 0.65, 0.62, seed + 5, 0.2) + filled(-0.35, 0.3, D + 0.6, 0.75, 0.55, sold.cabbage, 4, (0.12, 0.18), CABBAGE, seed + 6, 0.45, 0.4)
+        for i, (x, z, s, lean) in enumerate(((0.75, 0.6, 0.31, 0.06), (1.33, 0.74, 0.23, -0.2), (0.98, 1.05, 0.17, 0.35))):
+            out += [q.put(rot=(lean, i * 2.1, 0)).put((x, s * 0.66, D + z)) for q in sold.pumpkin(s, PUMPKIN[i], seed + 8 + i)]
         # Strings of onions and herbs hang in front.
         for i, x in enumerate((-1.45, 1.42)):
-            out += [ball(x + 0.05 * (k % 2), 2.12 - 0.13 * k, D + 0.16, 0.075, ["#e9c98c", "#c9728a"][i], seed + 20 + k) for k in range(5)]
+            out.append(rope([(x + 0.02, 2.36, D + 0.16), (x + 0.03, 2.0, D + 0.15), (x + 0.02, 1.6, D + 0.16)], 0.014, "#b99c62", seed + 19 + i, 0.2, "wood", 8, 5))
+            for k in range(7):
+                rad = [0.062, 0.074, 0.068, 0.08, 0.07, 0.078, 0.064][k]
+                turn = k * 2.3 + i
+                out += [q.put(rot=(0.7, turn, 0)).put((x + 0.025 + math.sin(turn) * 0.05, 2.16 - 0.088 * k, D + 0.16 + math.cos(turn) * 0.045)) for q in sold.onion(rad, [["#d9b573", "#cda562"], ["#a85a6c", "#9a4f63"]][i][k % 2], seed + 20 + k)]
         return out + [leaves((x, 2.2, D + 0.12), 0.14, 26, GREENS, seed + 30 + i) for i, x in enumerate((-0.7, -0.4, 0.75))]
     return stall(["#4f9d6b", "#fbf1dc"], goods, seed)
 
@@ -1725,8 +1713,7 @@ def supplies(seed=11200):
 
 
 def flask(x, y, z, color, seed, s=1.0):
-    return [lathe([(0, 0), (0.09 * s, 0.01), (0.115 * s, 0.09 * s), (0.09 * s, 0.17 * s), (0.035 * s, 0.22 * s), (0.035 * s, 0.31 * s), (0.05 * s, 0.32 * s)], color, "glow", seed, 9).put((x, y, z)),
-            lathe([(0.034 * s, 0.3 * s), (0.04 * s, 0.38 * s), (0, 0.385 * s)], PLANK[0], "wood", seed, 7).put((x, y, z))]
+    return [q.put((x, y, z)) for q in sold.bottle(color, seed, s)]
 
 
 BREWS = ["#e8566a", "#58b7e6", "#7fd06a", "#c58be8", "#f3b84a"]
@@ -1739,11 +1726,15 @@ def potions(seed=11400):
             if h:
                 out.append(hewn(2.5, 0.28, h, PLANK[k], seed + k, "wood", rough=0.006, cut=0.02).put((-0.15, y + h / 2, z)))
             for i in range(7 - k % 2):
-                out += flask(-1.3 + i * 0.36 + 0.18 * (k % 2), y + h, z, BREWS[(i + k * 2) % 5], seed + i, 0.9 + 0.35 * ((i * 3 + k) % 3 == 0))
+                # Some have been sold already, and nobody has moved the rest up.
+                if (i * 5 + k * 3) % 11 == 4:
+                    continue
+                off = math.sin(i * 7.3 + k * 2.1)
+                out += flask(-1.3 + i * 0.36 + 0.18 * (k % 2) + 0.05 * off, y + h, z + 0.04 * math.cos(i * 5.1 + k), BREWS[(i * 3 + k * 2 + i // 3) % 5], seed + i * 3 + k * 17, 1.05 + 0.2 * off + 0.2 * ((i * 3 + k) % 4 == 0))
         out.append(lathe([(0, 0), (0.16, 0.02), (0.22, 0.12), (0.19, 0.13), (0, 0.08)], "#d8d2c8", "stone", seed, 12).put((1.35, y, D - 0.3)))
         out.append(log((1.35, y + 0.08, D - 0.3), (1.5, y + 0.36, D - 0.36), 0.05, 0.05, "#c9c2b8", seed + 9, "stone", rough=0.003))
         out += [leaves((x, 2.16, D + 0.12), 0.17, 30, [["#b58ad0", "#9f74c0"], GREENS, ["#e6c75a", "#d4b24a"]][i % 3], seed + 20 + i) for i, x in enumerate((-1.3, -0.95, -0.6, 0.7, 1.05, 1.4))]
-        out += barrel(1.25, D + 0.65, seed + 30, 0.75, "#58806a") + filled(-1.0, 0.3, D + 0.55, 0.8, 0.5, 0.07, ["#d86a5a", "#e9d9b8"], seed + 40, 0.45)
+        out += barrel(1.25, D + 0.65, seed + 30, 0.75, "#58806a") + filled(-1.0, 0.3, D + 0.55, 0.8, 0.5, sold.mushroom, 17, (0.045, 0.085), ["#b8614c", "#c99a68", "#a8785a"], seed + 40, 0.45, 0.6)
         return out
     return stall(["#7a6bb8", "#fbf1dc"], goods, seed)
 
@@ -1758,7 +1749,7 @@ def cloth(seed=11600):
         out += sheet(lambda u, v: (1.1 + 0.5 * u, y + 0.05 - max(0, v - 0.45) * 0.9, D - 0.62 + min(v, 0.45) * 1.8 + 0.02 * math.sin(u * 8 + 1)), "#e8b23e", 6, 9)
         for i, x in enumerate((-1.35, -0.95, 1.3)):
             out += sheet(lambda u, v, x=x, i=i: (x - 0.17 + 0.34 * u, 2.4 - 0.72 * v, D + 0.12 + 0.035 * math.sin(u * 7 + i + v * 2)), DYES[(i * 2) % 6], 6, 7)
-        out += filled(-1.0, 0.3, D + 0.55, 0.8, 0.5, 0.085, DYES, seed + 40, 0.45) + box_(1.1, 0, D + 0.62, 0.6, seed + 50, -0.2)
+        out += filled(-1.0, 0.3, D + 0.55, 0.8, 0.5, sold.yarn, 11, (0.07, 0.115), DYES, seed + 40, 0.45, 1.5) + box_(1.1, 0, D + 0.62, 0.6, seed + 50, -0.2)
         return out
     return stall(["#3f87b5", "#fbf1dc"], goods, seed)
 
@@ -1801,23 +1792,24 @@ def well(seed=12000):
     out = []
     for row in range(3):
         for a, b in zip(*(lambda c: (c, c[1:]))(cuts(r, row * 0.2, row * 0.2 + 2 * math.pi, 0.5))):
-            out.append(round_block(0.82, 1.16, a, b, 0.3 * row, 0.3 * (row + 1), pick(r, PALE), seed + len(out)))
+            # Each stands out as far as whoever laid it thought right.
+            out.append(round_block(0.82, 1.16 + r.uniform(-0.025, 0.03), a, b, 0.3 * row, 0.3 * (row + 1), pick(r, PALE), seed + len(out), rough=0.024, n=6))
     for a, b in zip(*(lambda c: (c, c[1:]))(cuts(r, 0, 2 * math.pi, 0.75))):
-        out.append(round_block(0.76, 1.26, a, b, 0.9, 1.05, pick(r, PALE), seed + len(out)))
-    out.append(lathe([(0.85, 0.45), (0, 0.451)], "#4f8fae", "plain", seed, 16))
+        out.append(round_block(0.76, 1.26 + r.uniform(-0.03, 0.03), a, b, 0.9, 1.05 + r.uniform(-0.015, 0.02), pick(r, PALE), seed + len(out), rough=0.022, n=8))
+    out.append(sold.water(0.86, 0.45, "#4b87a3", seed))
     for s in (-1, 1):
         out.append(log((s * 1.02, 1.0, 0), (s * 1.02, 2.75, 0), 0.17, 0.17, TIMBER[s], seed + s, rough=0.02, n=4))
         out.append(log((s * 1.02, 2.2, 0), (s * 1.02, 2.65, 0.5), 0.1, 0.1, TIMBER[1], seed + 3 + s))
     out.append(lathe([(0, 0), (0.1, 0), (0.1, 1.9), (0, 1.9)], TIMBER[0], "wood", seed, 9).put(rot=(0, 0, math.pi / 2)).put((0.95, 2.05, 0)))
     out += [rope([(math.cos(t) * 0.12 + 0, 2.05 + math.sin(t) * 0.12, 0) for t in np.linspace(0, 6.28, 9)], 0.03, "#d4b47c", seed + k, 0, "wood", 12, 5).put(rot=(0, math.pi / 2, 0)).put((-0.15 + k * 0.06, 0, 0)) for k in range(5)]
     out.append(rope([(0.02, 2.0, 0.12), (0.02, 1.7, 0.13), (0.02, 1.42, 0.12)], 0.022, "#d4b47c", seed, 0, "wood", 6, 5))
-    out.append(lathe([(0.15, 0), (0.2, 0.32), (0.17, 0.32), (0, 0.25)], PLANK[1], "wood", seed, 10).put((0.02, 1.08, 0.12)))
+    out += [q.put((0.02, 1.08, 0.12)) for q in sold.pail(seed, True)]
     out.append(log((1.1, 2.05, 0), (1.32, 2.05, 0), 0.05, 0.05, IRON, seed, "iron", rough=0))
     out.append(log((1.3, 2.07, 0), (1.3, 1.75, 0.1), 0.05, 0.05, IRON, seed, "iron", rough=0))
     for s in (-1, 1):
         out += roof(-1.45, 1.45, (s * 0.95, 2.55), (0, 3.35), RED, seed + 20 + s, 0.05, 0.3, 0.3)
     out += ridge_caps(-1.4, 1.4, 3.35, 0, RED[:3], seed + 23, 0.05)
-    out.append(lathe([(0.15, 0), (0.2, 0.32), (0.17, 0.32), (0, 0.25)], PLANK[2], "wood", seed + 1, 10).put((1.45, 0, 0.75)))
+    out += [q.put((1.45, 0, 0.75)) for q in sold.pail(seed + 1)]
     return out
 
 
