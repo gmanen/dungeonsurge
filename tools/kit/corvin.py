@@ -227,7 +227,9 @@ def robe(s):
 
     s.skirt = q
     first = len(s.part.chunks)
-    s.part.sheet(q, 0.007, p, s.low, away=middle_of(q), lining_patch=s.plain(LINING), closed=True)
+    # Deep behind the cloth except at both edges: the dark hull of the lining came through the folds.
+    deep = 0.007 + 0.043 * smooth(0, 0.12, v_) * smooth(1, 0.86, v_)
+    s.part.sheet(q, deep[..., None], p, s.low, away=middle_of(q), lining_patch=s.plain(LINING), closed=True, as_one=True)
     ease(s, first, 0.4)
 
 
