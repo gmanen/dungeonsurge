@@ -29,6 +29,7 @@ FEATHER = ("#6a4531", "#5c3b2b", "#4f3226")  # from the neck down, each row a st
 TIP, UNDER, INSIDE = "#b28c62", "#4a3227", "#5a4234"
 SASH, SASH_DARK, HIDE, HIDE_DARK = "#4b332b", "#35241f", "#6b4a35", "#3f2c24"
 GLOVE, TROUSERS, BOOT, BOOT_DARK = "#3e322f", "#463731", "#6b5a4d", "#4b3f38"
+CORD = "#cf9f3a"
 WARM = (0.78, 0.72, 0.72)
 WAIST = 1.030
 LEG = 0.965
@@ -495,7 +496,7 @@ def hair():
         way = way + to * swell[:, None]
         h.skins = [h.painted(3.0, lines, light, 0.7)]
         h.blade(way, wd * 1.14, raw=True, up=spline(to if off else -back, n), weights=w, root=0.45, belly=0.46, tip=0.02, thick=0.55, cup=0.22, fine=2.1, n=n, straight=(0, 1), sides=9)
-    cord(h, tie + unit([0, 0.7, -0.7]) * 0.002, unit(np.array([0, 0.66, -0.75])), 0.0195)
+    cord(h, tie + unit([0, 0.7, -0.7]) * 0.002, unit(np.array([0, 0.66, -0.75])), 0.0195, colour=CORD)
 
     # The fringe: chopped short, brushed to her right, one tuft going the other way.
     root = dict(front=True, whorl=False, root=0.55, belly=0.40, tip=0.95)

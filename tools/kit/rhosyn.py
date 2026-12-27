@@ -511,7 +511,7 @@ def hair():
         way = way + (o1 * math.cos(b) + o2 * math.sin(b)) * swell[:, None]
         h.skins = [h.painted(2.8, lines, light, 0.8)]
         h.blade(way, wd, raw=True, up=unit(way * [1, 0, 1] - [0.05, 0, 0]) + [0, 0.2, 0], weights=w, root=0.55, belly=0.40, tip=0.02, thick=0.62, cup=0.2, fine=1.6, n=24, straight=(0, 1), sides=9)
-    cord = h.part.atlas.patch(60, 60).fill((1, 200))
+    cord = h.part.atlas.patch(60, 60).fill("#cf9f3a")  # not the trim, which changes with her work
     a = np.linspace(0, TAU, 13)[:-1]
     t = unit(spine[1] - spine[0])
     u1 = unit(np.cross(t, [0, 1.0, 0]))
