@@ -1195,6 +1195,16 @@ What Ilse, hair combed back to a tie and a picture on her back, taught:
 - **Nothing crosses a picture that is worn.** The strap for the spear comes out from under the collar and runs down beside the heron (`way` in `sling`, `outfits.py`), and no fold runs into it.
 - **A steel rim that lies on a shoulder** drops less at the sides than in front, or the mail comes through it.
 
+What Veska, short hair and scales, taught:
+
+- **Short hair takes away what usually says woman.** Then the lips need a colour of their own (`lips` in `faces.py`), the jaw has to narrow, and the armour needs a waist with hips under it.
+- **Forty is two thin strokes on each side**: a short light fold beside the mouth, a thread under the eye (`led`). The folds that suit somebody in the street (dark, from the nose down) make a companion sixty.
+- **Hair thrown over from a parting** is six locks, the longest first; the last ones end on the brow. A strand of grey lies on top of them, thin, only a little lighter than the rest.
+- **A sash wound twice** is one band whose rolls run slanting round the body, with the ink in the grooves.
+- **A ledge beside the chin is not in the numbers.** Beside the neck the skin of the jaw used to stay as wide as on the shared head. A head with a narrow jaw says `free=True` (`Planes`, `planes.py`), and the line runs on to one small chin.
+- **What is mended with another metal** must be lighter than what it mends: a darker plate looks like a hole in the shade.
+- **Nothing round lies under folded cloth.** The strip of hide on the edge of the skirt came through every fold of the sash; where cloth covers an edge, leave the strip out.
+
 ## The people in the street
 
 Six heads (`tools/kit/crowd.py`): `elder`, `granny`, `heavy`, `matron`, `lad`, `lass`. The name goes where a face is named, and brings the head, the ears and the hair with it.

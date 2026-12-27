@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from shapes import Piece, linear, noise, rope, unit  # noqa: E402
 from seen import seen  # noqa: E402
 from homes import CLAY, GREY, MOSSY, OCHRE, WINE  # noqa: E402
-from town import GREENS, PALE, STEPS, TIMBER, boxed, courses, crown, cuts, flat, hewn, lathe, leaves, log, main, pick, rampart, ridge_caps, right_way, roof, wall_top  # noqa: E402
+from town import GREENS, IRON, PALE, STEPS, TIMBER, boxed, courses, crown, cuts, flat, hewn, lathe, leaves, log, main, pick, rampart, ridge_caps, right_way, roof, wall_top  # noqa: E402
 
 # Bluer than it should look: the gold of the sun takes that out of it, and what is left is a pale grey.
 ROCK = ["#c3c7ee", "#cfd2f5", "#b7bbe6", "#d8d9f6", "#c4c6ea"]
@@ -566,6 +566,30 @@ def guild_gate(seed=2200):
     return out + bent_arch(2.55, 1.6, 3.62, 11, 0.86, 0.68, seed + 10)
 
 
+def fire_bowl(seed):
+    """What burns on a gate: an iron bowl beaten out by hand on three short legs, coals heaped in it. The flame is the game's."""
+    r = np.random.default_rng(seed)
+    bowl = lathe([(0, 0.2), (0.2, 0.22), (0.4, 0.36), (0.53, 0.6), (0.6, 0.62), (0.61, 0.7), (0.55, 0.72), (0.5, 0.68), (0.4, 0.5), (0, 0.44)], "#625b60", "iron", seed, 22, 0.012)
+    a = np.arctan2(bowl.p[:, 2], bowl.p[:, 0])
+    bowl.p[:, [0, 2]] *= (1 + 0.03 * np.sin(2 * a + seed) + 0.018 * np.sin(5 * a))[:, None]
+    bowl.p[:, 1] += np.clip((bowl.p[:, 1] - 0.4) / 0.3, 0, 1) * (0.02 * np.sin(2 * a + 1) + 0.012 * np.sin(5 * a + seed))
+    out = [bowl]
+    # Hottest in the middle, dull red where the iron takes the heat.
+    bed = lathe([(0.5, 0.58), (0.36, 0.61), (0.2, 0.63), (0, 0.64)], "#ffffff", "glow", seed + 1, 18, 0.01)
+    heat = np.clip(1.05 - np.hypot(bed.p[:, 0], bed.p[:, 2]) / 0.5 + 0.4 * noise(bed.p * 6, seed), 0, 1)[:, None]
+    bed.color = linear("#8a2408") * (1 - heat) + linear("#ff9a34") * heat
+    out.append(bed)
+    for i in range(11):
+        far, a = (0.21, i * 1.57) if i < 4 else (0.4, i * 0.898)
+        s = r.uniform(0.11, 0.17)
+        out.append(hewn(s, s * 0.8, s * 1.5, ["#3a2823", "#2e201d", "#4a3731"][i % 3], seed + 2 + i, "plain", cut=0.035, rough=0.02).put(rot=(r.uniform(1.1, 1.9), r.uniform(0, 6.3), 0)).put((math.cos(a) * far, 0.665, math.sin(a) * far)))
+    for i in range(3):
+        a = i * 2.094 + 0.5
+        at = lambda far, y, a=a: (math.cos(a) * far, y, math.sin(a) * far)
+        out += [log(at(0.56, 0.62), at(0.36, 0.2), 0.08, 0.06, IRON, seed + 20 + i, "iron", rough=0.004), log(at(0.36, 0.24), at(0.5, 0), 0.08, 0.06, IRON, seed + 24 + i, "iron", rough=0.004)]
+    return out
+
+
 def city_gate(seed=2600):
     """Through the city's wall to the streets outside: as wide as a stretch of the wall, its piers no higher than two
     people, so that they do not hide the way."""
@@ -573,8 +597,7 @@ def city_gate(seed=2600):
     for s in (-1, 1):
         out += pier(s * 3.4, 0.65, 1.3, 3.5, seed + 40 + s)
         out.append(hewn(1.6, 2.9, 0.36, PALE[3], seed + 4 + s, cut=0.08).put((s * 3.4, 3.65, 0)))
-        out.append(lathe([(0.1, 0), (0.07, 0.5), (0.26, 0.62), (0.3, 0.9), (0.24, 0.9)], "#5a5866", "iron", seed, 9).put((s * 3.4, 3.8, 1.0)))
-        out.append(lathe([(0.23, 0.85), (0.14, 1.05), (0, 1.15)], "#ffa040", "glow", seed, 8, 0.05).put((s * 3.4, 3.8, 1.0)))
+        out += [q.put((s * 3.4, 3.82, 0.75)) for q in fire_bowl(seed + 60 + 30 * s)]
     return out + bent_arch(3.3, 2.3, 3.85, 15, 0.95, 1.5, seed + 10)
 
 
@@ -607,14 +630,28 @@ def rampart_low(seed=2700, side=-1, tops=(3.6, 4.4, 5.3, 6.2)):
 
 
 def toll_bar(seed=2800):
-    """Where the city ends and its suburbs begin: a painted bar on a post, down across most of the street."""
-    out = [hewn(0.42, 0.42, 1.25, PALE[2], seed, cut=0.06).put((1.75, 0.6, 0)), log((1.75, 1.0, 0.26), (1.75, 1.75, 0.26), 0.16, 0.16, "#6b4a3a", seed + 1)]
-    n = 7
-    for i in range(n):
-        a, b = 2.5 - 4.6 * i / n, 2.5 - 4.6 * (i + 1) / n
-        out.append(log((a, 1.35, 0.42), (b, 1.35, 0.42), 0.15, 0.15, ["#a83f38", "#d9a63e"][i % 2], seed + 2 + i, rough=0.004))
-    out.append(hewn(0.5, 0.4, 0.5, PALE[4], seed + 12, cut=0.08).put((2.5, 1.3, 0.42)))
-    out += [log((-1.9, 0, 0.42 + s * 0.2), (-1.9, 1.28, 0.42), 0.09, 0.09, "#6b4a3a", seed + 14 + s) for s in (-1, 1)]
+    """Where the city ends and its suburbs begin: a painted bar beside the gate, open. It turns on an iron pin between two
+    posts let into a stone; the weight at its short end keeps it up, and whoever shuts it pulls it down by its rope.
+    Its foot at the origin; down, it would lie towards -x."""
+    out = [hewn(0.95, 0.95, 0.34, PALE[2], seed, cut=0.07, rough=0.02).put((0, 0.15, 0))]
+    out += [log((0, 0.2, s * 0.25), (0, 1.95, s * 0.25), 0.24, 0.17, TIMBER[s], seed + 2 + s, rough=0.012, n=4) for s in (-1, 1)]
+    out += [log((0, 0.86, s * 0.34), (0, 0.98, s * 0.34), 0.28, 0.04, IRON, seed + 5 + s, "iron", rough=0.003) for s in (-1, 1)]
+    lean = math.radians(79)
+    along = lambda t, z=0.0: (-math.cos(lean) * t, 1.62 + math.sin(lean) * t, z)
+    # Thinner towards its end, in the city's two colours.
+    for i in range(7):
+        w = 0.21 - 0.012 * i
+        out.append(log(along(-0.95 if i == 0 else 0.7 * i - 0.1), along(0.7 * i + 0.6), w, w, ["#a83f38", "#d9a63e"][i % 2], seed + 8 + i, rough=0.005))
+    out += [log(along(4.8), along(4.88), 0.2, 0.2, IRON, seed + 16, "iron", rough=0.003)]
+    out.append(log((0, 1.62, -0.4), (0, 1.62, 0.4), 0.1, 0.1, IRON, seed + 17, "iron", rough=0.003))
+    # The weight, in two bands of iron.
+    out.append(log(along(-1.12), along(-0.62), 0.46, 0.3, PALE[4], seed + 18, "stone", cut=0.06, rough=0.012))
+    out += [log(along(t - 0.035), along(t + 0.035), 0.49, 0.33, IRON, seed + 20 + i, "iron", rough=0.003) for i, t in enumerate((-1.0, -0.74))]
+    # The rope hangs from the bar's end to a hook on the post, and what is left of it hangs there in a coil.
+    x, y, _ = along(4.7)
+    out.append(rope([(x, y, 0.1), (x + 0.12, y - 1.6, 0.36), (-0.32, 2.5, 0.44), (-0.1, 1.32, 0.4)], 0.028, "#cdb48a", seed + 24, 0, "wood", 16, 5))
+    out.append(log((-0.02, 1.3, 0.32), (-0.02, 1.36, 0.47), 0.05, 0.05, IRON, seed + 25, "iron", rough=0.002))
+    out += [rope([(0.02 + 0.15 * math.sin(u) * k, 1.1 - 0.24 * math.cos(u) * k, 0.4 + 0.02 * i) for u in np.linspace(math.pi, 3 * math.pi, 9)], 0.028, "#cdb48a", seed + 26 + i, 0, "wood", 14, 5) for i, k in enumerate((1, 0.86))]
     return out
 
 
