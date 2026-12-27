@@ -1,7 +1,7 @@
 import { loadCity } from "@dungeonsurge/content";
 import { BoxGeometry, InstancedMesh, Matrix4, Mesh, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
-import { Blinds } from "../src/scene/columns.ts";
+import { Blinds, columnsOf } from "../src/scene/columns.ts";
 import { Fronts } from "../src/scene/fronts.ts";
 
 // The camera looks from +z, as steeply as in the game.
@@ -46,6 +46,26 @@ describe("what stands before somebody", () => {
     // Where the line is as high as that, it has long passed the house.
     expect(low.hide(at(0, -1.6), way, 3.9)).toBe(false);
     expect(low.hide(at(0, -5), way, 3)).toBe(true);
+  });
+
+  it("looks closely only at what a line comes over", () => {
+    let looks = 0;
+    const watched = (x: number): Mesh => {
+      const mesh = new Mesh(house());
+      mesh.position.x = x;
+      const { geometry } = mesh;
+      columnsOf(geometry);
+      const index = geometry.getIndex.bind(geometry);
+      geometry.getIndex = () => (looks++, index());
+      return mesh;
+    };
+    const blinds = new Blinds([watched(0), watched(20), watched(40)]);
+    expect(looks).toBe(0);
+    expect(blinds.hide(at(10, -2), way)).toBe(false);
+    expect(looks).toBe(0);
+    expect(blinds.hide(at(20, -2), way)).toBe(true);
+    expect(blinds.hide(at(20.5, -2), way)).toBe(true);
+    expect(looks).toBe(1);
   });
 });
 

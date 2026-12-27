@@ -1,5 +1,8 @@
 import { expect, test } from "vitest";
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Vector3 } from "three";
+import { createShaft } from "../src/scene/lamplight.ts";
+import { figureMaterials, PropBuilder } from "../src/scene/rig.ts";
+import { createFogField } from "../src/scene/shade.ts";
 import { joinStill } from "../src/scene/still.ts";
 
 test("things that lie still are drawn as one, where they were, until they are taken apart", () => {
@@ -28,4 +31,16 @@ test("things that lie still are drawn as one, where they were, until they are ta
   undo();
   expect(root.children).toEqual([hand]);
   expect(alike.map((m) => m.visible)).toEqual([true, true]);
+});
+
+test("things nobody has drawn yet are joined with their outlines", () => {
+  const materials = figureMaterials({ fog: createFogField(createShaft()) }, "gear");
+  const root = new Group();
+  for (let i = 0; i < 2; i++)
+    root.add(new PropBuilder().add(new BoxGeometry(), "#808080").build(materials));
+  joinStill(root);
+  const { geometry } = root.children.at(-1) as Mesh;
+  const hull = geometry.getAttribute("hull");
+  expect(hull.count).toBe(geometry.getAttribute("position").count);
+  expect(hull.array.some((n) => n !== 0)).toBe(true);
 });

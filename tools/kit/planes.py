@@ -223,6 +223,16 @@ def pert():
 
 
 @lru_cache
+def sly():
+    """A thief's, small and light, like a fox: high cheekbones, under them the cheeks run in at once to a long narrow point, and a thin nose
+    whose sharp tip looks a little down."""
+    out = [(0, 1.5), (0.45, 2.85), (0.9, 3.65), (1.7, 4.6), (2.6, 5.4), (3.8, 6.4), (5.5, 7.9), (7.2, 9.35), (8.8, 10.5), (11, 12.0), (14, 13.5), (18, 14.3), (24, 14.4), (29, 14.3), (33, 13.3), (36.5, 11.1), (39.6, 7.6), (41.3, 4.2), (42, 0.6)]
+    front = [(0, 11.2), (0.4, 12.5), (1.0, 13.0), (2.0, 13.3), (3.6, 13.5), (6, 14.0), (9, 14.4), (12, 14.3), (15, 13.6), (18, 13.1), (22, 13.6), (26, 13.8), (31, 12.9), (36, 10.4), (39.6, 6.7), (41.3, 3.4), (42, 0.5)]
+    nose = [(10.8, 0), (11.6, 0.70), (12.3, 2.30), (12.8, 2.85), (13.4, 2.65), (14.6, 1.85), (16.4, 1.05), (18.8, 0.42), (21.6, 0)]
+    return Planes(out, front, BACK, mouth=7.7, nose=12.9, round=2.0, rise=1.0, nosed=nose)
+
+
+@lru_cache
 def rugged():
     """A man of twenty-five who has been hit before: flat cheeks that go straight down to the corner of the jaw, from there a straight
     line to a broad square chin under the lips; a ridge over the eyes, a long nose with a bone in it, much face below it."""

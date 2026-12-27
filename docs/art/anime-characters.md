@@ -779,8 +779,11 @@ The earlier look is still in the data: take `"who": "hale"` out of `hale` in `co
 - **A hood is a dome round the face, not a cap on the head:** `dome(phi, psi)`, `phi` round the face and `psi` from the
   edge to the back. Its edge lies over the brow, runs back past the cheeks and ends behind the neck, under a loose roll
   that also hides where the cape begins.
-- **Its point is a tube that starts deep inside the dome,** and leaves it at a slant; started at the surface it looks
-  put on. It swings on three joints.
+- **Hood and point are one surface** (`hood_at`): rings round the face go over, behind the head, into rings along a middle line that runs up, over and down. A point stuck on as a tube of its own shows a step where it starts. It swings on three joints, and how far a place goes with them follows from its share of the way, not from where it lies.
+- **What hangs at the belt hangs in something:** a tongue of leather over the belt and a loop round the sheath (`frog`). The bone `belt` puts the sheath's mouth into that loop, and the bone `frog` turns the loop with the sheath when she sits or rests her hand on the hilt. There is one loop: with two daggers, which nobody carries yet, the second sheath still lies across the first without one.
+- **A hair tie has a colour of its own.** The trim changes with somebody's work, and a gold cord turned pink in the game.
+- **A long pointed ear** is a leaf: a round lobe, a lower edge that swings in and out, an upper one in a single soft bow, thin at a tip that is a real point.
+- **A face like a fox** (`planes.sly`): high cheekbones, cheeks that run in at once to a narrow soft point, eyes that slant upwards, one corner of the mouth higher.
 - **Ears come through slits that are only painted:** a dark almond along the ear, a sewn edge round it, and the ear
   pushed through the cloth. The ears have to be longer than usual, or nothing of them is left outside.
 - **Stripes at the ankle, one patch on the back:** small things that are seen when somebody walks away from the camera,

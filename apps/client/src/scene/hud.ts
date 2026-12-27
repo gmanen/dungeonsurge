@@ -79,6 +79,12 @@ export interface PlateRect {
   h: number;
 }
 
+/** Whether two plates lie over each other, or nearer than `gap`. */
+const over = (p: PlateRect, r: PlateRect, gap = 0): boolean =>
+  Math.abs(p.x - r.x) * 2 < p.w + r.w + gap * 2 &&
+  r.bottom > p.bottom - p.h - gap &&
+  r.bottom - r.h < p.bottom + gap;
+
 /**
  * Moves rects up until none overlaps another, keeping each as low (near its
  * anchor) as it can. The lowest anchors keep their place first. What is
@@ -95,12 +101,7 @@ export function separate(
   for (const i of order) {
     const r = out[i]!;
     for (let tries = 0; tries < rects.length + taken.length + 1; tries++) {
-      const hit = placed.find(
-        (p) =>
-          Math.abs(p.x - r.x) * 2 < p.w + r.w + gap * 2 &&
-          r.bottom > p.bottom - p.h - gap &&
-          r.bottom - r.h < p.bottom + gap,
-      );
+      const hit = placed.find((p) => over(p, r, gap));
       if (!hit) break;
       r.bottom = hit.bottom - hit.h - gap;
     }
@@ -108,6 +109,10 @@ export function separate(
   }
   return out;
 }
+
+/** A plate is out of the way in a few times this many milliseconds, and back without hurry. */
+const AWAY = 30;
+const BACK = 270;
 
 export interface Hud {
   readonly canvas: HTMLCanvasElement;
@@ -131,6 +136,7 @@ export function createHud(): Hud {
   let drawn = false;
   /** How far each plate is lifted off its anchor now, by key. */
   let lifts = new Map<string, number>();
+  let liftedAt = 0;
 
   function font(ink: HudInk): void {
     ctx.font = `${ink.weight ?? 700} ${ink.size.toFixed(1)}px ${HUD_FONT}`;
@@ -213,13 +219,20 @@ export function createHud(): Hud {
       });
       const moved = separate(sized, 4, taken);
       const before = lifts;
+      const now = performance.now();
+      const passed = Math.min(now - liftedAt, 100);
+      liftedAt = now;
       lifts = new Map();
       items.forEach((item, i) => {
         const r = moved[i] as PlateRect;
         const goal = sized[i]!.bottom - Math.max(r.bottom, r.h + 2 + top);
         const was = before.get(item.key) ?? goal;
-        // Out of the way at once, and back without hurry.
-        const lifted = was + (goal - was) * (goal > was ? 0.2 : 0.06);
+        const step = (slowness: number): number =>
+          was + (goal - was) * (1 - Math.exp(-passed / slowness));
+        const slow = step(BACK);
+        // Down again past something in between: quickly, not resting on it.
+        const amid = { ...r, bottom: item.at.y - slow };
+        const lifted = goal > was || taken.some((p) => over(p, amid)) ? step(AWAY) : slow;
         lifts.set(item.key, lifted);
         const bottom = item.at.y - lifted;
         if (lifted > 1 && item.box.tail) {

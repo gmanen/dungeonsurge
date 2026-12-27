@@ -139,12 +139,16 @@ export class Together extends Standing {
     mesh.frustumCulled = false;
     const ids = new Map([...shapes].map((shape) => [shape, mesh.addGeometry(shape)]));
     const ball = new Sphere();
+    // three.js would work this out from every point of every piece again, which takes a slow phone seconds.
+    const whole = new Sphere().makeEmpty();
     const balls = pieces.flatMap(({ geometry, at }) => {
       mesh.setMatrixAt(mesh.addInstance(ids.get(geometry)!), at);
       if (!geometry.boundingSphere) geometry.computeBoundingSphere();
-      ball.copy(geometry.boundingSphere!).applyMatrix4(at).applyMatrix4(this.matrix);
+      whole.union(ball.copy(geometry.boundingSphere!).applyMatrix4(at));
+      ball.applyMatrix4(this.matrix);
       return [...ball.center.toArray(), ball.radius];
     });
+    mesh.boundingSphere = whole;
     letGoOnceSent(mesh.geometry);
     this.add(mesh);
     return { mesh, balls: new Float32Array(balls) };
