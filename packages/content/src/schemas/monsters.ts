@@ -106,8 +106,16 @@ export const ArenaSchema = z.strictObject({
 export const EncounterSchema = z.strictObject({
   id: Id,
   name: z.string().min(1),
-  /** The name is somebody's own: "Spotted by Hask!", not "by the Hask". */
-  properName: z.boolean().optional(),
+  /**
+   * Its monsters in a sentence, as they are met: "a lone rat" ("Spotted by a lone rat!"), "the Weaver", "Hask".
+   * After that "a" becomes "the". One of something, as the game says "is beaten" of it.
+   */
+  who: z
+    .string()
+    .regex(
+      /^(?:(?:an?|the) \S|[A-Z])/,
+      'starts with "a", "an" or "the", or is somebody\'s own name',
+    ),
   description: z.string().min(1),
   /** Party level this fight is tuned for. Encounters with the same value form a difficulty tier. */
   recommendedLevel: PositiveInt.optional(),

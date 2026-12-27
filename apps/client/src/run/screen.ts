@@ -127,7 +127,7 @@ export interface WorldScreen {
   close(): void;
 }
 
-/** How long a banner ("Spotted by the Goblin den!") stays. */
+/** How long a banner ("Spotted by a lone rat!") stays. */
 const BANNER_MS = 2800;
 const NOTICE_MS = 3200;
 /** How long the name of a room stays, and the last line of the log. */

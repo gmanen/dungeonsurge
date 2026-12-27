@@ -2,6 +2,7 @@
   {
     "id": "rat-cellar",
     "name": "Rat cellar",
+    "who": "a pack of giant rats",
     "description": "A warm-up: a pack of giant rats in an open room.",
     "recommendedLevel": 12,
     "arena": "cellar",
@@ -75,6 +76,7 @@
   {
     "id": "goblin-camp",
     "name": "Goblin camp",
+    "who": "a goblin camp",
     "description": "A chief, two scouts with bows and a spider behind cover.",
     "recommendedLevel": 12,
     "arena": "camp",
@@ -145,6 +147,7 @@
   {
     "id": "spider-nest",
     "name": "Spider nest",
+    "who": "a nest of spiders",
     "description": "Cave spiders wait among the pillars and jump whoever strays from the group.",
     "recommendedLevel": 12,
     "arena": "hollow",
@@ -257,6 +260,7 @@
   {
     "id": "crypt-gate",
     "name": "Crypt gate",
+    "who": "the guard of the gate",
     "description": "Skeletons hold a gate in a wall while a priest mends them and archers shoot through. A side door leads around.",
     "recommendedLevel": 12,
     "arena": "crypt",
@@ -366,6 +370,7 @@
   {
     "id": "goblin-warband",
     "name": "Goblin warband",
+    "who": "a goblin warband",
     "description": "A war chief behind a shield wall, scouts on both wings. Their shields only cover the front.",
     "recommendedLevel": 20,
     "arena": "camp",
@@ -469,6 +474,7 @@
   {
     "id": "bone-gallery",
     "name": "Bone gallery",
+    "who": "a line of dead archers",
     "description": "Skeleton archers shoot from behind a broken barricade. Use the gaps and the cover to reach them.",
     "recommendedLevel": 20,
     "arena": "crypt",
@@ -592,6 +598,7 @@
   {
     "id": "ossuary",
     "name": "Ossuary",
+    "who": "a company of the dead",
     "description": "A hall of the dead: a line of skeleton warriors, two priests mending them and archers at the back.",
     "recommendedLevel": 20,
     "arena": "crypt",
@@ -694,6 +701,7 @@
   {
     "id": "gnawers-warren",
     "name": "Gnawer's warren",
+    "who": "a swarm of rats",
     "description": "Rats pour in from every tunnel, driven on by an old survivor's screech. There is no back line here.",
     "recommendedLevel": 20,
     "arena": "cellar",
@@ -842,6 +850,7 @@
   {
     "id": "goblin-raid",
     "name": "Goblin raid",
+    "who": "a goblin raid",
     "description": "Goblins and rats from every side, then their chief. Enough of them to split the party.",
     "recommendedLevel": 12,
     "arena": "camp",
@@ -979,6 +988,7 @@
   {
     "id": "chiefs-hall",
     "name": "The chief's hall",
+    "who": "the goblin chief",
     "description": "The goblin chief and a few guards. Fewer enemies, one very big attack.",
     "recommendedLevel": 12,
     "arena": "camp",
@@ -1066,6 +1076,7 @@
   {
     "id": "lone-rat",
     "name": "Lone rat",
+    "who": "a lone rat",
     "description": "One rat, busy with a sack of flour.",
     "recommendedLevel": 1,
     "arena": "cellar",
@@ -1082,6 +1093,7 @@
   {
     "id": "two-rats",
     "name": "Pair of rats",
+    "who": "a pair of rats",
     "description": "Two rats, and they do not wait for each other.",
     "recommendedLevel": 1,
     "arena": "cellar",
@@ -1101,6 +1113,7 @@
   {
     "id": "lookout",
     "name": "Goblin lookout",
+    "who": "a goblin lookout",
     "description": "An archer at the far end of a hall, with pillars on the way to him.",
     "recommendedLevel": 1,
     "arena": "camp",
@@ -1121,6 +1134,7 @@
   {
     "id": "doorkeeper",
     "name": "Goblin doorkeeper",
+    "who": "a goblin doorkeeper",
     "description": "A goblin behind half a door. It only covers his front.",
     "recommendedLevel": 1,
     "arena": "camp",
@@ -1137,7 +1151,7 @@
   {
     "id": "hask",
     "name": "Hask",
-    "properName": true,
+    "who": "Hask",
     "description": "He kills adventurers and keeps their guild cards. He does not stay alone for long.",
     "recommendedLevel": 1,
     "arena": "camp",
@@ -1163,6 +1177,7 @@
   {
     "id": "grain-rats",
     "name": "Rat pack",
+    "who": "a pack of rats",
     "description": "Four rats, two of them on the far side of the sacks.",
     "recommendedLevel": 2,
     "arena": "cellar",
@@ -1187,6 +1202,7 @@
   {
     "id": "goblin-thieves",
     "name": "Goblin gang",
+    "who": "a goblin gang",
     "description": "One holds the way with half a door while two others shoot past him.",
     "recommendedLevel": 2,
     "arena": "camp",
@@ -1210,6 +1226,7 @@
   {
     "id": "cellar-webs",
     "name": "Spider brood",
+    "who": "a brood of spiders",
     "description": "Three small spiders. Their webs hold whoever walks in a straight line.",
     "recommendedLevel": 2,
     "arena": "hollow",
@@ -1233,6 +1250,7 @@
   {
     "id": "loose-bones",
     "name": "Heap of bones",
+    "who": "a heap of bones",
     "description": "Two dead men with swords and one with a bow. Somebody had walled them in.",
     "recommendedLevel": 2,
     "arena": "crypt",
@@ -1256,6 +1274,7 @@
   {
     "id": "weaver",
     "name": "Weaver",
+    "who": "the Weaver",
     "description": "A spider as large as a cart. She leaps in a straight line, and is slow to turn afterwards.",
     "recommendedLevel": 2,
     "arena": "hollow",
@@ -1281,6 +1300,7 @@
   {
     "id": "rat-keeper",
     "name": "Rat keeper's pack",
+    "who": "the rat keeper's pack",
     "description": "A goblin who feeds the rats, and three rats who know it.",
     "recommendedLevel": 2,
     "arena": "cellar",
@@ -1305,6 +1325,7 @@
   {
     "id": "loot-guards",
     "name": "Loot guard",
+    "who": "the loot guard",
     "description": "Two half doors side by side, and an archer who trusts them.",
     "recommendedLevel": 2,
     "arena": "camp",
