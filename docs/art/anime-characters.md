@@ -861,11 +861,16 @@ Tried on Dame Ysolt and Veska. Detail that is only painted looks drawn on, becau
   `faces.py`), the mouth grows by about a fifth while the corners rise 2 to 3 mm in one even curve, the same on both sides, a
   little darker near the corners than in the middle and fading out at the ends. `smile` near 0.002 to 0.0038 is enough.
 - **An open smile has a nearly straight upper lip,** and a lower one that is almost as wide: a D that lies on its back, with a
-  narrow strip of teeth and a tongue. The corners stand no more than 1.5 mm over the middle.
+  tongue. The corners stand no more than 1.5 mm over the middle.
+- **Teeth are one small calm shape:** only the middle of the upper row, slightly off-white, its lower edge nearly level, shaded
+  under the lip and ending well before the corners of the mouth. A white strip that follows the whole lip hangs over the dark
+  like a crescent, most of all from half turned.
 - The rest of the face goes along: the lower lids rise a little (`rise`), the brows lift, the cheeks get their breath of red. Lids
   that come down at the same time look sleepy.
 - **A mouth painted on a round face droops:** the ends lie further back, and from a little below they sink. Heads of clean planes
-  have a flat place there; for the others the paint is bent upwards to both sides (`BOW` in `faces.py`).
+  have a flat place there; for the others the paint is bent upwards to both sides (`BOW` in `faces.py`, `bow` for one person).
+- Thessaly and Hale have heads from before that. Built anew their faces would change, so a new smile is laid into their files
+  with `tools/kit/newmouth.py`, and nothing else of theirs is touched.
 - Judge it from the front, half turned, and as small as in the game.
 - No two people share a calm face, and "pleased" must be clearly more than calm. Under a full beard the smile shows in the
   cheeks, the lower lids and the ends of the moustache.
