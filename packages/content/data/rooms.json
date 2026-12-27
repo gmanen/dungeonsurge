@@ -420,9 +420,9 @@
       { "prop": "sack", "at": { "q": 4, "r": -2 } },
       { "prop": "barrel", "at": { "q": 2, "r": -4 } },
       { "prop": "barrel", "at": { "q": 1, "r": -4 } },
-      { "prop": "great-brazier", "at": { "q": 3, "r": -3 } },
+      { "prop": "crate-lantern", "at": { "q": 3, "r": -3 } },
       { "prop": "crate-lantern", "at": { "q": 0, "r": -4 } },
-      { "prop": "barrel", "at": { "q": 4, "r": -1 } },
+      { "prop": "crate-lantern", "at": { "q": 4, "r": -1 } },
       { "prop": "sack", "at": { "q": 1, "r": -3 } }
     ],
     "again": "rat-keepers-corner"
@@ -439,17 +439,16 @@
     "scenes": ["storage-corner", "barrel-row"],
     "furniture": [
       { "prop": "cook-fire", "at": { "q": 3, "r": -3 } },
-      { "prop": "table", "at": { "q": 2, "r": -4 } },
-      { "prop": "bench", "at": { "q": 1, "r": -3 } },
-      { "prop": "stool", "at": { "q": 2, "r": -3 } },
-      { "prop": "chair", "at": { "q": 1, "r": -4 } },
-      { "prop": "great-brazier", "at": { "q": 3, "r": -5 } },
+      { "prop": "table", "at": { "q": 2, "r": -3 } },
+      { "prop": "bench", "at": { "q": 1, "r": -2 } },
+      { "prop": "stool", "at": { "q": 2, "r": -2 } },
+      { "prop": "chair", "at": { "q": 2, "r": -4 } },
       { "prop": "barrel", "at": { "q": 1, "r": -5 } },
       { "prop": "barrel", "at": { "q": 2, "r": -5 } },
+      { "prop": "barrel", "at": { "q": 3, "r": -5 } },
       { "prop": "pallet", "at": { "q": 5, "r": -4 } },
       { "prop": "crate-stack", "at": { "q": 4, "r": -5 } },
       { "prop": "weapon-rack", "at": { "q": 5, "r": -2 } },
-      { "prop": "crate-lantern", "at": { "q": 4, "r": -1 } },
       { "prop": "pallet", "at": { "q": 5, "r": -3 } }
     ],
     "again": "loot-room"
@@ -494,10 +493,9 @@
       { "prop": "sarcophagus", "at": { "q": 2, "r": -4 } },
       { "prop": "urns", "at": { "q": 1, "r": -4 } },
       { "prop": "statue", "at": { "q": 4, "r": -1 } },
-      { "prop": "candles", "at": { "q": 2, "r": -3 } },
-      { "prop": "great-brazier", "at": { "q": 3, "r": -4 } },
-      { "prop": "bones", "at": { "q": 2, "r": -2 } },
-      { "prop": "candles", "at": { "q": 0, "r": -3 } }
+      { "prop": "many-candles", "at": { "q": 3, "r": -4 } },
+      { "prop": "many-candles", "at": { "q": 1, "r": -3 } },
+      { "prop": "bones", "at": { "q": 2, "r": -2 } }
     ]
   },
   {
@@ -588,9 +586,8 @@
     "furniture": [
       { "prop": "barred-tomb", "at": { "q": 3, "r": -5 } },
       { "prop": "sarcophagus", "at": { "q": 2, "r": -2 } },
-      { "prop": "candles", "at": { "q": 1, "r": -2 } },
-      { "prop": "candles", "at": { "q": 3, "r": -2 } },
-      { "prop": "great-brazier", "at": { "q": 3, "r": -4 } },
+      { "prop": "many-candles", "at": { "q": 1, "r": -2 } },
+      { "prop": "many-candles", "at": { "q": 3, "r": -4 } },
       { "prop": "statue", "at": { "q": 1, "r": -4 } },
       { "prop": "statue", "at": { "q": 4, "r": -2 } },
       { "prop": "spilled-coins", "at": { "q": 2, "r": -3 } },

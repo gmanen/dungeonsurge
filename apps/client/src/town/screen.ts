@@ -70,8 +70,8 @@ export interface TownScreenOptions {
   light?: string;
   /** The building the first of the party comes out of; without one they stand in the square. */
   from?: string | undefined;
-  /** The first of the party has learned something, on their card. Without it the card can only be looked at. */
-  onBuild?: ((build: CharacterBuild) => void) | undefined;
+  /** Somebody has learned something, on the card: `at` is their place in the party. Without it the card can only be looked at. */
+  onBuild?: ((build: CharacterBuild, at: number) => void) | undefined;
   onDungeon(): void;
   onBack(): void;
 }
@@ -200,11 +200,14 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     on: { click: () => setLight(names[(names.indexOf(light) + 1) % names.length]!) },
   });
   let card: CardView | null = null;
-  let owner = options.party[0];
+  /** The party as it is after what was learned here, the card's owner first. */
+  const people = [...options.party];
   /** Points wait to be spent: the button says so. */
   const cardPoints = h("b", { class: "card-points" });
   function showPoints(): void {
-    const points = owner && options.onBuild ? pointsLeft(content, owner) : 0;
+    const points = options.onBuild
+      ? people.reduce((all, build) => all + pointsLeft(content, build), 0)
+      : 0;
     cardPoints.hidden = points === 0;
     cardPoints.textContent = String(points);
     cardPoints.setAttribute("aria-label", `, ${count(points, "point")} to spend`);
@@ -217,15 +220,17 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
       title: "Your adventurer card: who you are and what you can do",
       on: {
         click: () => {
+          const [owner, ...company] = people;
           if (!owner || card) return;
           onBlur();
           way = [];
           card = viewCard(element, content, owner, {
             face: stage.portrait(memberKey(0), CARD_FACE, CARD_SITTING),
             ...(options.onBuild && {
-              onBuild: (build: CharacterBuild) => {
-                owner = build;
-                options.onBuild?.(build);
+              company,
+              onBuild: (build: CharacterBuild, at: number) => {
+                people[at] = build;
+                options.onBuild?.(build, at);
                 showPoints();
               },
             }),
@@ -251,7 +256,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
       "div",
       { class: "world-right" },
       h("div", { class: "run-place" }, where),
-      h("div", { class: "world-buttons" }, owner && cardButton, lightButton, back),
+      h("div", { class: "world-buttons" }, people.length > 0 && cardButton, lightButton, back),
     ),
     h(
       "div",
