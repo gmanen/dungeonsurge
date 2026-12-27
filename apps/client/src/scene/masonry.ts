@@ -17,7 +17,7 @@ import { scatter } from "./shapes.ts";
 /** Triangles with positions, normals, texture coordinates and colours, collected one by one. */
 export class Soup {
   /** Position, normal, texture coordinates, colour, share: this many numbers a point. */
-  private static readonly SIZE = 12;
+  static readonly SIZE = 12;
   private data = new Float32Array(Soup.SIZE * 1024);
   private points = 0;
 
@@ -57,7 +57,7 @@ export class Soup {
    * Points that are the same in every number become one that its triangles share: the picture is
    * the same, and the graphics card works each out once instead of once a triangle.
    */
-  private shareCorners(): { data: Float32Array<ArrayBuffer>; index: Uint32Array<ArrayBuffer> } {
+  shape(): Shape {
     const { SIZE } = Soup;
     const data = this.data.slice(0, this.points * SIZE);
     const bits = new Uint32Array(data.buffer);
@@ -98,17 +98,29 @@ export class Soup {
   }
 
   build(shared = false): BufferGeometry {
-    const g = new BufferGeometry();
-    const { data, index } = this.shareCorners();
-    g.setIndex(new BufferAttribute(index, 1));
-    const buffer = new InterleavedBuffer(data, Soup.SIZE);
-    g.setAttribute("position", new InterleavedBufferAttribute(buffer, 3, 0));
-    g.setAttribute("normal", new InterleavedBufferAttribute(buffer, 3, 3));
-    g.setAttribute("uv", new InterleavedBufferAttribute(buffer, 2, 6));
-    g.setAttribute("color", new InterleavedBufferAttribute(buffer, 3, 8));
-    if (shared) g.setAttribute("share", new InterleavedBufferAttribute(buffer, 1, 11));
-    return g;
+    return geometryOf(this.shape(), shared);
   }
+}
+
+/** Triangles as plain numbers, which can go from one thread to another. */
+export interface Shape {
+  /** `Soup.SIZE` numbers a point. */
+  data: Float32Array<ArrayBuffer>;
+  /** Three points a triangle. */
+  index: Uint32Array<ArrayBuffer>;
+}
+
+/** `shared`: with how much of it shows where another surface lies under it. */
+export function geometryOf({ data, index }: Shape, shared = false): BufferGeometry {
+  const g = new BufferGeometry();
+  g.setIndex(new BufferAttribute(index, 1));
+  const buffer = new InterleavedBuffer(data, Soup.SIZE);
+  g.setAttribute("position", new InterleavedBufferAttribute(buffer, 3, 0));
+  g.setAttribute("normal", new InterleavedBufferAttribute(buffer, 3, 3));
+  g.setAttribute("uv", new InterleavedBufferAttribute(buffer, 2, 6));
+  g.setAttribute("color", new InterleavedBufferAttribute(buffer, 3, 8));
+  if (shared) g.setAttribute("share", new InterleavedBufferAttribute(buffer, 1, 11));
+  return g;
 }
 
 /** Texture tiles per scene unit on worked stone. */

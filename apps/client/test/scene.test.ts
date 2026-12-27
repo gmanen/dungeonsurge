@@ -20,16 +20,12 @@ import { createShaft, paintLamps } from "../src/scene/lamplight.ts";
 import {
   drains,
   foreground,
-  HIGH_WALL,
-  isLowWall,
   MIDDLE,
-  openings,
   rockAround,
   stretches,
-  TALL_WALL,
-  WALL_HEIGHT,
   wallMount,
 } from "../src/scene/dungeon.ts";
+import { HIGH_WALL, isLowWall, openings, TALL_WALL, WALL_HEIGHT } from "../src/scene/stonework.ts";
 import { blocks } from "../src/scene/masonry.ts";
 import { PALE, struckLook } from "../src/scene/struck.ts";
 import { createPools } from "../src/scene/cel.ts";
@@ -218,6 +214,16 @@ describe("walls", () => {
     // The view is turned so that a hex direction goes straight up the screen.
     expect(isLowWall({ q: -1, r: 1 }, isFloor)).toBe(true);
     expect(isLowWall({ q: 1, r: -1 }, isFloor)).toBe(false);
+  });
+
+  it("a wall that shows only its dark back is cut low for a floor behind its edge; one with a floor before it stands", () => {
+    const wall: Hex = { q: 0, r: 0 };
+    // Behind it (up the screen) and to its right.
+    const aside: Hex = { q: 2, r: -1 };
+    const before: Hex = { q: -1, r: 1 };
+    const among = (floors: Hex[]) => (h: Hex) => floors.some((f) => hexKey(f) === hexKey(h));
+    expect(isLowWall(wall, among([aside]))).toBe(true);
+    expect(isLowWall(wall, among([aside, before]))).toBe(false);
   });
 
   it("goes on with ever darker rock in front of a room, and leaves its back alone", () => {

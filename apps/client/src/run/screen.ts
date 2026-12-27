@@ -33,7 +33,7 @@ import {
 } from "@dungeonsurge/core";
 import type { Mixer } from "../audio/mixer.ts";
 import { h, replace } from "../dom.ts";
-import { createClearing } from "../fight/clear.ts";
+import { closerBy, createClearing, easeCloser, isSmall } from "../fight/clear.ts";
 import { runFight, startFight, type Fight } from "../fight/fight.ts";
 import {
   ANY_WALK_KEYS,
@@ -128,6 +128,10 @@ const NOTICE_MS = 3200;
 const ROOM_SECONDS = 3;
 const LINE_MS = 4000;
 /** Seconds the dark takes to lift from whoever wakes. */
+/** Between the leader and whoever they fight, if somebody is there. */
+const halfway = (at: Point, foe: Point | undefined): Point =>
+  foe ? { x: (at.x + foe.x) / 2, y: (at.y + foe.y) / 2 } : at;
+
 const LIFTING = 0.9;
 /** After the last fight of a run the world stands and time runs slowly for so long, then the party cheers. */
 const TRIUMPH = 1.3;
@@ -200,6 +204,8 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   let lean = { x: 0, y: 0 };
   /** And how far it gives way, so that no panel hides the party in a fight. */
   let give = { x: 0, y: 0 };
+  /** How much closer a fight is seen, on a small screen. */
+  let closer = 1;
   let view: FightView | null = null;
   /** The player's character has just fallen: what follows waits until one has seen it. */
   let fall: Fall | null = null;
@@ -1165,11 +1171,30 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     const at =
       view?.leaderPoint() ?? (leader ? memberPoint(last.before[0], leader.pos, t) : { x: 0, y: 0 });
     const { width, height } = renderer.screenSize();
+    // A small screen has no room for companions who keep their distance: what matters there is the enemy.
+    const watched = !view
+      ? []
+      : isSmall({ width, height })
+        ? view.foes().map((foe) => foe.at)
+        : view.otherPoints();
     if (!view?.aiming() && !paused && !noting) {
       const towards = view
-        ? leanTowards(at, view.otherPoints(), { width, height, zoom: camera.zoom })
+        ? leanTowards(at, watched, { width, height, zoom: camera.zoom * closer })
         : { x: 0, y: 0 };
       lean = easeLean(lean, towards, seconds);
+    }
+    if (!paused && !noting) {
+      const by = closerBy(
+        { ...at, width, height, zoom: camera.zoom },
+        (zoom) => {
+          const towards = leanTowards(at, watched, { width, height, zoom });
+          return { x: at.x + towards.x, y: at.y + towards.y };
+        },
+        at,
+        view?.foes() ?? [],
+        clearing.panels,
+      );
+      closer = easeCloser(closer, by, seconds);
     }
     // In a talk: whoever talks around the fire, over what is said.
     if (close === 0) framed = null;
@@ -1179,7 +1204,8 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       framed = framed ? easeShot(framed, next, seconds) : next;
     }
     const center = scene && framed ? framed.middle : at;
-    const zoom = camera.zoom + ((framed?.zoom ?? camera.zoom) - camera.zoom) * close;
+    const own = camera.zoom * closer;
+    const zoom = own + ((framed?.zoom ?? own) - own) * close;
     const under = scene
       ? viewToWorld(
           { x: 0, y: 0, width, height, zoom },
@@ -1189,7 +1215,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     const middle = { x: center.x + lean.x + under.x, y: center.y + lean.y + under.y };
     if (!paused && !noting)
       give = clearing.next(
-        { ...middle, width, height, zoom: camera.zoom },
+        { ...middle, width, height, zoom: own },
         view?.partyPoints() ?? [],
         seconds,
         view?.aiming() ?? false,
@@ -1234,6 +1260,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       members: state.party.map((m, i) =>
         fighting.has(i) ? null : memberPoint(last.before[i], m.pos, t),
       ),
+      fighting: state.fight ? halfway(at, view?.foe()?.at) : null,
       bubbles: talk.at(now),
       rest: restLeft > 0 ? { around: restAt } : null,
       talk: scene && { speaker: scene.speaker },

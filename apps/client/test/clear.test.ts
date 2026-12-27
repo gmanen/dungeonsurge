@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   besidePanels,
+  CLOSER,
+  closerBy,
+  easeCloser,
   easeGiving,
   foeToWatch,
   GIVE_ROOM,
@@ -144,5 +147,71 @@ describe("a label over the scene", () => {
     const place = besidePanels({ x: 100, y: 240 }, size, panels, view, 8);
     expect(free(place)).toBe(true);
     expect(place).toEqual({ x: 100, y: cards.bottom + 8 });
+  });
+});
+
+describe("a fight on a small screen is seen from closer", () => {
+  const phone: IsoView = { x: 0, y: 0, zoom: 1.8, width: 412, height: 915 };
+  const on = (x: number, y: number): Point => viewToWorld(phone, { x, y });
+  const me = on(206, 457);
+  const buttons: Box = { left: 0, right: 412, top: 700, bottom: 915 };
+  const closer = (foes: Point[], view = phone, panels = [buttons]): number =>
+    closerBy(
+      view,
+      () => me,
+      me,
+      foes.map((at) => ({ at, size: 1 })),
+      panels,
+    );
+
+  it("with the enemies near, the view comes as close as it may", () => {
+    expect(closer([on(260, 430)])).toBeCloseTo(CLOSER);
+  });
+
+  it("it stays where it was if an enemy would leave the picture or go behind the buttons", () => {
+    expect(closer([on(260, 430), on(390, 300)])).toBe(1);
+    expect(closer([on(206, 640)])).toBe(1);
+  });
+
+  it("whatever the distance, every enemy that was whole in the picture still is", () => {
+    for (let x = 60; x <= 350; x += 29)
+      for (let y = 200; y <= 640; y += 40) {
+        const foe = on(x, y);
+        const by = closer([foe]);
+        const p = worldToView({ ...phone, x: me.x, y: me.y, zoom: phone.zoom * by }, foe);
+        if (by === 1) continue;
+        expect(p.x).toBeGreaterThan(20);
+        expect(p.x).toBeLessThan(392);
+        expect(p.y).toBeLessThan(buttons.top);
+      }
+  });
+
+  it("without a fight, or on a computer, nothing changes", () => {
+    expect(closer([])).toBe(1);
+    expect(closer([on(260, 430)], { ...phone, width: 1280, height: 800 }, [])).toBe(1);
+  });
+
+  it("it goes away faster than it comes closer", () => {
+    expect(easeCloser(1, CLOSER, 0.5) - 1).toBeLessThan(CLOSER - easeCloser(CLOSER, 1, 0.5));
+  });
+});
+
+describe("on a small screen one sees every blow coming", () => {
+  const phone: IsoView = { x: 0, y: 0, zoom: 1.8, width: 412, height: 915 };
+  const on = (x: number, y: number): Point => viewToWorld(phone, { x, y });
+  const none: Point = { x: 0, y: 0 };
+
+  it("an archer beyond the edge comes into the picture, though a companion on the other side leaves it", () => {
+    const [me, goblin, archer, friend] = [on(206, 457), on(260, 440), on(450, 380), on(25, 500)];
+    const by = giveWay(phone, me, [friend], [], none, { at: goblin, size: 1 }, [archer]);
+    expect(worldToView(phone, archer).x + by.x).toBeLessThan(412 - 15);
+    expect(worldToView(phone, friend).x + by.x).toBeLessThan(15);
+  });
+
+  it("but never at the price of the player's own figure", () => {
+    const me = on(206, 457);
+    const archers = [on(520, 380), on(540, 420), on(560, 460)];
+    const by = giveWay(phone, me, [], [], none, { at: on(500, 440), size: 1 }, archers);
+    expect(206 + by.x).toBeGreaterThan(WORLD_HEX * 0.6 * phone.zoom - 1);
   });
 });

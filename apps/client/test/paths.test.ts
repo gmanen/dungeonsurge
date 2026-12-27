@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { loadContent } from "@dungeonsurge/content";
 import { createRng, generateDungeon, hexKey } from "@dungeonsurge/core";
 import { hexToPixel, pixelToHex } from "../src/layout.ts";
-import { openings } from "../src/scene/dungeon.ts";
+import { openings } from "../src/scene/stonework.ts";
 import { tracks } from "../src/scene/paths.ts";
 
 describe("worn paths", () => {
