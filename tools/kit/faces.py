@@ -275,15 +275,16 @@ EYES["sunny"] = {
 # The lid half down, long lashes: awake, but in no hurry to show it. Ice blue that turns to mint.
 EYES["drowsy"] = {
     "deep": True,
-    "size": 0.0264,
-    "tall": 1.06,
-    "lid": [(-246, -12), (-198, 34), (-112, 66), (6, 78), (124, 77), (218, 58), (280, 22)],
+    "size": 0.0262,
+    "tall": 1.14,
+    "lid": [(-250, -16), (-200, 40), (-112, 76), (6, 90), (124, 92), (220, 74), (284, 36)],
     "foot": [(264, 0), (232, -50), (168, -106), (70, -138), (-50, -138), (-140, -106), (-206, -52)],
-    "heavy": 88,
-    "iris": (0, 4, 162, 160),
+    "heavy": 84,
+    "iris": (0, 6, 156, 164),
     "second": "#86d8d4",
-    "fold": ([(-160, 138), (-44, 172), (98, 182), (238, 154)], [1, 9, 11, 1]),
-    "brow": ([(-252, 208), (-108, 236), (94, 244), (300, 196)], [18, 30, 23, 3]),
+    "pool": "#c4f2ea",
+    "fold": ([(-160, 146), (-44, 182), (98, 194), (246, 166)], [1, 9, 11, 1]),
+    "brow": ([(-262, 240), (-112, 266), (96, 276), (318, 232)], [13, 27, 22, 2]),
     "points": [(1.0, (96, 20), 48), (0.90, (92, 40), 42), (0.79, (66, 50), 28)],
     "ticks": [(0.10, (34, -14), 13)],
     "shut": ([(-252, -12), (-122, -62), (44, -76), (196, -54), (300, -6)], [6, 22, 34, 30, 4]),
@@ -741,7 +742,7 @@ FACES = {
     "pim": dict(x=0.0388, y=0.0925, eyes="impish", mouth="soft", deep=dict(rise=8), nose="drawn", brows=(28, 26, 6), smile=0.0010, smirk=0.0034, wide=1.35, blush=0.16),
     "orwen": dict(x=0.0384, y=0.0945, eyes="ember", mouth="still", deep=dict(rise=8), nose="strong", brows=(6, 30, 10), smirk=0.0046, wide=1.6, blush=0.0),
     "elin": dict(x=0.0382, y=0.0935, eyes="sunny", mouth="soft", smile=0.0038, wide=1.42, deep=dict(rise=26), nose="drawn", brows=(2, 14, 8), blush=0.20, flush=(0.044, 0.0640, 0.0165, 0.0045), nick=1),
-    "isolde": dict(x=0.0378, y=0.0935, eyes="drowsy", mouth="still", deep=dict(), pleased=dict(mouth="soft", smile=0.0040, wide=1.25, deep=dict(lid=10, rise=60, pupil=1.12, glint=1.4)), surprised=dict(deep=dict(lid=-26, rise=-6, iris=0.90, pupil=0.86, brow=20)), nose="drawn", brows=(10, 14, 2), smirk=0.0004, wide=1.05, blush=0.05),
+    "isolde": dict(x=0.0384, y=0.0945, eyes="drowsy", mouth="still", deep=dict(), mole=(0.0335, 0.0600), pleased=dict(mouth="soft", smile=0.0036, wide=1.32, deep=dict(lid=10, rise=60, pupil=1.12, glint=1.4)), surprised=dict(deep=dict(lid=-26, rise=-6, iris=0.90, pupil=0.86, brow=20)), nose="drawn", brows=(10, 14, 2), smirk=0.0004, wide=1.05, blush=0.05),
     "quill": dict(x=0.0412, y=0.0953, eyes="eager", mouth="eager", deep=dict(), effort=dict(deep=dict(lid=34, tilt=54, flat=56, rise=46, iris=0.95, pupil=0.74, glint=0.8), mouth="set", brows=(198, -108, -104)), pleased=dict(deep=dict(lid=2, tilt=-10, rise=66, pupil=1.15, glint=1.5), mouth="beam", brows=(-10, 40, 34), blush=0.55), nose="small", brows=(0, 6, 0), blush=0.42, flush=(0.0465, 0.0545, 0.015, 0.006), freckles="bridge"),
     "odo": dict(x=0.0384, y=0.0940, eyes="patient", mouth="calm", deep=dict(rise=16), smile=0.0022, wide=1.5, nose="strong", brows=(-14, 14, 18), blush=0.0, lines="worn"),
     "finch": dict(x=0.0386, y=0.0945, eyes="roguish", mouth="soft", deep=dict(rise=10), nose="strong", brows=(0, 26, 6), smile=0.0004, smirk=0.0034, wide=1.3, blush=0.08, pleased=CLOSED),
@@ -797,7 +798,7 @@ for _how, _who in HURT.items():
 # Whose heads are made of clean planes (`planes.py`): the mouth lies on a flat place. On the others it bends round the face, and a level
 # line looks as if its ends hung down, so its paint is bent the other way: by so much for a closed mouth, and for an open one.
 CHOSEN = ("he-frank", "he-piercing", "he-eager", "he-easy", "she-dewy", "she-still", "she-feline", "she-bold")  # the eyes a player chooses from
-PLANE = ("quill", "rhosyn", "maren", "mirelle", "elin", "brakk", *CHOSEN)
+PLANE = ("quill", "rhosyn", "maren", "mirelle", "elin", "isolde", "brakk", *CHOSEN)
 BOW = {"soft": 9, "glad": 11.5, "smile": 11.5, "say": 12, "ah": 14}
 RARE = ("surprised", "worried")  # only faces whose eyes are drawn in depth show these
 
@@ -1250,6 +1251,9 @@ def paint(look, shut=False, mood=None, close=False, apart=False):
         up = f.get("brows", (0, 0, 0))[1 if m > 0 else 2] + f.get("deep", {}).get("brow", 0)
         at = lambda a, b: (m * (f["x"] + a * k), f["y"] + (b + up) * k * EYES[f["eyes"]]["tall"])
         c.lay(c.shape(stroke([at(136, 312), at(172, 238), at(192, 176)], [0.0002, 0.0014, 0.0002])), (216, 216, 216), SKIN)
+    if f.get("mole"):
+        x, y = f["mole"]
+        c.lay(c.shape(disc(x, y, 0.0011, 0.0011)), (84, 84, 84), SKIN, 0.95)
     if f.get("cut"):
         # Across the bridge of the nose, long healed.
         c.lay(c.shape(stroke([(0.0250, 0.0800), (0.0040, 0.0765), (-0.0205, 0.0685)], [0.0003, 0.0036, 0.0003])), (222, 222, 222), SKIN)
