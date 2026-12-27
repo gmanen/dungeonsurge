@@ -308,7 +308,10 @@ export interface RunSummary {
   surveys: number;
   party: Array<{
     name: string;
+    /** Earned on this run. */
     xp: number;
+    /** What they have towards the level after `level`, earlier runs counted in. */
+    towardsNext: { xp: number; of: number };
     levelsGained: number;
     level: number;
     injuries: Injury[];

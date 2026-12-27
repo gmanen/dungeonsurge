@@ -1,0 +1,68 @@
+import { indexContent, loadContent, type CharacterBuild } from "@dungeonsurge/content";
+import { blankForm, register, validateBuild } from "@dungeonsurge/core";
+import { describe, expect, it } from "vitest";
+import { pointsLeft, skillRows, spendPoint } from "../src/guild/spend.ts";
+
+const content = loadContent();
+const [first, second] = content.registration.skills.map((s) => s.skill);
+/** Somebody back from their first run. */
+const mina: CharacterBuild = {
+  ...register(content, { ...blankForm(content), name: "Mina", skill: first! }, "mina"),
+  level: 2,
+};
+const row = (build: CharacterBuild, id: string) =>
+  skillRows(content, build).find((r) => r.skill.id === id)!;
+const spent = (build: CharacterBuild, skill: string, change: 1 | -1 = 1): CharacterBuild => {
+  const edit = spendPoint(content, build, skill, change);
+  if (!edit.ok) throw new Error(edit.error);
+  return edit.build;
+};
+
+describe("spending points on the adventurer card", () => {
+  it("a new skill is ready to be used at once", () => {
+    expect(pointsLeft(content, mina)).toBe(1);
+    const after = spent(mina, second!);
+    expect(after.loadout).toEqual([first, second]);
+    expect(pointsLeft(content, after)).toBe(0);
+    expect(validateBuild(content, after)).toEqual([]);
+  });
+
+  it("a better one stays where it was, and says beforehand what gets better", () => {
+    expect(row(mina, first!).brings).toBe("Next level: Heals 34% of max health.");
+    const after = spent(mina, first!);
+    expect(after.loadout).toEqual([first]);
+    expect(row(after, first!).level).toBe(2);
+  });
+
+  it("nobody spends more than they have, and a point can be taken back", () => {
+    const after = spent(mina, second!);
+    expect(spendPoint(content, after, first!, 1).ok).toBe(false);
+    expect(row(after, first!).addBlocker).toContain("no skill points left");
+    expect(spent(after, second!, -1)).toEqual(mina);
+  });
+
+  it("with a full loadout a new skill is learned all the same", () => {
+    const [none, ...full] = content.registration.skills.map((s) => s.skill);
+    const limit = content.rules.loadoutLimit;
+    const small = { ...content, rules: { ...content.rules, loadoutLimit: full.length } };
+    const many = {
+      ...mina,
+      level: 9,
+      skills: Object.fromEntries(full.map((id) => [id, 1])),
+      loadout: full,
+    };
+    expect(limit).toBeGreaterThanOrEqual(full.length);
+    const edit = spendPoint(small, many, none!, 1);
+    expect(edit.ok && edit.build.skills[none!]).toBe(1);
+    expect(edit.ok && edit.build.loadout).toEqual(full);
+  });
+
+  it("nothing is offered that does nothing yet", () => {
+    const offered = skillRows(content, mina).map((r) => r.skill.id);
+    expect(offered).toEqual(
+      expect.arrayContaining(content.registration.skills.map((s) => s.skill)),
+    );
+    expect(offered).not.toContain("keen-eye");
+    expect(indexContent(content).skills.has("keen-eye")).toBe(true);
+  });
+});

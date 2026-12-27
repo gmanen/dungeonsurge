@@ -163,6 +163,11 @@ export function openRunEndScreen(options: RunEndOptions): { close(): void } {
         null,
         h("b", { class: "run-end-name" }, member.name),
         h("p", null, h("b", null, `+${member.xp} XP`), ` · level ${member.level}`),
+        h(
+          "p",
+          { class: "muted small" },
+          `${member.towardsNext.xp} of ${member.towardsNext.of} XP to level ${member.level + 1}`,
+        ),
         member.levelsGained > 0 &&
           h("p", { class: "level-up" }, `Up ${count(member.levelsGained, "level")}!`),
       ),
