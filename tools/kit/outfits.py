@@ -1481,12 +1481,13 @@ def guige(s, hide, dark, metal, thread, top=(-0.098, 1.40), low=(0.165, 1.135), 
         s.part.tube([c + f[2] * 0.0105 + f[0] * 0.0125 * math.cos(b_) + f[1] * (0.0125 * math.sin(b_) + 0.012) for b_ in turn_], 0.0026, metal, trunk, sides=5, up=f[2], loop=True)
 
 
-def sling(s, half, hide, dark, metal, thread, top=1.42, grip=(0.055, 1.165), foot=(0.165, 0.985), slit=True, bend=0.42, way=None):
+def sling(s, half, hide, dark, metal, thread, top=1.42, grip=(0.055, 1.165), foot=(0.165, 0.985), slit=True, bend=0.42, way=None, rim=1.372):
     """
     What carries a bow: a strap from under the collar, down the back over everything worn, through a stitched slit (or, without `slit`, open) to the belt,
     with two loops about the grip. The bow (each end `half` from its grip) lies on the back, flat against it; the bones `bow` and
     `bowfoot` say where its grip is and where it points. `bend`: 0 for a staff, which the strap
-    then crosses, or it would hide it; `way`: places (x, y) the strap of a staff goes through instead, by its grip. Call it last.
+    then crosses, or it would hide it; `way`: places (x, y) the strap of a staff goes through instead, by its grip;
+    `rim`: how high the collar begins that it goes in under. Call it last.
     """
     z = behind(s.part)
     grip, foot = np.array(grip), np.array(foot)
@@ -1519,8 +1520,8 @@ def sling(s, half, hide, dark, metal, thread, top=1.42, grip=(0.055, 1.165), foo
         side = beside_[-1]
     low = np.array([min(z(*(q + e * w)) for w in (-0.017, 0, 0.017)) for q, e in zip(line, beside_)])
     if way is not None:  # in under the rim of a collar, not over it
-        in_ = line[:, 1] > 1.372
-        low[in_] = low[~in_][0] + (line[in_, 1] - 1.372) * 1.7
+        in_ = line[:, 1] > rim
+        low[in_] = low[~in_][0] + (line[in_, 1] - rim) * 1.7
     hull = []
     for p in zip(u, low):
         while len(hull) > 1 and (hull[-1][1] - hull[-2][1]) * (p[0] - hull[-2][0]) >= (p[1] - hull[-2][1]) * (hull[-1][0] - hull[-2][0]):
