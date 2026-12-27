@@ -367,6 +367,9 @@ function layFlat(group: Object3D, bow: boolean, k: number): void {
 /** How far a bow is turned in the hand while nobody draws it: its string is outside the forearm, not in it. */
 const CANT = -1.1;
 
+/** How far a bow in its loops is turned up behind somebody who sits. */
+const TIPPED = 0.45;
+
 /** In the loops of its strap a bow or a staff lies flat on the back, its string below; behind somebody who sits it is turned up, off the floor. */
 function lieInLoops(
   bow: Group,
@@ -376,7 +379,7 @@ function lieInLoops(
   headUp: boolean,
 ): void {
   POINT.copy(foot ?? grip).sub(grip);
-  if (low) POINT.applyAxisAngle(FLAT.set(0, 0, 1), 0.45);
+  if (low) POINT.applyAxisAngle(FLAT.set(0, 0, 1), TIPPED);
   POINT.normalize();
   if (headUp) POINT.negate();
   FLAT.set(0, 0, 1).addScaledVector(POINT, -POINT.z).normalize();
@@ -523,6 +526,8 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     const { group, hand, stow, shield: isShield, floats, hangs, headUp, slung } = thing;
     const isBow = group === bowstring?.group;
     const loops = !on && (isBow || (headUp && !slung)) ? bone("bow") : undefined;
+    // The leather that holds a bow goes with it, and hangs straight without it.
+    if (isBow) rig.root.getObjectByName("bowrest")?.rotation.set(0, 0, loops && low ? TIPPED : 0);
     const ring = !on && floats ? bone("orb") : loops;
     const at = ring ?? bone(on ? `hand${hand}` : stow);
     group.position.set(0, 0, 0);
