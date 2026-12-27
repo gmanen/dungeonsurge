@@ -1,18 +1,20 @@
 /**
  * What the next place will need, fetched while the player is still busy in
- * this one. Only the files: nothing is unpacked or built before it is asked for.
+ * this one. Only the files: nothing is unpacked or built before it is asked for,
+ * but the stone of a dungeon, which a second thread can lay.
  */
 import { loadCity, type Content } from "@dungeonsurge/content";
 import type { RunState } from "@dungeonsurge/core";
 import { fetchAhead } from "./files.ts";
 import { DESK_FILES } from "./guild/desk.ts";
-import { groupTurns } from "./run/world.ts";
+import { groupTurns, planPlace } from "./run/world.ts";
 import { characterFigure, monsterFigure } from "./scene/appearance.ts";
 import type { FigureSpec } from "./scene/appearance.ts";
 import { isCovered } from "./scene/cover.ts";
 import { characterUrl, closeupUrl, filesOf } from "./scene/models/character.ts";
 import { shapesNamed } from "./scene/models/needs.ts";
 import { wornFiles } from "./scene/models/worn.ts";
+import { layAhead } from "./scene/stoneAhead.ts";
 import { ALL_SURFACES, surfaceFiles } from "./scene/surfaces.ts";
 import { townFiles } from "./scene/town.ts";
 import { folkFigure } from "./town/folk.ts";
@@ -46,6 +48,7 @@ export function cityAhead(): void {
  */
 export async function dungeonAhead(content: Content, state: RunState): Promise<void> {
   const { map, groups, party, meeting } = state;
+  layAhead(planPlace(content, map).site);
   const people = [...party, ...(meeting?.people ?? [])];
   fetchAhead([
     ...surfaceFiles(ALL_SURFACES),

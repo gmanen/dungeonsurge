@@ -15,6 +15,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import goods as sold  # noqa: E402
 from seen import seen  # noqa: E402
 from shapes import linear, noise, rope, unit  # noqa: E402
 from town import (  # noqa: E402
@@ -512,10 +513,11 @@ def quest_board(seed=33000, tiles=RUST):
             if r.random() < 0.16:
                 continue
             w, h, a = r.uniform(0.3, 0.42), r.uniform(0.34, 0.46), r.uniform(-0.12, 0.12)
-            q = flat([(-w / 2, -h / 2, 0), (w / 2, -h / 2, 0), (w / 2, h / 2, 0.03), (-w / 2, h / 2, 0.02)], pick(r, NOTE), "plain", 2, 2, facing=(0, 0, 1), wash=0.03)
-            out.append(q.put((x + r.uniform(-0.04, 0.04), y + r.uniform(-0.05, 0.05), 0.21), (0, 0, a)))
+            put = lambda q, at, turn: q.put(rot=(0, 0, turn)).put(at)
+            at = (x + r.uniform(-0.04, 0.04), y + r.uniform(-0.05, 0.05), 0.205)
+            out += [put(q, at, a) for q in sold.notice(w, h, pick(r, NOTE), seed + 60 + col * 3 + int(y * 2))]
             if r.random() < 0.45:
-                out.append(lathe([(0.05, 0), (0, 0.04)], SMITHS, "plain", 1, 6).put(rot=(math.pi / 2, 0, 0)).put((x, y - h * 0.28, 0.23)))
+                out += [put(q, (x + r.uniform(-0.05, 0.08), y - h * 0.3, 0.235), a * 2) for q in sold.seal(SMITHS, seed + 90 + col)]
         x += 0.48
     return out
 

@@ -15,13 +15,9 @@ export function letGoOnceSent(geometry: BufferGeometry): void {
   }
 }
 
-/** The same for something that can be pointed at: where its points are stays in the page, for `Raycaster`. */
-export function keepOnlyPoints(mesh: Mesh): void {
+/** The same for something that can be pointed at: where its `points` are stays in the page, for `Raycaster`. */
+export function keepOnlyPoints(mesh: Mesh, points: Float32Array): void {
   const { geometry } = mesh;
-  const position = geometry.getAttribute("position");
-  const points = new Float32Array(position.count * 3);
-  for (let i = 0; i < position.count; i++)
-    points.set([position.getX(i), position.getY(i), position.getZ(i)], i * 3);
   const bare = new BufferGeometry();
   bare.setAttribute("position", new BufferAttribute(points, 3));
   if (geometry.index) bare.setIndex(new BufferAttribute(geometry.index.array.slice(), 1));

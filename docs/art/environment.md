@@ -73,7 +73,7 @@ Each step hides the faults of the one after it, so go in this order.
   in slow banks (`scene/murk.ts`), the same behind the place and over it, so that
   no unseen wall shows against it. It gives depth for almost nothing.
 
-## Stone (`look/carve.ts`, `scene/masonry.ts`, `scene/dungeon.ts`)
+## Stone (`look/carve.ts`, `scene/masonry.ts`, `scene/stonework.ts`)
 
 - Carve the height first and paint from it, then bake: `node look/bake.mjs slabs`.
   Look at any floor in any room with `/look/?scene=<room id>&floor=cobbles`.
@@ -129,6 +129,16 @@ another file, `python tools/props/split.py` is enough, without Blender.
   swords on a wall with nothing to carry them.
 - The check cannot tell whether a part makes sense, nor see models written in
   TypeScript. Look at each strap, hinge, chain and bracket and name what it holds.
+- A figure of stone or silk (`stone_guard`, `cocoon_sitting` in `remade.py`) is a body of `capsule`s and `blob`s
+  melted together, plate for plate, or as one and pulled taut (`wrapped`). `bands` winds thread round it: the
+  way is the hull of a cut through the body, so it runs straight over the hollows. Few broad bands read as a
+  cocoon by torchlight; many fine ones become a black tangle, because each gets an outline.
+- What a town sells, stores and hangs up is in `goods.py`: fruit, cabbages, pumpkins, bottles, sacks, casks,
+  pails, notices. Each is made with a seed, and `lying` tips a number of them into a box, large ones first,
+  each to where it comes to rest. A grid of equal balls is what made the old market look cheap.
+- What lies right under a flame is lit almost white, however dark its colour. Coals (`remade.py`) are
+  `glow`, which takes no light, with their light and soot in their own colours, and only the splits and the
+  gaps between them burn. `burns = True` keeps `shade` from darkening what glows.
 - To hang things, make what they hang from first: two pegs for a sword's guard, a board
   nailed to the wall for a trophy. `settle` lets a loose board drop onto the others.
 - Thin iron goes black before a dark floor. Give bars and chains a lighter colour
@@ -345,7 +355,8 @@ room's story are in `scene/models/stories.ts`.
   in the daylight; the store room's is a pot over the embers and
   a bed, behind the crates.
 - Put the story towards the far corner, `(radius, -radius)`: the walls there stand
-  high and face the camera. Those nearest to the camera are cut low.
+  high and face the camera. Those nearest to the camera are cut low, and so is a wall that shows
+  only its dark back beside a floor (`isLowWall` in `scene/stonework.ts`).
 - `at` is counted from the room's middle. One hex outside the room hangs the
   piece in the wall: a torch, a niche.
 - Doorways fall where the dungeon wants them. A piece in one stands a hex aside; one
@@ -400,7 +411,7 @@ sense from every side: a doorway standing alone there did not.
 
 ## Where a corridor opens into a room
 
-`openings` (`scene/dungeon.ts`) finds the gates. Each gets a pier at both ends of the
+`openings` (`scene/stonework.ts`) finds the gates. Each gets a pier at both ends of the
 wall, a little higher than it and mostly inside it, or the stump of one where the wall
 is cut low for the camera, and worn stones straight across the floor. Never put
 anything overhead: whoever stands under it could not be seen.

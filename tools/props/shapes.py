@@ -71,6 +71,8 @@ class Piece:
         self.uv = uv
         # The points at either end of what is long and thin: something has to hold them.
         self.ends = None
+        # It burns: what stands close takes nothing from its light.
+        self.burns = False
 
     def put(self, at=(0, 0, 0), rot=(0, 0, 0), scale=1.0):
         m = turn(*rot)
@@ -557,6 +559,8 @@ def shade(pieces, reach=0.3, rays=40, floor=True):
     rad = np.sqrt(i / rays)
     dome = np.stack([rad * np.cos(a), rad * np.sin(a), np.sqrt(1 - rad**2)], 1)
     for q in pieces:
+        if q.burns:
+            continue
         t = unit(np.cross(q.n, np.where(np.abs(q.n[:, :1]) > 0.7, [[0.0, 1, 0]], [[1.0, 0, 0]])))
         b = np.cross(q.n, t)
         lit = np.empty(len(q.p))
