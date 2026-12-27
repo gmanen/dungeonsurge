@@ -4,7 +4,7 @@ import { FRAME } from "../src/scene/idles.ts";
 import { poseHumanoid, type Motion, type Pose } from "../src/scene/pose.ts";
 import { mannerOf, standPose, type Temper } from "../src/scene/stances.ts";
 
-const TEMPERS: Temper[] = ["relaxed", "proud", "stern", "wary", "weary", "shy", "serving"];
+const TEMPERS: Temper[] = ["relaxed", "proud", "stern", "wary", "weary", "shy", "serving", "ready"];
 const pose = (): Pose => ({ turns: {}, lift: 0, rate: 12 }) as unknown as Pose;
 const hilt = { at: [0.22, 0.2, 0.08], way: [0, 0.9, 0.4] } as const;
 

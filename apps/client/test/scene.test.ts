@@ -1173,6 +1173,38 @@ describe("characters made of parts", () => {
     }
   });
 
+  it("a strap goes with what the player carries on the back, and is in the file", () => {
+    const look = { ...FIRST_LOOK, eyes: "she-dewy", fine: false };
+    const names = partNames(kit);
+    for (const armor of ["plain", "leather"] as const) {
+      const bare = kitParts({ ...look, armor });
+      const loaded = kitParts({ ...look, armor, strap: true });
+      expect(loaded.length, armor).toBe(bare.length + 1);
+      expect(names).toEqual(expect.arrayContaining(loaded));
+    }
+  });
+
+  it("whoever the player made stands ready, and only the women's clothes are taken in", () => {
+    const [builds, stances] = [new Set<string>(), new Set<string | undefined>()];
+    for (const { id, build, gazes, faces, hair } of content.registration.sexes) {
+      const look = {
+        ...FIRST_LOOK,
+        eyes: gazes[0]!.part,
+        face: faces[0]!.part,
+        hair: hair[0]!.part,
+      };
+      const { parts } = characterFigure(content, {
+        ...somebody,
+        appearance: { ...somebody.appearance!, parts: look },
+      });
+      expect(parts?.build, id).toBe(build);
+      if (parts?.build) builds.add(id);
+      stances.add(parts?.stance);
+    }
+    expect([...builds]).toEqual(["female"]);
+    expect([...stances]).toEqual(["ready"]);
+  });
+
   it("whoever signs up at the guild can be put together from files that are there", () => {
     for (const { faces, gazes, hair } of content.registration.sexes)
       for (const [face, eyes, style] of faces.flatMap((f) =>

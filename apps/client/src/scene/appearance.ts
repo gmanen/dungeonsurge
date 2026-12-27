@@ -105,6 +105,11 @@ export function characterFigure(content: Content, build: CharacterBuild): Person
   const parts = redrawn
     ? { who: look.model, hair: "spiky" as const, face: "calm" as const, ears: "round" as const }
     : look?.parts;
+  /** Somebody the player made: they all stand alike. */
+  const made = parts && "eyes" in parts && parts.eyes !== undefined;
+  const cut = made
+    ? content.registration.sexes.find((s) => s.gazes.some((g) => g.part === parts.eyes))?.build
+    : undefined;
   const colors = jobColors(content, build.jobs);
   const armor = build.equipment.find((worn) => KIT_ARMOR[items.get(worn.item)?.model ?? ""]);
   return {
@@ -123,12 +128,13 @@ export function characterFigure(content: Content, build: CharacterBuild): Person
       ? {
           parts: {
             who: parts.who,
-            stance: "stance" in parts ? parts.stance : undefined,
+            stance: ("stance" in parts ? parts.stance : undefined) ?? (made ? "ready" : undefined),
             gait: "gait" in parts ? parts.gait : undefined,
             hair: parts.hair,
             face: parts.face,
             eyes: "eyes" in parts ? parts.eyes : undefined,
             ears: parts.ears,
+            ...(cut ? { build: cut } : {}),
             armor: KIT_ARMOR[items.get(armor?.item ?? "")?.model ?? ""] ?? "plain",
             fine: rarities.get(armor?.rarity ?? "")?.fine ?? false,
             colors: {
