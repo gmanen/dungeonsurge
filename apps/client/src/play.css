@@ -609,6 +609,58 @@
   display: none;
 }
 
+/* What a newcomer's fight teaches, pointing at the button it speaks of. */
+.lesson {
+  position: absolute;
+  z-index: 5;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(calc(420 * var(--u)), 100% - 20px);
+  margin: 0;
+  padding: calc(10 * var(--u)) calc(18 * var(--u));
+  border-radius: calc(10 * var(--u));
+  background: #d9c7a3;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 55%);
+  color: var(--ink);
+  font-size: calc(21 * var(--u));
+  line-height: 1.3;
+  text-align: center;
+  pointer-events: none;
+}
+
+.lesson[hidden] {
+  display: none;
+}
+
+.lesson.has-button::after {
+  position: absolute;
+  bottom: -9px;
+  left: calc(var(--to) - 10px);
+  border: 10px solid transparent;
+  border-top-color: #d9c7a3;
+  border-bottom: 0;
+  content: "";
+}
+
+.is-taught .slot-face {
+  outline: 3px solid #ffcf7a;
+  outline-offset: 0;
+  animation: taught 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes taught {
+  to {
+    outline-color: rgb(255 207 122 / 25%);
+    outline-offset: 3px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-taught .slot-face {
+    animation: none;
+  }
+}
+
 /* The way to the dungeon, for whoever has yet to find it. */
 .play .town-sign {
   position: absolute;
@@ -1920,6 +1972,15 @@ body:has(.run-end-screen) {
   .world-offers {
     flex-wrap: wrap;
     justify-content: center;
+  }
+
+  .lesson {
+    max-width: 290px;
+    font-size: 17px;
+  }
+
+  .play .world-hint {
+    font-size: 15px;
   }
 }
 

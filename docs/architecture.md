@@ -817,8 +817,9 @@ the client needs to know something about the rules, add a query to `core`.
   board at the edge of the picture points to the door, and stands over it once that is in sight; a
   tap walks there. Only until the first run is done, and after that until the party has been once
   where the door leads now (`Story.entered`).
-- **What newcomers are told** (`fightHint`, `exploreHint` in `run/text.ts`): one line at the bottom,
-  one thing in each of the first fights. Only in a territory for `newcomers`.
+- **What newcomers are told** (`run/lessons.ts`): one thing in each fight, beside the button it speaks of,
+  until the player has done it; what they did by themselves is never taught. Between fights one line at the
+  bottom (`exploreHint` in `run/text.ts`). Only in a territory for `newcomers`.
 - **The adventurer card** (`guild/card.ts`): draws any build. The clerk hands it over, and
   `guild/view.ts` shows it over the city ("Card") and in a run ("Party and pack"). In a story's
   city it can be turned over to spend skill points, the companions' too (`guild/spend.ts`, pure, and
