@@ -800,9 +800,11 @@ the client needs to know something about the rules, add a query to `core`.
   meanwhile, the camera takes everybody who talks into the picture, and their faces are beside the
   words. The first time it begins a few steps from their fire; "Give me a moment" leaves a button
   to come back to it. The view (`run/shots.ts`) shows
-  everybody for the first line and then goes close to whoever speaks, never so that
-  somebody stands behind the words (`clearOfWords`); they look at each other,
-  but never away from the camera.
+  everybody for the first line and then goes as close as whoever speaks and the player allow, or
+  whoever speaks, the prop they speak of (`shows`) and the fire. These are always whole and clear of
+  the words, on an upright phone too; others nearby come in where it costs little (`shotOf`). For
+  that the people met stand near their fire (`at`), and the player walks up beside them first
+  (`run/aside.ts`). They look at each other, but never away from the camera.
 - **The sign to the dungeon** (`town/sign.ts`, pure; `signFor` in `story.ts`): in a story's city a
   board at the edge of the picture points to the door, and stands over it once that is in sight; a
   tap walks there. Only until the first run is done, and after that until the party has been once

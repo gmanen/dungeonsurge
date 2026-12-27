@@ -18,7 +18,7 @@
       },
       {
         "companion": "finch",
-        "at": { "q": -1, "r": -1 },
+        "at": { "q": 0, "r": -1 },
         "level": 3,
         "skills": { "suppressing-fire": 1, "mark-target": 1, "leave-him-alone": 1 },
         "loadout": ["leave-him-alone", "mark-target", "suppressing-fire"],
@@ -30,7 +30,7 @@
       },
       {
         "companion": "odo",
-        "at": { "q": 2, "r": 0 },
+        "at": { "q": 2, "r": -1 },
         "level": 3,
         "skills": { "mend": 2, "rebuke": 1 },
         "loadout": ["mend", "rebuke"],
@@ -80,10 +80,16 @@
         "who": "dorn",
         "text": "I had my shield up on the wrong side of the hall. She pushed Finch clear. Nobody was there to push her."
       },
-      { "id": "never-saw", "who": "finch", "text": "I never even saw it coming. She did." },
+      {
+        "id": "never-saw",
+        "who": "finch",
+        "shows": "cloaked-friend",
+        "text": "I never even saw it coming. She did."
+      },
       {
         "id": "stayed",
         "who": "odo",
+        "shows": "cloaked-friend",
         "text": "I stayed with her until it was over. That was all I could do."
       },
       {
