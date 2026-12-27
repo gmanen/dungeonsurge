@@ -93,14 +93,14 @@ def nicks(p, at):
 # --- the shoulders ------------------------------------------------------------------------------------------
 
 
-def plate(s, p, r, start, end, side=68, flare=0.10, thick=0.007, point=9, seed=0, off=(0.0, -0.012, 0.0), follow=35, edge=STEEL_WORN):
+def plate(s, p, r, start, end, side=68, flare=0.10, thick=0.007, point=9, seed=0, off=(0.0, -0.012, 0.0), follow=35, edge=STEEL_WORN, grid=(25, 11)):
     """One rigid plate on the shoulder, over the arm from `start` to `end` degrees: 0 is straight up, 90 straight out.
 
     Two nearly flat sides meet in a crease along the arm, so that the shade breaks along a line. Beyond 90 degrees
     it goes on straight down the arm. The lower edge comes to a point. `follow`: how much of the arm's turn, in
     hundredths, it goes along with. The lower a plate, the more, so that they slide under each other.
     """
-    u, t = np.meshgrid(np.linspace(-1, 1, 25), np.linspace(0, 1, 11))
+    u, t = np.meshgrid(np.linspace(-1, 1, grid[0]), np.linspace(0, 1, grid[1]))
     phi = side * D * u * (1 - 0.13 * np.abs(2 * t - 1) ** 5)
     low = end + point * (1 - np.abs(u)) + 1.6 * np.sin(5 * u + seed) + 1.0 * np.sin(11 * u + 2 * seed)
     a = (start + (low - start) * t) * D
