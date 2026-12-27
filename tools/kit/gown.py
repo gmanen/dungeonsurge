@@ -212,6 +212,14 @@ def belt(s):
     s.part.tube([at - way * 0.080, at + way * 0.075], 0.0165, s.plain(LINEN), "hips", sides=10)
     for h in (-0.030, 0.034):
         s.part.tube([at + way * (h - 0.006), at + way * (h + 0.006)], 0.0185, s.plain(BLUE_DARK if h < 0 else HIDE), "hips", sides=10)
+    # The loop it is pushed through: from behind the belt over its upper edge, down round the roll and back.
+    ring_ = np.linspace(-0.5, 1.5, 15) * math.pi
+    c = at + way * 0.012
+    side = unit(np.cross(way, f[2]))
+    loop = [c + 0.0205 * (f[2] * math.sin(x) + side * math.cos(x)) for x in ring_]
+    s.band(loop, [unit(q - c) for q in loop], 0.026, 0.0035, s.plain(BOOT_DARK), "hips")
+    tab = [on_torso(-100 * D, BELT + y, o)[0] for y, o in ((0.010, 0.036), (0.027, 0.046), (0.020, 0.055), (-0.010, 0.056))] + [c + f[2] * 0.0225]
+    s.band(tab, [[0, 1.0, 0], unit(f[2] + [0, 1.5, 0]), f[2], f[2], f[2]], 0.026, 0.0035, s.plain(BOOT_DARK), "hips")
 
 
 def lower(s):

@@ -1128,56 +1128,10 @@ def tassets(s, make, gold, spans, top=1.0, long=0.17, off=0.026, layers=3):
 
 
 def plate_common(s):
-    """A soldier's breastplate over a quilted coat, plain iron on the shoulders and shins."""
-    iron = s.plain(IRON, "metal")
-    q = s.patch(560, 330, (MAIN, 176))
-    weave(q, 51)
-    for u in np.linspace(0, 1, 23):
-        seam(q, [(u, 0), (u, 1)], 0.55, 0.006)
-    s.wrap(0.98, 1.4, 0.008, q, rows=16, cols=49)
-    sleeves(s, (MAIN, 180), off=0.014, to=0.587, puff=0.008, seed=52)
-    s.collar(s.patch(300, 70, (MAIN, 184)), 1.38, 1.432, 0.072, 0.064, gap=2, thick=0.01)
-    k = s.patch(860, 240, (MAIN, 180))
-    weave(k, 53)
-    pleats_paint(k, 12, 360, 0.66)
-    k.rect(0, 0.86, 1, 0.91, (TRIM, 170)).rect(0, 0.91, 1, 1, (MAIN, 104))
-    s.skirt("skirt", 1.02, 0.27, k, s.plain((MAIN, 100)), off=0.02, flare=0.19, pleats=12, deep=0.008, rows=11, swing=False)
-    p = s.patch(760, 330, IRON)
-    metal(p, 1.0)
-    rng = np.random.default_rng(54)
-    for _ in range(14):
-        u, v = rng.uniform(0.3, 0.7), rng.uniform(0.15, 0.9)
-        p.line([(u, v), (u + rng.uniform(-0.03, 0.03), v + rng.uniform(-0.04, 0.04))], 0.0022, "#4a535e")
-    p.rect(0, 0, 1, 0.045, "#525c68").rect(0, 0.93, 1, 1, "#525c68")
-    for u in np.linspace(0.02, 0.98, 25):
-        p.dot(u, 0.965, 0.0045, "#8d99a3")
-    plate_front(s, p, 1.075, 0.018, 0.004)
+    """`mail.py`."""
+    import mail
 
-    def cap(i):
-        g = s.patch(420, 90, IRON)
-        metal(g)
-        return g.rect(0, 0.86, 1, 1, "#525c68")
-
-    pauldrons(s, cap, ((0, 62, 0.086), (50, 84, 0.089)))
-    belt = s.patch(500, 48, LEATHER_DARK)
-    stitches(belt, [(0, 0.2), (1, 0.2)], LEATHER_PALE, 0.0025, 60)
-    s.belt(1.035, 0.04, 0.006, 0.024, belt)
-    at, f = on_torso(0, 1.035, 0.031)
-    s.buckle(at, f, 0.018, 0.02, iron, trunk)
-    s.pouch(-64, 0.99, 0.034, (0.032, 0.034, 0.018), s.plain(LEATHER), iron)
-    for m in (1, -1):  # shoulder straps of the breastplate
-        s.strap([(34 * m, 1.352), (52 * m, 1.378), (90 * m, 1.388), (130 * m, 1.372)], 0.03, 0.005, 0.02, s.plain(LEATHER_DARK), n=12)
-    trousers = legs(s, WOOL, puff=0.024)
-    drawn_folds(s, trousers, boots(s, BOOT, top=0.34, straps=((0.2, 0), (0.29, 0)), sole=SOLE), 0.34)
-
-    def shin():
-        g = s.patch(220, 240, IRON)
-        metal(g)
-        return g.rect(0, 0, 1, 0.05, "#525c68").rect(0, 0.95, 1, 1, "#525c68")
-
-    greaves(s, shin, None, top=0.42, knee=False, ridge=0.004)
-    bracer(s, IRON, iron, 2, off=0.023, trim="#525c68")
-    gloves(s, LEATHER)
+    mail.outfit(s)
 
 
 def plate_rare(s):
@@ -1315,7 +1269,7 @@ OUTFITS = {
 }
 # What carries a shield, a bow or a long weapon on the back, over each of these: a part of its own, shown with such a thing only
 # (`STRAPPED` in scene/models/kit.ts).
-STRAPS = {"plain": "starter", "cloth:common": "gown", "leather:common": "hide"}
+STRAPS = {"plain": "starter", "cloth:common": "gown", "leather:common": "hide", "plate:common": "mail"}
 FOLK = ("town:shirt", "town:apron", "town:skirt", "town:housework")  # folk.py
 NAMES = [f"outfit:{n}" for n in (*OUTFITS, *FOLK, *(f"strap:{o}" for o in STRAPS))]
 
