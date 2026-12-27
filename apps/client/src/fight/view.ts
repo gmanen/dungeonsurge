@@ -22,7 +22,7 @@ import {
   DODGE_CODE,
   isWalkKey,
   pressed,
-  nearestFoe,
+  foeToStrike,
   skillSlotOf,
   walkDirection,
 } from "./input.ts";
@@ -32,6 +32,7 @@ import type { MemberCard } from "./cards.ts";
 import type { FightRenderer, Placed, StruckWith } from "./renderer.ts";
 import type { Stick } from "./stick.ts";
 import { drawSymbol, symbolOf } from "./symbols.ts";
+import { drawThing } from "../things.ts";
 import { doing } from "./words.ts";
 
 export interface FightViewOptions {
@@ -87,6 +88,8 @@ const SPEECH_SECONDS = 2.6;
 const AIM_MS = 400;
 /** A place touched is aimed at for this long: time enough to tap an enemy, then a skill. */
 const TOUCHED_MS = 1500;
+/** A tap of the strike button is over before the fight's clock moves on: it counts for this long. */
+const TAP_MS = 120;
 /** From the start of a strike to the moment it lands, as a share of the movement. */
 const SWING = 0.28;
 /** Seconds a blow is seen before its numbers rise: a large burst, and any other. */
@@ -95,7 +98,7 @@ const BLOW_WAIT = 0.12;
 
 export function createFightView(options: FightViewOptions): FightView {
   const { content, renderer, mixer, host, fight } = options;
-  const { skills, looks, statuses, monsters } = indexContent(content);
+  const { skills, looks, statuses, monsters, items } = indexContent(content);
   const overlay = createFightOverlay(renderer);
   const units = Object.values(fight.state.units);
   const me = units.find((u) => u.role === "leader");
@@ -126,6 +129,12 @@ export function createFightView(options: FightViewOptions): FightView {
   /** Where on the ground that finger was last. */
   let touched: { at: Vec; until: number } | null = null;
   let attacking = false;
+  /** The finger on the strike button, and until when a mere tap of it counts. */
+  let striking: number | null = null;
+  let tapped = -Infinity;
+  /** Whom a finger that points nowhere aims at, and which way the player walks, on the ground. */
+  let fought: UnitId | null = null;
+  let way: Vec | null = null;
   let speech: Speech[] = [];
   const shouts = createShouts(content);
   /** Each one's last blow: how long its numbers wait, and what it was. */
@@ -165,6 +174,35 @@ export function createFightView(options: FightViewOptions): FightView {
     );
     return { id, element, sweep, seconds, cooldown: move.cooldown ?? 1 };
   });
+  // The player's own weapon is what is drawn on it.
+  const weapon = options.party
+    .find((build) => build.id === me.sourceId)
+    ?.equipment.map((worn) => items.get(worn.item))
+    .find((item) => item?.attack);
+  const strike = h(
+    "button",
+    {
+      class: "skill-slot strike-slot",
+      attrs: { type: "button", "data-strike": "", tabindex: -1 },
+      on: {
+        pointerdown: (e: PointerEvent) => {
+          striking = e.pointerId;
+          tapped = performance.now();
+          strike.classList.add("is-held");
+        },
+        contextmenu: (e: Event) => e.preventDefault(),
+        touchend: (e: TouchEvent) => {
+          if (e.cancelable) e.preventDefault();
+        },
+      },
+    },
+    h("span", { class: "slot-face" }, weapon ? drawThing(weapon.symbol) : drawSymbol("smash")),
+    h("span", { class: "slot-name" }, "Strike"),
+  );
+  function letGo(): void {
+    striking = null;
+    strike.classList.remove("is-held");
+  }
   const dodgeSweep = h("span", { class: "cd-sweep" });
   const bar = h(
     "div",
@@ -184,6 +222,7 @@ export function createFightView(options: FightViewOptions): FightView {
         h("span", { class: "slot-face" }, drawSymbol("dodge"), dodgeSweep, h("kbd", null, "Space")),
         h("span", { class: "slot-name" }, "Dodge"),
       ),
+      strike,
     ),
   );
 
@@ -193,6 +232,7 @@ export function createFightView(options: FightViewOptions): FightView {
     options.stick?.release();
     finger = null;
     attacking = false;
+    letGo();
   }
   function pointed(): Vec | null {
     if (!pointer) return null;
@@ -202,7 +242,13 @@ export function createFightView(options: FightViewOptions): FightView {
   function aim(): Vec | null {
     if (!touching || finger !== null) return pointed();
     if (touched && performance.now() < touched.until) return touched.at;
-    return nearestFoe(fight.state, leaderId, options.hidden?.());
+    const hidden = options.hidden?.();
+    fought = foeToStrike(fight.state, leaderId, {
+      before: fought,
+      way,
+      ...(hidden ? { hidden } : {}),
+    });
+    return (fought ? fight.state.bodies[fought]?.pos : null) ?? null;
   }
   const onKeyDown = (e: KeyboardEvent): void => {
     if (e.ctrlKey || e.metaKey || e.altKey || fight.over || fight.paused) return;
@@ -230,6 +276,7 @@ export function createFightView(options: FightViewOptions): FightView {
     if (e.button === 0) attacking = true;
   };
   const onUp = (e: PointerEvent): void => {
+    if (e.pointerId === striking) letGo();
     if (e.pointerType === "touch") {
       if (e.pointerId !== finger) return;
       const at = pointed();
@@ -507,11 +554,12 @@ export function createFightView(options: FightViewOptions): FightView {
     flash,
     frame(deltaMs) {
       const direction = walkDirection(held) ?? options.stick?.way() ?? null;
+      way = direction && screenToGround(direction);
       const at = aim();
       const events = fight.advance(deltaMs / 1000, {
-        ...(direction ? { move: screenToGround(direction) } : {}),
+        ...(way ? { move: way } : {}),
         ...(at ? { aim: at } : {}),
-        attack: attacking,
+        attack: attacking || striking !== null || performance.now() - tapped < TAP_MS,
       });
       if (shown !== fight.state) {
         shown = fight.state;

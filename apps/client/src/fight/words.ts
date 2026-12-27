@@ -57,6 +57,7 @@ export const controls = (walkKeys: string): Array<[string, string]> => [
 export const TOUCH_CONTROLS: ReadonlyArray<readonly [string, string]> = [
   ["The stick", "Walk"],
   ["Tap the ground", "Walk there, outside a fight"],
+  ["Strike", "Hold it to keep attacking the nearest enemy"],
   ["Hold a place", "Attack towards it"],
   ["Tap a skill", "Use it on the nearest enemy, or where you just touched"],
   ["Dodge", "The way you walk. Blows pass through you"],
