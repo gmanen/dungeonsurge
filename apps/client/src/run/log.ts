@@ -37,12 +37,16 @@ export function groupName(content: Content, state: RunState, id: string): string
   return indexContent(content).encounters.get(group.encounter)?.name ?? group.encounter;
 }
 
-/** A monster group in a sentence: "the Goblin den", but "Hask". */
-function theGroup(content: Content, state: RunState, id: string): string {
+/** A monster group as it is met: "a lone rat", "the Weaver", "Hask". */
+function metGroup(content: Content, state: RunState, id: string): string {
   const group = state.groups.find((g) => g.id === id);
   const known = group && indexContent(content).encounters.get(group.encounter);
-  const name = groupName(content, state, id);
-  return known?.properName ? name : the(name);
+  return known?.who ?? the(groupName(content, state, id));
+}
+
+/** A monster group that is known by now: "the lone rat", "the Weaver", "Hask". */
+function theGroup(content: Content, state: RunState, id: string): string {
+  return metGroup(content, state, id).replace(/^an? /, "the ");
 }
 
 /** A prop standing on the map, by its data name ("old campfire"). */
@@ -62,9 +66,9 @@ export function capital(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** "Spotted by the Goblin den!": the banner when monsters notice the party. */
+/** "Spotted by a lone rat!": the banner when monsters notice the party. */
 export function spottedText(content: Content, state: RunState, group: string): string {
-  return `Spotted by ${theGroup(content, state, group)}!`;
+  return `Spotted by ${metGroup(content, state, group)}!`;
 }
 
 const minutes = (n: number): string => count(n, "minute");
@@ -90,7 +94,7 @@ export function describeRunEvent(
     case "fightStarted":
       return `${spottedText(content, before, event.spottedBy)} The fight begins.`;
     case "fightJoined":
-      return `${capital(theGroup(content, before, event.group))} joins the fight.`;
+      return `${capital(metGroup(content, before, event.group))} joins the fight.`;
     case "fight":
       return null;
     case "fightWon":

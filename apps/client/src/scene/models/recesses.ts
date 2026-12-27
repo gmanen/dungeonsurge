@@ -4,7 +4,6 @@
  */
 import { ball, bend, box, limb, lumps, put, ring, scatter, tube } from "../shapes.ts";
 import { PROP_MODELS } from "./props.ts";
-import { cocoon } from "./relics.ts";
 import {
   bone,
   book,
@@ -407,17 +406,8 @@ export const RECESS_MODELS: Record<string, PropModel> = {
     flames: [{ at: [0, 0.9, -0.35], size: 1.1, covered: true, hue: "pale", reach: 6 }],
     build(b) {
       blindArch(b, 0.55, 1.45, 3);
-      b.add("cloth", cocoon(), "#75695c", {
-        at: [0.12, 1.25, -0.1],
-        turn: [0, 0.6, 0.06],
-        scale: 1.05,
-      });
-      b.add("plain", limb(0.012, 0.007, 1, 5), "#857b70", { at: [0.1, 2.2, -0.1] });
-      b.add("cloth", cocoon(), "#6d6156", {
-        at: [-0.42, 0.28, -0.2],
-        turn: [0, 2, 0.9],
-        scale: 0.62,
-      });
+      b.worn("cocoon-hanging", { at: [0.12, 0.58, -0.1], turn: [0, 0.4, 0.04] });
+      b.worn("cocoon-small", { at: [-0.4, 0, -0.1], turn: [0, 0.9, 0] });
       orb(b, [0, 1.1, -0.6], [0.6, 0, 0], [0, 0.8, 0], "#3c5452", 3);
       PROP_MODELS["glowcaps"]?.build(b, 1);
     },
