@@ -291,7 +291,7 @@ def outfit():
     vest(s)
     sash(s)
     cape(s)
-    quiver(s, HIDE, STRAP, "#c9a45a", GREEN_DARK, band=MUSTARD, belt=(WAIST - 0.050, WAIST + 0.042, 0.038))
+    quiver(s, HIDE, STRAP, "#c9a45a", GREEN_DARK, band=MUSTARD, belt=(WAIST - 0.050, WAIST + 0.042, 0.038), stand=(0.076, 0.108))  # short ones, clear of the wide sleeve
     sling(s, 0.48, STRAP, HIDE, s.plain(BRASS, "metal"), MUSTARD)
     earring(s)
     return Entry(s.name, s.part, ["main", "trim", "skin"], s.bones, s.springs)
