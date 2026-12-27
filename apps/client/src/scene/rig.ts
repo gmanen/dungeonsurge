@@ -190,6 +190,11 @@ class Late extends BufferAttribute {
       array: { get: () => (made ??= make()) },
     });
   }
+
+  /** A copy is a plain list, made now. */
+  override clone(): this {
+    return new BufferAttribute(this.array.slice(), 3) as this;
+  }
 }
 
 /** Collects the parts of one rigid thing (a sword, a shield). */
