@@ -11,12 +11,14 @@ import numpy as np
 
 import legwear
 import planes
+import pleats
 import relief
 from body import CHIN, KNEE, hand, on_torso, ring, sleeve, trunk
-from drawn import tone, under, wedge
+from drawn import tone, under
+from elin import shaded
 from herohair import Wig
 from mesh import METALS, TAU, curve, smooth, spline, unit
-from outfits import D, Suit, boots, legs, weave
+from outfits import D, Suit, sling, weave
 
 SLATE, SLATE_DARK, PIPING = "#475b5f", "#303f45", "#a9a48f"
 STEEL, STEEL_LOW, STEEL_WORN, CUT = "#7d8893", "#5f6973", "#a0abb3", "#30353d"
@@ -44,7 +46,9 @@ UP = 0.95 * (LEG - 1)
 def _wide(y):
     k = smooth(1.40, 1.455, y)[..., None]
     chest = 0.03 * smooth(1.10, 1.32, y)[..., None]
-    return (np.array([1.0, 1, 1.0]) + chest * np.array([1, 0, 0])) * (1 - k) + k
+    waist = 0.075 * np.exp(-(((y - 1.090) / 0.075) ** 2))[..., None]
+    hips = 0.020 * np.exp(-(((y - 0.93) / 0.075) ** 2))[..., None]
+    return (np.array([0.985, 1, 0.985]) + chest * np.array([1, 0, 0]) + (hips - waist) * np.array([1, 0, 0.8])) * (1 - k) + k
 
 
 hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.176, 0.174, 0.166, 0.150, 0.130, 0.112, 0.104, 0.066, 0.034, 0.026])
@@ -102,18 +106,33 @@ def heron(p, u, v, tall):
 # --- the tunic ------------------------------------------------------------------------------------------------------------
 
 
+LONG = 1.378 - WAIST + 0.02  # of the tunic above the belt
+# What the belt draws in above it: (points, deep, wide). None runs into the heron; there the cloth lies flat.
+PULLS = [
+    ([(20, 0.66), (27, 0.82), (24, 1.02)], 0.0095, 0.013), ([(52, 0.54), (47, 0.78), (52, 1.02)], 0.0125, 0.016), ([(80, 0.46), (86, 0.74), (82, 1.02)], 0.0130, 0.017),
+    ([(112, 0.58), (107, 0.80), (112, 1.02)], 0.0115, 0.015), ([(143, 0.84), (146, 0.93), (143, 1.02)], 0.0080, 0.012),
+    ([(340, 0.72), (334, 0.86), (337, 1.02)], 0.0090, 0.013), ([(309, 0.52), (315, 0.76), (309, 1.02)], 0.0125, 0.016), ([(282, 0.44), (276, 0.72), (280, 1.02)], 0.0130, 0.017),
+    ([(250, 0.60), (254, 0.82), (249, 1.02)], 0.0110, 0.015), ([(214, 0.85), (211, 0.93), (215, 1.02)], 0.0080, 0.012),
+]
+# And the folds it falls in below: (angle, deep, from, to, lean), shallow at the sides, where it goes over a knee when she sits.
+FOLDS = [(24, 0.013, 0.02, 1, 3), (50, 0.011, 0.25, 1, 4), (78, 0.013, 0.0, 1, 2), (108, 0.012, 0.2, 1, -2), (136, 0.016, 0.0, 1, -3), (160, 0.012, 0.3, 1, -2),
+         (203, 0.013, 0.2, 1, 3), (228, 0.016, 0.0, 1, 2), (256, 0.012, 0.25, 1, 3), (284, 0.013, 0.0, 1, -2), (312, 0.011, 0.2, 1, -4), (337, 0.013, 0.05, 1, -3)]
+
+
 def tunic(s):
     """Closed in front from the breast to the belt; the heron has the whole of her back."""
     p = s.patch(1900, 800, SLATE)
     weave(p, 7, 0.006)
-    tone(p, [wedge(0.155, 0.45, 0.115, 1.0, 0.040), wedge(0.845, 0.48, 0.885, 1.0, 0.040), wedge(0.285, 0.55, 0.30, 1.0, 0.030), wedge(0.715, 0.55, 0.70, 1.0, 0.030)], COOL)
-    relief.creased(p, [[(0.115, 0.98), (0.12, 0.80), (0.155, 0.60)], [(0.885, 0.98), (0.88, 0.82), (0.845, 0.64)]], 13, 1.1, 0.66)
-    relief.sewn(p, lambda q: heron(q, 0.508, 0.46, 0.74))
+    ways = [[(a / 360, v) for a, v in way] for way, _, _ in PULLS]
+    tone(p, [shaded(spline(np.array(w), 12), 0.026) for w in ways], COOL)
+    relief.creased(p, ways, 11, 0.8, 0.66)
+    relief.sewn(p, lambda q: heron(q, 0.524, 0.46, 0.74))
     relief.creased(p, [[(0.004, 0), (0.004, 0.5), (0.004, 1)], [(0.996, 0), (0.996, 0.5), (0.996, 1)]], 11, 1.1, 0.66)
     far = lambda a: np.minimum(np.abs(a), 360 - np.abs(a))
     hi = lambda a: 1.378 - 0.062 * np.exp(-((far(a) / 40) ** 2)) - 0.004 * np.exp(-(((far(a) - 90) / 24) ** 2)) - 0.004 * np.exp(-(((180 - far(a)) / 40) ** 2))
-    out = lambda a, t: 0.017 + 0.006 * smooth(0.5, 0.95, t)
-    g = s.wrap(WAIST - 0.02, hi, out, p, rows=22, cols=81, span=(0, 360), thick=0.005, lining=s.plain(SLATE_DARK))
+    # It blouses a little over the belt.
+    out = lambda a, t: 0.017 + 0.013 * np.exp(-(((t - 0.80) / 0.16) ** 2)) - relief.creases(a, t, PULLS, LONG)
+    g = s.wrap(WAIST - 0.02, hi, out, p, rows=26, cols=121, span=(0, 360), thick=0.005, lining=s.plain(SLATE_DARK))
     s.rim(g[0] + [0, 0.001, 0], 0.0042, s.plain(PIPING), trunk)
     # Three flat clasps of iron hold it shut.
     iron = s.plain(STEEL_LOW, "metal")
@@ -123,23 +142,21 @@ def tunic(s):
             s.part.blob(at + f[0] * 0.013 * m, (0.012, 0.0075, 0.004), iron, trunk, axes=f, square=(0.6, 0.6), n=6)
 
 
-def flap(s, lo, hi, seed, folds):
-    a, t = np.linspace(lo, hi, 61), np.linspace(0, 1, 13)
+def flap(s, lo, hi, seed):
+    a, t = np.linspace(lo, hi, 65), np.linspace(0, 1, 13)
     aa, tt = np.meshgrid(a, t)
-    k = (aa - lo) / (hi - lo) * 2 - 1
-    d = 0.385 * tt
+    folds = [((f - lo) / (hi - lo), f, *rest) for f, *rest in FOLDS if lo < f < hi]
+    d = 0.385 * tt * pleats.hem(aa, seed, 0.012, FOLDS)
     half = curve([0, 0.08, 0.16, 0.7], [0.146, 0.168, 0.172, 0.174])(d) + 0.026 + 0.115 * d
     front = curve([0, 0.08, 0.16, 0.7], [0.096, 0.112, 0.118, 0.120])(d) + 0.026 + 0.130 * d
     rear = curve([0, 0.08, 0.16, 0.7], [0.098, 0.120, 0.126, 0.126])(d) + 0.026 + 0.160 * d
-    lift = 0
-    for f in folds:
-        lift = lift - 0.017 * smooth(0.05, 0.9, tt) * np.exp(-(((k - f - 0.04 * tt) / 0.12) ** 2))
+    lift = -pleats.dips(aa, tt, FOLDS, 6.5)
     x, z = ring(aa * D, half + lift, front + lift, rear + lift, 2.15)
     p = s.patch(700, 440, SLATE)
     weave(p, seed, 0.006)
-    f01 = [(f + 1) / 2 for f in folds]
-    tone(p, [under(0.11, 0.012, 4)], COOL)
-    relief.creased(p, [[(f, 0.06), (f + 0.005, 0.5), (f + 0.018, 0.96)] for f in f01], 10, 1.1, 0.66)
+    ways = [[(f + lean / (hi - lo) * v, v) for v in (max(start, 0.05), (start + 1) / 2, 0.94)] for f, _, _, start, _, lean in folds]
+    tone(p, [under(0.11, 0.012, 4)] + [shaded(spline(np.array(w), 12), 0.040) for w in ways], COOL)
+    relief.creased(p, ways, 9, 0.9, 0.66)
     if lo < 90 < hi:  # a spear went through here once
         relief.mended(p, [(0.30, 0.42), (0.415, 0.40), (0.43, 0.60), (0.31, 0.62)], SLATE_DARK, PIPING)
     g = np.stack([x, WAIST + 0.006 - d, z], -1)
@@ -184,7 +201,7 @@ def collar(s):
     far = np.minimum(aa, 360 - aa)
     out = tt * (0.022 + 0.012 * np.exp(-((far / 40) ** 2)))
     x, z = ring(aa * D, 0.087 + out * 1.25, 0.086 + out, 0.096 + out, 2)
-    y = 1.396 - out * (0.45 + 0.75 * np.exp(-((far / 50) ** 2)))
+    y = 1.399 - out * (0.20 + 1.0 * np.exp(-((far / 46) ** 2)) + 0.15 * np.exp(-(((180 - far) / 40) ** 2)))
     q = s.patch(1000, 130, STEEL)
     q.rect(0, 0, 1, 0.16, CUT)
     relief.engraved(q, [[(0, 0.76), (1, 0.76)]], 7 / 1000)
@@ -206,10 +223,10 @@ def knees(s):
     relief.plated(k, 0.09, seed=3, dent=4)
     c = np.array([KNEE[0], KNEE[1] + 0.012, KNEE[2]])
     u, v = np.meshgrid(np.linspace(-1, 1, 21), np.linspace(1, -1, 13))
-    y = v * 0.056 - 0.024 * (1 - np.abs(u)) * (v < 0) * -v + 0.014 * (1 - np.abs(u)) * (v > 0) * v
+    y = v * np.where(v > 0, 0.043, 0.056) - 0.024 * (1 - np.abs(u)) * (v < 0) * -v + 0.014 * (1 - np.abs(u)) * (v > 0) * v
     phi = u * 72 * D * (1 - 0.32 * np.abs(v) ** 2)
     r = 0.076 * (0.45 + 0.55 * math.cos(0.45) / np.cos(np.abs(phi) - 0.45)) * (1 - 0.18 * np.abs(v) ** 2.6)
-    q = c + np.stack([r * np.sin(phi) * 0.98, y, r * np.cos(phi) * 1.08], -1)
+    q = c + np.stack([r * np.sin(phi) * 0.98, y, r * np.cos(phi) * 1.03], -1)
     half = lambda w: {"leftUpperLeg": np.full(len(w), 0.5), "leftLowerLeg": np.full(len(w), 0.5)}
     s.part.sheet(q, 0.006, k, half, away=c, lining_patch=s.plain(CUT))
     s.rim(np.concatenate([q[0], q[1:, -1], q[-1, -2::-1], q[-2::-1, 0]]), 0.0036, s.plain(STEEL_WORN, "metal"), half, up=(0, 0, 1))
@@ -249,41 +266,48 @@ def lower(s):
     knees(s)
 
 
+GRIP = (0.123, 1.165)
+
+
 def outfit():
     from pack import Entry
 
     s = Suit("outfit:ilse")
-    s.low = s.drops(WAIST, 0.090, (0.74, 0.16), (0.78, -0.17), 0.64, 74)
+    s.low = s.drops(WAIST, 0.090, (0.74, 0.16), (0.78, -0.17), 0.64, 74, sides=(40, 108))
     lower(s)
     shirt(s)
     tunic(s)
-    flap(s, 5, 177, 11, (-0.45, 0.10, 0.60))
-    flap(s, 183, 355, 12, (-0.60, -0.10, 0.45))
+    flap(s, 5, 177, 11)
+    flap(s, 183, 355, 12)
     belt(s)
     gauntlets(s)
     collar(s)
+    # For the spear: a strap from under the collar to her left side and down to the belt, so that nothing crosses the heron.
+    sling(s, 0.72, HIDE, HIDE_DARK, s.plain(STEEL_WORN, "metal"), PIPING, grip=GRIP, foot=(0.104, 0.985), slit=False, bend=0.0,
+          way=[(0.088, 1.378), (0.113, 1.325), (0.129, 1.250), GRIP, (0.112, 1.075), (0.110, 1.046)])
     return Entry(s.name, s.part, ["main", "trim", "skin"], s.bones, s.springs)
 
 
 # --- hair -----------------------------------------------------------------------------------------------------------------
 
 
-KNOT = (188, 5.0)  # where it is tied: angle and height over the chin
+KNOT = (212, 4.0)  # where it is tied: angle and height over the chin
 # The hairline, from the nape over the ear to the brow, and back along the parting.
-START = [(172, 2.6), (146, 3.8), (122, 8.0), (108, 17.0), (98, 24.0), (82, 25.0), (70, 25.4), (60, 28.4), (40, 31.0), (20, 32.8), (9, 33.8), (1.5, 35.4), (-2, 38.6), (-20, 41.5), (-168, 41.2), (-172, 36.0)]
-
+START = [(172, 2.6), (146, 3.8), (122, 8.0), (108, 17.0), (98, 24.0), (82, 25.0), (70, 25.4), (60, 27.6), (40, 29.6), (20, 31.0), (9, 32.0), (1.5, 34.2), (-2, 38.6), (-20, 41.5), (-168, 41.2), (-172, 36.0)]
 PAST = [(178, 3.4), (164, 4.6), (150, 7.0), (140, 12.0), (134, 16.0), (128, 18.0), (124, 20.0), (120, 23.0), (112, 28.0), (104, 31.0), (101, 32.4), (100, 33.0), (110, 34.0), (136, 33.4), (168, 30.0), (186, 25.0)]
+PAST_RIGHT = [(-150, 3.6), (-149, 5.0), (-145, 8.0), (-139, 12.0), (-133, 16.0), (-128, 18.0), *((-a, y) for a, y in PAST[6:15]), (174, 25.0)]
+
 
 def hair():
     """Parted in the middle, combed close to the head and tied low; the long tail lies over her right shoulder."""
     h = Wig("ilse", 7, [33.0, 31.5, 28, 23.5, 21, 14, 6.5, 4.6], base=200, ground=182, head=planes.noble())
     h.gathered(START, PAST, KNOT, (0, 0.14, 0.30, 0.46, 0.62, 0.80, 1.0))
-    h.gathered([(-a, y) for a, y in START], [(-a if a < 175 else 360 - a, y) for a, y in PAST], KNOT, (0, 0.17, 0.33, 0.48, 0.65, 0.82, 1.0))
+    h.gathered([(-a, y) for a, y in START], PAST_RIGHT, KNOT, (0, 0.17, 0.33, 0.48, 0.65, 0.82, 1.0))
     tie = h.skin(KNOT[0], KNOT[1], 3.0)[0]
     # The tail: from the tie over her right shoulder, on which it lies, and down the breast.
     on = lambda a, y, off: on_torso(a * D, y, off)[0]
-    points = np.array([tie, tie + [-0.040, -0.020, -0.006], [-0.108, CHIN - 0.006, -0.048], [-0.128, CHIN - 0.030, 0.002], on(-45, CHIN - 0.090, 0.056), on(-34, CHIN - 0.165, 0.053), on(-29, CHIN - 0.245, 0.052), on(-27, CHIN - 0.325, 0.056)])
-    w = h.chain("tail", points, rest=3, stiff=5.0, gravity=1.6, drag=0.7, radius=0.022)
+    points = np.array([tie, tie + [-0.014, -0.030, -0.008], [-0.084, CHIN - 0.034, -0.062], [-0.122, CHIN - 0.044, -0.020], [-0.132, CHIN - 0.060, 0.022], on(-45, CHIN - 0.090, 0.056), on(-34, CHIN - 0.165, 0.053), on(-29, CHIN - 0.245, 0.052), on(-27, CHIN - 0.325, 0.056)])
+    w = h.chain("tail", points, rest=4, stiff=5.0, gravity=1.6, drag=0.7, radius=0.022)
     line = spline(points, 40)
     t = unit(np.gradient(line, axis=0))
     out = unit(line * [1, 0, 1] - [0, 0, -0.02])
@@ -305,10 +329,12 @@ def hair():
         h.blade(way, wd, raw=True, up=pick(out), weights=w, root=0.42, belly=0.40, thick=0.38, cup=0.2, fine=1.6, n=n, sides=8 if wd > 0.01 else 5)
     cord = h.part.atlas.patch(60, 60).fill("#5d4c2c")  # not the trim, which changes with her work
     a = np.linspace(0, TAU, 13)[:-1]
-    u1, u2 = np.array([-0.55, 0, 0.84]), np.array([-0.2, 0.93, -0.25])
+    ahead = unit(points[1] - points[0])
+    u1 = unit(np.cross(ahead, [0, 0, 1.0]))
+    u2 = np.cross(ahead, u1)
     for k in (0, 1, 2):
-        c = tie + np.array([-0.009, -0.004, -0.004]) + np.array([-0.008, -0.004, -0.002]) * k
-        h.part.tube(c + np.cos(a)[:, None] * u1 * 0.021 + np.sin(a)[:, None] * u2 * 0.021, 0.0050, cord, "head", loop=True, up=(-0.7, -0.4, -0.5), sides=6)
+        c = tie + ahead * (0.007 + 0.0085 * k)
+        h.part.tube(c + np.cos(a)[:, None] * u1 * 0.021 + np.sin(a)[:, None] * u2 * 0.021, 0.0050, cord, "head", loop=True, up=ahead, sides=6)
     # In front it is parted. On both sides out of the parting: a broad lock past the temple, down beside the cheek, with a finer one on it, and a
     # short one over the brow; no two end at one height.
     side = dict(whorl=False, root=0.55, belly=0.50, tip=1.4)
@@ -316,12 +342,12 @@ def hair():
         for path, w, lines, light in (
             ([(0.4, 40.0, 2.2), (6.4, 37.2, 3.3), (13.2, 32.0, 3.9), (16.4, 25.4, 4.0), (17.4, 18.0, 3.7)], 2.5, 2, (0.42, 0.05)),
             ([(0.2, 39.6, 2.2), (4.0, 37.0, 3.2), (9.2, 32.8, 3.7), (13.4, 28.0, 3.9), (15.4, 23.0, 3.2)], 1.8, 1, None),
-            ([(0.1, 39.2, 2.2), (1.7, 36.8, 3.0), (5.0, 33.2, 3.4), (9.0, 29.4, 3.3), (11.6, 26.6, 2.6)], 1.3, 1, None),
+            ([(0.1, 39.2, 2.2), (1.7, 36.8, 3.0), (5.0, 32.6, 3.4), (9.4, 27.8, 3.3), (12.2, 23.8, 2.6)], 1.3, 1, None),
         ):
             h.put([(m * x, y - (0.8 * d if n == 4 else 0), o) for n, (x, y, o) in enumerate(path)], w, lines, light, 0.8, front=True, **side)
         # A few strands have fallen into the brow, on her left further than on her right.
-        h.put([(m * 0.6, 39.0, 2.6), (m * 1.6, 36.4, 3.6), (m * (4.2 + d), 31.6, 3.9), (m * (5.4 + 2.2 * d), 26.4 + 1.2 * d, 3.0)], 1.25 - 0.2 * d, 1, None, 0.8, front=True, **side)
-        h.put([(m * 0.9, 39.2, 2.5), (m * 3.0, 36.6, 3.5), (m * 7.4, 31.4, 3.9), (m * 10.4, 24.8 + d, 3.0)], 1.45, 1, (0.45, 0.05) if m > 0 else None, 0.8, front=True, **side)
+        h.put([(m * 0.6, 39.0, 2.6), (m * 1.6, 36.4, 3.6), (m * (4.2 + d), 31.6, 3.9), (m * (5.4 + 1.8 * d), 23.2 + 1.6 * d, 2.8)], 1.25 - 0.2 * d, 1, None, 0.8, front=True, **side)
+        h.put([(m * 0.9, 39.2, 2.5), (m * 3.0, 36.6, 3.5), (m * 7.4, 31.4, 3.9), (m * 10.0, 21.8 + d, 2.8)], 1.45, 1, (0.45, 0.05) if m > 0 else None, 0.8, front=True, **side)
         h.put([(m * 60, 33, 1.4), (m * 73, 28, 3.2), (m * 82, 20, 3.9), (m * 82, 10, 3.9), (m * 76, 0.4 + d, 3.8)], 1.7, 2, (0.40, 0.045), 0.7, whorl=False, root=0.6, belly=0.45, tip=1.3, rows=18)
         h.put([(m * 62, 33, 1.8), (m * 78, 26, 3.6), (m * 88, 17, 4.2), (m * 87, 7.6 + d, 3.8)], 0.8, 1, None, 0.6, whorl=False, root=0.6, belly=0.45, tip=1.2, rows=16)
     return h
