@@ -1170,6 +1170,14 @@ What Finch, a slim young man with longer hair, taught:
 - **A sash is rolls, not lines.** Three swellings side by side, none level (`rolls` in `finch.py`), take the light calmly; shallow creases pressed into a flat band broke the shade into spots.
 - **Pulls across a tight vest look like a drawn moustache.** Leave them out, and keep the ones that run down into the belt.
 
+What Odo, an old man without hair, taught:
+
+- **A bare skull is lower than one with hair on it**, since all of its height shows: `build` in `odo.py` takes a seventh off everything above the brow. Its very top must be closed, and the seam at the back needs the same light on both sides (`pate` in `body.py`).
+- **The shade at the nape has no edge.** It deepens down into the neck; a dark field with an upper border looks like a patch sewn on.
+- **A short beard** is Dorn's method with half the thickness, close at the cheeks and narrowed below the jaw. The moustache lies on the lip and runs out into the beard, or it stands off like a stick in profile.
+- **A hood that lies on the shoulders** hangs in bows before, one below the other, and runs into a point behind (`ROLL` in `odo.py`); its folds go in square to the cloth, not towards the neck.
+- **A deep fold at the side of a robe lets the calf through.** Under 1.5 cm there, deep ones before and behind.
+
 ## The mouth and the nose from the side
 
 - **From nose to chin it is one slant,** in shares of the way from the nose's tip to the chin's lowest point. The upper lip comes forward a little, the line turns in where the mouth is, a soft lower lip stays behind the upper one, and a small chin ends about a quarter of that way behind the nose (`LINES` in `tools/kit/heads.py`).

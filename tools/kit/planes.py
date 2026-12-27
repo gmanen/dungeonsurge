@@ -264,6 +264,16 @@ def dashing():
     return Planes(out, front, BACK, mouth=7.5, nose=13.5, round=1.92, rise=0.8, cheek=(6.0, 11.5), nosed=nose)
 
 
+@lru_cache
+def benign():
+    """A man past sixty with time for everybody: a high round skull, full cheeks that have sunk a little towards the jaw, a small chin
+    between them, and a broad soft nose with a round end."""
+    out = [(0, 2.2), (0.45, 3.5), (0.9, 4.4), (1.7, 5.8), (2.6, 7.1), (3.8, 8.7), (5.5, 10.6), (7.2, 11.9), (8.8, 12.7), (11, 13.3), (14, 13.6), (18, 13.7), (24, 14.2), (28, 14.2), (32, 13.2), (35.5, 11.2), (39, 7.8), (41.2, 4.0), (42, 0.6)]
+    front = [(0, 9.9), (0.4, 11.3), (1.0, 12.2), (2.0, 12.9), (3.6, 13.3), (6, 14.0), (9, 14.7), (12, 14.6), (15, 13.8), (18, 13.3), (21.5, 14.2), (25, 14.4), (29, 14.1), (33, 12.7), (36.5, 10.5), (39.6, 7.1), (41.3, 3.7), (42, 0.5)]
+    nose = [(10.4, 0), (11.2, 0.8), (12.0, 2.1), (12.8, 2.85), (13.6, 2.90), (14.6, 2.35), (16.2, 1.55), (18.2, 0.95), (20.2, 0.40), (22.4, 0)]
+    return Planes(out, front, BACK, mouth=7.5, nose=13.1, round=2.0, rise=0.7, cheek=(6.0, 11.5), nosed=nose, breadth=1.75)
+
+
 def under_chin(head, fine=0.0015):
     """
     Paints the underside of a chin, for `head_part`: in the shade like the neck behind it, with a line where it begins. In soft light

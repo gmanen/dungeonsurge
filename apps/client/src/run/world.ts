@@ -21,6 +21,7 @@ import type { FightRenderer } from "../fight/renderer.ts";
 import { hexToPixel, type Point } from "../layout.ts";
 import { characterFigure, monsterFigure, packTurns, type FigureSpec } from "../scene/appearance.ts";
 import { foreground, rockAround } from "../scene/dungeon.ts";
+import type { Site } from "../scene/stoneAhead.ts";
 import { activityOf } from "../scene/idles.ts";
 import {
   groundToScreen,
@@ -59,6 +60,8 @@ export interface WorldFrame {
   /** Where each party member is drawn this frame (world pixels); null: not drawn (in a fight). */
   members: Array<Point | null>;
   bubbles: readonly WorldBubble[];
+  /** Where the fight is (world pixels): the leader, and whoever they fight. */
+  fighting: Point | null;
   /** The party rests: everybody who stands sits down, facing the camp (world pixels) or the leader. */
   rest: { around: Point | null } | null;
   /** Somebody talks to the leader: who (a companion's id), and they look at each other. */
@@ -68,6 +71,15 @@ export interface WorldFrame {
   /** Where the leader walks to (a click), in world pixels. */
   goal: Point | null;
   now: number;
+}
+
+/** Light that goes with a fight: none this near the torch on the floor (hexes), and most of it farther than that. */
+const LIGHT_ALONG = { near: 2, far: 5, most: 0.9, height: 1.2 };
+/** How much light goes along with a fight this far from the torch, from 0 to 1. */
+export function lightAlong(far: number): number {
+  const { near, far: all, most } = LIGHT_ALONG;
+  const t = Math.max(0, Math.min(1, (far - near) / (all - near)));
+  return most * t * t * (3 - 2 * t);
 }
 
 export interface WorldView {
@@ -133,19 +145,10 @@ export function monsterShown(
 /** The colour a remembered place keeps: a little, the rest is grey. */
 const MEMORY_COLOR = 0.12;
 
-export function createWorldView(
-  content: Content,
-  renderer: FightRenderer,
-  start: RunState,
-): WorldView {
-  const { stage } = renderer;
-  const { hud, view, fog } = stage;
+/** How a dungeon is laid out as a place: what its stone is laid from, and what else follows from it. */
+export function planPlace(content: Content, map: RunState["map"]) {
   const index = indexContent(content);
-  const map = start.map;
   const biome = index.biomes.get(map.biome) ?? content.biomes[0]!;
-
-  // --- the place ----------------------------------------------------------------
-
   const floor = new Set<HexKey>(map.floor);
   // What was put in the rock hangs on it.
   const hung = map.props.map((p) => hexKey(p.hex)).filter((key) => !floor.has(key));
@@ -192,7 +195,7 @@ export function createWorldView(
     })),
   ].map((h) => ({ ...h, key: seenWith.get(h.key) ?? h.key }));
   const pools = map.props.filter((p) => p.prop === "still-water").map((p) => p.hex);
-  const place = stage.buildPlace(
+  const site: Site = [
     drawn,
     new Set([...rock, ...beyond.keys()]),
     {
@@ -217,7 +220,28 @@ export function createWorldView(
       pools,
     },
     new Set(hung),
+  ];
+  return { site, floor, landmarks, found, seenWith, drawn, rock, all, pools };
+}
+
+export function createWorldView(
+  content: Content,
+  renderer: FightRenderer,
+  start: RunState,
+): WorldView {
+  const { stage } = renderer;
+  const { hud, view, fog } = stage;
+  const index = indexContent(content);
+  const map = start.map;
+  const biome = index.biomes.get(map.biome) ?? content.biomes[0]!;
+
+  // --- the place ----------------------------------------------------------------
+
+  const { site, floor, landmarks, found, seenWith, drawn, rock, all, pools } = planPlace(
+    content,
+    map,
   );
+  const place = stage.buildPlace(...site);
   // Rats live where no monster does.
   const homes = new Set(start.groups.flatMap((g) => g.monsters.map((m) => hexKey(m.home))));
   const rats = createRats(
@@ -373,7 +397,22 @@ export function createWorldView(
         hex: hexKey(hex),
       };
     }
-    if (!at) stage.lay(dropped.at, dropped.angle, frame.visible.has(dropped.hex));
+    if (at) return;
+    stage.lay(dropped.at, dropped.angle, frame.visible.has(dropped.hex));
+    if (!frame.fighting) return;
+    // A fight that moves away from it takes some light along, or it would be fought in the dark.
+    const [x, z] = [frame.fighting.x / WORLD_HEX, frame.fighting.y / WORLD_HEX];
+    const share = lightAlong(Math.hypot(x - dropped.at[0], z - dropped.at[1]));
+    if (share > 0)
+      stage.fire({
+        at: [x, LIGHT_ALONG.height, z],
+        size: 0,
+        radius: 3,
+        weight: 3,
+        hand: true,
+        covered: true,
+        share,
+      });
   }
 
   let before = 0;
