@@ -327,6 +327,17 @@ def gaunt():
     return Planes(out, front, BACK, mouth=7.6, nose=13.6, round=1.88, rise=0.8, cheek=(5.0, 11.0), nosed=nose, free=True)
 
 
+@lru_cache
+def bold():
+    """A man of thirty who goes in first: a low brow that leans back over a heavy ridge, eyes set deep under it, a nose bent like a hawk's
+    beak, wide cheekbones, and from there long flat cheeks to a small chin that is pushed forward."""
+    out = [(0, 1.3), (0.45, 2.4), (0.9, 3.0), (1.7, 3.9), (2.6, 4.8), (3.8, 6.05), (5.5, 7.8), (7.2, 9.3), (8.8, 10.5), (11, 12.0), (14, 13.4), (18, 13.8), (24, 14.0), (29, 14.1), (33, 13.3), (36.5, 11.2), (39.6, 7.7), (41.3, 4.2), (42, 0.6)]
+    front = [(0, 11.2), (0.4, 12.6), (1.0, 13.4), (2.0, 13.9), (3.6, 13.6), (6, 14.1), (9, 14.5), (12, 14.3), (15, 13.6), (18, 13.0), (19.6, 13.5), (21.5, 14.5), (24, 14.5), (28, 13.8), (31, 12.9), (36, 10.4), (39.6, 6.8), (41.3, 3.4), (42, 0.5)]
+    back = [(0, -2.0), (1.2, -1.0), (3, 1.5), (6, 6), (9, 9.8), (12, 12.4), (15, 14.2), (20, 15.8), (26, 16.2), (32, 14.9), (36.5, 11.8), (39.6, 7.8), (41.3, 4.2), (42, 0.6)]
+    nose = [(10.9, 0), (11.7, 0.55), (12.4, 1.8), (13.0, 2.75), (13.7, 3.15), (14.7, 3.20), (16.0, 2.90), (17.4, 2.15), (19.2, 0.95), (21.4, 0)]
+    return Planes(out, front, back, mouth=7.6, nose=13.5, round=1.92, rise=0.9, cheek=(5.0, 11.5), nosed=nose, free=True)
+
+
 def under_chin(head, fine=0.0015, ends=(90, 48), lean=0.0, high=0.0150):
     """
     Paints the underside of a chin, for `head_part`: in the shade like the neck behind it, with a line where it begins. In soft light
