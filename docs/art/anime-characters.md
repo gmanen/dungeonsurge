@@ -1265,6 +1265,7 @@ What Veska, short hair and scales, taught:
 - Grey hair in warm light needs a cool grey for its colour. A brownish one reads as blonde.
 - Brows that fall towards the nose look stern from above, however kind they are from in front. Raise their inner ends (`EYES["motherly"]`) and look from the game's camera.
 - **A fringe is thread beside thread** (`fringe` in `anselma.py`): about a centimetre apart, blunt at the end, not quite equally long, every third one darker. Thick ones that taper look like teeth.
+- **Look at a skirt at one picture point for each point of the screen, walking.** The outline is widest there, and the dark hull of a lining 6 mm behind the cloth came through the folds of the townswomen's gowns as black patches; at two or three it did not. 24 mm behind, except at both edges, it stays hidden (`skirt` in `folk.py`).
 - **Look at a fringe from playing distance too.** Hundreds of threads leave fewer triangles for the skirt (see the short list above), and an old face with thin pale lashes has no eyes there. Hers are a little larger and darker than they look right from near.
 - **A border is sewn on:** two cords, and between them a stem that winds with a leaf in each bend, all as thick as thread really lies.
 - A circlet follows the hair, not the skull: measure it at the brow, the temple and the back, and let no lock cross it.
