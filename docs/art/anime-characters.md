@@ -1205,6 +1205,15 @@ What Veska, short hair and scales, taught:
 - **What is mended with another metal** must be lighter than what it mends: a darker plate looks like a hole in the shade.
 - **Nothing round lies under folded cloth.** The strip of hide on the edge of the skirt came through every fold of the sash; where cloth covers an edge, leave the strip out.
 
+### What Orwen, hair like fire, taught
+
+- **A flame is long strands, not spikes.** Each starts flat at the brow, runs back over the head and comes free only in its last sixth (`swept`, with the height given along the way). Ends of different heights that lean a little aside look alive; ends of one height look like a crown.
+- The first row hides the hairline, so it starts in front of the rows behind it. A fringe combed level there reads as the edge of a cap.
+- **A free forehead needs a shape.** A level hairline with two corners makes a box of the skin. Give it a soft point in the middle, higher beside it, round at the temples, in a few broad points, and lay one or two thin strands over the brow, off the middle.
+- The sides go back over the ear and rise at the end. In pure profile nothing crosses the cheek but the edge of the beard, which joins the hair before the ear.
+- **A short beard** is a close edge along the jaw with one point on the chin. A moustache drawn round a small mouth hides the smile.
+- Who widens a coat looks again at all that lies on it or under it: the belt came through, the pouch sank in, and the strap of the staff ended on the open back. `rim` in `sling` says how high the collar begins that the strap goes in under.
+
 ## The people in the street
 
 Six heads (`tools/kit/crowd.py`): `elder`, `granny`, `heavy`, `matron`, `lad`, `lass`. The name goes where a face is named, and brings the head, the ears and the hair with it.
