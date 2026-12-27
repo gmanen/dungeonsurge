@@ -61,6 +61,8 @@ import { newPlace, wornLoaded } from "./models/worn.ts";
 import { pickFigure, pickPlace, type Spot } from "./pick.ts";
 import { AWAY, ELEVATION, WORLD_HEX, YAW, type IsoView } from "./iso.ts";
 import { createPace } from "./pace.ts";
+import { rememberQuality } from "./remembered.ts";
+import { browserStorage } from "../setup/library.ts";
 import { createParticles, type Particles } from "./particles.ts";
 import { createPool, signatureOf } from "./pool.ts";
 import type { FigureInk } from "./rig.ts";
@@ -216,6 +218,8 @@ interface Quality {
 
 /** A shader as three.js keeps it: whether the graphics driver has finished it can be asked without waiting. */
 interface Shader {
+  /** Gone when nothing uses it any more: then it never gets ready. */
+  readonly program: unknown;
   isReady(): boolean;
   getUniforms(): unknown;
 }
@@ -355,12 +359,18 @@ export function createStage(): Stage {
     powerPreference: "high-performance",
   });
   const software = drawnInSoftware(renderer);
-  let level = ASKED !== undefined ? Number(ASKED) : software ? QUALITIES.length - 1 : 0;
+  // What was asked for in the address, or was drawn without a graphics card, says nothing about the next visit.
+  const known =
+    ASKED === undefined && !software
+      ? rememberQuality(browserStorage(), QUALITIES.length - 1)
+      : undefined;
+  let level = ASKED !== undefined ? Number(ASKED) : (known?.level ?? QUALITIES.length - 1);
   const quality = (): Quality => QUALITIES[level] as Quality;
   const pace = createPace(
     level,
     QUALITIES.findIndex((q) => q.shadows === 0),
     QUALITIES.length - 1,
+    known && { floors: known.floors, learned: known.learn },
   );
   renderer.toneMapping = NeutralToneMapping;
   renderer.setOpaqueSort(inTurn);
@@ -605,7 +615,11 @@ export function createStage(): Stage {
       while (left.length > 0 && performance.now() < until) ask(left.splice(0, 4));
       if (left.length > 0) return false;
       // The first use of one has its cost as well.
-      while (waiting[0]?.isReady() && performance.now() < until) waiting.shift()!.getUniforms();
+      while (waiting[0] && performance.now() < until) {
+        if (waiting[0].program && !waiting[0].isReady()) break;
+        const ready = waiting.shift()!;
+        if (ready.program) ready.getUniforms();
+      }
       if (waiting.length > 0) return false;
       // Somebody may have come in meanwhile.
       left = missing();
