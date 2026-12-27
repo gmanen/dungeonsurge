@@ -38,6 +38,7 @@ import {
   type Scenery,
 } from "./models/scenery.ts";
 import { CORNER_WEBS, FALLEN_BLOCKS } from "./models/wear.ts";
+import { shapesNamed } from "./models/needs.ts";
 import { loadWorn, wornLoaded } from "./models/worn.ts";
 import { layWall, Soup, type FaceEnd } from "./masonry.ts";
 import { keepOnlyPoints } from "./sent.ts";
@@ -205,7 +206,6 @@ export function placeMaterials(
   life: Life,
 ): PlaceMaterials {
   const surfaces = loadSurfaces(renderer, simple, true);
-  void loadWorn();
   const laid = (kind: SurfaceKind, { depth = 0, times = 0, over = false, water = false } = {}) =>
     lay(
       fog.patch(new MeshLambertMaterial({ vertexColors: true })),
@@ -330,6 +330,8 @@ const sceneryCache = new Map<string, Scenery>();
 function sceneryOf(key: string, build: (b: SceneryBuilder) => void): Scenery {
   let s = sceneryCache.get(key);
   if (!s) {
+    // Its place is built again once the shaped props are there: until then nothing is, not half of it.
+    if (!wornLoaded()) return {};
     const b = new SceneryBuilder();
     build(b);
     s = b.build();
@@ -1320,11 +1322,16 @@ export function buildPlace(
     dressing.removeFromParent();
     group.add((dressing = dress()));
   };
-  if (!wornLoaded())
+  const complete = (): void => {
+    if (wornLoaded()) return;
     void loadWorn().then(() => {
-      // Again, now with the shaped props that were missing.
-      if (!gone) dressAgain();
+      if (gone) return;
+      dressAgain();
+      // What it is made of shows only while it is built.
+      complete();
     });
+  };
+  complete();
 
   // --- props ---------------------------------------------------------------------
 
@@ -1418,10 +1425,13 @@ export function buildPlace(
       return holes;
     },
     setProps(props) {
+      const shaped = loadWorn(shapesNamed(props.map(({ model }) => model)));
       if (!wornLoaded()) {
         if (!again)
-          void loadWorn().then(() => {
-            if (again && !gone) place.setProps(again);
+          void shaped.then(() => {
+            const late = again;
+            again = null;
+            if (late && !gone) place.setProps(late);
           });
         again = props;
       }

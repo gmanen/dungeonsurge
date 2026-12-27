@@ -213,7 +213,7 @@ export function openRunEndScreen(options: RunEndOptions): { close(): void } {
           "Save the party as it is now (new gear, levels gained) as your own builds, and use it for the next run. Spend the new job points in Edit build.",
           options.onKeepParty,
         ),
-      button("back", "Back to setup", "", options.onBack),
+      button("back", onCity ? "To the start screen" : "Back to the workshop", "", options.onBack),
     ),
   );
   const element = h(

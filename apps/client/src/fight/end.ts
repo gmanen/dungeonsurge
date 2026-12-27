@@ -82,7 +82,7 @@ export function endScreen(
         { class: "end-buttons" },
         button("retry", `Retry with the same seed (${seed})`, actions.retry),
         button("new-seed", "New seed", actions.newSeed),
-        button("back", "Back to setup", actions.back),
+        button("back", "Back to the workshop", actions.back),
       ),
     ),
   );

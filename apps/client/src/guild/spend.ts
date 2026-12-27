@@ -1,7 +1,7 @@
 /**
  * Skill points as the adventurer card shows them: which skills one can learn,
  * what the next level of each brings, and one point given or taken back. The
- * rules are the core's (`character/edit.ts`), the same as on the setup screen.
+ * rules are the core's (`character/edit.ts`), the same as in the workshop.
  */
 import { indexContent, type CharacterBuild, type Content, type Skill } from "@dungeonsurge/content";
 import {

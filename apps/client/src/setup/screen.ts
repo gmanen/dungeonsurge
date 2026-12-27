@@ -1,7 +1,8 @@
 /**
- * The setup screen: a dungeon run (a territory) or a single fight of the
- * sandbox (an encounter), your character, its companions and the seed,
- * then start. Plain HTML.
+ * The workshop: a practice run in a dungeon (a territory) or a single fight
+ * (an encounter), with any character, companions and seed, and our own tools.
+ * Nothing here changes the story, which begins on the start screen (`title.ts`).
+ * Plain HTML.
  */
 import {
   buildHolder,
@@ -29,6 +30,7 @@ import { miniMap } from "./minimap.ts";
 import {
   companionSlots,
   EMPTY,
+  KIND_LISTS,
   KIND_NAMES,
   KIND_TITLES,
   kindProblem,
@@ -62,10 +64,8 @@ export interface SetupScreenOptions {
   notes: string[];
   onChange(model: SetupModel): void;
   onStart(model: SetupModel): void;
-  /** Begins the story with somebody new, at the guild's desk. */
-  onNewStory(): void;
-  /** Goes on with the story of an earlier visit; left out while there is none. */
-  onContinue?: (() => void) | undefined;
+  /** To the start screen. */
+  onBack(): void;
   /** Opens the city, for the party chosen here. */
   onCity(): void;
   /** Opens the character test. */
@@ -107,7 +107,6 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
 
   const encounters = h("div", { class: "encounter-list" });
   const territories = h("div", { class: "encounter-list territory-list" });
-  const firstHeading = h("h2", null, "Encounter");
   const partyPicker = h("div", { class: "party-picker" });
   const leaderSlot = h("div", { class: "slots slots-leader" });
   const companionList = h("div", { class: "slots slots-companions" });
@@ -125,18 +124,22 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
       },
     },
   });
-  const startButton = h(
-    "button",
-    {
-      attrs: { type: "button", id: "start" },
-      on: { click: () => options.onStart(model) },
-    },
-    startText(),
-  );
-  /** With the party below, for trying things out: the story is begun and gone on with elsewhere. */
-  function startText(): string {
-    return model.kind === "run" ? "Start a practice run" : "Start a practice fight";
-  }
+  /** A practice run and a single fight, each one press away. */
+  const starts = SETUP_KINDS.map((kind) => {
+    const where = h("small");
+    const button = h(
+      "button",
+      {
+        class: "primary start",
+        title: KIND_TITLES[kind],
+        attrs: { type: "button", id: `start-${kind}` },
+        on: { click: () => options.onStart({ ...model, kind }) },
+      },
+      KIND_NAMES[kind],
+      where,
+    );
+    return { kind, button, where };
+  });
 
   function change(patch: Partial<SetupModel>, rerender = true): void {
     model = { ...model, ...patch };
@@ -308,7 +311,6 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
   /** The first column: the territories for a run, the encounters for a single fight. */
   function renderFirst(): void {
     const run = model.kind === "run";
-    firstHeading.textContent = run ? "Territory" : "Encounter";
     encounters.hidden = run;
     territories.hidden = !run;
     if (run) renderTerritories();
@@ -604,8 +606,11 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
   function renderLaunch(): void {
     const problems = setupProblems(content, model);
     const warning = levelWarning(content, model);
-    startButton.disabled = problems.length > 0;
-    startButton.textContent = startText();
+    for (const { kind, button, where } of starts) {
+      const asKind = { ...model, kind };
+      button.disabled = setupProblems(content, asKind).length > 0;
+      where.textContent = tunedFor(content, asKind)?.name ?? "";
+    }
     replace(
       launchNotes,
       problems.length > 0 &&
@@ -652,14 +657,13 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
   );
   const kindChoice = h(
     "div",
-    { class: "kind-choice", attrs: { role: "radiogroup", "aria-label": "What to play" } },
+    { class: "kind-choice", attrs: { role: "radiogroup", "aria-label": "Where to" } },
     SETUP_KINDS.map((kind, i) =>
       h(
         "label",
         { class: "kind-option", attrs: { for: `kind-${kind}` }, title: KIND_TITLES[kind] },
         kindInputs[i],
-        h("b", null, KIND_NAMES[kind]),
-        h("span", { class: "muted small" }, KIND_TITLES[kind]),
+        KIND_LISTS[kind],
       ),
     ),
   );
@@ -672,11 +676,10 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
   const jobs = companionJobs(content);
 
   /** Opens another place, which takes a moment to come: one press is enough. */
-  const place = (id: string, text: string, title: string, open: () => void, look = "") =>
+  const place = (id: string, text: string, title: string, open: () => void) =>
     h(
       "button",
       {
-        class: look,
         title,
         attrs: { type: "button", id },
         on: {
@@ -688,58 +691,9 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
       },
       text,
     );
-  const beginButton = (look?: string) =>
-    place(
-      "new-story",
-      "New adventurer",
-      options.onContinue
-        ? "Sign up at the adventurers' guild with somebody new, whose story takes the place of this one"
-        : "Sign up at the adventurers' guild with somebody new",
-      options.onNewStory,
-      look,
-    );
-  /** What to press first: the story, from where it stands. */
-  const storyButton = options.onContinue
-    ? place(
-        "continue-story",
-        "Continue the story",
-        "Back to the city, with your adventurer and whoever came along",
-        options.onContinue,
-        "primary start",
-      )
-    : beginButton("primary start");
-
-  const head = h(
-    "header",
-    { class: "setup-head" },
-    h(
-      "div",
-      { class: "setup-title" },
-      h("h1", null, "Dungeon Surge"),
-      h(
-        "span",
-        { class: "muted" },
-        companionCount > 0
-          ? `Your character and up to ${count(companionCount, "companion")}: into a dungeon, or against one monster group.`
-          : "Your character: into a dungeon, or against one monster group.",
-      ),
-    ),
-    h("nav", { class: "setup-places" }, options.onContinue && beginButton()),
-  );
-  /** For trying things out, not part of the game. */
   const tools = h(
     "div",
     { class: "setup-tools" },
-    h("span", { class: "tools-name" }, "Workshop"),
-    h(
-      "button",
-      {
-        title: "Try the swappable hair, faces and armour on one character",
-        attrs: { type: "button", id: "wardrobe" },
-        on: { click: () => options.onWardrobe() },
-      },
-      "Character test",
-    ),
     h(
       "button",
       {
@@ -750,60 +704,75 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
       options.edits > 0 ? `Edit game data (${count(options.edits, "edit")})` : "Edit game data",
     ),
     h(
-      "label",
-      {
-        attrs: { for: "seed" },
-        title:
-          "The seed decides every roll: the same seed, party and choices replay the same fight.",
-      },
-      "Seed ",
-    ),
-    seedInput,
-    h(
       "button",
       {
-        attrs: { type: "button", id: "random-seed" },
-        on: { click: () => change({ seed: randomSeed() }) },
+        title: "Try the swappable hair, faces and armour on one character",
+        attrs: { type: "button", id: "wardrobe" },
+        on: { click: () => options.onWardrobe() },
       },
-      "Random",
+      "Character test",
+    ),
+    h(
+      "span",
+      { class: "tool" },
+      h(
+        "label",
+        {
+          attrs: { for: "seed" },
+          title:
+            "The seed decides every roll: the same seed, party and choices replay the same fight.",
+        },
+        "Seed ",
+      ),
+      seedInput,
+      h(
+        "button",
+        {
+          attrs: { type: "button", id: "random-seed" },
+          on: { click: () => change({ seed: randomSeed() }) },
+        },
+        "Random",
+      ),
     ),
     h(
       "label",
-      {
-        class: "auto",
-        attrs: { for: "setup-auto" },
-        title: "Let the AI play your character too",
-      },
+      { class: "auto", attrs: { for: "setup-auto" } },
       autoBox,
-      " Auto",
+      " The game plays my character",
     ),
   );
-  const launch = h("div", { class: "launch" }, tools, storyButton);
   const element = h(
     "div",
     { class: "play setup-screen" },
-    h("div", { class: "setup-hearth" }, hearthView, head, launch),
+    h(
+      "header",
+      { class: "setup-head" },
+      h("h1", null, "Workshop"),
+      h(
+        "button",
+        { attrs: { type: "button", id: "back" }, on: { click: () => options.onBack() } },
+        "Back",
+      ),
+    ),
     h(
       "div",
-      { class: "setup-choices" },
+      { class: "practice" },
+      h(
+        "p",
+        { class: "muted" },
+        "To try things out, with any party. It changes nothing in the story.",
+      ),
       h(
         "div",
-        { class: "practice" },
-        h("h2", null, "Practice"),
-        h("p", { class: "muted" }, "With any party you like. It changes nothing in the story."),
-        h(
-          "div",
-          { class: "practice-ways" },
-          startButton,
-          place(
-            "city",
-            "Visit the city",
-            "Walk about the city, with the party below, and into the dungeon",
-            options.onCity,
-          ),
+        { class: "practice-ways" },
+        starts.map(({ button }) => button),
+        place(
+          "city",
+          "Visit the city",
+          "Walk about the city, with the party below, and into the dungeon",
+          options.onCity,
         ),
       ),
-      kindChoice,
       options.notes.length > 0 &&
         h(
           "ul",
@@ -811,56 +780,59 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
           options.notes.map((note) => h("li", null, note)),
         ),
       launchNotes,
+    ),
+    h(
+      "div",
+      { class: "setup-columns" },
       h(
-        "div",
-        { class: "setup-columns" },
-        h(
-          "section",
-          { class: "setup-section setup-encounter" },
-          firstHeading,
-          territories,
-          encounters,
-        ),
-        h(
-          "section",
-          { class: "setup-section setup-party" },
-          h("h2", null, "Your party"),
-          partyPicker,
-          h(
-            "div",
-            { class: "party-part part-leader" },
-            h(
-              "h3",
-              null,
-              "Your character",
-              h(
-                "span",
-                { class: "part-about" },
-                "The leader: the one you play. If it goes down, the fight is lost.",
-              ),
-            ),
-            leaderSlot,
-          ),
-          h(
-            "div",
-            { class: "party-part part-companions" },
-            h(
-              "h3",
-              null,
-              "Companions",
-              h(
-                "span",
-                { class: "part-about" },
-                jobs.length > 0
-                  ? `Up to ${companionCount}, who fight by themselves. You choose their points and their gear; they take no orders in a fight.`
-                  : "The game data has no companion job yet.",
-              ),
-            ),
-            companionList,
-          ),
-          combos,
-        ),
+        "section",
+        { class: "setup-section setup-encounter" },
+        h("h2", null, "Where to"),
+        kindChoice,
+        territories,
+        encounters,
       ),
+      h(
+        "section",
+        { class: "setup-section setup-party" },
+        h("h2", null, "Your party"),
+        hearthView,
+        partyPicker,
+        h(
+          "div",
+          { class: "party-part part-leader" },
+          h(
+            "h3",
+            null,
+            "Your character",
+            h(
+              "span",
+              { class: "part-about" },
+              "The leader: the one you play. If they go down, the fight is lost.",
+            ),
+          ),
+          leaderSlot,
+        ),
+        h(
+          "div",
+          { class: "party-part part-companions" },
+          h(
+            "h3",
+            null,
+            "Companions",
+            h(
+              "span",
+              { class: "part-about" },
+              jobs.length > 0
+                ? `Up to ${companionCount}, who fight by themselves. You choose their points and their gear; they take no orders in a fight.`
+                : "The game data has no companion job yet.",
+            ),
+          ),
+          companionList,
+        ),
+        combos,
+      ),
+      h("section", { class: "setup-section setup-more" }, h("h2", null, "Tools"), tools),
     ),
     overlay,
   );
@@ -870,7 +842,7 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
     territory: model.territory,
     scene: options.scene,
     host: hearthView,
-    covered: () => ({ top: head.offsetHeight, bottom: launch.offsetHeight }),
+    covered: () => ({ top: 0, bottom: 0 }),
     onFace: (i, face) => faces[i]?.replaceChildren(...(face ? [face] : [])),
   });
 

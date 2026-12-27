@@ -321,7 +321,7 @@ def hair():
         way = pick(line) + pick(side) * (across * open_ + wave * np.sin(k * 9 + phase)[:, None] * smooth(0.1, 0.5, k)[:, None]) + pick(out) * off * np.minimum(open_, 1)
         h.blade(way, wd, raw=True, up=pick(out), weights=w, root=0.42, belly=0.40, thick=0.38, cup=0.2, skin=skin, fine=1.6, n=n, sides=8 if wd > 0.01 else 5)
     h.round = whole
-    cord = h.part.atlas.patch(60, 60).fill((1, 120))
+    cord = h.part.atlas.patch(60, 60).fill("#5d4c2c")  # not the trim, which changes with her work
     a = np.linspace(0, TAU, 13)[:-1]
     u1, u2 = np.array([-0.55, 0, 0.84]), np.array([-0.2, 0.93, -0.25])
     for k in (0, 1, 2):

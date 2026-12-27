@@ -29,7 +29,16 @@ export interface RunHook {
 
 export interface TestHook {
   readonly screen:
-    "loading" | "setup" | "fight" | "run" | "runEnd" | "wardrobe" | "editor" | "town" | "guild";
+    | "loading"
+    | "title"
+    | "setup"
+    | "fight"
+    | "run"
+    | "runEnd"
+    | "wardrobe"
+    | "editor"
+    | "town"
+    | "guild";
   readonly content: Content;
   /** The fight on screen, on its own or in a run; null when there is none. */
   readonly fight: Fight | null;
@@ -47,7 +56,7 @@ export interface TestHook {
   pagePoint(at: Vec): Point | null;
   /** Starts a fight like a deep link would. Throws with the reasons when it cannot. */
   start(params: LinkParams): void;
-  /** Back to the setup screen. */
+  /** To the workshop, where a practice run or a fight is set up. */
   setup(): void;
 }
 
