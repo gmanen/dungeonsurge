@@ -103,7 +103,7 @@ export interface WorldScreenOptions {
   onEnd(): void;
   /** Out of the run, back `home`: nothing is banked. */
   onAbandon(): void;
-  home: "city" | "setup screen";
+  home: "city" | "workshop";
 }
 
 export interface WorldScreen {

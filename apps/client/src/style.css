@@ -268,29 +268,7 @@ button.is-disabled {
   font-size: 12.5px;
 }
 
-/* --- setup screen -------------------------------------------------------- */
-
-.setup-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 14px;
-}
-
-.setup-head h1 {
-  font-size: 22px;
-}
-
-.launch {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.start {
-  padding: 7px 26px;
-  font-size: 16px;
-}
+/* --- the workshop -------------------------------------------------------- */
 
 .seed {
   width: 100px;
@@ -304,8 +282,6 @@ button.is-disabled {
   cursor: pointer;
   white-space: nowrap;
 }
-
-/* A switch for testing, not part of the game: quieter than the rest. */
 
 .launch-notes .problems {
   margin: 0 0 10px;
@@ -321,7 +297,6 @@ button.is-disabled {
   font-size: 13px;
 }
 
-/* Each column scrolls on its own, so Start stays in view whatever is picked. */
 .setup-section h2 {
   margin: 0 0 8px;
 }

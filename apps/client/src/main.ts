@@ -43,6 +43,7 @@ import {
   type SetupModel,
 } from "./setup/model.ts";
 import { openSetupScreen } from "./setup/screen.ts";
+import { openTitleScreen } from "./setup/title.ts";
 import { coverPage } from "./scene/cover.ts";
 import { toPixels } from "./scene/iso.ts";
 import { oldBrowser } from "./oldBrowser.ts";
@@ -98,6 +99,7 @@ async function boot(
   drafts: DraftStore,
   notes: Notes,
   missing: string[],
+  inWorkshop = false,
 ): Promise<void> {
   let content: Content;
   let draftNotes: string[];
@@ -118,12 +120,12 @@ async function boot(
   let wardrobe: WardrobeScreen | null = null;
   let townScreen: TownScreen | null = null;
   let guildScreen: GuildScreen | null = null;
-  /** The story being played, from the guild's desk on; null for runs and fights of the setup screen. */
+  /** The story being played, from the guild's desk on; null for runs and fights of the workshop. */
   let story: Story | null = null;
-  /** What was chosen on the setup screen before the story was opened: its party is not the story's. */
+  /** What was chosen in the workshop before the story was opened: its party is not the story's. */
   let aside: SetupModel | null = null;
 
-  // Without a query string the page opens on the setup screen; a link with an
+  // Without a query string the page opens on the start screen; a link with an
   // encounter jumps straight into the fight.
   const link = modelFromParams(content, parseParams(window.location.search));
   let model: SetupModel = link.model;
@@ -161,7 +163,8 @@ async function boot(
     }, SETTLE);
   }
 
-  function showSetup(said: string[] = []): void {
+  /** Back to where nothing is played: what was open is gone, and the workshop's own party is there again. */
+  function putAway(): void {
     screen?.close();
     fightScreen = null;
     runScreen = null;
@@ -169,16 +172,41 @@ async function boot(
     townScreen = null;
     guildScreen = null;
     session = null;
-    kind = "setup";
     story = null;
     if (aside) model = aside;
     aside = null;
-    const earlier = loadStory(content, browserStorage());
     setUrl(null);
-    // The next place opens without waiting for the people by the fire.
+    // Nothing that comes next waits for the people by the fire.
     inNoHurry(true);
+  }
+
+  /** The start screen: the story, from where it stands. */
+  function showTitle(said: string[] = []): void {
+    putAway();
+    kind = "title";
+    const earlier = loadStory(content, browserStorage());
     if (earlier) cityAhead();
     else deskAhead(content);
+    screen = openTitleScreen({
+      content,
+      root,
+      party: earlier?.party ?? null,
+      territory: model.territory,
+      notes: [...missing, ...draftNotes, ...said],
+      onNewStory: () => void showGuild(),
+      onContinue: () => earlier && void goOn(earlier),
+      onWorkshop: () => showSetup(),
+      scene: () => (rendererReady ??= makeRenderer(content)),
+    });
+  }
+
+  /** Where one came from: the start screen for the story, the workshop for everything else. */
+  const leave = (said: string[] = []): void => (story ? showTitle(said) : showSetup(said));
+
+  /** The workshop: practice runs, single fights and our own tools. */
+  function showSetup(said: string[] = []): void {
+    putAway();
+    kind = "setup";
     screen = openSetupScreen({
       content,
       root,
@@ -194,8 +222,7 @@ async function boot(
         if (model.kind === "run") void startRun();
         else void showFight();
       },
-      onNewStory: () => void showGuild(),
-      onContinue: earlier ? () => void goOn(earlier) : undefined,
+      onBack: () => showTitle(),
       onCity: () => void showCity(),
       onWardrobe: () => showWardrobe(),
       onCompanion: introduce,
@@ -217,7 +244,7 @@ async function boot(
         if (sameData(before, drafts.list())) return showSetup();
         screen?.close();
         stopWatching();
-        void boot(root, drafts, notes, missing);
+        void boot(root, drafts, notes, missing, true);
       },
     });
     kind = "editor";
@@ -225,10 +252,11 @@ async function boot(
 
   /** Edits made on another device, or brought into the game, arrive while the page is open. */
   const stopWatching = drafts.subscribe((outside) => {
-    if (!outside || kind !== "setup") return;
+    if (!outside || (kind !== "setup" && kind !== "title")) return;
+    const at = kind;
     screen?.close();
     stopWatching();
-    void boot(root, drafts, notes, missing);
+    void boot(root, drafts, notes, missing, at === "setup");
   });
 
   /** The character test: hair, faces and armour to try on. */
@@ -255,7 +283,7 @@ async function boot(
           library.save(build);
           void goOn(newStory(content, build), content.registration.hall);
         },
-        onBack: () => showSetup(),
+        onBack: () => showTitle(),
       });
       screen = guildScreen;
       kind = "guild";
@@ -263,7 +291,7 @@ async function boot(
       setUrl({ guild: true });
     } catch (error) {
       console.error(error);
-      showSetup([`The guild could not be shown: ${message(error)}`]);
+      showTitle([`The guild could not be shown: ${message(error)}`]);
     }
   }
 
@@ -313,7 +341,7 @@ async function boot(
           townScreen = null;
           void startRun();
         },
-        onBack: () => showSetup(),
+        onBack: () => leave(),
       });
       screen = townScreen;
       kind = "town";
@@ -324,7 +352,7 @@ async function boot(
       setUrl(story ? { story: true } : { city: light });
     } catch (error) {
       console.error(error);
-      showSetup([`The city could not be shown: ${message(error)}`]);
+      leave([`The city could not be shown: ${message(error)}`]);
     }
   }
 
@@ -335,7 +363,7 @@ async function boot(
     inNoHurry(false);
     const problems = setupProblems(content, model);
     if (problems.length > 0) {
-      showSetup(problems);
+      leave(problems);
       return;
     }
     let run: RunSession;
@@ -348,7 +376,7 @@ async function boot(
       session = run;
     } catch (error) {
       console.error(error);
-      showSetup([`The run could not start: ${message(error)}`]);
+      leave([`The run could not start: ${message(error)}`]);
       return;
     }
     try {
@@ -356,7 +384,7 @@ async function boot(
       renderer = await rendererReady;
     } catch (error) {
       console.error(error);
-      showSetup([`The dungeon could not be drawn: ${message(error)}`]);
+      leave([`The dungeon could not be drawn: ${message(error)}`]);
       return;
     }
     if (session !== run) return;
@@ -399,11 +427,11 @@ async function boot(
           if (!story) return showSetup();
           void goOn(isWon(run) ? afterRun(story, run) : story);
         },
-        home: story ? "city" : "setup screen",
+        home: story ? "city" : "workshop",
       });
     } catch (error) {
       console.error(error);
-      showSetup([`The run could not be shown: ${message(error)}`]);
+      leave([`The run could not be shown: ${message(error)}`]);
       return;
     }
     screen = runScreen;
@@ -427,7 +455,7 @@ async function boot(
       summary = realRunCore.runSummary(content, run.state);
     } catch (error) {
       console.error(error);
-      showSetup([`The end of the run could not be shown: ${message(error)}`]);
+      leave([`The end of the run could not be shown: ${message(error)}`]);
       return;
     }
     // Kept at once: the page may be closed here.
@@ -452,7 +480,7 @@ async function boot(
           "Your party is saved as your own builds, with its new gear and levels. Spend the new job points in Edit build.",
         ]);
       },
-      onBack: () => showSetup(),
+      onBack: () => leave(),
     });
   }
 
@@ -527,6 +555,7 @@ async function boot(
       } else if (kind === "fight") await showFight();
       else if (kind === "runEnd" && session) showRunEnd(session);
       else if (kind === "setup") showSetup();
+      else if (kind === "title") showTitle();
     } finally {
       uncover();
     }
@@ -591,13 +620,15 @@ async function boot(
   };
   window.__ds = hook;
 
-  const { city, guild, story: goesOn } = parseParams(window.location.search);
+  const { city, guild, story: goesOn, ...choices } = parseParams(window.location.search);
   const kept = goesOn ? loadStory(content, browserStorage()) : null;
   if (guild) await showGuild();
   else if (kept) await goOn(kept);
   else if (city !== undefined) await showCity(city);
   else if (link.start) await showFight();
-  else showSetup(link.notes);
+  // A link to a party or a seed is one to try out.
+  else if (inWorkshop || Object.values(choices).some((v) => v !== undefined)) showSetup(link.notes);
+  else showTitle();
 }
 
 const root = document.getElementById("app");

@@ -1,30 +1,16 @@
 /*
- * The start screen in the clothes of the rest of the game (play.css): dark
- * leather for what can be chosen, a lamp's amber on what is, paper for Start.
+ * The start screen (title.ts) and the workshop behind it (screen.ts), in the
+ * clothes of the rest of the game (play.css): dark leather for what can be
+ * chosen, a lamp's amber on what is, paper for what goes on.
  */
 
-.setup-screen {
-  --players: #7f9fc0;
-  --companions: #6fa596;
-  --elite: #e8b84a;
-  --payoff: #e0a050;
-
-  display: grid;
-  grid-template-columns: minmax(0, 11fr) minmax(0, 13fr);
-  height: 100%;
+/* The light comes from above, over the whole window. */
+#app:has(> :is(.title-screen, .setup-screen)),
+body:has(:is(.title-screen, .setup-screen)) {
+  background: #0d0908;
 }
 
-/* --- the party by the fire, with what starts the game over it -------------------- */
-
-.setup-hearth {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  overflow: hidden;
-  /* Until the fire burns, and where it cannot be drawn. */
-  background: radial-gradient(ellipse 60% 40% at 50% 62%, #3a2213, #0d0908);
-}
+/* --- the fire ----------------------------------------------------------------- */
 
 .hearth-view {
   position: absolute;
@@ -64,47 +50,185 @@
     linear-gradient(90deg, transparent 82%, #0d0908);
 }
 
-.setup-hearth > :is(.setup-head, .launch) {
+/* --- the start screen --------------------------------------------------------- */
+
+.title-screen {
   position: relative;
-  padding: 18px 24px;
-}
-
-.setup-places {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 10px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  height: 100%;
+  padding: max(28px, env(safe-area-inset-top)) 20px max(34px, env(safe-area-inset-bottom));
+  overflow: hidden;
+  /* Until the fire burns, and where it cannot be drawn. */
+  background: radial-gradient(ellipse 50% 40% at 50% 56%, #3a2213, #0d0908);
 }
 
-/* The sandbox: beside the story, not a step of it. */
-.practice {
-  margin-bottom: 12px;
+.title-screen > :not(.hearth-view) {
+  z-index: 2;
 }
 
-.practice p {
+.title-screen .hearth-view::after {
+  background:
+    linear-gradient(rgb(13 9 8 / 80%), transparent 26%),
+    linear-gradient(transparent 62%, rgb(13 9 8 / 90%));
+}
+
+.title-head {
+  position: relative;
+  text-align: center;
+}
+
+.title-head h1 {
   margin: 0;
+  color: var(--accent);
+  font: 600 clamp(44px, 7vw, 76px) / 1 var(--display);
+  text-shadow: 0 2px 18px rgb(13 9 8 / 80%);
 }
 
-.practice-ways {
+.title-head .notes {
+  max-width: 44ch;
+  margin: 12px auto 0;
+  text-align: left;
+}
+
+.title-foot {
+  position: relative;
+}
+
+.title-actions,
+.title-question {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+:is(.title-actions, .title-question)[hidden] {
+  display: none;
+}
+
+.title-screen p {
+  margin: 0;
+  color: #dccba8;
+  font-size: 17px;
+  font-variant-numeric: lining-nums;
+  text-shadow: 0 1px 6px #0d0908;
+}
+
+.title-screen .start {
+  min-width: min(300px, 74vw);
+  padding: 2px 26px 6px;
+  border-width: 12px;
+  font: 600 clamp(24px, 7vw, 29px) / 1.1 var(--display);
+}
+
+.title-actions p + button {
+  min-height: 44px;
   margin-top: 8px;
 }
 
-.setup-choices {
-  overflow-y: auto;
-  padding: 16px 24px 24px 12px;
-  scrollbar-color: var(--line) transparent;
+.title-question {
+  box-sizing: border-box;
+  width: min(430px, calc(100vw - 32px));
+  padding: 10px 14px 14px;
+  border: 16px solid transparent;
+  border-image: url("./ui/panel.svg") 30 fill / 20px;
 }
 
-.setup-section + .setup-section {
-  margin-top: 18px;
+.title-question h2 {
+  margin: 0;
+  color: var(--accent);
+  font: 600 26px / 1.15 var(--display);
 }
 
-/* Many fights to choose from: they scroll by themselves, so the party stays near. */
-.setup-screen .encounter-list {
-  max-height: 46vh;
+.title-question .start {
+  margin: 8px 0 14px;
+}
+
+.title-screen #workshop {
+  position: absolute;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  min-height: 40px;
+  padding: 0 8px;
+  color: #c9b48f;
+  font-size: 16px;
+}
+
+.title-screen #workshop:hover {
+  color: var(--text);
+}
+
+/* Upright, the corner is under what is in the middle. */
+@media (max-width: 700px) {
+  .title-screen {
+    padding-top: 44px;
+    padding-bottom: 78px;
+  }
+}
+
+/* A phone held sideways: the words stand beside the fire, under either thumb. */
+@media (max-height: 480px) {
+  .title-screen {
+    align-items: stretch;
+    padding: 14px max(22px, env(safe-area-inset-right)) 14px max(22px, env(safe-area-inset-left));
+  }
+
+  .title-head {
+    text-align: left;
+  }
+
+  .title-head h1 {
+    font-size: 40px;
+  }
+
+  .title-head .notes {
+    margin: 6px 0 0;
+  }
+
+  .title-foot {
+    align-self: flex-start;
+  }
+
+  .title-screen .start {
+    min-width: 0;
+    font-size: 25px;
+  }
+
+  .title-actions {
+    gap: 4px;
+  }
+
+  .title-screen p {
+    font-size: 16px;
+  }
+
+  .title-question {
+    gap: 4px;
+    width: min(400px, 48vw);
+    padding: 0 6px 4px;
+  }
+
+  .title-screen .hearth-view::after {
+    background: linear-gradient(90deg, rgb(13 9 8 / 82%), transparent 46%);
+  }
+}
+
+/* --- the workshop --------------------------------------------------------------- */
+
+.setup-screen {
+  --players: #7f9fc0;
+  --companions: #6fa596;
+  --elite: #e8b84a;
+  --payoff: #e0a050;
+
+  box-sizing: border-box;
+  height: 100%;
+  padding: 18px max(24px, calc((100vw - 1340px) / 2)) 40px;
   overflow-y: auto;
   scrollbar-color: var(--line) transparent;
 }
@@ -114,27 +238,91 @@
   font-variant-numeric: lining-nums;
 }
 
-/* The light comes from above, over the whole window. */
-#app:has(> .setup-screen),
-body:has(.setup-screen) {
-  background: #0d0908;
+.setup-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
 }
 
 .setup-head h1 {
+  margin: 0;
   color: var(--accent);
   font: 600 calc(44 * var(--u)) / 1 var(--display);
 }
 
-.launch {
+.setup-head button {
+  min-height: 40px;
+}
+
+.practice {
+  margin: 8px 0 22px;
+}
+
+.practice p {
+  margin: 0;
+}
+
+.practice-ways {
+  display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 10px 0;
 }
 
 .setup-screen .start {
-  margin-left: auto;
+  padding: 0 calc(18 * var(--u)) calc(3 * var(--u));
+  border-width: calc(10 * var(--u));
+  font: 600 calc(25 * var(--u)) / 1.05 var(--display);
 }
 
-.setup-screen .launch {
-  align-items: flex-end;
+.setup-screen .start small {
+  display: block;
+  font:
+    500 calc(15 * var(--u)) / 1.2 "Alegreya Sans",
+    system-ui,
+    sans-serif;
+}
+
+.setup-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 9fr) minmax(0, 14fr);
+  gap: 22px 30px;
+  align-items: start;
+}
+
+/* Two tabs: they turn the list under them. */
+.setup-screen .kind-choice {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.setup-screen .kind-option {
+  text-align: center;
+}
+
+.setup-more {
+  grid-column: 1 / -1;
+}
+
+/* The party of the cards under it. */
+.setup-party .hearth-view {
+  position: relative;
+  height: 230px;
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+
+.setup-party .hearth-view::after {
+  background: linear-gradient(transparent 80%, #0d0908);
+}
+
+/* Many fights to choose from: they scroll by themselves, so the party stays near. */
+.setup-screen .encounter-list {
+  max-height: 62vh;
+  overflow-y: auto;
+  scrollbar-color: var(--line) transparent;
 }
 
 .setup-screen .seed {
@@ -146,12 +334,6 @@ body:has(.setup-screen) {
   background: var(--panel-2);
   color: var(--text);
   font: inherit;
-}
-
-.setup-screen .start {
-  padding: 0 calc(24 * var(--u)) calc(4 * var(--u));
-  border-width: calc(10 * var(--u));
-  font: 600 calc(26 * var(--u)) / 1.1 var(--display);
 }
 
 /* --- what can be chosen ------------------------------------------------------ */
@@ -278,26 +460,12 @@ body:has(.setup-screen) {
 @media (max-height: 480px), (max-width: 700px) {
   .setup-screen {
     --u: 0.92px;
-  }
 
-  .setup-hearth > :is(.setup-head, .launch) {
-    padding: 8px 12px;
-  }
-
-  .setup-title .muted {
-    display: none;
+    padding: 10px 12px 28px;
   }
 
   .setup-screen .setup-head h1 {
     font-size: 30px;
-  }
-
-  .setup-places {
-    margin-top: 4px;
-  }
-
-  .setup-choices {
-    padding: 10px 12px 20px 8px;
   }
 
   .setup-screen .encounter-list {
@@ -305,43 +473,14 @@ body:has(.setup-screen) {
   }
 }
 
-/* Held upright, the picture is on top and Start stays within reach of the thumb. */
+/* Held upright, one thing is under the other. */
 @media (max-width: 700px) {
-  .setup-screen {
-    display: block;
-    height: auto;
+  .setup-columns {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .setup-hearth {
-    height: 58vh;
-    height: 58svh;
-  }
-
-  .hearth-view::after {
-    background:
-      linear-gradient(rgb(13 9 8 / 88%), transparent 30%), linear-gradient(transparent 72%, #0d0908);
-  }
-
-  .setup-choices {
-    padding: 10px 12px 90px;
-  }
-
-  .setup-screen .start {
-    position: fixed;
-    right: 12px;
-    bottom: 10px;
-    z-index: 5;
-  }
-
-  /* What scrolls past under Start fades out there. */
-  .setup-screen::after {
-    content: "";
-    position: fixed;
-    z-index: 4;
-    inset: auto 0 0;
-    height: 84px;
-    background: linear-gradient(transparent, rgb(13 9 8 / 94%) 62%);
-    pointer-events: none;
+  .practice-ways .start {
+    flex: 1 1 40%;
   }
 }
 
@@ -463,16 +602,15 @@ body:has(.setup-screen) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 2px 14px;
-  max-width: calc(330 * var(--u));
+  gap: 8px 22px;
   color: #b09c80;
-  font-size: calc(15 * var(--u));
+  font-size: calc(16 * var(--u));
 }
 
-.setup-tools .tools-name {
-  flex-basis: 100%;
-  color: #8d7a62;
-  font: 600 calc(16 * var(--u)) / 1.1 var(--display);
+.setup-tools .tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .setup-screen .setup-tools button {
@@ -492,10 +630,6 @@ body:has(.setup-screen) {
 
 .setup-tools label {
   margin: 0;
-}
-
-.setup-tools .seed {
-  margin-left: -8px;
 }
 
 /* --- the build editor, over this screen ---------------------------------------- */

@@ -151,6 +151,8 @@ export interface Stage {
   pool(at: readonly [number, number]): void;
   /** Whether small things may move that nobody needs: not on the weakest machines. */
   readonly lively: boolean;
+  /** Whether a place has been got ready before: then its materials are at hand, and mostly its people too. */
+  readonly warm: boolean;
   /** Passing light, in the scene (a spell): it fades over `seconds`. */
   glow(at: readonly [number, number, number], color: number, size: number, seconds: number): void;
   /** Magic as it is drawn; it lights up what is around it. */
@@ -1146,6 +1148,9 @@ export function createStage(): Stage {
       const far = (p: readonly [number, number]) =>
         Math.hypot(p[0] - view.x / WORLD_HEX, p[1] - view.y / WORLD_HEX);
       if (!water || far(at_) < far(water)) water = at_;
+    },
+    get warm() {
+      return warm;
     },
     get lively() {
       return life.stir.value > 0;

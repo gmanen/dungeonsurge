@@ -213,6 +213,16 @@ def refined():
 
 
 @lru_cache
+def pert():
+    """A quick small woman of nineteen: a heart, broad over the cheekbones and from there straight down to a little pointed chin, and a short nose
+    whose tip turns up."""
+    out = [(0, 1.0), (0.45, 2.2), (0.9, 3.05), (1.7, 4.3), (2.6, 5.4), (3.8, 6.8), (5.5, 8.7), (7.2, 10.4), (8.8, 11.7), (11, 13.1), (14, 14.2), (18, 14.4), (24, 14.8), (29, 14.7), (33, 13.6), (36.5, 11.3), (39.6, 7.7), (41.3, 4.2), (42, 0.6)]
+    front = [(0, 10.6), (0.4, 11.8), (1.0, 12.4), (2.0, 12.9), (3.6, 13.3), (6, 14.0), (9, 14.6), (12, 14.5), (15, 13.7), (18, 13.2), (22, 13.7), (26, 13.8), (31, 12.9), (36, 10.5), (39.6, 6.8), (41.3, 3.4), (42, 0.5)]
+    nose = [(10.4, 0), (11.4, 0.50), (12.3, 1.45), (13.0, 2.30), (13.6, 2.62), (14.2, 2.30), (15.2, 1.45), (16.6, 0.80), (18.6, 0.32), (21.0, 0)]
+    return Planes(out, front, BACK, mouth=7.5, nose=13.2, round=1.80, rise=1.2, nosed=nose)
+
+
+@lru_cache
 def rugged():
     """A man of twenty-five who has been hit before: flat cheeks that go straight down to the corner of the jaw, from there a straight
     line to a broad square chin under the lips; a ridge over the eyes, a long nose with a bone in it, much face below it."""

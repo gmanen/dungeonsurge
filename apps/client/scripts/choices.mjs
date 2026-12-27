@@ -95,6 +95,7 @@ try {
   });
   page.on("pageerror", (e) => console.error(String(e)));
   await page.goto(server.resolvedUrls.local[0]);
+  await page.locator("#workshop").click();
   await page.locator("#wardrobe").click();
   await page.waitForFunction(() => window.__ds?.wardrobe?.view);
   for (const { name, kind, parts } of shots) {

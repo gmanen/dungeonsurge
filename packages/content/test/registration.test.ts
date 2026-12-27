@@ -51,6 +51,14 @@ describe("signing up at the guild", () => {
       has('unknown eyes "glass"'),
     );
   });
+  it("knows everybody by the fire of the start screen, and gives away nobody met later", () => {
+    const fire = (ids: string[]) => issuesFor((d) => (d.registration.hearth = ids));
+    const [met] = loadContent().meetings.flatMap((m) => m.members.map((x) => x.companion));
+    expect(fire(["nobody"])).toEqual(has('unknown build "nobody"'));
+    expect(fire(["quill", "quill"])).toEqual(has("lists somebody twice"));
+    expect(fire(["quill", "maren", "rhosyn", "hale", "thessaly"])).toEqual(has("5 by the fire"));
+    expect(fire([met!])).toEqual(has("is only met later"));
+  });
   it("gives a new member things that exist", () => {
     expect(issuesFor((d) => (d.registration.equipment[0].item = "spoon"))).toEqual(
       has('unknown item "spoon"'),

@@ -23,6 +23,19 @@ export const checkRegistration: Checker = ({ c, err, ids }) => {
       if (!BLANKS.has(blank)) err(`${where}: nothing is known to put in for "{${blank}}"`);
   });
 
+  const { hearth } = c.registration;
+  const met = new Set(c.meetings.flatMap((m) => m.members.map((x) => x.companion)));
+  if (hearth.length > c.rules.party.size)
+    err(
+      `registration.hearth: ${hearth.length} by the fire, but a party holds ${c.rules.party.size}`,
+    );
+  if (new Set(hearth).size < hearth.length) err("registration.hearth: lists somebody twice");
+  for (const id of hearth) {
+    if (![...c.presets, ...c.companions].some((build) => build.id === id))
+      err(`registration.hearth: unknown build "${id}"`);
+    if (met.has(id)) err(`registration.hearth: "${id}" is only met later, in the dungeon`);
+  }
+
   // The order of the desk: papers, every part of the form once, papers taken, card.
   const order = talk.flatMap((line) => [line.does ?? [], line.asks ?? []].flat());
   const wanted = ["papers", ...FORM_PARTS, "taken", "card"];

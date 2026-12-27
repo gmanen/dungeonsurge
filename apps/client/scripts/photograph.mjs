@@ -125,7 +125,8 @@ try {
       stone = await browser.newPage({ viewport: { width: 1500, height: 1200 } });
       stone.on("pageerror", (e) => problems.push(String(e)));
       await stone.goto(origin, { waitUntil: "domcontentloaded" });
-      await stone.locator("#wardrobe").click({ timeout: 60_000 });
+      await stone.locator("#workshop").click({ timeout: 60_000 });
+      await stone.locator("#wardrobe").click();
       await stone.waitForFunction(() => window.__ds?.wardrobe?.view.ready, null, {
         timeout: 60_000,
       });

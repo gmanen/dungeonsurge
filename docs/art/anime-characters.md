@@ -788,10 +788,13 @@ The earlier look is still in the data: take `"who": "hale"` out of `hale` in `co
 
 ### What Wren taught
 
-- **Feathers are one cloth and many tiles:** `corvin.feathers` lays rows of them over any grid of points; the cloth under
-  them ends sooner and draws back from the opening (`narrowed`), or its corners look out in front.
-- **A pattern on many small things has to be calm:** thin light bars on every feather flickered at the size of the game.
-  Fewer, bigger feathers in two flat browns, the lighter one at the end, read as rows from any distance.
+- **Feathers are one cloth and many tiles:** `plumage` in `wren.py` lays rows of them over any grid of points (`corvin.feathers` makes the longer, torn ones); the cloth under them ends sooner and draws back from the opening (`narrowed`), or its corners look out in front.
+- **A feather is round at its end, hollow, and has a pale quill.** Pointed ones with a zigzag of colour looked like leather scales. A light tip under one thin dark bar, both as round as the feather, stays calm at the size of the game; bars across the whole feather flicker.
+- **Hair drawn up to a cord is one surface too** (`gathered`): every hair runs the shortest way over the head from its place at the hairline to the cord, seen from the middle of the skull. The strands are ridges in that surface, each a little wider or narrower than the next, and the drawn lines lie between them.
+- **A tail starts narrow.** For its first quarter the strands lie on one another in the cord and only then spread, or their edges stick out beside it. Five full strands stay hair when she runs; nine thin ones became threads.
+- **The tail falls close to the head.** Far off, it looked like the handle of a jug from the side.
+- **A heart-shaped face** (`planes.pert`): broad over the cheekbones, straight down to a small pointed chin, a short nose with its tip turned up. With freckles and one corner of the mouth higher she is told from the others without hair.
+- **She stands with her head turned** (`wary`): straight ahead is a turn of about 0.35 in the picture tool.
 
 ### What Ilse taught
 
