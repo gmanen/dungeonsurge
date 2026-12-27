@@ -5,11 +5,11 @@
 import { h } from "../dom.ts";
 
 /** Covers the page, and returns the function that uncovers it. */
-export function coverPage(): () => void {
+export function coverPage(words = "Getting ready…"): () => void {
   const element = h(
     "div",
     { class: "scene-cover", attrs: { role: "status" } },
-    h("p", null, "Getting ready…"),
+    h("p", null, words),
     h("div", { class: "scene-cover-bar" }, h("i")),
   );
   document.body.append(element);

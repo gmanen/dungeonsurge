@@ -24,6 +24,7 @@ import {
 } from "three";
 import { CEL, type CelKind } from "./cel.ts";
 import { GRAIN_DEPTH, grainPicture, lay, type Grain } from "./grain.ts";
+import type { Looks } from "./models/alike.ts";
 import type { FogField } from "./shade.ts";
 import { hullNormals, join, paint, put, type Placement } from "./shapes.ts";
 import { thrift } from "./models/joined.ts";
@@ -59,6 +60,10 @@ const ATTRIBUTES = [
 /** Shared by every figure: the fog. */
 export interface FigureInk {
   fog: FogField;
+  /** Pictures painted for one figure go once the graphics chip has them. Only where a lost chip means a new stage. */
+  brief?: boolean;
+  /** Monsters that look the same share pictures and shapes. */
+  looks?: Looks;
 }
 
 export interface FigureMaterials {
