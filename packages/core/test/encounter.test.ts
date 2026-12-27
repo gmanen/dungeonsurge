@@ -58,6 +58,14 @@ describe("monsters", () => {
     expect(elite.level).toBe(plain.level + levelBonus);
     expect(elite.stats.con).toBe(plain.stats.con! + statBonus);
   });
+
+  it("whoever a dungeon leads up to is marked for it in the fight, and nobody else", () => {
+    expect(monsterUnitSpec(content, "hask").boss).toEqual({ entrance: "hammer-fall" });
+    expect(monsterUnitSpec(content, "giant-rat").boss).toBeUndefined();
+    const boss = { entrance: "web-spit" };
+    const elite = { name: "Old Gnawer", extraSkills: ["web-spit"], boss };
+    expect(monsterUnitSpec(content, "giant-rat", elite).boss).toEqual(boss);
+  });
 });
 
 describe("encounters", () => {

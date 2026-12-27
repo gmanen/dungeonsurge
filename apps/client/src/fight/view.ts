@@ -11,15 +11,18 @@ import type { Mixer } from "../audio/mixer.ts";
 import { h } from "../dom.ts";
 import { unitLabels } from "../labels.ts";
 import type { Point } from "../layout.ts";
-import { screenToGround, toPixels, UNIT } from "../scene/iso.ts";
+import { screenToGround, toPixels, UNIT, WORLD_HEX } from "../scene/iso.ts";
 import { skillTooltip } from "../skillText.ts";
 import { THEME } from "../theme.ts";
 import { bearingOf } from "./bearing.ts";
+import { bossOf, comesIn, createBossPlate } from "./boss.ts";
 import { foeToWatch, type Foe } from "./clear.ts";
+import { createEntrance } from "./entrance.ts";
 import type { Fight } from "./fight.ts";
 import {
   byTouch,
   DODGE_CODE,
+  isPauseKey,
   isWalkKey,
   pressed,
   nearestFoe,
@@ -59,6 +62,10 @@ export interface FightView {
   readonly bar: HTMLElement;
   /** Lights the edge of the screen when a payoff lands. */
   readonly flash: HTMLElement;
+  /** The name and the health of a boss. */
+  readonly boss: HTMLElement;
+  /** A boss is coming in, and the fight waits: where it stands, and how far the view has gone there (0 to 1). */
+  coming(): { at: Point; close: number } | null;
   /** Moves the clock on and draws. */
   frame(deltaMs: number): void;
   /** Where the player's character is drawn. */
@@ -89,6 +96,14 @@ const AIM_MS = 400;
 const TOUCHED_MS = 1500;
 /** From the start of a strike to the moment it lands, as a share of the movement. */
 const SWING = 0.28;
+/** A boss who comes in strikes the floor before it, not the whole hall (hexes). */
+const SHOWN_BLAST = 1.4;
+/** One slow frame does not swallow half of it (seconds). */
+const LONGEST = 0.1;
+/** It turns to whoever looks at the screen, a little to one side, */
+const FACING = screenToGround({ x: 0.45, y: 1 });
+/** and has a light of its own for so long: it often waits in the dark (reach in hexes, height in scene units). */
+const SHOWN_LIGHT = { radius: 5, weight: 4, height: 1.2 };
 /** Seconds a blow is seen before its numbers rise: a large burst, and any other. */
 const AREA_WAIT = 0.25;
 const BLOW_WAIT = 0.12;
@@ -133,6 +148,12 @@ export function createFightView(options: FightViewOptions): FightView {
   let notice = { text: "", until: 0 };
   let shake = 0;
   let positions = new Map<UnitId, Placed>();
+
+  const plate = createBossPlate();
+  const boss = bossOf(fight.state);
+  // One the party can't see yet can't be shown.
+  let entrance =
+    boss && !options.hidden?.().has(boss.id) && comesIn(boss) ? createEntrance() : null;
 
   // --- elements
   const flash = h("div", { class: "payoff-flash" });
@@ -248,6 +269,20 @@ export function createFightView(options: FightViewOptions): FightView {
   host.addEventListener("pointerdown", onDown);
   host.addEventListener("contextmenu", onMenu);
 
+  /** What is pressed while a boss comes in is for getting on with it. */
+  const onSkip = (e: Event): void => {
+    if (!entrance || fight.paused) return;
+    if (e instanceof KeyboardEvent && (e.repeat || isPauseKey(e.code) || isWalkKey(e.code))) return;
+    if (e.target instanceof Element && e.target.closest("button:not(.skill-slot)")) return;
+    entrance.skip();
+    // A thumb that comes down on the stick walks on from there.
+    if (e.target instanceof Element && e.target.closest(".stick")) return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  window.addEventListener("pointerdown", onSkip, true);
+  window.addEventListener("keydown", onSkip, true);
+
   // --- what happens, as it looks
   function place(): void {
     positions = new Map();
@@ -257,6 +292,16 @@ export function createFightView(options: FightViewOptions): FightView {
       const at = { x: between(before.x, body.pos.x), y: between(before.y, body.pos.y) };
       positions.set(id, { ...toPixels(at), angle: body.angle });
     }
+    const shown = entrance && boss && positions.get(boss.id);
+    if (!shown || entrance!.leaving) return;
+    shown.angle = Math.atan2(FACING.y, FACING.x);
+    renderer.stage.fire({
+      at: [shown.x / WORLD_HEX, SHOWN_LIGHT.height, shown.y / WORLD_HEX],
+      size: 0,
+      radius: SHOWN_LIGHT.radius,
+      weight: SHOWN_LIGHT.weight,
+      hand: true,
+    });
   }
 
   function started(e: Extract<CombatEvent, { type: "moveStarted" }>): void {
@@ -436,11 +481,46 @@ export function createFightView(options: FightViewOptions): FightView {
       }
     }
     const flight = (id: UnitId) => blows.get(id)?.flight ?? 0;
+    sound(events, flight);
+  }
+
+  function sound(events: readonly CombatEvent[], flight?: (id: UnitId) => number): void {
     mixer.play(cuesFor(content, fight.state, events, flight), (id) => {
       const box = host.getBoundingClientRect();
       const at = positions.get(id);
       return at ? ((renderer.pagePoint(at).x - box.left) / box.width) * 2 - 1 : 0;
     });
+  }
+
+  /** The boss draws back for its blow, and lets it go where nobody stands. */
+  function comeIn(seconds: number): void {
+    if (!entrance || !boss?.boss) return;
+    const id = boss.boss.entrance;
+    const move = moveOf(content, boss, id);
+    const bearing = bearingOf(content, id, move);
+    const before = entrance.drawn;
+    const strikes = entrance.next(seconds);
+    const { drawn } = entrance;
+    renderer.setWindups(
+      new Map(
+        drawn === null
+          ? []
+          : [[boss.id, { spell: bearing === "strike" ? null : bearing, t: drawn }]],
+      ),
+    );
+    if (before === null && drawn !== null)
+      sound([{ type: "moveStarted", unit: boss.id, move: id, seconds: 1 }]);
+    if (before !== null && drawn === null)
+      sound([{ type: strikes ? "moveStruck" : "moveStopped", unit: boss.id, move: id, hit: [] }]);
+    if (strikes) {
+      renderer.gesture(boss.id, bearing);
+      const at = positions.get(boss.id);
+      if (at && move.power > 0 && move.shape.type === "circle") {
+        renderer.blast(at, at, SHOWN_BLAST * UNIT, move.look, true);
+        shake = 1;
+      }
+    }
+    if (entrance.over) entrance = null;
   }
 
   function setText(element: HTMLElement, text: string): void {
@@ -505,10 +585,16 @@ export function createFightView(options: FightViewOptions): FightView {
     opening,
     bar,
     flash,
+    boss: plate.element,
+    coming() {
+      const at = entrance && boss && positions.get(boss.id);
+      return at ? { at, close: entrance!.close } : null;
+    },
     frame(deltaMs) {
+      const waits = entrance !== null;
       const direction = walkDirection(held) ?? options.stick?.way() ?? null;
       const at = aim();
-      const events = fight.advance(deltaMs / 1000, {
+      const events = fight.advance(waits ? 0 : deltaMs / 1000, {
         ...(direction ? { move: screenToGround(direction) } : {}),
         ...(at ? { aim: at } : {}),
         attack: attacking,
@@ -533,8 +619,11 @@ export function createFightView(options: FightViewOptions): FightView {
         positions,
         speech,
         now,
-        aim: at && toPixels(at),
+        aim: at && !waits ? toPixels(at) : null,
+        top: plate.bottom(),
       });
+      if (waits && !fight.paused) comeIn(Math.min(deltaMs / 1000, LONGEST));
+      plate.update(bossOf(fight.state), entrance?.named ?? false, entrance === null);
       updateHud();
     },
     leaderPoint: () => positions.get(leaderId) ?? { x: 0, y: 0 },
@@ -588,6 +677,8 @@ export function createFightView(options: FightViewOptions): FightView {
     },
     release,
     close() {
+      window.removeEventListener("pointerdown", onSkip, true);
+      window.removeEventListener("keydown", onSkip, true);
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", release);

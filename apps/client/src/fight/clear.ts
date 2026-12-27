@@ -156,7 +156,7 @@ export function easeGiving(now: Point, target: Point, seconds: number, aiming = 
 
 /** What lies over the scene and never moves away by itself. */
 const PANELS =
-  ".party-cards, .things-button, .skill-slots, .stick, .fight-top, .run-minimap, .run-place, .world-buttons";
+  ".party-cards, .things-button, .skill-slots, .stick, .boss-bar.is-on, .fight-top, .run-minimap, .run-place, .world-buttons";
 /** Measuring the page is slow, and panels hardly change. */
 const MEASURE_SECONDS = 0.5;
 

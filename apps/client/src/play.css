@@ -335,6 +335,108 @@
   gap: calc(4 * var(--u));
 }
 
+/* A boss: its name as it comes in, then its health across the top for as long as it stands. */
+.boss {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.boss-name {
+  position: absolute;
+  right: 0;
+  bottom: 15%;
+  left: 0;
+  color: #f6e7c8;
+  font-family: var(--display);
+  font-size: calc(92 * var(--u));
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+  text-shadow:
+    0 3px 4px #000,
+    0 0 26px #000;
+  opacity: 0;
+  transform: scale(1.12);
+  transition:
+    opacity 0.3s,
+    transform 0.3s;
+}
+
+.boss-name.is-on {
+  opacity: 1;
+  transform: none;
+  transition-duration: 0.1s, 0.16s;
+}
+
+.boss-bar {
+  position: absolute;
+  top: calc(14 * var(--u));
+  left: 50%;
+  width: min(40%, calc(620 * var(--u)));
+  opacity: 0;
+  transform: translate(-50%, -8px);
+  transition:
+    opacity 0.4s,
+    transform 0.4s;
+}
+
+.boss-bar.is-on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.boss-label {
+  display: block;
+  font-family: var(--display);
+  font-size: calc(26 * var(--u));
+  font-weight: 600;
+  line-height: 1.1;
+  text-align: center;
+  text-shadow:
+    0 1px 2px #000,
+    0 0 8px #000;
+}
+
+.boss-hp {
+  position: relative;
+  height: calc(13 * var(--u));
+  border: calc(2.5 * var(--u)) solid #0d0908;
+  outline: 1px solid rgb(230 212 174 / 45%);
+  background: #2c1a17;
+}
+
+.boss-hp i {
+  position: absolute;
+  inset: 0 auto 0 0;
+}
+
+.boss-lost {
+  background: #f0c98a;
+  transition: width 0.5s 0.35s ease-out;
+}
+
+.boss-left {
+  background: linear-gradient(#cf4a36 58%, #a5321f 58%);
+}
+
+/* While it comes in there is nothing to do but look. */
+.world-left,
+.fight-screen > .party-cards,
+.world-right,
+.fight-top,
+.fight-bar,
+.stick,
+.world-bottom {
+  transition: opacity 0.2s;
+}
+
+.is-boss-coming
+  :is(.world-left, .party-cards, .world-right, .fight-top, .fight-bar, .stick, .world-bottom) {
+  opacity: 0;
+}
+
 /* In a fight only the way to pause stays of all this. */
 .is-fighting .things-button,
 .is-fighting .run-minimap,
@@ -1373,6 +1475,24 @@ body:has(.run-end-screen) {
 
   .run-rest p {
     top: 184px;
+  }
+
+  .boss-name {
+    font-size: 60px;
+  }
+
+  /* Under the party's health and the buttons, almost from edge to edge. */
+  .boss-bar {
+    top: 62px;
+    width: calc(100% - 28px);
+  }
+
+  .boss-label {
+    font-size: 21px;
+  }
+
+  .boss-hp {
+    height: 11px;
   }
 
   .world-banner {

@@ -59,6 +59,7 @@ import { standAside } from "./aside.ts";
 import {
   easeLean,
   followCamera,
+  towardsBoss,
   leanTowards,
   ZOOM_START,
   zoomCamera,
@@ -152,6 +153,8 @@ const FACES_MS = 1500;
 /** In a talk the camera comes this much closer, and looks this share of the view past them: the words are below. */
 const CLOSER = 0.3;
 const ABOVE_WORDS = 0.13;
+/** And this much closer to a boss who comes in. */
+const ON_BOSS = 1.7;
 /** Somebody is spoken to from this near their fire (hexes). */
 const EARSHOT = 3.5;
 /** Whoever steps aside to listen has got there by then, or stays where they are (seconds). */
@@ -709,8 +712,13 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       turns: () => figureTurns(session.state),
       hidden: () => hiddenUnits(session.state, session.visible(), session.explored()),
     });
-    replace(fightLayer, view.flash, view.opening, view.bar);
+    replace(fightLayer, view.flash, view.boss, view.opening, view.bar);
     element.classList.add("is-fighting");
+    // A boss who comes in needs no other announcement.
+    if (view.coming()) {
+      banner.classList.remove("is-on");
+      bannerUntil = 0;
+    }
     held.clear();
     click = undefined;
     wanted = null;
@@ -1114,7 +1122,10 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       );
     camera = followCamera(camera, { x: middle.x + give.x, y: middle.y + give.y }, seconds);
     const jolt = view?.jolt() ?? { x: 0, y: 0 };
-    renderer.setCamera({ x: camera.x + jolt.x, y: camera.y + jolt.y, zoom });
+    const coming = view?.coming() ?? null;
+    element.classList.toggle("is-boss-coming", coming !== null);
+    const seen = towardsBoss({ ...camera, zoom }, coming, ON_BOSS);
+    renderer.setCamera({ ...seen, x: seen.x + jolt.x, y: seen.y + jolt.y });
     if (!view) renderer.setTimeScale(paused || browsing || noting ? 0 : triumph > 0 ? SLOW : 1);
 
     const fighting = new Set(

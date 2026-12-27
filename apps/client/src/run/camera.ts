@@ -4,7 +4,7 @@
  * with the mouse wheel. Pure maths; how the view is turned is in scene/iso.ts.
  */
 import type { Point } from "../layout.ts";
-import { UNIT, viewToWorld, worldToView } from "../scene/iso.ts";
+import { UNIT, viewToWorld, WORLD_HEX, worldToView } from "../scene/iso.ts";
 
 export interface Camera {
   /** The world pixel at the middle of the view. */
@@ -86,6 +86,26 @@ export function easeLean(lean: Point, target: Point, seconds: number): Point {
   if (far === 0 || seconds <= 0) return lean;
   const step = Math.min(far * (1 - Math.exp(-LEAN_RATE * seconds)), LEAN_SPEED * seconds);
   return { x: lean.x + (dx / far) * step, y: lean.y + (dy / far) * step };
+}
+
+/** A boss who comes in stands so far (world pixels) above the middle of its feet. */
+const CHEST = WORLD_HEX * 0.9;
+
+/** The camera on its way to a boss who comes in: `close` of the way, and `closer` when it is there. */
+export function towardsBoss(
+  camera: Camera,
+  boss: { at: Point; close: number } | null,
+  closer: number,
+): Camera {
+  if (!boss) return camera;
+  const flat = { x: 0, y: 0, width: 0, height: 0, zoom: 1 };
+  const up = viewToWorld(flat, { x: 0, y: -CHEST });
+  const { at, close } = boss;
+  return {
+    x: camera.x + (at.x + up.x - camera.x) * close,
+    y: camera.y + (at.y + up.y - camera.y) * close,
+    zoom: camera.zoom * (1 + (closer - 1) * close),
+  };
 }
 
 /** The camera after a wheel turn (`deltaY` as the browser gives it: positive zooms out). */
