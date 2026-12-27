@@ -181,7 +181,7 @@ export interface Place {
 }
 
 /** What seats are drawn up to. */
-const TABLES: ReadonlySet<string> = new Set(["table", "writing-desk"]);
+const TABLES: ReadonlySet<string> = new Set(["table", "set-table", "writing-desk"]);
 
 export interface PlaceMaterials {
   floor: Record<FloorKind, Material>;

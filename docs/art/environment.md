@@ -673,6 +673,21 @@ The end of the first run is told by a few quiet things (`tools/props/fallen.py`,
 
 The hammer (`floor-maul`) and the sword (`kept-sword`) are held things, in `models/kept.ts`.
 
+## The one thing a room is known by
+
+The rooms of the Market cellars each have a landmark of their own (`tools/props/cellars.py`,
+`models/cellars.ts`): stolen goods with a goose in a cage, a table with bread and stuck
+knives, and a slit sack that runs out in a golden heap.
+
+- **One bright spot in a clear outline.** On a phone the whole prop is as high as a
+  thumbnail. The white goose, the clock's pale face and the yellow grain are seen first;
+  everything round them is wood and sackcloth. Things on a table are a third larger than life.
+- **Place it towards the middle of the room**, one hex in from the furniture on the far
+  wall. Against the wall it is out of the picture for whoever has just come in.
+- **Warm the cloth.** A grey beige turns to mossy green by torchlight.
+- **Patterns painted by point** (carpets, the painting) need soft edges (`over`), or every
+  triangle shows as a step.
+
 ## A prompt for a new room
 
 > Set out a `<room>` for Dungeon Surge. Read `docs/art/style-guide.md` and "Setting

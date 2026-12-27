@@ -1992,10 +1992,11 @@ PROPS = {
 def main():
     asked = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     done, faults = {}, 0
-    # It is made of parts from here, so it comes last.
+    # They are made of parts from here, so they come last.
+    import cellars
     import fallen
 
-    props = {**PROPS, **fallen.PROPS}
+    props = {**PROPS, **fallen.PROPS, **cellars.PROPS}
     for name in asked or props:
         began = time.time()
         pieces = props[name]()
