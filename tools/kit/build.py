@@ -49,7 +49,7 @@ def make(name):
     if kind == "body":
         who = rest.removeprefix("drawn").strip(":")
         one = importlib.import_module(who) if who else None
-        return Entry(kind, body.head_part(rest.startswith("drawn"), getattr(one, "pate", None), getattr(one, "ROWS", None)), ["skin"], body.JAW, face=True)
+        return Entry(kind, body.head_part(rest.startswith("drawn"), getattr(one, "pate", None), getattr(one, "ROWS", None), getattr(one, "JAW", None)), ["skin"], body.JAW, face=True)
     if kind == "wig":
         import herohair
 

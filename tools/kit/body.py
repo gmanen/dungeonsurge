@@ -441,8 +441,9 @@ def round_face(p, n, begins=(0.02, 0.05)):
     return n * (1 - front) + egg * front
 
 
-def head_part(drawn=False, pate=None, chin=None):
-    """The head and its neck. `drawn`: the neck is a little slimmer in the middle and shows two faint muscles. `pate`: paints a bald head, by the angle and the height over the chin. `chin`: closer rows there, for a small one."""
+def head_part(drawn=False, pate=None, chin=None, jaw=None):
+    """The head and its neck. `drawn`: the neck is a little slimmer in the middle and shows two faint muscles. `pate`: paints a bald head, by the angle and the height over the chin. `chin`: closer rows there, for a small one. `jaw`: paints
+    the underside of the chin (`planes.under_chin`)."""
     part = Part(Atlas(1024, 512))
     skin = part.atlas.patch(1000, 600).fill((0, 200))
     # Warm on the cheeks, the tip of the nose lit, shadow under the jaw.
@@ -460,9 +461,10 @@ def head_part(drawn=False, pate=None, chin=None):
     if pate:
         rows = np.linspace(1, 0, len(h))
         pate(skin, lambda a, high: (0.5 + np.asarray(a) / 360, np.interp(high, h, rows)))
+    dry = jaw(skin, p) if jaw else 1
     lit = (lambda q, n: round_face(q + [0, 0.006, 0], n, (-0.050, -0.030))) if chin else round_face  # the light goes round the tip of a small chin
     part.grid(p, skin, mouth, (0, 1, 1, 0), away=centre, normals=lit)
-    thin = np.repeat(np.concatenate([[0, 0.4], h[2:] * 0 + 1])[:, None], 65, 1)
+    thin = np.repeat(np.concatenate([[1, 1] if jaw else [0, 0.4], h[2:] * 0 + 1])[:, None], 65, 1) * dry
     # A thinner line round the lips, or it would fill the crease between them.
     q = p.reshape(-1, 65, 3)
     thin = thin * (1 - 0.5 * smooth(0.030, 0.012, np.abs(q[..., 0])) * (q[..., 2] > 0.05) * smooth(0.012, 0.020, h)[:, None] * smooth(0.054, 0.046, h)[:, None])

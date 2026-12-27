@@ -748,7 +748,7 @@ FACES = {
     "rhosyn": dict(x=0.0388, y=0.0925, eyes="keen", mouth="still", deep=dict(), pleased=dict(mouth="soft", smile=0.0038, wide=1.25, deep=dict(lid=10, rise=64, pupil=1.12, glint=1.4)), nose="drawn", brows=(40, 0, -6), smirk=0.0016, wide=1.25, blush=0.0),
     "thessaly": dict(x=0.0385, y=0.0945, eyes="sleepy", mouth="still", nose="drawn", brows=(34, 26, -6), smirk=0.0022, blush=0.1, pleased=dict(bow=4)),
     "corvin": dict(x=0.0375, y=0.0945, eyes="storm", mouth="still", deep=dict(), nose="strong", brows=(0, 26, -4), smirk=0.0040, wide=1.45, blush=0.0, lines="worn"),
-    "mirelle": dict(x=0.0398, y=0.0938, eyes="gracious", mouth="soft", deep=dict(), pleased=dict(deep=dict(lid=-6, tilt=-8, rise=38, pupil=1.15, glint=1.5), brows=(6, 34, 28)), smile=0.0038, wide=1.22, nose="drawn", brows=(10, 14, 10), blush=0.24),
+    "mirelle": dict(x=0.0398, y=0.0938, eyes="gracious", mouth="soft", deep=dict(lid=20, tilt=6, rise=20, gaze=(28, -4)), pleased=dict(deep=dict(lid=-6, tilt=-8, rise=38, pupil=1.15, glint=1.5, gaze=(20, 0)), brows=(6, 34, 28)), smile=0.0010, smirk=0.0052, wide=1.30, nose="drawn", brows=(10, 34, 2), blush=0.28),
     "maren": dict(x=0.0400, y=0.0935, eyes="caring", mouth="soft", deep=dict(), smile=0.0034, wide=1.36, nose="drawn", brows=(-6, 14, 10), blush=0.30),
     # The player's own: the eyes they chose, with the mouth that suits them. Every one fits every head in heroes.py.
     "he-frank": dict(lit=0.8, x=0.0384, y=0.0940, eyes="frank", mouth="still", deep=dict(), nose="strong", brows=(4, 8, 2), smirk=0.0018, wide=1.5, blush=0.0),

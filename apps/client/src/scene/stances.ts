@@ -204,7 +204,7 @@ const STANCES: Readonly<Record<Temper, Stance>> = {
     sink: 0.05,
     turn: 0.04,
     back: 0.14,
-    head: [0.02, 0, 0.05],
+    head: [0.1, -0.17, 0.16],
     eyes: [0.3, 0.8],
     L: "counter",
     R: "counter",

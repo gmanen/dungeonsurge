@@ -27,11 +27,12 @@ LEG, UP = 0.985, 0.95 * (0.985 - 1)
 def _wide(y):
     k = smooth(1.40, 1.455, y)[..., None]
     waist = np.exp(-(((y - 1.085) / 0.085) ** 2))[..., None]
-    return (np.array([0.985, 1, 0.99]) - waist * np.array([0.05, 0, 0.03])) * (1 - k) + k
+    return (np.array([0.985, 1, 0.99]) - waist * np.array([0.125, 0, 0.060])) * (1 - k) + k
 
 
 hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.174, 0.174, 0.169, 0.155, 0.136, 0.117, 0.109, 0.07, 0.035, 0.028])
 EAR = np.array([0.0810, CHIN + 0.0840, -0.0060])
+JAW = planes.under_chin(planes.gracious)
 ROWS = [0, 0.0007, 0.0018, 0.0034, 0.0056, 0.0084, 0.0116, 0.0145]  # of the chin
 surface, _build, bare = planes.wearer(planes.gracious, _wide, LEG, UP, hairline, breast=1.385)
 
@@ -107,7 +108,7 @@ def blouse(s):
 def bodice(s):
     low = lambda a: np.interp(np.abs(a), [0, 16, 60, 120, 180], [0.990, 1.022, 1.034, 1.030, 1.016])
     # Under the breast the cloth goes down straighter than she does.
-    q, a, t, y = around(edge, low, 24, 73, lambda a, y, t: 0.021 + bust(a, np.maximum(y, 1.232)) * smooth(1.10, 1.235, y) + (0.018 + 0.012 * np.exp(-((a / 40) ** 2))) * smooth(1.075, 1.040, y))
+    q, a, t, y = around(edge, low, 24, 73, lambda a, y, t: 0.021 - 0.005 * np.exp(-(((y - 1.090) / 0.045) ** 2)) + bust(a, np.maximum(y, 1.232)) * smooth(1.10, 1.235, y) + (0.018 + 0.012 * np.exp(-((a / 40) ** 2))) * smooth(1.075, 1.040, y))
     p = s.patch(1100, 560, BLUE)
     weave(p, 9, 0.016)
     u = lambda deg: (deg + 180) / 360
