@@ -7,6 +7,11 @@
     "biome": "dungeon",
     "entrance": "warren-entrance",
     "endings": {
+      "beaten": {
+        "title": "The captain lies still",
+        "text": "The halls are quiet.",
+        "home": "Back up to the city"
+      },
       "won": {
         "title": "The crypt is still",
         "text": "The captain at the gate lies down for good, and the halls under the town are quiet."
@@ -103,6 +108,12 @@
     "biome": "dungeon",
     "entrance": "warren-entrance",
     "endings": {
+      "beaten": {
+        "title": "Hask is beaten",
+        "text": "It is over.",
+        "home": "Bring Jorun home"
+      },
+      "caught": "Somebody has hold of you.",
       "won": {
         "title": "Jorun comes home",
         "text": "Hask is beaten, and her card is back with her friends. Dorn carries her. You lead the way."
@@ -161,6 +172,11 @@
     "biome": "dungeon",
     "entrance": "warren-entrance",
     "endings": {
+      "beaten": {
+        "title": "The Weaver is dead",
+        "text": "Every thread in the cellars hangs still.",
+        "home": "Back up to the city"
+      },
       "won": {
         "title": "The cellars are safe",
         "text": "The Weaver is dead. The market can have its storerooms back."
@@ -171,7 +187,7 @@
       },
       "lost": {
         "title": "Carried out",
-        "text": "You went down among the webs. You were carried out; the pack stayed behind."
+        "text": "You went down in the cellars. You were carried out; the pack stayed behind."
       },
       "lostLate": {
         "title": "So close to the stairs",

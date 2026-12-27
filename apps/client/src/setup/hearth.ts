@@ -113,6 +113,8 @@ export interface HearthOptions {
   covered(): { top: number; bottom: number; left?: number };
   /** After a defeat, or a win that cost somebody dear: for each seat, whether that one is hurt. They sit with hanging heads. */
   beaten?: readonly boolean[];
+  /** They have come here together, and sit there as soon as the fire is seen. */
+  together?: boolean;
   /** The portrait of whoever now has a seat; null while there is none of them yet. */
   onFace(seat: number, face: HTMLCanvasElement | null): void;
 }
@@ -160,7 +162,7 @@ function openHearth(
   content: Content,
   biome: Biome,
   renderer: FightRenderer,
-  { host, covered, beaten, onFace }: HearthOptions,
+  { host, covered, beaten, together, onFace }: HearthOptions,
 ): Hearth {
   const { stage } = renderer;
   const index = indexContent(content);
@@ -169,6 +171,7 @@ function openHearth(
 
   /** Who is seen in each seat, and who comes as soon as their figure is there. */
   const seated: Array<Member | null> = SEATS.map(() => null);
+  const here = together ? COMING : 0;
   const coming: Array<Member | null | undefined> = SEATS.map(() => undefined);
   let shown: readonly (CharacterBuild | null)[] = [];
   /** The still picture, and whether it shows the party as it is. */
@@ -187,7 +190,7 @@ function openHearth(
     const key = `hearth:${i}:${JSON.stringify(spec)}`;
     if (beaten) {
       const doing = beaten[i] ? "ache" : "brood";
-      return { key, spec, pastimes: [], doing, left: Infinity, here: 0, posing: 0 };
+      return { key, spec, pastimes: [], doing, left: Infinity, here, posing: 0 };
     }
     const pastimes = pastimesAt(content, build, SEATS[i]!);
     const { low } = SEATS[i]!;
@@ -198,7 +201,7 @@ function openHearth(
       pastimes,
       doing: first?.doing ?? null,
       left: first?.seconds ?? between(PAUSE) * (i + 1) * 0.4,
-      here: 0,
+      here,
       posing: 0,
     };
   }
